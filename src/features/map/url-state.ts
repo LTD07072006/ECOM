@@ -1,10 +1,20 @@
-import { parseFilterBound, type LayerFilter } from "./filters";
+import {
+	type LayerFilter,
+	parseFilterBound,
+	readFilterInputs,
+} from "./filters";
+import {
+	MAX_ADDITIONAL_CRITERIA,
+	type ResearchCriterion,
+} from "./map-research";
 
 export type MapViewState = {
 	layer: string;
 	province: string;
 	filter: LayerFilter;
 	airports: boolean;
+	criteria?: ResearchCriterion[];
+	retail?: boolean;
 };
 
 export const BOUNDARIES_LAYER = "boundaries";
@@ -43,6 +53,7 @@ export function parseLayerId(value: string | null): string {
 export function readMapState(search: string): MapViewState {
 	const params = new URLSearchParams(search);
 	const province = params.get("province") ?? "";
+	const criteria = readCriteria(params.get("filters"));
 	return {
 		layer: parseLayerId(params.get("layer")),
 		province: uuidPattern.test(province) ? province.toLowerCase() : "",
@@ -51,7 +62,44 @@ export function readMapState(search: string): MapViewState {
 			max: parseFilterBound(params.get("max") ?? ""),
 		},
 		airports: params.get("airports") === "1",
+		...(criteria.length > 0 ? { criteria } : {}),
+		...(params.get("retail") === "1" ? { retail: true } : {}),
 	};
+}
+
+function readCriteria(raw: string | null): ResearchCriterion[] {
+	if (!raw || raw.length > 1400) return [];
+	try {
+		const entries: unknown = JSON.parse(raw);
+		if (!Array.isArray(entries)) return [];
+		return entries.slice(0, MAX_ADDITIONAL_CRITERIA).flatMap((entry) => {
+			if (!Array.isArray(entry) || entry.length !== 3) return [];
+			const [id, min, max] = entry;
+			const layerId = typeof id === "string" ? parseLayerId(id) : "";
+			if (
+				!layerId ||
+				layerId === BOUNDARIES_LAYER ||
+				(min !== null && !Number.isFinite(min)) ||
+				(max !== null && !Number.isFinite(max))
+			)
+				return [];
+			const inputs = readFilterInputs(
+				min === null ? "" : String(min),
+				max === null ? "" : String(max),
+			);
+			return inputs.active && !inputs.invalid && !inputs.inverted
+				? [
+						{
+							layerId,
+							min: min === null ? "" : String(min),
+							max: max === null ? "" : String(max),
+						},
+					]
+				: [];
+		});
+	} catch {
+		return [];
+	}
 }
 
 export function mapStateQuery(state: MapViewState): string {
@@ -61,6 +109,21 @@ export function mapStateQuery(state: MapViewState): string {
 	if (state.filter.min !== null) params.set("min", String(state.filter.min));
 	if (state.filter.max !== null) params.set("max", String(state.filter.max));
 	if (state.airports) params.set("airports", "1");
+	const active = state.criteria
+		?.slice(0, MAX_ADDITIONAL_CRITERIA)
+		.flatMap((criterion) => {
+			const inputs = readFilterInputs(criterion.min, criterion.max);
+			const id = parseLayerId(criterion.layerId);
+			return id &&
+				id !== BOUNDARIES_LAYER &&
+				inputs.active &&
+				!inputs.invalid &&
+				!inputs.inverted
+				? [[id, inputs.filter.min, inputs.filter.max]]
+				: [];
+		});
+	if (active?.length) params.set("filters", JSON.stringify(active));
+	if (state.retail) params.set("retail", "1");
 	return params.toString();
 }
 

@@ -24,7 +24,7 @@ revoke all on function market_entry.protect_inquiry_snapshot_filters(jsonb) from
 -- Private HMAC key table remains inaccessible to all non-owner roles.
 revoke all on market_entry.inquiry_snapshot_privacy_key from public, ecom_runtime, ecom_retention;
 
--- Read-only catalog, geography, legal readiness, survey, retention run, and release metadata for ecom_runtime.
+-- Read-only catalog, geography, legal readiness, retention run, and release metadata for ecom_runtime.
 grant select on
   market_entry.source_registry,
   market_entry.geo_boundaries,
@@ -33,9 +33,6 @@ grant select on
   market_entry.observations,
   market_entry.legal_references,
   market_entry.entry_requirements,
-  market_entry.survey_studies,
-  market_entry.survey_questions,
-  market_entry.survey_aggregates,
   market_entry.release_batches,
   market_entry.release_members,
   market_entry.inquiry_retention_runs
@@ -49,8 +46,12 @@ grant select, insert, update on
 to ecom_runtime;
 
 grant select, insert, update, delete on
-  market_entry.api_client_quotas
+  market_entry.api_client_quotas,
+  market_entry.survey_questions,
+  market_entry.survey_aggregates
 to ecom_runtime;
+
+grant select, insert, update on market_entry.survey_studies to ecom_runtime;
 
 grant select, update on
   market_entry.dataset_versions,

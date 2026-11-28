@@ -20,12 +20,13 @@ export function executiveCostBrief<
 		})),
 	};
 }
+
 import type { Profile } from "../geography/types";
 import { resolveIpaContactsForInquiry } from "../inquiries/ipa-directory";
 import {
 	canonicalInvestmentIncentives,
-	matchIncentivesForSectorAndProvinces,
 	type InvestmentIncentiveItem,
+	matchIncentivesForSectorAndProvinces,
 } from "./investment-incentives";
 import {
 	canonicalInvestmentOpportunities,
@@ -60,6 +61,13 @@ export function buildExecutiveBriefMarkdown(input: {
 	incentives?: readonly InvestmentIncentiveItem[];
 	opportunities?: readonly InvestmentOpportunityItem[];
 	legalChecklist?: readonly LegalReadinessItem[];
+	snapshot?: {
+		snapshotId: string;
+		formulaVersion: string;
+		datasetRelease: string;
+		geographyRelease: string;
+		surveyRelease: string;
+	};
 	generatedAt?: Date;
 }): string {
 	const isVi = input.locale === "vi";
@@ -96,6 +104,13 @@ export function buildExecutiveBriefMarkdown(input: {
 			? `# BÁO CÁO TÓM TẮT ĐIỀU HÀNH (EXECUTIVE LOCATION BRIEF) — ${input.sectorLabel.toUpperCase()}`
 			: `# EXECUTIVE LOCATION BRIEF — ${input.sectorLabel.toUpperCase()}`,
 	);
+	if (input.snapshot) {
+		lines.push(
+			isVi
+				? `- **Phiên bản kịch bản:** ${input.snapshot.snapshotId} · Công thức: ${input.snapshot.formulaVersion} · Bộ dữ liệu: ${input.snapshot.datasetRelease} · Địa giới: ${input.snapshot.geographyRelease} · Khảo sát: ${input.snapshot.surveyRelease}`
+				: `- **Saved scenario:** ${input.snapshot.snapshotId} · Formula: ${input.snapshot.formulaVersion} · Dataset: ${input.snapshot.datasetRelease} · Geography: ${input.snapshot.geographyRelease} · Survey: ${input.snapshot.surveyRelease}`,
+		);
+	}
 	lines.push(
 		isVi
 			? `- **Thời gian xuất:** ${stamp}\n- **Địa bàn so sánh:** ${provinceNames.join(", ") || "Chưa chọn"}\n- **Tính chất tài liệu:** Báo cáo phân tích bối cảnh thị trường & chuẩn bị hồ sơ (Không phải ý kiến pháp lý hoặc xác nhận đủ điều kiện đầu tư)`
@@ -148,7 +163,7 @@ export function buildExecutiveBriefMarkdown(input: {
 			: "## 3. Multi-Criteria Assessment & Customer Evidence (F04/F05)",
 	);
 	lines.push(
-		`- **${isVi ? "Trạng thái bằng chứng nhu cầu (T04)" : "Customer needs evidence status (T04)"}:** ${input.evidence.status === "available" ? `${input.evidence.segment} (n=${input.evidence.sampleSize}, ${input.evidence.source})` : isVi ? "Chưa có nghiên cứu nhu cầu khách hàng được công bố" : "No published customer needs study available"}`,
+		`- **${isVi ? "Trạng thái bằng chứng nhu cầu (T04)" : "Customer needs evidence status (T04)"}:** ${input.evidence.status !== "unavailable" && input.evidence.status !== "available" ? `${input.evidence.status}; ${input.evidence.segment} (n=${input.evidence.sampleSize}, ${input.evidence.source})` : isVi ? "Chưa có bằng chứng nhu cầu khách hàng đủ điều kiện" : "No eligible customer needs evidence available"}`,
 	);
 	if (input.officialResult.ok) {
 		for (const item of input.officialResult.results) {

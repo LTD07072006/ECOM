@@ -103,6 +103,40 @@
     },
     {
       "indicator": {
+        "code": "RETAIL_TOTAL",
+        "label": "Retail sales and consumer services",
+        "definition": "Total retail sales of goods and consumer service revenue at current prices.",
+        "unit": "billion VND",
+        "valueType": "decimal",
+        "scope": "goods_and_consumer_services_current_prices"
+      },
+      "coverage": "national_provinces",
+      "method": "NSO 34-province appendix, table PL.V08.01, 2024 column, matched to July 2025 province codes.",
+      "limitations": "Current-price figures include price changes. Coverage is province level.",
+      "dataset": {
+        "file": "retail-2024.json",
+        "sha256": "1de9a79ca8cb7d399f003fd55e2b6f15f6bafe8b2c79f7dc52ffa8647ee9026f",
+        "datasetCode": "VN_NSO_PL_V08_01",
+        "version": "PL.V08.01-2024",
+        "sourceSha256": "4ae981088a0c04937f923b13ab23ca81c04b13d5410bfa7b23b6d14bc286b23d",
+        "owner": "Market Intelligence Data Steward",
+        "dataAsOf": "2024-12-31",
+        "reviewedOn": "2026-11-28",
+        "reviewIntervalDays": 365,
+        "source": {
+          "id": "32828a80-b993-551d-870f-940a3c08490c",
+          "type": "official",
+          "publisher": "Cục Thống kê, Bộ Tài chính",
+          "title": "Statistical Yearbook 2025 appendix, table PL.V08.01",
+          "url": "https://www.nso.gov.vn/px-web-2?pxid=PLV0801&theme=PLV08Th%C6%B0%C6%A1ng%20m%E1%BA%A1i",
+          "license": "Public NSO statistics. Credit Cục Thống kê when reproducing.",
+          "citation": "Cục Thống kê, Bộ Tài chính, Statistical Yearbook 2025 appendix, table PL.V08.01"
+        }
+      },
+      "year": 2024
+    },
+    {
+      "indicator": {
         "code": "FDI_LICENSED",
         "label": "Licensed FDI registered capital",
         "definition": "Total registered capital reported in the annual licensed foreign direct investment table.",

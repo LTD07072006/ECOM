@@ -4,6 +4,10 @@ export type ItineraryLeg = {
 	distanceMeters: number;
 	durationSeconds: number;
 	status: "live" | "baseline" | "unavailable";
+	provider?: string;
+	calculatedOn?: string;
+	observedOn?: string;
+	sourceUrl?: string;
 };
 
 export function limitItinerary(stops: readonly string[]): string[] {

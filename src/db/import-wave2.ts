@@ -2,15 +2,15 @@ import "dotenv/config";
 import { resolve } from "node:path";
 import postgres from "postgres";
 import { env } from "../lib/env";
+import { safeSourceUrl } from "../lib/source-url";
 import { registerDataset } from "./dataset-store";
-import { loadWave2 } from "./wave2-data";
 import {
 	assertLocalPublish,
 	auditLocalPublish,
 	lockReleases,
 	recordImport,
 } from "./release-workflow";
-import { safeSourceUrl } from "../lib/source-url";
+import { loadWave2 } from "./wave2-data";
 
 type Wave2Release = Awaited<ReturnType<typeof loadWave2>>;
 const coastalAllowanceMeters = 2_000;
@@ -64,7 +64,7 @@ async function importWave2(release: Wave2Release, publish: boolean) {
 		await client.begin(async (tx) => {
 			await lockReleases(tx);
 			await tx`set local timezone to 'UTC'`;
-			const { geographyVersion, year } = release.manifest;
+			const { geographyVersion } = release.manifest;
 			const provinces = await tx<{ geo_id: string; admin_code: string }[]>`
         select geo.geo_id, geo.admin_code
         from market_entry.geo_units geo
@@ -141,8 +141,8 @@ async function importWave2(release: Wave2Release, publish: boolean) {
 					return {
 						geo_id: geoId,
 						indicator_id: indicator.indicator_id,
-						period_start: `${year}-01-01`,
-						period_end: `${year}-12-31`,
+						period_start: `${series.year}-01-01`,
+						period_end: `${series.year}-12-31`,
 						period_label: series.periodLabel,
 						value_numeric: row.value,
 						value_type: valueType,

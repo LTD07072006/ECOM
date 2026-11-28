@@ -120,6 +120,16 @@ Trong môi trường dùng chung, cấp cho mỗi người một token ngẫu nh
 
 Tài liệu kỹ thuật chuẩn: [OpenAPI 3.1](docs/openapi.yaml) · [Ma trận nghiệm thu F01–F07 / T01–T06](docs/acceptance-matrix.md) · [Từ điển dữ liệu](docs/data-dictionary.md) · [Ma trận thực thể & quy ước migration/lint](docs/entity-feature-matrix.md) · [Báo cáo chồng lấn ranh giới](docs/boundary-overlap-audit.md).
 
+### Nạp khảo sát nhu cầu khách hàng
+
+1. Chạy `bun run db:migrate`. Nếu cấu hình ứng dụng dùng role `ecom_runtime`, DBA chạy lại [grants.sql](database/roles/grants.sql) sau migration.
+2. Mở `/internal/surveys` với token steward. Điền câu hỏi, ngành, phân khúc, kỳ khảo sát, phương pháp lấy mẫu, tổng cỡ mẫu và liên kết HTTPS tới báo cáo nguồn.
+3. Nhập dữ liệu tổng hợp CSV hoặc TSV với các cột `geoId,sampleSize,optionLabel,valuePercent`. Lấy `geoId` từ mục **ID tỉnh để nhập CSV**. Với câu hỏi `UNMET_NEEDS_RATE`, nhập một dòng mỗi tỉnh, cùng định nghĩa chỉ tiêu và tối thiểu hai tỉnh để tính điểm. Dùng `0` khi kết quả đo thực sự là 0%. Mỗi tỉnh cần cỡ mẫu ít nhất 2 và tổng cỡ mẫu các tỉnh không được vượt cỡ mẫu nghiên cứu.
+4. Lưu nháp rồi chọn **Kiểm tra chất lượng**. Xem các tỉnh đã có dữ liệu, các tỉnh còn thiếu, cỡ mẫu, kỳ, nguồn và lỗi theo từng dòng. Kiểm tra riêng điều kiện chấm điểm để biết bằng chứng hoặc chỉ tiêu vĩ mô nào cần bổ sung. Bấm **Công bố** ngay trong báo cáo nếu bản nháp hợp lệ. Khảo sát thường hiển thị là tự khai báo. Khảo sát được đánh dấu DEMO hiển thị là giả lập.
+5. Reviewer đăng nhập bằng token riêng, đối chiếu số liệu, câu hỏi, ranh giới và quyền công bố với tài liệu gốc, rồi nhập tham chiếu hồ sơ và xác minh. Khảo sát đưa trở lại bản nháp cần được xác minh lại sau khi công bố.
+
+Khi thiếu bằng chứng nhu cầu đủ điều kiện, `/decision` có thể trả kết quả sàng lọc nếu các chỉ tiêu vĩ mô đủ điều kiện. Dữ liệu phát hành đi kèm hiện chưa có khảo sát nhu cầu đã xác minh theo tỉnh.
+
 ## Ngôn ngữ giao diện
 
 Giao diện có hai ngôn ngữ, tiếng Việt và tiếng Anh. Nút chuyển **VI / EN** nằm ở góc dưới bên phải của mọi trang.

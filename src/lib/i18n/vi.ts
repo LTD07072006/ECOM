@@ -99,8 +99,8 @@ export const vi: Record<MessageKey, string> = {
 		"Chọn hai hoặc ba khu vực để so sánh. Số lượng chỉ tính các địa điểm đã liên kết.",
 	"district.empty": "Không có khu vực phù hợp. Hãy thử đổi bộ lọc.",
 	"retail.evidenceContext":
-		"Tham khảo bối cảnh toàn quốc: Khảo sát mức sống dân cư năm 2025 có thông tin chi tiêu hộ gia đình. Đây chưa phải nghiên cứu nhu cầu khách hàng bán lẻ của các tỉnh đã chọn và không đủ điều kiện để bật chấm điểm.",
-	"retail.evidenceSource": "Cục Thống kê: thông cáo khảo sát năm 2025",
+		"Khảo sát mức sống dân cư cung cấp bối cảnh chi tiêu. Điểm gia nhập thị trường dùng khảo sát nhu cầu riêng đã được xác minh theo tỉnh.",
+	"retail.evidenceSource": "Khảo sát mức sống dân cư 2024 của Cục Thống kê",
 	"profile.parksExternal":
 		"Xem danh mục khu công nghiệp Invest Vietnam (trang ngoài; cần xác minh thông tin địa phương và thời điểm cập nhật).",
 	"region.saveName": "Tên bản so sánh",
@@ -227,6 +227,43 @@ export const vi: Record<MessageKey, string> = {
 	"map.airportRecord": "Bản ghi sân bay",
 
 	"layers.aria": "Lớp bản đồ",
+	"mapResearch.filters": "Tiêu chí lọc bổ sung",
+	"mapResearch.criterion": "Tiêu chí {number}",
+	"mapResearch.indicator": "Chỉ tiêu và kỳ",
+	"mapResearch.chooseIndicator": "Chọn chỉ tiêu",
+	"mapResearch.minimum": "Giá trị tối thiểu cho tiêu chí {number}",
+	"mapResearch.maximum": "Giá trị tối đa cho tiêu chí {number}",
+	"mapResearch.missingLayer":
+		"Nguồn hoặc kỳ này hiện không khả dụng. Chọn lớp đang có hoặc bỏ tiêu chí.",
+	"mapResearch.invalidBounds":
+		"Nhập số hợp lệ với giá trị tối thiểu nhỏ hơn hoặc bằng tối đa.",
+	"mapResearch.remove": "Bỏ tiêu chí {number}",
+	"mapResearch.add": "Thêm tiêu chí lọc",
+	"mapResearch.summary":
+		"{matched} tỉnh đạt tất cả bộ lọc đang áp dụng. {missing} tỉnh thiếu số liệu chỉ tiêu.",
+	"mapResearch.filteredProvinces": "Các tỉnh đạt bộ lọc đang áp dụng",
+	"mapResearch.noMatches": "Không có tỉnh đạt các bộ lọc đang áp dụng.",
+	"mapResearch.trend": "Xu hướng theo thời gian",
+	"mapResearch.trendSeries": "Chỉ tiêu và nguồn xu hướng",
+	"mapResearch.currentLayer": "Dùng lớp bản đồ hiện tại",
+	"mapResearch.trendChange": "{from} → {to} · {difference} {unit}",
+	"mapResearch.trendUnavailable":
+		"Cần số liệu của ít nhất hai kỳ năm tương thích để tính chênh lệch.",
+	"mapResearch.trendExcluded":
+		"{count} lớp khác không tương thích với chuỗi này.",
+	"mapResearch.trendTable": "Số liệu các kỳ năm tương thích",
+	"mapResearch.value": "Giá trị và chất lượng",
+	"mapResearch.source": "Nguồn và bản phát hành",
+	"mapResearch.retailTitle": "Điểm bán lẻ thí điểm",
+	"mapResearch.retailShow": "Hiện điểm bán lẻ thí điểm",
+	"mapResearch.retailLimit":
+		"Danh sách thí điểm các trung tâm thương mại được chọn. Nguồn được đối chiếu ngày {date}.",
+	"mapResearch.retailEmpty":
+		"Chưa có điểm thí điểm cho lựa chọn hiện tại. Độ phủ ngoài mẫu chưa được xác định.",
+	"mapResearch.retailOperator": "Nguồn đơn vị vận hành",
+	"mapResearch.retailLocation": "Nguồn tọa độ",
+	"mapResearch.locate": "Định vị trên bản đồ",
+	"mapResearch.locateNamed": "Định vị {name} trên bản đồ",
 	"layers.colourBy": "Tô màu tỉnh / thành phố theo",
 	"layers.boundaries": "Ranh giới hành chính",
 	"layers.legendAria": "Chú giải chỉ tiêu",
@@ -434,7 +471,7 @@ export const vi: Record<MessageKey, string> = {
 	"retail.notComparable": "Không so sánh được",
 	"retail.evidenceTitle": "Bằng chứng về nhu cầu khách hàng",
 	"retail.evidenceNone":
-		"Chưa có nghiên cứu nhu cầu khách hàng cho phân khúc bán lẻ và các tỉnh đã chọn.",
+		"Chưa có khảo sát nhu cầu khách hàng cho ngành, phân khúc và các tỉnh đã chọn.",
 	"retail.evidenceRequirement":
 		"Một nghiên cứu cần phân khúc xác định, địa bàn bao phủ, cỡ mẫu, phương pháp, kỳ và nguồn trước khi có thể hỗ trợ đánh giá.",
 	"retail.scoreTitle": "Đánh giá có trọng số",
@@ -741,8 +778,7 @@ export const vi: Record<MessageKey, string> = {
 	"retail.criterionEnterprises": "Doanh nghiệp thành lập mới",
 	"retail.criterionPopulation": "Dân số trung bình",
 	"retail.minimumCriterion": "Tối thiểu {label} ({unit})",
-	"retail.evidenceProvide":
-		"Nhập siêu dữ liệu nghiên cứu nhu cầu khách hàng đã xác minh",
+	"retail.evidenceProvide": "Ghi thông tin khảo sát tự khai báo",
 	"retail.evidenceSegment": "Phân khúc khách hàng mục tiêu",
 	"retail.evidenceSample": "Cỡ mẫu khảo sát",
 	"retail.evidenceMethod": "Phương pháp khảo sát",
@@ -917,6 +953,7 @@ export const vi: Record<MessageKey, string> = {
 	"search.exclusionSummary":
 		"{matched} địa bàn phù hợp · {missing} bị loại do thiếu dữ liệu (không quy về 0) · {outOfRange} ngoài ngưỡng",
 	"shortlist.openDecision": "Đưa vào kịch bản đầu tư",
+	"shortlist.openSiteVisit": "Mở trong luồng khảo sát",
 	"decision.targetSegment":
 		"Phân khúc khách hàng mục tiêu (giả định nhà đầu tư)",
 	"decision.targetSegmentPlaceholder":
@@ -926,7 +963,23 @@ export const vi: Record<MessageKey, string> = {
 		"Ghi tách biệt các giả định đầu tư với số liệu thống kê chính thức (VD: kênh bán hàng, bán kính kho vận).",
 	"decision.resetScenario": "Đặt lại kịch bản đã lưu",
 	"decision.sensitivityWarning":
-		"Cảnh báo độ nhạy chuẩn hóa: thêm hoặc bớt tỉnh sẽ thay đổi biên min–max và có thể làm đổi điểm tương đối cũng như thứ hạng.",
+		"Thay đổi các tỉnh đã chọn có thể làm đổi điểm vĩ mô tương đối. Điểm nhu cầu dùng biên cố định của khảo sát đã xác minh.",
+	"decision.demandCriterion": "Nhu cầu khách hàng chưa được đáp ứng",
+	"decision.sensitivityTitle": "Độ nhạy trọng số",
+	"decision.sensitivityExploratory":
+		"So sánh thăm dò dựa trên số liệu bối cảnh đã công bố.",
+	"decision.sensitivityUnavailable":
+		"Có thể phân tích độ nhạy khi ít nhất hai tỉnh có điểm so sánh được.",
+	"decision.sensitivityMethod":
+		"{count} kịch bản, mỗi bước 5 điểm phần trăm. Các trọng số còn lại giữ tỷ lệ hiện tại.",
+	"decision.sensitivityReversal":
+		"{from} → {to} khi trọng số {criterion} đạt {weight}.",
+	"decision.sensitivityScenarios": "Xem tất cả kịch bản trọng số",
+	"decision.sensitivityWinner": "Tỉnh xếp hạng cao nhất",
+	"decision.runMacroScreening": "Sàng lọc theo chỉ số vĩ mô",
+	"decision.officialMarketEntry": "Điểm gia nhập thị trường chính thức",
+	"decision.macroScreeningOnly":
+		"Kết quả sàng lọc vĩ mô. Chưa có bằng chứng nhu cầu đã xác minh và có thể so sánh.",
 	"decision.exportScenarioJson": "Xuất kịch bản (JSON)",
 	"decision.exportScenarioCsv": "Xuất kịch bản (CSV)",
 	"decision.scenarioExported":
@@ -936,6 +989,10 @@ export const vi: Record<MessageKey, string> = {
 	"decision.questionId": "Mã câu hỏi khảo sát (tùy chọn)",
 	"decision.evidenceMetaSummary":
 		"Phân khúc: {segment} · n={sample} · Phương pháp: {method} · Kỳ: {period} · Nguồn: {source}",
+	"decision.evidenceStatus.verified": "Đã thẩm định",
+	"decision.evidenceStatus.self_reported": "Tự khai báo",
+	"decision.evidenceStatus.synthetic": "Giả lập",
+	"decision.evidenceStatus.unavailable": "Chưa có",
 	"layers.qualityVerifiedNote":
 		"Đã xác minh: công bố trực tiếp từ nguồn thống kê chính thức.",
 	"layers.qualitySupportedNote":
@@ -976,6 +1033,9 @@ export const vi: Record<MessageKey, string> = {
 		"Chưa có KCN hoặc dự án mẫu khớp trực tiếp với bộ lọc tỉnh/ngành hiện tại.",
 	"opportunities.readyAvailable": "Sẵn sàng tiếp nhận",
 	"opportunities.readyEarly": "Đang chuẩn bị / quy hoạch",
+	"opportunities.readinessFilter": "Trạng thái sẵn sàng",
+	"opportunities.filterAll": "Tất cả trạng thái",
+	"opportunities.filterReview": "Đang rà soát",
 	"opportunities.areaMeta":
 		"Đất trống: {available} / {total} ha (Lấp đầy: {occupancy}%)",
 	"opportunities.capitalMeta": "Quy mô vốn: {min} – {max} triệu USD",
@@ -994,7 +1054,8 @@ export const vi: Record<MessageKey, string> = {
 	"surveys.pageTitle": "Quản lý khảo sát nhu cầu khách hàng (F04/T04)",
 	"surveys.pageLede":
 		"Không gian dành cho Steward đăng ký, công bố hoặc thu hồi dữ liệu khảo sát nhu cầu phục vụ chấm điểm kịch bản.",
-	"surveys.authTitle": "Xác thực quyền Steward",
+	"surveys.authTitle": "Xác thực người vận hành",
+	"surveys.operatorToken": "Token người vận hành",
 	"surveys.loadButton": "Tải danh sách khảo sát",
 	"surveys.loadFailed": "Không tải được danh sách khảo sát.",
 	"surveys.loadedCount": "Đã tải {count} hồ sơ khảo sát.",
@@ -1005,14 +1066,107 @@ export const vi: Record<MessageKey, string> = {
 	"surveys.periodStart": "Ngày bắt đầu",
 	"surveys.periodEnd": "Ngày kết thúc",
 	"surveys.isDemoLabel": "Đánh dấu là dữ liệu mẫu (DEMO)",
-	"surveys.coveredProvinces": "Các tỉnh có mẫu khảo sát",
-	"surveys.publishNew": "Lưu & công bố khảo sát",
-	"surveys.saved": "Đã lưu và công bố nghiên cứu khảo sát.",
+	"surveys.promptVi": "Câu hỏi khảo sát (Tiếng Việt)",
+	"surveys.promptEn": "Câu hỏi khảo sát (Tiếng Anh)",
+	"surveys.provinceIds": "ID tỉnh để nhập CSV",
+	"surveys.csvLabel":
+		"Dữ liệu tổng hợp CSV hoặc TSV (geoId,sampleSize,optionLabel,valuePercent)",
+	"surveys.csvFile": "Tải CSV hoặc TSV tổng hợp",
+	"surveys.csvRequired":
+		"Nhập hoặc tải dữ liệu khảo sát tổng hợp trước khi lưu.",
+	"surveys.saveDraft": "Lưu bản nháp",
+	"surveys.saved": "Đã lưu bản nháp khảo sát.",
 	"surveys.saveFailed": "Không thể lưu nghiên cứu khảo sát.",
 	"surveys.listTitle": "Danh sách nghiên cứu khảo sát",
 	"surveys.empty": "Chưa có nghiên cứu khảo sát nào được tải.",
 	"surveys.actionPublish": "Công bố",
 	"surveys.actionRetire": "Thu hồi",
+	"surveys.reopen": "Chuyển về bản nháp",
+	"surveys.aggregateCount": "Xem {count} dòng tổng hợp",
+	"surveys.verify": "Xác minh khảo sát đã công bố",
+	"surveys.verifyHint":
+		"Đối chiếu báo cáo gốc, câu hỏi, phương pháp và cỡ mẫu từng tỉnh trước khi xác minh.",
+	"surveys.reviewReference": "Tham chiếu hồ sơ xác minh",
+	"surveys.reviewDetails": "{actor} đã xác minh · {reference}",
+	"surveys.quality.open": "Kiểm tra chất lượng",
+	"surveys.quality.close": "Ẩn báo cáo chất lượng",
+	"surveys.quality.title": "Báo cáo chất lượng khảo sát",
+	"surveys.quality.loadFailed": "Không tải được báo cáo chất lượng.",
+	"surveys.quality.publication": "Điều kiện công bố",
+	"surveys.quality.canPublish":
+		"Có thể công bố. Khảo sát giữ nguyên phân loại bằng chứng hiện tại.",
+	"surveys.quality.cannotPublish":
+		"Cần xử lý các vấn đề dưới đây trước khi công bố.",
+	"surveys.quality.status.published": "Đã công bố",
+	"surveys.quality.status.retired": "Đã thu hồi",
+	"surveys.quality.verification": "Xác minh bằng chứng",
+	"surveys.quality.sampleSummary":
+		"{actual} người trả lời · tối thiểu {minimum} để xác minh cho ngành này",
+	"surveys.quality.scoring": "Điều kiện chấm điểm chính thức",
+	"surveys.quality.scoringBlocked":
+		"Dữ liệu chưa đủ điều kiện chấm điểm chính thức.",
+	"surveys.quality.scoringReady":
+		"Ít nhất hai tỉnh đáp ứng yêu cầu về khảo sát và chỉ tiêu vĩ mô.",
+	"surveys.quality.coverage": "Độ phủ theo tỉnh",
+	"surveys.quality.coverageSummary":
+		"{covered}/{total} tỉnh có dòng khảo sát. {compatible} tỉnh thuộc tập tham chiếu nhu cầu. Phiên bản địa giới {version}.",
+	"surveys.quality.unsampled": "{count} tỉnh chưa có dòng khảo sát",
+	"surveys.quality.rows": "Dữ liệu khảo sát theo tỉnh",
+	"surveys.quality.province": "Tỉnh",
+	"surveys.quality.question": "Câu hỏi và phương án trả lời",
+	"surveys.quality.value": "Giá trị báo cáo",
+	"surveys.quality.findings": "Kết quả kiểm tra",
+	"surveys.quality.outsideRelease":
+		"Tỉnh nằm ngoài phiên bản địa giới đang công bố.",
+	"surveys.quality.macroCriteria": "Chỉ tiêu vĩ mô dùng để chấm điểm",
+	"surveys.quality.macroMissing": "Thiếu giá trị tại {provinces}",
+	"surveys.quality.macroUnapproved":
+		"Chưa được duyệt chấm điểm tại {provinces}",
+	"surveys.quality.macroIncompatible":
+		"Khác kỳ, nguồn, bộ dữ liệu, đơn vị, phạm vi hoặc định nghĩa giữa các tỉnh {provinces}",
+	"surveys.quality.macroPeriodMismatch":
+		"Kỳ chỉ tiêu khác năm tham chiếu khảo sát {year} tại {provinces}",
+	"surveys.quality.issue.emptyStudy":
+		"Khảo sát chưa có dòng dữ liệu theo tỉnh.",
+	"surveys.quality.issue.invalidPeriod":
+		"Kỳ khảo sát có ngày thiếu hoặc không hợp lệ.",
+	"surveys.quality.issue.invalidStudySample": "Cần nhập tổng cỡ mẫu hợp lệ.",
+	"surveys.quality.issue.invalidRows":
+		"Xem các dòng khảo sát có vấn đề trong bảng bên dưới.",
+	"surveys.quality.issue.invalidProvince":
+		"Dòng này dùng ID tỉnh không xác định hoặc sai cấp hành chính.",
+	"surveys.quality.issue.invalidQuestion":
+		"Dòng này thiếu câu hỏi hoặc phương án trả lời hợp lệ của khảo sát.",
+	"surveys.quality.issue.invalidSample":
+		"Kiểm tra cỡ mẫu tỉnh. Cần ít nhất hai người để xác minh và cỡ mẫu phải nằm trong tổng mẫu.",
+	"surveys.quality.issue.duplicateAggregate":
+		"Dòng trả lời trùng câu hỏi và tỉnh.",
+	"surveys.quality.issue.inconsistentSample":
+		"Các dòng cùng câu hỏi và tỉnh dùng cỡ mẫu khác nhau.",
+	"surveys.quality.issue.sampleExceedsStudy":
+		"Tổng cỡ mẫu các tỉnh vượt cỡ mẫu của nghiên cứu.",
+	"surveys.quality.issue.missingValue": "Tỷ lệ bị thiếu hoặc chưa có số liệu.",
+	"surveys.quality.issue.invalidValue":
+		"Giá trị phải là tỷ lệ phần trăm từ 0 đến 100.",
+	"surveys.quality.issue.noReference":
+		"Dòng này nằm ngoài tập tham chiếu nhu cầu tương thích.",
+	"surveys.quality.issue.lowSample":
+		"Tổng cỡ mẫu dưới ngưỡng xác minh của ngành.",
+	"surveys.quality.issue.missingSource":
+		"Cần tên nguồn và liên kết HTTPS tới báo cáo để xác minh.",
+	"surveys.quality.issue.missingMethod":
+		"Cần mô tả phương pháp và phân khúc để xác minh.",
+	"surveys.quality.issue.synthetic": "Dữ liệu DEMO chỉ dùng để minh họa.",
+	"surveys.quality.issue.missingDemandQuestion":
+		"Khảo sát chưa có câu hỏi đo nhu cầu chưa được đáp ứng.",
+	"surveys.quality.issue.noDemandCohort":
+		"Cần dữ liệu nhu cầu tương thích từ ít nhất hai tỉnh trong bản phát hành hiện tại.",
+	"surveys.quality.issue.notVerified":
+		"Điểm chính thức cần bằng chứng đã công bố và được reviewer xác minh.",
+	"surveys.quality.issue.catalogUnavailable":
+		"Danh mục tỉnh đã công bố hiện không khả dụng.",
+	"surveys.quality.issue.noMacroPair":
+		"Cần ít nhất hai tỉnh trong tập tham chiếu có chỉ tiêu vĩ mô tương thích và đã được duyệt.",
 
 	"micro.tabsAria": "Chế độ xem hồ sơ địa phương",
 	"micro.tabOverview": "Tổng quan & Chỉ tiêu",

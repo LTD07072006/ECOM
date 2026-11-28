@@ -39,6 +39,7 @@ pgpass.conf
 # Local documents and tool configuration
 /*.docx
 /docx-extracted.txt
+/wemap-extracted.txt
 /skills-lock.json
 /.*/
 !/.gitignore

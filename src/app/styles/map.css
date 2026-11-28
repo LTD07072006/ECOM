@@ -272,6 +272,10 @@
 	min-width: 0;
 }
 
+.research-criterion {
+	min-inline-size: 0;
+}
+
 .infra-kind-list {
 	display: flex;
 	flex-wrap: wrap;

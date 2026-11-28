@@ -1,3 +1,4 @@
+import { canTransitionContentStatus } from "../content/cms-domain";
 import type { SectorId } from "./model";
 
 export type OpportunityType =
@@ -38,6 +39,13 @@ export type InvestmentOpportunityItem = {
 	legalStatus: OpportunityLegalStatus;
 	officialUrl: string;
 };
+
+export function canTransitionOpportunityStatus(
+	from: "draft" | "review" | "published" | "expired",
+	to: "draft" | "review" | "published" | "expired",
+): boolean {
+	return canTransitionContentStatus(from, to);
+}
 
 export const canonicalInvestmentOpportunities: readonly InvestmentOpportunityItem[] =
 	[
@@ -204,6 +212,8 @@ export function filterOpportunities(
 	options: {
 		sector?: SectorId;
 		provinceCodes?: readonly string[];
+		readinessStatuses?: readonly OpportunityReadiness[];
+		legalStatuses?: readonly OpportunityLegalStatus[];
 	},
 ): InvestmentOpportunityItem[] {
 	const codeSet =
@@ -213,6 +223,14 @@ export function filterOpportunities(
 	return items.filter((item) => {
 		const sectorOk = !options.sector || item.sector === options.sector;
 		const provinceOk = !codeSet || codeSet.has(item.provinceCode);
-		return sectorOk && provinceOk;
+		const readinessOk =
+			!options.readinessStatuses ||
+			options.readinessStatuses.length === 0 ||
+			options.readinessStatuses.includes(item.readinessStatus);
+		const legalOk =
+			!options.legalStatuses ||
+			options.legalStatuses.length === 0 ||
+			options.legalStatuses.includes(item.legalStatus);
+		return sectorOk && provinceOk && readinessOk && legalOk;
 	});
 }

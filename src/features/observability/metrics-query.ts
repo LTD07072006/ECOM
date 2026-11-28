@@ -8,6 +8,10 @@ const allowedRoutes = new Set([
 	"boundaries",
 	"layers",
 	"health",
+	"journey_map",
+	"journey_compare",
+	"journey_report",
+	"journey_total",
 ]);
 
 export type ObservabilityQuery = { hours: number; route?: string };

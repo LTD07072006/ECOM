@@ -3,12 +3,13 @@ import {
 	buildLegalReadinessExport,
 	defaultLegalChecklistBySector,
 	legalReadinessToCsv,
+	selectLegalReadinessItems,
 	summarizeLegalReadiness,
 } from "../../src/features/decision/legal-readiness";
 import {
 	decisionIndicatorCodes,
-	sectorScenarios,
 	type SectorId,
+	sectorScenarios,
 } from "../../src/features/decision/model";
 import { safeSourceUrl } from "../../src/lib/source-url";
 
@@ -117,4 +118,26 @@ test("legal readiness export includes provenance and neutralizes spreadsheet for
 	expect(csv).toContain("'@SUM(1,2)");
 	expect(csv).toContain("163/2017/NĐ-CP");
 	expect(csv).toContain("needs_specialist_review");
+});
+
+test("selects legal requirements by sector, channel, investor type, and geography", () => {
+	const items = defaultLegalChecklistBySector.retail;
+	const online = selectLegalReadinessItems(items, {
+		channel: "online",
+		investorType: "foreign_investor",
+		geoId: "geo-1",
+	});
+	expect(online.length).toBeGreaterThan(0);
+	for (const item of online) {
+		expect(["online", "both"]).toContain(item.channel);
+		expect(item.investorType).toBe("foreign_investor");
+		expect(item.geoId === null || item.geoId === "geo-1").toBe(true);
+	}
+
+	const globalRequirements = selectLegalReadinessItems(items, {
+		channel: "offline",
+		geoId: "missing-geo",
+	});
+	expect(globalRequirements.length).toBeGreaterThan(0);
+	expect(globalRequirements.every((item) => item.geoId === null)).toBe(true);
 });

@@ -1,6 +1,10 @@
+import { createHash } from "node:crypto";
+import type { TransactionSql } from "postgres";
 import { databasePool } from "../../db/pool";
 import { safeSourceUrl } from "../../lib/source-url";
 import type { SectorId } from "./model";
+import { surveyIndicatorCode } from "./survey-policy";
+import { inspectSurveyData, type SurveyQualityInput } from "./survey-quality";
 
 export type PublishedSurveyAggregate = {
 	aggregateId: string;
@@ -13,6 +17,8 @@ export type PublishedSurveyAggregate = {
 	valueNumeric: number | null;
 	unit: string;
 	qualityStatus: "verified" | "supported" | "unavailable";
+	indicatorCode?: string;
+	definition?: string;
 };
 
 export type PublishedSurveyQuestion = {
@@ -21,6 +27,8 @@ export type PublishedSurveyQuestion = {
 	prompt: { vi: string; en: string };
 	responseType: string;
 };
+
+type PublicationStatus = "draft" | "published" | "retired";
 
 export type PublishedSurveyStudy = {
 	studyId: string;
@@ -36,7 +44,9 @@ export type PublishedSurveyStudy = {
 	sourceName: string;
 	sourceUrl: string | null;
 	isDemo: boolean;
-	publicationStatus?: "draft" | "published" | "retired";
+	publicationStatus?: PublicationStatus;
+	verifiedAt?: string | null;
+	review?: { actor: string; reference: string };
 	coveredGeoIds: string[];
 	questions: PublishedSurveyQuestion[];
 	aggregates: PublishedSurveyAggregate[];
@@ -57,7 +67,10 @@ type StudyRow = {
 	source_name: string;
 	source_url: string | null;
 	is_demo: boolean;
-	publication_status: "draft" | "published" | "retired";
+	publication_status: PublicationStatus;
+	verified_at: string | null;
+	verified_by: string | null;
+	verification_reference: string | null;
 };
 
 type QuestionRow = {
@@ -83,143 +96,208 @@ type AggregateRow = {
 	quality_status: "verified" | "supported" | "unavailable";
 };
 
-export async function loadPublishedSurveyStudies(
-	sector?: SectorId,
-	geoIds?: string[],
-): Promise<PublishedSurveyStudy[]> {
-	try {
-		const sql = databasePool();
-		const studies = await sql<StudyRow[]>`
+async function loadStudies(options: {
+	internal?: boolean;
+	sector?: SectorId;
+	geoIds?: string[];
+}): Promise<PublishedSurveyStudy[]> {
+	return await databasePool().begin(
+		"isolation level repeatable read read only",
+		async (tx) => {
+			const studies = await tx<StudyRow[]>`
       select study_id, code, sector, title_vi, title_en, segment, method, sample_size,
-        period_start::text, period_end::text, period_label, source_name, source_url, is_demo
-      from market_entry.survey_studies
-      where publication_status = 'published'
-        and (${sector ?? null}::text is null or sector = ${sector ?? null})
+        period_start::text, period_end::text, period_label, source_name, source_url, is_demo,
+        publication_status, verified_at::text, verified_by, verification_reference
+      from market_entry.survey_studies s
+      where (${Boolean(options.internal)} or publication_status = 'published')
+        and (${options.sector ?? null}::text is null or sector = ${options.sector ?? null})
+        and (${!options.geoIds?.length} or not exists (
+          select 1 from unnest(${options.geoIds ?? []}::uuid[]) as requested(geo_id)
+          where not exists (
+            select 1 from market_entry.survey_aggregates a
+            where a.study_id = s.study_id and a.geo_id = requested.geo_id
+          )
+        ))
       order by period_end desc, code asc
     `;
-		if (studies.length === 0) return [];
-		const studyIds = studies.map((study) => study.study_id);
-
-		const [questions, aggregates] = await Promise.all([
-			sql<QuestionRow[]>`
+			if (!studies.length) return [];
+			const studyIds = studies.map((study) => study.study_id);
+			const [questions, aggregates] = await Promise.all([
+				tx<QuestionRow[]>`
         select question_id, study_id, question_code, prompt_vi, prompt_en, response_type
         from market_entry.survey_questions
         where study_id = any(${studyIds}::uuid[])
         order by question_code asc
       `,
-			sql<AggregateRow[]>`
+				tx<AggregateRow[]>`
         select a.aggregate_id, a.study_id, a.question_id, q.question_code, a.geo_id,
           a.sample_size, a.option_label, a.value_percent, a.value_numeric, a.unit, a.quality_status
-        from market_entry.survey_aggregates as a
-        join market_entry.survey_questions as q on q.question_id = a.question_id
+        from market_entry.survey_aggregates a
+        join market_entry.survey_questions q on q.question_id = a.question_id and q.study_id = a.study_id
         where a.study_id = any(${studyIds}::uuid[])
-          and (${geoIds && geoIds.length > 0 ? geoIds : null}::uuid[] is null or a.geo_id = any(${geoIds && geoIds.length > 0 ? geoIds : null}::uuid[]))
         order by q.question_code asc, a.geo_id asc, a.option_label asc
       `,
-		]);
+			]);
 
-		const questionsByStudy = new Map<string, PublishedSurveyQuestion[]>();
-		for (const row of questions) {
-			const list = questionsByStudy.get(row.study_id) ?? [];
-			list.push({
-				questionId: row.question_id,
-				questionCode: row.question_code,
-				prompt: { vi: row.prompt_vi, en: row.prompt_en },
-				responseType: row.response_type,
-			});
-			questionsByStudy.set(row.study_id, list);
-		}
-
-		const aggregatesByStudy = new Map<string, PublishedSurveyAggregate[]>();
-		for (const row of aggregates) {
-			const list = aggregatesByStudy.get(row.study_id) ?? [];
-			list.push({
-				aggregateId: row.aggregate_id,
-				questionId: row.question_id,
-				questionCode: row.question_code,
-				geoId: row.geo_id,
-				sampleSize: row.sample_size,
-				optionLabel: row.option_label,
-				valuePercent:
-					row.value_percent === null ? null : Number(row.value_percent),
-				valueNumeric:
-					row.value_numeric === null ? null : Number(row.value_numeric),
-				unit: row.unit,
-				qualityStatus: row.quality_status,
-			});
-			aggregatesByStudy.set(row.study_id, list);
-		}
-
-		return studies
-			.map((study) => {
-				const studyAggregates = aggregatesByStudy.get(study.study_id) ?? [];
-				const coveredGeoIds = [
-					...new Set(studyAggregates.map((item) => item.geoId)),
-				];
-				return {
-					studyId: study.study_id,
-					code: study.code,
-					sector: study.sector,
-					title: { vi: study.title_vi, en: study.title_en },
-					segment: study.segment,
-					method: study.method,
-					sampleSize: study.sample_size,
-					periodStart: study.period_start,
-					periodEnd: study.period_end,
-					periodLabel: study.period_label,
-					sourceName: study.source_name,
-					sourceUrl: study.source_url ? safeSourceUrl(study.source_url) : null,
-					isDemo: study.is_demo,
-					publicationStatus: study.publication_status ?? "published",
-					coveredGeoIds,
-					questions: questionsByStudy.get(study.study_id) ?? [],
-					aggregates: studyAggregates,
-				};
-			})
-			.filter((study) =>
-				geoIds && geoIds.length > 0
-					? geoIds.every((id) => study.coveredGeoIds.includes(id))
-					: true,
-			);
-	} catch {
-		return [];
-	}
+			const questionsByStudy = Map.groupBy(questions, (row) => row.study_id);
+			const aggregatesByStudy = Map.groupBy(aggregates, (row) => row.study_id);
+			return studies
+				.map((study) => {
+					const verifiedAt = study.is_demo ? null : study.verified_at;
+					const studyAggregates = (
+						aggregatesByStudy.get(study.study_id) ?? []
+					).map(
+						(row): PublishedSurveyAggregate => ({
+							aggregateId: row.aggregate_id,
+							questionId: row.question_id,
+							questionCode: row.question_code,
+							geoId: row.geo_id,
+							sampleSize: row.sample_size,
+							optionLabel: row.option_label,
+							valuePercent:
+								row.value_percent === null ? null : Number(row.value_percent),
+							valueNumeric:
+								row.value_numeric === null ? null : Number(row.value_numeric),
+							unit: row.unit,
+							qualityStatus:
+								!verifiedAt && row.quality_status === "verified"
+									? "supported"
+									: row.quality_status,
+							indicatorCode: surveyIndicatorCode(row.question_code),
+							definition: row.option_label,
+						}),
+					);
+					return {
+						studyId: study.study_id,
+						code: study.code,
+						sector: study.sector,
+						title: { vi: study.title_vi, en: study.title_en },
+						segment: study.segment,
+						method: study.method,
+						sampleSize: study.sample_size,
+						periodStart: study.period_start,
+						periodEnd: study.period_end,
+						periodLabel: study.period_label,
+						sourceName: study.source_name,
+						sourceUrl: safeSourceUrl(study.source_url),
+						isDemo: study.is_demo,
+						publicationStatus: study.publication_status,
+						verifiedAt,
+						review:
+							options.internal &&
+							study.verified_by &&
+							study.verification_reference
+								? {
+										actor: study.verified_by,
+										reference: study.verification_reference,
+									}
+								: undefined,
+						coveredGeoIds: [
+							...new Set(studyAggregates.map((row) => row.geoId)),
+						],
+						questions: (questionsByStudy.get(study.study_id) ?? []).map(
+							(row) => ({
+								questionId: row.question_id,
+								questionCode: row.question_code,
+								prompt: { vi: row.prompt_vi, en: row.prompt_en },
+								responseType: row.response_type,
+							}),
+						),
+						aggregates: studyAggregates,
+					};
+				})
+				.filter((study) => options.internal || study.aggregates.length > 0);
+		},
+	);
 }
 
-export async function listAllSurveyStudies(): Promise<PublishedSurveyStudy[]> {
+export async function loadPublishedSurveyStudies(
+	sector?: SectorId,
+	geoIds?: string[],
+) {
 	try {
-		const sql = databasePool();
-		const studies = await sql<StudyRow[]>`
-      select study_id, code, sector, title_vi, title_en, segment, method, sample_size,
-        period_start::text, period_end::text, period_label, source_name, source_url, is_demo, publication_status
-      from market_entry.survey_studies
-      order by created_at desc, code asc
-    `;
-		return studies.map((study) => ({
-			studyId: study.study_id,
-			code: study.code,
-			sector: study.sector,
-			title: { vi: study.title_vi, en: study.title_en },
-			segment: study.segment,
-			method: study.method,
-			sampleSize: study.sample_size,
-			periodStart: study.period_start,
-			periodEnd: study.period_end,
-			periodLabel: study.period_label,
-			sourceName: study.source_name,
-			sourceUrl: study.source_url ? safeSourceUrl(study.source_url) : null,
-			isDemo: study.is_demo,
-			publicationStatus: study.publication_status,
-			coveredGeoIds: [],
-			questions: [],
-			aggregates: [],
-		}));
+		return await loadStudies({ sector, geoIds });
 	} catch {
 		return [];
 	}
 }
 
-export async function createSurveyStudyRecord(input: {
+export function listAllSurveyStudies() {
+	return loadStudies({ internal: true });
+}
+
+async function readSurveyQualityInput(
+	tx: TransactionSql,
+	study: StudyRow,
+): Promise<SurveyQualityInput> {
+	const rows = await tx<
+		(Omit<AggregateRow, "question_code"> & {
+			question_code: string | null;
+			province_code: string | null;
+			province_name: string | null;
+		})[]
+	>`
+		select a.*, q.question_code, g.admin_code as province_code, g.display_name as province_name
+		from market_entry.survey_aggregates a
+		left join market_entry.survey_questions q on q.question_id = a.question_id and q.study_id = a.study_id
+		left join market_entry.geo_units g on g.geo_id = a.geo_id and g.level = 'province'
+		where a.study_id = ${study.study_id}::uuid
+		order by a.aggregate_id
+	`;
+	return {
+		studyId: study.study_id,
+		sector: study.sector,
+		code: study.code,
+		periodStart: study.period_start,
+		periodEnd: study.period_end,
+		periodLabel: study.period_label,
+		segment: study.segment,
+		method: study.method,
+		sourceName: study.source_name,
+		sourceUrl: study.source_url,
+		sampleSize: study.sample_size,
+		isDemo: study.is_demo,
+		verifiedAt: study.verified_at,
+		publicationStatus: study.publication_status,
+		rows: rows.map((row) => ({
+			id: row.aggregate_id,
+			geoId: row.geo_id,
+			provinceCode: row.province_code,
+			provinceName: row.province_name,
+			questionId: row.question_id,
+			questionCode: row.question_code,
+			optionLabel: row.option_label,
+			sampleSize: row.sample_size,
+			valuePercent:
+				row.value_percent === null ? null : Number(row.value_percent),
+			unit: row.unit,
+			qualityStatus: row.quality_status,
+		})),
+	};
+}
+
+function surveyRevision(input: SurveyQualityInput) {
+	return createHash("sha256").update(JSON.stringify(input)).digest("hex");
+}
+
+export function loadSurveyQualityEvidence(studyId: string) {
+	return databasePool().begin(
+		"isolation level repeatable read read only",
+		async (tx) => {
+			const [study] = await tx<StudyRow[]>`
+			select study_id, code, sector, title_vi, title_en, segment, method, sample_size,
+				period_start::text, period_end::text, period_label, source_name, source_url,
+				is_demo, publication_status, verified_at::text, verified_by, verification_reference
+			from market_entry.survey_studies where study_id = ${studyId}::uuid
+		`;
+			if (!study) return null;
+			const input = await readSurveyQualityInput(tx, study);
+			return { input, revision: surveyRevision(input) };
+		},
+	);
+}
+
+type SurveyDraft = {
 	code: string;
 	sector: SectorId;
 	titleVi: string;
@@ -233,7 +311,6 @@ export async function createSurveyStudyRecord(input: {
 	sourceName: string;
 	sourceUrl?: string;
 	isDemo: boolean;
-	publicationStatus: "draft" | "published" | "retired";
 	questionCode: string;
 	promptVi: string;
 	promptEn: string;
@@ -243,91 +320,193 @@ export async function createSurveyStudyRecord(input: {
 		optionLabel: string;
 		valuePercent: number;
 	}>;
-}) {
-	try {
-		const sql = databasePool();
-		return await sql.begin(async (tx) => {
-			const [study] = await tx<{ study_id: string; code: string }[]>`
-        insert into market_entry.survey_studies (
-          code, sector, title_vi, title_en, segment, method, sample_size,
-          period_start, period_end, period_label, source_name, source_url, is_demo, publication_status
-        )
-        values (
-          ${input.code}, ${input.sector}, ${input.titleVi}, ${input.titleEn},
-          ${input.segment}, ${input.method}, ${input.sampleSize},
-          ${input.periodStart}::date, ${input.periodEnd}::date, ${input.periodLabel},
-          ${input.sourceName}, ${input.sourceUrl ?? null}, ${input.isDemo}, ${input.publicationStatus}
-        )
-        on conflict (code) do update set
-          sector = excluded.sector,
-          title_vi = excluded.title_vi,
-          title_en = excluded.title_en,
-          segment = excluded.segment,
-          method = excluded.method,
-          sample_size = excluded.sample_size,
-          period_start = excluded.period_start,
-          period_end = excluded.period_end,
-          period_label = excluded.period_label,
-          source_name = excluded.source_name,
-          source_url = excluded.source_url,
-          is_demo = excluded.is_demo,
-          publication_status = excluded.publication_status
-        returning study_id, code
-      `;
-			if (!study) return null;
+};
 
-			const [question] = await tx<{ question_id: string }[]>`
-        insert into market_entry.survey_questions (
-          study_id, question_code, prompt_vi, prompt_en, response_type
-        )
-        values (
-          ${study.study_id}, ${input.questionCode}, ${input.promptVi}, ${input.promptEn}, 'single_choice'
-        )
-        on conflict (study_id, question_code) do update set
-          prompt_vi = excluded.prompt_vi,
-          prompt_en = excluded.prompt_en
-        returning question_id
-      `;
-			if (!question) return null;
+type SurveyWriteResult =
+	| {
+			ok: true;
+			data: {
+				studyId: string;
+				code: string;
+				publicationStatus: PublicationStatus;
+			};
+	  }
+	| { ok: false; message: string; status: 400 | 404 | 409 };
 
-			await tx`delete from market_entry.survey_aggregates where study_id = ${study.study_id}`;
-			for (const agg of input.aggregates) {
-				await tx`
-          insert into market_entry.survey_aggregates (
-            study_id, question_id, geo_id, sample_size, option_label, value_percent, unit, quality_status
-          )
-          values (
-            ${study.study_id}, ${question.question_id}, ${agg.geoId}::uuid,
-            ${agg.sampleSize}, ${agg.optionLabel}, ${agg.valuePercent}, '%', 'verified'
-          )
-        `;
-			}
+export function createSurveyStudyRecord(
+	input: SurveyDraft,
+): Promise<SurveyWriteResult> {
+	return databasePool().begin(async (tx): Promise<SurveyWriteResult> => {
+		const geoIds = [
+			...new Set(input.aggregates.map((row) => row.geoId.toLowerCase())),
+		];
+		const provinces = await tx`
+      select geo_id from market_entry.geo_units
+      where level = 'province' and geo_id = any(${geoIds}::uuid[])
+    `;
+		if (provinces.length !== geoIds.length) {
 			return {
+				ok: false,
+				status: 400,
+				message: "Every aggregate must reference a known province.",
+			};
+		}
+		const [study] = await tx<{ study_id: string; code: string }[]>`
+      insert into market_entry.survey_studies (
+        code, sector, title_vi, title_en, segment, method, sample_size,
+        period_start, period_end, period_label, source_name, source_url, is_demo
+      )
+      values (
+        ${input.code}, ${input.sector}, ${input.titleVi}, ${input.titleEn},
+        ${input.segment}, ${input.method}, ${input.sampleSize},
+        ${input.periodStart}::date, ${input.periodEnd}::date, ${input.periodLabel},
+        ${input.sourceName}, ${input.sourceUrl ?? null}, ${input.isDemo}
+      )
+      on conflict (code) do update set
+        sector = excluded.sector, title_vi = excluded.title_vi,
+        title_en = excluded.title_en, segment = excluded.segment,
+        method = excluded.method, sample_size = excluded.sample_size,
+        period_start = excluded.period_start, period_end = excluded.period_end,
+        period_label = excluded.period_label, source_name = excluded.source_name,
+        source_url = excluded.source_url, is_demo = excluded.is_demo,
+        verified_at = null, verified_by = null, verification_reference = null
+      where survey_studies.publication_status = 'draft'
+      returning study_id, code
+    `;
+		if (!study) {
+			return {
+				ok: false,
+				status: 409,
+				message: "Return this study to draft before replacing its data.",
+			};
+		}
+		await tx`delete from market_entry.survey_aggregates where study_id = ${study.study_id}`;
+		await tx`delete from market_entry.survey_questions where study_id = ${study.study_id}`;
+		const [question] = await tx<{ question_id: string }[]>`
+      insert into market_entry.survey_questions (
+        study_id, question_code, prompt_vi, prompt_en, response_type
+      )
+      values (
+        ${study.study_id}, ${input.questionCode}, ${input.promptVi}, ${input.promptEn}, 'single_choice'
+      )
+      returning question_id
+    `;
+		const aggregates = input.aggregates.map((row) => ({
+			study_id: study.study_id,
+			question_id: question.question_id,
+			geo_id: row.geoId,
+			sample_size: row.sampleSize,
+			option_label: row.optionLabel,
+			value_percent: row.valuePercent,
+		}));
+		await tx`insert into market_entry.survey_aggregates ${tx(aggregates)}`;
+		return {
+			ok: true,
+			data: {
 				studyId: study.study_id,
 				code: study.code,
-				publicationStatus: input.publicationStatus,
-			};
-		});
-	} catch {
-		return null;
-	}
+				publicationStatus: "draft",
+			},
+		};
+	});
 }
 
-export async function updateSurveyStudyStatus(
+export function updateSurveyStudyStatus(
 	studyId: string,
-	publicationStatus: "draft" | "published" | "retired",
-) {
-	try {
-		const [updated] = await databasePool()<
-			{ study_id: string; code: string; publication_status: string }[]
-		>`
-      update market_entry.survey_studies
-      set publication_status = ${publicationStatus}
-      where study_id = ${studyId}::uuid
-      returning study_id, code, publication_status
+	publicationStatus: PublicationStatus,
+	verification?: { actor: string; reference: string },
+	expectedRevision?: string,
+): Promise<SurveyWriteResult> {
+	return databasePool().begin(async (tx): Promise<SurveyWriteResult> => {
+		const [study] = await tx<StudyRow[]>`
+      select study_id, code, sector, title_vi, title_en, segment, method, sample_size,
+        period_start::text, period_end::text, period_label, source_name, source_url,
+        is_demo, publication_status, verified_at::text, verified_by, verification_reference
+      from market_entry.survey_studies
+      where study_id = ${studyId}::uuid for update
     `;
-		return updated ?? null;
-	} catch {
-		return null;
-	}
+		if (!study)
+			return { ok: false, status: 404, message: "Survey study not found." };
+		const result = {
+			ok: true as const,
+			data: { studyId: study.study_id, code: study.code, publicationStatus },
+		};
+		if (
+			publicationStatus === "published" &&
+			study.publication_status === "retired"
+		) {
+			return {
+				ok: false,
+				status: 409,
+				message: "Return this retired study to draft before publishing.",
+			};
+		}
+		if (verification) {
+			if (study.verified_at && study.publication_status === "published")
+				return result;
+			if (
+				study.publication_status !== "published" ||
+				study.is_demo ||
+				!safeSourceUrl(study.source_url)
+			) {
+				return {
+					ok: false,
+					status: 409,
+					message:
+						"Verification requires a published non-DEMO study with an HTTPS source.",
+				};
+			}
+			const input = await readSurveyQualityInput(tx, study);
+			if (inspectSurveyData(input).reviewIssues.length) {
+				return {
+					ok: false,
+					status: 409,
+					message:
+						"Survey aggregates or sample sizes do not meet the verification rules.",
+				};
+			}
+			await tx`
+        update market_entry.survey_studies
+        set verified_at = now(), verified_by = ${verification.actor},
+          verification_reference = ${verification.reference}
+        where study_id = ${studyId}::uuid
+      `;
+			await tx`update market_entry.survey_aggregates set quality_status = 'verified' where study_id = ${studyId}::uuid`;
+		} else if (publicationStatus === "draft") {
+			await tx`
+        update market_entry.survey_studies
+        set publication_status = 'draft', verified_at = null, verified_by = null, verification_reference = null
+        where study_id = ${studyId}::uuid
+      `;
+			await tx`
+        update market_entry.survey_aggregates set quality_status = 'supported'
+        where study_id = ${studyId}::uuid and quality_status = 'verified'
+      `;
+		} else {
+			if (publicationStatus === "published") {
+				const input = await readSurveyQualityInput(tx, study);
+				if (expectedRevision && expectedRevision !== surveyRevision(input)) {
+					return {
+						ok: false,
+						status: 409,
+						message:
+							"The survey changed after the quality check. Reopen the report before publishing.",
+					};
+				}
+				if (inspectSurveyData(input).publicationIssues.length) {
+					return {
+						ok: false,
+						status: 409,
+						message:
+							"The survey has publication blockers. Open its quality report for details.",
+					};
+				}
+			}
+			await tx`
+        update market_entry.survey_studies set publication_status = ${publicationStatus}
+        where study_id = ${studyId}::uuid
+      `;
+		}
+		return result;
+	});
 }

@@ -1,3 +1,5 @@
+import type { JourneyEvent } from "./journey-performance";
+
 export type TelemetryOutcome = "success" | "error" | "quota" | "fallback";
 export type CacheState = "hit" | "miss" | "bypass";
 
@@ -11,6 +13,8 @@ export type ApiTelemetryEvent = {
 	cache: CacheState;
 	occurredAt?: number;
 };
+
+export type ObservabilityEvent = ApiTelemetryEvent | JourneyEvent;
 
 export type TelemetrySummary = {
 	requests: number;
@@ -96,3 +100,52 @@ const telemetryStore = createTelemetryStore();
 export function getTelemetryStore() {
 	return telemetryStore;
 }
+
+export function recordJourneyEvent(event: JourneyEvent): void {
+	journeyEvents.push(event);
+	for (const telemetryEvent of journeyMetricToTelemetryEvents(event))
+		telemetryStore.record(telemetryEvent);
+}
+
+export function getJourneyEvents(
+	options: { hours?: number; now?: number } = {},
+) {
+	const cutoff = options.hours
+		? (options.now ?? Date.now()) - options.hours * 60 * 60 * 1000
+		: undefined;
+	return journeyEvents.filter(
+		(event) => cutoff === undefined || event.occurredAt >= cutoff,
+	);
+}
+
+export function clearJourneyEvents(): void {
+	journeyEvents.length = 0;
+}
+
+export function journeyMetricToTelemetryEvents(
+	event: JourneyEvent,
+): ApiTelemetryEvent[] {
+	const entries: Array<[string, number | null]> = [
+		["journey_map", event.stages.map],
+		["journey_compare", event.stages.compare],
+		["journey_report", event.stages.report],
+		["journey_total", event.totalMs],
+	];
+	return entries.flatMap(([route, durationMs]) =>
+		durationMs === null
+			? []
+			: [
+					{
+						route,
+						status: 200,
+						durationMs,
+						outcome: "success",
+						fallback: false,
+						cache: "bypass",
+						occurredAt: event.occurredAt,
+					} satisfies ApiTelemetryEvent,
+				],
+	);
+}
+
+const journeyEvents: JourneyEvent[] = [];
