@@ -1,17 +1,18 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { Profile } from "../geography/types";
-import { useI18n } from "../../lib/i18n/provider";
 import {
 	formalPlaceName,
 	indicatorLabel,
 	unitLabel,
 } from "../../lib/i18n/data-labels";
+import { useI18n } from "../../lib/i18n/provider";
+import { markClientJourneyStage } from "../../lib/journey-client";
+import type { Profile } from "../geography/types";
 import { indicatorGroups } from "../map/layers";
+import { IndicatorTrend } from "../profile/IndicatorTrend";
 import { COMPARISON_LIMIT } from "../shortlist/store";
 import { computeComparisonRowMetrics } from "./metrics";
-import { IndicatorTrend } from "../profile/IndicatorTrend";
 
 type Comparison = {
 	compatible: boolean;
@@ -105,8 +106,10 @@ export function ComparisonPanel({
 				};
 			})
 			.then(({ data, availablePeriods }) => {
-				if (!controller.signal.aborted)
+				if (!controller.signal.aborted) {
+					markClientJourneyStage("compare");
 					setResult({ key: requestKey, data, availablePeriods });
+				}
 			})
 			.catch((reason: unknown) => {
 				if (!controller.signal.aborted)

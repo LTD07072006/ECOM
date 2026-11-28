@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useI18n } from "../../lib/i18n/provider";
 import { safeSourceUrl } from "../../lib/source-url";
 import {
@@ -19,9 +20,14 @@ export function InvestmentOpportunitiesPanel({
 	opportunities?: readonly InvestmentOpportunityItem[];
 }) {
 	const { t, locale, formatNumber } = useI18n();
+	const [readinessFilter, setReadinessFilter] = useState<
+		"all" | "available" | "early_stage" | "under_review"
+	>("all");
 	const matched = filterOpportunities(opportunities, {
 		sector,
 		provinceCodes,
+		readinessStatuses:
+			readinessFilter === "all" ? undefined : [readinessFilter],
 	});
 	const pick = (pair: { vi: string; en: string }) =>
 		locale === "vi" ? pair.vi : pair.en;
@@ -33,6 +39,22 @@ export function InvestmentOpportunitiesPanel({
 		>
 			<h2 id="opportunities-title">{t("opportunities.title")}</h2>
 			<p className="muted">{t("opportunities.note")}</p>
+			<label>
+				{t("opportunities.readinessFilter")}
+				<select
+					value={readinessFilter}
+					onChange={(event) =>
+						setReadinessFilter(event.target.value as typeof readinessFilter)
+					}
+				>
+					<option value="all">{t("opportunities.filterAll")}</option>
+					<option value="available">{t("opportunities.readyAvailable")}</option>
+					<option value="early_stage">{t("opportunities.readyEarly")}</option>
+					<option value="under_review">
+						{t("opportunities.filterReview")}
+					</option>
+				</select>
+			</label>
 			{matched.length === 0 ? (
 				<p className="muted">{t("opportunities.empty")}</p>
 			) : (

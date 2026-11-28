@@ -106,9 +106,19 @@ components:
           type: object
           required: [status, studies]
           properties:
-            status: {type: string, enum: [available, unavailable]}
+            status: {type: string, enum: [verified, self_reported, synthetic, unavailable]}
             reason: {type: [string, 'null']}
-            studies: {type: array, items: {type: object}}
+            studies:
+              type: array
+              items:
+                type: object
+                required: [studyId, evidenceStatus, coveredGeoIds, aggregates]
+                properties:
+                  studyId: {type: string, format: uuid}
+                  evidenceStatus: {type: string, enum: [verified, self_reported, synthetic]}
+                  verifiedAt: {type: [string, 'null']}
+                  coveredGeoIds: {type: array, items: {type: string, format: uuid}}
+                  aggregates: {type: array, items: {type: object}}
         meta: {type: object}
     RouteAssessment:
       type: object
@@ -377,13 +387,45 @@ paths:
       summary: Query published customer needs/wants survey studies and aggregates (F04/T04)
       parameters:
         - {name: sector, in: query, required: false, schema: {type: string, enum: [retail, manufacturing, logistics, enterprise]}}
-        - {name: geoIds, in: query, required: false, schema: {type: string}, description: Optional comma-separated province UUIDs (up to 10).}
+        - {name: geoIds, in: query, required: false, schema: {type: string}, description: Optional comma-separated province UUIDs (up to 10). Filters studies by coverage and preserves all their aggregate rows.}
       responses:
         '200':
           description: Published survey studies or explicit unavailable state when no study exists.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/SurveyEvidenceResponse'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+  /api/decision/snapshots:
+    get:
+      summary: Reopen an immutable decision scenario snapshot by ID
+      parameters:
+        - {name: snapshotId, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Stored decision result with dataset, geography, survey, formula, filters, and weights used for calculation.
+          content:
+            application/json:
+              schema: {type: object, required: [snapshot], properties: {snapshot: {type: object}}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    post:
+      summary: Store an immutable decision scenario snapshot for replay
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [snapshot, createdBy]
+              properties:
+                snapshot: {type: object}
+                createdBy: {type: string, minLength: 1, maxLength: 160}
+      responses:
+        '201':
+          description: Immutable snapshot stored.
+          content:
+            application/json:
+              schema: {type: object, required: [snapshot], properties: {snapshot: {type: object}}}
         '400': {$ref: '#/components/responses/BadRequest'}
   /api/decision/incentives:
     get:
@@ -498,17 +540,21 @@ paths:
         '503': {$ref: '#/components/responses/Unavailable'}
   /api/internal/surveys:
     get:
-      summary: List all customer needs survey studies across draft, published, and retired states
+      summary: List survey studies or inspect one study's data quality before publication
       security: [{operatorToken: []}, {cookieAuth: []}]
+      parameters:
+        - {name: studyId, in: query, required: false, schema: {type: string, format: uuid}, description: Returns a quality report for the selected study.}
       responses:
         '200':
-          description: Survey study list.
+          description: Survey list or a quality report with revision, coverage, row findings, publication blockers, and scoring requirements.
           content:
             application/json:
               schema: {type: object}
         '401': {$ref: '#/components/responses/Unauthorized'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/NotFound'}
     post:
-      summary: Create or update a customer needs survey study with questions and provincial aggregates
+      summary: Create or update a survey draft as a steward
       security: [{operatorToken: []}, {cookieAuth: []}]
       requestBody:
         required: true
@@ -517,14 +563,15 @@ paths:
             schema: {type: object}
       responses:
         '201':
-          description: Survey study stored.
+          description: Survey draft stored.
           content:
             application/json:
               schema: {type: object}
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
+        '409': {description: The existing study must be returned to draft before its aggregate data can change.}
     patch:
-      summary: Publish or retire a customer needs survey study
+      summary: Change publication status as a steward or verify a published study as a reviewer
       security: [{operatorToken: []}, {cookieAuth: []}]
       requestBody:
         required: true
@@ -536,6 +583,8 @@ paths:
               properties:
                 studyId: {type: string, format: uuid}
                 publicationStatus: {type: string, enum: [draft, published, retired]}
+                verificationReference: {type: string, minLength: 3, maxLength: 240, description: Reviewer reference for a published non-DEMO study.}
+                expectedRevision: {type: string, pattern: '^[a-f0-9]{64}$', description: Revision returned by the quality report. A changed draft returns 409.}
       responses:
         '200':
           description: Survey status updated.
@@ -544,7 +593,9 @@ paths:
               schema: {type: object}
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: This action requires a different operator role.}
         '404': {$ref: '#/components/responses/NotFound'}
+        '409': {description: The study is ineligible for this publication or verification action.}
   /api/internal/site-verification:
     get:
       summary: List industrial-park evidence records for review
@@ -626,6 +677,33 @@ paths:
                       events: {type: integer, minimum: 0}
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
+  /api/observability/journey:
+    post:
+      summary: Record a map to compare to report journey timing metric
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [type, journey, totalMs, stages, completed, occurredAt]
+              properties:
+                type: {type: string, enum: [journey_performance]}
+                journey: {type: string, maxLength: 80}
+                totalMs: {type: number, minimum: 0}
+                stages:
+                  type: object
+                  required: [map, compare, report]
+                  properties:
+                    map: {type: [number, 'null'], minimum: 0}
+                    compare: {type: [number, 'null'], minimum: 0}
+                    report: {type: [number, 'null'], minimum: 0}
+                completed: {type: boolean}
+                occurredAt: {type: integer, minimum: 1}
+      responses:
+        '202':
+          description: Journey metric accepted.
+        '400': {$ref: '#/components/responses/BadRequest'}
   /api/map/road-route:
     get:
       summary: Estimate car travel between supported public map reference points

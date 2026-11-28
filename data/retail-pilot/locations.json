@@ -1,0 +1,41 @@
+{
+  "geographyVersion": "VN_ADMIN_2025_07",
+  "reviewedOn": "2026-11-28",
+  "coordinateLicense": "ODbL 1.0",
+  "coordinateAttributionUrl": "https://www.openstreetmap.org/copyright",
+  "locations": [
+    {
+      "id": "aeon-long-bien",
+      "provinceCode": "01",
+      "name": "AEON MALL Long Biên",
+      "address": "27 Cổ Linh",
+      "longitude": 105.89938,
+      "latitude": 21.02713,
+      "sourceUrl": "https://aeonmall-long-bien.com.vn/lien-he/",
+      "coordinateUrl": "https://www.openstreetmap.org/way/840041412",
+      "coordinateReferenceUrl": "https://mapcarta.com/W840041412"
+    },
+    {
+      "id": "lotte-west-lake",
+      "provinceCode": "01",
+      "name": "LOTTE Mall West Lake Hanoi",
+      "address": "272 Võ Chí Công",
+      "longitude": 105.81268,
+      "latitude": 21.07599,
+      "sourceUrl": "https://lottemallwestlakehanoi.vn/en/visit",
+      "coordinateUrl": "https://www.openstreetmap.org/way/1192928626",
+      "coordinateReferenceUrl": "https://mapcarta.com/W1192928626"
+    },
+    {
+      "id": "aeon-hai-phong",
+      "provinceCode": "31",
+      "name": "AEON MALL Hải Phòng Lê Chân",
+      "address": "10 Võ Nguyên Giáp",
+      "longitude": 106.68164,
+      "latitude": 20.83192,
+      "sourceUrl": "https://www.aeonmall.com/en/store/asean.html",
+      "coordinateUrl": "https://www.openstreetmap.org/way/1189100863",
+      "coordinateReferenceUrl": "https://mapcarta.com/W1189100863"
+    }
+  ]
+}

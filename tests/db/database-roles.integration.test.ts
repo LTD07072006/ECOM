@@ -68,6 +68,24 @@ databaseTest(
       `;
 			expect(emptyProtected.result).toEqual({});
 
+			const [surveyGrants] = await reserved<
+				{
+					can_review: boolean;
+					can_replace: boolean;
+					can_delete_study: boolean;
+				}[]
+			>`
+				select
+					has_table_privilege('market_entry.survey_studies', 'UPDATE') as can_review,
+					has_table_privilege('market_entry.survey_aggregates', 'DELETE') as can_replace,
+					has_table_privilege('market_entry.survey_studies', 'DELETE') as can_delete_study
+			`;
+			expect(surveyGrants).toEqual({
+				can_review: true,
+				can_replace: true,
+				can_delete_study: false,
+			});
+
 			await expectSqlErrorCode(
 				reserved`delete from market_entry.release_audit`,
 				"42501",

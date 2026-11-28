@@ -23,6 +23,7 @@ import {
 	missingColor,
 	type StatisticalLayer,
 } from "./layers";
+import type { RetailPoint } from "./map-research";
 import {
 	curatedProvinceMicroLocations,
 	type MicroLocationPointProperties,
@@ -47,6 +48,7 @@ const catchmentSource = "site-catchment";
 const streetBasemapSource = "osm-street-tiles";
 const streetBasemapLayer = "street-basemap";
 const airportLayer = "civil-airports";
+const retailLayer = "retail-pilot-points";
 const microLocationLayer = "province-micro-locations";
 const zoneFootprintsSource = "province-zone-footprints";
 const zoneBoundaryFillLayer = "province-zone-boundary-fill";
@@ -59,6 +61,14 @@ const roadLineLayer = "province-roads-line";
 const hatchPatternId = "missing-hatch";
 const maplibrePromise =
 	typeof window !== "undefined" ? import("maplibre-gl") : null;
+
+function isRetailHit(view: MapLibreMap, point: { x: number; y: number }) {
+	return (
+		view.getLayoutProperty(retailLayer, "visibility") === "visible" &&
+		view.queryRenderedFeatures([point.x, point.y], { layers: [retailLayer] })
+			.length > 0
+	);
+}
 
 function createHatchPatternData(): {
 	width: number;
@@ -111,6 +121,9 @@ export function ProvinceMap({
 	layer,
 	matchIds,
 	infrastructure,
+	retailPoints,
+	focusedRetailPoint,
+	onRetailSelect,
 	microLocations = null,
 	zoneFootprints = null,
 	roadNetwork = null,
@@ -128,6 +141,9 @@ export function ProvinceMap({
 	layer: StatisticalLayer | null;
 	matchIds: string[] | null;
 	infrastructure: InfrastructureLayer | null;
+	retailPoints?: FeatureCollection<Point, { id: string }> | null;
+	focusedRetailPoint?: RetailPoint | null;
+	onRetailSelect?: (id: string) => void;
 	microLocations?: FeatureCollection<
 		Point,
 		MicroLocationPointProperties
@@ -145,6 +161,8 @@ export function ProvinceMap({
 }) {
 	const { t, formatNumber } = useI18n();
 	const siteSelect = useRef(onSiteSelect);
+	const retailSelect = useRef(onRetailSelect);
+	retailSelect.current = onRetailSelect;
 	siteSelect.current = onSiteSelect;
 	const tRef = useRef(t);
 	tRef.current = t;
@@ -159,6 +177,7 @@ export function ProvinceMap({
 	const onSelectRef = useRef(onSelect);
 	onSelectRef.current = onSelect;
 	const popupRef = useRef<MapPopup | null>(null);
+	const retailPopupRef = useRef<MapPopup | null>(null);
 	const [dataset, setDataset] = useState<DatasetMetadata | null>(null);
 	const [streetMode, setStreetMode] = useState(true);
 	const [status, setStatus] = useState<
@@ -681,7 +700,37 @@ export function ProvinceMap({
 						},
 					});
 
+					view.addSource(retailLayer, {
+						type: "geojson",
+						data: { type: "FeatureCollection", features: [] },
+					});
+					view.addLayer({
+						id: retailLayer,
+						type: "circle",
+						source: retailLayer,
+						layout: { visibility: "none" },
+						paint: {
+							"circle-radius": [
+								"interpolate",
+								["linear"],
+								["zoom"],
+								5,
+								5,
+								12,
+								8,
+							],
+							"circle-color": "#87324e",
+							"circle-stroke-color": mapCanvasColors.surface,
+							"circle-stroke-width": 2,
+						},
+					});
+					view.on("click", retailLayer, (event) => {
+						const id = event.features?.[0]?.properties.id;
+						if (typeof id === "string") retailSelect.current?.(id);
+					});
+
 					view.on("click", microLocationLayer, (event) => {
+						if (isRetailHit(view, event.point)) return;
 						const feature = event.features?.[0];
 						if (!feature || feature.geometry.type !== "Point") return;
 						const item =
@@ -696,6 +745,7 @@ export function ProvinceMap({
 						zoneBoundaryFillLayer,
 					]) {
 						view.on("click", zoneLayer, (event) => {
+							if (isRetailHit(view, event.point)) return;
 							const feature = event.features?.[0];
 							if (!feature) return;
 							const item =
@@ -720,6 +770,7 @@ export function ProvinceMap({
 					}
 
 					view.on("click", roadLineLayer, (event) => {
+						if (isRetailHit(view, event.point)) return;
 						const feature = event.features?.[0];
 						if (!feature) return;
 						const item =
@@ -737,6 +788,7 @@ export function ProvinceMap({
 					});
 
 					view.on("click", airportLayer, (event) => {
+						if (isRetailHit(view, event.point)) return;
 						const feature = event.features?.[0];
 						if (!feature || feature.geometry.type !== "Point") return;
 						const item = feature.properties;
@@ -801,6 +853,7 @@ export function ProvinceMap({
 							zoneBoundaryFillLayer,
 							roadLineLayer,
 							airportLayer,
+							retailLayer,
 						]) {
 							if (
 								view.getLayer(candidateLayer) &&
@@ -871,6 +924,7 @@ export function ProvinceMap({
 			previousSelectedIds.current = [];
 			previousHoveredId.current = null;
 			popupRef.current = null;
+			retailPopupRef.current = null;
 		};
 	}, []);
 
@@ -991,11 +1045,14 @@ export function ProvinceMap({
 				map.setPaintProperty(hatchLayer, "fill-opacity", 0);
 			}
 			// 0% tint inside the selected province so streets, road labels, and building blocks are 100% sharp
+			const otherOpacity: ExpressionSpecification | number = matchIds
+				? ["case", ["in", ["get", "id"], ["literal", matchIds]], 0.18, 0.06]
+				: 0.18;
 			map.setPaintProperty(fillLayer, "fill-opacity", [
 				"case",
 				["==", ["get", "id"], selectedId],
 				0,
-				0.18,
+				otherOpacity,
 			]);
 			return;
 		}
@@ -1078,6 +1135,58 @@ export function ProvinceMap({
 			infrastructure ? "visible" : "none",
 		);
 	}, [infrastructure, status]);
+
+	useEffect(() => {
+		const map = mapRef.current;
+		if (status !== "ready" || !map?.getLayer(retailLayer)) return;
+		map.getSource<GeoJSONSource>(retailLayer)?.setData(
+			retailPoints ?? {
+				type: "FeatureCollection",
+				features: [],
+			},
+		);
+		map.setLayoutProperty(
+			retailLayer,
+			"visibility",
+			retailPoints?.features.length ? "visible" : "none",
+		);
+	}, [retailPoints, status]);
+
+	useEffect(() => {
+		const view = mapRef.current;
+		const Popup = popupCtorRef.current;
+		retailPopupRef.current?.remove();
+		if (
+			status !== "ready" ||
+			!view ||
+			!Popup ||
+			!focusedRetailPoint ||
+			focusedRetailPoint.geoId !== selectedId
+		)
+			return;
+		const point = focusedRetailPoint;
+		const coordinates: [number, number] = [point.longitude, point.latitude];
+		const content = document.createElement("div");
+		content.className = "airport-popup";
+		const title = document.createElement("strong");
+		title.textContent = point.name;
+		const address = document.createElement("p");
+		address.textContent = point.address;
+		const source = document.createElement("a");
+		source.href = point.sourceUrl;
+		source.textContent = tRef.current("mapResearch.retailOperator");
+		content.append(title, address, source);
+		popupRef.current?.remove();
+		view.easeTo({
+			center: coordinates,
+			zoom: Math.max(view.getZoom(), 12),
+			duration: 450,
+		});
+		retailPopupRef.current = new Popup({ maxWidth: "240px" })
+			.setLngLat(coordinates)
+			.setDOMContent(content)
+			.addTo(view);
+	}, [focusedRetailPoint, selectedId, status]);
 
 	useEffect(() => {
 		const map = mapRef.current;

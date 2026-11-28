@@ -2,8 +2,15 @@ import { z } from "zod";
 import {
 	createSurveyStudyRecord,
 	listAllSurveyStudies,
+	loadSurveyQualityEvidence,
 	updateSurveyStudyStatus,
 } from "../../../../features/decision/survey-evidence-repository";
+import {
+	isSurveyDate,
+	surveySampleIssue,
+} from "../../../../features/decision/survey-policy";
+import { buildSurveyQualityReport } from "../../../../features/decision/survey-quality";
+import { loadPublicCatalog } from "../../../../features/geography/catalog";
 import { releaseIdentity } from "../../../../features/releases/authorization";
 import { boundedQuery, observeApi } from "../../../../lib/api-operations";
 import { error, json, readBoundedJson } from "../../../../lib/http";
@@ -22,13 +29,13 @@ const createStudySchema = z.object({
 	segment: z.string().trim().min(2).max(160),
 	method: z.string().trim().min(2).max(200),
 	sampleSize: z.number().int().min(1).max(1_000_000),
-	periodStart: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-	periodEnd: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+	periodStart: z.string().refine(isSurveyDate),
+	periodEnd: z.string().refine(isSurveyDate),
 	periodLabel: z.string().trim().min(2).max(60),
 	sourceName: z.string().trim().min(2).max(200),
 	sourceUrl: z.string().trim().max(300).optional(),
 	isDemo: z.boolean().default(true),
-	publicationStatus: z.enum(["draft", "published", "retired"]).default("draft"),
+	publicationStatus: z.literal("draft").optional(),
 	questionCode: z
 		.string()
 		.trim()
@@ -51,6 +58,11 @@ const createStudySchema = z.object({
 const patchStatusSchema = z.object({
 	studyId: z.string().uuid(),
 	publicationStatus: z.enum(["draft", "published", "retired"]),
+	verificationReference: z.string().trim().min(3).max(240).optional(),
+	expectedRevision: z
+		.string()
+		.regex(/^[a-f0-9]{64}$/)
+		.optional(),
 });
 
 export function GET(request: Request) {
@@ -59,14 +71,32 @@ export function GET(request: Request) {
 		request,
 		async () => {
 			const identity = releaseIdentity(request);
-			if (!identity || identity.role !== "steward") {
-				return error("A valid steward access token is required.", 401);
+			if (!identity) {
+				return error("A valid operator access token is required.", 401);
 			}
-			if (!boundedQuery(request)) {
+			const params = boundedQuery(request, "studyId");
+			if (!params) {
 				return error("Unexpected survey query parameters.", 400);
 			}
+			if (params.has("studyId")) {
+				const id = z.uuid().safeParse(params.get("studyId"));
+				if (!id.success) return error("Invalid survey study ID.", 400);
+				const evidence = await loadSurveyQualityEvidence(id.data);
+				if (!evidence) return error("Survey study not found.", 404);
+				const catalog = await loadPublicCatalog(undefined, true, "province");
+				return json({
+					data: buildSurveyQualityReport(
+						evidence.input,
+						catalog,
+						evidence.revision,
+					),
+				});
+			}
 			const studies = await listAllSurveyStudies();
-			return json({ data: studies, meta: { count: studies.length } });
+			return json({
+				data: studies,
+				meta: { count: studies.length, role: identity.role },
+			});
 		},
 		true,
 	);
@@ -93,11 +123,15 @@ export function POST(request: Request) {
 			if (parsed.data.sourceUrl && !safeSourceUrl(parsed.data.sourceUrl)) {
 				return error("Survey sourceUrl must be a valid HTTPS URL.", 400);
 			}
+			const sampleIssue = surveySampleIssue(
+				parsed.data.aggregates,
+				parsed.data.sampleSize,
+				parsed.data.questionCode,
+			);
+			if (sampleIssue) return error(sampleIssue, 400);
 			const created = await createSurveyStudyRecord(parsed.data);
-			if (!created) {
-				return error("Unable to store survey study.", 503);
-			}
-			return json({ data: created }, { status: 201 });
+			if (!created.ok) return error(created.message, created.status);
+			return json({ data: created.data }, { status: 201 });
 		},
 		true,
 	);
@@ -109,8 +143,8 @@ export function PATCH(request: Request) {
 		request,
 		async () => {
 			const identity = releaseIdentity(request);
-			if (!identity || identity.role !== "steward") {
-				return error("A valid steward access token is required.", 401);
+			if (!identity) {
+				return error("A valid operator access token is required.", 401);
 			}
 			if (!boundedQuery(request)) {
 				return error("Unexpected survey query parameters.", 400);
@@ -121,14 +155,32 @@ export function PATCH(request: Request) {
 			if (!parsed.success) {
 				return error("Invalid survey status update.", 400);
 			}
-			const updated = await updateSurveyStudyStatus(
-				parsed.data.studyId,
-				parsed.data.publicationStatus,
-			);
-			if (!updated) {
-				return error("Survey study not found.", 404);
+			const {
+				studyId,
+				publicationStatus,
+				verificationReference,
+				expectedRevision,
+			} = parsed.data;
+			const requiredRole = verificationReference ? "reviewer" : "steward";
+			if (identity.role !== requiredRole)
+				return error(
+					`This survey action requires the ${requiredRole} role.`,
+					403,
+				);
+			if (verificationReference && publicationStatus !== "published") {
+				return error("Verification requires a published study.", 400);
 			}
-			return json({ data: updated });
+			const verification = verificationReference
+				? { actor: identity.actor, reference: verificationReference }
+				: undefined;
+			const updated = await updateSurveyStudyStatus(
+				studyId,
+				publicationStatus,
+				verification,
+				expectedRevision,
+			);
+			if (!updated.ok) return error(updated.message, updated.status);
+			return json({ data: updated.data });
 		},
 		true,
 	);

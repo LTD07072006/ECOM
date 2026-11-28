@@ -155,6 +155,33 @@ export const investorInquiries = marketEntry.table(
 	],
 );
 
+export const decisionScenarioSnapshots = marketEntry.table(
+	"decision_scenario_snapshots",
+	{
+		snapshotId: uuid("snapshot_id").defaultRandom().primaryKey(),
+		formulaVersion: text("formula_version").notNull(),
+		datasetRelease: text("dataset_release").notNull(),
+		geographyRelease: text("geography_release").notNull(),
+		surveyRelease: text("survey_release").notNull(),
+		sector: text("sector").notNull(),
+		filters: jsonb("filters").notNull(),
+		weights: jsonb("weights").notNull(),
+		result: jsonb("result").notNull(),
+		createdBy: text("created_by").notNull(),
+		createdAt: timestamp("created_at", { withTimezone: true })
+			.defaultNow()
+			.notNull(),
+	},
+	(table) => [
+		index("decision_scenario_snapshots_created_idx").on(table.createdAt),
+		index("decision_scenario_snapshots_release_idx").on(
+			table.datasetRelease,
+			table.geographyRelease,
+			table.surveyRelease,
+		),
+	],
+);
+
 export const inquiryAudit = marketEntry.table(
 	"inquiry_audit",
 	{
@@ -1052,6 +1079,9 @@ export const surveyStudies = marketEntry.table(
 		sourceUrl: text("source_url"),
 		isDemo: boolean("is_demo").notNull().default(false),
 		publicationStatus: text("publication_status").notNull().default("draft"),
+		verifiedAt: timestamp("verified_at", { withTimezone: true }),
+		verifiedBy: text("verified_by"),
+		verificationReference: text("verification_reference"),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.defaultNow()
 			.notNull(),
@@ -1077,6 +1107,12 @@ export const surveyStudies = marketEntry.table(
 		check(
 			"survey_studies_publication_status_check",
 			sql`${table.publicationStatus} in ('draft', 'published', 'retired')`,
+		),
+		check(
+			"survey_studies_verification_check",
+			sql`(${table.verifiedAt} is null and ${table.verifiedBy} is null and ${table.verificationReference} is null)
+				or (${table.verifiedAt} is not null and ${table.verifiedBy} is not null
+					and ${table.verificationReference} is not null and not ${table.isDemo} and ${table.sourceUrl} is not null)`,
 		),
 	],
 );
@@ -1123,7 +1159,7 @@ export const surveyAggregates = marketEntry.table(
 		valuePercent: numeric("value_percent"),
 		valueNumeric: numeric("value_numeric"),
 		unit: text("unit").notNull().default("%"),
-		qualityStatus: text("quality_status").notNull().default("verified"),
+		qualityStatus: text("quality_status").notNull().default("supported"),
 	},
 	(table) => [
 		index("survey_aggregates_study_geo_idx").on(table.studyId, table.geoId),

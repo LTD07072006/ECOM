@@ -1,10 +1,10 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { isIP } from "node:net";
 import { databasePool } from "../db/pool";
+import { persistObservabilityEvent } from "../features/observability/repository";
 import { releaseRole } from "../features/releases/authorization";
 import { error } from "./http";
 import { getTelemetryStore, type TelemetryOutcome } from "./observability";
-import { persistObservabilityEvent } from "../features/observability/repository";
 
 const limits = {
 	search: 180,
@@ -18,6 +18,7 @@ const limits = {
 	layers: 60,
 	road_routes: 10,
 	site_visit_routes: 30,
+	journey: 60,
 } as const;
 const ceilings = {
 	search: 1800,
@@ -31,6 +32,7 @@ const ceilings = {
 	layers: 600,
 	road_routes: 100,
 	site_visit_routes: 300,
+	journey: 600,
 } as const;
 type QuotaRoute = keyof typeof limits;
 type Route = QuotaRoute | "health";

@@ -120,17 +120,23 @@ test("internal survey management API enforces steward auth and supports GET, POS
 			surveyRepo,
 			"createSurveyStudyRecord",
 		).mockResolvedValue({
-			studyId: "30000000-0000-4000-8000-000000000001",
-			code: "DEMO-RETAIL-2025",
-			publicationStatus: "published",
+			ok: true,
+			data: {
+				studyId: "30000000-0000-4000-8000-000000000001",
+				code: "DEMO-RETAIL-2025",
+				publicationStatus: "draft",
+			},
 		});
 		updateSurveySpy = spyOn(
 			surveyRepo,
 			"updateSurveyStudyStatus",
 		).mockResolvedValue({
-			study_id: "30000000-0000-4000-8000-000000000001",
-			code: "DEMO-RETAIL-2025",
-			publication_status: "retired",
+			ok: true,
+			data: {
+				studyId: "30000000-0000-4000-8000-000000000001",
+				code: "DEMO-RETAIL-2025",
+				publicationStatus: "retired",
+			},
 		});
 
 		const listRes = await getInternalSurveys(
@@ -162,7 +168,7 @@ test("internal survey management API enforces steward auth and supports GET, POS
 					sourceName: "Demo Institute",
 					sourceUrl: "https://nso.gov.vn/",
 					isDemo: true,
-					publicationStatus: "published",
+					publicationStatus: "draft",
 					questionCode: "Q1_CHANNEL",
 					promptVi: "Kênh ưu tiên",
 					promptEn: "Preferred channel",

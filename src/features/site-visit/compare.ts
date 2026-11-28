@@ -3,6 +3,10 @@ export type CompareRoute = {
 	destinationCode: string;
 	distanceMeters: number;
 	durationSeconds: number;
+	provider?: string;
+	calculatedOn?: string;
+	observedOn?: string;
+	sourceUrl?: string;
 };
 
 export function limitCandidates<T>(candidates: readonly T[]): T[] {

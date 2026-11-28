@@ -1,10 +1,11 @@
 import { spreadsheetCsvCell } from "../../lib/csv";
 import type { Profile } from "../geography/types";
-import type {
-	CriterionDefinition,
-	Evidence,
-	SectorId,
-	ScoringReason,
+import {
+	type CriterionDefinition,
+	type Evidence,
+	normalizeCustomerEvidence,
+	type ScoringReason,
+	type SectorId,
 } from "./model";
 
 export type DecisionScenarioExport = {
@@ -48,16 +49,51 @@ export type DecisionScenarioExport = {
 		sourceUrl: string | null;
 		isDemo: boolean;
 	};
+	demandAssessment?: {
+		status: "ready" | "insufficient_evidence";
+		score: number | null;
+		referenceGeoIds: string[];
+		minimum: number | null;
+		maximum: number | null;
+		parts: Array<{
+			geoId: string;
+			rawValue: number;
+			normalizedValue: number;
+			weight: number;
+			contribution: number;
+			formula: string;
+			source: string;
+			sourceUrl: string | null;
+			periodStart: string;
+			periodEnd: string;
+			segment: string;
+			method: string;
+			sampleSize: number;
+		}>;
+		reasons?: string[];
+	};
 	assessment: {
 		officialStatus: "computed" | "refused";
+		marketEntryStatus?:
+			| "official"
+			| "macro_screening"
+			| "insufficient_evidence";
+		marketEntryRefusalReasons?: string[];
 		officialRefusalCodes: string[];
 		officialScores: Array<{ id: string; name: string; score: number }>;
+		macroScreeningScores?: Array<{ id: string; name: string; score: number }>;
 		exploratoryWhatIfScores: Array<{
 			id: string;
 			name: string;
 			score: number;
 		}>;
 		exploratoryDisclaimer: string;
+		sensitivity?: {
+			steps: number;
+			winnerCounts: Record<string, number>;
+			stability: Record<string, number>;
+			reversalThresholds: Record<string, number>;
+		};
 	};
 };
 
@@ -78,7 +114,64 @@ export function buildDecisionScenarioExport(input: {
 		| { ok: false; reasons: ScoringReason[] }
 		| null;
 	exportedAt?: Date;
+	marketEntryResult?: {
+		status: "official" | "macro_screening" | "insufficient_evidence";
+		refusalReasons: string[];
+		results?: ReadonlyArray<{ id: string; name: string; score: number }>;
+	};
+	sensitivityResult?: {
+		steps: number;
+		winnerCounts: Record<string, number>;
+		stability: Record<string, number>;
+		reversalThresholds: Record<string, number>;
+	};
+	demandAssessment?: {
+		status: "ready" | "insufficient_evidence";
+		score: number | null;
+		reference: {
+			referenceGeoIds: string[];
+			minimum?: number;
+			maximum?: number;
+		};
+		parts: Array<{
+			geoId: string;
+			rawValue: number;
+			normalizedValue: number;
+			weight: number;
+			contribution: number;
+			formula: string;
+			provenance: {
+				source: string;
+				sourceUrl: string | null;
+				periodStart: string;
+				periodEnd: string;
+				segment: string;
+				method: string;
+				aggregateSampleSize: number;
+			};
+		}>;
+		reasons?: string[];
+	};
 }): DecisionScenarioExport {
+	const evidence = normalizeCustomerEvidence(input.evidence);
+	const demandAssessment = input.demandAssessment;
+	const marketEntry = input.marketEntryResult;
+	const officialScores = marketEntry
+		? marketEntry.status === "official"
+			? (marketEntry.results ?? [])
+			: []
+		: input.officialResult.ok
+			? input.officialResult.results
+			: [];
+	const roundScore = ({
+		id,
+		name,
+		score,
+	}: {
+		id: string;
+		name: string;
+		score: number;
+	}) => ({ id, name, score: Number(score.toFixed(2)) });
 	return {
 		exportedAt: (input.exportedAt ?? new Date()).toISOString(),
 		sector: input.sector,
@@ -121,28 +214,57 @@ export function buildDecisionScenarioExport(input: {
 			})),
 		},
 		customerEvidence: {
-			status: input.evidence.status,
-			segment: input.evidence.segment?.trim() || null,
-			sampleSize: input.evidence.sampleSize ?? null,
-			method: input.evidence.method?.trim() || null,
-			period: input.evidence.period?.trim() || null,
-			questionId: input.evidence.questionId?.trim() || null,
-			source: input.evidence.source?.trim() || null,
-			sourceUrl: input.evidence.sourceUrl?.trim() || null,
-			isDemo: Boolean(input.evidence.isDemo),
+			status: evidence.status,
+			segment: evidence.segment?.trim() || null,
+			sampleSize: evidence.sampleSize ?? null,
+			method: evidence.method?.trim() || null,
+			period: evidence.period?.trim() || null,
+			questionId: evidence.questionId?.trim() || null,
+			source: evidence.source?.trim() || null,
+			sourceUrl: evidence.sourceUrl?.trim() || null,
+			isDemo: Boolean(evidence.isDemo),
 		},
+		demandAssessment: demandAssessment
+			? {
+					status: demandAssessment.status,
+					score: demandAssessment.score,
+					referenceGeoIds: demandAssessment.reference.referenceGeoIds,
+					minimum: demandAssessment.reference.minimum ?? null,
+					maximum: demandAssessment.reference.maximum ?? null,
+					parts: demandAssessment.parts.map((part) => ({
+						geoId: part.geoId,
+						rawValue: part.rawValue,
+						normalizedValue: part.normalizedValue,
+						weight: part.weight,
+						contribution: part.contribution,
+						formula: part.formula,
+						source: part.provenance.source,
+						sourceUrl: part.provenance.sourceUrl,
+						periodStart: part.provenance.periodStart,
+						periodEnd: part.provenance.periodEnd,
+						segment: part.provenance.segment,
+						method: part.provenance.method,
+						sampleSize: part.provenance.aggregateSampleSize,
+					})),
+					reasons:
+						"reasons" in demandAssessment
+							? demandAssessment.reasons
+							: undefined,
+				}
+			: undefined,
 		assessment: {
-			officialStatus: input.officialResult.ok ? "computed" : "refused",
+			officialStatus: officialScores.length > 0 ? "computed" : "refused",
+			marketEntryStatus: input.marketEntryResult?.status,
+			marketEntryRefusalReasons: input.marketEntryResult?.refusalReasons,
+			sensitivity: input.sensitivityResult,
 			officialRefusalCodes: input.officialResult.ok
 				? []
 				: input.officialResult.reasons.map((reason) => reason.code),
-			officialScores: input.officialResult.ok
-				? input.officialResult.results.map((item) => ({
-						id: item.id,
-						name: item.name,
-						score: Number(item.score.toFixed(2)),
-					}))
-				: [],
+			officialScores: officialScores.map(roundScore),
+			macroScreeningScores:
+				marketEntry?.status === "macro_screening"
+					? marketEntry.results?.map(roundScore)
+					: undefined,
 			exploratoryWhatIfScores: input.whatIfResult?.ok
 				? input.whatIfResult.results.map((item) => ({
 						id: item.id,
@@ -178,12 +300,20 @@ export function decisionScenarioToCsv(payload: DecisionScenarioExport): string {
 		"dataset_version",
 		"official_score",
 		"exploratory_whatif_score",
+		"market_entry_status",
+		"macro_screening_score",
 	];
 	const officialByGeo = new Map(
 		payload.assessment.officialScores.map((item) => [item.id, item.score]),
 	);
 	const whatIfByGeo = new Map(
 		payload.assessment.exploratoryWhatIfScores.map((item) => [
+			item.id,
+			item.score,
+		]),
+	);
+	const screeningByGeo = new Map(
+		payload.assessment.macroScreeningScores?.map((item) => [
 			item.id,
 			item.score,
 		]),
@@ -213,6 +343,8 @@ export function decisionScenarioToCsv(payload: DecisionScenarioExport): string {
 				indicator.datasetVersion,
 				officialByGeo.get(province.id) ?? null,
 				whatIfByGeo.get(province.id) ?? null,
+				payload.assessment.marketEntryStatus ?? null,
+				screeningByGeo.get(province.id) ?? null,
 			]);
 		}
 	}

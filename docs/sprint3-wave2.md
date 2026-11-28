@@ -44,3 +44,10 @@ python scripts/prepare-sprint3-data.py <thu-muc-export> data/sprint3
 `/api/map/layers` trả các chuỗi tỉnh và POI từ dataset đã công bố. Trên MapLibre, chọn chỉ tiêu để tô màu tỉnh và bật sân bay độc lập. Chú giải chia miền giá trị của chuỗi đang xem thành bốn khoảng đều, với màu riêng cho dữ liệu thiếu.
 
 Đối chiếu nguồn hiển thị nhà cung cấp, phiên bản, đơn vị, địa giới, độ phủ, giấy phép, kỳ và phương pháp. UI chỉ tính chênh lệch khi khớp chỉ tiêu, định nghĩa, đơn vị, kỳ, phạm vi và phiên bản địa giới, đồng thời có đủ hai giá trị. Hồ sơ tỉnh ưu tiên kỳ mới nhất, rồi ưu tiên nguồn có độ phủ rộng hơn khi cùng kỳ.
+
+## Nghiên cứu bán lẻ trên bản đồ
+
+1. Chọn lớp **Bán lẻ và doanh thu dịch vụ tiêu dùng** và nhập ngưỡng. Chọn **Thêm tiêu chí lọc** để bổ sung tối đa hai chỉ tiêu và kỳ. Danh sách tỉnh và bản đồ áp dụng tất cả các ngưỡng cùng lúc. Liên kết chia sẻ giữ các tiêu chí số và trạng thái bật điểm bán.
+2. Mở một tỉnh và mở **Xu hướng theo thời gian**. Chuỗi bán lẻ gồm 2024 và 2025 từ cùng bảng `PL.V08.01` trên địa giới 34 tỉnh. Xu hướng chỉ ghép kỳ năm cùng nguồn, bảng, địa giới, đơn vị, phạm vi, định nghĩa và phương pháp. Ô thiếu số liệu vẫn để trống và phần chênh lệch chỉ hiển thị khi có giá trị cho cả hai kỳ gần nhất. [Bảng bán lẻ trên PX-Web](https://www.nso.gov.vn/px-web-2/?pxid=PLV0801&theme=PLV08Th%C6%B0%C6%A1ng+m%E1%BA%A1i)
+3. Bật **Hiện điểm bán lẻ thí điểm** và dùng **Định vị trên bản đồ**. Mẫu gồm ba trung tâm thương mại tại Hà Nội và Hải Phòng. Từng điểm có liên kết đơn vị vận hành và nguồn tọa độ. Dữ liệu mẫu được lưu trong [locations.json](../data/retail-pilot/locations.json) với ghi công OpenStreetMap và giấy phép ODbL. [Giấy phép OpenStreetMap](https://www.openstreetmap.org/copyright)
+4. Lưu tỉnh đang xem vào shortlist. Chọn **So sánh** khi có 2–3 tỉnh đã lưu.

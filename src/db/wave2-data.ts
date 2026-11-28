@@ -24,6 +24,7 @@ const manifestSchema = z.object({
 					scope: text,
 				}),
 				coverage: z.enum(["national_provinces", "selected_provinces"]),
+				year: z.number().int().min(2020).max(2100).optional(),
 				method: text,
 				limitations: text,
 				dataset,
@@ -123,6 +124,7 @@ export async function loadWave2(path: string) {
 
 	const series = await Promise.all(
 		manifest.series.map(async (entry) => {
+			const year = entry.year ?? manifest.year;
 			const data = observations.parse(await readDataset(path, entry.dataset));
 			const codes = data.values.map((row) => row.code);
 			if (entry.coverage === "national_provinces")
@@ -136,8 +138,9 @@ export async function loadWave2(path: string) {
 				);
 			}
 			if (
-				!data.periodLabel.startsWith(String(manifest.year)) ||
-				entry.dataset.dataAsOf !== `${manifest.year}-12-31`
+				year > manifest.year ||
+				!data.periodLabel.startsWith(String(year)) ||
+				entry.dataset.dataAsOf !== `${year}-12-31`
 			) {
 				throw new Error(`Invalid reporting period for ${entry.indicator.code}`);
 			}
@@ -157,7 +160,7 @@ export async function loadWave2(path: string) {
 				)
 					throw new Error(`Invalid value for ${code}`);
 			}
-			return { ...entry, ...data };
+			return { ...entry, ...data, year };
 		}),
 	);
 	const points = airports.parse(await readDataset(path, manifest.airports));

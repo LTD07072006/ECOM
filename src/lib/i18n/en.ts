@@ -95,8 +95,8 @@ export const en = {
 		"Select two or three areas to compare. Counts cover linked sites only.",
 	"district.empty": "No sub-areas match. Try changing your filters.",
 	"retail.evidenceContext":
-		"National context: the 2025 Household Living Standards Survey includes household spending. It is not a retail customer-needs study for the selected provinces and cannot be used to enable scoring.",
-	"retail.evidenceSource": "National Statistics Office: 2025 survey release",
+		"The national household survey provides spending context. Market Entry scoring uses separately verified provincial customer-needs evidence.",
+	"retail.evidenceSource": "National Statistics Office household survey (2024)",
 	"profile.parksExternal":
 		"Explore the Invest Vietnam industrial zones directory (external; verify local details and currency).",
 	"region.saveName": "Name this comparison",
@@ -224,6 +224,43 @@ export const en = {
 	"map.airportRecord": "Airport record",
 
 	"layers.aria": "Map layers",
+	"mapResearch.filters": "Additional map criteria",
+	"mapResearch.criterion": "Criterion {number}",
+	"mapResearch.indicator": "Indicator and period",
+	"mapResearch.chooseIndicator": "Choose an indicator",
+	"mapResearch.minimum": "Minimum for criterion {number}",
+	"mapResearch.maximum": "Maximum for criterion {number}",
+	"mapResearch.missingLayer":
+		"This source or period is unavailable. Select an available layer or remove the criterion.",
+	"mapResearch.invalidBounds":
+		"Enter valid numbers with a minimum no higher than the maximum.",
+	"mapResearch.remove": "Remove criterion {number}",
+	"mapResearch.add": "Add a filter criterion",
+	"mapResearch.summary":
+		"{matched} provinces match all active filters. {missing} have missing indicator data.",
+	"mapResearch.filteredProvinces": "Provinces matching active filters",
+	"mapResearch.noMatches": "No province matches the active filters.",
+	"mapResearch.trend": "Historical trend",
+	"mapResearch.trendSeries": "Trend indicator and source",
+	"mapResearch.currentLayer": "Use the current map layer",
+	"mapResearch.trendChange": "{from} → {to} · {difference} {unit}",
+	"mapResearch.trendUnavailable":
+		"At least two comparable annual periods with values are needed to calculate a change.",
+	"mapResearch.trendExcluded":
+		"{count} other layers are incompatible with this series.",
+	"mapResearch.trendTable": "Comparable annual observations",
+	"mapResearch.value": "Value and quality",
+	"mapResearch.source": "Source and release",
+	"mapResearch.retailTitle": "Retail location pilot",
+	"mapResearch.retailShow": "Show pilot retail locations",
+	"mapResearch.retailLimit":
+		"Selected shopping centres. Coverage is limited to the pilot sample. References checked {date}.",
+	"mapResearch.retailEmpty":
+		"No pilot location in the current selection. Coverage outside the sample is unknown.",
+	"mapResearch.retailOperator": "Operator source",
+	"mapResearch.retailLocation": "Coordinate source",
+	"mapResearch.locate": "Locate on map",
+	"mapResearch.locateNamed": "Locate {name} on map",
 	"layers.colourBy": "Colour provinces by",
 	"layers.boundaries": "Administrative boundaries",
 	"layers.legendAria": "Indicator legend",
@@ -428,7 +465,7 @@ export const en = {
 	"retail.notComparable": "Not comparable",
 	"retail.evidenceTitle": "Customer needs evidence",
 	"retail.evidenceNone":
-		"No customer needs study is available for the retail segment and selected provinces.",
+		"No customer needs study is available for the selected sector, segment and provinces.",
 	"retail.evidenceRequirement":
 		"A study needs a defined segment, covered locations, sample size, method, period and source before it can support an assessment.",
 	"retail.scoreTitle": "Weighted assessment",
@@ -736,7 +773,7 @@ export const en = {
 	"retail.criterionEnterprises": "Newly established enterprises",
 	"retail.criterionPopulation": "Average population",
 	"retail.minimumCriterion": "Minimum {label} ({unit})",
-	"retail.evidenceProvide": "Provide verified customer needs study metadata",
+	"retail.evidenceProvide": "Record self-reported study details",
 	"retail.evidenceSegment": "Target customer segment",
 	"retail.evidenceSample": "Sample size",
 	"retail.evidenceMethod": "Research method",
@@ -910,6 +947,7 @@ export const en = {
 	"search.exclusionSummary":
 		"{matched} matched · {missing} excluded (no data, never treated as 0) · {outOfRange} outside bounds",
 	"shortlist.openDecision": "Evaluate in scenario",
+	"shortlist.openSiteVisit": "Open in site visit",
 	"decision.targetSegment": "Target customer segment (investor assumption)",
 	"decision.targetSegmentPlaceholder":
 		"e.g. Urban middle-income households, Tier-1 industrial tenants",
@@ -918,7 +956,23 @@ export const en = {
 		"Record assumptions separately from published statistics (e.g. expected channel mix, logistics radius).",
 	"decision.resetScenario": "Reset saved scenario",
 	"decision.sensitivityWarning":
-		"Normalization sensitivity: adding or removing a province recalculates min–max bounds and can change relative scores and rankings.",
+		"Changing selected provinces can change the relative macro scores. Demand scores use fixed bounds from the verified study.",
+	"decision.demandCriterion": "Unmet customer needs",
+	"decision.sensitivityTitle": "Weight sensitivity",
+	"decision.sensitivityExploratory":
+		"Exploratory comparison based on published context.",
+	"decision.sensitivityUnavailable":
+		"Sensitivity is available once at least two provinces have comparable scores.",
+	"decision.sensitivityMethod":
+		"{count} scenarios in 5-point steps. The remaining weights keep their current proportions.",
+	"decision.sensitivityReversal":
+		"{from} → {to} when {criterion} reaches {weight}.",
+	"decision.sensitivityScenarios": "View all weight scenarios",
+	"decision.sensitivityWinner": "Top ranked province",
+	"decision.runMacroScreening": "Run macro screening",
+	"decision.officialMarketEntry": "Official Market Entry score",
+	"decision.macroScreeningOnly":
+		"Macro screening only. Verified and comparable customer demand is unavailable.",
 	"decision.exportScenarioJson": "Export scenario (JSON)",
 	"decision.exportScenarioCsv": "Export scenario (CSV)",
 	"decision.scenarioExported":
@@ -928,6 +982,10 @@ export const en = {
 	"decision.questionId": "Question ID (optional)",
 	"decision.evidenceMetaSummary":
 		"Segment: {segment} · n={sample} · Method: {method} · Period: {period} · Source: {source}",
+	"decision.evidenceStatus.verified": "Verified",
+	"decision.evidenceStatus.self_reported": "Self-reported",
+	"decision.evidenceStatus.synthetic": "Synthetic",
+	"decision.evidenceStatus.unavailable": "Unavailable",
 	"layers.qualityVerifiedNote":
 		"Verified: directly published from an official statistical release.",
 	"layers.qualitySupportedNote":
@@ -969,6 +1027,9 @@ export const en = {
 		"No featured zone or project records match the selected province/sector filter.",
 	"opportunities.readyAvailable": "Land available",
 	"opportunities.readyEarly": "Early-stage / planning",
+	"opportunities.readinessFilter": "Readiness",
+	"opportunities.filterAll": "All statuses",
+	"opportunities.filterReview": "Under review",
 	"opportunities.areaMeta":
 		"Available: {available} / {total} ha (Occupancy: {occupancy}%)",
 	"opportunities.capitalMeta": "Target capital: USD {min}M – {max}M",
@@ -986,7 +1047,8 @@ export const en = {
 	"surveys.pageTitle": "Customer needs survey management (F04/T04)",
 	"surveys.pageLede":
 		"Steward workspace to register, publish, or retire aggregate customer needs studies for decision scenarios.",
-	"surveys.authTitle": "Steward authentication",
+	"surveys.authTitle": "Operator authentication",
+	"surveys.operatorToken": "Operator token",
 	"surveys.loadButton": "Load survey studies",
 	"surveys.loadFailed": "Failed to load survey studies.",
 	"surveys.loadedCount": "Loaded {count} survey study record(s).",
@@ -997,14 +1059,106 @@ export const en = {
 	"surveys.periodStart": "Start date",
 	"surveys.periodEnd": "End date",
 	"surveys.isDemoLabel": "Mark as synthetic DEMO study",
-	"surveys.coveredProvinces": "Covered provinces",
-	"surveys.publishNew": "Save & publish study",
-	"surveys.saved": "Survey study saved and published.",
+	"surveys.promptVi": "Survey question (Vietnamese)",
+	"surveys.promptEn": "Survey question (English)",
+	"surveys.provinceIds": "Province IDs for CSV",
+	"surveys.csvLabel":
+		"Aggregate CSV or TSV (geoId,sampleSize,optionLabel,valuePercent)",
+	"surveys.csvFile": "Upload aggregate CSV or TSV",
+	"surveys.csvRequired": "Enter or upload survey aggregates before saving.",
+	"surveys.saveDraft": "Save draft",
+	"surveys.saved": "Survey draft saved.",
 	"surveys.saveFailed": "Could not save survey study.",
 	"surveys.listTitle": "Registered survey studies",
 	"surveys.empty": "No survey studies loaded yet.",
 	"surveys.actionPublish": "Publish",
 	"surveys.actionRetire": "Retire",
+	"surveys.reopen": "Return to draft",
+	"surveys.aggregateCount": "View {count} aggregate rows",
+	"surveys.verify": "Verify published study",
+	"surveys.verifyHint":
+		"Check the original report, question, sampling method and province totals before verifying.",
+	"surveys.reviewReference": "Source review reference",
+	"surveys.reviewDetails": "Verified by {actor} · {reference}",
+	"surveys.quality.open": "Check data quality",
+	"surveys.quality.close": "Hide quality report",
+	"surveys.quality.title": "Survey quality report",
+	"surveys.quality.loadFailed": "Could not load the quality report.",
+	"surveys.quality.publication": "Publication status",
+	"surveys.quality.canPublish":
+		"Ready to publish. The study keeps its current evidence classification.",
+	"surveys.quality.cannotPublish":
+		"Resolve the findings below before publishing.",
+	"surveys.quality.status.published": "Published",
+	"surveys.quality.status.retired": "Retired",
+	"surveys.quality.verification": "Evidence verification",
+	"surveys.quality.sampleSummary":
+		"{actual} respondents · {minimum} required for verification in this sector",
+	"surveys.quality.scoring": "Official scoring eligibility",
+	"surveys.quality.scoringBlocked":
+		"The data do not yet qualify for official scoring.",
+	"surveys.quality.scoringReady":
+		"At least two provinces meet the survey and macro data requirements.",
+	"surveys.quality.coverage": "Province coverage",
+	"surveys.quality.coverageSummary":
+		"{covered} of {total} provinces have survey rows. {compatible} are in the demand reference cohort. Geography version {version}.",
+	"surveys.quality.unsampled": "{count} provinces without survey rows",
+	"surveys.quality.rows": "Province survey rows",
+	"surveys.quality.province": "Province",
+	"surveys.quality.question": "Question and response",
+	"surveys.quality.value": "Reported value",
+	"surveys.quality.findings": "Findings",
+	"surveys.quality.outsideRelease":
+		"Province outside the current geography release.",
+	"surveys.quality.macroCriteria": "Macro scoring criteria",
+	"surveys.quality.macroMissing": "Missing values in {provinces}",
+	"surveys.quality.macroUnapproved": "Scoring approval pending in {provinces}",
+	"surveys.quality.macroPeriodMismatch":
+		"Survey reference year {year} does not match the indicator period in {provinces}",
+	"surveys.quality.macroIncompatible":
+		"Incompatible period, source, dataset, unit, scope, or definition across {provinces}",
+	"surveys.quality.issue.emptyStudy": "The study has no province survey rows.",
+	"surveys.quality.issue.invalidPeriod":
+		"The survey period has missing or invalid dates.",
+	"surveys.quality.issue.invalidStudySample":
+		"Enter a valid total study sample.",
+	"surveys.quality.issue.invalidRows": "Review the flagged survey rows below.",
+	"surveys.quality.issue.invalidProvince":
+		"The row references an unknown province or another geography level.",
+	"surveys.quality.issue.invalidQuestion":
+		"The row lacks a valid question or response for this study.",
+	"surveys.quality.issue.invalidSample":
+		"Check the province sample. Verification requires at least two and the sample must fit within the study total.",
+	"surveys.quality.issue.duplicateAggregate":
+		"Duplicate response for this question and province.",
+	"surveys.quality.issue.inconsistentSample":
+		"Rows for this question and province use different sample sizes.",
+	"surveys.quality.issue.sampleExceedsStudy":
+		"Combined province samples exceed the study total.",
+	"surveys.quality.issue.missingValue":
+		"The percentage is missing or unavailable.",
+	"surveys.quality.issue.invalidValue":
+		"The value must be a percentage between 0 and 100.",
+	"surveys.quality.issue.noReference":
+		"This row is outside the compatible demand reference cohort.",
+	"surveys.quality.issue.lowSample":
+		"The total sample is below the sector minimum for verification.",
+	"surveys.quality.issue.missingSource":
+		"Verification requires a named source and an HTTPS report link.",
+	"surveys.quality.issue.missingMethod":
+		"Verification requires a documented method and target segment.",
+	"surveys.quality.issue.synthetic":
+		"DEMO data cannot qualify for official scoring.",
+	"surveys.quality.issue.missingDemandQuestion":
+		"The study lacks a question measuring unmet customer needs.",
+	"surveys.quality.issue.noDemandCohort":
+		"At least two provinces in the current release need compatible demand data.",
+	"surveys.quality.issue.notVerified":
+		"Official scoring requires published evidence verified by a reviewer.",
+	"surveys.quality.issue.catalogUnavailable":
+		"The published province catalog is unavailable.",
+	"surveys.quality.issue.noMacroPair":
+		"At least two provinces in the demand cohort need compatible and approved macro indicators.",
 
 	"micro.tabsAria": "Place profile views",
 	"micro.tabOverview": "Overview & Indicators",

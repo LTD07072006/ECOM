@@ -1,8 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import {
-	createTelemetryStore,
-	summarizeTelemetry,
 	type ApiTelemetryEvent,
+	clearJourneyEvents,
+	createTelemetryStore,
+	getJourneyEvents,
+	recordJourneyEvent,
+	summarizeTelemetry,
 } from "../../src/lib/observability";
 
 const event = (
@@ -81,5 +84,18 @@ describe("observability telemetry", () => {
 			{ route: "site_visit_routes", requests: 1, p50: 10, p95: 10 },
 			{ route: "search", requests: 1, p50: 900, p95: 900 },
 		]);
+	});
+
+	test("stores journey metrics separately while projecting safe stage events", () => {
+		clearJourneyEvents();
+		recordJourneyEvent({
+			type: "journey_performance",
+			journey: "map-compare-report",
+			totalMs: 900,
+			stages: { map: 100, compare: 250, report: 550 },
+			completed: true,
+			occurredAt: Date.now(),
+		});
+		expect(getJourneyEvents()).toHaveLength(1);
 	});
 });

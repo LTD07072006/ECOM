@@ -237,6 +237,10 @@ export function SiteVisitWorkspace({
 								destinationCode: target.code,
 								distanceMeters: data.distanceMeters,
 								durationSeconds: data.durationSeconds,
+								provider: data.provider,
+								calculatedOn: data.calculatedOn,
+								observedOn: data.observedOn,
+								sourceUrl: data.sourceUrl,
 							};
 						} catch {
 							return null;
@@ -265,7 +269,7 @@ export function SiteVisitWorkspace({
 	const calculateItinerary = useCallback(async () => {
 		if (itineraryStops.length < 2) return;
 		setPending(true);
-		const legs = await Promise.all(
+		const legs: Array<ItineraryLeg | null> = await Promise.all(
 			itineraryStops.slice(1).map(async (stop, index) => {
 				const from = itineraryStops[index];
 				if (!from) return null;
@@ -289,8 +293,14 @@ export function SiteVisitWorkspace({
 						toId: stop.label,
 						distanceMeters: payload.data.distanceMeters,
 						durationSeconds: payload.data.durationSeconds,
-						status: payload.data.mode === "baseline" ? "baseline" : "live",
-					} satisfies ItineraryLeg;
+						status: (payload.data.mode === "baseline"
+							? "baseline"
+							: "live") as ItineraryLeg["status"],
+						provider: payload.data.provider,
+						calculatedOn: payload.data.calculatedOn,
+						observedOn: payload.data.observedOn,
+						sourceUrl: payload.data.sourceUrl,
+					} as ItineraryLeg;
 				} catch {
 					return {
 						fromId: from.label,
@@ -298,7 +308,7 @@ export function SiteVisitWorkspace({
 						distanceMeters: 0,
 						durationSeconds: 0,
 						status: "unavailable",
-					} satisfies ItineraryLeg;
+					} as ItineraryLeg;
 				}
 			}),
 		);
@@ -543,6 +553,22 @@ export function SiteVisitWorkspace({
 											)}{" "}
 											km ·{" "}
 											{formatNumber(Math.round(route.durationSeconds / 60))} min
+											{route.provider ? ` · ${route.provider}` : ""}
+											{route.calculatedOn
+												? ` · ${new Date(route.calculatedOn).toLocaleString()}`
+												: ""}
+											{route.observedOn
+												? ` · observed ${route.observedOn}`
+												: ""}
+											{route.sourceUrl ? (
+												<a
+													href={route.sourceUrl}
+													target="_blank"
+													rel="noreferrer"
+												>
+													{t("siteVisit.source")}
+												</a>
+											) : null}
 										</span>
 									))}
 								</div>
@@ -570,6 +596,25 @@ export function SiteVisitWorkspace({
 								>
 									↑
 								</button>
+								{itineraryLegs[index - 1] ? (
+									<small>
+										{itineraryLegs[index - 1]?.provider ?? "none"} ·{" "}
+										{itineraryLegs[index - 1]?.calculatedOn
+											? new Date(
+													itineraryLegs[index - 1]?.calculatedOn ?? "",
+												).toLocaleString()
+											: "unavailable"}
+										{itineraryLegs[index - 1]?.sourceUrl ? (
+											<a
+												href={itineraryLegs[index - 1]?.sourceUrl}
+												target="_blank"
+												rel="noreferrer"
+											>
+												{t("siteVisit.source")}
+											</a>
+										) : null}
+									</small>
+								) : null}
 								<button
 									type="button"
 									disabled={index === itineraryStops.length - 1}

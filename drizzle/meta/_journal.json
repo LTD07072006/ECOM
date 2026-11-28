@@ -141,6 +141,20 @@
       "when": 1795444200000,
       "tag": "0019_review_workflows",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1795853339386,
+      "tag": "0020_survey_verification",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1795854000000,
+      "tag": "0021_decision_scenario_snapshots",
+      "breakpoints": true
     }
   ]
 }

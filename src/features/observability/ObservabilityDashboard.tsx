@@ -83,6 +83,36 @@ export function ObservabilityDashboard() {
 						<strong>429: {metrics.summary.quota}</strong>
 						<strong>Fallbacks: {metrics.summary.fallbacks}</strong>
 					</section>
+					<section aria-labelledby="journey-performance-title">
+						<h2 id="journey-performance-title">Map → compare → report</h2>
+						<p className="muted">
+							Journey stages are recorded without request URLs, coordinates, or
+							request contents.
+						</p>
+						<table>
+							<caption>Journey stage latency</caption>
+							<thead>
+								<tr>
+									<th scope="col">Stage</th>
+									<th scope="col">Requests</th>
+									<th scope="col">P50</th>
+									<th scope="col">P95</th>
+								</tr>
+							</thead>
+							<tbody>
+								{metrics.summary.routes
+									.filter((row) => row.route.startsWith("journey_"))
+									.map((row) => (
+										<tr key={row.route}>
+											<th scope="row">{row.route.replace("journey_", "")}</th>
+											<td>{row.requests}</td>
+											<td>{row.p50} ms</td>
+											<td>{row.p95} ms</td>
+										</tr>
+									))}
+							</tbody>
+						</table>
+					</section>
 					<table>
 						<caption>Latency by API route</caption>
 						<thead>

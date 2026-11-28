@@ -82,6 +82,38 @@ test("retail scenario filters and compares provinces before explaining why scori
 	).toBeLessThanOrEqual(390);
 });
 
+test("weight sensitivity varies all four manufacturing criteria in explicit what-if mode", async ({
+	page,
+}) => {
+	await page
+		.context()
+		.addCookies([{ name: "ecom_locale", value: "en", url: baseUrl }]);
+	await page.goto(`${baseUrl}/decision`);
+	const sector = page.getByRole("combobox", { name: "Sector", exact: true });
+	await expect(async () => {
+		await sector.selectOption("manufacturing");
+		await expect(page.getByText("34 provinces match.")).toBeVisible({
+			timeout: 1000,
+		});
+	}).toPass({ timeout: 15_000 });
+	const places = page.getByRole("group", { name: "Provinces" });
+	await places.getByLabel("Hà Nội City", { exact: true }).check();
+	await places.getByLabel("Hồ Chí Minh City", { exact: true }).check();
+	const sensitivity = page.getByRole("region", { name: "Weight sensitivity" });
+	await expect(sensitivity).toContainText("Sensitivity is available once");
+	await page
+		.getByRole("button", { name: "Exploratory weighted comparison (What-if)" })
+		.click();
+	await expect(sensitivity).toContainText(
+		"Exploratory comparison based on published context",
+	);
+	await expect(sensitivity).toContainText("84 scenarios");
+	await sensitivity
+		.getByText("View all weight scenarios", { exact: true })
+		.click();
+	await expect(sensitivity.getByRole("columnheader")).toHaveCount(5);
+});
+
 test("switching VI and EN on / does not refetch map boundaries, shortlist batch, or comparison data", async ({
 	page,
 	request,

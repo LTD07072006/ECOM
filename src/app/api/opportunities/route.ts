@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { OpportunityReadiness } from "../../../features/decision/investment-opportunities";
 import { loadInvestmentOpportunities } from "../../../features/decision/investment-opportunities-repository";
 import { boundedQuery, observeApi } from "../../../lib/api-operations";
 import { error, json } from "../../../lib/http";
@@ -37,10 +38,27 @@ export function GET(request: Request) {
 		) {
 			return error("Invalid provinceCodes parameter.", 400);
 		}
+		const readinessRaw = params.get("readiness")?.trim();
+		const readinessStatuses = readinessRaw
+			? readinessRaw
+					.split(",")
+					.filter((value): value is OpportunityReadiness =>
+						["early_stage", "available", "under_review", "closed"].includes(
+							value,
+						),
+					)
+			: undefined;
+		if (
+			readinessRaw &&
+			(!readinessStatuses || readinessStatuses.length === 0)
+		) {
+			return error("Invalid readiness parameter.", 400);
+		}
 
 		const opportunities = await loadInvestmentOpportunities({
 			sector: parsedSector?.success ? parsedSector.data : undefined,
 			provinceCodes,
+			readinessStatuses,
 		});
 
 		return json({
