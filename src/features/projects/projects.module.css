@@ -1,0 +1,148 @@
+.shell {
+	max-width: 1180px;
+	margin: 0 auto;
+	padding: 2rem 1.25rem 4rem;
+}
+.header {
+	display: flex;
+	justify-content: space-between;
+	gap: 1rem;
+	align-items: flex-start;
+	margin-bottom: 1.5rem;
+}
+.header h1,
+.header h2,
+.header h3 {
+	margin-top: 0;
+}
+.grid {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(280px, 360px);
+	gap: 1rem;
+	align-items: start;
+}
+.card {
+	background: var(--surface, #fff);
+	border: 1px solid var(--border, #d8dedb);
+	border-radius: 0.7rem;
+	padding: 1rem;
+}
+.form {
+	display: grid;
+	gap: 0.8rem;
+}
+.field {
+	display: grid;
+	gap: 0.3rem;
+}
+.field input,
+.field select,
+.field textarea {
+	width: 100%;
+	box-sizing: border-box;
+}
+.actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.6rem;
+}
+.error {
+	color: #a51c30;
+	margin: 0.5rem 0;
+}
+.notice {
+	color: #365b4c;
+	margin: 0.5rem 0;
+}
+.projectList {
+	display: grid;
+	gap: 0.7rem;
+}
+.projectLink {
+	display: block;
+	color: inherit;
+	text-decoration: none;
+	border: 1px solid var(--border, #d8dedb);
+	border-radius: 0.6rem;
+	padding: 0.85rem;
+}
+.projectLink:hover,
+.projectLink:focus-visible {
+	border-color: currentColor;
+}
+.projectLink h2 {
+	font-size: 1.1rem;
+	margin: 0 0 0.35rem;
+}
+.meta {
+	color: var(--muted, #5d6d67);
+	font-size: 0.9rem;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.4rem 0.8rem;
+}
+.badge {
+	display: inline-block;
+	border-radius: 999px;
+	padding: 0.15rem 0.55rem;
+	background: #e7f0eb;
+	color: #245340;
+	font-size: 0.82rem;
+}
+.tabs {
+	display: flex;
+	gap: 0.35rem;
+	flex-wrap: wrap;
+	border-bottom: 1px solid var(--border, #d8dedb);
+	margin-bottom: 1rem;
+}
+.tab {
+	border: 0;
+	background: transparent;
+	border-bottom: 3px solid transparent;
+	padding: 0.65rem 0.75rem;
+	cursor: pointer;
+}
+.tabActive {
+	border-bottom-color: currentColor;
+	font-weight: 700;
+}
+.tableWrap {
+	overflow-x: auto;
+}
+.table {
+	border-collapse: collapse;
+	width: 100%;
+}
+.table th,
+.table td {
+	border-bottom: 1px solid var(--border, #d8dedb);
+	padding: 0.6rem 0.45rem;
+	text-align: left;
+	vertical-align: top;
+}
+.placeholder {
+	min-height: 3rem;
+	margin-top: 1rem;
+	border: 1px dashed var(--border, #d8dedb);
+	border-radius: 0.5rem;
+}
+.muted {
+	color: var(--muted, #5d6d67);
+}
+.json {
+	max-height: 20rem;
+	overflow: auto;
+	white-space: pre-wrap;
+	background: #f5f7f6;
+	padding: 0.7rem;
+}
+@media (max-width: 760px) {
+	.grid {
+		grid-template-columns: 1fr;
+	}
+	.header {
+		display: block;
+	}
+}

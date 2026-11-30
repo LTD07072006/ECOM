@@ -10,7 +10,7 @@ import {
 	inquiryReferencePattern,
 	inquiryStatuses,
 } from "../../../../../features/inquiries/validation";
-import { releaseIdentity } from "../../../../../features/releases/authorization";
+import { verifyRequestOperatorSession } from "../../../../../features/releases/authorization";
 import { boundedQuery, observeApi } from "../../../../../lib/api-operations";
 import { error, json, readBoundedJson } from "../../../../../lib/http";
 
@@ -35,7 +35,7 @@ export async function GET(
 		"internal",
 		request,
 		async () => {
-			const identity = releaseIdentity(request);
+			const identity = await verifyRequestOperatorSession(request);
 			if (!identity || identity.role !== "steward")
 				return error("A valid steward access token is required.", 401);
 			if (!boundedQuery(request))
@@ -64,7 +64,7 @@ export async function PATCH(
 		"internal",
 		request,
 		async () => {
-			const identity = releaseIdentity(request);
+			const identity = await verifyRequestOperatorSession(request);
 			if (!identity || identity.role !== "steward")
 				return error("A valid steward access token is required.", 401);
 			if (!boundedQuery(request))

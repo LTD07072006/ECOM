@@ -9,8 +9,12 @@ import { LocaleSwitcher } from "../lib/i18n/switcher";
 export function SiteHeader() {
 	const { t } = useI18n();
 	const pathname = usePathname() ?? "/";
+	if (pathname === "/embed" || pathname.startsWith("/embed/")) {
+		return null;
+	}
 	const isInternal =
 		pathname === "/internal" || pathname.startsWith("/internal/");
+	const isPortal = /^\/(projects|partner|field|portal)(\/|$)/.test(pathname);
 
 	function focusMain() {
 		const main = document.querySelector("main");
@@ -69,6 +73,15 @@ export function SiteHeader() {
 								>
 									{t("meta.releaseTitle")}
 								</Link>
+								<Link
+									href="/projects"
+									className="site-nav-link"
+									aria-current={
+										pathname.startsWith("/projects") ? "page" : undefined
+									}
+								>
+									{t("nav.projects")}
+								</Link>
 								<Link href="/" className="site-nav-link">
 									{t("nav.map")}
 								</Link>
@@ -100,6 +113,26 @@ export function SiteHeader() {
 								>
 									{t("nav.investorGuide")}
 								</Link>
+								<Link
+									href="/parcels"
+									className="site-nav-link"
+									aria-current={
+										pathname.startsWith("/parcels") ? "page" : undefined
+									}
+								>
+									{t("nav.parcels")}
+								</Link>
+								{isPortal && (
+									<Link
+										href="/projects"
+										className="site-nav-link"
+										aria-current={
+											pathname.startsWith("/projects") ? "page" : undefined
+										}
+									>
+										{t("nav.projects")}
+									</Link>
+								)}
 								<Link
 									href="/inquiries/status"
 									className="site-nav-link"

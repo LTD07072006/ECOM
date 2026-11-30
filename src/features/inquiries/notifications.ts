@@ -254,6 +254,8 @@ export async function flushPendingNotifications(
         from market_entry.inquiry_notifications n
         join market_entry.investor_inquiries i on i.inquiry_id = n.inquiry_id
         where (n.status = 'pending' or (n.status = 'failed' and n.attempts < ${MAX_NOTIFICATION_ATTEMPTS}))
+          and i.anonymized_at is null
+          and i.retention_at > now()
           and (${options.inquiryId ?? null}::uuid is null or n.inquiry_id = ${options.inquiryId ?? null}::uuid)
         order by n.created_at asc
         limit ${limit}
@@ -304,6 +306,7 @@ export async function flushPendingNotifications(
               last_error = ${next.lastError},
               sent_at = case when ${next.sent} then now() else sent_at end
           where notification_id = ${row.notification_id}
+            and status in ('pending', 'failed')
         `;
 			}
 

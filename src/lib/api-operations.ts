@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { isIP } from "node:net";
 import { databasePool } from "../db/pool";
 import { releaseRole } from "../features/releases/authorization";
-import { error } from "./http";
+import { error, verifySameOriginMutation } from "./http";
 
 const limits = {
 	search: 180,
@@ -10,6 +10,8 @@ const limits = {
 	compare: 60,
 	export: 30,
 	internal: 120,
+	internal_auth: 15,
+	partner: 120,
 	inquiries: 10,
 	inquiry_status: 20,
 	boundaries: 60,
@@ -21,8 +23,10 @@ const ceilings = {
 	compare: 600,
 	export: 300,
 	internal: 1200,
+	internal_auth: 150,
+	partner: 2400,
 	inquiries: 100,
-	inquiry_status: 200,
+	inquiry_status: 600,
 	boundaries: 600,
 	layers: 600,
 } as const;
@@ -103,9 +107,12 @@ function trustedClient(request: Request, scope: string) {
 	const address = canonicalClientIp(
 		request.headers.get("x-ecom-client-ip") ?? "",
 	);
+	const quotaSecret = process.env.ECOM_QUOTA_HMAC_KEY?.trim();
+	const hmacKey =
+		quotaSecret && quotaSecret.length >= 32 ? quotaSecret : secret;
 	return (
 		address &&
-		createHmac("sha256", secret)
+		createHmac("sha256", hmacKey)
 			.update(`quota:${scope}:${address}`)
 			.digest("hex")
 	);
@@ -172,6 +179,10 @@ async function takeQuota(route: QuotaRoute, request: Request) {
 	const total = (localQuotas.get(scope) ?? 0) + 1;
 	const limited = count > limit || total > ceiling;
 	if (!limited) {
+		if (!localQuotas.has(key) && localQuotas.size >= 20_000) {
+			const oldest = localQuotas.keys().next().value;
+			if (oldest) localQuotas.delete(oldest);
+		}
 		localQuotas.set(key, count);
 		localQuotas.set(scope, total);
 	}
@@ -196,10 +207,21 @@ export async function observeApi(
 	const started = performance.now();
 	let response: Response;
 	try {
-		const quota = quotaRoutes.has(route)
-			? await takeQuota(route as QuotaRoute, request)
-			: null;
-		if (quota?.untrusted) {
+		const hasSessionCookie =
+			/(?:^|;\s*)(?:ecom_operator_session|ecom_portal_session)=/.test(
+				request.headers.get("cookie") ?? "",
+			);
+		const csrfFailure =
+			route === "internal" || route === "internal_auth" || hasSessionCookie
+				? verifySameOriginMutation(request)
+				: null;
+		const quota =
+			csrfFailure === null && quotaRoutes.has(route)
+				? await takeQuota(route as QuotaRoute, request)
+				: null;
+		if (csrfFailure) {
+			response = csrfFailure;
+		} else if (quota?.untrusted) {
 			response = error("The service is temporarily unavailable.", 503);
 		} else if (quota?.wait) {
 			response = error("Too many requests. Try again shortly.", 429);
@@ -219,7 +241,7 @@ export async function observeApi(
 		}
 		response = error("The service is temporarily unavailable.", 503);
 	}
-	if (privateResponse || route === "internal") {
+	if (privateResponse || route === "internal" || route === "internal_auth") {
 		response.headers.set("Cache-Control", "private, no-store");
 		response.headers.set("Vary", "Authorization, Cookie");
 	} else if (!response.headers.has("Cache-Control")) {

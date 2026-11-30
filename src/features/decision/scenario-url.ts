@@ -1,4 +1,4 @@
-import type { SectorId } from "./model";
+import { SECTOR_IDS, type SectorId } from "./model";
 import type { WageRegion } from "./site-screening";
 
 export type ScenarioParams = {
@@ -34,13 +34,9 @@ export function parseScenarioParams(params: URLSearchParams): ScenarioParams {
 	)
 		result.geos = geos;
 	const sector = single("sector");
-	if (
-		sector === "retail" ||
-		sector === "manufacturing" ||
-		sector === "logistics" ||
-		sector === "enterprise"
-	)
-		result.sector = sector;
+	if (sector && (SECTOR_IDS as readonly string[]).includes(sector)) {
+		result.sector = sector as SectorId;
+	}
 	const region = single("region");
 	if (region === "I" || region === "II" || region === "III" || region === "IV")
 		result.region = region;

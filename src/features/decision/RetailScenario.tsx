@@ -37,6 +37,7 @@ import {
 	type InvestmentOpportunityItem,
 } from "./investment-opportunities";
 import { InvestmentOpportunitiesPanel } from "./InvestmentOpportunitiesPanel";
+import { VerticalPackPanel } from "./VerticalPackPanel";
 import { buildExecutiveBriefMarkdown } from "./executive-brief";
 import {
 	buildDecisionScenarioExport,
@@ -126,7 +127,7 @@ export function RetailScenario({
 	investmentIncentives?: readonly InvestmentIncentiveItem[];
 	investmentOpportunities?: readonly InvestmentOpportunityItem[];
 }) {
-	const { t, tc, locale, formatNumber } = useI18n();
+	const { t, tc, locale, uiLocale, formatNumber } = useI18n();
 	const [sector, setSector] = useState<"" | SectorId>("");
 	const [targetSegment, setTargetSegment] = useState("");
 	const [hypotheses, setHypotheses] = useState("");
@@ -495,6 +496,7 @@ export function RetailScenario({
 		if (!activeScenario || !sector || chosen.length === 0) return;
 		const md = buildExecutiveBriefMarkdown({
 			locale,
+			uiLocale,
 			sector,
 			sectorLabel: t(activeScenario.labelKey),
 			targetSegment,
@@ -562,6 +564,11 @@ export function RetailScenario({
 							<option value="manufacturing">{t("retail.manufacturing")}</option>
 							<option value="logistics">{t("retail.logistics")}</option>
 							<option value="enterprise">{t("retail.enterprise")}</option>
+							<option value="data_center">{t("retail.dataCenter")}</option>
+							<option value="semiconductor">{t("retail.semiconductor")}</option>
+							<option value="agritech_coldchain">
+								{t("retail.agritechColdchain")}
+							</option>
 						</select>
 					</label>
 					<label className="form-field">
@@ -618,6 +625,7 @@ export function RetailScenario({
 					</div>
 				)}
 			</section>
+			{sector && <VerticalPackPanel sector={sector} />}
 			{activeScenario && (
 				<>
 					<section aria-labelledby="filters-title">

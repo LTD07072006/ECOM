@@ -6,7 +6,7 @@ import {
 	type LegalChecklistBySector,
 	type LegalReadinessItem,
 } from "./legal-readiness";
-import type { SectorId } from "./model";
+import { SECTOR_IDS, type SectorId } from "./model";
 
 type LegalChecklistRow = {
 	requirement_id: string;
@@ -35,12 +35,7 @@ type LegalChecklistRow = {
 	ref_status: LegalReadinessItem["reference"]["status"];
 };
 
-const sectorIds: readonly SectorId[] = [
-	"retail",
-	"manufacturing",
-	"logistics",
-	"enterprise",
-];
+const sectorIds: readonly SectorId[] = SECTOR_IDS;
 
 function cloneDefaults(): LegalChecklistBySector {
 	return {
@@ -48,6 +43,9 @@ function cloneDefaults(): LegalChecklistBySector {
 		manufacturing: [...defaultLegalChecklistBySector.manufacturing],
 		logistics: [...defaultLegalChecklistBySector.logistics],
 		enterprise: [...defaultLegalChecklistBySector.enterprise],
+		data_center: [...defaultLegalChecklistBySector.data_center],
+		semiconductor: [...defaultLegalChecklistBySector.semiconductor],
+		agritech_coldchain: [...defaultLegalChecklistBySector.agritech_coldchain],
 	};
 }
 
@@ -94,6 +92,9 @@ export async function loadLegalChecklistBySector(): Promise<LegalChecklistBySect
 			manufacturing: [],
 			logistics: [],
 			enterprise: [],
+			data_center: [],
+			semiconductor: [],
+			agritech_coldchain: [],
 		};
 
 		for (const row of rows) {

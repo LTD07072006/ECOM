@@ -1,0 +1,11 @@
+.field-page { max-width: 40rem; margin: 0 auto; padding: .75rem 1rem 4rem; }
+.field-app label { display: grid; gap: .25rem; margin: .5rem 0; }
+.field-app select, .field-app input:not([type="radio"]) { min-height: 44px; font-size: 1rem; }
+.field-online, .field-offline { position: sticky; top: 0; z-index: 2; padding: .5rem .75rem; border-radius: .5rem; display: flex; gap: .5rem; align-items: center; justify-content: space-between; }
+.field-online { background: #e8f3ea; }
+.field-offline { background: #fff4e5; }
+.field-photo { display: grid; gap: .5rem; margin: 1rem 0; }
+.field-photo .btn { text-align: center; min-height: 48px; display: grid; place-items: center; }
+.field-item { border: 1px solid #ddd6c8; border-radius: .5rem; padding: .5rem .75rem; margin: .5rem 0; }
+.field-item legend { font-weight: 600; }
+.field-choice { display: inline-flex !important; gap: .35rem; align-items: center; margin-right: 1rem !important; min-height: 44px; }

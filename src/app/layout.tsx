@@ -25,14 +25,14 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function RootLayout({
 	children,
 }: Readonly<{ children: React.ReactNode }>) {
-	const { locale } = await getI18n();
+	const { uiLocale } = await getI18n();
 	return (
 		<html
-			lang={locale}
+			lang={uiLocale}
 			className={`${beVietnamPro.variable} ${beVietnamPro.className}`}
 		>
 			<body className={beVietnamPro.className}>
-				<LocaleProvider locale={locale}>
+				<LocaleProvider locale={uiLocale}>
 					<SiteHeader />
 					{children}
 				</LocaleProvider>

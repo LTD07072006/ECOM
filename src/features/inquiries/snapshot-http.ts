@@ -1,7 +1,7 @@
 import { boundedQuery, observeApi } from "../../lib/api-operations";
 import { error } from "../../lib/http";
 import {
-	releaseIdentity,
+	verifyRequestOperatorSession,
 	type OperatorIdentity,
 } from "../releases/authorization";
 
@@ -13,7 +13,7 @@ export function withStewardSnapshot(
 		"internal",
 		request,
 		async () => {
-			const identity = releaseIdentity(request);
+			const identity = await verifyRequestOperatorSession(request);
 			if (!identity || identity.role !== "steward")
 				return error("A valid steward access token is required.", 401);
 			if (!boundedQuery(request))

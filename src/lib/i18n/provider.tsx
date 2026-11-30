@@ -10,15 +10,15 @@ import {
 	type MessageKey,
 	type MessageParams,
 } from "./index";
-import { DEFAULT_LOCALE, type Locale } from "./locale";
+import { contentLocale, type Locale, type UiLocale } from "./locale";
 
-const LocaleContext = createContext<Locale>(DEFAULT_LOCALE);
+const LocaleContext = createContext<UiLocale>("en");
 
 export function LocaleProvider({
 	locale,
 	children,
 }: {
-	locale: Locale;
+	locale: UiLocale;
 	children: ReactNode;
 }) {
 	return (
@@ -26,29 +26,37 @@ export function LocaleProvider({
 	);
 }
 
+/** Content locale (vi/en) for local copy objects and vi/en data records. */
 export function useLocale(): Locale {
+	return contentLocale(useContext(LocaleContext));
+}
+
+/** Full interface locale, including ja/ko/zh. */
+export function useUiLocale(): UiLocale {
 	return useContext(LocaleContext);
 }
 
 export function useI18n() {
-	const locale = useLocale();
+	const uiLocale = useUiLocale();
+	const locale = contentLocale(uiLocale);
 	const t = useCallback(
-		(key: MessageKey, params?: MessageParams) => translate(locale, key, params),
-		[locale],
+		(key: MessageKey, params?: MessageParams) => translate(uiLocale, key, params),
+		[uiLocale],
 	);
 	return {
 		locale,
+		uiLocale,
 		t,
 		tc: (
 			code: string | null | undefined,
 			fallback: string | null | undefined,
-		) => translateCode(locale, code, fallback),
+		) => translateCode(uiLocale, code, fallback),
 		formatNumber: (value: number, options?: Intl.NumberFormatOptions) =>
-			formatNumber(locale, value, options),
-		formatPercent: (value: number) => formatPercent(locale, value),
+			formatNumber(uiLocale, value, options),
+		formatPercent: (value: number) => formatPercent(uiLocale, value),
 		formatDate: (
 			value: string | number | Date,
 			options?: { timeZone?: string; includeTime?: boolean },
-		) => formatDate(locale, value, options),
+		) => formatDate(uiLocale, value, options),
 	};
 }

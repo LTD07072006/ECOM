@@ -10,7 +10,15 @@ import {
 	type ProvinceDistrictProfile,
 } from "../map/province-districts";
 
-const sectors = ["retail", "manufacturing", "logistics", "enterprise"] as const;
+const sectors = [
+	"retail",
+	"manufacturing",
+	"logistics",
+	"enterprise",
+	"data_center",
+	"semiconductor",
+	"agritech_coldchain",
+] as const;
 
 export function DistrictPanel({
 	province,

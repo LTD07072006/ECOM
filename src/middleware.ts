@@ -1,12 +1,20 @@
 import { type NextRequest, NextResponse } from "next/server";
 import {
+	buildEmbedFrameAncestors,
+	parseAllowedOriginsEnv,
+	verifyEmbedToken,
+} from "./features/partner-api/origins";
+import {
 	defaultLocaleForPath,
-	isLocale,
+	isUiLocale,
 	LOCALE_COOKIE,
 	LOCALE_HEADER,
 } from "./lib/i18n/locale";
 
-function buildContentSecurityPolicy(nonce: string) {
+function buildContentSecurityPolicy(
+	nonce: string,
+	frameAncestors = "frame-ancestors 'none'",
+) {
 	const scriptSources = [
 		"'self'",
 		`'nonce-${nonce}'`,
@@ -24,21 +32,39 @@ function buildContentSecurityPolicy(nonce: string) {
 		"object-src 'none'",
 		"base-uri 'self'",
 		"form-action 'self'",
-		"frame-ancestors 'none'",
+		frameAncestors,
 	].join("; ");
 }
 
-export function middleware(request: NextRequest) {
+async function resolveFrameAncestors(request: NextRequest): Promise<string> {
+	const pathname = request.nextUrl.pathname;
+	const isEmbed = pathname === "/embed" || pathname.startsWith("/embed/");
+	if (!isEmbed) return "frame-ancestors 'none'";
+
+	const embedToken = request.nextUrl.searchParams.get("embedToken");
+	if (embedToken) {
+		const secret = process.env.ECOM_EMBED_SECRET ?? "";
+		const verified = await verifyEmbedToken(embedToken, secret);
+		return buildEmbedFrameAncestors(verified ? verified.origins : []);
+	}
+	const envOrigins = parseAllowedOriginsEnv(
+		process.env.ECOM_EMBED_ALLOWED_ORIGINS,
+	);
+	return buildEmbedFrameAncestors(envOrigins);
+}
+
+export async function middleware(request: NextRequest) {
 	const requested = request.nextUrl.searchParams.get("lang");
 	const cookie = request.cookies.get(LOCALE_COOKIE)?.value;
-	const locale = isLocale(requested)
+	const locale = isUiLocale(requested)
 		? requested
-		: isLocale(cookie)
+		: isUiLocale(cookie)
 			? cookie
 			: defaultLocaleForPath(request.nextUrl.pathname);
 
 	const nonce = btoa(crypto.randomUUID());
-	const csp = buildContentSecurityPolicy(nonce);
+	const frameAncestors = await resolveFrameAncestors(request);
+	const csp = buildContentSecurityPolicy(nonce, frameAncestors);
 
 	const headers = new Headers(request.headers);
 	headers.set(LOCALE_HEADER, locale);
@@ -47,7 +73,7 @@ export function middleware(request: NextRequest) {
 	const response = NextResponse.next({ request: { headers } });
 	response.headers.set("Content-Security-Policy", csp);
 
-	if (isLocale(requested) && requested !== cookie) {
+	if (isUiLocale(requested) && requested !== cookie) {
 		response.cookies.set(LOCALE_COOKIE, requested, {
 			path: "/",
 			maxAge: 60 * 60 * 24 * 365,

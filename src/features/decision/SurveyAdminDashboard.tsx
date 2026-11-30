@@ -238,6 +238,11 @@ export function SurveyAdminDashboard({
 							<option value="manufacturing">{t("retail.manufacturing")}</option>
 							<option value="logistics">{t("retail.logistics")}</option>
 							<option value="enterprise">{t("retail.enterprise")}</option>
+							<option value="data_center">{t("retail.dataCenter")}</option>
+							<option value="semiconductor">{t("retail.semiconductor")}</option>
+							<option value="agritech_coldchain">
+								{t("retail.agritechColdchain")}
+							</option>
 						</select>
 					</label>
 					<label>

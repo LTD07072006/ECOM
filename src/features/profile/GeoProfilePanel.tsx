@@ -20,6 +20,7 @@ import {
 	canonicalInvestmentOpportunities,
 	filterOpportunities,
 } from "../decision/investment-opportunities";
+import { FxEquivalent } from "../fx/FxEquivalent";
 import { IndicatorTrend } from "./IndicatorTrend";
 import { DistrictPanel } from "./DistrictPanel";
 import { UtilitySpecs } from "./UtilitySpecs";
@@ -474,6 +475,14 @@ export function GeoProfilePanel({
 										`${formatNumber(observation.value)} ${unitLabel(locale, observation.unit)}`
 									)}
 								</div>
+								{observation.value !== null && (
+									<FxEquivalent
+										value={observation.value}
+										unit={observation.unit}
+										periodStart={observation.periodStart}
+										periodEnd={observation.periodEnd}
+									/>
+								)}
 								<IndicatorTrend observation={observation} />
 								<p>
 									{observation.period} · {unitLabel(locale, observation.unit)}

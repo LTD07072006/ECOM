@@ -166,12 +166,15 @@ export async function updateInquiry(
 				inquiry_id: string;
 				status: InquiryStatus;
 				anonymized_at: Date | null;
+				retention_at: Date;
 			}[]
 		>`
-      select inquiry_id, status, anonymized_at from market_entry.investor_inquiries
+      select inquiry_id, status, anonymized_at, retention_at from market_entry.investor_inquiries
       where reference_code = ${referenceCode} for update
     `;
 		if (!current) throw new InquiryError("Inquiry not found.", 404);
+		if (current.retention_at.valueOf() <= Date.now())
+			throw new InquiryError("Expired inquiries cannot be modified.", 409);
 		if (update.note && current.anonymized_at)
 			throw new InquiryError("Cannot add notes to an anonymized inquiry.", 409);
 		if (update.status) {
@@ -523,40 +526,54 @@ export function emailsMatchConstantTime(
 	return timingSafeEqual(left, right);
 }
 
+export function sanitizePublicCloseReason(
+	status: InquiryStatus,
+	closeReason: InquiryCloseReason | null,
+): InquiryCloseReason | null {
+	if (status !== "closed" || closeReason === "spam") return null;
+	return closeReason;
+}
+
 export async function lookupPublicInquiryStatus(
 	referenceCode: string,
 	email: string,
 ): Promise<PublicInquiryStatus | null> {
-	const [inquiry] = await databasePool()<
-		{
-			inquiry_id: string;
-			reference_code: string;
-			email: string | null;
-			status: InquiryStatus;
-			close_reason: InquiryCloseReason | null;
-			geography_ids: string[];
-			created_at: Date;
-			updated_at: Date;
-			anonymized_at: Date | null;
-		}[]
-	>`
+	return databasePool().begin(
+		"isolation level repeatable read read only",
+		async (tx) => {
+			const [inquiry] = await tx<
+				{
+					inquiry_id: string;
+					reference_code: string;
+					email: string | null;
+					status: InquiryStatus;
+					close_reason: InquiryCloseReason | null;
+					geography_ids: string[];
+					created_at: Date;
+					updated_at: Date;
+					anonymized_at: Date | null;
+				}[]
+			>`
     select inquiry_id, reference_code, email, status, close_reason,
       geography_ids, created_at, updated_at, anonymized_at
     from market_entry.investor_inquiries
     where reference_code = ${referenceCode}
   `;
 
-	if (!inquiry || inquiry.anonymized_at || !inquiry.email) return null;
-	if (!emailsMatchConstantTime(inquiry.email, email)) return null;
+			if (!inquiry || inquiry.anonymized_at || !inquiry.email) {
+				emailsMatchConstantTime("dummy-miss@invalid.local", email);
+				return null;
+			}
+			if (!emailsMatchConstantTime(inquiry.email, email)) return null;
 
-	const events = await databasePool()<
-		{
-			action: "submitted" | "status_changed";
-			from_status: InquiryStatus | null;
-			to_status: InquiryStatus | null;
-			happened_at: Date;
-		}[]
-	>`
+			const events = await tx<
+				{
+					action: "submitted" | "status_changed";
+					from_status: InquiryStatus | null;
+					to_status: InquiryStatus | null;
+					happened_at: Date;
+				}[]
+			>`
     select action, from_status, to_status, happened_at
     from market_entry.inquiry_audit
     where inquiry_id = ${inquiry.inquiry_id}
@@ -564,18 +581,23 @@ export async function lookupPublicInquiryStatus(
     order by happened_at asc
   `;
 
-	return {
-		referenceCode: inquiry.reference_code,
-		status: inquiry.status,
-		closeReason: inquiry.status === "closed" ? inquiry.close_reason : null,
-		submittedAt: inquiry.created_at.toISOString(),
-		updatedAt: inquiry.updated_at.toISOString(),
-		geographyCount: inquiry.geography_ids.length,
-		timeline: events.map((event) => ({
-			action: event.action,
-			fromStatus: event.from_status,
-			toStatus: event.to_status,
-			happenedAt: event.happened_at.toISOString(),
-		})),
-	};
+			return {
+				referenceCode: inquiry.reference_code,
+				status: inquiry.status,
+				closeReason: sanitizePublicCloseReason(
+					inquiry.status,
+					inquiry.close_reason,
+				),
+				submittedAt: inquiry.created_at.toISOString(),
+				updatedAt: inquiry.updated_at.toISOString(),
+				geographyCount: inquiry.geography_ids.length,
+				timeline: events.map((event) => ({
+					action: event.action,
+					fromStatus: event.from_status,
+					toStatus: event.to_status,
+					happenedAt: event.happened_at.toISOString(),
+				})),
+			};
+		},
+	);
 }

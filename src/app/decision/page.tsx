@@ -2,6 +2,7 @@ import Link from "next/link";
 import { loadPublicCatalog } from "../../features/geography/catalog";
 import { getProfile } from "../../features/geography/domain";
 import { RetailScenario } from "../../features/decision/RetailScenario";
+import { TcoModelPanel } from "../../features/decision/TcoModelPanel";
 import { decisionIndicatorCodes } from "../../features/decision/model";
 import { loadLegalChecklistBySector } from "../../features/decision/legal-readiness-repository";
 import { loadInvestmentIncentives } from "../../features/decision/investment-incentives-repository";
@@ -62,6 +63,7 @@ export default async function DecisionPage() {
 					investmentOpportunities={investmentOpportunities}
 				/>
 			)}
+			<TcoModelPanel />
 		</main>
 	);
 }

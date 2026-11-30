@@ -11,7 +11,7 @@ import {
 	recordInquiryAccess,
 } from "../../../../features/inquiries/repository";
 import { inquiryStatuses } from "../../../../features/inquiries/validation";
-import { releaseIdentity } from "../../../../features/releases/authorization";
+import { verifyRequestOperatorSession } from "../../../../features/releases/authorization";
 import {
 	boundedQuery,
 	observeApi,
@@ -39,7 +39,7 @@ export function GET(request: Request) {
 		"internal",
 		request,
 		async () => {
-			const identity = releaseIdentity(request);
+			const identity = await verifyRequestOperatorSession(request);
 			if (!identity || identity.role !== "steward")
 				return error("A valid steward access token is required.", 401);
 			const params = boundedQuery(

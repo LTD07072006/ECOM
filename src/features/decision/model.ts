@@ -11,7 +11,17 @@ export type CriterionDefinition = {
 	readonly minimumLabelKey?: MessageKey;
 };
 
-export type SectorId = "retail" | "manufacturing" | "logistics" | "enterprise";
+export const SECTOR_IDS = [
+	"retail",
+	"manufacturing",
+	"logistics",
+	"enterprise",
+	"data_center",
+	"semiconductor",
+	"agritech_coldchain",
+] as const;
+
+export type SectorId = (typeof SECTOR_IDS)[number];
 
 export type SectorScenario = {
 	readonly id: SectorId;
@@ -136,6 +146,99 @@ export const sectorScenarios: Record<SectorId, SectorScenario> = {
 			},
 		],
 		defaultWeights: ["30", "30", "20", "20"],
+	},
+	data_center: {
+		id: "data_center",
+		labelKey: "retail.dataCenter",
+		criteria: [
+			{
+				code: "GRDP_PC",
+				label: "GRDP per capita",
+				labelKey: "retail.criterionGrdpPc",
+				unit: "million VND",
+			},
+			{
+				code: "FDI_LICENSED",
+				label: "Licensed FDI",
+				labelKey: "retail.criterionFdi",
+				unit: "million USD",
+			},
+			{
+				code: "TRAINED_LABOR_RATE",
+				label: "Trained labour rate",
+				labelKey: "retail.criterionTrained",
+				unit: "%",
+			},
+			{
+				code: "GRDP_GROWTH",
+				label: "GRDP growth rate",
+				labelKey: "retail.criterionGrdpGrowth",
+				unit: "%",
+			},
+		],
+		defaultWeights: ["30", "25", "25", "20"],
+	},
+	semiconductor: {
+		id: "semiconductor",
+		labelKey: "retail.semiconductor",
+		criteria: [
+			{
+				code: "TRAINED_LABOR_RATE",
+				label: "Trained labour rate",
+				labelKey: "retail.criterionTrained",
+				unit: "%",
+			},
+			{
+				code: "FDI_LICENSED",
+				label: "Licensed FDI",
+				labelKey: "retail.criterionFdi",
+				unit: "million USD",
+			},
+			{
+				code: "GRDP_PC",
+				label: "GRDP per capita",
+				labelKey: "retail.criterionGrdpPc",
+				unit: "million VND",
+			},
+			{
+				code: "LABOR_FORCE",
+				label: "Labour force",
+				labelKey: "retail.criterionLabour",
+				unit: "thousand people",
+			},
+		],
+		defaultWeights: ["35", "25", "20", "20"],
+	},
+	agritech_coldchain: {
+		id: "agritech_coldchain",
+		labelKey: "retail.agritechColdchain",
+		criteria: [
+			{
+				code: "RETAIL_TOTAL",
+				label: "Retail sales and consumer services",
+				labelKey: "retail.criterionRetail",
+				unit: "billion VND",
+			},
+			{
+				code: "LABOR_FORCE",
+				label: "Labour force",
+				labelKey: "retail.criterionLabour",
+				unit: "thousand people",
+			},
+			{
+				code: "GRDP_GROWTH",
+				label: "GRDP growth rate",
+				labelKey: "retail.criterionGrdpGrowth",
+				unit: "%",
+			},
+			{
+				code: "POP_AVG",
+				label: "Average population",
+				labelKey: "retail.criterionPopulation",
+				unit: "thousand people",
+			},
+		],
+		defaultWeights: ["30", "30", "25", "15"],
 	},
 };
 

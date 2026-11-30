@@ -2,10 +2,12 @@ import { z } from "zod";
 import {
 	clearOperatorSessionCookie,
 	createOperatorSessionCookie,
-	releaseIdentity,
+	extractOperatorSessionClaims,
+	revokeOperatorSession,
 	verifyOperatorToken,
+	verifyRequestOperatorSession,
 } from "../../../../features/releases/authorization";
-import { observeApi } from "../../../../lib/api-operations";
+import { boundedQuery, observeApi } from "../../../../lib/api-operations";
 import { error, json, readBoundedJson } from "../../../../lib/http";
 
 export const dynamic = "force-dynamic";
@@ -16,10 +18,13 @@ const loginSchema = z.strictObject({
 
 export function GET(request: Request) {
 	return observeApi(
-		"internal",
+		"internal_auth",
 		request,
 		async () => {
-			const identity = releaseIdentity(request);
+			if (!boundedQuery(request)) {
+				return error("Unexpected session parameters.", 400);
+			}
+			const identity = await verifyRequestOperatorSession(request);
 			if (!identity) return json({ authenticated: false });
 			return json({
 				authenticated: true,
@@ -33,9 +38,12 @@ export function GET(request: Request) {
 
 export function POST(request: Request) {
 	return observeApi(
-		"internal",
+		"internal_auth",
 		request,
 		async () => {
+			if (!boundedQuery(request)) {
+				return error("Unexpected session parameters.", 400);
+			}
 			let token: string | null = null;
 			const authHeader = request.headers.get("authorization");
 			if (authHeader) {
@@ -74,15 +82,29 @@ export function POST(request: Request) {
 
 export function DELETE(request: Request) {
 	return observeApi(
-		"internal",
+		"internal_auth",
 		request,
-		async () =>
-			json(
+		async () => {
+			if (!boundedQuery(request)) {
+				return error("Unexpected session parameters.", 400);
+			}
+			const claims = extractOperatorSessionClaims(
+				request.headers.get("cookie"),
+			);
+			if (claims?.jti) {
+				await revokeOperatorSession({
+					jti: claims.jti,
+					actor: claims.actor,
+					exp: claims.exp,
+				});
+			}
+			return json(
 				{ authenticated: false },
 				{
 					headers: { "Set-Cookie": clearOperatorSessionCookie() },
 				},
-			),
+			);
+		},
 		true,
 	);
 }

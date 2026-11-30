@@ -337,9 +337,7 @@ export async function cleanupExpiredInquiryReportSnapshots(
 	const result = await sql.begin(async (tx) => {
 		// Serialize retention with snapshot creation and audit writes through the existing foreign keys.
 		await tx`lock table market_entry.inquiry_report_snapshots in share row exclusive mode`;
-		const expired = await tx<
-			{ snapshot_id: string }[]
-		>`${candidates} for update`;
+		const expired = await tx<{ snapshot_id: string }[]>`${candidates}`;
 		if (expired.length === 0) return 0;
 		const ids = expired.map(({ snapshot_id }) => snapshot_id);
 		await tx`delete from market_entry.inquiry_report_snapshot_audit where snapshot_id = any(${ids}::uuid[])`;
