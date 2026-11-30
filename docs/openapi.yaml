@@ -2079,3 +2079,228 @@ paths:
               schema: {type: object}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '429': {description: Partner client quota exceeded.}
+  /api/decision/snapshots:
+    get:
+      summary: Retrieve a saved decision snapshot by UUID
+      parameters:
+        - {name: snapshotId, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Saved decision snapshot.
+          content:
+            application/json:
+              schema: {type: object}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    post:
+      summary: Save a validated decision scenario snapshot
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [snapshot, createdBy]}
+      responses:
+        '201':
+          description: Decision snapshot created.
+          content:
+            application/json:
+              schema: {type: object}
+        '400': {$ref: '#/components/responses/BadRequest'}
+  /api/map/road-route:
+    get:
+      summary: Resolve road connectivity between a site and a transport facility
+      parameters:
+        - {name: site, in: query, required: true, schema: {type: string}}
+        - {name: facility, in: query, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: Road route assessment.
+          content:
+            application/json:
+              schema: {type: object}
+        '400': {$ref: '#/components/responses/BadRequest'}
+  /api/internal/site-verification:
+    get:
+      summary: List site verification evidence for steward and reviewer review
+      security: [{operatorToken: []}, {cookieAuth: []}]
+      responses:
+        '200':
+          description: Verification evidence and the current operator identity.
+          content:
+            application/json:
+              schema: {type: object}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      summary: Submit site verification evidence as a steward
+      security: [{operatorToken: []}, {cookieAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [parkId, field, value, sourceUrl, verifiedOn]}
+      responses:
+        '201':
+          description: Verification evidence created.
+          content:
+            application/json:
+              schema: {type: object}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    patch:
+      summary: Review site verification evidence as a reviewer
+      security: [{operatorToken: []}, {cookieAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [evidenceId, action, note]}
+      responses:
+        '200':
+          description: Evidence review recorded.
+          content:
+            application/json:
+              schema: {type: object}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '409': {description: Evidence review transition is unavailable.}
+  /api/site-visit/wemap/{asset}:
+    get:
+      summary: Proxy an allowlisted WeMap style, glyph, sprite, or tile asset
+      parameters:
+        - {name: asset, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: Proxied map asset.}
+        '404': {description: Asset path is not allowlisted.}
+        '502': {description: Map asset provider request failed.}
+        '503': {description: WeMap API key is not configured.}
+  /api/site-visit/route:
+    get:
+      summary: Estimate road route to a published infrastructure destination
+      parameters:
+        - {name: lng, in: query, required: true, schema: {type: number}}
+        - {name: lat, in: query, required: true, schema: {type: number}}
+        - {name: destination, in: query, required: true, schema: {type: string}}
+      responses:
+        '200': {description: Route distance, duration, and evidence assessment.}
+        '400': {$ref: '#/components/responses/BadRequest'}
+    post:
+      summary: Calculate an itinerary route to a published infrastructure destination
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        '200': {description: Itinerary route and evidence assessment.}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/internal/observability:
+    get:
+      summary: Query recent API observability metrics for an authenticated operator
+      security: [{operatorToken: []}, {cookieAuth: []}]
+      parameters:
+        - {name: hours, in: query, schema: {type: integer, minimum: 1, maximum: 24, default: 24}}
+        - {name: route, in: query, schema: {type: string}}
+      responses:
+        '200':
+          description: Aggregated telemetry summary and event count.
+          content:
+            application/json:
+              schema: {type: object}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /api/site-visit/drive-time:
+    post:
+      summary: Calculate Valhalla road network travel-time contours from coordinates
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [longitude, latitude]}
+      responses:
+        '200': {description: Drive-time contours and network accessibility assessment.}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '502': {description: Road network contours could not be calculated.}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/internal/legal-readiness:
+    get:
+      summary: List legal readiness records for steward and reviewer review
+      security: [{operatorToken: []}, {cookieAuth: []}]
+      responses:
+        '200':
+          description: Legal references and requirements with review metadata.
+          content:
+            application/json:
+              schema: {type: object}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    patch:
+      summary: Update a legal reference or requirement review as a reviewer
+      security: [{operatorToken: []}, {cookieAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [entity, id, status, note]}
+      responses:
+        '200': {description: Legal review saved.}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/projects/join:
+    post:
+      summary: Join a shared project using an invitation token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [token]}
+      responses:
+        '200': {description: Project session established.}
+        '400': {$ref: '#/components/responses/BadRequest'}
+  /api/site-visit/context:
+    get:
+      summary: Read published site visit context around coordinates
+      parameters:
+        - {name: lng, in: query, required: true, schema: {type: number}}
+        - {name: lat, in: query, required: true, schema: {type: number}}
+      responses:
+        '200': {description: Nearby published infrastructure and site context.}
+        '400': {$ref: '#/components/responses/BadRequest'}
+  /api/observability/journey:
+    post:
+      summary: Record a client-side journey performance event
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [type, journey, totalMs, stages, completed, occurredAt]}
+      responses:
+        '202': {description: Performance event accepted.}
+        '400': {$ref: '#/components/responses/BadRequest'}
+  /api/projects/{projectId}/access:
+    post:
+      summary: Invite a viewer or editor to a project
+      parameters:
+        - {name: projectId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [label, role]}
+      responses:
+        '201': {description: Project invitation created.}
+        '400': {$ref: '#/components/responses/BadRequest'}
+    delete:
+      summary: Revoke an existing project invitation
+      parameters:
+        - {name: projectId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [accessId]}
+      responses:
+        '204': {description: Project invitation revoked.}
+        '400': {$ref: '#/components/responses/BadRequest'}

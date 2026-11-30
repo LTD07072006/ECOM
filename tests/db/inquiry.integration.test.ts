@@ -228,15 +228,7 @@ databaseTest(
 				geographyIds: [],
 				noticeVersion: INQUIRY_NOTICE_VERSION,
 			},
-			new Date("2020-03-04T00:00:00Z"),
 		);
-		// Reopen the historical record temporarily so the update path can be
-		// exercised before the cleanup simulation moves its retention date back.
-		await sql`
-			update market_entry.investor_inquiries
-			set retention_at = '2099-01-01'
-			where reference_code = ${referenceCode}
-		`;
 		await updateRecord(referenceCode, {
 			note: "Synthetic note containing retention@example.test.",
 		});
@@ -246,7 +238,11 @@ databaseTest(
 		expect(updated.retention_at.getUTCFullYear()).toBe(
 			updated.created_at.getUTCFullYear() + 2,
 		);
-		await sql`update market_entry.investor_inquiries set retention_at = '2020-12-01' where reference_code = ${referenceCode}`;
+		await sql`
+			update market_entry.investor_inquiries
+			set created_at = '2020-03-04T00:00:00Z', retention_at = '2020-12-01'
+			where reference_code = ${referenceCode}
+		`;
 		const runAt = new Date("2021-01-01T00:00:00Z");
 		expect(await cleanupExpiredInquiries(false, runAt)).toEqual({
 			count: 1,
