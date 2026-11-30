@@ -11,6 +11,7 @@ import { InquiryForm } from "../inquiries/InquiryForm";
 import { readShortlist } from "../shortlist/store";
 import {
 	calculateContextualRanking,
+	calculateSensitivityGrid,
 	calculateSectorScore,
 	sectorScenarios,
 	twoWayShare,
@@ -25,6 +26,7 @@ import {
 import { LegalReadinessChecklist } from "./LegalReadinessChecklist";
 import { CapexOpexSimulator } from "./CapexOpexSimulator";
 import { SiteScreeningWizard } from "./SiteScreeningWizard";
+import { ScenarioSensitivityPanel } from "./ScenarioSensitivityPanel";
 import { parseScenarioParams, type ScenarioParams } from "./scenario-url";
 import type { ScenarioSnapshot } from "../inquiries/validation";
 import {
@@ -433,6 +435,29 @@ export function RetailScenario({
 	const whatIfResult = showWhatIf
 		? calculateContextualRanking(activeCriteria, chosen, numericWeights)
 		: null;
+	const sensitivityCriteria = activeCriteria.map((criterion) => ({
+		code: criterion.code,
+		label: t(criterion.labelKey),
+	}));
+	const sensitivityScores = whatIfResult?.ok
+		? whatIfResult.results
+		: result.ok
+			? result.results
+			: [];
+	const sensitivityGrid = calculateSensitivityGrid(
+		sensitivityScores.map((item) => ({
+			id: item.id,
+			name: item.name,
+			parts: activeCriteria.map((criterion, index) => ({
+				code: criterion.code,
+				score: item.parts[index]?.normalized ?? Number.NaN,
+			})),
+		})),
+		activeCriteria.map((criterion) => criterion.code),
+		5,
+		numericWeights,
+	);
+	const exploratorySensitivity = whatIfResult?.ok === true && !result.ok;
 
 	function toggle(id: string) {
 		if (showResult || showWhatIf) setSetChangedNotice(true);
@@ -1228,6 +1253,14 @@ export function RetailScenario({
 								</label>
 							))}
 						</div>
+						<ScenarioSensitivityPanel
+							grid={sensitivityGrid}
+							criteria={sensitivityCriteria}
+							provinceNames={Object.fromEntries(
+								chosen.map((profile) => [profile.id, profile.displayName]),
+							)}
+							exploratory={exploratorySensitivity}
+						/>
 						{!result.ok && (
 							<div role="status" className="decision-result">
 								<strong>{t("retail.assessUnavailable")}</strong>

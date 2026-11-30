@@ -93,11 +93,29 @@ export function verifySameOriginMutation(request: Request): Response | null {
 		return error("Cross-site state-changing request rejected.", 403);
 	}
 
-	let expectedOrigin: string;
+	let requestUrl: URL;
 	try {
-		expectedOrigin = new URL(request.url).origin;
+		requestUrl = new URL(request.url);
 	} catch {
 		return error("Invalid request origin.", 400);
+	}
+	const hostHeader = request.headers.get("host")?.trim();
+	const forwardedProto = request.headers
+		.get("x-forwarded-proto")
+		?.split(",", 1)[0]
+		?.trim()
+		.toLowerCase();
+	const protocol =
+		forwardedProto === "http" || forwardedProto === "https"
+			? `${forwardedProto}:`
+			: requestUrl.protocol;
+	let expectedOrigin = requestUrl.origin;
+	if (hostHeader) {
+		try {
+			expectedOrigin = new URL(`${protocol}//${hostHeader}`).origin;
+		} catch {
+			return error("Invalid request origin.", 400);
+		}
 	}
 
 	const originHeader = request.headers.get("origin");

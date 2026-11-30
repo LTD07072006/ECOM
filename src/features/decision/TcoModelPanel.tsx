@@ -319,7 +319,7 @@ export function TcoModelPanel({
 					)}
 				</label>
 				{num("costKm", t.costKm, 1000)}
-				<label style={{ gridColumn: "span 2" }}>
+				<label style={{ gridColumn: "1 / -1" }}>
 					{t.incentive}
 					<select
 						style={{ maxWidth: "100%" }}

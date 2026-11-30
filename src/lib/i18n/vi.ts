@@ -1053,7 +1053,7 @@ export const vi: Record<MessageKey, string> = {
 
 	"surveys.pageTitle": "Quản lý khảo sát nhu cầu khách hàng (F04/T04)",
 	"surveys.coveredProvinces": "Các tỉnh được khảo sát",
-	"surveys.publishNew": "Lưu và công bố khảo sát",
+	"surveys.publishNew": "Lưu bản nháp",
 	"surveys.pageLede":
 		"Không gian dành cho Steward đăng ký, công bố hoặc thu hồi dữ liệu khảo sát nhu cầu phục vụ chấm điểm kịch bản.",
 	"surveys.authTitle": "Xác thực người vận hành",

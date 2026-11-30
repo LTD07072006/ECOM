@@ -184,10 +184,9 @@ test("switching VI and EN on / does not refetch map boundaries, shortlist batch,
 	expect(perIdRequests).toBe(0);
 
 	await page
-		.getByRole("group", { name: "Language" })
-		.getByRole("button", { name: "VI", exact: true })
-		.click();
-	await expect(page.getByRole("group", { name: "Ngôn ngữ" })).toBeVisible();
+		.getByRole("combobox", { name: "Language", exact: true })
+		.selectOption("vi");
+	await expect(page.locator("html")).toHaveAttribute("lang", "vi");
 	await expect(
 		page.getByRole("region", { name: "Địa bàn đã lưu" }),
 	).toContainText("Đã lưu 2");
@@ -196,10 +195,9 @@ test("switching VI and EN on / does not refetch map boundaries, shortlist batch,
 	).toContainText("Hà Nội");
 
 	await page
-		.getByRole("group", { name: "Ngôn ngữ" })
-		.getByRole("button", { name: "EN", exact: true })
-		.click();
-	await expect(page.getByRole("group", { name: "Language" })).toBeVisible();
+		.getByRole("combobox", { name: "Ngôn ngữ", exact: true })
+		.selectOption("en");
+	await expect(page.locator("html")).toHaveAttribute("lang", "en");
 	await expect(
 		page.getByRole("region", { name: "Saved places" }),
 	).toContainText("2 saved");

@@ -917,7 +917,7 @@ export const ko: Partial<Record<MessageKey, string>> = {
 	"surveys.periodEnd": "종료일",
 	"surveys.isDemoLabel": "합성 DEMO 연구로 표시",
 	"surveys.coveredProvinces": "해당 지역",
-	"surveys.publishNew": "연구 저장 및 게시",
+	"surveys.publishNew": "초안 저장",
 	"surveys.saved": "설문 조사 연구가 저장 및 게시되었습니다.",
 	"surveys.saveFailed": "설문조사 연구를 저장할 수 없습니다.",
 	"surveys.listTitle": "등록된 설문조사 연구",

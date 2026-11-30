@@ -1046,7 +1046,7 @@ export const en = {
 
 	"surveys.pageTitle": "Customer needs survey management (F04/T04)",
 	"surveys.coveredProvinces": "Covered provinces",
-	"surveys.publishNew": "Save and publish study",
+	"surveys.publishNew": "Save draft",
 	"surveys.pageLede":
 		"Steward workspace to register, publish, or retire aggregate customer needs studies for decision scenarios.",
 	"surveys.authTitle": "Operator authentication",

@@ -33,6 +33,7 @@ const copy = {
 	vi: {
 		overview: "Tổng quan",
 		candidates: "Ứng viên",
+		candidatesRegion: "Ứng viên dự án",
 		members: "Thành viên",
 		snapshot: "Snapshot",
 		surveys: "Lịch khảo sát",
@@ -76,6 +77,7 @@ const copy = {
 	en: {
 		overview: "Overview",
 		candidates: "Candidates",
+		candidatesRegion: "Project candidates",
 		members: "Members",
 		snapshot: "Snapshot",
 		surveys: "Survey schedule",
@@ -480,7 +482,10 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
 				</section>
 			)}
 			{tab === "candidates" && (
-				<section className={styles.card}>
+				<section
+					className={styles.card}
+					aria-label={labels.candidatesRegion}
+				>
 					<h2>{labels.candidates}</h2>
 					{editable && (
 						<form className={styles.form} onSubmit={add}>

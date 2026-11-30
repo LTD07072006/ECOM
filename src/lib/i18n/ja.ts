@@ -943,7 +943,7 @@ export const ja: Partial<Record<MessageKey, string>> = {
 	"surveys.periodEnd": "終了日",
 	"surveys.isDemoLabel": "合成デモ研究としてマークする",
 	"surveys.coveredProvinces": "対象となる州",
-	"surveys.publishNew": "調査を保存して公開する",
+	"surveys.publishNew": "下書きを保存",
 	"surveys.saved": "調査研究が保存され、公開されました。",
 	"surveys.saveFailed": "調査研究を保存できませんでした。",
 	"surveys.listTitle": "登録調査研究",

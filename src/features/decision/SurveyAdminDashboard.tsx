@@ -136,7 +136,6 @@ export function SurveyAdminDashboard({
 					sourceName: sourceName.trim(),
 					sourceUrl: sourceUrl.trim() || undefined,
 					isDemo,
-					publicationStatus: "published",
 					questionCode: questionCode.trim(),
 					promptVi: promptVi.trim(),
 					promptEn: promptEn.trim(),

@@ -422,7 +422,10 @@ test("l. LocaleSwitcher lives inside header banner and does not overlap at 390px
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.goto(baseUrl);
 	const banner = page.getByRole("banner");
-	const switcher = banner.getByRole("group", { name: "Language" });
+	const switcher = banner.getByRole("combobox", {
+		name: "Language",
+		exact: true,
+	});
 	await expect(switcher).toBeVisible();
 
 	const overlap = await page.evaluate(() => {

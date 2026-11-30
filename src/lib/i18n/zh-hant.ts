@@ -907,7 +907,7 @@ export const zhHant: Partial<Record<MessageKey, string>> = {
 	"surveys.periodEnd": "結束日期",
 	"surveys.isDemoLabel": "Mark as 合成 DEMO 研究",
 	"surveys.coveredProvinces": "Covered 省",
-	"surveys.publishNew": "儲存 & 發布 研究",
+	"surveys.publishNew": "儲存草稿",
 	"surveys.saved": "調查 研究 已儲存 與 已發布.",
 	"surveys.saveFailed": "Could 不 儲存 調查 研究.",
 	"surveys.listTitle": "Registered 調查 研究",

@@ -857,7 +857,7 @@ export const zhHans: Partial<Record<MessageKey, string>> = {
 	"surveys.periodEnd": "结束日期",
 	"surveys.isDemoLabel": "标记为合成演示研究",
 	"surveys.coveredProvinces": "覆盖省份",
-	"surveys.publishNew": "保存并发布研究",
+	"surveys.publishNew": "保存草稿",
 	"surveys.saved": "调查研究已保存并发布。",
 	"surveys.saveFailed": "无法保存调查研究。",
 	"surveys.listTitle": "已登记调查研究",

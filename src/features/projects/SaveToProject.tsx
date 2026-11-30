@@ -34,9 +34,17 @@ export function SaveToProject({
 		setBusy(true);
 		setError(null);
 		try {
-			const { projects } = await projectRequest<{
-				projects: ProjectSummary[];
-			}>();
+			const response = await fetch("/api/projects", {
+				cache: "no-store",
+				credentials: "same-origin",
+			});
+			const payload = (await response.json().catch(() => null)) as
+				| { data?: ProjectSummary[] }
+				| null;
+			if (!response.ok || !Array.isArray(payload?.data)) {
+				throw new ProjectRequestError("projects.errors");
+			}
+			const projects = payload.data;
 			setProjects(projects.filter((project) => project.role !== "viewer"));
 		} catch (cause) {
 			setError(projectErrorKey(cause));
