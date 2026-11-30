@@ -61,6 +61,8 @@ jobs:
           bun run db:migrate
           bun run db:import --publish
           bun run db:import:wave2 --publish
+          bun run db:seed:parcels
+          bun run db:seed:flood
           bun run db:check
       - name: Check Drizzle schema and migrations are in sync
         run: |

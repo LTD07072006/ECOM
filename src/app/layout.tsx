@@ -31,7 +31,7 @@ export default async function RootLayout({
 			lang={uiLocale}
 			className={`${beVietnamPro.variable} ${beVietnamPro.className}`}
 		>
-			<body className={beVietnamPro.className}>
+			<body className={beVietnamPro.className} suppressHydrationWarning>
 				<LocaleProvider locale={uiLocale}>
 					<SiteHeader />
 					{children}

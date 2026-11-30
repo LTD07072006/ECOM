@@ -48,6 +48,10 @@ grant select, insert, update on
   market_entry.inquiry_notifications
 to ecom_runtime;
 
+-- Survey stewards can review studies and replace aggregates, but cannot delete studies.
+grant update on market_entry.survey_studies to ecom_runtime;
+grant insert, update, delete on market_entry.survey_aggregates to ecom_runtime;
+
 grant select, insert, update, delete on
   market_entry.api_client_quotas
 to ecom_runtime;

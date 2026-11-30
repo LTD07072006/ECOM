@@ -230,6 +230,13 @@ databaseTest(
 			},
 			new Date("2020-03-04T00:00:00Z"),
 		);
+		// Reopen the historical record temporarily so the update path can be
+		// exercised before the cleanup simulation moves its retention date back.
+		await sql`
+			update market_entry.investor_inquiries
+			set retention_at = '2099-01-01'
+			where reference_code = ${referenceCode}
+		`;
 		await updateRecord(referenceCode, {
 			note: "Synthetic note containing retention@example.test.",
 		});

@@ -1875,7 +1875,7 @@ paths:
         '400': {$ref: '#/components/responses/BadRequest'}
   /api/internal/ai/drafts:
     get:
-      summary: Review AI drafts: confirm, apply (second steward) or discard
+      summary: 'Review AI drafts: confirm, apply (second steward) or discard'
       security: [{operatorToken: []}, {cookieAuth: []}]
       responses:
         '200':
@@ -1888,7 +1888,7 @@ paths:
         '403': {description: Insufficient project role.}
         '404': {description: Project or resource not found.}
     patch:
-      summary: Review AI drafts: confirm, apply (second steward) or discard
+      summary: 'Review AI drafts: confirm, apply (second steward) or discard'
       security: [{operatorToken: []}, {cookieAuth: []}]
       requestBody:
         required: true

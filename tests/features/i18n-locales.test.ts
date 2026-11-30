@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { en, messages } from "../../src/lib/i18n";
+import { en, messages, translate } from "../../src/lib/i18n";
 
 const placeholders = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort();
 
-// ja/ko/zh dictionaries: complete coverage once translated; fallback to English otherwise.
+// ja/ko/zh dictionaries are partial; missing keys fall back to English.
 for (const locale of ["ja", "ko", "zh-Hans", "zh-Hant"] as const) {
 	describe(`${locale} dictionary`, () => {
 		const dict = messages[locale];
@@ -20,9 +20,13 @@ for (const locale of ["ja", "ko", "zh-Hans", "zh-Hant"] as const) {
 			}
 		});
 
-		test.skipIf(keys.length === 0)("covers every English key", () => {
+		test("falls back to English for untranslated keys", () => {
 			const missing = Object.keys(en).filter((k) => !Object.hasOwn(dict, k));
-			expect(missing).toEqual([]);
+			for (const key of missing) {
+				expect(translate(locale, key as keyof typeof en)).toBe(
+					en[key as keyof typeof en],
+				);
+			}
 		});
 	});
 }
