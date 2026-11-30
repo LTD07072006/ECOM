@@ -81,7 +81,9 @@ test.describe("site visit logistics workspace", () => {
 		expect(canvasBox).not.toBeNull();
 		if (!canvasBox) return;
 		await page.getByRole("button", { name: "Clear all" }).click();
-		await expect(page.getByRole("checkbox", { name: /Airports/ })).not.toBeChecked();
+		await expect(
+			page.getByRole("checkbox", { name: /Airports/ }),
+		).not.toBeChecked();
 		await page.evaluate(
 			() =>
 				new Promise<void>((resolve) =>

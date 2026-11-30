@@ -38,9 +38,9 @@ export function SaveToProject({
 				cache: "no-store",
 				credentials: "same-origin",
 			});
-			const payload = (await response.json().catch(() => null)) as
-				| { data?: ProjectSummary[] }
-				| null;
+			const payload = (await response.json().catch(() => null)) as {
+				data?: ProjectSummary[];
+			} | null;
 			if (!response.ok || !Array.isArray(payload?.data)) {
 				throw new ProjectRequestError("projects.errors");
 			}

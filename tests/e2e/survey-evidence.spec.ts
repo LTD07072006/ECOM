@@ -25,7 +25,9 @@ test("survey drafts can be published, verified, and retired", async ({
 		.addCookies([{ name: "ecom_locale", value: "en", url: baseUrl }]);
 
 	try {
-		await page.goto(`${baseUrl}/internal/surveys`, { waitUntil: "networkidle" });
+		await page.goto(`${baseUrl}/internal/surveys`, {
+			waitUntil: "networkidle",
+		});
 		await page.getByLabel("Steward token").fill(steward);
 		await page.getByRole("button", { name: "Load survey studies" }).click();
 		await expect(
@@ -38,9 +40,7 @@ test("survey drafts can be published, verified, and retired", async ({
 		await page
 			.getByLabel("Title (Vietnamese)")
 			.fill("Kiem thu kha nang cong bo du lieu mau");
-		await page
-			.getByLabel("Title (English)")
-			.fill("E2E survey study");
+		await page.getByLabel("Title (English)").fill("E2E survey study");
 		await page
 			.getByLabel("Target customer segment", { exact: true })
 			.fill("E2E microenterprises");
@@ -67,16 +67,15 @@ test("survey drafts can be published, verified, and retired", async ({
 		expect(created.status()).toBe(201);
 		studyId = (await created.json()).data.studyId as string;
 
-		const row = page
-			.getByRole("listitem")
-			.filter({ hasText: code })
-			.first();
+		const row = page.getByRole("listitem").filter({ hasText: code }).first();
 		await expect(row).toContainText("draft");
 		const publicStudy = async () => {
 			const response = await request.get(evidenceUrl);
 			expect(response.ok()).toBe(true);
 			const { data } = await response.json();
-			return data.studies.find((study: { code: string }) => study.code === code);
+			return data.studies.find(
+				(study: { code: string }) => study.code === code,
+			);
 		};
 		await expect(await publicStudy()).toBeUndefined();
 

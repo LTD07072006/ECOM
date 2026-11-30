@@ -60,7 +60,9 @@ test("CSV previews valid positions and row errors, then appends only unique cand
 		name: "Project candidates",
 		exact: true,
 	});
-	await expect(reloadedSection.getByRole("table").first().getByRole("row")).toHaveCount(3);
+	await expect(
+		reloadedSection.getByRole("table").first().getByRole("row"),
+	).toHaveCount(3);
 	const reloadedImporter = reloadedSection.getByRole("region", {
 		name: "Import candidates from CSV",
 	});
@@ -122,9 +124,7 @@ async function createProject(page: Page, name: string) {
 	}
 	await expect(page.getByLabel("Project name")).toBeVisible();
 	await page.getByLabel("Project name").fill(name);
-	await page
-		.getByLabel("Target provinces (comma separated)")
-		.fill("Hải Phòng");
+	await page.getByLabel("Target provinces (comma separated)").fill("Hải Phòng");
 	const created = page.waitForResponse(
 		(response) =>
 			response.url().endsWith("/api/projects") &&
@@ -152,7 +152,8 @@ async function invite(page: Page, actor: string, role: "viewer" | "editor") {
 }
 
 async function signInOperator(page: Page, token: string | undefined) {
-	if (!token) throw new Error("Set E2E_RELEASE_REVIEWER_TOKEN for project E2E.");
+	if (!token)
+		throw new Error("Set E2E_RELEASE_REVIEWER_TOKEN for project E2E.");
 	await page.getByLabel("Operator token").fill(token);
 	await page.getByRole("button", { name: "Sign in", exact: true }).click();
 }
@@ -197,12 +198,18 @@ test("owners manage viewer and editor access, and revocation removes access", as
 		expect(blockedInvite.status()).toBe(403);
 		await editor.getByLabel("Target provinces").fill("Hải Phòng");
 		await editor.getByRole("button", { name: "Save changes" }).click();
-		await expect(editor.getByLabel("Target provinces")).toHaveValue("Hải Phòng");
+		await expect(editor.getByLabel("Target provinces")).toHaveValue(
+			"Hải Phòng",
+		);
 		await editor.reload();
-		await expect(editor.getByLabel("Target provinces")).toHaveValue("Hải Phòng");
+		await expect(editor.getByLabel("Target provinces")).toHaveValue(
+			"Hải Phòng",
+		);
 		await page.reload();
 		await page.getByRole("button", { name: "Members", exact: true }).click();
-		const reviewerRow = page.getByRole("row").filter({ hasText: "ci-reviewer" });
+		const reviewerRow = page
+			.getByRole("row")
+			.filter({ hasText: "ci-reviewer" });
 		await reviewerRow.getByRole("button", { name: "Remove" }).click();
 		await expect(reviewerRow).toHaveCount(0);
 		const revoked = await editor.request.get(api);

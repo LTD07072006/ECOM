@@ -482,10 +482,7 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
 				</section>
 			)}
 			{tab === "candidates" && (
-				<section
-					className={styles.card}
-					aria-label={labels.candidatesRegion}
-				>
+				<section className={styles.card} aria-label={labels.candidatesRegion}>
 					<h2>{labels.candidates}</h2>
 					{editable && (
 						<form className={styles.form} onSubmit={add}>
