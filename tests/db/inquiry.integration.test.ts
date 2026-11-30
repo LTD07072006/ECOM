@@ -219,16 +219,14 @@ databaseTest(
 	"retention removes inquiry and audit text together and is safe to repeat",
 	async () => {
 		const sql = inquiryTestDatabase();
-		const { referenceCode } = await createInquiry(
-			{
-				email: "retention@example.test",
-				message: "Synthetic details for retention.",
-				country: "Vietnam",
-				sector: "Education",
-				geographyIds: [],
-				noticeVersion: INQUIRY_NOTICE_VERSION,
-			},
-		);
+		const { referenceCode } = await createInquiry({
+			email: "retention@example.test",
+			message: "Synthetic details for retention.",
+			country: "Vietnam",
+			sector: "Education",
+			geographyIds: [],
+			noticeVersion: INQUIRY_NOTICE_VERSION,
+		});
 		await updateRecord(referenceCode, {
 			note: "Synthetic note containing retention@example.test.",
 		});
