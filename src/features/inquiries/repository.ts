@@ -173,10 +173,10 @@ export async function updateInquiry(
       where reference_code = ${referenceCode} for update
     `;
 		if (!current) throw new InquiryError("Inquiry not found.", 404);
-		if (current.retention_at.valueOf() <= Date.now())
-			throw new InquiryError("Expired inquiries cannot be modified.", 409);
 		if (update.note && current.anonymized_at)
 			throw new InquiryError("Cannot add notes to an anonymized inquiry.", 409);
+		if (current.retention_at.valueOf() <= Date.now())
+			throw new InquiryError("Expired inquiries cannot be modified.", 409);
 		if (update.status) {
 			const transition = nextInquiryStatus(
 				current.status,
