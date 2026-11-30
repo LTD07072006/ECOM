@@ -185,6 +185,7 @@ export const sectorScenarios: Record<SectorId, SectorScenario> = {
 			},
 		],
 		defaultWeights: ["30", "25", "25", "20"],
+		evidencePolicy: { minimumSampleSize: 50 },
 	},
 	semiconductor: {
 		id: "semiconductor",
@@ -216,6 +217,7 @@ export const sectorScenarios: Record<SectorId, SectorScenario> = {
 			},
 		],
 		defaultWeights: ["35", "25", "20", "20"],
+		evidencePolicy: { minimumSampleSize: 50 },
 	},
 	agritech_coldchain: {
 		id: "agritech_coldchain",
@@ -247,6 +249,7 @@ export const sectorScenarios: Record<SectorId, SectorScenario> = {
 			},
 		],
 		defaultWeights: ["30", "30", "25", "15"],
+		evidencePolicy: { minimumSampleSize: 50 },
 	},
 };
 

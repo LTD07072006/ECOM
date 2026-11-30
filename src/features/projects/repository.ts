@@ -9,6 +9,16 @@ import type {
 	ReferencePoint,
 } from "./types";
 
+export class ProjectError extends Error {
+	constructor(
+		readonly status: number,
+		readonly code: string,
+	) {
+		super(code);
+		this.name = "ProjectError";
+	}
+}
+
 type DateValue = Date | string;
 type ProjectRow = {
 	project_id: string;

@@ -54,6 +54,13 @@ export function buildExecutiveBriefMarkdown(input: {
 	officialResult:
 		| { ok: true; results: Array<{ id: string; name: string; score: number }> }
 		| { ok: false; reasons: ScoringReason[] };
+	snapshot?: {
+		snapshotId: string;
+		formulaVersion: string;
+		datasetRelease: string;
+		geographyRelease: string;
+		surveyRelease: string;
+	};
 	whatIfResult?:
 		| { ok: true; results: Array<{ id: string; name: string; score: number }> }
 		| { ok: false; reasons: ScoringReason[] }
@@ -121,6 +128,11 @@ export function buildExecutiveBriefMarkdown(input: {
 	lines.push(
 		`- **${L({ vi: "Thời gian xuất", en: "Generated at", ja: "生成日時", ko: "생성 시각", zhHans: "生成时间", zhHant: "產生時間" })}: ${stamp}\n- **${L({ vi: "Địa bàn so sánh", en: "Compared provinces", ja: "比較対象の省", ko: "비교 대상 성", zhHans: "比较省份", zhHant: "比較省份" })}: ${provinceNames.join(", ") || L({ vi: "Chưa chọn", en: "None selected", ja: "未選択", ko: "선택 없음", zhHans: "未选择", zhHant: "未選取" })}\n- **${L({ vi: "Tính chất tài liệu", en: "Document status", ja: "文書の位置付け", ko: "문서 상태", zhHans: "文档状态", zhHant: "文件狀態" })}: ${L({ vi: "Báo cáo phân tích bối cảnh thị trường & chuẩn bị hồ sơ (Không phải ý kiến pháp lý hoặc xác nhận đủ điều kiện đầu tư)", en: "Market-entry context & planning brief (Advisory only; does not certify legal eligibility or approval)", ja: "市場参入の状況分析・計画概要（助言目的のみ。法的適格性や承認を証明するものではありません）", ko: "시장 진입 맥락 및 계획 브리프 (자문용이며 법적 자격이나 승인을 인증하지 않음)", zhHans: "市场进入背景与规划简报（仅供参考；不证明法律资格或审批结果）", zhHant: "市場進入背景與規劃簡報（僅供參考；不證明法律資格或核准結果）" })}`,
 	);
+	if (input.snapshot) {
+		lines.push(
+			`- **Scenario snapshot:** ${input.snapshot.snapshotId} · ${input.snapshot.formulaVersion} · ${input.snapshot.datasetRelease} · ${input.snapshot.geographyRelease} · ${input.snapshot.surveyRelease}`,
+		);
+	}
 
 	lines.push("");
 	lines.push(

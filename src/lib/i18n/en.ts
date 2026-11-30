@@ -1045,6 +1045,8 @@ export const en = {
 	"brief.exported": "Exported 2-page Executive Location Brief (.md).",
 
 	"surveys.pageTitle": "Customer needs survey management (F04/T04)",
+	"surveys.coveredProvinces": "Covered provinces",
+	"surveys.publishNew": "Save and publish study",
 	"surveys.pageLede":
 		"Steward workspace to register, publish, or retire aggregate customer needs studies for decision scenarios.",
 	"surveys.authTitle": "Operator authentication",

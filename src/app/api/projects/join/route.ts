@@ -8,7 +8,7 @@ import {
 	projectResponse,
 	withProjectSession,
 } from "../../../../features/projects/http";
-import { joinProject } from "../../../../features/projects/repository";
+import { joinProject } from "../../../../features/projects/investment-repository";
 
 export async function POST(request: NextRequest) {
 	return projectResponse(request, async () => {
