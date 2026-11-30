@@ -6,13 +6,18 @@ import {
 	quarterDeadline,
 } from "../../src/features/ai/screening-request";
 
-const Q = "Cần 8 ha đất công nghiệp gần cảng Hải Phòng < 45 phút, không ngập sâu, điện ≥ 20 MVA, bàn giao trước Q4/2027";
+const Q =
+	"Cần 8 ha đất công nghiệp gần cảng Hải Phòng < 45 phút, không ngập sâu, điện ≥ 20 MVA, bàn giao trước Q4/2027";
 
 test("rule parser understands the reference Vietnamese query", () => {
 	const r = parseScreeningRules(Q);
 	expect(r.minAreaM2).toBe(80_000);
 	expect(r.kinds).toEqual(["land"]);
-	expect(r.gateway).toEqual({ kind: "seaport", name: "hai phong", maxMinutes: 45 });
+	expect(r.gateway).toEqual({
+		kind: "seaport",
+		name: "hai phong",
+		maxMinutes: 45,
+	});
 	expect(r.maxFloodClass).toBe("low");
 	expect(r.minPowerMva).toBe(20);
 	expect(r.handoverBefore).toBe("2027-09-30");
@@ -21,7 +26,9 @@ test("rule parser understands the reference Vietnamese query", () => {
 });
 
 test("rule parser handles English and warehouses", () => {
-	const r = parseScreeningRules("Warehouse 12000 m2 in Binh Duong within 60 minutes of an ICD, flood free, before 2028");
+	const r = parseScreeningRules(
+		"Warehouse 12000 m2 in Binh Duong within 60 minutes of an ICD, flood free, before 2028",
+	);
 	expect(r.kinds).toEqual(["warehouse"]);
 	expect(r.minAreaM2).toBe(12_000);
 	expect(r.provinces).toEqual(["binh duong"]);
@@ -54,5 +61,11 @@ test("grounding drops numbers and provinces that are not in the user's words", (
 	expect(request.provinces).toEqual(["Hải Phòng"]);
 	expect(warnings.length).toBe(4);
 	// Legitimate conversions survive.
-	expect(groundRequest(Q, { ...EMPTY_REQUEST, minAreaM2: 80_000, handoverBefore: "2027-09-30" }).request).toMatchObject({ minAreaM2: 80_000, handoverBefore: "2027-09-30" });
+	expect(
+		groundRequest(Q, {
+			...EMPTY_REQUEST,
+			minAreaM2: 80_000,
+			handoverBefore: "2027-09-30",
+		}).request,
+	).toMatchObject({ minAreaM2: 80_000, handoverBefore: "2027-09-30" });
 });

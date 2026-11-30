@@ -54,10 +54,16 @@ export async function createMemoShare(input: {
 		values (${input.projectId}, ${input.label}, ${sha256(token)}, ${salt}, ${passwordHash},
 			${sql.json(input.payload as never)}, now() + make_interval(days => ${input.expiresInDays}), ${input.actor})
 		returning share_id, expires_at`;
-	return { id: row.share_id, token, expiresAt: new Date(row.expires_at).toISOString() };
+	return {
+		id: row.share_id,
+		token,
+		expiresAt: new Date(row.expires_at).toISOString(),
+	};
 }
 
-export async function listMemoShares(projectId: string): Promise<MemoShareSummary[]> {
+export async function listMemoShares(
+	projectId: string,
+): Promise<MemoShareSummary[]> {
 	const rows = await databasePool()<
 		{
 			share_id: string;
@@ -108,7 +114,8 @@ async function activeShare(token: string): Promise<ShareRow | null> {
 	const [row] = await databasePool()<ShareRow[]>`
 		select share_id, label, password_salt, password_hash, expires_at, revoked_at, locked_until, failed_attempts
 		from market_entry.project_memo_shares where token_hash = ${sha256(token)}`;
-	if (!row || row.revoked_at || new Date(row.expires_at) <= new Date()) return null;
+	if (!row || row.revoked_at || new Date(row.expires_at) <= new Date())
+		return null;
 	return row;
 }
 
@@ -116,13 +123,19 @@ export type UnlockResult =
 	| { ok: true; session: string; maxAge: number }
 	| { ok: false; reason: "not_found" | "locked" | "wrong_password" };
 
-export async function unlockMemoShare(token: string, password: string): Promise<UnlockResult> {
+export async function unlockMemoShare(
+	token: string,
+	password: string,
+): Promise<UnlockResult> {
 	const share = await activeShare(token);
 	if (!share) return { ok: false, reason: "not_found" };
 	if (share.locked_until && new Date(share.locked_until) > new Date())
 		return { ok: false, reason: "locked" };
 	const expected = Buffer.from(share.password_hash, "hex");
-	const actual = Buffer.from(await hashPassword(password, share.password_salt), "hex");
+	const actual = Buffer.from(
+		await hashPassword(password, share.password_salt),
+		"hex",
+	);
 	const sql = databasePool();
 	if (expected.length !== actual.length || !timingSafeEqual(expected, actual)) {
 		await sql`
@@ -134,7 +147,9 @@ export async function unlockMemoShare(token: string, password: string): Promise<
 		return { ok: false, reason: "wrong_password" };
 	}
 	const session = randomBytes(32).toString("base64url");
-	const remaining = Math.floor((new Date(share.expires_at).getTime() - Date.now()) / 1000);
+	const remaining = Math.floor(
+		(new Date(share.expires_at).getTime() - Date.now()) / 1000,
+	);
 	const maxAge = Math.max(60, Math.min(MEMO_SESSION_SECONDS, remaining));
 	await sql.begin(async (tx) => {
 		await tx`update market_entry.project_memo_shares set failed_attempts = 0, locked_until = null where share_id = ${share.share_id}`;
@@ -160,14 +175,22 @@ export async function readMemoShare(
 		where s.share_id = ${share.share_id} and x.session_hash = ${sha256(session)} and x.expires_at > now()`;
 	if (!row) return null;
 	await sql`update market_entry.project_memo_shares set view_count = view_count + 1 where share_id = ${share.share_id}`;
-	return { label: share.label, expiresAt: new Date(share.expires_at).toISOString(), payload: row.payload };
+	return {
+		label: share.label,
+		expiresAt: new Date(share.expires_at).toISOString(),
+		payload: row.payload,
+	};
 }
 
 export async function memoShareExists(token: string) {
 	return (await activeShare(token)) !== null;
 }
 
-export function memoSessionCookie(token: string, session: string, maxAge: number) {
+export function memoSessionCookie(
+	token: string,
+	session: string,
+	maxAge: number,
+) {
 	const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
 	return `${MEMO_SESSION_COOKIE}=${session}; HttpOnly; SameSite=Strict; Path=/memo/${token}; Max-Age=${maxAge}${secure}`;
 }

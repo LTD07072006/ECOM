@@ -52,10 +52,16 @@ export type TcoYear = {
 /** CIT schedule: preferential rate for N years, with exemption then 50% reduction. */
 export function incentiveSchedule(
 	horizon: number,
-	opts: { preferentialRate: number; preferentialYears: number; exemptYears: number; halfYears: number },
+	opts: {
+		preferentialRate: number;
+		preferentialYears: number;
+		exemptYears: number;
+		halfYears: number;
+	},
 ): number[] {
 	return Array.from({ length: horizon }, (_, i) => {
-		const base = i < opts.preferentialYears ? opts.preferentialRate : STANDARD_CIT;
+		const base =
+			i < opts.preferentialYears ? opts.preferentialRate : STANDARD_CIT;
 		if (i < opts.exemptYears) return 0;
 		if (i < opts.exemptYears + opts.halfYears) return base / 2;
 		return base;
@@ -106,7 +112,19 @@ export function estimateTco(input: TcoInput) {
 		n < 10 ||
 		n > 15 ||
 		!(input.discountRate > -1 && input.discountRate < 1) ||
-		![input.upfront, input.areaM2, input.rentPerM2Year, input.workers, input.monthlyWage, input.annualMWh, input.tariffPerKWh, input.revenueYear1, input.containersPerYear, input.freightKmOneWay, input.freightCostPerKm].every(ok) ||
+		![
+			input.upfront,
+			input.areaM2,
+			input.rentPerM2Year,
+			input.workers,
+			input.monthlyWage,
+			input.annualMWh,
+			input.tariffPerKWh,
+			input.revenueYear1,
+			input.containersPerYear,
+			input.freightKmOneWay,
+			input.freightCostPerKm,
+		].every(ok) ||
 		!(input.depreciationYears >= 1) ||
 		!(input.variableCostShare >= 0 && input.variableCostShare < 1) ||
 		!input.citRates.every((r) => r >= 0 && r <= STANDARD_CIT) ||
@@ -124,16 +142,26 @@ export function estimateTco(input: TcoInput) {
 		const calendarYear = input.startYear + i;
 		const revenue = input.revenueYear1 * (1 + input.revenueGrowth) ** i;
 		const variable = revenue * input.variableCostShare;
-		const payroll = input.workers * input.monthlyWage * 12 * (1 + input.wageGrowth) ** i;
+		const payroll =
+			input.workers * input.monthlyWage * 12 * (1 + input.wageGrowth) ** i;
 		const labor = payroll * (1 + EMPLOYER_CONTRIBUTION_RATE);
-		const power = input.annualMWh * 1000 * input.tariffPerKWh * (1 + input.tariffGrowth) ** i;
+		const power =
+			input.annualMWh *
+			1000 *
+			input.tariffPerKWh *
+			(1 + input.tariffGrowth) ** i;
 		const rent =
 			i < input.landExemptYears
 				? 0
 				: input.areaM2 * input.rentPerM2Year * (1 + input.rentEscalation) ** i;
-		const freight = input.containersPerYear * input.freightKmOneWay * 2 * input.freightCostPerKm;
+		const freight =
+			input.containersPerYear *
+			input.freightKmOneWay *
+			2 *
+			input.freightCostPerKm;
 		const ebitda = revenue - variable - labor - power - rent - freight;
-		const depreciation = i < input.depreciationYears ? input.upfront / input.depreciationYears : 0;
+		const depreciation =
+			i < input.depreciationYears ? input.upfront / input.depreciationYears : 0;
 		const taxable = ebitda - depreciation;
 		const rate = input.citRates[i] ?? STANDARD_CIT;
 		const cit = Math.max(0, taxable) * rate;
@@ -143,7 +171,10 @@ export function estimateTco(input: TcoInput) {
 			const etr = cit / taxable;
 			const remainingBook = Math.max(0, input.upfront - depreciation * i);
 			const sbie = sbieRates(calendarYear);
-			const excess = Math.max(0, taxable - sbie.payroll * labor - sbie.tangible * remainingBook);
+			const excess = Math.max(
+				0,
+				taxable - sbie.payroll * labor - sbie.tangible * remainingBook,
+			);
 			topUp = Math.max(0, PILLAR_TWO.minimumRate - etr) * excess;
 		}
 		const cashFlow = ebitda - cit - topUp;
@@ -169,7 +200,9 @@ export function estimateTco(input: TcoInput) {
 			discounted: cashFlow / (1 + input.discountRate) ** (i + 1),
 		});
 	}
-	const discountedFlows = flows.map((f, t) => f / (1 + input.discountRate) ** t);
+	const discountedFlows = flows.map(
+		(f, t) => f / (1 + input.discountRate) ** t,
+	);
 	const incentiveGross = citAtStandard - citTotal;
 	return {
 		rows,

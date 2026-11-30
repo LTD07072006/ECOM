@@ -1,6 +1,9 @@
 import { z } from "zod";
 import { databasePool } from "../../../../../../../db/pool";
-import { createDraft, summarizeRfi } from "../../../../../../../features/ai/extraction";
+import {
+	createDraft,
+	summarizeRfi,
+} from "../../../../../../../features/ai/extraction";
 import { requireProjectAccess } from "../../../../../../../features/projects/access";
 import { getRfiComparison } from "../../../../../../../features/rfi/repository";
 import { observeApi } from "../../../../../../../lib/api-operations";
@@ -10,7 +13,10 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 90;
 
 type Params = { params: Promise<{ projectId: string; rfiId: string }> };
-const ids = z.object({ projectId: z.string().uuid(), rfiId: z.string().uuid() });
+const ids = z.object({
+	projectId: z.string().uuid(),
+	rfiId: z.string().uuid(),
+});
 
 export async function GET(request: Request, { params }: Params) {
 	return observeApi(
@@ -19,9 +25,21 @@ export async function GET(request: Request, { params }: Params) {
 		async () => {
 			const p = ids.safeParse(await params);
 			if (!p.success) return error("Invalid id.", 400);
-			const access = await requireProjectAccess(request, p.data.projectId, "view");
+			const access = await requireProjectAccess(
+				request,
+				p.data.projectId,
+				"view",
+			);
 			if (!access.ok) return error(access.message, access.status);
-			const [row] = await databasePool()<{ draft_id: string; payload: unknown; model: string; status: string; created_at: Date }[]>`
+			const [row] = await databasePool()<
+				{
+					draft_id: string;
+					payload: unknown;
+					model: string;
+					status: string;
+					created_at: Date;
+				}[]
+			>`
 				select draft_id, payload, model, status, created_at from market_entry.ai_drafts
 				where kind = 'rfi_comparison' and subject = ${`${p.data.projectId}:${p.data.rfiId}`} and status <> 'discarded'
 				order by created_at desc limit 1`;
@@ -39,11 +57,18 @@ export async function POST(request: Request, { params }: Params) {
 		async () => {
 			const p = ids.safeParse(await params);
 			if (!p.success) return error("Invalid id.", 400);
-			const access = await requireProjectAccess(request, p.data.projectId, "edit");
+			const access = await requireProjectAccess(
+				request,
+				p.data.projectId,
+				"edit",
+			);
 			if (!access.ok) return error(access.message, access.status);
 			const comparison = await getRfiComparison(p.data.projectId, p.data.rfiId);
 			if (!comparison) return error("RFI not found.", 404);
-			const result = await summarizeRfi(comparison.rfi.questions, comparison.recipients);
+			const result = await summarizeRfi(
+				comparison.rfi.questions,
+				comparison.recipients,
+			);
 			const draftId = await createDraft({
 				kind: "rfi_comparison",
 				subject: `${p.data.projectId}:${p.data.rfiId}`,

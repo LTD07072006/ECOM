@@ -22,7 +22,8 @@ export async function requireProjectAccess(
 	need: ProjectNeed,
 ): Promise<ProjectAccess> {
 	const identity = await projectIdentity(request);
-	if (!identity) return { ok: false, status: 401, message: "Sign in to continue." };
+	if (!identity)
+		return { ok: false, status: 401, message: "Sign in to continue." };
 	const rows = await databasePool()<{ role: ProjectRole }[]>`
 		select role from market_entry.site_project_members
 		where project_id = ${projectId} and actor = ${identity.actor}`;
@@ -40,5 +41,7 @@ export function canCreateProjects(identity: ProjectIdentity) {
 
 /** RFIs: stewards internally, or the investor team that owns the project in the portal. */
 export function canSendRfi(identity: ProjectIdentity) {
-	return identity.kind === "operator" ? identity.role === "steward" : identity.role === "investor";
+	return identity.kind === "operator"
+		? identity.role === "steward"
+		: identity.role === "investor";
 }

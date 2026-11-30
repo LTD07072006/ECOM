@@ -1,14 +1,44 @@
 import { expect, test } from "bun:test";
-import { dropUnquoted, ruleRfiSummary, verifyRfiSummary } from "../../src/features/ai/extraction";
+import {
+	dropUnquoted,
+	ruleRfiSummary,
+	verifyRfiSummary,
+} from "../../src/features/ai/extraction";
 import type { RfiQuestion } from "../../src/features/rfi/types";
 
 const questions: RfiQuestion[] = [
-	{ id: "power_kva", topic: "power", prompt: "Công suất điện sẵn có", answerType: "number", unit: "kVA" },
-	{ id: "handover_date", topic: "handover", prompt: "Ngày bàn giao", answerType: "date" },
+	{
+		id: "power_kva",
+		topic: "power",
+		prompt: "Công suất điện sẵn có",
+		answerType: "number",
+		unit: "kVA",
+	},
+	{
+		id: "handover_date",
+		topic: "handover",
+		prompt: "Ngày bàn giao",
+		answerType: "date",
+	},
 ];
-const recipients: { recipientId: string; candidateName: string; status: string; answers: Record<string, string> }[] = [
-	{ recipientId: "a", candidateName: "KCN A", status: "responded", answers: { power_kva: "2000", handover_date: "2027-03-01" } },
-	{ recipientId: "b", candidateName: "KCN B", status: "responded", answers: { power_kva: "3500", handover_date: "2026-12-15" } },
+const recipients: {
+	recipientId: string;
+	candidateName: string;
+	status: string;
+	answers: Record<string, string>;
+}[] = [
+	{
+		recipientId: "a",
+		candidateName: "KCN A",
+		status: "responded",
+		answers: { power_kva: "2000", handover_date: "2027-03-01" },
+	},
+	{
+		recipientId: "b",
+		candidateName: "KCN B",
+		status: "responded",
+		answers: { power_kva: "3500", handover_date: "2026-12-15" },
+	},
 	{ recipientId: "c", candidateName: "KCN C", status: "pending", answers: {} },
 ];
 
@@ -18,7 +48,13 @@ test("extracted figures without a verbatim quote are dropped", () => {
 			powerCapacityMva: 120,
 			waterSupplyM3Day: 15000,
 			wastewaterCapacityM3Day: null,
-			evidence: [{ field: "powerCapacityMva", page: 3, quote: "Trạm biến áp 110/22kV công suất 2x63 MVA" }],
+			evidence: [
+				{
+					field: "powerCapacityMva",
+					page: 3,
+					quote: "Trạm biến áp 110/22kV công suất 2x63 MVA",
+				},
+			],
 		},
 		["powerCapacityMva", "waterSupplyM3Day", "wastewaterCapacityM3Day"],
 	);
@@ -32,7 +68,14 @@ test("RFI summary claims that do not match the actual answers are removed", () =
 		{
 			overview: "2/3 trả lời",
 			questions: [
-				{ questionId: "power_kva", summary: "B cao hơn", claims: [{ recipientId: "b", value: "3500" }, { recipientId: "a", value: "2500" }] },
+				{
+					questionId: "power_kva",
+					summary: "B cao hơn",
+					claims: [
+						{ recipientId: "b", value: "3500" },
+						{ recipientId: "a", value: "2500" },
+					],
+				},
 				{ questionId: "invented_q", summary: "x", claims: [] },
 			],
 		},
@@ -40,7 +83,9 @@ test("RFI summary claims that do not match the actual answers are removed", () =
 		questions,
 	);
 	expect(summary.questions).toHaveLength(1);
-	expect(summary.questions[0].claims).toEqual([{ recipientId: "b", value: "3500" }]);
+	expect(summary.questions[0].claims).toEqual([
+		{ recipientId: "b", value: "3500" },
+	]);
 	expect(rejected).toBe(1);
 });
 

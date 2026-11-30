@@ -241,7 +241,10 @@ async function writeAnswers(
 		return "already_responded";
 	if (!decline) {
 		if (recipient.questions === undefined) throw new Error("invalid_questions");
-		const result = validateAnswers(parseQuestions(recipient.questions), answers);
+		const result = validateAnswers(
+			parseQuestions(recipient.questions),
+			answers,
+		);
 		if (!result.ok) throw new Error("invalid_answers");
 		for (const [questionId, value] of Object.entries(result.clean)) {
 			await sql`
@@ -303,7 +306,12 @@ export async function submitRfiAnswersAsPartner(
 export async function listRfiRequestsForParks(parkIds: string[]) {
 	if (parkIds.length === 0) return [];
 	const rows = await databasePool()<
-		(RecipientRow & { title: string; candidate_name: string; park_name: string; parcel_code: string })[]
+		(RecipientRow & {
+			title: string;
+			candidate_name: string;
+			park_name: string;
+			parcel_code: string;
+		})[]
 	>`
 		select rec.recipient_id, rec.status, rec.rfi_id, r.questions, r.status as rfi_status, r.due_date,
 			r.title, c.name as candidate_name, k.name as park_name, p.code as parcel_code

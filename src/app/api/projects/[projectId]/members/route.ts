@@ -16,7 +16,9 @@ import { error, json, readBoundedJson } from "../../../../../lib/http";
 
 export const dynamic = "force-dynamic";
 const uuidSchema = z.string().uuid();
-const actorSchema = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9._-]{2,63}$|^ext-[0-9a-f-]{36}$/);
+const actorSchema = z
+	.string()
+	.regex(/^[a-zA-Z0-9][a-zA-Z0-9._-]{2,63}$|^ext-[0-9a-f-]{36}$/);
 const memberSchema = z.union([
 	z.object({ actor: actorSchema, role: z.enum(["editor", "viewer"]) }),
 	z.object({
@@ -69,7 +71,10 @@ export async function POST(
 			let actor: string | null;
 			if ("email" in parsed.data) {
 				// Invites by email create a pending portal user who signs in by magic link.
-				actor = await ensureInvitedUser(parsed.data.email, access.identity.actor);
+				actor = await ensureInvitedUser(
+					parsed.data.email,
+					access.identity.actor,
+				);
 				if (!actor) return error("Invalid email address.", 400);
 				const origin = new URL(request.url).origin;
 				await sendMail({

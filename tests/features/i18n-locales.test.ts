@@ -14,7 +14,9 @@ for (const locale of ["ja", "ko", "zh-Hans", "zh-Hant"] as const) {
 				expect(Object.hasOwn(en, key)).toBe(true);
 				const value = dict[key as keyof typeof en] ?? "";
 				expect(value.trim().length).toBeGreaterThan(0);
-				expect(placeholders(value)).toEqual(placeholders(en[key as keyof typeof en]));
+				expect(placeholders(value)).toEqual(
+					placeholders(en[key as keyof typeof en]),
+				);
 			}
 		});
 

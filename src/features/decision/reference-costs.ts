@@ -4,10 +4,12 @@
 export type WageRegion = "I" | "II" | "III" | "IV";
 
 export const REGIONAL_MIN_WAGE = {
-	values: { I: 5_310_000, II: 4_730_000, III: 4_140_000, IV: 3_700_000 } as Record<
-		WageRegion,
-		number
-	>,
+	values: {
+		I: 5_310_000,
+		II: 4_730_000,
+		III: 4_140_000,
+		IV: 3_700_000,
+	} as Record<WageRegion, number>,
 	unit: "VND/tháng",
 	effectiveFrom: "2026-01-01",
 	sourceVi: "Nghị định 293/2025/NĐ-CP về mức lương tối thiểu vùng",
@@ -29,18 +31,31 @@ export const EVN_PRODUCTION_TARIFF = {
 	} as Record<Voltage, Record<keyof TouShares, number>>,
 	unit: "VND/kWh, chưa VAT",
 	effectiveFrom: "2026-11-01",
-	sourceVi: "Quyết định 2892/QĐ-BCT ngày 31/10/2026 của Bộ Công Thương về giá bán điện",
+	sourceVi:
+		"Quyết định 2892/QĐ-BCT ngày 31/10/2026 của Bộ Công Thương về giá bán điện",
 	sourceEn: "MOIT Decision 2892/QD-BCT of 31 Oct 2026 on electricity prices",
 };
 
 /** Assumed time-of-use mix for a two-shift factory; editable in the UI. */
-export const DEFAULT_TOU_SHARES: TouShares = { normal: 0.6, offPeak: 0.25, peak: 0.15 };
+export const DEFAULT_TOU_SHARES: TouShares = {
+	normal: 0.6,
+	offPeak: 0.25,
+	peak: 0.15,
+};
 
-export function blendedTariff(voltage: Voltage, shares: TouShares = DEFAULT_TOU_SHARES) {
+export function blendedTariff(
+	voltage: Voltage,
+	shares: TouShares = DEFAULT_TOU_SHARES,
+) {
 	const total = shares.normal + shares.offPeak + shares.peak;
 	if (!(total > 0)) return null;
 	const t = EVN_PRODUCTION_TARIFF.values[voltage];
-	return (t.normal * shares.normal + t.offPeak * shares.offPeak + t.peak * shares.peak) / total;
+	return (
+		(t.normal * shares.normal +
+			t.offPeak * shares.offPeak +
+			t.peak * shares.peak) /
+		total
+	);
 }
 
 /** Pillar Two (Resolution 107/2023/QH15, Decree 236/2025/ND-CP; OECD GloBE). */

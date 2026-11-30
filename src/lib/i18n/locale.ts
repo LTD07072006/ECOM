@@ -3,7 +3,14 @@ export const LOCALES = ["vi", "en"] as const;
 export type Locale = (typeof LOCALES)[number];
 
 /** Interface languages. Content data (Record<Locale, …>) stays vi/en; other UI locales read English content. */
-export const UI_LOCALES = ["vi", "en", "ja", "ko", "zh-Hans", "zh-Hant"] as const;
+export const UI_LOCALES = [
+	"vi",
+	"en",
+	"ja",
+	"ko",
+	"zh-Hans",
+	"zh-Hant",
+] as const;
 export type UiLocale = (typeof UI_LOCALES)[number];
 
 export const UI_LOCALE_NAMES: Record<UiLocale, string> = {
@@ -16,10 +23,16 @@ export const UI_LOCALE_NAMES: Record<UiLocale, string> = {
 };
 
 export function isUiLocale(value: unknown): value is UiLocale {
-	return typeof value === "string" && (UI_LOCALES as readonly string[]).includes(value);
+	return (
+		typeof value === "string" &&
+		(UI_LOCALES as readonly string[]).includes(value)
+	);
 }
 
-export function parseUiLocale(value: string | null | undefined, fallback: UiLocale = "en"): UiLocale {
+export function parseUiLocale(
+	value: string | null | undefined,
+	fallback: UiLocale = "en",
+): UiLocale {
 	return isUiLocale(value) ? value : fallback;
 }
 

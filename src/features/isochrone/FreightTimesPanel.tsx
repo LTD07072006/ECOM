@@ -131,7 +131,9 @@ export function FreightTimesPanel({
 									<tr key={`${r.kind}-${r.id}`}>
 										<th scope="row">{r.name}</th>
 										<td>{t.kinds[r.kind] ?? r.kind}</td>
-										<td>{r.minutes === null ? "—" : `${r.minutes} ${t.min}`}</td>
+										<td>
+											{r.minutes === null ? "—" : `${r.minutes} ${t.min}`}
+										</td>
 										<td>{r.km === null ? "—" : `${number.format(r.km)} km`}</td>
 									</tr>
 								))}

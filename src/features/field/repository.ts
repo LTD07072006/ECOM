@@ -10,14 +10,25 @@ async function surveyInProject(projectId: string, surveyId: string) {
 
 export async function getChecklist(projectId: string, surveyId: string) {
 	if (!(await surveyInProject(projectId, surveyId))) return null;
-	const [row] = await databasePool()<{ items: ChecklistItems; updated_by: string; updated_at: Date }[]>`
+	const [row] = await databasePool()<
+		{ items: ChecklistItems; updated_by: string; updated_at: Date }[]
+	>`
 		select items, updated_by, updated_at from market_entry.site_survey_checklists where survey_id = ${surveyId}`;
 	return row
-		? { items: row.items, updatedBy: row.updated_by, updatedAt: new Date(row.updated_at).toISOString() }
+		? {
+				items: row.items,
+				updatedBy: row.updated_by,
+				updatedAt: new Date(row.updated_at).toISOString(),
+			}
 		: { items: {} as ChecklistItems, updatedBy: null, updatedAt: null };
 }
 
-export async function saveChecklist(projectId: string, surveyId: string, actor: string, items: ChecklistItems) {
+export async function saveChecklist(
+	projectId: string,
+	surveyId: string,
+	actor: string,
+	items: ChecklistItems,
+) {
 	if (!(await surveyInProject(projectId, surveyId))) return false;
 	const sql = databasePool();
 	await sql`
@@ -50,7 +61,8 @@ export async function addPhoto(input: {
 	mime: "image/jpeg" | "image/webp";
 	bytes: Uint8Array;
 }): Promise<"created" | "exists" | "not_found"> {
-	if (!(await surveyInProject(input.projectId, input.surveyId))) return "not_found";
+	if (!(await surveyInProject(input.projectId, input.surveyId)))
+		return "not_found";
 	const rows = await databasePool()`
 		insert into market_entry.site_survey_photos
 			(photo_id, survey_id, taken_at, latitude, longitude, accuracy_m, caption, mime, bytes, sha256, created_by)
@@ -60,10 +72,21 @@ export async function addPhoto(input: {
 	return rows.length ? "created" : "exists";
 }
 
-export async function listPhotos(projectId: string, surveyId: string): Promise<PhotoMeta[] | null> {
+export async function listPhotos(
+	projectId: string,
+	surveyId: string,
+): Promise<PhotoMeta[] | null> {
 	if (!(await surveyInProject(projectId, surveyId))) return null;
 	const rows = await databasePool()<
-		{ photo_id: string; taken_at: Date; latitude: string | null; longitude: string | null; accuracy_m: string | null; caption: string | null; created_by: string }[]
+		{
+			photo_id: string;
+			taken_at: Date;
+			latitude: string | null;
+			longitude: string | null;
+			accuracy_m: string | null;
+			caption: string | null;
+			created_by: string;
+		}[]
 	>`
 		select photo_id, taken_at, latitude, longitude, accuracy_m, caption, created_by
 		from market_entry.site_survey_photos where survey_id = ${surveyId} order by taken_at`;
@@ -79,7 +102,9 @@ export async function listPhotos(projectId: string, surveyId: string): Promise<P
 }
 
 export async function getPhoto(projectId: string, photoId: string) {
-	const [row] = await databasePool()<{ mime: string; bytes: Buffer; sha256: string }[]>`
+	const [row] = await databasePool()<
+		{ mime: string; bytes: Buffer; sha256: string }[]
+	>`
 		select p.mime, p.bytes, p.sha256 from market_entry.site_survey_photos p
 		join market_entry.site_project_surveys s on s.survey_id = p.survey_id
 		where s.project_id = ${projectId} and p.photo_id = ${photoId}`;

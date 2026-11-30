@@ -40,7 +40,8 @@ export function useI18n() {
 	const uiLocale = useUiLocale();
 	const locale = contentLocale(uiLocale);
 	const t = useCallback(
-		(key: MessageKey, params?: MessageParams) => translate(uiLocale, key, params),
+		(key: MessageKey, params?: MessageParams) =>
+			translate(uiLocale, key, params),
 		[uiLocale],
 	);
 	return {

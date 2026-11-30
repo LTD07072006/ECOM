@@ -14,16 +14,30 @@ import {
 import { estimateTco, incentiveSchedule } from "./tco";
 
 const PRESETS = {
-	standard: { vi: "Thuế suất phổ thông 20%", en: "Standard 20%", schedule: null },
+	standard: {
+		vi: "Thuế suất phổ thông 20%",
+		en: "Standard 20%",
+		schedule: null,
+	},
 	special: {
 		vi: "10% trong 15 năm, miễn 4 năm, giảm 50% 9 năm",
 		en: "10% for 15 yrs, 4 yrs exempt, 9 yrs at 50%",
-		schedule: { preferentialRate: 0.1, preferentialYears: 15, exemptYears: 4, halfYears: 9 },
+		schedule: {
+			preferentialRate: 0.1,
+			preferentialYears: 15,
+			exemptYears: 4,
+			halfYears: 9,
+		},
 	},
 	encouraged: {
 		vi: "17% trong 10 năm, miễn 2 năm, giảm 50% 4 năm",
 		en: "17% for 10 yrs, 2 yrs exempt, 4 yrs at 50%",
-		schedule: { preferentialRate: 0.17, preferentialYears: 10, exemptYears: 2, halfYears: 4 },
+		schedule: {
+			preferentialRate: 0.17,
+			preferentialYears: 10,
+			exemptYears: 2,
+			halfYears: 4,
+		},
 	},
 } as const;
 type Preset = keyof typeof PRESETS;
@@ -62,7 +76,8 @@ const copy = {
 		invalid: "Giả định chưa hợp lệ.",
 		freightAuto: "Lấy từ tuyến đường thực tới cảng/ICD gần nhất",
 		sources: "Nguồn tham chiếu",
-		assumption: "Giả định (không có nguồn chính thức): cước vận tải, cơ cấu giờ dùng điện, tăng trưởng, chi phí biến đổi. Chưa tính giá trị cuối kỳ và Quỹ hỗ trợ đầu tư.",
+		assumption:
+			"Giả định (không có nguồn chính thức): cước vận tải, cơ cấu giờ dùng điện, tăng trưởng, chi phí biến đổi. Chưa tính giá trị cuối kỳ và Quỹ hỗ trợ đầu tư.",
 		table: "Dòng tiền theo năm (tỷ VND)",
 		bnUnit: "tỷ VND",
 		cols: ["Năm", "Doanh thu", "EBITDA", "Thuế TNDN", "QDMTT", "Dòng tiền"],
@@ -100,7 +115,8 @@ const copy = {
 		invalid: "Assumptions are not valid.",
 		freightAuto: "Taken from the road route to the nearest port/ICD",
 		sources: "Reference sources",
-		assumption: "Assumptions (no official source): haulage rate, time-of-use mix, growth, variable cost. Terminal value and the Investment Support Fund are not modelled.",
+		assumption:
+			"Assumptions (no official source): haulage rate, time-of-use mix, growth, variable cost. Terminal value and the Investment Support Fund are not modelled.",
 		table: "Annual cash flow (VND bn)",
 		bnUnit: "VND bn",
 		cols: ["Year", "Revenue", "EBITDA", "CIT", "QDMTT", "Cash flow"],
@@ -109,7 +125,11 @@ const copy = {
 
 const BN = 1e9;
 
-export function TcoModelPanel({ origin }: { origin?: { lat: number; lng: number } }) {
+export function TcoModelPanel({
+	origin,
+}: {
+	origin?: { lat: number; lng: number };
+}) {
 	const locale = useLocale();
 	const t = copy[locale];
 	const [v, setV] = useState({
@@ -139,16 +159,23 @@ export function TcoModelPanel({ origin }: { origin?: { lat: number; lng: number 
 	useEffect(() => {
 		if (lat === undefined || lng === undefined) return;
 		const controller = new AbortController();
-		const q = new URLSearchParams({ lat: String(lat), lng: String(lng), costing: "truck" });
+		const q = new URLSearchParams({
+			lat: String(lat),
+			lng: String(lng),
+			costing: "truck",
+		});
 		fetch(`/api/map/freight-times?${q}`, { signal: controller.signal })
 			.then((r) => (r.ok ? r.json() : null))
 			.then((b) => {
 				const port = (b?.data?.rows ?? []).find(
-					(r: { kind: string; km: number | null }) => (r.kind === "seaport" || r.kind === "icd") && r.km !== null,
+					(r: { kind: string; km: number | null }) =>
+						(r.kind === "seaport" || r.kind === "icd") && r.km !== null,
 				);
 				if (port) {
 					setV((prev) => ({ ...prev, km: Math.round(port.km) }));
-					setFreightSource(`${port.name} (${b.data.mode === "network" ? "Valhalla" : "mô phỏng"})`);
+					setFreightSource(
+						`${port.name} (${b.data.mode === "network" ? "Valhalla" : "mô phỏng"})`,
+					);
 				}
 			})
 			.catch(() => {});
@@ -178,18 +205,33 @@ export function TcoModelPanel({ origin }: { origin?: { lat: number; lng: number 
 			containersPerYear: v.containers,
 			freightKmOneWay: v.km,
 			freightCostPerKm: v.costKm,
-			citRates: preset.schedule ? incentiveSchedule(v.horizon, preset.schedule) : [],
+			citRates: preset.schedule
+				? incentiveSchedule(v.horizon, preset.schedule)
+				: [],
 			landExemptYears: 0,
 			pillarTwoInScope: v.pillar,
 		});
 	}, [v]);
 
 	const tag = locale === "vi" ? "vi-VN" : "en-US";
-	const bn = (x: number) => new Intl.NumberFormat(tag, { maximumFractionDigits: 1 }).format(x / BN);
-	const pct = (x: number | null) => (x === null ? "—" : `${new Intl.NumberFormat(tag, { maximumFractionDigits: 1 }).format(x * 100)}%`);
-	const yrs = (x: number | null) => (x === null ? t.never : `${new Intl.NumberFormat(tag, { maximumFractionDigits: 1 }).format(x)} ${t.years}`);
+	const bn = (x: number) =>
+		new Intl.NumberFormat(tag, { maximumFractionDigits: 1 }).format(x / BN);
+	const pct = (x: number | null) =>
+		x === null
+			? "—"
+			: `${new Intl.NumberFormat(tag, { maximumFractionDigits: 1 }).format(x * 100)}%`;
+	const yrs = (x: number | null) =>
+		x === null
+			? t.never
+			: `${new Intl.NumberFormat(tag, { maximumFractionDigits: 1 }).format(x)} ${t.years}`;
 
-	const num = (key: keyof typeof v, label: string, step = 1, min = 0, max?: number) => (
+	const num = (
+		key: keyof typeof v,
+		label: string,
+		step = 1,
+		min = 0,
+		max?: number,
+	) => (
 		<label key={key}>
 			{label}
 			<input
@@ -207,15 +249,29 @@ export function TcoModelPanel({ origin }: { origin?: { lat: number; lng: number 
 		<section aria-labelledby="tco-title" className="panel">
 			<h2 id="tco-title">{t.title}</h2>
 			<p>{t.lede}</p>
-			<div className="tco-inputs" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(14rem, 1fr))", gap: "0.75rem" }}>
+			<div
+				className="tco-inputs"
+				style={{
+					display: "grid",
+					gridTemplateColumns: "repeat(auto-fill, minmax(14rem, 1fr))",
+					gap: "0.75rem",
+				}}
+			>
 				{num("horizon", t.horizon, 1, 10, 15)}
 				{num("discount", t.discount, 0.5, 0, 30)}
 				<label>
 					{t.region}
-					<select value={v.region} onChange={(e) => setV({ ...v, region: e.target.value as WageRegion })}>
+					<select
+						value={v.region}
+						onChange={(e) =>
+							setV({ ...v, region: e.target.value as WageRegion })
+						}
+					>
 						{(["I", "II", "III", "IV"] as WageRegion[]).map((r) => (
 							<option key={r} value={r}>
-								{r} — {new Intl.NumberFormat(tag).format(REGIONAL_MIN_WAGE.values[r])} VND
+								{r} —{" "}
+								{new Intl.NumberFormat(tag).format(REGIONAL_MIN_WAGE.values[r])}{" "}
+								VND
 							</option>
 						))}
 					</select>
@@ -223,12 +279,17 @@ export function TcoModelPanel({ origin }: { origin?: { lat: number; lng: number 
 				{num("wageMultiple", t.wageMultiple, 0.1, 1, 10)}
 				<label>
 					{t.voltage}
-					<select value={v.voltage} onChange={(e) => setV({ ...v, voltage: e.target.value as Voltage })}>
-						{(Object.keys(EVN_PRODUCTION_TARIFF.values) as Voltage[]).map((k) => (
-							<option key={k} value={k}>
-								{k} — {Math.round(blendedTariff(k) ?? 0)} VND/kWh
-							</option>
-						))}
+					<select
+						value={v.voltage}
+						onChange={(e) => setV({ ...v, voltage: e.target.value as Voltage })}
+					>
+						{(Object.keys(EVN_PRODUCTION_TARIFF.values) as Voltage[]).map(
+							(k) => (
+								<option key={k} value={k}>
+									{k} — {Math.round(blendedTariff(k) ?? 0)} VND/kWh
+								</option>
+							),
+						)}
 					</select>
 				</label>
 				{num("upfront", t.upfront, 1)}
@@ -242,13 +303,29 @@ export function TcoModelPanel({ origin }: { origin?: { lat: number; lng: number 
 				{num("containers", t.containers, 10)}
 				<label>
 					{t.km}
-					<input type="number" min={0} value={v.km} onChange={(e) => { setFreightSource(null); setV({ ...v, km: Number(e.target.value) }); }} />
-					{freightSource && <small>{t.freightAuto}: {freightSource}</small>}
+					<input
+						type="number"
+						min={0}
+						value={v.km}
+						onChange={(e) => {
+							setFreightSource(null);
+							setV({ ...v, km: Number(e.target.value) });
+						}}
+					/>
+					{freightSource && (
+						<small>
+							{t.freightAuto}: {freightSource}
+						</small>
+					)}
 				</label>
 				{num("costKm", t.costKm, 1000)}
 				<label style={{ gridColumn: "span 2" }}>
 					{t.incentive}
-					<select style={{ maxWidth: "100%" }} value={v.preset} onChange={(e) => setV({ ...v, preset: e.target.value as Preset })}>
+					<select
+						style={{ maxWidth: "100%" }}
+						value={v.preset}
+						onChange={(e) => setV({ ...v, preset: e.target.value as Preset })}
+					>
 						{(Object.keys(PRESETS) as Preset[]).map((p) => (
 							<option key={p} value={p}>
 								{PRESETS[p][locale]}
@@ -257,7 +334,12 @@ export function TcoModelPanel({ origin }: { origin?: { lat: number; lng: number 
 					</select>
 				</label>
 				<label style={{ gridColumn: "1 / -1" }}>
-					<input type="checkbox" checked={v.pillar} onChange={(e) => setV({ ...v, pillar: e.target.checked })} /> {t.pillar}
+					<input
+						type="checkbox"
+						checked={v.pillar}
+						onChange={(e) => setV({ ...v, pillar: e.target.checked })}
+					/>{" "}
+					{t.pillar}
 				</label>
 			</div>
 
@@ -265,24 +347,68 @@ export function TcoModelPanel({ origin }: { origin?: { lat: number; lng: number 
 				<p role="alert">{t.invalid}</p>
 			) : (
 				<>
-					<dl className="tco-kpis" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(10rem, 1fr))", gap: "0.5rem" }}>
-						<div><dt>{t.npv}</dt><dd>{bn(result.npv)} {t.bnUnit}</dd></div>
-						<div><dt>{t.irr}</dt><dd>{pct(result.irr)}</dd></div>
-						<div><dt>{t.payback}</dt><dd>{yrs(result.payback)}</dd></div>
-						<div><dt>{t.dpayback}</dt><dd>{yrs(result.discountedPayback)}</dd></div>
-						<div><dt>{t.incentiveGross}</dt><dd>{bn(result.totals.incentiveGross)} {t.bnUnit}</dd></div>
-						<div><dt>{t.topUp}</dt><dd>{bn(result.totals.topUp)} {t.bnUnit}</dd></div>
-						<div><dt>{t.incentiveNet}</dt><dd>{bn(result.totals.incentiveNet)} {t.bnUnit}</dd></div>
+					<dl
+						className="tco-kpis"
+						style={{
+							display: "grid",
+							gridTemplateColumns: "repeat(auto-fill, minmax(10rem, 1fr))",
+							gap: "0.5rem",
+						}}
+					>
+						<div>
+							<dt>{t.npv}</dt>
+							<dd>
+								{bn(result.npv)} {t.bnUnit}
+							</dd>
+						</div>
+						<div>
+							<dt>{t.irr}</dt>
+							<dd>{pct(result.irr)}</dd>
+						</div>
+						<div>
+							<dt>{t.payback}</dt>
+							<dd>{yrs(result.payback)}</dd>
+						</div>
+						<div>
+							<dt>{t.dpayback}</dt>
+							<dd>{yrs(result.discountedPayback)}</dd>
+						</div>
+						<div>
+							<dt>{t.incentiveGross}</dt>
+							<dd>
+								{bn(result.totals.incentiveGross)} {t.bnUnit}
+							</dd>
+						</div>
+						<div>
+							<dt>{t.topUp}</dt>
+							<dd>
+								{bn(result.totals.topUp)} {t.bnUnit}
+							</dd>
+						</div>
+						<div>
+							<dt>{t.incentiveNet}</dt>
+							<dd>
+								{bn(result.totals.incentiveNet)} {t.bnUnit}
+							</dd>
+						</div>
 					</dl>
 					<table>
 						<caption>{t.table}</caption>
 						<thead>
-							<tr>{t.cols.map((c) => <th key={c} scope="col">{c}</th>)}</tr>
+							<tr>
+								{t.cols.map((c) => (
+									<th key={c} scope="col">
+										{c}
+									</th>
+								))}
+							</tr>
 						</thead>
 						<tbody>
 							{result.rows.map((r) => (
 								<tr key={r.year}>
-									<th scope="row">{r.year} ({r.calendarYear})</th>
+									<th scope="row">
+										{r.year} ({r.calendarYear})
+									</th>
 									<td>{bn(r.revenue)}</td>
 									<td>{bn(r.ebitda)}</td>
 									<td>{bn(r.cit)}</td>
@@ -297,10 +423,24 @@ export function TcoModelPanel({ origin }: { origin?: { lat: number; lng: number 
 			<details>
 				<summary>{t.sources}</summary>
 				<ul>
-					<li>{locale === "vi" ? REGIONAL_MIN_WAGE.sourceVi : REGIONAL_MIN_WAGE.sourceEn} ({REGIONAL_MIN_WAGE.effectiveFrom})</li>
-					<li>{locale === "vi" ? EVN_PRODUCTION_TARIFF.sourceVi : EVN_PRODUCTION_TARIFF.sourceEn} ({EVN_PRODUCTION_TARIFF.effectiveFrom})</li>
+					<li>
+						{locale === "vi"
+							? REGIONAL_MIN_WAGE.sourceVi
+							: REGIONAL_MIN_WAGE.sourceEn}{" "}
+						({REGIONAL_MIN_WAGE.effectiveFrom})
+					</li>
+					<li>
+						{locale === "vi"
+							? EVN_PRODUCTION_TARIFF.sourceVi
+							: EVN_PRODUCTION_TARIFF.sourceEn}{" "}
+						({EVN_PRODUCTION_TARIFF.effectiveFrom})
+					</li>
 					<li>{locale === "vi" ? PILLAR_TWO.sourceVi : PILLAR_TWO.sourceEn}</li>
-					<li>{locale === "vi" ? "Đóng góp bảo hiểm của người sử dụng lao động 21,5% (BHXH 17,5%, BHYT 3%, BHTN 1%)" : "Employer contributions 21.5% (social 17.5%, health 3%, unemployment 1%)"}</li>
+					<li>
+						{locale === "vi"
+							? "Đóng góp bảo hiểm của người sử dụng lao động 21,5% (BHXH 17,5%, BHYT 3%, BHTN 1%)"
+							: "Employer contributions 21.5% (social 17.5%, health 3%, unemployment 1%)"}
+					</li>
 				</ul>
 				<p>{t.assumption}</p>
 			</details>

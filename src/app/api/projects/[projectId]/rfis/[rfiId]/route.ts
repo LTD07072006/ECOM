@@ -3,7 +3,10 @@ import {
 	getRfiComparison,
 	setRfiStatus,
 } from "../../../../../../features/rfi/repository";
-import { canSendRfi, requireProjectAccess } from "../../../../../../features/projects/access";
+import {
+	canSendRfi,
+	requireProjectAccess,
+} from "../../../../../../features/projects/access";
 import { observeApi } from "../../../../../../lib/api-operations";
 import { error, json, readBoundedJson } from "../../../../../../lib/http";
 

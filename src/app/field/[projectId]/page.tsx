@@ -8,9 +8,17 @@ export const metadata: Metadata = {
 	manifest: "/field.webmanifest",
 	robots: { index: false },
 };
-export const viewport: Viewport = { themeColor: "#8b2e16", width: "device-width", initialScale: 1 };
+export const viewport: Viewport = {
+	themeColor: "#8b2e16",
+	width: "device-width",
+	initialScale: 1,
+};
 
-export default async function FieldPage({ params }: { params: Promise<{ projectId: string }> }) {
+export default async function FieldPage({
+	params,
+}: {
+	params: Promise<{ projectId: string }>;
+}) {
 	const { projectId } = await params;
 	if (!/^[0-9a-f-]{36}$/i.test(projectId)) notFound();
 	return (

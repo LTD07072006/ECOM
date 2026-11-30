@@ -69,7 +69,9 @@ export function vndUnit(
 ): { multiplier: number; suffix: string } | null {
 	const m = unit
 		.trim()
-		.match(/^(?:(thousand|million|billion|nghìn|triệu|tỷ)\s+)?(?:VND|đồng)(\/.+)?$/i);
+		.match(
+			/^(?:(thousand|million|billion|nghìn|triệu|tỷ)\s+)?(?:VND|đồng)(\/.+)?$/i,
+		);
 	if (!m) return null;
 	const scale: Record<string, number> = {
 		thousand: 1e3,

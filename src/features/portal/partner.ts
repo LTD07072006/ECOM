@@ -11,22 +11,30 @@ const position = z
 	.min(2)
 	.max(3)
 	.transform((p) => [p[0], p[1]] as [number, number])
-	.refine(([lng, lat]) => lng >= 101 && lng <= 111 && lat >= 7 && lat <= 25, "Tọa độ nằm ngoài Việt Nam (WGS84 [kinh độ, vĩ độ])");
+	.refine(
+		([lng, lat]) => lng >= 101 && lng <= 111 && lat >= 7 && lat <= 25,
+		"Tọa độ nằm ngoài Việt Nam (WGS84 [kinh độ, vĩ độ])",
+	);
 const ring = z
 	.array(position)
 	.min(4)
 	.max(5000)
-	.refine((r) => r[0][0] === r[r.length - 1][0] && r[0][1] === r[r.length - 1][1], "Ring must be closed");
+	.refine(
+		(r) => r[0][0] === r[r.length - 1][0] && r[0][1] === r[r.length - 1][1],
+		"Ring must be closed",
+	);
 const multiPolygon = z.object({
 	type: z.literal("MultiPolygon"),
 	coordinates: z.array(z.array(ring).min(1)).min(1).max(50),
 });
 const polygonOrMulti = z.union([
 	multiPolygon,
-	z.object({ type: z.literal("Polygon"), coordinates: z.array(ring).min(1) }).transform((g) => ({
-		type: "MultiPolygon" as const,
-		coordinates: [g.coordinates],
-	})),
+	z
+		.object({ type: z.literal("Polygon"), coordinates: z.array(ring).min(1) })
+		.transform((g) => ({
+			type: "MultiPolygon" as const,
+			coordinates: [g.coordinates],
+		})),
 ]);
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
@@ -64,13 +72,23 @@ export function parcelsFromFeatureCollection(fc: unknown) {
 	const features = (fc as { features?: unknown[] })?.features;
 	if (!Array.isArray(features)) return null;
 	return features.map((f) => {
-		const { properties = {}, geometry } = f as { properties?: Record<string, unknown>; geometry?: unknown };
+		const { properties = {}, geometry } = f as {
+			properties?: Record<string, unknown>;
+			geometry?: unknown;
+		};
 		return {
 			code: String(properties.code ?? properties.ma_lo ?? ""),
 			kind: properties.kind ?? properties.loai,
-			areaM2: Number(properties.areaM2 ?? properties.area_m2 ?? properties.dien_tich),
-			leaseStatus: properties.leaseStatus ?? properties.lease_status ?? properties.tinh_trang ?? "unknown",
-			expectedHandover: properties.expectedHandover ?? properties.expected_handover ?? null,
+			areaM2: Number(
+				properties.areaM2 ?? properties.area_m2 ?? properties.dien_tich,
+			),
+			leaseStatus:
+				properties.leaseStatus ??
+				properties.lease_status ??
+				properties.tinh_trang ??
+				"unknown",
+			expectedHandover:
+				properties.expectedHandover ?? properties.expected_handover ?? null,
 			confirmedAt: properties.confirmedAt ?? properties.confirmed_at,
 			boundary: geometry,
 		};
@@ -80,16 +98,26 @@ export function parcelsFromFeatureCollection(fc: unknown) {
 /** Parks a partner may update: explicit grants, or every park in an IPA's province. */
 export async function partnerParks(identity: External) {
 	if (!identity.orgId || identity.role !== "partner") return [];
-	return databasePool()<{ park_id: string; code: string; name: string; province_code: string }[]>`
+	return databasePool()<
+		{ park_id: string; code: string; name: string; province_code: string }[]
+	>`
 		select k.park_id, k.code, k.name, k.province_code from market_entry.industrial_parks k
 		where exists (select 1 from market_entry.partner_park_access a where a.org_id = ${identity.orgId} and a.park_id = k.park_id)
 			or (${identity.orgKind} = 'ipa' and k.province_code = ${identity.provinceCode})
 		order by k.name`;
 }
 
-export async function submitPartnerUpdate(identity: External, update: PartnerUpdate) {
+export async function submitPartnerUpdate(
+	identity: External,
+	update: PartnerUpdate,
+) {
 	const parks = await partnerParks(identity);
-	if (!parks.some((p) => p.code === update.parkCode)) return { ok: false as const, status: 403, message: "Không có quyền cập nhật KCN này." };
+	if (!parks.some((p) => p.code === update.parkCode))
+		return {
+			ok: false as const,
+			status: 403,
+			message: "Không có quyền cập nhật KCN này.",
+		};
 	const [row] = await databasePool()<{ submission_id: string }[]>`
 		insert into market_entry.partner_submissions (org_id, park_code, payload, submitted_by)
 		values (${identity.orgId}, ${update.parkCode}, ${databasePool().json(update as never)}, ${identity.userId})
@@ -110,7 +138,10 @@ export type SubmissionRow = {
 	payload: PartnerUpdate;
 };
 
-export async function listSubmissions(filter: { orgId?: string; statuses?: string[] }) {
+export async function listSubmissions(filter: {
+	orgId?: string;
+	statuses?: string[];
+}) {
 	const sql = databasePool();
 	return sql<SubmissionRow[]>`
 		select s.submission_id, o.name as org_name, s.park_code, s.status, s.submitted_at, u.email as submitted_email,
@@ -123,10 +154,20 @@ export async function listSubmissions(filter: { orgId?: string; statuses?: strin
 		order by s.submitted_at desc limit 200`;
 }
 
-export type ReviewOutcome = "ok" | "not_found" | "wrong_state" | "same_reviewer" | "forbidden";
+export type ReviewOutcome =
+	| "ok"
+	| "not_found"
+	| "wrong_state"
+	| "same_reviewer"
+	| "forbidden";
 
 /** Step 1 (reviewer or steward): mark checked, or reject. */
-export async function firstReview(submissionId: string, actor: string, decision: "reviewed" | "rejected", note: string | null): Promise<ReviewOutcome> {
+export async function firstReview(
+	submissionId: string,
+	actor: string,
+	decision: "reviewed" | "rejected",
+	note: string | null,
+): Promise<ReviewOutcome> {
 	const rows = await databasePool()`
 		update market_entry.partner_submissions
 		set status = ${decision}, first_reviewer = ${actor}, first_reviewed_at = now(), review_note = ${note}
@@ -135,7 +176,11 @@ export async function firstReview(submissionId: string, actor: string, decision:
 	return rows.length ? "ok" : "wrong_state";
 }
 
-async function applyUpdate(tx: postgres.TransactionSql, orgId: string, u: PartnerUpdate) {
+async function applyUpdate(
+	tx: postgres.TransactionSql,
+	orgId: string,
+	u: PartnerUpdate,
+) {
 	const [park] = await tx<{ park_id: string }[]>`
 		select park_id from market_entry.industrial_parks where code = ${u.parkCode} for update`;
 	if (!park) throw new Error("park_not_found");
@@ -177,9 +222,21 @@ async function applyUpdate(tx: postgres.TransactionSql, orgId: string, u: Partne
 }
 
 /** Step 2 (steward, a different person): approve and apply to the published catalog. */
-export async function finalApprove(submissionId: string, actor: string, decision: "approved" | "rejected", note: string | null): Promise<ReviewOutcome> {
+export async function finalApprove(
+	submissionId: string,
+	actor: string,
+	decision: "approved" | "rejected",
+	note: string | null,
+): Promise<ReviewOutcome> {
 	return databasePool().begin(async (tx) => {
-		const [row] = await tx<{ status: string; first_reviewer: string | null; org_id: string; payload: unknown }[]>`
+		const [row] = await tx<
+			{
+				status: string;
+				first_reviewer: string | null;
+				org_id: string;
+				payload: unknown;
+			}[]
+		>`
 			select status, first_reviewer, org_id, payload from market_entry.partner_submissions
 			where submission_id = ${submissionId} for update`;
 		if (!row) return "not_found";
@@ -198,7 +255,11 @@ export async function finalApprove(submissionId: string, actor: string, decision
 	});
 }
 
-export async function grantParkAccess(orgId: string, parkCode: string, actor: string) {
+export async function grantParkAccess(
+	orgId: string,
+	parkCode: string,
+	actor: string,
+) {
 	const rows = await databasePool()`
 		insert into market_entry.partner_park_access (org_id, park_id, granted_by)
 		select ${orgId}, park_id, ${actor} from market_entry.industrial_parks where code = ${parkCode}

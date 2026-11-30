@@ -36,7 +36,11 @@ const copy = {
 	},
 } as const;
 
-type Me = { kind: "operator" | "external"; role: string; email?: string } | null;
+type Me = {
+	kind: "operator" | "external";
+	role: string;
+	email?: string;
+} | null;
 
 export function PortalLogin() {
 	const t = copy[useLocale()];
@@ -76,12 +80,20 @@ export function PortalLogin() {
 				<p>{me.email ?? me.role}</p>
 				<p>
 					{me.role === "partner" ? (
-						<a className="btn" href="/partner">{t.partner}</a>
+						<a className="btn" href="/partner">
+							{t.partner}
+						</a>
 					) : (
-						<a className="btn" href="/projects">{t.projects}</a>
+						<a className="btn" href="/projects">
+							{t.projects}
+						</a>
 					)}{" "}
 					{me.kind === "external" && (
-						<button type="button" className="btn btn-quiet" onClick={() => void logout()}>
+						<button
+							type="button"
+							className="btn btn-quiet"
+							onClick={() => void logout()}
+						>
 							{t.logout}
 						</button>
 					)}
@@ -96,9 +108,18 @@ export function PortalLogin() {
 			<form onSubmit={submit}>
 				<label>
 					{t.email}{" "}
-					<input type="email" required autoComplete="email" maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} />
+					<input
+						type="email"
+						required
+						autoComplete="email"
+						maxLength={254}
+						value={email}
+						onChange={(e) => setEmail(e.target.value)}
+					/>
 				</label>{" "}
-				<button type="submit" className="btn">{t.send}</button>
+				<button type="submit" className="btn">
+					{t.send}
+				</button>
 			</form>
 			{sent && <p role="status">{t.sent}</p>}
 			{devLink && (
@@ -128,8 +149,12 @@ export function PortalVerify() {
 			body: JSON.stringify({ token }),
 		});
 		if (r.ok) {
-			const me = await fetch("/api/portal/me").then((x) => x.json()).catch(() => null);
-			window.location.assign(me?.data?.role === "partner" ? "/partner" : "/projects");
+			const me = await fetch("/api/portal/me")
+				.then((x) => x.json())
+				.catch(() => null);
+			window.location.assign(
+				me?.data?.role === "partner" ? "/partner" : "/projects",
+			);
 			return;
 		}
 		const b = await r.json().catch(() => null);
@@ -142,7 +167,12 @@ export function PortalVerify() {
 			{token === "" ? (
 				<p role="alert">{t.invalid}</p>
 			) : (
-				<button type="button" className="btn" disabled={!token} onClick={() => void confirm()}>
+				<button
+					type="button"
+					className="btn"
+					disabled={!token}
+					onClick={() => void confirm()}
+				>
 					{t.confirm}
 				</button>
 			)}

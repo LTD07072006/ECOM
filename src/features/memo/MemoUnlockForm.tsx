@@ -31,7 +31,13 @@ export function MemoUnlockForm({ token }: { token: string }) {
 			<p>Nhập mật khẩu do người chia sẻ cung cấp.</p>
 			<label>
 				Mật khẩu
-				<input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+				<input
+					type="password"
+					autoComplete="current-password"
+					required
+					value={password}
+					onChange={(e) => setPassword(e.target.value)}
+				/>
 			</label>
 			<button type="submit" className="btn" disabled={busy || !password}>
 				Mở hồ sơ
@@ -41,13 +47,26 @@ export function MemoUnlockForm({ token }: { token: string }) {
 	);
 }
 
-export function MemoToolbar({ token, slides }: { token: string; slides: boolean }) {
+export function MemoToolbar({
+	token,
+	slides,
+}: {
+	token: string;
+	slides: boolean;
+}) {
 	return (
 		<nav className="memo-toolbar" aria-label="Công cụ hồ sơ">
-			<a className="btn btn-quiet btn-sm" href={`/memo/${token}${slides ? "" : "?view=slides"}`}>
+			<a
+				className="btn btn-quiet btn-sm"
+				href={`/memo/${token}${slides ? "" : "?view=slides"}`}
+			>
 				{slides ? "Dạng tài liệu" : "Dạng trình chiếu"}
 			</a>
-			<button type="button" className="btn btn-sm" onClick={() => window.print()}>
+			<button
+				type="button"
+				className="btn btn-sm"
+				onClick={() => window.print()}
+			>
 				Lưu PDF / In
 			</button>
 		</nav>

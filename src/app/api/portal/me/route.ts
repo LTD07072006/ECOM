@@ -15,7 +15,13 @@ export function GET(request: Request) {
 				data:
 					identity.kind === "operator"
 						? { kind: "operator", actor: identity.actor, role: identity.role }
-						: { kind: "external", role: identity.role, email: identity.email, orgKind: identity.orgKind, provinceCode: identity.provinceCode },
+						: {
+								kind: "external",
+								role: identity.role,
+								email: identity.email,
+								orgKind: identity.orgKind,
+								provinceCode: identity.provinceCode,
+							},
 			});
 		},
 		true,

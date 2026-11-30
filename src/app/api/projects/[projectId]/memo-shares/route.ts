@@ -54,7 +54,10 @@ export async function POST(request: Request, { params }: Params) {
 			if (!body.ok) return error(body.message, body.status);
 			const parsed = createSchema.safeParse(body.value);
 			if (!parsed.success)
-				return error("Nhãn 1–160 ký tự, mật khẩu ≥ 10 ký tự, hạn 1–30 ngày.", 400);
+				return error(
+					"Nhãn 1–160 ký tự, mật khẩu ≥ 10 ký tự, hạn 1–30 ngày.",
+					400,
+				);
 			const payload = await buildMemoPayload(id, access.identity.actor);
 			if (!payload) return error("Project not found.", 404);
 			const share = await createMemoShare({
@@ -64,7 +67,13 @@ export async function POST(request: Request, { params }: Params) {
 				payload,
 			});
 			return json(
-				{ data: { id: share.id, url: `/memo/${share.token}`, expiresAt: share.expiresAt } },
+				{
+					data: {
+						id: share.id,
+						url: `/memo/${share.token}`,
+						expiresAt: share.expiresAt,
+					},
+				},
 				{ status: 201 },
 			);
 		},
@@ -81,10 +90,12 @@ export async function DELETE(request: Request, { params }: Params) {
 			if (!id) return error("Invalid project id.", 400);
 			const query = boundedQuery(request, "shareId");
 			const shareId = query?.get("shareId");
-			if (!shareId || !uuid.safeParse(shareId).success) return error("Invalid share id.", 400);
+			if (!shareId || !uuid.safeParse(shareId).success)
+				return error("Invalid share id.", 400);
 			const access = await requireProjectAccess(request, id, "edit");
 			if (!access.ok) return error(access.message, access.status);
-			if (!(await revokeMemoShare(id, shareId))) return error("Share not found.", 404);
+			if (!(await revokeMemoShare(id, shareId)))
+				return error("Share not found.", 404);
 			return json({ data: { revoked: true } });
 		},
 		true,

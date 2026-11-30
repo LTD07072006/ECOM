@@ -6,7 +6,10 @@ let client: Anthropic | null = null;
 
 /** True when the server has Anthropic credentials (API key or auth token). */
 export function aiConfigured() {
-	return Boolean(process.env.ANTHROPIC_API_KEY?.trim() || process.env.ANTHROPIC_AUTH_TOKEN?.trim());
+	return Boolean(
+		process.env.ANTHROPIC_API_KEY?.trim() ||
+			process.env.ANTHROPIC_AUTH_TOKEN?.trim(),
+	);
 }
 
 export function anthropic() {

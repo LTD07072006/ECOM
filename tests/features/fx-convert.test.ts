@@ -39,8 +39,13 @@ test("converts and formats VND with period-matched rates", () => {
 });
 
 test("recognises VND units and FX period labels", async () => {
-	const { vndUnit, fxPeriodLabel } = await import("../../src/features/fx/convert");
-	expect(vndUnit("million VND/person")).toEqual({ multiplier: 1e6, suffix: "/person" });
+	const { vndUnit, fxPeriodLabel } = await import(
+		"../../src/features/fx/convert"
+	);
+	expect(vndUnit("million VND/person")).toEqual({
+		multiplier: 1e6,
+		suffix: "/person",
+	});
 	expect(vndUnit("billion VND")).toEqual({ multiplier: 1e9, suffix: "" });
 	expect(vndUnit("VND")).toEqual({ multiplier: 1, suffix: "" });
 	expect(vndUnit("million USD")).toBeNull();

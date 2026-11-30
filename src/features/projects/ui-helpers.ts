@@ -35,7 +35,9 @@ export function canSendRfi(
 	role: ProjectRole | undefined,
 	operatorRole: "reviewer" | "steward" | "investor" | "partner" | undefined,
 ): boolean {
-	return canEdit(role) && (operatorRole === "steward" || operatorRole === "investor");
+	return (
+		canEdit(role) && (operatorRole === "steward" || operatorRole === "investor")
+	);
 }
 
 export function canManageMembers(role: ProjectRole | undefined): boolean {

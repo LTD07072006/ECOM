@@ -1,6 +1,9 @@
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { databasePool } from "../../db/pool";
-import { newProvinceCode, normalizeProvinceName } from "../admin/province-crosswalk-2025";
+import {
+	newProvinceCode,
+	normalizeProvinceName,
+} from "../admin/province-crosswalk-2025";
 import { screenFloodForParcel } from "../flood/repository";
 import { fetchTravelTimes, type TravelTarget } from "../isochrone/provider";
 import { loadInfrastructureNear } from "../isochrone/repository";
@@ -55,7 +58,10 @@ export type ScreeningResponse = {
 };
 
 /** Claude parses; on missing credentials, refusal or invalid output the rule parser takes over. */
-export async function interpretQuery(query: string, useClaude: boolean): Promise<{ request: ScreeningRequest; parser: string; warnings: string[] }> {
+export async function interpretQuery(
+	query: string,
+	useClaude: boolean,
+): Promise<{ request: ScreeningRequest; parser: string; warnings: string[] }> {
 	const warnings: string[] = [];
 	if (useClaude && aiConfigured()) {
 		try {
@@ -64,36 +70,69 @@ export async function interpretQuery(query: string, useClaude: boolean): Promise
 				max_tokens: 4096,
 				...REFUSAL_FALLBACK,
 				system: SYSTEM,
-				output_config: { effort: "low", format: betaZodOutputFormat(screeningRequestSchema) },
+				output_config: {
+					effort: "low",
+					format: betaZodOutputFormat(screeningRequestSchema),
+				},
 				messages: [{ role: "user", content: query }],
 			});
 			if (response.stop_reason !== "refusal" && response.parsed_output) {
 				const grounded = groundRequest(query, response.parsed_output);
-				return { request: grounded.request, parser: response.model, warnings: grounded.warnings };
+				return {
+					request: grounded.request,
+					parser: response.model,
+					warnings: grounded.warnings,
+				};
 			}
-			warnings.push("AI không trả về kết quả hợp lệ; dùng bộ phân tích quy tắc.");
+			warnings.push(
+				"AI không trả về kết quả hợp lệ; dùng bộ phân tích quy tắc.",
+			);
 		} catch {
 			warnings.push("Không gọi được dịch vụ AI; dùng bộ phân tích quy tắc.");
 		}
 	}
 	const grounded = groundRequest(query, parseScreeningRules(query));
-	return { request: grounded.request, parser: "rules", warnings: [...warnings, ...grounded.warnings] };
+	return {
+		request: grounded.request,
+		parser: "rules",
+		warnings: [...warnings, ...grounded.warnings],
+	};
 }
 
 const FLOOD_ORDER = ["none", "low", "medium", "high", "very_high"] as const;
-const KIND_VI = { land: "đất", factory: "nhà xưởng", warehouse: "kho" } as const;
+const KIND_VI = {
+	land: "đất",
+	factory: "nhà xưởng",
+	warehouse: "kho",
+} as const;
 
 async function parkPower(parkIds: string[]) {
 	if (parkIds.length === 0) return new Map<string, number | null>();
-	const rows = await databasePool()<{ park_id: string; power_capacity_mva: string | null }[]>`
+	const rows = await databasePool()<
+		{ park_id: string; power_capacity_mva: string | null }[]
+	>`
 		select park_id, power_capacity_mva from market_entry.industrial_parks where park_id = any(${parkIds}::uuid[])`;
-	return new Map(rows.map((r) => [r.park_id, r.power_capacity_mva === null ? null : Number(r.power_capacity_mva)]));
+	return new Map(
+		rows.map((r) => [
+			r.park_id,
+			r.power_capacity_mva === null ? null : Number(r.power_capacity_mva),
+		]),
+	);
 }
 
 /** Evaluate every criterion against published data; never fill a gap with a guess. */
-export async function runScreening(query: string, useClaude: boolean): Promise<ScreeningResponse> {
+export async function runScreening(
+	query: string,
+	useClaude: boolean,
+): Promise<ScreeningResponse> {
 	const { request, parser, warnings } = await interpretQuery(query, useClaude);
-	const provinceCodes = [...new Set(request.provinces.map((p) => newProvinceCode(p)).filter((c): c is string => Boolean(c)))];
+	const provinceCodes = [
+		...new Set(
+			request.provinces
+				.map((p) => newProvinceCode(p))
+				.filter((c): c is string => Boolean(c)),
+		),
+	];
 	// Only area / kind / province / handover can be filtered in SQL; the rest is checked per parcel.
 	const parcels = await searchParcels(
 		{
@@ -107,7 +146,9 @@ export async function runScreening(query: string, useClaude: boolean): Promise<S
 		200,
 	);
 	const power = await parkPower([...new Set(parcels.map((p) => p.parkId))]);
-	const sources = new Set<string>(["Danh mục lô đất KCN (dữ liệu đối tác / thí điểm) — ECOM"]);
+	const sources = new Set<string>([
+		"Danh mục lô đất KCN (dữ liệu đối tác / thí điểm) — ECOM",
+	]);
 
 	const results: ScreeningResult[] = [];
 	let excluded = 0;
@@ -116,63 +157,149 @@ export async function runScreening(query: string, useClaude: boolean): Promise<S
 		const checks: CriterionCheck[] = [];
 		const catalog = `Lô ${parcel.code}, ${parcel.parkName}, xác nhận ${parcel.confirmedAt}${parcel.isDemo ? " (thí điểm)" : ""}`;
 		if (request.minAreaM2 || request.maxAreaM2)
-			checks.push({ id: "area", label: "Diện tích", status: "pass", detail: `${parcel.areaM2.toLocaleString("vi-VN")} m²`, source: catalog });
+			checks.push({
+				id: "area",
+				label: "Diện tích",
+				status: "pass",
+				detail: `${parcel.areaM2.toLocaleString("vi-VN")} m²`,
+				source: catalog,
+			});
 		if (request.kinds.length)
-			checks.push({ id: "kind", label: "Loại", status: "pass", detail: KIND_VI[parcel.kind], source: catalog });
+			checks.push({
+				id: "kind",
+				label: "Loại",
+				status: "pass",
+				detail: KIND_VI[parcel.kind],
+				source: catalog,
+			});
 		if (provinceCodes.length)
-			checks.push({ id: "province", label: "Tỉnh", status: "pass", detail: parcel.provinceCode, source: catalog });
+			checks.push({
+				id: "province",
+				label: "Tỉnh",
+				status: "pass",
+				detail: parcel.provinceCode,
+				source: catalog,
+			});
 		if (request.handoverBefore)
-			checks.push({ id: "handover", label: "Bàn giao", status: "pass", detail: parcel.expectedHandover ?? "Sẵn sàng (còn trống)", source: catalog });
+			checks.push({
+				id: "handover",
+				label: "Bàn giao",
+				status: "pass",
+				detail: parcel.expectedHandover ?? "Sẵn sàng (còn trống)",
+				source: catalog,
+			});
 
 		const mva = power.get(parcel.parkId) ?? null;
 		if (request.minPowerMva !== null)
 			checks.push(
 				mva === null
-					? { id: "power", label: `Điện ≥ ${request.minPowerMva} MVA`, status: "unknown", detail: "KCN chưa công bố công suất điện sẵn có", source: null }
-					: { id: "power", label: `Điện ≥ ${request.minPowerMva} MVA`, status: mva >= request.minPowerMva ? "pass" : "fail", detail: `${mva} MVA sẵn có`, source: `Thông số KCN ${parcel.parkName} (đã duyệt bốn mắt)` },
+					? {
+							id: "power",
+							label: `Điện ≥ ${request.minPowerMva} MVA`,
+							status: "unknown",
+							detail: "KCN chưa công bố công suất điện sẵn có",
+							source: null,
+						}
+					: {
+							id: "power",
+							label: `Điện ≥ ${request.minPowerMva} MVA`,
+							status: mva >= request.minPowerMva ? "pass" : "fail",
+							detail: `${mva} MVA sẵn có`,
+							source: `Thông số KCN ${parcel.parkName} (đã duyệt bốn mắt)`,
+						},
 			);
 
 		if (request.maxFloodClass) {
 			const flood = await screenFloodForParcel(parcel.id).catch(() => null);
 			if (!flood || !flood.covered)
-				checks.push({ id: "flood", label: "Rủi ro ngập", status: "unknown", detail: "Vùng thiếu dữ liệu ngập — chưa thể đánh giá", source: null });
-			else {
-				const okFlood = FLOOD_ORDER.indexOf(flood.maxDepthClass) <= FLOOD_ORDER.indexOf(request.maxFloodClass);
 				checks.push({
 					id: "flood",
 					label: "Rủi ro ngập",
-					status: flood.coveredShare < 0.95 ? (okFlood ? "unknown" : "fail") : okFlood ? "pass" : "fail",
-					detail: `Sâu nhất: ${flood.maxDepthClass}, độ phủ dữ liệu ${Math.round(flood.coveredShare * 100)}%`,
-					source: flood.source ? `${flood.source.name}, ${flood.source.returnPeriod}, ${flood.source.resolutionM} m${flood.source.isDemo ? " (thí điểm)" : ""}` : null,
+					status: "unknown",
+					detail: "Vùng thiếu dữ liệu ngập — chưa thể đánh giá",
+					source: null,
 				});
-				if (flood.source) sources.add(`${flood.source.name} — ${flood.source.provider}`);
+			else {
+				const okFlood =
+					FLOOD_ORDER.indexOf(flood.maxDepthClass) <=
+					FLOOD_ORDER.indexOf(request.maxFloodClass);
+				checks.push({
+					id: "flood",
+					label: "Rủi ro ngập",
+					status:
+						flood.coveredShare < 0.95
+							? okFlood
+								? "unknown"
+								: "fail"
+							: okFlood
+								? "pass"
+								: "fail",
+					detail: `Sâu nhất: ${flood.maxDepthClass}, độ phủ dữ liệu ${Math.round(flood.coveredShare * 100)}%`,
+					source: flood.source
+						? `${flood.source.name}, ${flood.source.returnPeriod}, ${flood.source.resolutionM} m${flood.source.isDemo ? " (thí điểm)" : ""}`
+						: null,
+				});
+				if (flood.source)
+					sources.add(`${flood.source.name} — ${flood.source.provider}`);
 			}
 		}
 
 		let gatewayMinutes: number | null = null;
 		if (request.gateway) {
 			const g = request.gateway;
-			const near = await loadInfrastructureNear([[parcel.centroid.lng - 4, parcel.centroid.lat - 4], [parcel.centroid.lng + 4, parcel.centroid.lat + 4]]);
+			const near = await loadInfrastructureNear([
+				[parcel.centroid.lng - 4, parcel.centroid.lat - 4],
+				[parcel.centroid.lng + 4, parcel.centroid.lat + 4],
+			]);
 			const wanted = g.name ? normalizeProvinceName(g.name) : null;
-			const crow = (p: { lat: number; lng: number }) => (p.lat - parcel.centroid.lat) ** 2 + ((p.lng - parcel.centroid.lng) * Math.cos((parcel.centroid.lat * Math.PI) / 180)) ** 2;
+			const crow = (p: { lat: number; lng: number }) =>
+				(p.lat - parcel.centroid.lat) ** 2 +
+				((p.lng - parcel.centroid.lng) *
+					Math.cos((parcel.centroid.lat * Math.PI) / 180)) **
+					2;
 			const candidates: TravelTarget[] = near
 				.filter((p) => p.kind === g.kind)
-				.filter((p) => !wanted || normalizeProvinceName(p.name).includes(wanted))
+				.filter(
+					(p) => !wanted || normalizeProvinceName(p.name).includes(wanted),
+				)
 				.sort((a, b) => crow(a) - crow(b))
 				.slice(0, 5);
 			const label = `${g.kind === "seaport" ? "Cảng" : g.kind === "icd" ? "ICD" : "Sân bay"}${g.name ? ` ${g.name}` : ""}${g.maxMinutes ? ` ≤ ${g.maxMinutes} phút` : ""}`;
 			if (candidates.length === 0)
-				checks.push({ id: "gateway", label, status: "unknown", detail: "Bản phát hành dữ liệu chưa có điểm hạ tầng này", source: null });
+				checks.push({
+					id: "gateway",
+					label,
+					status: "unknown",
+					detail: "Bản phát hành dữ liệu chưa có điểm hạ tầng này",
+					source: null,
+				});
 			else {
-				const times = await fetchTravelTimes(parcel.centroid, candidates, "truck");
-				const best = times.rows.filter((r) => r.minutes !== null).sort((a, b) => (a.minutes ?? 0) - (b.minutes ?? 0))[0];
+				const times = await fetchTravelTimes(
+					parcel.centroid,
+					candidates,
+					"truck",
+				);
+				const best = times.rows
+					.filter((r) => r.minutes !== null)
+					.sort((a, b) => (a.minutes ?? 0) - (b.minutes ?? 0))[0];
+				const bestMinutes = best?.minutes ?? null;
 				// Rows keep candidate order (nearest first): an unroutable nearer gateway makes the answer unknown, not a fail.
-				const unroutedNearer = best ? times.rows.slice(0, times.rows.indexOf(best)).find((r) => r.minutes === null) : times.rows[0];
-				gatewayMinutes = best?.minutes ?? null;
-				const routing = times.mode === "network" ? "Valhalla, OSM (xe container)" : "mô phỏng theo khoảng cách";
-				const overLimit = best && g.maxMinutes !== null && best.minutes! > g.maxMinutes;
+				const unroutedNearer = best
+					? times.rows
+							.slice(0, times.rows.indexOf(best))
+							.find((r) => r.minutes === null)
+					: times.rows[0];
+				gatewayMinutes = bestMinutes;
+				const routing =
+					times.mode === "network"
+						? "Valhalla, OSM (xe container)"
+						: "mô phỏng theo khoảng cách";
+				const overLimit =
+					bestMinutes !== null &&
+					g.maxMinutes !== null &&
+					bestMinutes > g.maxMinutes;
 				checks.push(
-					!best || (overLimit && unroutedNearer)
+					!best || bestMinutes === null || (overLimit && unroutedNearer)
 						? {
 								id: "gateway",
 								label,
@@ -183,8 +310,15 @@ export async function runScreening(query: string, useClaude: boolean): Promise<S
 						: {
 								id: "gateway",
 								label,
-								status: g.maxMinutes === null ? "pass" : times.mode !== "network" ? "unknown" : best.minutes! <= g.maxMinutes ? "pass" : "fail",
-								detail: `${best.name}: ${best.minutes} phút, ${best.km} km${times.mode !== "network" ? " (mô phỏng)" : ""}`,
+								status:
+									g.maxMinutes === null
+										? "pass"
+										: times.mode !== "network"
+											? "unknown"
+											: bestMinutes <= g.maxMinutes
+												? "pass"
+												: "fail",
+								detail: `${best.name}: ${bestMinutes} phút, ${best.km} km${times.mode !== "network" ? " (mô phỏng)" : ""}`,
 								source: routing,
 							},
 				);
@@ -197,14 +331,36 @@ export async function runScreening(query: string, useClaude: boolean): Promise<S
 			if (excludedDetails.length < 20)
 				excludedDetails.push({
 					name: `${parcel.parkName} · ${parcel.code}`,
-					reasons: checks.filter((c) => c.status === "fail").map((c) => `${c.label}: ${c.detail}`),
+					reasons: checks
+						.filter((c) => c.status === "fail")
+						.map((c) => `${c.label}: ${c.detail}`),
 				});
 			continue;
 		}
 		const { boundary: _b, ...summary } = parcel;
-		results.push({ parcel: { ...summary, powerCapacityMva: mva }, checks, unknowns: checks.filter((c) => c.status === "unknown").length, gatewayMinutes });
+		results.push({
+			parcel: { ...summary, powerCapacityMva: mva },
+			checks,
+			unknowns: checks.filter((c) => c.status === "unknown").length,
+			gatewayMinutes,
+		});
 	}
-	results.sort((a, b) => a.unknowns - b.unknowns || (a.gatewayMinutes ?? 1e9) - (b.gatewayMinutes ?? 1e9) || b.parcel.areaM2 - a.parcel.areaM2);
-	if (parcels.length > 40) warnings.push(`Chỉ đánh giá chi tiết 40/${parcels.length} lô đầu tiên.`);
-	return { query, parser, request, warnings, results, excluded, excludedDetails, sources: [...sources] };
+	results.sort(
+		(a, b) =>
+			a.unknowns - b.unknowns ||
+			(a.gatewayMinutes ?? 1e9) - (b.gatewayMinutes ?? 1e9) ||
+			b.parcel.areaM2 - a.parcel.areaM2,
+	);
+	if (parcels.length > 40)
+		warnings.push(`Chỉ đánh giá chi tiết 40/${parcels.length} lô đầu tiên.`);
+	return {
+		query,
+		parser,
+		request,
+		warnings,
+		results,
+		excluded,
+		excludedDetails,
+		sources: [...sources],
+	};
 }

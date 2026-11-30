@@ -28,7 +28,10 @@ export async function POST(
 		"internal",
 		request,
 		async () => {
-			const id = z.string().uuid().safeParse((await params).recipientId);
+			const id = z
+				.string()
+				.uuid()
+				.safeParse((await params).recipientId);
 			if (!id.success) return error("Not found.", 404);
 			const partner = await requirePartner(request);
 			if (!partner) return error("Partner sign-in required.", 401);
