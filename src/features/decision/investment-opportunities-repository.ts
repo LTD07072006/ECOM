@@ -36,6 +36,8 @@ type OpportunityRow = {
 export async function loadInvestmentOpportunities(options?: {
 	sector?: SectorId;
 	provinceCodes?: readonly string[];
+	readinessStatuses?: readonly OpportunityReadiness[];
+	legalStatuses?: readonly OpportunityLegalStatus[];
 }): Promise<InvestmentOpportunityItem[]> {
 	try {
 		const rows = await databasePool()<OpportunityRow[]>`

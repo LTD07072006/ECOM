@@ -33,7 +33,7 @@ def key(label):
     return " ".join(unicodedata.normalize("NFC", label).casefold().split())
 
 
-def table_snapshot(path, province_codes, name):
+def table_snapshot(path, province_codes, name, year=2025):
     data = json.loads(path.read_text(encoding="utf-8-sig").rstrip("\0\r\n"))["dataset"]
     dims = data["dimension"]
     if len(dims["id"]) != 2 or len(data["value"]) != dims["size"][0] * dims["size"][1]:
@@ -43,8 +43,12 @@ def table_snapshot(path, province_codes, name):
         column = next(code for code, label in columns["label"].items() if label.startswith("Tổng vốn đăng ký"))
         period = "2025"
     else:
-        column = next(code for code, label in columns["label"].items() if re.search(r"\b2025\b", label))
-        period = {"Sơ bộ 2025": "2025 (preliminary)", "Ước tính 2025": "2025 (estimated)"}.get(columns["label"][column], "2025")
+        column = next((code for code, label in columns["label"].items() if re.search(rf"\b{year}\b", label)), None)
+        if column is None:
+            if year == 2025:
+                raise ValueError(f"Missing 2025 column for {name}")
+            return None
+        period = {f"Sơ bộ {year}": f"{year} (preliminary)", f"Ước tính {year}": f"{year} (estimated)"}.get(columns["label"][column], str(year))
     located = {}
     for area_id, label in places["label"].items():
         code = province_codes.get(key(label))
@@ -109,6 +113,13 @@ def main():
                         f"Statistical Yearbook 2025 appendix, table {matrix}", url, "2025-12-31", sha256(raw.read_bytes()).hexdigest())
         series.append({"indicator": indicator(definition), "coverage": "national_provinces", "method": method,
                        "limitations": LIMITATIONS.get(name, "Figures follow the period and coverage of the source. Province-level statistics."), "dataset": entry})
+        if name == "retail":
+            history = table_snapshot(raw, province_codes, name, 2024)
+            if history:
+                historical = dataset(args.output, "retail-2024.json", history, entry["datasetCode"], f"{matrix}-2024",
+                                     source_owner, entry["source"]["title"], url, "2024-12-31", sha256(raw.read_bytes()).hexdigest())
+                series.append({**series[-1], "year": 2024, "method": method.replace("2025 column", "2024 column"),
+                               "dataset": historical})
 
     # Four figures stated explicitly in the press release narrative, sections 2.1 and 2.3.
     highlights = [{"code": code, "value": value} for code, value in [("01", 8.16), ("22", 11.89), ("31", 11.81), ("79", 7.53)]]

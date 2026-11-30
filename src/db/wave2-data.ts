@@ -24,6 +24,7 @@ const manifestSchema = z.object({
 					scope: text,
 				}),
 				coverage: z.enum(["national_provinces", "selected_provinces"]),
+				year: z.number().int().min(2020).max(2100).optional(),
 				method: text,
 				limitations: text,
 				dataset,
@@ -31,6 +32,7 @@ const manifestSchema = z.object({
 		)
 		.min(1),
 	airports: dataset,
+	ports: dataset,
 });
 
 const observations = z.object({
@@ -48,18 +50,58 @@ const infrastructureKind = z.enum([
 	"expressway_node",
 ]);
 
+const airportClassification = z.enum(["international", "domestic"]).nullable();
+const operationalStatus = z.enum(["operational", "planned", "not_operational"]);
+const classificationSourceUrl = z.url({ protocol: /^https$/ }).nullable();
+
 const airports = z
+	.array(
+		z
+			.object({
+				id: z.string().regex(/^[A-Z0-9-]+$/),
+				name: text,
+				code: z
+					.string()
+					.regex(/^[A-Z]{3}$/)
+					.nullable(),
+				kind: infrastructureKind.default("airport"),
+				longitude: z.number().min(-180).max(180).nullable(),
+				latitude: z.number().min(-90).max(90).nullable(),
+				airportClassification,
+				airportOperationalStatus: operationalStatus,
+				classificationSourceUrl,
+				url: z.url({ protocol: /^https$/ }),
+			})
+			.superRefine((airport, context) => {
+				if ((airport.longitude === null) !== (airport.latitude === null)) {
+					context.addIssue({
+						code: "custom",
+						message: "Airport coordinates must be both present or both null",
+						path: ["longitude"],
+					});
+				}
+			}),
+	)
+	.min(1);
+
+const ports = z
 	.array(
 		z.object({
 			id: z.string().regex(/^[A-Z0-9-]+$/),
 			name: text,
 			code: z
 				.string()
-				.regex(/^[A-Z]{3}$/)
+				.regex(/^[A-Z0-9-]+$/)
 				.nullable(),
-			kind: infrastructureKind.default("airport"),
+			kind: z.literal("seaport"),
 			longitude: z.number().min(-180).max(180),
 			latitude: z.number().min(-90).max(90),
+			portType: z
+				.enum(["deep_sea", "coastal", "river", "container_terminal"])
+				.nullable(),
+			coastalProvinceCode: province.optional(),
+			operationalStatus,
+			classificationSourceUrl,
 			url: z.url({ protocol: /^https$/ }),
 		}),
 	)
@@ -82,6 +124,7 @@ export async function loadWave2(path: string) {
 
 	const series = await Promise.all(
 		manifest.series.map(async (entry) => {
+			const year = entry.year ?? manifest.year;
 			const data = observations.parse(await readDataset(path, entry.dataset));
 			const codes = data.values.map((row) => row.code);
 			if (entry.coverage === "national_provinces")
@@ -95,8 +138,9 @@ export async function loadWave2(path: string) {
 				);
 			}
 			if (
-				!data.periodLabel.startsWith(String(manifest.year)) ||
-				entry.dataset.dataAsOf !== `${manifest.year}-12-31`
+				year > manifest.year ||
+				!data.periodLabel.startsWith(String(year)) ||
+				entry.dataset.dataAsOf !== `${year}-12-31`
 			) {
 				throw new Error(`Invalid reporting period for ${entry.indicator.code}`);
 			}
@@ -116,16 +160,24 @@ export async function loadWave2(path: string) {
 				)
 					throw new Error(`Invalid value for ${code}`);
 			}
-			return { ...entry, ...data };
+			return { ...entry, ...data, year };
 		}),
 	);
 	const points = airports.parse(await readDataset(path, manifest.airports));
 	if (new Set(points.map((point) => point.id)).size !== points.length)
 		throw new Error("Duplicate airport identifier");
+	const portPoints = ports.parse(await readDataset(path, manifest.ports));
+	if (new Set(portPoints.map((point) => point.id)).size !== portPoints.length)
+		throw new Error("Duplicate port identifier");
+	for (const port of portPoints) {
+		if (port.coastalProvinceCode && !expected.has(port.coastalProvinceCode))
+			throw new Error(`Unknown coastal province for port ${port.id}`);
+	}
 	return {
 		manifest,
 		series,
 		points,
+		ports: portPoints,
 		boundaryDataset: geography.manifest.boundaries,
 	};
 }

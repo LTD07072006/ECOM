@@ -1,17 +1,19 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { formalPlaceName } from "../../lib/i18n/data-labels";
 import { useI18n } from "../../lib/i18n/provider";
 import { ComparisonPanel } from "../comparison/ComparisonPanel";
 import type { Geography } from "../geography/types";
 import { InquiryForm } from "../inquiries/InquiryForm";
-import { formalPlaceName } from "../../lib/i18n/data-labels";
 import { readCompareIds } from "../map/url-state";
+import { SaveToProject } from "../projects/SaveToProject";
+import { buildSiteVisitUrlFromShortlist } from "./site-visit-link";
 import {
 	COMPARISON_LIMIT,
-	SHORTLIST_LIMIT,
 	readShortlist,
 	removeFromShortlist,
+	SHORTLIST_LIMIT,
 	selectForComparison,
 } from "./store";
 
@@ -164,6 +166,13 @@ export function ShortlistTray() {
 	}
 
 	const placesById = new Map(places.map((place) => [place.id, place]));
+	const siteVisitUrl = buildSiteVisitUrlFromShortlist(
+		places.map((place) => ({
+			label: formalPlaceName(locale, place),
+			longitude: place.longitude,
+			latitude: place.latitude,
+		})),
+	);
 	const resolvedCount = loadingPlaces
 		? Math.max(places.length, ids.length)
 		: places.length;
@@ -204,6 +213,11 @@ export function ShortlistTray() {
 									</a>
 								</>
 							) : null}
+							{siteVisitUrl ? (
+								<a href={siteVisitUrl} className="btn btn-secondary btn-sm">
+									{t("shortlist.openSiteVisit")}
+								</a>
+							) : null}
 							<button
 								type="button"
 								className="btn btn-quiet btn-sm"
@@ -220,6 +234,15 @@ export function ShortlistTray() {
 							</button>
 						</div>
 					</div>
+					{!loadingPlaces && places.length > 0 && (
+						<SaveToProject
+							label="projects.savePlaces"
+							makeChange={() => ({
+								kind: "shortlist",
+								ids: ids.filter((id) => placesById.has(id)),
+							})}
+						/>
+					)}
 					{error ? (
 						<p className="banner banner--warning" role="status">
 							{error}

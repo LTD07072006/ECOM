@@ -1,13 +1,14 @@
 :root {
-	--bg-ground: #f2f3f0;
-	--bg-surface: #fafaf7;
+	--bg-ground: #f1f4f7;
+	--bg-surface: #f8fafc;
 	--bg-card: #ffffff;
 	--bg-muted: #e6e7e1;
 	--text-primary: #1c1c1a;
 	--text-secondary: #4a4a46;
 	--text-placeholder: #6b6b66;
 	--border-strong: #1c1c1a;
-	--border-subtle: #d9d9d3;
+	--border-subtle: #d6dee7;
+	--border-control: #8492a3;
 	--shell-public: #26406b;
 	--shell-internal: #3e7c67;
 	--accent-primary: #26406b;
@@ -17,6 +18,10 @@
 	--accent-highlight: #e0ae3a;
 	--accent-teal: #3e7c67;
 	--accent-teal-deep: #234b3d;
+	--workspace-ink: #142936;
+	--workspace-on-ink: #f3f8fa;
+	--workspace-muted: #bdd2dd;
+	--workspace-accent: #b6eee2;
 
 	--status-success-fg: #234b3d;
 	--status-success-bg: #e6f0ec;
@@ -53,7 +58,10 @@
 	--space-6: 2rem;
 	--space-8: 3rem;
 
-	--radius-none: 0px;
+	--shell-width: 96rem;
+	--shell-gutter: clamp(0.875rem, 3vw, 2.5rem);
+	--radius-control: 8px;
+	--radius-panel: 14px;
 	--border-hairline: 1px solid var(--border-subtle);
 	--border-frame: 2px solid var(--border-strong);
 
@@ -227,8 +235,8 @@ th,
 	gap: var(--space-2);
 	min-height: 44px;
 	padding: 0.5625rem 1rem;
-	border: var(--border-frame);
-	border-radius: var(--radius-none);
+	border: 1px solid var(--border-control);
+	border-radius: var(--radius-control);
 	background: var(--bg-card);
 	color: var(--text-primary);
 	font-size: var(--text-sm);
@@ -273,7 +281,7 @@ th,
 
 .btn-secondary {
 	background: var(--bg-card);
-	border-color: var(--border-strong);
+	border-color: var(--border-control);
 	color: var(--text-primary);
 }
 
@@ -297,7 +305,7 @@ th,
 
 .btn-destructive {
 	background: transparent;
-	border: 2px solid var(--accent-cta);
+	border-color: var(--accent-cta);
 	color: var(--status-error-fg);
 }
 
@@ -351,10 +359,11 @@ th,
 .control-select,
 .control-textarea {
 	width: 100%;
+	min-width: 0;
 	min-height: 44px;
 	padding: 0.5625rem 0.75rem;
-	border: var(--border-frame);
-	border-radius: var(--radius-none);
+	border: 1px solid var(--border-control);
+	border-radius: var(--radius-control);
 	background: var(--bg-card);
 	color: var(--text-primary);
 	font-size: var(--text-sm);

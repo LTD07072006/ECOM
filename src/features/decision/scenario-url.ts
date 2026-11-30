@@ -2,6 +2,7 @@ import { SECTOR_IDS, type SectorId } from "./model";
 import type { WageRegion } from "./site-screening";
 
 export type ScenarioParams = {
+	snapshotId?: string;
 	geos?: readonly string[];
 	sector?: SectorId;
 	region?: WageRegion;
@@ -19,12 +20,16 @@ const limits = {
 	elecShock: [-20, 20],
 } as const;
 const geoPattern = /^(?:\d{2}|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/i;
+const snapshotPattern = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 
 export function parseScenarioParams(params: URLSearchParams): ScenarioParams {
 	const result: ScenarioParams = {};
 	const single = (key: string) =>
 		params.getAll(key).length === 1 ? params.get(key) : null;
 	const geos = single("geos")?.toLowerCase().split(",");
+	const snapshotId = single("snapshotId");
+	if (snapshotId && snapshotPattern.test(snapshotId))
+		result.snapshotId = snapshotId;
 	if (
 		geos &&
 		geos.length >= 2 &&

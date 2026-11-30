@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import type { ProjectCandidate } from "../features/projects/candidates";
 import {
 	boolean,
 	check,
@@ -58,6 +59,40 @@ export const apiClientQuotas = marketEntry.table(
 	(table) => [
 		primaryKey({ columns: [table.route, table.clientKey] }),
 		index("api_client_quotas_window_idx").on(table.windowStart),
+	],
+);
+
+export const apiObservabilityBuckets = marketEntry.table(
+	"api_observability_buckets",
+	{
+		bucketStart: timestamp("bucket_start", { withTimezone: true }).notNull(),
+		route: text("route").notNull(),
+		provider: text("provider").notNull(),
+		status: integer("status").notNull(),
+		requests: integer("requests").notNull().default(0),
+		errors: integer("errors").notNull().default(0),
+		quota: integer("quota").notNull().default(0),
+		fallbacks: integer("fallbacks").notNull().default(0),
+		cacheHits: integer("cache_hits").notNull().default(0),
+		cacheMisses: integer("cache_misses").notNull().default(0),
+		latencies: jsonb("latencies").notNull().default(sql`'[]'::jsonb`),
+		createdAt: timestamp("created_at", { withTimezone: true })
+			.defaultNow()
+			.notNull(),
+		updatedAt: timestamp("updated_at", { withTimezone: true })
+			.defaultNow()
+			.notNull(),
+	},
+	(table) => [
+		primaryKey({
+			name: "api_observability_buckets_pkey",
+			columns: [table.bucketStart, table.route, table.provider, table.status],
+		}),
+		index("api_observability_buckets_route_idx").on(
+			table.route,
+			table.bucketStart,
+		),
+		index("api_observability_buckets_created_idx").on(table.createdAt),
 	],
 );
 
@@ -122,6 +157,141 @@ export const investorInquiries = marketEntry.table(
 		check(
 			"investor_inquiries_retention_cap_check",
 			sql`${table.retentionAt} <= ((${table.createdAt} AT TIME ZONE 'UTC' + interval '2 years') AT TIME ZONE 'UTC')`,
+		),
+	],
+);
+
+export const decisionScenarioSnapshots = marketEntry.table(
+	"decision_scenario_snapshots",
+	{
+		snapshotId: uuid("snapshot_id").defaultRandom().primaryKey(),
+		formulaVersion: text("formula_version").notNull(),
+		datasetRelease: text("dataset_release").notNull(),
+		geographyRelease: text("geography_release").notNull(),
+		surveyRelease: text("survey_release").notNull(),
+		sector: text("sector").notNull(),
+		filters: jsonb("filters").notNull(),
+		weights: jsonb("weights").notNull(),
+		result: jsonb("result").notNull(),
+		createdBy: text("created_by").notNull(),
+		createdAt: timestamp("created_at", { withTimezone: true })
+			.defaultNow()
+			.notNull(),
+	},
+	(table) => [
+		index("decision_scenario_snapshots_created_idx").on(table.createdAt),
+		index("decision_scenario_snapshots_release_idx").on(
+			table.datasetRelease,
+			table.geographyRelease,
+			table.surveyRelease,
+		),
+	],
+);
+
+export const investmentProjects = marketEntry.table(
+	"investment_projects",
+	{
+		projectId: uuid("project_id").defaultRandom().primaryKey(),
+		name: text("name").notNull(),
+		sector: text("sector").notNull(),
+		criteria: text("criteria").default("").notNull(),
+		shortlistIds: jsonb("shortlist_ids")
+			.$type<string[]>()
+			.default([])
+			.notNull(),
+		candidateSites: jsonb("candidate_sites")
+			.$type<ProjectCandidate[]>()
+			.default([])
+			.notNull(),
+		inventoryIds: jsonb("inventory_ids")
+			.$type<string[]>()
+			.default([])
+			.notNull(),
+		snapshotId: uuid("snapshot_id"),
+		visitDate: date("visit_date"),
+		visitRoute: jsonb("visit_route"),
+		revision: integer("revision").default(1).notNull(),
+		updatedAt: timestamp("updated_at", { withTimezone: true })
+			.defaultNow()
+			.notNull(),
+	},
+	(table) => [
+		foreignKey({
+			name: "investment_projects_snapshot_fk",
+			columns: [table.snapshotId],
+			foreignColumns: [decisionScenarioSnapshots.snapshotId],
+		}).onDelete("set null"),
+		check(
+			"investment_projects_sector_check",
+			sql`${table.sector} in ('retail', 'manufacturing', 'logistics', 'enterprise')`,
+		),
+		check(
+			"investment_projects_name_check",
+			sql`char_length(${table.name}) between 1 and 120`,
+		),
+		check(
+			"investment_projects_criteria_check",
+			sql`char_length(${table.criteria}) <= 2000`,
+		),
+		check(
+			"investment_projects_shortlist_check",
+			sql`jsonb_typeof(${table.shortlistIds}) = 'array' and jsonb_array_length(${table.shortlistIds}) <= 20`,
+		),
+		check(
+			"investment_projects_candidates_check",
+			sql`jsonb_typeof(${table.candidateSites}) = 'array' and jsonb_array_length(${table.candidateSites}) <= 500`,
+		),
+		check(
+			"investment_projects_inventory_check",
+			sql`jsonb_typeof(${table.inventoryIds}) = 'array' and jsonb_array_length(${table.inventoryIds}) <= 30`,
+		),
+	],
+);
+
+export const investmentProjectAccess = marketEntry.table(
+	"investment_project_access",
+	{
+		accessId: uuid("access_id").defaultRandom().primaryKey(),
+		projectId: uuid("project_id").notNull(),
+		label: text("label").notNull(),
+		role: text("role").notNull(),
+		browserHash: text("browser_hash"),
+		inviteHash: text("invite_hash").unique(),
+		expiresAt: timestamp("expires_at", { withTimezone: true }),
+		revokedAt: timestamp("revoked_at", { withTimezone: true }),
+		createdAt: timestamp("created_at", { withTimezone: true })
+			.defaultNow()
+			.notNull(),
+	},
+	(table) => [
+		foreignKey({
+			name: "investment_project_access_project_fk",
+			columns: [table.projectId],
+			foreignColumns: [investmentProjects.projectId],
+		}).onDelete("cascade"),
+		index("investment_project_access_project_idx").on(table.projectId),
+		uniqueIndex("investment_project_access_owner_idx")
+			.on(table.projectId)
+			.where(sql`${table.role} = 'owner'`),
+		uniqueIndex("investment_project_access_browser_idx")
+			.on(table.browserHash, table.projectId)
+			.where(
+				sql`${table.browserHash} is not null and ${table.revokedAt} is null`,
+			),
+		check(
+			"investment_project_access_role_check",
+			sql`${table.role} in ('owner', 'editor', 'viewer')`,
+		),
+		check(
+			"investment_project_access_label_check",
+			sql`char_length(${table.label}) between 1 and 80`,
+		),
+		check(
+			"investment_project_access_credential_check",
+			sql`
+			(${table.browserHash} is not null and ${table.inviteHash} is null and ${table.expiresAt} is null)
+			or (${table.browserHash} is null and ${table.inviteHash} is not null and ${table.expiresAt} is not null and ${table.role} <> 'owner')
+		`,
 		),
 	],
 );
@@ -617,6 +787,10 @@ export const infrastructurePois = marketEntry.table(
 		name: text("name").notNull(),
 		code: text("code"),
 		kind: text("kind").notNull(),
+		airportClassification: text("airport_classification"),
+		operationalStatus: text("operational_status"),
+		portType: text("port_type"),
+		classificationSourceUrl: text("classification_source_url"),
 		referenceUrl: text("reference_url").notNull(),
 		geom: geometry("geom").notNull(),
 	},
@@ -642,6 +816,22 @@ export const infrastructurePois = marketEntry.table(
 			sql`CASE WHEN ST_SRID(${table.geom}) = 4326
     AND ST_NDims(${table.geom}) = 2 AND ST_GeometryType(${table.geom}) = 'ST_Point' AND NOT ST_IsEmpty(${table.geom})
     THEN ST_X(${table.geom}) BETWEEN -180 AND 180 AND ST_Y(${table.geom}) BETWEEN -90 AND 90 ELSE false END`,
+		),
+		check(
+			"infrastructure_pois_airport_classification_check",
+			sql`${table.airportClassification} is null or ${table.airportClassification} in ('international', 'domestic')`,
+		),
+		check(
+			"infrastructure_pois_operational_status_check",
+			sql`${table.operationalStatus} is null or ${table.operationalStatus} in ('operational', 'planned', 'not_operational')`,
+		),
+		check(
+			"infrastructure_pois_port_type_check",
+			sql`${table.portType} is null or ${table.portType} in ('deep_sea', 'coastal', 'river', 'container_terminal')`,
+		),
+		check(
+			"infrastructure_pois_classification_source_url_check",
+			sql`${table.classificationSourceUrl} is null or ${table.classificationSourceUrl} ~ '^https://'`,
 		),
 	],
 );
@@ -799,6 +989,8 @@ export const legalReferences = marketEntry.table(
 		status: text("status").notNull().default("pending_review"),
 		reviewNote: text("review_note"),
 		reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+		reviewedBy: text("reviewed_by"),
+		reviewDueAt: date("review_due_at"),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.defaultNow()
 			.notNull(),
@@ -837,6 +1029,8 @@ export const entryRequirements = marketEntry.table(
 		reviewStatus: text("review_status").notNull().default("to_verify"),
 		advisoryNoteVi: text("advisory_note_vi"),
 		advisoryNoteEn: text("advisory_note_en"),
+		reviewedBy: text("reviewed_by"),
+		reviewDueAt: date("review_due_at"),
 	},
 	(table) => [
 		foreignKey({
@@ -860,6 +1054,127 @@ export const entryRequirements = marketEntry.table(
 	],
 );
 
+export const siteVerificationEvidence = marketEntry.table(
+	"site_verification_evidence",
+	{
+		evidenceId: uuid("evidence_id").defaultRandom().primaryKey(),
+		parkId: text("park_id").notNull(),
+		field: text("field").notNull(),
+		value: jsonb("value").notNull(),
+		sourceUrl: text("source_url").notNull(),
+		verifiedOn: date("verified_on").notNull(),
+		expiresOn: date("expires_on"),
+		status: text("status").notNull().default("pending_review"),
+		reviewer: text("reviewer"),
+		reviewNote: text("review_note"),
+		reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+		createdBy: text("created_by").notNull(),
+		createdAt: timestamp("created_at", { withTimezone: true })
+			.defaultNow()
+			.notNull(),
+		updatedAt: timestamp("updated_at", { withTimezone: true })
+			.defaultNow()
+			.notNull(),
+	},
+	(table) => [
+		unique("site_verification_evidence_key_unique").on(
+			table.parkId,
+			table.field,
+		),
+		index("site_verification_evidence_status_idx").on(
+			table.status,
+			table.expiresOn,
+		),
+		check(
+			"site_verification_evidence_url_check",
+			sql`${table.sourceUrl} ~ '^https://'`,
+		),
+		check(
+			"site_verification_evidence_status_check",
+			sql`${table.status} in ('unverified', 'pending_review', 'verified', 'expired')`,
+		),
+		check(
+			"site_verification_evidence_dates_check",
+			sql`${table.expiresOn} is null or ${table.expiresOn} >= ${table.verifiedOn}`,
+		),
+		check(
+			"site_verification_evidence_field_check",
+			sql`${table.field} in ('area', 'region', 'power', 'wastewater', 'sector', 'infrastructure')`,
+		),
+		check(
+			"site_verification_evidence_note_check",
+			sql`${table.reviewNote} is null or length(${table.reviewNote}) between 1 and 1000`,
+		),
+	],
+);
+
+export const siteVerificationAudit = marketEntry.table(
+	"site_verification_audit",
+	{
+		eventId: uuid("event_id").defaultRandom().primaryKey(),
+		evidenceId: uuid("evidence_id").notNull(),
+		actor: text("actor").notNull(),
+		action: text("action").notNull(),
+		fromStatus: text("from_status"),
+		toStatus: text("to_status"),
+		note: text("note"),
+		happenedAt: timestamp("happened_at", { withTimezone: true })
+			.defaultNow()
+			.notNull(),
+	},
+	(table) => [
+		foreignKey({
+			name: "site_verification_audit_evidence_fkey",
+			columns: [table.evidenceId],
+			foreignColumns: [siteVerificationEvidence.evidenceId],
+		}),
+		check(
+			"site_verification_audit_action_check",
+			sql`${table.action} in ('created', 'approved', 'rejected', 'revalidated', 'expired')`,
+		),
+		check(
+			"site_verification_audit_note_check",
+			sql`${table.note} is null or length(${table.note}) between 1 and 1000`,
+		),
+	],
+);
+
+export const legalReadinessAudit = marketEntry.table(
+	"legal_readiness_audit",
+	{
+		eventId: uuid("event_id").defaultRandom().primaryKey(),
+		entityType: text("entity_type").notNull(),
+		entityId: uuid("entity_id").notNull(),
+		actor: text("actor").notNull(),
+		action: text("action").notNull(),
+		fromStatus: text("from_status"),
+		toStatus: text("to_status"),
+		note: text("note").notNull(),
+		happenedAt: timestamp("happened_at", { withTimezone: true })
+			.defaultNow()
+			.notNull(),
+	},
+	(table) => [
+		index("legal_readiness_audit_entity_idx").on(
+			table.entityType,
+			table.entityId,
+			table.happenedAt,
+		),
+		check(
+			"legal_readiness_audit_entity_check",
+			sql`${table.entityType} in ('reference', 'requirement')`,
+		),
+		check(
+			"legal_readiness_audit_action_check",
+			sql`${table.action} in ('reviewed', 'revalidated', 'retired')`,
+		),
+		check(
+			"legal_readiness_audit_note_check",
+			sql`length(${table.note}) between 10 and 1000`,
+		),
+	],
+);
+
 export const surveyStudies = marketEntry.table(
 	"survey_studies",
 	{
@@ -878,6 +1193,9 @@ export const surveyStudies = marketEntry.table(
 		sourceUrl: text("source_url"),
 		isDemo: boolean("is_demo").notNull().default(false),
 		publicationStatus: text("publication_status").notNull().default("draft"),
+		verifiedAt: timestamp("verified_at", { withTimezone: true }),
+		verifiedBy: text("verified_by"),
+		verificationReference: text("verification_reference"),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.defaultNow()
 			.notNull(),
@@ -903,6 +1221,12 @@ export const surveyStudies = marketEntry.table(
 		check(
 			"survey_studies_publication_status_check",
 			sql`${table.publicationStatus} in ('draft', 'published', 'retired')`,
+		),
+		check(
+			"survey_studies_verification_check",
+			sql`(${table.verifiedAt} is null and ${table.verifiedBy} is null and ${table.verificationReference} is null)
+				or (${table.verifiedAt} is not null and ${table.verifiedBy} is not null
+					and ${table.verificationReference} is not null and not ${table.isDemo} and ${table.sourceUrl} is not null)`,
 		),
 	],
 );
@@ -949,7 +1273,7 @@ export const surveyAggregates = marketEntry.table(
 		valuePercent: numeric("value_percent"),
 		valueNumeric: numeric("value_numeric"),
 		unit: text("unit").notNull().default("%"),
-		qualityStatus: text("quality_status").notNull().default("verified"),
+		qualityStatus: text("quality_status").notNull().default("supported"),
 	},
 	(table) => [
 		index("survey_aggregates_study_geo_idx").on(table.studyId, table.geoId),

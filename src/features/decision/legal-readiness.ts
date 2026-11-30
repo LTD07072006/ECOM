@@ -42,6 +42,27 @@ export type LegalReadinessItem = {
 
 export type LegalChecklistBySector = Record<SectorId, LegalReadinessItem[]>;
 
+export function selectLegalReadinessItems(
+	items: readonly LegalReadinessItem[],
+	filters: {
+		channel?: LegalReadinessItem["channel"];
+		investorType?: string;
+		geoId?: string;
+	},
+): LegalReadinessItem[] {
+	return items.filter((item) => {
+		const channelMatches =
+			!filters.channel ||
+			item.channel === "both" ||
+			item.channel === filters.channel;
+		const investorMatches =
+			!filters.investorType || item.investorType === filters.investorType;
+		const geographyMatches =
+			!filters.geoId || item.geoId === null || item.geoId === filters.geoId;
+		return channelMatches && investorMatches && geographyMatches;
+	});
+}
+
 export const LAW_INVESTMENT_2020 = {
 	documentCode: "61/2020/QH14",
 	title: {

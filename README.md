@@ -120,6 +120,16 @@ Trong môi trường dùng chung, cấp cho mỗi người một token ngẫu nh
 
 Tài liệu kỹ thuật chuẩn: [OpenAPI 3.1](docs/openapi.yaml) · [Ma trận nghiệm thu F01–F07 / T01–T06](docs/acceptance-matrix.md) · [Từ điển dữ liệu](docs/data-dictionary.md) · [Ma trận thực thể & quy ước migration/lint](docs/entity-feature-matrix.md) · [Báo cáo chồng lấn ranh giới](docs/boundary-overlap-audit.md).
 
+### Nạp khảo sát nhu cầu khách hàng
+
+1. Chạy `bun run db:migrate`. Nếu cấu hình ứng dụng dùng role `ecom_runtime`, DBA chạy lại [grants.sql](database/roles/grants.sql) sau migration.
+2. Mở `/internal/surveys` với token steward. Điền câu hỏi, ngành, phân khúc, kỳ khảo sát, phương pháp lấy mẫu, tổng cỡ mẫu và liên kết HTTPS tới báo cáo nguồn.
+3. Nhập dữ liệu tổng hợp CSV hoặc TSV với các cột `geoId,sampleSize,optionLabel,valuePercent`. Lấy `geoId` từ mục **ID tỉnh để nhập CSV**. Với câu hỏi `UNMET_NEEDS_RATE`, nhập một dòng mỗi tỉnh, cùng định nghĩa chỉ tiêu và tối thiểu hai tỉnh để tính điểm. Dùng `0` khi kết quả đo thực sự là 0%. Mỗi tỉnh cần cỡ mẫu ít nhất 2 và tổng cỡ mẫu các tỉnh không được vượt cỡ mẫu nghiên cứu.
+4. Lưu nháp rồi chọn **Kiểm tra chất lượng**. Xem các tỉnh đã có dữ liệu, các tỉnh còn thiếu, cỡ mẫu, kỳ, nguồn và lỗi theo từng dòng. Kiểm tra riêng điều kiện chấm điểm để biết bằng chứng hoặc chỉ tiêu vĩ mô nào cần bổ sung. Bấm **Công bố** ngay trong báo cáo nếu bản nháp hợp lệ. Khảo sát thường hiển thị là tự khai báo. Khảo sát được đánh dấu DEMO hiển thị là giả lập.
+5. Reviewer đăng nhập bằng token riêng, đối chiếu số liệu, câu hỏi, ranh giới và quyền công bố với tài liệu gốc, rồi nhập tham chiếu hồ sơ và xác minh. Khảo sát đưa trở lại bản nháp cần được xác minh lại sau khi công bố.
+
+Khi thiếu bằng chứng nhu cầu đủ điều kiện, `/decision` có thể trả kết quả sàng lọc nếu các chỉ tiêu vĩ mô đủ điều kiện. Dữ liệu phát hành đi kèm hiện chưa có khảo sát nhu cầu đã xác minh theo tỉnh.
+
 ## Ngôn ngữ giao diện
 
 Giao diện có hai ngôn ngữ, tiếng Việt và tiếng Anh. Nút chuyển **VI / EN** nằm ở góc dưới bên phải của mọi trang.
@@ -151,6 +161,18 @@ Chọn **Explore a retail scenario** trên trang chính, chọn ngành **Retail*
 
 Với từng chỉ tiêu và cấp địa bàn, hồ sơ chọn một tập số liệu công bố theo kỳ kết thúc mới nhất, tiếp theo là độ phủ và thời điểm công bố. Bản đồ mặc định dùng cùng thứ tự. Nếu tập được chọn thiếu một địa bàn, địa bàn đó hiển thị thiếu dữ liệu. Bộ điều khiển bản đồ cho phép chọn rõ một nguồn khác và xem chất lượng, kỳ, phương pháp và giấy phép của giá trị tại tỉnh đã chọn. So sánh giữ các chỉ tiêu tương thích và giải thích lý do từng chỉ tiêu còn lại không so sánh được.
 
+### Bản đồ khảo sát địa điểm
+
+Mở `/site-visit` để xem bản đồ, điểm hạ tầng và tuyến khảo sát. Đặt `WEMAP_MAP_TOKEN` trong `.env` để máy chủ tải style và tile WeMap. Nếu biến này để trống, hệ thống dùng `NEXT_PUBLIC_WEMAP_TOKEN`. Chỉ cấu hình `NEXT_PUBLIC_WEMAP_TOKEN` với key được phép dùng trên trình duyệt cho tìm kiếm địa chỉ. Có thể cấp `WEMAP_SERVER_TOKEN` riêng cho tính tuyến từ máy chủ.
+
+Để dùng **Vùng tiếp cận theo thời gian**, đặt `ECOM_VALHALLA_URL` trong `.env` thành URL gốc của dịch vụ Valhalla có dữ liệu đường Việt Nam. Nếu cổng định tuyến yêu cầu bearer token, đặt thêm `ECOM_VALHALLA_TOKEN` trên máy chủ. Khi phát triển cục bộ, có thể đặt `ECOM_VALHALLA_URL=https://valhalla1.openstreetmap.de` để gửi vài lượt thử tới [dịch vụ demo Valhalla](https://valhalla.github.io/valhalla/start/introduction/#public-demo-server). Production dùng dịch vụ có quyền vận hành riêng. Khởi động lại ứng dụng sau khi đổi cấu hình.
+
+1. Chọn ứng viên trên bản đồ khảo sát, hoặc mở **Phân tích vùng tiếp cận** từ ứng viên đã lưu trong hồ sơ dự án.
+2. Bấm **Tính vùng tiếp cận**. Máy chủ chỉ gửi hai tọa độ tới Valhalla. Bản đồ vẽ các vùng 10, 20 và 30 phút đi ô tô dựa trên mạng đường, theo vận tốc mô hình và chưa tính giao thông trực tiếp.
+3. Đọc số điểm cộng dồn ở từng mốc. Điểm bán lấy từ bộ bán lẻ thí điểm. Điểm bán đánh dấu là đối thủ vẫn nằm trong tổng điểm bán. Hạ tầng dùng bản công bố mới nhất cho từng nhóm hoặc điểm danh mục tham chiếu ở nhóm thiếu bản công bố. Các số đếm phản ánh độ phủ của danh mục hiện có.
+
+Khởi động lại ứng dụng sau khi đổi key. Docker Compose truyền các biến vào container khi chạy. Khi style WeMap không tải được, trang hiển thị bản đồ nền OpenStreetMap và báo rõ nguồn đang dùng.
+
 ### 2. Gửi inquiry và xử lý bằng quyền steward
 
 1. Trong hồ sơ địa bàn, chọn **Request investment support**. Từ shortlist, chọn **Request support for these places**.
@@ -171,6 +193,32 @@ Với từng chỉ tiêu và cấp địa bàn, hồ sơ chọn một tập số
 7. Khi cần sửa báo cáo, chọn **Tạo bản đính chính**, kiểm tra kỳ và bộ lọc, rồi xem trước và lưu. Lịch sử liên kết bản mới với bản được đính chính.
 
 File CSV tải về dùng UTF-8 có BOM để Excel mở được tiếng Việt. Trình đọc CSV tự động cần hỗ trợ dấu BOM ở đầu file.
+
+### 4. Tạo và chia sẻ hồ sơ dự án đầu tư
+
+1. Mở **Investment projects** hoặc **Hồ sơ dự án đầu tư** trên thanh điều hướng. Tạo dự án với tên, ngành và tiêu chí lựa chọn.
+2. Trên bản đồ, thêm địa điểm vào danh sách đã lưu. Chọn **Lưu danh sách vào dự án**, chọn hồ sơ và xác nhận.
+3. Trên trang đánh giá đầu tư, chọn ngành và các tỉnh. Chọn **Lưu snapshot vào dự án** để gắn kết quả đánh giá đang xem. Snapshot mở bằng liên kết chia sẻ hiện có của trang đánh giá.
+4. Trên trang khảo sát, chọn địa điểm và thêm các điểm dừng theo thứ tự. Chọn **Lưu lịch vào dự án**. Mở hồ sơ để đặt ngày khảo sát hoặc mở lại kế hoạch trên bản đồ. Liên kết mở kế hoạch kiểm tra quyền dự án.
+5. Trong **Quyền truy cập dự án**, nhập tên người nhận, chọn **Chỉ xem** hoặc **Có thể chỉnh sửa**, rồi tạo và gửi riêng liên kết. Người nhận mở liên kết trên trình duyệt của họ và bấm **Chấp nhận lời mời**. Liên kết cấp quyền một lần và hết hạn sau 7 ngày.
+6. Chủ dự án có thể hủy lời mời đang chờ hoặc thu hồi thành viên. Giữ cookie trên trình duyệt đã tạo dự án để duy trì quyền chủ dự án. Phiên bản này xác thực bằng trình duyệt và chia sẻ lời mời bằng liên kết sao chép thủ công.
+
+Với database đã khởi tạo, chạy `bun run db:migrate`. Môi trường dùng role `ecom_runtime` cần áp dụng lại `database/roles/grants.sql` sau migration.
+
+### 5. Nhập ứng viên địa điểm từ CSV
+
+1. Trong hồ sơ dự án, mở **Ứng viên địa điểm** và chọn **Nhập ứng viên từ CSV**. Chủ dự án và thành viên có quyền chỉnh sửa có thể nhập ứng viên.
+2. Tải mẫu hoặc chuẩn bị CSV UTF-8 tối đa 100 dòng và 256 KB. Dùng cột `name,address,latitude,longitude` hoặc `Tên,Địa chỉ,Vĩ độ,Kinh độ`. Mỗi dòng cần có tên và địa chỉ hoặc đủ hai tọa độ. Có thể dùng dấu phẩy hoặc dấu chấm phẩy để phân cách cột.
+3. Đọc kết quả theo số dòng CSV và đối chiếu vị trí trên bản đồ xem trước. Với dòng chỉ có địa chỉ, chọn **Tìm tọa độ từ địa chỉ** để tra qua WeMap. Nếu có nhiều kết quả, chọn vị trí khớp trong dòng đó. Tra địa chỉ dùng `NEXT_PUBLIC_WEMAP_TOKEN` đã cấu hình cho trình duyệt.
+4. Chọn **Nhập các dòng hợp lệ**. Ứng dụng gộp thêm tối đa 500 ứng viên vào hồ sơ, giữ ứng viên đã lưu và bỏ qua bản ghi trùng. Bản ghi được nhận diện theo tên và địa chỉ chuẩn hóa, hoặc theo tên và tọa độ làm tròn đến 5 chữ số thập phân.
+
+### Danh mục mặt bằng công nghiệp
+
+1. Mở **Mặt bằng công nghiệp** tại `/inventory`. Lọc theo tỉnh, loại mặt bằng, phạm vi thông tin và diện tích tối thiểu. Có thể chọn đến ba hồ sơ để đối chiếu.
+2. Mở từng hồ sơ để xem cách đo diện tích, thông số kỹ thuật và nguồn. Đất cấp khu chỉ là đầu mối hỏi thông tin. Dòng chưa có diện tích căn hoặc lô bị loại khi đặt ngưỡng diện tích. Diện tích, giá thuê, tình trạng còn chỗ và điều kiện bàn giao cần được xác nhận với đơn vị vận hành.
+3. Chọn **Lưu mặt bằng vào dự án** trong trang chi tiết. Chủ dự án và người có quyền chỉnh sửa có thể thêm hoặc bỏ mặt bằng. Người có quyền xem có thể mở hồ sơ đã lưu.
+
+Danh mục thí điểm được duy trì tại `src/features/inventory/catalog.ts`. Khi cập nhật thông số, giữ ID ổn định, ghi nguồn và cập nhật ngày rà soát. Chỉ dùng tọa độ cấp khu làm điểm tham chiếu, với nhãn cấp khu trên bản đồ.
 
 ## Kiểm thử
 

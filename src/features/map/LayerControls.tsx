@@ -1,32 +1,32 @@
 "use client";
 
-import { useState } from "react";
-import {
-	colorScale,
-	indicatorGroups,
-	infrastructureKindColors,
-	infrastructureKindOrder,
-	sourcesAreComparable,
-	type InfrastructureKind,
-	type MapLayers,
-	type StatisticalLayer,
-} from "./layers";
-import { BOUNDARIES_LAYER } from "./url-state";
-import type { LayerFilterSummary } from "./filters";
-import {
-	catchmentFacilities,
-	catchmentRadii,
-	type CatchmentCenter,
-	type ProvinceProximityMatch,
-} from "./proximity";
-import { useI18n } from "../../lib/i18n/provider";
+import { type ReactNode, useState } from "react";
+import type { MessageKey } from "../../lib/i18n";
 import {
 	indicatorLabel,
 	qualityLabel,
 	scopeLabel,
 	unitLabel,
 } from "../../lib/i18n/data-labels";
-import type { MessageKey } from "../../lib/i18n";
+import { useI18n } from "../../lib/i18n/provider";
+import type { LayerFilterSummary } from "./filters";
+import {
+	colorScale,
+	type InfrastructureKind,
+	indicatorGroups,
+	infrastructureKindColors,
+	infrastructureKindOrder,
+	type MapLayers,
+	type StatisticalLayer,
+	sourcesAreComparable,
+} from "./layers";
+import {
+	type CatchmentCenter,
+	catchmentFacilities,
+	catchmentRadii,
+	type ProvinceProximityMatch,
+} from "./proximity";
+import { BOUNDARIES_LAYER } from "./url-state";
 
 function groupMessageKey(code: string): MessageKey {
 	const group = indicatorGroups[code] ?? "other";
@@ -351,6 +351,7 @@ export function LayerControls({
 	filterSummary,
 	filterInvalid,
 	filterInverted,
+	researchControls,
 	proximityKind = "",
 	proximityKm = "100",
 	proximityResult = null,
@@ -378,6 +379,7 @@ export function LayerControls({
 	filterSummary: LayerFilterSummary | null;
 	filterInvalid: boolean;
 	filterInverted: boolean;
+	researchControls?: ReactNode;
 	proximityKind?: "" | InfrastructureKind;
 	proximityKm?: string;
 	proximityResult?: {
@@ -614,6 +616,7 @@ export function LayerControls({
 						</div>
 					);
 				})()}
+			{researchControls}
 			{onProximityChange && (
 				<div
 					className="layer-filter proximity-filter"

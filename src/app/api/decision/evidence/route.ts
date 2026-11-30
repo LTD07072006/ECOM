@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { loadPublishedSurveyStudies } from "../../../../features/decision/survey-evidence-repository";
+import { surveyEvidenceStatus } from "../../../../features/decision/survey-policy";
 import {
 	boundedQuery,
 	observeApi,
@@ -48,11 +49,22 @@ export function GET(request: Request) {
 			parsedSector?.success ? parsedSector.data : undefined,
 			geoIds,
 		);
+		const statuses = studies.map(surveyEvidenceStatus);
 		return json({
 			data: {
-				status: studies.length > 0 ? "available" : "unavailable",
+				status:
+					studies.length === 0
+						? "unavailable"
+						: statuses.includes("verified")
+							? "verified"
+							: statuses.includes("self_reported")
+								? "self_reported"
+								: "synthetic",
 				reason: studies.length > 0 ? null : "no_published_survey",
-				studies,
+				studies: studies.map((study, index) => ({
+					...study,
+					evidenceStatus: statuses[index],
+				})),
 			},
 			meta: {
 				sector: parsedSector?.success ? parsedSector.data : null,

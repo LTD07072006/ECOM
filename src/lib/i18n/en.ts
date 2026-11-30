@@ -1,4 +1,29 @@
 export const en = {
+	"road.scope":
+		"Driving estimates between map reference points, not confirmed gates. No live traffic or truck restrictions.",
+	"road.destination": "Road destination",
+	"road.hph": "Cat Bi International Airport",
+	"road.lh": "Lach Huyen port area",
+	"road.check": "Check driving estimate",
+	"road.loading": "Checking the road network…",
+	"road.baseline": "Saved OSRM baseline · © OpenStreetMap contributors",
+	"road.live": "Mapbox Directions estimate",
+	"road.metrics": "{km} km by road · about {minutes} min",
+	"screen.verificationContact": "Contact the industrial park authority",
+	"screen.verificationDraft": "Open verification checklist and draft inquiry",
+	"screen.verificationIntro": "Please help verify the following for:",
+	"screen.question.area":
+		"Which plots are currently available, and what is the usable area of each?",
+	"screen.question.region":
+		"Which wage region applies to the exact worksite address under the current rules?",
+	"screen.question.power":
+		"What electrical capacity is available at the plot, and when can it be connected?",
+	"screen.question.wastewater":
+		"What wastewater capacity can be allocated to the project, and what discharge limits apply?",
+	"screen.question.sector":
+		"Does the park accept this industry, and are there conditions or restrictions?",
+	"screen.question.infrastructure":
+		"Which facility meets the selected requirement, and what is its distance from the site?",
 	"site.specs": "Site & utility specs",
 	"site.availableLandHa": "Available land (ha)",
 	"site.powerCapacityMva": "Power capacity (MVA)",
@@ -70,8 +95,8 @@ export const en = {
 		"Select two or three areas to compare. Counts cover linked sites only.",
 	"district.empty": "No sub-areas match. Try changing your filters.",
 	"retail.evidenceContext":
-		"National context: the 2025 Household Living Standards Survey includes household spending. It is not a retail customer-needs study for the selected provinces and cannot be used to enable scoring.",
-	"retail.evidenceSource": "National Statistics Office: 2025 survey release",
+		"The national household survey provides spending context. Market Entry scoring uses separately verified provincial customer-needs evidence.",
+	"retail.evidenceSource": "National Statistics Office household survey (2024)",
 	"profile.parksExternal":
 		"Explore the Invest Vietnam industrial zones directory (external; verify local details and currency).",
 	"region.saveName": "Name this comparison",
@@ -199,6 +224,43 @@ export const en = {
 	"map.airportRecord": "Airport record",
 
 	"layers.aria": "Map layers",
+	"mapResearch.filters": "Additional map criteria",
+	"mapResearch.criterion": "Criterion {number}",
+	"mapResearch.indicator": "Indicator and period",
+	"mapResearch.chooseIndicator": "Choose an indicator",
+	"mapResearch.minimum": "Minimum for criterion {number}",
+	"mapResearch.maximum": "Maximum for criterion {number}",
+	"mapResearch.missingLayer":
+		"This source or period is unavailable. Select an available layer or remove the criterion.",
+	"mapResearch.invalidBounds":
+		"Enter valid numbers with a minimum no higher than the maximum.",
+	"mapResearch.remove": "Remove criterion {number}",
+	"mapResearch.add": "Add a filter criterion",
+	"mapResearch.summary":
+		"{matched} provinces match all active filters. {missing} have missing indicator data.",
+	"mapResearch.filteredProvinces": "Provinces matching active filters",
+	"mapResearch.noMatches": "No province matches the active filters.",
+	"mapResearch.trend": "Historical trend",
+	"mapResearch.trendSeries": "Trend indicator and source",
+	"mapResearch.currentLayer": "Use the current map layer",
+	"mapResearch.trendChange": "{from} → {to} · {difference} {unit}",
+	"mapResearch.trendUnavailable":
+		"At least two comparable annual periods with values are needed to calculate a change.",
+	"mapResearch.trendExcluded":
+		"{count} other layers are incompatible with this series.",
+	"mapResearch.trendTable": "Comparable annual observations",
+	"mapResearch.value": "Value and quality",
+	"mapResearch.source": "Source and release",
+	"mapResearch.retailTitle": "Retail location pilot",
+	"mapResearch.retailShow": "Show pilot retail locations",
+	"mapResearch.retailLimit":
+		"Selected shopping centres. Coverage is limited to the pilot sample. References checked {date}.",
+	"mapResearch.retailEmpty":
+		"No pilot location in the current selection. Coverage outside the sample is unknown.",
+	"mapResearch.retailOperator": "Operator source",
+	"mapResearch.retailLocation": "Coordinate source",
+	"mapResearch.locate": "Locate on map",
+	"mapResearch.locateNamed": "Locate {name} on map",
 	"layers.colourBy": "Colour provinces by",
 	"layers.boundaries": "Administrative boundaries",
 	"layers.legendAria": "Indicator legend",
@@ -403,7 +465,7 @@ export const en = {
 	"retail.notComparable": "Not comparable",
 	"retail.evidenceTitle": "Customer needs evidence",
 	"retail.evidenceNone":
-		"No customer needs study is available for the retail segment and selected provinces.",
+		"No customer needs study is available for the selected sector, segment and provinces.",
 	"retail.evidenceRequirement":
 		"A study needs a defined segment, covered locations, sample size, method, period and source before it can support an assessment.",
 	"retail.scoreTitle": "Weighted assessment",
@@ -711,7 +773,7 @@ export const en = {
 	"retail.criterionEnterprises": "Newly established enterprises",
 	"retail.criterionPopulation": "Average population",
 	"retail.minimumCriterion": "Minimum {label} ({unit})",
-	"retail.evidenceProvide": "Provide verified customer needs study metadata",
+	"retail.evidenceProvide": "Record self-reported study details",
 	"retail.evidenceSegment": "Target customer segment",
 	"retail.evidenceSample": "Sample size",
 	"retail.evidenceMethod": "Research method",
@@ -724,6 +786,16 @@ export const en = {
 	"retail.evidenceClear": "Clear study metadata",
 
 	"infra.airport": "Airport",
+	"infra.international": "International",
+	"infra.domestic": "Domestic",
+	"infra.operational": "Operational",
+	"infra.planned": "Planned",
+	"infra.notOperational": "Not operational",
+	"infra.unverified": "Classification not verified",
+	"infra.port.deep_sea": "Deep-sea port",
+	"infra.port.coastal": "Coastal port",
+	"infra.port.river": "River port",
+	"infra.port.container_terminal": "Container terminal",
 	"infra.seaport": "Seaport",
 	"infra.industrial_park": "Industrial park",
 	"infra.icd": "Inland container depot (ICD)",
@@ -875,6 +947,7 @@ export const en = {
 	"search.exclusionSummary":
 		"{matched} matched · {missing} excluded (no data, never treated as 0) · {outOfRange} outside bounds",
 	"shortlist.openDecision": "Evaluate in scenario",
+	"shortlist.openSiteVisit": "Open in site visit",
 	"decision.targetSegment": "Target customer segment (investor assumption)",
 	"decision.targetSegmentPlaceholder":
 		"e.g. Urban middle-income households, Tier-1 industrial tenants",
@@ -883,7 +956,23 @@ export const en = {
 		"Record assumptions separately from published statistics (e.g. expected channel mix, logistics radius).",
 	"decision.resetScenario": "Reset saved scenario",
 	"decision.sensitivityWarning":
-		"Normalization sensitivity: adding or removing a province recalculates min–max bounds and can change relative scores and rankings.",
+		"Changing selected provinces can change the relative macro scores. Demand scores use fixed bounds from the verified study.",
+	"decision.demandCriterion": "Unmet customer needs",
+	"decision.sensitivityTitle": "Weight sensitivity",
+	"decision.sensitivityExploratory":
+		"Exploratory comparison based on published context.",
+	"decision.sensitivityUnavailable":
+		"Sensitivity is available once at least two provinces have comparable scores.",
+	"decision.sensitivityMethod":
+		"{count} scenarios in 5-point steps. The remaining weights keep their current proportions.",
+	"decision.sensitivityReversal":
+		"{from} → {to} when {criterion} reaches {weight}.",
+	"decision.sensitivityScenarios": "View all weight scenarios",
+	"decision.sensitivityWinner": "Top ranked province",
+	"decision.runMacroScreening": "Run macro screening",
+	"decision.officialMarketEntry": "Official Market Entry score",
+	"decision.macroScreeningOnly":
+		"Macro screening only. Verified and comparable customer demand is unavailable.",
 	"decision.exportScenarioJson": "Export scenario (JSON)",
 	"decision.exportScenarioCsv": "Export scenario (CSV)",
 	"decision.scenarioExported":
@@ -893,6 +982,10 @@ export const en = {
 	"decision.questionId": "Question ID (optional)",
 	"decision.evidenceMetaSummary":
 		"Segment: {segment} · n={sample} · Method: {method} · Period: {period} · Source: {source}",
+	"decision.evidenceStatus.verified": "Verified",
+	"decision.evidenceStatus.self_reported": "Self-reported",
+	"decision.evidenceStatus.synthetic": "Synthetic",
+	"decision.evidenceStatus.unavailable": "Unavailable",
 	"layers.qualityVerifiedNote":
 		"Verified: directly published from an official statistical release.",
 	"layers.qualitySupportedNote":
@@ -934,6 +1027,9 @@ export const en = {
 		"No featured zone or project records match the selected province/sector filter.",
 	"opportunities.readyAvailable": "Land available",
 	"opportunities.readyEarly": "Early-stage / planning",
+	"opportunities.readinessFilter": "Readiness",
+	"opportunities.filterAll": "All statuses",
+	"opportunities.filterReview": "Under review",
 	"opportunities.areaMeta":
 		"Available: {available} / {total} ha (Occupancy: {occupancy}%)",
 	"opportunities.capitalMeta": "Target capital: USD {min}M – {max}M",
@@ -951,7 +1047,8 @@ export const en = {
 	"surveys.pageTitle": "Customer needs survey management (F04/T04)",
 	"surveys.pageLede":
 		"Steward workspace to register, publish, or retire aggregate customer needs studies for decision scenarios.",
-	"surveys.authTitle": "Steward authentication",
+	"surveys.authTitle": "Operator authentication",
+	"surveys.operatorToken": "Operator token",
 	"surveys.loadButton": "Load survey studies",
 	"surveys.loadFailed": "Failed to load survey studies.",
 	"surveys.loadedCount": "Loaded {count} survey study record(s).",
@@ -962,14 +1059,106 @@ export const en = {
 	"surveys.periodStart": "Start date",
 	"surveys.periodEnd": "End date",
 	"surveys.isDemoLabel": "Mark as synthetic DEMO study",
-	"surveys.coveredProvinces": "Covered provinces",
-	"surveys.publishNew": "Save & publish study",
-	"surveys.saved": "Survey study saved and published.",
+	"surveys.promptVi": "Survey question (Vietnamese)",
+	"surveys.promptEn": "Survey question (English)",
+	"surveys.provinceIds": "Province IDs for CSV",
+	"surveys.csvLabel":
+		"Aggregate CSV or TSV (geoId,sampleSize,optionLabel,valuePercent)",
+	"surveys.csvFile": "Upload aggregate CSV or TSV",
+	"surveys.csvRequired": "Enter or upload survey aggregates before saving.",
+	"surveys.saveDraft": "Save draft",
+	"surveys.saved": "Survey draft saved.",
 	"surveys.saveFailed": "Could not save survey study.",
 	"surveys.listTitle": "Registered survey studies",
 	"surveys.empty": "No survey studies loaded yet.",
 	"surveys.actionPublish": "Publish",
 	"surveys.actionRetire": "Retire",
+	"surveys.reopen": "Return to draft",
+	"surveys.aggregateCount": "View {count} aggregate rows",
+	"surveys.verify": "Verify published study",
+	"surveys.verifyHint":
+		"Check the original report, question, sampling method and province totals before verifying.",
+	"surveys.reviewReference": "Source review reference",
+	"surveys.reviewDetails": "Verified by {actor} · {reference}",
+	"surveys.quality.open": "Check data quality",
+	"surveys.quality.close": "Hide quality report",
+	"surveys.quality.title": "Survey quality report",
+	"surveys.quality.loadFailed": "Could not load the quality report.",
+	"surveys.quality.publication": "Publication status",
+	"surveys.quality.canPublish":
+		"Ready to publish. The study keeps its current evidence classification.",
+	"surveys.quality.cannotPublish":
+		"Resolve the findings below before publishing.",
+	"surveys.quality.status.published": "Published",
+	"surveys.quality.status.retired": "Retired",
+	"surveys.quality.verification": "Evidence verification",
+	"surveys.quality.sampleSummary":
+		"{actual} respondents · {minimum} required for verification in this sector",
+	"surveys.quality.scoring": "Official scoring eligibility",
+	"surveys.quality.scoringBlocked":
+		"The data do not yet qualify for official scoring.",
+	"surveys.quality.scoringReady":
+		"At least two provinces meet the survey and macro data requirements.",
+	"surveys.quality.coverage": "Province coverage",
+	"surveys.quality.coverageSummary":
+		"{covered} of {total} provinces have survey rows. {compatible} are in the demand reference cohort. Geography version {version}.",
+	"surveys.quality.unsampled": "{count} provinces without survey rows",
+	"surveys.quality.rows": "Province survey rows",
+	"surveys.quality.province": "Province",
+	"surveys.quality.question": "Question and response",
+	"surveys.quality.value": "Reported value",
+	"surveys.quality.findings": "Findings",
+	"surveys.quality.outsideRelease":
+		"Province outside the current geography release.",
+	"surveys.quality.macroCriteria": "Macro scoring criteria",
+	"surveys.quality.macroMissing": "Missing values in {provinces}",
+	"surveys.quality.macroUnapproved": "Scoring approval pending in {provinces}",
+	"surveys.quality.macroPeriodMismatch":
+		"Survey reference year {year} does not match the indicator period in {provinces}",
+	"surveys.quality.macroIncompatible":
+		"Incompatible period, source, dataset, unit, scope, or definition across {provinces}",
+	"surveys.quality.issue.emptyStudy": "The study has no province survey rows.",
+	"surveys.quality.issue.invalidPeriod":
+		"The survey period has missing or invalid dates.",
+	"surveys.quality.issue.invalidStudySample":
+		"Enter a valid total study sample.",
+	"surveys.quality.issue.invalidRows": "Review the flagged survey rows below.",
+	"surveys.quality.issue.invalidProvince":
+		"The row references an unknown province or another geography level.",
+	"surveys.quality.issue.invalidQuestion":
+		"The row lacks a valid question or response for this study.",
+	"surveys.quality.issue.invalidSample":
+		"Check the province sample. Verification requires at least two and the sample must fit within the study total.",
+	"surveys.quality.issue.duplicateAggregate":
+		"Duplicate response for this question and province.",
+	"surveys.quality.issue.inconsistentSample":
+		"Rows for this question and province use different sample sizes.",
+	"surveys.quality.issue.sampleExceedsStudy":
+		"Combined province samples exceed the study total.",
+	"surveys.quality.issue.missingValue":
+		"The percentage is missing or unavailable.",
+	"surveys.quality.issue.invalidValue":
+		"The value must be a percentage between 0 and 100.",
+	"surveys.quality.issue.noReference":
+		"This row is outside the compatible demand reference cohort.",
+	"surveys.quality.issue.lowSample":
+		"The total sample is below the sector minimum for verification.",
+	"surveys.quality.issue.missingSource":
+		"Verification requires a named source and an HTTPS report link.",
+	"surveys.quality.issue.missingMethod":
+		"Verification requires a documented method and target segment.",
+	"surveys.quality.issue.synthetic":
+		"DEMO data cannot qualify for official scoring.",
+	"surveys.quality.issue.missingDemandQuestion":
+		"The study lacks a question measuring unmet customer needs.",
+	"surveys.quality.issue.noDemandCohort":
+		"At least two provinces in the current release need compatible demand data.",
+	"surveys.quality.issue.notVerified":
+		"Official scoring requires published evidence verified by a reviewer.",
+	"surveys.quality.issue.catalogUnavailable":
+		"The published province catalog is unavailable.",
+	"surveys.quality.issue.noMacroPair":
+		"At least two provinces in the demand cohort need compatible and approved macro indicators.",
 
 	"micro.tabsAria": "Place profile views",
 	"micro.tabOverview": "Overview & Indicators",
@@ -1005,10 +1194,304 @@ export const en = {
 	"common.confirm": "Confirm",
 	"nav.mainAria": "Primary navigation",
 	"nav.map": "Provincial Map",
+	"nav.siteVisit": "Site visit & logistics",
+	"nav.observability": "Observability",
 	"nav.investorGuide": "Investor Guide",
 	"nav.parcels": "Industrial lots",
 	"nav.projects": "Site projects",
 	"nav.requestSupport": "Request Support",
+	"siteVisit.kicker": "Location intelligence",
+	"candidateImport.title": "Project candidates",
+	"candidateImport.empty": "No candidates saved.",
+	"candidateImport.start": "Import candidate CSV",
+	"candidateImport.file": "Candidate CSV file",
+	"candidateImport.template": "Download CSV template",
+	"candidateImport.help":
+		"Upload a UTF-8 CSV with up to 100 rows. Use name and address, or name and both latitude and longitude.",
+	"candidateImport.encoding": "This file could not be read as UTF-8 CSV.",
+	"candidateImport.size": "Choose a CSV file no greater than 256 KB.",
+	"candidateImport.headers":
+		"The CSV needs a name column and an address column or both coordinate columns. Each of these headers may appear once.",
+	"candidateImport.rowLimit": "A CSV can contain at most 100 candidate rows.",
+	"candidateImport.emptyFile": "The CSV contains no candidate rows.",
+	"candidateImport.line": "CSV line",
+	"candidateImport.name": "Candidate",
+	"candidateImport.address": "Address",
+	"candidateImport.coordinates": "Latitude, longitude",
+	"candidateImport.status": "Validation",
+	"candidateImport.preview": "Candidate preview",
+	"candidateImport.counts":
+		"{valid} ready · {other} need attention or will be skipped",
+	"candidateImport.lookup": "Find address coordinates",
+	"candidateImport.lookupHint":
+		"Address lookup sends only the submitted addresses to WeMap.",
+	"candidateImport.noProvider":
+		"Address lookup needs a configured WeMap browser key. Rows with coordinates can still be imported.",
+	"candidateImport.pending": "Looking up addresses…",
+	"candidateImport.cancelLookup": "Stop address lookup",
+	"candidateImport.choose": "Choose a location",
+	"candidateImport.save": "Import valid candidates",
+	"candidateImport.saved": "Added {added} candidates. Skipped {skipped} rows.",
+	"candidateImport.stored": "Saved candidates ({count})",
+	"candidateImport.map": "Candidate preview map",
+	"candidateImport.mapUnavailable":
+		"Map tiles or rendering are unavailable. Coordinates are listed below.",
+	"candidateImport.ready": "Ready to import",
+	"candidateImport.malformed": "Invalid CSV quotation",
+	"candidateImport.columns": "Wrong number of columns",
+	"candidateImport.invalidName": "Enter a name of up to 120 characters",
+	"candidateImport.invalidAddress": "Enter an address of up to 300 characters",
+	"candidateImport.invalidCoordinates": "Provide both valid coordinates",
+	"candidateImport.noLocation": "Add an address or both coordinates",
+	"candidateImport.needsLookup": "Address needs lookup",
+	"candidateImport.chooseMatch": "Choose the matching address",
+	"candidateImport.noMatch": "No location found for this address",
+	"candidateImport.lookupFailed": "WeMap lookup failed. Try again.",
+	"candidateImport.duplicate": "Duplicate name and address or coordinates",
+	"candidateImport.capacity": "Project capacity reached",
+	"projects.candidate_limit": "A project can contain up to 500 candidates.",
+	"projects.title": "Investment projects",
+	"projects.intro":
+		"Keep your screening criteria, saved places, decision snapshot, and site visit plan together.",
+	"projects.create": "Create project",
+	"projects.name": "Project name",
+	"projects.sector": "Sector",
+	"projects.criteria": "Selection criteria",
+	"projects.criteriaPlaceholder":
+		"For example, access to the port within 30 minutes",
+	"projects.yourProjects": "Your projects",
+	"projects.noProjects":
+		"Create a project or open an invitation to get started.",
+	"projects.ownerBrowser":
+		"Project access is tied to this browser. Keep its cookies to retain owner access.",
+	"projects.loading": "Loading projects…",
+	"projects.busy": "Saving…",
+	"projects.details": "Project details",
+	"projects.shortlist": "Project shortlist",
+	"projects.emptyShortlist": "Add saved places from the map.",
+	"projects.placeUnavailable": "Place unavailable in the current release",
+	"projects.snapshot": "Decision snapshot",
+	"projects.emptySnapshot": "Save a decision snapshot from the decision page.",
+	"projects.itinerary": "Site visit plan",
+	"projects.emptyVisit":
+		"Save a route or itinerary from Site visit & logistics.",
+	"projects.visitDate": "Visit date",
+	"projects.noDate": "Date to be confirmed",
+	"projects.saveDate": "Save visit date",
+	"projects.openVisit": "Open site visit plan",
+	"projects.openSnapshot": "Open snapshot",
+	"projects.back": "All projects",
+	"projects.save": "Save changes",
+	"projects.edit": "Edit project details",
+	"projects.memberAccess": "Project access",
+	"projects.nameForInvite": "Invitee label",
+	"projects.membership": "Member",
+	"projects.pendingInvite": "Invitation expires {date}",
+	"projects.invite": "Create invite link",
+	"projects.inviteLink": "Invitation link",
+	"projects.copy": "Copy link",
+	"projects.copied": "Link copied",
+	"projects.copyHelp":
+		"Select and copy the link to share it privately. It expires after 7 days and can be used once.",
+	"projects.roleLabel": "Access level",
+	"projects.owner": "Owner",
+	"projects.editor": "Can edit",
+	"projects.viewer": "Can view",
+	"projects.noMembers": "No members or active invitations.",
+	"projects.revoke": "Revoke access",
+	"projects.cancelInvite": "Cancel invitation",
+	"projects.joinTitle": "Join an investment project",
+	"projects.joinHint":
+		"Accept this invitation in the browser you want to use for the project.",
+	"projects.accept": "Accept invitation",
+	"projects.missingInvite":
+		"Open a complete invitation link to join the project.",
+	"projects.updateSuccess": "Project updated.",
+	"projects.saved": "Saved to {name}.",
+	"projects.savePlaces": "Save shortlist to project",
+	"projects.saveSnapshot": "Save snapshot to project",
+	"projects.saveVisit": "Save plan to project",
+	"projects.choose": "Choose a project",
+	"projects.saveAttachment": "Save to project",
+	"projects.replaceNote":
+		"This replaces the saved item of the same type in the project.",
+	"projects.noEditable": "You need an editable project.",
+	"projects.cancel": "Cancel",
+	"projects.retry": "Reload project",
+	"projects.reloadList": "Reload projects",
+	"projects.errors": "The project service is temporarily unavailable.",
+	"projects.invalid_request": "Check the fields and try again.",
+	"projects.not_found":
+		"This project or access entry is unavailable in this browser.",
+	"projects.forbidden": "Your role does not allow this action.",
+	"projects.stale":
+		"Someone updated this project. Reload it before saving again.",
+	"projects.invalid_places": "One or more saved places could not be found.",
+	"projects.invalid_snapshot": "The snapshot could not be saved or found.",
+	"projects.invalid_invite":
+		"This invitation has expired, was cancelled, or was already used.",
+	"projects.access_limit":
+		"This project already has 30 active members or invitations.",
+	"projects.already_member":
+		"This browser already has the same or greater access. The invitation is still available to send.",
+	"projects.remove": "Remove from project",
+	"inventory.title": "Industrial spaces",
+	"inventory.nav": "Industrial spaces",
+	"inventory.lede":
+		"Browse industrial land, ready-built factories and warehouses. Compare published specifications and contact operators to confirm availability.",
+	"inventory.reviewed": "Sources reviewed {date}",
+	"inventory.filters": "Filter the catalogue",
+	"inventory.kind": "Property type",
+	"inventory.allKinds": "All property types",
+	"inventory.land": "Industrial land",
+	"inventory.factory": "Factory",
+	"inventory.warehouse": "Warehouse",
+	"inventory.province": "Province or city",
+	"inventory.allProvinces": "All provinces and cities",
+	"inventory.minArea": "Minimum area (m²)",
+	"inventory.scope": "Listing scope",
+	"inventory.allScopes": "All scopes",
+	"inventory.scope.unit": "Individual unit",
+	"inventory.scope.park": "Industrial park offering",
+	"inventory.results": "{count} listings",
+	"inventory.areaExclusion":
+		"The area filter excludes listings without a published unit or plot size.",
+	"inventory.reset": "Clear filters",
+	"inventory.empty": "No listings match. Try widening your filters.",
+	"inventory.area": "Published area",
+	"inventory.unknownArea": "Unit or plot size unconfirmed",
+	"inventory.area.land": "plot area",
+	"inventory.area.unit": "unit area",
+	"inventory.area.gla": "gross leasable area",
+	"inventory.availability": "Availability and source",
+	"inventory.availability.unconfirmed": "Vacancy unconfirmed",
+	"inventory.availability.park_advertised":
+		"Operator advertises land at park level",
+	"inventory.compare": "Compare",
+	"inventory.compareListing": "Compare {name}",
+	"inventory.compareTitle": "Compare selected spaces",
+	"inventory.clearCompare": "Clear selection",
+	"inventory.pickMore":
+		"Select one more listing to compare. You can select up to three.",
+	"inventory.compareNote":
+		"Check how each area was measured. Plot area, unit area and gross leasable area describe different things.",
+	"inventory.spec": "Specifications",
+	"inventory.load": "Floor loading",
+	"inventory.loadValue": "{value} t/m²",
+	"inventory.height": "Clear height",
+	"inventory.source": "Published source",
+	"inventory.confirm":
+		"Ask the operator for current vacancy, rent and handover timing.",
+	"inventory.contact": "Operator website",
+	"inventory.back": "Back to the catalogue",
+	"inventory.parkNote":
+		"Utilities refer to the entire industrial park. Confirm capacity for the specific plot with the operator.",
+	"inventory.water": "Park water supply",
+	"inventory.wastewater": "Park wastewater treatment",
+	"inventory.dailyCapacity": "{value} m³/day",
+	"inventory.provinceMap": "Open provincial map",
+	"inventory.referenceMap": "Survey the park reference point",
+	"inventory.referenceLabel": "{name} (park reference point)",
+	"inventory.save": "Save space to project",
+	"inventory.savedTitle": "Saved industrial spaces",
+	"inventory.emptyProject":
+		"Browse the catalogue to save a space for this project.",
+	"inventory.unlisted": "Listing no longer in the catalogue",
+	"inventory.invalidListing": "This space is no longer in the catalogue.",
+	"inventory.projectLimit": "A project can hold up to 30 industrial spaces.",
+	"driveTime.title": "Drive-time areas",
+	"driveTime.open": "Assess drive-time areas",
+	"driveTime.pick":
+		"Choose a candidate to calculate the 10, 20 and 30 minute areas.",
+	"driveTime.unconfigured":
+		"The drive-time service is unavailable in this environment.",
+	"driveTime.method":
+		"Estimated travel from this point by car, without live traffic. Calculating sends this location’s coordinates to the routing service.",
+	"driveTime.run": "Calculate drive-time areas",
+	"driveTime.busy": "Calculating drive-time areas…",
+	"driveTime.clear": "Clear areas",
+	"driveTime.showMap": "View areas on the map",
+	"driveTime.noRoad":
+		"No road area could be calculated here. Try moving the pin to a nearby road.",
+	"driveTime.rateLimited": "Too many calculations. Try again in a minute.",
+	"driveTime.error": "Drive-time areas are temporarily unavailable. Try again.",
+	"driveTime.candidateMissing": "This candidate is no longer in the project.",
+	"driveTime.counts": "Cumulative counts by travel time",
+	"driveTime.limit": "Up to",
+	"driveTime.minutes": "{minutes} min",
+	"driveTime.retail": "Retail sites",
+	"driveTime.competitor": "Competitors",
+	"driveTime.coverage":
+		"Counts cover the catalogued points only. Pilot retail data reviewed {date}.",
+	"driveTime.referenceInfra":
+		"Infrastructure uses published releases and reference points for categories without a release.",
+	"driveTime.markCompetitors": "Mark competitors",
+	"driveTime.competitorHint":
+		"Mark sites to calculate competitor counts. Marked sites remain in the retail total.",
+	"siteVisit.title": "Site visit & logistics",
+	"siteVisit.lede":
+		"Find a candidate site, inspect nearby infrastructure, and estimate the route to a key destination.",
+	"siteVisit.searchLabel": "Find a candidate site",
+	"siteVisit.searchPlaceholder": "Search an address, industrial park, or place",
+	"siteVisit.searching": "Searching places…",
+	"siteVisit.destination": "Route destination",
+	"siteVisit.calculateRoute": "Calculate route",
+	"siteVisit.routeLoading": "Calculating…",
+	"siteVisit.advisory":
+		"Advisory estimate; not a traffic guarantee or official truck route.",
+	"siteVisit.candidate": "Candidate site",
+	"siteVisit.infrastructure": "Published infrastructure",
+	"siteVisit.infrastructureFilter": "Infrastructure nearby",
+	"siteVisit.infrastructureKind.airport": "Airports",
+	"siteVisit.infrastructureKind.seaport": "Seaports",
+	"siteVisit.infrastructureKind.icd": "ICDs",
+	"siteVisit.infrastructureKind.industrial_park": "Industrial parks",
+	"siteVisit.infrastructureFilterNote":
+		"Showing published POIs within {radius} km of the candidate site. Counts include all nearby POIs; unchecked kinds are hidden from the map.",
+	"siteVisit.infrastructureChooseCandidate":
+		"Choose or pin a candidate site to inspect nearby infrastructure.",
+	"siteVisit.noNearbyInfrastructure":
+		"No nearby infrastructure matches the current filters.",
+	"siteVisit.clearInfrastructureFilters": "Clear all",
+	"siteVisit.selectInfrastructureFilters": "Select all",
+	"siteVisit.routeStatus": "How to read route status",
+	"siteVisit.routeStatus.live":
+		"Live: calculated by the current routing provider.",
+	"siteVisit.routeStatus.baseline":
+		"Baseline: dated or fallback estimate, not a current traffic route.",
+	"siteVisit.routeStatus.unavailable":
+		"Unavailable: no usable route measurement is available.",
+	"siteVisit.routeStatus.advisory":
+		"All routes are advisory estimates, not official truck routes or investment guarantees.",
+	"siteVisit.noMatchingRoutes": "No routes match the current table filters.",
+	"siteVisit.candidateSelected": "candidate selected",
+	"siteVisit.noCandidate": "Choose a place to begin",
+	"siteVisit.source": "View source",
+	"siteVisit.fallback": "Fallback baseline",
+	"siteVisit.calculated": "Calculated",
+	"siteVisit.quota":
+		"Route requests are temporarily limited. Try again shortly.",
+	"siteVisit.unavailable": "Route estimate is currently unavailable.",
+	"siteVisit.addCompare": "Add to compare",
+	"siteVisit.calculateCompare": "Calculate comparison routes",
+	"siteVisit.addStop": "Add visit stop",
+	"siteVisit.compare": "Compare candidates",
+	"siteVisit.compareNote":
+		"Candidates are shown against the same logistics destinations. No opaque score is applied.",
+	"siteVisit.candidates": "candidates",
+	"siteVisit.remove": "Remove",
+	"siteVisit.itinerary": "Site-visit itinerary",
+	"siteVisit.itineraryNote":
+		"Reorder up to five stops, then share the itinerary from the URL.",
+	"siteVisit.moveUp": "Move stop up",
+	"siteVisit.moveDown": "Move stop down",
+	"siteVisit.unavailableLegs": "unavailable legs",
+	"siteVisit.share": "Share itinerary",
+	"siteVisit.calculateItinerary": "Calculate itinerary legs",
+	"siteVisit.mapData": "Map data:",
+	"siteVisit.mapLoading": "Loading the map…",
+	"siteVisit.mapFallback": "Showing the OpenStreetMap basemap.",
+	"siteVisit.mapUnavailable": "The map could not load. Try reloading the page.",
 	"notFound.title": "Page not found",
 	"notFound.body": "The page you requested does not exist or may have moved.",
 	"error.title": "Something went wrong",

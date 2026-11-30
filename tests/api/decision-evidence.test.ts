@@ -79,7 +79,7 @@ test("GET /api/decision/evidence returns published survey metadata and aggregate
 	);
 	expect(response.status).toBe(200);
 	const body = await response.json();
-	expect(body.data.status).toBe("available");
+	expect(body.data.status).toBe("synthetic");
 	expect(body.data.studies[0]).toMatchObject({
 		sampleSize: 1200,
 		method: "Stratified CATI",

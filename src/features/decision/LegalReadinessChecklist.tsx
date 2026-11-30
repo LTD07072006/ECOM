@@ -5,9 +5,10 @@ import { useI18n } from "../../lib/i18n/provider";
 import { safeSourceUrl } from "../../lib/source-url";
 import {
 	buildLegalReadinessExport,
-	legalReadinessToCsv,
-	summarizeLegalReadiness,
 	type LegalReadinessItem,
+	legalReadinessToCsv,
+	selectLegalReadinessItems,
+	summarizeLegalReadiness,
 } from "./legal-readiness";
 import type { SectorId } from "./model";
 
@@ -96,9 +97,21 @@ export function LegalReadinessChecklist({
 	>({});
 	const [exportFeedback, setExportFeedback] = useState("");
 
+	const contextualItems = selectLegalReadinessItems(items, {
+		channel: "both",
+		investorType: "foreign_investor",
+	}).filter(
+		(item) =>
+			item.geoId === null ||
+			selectedProvinces.some((province) => province.id === item.geoId),
+	);
 	const checkedIds = checkedBySector[sector] ?? [];
 	const counselReference = counselRefBySector[sector] ?? "";
-	const summary = summarizeLegalReadiness(items, checkedIds, counselReference);
+	const summary = summarizeLegalReadiness(
+		contextualItems,
+		checkedIds,
+		counselReference,
+	);
 
 	function toggleItem(itemId: string) {
 		setCheckedBySector((current) => {
@@ -121,7 +134,7 @@ export function LegalReadinessChecklist({
 			sector,
 			sectorLabel,
 			locale,
-			items,
+			items: contextualItems,
 			checkedIds,
 			selectedProvinces,
 			counselReference,
@@ -196,7 +209,7 @@ export function LegalReadinessChecklist({
 			</div>
 
 			<ul className="decision-checklist legal-checklist">
-				{items.map((item) => {
+				{contextualItems.map((item) => {
 					const isChecked = checkedIds.includes(item.id);
 					const itemTitle = locale === "vi" ? item.title.vi : item.title.en;
 					const itemPrompt =

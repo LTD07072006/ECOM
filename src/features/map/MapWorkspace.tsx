@@ -1,40 +1,56 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { GeoSearch } from "../search/GeoSearch";
+import type { MessageKey } from "../../lib/i18n";
+import { indicatorLabel, unitLabel } from "../../lib/i18n/data-labels";
+import { useI18n } from "../../lib/i18n/provider";
+import { markClientJourneyStage } from "../../lib/journey-client";
+import type { Geography, Profile } from "../geography/types";
 import { GeoProfilePanel } from "../profile/GeoProfilePanel";
+import { type RegionIds, RegionPanel } from "../regions/RegionPanel";
+import { GeoSearch } from "../search/GeoSearch";
 import { ShortlistButton } from "../shortlist/ShortlistButton";
 import { ShortlistTray } from "../shortlist/ShortlistTray";
 import { readShortlist } from "../shortlist/store";
-import { ProvinceMap, type FocusedMicroLocation } from "./ProvinceMap";
+import { readFilterInputs, summarizeLayerValues } from "./filters";
+import { scheduleWhenIdle } from "./idle-scheduler";
 import { LayerControls, LayerLegend } from "./LayerControls";
 import {
 	familyLeadColors,
 	familyOrder,
-	layerFamily,
 	filterInfrastructureByKinds,
 	type IndicatorFamily,
 	type InfrastructureKind,
+	layerFamily,
 	type MapLayers,
 	type ProvinceInfrastructureItem,
 } from "./layers";
 import {
+	evaluateResearchCriteria,
+	locateRetailPilot,
+	type ResearchCriterion,
+	type RetailPoint,
+	retailPointsGeoJson,
+} from "./map-research";
+import { type FocusedMicroLocation, ProvinceMap } from "./ProvinceMap";
+import { ProvinceTrend } from "./ProvinceTrend";
+import {
 	getProvinceMicroLocations,
+	type MicroLocationCategory,
 	toProvinceMicroLocationGeoJson,
 	toProvinceRoadNetworkGeoJson,
 	toProvinceZoneFootprintsGeoJson,
-	type MicroLocationCategory,
 } from "./province-detail-locations";
-import {
-	catchmentRadii,
-	toCatchmentRingsGeoJson,
-	type CatchmentCenter,
-	type ProvinceProximityMatch,
-} from "./proximity";
 import type { ProvinceDistrictProfile } from "./province-districts";
-import type { Geography, Profile } from "../geography/types";
-import { RegionPanel, type RegionIds } from "../regions/RegionPanel";
-import { readFilterInputs, summarizeLayerValues } from "./filters";
+import {
+	type CatchmentCenter,
+	catchmentRadii,
+	type ProvinceProximityMatch,
+	toCatchmentRingsGeoJson,
+} from "./proximity";
+import { ResearchFilters } from "./ResearchFilters";
+import { RetailPilotPanel } from "./RetailPilotPanel";
+import { RoadConnectivity } from "./RoadConnectivity";
 import {
 	BOUNDARIES_LAYER,
 	mapStateQuery,
@@ -42,9 +58,6 @@ import {
 	readRegionIds,
 	regionQueryParams,
 } from "./url-state";
-import { useI18n } from "../../lib/i18n/provider";
-import { indicatorLabel, unitLabel } from "../../lib/i18n/data-labels";
-import type { MessageKey } from "../../lib/i18n";
 
 type Coverage = {
 	total: number;
@@ -79,6 +92,11 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 	}, []);
 	const [filterMin, setFilterMin] = useState("");
 	const [filterMax, setFilterMax] = useState("");
+	const [researchCriteria, setResearchCriteria] = useState<ResearchCriterion[]>(
+		[],
+	);
+	const [showRetail, setShowRetail] = useState(false);
+	const [focusedRetail, setFocusedRetail] = useState<RetailPoint | null>(null);
 	const [proximityKind, setProximityKind] = useState<"" | InfrastructureKind>(
 		"",
 	);
@@ -167,21 +185,30 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 
 	useEffect(() => {
 		const request = new AbortController();
-		void fetch("/api/map/layers", { signal: request.signal })
-			.then(async (response) => {
-				if (!response.ok) throw new Error("Layer request failed");
-				const result: { data: MapLayers } = await response.json();
-				if (!request.signal.aborted) setLayers(result.data);
-			})
-			.catch(() => {
-				if (!request.signal.aborted) setLayerError(true);
-			});
-		return () => request.abort();
+		const cancelIdle = scheduleWhenIdle(() => {
+			void fetch("/api/map/layers", { signal: request.signal })
+				.then(async (response) => {
+					if (!response.ok) throw new Error("Layer request failed");
+					const result: { data: MapLayers } = await response.json();
+					if (!request.signal.aborted) {
+						setLayers(result.data);
+						markClientJourneyStage("map");
+					}
+				})
+				.catch(() => {
+					if (!request.signal.aborted) setLayerError(true);
+				});
+		});
+		return () => {
+			cancelIdle();
+			request.abort();
+		};
 	}, []);
 
 	const openProfile = useCallback((id: string) => {
 		setDistrict(null);
 		setFocusedLocation(null);
+		setFocusedRetail(null);
 		setPickedSite(null);
 		pending.current?.abort();
 		const request = new AbortController();
@@ -206,6 +233,7 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 
 	const selectSearchResult = useCallback((result: Profile) => {
 		pending.current?.abort();
+		setFocusedRetail(null);
 		setRequestedPlace("");
 		setProfileError(false);
 		setProfile(result);
@@ -218,6 +246,9 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 			const sharedRegions = readRegionIds(window.location.search);
 			setLayerId(state.layer);
 			setShowAirports(state.airports);
+			setResearchCriteria(state.criteria ?? []);
+			setShowRetail(state.retail ?? false);
+			setFocusedRetail(null);
 			setFilterMin(state.filter.min === null ? "" : String(state.filter.min));
 			setFilterMax(state.filter.max === null ? "" : String(state.filter.max));
 			if (sharedRegions[0].length > 0 || sharedRegions[1].length > 0) {
@@ -322,8 +353,30 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 				: null,
 		[displayLayer, filterMin, filterMax],
 	);
-	const layerMatchIds =
-		filterSummary?.active && filterReady ? filterSummary.matchedIds : null;
+	const research = useMemo(() => {
+		if (!layers) return null;
+		const criteria =
+			displayLayer && filterReady
+				? [
+						{ layerId: displayLayer.id, min: filterMin, max: filterMax },
+						...researchCriteria,
+					]
+				: researchCriteria;
+		return evaluateResearchCriteria(
+			provinces.map((item) => item.id),
+			layers.indicators,
+			criteria,
+		);
+	}, [
+		layers,
+		provinces,
+		displayLayer,
+		filterReady,
+		filterMin,
+		filterMax,
+		researchCriteria,
+	]);
+	const layerMatchIds = research?.matchedIds ?? null;
 	const matchIds = useMemo(() => {
 		const proxIds = proximityResult?.matchedProvinceIds ?? null;
 		if (layerMatchIds && proxIds) {
@@ -348,10 +401,20 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 			province: requestedPlace || selectedProvince || "",
 			filter: validFilter,
 			airports: showAirports,
+			criteria: researchCriteria,
+			retail: showRetail,
 		});
 		const url = new URL(window.location.href);
 		const next = new URLSearchParams(query);
-		for (const key of ["layer", "province", "min", "max", "airports"]) {
+		for (const key of [
+			"layer",
+			"province",
+			"min",
+			"max",
+			"airports",
+			"filters",
+			"retail",
+		]) {
 			const value = next.get(key);
 			if (value === null) url.searchParams.delete(key);
 			else url.searchParams.set(key, value);
@@ -373,7 +436,53 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 		filterMax,
 		showAirports,
 		regions,
+		researchCriteria,
+		showRetail,
 	]);
+
+	const matches = useMemo(
+		() => (matchIds === null ? null : new Set(matchIds)),
+		[matchIds],
+	);
+	const shownProvinces = useMemo(
+		() =>
+			matches ? provinces.filter((item) => matches.has(item.id)) : provinces,
+		[matches, provinces],
+	);
+	const retailPoints = useMemo(
+		() =>
+			showRetail
+				? locateRetailPilot(provinces).filter(
+						(point) => !matches || matches.has(point.geoId),
+					)
+				: [],
+		[provinces, matches, showRetail],
+	);
+	const visibleRetail = useMemo(
+		() => (showRetail ? retailPointsGeoJson(retailPoints) : null),
+		[showRetail, retailPoints],
+	);
+	const retailFocus =
+		focusedRetail && retailPoints.some((point) => point.id === focusedRetail.id)
+			? focusedRetail
+			: null;
+	const selectRetailPoint = useCallback(
+		(id: string) => {
+			const point = retailPoints.find((item) => item.id === id);
+			if (!point) return;
+			setRegionMode(false);
+			setDistrict(null);
+			setFocusedLocation(null);
+			setPickedSite(null);
+			if (selectedProvince !== point.geoId) openProfile(point.geoId);
+			else if (requestedPlace && requestedPlace !== point.geoId) {
+				pending.current?.abort();
+				setRequestedPlace("");
+			}
+			setFocusedRetail({ ...point });
+		},
+		[retailPoints, selectedProvince, requestedPlace, openProfile],
+	);
 
 	const selectLayer = useCallback((id: string) => {
 		setLayerId(id);
@@ -460,6 +569,7 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 		setProfile(null);
 		setRequestedPlace("");
 		setFocusedLocation(null);
+		setFocusedRetail(null);
 		setPickedSite(null);
 		setDistrict(null);
 		setDetailExpanded(false);
@@ -562,12 +672,16 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 						layer={displayLayer}
 						matchIds={matchIds}
 						infrastructure={visibleInfrastructure}
+						retailPoints={visibleRetail}
+						focusedRetailPoint={retailFocus}
+						onRetailSelect={selectRetailPoint}
 						microLocations={provinceMicroData?.points ?? null}
 						zoneFootprints={provinceMicroData?.zones ?? null}
 						roadNetwork={provinceMicroData?.roads ?? null}
 						focusedLocation={focusedLocation}
 						catchment={catchment}
 						onSiteSelect={(site) => {
+							setFocusedRetail(null);
 							setFocusedLocation(null);
 							setPickedSite(site);
 						}}
@@ -636,38 +750,67 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 							infrastructure={provinceInfrastructure}
 							activeCategoryFilter={microCategoryFilter}
 							onCategoryFilterChange={setMicroCategoryFilter}
-							onFocusMicroLocation={setFocusedLocation}
+							onFocusMicroLocation={(item) => {
+								setFocusedRetail(null);
+								setFocusedLocation(item);
+							}}
 							onDetailModeChange={setDetailExpanded}
 							onDistrictSelect={(item) => {
+								setFocusedRetail(null);
 								setFocusedLocation(null);
 								setPickedSite(null);
 								setDistrict(item);
 							}}
 						/>
-						<ShortlistButton geo={profile} />
 					</div>
 				) : (
 					<div className="banner banner--info">
 						<span>{t("map.emptyPrompt")}</span>
 					</div>
 				)}
+				{province && layers && (
+					<ProvinceTrend
+						layers={layers.indicators}
+						activeLayer={displayLayer}
+						province={province}
+					/>
+				)}
+				<RetailPilotPanel
+					enabled={showRetail}
+					points={retailPoints}
+					selectedProvince={selectedProvince}
+					activePoint={retailFocus?.id}
+					onLocate={selectRetailPoint}
+					onToggle={(enabled) => {
+						setShowRetail(enabled);
+						if (!enabled) setFocusedRetail(null);
+					}}
+				/>
+				{profile && <ShortlistButton geo={profile} />}
 				<ShortlistTray />
 
 				{provinces.length > 0 && (
 					<section
 						className="province-list-section"
-						aria-label={t("map.provinceListAria")}
+						aria-label={t(
+							matches
+								? "mapResearch.filteredProvinces"
+								: "map.provinceListAria",
+						)}
 					>
 						<div className="province-list-header">
 							<span>
-								{t("map.provinceListHeader", { count: provinces.length })}
+								{t("map.provinceListHeader", { count: shownProvinces.length })}
 							</span>
 							<span>
 								{displayLayer ? unitLabel(locale, displayLayer.unit) : ""}
 							</span>
 						</div>
+						{shownProvinces.length === 0 && (
+							<p role="status">{t("mapResearch.noMatches")}</p>
+						)}
 						<ul className="province-list">
-							{provinces.map((item) => {
+							{shownProvinces.map((item) => {
 								const rawValue = displayLayer?.values[item.id];
 								const pct =
 									typeof rawValue === "number" &&
@@ -728,6 +871,9 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 			</aside>
 
 			<div className="stage-controls-slot">
+				{!regionMode && location?.id === "HP-IZ-DEEPC" && (
+					<RoadConnectivity siteId={location.id} />
+				)}
 				{layerError && (
 					<p className="banner banner--error" role="status">
 						{t("map.layersUnavailable")}
@@ -754,10 +900,24 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 						filterSummary={filterSummary}
 						filterInvalid={filterInputs.invalid}
 						filterInverted={filterInputs.inverted}
+						researchControls={
+							<ResearchFilters
+								layers={layers.indicators}
+								criteria={researchCriteria}
+								onChange={setResearchCriteria}
+								matched={
+									researchCriteria.length > 0
+										? (matchIds?.length ?? null)
+										: null
+								}
+								missing={research?.missing ?? 0}
+							/>
+						}
 						proximityKind={proximityKind}
 						proximityKm={proximityKm}
 						proximityResult={proximityResult}
 						onProximityChange={(kind, maxKm) => {
+							setProximityResult(null);
 							setProximityKind(kind);
 							setProximityKm(maxKm);
 						}}
