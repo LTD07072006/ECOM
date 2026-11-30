@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "../../lib/i18n/provider";
 import type { SiteVisitCandidate } from "./site-visit-state";
+import { createWemapSearch } from "./wemap-geocoder";
 type Props = {
 	token?: string;
 	onSelect: (candidate: SiteVisitCandidate) => void;
@@ -24,36 +25,12 @@ export function CandidateSearch({ token, onSelect }: Props) {
 		const controller = new AbortController();
 		const timer = setTimeout(() => {
 			setPending(true);
-			void import("wemap-gl-js")
-				.then(async (wemap) => {
+			void createWemapSearch(token)
+				.then(async (search) => {
 					if (id !== sequence.current) return;
-					const provider = wemap.default.weGeoCoderProvider({
-						version: 1,
-						apiKey: token,
-					});
-					const found = await provider.search(
-						value,
-						{ apiKey: token, language: "vi", countries: "vn", limit: 5 },
-						controller.signal,
-					);
+					const found = await search(value, controller.signal);
 					if (id !== sequence.current) return;
-					setResults(
-						found.flatMap((item) => {
-							const coordinates = item.center;
-							return coordinates &&
-								coordinates.length >= 2 &&
-								Number.isFinite(coordinates[0]) &&
-								Number.isFinite(coordinates[1])
-								? [
-										{
-											label: item.place_name ?? value,
-											longitude: coordinates[0],
-											latitude: coordinates[1],
-										},
-									]
-								: [];
-						}),
-					);
+					setResults(found);
 				})
 				.catch(() => {
 					if (id === sequence.current) setResults([]);

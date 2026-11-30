@@ -11,6 +11,7 @@ function routeFileToOpenApiPath(filePath: string) {
 
 test("docs/openapi.yaml documents every runtime /api route, HTTP method, security scheme, and schema (ECOM-34)", async () => {
 	const specText = await Bun.file("docs/openapi.yaml").text();
+	expect(() => Bun.YAML.parse(specText)).not.toThrow();
 	expect(specText).toContain("openapi: 3.1.0");
 	expect(specText).toContain("operatorToken:");
 	expect(specText).toContain("cookieAuth:");

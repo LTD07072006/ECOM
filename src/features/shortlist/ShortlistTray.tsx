@@ -7,6 +7,7 @@ import { ComparisonPanel } from "../comparison/ComparisonPanel";
 import type { Geography } from "../geography/types";
 import { InquiryForm } from "../inquiries/InquiryForm";
 import { readCompareIds } from "../map/url-state";
+import { SaveToProject } from "../projects/SaveToProject";
 import { buildSiteVisitUrlFromShortlist } from "./site-visit-link";
 import {
 	COMPARISON_LIMIT,
@@ -233,6 +234,15 @@ export function ShortlistTray() {
 							</button>
 						</div>
 					</div>
+					{!loadingPlaces && places.length > 0 && (
+						<SaveToProject
+							label="projects.savePlaces"
+							makeChange={() => ({
+								kind: "shortlist",
+								ids: ids.filter((id) => placesById.has(id)),
+							})}
+						/>
+					)}
 					{error ? (
 						<p className="banner banner--warning" role="status">
 							{error}

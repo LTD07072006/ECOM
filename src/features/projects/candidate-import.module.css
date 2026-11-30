@@ -1,0 +1,99 @@
+.panel,
+.file,
+.match {
+	display: grid;
+	gap: var(--space-2);
+	min-width: 0;
+}
+
+.panel {
+	gap: var(--space-3);
+}
+
+.panel h3 {
+	margin: 0;
+	font-size: var(--text-base);
+}
+
+.file input,
+.match select {
+	max-width: 100%;
+	min-width: 0;
+	min-height: 44px;
+	font: inherit;
+}
+
+.file input {
+	width: 100%;
+}
+
+.tableScroll {
+	max-width: 100%;
+	max-height: 26rem;
+	overflow: auto;
+	border: var(--border-hairline);
+}
+
+.table {
+	width: 100%;
+	min-width: 31rem;
+	border-collapse: collapse;
+	font-size: var(--text-sm);
+}
+
+.table :is(th, td) {
+	padding: var(--space-2);
+	border-bottom: var(--border-hairline);
+	text-align: left;
+	vertical-align: top;
+}
+
+.table thead {
+	background: var(--bg-muted);
+}
+
+.table tbody td:nth-child(4) {
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+}
+
+.map {
+	height: 16rem;
+	width: 100%;
+	border: var(--border-hairline);
+	background: var(--status-info-bg);
+}
+
+.marker {
+	display: grid;
+	place-items: center;
+	padding: 0;
+	min-width: 30px;
+	min-height: 30px;
+	border: 2px solid #fff;
+	border-radius: 50%;
+	background: var(--accent-primary);
+	color: #fff;
+	font-weight: 700;
+	cursor: pointer;
+}
+
+.savedList {
+	margin-block: var(--space-2) 0;
+	padding: 0;
+	max-height: 24rem;
+	overflow: auto;
+	list-style: none;
+}
+
+.savedList li {
+	display: grid;
+	gap: var(--space-1);
+	padding-block: var(--space-2);
+	border-bottom: var(--border-hairline);
+}
+
+.savedList span {
+	color: var(--text-secondary);
+	font-size: var(--text-sm);
+}

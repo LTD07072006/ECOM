@@ -18,7 +18,10 @@ const limits = {
 	layers: 60,
 	road_routes: 10,
 	site_visit_routes: 30,
+	site_drive_time: 6,
 	journey: 60,
+	projects: 60,
+	project_create: 6,
 } as const;
 const ceilings = {
 	search: 1800,
@@ -32,7 +35,10 @@ const ceilings = {
 	layers: 600,
 	road_routes: 100,
 	site_visit_routes: 300,
+	site_drive_time: 30,
 	journey: 600,
+	projects: 600,
+	project_create: 60,
 } as const;
 type QuotaRoute = keyof typeof limits;
 type Route = QuotaRoute | "health";

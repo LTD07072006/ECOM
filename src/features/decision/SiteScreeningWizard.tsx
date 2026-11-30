@@ -85,11 +85,13 @@ export function SiteScreeningWizard({
 		...new Set(result?.matches.map((item) => item.provinceId)),
 	].slice(0, 3);
 	return (
-		<section>
-			<h2>{t("screen.title")}</h2>
-			<p>{t("screen.caveat")}</p>
+		<section className="decision-screening" aria-labelledby="screening-title">
+			<div className="decision-section-heading">
+				<h2 id="screening-title">{t("screen.title")}</h2>
+				<p>{t("screen.caveat")}</p>
+			</div>
 			<form
-				className="cost-fields"
+				className="decision-screening-fields"
 				onSubmit={(event) => {
 					event.preventDefault();
 					setSubmitted({
@@ -98,7 +100,7 @@ export function SiteScreeningWizard({
 					});
 				}}
 			>
-				<label>
+				<label className="form-field">
 					{t("screen.sector")}
 					<select
 						value={input.sector}
@@ -117,28 +119,30 @@ export function SiteScreeningWizard({
 						<option value="electronics">{t("screen.electronics")}</option>
 					</select>
 				</label>
-				<label>
-					{t("screen.area")}
-					<input
-						type="number"
-						min="0"
-						max="100000000"
-						step="any"
-						value={area}
-						onChange={(event) => setArea(event.target.value)}
-					/>
-				</label>
-				<label>
-					{t("cost.areaUnit")}
-					<select
-						value={ha ? "ha" : "m²"}
-						onChange={(event) => setHa(event.target.value === "ha")}
-					>
-						<option>ha</option>
-						<option>m²</option>
-					</select>
-				</label>
-				<label>
+				<div className="decision-screening-area">
+					<label className="form-field">
+						{t("screen.area")}
+						<input
+							type="number"
+							min="0"
+							max="100000000"
+							step="any"
+							value={area}
+							onChange={(event) => setArea(event.target.value)}
+						/>
+					</label>
+					<label className="form-field">
+						{t("cost.areaUnit")}
+						<select
+							value={ha ? "ha" : "m²"}
+							onChange={(event) => setHa(event.target.value === "ha")}
+						>
+							<option>ha</option>
+							<option>m²</option>
+						</select>
+					</label>
+				</div>
+				<label className="form-field">
 					{t("screen.infrastructure")}
 					<select
 						value={input.infrastructure}
@@ -160,7 +164,7 @@ export function SiteScreeningWizard({
 						))}
 					</select>
 				</label>
-				<label>
+				<label className="form-field">
 					{t("screen.region")}
 					<select
 						value={input.region}
@@ -177,18 +181,25 @@ export function SiteScreeningWizard({
 						))}
 					</select>
 				</label>
-				<button type="submit">{t("screen.run")}</button>
+				<div className="decision-screening-actions">
+					<button type="submit" className="btn btn-primary">
+						{t("screen.run")}
+					</button>
+				</div>
 			</form>
 			{result && submitted && (
-				<div aria-live="polite">
+				<div className="decision-screening-results" aria-live="polite">
 					{(
 						[
 							["verified", result.matches],
 							["unknown", result.needsVerification],
 						] as const
 					).map(([key, items]) => (
-						<div key={key}>
-							<h3>{t(`screen.${key}`)}</h3>
+						<div key={key} className="decision-screening-result-set">
+							<h3>
+								{t(`screen.${key}`)}
+								<span className="tabular-nums">{items.length}</span>
+							</h3>
 							{items.length ? (
 								<ol>
 									{items.map((item) => (
@@ -272,6 +283,7 @@ export function SiteScreeningWizard({
 					))}
 					<button
 						type="button"
+						className="btn btn-secondary"
 						disabled={ids.length < 2}
 						onClick={() =>
 							onCompare(

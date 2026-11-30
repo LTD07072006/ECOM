@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import type { ProjectCandidate } from "../features/projects/candidates";
 import {
 	boolean,
 	check,
@@ -14,6 +15,7 @@ import {
 	text,
 	timestamp,
 	unique,
+	uniqueIndex,
 	uuid,
 } from "drizzle-orm/pg-core";
 
@@ -178,6 +180,114 @@ export const decisionScenarioSnapshots = marketEntry.table(
 			table.datasetRelease,
 			table.geographyRelease,
 			table.surveyRelease,
+		),
+	],
+);
+
+export const investmentProjects = marketEntry.table(
+	"investment_projects",
+	{
+		projectId: uuid("project_id").defaultRandom().primaryKey(),
+		name: text("name").notNull(),
+		sector: text("sector").notNull(),
+		criteria: text("criteria").default("").notNull(),
+		shortlistIds: jsonb("shortlist_ids")
+			.$type<string[]>()
+			.default([])
+			.notNull(),
+		candidateSites: jsonb("candidate_sites")
+			.$type<ProjectCandidate[]>()
+			.default([])
+			.notNull(),
+		inventoryIds: jsonb("inventory_ids")
+			.$type<string[]>()
+			.default([])
+			.notNull(),
+		snapshotId: uuid("snapshot_id"),
+		visitDate: date("visit_date"),
+		visitRoute: jsonb("visit_route"),
+		revision: integer("revision").default(1).notNull(),
+		updatedAt: timestamp("updated_at", { withTimezone: true })
+			.defaultNow()
+			.notNull(),
+	},
+	(table) => [
+		foreignKey({
+			name: "investment_projects_snapshot_fk",
+			columns: [table.snapshotId],
+			foreignColumns: [decisionScenarioSnapshots.snapshotId],
+		}).onDelete("set null"),
+		check(
+			"investment_projects_sector_check",
+			sql`${table.sector} in ('retail', 'manufacturing', 'logistics', 'enterprise')`,
+		),
+		check(
+			"investment_projects_name_check",
+			sql`char_length(${table.name}) between 1 and 120`,
+		),
+		check(
+			"investment_projects_criteria_check",
+			sql`char_length(${table.criteria}) <= 2000`,
+		),
+		check(
+			"investment_projects_shortlist_check",
+			sql`jsonb_typeof(${table.shortlistIds}) = 'array' and jsonb_array_length(${table.shortlistIds}) <= 20`,
+		),
+		check(
+			"investment_projects_candidates_check",
+			sql`jsonb_typeof(${table.candidateSites}) = 'array' and jsonb_array_length(${table.candidateSites}) <= 500`,
+		),
+		check(
+			"investment_projects_inventory_check",
+			sql`jsonb_typeof(${table.inventoryIds}) = 'array' and jsonb_array_length(${table.inventoryIds}) <= 30`,
+		),
+	],
+);
+
+export const investmentProjectAccess = marketEntry.table(
+	"investment_project_access",
+	{
+		accessId: uuid("access_id").defaultRandom().primaryKey(),
+		projectId: uuid("project_id").notNull(),
+		label: text("label").notNull(),
+		role: text("role").notNull(),
+		browserHash: text("browser_hash"),
+		inviteHash: text("invite_hash").unique(),
+		expiresAt: timestamp("expires_at", { withTimezone: true }),
+		revokedAt: timestamp("revoked_at", { withTimezone: true }),
+		createdAt: timestamp("created_at", { withTimezone: true })
+			.defaultNow()
+			.notNull(),
+	},
+	(table) => [
+		foreignKey({
+			name: "investment_project_access_project_fk",
+			columns: [table.projectId],
+			foreignColumns: [investmentProjects.projectId],
+		}).onDelete("cascade"),
+		index("investment_project_access_project_idx").on(table.projectId),
+		uniqueIndex("investment_project_access_owner_idx")
+			.on(table.projectId)
+			.where(sql`${table.role} = 'owner'`),
+		uniqueIndex("investment_project_access_browser_idx")
+			.on(table.browserHash, table.projectId)
+			.where(
+				sql`${table.browserHash} is not null and ${table.revokedAt} is null`,
+			),
+		check(
+			"investment_project_access_role_check",
+			sql`${table.role} in ('owner', 'editor', 'viewer')`,
+		),
+		check(
+			"investment_project_access_label_check",
+			sql`char_length(${table.label}) between 1 and 80`,
+		),
+		check(
+			"investment_project_access_credential_check",
+			sql`
+			(${table.browserHash} is not null and ${table.inviteHash} is null and ${table.expiresAt} is null)
+			or (${table.browserHash} is null and ${table.inviteHash} is not null and ${table.expiresAt} is not null and ${table.role} <> 'owner')
+		`,
 		),
 	],
 );

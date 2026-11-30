@@ -63,6 +63,12 @@ grant select, insert on
   market_entry.inquiry_report_snapshots
 to ecom_runtime;
 
+grant select, insert on market_entry.decision_scenario_snapshots to ecom_runtime;
+grant select, insert, update on
+  market_entry.investment_projects,
+  market_entry.investment_project_access
+to ecom_runtime;
+
 -- Append-only audit tables for ecom_runtime (no DELETE; inquiry_audit allows column-level note redaction for DSAR erasure).
 grant select, insert on
   market_entry.release_audit,

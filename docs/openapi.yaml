@@ -19,7 +19,30 @@ components:
       in: cookie
       name: ecom_operator_session
       description: Short-lived signed HttpOnly; SameSite=Strict session cookie issued by POST /api/internal/session.
+    projectBrowser:
+      type: apiKey
+      in: cookie
+      name: ecom_project_browser
+      description: Browser credential scoped to the projects API. The server stores only its digest.
   schemas:
+    NewInvestmentProject:
+      type: object
+      additionalProperties: false
+      required: [name, sector, criteria]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 120}
+        sector: {type: string, enum: [retail, manufacturing, logistics, enterprise]}
+        criteria: {type: string, maxLength: 2000}
+    InvestmentProjectSummary:
+      type: object
+      required: [id, name, sector, role, revision, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        sector: {type: string, enum: [retail, manufacturing, logistics, enterprise]}
+        role: {type: string, enum: [owner, editor, viewer]}
+        revision: {type: integer, minimum: 1}
+        updatedAt: {type: string, format: date-time}
     ErrorResponse:
       type: object
       required: [error]
@@ -250,6 +273,134 @@ components:
         application/json:
           schema: {$ref: '#/components/schemas/ErrorResponse'}
 paths:
+  /api/projects:
+    get:
+      summary: List projects available in the requesting browser
+      responses:
+        '200':
+          description: Project summaries in descending update order. Anonymous browsers receive an empty list.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [projects]
+                properties:
+                  projects:
+                    type: array
+                    items: {$ref: '#/components/schemas/InvestmentProjectSummary'}
+    post:
+      summary: Create a project and issue or renew the browser credential as owner
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NewInvestmentProject'}
+      responses:
+        '201': {description: Project summary and HttpOnly browser credential}
+        '400': {description: Invalid input}
+        '429': {description: Request limit reached}
+  /api/projects/{projectId}:
+    parameters:
+      - {name: projectId, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      summary: Read a project as an active member
+      security: [{projectBrowser: []}]
+      responses:
+        '200': {description: Project with criteria, shortlist, imported candidates, inventoryIds, snapshot reference, visit date, and visit plan. Owner responses include membership and pending invite metadata.}
+        '404': {description: Project unavailable to this browser}
+    patch:
+      summary: Update one section as an editor or owner
+      description: Send the current revision and one change. Details accepts name, sector, and criteria. Shortlist accepts ids. Snapshot accepts snapshotId. Visit accepts route in the site's candidate and itinerary format. Date accepts an ISO date. Snapshot, route, and date accept null to clear the field. Candidates appends up to 100 sites with name, address, latitude and longitude, ignoring duplicates. Inventory adds or removes one catalogue listingId using action. Repeated adds or removals leave the revision unchanged.
+      security: [{projectBrowser: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [revision, change]
+              properties:
+                revision: {type: integer, minimum: 1}
+                change:
+                  type: object
+                  required: [kind]
+                  properties:
+                    kind: {type: string, enum: [details, shortlist, snapshot, visit, date, candidates, inventory]}
+                    action: {type: string, enum: [add, remove], description: Required for inventory changes}
+                    listingId: {type: string, maxLength: 80, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$', description: Required for inventory changes}
+                    sites:
+                      type: array
+                      minItems: 1
+                      maxItems: 100
+                      items:
+                        type: object
+                        additionalProperties: false
+                        required: [name, address, latitude, longitude]
+                        properties:
+                          name: {type: string, minLength: 1, maxLength: 120}
+                          address: {type: string, maxLength: 300}
+                          latitude: {type: number, minimum: -90, maximum: 90}
+                          longitude: {type: number, minimum: -180, maximum: 180}
+      responses:
+        '200': {description: New revision. Candidate batches additionally return importResult with added and skipped counts.}
+        '400': {description: Invalid input}
+        '403': {description: Read-only access}
+        '404': {description: Project unavailable to this browser}
+        '409': {description: Project revision has changed}
+        '422': {description: A referenced item is invalid or a project limit has been reached}
+  /api/projects/{projectId}/access:
+    parameters:
+      - {name: projectId, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      summary: Owner creates a single-use viewer or editor invitation
+      security: [{projectBrowser: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [label, role]
+              properties:
+                label: {type: string, minLength: 1, maxLength: 80}
+                role: {type: string, enum: [viewer, editor]}
+      responses:
+        '201': {description: Access metadata and a private invitePath with a seven-day lifetime}
+        '403': {description: Owner access required}
+        '404': {description: Project unavailable to this browser}
+        '409': {description: Active invitations and members reached the project limit}
+    delete:
+      summary: Owner revokes an active member or cancels an invitation
+      security: [{projectBrowser: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [accessId]
+              properties:
+                accessId: {type: string, format: uuid}
+      responses:
+        '204': {description: Revoked}
+        '403': {description: Owner access required}
+        '404': {description: Access entry or project unavailable to this browser}
+  /api/projects/join:
+    post:
+      summary: Accept a project invitation in the current browser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+      responses:
+        '200': {description: Project ID and HttpOnly browser credential}
+        '404': {description: Invitation expired, revoked, already used, or unknown}
+        '409': {description: This browser already has the same or greater access. The invitation remains unused.}
   /api/health:
     get:
       summary: Published catalog and database readiness status
@@ -465,7 +616,7 @@ paths:
           content:
             application/json:
               schema: {type: object}
-         '400': {$ref: '#/components/responses/BadRequest'}
+        '400': {$ref: '#/components/responses/BadRequest'}
   /api/site-visit/wemap/{asset}:
     get:
       summary: Serve WeMap basemap assets for the site visit map
@@ -486,6 +637,79 @@ paths:
           description: Map provider unavailable
         "503":
           description: Map credential not configured
+  /api/site-visit/drive-time:
+    post:
+      summary: Calculate cumulative road-network drive-time areas and catalogued points
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [longitude, latitude]
+              properties:
+                longitude: {type: number, minimum: -180, maximum: 180}
+                latitude: {type: number, minimum: -85, maximum: 85}
+      responses:
+        '200':
+          description: Private, uncached Valhalla polygons and cumulative counts for 10, 20 and 30 minutes by car. Retail sites report the first threshold containing each point. Live traffic is not used.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, retail, infrastructure, retailReviewedOn, referenceInfrastructureKinds]
+                properties:
+                  data:
+                    type: object
+                    required: [type, features]
+                    properties:
+                      type: {type: string, enum: [FeatureCollection]}
+                      features:
+                        type: array
+                        minItems: 3
+                        maxItems: 3
+                        items:
+                          type: object
+                          required: [type, geometry, properties]
+                          properties:
+                            type: {type: string, enum: [Feature]}
+                            geometry: {type: object, description: GeoJSON Polygon or MultiPolygon in WGS 84}
+                            properties:
+                              type: object
+                              required: [minutes]
+                              properties:
+                                minutes: {type: integer, enum: [10, 20, 30]}
+                  retail:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, name, url, firstMinutes]
+                      properties:
+                        id: {type: string}
+                        name: {type: string}
+                        url: {type: string, format: uri}
+                        firstMinutes: {type: integer, enum: [10, 20, 30]}
+                  infrastructure:
+                    type: object
+                    required: ['10', '20', '30']
+                    properties:
+                      '10': {type: integer, minimum: 0}
+                      '20': {type: integer, minimum: 0}
+                      '30': {type: integer, minimum: 0}
+                  retailReviewedOn: {type: string, format: date}
+                  referenceInfrastructureKinds:
+                    type: array
+                    items: {type: string}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '413': {description: Request is larger than 256 bytes}
+        '415': {description: JSON request body required}
+        '422': {description: Routing engine could not calculate an area for the origin}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+        '502': {description: Invalid or incomplete result from routing engine}
+        '503': {$ref: '#/components/responses/Unavailable'}
+        '504': {description: Routing calculation timed out}
   /api/site-visit/route:
     get:
       summary: Advisory route estimate from a candidate site to a published destination

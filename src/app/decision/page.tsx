@@ -1,4 +1,7 @@
+import Image from "next/image";
 import Link from "next/link";
+import manifest from "../../../data/sprint1/manifest.json";
+import atlas from "../../features/decision/assets/vietnam-provinces.webp";
 import { loadPublicCatalog } from "../../features/geography/catalog";
 import { getProfile } from "../../features/geography/domain";
 import { RetailScenario } from "../../features/decision/RetailScenario";
@@ -10,6 +13,7 @@ import { loadPublishedSurveyStudies } from "../../features/decision/survey-evide
 import { getI18n } from "../../lib/i18n/server";
 
 export const dynamic = "force-dynamic";
+const boundarySource = manifest.boundaries.source;
 
 export default async function DecisionPage() {
 	const [
@@ -37,19 +41,41 @@ export default async function DecisionPage() {
 				decisionIndicatorCodes.has(item.indicator),
 			),
 		}));
+	const canScreen =
+		catalog.mode === "database" && catalog.publicationStatus === "published";
 	return (
 		<main id="main-content" className="decision-page" tabIndex={-1}>
 			<header className="decision-page-header">
-				<div>
-					<Link href="/" className="btn btn-quiet btn-sm">
-						{t("common.backToMap")}
-					</Link>
+				<div className="decision-page-intro">
+					<h1>{t("decision.title")}</h1>
+					<p>{t("decision.lede")}</p>
+					<div className="decision-page-actions">
+						{canScreen && (
+							<a href="#screening-title" className="btn btn-primary">
+								{t("screen.run")}
+							</a>
+						)}
+						<Link href="/" className="btn btn-secondary">
+							{t("common.backToMap")}
+						</Link>
+					</div>
 				</div>
-				<h1>{t("decision.title")}</h1>
-				<p>{t("decision.lede")}</p>
+				<div className="decision-atlas">
+					<Image
+						src={atlas}
+						alt=""
+						priority
+						unoptimized
+						className="decision-atlas-image"
+					/>
+					<div className="decision-atlas-credit">
+						<a href={boundarySource.url}>{boundarySource.publisher}</a>
+						{" · "}
+						{boundarySource.license}
+					</div>
+				</div>
 			</header>
-			{catalog.mode !== "database" ||
-			catalog.publicationStatus !== "published" ? (
+			{!canScreen ? (
 				<p className="banner banner--warning" role="alert">
 					{t("decision.unavailable")}
 				</p>

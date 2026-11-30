@@ -1,5 +1,7 @@
 "use client";
 
+import { SaveToProject } from "../projects/SaveToProject";
+
 import { useEffect, useState } from "react";
 import type { MessageKey } from "../../lib/i18n";
 import { formalPlaceName, unitLabel } from "../../lib/i18n/data-labels";
@@ -1116,6 +1118,17 @@ export function RetailScenario({
 								</>
 							)}
 						</div>
+						{(activeSnapshot || chosen.length >= 2) && (
+							<SaveToProject
+								label="projects.saveSnapshot"
+								makeChange={async () => {
+									const snapshot = await ensureSnapshot();
+									return snapshot
+										? { kind: "snapshot", snapshotId: snapshot.snapshotId }
+										: null;
+								}}
+							/>
+						)}
 						{scenarioExportStatus && (
 							<p role="status" className="muted">
 								{scenarioExportStatus}

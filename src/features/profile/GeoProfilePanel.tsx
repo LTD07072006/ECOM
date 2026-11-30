@@ -1,6 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
+import { inventoryProvinces } from "../inventory/catalog";
 import type { DatasetMetadata, Profile } from "../geography/types";
 import {
 	haversineKm,
@@ -540,6 +542,11 @@ export function GeoProfilePanel({
 			})}
 			<section className="profile-category">
 				<h4>{t("profile.industrialParks")}</h4>
+				{Object.hasOwn(inventoryProvinces, profile.code) && (
+					<Link href={`/inventory?province=${profile.code}`}>
+						{t("inventory.nav")}
+					</Link>
+				)}
 				{industrialParks.length > 0 ? (
 					<ul className="profile-infra-list">
 						{industrialParks.map((park) => {

@@ -1,0 +1,2 @@
+ALTER TABLE "market_entry"."investment_projects" ADD COLUMN "candidate_sites" jsonb DEFAULT '[]'::jsonb NOT NULL;--> statement-breakpoint
+ALTER TABLE "market_entry"."investment_projects" ADD CONSTRAINT "investment_projects_candidates_check" CHECK (jsonb_typeof("market_entry"."investment_projects"."candidate_sites") = 'array' and jsonb_array_length("market_entry"."investment_projects"."candidate_sites") <= 500);

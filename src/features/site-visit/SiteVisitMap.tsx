@@ -8,6 +8,7 @@ import type wemap from "wemap-gl-js";
 import type { StyleSpecification } from "wemap-gl-js";
 import { useI18n } from "../../lib/i18n/provider";
 import type { LogisticsOverview } from "../map/logistics-overview";
+import { driveColors, type DriveContours } from "./drive-time";
 import type { RouteAssessment } from "./route-assessment";
 import type { SiteContextProperties } from "./site-context";
 import {
@@ -18,6 +19,11 @@ import {
 type WemapMap = InstanceType<typeof wemap.Map>;
 type WemapMarker = InstanceType<typeof wemap.Marker>;
 const wemapStyle = "/api/site-visit/wemap/style.json";
+const driveSource = "site-drive-time";
+const emptyDriveContours: DriveContours = {
+	type: "FeatureCollection",
+	features: [],
+};
 
 function fallbackStyle(): StyleSpecification {
 	return {
@@ -85,6 +91,7 @@ export function SiteVisitMap({
 	wemapEnabled,
 	candidate,
 	context,
+	driveContours,
 	route,
 	network,
 	selectedDestinationCode,
@@ -95,6 +102,7 @@ export function SiteVisitMap({
 	wemapEnabled: boolean;
 	candidate: SiteVisitCandidate | null;
 	context: FeatureCollection<Point, SiteContextProperties>;
+	driveContours: DriveContours | null;
 	route: RouteAssessment | null;
 	network: LogisticsOverview | null;
 	selectedDestinationCode: string | null;
@@ -115,11 +123,13 @@ export function SiteVisitMap({
 	const networkMarkers = useRef<WemapMarker[]>([]);
 	const networkRenderVersion = useRef(0);
 	const contextRef = useRef(context);
+	const driveContoursRef = useRef(driveContours);
 	const candidateRef = useRef(candidate);
 	const onCandidateChangeRef = useRef(onCandidateChange);
 	const onDestinationSelectRef = useRef(onDestinationSelect);
 	const onContextSelectRef = useRef(onContextSelect);
 	contextRef.current = context;
+	driveContoursRef.current = driveContours;
 	candidateRef.current = candidate;
 	onCandidateChangeRef.current = onCandidateChange;
 	onDestinationSelectRef.current = onDestinationSelect;
@@ -167,6 +177,10 @@ export function SiteVisitMap({
 				loadTimer = setTimeout(onTimeout, 10_000);
 				map.on("style.load", () => {
 					clearTimeout(loadTimer);
+					addDriveTimeLayers(
+						map,
+						driveContoursRef.current ?? emptyDriveContours,
+					);
 					map.addSource("site-visit-context", {
 						type: "geojson",
 						data: contextRef.current,
@@ -273,15 +287,52 @@ export function SiteVisitMap({
 					latitude: position.lat,
 				});
 			});
-			map.flyTo({
-				center: [candidate.longitude, candidate.latitude],
-				zoom: 11,
-			});
+			if (!driveContoursRef.current)
+				map.flyTo({
+					center: [candidate.longitude, candidate.latitude],
+					zoom: 11,
+				});
 		});
 		return () => {
 			cancelled = true;
 		};
 	}, [candidate, status]);
+	useEffect(() => {
+		const map = mapRef.current;
+		if (!map || status !== "ready") return;
+		const source = map.getSource(driveSource);
+		if (!source || !("setData" in source)) return;
+		source.setData(driveContours ?? emptyDriveContours);
+		if (!driveContours) return;
+		const outer = driveContours.features.find(
+			({ properties }) => properties.minutes === 30,
+		);
+		if (!outer) return;
+		const rings =
+			outer.geometry.type === "Polygon"
+				? outer.geometry.coordinates
+				: outer.geometry.coordinates.flat();
+		let west = Infinity;
+		let east = -Infinity;
+		let south = Infinity;
+		let north = -Infinity;
+		for (const ring of rings) {
+			for (const [longitude, latitude] of ring) {
+				west = Math.min(west, longitude);
+				east = Math.max(east, longitude);
+				south = Math.min(south, latitude);
+				north = Math.max(north, latitude);
+			}
+		}
+		if (west < east && south < north)
+			map.fitBounds(
+				[
+					[west, south],
+					[east, north],
+				],
+				{ padding: 42, maxZoom: 13 },
+			);
+	}, [driveContours, status]);
 	useEffect(() => {
 		const map = mapRef.current;
 		if (!map || status !== "ready") return;
@@ -323,6 +374,7 @@ export function SiteVisitMap({
 				data-map-status={status}
 				data-map-provider={provider}
 				data-selected-destination={selectedDestinationCode ?? undefined}
+				data-drive-contours={driveContours?.features.length ?? 0}
 			/>
 			{(status !== "ready" || provider === "openstreetmap") && (
 				<p className="site-visit-map-status" role="status">
@@ -342,6 +394,27 @@ export function SiteVisitMap({
 			)}
 		</>
 	);
+}
+
+function addDriveTimeLayers(map: WemapMap, data: DriveContours) {
+	map.addSource(driveSource, { type: "geojson", data });
+	for (const minutes of [30, 20, 10] as const) {
+		const color = driveColors[minutes];
+		map.addLayer({
+			id: `${driveSource}-fill-${minutes}`,
+			type: "fill",
+			source: driveSource,
+			filter: ["==", ["get", "minutes"], minutes],
+			paint: { "fill-color": color, "fill-opacity": 0.16 },
+		});
+		map.addLayer({
+			id: `${driveSource}-line-${minutes}`,
+			type: "line",
+			source: driveSource,
+			filter: ["==", ["get", "minutes"], minutes],
+			paint: { "line-color": color, "line-width": 2 },
+		});
+	}
 }
 
 function addRoute(map: WemapMap, geometry: LineString) {

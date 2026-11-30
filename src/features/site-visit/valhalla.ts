@@ -1,0 +1,153 @@
+import { z } from "zod";
+import {
+	driveMinutes,
+	type DriveContour,
+	type DriveMinutes,
+} from "./drive-time";
+
+const coordinate = z.tuple([
+	z.number().min(-180).max(180),
+	z.number().min(-85).max(85),
+]);
+const ring = z
+	.array(coordinate)
+	.min(4)
+	.max(12_000)
+	.refine((points) => {
+		const first = points[0];
+		const last = points[points.length - 1];
+		return Boolean(
+			first && last && first[0] === last[0] && first[1] === last[1],
+		);
+	});
+const polygon = z.array(ring).min(1).max(128);
+const features = z.object({
+	type: z.literal("FeatureCollection"),
+	features: z
+		.array(
+			z.object({
+				type: z.literal("Feature"),
+				geometry: z.discriminatedUnion("type", [
+					z.object({ type: z.literal("Polygon"), coordinates: polygon }),
+					z.object({
+						type: z.literal("MultiPolygon"),
+						coordinates: z.array(polygon).min(1).max(128),
+					}),
+				]),
+				properties: z.object({
+					metric: z.literal("time"),
+					contour: z.union([z.literal(10), z.literal(20), z.literal(30)]),
+				}),
+			}),
+		)
+		.min(3)
+		.max(3),
+});
+
+const maxResponseBytes = 1_000_000;
+
+export function valhallaConfig() {
+	const raw = process.env.ECOM_VALHALLA_URL?.trim();
+	const url = raw ? URL.parse(raw) : null;
+	if (
+		!url ||
+		!["http:", "https:"].includes(url.protocol) ||
+		url.search ||
+		url.hash ||
+		url.username ||
+		url.password
+	)
+		return null;
+	const demo = url.hostname === "valhalla1.openstreetmap.de";
+	// Make the publicly shared demo an explicit option for loopback development.
+	if (
+		demo &&
+		process.env.NODE_ENV === "production" &&
+		process.env.ECOM_ALLOW_DIRECT_INGRESS !== "1"
+	)
+		return null;
+	url.pathname = `${url.pathname.replace(/\/+$/, "")}/isochrone`;
+	return {
+		url,
+		token: demo ? undefined : process.env.ECOM_VALHALLA_TOKEN?.trim(),
+		demo,
+	};
+}
+
+export class ValhallaError extends Error {
+	constructor(readonly status: 422 | 429 | 502 | 503 | 504) {
+		super("Valhalla isochrone request failed");
+	}
+}
+
+export function parseValhallaContours(value: unknown): DriveContour[] {
+	const parsed = features.safeParse(value);
+	if (!parsed.success) throw new ValhallaError(502);
+	const byMinute = new Map<DriveMinutes, DriveContour>();
+	for (const { geometry, properties } of parsed.data.features) {
+		byMinute.set(properties.contour, {
+			type: "Feature",
+			geometry,
+			properties: { minutes: properties.contour },
+		});
+	}
+	if (byMinute.size !== driveMinutes.length) throw new ValhallaError(502);
+	return [...byMinute.values()].sort(
+		(a, b) => b.properties.minutes - a.properties.minutes,
+	);
+}
+
+export async function loadValhallaContours(
+	config: NonNullable<ReturnType<typeof valhallaConfig>>,
+	origin: { longitude: number; latitude: number },
+	signal: AbortSignal,
+) {
+	const deadline = AbortSignal.timeout(10_000);
+	try {
+		const response = await fetch(config.url, {
+			method: "POST",
+			cache: "no-store",
+			redirect: "error",
+			signal: AbortSignal.any([signal, deadline]),
+			headers: {
+				"Content-Type": "application/json",
+				"X-Client-Id": "ECOM-vietnam-market-intelligence",
+				...(config.token ? { Authorization: `Bearer ${config.token}` } : {}),
+			},
+			body: JSON.stringify({
+				locations: [{ lon: origin.longitude, lat: origin.latitude }],
+				costing: "auto",
+				contours: driveMinutes.map((time) => ({ time })),
+				polygons: true,
+				denoise: 0.3,
+				generalize: 25,
+			}),
+		});
+		if (response.status === 429) throw new ValhallaError(429);
+		if (response.status === 400 || response.status === 422)
+			throw new ValhallaError(422);
+		if (!response.ok || !response.body) throw new ValhallaError(502);
+		const reader = response.body.getReader();
+		const decoder = new TextDecoder("utf-8", { fatal: true });
+		let text = "";
+		let bytes = 0;
+		try {
+			for (;;) {
+				const { value, done } = await reader.read();
+				if (done) break;
+				bytes += value.byteLength;
+				if (bytes > maxResponseBytes) {
+					void reader.cancel().catch(() => {});
+					throw new ValhallaError(502);
+				}
+				text += decoder.decode(value, { stream: true });
+			}
+		} finally {
+			reader.releaseLock();
+		}
+		return parseValhallaContours(JSON.parse(text + decoder.decode()));
+	} catch (cause) {
+		if (cause instanceof ValhallaError) throw cause;
+		throw new ValhallaError(deadline.aborted ? 504 : 502);
+	}
+}

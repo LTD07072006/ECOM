@@ -1,5 +1,6 @@
 const allowedRoutes = new Set([
 	"site_visit_routes",
+	"site_drive_time",
 	"road_routes",
 	"search",
 	"profile",

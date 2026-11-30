@@ -21,6 +21,8 @@ services:
       NEXT_PUBLIC_WEMAP_TOKEN: ${NEXT_PUBLIC_WEMAP_TOKEN:-}
       WEMAP_MAP_TOKEN: ${WEMAP_MAP_TOKEN:-}
       WEMAP_SERVER_TOKEN: ${WEMAP_SERVER_TOKEN:-}
+      ECOM_VALHALLA_URL: ${ECOM_VALHALLA_URL:-}
+      ECOM_VALHALLA_TOKEN: ${ECOM_VALHALLA_TOKEN:-}
       INQUIRY_PRIVACY_CONTROLLER: ${INQUIRY_PRIVACY_CONTROLLER:-}
       INQUIRY_PRIVACY_EMAIL: ${INQUIRY_PRIVACY_EMAIL:-}
     depends_on:
@@ -45,6 +47,8 @@ services:
       - /app/node_modules
     environment:
       NODE_ENV: development
+      ECOM_VALHALLA_URL: ${ECOM_VALHALLA_URL:-}
+      ECOM_VALHALLA_TOKEN: ${ECOM_VALHALLA_TOKEN:-}
       DATABASE_URL: postgres://market_entry:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the ignored .env file}@db:5432/market_entry
     depends_on:
       db:

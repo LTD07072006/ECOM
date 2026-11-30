@@ -155,6 +155,27 @@
       "when": 1795854000000,
       "tag": "0021_decision_scenario_snapshots",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796001435016,
+      "tag": "0022_investment_projects",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796002918391,
+      "tag": "0023_project_candidate_import",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796027813288,
+      "tag": "0024_project_inventory",
+      "breakpoints": true
     }
   ]
 }

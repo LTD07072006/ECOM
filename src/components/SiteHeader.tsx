@@ -11,6 +11,14 @@ export function SiteHeader() {
 	const pathname = usePathname() ?? "/";
 	const isInternal =
 		pathname === "/internal" || pathname.startsWith("/internal/");
+	const brand = (
+		<Link href="/" className="site-brand">
+			<span className="site-brand-mark" aria-hidden="true">
+				VN
+			</span>
+			<span>{t("home.title")}</span>
+		</Link>
+	);
 
 	function focusMain() {
 		const main = document.querySelector("main");
@@ -34,16 +42,20 @@ export function SiteHeader() {
 			>
 				<div className="site-header-inner">
 					{pathname === "/" ? (
-						<h1 className="site-brand-heading">
-							<Link href="/" className="site-brand">
-								{t("home.title")}
-							</Link>
-						</h1>
+						<h1 className="site-brand-heading">{brand}</h1>
 					) : (
-						<Link href="/" className="site-brand">
-							{t("home.title")}
-						</Link>
+						brand
 					)}
+					<div className="site-header-actions">
+						<LocaleSwitcher />
+						{!isInternal && (
+							<InquiryDialog
+								geographyIds={[]}
+								trigger={t("nav.requestSupport")}
+								triggerClassName="btn btn-secondary"
+							/>
+						)}
+					</div>
 					<nav className="site-nav" aria-label={t("nav.mainAria")}>
 						{isInternal ? (
 							<>
@@ -111,19 +123,24 @@ export function SiteHeader() {
 								>
 									{t("nav.siteVisit")}
 								</Link>
-								{isInternal && (
-									<Link
-										href="/internal/observability"
-										className="site-nav-link"
-										aria-current={
-											pathname.startsWith("/internal/observability")
-												? "page"
-												: undefined
-										}
-									>
-										{t("nav.observability")}
-									</Link>
-								)}
+								<Link
+									href="/inventory"
+									className="site-nav-link"
+									aria-current={
+										pathname.startsWith("/inventory") ? "page" : undefined
+									}
+								>
+									{t("inventory.nav")}
+								</Link>
+								<Link
+									href="/projects"
+									className="site-nav-link"
+									aria-current={
+										pathname.startsWith("/projects") ? "page" : undefined
+									}
+								>
+									{t("projects.title")}
+								</Link>
 								<Link
 									href="/investor-guide"
 									className="site-nav-link"
@@ -147,16 +164,6 @@ export function SiteHeader() {
 							</>
 						)}
 					</nav>
-					<div className="site-header-actions">
-						<LocaleSwitcher />
-						{!isInternal && (
-							<InquiryDialog
-								geographyIds={[]}
-								trigger={t("nav.requestSupport")}
-								triggerClassName="btn btn-cta"
-							/>
-						)}
-					</div>
 				</div>
 			</header>
 		</>

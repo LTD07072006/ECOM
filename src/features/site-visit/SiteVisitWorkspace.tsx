@@ -5,8 +5,11 @@ import { useI18n } from "../../lib/i18n/provider";
 import { selectLogisticsDestinations } from "../map/logistics-network";
 import type { LogisticsOverview } from "../map/logistics-overview";
 import { canonicalInfrastructurePois } from "../map/proximity";
+import { SaveToProject } from "../projects/SaveToProject";
 import { CandidateSearch } from "./CandidateSearch";
 import { compareCandidateRoutes, limitCandidates } from "./compare";
+import { DriveTimePanel } from "./DriveTimePanel";
+import { driveColors, driveMinutes } from "./drive-time";
 import { type ItineraryLeg, itinerarySummary } from "./itinerary";
 import { LogisticsNetworkPanel } from "./LogisticsNetworkPanel";
 import type { RouteAssessment } from "./route-assessment";
@@ -25,18 +28,25 @@ import {
 	type SiteVisitState,
 	serializeSiteVisitState,
 } from "./site-visit-state";
+import { useDriveTime } from "./useDriveTime";
 
 export function SiteVisitWorkspace({
 	initialState,
 	wemapToken,
 	wemapEnabled,
+	driveTimeEnabled,
+	projectAccess,
 }: {
 	initialState: SiteVisitState;
 	wemapToken?: string;
 	wemapEnabled: boolean;
+	driveTimeEnabled: boolean;
+	projectAccess?: "owner" | "editor" | "viewer";
 }) {
 	const { t, formatNumber } = useI18n();
 	const [candidate, setCandidate] = useState(initialState.candidate);
+	const driveTime = useDriveTime();
+	const clearDriveTime = driveTime.clear;
 	const [destination, setDestination] = useState(
 		initialState.destination ?? "VNHPH-LH",
 	);
@@ -128,14 +138,16 @@ export function SiteVisitWorkspace({
 	const selectCandidate = useCallback(
 		(nextCandidate: SiteVisitCandidate) => {
 			clearRoute();
+			clearDriveTime();
 			setNetworkOverview(null);
 			setSelectedDestinationCode(null);
 			setCandidate(nextCandidate);
 		},
-		[clearRoute],
+		[clearRoute, clearDriveTime],
 	);
 	useEffect(() => () => routeRequest.current?.abort(), []);
 	const updateShareUrl = useCallback(() => {
+		if (projectAccess) return;
 		const url = new URL(window.location.href);
 		const shared = new URLSearchParams(
 			serializeSiteVisitState({
@@ -159,7 +171,13 @@ export function SiteVisitWorkspace({
 		}
 		if (url.href !== window.location.href)
 			window.history.replaceState(window.history.state, "", url);
-	}, [candidate, compareCandidates, destination, itineraryStops]);
+	}, [
+		candidate,
+		compareCandidates,
+		destination,
+		itineraryStops,
+		projectAccess,
+	]);
 	useEffect(() => updateShareUrl(), [updateShareUrl]);
 	const calculateRoute = useCallback(async () => {
 		if (!candidate) return;
@@ -321,7 +339,6 @@ export function SiteVisitWorkspace({
 		<main className="site-visit-page" id="site-visit-main" tabIndex={-1}>
 			<header className="site-visit-hero">
 				<div>
-					<p className="site-visit-kicker">{t("siteVisit.kicker")}</p>
 					<h1>{t("siteVisit.title")}</h1>
 					<p>{t("siteVisit.lede")}</p>
 				</div>
@@ -385,6 +402,16 @@ export function SiteVisitWorkspace({
 						</p>
 					)}
 					<CandidateSearch token={wemapToken} onSelect={selectCandidate} />
+					<DriveTimePanel
+						key={
+							candidate
+								? `${candidate.longitude},${candidate.latitude}`
+								: "none"
+						}
+						candidate={candidate}
+						enabled={driveTimeEnabled}
+						analysis={driveTime}
+					/>
 					<div className="site-visit-field">
 						<label htmlFor="site-visit-destination">
 							{t("siteVisit.destination")}
@@ -459,6 +486,23 @@ export function SiteVisitWorkspace({
 							{t("siteVisit.addStop")}
 						</button>
 					</div>
+					{projectAccess !== "viewer" &&
+						(candidate ||
+							itineraryStops.length > 0 ||
+							compareCandidates.length > 0) && (
+							<SaveToProject
+								label="projects.saveVisit"
+								makeChange={() => ({
+									kind: "visit",
+									route: {
+										candidate,
+										destination,
+										compareCandidates,
+										itineraryStops,
+									},
+								})}
+							/>
+						)}
 					{selectedContext && (
 						<div className="site-visit-context-detail">
 							<strong>{selectedContext.name}</strong>
@@ -471,11 +515,16 @@ export function SiteVisitWorkspace({
 						</div>
 					)}
 				</aside>
-				<div className="site-visit-map-wrap">
+				<div id="site-visit-map" className="site-visit-map-wrap" tabIndex={-1}>
 					<SiteVisitMap
 						wemapEnabled={wemapEnabled}
 						candidate={candidate}
 						context={context}
+						driveContours={
+							driveTime.status.kind === "ready"
+								? driveTime.status.result.data
+								: null
+						}
 						route={route}
 						network={networkOverview}
 						selectedDestinationCode={selectedDestinationCode}
@@ -492,6 +541,17 @@ export function SiteVisitWorkspace({
 							<i className="site-visit-legend-dot" />
 							{t("siteVisit.infrastructure")}
 						</span>
+						{driveTime.status.kind === "ready" &&
+							driveMinutes.map((minutes) => (
+								<span key={minutes}>
+									<i
+										className="site-visit-legend-dot"
+										style={{ background: driveColors[minutes] }}
+										aria-hidden="true"
+									/>
+									{t("driveTime.minutes", { minutes })}
+								</span>
+							))}
 					</div>
 				</div>
 			</section>
