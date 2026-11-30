@@ -219,6 +219,8 @@ databaseTest(
 	"retention removes inquiry and audit text together and is safe to repeat",
 	async () => {
 		const sql = inquiryTestDatabase();
+		const created11MonthsAgo = new Date();
+		created11MonthsAgo.setUTCMonth(created11MonthsAgo.getUTCMonth() - 11);
 		const { referenceCode } = await createInquiry({
 			email: "retention@example.test",
 			message: "Synthetic details for retention.",
@@ -226,7 +228,7 @@ databaseTest(
 			sector: "Education",
 			geographyIds: [],
 			noticeVersion: INQUIRY_NOTICE_VERSION,
-		});
+		}, created11MonthsAgo);
 		await updateRecord(referenceCode, {
 			note: "Synthetic note containing retention@example.test.",
 		});
