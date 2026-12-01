@@ -8,7 +8,7 @@ import {
 	joinProject,
 	ProjectError,
 	updateProject,
-} from "../../src/features/projects/repository";
+} from "../../src/features/projects/investment-repository";
 
 const databaseTest =
 	process.env.RUN_INQUIRY_DB_TESTS === "1" ? test : test.skip;

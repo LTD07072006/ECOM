@@ -18,9 +18,12 @@ const allSectors: SectorId[] = [
 	"manufacturing",
 	"logistics",
 	"enterprise",
+	"data_center",
+	"semiconductor",
+	"agritech_coldchain",
 ];
 
-test("decisionIndicatorCodes includes every criterion across all 4 sector scenarios", () => {
+test("decisionIndicatorCodes includes every criterion across all 7 sector scenarios", () => {
 	for (const sector of allSectors) {
 		for (const criterion of sectorScenarios[sector].criteria) {
 			expect(decisionIndicatorCodes.has(criterion.code)).toBe(true);

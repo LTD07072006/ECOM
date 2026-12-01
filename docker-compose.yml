@@ -11,13 +11,18 @@ services:
       - "127.0.0.1:${ECOM_APP_PORT:-3000}:3000"
     environment:
       NODE_ENV: production
-      DATABASE_URL: postgres://market_entry:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the ignored .env file}@db:5432/market_entry
+      DATABASE_URL: ${DATABASE_URL:-postgres://market_entry:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the ignored .env file}@db:5432/market_entry}
       ECOM_OPERATORS: ${ECOM_OPERATORS:-}
       ECOM_REQUIRE_NAMED_OPERATORS: ${ECOM_REQUIRE_NAMED_OPERATORS:-1}
       ECOM_TRUSTED_PROXY_TOKEN: ${ECOM_TRUSTED_PROXY_TOKEN:-}
       ECOM_ALLOW_DIRECT_INGRESS: ${ECOM_ALLOW_DIRECT_INGRESS:-}
-      ECOM_DATABASE_ALLOW_INSECURE: ${ECOM_DATABASE_ALLOW_INSECURE:-1}
+      ECOM_DATABASE_ALLOW_INSECURE: ${ECOM_DATABASE_ALLOW_INSECURE:-}
+      ECOM_DATABASE_ALLOW_SSL_REQUIRE: ${ECOM_DATABASE_ALLOW_SSL_REQUIRE:-}
       ECOM_SESSION_SECRET: ${ECOM_SESSION_SECRET:-}
+      ECOM_QUOTA_HMAC_KEY: ${ECOM_QUOTA_HMAC_KEY:-}
+      ECOM_EMBED_SECRET: ${ECOM_EMBED_SECRET:-}
+      ECOM_EMBED_ALLOWED_ORIGINS: ${ECOM_EMBED_ALLOWED_ORIGINS:-}
+      ISOCHRONE_URL: ${ISOCHRONE_URL:-}
       NEXT_PUBLIC_WEMAP_TOKEN: ${NEXT_PUBLIC_WEMAP_TOKEN:-}
       WEMAP_MAP_TOKEN: ${WEMAP_MAP_TOKEN:-}
       WEMAP_SERVER_TOKEN: ${WEMAP_SERVER_TOKEN:-}
@@ -47,9 +52,12 @@ services:
       - /app/node_modules
     environment:
       NODE_ENV: development
+      DATABASE_URL: postgres://market_entry:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the ignored .env file}@db:5432/market_entry
+      NEXT_PUBLIC_WEMAP_TOKEN: ${NEXT_PUBLIC_WEMAP_TOKEN:-}
+      WEMAP_MAP_TOKEN: ${WEMAP_MAP_TOKEN:-}
+      WEMAP_SERVER_TOKEN: ${WEMAP_SERVER_TOKEN:-}
       ECOM_VALHALLA_URL: ${ECOM_VALHALLA_URL:-}
       ECOM_VALHALLA_TOKEN: ${ECOM_VALHALLA_TOKEN:-}
-      DATABASE_URL: postgres://market_entry:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the ignored .env file}@db:5432/market_entry
     depends_on:
       db:
         condition: service_healthy
@@ -103,6 +111,7 @@ services:
     image: postgis/postgis:16-3.4@sha256:44126d872ac91993766c341e369c539e8196614321765d36a6f1bab0419a5fa5
     container_name: ${ECOM_DB_CONTAINER:-vietnam-investor-platform-db}
     restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
     environment:
       POSTGRES_DB: market_entry
       POSTGRES_USER: market_entry
@@ -117,5 +126,32 @@ services:
       timeout: 5s
       retries: 10
 
+  valhalla:
+    profiles: ["routing"]
+    # shortcut: unpinned tag; pin the digest after the first successful tile build.
+    image: ghcr.io/valhalla/valhalla-scripted:latest
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    ports:
+      - "127.0.0.1:${VALHALLA_PORT:-8002}:8002"
+    environment:
+      # First start downloads the Geofabrik Vietnam extract (~335 MB) and builds tiles (20-40 min, ~4 GB RAM).
+      tile_urls: ${VALHALLA_TILE_URLS:-https://download.geofabrik.de/asia/vietnam/vietnam-latest.osm.pbf}
+      serve_tiles: "True"
+      build_admins: "True"
+      build_time_zones: "True"
+      build_elevation: "False"
+      force_rebuild: "False"
+      use_tiles_ignore_pbf: "True"
+    volumes:
+      - valhalla_tiles:/custom_files
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8002/status >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      start_period: 60m
+      retries: 3
+
 volumes:
   market_entry_pgdata:
+  valhalla_tiles:

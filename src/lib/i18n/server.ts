@@ -5,24 +5,37 @@ import {
 	formatNumber,
 	formatPercent,
 } from "./index";
-import { LOCALE_HEADER, parseLocale, type Locale } from "./locale";
+import {
+	contentLocale,
+	LOCALE_HEADER,
+	type Locale,
+	parseUiLocale,
+	type UiLocale,
+} from "./locale";
 
-export async function getLocale(): Promise<Locale> {
+export async function getUiLocale(): Promise<UiLocale> {
 	const requestHeaders = await headers();
-	return parseLocale(requestHeaders.get(LOCALE_HEADER));
+	return parseUiLocale(requestHeaders.get(LOCALE_HEADER));
+}
+
+/** Content locale (vi/en) for data records. */
+export async function getLocale(): Promise<Locale> {
+	return contentLocale(await getUiLocale());
 }
 
 export async function getI18n() {
-	const locale = await getLocale();
+	const uiLocale = await getUiLocale();
+	const locale = contentLocale(uiLocale);
 	return {
 		locale,
-		t: createTranslator(locale),
+		uiLocale,
+		t: createTranslator(uiLocale),
 		formatNumber: (value: number, options?: Intl.NumberFormatOptions) =>
-			formatNumber(locale, value, options),
+			formatNumber(uiLocale, value, options),
 		formatDate: (
 			value: string | number | Date,
 			options?: { timeZone?: string; includeTime?: boolean },
-		) => formatDate(locale, value, options),
-		formatPercent: (value: number) => formatPercent(locale, value),
+		) => formatDate(uiLocale, value, options),
+		formatPercent: (value: number) => formatPercent(uiLocale, value),
 	};
 }

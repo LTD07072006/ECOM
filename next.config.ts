@@ -13,7 +13,6 @@ const nextConfig: NextConfig = {
       {
         source: "/:path*",
         headers: [
-          { key: "X-Frame-Options", value: "DENY" },
           {
             key: "Referrer-Policy",
             value: "strict-origin-when-cross-origin",
@@ -28,6 +27,10 @@ const nextConfig: NextConfig = {
             value: "max-age=31536000; includeSubDomains",
           },
         ],
+      },
+      {
+        source: "/((?!embed(?:/|$)).*)",
+        headers: [{ key: "X-Frame-Options", value: "DENY" }],
       },
       {
         // API routes emit X-Content-Type-Options in observeApi(); excluding them

@@ -250,6 +250,108 @@ const LAW_CYBERSECURITY_2018 = {
 	status: "effective" as const,
 };
 
+const LAW_TELECOM_2023 = {
+	documentCode: "24/2023/QH15",
+	title: {
+		vi: "Luật Viễn thông 2023 (dịch vụ trung tâm dữ liệu & điện toán đám mây)",
+		en: "Law on Telecommunications 2023 (data center & cloud services)",
+	},
+	issuingAuthority: {
+		vi: "Quốc hội Việt Nam",
+		en: "National Assembly of Vietnam",
+	},
+	issuedOn: "2023-11-24",
+	effectiveFrom: "2024-07-01",
+	effectiveTo: null,
+	officialUrl: "https://vbpl.vn/TW/Pages/vbpq-toanvan.aspx?ItemID=163951",
+	status: "effective" as const,
+};
+
+const DECREE_80_2024 = {
+	documentCode: "80/2024/NĐ-CP",
+	title: {
+		vi: "Nghị định 80/2024/NĐ-CP về cơ chế mua bán điện trực tiếp (DPPA)",
+		en: "Decree 80/2024/ND-CP on Direct Power Purchase Agreement (DPPA)",
+	},
+	issuingAuthority: {
+		vi: "Chính phủ Việt Nam",
+		en: "Government of Vietnam",
+	},
+	issuedOn: "2024-07-03",
+	effectiveFrom: "2024-07-03",
+	effectiveTo: null,
+	officialUrl: "https://vbpl.vn/TW/Pages/vbpq-toanvan.aspx?ItemID=168854",
+	status: "effective" as const,
+};
+
+const LAW_HIGHTECH_2008 = {
+	documentCode: "21/2008/QH12",
+	title: {
+		vi: "Luật Công nghệ cao 2008",
+		en: "Law on High Technology 2008",
+	},
+	issuingAuthority: {
+		vi: "Quốc hội Việt Nam",
+		en: "National Assembly of Vietnam",
+	},
+	issuedOn: "2008-11-13",
+	effectiveFrom: "2009-07-01",
+	effectiveTo: null,
+	officialUrl: "https://vbpl.vn/TW/Pages/vbpq-toanvan.aspx?ItemID=12333",
+	status: "effective" as const,
+};
+
+const DECREE_182_2024 = {
+	documentCode: "182/2024/NĐ-CP",
+	title: {
+		vi: "Nghị định 182/2024/NĐ-CP thành lập, quản lý và sử dụng Quỹ Hỗ trợ đầu tư",
+		en: "Decree 182/2024/ND-CP on Investment Support Fund for high-tech & semiconductors",
+	},
+	issuingAuthority: {
+		vi: "Chính phủ Việt Nam",
+		en: "Government of Vietnam",
+	},
+	issuedOn: "2024-12-31",
+	effectiveFrom: "2024-12-31",
+	effectiveTo: null,
+	officialUrl: "https://vbpl.vn/TW/Pages/vbpq-toanvan.aspx?ItemID=173475",
+	status: "effective" as const,
+};
+
+const LAW_FOOD_SAFETY_2010 = {
+	documentCode: "55/2010/QH12",
+	title: {
+		vi: "Luật An toàn thực phẩm 2010",
+		en: "Law on Food Safety 2010",
+	},
+	issuingAuthority: {
+		vi: "Quốc hội Việt Nam",
+		en: "National Assembly of Vietnam",
+	},
+	issuedOn: "2010-06-17",
+	effectiveFrom: "2011-07-01",
+	effectiveTo: null,
+	officialUrl: "https://vbpl.vn/TW/Pages/vbpq-toanvan.aspx?ItemID=25982",
+	status: "effective" as const,
+};
+
+const DECREE_57_2018 = {
+	documentCode: "57/2018/NĐ-CP",
+	title: {
+		vi: "Nghị định 57/2018/NĐ-CP về cơ chế, chính sách khuyến khích doanh nghiệp đầu tư vào nông nghiệp, nông thôn",
+		en: "Decree 57/2018/ND-CP on incentives for enterprises investing in agriculture and rural areas",
+	},
+	issuingAuthority: {
+		vi: "Chính phủ Việt Nam",
+		en: "Government of Vietnam",
+	},
+	issuedOn: "2018-04-17",
+	effectiveFrom: "2018-04-17",
+	effectiveTo: null,
+	officialUrl: "https://vbpl.vn/TW/Pages/vbpq-toanvan.aspx?ItemID=128770",
+	status: "effective" as const,
+};
+
 export const canonicalLegalReferences = [
 	LAW_INVESTMENT_2020,
 	LAW_ENTERPRISES_2020,
@@ -262,6 +364,12 @@ export const canonicalLegalReferences = [
 	LAW_CUSTOMS_2014,
 	DECREE_13_2023,
 	LAW_CYBERSECURITY_2018,
+	LAW_TELECOM_2023,
+	DECREE_80_2024,
+	LAW_HIGHTECH_2008,
+	DECREE_182_2024,
+	LAW_FOOD_SAFETY_2010,
+	DECREE_57_2018,
 ] as const;
 
 export const defaultLegalChecklistBySector: LegalChecklistBySector = {
@@ -639,6 +747,288 @@ export const defaultLegalChecklistBySector: LegalChecklistBySector = {
 			},
 			reviewStatus: "needs_specialist_review",
 			reference: LAW_CYBERSECURITY_2018,
+		},
+	],
+	data_center: [
+		{
+			id: "dc-telecom-100-fdi",
+			code: "DC_TELECOM_100_FDI",
+			sector: "data_center",
+			geoId: null,
+			investorType: "foreign_investor",
+			channel: "online",
+			displayOrder: 1,
+			title: {
+				vi: "Điều kiện kinh doanh dịch vụ trung tâm dữ liệu & 100% vốn nước ngoài",
+				en: "Data center & cloud service market-access (100% foreign equity)",
+			},
+			checklistItem: {
+				vi: "Xác nhận mã ngành VSIC viễn thông / trung tâm dữ liệu theo Luật Viễn thông 2023 và thủ tục thông báo cung cấp dịch vụ.",
+				en: "Confirm telecom/data-center VSIC classification under the 2023 Law on Telecommunications and service notification steps.",
+			},
+			advisoryNote: {
+				vi: "Từ 01/01/2025, dịch vụ trung tâm dữ liệu và điện toán đám mây được phép 100% vốn đầu tư nước ngoài nhưng vẫn phải tuân thủ quy chuẩn kỹ thuật và an toàn thông tin.",
+				en: "100% foreign equity is permitted for data center and cloud services under the 2023 Law, subject to technical and security compliance.",
+			},
+			reviewStatus: "needs_specialist_review",
+			reference: LAW_TELECOM_2023,
+		},
+		{
+			id: "dc-grid-dppa-mva",
+			code: "DC_GRID_DPPA_MVA",
+			sector: "data_center",
+			geoId: null,
+			investorType: "foreign_investor",
+			channel: "offline",
+			displayOrder: 2,
+			title: {
+				vi: "Thỏa thuận đấu nối lưới điện >= 20 MVA & cơ chế mua bán điện trực tiếp (DPPA)",
+				en: "Grid interconnection (>= 20 MVA) & DPPA renewable pathway",
+			},
+			checklistItem: {
+				vi: "Kiểm tra văn bản thỏa thuận đấu nối trạm biến áp 110kV/220kV dự phòng kép và điều kiện tham gia cơ chế DPPA với EVN/KCN.",
+				en: "Verify dual 110kV/220kV substation interconnection commitments and DPPA eligibility with EVN and park operators.",
+			},
+			advisoryNote: {
+				vi: "Phân biệt đấu nối qua lưới riêng KCN và đấu nối lưới điện quốc gia để bảo đảm công suất cam kết cho cụm AI/GPU.",
+				en: "Confirm whether high-density MVA capacity is dedicated at plot level or shared across existing park tenants.",
+			},
+			reviewStatus: "needs_specialist_review",
+			reference: DECREE_80_2024,
+		},
+		{
+			id: "dc-flood-eia-fire",
+			code: "DC_FLOOD_EIA_FIRE",
+			sector: "data_center",
+			geoId: null,
+			investorType: "foreign_investor",
+			channel: "offline",
+			displayOrder: 3,
+			title: {
+				vi: "Miễn nhiễm ngập lụt (= 0), đánh giá ĐTM máy phát diesel & PCCC",
+				en: "Zero flood exposure, backup-generator EIA & fire-safety clearance",
+			},
+			checklistItem: {
+				vi: "Đối chiếu cốt san nền, rủi ro ngập lụt (= 0), giấy phép môi trường cho bể dầu/máy phát dự phòng và thẩm duyệt PCCC.",
+				en: "Verify zero flood-hazard classification, EIA/environmental permits for backup fuel storage/generators, and fire-safety approval.",
+			},
+			advisoryNote: {
+				vi: "Trung tâm dữ liệu Tier III/IV đòi hỏi cao trình không ngập và thiết kế hệ thống chữa cháy khí sạch đáp ứng QCVN PCCC.",
+				en: "Tier III/IV facilities require zero-flood elevation verification and clean-agent fire suppression review.",
+			},
+			reviewStatus: "needs_specialist_review",
+			reference: LAW_ENVIRONMENT_2020,
+		},
+		{
+			id: "dc-cyber-localization",
+			code: "DC_CYBER_LOCALIZATION",
+			sector: "data_center",
+			geoId: null,
+			investorType: "foreign_investor",
+			channel: "online",
+			displayOrder: 4,
+			title: {
+				vi: "Bảo vệ dữ liệu cá nhân & an ninh mạng hạ tầng trọng yếu",
+				en: "Data residency, cybersecurity & personal data protection",
+			},
+			checklistItem: {
+				vi: "Rà soát cấp độ an toàn hệ thống thông tin, quy định lưu trữ dữ liệu và đánh giá tác động xử lý dữ liệu cá nhân.",
+				en: "Assess information-system security grading, statutory local storage rules, and personal data processing impact filings.",
+			},
+			advisoryNote: {
+				vi: "Cần xác định rõ vai trò giữa nhà đầu tư hạ tầng cho thuê chỗ đặt máy chủ (colocation) và đơn vị vận hành dữ liệu.",
+				en: "Distinguish physical colocation landlord obligations from tenant application data-controller compliance.",
+			},
+			reviewStatus: "to_verify",
+			reference: LAW_CYBERSECURITY_2018,
+		},
+	],
+	semiconductor: [
+		{
+			id: "semi-hightech-cert",
+			code: "SEMI_HIGHTECH_CERT",
+			sector: "semiconductor",
+			geoId: null,
+			investorType: "foreign_investor",
+			channel: "offline",
+			displayOrder: 1,
+			title: {
+				vi: "Chấp thuận đặt tại Khu Công nghệ cao & chứng nhận hoạt động công nghệ cao",
+				en: "High-Tech Park admission & High-Tech Activity Certificate",
+			},
+			checklistItem: {
+				vi: "Kiểm tra điều kiện tỷ lệ chi R&D, nhân lực trình độ đại học trở lên và ngành nghề bán dẫn thuộc danh mục công nghệ cao được ưu tiên.",
+				en: "Verify R&D spend ratios, qualified STEM headcount thresholds, and priority semiconductor classification under High-Tech Law rules.",
+			},
+			advisoryNote: {
+				vi: "Ban Quản lý KCNC Hòa Lạc, TP.HCM, Đà Nẵng thẩm định trực tiếp hồ sơ công nghệ trước khi cấp IRC.",
+				en: "High-Tech Park Management Boards (Hoa Lac, HCMC, Da Nang) review technology compliance prior to IRC issuance.",
+			},
+			reviewStatus: "needs_specialist_review",
+			reference: LAW_HIGHTECH_2008,
+		},
+		{
+			id: "semi-support-fund",
+			code: "SEMI_SUPPORT_FUND",
+			sector: "semiconductor",
+			geoId: null,
+			investorType: "foreign_investor",
+			channel: "offline",
+			displayOrder: 2,
+			title: {
+				vi: "Điều kiện tiếp cận Quỹ Hỗ trợ Đầu tư (NĐ 182/2024/NĐ-CP) & ưu đãi KCNC",
+				en: "Investment Support Fund (Decree 182/2024) & HTP incentive eligibility",
+			},
+			checklistItem: {
+				vi: "Đối chiếu quy mô vốn đầu tư/doanh thu tối thiểu và hạng mục hỗ trợ chi phí đào tạo nhân lực, R&D và tài sản cố định.",
+				en: "Check minimum CAPEX/revenue thresholds and eligible direct grant categories for training, R&D, and fixed assets.",
+			},
+			advisoryNote: {
+				vi: "Cơ chế hỗ trợ tiền mặt áp dụng bổ sung song song hoặc thay thế ưu đãi thuế đối với doanh nghiệp chịu tác động Thuế tối thiểu toàn cầu (Pillar 2).",
+				en: "Evaluate cash-grant interaction with Global Minimum Tax (Pillar 2) before locking financial model assumptions.",
+			},
+			reviewStatus: "needs_specialist_review",
+			reference: DECREE_182_2024,
+		},
+		{
+			id: "semi-upw-chemical-eia",
+			code: "SEMI_UPW_CHEMICAL_EIA",
+			sector: "semiconductor",
+			geoId: null,
+			investorType: "foreign_investor",
+			channel: "offline",
+			displayOrder: 3,
+			title: {
+				vi: "Hạ tầng nước siêu tinh khiết (UPW), hóa chất bán dẫn & ĐTM nước thải loại A",
+				en: "Ultra-pure water (UPW) supply, chemical handling & Class-A wastewater EIA",
+			},
+			checklistItem: {
+				vi: "Xác nhận công suất cấp nước thô cho trạm UPW, giấy phép sử dụng/lưu trữ tiền chất hóa học và khả năng đấu nối nước thải chuẩn A.",
+				en: "Confirm raw-water allocation for UPW treatment, hazardous/precursor chemical licensing, and Class-A industrial effluent capacity.",
+			},
+			advisoryNote: {
+				vi: "Dự án đóng gói/kiểm thử (ATP) hoặc chế tạo wafer cần kiểm tra giới hạn thông số flo, kim loại nặng và amoni tại nhà máy xử lý tập trung KCN.",
+				en: "Verify fluoride, heavy-metal, and solvent pre-treatment discharge limits at the park's central treatment plant.",
+			},
+			reviewStatus: "needs_specialist_review",
+			reference: LAW_ENVIRONMENT_2020,
+		},
+		{
+			id: "semi-stem-customs",
+			code: "SEMI_STEM_CUSTOMS",
+			sector: "semiconductor",
+			geoId: null,
+			investorType: "foreign_investor",
+			channel: "both",
+			displayOrder: 4,
+			title: {
+				vi: "Giấy phép lao động chuyên gia STEM & thông quan thiết bị phòng sạch công nghệ cao",
+				en: "Foreign STEM specialist work permits & high-tech customs clearance",
+			},
+			checklistItem: {
+				vi: "Kiểm tra điều kiện miễn/cấp giấy phép lao động cho kỹ sư bán dẫn nước ngoài và danh mục máy móc nhập khẩu tạo tài sản cố định được miễn thuế.",
+				en: "Review foreign specialist work-permit rules and duty-exempt machinery/cleanroom equipment import registration.",
+			},
+			advisoryNote: {
+				vi: "Thủ tục miễn thuế nhập khẩu máy móc đã qua sử dụng trong dây chuyền bán dẫn tuân theo tiêu chuẩn tuổi thiết bị của Bộ KH&CN.",
+				en: "Any imported used equipment is subject to statutory age and technical standards prior to customs clearance.",
+			},
+			reviewStatus: "to_verify",
+			reference: LABOR_CODE_2019,
+		},
+	],
+	agritech_coldchain: [
+		{
+			id: "agri-food-safety-haccp",
+			code: "AGRI_FOOD_SAFETY_HACCP",
+			sector: "agritech_coldchain",
+			geoId: null,
+			investorType: "foreign_investor",
+			channel: "both",
+			displayOrder: 1,
+			title: {
+				vi: "Điều kiện an toàn thực phẩm, kho lạnh & chứng nhận HACCP/ISO 22000",
+				en: "Food safety licensing, cold-storage hygiene & HACCP readiness",
+			},
+			checklistItem: {
+				vi: "Kiểm tra thẩm quyền cấp Giấy chứng nhận cơ sở đủ điều kiện ATTP (Bộ NN&PTNT / Bộ Công Thương / Bộ Y tế) và quy chuẩn thiết kế kho lạnh.",
+				en: "Confirm food-safety licensing authority (MARD/MOIT/MOH) and statutory cold-storage construction/hygiene requirements.",
+			},
+			advisoryNote: {
+				vi: "Doanh nghiệp xuất khẩu thủy sản, nông sản chế biến cần chứng nhận HACCP/ISO 22000 và mã số cơ sở xuất khẩu.",
+				en: "Export-oriented cold facilities require HACCP/ISO 22000 alignment and phytosanitary/veterinary quarantine clearance.",
+			},
+			reviewStatus: "needs_specialist_review",
+			reference: LAW_FOOD_SAFETY_2010,
+		},
+		{
+			id: "agri-decree57-land-tax",
+			code: "AGRI_DECREE57_LAND_TAX",
+			sector: "agritech_coldchain",
+			geoId: null,
+			investorType: "foreign_investor",
+			channel: "offline",
+			displayOrder: 2,
+			title: {
+				vi: "Chính sách ưu đãi nông nghiệp CNC & miễn giảm tiền thuê đất (NĐ 57/2018)",
+				en: "Agritech & rural cold-storage incentives (Decree 57/2018/ND-CP)",
+			},
+			checklistItem: {
+				vi: "Đối chiếu quy mô dự án bảo quản, chế biến nông sản thuộc danh mục được miễn giảm tiền thuê đất và hỗ trợ hạ tầng vùng nguyên liệu.",
+				en: "Check agricultural preservation and processing eligibility for land-rent exemption and infrastructure support.",
+			},
+			advisoryNote: {
+				vi: "Cần đối chiếu điều kiện tiếp cận đất nông nghiệp và quyền chuyển mục đích sử dụng đất đối với tổ chức có vốn đầu tư nước ngoài.",
+				en: "Foreign-invested entities must confirm permitted agricultural land-use rights and zoning conversion limits.",
+			},
+			reviewStatus: "needs_specialist_review",
+			reference: DECREE_57_2018,
+		},
+		{
+			id: "agri-bonded-reefer-customs",
+			code: "AGRI_BONDED_REEFER_CUSTOMS",
+			sector: "agritech_coldchain",
+			geoId: null,
+			investorType: "foreign_investor",
+			channel: "offline",
+			displayOrder: 3,
+			title: {
+				vi: "Kho ngoại quan lạnh, kiểm dịch thực/động vật & hạ tầng cảng xuất khẩu",
+				en: "Cold bonded warehousing, quarantine inspection & export port customs",
+			},
+			checklistItem: {
+				vi: "Xác nhận điều kiện thành lập kho ngoại quan lạnh (nếu lưu hàng xuất nhập khẩu) và luồng thông quan kiểm dịch tại cảng.",
+				en: "Verify bonded cold-warehouse licensing criteria and port quarantine/customs inspection clearance processes.",
+			},
+			advisoryNote: {
+				vi: "Bố trí kho gần cửa khẩu/cảng container lạnh giúp giảm rủi ro đứt gãy chuỗi lạnh khi kiểm hóa thực tế.",
+				en: "Siting within 60 minutes of reefer port terminals reduces thermal excursion during physical customs inspection.",
+			},
+			reviewStatus: "to_verify",
+			reference: LAW_CUSTOMS_2014,
+		},
+		{
+			id: "agri-water-wastewater",
+			code: "AGRI_WATER_WASTEWATER",
+			sector: "agritech_coldchain",
+			geoId: null,
+			investorType: "foreign_investor",
+			channel: "offline",
+			displayOrder: 4,
+			title: {
+				vi: "Giấy phép xả thải hữu cơ (BOD/COD) & an toàn môi chất lạnh công nghiệp",
+				en: "Organic effluent permitting (BOD/COD) & industrial refrigerant safety",
+			},
+			checklistItem: {
+				vi: "Kiểm tra quy chuẩn xử lý nước thải chế biến thực phẩm (QCVN 40/QCVN 11) và hồ sơ an toàn hóa chất đối với hệ thống lạnh NH3/CO2.",
+				en: "Review food-processing wastewater limits and chemical safety plans for industrial ammonia (NH3) or CO2 refrigeration.",
+			},
+			advisoryNote: {
+				vi: "Hệ thống làm lạnh dùng NH3 yêu cầu khoảng cách an toàn, kế hoạch ứng phó sự cố hóa chất và PCCC định kỳ.",
+				en: "Ammonia refrigeration installations trigger chemical incident-response plans and statutory safety buffer checks.",
+			},
+			reviewStatus: "to_verify",
+			reference: LAW_ENVIRONMENT_2020,
 		},
 	],
 };

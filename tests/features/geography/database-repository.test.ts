@@ -162,7 +162,7 @@ databaseTest(
 
 		const seeded = await seedDefaultLegalReadiness();
 		expect(seeded.references).toBeGreaterThanOrEqual(10);
-		expect(seeded.requirements).toBe(16);
+		expect(seeded.requirements).toBe(28);
 		const checklist = await loadLegalChecklistBySector();
 		expect(checklist.retail).toHaveLength(4);
 		expect(checklist.manufacturing).toHaveLength(4);

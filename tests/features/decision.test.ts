@@ -124,6 +124,9 @@ test("supports multi-sector scenarios while preserving strict evidence and eligi
 		"manufacturing",
 		"logistics",
 		"enterprise",
+		"data_center",
+		"semiconductor",
+		"agritech_coldchain",
 	]);
 	const mfgCriteria = sectorScenarios.manufacturing.criteria;
 	const mfgProfiles = demoCatalog.geographies.slice(1, 3).map((geo, index) => {

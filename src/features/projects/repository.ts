@@ -1,21 +1,13 @@
-import { randomUUID } from "node:crypto";
-import type { TransactionSql } from "postgres";
 import { databasePool } from "../../db/pool";
-import { loadPublishedGeography } from "../geography/database-repository";
-import { inventoryListing, projectInventoryLimit } from "../inventory/catalog";
-import {
-	PROJECT_CANDIDATE_LIMIT,
-	type ProjectCandidate,
-	candidateIndex,
-	isDuplicateCandidate,
-} from "./candidates";
 import type {
-	ProjectAccess,
-	ProjectChange,
-	ProjectDetails,
-	ProjectRole,
-	ProjectSummary,
-} from "./contract";
+	Project,
+	ProjectCandidate,
+	ProjectMember,
+	ProjectSector,
+	ProjectSnapshot,
+	ProjectSurvey,
+	ReferencePoint,
+} from "./types";
 
 export class ProjectError extends Error {
 	constructor(
@@ -23,347 +15,467 @@ export class ProjectError extends Error {
 		readonly code: string,
 	) {
 		super(code);
+		this.name = "ProjectError";
 	}
 }
 
-type SummaryRow = Omit<ProjectSummary, "updatedAt"> & { updatedAt: Date };
-type AccessRow = Omit<ProjectAccess, "expiresAt"> & { expiresAt: Date | null };
+type DateValue = Date | string;
+type ProjectRow = {
+	project_id: string;
+	name: string;
+	sector: ProjectSector;
+	criteria: Record<string, unknown>;
+	owner_actor: string;
+	created_at: DateValue;
+	updated_at: DateValue;
+	role: Project["role"];
+};
+type CandidateRow = {
+	candidate_id: string;
+	project_id: string;
+	name: string;
+	address: string | null;
+	latitude: number | string;
+	longitude: number | string;
+	source: ProjectCandidate["source"];
+	parcel_id: string | null;
+	note: string | null;
+	created_at: DateValue;
+};
+type ReferencePointRow = {
+	point_id: string;
+	project_id: string;
+	kind: ReferencePoint["kind"];
+	name: string;
+	latitude: number | string;
+	longitude: number | string;
+};
+type MemberRow = {
+	actor: string;
+	role: ProjectMember["role"];
+	invited_by: string;
+	created_at: DateValue;
+};
+type SnapshotRow = {
+	snapshot_id: string;
+	label: string;
+	payload?: unknown;
+	created_by: string;
+	created_at: DateValue;
+};
+type SurveyRow = {
+	survey_id: string;
+	candidate_id: string | null;
+	candidate_name?: string | null;
+	scheduled_for: DateValue;
+	note: string | null;
+	status: ProjectSurvey["status"];
+	created_by: string;
+};
 
-function accessInfo(row: AccessRow): ProjectAccess {
+function iso(value: DateValue): string {
+	return value instanceof Date
+		? value.toISOString()
+		: new Date(value).toISOString();
+}
+
+export function rowToCandidate(row: CandidateRow): ProjectCandidate {
 	return {
-		id: row.id,
-		label: row.label,
-		role: row.role,
-		expiresAt: row.expiresAt?.toISOString() ?? null,
+		id: row.candidate_id,
+		projectId: row.project_id,
+		name: row.name,
+		address: row.address,
+		lat: Number(row.latitude),
+		lng: Number(row.longitude),
+		source: row.source,
+		parcelId: row.parcel_id,
+		note: row.note,
+		createdAt: iso(row.created_at),
 	};
 }
 
-function summary(row: SummaryRow): ProjectSummary {
+export function rowToProject(row: ProjectRow): Project {
 	return {
-		id: row.id,
+		id: row.project_id,
 		name: row.name,
 		sector: row.sector,
+		criteria: row.criteria,
+		ownerActor: row.owner_actor,
+		createdAt: iso(row.created_at),
+		updatedAt: iso(row.updated_at),
 		role: row.role,
-		revision: row.revision,
-		updatedAt: row.updatedAt.toISOString(),
 	};
 }
 
-export async function listProjects(browserHash: string) {
-	const rows = await databasePool()<SummaryRow[]>`
-		select p.project_id as id, p.name, p.sector, a.role, p.revision, p.updated_at as "updatedAt"
-		from market_entry.investment_project_access a
-		join market_entry.investment_projects p using (project_id)
-		where a.browser_hash = ${browserHash} and a.revoked_at is null
-		order by p.updated_at desc, p.project_id
-	`;
-	return rows.map(summary);
+function rowToReferencePoint(row: ReferencePointRow): ReferencePoint {
+	return {
+		id: row.point_id,
+		projectId: row.project_id,
+		kind: row.kind,
+		name: row.name,
+		lat: Number(row.latitude),
+		lng: Number(row.longitude),
+	};
 }
 
-export function createProject(
-	input: Pick<ProjectDetails, "name" | "sector" | "criteria">,
-	browserHash: string,
-) {
-	return databasePool().begin(async (tx) => {
-		const [row] = await tx<SummaryRow[]>`
-			insert into market_entry.investment_projects (name, sector, criteria)
-			values (${input.name}, ${input.sector}, ${input.criteria})
-			returning project_id as id, name, sector, 'owner' as role, revision, updated_at as "updatedAt"
+function rowToMember(row: MemberRow): ProjectMember {
+	return {
+		actor: row.actor,
+		role: row.role,
+		invitedBy: row.invited_by,
+		createdAt: iso(row.created_at),
+	};
+}
+
+function rowToSnapshot(row: SnapshotRow): ProjectSnapshot {
+	return {
+		id: row.snapshot_id,
+		label: row.label,
+		createdBy: row.created_by,
+		createdAt: iso(row.created_at),
+	};
+}
+
+function rowToSurvey(row: SurveyRow): ProjectSurvey {
+	return {
+		id: row.survey_id,
+		candidateId: row.candidate_id,
+		candidateName: row.candidate_name ?? null,
+		scheduledFor: iso(row.scheduled_for),
+		note: row.note,
+		status: row.status,
+		createdBy: row.created_by,
+	};
+}
+
+export async function createProject(
+	actor: string,
+	input: {
+		name: string;
+		sector: ProjectSector;
+		criteria: Record<string, unknown>;
+	},
+): Promise<Project> {
+	return databasePool().begin(async (sql) => {
+		const projects = await sql<ProjectRow[]>`
+			insert into market_entry.site_projects (name, sector, criteria, owner_actor)
+			values (${input.name}, ${input.sector}, ${sql.json(input.criteria)}, ${actor})
+			returning project_id, name, sector, criteria, owner_actor, created_at, updated_at, 'owner'::text as role
 		`;
-		await tx`
-			insert into market_entry.investment_project_access (project_id, label, role, browser_hash)
-			values (${row.id}, 'Owner', 'owner', ${browserHash})
+		const project = projects[0];
+		if (!project) throw new Error("project_create_failed");
+		await sql`
+			insert into market_entry.site_project_members (project_id, actor, role, invited_by)
+			values (${project.project_id}, ${actor}, 'owner', ${actor})
 		`;
-		return summary(row);
+		return rowToProject(project);
 	});
 }
 
-type DetailsRow = SummaryRow & {
-	criteria: string;
-	shortlistIds: string[];
-	candidates: ProjectCandidate[];
-	inventoryIds: string[];
-	snapshotId: string | null;
-	snapshotSector: ProjectDetails["sector"] | null;
-	snapshotCreatedAt: Date | null;
-	visitDate: string | null;
-	visitRoute: ProjectDetails["visitRoute"];
-};
+export async function listProjects(actor: string): Promise<Project[]> {
+	const rows = await databasePool()<ProjectRow[]>`
+		select p.project_id, p.name, p.sector, p.criteria, p.owner_actor, p.created_at, p.updated_at, m.role
+		from market_entry.site_projects p
+		join market_entry.site_project_members m on m.project_id = p.project_id and m.actor = ${actor}
+		order by p.updated_at desc, p.project_id
+	`;
+	return rows.map(rowToProject);
+}
 
-async function shortlistPlaces(tx: TransactionSql, ids: string[]) {
-	if (!ids.length) return [];
-	const release = await loadPublishedGeography(tx);
-	return tx<ProjectDetails["shortlist"]>`
-		select saved.id, g.display_name as name
-		from unnest(${ids}::uuid[]) with ordinality as saved(id, position)
-		left join market_entry.geo_units g on g.geo_id = saved.id
-			and g.geography_version_id = ${release?.geography_version_id ?? null}
-			and g.valid_from <= current_date and (g.valid_to is null or g.valid_to >= current_date)
-		order by saved.position
+export async function getProject(
+	projectId: string,
+	actor: string,
+): Promise<Project | null> {
+	const rows = await databasePool()<ProjectRow[]>`
+		select p.project_id, p.name, p.sector, p.criteria, p.owner_actor, p.created_at, p.updated_at, m.role
+		from market_entry.site_projects p
+		join market_entry.site_project_members m on m.project_id = p.project_id and m.actor = ${actor}
+		where p.project_id = ${projectId}
+		limit 1
+	`;
+	return rows[0] ? rowToProject(rows[0]) : null;
+}
+
+export async function updateProject(
+	projectId: string,
+	patch: {
+		name?: string;
+		sector?: ProjectSector;
+		criteria?: Record<string, unknown>;
+	},
+): Promise<boolean> {
+	return databasePool().begin(async (sql) => {
+		const result = await sql`
+			update market_entry.site_projects
+			set name = coalesce(${patch.name ?? null}, name), sector = coalesce(${patch.sector ?? null}, sector),
+				criteria = coalesce(${patch.criteria === undefined ? null : sql.json(patch.criteria)}, criteria), updated_at = now()
+			where project_id = ${projectId}
+		`;
+		return result.count > 0;
+	});
+}
+
+export async function deleteProject(projectId: string): Promise<boolean> {
+	const result = await databasePool()`
+		delete from market_entry.site_projects where project_id = ${projectId}
+	`;
+	return result.count > 0;
+}
+
+export async function listMembers(projectId: string): Promise<ProjectMember[]> {
+	const rows = await databasePool()<MemberRow[]>`
+		select actor, role, invited_by, created_at from market_entry.site_project_members
+		where project_id = ${projectId}
+		order by case role when 'owner' then 0 when 'editor' then 1 else 2 end, actor
+	`;
+	return rows.map(rowToMember);
+}
+
+export async function upsertMember(
+	projectId: string,
+	invitedBy: string,
+	actor: string,
+	role: "editor" | "viewer",
+): Promise<void> {
+	await databasePool()`
+		insert into market_entry.site_project_members (project_id, actor, role, invited_by)
+		values (${projectId}, ${actor}, ${role}, ${invitedBy})
+		on conflict (project_id, actor) do update set role = excluded.role, invited_by = excluded.invited_by
+		where market_entry.site_project_members.role <> 'owner'
 	`;
 }
 
-export function getProject(id: string, browserHash: string) {
+export async function removeMember(
+	projectId: string,
+	actor: string,
+): Promise<boolean> {
+	const result = await databasePool()`
+		delete from market_entry.site_project_members
+		where project_id = ${projectId} and actor = ${actor} and role <> 'owner'
+	`;
+	return result.count > 0;
+}
+
+export async function addCandidates(
+	projectId: string,
+	actor: string,
+	rows: {
+		name: string;
+		address: string | null;
+		lat: number;
+		lng: number;
+		source: "manual" | "csv" | "parcel";
+		parcelId?: string | null;
+		note?: string | null;
+	}[],
+): Promise<ProjectCandidate[]> {
+	if (rows.length === 0) return [];
+	return databasePool().begin(async (sql) => {
+		const inserted: ProjectCandidate[] = [];
+		for (const row of rows) {
+			const result = await sql<CandidateRow[]>`
+				insert into market_entry.site_project_candidates (project_id, name, address, latitude, longitude, source, parcel_id, note, created_by)
+				values (${projectId}, ${row.name}, ${row.address}, ${row.lat}, ${row.lng}, ${row.source}, ${row.parcelId ?? null}, ${row.note ?? null}, ${actor})
+				on conflict (project_id, parcel_id) where parcel_id is not null do nothing
+				returning candidate_id, project_id, name, address, latitude, longitude, source, parcel_id, note, created_at
+			`;
+			if (result[0]) inserted.push(rowToCandidate(result[0]));
+		}
+		return inserted;
+	});
+}
+
+export async function listCandidates(
+	projectId: string,
+): Promise<ProjectCandidate[]> {
+	const rows = await databasePool()<CandidateRow[]>`
+		select candidate_id, project_id, name, address, latitude, longitude, source, parcel_id, note, created_at
+		from market_entry.site_project_candidates where project_id = ${projectId}
+		order by created_at, candidate_id
+	`;
+	return rows.map(rowToCandidate);
+}
+
+export async function getCandidate(
+	projectId: string,
+	candidateId: string,
+): Promise<ProjectCandidate | null> {
+	const rows = await databasePool()<CandidateRow[]>`
+		select candidate_id, project_id, name, address, latitude, longitude, source, parcel_id, note, created_at
+		from market_entry.site_project_candidates where project_id = ${projectId} and candidate_id = ${candidateId} limit 1
+	`;
+	return rows[0] ? rowToCandidate(rows[0]) : null;
+}
+
+export async function deleteCandidate(
+	projectId: string,
+	candidateId: string,
+): Promise<boolean> {
+	const result = await databasePool()`
+		delete from market_entry.site_project_candidates where project_id = ${projectId} and candidate_id = ${candidateId}
+	`;
+	return result.count > 0;
+}
+
+export async function addReferencePoint(
+	projectId: string,
+	actor: string,
+	input: {
+		kind: ReferencePoint["kind"];
+		name: string;
+		lat: number;
+		lng: number;
+	},
+): Promise<ReferencePoint> {
+	const rows = await databasePool()<ReferencePointRow[]>`
+		insert into market_entry.site_project_reference_points (project_id, kind, name, latitude, longitude, created_by)
+		values (${projectId}, ${input.kind}, ${input.name}, ${input.lat}, ${input.lng}, ${actor})
+		returning point_id, project_id, kind, name, latitude, longitude
+	`;
+	const point = rows[0];
+	if (!point) throw new Error("reference_point_create_failed");
+	return rowToReferencePoint(point);
+}
+
+export async function listReferencePoints(
+	projectId: string,
+): Promise<ReferencePoint[]> {
+	const rows = await databasePool()<ReferencePointRow[]>`
+		select point_id, project_id, kind, name, latitude, longitude
+		from market_entry.site_project_reference_points where project_id = ${projectId}
+		order by created_at, point_id
+	`;
+	return rows.map(rowToReferencePoint);
+}
+
+export async function deleteReferencePoint(
+	projectId: string,
+	pointId: string,
+): Promise<boolean> {
+	const result = await databasePool()`
+		delete from market_entry.site_project_reference_points where project_id = ${projectId} and point_id = ${pointId}
+	`;
+	return result.count > 0;
+}
+
+export async function createSnapshot(
+	projectId: string,
+	actor: string,
+	label: string,
+): Promise<ProjectSnapshot> {
 	return databasePool().begin(
-		"isolation level repeatable read read only",
-		async (tx): Promise<ProjectDetails | null> => {
-			const [row] = await tx<DetailsRow[]>`
-			select p.project_id as id, p.name, p.sector, a.role, p.revision, p.updated_at as "updatedAt",
-				p.criteria, p.shortlist_ids as "shortlistIds", p.candidate_sites as candidates,
-				p.inventory_ids as "inventoryIds", s.snapshot_id as "snapshotId",
-				s.sector as "snapshotSector", s.created_at as "snapshotCreatedAt",
-				p.visit_date::text as "visitDate", p.visit_route as "visitRoute"
-			from market_entry.investment_project_access a
-			join market_entry.investment_projects p using (project_id)
-			left join market_entry.decision_scenario_snapshots s using (snapshot_id)
-			where a.project_id = ${id} and a.browser_hash = ${browserHash} and a.revoked_at is null
+		"isolation level repeatable read",
+		async (sql) => {
+			const projects = await sql<
+				Pick<ProjectRow, "name" | "sector" | "criteria">[]
+			>`
+			select name, sector, criteria from market_entry.site_projects where project_id = ${projectId} limit 1
 		`;
-			if (!row) return null;
-			const shortlist = await shortlistPlaces(tx, row.shortlistIds);
-			const access =
-				row.role === "owner"
-					? await tx<AccessRow[]>`
-			select access_id as id, label, role, expires_at as "expiresAt"
-			from market_entry.investment_project_access
-			where project_id = ${id} and role <> 'owner' and revoked_at is null
-				and (expires_at is null or expires_at > statement_timestamp())
-			order by created_at, access_id
-		`
-					: [];
-			const snapshot =
-				row.snapshotId && row.snapshotSector && row.snapshotCreatedAt
-					? {
-							id: row.snapshotId,
-							sector: row.snapshotSector,
-							createdAt: row.snapshotCreatedAt.toISOString(),
-						}
-					: null;
-			return {
-				...summary(row),
-				criteria: row.criteria,
-				shortlist,
-				candidates: row.candidates,
-				inventoryIds: row.inventoryIds,
-				snapshot,
-				visitDate: row.visitDate,
-				visitRoute: row.visitRoute,
-				access: access.map(accessInfo),
+			const project = projects[0];
+			if (!project) throw new Error("project_not_found");
+			const candidates = await sql<CandidateRow[]>`
+			select candidate_id, project_id, name, address, latitude, longitude, source, parcel_id, note, created_at
+			from market_entry.site_project_candidates where project_id = ${projectId} order by created_at, candidate_id
+		`;
+			const referencePoints = await sql<ReferencePointRow[]>`
+			select point_id, project_id, kind, name, latitude, longitude
+			from market_entry.site_project_reference_points where project_id = ${projectId} order by created_at, point_id
+		`;
+			const payload = {
+				project: {
+					name: project.name,
+					sector: project.sector,
+					criteria: project.criteria,
+				},
+				candidates: candidates.map(rowToCandidate),
+				referencePoints: referencePoints.map(rowToReferencePoint),
+				takenAt: new Date().toISOString(),
 			};
+			const snapshots = await sql<SnapshotRow[]>`
+			insert into market_entry.site_project_snapshots (project_id, label, payload, created_by)
+			values (${projectId}, ${label}, ${sql.json(payload)}, ${actor})
+			returning snapshot_id, label, created_by, created_at
+		`;
+			const snapshot = snapshots[0];
+			if (!snapshot) throw new Error("snapshot_create_failed");
+			return rowToSnapshot(snapshot);
 		},
 	);
 }
 
-async function lockProject(tx: TransactionSql, id: string) {
-	const [project] = await tx<{ revision: number }[]>`
-		select revision from market_entry.investment_projects where project_id = ${id} for update
+export async function listSnapshots(
+	projectId: string,
+): Promise<ProjectSnapshot[]> {
+	const rows = await databasePool()<SnapshotRow[]>`
+		select snapshot_id, label, created_by, created_at from market_entry.site_project_snapshots
+		where project_id = ${projectId} order by created_at desc, snapshot_id desc
 	`;
-	return project;
+	return rows.map(rowToSnapshot);
 }
 
-async function activeMember(
-	tx: TransactionSql,
-	id: string,
-	browserHash: string,
-) {
-	const [member] = await tx<{ id: string; role: ProjectRole }[]>`
-		select access_id as id, role from market_entry.investment_project_access
-		where project_id = ${id} and browser_hash = ${browserHash} and revoked_at is null
+export async function getSnapshot(
+	projectId: string,
+	snapshotId: string,
+): Promise<(ProjectSnapshot & { payload: unknown }) | null> {
+	const rows = await databasePool()<SnapshotRow[]>`
+		select snapshot_id, label, payload, created_by, created_at from market_entry.site_project_snapshots
+		where project_id = ${projectId} and snapshot_id = ${snapshotId} limit 1
 	`;
-	return member;
+	const snapshot = rows[0];
+	return snapshot
+		? { ...rowToSnapshot(snapshot), payload: snapshot.payload }
+		: null;
 }
 
-async function authorizeWrite(
-	tx: TransactionSql,
-	id: string,
-	browserHash: string,
-	ownerOnly = false,
-) {
-	if (!(await activeMember(tx, id, browserHash)))
-		throw new ProjectError(404, "not_found");
-	const project = await lockProject(tx, id);
-	// Recheck after taking the common write lock because access may have been revoked while waiting.
-	const member = await activeMember(tx, id, browserHash);
-	if (!project || !member) throw new ProjectError(404, "not_found");
-	if (member.role === "viewer" || (ownerOnly && member.role !== "owner")) {
-		throw new ProjectError(403, "forbidden");
-	}
-	return project;
-}
-
-async function projectColumns(
-	tx: TransactionSql,
-	id: string,
-	change: ProjectChange,
-) {
-	switch (change.kind) {
-		case "details":
-			return {
-				set: tx`name = ${change.name}, sector = ${change.sector}, criteria = ${change.criteria}`,
-			};
-		case "shortlist": {
-			const existing = await shortlistPlaces(tx, change.ids);
-			if (existing.some((place) => place.name === null))
-				throw new ProjectError(422, "invalid_places");
-			return { set: tx`shortlist_ids = ${tx.json(change.ids)}` };
-		}
-		case "snapshot": {
-			if (change.snapshotId) {
-				const [existing] =
-					await tx`select 1 from market_entry.decision_scenario_snapshots where snapshot_id = ${change.snapshotId}`;
-				if (!existing) throw new ProjectError(422, "invalid_snapshot");
-			}
-			return { set: tx`snapshot_id = ${change.snapshotId}` };
-		}
-		case "visit":
-			return {
-				set: tx`visit_route = ${change.route === null ? null : tx.json(change.route)}`,
-			};
-		case "date":
-			return { set: tx`visit_date = ${change.date}` };
-		case "inventory": {
-			const [{ inventory_ids: saved }] = await tx<
-				{ inventory_ids: string[] }[]
-			>`
-				select inventory_ids from market_entry.investment_projects where project_id = ${id}
+export async function createSurvey(
+	projectId: string,
+	actor: string,
+	input: {
+		candidateId: string | null;
+		scheduledFor: string;
+		note: string | null;
+	},
+): Promise<ProjectSurvey> {
+	return databasePool().begin(async (sql) => {
+		let candidateName: string | null = null;
+		if (input.candidateId !== null) {
+			const [candidate] = await sql<{ name: string }[]>`
+				select name from market_entry.site_project_candidates
+				where project_id = ${projectId} and candidate_id = ${input.candidateId}
 			`;
-			const alreadySaved = saved.includes(change.listingId);
-			if (change.action === "add" && !inventoryListing(change.listingId))
-				throw new ProjectError(422, "invalid_inventory");
-			if (
-				change.action === "add" &&
-				!alreadySaved &&
-				saved.length >= projectInventoryLimit
-			)
-				throw new ProjectError(422, "inventory_limit");
-			const next =
-				change.action === "add"
-					? alreadySaved
-						? saved
-						: [...saved, change.listingId]
-					: saved.filter((listingId) => listingId !== change.listingId);
-			return {
-				set: tx`inventory_ids = ${tx.json(next)}`,
-				unchanged: next.length === saved.length,
-			};
+			if (!candidate) throw new Error("candidate_not_in_project");
+			candidateName = candidate.name;
 		}
-		case "candidates": {
-			const [row] = await tx<{ candidate_sites: ProjectCandidate[] }[]>`
-				select candidate_sites from market_entry.investment_projects where project_id = ${id}
-			`;
-			const index = candidateIndex(row.candidate_sites);
-			const accepted = change.sites.filter(
-				(site) => !isDuplicateCandidate(index, site),
-			);
-			if (
-				row.candidate_sites.length + accepted.length >
-				PROJECT_CANDIDATE_LIMIT
-			)
-				throw new ProjectError(422, "candidate_limit");
-			const candidates = [
-				...row.candidate_sites,
-				...accepted.map((site) => ({ ...site, id: randomUUID() })),
-			];
-			return {
-				set: tx`candidate_sites = ${tx.json(candidates)}`,
-				importResult: {
-					added: accepted.length,
-					skipped: change.sites.length - accepted.length,
-				},
-			};
-		}
-	}
-}
-
-export function updateProject(
-	id: string,
-	browserHash: string,
-	revision: number,
-	change: ProjectChange,
-) {
-	return databasePool().begin(async (tx) => {
-		const current = await authorizeWrite(tx, id, browserHash);
-		if (current.revision !== revision) throw new ProjectError(409, "stale");
-		const columns = await projectColumns(tx, id, change);
-		if (columns.unchanged) return { revision: current.revision };
-		if (columns.importResult?.added === 0)
-			return { revision: current.revision, importResult: columns.importResult };
-		const [updated] = await tx<{ revision: number }[]>`
-			update market_entry.investment_projects
-			set ${columns.set}, updated_at = clock_timestamp(), revision = revision + 1
-			where project_id = ${id}
-			returning revision
+		const rows = await sql<SurveyRow[]>`
+			insert into market_entry.site_project_surveys (project_id, candidate_id, scheduled_for, note, created_by)
+			values (${projectId}, ${input.candidateId}, ${input.scheduledFor}, ${input.note}, ${actor})
+			returning survey_id, candidate_id, scheduled_for, note, status, created_by
 		`;
-		return {
-			...updated,
-			...(columns.importResult && { importResult: columns.importResult }),
-		};
+		const survey = rows[0];
+		if (!survey) throw new Error("survey_create_failed");
+		return rowToSurvey({ ...survey, candidate_name: candidateName });
 	});
 }
 
-export function inviteToProject(
-	id: string,
-	browserHash: string,
-	input: Pick<ProjectAccess, "label" | "role">,
-	inviteHash: string,
-) {
-	return databasePool().begin(async (tx) => {
-		await authorizeWrite(tx, id, browserHash, true);
-		const [total] = await tx<{ count: number }[]>`
-			select count(*)::int from market_entry.investment_project_access
-			where project_id = ${id} and role <> 'owner' and revoked_at is null
-				and (expires_at is null or expires_at > statement_timestamp())
-		`;
-		if (total.count >= 30) throw new ProjectError(409, "access_limit");
-		const [row] = await tx<AccessRow[]>`
-			insert into market_entry.investment_project_access (project_id, label, role, invite_hash, expires_at)
-			values (${id}, ${input.label}, ${input.role}, ${inviteHash}, clock_timestamp() + interval '7 days')
-			returning access_id as id, label, role, expires_at as "expiresAt"
-		`;
-		return accessInfo(row);
-	});
+export async function listSurveys(projectId: string): Promise<ProjectSurvey[]> {
+	const rows = await databasePool()<SurveyRow[]>`
+		select s.survey_id, c.candidate_id, c.name as candidate_name, s.scheduled_for, s.note, s.status, s.created_by
+		from market_entry.site_project_surveys s
+		left join market_entry.site_project_candidates c on c.candidate_id = s.candidate_id and c.project_id = s.project_id
+		where s.project_id = ${projectId}
+		order by s.scheduled_for, s.survey_id
+	`;
+	return rows.map(rowToSurvey);
 }
 
-export function revokeProjectAccess(
-	id: string,
-	browserHash: string,
-	accessId: string,
-) {
-	return databasePool().begin(async (tx) => {
-		await authorizeWrite(tx, id, browserHash, true);
-		const [row] = await tx`
-			update market_entry.investment_project_access set revoked_at = clock_timestamp()
-			where project_id = ${id} and access_id = ${accessId} and role <> 'owner' and revoked_at is null
-			returning access_id
-		`;
-		if (!row) throw new ProjectError(404, "not_found");
-	});
-}
-
-export function joinProject(inviteHash: string, browserHash: string) {
-	return databasePool().begin(async (tx) => {
-		const [target] = await tx<{ id: string }[]>`
-			select project_id as id from market_entry.investment_project_access
-			where invite_hash = ${inviteHash} and revoked_at is null and expires_at > clock_timestamp()
-		`;
-		if (!target) throw new ProjectError(404, "invalid_invite");
-		const id = target.id;
-		await lockProject(tx, id);
-		const [invite] = await tx<{ id: string; role: ProjectAccess["role"] }[]>`
-			select access_id as id, role from market_entry.investment_project_access
-			where invite_hash = ${inviteHash} and revoked_at is null and expires_at > clock_timestamp()
-		`;
-		if (!invite) throw new ProjectError(404, "invalid_invite");
-		const current = await activeMember(tx, id, browserHash);
-		if (current && (current.role !== "viewer" || invite.role === "viewer"))
-			throw new ProjectError(409, "already_member");
-		if (current) {
-			await tx`update market_entry.investment_project_access set revoked_at = clock_timestamp() where access_id = ${current.id}`;
-		}
-		await tx`
-			update market_entry.investment_project_access
-			set invite_hash = null, expires_at = null, browser_hash = ${browserHash}
-			where access_id = ${invite.id}
-		`;
-		return id;
-	});
+export async function updateSurveyStatus(
+	projectId: string,
+	surveyId: string,
+	status: ProjectSurvey["status"],
+): Promise<boolean> {
+	const result = await databasePool()`
+		update market_entry.site_project_surveys set status = ${status}
+		where project_id = ${projectId} and survey_id = ${surveyId}
+	`;
+	return result.count > 0;
 }

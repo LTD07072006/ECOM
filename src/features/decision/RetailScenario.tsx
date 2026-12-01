@@ -1,72 +1,108 @@
 "use client";
 
-import { SaveToProject } from "../projects/SaveToProject";
-
 import { useEffect, useState } from "react";
-import type { MessageKey } from "../../lib/i18n";
-import { formalPlaceName, unitLabel } from "../../lib/i18n/data-labels";
-import { useI18n } from "../../lib/i18n/provider";
-import { markClientJourneyStage } from "../../lib/journey-client";
-import { normalizeSearch, searchTerms } from "../geography/domain";
 import type { Profile } from "../geography/types";
+import {
+	compareProfiles,
+	normalizeSearch,
+	searchTerms,
+} from "../geography/domain";
 import { InquiryForm } from "../inquiries/InquiryForm";
-import { resolveIpaContactsForInquiry } from "../inquiries/ipa-directory";
+import { readShortlist } from "../shortlist/store";
+import {
+	calculateContextualRanking,
+	calculateSensitivityGrid,
+	calculateSectorScore,
+	sectorScenarios,
+	twoWayShare,
+	validateCustomerEvidence,
+	type Evidence,
+	type SectorId,
+} from "./model";
+import {
+	defaultLegalChecklistBySector,
+	type LegalChecklistBySector,
+} from "./legal-readiness";
+import { LegalReadinessChecklist } from "./LegalReadinessChecklist";
+import { CapexOpexSimulator } from "./CapexOpexSimulator";
+import { SiteScreeningWizard } from "./SiteScreeningWizard";
+import { ScenarioSensitivityPanel } from "./ScenarioSensitivityPanel";
+import { parseScenarioParams, type ScenarioParams } from "./scenario-url";
 import type { ScenarioSnapshot } from "../inquiries/validation";
 import {
-	type InfrastructureKind,
+	canonicalInvestmentIncentives,
+	type InvestmentIncentiveItem,
+} from "./investment-incentives";
+import { InvestmentIncentivesPanel } from "./InvestmentIncentivesPanel";
+import {
+	canonicalInvestmentOpportunities,
+	type InvestmentOpportunityItem,
+} from "./investment-opportunities";
+import { InvestmentOpportunitiesPanel } from "./InvestmentOpportunitiesPanel";
+import { VerticalPackPanel } from "./VerticalPackPanel";
+import { buildExecutiveBriefMarkdown } from "./executive-brief";
+import {
+	buildDecisionScenarioExport,
+	decisionScenarioToCsv,
+} from "./scenario-export";
+import type { PublishedSurveyStudy } from "./survey-evidence-repository";
+import { resolveIpaContactsForInquiry } from "../inquiries/ipa-directory";
+import {
 	infrastructureKindOrder,
+	type InfrastructureKind,
 } from "../map/layers";
 import {
 	canonicalInfrastructurePois,
 	computeProximityForProvinces,
 } from "../map/proximity";
-import { readShortlist } from "../shortlist/store";
-import { CapexOpexSimulator } from "./CapexOpexSimulator";
-import { parseDecisionScenarioSnapshot } from "./decision-snapshot";
-import { buildDecisionSnapshotDraft } from "./decision-snapshot-export";
-import { buildExecutiveBriefMarkdown } from "./executive-brief";
-import { InvestmentIncentivesPanel } from "./InvestmentIncentivesPanel";
-import { InvestmentOpportunitiesPanel } from "./InvestmentOpportunitiesPanel";
+import { useI18n } from "../../lib/i18n/provider";
+import type { MessageKey } from "../../lib/i18n";
 import {
-	canonicalInvestmentIncentives,
-	type InvestmentIncentiveItem,
-} from "./investment-incentives";
-import {
-	canonicalInvestmentOpportunities,
-	type InvestmentOpportunityItem,
-} from "./investment-opportunities";
-import { LegalReadinessChecklist } from "./LegalReadinessChecklist";
-import {
-	defaultLegalChecklistBySector,
-	type LegalChecklistBySector,
-} from "./legal-readiness";
-import {
-	calculateContextualRanking,
-	calculateMarketEntryScore,
-	calculateSectorMacroScore,
-	calculateSensitivityGrid,
-	type SectorId,
-	sectorScenarios,
-	twoWayShare,
-	validateDecisionEvidenceAlignment,
-} from "./model";
-import { ScenarioComparison } from "./ScenarioComparison";
-import { ScenarioEvidencePanel } from "./ScenarioEvidencePanel";
-import { ScenarioSensitivityPanel } from "./ScenarioSensitivityPanel";
-import { SiteScreeningWizard } from "./SiteScreeningWizard";
-import {
-	type EvidenceDraft,
-	emptyEvidenceDraft,
-	scenarioSurveyEvidence,
-} from "./scenario-evidence";
-import {
-	buildDecisionScenarioExport,
-	decisionScenarioToCsv,
-} from "./scenario-export";
-import { parseScenarioParams, type ScenarioParams } from "./scenario-url";
-import type { PublishedSurveyStudy } from "./survey-evidence-repository";
+	formalPlaceName,
+	qualityLabel,
+	unitLabel,
+} from "../../lib/i18n/data-labels";
 
 const SCENARIO_STORAGE_KEY = "ecom:decision-scenario:v1";
+
+type EvidenceDraft = {
+	segment: string;
+	sampleSize: string;
+	method: string;
+	period: string;
+	questionId: string;
+	source: string;
+	sourceUrl: string;
+	coversSelected: boolean;
+};
+
+const emptyEvidenceDraft: EvidenceDraft = {
+	segment: "",
+	sampleSize: "",
+	method: "",
+	period: "",
+	questionId: "",
+	source: "",
+	sourceUrl: "",
+	coversSelected: false,
+};
+
+function toEvidence(draft: EvidenceDraft, selectedIds: string[]): Evidence {
+	const sample = Number.parseInt(draft.sampleSize.trim(), 10);
+	const candidate: Evidence = {
+		status: "available",
+		segment: draft.segment.trim() || undefined,
+		sampleSize: Number.isFinite(sample) ? sample : undefined,
+		method: draft.method.trim() || undefined,
+		period: draft.period.trim() || undefined,
+		questionId: draft.questionId.trim() || undefined,
+		source: draft.source.trim() || undefined,
+		sourceUrl: draft.sourceUrl.trim() || undefined,
+		geographyIds: draft.coversSelected ? selectedIds : [],
+	};
+	const checked = validateCustomerEvidence(candidate, selectedIds);
+	return checked.ok ? candidate : { ...candidate, status: "unavailable" };
+}
 
 function downloadScenarioFile(content: string, filename: string, mime: string) {
 	const blob = new Blob([content], { type: mime });
@@ -93,7 +129,7 @@ export function RetailScenario({
 	investmentIncentives?: readonly InvestmentIncentiveItem[];
 	investmentOpportunities?: readonly InvestmentOpportunityItem[];
 }) {
-	const { t, locale, formatNumber } = useI18n();
+	const { t, tc, locale, uiLocale, formatNumber } = useI18n();
 	const [sector, setSector] = useState<"" | SectorId>("");
 	const [targetSegment, setTargetSegment] = useState("");
 	const [hypotheses, setHypotheses] = useState("");
@@ -117,11 +153,6 @@ export function RetailScenario({
 	const [hydrated, setHydrated] = useState(false);
 	const [shared, setShared] = useState<ScenarioParams>({});
 	const [attachment, setAttachment] = useState<ScenarioSnapshot>();
-	const [storedScenario, setStoredScenario] =
-		useState<ReturnType<typeof parseDecisionScenarioSnapshot>>();
-	const [snapshotSaving, setSnapshotSaving] = useState(false);
-	const [activeSnapshot, setActiveSnapshot] =
-		useState<ReturnType<typeof parseDecisionScenarioSnapshot>>();
 
 	useEffect(() => {
 		const validIds = new Set(provinces.map((profile) => profile.id));
@@ -180,21 +211,6 @@ export function RetailScenario({
 		const params = new URLSearchParams(window.location.search);
 		const scenario = parseScenarioParams(params);
 		setShared(scenario);
-		if (scenario.snapshotId) {
-			fetch(
-				`/api/decision/snapshots?snapshotId=${encodeURIComponent(scenario.snapshotId)}`,
-			)
-				.then((response) => (response.ok ? response.json() : null))
-				.then((body: { snapshot?: unknown } | null) => {
-					if (body?.snapshot) {
-						const parsed = parseDecisionScenarioSnapshot(
-							JSON.stringify(body.snapshot),
-						);
-						if (parsed) setStoredScenario(parsed);
-					}
-				})
-				.catch(() => undefined);
-		}
 		if (scenario.sector) {
 			const preset = sectorScenarios[scenario.sector];
 			setSector(scenario.sector);
@@ -226,25 +242,12 @@ export function RetailScenario({
 	}, [provinces]);
 
 	useEffect(() => {
-		if (!storedScenario) return;
-		setActiveSnapshot(storedScenario);
-		setSector(storedScenario.sector);
-		setTargetSegment(String(storedScenario.filters.targetSegment ?? ""));
-		setWeights(
-			sectorScenarios[storedScenario.sector].criteria.map((criterion) =>
-				String(storedScenario.weights[criterion.code] ?? ""),
-			),
-		);
-		setShowResult(true);
-	}, [storedScenario]);
-
-	useEffect(() => {
 		if (!hydrated) return;
 		try {
 			window.localStorage.setItem(
 				SCENARIO_STORAGE_KEY,
 				JSON.stringify({
-					sector: sector || undefined,
+					sector,
 					targetSegment,
 					hypotheses,
 					minimums,
@@ -380,140 +383,82 @@ export function RetailScenario({
 		chosen.every((item) => attachment.provinceCodes.includes(item.code))
 			? attachment
 			: undefined;
+	const comparison = chosen.length >= 2 ? compareProfiles(chosen) : null;
+	const benchmarkIndex = chosen.findIndex(
+		(profile) => profile.id === benchmarkId,
+	);
 	const excluded = provinces.filter((profile) => !candidates.includes(profile));
 	const numericWeights = weights.map((weight) =>
 		weight.trim() === "" ? Number.NaN : Number(weight),
 	);
 	const chosenIds = chosen.map((profile) => profile.id);
-	const { evidence, draftEvidence, matchingStudies, demandAssessment } =
-		scenarioSurveyEvidence(
-			surveyStudies,
-			evidenceDraft,
-			chosenIds,
-			sector || undefined,
-			targetSegment,
-		);
-	const demandReference = demandAssessment.reference;
-	const result = calculateSectorMacroScore(
+	const matchingStudies = sector
+		? surveyStudies.filter(
+				(study) =>
+					study.sector === sector &&
+					(chosenIds.length === 0 ||
+						chosenIds.every((id) => study.coveredGeoIds.includes(id))),
+			)
+		: [];
+	const publishedEvidence: Evidence | null =
+		matchingStudies.length > 0 && chosenIds.length > 0
+			? {
+					status: "available",
+					segment: matchingStudies[0].segment,
+					geographyIds: matchingStudies[0].coveredGeoIds,
+					sampleSize: matchingStudies[0].sampleSize,
+					method: matchingStudies[0].method,
+					period: `${matchingStudies[0].periodLabel} (${matchingStudies[0].periodStart} → ${matchingStudies[0].periodEnd})`,
+					periodStart: matchingStudies[0].periodStart,
+					periodEnd: matchingStudies[0].periodEnd,
+					questionId: matchingStudies[0].questions[0]?.questionCode,
+					source: matchingStudies[0].sourceName,
+					sourceUrl: matchingStudies[0].sourceUrl ?? undefined,
+					isDemo: matchingStudies[0].isDemo,
+				}
+			: null;
+	const draftEvidence = toEvidence(evidenceDraft, chosenIds);
+	const evidence =
+		draftEvidence.status === "available"
+			? draftEvidence
+			: (publishedEvidence ?? draftEvidence);
+	const evidenceValidation = validateCustomerEvidence(
+		{ ...draftEvidence, status: "available" },
+		chosenIds,
+	);
+	const result = calculateSectorScore(
 		activeCriteria,
 		chosen,
 		numericWeights,
+		evidence,
 	);
-	const macroPeriods = chosen.flatMap((profile) =>
-		profile.observations
-			.filter((observation) =>
-				activeCriteria.some(
-					(criterion) => criterion.code === observation.indicator,
-				),
-			)
-			.map((observation) => observation.period),
-	);
-	const approvedMacroPeriod = macroPeriods[0];
-	const macroAlignment = validateDecisionEvidenceAlignment({
-		selectedGeoIds: chosenIds,
-		demand:
-			demandAssessment.status === "ready" &&
-			demandAssessment.reference.status === "ready"
-				? {
-						status: "ready",
-						studyId: demandAssessment.reference.studyId,
-						questionId: demandAssessment.reference.questionId,
-						segment: demandAssessment.reference.segment,
-						method: demandAssessment.reference.method,
-						periodStart: demandAssessment.reference.periodStart,
-						periodEnd: demandAssessment.reference.periodEnd,
-						coveredGeoIds: demandAssessment.reference.referenceGeoIds,
-					}
-				: {
-						status: "insufficient_evidence",
-						studyId: "",
-						questionId: "",
-						segment: targetSegment,
-						method: "",
-						periodStart: "",
-						periodEnd: "",
-						coveredGeoIds: [],
-					},
-		macro: {
-			period: approvedMacroPeriod ?? "",
-			approvedPeriod:
-				demandAssessment.status === "ready" &&
-				demandAssessment.reference.status === "ready"
-					? demandAssessment.reference.periodStart.slice(0, 4)
-					: undefined,
-			allScoreEligible: result.ok,
-		},
-	});
-	const calculatedMarketEntryResult = calculateMarketEntryScore(
-		result,
-		demandAssessment,
-		{
-			macroWeight: 70,
-			demandWeight: 30,
-			allowMacroScreening: true,
-		},
-	);
-	const marketEntryResult =
-		macroAlignment.status === "ready"
-			? calculatedMarketEntryResult
-			: {
-					status: "insufficient_evidence" as const,
-					results: [],
-					refusalReasons: macroAlignment.reasons,
-				};
-	const officialResult =
-		marketEntryResult.status === "official"
-			? { ok: true as const, results: marketEntryResult.results }
-			: {
-					ok: false as const,
-					reasons: [
-						...(result.ok ? [] : result.reasons),
-						...(demandAssessment.status === "insufficient_evidence"
-							? [{ code: "retail.reasonEvidence" as const }]
-							: []),
-					],
-				};
-	const displayReasons = officialResult.ok ? [] : officialResult.reasons;
 	const whatIfResult = showWhatIf
 		? calculateContextualRanking(activeCriteria, chosen, numericWeights)
 		: null;
-	const exploratorySensitivity =
-		marketEntryResult.status === "insufficient_evidence" &&
-		whatIfResult?.ok === true;
-	const sensitivityItems =
-		exploratorySensitivity && whatIfResult.ok
-			? whatIfResult.results.map((item) => ({ ...item, demandScore: null }))
-			: marketEntryResult.results;
-	const hasDemand = marketEntryResult.status === "official";
-	const sensitivityCriteria = [
-		...activeCriteria.map((criterion) => ({
-			code: criterion.code,
-			label: t(criterion.labelKey),
-		})),
-		...(hasDemand
-			? [{ code: "unmet_needs_rate", label: t("decision.demandCriterion") }]
-			: []),
-	];
-	const sensitivityResult = calculateSensitivityGrid(
-		sensitivityItems.map((item) => ({
+	const sensitivityCriteria = activeCriteria.map((criterion) => ({
+		code: criterion.code,
+		label: t(criterion.labelKey),
+	}));
+	const sensitivityScores = whatIfResult?.ok
+		? whatIfResult.results
+		: result.ok
+			? result.results
+			: [];
+	const sensitivityGrid = calculateSensitivityGrid(
+		sensitivityScores.map((item) => ({
 			id: item.id,
 			name: item.name,
-			parts: [
-				...item.parts.map((part, index) => ({
-					code: activeCriteria[index].code,
-					score: part.normalized,
-				})),
-				...(item.demandScore !== null
-					? [{ code: "unmet_needs_rate", score: item.demandScore }]
-					: []),
-			],
+			parts: activeCriteria.map((criterion, index) => ({
+				code: criterion.code,
+				score: item.parts[index]?.normalized ?? Number.NaN,
+			})),
 		})),
-		sensitivityCriteria.map((criterion) => criterion.code),
+		activeCriteria.map((criterion) => criterion.code),
 		5,
-		hasDemand
-			? [...numericWeights.map((weight) => weight * 0.7), 30]
-			: numericWeights,
+		numericWeights,
 	);
+	const exploratorySensitivity = whatIfResult?.ok === true && !result.ok;
+
 	function toggle(id: string) {
 		if (showResult || showWhatIf) setSetChangedNotice(true);
 		setSelected((current) =>
@@ -550,11 +495,8 @@ export function RetailScenario({
 			targetSegment,
 			hypotheses,
 			evidence,
-			officialResult,
+			officialResult: result,
 			whatIfResult,
-			marketEntryResult,
-			demandAssessment,
-			sensitivityResult,
 		});
 		const stamp = payload.exportedAt.slice(0, 10);
 		if (format === "json") {
@@ -575,71 +517,11 @@ export function RetailScenario({
 		);
 	}
 
-	function buildCurrentSnapshotDraft() {
-		if (!sector) return null;
-		const allGeographyVersions = chosen.map(
-			(profile) => profile.geographyVersion,
-		);
-		const allDatasetVersions = chosen.flatMap((profile) =>
-			profile.observations
-				.filter((observation) =>
-					activeCriteria.some(
-						(criterion) => criterion.code === observation.indicator,
-					),
-				)
-				.map((observation) => observation.datasetVersion),
-		);
-		const surveyRelease =
-			demandAssessment.reference.status === "ready"
-				? demandAssessment.reference.studyId
-				: (evidence.source ?? "survey-unavailable");
-		return buildDecisionSnapshotDraft({
-			snapshotId: crypto.randomUUID(),
-			createdAt: new Date(),
-			sector,
-			provinceCodes: chosen.map((profile) => profile.code),
-			geographyVersions: allGeographyVersions,
-			datasetVersions: allDatasetVersions,
-			surveyRelease,
-			targetSegment,
-			weights: numericWeights,
-			resultStatus: marketEntryResult.status,
-			scores: marketEntryResult.results,
-		});
-	}
-
-	async function ensureSnapshot() {
-		if (activeSnapshot) return activeSnapshot;
-		const draft = buildCurrentSnapshotDraft();
-		if (!draft) return null;
-		setSnapshotSaving(true);
-		try {
-			const response = await fetch("/api/decision/snapshots", {
-				method: "POST",
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({ snapshot: draft, createdBy: "browser" }),
-			});
-			if (!response.ok) return null;
-			const body = (await response.json()) as { snapshot?: unknown };
-			const snapshot = body.snapshot
-				? parseDecisionScenarioSnapshot(JSON.stringify(body.snapshot))
-				: null;
-			if (snapshot) setActiveSnapshot(snapshot);
-			return snapshot;
-		} finally {
-			setSnapshotSaving(false);
-		}
-	}
-
-	async function exportExecutiveBrief() {
+	function exportExecutiveBrief() {
 		if (!activeScenario || !sector || chosen.length === 0) return;
-		const snapshot = await ensureSnapshot();
-		if (!snapshot) {
-			setScenarioExportStatus("The saved scenario could not be created.");
-			return;
-		}
 		const md = buildExecutiveBriefMarkdown({
 			locale,
+			uiLocale,
 			sector,
 			sectorLabel: t(activeScenario.labelKey),
 			targetSegment,
@@ -648,18 +530,11 @@ export function RetailScenario({
 			weights: numericWeights,
 			profiles: chosen,
 			evidence,
-			officialResult,
+			officialResult: result,
 			whatIfResult,
 			incentives: investmentIncentives,
 			opportunities: investmentOpportunities,
 			legalChecklist: legalChecklistBySector[sector] ?? [],
-			snapshot: {
-				snapshotId: snapshot.snapshotId,
-				formulaVersion: snapshot.formulaVersion,
-				datasetRelease: snapshot.datasetRelease,
-				geographyRelease: snapshot.geographyRelease,
-				surveyRelease: snapshot.surveyRelease,
-			},
 		});
 		const stamp = new Date().toISOString().slice(0, 10);
 		downloadScenarioFile(
@@ -668,21 +543,6 @@ export function RetailScenario({
 			"text/markdown;charset=utf-8",
 		);
 		setScenarioExportStatus(t("brief.exported"));
-		markClientJourneyStage("report");
-	}
-
-	async function printExecutiveBrief() {
-		if (!activeScenario || !sector || chosen.length === 0) return;
-		const snapshot = await ensureSnapshot();
-		if (!snapshot) {
-			setScenarioExportStatus("The saved scenario could not be created.");
-			return;
-		}
-		await new Promise<void>((resolve) =>
-			requestAnimationFrame(() => resolve()),
-		);
-		window.print();
-		markClientJourneyStage("report");
 	}
 
 	const eligibleShortlistCount = shortlistIds.filter((id) =>
@@ -729,6 +589,11 @@ export function RetailScenario({
 							<option value="manufacturing">{t("retail.manufacturing")}</option>
 							<option value="logistics">{t("retail.logistics")}</option>
 							<option value="enterprise">{t("retail.enterprise")}</option>
+							<option value="data_center">{t("retail.dataCenter")}</option>
+							<option value="semiconductor">{t("retail.semiconductor")}</option>
+							<option value="agritech_coldchain">
+								{t("retail.agritechColdchain")}
+							</option>
 						</select>
 					</label>
 					<label className="form-field">
@@ -784,17 +649,8 @@ export function RetailScenario({
 						)}
 					</div>
 				)}
-				{activeScenario && (
-					<ScenarioSensitivityPanel
-						grid={sensitivityResult}
-						criteria={sensitivityCriteria}
-						exploratory={exploratorySensitivity}
-						provinceNames={Object.fromEntries(
-							chosen.map((profile) => [profile.id, profile.displayName]),
-						)}
-					/>
-				)}
 			</section>
+			{sector && <VerticalPackPanel sector={sector} />}
 			{activeScenario && (
 				<>
 					<section aria-labelledby="filters-title">
@@ -854,9 +710,7 @@ export function RetailScenario({
 									{t("proximity.radiusKm")}
 									<input
 										type="number"
-										min={String(
-											activeScenario?.evidencePolicy.minimumSampleSize ?? 2,
-										)}
+										min="1"
 										max="1500"
 										value={proximityKm}
 										onChange={(event) => {
@@ -878,25 +732,6 @@ export function RetailScenario({
 									kind: t(`infra.${proximityKind}` as MessageKey),
 								})}
 							</p>
-						)}
-						{activeSnapshot && (
-							<section aria-label="Stored historical result">
-								<p className="muted">
-									Snapshot {activeSnapshot.snapshotId} · dataset{" "}
-									{activeSnapshot.datasetRelease} · geography{" "}
-									{activeSnapshot.geographyRelease} · survey{" "}
-									{activeSnapshot.surveyRelease} · formula{" "}
-									{activeSnapshot.formulaVersion}
-								</p>
-								<strong>Stored result: {activeSnapshot.result.status}</strong>
-								<ul>
-									{activeSnapshot.result.scores.map((score) => (
-										<li key={score.id} className="tabular-nums">
-											{score.id}: {formatNumber(score.score)}
-										</li>
-									))}
-								</ul>
-							</section>
 						)}
 						<p className="muted">{t("retail.missingExcluded")}</p>
 						{invalid ? (
@@ -993,27 +828,405 @@ export function RetailScenario({
 						)}
 					</section>
 					{chosen.length > 0 && (
-						<ScenarioComparison
-							provinces={chosen}
-							criteria={activeCriteria}
-							benchmarkId={benchmarkId}
-							onBenchmarkChange={setBenchmarkId}
-						/>
+						<section aria-labelledby="compare-title">
+							<h2 id="compare-title">{t("retail.compareTitle")}</h2>
+							{chosen.length >= 2 && (
+								<label className="form-field">
+									{t("retail.baseline")}
+									<select
+										className="control-select"
+										value={benchmarkIndex >= 0 ? benchmarkId : ""}
+										onChange={(event) => setBenchmarkId(event.target.value)}
+									>
+										<option value="">{t("retail.baselinePlaceholder")}</option>
+										{chosen.map((profile) => (
+											<option key={profile.id} value={profile.id}>
+												{formalPlaceName(locale, profile)}
+											</option>
+										))}
+									</select>
+								</label>
+							)}
+							<p className="muted">{t("retail.differencesNote")}</p>
+							<div className="data-table-wrap">
+								<table className="data-table">
+									<thead>
+										<tr>
+											<th scope="col">{t("retail.indicatorCol")}</th>
+											{chosen.map((profile) => (
+												<th scope="col" className="num" key={profile.id}>
+													{formalPlaceName(locale, profile)}
+												</th>
+											))}
+										</tr>
+									</thead>
+									<tbody>
+										{activeCriteria.map((criterion) => (
+											<tr key={criterion.code}>
+												<th scope="row">
+													{t(criterion.labelKey)}
+													{comparison?.rows.find(
+														(row) => row.indicator === criterion.code,
+													)?.reason && (
+														<small className="decision-mismatch">
+															{tc(
+																comparison.rows.find(
+																	(row) => row.indicator === criterion.code,
+																)?.reasonCode,
+																comparison.rows.find(
+																	(row) => row.indicator === criterion.code,
+																)?.reason,
+															)}
+														</small>
+													)}
+												</th>
+												{chosen.map((profile, profileIndex) => {
+													const item = profile.observations.find(
+														(observation) =>
+															observation.indicator === criterion.code,
+													);
+													const matches =
+														comparison?.rows.find(
+															(row) => row.indicator === criterion.code,
+														)?.metadataMatches ?? true;
+													const baseline =
+														benchmarkIndex >= 0
+															? comparison?.rows.find(
+																	(row) => row.indicator === criterion.code,
+																)?.values[benchmarkIndex]
+															: null;
+													const value = comparison?.rows.find(
+														(row) => row.indicator === criterion.code,
+													)?.values[profileIndex];
+													return (
+														<td className="num" key={profile.id}>
+															{!matches ? (
+																<span>{t("retail.notComparable")}</span>
+															) : !item ||
+																item.value === null ||
+																item.quality === "unavailable" ? (
+																<span>
+																	{t("common.unavailable")}
+																	{item?.missingReason
+																		? ` · ${item.missingReason}`
+																		: ""}
+																</span>
+															) : (
+																<>
+																	<strong>
+																		{formatNumber(item.value)}{" "}
+																		{unitLabel(locale, item.unit)}
+																	</strong>
+																	<br />
+																	<span className="muted">
+																		{item.period} ·{" "}
+																		{qualityLabel(locale, item.quality)}
+																	</span>
+																	<br />
+																	{item.source.url ? (
+																		<a href={item.source.url}>
+																			{item.source.publisher}
+																		</a>
+																	) : (
+																		item.source.publisher
+																	)}
+																	<br />
+																	<span className="muted">
+																		{item.datasetVersion} ·{" "}
+																		{item.source.license}
+																	</span>
+																	{benchmarkIndex >= 0 &&
+																		profileIndex !== benchmarkIndex &&
+																		baseline != null &&
+																		value != null && (
+																			<>
+																				<br />
+																				<small>
+																					{t("retail.difference", {
+																						name: chosen[benchmarkIndex]
+																							.displayName,
+																						delta: formatNumber(
+																							value - baseline,
+																						),
+																						unit: unitLabel(locale, item.unit),
+																					})}
+																					{baseline !== 0
+																						? t("retail.percentage", {
+																								percent: formatNumber(
+																									((value - baseline) /
+																										baseline) *
+																										100,
+																								),
+																							})
+																						: t("retail.percentageUnavailable")}
+																				</small>
+																			</>
+																		)}
+																</>
+															)}
+														</td>
+													);
+												})}
+											</tr>
+										))}
+									</tbody>
+								</table>
+							</div>
+						</section>
 					)}
-					<ScenarioEvidencePanel
-						evidence={evidence}
-						draft={evidenceDraft}
-						draftEvidence={draftEvidence}
-						matchingStudies={matchingStudies}
-						selectedIds={chosenIds}
-						sector={sector || undefined}
-						targetSegment={targetSegment}
-						minimumSampleSize={activeScenario.evidencePolicy.minimumSampleSize}
-						onChange={(draft) => {
-							setEvidenceDraft(draft);
-							setShowResult(false);
-						}}
-					/>
+					<section aria-labelledby="evidence-title">
+						<h2 id="evidence-title">{t("retail.evidenceTitle")}</h2>
+						<p>
+							{t("retail.evidenceContext")}{" "}
+							<a href="https://www.nso.gov.vn/tin-tuc-thong-ke/2026/07/thong-cao-bao-chi-ket-qua-khao-sat-muc-song-dan-cu-2025/">
+								{t("retail.evidenceSource")}
+							</a>
+						</p>
+						<p className="banner banner--info" role="status">
+							{evidence.status === "available"
+								? t("decision.evidenceMetaSummary", {
+										segment: evidence.segment ?? "",
+										sample: formatNumber(evidence.sampleSize ?? 0),
+										method: evidence.method ?? "",
+										period: evidence.period ?? "",
+										source: evidence.source ?? "",
+									})
+								: t("retail.evidenceNone")}
+						</p>
+						{matchingStudies.length > 0 && (
+							<div className="published-studies">
+								<h3>{t("decision.publishedStudiesTitle")}</h3>
+								<ul>
+									{matchingStudies.map((study) => (
+										<li key={study.studyId}>
+											<strong>
+												{locale === "vi" ? study.title.vi : study.title.en}
+											</strong>{" "}
+											{study.isDemo && (
+												<span className="status-badge status-badge--warning">
+													{t("decision.demoBadge")}
+												</span>
+											)}
+											<p className="muted">
+												{t("decision.evidenceMetaSummary", {
+													segment: study.segment,
+													sample: formatNumber(study.sampleSize),
+													method: study.method,
+													period: `${study.periodLabel} (${study.periodStart} → ${study.periodEnd})`,
+													source: study.sourceName,
+												})}
+												{study.questions.length > 0
+													? ` · ${study.questions.map((q) => q.questionCode).join(", ")}`
+													: ""}
+											</p>
+										</li>
+									))}
+								</ul>
+							</div>
+						)}
+						<p className="muted">{t("retail.evidenceRequirement")}</p>
+						<details>
+							<summary>{t("retail.evidenceProvide")}</summary>
+							<div className="form-stack">
+								<div className="decision-filters">
+									<label className="form-field">
+										{t("retail.evidenceSegment")}
+										<input
+											className="control-input"
+											value={evidenceDraft.segment}
+											maxLength={160}
+											onChange={(event) => {
+												setEvidenceDraft((prev) => ({
+													...prev,
+													segment: event.target.value,
+												}));
+												setShowResult(false);
+											}}
+										/>
+									</label>
+									<label className="form-field">
+										{t("retail.evidenceSample")}
+										<input
+											className="control-input"
+											type="number"
+											min="1"
+											value={evidenceDraft.sampleSize}
+											onChange={(event) => {
+												setEvidenceDraft((prev) => ({
+													...prev,
+													sampleSize: event.target.value,
+												}));
+												setShowResult(false);
+											}}
+										/>
+									</label>
+									<label className="form-field">
+										{t("retail.evidenceMethod")}
+										<input
+											className="control-input"
+											value={evidenceDraft.method}
+											maxLength={200}
+											onChange={(event) => {
+												setEvidenceDraft((prev) => ({
+													...prev,
+													method: event.target.value,
+												}));
+												setShowResult(false);
+											}}
+										/>
+									</label>
+									<label className="form-field">
+										{t("retail.evidencePeriod")}
+										<input
+											className="control-input"
+											value={evidenceDraft.period}
+											maxLength={80}
+											onChange={(event) => {
+												setEvidenceDraft((prev) => ({
+													...prev,
+													period: event.target.value,
+												}));
+												setShowResult(false);
+											}}
+										/>
+									</label>
+									<label className="form-field">
+										{t("decision.questionId")}
+										<input
+											className="control-input"
+											value={evidenceDraft.questionId}
+											maxLength={60}
+											onChange={(event) => {
+												setEvidenceDraft((prev) => ({
+													...prev,
+													questionId: event.target.value,
+												}));
+												setShowResult(false);
+											}}
+										/>
+									</label>
+									<label className="form-field">
+										{t("retail.evidenceSourceInput")}
+										<input
+											className="control-input"
+											value={evidenceDraft.source}
+											maxLength={240}
+											onChange={(event) => {
+												setEvidenceDraft((prev) => ({
+													...prev,
+													source: event.target.value,
+												}));
+												setShowResult(false);
+											}}
+										/>
+									</label>
+									<label className="form-field">
+										{t("retail.evidenceSourceUrl")}
+										<input
+											className="control-input"
+											type="url"
+											value={evidenceDraft.sourceUrl}
+											maxLength={300}
+											placeholder="https://..."
+											onChange={(event) => {
+												setEvidenceDraft((prev) => ({
+													...prev,
+													sourceUrl: event.target.value,
+												}));
+												setShowResult(false);
+											}}
+										/>
+									</label>
+								</div>
+								{!evidenceValidation.checks.sourceUrlValid && (
+									<p className="field-error" role="alert">
+										{t("retail.evidenceUrlInvalid")}
+									</p>
+								)}
+								<label className="checkbox-field">
+									<input
+										type="checkbox"
+										checked={evidenceDraft.coversSelected}
+										onChange={(event) => {
+											setEvidenceDraft((prev) => ({
+												...prev,
+												coversSelected: event.target.checked,
+											}));
+											setShowResult(false);
+										}}
+									/>
+									<span>{t("retail.evidenceCoversSelected")}</span>
+								</label>
+								<p className="muted">
+									<strong>{t("retail.evidenceChecklist")}:</strong>
+								</p>
+								<ul className="evidence-checklist">
+									<li data-ready={evidenceValidation.checks.segment}>
+										{t("retail.evidenceSegment")}:{" "}
+										{t(
+											evidenceValidation.checks.segment
+												? "retail.checkReady"
+												: "retail.checkMissing",
+										)}
+									</li>
+									<li data-ready={evidenceValidation.checks.sampleSize}>
+										{t("retail.evidenceSample")}:{" "}
+										{t(
+											evidenceValidation.checks.sampleSize
+												? "retail.checkReady"
+												: "retail.checkMissing",
+										)}
+									</li>
+									<li data-ready={evidenceValidation.checks.method}>
+										{t("retail.evidenceMethod")}:{" "}
+										{t(
+											evidenceValidation.checks.method
+												? "retail.checkReady"
+												: "retail.checkMissing",
+										)}
+									</li>
+									<li data-ready={evidenceValidation.checks.period}>
+										{t("retail.evidencePeriod")}:{" "}
+										{t(
+											evidenceValidation.checks.period
+												? "retail.checkReady"
+												: "retail.checkMissing",
+										)}
+									</li>
+									<li data-ready={evidenceValidation.checks.source}>
+										{t("retail.evidenceSourceInput")}:{" "}
+										{t(
+											evidenceValidation.checks.source
+												? "retail.checkReady"
+												: "retail.checkMissing",
+										)}
+									</li>
+									<li data-ready={evidenceValidation.checks.coverage}>
+										{t("retail.evidenceCoversSelected")}:{" "}
+										{t(
+											evidenceValidation.checks.coverage
+												? "retail.checkReady"
+												: "retail.checkMissing",
+										)}
+									</li>
+								</ul>
+								{evidence.status === "available" && (
+									<div>
+										<button
+											type="button"
+											className="btn btn-quiet btn-sm"
+											onClick={() => {
+												setEvidenceDraft(emptyEvidenceDraft);
+												setShowResult(false);
+											}}
+										>
+											{t("retail.evidenceClear")}
+										</button>
+									</div>
+								)}
+							</div>
+						</details>
+					</section>
 					<section aria-labelledby="score-title">
 						<h2 id="score-title">{t("retail.scoreTitle")}</h2>
 						<p className="muted">{t("retail.scoreNote")}</p>
@@ -1040,11 +1253,19 @@ export function RetailScenario({
 								</label>
 							))}
 						</div>
-						{marketEntryResult.status === "insufficient_evidence" && (
+						<ScenarioSensitivityPanel
+							grid={sensitivityGrid}
+							criteria={sensitivityCriteria}
+							provinceNames={Object.fromEntries(
+								chosen.map((profile) => [profile.id, profile.displayName]),
+							)}
+							exploratory={exploratorySensitivity}
+						/>
+						{!result.ok && (
 							<div role="status" className="decision-result">
 								<strong>{t("retail.assessUnavailable")}</strong>
 								<ul>
-									{displayReasons.map((reason, index) => (
+									{result.reasons.map((reason, index) => (
 										<li key={`${reason.code}-${index}`}>
 											{t(
 												reason.code,
@@ -1061,17 +1282,13 @@ export function RetailScenario({
 							<button
 								type="button"
 								className="btn btn-primary"
-								disabled={marketEntryResult.status === "insufficient_evidence"}
+								disabled={!result.ok}
 								onClick={() => {
 									setShowResult(true);
 									setSetChangedNotice(false);
 								}}
 							>
-								{t(
-									marketEntryResult.status === "macro_screening"
-										? "decision.runMacroScreening"
-										: "retail.assess",
-								)}
+								{t("retail.assess")}
 							</button>
 							<button
 								type="button"
@@ -1102,7 +1319,6 @@ export function RetailScenario({
 									<button
 										type="button"
 										className="text-button"
-										disabled={snapshotSaving}
 										onClick={exportExecutiveBrief}
 									>
 										{t("brief.exportMarkdown")}
@@ -1110,25 +1326,13 @@ export function RetailScenario({
 									<button
 										type="button"
 										className="text-button"
-										disabled={snapshotSaving}
-										onClick={() => void printExecutiveBrief()}
+										onClick={() => window.print()}
 									>
 										{t("brief.printA4")}
 									</button>
 								</>
 							)}
 						</div>
-						{(activeSnapshot || chosen.length >= 2) && (
-							<SaveToProject
-								label="projects.saveSnapshot"
-								makeChange={async () => {
-									const snapshot = await ensureSnapshot();
-									return snapshot
-										? { kind: "snapshot", snapshotId: snapshot.snapshotId }
-										: null;
-								}}
-							/>
-						)}
 						{scenarioExportStatus && (
 							<p role="status" className="muted">
 								{scenarioExportStatus}
@@ -1139,113 +1343,37 @@ export function RetailScenario({
 								{t("decision.sensitivityWarning")}
 							</p>
 						)}
-						{showResult &&
-							marketEntryResult.status !== "insufficient_evidence" && (
-								<div role="status" className="decision-result">
-									{activeSnapshot && (
-										<p className="muted">
-											Historical snapshot · dataset{" "}
-											{activeSnapshot.datasetRelease} · geography{" "}
-											{activeSnapshot.geographyRelease} · survey{" "}
-											{activeSnapshot.surveyRelease} · formula{" "}
-											{activeSnapshot.formulaVersion}
-										</p>
-									)}
-									<p className="muted">
-										{marketEntryResult.status === "official"
-											? t("decision.officialMarketEntry")
-											: t("decision.macroScreeningOnly")}
-									</p>
-									<p>{t("retail.scoreRelative")}</p>
-									<p className="whatif-warning">
-										{t("decision.sensitivityWarning")}
-									</p>
-									{marketEntryResult.results.map((item) => (
-										<article key={item.id}>
-											<h3>
-												{t("retail.scoreHeading", {
-													name: item.name,
-													score: formatNumber(item.score),
-												})}
-											</h3>
-											{item.demandScore === null && (
-												<p className="muted">
-													Customer demand component unavailable; this is macro
-													screening only.
-												</p>
-											)}
-											<ul>
-												{item.parts.map((part) => (
-													<li key={part.label} className="tabular-nums">
-														{t("retail.partLine", {
-															label: t(part.labelKey),
-															value: formatNumber(part.value),
-															normalized: formatNumber(part.normalized),
-															weight: formatNumber(part.weight),
-															contribution: formatNumber(part.contribution),
-														})}
-														<details>
-															<summary>Inspect macro evidence</summary>
-															<p className="muted">
-																Period:{" "}
-																{part.provenance.period ?? "unavailable"} —
-																quality: {part.provenance.quality} — source:{" "}
-																{part.provenance.source ?? "unavailable"}
-															</p>
-															{part.provenance.sourceUrl && (
-																<a
-																	href={part.provenance.sourceUrl}
-																	target="_blank"
-																	rel="noreferrer"
-																>
-																	Open official source
-																</a>
-															)}
-														</details>
-													</li>
-												))}
-											</ul>
-											{item.demandScore !== null && (
-												<>
-													<p className="tabular-nums">
-														Demand score D(g): {formatNumber(item.demandScore)}{" "}
-														/ 100 · fixed reference cohort (
-														{formatNumber(demandReference.minimum ?? 0)}–
-														{formatNumber(demandReference.maximum ?? 0)})
-													</p>
-													<details>
-														<summary>Inspect demand evidence</summary>
-														<ul>
-															{demandAssessment.parts.map((part) => (
-																<li key={part.geoId} className="muted">
-																	{part.geoId}: {formatNumber(part.rawValue)} →{" "}
-																	{formatNumber(part.normalizedValue)}; weight{" "}
-																	{formatNumber(part.weight)}%; contribution{" "}
-																	{formatNumber(part.contribution)}; period{" "}
-																	{part.provenance.periodStart}–
-																	{part.provenance.periodEnd}; quality{" "}
-																	{part.provenance.evidenceStatus}; source{" "}
-																	{part.provenance.source}
-																	{part.provenance.sourceUrl && (
-																		<a
-																			href={part.provenance.sourceUrl}
-																			target="_blank"
-																			rel="noreferrer"
-																		>
-																			{" "}
-																			source
-																		</a>
-																	)}
-																</li>
-															))}
-														</ul>
-													</details>
-												</>
-											)}
-										</article>
-									))}
-								</div>
-							)}
+						{showResult && result.ok && (
+							<div role="status" className="decision-result">
+								<p>{t("retail.scoreRelative")}</p>
+								<p className="whatif-warning">
+									{t("decision.sensitivityWarning")}
+								</p>
+								{result.results.map((item) => (
+									<article key={item.id}>
+										<h3>
+											{t("retail.scoreHeading", {
+												name: item.name,
+												score: formatNumber(item.score),
+											})}
+										</h3>
+										<ul>
+											{item.parts.map((part) => (
+												<li key={part.label} className="tabular-nums">
+													{t("retail.partLine", {
+														label: t(part.labelKey),
+														value: formatNumber(part.value),
+														normalized: formatNumber(part.normalized),
+														weight: formatNumber(part.weight),
+														contribution: formatNumber(part.contribution),
+													})}
+												</li>
+											))}
+										</ul>
+									</article>
+								))}
+							</div>
+						)}
 						{whatIfResult && (
 							<div
 								role="region"

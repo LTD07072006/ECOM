@@ -176,6 +176,83 @@
       "when": 1796027813288,
       "tag": "0024_project_inventory",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796028413288,
+      "tag": "0025_site_projects",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796029013288,
+      "tag": "0026_industrial_parcels",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1796029613288,
+      "tag": "0027_project_rfis",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1796030213288,
+      "tag": "0028_project_monitoring",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1796030813288,
+      "tag": "0029_flood_hazard",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1796031413288,
+      "tag": "0030_fx_reference_rates",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1796032013288,
+      "tag": "0031_project_memo_shares",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1796032613288,
+      "tag": "0032_external_portal",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1796033213288,
+      "tag": "0033_project_inquiries",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796033813288,
+      "tag": "0034_ai_drafts",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1796034413288,
+      "tag": "0035_part5_verticals_partners_hardening",
+      "breakpoints": true
     }
   ]
 }

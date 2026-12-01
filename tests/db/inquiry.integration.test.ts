@@ -219,6 +219,8 @@ databaseTest(
 	"retention removes inquiry and audit text together and is safe to repeat",
 	async () => {
 		const sql = inquiryTestDatabase();
+		const created11MonthsAgo = new Date();
+		created11MonthsAgo.setUTCMonth(created11MonthsAgo.getUTCMonth() - 11);
 		const { referenceCode } = await createInquiry(
 			{
 				email: "retention@example.test",
@@ -228,7 +230,7 @@ databaseTest(
 				geographyIds: [],
 				noticeVersion: INQUIRY_NOTICE_VERSION,
 			},
-			new Date("2020-03-04T00:00:00Z"),
+			created11MonthsAgo,
 		);
 		await updateRecord(referenceCode, {
 			note: "Synthetic note containing retention@example.test.",
@@ -239,7 +241,11 @@ databaseTest(
 		expect(updated.retention_at.getUTCFullYear()).toBe(
 			updated.created_at.getUTCFullYear() + 2,
 		);
-		await sql`update market_entry.investor_inquiries set retention_at = '2020-12-01' where reference_code = ${referenceCode}`;
+		await sql`
+			update market_entry.investor_inquiries
+			set created_at = '2020-03-04T00:00:00Z', retention_at = '2020-12-01'
+			where reference_code = ${referenceCode}
+		`;
 		const runAt = new Date("2021-01-01T00:00:00Z");
 		expect(await cleanupExpiredInquiries(false, runAt)).toEqual({
 			count: 1,

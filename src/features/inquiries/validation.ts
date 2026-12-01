@@ -38,7 +38,15 @@ export const scenarioSnapshotSchema = z
 			.min(2)
 			.max(3)
 			.refine((codes) => new Set(codes).size === codes.length),
-		sector: z.enum(["retail", "manufacturing", "logistics", "enterprise"]),
+		sector: z.enum([
+			"retail",
+			"manufacturing",
+			"logistics",
+			"enterprise",
+			"data_center",
+			"semiconductor",
+			"agritech_coldchain",
+		]),
 		districtId: z
 			.string()
 			.regex(/^[a-z0-9-]{1,80}$/i)

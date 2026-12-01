@@ -256,6 +256,93 @@ export const canonicalInvestmentIncentives: readonly InvestmentIncentiveItem[] =
 			validTo: null,
 			reference: REF_DECREE_31,
 		},
+		{
+			id: "inc-data-center-hightech",
+			code: "INC_DATA_CENTER_HIGHTECH",
+			sector: "data_center",
+			geoId: null,
+			zoneTier: "sector_encouraged",
+			incentiveType: "cit_rate_holiday",
+			investorType: "foreign_investor",
+			displayOrder: 7,
+			title: {
+				vi: "Ưu đãi Trung tâm dữ liệu quy mô lớn, điện toán đám mây & hạ tầng AI",
+				en: "Hyperscale Data Center, Cloud & AI Compute Infrastructure Incentives",
+			},
+			headlineBenefit: {
+				vi: "Thuế suất TNDN 10% trong 15 năm (miễn 4 năm, giảm 50% trong 9 năm) khi đáp ứng tiêu chí hạ tầng số / công nghệ cao",
+				en: "10% CIT for 15 years (4 years exemption + 9 years 50% reduction) for qualifying digital/high-tech infrastructure",
+			},
+			description: {
+				vi: "Dự án đầu tư kinh doanh hạ tầng trung tâm dữ liệu, điện toán đám mây quy mô lớn và hạ tầng AI thuộc nhóm ngành nghề đặc biệt ưu đãi đầu tư hoặc đặt tại Khu Công nghệ cao.",
+				en: "Large-scale data centers, cloud compute hubs, and AI compute infrastructure may qualify under specially encouraged digital-infrastructure rules or High-Tech Park regimes.",
+			},
+			eligibilityNote: {
+				vi: "Cần xác nhận ngưỡng vốn đầu tư, công suất MVA, chứng nhận hoạt động công nghệ cao và quy định Luật Viễn thông 2023.",
+				en: "Requires formal eligibility verification on capital thresholds, High-Tech Park admission, and Telecommunications Law 2023 licensing.",
+			},
+			validFrom: "2024-07-01",
+			validTo: null,
+			reference: REF_LAW_INVESTMENT,
+		},
+		{
+			id: "inc-semiconductor-fund",
+			code: "INC_SEMICONDUCTOR_FUND",
+			sector: "semiconductor",
+			geoId: null,
+			zoneTier: "economic_zone_hightech",
+			incentiveType: "rd_accelerated_depreciation",
+			investorType: "foreign_investor",
+			displayOrder: 8,
+			title: {
+				vi: "Ưu đãi Bán dẫn KCNC & Quỹ Hỗ trợ Đầu tư (Nghị định 182/2024/NĐ-CP)",
+				en: "Semiconductor High-Tech Zone Package & Investment Support Fund (Decree 182/2024)",
+			},
+			headlineBenefit: {
+				vi: "TNDN 10% trong 15–30 năm (miễn 4 năm, giảm 9 năm) kèm cơ chế hỗ trợ trực tiếp chi phí R&D, đào tạo STEM & tài sản cố định",
+				en: "10% CIT up to 15–30 years plus direct grant pathway for R&D, STEM workforce training, and fixed assets",
+			},
+			description: {
+				vi: "Dự án thiết kế vi mạch (IC), đóng gói kiểm thử (ATP), sản xuất bán dẫn và trung tâm R&D tại KCNC/KKT được hưởng khung ưu đãi cao nhất theo Luật Công nghệ cao và NĐ 182/2024/NĐ-CP.",
+				en: "IC design, semiconductor ATP, fab, and R&D projects inside High-Tech Parks qualify for top-tier tax relief and direct grant mechanisms under Decree 182/2024/ND-CP.",
+			},
+			eligibilityNote: {
+				vi: "Phải đáp ứng ngưỡng vốn giải ngân/doanh thu hoặc quy mô dự án trọng điểm quốc gia về bán dẫn, AI và R&D.",
+				en: "Subject to capital disbursement, revenue thresholds, and R&D center certification under Decree 182/2024/ND-CP.",
+			},
+			validFrom: "2024-12-31",
+			validTo: null,
+			reference: REF_DECREE_31,
+		},
+		{
+			id: "inc-agritech-coldchain",
+			code: "INC_AGRITECH_COLDCHAIN",
+			sector: "agritech_coldchain",
+			geoId: null,
+			zoneTier: "difficult_area",
+			incentiveType: "land_rent_exemption",
+			investorType: "foreign_investor",
+			displayOrder: 9,
+			title: {
+				vi: "Ưu đãi Nông nghiệp công nghệ cao, kho lạnh & bảo quản nông sản (NĐ 57/2018)",
+				en: "Agritech, Cold-Chain Preservation & Processing Relief (Decree 57/2018)",
+			},
+			headlineBenefit: {
+				vi: "Miễn/giảm tiền thuê đất vùng nguyên liệu và thuế suất TNDN ưu đãi 10%–17% cho cơ sở chế biến, bảo quản chuỗi lạnh đạt chuẩn",
+				en: "Location-based land-rent exemption and 10%–17% CIT incentives for qualifying agro-processing & cold storage",
+			},
+			description: {
+				vi: "Dự án đầu tư trung tâm bảo quản lạnh nông sản, thủy sản và nhà máy chế biến nông nghiệp ứng dụng công nghệ cao tại địa bàn khó khăn được hưởng ưu đãi đất đai và thuế.",
+				en: "Temperature-controlled cold storage, seafood/agro-processing facilities in designated difficult/special-difficult areas qualify for agricultural tax & land relief.",
+			},
+			eligibilityNote: {
+				vi: "Kiểm tra danh mục ngành chế biến nông sản và địa bàn khuyến khích đầu tư trước khi nộp hồ sơ IRC.",
+				en: "Confirm commune-level difficulty tier and qualifying agricultural processing scope prior to IRC submission.",
+			},
+			validFrom: "2021-03-26",
+			validTo: null,
+			reference: REF_DECREE_31,
+		},
 	];
 
 const EZ_HIGHTECH_CODES = new Set([

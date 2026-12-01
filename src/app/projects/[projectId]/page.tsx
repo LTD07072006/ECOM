@@ -1,30 +1,16 @@
-import type { Metadata } from "next";
-import { notFound } from "next/navigation";
-import { ProjectWorkspace } from "../../../features/projects/ProjectWorkspace";
-import { projectId as projectIdSchema } from "../../../features/projects/contract";
-import { wemapBrowserToken } from "../../../features/site-visit/wemap-config";
+﻿import { ProjectWorkspace } from "../../../features/projects/ProjectWorkspace";
 import { getI18n } from "../../../lib/i18n/server";
-
-export async function generateMetadata(): Promise<Metadata> {
-	const { t } = await getI18n();
-	return {
-		title: t("projects.title"),
-		robots: { index: false, follow: false },
-	};
-}
-
+export const dynamic = "force-dynamic";
 export default async function ProjectPage({
 	params,
 }: {
 	params: Promise<{ projectId: string }>;
 }) {
-	const id = projectIdSchema.safeParse((await params).projectId);
-	if (!id.success) notFound();
+	await getI18n();
+	const { projectId } = await params;
 	return (
-		<ProjectWorkspace
-			key={id.data}
-			projectId={id.data}
-			wemapToken={wemapBrowserToken()}
-		/>
+		<main className="decision-page">
+			<ProjectWorkspace projectId={projectId} />
+		</main>
 	);
 }

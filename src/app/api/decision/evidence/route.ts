@@ -15,6 +15,9 @@ const sectorSchema = z.enum([
 	"manufacturing",
 	"logistics",
 	"enterprise",
+	"data_center",
+	"semiconductor",
+	"agritech_coldchain",
 ]);
 
 export function GET(request: Request) {

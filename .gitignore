@@ -56,3 +56,5 @@ pgpass.conf
 /skills/
 /agent/
 **/skills/
+data/pxweb/
+data/osm/

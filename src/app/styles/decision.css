@@ -418,6 +418,15 @@
 }
 
 @media (max-width: 48rem) {
+	.decision-page {
+		grid-template-columns: minmax(0, 1fr);
+		overflow-x: clip;
+	}
+
+	.decision-page > * {
+		min-width: 0;
+	}
+
 	.decision-page-header {
 		grid-template-columns: minmax(0, 1fr);
 	}

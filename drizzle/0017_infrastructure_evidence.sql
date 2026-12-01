@@ -6,7 +6,7 @@ ALTER TABLE "market_entry"."infrastructure_pois"
 --> statement-breakpoint
 ALTER TABLE "market_entry"."infrastructure_pois"
   ADD CONSTRAINT "infrastructure_pois_airport_classification_check"
-  CHECK ("airport_classification" is null or "airport_classification" in ('international', 'domestic')); 
+  CHECK ("airport_classification" is null or "airport_classification" in ('international', 'domestic'));
 --> statement-breakpoint
 ALTER TABLE "market_entry"."infrastructure_pois"
   ADD CONSTRAINT "infrastructure_pois_operational_status_check"

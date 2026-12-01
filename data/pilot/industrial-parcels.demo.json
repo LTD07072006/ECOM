@@ -1,0 +1,524 @@
+{
+  "parks": [
+    {
+      "code": "PILOT_A",
+      "name": "KCN thí điểm A (TP. Hồ Chí Minh, khu vực Bình Dương cũ)",
+      "provinceCode": "79",
+      "partnerName": "Đối tác dữ liệu thí điểm",
+      "partnerUrl": "https://example.com/pilot",
+      "boundary": {
+        "type": "MultiPolygon",
+        "coordinates": [
+          [
+            [
+              [
+                106.6,
+                11.0
+              ],
+              [
+                106.75,
+                11.0
+              ],
+              [
+                106.75,
+                11.15
+              ],
+              [
+                106.6,
+                11.15
+              ],
+              [
+                106.6,
+                11.0
+              ]
+            ]
+          ]
+        ]
+      },
+      "parcels": [
+        {
+          "code": "A-01",
+          "kind": "land",
+          "areaM2": 5000,
+          "leaseStatus": "available",
+          "expectedHandover": "2026-06-30",
+          "confirmedAt": "2026-01-15",
+          "boundary": {
+            "type": "MultiPolygon",
+            "coordinates": [
+              [
+                [
+                  [
+                    106.615,
+                    11.02
+                  ],
+                  [
+                    106.625,
+                    11.02
+                  ],
+                  [
+                    106.625,
+                    11.032
+                  ],
+                  [
+                    106.615,
+                    11.032
+                  ],
+                  [
+                    106.615,
+                    11.02
+                  ]
+                ]
+              ]
+            ]
+          }
+        },
+        {
+          "code": "A-02",
+          "kind": "factory",
+          "areaM2": 18000,
+          "leaseStatus": "reserved",
+          "expectedHandover": "2026-11-15",
+          "confirmedAt": "2026-02-20",
+          "boundary": {
+            "type": "MultiPolygon",
+            "coordinates": [
+              [
+                [
+                  [
+                    106.635,
+                    11.025
+                  ],
+                  [
+                    106.648,
+                    11.025
+                  ],
+                  [
+                    106.648,
+                    11.04
+                  ],
+                  [
+                    106.635,
+                    11.04
+                  ],
+                  [
+                    106.635,
+                    11.025
+                  ]
+                ]
+              ]
+            ]
+          }
+        },
+        {
+          "code": "A-03",
+          "kind": "warehouse",
+          "areaM2": 32000,
+          "leaseStatus": "leased",
+          "expectedHandover": null,
+          "confirmedAt": "2026-04-10",
+          "boundary": {
+            "type": "MultiPolygon",
+            "coordinates": [
+              [
+                [
+                  [
+                    106.66,
+                    11.045
+                  ],
+                  [
+                    106.675,
+                    11.045
+                  ],
+                  [
+                    106.675,
+                    11.06
+                  ],
+                  [
+                    106.66,
+                    11.06
+                  ],
+                  [
+                    106.66,
+                    11.045
+                  ]
+                ]
+              ]
+            ]
+          }
+        },
+        {
+          "code": "A-04",
+          "kind": "land",
+          "areaM2": 55000,
+          "leaseStatus": "unknown",
+          "expectedHandover": "2027-03-31",
+          "confirmedAt": "2026-07-05",
+          "boundary": {
+            "type": "MultiPolygon",
+            "coordinates": [
+              [
+                [
+                  [
+                    106.69,
+                    11.07
+                  ],
+                  [
+                    106.706,
+                    11.07
+                  ],
+                  [
+                    106.706,
+                    11.084
+                  ],
+                  [
+                    106.69,
+                    11.084
+                  ],
+                  [
+                    106.69,
+                    11.07
+                  ]
+                ]
+              ]
+            ]
+          }
+        },
+        {
+          "code": "A-05",
+          "kind": "factory",
+          "areaM2": 80000,
+          "leaseStatus": "available",
+          "expectedHandover": "2027-08-15",
+          "confirmedAt": "2027-01-12",
+          "boundary": {
+            "type": "MultiPolygon",
+            "coordinates": [
+              [
+                [
+                  [
+                    106.62,
+                    11.105
+                  ],
+                  [
+                    106.638,
+                    11.105
+                  ],
+                  [
+                    106.638,
+                    11.12
+                  ],
+                  [
+                    106.62,
+                    11.12
+                  ],
+                  [
+                    106.62,
+                    11.105
+                  ]
+                ]
+              ]
+            ]
+          }
+        },
+        {
+          "code": "A-06",
+          "kind": "warehouse",
+          "areaM2": 120000,
+          "leaseStatus": "reserved",
+          "expectedHandover": null,
+          "confirmedAt": "2027-03-01",
+          "boundary": {
+            "type": "MultiPolygon",
+            "coordinates": [
+              [
+                [
+                  [
+                    106.665,
+                    11.11
+                  ],
+                  [
+                    106.685,
+                    11.11
+                  ],
+                  [
+                    106.685,
+                    11.13
+                  ],
+                  [
+                    106.665,
+                    11.13
+                  ],
+                  [
+                    106.665,
+                    11.11
+                  ]
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "code": "PILOT_B",
+      "name": "KCN thí điểm B (Bắc Ninh)",
+      "provinceCode": "24",
+      "partnerName": "Đối tác dữ liệu thí điểm",
+      "partnerUrl": "https://example.com/pilot",
+      "boundary": {
+        "type": "MultiPolygon",
+        "coordinates": [
+          [
+            [
+              [
+                106.0,
+                21.1
+              ],
+              [
+                106.1,
+                21.1
+              ],
+              [
+                106.1,
+                21.2
+              ],
+              [
+                106.0,
+                21.2
+              ],
+              [
+                106.0,
+                21.1
+              ]
+            ]
+          ]
+        ]
+      },
+      "parcels": [
+        {
+          "code": "B-01",
+          "kind": "warehouse",
+          "areaM2": 7500,
+          "leaseStatus": "available",
+          "expectedHandover": "2026-05-20",
+          "confirmedAt": "2026-01-18",
+          "boundary": {
+            "type": "MultiPolygon",
+            "coordinates": [
+              [
+                [
+                  [
+                    106.015,
+                    21.115
+                  ],
+                  [
+                    106.025,
+                    21.115
+                  ],
+                  [
+                    106.025,
+                    21.13
+                  ],
+                  [
+                    106.015,
+                    21.13
+                  ],
+                  [
+                    106.015,
+                    21.115
+                  ]
+                ]
+              ]
+            ]
+          }
+        },
+        {
+          "code": "B-02",
+          "kind": "land",
+          "areaM2": 22000,
+          "leaseStatus": "reserved",
+          "expectedHandover": "2026-12-01",
+          "confirmedAt": "2026-03-14",
+          "boundary": {
+            "type": "MultiPolygon",
+            "coordinates": [
+              [
+                [
+                  [
+                    106.032,
+                    21.12
+                  ],
+                  [
+                    106.045,
+                    21.12
+                  ],
+                  [
+                    106.045,
+                    21.136
+                  ],
+                  [
+                    106.032,
+                    21.136
+                  ],
+                  [
+                    106.032,
+                    21.12
+                  ]
+                ]
+              ]
+            ]
+          }
+        },
+        {
+          "code": "B-03",
+          "kind": "factory",
+          "areaM2": 40000,
+          "leaseStatus": "leased",
+          "expectedHandover": null,
+          "confirmedAt": "2026-05-08",
+          "boundary": {
+            "type": "MultiPolygon",
+            "coordinates": [
+              [
+                [
+                  [
+                    106.055,
+                    21.125
+                  ],
+                  [
+                    106.07,
+                    21.125
+                  ],
+                  [
+                    106.07,
+                    21.14
+                  ],
+                  [
+                    106.055,
+                    21.14
+                  ],
+                  [
+                    106.055,
+                    21.125
+                  ]
+                ]
+              ]
+            ]
+          }
+        },
+        {
+          "code": "B-04",
+          "kind": "warehouse",
+          "areaM2": 60000,
+          "leaseStatus": "unknown",
+          "expectedHandover": "2027-04-30",
+          "confirmedAt": "2026-08-19",
+          "boundary": {
+            "type": "MultiPolygon",
+            "coordinates": [
+              [
+                [
+                  [
+                    106.08,
+                    21.135
+                  ],
+                  [
+                    106.096,
+                    21.135
+                  ],
+                  [
+                    106.096,
+                    21.15
+                  ],
+                  [
+                    106.08,
+                    21.15
+                  ],
+                  [
+                    106.08,
+                    21.135
+                  ]
+                ]
+              ]
+            ]
+          }
+        },
+        {
+          "code": "B-05",
+          "kind": "land",
+          "areaM2": 90000,
+          "leaseStatus": "available",
+          "expectedHandover": "2027-09-10",
+          "confirmedAt": "2027-02-05",
+          "boundary": {
+            "type": "MultiPolygon",
+            "coordinates": [
+              [
+                [
+                  [
+                    106.025,
+                    21.165
+                  ],
+                  [
+                    106.043,
+                    21.165
+                  ],
+                  [
+                    106.043,
+                    21.18
+                  ],
+                  [
+                    106.025,
+                    21.18
+                  ],
+                  [
+                    106.025,
+                    21.165
+                  ]
+                ]
+              ]
+            ]
+          }
+        },
+        {
+          "code": "B-06",
+          "kind": "factory",
+          "areaM2": 115000,
+          "leaseStatus": "reserved",
+          "expectedHandover": null,
+          "confirmedAt": "2027-04-22",
+          "boundary": {
+            "type": "MultiPolygon",
+            "coordinates": [
+              [
+                [
+                  [
+                    106.06,
+                    21.17
+                  ],
+                  [
+                    106.08,
+                    21.17
+                  ],
+                  [
+                    106.08,
+                    21.19
+                  ],
+                  [
+                    106.06,
+                    21.19
+                  ],
+                  [
+                    106.06,
+                    21.17
+                  ]
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

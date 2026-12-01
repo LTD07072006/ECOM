@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { releaseIdentity } from "../../../../features/releases/authorization";
+import { verifyRequestOperatorSession } from "../../../../features/releases/authorization";
 import {
 	applyReleaseAction,
 	releaseOverview,
@@ -20,7 +20,7 @@ export function GET(request: Request) {
 		"internal",
 		request,
 		async () => {
-			const identity = releaseIdentity(request);
+			const identity = await verifyRequestOperatorSession(request);
 			if (!identity)
 				return error("A valid release access token is required.", 401);
 			if (!boundedQuery(request))
@@ -40,7 +40,7 @@ export function POST(request: Request) {
 		"internal",
 		request,
 		async () => {
-			const identity = releaseIdentity(request);
+			const identity = await verifyRequestOperatorSession(request);
 			if (!identity)
 				return error("A valid release access token is required.", 401);
 			const { role, actor } = identity;

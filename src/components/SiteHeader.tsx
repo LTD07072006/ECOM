@@ -9,16 +9,12 @@ import { LocaleSwitcher } from "../lib/i18n/switcher";
 export function SiteHeader() {
 	const { t } = useI18n();
 	const pathname = usePathname() ?? "/";
+	if (pathname === "/embed" || pathname.startsWith("/embed/")) {
+		return null;
+	}
 	const isInternal =
 		pathname === "/internal" || pathname.startsWith("/internal/");
-	const brand = (
-		<Link href="/" className="site-brand">
-			<span className="site-brand-mark" aria-hidden="true">
-				VN
-			</span>
-			<span>{t("home.title")}</span>
-		</Link>
-	);
+	const isPortal = /^\/(projects|partner|field|portal)(\/|$)/.test(pathname);
 
 	function focusMain() {
 		const main = document.querySelector("main");
@@ -42,20 +38,16 @@ export function SiteHeader() {
 			>
 				<div className="site-header-inner">
 					{pathname === "/" ? (
-						<h1 className="site-brand-heading">{brand}</h1>
+						<h1 className="site-brand-heading">
+							<Link href="/" className="site-brand">
+								{t("home.title")}
+							</Link>
+						</h1>
 					) : (
-						brand
+						<Link href="/" className="site-brand">
+							{t("home.title")}
+						</Link>
 					)}
-					<div className="site-header-actions">
-						<LocaleSwitcher />
-						{!isInternal && (
-							<InquiryDialog
-								geographyIds={[]}
-								trigger={t("nav.requestSupport")}
-								triggerClassName="btn btn-secondary"
-							/>
-						)}
-					</div>
 					<nav className="site-nav" aria-label={t("nav.mainAria")}>
 						{isInternal ? (
 							<>
@@ -82,15 +74,13 @@ export function SiteHeader() {
 									{t("meta.releaseTitle")}
 								</Link>
 								<Link
-									href="/internal/reviews"
+									href="/projects"
 									className="site-nav-link"
 									aria-current={
-										pathname.startsWith("/internal/reviews")
-											? "page"
-											: undefined
+										pathname.startsWith("/projects") ? "page" : undefined
 									}
 								>
-									Evidence review
+									{t("nav.projects")}
 								</Link>
 								<Link href="/" className="site-nav-link">
 									{t("nav.map")}
@@ -115,33 +105,6 @@ export function SiteHeader() {
 									{t("home.decisionLink")}
 								</Link>
 								<Link
-									href="/site-visit"
-									className="site-nav-link"
-									aria-current={
-										pathname.startsWith("/site-visit") ? "page" : undefined
-									}
-								>
-									{t("nav.siteVisit")}
-								</Link>
-								<Link
-									href="/inventory"
-									className="site-nav-link"
-									aria-current={
-										pathname.startsWith("/inventory") ? "page" : undefined
-									}
-								>
-									{t("inventory.nav")}
-								</Link>
-								<Link
-									href="/projects"
-									className="site-nav-link"
-									aria-current={
-										pathname.startsWith("/projects") ? "page" : undefined
-									}
-								>
-									{t("projects.title")}
-								</Link>
-								<Link
 									href="/investor-guide"
 									className="site-nav-link"
 									aria-current={
@@ -150,6 +113,26 @@ export function SiteHeader() {
 								>
 									{t("nav.investorGuide")}
 								</Link>
+								<Link
+									href="/parcels"
+									className="site-nav-link"
+									aria-current={
+										pathname.startsWith("/parcels") ? "page" : undefined
+									}
+								>
+									{t("nav.parcels")}
+								</Link>
+								{isPortal && (
+									<Link
+										href="/projects"
+										className="site-nav-link"
+										aria-current={
+											pathname.startsWith("/projects") ? "page" : undefined
+										}
+									>
+										{t("nav.projects")}
+									</Link>
+								)}
 								<Link
 									href="/inquiries/status"
 									className="site-nav-link"
@@ -164,6 +147,16 @@ export function SiteHeader() {
 							</>
 						)}
 					</nav>
+					<div className="site-header-actions">
+						<LocaleSwitcher />
+						{!isInternal && (
+							<InquiryDialog
+								geographyIds={[]}
+								trigger={t("nav.requestSupport")}
+								triggerClassName="btn btn-cta"
+							/>
+						)}
+					</div>
 				</div>
 			</header>
 		</>

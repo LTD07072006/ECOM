@@ -1,32 +1,44 @@
 import { en, type MessageKey } from "./en";
+import { ja } from "./ja";
+import { ko } from "./ko";
+import { intlLocale, type UiLocale } from "./locale";
 import { vi } from "./vi";
-import { intlLocale, type Locale } from "./locale";
+import { zhHans } from "./zh-hans";
+import { zhHant } from "./zh-hant";
 
 export type { MessageKey };
 export { en, vi };
 
-export const messages: Record<Locale, Record<MessageKey, string>> = { en, vi };
+// ja/ko/zh dictionaries may be partial: missing keys fall back to English.
+export const messages: Record<UiLocale, Partial<Record<MessageKey, string>>> = {
+	en,
+	vi,
+	ja,
+	ko,
+	"zh-Hans": zhHans,
+	"zh-Hant": zhHant,
+};
 
 export type MessageParams = Record<string, string | number>;
 
 export function translate(
-	locale: Locale,
+	locale: UiLocale,
 	key: MessageKey,
 	params?: MessageParams,
 ): string {
-	const template = messages[locale][key] ?? messages.en[key];
+	const template = messages[locale][key] ?? en[key];
 	if (!params) return template;
 	return template.replace(/\{(\w+)\}/g, (match, name: string) =>
 		Object.hasOwn(params, name) ? String(params[name]) : match,
 	);
 }
 
-export function hasMessage(locale: Locale, key: string): key is MessageKey {
-	return Object.hasOwn(messages[locale], key);
+export function hasMessage(locale: UiLocale, key: string): key is MessageKey {
+	return Object.hasOwn(messages[locale], key) || Object.hasOwn(en, key);
 }
 
 export function translateCode(
-	locale: Locale,
+	locale: UiLocale,
 	code: string | null | undefined,
 	fallback: string | null | undefined,
 ): string | null {
@@ -36,12 +48,12 @@ export function translateCode(
 
 export type Translator = (key: MessageKey, params?: MessageParams) => string;
 
-export function createTranslator(locale: Locale): Translator {
+export function createTranslator(locale: UiLocale): Translator {
 	return (key, params) => translate(locale, key, params);
 }
 
 export function formatNumber(
-	locale: Locale,
+	locale: UiLocale,
 	value: number,
 	options?: Intl.NumberFormatOptions,
 ): string {
@@ -51,7 +63,7 @@ export function formatNumber(
 	}).format(value);
 }
 
-export function formatPercent(locale: Locale, fraction: number): string {
+export function formatPercent(locale: UiLocale, fraction: number): string {
 	return new Intl.NumberFormat(intlLocale(locale), {
 		style: "percent",
 		maximumFractionDigits: 1,
@@ -59,7 +71,7 @@ export function formatPercent(locale: Locale, fraction: number): string {
 }
 
 export function formatDate(
-	locale: Locale,
+	locale: UiLocale,
 	value: string | number | Date,
 	options: { timeZone?: string; includeTime?: boolean } = {},
 ): string {

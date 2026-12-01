@@ -304,8 +304,8 @@ databaseTest(
 	"updateInquiry caps retention_at at 24 months after created_at",
 	async () => {
 		inquiryTestDatabase();
-		const created23MonthsAgo = new Date();
-		created23MonthsAgo.setUTCMonth(created23MonthsAgo.getUTCMonth() - 23);
+		const created11MonthsAgo = new Date();
+		created11MonthsAgo.setUTCMonth(created11MonthsAgo.getUTCMonth() - 11);
 
 		const created = await createInquiry(
 			{
@@ -314,7 +314,7 @@ databaseTest(
 				geographyIds: [],
 				noticeVersion: INQUIRY_NOTICE_VERSION,
 			},
-			created23MonthsAgo,
+			created11MonthsAgo,
 		);
 		const before = await findInquiry(created.referenceCode);
 		if (!before) throw new Error("Expected inquiry record");

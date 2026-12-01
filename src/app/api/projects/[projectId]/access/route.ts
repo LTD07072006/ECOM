@@ -14,7 +14,7 @@ import {
 import {
 	inviteToProject,
 	revokeProjectAccess,
-} from "../../../../../features/projects/repository";
+} from "../../../../../features/projects/investment-repository";
 import { json } from "../../../../../lib/http";
 
 export async function POST(request: NextRequest, context: ProjectContext) {

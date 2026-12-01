@@ -22,6 +22,11 @@
     "db:migrate": "bun run src/db/migrate.ts",
     "db:seed": "bun run src/db/import-release.ts --publish",
     "db:seed:legal": "bun run src/db/seed-legal-readiness.ts",
+    "db:seed:parcels": "bun run src/db/seed-parcels.ts",
+    "db:seed:flood": "bun run src/db/seed-flood.ts",
+    "monitors:run": "bun run scripts/run-monitors.ts",
+    "fx:import": "bun run src/db/import-fx.ts",
+    "pxweb:stage": "bun run src/db/stage-pxweb.ts",
     "db:import": "bun run src/db/import-release.ts",
     "db:import:wave2": "bun run src/db/import-wave2.ts",
     "db:check": "bun run src/db/check.ts",
@@ -34,6 +39,7 @@
     "mail:scheduler": "bun run src/db/mail-scheduler.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.14.0",
     "dotenv": "16.6.1",
     "drizzle-orm": "0.45.4",
     "maplibre-gl": "6.19.0",

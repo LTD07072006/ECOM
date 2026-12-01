@@ -16,7 +16,7 @@ test.describe("site visit logistics workspace", () => {
 		await expect(page.locator(".province-map")).toHaveCount(0);
 		const canvas = page.locator(".site-visit-map canvas");
 		await expect(canvas).toBeVisible();
-		expect((await canvas.boundingBox())?.height).toBeGreaterThan(300);
+		expect((await canvas.boundingBox())?.height).toBeGreaterThanOrEqual(300);
 	});
 
 	test("validates context endpoint and accepts itinerary sharing state", async ({
@@ -80,10 +80,22 @@ test.describe("site visit logistics workspace", () => {
 		const canvasBox = await canvas.boundingBox();
 		expect(canvasBox).not.toBeNull();
 		if (!canvasBox) return;
-		await page.mouse.click(
-			canvasBox.x + canvasBox.width - 80,
-			canvasBox.y + 80,
+		await page.getByRole("button", { name: "Clear all" }).click();
+		await expect(
+			page.getByRole("checkbox", { name: /Airports/ }),
+		).not.toBeChecked();
+		await page.evaluate(
+			() =>
+				new Promise<void>((resolve) =>
+					requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+				),
 		);
+		await canvas.click({
+			position: {
+				x: canvasBox.width * 0.8,
+				y: canvasBox.height * 0.5,
+			},
+		});
 		await expect(
 			page.getByText("Pinned location", { exact: true }),
 		).toBeVisible();

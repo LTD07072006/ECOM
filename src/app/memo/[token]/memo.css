@@ -1,0 +1,117 @@
+.memo-page {
+	max-width: 1100px;
+	margin: 0 auto;
+	padding: 1rem 1.25rem 3rem;
+}
+.memo-toolbar {
+	display: flex;
+	gap: 0.5rem;
+	justify-content: flex-end;
+	margin-bottom: 1rem;
+}
+.memo-unlock {
+	max-width: 28rem;
+	margin: 3rem auto;
+	display: grid;
+	gap: 0.75rem;
+}
+.memo-unlock label {
+	display: grid;
+	gap: 0.25rem;
+}
+.memo h1 {
+	margin: 0.25rem 0;
+}
+.memo-kicker {
+	text-transform: uppercase;
+	letter-spacing: 0.06em;
+	font-size: 0.8rem;
+	color: #8b2e16;
+	margin: 0;
+}
+.memo-warning {
+	background: #fff4e5;
+	border-left: 4px solid #b26a00;
+	padding: 0.5rem 0.75rem;
+}
+.memo-section {
+	margin-top: 2rem;
+	page-break-inside: avoid;
+}
+.memo table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 0.9rem;
+	margin: 0.5rem 0 1rem;
+}
+.memo th,
+.memo td {
+	border-bottom: 1px solid #ddd6c8;
+	padding: 0.35rem 0.5rem;
+	text-align: left;
+	vertical-align: top;
+}
+.memo thead th {
+	background: #f6f1e7;
+}
+.memo-map {
+	width: 100%;
+	height: auto;
+	border: 1px solid #ddd6c8;
+}
+.memo-disclaimer {
+	font-size: 0.85rem;
+	color: #555;
+}
+
+/* Slide view: one 16:9 page per section, printable as a deck. */
+.memo--slides .memo-slide,
+.memo--slides .memo-cover {
+	aspect-ratio: 16 / 9;
+	overflow: hidden;
+	border: 1px solid #ddd6c8;
+	padding: 2rem 2.5rem;
+	margin-bottom: 1.5rem;
+	background: #fff;
+	break-after: page;
+}
+.memo--slides .memo-cover {
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+}
+
+@media print {
+	body .site-header,
+	body .site-footer,
+	body .memo-toolbar,
+	body nextjs-portal {
+		display: none;
+	}
+	.memo-page {
+		max-width: none;
+		padding: 0;
+	}
+	.memo-section {
+		break-inside: avoid;
+	}
+	.memo--slides .memo-slide,
+	.memo--slides .memo-cover {
+		border: 0;
+		margin: 0;
+		height: 100vh;
+		aspect-ratio: auto;
+	}
+	.memo--slides .memo-slide,
+	.memo--slides .memo-cover {
+		page: slides;
+	}
+}
+@page {
+	size: A4;
+	margin: 14mm;
+}
+@page slides {
+	size: A4 landscape;
+	margin: 10mm;
+}

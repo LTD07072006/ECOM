@@ -62,10 +62,14 @@ test("home workspace toggles VI <-> EN cleanly and holds desktop/mobile viewport
 	);
 	expect(desktopWidth).toBeLessThanOrEqual(1440);
 
-	await page.getByRole("button", { name: "VI", exact: true }).click();
+	await page
+		.getByRole("combobox", { name: "Language", exact: true })
+		.selectOption("vi");
 	await expect(page.locator("html")).toHaveAttribute("lang", "vi");
 
-	await page.getByRole("button", { name: "EN", exact: true }).click();
+	await page
+		.getByRole("combobox", { name: "Ngôn ngữ", exact: true })
+		.selectOption("en");
 	await expect(page.locator("html")).toHaveAttribute("lang", "en");
 
 	await page.setViewportSize({ width: 375, height: 812 });

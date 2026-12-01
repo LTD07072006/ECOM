@@ -1,427 +1,712 @@
 "use client";
-
-import Link from "next/link";
-import { type FormEvent, useCallback, useEffect, useState } from "react";
-import type { MessageKey } from "../../lib/i18n/index";
-import { useI18n } from "../../lib/i18n/provider";
-import { inventoryListing } from "../inventory/catalog";
-import { ProjectAccessPanel } from "./ProjectAccessPanel";
-import { ProjectCandidates } from "./ProjectCandidates";
-import { ProjectFields } from "./ProjectFields";
-import { patchProject, projectErrorKey, projectRequest } from "./client";
-import {
-	newProjectInput,
-	type ProjectChange,
-	type ProjectDetails,
-} from "./contract";
+import { type FormEvent, useEffect, useState } from "react";
+import { useLocale } from "../../lib/i18n/provider";
+import { CandidateImport } from "../candidate-import/CandidateImport";
+import { FloodScreeningPanel } from "../flood/FloodScreeningPanel";
+import { FreightTimesPanel } from "../isochrone/FreightTimesPanel";
+import { IsochronePanel } from "../isochrone/IsochronePanel";
+import { MemoSharesPanel } from "../memo/MemoSharesPanel";
+import { NotificationsPanel } from "../monitoring/NotificationsPanel";
+import { OverlapPanel } from "../overlap/OverlapPanel";
+import { TcoModelPanel } from "../decision/TcoModelPanel";
+import { ParcelCatalog } from "../parcels/ParcelCatalog";
+import { RfiPanel } from "../rfi/RfiPanel";
+import { RfiSummaryPanel } from "../ai/RfiSummaryPanel";
+import { FieldEvidencePanel } from "../field/FieldEvidencePanel";
+import { ProjectInquiryPanel } from "./ProjectInquiryPanel";
+import { ProjectMembers } from "./ProjectMembers";
+import { ReferencePoints } from "./ReferencePoints";
+import { ProjectSnapshots } from "./ProjectSnapshots";
+import { ProjectSurveys } from "./ProjectSurveys";
 import styles from "./projects.module.css";
+import type { Project, ProjectCandidate, ProjectSector } from "./types";
+import {
+	type CriteriaFormValues,
+	canEdit,
+	canManageMembers,
+	canSendRfi,
+	criteriaFormValues,
+	criteriaFromForm,
+} from "./ui-helpers";
 
-export function ProjectWorkspace({
-	projectId,
-	wemapToken,
-}: {
-	projectId: string;
-	wemapToken?: string;
-}) {
-	const { t, locale, formatDate } = useI18n();
-	const [project, setProject] = useState<ProjectDetails | null>(null);
-	const [loadError, setLoadError] = useState<MessageKey | null>(null);
-	const [saveError, setSaveError] = useState<MessageKey | null>(null);
-	const [busy, setBusy] = useState(false);
-	const [saved, setSaved] = useState(false);
-	const [editing, setEditing] = useState(false);
-
-	const refresh = useCallback(
-		async (signal?: AbortSignal) => {
-			setLoadError(null);
-			try {
-				const data = await projectRequest<{ project: ProjectDetails }>(
-					`/${projectId}`,
-					{ signal },
-				);
-				setProject(data.project);
-			} catch (cause) {
-				if (signal?.aborted) return;
-				setProject(null);
-				setLoadError(projectErrorKey(cause));
-			}
+const copy = {
+	vi: {
+		overview: "Tổng quan",
+		candidates: "Ứng viên",
+		candidatesRegion: "Ứng viên dự án",
+		members: "Thành viên",
+		snapshot: "Snapshot",
+		surveys: "Lịch khảo sát",
+		analysis: "Phân tích",
+		rfi: "RFI",
+		notifications: "Thông báo",
+		name: "Tên dự án",
+		sector: "Ngành",
+		minArea: "Diện tích tối thiểu (m²)",
+		budget: "Ngân sách tối đa",
+		provinces: "Tỉnh mục tiêu",
+		save: "Lưu thay đổi",
+		add: "Thêm ứng viên",
+		candidate: "Tên ứng viên",
+		address: "Địa chỉ",
+		lat: "Vĩ độ",
+		lng: "Kinh độ",
+		note: "Ghi chú",
+		remove: "Xóa",
+		empty: "Chưa có ứng viên.",
+		analysisCandidate: "Ứng viên phân tích",
+		error: "Không thể tải dự án.",
+		loading: "Đang tải…",
+		viewer: "Xem",
+		editor: "Chỉnh sửa",
+		owner: "Chủ dự án",
+		signIn: "Đăng nhập để xem dự án",
+		token: "Mã operator",
+		open: "Đăng nhập",
+		service: "Dịch vụ tạm thời không khả dụng.",
+		sectors: {
+			retail: "Bán lẻ",
+			manufacturing: "Sản xuất",
+			logistics: "Logistics",
+			enterprise: "Doanh nghiệp",
+			data_center: "Trung tâm dữ liệu & AI",
+			semiconductor: "Bán dẫn & CNC",
+			agritech_coldchain: "Nông nghiệp CNC & Chuỗi lạnh",
 		},
-		[projectId],
-	);
-
-	useEffect(() => {
-		const controller = new AbortController();
-		void refresh(controller.signal);
-		return () => controller.abort();
-	}, [refresh]);
-
-	async function save(change: ProjectChange) {
-		if (!project || busy) return;
+	},
+	en: {
+		overview: "Overview",
+		candidates: "Candidates",
+		candidatesRegion: "Project candidates",
+		members: "Members",
+		snapshot: "Snapshot",
+		surveys: "Survey schedule",
+		analysis: "Analysis",
+		rfi: "RFI",
+		notifications: "Notifications",
+		name: "Project name",
+		sector: "Sector",
+		minArea: "Minimum area (m²)",
+		budget: "Maximum budget",
+		provinces: "Target provinces",
+		save: "Save changes",
+		add: "Add candidate",
+		candidate: "Candidate name",
+		address: "Address",
+		lat: "Latitude",
+		lng: "Longitude",
+		note: "Note",
+		remove: "Remove",
+		empty: "No candidates yet.",
+		analysisCandidate: "Candidate to analyse",
+		error: "Unable to load project.",
+		loading: "Loading…",
+		viewer: "Viewer",
+		editor: "Editor",
+		owner: "Owner",
+		signIn: "Sign in to view this project",
+		token: "Operator token",
+		open: "Sign in",
+		service: "The service is temporarily unavailable.",
+		sectors: {
+			retail: "Retail",
+			manufacturing: "Manufacturing",
+			logistics: "Logistics",
+			enterprise: "Enterprise",
+			data_center: "Data Center & AI",
+			semiconductor: "Semiconductor & High-Tech",
+			agritech_coldchain: "Agritech & Cold Chain",
+		},
+	},
+} as const;
+const sectors: ProjectSector[] = [
+	"retail",
+	"manufacturing",
+	"logistics",
+	"enterprise",
+	"data_center",
+	"semiconductor",
+	"agritech_coldchain",
+];
+type Labels = {
+	[K in keyof (typeof copy)["vi"]]:
+		| (typeof copy)["vi"][K]
+		| (typeof copy)["en"][K];
+};
+function message(body: unknown, fallback: string) {
+	return typeof body === "object" &&
+		body !== null &&
+		"error" in body &&
+		typeof body.error === "string"
+		? body.error
+		: fallback;
+}
+type Tab =
+	| "overview"
+	| "candidates"
+	| "members"
+	| "snapshot"
+	| "surveys"
+	| "analysis"
+	| "rfi"
+	| "notifications";
+function SignIn({ labels }: { labels: Labels }) {
+	const [token, setToken] = useState("");
+	const [busy, setBusy] = useState(false);
+	const [error, setError] = useState("");
+	async function submit(e: FormEvent) {
+		e.preventDefault();
 		setBusy(true);
-		setSaved(false);
-		setSaveError(null);
 		try {
-			await patchProject(projectId, project.revision, change);
-			await refresh();
-			if (change.kind === "details") setEditing(false);
-			setSaved(true);
-		} catch (cause) {
-			setSaveError(projectErrorKey(cause));
+			const r = await fetch("/api/internal/session", {
+				method: "POST",
+				credentials: "same-origin",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({ token }),
+			});
+			const b = await r.json().catch(() => null);
+			if (!r.ok) throw new Error(message(b, labels.service));
+			window.location.reload();
+		} catch (x) {
+			setError(x instanceof Error ? x.message : labels.service);
 		} finally {
 			setBusy(false);
 		}
 	}
-
-	function saveDetails(event: FormEvent<HTMLFormElement>) {
-		event.preventDefault();
-		const parsed = newProjectInput.safeParse(
-			Object.fromEntries(new FormData(event.currentTarget)),
-		);
-		if (!parsed.success) {
-			setSaveError("projects.invalid_request");
-			return;
-		}
-		void save({ kind: "details", ...parsed.data });
-	}
-
-	const canEdit = project && project.role !== "viewer";
-	const disableSave = busy || saveError === "projects.stale";
-	const route = project?.visitRoute;
 	return (
-		<main id="main-content" className={styles.page} tabIndex={-1}>
-			<header className={styles.heading}>
-				<Link href="/projects" className="btn btn-quiet btn-sm">
-					{t("projects.back")}
-				</Link>
-				<h1>{project?.name ?? t("projects.title")}</h1>
-				{project && (
-					<p>
-						{t(`retail.${project.sector}`)} · {t(`projects.${project.role}`)}
-					</p>
-				)}
-			</header>
-			{loadError ? (
-				<>
-					<p role="alert" className="field-error">
-						{t(loadError)}
-					</p>
-					<button
-						type="button"
-						className="btn btn-secondary"
-						onClick={() => refresh()}
-					>
-						{t("projects.retry")}
-					</button>
-				</>
-			) : project ? (
-				<>
-					{saveError && (
-						<p role="alert" className="field-error">
-							{t(saveError)}
-						</p>
-					)}
-					{saveError === "projects.stale" && (
-						<button
-							type="button"
-							className="btn btn-secondary"
-							onClick={async () => {
-								await refresh();
-								setSaveError(null);
-							}}
-						>
-							{t("projects.retry")}
-						</button>
-					)}
-					{saved && <p role="status">{t("projects.updateSuccess")}</p>}
-					<div className={styles.columns}>
-						<div className={styles.stack}>
-							<section
-								className={styles.section}
-								aria-labelledby="project-details-heading"
-							>
-								<h2 id="project-details-heading">{t("projects.details")}</h2>
-								{canEdit && editing ? (
-									<form className={styles.form} onSubmit={saveDetails}>
-										<ProjectFields project={project} />
-										<div className={styles.actions}>
-											<button
-												type="submit"
-												className="btn btn-primary"
-												disabled={disableSave}
-											>
-												{t("projects.save")}
-											</button>
-											<button
-												type="button"
-												className="btn btn-quiet"
-												onClick={() => setEditing(false)}
-												disabled={busy}
-											>
-												{t("projects.cancel")}
-											</button>
-										</div>
-									</form>
-								) : (
-									<>
-										{project.criteria && (
-											<p className={styles.criteria}>{project.criteria}</p>
-										)}
-										{canEdit && (
-											<button
-												type="button"
-												className="btn btn-secondary"
-												onClick={() => setEditing(true)}
-											>
-												{t("projects.edit")}
-											</button>
-										)}
-									</>
-								)}
-							</section>
-							<section
-								className={styles.section}
-								aria-labelledby="project-shortlist-heading"
-							>
-								<h2 id="project-shortlist-heading">
-									{t("projects.shortlist")}
-								</h2>
-								{project.shortlist.length ? (
-									<ul className={styles.list}>
-										{project.shortlist.map((place) => (
-											<li key={place.id}>
-												{place.name ? (
-													<Link href={`/?province=${place.id}`}>
-														{place.name}
-													</Link>
-												) : (
-													<span>{t("projects.placeUnavailable")}</span>
-												)}
-												{canEdit && (
-													<button
-														type="button"
-														className="btn btn-quiet btn-sm"
-														disabled={disableSave}
-														aria-label={`${t("projects.remove")} ${place.name ?? place.id}`}
-														onClick={() =>
-															save({
-																kind: "shortlist",
-																ids: project.shortlist
-																	.filter((entry) => entry.id !== place.id)
-																	.map((entry) => entry.id),
-															})
-														}
-													>
-														{t("projects.remove")}
-													</button>
-												)}
-											</li>
-										))}
-									</ul>
-								) : (
-									<p>{t("projects.emptyShortlist")}</p>
-								)}
-								{canEdit && (
-									<Link className="btn btn-secondary" href="/">
-										{t("nav.map")}
-									</Link>
-								)}
-							</section>
-							<ProjectCandidates
-								project={project}
-								wemapToken={wemapToken}
-								refresh={refresh}
-							/>
-							<section
-								className={styles.section}
-								aria-labelledby="project-inventory-heading"
-							>
-								<h2 id="project-inventory-heading">
-									{t("inventory.savedTitle")}
-								</h2>
-								{project.inventoryIds?.length ? (
-									<ul className={styles.list}>
-										{project.inventoryIds.map((listingId) => {
-											const listing = inventoryListing(listingId);
-											const name =
-												listing?.name[locale] ?? t("inventory.unlisted");
-											return (
-												<li key={listingId}>
-													{listing ? (
-														<Link href={`/inventory/${listing.id}`}>
-															{name}
-														</Link>
-													) : (
-														<span>{name}</span>
-													)}
-													{canEdit && (
-														<button
-															type="button"
-															className="btn btn-quiet btn-sm"
-															disabled={disableSave}
-															aria-label={`${t("projects.remove")} ${name}`}
-															onClick={() =>
-																save({
-																	kind: "inventory",
-																	action: "remove",
-																	listingId,
-																})
-															}
-														>
-															{t("projects.remove")}
-														</button>
-													)}
-												</li>
-											);
-										})}
-									</ul>
-								) : (
-									<p>{t("inventory.emptyProject")}</p>
-								)}
-								<Link href="/inventory" className="btn btn-secondary">
-									{t("inventory.nav")}
-								</Link>
-							</section>
-							<section
-								className={styles.section}
-								aria-labelledby="project-snapshot-heading"
-							>
-								<h2 id="project-snapshot-heading">{t("projects.snapshot")}</h2>
-								{project.snapshot ? (
-									<>
-										<p>
-											{t(`retail.${project.snapshot.sector}`)} ·{" "}
-											{formatDate(project.snapshot.createdAt)}
-										</p>
-										<div className={styles.actions}>
-											<Link
-												className="btn btn-secondary"
-												href={`/decision?snapshotId=${project.snapshot.id}`}
-											>
-												{t("projects.openSnapshot")}
-											</Link>
-											{canEdit && (
-												<button
-													type="button"
-													className="btn btn-quiet"
-													disabled={disableSave}
-													onClick={() =>
-														save({ kind: "snapshot", snapshotId: null })
-													}
-												>
-													{t("projects.remove")}
-												</button>
-											)}
-										</div>
-									</>
-								) : (
-									<p>{t("projects.emptySnapshot")}</p>
-								)}
-								{canEdit && !project.snapshot && (
-									<Link className="btn btn-secondary" href="/decision">
-										{t("home.decisionLink")}
-									</Link>
-								)}
-							</section>
-						</div>
-						<div className={styles.stack}>
-							<section
-								className={styles.section}
-								aria-labelledby="project-visit-heading"
-							>
-								<h2 id="project-visit-heading">{t("projects.itinerary")}</h2>
-								{canEdit ? (
-									<form
-										className={styles.form}
-										key={project.visitDate ?? ""}
-										onSubmit={(event) => {
-											event.preventDefault();
-											const value = new FormData(event.currentTarget).get(
-												"date",
-											);
-											void save({
-												kind: "date",
-												date: typeof value === "string" && value ? value : null,
-											});
-										}}
-									>
-										<label>
-											{t("projects.visitDate")}
-											<input
-												type="date"
-												name="date"
-												defaultValue={project.visitDate ?? ""}
-											/>
-										</label>
-										<button
-											type="submit"
-											className="btn btn-secondary"
-											disabled={disableSave}
-										>
-											{t("projects.saveDate")}
-										</button>
-									</form>
-								) : (
-									<p>
-										{project.visitDate
-											? formatDate(project.visitDate, { timeZone: "UTC" })
-											: t("projects.noDate")}
-									</p>
-								)}
-								{route ? (
-									<>
-										{route.candidate && (
-											<p>
-												<strong>{route.candidate.label}</strong>
-											</p>
-										)}
-										{route.itineraryStops?.length ? (
-											<ol className={styles.stops}>
-												{route.itineraryStops.map((stop, index) => (
-													<li
-														key={`${index}-${stop.longitude}-${stop.latitude}`}
-													>
-														{stop.label}
-													</li>
-												))}
-											</ol>
-										) : null}
-										<div className={styles.actions}>
-											<Link
-												className="btn btn-secondary"
-												href={`/site-visit?projectId=${project.id}`}
-											>
-												{t("projects.openVisit")}
-											</Link>
-											{canEdit && (
-												<button
-													type="button"
-													className="btn btn-quiet"
-													disabled={disableSave}
-													onClick={() => save({ kind: "visit", route: null })}
-												>
-													{t("projects.remove")}
-												</button>
-											)}
-										</div>
-									</>
-								) : (
-									<p>{t("projects.emptyVisit")}</p>
-								)}
-								{canEdit && !route && (
-									<Link className="btn btn-secondary" href="/site-visit">
-										{t("nav.siteVisit")}
-									</Link>
-								)}
-							</section>
-							{project.role === "owner" && (
-								<ProjectAccessPanel project={project} refresh={refresh} />
-							)}
-						</div>
-					</div>
-				</>
-			) : (
-				<p role="status">{t("projects.loading")}</p>
+		<form className={`${styles.card} ${styles.form}`} onSubmit={submit}>
+			<h2>{labels.signIn}</h2>
+			<label className={styles.field} htmlFor="workspace-token">
+				{labels.token}
+				<input
+					id="workspace-token"
+					className="control-input"
+					type="password"
+					value={token}
+					onChange={(e) => setToken(e.target.value)}
+					required
+					minLength={43}
+					disabled={busy}
+				/>
+			</label>
+			{error && (
+				<p className={styles.error} role="alert">
+					{error}
+				</p>
 			)}
-		</main>
+			<button type="submit" className="btn btn-primary" disabled={busy}>
+				{labels.open}
+			</button>
+		</form>
+	);
+}
+
+export function ProjectWorkspace({ projectId }: { projectId: string }) {
+	const labels = copy[useLocale()];
+	type LoadedProject = Project & {
+		operatorRole?: "reviewer" | "steward" | "investor" | "partner";
+	};
+	const [project, setProject] = useState<LoadedProject | null>(null);
+	const [candidates, setCandidates] = useState<ProjectCandidate[]>([]);
+	const [tab, setTab] = useState<Tab>("overview");
+	const [analysisId, setAnalysisId] = useState("");
+	const [busy, setBusy] = useState(false);
+	const [unauthorized, setUnauthorized] = useState(false);
+	const [error, setError] = useState("");
+	const [name, setName] = useState("");
+	const [sector, setSector] = useState<ProjectSector>("retail");
+	const [criteria, setCriteria] = useState<CriteriaFormValues>({
+		minAreaM2: "",
+		maxBudget: "",
+		targetProvinces: "",
+	});
+	const [candidate, setCandidate] = useState({
+		name: "",
+		address: "",
+		lat: "",
+		lng: "",
+		note: "",
+	});
+	async function request(path: string, init?: RequestInit) {
+		const r = await fetch(path, {
+			credentials: "same-origin",
+			cache: "no-store",
+			...init,
+		});
+		const b = await r.json().catch(() => null);
+		if (r.status === 401) {
+			setUnauthorized(true);
+			throw new Error("unauthorized");
+		}
+		if (!r.ok) throw new Error(message(b, labels.error));
+		return b;
+	}
+	async function load() {
+		setError("");
+		try {
+			const [p, c] = await Promise.all([
+				request(`/api/projects/${encodeURIComponent(projectId)}`),
+				request(`/api/projects/${encodeURIComponent(projectId)}/candidates`),
+			]);
+			const next = p?.data as LoadedProject;
+			setProject(next);
+			setName(next.name);
+			setSector(next.sector);
+			setCriteria(criteriaFormValues(next.criteria ?? {}));
+			setCandidates(Array.isArray(c?.data) ? c.data : []);
+		} catch (x) {
+			if (x instanceof Error && x.message === "unauthorized") return;
+			setError(x instanceof Error ? x.message : labels.error);
+		}
+	}
+	// biome-ignore lint/correctness/useExhaustiveDependencies: request helpers intentionally capture current labels and project id.
+	useEffect(() => {
+		void load();
+	}, []);
+	async function save(e: FormEvent) {
+		e.preventDefault();
+		setBusy(true);
+		setError("");
+		try {
+			const b = await request(
+				`/api/projects/${encodeURIComponent(projectId)}`,
+				{
+					method: "PATCH",
+					headers: { "content-type": "application/json" },
+					body: JSON.stringify({
+						name: name.trim(),
+						sector,
+						criteria: criteriaFromForm(criteria),
+					}),
+				},
+			);
+			setProject(b?.data ?? project);
+		} catch (x) {
+			if (!(x instanceof Error && x.message === "unauthorized"))
+				setError(x instanceof Error ? x.message : labels.error);
+		} finally {
+			setBusy(false);
+		}
+	}
+	async function add(e: FormEvent) {
+		e.preventDefault();
+		setBusy(true);
+		setError("");
+		try {
+			await request(
+				`/api/projects/${encodeURIComponent(projectId)}/candidates`,
+				{
+					method: "POST",
+					headers: { "content-type": "application/json" },
+					body: JSON.stringify({
+						name: candidate.name.trim(),
+						address: candidate.address.trim() || null,
+						lat: Number(candidate.lat),
+						lng: Number(candidate.lng),
+						note: candidate.note.trim() || null,
+					}),
+				},
+			);
+			setCandidate({ name: "", address: "", lat: "", lng: "", note: "" });
+			await load();
+		} catch (x) {
+			if (!(x instanceof Error && x.message === "unauthorized"))
+				setError(x instanceof Error ? x.message : labels.error);
+		} finally {
+			setBusy(false);
+		}
+	}
+	async function remove(id: string) {
+		setBusy(true);
+		setError("");
+		try {
+			await request(
+				`/api/projects/${encodeURIComponent(projectId)}/candidates?candidateId=${encodeURIComponent(id)}`,
+				{ method: "DELETE" },
+			);
+			setCandidates(candidates.filter((c) => c.id !== id));
+		} catch (x) {
+			setError(x instanceof Error ? x.message : labels.error);
+		} finally {
+			setBusy(false);
+		}
+	}
+	if (unauthorized)
+		return (
+			<div className={styles.shell}>
+				<SignIn labels={labels} />
+			</div>
+		);
+	if (!project)
+		return (
+			<div className={styles.shell}>
+				{error ? (
+					<p className={styles.error} role="alert">
+						{error}
+					</p>
+				) : (
+					<p className={styles.muted}>{labels.loading}</p>
+				)}
+			</div>
+		);
+	const editable = canEdit(project.role);
+	const analysisCandidate =
+		candidates.find((c) => c.id === analysisId) ?? candidates[0];
+	const roleLabel =
+		project.role === "owner"
+			? labels.owner
+			: project.role === "editor"
+				? labels.editor
+				: labels.viewer;
+	return (
+		<div className={styles.shell}>
+			<header className={styles.header}>
+				<div>
+					<h1>{project.name}</h1>
+					<p className={styles.meta}>
+						{labels.sectors[project.sector]} ·{" "}
+						<span className={styles.badge}>{roleLabel}</span>
+					</p>
+				</div>
+			</header>
+			{error && (
+				<p className={styles.error} role="alert">
+					{error}
+				</p>
+			)}
+			<nav className={styles.tabs} aria-label="Project sections">
+				{(
+					[
+						["overview", labels.overview],
+						["candidates", labels.candidates],
+						["members", labels.members],
+						["snapshot", labels.snapshot],
+						["surveys", labels.surveys],
+						["analysis", labels.analysis],
+						["rfi", labels.rfi],
+						["notifications", labels.notifications],
+					] as [Tab, string][]
+				).map(([id, text]) => (
+					<button
+						key={id}
+						className={`${styles.tab} ${tab === id ? styles.tabActive : ""}`}
+						type="button"
+						aria-current={tab === id ? "page" : undefined}
+						onClick={() => setTab(id)}
+					>
+						{text}
+					</button>
+				))}
+			</nav>
+			{tab === "overview" && (
+				<section className={styles.card}>
+					<h2>{labels.overview}</h2>
+					{editable ? (
+						<form className={styles.form} onSubmit={save}>
+							<label className={styles.field} htmlFor="workspace-name">
+								{labels.name}
+								<input
+									id="workspace-name"
+									className="control-input"
+									value={name}
+									onChange={(e) => setName(e.target.value)}
+									disabled={busy}
+								/>
+							</label>
+							<label className={styles.field} htmlFor="workspace-sector">
+								{labels.sector}
+								<select
+									id="workspace-sector"
+									className="control-input"
+									value={sector}
+									onChange={(e) => setSector(e.target.value as ProjectSector)}
+									disabled={busy}
+								>
+									{sectors.map((s) => (
+										<option key={s} value={s}>
+											{labels.sectors[s]}
+										</option>
+									))}
+								</select>
+							</label>
+							<label className={styles.field} htmlFor="workspace-min-area">
+								{labels.minArea}
+								<input
+									id="workspace-min-area"
+									className="control-input"
+									type="number"
+									min="0"
+									value={criteria.minAreaM2}
+									onChange={(e) =>
+										setCriteria({ ...criteria, minAreaM2: e.target.value })
+									}
+									disabled={busy}
+								/>
+							</label>
+							<label className={styles.field} htmlFor="workspace-budget">
+								{labels.budget}
+								<input
+									id="workspace-budget"
+									className="control-input"
+									type="number"
+									min="0"
+									value={criteria.maxBudget}
+									onChange={(e) =>
+										setCriteria({ ...criteria, maxBudget: e.target.value })
+									}
+									disabled={busy}
+								/>
+							</label>
+							<label className={styles.field} htmlFor="workspace-provinces">
+								{labels.provinces}
+								<input
+									id="workspace-provinces"
+									className="control-input"
+									value={criteria.targetProvinces}
+									onChange={(e) =>
+										setCriteria({
+											...criteria,
+											targetProvinces: e.target.value,
+										})
+									}
+									disabled={busy}
+								/>
+							</label>
+							<button className="btn btn-primary" type="submit" disabled={busy}>
+								{labels.save}
+							</button>
+						</form>
+					) : (
+						<p className={styles.muted}>{JSON.stringify(project.criteria)}</p>
+					)}
+				</section>
+			)}
+			{tab === "candidates" && (
+				<section className={styles.card} aria-label={labels.candidatesRegion}>
+					<h2>{labels.candidates}</h2>
+					{editable && (
+						<form className={styles.form} onSubmit={add}>
+							<label className={styles.field} htmlFor="candidate-name">
+								{labels.candidate}
+								<input
+									id="candidate-name"
+									className="control-input"
+									value={candidate.name}
+									onChange={(e) =>
+										setCandidate({ ...candidate, name: e.target.value })
+									}
+									required
+									disabled={busy}
+								/>
+							</label>
+							<label className={styles.field} htmlFor="candidate-address">
+								{labels.address}
+								<input
+									id="candidate-address"
+									className="control-input"
+									value={candidate.address}
+									onChange={(e) =>
+										setCandidate({ ...candidate, address: e.target.value })
+									}
+									disabled={busy}
+								/>
+							</label>
+							<div className={styles.actions}>
+								<label className={styles.field} htmlFor="candidate-lat">
+									{labels.lat}
+									<input
+										id="candidate-lat"
+										className="control-input"
+										type="number"
+										step="any"
+										value={candidate.lat}
+										onChange={(e) =>
+											setCandidate({ ...candidate, lat: e.target.value })
+										}
+										required
+										disabled={busy}
+									/>
+								</label>
+								<label className={styles.field} htmlFor="candidate-lng">
+									{labels.lng}
+									<input
+										id="candidate-lng"
+										className="control-input"
+										type="number"
+										step="any"
+										value={candidate.lng}
+										onChange={(e) =>
+											setCandidate({ ...candidate, lng: e.target.value })
+										}
+										required
+										disabled={busy}
+									/>
+								</label>
+							</div>
+							<label className={styles.field} htmlFor="candidate-note">
+								{labels.note}
+								<textarea
+									id="candidate-note"
+									className="control-textarea"
+									value={candidate.note}
+									onChange={(e) =>
+										setCandidate({ ...candidate, note: e.target.value })
+									}
+									disabled={busy}
+								/>
+							</label>
+							<button className="btn btn-primary" type="submit" disabled={busy}>
+								{labels.add}
+							</button>
+						</form>
+					)}
+					{candidates.length ? (
+						<div className={styles.tableWrap}>
+							<table className={styles.table}>
+								<thead>
+									<tr>
+										<th>{labels.candidate}</th>
+										<th>{labels.address}</th>
+										<th>WGS84</th>
+										<th>{labels.note}</th>
+										{editable && <th />}
+									</tr>
+								</thead>
+								<tbody>
+									{candidates.map((c) => (
+										<tr key={c.id}>
+											<td>{c.name}</td>
+											<td>{c.address ?? "—"}</td>
+											<td>
+												{c.lat}, {c.lng}
+											</td>
+											<td>{c.note ?? "—"}</td>
+											{editable && (
+												<td>
+													<button
+														className="btn btn-quiet btn-sm"
+														type="button"
+														disabled={busy}
+														onClick={() => void remove(c.id)}
+													>
+														{labels.remove}
+													</button>
+												</td>
+											)}
+										</tr>
+									))}
+								</tbody>
+							</table>
+						</div>
+					) : (
+						<p className={styles.muted}>{labels.empty}</p>
+					)}
+					{editable && (
+						<CandidateImport
+							projectId={projectId}
+							onImported={() => void load()}
+						/>
+					)}
+					{editable && <ParcelCatalog projectId={projectId} />}
+				</section>
+			)}
+			{tab === "members" && (
+				<ProjectMembers
+					projectId={projectId}
+					canManage={canManageMembers(project.role)}
+				/>
+			)}
+			{tab === "snapshot" && (
+				<>
+					<ProjectSnapshots projectId={projectId} canEdit={editable} />
+					<MemoSharesPanel projectId={projectId} canEdit={editable} />
+					<ProjectInquiryPanel
+						projectId={projectId}
+						canEdit={editable}
+						needsEmail={project.operatorRole !== "investor"}
+					/>
+				</>
+			)}
+			{tab === "surveys" && (
+				<>
+					<ProjectSurveys
+						projectId={projectId}
+						candidates={candidates}
+						canEdit={editable}
+					/>
+					<FieldEvidencePanel projectId={projectId} />
+				</>
+			)}
+			{tab === "analysis" && (
+				<section>
+					<label>
+						{labels.analysisCandidate}{" "}
+						<select
+							value={analysisCandidate?.id ?? ""}
+							onChange={(e) => setAnalysisId(e.target.value)}
+						>
+							{candidates.map((c) => (
+								<option key={c.id} value={c.id}>
+									{c.name}
+								</option>
+							))}
+						</select>
+					</label>
+					{analysisCandidate && (
+						<>
+							<IsochronePanel
+								key={analysisCandidate.id}
+								origin={{
+									lat: analysisCandidate.lat,
+									lng: analysisCandidate.lng,
+								}}
+								projectId={projectId}
+								label={analysisCandidate.name}
+							/>
+							<FreightTimesPanel
+								origin={{
+									lat: analysisCandidate.lat,
+									lng: analysisCandidate.lng,
+								}}
+							/>
+							<TcoModelPanel
+								key={`tco-${analysisCandidate.id}`}
+								origin={{
+									lat: analysisCandidate.lat,
+									lng: analysisCandidate.lng,
+								}}
+							/>
+							<FloodScreeningPanel
+								key={`flood-${analysisCandidate.id}`}
+								parcelId={analysisCandidate.parcelId ?? undefined}
+								point={
+									analysisCandidate.parcelId
+										? undefined
+										: { lat: analysisCandidate.lat, lng: analysisCandidate.lng }
+								}
+							/>
+						</>
+					)}
+					<ReferencePoints projectId={projectId} canEdit={editable} />
+					<OverlapPanel projectId={projectId} candidates={candidates} />
+				</section>
+			)}
+			{tab === "rfi" && (
+				<>
+					<RfiPanel
+						projectId={projectId}
+						candidates={candidates}
+						canEdit={editable}
+						isSteward={canSendRfi(project.role, project.operatorRole)}
+					/>
+					<RfiSummaryPanel projectId={projectId} canEdit={editable} />
+				</>
+			)}
+			{tab === "notifications" && (
+				<section>
+					<NotificationsPanel projectId={projectId} canEdit={editable} />
+				</section>
+			)}
+		</div>
 	);
 }

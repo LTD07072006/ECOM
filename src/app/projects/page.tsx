@@ -1,15 +1,13 @@
-import type { Metadata } from "next";
-import { ProjectIndex } from "../../features/projects/ProjectIndex";
+﻿import { ProjectList } from "../../features/projects/ProjectList";
 import { getI18n } from "../../lib/i18n/server";
 
-export async function generateMetadata(): Promise<Metadata> {
-	const { t } = await getI18n();
-	return {
-		title: t("projects.title"),
-		robots: { index: false, follow: false },
-	};
-}
+export const dynamic = "force-dynamic";
 
-export default function ProjectsPage() {
-	return <ProjectIndex />;
+export default async function ProjectsPage() {
+	await getI18n();
+	return (
+		<main className="decision-page">
+			<ProjectList />
+		</main>
+	);
 }

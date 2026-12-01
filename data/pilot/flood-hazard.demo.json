@@ -1,0 +1,131 @@
+{
+  "sources": [
+    {
+      "code": "PILOT_BD_DEMO",
+      "name": "Lớp ngập thí điểm (mô phỏng) — TP. Hồ Chí Minh (khu vực Bình Dương cũ)",
+      "provider": "Dữ liệu thí điểm ECOM",
+      "url": "https://example.com/pilot-flood",
+      "returnPeriod": "Chu kỳ lặp 1/100 năm (giả định)",
+      "periodLabel": "Mô phỏng 2026",
+      "resolutionM": 30,
+      "coverage": {
+        "type": "MultiPolygon",
+        "coordinates": [
+          [
+            [
+              [106.6, 11.0],
+              [106.75, 11.0],
+              [106.75, 11.15],
+              [106.6, 11.15],
+              [106.6, 11.0]
+            ]
+          ]
+        ]
+      },
+      "zones": [
+        {
+          "depthClass": "low",
+          "geom": {
+            "type": "MultiPolygon",
+            "coordinates": [
+              [
+                [
+                  [106.615, 11.025],
+                  [106.645, 11.025],
+                  [106.645, 11.06],
+                  [106.615, 11.06],
+                  [106.615, 11.025]
+                ]
+              ]
+            ]
+          }
+        },
+        {
+          "depthClass": "low",
+          "geom": {
+            "type": "MultiPolygon",
+            "coordinates": [
+              [
+                [
+                  [106.69, 11.105],
+                  [106.72, 11.105],
+                  [106.72, 11.135],
+                  [106.69, 11.135],
+                  [106.69, 11.105]
+                ]
+              ]
+            ]
+          }
+        },
+        {
+          "depthClass": "medium",
+          "geom": {
+            "type": "MultiPolygon",
+            "coordinates": [
+              [
+                [
+                  [106.65, 11.065],
+                  [106.68, 11.065],
+                  [106.68, 11.095],
+                  [106.65, 11.095],
+                  [106.65, 11.065]
+                ]
+              ]
+            ]
+          }
+        },
+        {
+          "depthClass": "medium",
+          "geom": {
+            "type": "MultiPolygon",
+            "coordinates": [
+              [
+                [
+                  [106.705, 11.035],
+                  [106.735, 11.035],
+                  [106.735, 11.065],
+                  [106.705, 11.065],
+                  [106.705, 11.035]
+                ]
+              ]
+            ]
+          }
+        },
+        {
+          "depthClass": "high",
+          "geom": {
+            "type": "MultiPolygon",
+            "coordinates": [
+              [
+                [
+                  [106.615, 11.095],
+                  [106.645, 11.095],
+                  [106.645, 11.125],
+                  [106.615, 11.125],
+                  [106.615, 11.095]
+                ]
+              ]
+            ]
+          }
+        },
+        {
+          "depthClass": "very_high",
+          "geom": {
+            "type": "MultiPolygon",
+            "coordinates": [
+              [
+                [
+                  [106.66, 11.115],
+                  [106.68, 11.115],
+                  [106.68, 11.135],
+                  [106.66, 11.135],
+                  [106.66, 11.115]
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

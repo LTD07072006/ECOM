@@ -1,5 +1,11 @@
-import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import {
+	createHash,
+	createHmac,
+	randomUUID,
+	timingSafeEqual,
+} from "node:crypto";
 import { z } from "zod";
+import { databasePool } from "../../db/pool";
 import type { ReleaseRole } from "./operations";
 
 export type OperatorIdentity = {
@@ -148,9 +154,7 @@ function loadConfiguredOperators(): ConfiguredOperators | null {
 function sessionSigningKey(config: ConfiguredOperators): Buffer {
 	const explicit = process.env.ECOM_SESSION_SECRET?.trim();
 	const material =
-		explicit && explicit.length >= 32
-			? `${explicit}:${config.keyMaterial}`
-			: config.keyMaterial;
+		explicit && explicit.length >= 32 ? explicit : config.keyMaterial;
 	return createHash("sha256")
 		.update(`ecom-operator-session-v1:${material}`)
 		.digest();
@@ -193,10 +197,12 @@ export function createOperatorSessionCookie(
 			: Math.min(defaultExpSeconds, Math.floor(entry.expiresAtMs / 1000));
 	const maxAge = expSeconds - nowSeconds;
 	if (maxAge <= 0) return null;
+	const jti = randomUUID();
 	const payload = Buffer.from(
 		JSON.stringify({
 			actor: identity.actor,
 			role: identity.role,
+			jti,
 			exp: expSeconds,
 		}),
 		"utf8",
@@ -234,10 +240,30 @@ function readCookieValue(
 	return null;
 }
 
-export function verifyOperatorSessionCookie(
+export type OperatorSessionClaims = OperatorIdentity & {
+	jti: string | null;
+	exp: number;
+};
+
+const REVOKED_JTI_CACHE_MAX = 10_000;
+const revokedJtiCache = new Map<string, number>();
+
+function pruneRevokedJtiCache(nowSeconds: number) {
+	if (revokedJtiCache.size <= REVOKED_JTI_CACHE_MAX) return;
+	for (const [key, exp] of revokedJtiCache) {
+		if (exp <= nowSeconds) revokedJtiCache.delete(key);
+	}
+	while (revokedJtiCache.size > REVOKED_JTI_CACHE_MAX) {
+		const oldest = revokedJtiCache.keys().next().value;
+		if (!oldest) break;
+		revokedJtiCache.delete(oldest);
+	}
+}
+
+export function extractOperatorSessionClaims(
 	cookieHeader: string | null,
 	nowMs = Date.now(),
-): OperatorIdentity | null {
+): OperatorSessionClaims | null {
 	const raw = readCookieValue(cookieHeader, OPERATOR_SESSION_COOKIE);
 	if (!raw || raw.length > 1024) return null;
 	const dot = raw.indexOf(".");
@@ -260,7 +286,7 @@ export function verifyOperatorSessionCookie(
 	try {
 		const decoded = JSON.parse(
 			Buffer.from(payload, "base64url").toString("utf8"),
-		) as { actor?: unknown; role?: unknown; exp?: unknown };
+		) as { actor?: unknown; role?: unknown; jti?: unknown; exp?: unknown };
 		if (
 			typeof decoded.actor !== "string" ||
 			(decoded.role !== "steward" && decoded.role !== "reviewer") ||
@@ -276,10 +302,97 @@ export function verifyOperatorSessionCookie(
 				entry.role === decoded.role &&
 				!isOperatorExpired(entry, nowMs),
 		);
-		return active ? { actor: decoded.actor, role: decoded.role } : null;
+		if (!active) return null;
+		const jti =
+			typeof decoded.jti === "string" &&
+			/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+				decoded.jti,
+			)
+				? decoded.jti.toLowerCase()
+				: null;
+		return {
+			actor: decoded.actor,
+			role: decoded.role,
+			jti,
+			exp: decoded.exp,
+		};
 	} catch {
 		return null;
 	}
+}
+
+export function verifyOperatorSessionCookie(
+	cookieHeader: string | null,
+	nowMs = Date.now(),
+): OperatorIdentity | null {
+	const claims = extractOperatorSessionClaims(cookieHeader, nowMs);
+	return claims ? { actor: claims.actor, role: claims.role } : null;
+}
+
+export async function revokeOperatorSession(claims: {
+	jti: string;
+	actor: string;
+	exp: number;
+}): Promise<void> {
+	const jti = claims.jti.toLowerCase();
+	const nowSeconds = Math.floor(Date.now() / 1000);
+	pruneRevokedJtiCache(nowSeconds);
+	revokedJtiCache.set(jti, claims.exp);
+	if (!process.env.DATABASE_URL) return;
+	try {
+		await databasePool()`
+			insert into market_entry.revoked_operator_sessions (jti, actor, expires_at)
+			values (${jti}::uuid, ${claims.actor}, to_timestamp(${claims.exp}))
+			on conflict (jti) do nothing
+		`;
+	} catch {
+		if (process.env.NODE_ENV === "production") {
+			console.warn(JSON.stringify({ event: "session_revocation_db_error" }));
+		}
+	}
+}
+
+async function isOperatorSessionRevoked(jti: string): Promise<boolean> {
+	const key = jti.toLowerCase();
+	const nowSeconds = Math.floor(Date.now() / 1000);
+	const cachedExp = revokedJtiCache.get(key);
+	if (cachedExp !== undefined) {
+		if (cachedExp > nowSeconds) return true;
+		revokedJtiCache.delete(key);
+	}
+	if (!process.env.DATABASE_URL) return false;
+	try {
+		const [row] = await databasePool()<{ jti: string }[]>`
+			select jti
+			from market_entry.revoked_operator_sessions
+			where jti = ${key}::uuid and expires_at > now()
+			limit 1
+		`;
+		if (row) {
+			pruneRevokedJtiCache(nowSeconds);
+			revokedJtiCache.set(key, nowSeconds + OPERATOR_SESSION_TTL_SECONDS);
+			return true;
+		}
+		return false;
+	} catch {
+		return process.env.NODE_ENV === "production";
+	}
+}
+
+export async function verifyRequestOperatorSession(
+	request: Request,
+): Promise<OperatorIdentity | null> {
+	const authHeader = request.headers.get("authorization");
+	if (authHeader !== null) {
+		const token = authHeader.match(/^Bearer ([A-Za-z0-9_-]{43,128})$/)?.[1];
+		return token ? verifyOperatorToken(token) : null;
+	}
+	const claims = extractOperatorSessionClaims(request.headers.get("cookie"));
+	if (!claims) return null;
+	if (claims.jti && (await isOperatorSessionRevoked(claims.jti))) {
+		return null;
+	}
+	return { actor: claims.actor, role: claims.role };
 }
 
 export function releaseIdentity(request: Request): OperatorIdentity | null {

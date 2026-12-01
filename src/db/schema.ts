@@ -154,6 +154,10 @@ export const investorInquiries = marketEntry.table(
 			"inquiry_message_length_check",
 			sql`${table.message} is null or length(${table.message}) between 10 and 5000`,
 		),
+		check(
+			"investor_inquiries_retention_cap_check",
+			sql`${table.retentionAt} <= ((${table.createdAt} AT TIME ZONE 'UTC' + interval '2 years') AT TIME ZONE 'UTC')`,
+		),
 	],
 );
 
@@ -1037,7 +1041,7 @@ export const entryRequirements = marketEntry.table(
 		index("entry_requirements_sector_geo_idx").on(table.sector, table.geoId),
 		check(
 			"entry_requirements_sector_check",
-			sql`${table.sector} in ('retail', 'manufacturing', 'logistics', 'enterprise')`,
+			sql`${table.sector} in ('retail', 'manufacturing', 'logistics', 'enterprise', 'data_center', 'semiconductor', 'agritech_coldchain')`,
 		),
 		check(
 			"entry_requirements_channel_check",
@@ -1203,7 +1207,7 @@ export const surveyStudies = marketEntry.table(
 		),
 		check(
 			"survey_studies_sector_check",
-			sql`${table.sector} in ('retail', 'manufacturing', 'logistics', 'enterprise')`,
+			sql`${table.sector} in ('retail', 'manufacturing', 'logistics', 'enterprise', 'data_center', 'semiconductor', 'agritech_coldchain')`,
 		),
 		check("survey_studies_sample_size_check", sql`${table.sampleSize} >= 1`),
 		check(
@@ -1319,7 +1323,7 @@ export const investmentIncentives = marketEntry.table(
 		),
 		check(
 			"investment_incentives_sector_check",
-			sql`${table.sector} is null or ${table.sector} in ('retail', 'manufacturing', 'logistics', 'enterprise')`,
+			sql`${table.sector} is null or ${table.sector} in ('retail', 'manufacturing', 'logistics', 'enterprise', 'data_center', 'semiconductor', 'agritech_coldchain')`,
 		),
 		check(
 			"investment_incentives_zone_tier_check",
@@ -1365,7 +1369,7 @@ export const investmentContacts = marketEntry.table(
 		),
 		check(
 			"investment_contacts_sector_check",
-			sql`${table.sector} is null or ${table.sector} in ('retail', 'manufacturing', 'logistics', 'enterprise')`,
+			sql`${table.sector} is null or ${table.sector} in ('retail', 'manufacturing', 'logistics', 'enterprise', 'data_center', 'semiconductor', 'agritech_coldchain')`,
 		),
 		check(
 			"investment_contacts_priority_check",
@@ -1415,7 +1419,7 @@ export const investmentOpportunities = marketEntry.table(
 		),
 		check(
 			"investment_opportunities_sector_check",
-			sql`${table.sector} in ('retail', 'manufacturing', 'logistics', 'enterprise')`,
+			sql`${table.sector} in ('retail', 'manufacturing', 'logistics', 'enterprise', 'data_center', 'semiconductor', 'agritech_coldchain')`,
 		),
 		check(
 			"investment_opportunities_type_check",
@@ -1442,4 +1446,952 @@ export const investmentOpportunities = marketEntry.table(
 			sql`${table.officialUrl} ~ '^https://'`,
 		),
 	],
+);
+
+export const siteProjects = marketEntry.table(
+	"site_projects",
+	{
+		projectId: uuid("project_id").defaultRandom().primaryKey(),
+		name: text("name").notNull(),
+		sector: text("sector").notNull(),
+		criteria: jsonb("criteria").default(sql`'{}'::jsonb`).notNull(),
+		ownerActor: text("owner_actor").notNull(),
+		createdAt: timestamp("created_at", { withTimezone: true })
+			.defaultNow()
+			.notNull(),
+		updatedAt: timestamp("updated_at", { withTimezone: true })
+			.defaultNow()
+			.notNull(),
+	},
+	(table) => [
+		check(
+			"site_projects_name_check",
+			sql`char_length(${table.name}) between 2 and 160`,
+		),
+		check(
+			"site_projects_sector_check",
+			sql`${table.sector} in ('retail', 'manufacturing', 'logistics', 'enterprise', 'data_center', 'semiconductor', 'agritech_coldchain')`,
+		),
+	],
+);
+
+export const siteProjectMembers = marketEntry.table(
+	"site_project_members",
+	{
+		projectId: uuid("project_id")
+			.notNull()
+			.references(() => siteProjects.projectId, { onDelete: "cascade" }),
+		actor: text("actor").notNull(),
+		role: text("role").notNull(),
+		invitedBy: text("invited_by").notNull(),
+		createdAt: timestamp("created_at", { withTimezone: true })
+			.defaultNow()
+			.notNull(),
+	},
+	(table) => [
+		primaryKey({ columns: [table.projectId, table.actor] }),
+		check(
+			"site_project_members_role_check",
+			sql`${table.role} in ('owner', 'editor', 'viewer')`,
+		),
+	],
+);
+
+export const siteProjectCandidates = marketEntry.table(
+	"site_project_candidates",
+	{
+		candidateId: uuid("candidate_id").defaultRandom().primaryKey(),
+		projectId: uuid("project_id")
+			.notNull()
+			.references(() => siteProjects.projectId, { onDelete: "cascade" }),
+		name: text("name").notNull(),
+		address: text("address"),
+		latitude: numeric("latitude", { precision: 9, scale: 6 }).notNull(),
+		longitude: numeric("longitude", { precision: 9, scale: 6 }).notNull(),
+		source: text("source").default("manual").notNull(),
+		parcelId: uuid("parcel_id"),
+		note: text("note"),
+		createdBy: text("created_by").notNull(),
+		createdAt: timestamp("created_at", { withTimezone: true })
+			.defaultNow()
+			.notNull(),
+	},
+	(table) => [
+		index("site_project_candidates_project_idx").on(table.projectId),
+		uniqueIndex("site_project_candidates_parcel_uq")
+			.on(table.projectId, table.parcelId)
+			.where(sql`${table.parcelId} is not null`),
+		check(
+			"site_project_candidates_name_check",
+			sql`char_length(${table.name}) between 1 and 200`,
+		),
+		check(
+			"site_project_candidates_lat_check",
+			sql`${table.latitude} between 8 and 24`,
+		),
+		check(
+			"site_project_candidates_lng_check",
+			sql`${table.longitude} between 102 and 110`,
+		),
+		check(
+			"site_project_candidates_source_check",
+			sql`${table.source} in ('manual', 'csv', 'parcel')`,
+		),
+	],
+);
+
+export const siteProjectReferencePoints = marketEntry.table(
+	"site_project_reference_points",
+	{
+		pointId: uuid("point_id").defaultRandom().primaryKey(),
+		projectId: uuid("project_id")
+			.notNull()
+			.references(() => siteProjects.projectId, { onDelete: "cascade" }),
+		kind: text("kind").notNull(),
+		name: text("name").notNull(),
+		latitude: numeric("latitude", { precision: 9, scale: 6 }).notNull(),
+		longitude: numeric("longitude", { precision: 9, scale: 6 }).notNull(),
+		createdBy: text("created_by").notNull(),
+		createdAt: timestamp("created_at", { withTimezone: true })
+			.defaultNow()
+			.notNull(),
+	},
+	(table) => [
+		index("site_project_reference_points_project_idx").on(table.projectId),
+		check(
+			"site_project_reference_points_kind_check",
+			sql`${table.kind} in ('own_store', 'competitor', 'point_of_sale')`,
+		),
+		check(
+			"site_project_reference_points_lat_check",
+			sql`${table.latitude} between 8 and 24`,
+		),
+		check(
+			"site_project_reference_points_lng_check",
+			sql`${table.longitude} between 102 and 110`,
+		),
+	],
+);
+
+export const siteProjectSnapshots = marketEntry.table(
+	"site_project_snapshots",
+	{
+		snapshotId: uuid("snapshot_id").defaultRandom().primaryKey(),
+		projectId: uuid("project_id")
+			.notNull()
+			.references(() => siteProjects.projectId, { onDelete: "cascade" }),
+		label: text("label").notNull(),
+		payload: jsonb("payload").notNull(),
+		createdBy: text("created_by").notNull(),
+		createdAt: timestamp("created_at", { withTimezone: true })
+			.defaultNow()
+			.notNull(),
+	},
+	(table) => [
+		check(
+			"site_project_snapshots_label_check",
+			sql`char_length(${table.label}) between 1 and 160`,
+		),
+	],
+);
+
+export const siteProjectSurveys = marketEntry.table(
+	"site_project_surveys",
+	{
+		surveyId: uuid("survey_id").defaultRandom().primaryKey(),
+		projectId: uuid("project_id")
+			.notNull()
+			.references(() => siteProjects.projectId, { onDelete: "cascade" }),
+		candidateId: uuid("candidate_id").references(
+			() => siteProjectCandidates.candidateId,
+			{ onDelete: "set null" },
+		),
+		scheduledFor: timestamp("scheduled_for", { withTimezone: true }).notNull(),
+		note: text("note"),
+		status: text("status").default("planned").notNull(),
+		createdBy: text("created_by").notNull(),
+		createdAt: timestamp("created_at", { withTimezone: true })
+			.defaultNow()
+			.notNull(),
+	},
+	(table) => [
+		check(
+			"site_project_surveys_status_check",
+			sql`${table.status} in ('planned', 'done', 'cancelled')`,
+		),
+	],
+);
+
+export const portalOrganizations = marketEntry.table(
+	"portal_organizations",
+	{
+		orgId: uuid("org_id").defaultRandom().primaryKey(),
+		name: text("name").notNull(),
+		kind: text("kind").notNull(),
+		emailDomains: text("email_domains")
+			.array()
+			.default(sql`'{}'::text[]`)
+			.notNull(),
+		provinceCode: text("province_code"),
+		status: text("status").default("active").notNull(),
+		createdBy: text("created_by").notNull(),
+		createdAt: timestamp("created_at", { withTimezone: true })
+			.defaultNow()
+			.notNull(),
+	},
+	(table) => [
+		check(
+			"portal_organizations_name_check",
+			sql`char_length(${table.name}) between 2 and 200`,
+		),
+		check(
+			"portal_organizations_kind_check",
+			sql`${table.kind} in ('investor', 'advisor', 'park_developer', 'ipa')`,
+		),
+		check(
+			"portal_organizations_status_check",
+			sql`${table.status} in ('active', 'suspended')`,
+		),
+		check(
+			"portal_organizations_province_check",
+			sql`${table.provinceCode} is null or ${table.provinceCode} ~ '^\\d{2}$'`,
+		),
+		check(
+			"portal_organizations_ipa_province_check",
+			sql`${table.kind} <> 'ipa' or ${table.provinceCode} is not null`,
+		),
+	],
+);
+
+export const portalUsers = marketEntry.table(
+	"portal_users",
+	{
+		userId: uuid("user_id").defaultRandom().primaryKey(),
+		email: text("email").notNull().unique(),
+		orgId: uuid("org_id").references(() => portalOrganizations.orgId, {
+			onDelete: "set null",
+		}),
+		displayName: text("display_name"),
+		invitedBy: text("invited_by"),
+		createdAt: timestamp("created_at", { withTimezone: true })
+			.defaultNow()
+			.notNull(),
+		lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
+		disabledAt: timestamp("disabled_at", { withTimezone: true }),
+	},
+	(table) => [
+		check(
+			"portal_users_email_check",
+			sql`${table.email} = lower(${table.email}) and ${table.email} ~ '^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$'`,
+		),
+	],
+);
+
+export const portalLoginTokens = marketEntry.table(
+	"portal_login_tokens",
+	{
+		tokenHash: text("token_hash").primaryKey(),
+		email: text("email").notNull(),
+		expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+		usedAt: timestamp("used_at", { withTimezone: true }),
+		createdAt: timestamp("created_at", { withTimezone: true })
+			.defaultNow()
+			.notNull(),
+	},
+	(table) => [
+		index("portal_login_tokens_email_idx").on(table.email, table.createdAt),
+		check(
+			"portal_login_tokens_hash_check",
+			sql`${table.tokenHash} ~ '^[0-9a-f]{64}$'`,
+		),
+	],
+);
+
+export const portalSessions = marketEntry.table(
+	"portal_sessions",
+	{
+		sessionHash: text("session_hash").primaryKey(),
+		userId: uuid("user_id")
+			.notNull()
+			.references(() => portalUsers.userId, { onDelete: "cascade" }),
+		expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+		createdAt: timestamp("created_at", { withTimezone: true })
+			.defaultNow()
+			.notNull(),
+	},
+	(table) => [
+		index("portal_sessions_user_idx").on(table.userId),
+		check(
+			"portal_sessions_hash_check",
+			sql`${table.sessionHash} ~ '^[0-9a-f]{64}$'`,
+		),
+	],
+);
+
+export const industrialParks = marketEntry.table(
+	"industrial_parks",
+	{
+		parkId: uuid("park_id").defaultRandom().primaryKey(),
+		code: text("code").notNull().unique(),
+		name: text("name").notNull(),
+		provinceCode: text("province_code").notNull(),
+		partnerName: text("partner_name").notNull(),
+		partnerUrl: text("partner_url").notNull(),
+		isDemo: boolean("is_demo").default(true).notNull(),
+		boundary: geometry("boundary").notNull(),
+		powerCapacityMva: numeric("power_capacity_mva"),
+		waterSupplyM3Day: numeric("water_supply_m3_day"),
+		wastewaterCapacityM3Day: numeric("wastewater_capacity_m3_day"),
+		specsConfirmedAt: date("specs_confirmed_at"),
+		partnerOrgId: uuid("partner_org_id").references(
+			() => portalOrganizations.orgId,
+			{ onDelete: "set null" },
+		),
+	},
+	(table) => [
+		index("industrial_parks_boundary_gist_idx").using("gist", table.boundary),
+		check(
+			"industrial_parks_partner_url_check",
+			sql`${table.partnerUrl} ~ '^https://'`,
+		),
+		check(
+			"industrial_parks_boundary_valid_check",
+			sql`ST_IsValid(${table.boundary})`,
+		),
+		check(
+			"industrial_parks_boundary_srid_check",
+			sql`ST_SRID(${table.boundary}) = 4326`,
+		),
+		check(
+			"industrial_parks_specs_check",
+			sql`coalesce(${table.powerCapacityMva}, 0) >= 0 and coalesce(${table.waterSupplyM3Day}, 0) >= 0 and coalesce(${table.wastewaterCapacityM3Day}, 0) >= 0`,
+		),
+	],
+);
+
+export const industrialParcels = marketEntry.table(
+	"industrial_parcels",
+	{
+		parcelId: uuid("parcel_id").defaultRandom().primaryKey(),
+		parkId: uuid("park_id")
+			.notNull()
+			.references(() => industrialParks.parkId, { onDelete: "cascade" }),
+		code: text("code").notNull(),
+		kind: text("kind").notNull(),
+		areaM2: numeric("area_m2").notNull(),
+		leaseStatus: text("lease_status").notNull(),
+		expectedHandover: date("expected_handover"),
+		confirmedAt: date("confirmed_at").notNull(),
+		isDemo: boolean("is_demo").default(true).notNull(),
+		boundary: geometry("boundary").notNull(),
+		updatedAt: timestamp("updated_at", { withTimezone: true })
+			.defaultNow()
+			.notNull(),
+	},
+	(table) => [
+		unique("industrial_parcels_park_code_uq").on(table.parkId, table.code),
+		index("industrial_parcels_boundary_gist_idx").using("gist", table.boundary),
+		check(
+			"industrial_parcels_kind_check",
+			sql`${table.kind} in ('land', 'factory', 'warehouse')`,
+		),
+		check("industrial_parcels_area_m2_check", sql`${table.areaM2} > 0`),
+		check(
+			"industrial_parcels_lease_status_check",
+			sql`${table.leaseStatus} in ('available', 'reserved', 'leased', 'unknown')`,
+		),
+		check(
+			"industrial_parcels_boundary_valid_check",
+			sql`ST_IsValid(${table.boundary})`,
+		),
+		check(
+			"industrial_parcels_boundary_srid_check",
+			sql`ST_SRID(${table.boundary}) = 4326`,
+		),
+	],
+);
+
+export const industrialParcelEvents = marketEntry.table(
+	"industrial_parcel_events",
+	{
+		eventId: uuid("event_id").defaultRandom().primaryKey(),
+		parcelId: uuid("parcel_id")
+			.notNull()
+			.references(() => industrialParcels.parcelId, { onDelete: "cascade" }),
+		field: text("field").notNull(),
+		oldValue: text("old_value"),
+		newValue: text("new_value"),
+		changedAt: timestamp("changed_at", { withTimezone: true })
+			.defaultNow()
+			.notNull(),
+	},
+	(table) => [
+		index("industrial_parcel_events_changed_at_idx").on(table.changedAt),
+	],
+);
+
+export const projectRfis = marketEntry.table(
+	"project_rfis",
+	{
+		rfiId: uuid("rfi_id").defaultRandom().primaryKey(),
+		projectId: uuid("project_id")
+			.notNull()
+			.references(() => siteProjects.projectId, { onDelete: "cascade" }),
+		title: text("title").notNull(),
+		questions: jsonb("questions").notNull(),
+		status: text("status").default("draft").notNull(),
+		dueDate: date("due_date"),
+		createdBy: text("created_by").notNull(),
+		createdAt: timestamp("created_at", { withTimezone: true })
+			.defaultNow()
+			.notNull(),
+	},
+	(table) => [
+		index("project_rfis_project_idx").on(table.projectId),
+		check(
+			"project_rfis_title_check",
+			sql`char_length(${table.title}) between 3 and 200`,
+		),
+		check(
+			"project_rfis_questions_check",
+			sql`jsonb_typeof(${table.questions}) = 'array'`,
+		),
+		check(
+			"project_rfis_status_check",
+			sql`${table.status} in ('draft', 'sent', 'closed')`,
+		),
+	],
+);
+
+export const projectRfiRecipients = marketEntry.table(
+	"project_rfi_recipients",
+	{
+		recipientId: uuid("recipient_id").defaultRandom().primaryKey(),
+		rfiId: uuid("rfi_id")
+			.notNull()
+			.references(() => projectRfis.rfiId, { onDelete: "cascade" }),
+		candidateId: uuid("candidate_id")
+			.notNull()
+			.references(() => siteProjectCandidates.candidateId, {
+				onDelete: "cascade",
+			}),
+		contactLabel: text("contact_label").notNull(),
+		tokenHash: text("token_hash").notNull().unique(),
+		status: text("status").default("pending").notNull(),
+		respondedAt: timestamp("responded_at", { withTimezone: true }),
+	},
+	(table) => [
+		unique("project_rfi_recipients_rfi_candidate_uq").on(
+			table.rfiId,
+			table.candidateId,
+		),
+		index("project_rfi_recipients_rfi_idx").on(table.rfiId),
+		check(
+			"project_rfi_recipients_token_hash_check",
+			sql`${table.tokenHash} ~ '^[0-9a-f]{64}$'`,
+		),
+		check(
+			"project_rfi_recipients_status_check",
+			sql`${table.status} in ('pending', 'responded', 'declined')`,
+		),
+	],
+);
+
+export const projectRfiAnswers = marketEntry.table(
+	"project_rfi_answers",
+	{
+		recipientId: uuid("recipient_id")
+			.notNull()
+			.references(() => projectRfiRecipients.recipientId, {
+				onDelete: "cascade",
+			}),
+		questionId: text("question_id").notNull(),
+		value: text("value").notNull(),
+	},
+	(table) => [primaryKey({ columns: [table.recipientId, table.questionId] })],
+);
+
+export const projectSavedSearches = marketEntry.table(
+	"project_saved_searches",
+	{
+		searchId: uuid("search_id").defaultRandom().primaryKey(),
+		projectId: uuid("project_id")
+			.notNull()
+			.references(() => siteProjects.projectId, { onDelete: "cascade" }),
+		label: text("label").notNull(),
+		criteria: jsonb("criteria").notNull(),
+		createdBy: text("created_by").notNull(),
+		createdAt: timestamp("created_at", { withTimezone: true })
+			.defaultNow()
+			.notNull(),
+		lastEvaluatedAt: timestamp("last_evaluated_at", { withTimezone: true }),
+	},
+	(table) => [
+		check(
+			"project_saved_searches_label_check",
+			sql`char_length(${table.label}) between 1 and 120`,
+		),
+		check(
+			"project_saved_searches_criteria_check",
+			sql`jsonb_typeof(${table.criteria}) = 'object'`,
+		),
+	],
+);
+
+export const projectNotifications = marketEntry.table(
+	"project_notifications",
+	{
+		notificationId: uuid("notification_id").defaultRandom().primaryKey(),
+		projectId: uuid("project_id")
+			.notNull()
+			.references(() => siteProjects.projectId, { onDelete: "cascade" }),
+		kind: text("kind").notNull(),
+		title: text("title").notNull(),
+		body: text("body").notNull(),
+		refId: text("ref_id"),
+		dedupeKey: text("dedupe_key").notNull(),
+		createdAt: timestamp("created_at", { withTimezone: true })
+			.defaultNow()
+			.notNull(),
+		readAt: timestamp("read_at", { withTimezone: true }),
+	},
+	(table) => [
+		unique("project_notifications_project_dedupe_key").on(
+			table.projectId,
+			table.dedupeKey,
+		),
+		index("project_notifications_project_created_idx").on(
+			table.projectId,
+			table.createdAt,
+		),
+		check(
+			"project_notifications_kind_check",
+			sql`${table.kind} in ('new_matching_parcel', 'lease_status_changed', 'data_release')`,
+		),
+	],
+);
+
+export const floodSources = marketEntry.table(
+	"flood_sources",
+	{
+		sourceId: uuid("source_id").defaultRandom().primaryKey(),
+		code: text("code").notNull().unique(),
+		name: text("name").notNull(),
+		provider: text("provider").notNull(),
+		url: text("url").notNull(),
+		returnPeriod: text("return_period").notNull(),
+		periodLabel: text("period_label").notNull(),
+		resolutionM: numeric("resolution_m").notNull(),
+		isDemo: boolean("is_demo").default(true).notNull(),
+		coverage: geometry("coverage").notNull(),
+	},
+	(table) => [
+		index("flood_sources_coverage_gist").using("gist", table.coverage),
+		check("flood_sources_url_check", sql`${table.url} ~ '^https://'`),
+		check("flood_sources_resolution_check", sql`${table.resolutionM} > 0`),
+		check(
+			"flood_sources_coverage_valid_check",
+			sql`ST_IsValid(${table.coverage}) and ST_SRID(${table.coverage}) = 4326`,
+		),
+	],
+);
+
+export const floodHazardZones = marketEntry.table(
+	"flood_hazard_zones",
+	{
+		zoneId: uuid("zone_id").defaultRandom().primaryKey(),
+		sourceId: uuid("source_id")
+			.notNull()
+			.references(() => floodSources.sourceId, { onDelete: "cascade" }),
+		depthClass: text("depth_class").notNull(),
+		geom: geometry("geom").notNull(),
+	},
+	(table) => [
+		index("flood_hazard_zones_geom_gist").using("gist", table.geom),
+		check(
+			"flood_hazard_zones_depth_class_check",
+			sql`${table.depthClass} in ('low', 'medium', 'high', 'very_high')`,
+		),
+		check(
+			"flood_hazard_zones_geom_valid_check",
+			sql`ST_IsValid(${table.geom}) and ST_SRID(${table.geom}) = 4326`,
+		),
+	],
+);
+
+export const fxReferenceRates = marketEntry.table(
+	"fx_reference_rates",
+	{
+		rateType: text("rate_type").notNull(),
+		currency: text("currency").notNull(),
+		vndPerUnit: numeric("vnd_per_unit", { precision: 18, scale: 6 }).notNull(),
+		validFrom: date("valid_from").notNull(),
+		validTo: date("valid_to").notNull(),
+		documentNo: text("document_no"),
+		sourceCode: text("source_code").default("SBV").notNull(),
+		sourceUrl: text("source_url").notNull(),
+		retrievedAt: timestamp("retrieved_at", { withTimezone: true })
+			.defaultNow()
+			.notNull(),
+	},
+	(table) => [
+		primaryKey({ columns: [table.rateType, table.currency, table.validFrom] }),
+		index("fx_reference_rates_currency_period_idx").on(
+			table.currency,
+			table.validFrom,
+			table.validTo,
+		),
+		check(
+			"fx_reference_rates_type_check",
+			sql`${table.rateType} in ('sbv_central', 'sbv_tax_cross')`,
+		),
+		check(
+			"fx_reference_rates_currency_check",
+			sql`${table.currency} ~ '^[A-Z]{3}$'`,
+		),
+		check("fx_reference_rates_value_check", sql`${table.vndPerUnit} > 0`),
+		check(
+			"fx_reference_rates_dates_check",
+			sql`${table.validTo} >= ${table.validFrom}`,
+		),
+		check(
+			"fx_reference_rates_url_check",
+			sql`${table.sourceUrl} ~ '^https://'`,
+		),
+	],
+);
+
+export const projectMemoShares = marketEntry.table(
+	"project_memo_shares",
+	{
+		shareId: uuid("share_id").defaultRandom().primaryKey(),
+		projectId: uuid("project_id")
+			.notNull()
+			.references(() => siteProjects.projectId, { onDelete: "cascade" }),
+		label: text("label").notNull(),
+		tokenHash: text("token_hash").notNull().unique(),
+		passwordSalt: text("password_salt").notNull(),
+		passwordHash: text("password_hash").notNull(),
+		payload: jsonb("payload").notNull(),
+		expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+		createdBy: text("created_by").notNull(),
+		createdAt: timestamp("created_at", { withTimezone: true })
+			.defaultNow()
+			.notNull(),
+		revokedAt: timestamp("revoked_at", { withTimezone: true }),
+		failedAttempts: integer("failed_attempts").default(0).notNull(),
+		lockedUntil: timestamp("locked_until", { withTimezone: true }),
+		viewCount: integer("view_count").default(0).notNull(),
+	},
+	(table) => [
+		index("project_memo_shares_project_idx").on(
+			table.projectId,
+			table.createdAt,
+		),
+		check(
+			"project_memo_shares_token_hash_check",
+			sql`${table.tokenHash} ~ '^[0-9a-f]{64}$'`,
+		),
+		check(
+			"project_memo_shares_label_check",
+			sql`char_length(${table.label}) between 1 and 160`,
+		),
+		check(
+			"project_memo_shares_payload_check",
+			sql`jsonb_typeof(${table.payload}) = 'object'`,
+		),
+		check(
+			"project_memo_shares_expiry_check",
+			sql`${table.expiresAt} > ${table.createdAt} and ${table.expiresAt} <= ${table.createdAt} + interval '31 days'`,
+		),
+	],
+);
+
+export const projectMemoSessions = marketEntry.table(
+	"project_memo_sessions",
+	{
+		sessionHash: text("session_hash").primaryKey(),
+		shareId: uuid("share_id")
+			.notNull()
+			.references(() => projectMemoShares.shareId, { onDelete: "cascade" }),
+		expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+	},
+	(table) => [
+		index("project_memo_sessions_share_idx").on(table.shareId),
+		check(
+			"project_memo_sessions_hash_check",
+			sql`${table.sessionHash} ~ '^[0-9a-f]{64}$'`,
+		),
+	],
+);
+
+export const partnerParkAccess = marketEntry.table(
+	"partner_park_access",
+	{
+		orgId: uuid("org_id")
+			.notNull()
+			.references(() => portalOrganizations.orgId, { onDelete: "cascade" }),
+		parkId: uuid("park_id")
+			.notNull()
+			.references(() => industrialParks.parkId, { onDelete: "cascade" }),
+		grantedBy: text("granted_by").notNull(),
+		grantedAt: timestamp("granted_at", { withTimezone: true })
+			.defaultNow()
+			.notNull(),
+	},
+	(table) => [primaryKey({ columns: [table.orgId, table.parkId] })],
+);
+
+export const partnerSubmissions = marketEntry.table(
+	"partner_submissions",
+	{
+		submissionId: uuid("submission_id").defaultRandom().primaryKey(),
+		orgId: uuid("org_id")
+			.notNull()
+			.references(() => portalOrganizations.orgId, { onDelete: "cascade" }),
+		parkCode: text("park_code").notNull(),
+		payload: jsonb("payload").notNull(),
+		status: text("status").default("pending").notNull(),
+		submittedBy: uuid("submitted_by")
+			.notNull()
+			.references(() => portalUsers.userId),
+		submittedAt: timestamp("submitted_at", { withTimezone: true })
+			.defaultNow()
+			.notNull(),
+		firstReviewer: text("first_reviewer"),
+		firstReviewedAt: timestamp("first_reviewed_at", { withTimezone: true }),
+		finalReviewer: text("final_reviewer"),
+		finalReviewedAt: timestamp("final_reviewed_at", { withTimezone: true }),
+		reviewNote: text("review_note"),
+	},
+	(table) => [
+		index("partner_submissions_status_idx").on(table.status, table.submittedAt),
+		check(
+			"partner_submissions_status_check",
+			sql`${table.status} in ('pending', 'reviewed', 'approved', 'rejected')`,
+		),
+		check(
+			"partner_submissions_payload_check",
+			sql`jsonb_typeof(${table.payload}) = 'object'`,
+		),
+		check(
+			"partner_submissions_four_eyes_check",
+			sql`${table.finalReviewer} is null or ${table.finalReviewer} <> ${table.firstReviewer}`,
+		),
+		check(
+			"partner_submissions_order_check",
+			sql`${table.status} not in ('reviewed', 'approved') or ${table.firstReviewer} is not null`,
+		),
+		check(
+			"partner_submissions_approved_check",
+			sql`${table.status} <> 'approved' or ${table.finalReviewer} is not null`,
+		),
+	],
+);
+
+export const siteSurveyChecklists = marketEntry.table(
+	"site_survey_checklists",
+	{
+		surveyId: uuid("survey_id")
+			.primaryKey()
+			.references(() => siteProjectSurveys.surveyId, { onDelete: "cascade" }),
+		items: jsonb("items").notNull(),
+		updatedBy: text("updated_by").notNull(),
+		updatedAt: timestamp("updated_at", { withTimezone: true })
+			.defaultNow()
+			.notNull(),
+	},
+	(table) => [
+		check(
+			"site_survey_checklists_items_check",
+			sql`jsonb_typeof(${table.items}) = 'object'`,
+		),
+	],
+);
+
+export const siteSurveyPhotos = marketEntry.table(
+	"site_survey_photos",
+	{
+		photoId: uuid("photo_id").primaryKey(),
+		surveyId: uuid("survey_id")
+			.notNull()
+			.references(() => siteProjectSurveys.surveyId, { onDelete: "cascade" }),
+		takenAt: timestamp("taken_at", { withTimezone: true }).notNull(),
+		latitude: numeric("latitude", { precision: 9, scale: 6 }),
+		longitude: numeric("longitude", { precision: 9, scale: 6 }),
+		accuracyM: numeric("accuracy_m"),
+		caption: text("caption"),
+		mime: text("mime").notNull(),
+		bytes: bytea("bytes").notNull(),
+		sha256: text("sha256").notNull(),
+		createdBy: text("created_by").notNull(),
+		createdAt: timestamp("created_at", { withTimezone: true })
+			.defaultNow()
+			.notNull(),
+	},
+	(table) => [
+		index("site_survey_photos_survey_idx").on(table.surveyId, table.takenAt),
+		check(
+			"site_survey_photos_mime_check",
+			sql`${table.mime} in ('image/jpeg', 'image/webp')`,
+		),
+		check(
+			"site_survey_photos_size_check",
+			sql`octet_length(${table.bytes}) between 1 and 3145728`,
+		),
+		check(
+			"site_survey_photos_coords_check",
+			sql`(${table.latitude} is null) = (${table.longitude} is null)`,
+		),
+	],
+);
+
+export const projectInquiries = marketEntry.table(
+	"project_inquiries",
+	{
+		projectId: uuid("project_id")
+			.notNull()
+			.references(() => siteProjects.projectId, { onDelete: "cascade" }),
+		inquiryId: uuid("inquiry_id")
+			.notNull()
+			.references(() => investorInquiries.inquiryId, { onDelete: "cascade" }),
+		referenceCode: text("reference_code").notNull(),
+		createdBy: text("created_by").notNull(),
+		createdAt: timestamp("created_at", { withTimezone: true })
+			.defaultNow()
+			.notNull(),
+	},
+	(table) => [primaryKey({ columns: [table.projectId, table.inquiryId] })],
+);
+
+export const aiDrafts = marketEntry.table(
+	"ai_drafts",
+	{
+		draftId: uuid("draft_id").defaultRandom().primaryKey(),
+		kind: text("kind").notNull(),
+		subject: text("subject").notNull(),
+		sourceName: text("source_name").notNull(),
+		sourceSha256: text("source_sha256"),
+		payload: jsonb("payload").notNull(),
+		model: text("model").notNull(),
+		status: text("status").default("draft").notNull(),
+		createdBy: text("created_by").notNull(),
+		createdAt: timestamp("created_at", { withTimezone: true })
+			.defaultNow()
+			.notNull(),
+		confirmedBy: text("confirmed_by"),
+		confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
+		appliedBy: text("applied_by"),
+		appliedAt: timestamp("applied_at", { withTimezone: true }),
+	},
+	(table) => [
+		index("ai_drafts_kind_subject_idx").on(
+			table.kind,
+			table.subject,
+			table.createdAt,
+		),
+		check(
+			"ai_drafts_kind_check",
+			sql`${table.kind} in ('park_specs', 'legal_requirement', 'rfi_comparison')`,
+		),
+		check(
+			"ai_drafts_status_check",
+			sql`${table.status} in ('draft', 'confirmed', 'applied', 'discarded')`,
+		),
+		check(
+			"ai_drafts_payload_check",
+			sql`jsonb_typeof(${table.payload}) = 'object'`,
+		),
+		check(
+			"ai_drafts_confirm_check",
+			sql`${table.status} not in ('confirmed', 'applied') or ${table.confirmedBy} is not null`,
+		),
+		check(
+			"ai_drafts_four_eyes_check",
+			sql`${table.appliedBy} is null or ${table.appliedBy} <> ${table.confirmedBy}`,
+		),
+	],
+);
+
+export const partnerApiClients = marketEntry.table(
+	"partner_api_clients",
+	{
+		clientId: uuid("client_id").defaultRandom().primaryKey(),
+		orgId: uuid("org_id").references(() => portalOrganizations.orgId, {
+			onDelete: "set null",
+		}),
+		name: text("name").notNull(),
+		keyPrefix: text("key_prefix").notNull(),
+		keyHash: text("key_hash").notNull().unique(),
+		scopes: text("scopes").array().notNull(),
+		allowedOrigins: text("allowed_origins")
+			.array()
+			.default(sql`'{}'::text[]`)
+			.notNull(),
+		rateLimitPerMin: integer("rate_limit_per_min").default(120).notNull(),
+		status: text("status").default("active").notNull(),
+		createdBy: text("created_by").notNull(),
+		createdAt: timestamp("created_at", { withTimezone: true })
+			.defaultNow()
+			.notNull(),
+		expiresAt: timestamp("expires_at", { withTimezone: true }),
+		revokedAt: timestamp("revoked_at", { withTimezone: true }),
+		lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+	},
+	(table) => [
+		index("partner_api_clients_status_idx").on(table.status, table.createdAt),
+		check(
+			"partner_api_clients_name_check",
+			sql`char_length(${table.name}) between 2 and 160`,
+		),
+		check(
+			"partner_api_clients_key_prefix_check",
+			sql`char_length(${table.keyPrefix}) between 8 and 24`,
+		),
+		check(
+			"partner_api_clients_key_hash_check",
+			sql`${table.keyHash} ~ '^[0-9a-f]{64}$'`,
+		),
+		check(
+			"partner_api_clients_scopes_check",
+			sql`cardinality(${table.scopes}) >= 1 and ${table.scopes} <@ ARRAY['map:read', 'geographies:read', 'parcels:read', 'flood:read', 'widget:embed']::text[]`,
+		),
+		check(
+			"partner_api_clients_rate_check",
+			sql`${table.rateLimitPerMin} between 10 and 2000`,
+		),
+		check(
+			"partner_api_clients_status_check",
+			sql`${table.status} in ('active', 'revoked')`,
+		),
+	],
+);
+
+export const partnerApiQuotas = marketEntry.table(
+	"partner_api_quotas",
+	{
+		clientId: uuid("client_id")
+			.notNull()
+			.references(() => partnerApiClients.clientId, { onDelete: "cascade" }),
+		windowStart: timestamp("window_start", { withTimezone: true }).notNull(),
+		requests: integer("requests").notNull(),
+	},
+	(table) => [
+		primaryKey({ columns: [table.clientId, table.windowStart] }),
+		index("partner_api_quotas_window_idx").on(table.windowStart),
+		check("partner_api_quotas_requests_check", sql`${table.requests} >= 0`),
+	],
+);
+
+export const revokedOperatorSessions = marketEntry.table(
+	"revoked_operator_sessions",
+	{
+		jti: uuid("jti").primaryKey(),
+		actor: text("actor").notNull(),
+		expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+		revokedAt: timestamp("revoked_at", { withTimezone: true })
+			.defaultNow()
+			.notNull(),
+	},
+	(table) => [index("revoked_operator_sessions_exp_idx").on(table.expiresAt)],
 );

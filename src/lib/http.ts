@@ -80,3 +80,81 @@ export async function readBoundedJson(request: Request, maxBytes: number) {
 		reader.releaseLock();
 	}
 }
+
+const MUTATION_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+const SESSION_COOKIE_PATTERN =
+	/(?:^|;\s*)(?:ecom_operator_session|ecom_portal_session)=/;
+
+export function verifySameOriginMutation(request: Request): Response | null {
+	if (!MUTATION_METHODS.has(request.method.toUpperCase())) return null;
+
+	const fetchSite = request.headers.get("sec-fetch-site")?.trim().toLowerCase();
+	if (fetchSite === "cross-site") {
+		return error("Cross-site state-changing request rejected.", 403);
+	}
+
+	let requestUrl: URL;
+	try {
+		requestUrl = new URL(request.url);
+	} catch {
+		return error("Invalid request origin.", 400);
+	}
+	const hostHeader = request.headers.get("host")?.trim();
+	const forwardedProto = request.headers
+		.get("x-forwarded-proto")
+		?.split(",", 1)[0]
+		?.trim()
+		.toLowerCase();
+	const protocol =
+		forwardedProto === "http" || forwardedProto === "https"
+			? `${forwardedProto}:`
+			: requestUrl.protocol;
+	let expectedOrigin = requestUrl.origin;
+	if (hostHeader) {
+		try {
+			expectedOrigin = new URL(`${protocol}//${hostHeader}`).origin;
+		} catch {
+			return error("Invalid request origin.", 400);
+		}
+	}
+
+	const originHeader = request.headers.get("origin");
+	if (originHeader !== null) {
+		try {
+			const origin = new URL(originHeader).origin;
+			if (!origin || origin === "null" || origin !== expectedOrigin) {
+				return error("Cross-origin mutation rejected.", 403);
+			}
+			return null;
+		} catch {
+			return error("Cross-origin mutation rejected.", 403);
+		}
+	}
+
+	const refererHeader = request.headers.get("referer");
+	if (refererHeader !== null) {
+		try {
+			const refererOrigin = new URL(refererHeader).origin;
+			if (
+				!refererOrigin ||
+				refererOrigin === "null" ||
+				refererOrigin !== expectedOrigin
+			) {
+				return error("Cross-origin mutation rejected.", 403);
+			}
+			return null;
+		} catch {
+			return error("Cross-origin mutation rejected.", 403);
+		}
+	}
+
+	const cookieHeader = request.headers.get("cookie") ?? "";
+	if (
+		request.headers.get("authorization") === null &&
+		SESSION_COOKIE_PATTERN.test(cookieHeader)
+	) {
+		return error("Same-origin header required for session mutations.", 403);
+	}
+
+	return null;
+}

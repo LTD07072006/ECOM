@@ -1,6 +1,8 @@
 import { expect, type Page, test } from "@playwright/test";
 
 const base = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000";
+const stewardToken = process.env.E2E_RELEASE_STEWARD_TOKEN;
+const reviewerToken = process.env.E2E_RELEASE_REVIEWER_TOKEN;
 
 test("CSV previews valid positions and row errors, then appends only unique candidates", async ({
 	page,
@@ -10,7 +12,10 @@ test("CSV previews valid positions and row errors, then appends only unique cand
 		name: "Project candidates",
 		exact: true,
 	});
-	await section.getByRole("button", { name: "Import candidate CSV" }).click();
+	await page.getByRole("button", { name: "Candidates", exact: true }).click();
+	const importer = section.getByRole("region", {
+		name: "Import candidates from CSV",
+	});
 	const file = {
 		name: "candidates.csv",
 		mimeType: "text/csv",
@@ -25,39 +30,50 @@ test("CSV previews valid positions and row errors, then appends only unique cand
 			].join("\r\n"),
 		),
 	};
-	await section.getByLabel("Candidate CSV file").setInputFiles(file);
+	await importer.getByLabel("Choose CSV file").setInputFiles(file);
+	await importer.getByRole("button", { name: "Preview", exact: true }).click();
 	await expect(
-		section.getByRole("region", { name: "Candidate preview map" }),
+		importer.getByRole("img", { name: "Preview map of valid candidates" }),
 	).toBeVisible();
-	await expect(
-		section.getByRole("button", { name: "2 · Gateway Warehouse", exact: true }),
-	).toBeVisible();
-	const rows = section.getByRole("table").getByRole("row");
-	await expect(rows.filter({ hasText: "Broken coordinate" })).toContainText(
-		"Provide both valid coordinates",
-	);
+	const summary = importer.getByRole("group", { name: "Status" });
+	await expect(summary).toContainText("Valid: 2");
+	await expect(summary).toContainText("Errors: 2");
+	await expect(summary).toContainText("Duplicates: 1");
+	const rows = importer.getByRole("table").getByRole("row");
+	await expect(rows.nth(3)).toContainText("ngoài Việt Nam");
 	await expect(rows.filter({ hasText: /gateway warehouse/ })).toContainText(
-		"Duplicate",
+		"Duplicate in file, line 2",
 	);
-	await expect(rows.filter({ hasText: "Address only" })).toContainText(
-		"Address needs lookup",
+	await expect(rows.nth(5)).toContainText(
+		"Thiếu tọa độ (chưa hỗ trợ geocode địa chỉ)",
 	);
-	await section
-		.getByRole("button", { name: "Import valid candidates" })
+	await importer
+		.getByRole("button", { name: "Import 2 valid rows", exact: true })
+		.click();
+	const savedCandidates = section.getByRole("table").first();
+	await expect(savedCandidates.getByRole("row")).toHaveCount(3);
+	await expect(savedCandidates).toContainText("Gateway Warehouse");
+	await expect(savedCandidates).toContainText("Retail unit");
+	await page.reload();
+	await page.getByRole("button", { name: "Candidates", exact: true }).click();
+	const reloadedSection = page.getByRole("region", {
+		name: "Project candidates",
+		exact: true,
+	});
+	await expect(
+		reloadedSection.getByRole("table").first().getByRole("row"),
+	).toHaveCount(3);
+	const reloadedImporter = reloadedSection.getByRole("region", {
+		name: "Import candidates from CSV",
+	});
+	await reloadedImporter.getByLabel("Choose CSV file").setInputFiles(file);
+	await reloadedImporter
+		.getByRole("button", { name: "Preview", exact: true })
 		.click();
 	await expect(
-		section.getByText("Added 2 candidates. Skipped 3 rows."),
-	).toBeVisible();
-	await page.reload();
-	await section.getByText("Saved candidates (2)").click();
-	await expect(section.getByRole("listitem")).toHaveCount(2);
-	await expect(section.getByRole("listitem").first()).toContainText(
-		"Gateway Warehouse",
-	);
-	await section.getByRole("button", { name: "Import candidate CSV" }).click();
-	await section.getByLabel("Candidate CSV file").setInputFiles(file);
-	await expect(
-		section.getByRole("button", { name: "Import valid candidates" }),
+		reloadedImporter.getByRole("button", {
+			name: "Import 0 valid rows",
+		}),
 	).toBeDisabled();
 	await page.setViewportSize({ width: 390, height: 844 });
 	expect(
@@ -65,7 +81,7 @@ test("CSV previews valid positions and row errors, then appends only unique cand
 	).toBeLessThanOrEqual(390);
 });
 
-test("address-only candidates require a location choice before import when WeMap is available", async ({
+test("address-only candidates stay out of import until coordinates are supplied", async ({
 	page,
 }) => {
 	await createProject(page, "Address candidate screening");
@@ -73,74 +89,42 @@ test("address-only candidates require a location choice before import when WeMap
 		name: "Project candidates",
 		exact: true,
 	});
-	await section.getByRole("button", { name: "Import candidate CSV" }).click();
-	await section.getByLabel("Candidate CSV file").setInputFiles({
+	await page.getByRole("button", { name: "Candidates", exact: true }).click();
+	const importer = section.getByRole("region", {
+		name: "Import candidates from CSV",
+	});
+	await importer.getByLabel("Choose CSV file").setInputFiles({
 		name: "addresses.csv",
 		mimeType: "text/csv",
 		buffer: Buffer.from(
-			"name,address\nWarehouse by address,Example Investment Street\n",
+			"name,address,latitude,longitude\nWarehouse by address,Example Investment Street,,\n",
 		),
 	});
-	await expect(section.getByText("Address needs lookup")).toBeVisible();
+	await importer.getByRole("button", { name: "Preview", exact: true }).click();
+	const row = importer.getByRole("table").getByRole("row").nth(1);
+	await expect(row).toContainText("Thiếu tọa độ (chưa hỗ trợ geocode địa chỉ)");
 	await expect(
-		section.getByRole("button", { name: "Import valid candidates" }),
+		importer.getByRole("button", { name: "Import 0 valid rows" }),
 	).toBeDisabled();
-	const search = section.getByRole("button", {
-		name: "Find address coordinates",
-	});
-	if (!(await search.isVisible())) {
-		await expect(
-			section.getByText(/needs a configured WeMap browser key/),
-		).toBeVisible();
-		return;
-	}
-	await page.route(
-		(url) => url.hostname === "apis.wemap.asia",
-		(route) =>
-			route.fulfill({
-				json: {
-					features: [
-						{
-							properties: {
-								id: "north",
-								label: "Example Investment Street, Hà Nội",
-							},
-							geometry: { coordinates: [105.83, 21.02] },
-						},
-						{
-							properties: {
-								id: "port",
-								label: "Example Investment Street, Hải Phòng",
-							},
-							geometry: { coordinates: [106.67, 20.85] },
-						},
-					],
-				},
-				headers: { "Access-Control-Allow-Origin": "*" },
-			}),
-	);
-	await search.click();
-	await expect(section.getByText("Choose the matching address")).toBeVisible();
-	await expect(
-		section.getByRole("button", { name: "Import valid candidates" }),
-	).toBeDisabled();
-	await section.getByLabel("Choose a location").selectOption("1");
-	await expect(section.getByRole("table")).toContainText(
-		"20.850000, 106.670000",
-	);
-	await section
-		.getByRole("button", { name: "Import valid candidates" })
-		.click();
-	await expect(
-		section.getByText("Added 1 candidates. Skipped 0 rows."),
-	).toBeVisible();
 });
 
 async function createProject(page: Page, name: string) {
+	const projectsLoaded = page.waitForResponse(
+		(response) =>
+			new URL(response.url()).pathname === "/api/projects" &&
+			response.request().method() === "GET",
+	);
 	await page.goto(`${base}/projects`);
-	await expect(page.getByText("Loading projects…")).toHaveCount(0);
+	const projectsResponse = await projectsLoaded;
+	if (projectsResponse.status() === 401) {
+		if (!stewardToken)
+			throw new Error("Set E2E_RELEASE_STEWARD_TOKEN for project E2E.");
+		await page.getByLabel("Operator token").fill(stewardToken);
+		await page.getByRole("button", { name: "Sign in", exact: true }).click();
+	}
+	await expect(page.getByLabel("Project name")).toBeVisible();
 	await page.getByLabel("Project name").fill(name);
-	await page.getByLabel("Selection criteria").fill("Port within 30 minutes");
+	await page.getByLabel("Target provinces (comma separated)").fill("Hải Phòng");
 	const created = page.waitForResponse(
 		(response) =>
 			response.url().endsWith("/api/projects") &&
@@ -154,22 +138,27 @@ async function createProject(page: Page, name: string) {
 	return new URL(page.url()).pathname;
 }
 
-async function invite(page: Page, label: string, role: "viewer" | "editor") {
-	await page.getByLabel("Invitee label").fill(label);
-	await page.getByLabel("Access level").selectOption(role);
+async function invite(page: Page, actor: string, role: "viewer" | "editor") {
+	await page.getByLabel("Email or operator account").fill(actor);
+	await page.getByLabel("Role").selectOption(role);
 	const created = page.waitForResponse(
 		(response) =>
-			response.url().endsWith("/access") &&
+			response.url().endsWith("/members") &&
 			response.request().method() === "POST",
 	);
-	await page.getByRole("button", { name: "Create invite link" }).click();
+	await page.getByRole("button", { name: "Invite member" }).click();
 	expect((await created).status()).toBe(201);
-	const link = page.getByLabel("Invitation link");
-	await expect(link).toHaveValue(/\/projects\/join#[\w-]{43}$/);
-	return link.inputValue();
+	await expect(page.getByRole("table")).toContainText(actor);
 }
 
-test("owners invite viewers and editors, stale edits fail, and revocation removes access", async ({
+async function signInOperator(page: Page, token: string | undefined) {
+	if (!token)
+		throw new Error("Set E2E_RELEASE_REVIEWER_TOKEN for project E2E.");
+	await page.getByLabel("Operator token").fill(token);
+	await page.getByRole("button", { name: "Sign in", exact: true }).click();
+}
+
+test("owners manage viewer and editor access, and revocation removes access", async ({
 	page,
 	browser,
 }) => {
@@ -181,19 +170,16 @@ test("owners invite viewers and editors, stale edits fail, and revocation remove
 	const editor = await browser.newPage();
 	try {
 		await viewer.goto(base + path);
-		await expect(viewer.getByRole("main").getByRole("alert")).toContainText(
-			"unavailable in this browser",
-		);
-		const viewLink = await invite(page, "Pilot viewer", "viewer");
-		await viewer.goto(viewLink);
-		await viewer.getByRole("button", { name: "Accept invitation" }).click();
-		await expect(viewer.getByText("Retail · Can view")).toBeVisible();
 		await expect(
-			viewer.getByRole("button", { name: "Edit project details" }),
-		).toHaveCount(0);
-		await expect(
-			viewer.getByRole("heading", { name: "Project access" }),
-		).toHaveCount(0);
+			viewer.getByRole("heading", {
+				name: "Sign in to view this project",
+			}),
+		).toBeVisible();
+		await page.getByRole("button", { name: "Members", exact: true }).click();
+		await invite(page, "ci-reviewer", "viewer");
+		await signInOperator(viewer, reviewerToken);
+		await expect(viewer.getByText("Retail · Viewer")).toBeVisible();
+		await expect(viewer.getByLabel("Target provinces")).toHaveCount(0);
 		expect(
 			await viewer.evaluate(() => document.documentElement.scrollWidth),
 		).toBeLessThanOrEqual(390);
@@ -202,91 +188,46 @@ test("owners invite viewers and editors, stale edits fail, and revocation remove
 		});
 		expect(blocked.status()).toBe(403);
 
-		await editor.goto(viewLink);
-		await editor.getByRole("button", { name: "Accept invitation" }).click();
-		await expect(editor.getByRole("main").getByRole("alert")).toContainText(
-			"already used",
-		);
-
-		const editLink = await invite(page, "Pilot editor", "editor");
-		await editor.goto(editLink);
-		await editor.getByRole("button", { name: "Accept invitation" }).click();
-		await expect(editor.getByText("Retail · Can edit")).toBeVisible();
-		await expect(
-			editor.getByRole("heading", { name: "Project access" }),
-		).toHaveCount(0);
-		const blockedInvite = await editor.request.post(`${api}/access`, {
-			data: { label: "Extra user", role: "viewer" },
+		await invite(page, "ci-reviewer", "editor");
+		await editor.goto(base + path);
+		await signInOperator(editor, reviewerToken);
+		await expect(editor.getByText("Retail · Editor")).toBeVisible();
+		const blockedInvite = await editor.request.post(`${api}/members`, {
+			data: { actor: "ci-steward", role: "viewer" },
 		});
 		expect(blockedInvite.status()).toBe(403);
-		await editor.getByRole("button", { name: "Edit project details" }).click();
-		await editor
-			.getByLabel("Selection criteria")
-			.fill("Port within 20 minutes");
+		await editor.getByLabel("Target provinces").fill("Hải Phòng");
 		await editor.getByRole("button", { name: "Save changes" }).click();
-		await expect(editor.getByText("Port within 20 minutes")).toBeVisible();
-		const stale = await page.request.patch(api, {
-			data: { revision: 1, change: { kind: "date", date: "2027-01-15" } },
-		});
-		expect(stale.status()).toBe(409);
-		const ownerCookie = (await page.context().cookies(api)).find(
-			(cookie) => cookie.name === "ecom_project_browser",
+		await expect(editor.getByLabel("Target provinces")).toHaveValue(
+			"Hải Phòng",
 		);
-		expect(ownerCookie).toMatchObject({
-			httpOnly: true,
-			sameSite: "Strict",
-			path: "/api/projects",
-		});
-		await viewer.reload();
-		await expect(viewer.getByText("Port within 20 minutes")).toBeVisible();
+		await editor.reload();
+		await expect(editor.getByLabel("Target provinces")).toHaveValue(
+			"Hải Phòng",
+		);
 		await page.reload();
-		await page
-			.getByRole("listitem")
-			.filter({ hasText: "Pilot viewer" })
-			.getByRole("button", { name: "Revoke access" })
-			.click();
-		await expect(page.getByText("Pilot viewer")).toHaveCount(0);
-		await viewer.reload();
-		await expect(viewer.getByRole("main").getByRole("alert")).toContainText(
-			"unavailable in this browser",
-		);
-		await expect(viewer.getByText("Port within 20 minutes")).toHaveCount(0);
+		await page.getByRole("button", { name: "Members", exact: true }).click();
+		const reviewerRow = page
+			.getByRole("row")
+			.filter({ hasText: "ci-reviewer" });
+		await reviewerRow.getByRole("button", { name: "Remove" }).click();
+		await expect(reviewerRow).toHaveCount(0);
+		const revoked = await editor.request.get(api);
+		expect(revoked.status()).toBe(404);
 	} finally {
 		await viewer.close();
 		await editor.close();
 	}
 });
 
-async function attach(page: Page, action: string, name: string) {
-	await page.getByRole("button", { name: action, exact: true }).click();
-	await page.getByLabel("Choose a project").selectOption({ label: name });
-	await page
-		.getByRole("button", { name: "Save to project", exact: true })
-		.click();
-	await expect(
-		page.getByRole("link", { name: `Saved to ${name}.` }),
-	).toBeVisible();
-}
-
-test("shortlist, snapshot, and ordered visit plan attach from their existing screens", async ({
-	page,
-	browser,
-}) => {
-	test.setTimeout(120_000);
+test("shortlist project picker loads editable projects", async ({ page }) => {
 	const name = "Attachment workspace";
-	const path = await createProject(page, name);
+	await createProject(page, name);
 	const hanoi = await page.request.get(
 		`${base}/api/geographies?q=Ha%20Noi&level=province`,
 	);
-	const hcm = await page.request.get(
-		`${base}/api/geographies?q=Ho%20Chi%20Minh&level=province`,
-	);
 	expect(hanoi.ok()).toBe(true);
-	expect(hcm.ok()).toBe(true);
-	const ids = [
-		(await hanoi.json()).data[0].id,
-		(await hcm.json()).data[0].id,
-	] as string[];
+	const ids = [(await hanoi.json()).data[0].id] as string[];
 
 	await page.goto(base);
 	await page.evaluate(
@@ -294,53 +235,16 @@ test("shortlist, snapshot, and ordered visit plan attach from their existing scr
 		ids,
 	);
 	await page.reload();
-	await attach(page, "Save shortlist to project", name);
-
-	await page.goto(`${base}/decision?sector=retail&geos=${ids.join(",")}`);
-	await attach(page, "Save snapshot to project", name);
-
-	const stops = new URLSearchParams({
-		label: "Pilot warehouse",
-		lng: "106.62",
-		lat: "20.87",
-		stops: JSON.stringify([
-			["Pilot warehouse", 106.62, 20.87],
-			["Service gate", 106.65, 20.84],
-		]),
-	});
-	await page.goto(`${base}/site-visit?${stops}`);
-	await attach(page, "Save plan to project", name);
-	await page.getByRole("link", { name: `Saved to ${name}.` }).click();
+	const projectsLoaded = page.waitForResponse(
+		(response) =>
+			new URL(response.url()).pathname === "/api/projects" &&
+			response.request().method() === "GET",
+	);
+	await page.getByRole("button", { name: "Save shortlist to project" }).click();
+	expect((await projectsLoaded).status()).toBe(200);
+	const projectPicker = page.getByLabel("Choose a project");
+	await expect(projectPicker).toContainText(name);
 	await expect(
-		page
-			.getByRole("region", { name: "Project shortlist" })
-			.getByRole("listitem"),
-	).toHaveCount(2);
-	await expect(
-		page.getByRole("link", { name: "Open snapshot" }),
-	).toHaveAttribute("href", /\/decision\?snapshotId=[\w-]+/);
-	await page.getByLabel("Visit date").fill("2027-01-15");
-	await page.getByRole("button", { name: "Save visit date" }).click();
-	await expect(page.getByText("Project updated.")).toBeVisible();
-	await page.reload();
-	await expect(page.getByLabel("Visit date")).toHaveValue("2027-01-15");
-	await expect(
-		page.getByRole("region", { name: "Site visit plan" }).getByRole("listitem"),
-	).toHaveText(["Pilot warehouse", "Service gate"]);
-	await page.getByRole("link", { name: "Open site visit plan" }).click();
-	await expect(
-		page.getByRole("heading", { name: "Site-visit itinerary" }),
+		page.getByRole("button", { name: "Save to project", exact: true }),
 	).toBeVisible();
-	expect(new URL(page.url()).searchParams.has("stops")).toBe(false);
-	const stranger = await browser.newPage();
-	try {
-		await stranger.goto(page.url());
-		await expect(stranger.getByRole("main").getByRole("alert")).toContainText(
-			"unavailable in this browser",
-		);
-		await expect(stranger.getByText("Pilot warehouse")).toHaveCount(0);
-	} finally {
-		await stranger.close();
-	}
-	expect(path).toContain("/projects/");
 });

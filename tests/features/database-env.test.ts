@@ -33,7 +33,7 @@ test("DATABASE_URL enforces TLS for non-loopback hosts in production and rejects
 		},
 		() => {
 			expect(() => appEnv.DATABASE_URL).toThrow(
-				"Set sslmode=require or verify-full in DATABASE_URL for production.",
+				"Set sslmode=verify-ca or verify-full in DATABASE_URL for production.",
 			);
 		},
 	);
@@ -47,12 +47,42 @@ test("DATABASE_URL enforces TLS for non-loopback hosts in production and rejects
 		},
 		() => {
 			expect(() => appEnv.DATABASE_URL).toThrow(
-				"Set sslmode=require or verify-full in DATABASE_URL for production.",
+				"Set sslmode=verify-ca or verify-full in DATABASE_URL for production.",
 			);
 		},
 	);
 
-	for (const mode of ["require", "verify-ca", "verify-full"]) {
+	withEnv(
+		{
+			NODE_ENV: "production",
+			DATABASE_URL:
+				"postgresql://runtime:pass@db.example.com:5432/market_entry?sslmode=require",
+			ECOM_DATABASE_ALLOW_INSECURE: undefined,
+			ECOM_DATABASE_ALLOW_SSL_REQUIRE: undefined,
+		},
+		() => {
+			expect(() => appEnv.DATABASE_URL).toThrow(
+				"Set sslmode=verify-ca or verify-full in DATABASE_URL for production.",
+			);
+		},
+	);
+
+	withEnv(
+		{
+			NODE_ENV: "production",
+			DATABASE_URL:
+				"postgresql://runtime:pass@db.example.com:5432/market_entry?sslmode=require",
+			ECOM_DATABASE_ALLOW_INSECURE: undefined,
+			ECOM_DATABASE_ALLOW_SSL_REQUIRE: "1",
+		},
+		() => {
+			expect(appEnv.DATABASE_URL).toBe(
+				"postgresql://runtime:pass@db.example.com:5432/market_entry?sslmode=require",
+			);
+		},
+	);
+
+	for (const mode of ["verify-ca", "verify-full"]) {
 		const url = `postgresql://runtime:pass@db.example.com:5432/market_entry?sslmode=${mode}`;
 		withEnv(
 			{

@@ -23,7 +23,15 @@ const createStudySchema = z.object({
 		.string()
 		.trim()
 		.regex(/^[A-Z0-9_-]{3,48}$/, "Invalid study code."),
-	sector: z.enum(["retail", "manufacturing", "logistics", "enterprise"]),
+	sector: z.enum([
+		"retail",
+		"manufacturing",
+		"logistics",
+		"enterprise",
+		"data_center",
+		"semiconductor",
+		"agritech_coldchain",
+	]),
 	titleVi: z.string().trim().min(3).max(200),
 	titleEn: z.string().trim().min(3).max(200),
 	segment: z.string().trim().min(2).max(160),
