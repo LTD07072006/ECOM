@@ -6,7 +6,10 @@ import {
 } from "../../../../../../../features/ai/extraction";
 import { requireProjectAccess } from "../../../../../../../features/projects/access";
 import { getRfiComparison } from "../../../../../../../features/rfi/repository";
-import { observeApi } from "../../../../../../../lib/api-operations";
+import {
+	boundedQuery,
+	observeApi,
+} from "../../../../../../../lib/api-operations";
 import { error, json } from "../../../../../../../lib/http";
 
 export const dynamic = "force-dynamic";
@@ -20,9 +23,10 @@ const ids = z.object({
 
 export async function GET(request: Request, { params }: Params) {
 	return observeApi(
-		"internal",
+		"projects",
 		request,
 		async () => {
+			if (!boundedQuery(request)) return error("Invalid query.", 400);
 			const p = ids.safeParse(await params);
 			if (!p.success) return error("Invalid id.", 400);
 			const access = await requireProjectAccess(
@@ -52,9 +56,10 @@ export async function GET(request: Request, { params }: Params) {
 /** Draft summary of differences between RFI answers; every quoted value is checked against the answers. */
 export async function POST(request: Request, { params }: Params) {
 	return observeApi(
-		"internal",
+		"ai_rfi_summary",
 		request,
 		async () => {
+			if (!boundedQuery(request)) return error("Invalid query.", 400);
 			const p = ids.safeParse(await params);
 			if (!p.success) return error("Invalid id.", 400);
 			const access = await requireProjectAccess(
@@ -73,7 +78,11 @@ export async function POST(request: Request, { params }: Params) {
 				kind: "rfi_comparison",
 				subject: `${p.data.projectId}:${p.data.rfiId}`,
 				sourceName: comparison.rfi.title,
-				payload: { ...result.summary, rejectedClaims: result.rejected },
+				payload: {
+					...result.summary,
+					rejectedClaims: result.rejected,
+					warnings: result.warnings,
+				},
 				model: result.model,
 				actor: access.identity.actor,
 			});

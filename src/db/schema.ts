@@ -1,10 +1,12 @@
 import { sql } from "drizzle-orm";
+import type { SegmentProfile } from "../features/decision/survey-framework";
 import type { ProjectCandidate } from "../features/projects/candidates";
 import {
 	boolean,
 	check,
 	customType,
 	date,
+	doublePrecision,
 	foreignKey,
 	index,
 	integer,
@@ -184,6 +186,10 @@ export const decisionScenarioSnapshots = marketEntry.table(
 			table.datasetRelease,
 			table.geographyRelease,
 			table.surveyRelease,
+		),
+		check(
+			"decision_scenario_snapshots_sector_check",
+			sql`${table.sector} in ('retail', 'manufacturing', 'logistics', 'enterprise', 'data_center', 'semiconductor', 'agritech_coldchain')`,
 		),
 	],
 );
@@ -1184,6 +1190,7 @@ export const surveyStudies = marketEntry.table(
 		titleVi: text("title_vi").notNull(),
 		titleEn: text("title_en").notNull(),
 		segment: text("segment").notNull(),
+		segmentProfile: jsonb("segment_profile").$type<SegmentProfile | null>(),
 		method: text("method").notNull(),
 		sampleSize: integer("sample_size").notNull(),
 		periodStart: date("period_start").notNull(),
@@ -1738,6 +1745,7 @@ export const industrialParks = marketEntry.table(
 		partnerName: text("partner_name").notNull(),
 		partnerUrl: text("partner_url").notNull(),
 		isDemo: boolean("is_demo").default(true).notNull(),
+		provenance: jsonb("provenance"),
 		boundary: geometry("boundary").notNull(),
 		powerCapacityMva: numeric("power_capacity_mva"),
 		waterSupplyM3Day: numeric("water_supply_m3_day"),
@@ -1971,6 +1979,58 @@ export const projectNotifications = marketEntry.table(
 	],
 );
 
+export const projectEmailPreferences = marketEntry.table(
+	"project_email_preferences",
+	{
+		projectId: uuid("project_id")
+			.notNull()
+			.references(() => siteProjects.projectId, { onDelete: "cascade" }),
+		userId: uuid("user_id")
+			.notNull()
+			.references(() => portalUsers.userId, { onDelete: "cascade" }),
+		enabledAt: timestamp("enabled_at", { withTimezone: true })
+			.defaultNow()
+			.notNull(),
+	},
+	(table) => [primaryKey({ columns: [table.projectId, table.userId] })],
+);
+
+export const projectEmailDeliveries = marketEntry.table(
+	"project_email_deliveries",
+	{
+		notificationId: uuid("notification_id")
+			.notNull()
+			.references(() => projectNotifications.notificationId, {
+				onDelete: "cascade",
+			}),
+		userId: uuid("user_id")
+			.notNull()
+			.references(() => portalUsers.userId, { onDelete: "cascade" }),
+		createdAt: timestamp("created_at", { withTimezone: true })
+			.defaultNow()
+			.notNull(),
+		nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true })
+			.defaultNow()
+			.notNull(),
+		status: text("status").default("pending").notNull(),
+		attempts: integer("attempts").default(0).notNull(),
+	},
+	(table) => [
+		primaryKey({ columns: [table.notificationId, table.userId] }),
+		index("project_email_deliveries_pending_idx")
+			.on(table.nextAttemptAt)
+			.where(sql`${table.status} = 'pending'`),
+		check(
+			"project_email_deliveries_status_check",
+			sql`${table.status} in ('pending', 'sent', 'failed', 'skipped')`,
+		),
+		check(
+			"project_email_deliveries_attempts_check",
+			sql`${table.attempts} between 0 and 5`,
+		),
+	],
+);
+
 export const floodSources = marketEntry.table(
 	"flood_sources",
 	{
@@ -1982,6 +2042,12 @@ export const floodSources = marketEntry.table(
 		returnPeriod: text("return_period").notNull(),
 		periodLabel: text("period_label").notNull(),
 		resolutionM: numeric("resolution_m").notNull(),
+		provenance: jsonb("provenance").$type<{
+			license: string;
+			reviewedBy: string;
+			reviewedOn: string;
+			approvalRef: string;
+		}>(),
 		isDemo: boolean("is_demo").default(true).notNull(),
 		coverage: geometry("coverage").notNull(),
 	},
@@ -2394,4 +2460,81 @@ export const revokedOperatorSessions = marketEntry.table(
 			.notNull(),
 	},
 	(table) => [index("revoked_operator_sessions_exp_idx").on(table.expiresAt)],
+);
+
+export const marketActors = marketEntry.table(
+	"market_actors",
+	{
+		actorId: uuid("actor_id").defaultRandom().primaryKey(),
+		geoId: uuid("geo_id")
+			.notNull()
+			.references(() => geoUnits.geoId),
+		sector: text("sector").notNull(),
+		actorKind: text("actor_kind").notNull(),
+		name: text("name").notNull(),
+		address: text("address"),
+		latitude: doublePrecision("latitude"),
+		longitude: doublePrecision("longitude"),
+		channelPresence: text("channel_presence").notNull().default("unknown"),
+		sourceName: text("source_name").notNull(),
+		sourceUrl: text("source_url").notNull(),
+		sourceLicense: text("source_license").notNull(),
+		licenseVerified: boolean("license_verified").notNull().default(false),
+		isDemo: boolean("is_demo").notNull().default(false),
+		verificationStatus: text("verification_status").notNull().default("draft"),
+		createdBy: text("created_by").notNull(),
+		verifiedBy: text("verified_by"),
+		verifiedAt: timestamp("verified_at", { withTimezone: true }),
+		reviewNote: text("review_note"),
+		createdAt: timestamp("created_at", { withTimezone: true })
+			.defaultNow()
+			.notNull(),
+		updatedAt: timestamp("updated_at", { withTimezone: true })
+			.defaultNow()
+			.notNull(),
+	},
+	(table) => [
+		index("market_actors_geo_sector_status_idx").on(
+			table.geoId,
+			table.sector,
+			table.verificationStatus,
+		),
+		index("market_actors_status_created_idx").on(
+			table.verificationStatus,
+			table.createdAt,
+		),
+		check(
+			"market_actors_sector_check",
+			sql`${table.sector} in ('retail', 'manufacturing', 'logistics', 'enterprise', 'data_center', 'semiconductor', 'agritech_coldchain')`,
+		),
+		check(
+			"market_actors_kind_check",
+			sql`${table.actorKind} in ('competitor', 'distributor', 'supplier', 'retail_chain', 'service_provider')`,
+		),
+		check(
+			"market_actors_channel_check",
+			sql`${table.channelPresence} in ('offline', 'online', 'omnichannel', 'b2b_direct', 'unknown')`,
+		),
+		check(
+			"market_actors_lat_check",
+			sql`${table.latitude} is null or (${table.latitude} >= 8 and ${table.latitude} <= 24)`,
+		),
+		check(
+			"market_actors_lon_check",
+			sql`${table.longitude} is null or (${table.longitude} >= 102 and ${table.longitude} <= 110)`,
+		),
+		check(
+			"market_actors_coords_pair_check",
+			sql`(${table.latitude} is null and ${table.longitude} is null) or (${table.latitude} is not null and ${table.longitude} is not null)`,
+		),
+		check("market_actors_url_check", sql`${table.sourceUrl} ~ '^https://'`),
+		check(
+			"market_actors_status_check",
+			sql`${table.verificationStatus} in ('draft', 'verified', 'rejected', 'retired')`,
+		),
+		check(
+			"market_actors_verified_four_eyes_check",
+			sql`${table.verificationStatus} <> 'verified' or (${table.verifiedBy} is not null and ${table.verifiedBy} <> ${table.createdBy} and ${table.licenseVerified} = true and ${table.isDemo} = false)`,
+		),
+	],
 );

@@ -198,6 +198,7 @@ export async function upsertPilotParks(
 	data: PilotParkData,
 ): Promise<{ parks: number; parcels: number }> {
 	return databasePool().begin(async (sql) => {
+		let parkCount = 0;
 		let parcelCount = 0;
 		for (const park of data.parks) {
 			const parkRows = await sql<{ park_id: string }[]>`
@@ -214,10 +215,12 @@ export async function upsertPilotParks(
 					partner_url = excluded.partner_url,
 					is_demo = true,
 					boundary = excluded.boundary
+				where industrial_parks.is_demo
 				returning park_id
 			`;
 			const parkId = parkRows[0]?.park_id;
-			if (!parkId) throw new Error("park_upsert_failed");
+			if (!parkId) continue;
+			parkCount += 1;
 
 			for (const parcel of park.parcels) {
 				const inserted = await sql<{ parcel_id: string }[]>`
@@ -239,15 +242,20 @@ export async function upsertPilotParks(
 					`;
 				} else {
 					const existing = await sql<
-						{ parcel_id: string; lease_status: Parcel["leaseStatus"] }[]
+						{
+							parcel_id: string;
+							lease_status: Parcel["leaseStatus"];
+							is_demo: boolean;
+						}[]
 					>`
-						select parcel_id, lease_status
+						select parcel_id, lease_status, is_demo
 						from market_entry.industrial_parcels
 						where park_id = ${parkId} and code = ${parcel.code}
 						for update
 					`;
 					const row = existing[0];
 					if (!row) throw new Error("parcel_upsert_failed");
+					if (!row.is_demo) continue;
 					if (row.lease_status !== parcel.leaseStatus) {
 						await sql`
 							insert into market_entry.industrial_parcel_events
@@ -268,6 +276,6 @@ export async function upsertPilotParks(
 				parcelCount += 1;
 			}
 		}
-		return { parks: data.parks.length, parcels: parcelCount };
+		return { parks: parkCount, parcels: parcelCount };
 	});
 }

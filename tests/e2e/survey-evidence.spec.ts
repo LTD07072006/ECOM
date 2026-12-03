@@ -56,6 +56,16 @@ test("survey drafts can be published, verified, and retired", async ({
 			.getByLabel("Source URL (HTTPS, optional)")
 			.fill("https://example.test/e2e-survey");
 		await page.getByLabel("Mark as synthetic DEMO study").uncheck();
+		await expect(
+			page.getByRole("button", { name: "Save draft", exact: true }),
+		).toBeDisabled();
+		await page
+			.getByLabel("Paste survey aggregates")
+			.fill(
+				"provinceCode,sampleSize,optionLabel,valuePercent\n01,300,Unmet need,0\n79,300,Unmet need,43.5",
+			);
+		const preview = page.getByRole("table", { name: "Preview rows to save" });
+		await expect(preview.getByText("43.5%")).toBeVisible();
 
 		const createdResponse = page.waitForResponse(
 			(response) =>
@@ -84,6 +94,10 @@ test("survey drafts can be published, verified, and retired", async ({
 				response.url() === internalUrl &&
 				response.request().method() === "PATCH",
 		);
+		await row.getByRole("button", { name: "Check data quality" }).click();
+		await expect(
+			row.getByRole("heading", { name: "Survey quality report" }),
+		).toBeVisible();
 		await row.getByRole("button", { name: "Publish", exact: true }).click();
 		const publishResult = await publishedResponse;
 		expect(publishResult.status()).toBe(200);
@@ -103,15 +117,14 @@ test("survey drafts can be published, verified, and retired", async ({
 		});
 		await expect(forbiddenVerification.status()).toBe(403);
 
-		const verifiedResponse = await request.patch(internalUrl, {
-			headers: { Authorization: `Bearer ${reviewer}` },
-			data: {
-				studyId,
-				publicationStatus: "published",
-				verificationReference: "E2E reviewer source verification",
-			},
-		});
-		await expect(verifiedResponse.status()).toBe(200);
+		await page.getByLabel("Steward token").fill(reviewer);
+		await page.getByRole("button", { name: "Load survey studies" }).click();
+		await row.getByRole("button", { name: "Check data quality" }).click();
+		await row
+			.getByLabel("Source review reference")
+			.fill("E2E reviewer source verification");
+		await row.getByRole("button", { name: "Verify published study" }).click();
+		await expect(row.locator(".legal-review-badge")).toContainText("Verified");
 		await expect(await publicStudy()).toMatchObject({
 			evidenceStatus: "verified",
 		});
@@ -121,6 +134,7 @@ test("survey drafts can be published, verified, and retired", async ({
 			data: { studyId, publicationStatus: "retired" },
 		});
 		await expect(retiredResponse.status()).toBe(200);
+		await page.getByLabel("Steward token").fill(steward);
 		await page.getByRole("button", { name: "Load survey studies" }).click();
 		await expect(row).toContainText("retired");
 		await expect(await publicStudy()).toBeUndefined();

@@ -1055,6 +1055,12 @@ export const en = {
 	"surveys.loadFailed": "Failed to load survey studies.",
 	"surveys.loadedCount": "Loaded {count} survey study record(s).",
 	"surveys.createTitle": "Register or update a customer needs study",
+	"surveys.importHelp":
+		"Import collected totals as CSV or TSV using province code, sample size, response label and percentage. Up to 340 rows and 32 KB.",
+	"surveys.importPaste": "Paste survey aggregates",
+	"surveys.importPreview": "Preview rows to save",
+	"surveys.importFailed":
+		"Could not read the survey aggregate file. Check its format and size.",
 	"surveys.code": "Study code",
 	"surveys.titleVi": "Title (Vietnamese)",
 	"surveys.titleEn": "Title (English)",
@@ -1161,6 +1167,56 @@ export const en = {
 		"The published province catalog is unavailable.",
 	"surveys.quality.issue.noMacroPair":
 		"At least two provinces in the demand cohort need compatible and approved macro indicators.",
+	"surveys.quality.issue.b2bMetricOnB2cSegment":
+		"B2B_SUPPLIER_CRITERIA cannot be applied to a B2C customer segment.",
+	"surveys.indicatorPresetLabel": "Needs/wants standard metrics (§2.5)",
+	"surveys.indicatorScoringTag": "Scoring metric",
+	"surveys.indicatorContextTag": "Context evidence",
+	"surveys.indicator.UNMET_NEEDS_RATE": "Top unmet needs",
+	"surveys.indicator.PURCHASE_CHANNEL_PREFERENCE":
+		"Purchase channel preference",
+	"surveys.indicator.WILLINGNESS_TO_PAY_BAND": "Willingness-to-pay band",
+	"surveys.indicator.PURCHASE_FREQUENCY": "Purchase frequency",
+	"surveys.indicator.B2B_SUPPLIER_CRITERIA": "B2B supplier criteria",
+	"surveys.disclosure.title": "Publication disclosures (§2.5)",
+	"surveys.disclosure.UNMET_NEEDS_RATE":
+		"Requires question code, sample size, method, and survey period.",
+	"surveys.disclosure.PURCHASE_CHANNEL_PREFERENCE":
+		"Self-reported survey preference — distinguish from observed transaction records.",
+	"surveys.disclosure.WILLINGNESS_TO_PAY_BAND":
+		"Stated willingness-to-pay band from survey structure — do not treat as verified market transaction prices.",
+	"surveys.disclosure.PURCHASE_FREQUENCY":
+		"Interpret with the documented recall window and sample structure.",
+	"surveys.disclosure.B2B_SUPPLIER_CRITERIA":
+		"Describe the target industry and the buyer decision-maker role.",
+	"surveys.disclosure.missingRecallPeriod":
+		"Recall period is not recorded in the structured segment profile.",
+	"surveys.disclosure.missingBuyerRole":
+		"Buyer decision-maker role is not recorded for this B2B supplier criteria study.",
+	"surveys.disclosure.b2bSegmentMismatch":
+		"B2B supplier criteria should be paired with a B2B customer segment.",
+	"surveys.segmentFramework.toggle":
+		"Declare 4-dimension B2C/B2B segment profile (§2.3)",
+	"surveys.segmentFramework.title": "4-dimension customer segment (§2.3)",
+	"surveys.segmentFramework.customerType": "Customer type",
+	"surveys.segmentFramework.b2c": "B2C Consumer",
+	"surveys.segmentFramework.b2b": "B2B Enterprise",
+	"surveys.segmentFramework.allTypes": "All customer types",
+	"surveys.segmentFramework.filterLabel": "Customer segment type",
+	"surveys.segmentFramework.geography": "Geography",
+	"surveys.segmentFramework.geographyB2cHint":
+		"Province/commune, urban–rural, catchment zone",
+	"surveys.segmentFramework.geographyB2bHint":
+		"Industrial parks, service clusters, operating zone",
+	"surveys.segmentFramework.demographicsB2c": "Demographics",
+	"surveys.segmentFramework.orgB2b": "Organization profile",
+	"surveys.segmentFramework.behavior": "Purchasing behavior",
+	"surveys.segmentFramework.needsWants": "Needs & wants",
+	"surveys.segmentFramework.recallPeriod": "Recall period (for frequency)",
+	"surveys.segmentFramework.buyerRole": "Buying decision role (for B2B)",
+	"surveys.segmentFramework.applySummary": "Fill summary into Segment field",
+	"surveys.segmentFramework.notStructured":
+		"4-dimension B2C/B2B profile not declared; showing legacy segment label only.",
 
 	"micro.tabsAria": "Place profile views",
 	"micro.tabOverview": "Overview & Indicators",
@@ -1408,8 +1464,14 @@ export const en = {
 	"driveTime.unconfigured":
 		"The drive-time service is unavailable in this environment.",
 	"driveTime.method":
-		"Estimated travel from this point by car, without live traffic. Calculating sends this location’s coordinates to the routing service.",
+		"Estimated travel from this point by car. Calculating sends this location’s coordinates to the routing service.",
 	"driveTime.run": "Calculate drive-time areas",
+	"driveTime.trafficEnabled":
+		"The routing server reports live traffic data. Coverage may vary by road.",
+	"driveTime.trafficUnavailable":
+		"Live traffic was unavailable. The result uses modeled speeds.",
+	"driveTime.trafficModel":
+		"The result uses modeled speeds without live traffic.",
 	"driveTime.busy": "Calculating drive-time areas…",
 	"driveTime.clear": "Clear areas",
 	"driveTime.showMap": "View areas on the map",

@@ -1,3 +1,8 @@
+x-production-database: &production-database
+  DATABASE_URL: ${ECOM_CONTAINER_DATABASE_URL:-${DATABASE_URL:-postgres://market_entry:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the ignored .env file}@db:5432/market_entry}}
+  ECOM_DATABASE_ALLOW_INSECURE: ${ECOM_DATABASE_ALLOW_INSECURE:-}
+  ECOM_DATABASE_ALLOW_SSL_REQUIRE: ${ECOM_DATABASE_ALLOW_SSL_REQUIRE:-}
+
 services:
   app:
     profiles: ["app"]
@@ -10,14 +15,12 @@ services:
     ports:
       - "127.0.0.1:${ECOM_APP_PORT:-3000}:3000"
     environment:
+      <<: *production-database
       NODE_ENV: production
-      DATABASE_URL: ${DATABASE_URL:-postgres://market_entry:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the ignored .env file}@db:5432/market_entry}
       ECOM_OPERATORS: ${ECOM_OPERATORS:-}
       ECOM_REQUIRE_NAMED_OPERATORS: ${ECOM_REQUIRE_NAMED_OPERATORS:-1}
       ECOM_TRUSTED_PROXY_TOKEN: ${ECOM_TRUSTED_PROXY_TOKEN:-}
       ECOM_ALLOW_DIRECT_INGRESS: ${ECOM_ALLOW_DIRECT_INGRESS:-}
-      ECOM_DATABASE_ALLOW_INSECURE: ${ECOM_DATABASE_ALLOW_INSECURE:-}
-      ECOM_DATABASE_ALLOW_SSL_REQUIRE: ${ECOM_DATABASE_ALLOW_SSL_REQUIRE:-}
       ECOM_SESSION_SECRET: ${ECOM_SESSION_SECRET:-}
       ECOM_QUOTA_HMAC_KEY: ${ECOM_QUOTA_HMAC_KEY:-}
       ECOM_EMBED_SECRET: ${ECOM_EMBED_SECRET:-}
@@ -26,8 +29,15 @@ services:
       NEXT_PUBLIC_WEMAP_TOKEN: ${NEXT_PUBLIC_WEMAP_TOKEN:-}
       WEMAP_MAP_TOKEN: ${WEMAP_MAP_TOKEN:-}
       WEMAP_SERVER_TOKEN: ${WEMAP_SERVER_TOKEN:-}
+      ECOM_MAIL_TRANSPORT: ${ECOM_MAIL_TRANSPORT:-}
+      ECOM_MAIL_FROM: ${ECOM_MAIL_FROM:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      ECOM_PROJECT_EMAIL_ORIGIN: ${ECOM_PROJECT_EMAIL_ORIGIN:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ANTHROPIC_AUTH_TOKEN: ${ANTHROPIC_AUTH_TOKEN:-}
       ECOM_VALHALLA_URL: ${ECOM_VALHALLA_URL:-}
       ECOM_VALHALLA_TOKEN: ${ECOM_VALHALLA_TOKEN:-}
+      ECOM_VALHALLA_LIVE_TRAFFIC: ${ECOM_VALHALLA_LIVE_TRAFFIC:-0}
       INQUIRY_PRIVACY_CONTROLLER: ${INQUIRY_PRIVACY_CONTROLLER:-}
       INQUIRY_PRIVACY_EMAIL: ${INQUIRY_PRIVACY_EMAIL:-}
     depends_on:
@@ -58,6 +68,7 @@ services:
       WEMAP_SERVER_TOKEN: ${WEMAP_SERVER_TOKEN:-}
       ECOM_VALHALLA_URL: ${ECOM_VALHALLA_URL:-}
       ECOM_VALHALLA_TOKEN: ${ECOM_VALHALLA_TOKEN:-}
+      ECOM_VALHALLA_LIVE_TRAFFIC: ${ECOM_VALHALLA_LIVE_TRAFFIC:-0}
     depends_on:
       db:
         condition: service_healthy
@@ -93,11 +104,13 @@ services:
     stop_grace_period: 60s
     command: ["bun", "run", "mail:scheduler"]
     environment:
-      DATABASE_URL: postgres://market_entry:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the ignored .env file}@db:5432/market_entry
-      ECOM_MAIL_TRANSPORT: ${ECOM_MAIL_TRANSPORT:-log}
+      <<: *production-database
+      NODE_ENV: production
+      ECOM_MAIL_TRANSPORT: ${ECOM_MAIL_TRANSPORT:-disabled}
       ECOM_MAIL_FROM: ${ECOM_MAIL_FROM:-}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       ECOM_STEWARD_NOTIFY_EMAIL: ${ECOM_STEWARD_NOTIFY_EMAIL:-}
+      ECOM_PROJECT_EMAIL_ORIGIN: ${ECOM_PROJECT_EMAIL_ORIGIN:-}
     depends_on:
       db:
         condition: service_healthy
@@ -107,6 +120,22 @@ services:
       timeout: 15s
       start_period: 1m
       retries: 2
+  project-monitors:
+    profiles: ["mail"]
+    build:
+      context: .
+      target: maintenance
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    command: ["bun", "run", "monitors:run", "--watch"]
+    environment:
+      <<: *production-database
+      NODE_ENV: production
+      ECOM_PROJECT_MONITOR_INTERVAL_MS: ${ECOM_PROJECT_MONITOR_INTERVAL_MS:-300000}
+    depends_on:
+      db:
+        condition: service_healthy
   db:
     image: postgis/postgis:16-3.4@sha256:44126d872ac91993766c341e369c539e8196614321765d36a6f1bab0419a5fa5
     container_name: ${ECOM_DB_CONTAINER:-vietnam-investor-platform-db}

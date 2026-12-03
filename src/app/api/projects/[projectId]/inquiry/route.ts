@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { databasePool } from "../../../../../db/pool";
+import { resolveProvinceLocations } from "../../../../../features/geography/database-repository";
 import {
 	deliverInquiryNotifications,
 	parseRequestLocale,
@@ -36,15 +37,18 @@ const bodySchema = z.object({
 // Province geo ids (published release) that contain the project's candidates.
 async function candidateProvinceIds(points: { lat: number; lng: number }[]) {
 	if (points.length === 0) return [];
-	const rows = await databasePool()<{ geo_id: string }[]>`
-		select distinct geo.geo_id
-		from jsonb_to_recordset(${databasePool().json(points)}) as p(lat float8, lng float8)
-		join market_entry.geo_boundaries b on ST_Covers(b.geom, ST_SetSRID(ST_MakePoint(p.lng, p.lat), 4326))
-		join market_entry.geo_units geo on geo.geo_id = b.geo_id and geo.level = 'province'
-		join market_entry.geography_versions v on v.geography_version_id = geo.geography_version_id and v.status = 'active'
-		join market_entry.dataset_versions d on d.dataset_version_id = b.dataset_version_id and d.publication_status = 'published'
-		limit 20`;
-	return rows.map((r) => r.geo_id);
+	const rows = await databasePool().begin(
+		"isolation level repeatable read read only",
+		(tx) =>
+			resolveProvinceLocations(
+				tx,
+				tx`
+			select (point->>'lat')::float8 as lat, (point->>'lng')::float8 as lng, point_id
+			from jsonb_array_elements(${tx.json(points)}::jsonb) with ordinality as items(point, point_id)
+		`,
+			),
+	);
+	return rows.slice(0, 20).map((r) => r.geo_id);
 }
 
 /** Turn a ready project into an inquiry routed to the provincial IPAs of its candidates. */
@@ -103,10 +107,13 @@ export async function POST(
 				new Date(),
 				makeInquiryReference,
 				parseRequestLocale(request),
+				async (tx, created) => {
+					await tx`
+						insert into market_entry.project_inquiries (project_id, inquiry_id, reference_code, created_by)
+						values (${parsedId.data}, ${created.inquiryId}, ${created.referenceCode}, ${access.identity.actor})
+					`;
+				},
 			);
-			await databasePool()`
-				insert into market_entry.project_inquiries (project_id, inquiry_id, reference_code, created_by)
-				values (${parsedId.data}, ${result.inquiryId}, ${result.referenceCode}, ${access.identity.actor})`;
 			await deliverInquiryNotifications(result.inquiryId).catch(() => {});
 			return json(
 				{ data: { referenceCode: result.referenceCode } },

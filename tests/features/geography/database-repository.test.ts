@@ -161,13 +161,13 @@ databaseTest(
 		}
 
 		const seeded = await seedDefaultLegalReadiness();
-		expect(seeded.references).toBeGreaterThanOrEqual(10);
-		expect(seeded.requirements).toBe(28);
+		expect(seeded.references).toBeGreaterThanOrEqual(20);
+		expect(seeded.requirements).toBe(32);
 		const checklist = await loadLegalChecklistBySector();
-		expect(checklist.retail).toHaveLength(4);
+		expect(checklist.retail).toHaveLength(6);
 		expect(checklist.manufacturing).toHaveLength(4);
 		expect(checklist.logistics).toHaveLength(4);
-		expect(checklist.enterprise).toHaveLength(4);
+		expect(checklist.enterprise).toHaveLength(6);
 	},
 );
 

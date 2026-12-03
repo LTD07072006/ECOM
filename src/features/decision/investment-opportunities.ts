@@ -28,9 +28,9 @@ export type InvestmentOpportunityItem = {
 	opportunityType: OpportunityType;
 	title: { vi: string; en: string };
 	description: { vi: string; en: string };
-	totalAreaHa: number;
-	availableAreaHa: number;
-	occupancyPercent: number;
+	totalAreaHa: number | null;
+	availableAreaHa: number | null;
+	occupancyPercent: number | null;
 	investmentMinUsdM: number | null;
 	investmentMaxUsdM: number | null;
 	powerCapacityMw: number | null;

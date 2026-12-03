@@ -119,6 +119,10 @@ export async function createInquiry(
 	now = new Date(),
 	referenceFor = makeInquiryReference,
 	locale: NotificationLocale = "en",
+	onCreatedTx?: (
+		tx: postgres.TransactionSql,
+		created: { inquiryId: string; referenceCode: string },
+	) => Promise<void>,
 ) {
 	return databasePool().begin(async (tx) => {
 		const provenance = await resolveProvenance(tx, submission.geographyIds);
@@ -142,10 +146,12 @@ export async function createInquiry(
         values (${inquiry.inquiry_id}, 'public', 'submitted', 'new', ${now}, ${submission.noticeVersion})
       `;
 			await enqueueInquiryNotifications(tx, inquiry.inquiry_id, locale);
-			return {
+			const created = {
 				inquiryId: inquiry.inquiry_id,
 				referenceCode: inquiry.reference_code,
 			};
+			if (onCreatedTx) await onCreatedTx(tx, created);
+			return created;
 		}
 		throw new Error("Unable to allocate an inquiry reference.");
 	});
@@ -186,7 +192,7 @@ export async function updateInquiry(
 			if (!transition.ok) throw new InquiryError(transition.error, 409);
 			await tx`
         update market_entry.investor_inquiries
-        set status = ${update.status}, close_reason = ${update.closeReason ?? null}
+        set status = ${update.status}, close_reason = ${update.status === "closed" ? (update.closeReason ?? null) : null}
         where inquiry_id = ${current.inquiry_id}
       `;
 			await tx`
@@ -221,7 +227,7 @@ function likePattern(value: string | undefined): string | null {
 
 export async function listInquiries(filters: InquiryReportFilters) {
 	const pageSize = Math.min(Math.max(filters.pageSize ?? 50, 1), 100);
-	const page = Math.max(filters.page ?? 1, 1);
+	const page = Math.min(Math.max(Math.trunc(filters.page ?? 1), 1), 10_000);
 	const offset = (page - 1) * pageSize;
 	const countryPattern = likePattern(filters.country);
 	const sectorPattern = likePattern(filters.sector);
@@ -309,8 +315,8 @@ export async function inquiryAnalytics(
         count(*) filter (where status='closed')::int closed_count,
         count(contacted_at)::float / nullif(count(*), 0) contacted_rate,
         count(qualified_at)::float / nullif(count(*), 0) qualified_rate,
-        avg(extract(epoch from (contacted_at-created_at))/3600)::float contacted_hours,
-        avg(extract(epoch from (qualified_at-created_at))/3600)::float qualified_hours
+        avg(extract(epoch from (contacted_at-created_at))/3600) filter (where contacted_at >= created_at)::float contacted_hours,
+        avg(extract(epoch from (qualified_at-created_at))/3600) filter (where qualified_at >= created_at)::float qualified_hours
       from filtered
     )
     select jsonb_build_object(

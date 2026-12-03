@@ -37,7 +37,20 @@ export function normalizeWemapRoute(
 		throw new Error("Invalid route duration");
 	if (
 		route.geometry.type !== "LineString" ||
-		route.geometry.coordinates.length < 2
+		route.geometry.coordinates.length < 2 ||
+		!route.geometry.coordinates.every(
+			(coordinate) =>
+				Array.isArray(coordinate) &&
+				coordinate.length >= 2 &&
+				typeof coordinate[0] === "number" &&
+				typeof coordinate[1] === "number" &&
+				Number.isFinite(coordinate[0]) &&
+				Number.isFinite(coordinate[1]) &&
+				coordinate[0] >= -180 &&
+				coordinate[0] <= 180 &&
+				coordinate[1] >= -90 &&
+				coordinate[1] <= 90,
+		)
 	)
 		throw new Error("Invalid route geometry");
 	return {

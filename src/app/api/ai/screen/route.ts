@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { runScreening } from "../../../../features/ai/screening";
 import { projectIdentity } from "../../../../features/portal/identity";
-import { observeApi } from "../../../../lib/api-operations";
+import { boundedQuery, observeApi } from "../../../../lib/api-operations";
 import { error, json, readBoundedJson } from "../../../../lib/http";
 
 export const dynamic = "force-dynamic";
@@ -14,9 +14,10 @@ const bodySchema = z.object({ query: z.string().trim().min(5).max(1000) });
  */
 export function POST(request: Request) {
 	return observeApi(
-		"inquiries",
+		"ai_screen",
 		request,
 		async () => {
+			if (!boundedQuery(request)) return error("Invalid query.", 400);
 			const body = await readBoundedJson(request, 4096);
 			if (!body.ok) return error(body.message, body.status);
 			const parsed = bodySchema.safeParse(body.value);

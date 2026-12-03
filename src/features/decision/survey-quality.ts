@@ -8,6 +8,11 @@ import {
 	sectorScenarios,
 } from "./model";
 import {
+	getStudyDisclosures,
+	resolveNeedsWantsIndicator,
+	type SegmentProfile,
+} from "./survey-framework";
+import {
 	isSurveyDate,
 	isSurveyPercentage,
 	surveyEvidenceStatus,
@@ -37,6 +42,7 @@ export type SurveyQualityInput = {
 	periodEnd: string;
 	periodLabel: string;
 	segment: string;
+	segmentProfile?: SegmentProfile | null;
 	method: string;
 	sourceName: string;
 	sourceUrl: string | null;
@@ -138,6 +144,7 @@ export function inspectSurveyData(study: SurveyQualityInput) {
 		| "missingSource"
 		| "missingMethod"
 		| "synthetic"
+		| "b2bMetricOnB2cSegment"
 	> = [];
 	if (
 		publicationIssues.length ||
@@ -150,6 +157,17 @@ export function inspectSurveyData(study: SurveyQualityInput) {
 	if (!study.method.trim() || !study.segment.trim())
 		reviewIssues.push("missingMethod");
 	if (study.isDemo) reviewIssues.push("synthetic");
+	if (
+		study.segmentProfile?.customerType === "b2c" &&
+		study.rows.some(
+			(row) =>
+				row.questionCode &&
+				resolveNeedsWantsIndicator(row.questionCode)?.code ===
+					"B2B_SUPPLIER_CRITERIA",
+		)
+	) {
+		reviewIssues.push("b2bMetricOnB2cSegment");
+	}
 	return {
 		publicationIssues,
 		reviewIssues,
@@ -343,11 +361,20 @@ export function buildSurveyQualityReport(
 	) {
 		scoringIssues.push("noMacroPair");
 	}
+	const questionCodes = [
+		...new Set(
+			rows
+				.map((row) => row.questionCode)
+				.filter((code): code is string => Boolean(code)),
+		),
+	];
+	const disclosures = getStudyDisclosures(questionCodes, study.segmentProfile);
 	return {
 		...metadata,
 		revision,
 		sourceUrl: validation.sourceUrl,
 		evidenceStatus,
+		disclosures,
 		minimumSample: validation.minimumSample,
 		publicationIssues: validation.publicationIssues,
 		reviewIssues: validation.reviewIssues,

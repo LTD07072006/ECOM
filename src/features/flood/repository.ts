@@ -14,6 +14,12 @@ type FloodSource = {
 	period_label: string;
 	resolution_m: number;
 	is_demo: boolean;
+	provenance: {
+		license: string;
+		reviewedBy: string;
+		reviewedOn: string;
+		approvalRef: string;
+	} | null;
 };
 
 type FloodRow = FloodSource & {
@@ -39,6 +45,7 @@ export type FloodScreening = {
 		periodLabel: string;
 		resolutionM: number;
 		isDemo: boolean;
+		provenance?: { license: string; reviewedOn: string };
 	} | null;
 };
 
@@ -121,6 +128,12 @@ function screeningFromRow(
 			periodLabel: row.period_label,
 			resolutionM: Number(row.resolution_m),
 			isDemo: row.is_demo,
+			...(row.provenance && {
+				provenance: {
+					license: row.provenance.license,
+					reviewedOn: row.provenance.reviewedOn,
+				},
+			}),
 		},
 	};
 }
@@ -143,7 +156,10 @@ async function screenGeometry(
 				SELECT fs.*, ST_CollectionExtract(ST_Intersection(t.geom, fs.coverage), 3) AS geom
 				FROM market_entry.flood_sources fs
 				WHERE fs.coverage && t.geom AND ST_Relate(fs.coverage, t.geom, '2********')
-				ORDER BY fs.resolution_m ASC, fs.code ASC
+					and (fs.is_demo or fs.provenance is not null)
+				ORDER BY fs.is_demo ASC,
+					ST_Area(ST_CollectionExtract(ST_Intersection(t.geom, fs.coverage), 3)::geography) DESC,
+					fs.resolution_m ASC, fs.code ASC
 				LIMIT 1
 			) chosen ON true
 		), by_class AS (
@@ -177,7 +193,7 @@ async function screenGeometry(
 		)
 		SELECT
 			c.code, c.name, c.provider, c.url, c.return_period, c.period_label,
-			c.resolution_m::float8, c.is_demo,
+			c.resolution_m::float8, c.is_demo, c.provenance,
 			COALESCE(ST_Area(c.geom::geography) / NULLIF(c.target_area, 0), 0) AS covered_share,
 			low_area / NULLIF(c.target_area, 0) AS low_share,
 			medium_area / NULLIF(c.target_area, 0) AS medium_share,
@@ -279,7 +295,8 @@ export async function listFloodSources(): Promise<
 		SELECT code, name, provider, url, return_period, period_label, resolution_m::float8,
 			is_demo, ST_AsGeoJSON(coverage)::jsonb AS coverage
 		FROM market_entry.flood_sources
-		ORDER BY resolution_m ASC, code ASC
+		WHERE is_demo OR provenance IS NOT NULL
+		ORDER BY is_demo ASC, resolution_m ASC, code ASC
 	`;
 	return rows.map((row) => ({
 		code: row.code,

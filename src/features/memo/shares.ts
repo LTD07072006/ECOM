@@ -147,16 +147,32 @@ export async function unlockMemoShare(
 		return { ok: false, reason: "wrong_password" };
 	}
 	const session = randomBytes(32).toString("base64url");
-	const remaining = Math.floor(
-		(new Date(share.expires_at).getTime() - Date.now()) / 1000,
-	);
-	const maxAge = Math.max(60, Math.min(MEMO_SESSION_SECONDS, remaining));
-	await sql.begin(async (tx) => {
+	const maxAge = await sql.begin(async (tx) => {
+		const [current] = await tx<{ expires_at: Date }[]>`
+			select expires_at
+			from market_entry.project_memo_shares
+			where share_id = ${share.share_id}
+				and revoked_at is null
+			for update
+		`;
+		if (!current || new Date(current.expires_at) <= new Date()) return null;
+
+		const remaining = Math.floor(
+			(new Date(current.expires_at).getTime() - Date.now()) / 1000,
+		);
+		if (remaining <= 0) return null;
+
+		const sessionMaxAge = Math.min(
+			MEMO_SESSION_SECONDS,
+			Math.max(1, remaining),
+		);
 		await tx`update market_entry.project_memo_shares set failed_attempts = 0, locked_until = null where share_id = ${share.share_id}`;
 		await tx`delete from market_entry.project_memo_sessions where share_id = ${share.share_id} and expires_at < now()`;
 		await tx`insert into market_entry.project_memo_sessions (session_hash, share_id, expires_at)
-			values (${sha256(session)}, ${share.share_id}, now() + make_interval(secs => ${maxAge}))`;
+			values (${sha256(session)}, ${share.share_id}, now() + make_interval(secs => ${sessionMaxAge}))`;
+		return sessionMaxAge;
 	});
+	if (maxAge === null) return { ok: false, reason: "not_found" };
 	return { ok: true, session, maxAge };
 }
 

@@ -53,6 +53,7 @@ export function selectLegalReadinessItems(
 	return items.filter((item) => {
 		const channelMatches =
 			!filters.channel ||
+			filters.channel === "both" ||
 			item.channel === "both" ||
 			item.channel === filters.channel;
 		const investorMatches =
@@ -352,6 +353,60 @@ const DECREE_57_2018 = {
 	status: "effective" as const,
 };
 
+const LAW_PDPL_2025 = {
+	documentCode: "91/2025/QH15",
+	title: {
+		vi: "Luật Bảo vệ dữ liệu cá nhân 2025",
+		en: "Law on Personal Data Protection 2025",
+	},
+	issuingAuthority: {
+		vi: "Quốc hội Việt Nam",
+		en: "National Assembly of Vietnam",
+	},
+	issuedOn: "2025-06-26",
+	effectiveFrom: "2026-01-01",
+	effectiveTo: null,
+	officialUrl:
+		"https://vanban.chinhphu.vn/?classid=1&docid=214590&pageid=27160&typegroupid=3",
+	status: "effective" as const,
+};
+
+const LAW_ECOMMERCE_2025 = {
+	documentCode: "122/2025/QH15",
+	title: {
+		vi: "Luật Thương mại điện tử 2025",
+		en: "Law on E-Commerce 2025",
+	},
+	issuingAuthority: {
+		vi: "Quốc hội Việt Nam",
+		en: "National Assembly of Vietnam",
+	},
+	issuedOn: "2025-12-10",
+	effectiveFrom: "2026-07-01",
+	effectiveTo: null,
+	officialUrl:
+		"https://vanban.chinhphu.vn/?classid=1&docid=216503&pageid=27160&typegroupid=3",
+	status: "effective" as const,
+};
+
+const DECREE_342_2026 = {
+	documentCode: "342/2026/NĐ-CP",
+	title: {
+		vi: "Nghị định 342/2026/NĐ-CP về hoạt động mua bán hàng hóa của nhà đầu tư nước ngoài",
+		en: "Decree 342/2026/ND-CP on goods trading activities of foreign investors",
+	},
+	issuingAuthority: {
+		vi: "Chính phủ Việt Nam",
+		en: "Government of Vietnam",
+	},
+	issuedOn: "2026-08-31",
+	effectiveFrom: "2026-10-18",
+	effectiveTo: null,
+	officialUrl:
+		"https://vanban.chinhphu.vn/?classid=1&docid=219372&orggroupid=2&pageid=27160",
+	status: "effective" as const,
+};
+
 export const canonicalLegalReferences = [
 	LAW_INVESTMENT_2020,
 	LAW_ENTERPRISES_2020,
@@ -370,6 +425,9 @@ export const canonicalLegalReferences = [
 	DECREE_182_2024,
 	LAW_FOOD_SAFETY_2010,
 	DECREE_57_2018,
+	LAW_PDPL_2025,
+	LAW_ECOMMERCE_2025,
+	DECREE_342_2026,
 ] as const;
 
 export const defaultLegalChecklistBySector: LegalChecklistBySector = {
@@ -465,6 +523,52 @@ export const defaultLegalChecklistBySector: LegalChecklistBySector = {
 			},
 			reviewStatus: "to_verify",
 			reference: LAW_ENTERPRISES_2020,
+		},
+		{
+			id: "retail-foreign-trading-342",
+			code: "RETAIL_FOREIGN_TRADING_342",
+			sector: "retail",
+			geoId: null,
+			investorType: "foreign_investor",
+			channel: "both",
+			displayOrder: 5,
+			title: {
+				vi: "Quy định mua bán hàng hóa và cơ sở bán lẻ theo Nghị định 342/2026/NĐ-CP",
+				en: "Foreign goods-trading and retail outlet rules (Decree 342/2026/ND-CP)",
+			},
+			checklistItem: {
+				vi: "Đối chiếu quy định chuyển tiếp hoặc thay thế đối với hoạt động mua bán hàng hóa và lập cơ sở bán lẻ của nhà đầu tư nước ngoài.",
+				en: "Review applicable market-access, licensing and transition rules for foreign-invested goods trading and retail outlets.",
+			},
+			advisoryNote: {
+				vi: "Chỉ áp dụng cho phân ngành mua bán hàng hóa/bán lẻ có hiệu lực từ 18/10/2026; không tự động suy rộng sang các ngành phi thương mại khác.",
+				en: "Scoped specifically to retail goods trading (effective 2026-10-18); do not generalize by default to non-retail sectors.",
+			},
+			reviewStatus: "needs_specialist_review",
+			reference: DECREE_342_2026,
+		},
+		{
+			id: "retail-ecommerce-122",
+			code: "RETAIL_ECOMMERCE_122",
+			sector: "retail",
+			geoId: null,
+			investorType: "foreign_investor",
+			channel: "online",
+			displayOrder: 6,
+			title: {
+				vi: "Nghĩa vụ nền tảng & bán hàng trực tuyến theo Luật TMĐT 122/2025/QH15",
+				en: "Online retail and platform compliance under E-Commerce Law 122/2025/QH15",
+			},
+			checklistItem: {
+				vi: "Kiểm tra điều kiện cung cấp dịch vụ sàn, định danh người bán và nghĩa vụ công bố thông tin hàng hóa khi vận hành kênh TMĐT.",
+				en: "Verify marketplace platform, seller verification and product disclosure obligations for online retail channels.",
+			},
+			advisoryNote: {
+				vi: "Luật Thương mại điện tử 122/2025/QH15 có hiệu lực từ 01/07/2026; cần luật sư rà soát mô hình vận hành trực tuyến.",
+				en: "Law 122/2025/QH15 takes effect 2026-07-01; specialist counsel should confirm online channel classification.",
+			},
+			reviewStatus: "needs_specialist_review",
+			reference: LAW_ECOMMERCE_2025,
 		},
 	],
 	manufacturing: [
@@ -747,6 +851,52 @@ export const defaultLegalChecklistBySector: LegalChecklistBySector = {
 			},
 			reviewStatus: "needs_specialist_review",
 			reference: LAW_CYBERSECURITY_2018,
+		},
+		{
+			id: "ent-pdpl-91-2025",
+			code: "ENT_PDPL_91_2025",
+			sector: "enterprise",
+			geoId: null,
+			investorType: "foreign_investor",
+			channel: "both",
+			displayOrder: 5,
+			title: {
+				vi: "Tuân thủ Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15",
+				en: "Personal Data Protection compliance under Law 91/2025/QH15",
+			},
+			checklistItem: {
+				vi: "Rà soát căn cứ pháp lý thu thập, thời hạn lưu trữ, ẩn danh dữ liệu khảo sát và nghĩa vụ thông báo chuyển dữ liệu.",
+				en: "Verify lawful basis, retention limits, survey anonymization and data-transfer notices under Law 91/2025/QH15.",
+			},
+			advisoryNote: {
+				vi: "Luật 91/2025/QH15 có hiệu lực từ 01/01/2026; ưu tiên dữ liệu tổng hợp không định danh trong ECOM.",
+				en: "Law 91/2025/QH15 is effective from 2026-01-01; ECOM stores only aggregated non-identifying survey data.",
+			},
+			reviewStatus: "needs_specialist_review",
+			reference: LAW_PDPL_2025,
+		},
+		{
+			id: "ent-ecommerce-122",
+			code: "ENT_ECOMMERCE_122",
+			sector: "enterprise",
+			geoId: null,
+			investorType: "foreign_investor",
+			channel: "online",
+			displayOrder: 6,
+			title: {
+				vi: "Nghĩa vụ dịch vụ số & giao kết điện tử theo Luật 122/2025/QH15",
+				en: "Digital platform & e-commerce obligations (Law 122/2025/QH15)",
+			},
+			checklistItem: {
+				vi: "Xác định mô hình dịch vụ doanh nghiệp có kích hoạt nghĩa vụ sàn hoặc nền tảng trung gian theo Luật TMĐT 2025.",
+				en: "Assess whether enterprise SaaS or B2B portal features trigger intermediary platform duties under Law 122/2025/QH15.",
+			},
+			advisoryNote: {
+				vi: "Cần đơn vị tư vấn pháp lý đánh giá phạm vi áp dụng nếu có giao dịch trực tuyến hoặc tích hợp thanh toán.",
+				en: "Obtain independent counsel review if online transactions or payment facilitation are introduced.",
+			},
+			reviewStatus: "needs_specialist_review",
+			reference: LAW_ECOMMERCE_2025,
 		},
 	],
 	data_center: [

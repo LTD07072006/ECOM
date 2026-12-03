@@ -110,7 +110,22 @@ export function verifySameOriginMutation(request: Request): Response | null {
 			? `${forwardedProto}:`
 			: requestUrl.protocol;
 	let expectedOrigin = requestUrl.origin;
-	if (hostHeader) {
+	const configuredOrigin =
+		process.env.ECOM_CANONICAL_ORIGIN ?? process.env.ECOM_PROJECT_EMAIL_ORIGIN;
+	if (configuredOrigin) {
+		try {
+			expectedOrigin = new URL(configuredOrigin).origin;
+		} catch {
+			// Ignore invalid optional configuration and preserve local request logic.
+			if (hostHeader) {
+				try {
+					expectedOrigin = new URL(`${protocol}//${hostHeader}`).origin;
+				} catch {
+					return error("Invalid request origin.", 400);
+				}
+			}
+		}
+	} else if (hostHeader) {
 		try {
 			expectedOrigin = new URL(`${protocol}//${hostHeader}`).origin;
 		} catch {

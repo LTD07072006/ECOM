@@ -61,7 +61,12 @@ const copy: Record<"vi" | "en", Copy> = {
 
 const verdictLabels = {
 	no_data: { vi: "Không có dữ liệu", en: "No data" },
+	demo: { vi: "Mô phỏng", en: "Simulation" },
 	partial_data: { vi: "Thiếu dữ liệu một phần", en: "Partially missing data" },
+	no_hazard_found: {
+		vi: "Chưa ghi nhận vùng ngập",
+		en: "No flood zone recorded",
+	},
 	low: { vi: "Thấp", en: "Low" },
 	medium: { vi: "Trung bình", en: "Medium" },
 	high: { vi: "Cao", en: "High" },
@@ -176,6 +181,12 @@ function ScreeningCard({
 				</dl>
 				{screening.source?.isDemo && (
 					<span className="badge badge--warning">{text.demo}</span>
+				)}
+				{screening.source?.provenance && (
+					<p className="muted">
+						{screening.source.provenance.license} ·{" "}
+						{screening.source.provenance.reviewedOn}
+					</p>
 				)}
 			</div>
 		</section>

@@ -41,7 +41,10 @@ const initialForm: FormState = {
 const copy = {
 	vi: {
 		title: "Thông báo dự án",
-		note: "Thông báo hiện chỉ hiển thị trong dự án; chưa gửi email.",
+		note: "Theo dõi thay đổi về lô đất và dữ liệu trong dự án.",
+		email: "Nhận thông báo qua email tài khoản",
+		emailOffline: "Nơi triển khai này chưa cấu hình dịch vụ gửi email.",
+		emailError: "Không lưu được tùy chọn email.",
 		loading: "Đang tải…",
 		error: "Không thể tải thông báo.",
 		empty: "Chưa có thông báo.",
@@ -76,7 +79,10 @@ const copy = {
 	},
 	en: {
 		title: "Project notifications",
-		note: "Notifications are shown only in this project; no email is sent.",
+		note: "Follow parcel and data changes in this project.",
+		email: "Email updates to my account",
+		emailOffline: "This deployment has not configured email delivery.",
+		emailError: "Could not save your email preference.",
 		loading: "Loading…",
 		error: "Could not load notifications.",
 		empty: "No notifications yet.",
@@ -149,6 +155,12 @@ export function NotificationsPanel({
 	const [loading, setLoading] = useState(true);
 	const [checking, setChecking] = useState(false);
 	const [message, setMessage] = useState<string | null>(null);
+	const [email, setEmail] = useState<{
+		enabled: boolean;
+		configured: boolean;
+	} | null>(null);
+	const [savingEmail, setSavingEmail] = useState(false);
+	const [emailError, setEmailError] = useState(false);
 	const load = useCallback(async () => {
 		setLoading(true);
 		try {
@@ -157,9 +169,13 @@ export function NotificationsPanel({
 				fetch(`/api/projects/${projectId}/saved-searches`),
 			]);
 			if (!n.ok || !s.ok) throw new Error(t.error);
-			const np = (await n.json()) as { data: Notification[] };
+			const np = (await n.json()) as {
+				data: Notification[];
+				meta?: { email?: { enabled: boolean; configured: boolean } | null };
+			};
 			const sp = (await s.json()) as { data: SavedSearch[] };
 			setNotifications(np.data);
+			setEmail(np.meta?.email ?? null);
 			setSearches(sp.data);
 			setMessage(null);
 		} catch {
@@ -171,6 +187,26 @@ export function NotificationsPanel({
 	useEffect(() => {
 		void load();
 	}, [load]);
+	async function changeEmail(enabled: boolean) {
+		setSavingEmail(true);
+		setEmailError(false);
+		try {
+			const response = await fetch(`/api/projects/${projectId}/notifications`, {
+				method: "PUT",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({ enabled }),
+			});
+			if (!response.ok) throw new Error(t.emailError);
+			const payload = (await response.json()) as {
+				data: { enabled: boolean; configured: boolean };
+			};
+			setEmail(payload.data);
+		} catch {
+			setEmailError(true);
+		} finally {
+			setSavingEmail(false);
+		}
+	}
 	const markRead = async (ids: string[]) => {
 		if (!ids.length) return;
 		const response = await fetch(`/api/projects/${projectId}/notifications`, {
@@ -258,6 +294,23 @@ export function NotificationsPanel({
 				<div>
 					<h2 id="notifications-title">{t.title}</h2>
 					<p>{t.note}</p>
+					{email && (
+						<div>
+							<label>
+								<input
+									type="checkbox"
+									checked={email.enabled}
+									disabled={savingEmail}
+									onChange={(event) =>
+										void changeEmail(event.currentTarget.checked)
+									}
+								/>{" "}
+								{t.email}
+							</label>
+							{!email.configured && <p className="muted">{t.emailOffline}</p>}
+							{emailError && <p role="alert">{t.emailError}</p>}
+						</div>
+					)}
 				</div>
 				{canEdit && (
 					<button

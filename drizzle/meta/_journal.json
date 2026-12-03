@@ -253,6 +253,41 @@
       "when": 1796034413288,
       "tag": "0035_part5_verticals_partners_hardening",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1796099013574,
+      "tag": "0036_operational_readiness",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1796100830179,
+      "tag": "0037_park_provenance",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1796173030646,
+      "tag": "0038_cheerful_justice",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1796184361828,
+      "tag": "0039_past_overlord",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1796195723690,
+      "tag": "0040_late_lifeguard",
+      "breakpoints": true
     }
   ]
 }

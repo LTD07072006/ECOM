@@ -79,12 +79,13 @@ function makeBand(
 	origin: Coordinate,
 	minutes: 10 | 20 | 30,
 	phases: [number, number, number],
+	speedKmh: number = AVERAGE_SPEED_KMH,
 ): IsochroneBand {
 	const longitudeScale = Math.max(
 		0.01,
 		Math.abs(Math.cos((origin.lat * Math.PI) / 180)),
 	);
-	const radiusAtMinutes = (AVERAGE_SPEED_KMH * (minutes / 60)) / DETOUR_FACTOR;
+	const radiusAtMinutes = (speedKmh * (minutes / 60)) / DETOUR_FACTOR;
 	const polygon: LngLat[] = [];
 
 	for (let index = 0; index < VERTEX_COUNT; index += 1) {
@@ -108,13 +109,16 @@ function makeBand(
 export function simulateIsochrones(
 	origin: { lat: number; lng: number },
 	minutes: (10 | 20 | 30)[] = [10, 20, 30],
+	speedKmh: number = AVERAGE_SPEED_KMH,
 ): IsochroneResult {
 	const phases = originPhases(origin);
 	return {
 		origin: { lat: origin.lat, lng: origin.lng },
 		mode: "simulated",
 		provider: "simulated-speed-model",
-		bands: minutes.map((bandMinutes) => makeBand(origin, bandMinutes, phases)),
+		bands: minutes.map((bandMinutes) =>
+			makeBand(origin, bandMinutes, phases, speedKmh),
+		),
 	};
 }
 

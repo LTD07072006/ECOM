@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import {
 	buildLegalReadinessExport,
+	canonicalLegalReferences,
 	defaultLegalChecklistBySector,
 	legalReadinessToCsv,
 	selectLegalReadinessItems,
@@ -143,4 +144,43 @@ test("selects legal requirements by sector, channel, investor type, and geograph
 	});
 	expect(globalRequirements.length).toBeGreaterThan(0);
 	expect(globalRequirements.every((item) => item.geoId === null)).toBe(true);
+});
+
+test("includes 2025-2026 statutes (91/2025/QH15, 122/2025/QH15, 342/2026/ND-CP) with effective dates and specialist review status", () => {
+	const refsByCode = new Map(
+		canonicalLegalReferences.map((ref) => [ref.documentCode, ref]),
+	);
+	expect(refsByCode.get("91/2025/QH15")?.effectiveFrom).toBe("2026-01-01");
+	expect(refsByCode.get("122/2025/QH15")?.effectiveFrom).toBe("2026-07-01");
+	expect(refsByCode.get("342/2026/NĐ-CP")?.effectiveFrom).toBe("2026-10-18");
+
+	for (const docCode of [
+		"91/2025/QH15",
+		"122/2025/QH15",
+		"342/2026/NĐ-CP",
+	] as const) {
+		const ref = refsByCode.get(docCode);
+		expect(ref).toBeDefined();
+		expect(safeSourceUrl(ref?.officialUrl ?? null)).not.toBeNull();
+	}
+
+	const retail342 = defaultLegalChecklistBySector.retail.find(
+		(item) => item.reference.documentCode === "342/2026/NĐ-CP",
+	);
+	const retail122 = defaultLegalChecklistBySector.retail.find(
+		(item) => item.reference.documentCode === "122/2025/QH15",
+	);
+	const enterprise91 = defaultLegalChecklistBySector.enterprise.find(
+		(item) => item.reference.documentCode === "91/2025/QH15",
+	);
+
+	expect(retail342?.reviewStatus).toBe("needs_specialist_review");
+	expect(retail122?.reviewStatus).toBe("needs_specialist_review");
+	expect(enterprise91?.reviewStatus).toBe("needs_specialist_review");
+	// 342/2026/ND-CP stays scoped to retail trading rather than non-retail sectors.
+	expect(
+		defaultLegalChecklistBySector.manufacturing.some(
+			(item) => item.reference.documentCode === "342/2026/NĐ-CP",
+		),
+	).toBe(false);
 });

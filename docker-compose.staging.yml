@@ -1,0 +1,107 @@
+x-staging-database: &staging-database
+  DATABASE_URL: ${DATABASE_URL:?Set managed PostGIS DATABASE_URL with sslmode=verify-full or verify-ca}
+  ECOM_DATABASE_ALLOW_INSECURE: "0"
+  ECOM_DATABASE_ALLOW_SSL_REQUIRE: ${ECOM_DATABASE_ALLOW_SSL_REQUIRE:-0}
+  PGSSLROOTCERT: ${ECOM_PG_SSLROOTCERT_CONTAINER:-/etc/ssl/certs/ca-certificates.crt}
+
+services:
+  app:
+    build:
+      context: .
+      target: production
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    ports:
+      - "127.0.0.1:${ECOM_APP_PORT:-3000}:3000"
+    environment:
+      <<: *staging-database
+      NODE_ENV: production
+      REQUIRE_RELEASE_APPROVAL: "1"
+      ECOM_REQUIRE_NAMED_OPERATORS: "1"
+      ECOM_ALLOW_DIRECT_INGRESS: "0"
+      ECOM_TRUSTED_PROXY_TOKEN: ${ECOM_TRUSTED_PROXY_TOKEN:?Set ECOM_TRUSTED_PROXY_TOKEN for trusted TLS proxy ingress}
+      ECOM_OPERATORS: ${ECOM_OPERATORS:?Set named steward and reviewer operators in ECOM_OPERATORS}
+      ECOM_SESSION_SECRET: ${ECOM_SESSION_SECRET:?Set strong 32+ char ECOM_SESSION_SECRET}
+      ECOM_QUOTA_HMAC_KEY: ${ECOM_QUOTA_HMAC_KEY:?Set strong 32+ char ECOM_QUOTA_HMAC_KEY}
+      ECOM_EMBED_SECRET: ${ECOM_EMBED_SECRET:?Set strong 32+ char ECOM_EMBED_SECRET}
+      ECOM_EMBED_ALLOWED_ORIGINS: ${ECOM_EMBED_ALLOWED_ORIGINS:-}
+      INQUIRY_PRIVACY_CONTROLLER: ${INQUIRY_PRIVACY_CONTROLLER:?Set Law 91/2025/QH15 controller name}
+      INQUIRY_PRIVACY_EMAIL: ${INQUIRY_PRIVACY_EMAIL:?Set Law 91/2025/QH15 privacy contact email}
+      NEXT_PUBLIC_WEMAP_TOKEN: ${NEXT_PUBLIC_WEMAP_TOKEN:?Set browser WeMap token}
+      WEMAP_MAP_TOKEN: ${WEMAP_MAP_TOKEN:-}
+      WEMAP_SERVER_TOKEN: ${WEMAP_SERVER_TOKEN:?Set server-side WeMap routing token}
+      ECOM_VALHALLA_URL: ${ECOM_VALHALLA_URL:?Set managed HTTPS Valhalla URL}
+      ECOM_VALHALLA_TOKEN: ${ECOM_VALHALLA_TOKEN:-}
+      ECOM_VALHALLA_LIVE_TRAFFIC: ${ECOM_VALHALLA_LIVE_TRAFFIC:-0}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ANTHROPIC_AUTH_TOKEN: ${ANTHROPIC_AUTH_TOKEN:-}
+      ECOM_MAIL_TRANSPORT: ${ECOM_MAIL_TRANSPORT:-resend}
+      RESEND_API_KEY: ${RESEND_API_KEY:?Set RESEND_API_KEY for staging transactional email}
+      ECOM_MAIL_FROM: ${ECOM_MAIL_FROM:?Set verified sender address ECOM_MAIL_FROM}
+      ECOM_STEWARD_NOTIFY_EMAIL: ${ECOM_STEWARD_NOTIFY_EMAIL:-}
+      ECOM_PROJECT_EMAIL_ORIGIN: ${ECOM_PROJECT_EMAIL_ORIGIN:?Set HTTPS origin ECOM_PROJECT_EMAIL_ORIGIN}
+      ECOM_PROJECT_MONITOR_INTERVAL_MS: ${ECOM_PROJECT_MONITOR_INTERVAL_MS:-300000}
+    healthcheck:
+      test: ["CMD", "bun", "-e", "fetch('http://127.0.0.1:3000/api/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+
+  mail:
+    build:
+      context: .
+      target: maintenance
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    stop_grace_period: 60s
+    command: ["bun", "run", "mail:scheduler"]
+    environment:
+      <<: *staging-database
+      NODE_ENV: production
+      ECOM_MAIL_TRANSPORT: ${ECOM_MAIL_TRANSPORT:-resend}
+      ECOM_MAIL_FROM: ${ECOM_MAIL_FROM:?Set verified sender address ECOM_MAIL_FROM}
+      RESEND_API_KEY: ${RESEND_API_KEY:?Set RESEND_API_KEY for staging transactional email}
+      ECOM_STEWARD_NOTIFY_EMAIL: ${ECOM_STEWARD_NOTIFY_EMAIL:-}
+      ECOM_PROJECT_EMAIL_ORIGIN: ${ECOM_PROJECT_EMAIL_ORIGIN:?Set HTTPS origin ECOM_PROJECT_EMAIL_ORIGIN}
+    healthcheck:
+      test: ["CMD", "bun", "run", "mail:flush", "--dry-run"]
+      interval: 5m
+      timeout: 15s
+      start_period: 1m
+      retries: 2
+
+  project-monitors:
+    build:
+      context: .
+      target: maintenance
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    command: ["bun", "run", "monitors:run", "--watch"]
+    environment:
+      <<: *staging-database
+      NODE_ENV: production
+      ECOM_PROJECT_MONITOR_INTERVAL_MS: ${ECOM_PROJECT_MONITOR_INTERVAL_MS:-300000}
+
+  retention:
+    build:
+      context: .
+      target: maintenance
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    stop_grace_period: 60s
+    command: ["bun", "run", "db:retention:scheduler"]
+    environment:
+      <<: *staging-database
+      DATABASE_URL: ${RETENTION_DATABASE_URL:?Set managed PostGIS RETENTION_DATABASE_URL for ecom_retention role}
+      NODE_ENV: production
+    healthcheck:
+      test: ["CMD", "bun", "run", "db:retention:monitor"]
+      interval: 5m
+      timeout: 15s
+      start_period: 2m
+      retries: 2

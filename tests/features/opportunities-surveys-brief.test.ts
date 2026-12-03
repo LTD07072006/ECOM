@@ -199,6 +199,98 @@ test("internal survey management API enforces steward auth and supports GET, POS
 			}),
 		);
 		expect(patchRes.status).toBe(200);
+
+		const wtpRes = await postInternalSurvey(
+			new Request("http://localhost/api/internal/surveys", {
+				method: "POST",
+				headers: {
+					authorization: `Bearer ${stewardToken}`,
+					"content-type": "application/json",
+				},
+				body: JSON.stringify({
+					code: "DEMO-WTP-2026",
+					sector: "retail",
+					titleVi: "Khảo sát khoảng giá sẵn sàng chi trả",
+					titleEn: "WTP Band Study 2026",
+					segment: "B2C — Hanoi urban households",
+					segmentProfile: {
+						customerType: "b2c",
+						geography: "Hanoi inner districts",
+						demographicsOrOrg: "25-44 households",
+						behavior: "Weekly omnichannel groceries",
+						needsWants: "Fresh products and transparent pricing",
+					},
+					method: "Stratified CATI",
+					sampleSize: 600,
+					periodStart: "2026-01-01",
+					periodEnd: "2026-06-30",
+					periodLabel: "H1 2026",
+					sourceName: "Pilot Study",
+					sourceUrl: "https://example.test/wtp-2026",
+					isDemo: true,
+					questionCode: "WILLINGNESS_TO_PAY_BAND",
+					promptVi: "Khoảng giá chấp nhận",
+					promptEn: "Willingness-to-pay band",
+					aggregates: [
+						{
+							geoId: "10000000-0000-4000-8000-000000000002",
+							sampleSize: 300,
+							optionLabel: "< 500k VND",
+							valuePercent: 45,
+						},
+						{
+							geoId: "10000000-0000-4000-8000-000000000002",
+							sampleSize: 300,
+							optionLabel: "500k - 1M VND",
+							valuePercent: 55,
+						},
+					],
+				}),
+			}),
+		);
+		expect(wtpRes.status).toBe(201);
+
+		const mismatchRes = await postInternalSurvey(
+			new Request("http://localhost/api/internal/surveys", {
+				method: "POST",
+				headers: {
+					authorization: `Bearer ${stewardToken}`,
+					"content-type": "application/json",
+				},
+				body: JSON.stringify({
+					code: "BAD-B2B-2026",
+					sector: "logistics",
+					titleVi: "Sai phân khúc B2B",
+					titleEn: "Mismatched B2B Study",
+					segment: "Retail consumers",
+					segmentProfile: {
+						customerType: "b2c",
+						geography: "Hanoi",
+						demographicsOrOrg: "Consumers",
+						behavior: "Retail",
+						needsWants: "Price",
+					},
+					method: "CATI",
+					sampleSize: 300,
+					periodStart: "2026-01-01",
+					periodEnd: "2026-06-30",
+					periodLabel: "H1 2026",
+					sourceName: "Pilot Study",
+					questionCode: "B2B_SUPPLIER_CRITERIA",
+					promptVi: "Tiêu chí B2B",
+					promptEn: "B2B criteria",
+					aggregates: [
+						{
+							geoId: "10000000-0000-4000-8000-000000000002",
+							sampleSize: 150,
+							optionLabel: "Quality",
+							valuePercent: 80,
+						},
+					],
+				}),
+			}),
+		);
+		expect(mismatchRes.status).toBe(400);
 	} finally {
 		if (previousOperators === undefined) delete process.env.ECOM_OPERATORS;
 		else process.env.ECOM_OPERATORS = previousOperators;

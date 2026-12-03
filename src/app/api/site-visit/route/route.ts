@@ -63,22 +63,27 @@ async function route(request: Request) {
 				version: 2,
 				apiKey: token,
 			});
-			const routes = await Promise.race([
-				provider.getRoute([origin, target], {
-					profile: "driving",
-					language: "vi",
-					apiKey: token,
-				}),
-				new Promise<never>((_, reject) =>
-					setTimeout(
-						() => reject(new Error("Routing request timed out")),
-						12_000,
-					),
-				),
-			]);
-			const result = routes[0] as WemapRouteLike | undefined;
-			if (!result) throw new Error("No route");
-			return result;
+			let timeoutId: ReturnType<typeof setTimeout> | undefined;
+			try {
+				const routes = await Promise.race([
+					provider.getRoute([origin, target], {
+						profile: "driving",
+						language: "vi",
+						apiKey: token,
+					}),
+					new Promise<never>((_, reject) => {
+						timeoutId = setTimeout(
+							() => reject(new Error("Routing request timed out")),
+							12_000,
+						);
+					}),
+				]);
+				const result = routes[0] as WemapRouteLike | undefined;
+				if (!result) throw new Error("No route");
+				return result;
+			} finally {
+				if (timeoutId) clearTimeout(timeoutId);
+			}
 		},
 	});
 	const response = json(

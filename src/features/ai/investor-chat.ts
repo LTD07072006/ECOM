@@ -1,0 +1,450 @@
+import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
+import { safeSourceUrl } from "../../lib/source-url";
+import { loadInvestmentIncentives } from "../decision/investment-incentives-repository";
+import { loadLegalChecklistBySector } from "../decision/legal-readiness-repository";
+import { loadVerifiedMarketActors } from "../decision/market-actors-repository";
+import { loadPublishedSurveyStudies } from "../decision/survey-evidence-repository";
+import { loadDatabaseCatalog } from "../geography/database-repository";
+import { searchParcels } from "../parcels/repository";
+import {
+	aiConfigured,
+	anthropic,
+	REFUSAL_FALLBACK,
+	resolveAiModel,
+} from "./client";
+import {
+	type ChatCitation,
+	type ChatEvidenceBundle,
+	type ChatMessage,
+	chatReplySchema,
+	composeDeterministicReply,
+	extractChatContext,
+	type GroundedChatResult,
+	redactPii,
+	verifyChatReply,
+} from "./investor-chat-intent";
+
+export type InvestorChatResponse = GroundedChatResult & {
+	context: {
+		provinceCodes: string[];
+		sector: string | null;
+		intents: string[];
+		geographyIds: string[];
+		geographyLabels: string[];
+	};
+};
+
+const SYSTEM_PROMPT = `You are the ECOM Vietnam Market Intelligence & Market Entry Copilot.
+Strict truthfulness & legal governance rules:
+1. Answer ONLY using facts, figures, dates, parcels, incentives, and legal references inside the provided EVIDENCE JSON.
+2. NEVER invent, estimate, interpolate, or extrapolate any number, statistic, tax holiday, survey score, URL, or province ranking.
+3. For missing data or empty survey evidence (M03), state clearly that verified data is unavailable—never treat missing data as 0.
+4. Distinguish clearly between DEMO fixtures (isDemo: true) and verified real data.
+5. For legal questions (§6), provide checklist items strictly as reference points and explicitly state that this does not certify investment eligibility and requires independent legal counsel.
+6. Reply concisely and clearly in the requested language ("vi" or "en"), citing matching IDs from evidence.citations.`;
+
+export async function runInvestorChat(input: {
+	messages: ChatMessage[];
+	locale: "vi" | "en";
+	useClaude: boolean;
+}): Promise<InvestorChatResponse> {
+	const piiWarnings: string[] = [];
+	const redactedTypes = new Set<string>();
+
+	const sanitizedMessages: ChatMessage[] = input.messages.map((msg) => {
+		const { sanitized, redactedKinds } = redactPii(msg.content);
+		for (const kind of redactedKinds) redactedTypes.add(kind);
+		return { role: msg.role, content: sanitized };
+	});
+
+	if (redactedTypes.size > 0) {
+		piiWarnings.push(
+			input.locale === "vi"
+				? "Đã tự động ẩn thông tin cá nhân (email / SĐT / CCCD) theo Luật 91/2025/QH15 trước khi xử lý."
+				: "Personal identifiers (email / phone / ID) were automatically masked under Law 91/2025/QH15.",
+		);
+	}
+
+	const context = extractChatContext(sanitizedMessages);
+	const needStats =
+		context.intents.includes("province_stats") ||
+		context.intents.includes("compare");
+	const needParcels =
+		context.intents.includes("parcels") || context.intents.includes("flood");
+	const needLegal = context.intents.includes("legal");
+	const needIncentives = context.intents.includes("incentives");
+	const needSurveys =
+		context.intents.includes("survey_needs") ||
+		context.intents.includes("compare");
+	const needCompetition = context.intents.includes("competition");
+
+	const targetCodes =
+		context.provinceCodes.length > 0
+			? context.provinceCodes.slice(0, 4)
+			: needStats
+				? ["01", "79", "48"]
+				: [];
+
+	const [catalog, parcels, legalBySector, incentives, surveys, rawActors] =
+		await Promise.all([
+			loadDatabaseCatalog(undefined, true, "province").catch(() => null),
+			needParcels
+				? searchParcels(
+						{
+							provinceCodes: targetCodes.length ? targetCodes : undefined,
+							leaseStatuses: ["available", "reserved", "unknown"],
+						},
+						8,
+					).catch(() => [])
+				: Promise.resolve([]),
+			needLegal
+				? loadLegalChecklistBySector().catch(() => null)
+				: Promise.resolve(null),
+			needIncentives
+				? loadInvestmentIncentives(context.sector ?? undefined).catch(() => [])
+				: Promise.resolve([]),
+			needSurveys
+				? loadPublishedSurveyStudies(context.sector ?? undefined).catch(
+						() => [],
+					)
+				: Promise.resolve([]),
+			needCompetition
+				? loadVerifiedMarketActors({
+						sector: context.sector ?? undefined,
+						limit: 20,
+					}).catch(() => [])
+				: Promise.resolve([]),
+		]);
+
+	const citationsMap = new Map<string, ChatCitation>();
+	const addCitation = (citation: ChatCitation) => {
+		if (!citationsMap.has(citation.id)) {
+			citationsMap.set(citation.id, {
+				...citation,
+				url: safeSourceUrl(citation.url ?? null),
+			});
+		}
+	};
+
+	const provinceEvidence: ChatEvidenceBundle["provinces"] = [];
+	const dataGaps: string[] = [];
+
+	if (catalog && catalog.geographies.length > 0) {
+		const geoByCode = new Map(catalog.geographies.map((g) => [g.code, g]));
+		for (const code of targetCodes) {
+			const geo = geoByCode.get(code);
+			if (!geo) continue;
+			const obs = catalog.observations.filter((o) => o.geoId === geo.id);
+			const indicators = obs.map((o) => {
+				addCitation({
+					id: `source-${o.source.id}-${o.indicator}`,
+					label: `${o.label} (${o.indicator})`,
+					source: o.source.publisher,
+					period: o.period,
+					url: o.source.url,
+				});
+				return {
+					code: o.indicator,
+					label: o.label,
+					value: o.value,
+					unit: o.unit,
+					period: o.period,
+					source: o.source.publisher,
+				};
+			});
+			if (indicators.some((i) => i.value === null)) {
+				dataGaps.push(
+					input.locale === "vi"
+						? `${geo.displayName} có chỉ tiêu chưa có dữ liệu chính thức.`
+						: `${geo.displayName} has unavailable indicator values.`,
+				);
+			}
+			provinceEvidence.push({
+				geoId: geo.id,
+				code: geo.code,
+				name: geo.displayName,
+				indicators,
+			});
+		}
+	} else if (targetCodes.length > 0) {
+		dataGaps.push(
+			input.locale === "vi"
+				? "Danh mục địa giới/chỉ tiêu PostgreSQL hiện chưa sẵn sàng."
+				: "Provincial catalog in PostgreSQL is currently unavailable.",
+		);
+	}
+
+	const parcelEvidence: ChatEvidenceBundle["parcels"] = parcels.map((p) => {
+		addCitation({
+			id: `parcel-${p.id}`,
+			label: `${p.parkName} · ${p.code}`,
+			source: p.isDemo
+				? "Danh mục lô thí điểm (DEMO)"
+				: "Danh mục KCN đã duyệt",
+			period: p.confirmedAt,
+			isDemo: p.isDemo,
+		});
+		return {
+			id: p.id,
+			code: p.code,
+			parkName: p.parkName,
+			provinceCode: p.provinceCode,
+			kind: p.kind,
+			areaM2: p.areaM2,
+			expectedHandover: p.expectedHandover,
+			isDemo: p.isDemo,
+			confirmedAt: p.confirmedAt,
+		};
+	});
+
+	if (needParcels) {
+		if (parcelEvidence.length === 0) {
+			dataGaps.push(
+				input.locale === "vi"
+					? "Chưa có lô KCN phù hợp được công bố cho địa bàn đang hỏi."
+					: "No published industrial parcels matched the requested province.",
+			);
+		} else if (parcelEvidence.every((p) => p.isDemo)) {
+			dataGaps.push(
+				input.locale === "vi"
+					? "Các lô KCN hiện thị chỉ là dữ liệu thí điểm (DEMO), cần xác nhận thực tế từ đơn vị vận hành KCN."
+					: "Returned industrial parcels are DEMO fixtures pending verified park operator confirmation.",
+			);
+		}
+	}
+
+	if (context.intents.includes("flood")) {
+		dataGaps.push(
+			input.locale === "vi"
+				? "Dữ liệu ngập lụt chi tiết theo lô cần đối chiếu bản đồ ngập đã cấp quyền tại /site-visit."
+				: "Parcel-level flood depth requires screening against licensed flood layers on /site-visit.",
+		);
+	}
+
+	const activeSector = context.sector ?? "retail";
+	const legalRaw = legalBySector ? (legalBySector[activeSector] ?? []) : [];
+	const legalEvidence: ChatEvidenceBundle["legalItems"] = legalRaw.map(
+		(item) => {
+			addCitation({
+				id: `legal-${item.reference.documentCode}`,
+				label: item.reference.documentCode,
+				source: item.reference.issuingAuthority[input.locale],
+				period: item.reference.effectiveFrom,
+				url: item.reference.officialUrl,
+			});
+			return {
+				code: item.code,
+				title: item.title,
+				documentCode: item.reference.documentCode,
+				effectiveFrom: item.reference.effectiveFrom,
+				officialUrl: item.reference.officialUrl,
+				reviewStatus: item.reviewStatus,
+			};
+		},
+	);
+
+	const incentiveEvidence: ChatEvidenceBundle["incentives"] = incentives.map(
+		(item) => {
+			addCitation({
+				id: `incentive-${item.reference.documentCode}`,
+				label: item.reference.documentCode,
+				source: item.reference.issuingAuthority[input.locale],
+				period: item.validFrom,
+				url: item.reference.officialUrl,
+			});
+			return {
+				code: item.code,
+				title: item.title,
+				headlineBenefit: item.headlineBenefit,
+				documentCode: item.reference.documentCode,
+				officialUrl: item.reference.officialUrl,
+			};
+		},
+	);
+
+	const surveyEvidence: ChatEvidenceBundle["surveys"] = surveys.map((s) => {
+		const verified = Boolean(s.verifiedAt) && !s.isDemo;
+		addCitation({
+			id: `survey-${s.code}`,
+			label: `${s.title[input.locale]} (${s.code})`,
+			source: s.sourceName,
+			period: s.periodLabel,
+			url: s.sourceUrl,
+			isDemo: s.isDemo,
+		});
+		return {
+			code: s.code,
+			title: s.title,
+			segment: s.segment,
+			sampleSize: s.sampleSize,
+			periodLabel: s.periodLabel,
+			isDemo: s.isDemo,
+			verified,
+			sourceName: s.sourceName,
+			sourceUrl: s.sourceUrl,
+		};
+	});
+
+	if (
+		needSurveys &&
+		surveyEvidence.filter((s) => s.verified && !s.isDemo).length === 0
+	) {
+		dataGaps.push(
+			input.locale === "vi"
+				? "Chưa có nghiên cứu khảo sát nhu cầu khách hàng (needs/wants) thực tế đã xác minh 4 mắt."
+				: "No verified non-demo customer needs/wants survey evidence is published yet.",
+		);
+	}
+
+	const filteredActors =
+		targetCodes.length > 0
+			? rawActors.filter((actor) => targetCodes.includes(actor.provinceCode))
+			: rawActors;
+	const marketActorEvidence = filteredActors.map((actor) => {
+		addCitation({
+			id: `actor-${actor.actorId}`,
+			label: `${actor.name} (${actor.provinceName})`,
+			source: `${actor.sourceName} (${actor.sourceLicense})`,
+			period: actor.verifiedAt ? actor.verifiedAt.slice(0, 10) : null,
+			url: actor.sourceUrl,
+		});
+		return {
+			actorId: actor.actorId,
+			name: actor.name,
+			actorKind: actor.actorKind,
+			provinceName: actor.provinceName,
+			channelPresence: actor.channelPresence,
+			sourceName: actor.sourceName,
+			sourceUrl: actor.sourceUrl,
+			sourceLicense: actor.sourceLicense,
+			verifiedAt: actor.verifiedAt,
+		};
+	});
+	if (needCompetition && marketActorEvidence.length === 0) {
+		dataGaps.push(
+			input.locale === "vi"
+				? "Chưa có dữ liệu đối thủ/nhà phân phối/nhà cung cấp đạt kiểm chứng 4 mắt và bản quyền nguồn (M03/R4)."
+				: "No four-eyes verified, license-cleared competitors, distributors, or suppliers are available yet (M03/R4).",
+		);
+	}
+
+	const evidence: ChatEvidenceBundle = {
+		provinces: provinceEvidence,
+		parcels: parcelEvidence,
+		legalItems: legalEvidence,
+		incentives: incentiveEvidence,
+		surveys: surveyEvidence,
+		...(needCompetition || marketActorEvidence.length > 0
+			? { marketActors: marketActorEvidence }
+			: {}),
+		citations: [...citationsMap.values()],
+		dataGaps: [...new Set(dataGaps)],
+		geographyIds: provinceEvidence.map((p) => p.geoId),
+		geographyLabels: provinceEvidence.map((p) => p.name),
+	};
+
+	let result: GroundedChatResult;
+	if (input.useClaude && aiConfigured()) {
+		try {
+			const rawHistory = sanitizedMessages.slice(0, -1).map((m) => ({
+				role: m.role,
+				content: m.content,
+			}));
+			const firstUserIdx = rawHistory.findIndex((m) => m.role === "user");
+			const trimmedHistory =
+				firstUserIdx >= 0 ? rawHistory.slice(firstUserIdx) : [];
+			const coalescedHistory: ChatMessage[] = [];
+			for (const turn of trimmedHistory) {
+				const last = coalescedHistory[coalescedHistory.length - 1];
+				if (last && last.role === turn.role) {
+					last.content = `${last.content}\n\n${turn.content}`;
+				} else {
+					coalescedHistory.push({ ...turn });
+				}
+			}
+			const claudeMessages: ChatMessage[] = [
+				...coalescedHistory,
+				{
+					role: "user",
+					content: `LOCALE: ${input.locale}\nUSER QUESTION: ${context.latestUserQuery}\n\nEVIDENCE JSON:\n${JSON.stringify(
+						evidence,
+					)}`,
+				},
+			];
+			const response = await anthropic().beta.messages.parse({
+				model: resolveAiModel("chat"),
+				max_tokens: 2048,
+				...REFUSAL_FALLBACK,
+				system: SYSTEM_PROMPT,
+				output_config: {
+					effort: "low",
+					format: betaZodOutputFormat(chatReplySchema),
+				},
+				messages: claudeMessages,
+			});
+
+			if (response.stop_reason !== "refusal" && response.parsed_output) {
+				const verified = verifyChatReply(
+					response.parsed_output,
+					context,
+					evidence,
+					input.locale,
+				);
+				result = {
+					answer: verified.answer,
+					model:
+						verified.model === "grounded-rules"
+							? "grounded-rules"
+							: response.model,
+					citations: verified.citations,
+					dataGaps: verified.dataGaps,
+					warnings: verified.warnings,
+					suggestedFollowUps: verified.suggestedFollowUps,
+					suggestInquiry: verified.suggestInquiry,
+				};
+			} else {
+				const fallback = composeDeterministicReply(
+					context,
+					evidence,
+					input.locale,
+				);
+				result = {
+					...fallback,
+					warnings: [
+						input.locale === "vi"
+							? "AI không trả về câu trả lời hợp lệ; sử dụng tổng hợp chuẩn xác từ cơ sở dữ liệu."
+							: "AI returned no structured answer; used deterministic database summary.",
+					],
+				};
+			}
+		} catch {
+			const fallback = composeDeterministicReply(
+				context,
+				evidence,
+				input.locale,
+			);
+			result = {
+				...fallback,
+				warnings: [
+					input.locale === "vi"
+						? "Không kết nối được dịch vụ AI; sử dụng tổng hợp chuẩn xác từ cơ sở dữ liệu."
+						: "AI service unreachable; used deterministic database summary.",
+				],
+			};
+		}
+	} else {
+		result = composeDeterministicReply(context, evidence, input.locale);
+	}
+
+	return {
+		...result,
+		warnings: [...piiWarnings, ...result.warnings],
+		context: {
+			provinceCodes: targetCodes,
+			sector: context.sector,
+			intents: context.intents,
+			geographyIds: evidence.geographyIds,
+			geographyLabels: evidence.geographyLabels,
+		},
+	};
+}

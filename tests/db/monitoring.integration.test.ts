@@ -2,6 +2,10 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { randomUUID } from "node:crypto";
 import { databasePool } from "../../src/db/pool";
 import {
+	flushProjectEmails,
+	setProjectEmail,
+} from "../../src/features/monitoring/email";
+import {
 	createSavedSearch,
 	listNotifications,
 	listSavedSearches,
@@ -77,6 +81,76 @@ describe.skipIf(!run)("project monitoring repository", () => {
 		`;
 		return eventId;
 	}
+
+	test("delivers new opted-in email once and skips pending work after opt-out", async () => {
+		const { projectId, actor, parcel } = await createFixture();
+		const sql = databasePool();
+		const address = `${randomUUID()}@example.test`;
+		const [member] = await sql<{ user_id: string }[]>`
+			insert into market_entry.portal_users (email) values (${address}) returning user_id`;
+		const previous = {
+			ECOM_MAIL_TRANSPORT: process.env.ECOM_MAIL_TRANSPORT,
+			ECOM_MAIL_FROM: process.env.ECOM_MAIL_FROM,
+			RESEND_API_KEY: process.env.RESEND_API_KEY,
+			ECOM_PROJECT_EMAIL_ORIGIN: process.env.ECOM_PROJECT_EMAIL_ORIGIN,
+		};
+		try {
+			await sql`insert into market_entry.site_project_members (project_id, actor, role, invited_by)
+				values (${projectId}, ${`ext-${member.user_id}`}, 'viewer', ${actor})`;
+			await setProjectEmail(projectId, member.user_id, true);
+			await insertLeaseEvent(parcel);
+			expect((await runProjectMonitors(projectId)).created).toBeGreaterThan(0);
+			const [before] = await sql<
+				{ count: number }[]
+			>`select count(*)::int as count
+				from market_entry.project_email_deliveries where user_id = ${member.user_id} and status = 'pending'`;
+			expect(before.count).toBeGreaterThan(0);
+			await setProjectEmail(projectId, member.user_id, false);
+			Object.assign(process.env, {
+				ECOM_MAIL_TRANSPORT: "resend",
+				ECOM_MAIL_FROM: "ops@example.test",
+				RESEND_API_KEY: "fixture-only",
+				ECOM_PROJECT_EMAIL_ORIGIN: "https://ecom.example.test",
+			});
+			const result = await flushProjectEmails(
+				{ dryRun: false, limit: 200 },
+				async () => {
+					throw new Error("Opted-out recipients must never be delivered");
+				},
+			);
+			expect(result.skipped).toBeGreaterThanOrEqual(before.count);
+			const [after] = await sql<
+				{ count: number }[]
+			>`select count(*)::int as count
+				from market_entry.project_email_deliveries where user_id = ${member.user_id} and status = 'skipped'`;
+			expect(after.count).toBe(before.count);
+
+			await setProjectEmail(projectId, member.user_id, true);
+			await insertLeaseEvent(parcel);
+			expect((await runProjectMonitors(projectId)).created).toBe(1);
+			const deliver: Parameters<typeof flushProjectEmails>[1] = async (
+				message,
+				options,
+			) => {
+				expect(message.to).toBe(address);
+				expect(message.text).toContain(
+					`https://ecom.example.test/projects/${projectId}`,
+				);
+				expect(message.text).not.toContain(prefix);
+				expect(options?.idempotencyKey).toEndWith(`/${member.user_id}`);
+				return { ok: true };
+			};
+			const flush = { dryRun: false, limit: 20 };
+			expect((await flushProjectEmails(flush, deliver)).sent).toBe(1);
+			expect((await flushProjectEmails(flush, deliver)).sent).toBe(0);
+		} finally {
+			for (const [key, value] of Object.entries(previous)) {
+				if (value === undefined) delete process.env[key];
+				else process.env[key] = value;
+			}
+			await sql`delete from market_entry.portal_users where user_id = ${member.user_id}`;
+		}
+	});
 
 	test("evaluates, deduplicates, advances the search cursor, and marks notifications read", async () => {
 		const { projectId, actor, parcel } = await createFixture();

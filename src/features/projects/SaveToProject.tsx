@@ -4,12 +4,7 @@ import Link from "next/link";
 import { type FormEvent, useId, useState } from "react";
 import type { MessageKey } from "../../lib/i18n/index";
 import { useI18n } from "../../lib/i18n/provider";
-import {
-	patchProject,
-	projectErrorKey,
-	projectRequest,
-	ProjectRequestError,
-} from "./client";
+import { patchProject, projectErrorKey, ProjectRequestError } from "./client";
 import type { ProjectChange, ProjectSummary } from "./contract";
 import styles from "./projects.module.css";
 

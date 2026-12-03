@@ -1,0 +1,1 @@
+ALTER TABLE "market_entry"."survey_studies" ADD COLUMN "segment_profile" jsonb;

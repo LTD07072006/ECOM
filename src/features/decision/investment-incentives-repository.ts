@@ -109,7 +109,7 @@ export async function loadInvestmentIncentives(
 					vi: row.issuing_authority_vi,
 					en: row.issuing_authority_en,
 				},
-				officialUrl: safeSourceUrl(row.official_url) ?? row.official_url,
+				officialUrl: safeSourceUrl(row.official_url) ?? "",
 			},
 		}));
 	} catch {

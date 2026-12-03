@@ -120,6 +120,8 @@ Trong môi trường dùng chung, cấp cho mỗi người một token ngẫu nh
 
 Tài liệu kỹ thuật chuẩn: [OpenAPI 3.1](docs/openapi.yaml) · [Ma trận nghiệm thu F01–F07 / T01–T06](docs/acceptance-matrix.md) · [Từ điển dữ liệu](docs/data-dictionary.md) · [Ma trận thực thể & quy ước migration/lint](docs/entity-feature-matrix.md) · [Báo cáo chồng lấn ranh giới](docs/boundary-overlap-audit.md).
 
+Dùng [checklist nghiệm thu vận hành](docs/uat/operational-readiness.md) để kiểm tra dữ liệu thực địa, nguồn ngập, định tuyến, AI, email dự án và UAT theo từng người phụ trách.
+
 ### Nạp khảo sát nhu cầu khách hàng
 
 1. Chạy `bun run db:migrate`. Nếu cấu hình ứng dụng dùng role `ecom_runtime`, DBA chạy lại [grants.sql](database/roles/grants.sql) sau migration.

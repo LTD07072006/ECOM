@@ -33,11 +33,12 @@ import {
 	type InvestmentOpportunityItem,
 } from "./investment-opportunities";
 import type { LegalReadinessItem } from "./legal-readiness";
-import type {
-	CriterionDefinition,
-	Evidence,
-	ScoringReason,
-	SectorId,
+import {
+	type CriterionDefinition,
+	type Evidence,
+	normalizeCustomerEvidence,
+	type ScoringReason,
+	type SectorId,
 } from "./model";
 
 export function buildExecutiveBriefMarkdown(input: {
@@ -126,7 +127,7 @@ export function buildExecutiveBriefMarkdown(input: {
 		})} — ${input.sectorLabel.toUpperCase()}`,
 	);
 	lines.push(
-		`- **${L({ vi: "Thời gian xuất", en: "Generated at", ja: "生成日時", ko: "생성 시각", zhHans: "生成时间", zhHant: "產生時間" })}: ${stamp}\n- **${L({ vi: "Địa bàn so sánh", en: "Compared provinces", ja: "比較対象の省", ko: "비교 대상 성", zhHans: "比较省份", zhHant: "比較省份" })}: ${provinceNames.join(", ") || L({ vi: "Chưa chọn", en: "None selected", ja: "未選択", ko: "선택 없음", zhHans: "未选择", zhHant: "未選取" })}\n- **${L({ vi: "Tính chất tài liệu", en: "Document status", ja: "文書の位置付け", ko: "문서 상태", zhHans: "文档状态", zhHant: "文件狀態" })}: ${L({ vi: "Báo cáo phân tích bối cảnh thị trường & chuẩn bị hồ sơ (Không phải ý kiến pháp lý hoặc xác nhận đủ điều kiện đầu tư)", en: "Market-entry context & planning brief (Advisory only; does not certify legal eligibility or approval)", ja: "市場参入の状況分析・計画概要（助言目的のみ。法的適格性や承認を証明するものではありません）", ko: "시장 진입 맥락 및 계획 브리프 (자문용이며 법적 자격이나 승인을 인증하지 않음)", zhHans: "市场进入背景与规划简报（仅供参考；不证明法律资格或审批结果）", zhHant: "市場進入背景與規劃簡報（僅供參考；不證明法律資格或核准結果）" })}`,
+		`- **${L({ vi: "Thời gian xuất", en: "Generated at", ja: "生成日時", ko: "생성 시각", zhHans: "生成时间", zhHant: "產生時間" })}:** ${stamp}\n- **${L({ vi: "Địa bàn so sánh", en: "Compared provinces", ja: "比較対象の省", ko: "비교 대상 성", zhHans: "比较省份", zhHant: "比較省份" })}:** ${provinceNames.join(", ") || L({ vi: "Chưa chọn", en: "None selected", ja: "未選択", ko: "선택 없음", zhHans: "未选择", zhHant: "未選取" })}\n- **${L({ vi: "Tính chất tài liệu", en: "Document status", ja: "文書の位置付け", ko: "문서 상태", zhHans: "文档状态", zhHant: "文件狀態" })}:** ${L({ vi: "Báo cáo phân tích bối cảnh thị trường & chuẩn bị hồ sơ (Không phải ý kiến pháp lý hoặc xác nhận đủ điều kiện đầu tư)", en: "Market-entry context & planning brief (Advisory only; does not certify legal eligibility or approval)", ja: "市場参入の状況分析・計画概要（助言目的のみ。法的適格性や承認を証明するものではありません）", ko: "시장 진입 맥락 및 계획 브리프 (자문용이며 법적 자격이나 승인을 인증하지 않음)", zhHans: "市场进入背景与规划简报（仅供参考；不证明法律资格或审批结果）", zhHant: "市場進入背景與規劃簡報（僅供參考；不證明法律資格或核准結果）" })}`,
 	);
 	if (input.snapshot) {
 		lines.push(
@@ -186,16 +187,32 @@ export function buildExecutiveBriefMarkdown(input: {
 			return obs?.value != null ? `${obs.value} (${obs.period})` : "—";
 		});
 		lines.push(
-			`| ${criterion.label} | ${criterion.unit} | ${input.weights[idx] ?? 0}% | ${values.join(" | ")} |`,
+			`| ${criterion.label} | ${criterion.unit} | ${Number.isFinite(input.weights[idx]) ? input.weights[idx] : 0}% | ${values.join(" | ")} |`,
 		);
 	});
+
+	const normalizedEvidence = normalizeCustomerEvidence(input.evidence);
+	const evidenceSummary =
+		normalizedEvidence.status === "verified" ||
+		normalizedEvidence.status === "self_reported"
+			? `${normalizedEvidence.segment ?? ""}${normalizedEvidence.sampleSize != null ? ` (n=${normalizedEvidence.sampleSize}` : ""}${normalizedEvidence.source ? `${normalizedEvidence.sampleSize != null ? ", " : " ("}${normalizedEvidence.source})` : normalizedEvidence.sampleSize != null ? ")" : ""}`
+			: normalizedEvidence.status === "synthetic"
+				? `DEMO — ${normalizedEvidence.segment ?? ""}${normalizedEvidence.sampleSize != null ? ` (n=${normalizedEvidence.sampleSize})` : ""}`
+				: L({
+						vi: "Chưa có nghiên cứu nhu cầu khách hàng được công bố",
+						en: "No published customer needs study available",
+						ja: "公開済みの顧客ニーズ調査はありません",
+						ko: "공개된 고객 니즈 조사가 없습니다",
+						zhHans: "没有已发布的客户需求研究",
+						zhHant: "沒有已發布的客戶需求研究",
+					});
 
 	lines.push("");
 	lines.push(
 		`## 3. ${L({ vi: "Kết quả Đánh giá Đa tiêu chí & Bằng chứng Nhu cầu (F04/F05)", en: "Multi-Criteria Assessment & Customer Evidence (F04/F05)", ja: "多基準評価と顧客ニーズの証拠 (F04/F05)", ko: "다기준 평가 및 고객 증거 (F04/F05)", zhHans: "多指标评估与客户需求证据 (F04/F05)", zhHant: "多指標評估與客戶需求證據 (F04/F05)" })}`,
 	);
 	lines.push(
-		`- **${L({ vi: "Trạng thái bằng chứng nhu cầu (T04)", en: "Customer needs evidence status (T04)", ja: "顧客ニーズ証拠の状態 (T04)", ko: "고객 니즈 증거 상태 (T04)", zhHans: "客户需求证据状态 (T04)", zhHant: "客戶需求證據狀態 (T04)" })}:** ${input.evidence.status === "available" ? `${input.evidence.segment} (n=${input.evidence.sampleSize}, ${input.evidence.source})` : L({ vi: "Chưa có nghiên cứu nhu cầu khách hàng được công bố", en: "No published customer needs study available", ja: "公開済みの顧客ニーズ調査はありません", ko: "공개된 고객 니즈 조사가 없습니다", zhHans: "没有已发布的客户需求研究", zhHant: "沒有已發布的客戶需求研究" })}`,
+		`- **${L({ vi: "Trạng thái bằng chứng nhu cầu (T04)", en: "Customer needs evidence status (T04)", ja: "顧客ニーズ証拠の状態 (T04)", ko: "고객 니즈 증거 상태 (T04)", zhHans: "客户需求证据状态 (T04)", zhHant: "客戶需求證據狀態 (T04)" })}:** ${evidenceSummary}`,
 	);
 	if (input.officialResult.ok) {
 		for (const item of input.officialResult.results) {
@@ -222,8 +239,18 @@ export function buildExecutiveBriefMarkdown(input: {
 		);
 	} else {
 		for (const opp of matchedOpportunities) {
+			const areaPart =
+				opp.availableAreaHa !== null &&
+				opp.totalAreaHa !== null &&
+				opp.occupancyPercent !== null
+					? `${L({ vi: "Diện tích trống", en: "Available", ja: "空き面積", ko: "가용 면적", zhHans: "可用面积", zhHant: "可用面積" })}: ${opp.availableAreaHa}/${opp.totalAreaHa} ha (${L({ vi: "Lấp đầy", en: "Occupancy", ja: "入居率", ko: "입주율", zhHans: "入住率", zhHant: "入住率" })}: ${opp.occupancyPercent}%)`
+					: `${L({ vi: "Diện tích trống", en: "Available", ja: "空き面積", ko: "가용 면적", zhHans: "可用面积", zhHant: "可用面積" })}: —`;
+			const capPart =
+				opp.investmentMinUsdM !== null && opp.investmentMaxUsdM !== null
+					? `$${opp.investmentMinUsdM}M–$${opp.investmentMaxUsdM}M`
+					: "—";
 			lines.push(
-				`- **${pick(opp.title)} (${opp.provinceName})** — ${L({ vi: "Diện tích trống", en: "Available", ja: "空き面積", ko: "가용 면적", zhHans: "可用面积", zhHant: "可用面積" })}: ${opp.availableAreaHa}/${opp.totalAreaHa} ha (${L({ vi: "Lấp đầy", en: "Occupancy", ja: "入居率", ko: "입주율", zhHans: "入住率", zhHant: "入住率" })}: ${opp.occupancyPercent}%) · ${L({ vi: "Vốn mục tiêu", en: "Target cap", ja: "目標投資額", ko: "목표 투자액", zhHans: "目标投资额", zhHant: "目標投資額" })}: $${opp.investmentMinUsdM ?? 0}M–$${opp.investmentMaxUsdM ?? 0}M`,
+				`- **${pick(opp.title)} (${opp.provinceName})** — ${areaPart} · ${L({ vi: "Vốn mục tiêu", en: "Target cap", ja: "目標投資額", ko: "목표 투자액", zhHans: "目标投资额", zhHant: "目標投資額" })}: ${capPart}`,
 			);
 		}
 	}

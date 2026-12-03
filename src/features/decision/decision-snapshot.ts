@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { SectorId } from "./model";
+import { SECTOR_IDS, type SectorId } from "./model";
 
 const snapshotSchema = z.object({
 	snapshotId: z.string().min(1),
@@ -8,7 +8,7 @@ const snapshotSchema = z.object({
 	datasetRelease: z.string().min(1),
 	geographyRelease: z.string().min(1),
 	surveyRelease: z.string().min(1),
-	sector: z.enum(["retail", "manufacturing", "logistics", "enterprise"]),
+	sector: z.enum(SECTOR_IDS),
 	filters: z.record(z.string(), z.unknown()),
 	weights: z.record(z.string(), z.number().finite()),
 	result: z.object({

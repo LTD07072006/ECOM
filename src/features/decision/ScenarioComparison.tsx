@@ -6,6 +6,7 @@ import {
 	unitLabel,
 } from "../../lib/i18n/data-labels";
 import { useI18n } from "../../lib/i18n/provider";
+import { safeSourceUrl } from "../../lib/source-url";
 import { compareProfiles } from "../geography/domain";
 import type { Profile } from "../geography/types";
 import type { CriterionDefinition } from "./model";
@@ -105,8 +106,13 @@ export function ScenarioComparison({
 															{qualityLabel(locale, observation.quality)}
 														</span>
 														<br />
-														{observation.source.url ? (
-															<a href={observation.source.url}>
+														{safeSourceUrl(observation.source.url) ? (
+															<a
+																href={
+																	safeSourceUrl(observation.source.url) ??
+																	undefined
+																}
+															>
 																{observation.source.publisher}
 															</a>
 														) : (

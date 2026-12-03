@@ -241,28 +241,43 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
 		if (!r.ok) throw new Error(message(b, labels.error));
 		return b;
 	}
-	async function load() {
+	async function load(signal?: AbortSignal) {
 		setError("");
 		try {
 			const [p, c] = await Promise.all([
-				request(`/api/projects/${encodeURIComponent(projectId)}`),
-				request(`/api/projects/${encodeURIComponent(projectId)}/candidates`),
+				request(`/api/projects/${encodeURIComponent(projectId)}`, { signal }),
+				request(`/api/projects/${encodeURIComponent(projectId)}/candidates`, {
+					signal,
+				}),
 			]);
 			const next = p?.data as LoadedProject;
+			if (signal?.aborted) return;
 			setProject(next);
 			setName(next.name);
 			setSector(next.sector);
 			setCriteria(criteriaFormValues(next.criteria ?? {}));
 			setCandidates(Array.isArray(c?.data) ? c.data : []);
 		} catch (x) {
-			if (x instanceof Error && x.message === "unauthorized") return;
-			setError(x instanceof Error ? x.message : labels.error);
+			if (
+				x instanceof Error &&
+				(x.message === "unauthorized" || x.name === "AbortError")
+			)
+				return;
+			if (!signal?.aborted) {
+				setError(x instanceof Error ? x.message : labels.error);
+			}
 		}
 	}
 	// biome-ignore lint/correctness/useExhaustiveDependencies: request helpers intentionally capture current labels and project id.
 	useEffect(() => {
-		void load();
-	}, []);
+		const controller = new AbortController();
+		setProject(null);
+		setCandidates([]);
+		setError("");
+		setUnauthorized(false);
+		void load(controller.signal);
+		return () => controller.abort();
+	}, [projectId]);
 	async function save(e: FormEvent) {
 		e.preventDefault();
 		setBusy(true);
@@ -324,7 +339,7 @@ export function ProjectWorkspace({ projectId }: { projectId: string }) {
 				`/api/projects/${encodeURIComponent(projectId)}/candidates?candidateId=${encodeURIComponent(id)}`,
 				{ method: "DELETE" },
 			);
-			setCandidates(candidates.filter((c) => c.id !== id));
+			setCandidates((current) => current.filter((c) => c.id !== id));
 		} catch (x) {
 			setError(x instanceof Error ? x.message : labels.error);
 		} finally {

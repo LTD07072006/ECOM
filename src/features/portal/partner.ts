@@ -27,7 +27,7 @@ const multiPolygon = z.object({
 	type: z.literal("MultiPolygon"),
 	coordinates: z.array(z.array(ring).min(1)).min(1).max(50),
 });
-const polygonOrMulti = z.union([
+export const parkBoundarySchema = z.union([
 	multiPolygon,
 	z
 		.object({ type: z.literal("Polygon"), coordinates: z.array(ring).min(1) })
@@ -36,7 +36,7 @@ const polygonOrMulti = z.union([
 			coordinates: [g.coordinates],
 		})),
 ]);
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const isoDate = z.iso.date();
 
 export const partnerUpdateSchema = z.object({
 	parkCode: z.string().regex(/^[A-Z0-9_-]{2,40}$/),
@@ -49,7 +49,7 @@ export const partnerUpdateSchema = z.object({
 			confirmedAt: isoDate,
 		})
 		.optional(),
-	boundary: polygonOrMulti.optional(),
+	boundary: parkBoundarySchema.optional(),
 	parcels: z
 		.array(
 			z.object({
@@ -59,13 +59,36 @@ export const partnerUpdateSchema = z.object({
 				leaseStatus: z.enum(["available", "reserved", "leased", "unknown"]),
 				expectedHandover: isoDate.nullable(),
 				confirmedAt: isoDate,
-				boundary: polygonOrMulti,
+				boundary: parkBoundarySchema,
 			}),
 		)
 		.max(500)
 		.optional(),
 });
 export type PartnerUpdate = z.infer<typeof partnerUpdateSchema>;
+
+async function validatedGeometry(
+	sql: ReturnType<typeof databasePool> | postgres.TransactionSql,
+	update: PartnerUpdate,
+) {
+	const changed =
+		update.parcels?.map(({ boundary }) => ({ geom: boundary })) ?? [];
+	const [row] = await sql<{ valid: boolean }[]>`
+		with park as (
+			select COALESCE(ST_GeomFromGeoJSON(${update.boundary ? JSON.stringify(update.boundary) : null}::text), boundary) as geom
+			from market_entry.industrial_parks where code = ${update.parkCode}
+		), parcels as (
+			select ST_GeomFromGeoJSON(entry.geom) as geom
+			from jsonb_to_recordset(${sql.json(changed)}::jsonb) as entry(geom jsonb)
+		)
+		select case when ST_IsValid(park.geom) and not ST_IsEmpty(park.geom) then not exists (
+			select 1 from parcels
+			where case when ST_IsValid(parcels.geom) and not ST_IsEmpty(parcels.geom)
+				then not ST_CoveredBy(parcels.geom, park.geom) else true end
+		) else false end as valid from park
+	`;
+	return Boolean(row?.valid);
+}
 
 /** Convert a GeoJSON FeatureCollection (e.g. exported from QGIS) into parcel rows. */
 export function parcelsFromFeatureCollection(fc: unknown) {
@@ -118,9 +141,22 @@ export async function submitPartnerUpdate(
 			status: 403,
 			message: "Không có quyền cập nhật KCN này.",
 		};
-	const [row] = await databasePool()<{ submission_id: string }[]>`
+	const sql = databasePool();
+	const codes = update.parcels?.map(({ code }) => code) ?? [];
+	if (
+		(!update.specs && !update.boundary && !codes.length) ||
+		new Set(codes).size !== codes.length ||
+		!(await validatedGeometry(sql, update))
+	)
+		return {
+			ok: false as const,
+			status: 422,
+			message:
+				"Kiểm tra nội dung cập nhật, mã lô trùng và hình học lô nằm trong ranh giới khu.",
+		};
+	const [row] = await sql<{ submission_id: string }[]>`
 		insert into market_entry.partner_submissions (org_id, park_code, payload, submitted_by)
-		values (${identity.orgId}, ${update.parkCode}, ${databasePool().json(update as never)}, ${identity.userId})
+		values (${identity.orgId}, ${update.parkCode}, ${sql.json(update as never)}, ${identity.userId})
 		returning submission_id`;
 	return { ok: true as const, submissionId: row.submission_id };
 }
@@ -159,6 +195,7 @@ export type ReviewOutcome =
 	| "not_found"
 	| "wrong_state"
 	| "same_reviewer"
+	| "invalid_geometry"
 	| "forbidden";
 
 /** Step 1 (reviewer or steward): mark checked, or reject. */
@@ -181,18 +218,18 @@ async function applyUpdate(
 	orgId: string,
 	u: PartnerUpdate,
 ) {
-	const [park] = await tx<{ park_id: string }[]>`
-		select park_id from market_entry.industrial_parks where code = ${u.parkCode} for update`;
+	const [park] = await tx<{ park_id: string; is_demo: boolean }[]>`
+		select park_id, is_demo from market_entry.industrial_parks where code = ${u.parkCode} for update`;
 	if (!park) throw new Error("park_not_found");
+	if (!(await validatedGeometry(tx, u))) return "invalid_geometry" as const;
 	await tx`
 		update market_entry.industrial_parks set
 			partner_org_id = ${orgId},
-			is_demo = false,
 			power_capacity_mva = coalesce(${u.specs?.powerCapacityMva ?? null}, power_capacity_mva),
 			water_supply_m3_day = coalesce(${u.specs?.waterSupplyM3Day ?? null}, water_supply_m3_day),
 			wastewater_capacity_m3_day = coalesce(${u.specs?.wastewaterCapacityM3Day ?? null}, wastewater_capacity_m3_day),
 			specs_confirmed_at = coalesce(${u.specs?.confirmedAt ?? null}::date, specs_confirmed_at),
-			boundary = coalesce(ST_Multi(ST_MakeValid(ST_SetSRID(ST_GeomFromGeoJSON(${u.boundary ? JSON.stringify(u.boundary) : null}), 4326))), boundary)
+			boundary = coalesce(ST_GeomFromGeoJSON(${u.boundary ? JSON.stringify(u.boundary) : null}::text), boundary)
 		where park_id = ${park.park_id}`;
 	for (const p of u.parcels ?? []) {
 		const geom = JSON.stringify(p.boundary);
@@ -203,8 +240,8 @@ async function applyUpdate(
 			const [inserted] = await tx<{ parcel_id: string }[]>`
 				insert into market_entry.industrial_parcels
 					(park_id, code, kind, area_m2, lease_status, expected_handover, confirmed_at, is_demo, boundary, updated_at)
-				values (${park.park_id}, ${p.code}, ${p.kind}, ${p.areaM2}, ${p.leaseStatus}, ${p.expectedHandover}, ${p.confirmedAt}, false,
-					ST_Multi(ST_MakeValid(ST_SetSRID(ST_GeomFromGeoJSON(${geom}), 4326))), now())
+				values (${park.park_id}, ${p.code}, ${p.kind}, ${p.areaM2}, ${p.leaseStatus}, ${p.expectedHandover}, ${p.confirmedAt}, ${park.is_demo},
+					ST_GeomFromGeoJSON(${geom}), now())
 				returning parcel_id`;
 			await tx`insert into market_entry.industrial_parcel_events (parcel_id, field, old_value, new_value)
 				values (${inserted.parcel_id}, 'created', null, null)`;
@@ -215,10 +252,11 @@ async function applyUpdate(
 				values (${existing.parcel_id}, 'lease_status', ${existing.lease_status}, ${p.leaseStatus})`;
 		await tx`
 			update market_entry.industrial_parcels set kind = ${p.kind}, area_m2 = ${p.areaM2}, lease_status = ${p.leaseStatus},
-				expected_handover = ${p.expectedHandover}, confirmed_at = ${p.confirmedAt}, is_demo = false,
-				boundary = ST_Multi(ST_MakeValid(ST_SetSRID(ST_GeomFromGeoJSON(${geom}), 4326))), updated_at = now()
+				expected_handover = ${p.expectedHandover}, confirmed_at = ${p.confirmedAt}, is_demo = is_demo and ${park.is_demo},
+				boundary = ST_GeomFromGeoJSON(${geom}), updated_at = now()
 			where parcel_id = ${existing.parcel_id}`;
 	}
+	return "ok" as const;
 }
 
 /** Step 2 (steward, a different person): approve and apply to the published catalog. */
@@ -244,7 +282,8 @@ export async function finalApprove(
 		if (row.first_reviewer === actor) return "same_reviewer";
 		if (decision === "approved") {
 			const update = partnerUpdateSchema.parse(row.payload);
-			await applyUpdate(tx, row.org_id, update);
+			const applied = await applyUpdate(tx, row.org_id, update);
+			if (applied !== "ok") return applied;
 		}
 		await tx`
 			update market_entry.partner_submissions

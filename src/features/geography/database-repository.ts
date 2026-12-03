@@ -341,6 +341,51 @@ export async function loadPublishedCommuneBoundary(
 	);
 }
 
+function latestProvinceBoundaryDataset(
+	sql: postgres.TransactionSql,
+	geographyVersionId: string,
+) {
+	return sql`
+		select dataset.dataset_version_id
+		from market_entry.dataset_versions dataset
+		join market_entry.source_registry source on source.source_id = dataset.source_id
+		where ${publicReleaseConditions(sql)} and exists (
+			select 1 from market_entry.geo_boundaries boundary
+			join market_entry.geo_units geo on geo.geo_id = boundary.geo_id
+			where boundary.dataset_version_id = dataset.dataset_version_id
+				and geo.geography_version_id = ${geographyVersionId} and geo.level = 'province'
+		)
+		order by dataset.published_at desc, dataset.dataset_version_id
+		limit 1
+	`;
+}
+
+/** Resolve each point against the same release as the map. Shared edges and overlaps need review. */
+export async function resolveProvinceLocations(
+	sql: postgres.TransactionSql,
+	points: postgres.Fragment,
+) {
+	const release = await loadPublishedGeography(sql);
+	if (!release) return [];
+	return sql<{ geo_id: string; admin_code: string }[]>`
+		with latest_dataset as (${latestProvinceBoundaryDataset(sql, release.geography_version_id)}),
+		points as (${points}),
+		matches as (
+			select point.point_id, array_agg(geo.geo_id) as ids, min(geo.admin_code) as admin_code
+			from points point
+			join latest_dataset latest on true
+			join market_entry.geo_boundaries boundary on boundary.dataset_version_id = latest.dataset_version_id
+			join market_entry.geo_units geo on geo.geo_id = boundary.geo_id
+			where geo.geography_version_id = ${release.geography_version_id} and geo.level = 'province'
+				and geo.valid_from <= current_date and (geo.valid_to is null or geo.valid_to >= current_date)
+				and ST_Intersects(boundary.geom, ST_SetSRID(ST_MakePoint(point.lng, point.lat), 4326))
+			group by point.point_id
+			having count(*) = 1
+		)
+		select distinct ids[1] as geo_id, admin_code from matches order by admin_code, geo_id
+	`;
+}
+
 export async function loadProvinceMap(): Promise<ProvinceMapData> {
 	return databasePool().begin(
 		"isolation level repeatable read read only",
@@ -356,19 +401,7 @@ export async function loadProvinceMap(): Promise<ProvinceMapData> {
 					geometry: Polygon | MultiPolygon;
 				})[]
 			>`
-        with latest_dataset as (
-          select dataset.dataset_version_id
-          from market_entry.dataset_versions as dataset
-          join market_entry.source_registry as source on source.source_id = dataset.source_id
-          where ${publicReleaseConditions(sql)} and exists (
-            select 1 from market_entry.geo_boundaries as boundary
-            join market_entry.geo_units as geo on geo.geo_id = boundary.geo_id
-            where boundary.dataset_version_id = dataset.dataset_version_id
-              and geo.geography_version_id = ${release.geography_version_id} and geo.level = 'province'
-          )
-          order by dataset.published_at desc, dataset.dataset_version_id
-          limit 1
-        )
+        with latest_dataset as (${latestProvinceBoundaryDataset(sql, release.geography_version_id)})
         select geo.geo_id, geo.admin_code, geo.display_name, ST_AsGeoJSON(boundary.geom, 6)::json as geometry,
           ${publishedDatasetColumns(sql)}
         from latest_dataset
@@ -607,7 +640,11 @@ export async function loadComparableDatabaseCatalog(
             from market_entry.observations o
             join market_entry.dataset_versions dataset on dataset.dataset_version_id = o.dataset_version_id
             join market_entry.source_registry source on source.source_id = dataset.source_id
+            join market_entry.geo_units history_geo on history_geo.geo_id = o.geo_id
             where o.geo_id = e.geo_id and o.indicator_id = e.indicator_id and o.source_id = e.source_id
+              and history_geo.geography_version_id = ${release.geography_version_id}
+              and history_geo.valid_from <= current_date
+              and (history_geo.valid_to is null or history_geo.valid_to >= current_date)
               and o.unit = e.unit and o.scope = e.scope
               and o.period_end <= e.period_end::date and ${publicReleaseConditions(sql)}
             order by o.period_end desc, (o.observation_id = e.observation_id) desc,
@@ -888,7 +925,20 @@ export async function searchDatabaseGeographies(
                 (${level}::text is not null and geo.level = ${level}::text)
                 or (${level}::text is null and geo.level in (select distinct level from chosen))
               )
-              and (${pattern}::text is null or geo.normalized_name ilike ${pattern} escape '\\' or geo.admin_code ilike ${pattern} escape '\\')
+              and (
+                ${pattern}::text is null
+                or geo.normalized_name ilike ${pattern} escape '\\'
+                or replace(geo.normalized_name, ' ', '') ilike ${compactPattern} escape '\\'
+                or geo.admin_code ilike ${pattern} escape '\\'
+                or (
+                  ${secondaryPattern}::text is not null
+                  and (
+                    geo.normalized_name ilike ${secondaryPattern} escape '\\'
+                    or replace(geo.normalized_name, ' ', '') ilike ${secondaryCompactPattern} escape '\\'
+                    or geo.admin_code ilike ${secondaryPattern} escape '\\'
+                  )
+                )
+              )
           ), evaluated as (
             select g.geo_id, o.value_numeric, o.quality_status, o.label, o.definition, o.unit, o.period_label
             from scope_geos g

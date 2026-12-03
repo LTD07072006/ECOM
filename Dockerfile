@@ -13,6 +13,7 @@ COPY next.config.ts next-env.d.ts tsconfig.json drizzle.config.ts ./
 COPY src ./src
 COPY drizzle ./drizzle
 COPY data ./data
+COPY public ./public
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN bun run build
 
@@ -23,6 +24,7 @@ COPY package.json bunfig.toml ./
 COPY src ./src
 COPY drizzle ./drizzle
 COPY data ./data
+COPY scripts ./scripts
 USER bun
 CMD ["bun", "run", "db:retention:scheduler"]
 
@@ -31,6 +33,7 @@ WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
 COPY --from=build --chown=bun:bun /app/.next/standalone ./
 COPY --from=build --chown=bun:bun /app/.next/static ./.next/static
+COPY --from=build --chown=bun:bun /app/public ./public
 USER bun
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \

@@ -66,6 +66,7 @@ export async function createRfi(
 ): Promise<{ rfiId: string; links: { candidateId: string; token: string }[] }> {
 	const questions = rfiQuestionsSchema.parse(input.questions);
 	const candidateIds = [...new Set(input.candidateIds)];
+	if (candidateIds.length === 0) throw new Error("candidate_required");
 	return databasePool().begin(async (sql) => {
 		const candidates = await sql<{ candidate_id: string; name: string }[]>`
 			select candidate_id, name from market_entry.site_project_candidates
@@ -125,14 +126,19 @@ export async function listRfis(projectId: string): Promise<
 		where r.project_id = ${projectId}
 		group by r.rfi_id order by r.created_at desc, r.rfi_id
 	`;
-	return rows.map((row) => ({
-		id: row.rfi_id,
-		title: row.title,
-		status: row.status,
-		dueDate: dateOnly(row.due_date),
-		recipients: Number(row.recipients),
-		responded: Number(row.responded),
-	}));
+	const today = new Date().toISOString().slice(0, 10);
+	return rows.map((row) => {
+		const due = dateOnly(row.due_date);
+		const closed = row.status === "closed" || (due !== null && due < today);
+		return {
+			id: row.rfi_id,
+			title: row.title,
+			status: closed ? "closed" : row.status,
+			dueDate: due,
+			recipients: Number(row.recipients),
+			responded: Number(row.responded),
+		};
+	});
 }
 
 export async function getRfiComparison(
@@ -155,6 +161,12 @@ export async function getRfiComparison(
 	`;
 	const rfi = rows[0];
 	if (!rfi) return null;
+	const due = dateOnly(rfi.due_date);
+	const today = new Date().toISOString().slice(0, 10);
+	const rfiStatus =
+		rfi.status === "closed" || (due !== null && due < today)
+			? "closed"
+			: rfi.status;
 	const recipients = await databasePool()<RecipientRow[]>`
 		select rec.recipient_id, rec.candidate_id, c.name as candidate_name, rec.status, rec.responded_at
 		from market_entry.project_rfi_recipients rec
@@ -180,7 +192,7 @@ export async function getRfiComparison(
 			id: rfi.rfi_id,
 			title: rfi.title,
 			questions: parseQuestions(rfi.questions),
-			status: rfi.status,
+			status: rfiStatus,
 		},
 		recipients: recipients.map((recipient) => ({
 			recipientId: recipient.recipient_id,

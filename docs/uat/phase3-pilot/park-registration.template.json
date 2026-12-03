@@ -1,0 +1,28 @@
+{
+  "code": "REPLACE_WITH_PARK_CODE",
+  "name": "REPLACE_WITH_OFFICIAL_INDUSTRIAL_PARK_NAME",
+  "provinceCode": "79",
+  "partnerName": "REPLACE_WITH_OPERATOR_OR_IPA_NAME",
+  "partnerUrl": "https://replace-with-official-partner-domain.vn",
+  "partnerOrgId": "REPLACE_WITH_PORTAL_ORG_UUID_FROM_INTERNAL_PORTAL",
+  "boundary": {
+    "type": "MultiPolygon",
+    "coordinates": [
+      [
+        [
+          [106.6, 11.0],
+          [106.7, 11.0],
+          [106.7, 11.1],
+          [106.6, 11.1],
+          [106.6, 11.0]
+        ]
+      ]
+    ]
+  },
+  "provenance": {
+    "license": "REPLACE_WITH_DATA_LICENSE_AND_RIGHTS",
+    "reviewedBy": "REPLACE_WITH_REVIEWER_NAME",
+    "reviewedOn": "YYYY-MM-DD",
+    "approvalRef": "REPLACE_WITH_APPROVAL_DOCUMENT_REF"
+  }
+}

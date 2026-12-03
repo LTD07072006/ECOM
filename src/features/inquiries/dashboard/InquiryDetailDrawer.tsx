@@ -1,7 +1,9 @@
 "use client";
 
 import { useI18n } from "../../../lib/i18n/provider";
+import type { InquiryDraftReplyResult } from "../../ai/inquiry-reply-draft";
 import type { InquiryErasureReason } from "../validation";
+import { InquiryReplyDraftPanel } from "./InquiryReplyDraftPanel";
 import { inquiryAgeHours, isInquirySlaOverdue } from "./sla";
 import {
 	closeReasons,
@@ -29,6 +31,13 @@ type Props = {
 	onErasureTicketChange: (value: string) => void;
 	onSave: () => void;
 	onErase: () => void;
+	replyDraft: InquiryDraftReplyResult | null;
+	replyDraftLocale: "vi" | "en";
+	replyDraftBusy: boolean;
+	replyDraftError: string;
+	onReplyDraftLocaleChange: (locale: "vi" | "en") => void;
+	onGenerateReplyDraft: () => void;
+	onInsertReplyDraftToNote: (text: string) => void;
 };
 
 export function InquiryDetailDrawer({
@@ -49,6 +58,13 @@ export function InquiryDetailDrawer({
 	onErasureTicketChange,
 	onSave,
 	onErase,
+	replyDraft,
+	replyDraftLocale,
+	replyDraftBusy,
+	replyDraftError,
+	onReplyDraftLocaleChange,
+	onGenerateReplyDraft,
+	onInsertReplyDraftToNote,
 }: Props) {
 	const { t, formatDate } = useI18n();
 	const overdue = isInquirySlaOverdue({
@@ -152,6 +168,17 @@ export function InquiryDetailDrawer({
 					</button>
 				</div>
 			</div>
+			<InquiryReplyDraftPanel
+				referenceCode={selected.inquiry.reference_code}
+				anonymized={Boolean(selected.inquiry.anonymized_at)}
+				draft={replyDraft}
+				draftLocale={replyDraftLocale}
+				draftBusy={replyDraftBusy}
+				draftError={replyDraftError}
+				onDraftLocaleChange={onReplyDraftLocaleChange}
+				onGenerateDraft={onGenerateReplyDraft}
+				onInsertToNote={onInsertReplyDraftToNote}
+			/>
 			{!selected.inquiry.anonymized_at && (
 				<section
 					className="destructive-zone"

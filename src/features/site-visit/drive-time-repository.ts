@@ -36,6 +36,7 @@ export async function assessDriveTime(
 		"isolation level repeatable read read only",
 		async (sql) => {
 			const release = await loadPublishedGeography(sql);
+			if (!release) return null;
 			const [row] = await sql<
 				{
 					zones: {

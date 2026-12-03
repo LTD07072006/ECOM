@@ -25,6 +25,10 @@ const updateSchema = z
 	.refine(
 		(value) => value.status || value.note,
 		"An inquiry update is required.",
+	)
+	.refine(
+		(value) => value.closeReason === undefined || value.status === "closed",
+		"Close reason can only be set when closing an inquiry.",
 	);
 
 export async function GET(

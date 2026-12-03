@@ -137,3 +137,48 @@ test("identifies both provinces with an incompatible indicator and accepts a ver
 		second.id,
 	]);
 });
+
+test("flags B2B_SUPPLIER_CRITERIA on B2C segment and surfaces §2.5 disclosures", () => {
+	const mismatched = buildSurveyQualityReport(
+		{
+			...study,
+			segmentProfile: {
+				customerType: "b2c",
+				geography: "Hanoi",
+				demographicsOrOrg: "Retail consumers",
+				behavior: "Online buyers",
+				needsWants: "Fast delivery",
+			},
+			rows: study.rows.map((row) => ({
+				...row,
+				questionCode: "B2B_SUPPLIER_CRITERIA",
+				optionLabel: "Quality certification",
+			})),
+		},
+		catalog,
+		"rev-b2b",
+	);
+	expect(mismatched.reviewIssues).toContain("b2bMetricOnB2cSegment");
+	expect(
+		mismatched.disclosures.some(
+			(item) => item.missingField === "b2bSegmentMismatch",
+		),
+	).toBe(true);
+
+	const wtpReport = buildSurveyQualityReport(
+		{
+			...study,
+			rows: study.rows.map((row) => ({
+				...row,
+				questionCode: "WILLINGNESS_TO_PAY_BAND",
+				optionLabel: "1M-2M VND",
+			})),
+		},
+		catalog,
+		"rev-wtp",
+	);
+	expect(wtpReport.disclosures[0]).toMatchObject({
+		indicatorCode: "WILLINGNESS_TO_PAY_BAND",
+		severity: "warning",
+	});
+});

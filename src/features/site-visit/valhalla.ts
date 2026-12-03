@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { DriveTimeResult } from "./drive-time";
 import {
 	driveMinutes,
 	type DriveContour,
@@ -66,12 +67,41 @@ export function valhallaConfig() {
 		process.env.ECOM_ALLOW_DIRECT_INGRESS !== "1"
 	)
 		return null;
-	url.pathname = `${url.pathname.replace(/\/+$/, "")}/isochrone`;
+	const basePath = url.pathname.replace(/\/+$/, "");
+	const statusUrl = new URL(url);
+	statusUrl.pathname = `${basePath}/status`;
+	statusUrl.searchParams.set("verbose", "true");
+	url.pathname = `${basePath}/isochrone`;
 	return {
 		url,
 		token: demo ? undefined : process.env.ECOM_VALHALLA_TOKEN?.trim(),
 		demo,
+		statusUrl,
+		trafficRequested: !demo && process.env.ECOM_VALHALLA_LIVE_TRAFFIC === "1",
 	};
+}
+
+export async function valhallaHasLiveTraffic(
+	config: NonNullable<ReturnType<typeof valhallaConfig>>,
+	signal = AbortSignal.timeout(2500),
+	fetchImpl: typeof fetch = fetch,
+) {
+	if (!config.trafficRequested) return false;
+	try {
+		const response = await fetchImpl(config.statusUrl, {
+			cache: "no-store",
+			redirect: "error",
+			signal,
+			headers: config.token ? { Authorization: `Bearer ${config.token}` } : {},
+		});
+		if (!response.ok) return false;
+		const status = z
+			.object({ has_live_traffic: z.literal(true) })
+			.safeParse(await response.json());
+		return status.success;
+	} catch {
+		return false;
+	}
 }
 
 export class ValhallaError extends Error {
@@ -101,10 +131,12 @@ export async function loadValhallaContours(
 	config: NonNullable<ReturnType<typeof valhallaConfig>>,
 	origin: { longitude: number; latitude: number },
 	signal: AbortSignal,
+	liveTraffic = false,
+	fetchImpl: typeof fetch = fetch,
 ) {
 	const deadline = AbortSignal.timeout(10_000);
 	try {
-		const response = await fetch(config.url, {
+		const response = await fetchImpl(config.url, {
 			method: "POST",
 			cache: "no-store",
 			redirect: "error",
@@ -121,6 +153,14 @@ export async function loadValhallaContours(
 				polygons: true,
 				denoise: 0.3,
 				generalize: 25,
+				...(liveTraffic && {
+					date_time: { type: 0 },
+					costing_options: {
+						auto: {
+							speed_types: ["current", "predicted", "constrained", "freeflow"],
+						},
+					},
+				}),
 			}),
 		});
 		if (response.status === 429) throw new ValhallaError(429);
@@ -150,4 +190,53 @@ export async function loadValhallaContours(
 		if (cause instanceof ValhallaError) throw cause;
 		throw new ValhallaError(deadline.aborted ? 504 : 502);
 	}
+}
+
+export async function loadDriveTimeWithTraffic(
+	config: NonNullable<ReturnType<typeof valhallaConfig>>,
+	origin: { longitude: number; latitude: number },
+	signal: AbortSignal,
+	fetchImpl: typeof fetch = fetch,
+): Promise<{
+	contours: DriveContour[];
+	traffic: NonNullable<DriveTimeResult["traffic"]>;
+}> {
+	const deadline = AbortSignal.timeout(12_500);
+	const request = AbortSignal.any([signal, deadline]);
+	const live = await valhallaHasLiveTraffic(
+		config,
+		AbortSignal.any([request, AbortSignal.timeout(2500)]),
+		fetchImpl,
+	);
+	if (live) {
+		try {
+			return {
+				contours: await loadValhallaContours(
+					config,
+					origin,
+					request,
+					true,
+					fetchImpl,
+				),
+				traffic: "enabled",
+			};
+		} catch (error) {
+			if (
+				request.aborted ||
+				!(error instanceof ValhallaError) ||
+				(error.status !== 422 && error.status !== 502)
+			)
+				throw error;
+		}
+	}
+	return {
+		contours: await loadValhallaContours(
+			config,
+			origin,
+			request,
+			false,
+			fetchImpl,
+		),
+		traffic: config.trafficRequested ? "unavailable" : "model",
+	};
 }

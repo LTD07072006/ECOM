@@ -31,6 +31,7 @@ const created = {
 	orgs: [] as string[],
 	projects: [] as string[],
 	parcelCodes: [] as string[],
+	parkCodes: [] as string[],
 };
 
 describe.skipIf(!run)("external portal", () => {
@@ -38,6 +39,7 @@ describe.skipIf(!run)("external portal", () => {
 		const sql = databasePool();
 		for (const id of created.projects) await deleteProject(id);
 		await sql`delete from market_entry.industrial_parcels where code = any(${created.parcelCodes}::text[])`;
+		await sql`delete from market_entry.industrial_parks where code = any(${created.parkCodes}::text[])`;
 		await sql`update market_entry.industrial_parks set partner_org_id = null where partner_org_id = any(${created.orgs}::uuid[])`;
 		await sql`delete from market_entry.partner_submissions where org_id = any(${created.orgs}::uuid[])`;
 		await sql`delete from market_entry.portal_users where email like ${`%@${domain}`}`;
@@ -104,7 +106,15 @@ describe.skipIf(!run)("external portal", () => {
 		expect(await partnerParks(identity)).toHaveLength(0);
 		const denied = await submitPartnerUpdate(identity, { parkCode: "PILOT_A" });
 		expect(denied.ok).toBe(false);
-		await sql`insert into market_entry.partner_park_access (org_id, park_id, granted_by) select ${orgId}, park_id, 'test' from market_entry.industrial_parks where code = 'PILOT_A'`;
+		const parkCode = `TEST-PARK-${suffix.toUpperCase()}`;
+		created.parkCodes.push(parkCode);
+		await sql`insert into market_entry.industrial_parks
+			(code, name, province_code, partner_name, partner_url, is_demo, boundary, provenance)
+			select ${parkCode}, 'Testing Park', province_code, 'Testing Partner', 'https://example.test/park', false,
+				boundary, '{"approvalRef":"test-approval"}'::jsonb
+			from market_entry.industrial_parks where code = 'PILOT_A'`;
+		await sql`insert into market_entry.partner_park_access (org_id, park_id, granted_by)
+			select ${orgId}, park_id, 'test' from market_entry.industrial_parks where code = ${parkCode}`;
 		const code = `T-${suffix}`.slice(0, 40);
 		created.parcelCodes.push(code);
 		const ring = [
@@ -114,8 +124,26 @@ describe.skipIf(!run)("external portal", () => {
 			[106.61, 11.023],
 			[106.61, 11.021],
 		] as [number, number][];
+		const outside = ring.map(
+			([lng, lat]) => [lng + 0.5, lat] as [number, number],
+		);
+		const bad = await submitPartnerUpdate(identity, {
+			parkCode,
+			parcels: [
+				{
+					code,
+					kind: "land",
+					areaM2: 4_800,
+					leaseStatus: "available",
+					expectedHandover: null,
+					confirmedAt: "2026-11-30",
+					boundary: { type: "MultiPolygon", coordinates: [[outside]] },
+				},
+			],
+		});
+		expect(bad).toMatchObject({ ok: false, status: 422 });
 		const sub = await submitPartnerUpdate(identity, {
-			parkCode: "PILOT_A",
+			parkCode,
 			specs: {
 				powerCapacityMva: 125,
 				waterSupplyM3Day: 9000,
@@ -153,11 +181,9 @@ describe.skipIf(!run)("external portal", () => {
 		expect(parcel).toEqual({ is_demo: false, lease_status: "available" });
 		const [park] = await sql<
 			{ power_capacity_mva: string; partner_org_id: string }[]
-		>`select power_capacity_mva, partner_org_id from market_entry.industrial_parks where code = 'PILOT_A'`;
+		>`select power_capacity_mva, partner_org_id from market_entry.industrial_parks where code = ${parkCode}`;
 		expect(Number(park.power_capacity_mva)).toBe(125);
 		expect(park.partner_org_id).toBe(orgId);
-		// Restore pilot flag so other demo-labelled tests stay valid.
-		await sql`update market_entry.industrial_parks set is_demo = true, power_capacity_mva = null, water_supply_m3_day = null, wastewater_capacity_m3_day = null, specs_confirmed_at = null where code = 'PILOT_A'`;
 	});
 
 	test("field checklist and idempotent GPS photo upload", async () => {

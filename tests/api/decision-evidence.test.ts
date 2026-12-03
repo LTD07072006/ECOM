@@ -106,4 +106,67 @@ test("GET /api/decision/evidence rejects invalid sectors or malformed UUIDs", as
 			)
 		).status,
 	).toBe(400);
+	expect(
+		(
+			await GET(
+				new Request("http://localhost/api/decision/evidence?customerType=b2g"),
+			)
+		).status,
+	).toBe(400);
+});
+
+test("GET /api/decision/evidence forwards customerType filter and includes §2.5 disclosures", async () => {
+	spy = spyOn(surveyRepo, "loadPublishedSurveyStudies").mockResolvedValue([
+		{
+			studyId: "20000000-0000-4000-8000-000000000009",
+			code: "SURVEY-WTP-2026",
+			sector: "logistics",
+			title: {
+				vi: "Khảo sát khoảng giá sẵn sàng chi trả",
+				en: "WTP Band Study",
+			},
+			segment: "B2B — Industrial parks",
+			segmentProfile: {
+				customerType: "b2b",
+				geography: "Northern industrial parks",
+				demographicsOrOrg: "Export manufacturers",
+				behavior: "Quarterly logistics contracts",
+				needsWants: "Cold-chain SLA compliance",
+				buyerRole: "Logistics Manager",
+			},
+			method: "Structured B2B interview",
+			sampleSize: 120,
+			periodStart: "2026-01-01",
+			periodEnd: "2026-06-30",
+			periodLabel: "H1 2026",
+			sourceName: "Pilot Research",
+			sourceUrl: "https://example.test/wtp",
+			isDemo: false,
+			coveredGeoIds: ["10000000-0000-4000-8000-000000000002"],
+			questions: [
+				{
+					questionId: "20000000-0000-4000-8000-000000000019",
+					questionCode: "WILLINGNESS_TO_PAY_BAND",
+					prompt: { vi: "Khoảng giá", en: "WTP band" },
+					responseType: "scale",
+				},
+			],
+			aggregates: [],
+		},
+	]);
+
+	const response = await GET(
+		new Request(
+			"http://localhost/api/decision/evidence?sector=logistics&customerType=b2b",
+		),
+	);
+	expect(response.status).toBe(200);
+	expect(spy).toHaveBeenCalledWith("logistics", undefined, "b2b");
+	const body = await response.json();
+	expect(body.meta.customerType).toBe("b2b");
+	expect(body.data.studies[0].segmentProfile.customerType).toBe("b2b");
+	expect(body.data.studies[0].disclosures[0]).toMatchObject({
+		indicatorCode: "WILLINGNESS_TO_PAY_BAND",
+		severity: "warning",
+	});
 });

@@ -772,6 +772,7 @@ export function buildFixedReferenceCohort(
 	// The caller supplies studies in release order. Geography selection never changes that order.
 	for (const [cohortKey, items] of cohorts) {
 		const first = items[0];
+		const statuses = new Set(items.map((item) => item.evidenceStatus));
 		const referenceGeoIds = [...new Set(items.map((item) => item.geoId))];
 		const sampleSize = items.reduce(
 			(total, item) => total + item.aggregateSampleSize,
@@ -780,6 +781,7 @@ export function buildFixedReferenceCohort(
 		if (
 			referenceGeoIds.length < 2 ||
 			referenceGeoIds.length !== items.length ||
+			statuses.size !== 1 ||
 			sampleSize > first.studySampleSize ||
 			!items.every((item) =>
 				validDemandAggregate(item, options.simulation === true),
@@ -791,7 +793,9 @@ export function buildFixedReferenceCohort(
 		return {
 			status: "ready",
 			cohortKey,
-			mode: first.evidenceStatus === "verified" ? "verified" : "simulation",
+			mode: items.every((item) => item.evidenceStatus === "verified")
+				? "verified"
+				: "simulation",
 			indicatorCode: first.indicatorCode,
 			studyId: first.studyId,
 			questionId: first.questionId,

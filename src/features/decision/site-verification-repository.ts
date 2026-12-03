@@ -80,10 +80,18 @@ export async function reviewVerificationEvidence(input: {
 }): Promise<{ evidenceId: string; status: VerificationStatus } | null> {
 	const sql = databasePool();
 	return sql.begin(async (tx) => {
-		const [current] = await tx<{ status: VerificationStatus }[]>`
-      select status from market_entry.site_verification_evidence where evidence_id = ${input.evidenceId}::uuid for update
+		const [current] = await tx<
+			Array<{ status: VerificationStatus; createdBy: string }>
+		>`
+      select
+        case when expires_on is not null and expires_on < current_date then 'expired' else status end as status,
+        created_by as "createdBy"
+      from market_entry.site_verification_evidence where evidence_id = ${input.evidenceId}::uuid for update
     `;
 		if (!current) return null;
+		if (input.action === "approve" && current.createdBy === input.actor) {
+			return null;
+		}
 		const next = transitionVerificationStatus(current.status, input.action);
 		if (next === current.status) return null;
 		const auditAction =

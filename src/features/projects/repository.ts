@@ -1,4 +1,5 @@
 import { databasePool } from "../../db/pool";
+import { PROJECT_CANDIDATE_LIMIT } from "./candidates";
 import type {
 	Project,
 	ProjectCandidate,
@@ -249,11 +250,17 @@ export async function removeMember(
 	projectId: string,
 	actor: string,
 ): Promise<boolean> {
-	const result = await databasePool()`
-		delete from market_entry.site_project_members
-		where project_id = ${projectId} and actor = ${actor} and role <> 'owner'
-	`;
-	return result.count > 0;
+	return databasePool().begin(async (tx) => {
+		const result = await tx`
+			delete from market_entry.site_project_members
+			where project_id = ${projectId} and actor = ${actor} and role <> 'owner'
+		`;
+		if (result.count > 0 && actor.startsWith("ext-")) {
+			await tx`delete from market_entry.project_email_preferences
+				where project_id = ${projectId} and 'ext-' || user_id::text = ${actor}`;
+		}
+		return result.count > 0;
+	});
 }
 
 export async function addCandidates(
@@ -271,6 +278,20 @@ export async function addCandidates(
 ): Promise<ProjectCandidate[]> {
 	if (rows.length === 0) return [];
 	return databasePool().begin(async (sql) => {
+		await sql`
+			select project_id
+			from market_entry.site_projects
+			where project_id = ${projectId}
+			for update
+		`;
+		const [count] = await sql<{ count: number }[]>`
+			select count(*)::int as count
+			from market_entry.site_project_candidates
+			where project_id = ${projectId}
+		`;
+		if (Number(count?.count ?? 0) + rows.length > PROJECT_CANDIDATE_LIMIT)
+			throw new Error("project_candidate_limit");
+
 		const inserted: ProjectCandidate[] = [];
 		for (const row of rows) {
 			const result = await sql<CandidateRow[]>`

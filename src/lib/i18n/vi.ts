@@ -1062,6 +1062,12 @@ export const vi: Record<MessageKey, string> = {
 	"surveys.loadFailed": "Không tải được danh sách khảo sát.",
 	"surveys.loadedCount": "Đã tải {count} hồ sơ khảo sát.",
 	"surveys.createTitle": "Đăng ký hoặc cập nhật nghiên cứu khảo sát",
+	"surveys.importHelp":
+		"Nhập số liệu tổng hợp đã thu thập bằng CSV hoặc TSV. Dùng mã tỉnh, cỡ mẫu, nhãn câu trả lời và tỷ lệ phần trăm. Tối đa 340 dòng, 32 KB.",
+	"surveys.importPaste": "Dán số liệu tổng hợp",
+	"surveys.importPreview": "Xem trước các dòng sẽ lưu",
+	"surveys.importFailed":
+		"Không đọc được tệp tổng hợp khảo sát. Hãy kiểm tra định dạng và dung lượng.",
 	"surveys.code": "Mã nghiên cứu",
 	"surveys.titleVi": "Tiêu đề (Tiếng Việt)",
 	"surveys.titleEn": "Tiêu đề (Tiếng Anh)",
@@ -1169,6 +1175,55 @@ export const vi: Record<MessageKey, string> = {
 		"Danh mục tỉnh đã công bố hiện không khả dụng.",
 	"surveys.quality.issue.noMacroPair":
 		"Cần ít nhất hai tỉnh trong tập tham chiếu có chỉ tiêu vĩ mô tương thích và đã được duyệt.",
+	"surveys.quality.issue.b2bMetricOnB2cSegment":
+		"Không áp dụng chỉ tiêu B2B_SUPPLIER_CRITERIA cho phân khúc khách hàng B2C.",
+	"surveys.indicatorPresetLabel": "Bộ 5 chỉ tiêu needs/wants chuẩn (§2.5)",
+	"surveys.indicatorScoringTag": "Dùng chấm điểm",
+	"surveys.indicatorContextTag": "Bằng chứng bối cảnh",
+	"surveys.indicator.UNMET_NEEDS_RATE": "Nhu cầu chưa được đáp ứng",
+	"surveys.indicator.PURCHASE_CHANNEL_PREFERENCE": "Ưu tiên kênh mua sắm",
+	"surveys.indicator.WILLINGNESS_TO_PAY_BAND": "Khoảng giá sẵn sàng chi trả",
+	"surveys.indicator.PURCHASE_FREQUENCY": "Tần suất mua / đặt hàng",
+	"surveys.indicator.B2B_SUPPLIER_CRITERIA": "Tiêu chí chọn nhà cung cấp B2B",
+	"surveys.disclosure.title": "Cảnh báo công bố (§2.5)",
+	"surveys.disclosure.UNMET_NEEDS_RATE":
+		"Cần ghi đủ mã câu hỏi, cỡ mẫu, phương pháp và kỳ khảo sát.",
+	"surveys.disclosure.PURCHASE_CHANNEL_PREFERENCE":
+		"Hành vi tự khai qua khảo sát — cần phân biệt rõ với giao dịch thực tế.",
+	"surveys.disclosure.WILLINGNESS_TO_PAY_BAND":
+		"Khoảng giá chấp nhận theo câu hỏi khảo sát — không xem là giá giao dịch thực tế nếu chưa kiểm chứng.",
+	"surveys.disclosure.PURCHASE_FREQUENCY":
+		"Cần đọc kèm kỳ nhớ lại và cấu trúc mẫu khảo sát.",
+	"surveys.disclosure.B2B_SUPPLIER_CRITERIA":
+		"Cần mô tả rõ ngành mục tiêu và vai trò người ra quyết định mua.",
+	"surveys.disclosure.missingRecallPeriod":
+		"Chưa ghi nhận kỳ nhớ lại (recall period) trong hồ sơ phân khúc.",
+	"surveys.disclosure.missingBuyerRole":
+		"Chưa ghi nhận vai trò người ra quyết định mua cho chỉ tiêu B2B này.",
+	"surveys.disclosure.b2bSegmentMismatch":
+		"Chỉ tiêu B2B_SUPPLIER_CRITERIA phải gắn với phân khúc khách hàng B2B.",
+	"surveys.segmentFramework.toggle":
+		"Khai báo khung phân khúc 4 chiều B2C/B2B (§2.3)",
+	"surveys.segmentFramework.title": "Khung phân khúc 4 chiều (§2.3)",
+	"surveys.segmentFramework.customerType": "Nhóm khách hàng",
+	"surveys.segmentFramework.b2c": "B2C Cá nhân / Hộ gia đình",
+	"surveys.segmentFramework.b2b": "B2B Doanh nghiệp",
+	"surveys.segmentFramework.allTypes": "Tất cả B2C & B2B",
+	"surveys.segmentFramework.filterLabel": "Loại phân khúc khách hàng",
+	"surveys.segmentFramework.geography": "Chiều Địa lý",
+	"surveys.segmentFramework.geographyB2cHint":
+		"Tỉnh/xã, đô thị–nông thôn, vùng tiếp cận",
+	"surveys.segmentFramework.geographyB2bHint":
+		"Khu công nghiệp, trung tâm dịch vụ, vùng hoạt động",
+	"surveys.segmentFramework.demographicsB2c": "Chiều Nhân khẩu học",
+	"surveys.segmentFramework.orgB2b": "Chiều Tổ chức doanh nghiệp",
+	"surveys.segmentFramework.behavior": "Chiều Hành vi mua",
+	"surveys.segmentFramework.needsWants": "Chiều Needs / Wants",
+	"surveys.segmentFramework.recallPeriod": "Kỳ nhớ lại (dùng cho tần suất)",
+	"surveys.segmentFramework.buyerRole": "Vai trò quyết định mua (dùng cho B2B)",
+	"surveys.segmentFramework.applySummary": "Điền tóm tắt vào ô Phân khúc",
+	"surveys.segmentFramework.notStructured":
+		"Chưa khai báo khung 4 chiều B2C/B2B; chỉ hiển thị nhãn phân khúc dạng văn bản.",
 
 	"micro.tabsAria": "Chế độ xem hồ sơ địa phương",
 	"micro.tabOverview": "Tổng quan & Chỉ tiêu",
@@ -1411,8 +1466,14 @@ export const vi: Record<MessageKey, string> = {
 	"driveTime.unconfigured":
 		"Môi trường này chưa kết nối dịch vụ tính vùng tiếp cận.",
 	"driveTime.method":
-		"Ước tính thời gian đi ô tô từ vị trí này, chưa tính giao thông trực tiếp. Khi bấm tính, tọa độ được gửi đến dịch vụ định tuyến.",
+		"Ước tính thời gian đi ô tô từ vị trí này. Khi bấm tính, tọa độ được gửi đến dịch vụ định tuyến.",
 	"driveTime.run": "Tính vùng tiếp cận",
+	"driveTime.trafficEnabled":
+		"Máy chủ báo có dữ liệu giao thông trực tiếp. Độ phủ có thể khác nhau trên từng tuyến đường.",
+	"driveTime.trafficUnavailable":
+		"Nguồn giao thông trực tiếp chậm hoặc mất kết nối. Kết quả dùng vận tốc mô hình.",
+	"driveTime.trafficModel":
+		"Kết quả dùng vận tốc mô hình, chưa tính giao thông trực tiếp.",
 	"driveTime.busy": "Đang tính vùng tiếp cận…",
 	"driveTime.clear": "Xóa vùng trên bản đồ",
 	"driveTime.showMap": "Xem vùng trên bản đồ",

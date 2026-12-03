@@ -19,6 +19,7 @@ export type InvestmentIncentiveItem = {
 	code: string;
 	sector: SectorId | null;
 	geoId: string | null;
+	matchedProvinceCodes?: string[];
 	zoneTier: IncentiveZoneTier;
 	incentiveType: IncentiveType;
 	investorType: string;
@@ -446,15 +447,37 @@ export function matchIncentivesForSectorAndProvinces(
 	);
 	const selectedGeoIds = new Set(provinces.map((item) => item.id));
 
-	const matched = allIncentives.filter((item) => {
-		const sectorMatches = item.sector === null || item.sector === sector;
-		const geoMatches =
-			item.geoId === null ||
-			selectedGeoIds.size === 0 ||
-			selectedGeoIds.has(item.geoId);
-		const tierMatches = activeTiers.has(item.zoneTier);
-		return sectorMatches && geoMatches && tierMatches;
-	});
+	const matched =
+		provinces.length > 0
+			? allIncentives.flatMap((item) => {
+					const sectorMatches = item.sector === null || item.sector === sector;
+					if (!sectorMatches) return [];
+
+					const provinceMatches = provinceProfiles.filter(
+						(profile) =>
+							(item.geoId === null || item.geoId === profile.provinceId) &&
+							profile.applicableTiers.includes(item.zoneTier),
+					);
+					if (!provinceMatches.length) return [];
+
+					return [
+						{
+							...item,
+							matchedProvinceCodes: provinceMatches.map(
+								(profile) => profile.provinceCode,
+							),
+						},
+					];
+				})
+			: allIncentives.filter((item) => {
+					const sectorMatches = item.sector === null || item.sector === sector;
+					const geoMatches =
+						item.geoId === null ||
+						selectedGeoIds.size === 0 ||
+						selectedGeoIds.has(item.geoId);
+					const tierMatches = activeTiers.has(item.zoneTier);
+					return sectorMatches && geoMatches && tierMatches;
+				});
 
 	return {
 		advisoryOnly: true as const,

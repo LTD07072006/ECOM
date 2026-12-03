@@ -10,6 +10,7 @@ import { decisionIndicatorCodes } from "../../features/decision/model";
 import { loadLegalChecklistBySector } from "../../features/decision/legal-readiness-repository";
 import { loadInvestmentIncentives } from "../../features/decision/investment-incentives-repository";
 import { loadInvestmentOpportunities } from "../../features/decision/investment-opportunities-repository";
+import { loadVerifiedMarketActors } from "../../features/decision/market-actors-repository";
 import { loadPublishedSurveyStudies } from "../../features/decision/survey-evidence-repository";
 import { getI18n } from "../../lib/i18n/server";
 
@@ -24,6 +25,7 @@ export default async function DecisionPage() {
 		surveyStudies,
 		investmentIncentives,
 		investmentOpportunities,
+		verifiedMarketActors,
 	] = await Promise.all([
 		getI18n(),
 		loadPublicCatalog(undefined, true, "province"),
@@ -31,6 +33,7 @@ export default async function DecisionPage() {
 		loadPublishedSurveyStudies(),
 		loadInvestmentIncentives(),
 		loadInvestmentOpportunities(),
+		loadVerifiedMarketActors(),
 	]);
 	const provinces = catalog.geographies
 		.filter((place) => place.level === "province")
@@ -87,6 +90,7 @@ export default async function DecisionPage() {
 					surveyStudies={surveyStudies}
 					investmentIncentives={investmentIncentives}
 					investmentOpportunities={investmentOpportunities}
+					marketActors={verifiedMarketActors}
 				/>
 			)}
 			<TcoModelPanel />

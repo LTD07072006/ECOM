@@ -45,3 +45,37 @@ test("rejects missing percentages and preserves an explicit zero", () => {
 			.valuePercent,
 	).toBe(0);
 });
+
+test("resolves current province codes and reports the source line for unknown provinces", () => {
+	const provinces = [{ id: "geo-a", code: "01" }];
+	const header = "provinceCode,sampleSize,optionLabel,valuePercent";
+	expect(
+		parseSurveyAggregateImport(`${header}\n1,140,Unmet need,0`, provinces),
+	).toEqual([
+		{
+			geoId: "geo-a",
+			sampleSize: 140,
+			optionLabel: "Unmet need",
+			valuePercent: 0,
+		},
+	]);
+	expect(() =>
+		parseSurveyAggregateImport(
+			`${header}\n\n99,140,Unmet need,29.5`,
+			provinces,
+		),
+	).toThrow(/row 3: unknown province/);
+});
+
+test("supports multi-option rows per province above 34 rows up to 340 rows", () => {
+	const header = "provinceCode,sampleSize,optionLabel,valuePercent";
+	const rows = Array.from({ length: 40 }, (_, index) => {
+		const province = index % 2 === 0 ? "01" : "79";
+		return `${province},150,Option ${index + 1},${(index % 90) + 1}`;
+	});
+	const parsed = parseSurveyAggregateImport([header, ...rows].join("\n"), [
+		{ id: "geo-hn", code: "01" },
+		{ id: "geo-hcm", code: "79" },
+	]);
+	expect(parsed).toHaveLength(40);
+});

@@ -16,6 +16,9 @@ const proc = Bun.spawnSync(
 		"tests/db/portal.integration.test.ts",
 		"tests/db/ai-screening.integration.test.ts",
 		"tests/db/ai-drafts.integration.test.ts",
+		"tests/db/ai-chat.integration.test.ts",
+		"tests/db/ai-inquiry-reply.integration.test.ts",
+		"tests/db/market-actors.integration.test.ts",
 	],
 	{
 		env: { ...process.env, RUN_DB_TESTS: "1" },

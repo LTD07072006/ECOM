@@ -3,6 +3,12 @@ import type { TransactionSql } from "postgres";
 import { databasePool } from "../../db/pool";
 import { safeSourceUrl } from "../../lib/source-url";
 import type { SectorId } from "./model";
+import {
+	canonicalSurveyResponseType,
+	type CustomerType,
+	parseSegmentProfile,
+	type SegmentProfile,
+} from "./survey-framework";
 import { surveyIndicatorCode } from "./survey-policy";
 import { inspectSurveyData, type SurveyQualityInput } from "./survey-quality";
 
@@ -36,6 +42,7 @@ export type PublishedSurveyStudy = {
 	sector: SectorId;
 	title: { vi: string; en: string };
 	segment: string;
+	segmentProfile?: SegmentProfile | null;
 	method: string;
 	sampleSize: number;
 	periodStart: string;
@@ -59,6 +66,7 @@ type StudyRow = {
 	title_vi: string;
 	title_en: string;
 	segment: string;
+	segment_profile: unknown;
 	method: string;
 	sample_size: number;
 	period_start: string;
@@ -100,17 +108,19 @@ async function loadStudies(options: {
 	internal?: boolean;
 	sector?: SectorId;
 	geoIds?: string[];
+	customerType?: CustomerType;
 }): Promise<PublishedSurveyStudy[]> {
 	return await databasePool().begin(
 		"isolation level repeatable read read only",
 		async (tx) => {
 			const studies = await tx<StudyRow[]>`
-      select study_id, code, sector, title_vi, title_en, segment, method, sample_size,
+      select study_id, code, sector, title_vi, title_en, segment, segment_profile, method, sample_size,
         period_start::text, period_end::text, period_label, source_name, source_url, is_demo,
         publication_status, verified_at::text, verified_by, verification_reference
       from market_entry.survey_studies s
       where (${Boolean(options.internal)} or publication_status = 'published')
         and (${options.sector ?? null}::text is null or sector = ${options.sector ?? null})
+        and (${options.customerType ?? null}::text is null or s.segment_profile->>'customerType' = ${options.customerType ?? null})
         and (${!options.geoIds?.length} or not exists (
           select 1 from unnest(${options.geoIds ?? []}::uuid[]) as requested(geo_id)
           where not exists (
@@ -144,6 +154,7 @@ async function loadStudies(options: {
 			return studies
 				.map((study) => {
 					const verifiedAt = study.is_demo ? null : study.verified_at;
+					const segmentProfile = parseSegmentProfile(study.segment_profile);
 					const studyAggregates = (
 						aggregatesByStudy.get(study.study_id) ?? []
 					).map(
@@ -173,6 +184,7 @@ async function loadStudies(options: {
 						sector: study.sector,
 						title: { vi: study.title_vi, en: study.title_en },
 						segment: study.segment,
+						...(segmentProfile ? { segmentProfile } : {}),
 						method: study.method,
 						sampleSize: study.sample_size,
 						periodStart: study.period_start,
@@ -214,9 +226,10 @@ async function loadStudies(options: {
 export async function loadPublishedSurveyStudies(
 	sector?: SectorId,
 	geoIds?: string[],
+	customerType?: CustomerType,
 ) {
 	try {
-		return await loadStudies({ sector, geoIds });
+		return await loadStudies({ sector, geoIds, customerType });
 	} catch {
 		return [];
 	}
@@ -252,6 +265,7 @@ async function readSurveyQualityInput(
 		periodEnd: study.period_end,
 		periodLabel: study.period_label,
 		segment: study.segment,
+		segmentProfile: parseSegmentProfile(study.segment_profile),
 		method: study.method,
 		sourceName: study.source_name,
 		sourceUrl: study.source_url,
@@ -285,7 +299,7 @@ export function loadSurveyQualityEvidence(studyId: string) {
 		"isolation level repeatable read read only",
 		async (tx) => {
 			const [study] = await tx<StudyRow[]>`
-			select study_id, code, sector, title_vi, title_en, segment, method, sample_size,
+			select study_id, code, sector, title_vi, title_en, segment, segment_profile, method, sample_size,
 				period_start::text, period_end::text, period_label, source_name, source_url,
 				is_demo, publication_status, verified_at::text, verified_by, verification_reference
 			from market_entry.survey_studies where study_id = ${studyId}::uuid
@@ -303,6 +317,7 @@ type SurveyDraft = {
 	titleVi: string;
 	titleEn: string;
 	segment: string;
+	segmentProfile?: SegmentProfile | null;
 	method: string;
 	sampleSize: number;
 	periodStart: string;
@@ -351,20 +366,24 @@ export function createSurveyStudyRecord(
 				message: "Every aggregate must reference a known province.",
 			};
 		}
+		const segmentProfileJson = input.segmentProfile
+			? JSON.stringify(input.segmentProfile)
+			: null;
 		const [study] = await tx<{ study_id: string; code: string }[]>`
       insert into market_entry.survey_studies (
-        code, sector, title_vi, title_en, segment, method, sample_size,
+        code, sector, title_vi, title_en, segment, segment_profile, method, sample_size,
         period_start, period_end, period_label, source_name, source_url, is_demo
       )
       values (
         ${input.code}, ${input.sector}, ${input.titleVi}, ${input.titleEn},
-        ${input.segment}, ${input.method}, ${input.sampleSize},
+        ${input.segment}, ${segmentProfileJson}::jsonb, ${input.method}, ${input.sampleSize},
         ${input.periodStart}::date, ${input.periodEnd}::date, ${input.periodLabel},
         ${input.sourceName}, ${input.sourceUrl ?? null}, ${input.isDemo}
       )
       on conflict (code) do update set
         sector = excluded.sector, title_vi = excluded.title_vi,
         title_en = excluded.title_en, segment = excluded.segment,
+        segment_profile = excluded.segment_profile,
         method = excluded.method, sample_size = excluded.sample_size,
         period_start = excluded.period_start, period_end = excluded.period_end,
         period_label = excluded.period_label, source_name = excluded.source_name,
@@ -382,12 +401,13 @@ export function createSurveyStudyRecord(
 		}
 		await tx`delete from market_entry.survey_aggregates where study_id = ${study.study_id}`;
 		await tx`delete from market_entry.survey_questions where study_id = ${study.study_id}`;
+		const responseType = canonicalSurveyResponseType(input.questionCode);
 		const [question] = await tx<{ question_id: string }[]>`
       insert into market_entry.survey_questions (
         study_id, question_code, prompt_vi, prompt_en, response_type
       )
       values (
-        ${study.study_id}, ${input.questionCode}, ${input.promptVi}, ${input.promptEn}, 'single_choice'
+        ${study.study_id}, ${input.questionCode}, ${input.promptVi}, ${input.promptEn}, ${responseType}
       )
       returning question_id
     `;
@@ -419,7 +439,7 @@ export function updateSurveyStudyStatus(
 ): Promise<SurveyWriteResult> {
 	return databasePool().begin(async (tx): Promise<SurveyWriteResult> => {
 		const [study] = await tx<StudyRow[]>`
-      select study_id, code, sector, title_vi, title_en, segment, method, sample_size,
+      select study_id, code, sector, title_vi, title_en, segment, segment_profile, method, sample_size,
         period_start::text, period_end::text, period_label, source_name, source_url,
         is_demo, publication_status, verified_at::text, verified_by, verification_reference
       from market_entry.survey_studies
@@ -441,6 +461,31 @@ export function updateSurveyStudyStatus(
 				message: "Return this retired study to draft before publishing.",
 			};
 		}
+		if (verification || publicationStatus === "published") {
+			const input = await readSurveyQualityInput(tx, study);
+			if (expectedRevision && expectedRevision !== surveyRevision(input))
+				return {
+					ok: false,
+					status: 409,
+					message:
+						"The survey changed after the quality check. Reopen the report.",
+				};
+			const quality = inspectSurveyData(input);
+			if (verification && quality.reviewIssues.length)
+				return {
+					ok: false,
+					status: 409,
+					message:
+						"Survey aggregates or sample sizes do not meet the verification rules.",
+				};
+			if (!verification && quality.publicationIssues.length)
+				return {
+					ok: false,
+					status: 409,
+					message:
+						"The survey has publication blockers. Open its quality report for details.",
+				};
+		}
 		if (verification) {
 			if (study.verified_at && study.publication_status === "published")
 				return result;
@@ -454,15 +499,6 @@ export function updateSurveyStudyStatus(
 					status: 409,
 					message:
 						"Verification requires a published non-DEMO study with an HTTPS source.",
-				};
-			}
-			const input = await readSurveyQualityInput(tx, study);
-			if (inspectSurveyData(input).reviewIssues.length) {
-				return {
-					ok: false,
-					status: 409,
-					message:
-						"Survey aggregates or sample sizes do not meet the verification rules.",
 				};
 			}
 			await tx`
@@ -483,25 +519,6 @@ export function updateSurveyStudyStatus(
         where study_id = ${studyId}::uuid and quality_status = 'verified'
       `;
 		} else {
-			if (publicationStatus === "published") {
-				const input = await readSurveyQualityInput(tx, study);
-				if (expectedRevision && expectedRevision !== surveyRevision(input)) {
-					return {
-						ok: false,
-						status: 409,
-						message:
-							"The survey changed after the quality check. Reopen the report before publishing.",
-					};
-				}
-				if (inspectSurveyData(input).publicationIssues.length) {
-					return {
-						ok: false,
-						status: 409,
-						message:
-							"The survey has publication blockers. Open its quality report for details.",
-					};
-				}
-			}
 			await tx`
         update market_entry.survey_studies set publication_status = ${publicationStatus}
         where study_id = ${studyId}::uuid

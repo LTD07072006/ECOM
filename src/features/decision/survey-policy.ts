@@ -1,3 +1,5 @@
+import { resolveNeedsWantsIndicator } from "./survey-framework";
+
 export function isSurveyDate(value: string): boolean {
 	if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith("0000")) {
 		return false;
@@ -13,10 +15,10 @@ export function isSurveyPercentage(value: number | null): value is number {
 }
 
 export function surveyIndicatorCode(questionCode: string): string {
-	const code = questionCode.toLowerCase();
-	return code === "unmet_needs_rate" || code === "unmet_need_rate"
-		? "unmet_needs_rate"
-		: questionCode;
+	return (
+		resolveNeedsWantsIndicator(questionCode)?.canonicalIndicatorCode ??
+		questionCode
+	);
 }
 
 type SurveySample = { geoId: string; optionLabel: string; sampleSize: number };
@@ -26,6 +28,10 @@ export function surveySampleIssueCode(
 	studySample: number,
 	questionCode: string,
 ) {
+	const spec = resolveNeedsWantsIndicator(questionCode);
+	const singleOptionOnly = spec
+		? !spec.allowMultipleOptionsPerProvince
+		: surveyIndicatorCode(questionCode) === "unmet_needs_rate";
 	const sampleByProvince = new Map<string, number>();
 	const optionsByProvince = new Map<string, Set<string>>();
 	for (const row of rows) {
@@ -33,10 +39,7 @@ export function surveySampleIssueCode(
 		const existingSample = sampleByProvince.get(geoId);
 		const options = optionsByProvince.get(geoId) ?? new Set<string>();
 		const option = row.optionLabel.trim().toLowerCase();
-		if (
-			options.has(option) ||
-			(options.size && surveyIndicatorCode(questionCode) === "unmet_needs_rate")
-		) {
+		if (options.has(option) || (options.size && singleOptionOnly)) {
 			return "duplicateAggregate";
 		}
 		if (existingSample !== undefined && existingSample !== row.sampleSize) {

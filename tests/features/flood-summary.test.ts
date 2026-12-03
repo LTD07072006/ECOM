@@ -35,6 +35,19 @@ test("returns partial data while naming the class found", () => {
 	expect(verdict.messageEn).toContain("high flooding");
 });
 
+test("distinguishes a covered site without mapped flood zones from low flooding", () => {
+	expect(
+		floodVerdict({
+			covered: true,
+			coveredShare: 1,
+			maxDepthClass: "none",
+			shareByClass: { low: 0, medium: 0, high: 0, very_high: 0 },
+			target: "candidate",
+			source: null,
+		}).level,
+	).toBe("no_hazard_found");
+});
+
 test("applies high, medium, and low thresholds", () => {
 	const base = {
 		covered: true,

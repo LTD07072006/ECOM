@@ -1,7 +1,14 @@
 import type { FloodScreening } from "./repository";
 
 export type FloodVerdict = {
-	level: "no_data" | "partial_data" | "low" | "medium" | "high";
+	level:
+		| "no_data"
+		| "partial_data"
+		| "demo"
+		| "no_hazard_found"
+		| "low"
+		| "medium"
+		| "high";
 	messageVi: string;
 	messageEn: string;
 };
@@ -24,7 +31,20 @@ export function floodVerdict(s: FloodScreening): FloodVerdict {
 	}
 
 	const found = classLabels[s.maxDepthClass];
+	if (s.source?.isDemo)
+		return {
+			level: "demo",
+			messageVi: `Mô phỏng thí điểm. Lớp minh họa: ${found.vi}.`,
+			messageEn: `Pilot simulation. Illustrative class: ${found.en}.`,
+		};
 	const partial = s.coveredShare < 0.95;
+	if (!partial && s.maxDepthClass === "none")
+		return {
+			level: "no_hazard_found",
+			messageVi: "Lớp dữ liệu hiện tại chưa ghi nhận vùng ngập ở địa điểm này.",
+			messageEn:
+				"The current data layer records no flood zones at this location.",
+		};
 	const severeShare = s.shareByClass.high + s.shareByClass.very_high;
 	const mediumOrWorseShare =
 		s.shareByClass.medium + s.shareByClass.high + s.shareByClass.very_high;

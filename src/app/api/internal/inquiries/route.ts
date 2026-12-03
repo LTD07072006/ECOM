@@ -29,7 +29,7 @@ const querySchema = z.object({
 	limit: z.coerce.number().int().min(1).max(100).optional(),
 	from: z.coerce.date().optional(),
 	to: z.coerce.date().optional(),
-	page: z.coerce.number().int().min(1).optional(),
+	page: z.coerce.number().int().min(1).max(10_000).optional(),
 	pageSize: z.coerce.number().int().min(1).max(100).optional(),
 	geographyIds: z.string().optional(),
 });

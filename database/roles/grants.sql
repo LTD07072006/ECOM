@@ -38,7 +38,10 @@ grant select on
   market_entry.survey_aggregates,
   market_entry.release_batches,
   market_entry.release_members,
-  market_entry.inquiry_retention_runs
+  market_entry.inquiry_retention_runs,
+  market_entry.investment_incentives,
+  market_entry.investment_contacts,
+  market_entry.investment_opportunities
 to ecom_runtime;
 
 -- Runtime writable tables used by web routes, release workflow, and mail worker.
@@ -48,9 +51,17 @@ grant select, insert, update on
   market_entry.inquiry_notifications
 to ecom_runtime;
 
--- Survey stewards can review studies and replace aggregates, but cannot delete studies.
-grant update on market_entry.survey_studies to ecom_runtime;
+-- Survey stewards can create/review studies and replace questions/aggregates, but cannot delete studies.
+grant insert, update on market_entry.survey_studies to ecom_runtime;
+grant insert, delete on market_entry.survey_questions to ecom_runtime;
 grant insert, update, delete on market_entry.survey_aggregates to ecom_runtime;
+
+-- Legal readiness curation, persisted API observability, and field site verification.
+grant update on market_entry.legal_references, market_entry.entry_requirements to ecom_runtime;
+grant select, insert, update on market_entry.api_observability_buckets, market_entry.site_verification_evidence to ecom_runtime;
+
+-- Multi-sector market actors (competitors, distributors, suppliers, retail chains, service providers).
+grant select, insert, update on market_entry.market_actors to ecom_runtime;
 
 grant select, insert, update, delete on
   market_entry.api_client_quotas
@@ -78,7 +89,9 @@ grant select, insert on
   market_entry.release_audit,
   market_entry.inquiry_report_snapshot_audit,
   market_entry.inquiry_access_audit,
-  market_entry.inquiry_audit
+  market_entry.inquiry_audit,
+  market_entry.site_verification_audit,
+  market_entry.legal_readiness_audit
 to ecom_runtime;
 
 grant update (note) on market_entry.inquiry_audit to ecom_runtime;
@@ -96,6 +109,8 @@ grant select, insert, update, delete on
   market_entry.project_rfi_answers,
   market_entry.project_saved_searches,
   market_entry.project_notifications,
+  market_entry.project_email_preferences,
+  market_entry.project_email_deliveries,
   market_entry.project_memo_shares,
   market_entry.project_memo_sessions,
   market_entry.project_inquiries,
@@ -152,7 +167,8 @@ grant update (note) on market_entry.inquiry_audit to ecom_retention;
 grant select, delete on market_entry.inquiry_report_snapshots to ecom_retention;
 grant select, delete on market_entry.inquiry_report_snapshot_audit to ecom_retention;
 grant select, insert, update on market_entry.inquiry_retention_runs to ecom_retention;
-grant delete on
+grant select, delete on
   market_entry.revoked_operator_sessions,
-  market_entry.partner_api_quotas
+  market_entry.partner_api_quotas,
+  market_entry.api_observability_buckets
 to ecom_retention;

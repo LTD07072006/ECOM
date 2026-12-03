@@ -23,6 +23,7 @@ export type DriveContours = FeatureCollection<
 >;
 
 export type DriveTimeResult = {
+	traffic?: "enabled" | "unavailable" | "model";
 	data: DriveContours;
 	retail: {
 		id: string;

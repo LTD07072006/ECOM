@@ -1,9 +1,11 @@
+import type { SectorId } from "./model";
+
 export const DECISION_FORMULA_VERSION = "market-entry-v1";
 
 export function buildDecisionSnapshotDraft(input: {
 	snapshotId: string;
 	createdAt: Date;
-	sector: "retail" | "manufacturing" | "logistics" | "enterprise";
+	sector: SectorId;
 	provinceCodes: string[];
 	geographyVersions: string[];
 	datasetVersions: string[];

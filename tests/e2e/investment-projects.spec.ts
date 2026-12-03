@@ -134,6 +134,7 @@ async function createProject(page: Page, name: string) {
 		.getByRole("button", { name: "Create project", exact: true })
 		.click();
 	expect((await created).status()).toBe(201);
+	await page.waitForURL(/\/projects\/[^/]+$/);
 	await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
 	return new URL(page.url()).pathname;
 }

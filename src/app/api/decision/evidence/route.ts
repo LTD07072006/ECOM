@@ -1,5 +1,9 @@
 import { z } from "zod";
 import { loadPublishedSurveyStudies } from "../../../../features/decision/survey-evidence-repository";
+import {
+	CUSTOMER_TYPES,
+	getStudyDisclosures,
+} from "../../../../features/decision/survey-framework";
 import { surveyEvidenceStatus } from "../../../../features/decision/survey-policy";
 import {
 	boundedQuery,
@@ -20,15 +24,25 @@ const sectorSchema = z.enum([
 	"agritech_coldchain",
 ]);
 
+const customerTypeSchema = z.enum(CUSTOMER_TYPES);
+
 export function GET(request: Request) {
 	return observeApi("profile", request, async () => {
-		const params = boundedQuery(request, "sector", "geoIds");
+		const params = boundedQuery(request, "sector", "geoIds", "customerType");
 		if (!params) return error("Invalid evidence query parameters.", 400);
 
 		const sectorRaw = params.get("sector")?.trim() || undefined;
 		const parsedSector = sectorRaw ? sectorSchema.safeParse(sectorRaw) : null;
 		if (parsedSector && !parsedSector.success) {
 			return error("Invalid sector parameter.", 400);
+		}
+
+		const customerTypeRaw = params.get("customerType")?.trim() || undefined;
+		const parsedCustomerType = customerTypeRaw
+			? customerTypeSchema.safeParse(customerTypeRaw)
+			: null;
+		if (parsedCustomerType && !parsedCustomerType.success) {
+			return error("Invalid customerType parameter.", 400);
 		}
 
 		const geoIdsRaw = params.get("geoIds")?.trim();
@@ -45,9 +59,13 @@ export function GET(request: Request) {
 			return error("Invalid geography IDs.", 400);
 		}
 
+		const customerType = parsedCustomerType?.success
+			? parsedCustomerType.data
+			: undefined;
 		const studies = await loadPublishedSurveyStudies(
 			parsedSector?.success ? parsedSector.data : undefined,
 			geoIds,
+			customerType,
 		);
 		const statuses = studies.map(surveyEvidenceStatus);
 		return json({
@@ -64,11 +82,16 @@ export function GET(request: Request) {
 				studies: studies.map((study, index) => ({
 					...study,
 					evidenceStatus: statuses[index],
+					disclosures: getStudyDisclosures(
+						study.questions.map((question) => question.questionCode),
+						study.segmentProfile,
+					),
 				})),
 			},
 			meta: {
 				sector: parsedSector?.success ? parsedSector.data : null,
 				geoIds: geoIds ?? [],
+				...(customerType ? { customerType } : {}),
 			},
 		});
 	});

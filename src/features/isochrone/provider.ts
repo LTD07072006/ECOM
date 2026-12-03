@@ -195,7 +195,8 @@ export async function fetchIsochrones(
 	costing: Costing = "auto",
 ): Promise<IsochroneResult> {
 	const baseUrl = serviceUrl();
-	if (!baseUrl) return simulateIsochrones(origin);
+	if (!baseUrl)
+		return simulateIsochrones(origin, undefined, SIMULATED_SPEED_KMH[costing]);
 	try {
 		const response = await fetch(`${baseUrl}/isochrone`, {
 			method: "POST",
@@ -210,9 +211,12 @@ export async function fetchIsochrones(
 		});
 		if (!response.ok) throw new Error(`isochrone_http_${response.status}`);
 		const parsed = parseValhallaIsochrones(await response.json(), origin);
-		return parsed ?? simulateIsochrones(origin);
+		return (
+			parsed ??
+			simulateIsochrones(origin, undefined, SIMULATED_SPEED_KMH[costing])
+		);
 	} catch {
-		return simulateIsochrones(origin);
+		return simulateIsochrones(origin, undefined, SIMULATED_SPEED_KMH[costing]);
 	}
 }
 

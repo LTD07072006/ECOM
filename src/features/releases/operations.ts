@@ -267,6 +267,17 @@ export async function applyReleaseAction(
 	note: string,
 	actor = role as string,
 ) {
+	if (action === "approve" && role !== "reviewer")
+		return {
+			status: 403,
+			message: "Reviewer role required to approve a release.",
+		};
+	if ((action === "publish" || action === "retire") && role !== "steward")
+		return {
+			status: 403,
+			message: "Steward role required to publish or retire a release.",
+		};
+
 	return databasePool().begin(async (tx) => {
 		await lockReleases(tx);
 		const [batch] = await readBatches(tx, id);

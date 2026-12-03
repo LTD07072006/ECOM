@@ -82,13 +82,17 @@ export function InvestmentOpportunitiesPanel({
 								</div>
 								<p className="legal-item-note">{pick(item.description)}</p>
 								<div className="legal-item-meta">
-									<span>
-										{t("opportunities.areaMeta", {
-											available: formatNumber(item.availableAreaHa),
-											total: formatNumber(item.totalAreaHa),
-											occupancy: formatNumber(item.occupancyPercent),
-										})}
-									</span>
+									{item.availableAreaHa !== null &&
+										item.totalAreaHa !== null &&
+										item.occupancyPercent !== null && (
+											<span>
+												{t("opportunities.areaMeta", {
+													available: formatNumber(item.availableAreaHa),
+													total: formatNumber(item.totalAreaHa),
+													occupancy: formatNumber(item.occupancyPercent),
+												})}
+											</span>
+										)}
 									{item.investmentMinUsdM != null &&
 										item.investmentMaxUsdM != null && (
 											<span>

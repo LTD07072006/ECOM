@@ -1,7 +1,119 @@
 "use client";
 
 import { useI18n } from "../../lib/i18n/provider";
+import {
+	resolveNeedsWantsIndicator,
+	type SegmentProfile,
+	type SurveyDisclosure,
+} from "./survey-framework";
 import type { SurveyQualityReport } from "./survey-quality";
+
+export function StudyIndicatorTags({
+	questionCodes,
+}: {
+	questionCodes: readonly string[];
+}) {
+	const { t } = useI18n();
+	const specs = questionCodes.flatMap((code) => {
+		const spec = resolveNeedsWantsIndicator(code);
+		return spec ? [spec] : [];
+	});
+	if (!specs.length) return null;
+	return (
+		<div className="inquiry-report-actions">
+			{specs.map((spec) => (
+				<span key={spec.code} className="status-badge">
+					{t(spec.labelKey)} ·{" "}
+					{t(
+						spec.scoreEligible
+							? "surveys.indicatorScoringTag"
+							: "surveys.indicatorContextTag",
+					)}
+				</span>
+			))}
+		</div>
+	);
+}
+
+export function SegmentProfileSummary({
+	profile,
+}: {
+	profile: SegmentProfile;
+}) {
+	const { t } = useI18n();
+	return (
+		<dl className="decision-filters">
+			<div>
+				<dt>{t("surveys.segmentFramework.customerType")}</dt>
+				<dd>
+					{t(
+						profile.customerType === "b2b"
+							? "surveys.segmentFramework.b2b"
+							: "surveys.segmentFramework.b2c",
+					)}
+				</dd>
+			</div>
+			<div>
+				<dt>{t("surveys.segmentFramework.geography")}</dt>
+				<dd>{profile.geography}</dd>
+			</div>
+			<div>
+				<dt>
+					{t(
+						profile.customerType === "b2b"
+							? "surveys.segmentFramework.orgB2b"
+							: "surveys.segmentFramework.demographicsB2c",
+					)}
+				</dt>
+				<dd>{profile.demographicsOrOrg}</dd>
+			</div>
+			<div>
+				<dt>{t("surveys.segmentFramework.behavior")}</dt>
+				<dd>{profile.behavior}</dd>
+			</div>
+			<div>
+				<dt>{t("surveys.segmentFramework.needsWants")}</dt>
+				<dd>{profile.needsWants}</dd>
+			</div>
+			{profile.recallPeriod && (
+				<div>
+					<dt>{t("surveys.segmentFramework.recallPeriod")}</dt>
+					<dd>{profile.recallPeriod}</dd>
+				</div>
+			)}
+			{profile.buyerRole && (
+				<div>
+					<dt>{t("surveys.segmentFramework.buyerRole")}</dt>
+					<dd>{profile.buyerRole}</dd>
+				</div>
+			)}
+		</dl>
+	);
+}
+
+export function SurveyDisclosuresBox({
+	disclosures,
+}: {
+	disclosures: readonly SurveyDisclosure[];
+}) {
+	const { t } = useI18n();
+	if (!disclosures.length) return null;
+	const hasWarning = disclosures.some((item) => item.severity === "warning");
+	return (
+		<div
+			className={hasWarning ? "banner banner--warning" : "banner banner--info"}
+		>
+			<strong>{t("surveys.disclosure.title")}</strong>
+			<ul>
+				{disclosures.map((item) => (
+					<li key={`${item.indicatorCode}-${item.missingField ?? "base"}`}>
+						<code>{item.questionCode}</code>: {t(item.disclosureKey)}
+					</li>
+				))}
+			</ul>
+		</div>
+	);
+}
 
 export function SurveyQualityPanel({
 	report,
@@ -69,6 +181,13 @@ export function SurveyQualityPanel({
 					</dd>
 				</div>
 			</dl>
+			{report.segmentProfile && (
+				<div>
+					<h4>{t("surveys.segmentFramework.title")}</h4>
+					<SegmentProfileSummary profile={report.segmentProfile} />
+				</div>
+			)}
+			<SurveyDisclosuresBox disclosures={report.disclosures} />
 			<div className="banner banner--info">
 				<strong>{t("surveys.quality.publication")}</strong>
 				<p>

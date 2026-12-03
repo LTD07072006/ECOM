@@ -6,6 +6,7 @@ import {
 	screenFloodForPoint,
 	screenFloodForRoute,
 } from "../../src/features/flood/repository";
+import { floodVerdict } from "../../src/features/flood/summary";
 
 const run = process.env.RUN_DB_TESTS === "1";
 
@@ -26,6 +27,7 @@ describe.skipIf(!run)("seeded flood screening", () => {
 		expect(inZone.covered).toBe(true);
 		expect(inZone.maxDepthClass).not.toBe("none");
 		expect(inZone.source?.isDemo).toBe(true);
+		expect(floodVerdict(inZone).level).toBe("demo");
 
 		const inCoverageOnly = await screenFloodForPoint({
 			lat: 11.075,

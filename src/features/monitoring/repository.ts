@@ -1,7 +1,9 @@
 import type postgres from "postgres";
 import { databasePool } from "../../db/pool";
+import { resolveProvinceLocations } from "../geography/database-repository";
 import { rowToParcel } from "../parcels/repository";
 import type { Parcel, ParcelSearchCriteria } from "../parcels/types";
+import { queueProjectEmail } from "./email";
 import { evaluateMonitors } from "./evaluate";
 
 type DateValue = Date | string;
@@ -86,34 +88,13 @@ async function loadCandidateProvinceCodes(
 	tx: postgres.TransactionSql,
 	projectId: string,
 ): Promise<string[]> {
-	const rows = await tx<{ admin_code: string }[]>`
-		with published_geography as (
-			select geography.geography_version_id from market_entry.geography_versions geography
-			join market_entry.dataset_versions dataset on dataset.dataset_version_id = geography.dataset_version_id
-			join market_entry.source_registry source on source.source_id = dataset.source_id
-			where geography.status = 'active' and geography.effective_from <= current_date
-			and (geography.effective_to is null or geography.effective_to >= current_date)
-			and dataset.publication_status = 'published' and source.access_right = 'public' and source.status = 'active'
-			order by geography.effective_from desc, dataset.published_at desc, geography.code desc limit 1
-		), latest_boundary as (
-			select boundary.dataset_version_id from market_entry.geo_boundaries boundary
-			join market_entry.geo_units unit on unit.geo_id = boundary.geo_id
-			join market_entry.dataset_versions dataset on dataset.dataset_version_id = boundary.dataset_version_id
-			join market_entry.source_registry source on source.source_id = dataset.source_id
-			join published_geography geography on geography.geography_version_id = unit.geography_version_id
-			where unit.level = 'province' and dataset.publication_status = 'published'
-			and source.access_right = 'public' and source.status = 'active'
-			order by dataset.published_at desc, dataset.dataset_version_id limit 1
-		)
-		select distinct unit.admin_code from market_entry.site_project_candidates candidate
-		join latest_boundary latest on true
-		join market_entry.geo_boundaries boundary on boundary.dataset_version_id = latest.dataset_version_id
-		join market_entry.geo_units unit on unit.geo_id = boundary.geo_id and unit.level = 'province'
-		join published_geography geography on geography.geography_version_id = unit.geography_version_id
-		where candidate.project_id = ${projectId}
-		and ST_Covers(boundary.geom, ST_SetSRID(ST_Point(candidate.longitude, candidate.latitude), 4326))
-		order by unit.admin_code
-	`;
+	const rows = await resolveProvinceLocations(
+		tx,
+		tx`
+		select candidate_id as point_id, longitude as lng, latitude as lat
+		from market_entry.site_project_candidates where project_id = ${projectId}
+	`,
+	);
 	return rows.map((row) => row.admin_code);
 }
 
@@ -246,7 +227,10 @@ async function monitorProject(projectId: string): Promise<number> {
 				values (${projectId}, ${event.kind}, ${event.title}, ${event.body}, ${event.refId}, ${event.dedupeKey})
 				on conflict (project_id, dedupe_key) do nothing returning notification_id
 			`;
-			if (rows[0]) created += 1;
+			if (rows[0]) {
+				await queueProjectEmail(tx, projectId, rows[0].notification_id);
+				created += 1;
+			}
 		}
 		if (searchIds.length > 0) {
 			await tx`
@@ -273,12 +257,14 @@ export async function runProjectMonitors(
 /** Evaluate an explicit set of projects without aborting the batch on a failure. */
 export async function runProjectMonitorBatch(
 	ids: readonly string[],
-): Promise<{ projects: number; created: number }> {
+): Promise<{ projects: number; created: number; failed: number }> {
 	let created = 0;
+	let failed = 0;
 	for (const id of ids) {
 		try {
 			created += await monitorProject(id);
 		} catch {
+			failed += 1;
 			console.error(
 				JSON.stringify({
 					event: "project_monitor_failed",
@@ -287,7 +273,7 @@ export async function runProjectMonitorBatch(
 			);
 		}
 	}
-	return { projects: ids.length, created };
+	return { projects: ids.length, created, failed };
 }
 
 export async function listNotifications(

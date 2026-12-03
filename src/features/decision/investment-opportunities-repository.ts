@@ -81,9 +81,16 @@ export async function loadInvestmentOpportunities(options?: {
 						opportunityType: row.opportunity_type,
 						title: { vi: row.title_vi, en: row.title_en },
 						description: { vi: row.description_vi, en: row.description_en },
-						totalAreaHa: Number(row.total_area_ha ?? 0),
-						availableAreaHa: Number(row.available_area_ha ?? 0),
-						occupancyPercent: Number(row.occupancy_percent ?? 0),
+						totalAreaHa:
+							row.total_area_ha === null ? null : Number(row.total_area_ha),
+						availableAreaHa:
+							row.available_area_ha === null
+								? null
+								: Number(row.available_area_ha),
+						occupancyPercent:
+							row.occupancy_percent === null
+								? null
+								: Number(row.occupancy_percent),
 						investmentMinUsdM:
 							row.investment_min_usd_m === null
 								? null
@@ -102,7 +109,7 @@ export async function loadInvestmentOpportunities(options?: {
 								: Number(row.wastewater_m3_day),
 						readinessStatus: row.readiness_status,
 						legalStatus: row.legal_status,
-						officialUrl: safeSourceUrl(row.official_url) ?? row.official_url,
+						officialUrl: safeSourceUrl(row.official_url) ?? "",
 					}))
 				: [...canonicalInvestmentOpportunities];
 

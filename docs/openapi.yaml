@@ -111,10 +111,21 @@ components:
           type: object
           required: [status, studies]
           properties:
-            status: {type: string, enum: [available, unavailable]}
+            status: {type: string, enum: [available, unavailable, verified, self_reported, synthetic]}
             reason: {type: [string, 'null']}
             studies: {type: array, items: {type: object}}
         meta: {type: object}
+    SegmentProfile:
+      type: object
+      required: [customerType, geography, demographicsOrOrg, behavior, needsWants]
+      properties:
+        customerType: {type: string, enum: [b2c, b2b]}
+        geography: {type: string, minLength: 2, maxLength: 240}
+        demographicsOrOrg: {type: string, minLength: 2, maxLength: 240}
+        behavior: {type: string, minLength: 2, maxLength: 240}
+        needsWants: {type: string, minLength: 2, maxLength: 240}
+        recallPeriod: {type: string, minLength: 2, maxLength: 120}
+        buyerRole: {type: string, minLength: 2, maxLength: 160}
     InquiryCreatedResponse:
       type: object
       required: [data]
@@ -130,13 +141,14 @@ components:
       properties:
         data:
           type: object
-          required: [referenceCode, status, createdAt, updatedAt, anonymized, timeline]
+          required: [referenceCode, status, closeReason, submittedAt, updatedAt, geographyCount, timeline]
           properties:
             referenceCode: {type: string}
             status: {type: string, enum: [new, contacted, qualified, closed]}
-            createdAt: {type: string, format: date-time}
+            closeReason: {type: [string, 'null']}
+            submittedAt: {type: string, format: date-time}
             updatedAt: {type: string, format: date-time}
-            anonymized: {type: boolean}
+            geographyCount: {type: integer}
             timeline: {type: array, items: {type: object}}
     SessionStatusResponse:
       type: object
@@ -297,7 +309,8 @@ paths:
                     oneOf:
                       - type: array
                         items: {type: object, required: [id, code, provinceCode, scope, name, demographics]}
-                      - {type: object, nullable: true, required: [type, coordinates]}
+                      - {type: object, required: [type, coordinates]}
+                      - type: 'null'
         '400': {$ref: '#/components/responses/BadRequest'}
         '404': {$ref: '#/components/responses/NotFound'}
         '503': {$ref: '#/components/responses/Unavailable'}
@@ -339,6 +352,7 @@ paths:
       parameters:
         - {name: sector, in: query, required: false, schema: {type: string, enum: [retail, manufacturing, logistics, enterprise, data_center, semiconductor, agritech_coldchain]}}
         - {name: geoIds, in: query, required: false, schema: {type: string}, description: Optional comma-separated province UUIDs (up to 10).}
+        - {name: customerType, in: query, required: false, schema: {type: string, enum: [b2c, b2b]}, description: Optional customer segment filter (§2.3 B2C/B2B).}
       responses:
         '200':
           description: Published survey studies or explicit unavailable state when no study exists.
@@ -355,6 +369,19 @@ paths:
       responses:
         '200':
           description: Advisory sector and location investment incentives with legal references.
+          content:
+            application/json:
+              schema: {type: object}
+        '400': {$ref: '#/components/responses/BadRequest'}
+  /api/decision/market-actors:
+    get:
+      summary: Query four-eyes verified, license-cleared competitors, distributors, suppliers, and retail chains
+      parameters:
+        - {name: sector, in: query, required: false, schema: {type: string, enum: [retail, manufacturing, logistics, enterprise, data_center, semiconductor, agritech_coldchain]}}
+        - {name: geoIds, in: query, required: false, schema: {type: string}, description: Optional comma-separated province UUIDs (up to 10).}
+      responses:
+        '200':
+          description: Verified market actors summary and list, or explicit unavailable state when none are verified.
           content:
             application/json:
               schema: {type: object}
@@ -390,7 +417,13 @@ paths:
         required: true
         content:
           application/json:
-            schema: {type: object}
+            schema:
+              type: object
+              properties:
+                questionCode:
+                  type: string
+                  description: Supports canonical §2.5 codes (UNMET_NEEDS_RATE, PURCHASE_CHANNEL_PREFERENCE, WILLINGNESS_TO_PAY_BAND, PURCHASE_FREQUENCY, B2B_SUPPLIER_CRITERIA) or custom uppercase codes.
+                segmentProfile: {$ref: '#/components/schemas/SegmentProfile'}
       responses:
         '201':
           description: Survey study stored.
@@ -697,6 +730,30 @@ paths:
         '415': {description: Unsupported Content-Type (application/json required).}
         '429': {$ref: '#/components/responses/TooManyRequests'}
         '503': {$ref: '#/components/responses/Unavailable'}
+  /api/internal/inquiries/{referenceCode}/draft-reply:
+    parameters:
+      - {name: referenceCode, in: path, required: true, schema: {type: string, pattern: '^INQ-\d{4}-[A-F0-9]{8}$'}}
+    post:
+      summary: Generate an AI-assisted grounded draft reply and clarifying questions for a steward (never auto-sends)
+      security: [{operatorToken: []}, {cookieAuth: []}]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                locale: {type: string, enum: [vi, en]}
+      responses:
+        '200':
+          description: Grounded draft reply, 3-5 clarifying questions, citations, and data gaps.
+          content:
+            application/json:
+              schema: {type: object}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {description: Cannot draft a reply for an anonymized inquiry.}
   /api/internal/inquiries/snapshots:
     get:
       summary: List stored immutable report snapshots
@@ -917,6 +974,8 @@ paths:
               schema: {type: object}
         '400': {$ref: '#/components/responses/BadRequest'}
   /api/projects/{projectId}/candidates/import:
+    parameters:
+      - {name: projectId, in: path, required: true, schema: {type: string}}
     post:
       summary: Bulk CSV candidate import (preview or commit)
       security: [{operatorToken: []}, {cookieAuth: []}]
@@ -936,6 +995,8 @@ paths:
         '403': {description: Insufficient project role.}
         '404': {description: Project or resource not found.}
   /api/projects/{projectId}/candidates:
+    parameters:
+      - {name: projectId, in: path, required: true, schema: {type: string}}
     get:
       summary: Project shortlist candidates
       security: [{operatorToken: []}, {cookieAuth: []}]
@@ -981,6 +1042,8 @@ paths:
         '403': {description: Insufficient project role.}
         '404': {description: Project or resource not found.}
   /api/projects/{projectId}/members:
+    parameters:
+      - {name: projectId, in: path, required: true, schema: {type: string}}
     get:
       summary: Project members with view or edit roles
       security: [{operatorToken: []}, {cookieAuth: []}]
@@ -1026,6 +1089,27 @@ paths:
         '403': {description: Insufficient project role.}
         '404': {description: Project or resource not found.}
   /api/projects/{projectId}/notifications:
+    parameters:
+      - {name: projectId, in: path, required: true, schema: {type: string}}
+    put:
+      summary: Change email delivery preference for the signed-in portal member
+      security: [{cookieAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled]
+              additionalProperties: false
+              properties:
+                enabled: {type: boolean}
+      responses:
+        '200': {description: Saved preference and whether the deployment has a configured sender.}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: A portal session is required.}
+        '404': {description: Project unavailable to this member.}
     get:
       summary: In-project monitoring notifications
       security: [{operatorToken: []}, {cookieAuth: []}]
@@ -1076,6 +1160,8 @@ paths:
         '403': {description: Insufficient project role.}
         '404': {description: Project or resource not found.}
   /api/projects/{projectId}/overlap:
+    parameters:
+      - {name: projectId, in: path, required: true, schema: {type: string}}
     get:
       summary: Geographic catchment overlap with stores and competitors
       security: [{operatorToken: []}, {cookieAuth: []}]
@@ -1090,6 +1176,8 @@ paths:
         '403': {description: Insufficient project role.}
         '404': {description: Project or resource not found.}
   /api/projects/{projectId}/parcels:
+    parameters:
+      - {name: projectId, in: path, required: true, schema: {type: string}}
     post:
       summary: Save an industrial parcel to the project shortlist
       security: [{operatorToken: []}, {cookieAuth: []}]
@@ -1109,6 +1197,8 @@ paths:
         '403': {description: Insufficient project role.}
         '404': {description: Project or resource not found.}
   /api/projects/{projectId}/reference-points:
+    parameters:
+      - {name: projectId, in: path, required: true, schema: {type: string}}
     get:
       summary: Existing stores, competitors and points of sale
       security: [{operatorToken: []}, {cookieAuth: []}]
@@ -1154,6 +1244,9 @@ paths:
         '403': {description: Insufficient project role.}
         '404': {description: Project or resource not found.}
   /api/projects/{projectId}/rfis/{rfiId}:
+    parameters:
+      - {name: projectId, in: path, required: true, schema: {type: string}}
+      - {name: rfiId, in: path, required: true, schema: {type: string}}
     get:
       summary: RFI side-by-side comparison and status
       security: [{operatorToken: []}, {cookieAuth: []}]
@@ -1186,6 +1279,8 @@ paths:
         '403': {description: Insufficient project role.}
         '404': {description: Project or resource not found.}
   /api/projects/{projectId}/rfis:
+    parameters:
+      - {name: projectId, in: path, required: true, schema: {type: string}}
     get:
       summary: Structured requests for information (RFI)
       security: [{operatorToken: []}, {cookieAuth: []}]
@@ -1218,6 +1313,8 @@ paths:
         '403': {description: Insufficient project role.}
         '404': {description: Project or resource not found.}
   /api/projects/{projectId}:
+    parameters:
+      - {name: projectId, in: path, required: true, schema: {type: string}}
     get:
       summary: Shared site-selection project
       security: [{operatorToken: []}, {cookieAuth: []}]
@@ -1263,6 +1360,8 @@ paths:
         '403': {description: Insufficient project role.}
         '404': {description: Project or resource not found.}
   /api/projects/{projectId}/saved-searches:
+    parameters:
+      - {name: projectId, in: path, required: true, schema: {type: string}}
     get:
       summary: Saved parcel search criteria for monitoring
       security: [{operatorToken: []}, {cookieAuth: []}]
@@ -1308,6 +1407,8 @@ paths:
         '403': {description: Insufficient project role.}
         '404': {description: Project or resource not found.}
   /api/projects/{projectId}/snapshots:
+    parameters:
+      - {name: projectId, in: path, required: true, schema: {type: string}}
     get:
       summary: Project snapshots
       security: [{operatorToken: []}, {cookieAuth: []}]
@@ -1340,6 +1441,8 @@ paths:
         '403': {description: Insufficient project role.}
         '404': {description: Project or resource not found.}
   /api/projects/{projectId}/surveys:
+    parameters:
+      - {name: projectId, in: path, required: true, schema: {type: string}}
     get:
       summary: Project site-visit schedule
       security: [{operatorToken: []}, {cookieAuth: []}]
@@ -1422,6 +1525,8 @@ paths:
         '403': {description: Insufficient project role.}
         '404': {description: Project or resource not found.}
   /api/rfi-responses/{token}:
+    parameters:
+      - {name: token, in: path, required: true, schema: {type: string}}
     get:
       summary: Public RFI responder form (token link)
       responses:
@@ -1466,6 +1571,8 @@ paths:
               schema: {type: object}
         '400': {$ref: '#/components/responses/BadRequest'}
   /api/memo/{token}/unlock:
+    parameters:
+      - {name: token, in: path, required: true, schema: {type: string}}
     post:
       summary: /api/memo/{token}/unlock
       requestBody:
@@ -1483,6 +1590,8 @@ paths:
         '401': {description: Wrong password.}
         '404': {description: Project or resource not found.}
   /api/projects/{projectId}/memo-shares:
+    parameters:
+      - {name: projectId, in: path, required: true, schema: {type: string}}
     get:
       summary: /api/projects/{projectId}/memo-shares
       security: [{operatorToken: []}, {cookieAuth: []}]
@@ -1528,6 +1637,8 @@ paths:
         '403': {description: Insufficient project role.}
         '404': {description: Project or resource not found.}
   /api/internal/portal/orgs/{orgId}/parks:
+    parameters:
+      - {name: orgId, in: path, required: true, schema: {type: string}}
     post:
       summary: Grant a park developer update rights to a park
       security: [{operatorToken: []}, {cookieAuth: []}]
@@ -1625,6 +1736,8 @@ paths:
         '403': {description: Insufficient project role.}
         '404': {description: Project or resource not found.}
   /api/partner/rfis/{recipientId}:
+    parameters:
+      - {name: recipientId, in: path, required: true, schema: {type: string}}
     post:
       summary: Partner answers an RFI
       security: [{operatorToken: []}, {cookieAuth: []}]
@@ -1749,6 +1862,8 @@ paths:
         '403': {description: Insufficient project role.}
         '404': {description: Project or resource not found.}
   /api/projects/{projectId}/inquiry:
+    parameters:
+      - {name: projectId, in: path, required: true, schema: {type: string}}
     post:
       summary: Convert a project into an inquiry routed to provincial IPAs
       security: [{operatorToken: []}, {cookieAuth: []}]
@@ -1781,20 +1896,30 @@ paths:
         '403': {description: Insufficient project role.}
         '404': {description: Project or resource not found.}
   /api/projects/{projectId}/survey-photos/{photoId}:
+    parameters:
+      - {name: projectId, in: path, required: true, schema: {type: string}}
+      - {name: photoId, in: path, required: true, schema: {type: string}}
     get:
       summary: Field photo binary
       security: [{operatorToken: []}, {cookieAuth: []}]
       responses:
         '200':
-          description: Success.
+          description: Binary JPEG, PNG, or WebP field photo image.
           content:
-            application/json:
-              schema: {type: object}
+            image/jpeg:
+              schema: {type: string, format: binary}
+            image/png:
+              schema: {type: string, format: binary}
+            image/webp:
+              schema: {type: string, format: binary}
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {description: Insufficient project role.}
         '404': {description: Project or resource not found.}
   /api/projects/{projectId}/surveys/{surveyId}/checklist:
+    parameters:
+      - {name: projectId, in: path, required: true, schema: {type: string}}
+      - {name: surveyId, in: path, required: true, schema: {type: string}}
     get:
       summary: Field survey checklist
       security: [{operatorToken: []}, {cookieAuth: []}]
@@ -1827,6 +1952,9 @@ paths:
         '403': {description: Insufficient project role.}
         '404': {description: Project or resource not found.}
   /api/projects/{projectId}/surveys/{surveyId}/photos:
+    parameters:
+      - {name: projectId, in: path, required: true, schema: {type: string}}
+      - {name: surveyId, in: path, required: true, schema: {type: string}}
     get:
       summary: GPS-tagged field photos (multipart, idempotent by photoId)
       security: [{operatorToken: []}, {cookieAuth: []}]
@@ -1846,8 +1974,16 @@ paths:
       requestBody:
         required: true
         content:
-          application/json:
-            schema: {type: object}
+          multipart/form-data:
+            schema:
+              type: object
+              required: [photo]
+              properties:
+                photo: {type: string, format: binary}
+                photoId: {type: string, format: uuid}
+                caption: {type: string}
+                latitude: {type: number}
+                longitude: {type: number}
       responses:
         '200':
           description: Success.
@@ -1873,6 +2009,36 @@ paths:
             application/json:
               schema: {type: object}
         '400': {$ref: '#/components/responses/BadRequest'}
+  /api/ai/chat:
+    post:
+      summary: Multi-turn grounded Market Entry Q&A copilot (strictly cites published PostgreSQL data)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [messages]
+              properties:
+                locale: {type: string, enum: [vi, en]}
+                messages:
+                  type: array
+                  minItems: 1
+                  maxItems: 12
+                  items:
+                    type: object
+                    required: [role, content]
+                    properties:
+                      role: {type: string, enum: [user, assistant]}
+                      content: {type: string, minLength: 1, maxLength: 1000}
+      responses:
+        '200':
+          description: Grounded answer with database citations, data gaps, and suggested follow-ups.
+          content:
+            application/json:
+              schema: {type: object}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '429': {description: Chat rate limit exceeded.}
   /api/internal/ai/drafts:
     get:
       summary: 'Review AI drafts: confirm, apply (second steward) or discard'
@@ -1925,6 +2091,9 @@ paths:
         '403': {description: Insufficient project role.}
         '404': {description: Project or resource not found.}
   /api/projects/{projectId}/rfis/{rfiId}/summary:
+    parameters:
+      - {name: projectId, in: path, required: true, schema: {type: string}}
+      - {name: rfiId, in: path, required: true, schema: {type: string}}
     get:
       summary: Draft comparison of RFI answers with value verification
       security: [{operatorToken: []}, {cookieAuth: []}]
@@ -1985,6 +2154,8 @@ paths:
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
   /api/internal/partner-clients/{clientId}:
+    parameters:
+      - {name: clientId, in: path, required: true, schema: {type: string}}
     patch:
       summary: Update Partner API client scopes, allowedOrigins, rateLimitPerMin, status, or rotate key
       security: [{operatorToken: []}, {cookieAuth: []}]
@@ -2027,6 +2198,8 @@ paths:
         '403': {description: Origin or scope not permitted.}
         '429': {description: Partner client quota exceeded.}
   /api/v1/partner/geographies/{geoId}:
+    parameters:
+      - {name: geoId, in: path, required: true, schema: {type: string}}
     get:
       summary: Read full published profile for one geography unit (Partner API, scope geographies:read)
       security: [{partnerApiKey: []}]
@@ -2164,6 +2337,55 @@ paths:
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '409': {description: Evidence review transition is unavailable.}
+  /api/internal/market-actors:
+    get:
+      summary: List multi-sector market actors across draft, verified, rejected, and retired states
+      security: [{operatorToken: []}, {cookieAuth: []}]
+      parameters:
+        - {name: status, in: query, required: false, schema: {type: string, enum: [draft, verified, rejected, retired]}}
+        - {name: sector, in: query, required: false, schema: {type: string, enum: [retail, manufacturing, logistics, enterprise, data_center, semiconductor, agritech_coldchain]}}
+      responses:
+        '200':
+          description: Internal market actor queue and current operator identity.
+          content:
+            application/json:
+              schema: {type: object}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      summary: Submit a multi-sector market actor draft as a steward
+      security: [{operatorToken: []}, {cookieAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [geoId, sector, actorKind, name, sourceName, sourceUrl, sourceLicense]}
+      responses:
+        '201':
+          description: Market actor draft created.
+          content:
+            application/json:
+              schema: {type: object}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    patch:
+      summary: Verify, reject, or retire a market actor as an independent reviewer (four-eyes)
+      security: [{operatorToken: []}, {cookieAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [actorId, action, note]}
+      responses:
+        '200':
+          description: Market actor review decision recorded.
+          content:
+            application/json:
+              schema: {type: object}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {description: Market actor not found.}
+        '409': {description: Four-eyes, license verification, or status transition conflict.}
   /api/site-visit/wemap/{asset}:
     get:
       summary: Proxy an allowlisted WeMap style, glyph, sprite, or tile asset
@@ -2219,7 +2441,14 @@ paths:
           application/json:
             schema: {type: object, required: [longitude, latitude]}
       responses:
-        '200': {description: Drive-time contours and network accessibility assessment.}
+        '200':
+          description: Drive-time contours and network accessibility assessment.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  traffic: {type: string, enum: [enabled, unavailable, model], description: Whether the routing server reported a live traffic feed for this calculation. Coverage may vary by road.}
         '400': {$ref: '#/components/responses/BadRequest'}
         '502': {description: Road network contours could not be calculated.}
         '503': {$ref: '#/components/responses/Unavailable'}

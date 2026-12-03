@@ -126,6 +126,11 @@ export function nextInquiryStatus(
 ) {
 	if (next === "closed" && !reason)
 		return { ok: false as const, error: "A close reason is required." };
+	if (reason !== undefined && next !== "closed")
+		return {
+			ok: false as const,
+			error: "Close reason can only be set when closing an inquiry.",
+		};
 	if (current === "closed")
 		return {
 			ok: false as const,

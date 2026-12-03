@@ -1,6 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { validateReleaseJunitReport } from "./release-report";
 
 const suite = process.argv[2];
 const workflowTest = "tests/db/release-workflow.integration.test.ts";
@@ -85,12 +86,7 @@ try {
 			},
 		);
 		const result = await Bun.file(report).text();
-		if (
-			!/\btests="[1-9]\d*"/.test(result) ||
-			/\bskipped="[1-9]\d*"|<skipped\b/.test(result)
-		) {
-			throw new Error("Release suite ran no tests or skipped required tests.");
-		}
+		validateReleaseJunitReport(result, process.platform);
 	} else if (suite === "e2e") {
 		requireTokens(
 			mode.E2E_RELEASE_STEWARD_TOKEN,

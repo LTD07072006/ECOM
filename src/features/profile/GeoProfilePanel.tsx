@@ -621,9 +621,18 @@ export function GeoProfilePanel({
 									<li key={opp.id}>
 										<strong>{pick(opp.title)}</strong> ·{" "}
 										{t("opportunities.areaMeta", {
-											available: formatNumber(opp.availableAreaHa),
-											total: formatNumber(opp.totalAreaHa),
-											occupancy: formatNumber(opp.occupancyPercent),
+											available:
+												opp.availableAreaHa !== null
+													? formatNumber(opp.availableAreaHa)
+													: "—",
+											total:
+												opp.totalAreaHa !== null
+													? formatNumber(opp.totalAreaHa)
+													: "—",
+											occupancy:
+												opp.occupancyPercent !== null
+													? formatNumber(opp.occupancyPercent)
+													: "—",
 										})}
 									</li>
 								))}

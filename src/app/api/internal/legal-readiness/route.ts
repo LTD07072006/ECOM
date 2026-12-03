@@ -3,7 +3,7 @@ import {
 	listLegalReviewRecords,
 	reviewLegalRecord,
 } from "../../../../features/decision/legal-review-repository";
-import { releaseIdentity } from "../../../../features/releases/authorization";
+import { verifyRequestOperatorSession } from "../../../../features/releases/authorization";
 import { boundedQuery, observeApi } from "../../../../lib/api-operations";
 import { error, json, readBoundedJson } from "../../../../lib/http";
 
@@ -39,7 +39,7 @@ export function GET(request: Request) {
 		"internal",
 		request,
 		async () => {
-			const identity = releaseIdentity(request);
+			const identity = await verifyRequestOperatorSession(request);
 			if (!identity)
 				return error("A valid review access token is required.", 401);
 			if (!boundedQuery(request))
@@ -59,7 +59,7 @@ export function PATCH(request: Request) {
 		"internal",
 		request,
 		async () => {
-			const identity = releaseIdentity(request);
+			const identity = await verifyRequestOperatorSession(request);
 			if (!identity || identity.role !== "reviewer")
 				return error("A valid reviewer access token is required.", 401);
 			const body = await readBoundedJson(request, 8_192);

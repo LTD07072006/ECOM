@@ -238,9 +238,20 @@ databaseTest(
 		const found = await findInquiry(referenceCode);
 		if (!found) throw new Error("Expected inquiry record");
 		const updated = found.inquiry;
-		expect(updated.retention_at.getUTCFullYear()).toBe(
-			updated.created_at.getUTCFullYear() + 2,
+		const oneYearFromUpdate = new Date(updated.updated_at.valueOf());
+		oneYearFromUpdate.setUTCFullYear(oneYearFromUpdate.getUTCFullYear() + 1);
+		const twoYearCap = new Date(updated.created_at.valueOf());
+		twoYearCap.setUTCFullYear(twoYearCap.getUTCFullYear() + 2);
+		const expectedRetention = Math.min(
+			oneYearFromUpdate.valueOf(),
+			twoYearCap.valueOf(),
 		);
+		expect(updated.retention_at.valueOf()).toBeLessThanOrEqual(
+			twoYearCap.valueOf(),
+		);
+		expect(
+			Math.abs(updated.retention_at.valueOf() - expectedRetention),
+		).toBeLessThan(2_000);
 		await sql`
 			update market_entry.investor_inquiries
 			set created_at = '2020-03-04T00:00:00Z', retention_at = '2020-12-01'

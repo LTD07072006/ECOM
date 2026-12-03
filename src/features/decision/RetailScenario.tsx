@@ -16,6 +16,7 @@ import {
 	sectorScenarios,
 	twoWayShare,
 	validateCustomerEvidence,
+	type CustomerEvidencePolicy,
 	type Evidence,
 	type SectorId,
 } from "./model";
@@ -45,7 +46,23 @@ import {
 	buildDecisionScenarioExport,
 	decisionScenarioToCsv,
 } from "./scenario-export";
+import type { PublicMarketActor } from "./market-actors";
+import { MarketActorsPanel } from "./MarketActorsPanel";
+import {
+	buildUnifiedMarketEntryDossier,
+	formatMarketEntryDossierMarkdown,
+} from "./market-entry-dossier";
+import { buildBtlDemoPreset, ECOM_OPEN_CHAT_EVENT } from "./btl-demo-preset";
+import { BtlDemoPresetBar } from "./BtlDemoPresetBar";
+import { ProvinceComparisonCharts } from "./ProvinceComparisonCharts";
+import { SurveyDistributionChart } from "./SurveyDistributionChart";
+import {
+	SegmentProfileSummary,
+	StudyIndicatorTags,
+	SurveyDisclosuresBox,
+} from "./SurveyQualityPanel";
 import type { PublishedSurveyStudy } from "./survey-evidence-repository";
+import { type CustomerType, getStudyDisclosures } from "./survey-framework";
 import { resolveIpaContactsForInquiry } from "../inquiries/ipa-directory";
 import {
 	infrastructureKindOrder,
@@ -62,6 +79,8 @@ import {
 	qualityLabel,
 	unitLabel,
 } from "../../lib/i18n/data-labels";
+import { safeSourceUrl } from "../../lib/source-url";
+import { surveyEvidenceStatus } from "./survey-policy";
 
 const SCENARIO_STORAGE_KEY = "ecom:decision-scenario:v1";
 
@@ -87,10 +106,15 @@ const emptyEvidenceDraft: EvidenceDraft = {
 	coversSelected: false,
 };
 
-function toEvidence(draft: EvidenceDraft, selectedIds: string[]): Evidence {
+function toEvidence(
+	draft: EvidenceDraft,
+	selectedIds: string[],
+	policy?: CustomerEvidencePolicy,
+): Evidence {
 	const sample = Number.parseInt(draft.sampleSize.trim(), 10);
 	const candidate: Evidence = {
-		status: "available",
+		status: "self_reported",
+		sector: policy?.sector,
 		segment: draft.segment.trim() || undefined,
 		sampleSize: Number.isFinite(sample) ? sample : undefined,
 		method: draft.method.trim() || undefined,
@@ -100,8 +124,10 @@ function toEvidence(draft: EvidenceDraft, selectedIds: string[]): Evidence {
 		sourceUrl: draft.sourceUrl.trim() || undefined,
 		geographyIds: draft.coversSelected ? selectedIds : [],
 	};
-	const checked = validateCustomerEvidence(candidate, selectedIds);
-	return checked.ok ? candidate : { ...candidate, status: "unavailable" };
+	const checked = validateCustomerEvidence(candidate, selectedIds, policy);
+	return checked.simulationEligible
+		? candidate
+		: { ...candidate, status: "unavailable" };
 }
 
 function downloadScenarioFile(content: string, filename: string, mime: string) {
@@ -122,15 +148,20 @@ export function RetailScenario({
 	surveyStudies = [],
 	investmentIncentives = canonicalInvestmentIncentives,
 	investmentOpportunities = canonicalInvestmentOpportunities,
+	marketActors = [],
 }: {
 	provinces: Profile[];
 	legalChecklistBySector?: LegalChecklistBySector;
 	surveyStudies?: PublishedSurveyStudy[];
 	investmentIncentives?: readonly InvestmentIncentiveItem[];
 	investmentOpportunities?: readonly InvestmentOpportunityItem[];
+	marketActors?: readonly PublicMarketActor[];
 }) {
 	const { t, tc, locale, uiLocale, formatNumber } = useI18n();
 	const [sector, setSector] = useState<"" | SectorId>("");
+	const [customerTypeFilter, setCustomerTypeFilter] = useState<
+		"" | CustomerType
+	>("");
 	const [targetSegment, setTargetSegment] = useState("");
 	const [hypotheses, setHypotheses] = useState("");
 	const [minimums, setMinimums] = useState<string[]>(["", ""]);
@@ -153,6 +184,8 @@ export function RetailScenario({
 	const [hydrated, setHydrated] = useState(false);
 	const [shared, setShared] = useState<ScenarioParams>({});
 	const [attachment, setAttachment] = useState<ScenarioSnapshot>();
+	const [demoLoaded, setDemoLoaded] = useState(false);
+	const [demoGuideOpen, setDemoGuideOpen] = useState(false);
 
 	useEffect(() => {
 		const validIds = new Set(provinces.map((profile) => profile.id));
@@ -277,11 +310,16 @@ export function RetailScenario({
 		setSector(value);
 		setSelected([]);
 		setBenchmarkId("");
+		setCustomerTypeFilter("");
+		setProximityKind("");
+		setProvinceFilter("");
 		setShowResult(false);
 		setShowWhatIf(false);
 		setSetChangedNotice(false);
 		setScenarioExportStatus("");
 		setConfirmReset(false);
+		setDemoLoaded(false);
+		setDemoGuideOpen(false);
 		if (value) {
 			const next = sectorScenarios[value];
 			setMinimums(next.criteria.map(() => ""));
@@ -292,8 +330,40 @@ export function RetailScenario({
 		}
 	}
 
+	const btlPreset = buildBtlDemoPreset(
+		provinces,
+		locale === "vi" ? "vi" : "en",
+	);
+
+	function loadBtlDemoScenario() {
+		setSector(btlPreset.sector);
+		setSelected(btlPreset.selectedGeoIds);
+		setTargetSegment(btlPreset.targetSegment);
+		setHypotheses(btlPreset.hypotheses);
+		setMinimums(btlPreset.minimums);
+		setWeights(btlPreset.weights);
+		setCustomerTypeFilter("");
+		setProximityKind("");
+		setProvinceFilter("");
+		setBenchmarkId("");
+		setEvidenceDraft(emptyEvidenceDraft);
+		setShowResult(false);
+		setShowWhatIf(false);
+		setSetChangedNotice(false);
+		setConfirmReset(false);
+		setDemoLoaded(true);
+		setDemoGuideOpen(true);
+		setScenarioExportStatus(
+			locale === "vi"
+				? `Đã nạp kịch bản Demo BTL (${btlPreset.selectedProvinceNames.join(" · ")}) — sẵn sàng trình diễn T01 → T06.`
+				: `Loaded BTL Demo Scenario (${btlPreset.selectedProvinceNames.join(" · ")}) — ready for T01 → T06 walkthrough.`,
+		);
+	}
+
 	function resetScenario() {
 		setSector("");
+		setCustomerTypeFilter("");
+		setProximityKind("");
 		setTargetSegment("");
 		setHypotheses("");
 		setMinimums(["", ""]);
@@ -307,6 +377,8 @@ export function RetailScenario({
 		setEvidenceDraft(emptyEvidenceDraft);
 		setScenarioExportStatus("");
 		setConfirmReset(false);
+		setDemoLoaded(false);
+		setDemoGuideOpen(false);
 		try {
 			window.localStorage.removeItem(SCENARIO_STORAGE_KEY);
 		} catch {
@@ -392,45 +464,57 @@ export function RetailScenario({
 		weight.trim() === "" ? Number.NaN : Number(weight),
 	);
 	const chosenIds = chosen.map((profile) => profile.id);
+	const activePolicy: CustomerEvidencePolicy | undefined = activeScenario
+		? { ...activeScenario.evidencePolicy, sector: sector || undefined }
+		: undefined;
 	const matchingStudies = sector
 		? surveyStudies.filter(
 				(study) =>
 					study.sector === sector &&
+					(!customerTypeFilter ||
+						study.segmentProfile?.customerType === customerTypeFilter) &&
 					(chosenIds.length === 0 ||
 						chosenIds.every((id) => study.coveredGeoIds.includes(id))),
 			)
 		: [];
+	const primaryStudy =
+		matchingStudies.find(
+			(study) => surveyEvidenceStatus(study) === "verified",
+		) ?? matchingStudies[0];
 	const publishedEvidence: Evidence | null =
-		matchingStudies.length > 0 && chosenIds.length > 0
+		primaryStudy && chosenIds.length > 0
 			? {
-					status: "available",
-					segment: matchingStudies[0].segment,
-					geographyIds: matchingStudies[0].coveredGeoIds,
-					sampleSize: matchingStudies[0].sampleSize,
-					method: matchingStudies[0].method,
-					period: `${matchingStudies[0].periodLabel} (${matchingStudies[0].periodStart} → ${matchingStudies[0].periodEnd})`,
-					periodStart: matchingStudies[0].periodStart,
-					periodEnd: matchingStudies[0].periodEnd,
-					questionId: matchingStudies[0].questions[0]?.questionCode,
-					source: matchingStudies[0].sourceName,
-					sourceUrl: matchingStudies[0].sourceUrl ?? undefined,
-					isDemo: matchingStudies[0].isDemo,
+					status: surveyEvidenceStatus(primaryStudy),
+					sector: primaryStudy.sector,
+					segment: primaryStudy.segment,
+					geographyIds: primaryStudy.coveredGeoIds,
+					sampleSize: primaryStudy.sampleSize,
+					method: primaryStudy.method,
+					period: `${primaryStudy.periodLabel} (${primaryStudy.periodStart} → ${primaryStudy.periodEnd})`,
+					periodStart: primaryStudy.periodStart,
+					periodEnd: primaryStudy.periodEnd,
+					questionId: primaryStudy.questions[0]?.questionCode,
+					source: primaryStudy.sourceName,
+					sourceUrl: primaryStudy.sourceUrl ?? undefined,
+					isDemo: primaryStudy.isDemo,
 				}
 			: null;
-	const draftEvidence = toEvidence(evidenceDraft, chosenIds);
+	const draftEvidence = toEvidence(evidenceDraft, chosenIds, activePolicy);
 	const evidence =
-		draftEvidence.status === "available"
+		draftEvidence.status !== "unavailable"
 			? draftEvidence
 			: (publishedEvidence ?? draftEvidence);
 	const evidenceValidation = validateCustomerEvidence(
-		{ ...draftEvidence, status: "available" },
+		{ ...draftEvidence, status: "self_reported" },
 		chosenIds,
+		activePolicy,
 	);
 	const result = calculateSectorScore(
 		activeCriteria,
 		chosen,
 		numericWeights,
 		evidence,
+		activePolicy,
 	);
 	const whatIfResult = showWhatIf
 		? calculateContextualRanking(activeCriteria, chosen, numericWeights)
@@ -545,12 +629,89 @@ export function RetailScenario({
 		setScenarioExportStatus(t("brief.exported"));
 	}
 
+	function exportUnifiedDossier(format: "md" | "json") {
+		if (!activeScenario || !sector || chosen.length === 0) return;
+		const dossier = buildUnifiedMarketEntryDossier({
+			sector,
+			sectorLabel: t(activeScenario.labelKey),
+			targetSegment,
+			hypotheses,
+			criteria: activeCriteria,
+			weights: numericWeights,
+			profiles: chosen,
+			evidence,
+			officialResult: result,
+			whatIfResult,
+			surveyStudies,
+			marketActors,
+			legalChecklist: legalChecklistBySector[sector] ?? [],
+			incentives: investmentIncentives,
+		});
+		const stamp = dossier.generatedAt.slice(0, 10);
+		if (format === "json") {
+			downloadScenarioFile(
+				`${JSON.stringify(dossier, null, 2)}\n`,
+				`market-entry-dossier-${sector}-${stamp}.json`,
+				"application/json;charset=utf-8",
+			);
+			setScenarioExportStatus(
+				locale === "vi"
+					? "Đã xuất Hồ sơ Market Entry hợp nhất (.json)."
+					: "Exported Unified Market Entry Dossier (.json).",
+			);
+			return;
+		}
+		downloadScenarioFile(
+			formatMarketEntryDossierMarkdown(dossier, locale === "vi" ? "vi" : "en"),
+			`market-entry-dossier-${sector}-${stamp}.md`,
+			"text/markdown;charset=utf-8",
+		);
+		setScenarioExportStatus(
+			locale === "vi"
+				? "Đã xuất Hồ sơ Market Entry hợp nhất (.md)."
+				: "Exported Unified Market Entry Dossier (.md).",
+		);
+	}
+
 	const eligibleShortlistCount = shortlistIds.filter((id) =>
 		candidates.some((profile) => profile.id === id),
 	).length;
 
 	return (
 		<div className="decision-flow">
+			<BtlDemoPresetBar
+				steps={btlPreset.walkthroughSteps}
+				loaded={demoLoaded}
+				guideOpen={demoGuideOpen}
+				selectedProvinceNames={btlPreset.selectedProvinceNames}
+				canExport={Boolean(activeScenario && sector && chosen.length >= 2)}
+				onLoadPreset={loadBtlDemoScenario}
+				onToggleGuide={() => setDemoGuideOpen((prev) => !prev)}
+				onJumpCompare={() =>
+					document.getElementById("compare-title")?.scrollIntoView()
+				}
+				onTriggerOfficialScore={() => {
+					setShowResult(true);
+					requestAnimationFrame(() =>
+						document.getElementById("score-title")?.scrollIntoView(),
+					);
+				}}
+				onTriggerWhatIf={() => {
+					setShowWhatIf(true);
+					requestAnimationFrame(() =>
+						document.getElementById("score-title")?.scrollIntoView(),
+					);
+				}}
+				onOpenAiChat={() => {
+					window.dispatchEvent(
+						new CustomEvent(ECOM_OPEN_CHAT_EVENT, {
+							detail: { prompt: btlPreset.aiDemoPrompt },
+						}),
+					);
+				}}
+				onExportDossierMd={() => exportUnifiedDossier("md")}
+				onExportDossierJson={() => exportUnifiedDossier("json")}
+			/>
 			<SiteScreeningWizard
 				provinces={provinces}
 				onCompare={(next, ids) => {
@@ -749,35 +910,50 @@ export function RetailScenario({
 									{t("retail.excludedTitle", { count: excluded.length })}
 								</summary>
 								<ul>
-									{excluded.map((profile) => (
-										<li key={profile.id}>
-											<strong>{profile.displayName}:</strong>{" "}
-											{activeCriteria
-												.flatMap((criterion, index) => {
-													const minimum = thresholds[index];
-													if (minimum === null) return [];
-													const item = profile.observations.find(
-														(row) => row.indicator === criterion.code,
-													);
-													const label = t(criterion.labelKey);
-													return !item ||
-														item.value === null ||
-														item.quality === "unavailable"
-														? [t("retail.excludedMissing", { label })]
-														: item.value < minimum
-															? [
-																	t("retail.excludedBelow", {
-																		label,
-																		value: formatNumber(item.value),
-																		unit: unitLabel(locale, item.unit),
-																		minimum: formatNumber(minimum),
-																	}),
-																]
-															: [];
-												})
-												.join("; ")}
-										</li>
-									))}
+									{excluded.map((profile) => {
+										const reasons = activeCriteria.flatMap(
+											(criterion, index) => {
+												const minimum = thresholds[index];
+												if (minimum === null) return [];
+												const item = profile.observations.find(
+													(row) => row.indicator === criterion.code,
+												);
+												const label = t(criterion.labelKey);
+												return !item ||
+													item.value === null ||
+													item.quality === "unavailable"
+													? [t("retail.excludedMissing", { label })]
+													: item.value < minimum
+														? [
+																t("retail.excludedBelow", {
+																	label,
+																	value: formatNumber(item.value),
+																	unit: unitLabel(locale, item.unit),
+																	minimum: formatNumber(minimum),
+																}),
+															]
+														: [];
+											},
+										);
+										if (
+											proximityAllowedSet &&
+											!proximityAllowedSet.has(profile.id) &&
+											proximityKind &&
+											proximityMaxKm !== null
+										) {
+											reasons.push(
+												locale === "vi"
+													? `Khoảng cách tới ${proximityKind} vượt ${formatNumber(proximityMaxKm)} km`
+													: `Distance to ${proximityKind} exceeds ${formatNumber(proximityMaxKm)} km`,
+											);
+										}
+										return (
+											<li key={profile.id}>
+												<strong>{profile.displayName}:</strong>{" "}
+												{reasons.join("; ")}
+											</li>
+										);
+									})}
 								</ul>
 							</details>
 						)}
@@ -923,8 +1099,13 @@ export function RetailScenario({
 																		{qualityLabel(locale, item.quality)}
 																	</span>
 																	<br />
-																	{item.source.url ? (
-																		<a href={item.source.url}>
+																	{safeSourceUrl(item.source.url) ? (
+																		<a
+																			href={
+																				safeSourceUrl(item.source.url) ??
+																				undefined
+																			}
+																		>
 																			{item.source.publisher}
 																		</a>
 																	) : (
@@ -972,6 +1153,14 @@ export function RetailScenario({
 									</tbody>
 								</table>
 							</div>
+							{chosen.length >= 2 && (
+								<ProvinceComparisonCharts
+									profiles={chosen}
+									criteria={activeCriteria}
+									weights={numericWeights}
+									sectorLabel={t(activeScenario.labelKey)}
+								/>
+							)}
 						</section>
 					)}
 					<section aria-labelledby="evidence-title">
@@ -982,8 +1171,34 @@ export function RetailScenario({
 								{t("retail.evidenceSource")}
 							</a>
 						</p>
+						<div className="decision-filters">
+							<label className="form-field">
+								{t("surveys.segmentFramework.filterLabel")}
+								<select
+									className="control-select"
+									value={customerTypeFilter}
+									onChange={(event) => {
+										setCustomerTypeFilter(
+											event.target.value as "" | CustomerType,
+										);
+										setShowResult(false);
+									}}
+								>
+									<option value="">
+										{t("surveys.segmentFramework.allTypes")}
+									</option>
+									<option value="b2c">
+										{t("surveys.segmentFramework.b2c")}
+									</option>
+									<option value="b2b">
+										{t("surveys.segmentFramework.b2b")}
+									</option>
+								</select>
+							</label>
+						</div>
 						<p className="banner banner--info" role="status">
-							{evidence.status === "available"
+							{evidence.status === "verified" ||
+							evidence.status === "self_reported"
 								? t("decision.evidenceMetaSummary", {
 										segment: evidence.segment ?? "",
 										sample: formatNumber(evidence.sampleSize ?? 0),
@@ -991,39 +1206,84 @@ export function RetailScenario({
 										period: evidence.period ?? "",
 										source: evidence.source ?? "",
 									})
-								: t("retail.evidenceNone")}
+								: evidence.status === "synthetic"
+									? `${t("decision.demoBadge")}: ${t(
+											"decision.evidenceMetaSummary",
+											{
+												segment: evidence.segment ?? "",
+												sample: formatNumber(evidence.sampleSize ?? 0),
+												method: evidence.method ?? "",
+												period: evidence.period ?? "",
+												source: evidence.source ?? "",
+											},
+										)}`
+									: t("retail.evidenceNone")}
 						</p>
 						{matchingStudies.length > 0 && (
 							<div className="published-studies">
 								<h3>{t("decision.publishedStudiesTitle")}</h3>
 								<ul>
-									{matchingStudies.map((study) => (
-										<li key={study.studyId}>
-											<strong>
-												{locale === "vi" ? study.title.vi : study.title.en}
-											</strong>{" "}
-											{study.isDemo && (
-												<span className="status-badge status-badge--warning">
-													{t("decision.demoBadge")}
-												</span>
-											)}
-											<p className="muted">
-												{t("decision.evidenceMetaSummary", {
-													segment: study.segment,
-													sample: formatNumber(study.sampleSize),
-													method: study.method,
-													period: `${study.periodLabel} (${study.periodStart} → ${study.periodEnd})`,
-													source: study.sourceName,
-												})}
-												{study.questions.length > 0
-													? ` · ${study.questions.map((q) => q.questionCode).join(", ")}`
-													: ""}
-											</p>
-										</li>
-									))}
+									{matchingStudies.map((study) => {
+										const disclosures = getStudyDisclosures(
+											study.questions.map((q) => q.questionCode),
+											study.segmentProfile,
+										);
+										return (
+											<li key={study.studyId}>
+												<strong>
+													{locale === "vi" ? study.title.vi : study.title.en}
+												</strong>{" "}
+												{study.isDemo && (
+													<span className="status-badge status-badge--warning">
+														{t("decision.demoBadge")}
+													</span>
+												)}{" "}
+												{study.segmentProfile && (
+													<span className="status-badge">
+														{study.segmentProfile.customerType.toUpperCase()}
+													</span>
+												)}
+												<StudyIndicatorTags
+													questionCodes={study.questions.map(
+														(q) => q.questionCode,
+													)}
+												/>
+												<p className="muted">
+													{t("decision.evidenceMetaSummary", {
+														segment: study.segment,
+														sample: formatNumber(study.sampleSize),
+														method: study.method,
+														period: `${study.periodLabel} (${study.periodStart} → ${study.periodEnd})`,
+														source: study.sourceName,
+													})}
+													{study.questions.length > 0
+														? ` · ${study.questions.map((q) => q.questionCode).join(", ")}`
+														: ""}
+												</p>
+												{study.segmentProfile ? (
+													<SegmentProfileSummary
+														profile={study.segmentProfile}
+													/>
+												) : (
+													<p className="muted">
+														{t("surveys.segmentFramework.notStructured")}
+													</p>
+												)}
+												<SurveyDisclosuresBox disclosures={disclosures} />
+											</li>
+										);
+									})}
 								</ul>
 							</div>
 						)}
+						<SurveyDistributionChart
+							studies={matchingStudies}
+							selectedProvinces={chosen.map((profile) => ({
+								id: profile.id,
+								code: profile.code,
+								displayName: profile.displayName,
+							}))}
+						/>
 						<p className="muted">{t("retail.evidenceRequirement")}</p>
 						<details>
 							<summary>{t("retail.evidenceProvide")}</summary>
@@ -1138,11 +1398,12 @@ export function RetailScenario({
 										/>
 									</label>
 								</div>
-								{!evidenceValidation.checks.sourceUrlValid && (
-									<p className="field-error" role="alert">
-										{t("retail.evidenceUrlInvalid")}
-									</p>
-								)}
+								{evidenceDraft.sourceUrl.trim() &&
+									!evidenceValidation.checks.sourceUrlValid && (
+										<p className="field-error" role="alert">
+											{t("retail.evidenceUrlInvalid")}
+										</p>
+									)}
 								<label className="checkbox-field">
 									<input
 										type="checkbox"
@@ -1210,7 +1471,7 @@ export function RetailScenario({
 										)}
 									</li>
 								</ul>
-								{evidence.status === "available" && (
+								{draftEvidence.status !== "unavailable" && (
 									<div>
 										<button
 											type="button"
@@ -1329,6 +1590,24 @@ export function RetailScenario({
 										onClick={() => window.print()}
 									>
 										{t("brief.printA4")}
+									</button>
+									<button
+										type="button"
+										className="text-button"
+										onClick={() => exportUnifiedDossier("md")}
+									>
+										{locale === "vi"
+											? "Xuất Hồ sơ Market Entry (.md)"
+											: "Export Market Entry Dossier (.md)"}
+									</button>
+									<button
+										type="button"
+										className="btn btn-quiet btn-sm"
+										onClick={() => exportUnifiedDossier("json")}
+									>
+										{locale === "vi"
+											? "Xuất Hồ sơ Market Entry (.json)"
+											: "Export Market Entry Dossier (.json)"}
 									</button>
 								</>
 							)}
@@ -1575,6 +1854,16 @@ export function RetailScenario({
 									displayName: profile.displayName,
 								}))}
 								incentives={investmentIncentives}
+							/>
+							<MarketActorsPanel
+								sector={sector}
+								sectorLabel={t(activeScenario.labelKey)}
+								selectedProvinces={chosen.map((profile) => ({
+									id: profile.id,
+									code: profile.code,
+									displayName: profile.displayName,
+								}))}
+								actors={marketActors}
 							/>
 							<LegalReadinessChecklist
 								sector={sector}

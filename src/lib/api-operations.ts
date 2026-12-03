@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { isIP } from "node:net";
 import { databasePool } from "../db/pool";
 import { persistObservabilityEvent } from "../features/observability/repository";
-import { releaseRole } from "../features/releases/authorization";
+import { verifyRequestOperatorSession } from "../features/releases/authorization";
 import { error, verifySameOriginMutation } from "./http";
 import { getTelemetryStore, type TelemetryOutcome } from "./observability";
 
@@ -15,6 +15,9 @@ const limits = {
 	internal_auth: 15,
 	partner: 120,
 	inquiries: 10,
+	ai_screen: 20,
+	ai_chat: 20,
+	ai_rfi_summary: 15,
 	inquiry_status: 20,
 	boundaries: 60,
 	layers: 60,
@@ -34,6 +37,9 @@ const ceilings = {
 	internal_auth: 150,
 	partner: 2400,
 	inquiries: 100,
+	ai_screen: 300,
+	ai_chat: 300,
+	ai_rfi_summary: 150,
 	inquiry_status: 600,
 	boundaries: 600,
 	layers: 600,
@@ -137,7 +143,7 @@ async function takeQuota(route: QuotaRoute, request: Request) {
 	const ceiling = ceilings[route];
 	const scope =
 		route === "internal"
-			? `internal:${releaseRole(request) ?? "anonymous"}`
+			? `internal:${(await verifyRequestOperatorSession(request))?.role ?? "anonymous"}`
 			: route;
 	const client = trustedClient(request, scope);
 	if (client === null) return { untrusted: true, wait: 0 };

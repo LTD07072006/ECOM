@@ -6,12 +6,16 @@ import {
 	updateSurveyStudyStatus,
 } from "../../../../features/decision/survey-evidence-repository";
 import {
+	resolveNeedsWantsIndicator,
+	segmentProfileSchema,
+} from "../../../../features/decision/survey-framework";
+import {
 	isSurveyDate,
 	surveySampleIssue,
 } from "../../../../features/decision/survey-policy";
 import { buildSurveyQualityReport } from "../../../../features/decision/survey-quality";
 import { loadPublicCatalog } from "../../../../features/geography/catalog";
-import { releaseIdentity } from "../../../../features/releases/authorization";
+import { verifyRequestOperatorSession } from "../../../../features/releases/authorization";
 import { boundedQuery, observeApi } from "../../../../lib/api-operations";
 import { error, json, readBoundedJson } from "../../../../lib/http";
 import { safeSourceUrl } from "../../../../lib/source-url";
@@ -35,6 +39,7 @@ const createStudySchema = z.object({
 	titleVi: z.string().trim().min(3).max(200),
 	titleEn: z.string().trim().min(3).max(200),
 	segment: z.string().trim().min(2).max(160),
+	segmentProfile: segmentProfileSchema.optional(),
 	method: z.string().trim().min(2).max(200),
 	sampleSize: z.number().int().min(1).max(1_000_000),
 	periodStart: z.string().refine(isSurveyDate),
@@ -60,7 +65,7 @@ const createStudySchema = z.object({
 			}),
 		)
 		.min(1)
-		.max(34),
+		.max(340),
 });
 
 const patchStatusSchema = z.object({
@@ -78,7 +83,7 @@ export function GET(request: Request) {
 		"internal",
 		request,
 		async () => {
-			const identity = releaseIdentity(request);
+			const identity = await verifyRequestOperatorSession(request);
 			if (!identity) {
 				return error("A valid operator access token is required.", 401);
 			}
@@ -115,7 +120,7 @@ export function POST(request: Request) {
 		"internal",
 		request,
 		async () => {
-			const identity = releaseIdentity(request);
+			const identity = await verifyRequestOperatorSession(request);
 			if (!identity || identity.role !== "steward") {
 				return error("A valid steward access token is required.", 401);
 			}
@@ -130,6 +135,18 @@ export function POST(request: Request) {
 			}
 			if (parsed.data.sourceUrl && !safeSourceUrl(parsed.data.sourceUrl)) {
 				return error("Survey sourceUrl must be a valid HTTPS URL.", 400);
+			}
+			const resolvedIndicator = resolveNeedsWantsIndicator(
+				parsed.data.questionCode,
+			);
+			if (
+				resolvedIndicator?.code === "B2B_SUPPLIER_CRITERIA" &&
+				parsed.data.segmentProfile?.customerType === "b2c"
+			) {
+				return error(
+					"B2B_SUPPLIER_CRITERIA requires a B2B customer segment.",
+					400,
+				);
 			}
 			const sampleIssue = surveySampleIssue(
 				parsed.data.aggregates,
@@ -150,7 +167,7 @@ export function PATCH(request: Request) {
 		"internal",
 		request,
 		async () => {
-			const identity = releaseIdentity(request);
+			const identity = await verifyRequestOperatorSession(request);
 			if (!identity) {
 				return error("A valid operator access token is required.", 401);
 			}

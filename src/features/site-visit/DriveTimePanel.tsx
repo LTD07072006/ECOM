@@ -76,6 +76,15 @@ export function DriveTimePanel({
 			)}
 			{result && (
 				<>
+					<p className="muted">
+						{t(
+							result.traffic === "enabled"
+								? "driveTime.trafficEnabled"
+								: result.traffic === "unavailable"
+									? "driveTime.trafficUnavailable"
+									: "driveTime.trafficModel",
+						)}
+					</p>
 					<a
 						className="drive-time-map-link btn btn-quiet btn-sm"
 						href="#site-visit-map"

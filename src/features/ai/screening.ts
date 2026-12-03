@@ -9,7 +9,13 @@ import { fetchTravelTimes, type TravelTarget } from "../isochrone/provider";
 import { loadInfrastructureNear } from "../isochrone/repository";
 import { searchParcels } from "../parcels/repository";
 import type { Parcel } from "../parcels/types";
-import { AI_MODEL, aiConfigured, anthropic, REFUSAL_FALLBACK } from "./client";
+import {
+	aiConfigured,
+	anthropic,
+	REFUSAL_FALLBACK,
+	resolveAiModel,
+} from "./client";
+import { redactPii } from "./investor-chat-intent";
 import {
 	groundRequest,
 	parseScreeningRules,
@@ -32,7 +38,15 @@ Fields:
 Every number you output must come from the user's text (unit conversions above are allowed). If a value is not stated, use null.`;
 
 export type CriterionCheck = {
-	id: "area" | "kind" | "province" | "handover" | "power" | "flood" | "gateway";
+	id:
+		| "area"
+		| "kind"
+		| "province"
+		| "handover"
+		| "power"
+		| "flood"
+		| "gateway"
+		| "verification";
 	label: string;
 	status: "pass" | "fail" | "unknown";
 	detail: string;
@@ -62,11 +76,17 @@ export async function interpretQuery(
 	query: string,
 	useClaude: boolean,
 ): Promise<{ request: ScreeningRequest; parser: string; warnings: string[] }> {
-	const warnings: string[] = [];
+	const { sanitized, redactedKinds } = redactPii(query);
+	const warnings: string[] =
+		redactedKinds.length > 0
+			? [
+					"Đã tự động ẩn thông tin cá nhân (email / SĐT / CCCD) theo Luật 91/2025/QH15 trước khi phân tích.",
+				]
+			: [];
 	if (useClaude && aiConfigured()) {
 		try {
 			const response = await anthropic().beta.messages.parse({
-				model: AI_MODEL,
+				model: resolveAiModel("screening"),
 				max_tokens: 4096,
 				...REFUSAL_FALLBACK,
 				system: SYSTEM,
@@ -74,14 +94,14 @@ export async function interpretQuery(
 					effort: "low",
 					format: betaZodOutputFormat(screeningRequestSchema),
 				},
-				messages: [{ role: "user", content: query }],
+				messages: [{ role: "user", content: sanitized }],
 			});
 			if (response.stop_reason !== "refusal" && response.parsed_output) {
-				const grounded = groundRequest(query, response.parsed_output);
+				const grounded = groundRequest(sanitized, response.parsed_output);
 				return {
 					request: grounded.request,
 					parser: response.model,
-					warnings: grounded.warnings,
+					warnings: [...warnings, ...grounded.warnings],
 				};
 			}
 			warnings.push(
@@ -91,7 +111,7 @@ export async function interpretQuery(
 			warnings.push("Không gọi được dịch vụ AI; dùng bộ phân tích quy tắc.");
 		}
 	}
-	const grounded = groundRequest(query, parseScreeningRules(query));
+	const grounded = groundRequest(sanitized, parseScreeningRules(sanitized));
 	return {
 		request: grounded.request,
 		parser: "rules",
@@ -125,7 +145,11 @@ export async function runScreening(
 	query: string,
 	useClaude: boolean,
 ): Promise<ScreeningResponse> {
-	const { request, parser, warnings } = await interpretQuery(query, useClaude);
+	const { sanitized } = redactPii(query);
+	const { request, parser, warnings } = await interpretQuery(
+		sanitized,
+		useClaude,
+	);
 	const provinceCodes = [
 		...new Set(
 			request.provinces
@@ -150,12 +174,34 @@ export async function runScreening(
 		"Danh mục lô đất KCN (dữ liệu đối tác / thí điểm) — ECOM",
 	]);
 
-	const results: ScreeningResult[] = [];
-	let excluded = 0;
-	const excludedDetails: { name: string; reasons: string[] }[] = [];
-	for (const parcel of parcels.slice(0, 40)) {
+	const infraCache = new Map<
+		string,
+		ReturnType<typeof loadInfrastructureNear>
+	>();
+	const getNearInfra = (lng: number, lat: number) => {
+		const cellKey = `${Math.round(lat * 10)}:${Math.round(lng * 10)}`;
+		const cached = infraCache.get(cellKey);
+		if (cached) return cached;
+		const pending = loadInfrastructureNear([
+			[lng - 4, lat - 4],
+			[lng + 4, lat + 4],
+		]);
+		infraCache.set(cellKey, pending);
+		return pending;
+	};
+
+	const evaluateParcel = async (parcel: Parcel) => {
 		const checks: CriterionCheck[] = [];
 		const catalog = `Lô ${parcel.code}, ${parcel.parkName}, xác nhận ${parcel.confirmedAt}${parcel.isDemo ? " (thí điểm)" : ""}`;
+		if (parcel.isDemo)
+			checks.push({
+				id: "verification",
+				label: "Xác minh mặt bằng",
+				status: "unknown",
+				detail:
+					"Hồ sơ mô phỏng để minh họa. Cần hồ sơ và xác nhận thực tế của đơn vị vận hành.",
+				source: catalog,
+			});
 		if (request.minAreaM2 || request.maxAreaM2)
 			checks.push({
 				id: "area",
@@ -184,8 +230,8 @@ export async function runScreening(
 			checks.push({
 				id: "handover",
 				label: "Bàn giao",
-				status: "pass",
-				detail: parcel.expectedHandover ?? "Sẵn sàng (còn trống)",
+				status: parcel.expectedHandover ? "pass" : "unknown",
+				detail: parcel.expectedHandover ?? "Chưa có ngày bàn giao được công bố",
 				source: catalog,
 			});
 
@@ -209,6 +255,7 @@ export async function runScreening(
 						},
 			);
 
+		const extraSources: string[] = [];
 		if (request.maxFloodClass) {
 			const flood = await screenFloodForParcel(parcel.id).catch(() => null);
 			if (!flood || !flood.covered)
@@ -226,8 +273,9 @@ export async function runScreening(
 				checks.push({
 					id: "flood",
 					label: "Rủi ro ngập",
-					status:
-						flood.coveredShare < 0.95
+					status: flood.source?.isDemo
+						? "unknown"
+						: flood.coveredShare < 0.95
 							? okFlood
 								? "unknown"
 								: "fail"
@@ -240,17 +288,14 @@ export async function runScreening(
 						: null,
 				});
 				if (flood.source)
-					sources.add(`${flood.source.name} — ${flood.source.provider}`);
+					extraSources.push(`${flood.source.name} — ${flood.source.provider}`);
 			}
 		}
 
 		let gatewayMinutes: number | null = null;
 		if (request.gateway) {
 			const g = request.gateway;
-			const near = await loadInfrastructureNear([
-				[parcel.centroid.lng - 4, parcel.centroid.lat - 4],
-				[parcel.centroid.lng + 4, parcel.centroid.lat + 4],
-			]);
+			const near = await getNearInfra(parcel.centroid.lng, parcel.centroid.lat);
 			const wanted = g.name ? normalizeProvinceName(g.name) : null;
 			const crow = (p: { lat: number; lng: number }) =>
 				(p.lat - parcel.centroid.lat) ** 2 +
@@ -322,28 +367,55 @@ export async function runScreening(
 								source: routing,
 							},
 				);
-				sources.add(`Định tuyến: ${routing}`);
+				extraSources.push(`Định tuyến: ${routing}`);
 			}
 		}
 
 		if (checks.some((c) => c.status === "fail")) {
-			excluded++;
-			if (excludedDetails.length < 20)
-				excludedDetails.push({
-					name: `${parcel.parkName} · ${parcel.code}`,
-					reasons: checks
-						.filter((c) => c.status === "fail")
-						.map((c) => `${c.label}: ${c.detail}`),
-				});
-			continue;
+			return {
+				status: "excluded" as const,
+				name: `${parcel.parkName} · ${parcel.code}`,
+				reasons: checks
+					.filter((c) => c.status === "fail")
+					.map((c) => `${c.label}: ${c.detail}`),
+				extraSources,
+			};
 		}
 		const { boundary: _b, ...summary } = parcel;
-		results.push({
-			parcel: { ...summary, powerCapacityMva: mva },
-			checks,
-			unknowns: checks.filter((c) => c.status === "unknown").length,
-			gatewayMinutes,
-		});
+		return {
+			status: "matched" as const,
+			result: {
+				parcel: { ...summary, powerCapacityMva: mva },
+				checks,
+				unknowns: checks.filter((c) => c.status === "unknown").length,
+				gatewayMinutes,
+			},
+			extraSources,
+		};
+	};
+
+	const results: ScreeningResult[] = [];
+	let excluded = 0;
+	const excludedDetails: { name: string; reasons: string[] }[] = [];
+	const slice = parcels.slice(0, 40);
+	for (let offset = 0; offset < slice.length; offset += 6) {
+		const batch = await Promise.all(
+			slice.slice(offset, offset + 6).map(evaluateParcel),
+		);
+		for (const outcome of batch) {
+			for (const src of outcome.extraSources) sources.add(src);
+			if (outcome.status === "excluded") {
+				excluded += 1;
+				if (excludedDetails.length < 20) {
+					excludedDetails.push({
+						name: outcome.name,
+						reasons: outcome.reasons,
+					});
+				}
+			} else {
+				results.push(outcome.result);
+			}
+		}
 	}
 	results.sort(
 		(a, b) =>
@@ -354,7 +426,7 @@ export async function runScreening(
 	if (parcels.length > 40)
 		warnings.push(`Chỉ đánh giá chi tiết 40/${parcels.length} lô đầu tiên.`);
 	return {
-		query,
+		query: sanitized,
 		parser,
 		request,
 		warnings,

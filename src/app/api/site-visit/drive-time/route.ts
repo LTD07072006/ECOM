@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { assessDriveTime } from "../../../../features/site-visit/drive-time-repository";
 import {
-	loadValhallaContours,
+	loadDriveTimeWithTraffic,
 	valhallaConfig,
 	ValhallaError,
 } from "../../../../features/site-visit/valhalla";
@@ -27,14 +27,20 @@ export function POST(request: Request) {
 			const config = valhallaConfig();
 			if (!config) return error("Drive-time service is not configured.", 503);
 			try {
-				const contours = await loadValhallaContours(
+				const { contours, traffic } = await loadDriveTimeWithTraffic(
 					config,
 					origin.data,
 					request.signal,
 				);
 				const result = await assessDriveTime(contours);
 				if (!result) return error("Incomplete road network contours.", 502);
-				return json(result, { headers: { "X-Api-Provider": "valhalla" } });
+				return json(
+					{
+						...result,
+						traffic,
+					},
+					{ headers: { "X-Api-Provider": "valhalla" } },
+				);
 			} catch (cause) {
 				if (!(cause instanceof ValhallaError)) throw cause;
 				return error(

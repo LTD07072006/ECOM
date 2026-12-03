@@ -8,7 +8,13 @@ import {
 	validateCustomerEvidence,
 } from "./model";
 import { type EvidenceDraft, emptyEvidenceDraft } from "./scenario-evidence";
+import {
+	SegmentProfileSummary,
+	StudyIndicatorTags,
+	SurveyDisclosuresBox,
+} from "./SurveyQualityPanel";
 import type { PublishedSurveyStudy } from "./survey-evidence-repository";
+import { getStudyDisclosures } from "./survey-framework";
 import { surveyEvidenceStatus } from "./survey-policy";
 
 const fields = [
@@ -92,41 +98,67 @@ export function ScenarioEvidencePanel({
 				<div className="published-studies">
 					<h3>{t("decision.publishedStudiesTitle")}</h3>
 					<ul>
-						{matchingStudies.map((study) => (
-							<li key={study.studyId}>
-								<strong>{study.title[locale]}</strong>{" "}
-								<span className="status-badge">
-									{t(`decision.evidenceStatus.${surveyEvidenceStatus(study)}`)}
-								</span>
-								<p className="muted">
-									{t("decision.evidenceMetaSummary", {
-										segment: study.segment,
-										sample: formatNumber(study.sampleSize),
-										method: study.method,
-										period: `${study.periodLabel} (${study.periodStart} → ${study.periodEnd})`,
-										source: study.sourceName,
-									})}
-									{study.questions.length > 0 &&
-										` · ${study.questions.map((question) => question.questionCode).join(", ")}`}
-								</p>
-								{study.sourceUrl && (
-									<a href={study.sourceUrl}>{study.sourceName}</a>
-								)}
-								<ul>
-									{study.aggregates
-										.filter((row) => selectedIds.includes(row.geoId))
-										.map((row) => (
-											<li key={row.aggregateId}>
-												{row.optionLabel} ·{" "}
-												{row.valuePercent === null
-													? "—"
-													: `${formatNumber(row.valuePercent)}%`}{" "}
-												· n={formatNumber(row.sampleSize)}
-											</li>
-										))}
-								</ul>
-							</li>
-						))}
+						{matchingStudies.map((study) => {
+							const disclosures = getStudyDisclosures(
+								study.questions.map((question) => question.questionCode),
+								study.segmentProfile,
+							);
+							return (
+								<li key={study.studyId}>
+									<strong>{study.title[locale]}</strong>{" "}
+									<span className="status-badge">
+										{t(
+											`decision.evidenceStatus.${surveyEvidenceStatus(study)}`,
+										)}
+									</span>{" "}
+									{study.segmentProfile && (
+										<span className="status-badge">
+											{study.segmentProfile.customerType.toUpperCase()}
+										</span>
+									)}
+									<StudyIndicatorTags
+										questionCodes={study.questions.map(
+											(question) => question.questionCode,
+										)}
+									/>
+									<p className="muted">
+										{t("decision.evidenceMetaSummary", {
+											segment: study.segment,
+											sample: formatNumber(study.sampleSize),
+											method: study.method,
+											period: `${study.periodLabel} (${study.periodStart} → ${study.periodEnd})`,
+											source: study.sourceName,
+										})}
+										{study.questions.length > 0 &&
+											` · ${study.questions.map((question) => question.questionCode).join(", ")}`}
+									</p>
+									{study.segmentProfile ? (
+										<SegmentProfileSummary profile={study.segmentProfile} />
+									) : (
+										<p className="muted">
+											{t("surveys.segmentFramework.notStructured")}
+										</p>
+									)}
+									<SurveyDisclosuresBox disclosures={disclosures} />
+									{study.sourceUrl && (
+										<a href={study.sourceUrl}>{study.sourceName}</a>
+									)}
+									<ul>
+										{study.aggregates
+											.filter((row) => selectedIds.includes(row.geoId))
+											.map((row) => (
+												<li key={row.aggregateId}>
+													{row.optionLabel} ·{" "}
+													{row.valuePercent === null
+														? "—"
+														: `${formatNumber(row.valuePercent)}%`}{" "}
+													· n={formatNumber(row.sampleSize)}
+												</li>
+											))}
+									</ul>
+								</li>
+							);
+						})}
 					</ul>
 				</div>
 			)}

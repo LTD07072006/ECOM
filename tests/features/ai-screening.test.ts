@@ -1,9 +1,11 @@
 import { expect, test } from "bun:test";
+import { AI_MODEL, resolveAiModel } from "../../src/features/ai/client";
 import {
 	EMPTY_REQUEST,
 	groundRequest,
 	parseScreeningRules,
 	quarterDeadline,
+	quarterEndDeadline,
 } from "../../src/features/ai/screening-request";
 
 const Q =
@@ -68,4 +70,62 @@ test("grounding drops numbers and provinces that are not in the user's words", (
 			handoverBefore: "2027-09-30",
 		}).request,
 	).toMatchObject({ minAreaM2: 80_000, handoverBefore: "2027-09-30" });
+});
+
+test("resolveAiModel supports global, task-specific, default, and rejects invalid slugs", () => {
+	expect(resolveAiModel("screening", {})).toBe(AI_MODEL);
+	expect(
+		resolveAiModel("screening", { ECOM_AI_MODEL: "claude-sonnet-4-6" }),
+	).toBe("claude-sonnet-4-6");
+	expect(
+		resolveAiModel("extraction", {
+			ECOM_AI_MODEL: "claude-sonnet-4-6",
+			ECOM_AI_EXTRACTION_MODEL: "claude-opus-4-6",
+		}),
+	).toBe("claude-opus-4-6");
+	expect(
+		resolveAiModel("rfi", { ECOM_AI_RFI_MODEL: "bad slug with spaces!" }),
+	).toBe(AI_MODEL);
+});
+
+test("rule parser handles Vietnamese thousands, area ranges, max-only, hours, in-quarter deadlines, HCMC aliases, and avoids 'thue' -> 'hue'", () => {
+	const rangeReq = parseScreeningRules(
+		"Cần thuê 5 - 10 ha đất công nghiệp tại Đà Nẵng, < 1.5 giờ tới cảng, bàn giao trong Q1/2027",
+	);
+	expect(rangeReq.minAreaM2).toBe(50_000);
+	expect(rangeReq.maxAreaM2).toBe(100_000);
+	expect(rangeReq.provinces).toEqual(["da nang"]);
+	expect(rangeReq.gateway?.maxMinutes).toBe(90);
+	expect(rangeReq.handoverBefore).toBe(quarterEndDeadline(1, 2027));
+
+	const maxOnlyReq = parseScreeningRules(
+		"Tìm kho tối đa 5 ha tại TPHCM gần ICD",
+	);
+	expect(maxOnlyReq.minAreaM2).toBeNull();
+	expect(maxOnlyReq.maxAreaM2).toBe(50_000);
+	expect(maxOnlyReq.provinces).toEqual(["ho chi minh"]);
+
+	const thousandsReq = parseScreeningRules(
+		"Kho 10.000 m2 tại Bình Dương, bàn giao trong Q4/2027",
+	);
+	expect(thousandsReq.minAreaM2).toBe(10_000);
+	expect(thousandsReq.handoverBefore).toBe("2027-12-31");
+
+	const grounded = groundRequest(
+		"Kho 10.000 m2 tại TPHCM, < 1.5 giờ, trong Q4/2027",
+		{
+			...EMPTY_REQUEST,
+			minAreaM2: 10_000,
+			maxAreaM2: 5_000, // inverted range must drop maxAreaM2
+			provinces: ["TP.HCM", "Hồ Chí Minh"], // same new code -> deduplicated
+			gateway: { kind: "icd", name: null, maxMinutes: 90 },
+			handoverBefore: "2027-02-31", // invalid calendar date must drop
+		},
+	);
+	expect(grounded.request.minAreaM2).toBe(10_000);
+	expect(grounded.request.maxAreaM2).toBeNull();
+	expect(grounded.request.provinces).toEqual(["Hồ Chí Minh"]);
+	expect(grounded.request.gateway?.maxMinutes).toBe(90);
+	expect(grounded.request.handoverBefore).toBeNull();
+	expect(grounded.warnings.length).toBeGreaterThanOrEqual(2);
 });

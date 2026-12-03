@@ -12,6 +12,8 @@ import { error, json, readBoundedJson } from "../../../../../lib/http";
 
 export const dynamic = "force-dynamic";
 
+const internalKindSchema = z.enum(["park_specs", "legal_requirement"]);
+
 export function GET(request: Request) {
 	return observeApi(
 		"internal",
@@ -21,7 +23,12 @@ export function GET(request: Request) {
 				return error("Operator sign-in required.", 401);
 			const q = boundedQuery(request, "kind");
 			if (!q) return error("Invalid query.", 400);
-			const kind = q.get("kind") ?? undefined;
+			const kindRaw = q.get("kind") ?? undefined;
+			const parsedKind = kindRaw ? internalKindSchema.safeParse(kindRaw) : null;
+			if (parsedKind && !parsedKind.success) {
+				return error("Invalid draft kind.", 400);
+			}
+			const kind = parsedKind?.success ? parsedKind.data : undefined;
 			return json({
 				data: await listDrafts(kind),
 				meta: { aiAvailable: aiAvailable() },

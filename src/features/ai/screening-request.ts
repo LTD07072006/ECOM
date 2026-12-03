@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
 	newProvinceCode,
 	normalizeProvinceName,
+	oldProvinceKeys,
 } from "../admin/province-crosswalk-2025";
 
 /** What the user asked for, in machine form. Produced by Claude or by the rule parser. */
@@ -37,13 +38,66 @@ export const EMPTY_REQUEST: ScreeningRequest = {
 };
 
 const fold = (s: string) =>
-	s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[đĐ]/g, "d").toLowerCase();
+	s
+		.normalize("NFD")
+		.replace(/[\u0300-\u036f]/g, "")
+		.replace(/[đĐ]/g, "d")
+		.toLowerCase();
 
-/** Numbers literally present in the query ("8", "45", "20", "2027", "1,5" → 1.5). */
-export function queryNumbers(query: string): number[] {
-	return [...query.matchAll(/\d+(?:[.,]\d+)?/g)].map((m) =>
-		Number(m[0].replace(",", ".")),
+function isRealIsoDate(value: string): boolean {
+	if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+	const [year, month, day] = value.split("-").map(Number);
+	const dt = new Date(Date.UTC(year, month - 1, day));
+	return (
+		dt.getUTCFullYear() === year &&
+		dt.getUTCMonth() === month - 1 &&
+		dt.getUTCDate() === day
 	);
+}
+
+function parseAreaToken(raw: string): number {
+	if (/^\d{1,3}(?:\.\d{3})+$/.test(raw) || /^\d{1,3}(?:,\d{3})+$/.test(raw)) {
+		return Number(raw.replace(/[.,]/g, ""));
+	}
+	return Number(raw.replace(",", "."));
+}
+
+/**
+ * Numbers literally present in the query ("8", "45", "20", "2027", "1,5" → 1.5,
+ * "10.000" → 10000). Keeps both interpretations when `.ddd` / `,ddd` is ambiguous.
+ */
+export function queryNumbers(query: string): number[] {
+	const results = new Set<number>();
+	for (const match of query.matchAll(/\d+(?:[.,]\d+)*/g)) {
+		const raw = match[0];
+		if (!/[.,]/.test(raw)) {
+			results.add(Number(raw));
+			continue;
+		}
+		if (
+			/^\d{1,3}(?:\.\d{3}){2,}$/.test(raw) ||
+			/^\d{1,3}(?:,\d{3}){2,}$/.test(raw)
+		) {
+			results.add(Number(raw.replace(/[.,]/g, "")));
+			continue;
+		}
+		if (/^\d{1,3}[.,]\d{3}$/.test(raw)) {
+			results.add(Number(raw.replace(/[.,]/g, "")));
+			results.add(Number(raw.replace(",", ".")));
+			continue;
+		}
+		if (raw.includes(".") && raw.includes(",")) {
+			const lastDot = raw.lastIndexOf(".");
+			const lastComma = raw.lastIndexOf(",");
+			const decSep = lastComma > lastDot ? "," : ".";
+			const thouSep = decSep === "," ? "." : ",";
+			const normalized = raw.replaceAll(thouSep, "").replace(decSep, ".");
+			results.add(Number(normalized));
+			continue;
+		}
+		results.add(Number(raw.replace(",", ".")));
+	}
+	return [...results].filter((n) => Number.isFinite(n));
 }
 
 /** Last day before a quarter or year mentioned as "trước Q4/2027", "before 2027". */
@@ -55,9 +109,16 @@ export function quarterDeadline(quarter: number | null, year: number): string {
 	return end.toISOString().slice(0, 10);
 }
 
+/** Last day of a quarter mentioned as "trong Q4/2027", "in Q1 2027". */
+export function quarterEndDeadline(quarter: number, year: number): string {
+	const month = quarter * 3;
+	const end = new Date(Date.UTC(year, month, 0));
+	return end.toISOString().slice(0, 10);
+}
+
 /**
  * Grounding check: drop any number Claude produced that cannot be derived from
- * the user's own words (ha→m², quarter→date). Returns warnings for each drop.
+ * the user's own words (ha→m², hours→min, quarter→date). Returns warnings for each drop.
  */
 export function groundRequest(
 	query: string,
@@ -80,6 +141,16 @@ export function groundRequest(
 			out[field] = null;
 		}
 	}
+	if (
+		out.minAreaM2 !== null &&
+		out.maxAreaM2 !== null &&
+		out.minAreaM2 > out.maxAreaM2
+	) {
+		warnings.push(
+			`Bỏ diện tích tối đa (${out.maxAreaM2} m²) vì nhỏ hơn diện tích tối thiểu (${out.minAreaM2} m²).`,
+		);
+		out.maxAreaM2 = null;
+	}
 	if (out.gateway && !ok(out.gateway.maxMinutes)) {
 		warnings.push(
 			`Bỏ thời gian tối đa ${out.gateway.maxMinutes} phút vì không có trong yêu cầu gốc.`,
@@ -89,72 +160,43 @@ export function groundRequest(
 	if (out.handoverBefore) {
 		const year = Number(out.handoverBefore.slice(0, 4));
 		if (
-			!/^\d{4}-\d{2}-\d{2}$/.test(out.handoverBefore) ||
+			!isRealIsoDate(out.handoverBefore) ||
 			!nums.some((n) => n === year || n === year + 1)
 		) {
 			warnings.push(
-				`Bỏ hạn bàn giao ${out.handoverBefore} vì năm không có trong yêu cầu gốc.`,
+				`Bỏ hạn bàn giao ${out.handoverBefore} vì ngày không hợp lệ hoặc năm không có trong yêu cầu gốc.`,
 			);
 			out.handoverBefore = null;
 		}
 	}
-	const known = out.provinces.filter((p) => newProvinceCode(p));
-	for (const p of out.provinces)
-		if (!newProvinceCode(p)) warnings.push(`Không nhận diện được tỉnh "${p}".`);
+	const known: string[] = [];
+	const seenCodes = new Set<string>();
+	for (const p of out.provinces) {
+		const normP = normalizeProvinceName(p);
+		const code =
+			newProvinceCode(p) ??
+			(/^(hcm|tphcm|hcmc|sai gon)$/.test(normP) ? "79" : null);
+		if (!code) {
+			warnings.push(`Không nhận diện được tỉnh "${p}".`);
+			continue;
+		}
+		if (!seenCodes.has(code)) {
+			seenCodes.add(code);
+			known.push(code === "79" && !newProvinceCode(p) ? "Hồ Chí Minh" : p);
+		}
+	}
 	out.provinces = known;
 	return { request: out, warnings };
 }
 
-const PROVINCE_KEYS = [
-	"ha noi",
-	"hai phong",
-	"bac ninh",
-	"bac giang",
-	"hai duong",
-	"hung yen",
-	"thai binh",
-	"nam dinh",
-	"ninh binh",
-	"ha nam",
-	"vinh phuc",
-	"phu tho",
-	"thai nguyen",
-	"quang ninh",
-	"thanh hoa",
-	"nghe an",
-	"ha tinh",
-	"quang tri",
-	"hue",
-	"da nang",
-	"quang nam",
-	"quang ngai",
-	"binh dinh",
-	"khanh hoa",
-	"lam dong",
-	"dak lak",
-	"dong nai",
-	"binh duong",
-	"ho chi minh",
-	"ba ria vung tau",
-	"long an",
-	"tay ninh",
-	"can tho",
-	"vinh long",
-	"dong thap",
-	"an giang",
-	"ca mau",
-	"binh phuoc",
-	"tien giang",
-	"ben tre",
-	"soc trang",
-	"kien giang",
-	"bac lieu",
-	"lao cai",
-	"yen bai",
-	"son la",
-	"lang son",
-	"cao bang",
-];
+const ALL_PROVINCE_KEYS = [...new Set([...oldProvinceKeys(), "hue"])].sort(
+	(a, b) => b.length - a.length,
+);
+
+const PROVINCE_PATTERNS = ALL_PROVINCE_KEYS.map((key) => ({
+	key,
+	pattern: new RegExp(`(?:^|\\b)${key}(?:$|\\b)`),
+}));
 
 /** Deterministic parser used without an API key (and as a cross-check). */
 export function parseScreeningRules(query: string): ScreeningRequest {
@@ -165,17 +207,60 @@ export function parseScreeningRules(query: string): ScreeningRequest {
 		provinces: [],
 		unsupported: [],
 	};
-	const num = (s: string) => Number(s.replace(",", "."));
-	const ha = q.match(/(\d+(?:[.,]\d+)?)\s*(ha|hecta)\b/);
-	const m2 = q.match(/(\d+(?:[.,]\d+)?)\s*(m2|m²)/);
-	if (ha) req.minAreaM2 = num(ha[1]) * 10_000;
-	else if (m2) req.minAreaM2 = num(m2[1]);
+
+	const areaRange = q.match(
+		/(?:tu|from)?\s*(\d+(?:[.,]\d+)*)\s*(?:den|toi|to)\s*(\d+(?:[.,]\d+)*)\s*(ha\b|hecta\b|m2\b|m²(?=\s|[.,;:!?)\]]|$))/,
+	);
+	const hyphenAreaRange = query
+		.normalize("NFD")
+		.replace(/[\u0300-\u036f]/g, "")
+		.replace(/[đĐ]/g, "d")
+		.toLowerCase()
+		.match(
+			/(\d+(?:[.,]\d+)*)\s*[-–]\s*(\d+(?:[.,]\d+)*)\s*(ha\b|hecta\b|m2\b|m²(?=\s|[.,;:!?)\]]|$))/,
+		);
+	const matchedRange = areaRange ?? hyphenAreaRange;
+	if (matchedRange) {
+		const factor =
+			matchedRange[3].startsWith("ha") || matchedRange[3] === "hecta"
+				? 10_000
+				: 1;
+		const minVal = parseAreaToken(matchedRange[1]) * factor;
+		const maxVal = parseAreaToken(matchedRange[2]) * factor;
+		if (
+			Number.isFinite(minVal) &&
+			Number.isFinite(maxVal) &&
+			minVal <= maxVal
+		) {
+			req.minAreaM2 = minVal;
+			req.maxAreaM2 = maxVal;
+		}
+	} else {
+		const maxOnly = q.match(
+			/(?:toi da|duoi|khong qua|<=|up to|under|max(?:imum)?)\s*(\d+(?:[.,]\d+)*)\s*(ha\b|hecta\b|m2\b|m²(?=\s|[.,;:!?)\]]|$))/,
+		);
+		if (maxOnly) {
+			const factor =
+				maxOnly[2].startsWith("ha") || maxOnly[2] === "hecta" ? 10_000 : 1;
+			req.maxAreaM2 = parseAreaToken(maxOnly[1]) * factor;
+		} else {
+			const ha = q.match(/(\d+(?:[.,]\d+)*)\s*(ha|hecta)\b/);
+			const m2 = q.match(/(\d+(?:[.,]\d+)*)\s*(?:m2\b|m²(?=\s|[.,;:!?)\]]|$))/);
+			if (ha) req.minAreaM2 = parseAreaToken(ha[1]) * 10_000;
+			else if (m2) req.minAreaM2 = parseAreaToken(m2[1]);
+		}
+	}
+
 	if (/\b(kho|warehouse)\b/.test(q)) req.kinds.push("warehouse");
 	if (/(nha xuong|factory|xuong)/.test(q)) req.kinds.push("factory");
 	if (/\b(dat cong nghiep|dat trong|land|lo dat)\b/.test(q))
 		req.kinds.push("land");
+
+	const hours = q.match(
+		/(?:<|<=|duoi|toi da|trong|within|under)?\s*(\d+(?:[.,]\d+)?)\s*(gio|tieng|hours?|hrs?)\b/,
+	);
 	const minutes = q.match(
-		/(?:<|duoi|toi da|trong|under|within)?\s*(\d+)\s*(phut|minutes?|min)\b/,
+		/(?:<|<=|duoi|toi da|trong|under|within)?\s*(\d+)\s*(phut|minutes?|min)\b/,
 	);
 	const kind = /\bicd\b/.test(q)
 		? "icd"
@@ -186,33 +271,62 @@ export function parseScreeningRules(query: string): ScreeningRequest {
 				: null;
 	if (kind) {
 		const near = q.match(
-			/(?:cang|port|san bay|airport|icd)\s+([a-z ]{3,25}?)(?=\s*(?:<|duoi|trong|,|\.|$|\d))/,
+			/(?:cang|port|san bay|airport|icd)\s+([a-z ]{3,25}?)(?=\s*(?:<|<=|duoi|toi da|trong|,|\.|$|\d))/,
 		);
 		req.gateway = {
 			kind,
 			name: near ? near[1].trim() : null,
-			maxMinutes: minutes ? Number(minutes[1]) : null,
+			maxMinutes: hours
+				? Math.round(Number(hours[1].replace(",", ".")) * 60)
+				: minutes
+					? Number(minutes[1])
+					: null,
 		};
 	}
+
 	if (/khong ngap sau|it ngap|low flood|not deeply flooded/.test(q))
 		req.maxFloodClass = "low";
 	else if (/khong ngap|no flood|flood free/.test(q)) req.maxFloodClass = "none";
 	const mva = q.match(/(\d+(?:[.,]\d+)?)\s*mva/);
-	if (mva) req.minPowerMva = num(mva[1]);
-	const quarter = q.match(/(?:truoc|before)\s*q([1-4])\s*[/ -]?\s*(\d{4})/);
+	if (mva) req.minPowerMva = Number(mva[1].replace(",", "."));
+
+	const beforeQuarter = q.match(
+		/(?:truoc|before)\s*q([1-4])\s*[/ -]?\s*(\d{4})/,
+	);
+	const duringQuarter = q.match(/(?:trong|in)\s*q([1-4])\s*[/ -]?\s*(\d{4})/);
 	const yearOnly = q.match(/(?:truoc|before)\s*(?:nam\s*)?(\d{4})/);
-	if (quarter)
+	if (beforeQuarter)
 		req.handoverBefore = quarterDeadline(
-			Number(quarter[1]),
-			Number(quarter[2]),
+			Number(beforeQuarter[1]),
+			Number(beforeQuarter[2]),
+		);
+	else if (duringQuarter)
+		req.handoverBefore = quarterEndDeadline(
+			Number(duringQuarter[1]),
+			Number(duringQuarter[2]),
 		);
 	else if (yearOnly)
 		req.handoverBefore = quarterDeadline(null, Number(yearOnly[1]));
+
 	const gatewayName = req.gateway?.name
 		? normalizeProvinceName(req.gateway.name)
 		: "";
-	for (const key of PROVINCE_KEYS)
-		if (q.includes(key) && key !== gatewayName) req.provinces.push(key);
+	const seenCodes = new Set<string>();
+	const addProvince = (key: string) => {
+		if (key === gatewayName) return;
+		const code = newProvinceCode(key);
+		if (!code || seenCodes.has(code)) return;
+		seenCodes.add(code);
+		req.provinces.push(key);
+	};
+
+	if (/\b(tphcm|tp\.?\s*hcm|hcmc|sai gon)\b/.test(q)) {
+		addProvince("ho chi minh");
+	}
+	for (const { key, pattern } of PROVINCE_PATTERNS) {
+		if (pattern.test(q)) addProvince(key);
+	}
+
 	if (/(nuoc thai|wastewater)/.test(q))
 		req.unsupported.push(
 			"Công suất xử lý nước thải (chưa có ngưỡng lọc tự động)",

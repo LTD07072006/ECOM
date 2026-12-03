@@ -1,8 +1,13 @@
 import { describe, expect, test } from "bun:test";
+import { randomUUID } from "node:crypto";
+import demo from "../../data/pilot/industrial-parcels.demo.json";
+import { databasePool } from "../../src/db/pool";
 import {
 	getParcel,
 	listParcelEventsSince,
 	searchParcels,
+	type PilotParkInput,
+	upsertPilotParks,
 } from "../../src/features/parcels/repository";
 
 const run = process.env.RUN_DB_TESTS === "1";
@@ -47,5 +52,38 @@ describe.skipIf(!run)("seeded industrial parcel repository", () => {
 	test("lists seeded parcel events from the beginning", async () => {
 		const events = await listParcelEventsSince(null);
 		expect(events.length).toBeGreaterThan(0);
+	});
+
+	test("demo reseeds preserve a verified park and parcel with a matching code", async () => {
+		const sql = databasePool();
+		const code = `SEED-GUARD-${randomUUID()}`;
+		const park = {
+			...demo.parks[0],
+			code,
+			parcels: demo.parks[0].parcels.slice(0, 1),
+		} as PilotParkInput;
+		try {
+			await upsertPilotParks({ parks: [park] });
+			await sql`
+				update market_entry.industrial_parks set is_demo = false, name = 'QA registered park',
+					provenance = '{"approvalRef":"QA"}'::jsonb where code = ${code}`;
+			await sql`
+				update market_entry.industrial_parcels p set is_demo = false, lease_status = 'leased'
+				from market_entry.industrial_parks k where k.code = ${code} and k.park_id = p.park_id`;
+			expect(await upsertPilotParks({ parks: [park] })).toEqual({
+				parks: 0,
+				parcels: 0,
+			});
+			const [stored] = await sql`
+				select k.name, p.lease_status, p.is_demo from market_entry.industrial_parks k
+				join market_entry.industrial_parcels p using (park_id) where k.code = ${code}`;
+			expect(stored).toEqual({
+				name: "QA registered park",
+				lease_status: "leased",
+				is_demo: false,
+			});
+		} finally {
+			await sql`delete from market_entry.industrial_parks where code = ${code}`;
+		}
 	});
 });

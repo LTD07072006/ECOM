@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useI18n } from "../../lib/i18n/provider";
+import type { InquiryDraftReplyResult } from "../ai/inquiry-reply-draft";
 import { InquiryDetailDrawer } from "./dashboard/InquiryDetailDrawer";
 import { InquiryFilters } from "./dashboard/InquiryFilters";
 import { InquiryList } from "./dashboard/InquiryList";
@@ -72,6 +73,14 @@ export function InquiryDashboard() {
 	const [busy, setBusy] = useState(false);
 	const [notice, setNotice] = useState("");
 	const [metrics, setMetrics] = useState<InquiryMetrics | null>(null);
+	const [replyDraft, setReplyDraft] = useState<InquiryDraftReplyResult | null>(
+		null,
+	);
+	const [replyDraftLocale, setReplyDraftLocale] = useState<"vi" | "en">("vi");
+	const [replyDraftBusy, setReplyDraftBusy] = useState(false);
+	const [replyDraftError, setReplyDraftError] = useState("");
+	const replyAbortRef = useRef<AbortController | null>(null);
+	const activeRefCodeRef = useRef<string | null>(null);
 
 	useEffect(() => {
 		const controller = new AbortController();
@@ -201,12 +210,68 @@ export function InquiryDashboard() {
 	}
 
 	function showDetail(detail: InquiryDetail | null) {
+		replyAbortRef.current?.abort();
+		replyAbortRef.current = null;
+		activeRefCodeRef.current = detail?.inquiry.reference_code ?? null;
 		setSelected(detail);
 		setNextStatus(detail?.inquiry.status ?? "");
 		setCloseReason("");
 		setNote("");
 		setErasureReason("erasure_request");
 		setErasureTicket("");
+		setReplyDraft(null);
+		setReplyDraftBusy(false);
+		setReplyDraftError("");
+	}
+
+	async function generateReplyDraft() {
+		if (!selected || replyDraftBusy) return;
+		const targetRef = selected.inquiry.reference_code;
+		replyAbortRef.current?.abort();
+		const controller = new AbortController();
+		replyAbortRef.current = controller;
+		setReplyDraftBusy(true);
+		setReplyDraftError("");
+		try {
+			const response = await fetch(
+				`/api/internal/inquiries/${encodeURIComponent(targetRef)}/draft-reply`,
+				{
+					method: "POST",
+					cache: "no-store",
+					credentials: "same-origin",
+					headers: authHeaders(true),
+					body: JSON.stringify({ locale: replyDraftLocale }),
+					signal: controller.signal,
+				},
+			);
+			const body = (await response.json().catch(() => null)) as {
+				data?: InquiryDraftReplyResult;
+				error?: string;
+			} | null;
+			if (controller.signal.aborted || activeRefCodeRef.current !== targetRef) {
+				return;
+			}
+			if (!response.ok || !body?.data) {
+				setReplyDraftError(body?.error ?? "Không tạo được bản nháp phản hồi.");
+				return;
+			}
+			setReplyDraft(body.data);
+		} catch (cause) {
+			if (
+				(cause instanceof DOMException && cause.name === "AbortError") ||
+				controller.signal.aborted
+			) {
+				return;
+			}
+			if (activeRefCodeRef.current === targetRef) {
+				setReplyDraftError("Mất kết nối khi tạo bản nháp phản hồi.");
+			}
+		} finally {
+			if (replyAbortRef.current === controller) {
+				replyAbortRef.current = null;
+				setReplyDraftBusy(false);
+			}
+		}
 	}
 
 	function resetDashboardState() {
@@ -765,6 +830,20 @@ export function InquiryDashboard() {
 								onErasureTicketChange={setErasureTicket}
 								onSave={update}
 								onErase={eraseInquiry}
+								replyDraft={replyDraft}
+								replyDraftLocale={replyDraftLocale}
+								replyDraftBusy={replyDraftBusy}
+								replyDraftError={replyDraftError}
+								onReplyDraftLocaleChange={setReplyDraftLocale}
+								onGenerateReplyDraft={() => void generateReplyDraft()}
+								onInsertReplyDraftToNote={(draftNote) =>
+									setNote((prev) =>
+										(prev.trim()
+											? `${prev.trim()}\n\n${draftNote}`
+											: draftNote
+										).slice(0, 5000),
+									)
+								}
 							/>
 						)}
 					</div>

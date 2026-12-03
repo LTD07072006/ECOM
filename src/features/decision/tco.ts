@@ -111,6 +111,15 @@ export function estimateTco(input: TcoInput) {
 		!Number.isInteger(n) ||
 		n < 10 ||
 		n > 15 ||
+		!Number.isInteger(input.startYear) ||
+		!Number.isInteger(input.depreciationYears) ||
+		input.depreciationYears < 1 ||
+		![
+			input.rentEscalation,
+			input.wageGrowth,
+			input.tariffGrowth,
+			input.revenueGrowth,
+		].every((v) => Number.isFinite(v) && v > -1) ||
 		!(input.discountRate > -1 && input.discountRate < 1) ||
 		![
 			input.upfront,
@@ -125,7 +134,6 @@ export function estimateTco(input: TcoInput) {
 			input.freightKmOneWay,
 			input.freightCostPerKm,
 		].every(ok) ||
-		!(input.depreciationYears >= 1) ||
 		!(input.variableCostShare >= 0 && input.variableCostShare < 1) ||
 		!input.citRates.every((r) => r >= 0 && r <= STANDARD_CIT) ||
 		!Number.isInteger(input.landExemptYears) ||

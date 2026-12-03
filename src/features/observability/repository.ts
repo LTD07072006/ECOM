@@ -1,7 +1,6 @@
-import type { ApiTelemetryEvent } from "../../lib/observability";
-import {
-	summarizeTelemetry,
-	type TelemetrySummary,
+import type {
+	ApiTelemetryEvent,
+	TelemetrySummary,
 } from "../../lib/observability";
 import { databasePool } from "../../db/pool";
 
@@ -98,6 +97,12 @@ export async function pruneObservabilityBuckets(days = 30): Promise<void> {
 	`;
 }
 
+function percentile(values: number[], fraction: number): number {
+	if (values.length === 0) return 0;
+	const sorted = [...values].sort((left, right) => left - right);
+	return sorted[Math.max(0, Math.ceil(sorted.length * fraction) - 1)] ?? 0;
+}
+
 export async function queryPersistedObservability({
 	hours,
 	route,
@@ -113,30 +118,56 @@ export async function queryPersistedObservability({
 			errors: number;
 			quota: number;
 			fallbacks: number;
-			latencies: number[];
+			latencies: unknown;
 		}[]
 	>`
-		select route, sum(requests)::int as requests, sum(errors)::int as errors,
-			sum(quota)::int as quota, sum(fallbacks)::int as fallbacks,
-			coalesce(jsonb_agg(latency.value), '[]'::jsonb) as latencies
-		from market_entry.api_observability_buckets,
-			jsonb_array_elements(latencies) as latency(value)
-		where bucket_start >= now() - (${hours} * interval '1 hour')
-			${route ? sql`and route = ${route}` : sql``}
-		group by route
+		select b.route, sum(b.requests)::int as requests, sum(b.errors)::int as errors,
+			sum(b.quota)::int as quota, sum(b.fallbacks)::int as fallbacks,
+			coalesce(
+				(
+					select jsonb_agg(val)
+					from market_entry.api_observability_buckets as b2,
+						jsonb_array_elements(b2.latencies) as val
+					where b2.route = b.route
+						and b2.bucket_start >= now() - (${hours} * interval '1 hour')
+				),
+				'[]'::jsonb
+			) as latencies
+		from market_entry.api_observability_buckets as b
+		where b.bucket_start >= now() - (${hours} * interval '1 hour')
+			${route ? sql`and b.route = ${route}` : sql``}
+		group by b.route
 	`;
-	const events: ApiTelemetryEvent[] = rows.flatMap((row) =>
-		(row.latencies ?? []).map(
-			(durationMs) =>
-				({
-					route: row.route,
-					status: row.errors ? 500 : 200,
-					durationMs,
-					outcome: row.errors ? "error" : "success",
-					fallback: row.fallbacks > 0,
-					cache: "bypass",
-				}) satisfies ApiTelemetryEvent,
-		),
-	);
-	return summarizeTelemetry(events);
+	const allLatencies: number[] = [];
+	let totalRequests = 0;
+	let totalErrors = 0;
+	let totalQuota = 0;
+	let totalFallbacks = 0;
+	const routes = rows.map((row) => {
+		const rawLatencies = Array.isArray(row.latencies) ? row.latencies : [];
+		const routeLatencies = rawLatencies
+			.map((value) => Number(value))
+			.filter((value) => Number.isFinite(value));
+		allLatencies.push(...routeLatencies);
+		const requests = Number(row.requests ?? 0);
+		totalRequests += requests;
+		totalErrors += Number(row.errors ?? 0);
+		totalQuota += Number(row.quota ?? 0);
+		totalFallbacks += Number(row.fallbacks ?? 0);
+		return {
+			route: row.route,
+			requests,
+			p50: percentile(routeLatencies, 0.5),
+			p95: percentile(routeLatencies, 0.95),
+		};
+	});
+	return {
+		requests: totalRequests,
+		errors: totalErrors,
+		quota: totalQuota,
+		fallbacks: totalFallbacks,
+		p50: percentile(allLatencies, 0.5),
+		p95: percentile(allLatencies, 0.95),
+		routes,
+	};
 }

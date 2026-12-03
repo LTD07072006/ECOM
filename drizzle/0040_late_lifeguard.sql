@@ -1,0 +1,3 @@
+ALTER TABLE "market_entry"."decision_scenario_snapshots" DROP CONSTRAINT IF EXISTS "decision_scenario_snapshots_sector_check";
+--> statement-breakpoint
+ALTER TABLE "market_entry"."decision_scenario_snapshots" ADD CONSTRAINT "decision_scenario_snapshots_sector_check" CHECK ("market_entry"."decision_scenario_snapshots"."sector" in ('retail', 'manufacturing', 'logistics', 'enterprise', 'data_center', 'semiconductor', 'agritech_coldchain'));

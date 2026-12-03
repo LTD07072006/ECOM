@@ -1,0 +1,28 @@
+{
+  "geographyCode": "VN_ADMIN_2025_07",
+  "dataset": {
+    "file": "province-boundaries-clean.json.gz",
+    "sha256": "REPLACE_WITH_64_HEX_SHA256_OF_PAYLOAD_FILE",
+    "datasetCode": "VN_PROVINCE_BOUNDARIES",
+    "version": "COD-AB-v02-CLEAN-YYYYMMDD",
+    "owner": "REPLACE_WITH_DATA_STEWARD_NAME",
+    "dataAsOf": "2025-07-01",
+    "reviewedOn": "YYYY-MM-DD",
+    "reviewIntervalDays": 90,
+    "source": {
+      "id": "58e3cc6e-0ec8-48f8-8707-5a9c256c1aea",
+      "type": "official",
+      "publisher": "Cục Thống kê / OCHA HDX (bản rà soát topology nội bộ)",
+      "title": "Viet Nam Subnational Administrative Boundaries — Non-overlapping release",
+      "url": "https://data.humdata.org/dataset/3cb544a9-9d04-4f54-94e2-93230efd8ceb",
+      "license": "CC BY 3.0 IGO",
+      "citation": "REPLACE_WITH_ACTUAL_CITATION_AND_TOPOLOGY_RECONCILIATION_NOTE"
+    }
+  },
+  "provenance": {
+    "reviewedBy": "REPLACE_WITH_INDEPENDENT_GIS_REVIEWER_NAME",
+    "reviewedOn": "YYYY-MM-DD",
+    "approvalRef": "REPLACE_WITH_BOUNDARY_APPROVAL_REF",
+    "signoffRegisterRef": "docs/uat/phase3-pilot/boundary-overlap-signoff.csv"
+  }
+}

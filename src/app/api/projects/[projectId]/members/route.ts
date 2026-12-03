@@ -46,7 +46,14 @@ export async function GET(
 			const access = await requireProjectAccess(request, id, "view");
 			if (!access.ok) return error(access.message, access.status);
 			const members = await withMemberEmails(await listMembers(id));
-			return json({ data: members, meta: { count: members.length } });
+			const visibleMembers =
+				access.role === "viewer"
+					? members.map(({ email: _email, ...member }) => member)
+					: members;
+			return json({
+				data: visibleMembers,
+				meta: { count: visibleMembers.length },
+			});
 		},
 		true,
 	);

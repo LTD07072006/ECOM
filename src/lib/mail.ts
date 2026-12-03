@@ -37,7 +37,11 @@ export function mailRecipientConfigured(): boolean {
 
 export async function sendMail(
 	message: MailMessage,
-	options: { fetchImpl?: typeof fetch; signal?: AbortSignal } = {},
+	options: {
+		fetchImpl?: typeof fetch;
+		signal?: AbortSignal;
+		idempotencyKey?: string;
+	} = {},
 ): Promise<MailResult> {
 	const transport = mailTransport();
 	if (transport === "disabled")
@@ -65,6 +69,9 @@ export async function sendMail(
 				headers: {
 					authorization: `Bearer ${apiKey}`,
 					"content-type": "application/json",
+					...(options.idempotencyKey && {
+						"idempotency-key": options.idempotencyKey,
+					}),
 				},
 				body: JSON.stringify({
 					from,

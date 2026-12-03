@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import {
+	loadDriveTimeWithTraffic,
 	parseValhallaContours,
+	valhallaHasLiveTraffic,
 	ValhallaError,
 } from "../../src/features/site-visit/valhalla";
 
@@ -25,6 +27,80 @@ function collection(...features: unknown[]) {
 }
 
 describe("Valhalla drive-time contours", () => {
+	test("retries modeled speed when an available traffic service rejects the traffic request", async () => {
+		const config = {
+			url: new URL("https://routing.example.test/isochrone"),
+			statusUrl: new URL("https://routing.example.test/status?verbose=true"),
+			token: undefined,
+			demo: false,
+			trafficRequested: true,
+		};
+		const requests: Record<string, unknown>[] = [];
+		const mock = Object.assign(
+			async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+				if (String(input) === config.statusUrl.href)
+					return Response.json({ has_live_traffic: true });
+				const body = JSON.parse(String(init?.body));
+				requests.push(body);
+				return body.date_time
+					? new Response(null, { status: 400 })
+					: Response.json(collection(polygon(30), polygon(20), polygon(10)));
+			},
+			{ preconnect: fetch.preconnect },
+		);
+		const result = await loadDriveTimeWithTraffic(
+			config,
+			{ longitude: 105.82, latitude: 21.07 },
+			new AbortController().signal,
+			mock,
+		);
+		expect(requests).toHaveLength(2);
+		expect(requests[0].date_time).toEqual({ type: 0 });
+		expect(requests[1].date_time).toBeUndefined();
+		expect(result.traffic).toBe("unavailable");
+		expect(result.contours).toHaveLength(3);
+	});
+
+	test("requires both opt-in and a positive traffic feed status", async () => {
+		const config = {
+			url: new URL("https://routing.example.test/isochrone"),
+			statusUrl: new URL("https://routing.example.test/status?verbose=true"),
+			token: undefined,
+			demo: false,
+			trafficRequested: true,
+		};
+		const status = (body: object): typeof fetch =>
+			Object.assign(
+				async (input: Parameters<typeof fetch>[0]) => {
+					expect(String(input)).toBe(config.statusUrl.href);
+					return Response.json(body);
+				},
+				{ preconnect: fetch.preconnect },
+			);
+		const signal = new AbortController().signal;
+		expect(
+			await valhallaHasLiveTraffic(
+				config,
+				signal,
+				status({ has_live_traffic: true }),
+			),
+		).toBe(true);
+		expect(
+			await valhallaHasLiveTraffic(
+				config,
+				signal,
+				status({ has_live_traffic: false }),
+			),
+		).toBe(false);
+		expect(
+			await valhallaHasLiveTraffic(
+				{ ...config, trafficRequested: false },
+				signal,
+				status({ has_live_traffic: true }),
+			),
+		).toBe(false);
+	});
+
 	test("keeps polygon parts and sorts from the outer contour inward", () => {
 		const zones = parseValhallaContours(
 			collection(

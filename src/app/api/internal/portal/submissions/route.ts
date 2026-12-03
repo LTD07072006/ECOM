@@ -21,6 +21,7 @@ const statusCode = {
 	not_found: 404,
 	wrong_state: 409,
 	same_reviewer: 409,
+	invalid_geometry: 422,
 	forbidden: 403,
 } as const;
 const messages: Partial<Record<keyof typeof statusCode, string>> = {
@@ -28,6 +29,8 @@ const messages: Partial<Record<keyof typeof statusCode, string>> = {
 	wrong_state: "Hồ sơ không ở bước chờ duyệt này.",
 	same_reviewer:
 		"Bước duyệt cuối phải do một steward khác người duyệt bước 1 (nguyên tắc bốn mắt).",
+	invalid_geometry:
+		"Hình học hồ sơ không còn phù hợp với ranh giới khu. Yêu cầu đối tác gửi lại.",
 };
 
 export function GET(request: Request) {

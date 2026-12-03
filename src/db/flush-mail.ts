@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { databasePool } from "./pool";
 import { flushPendingNotifications } from "../features/inquiries/notifications";
+import { flushProjectEmails } from "../features/monitoring/email";
 
 function parseArgs(argv: string[]) {
 	let dryRun = false;
@@ -26,7 +27,8 @@ function parseArgs(argv: string[]) {
 try {
 	const options = parseArgs(process.argv.slice(2));
 	const summary = await flushPendingNotifications(options);
-	console.log(JSON.stringify(summary));
+	const projectEmail = await flushProjectEmails(options);
+	console.log(JSON.stringify({ ...summary, projectEmail }));
 } catch (error) {
 	console.error(
 		error instanceof Error

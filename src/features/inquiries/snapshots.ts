@@ -181,7 +181,7 @@ export function buildSnapshotComparison(
 
 export function snapshotMetricsCsv(snapshot: SnapshotComparable) {
 	const rows: (string | number)[][] = [];
-	const add = (metric: string, value: number) =>
+	const add = (metric: string, value: string | number) =>
 		rows.push([
 			snapshot.snapshotId,
 			snapshot.periodStart,
@@ -192,6 +192,16 @@ export function snapshotMetricsCsv(snapshot: SnapshotComparable) {
 			value,
 		]);
 	add("total", snapshot.metrics.total);
+	add("contactedRate", snapshot.metrics.contactedRate);
+	add("qualifiedRate", snapshot.metrics.qualifiedRate);
+	add(
+		"averageHoursToContacted",
+		snapshot.metrics.averageHoursToContacted ?? "",
+	);
+	add(
+		"averageHoursToQualified",
+		snapshot.metrics.averageHoursToQualified ?? "",
+	);
 	for (const [key, value] of Object.entries(snapshot.metrics.byStatus))
 		add(`by_status.${key}`, value);
 	for (const [key, value] of Object.entries(snapshot.metrics.byCloseReason))
