@@ -28,9 +28,13 @@ export function SiteHeader() {
 
 	return (
 		<>
-			<button type="button" className="skip-link" onClick={focusMain}>
+			<a
+				href={pathname === "/" ? "#map-workspace" : "#main-content"}
+				className="skip-link"
+				onClick={focusMain}
+			>
 				{t("common.skipToMain")}
-			</button>
+			</a>
 			<header
 				className={`site-header ${
 					isInternal ? "site-header--internal" : "site-header--public"

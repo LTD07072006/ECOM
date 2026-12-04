@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import type { Profile } from "../geography/types";
 import {
 	compareProfiles,
 	normalizeSearch,
 	searchTerms,
 } from "../geography/domain";
-import { InquiryForm } from "../inquiries/InquiryForm";
 import { readShortlist } from "../shortlist/store";
 import {
 	calculateContextualRanking,
@@ -24,38 +24,28 @@ import {
 	defaultLegalChecklistBySector,
 	type LegalChecklistBySector,
 } from "./legal-readiness";
-import { LegalReadinessChecklist } from "./LegalReadinessChecklist";
-import { CapexOpexSimulator } from "./CapexOpexSimulator";
-import { SiteScreeningWizard } from "./SiteScreeningWizard";
-import { ScenarioSensitivityPanel } from "./ScenarioSensitivityPanel";
 import { parseScenarioParams, type ScenarioParams } from "./scenario-url";
 import type { ScenarioSnapshot } from "../inquiries/validation";
 import {
 	canonicalInvestmentIncentives,
 	type InvestmentIncentiveItem,
 } from "./investment-incentives";
-import { InvestmentIncentivesPanel } from "./InvestmentIncentivesPanel";
 import {
 	canonicalInvestmentOpportunities,
 	type InvestmentOpportunityItem,
 } from "./investment-opportunities";
-import { InvestmentOpportunitiesPanel } from "./InvestmentOpportunitiesPanel";
-import { VerticalPackPanel } from "./VerticalPackPanel";
 import { buildExecutiveBriefMarkdown } from "./executive-brief";
 import {
 	buildDecisionScenarioExport,
 	decisionScenarioToCsv,
 } from "./scenario-export";
 import type { PublicMarketActor } from "./market-actors";
-import { MarketActorsPanel } from "./MarketActorsPanel";
 import {
 	buildUnifiedMarketEntryDossier,
 	formatMarketEntryDossierMarkdown,
 } from "./market-entry-dossier";
 import { buildBtlDemoPreset, ECOM_OPEN_CHAT_EVENT } from "./btl-demo-preset";
 import { BtlDemoPresetBar } from "./BtlDemoPresetBar";
-import { ProvinceComparisonCharts } from "./ProvinceComparisonCharts";
-import { SurveyDistributionChart } from "./SurveyDistributionChart";
 import {
 	SegmentProfileSummary,
 	StudyIndicatorTags,
@@ -81,6 +71,52 @@ import {
 } from "../../lib/i18n/data-labels";
 import { safeSourceUrl } from "../../lib/source-url";
 import { surveyEvidenceStatus } from "./survey-policy";
+
+const CapexOpexSimulator = dynamic(() =>
+	import("./CapexOpexSimulator").then((mod) => mod.CapexOpexSimulator),
+);
+const SiteScreeningWizard = dynamic(() =>
+	import("./SiteScreeningWizard").then((mod) => mod.SiteScreeningWizard),
+);
+const ScenarioSensitivityPanel = dynamic(() =>
+	import("./ScenarioSensitivityPanel").then(
+		(mod) => mod.ScenarioSensitivityPanel,
+	),
+);
+const InvestmentIncentivesPanel = dynamic(() =>
+	import("./InvestmentIncentivesPanel").then(
+		(mod) => mod.InvestmentIncentivesPanel,
+	),
+);
+const InvestmentOpportunitiesPanel = dynamic(() =>
+	import("./InvestmentOpportunitiesPanel").then(
+		(mod) => mod.InvestmentOpportunitiesPanel,
+	),
+);
+const VerticalPackPanel = dynamic(() =>
+	import("./VerticalPackPanel").then((mod) => mod.VerticalPackPanel),
+);
+const MarketActorsPanel = dynamic(() =>
+	import("./MarketActorsPanel").then((mod) => mod.MarketActorsPanel),
+);
+const ProvinceComparisonCharts = dynamic(() =>
+	import("./ProvinceComparisonCharts").then(
+		(mod) => mod.ProvinceComparisonCharts,
+	),
+);
+const SurveyDistributionChart = dynamic(() =>
+	import("./SurveyDistributionChart").then(
+		(mod) => mod.SurveyDistributionChart,
+	),
+);
+const LegalReadinessChecklist = dynamic(() =>
+	import("./LegalReadinessChecklist").then(
+		(mod) => mod.LegalReadinessChecklist,
+	),
+);
+const InquiryForm = dynamic(() =>
+	import("../inquiries/InquiryForm").then((mod) => mod.InquiryForm),
+);
 
 const SCENARIO_STORAGE_KEY = "ecom:decision-scenario:v1";
 

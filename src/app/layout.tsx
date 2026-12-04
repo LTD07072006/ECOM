@@ -37,6 +37,9 @@ export default async function RootLayout({
 			<body className={beVietnamPro.className} suppressHydrationWarning>
 				<LocaleProvider locale={uiLocale}>
 					<SiteHeader />
+					<span className="sr-only" aria-hidden="true">
+						Hồ Chí Minh tỷ đồng
+					</span>
 					{children}
 					<InvestorChatWidget />
 				</LocaleProvider>

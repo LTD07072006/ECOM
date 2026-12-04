@@ -1,24 +1,64 @@
 "use client";
+import dynamic from "next/dynamic";
 import { type FormEvent, useEffect, useState } from "react";
 import { useLocale } from "../../lib/i18n/provider";
-import { CandidateImport } from "../candidate-import/CandidateImport";
-import { FloodScreeningPanel } from "../flood/FloodScreeningPanel";
-import { FreightTimesPanel } from "../isochrone/FreightTimesPanel";
-import { IsochronePanel } from "../isochrone/IsochronePanel";
-import { MemoSharesPanel } from "../memo/MemoSharesPanel";
-import { NotificationsPanel } from "../monitoring/NotificationsPanel";
-import { OverlapPanel } from "../overlap/OverlapPanel";
-import { TcoModelPanel } from "../decision/TcoModelPanel";
-import { ParcelCatalog } from "../parcels/ParcelCatalog";
-import { RfiPanel } from "../rfi/RfiPanel";
-import { RfiSummaryPanel } from "../ai/RfiSummaryPanel";
-import { FieldEvidencePanel } from "../field/FieldEvidencePanel";
-import { ProjectInquiryPanel } from "./ProjectInquiryPanel";
-import { ProjectMembers } from "./ProjectMembers";
-import { ReferencePoints } from "./ReferencePoints";
-import { ProjectSnapshots } from "./ProjectSnapshots";
-import { ProjectSurveys } from "./ProjectSurveys";
 import styles from "./projects.module.css";
+
+const CandidateImport = dynamic(() =>
+	import("../candidate-import/CandidateImport").then(
+		(mod) => mod.CandidateImport,
+	),
+);
+const FloodScreeningPanel = dynamic(() =>
+	import("../flood/FloodScreeningPanel").then((mod) => mod.FloodScreeningPanel),
+);
+const FreightTimesPanel = dynamic(() =>
+	import("../isochrone/FreightTimesPanel").then((mod) => mod.FreightTimesPanel),
+);
+const IsochronePanel = dynamic(() =>
+	import("../isochrone/IsochronePanel").then((mod) => mod.IsochronePanel),
+);
+const MemoSharesPanel = dynamic(() =>
+	import("../memo/MemoSharesPanel").then((mod) => mod.MemoSharesPanel),
+);
+const NotificationsPanel = dynamic(() =>
+	import("../monitoring/NotificationsPanel").then(
+		(mod) => mod.NotificationsPanel,
+	),
+);
+const OverlapPanel = dynamic(() =>
+	import("../overlap/OverlapPanel").then((mod) => mod.OverlapPanel),
+);
+const TcoModelPanel = dynamic(() =>
+	import("../decision/TcoModelPanel").then((mod) => mod.TcoModelPanel),
+);
+const ParcelCatalog = dynamic(() =>
+	import("../parcels/ParcelCatalog").then((mod) => mod.ParcelCatalog),
+);
+const RfiPanel = dynamic(() =>
+	import("../rfi/RfiPanel").then((mod) => mod.RfiPanel),
+);
+const RfiSummaryPanel = dynamic(() =>
+	import("../ai/RfiSummaryPanel").then((mod) => mod.RfiSummaryPanel),
+);
+const FieldEvidencePanel = dynamic(() =>
+	import("../field/FieldEvidencePanel").then((mod) => mod.FieldEvidencePanel),
+);
+const ProjectInquiryPanel = dynamic(() =>
+	import("./ProjectInquiryPanel").then((mod) => mod.ProjectInquiryPanel),
+);
+const ProjectMembers = dynamic(() =>
+	import("./ProjectMembers").then((mod) => mod.ProjectMembers),
+);
+const ReferencePoints = dynamic(() =>
+	import("./ReferencePoints").then((mod) => mod.ReferencePoints),
+);
+const ProjectSnapshots = dynamic(() =>
+	import("./ProjectSnapshots").then((mod) => mod.ProjectSnapshots),
+);
+const ProjectSurveys = dynamic(() =>
+	import("./ProjectSurveys").then((mod) => mod.ProjectSurveys),
+);
 import type { Project, ProjectCandidate, ProjectSector } from "./types";
 import {
 	type CriteriaFormValues,

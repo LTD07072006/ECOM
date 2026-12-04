@@ -26,12 +26,12 @@
 	text-transform: uppercase;
 	letter-spacing: 0.06em;
 	font-size: 0.8rem;
-	color: #8b2e16;
+	color: var(--accent-primary);
 	margin: 0;
 }
 .memo-warning {
-	background: #fff4e5;
-	border-left: 4px solid #b26a00;
+	background: var(--status-warning-bg, #fffbeb);
+	border-left: 4px solid var(--status-warning-fg, #b45309);
 	padding: 0.5rem 0.75rem;
 }
 .memo-section {
@@ -46,22 +46,23 @@
 }
 .memo th,
 .memo td {
-	border-bottom: 1px solid #ddd6c8;
+	border-bottom: 1px solid var(--border-subtle);
 	padding: 0.35rem 0.5rem;
 	text-align: left;
 	vertical-align: top;
 }
 .memo thead th {
-	background: #f6f1e7;
+	background: var(--bg-muted);
 }
 .memo-map {
 	width: 100%;
 	height: auto;
-	border: 1px solid #ddd6c8;
+	border: 1px solid var(--border-subtle);
+	border-radius: var(--radius-panel);
 }
 .memo-disclaimer {
 	font-size: 0.85rem;
-	color: #555;
+	color: var(--text-secondary);
 }
 
 /* Slide view: one 16:9 page per section, printable as a deck. */
@@ -69,11 +70,14 @@
 .memo--slides .memo-cover {
 	aspect-ratio: 16 / 9;
 	overflow: hidden;
-	border: 1px solid #ddd6c8;
+	border: 1px solid var(--border-subtle);
 	padding: 2rem 2.5rem;
 	margin-bottom: 1.5rem;
 	background: #fff;
 	break-after: page;
+}
+.memo--slides .memo-slide {
+	border-radius: var(--radius-panel);
 }
 .memo--slides .memo-cover {
 	display: flex;

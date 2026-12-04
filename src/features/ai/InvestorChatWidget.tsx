@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import {
 	type FormEvent,
@@ -11,8 +12,12 @@ import {
 import { useLocale } from "../../lib/i18n/provider";
 import { safeSourceUrl } from "../../lib/source-url";
 import { ECOM_OPEN_CHAT_EVENT } from "../decision/btl-demo-preset";
-import { InquiryDialog } from "../inquiries/InquiryDialog";
 import type { InvestorChatResponse } from "./investor-chat";
+
+const InquiryDialog = dynamic(
+	() => import("../inquiries/InquiryDialog").then((mod) => mod.InquiryDialog),
+	{ ssr: false },
+);
 
 type ChatTurn =
 	| {

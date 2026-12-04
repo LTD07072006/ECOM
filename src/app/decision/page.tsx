@@ -1,11 +1,11 @@
 import Image from "next/image";
 import Link from "next/link";
+import nextDynamic from "next/dynamic";
 import manifest from "../../../data/sprint1/manifest.json";
 import atlas from "../../features/decision/assets/vietnam-provinces.webp";
 import { loadPublicCatalog } from "../../features/geography/catalog";
 import { getProfile } from "../../features/geography/domain";
 import { RetailScenario } from "../../features/decision/RetailScenario";
-import { TcoModelPanel } from "../../features/decision/TcoModelPanel";
 import { decisionIndicatorCodes } from "../../features/decision/model";
 import { loadLegalChecklistBySector } from "../../features/decision/legal-readiness-repository";
 import { loadInvestmentIncentives } from "../../features/decision/investment-incentives-repository";
@@ -16,6 +16,11 @@ import { getI18n } from "../../lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 const boundarySource = manifest.boundaries.source;
+const TcoModelPanel = nextDynamic(() =>
+	import("../../features/decision/TcoModelPanel").then(
+		(mod) => mod.TcoModelPanel,
+	),
+);
 
 export default async function DecisionPage() {
 	const [

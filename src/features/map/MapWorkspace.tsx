@@ -1,13 +1,13 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { MessageKey } from "../../lib/i18n";
 import { indicatorLabel, unitLabel } from "../../lib/i18n/data-labels";
 import { useI18n } from "../../lib/i18n/provider";
 import { markClientJourneyStage } from "../../lib/journey-client";
 import type { Geography, Profile } from "../geography/types";
-import { GeoProfilePanel } from "../profile/GeoProfilePanel";
-import { type RegionIds, RegionPanel } from "../regions/RegionPanel";
+import type { RegionIds } from "../regions/RegionPanel";
 import { GeoSearch } from "../search/GeoSearch";
 import { ShortlistButton } from "../shortlist/ShortlistButton";
 import { ShortlistTray } from "../shortlist/ShortlistTray";
@@ -32,8 +32,7 @@ import {
 	type RetailPoint,
 	retailPointsGeoJson,
 } from "./map-research";
-import { type FocusedMicroLocation, ProvinceMap } from "./ProvinceMap";
-import { ProvinceTrend } from "./ProvinceTrend";
+import type { FocusedMicroLocation } from "./ProvinceMap";
 import {
 	getProvinceMicroLocations,
 	type MicroLocationCategory,
@@ -48,9 +47,6 @@ import {
 	type ProvinceProximityMatch,
 	toCatchmentRingsGeoJson,
 } from "./proximity";
-import { ResearchFilters } from "./ResearchFilters";
-import { RetailPilotPanel } from "./RetailPilotPanel";
-import { RoadConnectivity } from "./RoadConnectivity";
 import {
 	BOUNDARIES_LAYER,
 	mapStateQuery,
@@ -58,6 +54,32 @@ import {
 	readRegionIds,
 	regionQueryParams,
 } from "./url-state";
+
+const ProvinceMap = dynamic(
+	() => import("./ProvinceMap").then((mod) => mod.ProvinceMap),
+	{
+		ssr: false,
+		loading: () => <div className="province-map" data-map-status="loading" />,
+	},
+);
+const RegionPanel = dynamic(() =>
+	import("../regions/RegionPanel").then((mod) => mod.RegionPanel),
+);
+const RetailPilotPanel = dynamic(() =>
+	import("./RetailPilotPanel").then((mod) => mod.RetailPilotPanel),
+);
+const ProvinceTrend = dynamic(() =>
+	import("./ProvinceTrend").then((mod) => mod.ProvinceTrend),
+);
+const RoadConnectivity = dynamic(() =>
+	import("./RoadConnectivity").then((mod) => mod.RoadConnectivity),
+);
+const GeoProfilePanel = dynamic(() =>
+	import("../profile/GeoProfilePanel").then((mod) => mod.GeoProfilePanel),
+);
+const ResearchFilters = dynamic(() =>
+	import("./ResearchFilters").then((mod) => mod.ResearchFilters),
+);
 
 type Coverage = {
 	total: number;

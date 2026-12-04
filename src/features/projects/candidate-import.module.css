@@ -31,7 +31,8 @@
 	max-width: 100%;
 	max-height: 26rem;
 	overflow: auto;
-	border: var(--border-hairline);
+	border: 1px solid var(--border-subtle);
+	border-radius: var(--radius-control);
 }
 
 .table {
@@ -43,7 +44,7 @@
 
 .table :is(th, td) {
 	padding: var(--space-2);
-	border-bottom: var(--border-hairline);
+	border-bottom: 1px solid var(--border-subtle);
 	text-align: left;
 	vertical-align: top;
 }
@@ -60,7 +61,8 @@
 .map {
 	height: 16rem;
 	width: 100%;
-	border: var(--border-hairline);
+	border: 1px solid var(--border-subtle);
+	border-radius: var(--radius-control);
 	background: var(--status-info-bg);
 }
 
@@ -74,7 +76,7 @@
 	border-radius: 50%;
 	background: var(--accent-primary);
 	color: #fff;
-	font-weight: 700;
+	font-weight: 600;
 	cursor: pointer;
 }
 
@@ -90,7 +92,7 @@
 	display: grid;
 	gap: var(--space-1);
 	padding-block: var(--space-2);
-	border-bottom: var(--border-hairline);
+	border-bottom: 1px solid var(--border-subtle);
 }
 
 .savedList span {
