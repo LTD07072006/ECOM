@@ -161,7 +161,7 @@ export function SiteHeader() {
 							<InquiryDialog
 								geographyIds={[]}
 								trigger={t("nav.requestSupport")}
-								triggerClassName="btn btn-primary btn-sm"
+								triggerClassName="btn btn-cta"
 							/>
 						)}
 					</div>

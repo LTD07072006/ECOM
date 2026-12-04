@@ -99,6 +99,11 @@
 	flex-shrink: 0;
 }
 
+/* The header CTA is a primary touch target, including on narrow screens. */
+.site-header .btn-cta {
+	min-height: 44px;
+}
+
 .locale-switcher {
 	display: inline-flex;
 	align-items: center;
@@ -141,6 +146,19 @@
 }
 
 @media (max-width: 48rem) {
+	.site-header-inner {
+		align-items: flex-start;
+	}
+
+	.site-header-left {
+		width: 100%;
+	}
+
+	.site-header-actions {
+		width: 100%;
+		justify-content: flex-end;
+	}
+
 	.site-nav {
 		overflow-x: auto;
 		scrollbar-width: none;
@@ -160,6 +178,10 @@
 	.locale-switcher select {
 		min-height: 44px;
 		font-size: 1rem;
+	}
+
+	.site-header .btn-cta {
+		min-height: 44px;
 	}
 }
 
