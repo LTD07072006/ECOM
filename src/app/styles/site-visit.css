@@ -6,23 +6,27 @@
 
 .site-visit-hero {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: flex-end;
 	justify-content: space-between;
-	gap: 2rem;
+	gap: var(--space-4);
 	max-width: 92rem;
 	margin: 0 auto 1.5rem;
-	padding: var(--space-5);
-	background: var(--status-info-bg);
-	border: var(--border-hairline);
-	border-radius: var(--radius-panel);
+	padding: 0 0 var(--space-5);
+	background: transparent;
+	border: 0;
+	border-bottom: 1px solid var(--border-subtle);
+	border-radius: 0;
 }
 
 .site-visit-hero h1 {
-	max-width: 32rem;
-	margin: 0.25rem 0 0.5rem;
-	font-size: 2.625rem;
+	max-width: 36rem;
+	margin: 0;
+	font-size: 1.5rem;
+	font-weight: 600;
 	letter-spacing: -0.02em;
-	line-height: 1.16;
+	line-height: 1.3;
+	color: var(--text-primary);
 }
 .site-visit-hero p {
 	max-width: 42rem;
@@ -91,7 +95,7 @@
 
 .drive-time-table caption {
 	padding-bottom: var(--space-2);
-	font-weight: 700;
+	font-weight: 600;
 	text-align: left;
 }
 
@@ -125,7 +129,7 @@
 
 .drive-time-retail legend {
 	padding-inline: var(--space-1);
-	font-weight: 700;
+	font-weight: 600;
 }
 
 .drive-time-retail-item,
@@ -147,7 +151,7 @@
 .site-visit-search label,
 .site-visit-field label {
 	font-size: 0.78rem;
-	font-weight: 800;
+	font-weight: 600;
 }
 .site-visit-search input,
 .site-visit-field select {
@@ -186,7 +190,7 @@
 	background: transparent;
 	color: var(--accent-navy);
 	font-size: 0.7rem;
-	font-weight: 700;
+	font-weight: 500;
 	cursor: pointer;
 }
 .site-visit-filter-note {
@@ -204,7 +208,7 @@
 .site-visit-filter-group legend {
 	margin-bottom: 0.15rem;
 	font-size: 0.78rem;
-	font-weight: 800;
+	font-weight: 600;
 }
 .site-visit-filter-group label {
 	display: flex;
@@ -230,6 +234,7 @@
 	background: transparent;
 	text-align: left;
 	cursor: pointer;
+	touch-action: manipulation;
 }
 .site-visit-search-results button:hover {
 	background: var(--bg-ground);
@@ -239,7 +244,7 @@
 	display: grid;
 	gap: 0.3rem;
 	padding: 1rem 0;
-	border-top: var(--border-frame);
+	border-top: 1px solid var(--border-subtle);
 }
 .site-visit-actions {
 	display: flex;
@@ -256,7 +261,8 @@
 	max-width: 92rem;
 	margin: 1rem auto 0;
 	padding: 1.25rem;
-	border: var(--border-frame);
+	border: 1px solid var(--border-subtle);
+	border-radius: var(--radius-panel);
 	background: var(--bg-card);
 }
 .site-visit-secondary h2 {
@@ -311,7 +317,7 @@
 }
 .site-visit-itinerary-summary {
 	margin: 1rem 0;
-	font-weight: 700;
+	font-weight: 600;
 	color: var(--accent-navy);
 }
 .site-visit-attribution {
@@ -322,13 +328,14 @@
 }
 .site-visit-attribution a {
 	color: var(--accent-navy);
-	font-weight: 700;
+	font-weight: 600;
 }
 .site-visit-network {
 	max-width: 92rem;
 	margin: 1rem auto 0;
 	padding: 1.25rem;
-	border: var(--border-frame);
+	border: 1px solid var(--border-subtle);
+	border-radius: var(--radius-panel);
 	background: var(--bg-card);
 }
 .site-visit-network-heading {
@@ -346,7 +353,7 @@
 }
 .site-visit-network-destinations {
 	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
 	gap: 0.5rem;
 	margin-bottom: 1rem;
 }
@@ -369,12 +376,12 @@
 	gap: 1rem;
 	margin-top: 1rem;
 	padding-top: 1rem;
-	border-top: var(--border-frame);
+	border-top: 1px solid var(--border-subtle);
 }
 .site-visit-matrix {
 	margin-top: 1.25rem;
 	padding-top: 1.25rem;
-	border-top: var(--border-frame);
+	border-top: 1px solid var(--border-subtle);
 }
 .site-visit-matrix-heading,
 .site-visit-matrix-heading > div:first-child {
@@ -393,7 +400,7 @@
 }
 .site-visit-route-status-help summary {
 	color: var(--accent-navy);
-	font-weight: 700;
+	font-weight: 600;
 	cursor: pointer;
 }
 .site-visit-route-status-help div {
@@ -418,7 +425,7 @@
 	min-width: 0;
 	gap: 0.25rem;
 	font-size: 0.75rem;
-	font-weight: 700;
+	font-weight: 500;
 }
 .site-visit-matrix-filters select {
 	min-height: 2.25rem;
@@ -429,7 +436,12 @@
 }
 .site-visit-matrix-scroll {
 	overflow-x: auto;
+	overscroll-behavior: contain;
 	margin-top: 1rem;
+}
+
+:where(.site-visit-page) :where(button, a, select) {
+	touch-action: manipulation;
 }
 .site-visit-matrix table {
 	width: 100%;
@@ -458,7 +470,7 @@
 	background: transparent;
 	color: var(--accent-navy);
 	font: inherit;
-	font-weight: 800;
+	font-weight: 600;
 	text-align: left;
 	cursor: pointer;
 }
@@ -466,8 +478,9 @@
 	display: inline-block;
 	padding: 0.2rem 0.45rem;
 	font-size: 0.7rem;
-	font-weight: 800;
+	font-weight: 600;
 	text-transform: uppercase;
+	border-radius: var(--radius-control);
 }
 .site-visit-status-chip--live {
 	background: #dcefe5;
@@ -518,7 +531,7 @@
 .site-visit-context-detail a {
 	color: var(--accent-navy);
 	font-size: 0.85rem;
-	font-weight: 700;
+	font-weight: 600;
 }
 .site-visit-map-wrap {
 	position: sticky;
@@ -583,10 +596,10 @@
 	width: 0.65rem;
 	height: 0.65rem;
 	border-radius: 50%;
-	background: #3e7c67;
+	background: #10b981;
 }
 .site-visit-legend-dot--candidate {
-	background: #b5432f;
+	background: #ef4444;
 }
 @media (max-width: 56rem) {
 	.site-visit-hero h1 {

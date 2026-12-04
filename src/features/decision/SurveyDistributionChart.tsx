@@ -35,22 +35,32 @@ export function SurveyDistributionChart({
 					<div>
 						<h3>
 							{isVi
-								? "Biểu đồ phân bố khảo sát Needs/Wants (§2.5)"
-								: "Needs/Wants Survey Distribution Charts (§2.5)"}
+								? "Phân bố nhu cầu và hành vi mua sắm"
+								: "Customer demand and purchase behavior"}
 						</h3>
 						<p className="muted">
 							{isVi
-								? "Chưa có số liệu tổng hợp cho PURCHASE_CHANNEL_PREFERENCE hoặc WILLINGNESS_TO_PAY_BAND tại các tỉnh đang chọn. Sau khi công bố khảo sát qua /internal/surveys, biểu đồ phân bố theo kênh mua và khoảng giá sẽ tự động hiển thị tại đây (M03)."
-								: "No published aggregates yet for PURCHASE_CHANNEL_PREFERENCE or WILLINGNESS_TO_PAY_BAND in the selected provinces. Once a study is published via /internal/surveys, distribution charts appear here automatically (M03)."}
+								? "Phân bố nhu cầu khách hàng đã được xác minh và lựa chọn kênh mua sắm sẽ tự động xuất hiện tại đây sau khi các nghiên cứu thực địa được công bố cho những tỉnh đã chọn."
+								: "Verified customer demand and channel preference distributions will appear here automatically once field studies are published for the selected provinces."}
 						</p>
 					</div>
 				</div>
 				<div className="decision-chart-legend">
-					<span className="status-badge">PURCHASE_CHANNEL_PREFERENCE</span>
-					<span className="status-badge">WILLINGNESS_TO_PAY_BAND</span>
-					<span className="status-badge">UNMET_NEEDS_RATE</span>
-					<span className="status-badge">PURCHASE_FREQUENCY</span>
-					<span className="status-badge">B2B_SUPPLIER_CRITERIA</span>
+					<span className="status-badge">
+						{isVi ? "Kênh mua sắm ưa thích" : "Purchase channel preference"}
+					</span>
+					<span className="status-badge">
+						{isVi ? "Mức sẵn sàng chi trả" : "Willingness to pay"}
+					</span>
+					<span className="status-badge">
+						{isVi ? "Nhu cầu chưa được đáp ứng" : "Unmet customer needs"}
+					</span>
+					<span className="status-badge">
+						{isVi ? "Tần suất mua sắm" : "Purchase frequency"}
+					</span>
+					<span className="status-badge">
+						{isVi ? "Tiêu chí chọn nhà cung cấp B2B" : "B2B supplier criteria"}
+					</span>
 				</div>
 			</div>
 		);
@@ -154,7 +164,7 @@ export function SurveyDistributionChart({
 												width={trackWidth}
 												height={14}
 												rx="3"
-												fill="#e5e7eb"
+												fill="var(--bg-muted)"
 												fillOpacity="0.55"
 											/>
 											{row.valuePercent !== null ? (
@@ -173,6 +183,7 @@ export function SurveyDistributionChart({
 														fontSize="11"
 														fontWeight="600"
 														fill="currentColor"
+														style={{ fontVariantNumeric: "tabular-nums" }}
 													>
 														{formatNumber(row.valuePercent)}% (n=
 														{row.sampleSize})
@@ -183,7 +194,8 @@ export function SurveyDistributionChart({
 													x={valueX}
 													y={y + 12}
 													fontSize="11"
-													fill="#6b7280"
+													fill="var(--text-placeholder)"
+													style={{ fontVariantNumeric: "tabular-nums" }}
 												>
 													{row.valueNumeric !== null
 														? `${formatNumber(row.valueNumeric)} ${row.unit}`

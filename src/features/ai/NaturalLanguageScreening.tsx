@@ -203,16 +203,8 @@ export function NaturalLanguageScreening({
 		<section className="panel" aria-labelledby="nl-screen-title">
 			<h2 id="nl-screen-title">{t.title}</h2>
 			<p>{t.lede}</p>
-			<div
-				style={{
-					display: "flex",
-					flexWrap: "wrap",
-					gap: ".4rem",
-					marginBottom: ".5rem",
-					alignItems: "center",
-				}}
-			>
-				<small>{t.presetsLabel}:</small>
+			<div className="nl-screen-presets">
+				<small className="nl-screen-preset-label">{t.presetsLabel}:</small>
 				{t.presets.map((preset) => (
 					<button
 						key={preset.label}
@@ -224,8 +216,8 @@ export function NaturalLanguageScreening({
 					</button>
 				))}
 			</div>
-			<form onSubmit={submit} style={{ display: "grid", gap: ".5rem" }}>
-				<label>
+			<form onSubmit={submit} className="nl-screen-form">
+				<label className="nl-screen-field">
 					{t.label}
 					<textarea
 						rows={3}
@@ -233,12 +225,13 @@ export function NaturalLanguageScreening({
 						placeholder={t.example}
 						value={query}
 						onChange={(e) => setQuery(e.target.value)}
-						style={{ width: "100%" }}
 					/>
 				</label>
-				<button type="submit" className="btn" disabled={busy}>
-					{busy ? t.running : t.run}
-				</button>
+				<div className="nl-screen-actions">
+					<button type="submit" className="btn btn-primary" disabled={busy}>
+						{busy ? t.running : t.run}
+					</button>
+				</div>
 			</form>
 			{error && <p role="alert">{error}</p>}
 			{data && (
@@ -262,14 +255,7 @@ export function NaturalLanguageScreening({
 							))}
 						</ul>
 					)}
-					<div
-						style={{
-							display: "flex",
-							justifyContent: "space-between",
-							alignItems: "center",
-							gap: ".5rem",
-						}}
-					>
+					<div className="nl-screen-results-heading">
 						<h3>
 							{t.results} ({data.results.length})
 						</h3>
@@ -320,7 +306,8 @@ export function NaturalLanguageScreening({
 											.map((c) => (
 												<td key={c.id} title={c.source ?? undefined}>
 													<span
-														style={{ color: CHIP[c.status], fontWeight: 600 }}
+														className={`nl-screen-status nl-screen-status--${c.status}`}
+														style={{ color: CHIP[c.status] }}
 													>
 														{t.status[c.status]}
 													</span>

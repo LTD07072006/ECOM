@@ -3,7 +3,9 @@
 	gap: var(--space-4);
 	margin-block: var(--space-5) var(--space-6);
 	padding: var(--space-4);
-	border: var(--border-frame);
+	border: 1px solid var(--border-subtle);
+	border-radius: var(--radius-panel);
+	box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
 	background: var(--bg-surface);
 	font-variant-numeric: tabular-nums;
 }
@@ -38,13 +40,13 @@
 .filterBtn,
 .exportBtn {
 	padding: 0.38rem 0.78rem;
-	border: 1.5px solid var(--border-strong);
-	border-radius: var(--radius-none);
+	border: 1px solid var(--border-control);
+	border-radius: var(--radius-control);
 	background: var(--bg-card);
 	color: var(--text-primary);
 	font: inherit;
 	font-size: var(--text-sm);
-	font-weight: 700;
+	font-weight: 500;
 	cursor: pointer;
 	transition:
 		background-color var(--duration-fast) var(--ease-out),
@@ -76,7 +78,8 @@
 
 .kpiCard {
 	padding: var(--space-3);
-	border: var(--border-frame);
+	border: 1px solid var(--border-subtle);
+	border-radius: var(--radius-control);
 	background: var(--bg-card);
 }
 
@@ -91,7 +94,7 @@
 	display: block;
 	margin-top: 0.2rem;
 	font-size: var(--text-lg);
-	font-weight: 800;
+	font-weight: 600;
 	color: var(--text-primary);
 }
 
@@ -101,7 +104,8 @@
 
 .tableWrap {
 	overflow-x: auto;
-	border: var(--border-frame);
+	border: 1px solid var(--border-subtle);
+	border-radius: var(--radius-panel);
 	background: var(--bg-card);
 }
 

@@ -91,6 +91,9 @@ export function InvestorChatWidget() {
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState("");
 	const endRef = useRef<HTMLDivElement | null>(null);
+	const launcherRef = useRef<HTMLButtonElement | null>(null);
+	const composerRef = useRef<HTMLTextAreaElement | null>(null);
+	const wasOpenRef = useRef(false);
 	const turnCounter = useRef(0);
 
 	const hiddenRoute =
@@ -100,13 +103,40 @@ export function InvestorChatWidget() {
 		pathname.startsWith("/internal/");
 
 	useEffect(() => {
+		const wasOpen = wasOpenRef.current;
+		wasOpenRef.current = open;
+
+		if (open === wasOpen) return;
+
+		const frame = requestAnimationFrame(() => {
+			if (open) {
+				composerRef.current?.focus({ preventScroll: true });
+			} else {
+				launcherRef.current?.focus({ preventScroll: true });
+			}
+		});
+
+		return () => cancelAnimationFrame(frame);
+	}, [open]);
+
+	useEffect(() => {
 		if (!open) return;
-		endRef.current?.scrollIntoView({ behavior: "smooth" });
+		const prefersReduced =
+			typeof window !== "undefined" &&
+			window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+		endRef.current?.scrollIntoView({
+			behavior: prefersReduced ? "auto" : "smooth",
+		});
 	}, [open]);
 
 	function scrollToBottom() {
 		requestAnimationFrame(() => {
-			endRef.current?.scrollIntoView({ behavior: "smooth" });
+			const prefersReduced =
+				typeof window !== "undefined" &&
+				window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+			endRef.current?.scrollIntoView({
+				behavior: prefersReduced ? "auto" : "smooth",
+			});
 		});
 	}
 
@@ -208,6 +238,7 @@ export function InvestorChatWidget() {
 	return (
 		<>
 			<button
+				ref={launcherRef}
 				type="button"
 				className="chat-launcher"
 				aria-expanded={open}
@@ -221,6 +252,7 @@ export function InvestorChatWidget() {
 				<section
 					id="investor-chat-drawer"
 					className="chat-drawer"
+					role="dialog"
 					aria-label={t.title}
 				>
 					<header className="chat-drawer-header">
@@ -252,7 +284,7 @@ export function InvestorChatWidget() {
 						</div>
 					</header>
 
-					<div className="chat-messages" aria-live="polite">
+					<div className="chat-messages">
 						{turns.length === 0 && (
 							<div className="chat-starters">
 								<p className="chat-starters-title">{t.startersTitle}</p>
@@ -269,104 +301,109 @@ export function InvestorChatWidget() {
 							</div>
 						)}
 
-						{turns.map((turn) => {
-							if (turn.role === "user") {
+						<div role="log" aria-live="polite" aria-relevant="additions">
+							{turns.map((turn) => {
+								if (turn.role === "user") {
+									return (
+										<div
+											key={turn.id}
+											className="chat-bubble chat-bubble--user"
+										>
+											<p className="chat-answer-text">{turn.content}</p>
+										</div>
+									);
+								}
+
+								const r = turn.response;
 								return (
-									<div key={turn.id} className="chat-bubble chat-bubble--user">
-										<p className="chat-answer-text">{turn.content}</p>
-									</div>
-								);
-							}
+									<article
+										key={turn.id}
+										className="chat-bubble chat-bubble--assistant"
+									>
+										<p className="chat-answer-text">{r.answer}</p>
 
-							const r = turn.response;
-							return (
-								<article
-									key={turn.id}
-									className="chat-bubble chat-bubble--assistant"
-								>
-									<p className="chat-answer-text">{r.answer}</p>
+										<div className="chat-meta-row">
+											<span className="chat-badge">
+												{r.model === "grounded-rules" ? t.rulesBadge : r.model}
+											</span>
+											{r.context.geographyLabels.length > 0 && (
+												<span>{r.context.geographyLabels.join(" · ")}</span>
+											)}
+										</div>
 
-									<div className="chat-meta-row">
-										<span className="chat-badge">
-											{r.model === "grounded-rules" ? t.rulesBadge : r.model}
-										</span>
-										{r.context.geographyLabels.length > 0 && (
-											<span>{r.context.geographyLabels.join(" · ")}</span>
+										{(r.warnings.length > 0 || r.dataGaps.length > 0) && (
+											<div className="chat-gaps">
+												<strong>{t.gapsHeading}</strong>
+												<ul>
+													{[...r.warnings, ...r.dataGaps].map((item) => (
+														<li key={item}>{item}</li>
+													))}
+												</ul>
+											</div>
 										)}
-									</div>
 
-									{(r.warnings.length > 0 || r.dataGaps.length > 0) && (
-										<div className="chat-gaps">
-											<strong>{t.gapsHeading}</strong>
-											<ul>
-												{[...r.warnings, ...r.dataGaps].map((item) => (
-													<li key={item}>{item}</li>
+										{r.citations.length > 0 && (
+											<details className="chat-citations">
+												<summary>
+													{t.sourcesSummary} ({r.citations.length})
+												</summary>
+												<ul>
+													{r.citations.map((c) => {
+														const safeUrl = safeSourceUrl(c.url ?? null);
+														return (
+															<li key={c.id}>
+																{safeUrl ? (
+																	<a
+																		href={safeUrl}
+																		target="_blank"
+																		rel="noopener noreferrer"
+																	>
+																		{c.label}
+																	</a>
+																) : (
+																	<span>{c.label}</span>
+																)}{" "}
+																— {c.source}
+																{c.period ? ` (${c.period})` : ""}
+																{c.isDemo ? t.demoTag : ""}
+															</li>
+														);
+													})}
+												</ul>
+											</details>
+										)}
+
+										{r.suggestedFollowUps.length > 0 && (
+											<div className="chat-followups">
+												<small>{t.followUpsLabel}</small>
+												{r.suggestedFollowUps.map((followUp) => (
+													<button
+														key={followUp}
+														type="button"
+														className="chat-chip"
+														disabled={busy}
+														onClick={() => void sendMessage(followUp)}
+													>
+														{followUp}
+													</button>
 												))}
-											</ul>
-										</div>
-									)}
+											</div>
+										)}
 
-									{r.citations.length > 0 && (
-										<details className="chat-citations">
-											<summary>
-												{t.sourcesSummary} ({r.citations.length})
-											</summary>
-											<ul>
-												{r.citations.map((c) => {
-													const safeUrl = safeSourceUrl(c.url ?? null);
-													return (
-														<li key={c.id}>
-															{safeUrl ? (
-																<a
-																	href={safeUrl}
-																	target="_blank"
-																	rel="noopener noreferrer"
-																>
-																	{c.label}
-																</a>
-															) : (
-																<span>{c.label}</span>
-															)}{" "}
-															— {c.source}
-															{c.period ? ` (${c.period})` : ""}
-															{c.isDemo ? t.demoTag : ""}
-														</li>
-													);
-												})}
-											</ul>
-										</details>
-									)}
-
-									{r.suggestedFollowUps.length > 0 && (
-										<div className="chat-followups">
-											<small>{t.followUpsLabel}</small>
-											{r.suggestedFollowUps.map((followUp) => (
-												<button
-													key={followUp}
-													type="button"
-													className="chat-chip"
-													disabled={busy}
-													onClick={() => void sendMessage(followUp)}
-												>
-													{followUp}
-												</button>
-											))}
-										</div>
-									)}
-
-									{r.suggestInquiry && (
-										<div className="chat-inquiry-cta">
-											<InquiryDialog
-												geographyIds={r.context.geographyIds}
-												geographyLabels={r.context.geographyLabels}
-												trigger={t.inquiryTrigger}
-												triggerClassName="btn btn-cta btn-sm"
-											/>
-										</div>
-									)}
-								</article>
-							);
-						})}
+										{r.suggestInquiry && (
+											<div className="chat-inquiry-cta">
+												<InquiryDialog
+													geographyIds={r.context.geographyIds}
+													geographyLabels={r.context.geographyLabels}
+													trigger={t.inquiryTrigger}
+													triggerClassName="btn btn-cta btn-sm"
+												/>
+											</div>
+										)}
+									</article>
+								);
+							})}
+						</div>
 
 						{error && (
 							<p role="alert" className="chat-gaps">
@@ -378,6 +415,7 @@ export function InvestorChatWidget() {
 
 					<form className="chat-composer" onSubmit={handleSubmit}>
 						<textarea
+							ref={composerRef}
 							rows={2}
 							maxLength={1000}
 							placeholder={t.placeholder}

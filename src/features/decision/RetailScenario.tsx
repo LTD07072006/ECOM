@@ -142,6 +142,15 @@ function downloadScenarioFile(content: string, filename: string, mime: string) {
 	URL.revokeObjectURL(url);
 }
 
+function scrollSectionIntoView(id: string) {
+	const prefersReduced =
+		window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+	document.getElementById(id)?.scrollIntoView({
+		behavior: prefersReduced ? "auto" : "smooth",
+		block: "start",
+	});
+}
+
 export function RetailScenario({
 	provinces,
 	legalChecklistBySector = defaultLegalChecklistBySector,
@@ -687,20 +696,14 @@ export function RetailScenario({
 				canExport={Boolean(activeScenario && sector && chosen.length >= 2)}
 				onLoadPreset={loadBtlDemoScenario}
 				onToggleGuide={() => setDemoGuideOpen((prev) => !prev)}
-				onJumpCompare={() =>
-					document.getElementById("compare-title")?.scrollIntoView()
-				}
+				onJumpCompare={() => scrollSectionIntoView("compare-title")}
 				onTriggerOfficialScore={() => {
 					setShowResult(true);
-					requestAnimationFrame(() =>
-						document.getElementById("score-title")?.scrollIntoView(),
-					);
+					requestAnimationFrame(() => scrollSectionIntoView("score-title"));
 				}}
 				onTriggerWhatIf={() => {
 					setShowWhatIf(true);
-					requestAnimationFrame(() =>
-						document.getElementById("score-title")?.scrollIntoView(),
-					);
+					requestAnimationFrame(() => scrollSectionIntoView("score-title"));
 				}}
 				onOpenAiChat={() => {
 					window.dispatchEvent(
@@ -1387,7 +1390,7 @@ export function RetailScenario({
 											type="url"
 											value={evidenceDraft.sourceUrl}
 											maxLength={300}
-											placeholder="https://..."
+											placeholder="https://example.org/survey.csv"
 											onChange={(event) => {
 												setEvidenceDraft((prev) => ({
 													...prev,
@@ -1842,7 +1845,7 @@ export function RetailScenario({
 									initialScenario={shared}
 									onAttach={(snapshot) => {
 										setAttachment(snapshot);
-										document.getElementById("contact-title")?.scrollIntoView();
+										scrollSectionIntoView("contact-title");
 									}}
 								/>
 							)}

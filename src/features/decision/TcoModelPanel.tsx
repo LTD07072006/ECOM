@@ -12,6 +12,7 @@ import {
 	type WageRegion,
 } from "./reference-costs";
 import { estimateTco, incentiveSchedule } from "./tco";
+import styles from "./tco-model.module.css";
 
 const PRESETS = {
 	standard: {
@@ -232,7 +233,7 @@ export function TcoModelPanel({
 		min = 0,
 		max?: number,
 	) => (
-		<label key={key}>
+		<label key={key} className={styles.field}>
 			{label}
 			<input
 				type="number"
@@ -246,20 +247,15 @@ export function TcoModelPanel({
 	);
 
 	return (
-		<section aria-labelledby="tco-title" className="panel">
-			<h2 id="tco-title">{t.title}</h2>
-			<p>{t.lede}</p>
-			<div
-				className="tco-inputs"
-				style={{
-					display: "grid",
-					gridTemplateColumns: "repeat(auto-fill, minmax(14rem, 1fr))",
-					gap: "0.75rem",
-				}}
-			>
+		<section aria-labelledby="tco-title" className={styles.panel}>
+			<header className={styles.header}>
+				<h2 id="tco-title">{t.title}</h2>
+				<p>{t.lede}</p>
+			</header>
+			<div className={`${styles.inputs} tco-inputs`}>
 				{num("horizon", t.horizon, 1, 10, 15)}
 				{num("discount", t.discount, 0.5, 0, 30)}
-				<label>
+				<label className={styles.field}>
 					{t.region}
 					<select
 						value={v.region}
@@ -277,7 +273,7 @@ export function TcoModelPanel({
 					</select>
 				</label>
 				{num("wageMultiple", t.wageMultiple, 0.1, 1, 10)}
-				<label>
+				<label className={styles.field}>
 					{t.voltage}
 					<select
 						value={v.voltage}
@@ -301,7 +297,7 @@ export function TcoModelPanel({
 				{num("growth", t.growth, 0.5, -20, 50)}
 				{num("variable", t.variable, 1, 0, 99)}
 				{num("containers", t.containers, 10)}
-				<label>
+				<label className={styles.field}>
 					{t.km}
 					<input
 						type="number"
@@ -313,16 +309,15 @@ export function TcoModelPanel({
 						}}
 					/>
 					{freightSource && (
-						<small>
+						<small className={styles.fieldNote}>
 							{t.freightAuto}: {freightSource}
 						</small>
 					)}
 				</label>
 				{num("costKm", t.costKm, 1000)}
-				<label style={{ gridColumn: "1 / -1" }}>
+				<label className={`${styles.field} ${styles.fieldFull}`}>
 					{t.incentive}
 					<select
-						style={{ maxWidth: "100%" }}
 						value={v.preset}
 						onChange={(e) => setV({ ...v, preset: e.target.value as Preset })}
 					>
@@ -333,7 +328,7 @@ export function TcoModelPanel({
 						))}
 					</select>
 				</label>
-				<label style={{ gridColumn: "1 / -1" }}>
+				<label className={styles.checkbox}>
 					<input
 						type="checkbox"
 						checked={v.pillar}
@@ -347,80 +342,75 @@ export function TcoModelPanel({
 				<p role="alert">{t.invalid}</p>
 			) : (
 				<>
-					<dl
-						className="tco-kpis"
-						style={{
-							display: "grid",
-							gridTemplateColumns: "repeat(auto-fill, minmax(10rem, 1fr))",
-							gap: "0.5rem",
-						}}
-					>
-						<div>
+					<dl className={`${styles.kpis} tco-kpis`}>
+						<div className={styles.kpi}>
 							<dt>{t.npv}</dt>
 							<dd>
 								{bn(result.npv)} {t.bnUnit}
 							</dd>
 						</div>
-						<div>
+						<div className={styles.kpi}>
 							<dt>{t.irr}</dt>
 							<dd>{pct(result.irr)}</dd>
 						</div>
-						<div>
+						<div className={styles.kpi}>
 							<dt>{t.payback}</dt>
 							<dd>{yrs(result.payback)}</dd>
 						</div>
-						<div>
+						<div className={styles.kpi}>
 							<dt>{t.dpayback}</dt>
 							<dd>{yrs(result.discountedPayback)}</dd>
 						</div>
-						<div>
+						<div className={styles.kpi}>
 							<dt>{t.incentiveGross}</dt>
 							<dd>
 								{bn(result.totals.incentiveGross)} {t.bnUnit}
 							</dd>
 						</div>
-						<div>
+						<div className={styles.kpi}>
 							<dt>{t.topUp}</dt>
 							<dd>
 								{bn(result.totals.topUp)} {t.bnUnit}
 							</dd>
 						</div>
-						<div>
+						<div className={styles.kpi}>
 							<dt>{t.incentiveNet}</dt>
 							<dd>
 								{bn(result.totals.incentiveNet)} {t.bnUnit}
 							</dd>
 						</div>
 					</dl>
-					<table>
-						<caption>{t.table}</caption>
-						<thead>
-							<tr>
-								{t.cols.map((c) => (
-									<th key={c} scope="col">
-										{c}
-									</th>
-								))}
-							</tr>
-						</thead>
-						<tbody>
-							{result.rows.map((r) => (
-								<tr key={r.year}>
-									<th scope="row">
-										{r.year} ({r.calendarYear})
-									</th>
-									<td>{bn(r.revenue)}</td>
-									<td>{bn(r.ebitda)}</td>
-									<td>{bn(r.cit)}</td>
-									<td>{bn(r.topUp)}</td>
-									<td>{bn(r.cashFlow)}</td>
+					<div className={styles.tableWrap}>
+						<table className={styles.table}>
+							<caption>{t.table}</caption>
+							<thead>
+								<tr>
+									{t.cols.map((c) => (
+										<th key={c} scope="col">
+											{c}
+										</th>
+									))}
 								</tr>
-							))}
-						</tbody>
-					</table>
+							</thead>
+							<tbody>
+								{result.rows.map((r) => (
+									<tr key={r.year}>
+										<th scope="row">
+											{r.year} ({r.calendarYear})
+										</th>
+										<td>{bn(r.revenue)}</td>
+										<td>{bn(r.ebitda)}</td>
+										<td>{bn(r.cit)}</td>
+										<td>{bn(r.topUp)}</td>
+										<td>{bn(r.cashFlow)}</td>
+									</tr>
+								))}
+							</tbody>
+						</table>
+					</div>
 				</>
 			)}
-			<details>
+			<details className={styles.sources}>
 				<summary>{t.sources}</summary>
 				<ul>
 					<li>

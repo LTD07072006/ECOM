@@ -157,7 +157,7 @@ export function ProvinceComparisonCharts({
 													width={barTrackWidth}
 													height={14}
 													rx="3"
-													fill="#e5e7eb"
+													fill="var(--bg-muted)"
 													fillOpacity="0.55"
 												/>
 												{bar.value !== null ? (
@@ -176,6 +176,7 @@ export function ProvinceComparisonCharts({
 															fontSize="11"
 															fontWeight="600"
 															fill="currentColor"
+															style={{ fontVariantNumeric: "tabular-nums" }}
 														>
 															{formatNumber(bar.value)}
 														</text>
@@ -185,7 +186,8 @@ export function ProvinceComparisonCharts({
 														x={valueColX}
 														y={y + 13}
 														fontSize="11"
-														fill="#6b7280"
+														fill="var(--text-placeholder)"
+														style={{ fontVariantNumeric: "tabular-nums" }}
 													>
 														— (N/A)
 													</text>

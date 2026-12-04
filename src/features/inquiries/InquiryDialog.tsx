@@ -28,6 +28,19 @@ export function InquiryDialog({
 		const previousFocus =
 			(document.activeElement as HTMLElement | null) ?? triggerRef.current;
 		const dialog = dialogRef.current;
+		const previousOverflow = document.body.style.overflow;
+		const inertElements: Array<{ element: HTMLElement; inert: boolean }> = [];
+		const landmarks = document.querySelectorAll<HTMLElement>(
+			"header, main, footer, #investor-chat-root, [data-chat-root]",
+		);
+
+		document.body.style.overflow = "hidden";
+		landmarks.forEach((element) => {
+			if (dialog && (element === dialog || element.contains(dialog))) return;
+			inertElements.push({ element, inert: element.inert });
+			element.inert = true;
+		});
+
 		const focusable = dialog
 			? Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR))
 			: [];
@@ -58,6 +71,10 @@ export function InquiryDialog({
 		document.addEventListener("keydown", handleKeyDown);
 		return () => {
 			document.removeEventListener("keydown", handleKeyDown);
+			document.body.style.overflow = previousOverflow;
+			inertElements.forEach(({ element, inert }) => {
+				element.inert = inert;
+			});
 			previousFocus?.focus();
 		};
 	}, [open]);

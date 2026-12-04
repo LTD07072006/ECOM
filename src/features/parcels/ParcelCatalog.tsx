@@ -1,6 +1,7 @@
 "use client";
 
 import "maplibre-gl/dist/maplibre-gl.css";
+import Link from "next/link";
 import type { FeatureCollection, MultiPolygon } from "geojson";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Map as MapLibreMap } from "maplibre-gl";
@@ -141,6 +142,8 @@ export function ParcelCatalog({ projectId }: { projectId?: string }) {
 	const mapNode = useRef<HTMLDivElement>(null);
 	const map = useRef<MapLibreMap | null>(null);
 	const data = useRef<Collection>({ type: "FeatureCollection", features: [] });
+	const dialogRef = useRef<HTMLDivElement>(null);
+	const lastTriggerRef = useRef<HTMLButtonElement | null>(null);
 	const query = useMemo(
 		() =>
 			buildParcelQuery({
@@ -316,7 +319,8 @@ export function ParcelCatalog({ projectId }: { projectId?: string }) {
 				const result: { data?: { id: string; name: string }[] } =
 					await response.json();
 				if (!result.data?.length) {
-					setNotice({ kind: "error", value: t.login });
+					setProjects([]);
+					setChooseParcel(parcelId);
 					return;
 				}
 				setProjects(result.data);
@@ -331,6 +335,50 @@ export function ParcelCatalog({ projectId }: { projectId?: string }) {
 	);
 	const update = <K extends keyof Filters>(key: K, value: Filters[K]) =>
 		setFilters((current) => ({ ...current, [key]: value }));
+	const closeDialog = useCallback(() => {
+		setChooseParcel(null);
+		setChooseProject("");
+	}, []);
+	useEffect(() => {
+		if (!chooseParcel) return;
+		const dialog = dialogRef.current;
+		if (!dialog) return;
+		const focusable = () =>
+			Array.from(
+				dialog.querySelectorAll<HTMLElement>(
+					'button:not([disabled]), select:not([disabled]), input:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
+				),
+			);
+		const firstFocusable = focusable()[0];
+		firstFocusable?.focus();
+		const previousOverflow = document.body.style.overflow;
+		document.body.style.overflow = "hidden";
+		const onKeyDown = (event: KeyboardEvent) => {
+			if (event.key === "Escape") {
+				event.preventDefault();
+				closeDialog();
+				return;
+			}
+			if (event.key !== "Tab") return;
+			const elements = focusable();
+			if (!elements.length) return;
+			const first = elements[0];
+			const last = elements[elements.length - 1];
+			if (event.shiftKey && document.activeElement === first) {
+				event.preventDefault();
+				last.focus();
+			} else if (!event.shiftKey && document.activeElement === last) {
+				event.preventDefault();
+				first.focus();
+			}
+		};
+		document.addEventListener("keydown", onKeyDown);
+		return () => {
+			document.removeEventListener("keydown", onKeyDown);
+			document.body.style.overflow = previousOverflow;
+			lastTriggerRef.current?.focus();
+		};
+	}, [chooseParcel, closeDialog]);
 	return (
 		<section className="panel" aria-label="Danh mục lô công nghiệp">
 			<form
@@ -482,9 +530,35 @@ export function ParcelCatalog({ projectId }: { projectId?: string }) {
 								<tr
 									key={parcel.id}
 									className={parcel.id === selected ? "is-selected" : undefined}
-									onClick={() => setSelected(parcel.id)}
+									onClick={(event) => {
+										if (
+											(event.target as HTMLElement).closest(
+												"button, a, input, select",
+											)
+										)
+											return;
+										setSelected(parcel.id);
+									}}
 								>
-									<td>{parcel.parkName}</td>
+									<td>
+										<button
+											type="button"
+											aria-pressed={parcel.id === selected}
+											onClick={() => setSelected(parcel.id)}
+											style={{
+												background: "none",
+												border: 0,
+												padding: 0,
+												font: "inherit",
+												color: "inherit",
+												textAlign: "left",
+												cursor: "pointer",
+												fontWeight: 600,
+											}}
+										>
+											{parcel.parkName}
+										</button>
+									</td>
 									<td>{parcel.code}</td>
 									<td>{t[parcel.kind]}</td>
 									<td>{formatArea(parcel.areaM2, locale)}</td>
@@ -506,6 +580,7 @@ export function ParcelCatalog({ projectId }: { projectId?: string }) {
 											disabled={pending === parcel.id}
 											onClick={(event) => {
 												event.stopPropagation();
+												lastTriggerRef.current = event.currentTarget;
 												void beginSave(parcel.id);
 											}}
 										>
@@ -519,45 +594,75 @@ export function ParcelCatalog({ projectId }: { projectId?: string }) {
 				</div>
 			)}
 			{chooseParcel && (
+				// biome-ignore lint/a11y/noStaticElementInteractions: the backdrop only dismisses the dialog; Escape and the Close button provide keyboard equivalents
 				<div
-					className="panel"
-					role="dialog"
-					aria-labelledby="parcel-project-title"
+					className="dialog-backdrop"
+					role="presentation"
+					onClick={(event) => {
+						if (event.target === event.currentTarget) closeDialog();
+					}}
 				>
-					<h2 id="parcel-project-title">{t.chooseProject}</h2>
-					<label>
-						{t.choose}
-						<select
-							value={chooseProject}
-							onChange={(event) => setChooseProject(event.target.value)}
-						>
-							<option value="">{t.choose}</option>
-							{projects.map((project) => (
-								<option key={project.id} value={project.id}>
-									{project.name}
-								</option>
-							))}
-						</select>
-					</label>
-					<div>
-						<button
-							className="btn btn-primary"
-							type="button"
-							disabled={!chooseProject}
-							onClick={() => {
-								if (chooseParcel && chooseProject)
-									void save(chooseParcel, chooseProject);
-							}}
-						>
-							{t.save}
-						</button>{" "}
-						<button
-							className="btn btn-quiet"
-							type="button"
-							onClick={() => setChooseParcel(null)}
-						>
-							{t.cancel}
-						</button>
+					<div
+						ref={dialogRef}
+						className="dialog-surface"
+						role="dialog"
+						aria-modal="true"
+						aria-labelledby="parcel-project-title"
+					>
+						<div className="dialog-header">
+							<h2 id="parcel-project-title">{t.chooseProject}</h2>
+							<button
+								className="btn btn-quiet"
+								type="button"
+								onClick={closeDialog}
+							>
+								{t.cancel}
+							</button>
+						</div>
+						{projects.length === 0 ? (
+							<div>
+								<p>
+									{locale === "vi"
+										? "Bạn chưa có dự án. Hãy tạo hoặc mở một dự án trước để lưu lô đất."
+										: "You do not have any projects yet. Create or open a project first to save this parcel."}
+								</p>
+								<Link href="/projects" className="btn btn-primary btn-sm">
+									{locale === "vi"
+										? "Tạo hoặc mở dự án"
+										: "Create or open a project"}
+								</Link>
+							</div>
+						) : (
+							<>
+								<label>
+									{t.choose}
+									<select
+										value={chooseProject}
+										onChange={(event) => setChooseProject(event.target.value)}
+									>
+										<option value="">{t.choose}</option>
+										{projects.map((project) => (
+											<option key={project.id} value={project.id}>
+												{project.name}
+											</option>
+										))}
+									</select>
+								</label>
+								<div>
+									<button
+										className="btn btn-primary"
+										type="button"
+										disabled={!chooseProject}
+										onClick={() => {
+											if (chooseParcel && chooseProject)
+												void save(chooseParcel, chooseProject);
+										}}
+									>
+										{t.save}
+									</button>
+								</div>
+							</>
+						)}
 					</div>
 				</div>
 			)}
