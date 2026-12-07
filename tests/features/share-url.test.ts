@@ -5,7 +5,13 @@ import {
 	scenarioShareUrl,
 } from "../../src/features/decision/scenario-url";
 import { MAP_OWNED_PARAMS } from "../../src/features/map/url-state";
-import { SITE_VISIT_OWNED_PARAMS } from "../../src/features/site-visit/site-visit-state";
+import { projectChange } from "../../src/features/projects/contract";
+import {
+	parseSiteVisitState,
+	SITE_VISIT_OWNED_PARAMS,
+	type SiteVisitState,
+	serializeSiteVisitState,
+} from "../../src/features/site-visit/site-visit-state";
 import { applyOwnedParams } from "../../src/lib/owned-url-params";
 
 test("owned replacement deletes stale values but retains unrelated multivalues", () => {
@@ -86,4 +92,31 @@ test("scenario share links keep unrelated keys and the current scenario", () => 
 		rentShock: -10,
 		elecShock: 15,
 	});
+});
+
+test("a saved project visit persists exactly the shared site-visit fields", () => {
+	const state: SiteVisitState = {
+		candidate: { label: "Saved site", longitude: 105.8, latitude: 21 },
+		destination: "DAD",
+		compareCandidates: [
+			{ label: "Saved comparison", longitude: 106, latitude: 22 },
+		],
+		itineraryStops: [
+			{ label: "HAN", longitude: 105.806999, latitude: 21.221201 },
+			{ label: "HPH", longitude: 106.724315, latitude: 20.817428 },
+		],
+	};
+	const parsed = projectChange.parse({ kind: "visit", route: state });
+	const stored = parsed.kind === "visit" ? parsed.route : null;
+
+	// Stored visits keep the same candidate, destination, comparison and stops a link carries.
+	expect(stored).toEqual(parseSiteVisitState(serializeSiteVisitState(state)));
+	expect(stored).toEqual(state);
+	// An empty visit is still rejected, so an empty save cannot erase a stored plan.
+	expect(
+		projectChange.safeParse({
+			kind: "visit",
+			route: { candidate: null, destination: "DAD" },
+		}).success,
+	).toBe(false);
 });
