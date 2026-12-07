@@ -6,7 +6,7 @@ import { useI18n } from "../../lib/i18n/provider";
 import type { Profile } from "../geography/types";
 import { estimateSensitivity } from "./capex-opex";
 import { executiveCostBrief } from "./executive-brief";
-import { serializeScenarioParams, type ScenarioParams } from "./scenario-url";
+import { scenarioShareUrl, type ScenarioParams } from "./scenario-url";
 import type { ScenarioSnapshot } from "../inquiries/validation";
 import {
 	matchIncentivesForSectorAndProvinces,
@@ -166,8 +166,7 @@ export function CapexOpexSimulator({
 			first && locations.every((item) => select(item) === select(first))
 				? select(first)
 				: undefined;
-		const url = new URL(window.location.href);
-		url.search = serializeScenarioParams({
+		const link = scenarioShareUrl(window.location.href, {
 			geos: provinces.map(({ code }) => code),
 			sector,
 			region: shared((item) => item.region),
@@ -176,9 +175,9 @@ export function CapexOpexSimulator({
 			area: first?.assumptions.areaM2,
 			rentShock,
 			elecShock,
-		}).toString();
+		});
 		try {
-			await navigator.clipboard.writeText(url.href);
+			await navigator.clipboard.writeText(link);
 			setCopyStatus("share.copied");
 		} catch {
 			setCopyStatus("share.failed");

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "../../lib/i18n/provider";
+import { applyOwnedParams } from "../../lib/owned-url-params";
 import { selectLogisticsDestinations } from "../map/logistics-network";
 import type { LogisticsOverview } from "../map/logistics-overview";
 import { canonicalInfrastructurePois } from "../map/proximity";
@@ -30,6 +31,7 @@ import {
 	toSiteVisitContext,
 } from "./site-context";
 import {
+	SITE_VISIT_OWNED_PARAMS,
 	type SiteVisitCandidate,
 	type SiteVisitState,
 	serializeSiteVisitState,
@@ -193,18 +195,7 @@ export function SiteVisitWorkspace({
 				itineraryStops,
 			}),
 		);
-		for (const key of [
-			"label",
-			"lng",
-			"lat",
-			"destination",
-			"compare",
-			"stops",
-		]) {
-			const value = shared.get(key);
-			if (value === null) url.searchParams.delete(key);
-			else url.searchParams.set(key, value);
-		}
+		applyOwnedParams(url, SITE_VISIT_OWNED_PARAMS, shared);
 		if (url.href !== window.location.href)
 			window.history.replaceState(window.history.state, "", url);
 	}, [

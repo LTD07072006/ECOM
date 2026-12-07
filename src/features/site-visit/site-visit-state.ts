@@ -20,6 +20,15 @@ export function createPinnedCandidate(
 	return { label: "Pinned location", longitude, latitude };
 }
 
+export const SITE_VISIT_OWNED_PARAMS = [
+	"label",
+	"lng",
+	"lat",
+	"destination",
+	"compare",
+	"stops",
+] as const;
+
 const validDestinationIds = new Set(
 	canonicalInfrastructurePois.map((poi) => poi.code),
 );
