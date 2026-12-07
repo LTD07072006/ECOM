@@ -244,7 +244,20 @@ paths:
                 required: [data, meta]
                 properties:
                   data: {type: array, items: {$ref: '#/components/schemas/Geography'}}
-                  meta: {type: object}
+                  meta:
+                    type: object
+                    properties:
+                      numericFilter:
+                        type: [object, 'null']
+                        properties:
+                          periodDataStatus:
+                            type: string
+                            enum: [usable, no_usable_data]
+                            description: >-
+                              Present for an explicit numeric filter period when
+                              a summary is available. Uses the requested level,
+                              before text, range, or quality filtering. A gap
+                              does not fall back to another period.
         '400': {$ref: '#/components/responses/BadRequest'}
         '429': {$ref: '#/components/responses/TooManyRequests'}
         '503': {$ref: '#/components/responses/Unavailable'}
@@ -986,10 +999,28 @@ paths:
             schema: {type: object}
       responses:
         '200':
-          description: Success.
+          description: Read-only preview of rows and summary.
           content:
             application/json:
               schema: {type: object}
+        '201':
+          description: >-
+            Commit result. The server rechecks duplicates under the project
+            write lock and marks rows skipped as current shortlist duplicates
+            with duplicateOf project. In-file duplicate labels are unchanged.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [rows, summary, inserted]
+                    properties:
+                      rows: {type: array, items: {type: object}}
+                      summary: {type: object}
+                      inserted: {type: integer, minimum: 0}
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {description: Insufficient project role.}
