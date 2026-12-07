@@ -3,6 +3,7 @@ import type { MultiPolygon, Polygon } from "geojson";
 import { databasePool } from "../../db/pool";
 import { safeSourceUrl } from "../../lib/source-url";
 import { searchTerms } from "./domain";
+import { defaultCohortOrderSql, usableCoverageSql } from "./cohort-policy";
 import type {
 	Catalog,
 	DatasetMetadata,
@@ -191,12 +192,11 @@ export async function loadDatabaseCatalog(
           and indicator.status = 'active' and ${publicReleaseConditions(sql)}
         ), cohorts as (
           select indicator_id, level, dataset_id, period_start, period_end, scope, unit, published_at,
-            count(distinct geo_id) as coverage
+            count(distinct geo_id) as coverage, ${usableCoverageSql(sql)} as usable_coverage
           from eligible group by indicator_id, level, dataset_id, period_start, period_end, scope, unit, published_at
         ), chosen as materialized (
           select distinct on (indicator_id, level) * from cohorts
-          order by indicator_id, level, period_end desc, coverage desc, published_at desc,
-            dataset_id, period_start desc, scope, unit
+          order by indicator_id, level, ${defaultCohortOrderSql(sql)}
         )
         select distinct on (e.geo_id, e.indicator_id) e.* from eligible e
         join chosen c on c.indicator_id = e.indicator_id and c.level = e.level and c.dataset_id = e.dataset_id
@@ -608,7 +608,7 @@ export async function loadComparableDatabaseCatalog(
         ), cohorts as (
           select indicator_id, level, dataset_id, period_start, period_end, scope, unit, published_at,
             count(distinct geo_id) as coverage,
-            count(distinct geo_id) filter (where value_numeric is not null and quality_status <> 'unavailable') as usable_coverage
+            ${usableCoverageSql(sql)} as usable_coverage
           from eligible
           group by indicator_id, level, dataset_id, period_start, period_end, scope, unit, published_at
         ), chosen as materialized (
@@ -728,6 +728,8 @@ export type SearchNumericFilterSummary = {
 	matchedCount: number;
 	excludedMissingCount: number;
 	excludedOutOfRangeCount: number;
+	/** Present only for an explicit numeric period. */
+	periodDataStatus?: "usable" | "no_usable_data";
 };
 
 export type SearchGeographiesResult = {
@@ -818,13 +820,12 @@ export async function searchDatabaseGeographies(
             and ${publicReleaseConditions(sql)}
         ), cohorts as (
           select indicator_id, level, dataset_id, period_start, period_end, scope, unit, published_at,
-            count(distinct geo_id) as coverage
+            count(distinct geo_id) as coverage, ${usableCoverageSql(sql)} as usable_coverage
           from eligible
           group by indicator_id, level, dataset_id, period_start, period_end, scope, unit, published_at
         ), chosen as materialized (
           select distinct on (indicator_id, level) * from cohorts
-          order by indicator_id, level, period_end desc, coverage desc, published_at desc,
-            dataset_id, period_start desc, scope, unit
+          order by indicator_id, level, ${defaultCohortOrderSql(sql)}
         )
         select distinct e.geo_id
         from eligible e
@@ -882,6 +883,7 @@ export async function searchDatabaseGeographies(
 						matched_count: number;
 						excluded_missing_count: number;
 						excluded_out_of_range_count: number;
+						period_usable: boolean;
 					}[]
 				>`
           with eligible as (
@@ -898,17 +900,17 @@ export async function searchDatabaseGeographies(
               and indicator.status = 'active'
               and geo.geography_version_id = ${release.geography_version_id}
               and geo.valid_from <= current_date and (geo.valid_to is null or geo.valid_to >= current_date)
+              and (${level}::text is null or geo.level = ${level}::text)
               and (${periodFilter}::text is null or observation.period_label = ${periodFilter}::text)
               and ${publicReleaseConditions(sql)}
           ), cohorts as (
             select indicator_id, level, dataset_id, period_start, period_end, scope, unit, published_at,
-              count(distinct geo_id) as coverage
+              count(distinct geo_id) as coverage, ${usableCoverageSql(sql)} as usable_coverage
             from eligible
             group by indicator_id, level, dataset_id, period_start, period_end, scope, unit, published_at
           ), chosen as (
             select distinct on (indicator_id, level) * from cohorts
-            order by indicator_id, level, period_end desc, coverage desc, published_at desc,
-              dataset_id, period_start desc, scope, unit
+            order by indicator_id, level, ${defaultCohortOrderSql(sql)}
           ), chosen_obs as (
             select distinct on (e.geo_id) e.*
             from eligible e
@@ -971,7 +973,8 @@ export async function searchDatabaseGeographies(
                   and (${minVal}::numeric is null or value_numeric >= ${minVal}::numeric)
                   and (${maxVal}::numeric is null or value_numeric <= ${maxVal}::numeric)
                 )
-            )::int as excluded_out_of_range_count
+            )::int as excluded_out_of_range_count,
+            (select coalesce(bool_or(usable_coverage > 0), false) from chosen) as period_usable
           from evaluated
         `;
 
@@ -986,6 +989,13 @@ export async function searchDatabaseGeographies(
 						matchedCount: summaryRow.matched_count,
 						excludedMissingCount: summaryRow.excluded_missing_count,
 						excludedOutOfRangeCount: summaryRow.excluded_out_of_range_count,
+						...(periodFilter
+							? {
+									periodDataStatus: summaryRow.period_usable
+										? ("usable" as const)
+										: ("no_usable_data" as const),
+								}
+							: {}),
 					};
 				}
 			}
