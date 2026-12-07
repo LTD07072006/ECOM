@@ -1,4 +1,10 @@
+import type { TransactionSql } from "postgres";
 import { databasePool } from "../../db/pool";
+import {
+	applyProjectDuplicates,
+	type ImportCandidate,
+	type ImportRowResult,
+} from "../candidate-import/parse";
 import { PROJECT_CANDIDATE_LIMIT } from "./candidates";
 import type {
 	Project,
@@ -277,6 +283,21 @@ export async function addCandidates(
 	}[],
 ): Promise<ProjectCandidate[]> {
 	if (rows.length === 0) return [];
+	return databasePool().begin((sql) =>
+		insertCandidatesUnderLock(sql, projectId, actor, rows),
+	);
+}
+
+/**
+ * Lock the project, admit the importable rows under that lock and insert them.
+ * `rows` must already carry file-duplicate classification; project duplicates and
+ * capacity are re-checked here so concurrent commits cannot both be admitted.
+ */
+export async function commitCandidateImport(
+	projectId: string,
+	actor: string,
+	rows: readonly ImportRowResult[],
+): Promise<{ rows: ImportRowResult[]; inserted: number }> {
 	return databasePool().begin(async (sql) => {
 		await sql`
 			select project_id
@@ -284,26 +305,76 @@ export async function addCandidates(
 			where project_id = ${projectId}
 			for update
 		`;
-		const [count] = await sql<{ count: number }[]>`
-			select count(*)::int as count
-			from market_entry.site_project_candidates
-			where project_id = ${projectId}
+		const candidates = await sql<CandidateRow[]>`
+			select candidate_id, project_id, name, address, latitude, longitude, source, parcel_id, note, created_at
+			from market_entry.site_project_candidates where project_id = ${projectId}
+			order by created_at, candidate_id
 		`;
-		if (Number(count?.count ?? 0) + rows.length > PROJECT_CANDIDATE_LIMIT)
-			throw new Error("project_candidate_limit");
-
-		const inserted: ProjectCandidate[] = [];
-		for (const row of rows) {
-			const result = await sql<CandidateRow[]>`
-				insert into market_entry.site_project_candidates (project_id, name, address, latitude, longitude, source, parcel_id, note, created_by)
-				values (${projectId}, ${row.name}, ${row.address}, ${row.lat}, ${row.lng}, ${row.source}, ${row.parcelId ?? null}, ${row.note ?? null}, ${actor})
-				on conflict (project_id, parcel_id) where parcel_id is not null do nothing
-				returning candidate_id, project_id, name, address, latitude, longitude, source, parcel_id, note, created_at
-			`;
-			if (result[0]) inserted.push(rowToCandidate(result[0]));
-		}
-		return inserted;
+		const existing: ImportCandidate[] = candidates.map((candidate) => ({
+			name: candidate.name,
+			lat: Number(candidate.latitude),
+			lng: Number(candidate.longitude),
+		}));
+		const reclassified = applyProjectDuplicates(rows, existing);
+		const admitted = reclassified.filter(
+			(row): row is Extract<ImportRowResult, { ok: true }> =>
+				row.ok && row.duplicateOf === null,
+		);
+		const inserted = await insertCandidatesUnderLock(
+			sql,
+			projectId,
+			actor,
+			admitted.map((row) => ({
+				name: row.name,
+				address: row.address,
+				lat: row.lat,
+				lng: row.lng,
+				source: "csv" as const,
+			})),
+		);
+		return { rows: reclassified, inserted: inserted.length };
 	});
+}
+
+async function insertCandidatesUnderLock(
+	sql: TransactionSql,
+	projectId: string,
+	actor: string,
+	rows: {
+		name: string;
+		address: string | null;
+		lat: number;
+		lng: number;
+		source: "manual" | "csv" | "parcel";
+		parcelId?: string | null;
+		note?: string | null;
+	}[],
+): Promise<ProjectCandidate[]> {
+	await sql`
+		select project_id
+		from market_entry.site_projects
+		where project_id = ${projectId}
+		for update
+	`;
+	const [count] = await sql<{ count: number }[]>`
+		select count(*)::int as count
+		from market_entry.site_project_candidates
+		where project_id = ${projectId}
+	`;
+	if (Number(count?.count ?? 0) + rows.length > PROJECT_CANDIDATE_LIMIT)
+		throw new Error("project_candidate_limit");
+
+	const inserted: ProjectCandidate[] = [];
+	for (const row of rows) {
+		const result = await sql<CandidateRow[]>`
+			insert into market_entry.site_project_candidates (project_id, name, address, latitude, longitude, source, parcel_id, note, created_by)
+			values (${projectId}, ${row.name}, ${row.address}, ${row.lat}, ${row.lng}, ${row.source}, ${row.parcelId ?? null}, ${row.note ?? null}, ${actor})
+			on conflict (project_id, parcel_id) where parcel_id is not null do nothing
+			returning candidate_id, project_id, name, address, latitude, longitude, source, parcel_id, note, created_at
+		`;
+		if (result[0]) inserted.push(rowToCandidate(result[0]));
+	}
+	return inserted;
 }
 
 export async function listCandidates(

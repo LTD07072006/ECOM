@@ -1,13 +1,13 @@
 import { z } from "zod";
 import {
-	type ImportRowResult,
 	parseCsv,
 	summarizeImport,
+	validateImportFile,
 	validateImportRows,
 } from "../../../../../../features/candidate-import/parse";
 import { requireProjectAccess } from "../../../../../../features/projects/access";
 import {
-	addCandidates,
+	commitCandidateImport,
 	listCandidates,
 } from "../../../../../../features/projects/repository";
 import { boundedQuery, observeApi } from "../../../../../../lib/api-operations";
@@ -97,38 +97,34 @@ export async function POST(
 			) {
 				return error(missingHeaderMessage(parsedCsv.headers), 400);
 			}
-			const existing = await listCandidates(projectId);
-			const results = validateImportRows(
-				parsedCsv.rows,
-				existing.map((candidate) => ({
-					name: candidate.name,
-					lat: candidate.lat,
-					lng: candidate.lng,
-				})),
-			);
-			const summary = summarizeImport(results);
-			if (!parsedBody.data.commit)
-				return json({ data: { rows: results, summary } });
+			if (!parsedBody.data.commit) {
+				const existing = await listCandidates(projectId);
+				const results = validateImportRows(
+					parsedCsv.rows,
+					existing.map((candidate) => ({
+						name: candidate.name,
+						lat: candidate.lat,
+						lng: candidate.lng,
+					})),
+				);
+				return json({
+					data: { rows: results, summary: summarizeImport(results) },
+				});
+			}
 
-			const rowsToInsert = results
-				.filter(
-					(row): row is Extract<ImportRowResult, { ok: true }> =>
-						row.ok && row.duplicateOf === null,
-				)
-				.map((row) => ({
-					name: row.name,
-					address: row.address,
-					lat: row.lat,
-					lng: row.lng,
-					source: "csv" as const,
-				}));
-			const inserted = await addCandidates(
+			const committed = await commitCandidateImport(
 				projectId,
 				access.identity.actor,
-				rowsToInsert,
+				validateImportFile(parsedCsv.rows),
 			);
 			return json(
-				{ data: { rows: results, summary, inserted: inserted.length } },
+				{
+					data: {
+						rows: committed.rows,
+						summary: summarizeImport(committed.rows),
+						inserted: committed.inserted,
+					},
+				},
 				{ status: 201 },
 			);
 		},
