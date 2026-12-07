@@ -941,6 +941,7 @@ export const en = {
 
 	"comparison.period": "Reference period",
 	"comparison.latestCommon": "Latest shared period",
+	"cohort.noUsablePeriod": "No usable data for {period}.",
 	"search.period": "Period",
 	"search.quality": "Quality",
 	"search.allQuality": "All verified/supported",
@@ -978,6 +979,8 @@ export const en = {
 	"decision.scenarioExported":
 		"Exported scenario report ({format}) with sources and timestamp.",
 	"decision.publishedStudiesTitle": "Published customer needs studies",
+	"decision.evidenceReadUnavailable":
+		"Customer needs evidence is temporarily unavailable.",
 	"decision.demoBadge": "DEMO — Synthetic",
 	"decision.questionId": "Question ID (optional)",
 	"decision.evidenceMetaSummary":
@@ -1523,6 +1526,7 @@ export const en = {
 		"Live: calculated by the current routing provider.",
 	"siteVisit.routeStatus.baseline":
 		"Baseline: dated or fallback estimate, not a current traffic route.",
+	"siteVisit.routeStatus.notCalculated": "Route not yet calculated",
 	"siteVisit.routeStatus.unavailable":
 		"Unavailable: no usable route measurement is available.",
 	"siteVisit.routeStatus.advisory":

@@ -947,6 +947,7 @@ export const vi: Record<MessageKey, string> = {
 
 	"comparison.period": "Kỳ dữ liệu so sánh",
 	"comparison.latestCommon": "Kỳ chung mới nhất",
+	"cohort.noUsablePeriod": "Không có dữ liệu sử dụng được cho kỳ {period}.",
 	"search.period": "Kỳ số liệu",
 	"search.quality": "Chất lượng dữ liệu",
 	"search.allQuality": "Tất cả (xác minh / hỗ trợ)",
@@ -985,6 +986,8 @@ export const vi: Record<MessageKey, string> = {
 	"decision.scenarioExported":
 		"Đã xuất báo cáo kịch bản ({format}) kèm đầy đủ nguồn và thời gian.",
 	"decision.publishedStudiesTitle": "Nghiên cứu nhu cầu khách hàng đã công bố",
+	"decision.evidenceReadUnavailable":
+		"Tạm thời không thể tải dữ liệu khảo sát nhu cầu khách hàng.",
 	"decision.demoBadge": "DEMO — Dữ liệu mẫu",
 	"decision.questionId": "Mã câu hỏi khảo sát (tùy chọn)",
 	"decision.evidenceMetaSummary":
@@ -1525,6 +1528,7 @@ export const vi: Record<MessageKey, string> = {
 		"Live: được tính bởi nhà cung cấp định tuyến hiện tại.",
 	"siteVisit.routeStatus.baseline":
 		"Baseline: ước tính từ dữ liệu cũ hoặc dự phòng, không phải tuyến giao thông hiện tại.",
+	"siteVisit.routeStatus.notCalculated": "Chưa tính tuyến đường",
 	"siteVisit.routeStatus.unavailable":
 		"Unavailable: không có số đo tuyến hợp lệ.",
 	"siteVisit.routeStatus.advisory":
