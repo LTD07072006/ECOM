@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { randomBytes, randomUUID } from "node:crypto";
 import { POST } from "../../src/app/api/projects/[projectId]/candidates/import/route";
 import { databasePool } from "../../src/db/pool";
@@ -64,14 +64,17 @@ type ImportResponse = {
 };
 
 describe.skipIf(!run)("candidate CSV import route", () => {
-	const previousOperators = process.env.ECOM_OPERATORS;
+	let previousOperators: string | undefined;
 	const token = randomBytes(32).toString("base64url");
 	const actor = `swd-d-${randomUUID().slice(0, 8)}`;
 	const projectIds: string[] = [];
 
-	process.env.ECOM_OPERATORS = JSON.stringify([
-		{ id: actor, role: "steward", token },
-	]);
+	beforeAll(() => {
+		previousOperators = process.env.ECOM_OPERATORS;
+		process.env.ECOM_OPERATORS = JSON.stringify([
+			{ id: actor, role: "steward", token },
+		]);
+	});
 
 	afterAll(async () => {
 		if (previousOperators === undefined) delete process.env.ECOM_OPERATORS;
