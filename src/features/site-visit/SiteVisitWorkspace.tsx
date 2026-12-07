@@ -10,7 +10,13 @@ import { CandidateSearch } from "./CandidateSearch";
 import { compareCandidateRoutes, limitCandidates } from "./compare";
 import { DriveTimePanel } from "./DriveTimePanel";
 import { driveColors, driveMinutes } from "./drive-time";
-import { type ItineraryLeg, itinerarySummary } from "./itinerary";
+import {
+	adjacentLegs,
+	type ItineraryLeg,
+	itineraryLegKey,
+	itinerarySummary,
+	legRequest,
+} from "./itinerary";
 import { LogisticsNetworkPanel } from "./LogisticsNetworkPanel";
 import type { RouteAssessment } from "./route-assessment";
 import { SiteVisitMap } from "./SiteVisitMap";
@@ -29,6 +35,34 @@ import {
 	serializeSiteVisitState,
 } from "./site-visit-state";
 import { useDriveTime } from "./useDriveTime";
+
+function ItineraryLegDetail({ leg }: { leg: ItineraryLeg | null }) {
+	const { t } = useI18n();
+	if (!leg)
+		return (
+			<small data-leg-status="not-calculated">
+				{t("siteVisit.routeStatus.notCalculated")}
+			</small>
+		);
+	if (leg.status === "unavailable")
+		return (
+			<small data-leg-status="unavailable">
+				{t("siteVisit.routeStatus.unavailable")}
+			</small>
+		);
+	return (
+		<small data-leg-status={leg.status}>
+			{leg.status === "baseline"
+				? `${t("siteVisit.fallback")}${leg.observedOn ? ` · ${leg.observedOn}` : ""}`
+				: `${leg.provider ?? "none"} · ${leg.calculatedOn ? new Date(leg.calculatedOn).toLocaleString() : t("siteVisit.unavailable")}`}
+			{leg.sourceUrl ? (
+				<a href={leg.sourceUrl} target="_blank" rel="noreferrer">
+					{t("siteVisit.source")}
+				</a>
+			) : null}
+		</small>
+	);
+}
 
 export function SiteVisitWorkspace({
 	initialState,
@@ -79,7 +113,9 @@ export function SiteVisitWorkspace({
 	const [itineraryStops, setItineraryStops] = useState<SiteVisitCandidate[]>(
 		initialState.itineraryStops ?? [],
 	);
-	const [itineraryLegs, setItineraryLegs] = useState<ItineraryLeg[]>([]);
+	const [itineraryLegs, setItineraryLegs] = useState<
+		ReadonlyMap<string, ItineraryLeg>
+	>(() => new Map());
 	const nearbyContext = useMemo(
 		() =>
 			toSiteVisitContext(
@@ -286,55 +322,80 @@ export function SiteVisitWorkspace({
 	};
 	const calculateItinerary = useCallback(async () => {
 		if (itineraryStops.length < 2) return;
+		const unresolved = itineraryStops.slice(1).flatMap((stop, index) => {
+			const from = itineraryStops[index];
+			if (!from) return [];
+			const request = legRequest(from, stop);
+			const key = itineraryLegKey(request);
+			return itineraryLegs.has(key) ? [] : [{ from, key, request, stop }];
+		});
+		if (unresolved.length === 0) return;
 		setPending(true);
-		const legs: Array<ItineraryLeg | null> = await Promise.all(
-			itineraryStops.slice(1).map(async (stop, index) => {
-				const from = itineraryStops[index];
-				if (!from) return null;
-				try {
-					const response = await fetch("/api/site-visit/route", {
-						method: "POST",
-						headers: { "Content-Type": "application/json" },
-						body: JSON.stringify({
-							origin: [from.longitude, from.latitude],
-							destination: [stop.longitude, stop.latitude],
-							destinationId: stop.label,
-							destinationName: stop.label,
-						}),
-					});
-					if (!response.ok) throw new Error("unavailable");
-					const payload = (await response.json()) as { data?: RouteAssessment };
-					if (!payload.data || payload.data.mode === "unavailable")
-						throw new Error("unavailable");
-					return {
-						fromId: from.label,
-						toId: stop.label,
-						distanceMeters: payload.data.distanceMeters,
-						durationSeconds: payload.data.durationSeconds,
-						status: (payload.data.mode === "baseline"
-							? "baseline"
-							: "live") as ItineraryLeg["status"],
-						provider: payload.data.provider,
-						calculatedOn: payload.data.calculatedOn,
-						observedOn: payload.data.observedOn,
-						sourceUrl: payload.data.sourceUrl,
-					} as ItineraryLeg;
-				} catch {
-					return {
-						fromId: from.label,
-						toId: stop.label,
-						distanceMeters: 0,
-						durationSeconds: 0,
-						status: "unavailable",
-					} as ItineraryLeg;
-				}
-			}),
-		);
-		setItineraryLegs(legs.filter((leg): leg is ItineraryLeg => leg !== null));
-		setPending(false);
-	}, [itineraryStops]);
+		try {
+			const measured = await Promise.all(
+				unresolved.map(async ({ from, key, request, stop }) => {
+					try {
+						const response = await fetch("/api/site-visit/route", {
+							method: "POST",
+							headers: { "Content-Type": "application/json" },
+							body: JSON.stringify({
+								origin: request.origin,
+								destination: request.destination,
+								destinationId: request.destinationId,
+								destinationName: stop.label,
+							}),
+						});
+						if (!response.ok) throw new Error("unavailable");
+						const payload = (await response.json()) as {
+							data?: RouteAssessment;
+						};
+						if (!payload.data || payload.data.mode === "unavailable")
+							throw new Error("unavailable");
+						return [
+							key,
+							{
+								fromId: from.label,
+								toId: stop.label,
+								distanceMeters: payload.data.distanceMeters,
+								durationSeconds: payload.data.durationSeconds,
+								status: payload.data.mode === "baseline" ? "baseline" : "live",
+								provider: payload.data.provider,
+								calculatedOn: payload.data.calculatedOn,
+								observedOn: payload.data.observedOn,
+								sourceUrl: payload.data.sourceUrl,
+							},
+						] as const;
+					} catch {
+						return [
+							key,
+							{
+								fromId: from.label,
+								toId: stop.label,
+								distanceMeters: 0,
+								durationSeconds: 0,
+								status: "unavailable",
+							},
+						] as const;
+					}
+				}),
+			);
+			setItineraryLegs((current) => {
+				const next = new Map(current);
+				// Completions carry the key captured at send, so a reorder while pending
+				// cannot reassign them, and a stored exact match is never replaced.
+				for (const [key, leg] of measured)
+					if (!next.has(key)) next.set(key, leg);
+				return next;
+			});
+		} finally {
+			setPending(false);
+		}
+	}, [itineraryLegs, itineraryStops]);
 	const compareRows = compareCandidateRoutes(compareResults);
-	const summary = itinerarySummary(itineraryLegs);
+	const currentLegs = adjacentLegs(itineraryStops, itineraryLegs);
+	const summary = itinerarySummary(
+		currentLegs.filter((leg): leg is ItineraryLeg => leg !== null),
+	);
 	return (
 		<main className="site-visit-page" id="site-visit-main" tabIndex={-1}>
 			<header className="site-visit-hero">
@@ -656,24 +717,8 @@ export function SiteVisitWorkspace({
 								>
 									↑
 								</button>
-								{itineraryLegs[index - 1] ? (
-									<small>
-										{itineraryLegs[index - 1]?.provider ?? "none"} ·{" "}
-										{itineraryLegs[index - 1]?.calculatedOn
-											? new Date(
-													itineraryLegs[index - 1]?.calculatedOn ?? "",
-												).toLocaleString()
-											: "unavailable"}
-										{itineraryLegs[index - 1]?.sourceUrl ? (
-											<a
-												href={itineraryLegs[index - 1]?.sourceUrl}
-												target="_blank"
-												rel="noreferrer"
-											>
-												{t("siteVisit.source")}
-											</a>
-										) : null}
-									</small>
+								{currentLegs[index - 1] !== undefined ? (
+									<ItineraryLegDetail leg={currentLegs[index - 1] ?? null} />
 								) : null}
 								<button
 									type="button"
