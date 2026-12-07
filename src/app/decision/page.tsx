@@ -1,17 +1,17 @@
+import nextDynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
-import nextDynamic from "next/dynamic";
 import manifest from "../../../data/sprint1/manifest.json";
 import atlas from "../../features/decision/assets/vietnam-provinces.webp";
-import { loadPublicCatalog } from "../../features/geography/catalog";
-import { getProfile } from "../../features/geography/domain";
-import { RetailScenario } from "../../features/decision/RetailScenario";
-import { decisionIndicatorCodes } from "../../features/decision/model";
-import { loadLegalChecklistBySector } from "../../features/decision/legal-readiness-repository";
 import { loadInvestmentIncentives } from "../../features/decision/investment-incentives-repository";
 import { loadInvestmentOpportunities } from "../../features/decision/investment-opportunities-repository";
+import { loadLegalChecklistBySector } from "../../features/decision/legal-readiness-repository";
 import { loadVerifiedMarketActors } from "../../features/decision/market-actors-repository";
-import { loadPublishedSurveyStudies } from "../../features/decision/survey-evidence-repository";
+import { decisionIndicatorCodes } from "../../features/decision/model";
+import { RetailScenario } from "../../features/decision/RetailScenario";
+import { loadPublishedSurveyStudiesResult } from "../../features/decision/survey-evidence-repository";
+import { loadPublicCatalog } from "../../features/geography/catalog";
+import { getProfile } from "../../features/geography/domain";
 import { getI18n } from "../../lib/i18n/server";
 
 export const dynamic = "force-dynamic";
@@ -27,7 +27,7 @@ export default async function DecisionPage() {
 		{ t },
 		catalog,
 		legalChecklistBySector,
-		surveyStudies,
+		surveyRead,
 		investmentIncentives,
 		investmentOpportunities,
 		verifiedMarketActors,
@@ -35,7 +35,7 @@ export default async function DecisionPage() {
 		getI18n(),
 		loadPublicCatalog(undefined, true, "province"),
 		loadLegalChecklistBySector(),
-		loadPublishedSurveyStudies(),
+		loadPublishedSurveyStudiesResult(),
 		loadInvestmentIncentives(),
 		loadInvestmentOpportunities(),
 		loadVerifiedMarketActors(),
@@ -92,7 +92,7 @@ export default async function DecisionPage() {
 				<RetailScenario
 					provinces={provinces}
 					legalChecklistBySector={legalChecklistBySector}
-					surveyStudies={surveyStudies}
+					surveyRead={surveyRead}
 					investmentIncentives={investmentIncentives}
 					investmentOpportunities={investmentOpportunities}
 					marketActors={verifiedMarketActors}

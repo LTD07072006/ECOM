@@ -4,8 +4,8 @@ import { databasePool } from "../../db/pool";
 import { safeSourceUrl } from "../../lib/source-url";
 import type { SectorId } from "./model";
 import {
-	canonicalSurveyResponseType,
 	type CustomerType,
+	canonicalSurveyResponseType,
 	parseSegmentProfile,
 	type SegmentProfile,
 } from "./survey-framework";
@@ -223,16 +223,40 @@ async function loadStudies(options: {
 	);
 }
 
+/**
+ * The published study read is tagged so a failed query never looks like an empty
+ * published set. The legacy array function keeps unrelated callers unchanged.
+ */
+export type PublishedSurveyRead =
+	| { status: "ok"; studies: PublishedSurveyStudy[] }
+	| { status: "unavailable" };
+
+export async function loadPublishedSurveyStudiesResult(
+	sector?: SectorId,
+	geoIds?: string[],
+	customerType?: CustomerType,
+): Promise<PublishedSurveyRead> {
+	try {
+		return {
+			status: "ok",
+			studies: await loadStudies({ sector, geoIds, customerType }),
+		};
+	} catch {
+		return { status: "unavailable" };
+	}
+}
+
 export async function loadPublishedSurveyStudies(
 	sector?: SectorId,
 	geoIds?: string[],
 	customerType?: CustomerType,
 ) {
-	try {
-		return await loadStudies({ sector, geoIds, customerType });
-	} catch {
-		return [];
-	}
+	const read = await loadPublishedSurveyStudiesResult(
+		sector,
+		geoIds,
+		customerType,
+	);
+	return read.status === "ok" ? read.studies : [];
 }
 
 export function listAllSurveyStudies() {
