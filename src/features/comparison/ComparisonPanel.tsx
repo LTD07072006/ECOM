@@ -143,6 +143,16 @@ export function ComparisonPanel({
 			: { profiles: [], comparison: null };
 	const availablePeriods =
 		current && "availablePeriods" in current ? current.availablePeriods : [];
+	const periodOptions =
+		period && !availablePeriods.includes(period)
+			? [period, ...availablePeriods]
+			: availablePeriods;
+	const explicitPeriodGap =
+		period !== "" &&
+		profiles.length >= 2 &&
+		profiles.every((profile) =>
+			profile.observations.every((observation) => observation.value === null),
+		);
 	const resolvedBaselineIndex = Math.max(
 		0,
 		profiles.findIndex((profile) => profile.id === baselineId),
@@ -203,7 +213,11 @@ export function ComparisonPanel({
 				<p className="muted">{t("comparison.loading")}</p>
 			) : (
 				<>
-					{!comparison.compatible ? (
+					{explicitPeriodGap ? (
+						<p className="banner banner--warning" role="status">
+							{t("cohort.noUsablePeriod", { period })}
+						</p>
+					) : !comparison.compatible ? (
 						<p className="banner banner--warning">
 							{tc(comparison.reasonCode, comparison.reason)}
 						</p>
@@ -226,7 +240,7 @@ export function ComparisonPanel({
 									))}
 								</select>
 							</label>
-							{availablePeriods.length > 0 && (
+							{periodOptions.length > 0 && (
 								<label className="form-field">
 									{t("comparison.period")}
 									<select
@@ -235,7 +249,7 @@ export function ComparisonPanel({
 										onChange={(event) => setPeriod(event.target.value)}
 									>
 										<option value="">{t("comparison.latestCommon")}</option>
-										{availablePeriods.map((item) => (
+										{periodOptions.map((item) => (
 											<option key={item} value={item}>
 												{item}
 											</option>

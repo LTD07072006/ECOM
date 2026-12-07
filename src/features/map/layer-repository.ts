@@ -2,7 +2,10 @@ import { createHash } from "node:crypto";
 import type { Point } from "geojson";
 import { databasePool } from "../../db/pool";
 import { safeSourceUrl } from "../../lib/source-url";
-import { compareCohortPriority } from "../geography/cohort-policy";
+import {
+	compareCohortPriority,
+	usableCoverage,
+} from "../geography/cohort-policy";
 import {
 	loadPublishedGeography,
 	publishedDatasetColumns,
@@ -174,7 +177,7 @@ export async function loadMapLayers(): Promise<MapLayers> {
 						compareCohortPriority(
 							{
 								periodEnd: left.layer.periodEnd,
-								coverage: Object.keys(left.layer.values).length,
+								coverage: usableCoverage(left.layer.values),
 								publishedAt: left.publishedAt,
 								datasetId: left.layer.dataset.id ?? "",
 								periodStart: left.layer.periodStart,
@@ -183,7 +186,7 @@ export async function loadMapLayers(): Promise<MapLayers> {
 							},
 							{
 								periodEnd: right.layer.periodEnd,
-								coverage: Object.keys(right.layer.values).length,
+								coverage: usableCoverage(right.layer.values),
 								publishedAt: right.publishedAt,
 								datasetId: right.layer.dataset.id ?? "",
 								periodStart: right.layer.periodStart,
