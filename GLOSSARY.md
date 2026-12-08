@@ -1,6 +1,6 @@
 # Vietnam Investor Platform
 
-This glossary defines the shared language for the investor site-visit and logistics context. It keeps map observations, route estimates, and shared survey state distinct.
+This glossary defines shared terms for published data, investment assessment, and site visits. It keeps map observations, evidence, and route estimates distinct.
 
 ## Site visit
 
@@ -34,9 +34,13 @@ _Avoid_: Official route, guaranteed route, traffic-certified route.
 A dated or fallback estimate retained for comparison when a current route is unavailable or a fallback source is used.
 _Avoid_: Live route, official estimate.
 
+**Route not yet calculated**:
+A route for the currently selected, ordered pair of stops that has not been assessed with those inputs. An estimate for the reverse direction is a different route.
+_Avoid_: Unavailable route.
+
 **Unavailable route**:
-A selected destination for which no usable route measurement is available. It must not be displayed as a zero-distance result or as a map line.
-_Avoid_: Zero route, failed route (the user needs the data state, not an implementation error).
+A route that was assessed but has no usable measurement. It must not be displayed as a zero-distance result or as a map line.
+_Avoid_: Zero route, failed route, route not yet calculated.
 
 ## Shared state and evidence
 
@@ -51,3 +55,13 @@ _Avoid_: Saved project, persisted analysis.
 **Advisory estimate**:
 A route measurement suitable for early comparison, but not a traffic, truck-access, regulatory, or investment guarantee.
 _Avoid_: Recommendation, commitment, guarantee.
+
+## Published data and assessment
+
+**Default published cohort**:
+The published group of comparable observations used when no period is explicitly selected. Coverage counts places with a usable observation for the indicator, not unavailable placeholders, and takes precedence over recency.
+_Avoid_: Latest release (the newest release may cover fewer places).
+
+**Verified evidence**:
+Published evidence that has been verified. It qualifies for official assessment only when it covers the selected places and meets the scenario’s evidence requirements; a self-reported draft does not replace it.
+_Avoid_: Self-reported evidence, simulated evidence.
