@@ -10,7 +10,8 @@ import {
 import { DEFAULT_RFI_QUESTIONS } from "../../src/features/rfi/types";
 
 const run = process.env.RUN_DB_TESTS === "1";
-const sql = databasePool();
+// Open the pool only when the suite runs, so a plain `bun test` needs no database.
+const sql = run ? databasePool() : (undefined as never);
 let projectId = "";
 let otherProjectId = "";
 let firstCandidateId = "";
@@ -120,6 +121,7 @@ describe.skipIf(!run)("RFI repository integration", () => {
 });
 
 afterAll(async () => {
+	if (!run) return;
 	if (projectId)
 		await sql`delete from market_entry.site_projects where project_id = ${projectId}`;
 	if (otherProjectId)
