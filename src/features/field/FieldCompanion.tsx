@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ProjectSurvey } from "../projects/types";
 import {
 	type ChecklistEntry,
@@ -50,6 +50,18 @@ export function FieldCompanion({ projectId }: { projectId: string }) {
 	const [status, setStatus] = useState("");
 	const [caption, setCaption] = useState("");
 
+	// Latest selection + visible items for async fences: a save, load or sync that
+	// started before a survey switch must never paint the previous survey.
+	const selectionRef = useRef({ projectId, surveyId });
+	selectionRef.current = { projectId, surveyId };
+	const itemsRef = useRef<ChecklistItems>({});
+	const isActive = useCallback(
+		(key: { projectId: string; surveyId: string }) =>
+			selectionRef.current.projectId === key.projectId &&
+			selectionRef.current.surveyId === key.surveyId,
+		[],
+	);
+
 	const checklist = useMemo(
 		() =>
 			createChecklistSync(createChecklistStorage(), createChecklistTransport()),
@@ -69,19 +81,22 @@ export function FieldCompanion({ projectId }: { projectId: string }) {
 		const photos = await flush();
 		let synced = photos.sent;
 		let rejected = photos.rejected;
-		for (const key of await checklist.pendingKeys()) {
-			const state = await checklist.flush(key);
-			if (state.kind === "saved") synced += 1;
-			if (state.kind === "rejected") rejected += 1;
-			if (key.projectId === projectId && key.surveyId === surveyId)
-				setSyncState(state);
-		}
+		// Every key drains on its own sender; a slow key never blocks another.
+		await Promise.all(
+			(await checklist.pendingKeys()).map(async (key) => {
+				const state = await checklist.flush(key);
+				if (state.kind === "saved") synced += 1;
+				if (state.kind === "rejected") rejected += 1;
+				// Read the live selection: a stale run must not label the active survey.
+				if (isActive(key)) setSyncState(state);
+			}),
+		);
 		if (synced || rejected)
 			setStatus(
 				`Đã đồng bộ ${synced} mục${rejected ? `, ${rejected} mục bị từ chối` : ""}.`,
 			);
 		await refreshQueue();
-	}, [checklist, projectId, refreshQueue, surveyId]);
+	}, [checklist, isActive, refreshQueue]);
 
 	useEffect(() => {
 		if ("serviceWorker" in navigator)
@@ -118,15 +133,19 @@ export function FieldCompanion({ projectId }: { projectId: string }) {
 	useEffect(() => {
 		if (!surveyId) return;
 		const controller = new AbortController();
+		const key = { projectId, surveyId };
 		let current = true;
+		itemsRef.current = {};
 		setItems({});
 		setSyncState(null);
 		const cached = localStorage.getItem(cacheKey(surveyId));
 		checklist
-			.load({ projectId, surveyId }, controller.signal)
+			.load(key, controller.signal)
 			.then((result) => {
 				if (!current) return;
-				setItems(result.items ?? (cached ? JSON.parse(cached) : {}));
+				const next = result.items ?? (cached ? JSON.parse(cached) : {});
+				itemsRef.current = next;
+				setItems(next);
 				setSyncState(draftState(result.draft));
 			})
 			.catch(() => {});
@@ -139,24 +158,37 @@ export function FieldCompanion({ projectId }: { projectId: string }) {
 	async function update(id: ChecklistItemId, patch: Partial<ChecklistEntry>) {
 		if (!surveyId) return;
 		const key = { projectId, surveyId };
-		const draft = await checklist.edit(key, items, id, patch);
+		// Chain rapid edits synchronously so consecutive patches are never dropped.
+		const base = itemsRef.current;
+		const next: ChecklistItems = {
+			...base,
+			[id]: { status: null, ...base[id], ...patch },
+		};
+		itemsRef.current = next;
+		setItems(next);
+		localStorage.setItem(cacheKey(key.surveyId), JSON.stringify(next));
+		const draft = await checklist.edit(key, base, id, patch);
+		if (!isActive(key)) return; // the edit stays with its own project/survey
+		itemsRef.current = draft.items;
 		setItems(draft.items);
-		localStorage.setItem(cacheKey(surveyId), JSON.stringify(draft.items));
 		setSyncState({ kind: "pending", revision: draft.revision });
 		await refreshQueue();
-		setSyncState(await checklist.flush(key));
+		const state = await checklist.flush(key);
+		if (isActive(key)) setSyncState(state);
 		await refreshQueue();
 	}
 
 	async function discardDraft() {
 		if (!surveyId || syncState?.kind !== "rejected") return;
-		const result = await checklist.discard(
-			{ projectId, surveyId },
-			syncState.revision,
-		);
-		if (result.discarded) {
+		const key = { projectId, surveyId };
+		const result = await checklist.discard(key, syncState.revision);
+		if (result.discarded && isActive(key)) {
+			itemsRef.current = result.items;
 			setItems(result.items);
-			localStorage.setItem(cacheKey(surveyId), JSON.stringify(result.items));
+			localStorage.setItem(
+				cacheKey(key.surveyId),
+				JSON.stringify(result.items),
+			);
 			setSyncState({ kind: "saved" });
 		}
 		await refreshQueue();

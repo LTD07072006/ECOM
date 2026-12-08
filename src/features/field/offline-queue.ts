@@ -220,20 +220,52 @@ export function createChecklistStorage(): ChecklistStorage {
 		},
 
 		pendingKeys() {
-			return transact<ChecklistKey[]>("readonly", (store, done) => {
+			// Upgrade path: legacy latest-wins rows are drained here too, atomically,
+			// so an edit queued offline before this deploy still reaches the server
+			// without reopening the survey.
+			return transact<ChecklistKey[]>("readwrite", (store, done) => {
 				const request = store.getAll();
 				request.onsuccess = () => {
-					const records = request.result as ChecklistDraftRecord[];
+					const records = request.result as (
+						| ChecklistDraftRecord
+						| ChecklistSavedRecord
+						| QueuedChecklist
+					)[];
+					const drafts = new Map<string, ChecklistDraftRecord>();
+					for (const record of records)
+						if (record.kind === "checklist-draft")
+							drafts.set(`${record.projectId}/${record.surveyId}`, record);
+					for (const record of records) {
+						if (record.kind !== "checklist") continue;
+						if (
+							typeof record.projectId !== "string" ||
+							typeof record.surveyId !== "string"
+						)
+							continue;
+						if (drafts.has(`${record.projectId}/${record.surveyId}`)) {
+							// A newer revisioned draft wins; the legacy row never overwrites it.
+							store.delete(record.id);
+							continue;
+						}
+						const migrated: ChecklistDraftRecord = {
+							id: draftId(record),
+							kind: "checklist-draft",
+							projectId: record.projectId,
+							surveyId: record.surveyId,
+							revision: crypto.randomUUID(),
+							items: record.items as ChecklistItems,
+							state: "pending",
+						};
+						store.put(migrated);
+						store.delete(record.id);
+						drafts.set(`${record.projectId}/${record.surveyId}`, migrated);
+					}
 					done(
-						records
-							.filter(
-								(record) =>
-									record.kind === "checklist-draft" &&
-									record.state === "pending",
-							)
-							.map((record) => ({
-								projectId: record.projectId,
-								surveyId: record.surveyId,
+						[...drafts.values()]
+							.filter((draft) => draft.state === "pending")
+							.map((draft) => ({
+								projectId: draft.projectId,
+								surveyId: draft.surveyId,
 							})),
 					);
 				};
