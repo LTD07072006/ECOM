@@ -1,34 +1,81 @@
+/* Reading pages (investor guide, inquiry status, privacy): one measure, ruled hierarchy. */
 .read-page {
-	width: min(56rem, 100%);
+	--lane-ink: #142d43;
+	--lane-ink-2: #3f5666;
+	--lane-ink-3: #55707f;
+	--lane-paper: #edf3f6;
+	--lane-surface: #f5f8fa;
+	--lane-card: #ffffff;
+	--lane-rule: #d5e0e6;
+	--lane-rule-strong: #b8c9d3;
+	--lane-teal: #086b60;
+	--lane-teal-deep: #05544b;
+	--lane-teal-tint: #e0eeea;
+}
+
+.read-page :where(a, button, input, select, summary, textarea):focus-visible {
+	outline-color: var(--lane-teal);
+	box-shadow: 0 0 0 4px rgb(8 107 96 / 0.16);
+}
+
+.read-page {
+	width: min(58rem, 100%);
+	min-height: calc(100vh - 64px);
 	margin: 0 auto;
-	padding: var(--space-6);
+	padding: clamp(1.5rem, 3vw, 3rem) var(--shell-gutter) 4rem;
+	background: var(--lane-paper);
+	color: var(--lane-ink);
 }
 
 .read-sheet {
-	padding: var(--space-6);
-	background: var(--bg-card);
-	border: 1px solid var(--border-subtle);
-	border-radius: var(--radius-panel);
-	box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+	margin: 0;
+	padding: 0;
+	background: transparent;
+	border: 0;
+	border-radius: 0;
+	box-shadow: none;
 }
 
 .read-column {
 	max-width: 68ch;
+	margin-inline: auto;
+	color: var(--lane-ink-2);
+	font-size: 1rem;
 }
 
 .read-column h1 {
-	margin-top: var(--space-3);
+	margin-top: var(--space-2);
 	margin-bottom: var(--space-4);
+	padding-bottom: var(--space-3);
+	border-bottom: 1px solid var(--lane-rule-strong);
+	color: var(--lane-ink);
+	font-size: 1.75rem;
+	font-weight: 600;
+	letter-spacing: -0.026em;
+	line-height: 1.2;
+	text-wrap: balance;
 }
 
 .read-column h2 {
 	margin-top: 2.25rem;
 	margin-bottom: 0.75rem;
+	padding-top: 1.25rem;
+	border-top: 1px solid var(--lane-rule);
+	color: var(--lane-ink);
+	font-size: 1.1875rem;
+	font-weight: 600;
+	letter-spacing: -0.02em;
+	line-height: 1.3;
+	text-wrap: balance;
 }
 
 .read-column h3 {
 	margin-top: 1.75rem;
-	margin-bottom: 0.5rem;
+	margin-bottom: 0.4rem;
+	color: var(--lane-ink);
+	font-size: 1rem;
+	font-weight: 600;
+	letter-spacing: -0.012em;
 }
 
 .read-column p,
@@ -40,42 +87,80 @@
 	margin: 0 0 1rem;
 }
 
+.read-column strong {
+	color: var(--lane-ink);
+	font-weight: 600;
+}
+
 .read-column a {
+	color: var(--lane-teal);
 	text-decoration-thickness: from-font;
-	text-underline-offset: 0.18em;
+	text-underline-offset: 0.2em;
 	transition:
 		color 150ms ease-out,
 		background-color 150ms ease-out;
 }
 
 .read-column a:hover {
-	background: var(--status-info-bg);
-	color: var(--accent-primary-deep);
+	background: var(--lane-teal-tint);
+	color: var(--lane-teal-deep);
 }
 
 .read-column a:focus-visible {
-	border-radius: var(--radius-control);
-	background: var(--status-info-bg);
+	border-radius: 4px;
+	background: var(--lane-teal-tint);
+}
+
+.read-page .btn-primary {
+	border-color: var(--lane-ink);
+	background: var(--lane-ink);
+	color: #ffffff;
+	font-weight: 600;
+}
+
+.read-page .btn-primary:hover:not(:disabled) {
+	border-color: #0c1f2f;
+	background: #0c1f2f;
+	color: #ffffff;
+}
+
+.read-page .btn-secondary,
+.read-page .btn-quiet {
+	border-color: var(--lane-rule-strong);
+	background: var(--lane-card);
+	color: var(--lane-ink-2);
+}
+
+.read-page .btn-secondary:hover:not(:disabled),
+.read-page .btn-quiet:hover:not(:disabled) {
+	background: var(--lane-surface);
+	color: var(--lane-ink);
 }
 
 .read-column ol,
 .read-column ul {
 	margin: 0 0 1.25rem;
-	padding-left: 1.5rem;
+	padding-left: 1.4rem;
 	display: grid;
 	gap: var(--space-2);
 }
 
+.read-column ol li::marker {
+	color: var(--lane-ink-3);
+	font-variant-numeric: tabular-nums;
+	font-weight: 600;
+}
+
 .read-meta-line {
-	color: var(--text-secondary);
-	font-size: var(--text-sm);
+	color: var(--lane-ink-3);
+	font-size: 0.8125rem;
 	font-weight: 600;
 }
 
 .read-glossary {
 	margin-top: 2rem;
 	padding-top: var(--space-4);
-	border-top: 1px solid var(--border-subtle);
+	border-top: 1px solid var(--lane-rule-strong);
 }
 
 .read-glossary dl {
@@ -85,13 +170,13 @@
 }
 
 .read-glossary dt {
+	color: var(--lane-ink);
 	font-weight: 600;
-	color: var(--text-primary);
 }
 
 .read-glossary dd {
 	margin: var(--space-1) 0 0;
-	color: var(--text-secondary);
+	color: var(--lane-ink-2);
 	line-height: 1.6;
 }
 
@@ -113,13 +198,14 @@
 
 .status-stepper li {
 	padding: var(--space-3) var(--space-2);
-	border: 1px solid var(--border-subtle);
-	border-radius: var(--radius-control);
+	border: 1px solid var(--lane-rule);
+	border-radius: 7px;
 	text-align: center;
-	font-size: var(--text-xs);
+	font-size: 0.75rem;
 	font-weight: 600;
-	color: var(--text-secondary);
-	background: var(--bg-surface);
+	line-height: 1.35;
+	color: var(--lane-ink-3);
+	background: var(--lane-surface);
 	transition:
 		background-color 150ms ease-out,
 		color 150ms ease-out,
@@ -127,19 +213,20 @@
 }
 
 .status-stepper li:hover {
-	background: var(--bg-card);
-	border-color: var(--accent-primary);
+	background: var(--lane-card);
+	border-color: var(--lane-rule-strong);
+	color: var(--lane-ink-2);
 }
 
 .status-stepper li[data-state="done"] {
-	border-color: var(--status-info-border);
-	background: var(--status-info-bg);
-	color: var(--status-info-fg);
+	border-color: #a9cfc4;
+	background: var(--lane-teal-tint);
+	color: var(--lane-teal-deep);
 }
 
 .status-stepper li[data-state="current"] {
-	border-color: var(--accent-primary);
-	background: var(--accent-primary);
+	border-color: var(--lane-teal);
+	background: var(--lane-teal);
 	color: #ffffff;
 }
 
@@ -149,20 +236,21 @@
 	gap: var(--space-2) var(--space-4);
 	margin: var(--space-4) 0;
 	padding: var(--space-4);
-	background: var(--bg-surface);
-	border: 1px solid var(--border-subtle);
-	border-radius: var(--radius-control);
+	background: var(--lane-surface);
+	border: 1px solid var(--lane-rule);
+	border-radius: 8px;
 }
 
 .status-meta-list dt {
-	color: var(--text-secondary);
-	font-size: var(--text-sm);
+	color: var(--lane-ink-3);
+	font-size: 0.8125rem;
 	font-weight: 600;
 }
 
 .status-meta-list dd {
 	margin: 0;
-	font-size: var(--text-sm);
+	color: var(--lane-ink);
+	font-size: 0.875rem;
 	font-weight: 600;
 	font-variant-numeric: tabular-nums;
 }
@@ -171,12 +259,15 @@
 	.read-page {
 		padding: var(--space-4);
 	}
-	.read-sheet {
-		padding: var(--space-4);
+
+	.read-column h1 {
+		font-size: 1.5rem;
 	}
+
 	.status-stepper {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
+
 	.status-meta-list {
 		grid-template-columns: minmax(0, 1fr);
 	}
@@ -184,9 +275,6 @@
 
 @media (max-width: 30rem) {
 	.read-page {
-		padding: var(--space-3);
-	}
-	.read-sheet {
 		padding: var(--space-3);
 	}
 }

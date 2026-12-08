@@ -406,6 +406,47 @@ export function SiteVisitWorkspace({
 				</div>
 			</header>
 			<section className="site-visit-layout">
+				{/* Map first in DOM: on narrow screens the map is reachable above the
+				    options pane and tab order follows what is seen. */}
+				<div id="site-visit-map" className="site-visit-map-wrap" tabIndex={-1}>
+					<SiteVisitMap
+						wemapEnabled={wemapEnabled}
+						candidate={candidate}
+						context={context}
+						driveContours={
+							driveTime.status.kind === "ready"
+								? driveTime.status.result.data
+								: null
+						}
+						route={route}
+						network={networkOverview}
+						selectedDestinationCode={selectedDestinationCode}
+						onCandidateChange={selectCandidate}
+						onDestinationSelect={setSelectedDestinationCode}
+						onContextSelect={setSelectedContext}
+					/>
+					<div className="site-visit-legend">
+						<span>
+							<i className="site-visit-legend-dot site-visit-legend-dot--candidate" />
+							{t("siteVisit.candidate")}
+						</span>
+						<span>
+							<i className="site-visit-legend-dot" />
+							{t("siteVisit.infrastructure")}
+						</span>
+						{driveTime.status.kind === "ready" &&
+							driveMinutes.map((minutes) => (
+								<span key={minutes}>
+									<i
+										className="site-visit-legend-dot"
+										style={{ background: driveColors[minutes] }}
+										aria-hidden="true"
+									/>
+									{t("driveTime.minutes", { minutes })}
+								</span>
+							))}
+					</div>
+				</div>
 				<aside className="site-visit-panel">
 					<fieldset className="site-visit-filter-group">
 						<div className="site-visit-filter-heading">
@@ -567,45 +608,6 @@ export function SiteVisitWorkspace({
 						</div>
 					)}
 				</aside>
-				<div id="site-visit-map" className="site-visit-map-wrap" tabIndex={-1}>
-					<SiteVisitMap
-						wemapEnabled={wemapEnabled}
-						candidate={candidate}
-						context={context}
-						driveContours={
-							driveTime.status.kind === "ready"
-								? driveTime.status.result.data
-								: null
-						}
-						route={route}
-						network={networkOverview}
-						selectedDestinationCode={selectedDestinationCode}
-						onCandidateChange={selectCandidate}
-						onDestinationSelect={setSelectedDestinationCode}
-						onContextSelect={setSelectedContext}
-					/>
-					<div className="site-visit-legend">
-						<span>
-							<i className="site-visit-legend-dot site-visit-legend-dot--candidate" />
-							{t("siteVisit.candidate")}
-						</span>
-						<span>
-							<i className="site-visit-legend-dot" />
-							{t("siteVisit.infrastructure")}
-						</span>
-						{driveTime.status.kind === "ready" &&
-							driveMinutes.map((minutes) => (
-								<span key={minutes}>
-									<i
-										className="site-visit-legend-dot"
-										style={{ background: driveColors[minutes] }}
-										aria-hidden="true"
-									/>
-									{t("driveTime.minutes", { minutes })}
-								</span>
-							))}
-					</div>
-				</div>
 			</section>
 			{candidate && (
 				<LogisticsNetworkPanel
