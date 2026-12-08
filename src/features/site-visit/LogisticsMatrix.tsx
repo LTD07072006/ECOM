@@ -39,7 +39,6 @@ export function LogisticsMatrix({
 		>
 			<div className="site-visit-matrix-heading">
 				<div>
-					<p className="site-visit-kicker">Route matrix</p>
 					<h2 id="site-visit-matrix-title">Site connections</h2>
 					<details className="site-visit-route-status-help">
 						<summary>{t("siteVisit.routeStatus")}</summary>

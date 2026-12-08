@@ -5,7 +5,6 @@
 	padding: var(--space-5);
 	border: 1px solid var(--border-subtle);
 	border-radius: var(--radius-panel);
-	box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
 	background: var(--bg-surface);
 	font-variant-numeric: tabular-nums;
 }
@@ -36,6 +35,7 @@
 }
 
 .actionBtn {
+	min-height: var(--control-major);
 	padding: 0.45rem 0.85rem;
 	border: 1px solid var(--border-control);
 	border-radius: var(--radius-control);
@@ -83,13 +83,13 @@
 }
 
 .trackBtn:hover {
-	border-color: var(--accent-primary);
+	border-color: var(--accent-teal);
 }
 
 .trackBtnActive {
-	border-color: var(--accent-primary);
-	background: var(--status-info-bg);
-	box-shadow: inset 0 0 0 1px var(--accent-primary);
+	border-color: var(--accent-teal);
+	background: var(--status-success-bg);
+	color: var(--accent-teal-deep);
 }
 
 .trackTitle {
@@ -103,8 +103,7 @@
 	font-size: var(--text-sm);
 	color: var(--text-secondary);
 	padding: var(--space-3);
-	border-left: 3px solid var(--accent-primary);
-	background: var(--bg-card);
+	border-block: var(--border-hairline);
 }
 
 .kpiStrip {
@@ -114,10 +113,8 @@
 }
 
 .kpiCard {
-	padding: var(--space-3);
-	border: 1px solid var(--border-subtle);
-	border-radius: var(--radius-control);
-	background: var(--bg-card);
+	padding-block: var(--space-3);
+	border-top: var(--border-hairline);
 }
 
 .kpiLabel {
@@ -148,7 +145,7 @@
 
 .progressFill {
 	height: 100%;
-	background: var(--accent-primary);
+	background: var(--accent-teal);
 	transition: width 240ms var(--ease-out);
 }
 

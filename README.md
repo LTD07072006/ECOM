@@ -163,9 +163,11 @@ Chọn **Explore a retail scenario** trên trang chính, chọn ngành **Retail*
 
 Với từng chỉ tiêu và cấp địa bàn, hồ sơ chọn một tập số liệu công bố theo kỳ kết thúc mới nhất, tiếp theo là độ phủ và thời điểm công bố. Bản đồ mặc định dùng cùng thứ tự. Nếu tập được chọn thiếu một địa bàn, địa bàn đó hiển thị thiếu dữ liệu. Bộ điều khiển bản đồ cho phép chọn rõ một nguồn khác và xem chất lượng, kỳ, phương pháp và giấy phép của giá trị tại tỉnh đã chọn. So sánh giữ các chỉ tiêu tương thích và giải thích lý do từng chỉ tiêu còn lại không so sánh được.
 
-### Bản đồ khảo sát địa điểm
+### Bản đồ nền và khảo sát địa điểm
 
-Mở `/site-visit` để xem bản đồ, điểm hạ tầng và tuyến khảo sát. Đặt `WEMAP_MAP_TOKEN` trong `.env` để máy chủ tải style và tile WeMap. Nếu biến này để trống, hệ thống dùng `NEXT_PUBLIC_WEMAP_TOKEN`. Chỉ cấu hình `NEXT_PUBLIC_WEMAP_TOKEN` với key được phép dùng trên trình duyệt cho tìm kiếm địa chỉ. Có thể cấp `WEMAP_SERVER_TOKEN` riêng cho tính tuyến từ máy chủ.
+Đặt `WEMAP_MAP_TOKEN` trong `.env` để máy chủ lấy bản đồ nền WeMap cho bản đồ tỉnh, khảo sát, lô đất và bản đồ ứng viên. Trình duyệt tải dữ liệu qua API của ECOM, không nhận token này. Nếu biến này để trống, hệ thống dùng `NEXT_PUBLIC_WEMAP_TOKEN`. Chỉ cấu hình `NEXT_PUBLIC_WEMAP_TOKEN` với key được phép dùng trên trình duyệt cho tìm kiếm địa chỉ. Có thể cấp `WEMAP_SERVER_TOKEN` riêng cho tính tuyến từ máy chủ.
+
+Mở `/site-visit` để xem điểm hạ tầng và tuyến khảo sát.
 
 Để dùng **Vùng tiếp cận theo thời gian**, đặt `ECOM_VALHALLA_URL` trong `.env` thành URL gốc của dịch vụ Valhalla có dữ liệu đường Việt Nam. Nếu cổng định tuyến yêu cầu bearer token, đặt thêm `ECOM_VALHALLA_TOKEN` trên máy chủ. Khi phát triển cục bộ, có thể đặt `ECOM_VALHALLA_URL=https://valhalla1.openstreetmap.de` để gửi vài lượt thử tới [dịch vụ demo Valhalla](https://valhalla.github.io/valhalla/start/introduction/#public-demo-server). Production dùng dịch vụ có quyền vận hành riêng. Khởi động lại ứng dụng sau khi đổi cấu hình.
 
@@ -173,7 +175,7 @@ Mở `/site-visit` để xem bản đồ, điểm hạ tầng và tuyến khảo
 2. Bấm **Tính vùng tiếp cận**. Máy chủ chỉ gửi hai tọa độ tới Valhalla. Bản đồ vẽ các vùng 10, 20 và 30 phút đi ô tô dựa trên mạng đường, theo vận tốc mô hình và chưa tính giao thông trực tiếp.
 3. Đọc số điểm cộng dồn ở từng mốc. Điểm bán lấy từ bộ bán lẻ thí điểm. Điểm bán đánh dấu là đối thủ vẫn nằm trong tổng điểm bán. Hạ tầng dùng bản công bố mới nhất cho từng nhóm hoặc điểm danh mục tham chiếu ở nhóm thiếu bản công bố. Các số đếm phản ánh độ phủ của danh mục hiện có.
 
-Khởi động lại ứng dụng sau khi đổi key. Docker Compose truyền các biến vào container khi chạy. Khi style WeMap không tải được, trang hiển thị bản đồ nền OpenStreetMap và báo rõ nguồn đang dùng.
+Khởi động lại ứng dụng sau khi đổi key. Docker Compose truyền các biến vào container khi chạy. Khi không tải được cấu hình bản đồ nền WeMap, bản đồ tỉnh thử OpenFreeMap rồi chuyển sang bản đồ ranh giới tích hợp nếu cần. Các bản đồ đường phố còn lại dùng nền OpenStreetMap dự phòng.
 
 ### 2. Gửi inquiry và xử lý bằng quyền steward
 

@@ -31,8 +31,9 @@ test("retail scenario filters and compares provinces before explaining why scori
 	await hanoi.focus();
 	await hanoi.press("Space");
 	await expect(hanoi).toBeChecked();
-	const other = places.locator('input[type="checkbox"]:not(:checked)').first();
-	await other.check();
+	const other = places.getByLabel("Hồ Chí Minh City", { exact: true });
+	await other.click();
+	await expect(other).toBeChecked();
 	const comparison = page.getByRole("heading", {
 		name: "Compare published context",
 	});
@@ -97,8 +98,11 @@ test("weight sensitivity varies all four manufacturing criteria in explicit what
 		});
 	}).toPass({ timeout: 15_000 });
 	const places = page.getByRole("group", { name: "Provinces" });
-	await places.getByLabel("Hà Nội City", { exact: true }).check();
-	await places.getByLabel("Hồ Chí Minh City", { exact: true }).check();
+	for (const name of ["Hà Nội City", "Hồ Chí Minh City"]) {
+		const province = places.getByLabel(name, { exact: true });
+		await province.click();
+		await expect(province).toBeChecked();
+	}
 	const sensitivity = page.getByRole("region", { name: "Weight sensitivity" });
 	await expect(sensitivity).toContainText("Sensitivity is available once");
 	await page

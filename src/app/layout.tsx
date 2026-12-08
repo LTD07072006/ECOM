@@ -9,7 +9,6 @@ import "./styles/internal.css";
 import "./styles/site-visit.css";
 import "./styles/chat.css";
 import { SiteHeader } from "../components/SiteHeader";
-import { InvestorChatWidget } from "../features/ai/InvestorChatWidget";
 import { LocaleProvider } from "../lib/i18n/provider";
 import { getI18n } from "../lib/i18n/server";
 
@@ -22,7 +21,11 @@ const beVietnamPro = Be_Vietnam_Pro({
 
 export async function generateMetadata(): Promise<Metadata> {
 	const { t } = await getI18n();
-	return { title: t("meta.appTitle"), description: t("meta.appDescription") };
+	return {
+		title: t("meta.appTitle"),
+		description: t("meta.appDescription"),
+		icons: "/icon.svg",
+	};
 }
 
 export default async function RootLayout({
@@ -41,7 +44,6 @@ export default async function RootLayout({
 						Hồ Chí Minh tỷ đồng
 					</span>
 					{children}
-					<InvestorChatWidget />
 				</LocaleProvider>
 			</body>
 		</html>

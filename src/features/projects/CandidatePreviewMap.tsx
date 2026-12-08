@@ -12,7 +12,11 @@ import {
 } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "../../lib/i18n/provider";
-import { loadBasemap, osmAttribution } from "../map/wemap-basemap";
+import {
+	loadBasemap,
+	osmAttribution,
+	recoverWemapBasemap,
+} from "../map/wemap-basemap";
 import styles from "./candidate-import.module.css";
 import type { CandidateDraft } from "./candidates";
 
@@ -71,6 +75,7 @@ export default function CandidatePreviewMap({
 					attributionControl: { compact: true },
 					style: basemap.style,
 				});
+				recoverWemapBasemap(map, basemap, rasterStyle);
 				map.addControl(
 					new NavigationControl({ showCompass: false }),
 					"top-right",

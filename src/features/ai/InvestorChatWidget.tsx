@@ -246,11 +246,25 @@ export function InvestorChatWidget() {
 				ref={launcherRef}
 				type="button"
 				className="chat-launcher"
+				aria-label={t.launcher}
+				title={t.launcher}
 				aria-expanded={open}
 				aria-controls="investor-chat-drawer"
 				onClick={() => setOpen((prev) => !prev)}
 			>
-				{t.launcher}
+				<svg
+					viewBox="0 0 24 24"
+					width="19"
+					height="19"
+					fill="none"
+					stroke="currentColor"
+					strokeWidth="1.6"
+					strokeLinejoin="round"
+					aria-hidden="true"
+				>
+					<path d="M20 15a2 2 0 0 1-2 2h-6l-4 4v-4H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2zM8 9h8M8 12h5" />
+				</svg>
+				<span>{t.launcher}</span>
 			</button>
 
 			{open && (

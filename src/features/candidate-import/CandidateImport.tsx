@@ -3,7 +3,11 @@
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocale } from "../../lib/i18n/provider";
-import { loadBasemap, osmAttribution } from "../map/wemap-basemap";
+import {
+	loadBasemap,
+	osmAttribution,
+	recoverWemapBasemap,
+} from "../map/wemap-basemap";
 import type { ImportRowResult } from "./parse";
 import { previewBounds } from "./preview";
 
@@ -173,6 +177,7 @@ export function CandidateImport({
 				renderWorldCopies: false,
 				attributionControl: { compact: true },
 			});
+			recoverWemapBasemap(map, basemap, rasterStyle);
 			map.on("load", () => {
 				if (!map || disposed) return;
 				map.addSource("import-candidates", {

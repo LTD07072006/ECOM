@@ -194,7 +194,13 @@ async function createProject(page: Page, name: string) {
 		if (!stewardToken)
 			throw new Error("Set E2E_RELEASE_STEWARD_TOKEN for project E2E.");
 		await page.getByLabel("Operator token").fill(stewardToken);
+		const reloadedProjects = page.waitForResponse(
+			(response) =>
+				new URL(response.url()).pathname === "/api/projects" &&
+				response.request().method() === "GET",
+		);
 		await page.getByRole("button", { name: "Sign in", exact: true }).click();
+		expect((await reloadedProjects).status()).toBe(200);
 	}
 	await expect(page.getByLabel("Project name")).toBeVisible();
 	await page.getByLabel("Project name").fill(name);

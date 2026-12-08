@@ -1559,6 +1559,10 @@ export const en = {
 	"siteVisit.share": "Share itinerary",
 	"siteVisit.calculateItinerary": "Calculate itinerary legs",
 	"siteVisit.mapData": "Map data:",
+	"siteVisit.mapAria": "Site visit map",
+	"siteVisit.mapHint":
+		"Click the map to place a survey point. Drag the pin to adjust it, or pan with the arrow keys and use the map center.",
+	"siteVisit.pinCenter": "Set point at map center",
 	"siteVisit.mapLoading": "Loading the map…",
 	"siteVisit.mapFallback": "Showing the OpenStreetMap basemap.",
 	"siteVisit.mapUnavailable": "The map could not load. Try reloading the page.",

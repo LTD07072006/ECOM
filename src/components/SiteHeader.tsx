@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useRef } from "react";
+import { InvestorChatWidget } from "../features/ai/InvestorChatWidget";
 import { InquiryDialog } from "../features/inquiries/InquiryDialog";
 import { useI18n } from "../lib/i18n/provider";
 import { LocaleSwitcher } from "../lib/i18n/switcher";
@@ -196,6 +197,7 @@ export function SiteHeader() {
 									triggerClassName="btn btn-cta"
 								/>
 							)}
+							{!isInternal && <InvestorChatWidget />}
 						</div>
 					</div>
 					<nav

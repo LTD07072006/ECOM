@@ -6,7 +6,11 @@ import type { Map as MapLibreMap, StyleSpecification } from "maplibre-gl";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocale } from "../../lib/i18n/provider";
-import { loadBasemap, osmAttribution } from "../map/wemap-basemap";
+import {
+	loadBasemap,
+	osmAttribution,
+	recoverWemapBasemap,
+} from "../map/wemap-basemap";
 import type { LeaseStatus, Parcel, ParcelKind } from "./types";
 import { buildParcelQuery, formatArea, leaseStatusLabel } from "./ui-helpers";
 
@@ -222,6 +226,7 @@ export function ParcelCatalog({ projectId }: { projectId?: string }) {
 				attributionControl: { compact: true },
 				dragRotate: false,
 			});
+			recoverWemapBasemap(instance, basemap, rasterStyle);
 			map.current = instance;
 			instance.addControl(
 				new NavigationControl({ showCompass: false }),

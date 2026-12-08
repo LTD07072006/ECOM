@@ -55,6 +55,22 @@ test("WeMap style and tile metadata use same-origin URLs and keep the key server
 	}
 });
 
+test("unconfigured WeMap style is a no-content response with no network error", async () => {
+	const { WEMAP_MAP_TOKEN, NEXT_PUBLIC_WEMAP_TOKEN } = process.env;
+	delete process.env.WEMAP_MAP_TOKEN;
+	delete process.env.NEXT_PUBLIC_WEMAP_TOKEN;
+	try {
+		const response = await getAsset("style.json");
+		expect(response.status).toBe(204);
+		expect(await response.text()).toBe("");
+	} finally {
+		if (WEMAP_MAP_TOKEN !== undefined)
+			process.env.WEMAP_MAP_TOKEN = WEMAP_MAP_TOKEN;
+		if (NEXT_PUBLIC_WEMAP_TOKEN !== undefined)
+			process.env.NEXT_PUBLIC_WEMAP_TOKEN = NEXT_PUBLIC_WEMAP_TOKEN;
+	}
+});
+
 test("WeMap proxy rejects paths outside the map asset list", async () => {
 	for (const asset of [
 		["https://other.example/style.json"],

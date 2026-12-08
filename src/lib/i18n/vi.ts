@@ -1562,6 +1562,10 @@ export const vi: Record<MessageKey, string> = {
 	"siteVisit.share": "Chia sẻ lộ trình",
 	"siteVisit.calculateItinerary": "Tính các chặng khảo sát",
 	"siteVisit.mapData": "Dữ liệu bản đồ:",
+	"siteVisit.mapAria": "Bản đồ khảo sát địa điểm",
+	"siteVisit.mapHint":
+		"Chạm hoặc bấm vào bản đồ để đặt điểm khảo sát. Kéo ghim để điều chỉnh. Bạn cũng có thể dùng phím mũi tên để di chuyển bản đồ rồi đặt điểm tại tâm.",
+	"siteVisit.pinCenter": "Đặt điểm tại tâm bản đồ",
 	"siteVisit.mapLoading": "Đang tải bản đồ…",
 	"siteVisit.mapFallback": "Đang hiển thị bản đồ nền OpenStreetMap.",
 	"siteVisit.mapUnavailable": "Không tải được bản đồ. Hãy thử tải lại trang.",

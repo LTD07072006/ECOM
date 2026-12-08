@@ -38,7 +38,11 @@ import {
 	toDistrictBoundaryGeoJson,
 } from "./province-districts";
 import { toCatchmentRingsGeoJson } from "./proximity";
-import { loadWemapStyle, osmAttribution } from "./wemap-basemap";
+import {
+	loadWemapStyle,
+	osmAttribution,
+	recoverWemapBasemap,
+} from "./wemap-basemap";
 
 const provinceSource = "provinces";
 const hatchLayer = "province-missing-hatch";
@@ -330,8 +334,7 @@ export function ProvinceMap({
 			}
 			countryBoundsRef.current = bounds;
 
-			// SAFETY: the inline fallback is a v8 style; the SDK types model it partially.
-			let mapStyle = {
+			const inlineStyle = (): StyleSpecification => ({
 				version: 8,
 				sources: {
 					[streetBasemapSource]: {
@@ -358,7 +361,8 @@ export function ProvinceMap({
 						},
 					},
 				],
-			} as unknown as StyleSpecification;
+			});
+			let mapStyle = inlineStyle();
 			let provider: BasemapProvider = "openstreetmap";
 			try {
 				mapStyle = await loadWemapStyle(request.signal, 4_000);
@@ -378,6 +382,24 @@ export function ProvinceMap({
 						const fetched = (await styleRes.json()) as StyleSpecification;
 						delete fetched.center;
 						delete fetched.zoom;
+						// The fallback supplies transliterations; use them instead of a
+						// second label line that depends on locally installed glyphs.
+						for (const layer of fetched.layers) {
+							if (layer.type !== "symbol" || !layer.layout) continue;
+							const label = layer.layout["text-field"];
+							if (
+								Array.isArray(label) &&
+								label[0] === "case" &&
+								JSON.stringify(label[1]) === '["has","name:nonlatin"]'
+							) {
+								layer.layout["text-field"] = [
+									"coalesce",
+									["get", "name:latin"],
+									["get", "name_en"],
+									["get", "name"],
+								];
+							}
+						}
 						mapStyle = fetched;
 						provider = "openfreemap";
 					}
@@ -419,6 +441,12 @@ export function ProvinceMap({
 			});
 			map = view;
 			mapRef.current = view;
+			recoverWemapBasemap(
+				view,
+				{ style: mapStyle, provider },
+				inlineStyle,
+				() => setBasemapProvider("openstreetmap"),
+			);
 			view.touchZoomRotate.disableRotation();
 			let userMoved = false;
 			view.on("movestart", (event) => {
@@ -1035,7 +1063,10 @@ export function ProvinceMap({
 		if (status !== "ready" || !map?.getLayer(fillLayer)) return;
 
 		const showDetailStreets = Boolean(selectedId && streetMode);
-		if (map.getLayer(streetBasemapLayer)) {
+		if (
+			basemapProvider === "openstreetmap" &&
+			map.getLayer(streetBasemapLayer)
+		) {
 			map.setPaintProperty(
 				streetBasemapLayer,
 				"raster-opacity",
@@ -1134,7 +1165,15 @@ export function ProvinceMap({
 		}
 
 		map.setPaintProperty(fillLayer, "fill-opacity", baseOpacity);
-	}, [matchIds, hoveredId, selectedId, layer, status, streetMode]);
+	}, [
+		matchIds,
+		hoveredId,
+		selectedId,
+		layer,
+		status,
+		streetMode,
+		basemapProvider,
+	]);
 
 	useEffect(() => {
 		const map = mapRef.current;

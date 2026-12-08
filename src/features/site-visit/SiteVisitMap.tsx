@@ -8,7 +8,11 @@ import type wemap from "wemap-gl-js";
 import type { StyleSpecification } from "wemap-gl-js";
 import { useI18n } from "../../lib/i18n/provider";
 import type { LogisticsOverview } from "../map/logistics-overview";
-import { loadBasemap, osmAttribution } from "../map/wemap-basemap";
+import {
+	isWemapAssetError,
+	loadBasemap,
+	osmAttribution,
+} from "../map/wemap-basemap";
 import { type DriveContours, driveColors } from "./drive-time";
 import type { RouteAssessment } from "./route-assessment";
 import type { SiteContextProperties } from "./site-context";
@@ -133,6 +137,12 @@ export function SiteVisitMap({
 					loadTimer = setTimeout(onTimeout, 10_000);
 				};
 				loadTimer = setTimeout(onTimeout, 10_000);
+				map.on("error", (event) => {
+					if (!usingWemap || !isWemapAssetError(event.error)) return;
+					clearTimeout(loadTimer);
+					setStatus("loading");
+					onTimeout();
+				});
 				map.on("style.load", () => {
 					clearTimeout(loadTimer);
 					addDriveTimeLayers(
@@ -166,40 +176,40 @@ export function SiteVisitMap({
 							"circle-stroke-color": "#FAFAF7",
 						},
 					});
-					map.on("click", "site-visit-context", (event: unknown) => {
-						const features =
-							typeof event === "object" && event !== null && "features" in event
-								? (event as { features?: Array<{ properties?: unknown }> })
-										.features
-								: undefined;
-						const feature = features?.[0];
-						if (feature?.properties)
-							onContextSelectRef.current(
-								feature.properties as SiteContextProperties,
-							);
-					});
-					map.on("click", (event) => {
-						const layers = [
-							"site-visit-context",
-							"site-visit-network-routes",
-						].filter((id) => map.getLayer(id));
-						const features = layers.length
-							? map.queryRenderedFeatures(event.point, { layers })
-							: [];
-						const routeFeature = features.find(
-							(feature) => feature.layer?.id === "site-visit-network-routes",
-						);
-						const destinationCode = routeFeature?.properties?.destinationCode;
-						if (typeof destinationCode === "string") {
-							onDestinationSelectRef.current(destinationCode);
-							return;
-						}
-						if (features.length > 0) return;
-						onCandidateChangeRef.current(
-							createPinnedCandidate(event.lngLat.lng, event.lngLat.lat),
-						);
-					});
 					setStatus("ready");
+				});
+				map.on("click", "site-visit-context", (event: unknown) => {
+					const features =
+						typeof event === "object" && event !== null && "features" in event
+							? (event as { features?: Array<{ properties?: unknown }> })
+									.features
+							: undefined;
+					const feature = features?.[0];
+					if (feature?.properties)
+						onContextSelectRef.current(
+							feature.properties as SiteContextProperties,
+						);
+				});
+				map.on("click", (event) => {
+					const layers = [
+						"site-visit-context",
+						"site-visit-network-routes",
+					].filter((id) => map.getLayer(id));
+					const features = layers.length
+						? map.queryRenderedFeatures(event.point, { layers })
+						: [];
+					const routeFeature = features.find(
+						(feature) => feature.layer?.id === "site-visit-network-routes",
+					);
+					const destinationCode = routeFeature?.properties?.destinationCode;
+					if (typeof destinationCode === "string") {
+						onDestinationSelectRef.current(destinationCode);
+						return;
+					}
+					if (features.length > 0) return;
+					onCandidateChangeRef.current(
+						createPinnedCandidate(event.lngLat.lng, event.lngLat.lat),
+					);
 				});
 			})
 			.catch(() => {
@@ -327,8 +337,11 @@ export function SiteVisitMap({
 			<div
 				ref={container}
 				className="site-visit-map"
-				role="img"
-				aria-label="Site visit map"
+				role="region"
+				aria-label={t("siteVisit.mapAria")}
+				aria-describedby={
+					status === "ready" ? "site-visit-pin-hint" : undefined
+				}
 				data-map-status={status}
 				data-map-provider={provider}
 				data-selected-destination={selectedDestinationCode ?? undefined}
@@ -346,9 +359,22 @@ export function SiteVisitMap({
 				</p>
 			)}
 			{status === "ready" && (
-				<p className="site-visit-map-hint">
-					Click the map to place a survey point. Drag the pin to adjust it.
-				</p>
+				<div className="site-visit-map-hint">
+					<p id="site-visit-pin-hint">{t("siteVisit.mapHint")}</p>
+					<button
+						type="button"
+						className="site-visit-inline-action site-visit-pin-center"
+						onClick={() => {
+							const center = mapRef.current?.getCenter();
+							if (center)
+								onCandidateChange(
+									createPinnedCandidate(center.wrap().lng, center.lat),
+								);
+						}}
+					>
+						{t("siteVisit.pinCenter")}
+					</button>
+				</div>
 			)}
 		</>
 	);

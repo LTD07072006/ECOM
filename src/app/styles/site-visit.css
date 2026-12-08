@@ -874,6 +874,16 @@
 	font-size: 0.75rem;
 }
 
+.site-visit-map-hint p {
+	margin: 0;
+}
+
+.site-visit-pin-center {
+	min-height: var(--control-minor);
+	text-decoration: underline;
+	text-underline-offset: 0.18em;
+}
+
 .site-visit-matrix-link[aria-current="true"] {
 	text-decoration: underline;
 	text-decoration-thickness: 2px;
@@ -1040,6 +1050,19 @@
 
 	.site-visit-matrix-filters select {
 		max-width: 100%;
+	}
+
+	/* Keep the surveyed point visible; the longer instructions still describe the map. */
+	.site-visit-map-hint {
+		right: auto;
+	}
+
+	.site-visit-map-hint p {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
 	}
 
 	/* Too narrow to reserve the wordmark gutter: use the full strip. */

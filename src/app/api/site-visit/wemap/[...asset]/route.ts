@@ -62,7 +62,12 @@ export async function GET(
 	if (!upstreamPath || new URL(request.url).search)
 		return new Response(null, { status: 404 });
 	const token = wemapMapToken();
-	if (!token) return new Response(null, { status: 503 });
+	if (!token) {
+		return new Response(null, {
+			status: path === "style.json" ? 204 : 503,
+			headers: { "Cache-Control": "no-store" },
+		});
+	}
 	const url = new URL(
 		upstreamPath,
 		sprite ? "https://openmaptiles.github.io" : "https://apis.wemap.asia",

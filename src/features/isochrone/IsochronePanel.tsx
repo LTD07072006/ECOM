@@ -4,7 +4,11 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import type { Map as MapLibreMap, StyleSpecification } from "maplibre-gl";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocale } from "../../lib/i18n/provider";
-import { loadBasemap, osmAttribution } from "../map/wemap-basemap";
+import {
+	loadBasemap,
+	osmAttribution,
+	recoverWemapBasemap,
+} from "../map/wemap-basemap";
 import { bandBounds, type IsochroneResult, toGeoJson } from "./model";
 import {
 	countsTable,
@@ -181,6 +185,7 @@ export function IsochronePanel({
 					renderWorldCopies: false,
 				});
 				const view = map;
+				recoverWemapBasemap(view, basemap, () => structuredClone(mapStyle));
 				const addLayers = () => {
 					if (controller.signal.aborted || !view.isStyleLoaded()) return;
 					view.addSource("isochrone-bands", {

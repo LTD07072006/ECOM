@@ -1,4 +1,4 @@
-import type { StyleSpecification } from "maplibre-gl";
+import type { Map as MapView, StyleSpecification } from "maplibre-gl";
 
 // Shared basemap loader. WeMap styles, tiles, glyphs and sprites are read through
 // the same-origin proxy at /api/site-visit/wemap so the map key stays server-side;
@@ -28,7 +28,8 @@ export async function loadWemapStyle(
 		signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]),
 	};
 	const response = await fetch(wemapStyleUrl, options);
-	if (!response.ok) throw new Error("WeMap basemap is unavailable");
+	if (!response.ok || response.status === 204)
+		throw new Error("WeMap basemap is unavailable");
 	const style = (await response.json()) as StyleSpecification;
 	if (
 		style.version !== 8 ||
@@ -69,6 +70,55 @@ export async function loadWemapStyle(
 		}),
 	);
 	return style;
+}
+
+export function isWemapAssetError(error: unknown): boolean {
+	if (!error || typeof error !== "object") return false;
+	const { message, name, url } = error as {
+		message?: unknown;
+		name?: unknown;
+		url?: unknown;
+	};
+	return (
+		name !== "AbortError" &&
+		[url, message].some(
+			(value) =>
+				typeof value === "string" && value.includes("/api/site-visit/wemap/"),
+		)
+	);
+}
+
+// A style diff keeps application-owned GeoJSON, layers, markers and feature state.
+export function recoverWemapBasemap(
+	map: MapView,
+	basemap: { style: StyleSpecification; provider: string },
+	fallback: () => StyleSpecification,
+	onFallback?: () => void,
+) {
+	if (basemap.provider !== "wemap") return;
+	const baseLayers = new Set(basemap.style.layers.map(({ id }) => id));
+	function recover() {
+		clearTimeout(timer);
+		map.off("error", onError);
+		const current = map.getStyle();
+		const replacement = fallback();
+		for (const [id, source] of Object.entries(current?.sources ?? {})) {
+			if (!(id in basemap.style.sources)) replacement.sources[id] = source;
+		}
+		replacement.layers = [
+			...replacement.layers,
+			...(current?.layers ?? []).filter(({ id }) => !baseLayers.has(id)),
+		];
+		map.setStyle(replacement);
+		onFallback?.();
+	}
+	function onError({ error }: { error: unknown }) {
+		if (isWemapAssetError(error)) recover();
+	}
+	const timer = setTimeout(recover, basemapTimeoutMs);
+	map.on("error", onError);
+	map.once("load", () => clearTimeout(timer));
+	map.once("remove", () => clearTimeout(timer));
 }
 
 export async function loadBasemap<T>(

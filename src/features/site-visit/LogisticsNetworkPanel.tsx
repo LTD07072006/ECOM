@@ -131,7 +131,6 @@ export function LogisticsNetworkPanel({
 		>
 			<div className="site-visit-network-heading">
 				<div>
-					<p className="site-visit-kicker">Logistics network</p>
 					<h2 id="site-visit-network-title">Connections from this site</h2>
 					<p>
 						Select up to 20 catalogue destinations. Results are advisory and may
