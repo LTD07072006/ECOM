@@ -33,7 +33,7 @@ import {
 	type RetailPoint,
 	retailPointsGeoJson,
 } from "./map-research";
-import type { FocusedMicroLocation } from "./ProvinceMap";
+import { type FocusedMicroLocation, ProvinceMap } from "./ProvinceMap";
 import {
 	getProvinceMicroLocations,
 	type MicroLocationCategory,
@@ -57,13 +57,6 @@ import {
 	regionQueryParams,
 } from "./url-state";
 
-const ProvinceMap = dynamic(
-	() => import("./ProvinceMap").then((mod) => mod.ProvinceMap),
-	{
-		ssr: false,
-		loading: () => <div className="province-map" data-map-status="loading" />,
-	},
-);
 const RegionPanel = dynamic(() =>
 	import("../regions/RegionPanel").then((mod) => mod.RegionPanel),
 );
