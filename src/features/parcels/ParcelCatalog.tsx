@@ -1,11 +1,12 @@
 "use client";
 
 import "maplibre-gl/dist/maplibre-gl.css";
-import Link from "next/link";
 import type { FeatureCollection, MultiPolygon } from "geojson";
+import type { Map as MapLibreMap, StyleSpecification } from "maplibre-gl";
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { Map as MapLibreMap } from "maplibre-gl";
 import { useLocale } from "../../lib/i18n/provider";
+import { loadBasemap, osmAttribution } from "../map/wemap-basemap";
 import type { LeaseStatus, Parcel, ParcelKind } from "./types";
 import { buildParcelQuery, formatArea, leaseStatusLabel } from "./ui-helpers";
 
@@ -20,6 +21,21 @@ type Filters = {
 	handoverBefore: string;
 };
 type Copy = Record<string, string>;
+
+function rasterStyle(): StyleSpecification {
+	return {
+		version: 8,
+		sources: {
+			base: {
+				type: "raster",
+				tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+				tileSize: 256,
+				attribution: osmAttribution,
+			},
+		},
+		layers: [{ id: "base", type: "raster", source: "base" }],
+	};
+}
 
 const copy: Record<"vi" | "en", Copy> = {
 	vi: {
@@ -186,87 +202,80 @@ export function ParcelCatalog({ projectId }: { projectId?: string }) {
 	useEffect(() => {
 		let disposed = false;
 		let instance: MapLibreMap | null = null;
-		void import("maplibre-gl").then(
-			({ Map: MapView, NavigationControl, setWorkerUrl }) => {
-				if (disposed || !mapNode.current) return;
-				setWorkerUrl(
-					new URL(
-						"maplibre-gl/dist/maplibre-gl-worker.mjs",
-						import.meta.url,
-					).toString(),
-				);
-				instance = new MapView({
-					container: mapNode.current,
-					style: {
-						version: 8,
-						sources: {
-							base: {
-								type: "raster",
-								tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
-								tileSize: 256,
-							},
-						},
-						layers: [{ id: "base", type: "raster", source: "base" }],
-					} as never,
-					center: [106.3, 11.1],
-					zoom: 7,
-					attributionControl: false,
-					dragRotate: false,
+		const request = new AbortController();
+		void Promise.all([
+			import("maplibre-gl"),
+			loadBasemap(request.signal, rasterStyle, 5_000),
+		]).then(([{ Map: MapView, NavigationControl, setWorkerUrl }, basemap]) => {
+			if (disposed || !mapNode.current) return;
+			setWorkerUrl(
+				new URL(
+					"maplibre-gl/dist/maplibre-gl-worker.mjs",
+					import.meta.url,
+				).toString(),
+			);
+			instance = new MapView({
+				container: mapNode.current,
+				style: basemap.style,
+				center: [106.3, 11.1],
+				zoom: 7,
+				attributionControl: { compact: true },
+				dragRotate: false,
+			});
+			map.current = instance;
+			instance.addControl(
+				new NavigationControl({ showCompass: false }),
+				"top-right",
+			);
+			const layers = () => {
+				if (!instance || instance.getSource("parcels")) return;
+				instance.addSource("parcels", {
+					type: "geojson",
+					data: data.current,
+					promoteId: "id",
 				});
-				map.current = instance;
-				instance.addControl(
-					new NavigationControl({ showCompass: false }),
-					"top-right",
+				instance.addLayer({
+					id: "parcel-fill",
+					type: "fill",
+					source: "parcels",
+					paint: {
+						"fill-color": [
+							"match",
+							["get", "leaseStatus"],
+							"available",
+							"#3e7c67",
+							"reserved",
+							"#d6a629",
+							"leased",
+							"#b5432f",
+							"#76766f",
+						],
+						"fill-opacity": 0.55,
+					},
+				});
+				instance.addLayer({
+					id: "parcel-line",
+					type: "line",
+					source: "parcels",
+					paint: { "line-color": "#26406b", "line-width": 1.5 },
+				});
+				instance.on("click", "parcel-fill", (event) => {
+					const id = event.features?.[0]?.properties?.id;
+					if (typeof id === "string") setSelected(id);
+				});
+				instance.on("mouseenter", "parcel-fill", () =>
+					instance?.getCanvas().style.setProperty("cursor", "pointer"),
 				);
-				const layers = () => {
-					if (!instance || instance.getSource("parcels")) return;
-					instance.addSource("parcels", {
-						type: "geojson",
-						data: data.current,
-						promoteId: "id",
-					});
-					instance.addLayer({
-						id: "parcel-fill",
-						type: "fill",
-						source: "parcels",
-						paint: {
-							"fill-color": [
-								"match",
-								["get", "leaseStatus"],
-								"available",
-								"#3e7c67",
-								"reserved",
-								"#d6a629",
-								"leased",
-								"#b5432f",
-								"#76766f",
-							],
-							"fill-opacity": 0.55,
-						},
-					});
-					instance.addLayer({
-						id: "parcel-line",
-						type: "line",
-						source: "parcels",
-						paint: { "line-color": "#26406b", "line-width": 1.5 },
-					});
-					instance.on("click", "parcel-fill", (event) => {
-						const id = event.features?.[0]?.properties?.id;
-						if (typeof id === "string") setSelected(id);
-					});
-					instance.on("mouseenter", "parcel-fill", () =>
-						instance?.getCanvas().style.setProperty("cursor", "pointer"),
-					);
-					instance.on("mouseleave", "parcel-fill", () =>
-						instance?.getCanvas().style.removeProperty("cursor"),
-					);
-				};
-				instance.on("load", layers);
-				if (instance.isStyleLoaded()) layers();
-			},
-		);
+				instance.on("mouseleave", "parcel-fill", () =>
+					instance?.getCanvas().style.removeProperty("cursor"),
+				);
+			};
+			instance.on("load", layers);
+			if (instance.isStyleLoaded()) layers();
+		});
 		return () => {
 			disposed = true;
+			request.abort();
 			instance?.remove();
 			map.current = null;
 		};

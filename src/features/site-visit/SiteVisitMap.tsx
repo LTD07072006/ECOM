@@ -8,7 +8,8 @@ import type wemap from "wemap-gl-js";
 import type { StyleSpecification } from "wemap-gl-js";
 import { useI18n } from "../../lib/i18n/provider";
 import type { LogisticsOverview } from "../map/logistics-overview";
-import { driveColors, type DriveContours } from "./drive-time";
+import { loadBasemap, osmAttribution } from "../map/wemap-basemap";
+import { type DriveContours, driveColors } from "./drive-time";
 import type { RouteAssessment } from "./route-assessment";
 import type { SiteContextProperties } from "./site-context";
 import {
@@ -18,7 +19,6 @@ import {
 
 type WemapMap = InstanceType<typeof wemap.Map>;
 type WemapMarker = InstanceType<typeof wemap.Marker>;
-const wemapStyle = "/api/site-visit/wemap/style.json";
 const driveSource = "site-drive-time";
 const emptyDriveContours: DriveContours = {
 	type: "FeatureCollection",
@@ -34,57 +34,11 @@ function fallbackStyle(): StyleSpecification {
 				tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
 				tileSize: 256,
 				maxzoom: 19,
-				attribution:
-					'<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>',
+				attribution: osmAttribution,
 			},
 		},
 		layers: [{ id: "osm", type: "raster", source: "osm" }],
 	};
-}
-
-async function loadWemapStyle(
-	signal: AbortSignal,
-): Promise<StyleSpecification> {
-	const options = {
-		signal: AbortSignal.any([signal, AbortSignal.timeout(8_000)]),
-	};
-	const response = await fetch(wemapStyle, options);
-	if (!response.ok) throw new Error("WeMap style is unavailable");
-	const style = (await response.json()) as StyleSpecification;
-	if (
-		style.version !== 8 ||
-		!style.sources ||
-		!Array.isArray(style.layers) ||
-		!style.layers.length
-	)
-		throw new Error("Invalid WeMap style");
-	// The WeMap SDK parses sprite and glyph URLs before making a request.
-	if (typeof style.sprite === "string" && style.sprite.startsWith("/"))
-		style.sprite = `${window.location.origin}${style.sprite}`;
-	if (style.glyphs?.startsWith("/"))
-		style.glyphs = `${window.location.origin}${style.glyphs}`;
-	await Promise.all(
-		Object.entries(style.sources).map(async ([id, source]) => {
-			if (
-				source.type !== "vector" ||
-				!source.url?.startsWith("/api/site-visit/wemap/data/")
-			)
-				return;
-			const metadata = await fetch(source.url, options);
-			if (!metadata.ok) throw new Error("WeMap tile metadata is unavailable");
-			const { tiles, bounds, minzoom, maxzoom } = await metadata.json();
-			if (!Array.isArray(tiles) || !tiles.length)
-				throw new Error("Invalid WeMap tile metadata");
-			style.sources[id] = {
-				type: "vector",
-				bounds,
-				minzoom,
-				maxzoom,
-				tiles: tiles.map((path: string) => `${window.location.origin}${path}`),
-			};
-		}),
-	);
-	return style;
 }
 
 export function SiteVisitMap({
@@ -139,17 +93,21 @@ export function SiteVisitMap({
 		let loadTimer: ReturnType<typeof setTimeout> | undefined;
 		setStatus("loading");
 		const styleRequest = wemapEnabled
-			? loadWemapStyle(request.signal).catch(() => null)
-			: Promise.resolve(null);
+			? loadBasemap(request.signal, fallbackStyle)
+			: Promise.resolve({
+					style: fallbackStyle(),
+					provider: "openstreetmap" as const,
+				});
 		void Promise.all([import("wemap-gl-js"), styleRequest])
-			.then(([{ default: wemap }, style]) => {
+			.then(([{ default: wemap }, basemap]) => {
 				if (request.signal.aborted || !container.current) return;
-				let usingWemap = Boolean(style);
-				setProvider(usingWemap ? "wemap" : "openstreetmap");
+				let usingWemap = basemap.provider === "wemap";
+				setProvider(basemap.provider);
 				const initialSite = candidateRef.current;
 				const map = new wemap.Map({
 					container: container.current,
-					style: style ?? fallbackStyle(),
+					// SAFETY: the loader returns a spec-valid style; the two SDKs share the spec but not the type names.
+					style: basemap.style as unknown as StyleSpecification,
 					center: initialSite
 						? [initialSite.longitude, initialSite.latitude]
 						: [105.8542, 21.0285],

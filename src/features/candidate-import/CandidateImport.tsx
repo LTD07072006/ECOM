@@ -3,8 +3,36 @@
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocale } from "../../lib/i18n/provider";
+import { loadBasemap, osmAttribution } from "../map/wemap-basemap";
 import type { ImportRowResult } from "./parse";
 import { previewBounds } from "./preview";
+
+function rasterStyle() {
+	return {
+		version: 8 as const,
+		sources: {
+			osm: {
+				type: "raster" as const,
+				tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+				tileSize: 256,
+				attribution: osmAttribution,
+			},
+		},
+		layers: [
+			{
+				id: "background",
+				type: "background" as const,
+				paint: { "background-color": "#e8eee9" },
+			},
+			{
+				id: "osm",
+				type: "raster" as const,
+				source: "osm",
+				paint: { "raster-opacity": 0.9 },
+			},
+		],
+	};
+}
 
 const copy = {
 	vi: {
@@ -122,9 +150,11 @@ export function CandidateImport({
 		if (!mapContainer.current || validRows.length === 0) return;
 		let disposed = false;
 		let map: import("maplibre-gl").Map | null = null;
+		const request = new AbortController();
 		const bounds = previewBounds(validRows);
 		async function mount() {
 			const maplibre = await import("maplibre-gl");
+			const basemap = await loadBasemap(request.signal, rasterStyle, 5_000);
 			if (disposed || !mapContainer.current || !bounds) return;
 			maplibre.setWorkerUrl(
 				new URL(
@@ -132,38 +162,16 @@ export function CandidateImport({
 					import.meta.url,
 				).toString(),
 			);
-			const style = {
-				version: 8 as const,
-				sources: {
-					osm: {
-						type: "raster" as const,
-						tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
-						tileSize: 256,
-					},
-				},
-				layers: [
-					{
-						id: "background",
-						type: "background" as const,
-						paint: { "background-color": "#e8eee9" },
-					},
-					{
-						id: "osm",
-						type: "raster" as const,
-						source: "osm",
-						paint: { "raster-opacity": 0.9 },
-					},
-				],
-			};
 			map = new maplibre.Map({
 				container: mapContainer.current,
-				style,
+				// SAFETY: the loader returns a spec-valid style; the fallback above is the same spec with narrower literals.
+				style: basemap.style as never,
 				bounds,
 				fitBoundsOptions: { padding: 32, duration: 0, maxZoom: 14 },
 				maxZoom: 18,
 				dragRotate: false,
 				renderWorldCopies: false,
-				attributionControl: false,
+				attributionControl: { compact: true },
 			});
 			map.on("load", () => {
 				if (!map || disposed) return;
@@ -197,6 +205,7 @@ export function CandidateImport({
 		void mount();
 		return () => {
 			disposed = true;
+			request.abort();
 			map?.remove();
 			map = null;
 		};
