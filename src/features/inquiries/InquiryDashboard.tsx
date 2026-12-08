@@ -715,7 +715,7 @@ export function InquiryDashboard() {
 			<nav className="inquiry-dashboard-tabs" aria-label={t("admin.tabsAria")}>
 				<button
 					type="button"
-					className={`btn ${activeTab === "inquiries" ? "btn-primary" : "btn-secondary"}`}
+					className="internal-tab"
 					disabled={busy}
 					aria-pressed={activeTab === "inquiries"}
 					onClick={() => setActiveTab("inquiries")}
@@ -724,7 +724,7 @@ export function InquiryDashboard() {
 				</button>
 				<button
 					type="button"
-					className={`btn ${activeTab === "reports" ? "btn-primary" : "btn-secondary"}`}
+					className="internal-tab"
 					disabled={busy}
 					aria-pressed={activeTab === "reports"}
 					onClick={() => {

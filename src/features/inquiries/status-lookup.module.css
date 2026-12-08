@@ -119,8 +119,9 @@
 .guidanceBox {
 	margin: 0;
 	padding: var(--space-3);
-	border-left: 3px solid var(--accent-primary);
+	border: var(--border-hairline);
 	background: var(--bg-surface);
+	border-radius: var(--radius-control);
 	font-size: var(--text-sm);
 	color: var(--text-secondary);
 }

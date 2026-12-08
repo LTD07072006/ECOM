@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 export default function PortalVerifyPage() {
 	return (
-		<main id="main-content" className="decision-page" tabIndex={-1}>
+		<main id="main-content" className="internal-page" tabIndex={-1}>
 			<PortalVerify />
 		</main>
 	);

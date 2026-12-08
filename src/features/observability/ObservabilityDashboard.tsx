@@ -47,26 +47,31 @@ export function ObservabilityDashboard() {
 	return (
 		<main className="internal-page" id="observability-main" tabIndex={-1}>
 			<header className="internal-page-header">
-				<p className="eyebrow">Operations</p>
 				<h1>Production observability</h1>
 				<p>
 					Aggregated API latency, provider reliability and quota pressure. No
 					request contents are stored here.
 				</p>
 			</header>
-			<section aria-labelledby="observability-controls">
+			<section
+				className="internal-panel"
+				aria-labelledby="observability-controls"
+			>
 				<h2 id="observability-controls">Window</h2>
-				<label htmlFor="observability-hours">Hours</label>
-				<select
-					id="observability-hours"
-					value={hours}
-					onChange={(event) => setHours(event.target.value)}
-				>
-					<option value="1">1</option>
-					<option value="6">6</option>
-					<option value="12">12</option>
-					<option value="24">24</option>
-				</select>
+				<label className="form-field" htmlFor="observability-hours">
+					Hours
+					<select
+						id="observability-hours"
+						className="control-select"
+						value={hours}
+						onChange={(event) => setHours(event.target.value)}
+					>
+						<option value="1">1</option>
+						<option value="6">6</option>
+						<option value="12">12</option>
+						<option value="24">24</option>
+					</select>
+				</label>
 			</section>
 			{state === "loading" && <p role="status">Loading metrics…</p>}
 			{state === "error" && <p role="alert">Metrics are unavailable.</p>}
@@ -83,57 +88,66 @@ export function ObservabilityDashboard() {
 						<strong>429: {metrics.summary.quota}</strong>
 						<strong>Fallbacks: {metrics.summary.fallbacks}</strong>
 					</section>
-					<section aria-labelledby="journey-performance-title">
+					<section
+						className="internal-panel"
+						aria-labelledby="journey-performance-title"
+					>
 						<h2 id="journey-performance-title">Map → compare → report</h2>
 						<p className="muted">
 							Journey stages are recorded without request URLs, coordinates, or
 							request contents.
 						</p>
-						<table>
-							<caption>Journey stage latency</caption>
-							<thead>
-								<tr>
-									<th scope="col">Stage</th>
-									<th scope="col">Requests</th>
-									<th scope="col">P50</th>
-									<th scope="col">P95</th>
-								</tr>
-							</thead>
-							<tbody>
-								{metrics.summary.routes
-									.filter((row) => row.route.startsWith("journey_"))
-									.map((row) => (
+						<div className="data-table-wrap">
+							<table className="data-table">
+								<caption>Journey stage latency</caption>
+								<thead>
+									<tr>
+										<th scope="col">Stage</th>
+										<th scope="col">Requests</th>
+										<th scope="col">P50</th>
+										<th scope="col">P95</th>
+									</tr>
+								</thead>
+								<tbody>
+									{metrics.summary.routes
+										.filter((row) => row.route.startsWith("journey_"))
+										.map((row) => (
+											<tr key={row.route}>
+												<th scope="row">{row.route.replace("journey_", "")}</th>
+												<td>{row.requests}</td>
+												<td>{row.p50} ms</td>
+												<td>{row.p95} ms</td>
+											</tr>
+										))}
+								</tbody>
+							</table>
+						</div>
+					</section>
+					<section className="internal-panel">
+						<h2>Latency by API route</h2>
+						<div className="data-table-wrap">
+							<table className="data-table">
+								<thead>
+									<tr>
+										<th>Route</th>
+										<th>Requests</th>
+										<th>P50</th>
+										<th>P95</th>
+									</tr>
+								</thead>
+								<tbody>
+									{metrics.summary.routes.map((row) => (
 										<tr key={row.route}>
-											<th scope="row">{row.route.replace("journey_", "")}</th>
+											<th scope="row">{row.route}</th>
 											<td>{row.requests}</td>
 											<td>{row.p50} ms</td>
 											<td>{row.p95} ms</td>
 										</tr>
 									))}
-							</tbody>
-						</table>
+								</tbody>
+							</table>
+						</div>
 					</section>
-					<table>
-						<caption>Latency by API route</caption>
-						<thead>
-							<tr>
-								<th>Route</th>
-								<th>Requests</th>
-								<th>P50</th>
-								<th>P95</th>
-							</tr>
-						</thead>
-						<tbody>
-							{metrics.summary.routes.map((row) => (
-								<tr key={row.route}>
-									<th scope="row">{row.route}</th>
-									<td>{row.requests}</td>
-									<td>{row.p50} ms</td>
-									<td>{row.p95} ms</td>
-								</tr>
-							))}
-						</tbody>
-					</table>
 				</>
 			)}
 		</main>

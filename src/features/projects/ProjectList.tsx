@@ -11,6 +11,7 @@ const copy = {
 		title: "Dự án chọn địa điểm",
 		lede: "Tạo và chia sẻ workspace với nhóm của bạn.",
 		create: "Tạo dự án",
+		listHeading: "Dự án của bạn",
 		name: "Tên dự án",
 		sector: "Ngành",
 		minArea: "Diện tích tối thiểu (m²)",
@@ -42,6 +43,7 @@ const copy = {
 		title: "Site selection projects",
 		lede: "Create and share site-selection workspaces with your team.",
 		create: "Create project",
+		listHeading: "Your projects",
 		name: "Project name",
 		sector: "Sector",
 		minArea: "Minimum area (m²)",
@@ -242,7 +244,7 @@ export function ProjectList() {
 			)}
 			<div className={styles.grid}>
 				<section aria-labelledby="projects-list-title">
-					<h2 id="projects-list-title">{labels.title}</h2>
+					<h2 id="projects-list-title">{labels.listHeading}</h2>
 					{loading ? (
 						<p className={styles.muted}>{labels.loading}</p>
 					) : projects.length === 0 ? (

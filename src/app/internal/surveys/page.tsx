@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { SurveyAdminDashboard } from "../../../features/decision/SurveyAdminDashboard";
 import { loadPublicCatalog } from "../../../features/geography/catalog";
 import { getI18n } from "../../../lib/i18n/server";
@@ -16,10 +17,16 @@ export default async function InternalSurveysPage() {
 	}));
 
 	return (
-		<main className="decision-page">
-			<a href="/internal/inquiries">{t("common.backToMap")}</a>
-			<h1>{t("surveys.pageTitle")}</h1>
-			<p>{t("surveys.pageLede")}</p>
+		<main className="internal-page" id="main-content" tabIndex={-1}>
+			<p>
+				<Link href="/internal/inquiries" className="btn btn-quiet btn-sm">
+					{t("common.backToMap")}
+				</Link>
+			</p>
+			<header className="internal-page-header">
+				<h1>{t("surveys.pageTitle")}</h1>
+				<p>{t("surveys.pageLede")}</p>
+			</header>
 			<SurveyAdminDashboard provinces={provinces} />
 		</main>
 	);
