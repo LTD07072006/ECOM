@@ -1269,6 +1269,8 @@ export const vi: Record<MessageKey, string> = {
 	"nav.parcels": "Lô đất KCN",
 	"nav.projects": "Dự án địa điểm",
 	"nav.requestSupport": "Yêu cầu hỗ trợ",
+	"nav.menu": "Điều hướng",
+	"nav.current": "Hiện tại",
 	"siteVisit.kicker": "Phân tích vị trí",
 	"candidateImport.title": "Ứng viên địa điểm",
 	"candidateImport.empty": "Chưa có ứng viên đã lưu.",

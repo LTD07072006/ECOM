@@ -1261,6 +1261,8 @@ export const en = {
 	"nav.parcels": "Industrial lots",
 	"nav.projects": "Site projects",
 	"nav.requestSupport": "Request Support",
+	"nav.menu": "Menu",
+	"nav.current": "Current",
 	"siteVisit.kicker": "Location intelligence",
 	"candidateImport.title": "Project candidates",
 	"candidateImport.empty": "No candidates saved.",
