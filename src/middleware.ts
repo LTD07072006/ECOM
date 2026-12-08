@@ -15,10 +15,13 @@ function buildContentSecurityPolicy(
 	nonce: string,
 	frameAncestors = "frame-ancestors 'none'",
 ) {
+	// No 'strict-dynamic': it makes browsers ignore 'self', and Next.js emits
+	// <link rel="preload" as="script"> for lazy chunks without a nonce, so those
+	// same-origin chunks were blocked. 'self' plus the nonce still forbids
+	// third-party and un-nonced inline script.
 	const scriptSources = [
 		"'self'",
 		`'nonce-${nonce}'`,
-		"'strict-dynamic'",
 		...(process.env.NODE_ENV === "development" ? ["'unsafe-eval'"] : []),
 	].join(" ");
 	return [
