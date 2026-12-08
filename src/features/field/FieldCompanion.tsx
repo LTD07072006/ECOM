@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ProjectSurvey } from "../projects/types";
 import {
 	type ChecklistEntry,
@@ -9,8 +9,11 @@ import {
 	checklistProgress,
 	FIELD_CHECKLIST,
 } from "./checklist";
+import { type ChecklistSyncState, createChecklistSync } from "./checklist-sync";
 import {
 	compressPhoto,
+	createChecklistStorage,
+	createChecklistTransport,
 	currentPosition,
 	enqueue,
 	flush,
@@ -24,29 +27,61 @@ const STATUS_LABEL = {
 } as const;
 const cacheKey = (surveyId: string) => `ecom-field-checklist-${surveyId}`;
 
+function draftState(
+	draft: {
+		revision: string;
+		state: "pending" | "rejected";
+		reason?: string;
+	} | null,
+): ChecklistSyncState {
+	if (!draft) return { kind: "saved" };
+	return draft.state === "rejected"
+		? { kind: "rejected", revision: draft.revision, reason: draft.reason ?? "" }
+		: { kind: "pending", revision: draft.revision };
+}
+
 export function FieldCompanion({ projectId }: { projectId: string }) {
 	const [surveys, setSurveys] = useState<ProjectSurvey[]>([]);
 	const [surveyId, setSurveyId] = useState("");
 	const [items, setItems] = useState<ChecklistItems>({});
+	const [syncState, setSyncState] = useState<ChecklistSyncState | null>(null);
 	const [queued, setQueued] = useState(0);
 	const [online, setOnline] = useState(true);
 	const [status, setStatus] = useState("");
 	const [caption, setCaption] = useState("");
 
-	const refreshQueue = useCallback(
-		async () => setQueued((await pending()).length),
+	const checklist = useMemo(
+		() =>
+			createChecklistSync(createChecklistStorage(), createChecklistTransport()),
 		[],
 	);
 
-	const sync = useCallback(async () => {
+	const refreshQueue = useCallback(async () => {
+		const photos = (await pending()).filter(
+			(item) => item.kind === "photo",
+		).length;
+		const drafts = (await checklist.pendingKeys()).length;
+		setQueued(photos + drafts);
+	}, [checklist]);
+
+	const runSync = useCallback(async () => {
 		if (!navigator.onLine) return;
-		const r = await flush();
-		if (r.sent || r.rejected)
+		const photos = await flush();
+		let synced = photos.sent;
+		let rejected = photos.rejected;
+		for (const key of await checklist.pendingKeys()) {
+			const state = await checklist.flush(key);
+			if (state.kind === "saved") synced += 1;
+			if (state.kind === "rejected") rejected += 1;
+			if (key.projectId === projectId && key.surveyId === surveyId)
+				setSyncState(state);
+		}
+		if (synced || rejected)
 			setStatus(
-				`Đã đồng bộ ${r.sent} mục${r.rejected ? `, ${r.rejected} mục bị từ chối` : ""}.`,
+				`Đã đồng bộ ${synced} mục${rejected ? `, ${rejected} mục bị từ chối` : ""}.`,
 			);
 		await refreshQueue();
-	}, [refreshQueue]);
+	}, [checklist, projectId, refreshQueue, surveyId]);
 
 	useEffect(() => {
 		if ("serviceWorker" in navigator)
@@ -54,13 +89,13 @@ export function FieldCompanion({ projectId }: { projectId: string }) {
 		setOnline(navigator.onLine);
 		const on = () => {
 			setOnline(true);
-			void sync();
+			void runSync();
 		};
 		const off = () => setOnline(false);
 		window.addEventListener("online", on);
 		window.addEventListener("offline", off);
 		void refreshQueue();
-		void sync();
+		void runSync();
 		const cached = localStorage.getItem(`ecom-field-surveys-${projectId}`);
 		if (cached) setSurveys(JSON.parse(cached));
 		fetch(`/api/projects/${projectId}/surveys`, { cache: "no-store" })
@@ -78,38 +113,53 @@ export function FieldCompanion({ projectId }: { projectId: string }) {
 			window.removeEventListener("online", on);
 			window.removeEventListener("offline", off);
 		};
-	}, [projectId, refreshQueue, sync]);
+	}, [projectId, refreshQueue, runSync]);
 
 	useEffect(() => {
 		if (!surveyId) return;
-		const local = localStorage.getItem(cacheKey(surveyId));
-		if (local) setItems(JSON.parse(local));
-		fetch(`/api/projects/${projectId}/surveys/${surveyId}/checklist`, {
-			cache: "no-store",
-		})
-			.then((r) => (r.ok ? r.json() : null))
-			.then((b) => {
-				if (b?.data?.items && !local) setItems(b.data.items);
+		const controller = new AbortController();
+		let current = true;
+		setItems({});
+		setSyncState(null);
+		const cached = localStorage.getItem(cacheKey(surveyId));
+		checklist
+			.load({ projectId, surveyId }, controller.signal)
+			.then((result) => {
+				if (!current) return;
+				setItems(result.items ?? (cached ? JSON.parse(cached) : {}));
+				setSyncState(draftState(result.draft));
 			})
 			.catch(() => {});
-	}, [projectId, surveyId]);
+		return () => {
+			current = false;
+			controller.abort();
+		};
+	}, [checklist, projectId, surveyId]);
 
 	async function update(id: ChecklistItemId, patch: Partial<ChecklistEntry>) {
-		const next: ChecklistItems = {
-			...items,
-			[id]: { status: null, ...items[id], ...patch },
-		};
-		setItems(next);
-		localStorage.setItem(cacheKey(surveyId), JSON.stringify(next));
-		await enqueue({
-			kind: "checklist",
-			id: `checklist-${surveyId}`,
-			projectId,
-			surveyId,
-			items: next,
-		});
+		if (!surveyId) return;
+		const key = { projectId, surveyId };
+		const draft = await checklist.edit(key, items, id, patch);
+		setItems(draft.items);
+		localStorage.setItem(cacheKey(surveyId), JSON.stringify(draft.items));
+		setSyncState({ kind: "pending", revision: draft.revision });
 		await refreshQueue();
-		void sync();
+		setSyncState(await checklist.flush(key));
+		await refreshQueue();
+	}
+
+	async function discardDraft() {
+		if (!surveyId || syncState?.kind !== "rejected") return;
+		const result = await checklist.discard(
+			{ projectId, surveyId },
+			syncState.revision,
+		);
+		if (result.discarded) {
+			setItems(result.items);
+			localStorage.setItem(cacheKey(surveyId), JSON.stringify(result.items));
+			setSyncState({ kind: "saved" });
+		}
+		await refreshQueue();
 	}
 
 	async function takePhoto(file: File | undefined) {
@@ -138,7 +188,7 @@ export function FieldCompanion({ projectId }: { projectId: string }) {
 				: "Đã lưu ảnh (không lấy được GPS).",
 		);
 		await refreshQueue();
-		void sync();
+		void runSync();
 	}
 
 	const progress = checklistProgress(items);
@@ -154,12 +204,29 @@ export function FieldCompanion({ projectId }: { projectId: string }) {
 					<button
 						type="button"
 						className="btn btn-sm"
-						onClick={() => void sync()}
+						onClick={() => void runSync()}
 					>
 						Đồng bộ
 					</button>
 				)}
 			</p>
+			{syncState?.kind === "rejected" && (
+				<div className="field-offline" role="status">
+					<p>Chưa đồng bộ: {syncState.reason}</p>
+					<button
+						type="button"
+						className="btn btn-sm"
+						onClick={() => void discardDraft()}
+					>
+						Bỏ bản chỉnh sửa
+					</button>
+				</div>
+			)}
+			{syncState?.kind === "error" && (
+				<p className="field-offline" role="status">
+					Không lưu được bản nháp trên máy.
+				</p>
+			)}
 			<label>
 				Lịch khảo sát
 				<select value={surveyId} onChange={(e) => setSurveyId(e.target.value)}>
