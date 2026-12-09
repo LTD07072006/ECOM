@@ -1263,6 +1263,7 @@ export const vi: Record<MessageKey, string> = {
 	"common.confirm": "Xác nhận",
 	"nav.mainAria": "Điều hướng chính",
 	"nav.map": "Bản đồ cấp tỉnh",
+	"nav.customerResearch": "Nghiên cứu khách hàng",
 	"nav.siteVisit": "Khảo sát & logistics",
 	"nav.observability": "Quan sát vận hành",
 	"nav.investorGuide": "Hướng dẫn nhà đầu tư",
@@ -1563,6 +1564,9 @@ export const vi: Record<MessageKey, string> = {
 	"siteVisit.mapLoading": "Đang tải bản đồ…",
 	"siteVisit.mapFallback": "Đang hiển thị bản đồ nền OpenStreetMap.",
 	"siteVisit.mapUnavailable": "Không tải được bản đồ. Hãy thử tải lại trang.",
+	"siteVisit.mapRetry": "Thử tải lại WeMap",
+	"siteVisit.searchNoResults": "Không tìm thấy địa điểm phù hợp.",
+	"siteVisit.searchFailed": "Tạm thời không thể tra cứu địa điểm.",
 	"notFound.title": "Không tìm thấy trang",
 	"notFound.body":
 		"Trang bạn yêu cầu không tồn tại hoặc đã được chuyển sang địa chỉ khác.",
