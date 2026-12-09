@@ -374,6 +374,50 @@ paths:
               schema: {$ref: '#/components/schemas/SurveyEvidenceResponse'}
         '400': {$ref: '#/components/responses/BadRequest'}
         '503': {$ref: '#/components/responses/Unavailable'}
+  /api/customer-research/surveys:
+    get:
+      summary: List persisted customer research survey studies from PostGIS for live /decision sync
+      parameters:
+        - {name: provinceCode, in: query, required: false, schema: {type: string}}
+        - {name: sector, in: query, required: false, schema: {type: string}}
+        - {name: customerType, in: query, required: false, schema: {type: string, enum: [b2c, b2b]}}
+      responses:
+        '200':
+          description: Persisted customer research records and PostGIS availability status.
+          content:
+            application/json:
+              schema: {type: object}
+        '400': {$ref: '#/components/responses/BadRequest'}
+    post:
+      summary: Persist one or more customer research survey records into PostGIS survey_studies for live /decision evidence
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: Single record or batch records customer research survey payload (max 25 records, 32 KB).
+      responses:
+        '201':
+          description: Survey records persisted to PostGIS.
+          content:
+            application/json:
+              schema: {type: object}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+    delete:
+      summary: Retire a persisted customer research survey study by study code
+      parameters:
+        - {name: code, in: query, required: true, schema: {type: string, maxLength: 64}}
+      responses:
+        '200':
+          description: Survey study retirement status.
+          content:
+            application/json:
+              schema: {type: object}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '503': {$ref: '#/components/responses/Unavailable'}
   /api/decision/incentives:
     get:
       summary: Query investment incentives and province zone tiers by sector and selected provinces

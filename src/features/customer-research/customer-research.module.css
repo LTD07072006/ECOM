@@ -38,6 +38,61 @@
 	border-radius: var(--radius-control);
 }
 
+.syncBar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-3);
+	padding: var(--space-3) var(--space-4);
+	background: var(--bg-card);
+	border: 1px solid var(--border-hairline);
+	border-radius: var(--radius-control);
+}
+
+.syncMeta {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-2);
+	font-size: var(--text-sm);
+}
+
+.syncPillDb {
+	padding: 0.2rem 0.55rem;
+	border-radius: 999px;
+	font-size: var(--text-xs);
+	font-weight: 600;
+	color: #0f5257;
+	background: #d8efe8;
+}
+
+.syncPillLocal {
+	padding: 0.2rem 0.55rem;
+	border-radius: 999px;
+	font-size: var(--text-xs);
+	font-weight: 600;
+	color: #92400e;
+	background: #fef3c7;
+}
+
+.syncActions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-2);
+}
+
+.badgeDb {
+	display: inline-block;
+	margin-left: 0.35rem;
+	padding: 0.1rem 0.4rem;
+	font-size: var(--text-xs);
+	border-radius: var(--radius-control);
+	color: #0f5257;
+	background: #d8efe8;
+}
+
 /* ---------- filter bar ---------- */
 .filterBar {
 	display: grid;
