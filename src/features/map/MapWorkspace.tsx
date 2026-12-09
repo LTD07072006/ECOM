@@ -13,6 +13,7 @@ import { GeoSearch } from "../search/GeoSearch";
 import { ShortlistButton } from "../shortlist/ShortlistButton";
 import { ShortlistTray } from "../shortlist/ShortlistTray";
 import { readShortlist } from "../shortlist/store";
+import { AdminBreadcrumbBar } from "./AdminBreadcrumbBar";
 import { readFilterInputs, summarizeLayerValues } from "./filters";
 import { scheduleWhenIdle } from "./idle-scheduler";
 import { LayerControls, LayerLegend } from "./LayerControls";
@@ -133,6 +134,10 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 	const [district, setDistrict] = useState<ProvinceDistrictProfile | null>(
 		null,
 	);
+	const [provinceDistricts, setProvinceDistricts] = useState<
+		ProvinceDistrictProfile[]
+	>([]);
+	const [districtsLoading, setDistrictsLoading] = useState(false);
 	const [regionMode, setRegionMode] = useState(false);
 	const [pickedSite, setPickedSite] = useState<FocusedMicroLocation | null>(
 		null,
@@ -152,6 +157,31 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 				: null,
 		[regionMode, longitude, latitude],
 	);
+	useEffect(() => {
+		if (!profile?.id) {
+			setProvinceDistricts([]);
+			setDistrictsLoading(false);
+			return;
+		}
+		const controller = new AbortController();
+		setDistrictsLoading(true);
+		fetch(`/api/geographies/${profile.id}/districts`, {
+			signal: controller.signal,
+		})
+			.then((res) => res.json())
+			.then((body) => {
+				if (!controller.signal.aborted) {
+					setProvinceDistricts(Array.isArray(body?.data) ? body.data : []);
+					setDistrictsLoading(false);
+				}
+			})
+			.catch(() => {
+				if (!controller.signal.aborted) {
+					setDistrictsLoading(false);
+				}
+			});
+		return () => controller.abort();
+	}, [profile?.id]);
 	const catchment = useMemo(
 		() =>
 			toCatchmentRingsGeoJson(
@@ -630,6 +660,22 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 			<div className="workspace-search">
 				<GeoSearch onSelect={selectSearchResult} />
 			</div>
+
+			<AdminBreadcrumbBar
+				profile={profile}
+				district={district}
+				districts={provinceDistricts}
+				districtsLoading={districtsLoading}
+				totalProvinces={coverage.total}
+				onResetCountry={resetProvinceSelection}
+				onResetDistrict={() => setDistrict(null)}
+				onSelectDistrict={(item) => {
+					setFocusedRetail(null);
+					setFocusedLocation(null);
+					setPickedSite(null);
+					setDistrict(item);
+				}}
+			/>
 
 			<div className="stage-family-slot">
 				<div
