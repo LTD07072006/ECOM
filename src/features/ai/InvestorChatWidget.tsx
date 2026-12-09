@@ -208,6 +208,17 @@ export function InvestorChatWidget() {
 				return;
 			}
 			const data = payload.data as InvestorChatResponse;
+			try {
+				window.sessionStorage.setItem(
+					"ecom:last-ai-stp-reply",
+					JSON.stringify({
+						content: data.answer,
+						updatedAt: new Date().toISOString(),
+					}),
+				);
+			} catch {
+				// Ignore storage access errors
+			}
 			turnCounter.current += 1;
 			setTurns((prev) => [
 				...prev,

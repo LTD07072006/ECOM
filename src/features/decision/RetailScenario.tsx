@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { MessageKey } from "../../lib/i18n";
 import {
 	formalPlaceName,
@@ -19,6 +19,11 @@ import type { Profile } from "../geography/types";
 import { resolveIpaContactsForInquiry } from "../inquiries/ipa-directory";
 import type { ScenarioSnapshot } from "../inquiries/validation";
 import {
+	loadStoredCustomerRecords,
+	SEED_CUSTOMER_RECORDS,
+} from "../customer-research/data";
+import type { CustomerResearchRecord } from "../customer-research/types";
+import {
 	type InfrastructureKind,
 	infrastructureKindOrder,
 } from "../map/layers";
@@ -30,6 +35,7 @@ import { readShortlist } from "../shortlist/store";
 import { BtlDemoPresetBar } from "./BtlDemoPresetBar";
 import { buildBtlDemoPreset, ECOM_OPEN_CHAT_EVENT } from "./btl-demo-preset";
 import { buildExecutiveBriefMarkdown } from "./executive-brief";
+import { ExecutivePdfReport } from "./ExecutivePdfReport";
 import {
 	canonicalInvestmentIncentives,
 	type InvestmentIncentiveItem,
@@ -48,6 +54,8 @@ import {
 	formatMarketEntryDossierMarkdown,
 } from "./market-entry-dossier";
 import { MarketOpportunityMatrix } from "./MarketOpportunityMatrix";
+import { computeMarketWhitespaceRows } from "./market-whitespace";
+import { MarketWhitespacePanel } from "./MarketWhitespacePanel";
 import {
 	type CustomerEvidencePolicy,
 	calculateContextualRanking,
@@ -188,6 +196,10 @@ export function RetailScenario({
 	const [attachment, setAttachment] = useState<ScenarioSnapshot>();
 	const [demoLoaded, setDemoLoaded] = useState(false);
 	const [demoGuideOpen, setDemoGuideOpen] = useState(false);
+	const [pdfOpen, setPdfOpen] = useState(false);
+	const [pdfCustomerRecords, setPdfCustomerRecords] = useState<
+		CustomerResearchRecord[]
+	>([]);
 	const initializedRef = useRef(false);
 
 	useEffect(() => {
@@ -657,6 +669,37 @@ export function RetailScenario({
 		);
 	}
 
+	const whitespaceRows = useMemo(
+		() => computeMarketWhitespaceRows(provinces, marketActors),
+		[provinces, marketActors],
+	);
+
+	function openPdfReport() {
+		const local = loadStoredCustomerRecords();
+		const merged = new Map<string, CustomerResearchRecord>();
+		for (const item of SEED_CUSTOMER_RECORDS) merged.set(item.id, item);
+		for (const item of local) merged.set(item.id, item);
+		setPdfCustomerRecords(Array.from(merged.values()));
+		setPdfOpen(true);
+		void fetch("/api/customer-research/surveys")
+			.then(async (res) => {
+				if (!res.ok) return;
+				const body = (await res.json()) as {
+					data?: { records?: CustomerResearchRecord[] };
+				};
+				const db = body.data?.records ?? [];
+				if (db.length === 0) return;
+				const combined = new Map<string, CustomerResearchRecord>();
+				for (const item of SEED_CUSTOMER_RECORDS) combined.set(item.id, item);
+				for (const item of db) combined.set(item.id, item);
+				for (const item of loadStoredCustomerRecords()) {
+					combined.set(item.id, item);
+				}
+				setPdfCustomerRecords(Array.from(combined.values()));
+			})
+			.catch(() => {});
+	}
+
 	const eligibleShortlistCount = shortlistIds.filter((id) =>
 		candidates.some((profile) => profile.id === id),
 	).length;
@@ -689,6 +732,7 @@ export function RetailScenario({
 				}}
 				onExportDossierMd={() => exportUnifiedDossier("md")}
 				onExportDossierJson={() => exportUnifiedDossier("json")}
+				onOpenPdfReport={openPdfReport}
 			/>
 			<SiteScreeningWizard
 				provinces={provinces}
@@ -1153,6 +1197,13 @@ export function RetailScenario({
 					)}
 					<MarketOpportunityMatrix
 						provinces={provinces}
+						selectedIds={selected}
+						sector={sector || "retail"}
+						targetSegment={targetSegment}
+						onToggleProvince={toggle}
+					/>
+					<MarketWhitespacePanel
+						rows={whitespaceRows}
 						selectedIds={selected}
 						sector={sector || "retail"}
 						targetSegment={targetSegment}
@@ -1631,6 +1682,15 @@ export function RetailScenario({
 											? "Xuất Hồ sơ Market Entry (.json)"
 											: "Export Market Entry Dossier (.json)"}
 									</button>
+									<button
+										type="button"
+										className="btn btn-primary btn-sm"
+										onClick={openPdfReport}
+									>
+										{locale === "vi"
+											? "Xuất báo cáo PDF hoàn chỉnh (1-Click)"
+											: "Export Complete PDF Report (1-Click)"}
+									</button>
 								</>
 							)}
 						</div>
@@ -1900,6 +1960,17 @@ export function RetailScenario({
 					)}
 				</>
 			)}
+			<ExecutivePdfReport
+				open={pdfOpen}
+				onClose={() => setPdfOpen(false)}
+				sector={sector || "retail"}
+				targetSegment={targetSegment}
+				provinces={provinces}
+				chosenProvinces={chosen}
+				whitespaceRows={whitespaceRows}
+				surveyStudies={surveyRead.status === "ok" ? surveyRead.studies : []}
+				customerRecords={pdfCustomerRecords}
+			/>
 		</div>
 	);
 }

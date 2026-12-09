@@ -1234,4 +1234,29 @@ th,
 	.cost-chart {
 		break-inside: avoid;
 	}
+	:where(body.ecom-printing-pdf) {
+		background: #ffffff;
+		-webkit-print-color-adjust: exact;
+		print-color-adjust: exact;
+	}
+	:where(body.ecom-printing-pdf) * {
+		visibility: hidden;
+	}
+	:where(body.ecom-printing-pdf) .pdf-report-backdrop,
+	:where(body.ecom-printing-pdf) .pdf-report-modal,
+	:where(body.ecom-printing-pdf) #ecom-pdf-report-sheet,
+	:where(body.ecom-printing-pdf) #ecom-pdf-report-sheet * {
+		visibility: visible;
+	}
+	:where(body.ecom-printing-pdf) .pdf-report-backdrop {
+		position: static;
+		background: transparent;
+		padding: 0;
+		overflow: visible;
+	}
+	:where(body.ecom-printing-pdf) .pdf-report-modal {
+		box-shadow: none;
+		padding: 0;
+		width: 100%;
+	}
 }
