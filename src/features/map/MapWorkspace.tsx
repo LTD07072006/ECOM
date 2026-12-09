@@ -20,7 +20,10 @@ import { ShortlistButton } from "../shortlist/ShortlistButton";
 import { ShortlistTray } from "../shortlist/ShortlistTray";
 import { readShortlist } from "../shortlist/store";
 import { AdminBreadcrumbBar } from "./AdminBreadcrumbBar";
-import { buildCustomerNeedsOverlayGeoJson } from "./customer-needs-overlay";
+import {
+	buildCustomerNeedsOverlayGeoJson,
+	type CustomerNeedsFeatureProperties,
+} from "./customer-needs-overlay";
 import { readFilterInputs, summarizeLayerValues } from "./filters";
 import { scheduleWhenIdle } from "./idle-scheduler";
 import { LayerControls, LayerLegend } from "./LayerControls";
@@ -210,29 +213,40 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 	useEffect(() => {
 		if (!showCustomerNeeds) return;
 		const controller = new AbortController();
-		const local = loadStoredCustomerRecords();
-		void fetch("/api/customer-research/surveys", { signal: controller.signal })
-			.then(async (res) => {
-				const body = res.ok
-					? ((await res.json()) as {
-							data?: { records?: CustomerResearchRecord[] };
-						})
-					: null;
-				const db = body?.data?.records ?? [];
-				const merged = new Map<string, CustomerResearchRecord>();
-				for (const item of SEED_CUSTOMER_RECORDS) merged.set(item.id, item);
-				for (const item of db) merged.set(item.id, item);
-				for (const item of local) merged.set(item.id, item);
-				if (!controller.signal.aborted) {
-					setCustomerResearchRecords(Array.from(merged.values()));
-				}
+		const loadNeeds = () => {
+			const local = loadStoredCustomerRecords();
+			void fetch("/api/customer-research/surveys", {
+				signal: controller.signal,
 			})
-			.catch(() => {
-				if (!controller.signal.aborted) {
-					setCustomerResearchRecords([...SEED_CUSTOMER_RECORDS, ...local]);
-				}
-			});
-		return () => controller.abort();
+				.then(async (res) => {
+					const body = res.ok
+						? ((await res.json()) as {
+								data?: { records?: CustomerResearchRecord[] };
+							})
+						: null;
+					const db = body?.data?.records ?? [];
+					const merged = new Map<string, CustomerResearchRecord>();
+					for (const item of SEED_CUSTOMER_RECORDS) merged.set(item.id, item);
+					for (const item of db) merged.set(item.id, item);
+					for (const item of local) merged.set(item.id, item);
+					if (!controller.signal.aborted) {
+						setCustomerResearchRecords(Array.from(merged.values()));
+					}
+				})
+				.catch(() => {
+					if (!controller.signal.aborted) {
+						setCustomerResearchRecords([...SEED_CUSTOMER_RECORDS, ...local]);
+					}
+				});
+		};
+		loadNeeds();
+		window.addEventListener("focus", loadNeeds);
+		window.addEventListener("storage", loadNeeds);
+		return () => {
+			controller.abort();
+			window.removeEventListener("focus", loadNeeds);
+			window.removeEventListener("storage", loadNeeds);
+		};
 	}, [showCustomerNeeds]);
 
 	useEffect(() => {
@@ -447,25 +461,59 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 	);
 	const displayLayer = timeSliced?.layer ?? baseDisplayLayer;
 
-	const customerNeedsGeoJson = useMemo<FeatureCollection<Point> | null>(() => {
+	useEffect(() => {
+		if (!baseDisplayLayer && isPlayingTimeline) {
+			setIsPlayingTimeline(false);
+		}
+	}, [baseDisplayLayer, isPlayingTimeline]);
+
+	const customerNeedsGeoJson = useMemo<FeatureCollection<
+		Point,
+		CustomerNeedsFeatureProperties
+	> | null>(() => {
 		if (!showCustomerNeeds || !customerResearchRecords) return null;
 		return buildCustomerNeedsOverlayGeoJson(customerResearchRecords, provinces);
 	}, [showCustomerNeeds, customerResearchRecords, provinces]);
 
 	const wardChoroplethGeoJson = useMemo(() => {
-		if (!profile || wardMetric === "off" || provinceDistricts.length === 0) {
+		if (
+			!profile ||
+			regionMode ||
+			wardMetric === "off" ||
+			provinceDistricts.length === 0
+		) {
 			return null;
 		}
 		const boundaries =
 			communeBoundaries?.provinceId === profile.id
 				? communeBoundaries.data
 				: undefined;
+		const densityLayer = layers?.indicators.find(
+			(item) => item.indicator === "POP_DENSITY",
+		);
+		const urbanLayer = layers?.indicators.find(
+			(item) => item.indicator === "URBANIZATION_RATE",
+		);
+		const baseline = {
+			density: densityLayer?.values[profile.id] ?? null,
+			urbanization: urbanLayer?.values[profile.id] ?? null,
+			centerLat: profile.latitude,
+			centerLng: profile.longitude,
+		};
 		return buildWardChoroplethGeoJson(
 			provinceDistricts,
 			wardMetric,
 			boundaries,
+			baseline,
 		);
-	}, [profile, wardMetric, provinceDistricts, communeBoundaries]);
+	}, [
+		profile,
+		regionMode,
+		wardMetric,
+		provinceDistricts,
+		communeBoundaries,
+		layers?.indicators,
+	]);
 
 	const activeFamily: IndicatorFamily | null = displayLayer
 		? layerFamily(displayLayer.indicator)
@@ -915,7 +963,7 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 						}}
 						district={regionMode ? null : district}
 						onResetProvince={resetProvinceSelection}
-						customerNeeds={customerNeedsGeoJson as never}
+						customerNeeds={customerNeedsGeoJson}
 						wardChoropleth={wardChoroplethGeoJson}
 						onSelectDistrictById={(districtId) => {
 							const found = provinceDistricts.find((d) => d.id === districtId);

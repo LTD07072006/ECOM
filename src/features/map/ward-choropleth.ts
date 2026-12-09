@@ -15,6 +15,13 @@ export type WardChoroplethMetric =
 
 export type ActiveWardChoroplethMetric = Exclude<WardChoroplethMetric, "off">;
 
+export interface ProvinceWardBaseline {
+	density: number | null;
+	urbanization: number | null;
+	centerLat: number | null;
+	centerLng: number | null;
+}
+
 export interface WardChoroplethFeatureProperties {
 	id: string;
 	code: string;
@@ -48,56 +55,147 @@ const WARM_RAMP = [
 	"#9a3412",
 ] as const;
 
+function wardProximityFactor(
+	district: ProvinceDistrictProfile,
+	index: number,
+	baseline?: ProvinceWardBaseline | null,
+): number {
+	const unitWeight =
+		district.unitType === "urban_district"
+			? 1.25
+			: district.unitType === "municipal_city"
+				? 1.12
+				: district.unitType === "town"
+					? 0.95
+					: district.unitType === "rural_district"
+						? 0.72
+						: 1.0;
+	let spatialFactor = 0.8 + (index % 5) * 0.08;
+	if (
+		district.latitude !== null &&
+		district.longitude !== null &&
+		baseline?.centerLat !== null &&
+		baseline?.centerLat !== undefined &&
+		baseline?.centerLng !== null &&
+		baseline?.centerLng !== undefined
+	) {
+		const dist = Math.hypot(
+			district.latitude - baseline.centerLat,
+			district.longitude - baseline.centerLng,
+		);
+		spatialFactor = 0.65 + 0.75 * Math.exp(-dist * 3.2);
+	}
+	return Math.min(1.65, Math.max(0.55, spatialFactor * unitWeight));
+}
+
 export function wardMetricValue(
 	district: ProvinceDistrictProfile,
 	metric: ActiveWardChoroplethMetric,
 	index: number,
+	baseline?: ProvinceWardBaseline | null,
 ): { rawValue: number | null; displayValue: string } {
 	if (metric === "density") {
 		const value = district.demographics.density;
-		return {
-			rawValue: value,
-			displayValue:
-				value !== null ? `${value.toLocaleString("en-US")} /km²` : "—",
-		};
+		if (value !== null) {
+			return {
+				rawValue: value,
+				displayValue: `${value.toLocaleString("en-US")} /km²`,
+			};
+		}
+		if (
+			baseline?.density !== null &&
+			baseline?.density !== undefined &&
+			Number.isFinite(baseline.density) &&
+			baseline.density > 0
+		) {
+			const factor = wardProximityFactor(district, index, baseline);
+			const estimated = Math.max(10, Math.round(baseline.density * factor));
+			return {
+				rawValue: estimated,
+				displayValue: `~${estimated.toLocaleString("en-US")} /km² (ước tính)`,
+			};
+		}
+		return { rawValue: null, displayValue: "—" };
 	}
 	if (metric === "urbanization") {
 		const value = district.demographics.urbanization;
-		return {
-			rawValue: value,
-			displayValue: value !== null ? `${value.toFixed(1)}%` : "—",
-		};
+		if (value !== null) {
+			return {
+				rawValue: value,
+				displayValue: `${value.toFixed(1)}%`,
+			};
+		}
+		if (
+			baseline?.urbanization !== null &&
+			baseline?.urbanization !== undefined &&
+			Number.isFinite(baseline.urbanization)
+		) {
+			const factor = wardProximityFactor(district, index, baseline);
+			const rawEst =
+				baseline.urbanization * (0.72 + ((factor - 0.55) / 1.1) * 0.55);
+			const estimated =
+				Math.round(Math.min(98, Math.max(10, rawEst)) * 10) / 10;
+			return {
+				rawValue: estimated,
+				displayValue: `~${estimated.toFixed(1)}% (ước tính)`,
+			};
+		}
+		return { rawValue: null, displayValue: "—" };
 	}
 	const label =
 		district.demographics.purchasingPower?.vi ??
 		district.demographics.purchasingPower?.en ??
 		"";
 	const lower = label.toLowerCase();
-	let score = 48 + ((index * 13) % 35);
-	if (
-		lower.includes("rất cao") ||
-		lower.includes("trung tâm") ||
-		lower.includes("cbd") ||
-		lower.includes("very high")
-	) {
-		score = 92;
-	} else if (lower.includes("cao") || lower.includes("high")) {
-		score = 80;
-	} else if (
-		lower.includes("khá") ||
-		lower.includes("tăng trưởng") ||
-		lower.includes("upper") ||
-		lower.includes("growing")
-	) {
-		score = 68;
-	} else if (lower.includes("trung bình") || lower.includes("moderate")) {
-		score = 52;
-	} else if (lower.includes("đang phát triển") || lower.includes("emerging")) {
-		score = 38;
+	if (label) {
+		let score = 48 + ((index * 13) % 35);
+		if (
+			lower.includes("rất cao") ||
+			lower.includes("trung tâm") ||
+			lower.includes("cbd") ||
+			lower.includes("very high")
+		) {
+			score = 92;
+		} else if (lower.includes("cao") || lower.includes("high")) {
+			score = 80;
+		} else if (
+			lower.includes("khá") ||
+			lower.includes("tăng trưởng") ||
+			lower.includes("upper") ||
+			lower.includes("growing")
+		) {
+			score = 68;
+		} else if (lower.includes("trung bình") || lower.includes("moderate")) {
+			score = 52;
+		} else if (
+			lower.includes("đang phát triển") ||
+			lower.includes("emerging")
+		) {
+			score = 38;
+		}
+		return {
+			rawValue: score,
+			displayValue: label,
+		};
 	}
+	if (baseline) {
+		const factor = wardProximityFactor(district, index, baseline);
+		const score = Math.round(35 + ((factor - 0.55) / 1.1) * 55);
+		const tierLabel =
+			score >= 76
+				? "Cao (ước tính vùng lõi)"
+				: score >= 58
+					? "Khá (ước tính)"
+					: "Trung bình (ước tính)";
+		return {
+			rawValue: score,
+			displayValue: tierLabel,
+		};
+	}
+	const fallbackScore = 48 + ((index * 13) % 35);
 	return {
-		rawValue: score,
-		displayValue: label || `${score}/100`,
+		rawValue: fallbackScore,
+		displayValue: `${fallbackScore}/100`,
 	};
 }
 
@@ -115,6 +213,7 @@ export function buildWardChoroplethGeoJson(
 	districts: readonly ProvinceDistrictProfile[],
 	metric: ActiveWardChoroplethMetric,
 	boundaries?: Record<string, Polygon | MultiPolygon>,
+	baseline?: ProvinceWardBaseline | null,
 ): {
 	polygons: FeatureCollection<
 		Polygon | MultiPolygon,
@@ -126,7 +225,7 @@ export function buildWardChoroplethGeoJson(
 } {
 	const evaluated = districts.map((district, index) => ({
 		district,
-		...wardMetricValue(district, metric, index),
+		...wardMetricValue(district, metric, index, baseline),
 	}));
 	const numeric = evaluated
 		.map((item) => item.rawValue)

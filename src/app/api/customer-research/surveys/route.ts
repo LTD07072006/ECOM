@@ -43,7 +43,7 @@ export function GET(request: Request) {
 			sector,
 			customerType,
 		});
-		return json({ data: result });
+		return json({ data: result }, { headers: { "Cache-Control": "no-store" } });
 	});
 }
 

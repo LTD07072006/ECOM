@@ -187,9 +187,17 @@ export function mapStudyToCustomerResearchRecords(
 
 	const uiSector = parseMetaTag(study.method, "ui_sector") ?? study.sector;
 	const wardTag = parseMetaTag(study.method, "ward") ?? "";
+	const isCustomerResearchStudy = study.code.startsWith(
+		CUSTOMER_RESEARCH_STUDY_CODE_PREFIX,
+	);
+	const originTag = parseMetaTag(study.method, "origin");
 	const recordOrigin: "seed" | "user" =
-		parseMetaTag(study.method, "origin") === "seed" ? "seed" : "user";
-	const rawRecordId = study.code.startsWith(CUSTOMER_RESEARCH_STUDY_CODE_PREFIX)
+		originTag === "user"
+			? "user"
+			: originTag === "seed" || !isCustomerResearchStudy
+				? "seed"
+				: "user";
+	const rawRecordId = isCustomerResearchStudy
 		? study.code.slice(CUSTOMER_RESEARCH_STUDY_CODE_PREFIX.length)
 		: study.studyId;
 
@@ -277,12 +285,29 @@ export async function loadPersistedCustomerResearchRecords(filters?: {
 			return { mode: "unavailable", records: [] };
 		}
 
-		const releaseProvinces = await databasePool()`
+		const releaseProvinces = await databasePool().begin(
+			"isolation level repeatable read read only",
+			async (sql) => {
+				const release = await loadPublishedGeography(sql);
+				if (release) {
+					return sql<
+						{ geo_id: string; admin_code: string; display_name: string }[]
+					>`
+      select geo.geo_id, geo.admin_code, geo.display_name
+      from market_entry.geo_units geo
+      where geo.level = 'province' and geo.geography_version_id = ${release.geography_version_id}
+    `;
+				}
+				return sql<
+					{ geo_id: string; admin_code: string; display_name: string }[]
+				>`
       select geo.geo_id, geo.admin_code, geo.display_name
       from market_entry.geo_units geo
       join market_entry.geography_versions gv on gv.geography_version_id = geo.geography_version_id
-      where geo.level = 'province' and gv.is_active = true
+      where geo.level = 'province' and gv.status = 'active'
     `;
+			},
+		);
 		const provinceMeta = new Map(
 			releaseProvinces.map((row) => [
 				String(row.geo_id),

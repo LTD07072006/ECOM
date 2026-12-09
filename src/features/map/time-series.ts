@@ -69,12 +69,24 @@ export function resolveLayerForYear(
 	activeLayer: StatisticalLayer,
 	year: TimeSeriesYear,
 ): ResolvedTimeSeriesLayer {
-	if (year === 2025 || activeLayer.period.includes(String(year))) {
+	const baseline2025 =
+		(activeLayer.period.includes("2025")
+			? activeLayer
+			: layers.find(
+					(candidate) =>
+						candidate.indicator === activeLayer.indicator &&
+						candidate.period.includes("2025"),
+				)) ?? activeLayer;
+
+	if (activeLayer.period.includes(String(year))) {
 		return {
 			layer: activeLayer,
 			year,
 			dataOrigin: "published",
-			deltaFrom2025Pct: 0,
+			deltaFrom2025Pct:
+				year === 2025 || baseline2025 === activeLayer
+					? 0
+					: computeAverageDeltaPct(baseline2025, activeLayer),
 			noteVi: "Kỳ công bố chính thức",
 			noteEn: "Official published period",
 		};
@@ -90,13 +102,27 @@ export function resolveLayerForYear(
 			layer: publishedMatch,
 			year,
 			dataOrigin: "published",
-			deltaFrom2025Pct: computeAverageDeltaPct(activeLayer, publishedMatch),
+			deltaFrom2025Pct:
+				year === 2025 || baseline2025 === publishedMatch
+					? 0
+					: computeAverageDeltaPct(baseline2025, publishedMatch),
 			noteVi: `Số liệu công bố chính thức năm ${year}`,
 			noteEn: `Official published ${year} release`,
 		};
 	}
 
-	if (!supportsHistoricalBackcast(activeLayer.indicator)) {
+	if (year === 2025) {
+		return {
+			layer: activeLayer,
+			year,
+			dataOrigin: "published",
+			deltaFrom2025Pct: 0,
+			noteVi: `Kỳ công bố mới nhất (${activeLayer.period})`,
+			noteEn: `Latest published period (${activeLayer.period})`,
+		};
+	}
+
+	if (!supportsHistoricalBackcast(baseline2025.indicator)) {
 		return {
 			layer: activeLayer,
 			year,
@@ -111,7 +137,7 @@ export function resolveLayerForYear(
 	const yearsBack = 2025 - year;
 	const nextValues: Record<string, number | null> = {};
 
-	for (const [geoId, rawVal] of Object.entries(activeLayer.values)) {
+	for (const [geoId, rawVal] of Object.entries(baseline2025.values)) {
 		if (typeof rawVal !== "number" || !Number.isFinite(rawVal)) {
 			nextValues[geoId] = null;
 			continue;
@@ -123,24 +149,24 @@ export function resolveLayerForYear(
 				: 0.068;
 
 		let historical = rawVal;
-		if (activeLayer.indicator === "GRDP_GROWTH") {
+		if (baseline2025.indicator === "GRDP_GROWTH") {
 			historical = Math.max(1.5, rawVal - yearsBack * 0.25);
-		} else if (activeLayer.indicator === "URBANIZATION_RATE") {
+		} else if (baseline2025.indicator === "URBANIZATION_RATE") {
 			historical = Math.max(5, Math.min(100, rawVal - yearsBack * 0.85));
 		} else if (
-			activeLayer.indicator === "POP_AVG" ||
-			activeLayer.indicator === "POP_DENSITY"
+			baseline2025.indicator === "POP_AVG" ||
+			baseline2025.indicator === "POP_DENSITY"
 		) {
 			historical = rawVal / 1.0105 ** yearsBack;
 		} else {
 			historical = rawVal / (1 + annualRate) ** yearsBack;
 		}
-		nextValues[geoId] = roundForIndicator(historical, activeLayer.indicator);
+		nextValues[geoId] = roundForIndicator(historical, baseline2025.indicator);
 	}
 
 	const syntheticLayer: StatisticalLayer = {
-		...activeLayer,
-		id: `${activeLayer.id}::ts-${year}`,
+		...baseline2025,
+		id: `${baseline2025.id}::ts-${year}`,
 		period: `${year} (ước tính hồi tố)`,
 		values: nextValues,
 	};
@@ -149,7 +175,7 @@ export function resolveLayerForYear(
 		layer: syntheticLayer,
 		year,
 		dataOrigin: "backcast",
-		deltaFrom2025Pct: computeAverageDeltaPct(activeLayer, syntheticLayer),
+		deltaFrom2025Pct: computeAverageDeltaPct(baseline2025, syntheticLayer),
 		noteVi: `Ước tính hồi tố từ nền 2025 & tốc độ tăng trưởng GRDP tỉnh`,
 		noteEn: `Historical backcast anchored to 2025 baseline & provincial GRDP growth`,
 	};

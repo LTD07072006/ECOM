@@ -15,7 +15,11 @@ import {
 } from "../../../../../lib/api-operations";
 import { error, json } from "../../../../../lib/http";
 
-async function loadLocalDistricts(geoId: string, unit: string | null) {
+async function loadLocalDistricts(
+	geoId: string,
+	unit: string | null,
+	includeBoundaries: boolean,
+) {
 	const catalog = loadLocalBundleCatalog();
 	const province = catalog.geographies.find(
 		(geography) => geography.id === geoId,
@@ -27,7 +31,7 @@ async function loadLocalDistricts(geoId: string, unit: string | null) {
 		data: unit
 			? districts.find((district) => district.id === unit.toLowerCase())
 			: districts,
-		...(unit ? {} : { boundaries: {} }),
+		...(!unit && includeBoundaries ? { boundaries: {} } : {}),
 	});
 }
 
@@ -39,7 +43,16 @@ export function GET(
 		const { geoId } = await context.params;
 		const params = boundedQuery(request, "unit", "boundaries");
 		const unit = params?.get("unit");
-		const includeBoundaries = params?.get("boundaries") === "1";
+		const boundariesParam = params?.get("boundaries");
+		if (
+			boundariesParam !== null &&
+			boundariesParam !== undefined &&
+			boundariesParam !== "0" &&
+			boundariesParam !== "1"
+		) {
+			return error("Invalid sub-area parameters.", 400);
+		}
+		const includeBoundaries = boundariesParam === "1";
 		if (
 			!params ||
 			(unit !== null && (unit === undefined || !uuidPattern.test(unit)))
@@ -51,7 +64,9 @@ export function GET(
 			const catalog = await loadDatabaseCatalog([id], false, "province");
 			const province = catalog.geographies[0];
 			if (!province) {
-				if (isLocalDemoCatalogEnabled()) return loadLocalDistricts(id, unit);
+				if (isLocalDemoCatalogEnabled()) {
+					return loadLocalDistricts(id, unit, includeBoundaries);
+				}
 				return error("Province not found.", 404);
 			}
 			if (unit)
@@ -72,8 +87,13 @@ export function GET(
 				...(boundaries ? { boundaries } : {}),
 			});
 		} catch {
-			if (isLocalDemoCatalogEnabled())
-				return loadLocalDistricts(geoId.toLowerCase(), unit);
+			if (isLocalDemoCatalogEnabled()) {
+				return loadLocalDistricts(
+					geoId.toLowerCase(),
+					unit,
+					boundariesParam === "1",
+				);
+			}
 			return error("Sub-area data is temporarily unavailable.", 503);
 		}
 	});

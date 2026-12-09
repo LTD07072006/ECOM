@@ -124,4 +124,58 @@ describe("customer-research PostGIS repository helpers", () => {
 		});
 		expect(tooMany.success).toBe(false);
 	});
+
+	test("classifies external non-CR DB studies as seed origin while CR- user studies map to user origin", () => {
+		const sample = SEED_CUSTOMER_RECORDS[0];
+		const baseStudy: PublishedSurveyStudy = {
+			studyId: "22222222-2222-4222-8222-222222222222",
+			code: "LOCAL-PILOT-RETAIL",
+			sector: "retail",
+			title: { vi: "Pilot", en: "Pilot" },
+			segment: sample.segmentLabel,
+			segmentProfile: buildStrictSegmentProfile(sample),
+			method: "Structured CAPI interview",
+			sampleSize: sample.sampleSize,
+			periodStart: "2026-01-01",
+			periodEnd: "2026-12-31",
+			periodLabel: "H1 2026",
+			sourceName: "Pilot",
+			sourceUrl: null,
+			isDemo: true,
+			publicationStatus: "published",
+			verifiedAt: null,
+			coveredGeoIds: ["geo-01"],
+			questions: [],
+			aggregates: [
+				{
+					aggregateId: "a1",
+					questionId: "q1",
+					questionCode: "UNMET_NEEDS_RATE",
+					geoId: "geo-01",
+					sampleSize: sample.sampleSize,
+					optionLabel: sample.painPoint,
+					valuePercent: 72,
+					valueNumeric: null,
+					unit: "%",
+					qualityStatus: "supported",
+				},
+			],
+		};
+
+		const externalMapped = mapStudyToCustomerResearchRecords(
+			baseStudy,
+			new Map([["geo-01", { code: "01", name: "Hà Nội" }]]),
+		);
+		expect(externalMapped[0]?.origin).toBe("seed");
+
+		const crUserMapped = mapStudyToCustomerResearchRecords(
+			{
+				...baseStudy,
+				code: "CR-USER-1",
+				method: "MIS Customer Research [ui_sector=retail|origin=user]",
+			},
+			new Map([["geo-01", { code: "01", name: "Hà Nội" }]]),
+		);
+		expect(crUserMapped[0]?.origin).toBe("user");
+	});
 });

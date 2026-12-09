@@ -78,8 +78,8 @@ const wardChoroplethPolyLineLayer = "ward-choropleth-poly-line";
 const wardChoroplethPointSource = "ward-choropleth-points";
 const wardChoroplethPointLayer = "ward-choropleth-point-circles";
 const customerNeedsSource = "customer-needs-overlay";
+const customerNeedsHaloLayer = "customer-needs-halo";
 const customerNeedsCirclesLayer = "customer-needs-circles";
-const customerNeedsLabelsLayer = "customer-needs-labels";
 const hatchPatternId = "missing-hatch";
 type BasemapProvider = "wemap" | "openfreemap" | "openstreetmap";
 const maplibrePromise =
@@ -197,7 +197,7 @@ export function ProvinceMap({
 	} | null;
 	onSelectDistrictById?: (id: string) => void;
 }) {
-	const { t, formatNumber } = useI18n();
+	const { locale, t, formatNumber } = useI18n();
 	const siteSelect = useRef(onSiteSelect);
 	const retailSelect = useRef(onRetailSelect);
 	const selectDistrictRef = useRef(onSelectDistrictById);
@@ -206,6 +206,8 @@ export function ProvinceMap({
 	selectDistrictRef.current = onSelectDistrictById;
 	const tRef = useRef(t);
 	tRef.current = t;
+	const localeRef = useRef(locale);
+	localeRef.current = locale;
 	const container = useRef<HTMLDivElement>(null);
 	const mapRef = useRef<MapLibreMap | null>(null);
 	const popupCtorRef = useRef<typeof MapPopup | null>(null);
@@ -867,16 +869,35 @@ export function ProvinceMap({
 						lng: number,
 						lat: number,
 					) => {
+						const isVi = localeRef.current === "vi";
+						const metricLabel =
+							props.metric === "density"
+								? isVi
+									? "Mật độ dân số"
+									: "Population density"
+								: props.metric === "urbanization"
+									? isVi
+										? "Tỷ lệ đô thị hóa"
+										: "Urbanization rate"
+									: isVi
+										? "Sức mua tiêu dùng"
+										: "Purchasing power";
 						const content = document.createElement("div");
 						content.className = "airport-popup micro-location-popup";
 						const title = document.createElement("strong");
-						title.textContent = props.nameVi || props.nameEn;
+						title.textContent = isVi
+							? props.nameVi || props.nameEn
+							: props.nameEn || props.nameVi;
 						const metricLine = document.createElement("p");
-						metricLine.textContent = `${props.metric}: ${props.displayValue}`;
+						metricLine.textContent = `${metricLabel}: ${props.displayValue}`;
 						content.append(title, metricLine);
-						if (props.population !== null) {
+						const popNum =
+							props.population !== null && props.population !== undefined
+								? Number(props.population)
+								: Number.NaN;
+						if (Number.isFinite(popNum)) {
 							const popLine = document.createElement("p");
-							popLine.textContent = `Population: ${Number(props.population).toLocaleString()}`;
+							popLine.textContent = `${isVi ? "Dân số" : "Population"}: ${popNum.toLocaleString()}`;
 							content.append(popLine);
 						}
 						popupRef.current?.remove();
@@ -907,6 +928,25 @@ export function ProvinceMap({
 						data: { type: "FeatureCollection", features: [] },
 					});
 					view.addLayer({
+						id: customerNeedsHaloLayer,
+						type: "circle",
+						source: customerNeedsSource,
+						layout: { visibility: "none" },
+						paint: {
+							"circle-radius": [
+								"interpolate",
+								["linear"],
+								["get", "totalSampleSize"],
+								20,
+								17,
+								300,
+								32,
+							],
+							"circle-color": ["get", "color"],
+							"circle-opacity": 0.22,
+						},
+					});
+					view.addLayer({
 						id: customerNeedsCirclesLayer,
 						type: "circle",
 						source: customerNeedsSource,
@@ -927,37 +967,30 @@ export function ProvinceMap({
 							"circle-stroke-width": 2.2,
 						},
 					});
-					view.addLayer({
-						id: customerNeedsLabelsLayer,
-						type: "symbol",
-						source: customerNeedsSource,
-						layout: {
-							visibility: "none",
-							"text-field": ["concat", ["get", "avgUnmetNeedsRate"], "%"],
-							"text-size": 11,
-							"text-font": ["Open Sans Bold", "Arial Unicode MS Bold"],
-						},
-						paint: {
-							"text-color": "#ffffff",
-						},
-					});
 					view.on("click", customerNeedsCirclesLayer, (event) => {
 						const feature = event.features?.[0];
 						if (!feature || feature.geometry.type !== "Point") return;
 						const props =
 							feature.properties as unknown as CustomerNeedsFeatureProperties;
 						const [lng, lat] = feature.geometry.coordinates;
+						const isVi = localeRef.current === "vi";
 						const content = document.createElement("div");
 						content.className = "airport-popup customer-needs-popup";
 						const title = document.createElement("strong");
-						title.textContent = `${props.provinceName} (${props.avgUnmetNeedsRate}% unmet needs)`;
+						title.textContent = isVi
+							? `${props.provinceName} (${props.avgUnmetNeedsRate}% nhu cầu chưa đáp ứng)`
+							: `${props.provinceName} (${props.avgUnmetNeedsRate}% unmet needs)`;
 						const statsLine = document.createElement("p");
-						statsLine.textContent = `n=${props.totalSampleSize} · ${props.wardCount} cụm/phường · ${props.topChannel ?? "—"}`;
+						statsLine.textContent = isVi
+							? `n=${props.totalSampleSize} · ${props.wardCount} cụm/phường · ${props.topChannel ?? "—"}`
+							: `n=${props.totalSampleSize} · ${props.wardCount} wards · ${props.topChannel ?? "—"}`;
 						const wtpLine = document.createElement("p");
 						wtpLine.textContent = `WTP: ${props.topWtpBand ?? "—"}`;
 						const link = document.createElement("a");
 						link.href = "/customer-research";
-						link.textContent = "Mở Nghiên cứu khách hàng →";
+						link.textContent = isVi
+							? "Mở Nghiên cứu khách hàng →"
+							: "Open Customer Research →";
 						content.append(title, statsLine, wtpLine);
 						if (props.topPainPoint) {
 							const pain = document.createElement("p");
@@ -1534,7 +1567,7 @@ export function ProvinceMap({
 					? customerNeeds
 					: { type: "FeatureCollection", features: [] },
 			);
-		for (const lid of [customerNeedsCirclesLayer, customerNeedsLabelsLayer]) {
+		for (const lid of [customerNeedsHaloLayer, customerNeedsCirclesLayer]) {
 			if (map.getLayer(lid)) {
 				map.setLayoutProperty(lid, "visibility", hasNeeds ? "visible" : "none");
 			}

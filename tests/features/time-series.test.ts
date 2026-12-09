@@ -81,4 +81,15 @@ describe("time-series map layer resolver", () => {
 		expect(y2023.layer.values.hn).toBeLessThan(1000);
 		expect(y2022.layer.values.missing).toBeNull();
 	});
+
+	test("switches from a 2024 active layer back to the published 2025 layer when year 2025 is chosen", () => {
+		const backTo2025 = resolveLayerForYear(layers, retail2024, 2025);
+		expect(backTo2025.dataOrigin).toBe("published");
+		expect(backTo2025.layer.id).toBe(retail2025.id);
+		expect(backTo2025.deltaFrom2025Pct).toBe(0);
+
+		const backcast2023 = resolveLayerForYear(layers, retail2024, 2023);
+		expect(backcast2023.dataOrigin).toBe("backcast");
+		expect(backcast2023.layer.values.hn).toBeLessThan(1000);
+	});
 });

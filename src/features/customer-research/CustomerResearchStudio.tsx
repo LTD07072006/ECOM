@@ -219,6 +219,8 @@ export function CustomerResearchStudio() {
 	const [syncing, setSyncing] = useState(false);
 	const [submitStatus, setSubmitStatus] = useState<string | null>(null);
 	const statusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const userRecordsRef = useRef<CustomerResearchRecord[]>([]);
+	userRecordsRef.current = userRecords;
 
 	const showFlashStatus = useCallback((msg: string) => {
 		setSubmitStatus(msg);
@@ -390,24 +392,34 @@ export function CustomerResearchStudio() {
 		);
 	}, [buildAiPrompt]);
 
-	const deleteRecord = useCallback(
-		(id: string) => {
-			const next = userRecords.filter((r) => r.id !== id);
-			setUserRecords(next);
-			saveStoredCustomerRecords(next);
-			setDbRecords((prev) => prev.filter((r) => r.id !== id));
-			void fetch(
-				`/api/customer-research/surveys?code=${encodeURIComponent(id)}`,
-				{
-					method: "DELETE",
-				},
-			).catch(() => {});
-		},
-		[userRecords],
-	);
+	const deleteRecord = useCallback((id: string) => {
+		const next = userRecordsRef.current.filter((r) => r.id !== id);
+		userRecordsRef.current = next;
+		setUserRecords(next);
+		saveStoredCustomerRecords(next);
+		setDbRecords((prev) => prev.filter((r) => r.id !== id));
+		void fetch(
+			`/api/customer-research/surveys?code=${encodeURIComponent(id)}`,
+			{
+				method: "DELETE",
+			},
+		).catch(() => {});
+	}, []);
 
 	const syncAllToPostgis = useCallback(async () => {
-		const batch = (userRecords.length > 0 ? userRecords : records).slice(0, 25);
+		const candidates = [...userRecords, ...SEED_CUSTOMER_RECORDS].filter(
+			(item) => {
+				const channelSum = item.preferredChannels.reduce(
+					(acc, ch) => acc + ch.sharePercent,
+					0,
+				);
+				return (
+					item.preferredChannels.length > 0 && Math.round(channelSum) === 100
+				);
+			},
+		);
+		const unsynced = candidates.filter((item) => !syncedIdSet.has(item.id));
+		const batch = (unsynced.length > 0 ? unsynced : candidates).slice(0, 25);
 		if (batch.length === 0) return;
 		setSyncing(true);
 		try {
@@ -429,7 +441,7 @@ export function CustomerResearchStudio() {
 		}
 	}, [
 		userRecords,
-		records,
+		syncedIdSet,
 		refreshFromPostgis,
 		showFlashStatus,
 		c.syncDone,
@@ -670,8 +682,10 @@ export function CustomerResearchStudio() {
 			{hydrated && activeTab === "survey" && (
 				<SurveyForm
 					copy={c}
+					locale={locale}
 					onSubmitted={(rec) => {
-						const next = [...userRecords, rec];
+						const next = [...userRecordsRef.current, rec];
+						userRecordsRef.current = next;
 						setUserRecords(next);
 						saveStoredCustomerRecords(next);
 						setActiveTab("dashboard");
@@ -834,9 +848,11 @@ function BarChart({
 
 function SurveyForm({
 	copy,
+	locale,
 	onSubmitted,
 }: {
 	copy: typeof COPY.vi;
+	locale: "vi" | "en";
 	onSubmitted: (record: CustomerResearchRecord) => void;
 }) {
 	const [provinceCode, setProvinceCode] = useState("");
@@ -875,17 +891,28 @@ function SurveyForm({
 		setError(null);
 
 		if (!provinceCode || !sector || !customerType) return;
-		if (shareSum !== 100) {
-			setError(copy.channelsMustSum.replace("{sum}", String(shareSum)));
-			return;
-		}
-
 		const cleanChannels = channels
 			.map((ch) => ({
 				channel: ch.channel.trim(),
 				sharePercent: Number(ch.sharePercent) || 0,
 			}))
-			.filter((ch) => ch.channel.length > 0);
+			.filter((ch) => ch.channel.length > 0 && ch.sharePercent > 0);
+		const cleanShareSum = cleanChannels.reduce(
+			(acc, ch) => acc + ch.sharePercent,
+			0,
+		);
+		const hasUnnamedShare = channels.some(
+			(ch) =>
+				(Number(ch.sharePercent) || 0) > 0 && ch.channel.trim().length === 0,
+		);
+		if (
+			hasUnnamedShare ||
+			cleanChannels.length === 0 ||
+			cleanShareSum !== 100
+		) {
+			setError(copy.channelsMustSum.replace("{sum}", String(cleanShareSum)));
+			return;
+		}
 
 		const record: CustomerResearchRecord = {
 			id: createUserRecordId(),
@@ -903,9 +930,7 @@ function SurveyForm({
 			purchaseFrequency: purchaseFrequency.trim(),
 			sampleSize: Math.max(1, Math.round(sampleSize)),
 			periodLabel: new Date().toISOString().slice(0, 7),
-			sourceLabel: copy.sFieldProvince.includes("*")
-				? "khảo sát trực tiếp"
-				: "direct survey",
+			sourceLabel: locale === "vi" ? "Khảo sát trực tiếp" : "Direct survey",
 			origin: "user",
 			createdAt: new Date().toISOString(),
 		};

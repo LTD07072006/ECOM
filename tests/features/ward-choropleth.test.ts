@@ -92,4 +92,60 @@ describe("ward choropleth GeoJSON builder", () => {
 		expect(result.points.features).toHaveLength(1);
 		expect(result.polygons.features[0]?.properties.score).toBe(100);
 	});
+
+	test("uses provinceBaseline for null ward demographics while keeping explicit ward values unchanged", () => {
+		const sparseDistricts: ProvinceDistrictProfile[] = [
+			sampleDistricts[0],
+			{
+				...sampleDistricts[1],
+				id: "w-sparse-urban",
+				unitType: "urban_district",
+				latitude: 21.029,
+				longitude: 105.853,
+				demographics: {
+					...sampleDistricts[1].demographics,
+					density: null,
+					urbanization: null,
+					purchasingPower: null,
+				},
+			},
+			{
+				...sampleDistricts[1],
+				id: "w-sparse-rural",
+				unitType: "rural_district",
+				latitude: 21.08,
+				longitude: 105.38,
+				demographics: {
+					...sampleDistricts[1].demographics,
+					density: null,
+					urbanization: null,
+					purchasingPower: null,
+				},
+			},
+		];
+
+		const res = buildWardChoroplethGeoJson(
+			sparseDistricts,
+			"density",
+			undefined,
+			{
+				density: 2500,
+				urbanization: 55,
+				centerLat: 21.028,
+				centerLng: 105.852,
+			},
+		);
+		const urbanEst = res.points.features.find(
+			(f) => f.properties.id === "w-sparse-urban",
+		);
+		const ruralEst = res.points.features.find(
+			(f) => f.properties.id === "w-sparse-rural",
+		);
+		expect(res.points.features[0]?.properties.rawValue).toBe(28000);
+		expect(urbanEst?.properties.rawValue).toBeGreaterThan(
+			ruralEst?.properties.rawValue ?? 0,
+		);
+		expect(ruralEst?.properties.color).not.toBe("#cbd5e1");
+		expect(urbanEst?.properties.displayValue).toContain("ước tính");
+	});
 });
