@@ -959,3 +959,219 @@
 		transform: none;
 	}
 }
+
+/* Admin Breadcrumb Bar Styles */
+.admin-breadcrumb-bar {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: var(--space-2);
+	padding: var(--space-2) 0;
+	font-size: var(--text-sm);
+	color: var(--text-secondary);
+	border-bottom: 1px solid var(--border-hairline);
+	margin-bottom: var(--space-3);
+}
+
+.admin-crumb-btn {
+	background: transparent;
+	border: none;
+	cursor: pointer;
+	font-family: inherit;
+	font-size: inherit;
+	color: var(--accent-navy);
+	text-decoration: underline;
+	text-decoration-color: transparent;
+	transition: text-decoration-color 0.2s ease;
+	padding: var(--space-1);
+}
+
+.admin-crumb-btn:hover {
+	text-decoration-color: currentColor;
+}
+
+.admin-crumb-sep {
+	color: var(--border-strong);
+	user-select: none;
+}
+
+.admin-crumb-group {
+	display: flex;
+	align-items: center;
+	gap: var(--space-2);
+	flex-wrap: wrap;
+	position: relative;
+}
+
+.admin-crumb-text.active {
+	font-weight: 600;
+	color: var(--accent-teal);
+}
+
+/* Metric Chips */
+.admin-metric-chips {
+	display: flex;
+	gap: var(--space-1);
+	flex-wrap: wrap;
+}
+
+.admin-ward-chip {
+	background: var(--bg-card);
+	border: 1px solid var(--border-hairline);
+	border-radius: var(--radius-control);
+	padding: calc(var(--space-1) / 2) var(--space-2);
+	font-size: var(--text-xs);
+	white-space: nowrap;
+	color: var(--text-secondary);
+}
+
+/* Ward Picker */
+.admin-ward-picker-wrapper {
+	position: relative;
+}
+
+.admin-ward-picker-toggle {
+	background: var(--bg-surface);
+	border: 1px solid var(--border-strong);
+	border-radius: var(--radius-control);
+	padding: var(--space-1) var(--space-2);
+	font-size: var(--text-sm);
+	cursor: pointer;
+	display: flex;
+	align-items: center;
+	gap: var(--space-1);
+	min-width: 120px;
+	justify-content: space-between;
+}
+
+.admin-ward-picker-toggle.active {
+	border-color: var(--accent-teal);
+	box-shadow: 0 0 0 1px rgba(0, 128, 128, 0.2);
+}
+
+.picker-count {
+	font-size: var(--text-xs);
+	background: var(--bg-card);
+	padding: 0 var(--space-1);
+	border-radius: 4px;
+	color: var(--text-secondary);
+}
+
+.admin-ward-popover {
+	position: absolute;
+	top: calc(100% + var(--space-1));
+	left: 0;
+	z-index: 100;
+	width: 280px;
+	max-height: 18rem;
+	background: var(--bg-surface);
+	border: 1px solid var(--border-strong);
+	border-radius: var(--radius-control);
+	box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+}
+
+.admin-ward-search {
+	width: 100%;
+	padding: var(--space-2);
+	border: none;
+	border-bottom: 1px solid var(--border-hairline);
+	background: var(--bg-card);
+	font-size: var(--text-sm);
+	outline: none;
+}
+
+.admin-ward-search:focus {
+	background: #fff;
+}
+
+.admin-ward-loading,
+.admin-ward-empty {
+	padding: var(--space-4);
+	text-align: center;
+	color: var(--text-secondary);
+	font-style: italic;
+}
+
+.admin-ward-list {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	overflow-y: auto;
+	flex: 1;
+}
+
+.admin-ward-option {
+	width: 100%;
+	text-align: left;
+	background: transparent;
+	border: none;
+	border-bottom: 1px solid var(--border-hairline);
+	padding: var(--space-2);
+	cursor: pointer;
+	transition: background 0.1s;
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-1);
+}
+
+.admin-ward-option:hover {
+	background: var(--bg-card);
+}
+
+.ward-name {
+	font-weight: 500;
+	color: var(--text-primary);
+}
+
+.ward-meta {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	font-size: var(--text-xs);
+	color: var(--text-secondary);
+}
+
+.ward-badge {
+	padding: 2px 6px;
+	border-radius: 4px;
+	font-size: 0.7rem;
+	text-transform: uppercase;
+	letter-spacing: 0.5px;
+}
+
+.ward-badge.current {
+	background: rgba(0, 128, 128, 0.1);
+	color: var(--accent-teal);
+}
+
+.ward-badge.advisory {
+	background: rgba(0, 0, 0, 0.05);
+	color: var(--text-secondary);
+}
+
+.ward-purchasing-power {
+	font-weight: 600;
+	color: var(--accent-navy);
+}
+
+@media (max-width: 768px) {
+	.admin-breadcrumb-bar {
+		flex-direction: column;
+		align-items: flex-start;
+		gap: var(--space-1);
+	}
+
+	.admin-crumb-group {
+		width: 100%;
+		justify-content: flex-start;
+	}
+
+	.admin-ward-popover {
+		width: 100%;
+		left: 0;
+		right: 0;
+	}
+}
