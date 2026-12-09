@@ -13,8 +13,8 @@ export type PrefetchNetwork =
 	| undefined;
 
 /**
- * Keep heavy map and research routes cold. Decision can prefetch its shell
- * only: its published survey evidence is read on navigation, not on hover.
+ * Keep heavy map and research routes cold. Guide and decision warm only
+ * their route shells so localized content and survey evidence stay fresh.
  */
 const INTENT_PREFETCH_ROUTES = new Set([
 	"/decision",

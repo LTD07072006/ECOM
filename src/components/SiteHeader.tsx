@@ -64,7 +64,7 @@ function IntentNavLink({
 		<Link
 			href={item.href}
 			className="site-nav-link"
-			prefetch={!prefetch ? false : item.href === "/decision" ? null : true}
+			prefetch={!prefetch ? false : item.href === "/site-visit" ? true : null}
 			aria-current={item.current ? "page" : undefined}
 			onPointerEnter={warm}
 			onPointerDown={warm}

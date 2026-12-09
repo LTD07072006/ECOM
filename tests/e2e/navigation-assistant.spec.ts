@@ -137,6 +137,37 @@ test.describe("intent prefetch (production router)", () => {
 		await context.close();
 	});
 
+	test("a warmed guide uses the language selected before navigation", async ({
+		page,
+		context,
+	}) => {
+		await context.addCookies([
+			{ name: "ecom_locale", value: "en", url: baseUrl },
+		]);
+		await page.setViewportSize({ width: 1280, height: 900 });
+		await page.goto(`${baseUrl}/customer-research`);
+		await waitForHydration(page);
+		const guideLink = page.locator('.site-nav--bar a[href="/investor-guide"]');
+		const warmed = page.waitForResponse(
+			(response) =>
+				new URL(response.url()).pathname === "/investor-guide" &&
+				isPrefetch(response.request()),
+		);
+		await guideLink.hover();
+		expect(await (await warmed).finished()).toBeNull();
+		await page
+			.getByRole("combobox", { name: "Language", exact: true })
+			.selectOption("vi");
+		await expect(page.locator("html")).toHaveAttribute("lang", "vi");
+		await guideLink.click();
+		await expect(
+			page.getByRole("heading", {
+				name: "Chuẩn bị đầu tư tại Việt Nam",
+				exact: true,
+			}),
+		).toBeVisible();
+	});
+
 	test("data saver suppresses intent prefetch", async ({ browser }) => {
 		const { context, page } = await englishContext(browser, {
 			width: 1280,
