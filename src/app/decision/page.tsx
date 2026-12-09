@@ -23,6 +23,15 @@ import { getI18n } from "../../lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 const boundarySource = manifest.boundaries.source;
+const EXTRA_WHITESPACE_INDICATORS = new Set([
+	"POP_AVG",
+	"POP_DENSITY",
+	"RETAIL_PER_CAPITA",
+	"URBANIZATION_RATE",
+	"GRDP_PC",
+	"GRDP_GROWTH",
+	"ENTERPRISES_NEW",
+]);
 const TcoModelPanel = nextDynamic(() =>
 	import("../../features/decision/TcoModelPanel").then(
 		(mod) => mod.TcoModelPanel,
@@ -53,8 +62,10 @@ export default async function DecisionPage() {
 		.filter((profile) => profile !== null)
 		.map((profile) => ({
 			...profile,
-			observations: profile.observations.filter((item) =>
-				decisionIndicatorCodes.has(item.indicator),
+			observations: profile.observations.filter(
+				(item) =>
+					decisionIndicatorCodes.has(item.indicator) ||
+					EXTRA_WHITESPACE_INDICATORS.has(item.indicator),
 			),
 		}));
 	const canScreen = canUseDecisionCatalog(catalog);
