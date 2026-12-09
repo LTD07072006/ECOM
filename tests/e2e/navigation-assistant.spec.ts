@@ -1,0 +1,264 @@
+import {
+	type Browser,
+	type BrowserContext,
+	expect,
+	type Page,
+	test,
+} from "@playwright/test";
+
+const baseUrl = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000";
+
+async function englishContext(
+	browser: Browser,
+	viewport: { width: number; height: number },
+): Promise<{ context: BrowserContext; page: Page }> {
+	const context = await browser.newContext({ viewport });
+	await context.addCookies([
+		{
+			name: "ecom_locale",
+			value: "en",
+			domain: new URL(baseUrl).hostname,
+			path: "/",
+		},
+	]);
+	return { context, page: await context.newPage() };
+}
+
+/** App Router prefetches carry Next-Router-Prefetch (or an `_rsc` param). */
+function isPrefetch(request: {
+	url(): string;
+	headers(): Record<string, string>;
+}) {
+	const headers = request.headers();
+	if (headers["next-router-prefetch"] === "1") return true;
+	return new URL(request.url()).searchParams.has("_rsc");
+}
+
+function recordPrefetches(page: Page): string[] {
+	const seen: string[] = [];
+	page.on("request", (request) => {
+		if (!isPrefetch(request)) return;
+		seen.push(new URL(request.url()).pathname);
+	});
+	return seen;
+}
+
+/** Intent handlers exist only after hydration; do not race them in e2e. */
+async function waitForHydration(page: Page) {
+	await page.waitForFunction(() => {
+		const launcher = document.querySelector(".chat-launcher");
+		if (!launcher) return false;
+		return Object.keys(launcher).some((key) => key.startsWith("__reactFiber$"));
+	});
+}
+
+const chatReply = {
+	answer: "Published evidence is available for Ha Noi.",
+	model: "grounded-rules",
+	citations: [
+		{
+			id: "c1",
+			label: "Population 2024",
+			source: "Cục Thống kê",
+			period: "2024",
+		},
+	],
+	dataGaps: [],
+	warnings: [],
+	suggestedFollowUps: ["Compare Ha Noi and Hai Phong"],
+	suggestInquiry: true,
+	context: {
+		provinceCodes: ["01"],
+		sector: null,
+		intents: ["province_stats"],
+		geographyIds: ["geo-hn"],
+		geographyLabels: ["Ha Noi"],
+	},
+};
+
+test.describe("intent prefetch (production router)", () => {
+	test("nav routes stay cold until pointer or keyboard intent", async ({
+		browser,
+	}) => {
+		const { context, page } = await englishContext(browser, {
+			width: 1280,
+			height: 900,
+		});
+		const prefetches = recordPrefetches(page);
+		// A public page without page-level map links, so any request is the header's.
+		await page.goto(`${baseUrl}/site-visit`);
+		await waitForHydration(page);
+
+		// No eager all-route prefetch on load.
+		await page.waitForTimeout(1500);
+		expect(prefetches).toEqual([]);
+
+		const pointerPrefetch = page.waitForRequest(
+			(request) =>
+				isPrefetch(request) && new URL(request.url()).pathname === "/decision",
+			{ timeout: 10_000 },
+		);
+		await page.locator('.site-nav--bar a[href="/decision"]').hover();
+		await pointerPrefetch;
+
+		const keyboardPrefetch = page.waitForRequest(
+			(request) =>
+				isPrefetch(request) &&
+				new URL(request.url()).pathname === "/investor-guide",
+			{ timeout: 10_000 },
+		);
+		const guideLink = page.locator('.site-nav--bar a[href="/investor-guide"]');
+		await guideLink.focus();
+		await expect(guideLink).toBeFocused();
+		await keyboardPrefetch;
+
+		// The map bundle and the dynamic survey read never enter the router cache.
+		expect(prefetches).not.toContain("/");
+		expect(prefetches).not.toContain("/customer-research");
+		await context.close();
+	});
+
+	test("data saver suppresses intent prefetch", async ({ browser }) => {
+		const { context, page } = await englishContext(browser, {
+			width: 1280,
+			height: 900,
+		});
+		await context.addInitScript(() => {
+			Object.defineProperty(navigator, "connection", {
+				configurable: true,
+				get: () => ({ saveData: true, effectiveType: "4g" }),
+			});
+		});
+		const prefetches = recordPrefetches(page);
+		await page.goto(`${baseUrl}/site-visit`);
+		await waitForHydration(page);
+		await page.locator('.site-nav--bar a[href="/investor-guide"]').hover();
+		await page.waitForTimeout(2000);
+		expect(prefetches).toEqual([]);
+		await context.close();
+	});
+});
+
+test.describe("market assistant modal", () => {
+	test("opens centred as a native modal and Escape restores focus", async ({
+		browser,
+	}) => {
+		const { context, page } = await englishContext(browser, {
+			width: 1280,
+			height: 900,
+		});
+		await page.goto(`${baseUrl}/investor-guide`);
+
+		const launcher = page.locator(".chat-launcher");
+		await launcher.click();
+		const dialog = page.locator("dialog#investor-chat-drawer");
+		await expect(dialog).toBeVisible();
+		await expect(dialog).toHaveJSProperty("tagName", "DIALOG");
+		await expect(
+			page.getByRole("dialog", { name: "ECOM Market Entry Copilot" }),
+		).toBeVisible();
+		await page.waitForTimeout(350);
+
+		const box = await dialog.boundingBox();
+		expect(box).not.toBeNull();
+		if (box) {
+			expect(Math.abs(box.x + box.width / 2 - 640)).toBeLessThanOrEqual(2);
+			expect(Math.abs(box.y + box.height / 2 - 450)).toBeLessThanOrEqual(2);
+		}
+
+		// Starter queries remain the empty-state entry point.
+		await expect(dialog.locator(".chat-starters .chat-chip")).toHaveCount(4);
+		await expect(dialog.locator(".chat-composer textarea")).toBeFocused();
+
+		await page.keyboard.press("Escape");
+		await expect(dialog).toBeHidden();
+		await expect(launcher).toBeFocused();
+		await context.close();
+	});
+
+	test("decision demo event opens the modal with its prompt", async ({
+		browser,
+	}) => {
+		const { context, page } = await englishContext(browser, {
+			width: 1280,
+			height: 900,
+		});
+		await page.goto(`${baseUrl}/investor-guide`);
+
+		await waitForHydration(page);
+		await page.evaluate(() => {
+			window.dispatchEvent(
+				new CustomEvent("ecom:open-chat", {
+					detail: { prompt: "Compare Ha Noi and Hai Phong" },
+				}),
+			);
+		});
+		const dialog = page.locator("dialog#investor-chat-drawer");
+		await expect(dialog).toBeVisible();
+		await expect(dialog.locator(".chat-composer textarea")).toHaveValue(
+			"Compare Ha Noi and Hai Phong",
+		);
+		await context.close();
+	});
+
+	test("fills the small viewport without a magic top offset", async ({
+		browser,
+	}) => {
+		const { context, page } = await englishContext(browser, {
+			width: 390,
+			height: 844,
+		});
+		await page.goto(`${baseUrl}/investor-guide`);
+		await page.locator(".chat-launcher").click();
+		const dialog = page.locator("dialog#investor-chat-drawer");
+		await expect(dialog).toBeVisible();
+		await page.waitForTimeout(350);
+
+		const box = await dialog.boundingBox();
+		expect(box).not.toBeNull();
+		if (box) {
+			expect(Math.abs(box.y)).toBeLessThanOrEqual(1);
+			expect(Math.abs(box.height - 844)).toBeLessThanOrEqual(1);
+			expect(Math.abs(box.width - 390)).toBeLessThanOrEqual(1);
+		}
+		await context.close();
+	});
+
+	test("nested inquiry keeps the modal open and Escape closes it first", async ({
+		browser,
+	}) => {
+		const { context, page } = await englishContext(browser, {
+			width: 1280,
+			height: 900,
+		});
+		await page.route("**/api/ai/chat", async (route) => {
+			await route.fulfill({
+				status: 200,
+				contentType: "application/json",
+				body: JSON.stringify({ data: chatReply }),
+			});
+		});
+		await page.goto(`${baseUrl}/investor-guide`);
+
+		await page.locator(".chat-launcher").click();
+		const dialog = page.locator("dialog#investor-chat-drawer");
+		await dialog.locator(".chat-composer textarea").fill("Ha Noi population?");
+		await dialog.locator('.chat-composer button[type="submit"]').click();
+		await expect(dialog.locator(".chat-bubble--assistant")).toBeVisible();
+
+		await dialog
+			.getByRole("button", { name: "Request specialist support" })
+			.click();
+		const inquiry = page.locator(".dialog-backdrop .dialog-surface");
+		await expect(inquiry).toBeVisible();
+
+		await page.keyboard.press("Escape");
+		await expect(inquiry).toBeHidden();
+		await expect(dialog).toBeVisible();
+
+		await page.keyboard.press("Escape");
+		await expect(dialog).toBeHidden();
+		await expect(page.locator(".chat-launcher")).toBeFocused();
+		await context.close();
+	});
+});

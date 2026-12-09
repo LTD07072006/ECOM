@@ -9,6 +9,7 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { createPortal } from "react-dom";
 import { useLocale } from "../../lib/i18n/provider";
 import { safeSourceUrl } from "../../lib/source-url";
 import { ECOM_OPEN_CHAT_EVENT } from "../decision/btl-demo-preset";
@@ -97,8 +98,8 @@ export function InvestorChatWidget() {
 	const [error, setError] = useState("");
 	const endRef = useRef<HTMLDivElement | null>(null);
 	const launcherRef = useRef<HTMLButtonElement | null>(null);
+	const dialogRef = useRef<HTMLDialogElement | null>(null);
 	const composerRef = useRef<HTMLTextAreaElement | null>(null);
-	const wasOpenRef = useRef(false);
 	const turnCounter = useRef(0);
 
 	const hiddenRoute =
@@ -107,21 +108,45 @@ export function InvestorChatWidget() {
 		pathname === "/internal" ||
 		pathname.startsWith("/internal/");
 
+	// Native modal dialog: the browser owns the top layer, inertness and Escape.
+	// The nested inquiry dialog keeps its own Escape/focus handling.
 	useEffect(() => {
-		const wasOpen = wasOpenRef.current;
-		wasOpenRef.current = open;
+		if (!open) return;
+		const dialog = dialogRef.current;
+		if (!dialog) return;
 
-		if (open === wasOpen) return;
+		const returnFocus =
+			document.activeElement instanceof HTMLElement &&
+			document.activeElement !== document.body
+				? document.activeElement
+				: null;
 
-		const frame = requestAnimationFrame(() => {
-			if (open) {
-				composerRef.current?.focus({ preventScroll: true });
-			} else {
-				launcherRef.current?.focus({ preventScroll: true });
-			}
-		});
+		if (!dialog.open) dialog.showModal();
+		const focusFrame = requestAnimationFrame(() =>
+			composerRef.current?.focus({ preventScroll: true }),
+		);
 
-		return () => cancelAnimationFrame(frame);
+		function handleCancel(event: Event) {
+			// The nested inquiry dialog consumes Escape while it is open.
+			event.preventDefault();
+			if (document.querySelector(".dialog-backdrop")) return;
+			setOpen(false);
+		}
+
+		function handleClose() {
+			setOpen(false);
+		}
+
+		dialog.addEventListener("cancel", handleCancel);
+		dialog.addEventListener("close", handleClose);
+
+		return () => {
+			cancelAnimationFrame(focusFrame);
+			dialog.removeEventListener("cancel", handleCancel);
+			dialog.removeEventListener("close", handleClose);
+			if (dialog.open) dialog.close();
+			(returnFocus ?? launcherRef.current)?.focus({ preventScroll: true });
+		};
 	}, [open]);
 
 	useEffect(() => {
@@ -144,17 +169,6 @@ export function InvestorChatWidget() {
 			});
 		});
 	}
-
-	useEffect(() => {
-		if (!open) return;
-		function onKeyDown(event: globalThis.KeyboardEvent) {
-			if (event.key !== "Escape") return;
-			if (document.querySelector(".dialog-backdrop")) return;
-			setOpen(false);
-		}
-		document.addEventListener("keydown", onKeyDown);
-		return () => document.removeEventListener("keydown", onKeyDown);
-	}, [open]);
 
 	useEffect(() => {
 		if (hiddenRoute) return;
@@ -278,192 +292,202 @@ export function InvestorChatWidget() {
 				<span>{t.launcher}</span>
 			</button>
 
-			{open && (
-				<section
-					id="investor-chat-drawer"
-					className="chat-drawer"
-					role="dialog"
-					aria-label={t.title}
-				>
-					<header className="chat-drawer-header">
-						<div>
-							<h2 className="chat-drawer-title">{t.title}</h2>
-							<p className="chat-drawer-subtitle">{t.subtitle}</p>
-						</div>
-						<div className="chat-drawer-actions">
-							{turns.length > 0 && (
+			{open &&
+				createPortal(
+					// biome-ignore lint/a11y/useKeyWithClickEvents: the backdrop only dismisses the modal; Escape and the Close button are the keyboard path
+					<dialog
+						ref={dialogRef}
+						id="investor-chat-drawer"
+						className="chat-drawer"
+						aria-labelledby="investor-chat-title"
+						onClick={(event) => {
+							if (event.target === event.currentTarget) setOpen(false);
+						}}
+					>
+						<header className="chat-drawer-header">
+							<div>
+								<h2 id="investor-chat-title" className="chat-drawer-title">
+									{t.title}
+								</h2>
+								<p className="chat-drawer-subtitle">{t.subtitle}</p>
+							</div>
+							<div className="chat-drawer-actions">
+								{turns.length > 0 && (
+									<button
+										type="button"
+										className="btn btn-sm"
+										disabled={busy}
+										onClick={() => {
+											setTurns([]);
+											setError("");
+										}}
+									>
+										{t.reset}
+									</button>
+								)}
 								<button
 									type="button"
 									className="btn btn-sm"
-									disabled={busy}
-									onClick={() => {
-										setTurns([]);
-										setError("");
-									}}
+									onClick={() => setOpen(false)}
 								>
-									{t.reset}
+									{t.close}
 								</button>
-							)}
-							<button
-								type="button"
-								className="btn btn-sm"
-								onClick={() => setOpen(false)}
-							>
-								{t.close}
-							</button>
-						</div>
-					</header>
-
-					<div className="chat-messages">
-						{turns.length === 0 && (
-							<div className="chat-starters">
-								<p className="chat-starters-title">{t.startersTitle}</p>
-								{t.starters.map((starter) => (
-									<button
-										key={starter}
-										type="button"
-										className="chat-chip"
-										onClick={() => void sendMessage(starter)}
-									>
-										{starter}
-									</button>
-								))}
 							</div>
-						)}
+						</header>
 
-						<div role="log" aria-live="polite" aria-relevant="additions">
-							{turns.map((turn) => {
-								if (turn.role === "user") {
-									return (
-										<div
-											key={turn.id}
-											className="chat-bubble chat-bubble--user"
+						<div className="chat-messages">
+							{turns.length === 0 && (
+								<div className="chat-starters">
+									<p className="chat-starters-title">{t.startersTitle}</p>
+									{t.starters.map((starter) => (
+										<button
+											key={starter}
+											type="button"
+											className="chat-chip"
+											onClick={() => void sendMessage(starter)}
 										>
-											<p className="chat-answer-text">{turn.content}</p>
-										</div>
-									);
-								}
+											{starter}
+										</button>
+									))}
+								</div>
+							)}
 
-								const r = turn.response;
-								return (
-									<article
-										key={turn.id}
-										className="chat-bubble chat-bubble--assistant"
-									>
-										<p className="chat-answer-text">{r.answer}</p>
+							<div role="log" aria-live="polite" aria-relevant="additions">
+								{turns.map((turn) => {
+									if (turn.role === "user") {
+										return (
+											<div
+												key={turn.id}
+												className="chat-bubble chat-bubble--user"
+											>
+												<p className="chat-answer-text">{turn.content}</p>
+											</div>
+										);
+									}
 
-										<div className="chat-meta-row">
-											<span className="chat-badge">
-												{r.model === "grounded-rules" ? t.rulesBadge : r.model}
-											</span>
-											{r.context.geographyLabels.length > 0 && (
-												<span>{r.context.geographyLabels.join(" · ")}</span>
+									const r = turn.response;
+									return (
+										<article
+											key={turn.id}
+											className="chat-bubble chat-bubble--assistant"
+										>
+											<p className="chat-answer-text">{r.answer}</p>
+
+											<div className="chat-meta-row">
+												<span className="chat-badge">
+													{r.model === "grounded-rules"
+														? t.rulesBadge
+														: r.model}
+												</span>
+												{r.context.geographyLabels.length > 0 && (
+													<span>{r.context.geographyLabels.join(" · ")}</span>
+												)}
+											</div>
+
+											{(r.warnings.length > 0 || r.dataGaps.length > 0) && (
+												<div className="chat-gaps">
+													<strong>{t.gapsHeading}</strong>
+													<ul>
+														{[...r.warnings, ...r.dataGaps].map((item) => (
+															<li key={item}>{item}</li>
+														))}
+													</ul>
+												</div>
 											)}
-										</div>
 
-										{(r.warnings.length > 0 || r.dataGaps.length > 0) && (
-											<div className="chat-gaps">
-												<strong>{t.gapsHeading}</strong>
-												<ul>
-													{[...r.warnings, ...r.dataGaps].map((item) => (
-														<li key={item}>{item}</li>
+											{r.citations.length > 0 && (
+												<details className="chat-citations">
+													<summary>
+														{t.sourcesSummary} ({r.citations.length})
+													</summary>
+													<ul>
+														{r.citations.map((c) => {
+															const safeUrl = safeSourceUrl(c.url ?? null);
+															return (
+																<li key={c.id}>
+																	{safeUrl ? (
+																		<a
+																			href={safeUrl}
+																			target="_blank"
+																			rel="noopener noreferrer"
+																		>
+																			{c.label}
+																		</a>
+																	) : (
+																		<span>{c.label}</span>
+																	)}{" "}
+																	— {c.source}
+																	{c.period ? ` (${c.period})` : ""}
+																	{c.isDemo ? t.demoTag : ""}
+																</li>
+															);
+														})}
+													</ul>
+												</details>
+											)}
+
+											{r.suggestedFollowUps.length > 0 && (
+												<div className="chat-followups">
+													<small>{t.followUpsLabel}</small>
+													{r.suggestedFollowUps.map((followUp) => (
+														<button
+															key={followUp}
+															type="button"
+															className="chat-chip"
+															disabled={busy}
+															onClick={() => void sendMessage(followUp)}
+														>
+															{followUp}
+														</button>
 													))}
-												</ul>
-											</div>
-										)}
+												</div>
+											)}
 
-										{r.citations.length > 0 && (
-											<details className="chat-citations">
-												<summary>
-													{t.sourcesSummary} ({r.citations.length})
-												</summary>
-												<ul>
-													{r.citations.map((c) => {
-														const safeUrl = safeSourceUrl(c.url ?? null);
-														return (
-															<li key={c.id}>
-																{safeUrl ? (
-																	<a
-																		href={safeUrl}
-																		target="_blank"
-																		rel="noopener noreferrer"
-																	>
-																		{c.label}
-																	</a>
-																) : (
-																	<span>{c.label}</span>
-																)}{" "}
-																— {c.source}
-																{c.period ? ` (${c.period})` : ""}
-																{c.isDemo ? t.demoTag : ""}
-															</li>
-														);
-													})}
-												</ul>
-											</details>
-										)}
+											{r.suggestInquiry && (
+												<div className="chat-inquiry-cta">
+													<InquiryDialog
+														geographyIds={r.context.geographyIds}
+														geographyLabels={r.context.geographyLabels}
+														trigger={t.inquiryTrigger}
+														triggerClassName="btn btn-cta btn-sm"
+													/>
+												</div>
+											)}
+										</article>
+									);
+								})}
+							</div>
 
-										{r.suggestedFollowUps.length > 0 && (
-											<div className="chat-followups">
-												<small>{t.followUpsLabel}</small>
-												{r.suggestedFollowUps.map((followUp) => (
-													<button
-														key={followUp}
-														type="button"
-														className="chat-chip"
-														disabled={busy}
-														onClick={() => void sendMessage(followUp)}
-													>
-														{followUp}
-													</button>
-												))}
-											</div>
-										)}
-
-										{r.suggestInquiry && (
-											<div className="chat-inquiry-cta">
-												<InquiryDialog
-													geographyIds={r.context.geographyIds}
-													geographyLabels={r.context.geographyLabels}
-													trigger={t.inquiryTrigger}
-													triggerClassName="btn btn-cta btn-sm"
-												/>
-											</div>
-										)}
-									</article>
-								);
-							})}
+							{error && (
+								<p role="alert" className="chat-gaps">
+									{error}
+								</p>
+							)}
+							<div ref={endRef} />
 						</div>
 
-						{error && (
-							<p role="alert" className="chat-gaps">
-								{error}
-							</p>
-						)}
-						<div ref={endRef} />
-					</div>
-
-					<form className="chat-composer" onSubmit={handleSubmit}>
-						<textarea
-							ref={composerRef}
-							rows={2}
-							maxLength={1000}
-							placeholder={t.placeholder}
-							value={input}
-							onChange={(e) => setInput(e.target.value)}
-							onKeyDown={handleTextareaKeyDown}
-							aria-label={t.placeholder}
-						/>
-						<button
-							type="submit"
-							className="btn btn-primary btn-sm"
-							disabled={busy || !input.trim()}
-						>
-							{busy ? t.sending : t.send}
-						</button>
-					</form>
-				</section>
-			)}
+						<form className="chat-composer" onSubmit={handleSubmit}>
+							<textarea
+								ref={composerRef}
+								rows={2}
+								maxLength={1000}
+								placeholder={t.placeholder}
+								value={input}
+								onChange={(e) => setInput(e.target.value)}
+								onKeyDown={handleTextareaKeyDown}
+								aria-label={t.placeholder}
+							/>
+							<button
+								type="submit"
+								className="btn btn-primary btn-sm"
+								disabled={busy || !input.trim()}
+							>
+								{busy ? t.sending : t.send}
+							</button>
+						</form>
+					</dialog>,
+					document.body,
+				)}
 		</>
 	);
 }
