@@ -7,11 +7,16 @@ import { loadPublishedSurveyStudies } from "../decision/survey-evidence-reposito
 import { loadDatabaseCatalog } from "../geography/database-repository";
 import { searchParcels } from "../parcels/repository";
 import {
+	type AiChatMode,
 	aiConfigured,
 	anthropic,
 	REFUSAL_FALLBACK,
 	resolveAiModel,
+	resolveChatMode,
+	resolveChatProvider,
+	xkiroConfigured,
 } from "./client";
+import { runXkiroChatCompletion } from "./xkiro-chat";
 import {
 	type ChatCitation,
 	type ChatEvidenceBundle,
@@ -43,11 +48,30 @@ Strict truthfulness & legal governance rules:
 5. For legal questions (§6), provide checklist items strictly as reference points and explicitly state that this does not certify investment eligibility and requires independent legal counsel.
 6. Reply concisely and clearly in the requested language ("vi" or "en"), citing matching IDs from evidence.citations.`;
 
+const HYBRID_SYSTEM_PROMPT = `You are the ECOM Vietnam Market Intelligence & Market Entry Copilot.
+Respond ONLY with a valid JSON object matching this schema exactly:
+{ "answer": string, "citationIds": string[], "dataGaps": string[], "suggestedFollowUps": string[], "suggestInquiry": boolean }
+
+Rules:
+1. Prioritize verified facts and figures from EVIDENCE JSON when present. Never alter or invent DB statistics.
+2. When EVIDENCE JSON is empty or the user asks general Vietnam market-entry/business advisory questions, answer naturally using general expertise while clearly distinguishing general reference guidance from verified ECOM DB records.
+3. Never invent URLs.
+4. For legal questions (§6), provide checklist items strictly as reference points and explicitly state that this does not certify investment eligibility and requires independent legal counsel.
+5. Reply concisely in the requested locale ("vi" or "en").`;
+
 export async function runInvestorChat(input: {
 	messages: ChatMessage[];
 	locale: "vi" | "en";
-	useClaude: boolean;
+	useClaude?: boolean;
+	useAi?: boolean;
+	mode?: AiChatMode;
 }): Promise<InvestorChatResponse> {
+	const allowAi = input.useAi ?? input.useClaude ?? false;
+	const provider = resolveChatProvider();
+	const chatMode = input.mode ?? resolveChatMode();
+	const activeSystemPrompt =
+		chatMode === "hybrid" ? HYBRID_SYSTEM_PROMPT : SYSTEM_PROMPT;
+
 	const piiWarnings: string[] = [];
 	const redactedTypes = new Set<string>();
 
@@ -344,7 +368,9 @@ export async function runInvestorChat(input: {
 	};
 
 	let result: GroundedChatResult;
-	if (input.useClaude && aiConfigured()) {
+	const useXkiro = provider === "xkiro";
+	const llmAvailable = useXkiro ? xkiroConfigured() : aiConfigured();
+	if (allowAi && llmAvailable) {
 		try {
 			const rawHistory = sanitizedMessages.slice(0, -1).map((m) => ({
 				role: m.role,
@@ -362,7 +388,7 @@ export async function runInvestorChat(input: {
 					coalescedHistory.push({ ...turn });
 				}
 			}
-			const claudeMessages: ChatMessage[] = [
+			const llmMessages: ChatMessage[] = [
 				...coalescedHistory,
 				{
 					role: "user",
@@ -371,31 +397,55 @@ export async function runInvestorChat(input: {
 					)}`,
 				},
 			];
-			const response = await anthropic().beta.messages.parse({
-				model: resolveAiModel("chat"),
-				max_tokens: 2048,
-				...REFUSAL_FALLBACK,
-				system: SYSTEM_PROMPT,
-				output_config: {
-					effort: "low",
-					format: betaZodOutputFormat(chatReplySchema),
-				},
-				messages: claudeMessages,
-			});
+			let modelReply: {
+				output: Parameters<typeof verifyChatReply>[0];
+				model: string;
+			} | null = null;
+			if (useXkiro) {
+				const completion = await runXkiroChatCompletion({
+					systemPrompt: activeSystemPrompt,
+					messages: llmMessages,
+				});
+				if (completion) {
+					modelReply = { output: completion.parsed, model: completion.model };
+				}
+			} else {
+				const response = await anthropic().beta.messages.parse({
+					model: resolveAiModel("chat"),
+					max_tokens: 2048,
+					...REFUSAL_FALLBACK,
+					system: activeSystemPrompt,
+					output_config: {
+						effort: "low",
+						format: betaZodOutputFormat(chatReplySchema),
+					},
+					messages: llmMessages,
+				});
+				if (response.stop_reason !== "refusal" && response.parsed_output) {
+					modelReply = {
+						output: response.parsed_output,
+						model: response.model,
+					};
+				}
+			}
 
-			if (response.stop_reason !== "refusal" && response.parsed_output) {
+			if (modelReply) {
 				const verified = verifyChatReply(
-					response.parsed_output,
+					modelReply.output,
 					context,
 					evidence,
 					input.locale,
+					{
+						mode: chatMode,
+						modelLabel: modelReply.model,
+					},
 				);
 				result = {
 					answer: verified.answer,
 					model:
 						verified.model === "grounded-rules"
 							? "grounded-rules"
-							: response.model,
+							: verified.model,
 					citations: verified.citations,
 					dataGaps: verified.dataGaps,
 					warnings: verified.warnings,
@@ -438,7 +488,8 @@ export async function runInvestorChat(input: {
 
 	return {
 		...result,
-		warnings: [...piiWarnings, ...result.warnings],
+		warnings: [...new Set([...piiWarnings, ...result.warnings])],
+		dataGaps: [...new Set(result.dataGaps)],
 		context: {
 			provinceCodes: targetCodes,
 			sector: context.sector,
