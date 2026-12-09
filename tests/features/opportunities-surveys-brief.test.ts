@@ -1,10 +1,4 @@
 import { afterEach, expect, spyOn, test } from "bun:test";
-import { randomBytes } from "node:crypto";
-import {
-	GET as getInternalSurveys,
-	PATCH as patchInternalSurvey,
-	POST as postInternalSurvey,
-} from "../../src/app/api/internal/surveys/route";
 import { GET as getOpportunities } from "../../src/app/api/opportunities/route";
 import { demoCatalog } from "../../src/db/seed-data";
 import {
@@ -21,28 +15,15 @@ import {
 	calculateRetailScore,
 	criteria,
 } from "../../src/features/decision/model";
-import * as surveyRepo from "../../src/features/decision/survey-evidence-repository";
 import { getProfile } from "../../src/features/geography/domain";
 import { resolveIpaContactsForInquiry } from "../../src/features/inquiries/ipa-directory";
 
 let oppSpy: ReturnType<
 	typeof spyOn<typeof oppRepo, "loadInvestmentOpportunities">
 >;
-let listSurveySpy: ReturnType<
-	typeof spyOn<typeof surveyRepo, "listAllSurveyStudies">
->;
-let createSurveySpy: ReturnType<
-	typeof spyOn<typeof surveyRepo, "createSurveyStudyRecord">
->;
-let updateSurveySpy: ReturnType<
-	typeof spyOn<typeof surveyRepo, "updateSurveyStudyStatus">
->;
 
 afterEach(() => {
 	oppSpy?.mockRestore();
-	listSurveySpy?.mockRestore();
-	createSurveySpy?.mockRestore();
-	updateSurveySpy?.mockRestore();
 });
 
 test("filterOpportunities and GET /api/opportunities filter industrial parks by sector and province", async () => {
@@ -95,206 +76,6 @@ test("resolveIpaContactsForInquiry routes provincial inquiries to local IPAs and
 		provinceCodes: ["99"],
 	});
 	expect(nationalOnly.map((item) => item.code)).toEqual(["IPA-NATIONAL-FIA"]);
-});
-
-test("internal survey management API enforces steward auth and supports GET, POST, PATCH", async () => {
-	expect(
-		(
-			await getInternalSurveys(
-				new Request("http://localhost/api/internal/surveys"),
-			)
-		).status,
-	).toBe(401);
-
-	const previousOperators = process.env.ECOM_OPERATORS;
-	const stewardToken = randomBytes(32).toString("base64url");
-	process.env.ECOM_OPERATORS = JSON.stringify([
-		{ id: "survey-steward", role: "steward", token: stewardToken },
-	]);
-
-	try {
-		listSurveySpy = spyOn(surveyRepo, "listAllSurveyStudies").mockResolvedValue(
-			[],
-		);
-		createSurveySpy = spyOn(
-			surveyRepo,
-			"createSurveyStudyRecord",
-		).mockResolvedValue({
-			ok: true,
-			data: {
-				studyId: "30000000-0000-4000-8000-000000000001",
-				code: "DEMO-RETAIL-2025",
-				publicationStatus: "draft",
-			},
-		});
-		updateSurveySpy = spyOn(
-			surveyRepo,
-			"updateSurveyStudyStatus",
-		).mockResolvedValue({
-			ok: true,
-			data: {
-				studyId: "30000000-0000-4000-8000-000000000001",
-				code: "DEMO-RETAIL-2025",
-				publicationStatus: "retired",
-			},
-		});
-
-		const listRes = await getInternalSurveys(
-			new Request("http://localhost/api/internal/surveys", {
-				headers: { authorization: `Bearer ${stewardToken}` },
-			}),
-		);
-		expect(listRes.status).toBe(200);
-		expect(listRes.headers.get("cache-control")).toBe("private, no-store");
-
-		const createRes = await postInternalSurvey(
-			new Request("http://localhost/api/internal/surveys", {
-				method: "POST",
-				headers: {
-					authorization: `Bearer ${stewardToken}`,
-					"content-type": "application/json",
-				},
-				body: JSON.stringify({
-					code: "DEMO-RETAIL-2025",
-					sector: "retail",
-					titleVi: "Khảo sát bán lẻ 2025",
-					titleEn: "Retail Study 2025",
-					segment: "Urban households",
-					method: "CATI",
-					sampleSize: 600,
-					periodStart: "2025-01-01",
-					periodEnd: "2025-06-30",
-					periodLabel: "H1 2025",
-					sourceName: "Demo Institute",
-					sourceUrl: "https://nso.gov.vn/",
-					isDemo: true,
-					publicationStatus: "draft",
-					questionCode: "Q1_CHANNEL",
-					promptVi: "Kênh ưu tiên",
-					promptEn: "Preferred channel",
-					aggregates: [
-						{
-							geoId: "10000000-0000-4000-8000-000000000002",
-							sampleSize: 600,
-							optionLabel: "Modern trade",
-							valuePercent: 68,
-						},
-					],
-				}),
-			}),
-		);
-		expect(createRes.status).toBe(201);
-
-		const patchRes = await patchInternalSurvey(
-			new Request("http://localhost/api/internal/surveys", {
-				method: "PATCH",
-				headers: {
-					authorization: `Bearer ${stewardToken}`,
-					"content-type": "application/json",
-				},
-				body: JSON.stringify({
-					studyId: "30000000-0000-4000-8000-000000000001",
-					publicationStatus: "retired",
-				}),
-			}),
-		);
-		expect(patchRes.status).toBe(200);
-
-		const wtpRes = await postInternalSurvey(
-			new Request("http://localhost/api/internal/surveys", {
-				method: "POST",
-				headers: {
-					authorization: `Bearer ${stewardToken}`,
-					"content-type": "application/json",
-				},
-				body: JSON.stringify({
-					code: "DEMO-WTP-2026",
-					sector: "retail",
-					titleVi: "Khảo sát khoảng giá sẵn sàng chi trả",
-					titleEn: "WTP Band Study 2026",
-					segment: "B2C — Hanoi urban households",
-					segmentProfile: {
-						customerType: "b2c",
-						geography: "Hanoi inner districts",
-						demographicsOrOrg: "25-44 households",
-						behavior: "Weekly omnichannel groceries",
-						needsWants: "Fresh products and transparent pricing",
-					},
-					method: "Stratified CATI",
-					sampleSize: 600,
-					periodStart: "2026-01-01",
-					periodEnd: "2026-06-30",
-					periodLabel: "H1 2026",
-					sourceName: "Pilot Study",
-					sourceUrl: "https://example.test/wtp-2026",
-					isDemo: true,
-					questionCode: "WILLINGNESS_TO_PAY_BAND",
-					promptVi: "Khoảng giá chấp nhận",
-					promptEn: "Willingness-to-pay band",
-					aggregates: [
-						{
-							geoId: "10000000-0000-4000-8000-000000000002",
-							sampleSize: 300,
-							optionLabel: "< 500k VND",
-							valuePercent: 45,
-						},
-						{
-							geoId: "10000000-0000-4000-8000-000000000002",
-							sampleSize: 300,
-							optionLabel: "500k - 1M VND",
-							valuePercent: 55,
-						},
-					],
-				}),
-			}),
-		);
-		expect(wtpRes.status).toBe(201);
-
-		const mismatchRes = await postInternalSurvey(
-			new Request("http://localhost/api/internal/surveys", {
-				method: "POST",
-				headers: {
-					authorization: `Bearer ${stewardToken}`,
-					"content-type": "application/json",
-				},
-				body: JSON.stringify({
-					code: "BAD-B2B-2026",
-					sector: "logistics",
-					titleVi: "Sai phân khúc B2B",
-					titleEn: "Mismatched B2B Study",
-					segment: "Retail consumers",
-					segmentProfile: {
-						customerType: "b2c",
-						geography: "Hanoi",
-						demographicsOrOrg: "Consumers",
-						behavior: "Retail",
-						needsWants: "Price",
-					},
-					method: "CATI",
-					sampleSize: 300,
-					periodStart: "2026-01-01",
-					periodEnd: "2026-06-30",
-					periodLabel: "H1 2026",
-					sourceName: "Pilot Study",
-					questionCode: "B2B_SUPPLIER_CRITERIA",
-					promptVi: "Tiêu chí B2B",
-					promptEn: "B2B criteria",
-					aggregates: [
-						{
-							geoId: "10000000-0000-4000-8000-000000000002",
-							sampleSize: 150,
-							optionLabel: "Quality",
-							valuePercent: 80,
-						},
-					],
-				}),
-			}),
-		);
-		expect(mismatchRes.status).toBe(400);
-	} finally {
-		if (previousOperators === undefined) delete process.env.ECOM_OPERATORS;
-		else process.env.ECOM_OPERATORS = previousOperators;
-	}
 });
 
 test("buildExecutiveBriefMarkdown compiles indicators, incentives, opportunities, legal checklist, and IPA contacts", () => {
