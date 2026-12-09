@@ -18,6 +18,7 @@ export function BtlDemoPresetBar({
 	onOpenAiChat,
 	onExportDossierMd,
 	onExportDossierJson,
+	onOpenPdfReport,
 }: {
 	steps: readonly BtlDemoStep[];
 	loaded: boolean;
@@ -32,6 +33,7 @@ export function BtlDemoPresetBar({
 	onOpenAiChat: () => void;
 	onExportDossierMd: () => void;
 	onExportDossierJson: () => void;
+	onOpenPdfReport?: () => void;
 }) {
 	const { locale } = useI18n();
 	const isVi = locale === "vi";
@@ -65,6 +67,17 @@ export function BtlDemoPresetBar({
 							? "Tải kịch bản Demo BTL 1-click"
 							: "Load 1-Click BTL Demo Scenario"}
 					</button>
+					{onOpenPdfReport && (
+						<button
+							type="button"
+							className="btn btn-secondary btn-sm"
+							onClick={onOpenPdfReport}
+						>
+							{isVi
+								? "Xuất báo cáo PDF hoàn chỉnh (1-Click)"
+								: "Export Complete PDF Report (1-Click)"}
+						</button>
+					)}
 					{loaded && (
 						<button
 							type="button"
@@ -164,6 +177,17 @@ export function BtlDemoPresetBar({
 											>
 												{isVi ? "Xuất Hồ sơ (.json)" : "Export Dossier (.json)"}
 											</button>
+											{onOpenPdfReport && (
+												<button
+													type="button"
+													className="btn btn-primary btn-sm"
+													onClick={onOpenPdfReport}
+												>
+													{isVi
+														? "Xuất Báo cáo PDF A4"
+														: "Export PDF Report (A4)"}
+												</button>
+											)}
 										</>
 									)}
 								</div>

@@ -368,6 +368,36 @@ export async function loadPublishedCommuneBoundary(
 	);
 }
 
+export async function loadPublishedProvinceCommuneBoundaries(
+	provinceId: string,
+): Promise<Record<string, Polygon | MultiPolygon>> {
+	return databasePool().begin(
+		"isolation level repeatable read read only",
+		async (sql) => {
+			const release = await loadPublishedGeography(sql);
+			if (!release) return {};
+			const rows = await sql<
+				{ geo_id: string; geometry: Polygon | MultiPolygon }[]
+			>`
+      select distinct on (geo.geo_id)
+        geo.geo_id,
+        ST_AsGeoJSON(ST_SimplifyPreserveTopology(boundary.geom, 0.002), 5)::json as geometry
+      from market_entry.geo_boundaries boundary
+      join market_entry.geo_units geo on geo.geo_id = boundary.geo_id
+      join market_entry.dataset_versions dataset on dataset.dataset_version_id = boundary.dataset_version_id
+      join market_entry.source_registry source on source.source_id = dataset.source_id
+      where geo.parent_geo_id = ${provinceId}
+        and geo.level = 'commune'
+        and geo.geography_version_id = ${release.geography_version_id}
+        and geo.valid_from <= current_date and (geo.valid_to is null or geo.valid_to >= current_date)
+        and ${publicReleaseConditions(sql)}
+      order by geo.geo_id, dataset.published_at desc, dataset.dataset_version_id
+    `;
+			return Object.fromEntries(rows.map((row) => [row.geo_id, row.geometry]));
+		},
+	);
+}
+
 function latestProvinceBoundaryDataset(
 	sql: postgres.TransactionSql,
 	geographyVersionId: string,

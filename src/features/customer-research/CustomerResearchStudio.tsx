@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import styles from "./customer-research.module.css";
 import { useLocale } from "../../lib/i18n/provider";
@@ -85,6 +86,17 @@ const COPY = {
 		exportJson: "Xuất JSON",
 		originSeed: "mẫu",
 		originUser: "người dùng",
+		originDb: "PostGIS",
+		syncChecking: "Đang kiểm tra kết nối PostGIS…",
+		syncConnected: "Đã kết nối PostGIS ({count} nghiên cứu)",
+		syncLocalOnly: "Chế độ trình diễn local (PostGIS chưa khả dụng)",
+		syncBtn: "Đồng bộ lên PostGIS & /decision",
+		syncRunning: "Đang đồng bộ…",
+		syncDone:
+			"Đã đồng bộ {count} bản ghi lên PostGIS — sẵn sàng trên /decision.",
+		syncFail: "Không thể đồng bộ PostGIS lúc này (dữ liệu vẫn lưu cục bộ).",
+		savedPostgis: "Đã lưu & đồng bộ PostGIS — có thể xem ngay trong /decision.",
+		viewInDecision: "Xem bằng chứng trong /decision →",
 	},
 	en: {
 		title: "Customer Research & MIS",
@@ -148,6 +160,16 @@ const COPY = {
 		exportJson: "Export JSON",
 		originSeed: "seed",
 		originUser: "user",
+		originDb: "PostGIS",
+		syncChecking: "Checking PostGIS connection…",
+		syncConnected: "PostGIS connected ({count} records)",
+		syncLocalOnly: "Local demo mode (PostGIS unavailable)",
+		syncBtn: "Sync to PostGIS & /decision",
+		syncRunning: "Syncing…",
+		syncDone: "Synced {count} records to PostGIS — live on /decision.",
+		syncFail: "PostGIS sync unavailable right now (saved locally).",
+		savedPostgis: "Saved & synced to PostGIS — live on /decision.",
+		viewInDecision: "Inspect evidence on /decision →",
 	},
 };
 
@@ -190,13 +212,51 @@ export function CustomerResearchStudio() {
 		useState<CustomerResearchFilters>(EMPTY_FILTERS);
 	const [hydrated, setHydrated] = useState(false);
 	const [userRecords, setUserRecords] = useState<CustomerResearchRecord[]>([]);
+	const [dbRecords, setDbRecords] = useState<CustomerResearchRecord[]>([]);
+	const [dbMode, setDbMode] = useState<"checking" | "database" | "unavailable">(
+		"checking",
+	);
+	const [syncing, setSyncing] = useState(false);
 	const [submitStatus, setSubmitStatus] = useState<string | null>(null);
 	const statusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const userRecordsRef = useRef<CustomerResearchRecord[]>([]);
+	userRecordsRef.current = userRecords;
+
+	const showFlashStatus = useCallback((msg: string) => {
+		setSubmitStatus(msg);
+		if (statusTimerRef.current) clearTimeout(statusTimerRef.current);
+		statusTimerRef.current = setTimeout(() => setSubmitStatus(null), 5000);
+	}, []);
+
+	const refreshFromPostgis = useCallback(async () => {
+		try {
+			const response = await fetch("/api/customer-research/surveys");
+			if (!response.ok) {
+				setDbMode("unavailable");
+				return;
+			}
+			const body = (await response.json()) as {
+				data?: {
+					mode?: "database" | "unavailable";
+					records?: CustomerResearchRecord[];
+				};
+			};
+			if (body.data?.mode === "database") {
+				setDbMode("database");
+				setDbRecords(body.data.records ?? []);
+			} else {
+				setDbMode("unavailable");
+			}
+		} catch {
+			setDbMode("unavailable");
+		}
+	}, []);
 
 	useEffect(() => {
 		setUserRecords(loadStoredCustomerRecords());
 		setHydrated(true);
-	}, []);
+		void refreshFromPostgis();
+	}, [refreshFromPostgis]);
 
 	useEffect(
 		() => () => {
@@ -205,10 +265,22 @@ export function CustomerResearchStudio() {
 		[],
 	);
 
+	const syncedIdSet = useMemo(
+		() => new Set(dbRecords.map((item) => item.id)),
+		[dbRecords],
+	);
+
+	const allMergedRecords = useMemo<CustomerResearchRecord[]>(() => {
+		const byId = new Map<string, CustomerResearchRecord>();
+		for (const item of SEED_CUSTOMER_RECORDS) byId.set(item.id, item);
+		for (const item of dbRecords) byId.set(item.id, item);
+		for (const item of userRecords) byId.set(item.id, item);
+		return Array.from(byId.values());
+	}, [dbRecords, userRecords]);
+
 	const records = useMemo<CustomerResearchRecord[]>(() => {
-		const merged = [...SEED_CUSTOMER_RECORDS, ...userRecords];
-		return filterCustomerRecords(merged, filters);
-	}, [userRecords, filters]);
+		return filterCustomerRecords(allMergedRecords, filters);
+	}, [allMergedRecords, filters]);
 
 	const summary = useMemo(() => summarizeCustomerResearch(records), [records]);
 
@@ -320,14 +392,61 @@ export function CustomerResearchStudio() {
 		);
 	}, [buildAiPrompt]);
 
-	const deleteRecord = useCallback(
-		(id: string) => {
-			const next = userRecords.filter((r) => r.id !== id);
-			setUserRecords(next);
-			saveStoredCustomerRecords(next);
-		},
-		[userRecords],
-	);
+	const deleteRecord = useCallback((id: string) => {
+		const next = userRecordsRef.current.filter((r) => r.id !== id);
+		userRecordsRef.current = next;
+		setUserRecords(next);
+		saveStoredCustomerRecords(next);
+		setDbRecords((prev) => prev.filter((r) => r.id !== id));
+		void fetch(
+			`/api/customer-research/surveys?code=${encodeURIComponent(id)}`,
+			{
+				method: "DELETE",
+			},
+		).catch(() => {});
+	}, []);
+
+	const syncAllToPostgis = useCallback(async () => {
+		const candidates = [...userRecords, ...SEED_CUSTOMER_RECORDS].filter(
+			(item) => {
+				const channelSum = item.preferredChannels.reduce(
+					(acc, ch) => acc + ch.sharePercent,
+					0,
+				);
+				return (
+					item.preferredChannels.length > 0 && Math.round(channelSum) === 100
+				);
+			},
+		);
+		const unsynced = candidates.filter((item) => !syncedIdSet.has(item.id));
+		const batch = (unsynced.length > 0 ? unsynced : candidates).slice(0, 25);
+		if (batch.length === 0) return;
+		setSyncing(true);
+		try {
+			const response = await fetch("/api/customer-research/surveys", {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({ records: batch }),
+			});
+			if (!response.ok) {
+				showFlashStatus(c.syncFail);
+				return;
+			}
+			await refreshFromPostgis();
+			showFlashStatus(c.syncDone.replace("{count}", String(batch.length)));
+		} catch {
+			showFlashStatus(c.syncFail);
+		} finally {
+			setSyncing(false);
+		}
+	}, [
+		userRecords,
+		syncedIdSet,
+		refreshFromPostgis,
+		showFlashStatus,
+		c.syncDone,
+		c.syncFail,
+	]);
 
 	const restoreSeedData = useCallback(() => {
 		if (!window.confirm(c.restoreConfirm)) return;
@@ -373,6 +492,35 @@ export function CustomerResearchStudio() {
 				<p className={styles.heroDesc}>{c.subtitle}</p>
 				<span className={styles.demoBadge}>{c.demoNotice}</span>
 			</header>
+
+			<section className={styles.syncBar} aria-label="PostGIS sync">
+				<div className={styles.syncMeta}>
+					<span
+						className={
+							dbMode === "database" ? styles.syncPillDb : styles.syncPillLocal
+						}
+					>
+						{dbMode === "checking"
+							? c.syncChecking
+							: dbMode === "database"
+								? c.syncConnected.replace("{count}", String(dbRecords.length))
+								: c.syncLocalOnly}
+					</span>
+				</div>
+				<div className={styles.syncActions}>
+					<button
+						type="button"
+						className={styles.btnGhost}
+						disabled={syncing}
+						onClick={() => void syncAllToPostgis()}
+					>
+						{syncing ? c.syncRunning : c.syncBtn}
+					</button>
+					<Link href="/decision" className={styles.btnPrimary}>
+						{c.viewInDecision}
+					</Link>
+				</div>
+			</section>
 
 			<section className={styles.filterBar} aria-label="filters">
 				<label className={styles.field}>
@@ -534,17 +682,27 @@ export function CustomerResearchStudio() {
 			{hydrated && activeTab === "survey" && (
 				<SurveyForm
 					copy={c}
+					locale={locale}
 					onSubmitted={(rec) => {
-						const next = [...userRecords, rec];
+						const next = [...userRecordsRef.current, rec];
+						userRecordsRef.current = next;
 						setUserRecords(next);
 						saveStoredCustomerRecords(next);
-						setSubmitStatus(c.sSuccess);
-						if (statusTimerRef.current) clearTimeout(statusTimerRef.current);
-						statusTimerRef.current = setTimeout(
-							() => setSubmitStatus(null),
-							4000,
-						);
 						setActiveTab("dashboard");
+						void fetch("/api/customer-research/surveys", {
+							method: "POST",
+							headers: { "Content-Type": "application/json" },
+							body: JSON.stringify({ record: rec }),
+						})
+							.then(async (res) => {
+								if (res.ok) {
+									await refreshFromPostgis();
+									showFlashStatus(c.savedPostgis);
+								} else {
+									showFlashStatus(c.sSuccess);
+								}
+							})
+							.catch(() => showFlashStatus(c.sSuccess));
 					}}
 				/>
 			)}
@@ -625,6 +783,9 @@ export function CustomerResearchStudio() {
 											>
 												{r.origin === "user" ? c.originUser : c.originSeed}
 											</span>
+											{syncedIdSet.has(r.id) && (
+												<span className={styles.badgeDb}>{c.originDb}</span>
+											)}
 										</td>
 										<td>
 											{r.origin === "user" && (
@@ -687,9 +848,11 @@ function BarChart({
 
 function SurveyForm({
 	copy,
+	locale,
 	onSubmitted,
 }: {
 	copy: typeof COPY.vi;
+	locale: "vi" | "en";
 	onSubmitted: (record: CustomerResearchRecord) => void;
 }) {
 	const [provinceCode, setProvinceCode] = useState("");
@@ -728,17 +891,28 @@ function SurveyForm({
 		setError(null);
 
 		if (!provinceCode || !sector || !customerType) return;
-		if (shareSum !== 100) {
-			setError(copy.channelsMustSum.replace("{sum}", String(shareSum)));
-			return;
-		}
-
 		const cleanChannels = channels
 			.map((ch) => ({
 				channel: ch.channel.trim(),
 				sharePercent: Number(ch.sharePercent) || 0,
 			}))
-			.filter((ch) => ch.channel.length > 0);
+			.filter((ch) => ch.channel.length > 0 && ch.sharePercent > 0);
+		const cleanShareSum = cleanChannels.reduce(
+			(acc, ch) => acc + ch.sharePercent,
+			0,
+		);
+		const hasUnnamedShare = channels.some(
+			(ch) =>
+				(Number(ch.sharePercent) || 0) > 0 && ch.channel.trim().length === 0,
+		);
+		if (
+			hasUnnamedShare ||
+			cleanChannels.length === 0 ||
+			cleanShareSum !== 100
+		) {
+			setError(copy.channelsMustSum.replace("{sum}", String(cleanShareSum)));
+			return;
+		}
 
 		const record: CustomerResearchRecord = {
 			id: createUserRecordId(),
@@ -756,9 +930,7 @@ function SurveyForm({
 			purchaseFrequency: purchaseFrequency.trim(),
 			sampleSize: Math.max(1, Math.round(sampleSize)),
 			periodLabel: new Date().toISOString().slice(0, 7),
-			sourceLabel: copy.sFieldProvince.includes("*")
-				? "khảo sát trực tiếp"
-				: "direct survey",
+			sourceLabel: locale === "vi" ? "Khảo sát trực tiếp" : "Direct survey",
 			origin: "user",
 			createdAt: new Date().toISOString(),
 		};

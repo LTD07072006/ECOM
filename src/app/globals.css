@@ -1234,4 +1234,36 @@ th,
 	.cost-chart {
 		break-inside: avoid;
 	}
+	body.ecom-printing-pdf {
+		background: #ffffff;
+		-webkit-print-color-adjust: exact;
+		print-color-adjust: exact;
+	}
+	body.ecom-printing-pdf :has(#ecom-pdf-report-sheet) {
+		overflow: visible;
+	}
+	body.ecom-printing-pdf
+		:has(#ecom-pdf-report-sheet)
+		> :not(:has(#ecom-pdf-report-sheet), #ecom-pdf-report-sheet) {
+		display: none;
+	}
+	body.ecom-printing-pdf .pdf-report-backdrop {
+		position: static;
+		inset: auto;
+		background: transparent;
+		padding: 0;
+		display: block;
+		overflow: visible;
+	}
+	body.ecom-printing-pdf .pdf-report-modal {
+		box-shadow: none;
+		border-radius: 0;
+		padding: 0;
+		width: 100%;
+		max-width: none;
+	}
+	body.ecom-printing-pdf .pdf-card {
+		overflow: visible;
+		break-inside: avoid;
+	}
 }
