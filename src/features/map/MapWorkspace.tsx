@@ -869,52 +869,62 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 				}}
 			/>
 
-			<div className="stage-family-slot">
-				<div
-					className="family-switch"
-					role="group"
-					aria-label={t("layers.familyAria")}
-				>
-					{familyOrder.map((family) => {
-						const active = activeFamily === family;
-						const available =
-							mergedLayers?.indicators.some(
-								(item) => layerFamily(item.indicator) === family,
-							) ?? true;
-						return (
-							<button
-								key={family}
-								type="button"
-								className="family-switch-btn"
-								aria-pressed={active}
-								disabled={!available}
-								onClick={() => selectFamily(family)}
-							>
-								<span
-									className="family-swatch"
-									style={{ backgroundColor: familyLeadColors[family] }}
-									aria-hidden="true"
-								/>
-								<span>{t(`layers.family.${family}` as MessageKey)}</span>
-							</button>
-						);
-					})}
+			<div className="map-toolbar">
+				<div className="map-toolbar-group map-toolbar-family">
+					<div
+						className="family-switch"
+						role="group"
+						aria-label={t("layers.familyAria")}
+					>
+						{familyOrder.map((family) => {
+							const active = activeFamily === family;
+							const available =
+								mergedLayers?.indicators.some(
+									(item) => layerFamily(item.indicator) === family,
+								) ?? true;
+							return (
+								<button
+									key={family}
+									type="button"
+									className="family-switch-btn"
+									aria-pressed={active}
+									disabled={!available}
+									onClick={() => selectFamily(family)}
+								>
+									<span
+										className="family-swatch"
+										style={{ backgroundColor: familyLeadColors[family] }}
+										aria-hidden="true"
+									/>
+									<span>{t(`layers.family.${family}` as MessageKey)}</span>
+								</button>
+							);
+						})}
+					</div>
 				</div>
-				<div className="map-overlay-toolbar">
+				<div className="map-toolbar-group map-toolbar-layers">
 					<button
 						type="button"
 						className={`overlay-toggle-btn${showCustomerNeeds ? " is-active" : ""}`}
 						aria-pressed={showCustomerNeeds}
+						title={
+							locale === "vi"
+								? "Lớp Nhu cầu khách hàng (Unmet Needs & WTP)"
+								: "Customer Needs Overlay (Unmet Needs & WTP)"
+						}
+						aria-label={
+							locale === "vi"
+								? "Lớp Nhu cầu khách hàng (Unmet Needs & WTP)"
+								: "Customer Needs Overlay (Unmet Needs & WTP)"
+						}
 						onClick={() => setShowCustomerNeeds((v) => !v)}
 					>
-						{locale === "vi"
-							? "Lớp Nhu cầu khách hàng (Unmet Needs & WTP)"
-							: "Customer Needs Overlay (Unmet Needs & WTP)"}
+						{locale === "vi" ? "Nhu cầu khách hàng" : "Customer needs"}
 					</button>
 					{profile && !regionMode && (
 						<label className="ward-metric-control">
 							<span>
-								{locale === "vi" ? "Tô màu Phường/Xã:" : "Ward coloring:"}
+								{locale === "vi" ? "Tô màu Phường/Xã" : "Ward colouring"}
 							</span>
 							<select
 								value={wardMetric}
@@ -937,18 +947,20 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 					)}
 				</div>
 				{displayLayer && (
-					<TimeSeriesSlider
-						selectedYear={selectedYear}
-						onChangeYear={(yr) => {
-							setIsPlayingTimeline(false);
-							setSelectedYear(yr);
-						}}
-						playing={isPlayingTimeline}
-						onTogglePlay={() => setIsPlayingTimeline((v) => !v)}
-						resolved={timeSliced}
-						locale={locale}
-						disabled={!displayLayer}
-					/>
+					<div className="map-toolbar-group map-toolbar-timeline">
+						<TimeSeriesSlider
+							selectedYear={selectedYear}
+							onChangeYear={(yr) => {
+								setIsPlayingTimeline(false);
+								setSelectedYear(yr);
+							}}
+							playing={isPlayingTimeline}
+							onTogglePlay={() => setIsPlayingTimeline((v) => !v)}
+							resolved={timeSliced}
+							locale={locale}
+							disabled={!displayLayer}
+						/>
+					</div>
 				)}
 			</div>
 
