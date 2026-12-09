@@ -13,10 +13,8 @@ export type PrefetchNetwork =
 	| undefined;
 
 /**
- * Stable public content routes only. "/" ships the WeMap bundle, so hovering
- * it would compete with the live map; "/customer-research" renders a dynamic
- * published-survey read that must not be reused after a write. Both still
- * navigate normally, they just never prefetch.
+ * Keep heavy map and research routes cold. Decision can prefetch its shell
+ * only: its published survey evidence is read on navigation, not on hover.
  */
 const INTENT_PREFETCH_ROUTES = new Set([
 	"/decision",

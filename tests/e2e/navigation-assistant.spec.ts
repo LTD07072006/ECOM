@@ -93,13 +93,17 @@ test.describe("intent prefetch (production router)", () => {
 		await page.waitForTimeout(1500);
 		expect(prefetches).toEqual([]);
 
-		const pointerPrefetch = page.waitForRequest(
-			(request) =>
-				isPrefetch(request) && new URL(request.url()).pathname === "/decision",
+		const pointerPrefetch = page.waitForResponse(
+			(response) =>
+				isPrefetch(response.request()) &&
+				new URL(response.url()).pathname === "/decision",
 			{ timeout: 10_000 },
 		);
-		await page.locator('.site-nav--bar a[href="/decision"]').hover();
-		await pointerPrefetch;
+		const decisionLink = page.locator('.site-nav--bar a[href="/decision"]');
+		await decisionLink.hover();
+		const prefetched = await pointerPrefetch;
+		// A full prefetch would reuse an outdated copy of published evidence.
+		expect(prefetched.request().headers()["next-router-prefetch"]).toBe("1");
 
 		const keyboardPrefetch = page.waitForRequest(
 			(request) =>
@@ -115,6 +119,21 @@ test.describe("intent prefetch (production router)", () => {
 		// The map bundle and the dynamic survey read never enter the router cache.
 		expect(prefetches).not.toContain("/");
 		expect(prefetches).not.toContain("/customer-research");
+
+		const liveDecision = page.waitForRequest(
+			(request) =>
+				new URL(request.url()).pathname === "/decision" &&
+				request.headers().rsc === "1" &&
+				!request.headers()["next-router-prefetch"],
+		);
+		await decisionLink.click();
+		await liveDecision;
+		await expect(
+			page.getByRole("heading", {
+				name: "Explore a retail market",
+				exact: true,
+			}),
+		).toBeVisible();
 		await context.close();
 	});
 

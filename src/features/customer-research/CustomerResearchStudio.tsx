@@ -88,9 +88,8 @@ const COPY = {
 		originUser: "người dùng",
 		originDb: "PostGIS",
 		syncChecking: "Đang đọc lại PostGIS…",
-		syncConnected: "PostGIS · {count} nghiên cứu đã công bố",
-		syncLocalOnly:
-			"Chưa đọc được PostGIS — đang hiển thị dữ liệu mẫu, có thể thử lại",
+		syncConnected: "PostGIS · {count} bản ghi đã công bố",
+		syncLocalOnly: "Chưa đọc được PostGIS — có thể thử lại",
 		retry: "Thử lại",
 		refreshPostgis: "Đọc lại PostGIS",
 		syncError:
@@ -174,8 +173,8 @@ const COPY = {
 		originUser: "user",
 		originDb: "PostGIS",
 		syncChecking: "Re-reading PostGIS…",
-		syncConnected: "PostGIS · {count} published studies",
-		syncLocalOnly: "PostGIS read failed — showing sample data, retry available",
+		syncConnected: "PostGIS · {count} published records",
+		syncLocalOnly: "PostGIS read failed — retry available",
 		retry: "Retry",
 		refreshPostgis: "Re-read PostGIS",
 		syncError:
