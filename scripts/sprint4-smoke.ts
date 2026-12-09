@@ -19,7 +19,8 @@ const byteBudgets: Record<string, number> = {
 	searchCommune: 64 * 1024,
 	profile: 64 * 1024,
 	compare: 96 * 1024,
-	export: 512 * 1024,
+	// Accounts for Wave 2 + 3 derived market indicators across 20 exported provinces (~527 KB).
+	export: 640 * 1024,
 	boundaries: 1536 * 1024,
 	layers: 256 * 1024,
 	health: 4 * 1024,
