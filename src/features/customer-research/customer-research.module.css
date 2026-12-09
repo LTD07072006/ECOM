@@ -170,6 +170,7 @@
 	background: var(--lane-surface);
 	border-color: var(--lane-rule-strong);
 	cursor: not-allowed;
+	transition: none;
 }
 
 .btnGhost {

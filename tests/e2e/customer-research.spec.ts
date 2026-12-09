@@ -58,11 +58,19 @@ async function composedColors(page: Page, selector: string) {
 test("renders research data server-side without a post-hydration surveys fetch", async ({
 	page,
 	context,
+	request,
 }) => {
 	await context.addCookies([
 		{ name: "ecom_locale", value: "en", url: baseUrl },
 	]);
-	// The API is fenced off: any first paint that depended on it would render empty.
+	const published = await request.get(
+		`${baseUrl}/api/customer-research/surveys`,
+	);
+	expect(published.ok()).toBe(true);
+	const { data } = await published.json();
+	expect(data.mode).toBe("database");
+
+	// The browser cannot use the API for its first render.
 	const surveyReads: string[] = [];
 	await page.route(SURVEYS_API, async (route) => {
 		if (route.request().method() === "GET") {
@@ -84,7 +92,9 @@ test("renders research data server-side without a post-hydration surveys fetch",
 	const respondents = page.getByTestId("research-total-respondents");
 	await expect(respondents).toBeVisible();
 	await expect(respondents).not.toHaveText("0");
-	await expect(page.getByTestId("research-status")).toContainText("PostGIS");
+	await expect(page.getByTestId("research-status")).toContainText(
+		`PostGIS · ${data.records.length} published records`,
+	);
 	await expect(page.getByTestId("research-retry")).toBeVisible();
 
 	expect(surveyReads, "no surveys GET after hydration").toHaveLength(0);

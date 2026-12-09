@@ -209,6 +209,10 @@
 	--focus-ring-halo: rgba(8, 107, 96, 0.18);
 }
 
+.site-nav-disclosure:not([open]) .site-nav--sheet {
+	display: none;
+}
+
 .site-nav--sheet .site-nav-link {
 	justify-content: space-between;
 	gap: var(--space-3);
