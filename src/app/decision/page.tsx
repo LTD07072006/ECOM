@@ -10,8 +10,15 @@ import { loadVerifiedMarketActors } from "../../features/decision/market-actors-
 import { decisionIndicatorCodes } from "../../features/decision/model";
 import { RetailScenario } from "../../features/decision/RetailScenario";
 import { loadPublishedSurveyStudiesResult } from "../../features/decision/survey-evidence-repository";
-import { loadPublicCatalog } from "../../features/geography/catalog";
+import {
+	canUseDecisionCatalog,
+	loadPublicCatalog,
+} from "../../features/geography/catalog";
 import { getProfile } from "../../features/geography/domain";
+import {
+	isLocalDemoCatalogEnabled,
+	loadLocalBundlePublishedSurveys,
+} from "../../features/geography/local-bundle";
 import { getI18n } from "../../lib/i18n/server";
 
 export const dynamic = "force-dynamic";
@@ -50,8 +57,15 @@ export default async function DecisionPage() {
 				decisionIndicatorCodes.has(item.indicator),
 			),
 		}));
-	const canScreen =
-		catalog.mode === "database" && catalog.publicationStatus === "published";
+	const canScreen = canUseDecisionCatalog(catalog);
+	const effectiveSurveyRead =
+		(surveyRead.status === "unavailable" || surveyRead.studies.length === 0) &&
+		isLocalDemoCatalogEnabled()
+			? {
+					status: "ok" as const,
+					studies: loadLocalBundlePublishedSurveys(),
+				}
+			: surveyRead;
 	return (
 		<main id="main-content" className="decision-page" tabIndex={-1}>
 			<header className="decision-page-header">
@@ -92,7 +106,7 @@ export default async function DecisionPage() {
 				<RetailScenario
 					provinces={provinces}
 					legalChecklistBySector={legalChecklistBySector}
-					surveyRead={surveyRead}
+					surveyRead={effectiveSurveyRead}
 					investmentIncentives={investmentIncentives}
 					investmentOpportunities={investmentOpportunities}
 					marketActors={verifiedMarketActors}

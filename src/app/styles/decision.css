@@ -931,3 +931,93 @@
 .decision-chart-svg--scatter {
 	max-width: 30rem;
 }
+
+.opportunity-matrix-panel {
+	background: var(--bg-card);
+	border: 1px solid var(--border-hairline);
+	border-radius: var(--radius-control);
+	padding: var(--space-4);
+	margin: var(--space-4) 0;
+}
+.opportunity-matrix-head {
+	display: flex;
+	justify-content: space-between;
+	gap: var(--space-3);
+	align-items: flex-start;
+}
+.opportunity-matrix-head h2 {
+	margin: 0;
+}
+.opportunity-matrix-head p {
+	color: var(--text-secondary);
+	font-size: var(--text-sm);
+	margin: var(--space-1) 0 0;
+}
+.opportunity-matrix-toggle {
+	display: flex;
+	gap: var(--space-1);
+}
+.opportunity-matrix-toggle button {
+	border: 1px solid var(--border-hairline);
+	background: transparent;
+	border-radius: var(--radius-control);
+	padding: var(--space-1) var(--space-2);
+	font-size: var(--text-xs);
+	cursor: pointer;
+}
+.opportunity-matrix-toggle button[aria-pressed="true"] {
+	border-color: var(--border-strong);
+	font-weight: 700;
+}
+.opportunity-matrix-svg {
+	display: block;
+	width: 100%;
+	margin-top: var(--space-3);
+	color: var(--text-secondary);
+	font-size: var(--text-xs);
+}
+.opportunity-matrix-svg g[role="button"] {
+	cursor: pointer;
+	outline: none;
+}
+.opportunity-matrix-svg g[role="button"]:focus circle {
+	stroke: var(--border-strong);
+	stroke-width: 3;
+}
+.opportunity-matrix-legend {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-3);
+	font-size: var(--text-xs);
+	color: var(--text-secondary);
+}
+.opportunity-matrix-legend span {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-1);
+}
+.opportunity-matrix-legend i {
+	width: 9px;
+	height: 9px;
+	border-radius: 50%;
+	display: inline-block;
+}
+.opportunity-matrix-detail {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-2);
+	border-top: 1px solid var(--border-hairline);
+	margin-top: var(--space-3);
+	padding-top: var(--space-3);
+	font-size: var(--text-sm);
+}
+.opportunity-matrix-detail strong {
+	margin-right: var(--space-1);
+}
+.opportunity-matrix-badge {
+	color: #fff;
+	border-radius: 999px;
+	padding: var(--space-1) var(--space-2);
+	font-size: var(--text-xs);
+}
