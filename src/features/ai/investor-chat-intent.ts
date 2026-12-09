@@ -659,6 +659,22 @@ export function findUnverifiedUrls(
 	return found;
 }
 
+export function hasCatalogEvidence(evidence: ChatEvidenceBundle): boolean {
+	return (
+		evidence.provinces.length > 0 ||
+		evidence.parcels.length > 0 ||
+		evidence.legalItems.length > 0 ||
+		evidence.incentives.length > 0 ||
+		evidence.surveys.length > 0 ||
+		(evidence.marketActors ?? []).length > 0
+	);
+}
+
+const HYBRID_GENERAL_NOTICE: Record<"vi" | "en", string> = {
+	vi: "Phản hồi này kết hợp kiến thức tham khảo chung từ AI (chưa có dữ liệu đối chiếu trực tiếp trong cơ sở dữ liệu ECOM cho nội dung này).",
+	en: "This answer includes general AI reference guidance (no directly matching verified ECOM database records were found for this query).",
+};
+
 export function buildAllowedEvidenceNumbers(
 	evidence: ChatEvidenceBundle,
 ): Set<number> {
@@ -739,7 +755,11 @@ export function verifyChatReply(
 	context: ChatContext,
 	evidence: ChatEvidenceBundle,
 	locale: "vi" | "en",
+	options?: { mode?: "strict" | "hybrid"; modelLabel?: string },
 ): GroundedChatResult & { rejectedNumbers: number[] } {
+	const mode = options?.mode ?? "strict";
+	const modelLabel = options?.modelLabel ?? "claude";
+
 	const citationsById = new Map(evidence.citations.map((c) => [c.id, c]));
 	const resolvedCitations = aiOutput.citationIds
 		.map((id) => citationsById.get(id))
@@ -770,7 +790,19 @@ export function verifyChatReply(
 		allowedUrls,
 	);
 
-	if (rejectedNumbers.length > 0 || unverifiedUrls.length > 0) {
+	const isGeneralWithoutDbEvidence =
+		!hasCatalogEvidence(evidence) ||
+		(context.intents.length === 1 &&
+			context.intents[0] === "general_help" &&
+			evidence.provinces.length === 0);
+
+	const shouldRejectNumbers =
+		mode === "strict" || (mode === "hybrid" && !isGeneralWithoutDbEvidence);
+
+	if (
+		(shouldRejectNumbers && rejectedNumbers.length > 0) ||
+		unverifiedUrls.length > 0
+	) {
 		const fallback = composeDeterministicReply(context, evidence, locale);
 		return {
 			...fallback,
@@ -792,14 +824,19 @@ export function verifyChatReply(
 		answer = `${answer}\n\n${LEGAL_DISCLAIMER[locale]}`;
 	}
 
+	const warnings: string[] = [];
+	if (mode === "hybrid" && isGeneralWithoutDbEvidence) {
+		warnings.push(HYBRID_GENERAL_NOTICE[locale]);
+	}
+
 	return {
 		answer,
-		model: "claude",
+		model: modelLabel,
 		citations:
 			resolvedCitations.length > 0 ? resolvedCitations : evidence.citations,
 		dataGaps:
 			aiOutput.dataGaps.length > 0 ? aiOutput.dataGaps : evidence.dataGaps,
-		warnings: [],
+		warnings,
 		suggestedFollowUps:
 			aiOutput.suggestedFollowUps.length > 0
 				? aiOutput.suggestedFollowUps
