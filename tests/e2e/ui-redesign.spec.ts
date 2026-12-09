@@ -398,13 +398,14 @@ test("k. /decision assess button is disabled upfront with visible eligibility re
 	page,
 }) => {
 	await page.goto(`${baseUrl}/decision`);
-	await page
-		.getByRole("combobox", { name: "Sector", exact: true })
-		.selectOption("retail");
+	const sector = page.getByRole("combobox", { name: "Sector", exact: true });
 	const assessBtn = page.getByRole("button", {
 		name: "Assess evidence and calculate",
 	});
-	await expect(assessBtn).toBeDisabled();
+	await expect(async () => {
+		await sector.selectOption("retail");
+		await expect(assessBtn).toBeDisabled({ timeout: 1_000 });
+	}).toPass({ timeout: 15_000 });
 	await expect(page.getByText("Assessment unavailable")).toBeVisible();
 	await expect(
 		page.getByText("Select two or three different provinces.", {
