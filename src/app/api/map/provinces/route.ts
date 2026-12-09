@@ -2,6 +2,10 @@ import {
 	loadProvinceMap,
 	loadProvinceMapTag,
 } from "../../../../features/geography/database-repository";
+import {
+	isLocalDemoCatalogEnabled,
+	loadLocalBundleProvinceMap,
+} from "../../../../features/geography/local-bundle";
 import { error, json } from "../../../../lib/http";
 import {
 	boundedQuery,
@@ -49,6 +53,11 @@ async function provinces(request: Request) {
 
 		const { dataset, ...features } = await loadProvinceMap();
 		if (!dataset || !features.features.length) {
+			if (isLocalDemoCatalogEnabled()) {
+				const { dataset: localDataset, ...localFeatures } =
+					loadLocalBundleProvinceMap();
+				return json({ data: localFeatures, meta: { dataset: localDataset } });
+			}
 			reportUnavailable("boundaries");
 			return json({ data: features, meta: { dataset } });
 		}
@@ -64,6 +73,11 @@ async function provinces(request: Request) {
 			},
 		);
 	} catch {
+		if (isLocalDemoCatalogEnabled()) {
+			const { dataset: localDataset, ...localFeatures } =
+				loadLocalBundleProvinceMap();
+			return json({ data: localFeatures, meta: { dataset: localDataset } });
+		}
 		reportUnavailable("boundaries");
 		return error("Province boundaries are temporarily unavailable.", 503);
 	}
