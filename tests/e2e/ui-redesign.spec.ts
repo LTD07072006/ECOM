@@ -398,13 +398,14 @@ test("k. /decision assess button is disabled upfront with visible eligibility re
 	page,
 }) => {
 	await page.goto(`${baseUrl}/decision`);
-	await page
-		.getByRole("combobox", { name: "Sector", exact: true })
-		.selectOption("retail");
+	const sector = page.getByRole("combobox", { name: "Sector", exact: true });
 	const assessBtn = page.getByRole("button", {
 		name: "Assess evidence and calculate",
 	});
-	await expect(assessBtn).toBeDisabled();
+	await expect(async () => {
+		await sector.selectOption("retail");
+		await expect(assessBtn).toBeDisabled({ timeout: 1_000 });
+	}).toPass({ timeout: 15_000 });
 	await expect(page.getByText("Assessment unavailable")).toBeVisible();
 	await expect(
 		page.getByText("Select two or three different provinces.", {
@@ -729,10 +730,11 @@ test("r. mobile search input appears in first viewport and precedes map controls
 	expect(searchBox).not.toBeNull();
 	expect(searchBox?.y ?? 9999).toBeLessThanOrEqual(400);
 
-	// Tabbing out of the header must reach #geo-search-input before any map control
-	const headerCta = page.locator("header .btn-cta");
-	await headerCta.focus();
+	const support = page.locator("header .btn-cta");
+	const assistant = page.getByRole("button", { name: "Ask Market Assistant" });
+	await support.focus();
 	await page.keyboard.press("Tab");
-	const activeId = await page.evaluate(() => document.activeElement?.id ?? "");
-	expect(activeId).toBe("geo-search-input");
+	await expect(assistant).toBeFocused();
+	await page.keyboard.press("Tab");
+	await expect(page.locator("#geo-search-input")).toBeFocused();
 });

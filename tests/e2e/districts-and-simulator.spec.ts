@@ -90,8 +90,11 @@ test("/decision compares provinces and renders CapexOpexSimulator without horizo
 	await sector.selectOption("retail");
 
 	const places = page.getByRole("group", { name: "Provinces" });
-	await places.getByLabel("Hà Nội City", { exact: true }).check();
-	await places.locator('input[type="checkbox"]:not(:checked)').first().check();
+	for (const name of ["Hà Nội City", "Hồ Chí Minh City"]) {
+		const province = places.getByLabel(name, { exact: true });
+		await province.click();
+		await expect(province).toBeChecked();
+	}
 
 	await expect(
 		page.getByRole("heading", { name: "Compare published context" }),

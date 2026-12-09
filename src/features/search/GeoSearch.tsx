@@ -103,8 +103,13 @@ export function GeoSearch({
 				if (controller.signal.aborted) return;
 				setResults(body.data);
 				setActiveIndex(-1);
-				setFilterMeta(body.meta?.numericFilter ?? null);
-				if (body.data.length === 0) {
+				const numericFilter = body.meta?.numericFilter ?? null;
+				setFilterMeta(numericFilter);
+				if (numericFilter?.periodDataStatus === "no_usable_data") {
+					setStatus(
+						t("cohort.noUsablePeriod", { period: numericFilter.period }),
+					);
+				} else if (body.data.length === 0) {
 					setStatus(`${t("search.none")} ${t("search.noneHint")}`);
 				} else if (body.data.length === 1) {
 					setStatus(t("search.foundOne"));

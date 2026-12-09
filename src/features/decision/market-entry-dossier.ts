@@ -19,7 +19,10 @@ import {
 	type ScoringReason,
 	type SectorId,
 } from "./model";
-import type { PublishedSurveyStudy } from "./survey-evidence-repository";
+import type {
+	PublishedSurveyRead,
+	PublishedSurveyStudy,
+} from "./survey-evidence-repository";
 import {
 	CANONICAL_NEEDS_WANTS_CODES,
 	type CanonicalNeedsWantsCode,
@@ -107,6 +110,8 @@ export type MarketEntryDossier = {
 		}>;
 		decisionScoring: {
 			officialStatus: "computed" | "refused";
+			/** Present only when the caller reports the published read status. */
+			evidenceReadStatus?: PublishedSurveyRead["status"];
 			officialScores: Array<{ id: string; name: string; score: number }>;
 			officialRefusalCodes: string[];
 			exploratoryWhatIfScores: Array<{
@@ -169,6 +174,7 @@ export function buildUnifiedMarketEntryDossier(input: {
 	weights: readonly number[];
 	profiles: readonly Profile[];
 	evidence: Evidence;
+	evidenceReadStatus?: PublishedSurveyRead["status"];
 	officialResult:
 		| { ok: true; results: Array<{ id: string; name: string; score: number }> }
 		| { ok: false; reasons: ScoringReason[] };
@@ -305,10 +311,12 @@ export function buildUnifiedMarketEntryDossier(input: {
 		});
 	}
 
+	const readUnavailable = input.evidenceReadStatus === "unavailable";
 	if (layer2Status !== "verified") {
 		remainingDataGaps.push({
-			code:
-				layer2Status === "demo_only"
+			code: readUnavailable
+				? "GAP_SURVEY_READ_UNAVAILABLE"
+				: layer2Status === "demo_only"
 					? "GAP_SURVEY_DEMO_ONLY"
 					: layer2Status === "unverified_only"
 						? "GAP_SURVEY_UNVERIFIED"
@@ -316,14 +324,16 @@ export function buildUnifiedMarketEntryDossier(input: {
 			severity: "blocking",
 			layer: "layer2_needs_wants",
 			description: {
-				vi:
-					layer2Status === "demo_only"
+				vi: readUnavailable
+					? "Tạm thời không thể tải dữ liệu khảo sát nhu cầu khách hàng; chưa thể kết luận là chưa có nghiên cứu đã công bố."
+					: layer2Status === "demo_only"
 						? "Mới có dữ liệu khảo sát DEMO/fixture cho ngành và địa bàn đã chọn; chưa mở khóa chấm điểm chính thức T04/T05 bằng dữ liệu thật (M03)."
 						: layer2Status === "unverified_only"
 							? "Đã có dữ liệu khảo sát công bố nhưng chưa hoàn tất xác minh độc lập 4 mắt; chưa mở khóa chấm điểm chính thức T04/T05 (M03)."
 							: "Chưa có nghiên cứu nhu cầu khách hàng (T04) được công bố và kiểm chứng cho ngành/địa bàn đã chọn (M03).",
-				en:
-					layer2Status === "demo_only"
+				en: readUnavailable
+					? "Customer needs evidence is temporarily unavailable; this is not a no-study result."
+					: layer2Status === "demo_only"
 						? "Only DEMO/fixture survey records exist for this sector/geography; official T04/T05 scoring remains locked pending verified real fieldwork (M03)."
 						: layer2Status === "unverified_only"
 							? "Published non-demo survey records are still awaiting independent four-eyes verification; official T04/T05 scoring remains locked (M03)."
@@ -473,6 +483,9 @@ export function buildUnifiedMarketEntryDossier(input: {
 			})),
 			decisionScoring: {
 				officialStatus: input.officialResult.ok ? "computed" : "refused",
+				...(input.evidenceReadStatus
+					? { evidenceReadStatus: input.evidenceReadStatus }
+					: {}),
 				officialScores: input.officialResult.ok
 					? input.officialResult.results.map((r) => ({
 							id: r.id,

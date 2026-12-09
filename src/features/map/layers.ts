@@ -47,7 +47,7 @@ export const mapCanvasColors = {
 	ground: "#F2F3F0",
 	surface: "#FAFAF7",
 	ink: "#1C1C1A",
-	selectedStroke: "#E0AE3A",
+	selectedStroke: "#086b60", // geographic selection teal shared with the map focus
 	baseFill: "#D9D9D3",
 	regionFill: "#26406B",
 } as const;

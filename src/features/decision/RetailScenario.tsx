@@ -1,31 +1,35 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
-import type { Profile } from "../geography/types";
+import { useEffect, useState } from "react";
+import type { MessageKey } from "../../lib/i18n";
+import {
+	formalPlaceName,
+	qualityLabel,
+	unitLabel,
+} from "../../lib/i18n/data-labels";
+import { useI18n } from "../../lib/i18n/provider";
+import { safeSourceUrl } from "../../lib/source-url";
 import {
 	compareProfiles,
 	normalizeSearch,
 	searchTerms,
 } from "../geography/domain";
-import { readShortlist } from "../shortlist/store";
-import {
-	calculateContextualRanking,
-	calculateSensitivityGrid,
-	calculateSectorScore,
-	sectorScenarios,
-	twoWayShare,
-	validateCustomerEvidence,
-	type CustomerEvidencePolicy,
-	type Evidence,
-	type SectorId,
-} from "./model";
-import {
-	defaultLegalChecklistBySector,
-	type LegalChecklistBySector,
-} from "./legal-readiness";
-import { parseScenarioParams, type ScenarioParams } from "./scenario-url";
+import type { Profile } from "../geography/types";
+import { resolveIpaContactsForInquiry } from "../inquiries/ipa-directory";
 import type { ScenarioSnapshot } from "../inquiries/validation";
+import {
+	type InfrastructureKind,
+	infrastructureKindOrder,
+} from "../map/layers";
+import {
+	canonicalInfrastructurePois,
+	computeProximityForProvinces,
+} from "../map/proximity";
+import { readShortlist } from "../shortlist/store";
+import { BtlDemoPresetBar } from "./BtlDemoPresetBar";
+import { buildBtlDemoPreset, ECOM_OPEN_CHAT_EVENT } from "./btl-demo-preset";
+import { buildExecutiveBriefMarkdown } from "./executive-brief";
 import {
 	canonicalInvestmentIncentives,
 	type InvestmentIncentiveItem,
@@ -34,43 +38,41 @@ import {
 	canonicalInvestmentOpportunities,
 	type InvestmentOpportunityItem,
 } from "./investment-opportunities";
-import { buildExecutiveBriefMarkdown } from "./executive-brief";
 import {
-	buildDecisionScenarioExport,
-	decisionScenarioToCsv,
-} from "./scenario-export";
+	defaultLegalChecklistBySector,
+	type LegalChecklistBySector,
+} from "./legal-readiness";
 import type { PublicMarketActor } from "./market-actors";
 import {
 	buildUnifiedMarketEntryDossier,
 	formatMarketEntryDossierMarkdown,
 } from "./market-entry-dossier";
-import { buildBtlDemoPreset, ECOM_OPEN_CHAT_EVENT } from "./btl-demo-preset";
-import { BtlDemoPresetBar } from "./BtlDemoPresetBar";
+import {
+	type CustomerEvidencePolicy,
+	calculateContextualRanking,
+	calculateSensitivityGrid,
+	type SectorId,
+	sectorScenarios,
+	twoWayShare,
+	validateCustomerEvidence,
+} from "./model";
 import {
 	SegmentProfileSummary,
 	StudyIndicatorTags,
 	SurveyDisclosuresBox,
 } from "./SurveyQualityPanel";
-import type { PublishedSurveyStudy } from "./survey-evidence-repository";
+import {
+	assessScenario,
+	type EvidenceDraft,
+	emptyEvidenceDraft,
+} from "./scenario-evidence";
+import {
+	buildDecisionScenarioExport,
+	decisionScenarioToCsv,
+} from "./scenario-export";
+import { parseScenarioParams, type ScenarioParams } from "./scenario-url";
+import type { PublishedSurveyRead } from "./survey-evidence-repository";
 import { type CustomerType, getStudyDisclosures } from "./survey-framework";
-import { resolveIpaContactsForInquiry } from "../inquiries/ipa-directory";
-import {
-	infrastructureKindOrder,
-	type InfrastructureKind,
-} from "../map/layers";
-import {
-	canonicalInfrastructurePois,
-	computeProximityForProvinces,
-} from "../map/proximity";
-import { useI18n } from "../../lib/i18n/provider";
-import type { MessageKey } from "../../lib/i18n";
-import {
-	formalPlaceName,
-	qualityLabel,
-	unitLabel,
-} from "../../lib/i18n/data-labels";
-import { safeSourceUrl } from "../../lib/source-url";
-import { surveyEvidenceStatus } from "./survey-policy";
 
 const CapexOpexSimulator = dynamic(() =>
 	import("./CapexOpexSimulator").then((mod) => mod.CapexOpexSimulator),
@@ -120,52 +122,6 @@ const InquiryForm = dynamic(() =>
 
 const SCENARIO_STORAGE_KEY = "ecom:decision-scenario:v1";
 
-type EvidenceDraft = {
-	segment: string;
-	sampleSize: string;
-	method: string;
-	period: string;
-	questionId: string;
-	source: string;
-	sourceUrl: string;
-	coversSelected: boolean;
-};
-
-const emptyEvidenceDraft: EvidenceDraft = {
-	segment: "",
-	sampleSize: "",
-	method: "",
-	period: "",
-	questionId: "",
-	source: "",
-	sourceUrl: "",
-	coversSelected: false,
-};
-
-function toEvidence(
-	draft: EvidenceDraft,
-	selectedIds: string[],
-	policy?: CustomerEvidencePolicy,
-): Evidence {
-	const sample = Number.parseInt(draft.sampleSize.trim(), 10);
-	const candidate: Evidence = {
-		status: "self_reported",
-		sector: policy?.sector,
-		segment: draft.segment.trim() || undefined,
-		sampleSize: Number.isFinite(sample) ? sample : undefined,
-		method: draft.method.trim() || undefined,
-		period: draft.period.trim() || undefined,
-		questionId: draft.questionId.trim() || undefined,
-		source: draft.source.trim() || undefined,
-		sourceUrl: draft.sourceUrl.trim() || undefined,
-		geographyIds: draft.coversSelected ? selectedIds : [],
-	};
-	const checked = validateCustomerEvidence(candidate, selectedIds, policy);
-	return checked.simulationEligible
-		? candidate
-		: { ...candidate, status: "unavailable" };
-}
-
 function downloadScenarioFile(content: string, filename: string, mime: string) {
 	const blob = new Blob([content], { type: mime });
 	const url = URL.createObjectURL(blob);
@@ -190,14 +146,14 @@ function scrollSectionIntoView(id: string) {
 export function RetailScenario({
 	provinces,
 	legalChecklistBySector = defaultLegalChecklistBySector,
-	surveyStudies = [],
+	surveyRead = { status: "ok", studies: [] },
 	investmentIncentives = canonicalInvestmentIncentives,
 	investmentOpportunities = canonicalInvestmentOpportunities,
 	marketActors = [],
 }: {
 	provinces: Profile[];
 	legalChecklistBySector?: LegalChecklistBySector;
-	surveyStudies?: PublishedSurveyStudy[];
+	surveyRead?: PublishedSurveyRead;
 	investmentIncentives?: readonly InvestmentIncentiveItem[];
 	investmentOpportunities?: readonly InvestmentOpportunityItem[];
 	marketActors?: readonly PublicMarketActor[];
@@ -512,53 +468,25 @@ export function RetailScenario({
 	const activePolicy: CustomerEvidencePolicy | undefined = activeScenario
 		? { ...activeScenario.evidencePolicy, sector: sector || undefined }
 		: undefined;
-	const matchingStudies = sector
-		? surveyStudies.filter(
-				(study) =>
-					study.sector === sector &&
-					(!customerTypeFilter ||
-						study.segmentProfile?.customerType === customerTypeFilter) &&
-					(chosenIds.length === 0 ||
-						chosenIds.every((id) => study.coveredGeoIds.includes(id))),
-			)
-		: [];
-	const primaryStudy =
-		matchingStudies.find(
-			(study) => surveyEvidenceStatus(study) === "verified",
-		) ?? matchingStudies[0];
-	const publishedEvidence: Evidence | null =
-		primaryStudy && chosenIds.length > 0
-			? {
-					status: surveyEvidenceStatus(primaryStudy),
-					sector: primaryStudy.sector,
-					segment: primaryStudy.segment,
-					geographyIds: primaryStudy.coveredGeoIds,
-					sampleSize: primaryStudy.sampleSize,
-					method: primaryStudy.method,
-					period: `${primaryStudy.periodLabel} (${primaryStudy.periodStart} → ${primaryStudy.periodEnd})`,
-					periodStart: primaryStudy.periodStart,
-					periodEnd: primaryStudy.periodEnd,
-					questionId: primaryStudy.questions[0]?.questionCode,
-					source: primaryStudy.sourceName,
-					sourceUrl: primaryStudy.sourceUrl ?? undefined,
-					isDemo: primaryStudy.isDemo,
-				}
-			: null;
-	const draftEvidence = toEvidence(evidenceDraft, chosenIds, activePolicy);
-	const evidence =
-		draftEvidence.status !== "unavailable"
-			? draftEvidence
-			: (publishedEvidence ?? draftEvidence);
+	const {
+		readStatus,
+		evidence,
+		draftEvidence,
+		matchingStudies,
+		officialResult: result,
+	} = assessScenario({
+		read: surveyRead,
+		draft: evidenceDraft,
+		sector: sector || undefined,
+		customerType: customerTypeFilter || undefined,
+		criteria: activeCriteria,
+		profiles: chosen,
+		weights: numericWeights,
+		policy: activePolicy,
+	});
 	const evidenceValidation = validateCustomerEvidence(
 		{ ...draftEvidence, status: "self_reported" },
 		chosenIds,
-		activePolicy,
-	);
-	const result = calculateSectorScore(
-		activeCriteria,
-		chosen,
-		numericWeights,
-		evidence,
 		activePolicy,
 	);
 	const whatIfResult = showWhatIf
@@ -624,6 +552,7 @@ export function RetailScenario({
 			targetSegment,
 			hypotheses,
 			evidence,
+			evidenceReadStatus: readStatus,
 			officialResult: result,
 			whatIfResult,
 		});
@@ -659,6 +588,7 @@ export function RetailScenario({
 			weights: numericWeights,
 			profiles: chosen,
 			evidence,
+			evidenceReadStatus: readStatus,
 			officialResult: result,
 			whatIfResult,
 			incentives: investmentIncentives,
@@ -685,9 +615,10 @@ export function RetailScenario({
 			weights: numericWeights,
 			profiles: chosen,
 			evidence,
+			evidenceReadStatus: readStatus,
 			officialResult: result,
 			whatIfResult,
-			surveyStudies,
+			surveyStudies: surveyRead.status === "ok" ? surveyRead.studies : [],
 			marketActors,
 			legalChecklist: legalChecklistBySector[sector] ?? [],
 			incentives: investmentIncentives,
@@ -1235,29 +1166,36 @@ export function RetailScenario({
 								</select>
 							</label>
 						</div>
-						<p className="banner banner--info" role="status">
-							{evidence.status === "verified" ||
-							evidence.status === "self_reported"
-								? t("decision.evidenceMetaSummary", {
-										segment: evidence.segment ?? "",
-										sample: formatNumber(evidence.sampleSize ?? 0),
-										method: evidence.method ?? "",
-										period: evidence.period ?? "",
-										source: evidence.source ?? "",
-									})
-								: evidence.status === "synthetic"
-									? `${t("decision.demoBadge")}: ${t(
-											"decision.evidenceMetaSummary",
-											{
-												segment: evidence.segment ?? "",
-												sample: formatNumber(evidence.sampleSize ?? 0),
-												method: evidence.method ?? "",
-												period: evidence.period ?? "",
-												source: evidence.source ?? "",
-											},
-										)}`
-									: t("retail.evidenceNone")}
-						</p>
+						{readStatus === "unavailable" && (
+							<p className="banner banner--warning" role="status">
+								{t("decision.evidenceReadUnavailable")}
+							</p>
+						)}
+						{readStatus !== "unavailable" && (
+							<p className="banner banner--info" role="status">
+								{evidence.status === "verified" ||
+								evidence.status === "self_reported"
+									? t("decision.evidenceMetaSummary", {
+											segment: evidence.segment ?? "",
+											sample: formatNumber(evidence.sampleSize ?? 0),
+											method: evidence.method ?? "",
+											period: evidence.period ?? "",
+											source: evidence.source ?? "",
+										})
+									: evidence.status === "synthetic"
+										? `${t("decision.demoBadge")}: ${t(
+												"decision.evidenceMetaSummary",
+												{
+													segment: evidence.segment ?? "",
+													sample: formatNumber(evidence.sampleSize ?? 0),
+													method: evidence.method ?? "",
+													period: evidence.period ?? "",
+													source: evidence.source ?? "",
+												},
+											)}`
+										: t("retail.evidenceNone")}
+							</p>
+						)}
 						{matchingStudies.length > 0 && (
 							<div className="published-studies">
 								<h3>{t("decision.publishedStudiesTitle")}</h3>
@@ -1565,6 +1503,9 @@ export function RetailScenario({
 							<div role="status" className="decision-result">
 								<strong>{t("retail.assessUnavailable")}</strong>
 								<ul>
+									{readStatus === "unavailable" && (
+										<li>{t("decision.evidenceReadUnavailable")}</li>
+									)}
 									{result.reasons.map((reason, index) => (
 										<li key={`${reason.code}-${index}`}>
 											{t(

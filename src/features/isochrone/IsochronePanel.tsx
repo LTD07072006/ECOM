@@ -1,14 +1,19 @@
 ﻿"use client";
 
 import "maplibre-gl/dist/maplibre-gl.css";
+import type { Map as MapLibreMap, StyleSpecification } from "maplibre-gl";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { Map as MapLibreMap } from "maplibre-gl";
 import { useLocale } from "../../lib/i18n/provider";
-import { bandBounds, toGeoJson, type IsochroneResult } from "./model";
+import {
+	loadBasemap,
+	osmAttribution,
+	recoverWemapBasemap,
+} from "../map/wemap-basemap";
+import { bandBounds, type IsochroneResult, toGeoJson } from "./model";
 import {
 	countsTable,
-	ISOCHRONE_MINUTES,
 	type InfrastructureCountRow,
+	ISOCHRONE_MINUTES,
 	type IsochroneCounts,
 } from "./panel-helpers";
 
@@ -72,25 +77,26 @@ const fillColors: Record<(typeof ISOCHRONE_MINUTES)[number], string> = {
 	30: "#b7ded5",
 };
 
-const mapStyle = {
-	version: 8 as const,
+const mapStyle: StyleSpecification = {
+	version: 8,
 	sources: {
 		"osm-tiles": {
-			type: "raster" as const,
+			type: "raster",
 			tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
 			tileSize: 256,
 			maxzoom: 19,
+			attribution: osmAttribution,
 		},
 	},
 	layers: [
 		{
 			id: "background",
-			type: "background" as const,
+			type: "background",
 			paint: { "background-color": "#edf2ef" },
 		},
 		{
 			id: "osm-tiles",
-			type: "raster" as const,
+			type: "raster",
 			source: "osm-tiles",
 			paint: { "raster-opacity": 0.72 },
 		},
@@ -157,8 +163,11 @@ export function IsochronePanel({
 		if (!data || !mapContainer.current) return;
 		const controller = new AbortController();
 		let map: MapLibreMap | null = null;
-		void import("maplibre-gl")
-			.then(({ Map: MapView, setWorkerUrl }) => {
+		void Promise.all([
+			import("maplibre-gl"),
+			loadBasemap(controller.signal, () => mapStyle),
+		])
+			.then(([{ Map: MapView, setWorkerUrl }, basemap]) => {
 				if (controller.signal.aborted || !mapContainer.current) return;
 				setWorkerUrl(
 					new URL(
@@ -168,7 +177,7 @@ export function IsochronePanel({
 				);
 				map = new MapView({
 					container: mapContainer.current,
-					style: mapStyle,
+					style: basemap.style,
 					center: [data.origin.lng, data.origin.lat],
 					zoom: 11,
 					attributionControl: false,
@@ -176,6 +185,7 @@ export function IsochronePanel({
 					renderWorldCopies: false,
 				});
 				const view = map;
+				recoverWemapBasemap(view, basemap, () => structuredClone(mapStyle));
 				const addLayers = () => {
 					if (controller.signal.aborted || !view.isStyleLoaded()) return;
 					view.addSource("isochrone-bands", {

@@ -7,6 +7,7 @@ import {
 	type ScoringReason,
 	type SectorId,
 } from "./model";
+import type { PublishedSurveyRead } from "./survey-evidence-repository";
 
 export type DecisionScenarioExport = {
 	exportedAt: string;
@@ -40,6 +41,8 @@ export type DecisionScenarioExport = {
 	};
 	customerEvidence: {
 		status: Evidence["status"];
+		/** Present only when the caller reports the published read status. */
+		readStatus?: PublishedSurveyRead["status"];
 		segment: string | null;
 		sampleSize: number | null;
 		method: string | null;
@@ -106,6 +109,7 @@ export function buildDecisionScenarioExport(input: {
 	targetSegment?: string;
 	hypotheses?: string;
 	evidence: Evidence;
+	evidenceReadStatus?: PublishedSurveyRead["status"];
 	officialResult:
 		| { ok: true; results: Array<{ id: string; name: string; score: number }> }
 		| { ok: false; reasons: ScoringReason[] };
@@ -215,6 +219,9 @@ export function buildDecisionScenarioExport(input: {
 		},
 		customerEvidence: {
 			status: evidence.status,
+			...(input.evidenceReadStatus
+				? { readStatus: input.evidenceReadStatus }
+				: {}),
 			segment: evidence.segment?.trim() || null,
 			sampleSize: evidence.sampleSize ?? null,
 			method: evidence.method?.trim() || null,
@@ -302,6 +309,7 @@ export function decisionScenarioToCsv(payload: DecisionScenarioExport): string {
 		"exploratory_whatif_score",
 		"market_entry_status",
 		"macro_screening_score",
+		"evidence_read_status",
 	];
 	const officialByGeo = new Map(
 		payload.assessment.officialScores.map((item) => [item.id, item.score]),
@@ -345,6 +353,7 @@ export function decisionScenarioToCsv(payload: DecisionScenarioExport): string {
 				whatIfByGeo.get(province.id) ?? null,
 				payload.assessment.marketEntryStatus ?? null,
 				screeningByGeo.get(province.id) ?? null,
+				payload.customerEvidence.readStatus ?? null,
 			]);
 		}
 	}

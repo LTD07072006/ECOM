@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { loadPublishedSurveyStudies } from "../../../../features/decision/survey-evidence-repository";
+import { loadPublishedSurveyStudiesResult } from "../../../../features/decision/survey-evidence-repository";
 import {
 	CUSTOMER_TYPES,
 	getStudyDisclosures,
@@ -62,11 +62,15 @@ export function GET(request: Request) {
 		const customerType = parsedCustomerType?.success
 			? parsedCustomerType.data
 			: undefined;
-		const studies = await loadPublishedSurveyStudies(
+		const read = await loadPublishedSurveyStudiesResult(
 			parsedSector?.success ? parsedSector.data : undefined,
 			geoIds,
 			customerType,
 		);
+		if (read.status === "unavailable") {
+			return error("Customer needs evidence is temporarily unavailable.", 503);
+		}
+		const studies = read.studies;
 		const statuses = studies.map(surveyEvidenceStatus);
 		return json({
 			data: {

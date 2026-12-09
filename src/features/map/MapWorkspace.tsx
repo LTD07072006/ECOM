@@ -6,6 +6,7 @@ import type { MessageKey } from "../../lib/i18n";
 import { indicatorLabel, unitLabel } from "../../lib/i18n/data-labels";
 import { useI18n } from "../../lib/i18n/provider";
 import { markClientJourneyStage } from "../../lib/journey-client";
+import { applyOwnedParams } from "../../lib/owned-url-params";
 import type { Geography, Profile } from "../geography/types";
 import type { RegionIds } from "../regions/RegionPanel";
 import { GeoSearch } from "../search/GeoSearch";
@@ -49,6 +50,7 @@ import {
 } from "./proximity";
 import {
 	BOUNDARIES_LAYER,
+	MAP_OWNED_PARAMS,
 	mapStateQuery,
 	readMapState,
 	readRegionIds,
@@ -421,24 +423,10 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 		});
 		const url = new URL(window.location.href);
 		const next = new URLSearchParams(query);
-		for (const key of [
-			"layer",
-			"province",
-			"min",
-			"max",
-			"airports",
-			"filters",
-			"retail",
-		]) {
-			const value = next.get(key);
-			if (value === null) url.searchParams.delete(key);
-			else url.searchParams.set(key, value);
-		}
 		const { regionA, regionB } = regionQueryParams(regions);
-		if (regionA === null) url.searchParams.delete("regionA");
-		else url.searchParams.set("regionA", regionA);
-		if (regionB === null) url.searchParams.delete("regionB");
-		else url.searchParams.set("regionB", regionB);
+		if (regionA !== null) next.set("regionA", regionA);
+		if (regionB !== null) next.set("regionB", regionB);
+		applyOwnedParams(url, MAP_OWNED_PARAMS, next);
 		if (url.href !== window.location.href)
 			window.history.replaceState(window.history.state, "", url);
 	}, [

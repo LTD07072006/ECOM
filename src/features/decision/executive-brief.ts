@@ -20,12 +20,13 @@ export function executiveCostBrief<
 		})),
 	};
 }
+
 import type { Profile } from "../geography/types";
 import { resolveIpaContactsForInquiry } from "../inquiries/ipa-directory";
 import {
 	canonicalInvestmentIncentives,
-	matchIncentivesForSectorAndProvinces,
 	type InvestmentIncentiveItem,
+	matchIncentivesForSectorAndProvinces,
 } from "./investment-incentives";
 import {
 	canonicalInvestmentOpportunities,
@@ -40,6 +41,7 @@ import {
 	type ScoringReason,
 	type SectorId,
 } from "./model";
+import type { PublishedSurveyRead } from "./survey-evidence-repository";
 
 export function buildExecutiveBriefMarkdown(input: {
 	locale: Locale;
@@ -52,6 +54,7 @@ export function buildExecutiveBriefMarkdown(input: {
 	weights: readonly number[];
 	profiles: readonly Profile[];
 	evidence: Evidence;
+	evidenceReadStatus?: PublishedSurveyRead["status"];
 	officialResult:
 		| { ok: true; results: Array<{ id: string; name: string; score: number }> }
 		| { ok: false; reasons: ScoringReason[] };
@@ -193,19 +196,28 @@ export function buildExecutiveBriefMarkdown(input: {
 
 	const normalizedEvidence = normalizeCustomerEvidence(input.evidence);
 	const evidenceSummary =
-		normalizedEvidence.status === "verified" ||
-		normalizedEvidence.status === "self_reported"
-			? `${normalizedEvidence.segment ?? ""}${normalizedEvidence.sampleSize != null ? ` (n=${normalizedEvidence.sampleSize}` : ""}${normalizedEvidence.source ? `${normalizedEvidence.sampleSize != null ? ", " : " ("}${normalizedEvidence.source})` : normalizedEvidence.sampleSize != null ? ")" : ""}`
-			: normalizedEvidence.status === "synthetic"
-				? `DEMO — ${normalizedEvidence.segment ?? ""}${normalizedEvidence.sampleSize != null ? ` (n=${normalizedEvidence.sampleSize})` : ""}`
-				: L({
-						vi: "Chưa có nghiên cứu nhu cầu khách hàng được công bố",
-						en: "No published customer needs study available",
-						ja: "公開済みの顧客ニーズ調査はありません",
-						ko: "공개된 고객 니즈 조사가 없습니다",
-						zhHans: "没有已发布的客户需求研究",
-						zhHant: "沒有已發布的客戶需求研究",
-					});
+		input.evidenceReadStatus === "unavailable"
+			? L({
+					vi: "Tạm thời không thể tải dữ liệu khảo sát nhu cầu khách hàng.",
+					en: "Customer needs evidence is temporarily unavailable.",
+					ja: "顧客ニーズ証拠を一時的に取得できません。",
+					ko: "고객 니즈 증거를 일시적으로 불러올 수 없습니다.",
+					zhHans: "客户需求证据暂时不可用。",
+					zhHant: "客戶需求證據暫時無法取得。",
+				})
+			: normalizedEvidence.status === "verified" ||
+					normalizedEvidence.status === "self_reported"
+				? `${normalizedEvidence.segment ?? ""}${normalizedEvidence.sampleSize != null ? ` (n=${normalizedEvidence.sampleSize}` : ""}${normalizedEvidence.source ? `${normalizedEvidence.sampleSize != null ? ", " : " ("}${normalizedEvidence.source})` : normalizedEvidence.sampleSize != null ? ")" : ""}`
+				: normalizedEvidence.status === "synthetic"
+					? `DEMO — ${normalizedEvidence.segment ?? ""}${normalizedEvidence.sampleSize != null ? ` (n=${normalizedEvidence.sampleSize})` : ""}`
+					: L({
+							vi: "Chưa có nghiên cứu nhu cầu khách hàng được công bố",
+							en: "No published customer needs study available",
+							ja: "公開済みの顧客ニーズ調査はありません",
+							ko: "공개된 고객 니즈 조사가 없습니다",
+							zhHans: "没有已发布的客户需求研究",
+							zhHant: "沒有已發布的客戶需求研究",
+						});
 
 	lines.push("");
 	lines.push(

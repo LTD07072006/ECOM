@@ -134,14 +134,16 @@ export function MemoView({
 	return (
 		<article className={slides ? "memo memo--slides" : "memo"}>
 			<header className={slides ? "memo-slide memo-cover" : "memo-cover"}>
-				<p className="memo-kicker">Hồ sơ trình Hội đồng Đầu tư · Chỉ đọc</p>
 				<h1>{payload.project.name}</h1>
-				<p>
-					Ngành: {SECTOR[payload.project.sector] ?? payload.project.sector} ·
-					Lập lúc {new Date(payload.generatedAt).toLocaleString("vi-VN")} ·
-					Nhãn: {label}
+				<p className="memo-meta">
+					Hồ sơ trình Hội đồng Đầu tư · Chỉ đọc · Ngành:{" "}
+					{SECTOR[payload.project.sector] ?? payload.project.sector} · Lập lúc{" "}
+					{new Date(payload.generatedAt).toLocaleString("vi-VN")} · Nhãn:{" "}
+					{label}
 				</p>
-				<p>Liên kết hết hạn: {new Date(expiresAt).toLocaleString("vi-VN")}</p>
+				<p className="memo-meta">
+					Liên kết hết hạn: {new Date(expiresAt).toLocaleString("vi-VN")}
+				</p>
 				{(anySimulated || anyDemo) && (
 					<p className="memo-warning">
 						{anySimulated && "Một số kết quả tiếp cận/vận tải là mô phỏng. "}

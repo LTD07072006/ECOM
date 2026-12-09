@@ -236,7 +236,6 @@ export function ReviewWorkflowDashboard({
 	return (
 		<main className="internal-page" id="main-content" tabIndex={-1}>
 			<header className="internal-page-header">
-				<p className="eyebrow">Internal review</p>
 				<h1>Evidence & legal review</h1>
 				<p className="muted">
 					Review records are advisory and do not certify site availability,

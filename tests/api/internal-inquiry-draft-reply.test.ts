@@ -13,9 +13,19 @@ test("POST /api/internal/inquiries/[referenceCode]/draft-reply requires steward 
 });
 
 test("POST /api/internal/inquiries/[referenceCode]/draft-reply validates query, referenceCode, and locale when authenticated", async () => {
-	const prevSteward = process.env.RELEASE_STEWARD_TOKEN;
+	// Shared operator auth requires both distinct tokens and no named-operator config.
+	const saved = {
+		steward: process.env.RELEASE_STEWARD_TOKEN,
+		reviewer: process.env.RELEASE_REVIEWER_TOKEN,
+		operators: process.env.ECOM_OPERATORS,
+		requireNamed: process.env.ECOM_REQUIRE_NAMED_OPERATORS,
+	};
 	process.env.RELEASE_STEWARD_TOKEN =
 		"steward-test-token-0123456789abcdef0123456789";
+	process.env.RELEASE_REVIEWER_TOKEN =
+		"reviewer-test-token-0123456789abcdef012345678";
+	delete process.env.ECOM_OPERATORS;
+	delete process.env.ECOM_REQUIRE_NAMED_OPERATORS;
 	try {
 		const authHeader = {
 			authorization: `Bearer ${process.env.RELEASE_STEWARD_TOKEN}`,
@@ -52,6 +62,14 @@ test("POST /api/internal/inquiries/[referenceCode]/draft-reply validates query, 
 		);
 		expect(badLocale.status).toBe(400);
 	} finally {
-		process.env.RELEASE_STEWARD_TOKEN = prevSteward;
+		for (const [name, value] of [
+			["RELEASE_STEWARD_TOKEN", saved.steward],
+			["RELEASE_REVIEWER_TOKEN", saved.reviewer],
+			["ECOM_OPERATORS", saved.operators],
+			["ECOM_REQUIRE_NAMED_OPERATORS", saved.requireNamed],
+		] as const) {
+			if (value === undefined) delete process.env[name];
+			else process.env[name] = value;
+		}
 	}
 });

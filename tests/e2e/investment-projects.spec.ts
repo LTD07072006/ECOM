@@ -81,6 +81,80 @@ test("CSV previews valid positions and row errors, then appends only unique cand
 	).toBeLessThanOrEqual(390);
 });
 
+test("commit replaces advisory rows with the final duplicate result", async ({
+	page,
+}) => {
+	const path = await createProject(page, "CSV commit reclassification");
+	const section = page.getByRole("region", {
+		name: "Project candidates",
+		exact: true,
+	});
+	await page.getByRole("button", { name: "Candidates", exact: true }).click();
+	const importer = section.getByRole("region", {
+		name: "Import candidates from CSV",
+	});
+	await importer.getByLabel("Choose CSV file").setInputFiles({
+		name: "commit.csv",
+		mimeType: "text/csv",
+		buffer: Buffer.from(
+			[
+				"name,address,latitude,longitude",
+				"Commit A,,10.86,106.76",
+				"Commit B,,10.87,106.77",
+			].join("\r\n"),
+		),
+	});
+	await importer.getByRole("button", { name: "Preview", exact: true }).click();
+	await expect(
+		importer.getByRole("button", { name: "Import 2 valid rows", exact: true }),
+	).toBeVisible();
+
+	// The shortlist changes between preview and commit, so commit must re-check it.
+	if (!stewardToken)
+		throw new Error("Set E2E_RELEASE_STEWARD_TOKEN for project E2E.");
+	const added = await page.request.post(`${base}/api${path}/candidates`, {
+		headers: { Authorization: `Bearer ${stewardToken}` },
+		data: { name: "Commit A", lat: 10.86, lng: 106.76 },
+	});
+	expect(added.status()).toBe(201);
+
+	const committed = page.waitForResponse(
+		(response) =>
+			new URL(response.url()).pathname.endsWith("/candidates/import") &&
+			response.request().method() === "POST",
+	);
+	await importer
+		.getByRole("button", { name: "Import 2 valid rows", exact: true })
+		.click();
+	const commitResponse = await committed;
+	expect(commitResponse.status()).toBe(201);
+	expect((await commitResponse.json()).data.inserted).toBe(1);
+
+	const summary = importer.getByRole("group", { name: "Status" });
+	await expect(summary).toContainText("Valid: 1");
+	await expect(summary).toContainText("Duplicates: 1");
+	await expect(
+		importer
+			.getByRole("table")
+			.getByRole("row")
+			.filter({ hasText: "Commit A" }),
+	).toContainText("Duplicate in project");
+
+	const savedCandidates = section.getByRole("table").first();
+	await expect(savedCandidates.getByRole("row")).toHaveCount(3);
+	await expect(savedCandidates).toContainText("Commit A");
+	await expect(savedCandidates).toContainText("Commit B");
+	await page.reload();
+	await page.getByRole("button", { name: "Candidates", exact: true }).click();
+	const reloadedSection = page.getByRole("region", {
+		name: "Project candidates",
+		exact: true,
+	});
+	await expect(
+		reloadedSection.getByRole("table").first().getByRole("row"),
+	).toHaveCount(3);
+});
+
 test("address-only candidates stay out of import until coordinates are supplied", async ({
 	page,
 }) => {
@@ -120,7 +194,13 @@ async function createProject(page: Page, name: string) {
 		if (!stewardToken)
 			throw new Error("Set E2E_RELEASE_STEWARD_TOKEN for project E2E.");
 		await page.getByLabel("Operator token").fill(stewardToken);
+		const reloadedProjects = page.waitForResponse(
+			(response) =>
+				new URL(response.url()).pathname === "/api/projects" &&
+				response.request().method() === "GET",
+		);
 		await page.getByRole("button", { name: "Sign in", exact: true }).click();
+		expect((await reloadedProjects).status()).toBe(200);
 	}
 	await expect(page.getByLabel("Project name")).toBeVisible();
 	await page.getByLabel("Project name").fill(name);

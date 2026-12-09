@@ -941,6 +941,7 @@ export const en = {
 
 	"comparison.period": "Reference period",
 	"comparison.latestCommon": "Latest shared period",
+	"cohort.noUsablePeriod": "No usable data for {period}.",
 	"search.period": "Period",
 	"search.quality": "Quality",
 	"search.allQuality": "All verified/supported",
@@ -978,6 +979,8 @@ export const en = {
 	"decision.scenarioExported":
 		"Exported scenario report ({format}) with sources and timestamp.",
 	"decision.publishedStudiesTitle": "Published customer needs studies",
+	"decision.evidenceReadUnavailable":
+		"Customer needs evidence is temporarily unavailable.",
 	"decision.demoBadge": "DEMO — Synthetic",
 	"decision.questionId": "Question ID (optional)",
 	"decision.evidenceMetaSummary":
@@ -1258,6 +1261,8 @@ export const en = {
 	"nav.parcels": "Industrial lots",
 	"nav.projects": "Site projects",
 	"nav.requestSupport": "Request Support",
+	"nav.menu": "Menu",
+	"nav.current": "Current",
 	"siteVisit.kicker": "Location intelligence",
 	"candidateImport.title": "Project candidates",
 	"candidateImport.empty": "No candidates saved.",
@@ -1523,6 +1528,7 @@ export const en = {
 		"Live: calculated by the current routing provider.",
 	"siteVisit.routeStatus.baseline":
 		"Baseline: dated or fallback estimate, not a current traffic route.",
+	"siteVisit.routeStatus.notCalculated": "Route not yet calculated",
 	"siteVisit.routeStatus.unavailable":
 		"Unavailable: no usable route measurement is available.",
 	"siteVisit.routeStatus.advisory":
@@ -1553,6 +1559,10 @@ export const en = {
 	"siteVisit.share": "Share itinerary",
 	"siteVisit.calculateItinerary": "Calculate itinerary legs",
 	"siteVisit.mapData": "Map data:",
+	"siteVisit.mapAria": "Site visit map",
+	"siteVisit.mapHint":
+		"Click the map to place a survey point. Drag the pin to adjust it, or pan with the arrow keys and use the map center.",
+	"siteVisit.pinCenter": "Set point at map center",
 	"siteVisit.mapLoading": "Loading the map…",
 	"siteVisit.mapFallback": "Showing the OpenStreetMap basemap.",
 	"siteVisit.mapUnavailable": "The map could not load. Try reloading the page.",

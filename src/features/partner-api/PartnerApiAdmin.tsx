@@ -228,8 +228,8 @@ export function PartnerApiAdmin() {
 				</div>
 			)}
 
-			<div className="table-wrap">
-				<table>
+			<div className="data-table-wrap">
+				<table className="data-table">
 					<caption className="sr-only">{t("partnerApi.title")}</caption>
 					<thead>
 						<tr>

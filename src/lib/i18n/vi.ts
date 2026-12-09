@@ -947,6 +947,7 @@ export const vi: Record<MessageKey, string> = {
 
 	"comparison.period": "Kỳ dữ liệu so sánh",
 	"comparison.latestCommon": "Kỳ chung mới nhất",
+	"cohort.noUsablePeriod": "Không có dữ liệu sử dụng được cho kỳ {period}.",
 	"search.period": "Kỳ số liệu",
 	"search.quality": "Chất lượng dữ liệu",
 	"search.allQuality": "Tất cả (xác minh / hỗ trợ)",
@@ -985,6 +986,8 @@ export const vi: Record<MessageKey, string> = {
 	"decision.scenarioExported":
 		"Đã xuất báo cáo kịch bản ({format}) kèm đầy đủ nguồn và thời gian.",
 	"decision.publishedStudiesTitle": "Nghiên cứu nhu cầu khách hàng đã công bố",
+	"decision.evidenceReadUnavailable":
+		"Tạm thời không thể tải dữ liệu khảo sát nhu cầu khách hàng.",
 	"decision.demoBadge": "DEMO — Dữ liệu mẫu",
 	"decision.questionId": "Mã câu hỏi khảo sát (tùy chọn)",
 	"decision.evidenceMetaSummary":
@@ -1266,6 +1269,8 @@ export const vi: Record<MessageKey, string> = {
 	"nav.parcels": "Lô đất KCN",
 	"nav.projects": "Dự án địa điểm",
 	"nav.requestSupport": "Yêu cầu hỗ trợ",
+	"nav.menu": "Điều hướng",
+	"nav.current": "Hiện tại",
 	"siteVisit.kicker": "Phân tích vị trí",
 	"candidateImport.title": "Ứng viên địa điểm",
 	"candidateImport.empty": "Chưa có ứng viên đã lưu.",
@@ -1525,6 +1530,7 @@ export const vi: Record<MessageKey, string> = {
 		"Live: được tính bởi nhà cung cấp định tuyến hiện tại.",
 	"siteVisit.routeStatus.baseline":
 		"Baseline: ước tính từ dữ liệu cũ hoặc dự phòng, không phải tuyến giao thông hiện tại.",
+	"siteVisit.routeStatus.notCalculated": "Chưa tính tuyến đường",
 	"siteVisit.routeStatus.unavailable":
 		"Unavailable: không có số đo tuyến hợp lệ.",
 	"siteVisit.routeStatus.advisory":
@@ -1556,6 +1562,10 @@ export const vi: Record<MessageKey, string> = {
 	"siteVisit.share": "Chia sẻ lộ trình",
 	"siteVisit.calculateItinerary": "Tính các chặng khảo sát",
 	"siteVisit.mapData": "Dữ liệu bản đồ:",
+	"siteVisit.mapAria": "Bản đồ khảo sát địa điểm",
+	"siteVisit.mapHint":
+		"Chạm hoặc bấm vào bản đồ để đặt điểm khảo sát. Kéo ghim để điều chỉnh. Bạn cũng có thể dùng phím mũi tên để di chuyển bản đồ rồi đặt điểm tại tâm.",
+	"siteVisit.pinCenter": "Đặt điểm tại tâm bản đồ",
 	"siteVisit.mapLoading": "Đang tải bản đồ…",
 	"siteVisit.mapFallback": "Đang hiển thị bản đồ nền OpenStreetMap.",
 	"siteVisit.mapUnavailable": "Không tải được bản đồ. Hãy thử tải lại trang.",

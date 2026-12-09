@@ -1,5 +1,7 @@
 ﻿export type ImportRowInput = Record<string, string>;
 
+export type ImportCandidate = { name: string; lat: number; lng: number };
+
 export type ImportRowResult =
 	| {
 			line: number;
@@ -47,10 +49,7 @@ export function parseCsv(text: string): {
 	return { headers, rows };
 }
 
-export function validateImportRows(
-	rows: ImportRowInput[],
-	existing: { name: string; lat: number; lng: number }[],
-): ImportRowResult[] {
+export function validateImportFile(rows: ImportRowInput[]): ImportRowResult[] {
 	const results: ImportRowResult[] = [];
 	const rowsToProcess = rows.slice(0, IMPORT_MAX_ROWS);
 	const validRows: Extract<ImportRowResult, { ok: true }>[] = [];
@@ -128,19 +127,6 @@ export function validateImportRows(
 		if (fileDuplicate) {
 			candidate.duplicateOf = "file";
 			candidate.duplicateLine = fileDuplicate.line;
-		} else if (
-			existing.some((item) =>
-				isDuplicate(
-					normalizedName,
-					candidate.lat,
-					candidate.lng,
-					normalizeName(item.name),
-					item.lat,
-					item.lng,
-				),
-			)
-		) {
-			candidate.duplicateOf = "project";
 		}
 
 		results.push(candidate);
@@ -155,6 +141,36 @@ export function validateImportRows(
 		});
 	}
 	return results;
+}
+
+/** Re-check importable rows against the project shortlist; file duplicates keep their label. */
+export function applyProjectDuplicates(
+	rows: readonly ImportRowResult[],
+	existing: readonly ImportCandidate[],
+): ImportRowResult[] {
+	return rows.map((row) => {
+		if (!row.ok || row.duplicateOf !== null) return row;
+		const normalizedName = normalizeName(row.name);
+		const duplicate = existing.some((item) =>
+			isDuplicate(
+				normalizedName,
+				row.lat,
+				row.lng,
+				normalizeName(item.name),
+				item.lat,
+				item.lng,
+			),
+		);
+		return duplicate ? { ...row, duplicateOf: "project" } : row;
+	});
+}
+
+/** Preview composition: parse, validate and classify against the read-only shortlist. */
+export function validateImportRows(
+	rows: ImportRowInput[],
+	existing: ImportCandidate[],
+): ImportRowResult[] {
+	return applyProjectDuplicates(validateImportFile(rows), existing);
 }
 
 export function summarizeImport(results: ImportRowResult[]): {

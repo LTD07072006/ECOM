@@ -1,10 +1,27 @@
 ﻿import { expect, test } from "bun:test";
 import {
+	applyProjectDuplicates,
+	type ImportRowResult,
 	IMPORT_MAX_ROWS,
 	parseCsv,
 	summarizeImport,
+	validateImportFile,
 	validateImportRows,
 } from "../../src/features/candidate-import/parse";
+
+const EARTH_RADIUS_METRES = 6_371_000;
+
+/** Decimal latitude exactly `metres` north of 10°N on the same meridian. */
+function northOf(metres: number): string {
+	return String(10 + (metres / EARTH_RADIUS_METRES) * (180 / Math.PI));
+}
+
+function importOne(name: string, metresNorth: number): ImportRowResult[] {
+	const parsed = parseCsv(
+		`name,address,lat,lng\n${name},,${northOf(metresNorth)},106\n`,
+	);
+	return validateImportFile(parsed.rows);
+}
 
 test("parses BOM CSV, quoted commas, escaped quotes, and quoted newlines", () => {
 	const parsed = parseCsv(
@@ -144,5 +161,93 @@ test("limits processing to the first 2000 data rows", () => {
 		valid: 1,
 		invalid: 1,
 		duplicates: IMPORT_MAX_ROWS - 1,
+	});
+});
+
+test("same coordinate CSV policy with file-duplicate precedence", () => {
+	const existing = [{ name: "  Kho   A ", lat: 10, lng: 106 }];
+	const projectDuplicate = [
+		expect.objectContaining({ ok: true, duplicateOf: "project" }),
+	];
+	const noDuplicate = [
+		expect.objectContaining({ ok: true, duplicateOf: null }),
+	];
+
+	// Same normalized name inside the 50 m name rule is already in the project.
+	expect(applyProjectDuplicates(importOne("Kho A", 40), existing)).toEqual(
+		projectDuplicate,
+	);
+	// A differing name within the 10 m coordinate rule is a duplicate.
+	expect(applyProjectDuplicates(importOne("Kho B", 9), existing)).toEqual(
+		projectDuplicate,
+	);
+	// Differing name at 20 m and same name at 60 m stay importable.
+	expect(applyProjectDuplicates(importOne("Kho B", 20), existing)).toEqual(
+		noDuplicate,
+	);
+	expect(applyProjectDuplicates(importOne("Kho A", 60), existing)).toEqual(
+		noDuplicate,
+	);
+	// The 10 m and 50 m thresholds are inclusive: just inside duplicates, just outside not.
+	expect(applyProjectDuplicates(importOne("Khác", 9.9), existing)).toEqual(
+		projectDuplicate,
+	);
+	expect(applyProjectDuplicates(importOne("Khác", 10.1), existing)).toEqual(
+		noDuplicate,
+	);
+	expect(applyProjectDuplicates(importOne("Kho A", 49.9), existing)).toEqual(
+		projectDuplicate,
+	);
+	expect(applyProjectDuplicates(importOne("Kho A", 50.1), existing)).toEqual(
+		noDuplicate,
+	);
+});
+
+test("project duplicates never override file duplicate labels", () => {
+	const parsed = parseCsv(
+		"name,address,lat,lng\n" +
+			"Same Site,,10.762,106.66\n" +
+			"same site,,10.762,106.66\n",
+	);
+	const fileResults = validateImportFile(parsed.rows);
+
+	// Without the shortlist, the second line is only a file duplicate.
+	expect(fileResults[0]).toMatchObject({ ok: true, duplicateOf: null });
+	expect(fileResults[1]).toMatchObject({
+		ok: true,
+		duplicateOf: "file",
+		duplicateLine: 2,
+	});
+
+	const projectShortlist = [{ name: "Same Site", lat: 10.762, lng: 106.66 }];
+	const reclassified = applyProjectDuplicates(fileResults, projectShortlist);
+
+	expect(reclassified[0]).toMatchObject({ ok: true, duplicateOf: "project" });
+	expect(reclassified[1]).toMatchObject({
+		ok: true,
+		duplicateOf: "file",
+		duplicateLine: 2,
+	});
+	// The preview composition keeps its inputs untouched and its results identical.
+	expect(fileResults[0]).toMatchObject({ ok: true, duplicateOf: null });
+	expect(validateImportRows(parsed.rows, projectShortlist)).toEqual(
+		reclassified,
+	);
+});
+
+test("reclassification preserves invalid sentinels and row limits", () => {
+	const rows = Array.from({ length: IMPORT_MAX_ROWS + 1 }, (_, index) => ({
+		name: `Site ${index}`,
+		lat: "10",
+		lng: "106",
+	}));
+	const results = applyProjectDuplicates(validateImportFile(rows), []);
+
+	expect(results).toHaveLength(IMPORT_MAX_ROWS + 1);
+	expect(results[0]).toMatchObject({ ok: true, duplicateOf: null });
+	expect(results.at(-1)).toEqual({
+		line: 0,
+		ok: false,
+		errors: ["Tệp vượt quá 2000 dòng; chỉ xử lý 2000 dòng đầu"],
 	});
 });

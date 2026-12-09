@@ -1,6 +1,7 @@
 "use client";
 
 import "maplibre-gl/dist/maplibre-gl.css";
+import type { StyleSpecification } from "maplibre-gl";
 import {
 	LngLatBounds,
 	Map as MapView,
@@ -11,8 +12,36 @@ import {
 } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "../../lib/i18n/provider";
-import type { CandidateDraft } from "./candidates";
+import {
+	loadBasemap,
+	osmAttribution,
+	recoverWemapBasemap,
+} from "../map/wemap-basemap";
 import styles from "./candidate-import.module.css";
+import type { CandidateDraft } from "./candidates";
+
+function rasterStyle(): StyleSpecification {
+	return {
+		version: 8,
+		sources: {
+			osm: {
+				type: "raster",
+				tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+				tileSize: 256,
+				maxzoom: 19,
+				attribution: osmAttribution,
+			},
+		},
+		layers: [
+			{
+				id: "background",
+				type: "background",
+				paint: { "background-color": "#e7ecf4" },
+			},
+			{ id: "osm", type: "raster", source: "osm" },
+		],
+	};
+}
 
 export default function CandidatePreviewMap({
 	points,
@@ -25,53 +54,45 @@ export default function CandidatePreviewMap({
 	const [failed, setFailed] = useState(false);
 
 	useEffect(() => {
-		if (!container.current) return;
+		const request = new AbortController();
 		let map: MapView | undefined;
-		try {
-			setWorkerUrl(
-				new URL(
-					"maplibre-gl/dist/maplibre-gl-worker.mjs",
-					import.meta.url,
-				).toString(),
-			);
-			map = new MapView({
-				container: container.current,
-				center: [108, 16],
-				zoom: 5,
-				scrollZoom: false,
-				attributionControl: { compact: true },
-				style: {
-					version: 8,
-					sources: {
-						osm: {
-							type: "raster",
-							tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
-							tileSize: 256,
-							maxzoom: 19,
-							attribution:
-								'<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>',
-						},
-					},
-					layers: [
-						{
-							id: "background",
-							type: "background",
-							paint: { "background-color": "#e7ecf4" },
-						},
-						{ id: "osm", type: "raster", source: "osm" },
-					],
-				},
-			});
-			map.addControl(
-				new NavigationControl({ showCompass: false }),
-				"top-right",
-			);
-			map.on("error", () => setFailed(true));
-			view.current = map;
-		} catch {
-			setFailed(true);
+		async function mount() {
+			if (!container.current) return;
+			const basemap = await loadBasemap(request.signal, rasterStyle, 5_000);
+			if (request.signal.aborted || !container.current) return;
+			try {
+				setWorkerUrl(
+					new URL(
+						"maplibre-gl/dist/maplibre-gl-worker.mjs",
+						import.meta.url,
+					).toString(),
+				);
+				map = new MapView({
+					container: container.current,
+					center: [108, 16],
+					zoom: 5,
+					scrollZoom: false,
+					attributionControl: { compact: true },
+					style: basemap.style,
+				});
+				recoverWemapBasemap(map, basemap, rasterStyle);
+				map.addControl(
+					new NavigationControl({ showCompass: false }),
+					"top-right",
+				);
+				map.on("error", () => {
+					// Tile, glyph and sprite errors arrive here after the style loads; only
+					// a style that never loads means the map is unavailable.
+					if (!map?.isStyleLoaded()) setFailed(true);
+				});
+				view.current = map;
+			} catch {
+				setFailed(true);
+			}
 		}
+		void mount();
 		return () => {
+			request.abort();
 			view.current = null;
 			map?.remove();
 		};

@@ -4,8 +4,8 @@
 	"start_url": "/projects",
 	"scope": "/",
 	"display": "standalone",
-	"background_color": "#f6f1e7",
-	"theme_color": "#8b2e16",
+	"background_color": "#edf3f6",
+	"theme_color": "#142d43",
 	"lang": "vi",
 	"icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
 }

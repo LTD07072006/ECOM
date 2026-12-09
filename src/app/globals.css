@@ -1,27 +1,42 @@
 :root {
-	--bg-ground: #f8fafc;
-	--bg-surface: #f8fafc;
+	--bg-ground: #edf3f6;
+	--bg-surface: #f5f8fa;
 	--bg-card: #ffffff;
-	--bg-muted: #e2e8f0;
-	--text-primary: #0f172a;
+	--bg-muted: #dfe9ef;
+	--text-primary: #101f2b;
 	--text-secondary: #475569;
 	--text-placeholder: #64748b;
-	--border-strong: #cbd5e1;
-	--border-subtle: #e2e8f0;
-	--border-control: #cbd5e1;
+	--border-strong: #c2d2dd;
+	--border-subtle: #dde7ed;
+	--border-control: #c2d2dd;
+	--accent-primary: #174b68;
+	--accent-primary-deep: #103b52;
+	--accent-cta: #086b60;
+	--accent-cta-deep: #05544b;
+	--accent-highlight: #0d8a7c;
+	--accent-teal: #086b60;
+	--accent-teal-deep: #05544b;
+
+	/* Navigation frame and its accessible on-ink text/accent ramp. */
 	--shell-public: #ffffff;
-	--shell-internal: #0f766e;
-	--accent-primary: #1d4ed8;
-	--accent-primary-deep: #1e40af;
-	--accent-cta: #1d4ed8;
-	--accent-cta-deep: #1e40af;
-	--accent-highlight: #2563eb;
-	--accent-teal: #0f766e;
-	--accent-teal-deep: #115e59;
-	--workspace-ink: #0f172a;
+	--shell-internal: #086b60;
+	--shell-ink: #142d43;
+	--shell-ink-raised: #1d3c55;
+	--shell-ink-rule: rgba(226, 238, 244, 0.18);
+	--shell-on-ink: #eef5f8;
+	--shell-on-ink-muted: #c6d7e2;
+	--shell-on-ink-accent: #7fd8c8;
+	--shell-on-ink-focus: #a9e9dd;
+
+	--workspace-ink: #142d43;
 	--workspace-on-ink: #ffffff;
 	--workspace-muted: #94a3b8;
-	--workspace-accent: #1d4ed8;
+	--workspace-accent: #086b60;
+
+	--focus-ring: #086b60;
+	--focus-ring-halo: rgba(8, 107, 96, 0.18);
+	--control-major: 44px;
+	--control-minor: 36px;
 
 	--status-success-fg: #047857;
 	--status-success-bg: #ecfdf5;
@@ -60,8 +75,8 @@
 
 	--shell-width: 96rem;
 	--shell-gutter: clamp(0.875rem, 3vw, 2.5rem);
-	--radius-control: 6px;
-	--radius-panel: 8px;
+	--radius-control: 8px;
+	--radius-panel: 12px;
 	--border-hairline: 1px solid var(--border-subtle);
 	--border-frame: 1px solid var(--border-strong);
 
@@ -88,12 +103,12 @@ body {
 	font-family: var(--font-body);
 	font-size: var(--text-base);
 	line-height: 1.55;
-	accent-color: var(--accent-primary);
-	caret-color: var(--accent-primary);
+	accent-color: var(--focus-ring);
+	caret-color: var(--focus-ring);
 }
 
 ::selection {
-	background: rgba(37, 99, 235, 0.15);
+	background: var(--focus-ring-halo);
 	color: var(--text-primary);
 }
 
@@ -112,7 +127,7 @@ body {
 }
 
 :where(input, textarea) {
-	caret-color: var(--accent-primary);
+	caret-color: var(--focus-ring);
 }
 
 :where(a) {
@@ -154,10 +169,12 @@ h4 {
 
 h1 {
 	font-size: var(--text-2xl);
+	font-weight: 700;
 }
 
 h2 {
 	font-size: var(--text-xl);
+	font-weight: 700;
 }
 
 h3 {
@@ -214,9 +231,9 @@ th,
 	align-items: center;
 	min-height: 44px;
 	padding: var(--space-2) var(--space-4);
-	background: var(--accent-highlight);
-	color: var(--text-primary);
-	border: 1px solid var(--border-subtle);
+	background: var(--accent-teal);
+	color: #ffffff;
+	border: 1px solid var(--accent-teal-deep);
 	border-radius: var(--radius-control);
 	font-weight: 600;
 	text-decoration: none;
@@ -236,9 +253,9 @@ th,
 		textarea,
 		[tabindex]:not([tabindex="-1"])
 	):focus-visible {
-	outline: 2px solid #2563eb;
+	outline: 2px solid var(--focus-ring);
 	outline-offset: 2px;
-	box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.14);
+	box-shadow: 0 0 0 4px var(--focus-ring-halo);
 }
 
 .muted {
@@ -252,7 +269,7 @@ th,
 	align-items: center;
 	justify-content: center;
 	gap: var(--space-2);
-	min-height: 36px;
+	min-height: var(--control-minor);
 	padding: 0.45rem 0.9rem;
 	border: 1px solid var(--border-control);
 	border-radius: 6px;
@@ -292,6 +309,11 @@ th,
 	transform: scale(0.98);
 }
 
+.btn-primary,
+.btn-cta {
+	min-height: var(--control-major);
+}
+
 .btn-primary {
 	background: var(--accent-primary);
 	border-color: var(--accent-primary);
@@ -305,8 +327,8 @@ th,
 }
 
 .btn-cta {
-	background: #1d4ed8;
-	border-color: #1d4ed8;
+	background: var(--accent-primary);
+	border-color: var(--accent-primary);
 	color: #ffffff;
 }
 
@@ -317,25 +339,25 @@ th,
 }
 
 .btn-secondary {
-	background: #ffffff;
-	border: 1px solid #cbd5e1;
-	color: #0f172a;
+	background: var(--bg-card);
+	border: 1px solid var(--border-control);
+	color: var(--text-primary);
 }
 
 .btn-secondary:hover:not(:disabled) {
-	background: #f8fafc;
+	background: var(--bg-ground);
 }
 
 .btn-quiet {
 	background: transparent;
-	color: #475569;
+	color: var(--text-secondary);
 	border: 1px solid transparent;
 	text-decoration: none;
 }
 
 .btn-quiet:hover:not(:disabled) {
-	background: #f1f5f9;
-	color: #0f172a;
+	background: var(--bg-muted);
+	color: var(--text-primary);
 }
 
 .btn-destructive {

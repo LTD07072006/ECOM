@@ -19,6 +19,19 @@ export type MapViewState = {
 
 export const BOUNDARIES_LAYER = "boundaries";
 
+/** Query keys this workspace writes; `compare` has its own caller-owned writer. */
+export const MAP_OWNED_PARAMS = [
+	"layer",
+	"province",
+	"min",
+	"max",
+	"airports",
+	"filters",
+	"retail",
+	"regionA",
+	"regionB",
+] as const;
+
 const uuidPattern =
 	/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const maxLayerIdLength = 400;

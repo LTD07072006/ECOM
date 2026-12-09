@@ -8,6 +8,7 @@ import type {
 	LngLatBounds as LngLatBoundsType,
 	Map as MapLibreMap,
 	Popup as MapPopup,
+	StyleSpecification,
 } from "maplibre-gl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useI18n } from "../../lib/i18n/provider";
@@ -37,6 +38,11 @@ import {
 	toDistrictBoundaryGeoJson,
 } from "./province-districts";
 import { toCatchmentRingsGeoJson } from "./proximity";
+import {
+	loadWemapStyle,
+	osmAttribution,
+	recoverWemapBasemap,
+} from "./wemap-basemap";
 
 const provinceSource = "provinces";
 const hatchLayer = "province-missing-hatch";
@@ -59,6 +65,7 @@ const roadNetworkSource = "province-road-network";
 const roadCasingLayer = "province-roads-casing";
 const roadLineLayer = "province-roads-line";
 const hatchPatternId = "missing-hatch";
+type BasemapProvider = "wemap" | "openfreemap" | "openstreetmap";
 const maplibrePromise =
 	typeof window !== "undefined" ? import("maplibre-gl") : null;
 
@@ -179,6 +186,8 @@ export function ProvinceMap({
 	const popupRef = useRef<MapPopup | null>(null);
 	const retailPopupRef = useRef<MapPopup | null>(null);
 	const [dataset, setDataset] = useState<DatasetMetadata | null>(null);
+	const [basemapProvider, setBasemapProvider] =
+		useState<BasemapProvider | null>(null);
 	const [streetMode, setStreetMode] = useState(true);
 	const [status, setStatus] = useState<
 		"loading" | "empty" | "unavailable" | "ready"
@@ -325,7 +334,7 @@ export function ProvinceMap({
 			}
 			countryBoundsRef.current = bounds;
 
-			let mapStyle: string | Record<string, unknown> = {
+			const inlineStyle = (): StyleSpecification => ({
 				version: 8,
 				sources: {
 					[streetBasemapSource]: {
@@ -333,6 +342,7 @@ export function ProvinceMap({
 						tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
 						tileSize: 256,
 						maxzoom: 19,
+						attribution: osmAttribution,
 					},
 				},
 				layers: [
@@ -351,26 +361,53 @@ export function ProvinceMap({
 						},
 					},
 				],
-			};
+			});
+			let mapStyle = inlineStyle();
+			let provider: BasemapProvider = "openstreetmap";
 			try {
-				const styleRes = await fetch(
-					"https://tiles.openfreemap.org/styles/bright",
-					{
-						signal: AbortSignal.any([
-							request.signal,
-							AbortSignal.timeout(2_000),
-						]),
-					},
-				);
-				if (styleRes.ok) {
-					const fetched = (await styleRes.json()) as Record<string, unknown>;
-					delete fetched.center;
-					delete fetched.zoom;
-					mapStyle = fetched;
-				}
+				mapStyle = await loadWemapStyle(request.signal, 4_000);
+				provider = "wemap";
 			} catch {
-				// Render provincial boundaries against the inline style if the provider is slow or offline.
+				try {
+					const styleRes = await fetch(
+						"https://tiles.openfreemap.org/styles/bright",
+						{
+							signal: AbortSignal.any([
+								request.signal,
+								AbortSignal.timeout(2_000),
+							]),
+						},
+					);
+					if (styleRes.ok) {
+						const fetched = (await styleRes.json()) as StyleSpecification;
+						delete fetched.center;
+						delete fetched.zoom;
+						// The fallback supplies transliterations; use them instead of a
+						// second label line that depends on locally installed glyphs.
+						for (const layer of fetched.layers) {
+							if (layer.type !== "symbol" || !layer.layout) continue;
+							const label = layer.layout["text-field"];
+							if (
+								Array.isArray(label) &&
+								label[0] === "case" &&
+								JSON.stringify(label[1]) === '["has","name:nonlatin"]'
+							) {
+								layer.layout["text-field"] = [
+									"coalesce",
+									["get", "name:latin"],
+									["get", "name_en"],
+									["get", "name"],
+								];
+							}
+						}
+						mapStyle = fetched;
+						provider = "openfreemap";
+					}
+				} catch {
+					// Render provincial boundaries against the inline style if the provider is slow or offline.
+				}
 			}
+			setBasemapProvider(provider);
 			if (request.signal.aborted || !container.current) return;
 
 			const reducedMotion = window.matchMedia(
@@ -387,7 +424,7 @@ export function ProvinceMap({
 
 			const view = new MapView({
 				container: container.current,
-				style: mapStyle as never,
+				style: mapStyle,
 				bounds,
 				maxBounds: [
 					[97, 5],
@@ -404,6 +441,12 @@ export function ProvinceMap({
 			});
 			map = view;
 			mapRef.current = view;
+			recoverWemapBasemap(
+				view,
+				{ style: mapStyle, provider },
+				inlineStyle,
+				() => setBasemapProvider("openstreetmap"),
+			);
 			view.touchZoomRotate.disableRotation();
 			let userMoved = false;
 			view.on("movestart", (event) => {
@@ -1020,7 +1063,10 @@ export function ProvinceMap({
 		if (status !== "ready" || !map?.getLayer(fillLayer)) return;
 
 		const showDetailStreets = Boolean(selectedId && streetMode);
-		if (map.getLayer(streetBasemapLayer)) {
+		if (
+			basemapProvider === "openstreetmap" &&
+			map.getLayer(streetBasemapLayer)
+		) {
 			map.setPaintProperty(
 				streetBasemapLayer,
 				"raster-opacity",
@@ -1036,7 +1082,9 @@ export function ProvinceMap({
 			map.setPaintProperty(
 				outlineLayer,
 				"line-color",
-				showDetailStreets ? "#d9480f" : mapCanvasColors.ink,
+				showDetailStreets
+					? mapCanvasColors.selectedStroke
+					: mapCanvasColors.ink,
 			);
 		}
 
@@ -1117,7 +1165,15 @@ export function ProvinceMap({
 		}
 
 		map.setPaintProperty(fillLayer, "fill-opacity", baseOpacity);
-	}, [matchIds, hoveredId, selectedId, layer, status, streetMode]);
+	}, [
+		matchIds,
+		hoveredId,
+		selectedId,
+		layer,
+		status,
+		streetMode,
+		basemapProvider,
+	]);
 
 	useEffect(() => {
 		const map = mapRef.current;
@@ -1355,6 +1411,7 @@ export function ProvinceMap({
 				role="region"
 				aria-label={t("map.aria")}
 				data-map-status={status}
+				data-basemap-provider={basemapProvider ?? undefined}
 			/>
 			{selectedId && status === "ready" && (
 				<div className="province-map-overlay-bar">
@@ -1412,19 +1469,31 @@ export function ProvinceMap({
 							: t("map.unavailable")}
 				</p>
 			)}
-			{dataset && (
+			{(dataset || basemapProvider) && (
 				<div className="province-map-credit">
-					<a href={dataset.source.url ?? undefined}>
-						{dataset.source.publisher} · {dataset.version}
+					<a
+						href="https://www.openstreetmap.org/copyright"
+						target="_blank"
+						rel="noopener noreferrer"
+					>
+						© OpenStreetMap contributors
 					</a>
-					{dataset.source.license === "CC BY 3.0 IGO" ? (
+					{basemapProvider && basemapProvider !== "openstreetmap" && (
+						<span>{basemapProvider === "wemap" ? "WeMap" : "OpenFreeMap"}</span>
+					)}
+					{dataset && (
+						<a href={dataset.source.url ?? undefined}>
+							{dataset.source.publisher} · {dataset.version}
+						</a>
+					)}
+					{dataset?.source.license === "CC BY 3.0 IGO" ? (
 						<a href="https://creativecommons.org/licenses/by/3.0/igo/">
 							CC BY 3.0 IGO
 						</a>
 					) : (
-						<span>{dataset.source.license}</span>
+						dataset && <span>{dataset.source.license}</span>
 					)}
-					<span>{t("map.simplified")}</span>
+					{dataset && <span>{t("map.simplified")}</span>}
 				</div>
 			)}
 		</>

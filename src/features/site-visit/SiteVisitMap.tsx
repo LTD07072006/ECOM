@@ -8,7 +8,12 @@ import type wemap from "wemap-gl-js";
 import type { StyleSpecification } from "wemap-gl-js";
 import { useI18n } from "../../lib/i18n/provider";
 import type { LogisticsOverview } from "../map/logistics-overview";
-import { driveColors, type DriveContours } from "./drive-time";
+import {
+	isWemapAssetError,
+	loadBasemap,
+	osmAttribution,
+} from "../map/wemap-basemap";
+import { type DriveContours, driveColors } from "./drive-time";
 import type { RouteAssessment } from "./route-assessment";
 import type { SiteContextProperties } from "./site-context";
 import {
@@ -18,7 +23,6 @@ import {
 
 type WemapMap = InstanceType<typeof wemap.Map>;
 type WemapMarker = InstanceType<typeof wemap.Marker>;
-const wemapStyle = "/api/site-visit/wemap/style.json";
 const driveSource = "site-drive-time";
 const emptyDriveContours: DriveContours = {
 	type: "FeatureCollection",
@@ -34,57 +38,11 @@ function fallbackStyle(): StyleSpecification {
 				tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
 				tileSize: 256,
 				maxzoom: 19,
-				attribution:
-					'<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>',
+				attribution: osmAttribution,
 			},
 		},
 		layers: [{ id: "osm", type: "raster", source: "osm" }],
 	};
-}
-
-async function loadWemapStyle(
-	signal: AbortSignal,
-): Promise<StyleSpecification> {
-	const options = {
-		signal: AbortSignal.any([signal, AbortSignal.timeout(8_000)]),
-	};
-	const response = await fetch(wemapStyle, options);
-	if (!response.ok) throw new Error("WeMap style is unavailable");
-	const style = (await response.json()) as StyleSpecification;
-	if (
-		style.version !== 8 ||
-		!style.sources ||
-		!Array.isArray(style.layers) ||
-		!style.layers.length
-	)
-		throw new Error("Invalid WeMap style");
-	// The WeMap SDK parses sprite and glyph URLs before making a request.
-	if (typeof style.sprite === "string" && style.sprite.startsWith("/"))
-		style.sprite = `${window.location.origin}${style.sprite}`;
-	if (style.glyphs?.startsWith("/"))
-		style.glyphs = `${window.location.origin}${style.glyphs}`;
-	await Promise.all(
-		Object.entries(style.sources).map(async ([id, source]) => {
-			if (
-				source.type !== "vector" ||
-				!source.url?.startsWith("/api/site-visit/wemap/data/")
-			)
-				return;
-			const metadata = await fetch(source.url, options);
-			if (!metadata.ok) throw new Error("WeMap tile metadata is unavailable");
-			const { tiles, bounds, minzoom, maxzoom } = await metadata.json();
-			if (!Array.isArray(tiles) || !tiles.length)
-				throw new Error("Invalid WeMap tile metadata");
-			style.sources[id] = {
-				type: "vector",
-				bounds,
-				minzoom,
-				maxzoom,
-				tiles: tiles.map((path: string) => `${window.location.origin}${path}`),
-			};
-		}),
-	);
-	return style;
 }
 
 export function SiteVisitMap({
@@ -139,17 +97,21 @@ export function SiteVisitMap({
 		let loadTimer: ReturnType<typeof setTimeout> | undefined;
 		setStatus("loading");
 		const styleRequest = wemapEnabled
-			? loadWemapStyle(request.signal).catch(() => null)
-			: Promise.resolve(null);
+			? loadBasemap(request.signal, fallbackStyle)
+			: Promise.resolve({
+					style: fallbackStyle(),
+					provider: "openstreetmap" as const,
+				});
 		void Promise.all([import("wemap-gl-js"), styleRequest])
-			.then(([{ default: wemap }, style]) => {
+			.then(([{ default: wemap }, basemap]) => {
 				if (request.signal.aborted || !container.current) return;
-				let usingWemap = Boolean(style);
-				setProvider(usingWemap ? "wemap" : "openstreetmap");
+				let usingWemap = basemap.provider === "wemap";
+				setProvider(basemap.provider);
 				const initialSite = candidateRef.current;
 				const map = new wemap.Map({
 					container: container.current,
-					style: style ?? fallbackStyle(),
+					// SAFETY: the loader returns a spec-valid style; the two SDKs share the spec but not the type names.
+					style: basemap.style as unknown as StyleSpecification,
 					center: initialSite
 						? [initialSite.longitude, initialSite.latitude]
 						: [105.8542, 21.0285],
@@ -175,6 +137,12 @@ export function SiteVisitMap({
 					loadTimer = setTimeout(onTimeout, 10_000);
 				};
 				loadTimer = setTimeout(onTimeout, 10_000);
+				map.on("error", (event) => {
+					if (!usingWemap || !isWemapAssetError(event.error)) return;
+					clearTimeout(loadTimer);
+					setStatus("loading");
+					onTimeout();
+				});
 				map.on("style.load", () => {
 					clearTimeout(loadTimer);
 					addDriveTimeLayers(
@@ -208,40 +176,40 @@ export function SiteVisitMap({
 							"circle-stroke-color": "#FAFAF7",
 						},
 					});
-					map.on("click", "site-visit-context", (event: unknown) => {
-						const features =
-							typeof event === "object" && event !== null && "features" in event
-								? (event as { features?: Array<{ properties?: unknown }> })
-										.features
-								: undefined;
-						const feature = features?.[0];
-						if (feature?.properties)
-							onContextSelectRef.current(
-								feature.properties as SiteContextProperties,
-							);
-					});
-					map.on("click", (event) => {
-						const layers = [
-							"site-visit-context",
-							"site-visit-network-routes",
-						].filter((id) => map.getLayer(id));
-						const features = layers.length
-							? map.queryRenderedFeatures(event.point, { layers })
-							: [];
-						const routeFeature = features.find(
-							(feature) => feature.layer?.id === "site-visit-network-routes",
-						);
-						const destinationCode = routeFeature?.properties?.destinationCode;
-						if (typeof destinationCode === "string") {
-							onDestinationSelectRef.current(destinationCode);
-							return;
-						}
-						if (features.length > 0) return;
-						onCandidateChangeRef.current(
-							createPinnedCandidate(event.lngLat.lng, event.lngLat.lat),
-						);
-					});
 					setStatus("ready");
+				});
+				map.on("click", "site-visit-context", (event: unknown) => {
+					const features =
+						typeof event === "object" && event !== null && "features" in event
+							? (event as { features?: Array<{ properties?: unknown }> })
+									.features
+							: undefined;
+					const feature = features?.[0];
+					if (feature?.properties)
+						onContextSelectRef.current(
+							feature.properties as SiteContextProperties,
+						);
+				});
+				map.on("click", (event) => {
+					const layers = [
+						"site-visit-context",
+						"site-visit-network-routes",
+					].filter((id) => map.getLayer(id));
+					const features = layers.length
+						? map.queryRenderedFeatures(event.point, { layers })
+						: [];
+					const routeFeature = features.find(
+						(feature) => feature.layer?.id === "site-visit-network-routes",
+					);
+					const destinationCode = routeFeature?.properties?.destinationCode;
+					if (typeof destinationCode === "string") {
+						onDestinationSelectRef.current(destinationCode);
+						return;
+					}
+					if (features.length > 0) return;
+					onCandidateChangeRef.current(
+						createPinnedCandidate(event.lngLat.lng, event.lngLat.lat),
+					);
 				});
 			})
 			.catch(() => {
@@ -369,8 +337,11 @@ export function SiteVisitMap({
 			<div
 				ref={container}
 				className="site-visit-map"
-				role="img"
-				aria-label="Site visit map"
+				role="region"
+				aria-label={t("siteVisit.mapAria")}
+				aria-describedby={
+					status === "ready" ? "site-visit-pin-hint" : undefined
+				}
 				data-map-status={status}
 				data-map-provider={provider}
 				data-selected-destination={selectedDestinationCode ?? undefined}
@@ -388,9 +359,22 @@ export function SiteVisitMap({
 				</p>
 			)}
 			{status === "ready" && (
-				<p className="site-visit-map-hint">
-					Click the map to place a survey point. Drag the pin to adjust it.
-				</p>
+				<div className="site-visit-map-hint">
+					<p id="site-visit-pin-hint">{t("siteVisit.mapHint")}</p>
+					<button
+						type="button"
+						className="site-visit-inline-action site-visit-pin-center"
+						onClick={() => {
+							const center = mapRef.current?.getCenter();
+							if (center)
+								onCandidateChange(
+									createPinnedCandidate(center.wrap().lng, center.lat),
+								);
+						}}
+					>
+						{t("siteVisit.pinCenter")}
+					</button>
+				</div>
 			)}
 		</>
 	);
