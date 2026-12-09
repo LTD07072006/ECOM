@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { validateReleaseJunitReport } from "./release-report";
 
 const suite = process.argv[2];
-const workflowTest = "tests/db/release-workflow.integration.test.ts";
 const mode: NodeJS.ProcessEnv = {
 	...process.env,
 	NODE_ENV: "test",
@@ -50,25 +49,14 @@ async function run(args: string[], env: NodeJS.ProcessEnv = mode) {
 }
 
 try {
-	if (suite === "db" || suite === "workflow") {
-		requireDatabase(
-			suite === "db" ? "ecom_inquiry_it_" : "ecom_sprint4_workflow_",
-		);
-		if (suite === "db")
-			requireTokens(mode.RELEASE_STEWARD_TOKEN, mode.RELEASE_REVIEWER_TOKEN);
+	if (suite === "db") {
+		requireDatabase("ecom_inquiry_it_");
+		requireTokens(mode.RELEASE_STEWARD_TOKEN, mode.RELEASE_REVIEWER_TOKEN);
 		const dbTests = [...new Bun.Glob("tests/db/*.test.ts").scanSync()].map(
 			(file) => file.replaceAll("\\", "/"),
 		);
 		const report = join(temp, "bun.xml");
-		const tests =
-			suite === "workflow"
-				? [workflowTest]
-				: [
-						"tests/api",
-						"tests/features",
-						"tests/smoke",
-						...dbTests.filter((file) => file !== workflowTest),
-					];
+		const tests = ["tests/api", "tests/features", "tests/smoke", ...dbTests];
 		await run(
 			[
 				"test",
@@ -133,7 +121,7 @@ try {
 			);
 		}
 	} else {
-		throw new Error("Usage: bun run test:release <db|workflow|e2e>");
+		throw new Error("Usage: bun run test:release <db|e2e>");
 	}
 } catch (cause) {
 	console.error(

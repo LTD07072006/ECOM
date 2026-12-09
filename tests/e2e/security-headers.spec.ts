@@ -16,8 +16,8 @@ for (const routePath of [
 	"/",
 	"/decision",
 	"/privacy/inquiries",
-	"/internal/inquiries",
-	"/internal/releases",
+	"/customer-research",
+	"/site-visit",
 ]) {
 	test(`security headers and CSP nonce are enforced on ${routePath}`, async ({
 		page,
@@ -50,9 +50,7 @@ for (const routePath of [
 			"nosniff",
 		]);
 		expect(headerValues(headers, "referrer-policy")).toEqual([
-			routePath.startsWith("/internal/")
-				? "no-referrer"
-				: "strict-origin-when-cross-origin",
+			"strict-origin-when-cross-origin",
 		]);
 		expect(headerValues(headers, "permissions-policy")).toEqual([
 			"camera=(), microphone=(), geolocation=(), payment=(), usb=()",

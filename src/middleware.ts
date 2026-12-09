@@ -11,7 +11,7 @@ import {
 	LOCALE_HEADER,
 } from "./lib/i18n/locale";
 
-function buildContentSecurityPolicy(
+export function buildContentSecurityPolicy(
 	nonce: string,
 	frameAncestors = "frame-ancestors 'none'",
 ) {

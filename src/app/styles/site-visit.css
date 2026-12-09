@@ -1070,3 +1070,9 @@
 		left: var(--space-2);
 	}
 }
+
+.site-visit-empty-state {
+	margin: 0.4rem 0 0;
+	font-size: 0.85rem;
+	color: var(--lane-ink-2);
+}

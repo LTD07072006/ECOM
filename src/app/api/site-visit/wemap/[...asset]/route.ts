@@ -1,7 +1,15 @@
+import {
+	type CachedWemapAsset,
+	coalesceWemapAsset,
+	getCachedWemapAsset,
+	setCachedWemapAsset,
+	wemapAssetCachePolicy,
+} from "../../../../../features/site-visit/wemap-asset-cache";
 import { wemapMapToken } from "../../../../../features/site-visit/wemap-config";
 
 const publicPath = "/api/site-visit/wemap";
 const datasets = new Set(["vietnam", "natural-earth"]);
+const UPSTREAM_TIMEOUT_MS = 12_000;
 
 function resolveAsset(parts: string[]) {
 	const path = parts.join("/");
@@ -47,6 +55,99 @@ function rewriteStyle(style: Record<string, unknown>) {
 	};
 }
 
+function assetResponse(entry: CachedWemapAsset): Response {
+	const headers: Record<string, string> = {
+		"Cache-Control": entry.cacheControl,
+		"X-Content-Type-Options": "nosniff",
+	};
+	if (entry.status === 204) {
+		return new Response(null, { status: 204, headers });
+	}
+	if (entry.contentType) headers["Content-Type"] = entry.contentType;
+	return new Response(new Uint8Array(entry.body), {
+		status: 200,
+		headers,
+	});
+}
+
+async function fetchUpstreamAsset(
+	asset: string[],
+	path: string,
+	url: URL,
+	signal: AbortSignal,
+): Promise<CachedWemapAsset | null> {
+	const upstream = await fetch(url, {
+		cache: "no-store",
+		redirect: "error",
+		signal,
+	});
+	if (upstream.status === 204) {
+		const policy = wemapAssetCachePolicy(path);
+		return {
+			status: 204,
+			body: new Uint8Array(0),
+			cacheControl: policy.cacheControl,
+			expiresAt: Date.now() + policy.ttlMs,
+		};
+	}
+	if (!upstream.ok) return null;
+
+	const policy = wemapAssetCachePolicy(path);
+	const expiresAt = Date.now() + policy.ttlMs;
+
+	if (path === "style.json") {
+		const rewritten = JSON.stringify(
+			rewriteStyle((await upstream.json()) as Record<string, unknown>),
+		);
+		return {
+			status: 200,
+			body: new TextEncoder().encode(rewritten),
+			contentType: "application/json",
+			cacheControl: policy.cacheControl,
+			expiresAt,
+		};
+	}
+
+	if (/^data\/.+\.json$/.test(path)) {
+		const { bounds, minzoom, maxzoom, vector_layers } =
+			(await upstream.json()) as {
+				bounds?: unknown;
+				minzoom?: unknown;
+				maxzoom?: unknown;
+				vector_layers?: unknown;
+			};
+		const dataset = asset[1].slice(0, -5);
+		const rewritten = JSON.stringify({
+			tilejson: "2.2.0",
+			bounds,
+			minzoom,
+			maxzoom,
+			vector_layers,
+			tiles: [`${publicPath}/data/${dataset}/{z}/{x}/{y}.pbf`],
+		});
+		return {
+			status: 200,
+			body: new TextEncoder().encode(rewritten),
+			contentType: "application/json",
+			cacheControl: policy.cacheControl,
+			expiresAt,
+		};
+	}
+
+	const bytes = new Uint8Array(await upstream.arrayBuffer());
+	return {
+		status: 200,
+		body: bytes,
+		contentType: path.endsWith(".png")
+			? "image/png"
+			: path.endsWith(".json")
+				? "application/json"
+				: "application/x-protobuf",
+		cacheControl: policy.cacheControl,
+		expiresAt,
+	};
+}
+
 export async function GET(
 	request: Request,
 	{ params }: { params: Promise<{ asset: string[] }> },
@@ -68,49 +169,42 @@ export async function GET(
 			headers: { "Cache-Control": "no-store" },
 		});
 	}
+
+	const useCache = process.env.NODE_ENV !== "test";
+	if (useCache) {
+		const cached = getCachedWemapAsset(path);
+		if (cached) return assetResponse(cached);
+	}
+
 	const url = new URL(
 		upstreamPath,
 		sprite ? "https://openmaptiles.github.io" : "https://apis.wemap.asia",
 	);
 	if (!sprite) url.searchParams.set("key", token);
+
 	try {
-		const upstream = await fetch(url, {
-			cache: "no-store",
-			redirect: "error",
-			signal: AbortSignal.any([request.signal, AbortSignal.timeout(6_000)]),
-		});
-		if (!upstream.ok) return new Response(null, { status: 502 });
-		const headers = {
-			"Cache-Control": "public, max-age=300",
-			"X-Content-Type-Options": "nosniff",
-		};
-		if (path === "style.json")
-			return Response.json(rewriteStyle(await upstream.json()), { headers });
-		if (/^data\/.+\.json$/.test(path)) {
-			const { bounds, minzoom, maxzoom, vector_layers } = await upstream.json();
-			const dataset = asset[1].slice(0, -5);
-			return Response.json(
-				{
-					tilejson: "2.2.0",
-					bounds,
-					minzoom,
-					maxzoom,
-					vector_layers,
-					tiles: [`${publicPath}/data/${dataset}/{z}/{x}/{y}.pbf`],
-				},
-				{ headers },
-			);
-		}
-		return new Response(upstream.body, {
-			headers: {
-				...headers,
-				"Content-Type": path.endsWith(".png")
-					? "image/png"
-					: path.endsWith(".json")
-						? "application/json"
-						: "application/x-protobuf",
-			},
-		});
+		const entry = useCache
+			? await coalesceWemapAsset(path, async () => {
+					const loaded = await fetchUpstreamAsset(
+						asset,
+						path,
+						url,
+						AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+					);
+					if (loaded) setCachedWemapAsset(path, loaded);
+					return loaded;
+				})
+			: await fetchUpstreamAsset(
+					asset,
+					path,
+					url,
+					AbortSignal.any([
+						request.signal,
+						AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+					]),
+				);
+		if (!entry) return new Response(null, { status: 502 });
+		return assetResponse(entry);
 	} catch {
 		return new Response(null, { status: 502 });
 	}

@@ -9,26 +9,19 @@ const publicDestinations: Record<
 > = {
 	en: [
 		{ label: "Provincial Map", href: "/" },
+		{ label: "Customer research", href: "/customer-research" },
 		{ label: "Explore a retail scenario", href: "/decision" },
+		{ label: "Site visit & logistics", href: "/site-visit" },
 		{ label: "Investor Guide", href: "/investor-guide" },
-		{ label: "Industrial lots", href: "/parcels" },
-		{ label: "Track inquiry status", href: "/inquiries/status" },
 	],
 	vi: [
 		{ label: "Bản đồ cấp tỉnh", href: "/" },
+		{ label: "Nghiên cứu khách hàng", href: "/customer-research" },
 		{ label: "Khảo sát kịch bản ngành bán lẻ", href: "/decision" },
+		{ label: "Khảo sát & logistics", href: "/site-visit" },
 		{ label: "Hướng dẫn nhà đầu tư", href: "/investor-guide" },
-		{ label: "Lô đất KCN", href: "/parcels" },
-		{ label: "Tra cứu trạng thái yêu cầu", href: "/inquiries/status" },
 	],
 };
-
-const internalDestinations = [
-	{ label: "Yêu cầu của nhà đầu tư", href: "/internal/inquiries" },
-	{ label: "Vận hành phát hành dữ liệu", href: "/internal/releases" },
-	{ label: "Dự án địa điểm", href: "/projects" },
-	{ label: "Bản đồ cấp tỉnh", href: "/" },
-];
 
 async function context(
 	browser: import("@playwright/test").Browser,
@@ -367,29 +360,5 @@ test("e. ink-frame text and focus rings stay legible", async ({ browser }) => {
 		contrast(focus?.outlineColor ?? inkFrame, focus?.inkBg ?? inkFrame),
 	).toBeGreaterThanOrEqual(3);
 
-	await ctx.close();
-});
-
-test("f. internal operator navigation keeps its own destinations on the ink frame", async ({
-	browser,
-}) => {
-	const { context: ctx, page } = await context(browser, "vi", 1280, 900);
-	await page.goto(`${baseUrl}/internal/inquiries`);
-	await expect(page.locator("header.site-header")).toHaveClass(/internal/);
-	await expect(page.locator(".site-nav--bar .site-nav-link")).toHaveCount(
-		internalDestinations.length,
-	);
-	for (const destination of internalDestinations) {
-		const link = page
-			.locator(".site-nav--bar")
-			.getByRole("link", { name: destination.label, exact: true });
-		await expect(link).toBeVisible();
-		await expect(link).toHaveAttribute("href", destination.href);
-	}
-	await expect(
-		page.locator('.site-nav--bar .site-nav-link[aria-current="page"]'),
-	).toHaveAttribute("href", "/internal/inquiries");
-	// Internal operators have no public inquiry CTA.
-	await expect(page.locator("header .btn-cta")).toHaveCount(0);
 	await ctx.close();
 });

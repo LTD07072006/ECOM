@@ -1,8 +1,6 @@
-import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
-import { INQUIRY_NOTICE_VERSION } from "../../src/features/inquiries/privacy";
 
 const baseUrl = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000";
 const evidenceDir = join(process.cwd(), "test-results", "ui-evidence");
@@ -50,6 +48,7 @@ test("b. no horizontal overflow and responsive evidence across key viewports", a
 	const routes = [
 		"/",
 		"/decision",
+		"/customer-research",
 		"/investor-guide",
 		"/inquiries/status",
 		"/privacy/inquiries",
@@ -565,101 +564,6 @@ test("o. prefers-reduced-motion zeroes transitions and animations on overprint e
 		expect(entry.animation).toBe(0);
 	}
 	await context.close();
-});
-
-test("p. internal /internal/inquiries keeps layout clean, tabular headers present, and erasure confirmation guarded", async ({
-	page,
-	request,
-}) => {
-	const stewardToken = process.env.E2E_RELEASE_STEWARD_TOKEN;
-	test.skip(!stewardToken, "Set E2E_RELEASE_STEWARD_TOKEN for internal E2E.");
-	if (!stewardToken) return;
-
-	const catalog = await request.get(
-		`${baseUrl}/api/geographies?q=ha+noi&level=province`,
-	);
-	expect(catalog.ok()).toBe(true);
-	const { data: provinces } = (await catalog.json()) as {
-		data: { code: string; id: string }[];
-	};
-	const hanoi = provinces.find(({ code }) => code === "01");
-	expect(hanoi).toBeDefined();
-	if (!hanoi) throw new Error("Expected Hanoi province");
-
-	const sector = `E2E UI guard ${randomUUID()}`;
-	const email = "ui-guard-e2e@example.test";
-	const message = "Synthetic E2E inquiry to verify erasure confirm dismissal.";
-	const submitted = await request.post(`${baseUrl}/api/inquiries`, {
-		data: {
-			email,
-			message,
-			sector,
-			geographyIds: [hanoi.id],
-			consent: true,
-			noticeVersion: INQUIRY_NOTICE_VERSION,
-		},
-	});
-	expect(submitted.status()).toBe(201);
-	const { referenceCode } = (await submitted.json()) as {
-		referenceCode: string;
-	};
-
-	await page.goto(`${baseUrl}/internal/inquiries`);
-	await page.getByLabel("Steward token").fill(stewardToken);
-	await page.getByRole("button", { name: "Đăng nhập phiên (cookie)" }).click();
-	await expect(page.getByText(/Đang đăng nhập:/)).toBeVisible();
-
-	for (const width of [1280, 390]) {
-		await page.setViewportSize({ width, height: 900 });
-		const metrics = await page.evaluate(() => ({
-			scrollWidth: document.documentElement.scrollWidth,
-			innerWidth: window.innerWidth,
-		}));
-		expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.innerWidth);
-	}
-
-	await page.setViewportSize({ width: 1280, height: 900 });
-	await page.getByLabel("Lĩnh vực", { exact: true }).fill(sector);
-	await page.getByRole("button", { name: "Tải danh sách" }).click();
-	const table = page.getByRole("table", { name: "Danh sách yêu cầu" });
-	await expect(table.locator("th").first()).toBeVisible();
-
-	await table.getByRole("button", { name: referenceCode, exact: true }).click();
-	const detail = page.getByRole("article").filter({
-		has: page.getByRole("heading", { name: referenceCode, exact: true }),
-	});
-	await expect(detail).toContainText(email);
-
-	const privacySection = detail.getByRole("region", {
-		name: "Yêu cầu quyền riêng tư",
-	});
-	await privacySection.getByLabel("Mã ticket").fill("DSAR-UI-GUARD-001");
-	const eraseBtn = privacySection.getByRole("button", {
-		name: "Ẩn danh dữ liệu cá nhân",
-	});
-	await expect(eraseBtn).not.toHaveClass(/\bbtn-primary\b/);
-	await expect(eraseBtn).toHaveClass(/\bbtn-destructive\b/);
-
-	const erasureRequests: string[] = [];
-	page.on("request", (req) => {
-		if (
-			new URL(req.url()).pathname ===
-			`/api/internal/inquiries/${referenceCode}/erasure`
-		) {
-			erasureRequests.push(req.url());
-		}
-	});
-
-	let dialogType: string | null = null;
-	page.once("dialog", async (dialog) => {
-		dialogType = dialog.type();
-		await dialog.dismiss();
-	});
-	await eraseBtn.click();
-	expect(dialogType).toBe("confirm");
-	await page.waitForTimeout(250);
-	expect(erasureRequests).toHaveLength(0);
-	await expect(detail).toContainText(email);
 });
 
 test("q. layer selector matches active choropleth and boundaries-only mode persists across reload", async ({

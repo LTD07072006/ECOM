@@ -30,8 +30,10 @@ const bodySchema = z
 
 /**
  * Multi-turn grounded Market Entry Q&A copilot.
- * Signed-in users (or deployments with ECOM_PUBLIC_AI_CHAT=1) get Claude + DB evidence synthesis;
+ * Supports Anthropic and opt-in xKiro providers (ECOM_AI_CHAT_PROVIDER=xkiro).
+ * Signed-in users (or deployments with ECOM_PUBLIC_AI_CHAT=1) get AI + DB evidence synthesis;
  * anonymous visitors otherwise receive deterministic DB-grounded replies at zero LLM cost.
+ * Rate-limited via observeApi("ai_chat", ...).
  */
 export function POST(request: Request) {
 	return observeApi(
@@ -49,12 +51,13 @@ export function POST(request: Request) {
 				);
 			}
 			const identity = await projectIdentity(request);
-			const useClaude =
+			const allowAi =
 				identity !== null || process.env.ECOM_PUBLIC_AI_CHAT === "1";
 			const data = await runInvestorChat({
 				messages: parsed.data.messages,
 				locale: parsed.data.locale,
-				useClaude,
+				useAi: allowAi,
+				useClaude: allowAi,
 			});
 			return json({ data });
 		},
