@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import type { Profile } from "../geography/types";
 import {
@@ -46,6 +46,7 @@ import {
 } from "./market-entry-dossier";
 import { buildBtlDemoPreset, ECOM_OPEN_CHAT_EVENT } from "./btl-demo-preset";
 import { BtlDemoPresetBar } from "./BtlDemoPresetBar";
+import { MarketOpportunityMatrix } from "./MarketOpportunityMatrix";
 import {
 	SegmentProfileSummary,
 	StudyIndicatorTags,
@@ -231,8 +232,11 @@ export function RetailScenario({
 	const [attachment, setAttachment] = useState<ScenarioSnapshot>();
 	const [demoLoaded, setDemoLoaded] = useState(false);
 	const [demoGuideOpen, setDemoGuideOpen] = useState(false);
+	const initializedRef = useRef(false);
 
 	useEffect(() => {
+		if (initializedRef.current) return;
+		initializedRef.current = true;
 		const validIds = new Set(provinces.map((profile) => profile.id));
 		try {
 			const storedShortlist = readShortlist(
@@ -352,6 +356,10 @@ export function RetailScenario({
 	const activeCriteria = activeScenario?.criteria ?? [];
 
 	function handleSectorChange(value: "" | SectorId) {
+		const url = new URL(window.location.href);
+		if (value) url.searchParams.set("sector", value);
+		else url.searchParams.delete("sector");
+		window.history.replaceState(null, "", url);
 		setSector(value);
 		setSelected([]);
 		setBenchmarkId("");
@@ -1026,17 +1034,27 @@ export function RetailScenario({
 								<fieldset className="decision-places">
 									<legend>{t("retail.provinces")}</legend>
 									{visibleCandidates.map((profile) => (
-										<label key={profile.id}>
+										<div key={profile.id}>
 											<input
+												id={`decision-province-${profile.id}`}
+												data-profile-id={profile.id}
 												type="checkbox"
-												checked={selected.includes(profile.id)}
+												defaultChecked={selected.includes(profile.id)}
 												disabled={
 													selected.length >= 3 && !selected.includes(profile.id)
 												}
-												onChange={() => toggle(profile.id)}
+												onChange={() => {
+													setSelected((current) =>
+														current.includes(profile.id)
+															? current.filter((value) => value !== profile.id)
+															: [...current, profile.id].slice(0, 3),
+													);
+												}}
 											/>
-											<span>{formalPlaceName(locale, profile)}</span>
-										</label>
+											<label htmlFor={`decision-province-${profile.id}`}>
+												{formalPlaceName(locale, profile)}
+											</label>
+										</div>
 									))}
 								</fieldset>
 							</>
@@ -1202,6 +1220,13 @@ export function RetailScenario({
 							)}
 						</section>
 					)}
+					<MarketOpportunityMatrix
+						provinces={provinces}
+						selectedIds={selected}
+						sector={sector || "retail"}
+						targetSegment={targetSegment}
+						onToggleProvince={toggle}
+					/>
 					<section aria-labelledby="evidence-title">
 						<h2 id="evidence-title">{t("retail.evidenceTitle")}</h2>
 						<p>
@@ -1600,6 +1625,23 @@ export function RetailScenario({
 							>
 								{t("retail.whatIfAction")}
 							</button>
+							{chosen.length > 0 && (
+								<button
+									type="button"
+									className="btn btn-secondary"
+									onClick={() => {
+										window.dispatchEvent(
+											new CustomEvent(ECOM_OPEN_CHAT_EVENT, {
+												detail: {
+													prompt: `Phân tích STP cho các tỉnh ${chosen.map((p) => p.displayName).join(", ")} trong ngành ${sector || "retail"} và phân khúc ${targetSegment}. Hãy đưa ra Segmentation–Targeting–Positioning, trích dẫn dữ liệu đã công bố và nêu rõ các khoảng trống dữ liệu cần kiểm chứng.`,
+												},
+											}),
+										);
+									}}
+								>
+									Phân tích STP bằng Trợ lý AI
+								</button>
+							)}
 							{chosen.length >= 2 && (
 								<>
 									<button

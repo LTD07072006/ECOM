@@ -3,8 +3,15 @@ import Link from "next/link";
 import nextDynamic from "next/dynamic";
 import manifest from "../../../data/sprint1/manifest.json";
 import atlas from "../../features/decision/assets/vietnam-provinces.webp";
-import { loadPublicCatalog } from "../../features/geography/catalog";
+import {
+	canUseDecisionCatalog,
+	loadPublicCatalog,
+} from "../../features/geography/catalog";
 import { getProfile } from "../../features/geography/domain";
+import {
+	isLocalDemoCatalogEnabled,
+	loadLocalBundlePublishedSurveys,
+} from "../../features/geography/local-bundle";
 import { RetailScenario } from "../../features/decision/RetailScenario";
 import { decisionIndicatorCodes } from "../../features/decision/model";
 import { loadLegalChecklistBySector } from "../../features/decision/legal-readiness-repository";
@@ -50,8 +57,7 @@ export default async function DecisionPage() {
 				decisionIndicatorCodes.has(item.indicator),
 			),
 		}));
-	const canScreen =
-		catalog.mode === "database" && catalog.publicationStatus === "published";
+	const canScreen = canUseDecisionCatalog(catalog);
 	return (
 		<main id="main-content" className="decision-page" tabIndex={-1}>
 			<header className="decision-page-header">
@@ -92,7 +98,11 @@ export default async function DecisionPage() {
 				<RetailScenario
 					provinces={provinces}
 					legalChecklistBySector={legalChecklistBySector}
-					surveyStudies={surveyStudies}
+					surveyStudies={
+						surveyStudies.length === 0 && isLocalDemoCatalogEnabled()
+							? loadLocalBundlePublishedSurveys()
+							: surveyStudies
+					}
 					investmentIncentives={investmentIncentives}
 					investmentOpportunities={investmentOpportunities}
 					marketActors={verifiedMarketActors}
