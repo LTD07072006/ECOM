@@ -1,7 +1,13 @@
 "use client";
 
 import "maplibre-gl/dist/maplibre-gl.css";
-import type { FeatureCollection, LineString, Point, Polygon } from "geojson";
+import type {
+	FeatureCollection,
+	LineString,
+	MultiPolygon,
+	Point,
+	Polygon,
+} from "geojson";
 import type {
 	ExpressionSpecification,
 	GeoJSONSource,
@@ -24,6 +30,8 @@ import {
 	missingColor,
 	type StatisticalLayer,
 } from "./layers";
+import type { CustomerNeedsFeatureProperties } from "./customer-needs-overlay";
+import type { WardChoroplethFeatureProperties } from "./ward-choropleth";
 import type { RetailPoint } from "./map-research";
 import {
 	curatedProvinceMicroLocations,
@@ -64,6 +72,14 @@ const buildingBlocksLineLayer = "province-building-blocks-line";
 const roadNetworkSource = "province-road-network";
 const roadCasingLayer = "province-roads-casing";
 const roadLineLayer = "province-roads-line";
+const wardChoroplethPolySource = "ward-choropleth-polygons";
+const wardChoroplethPolyFillLayer = "ward-choropleth-poly-fill";
+const wardChoroplethPolyLineLayer = "ward-choropleth-poly-line";
+const wardChoroplethPointSource = "ward-choropleth-points";
+const wardChoroplethPointLayer = "ward-choropleth-point-circles";
+const customerNeedsSource = "customer-needs-overlay";
+const customerNeedsCirclesLayer = "customer-needs-circles";
+const customerNeedsLabelsLayer = "customer-needs-labels";
 const hatchPatternId = "missing-hatch";
 type BasemapProvider = "wemap" | "openfreemap" | "openstreetmap";
 const maplibrePromise =
@@ -139,6 +155,9 @@ export function ProvinceMap({
 	onSiteSelect,
 	district = null,
 	onResetProvince,
+	customerNeeds = null,
+	wardChoropleth = null,
+	onSelectDistrictById,
 }: {
 	selectedId: string | null;
 	hoveredId?: string | null;
@@ -165,12 +184,26 @@ export function ProvinceMap({
 	onSiteSelect?: (selection: FocusedMicroLocation | null) => void;
 	district?: ProvinceDistrictProfile | null;
 	onResetProvince?: () => void;
+	customerNeeds?: FeatureCollection<
+		Point,
+		CustomerNeedsFeatureProperties
+	> | null;
+	wardChoropleth?: {
+		polygons: FeatureCollection<
+			Polygon | MultiPolygon,
+			WardChoroplethFeatureProperties
+		>;
+		points: FeatureCollection<Point, WardChoroplethFeatureProperties>;
+	} | null;
+	onSelectDistrictById?: (id: string) => void;
 }) {
 	const { t, formatNumber } = useI18n();
 	const siteSelect = useRef(onSiteSelect);
 	const retailSelect = useRef(onRetailSelect);
+	const selectDistrictRef = useRef(onSelectDistrictById);
 	retailSelect.current = onRetailSelect;
 	siteSelect.current = onSiteSelect;
+	selectDistrictRef.current = onSelectDistrictById;
 	const tRef = useRef(t);
 	tRef.current = t;
 	const container = useRef<HTMLDivElement>(null);
@@ -772,6 +805,173 @@ export function ProvinceMap({
 						if (typeof id === "string") retailSelect.current?.(id);
 					});
 
+					view.addSource(wardChoroplethPolySource, {
+						type: "geojson",
+						data: { type: "FeatureCollection", features: [] },
+					});
+					view.addLayer(
+						{
+							id: wardChoroplethPolyFillLayer,
+							type: "fill",
+							source: wardChoroplethPolySource,
+							layout: { visibility: "none" },
+							paint: {
+								"fill-color": ["get", "color"],
+								"fill-opacity": 0.72,
+							},
+						},
+						microLocationLayer,
+					);
+					view.addLayer(
+						{
+							id: wardChoroplethPolyLineLayer,
+							type: "line",
+							source: wardChoroplethPolySource,
+							layout: { visibility: "none" },
+							paint: {
+								"line-color": "#142d43",
+								"line-width": 1.1,
+								"line-opacity": 0.7,
+							},
+						},
+						microLocationLayer,
+					);
+					view.addSource(wardChoroplethPointSource, {
+						type: "geojson",
+						data: { type: "FeatureCollection", features: [] },
+					});
+					view.addLayer({
+						id: wardChoroplethPointLayer,
+						type: "circle",
+						source: wardChoroplethPointSource,
+						layout: { visibility: "none" },
+						paint: {
+							"circle-radius": [
+								"interpolate",
+								["linear"],
+								["get", "score"],
+								0,
+								8,
+								100,
+								19,
+							],
+							"circle-color": ["get", "color"],
+							"circle-opacity": 0.86,
+							"circle-stroke-color": "#142d43",
+							"circle-stroke-width": 1.6,
+						},
+					});
+
+					const openWardPopup = (
+						props: WardChoroplethFeatureProperties,
+						lng: number,
+						lat: number,
+					) => {
+						const content = document.createElement("div");
+						content.className = "airport-popup micro-location-popup";
+						const title = document.createElement("strong");
+						title.textContent = props.nameVi || props.nameEn;
+						const metricLine = document.createElement("p");
+						metricLine.textContent = `${props.metric}: ${props.displayValue}`;
+						content.append(title, metricLine);
+						if (props.population !== null) {
+							const popLine = document.createElement("p");
+							popLine.textContent = `Population: ${Number(props.population).toLocaleString()}`;
+							content.append(popLine);
+						}
+						popupRef.current?.remove();
+						popupRef.current = new Popup({ maxWidth: "240px" })
+							.setLngLat([lng, lat])
+							.setDOMContent(content)
+							.addTo(view);
+					};
+
+					for (const wardLayer of [
+						wardChoroplethPolyFillLayer,
+						wardChoroplethPointLayer,
+					]) {
+						view.on("click", wardLayer, (event) => {
+							const feature = event.features?.[0];
+							if (!feature) return;
+							const props =
+								feature.properties as unknown as WardChoroplethFeatureProperties;
+							if (typeof props.id === "string") {
+								selectDistrictRef.current?.(props.id);
+							}
+							openWardPopup(props, event.lngLat.lng, event.lngLat.lat);
+						});
+					}
+
+					view.addSource(customerNeedsSource, {
+						type: "geojson",
+						data: { type: "FeatureCollection", features: [] },
+					});
+					view.addLayer({
+						id: customerNeedsCirclesLayer,
+						type: "circle",
+						source: customerNeedsSource,
+						layout: { visibility: "none" },
+						paint: {
+							"circle-radius": [
+								"interpolate",
+								["linear"],
+								["get", "totalSampleSize"],
+								20,
+								11,
+								300,
+								24,
+							],
+							"circle-color": ["get", "color"],
+							"circle-opacity": 0.85,
+							"circle-stroke-color": "#ffffff",
+							"circle-stroke-width": 2.2,
+						},
+					});
+					view.addLayer({
+						id: customerNeedsLabelsLayer,
+						type: "symbol",
+						source: customerNeedsSource,
+						layout: {
+							visibility: "none",
+							"text-field": ["concat", ["get", "avgUnmetNeedsRate"], "%"],
+							"text-size": 11,
+							"text-font": ["Open Sans Bold", "Arial Unicode MS Bold"],
+						},
+						paint: {
+							"text-color": "#ffffff",
+						},
+					});
+					view.on("click", customerNeedsCirclesLayer, (event) => {
+						const feature = event.features?.[0];
+						if (!feature || feature.geometry.type !== "Point") return;
+						const props =
+							feature.properties as unknown as CustomerNeedsFeatureProperties;
+						const [lng, lat] = feature.geometry.coordinates;
+						const content = document.createElement("div");
+						content.className = "airport-popup customer-needs-popup";
+						const title = document.createElement("strong");
+						title.textContent = `${props.provinceName} (${props.avgUnmetNeedsRate}% unmet needs)`;
+						const statsLine = document.createElement("p");
+						statsLine.textContent = `n=${props.totalSampleSize} · ${props.wardCount} cụm/phường · ${props.topChannel ?? "—"}`;
+						const wtpLine = document.createElement("p");
+						wtpLine.textContent = `WTP: ${props.topWtpBand ?? "—"}`;
+						const link = document.createElement("a");
+						link.href = "/customer-research";
+						link.textContent = "Mở Nghiên cứu khách hàng →";
+						content.append(title, statsLine, wtpLine);
+						if (props.topPainPoint) {
+							const pain = document.createElement("p");
+							pain.textContent = props.topPainPoint;
+							content.append(pain);
+						}
+						content.append(link);
+						popupRef.current?.remove();
+						popupRef.current = new Popup({ maxWidth: "260px" })
+							.setLngLat([lng, lat])
+							.setDOMContent(content)
+							.addTo(view);
+					});
+
 					view.on("click", microLocationLayer, (event) => {
 						if (isRetailHit(view, event.point)) return;
 						const feature = event.features?.[0];
@@ -897,6 +1097,9 @@ export function ProvinceMap({
 							roadLineLayer,
 							airportLayer,
 							retailLayer,
+							customerNeedsCirclesLayer,
+							wardChoroplethPointLayer,
+							wardChoroplethPolyFillLayer,
 						]) {
 							if (
 								view.getLayer(candidateLayer) &&
@@ -923,6 +1126,9 @@ export function ProvinceMap({
 						buildingBlocksFillLayer,
 						zoneBoundaryFillLayer,
 						roadLineLayer,
+						customerNeedsCirclesLayer,
+						wardChoroplethPointLayer,
+						wardChoroplethPolyFillLayer,
 					]) {
 						view.on("mouseenter", interactiveLayer, () => {
 							view.getCanvas().style.cursor = "pointer";
@@ -1314,6 +1520,66 @@ export function ProvinceMap({
 			}
 		}
 	}, [roadNetwork, status]);
+
+	useEffect(() => {
+		const map = mapRef.current;
+		if (status !== "ready" || !map?.getSource(customerNeedsSource)) return;
+		const hasNeeds = Boolean(
+			customerNeeds && customerNeeds.features.length > 0,
+		);
+		map
+			.getSource<GeoJSONSource>(customerNeedsSource)
+			?.setData(
+				hasNeeds && customerNeeds
+					? customerNeeds
+					: { type: "FeatureCollection", features: [] },
+			);
+		for (const lid of [customerNeedsCirclesLayer, customerNeedsLabelsLayer]) {
+			if (map.getLayer(lid)) {
+				map.setLayoutProperty(lid, "visibility", hasNeeds ? "visible" : "none");
+			}
+		}
+	}, [customerNeeds, status]);
+
+	useEffect(() => {
+		const map = mapRef.current;
+		if (status !== "ready" || !map?.getSource(wardChoroplethPolySource)) return;
+		const hasPolys = Boolean(
+			wardChoropleth && wardChoropleth.polygons.features.length > 0,
+		);
+		const hasPoints = Boolean(
+			wardChoropleth && wardChoropleth.points.features.length > 0,
+		);
+		map
+			.getSource<GeoJSONSource>(wardChoroplethPolySource)
+			?.setData(
+				hasPolys && wardChoropleth
+					? wardChoropleth.polygons
+					: { type: "FeatureCollection", features: [] },
+			);
+		map
+			.getSource<GeoJSONSource>(wardChoroplethPointSource)
+			?.setData(
+				hasPoints && wardChoropleth
+					? wardChoropleth.points
+					: { type: "FeatureCollection", features: [] },
+			);
+		for (const lid of [
+			wardChoroplethPolyFillLayer,
+			wardChoroplethPolyLineLayer,
+		]) {
+			if (map.getLayer(lid)) {
+				map.setLayoutProperty(lid, "visibility", hasPolys ? "visible" : "none");
+			}
+		}
+		if (map.getLayer(wardChoroplethPointLayer)) {
+			map.setLayoutProperty(
+				wardChoroplethPointLayer,
+				"visibility",
+				hasPoints ? "visible" : "none",
+			);
+		}
+	}, [wardChoropleth, status]);
 
 	useEffect(() => {
 		const map = mapRef.current;

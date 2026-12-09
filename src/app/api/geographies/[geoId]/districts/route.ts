@@ -1,6 +1,7 @@
 import {
 	loadDatabaseCatalog,
 	loadPublishedCommuneBoundary,
+	loadPublishedProvinceCommuneBoundaries,
 } from "../../../../../features/geography/database-repository";
 import { getProvinceDistricts } from "../../../../../features/map/province-districts";
 import {
@@ -26,6 +27,7 @@ async function loadLocalDistricts(geoId: string, unit: string | null) {
 		data: unit
 			? districts.find((district) => district.id === unit.toLowerCase())
 			: districts,
+		...(unit ? {} : { boundaries: {} }),
 	});
 }
 
@@ -35,8 +37,9 @@ export function GET(
 ) {
 	return observeApi("profile", request, async () => {
 		const { geoId } = await context.params;
-		const params = boundedQuery(request, "unit");
+		const params = boundedQuery(request, "unit", "boundaries");
 		const unit = params?.get("unit");
+		const includeBoundaries = params?.get("boundaries") === "1";
 		if (
 			!params ||
 			(unit !== null && (unit === undefined || !uuidPattern.test(unit)))
@@ -61,8 +64,12 @@ export function GET(
 				"commune",
 				id,
 			);
+			const boundaries = includeBoundaries
+				? await loadPublishedProvinceCommuneBoundaries(id)
+				: undefined;
 			return json({
 				data: getProvinceDistricts(province, children.geographies),
+				...(boundaries ? { boundaries } : {}),
 			});
 		} catch {
 			if (isLocalDemoCatalogEnabled())
