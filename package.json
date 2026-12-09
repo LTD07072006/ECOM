@@ -26,6 +26,7 @@
     "db:seed:parcels": "bun run src/db/seed-parcels.ts",
     "db:register:park": "bun run src/db/register-park.ts",
     "db:seed:flood": "bun run src/db/seed-flood.ts",
+    "db:seed:surveys": "bun run scripts/seed-customer-surveys.ts",
     "monitors:run": "bun run scripts/run-monitors.ts",
     "fx:import": "bun run src/db/import-fx.ts",
     "pxweb:stage": "bun run src/db/stage-pxweb.ts",

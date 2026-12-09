@@ -3,6 +3,7 @@ import type { MultiPolygon, Polygon } from "geojson";
 import { databasePool } from "../../db/pool";
 import { safeSourceUrl } from "../../lib/source-url";
 import { searchTerms } from "./domain";
+import { buildDerivedProvinceObservations } from "./derived-market-indicators";
 import type {
 	Catalog,
 	DatasetMetadata,
@@ -263,53 +264,79 @@ export async function loadDatabaseCatalog(
 			}
 
 			const dataset = toDataset(release);
+			const mappedGeographies = geographies.map((row) => ({
+				id: row.geo_id,
+				code: row.admin_code,
+				name: row.name,
+				displayName: row.display_name,
+				normalizedName: row.normalized_name,
+				level: row.level,
+				parentId: row.parent_geo_id,
+				parentName: row.parent_name,
+				geographyVersion: release.geography_code,
+				latitude: toNumber(row.latitude),
+				longitude: toNumber(row.longitude),
+				geometryStatus: row.geometry_status,
+			}));
+			const mappedObservations: Observation[] = observations.map((row) => {
+				const dataset = toDataset(row);
+				const history = historyByKey.get(
+					`${row.geo_id}|${row.indicator}|${row.source_id}|${row.unit}|${row.scope}`,
+				);
+				return {
+					id: row.observation_id,
+					geoId: row.geo_id,
+					indicator: row.indicator,
+					label: row.label,
+					definition: row.definition,
+					value: toNumber(row.value_numeric),
+					unit: row.unit,
+					period: row.period_label,
+					periodStart: row.period_start,
+					periodEnd: row.period_end,
+					scope: row.scope,
+					quality: row.quality_status,
+					missingReason: row.missing_reason,
+					scoreEligible: row.score_eligible,
+					method: row.method_note ?? "No method note supplied.",
+					limitations: row.limitations ?? "No limitations supplied.",
+					datasetVersion: row.version_label,
+					dataset,
+					source: dataset.source,
+					...(history ? { history } : {}),
+				};
+			});
+
+			let finalObservations = mappedObservations;
+			if (
+				includeObservations &&
+				geographies.some((row) => row.level === "province")
+			) {
+				const provinceMeta = await loadProvinceAreasKm2(
+					sql,
+					release.geography_version_id,
+					geoIds,
+				);
+				const provinceAreaKm2 = new Map(
+					[...provinceMeta.entries()].map(([id, meta]) => [id, meta.areaKm2]),
+				);
+				finalObservations = [
+					...mappedObservations,
+					...buildDerivedProvinceObservations({
+						geographies: mappedGeographies,
+						existingObservations: mappedObservations,
+						provinceAreaKm2,
+					}),
+				];
+			}
+
 			return {
 				mode: "database",
 				publicationStatus: "published",
 				source: dataset.source,
 				dataset,
-				geographies: geographies.map((row) => ({
-					id: row.geo_id,
-					code: row.admin_code,
-					name: row.name,
-					displayName: row.display_name,
-					normalizedName: row.normalized_name,
-					level: row.level,
-					parentId: row.parent_geo_id,
-					parentName: row.parent_name,
-					geographyVersion: release.geography_code,
-					latitude: toNumber(row.latitude),
-					longitude: toNumber(row.longitude),
-					geometryStatus: row.geometry_status,
-				})),
-				observations: observations.map((row) => {
-					const dataset = toDataset(row);
-					const history = historyByKey.get(
-						`${row.geo_id}|${row.indicator}|${row.source_id}|${row.unit}|${row.scope}`,
-					);
-					return {
-						id: row.observation_id,
-						geoId: row.geo_id,
-						indicator: row.indicator,
-						label: row.label,
-						definition: row.definition,
-						value: toNumber(row.value_numeric),
-						unit: row.unit,
-						period: row.period_label,
-						periodStart: row.period_start,
-						periodEnd: row.period_end,
-						scope: row.scope,
-						quality: row.quality_status,
-						missingReason: row.missing_reason,
-						scoreEligible: row.score_eligible,
-						method: row.method_note ?? "No method note supplied.",
-						limitations: row.limitations ?? "No limitations supplied.",
-						datasetVersion: row.version_label,
-						dataset,
-						source: dataset.source,
-						...(history ? { history } : {}),
-					};
-				}),
+				geographies: mappedGeographies,
+				observations: finalObservations,
 			};
 		},
 	);
@@ -358,6 +385,44 @@ function latestProvinceBoundaryDataset(
 		order by dataset.published_at desc, dataset.dataset_version_id
 		limit 1
 	`;
+}
+
+export async function loadProvinceAreasKm2(
+	sql: postgres.TransactionSql,
+	geographyVersionId: string,
+	geoIds?: string[],
+): Promise<Map<string, { code: string; areaKm2: number | null }>> {
+	const rows = await sql<
+		{ geo_id: string; admin_code: string; area_km2: number | null }[]
+	>`
+		with latest_dataset as (${latestProvinceBoundaryDataset(sql, geographyVersionId)})
+		select
+			geo.geo_id,
+			geo.admin_code,
+			round((ST_Area(boundary.geom::geography) / 1000000.0)::numeric, 2)::double precision as area_km2
+		from market_entry.geo_units as geo
+		cross join latest_dataset
+		left join market_entry.geo_boundaries as boundary
+			on boundary.geo_id = geo.geo_id
+			and boundary.dataset_version_id = latest_dataset.dataset_version_id
+		where geo.geography_version_id = ${geographyVersionId}
+			and geo.level = 'province'
+			and geo.valid_from <= current_date
+			and (geo.valid_to is null or geo.valid_to >= current_date)
+			and (${geoIds ?? null}::uuid[] is null or geo.geo_id = any(${geoIds ?? null}::uuid[]))
+	`;
+	return new Map(
+		rows.map((row) => [
+			row.geo_id,
+			{
+				code: row.admin_code,
+				areaKm2:
+					row.area_km2 !== null && Number.isFinite(row.area_km2)
+						? row.area_km2
+						: null,
+			},
+		]),
+	);
 }
 
 /** Resolve each point against the same release as the map. Shared edges and overlaps need review. */

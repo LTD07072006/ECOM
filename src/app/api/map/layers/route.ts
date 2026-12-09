@@ -2,6 +2,10 @@ import {
 	loadMapLayers,
 	loadMapLayersTag,
 } from "../../../../features/map/layer-repository";
+import {
+	isLocalDemoCatalogEnabled,
+	loadLocalBundleMapLayers,
+} from "../../../../features/geography/local-bundle";
 import { error, json } from "../../../../lib/http";
 import {
 	boundedQuery,
@@ -46,6 +50,13 @@ async function layers(request: Request) {
 
 		const data = await loadMapLayers();
 		if (!etag || (data.indicators.length === 0 && !data.infrastructure)) {
+			if (
+				isLocalDemoCatalogEnabled() &&
+				data.indicators.length === 0 &&
+				!data.infrastructure
+			) {
+				return json({ data: loadLocalBundleMapLayers() });
+			}
 			return json({ data });
 		}
 
@@ -59,6 +70,9 @@ async function layers(request: Request) {
 			},
 		);
 	} catch {
+		if (isLocalDemoCatalogEnabled()) {
+			return json({ data: loadLocalBundleMapLayers() });
+		}
 		reportUnavailable("layers");
 		return error("Map layers are temporarily unavailable.", 503);
 	}

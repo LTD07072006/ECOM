@@ -9,7 +9,9 @@ import {
 	publicReleaseConditions,
 	toDataset,
 	type DatasetRow,
+	loadProvinceAreasKm2,
 } from "../geography/database-repository";
+import { buildDerivedMarketLayers } from "../geography/derived-market-indicators";
 import {
 	indicatorGroups,
 	type MapLayers,
@@ -193,12 +195,25 @@ export async function loadMapLayers(): Promise<MapLayers> {
 						),
 				)
 				.map((entry) => entry.layer);
+			const provinceMeta = await loadProvinceAreasKm2(
+				sql,
+				geography.geography_version_id,
+			);
+			const derivedLayers = buildDerivedMarketLayers({
+				baseLayers: indicators,
+				provinceMeta,
+			});
+			const allIndicators = [...indicators, ...derivedLayers].sort(
+				(left, right) =>
+					codes.indexOf(left.indicator) - codes.indexOf(right.indicator),
+			);
+
 			const kindCounts: Record<string, number> = {};
 			for (const poi of pois) {
 				kindCounts[poi.kind] = (kindCounts[poi.kind] ?? 0) + 1;
 			}
 			return {
-				indicators,
+				indicators: allIndicators,
 				infrastructure: pois[0]
 					? {
 							dataset: toDataset(pois[0]),
@@ -268,7 +283,7 @@ export async function loadMapLayersTag(): Promise<string | null> {
 				.update(geography.geography_version_id)
 				.update(":")
 				.update(datasetRows.map((row) => row.dataset_version_id).join(","))
-				.update(":g6")
+				.update(":g7")
 				.digest("hex")
 				.slice(0, 16);
 			return `W/"layers-${digest}"`;
