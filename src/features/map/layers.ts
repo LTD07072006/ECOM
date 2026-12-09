@@ -9,6 +9,10 @@ export const indicatorGroups: Record<string, string> = {
 	GRDP_GROWTH: "economy",
 	RETAIL_TOTAL: "economy",
 	RETAIL_PER_CAPITA: "economy",
+	ECOM_PENETRATION: "ecommerce",
+	FULFILLMENT_COVERAGE: "ecommerce",
+	DELIVERY_SLA_HOURS: "ecommerce",
+	MARKET_WHITESPACE: "ecommerce",
 	FDI_LICENSED: "investment",
 	ENTERPRISES_NEW: "investment",
 	LABOR_FORCE: "workforce",
@@ -18,12 +22,14 @@ export const indicatorGroups: Record<string, string> = {
 export type IndicatorFamily =
 	| "population"
 	| "economy"
+	| "ecommerce"
 	| "investment"
 	| "workforce";
 
 export const familyOrder: readonly IndicatorFamily[] = [
 	"population",
 	"economy",
+	"ecommerce",
 	"investment",
 	"workforce",
 ];
@@ -35,6 +41,7 @@ export const familyRamps: Record<
 > = {
 	population: ["#F4D8CD", "#E8AE97", "#D57B5E", "#B5432F", "#7E2A1C"],
 	economy: ["#F7EBC8", "#EDD38C", "#E0AE3A", "#B8861D", "#7D590E"],
+	ecommerce: ["#E6E4F7", "#C1BCEB", "#8D84DA", "#5A4FC2", "#352A8A"],
 	investment: ["#DCE3F0", "#A9BBE0", "#6884B8", "#26406B", "#162642"],
 	workforce: ["#D9EBE4", "#9FC9BA", "#66A28D", "#3E7C67", "#234B3D"],
 };
@@ -42,6 +49,7 @@ export const familyRamps: Record<
 export const familyLeadColors: Record<IndicatorFamily, string> = {
 	population: "#B5432F",
 	economy: "#E0AE3A",
+	ecommerce: "#5A4FC2",
 	investment: "#26406B",
 	workforce: "#3E7C67",
 };
@@ -188,6 +196,7 @@ export function layerFamily(indicator: string): IndicatorFamily {
 	if (
 		group === "population" ||
 		group === "economy" ||
+		group === "ecommerce" ||
 		group === "investment" ||
 		group === "workforce"
 	) {

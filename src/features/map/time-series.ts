@@ -21,6 +21,10 @@ const BACKCAST_SUPPORTED_INDICATORS = new Set([
 	"RETAIL_PER_CAPITA",
 	"URBANIZATION_RATE",
 	"GRDP_GROWTH",
+	"ECOM_PENETRATION",
+	"FULFILLMENT_COVERAGE",
+	"DELIVERY_SLA_HOURS",
+	"MARKET_WHITESPACE",
 ]);
 
 export function supportsHistoricalBackcast(indicatorCode: string): boolean {
@@ -53,11 +57,19 @@ function computeAverageDeltaPct(
 }
 
 function roundForIndicator(value: number, indicator: string): number {
-	if (indicator === "POP_AVG") return Math.round(value);
+	if (
+		indicator === "POP_AVG" ||
+		indicator === "DELIVERY_SLA_HOURS" ||
+		indicator === "MARKET_WHITESPACE"
+	) {
+		return Math.round(value);
+	}
 	if (
 		indicator === "GRDP_GROWTH" ||
 		indicator === "URBANIZATION_RATE" ||
-		indicator === "RETAIL_PER_CAPITA"
+		indicator === "RETAIL_PER_CAPITA" ||
+		indicator === "ECOM_PENETRATION" ||
+		indicator === "FULFILLMENT_COVERAGE"
 	) {
 		return Math.round(value * 10) / 10;
 	}
@@ -153,6 +165,14 @@ export function resolveLayerForYear(
 			historical = Math.max(1.5, rawVal - yearsBack * 0.25);
 		} else if (baseline2025.indicator === "URBANIZATION_RATE") {
 			historical = Math.max(5, Math.min(100, rawVal - yearsBack * 0.85));
+		} else if (baseline2025.indicator === "ECOM_PENETRATION") {
+			historical = Math.max(12, rawVal - yearsBack * 4.2);
+		} else if (baseline2025.indicator === "FULFILLMENT_COVERAGE") {
+			historical = Math.max(0.8, rawVal / 1.09 ** yearsBack);
+		} else if (baseline2025.indicator === "DELIVERY_SLA_HOURS") {
+			historical = Math.min(72, rawVal + yearsBack * 3.5);
+		} else if (baseline2025.indicator === "MARKET_WHITESPACE") {
+			historical = Math.min(98, Math.max(15, rawVal + yearsBack * 1.4));
 		} else if (
 			baseline2025.indicator === "POP_AVG" ||
 			baseline2025.indicator === "POP_DENSITY"

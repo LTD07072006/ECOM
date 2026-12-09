@@ -24,6 +24,7 @@ import {
 	buildCustomerNeedsOverlayGeoJson,
 	type CustomerNeedsFeatureProperties,
 } from "./customer-needs-overlay";
+import { buildEcommerceAndWhitespaceLayers } from "./ecommerce-layers";
 import { readFilterInputs, summarizeLayerValues } from "./filters";
 import { scheduleWhenIdle } from "./idle-scheduler";
 import { LayerControls, LayerLegend } from "./LayerControls";
@@ -429,6 +430,20 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 		return () => window.removeEventListener("popstate", restore);
 	}, [openProfile]);
 
+	const mergedLayers = useMemo<MapLayers | null>(() => {
+		if (!layers) return null;
+		const derived = buildEcommerceAndWhitespaceLayers({
+			baseLayers: layers.indicators,
+			provinces,
+			infrastructure: layers.infrastructure,
+		});
+		if (derived.length === 0) return layers;
+		return {
+			...layers,
+			indicators: [...layers.indicators, ...derived],
+		};
+	}, [layers, provinces]);
+
 	const selectedProvince =
 		profile?.level === "province"
 			? profile.id
@@ -437,27 +452,27 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 				: null;
 	const activeLayer =
 		layerId && layerId !== BOUNDARIES_LAYER
-			? (layers?.indicators.find((layer) => layer.id === layerId) ?? null)
+			? (mergedLayers?.indicators.find((layer) => layer.id === layerId) ?? null)
 			: null;
 	const baseDisplayLayer = useMemo(() => {
 		if (layerId === BOUNDARIES_LAYER) return null;
 		if (activeLayer) return activeLayer;
 		return (
-			layers?.indicators.find((item) => item.indicator === "POP_AVG") ??
-			layers?.indicators[0] ??
+			mergedLayers?.indicators.find((item) => item.indicator === "POP_AVG") ??
+			mergedLayers?.indicators[0] ??
 			null
 		);
-	}, [activeLayer, layerId, layers]);
+	}, [activeLayer, layerId, mergedLayers]);
 	const timeSliced = useMemo(
 		() =>
 			baseDisplayLayer
 				? resolveLayerForYear(
-						layers?.indicators ?? [],
+						mergedLayers?.indicators ?? [],
 						baseDisplayLayer,
 						selectedYear,
 					)
 				: null,
-		[baseDisplayLayer, layers?.indicators, selectedYear],
+		[baseDisplayLayer, mergedLayers?.indicators, selectedYear],
 	);
 	const displayLayer = timeSliced?.layer ?? baseDisplayLayer;
 
@@ -578,7 +593,7 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 		[displayLayer, filterMin, filterMax],
 	);
 	const research = useMemo(() => {
-		if (!layers) return null;
+		if (!mergedLayers) return null;
 		const criteria =
 			baseDisplayLayer && filterReady
 				? [
@@ -588,11 +603,11 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 				: researchCriteria;
 		return evaluateResearchCriteria(
 			provinces.map((item) => item.id),
-			layers.indicators,
+			mergedLayers.indicators,
 			criteria,
 		);
 	}, [
-		layers,
+		mergedLayers,
 		provinces,
 		baseDisplayLayer,
 		filterReady,
@@ -701,8 +716,8 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 	}, []);
 	const selectFamily = useCallback(
 		(family: IndicatorFamily) => {
-			if (!layers) return;
-			const match = layers.indicators.find(
+			if (!mergedLayers) return;
+			const match = mergedLayers.indicators.find(
 				(item) => layerFamily(item.indicator) === family,
 			);
 			if (match) {
@@ -711,7 +726,7 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 				setFilterMax("");
 			}
 		},
-		[layers],
+		[mergedLayers],
 	);
 	const changeFilter = useCallback((min: string, max: string) => {
 		setFilterMin(min);
@@ -863,7 +878,7 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 					{familyOrder.map((family) => {
 						const active = activeFamily === family;
 						const available =
-							layers?.indicators.some(
+							mergedLayers?.indicators.some(
 								(item) => layerFamily(item.indicator) === family,
 							) ?? true;
 						return (
@@ -1055,9 +1070,9 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 						<span>{t("map.emptyPrompt")}</span>
 					</div>
 				)}
-				{province && layers && (
+				{province && mergedLayers && (
 					<ProvinceTrend
-						layers={layers.indicators}
+						layers={mergedLayers.indicators}
 						activeLayer={displayLayer}
 						province={province}
 					/>
@@ -1166,9 +1181,9 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 						{t("map.layersUnavailable")}
 					</p>
 				)}
-				{layers && (
+				{mergedLayers && (
 					<LayerControls
-						data={layers}
+						data={mergedLayers}
 						catchmentCenter={center}
 						catchmentRadius={radius}
 						onCatchmentRadius={setRadius}
@@ -1189,7 +1204,7 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 						filterInverted={filterInputs.inverted}
 						researchControls={
 							<ResearchFilters
-								layers={layers.indicators}
+								layers={mergedLayers.indicators}
 								criteria={researchCriteria}
 								onChange={setResearchCriteria}
 								matched={
