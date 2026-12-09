@@ -12,61 +12,31 @@ type NavItem = { href: string; label: string; current: boolean };
 
 function navItems(
 	pathname: string,
-	isInternal: boolean,
-	isPortal: boolean,
 	t: ReturnType<typeof useI18n>["t"],
 ): NavItem[] {
-	if (isInternal) {
-		return [
-			{
-				href: "/internal/inquiries",
-				label: t("meta.adminInquiriesTitle"),
-				current: pathname.startsWith("/internal/inquiries"),
-			},
-			{
-				href: "/internal/releases",
-				label: t("meta.releaseTitle"),
-				current: pathname.startsWith("/internal/releases"),
-			},
-			{
-				href: "/projects",
-				label: t("nav.projects"),
-				current: pathname.startsWith("/projects"),
-			},
-			{ href: "/", label: t("nav.map"), current: pathname === "/" },
-		];
-	}
-	const items: NavItem[] = [
+	return [
 		{ href: "/", label: t("nav.map"), current: pathname === "/" },
+		{
+			href: "/customer-research",
+			label: t("nav.customerResearch"),
+			current: pathname.startsWith("/customer-research"),
+		},
 		{
 			href: "/decision",
 			label: t("home.decisionLink"),
 			current: pathname.startsWith("/decision"),
 		},
 		{
+			href: "/site-visit",
+			label: t("nav.siteVisit"),
+			current: pathname.startsWith("/site-visit"),
+		},
+		{
 			href: "/investor-guide",
 			label: t("nav.investorGuide"),
 			current: pathname.startsWith("/investor-guide"),
 		},
-		{
-			href: "/parcels",
-			label: t("nav.parcels"),
-			current: pathname.startsWith("/parcels"),
-		},
 	];
-	if (isPortal) {
-		items.push({
-			href: "/projects",
-			label: t("nav.projects"),
-			current: pathname.startsWith("/projects"),
-		});
-	}
-	items.push({
-		href: "/inquiries/status",
-		label: t("status.pageLink"),
-		current: pathname.startsWith("/inquiries/status"),
-	});
-	return items;
 }
 
 function NavLinks({
@@ -100,14 +70,7 @@ export function SiteHeader() {
 	const { t } = useI18n();
 	const pathname = usePathname() ?? "/";
 	const disclosureRef = useRef<HTMLDetailsElement>(null);
-
-	if (pathname === "/embed" || pathname.startsWith("/embed/")) {
-		return null;
-	}
-	const isInternal =
-		pathname === "/internal" || pathname.startsWith("/internal/");
-	const isPortal = /^\/(projects|partner|field|portal)(\/|$)/.test(pathname);
-	const items = navItems(pathname, isInternal, isPortal, t);
+	const items = navItems(pathname, t);
 
 	function focusMain() {
 		const main = document.querySelector("main");
@@ -135,11 +98,7 @@ export function SiteHeader() {
 			>
 				{t("common.skipToMain")}
 			</a>
-			<header
-				className={`site-header ${
-					isInternal ? "site-header--internal" : "site-header--public"
-				}`}
-			>
+			<header className="site-header site-header--public">
 				<div className="site-header-inner">
 					<div className="site-header-top">
 						{pathname === "/" ? (
@@ -190,14 +149,12 @@ export function SiteHeader() {
 						</details>
 						<div className="site-header-actions">
 							<LocaleSwitcher />
-							{!isInternal && (
-								<InquiryDialog
-									geographyIds={[]}
-									trigger={t("nav.requestSupport")}
-									triggerClassName="btn btn-cta"
-								/>
-							)}
-							{!isInternal && <InvestorChatWidget />}
+							<InquiryDialog
+								geographyIds={[]}
+								trigger={t("nav.requestSupport")}
+								triggerClassName="btn btn-cta"
+							/>
+							<InvestorChatWidget />
 						</div>
 					</div>
 					<nav
