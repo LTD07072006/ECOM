@@ -9,8 +9,22 @@ import {
 	type DatabaseSearchOptions,
 	type SearchGeographiesResult,
 } from "./database-repository";
+import {
+	isLocalDemoCatalogEnabled,
+	loadLocalBundleCatalog,
+	loadLocalBundleComparableCatalog,
+	loadLocalBundleSummary,
+	searchLocalBundleGeographies,
+} from "./local-bundle";
 import type { Catalog, Geography } from "./types";
 import { reportUnavailable } from "../../lib/api-operations";
+
+export function canUseDecisionCatalog(catalog: Catalog): boolean {
+	return (
+		(catalog.mode === "database" || catalog.mode === "demo") &&
+		catalog.publicationStatus === "published"
+	);
+}
 
 export async function loadPublicCatalog(
 	geoIds?: string[],
@@ -23,9 +37,15 @@ export async function loadPublicCatalog(
 			includeObservations,
 			level,
 		);
-		if (catalog.publicationStatus !== "published") reportUnavailable("catalog");
+		if (catalog.publicationStatus !== "published") {
+			if (isLocalDemoCatalogEnabled())
+				return loadLocalBundleCatalog(geoIds, includeObservations, level);
+			reportUnavailable("catalog");
+		}
 		return catalog;
 	} catch {
+		if (isLocalDemoCatalogEnabled())
+			return loadLocalBundleCatalog(geoIds, includeObservations, level);
 		reportUnavailable("database");
 		reportUnavailable("catalog");
 		return {
@@ -44,9 +64,15 @@ export async function loadComparablePublicCatalog(
 ): Promise<ComparableCatalogResult> {
 	try {
 		const catalog = await loadComparableDatabaseCatalog(geoIds, period);
-		if (catalog.publicationStatus !== "published") reportUnavailable("catalog");
+		if (catalog.publicationStatus !== "published") {
+			if (isLocalDemoCatalogEnabled())
+				return loadLocalBundleComparableCatalog(geoIds, period);
+			reportUnavailable("catalog");
+		}
 		return catalog;
 	} catch {
+		if (isLocalDemoCatalogEnabled())
+			return loadLocalBundleComparableCatalog(geoIds, period);
 		reportUnavailable("database");
 		reportUnavailable("catalog");
 		return {
@@ -67,9 +93,25 @@ export async function checkPublicReadiness(): Promise<{
 }> {
 	try {
 		const status = await checkDatabaseReadiness();
-		if (status.publicationStatus !== "published") reportUnavailable("catalog");
+		if (status.publicationStatus !== "published") {
+			if (isLocalDemoCatalogEnabled()) {
+				const summary = loadLocalBundleSummary();
+				return {
+					mode: summary.mode,
+					publicationStatus: summary.publicationStatus,
+				};
+			}
+			reportUnavailable("catalog");
+		}
 		return status;
 	} catch {
+		if (isLocalDemoCatalogEnabled()) {
+			const summary = loadLocalBundleSummary();
+			return {
+				mode: summary.mode,
+				publicationStatus: summary.publicationStatus,
+			};
+		}
 		reportUnavailable("database");
 		reportUnavailable("catalog");
 		return {
@@ -82,9 +124,13 @@ export async function checkPublicReadiness(): Promise<{
 export async function loadPublicCatalogSummary(): Promise<CatalogSummary> {
 	try {
 		const summary = await loadDatabaseCatalogSummary();
-		if (summary.publicationStatus !== "published") reportUnavailable("catalog");
+		if (summary.publicationStatus !== "published") {
+			if (isLocalDemoCatalogEnabled()) return loadLocalBundleSummary();
+			reportUnavailable("catalog");
+		}
 		return summary;
 	} catch {
+		if (isLocalDemoCatalogEnabled()) return loadLocalBundleSummary();
 		reportUnavailable("database");
 		reportUnavailable("catalog");
 		return {
@@ -106,9 +152,15 @@ export async function searchPublicGeographies(
 ): Promise<SearchGeographiesResult> {
 	try {
 		const result = await searchDatabaseGeographies(options);
-		if (result.publicationStatus !== "published") reportUnavailable("catalog");
+		if (result.publicationStatus !== "published") {
+			if (isLocalDemoCatalogEnabled())
+				return searchLocalBundleGeographies(options);
+			reportUnavailable("catalog");
+		}
 		return result;
 	} catch {
+		if (isLocalDemoCatalogEnabled())
+			return searchLocalBundleGeographies(options);
 		reportUnavailable("database");
 		reportUnavailable("catalog");
 		return {

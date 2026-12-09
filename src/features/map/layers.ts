@@ -3,9 +3,12 @@ import type { DatasetMetadata } from "../geography/types";
 
 export const indicatorGroups: Record<string, string> = {
 	POP_AVG: "population",
+	POP_DENSITY: "population",
+	URBANIZATION_RATE: "population",
 	GRDP_PC: "economy",
 	GRDP_GROWTH: "economy",
 	RETAIL_TOTAL: "economy",
+	RETAIL_PER_CAPITA: "economy",
 	FDI_LICENSED: "investment",
 	ENTERPRISES_NEW: "investment",
 	LABOR_FORCE: "workforce",
