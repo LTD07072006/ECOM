@@ -11,14 +11,13 @@ import {
 	LOCALE_HEADER,
 } from "./lib/i18n/locale";
 
-function buildContentSecurityPolicy(
+export function buildContentSecurityPolicy(
 	nonce: string,
 	frameAncestors = "frame-ancestors 'none'",
 ) {
 	const scriptSources = [
 		"'self'",
 		`'nonce-${nonce}'`,
-		"'strict-dynamic'",
 		...(process.env.NODE_ENV === "development" ? ["'unsafe-eval'"] : []),
 	].join(" ");
 	return [

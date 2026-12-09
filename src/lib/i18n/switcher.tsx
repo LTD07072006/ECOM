@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import {
 	LOCALE_COOKIE,
 	UI_LOCALE_NAMES,
@@ -8,17 +7,19 @@ import {
 	type UiLocale,
 } from "./locale";
 import { useI18n } from "./provider";
+import { useSetUiLocale } from "./provider";
 
 export function LocaleSwitcher() {
 	const { uiLocale, t } = useI18n();
-	const router = useRouter();
+	const setUiLocale = useSetUiLocale();
 
 	function select(next: UiLocale) {
 		if (next === uiLocale) return;
 		const secure = window.location.protocol === "https:" ? "; Secure" : "";
 		// biome-ignore lint/suspicious/noDocumentCookie: non-sensitive UI locale cookie read by Next.js server rendering
 		document.cookie = `${LOCALE_COOKIE}=${next}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`;
-		router.refresh();
+		document.documentElement.lang = next;
+		setUiLocale(next);
 	}
 
 	return (

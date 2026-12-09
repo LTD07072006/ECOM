@@ -31,6 +31,8 @@ import {
 } from "../../src/features/decision/scenario-export";
 import type { PublishedSurveyStudy } from "../../src/features/decision/survey-evidence-repository";
 import { getProfile } from "../../src/features/geography/domain";
+import { canUseDecisionCatalog } from "../../src/features/geography/catalog";
+import { loadLocalBundleCatalog } from "../../src/features/geography/local-bundle";
 
 const profiles = demoCatalog.geographies.slice(1, 3).map((geo, index) => {
 	const profile = getProfile(demoCatalog, geo.id);
@@ -59,6 +61,21 @@ const evidence: Evidence = {
 	source: "Published research",
 	sourceUrl: "https://example.test/research",
 };
+
+test("allows the published local demo catalog to power decision screening", () => {
+	const catalog = loadLocalBundleCatalog(undefined, true, "province");
+
+	expect(catalog.mode).toBe("demo");
+	expect(catalog.publicationStatus).toBe("published");
+	expect(canUseDecisionCatalog(catalog)).toBe(true);
+	expect(
+		canUseDecisionCatalog({
+			...catalog,
+			mode: "unavailable",
+			publicationStatus: "unavailable",
+		}),
+	).toBe(false);
+});
 
 test("refuses scoring when evidence, eligibility, values or weights are missing", () => {
 	const none = calculateRetailScore(profiles, [60, 40], {

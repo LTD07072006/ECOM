@@ -10,9 +10,6 @@ export function VerticalPackPanel({ sector }: { sector: SectorId }) {
 	const pack = getVerticalPack(sector);
 	if (!pack) return null;
 
-	const query = pack.parcelPreset.suggestedQuery[locale];
-	const parcelHref = `/parcels?q=${encodeURIComponent(query)}`;
-
 	return (
 		<section
 			className="panel"
@@ -65,12 +62,9 @@ export function VerticalPackPanel({ sector }: { sector: SectorId }) {
 			</div>
 
 			<div className="action-row" style={{ marginTop: "0.75rem" }}>
-				<Link href={parcelHref} className="btn btn-primary btn-sm">
-					{t("vertical.screenParcelsAction")}
+				<Link href="/site-visit" className="btn btn-primary btn-sm">
+					{t("nav.siteVisit")}
 				</Link>
-				<span className="muted" style={{ fontSize: "0.9rem" }}>
-					{t("vertical.presetQueryLabel")}: <code>{query}</code>
-				</span>
 			</div>
 		</section>
 	);
