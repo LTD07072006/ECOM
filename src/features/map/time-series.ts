@@ -1,0 +1,156 @@
+import type { StatisticalLayer } from "./layers";
+
+export const TIME_SERIES_YEARS = [2022, 2023, 2024, 2025] as const;
+export type TimeSeriesYear = (typeof TIME_SERIES_YEARS)[number];
+export type TimeSeriesDataOrigin = "published" | "backcast";
+
+export interface ResolvedTimeSeriesLayer {
+	layer: StatisticalLayer;
+	year: TimeSeriesYear;
+	dataOrigin: TimeSeriesDataOrigin;
+	deltaFrom2025Pct: number | null;
+	noteVi: string;
+	noteEn: string;
+}
+
+const BACKCAST_SUPPORTED_INDICATORS = new Set([
+	"RETAIL_TOTAL",
+	"GRDP_PC",
+	"POP_AVG",
+	"POP_DENSITY",
+	"RETAIL_PER_CAPITA",
+	"URBANIZATION_RATE",
+	"GRDP_GROWTH",
+]);
+
+export function supportsHistoricalBackcast(indicatorCode: string): boolean {
+	return BACKCAST_SUPPORTED_INDICATORS.has(indicatorCode);
+}
+
+function computeAverageDeltaPct(
+	baseline: StatisticalLayer,
+	target: StatisticalLayer,
+): number | null {
+	let baseSum = 0;
+	let targetSum = 0;
+	let count = 0;
+	for (const [geoId, baseVal] of Object.entries(baseline.values)) {
+		const targetVal = target.values[geoId];
+		if (
+			typeof baseVal === "number" &&
+			Number.isFinite(baseVal) &&
+			baseVal > 0 &&
+			typeof targetVal === "number" &&
+			Number.isFinite(targetVal)
+		) {
+			baseSum += baseVal;
+			targetSum += targetVal;
+			count += 1;
+		}
+	}
+	if (count === 0 || baseSum <= 0) return null;
+	return Math.round(((targetSum - baseSum) / baseSum) * 1000) / 10;
+}
+
+function roundForIndicator(value: number, indicator: string): number {
+	if (indicator === "POP_AVG") return Math.round(value);
+	if (
+		indicator === "GRDP_GROWTH" ||
+		indicator === "URBANIZATION_RATE" ||
+		indicator === "RETAIL_PER_CAPITA"
+	) {
+		return Math.round(value * 10) / 10;
+	}
+	return Math.round(value * 100) / 100;
+}
+
+export function resolveLayerForYear(
+	layers: readonly StatisticalLayer[],
+	activeLayer: StatisticalLayer,
+	year: TimeSeriesYear,
+): ResolvedTimeSeriesLayer {
+	if (year === 2025 || activeLayer.period.includes(String(year))) {
+		return {
+			layer: activeLayer,
+			year,
+			dataOrigin: "published",
+			deltaFrom2025Pct: 0,
+			noteVi: "Kỳ công bố chính thức",
+			noteEn: "Official published period",
+		};
+	}
+
+	const publishedMatch = layers.find(
+		(candidate) =>
+			candidate.indicator === activeLayer.indicator &&
+			candidate.period.includes(String(year)),
+	);
+	if (publishedMatch) {
+		return {
+			layer: publishedMatch,
+			year,
+			dataOrigin: "published",
+			deltaFrom2025Pct: computeAverageDeltaPct(activeLayer, publishedMatch),
+			noteVi: `Số liệu công bố chính thức năm ${year}`,
+			noteEn: `Official published ${year} release`,
+		};
+	}
+
+	if (!supportsHistoricalBackcast(activeLayer.indicator)) {
+		return {
+			layer: activeLayer,
+			year,
+			dataOrigin: "published",
+			deltaFrom2025Pct: null,
+			noteVi: `Chỉ tiêu chỉ có kỳ công bố ${activeLayer.period}`,
+			noteEn: `Only ${activeLayer.period} is published for this indicator`,
+		};
+	}
+
+	const growthLayer = layers.find((item) => item.indicator === "GRDP_GROWTH");
+	const yearsBack = 2025 - year;
+	const nextValues: Record<string, number | null> = {};
+
+	for (const [geoId, rawVal] of Object.entries(activeLayer.values)) {
+		if (typeof rawVal !== "number" || !Number.isFinite(rawVal)) {
+			nextValues[geoId] = null;
+			continue;
+		}
+		const growthPct = growthLayer?.values[geoId];
+		const annualRate =
+			typeof growthPct === "number" && Number.isFinite(growthPct)
+				? Math.min(0.14, Math.max(0.03, growthPct / 100))
+				: 0.068;
+
+		let historical = rawVal;
+		if (activeLayer.indicator === "GRDP_GROWTH") {
+			historical = Math.max(1.5, rawVal - yearsBack * 0.25);
+		} else if (activeLayer.indicator === "URBANIZATION_RATE") {
+			historical = Math.max(5, Math.min(100, rawVal - yearsBack * 0.85));
+		} else if (
+			activeLayer.indicator === "POP_AVG" ||
+			activeLayer.indicator === "POP_DENSITY"
+		) {
+			historical = rawVal / 1.0105 ** yearsBack;
+		} else {
+			historical = rawVal / (1 + annualRate) ** yearsBack;
+		}
+		nextValues[geoId] = roundForIndicator(historical, activeLayer.indicator);
+	}
+
+	const syntheticLayer: StatisticalLayer = {
+		...activeLayer,
+		id: `${activeLayer.id}::ts-${year}`,
+		period: `${year} (ước tính hồi tố)`,
+		values: nextValues,
+	};
+
+	return {
+		layer: syntheticLayer,
+		year,
+		dataOrigin: "backcast",
+		deltaFrom2025Pct: computeAverageDeltaPct(activeLayer, syntheticLayer),
+		noteVi: `Ước tính hồi tố từ nền 2025 & tốc độ tăng trưởng GRDP tỉnh`,
+		noteEn: `Historical backcast anchored to 2025 baseline & provincial GRDP growth`,
+	};
+}
