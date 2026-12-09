@@ -1,0 +1,424 @@
+.studio {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-5);
+	padding-block: var(--space-5);
+	color: inherit;
+}
+
+/* ---------- hero ---------- */
+.hero {
+	border-bottom: 1px solid var(--border-hairline);
+	padding-bottom: var(--space-4);
+}
+
+.heroTitle {
+	margin: 0 0 var(--space-2);
+	font-size: 1.6rem;
+	line-height: 1.2;
+	letter-spacing: -0.01em;
+}
+
+.heroDesc {
+	margin: 0 0 var(--space-3);
+	max-width: 62ch;
+	font-size: var(--text-sm);
+	line-height: 1.55;
+	color: var(--text-secondary);
+}
+
+.demoBadge {
+	display: inline-block;
+	padding: 0.2rem 0.6rem;
+	font-size: var(--text-xs);
+	line-height: 1.4;
+	color: var(--accent-navy);
+	background: color-mix(in srgb, var(--accent-teal) 12%, transparent);
+	border: 1px solid var(--border-hairline);
+	border-radius: var(--radius-control);
+}
+
+/* ---------- filter bar ---------- */
+.filterBar {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+	gap: var(--space-3);
+	align-items: end;
+	padding: var(--space-4);
+	background: var(--bg-card);
+	border: 1px solid var(--border-hairline);
+	border-radius: calc(var(--radius-control) * 1.5);
+}
+
+.field {
+	display: flex;
+	flex-direction: column;
+	gap: 0.3rem;
+	min-width: 0;
+}
+
+.fieldWide {
+	grid-column: span 2;
+}
+
+.fieldLabel {
+	font-size: var(--text-xs);
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	color: var(--text-secondary);
+}
+
+.control {
+	width: 100%;
+	padding: 0.45rem 0.6rem;
+	font-size: var(--text-sm);
+	color: inherit;
+	background: var(--bg-surface);
+	border: 1px solid var(--border-strong);
+	border-radius: var(--radius-control);
+	outline: none;
+	appearance: auto;
+}
+
+.control:focus-visible {
+	border-color: var(--accent-navy);
+	box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-navy) 25%, transparent);
+}
+
+textarea.control {
+	resize: vertical;
+	min-height: 2.4rem;
+}
+
+.controlNum {
+	max-width: 6rem;
+}
+
+/* ---------- tabs ---------- */
+.tabRow {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-2);
+	border-bottom: 1px solid var(--border-hairline);
+	padding-bottom: var(--space-2);
+}
+
+.tab,
+.tabActive {
+	padding: 0.4rem 0.9rem;
+	font-size: var(--text-sm);
+	cursor: pointer;
+	background: transparent;
+	border: 1px solid transparent;
+	border-radius: var(--radius-control);
+	color: var(--text-secondary);
+}
+
+.tab:hover {
+	color: inherit;
+	background: color-mix(in srgb, var(--accent-navy) 8%, transparent);
+}
+
+.tabActive {
+	color: var(--accent-navy);
+	font-weight: 600;
+	border-color: var(--border-strong);
+	background: var(--bg-card);
+}
+
+.panel {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-4);
+}
+
+.placeholder {
+	min-height: 12rem;
+}
+
+/* ---------- KPI cards ---------- */
+.kpiGrid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+	gap: var(--space-3);
+}
+
+.kpiCard {
+	display: flex;
+	flex-direction: column;
+	gap: 0.2rem;
+	padding: var(--space-3) var(--space-4);
+	background: var(--bg-card);
+	border: 1px solid var(--border-hairline);
+	border-left: 3px solid var(--accent-teal);
+	border-radius: var(--radius-control);
+}
+
+.kpiValue {
+	font-size: 1.5rem;
+	font-weight: 700;
+	line-height: 1.1;
+}
+
+.kpiValueSmall {
+	font-size: 1.05rem;
+	font-weight: 600;
+	line-height: 1.2;
+	word-break: break-word;
+}
+
+.kpiLabel {
+	font-size: var(--text-xs);
+	color: var(--text-secondary);
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+}
+
+/* ---------- bar charts ---------- */
+.chartBlock {
+	padding: var(--space-3) var(--space-4);
+	background: var(--bg-card);
+	border: 1px solid var(--border-hairline);
+	border-radius: var(--radius-control);
+}
+
+.chartTitle {
+	margin: 0 0 var(--space-3);
+	font-size: var(--text-sm);
+	font-weight: 600;
+}
+
+.barList {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 0.5rem;
+}
+
+.barItem {
+	display: grid;
+	grid-template-columns: minmax(6rem, 12rem) 1fr 3.5rem;
+	align-items: center;
+	gap: var(--space-2);
+	font-size: var(--text-xs);
+}
+
+.barLabel {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: var(--text-secondary);
+}
+
+.barTrack {
+	position: relative;
+	height: 0.7rem;
+	background: color-mix(in srgb, var(--border-hairline) 60%, transparent);
+	border-radius: var(--radius-control);
+	overflow: hidden;
+}
+
+.barFill {
+	position: absolute;
+	inset-block: 0;
+	inset-inline-start: 0;
+	background: var(--accent-navy);
+	border-radius: var(--radius-control);
+	transition: width 0.2s ease;
+}
+
+.barValue {
+	text-align: right;
+	font-variant-numeric: tabular-nums;
+	font-weight: 600;
+}
+
+/* ---------- buttons ---------- */
+.btnPrimary,
+.btnGhost {
+	align-self: flex-start;
+	padding: 0.5rem 1rem;
+	font-size: var(--text-sm);
+	cursor: pointer;
+	border-radius: var(--radius-control);
+}
+
+.btnPrimary {
+	color: #fff;
+	background: var(--accent-navy);
+	border: 1px solid var(--accent-navy);
+}
+
+.btnPrimary:hover {
+	background: color-mix(in srgb, var(--accent-navy) 85%, black);
+}
+
+.btnGhost {
+	color: inherit;
+	background: transparent;
+	border: 1px solid var(--border-strong);
+}
+
+.btnGhost:hover {
+	background: color-mix(in srgb, var(--accent-brick) 8%, transparent);
+	border-color: var(--accent-brick);
+}
+
+.btnDelete {
+	padding: 0.1rem 0.45rem;
+	font-size: var(--text-sm);
+	line-height: 1;
+	cursor: pointer;
+	color: var(--accent-brick);
+	background: transparent;
+	border: 1px solid var(--border-hairline);
+	border-radius: var(--radius-control);
+}
+
+.btnDelete:hover {
+	border-color: var(--accent-brick);
+	background: color-mix(in srgb, var(--accent-brick) 10%, transparent);
+}
+
+/* ---------- survey form ---------- */
+.surveyForm {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-4);
+	padding: var(--space-4);
+	background: var(--bg-card);
+	border: 1px solid var(--border-hairline);
+	border-radius: calc(var(--radius-control) * 1.5);
+}
+
+.sectionTitle {
+	margin: 0;
+	font-size: 1.15rem;
+}
+
+.formGrid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+	gap: var(--space-3);
+}
+
+.channelSet {
+	border: 1px dashed var(--border-strong);
+	border-radius: var(--radius-control);
+	padding: var(--space-3);
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-2);
+}
+
+.channelRow {
+	display: grid;
+	grid-template-columns: 1fr auto;
+	gap: var(--space-2);
+}
+
+.channelSummary {
+	font-size: var(--text-xs);
+	color: var(--text-secondary);
+	text-align: right;
+}
+
+.errorText {
+	margin: 0;
+	font-size: var(--text-sm);
+	color: var(--accent-brick);
+}
+
+/* ---------- MIS table ---------- */
+.misToolbar {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-3);
+	justify-content: space-between;
+	align-items: center;
+}
+
+.hint {
+	font-size: var(--text-xs);
+	color: var(--text-secondary);
+}
+
+.toolbarButtons {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-2);
+}
+
+.tableScroll {
+	overflow-x: auto;
+	border: 1px solid var(--border-hairline);
+	border-radius: var(--radius-control);
+	background: var(--bg-card);
+}
+
+.misTable {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: var(--text-xs);
+	min-width: 60rem;
+}
+
+.misTable th,
+.misTable td {
+	padding: 0.5rem 0.6rem;
+	text-align: left;
+	vertical-align: top;
+	border-bottom: 1px solid var(--border-hairline);
+	white-space: nowrap;
+}
+
+.misTable tbody tr:last-child td {
+	border-bottom: none;
+}
+
+.misTable tbody tr:hover {
+	background: color-mix(in srgb, var(--accent-teal) 6%, transparent);
+}
+
+.badgeSeed,
+.badgeUser {
+	display: inline-block;
+	padding: 0.1rem 0.45rem;
+	font-size: 0.65rem;
+	text-transform: uppercase;
+	letter-spacing: 0.05em;
+	border-radius: var(--radius-control);
+	border: 1px solid var(--border-hairline);
+}
+
+.badgeSeed {
+	color: var(--text-secondary);
+	background: color-mix(in srgb, var(--border-hairline) 40%, transparent);
+}
+
+.badgeUser {
+	color: var(--accent-navy);
+	background: color-mix(in srgb, var(--accent-teal) 14%, transparent);
+	border-color: var(--accent-teal);
+}
+
+@media (max-width: 40rem) {
+	.filterBar {
+		grid-template-columns: 1fr 1fr;
+	}
+
+	.fieldWide {
+		grid-column: span 2;
+	}
+
+	.barItem {
+		grid-template-columns: 1fr;
+		gap: 0.2rem;
+	}
+
+	.barValue {
+		text-align: left;
+	}
+}

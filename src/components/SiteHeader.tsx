@@ -9,12 +9,6 @@ import { LocaleSwitcher } from "../lib/i18n/switcher";
 export function SiteHeader() {
 	const { t } = useI18n();
 	const pathname = usePathname() ?? "/";
-	if (pathname === "/embed" || pathname.startsWith("/embed/")) {
-		return null;
-	}
-	const isInternal =
-		pathname === "/internal" || pathname.startsWith("/internal/");
-	const isPortal = /^\/(projects|partner|field|portal)(\/|$)/.test(pathname);
 
 	function focusMain() {
 		const main = document.querySelector("main");
@@ -35,11 +29,7 @@ export function SiteHeader() {
 			>
 				{t("common.skipToMain")}
 			</a>
-			<header
-				className={`site-header ${
-					isInternal ? "site-header--internal" : "site-header--public"
-				}`}
-			>
+			<header className="site-header site-header--public">
 				<div className="site-header-inner">
 					<div className="site-header-left">
 						{pathname === "/" ? (
@@ -54,116 +44,58 @@ export function SiteHeader() {
 							</Link>
 						)}
 						<nav className="site-nav" aria-label={t("nav.mainAria")}>
-							{isInternal ? (
-								<>
-									<Link
-										href="/internal/inquiries"
-										className="site-nav-link"
-										aria-current={
-											pathname.startsWith("/internal/inquiries")
-												? "page"
-												: undefined
-										}
-									>
-										{t("meta.adminInquiriesTitle")}
-									</Link>
-									<Link
-										href="/internal/releases"
-										className="site-nav-link"
-										aria-current={
-											pathname.startsWith("/internal/releases")
-												? "page"
-												: undefined
-										}
-									>
-										{t("meta.releaseTitle")}
-									</Link>
-									<Link
-										href="/projects"
-										className="site-nav-link"
-										aria-current={
-											pathname.startsWith("/projects") ? "page" : undefined
-										}
-									>
-										{t("nav.projects")}
-									</Link>
-									<Link href="/" className="site-nav-link">
-										{t("nav.map")}
-									</Link>
-								</>
-							) : (
-								<>
-									<Link
-										href="/"
-										className="site-nav-link"
-										aria-current={pathname === "/" ? "page" : undefined}
-									>
-										{t("nav.map")}
-									</Link>
-									<Link
-										href="/decision"
-										className="site-nav-link"
-										aria-current={
-											pathname.startsWith("/decision") ? "page" : undefined
-										}
-									>
-										{t("home.decisionLink")}
-									</Link>
-									<Link
-										href="/investor-guide"
-										className="site-nav-link"
-										aria-current={
-											pathname.startsWith("/investor-guide")
-												? "page"
-												: undefined
-										}
-									>
-										{t("nav.investorGuide")}
-									</Link>
-									<Link
-										href="/parcels"
-										className="site-nav-link"
-										aria-current={
-											pathname.startsWith("/parcels") ? "page" : undefined
-										}
-									>
-										{t("nav.parcels")}
-									</Link>
-									{isPortal && (
-										<Link
-											href="/projects"
-											className="site-nav-link"
-											aria-current={
-												pathname.startsWith("/projects") ? "page" : undefined
-											}
-										>
-											{t("nav.projects")}
-										</Link>
-									)}
-									<Link
-										href="/inquiries/status"
-										className="site-nav-link"
-										aria-current={
-											pathname.startsWith("/inquiries/status")
-												? "page"
-												: undefined
-										}
-									>
-										{t("status.pageLink")}
-									</Link>
-								</>
-							)}
+							<Link
+								href="/"
+								className="site-nav-link"
+								aria-current={pathname === "/" ? "page" : undefined}
+							>
+								{t("nav.map")}
+							</Link>
+							<Link
+								href="/customer-research"
+								className="site-nav-link"
+								aria-current={
+									pathname.startsWith("/customer-research") ? "page" : undefined
+								}
+							>
+								{t("nav.customerResearch")}
+							</Link>
+							<Link
+								href="/decision"
+								className="site-nav-link"
+								aria-current={
+									pathname.startsWith("/decision") ? "page" : undefined
+								}
+							>
+								{t("home.decisionLink")}
+							</Link>
+							<Link
+								href="/site-visit"
+								className="site-nav-link"
+								aria-current={
+									pathname.startsWith("/site-visit") ? "page" : undefined
+								}
+							>
+								{t("nav.siteVisit")}
+							</Link>
+							<Link
+								href="/investor-guide"
+								className="site-nav-link"
+								aria-current={
+									pathname.startsWith("/investor-guide") ? "page" : undefined
+								}
+							>
+								{t("nav.investorGuide")}
+							</Link>
 						</nav>
 					</div>
 					<div className="site-header-actions">
 						<LocaleSwitcher />
-						{!isInternal && (
-							<InquiryDialog
-								geographyIds={[]}
-								trigger={t("nav.requestSupport")}
-								triggerClassName="btn btn-cta"
-							/>
-						)}
+						<InquiryDialog
+							geographyIds={[]}
+							trigger={t("nav.requestSupport")}
+							triggerClassName="btn btn-cta"
+						/>
 					</div>
 				</div>
 			</header>
