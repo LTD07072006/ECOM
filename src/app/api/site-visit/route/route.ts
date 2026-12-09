@@ -1,16 +1,60 @@
-import { error, json, readBoundedJson } from "../../../../lib/http";
-import { boundedQuery, observeApi } from "../../../../lib/api-operations";
 import { haversineKm } from "../../../../features/map/layers";
 import { canonicalInfrastructurePois } from "../../../../features/map/proximity";
 import {
 	resolveRouteAssessment,
 	type WemapRouteLike,
 } from "../../../../features/site-visit/route-assessment";
-import { wemapRoutingToken } from "../../../../features/site-visit/wemap-config";
 import { readSiteCoordinates } from "../../../../features/site-visit/site-visit-state";
+import { wemapRoutingToken } from "../../../../features/site-visit/wemap-config";
+import { boundedQuery, observeApi } from "../../../../lib/api-operations";
 import { cacheHeaders } from "../../../../lib/cache-policy";
+import { error, json, readBoundedJson } from "../../../../lib/http";
 
 export const dynamic = "force-dynamic";
+
+const ROUTING_TIMEOUT_MS = 12_000;
+let wemapSdkPromise: Promise<typeof import("wemap-gl-js")> | null = null;
+
+function loadWemapSdk() {
+	wemapSdkPromise ??= import("wemap-gl-js");
+	return wemapSdkPromise;
+}
+
+async function requestWemapRoute(
+	origin: [number, number],
+	target: [number, number],
+): Promise<WemapRouteLike> {
+	const token = wemapRoutingToken();
+	if (!token) throw new Error("WeMap routing is unavailable");
+	const { default: wemap } = await loadWemapSdk();
+	const provider = wemap.weRoutingProvider({
+		version: 2,
+		apiKey: token,
+	});
+	let timeoutId: ReturnType<typeof setTimeout> | undefined;
+	try {
+		const routes = await Promise.race([
+			provider.getRoute([origin, target], {
+				profile: "driving",
+				language: "vi",
+				apiKey: token,
+			}),
+			new Promise<never>((_, reject) => {
+				timeoutId = setTimeout(
+					() => reject(new Error("Routing request timed out")),
+					ROUTING_TIMEOUT_MS,
+				);
+			}),
+		]);
+		const result = Array.isArray(routes)
+			? (routes[0] as WemapRouteLike | undefined)
+			: undefined;
+		if (!result) throw new Error("No route");
+		return result;
+	} finally {
+		if (timeoutId) clearTimeout(timeoutId);
+	}
+}
 
 export function GET(request: Request) {
 	return observeApi("site_visit_routes", request, () => route(request));
@@ -55,36 +99,7 @@ async function route(request: Request) {
 			coordinates: [destination.longitude, destination.latitude],
 		},
 		baseline,
-		requestRoute: async (origin, target) => {
-			const token = wemapRoutingToken();
-			if (!token) throw new Error("WeMap routing is unavailable");
-			const { default: wemap } = await import("wemap-gl-js");
-			const provider = wemap.weRoutingProvider({
-				version: 2,
-				apiKey: token,
-			});
-			let timeoutId: ReturnType<typeof setTimeout> | undefined;
-			try {
-				const routes = await Promise.race([
-					provider.getRoute([origin, target], {
-						profile: "driving",
-						language: "vi",
-						apiKey: token,
-					}),
-					new Promise<never>((_, reject) => {
-						timeoutId = setTimeout(
-							() => reject(new Error("Routing request timed out")),
-							12_000,
-						);
-					}),
-				]);
-				const result = routes[0] as WemapRouteLike | undefined;
-				if (!result) throw new Error("No route");
-				return result;
-			} finally {
-				if (timeoutId) clearTimeout(timeoutId);
-			}
-		},
+		requestRoute: requestWemapRoute,
 	});
 	const response = json(
 		{ data: assessment },
@@ -141,31 +156,7 @@ async function itineraryRoute(request: Request) {
 			observedOn: new Date().toISOString().slice(0, 10),
 			sourceUrl: destination.referenceUrl,
 		},
-		requestRoute: async (from, to) => {
-			const token = wemapRoutingToken();
-			if (!token) throw new Error("WeMap routing is unavailable");
-			const { default: wemap } = await import("wemap-gl-js");
-			const provider = wemap.weRoutingProvider({
-				version: 2,
-				apiKey: token,
-			});
-			const routes = await Promise.race([
-				provider.getRoute([from, to], {
-					profile: "driving",
-					language: "vi",
-					apiKey: token,
-				}),
-				new Promise<never>((_, reject) =>
-					setTimeout(
-						() => reject(new Error("Routing request timed out")),
-						12_000,
-					),
-				),
-			]);
-			const result = routes[0] as WemapRouteLike | undefined;
-			if (!result) throw new Error("No route");
-			return result;
-		},
+		requestRoute: requestWemapRoute,
 	});
 	const response = json({
 		data: assessment,
