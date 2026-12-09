@@ -2,34 +2,34 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import styles from "./customer-research.module.css";
+import { formatNumber } from "../../lib/i18n";
 import { useLocale } from "../../lib/i18n/provider";
 import { ECOM_OPEN_CHAT_EVENT } from "../decision/btl-demo-preset";
-import type {
-	CustomerResearchRecord,
-	CustomerResearchFilters,
-	CustomerType,
-} from "./types";
+import styles from "./customer-research.module.css";
 import {
+	createUserRecordId,
+	customerRecordsToCsv,
+	customerRecordsToJson,
+	filterCustomerRecords,
+	loadStoredCustomerRecords,
 	PROVINCE_OPTIONS,
 	SECTOR_OPTIONS,
 	SEED_CUSTOMER_RECORDS,
-	filterCustomerRecords,
-	summarizeCustomerResearch,
-	customerRecordsToCsv,
-	customerRecordsToJson,
-	loadStoredCustomerRecords,
 	saveStoredCustomerRecords,
-	createUserRecordId,
+	summarizeCustomerResearch,
 } from "./data";
+import type {
+	CustomerResearchFilters,
+	CustomerResearchRecord,
+	CustomerType,
+} from "./types";
 
 const COPY = {
 	vi: {
 		title: "Nghiên cứu khách hàng & MIS",
 		subtitle:
-			"Nghiên cứu nhu cầu–mong muốn của khách hàng và quản trị hệ thống thông tin marketing: thu thập dữ liệu theo tỉnh/phường, phân khúc B2C/B2B, điểm đau, mức độ nhu cầu chưa được đáp ứng, kênh ưa thích, dải sẵn sàng chi trả (WTP) và tần suất mua.",
-		demoNotice:
-			"Bộ dữ liệu mẫu chỉ dùng cho mục đích trình diễn; bạn có thể thêm bản ghi do người dùng tạo và xuất CSV/JSON.",
+			"Nhu cầu–mong muốn của khách hàng theo tỉnh/phường: phân khúc B2C/B2B, kênh ưa thích, dải WTP và tần suất mua.",
+		demoNotice: "Dữ liệu mẫu cho trình diễn",
 		tabDashboard: "Tổng quan",
 		tabSurvey: "Nhập khảo sát",
 		tabMis: "Dữ liệu MIS",
@@ -87,9 +87,22 @@ const COPY = {
 		originSeed: "mẫu",
 		originUser: "người dùng",
 		originDb: "PostGIS",
-		syncChecking: "Đang kiểm tra kết nối PostGIS…",
-		syncConnected: "Đã kết nối PostGIS ({count} nghiên cứu)",
-		syncLocalOnly: "Chế độ trình diễn local (PostGIS chưa khả dụng)",
+		syncChecking: "Đang đọc lại PostGIS…",
+		syncConnected: "PostGIS · {count} nghiên cứu đã công bố",
+		syncLocalOnly:
+			"Chưa đọc được PostGIS — đang hiển thị dữ liệu mẫu, có thể thử lại",
+		retry: "Thử lại",
+		refreshPostgis: "Đọc lại PostGIS",
+		syncError:
+			"Không đọc được nghiên cứu đã công bố từ PostGIS. Dữ liệu mẫu và bản ghi trên máy này vẫn dùng được.",
+		aiTitle: "Trợ lý với số liệu đang lọc",
+		aiNote:
+			"Mở trợ lý và điền sẵn câu hỏi từ các chỉ số ở trên; câu trả lời dựa trên dữ liệu đã công bố.",
+		aiNoteEmpty:
+			"Bộ lọc hiện không còn bản ghi nào — đặt lại bộ lọc để phân tích.",
+		emptyTitle: "Không có bản ghi khớp bộ lọc",
+		emptyBody:
+			"Nới bộ lọc tỉnh, phường, ngành hoặc từ khóa để xem lại số liệu nghiên cứu.",
 		syncBtn: "Đồng bộ lên PostGIS & /decision",
 		syncRunning: "Đang đồng bộ…",
 		syncDone:
@@ -101,9 +114,8 @@ const COPY = {
 	en: {
 		title: "Customer Research & MIS",
 		subtitle:
-			"Understand marketplace and customer needs/wants, research customers, then manage the marketing information system and customer data by province/ward, B2C/B2B segments, pain points, unmet-need rates, preferred channels, willingness-to-pay bands and purchase frequency.",
-		demoNotice:
-			"The seed dataset is for demonstration only; you can add user-created records and export CSV/JSON.",
+			"Customer needs and wants by province/ward: B2C/B2B segments, preferred channels, WTP bands and purchase frequency.",
+		demoNotice: "Sample demo data",
 		tabDashboard: "Dashboard",
 		tabSurvey: "Survey input",
 		tabMis: "MIS table",
@@ -161,9 +173,20 @@ const COPY = {
 		originSeed: "seed",
 		originUser: "user",
 		originDb: "PostGIS",
-		syncChecking: "Checking PostGIS connection…",
-		syncConnected: "PostGIS connected ({count} records)",
-		syncLocalOnly: "Local demo mode (PostGIS unavailable)",
+		syncChecking: "Re-reading PostGIS…",
+		syncConnected: "PostGIS · {count} published studies",
+		syncLocalOnly: "PostGIS read failed — showing sample data, retry available",
+		retry: "Retry",
+		refreshPostgis: "Re-read PostGIS",
+		syncError:
+			"Could not read published studies from PostGIS. Sample data and records on this device still work.",
+		aiTitle: "Assistant on the filtered figures",
+		aiNote:
+			"Opens the assistant with a question built from the figures above; answers stay grounded in published data.",
+		aiNoteEmpty: "No records match these filters — reset them to analyze.",
+		emptyTitle: "No records match the filters",
+		emptyBody:
+			"Loosen the province, ward, sector or keyword filter to see research figures again.",
 		syncBtn: "Sync to PostGIS & /decision",
 		syncRunning: "Syncing…",
 		syncDone: "Synced {count} records to PostGIS — live on /decision.",
@@ -189,6 +212,14 @@ const EMPTY_FILTERS: CustomerResearchFilters = {
 	keyword: "",
 };
 
+/** Client-side read budget; the server render already carries the initial data. */
+const REFRESH_TIMEOUT_MS = 8_000;
+
+interface CustomerResearchStudioProps {
+	initialMode: "database" | "unavailable";
+	initialRecords: CustomerResearchRecord[];
+}
+
 function clampInt(value: unknown, min: number, max: number): number {
 	const n = Math.round(Number(value));
 	if (!Number.isFinite(n)) return min;
@@ -203,18 +234,21 @@ function stampDate(): string {
 	return `${y}${m}${day}`;
 }
 
-export function CustomerResearchStudio() {
+export function CustomerResearchStudio({
+	initialMode,
+	initialRecords,
+}: CustomerResearchStudioProps) {
 	const locale = useLocale();
 	const c = COPY[locale];
 
 	const [activeTab, setActiveTab] = useState<TabKey>("dashboard");
 	const [filters, setFilters] =
 		useState<CustomerResearchFilters>(EMPTY_FILTERS);
-	const [hydrated, setHydrated] = useState(false);
 	const [userRecords, setUserRecords] = useState<CustomerResearchRecord[]>([]);
-	const [dbRecords, setDbRecords] = useState<CustomerResearchRecord[]>([]);
+	const [dbRecords, setDbRecords] =
+		useState<CustomerResearchRecord[]>(initialRecords);
 	const [dbMode, setDbMode] = useState<"checking" | "database" | "unavailable">(
-		"checking",
+		initialMode,
 	);
 	const [syncing, setSyncing] = useState(false);
 	const [submitStatus, setSubmitStatus] = useState<string | null>(null);
@@ -229,8 +263,11 @@ export function CustomerResearchStudio() {
 	}, []);
 
 	const refreshFromPostgis = useCallback(async () => {
+		setDbMode("checking");
 		try {
-			const response = await fetch("/api/customer-research/surveys");
+			const response = await fetch("/api/customer-research/surveys", {
+				signal: AbortSignal.timeout(REFRESH_TIMEOUT_MS),
+			});
 			if (!response.ok) {
 				setDbMode("unavailable");
 				return;
@@ -254,9 +291,7 @@ export function CustomerResearchStudio() {
 
 	useEffect(() => {
 		setUserRecords(loadStoredCustomerRecords());
-		setHydrated(true);
-		void refreshFromPostgis();
-	}, [refreshFromPostgis]);
+	}, []);
 
 	useEffect(
 		() => () => {
@@ -487,17 +522,27 @@ export function CustomerResearchStudio() {
 
 	return (
 		<div className={styles.studio}>
-			<header className={styles.hero}>
-				<h1 className={styles.heroTitle}>{c.title}</h1>
-				<p className={styles.heroDesc}>{c.subtitle}</p>
-				<span className={styles.demoBadge}>{c.demoNotice}</span>
+			<header className={styles.header}>
+				<div className={styles.headerIntro}>
+					<h1 className={styles.title}>{c.title}</h1>
+					<p className={styles.lede}>{c.subtitle}</p>
+				</div>
+				<span className={styles.demoChip}>{c.demoNotice}</span>
 			</header>
 
-			<section className={styles.syncBar} aria-label="PostGIS sync">
-				<div className={styles.syncMeta}>
+			<section
+				className={styles.statusBar}
+				aria-label="PostGIS status"
+				data-testid="research-status"
+			>
+				<div className={styles.statusMeta}>
 					<span
 						className={
-							dbMode === "database" ? styles.syncPillDb : styles.syncPillLocal
+							dbMode === "database"
+								? styles.pillDb
+								: dbMode === "checking"
+									? styles.pillChecking
+									: styles.pillWarning
 						}
 					>
 						{dbMode === "checking"
@@ -506,8 +551,20 @@ export function CustomerResearchStudio() {
 								? c.syncConnected.replace("{count}", String(dbRecords.length))
 								: c.syncLocalOnly}
 					</span>
+					{dbMode === "unavailable" && (
+						<span className={styles.statusNote}>{c.syncError}</span>
+					)}
 				</div>
-				<div className={styles.syncActions}>
+				<div className={styles.statusActions}>
+					<button
+						type="button"
+						className={styles.btnGhost}
+						disabled={dbMode === "checking"}
+						onClick={() => void refreshFromPostgis()}
+						data-testid="research-retry"
+					>
+						{dbMode === "checking" ? c.syncChecking : c.refreshPostgis}
+					</button>
 					<button
 						type="button"
 						className={styles.btnGhost}
@@ -581,7 +638,7 @@ export function CustomerResearchStudio() {
 						))}
 					</select>
 				</label>
-				<label className={`${styles.field} ${styles.fieldWide}`}>
+				<label className={styles.field}>
 					<span className={styles.fieldLabel}>{c.fKeyword}</span>
 					<input
 						type="text"
@@ -624,62 +681,99 @@ export function CustomerResearchStudio() {
 			</div>
 
 			{submitStatus && (
-				<p className={styles.demoBadge} role="status">
+				<p className={styles.statusMessage} role="status">
 					{submitStatus}
 				</p>
 			)}
 
-			{!hydrated && <div className={styles.placeholder} />}
-
-			{hydrated && activeTab === "dashboard" && (
+			{activeTab === "dashboard" && (
 				<section
 					role="tabpanel"
 					id="cr-panel-dashboard"
 					aria-labelledby="cr-tab-dashboard"
 					className={styles.panel}
 				>
-					<div className={styles.kpiGrid}>
-						<article className={styles.kpiCard}>
-							<span className={styles.kpiValue}>
-								{summary.totalSampleSize.toLocaleString()}
-							</span>
-							<span className={styles.kpiLabel}>{c.kpiRespondents}</span>
-						</article>
-						<article className={styles.kpiCard}>
-							<span className={styles.kpiValue}>
-								{summary.avgUnmetNeedsRate.toFixed(1)}%
-							</span>
-							<span className={styles.kpiLabel}>{c.kpiUnmetAvg}</span>
-						</article>
-						<article className={styles.kpiCard}>
-							<span className={styles.kpiValueSmall}>
-								{summary.topChannel ?? "—"}
-							</span>
-							<span className={styles.kpiLabel}>{c.kpiTopChannel}</span>
-						</article>
-						<article className={styles.kpiCard}>
-							<span className={styles.kpiValue}>
-								{summary.provinceCount}/{summary.wardCount}
-							</span>
-							<span className={styles.kpiLabel}>{c.kpiCoverage}</span>
-						</article>
+					{records.length === 0 ? (
+						<div className={styles.emptyState} data-testid="research-empty">
+							<p className={styles.emptyTitle}>{c.emptyTitle}</p>
+							<p className={styles.emptyBody}>{c.emptyBody}</p>
+							<button
+								type="button"
+								className={styles.btnGhost}
+								onClick={resetFilters}
+							>
+								{c.reset}
+							</button>
+						</div>
+					) : (
+						<>
+							<div className={styles.kpiGrid}>
+								<article className={styles.kpiCell}>
+									<span
+										className={styles.kpiValue}
+										data-testid="research-total-respondents"
+									>
+										{formatNumber(locale, summary.totalSampleSize, {
+											maximumFractionDigits: 0,
+										})}
+									</span>
+									<span className={styles.kpiLabel}>{c.kpiRespondents}</span>
+								</article>
+								<article className={styles.kpiCell}>
+									<span className={styles.kpiValue}>
+										{summary.avgUnmetNeedsRate.toFixed(1)}%
+									</span>
+									<span className={styles.kpiLabel}>{c.kpiUnmetAvg}</span>
+								</article>
+								<article className={styles.kpiCell}>
+									<span className={styles.kpiValueSmall}>
+										{summary.topChannel ?? "—"}
+									</span>
+									<span className={styles.kpiLabel}>{c.kpiTopChannel}</span>
+								</article>
+								<article className={styles.kpiCell}>
+									<span className={styles.kpiValue}>
+										{summary.provinceCount}/{summary.wardCount}
+									</span>
+									<span className={styles.kpiLabel}>{c.kpiCoverage}</span>
+								</article>
+							</div>
+
+							<BarChart
+								title={c.barUnmetTitle}
+								rows={barsByProvince}
+								unit="%"
+							/>
+							<BarChart
+								title={c.barChannelTitle}
+								rows={channelTotals}
+								unit="%"
+							/>
+							<BarChart title={c.barMixTitle} rows={wtpFreqCounts} unit="" />
+						</>
+					)}
+
+					<div className={styles.aiBlock}>
+						<div className={styles.aiIntro}>
+							<h2 className={styles.aiTitle}>{c.aiTitle}</h2>
+							<p className={styles.aiNote}>
+								{records.length === 0 ? c.aiNoteEmpty : c.aiNote}
+							</p>
+						</div>
+						<button
+							type="button"
+							className={styles.btnPrimary}
+							onClick={openAiAnalysis}
+							disabled={records.length === 0}
+							data-testid="research-ai"
+						>
+							{c.aiButton}
+						</button>
 					</div>
-
-					<BarChart title={c.barUnmetTitle} rows={barsByProvince} unit="%" />
-					<BarChart title={c.barChannelTitle} rows={channelTotals} unit="%" />
-					<BarChart title={c.barMixTitle} rows={wtpFreqCounts} unit="" />
-
-					<button
-						type="button"
-						className={styles.btnPrimary}
-						onClick={openAiAnalysis}
-					>
-						{c.aiButton}
-					</button>
 				</section>
 			)}
 
-			{hydrated && activeTab === "survey" && (
+			{activeTab === "survey" && (
 				<SurveyForm
 					copy={c}
 					locale={locale}
@@ -707,7 +801,7 @@ export function CustomerResearchStudio() {
 				/>
 			)}
 
-			{hydrated && activeTab === "mis" && (
+			{activeTab === "mis" && (
 				<section
 					role="tabpanel"
 					id="cr-panel-mis"
@@ -758,6 +852,13 @@ export function CustomerResearchStudio() {
 								</tr>
 							</thead>
 							<tbody>
+								{records.length === 0 && (
+									<tr>
+										<td colSpan={11} className={styles.emptyRow}>
+											{c.emptyTitle}
+										</td>
+									</tr>
+								)}
 								{records.map((r) => (
 									<tr key={r.id}>
 										<td>{r.provinceName || r.provinceCode}</td>
@@ -824,7 +925,7 @@ function BarChart({
 	const max = rows.reduce((acc, r) => Math.max(acc, r.value), 0) || 1;
 	return (
 		<section className={styles.chartBlock}>
-			<h3 className={styles.chartTitle}>{title}</h3>
+			<h2 className={styles.chartTitle}>{title}</h2>
 			<ul className={styles.barList}>
 				{rows.map((row) => (
 					<li key={row.label} className={styles.barItem}>
