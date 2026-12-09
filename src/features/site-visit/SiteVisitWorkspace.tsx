@@ -5,7 +5,6 @@ import { useI18n } from "../../lib/i18n/provider";
 import { selectLogisticsDestinations } from "../map/logistics-network";
 import type { LogisticsOverview } from "../map/logistics-overview";
 import { canonicalInfrastructurePois } from "../map/proximity";
-import { SaveToProject } from "../projects/SaveToProject";
 import { CandidateSearch } from "./CandidateSearch";
 import { compareCandidateRoutes, limitCandidates } from "./compare";
 import { DriveTimePanel } from "./DriveTimePanel";
@@ -486,23 +485,6 @@ export function SiteVisitWorkspace({
 							{t("siteVisit.addStop")}
 						</button>
 					</div>
-					{projectAccess !== "viewer" &&
-						(candidate ||
-							itineraryStops.length > 0 ||
-							compareCandidates.length > 0) && (
-							<SaveToProject
-								label="projects.saveVisit"
-								makeChange={() => ({
-									kind: "visit",
-									route: {
-										candidate,
-										destination,
-										compareCandidates,
-										itineraryStops,
-									},
-								})}
-							/>
-						)}
 					{selectedContext && (
 						<div className="site-visit-context-detail">
 							<strong>{selectedContext.name}</strong>

@@ -25,6 +25,30 @@ const emptyDriveContours: DriveContours = {
 	features: [],
 };
 
+let wemapSdkPromise: Promise<typeof import("wemap-gl-js")> | null = null;
+function loadWemapSdk() {
+	wemapSdkPromise ??= import("wemap-gl-js");
+	return wemapSdkPromise;
+}
+
+function waitMs(ms: number, signal: AbortSignal): Promise<void> {
+	return new Promise((resolve) => {
+		if (signal.aborted) {
+			resolve();
+			return;
+		}
+		const onAbort = () => {
+			clearTimeout(timer);
+			resolve();
+		};
+		const timer = setTimeout(() => {
+			signal.removeEventListener("abort", onAbort);
+			resolve();
+		}, ms);
+		signal.addEventListener("abort", onAbort, { once: true });
+	});
+}
+
 function fallbackStyle(): StyleSpecification {
 	return {
 		version: 8,
@@ -42,11 +66,11 @@ function fallbackStyle(): StyleSpecification {
 	};
 }
 
-async function loadWemapStyle(
+async function fetchWemapStyleOnce(
 	signal: AbortSignal,
 ): Promise<StyleSpecification> {
 	const options = {
-		signal: AbortSignal.any([signal, AbortSignal.timeout(8_000)]),
+		signal: AbortSignal.any([signal, AbortSignal.timeout(12_000)]),
 	};
 	const response = await fetch(wemapStyle, options);
 	if (!response.ok) throw new Error("WeMap style is unavailable");
@@ -87,18 +111,55 @@ async function loadWemapStyle(
 	return style;
 }
 
-export function SiteVisitMap({
-	wemapEnabled,
-	candidate,
-	context,
-	driveContours,
-	route,
-	network,
-	selectedDestinationCode,
-	onCandidateChange,
-	onDestinationSelect,
-	onContextSelect,
-}: {
+async function loadWemapStyle(
+	signal: AbortSignal,
+): Promise<StyleSpecification | null> {
+	try {
+		return await fetchWemapStyleOnce(signal);
+	} catch {
+		if (signal.aborted) return null;
+		await waitMs(350, signal);
+		if (signal.aborted) return null;
+		try {
+			return await fetchWemapStyleOnce(signal);
+		} catch {
+			return null;
+		}
+	}
+}
+
+function fitLineCoordinates(
+	map: WemapMap,
+	coordinates: Array<[number, number] | number[]>,
+	padding: number,
+	maxZoom: number,
+	duration: number,
+) {
+	let west = Infinity;
+	let east = -Infinity;
+	let south = Infinity;
+	let north = -Infinity;
+	for (const coord of coordinates) {
+		const longitude = coord[0];
+		const latitude = coord[1];
+		if (!Number.isFinite(longitude) || !Number.isFinite(latitude)) continue;
+		west = Math.min(west, longitude);
+		east = Math.max(east, longitude);
+		south = Math.min(south, latitude);
+		north = Math.max(north, latitude);
+	}
+	if (west < east && south < north) {
+		map.fitBounds(
+			[
+				[west, south],
+				[east, north],
+			],
+			{ padding, maxZoom, duration },
+		);
+	}
+}
+
+export type SiteVisitMapProps = {
 	wemapEnabled: boolean;
 	candidate: SiteVisitCandidate | null;
 	context: FeatureCollection<Point, SiteContextProperties>;
@@ -109,7 +170,32 @@ export function SiteVisitMap({
 	onCandidateChange: (candidate: SiteVisitCandidate) => void;
 	onDestinationSelect: (destinationCode: string) => void;
 	onContextSelect: (properties: SiteContextProperties) => void;
-}) {
+};
+
+export function SiteVisitMap(props: SiteVisitMapProps) {
+	const [retryKey, setRetryKey] = useState(0);
+	return (
+		<SiteVisitMapInner
+			key={retryKey}
+			{...props}
+			onRetry={() => setRetryKey((current) => current + 1)}
+		/>
+	);
+}
+
+function SiteVisitMapInner({
+	wemapEnabled,
+	candidate,
+	context,
+	driveContours,
+	route,
+	network,
+	selectedDestinationCode,
+	onCandidateChange,
+	onDestinationSelect,
+	onContextSelect,
+	onRetry,
+}: SiteVisitMapProps & { onRetry: () => void }) {
 	const { t } = useI18n();
 	const [status, setStatus] = useState<"loading" | "ready" | "unavailable">(
 		"loading",
@@ -122,26 +208,36 @@ export function SiteVisitMap({
 	const candidateMarker = useRef<WemapMarker>(null);
 	const networkMarkers = useRef<WemapMarker[]>([]);
 	const networkRenderVersion = useRef(0);
+	const suppressNextFlyToRef = useRef(false);
 	const contextRef = useRef(context);
 	const driveContoursRef = useRef(driveContours);
 	const candidateRef = useRef(candidate);
+	const routeRef = useRef(route);
+	const networkRef = useRef(network);
+	const selectedDestinationRef = useRef(selectedDestinationCode);
 	const onCandidateChangeRef = useRef(onCandidateChange);
 	const onDestinationSelectRef = useRef(onDestinationSelect);
 	const onContextSelectRef = useRef(onContextSelect);
 	contextRef.current = context;
 	driveContoursRef.current = driveContours;
 	candidateRef.current = candidate;
+	routeRef.current = route;
+	networkRef.current = network;
+	selectedDestinationRef.current = selectedDestinationCode;
 	onCandidateChangeRef.current = onCandidateChange;
 	onDestinationSelectRef.current = onDestinationSelect;
 	onContextSelectRef.current = onContextSelect;
+
 	useEffect(() => {
 		const request = new AbortController();
 		let loadTimer: ReturnType<typeof setTimeout> | undefined;
+		let resizeObserver: ResizeObserver | undefined;
+		let resizeRaf = 0;
 		setStatus("loading");
 		const styleRequest = wemapEnabled
-			? loadWemapStyle(request.signal).catch(() => null)
+			? loadWemapStyle(request.signal)
 			: Promise.resolve(null);
-		void Promise.all([import("wemap-gl-js"), styleRequest])
+		void Promise.all([loadWemapSdk(), styleRequest])
 			.then(([{ default: wemap }, style]) => {
 				if (request.signal.aborted || !container.current) return;
 				let usingWemap = Boolean(style);
@@ -160,6 +256,66 @@ export function SiteVisitMap({
 					new wemap.NavigationControl({ showCompass: false }),
 					"top-right",
 				);
+
+				if (typeof ResizeObserver !== "undefined" && container.current) {
+					resizeObserver = new ResizeObserver(() => {
+						if (resizeRaf) cancelAnimationFrame(resizeRaf);
+						resizeRaf = requestAnimationFrame(() => {
+							resizeRaf = 0;
+							if (!request.signal.aborted && mapRef.current === map) {
+								map.resize();
+							}
+						});
+					});
+					resizeObserver.observe(container.current);
+				}
+
+				const interactiveLayers = () =>
+					["site-visit-context", "site-visit-network-routes"].filter((id) =>
+						map.getLayer(id),
+					);
+
+				map.on("mousemove", (event) => {
+					const layers = interactiveLayers();
+					const features = layers.length
+						? map.queryRenderedFeatures(event.point, { layers })
+						: [];
+					map.getCanvas().style.cursor = features.length > 0 ? "pointer" : "";
+				});
+
+				map.on("click", (event) => {
+					const layers = interactiveLayers();
+					const features = layers.length
+						? map.queryRenderedFeatures(event.point, { layers })
+						: [];
+					const contextFeature = features.find(
+						(feature) => feature.layer?.id === "site-visit-context",
+					);
+					if (contextFeature?.properties) {
+						onContextSelectRef.current(
+							contextFeature.properties as SiteContextProperties,
+						);
+						return;
+					}
+					const routeFeature = features.find(
+						(feature) => feature.layer?.id === "site-visit-network-routes",
+					);
+					const destinationCode = routeFeature?.properties?.destinationCode;
+					if (typeof destinationCode === "string") {
+						onDestinationSelectRef.current(destinationCode);
+						return;
+					}
+					if (features.length > 0) return;
+					suppressNextFlyToRef.current = true;
+					onCandidateChangeRef.current(
+						createPinnedCandidate(event.lngLat.lng, event.lngLat.lat),
+					);
+				});
+
+				map.on("error", () => {
+					// Ignore transient single-tile fetch errors so map pan/zoom stays smooth.
+				});
+
 				const onTimeout = () => {
 					if (!usingWemap) {
 						setStatus("unavailable");
@@ -172,75 +328,60 @@ export function SiteVisitMap({
 						localFontFamily: null,
 						localIdeographFontFamily: "sans-serif",
 					});
-					loadTimer = setTimeout(onTimeout, 10_000);
+					loadTimer = setTimeout(onTimeout, 15_000);
 				};
-				loadTimer = setTimeout(onTimeout, 10_000);
+				loadTimer = setTimeout(onTimeout, 15_000);
+
 				map.on("style.load", () => {
 					clearTimeout(loadTimer);
 					addDriveTimeLayers(
 						map,
 						driveContoursRef.current ?? emptyDriveContours,
 					);
-					map.addSource("site-visit-context", {
-						type: "geojson",
-						data: contextRef.current,
-					});
-					map.addLayer({
-						id: "site-visit-context",
-						type: "circle",
-						source: "site-visit-context",
-						paint: {
-							"circle-radius": 6,
-							"circle-color": [
-								"match",
-								["get", "kind"],
-								"airport",
-								"#26406B",
-								"seaport",
-								"#3E7C67",
-								"industrial_park",
-								"#B5432F",
-								"icd",
-								"#E0AE3A",
-								"#1C1C1A",
-							],
-							"circle-stroke-width": 2,
-							"circle-stroke-color": "#FAFAF7",
-						},
-					});
-					map.on("click", "site-visit-context", (event: unknown) => {
-						const features =
-							typeof event === "object" && event !== null && "features" in event
-								? (event as { features?: Array<{ properties?: unknown }> })
-										.features
-								: undefined;
-						const feature = features?.[0];
-						if (feature?.properties)
-							onContextSelectRef.current(
-								feature.properties as SiteContextProperties,
-							);
-					});
-					map.on("click", (event) => {
-						const layers = [
-							"site-visit-context",
-							"site-visit-network-routes",
-						].filter((id) => map.getLayer(id));
-						const features = layers.length
-							? map.queryRenderedFeatures(event.point, { layers })
-							: [];
-						const routeFeature = features.find(
-							(feature) => feature.layer?.id === "site-visit-network-routes",
+					if (!map.getSource("site-visit-context")) {
+						map.addSource("site-visit-context", {
+							type: "geojson",
+							data: contextRef.current,
+						});
+					}
+					if (!map.getLayer("site-visit-context")) {
+						map.addLayer({
+							id: "site-visit-context",
+							type: "circle",
+							source: "site-visit-context",
+							paint: {
+								"circle-radius": 6,
+								"circle-color": [
+									"match",
+									["get", "kind"],
+									"airport",
+									"#26406B",
+									"seaport",
+									"#3E7C67",
+									"industrial_park",
+									"#B5432F",
+									"icd",
+									"#E0AE3A",
+									"#1C1C1A",
+								],
+								"circle-stroke-width": 2,
+								"circle-stroke-color": "#FAFAF7",
+							},
+						});
+					}
+					if (routeRef.current) {
+						addRoute(map, routeRef.current.geometry);
+					}
+					if (networkRef.current) {
+						addNetwork(
+							map,
+							networkRef.current,
+							networkMarkers,
+							networkRenderVersion,
+							mapRef,
+							selectedDestinationRef.current,
 						);
-						const destinationCode = routeFeature?.properties?.destinationCode;
-						if (typeof destinationCode === "string") {
-							onDestinationSelectRef.current(destinationCode);
-							return;
-						}
-						if (features.length > 0) return;
-						onCandidateChangeRef.current(
-							createPinnedCandidate(event.lngLat.lng, event.lngLat.lat),
-						);
-					});
+					}
 					setStatus("ready");
 				});
 			})
@@ -250,6 +391,8 @@ export function SiteVisitMap({
 		return () => {
 			request.abort();
 			clearTimeout(loadTimer);
+			if (resizeRaf) cancelAnimationFrame(resizeRaf);
+			resizeObserver?.disconnect();
 			networkRenderVersion.current += 1;
 			for (const marker of networkMarkers.current) marker.remove();
 			networkMarkers.current = [];
@@ -258,15 +401,19 @@ export function SiteVisitMap({
 			mapRef.current = null;
 		};
 	}, [wemapEnabled]);
+
 	useEffect(() => {
 		const map = mapRef.current;
 		const source = map?.getSource("site-visit-context");
 		if (source && "setData" in source) source.setData(context);
 	}, [context]);
+
 	useEffect(() => {
 		if (status !== "ready") return;
 		let cancelled = false;
-		void import("wemap-gl-js").then(({ default: wemap }) => {
+		const shouldSkipFly = suppressNextFlyToRef.current;
+		suppressNextFlyToRef.current = false;
+		void loadWemapSdk().then(({ default: wemap }) => {
 			const map = mapRef.current;
 			if (cancelled || !map) return;
 			candidateMarker.current?.remove();
@@ -281,22 +428,26 @@ export function SiteVisitMap({
 			candidateMarker.current.on("dragend", () => {
 				const position = candidateMarker.current?.getLngLat();
 				if (!position) return;
+				suppressNextFlyToRef.current = true;
 				onCandidateChangeRef.current({
 					label: candidateRef.current?.label ?? "Pinned location",
 					longitude: position.lng,
 					latitude: position.lat,
 				});
 			});
-			if (!driveContoursRef.current)
+			if (!shouldSkipFly && !driveContoursRef.current)
 				map.flyTo({
 					center: [candidate.longitude, candidate.latitude],
-					zoom: 11,
+					zoom: Math.max(map.getZoom(), 11),
+					duration: 650,
+					essential: true,
 				});
 		});
 		return () => {
 			cancelled = true;
 		};
 	}, [candidate, status]);
+
 	useEffect(() => {
 		const map = mapRef.current;
 		if (!map || status !== "ready") return;
@@ -312,37 +463,24 @@ export function SiteVisitMap({
 			outer.geometry.type === "Polygon"
 				? outer.geometry.coordinates
 				: outer.geometry.coordinates.flat();
-		let west = Infinity;
-		let east = -Infinity;
-		let south = Infinity;
-		let north = -Infinity;
-		for (const ring of rings) {
-			for (const [longitude, latitude] of ring) {
-				west = Math.min(west, longitude);
-				east = Math.max(east, longitude);
-				south = Math.min(south, latitude);
-				north = Math.max(north, latitude);
-			}
-		}
-		if (west < east && south < north)
-			map.fitBounds(
-				[
-					[west, south],
-					[east, north],
-				],
-				{ padding: 42, maxZoom: 13 },
-			);
+		fitLineCoordinates(map, rings.flat(), 42, 13, 500);
 	}, [driveContours, status]);
+
 	useEffect(() => {
 		const map = mapRef.current;
 		if (!map || status !== "ready") return;
-		if (route) addRoute(map, route.geometry);
-		else {
+		if (route) {
+			addRoute(map, route.geometry);
+			if (!networkRef.current) {
+				fitLineCoordinates(map, route.geometry.coordinates, 64, 14, 550);
+			}
+		} else {
 			const source = map.getSource("site-visit-route");
 			if (source && "setData" in source)
 				source.setData({ type: "FeatureCollection", features: [] });
 		}
 	}, [route, status]);
+
 	useEffect(() => {
 		const map = mapRef.current;
 		if (!map || status !== "ready") return;
@@ -364,6 +502,12 @@ export function SiteVisitMap({
 		if (source && "setData" in source)
 			source.setData({ type: "FeatureCollection", features: [] });
 	}, [network, selectedDestinationCode, status]);
+
+	const canRetryWemap =
+		wemapEnabled &&
+		(status === "unavailable" ||
+			(status === "ready" && provider === "openstreetmap"));
+
 	return (
 		<>
 			<div
@@ -377,15 +521,26 @@ export function SiteVisitMap({
 				data-drive-contours={driveContours?.features.length ?? 0}
 			/>
 			{(status !== "ready" || provider === "openstreetmap") && (
-				<p className="site-visit-map-status" role="status">
-					{t(
-						status === "loading"
-							? "siteVisit.mapLoading"
-							: status === "unavailable"
-								? "siteVisit.mapUnavailable"
-								: "siteVisit.mapFallback",
+				<div className="site-visit-map-status" role="status">
+					<span>
+						{t(
+							status === "loading"
+								? "siteVisit.mapLoading"
+								: status === "unavailable"
+									? "siteVisit.mapUnavailable"
+									: "siteVisit.mapFallback",
+						)}
+					</span>
+					{canRetryWemap && (
+						<button
+							type="button"
+							className="btn site-visit-map-retry"
+							onClick={onRetry}
+						>
+							{t("siteVisit.mapRetry")}
+						</button>
 					)}
-				</p>
+				</div>
 			)}
 			{status === "ready" && (
 				<p className="site-visit-map-hint">
@@ -397,23 +552,31 @@ export function SiteVisitMap({
 }
 
 function addDriveTimeLayers(map: WemapMap, data: DriveContours) {
-	map.addSource(driveSource, { type: "geojson", data });
+	if (!map.getSource(driveSource)) {
+		map.addSource(driveSource, { type: "geojson", data });
+	}
 	for (const minutes of [30, 20, 10] as const) {
 		const color = driveColors[minutes];
-		map.addLayer({
-			id: `${driveSource}-fill-${minutes}`,
-			type: "fill",
-			source: driveSource,
-			filter: ["==", ["get", "minutes"], minutes],
-			paint: { "fill-color": color, "fill-opacity": 0.16 },
-		});
-		map.addLayer({
-			id: `${driveSource}-line-${minutes}`,
-			type: "line",
-			source: driveSource,
-			filter: ["==", ["get", "minutes"], minutes],
-			paint: { "line-color": color, "line-width": 2 },
-		});
+		const fillId = `${driveSource}-fill-${minutes}`;
+		const lineId = `${driveSource}-line-${minutes}`;
+		if (!map.getLayer(fillId)) {
+			map.addLayer({
+				id: fillId,
+				type: "fill",
+				source: driveSource,
+				filter: ["==", ["get", "minutes"], minutes],
+				paint: { "fill-color": color, "fill-opacity": 0.16 },
+			});
+		}
+		if (!map.getLayer(lineId)) {
+			map.addLayer({
+				id: lineId,
+				type: "line",
+				source: driveSource,
+				filter: ["==", ["get", "minutes"], minutes],
+				paint: { "line-color": color, "line-width": 2 },
+			});
+		}
 	}
 }
 
@@ -422,15 +585,24 @@ function addRoute(map: WemapMap, geometry: LineString) {
 		type: "FeatureCollection",
 		features: [{ type: "Feature", properties: {}, geometry }],
 	};
-	if (map.getLayer("site-visit-route")) map.removeLayer("site-visit-route");
-	if (map.getSource("site-visit-route")) map.removeSource("site-visit-route");
+	const existing = map.getSource("site-visit-route");
+	if (existing && "setData" in existing) {
+		existing.setData(data);
+		return;
+	}
 	map.addSource("site-visit-route", { type: "geojson", data });
-	map.addLayer({
-		id: "site-visit-route",
-		type: "line",
-		source: "site-visit-route",
-		paint: { "line-color": "#26406B", "line-width": 5, "line-opacity": 0.9 },
-	});
+	if (!map.getLayer("site-visit-route")) {
+		map.addLayer({
+			id: "site-visit-route",
+			type: "line",
+			source: "site-visit-route",
+			paint: {
+				"line-color": "#26406B",
+				"line-width": 5,
+				"line-opacity": 0.9,
+			},
+		});
+	}
 }
 
 function addNetwork(
@@ -442,7 +614,7 @@ function addNetwork(
 	selectedDestinationCode: string | null,
 ) {
 	const renderVersion = ++networkRenderVersion.current;
-	void import("wemap-gl-js").then(({ default: wemap }) => {
+	void loadWemapSdk().then(({ default: wemap }) => {
 		if (
 			renderVersion !== networkRenderVersion.current ||
 			map !== mapRef.current
@@ -484,39 +656,28 @@ function addNetwork(
 		source.setData(data);
 	} else {
 		map.addSource(sourceId, { type: "geojson", data });
-		map.addLayer({
-			id: layerId,
-			type: "line",
-			source: sourceId,
-			paint: {
-				"line-color": [
-					"case",
-					["boolean", ["get", "selected"], false],
-					"#B5432F",
-					["match", ["get", "status"], "baseline", "#E0AE3A", "#26406B"],
-				],
-				"line-width": ["case", ["boolean", ["get", "selected"], false], 6, 3],
-				"line-opacity": 0.7,
-			},
-		});
+		if (!map.getLayer(layerId)) {
+			map.addLayer({
+				id: layerId,
+				type: "line",
+				source: sourceId,
+				paint: {
+					"line-color": [
+						"case",
+						["boolean", ["get", "selected"], false],
+						"#B5432F",
+						["match", ["get", "status"], "baseline", "#E0AE3A", "#26406B"],
+					],
+					"line-width": ["case", ["boolean", ["get", "selected"], false], 6, 3],
+					"line-opacity": 0.7,
+				},
+			});
+		}
 	}
 	const selectedFeature = data.features.find(
 		(feature) => feature.properties.destinationCode === selectedDestinationCode,
 	);
 	if (selectedFeature) {
-		const coordinates = selectedFeature.geometry.coordinates;
-		const longitudes = coordinates.map(([longitude]) => longitude);
-		const latitudes = coordinates.map(([, latitude]) => latitude);
-		const minLongitude = Math.min(...longitudes);
-		const maxLongitude = Math.max(...longitudes);
-		const minLatitude = Math.min(...latitudes);
-		const maxLatitude = Math.max(...latitudes);
-		map.fitBounds(
-			[
-				[minLongitude, minLatitude],
-				[maxLongitude, maxLatitude],
-			],
-			{ padding: 72, maxZoom: 12, duration: 500 },
-		);
+		fitLineCoordinates(map, selectedFeature.geometry.coordinates, 72, 12, 500);
 	}
 }
