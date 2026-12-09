@@ -1,6 +1,13 @@
 "use client";
 
-import { createContext, useCallback, useContext, type ReactNode } from "react";
+import {
+	createContext,
+	useCallback,
+	useContext,
+	useEffect,
+	useState,
+	type ReactNode,
+} from "react";
 import {
 	formatDate,
 	formatNumber,
@@ -12,7 +19,15 @@ import {
 } from "./index";
 import { contentLocale, type Locale, type UiLocale } from "./locale";
 
-const LocaleContext = createContext<UiLocale>("en");
+type LocaleContextValue = {
+	locale: UiLocale;
+	setLocale: (locale: UiLocale) => void;
+};
+
+const LocaleContext = createContext<LocaleContextValue>({
+	locale: "en",
+	setLocale: () => undefined,
+});
 
 export function LocaleProvider({
 	locale,
@@ -21,19 +36,33 @@ export function LocaleProvider({
 	locale: UiLocale;
 	children: ReactNode;
 }) {
+	const [currentLocale, setCurrentLocale] = useState(locale);
+
+	useEffect(() => {
+		setCurrentLocale(locale);
+	}, [locale]);
+
 	return (
-		<LocaleContext.Provider value={locale}>{children}</LocaleContext.Provider>
+		<LocaleContext.Provider
+			value={{ locale: currentLocale, setLocale: setCurrentLocale }}
+		>
+			{children}
+		</LocaleContext.Provider>
 	);
 }
 
 /** Content locale (vi/en) for local copy objects and vi/en data records. */
 export function useLocale(): Locale {
-	return contentLocale(useContext(LocaleContext));
+	return contentLocale(useContext(LocaleContext).locale);
 }
 
 /** Full interface locale, including ja/ko/zh. */
 export function useUiLocale(): UiLocale {
-	return useContext(LocaleContext);
+	return useContext(LocaleContext).locale;
+}
+
+export function useSetUiLocale() {
+	return useContext(LocaleContext).setLocale;
 }
 
 export function useI18n() {

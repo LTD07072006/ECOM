@@ -83,14 +83,14 @@ test("home workspace toggles VI <-> EN cleanly and holds desktop/mobile viewport
 test("/decision compares provinces and renders CapexOpexSimulator without horizontal overflow", async ({
 	page,
 }) => {
-	await page.goto(`${baseUrl}/decision`);
+	await page.goto(`${baseUrl}/decision?sector=retail`);
 	await page.waitForLoadState("networkidle");
 
-	const sector = page.getByRole("combobox", { name: "Sector", exact: true });
-	await sector.selectOption("retail");
-
 	const places = page.getByRole("group", { name: "Provinces" });
-	await places.getByLabel("Hà Nội City", { exact: true }).check();
+	await expect(places).toBeVisible();
+	const hanoi = places.getByLabel("Hà Nội City", { exact: true });
+	await expect(hanoi).toBeVisible();
+	await hanoi.check();
 	await places.locator('input[type="checkbox"]:not(:checked)').first().check();
 
 	await expect(
