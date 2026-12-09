@@ -681,14 +681,21 @@ export function RetailScenario({
 		for (const item of local) merged.set(item.id, item);
 		setPdfCustomerRecords(Array.from(merged.values()));
 		setPdfOpen(true);
-		void fetch("/api/customer-research/surveys")
+	}
+
+	useEffect(() => {
+		if (!pdfOpen) return;
+		const controller = new AbortController();
+		void fetch("/api/customer-research/surveys", {
+			signal: controller.signal,
+		})
 			.then(async (res) => {
 				if (!res.ok) return;
 				const body = (await res.json()) as {
 					data?: { records?: CustomerResearchRecord[] };
 				};
 				const db = body.data?.records ?? [];
-				if (db.length === 0) return;
+				if (controller.signal.aborted || db.length === 0) return;
 				const combined = new Map<string, CustomerResearchRecord>();
 				for (const item of SEED_CUSTOMER_RECORDS) combined.set(item.id, item);
 				for (const item of db) combined.set(item.id, item);
@@ -698,7 +705,8 @@ export function RetailScenario({
 				setPdfCustomerRecords(Array.from(combined.values()));
 			})
 			.catch(() => {});
-	}
+		return () => controller.abort();
+	}, [pdfOpen]);
 
 	const eligibleShortlistCount = shortlistIds.filter((id) =>
 		candidates.some((profile) => profile.id === id),

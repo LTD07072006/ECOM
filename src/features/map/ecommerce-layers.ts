@@ -336,10 +336,10 @@ const ECOM_LAYER_META: Record<
 			"Estimated last-mile pick-up points, fulfillment centers, and logistics nodes per 100,000 residents.",
 	},
 	DELIVERY_SLA_HOURS: {
-		label: "Estimated delivery SLA (hours)",
+		label: "Estimated delivery SLA (hours, lower is faster)",
 		unit: "hours",
 		definition:
-			"Estimated standard parcel delivery lead time from national fulfillment mega-hubs (Hà Nội, Đà Nẵng, TP.HCM).",
+			"Estimated standard parcel delivery lead time from national fulfillment mega-hubs (Hà Nội, Đà Nẵng, TP.HCM); lower hours indicate faster last-mile fulfillment (≤24h tier).",
 	},
 	MARKET_WHITESPACE: {
 		label: "Market White-space Index (high demand / low rivalry)",

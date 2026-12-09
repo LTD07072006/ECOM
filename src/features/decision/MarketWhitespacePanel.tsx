@@ -53,11 +53,11 @@ export function MarketWhitespacePanel({
 	const visibleRows = expanded ? filteredRows : filteredRows.slice(0, 10);
 
 	const askAiWhitespace = () => {
-		const topFive = filteredRows.slice(0, 5);
+		const topFive = (filteredRows.length > 0 ? filteredRows : rows).slice(0, 5);
 		const summaryLines = topFive
 			.map(
 				(row) =>
-					`- ${row.name} (${row.code}): White-space ${row.whitespaceScore}/100 (${isVi ? WHITESPACE_TIER_META[row.tier].vi : WHITESPACE_TIER_META[row.tier].en}), Cầu ${row.demandScore}/100, Cạnh tranh ${row.competitionDensity}/100, TMĐT ~${row.onlinePenetrationPct}%, Fulfillment ${row.fulfillmentDensity} điểm/100k dân, SLA ~${row.deliverySlaHours}h.`,
+					`- ${row.name} (${row.code}): White-space ${row.whitespaceScore}/100 (${isVi ? WHITESPACE_TIER_META[row.tier].vi : WHITESPACE_TIER_META[row.tier].en}), ${isVi ? "Cầu" : "Demand"} ${row.demandScore}/100, ${isVi ? "Cạnh tranh" : "Rivalry"} ${row.competitionDensity}/100, ${isVi ? "TMĐT" : "Online"} ~${row.onlinePenetrationPct}%, Fulfillment ${row.fulfillmentDensity} ${isVi ? "điểm/100k dân" : "pts/100k"}, SLA ~${row.deliverySlaHours}h.`,
 			)
 			.join("\n");
 		const prompt = isVi
@@ -199,87 +199,107 @@ export function MarketWhitespacePanel({
 						</tr>
 					</thead>
 					<tbody>
-						{visibleRows.map((row) => {
-							const meta = WHITESPACE_TIER_META[row.tier];
-							const isSelected = selectedSet.has(row.id);
-							return (
-								<tr
-									key={row.id}
-									className={isSelected ? "is-selected-row" : undefined}
-								>
-									<th scope="row">
-										<strong>{row.name}</strong>
-										<small className="muted">
-											{" "}
-											({row.code})
-											{row.retailPerCapita !== null
-												? ` · ${formatNumber(row.retailPerCapita)}M/ng`
-												: ""}
-										</small>
-									</th>
-									<td>
-										<span
-											className="whitespace-tier-badge"
-											style={{ color: meta.color, backgroundColor: meta.bg }}
-										>
-											{isVi ? meta.vi : meta.en}
-										</span>
-									</td>
-									<td>
-										<div className="whitespace-dual-bars">
-											<span className="whitespace-bar-row">
-												<small>Cầu {row.demandScore}</small>
-												<span className="whitespace-track">
-													<span
-														className="whitespace-fill-demand"
-														style={{ width: `${row.demandScore}%` }}
-													/>
-												</span>
+						{visibleRows.length === 0 ? (
+							<tr>
+								<td colSpan={7} className="muted">
+									{isVi
+										? "Không có địa bàn nào khớp bộ lọc hiện tại."
+										: "No provinces match the current filter."}
+								</td>
+							</tr>
+						) : (
+							visibleRows.map((row) => {
+								const meta = WHITESPACE_TIER_META[row.tier];
+								const isSelected = selectedSet.has(row.id);
+								return (
+									<tr
+										key={row.id}
+										className={isSelected ? "is-selected-row" : undefined}
+									>
+										<th scope="row">
+											<strong>{row.name}</strong>
+											<small className="muted">
+												{" "}
+												({row.code})
+												{row.retailPerCapita !== null
+													? ` · ${formatNumber(row.retailPerCapita)}${isVi ? "M/ng" : "M/cap"}`
+													: ""}
+											</small>
+										</th>
+										<td>
+											<span
+												className="whitespace-tier-badge"
+												style={{ color: meta.color, backgroundColor: meta.bg }}
+											>
+												{isVi ? meta.vi : meta.en}
 											</span>
-											<span className="whitespace-bar-row">
-												<small>C.tranh {row.competitionDensity}</small>
-												<span className="whitespace-track">
-													<span
-														className="whitespace-fill-comp"
-														style={{ width: `${row.competitionDensity}%` }}
-													/>
+										</td>
+										<td>
+											<div className="whitespace-dual-bars">
+												<span className="whitespace-bar-row">
+													<small>
+														{isVi ? "Cầu" : "Demand"} {row.demandScore}
+													</small>
+													<span className="whitespace-track">
+														<span
+															className="whitespace-fill-demand"
+															style={{ width: `${row.demandScore}%` }}
+														/>
+													</span>
 												</span>
+												<span className="whitespace-bar-row">
+													<small>
+														{isVi ? "C.tranh" : "Rivalry"}{" "}
+														{row.competitionDensity}
+													</small>
+													<span className="whitespace-track">
+														<span
+															className="whitespace-fill-comp"
+															style={{ width: `${row.competitionDensity}%` }}
+														/>
+													</span>
+												</span>
+											</div>
+										</td>
+										<td className="num">
+											<strong>{row.whitespaceScore}</strong>/100
+										</td>
+										<td>
+											<span>
+												{row.onlinePenetrationPct}% {isVi ? "TMĐT" : "Online"}
 											</span>
-										</div>
-									</td>
-									<td className="num">
-										<strong>{row.whitespaceScore}</strong>/100
-									</td>
-									<td>
-										<span>{row.onlinePenetrationPct}% TMĐT</span>
-										<br />
-										<small className="muted">
-											{row.fulfillmentDensity} {isVi ? "điểm/100k" : "pts/100k"}
-										</small>
-									</td>
-									<td>
-										<span className={`whitespace-sla-badge is-${row.slaTier}`}>
-											≤ {row.deliverySlaHours}h ({row.slaTier})
-										</span>
-									</td>
-									<td>
-										<button
-											type="button"
-											className={`btn btn-sm ${isSelected ? "btn-primary" : "btn-quiet"}`}
-											onClick={() => onToggleProvince(row.id)}
-										>
-											{isSelected
-												? isVi
-													? "Đang chọn"
-													: "Selected"
-												: isVi
-													? "So sánh"
-													: "Compare"}
-										</button>
-									</td>
-								</tr>
-							);
-						})}
+											<br />
+											<small className="muted">
+												{row.fulfillmentDensity}{" "}
+												{isVi ? "điểm/100k" : "pts/100k"}
+											</small>
+										</td>
+										<td>
+											<span
+												className={`whitespace-sla-badge is-${row.slaTier}`}
+											>
+												≤ {row.deliverySlaHours}h ({row.slaTier})
+											</span>
+										</td>
+										<td>
+											<button
+												type="button"
+												className={`btn btn-sm ${isSelected ? "btn-primary" : "btn-quiet"}`}
+												onClick={() => onToggleProvince(row.id)}
+											>
+												{isSelected
+													? isVi
+														? "Đang chọn"
+														: "Selected"
+													: isVi
+														? "So sánh"
+														: "Compare"}
+											</button>
+										</td>
+									</tr>
+								);
+							})
+						)}
 					</tbody>
 				</table>
 			</div>

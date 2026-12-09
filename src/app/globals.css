@@ -1234,29 +1234,36 @@ th,
 	.cost-chart {
 		break-inside: avoid;
 	}
-	:where(body.ecom-printing-pdf) {
+	body.ecom-printing-pdf {
 		background: #ffffff;
 		-webkit-print-color-adjust: exact;
 		print-color-adjust: exact;
 	}
-	:where(body.ecom-printing-pdf) * {
-		visibility: hidden;
-	}
-	:where(body.ecom-printing-pdf) .pdf-report-backdrop,
-	:where(body.ecom-printing-pdf) .pdf-report-modal,
-	:where(body.ecom-printing-pdf) #ecom-pdf-report-sheet,
-	:where(body.ecom-printing-pdf) #ecom-pdf-report-sheet * {
-		visibility: visible;
-	}
-	:where(body.ecom-printing-pdf) .pdf-report-backdrop {
-		position: static;
-		background: transparent;
-		padding: 0;
+	body.ecom-printing-pdf :has(#ecom-pdf-report-sheet) {
 		overflow: visible;
 	}
-	:where(body.ecom-printing-pdf) .pdf-report-modal {
+	body.ecom-printing-pdf
+		:has(#ecom-pdf-report-sheet)
+		> :not(:has(#ecom-pdf-report-sheet), #ecom-pdf-report-sheet) {
+		display: none;
+	}
+	body.ecom-printing-pdf .pdf-report-backdrop {
+		position: static;
+		inset: auto;
+		background: transparent;
+		padding: 0;
+		display: block;
+		overflow: visible;
+	}
+	body.ecom-printing-pdf .pdf-report-modal {
 		box-shadow: none;
+		border-radius: 0;
 		padding: 0;
 		width: 100%;
+		max-width: none;
+	}
+	body.ecom-printing-pdf .pdf-card {
+		overflow: visible;
+		break-inside: avoid;
 	}
 }

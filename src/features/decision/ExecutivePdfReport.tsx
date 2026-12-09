@@ -156,6 +156,15 @@ export function ExecutivePdfReport({
 		return () => window.removeEventListener("keydown", onKey);
 	}, [open, onClose]);
 
+	useEffect(() => {
+		if (!open) {
+			document.body.classList.remove("ecom-printing-pdf");
+		}
+		return () => {
+			document.body.classList.remove("ecom-printing-pdf");
+		};
+	}, [open]);
+
 	const focusProvinces = useMemo(() => {
 		if (chosenProvinces.length > 0) return chosenProvinces;
 		const topIds = new Set(whitespaceRows.slice(0, 3).map((r) => r.id));
@@ -198,14 +207,20 @@ export function ExecutivePdfReport({
 
 	const triggerPrintPdf = () => {
 		document.body.classList.add("ecom-printing-pdf");
-		let cleaned = false;
+		const mql =
+			typeof window.matchMedia === "function"
+				? window.matchMedia("print")
+				: null;
 		const cleanup = () => {
-			if (cleaned) return;
-			cleaned = true;
 			document.body.classList.remove("ecom-printing-pdf");
+			window.removeEventListener("afterprint", cleanup);
+			mql?.removeEventListener("change", onPrintMediaChange);
 		};
-		window.addEventListener("afterprint", cleanup, { once: true });
-		window.setTimeout(cleanup, 1500);
+		const onPrintMediaChange = (event: MediaQueryListEvent) => {
+			if (!event.matches) cleanup();
+		};
+		window.addEventListener("afterprint", cleanup);
+		mql?.addEventListener("change", onPrintMediaChange);
 		window.print();
 	};
 
@@ -290,6 +305,12 @@ export function ExecutivePdfReport({
 			role="dialog"
 			aria-modal="true"
 			aria-labelledby="pdf-report-heading"
+			onClick={(event) => {
+				if (event.target === event.currentTarget) onClose();
+			}}
+			onKeyDown={(event) => {
+				if (event.key === "Escape") onClose();
+			}}
 		>
 			<div className="pdf-report-modal">
 				<div className="pdf-report-toolbar no-print">
@@ -413,8 +434,9 @@ export function ExecutivePdfReport({
 												/>
 												{isChosen && (
 													<text
-														x={cx + 8}
+														x={cx > 165 ? cx - 8 : cx + 8}
 														y={cy + 3}
+														textAnchor={cx > 165 ? "end" : "start"}
 														fontSize="8.5"
 														fontWeight="700"
 														fill="#142d43"
@@ -443,7 +465,19 @@ export function ExecutivePdfReport({
 								}
 							>
 								<rect width="480" height="260" fill="#fafaf7" rx="8" />
-								{points.length >= 3 && (
+								{points.length < 3 ? (
+									<text
+										x="240"
+										y="132"
+										textAnchor="middle"
+										fontSize="10"
+										fill="#57534e"
+									>
+										{isVi
+											? "Cần tối thiểu 3 tỉnh có đủ chỉ số bán lẻ & GRDP để vẽ ma trận."
+											: "At least 3 provinces with retail and GRDP figures are required."}
+									</text>
+								) : (
 									<>
 										<line
 											x1={mx(matrix.medianX)}
@@ -461,10 +495,57 @@ export function ExecutivePdfReport({
 											stroke="#cbd5e1"
 											strokeDasharray="4 4"
 										/>
+										<text
+											x="462"
+											y="26"
+											textAnchor="end"
+											fontSize="8"
+											fill="#3E7C67"
+										>
+											{isVi ? "Ưu tiên thâm nhập" : "Priority entry"}
+										</text>
+										<text
+											x="48"
+											y="26"
+											textAnchor="start"
+											fontSize="8"
+											fill="#26406B"
+										>
+											{isVi ? "Ngách sức mua cao" : "High-income niche"}
+										</text>
+										<text
+											x="462"
+											y="226"
+											textAnchor="end"
+											fontSize="8"
+											fill="#9a6b10"
+										>
+											{isVi ? "Tiềm năng quy mô" : "Scale market"}
+										</text>
+										<text
+											x="462"
+											y="250"
+											textAnchor="end"
+											fontSize="8.5"
+											fill="#57534e"
+										>
+											{isVi ? "Quy mô bán lẻ →" : "Retail scale →"}
+										</text>
+										<text
+											x="12"
+											y="24"
+											textAnchor="start"
+											fontSize="8.5"
+											fill="#57534e"
+										>
+											{isVi ? "↑ GRDP/ng" : "↑ GRDP/cap"}
+										</text>
 										{points.map((pt) => {
 											const isChosen = focusIds.has(pt.id);
 											const cx = mx(pt.xValue);
 											const cy = my(pt.yValue);
+											const labelX = Math.min(424, Math.max(56, cx));
+											const labelY = Math.max(22, cy - 10);
 											return (
 												<g key={pt.id}>
 													<circle
@@ -478,8 +559,8 @@ export function ExecutivePdfReport({
 													/>
 													{isChosen && (
 														<text
-															x={cx}
-															y={cy - 10}
+															x={labelX}
+															y={labelY}
 															textAnchor="middle"
 															fontSize="8.5"
 															fontWeight="700"
@@ -559,22 +640,32 @@ export function ExecutivePdfReport({
 								</tr>
 							</thead>
 							<tbody>
-								{matchingMisRecords.map((rec) => (
-									<tr key={rec.id}>
-										<td>
-											{rec.provinceName}
-											{rec.wardOrCommune ? ` · ${rec.wardOrCommune}` : ""}
+								{matchingMisRecords.length === 0 ? (
+									<tr>
+										<td colSpan={6} className="muted">
+											{isVi
+												? "Chưa có khảo sát khách hàng cho địa bàn này — hãy nhập hoặc đồng bộ tại /customer-research."
+												: "No customer surveys available for this province yet — add or sync records on /customer-research."}
 										</td>
-										<td>{rec.segmentLabel}</td>
-										<td>{rec.unmetNeedsRate}%</td>
-										<td>
-											{rec.preferredChannels[0]?.channel ?? "—"} (
-											{rec.preferredChannels[0]?.sharePercent ?? 0}%)
-										</td>
-										<td>{rec.wtpBand}</td>
-										<td>{formatNumber(rec.sampleSize)}</td>
 									</tr>
-								))}
+								) : (
+									matchingMisRecords.map((rec) => (
+										<tr key={rec.id}>
+											<td>
+												{rec.provinceName}
+												{rec.wardOrCommune ? ` · ${rec.wardOrCommune}` : ""}
+											</td>
+											<td>{rec.segmentLabel}</td>
+											<td>{rec.unmetNeedsRate}%</td>
+											<td>
+												{rec.preferredChannels[0]?.channel ?? "—"} (
+												{rec.preferredChannels[0]?.sharePercent ?? 0}%)
+											</td>
+											<td>{rec.wtpBand}</td>
+											<td>{formatNumber(rec.sampleSize)}</td>
+										</tr>
+									))
+								)}
 							</tbody>
 						</table>
 					</section>
