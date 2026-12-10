@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { TransactionSql } from "postgres";
-import { applyStatementBudget, databasePool } from "../../db/pool";
+import { databasePool, runBudgetedStatement } from "../../db/pool";
 import { safeSourceUrl } from "../../lib/source-url";
 import type { SectorId } from "./model";
 import {
@@ -115,8 +115,9 @@ async function loadStudies(options: {
 	return await databasePool().begin(
 		"isolation level repeatable read read only",
 		async (tx) => {
-			await applyStatementBudget(tx, options.deadlineAt, options.signal);
-			const studies = await tx<StudyRow[]>`
+			const studies = await runBudgetedStatement(
+				tx,
+				tx<StudyRow[]>`
       select study_id, code, sector, title_vi, title_en, segment, segment_profile, method, sample_size,
         period_start::text, period_end::text, period_label, source_name, source_url, is_demo,
         publication_status, verified_at::text, verified_by, verification_reference
@@ -132,25 +133,35 @@ async function loadStudies(options: {
           )
         ))
       order by period_end desc, code asc
-    `.signal(options.signal);
+    `,
+				options,
+			);
 			if (!studies.length) return [];
 			const studyIds = studies.map((study) => study.study_id);
-			const [questions, aggregates] = await Promise.all([
-				tx<QuestionRow[]>`
+			const questionsQuery = tx<QuestionRow[]>`
         select question_id, study_id, question_code, prompt_vi, prompt_en, response_type
         from market_entry.survey_questions
         where study_id = any(${studyIds}::uuid[])
         order by question_code asc
-      `.signal(options.signal),
-				tx<AggregateRow[]>`
+      `;
+			const aggregatesQuery = tx<AggregateRow[]>`
         select a.aggregate_id, a.study_id, a.question_id, q.question_code, a.geo_id,
           a.sample_size, a.option_label, a.value_percent, a.value_numeric, a.unit, a.quality_status
         from market_entry.survey_aggregates a
         join market_entry.survey_questions q on q.question_id = a.question_id and q.study_id = a.study_id
         where a.study_id = any(${studyIds}::uuid[])
         order by q.question_code asc, a.geo_id asc, a.option_label asc
-      `.signal(options.signal),
-			]);
+      `;
+			const [questions, aggregates] =
+				options.deadlineAt === undefined
+					? await Promise.all([
+							questionsQuery.signal(options.signal),
+							aggregatesQuery.signal(options.signal),
+						])
+					: [
+							await runBudgetedStatement(tx, questionsQuery, options),
+							await runBudgetedStatement(tx, aggregatesQuery, options),
+						];
 
 			const questionsByStudy = Map.groupBy(questions, (row) => row.study_id);
 			const aggregatesByStudy = Map.groupBy(aggregates, (row) => row.study_id);

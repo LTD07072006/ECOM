@@ -17,22 +17,26 @@ function resolvePoolSsl():
 	};
 }
 
-/**
- * Cancels this transaction's statements server-side once `deadlineAt` passes, so a
- * queued or slow read cannot hold a shared pool connection past its budget.
- */
-export async function applyStatementBudget(
+export type DatabaseDeadline = { deadlineAt?: number; signal?: AbortSignal };
+
+/** Set the remaining server-side budget immediately before executing this statement. */
+export async function runBudgetedStatement<
+	T extends readonly (object | undefined)[],
+>(
 	sql: postgres.TransactionSql,
-	deadlineAt: number | undefined,
-	signal?: AbortSignal,
-): Promise<void> {
+	query: postgres.PendingQuery<T>,
+	{ deadlineAt, signal }: DatabaseDeadline,
+) {
 	signal?.throwIfAborted();
-	if (!deadlineAt) return;
-	const ms = Math.ceil(deadlineAt - Date.now());
-	if (ms <= 0) throw new Error("PostGIS read deadline passed");
-	await sql`select set_config('statement_timeout', ${String(ms)}, true)`.signal(
-		signal,
-	);
+	if (deadlineAt !== undefined) {
+		const ms = Math.ceil(deadlineAt - Date.now());
+		if (ms <= 0) throw new Error("PostGIS read deadline passed");
+		await sql`select set_config('statement_timeout', ${String(ms)}, true)`.signal(
+			signal,
+		);
+	}
+	signal?.throwIfAborted();
+	return query.signal(signal);
 }
 
 export function databasePool() {

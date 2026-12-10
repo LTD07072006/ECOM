@@ -1,10 +1,41 @@
 import { randomBytes } from "node:crypto";
 import { expect, test } from "bun:test";
 import postgres from "postgres";
+import { runBudgetedStatement } from "../../src/db/pool";
 import { readInitialCustomerResearch } from "../../src/features/customer-research/initial-read";
 
 const databaseTest =
 	process.env.RUN_INQUIRY_DB_TESTS === "1" ? test : test.skip;
+
+databaseTest(
+	"Postgres itself cancels a statement using the remaining deadline",
+	async () => {
+		const url = new URL(process.env.DATABASE_URL ?? "");
+		if (
+			url.hostname !== "127.0.0.1" ||
+			!/^\/ecom_inquiry_it_[a-z0-9_]+$/.test(url.pathname)
+		) {
+			throw new Error("Use a disposable local inquiry database.");
+		}
+		const sql = postgres(url.toString(), { max: 1 });
+		try {
+			await expect(
+				sql.begin(async (tx) => {
+					const budget = { deadlineAt: Date.now() + 500 };
+					await runBudgetedStatement(tx, tx`select pg_sleep(0.3)`, budget);
+					await runBudgetedStatement(tx, tx`select pg_sleep(0.3)`, budget);
+				}),
+			).rejects.toMatchObject({
+				code: "57014",
+				message: "canceling statement due to statement timeout",
+			});
+			const [probe] = await sql<{ ready: number }[]>`select 1 as ready`;
+			expect(probe.ready).toBe(1);
+		} finally {
+			await sql.end({ timeout: 5 });
+		}
+	},
+);
 
 databaseTest(
 	"SSR research shares the profile quota and releases a blocked query",

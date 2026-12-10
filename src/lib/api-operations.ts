@@ -1,6 +1,11 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { isIP } from "node:net";
-import { databasePool } from "../db/pool";
+import type { TransactionSql } from "postgres";
+import {
+	databasePool,
+	type DatabaseDeadline,
+	runBudgetedStatement,
+} from "../db/pool";
 import { persistObservabilityEvent } from "../features/observability/repository";
 import { verifyRequestOperatorSession } from "../features/releases/authorization";
 import { error, verifySameOriginMutation } from "./http";
@@ -141,9 +146,9 @@ function trustedClient(request: Request, scope: string) {
 async function takeQuota(
 	route: QuotaRoute,
 	request: Request,
-	signal?: AbortSignal,
+	budget?: DatabaseDeadline,
 ) {
-	signal?.throwIfAborted();
+	budget?.signal?.throwIfAborted();
 	const limit = limits[route];
 	const ceiling = ceilings[route];
 	const scope =
@@ -155,7 +160,8 @@ async function takeQuota(
 	if (process.env.NODE_ENV === "production") {
 		const sql = databasePool();
 		const now = Date.now();
-		if (now >= nextQuotaCleanup) {
+		// API traffic performs housekeeping; a bounded render only needs admission.
+		if (!budget && now >= nextQuotaCleanup) {
 			nextQuotaCleanup = now + minute;
 			const cleanup = sql`delete from market_entry.api_client_quotas
         where (route, client_key) in (
@@ -163,10 +169,11 @@ async function takeQuota(
           where window_start < statement_timestamp() - interval '1 hour'
           order by window_start limit 5000
         ) and window_start < statement_timestamp() - interval '1 hour'`;
-			await (signal ? cleanup.signal(signal) : cleanup);
+			await cleanup;
 		}
-		signal?.throwIfAborted();
-		const lookup = sql<{ limited: boolean; retry_after: number }[]>`
+		const lookup = (tx: typeof sql | TransactionSql) => tx<
+			{ limited: boolean; retry_after: number }[]
+		>`
       with client_quota as (
         insert into market_entry.api_client_quotas (route, client_key, window_start, requests)
         select ${scope}, ${client}, date_trunc('minute', statement_timestamp()), 1
@@ -192,7 +199,9 @@ async function takeQuota(
         greatest(1, ceil(extract(epoch from (date_trunc('minute', statement_timestamp()) +
           interval '1 minute' - clock_timestamp()))))::int as retry_after
     `;
-		const [bucket] = await (signal ? lookup.signal(signal) : lookup);
+		const [bucket] = budget
+			? await sql.begin((tx) => runBudgetedStatement(tx, lookup(tx), budget))
+			: await lookup(sql);
 		return { untrusted: false, wait: bucket.limited ? bucket.retry_after : 0 };
 	}
 
@@ -224,8 +233,11 @@ async function takeQuota(
  * Trusted-ingress plus shared profile quota for server renders that must not read
  * PostGIS ungated. Same gate and counter `observeApi("profile", …)` applies.
  */
-export function admitProfileRequest(request: Request, signal: AbortSignal) {
-	return takeQuota("profile", request, signal);
+export function admitProfileRequest(
+	request: Request,
+	budget: DatabaseDeadline,
+) {
+	return takeQuota("profile", request, budget);
 }
 
 export function errorCode(cause: unknown): string {

@@ -10,20 +10,20 @@ export async function readInitialCustomerResearch(requestHeaders: Headers) {
 	if (activeReads >= 2) return UNAVAILABLE;
 	activeReads += 1;
 	const controller = new AbortController();
-	const deadlineAt = Date.now() + TIMEOUT_MS;
+	const budget = {
+		signal: controller.signal,
+		deadlineAt: Date.now() + TIMEOUT_MS,
+	};
 	const work = (async () => {
 		const admission = await admitProfileRequest(
 			new Request("http://localhost/customer-research", {
 				headers: requestHeaders,
 			}),
-			controller.signal,
+			budget,
 		);
-		if (admission.untrusted || admission.wait || controller.signal.aborted)
+		if (admission.untrusted || admission.wait || budget.signal.aborted)
 			return UNAVAILABLE;
-		return loadPersistedCustomerResearchRecords(undefined, {
-			signal: controller.signal,
-			deadlineAt,
-		});
+		return loadPersistedCustomerResearchRecords(undefined, budget);
 	})()
 		.catch(() => UNAVAILABLE)
 		.finally(() => {

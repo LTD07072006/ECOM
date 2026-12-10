@@ -1,6 +1,10 @@
 import type postgres from "postgres";
 import type { MultiPolygon, Polygon } from "geojson";
-import { databasePool } from "../../db/pool";
+import {
+	type DatabaseDeadline,
+	databasePool,
+	runBudgetedStatement,
+} from "../../db/pool";
 import { safeSourceUrl } from "../../lib/source-url";
 import { searchTerms } from "./domain";
 import { defaultCohortOrderSql, usableCoverageSql } from "./cohort-policy";
@@ -108,11 +112,13 @@ export function publicReleaseConditions(sql: postgres.TransactionSql) {
 
 export async function loadPublishedGeography(
 	sql: postgres.TransactionSql,
-	signal?: AbortSignal,
+	budget: DatabaseDeadline = {},
 ) {
-	const [release] = await sql<
-		(DatasetRow & { geography_version_id: string; geography_code: string })[]
-	>`
+	const [release] = await runBudgetedStatement(
+		sql,
+		sql<
+			(DatasetRow & { geography_version_id: string; geography_code: string })[]
+		>`
     select geography.geography_version_id, geography.code as geography_code, ${publishedDatasetColumns(sql)}
     from market_entry.geography_versions as geography
     join market_entry.dataset_versions as dataset on dataset.dataset_version_id = geography.dataset_version_id
@@ -122,7 +128,9 @@ export async function loadPublishedGeography(
       and ${publicReleaseConditions(sql)}
     order by geography.effective_from desc, dataset.published_at desc, geography.code desc
     limit 1
-  `.signal(signal);
+  `,
+		budget,
+	);
 	return release;
 }
 

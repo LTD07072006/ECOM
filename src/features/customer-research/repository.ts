@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { applyStatementBudget, databasePool } from "../../db/pool";
+import {
+	type DatabaseDeadline,
+	databasePool,
+	runBudgetedStatement,
+} from "../../db/pool";
 import type { SectorId } from "../decision/model";
 import {
 	loadPublishedSurveyStudiesResult,
@@ -264,20 +268,13 @@ export function mapStudyToCustomerResearchRecords(
 		.filter((item): item is CustomerResearchRecord => item !== null);
 }
 
-export interface CustomerResearchReadBudget {
-	/** Aborts the read; postgres.js cancels the query, sent or not. */
-	signal?: AbortSignal;
-	/** Transaction-local statement deadline so queued work cannot outlive it. */
-	deadlineAt?: number;
-}
-
 export async function loadPersistedCustomerResearchRecords(
 	filters?: {
 		provinceCode?: string;
 		sector?: string;
 		customerType?: CustomerType;
 	},
-	budget: CustomerResearchReadBudget = {},
+	budget: DatabaseDeadline = {},
 ): Promise<{
 	mode: "database" | "unavailable";
 	records: CustomerResearchRecord[];
@@ -300,25 +297,28 @@ export async function loadPersistedCustomerResearchRecords(
 		const releaseProvinces = await databasePool().begin(
 			"isolation level repeatable read read only",
 			async (sql) => {
-				await applyStatementBudget(sql, budget.deadlineAt, budget.signal);
-				const release = await loadPublishedGeography(sql, budget.signal);
+				const release = await loadPublishedGeography(sql, budget);
 				if (release) {
-					return sql<
-						{ geo_id: string; admin_code: string; display_name: string }[]
-					>`
+					return runBudgetedStatement(
+						sql,
+						sql<{ geo_id: string; admin_code: string; display_name: string }[]>`
       select geo.geo_id, geo.admin_code, geo.display_name
       from market_entry.geo_units geo
       where geo.level = 'province' and geo.geography_version_id = ${release.geography_version_id}
-    `.signal(budget.signal);
+    `,
+						budget,
+					);
 				}
-				return sql<
-					{ geo_id: string; admin_code: string; display_name: string }[]
-				>`
+				return runBudgetedStatement(
+					sql,
+					sql<{ geo_id: string; admin_code: string; display_name: string }[]>`
       select geo.geo_id, geo.admin_code, geo.display_name
       from market_entry.geo_units geo
       join market_entry.geography_versions gv on gv.geography_version_id = geo.geography_version_id
       where geo.level = 'province' and gv.status = 'active'
-    `.signal(budget.signal);
+    `,
+					budget,
+				);
 			},
 		);
 		const provinceMeta = new Map(
