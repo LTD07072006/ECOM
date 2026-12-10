@@ -2,9 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { InvestorChatWidget } from "../features/ai/InvestorChatWidget";
 import { InquiryDialog } from "../features/inquiries/InquiryDialog";
+import {
+	prefetchNetwork,
+	shouldIntentPrefetch,
+} from "../features/navigation/intent-prefetch";
 import { useI18n } from "../lib/i18n/provider";
 import { LocaleSwitcher } from "../lib/i18n/switcher";
 
@@ -39,6 +43,41 @@ function navItems(
 	];
 }
 
+function IntentNavLink({
+	item,
+	currentLabel,
+}: {
+	item: NavItem;
+	currentLabel?: string;
+}) {
+	// Next prefetches on viewport entry by default. Keep every route cold until
+	// the visitor points at or focuses this link, then warm only once.
+	const [prefetch, setPrefetch] = useState(false);
+
+	function warm() {
+		if (prefetch) return;
+		if (!shouldIntentPrefetch(item.href, prefetchNetwork())) return;
+		setPrefetch(true);
+	}
+
+	return (
+		<Link
+			href={item.href}
+			className="site-nav-link"
+			prefetch={prefetch ? null : false}
+			aria-current={item.current ? "page" : undefined}
+			onPointerEnter={warm}
+			onPointerDown={warm}
+			onFocus={warm}
+		>
+			<span className="site-nav-link-label">{item.label}</span>
+			{currentLabel && item.current && (
+				<span className="site-nav-link-state">{currentLabel}</span>
+			)}
+		</Link>
+	);
+}
+
 function NavLinks({
 	items,
 	currentLabel,
@@ -50,17 +89,11 @@ function NavLinks({
 	return (
 		<>
 			{items.map((item) => (
-				<Link
+				<IntentNavLink
 					key={item.href}
-					href={item.href}
-					className="site-nav-link"
-					aria-current={item.current ? "page" : undefined}
-				>
-					<span className="site-nav-link-label">{item.label}</span>
-					{currentLabel && item.current && (
-						<span className="site-nav-link-state">{currentLabel}</span>
-					)}
-				</Link>
+					item={item}
+					currentLabel={currentLabel}
+				/>
 			))}
 		</>
 	);
@@ -103,12 +136,12 @@ export function SiteHeader() {
 					<div className="site-header-top">
 						{pathname === "/" ? (
 							<h1 className="site-brand-heading">
-								<Link href="/" className="site-brand">
+								<Link href="/" className="site-brand" prefetch={false}>
 									{t("home.title")}
 								</Link>
 							</h1>
 						) : (
-							<Link href="/" className="site-brand">
+							<Link href="/" className="site-brand" prefetch={false}>
 								{t("home.title")}
 							</Link>
 						)}
