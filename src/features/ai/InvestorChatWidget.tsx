@@ -294,15 +294,11 @@ export function InvestorChatWidget() {
 
 			{open &&
 				createPortal(
-					// biome-ignore lint/a11y/useKeyWithClickEvents: the backdrop only dismisses the modal; Escape and the Close button are the keyboard path
 					<dialog
 						ref={dialogRef}
 						id="investor-chat-drawer"
 						className="chat-drawer"
 						aria-labelledby="investor-chat-title"
-						onClick={(event) => {
-							if (event.target === event.currentTarget) setOpen(false);
-						}}
 					>
 						<header className="chat-drawer-header">
 							<div>

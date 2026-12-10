@@ -168,6 +168,32 @@ test.describe("intent prefetch (production router)", () => {
 		).toBeVisible();
 	});
 
+	test("a warmed site visit uses the newly selected language for its tab title", async ({
+		page,
+		context,
+	}) => {
+		await context.addCookies([
+			{ name: "ecom_locale", value: "en", url: baseUrl },
+		]);
+		await page.setViewportSize({ width: 1280, height: 900 });
+		await page.goto(`${baseUrl}/customer-research`);
+		await waitForHydration(page);
+		const link = page.locator('.site-nav--bar a[href="/site-visit"]');
+		const warmed = page.waitForResponse(
+			(response) =>
+				new URL(response.url()).pathname === "/site-visit" &&
+				isPrefetch(response.request()),
+		);
+		await link.hover();
+		expect(await (await warmed).finished()).toBeNull();
+		await page
+			.getByRole("combobox", { name: "Language", exact: true })
+			.selectOption("ja");
+		await link.click();
+		await expect(page).toHaveURL((url) => url.pathname === "/site-visit");
+		await expect(page).toHaveTitle("ベトナム市場情報");
+	});
+
 	test("data saver suppresses intent prefetch", async ({ browser }) => {
 		const { context, page } = await englishContext(browser, {
 			width: 1280,
@@ -224,6 +250,34 @@ test.describe("market assistant modal", () => {
 		await expect(dialog).toBeHidden();
 		await expect(launcher).toBeFocused();
 		await context.close();
+	});
+
+	test("dragging a selection beyond the assistant does not dismiss it", async ({
+		browser,
+	}) => {
+		const { context, page } = await englishContext(browser, {
+			width: 1280,
+			height: 900,
+		});
+		await page.emulateMedia({ reducedMotion: "reduce" });
+		try {
+			await page.goto(`${baseUrl}/investor-guide`);
+			await page.locator(".chat-launcher").click();
+			const dialog = page.getByRole("dialog", {
+				name: "ECOM Market Entry Copilot",
+			});
+			const subtitle = dialog.locator(".chat-drawer-subtitle");
+			await expect(subtitle).toBeVisible();
+			const bounds = await subtitle.boundingBox();
+			if (!bounds) throw new Error("Assistant subtitle has no bounds");
+			await page.mouse.move(bounds.x + 5, bounds.y + 9);
+			await page.mouse.down();
+			await page.mouse.move(20, bounds.y + 18, { steps: 12 });
+			await page.mouse.up();
+			await expect(dialog).toBeVisible();
+		} finally {
+			await context.close();
+		}
 	});
 
 	test("decision demo event opens the modal with its prompt", async ({

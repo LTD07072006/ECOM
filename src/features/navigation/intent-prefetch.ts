@@ -13,7 +13,7 @@ export type PrefetchNetwork =
 	| undefined;
 
 /**
- * Keep heavy map and research routes cold. Guide and decision warm only
+ * Keep heavy map and research routes cold. Other destinations warm only
  * their route shells so localized content and survey evidence stay fresh.
  */
 const INTENT_PREFETCH_ROUTES = new Set([

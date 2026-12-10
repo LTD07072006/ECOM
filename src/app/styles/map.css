@@ -960,12 +960,6 @@
 		border-radius: 10px;
 		box-shadow: 0 18px 40px -20px rgb(20 45 67 / 0.4);
 	}
-	.map-stage-body {
-		padding: var(--space-3) var(--space-5) var(--space-4) var(--space-6);
-	}
-	.map-stage {
-		height: clamp(24rem, 56dvh, 40rem);
-	}
 	.layer-controls {
 		padding: var(--space-4) var(--space-5) var(--space-5) var(--space-6);
 	}
@@ -979,12 +973,9 @@
 		border-top: 0;
 		border-radius: 0;
 	}
-}
-
-/* Wide desktop: the legend moves beside the canvas and reads from its top edge. */
-@media (min-width: 75rem) {
 	.map-stage-body {
-		grid-template-columns: minmax(0, 1fr) clamp(11.5rem, 14vw, 13.5rem);
+		padding: var(--space-3) var(--space-5) var(--space-4) var(--space-6);
+		grid-template-columns: minmax(0, 1fr) clamp(10rem, 14vw, 13.5rem);
 		grid-template-rows: minmax(0, 1fr);
 		height: clamp(26rem, calc(100dvh - 16rem), 50rem);
 		min-height: 26rem;

@@ -72,6 +72,20 @@ test("wide desktop: one toolbar, broad map, legend beside the map top edge", asy
 	await expectNoHorizontalOverflow(page);
 });
 
+test("laptop: legend bins stay beside the map in the first viewport", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 1152, height: 768 });
+	await openWorkspace(page, "en");
+	const map = await box(page, ".map-stage");
+	const legend = await box(page, ".stage-legend-column");
+	if (!map || !legend) throw new Error("Map or legend has no bounds");
+	expect(legend.x).toBeGreaterThanOrEqual(map.x + map.width);
+	expect(Math.abs(legend.y - map.y)).toBeLessThanOrEqual(4);
+	await expect(page.locator(".layer-legend-list li").first()).toBeInViewport();
+	await expectNoHorizontalOverflow(page);
+});
+
 test("phone: search above a full-width map, legend under it, no overflow", async ({
 	page,
 }) => {
