@@ -106,7 +106,10 @@ export function publicReleaseConditions(sql: postgres.TransactionSql) {
 	return sql`dataset.publication_status = 'published' and source.access_right = 'public' and source.status = 'active'`;
 }
 
-export async function loadPublishedGeography(sql: postgres.TransactionSql) {
+export async function loadPublishedGeography(
+	sql: postgres.TransactionSql,
+	signal?: AbortSignal,
+) {
 	const [release] = await sql<
 		(DatasetRow & { geography_version_id: string; geography_code: string })[]
 	>`
@@ -119,7 +122,7 @@ export async function loadPublishedGeography(sql: postgres.TransactionSql) {
       and ${publicReleaseConditions(sql)}
     order by geography.effective_from desc, dataset.published_at desc, geography.code desc
     limit 1
-  `;
+  `.signal(signal);
 	return release;
 }
 

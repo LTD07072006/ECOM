@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { databasePool } from "../../db/pool";
+import { applyStatementBudget, databasePool } from "../../db/pool";
 import type { SectorId } from "../decision/model";
 import {
 	loadPublishedSurveyStudiesResult,
@@ -264,14 +264,25 @@ export function mapStudyToCustomerResearchRecords(
 		.filter((item): item is CustomerResearchRecord => item !== null);
 }
 
-export async function loadPersistedCustomerResearchRecords(filters?: {
-	provinceCode?: string;
-	sector?: string;
-	customerType?: CustomerType;
-}): Promise<{
+export interface CustomerResearchReadBudget {
+	/** Aborts the read; postgres.js cancels the query, sent or not. */
+	signal?: AbortSignal;
+	/** Transaction-local statement deadline so queued work cannot outlive it. */
+	deadlineAt?: number;
+}
+
+export async function loadPersistedCustomerResearchRecords(
+	filters?: {
+		provinceCode?: string;
+		sector?: string;
+		customerType?: CustomerType;
+	},
+	budget: CustomerResearchReadBudget = {},
+): Promise<{
 	mode: "database" | "unavailable";
 	records: CustomerResearchRecord[];
 }> {
+	if (budget.signal?.aborted) return { mode: "unavailable", records: [] };
 	try {
 		const mappedSector = filters?.sector
 			? toStudySector(filters.sector)
@@ -280,15 +291,17 @@ export async function loadPersistedCustomerResearchRecords(filters?: {
 			mappedSector,
 			undefined,
 			filters?.customerType,
+			budget,
 		);
-		if (read.status === "unavailable") {
+		if (read.status === "unavailable" || budget.signal?.aborted) {
 			return { mode: "unavailable", records: [] };
 		}
 
 		const releaseProvinces = await databasePool().begin(
 			"isolation level repeatable read read only",
 			async (sql) => {
-				const release = await loadPublishedGeography(sql);
+				await applyStatementBudget(sql, budget.deadlineAt, budget.signal);
+				const release = await loadPublishedGeography(sql, budget.signal);
 				if (release) {
 					return sql<
 						{ geo_id: string; admin_code: string; display_name: string }[]
@@ -296,7 +309,7 @@ export async function loadPersistedCustomerResearchRecords(filters?: {
       select geo.geo_id, geo.admin_code, geo.display_name
       from market_entry.geo_units geo
       where geo.level = 'province' and geo.geography_version_id = ${release.geography_version_id}
-    `;
+    `.signal(budget.signal);
 				}
 				return sql<
 					{ geo_id: string; admin_code: string; display_name: string }[]
@@ -305,7 +318,7 @@ export async function loadPersistedCustomerResearchRecords(filters?: {
       from market_entry.geo_units geo
       join market_entry.geography_versions gv on gv.geography_version_id = geo.geography_version_id
       where geo.level = 'province' and gv.status = 'active'
-    `;
+    `.signal(budget.signal);
 			},
 		);
 		const provinceMeta = new Map(

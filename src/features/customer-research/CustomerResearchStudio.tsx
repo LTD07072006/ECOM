@@ -107,6 +107,8 @@ const COPY = {
 		syncDone:
 			"Đã đồng bộ {count} bản ghi lên PostGIS — sẵn sàng trên /decision.",
 		syncFail: "Không thể đồng bộ PostGIS lúc này (dữ liệu vẫn lưu cục bộ).",
+		deleteFail:
+			"Không xóa được bản ghi trên PostGIS. Bản ghi vẫn được giữ lại.",
 		savedPostgis: "Đã lưu & đồng bộ PostGIS — có thể xem ngay trong /decision.",
 		viewInDecision: "Xem bằng chứng trong /decision →",
 	},
@@ -190,6 +192,7 @@ const COPY = {
 		syncRunning: "Syncing…",
 		syncDone: "Synced {count} records to PostGIS — live on /decision.",
 		syncFail: "PostGIS sync unavailable right now (saved locally).",
+		deleteFail: "Could not retire this record on PostGIS. The record was kept.",
 		savedPostgis: "Saved & synced to PostGIS — live on /decision.",
 		viewInDecision: "Inspect evidence on /decision →",
 	},
@@ -213,6 +216,9 @@ const EMPTY_FILTERS: CustomerResearchFilters = {
 
 /** Client-side read budget; the server render already carries the initial data. */
 const REFRESH_TIMEOUT_MS = 8_000;
+// Next can restore the same pre-mutation snapshot more than once. A full
+// document load resets this flag and already reads the current data on the server.
+let researchSnapshotDirty = false;
 
 interface CustomerResearchStudioProps {
 	initialMode: "database" | "unavailable";
@@ -254,6 +260,7 @@ export function CustomerResearchStudio({
 	const statusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const userRecordsRef = useRef<CustomerResearchRecord[]>([]);
 	userRecordsRef.current = userRecords;
+	const readVersion = useRef(0);
 
 	const showFlashStatus = useCallback((msg: string) => {
 		setSubmitStatus(msg);
@@ -262,11 +269,13 @@ export function CustomerResearchStudio({
 	}, []);
 
 	const refreshFromPostgis = useCallback(async () => {
+		const version = ++readVersion.current;
 		setDbMode("checking");
 		try {
 			const response = await fetch("/api/customer-research/surveys", {
 				signal: AbortSignal.timeout(REFRESH_TIMEOUT_MS),
 			});
+			if (version !== readVersion.current) return;
 			if (!response.ok) {
 				setDbMode("unavailable");
 				return;
@@ -277,6 +286,7 @@ export function CustomerResearchStudio({
 					records?: CustomerResearchRecord[];
 				};
 			};
+			if (version !== readVersion.current) return;
 			if (body.data?.mode === "database") {
 				setDbMode("database");
 				setDbRecords(body.data.records ?? []);
@@ -284,13 +294,22 @@ export function CustomerResearchStudio({
 				setDbMode("unavailable");
 			}
 		} catch {
-			setDbMode("unavailable");
+			if (version === readVersion.current) setDbMode("unavailable");
 		}
 	}, []);
 
 	useEffect(() => {
 		setUserRecords(loadStoredCustomerRecords());
-	}, []);
+		function refreshStaleSnapshot() {
+			if (researchSnapshotDirty) void refreshFromPostgis();
+		}
+		function onPageShow(event: PageTransitionEvent) {
+			if (event.persisted) refreshStaleSnapshot();
+		}
+		refreshStaleSnapshot();
+		window.addEventListener("pageshow", onPageShow);
+		return () => window.removeEventListener("pageshow", onPageShow);
+	}, [refreshFromPostgis]);
 
 	useEffect(
 		() => () => {
@@ -426,19 +445,27 @@ export function CustomerResearchStudio({
 		);
 	}, [buildAiPrompt]);
 
-	const deleteRecord = useCallback((id: string) => {
-		const next = userRecordsRef.current.filter((r) => r.id !== id);
-		userRecordsRef.current = next;
-		setUserRecords(next);
-		saveStoredCustomerRecords(next);
-		setDbRecords((prev) => prev.filter((r) => r.id !== id));
-		void fetch(
-			`/api/customer-research/surveys?code=${encodeURIComponent(id)}`,
-			{
-				method: "DELETE",
-			},
-		).catch(() => {});
-	}, []);
+	const deleteRecord = useCallback(
+		async (id: string) => {
+			try {
+				const response = await fetch(
+					`/api/customer-research/surveys?code=${encodeURIComponent(id)}`,
+					{ method: "DELETE", signal: AbortSignal.timeout(REFRESH_TIMEOUT_MS) },
+				);
+				if (!response.ok) throw new Error("Could not retire record");
+				const next = userRecordsRef.current.filter((r) => r.id !== id);
+				userRecordsRef.current = next;
+				setUserRecords(next);
+				saveStoredCustomerRecords(next);
+				setDbRecords((prev) => prev.filter((r) => r.id !== id));
+				researchSnapshotDirty = true;
+				await refreshFromPostgis();
+			} catch {
+				showFlashStatus(c.deleteFail);
+			}
+		},
+		[c.deleteFail, refreshFromPostgis, showFlashStatus],
+	);
 
 	const syncAllToPostgis = useCallback(async () => {
 		const candidates = [...userRecords, ...SEED_CUSTOMER_RECORDS].filter(
@@ -466,6 +493,7 @@ export function CustomerResearchStudio({
 				showFlashStatus(c.syncFail);
 				return;
 			}
+			researchSnapshotDirty = true;
 			await refreshFromPostgis();
 			showFlashStatus(c.syncDone.replace("{count}", String(batch.length)));
 		} catch {
@@ -789,6 +817,7 @@ export function CustomerResearchStudio({
 						})
 							.then(async (res) => {
 								if (res.ok) {
+									researchSnapshotDirty = true;
 									await refreshFromPostgis();
 									showFlashStatus(c.savedPostgis);
 								} else {
@@ -894,7 +923,7 @@ export function CustomerResearchStudio({
 													className={styles.btnDelete}
 													onClick={() => {
 														if (window.confirm(c.delConfirm))
-															deleteRecord(r.id);
+															void deleteRecord(r.id);
 													}}
 												>
 													✕

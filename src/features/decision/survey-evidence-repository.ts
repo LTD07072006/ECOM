@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { TransactionSql } from "postgres";
-import { databasePool } from "../../db/pool";
+import { applyStatementBudget, databasePool } from "../../db/pool";
 import { safeSourceUrl } from "../../lib/source-url";
 import type { SectorId } from "./model";
 import {
@@ -109,10 +109,13 @@ async function loadStudies(options: {
 	sector?: SectorId;
 	geoIds?: string[];
 	customerType?: CustomerType;
+	signal?: AbortSignal;
+	deadlineAt?: number;
 }): Promise<PublishedSurveyStudy[]> {
 	return await databasePool().begin(
 		"isolation level repeatable read read only",
 		async (tx) => {
+			await applyStatementBudget(tx, options.deadlineAt, options.signal);
 			const studies = await tx<StudyRow[]>`
       select study_id, code, sector, title_vi, title_en, segment, segment_profile, method, sample_size,
         period_start::text, period_end::text, period_label, source_name, source_url, is_demo,
@@ -129,7 +132,7 @@ async function loadStudies(options: {
           )
         ))
       order by period_end desc, code asc
-    `;
+    `.signal(options.signal);
 			if (!studies.length) return [];
 			const studyIds = studies.map((study) => study.study_id);
 			const [questions, aggregates] = await Promise.all([
@@ -138,7 +141,7 @@ async function loadStudies(options: {
         from market_entry.survey_questions
         where study_id = any(${studyIds}::uuid[])
         order by question_code asc
-      `,
+      `.signal(options.signal),
 				tx<AggregateRow[]>`
         select a.aggregate_id, a.study_id, a.question_id, q.question_code, a.geo_id,
           a.sample_size, a.option_label, a.value_percent, a.value_numeric, a.unit, a.quality_status
@@ -146,7 +149,7 @@ async function loadStudies(options: {
         join market_entry.survey_questions q on q.question_id = a.question_id and q.study_id = a.study_id
         where a.study_id = any(${studyIds}::uuid[])
         order by q.question_code asc, a.geo_id asc, a.option_label asc
-      `,
+      `.signal(options.signal),
 			]);
 
 			const questionsByStudy = Map.groupBy(questions, (row) => row.study_id);
@@ -235,11 +238,13 @@ export async function loadPublishedSurveyStudiesResult(
 	sector?: SectorId,
 	geoIds?: string[],
 	customerType?: CustomerType,
+	budget: { signal?: AbortSignal; deadlineAt?: number } = {},
 ): Promise<PublishedSurveyRead> {
+	if (budget.signal?.aborted) return { status: "unavailable" };
 	try {
 		return {
 			status: "ok",
-			studies: await loadStudies({ sector, geoIds, customerType }),
+			studies: await loadStudies({ sector, geoIds, customerType, ...budget }),
 		};
 	} catch {
 		return { status: "unavailable" };

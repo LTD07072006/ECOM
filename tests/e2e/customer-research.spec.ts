@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { SEED_CUSTOMER_RECORDS } from "../../src/features/customer-research/data";
 
 const baseUrl = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000";
 const SURVEYS_API = /\/api\/customer-research\/surveys/;
@@ -106,6 +107,64 @@ test("renders research data server-side without a post-hydration surveys fetch",
 		"PostGIS read failed",
 	);
 	await expect(respondents).not.toHaveText("0");
+});
+
+test("refreshes a restored research snapshot after a successful sync", async ({
+	page,
+	context,
+	request,
+}) => {
+	await context.addCookies([
+		{ name: "ecom_locale", value: "en", url: baseUrl },
+	]);
+	const initial = await request.get(`${baseUrl}/api/customer-research/surveys`);
+	const { data } = await initial.json();
+	const snapshot = (count: number) => `PostGIS · ${count} published records`;
+	let reads = 0;
+	let synced = false;
+	await page.route(SURVEYS_API, async (route) => {
+		if (route.request().method() === "POST") {
+			synced = true;
+			await route.fulfill({ status: 201, json: { data: { syncedCount: 1 } } });
+		} else {
+			reads += 1;
+			await route.fulfill({
+				json: {
+					data: {
+						mode: "database",
+						records: synced
+							? [
+									...data.records,
+									{ ...SEED_CUSTOMER_RECORDS[0], id: "sync-probe" },
+								]
+							: data.records,
+					},
+				},
+			});
+		}
+	});
+	await page.goto(`${baseUrl}/customer-research`);
+	const status = page.getByTestId("research-status");
+	await expect(status).toContainText(snapshot(data.records.length));
+	await page
+		.getByRole("button", { name: "Sync to PostGIS & /decision" })
+		.click();
+	await expect(status).toContainText(snapshot(data.records.length + 1));
+	await page
+		.getByRole("link", { name: "Inspect evidence on /decision →" })
+		.click();
+	await expect(
+		page.getByRole("heading", { name: "Explore a retail market" }),
+	).toBeVisible();
+	await page.goBack();
+	await expect(status).toContainText(snapshot(data.records.length + 1));
+	await page.goForward();
+	await expect(
+		page.getByRole("heading", { name: "Explore a retail market" }),
+	).toBeVisible();
+	await page.goBack();
+	await expect(status).toContainText(snapshot(data.records.length + 1));
+	expect(reads).toBe(3);
 });
 
 test("keeps the assistant call to action legible in every state", async ({

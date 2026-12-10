@@ -1,46 +1,46 @@
+import { admitProfileRequest } from "../../lib/api-operations";
 import { loadPersistedCustomerResearchRecords } from "./repository";
-import type { CustomerResearchRecord } from "./types";
 
-export interface InitialCustomerResearch {
-	mode: "database" | "unavailable";
-	records: CustomerResearchRecord[];
-}
+const TIMEOUT_MS = 5_000;
+const UNAVAILABLE = { mode: "unavailable" as const, records: [] };
+// Reserve capacity for the other users of the five-connection pool.
+let activeReads = 0;
 
-/**
- * Upper bound for the server-side initial read. The client keeps a manual retry,
- * so a slow PostGIS read must not hold the whole page render.
- */
-export const INITIAL_RESEARCH_READ_TIMEOUT_MS = 5_000;
-
-const UNAVAILABLE: InitialCustomerResearch = {
-	mode: "unavailable",
-	records: [],
-};
-
-/** Resolves to `fallback` when `work` misses the deadline, so SSR never stalls on PostGIS. */
-export async function settleWithin<T>(
-	work: Promise<T>,
-	fallback: T,
-	timeoutMs: number,
-): Promise<T> {
+export async function readInitialCustomerResearch(requestHeaders: Headers) {
+	if (activeReads >= 2) return UNAVAILABLE;
+	activeReads += 1;
+	const controller = new AbortController();
+	const deadlineAt = Date.now() + TIMEOUT_MS;
+	const work = (async () => {
+		const admission = await admitProfileRequest(
+			new Request("http://localhost/customer-research", {
+				headers: requestHeaders,
+			}),
+			controller.signal,
+		);
+		if (admission.untrusted || admission.wait || controller.signal.aborted)
+			return UNAVAILABLE;
+		return loadPersistedCustomerResearchRecords(undefined, {
+			signal: controller.signal,
+			deadlineAt,
+		});
+	})()
+		.catch(() => UNAVAILABLE)
+		.finally(() => {
+			activeReads -= 1;
+		});
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	try {
 		return await Promise.race([
 			work,
-			new Promise<T>((resolve) => {
-				timer = setTimeout(() => resolve(fallback), timeoutMs);
+			new Promise<typeof UNAVAILABLE>((resolve) => {
+				timer = setTimeout(() => {
+					controller.abort();
+					resolve(UNAVAILABLE);
+				}, TIMEOUT_MS);
 			}),
 		]);
 	} finally {
-		if (timer) clearTimeout(timer);
+		clearTimeout(timer);
 	}
-}
-
-/** Bounded published-research read rendered with the page shell, before hydration. */
-export function readInitialCustomerResearch(): Promise<InitialCustomerResearch> {
-	return settleWithin(
-		loadPersistedCustomerResearchRecords(),
-		UNAVAILABLE,
-		INITIAL_RESEARCH_READ_TIMEOUT_MS,
-	);
 }
