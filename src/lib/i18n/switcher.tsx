@@ -1,21 +1,22 @@
 "use client";
 
+import { useRef } from "react";
+import { loadDictionary, translate } from "./index";
 import {
 	LOCALE_COOKIE,
 	UI_LOCALE_NAMES,
 	UI_LOCALES,
 	type UiLocale,
 } from "./locale";
-import { useI18n } from "./provider";
-import { useSetUiLocale } from "./provider";
-import { loadDictionary } from "./index";
+import { useI18n, useSetUiLocale } from "./provider";
 
 export function LocaleSwitcher() {
 	const { uiLocale, t } = useI18n();
 	const setUiLocale = useSetUiLocale();
+	const selection = useRef(0);
 
 	async function select(next: UiLocale) {
-		if (next === uiLocale) return;
+		const request = ++selection.current;
 		const secure = window.location.protocol === "https:" ? "; Secure" : "";
 		// biome-ignore lint/suspicious/noDocumentCookie: non-sensitive UI locale cookie read by Next.js server rendering
 		document.cookie = `${LOCALE_COOKIE}=${next}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`;
@@ -25,10 +26,12 @@ export function LocaleSwitcher() {
 			await loadDictionary(next);
 		} catch {
 			// No chunk: let the server render the chosen language instead.
-			window.location.reload();
+			if (request === selection.current) window.location.reload();
 			return;
 		}
+		if (request !== selection.current) return;
 		document.documentElement.lang = next;
+		document.title = translate(next, "meta.appTitle");
 		setUiLocale(next);
 	}
 

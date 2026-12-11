@@ -1,26 +1,4 @@
 /* Retail screening workspace: paper ground, ruled working areas, ink nav strip. */
-.decision-page {
-	--lane-ink: #142d43;
-	--lane-ink-2: #3f5666;
-	--lane-ink-3: #55707f;
-	--lane-paper: #edf3f6;
-	--lane-surface: #f5f8fa;
-	--lane-card: #ffffff;
-	--lane-rule: #d5e0e6;
-	--lane-rule-strong: #b8c9d3;
-	--lane-teal: #086b60;
-	--lane-teal-deep: #05544b;
-	--lane-teal-tint: #e0eeea;
-	--lane-on-ink-soft: #c3d4de;
-	--lane-danger: #7d2419;
-	--lane-danger-tint: #fbe9e6;
-	--lane-danger-rule: #e3b9b1;
-	--lane-warning: #7a4f12;
-	--lane-warning-tint: #fbf1dd;
-	--lane-warning-rule: #e2cda3;
-	--lane-radius: 12px;
-}
-
 .decision-page
 	:where(a, button, input, select, summary, textarea):focus-visible {
 	outline-color: var(--lane-teal);
@@ -28,6 +6,7 @@
 }
 
 .decision-page {
+	--lane-on-ink-soft: #c3d4de;
 	width: min(80rem, 100%);
 	min-height: calc(100vh - 64px);
 	margin: 0 auto;

@@ -395,6 +395,7 @@ test("f. an on-demand catalogue keeps server rendering and switching back withou
 	});
 	await page.locator("header .locale-switcher select").selectOption("vi");
 	await expect(page.locator("html")).toHaveAttribute("lang", "vi");
+	await expect(page).toHaveTitle("Vietnam Market Intelligence");
 	await expect(
 		page.locator(".site-nav--bar .site-nav-link").first(),
 	).toHaveText("Bản đồ cấp tỉnh");

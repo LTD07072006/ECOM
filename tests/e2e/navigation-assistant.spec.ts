@@ -105,16 +105,17 @@ test.describe("intent prefetch (production router)", () => {
 		// A full prefetch would reuse an outdated copy of published evidence.
 		expect(prefetched.request().headers()["next-router-prefetch"]).toBe("1");
 
-		const keyboardPrefetch = page.waitForRequest(
-			(request) =>
-				isPrefetch(request) &&
-				new URL(request.url()).pathname === "/investor-guide",
+		const keyboardPrefetch = page.waitForResponse(
+			(response) =>
+				isPrefetch(response.request()) &&
+				new URL(response.url()).pathname === "/investor-guide",
 			{ timeout: 10_000 },
 		);
 		const guideLink = page.locator('.site-nav--bar a[href="/investor-guide"]');
 		await guideLink.focus();
 		await expect(guideLink).toBeFocused();
-		await keyboardPrefetch;
+		const guideShell = await keyboardPrefetch;
+		expect(await guideShell.text()).not.toContain("guide-glossary");
 
 		// Research preloads its loading screen, not the published survey payload.
 		const researchShell = page.waitForResponse(
