@@ -68,6 +68,7 @@
 }
 
 .site-nav .site-nav-link {
+	position: relative;
 	display: inline-flex;
 	align-items: center;
 	flex: 0 0 auto;
@@ -85,6 +86,15 @@
 		color var(--duration-fast) var(--ease-out),
 		background-color var(--duration-fast) var(--ease-out),
 		border-color var(--duration-fast) var(--ease-out);
+}
+
+.site-nav-pending[data-pending]::before {
+	position: absolute;
+	inset-inline: var(--space-3);
+	bottom: 0;
+	height: 2px;
+	background: currentColor;
+	content: "";
 }
 
 .site-nav--bar .site-nav-link:hover {

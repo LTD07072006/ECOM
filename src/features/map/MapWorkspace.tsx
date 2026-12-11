@@ -850,7 +850,19 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 			</div>
 
 			<div className="workspace-search">
-				<GeoSearch onSelect={selectSearchResult} />
+				<GeoSearch
+					onSelect={selectSearchResult}
+					action={
+						<button
+							type="button"
+							className="btn btn-secondary btn-sm workspace-compare"
+							onClick={() => setRegionMode((value) => !value)}
+							aria-expanded={regionMode}
+						>
+							{t(regionMode ? "region.close" : "region.details")}
+						</button>
+					}
+				/>
 			</div>
 
 			<AdminBreadcrumbBar
@@ -1015,16 +1027,6 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 			</div>
 
 			<aside className="workspace-panel" aria-label={t("map.railAria")}>
-				<div className="action-row">
-					<button
-						type="button"
-						className="btn btn-secondary btn-sm"
-						onClick={() => setRegionMode((value) => !value)}
-						aria-expanded={regionMode}
-					>
-						{t(regionMode ? "region.close" : "region.details")}
-					</button>
-				</div>
 				{regionMode && (
 					<RegionPanel
 						regions={regions}

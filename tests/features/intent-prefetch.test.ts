@@ -5,18 +5,20 @@ import {
 } from "../../src/features/navigation/intent-prefetch";
 
 describe("intent prefetch policy", () => {
-	test("prefetches the stable public content routes", () => {
-		for (const href of ["/decision", "/site-visit", "/investor-guide"]) {
+	test("allows shell prefetch for public destinations other than the map", () => {
+		for (const href of [
+			"/customer-research",
+			"/decision",
+			"/site-visit",
+			"/investor-guide",
+		]) {
 			expect(isIntentPrefetchRoute(href)).toBe(true);
 			expect(shouldIntentPrefetch(href, undefined)).toBe(true);
 		}
 	});
 
-	test("never prefetches the map or the survey-backed research route", () => {
-		// "/" carries the WeMap bundle; "/customer-research" renders a dynamic
-		// published-survey read that must not be reused after a write.
+	test("skips the heavy map and unknown destinations", () => {
 		expect(isIntentPrefetchRoute("/")).toBe(false);
-		expect(isIntentPrefetchRoute("/customer-research")).toBe(false);
 		expect(isIntentPrefetchRoute("/customer-research?x=1")).toBe(false);
 		expect(isIntentPrefetchRoute("/unknown")).toBe(false);
 	});

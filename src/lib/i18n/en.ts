@@ -755,6 +755,7 @@ export const en = {
 	"release.serviceUnavailable": "The release service is unavailable.",
 
 	"search.filtersToggle": "Filter by level and indicator",
+	"search.filtersShort": "Filters",
 	"search.level": "Level",
 	"search.allLevels": "All levels",
 	"search.indicator": "Indicator",

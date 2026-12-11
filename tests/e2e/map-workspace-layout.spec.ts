@@ -58,9 +58,16 @@ test("wide desktop: one toolbar, broad map, legend beside the map top edge", asy
 	expect(Math.abs(legend.y - map.y)).toBeLessThanOrEqual(32);
 	expect(legend.width).toBeLessThanOrEqual(260);
 
-	// Search stays adjacent to the map on the right, above the rail.
+	// The place rail follows the search controls without a reserved empty row.
 	expect(search.y).toBeLessThan(map.y);
 	expect(search.x).toBeGreaterThanOrEqual(rail.x);
+	const compare = await box(page, ".workspace-compare");
+	const filters = await box(page, ".geo-search-filters > summary");
+	if (!compare || !filters) throw new Error("Place rail controls are missing");
+	expect(compare.x).toBeGreaterThanOrEqual(filters.x + filters.width);
+	expect(
+		Math.abs(compare.y + compare.height / 2 - filters.y - filters.height / 2),
+	).toBeLessThanOrEqual(2);
 
 	// Attribution and the working strip below the map survive the recomposition.
 	await expect(page.locator(".province-map-credit")).toContainText(
@@ -103,7 +110,7 @@ test("phone: search above a full-width map, legend under it, no overflow", async
 	expect(toolbar.y + toolbar.height).toBeLessThanOrEqual(map.y);
 	expect(map.x).toBeLessThanOrEqual(16);
 	expect(map.width).toBeGreaterThanOrEqual(350);
-	expect(map.y).toBeLessThan(844);
+	expect(map.y).toBeLessThan(575);
 	expect(legend.y).toBeGreaterThanOrEqual(map.y + map.height - 1);
 
 	await expect(page.locator(".timeseries-tick.is-active")).toHaveText("2025");

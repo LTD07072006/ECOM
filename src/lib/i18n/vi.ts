@@ -760,6 +760,7 @@ export const vi: Record<MessageKey, string> = {
 	"release.serviceUnavailable": "Dịch vụ phát hành không khả dụng.",
 
 	"search.filtersToggle": "Lọc theo cấp hành chính và chỉ tiêu",
+	"search.filtersShort": "Bộ lọc",
 	"search.level": "Cấp địa bàn",
 	"search.allLevels": "Tất cả các cấp",
 	"search.indicator": "Chỉ tiêu",
