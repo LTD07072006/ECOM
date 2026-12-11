@@ -71,8 +71,10 @@ test("a successful empty read is not reported as a failed read", async ({
 			});
 		}).toPass({ timeout: 20_000 });
 		const places = page.getByRole("group", { name: "Provinces" });
+		await expect(places.locator("input:checked")).toHaveCount(0);
 		await selectProvince(places, "Hà Nội City");
 		await selectProvince(places, "Hồ Chí Minh City");
+		await expect(places.locator("input:checked")).toHaveCount(2);
 	}
 
 	const evidenceRegion = page.getByRole("region", {
