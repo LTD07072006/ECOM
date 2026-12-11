@@ -1022,7 +1022,7 @@ export function RetailScenario({
 												id={`decision-province-${profile.id}`}
 												data-profile-id={profile.id}
 												type="checkbox"
-												defaultChecked={selected.includes(profile.id)}
+												checked={selected.includes(profile.id)}
 												disabled={
 													selected.length >= 3 && !selected.includes(profile.id)
 												}
