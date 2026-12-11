@@ -1,11 +1,5 @@
 import { expect, test } from "bun:test";
-import {
-	en,
-	formatDate,
-	formatNumber,
-	messages,
-	translate,
-} from "../../src/lib/i18n";
+import { en, formatDate, formatNumber, translate } from "../../src/lib/i18n";
 import { vi } from "../../src/lib/i18n/vi";
 import {
 	defaultLocaleForPath,
@@ -48,7 +42,7 @@ test("locale resolution falls back to the route default and ignores unknown valu
 	expect(defaultLocaleForPath("/decision")).toBe("en");
 	expect(defaultLocaleForPath("/internal/inquiries")).toBe("vi");
 	expect(defaultLocaleForPath("/internal/releases")).toBe("vi");
-	expect(messages.vi).toBe(vi);
+	expect(translate("vi", "search.none")).toBe(vi["search.none"]);
 });
 
 test("number and date formatting follow the active locale", () => {

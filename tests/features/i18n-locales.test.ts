@@ -1,12 +1,19 @@
 import { describe, expect, test } from "bun:test";
-import { en, messages, translate } from "../../src/lib/i18n";
+import { ja } from "../../src/lib/i18n/ja";
+import { ko } from "../../src/lib/i18n/ko";
+import { zhHans } from "../../src/lib/i18n/zh-hans";
+import { zhHant } from "../../src/lib/i18n/zh-hant";
+import { en, registerDictionary, translate } from "../../src/lib/i18n";
 
 const placeholders = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort();
 
 // ja/ko/zh dictionaries are partial; missing keys fall back to English.
+const dictionaries = { ja, ko, "zh-Hans": zhHans, "zh-Hant": zhHant };
+
 for (const locale of ["ja", "ko", "zh-Hans", "zh-Hant"] as const) {
 	describe(`${locale} dictionary`, () => {
-		const dict = messages[locale];
+		const dict = dictionaries[locale];
+		registerDictionary(locale, dict);
 		const keys = Object.keys(dict);
 
 		test("only known keys, no empty strings, same placeholders as English", () => {

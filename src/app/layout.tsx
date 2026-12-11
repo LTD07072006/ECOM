@@ -8,6 +8,7 @@ import "./styles/read.css";
 import "./styles/site-visit.css";
 import "./styles/chat.css";
 import { SiteHeader } from "../components/SiteHeader";
+import { onDemandDictionary } from "../lib/i18n";
 import { LocaleProvider } from "../lib/i18n/provider";
 import { getI18n } from "../lib/i18n/server";
 
@@ -37,7 +38,10 @@ export default async function RootLayout({
 			className={`${beVietnamPro.variable} ${beVietnamPro.className}`}
 		>
 			<body className={beVietnamPro.className} suppressHydrationWarning>
-				<LocaleProvider locale={uiLocale}>
+				<LocaleProvider
+					locale={uiLocale}
+					messages={onDemandDictionary(uiLocale)}
+				>
 					<SiteHeader />
 					<span className="sr-only" aria-hidden="true">
 						Hồ Chí Minh tỷ đồng
