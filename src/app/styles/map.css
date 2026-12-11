@@ -19,8 +19,8 @@
 		"search"
 		"family"
 		"stage"
-		"rail"
 		"controls"
+		"rail"
 		"places";
 	min-height: calc(100dvh - 64px);
 	align-content: start;
@@ -1190,8 +1190,7 @@
 	.workspace-search {
 		border-bottom: 1px solid var(--lane-rule);
 	}
-	/* The rail splits so layer tools sit between the place profile and the
-	   long place list, in DOM order as well as on screen. */
+	/* Stack the rail sections after the tools, matching keyboard order. */
 	.workspace-panel {
 		display: contents;
 	}

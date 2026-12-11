@@ -498,25 +498,6 @@
 	min-width: 0;
 }
 
-.decision-places {
-	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
-	gap: var(--space-2) var(--space-4);
-	margin: 0;
-	padding: var(--space-4);
-	border: 1px solid var(--lane-rule);
-	border-radius: 10px;
-	background: var(--lane-surface);
-}
-
-.decision-places legend {
-	padding: 0 var(--space-2);
-	color: var(--lane-ink-2);
-	font-size: 0.8125rem;
-	font-weight: 600;
-}
-
-.decision-places label,
 .decision-checklist label {
 	display: flex;
 	align-items: center;
@@ -527,20 +508,8 @@
 	cursor: pointer;
 }
 
-.decision-places input,
 .decision-checklist input {
 	accent-color: var(--lane-teal);
-}
-
-.decision-table-wrap {
-	overflow-x: auto;
-}
-
-.decision-mismatch {
-	display: block;
-	margin-top: var(--space-1);
-	color: var(--lane-warning);
-	font-weight: 500;
 }
 
 .decision-result {

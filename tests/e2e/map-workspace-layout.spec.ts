@@ -198,14 +198,17 @@ test("320 phone: map in the first viewport, layer tools before the province list
 	expect(controls.y).toBeLessThan(provinceList.y);
 	const order = await page.evaluate(() => {
 		const tools = document.querySelector(".stage-controls-slot");
+		const rail = document.querySelector(".workspace-panel-main");
 		const list = document.querySelector(".province-list-section");
-		if (!tools || !list) return "missing";
-		return tools.compareDocumentPosition(list) &
-			Node.DOCUMENT_POSITION_FOLLOWING
-			? "tools-first"
-			: "list-first";
+		if (!tools || !rail || !list) return false;
+		return [rail, list].every((section) =>
+			Boolean(
+				tools.compareDocumentPosition(section) &
+					Node.DOCUMENT_POSITION_FOLLOWING,
+			),
+		);
 	});
-	expect(order).toBe("tools-first");
+	expect(order).toBe(true);
 
 	// Advanced year/layer options open by keyboard and expose a working year set.
 	const toggle = page.locator(".map-advanced-toggle");
@@ -223,7 +226,7 @@ test("320 phone: map in the first viewport, layer tools before the province list
 	await expect(page.locator(".geo-search-filters > .form-stack")).toBeVisible();
 	await expectNoHorizontalOverflow(page);
 
-	// A selected place surfaces its profile above the tools, not below them.
+	// With a selection, tools, profile and list still follow keyboard order.
 	await page.locator(".province-row").first().focus();
 	await page.keyboard.press("Enter");
 	await expect(
@@ -232,7 +235,7 @@ test("320 phone: map in the first viewport, layer tools before the province list
 	const rail = await box(page, ".workspace-panel-main");
 	const tools = await box(page, ".stage-controls-slot");
 	expect(rail && tools).toBeTruthy();
-	if (rail && tools) expect(rail.y).toBeLessThan(tools.y);
+	if (rail && tools) expect(tools.y).toBeLessThan(rail.y);
 	await expectNoHorizontalOverflow(page);
 });
 

@@ -1,3 +1,14 @@
+.decision-table-wrap {
+	overflow-x: auto;
+}
+
+.decision-mismatch {
+	display: block;
+	margin-top: var(--space-1);
+	color: var(--lane-warning);
+	font-weight: 500;
+}
+
 .legal-checklist {
 	display: grid;
 	gap: var(--space-3);
