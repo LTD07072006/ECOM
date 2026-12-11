@@ -1,6 +1,8 @@
 import {
-	loadProvinceMap,
-	loadProvinceMapTag,
+	buildProvinceMapEtag,
+	loadProvinceMapSnapshot,
+	PROVINCE_MAP_DISPLAY_DECIMALS,
+	type ProvinceMapTag,
 } from "../../../../features/geography/database-repository";
 import {
 	isLocalDemoCatalogEnabled,
@@ -34,51 +36,55 @@ export function GET(request: Request) {
 	return observeApi("boundaries", request, () => provinces(request));
 }
 
+function demoOrUnavailable() {
+	if (isLocalDemoCatalogEnabled()) {
+		const { dataset: localDataset, ...localFeatures } =
+			loadLocalBundleProvinceMap();
+		return json({ data: localFeatures, meta: { dataset: localDataset } });
+	}
+	reportUnavailable("boundaries");
+	return json({
+		data: { type: "FeatureCollection", features: [] },
+		meta: { dataset: null },
+	});
+}
+
 async function provinces(request: Request) {
 	if (!boundedQuery(request)) return error("Invalid map parameters.", 400);
 	try {
-		const tag = await loadProvinceMapTag();
-		const etag = tag
-			? `W/"provinces-g6-${tag.geographyVersionId}-${tag.datasetId}"`
-			: null;
-		if (etag && matchesEtag(request.headers.get("if-none-match"), etag)) {
+		const ifNoneMatch = request.headers.get("if-none-match");
+		const snapshot = await loadProvinceMapSnapshot((tag: ProvinceMapTag) => {
+			const candidate = buildProvinceMapEtag(tag);
+			return candidate !== null && matchesEtag(ifNoneMatch, candidate);
+		});
+		if (!snapshot) return demoOrUnavailable();
+		const etag = buildProvinceMapEtag(snapshot.tag) ?? "";
+		if (!snapshot.data) {
 			return new Response(null, {
 				status: 304,
-				headers: {
-					ETag: etag,
-					"Cache-Control": MAP_CACHE_CONTROL,
-				},
+				headers: { ETag: etag, "Cache-Control": MAP_CACHE_CONTROL },
 			});
 		}
-
-		const { dataset, ...features } = await loadProvinceMap();
-		if (!dataset || !features.features.length) {
-			if (isLocalDemoCatalogEnabled()) {
-				const { dataset: localDataset, ...localFeatures } =
-					loadLocalBundleProvinceMap();
-				return json({ data: localFeatures, meta: { dataset: localDataset } });
-			}
-			reportUnavailable("boundaries");
-			return json({ data: features, meta: { dataset } });
+		if (!snapshot.dataset || !snapshot.data.features.length) {
+			return demoOrUnavailable();
 		}
-
-		const responseEtag = etag ?? `W/"provinces-g6-${dataset.id}"`;
 		return json(
-			{ data: features, meta: { dataset } },
+			{
+				data: snapshot.data,
+				meta: {
+					dataset: snapshot.dataset,
+					// Record the display seam so a cached payload can be audited.
+					geometry: { decimals: PROVINCE_MAP_DISPLAY_DECIMALS },
+				},
+			},
 			{
 				headers: {
-					ETag: responseEtag,
+					ETag: etag,
 					"Cache-Control": MAP_CACHE_CONTROL,
 				},
 			},
 		);
 	} catch {
-		if (isLocalDemoCatalogEnabled()) {
-			const { dataset: localDataset, ...localFeatures } =
-				loadLocalBundleProvinceMap();
-			return json({ data: localFeatures, meta: { dataset: localDataset } });
-		}
-		reportUnavailable("boundaries");
-		return error("Province boundaries are temporarily unavailable.", 503);
+		return demoOrUnavailable();
 	}
 }
