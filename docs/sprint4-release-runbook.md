@@ -1,5 +1,7 @@
 # Sprint 4 — Release operations and pilot readiness
 
+The Sprint 4 acceptance and dashboard descriptions below are historical. Current ECOM does not serve `/internal/*` or `/api/internal/*`. Use the current [README](../README.md) for supported surfaces; the dataset workflow below uses the operator CLI.
+
 ## Baseline
 
 The local Git tag `v0.3.0-rc1` pins Sprint 3 at `167006308922c2ea925a7761a746fca8adba31b6`.
@@ -49,13 +51,13 @@ Migration `0003_sprint4_release_operations` adds four operations tables. The pub
 1. Pin the source and manifest in version control. Review license, usage rights, geography, coverage, missing values, source freshness, publication status and how the values were produced. Keep investment claims limited to observed context.
 2. Use `bun run db:import --validate` for the foundation and `bun run db:import:wave2 --validate` for Wave 2. Pass a manifest path after the flag to review a newer candidate.
 3. Set `REQUIRE_RELEASE_APPROVAL=1` on the importer and run the relevant command with `--stage`. Stage foundation first. Publish foundation before staging Wave 2.
-4. Open `/internal/releases` using the reviewer token. Open each dataset in the batch and check the recorded evidence, manifest fingerprint and release notes. Select **Approve batch** and record the review ticket and decision.
-5. A separate operator opens the dashboard with the steward token. Confirm the fingerprint, choose **Publish batch** and record the publication ticket. Verify the health response, boundary attribution, sample profiles, comparison and export.
-6. Use **Retire batch** for a Wave 2 batch published through this workflow. Retirement hides all its members from public output and preserves audit history. A corrected release uses new immutable dataset versions. Foundation replacements and historic, unregistered publications require a coordinated database operation with a restore rehearsal.
+4. On the trusted release host, obtain the named reviewer token through the approved secret manager, and pass it on stdin to `bun run db:release list`. Check the evidence, batch fingerprint and blockers, then run `bun run db:release approve <batch-id> '<review ticket and note>'` with the same token delivery. Do not pass tokens as arguments or echo them into logs.
+5. A separate named steward checks the fingerprint and uses `bun run db:release publish <batch-id> '<publication ticket and note>'` with their token on stdin. Verify health, boundary attribution, sample profiles, comparison and export.
+6. The steward uses `bun run db:release retire <batch-id> '<retirement ticket and note>'` for a Wave 2 batch published through this workflow. Retirement hides all its members from public output and preserves audit history. A corrected release uses new immutable dataset versions. Foundation replacements and historic, unregistered publications require a coordinated database operation with a restore rehearsal.
 
 An exact manifest can be staged again without duplicating audit events. A release batch groups immutable full snapshots with compatible status. Use new version labels for all datasets in a replacement batch and keep unchanged source files pinned. Published legacy datasets can be registered by staging their original manifest. Registration records their previous status and requires a separate human review for pilot sign-off.
 
-For the automated workflow test, point `DATABASE_URL` at a fresh disposable PostGIS database named with the prefix `ecom_sprint4_workflow_`. Apply migrations, stage the foundation, then run `bun test tests/db/release-workflow.integration.test.ts` with `RUN_RELEASE_WORKFLOW_TESTS=1`. The test changes publication state in that database. For the dashboard browser test, use an isolated preview and supply its disposable reviewer token as `E2E_RELEASE_REVIEWER_TOKEN`.
+The CLI authorization tests run with `bun test tests/features/release-operator-cli.test.ts`. Rehearse the write workflow only against a fresh disposable PostGIS database: apply migrations, stage the foundation, and use separate disposable reviewer and steward credentials.
 
 ## Configure and secure staging
 

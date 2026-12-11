@@ -139,6 +139,10 @@ Tài liệu kỹ thuật chuẩn: [OpenAPI 3.1](docs/openapi.yaml) · [Ma trận
 
 Dùng [checklist nghiệm thu vận hành](docs/uat/operational-readiness.md) để kiểm tra dữ liệu thực địa, nguồn ngập, định tuyến, AI, email dự án và UAT theo từng người phụ trách.
 
+### Duyệt bản phát hành dữ liệu
+
+Sau khi import bằng `--stage`, dùng `bun run db:release list` để kiểm tra nguồn, fingerprint và các lỗi chặn. Reviewer chạy `db:release approve`; steward khác chạy `db:release publish` hoặc `db:release retire`. Mỗi thao tác ghi kèm UUID batch và ghi chú audit. Truyền token từ secret manager qua stdin, không đặt token trong đối số hay log. Xem [quy trình phát hành](docs/sprint4-release-runbook.md#dataset-release-workflow).
+
 ### Nạp khảo sát nhu cầu khách hàng
 
 1. Chạy `bun run db:migrate`. Nếu cấu hình ứng dụng dùng role `ecom_runtime`, DBA chạy lại [grants.sql](database/roles/grants.sql) sau migration.

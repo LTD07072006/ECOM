@@ -56,3 +56,9 @@ export function databasePool() {
 	});
 	return pool;
 }
+
+export async function closeDatabasePool() {
+	const current = pool;
+	pool = undefined;
+	await current?.end({ timeout: 2 });
+}
