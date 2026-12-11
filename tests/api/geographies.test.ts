@@ -7,6 +7,7 @@ import { GET as mapLayers } from "../../src/app/api/map/layers/route";
 import { GET as health } from "../../src/app/api/health/route";
 import * as catalog from "../../src/features/geography/catalog";
 import * as dbRepo from "../../src/features/geography/database-repository";
+import * as localBundle from "../../src/features/geography/local-bundle";
 import * as layerRepo from "../../src/features/map/layer-repository";
 import { searchGeographies } from "../../src/features/geography/domain";
 import { demoCatalog } from "../../src/db/seed-data";
@@ -145,6 +146,28 @@ test("GET /api/geographies/batch returns multiple profiles in one request, allow
 		new Request("http://localhost/api/geographies/batch?ids=not-a-uuid"),
 	);
 	expect(invalid.status).toBe(400);
+});
+
+test("GET /api/map/provinces distinguishes unavailable storage from an empty release", async () => {
+	const demo = spyOn(localBundle, "isLocalDemoCatalogEnabled").mockReturnValue(
+		false,
+	);
+	const snapshot = spyOn(dbRepo, "loadProvinceMapSnapshot");
+	try {
+		const request = new Request("http://localhost/api/map/provinces");
+		snapshot
+			.mockResolvedValueOnce(null)
+			.mockRejectedValueOnce(new Error("offline"));
+		const empty = await mapProvinces(request);
+		expect(empty.status).toBe(200);
+		expect((await empty.json()).data.features).toEqual([]);
+		const unavailable = await mapProvinces(request);
+		expect(unavailable.status).toBe(503);
+		expect(unavailable.headers.get("ETag")).toBeNull();
+	} finally {
+		snapshot.mockRestore();
+		demo.mockRestore();
+	}
 });
 
 test("GET /api/map/provinces serves one display snapshot and revalidates a precision-aware ETag", async () => {

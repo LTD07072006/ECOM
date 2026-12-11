@@ -36,13 +36,15 @@ export function GET(request: Request) {
 	return observeApi("boundaries", request, () => provinces(request));
 }
 
-function demoOrUnavailable() {
+function demoOrUnavailable(failed = false) {
 	if (isLocalDemoCatalogEnabled()) {
 		const { dataset: localDataset, ...localFeatures } =
 			loadLocalBundleProvinceMap();
 		return json({ data: localFeatures, meta: { dataset: localDataset } });
 	}
 	reportUnavailable("boundaries");
+	if (failed)
+		return error("Province boundaries are temporarily unavailable.", 503);
 	return json({
 		data: { type: "FeatureCollection", features: [] },
 		meta: { dataset: null },
@@ -85,6 +87,6 @@ async function provinces(request: Request) {
 			},
 		);
 	} catch {
-		return demoOrUnavailable();
+		return demoOrUnavailable(true);
 	}
 }
