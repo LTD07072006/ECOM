@@ -42,7 +42,8 @@
 		"family"
 		"stage"
 		"rail"
-		"controls";
+		"controls"
+		"places";
 	min-height: calc(100dvh - 64px);
 	align-content: start;
 }
@@ -82,6 +83,70 @@
 
 .map-toolbar-timeline {
 	flex: 1 1 22rem;
+}
+
+/* Year, sub-layers and rare options fold behind one named disclosure below
+   the desktop rail; the indicator family switch stays in view. */
+.map-advanced {
+	display: contents;
+}
+
+.map-advanced-toggle {
+	display: none;
+	align-items: center;
+	flex: 0 0 auto;
+	min-height: 32px;
+	padding: 0.25rem 0.7rem;
+	border: 1px solid var(--lane-rule-strong);
+	border-radius: 999px;
+	background: var(--lane-card);
+	color: var(--lane-ink);
+	font-size: 0.8125rem;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.map-advanced-toggle svg {
+	flex: 0 0 auto;
+	margin-left: 0.4rem;
+}
+
+.map-advanced-toggle:focus-visible {
+	outline: 2px solid var(--lane-teal);
+	outline-offset: 2px;
+}
+
+.map-advanced-toggle:hover {
+	border-color: var(--lane-ink-3);
+	background: var(--lane-surface);
+}
+
+.workspace-panel-main {
+	display: grid;
+	align-content: start;
+	gap: var(--space-4);
+	min-width: 0;
+}
+
+@media (max-width: 63.99rem) {
+	.map-advanced-toggle {
+		display: inline-flex;
+	}
+	.map-advanced {
+		display: none;
+	}
+	.map-advanced[data-open="true"] {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-3);
+		width: 100%;
+	}
+	.map-advanced .map-toolbar-group {
+		width: 100%;
+	}
+	.map-advanced .map-toolbar-timeline {
+		flex: 0 0 auto;
+	}
 }
 
 .geo-search-actions {
@@ -1064,6 +1129,37 @@
 		justify-content: center;
 		padding: 0.35rem 0.55rem;
 	}
+	/* One compact row: five families stay visible without pushing the map
+	   past the first screen, and the strip scrolls for the rest. */
+	.map-toolbar-family {
+		width: 100%;
+		flex-wrap: nowrap;
+	}
+	.map-toolbar-family .family-switch {
+		width: auto;
+		flex: 1 1 auto;
+		flex-wrap: nowrap;
+		min-width: 0;
+		overflow-x: auto;
+		overscroll-behavior-x: contain;
+		scroll-snap-type: x proximity;
+		scrollbar-width: none;
+		mask-image: linear-gradient(
+			to right,
+			#000 calc(100% - 0.75rem),
+			transparent
+		);
+	}
+	.map-toolbar-family .family-switch-btn {
+		flex: 0 0 auto;
+		scroll-snap-align: start;
+	}
+	.workspace-panel-main {
+		padding: var(--space-3);
+	}
+	.province-list-section {
+		padding: 0 var(--space-3) var(--space-3);
+	}
 	.map-stage-body {
 		padding: 0 var(--space-3) var(--space-3);
 	}
@@ -1116,6 +1212,21 @@
 	.workspace-search {
 		border-bottom: 1px solid var(--lane-rule);
 	}
+	/* The rail splits so layer tools sit between the place profile and the
+	   long place list, in DOM order as well as on screen. */
+	.workspace-panel {
+		display: contents;
+	}
+	.workspace-panel-main {
+		grid-area: rail;
+		padding: var(--space-4);
+		background: var(--lane-paper);
+		border-top: 1px solid var(--lane-rule);
+	}
+	.province-list-section {
+		grid-area: places;
+		padding: 0 var(--space-4) var(--space-4);
+	}
 }
 
 .search-results,
@@ -1155,6 +1266,7 @@
 	.search-results button,
 	.layer-filter-row button,
 	.layer-controls button,
+	.map-advanced-toggle,
 	.timeseries-play-btn,
 	.timeseries-tick,
 	.filter-pill {
@@ -1177,6 +1289,7 @@
 	.layer-filter-row button,
 	.layer-controls button,
 	.overlay-toggle-btn,
+	.map-advanced-toggle,
 	.filter-pill {
 		transition: none;
 	}
