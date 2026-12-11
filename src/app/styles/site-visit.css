@@ -112,13 +112,17 @@
 	margin: 0 auto;
 }
 
-/* Map first in DOM: it takes the wide column beside the options rail. */
+/* Map first in DOM: it takes the wide column beside the options rail.
+   Canvas, source notice and pin controls, then the legend stack in flow, so
+   no chrome sits on top of the map at any width. */
 .site-visit-map-wrap {
 	grid-column: 2;
 	grid-row: 1;
 	position: sticky;
 	top: var(--space-4);
 	align-self: start;
+	display: grid;
+	grid-template-rows: minmax(0, 1fr) auto auto;
 	height: clamp(27rem, 74dvh, 43rem);
 	scroll-margin-top: var(--space-4);
 	overflow: hidden;
@@ -154,7 +158,7 @@
 	min-width: 0;
 }
 
-.drive-time-panel h3 {
+.drive-time-panel h2 {
 	margin: 0;
 	color: var(--lane-ink);
 	font-size: 0.9375rem;
@@ -295,8 +299,10 @@
 }
 
 .site-visit-inline-action {
-	padding: 0;
+	min-height: 2rem;
+	padding: 0.15rem 0.4rem;
 	border: 0;
+	border-radius: 6px;
 	background: transparent;
 	color: var(--lane-teal);
 	font-size: 0.75rem;
@@ -448,7 +454,12 @@
 }
 
 .site-visit-candidate-list button {
+	display: grid;
+	place-items: center;
+	min-width: 2rem;
+	min-height: 2rem;
 	border: 0;
+	border-radius: 5px;
 	background: transparent;
 	color: var(--lane-ink-2);
 	cursor: pointer;
@@ -637,6 +648,10 @@
 }
 
 .site-visit-route-status-help summary {
+	display: inline-flex;
+	align-items: center;
+	min-height: 2rem;
+	padding-inline: 0.1rem;
 	color: var(--lane-teal);
 	font-weight: 600;
 	cursor: pointer;
@@ -722,7 +737,8 @@
 }
 
 .site-visit-matrix-link {
-	padding: 0;
+	min-height: 2rem;
+	padding: 0.15rem 0;
 	border: 0;
 	background: transparent;
 	color: var(--lane-teal);
@@ -789,6 +805,10 @@
 }
 
 .site-visit-leg-detail button {
+	display: grid;
+	place-items: center;
+	min-width: 2rem;
+	min-height: 2rem;
 	border: 0;
 	background: transparent;
 	color: var(--lane-ink-2);
@@ -838,44 +858,35 @@
 	font-size: 0.8125rem;
 }
 
-.site-visit-map,
-.site-visit-map.mapboxgl-map {
-	position: absolute;
-	inset: 0;
+.site-visit-map {
+	position: relative;
+	min-height: 0;
+}
+
+.site-visit-map-bar {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	align-items: center;
+	gap: 0.3rem 0.9rem;
+	padding: 0.5rem 0.75rem;
+	border-top: 1px solid var(--lane-rule);
+	background: var(--lane-card);
 }
 
 .site-visit-map-status {
-	position: absolute;
-	top: 0.85rem;
-	left: 0.85rem;
-	max-width: calc(100% - 5rem);
+	grid-column: 1 / -1;
 	margin: 0;
-	padding: 0.45rem 0.7rem;
-	background: var(--lane-card);
-	border: 1px solid var(--lane-rule-strong);
-	border-radius: 7px;
-	color: var(--lane-ink);
+	color: var(--lane-ink-2);
 	font-size: 0.8125rem;
 	font-weight: 600;
-	box-shadow: 0 8px 20px -12px rgb(20 45 67 / 0.35);
 }
 
 .site-visit-map-hint {
-	position: absolute;
-	left: 0.85rem;
-	bottom: 2.75rem;
-	max-width: calc(100% - 13rem);
+	grid-column: 1;
 	margin: 0;
-	padding: 0.4rem 0.65rem;
-	background: rgb(245 248 250 / 0.95);
-	border: 1px solid var(--lane-rule-strong);
-	border-radius: 7px;
 	color: var(--lane-ink-2);
 	font-size: 0.75rem;
-}
-
-.site-visit-map-hint p {
-	margin: 0;
+	line-height: 1.45;
 }
 
 .site-visit-pin-center {
@@ -884,23 +895,25 @@
 	text-underline-offset: 0.18em;
 }
 
+.site-visit-map-bar .site-visit-pin-center {
+	grid-column: 2;
+	justify-self: end;
+}
+
 .site-visit-matrix-link[aria-current="true"] {
 	text-decoration: underline;
 	text-decoration-thickness: 2px;
 }
 
-/* Kept above the map's attribution control so credits stay readable. */
+/* Legend is a caption strip under the canvas, so it never covers map content. */
 .site-visit-legend {
-	position: absolute;
-	right: 0.85rem;
-	bottom: calc(0.85rem + 1.75rem);
-	max-width: 13rem;
-	display: grid;
-	gap: 0.35rem;
-	padding: 0.55rem 0.7rem;
-	background: rgb(245 248 250 / 0.96);
-	border: 1px solid var(--lane-rule-strong);
-	border-radius: 8px;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.3rem 0.9rem;
+	padding: 0.45rem 0.75rem;
+	border-top: 1px solid var(--lane-rule);
+	background: var(--lane-surface);
 	color: var(--lane-ink-2);
 	font-size: 0.75rem;
 	font-variant-numeric: tabular-nums;
@@ -994,8 +1007,12 @@
 		grid-row: 1;
 		position: relative;
 		top: auto;
-		height: clamp(19rem, 46dvh, 27rem);
+		height: auto;
 		min-height: 0;
+	}
+
+	.site-visit-map {
+		height: clamp(17rem, 46dvh, 24rem);
 	}
 
 	.site-visit-panel {
@@ -1013,31 +1030,6 @@
 	}
 }
 
-/* Legend and hint stack in the narrow map: compact chips at the foot, caption above. */
-@media (max-width: 64rem) {
-	.site-visit-legend {
-		left: 3.25rem;
-		right: var(--space-2);
-		bottom: calc(var(--space-2) + 3rem);
-		/* Chips wrap instead of clipping inside a fixed column track. */
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.3rem 0.9rem;
-		max-width: none;
-		padding: 0.5rem 0.65rem;
-		font-size: 0.6875rem;
-	}
-
-	.site-visit-map-hint {
-		left: var(--space-2);
-		right: var(--space-2);
-		bottom: 9.25rem;
-		max-width: none;
-		padding: 0.35rem 0.55rem;
-		font-size: 0.6875rem;
-	}
-}
-
 @media (max-width: 34rem) {
 	.site-visit-page {
 		padding-inline: var(--space-3);
@@ -1052,22 +1044,15 @@
 		max-width: 100%;
 	}
 
-	/* Keep the surveyed point visible; the longer instructions still describe the map. */
-	.site-visit-map-hint {
-		right: auto;
+	/* The hint is text under the canvas now, so it keeps its full wording. */
+	.site-visit-map-bar {
+		grid-template-columns: minmax(0, 1fr);
 	}
 
-	.site-visit-map-hint p {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		overflow: hidden;
-		clip-path: inset(50%);
-	}
-
-	/* Too narrow to reserve the wordmark gutter: use the full strip. */
-	.site-visit-legend {
-		left: var(--space-2);
+	.site-visit-map-hint,
+	.site-visit-map-bar .site-visit-pin-center {
+		grid-column: 1;
+		justify-self: start;
 	}
 }
 

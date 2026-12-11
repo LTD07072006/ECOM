@@ -39,7 +39,7 @@ export function LogisticsMatrix({
 		>
 			<div className="site-visit-matrix-heading">
 				<div>
-					<h2 id="site-visit-matrix-title">Site connections</h2>
+					<h2 id="site-visit-matrix-title">{t("siteVisit.matrixTitle")}</h2>
 					<details className="site-visit-route-status-help">
 						<summary>{t("siteVisit.routeStatus")}</summary>
 						<div>
@@ -52,45 +52,51 @@ export function LogisticsMatrix({
 				</div>
 				<div className="site-visit-matrix-filters">
 					<label>
-						<span>Kind</span>
+						<span>{t("siteVisit.matrixKind")}</span>
 						<select
 							value={kind}
 							onChange={(event) => setKind(event.target.value as typeof kind)}
 						>
-							<option value="">All kinds</option>
-							<option value="airport">Airport</option>
-							<option value="seaport">Seaport</option>
-							<option value="icd">ICD</option>
-							<option value="expressway_node">Expressway</option>
+							<option value="">{t("siteVisit.matrixAllKinds")}</option>
+							<option value="airport">{t("siteVisit.kind.airport")}</option>
+							<option value="seaport">{t("siteVisit.kind.seaport")}</option>
+							<option value="icd">{t("siteVisit.kind.icd")}</option>
+							<option value="expressway_node">
+								{t("siteVisit.kind.expressway_node")}
+							</option>
 						</select>
 					</label>
 					<label>
-						<span>Status</span>
+						<span>{t("siteVisit.matrixStatus")}</span>
 						<select
 							value={status}
 							onChange={(event) =>
 								setStatus(event.target.value as typeof status)
 							}
 						>
-							<option value="">All statuses</option>
-							<option value="live">Live</option>
-							<option value="baseline">Baseline</option>
-							<option value="unavailable">Unavailable</option>
+							<option value="">{t("siteVisit.matrixAllStatuses")}</option>
+							<option value="live">{t("siteVisit.legStatus.live")}</option>
+							<option value="baseline">
+								{t("siteVisit.legStatus.baseline")}
+							</option>
+							<option value="unavailable">
+								{t("siteVisit.legStatus.unavailable")}
+							</option>
 						</select>
 					</label>
 				</div>
 			</div>
 			<div className="site-visit-matrix-scroll">
 				<table>
-					<caption className="sr-only">Site route matrix</caption>
+					<caption className="sr-only">{t("siteVisit.matrixCaption")}</caption>
 					<thead>
 						<tr>
-							<th scope="col">Destination</th>
-							<th scope="col">Kind</th>
-							<th scope="col">Status</th>
-							<th scope="col">Distance</th>
-							<th scope="col">Duration</th>
-							<th scope="col">Provider</th>
+							<th scope="col">{t("siteVisit.matrixDestination")}</th>
+							<th scope="col">{t("siteVisit.matrixKind")}</th>
+							<th scope="col">{t("siteVisit.matrixStatus")}</th>
+							<th scope="col">{t("siteVisit.matrixDistance")}</th>
+							<th scope="col">{t("siteVisit.matrixDuration")}</th>
+							<th scope="col">{t("siteVisit.matrixProvider")}</th>
 						</tr>
 					</thead>
 					<tbody>
@@ -120,12 +126,12 @@ export function LogisticsMatrix({
 										</button>
 										<small>{row.provinceName}</small>
 									</th>
-									<td>{row.kind}</td>
+									<td>{t(`siteVisit.kind.${row.kind}`)}</td>
 									<td>
 										<span
 											className={`site-visit-status-chip site-visit-status-chip--${row.status}`}
 										>
-											{row.status}
+											{t(`siteVisit.legStatus.${row.status}`)}
 										</span>
 									</td>
 									<td>
@@ -159,33 +165,42 @@ function LogisticsLegDetail({
 	row: LogisticsMatrixRow;
 	onClose: () => void;
 }) {
+	const { t } = useI18n();
 	return (
-		<aside className="site-visit-leg-detail" aria-label="Route detail">
+		<aside
+			className="site-visit-leg-detail"
+			aria-label={t("siteVisit.legDetail")}
+		>
 			<div>
 				<h3>{row.name}</h3>
-				<button type="button" onClick={onClose} aria-label="Close route detail">
+				<button
+					type="button"
+					onClick={onClose}
+					aria-label={t("siteVisit.closeLegDetail")}
+				>
 					×
 				</button>
 			</div>
 			<p>
-				{row.status} · {row.provider ?? "No provider"}
+				{t(`siteVisit.legStatus.${row.status}`)} ·{" "}
+				{row.provider ?? t("siteVisit.noProvider")}
 			</p>
 			{row.fallback && (
 				<p>
-					Fallback based on dated evidence:{" "}
-					{row.observedOn ?? "date unavailable"}
+					{t("siteVisit.fallbackDated", {
+						date: row.observedOn ?? t("siteVisit.dateUnavailable"),
+					})}
 				</p>
 			)}
-			{row.errorCategory && <p>Unavailable reason: {row.errorCategory}</p>}
+			{row.errorCategory && (
+				<p>{t("siteVisit.unavailableReason", { reason: row.errorCategory })}</p>
+			)}
 			{row.sourceUrl && (
 				<a href={row.sourceUrl} target="_blank" rel="noreferrer">
-					Open source
+					{t("siteVisit.openSource")}
 				</a>
 			)}
-			<small>
-				Advisory estimate only; not a traffic, truck-access, or investment
-				guarantee.
-			</small>
+			<small>{t("siteVisit.legAdvisory")}</small>
 		</aside>
 	);
 }

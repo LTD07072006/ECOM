@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useI18n } from "../../lib/i18n/provider";
 import type { LogisticsDestination } from "../map/logistics-network";
 import { selectLogisticsDestinations } from "../map/logistics-network";
 import type {
@@ -29,6 +30,7 @@ export function LogisticsNetworkPanel({
 	onOverviewChange,
 	onDestinationSelect,
 }: Props) {
+	const { t } = useI18n();
 	const [selectedCodes, setSelectedCodes] = useState<string[]>([]);
 	const [legs, setLegs] = useState<LogisticsOverviewLeg[]>([]);
 	const [pending, setPending] = useState(false);
@@ -131,11 +133,10 @@ export function LogisticsNetworkPanel({
 		>
 			<div className="site-visit-network-heading">
 				<div>
-					<h2 id="site-visit-network-title">Connections from this site</h2>
-					<p>
-						Select up to 20 catalogue destinations. Results are advisory and may
-						be partial.
-					</p>
+					<h2 id="site-visit-network-title">
+						{t("siteVisit.connectionsTitle")}
+					</h2>
+					<p>{t("siteVisit.connectionsIntro")}</p>
 				</div>
 				<strong>{selected.length}/20</strong>
 			</div>
@@ -148,7 +149,7 @@ export function LogisticsNetworkPanel({
 							onChange={() => toggle(destination.code)}
 						/>
 						<span>{destination.name}</span>
-						<small>{destination.kind}</small>
+						<small>{t(`siteVisit.kind.${destination.kind}`)}</small>
 					</label>
 				))}
 			</div>
@@ -158,18 +159,32 @@ export function LogisticsNetworkPanel({
 				disabled={!candidate || !selected.length || pending}
 				onClick={() => void calculate()}
 			>
-				{pending ? "Calculating connections…" : "Calculate logistics network"}
+				{t(
+					pending
+						? "siteVisit.connectionsCalculating"
+						: "siteVisit.connectionsCalculate",
+				)}
 			</button>
 			{error && (
 				<p className="site-visit-error" role="alert">
-					Some route requests were unavailable.
+					{t("siteVisit.connectionsPartial")}
 				</p>
 			)}
 			{overview && (
 				<div className="site-visit-network-summary" role="status">
-					<strong>{overview.summary.live} live</strong>
-					<span>{overview.summary.baseline} baseline</span>
-					<span>{overview.summary.unavailable} unavailable</span>
+					<strong>
+						{t("siteVisit.connectionsLive", { count: overview.summary.live })}
+					</strong>
+					<span>
+						{t("siteVisit.connectionsBaseline", {
+							count: overview.summary.baseline,
+						})}
+					</span>
+					<span>
+						{t("siteVisit.connectionsUnavailable", {
+							count: overview.summary.unavailable,
+						})}
+					</span>
 				</div>
 			)}
 			{overview && (
