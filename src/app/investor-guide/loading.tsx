@@ -1,5 +1,6 @@
 "use client";
 
+import "../styles/read.css";
 import { useI18n } from "../../lib/i18n/provider";
 
 export default function InvestorGuideLoading() {

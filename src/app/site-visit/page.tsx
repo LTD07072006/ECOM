@@ -1,3 +1,4 @@
+import "../styles/site-visit.css";
 import { SiteVisitWorkspace } from "../../features/site-visit/SiteVisitWorkspace";
 import { parseSiteVisitState } from "../../features/site-visit/site-visit-state";
 import { valhallaConfig } from "../../features/site-visit/valhalla";

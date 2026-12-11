@@ -1,3 +1,4 @@
+import "./styles/map.css";
 import { MapWorkspace } from "../features/map/MapWorkspace";
 import {
 	loadPublicCatalog,
