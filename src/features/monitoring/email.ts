@@ -129,7 +129,7 @@ export async function flushProjectEmails(
 							{
 								to: job.email,
 								subject: "ECOM · Thông báo dự án / Project notification",
-								text: `Dự án của bạn có cập nhật. Đăng nhập ECOM để xem và thay đổi tùy chọn nhận email.\nYour project has an update. Sign in to ECOM to view it and manage email preferences.\n\n${origin}/projects/${job.project_id}`,
+								text: `Dự án của bạn có cập nhật. Mã dự án: ${job.project_id}.\nYour project has an update. Project reference: ${job.project_id}.`,
 							},
 							{
 								idempotencyKey: `ecom-project/${job.notification_id}/${job.user_id}`,

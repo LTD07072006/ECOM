@@ -1,3 +1,4 @@
+import type { TransactionSql } from "postgres";
 import { z } from "zod";
 import {
 	type DatabaseDeadline,
@@ -359,9 +360,16 @@ export class CustomerResearchProvinceNotFoundError extends Error {
 	}
 }
 
-export async function persistCustomerResearchRecord(
+export type PersistedCustomerResearchRecord = {
+	studyId: string;
+	code: string;
+	sector: SectorId;
+};
+
+async function writeCustomerResearchRecord(
+	tx: TransactionSql,
 	record: CustomerResearchRecord,
-): Promise<{ studyId: string; code: string; sector: SectorId }> {
+): Promise<PersistedCustomerResearchRecord> {
 	const code = toCustomerResearchStudyCode(record.id);
 	const sector = toStudySector(record.sector);
 	const segmentProfile = buildStrictSegmentProfile(record);
@@ -376,33 +384,32 @@ export async function persistCustomerResearchRecord(
 	const titleVi = `${segment} — ${record.provinceName}${wardTag ? ` (${wardTag})` : ""}`;
 	const titleEn = `${segment} — ${record.provinceName}${wardTag ? ` (${wardTag})` : ""}`;
 
-	return databasePool().begin(async (tx) => {
-		const release = await loadPublishedGeography(tx);
-		const [provinceRow] = release
-			? await tx<{ geo_id: string }[]>`
+	const release = await loadPublishedGeography(tx);
+	const [provinceRow] = release
+		? await tx<{ geo_id: string }[]>`
           select geo_id from market_entry.geo_units
           where geography_version_id = ${release.geography_version_id}
             and level = 'province' and admin_code = ${record.provinceCode}
           limit 1
         `
-			: await tx<{ geo_id: string }[]>`
+		: await tx<{ geo_id: string }[]>`
           select geo_id from market_entry.geo_units
           where level = 'province' and admin_code = ${record.provinceCode}
           order by valid_from desc limit 1
         `;
-		if (!provinceRow) {
-			throw new CustomerResearchProvinceNotFoundError(record.provinceCode);
-		}
+	if (!provinceRow) {
+		throw new CustomerResearchProvinceNotFoundError(record.provinceCode);
+	}
 
-		const [existing] = await tx<{ study_id: string }[]>`
+	const [existing] = await tx<{ study_id: string }[]>`
       select study_id from market_entry.survey_studies
       where code = ${code} limit 1
     `;
 
-		let studyId: string;
-		if (existing) {
-			studyId = existing.study_id;
-			await tx`
+	let studyId: string;
+	if (existing) {
+		studyId = existing.study_id;
+		await tx`
         update market_entry.survey_studies
         set sector = ${sector},
           title_vi = ${titleVi},
@@ -423,12 +430,12 @@ export async function persistCustomerResearchRecord(
           verification_reference = null
         where study_id = ${studyId}
       `;
-			await tx`
+		await tx`
         delete from market_entry.survey_questions
         where study_id = ${studyId}
       `;
-		} else {
-			const [inserted] = await tx<{ study_id: string }[]>`
+	} else {
+		const [inserted] = await tx<{ study_id: string }[]>`
         insert into market_entry.survey_studies (
           code, sector, title_vi, title_en, segment, segment_profile,
           method, sample_size, period_start, period_end, period_label,
@@ -440,39 +447,39 @@ export async function persistCustomerResearchRecord(
         )
         returning study_id
       `;
-			studyId = inserted.study_id;
-		}
+		studyId = inserted.study_id;
+	}
 
-		const questions = [
-			{
-				questionCode: "UNMET_NEEDS_RATE",
-				promptVi: "Nhu cầu chưa được đáp ứng tại địa bàn khảo sát (%)",
-				promptEn: "Share of respondents reporting an unmet need (%)",
-				responseType: "single_choice",
-			},
-			{
-				questionCode: "PURCHASE_CHANNEL_PREFERENCE",
-				promptVi: "Kênh mua sắm ưa thích (%)",
-				promptEn: "Preferred purchase channel share (%)",
-				responseType: "multi_choice",
-			},
-			{
-				questionCode: "WILLINGNESS_TO_PAY_BAND",
-				promptVi: "Khoảng giá sẵn sàng chi trả (WTP)",
-				promptEn: "Stated willingness-to-pay band",
-				responseType: "scale",
-			},
-			{
-				questionCode: "PURCHASE_FREQUENCY",
-				promptVi: "Tần suất mua sắm",
-				promptEn: "Purchase frequency",
-				responseType: "scale",
-			},
-		] as const;
+	const questions = [
+		{
+			questionCode: "UNMET_NEEDS_RATE",
+			promptVi: "Nhu cầu chưa được đáp ứng tại địa bàn khảo sát (%)",
+			promptEn: "Share of respondents reporting an unmet need (%)",
+			responseType: "single_choice",
+		},
+		{
+			questionCode: "PURCHASE_CHANNEL_PREFERENCE",
+			promptVi: "Kênh mua sắm ưa thích (%)",
+			promptEn: "Preferred purchase channel share (%)",
+			responseType: "multi_choice",
+		},
+		{
+			questionCode: "WILLINGNESS_TO_PAY_BAND",
+			promptVi: "Khoảng giá sẵn sàng chi trả (WTP)",
+			promptEn: "Stated willingness-to-pay band",
+			responseType: "scale",
+		},
+		{
+			questionCode: "PURCHASE_FREQUENCY",
+			promptVi: "Tần suất mua sắm",
+			promptEn: "Purchase frequency",
+			responseType: "scale",
+		},
+	] as const;
 
-		const questionIds = new Map<string, string>();
-		for (const q of questions) {
-			const [row] = await tx<{ question_id: string }[]>`
+	const questionIds = new Map<string, string>();
+	for (const q of questions) {
+		const [row] = await tx<{ question_id: string }[]>`
         insert into market_entry.survey_questions (
           study_id, question_code, prompt_vi, prompt_en, response_type
         ) values (
@@ -480,17 +487,17 @@ export async function persistCustomerResearchRecord(
         )
         returning question_id
       `;
-			questionIds.set(q.questionCode, row.question_id);
-		}
+		questionIds.set(q.questionCode, row.question_id);
+	}
 
-		const insertAggregate = async (
-			questionCode: string,
-			optionLabel: string,
-			valuePercent: number,
-		) => {
-			const questionId = questionIds.get(questionCode);
-			if (!questionId) return;
-			await tx`
+	const insertAggregate = async (
+		questionCode: string,
+		optionLabel: string,
+		valuePercent: number,
+	) => {
+		const questionId = questionIds.get(questionCode);
+		if (!questionId) return;
+		await tx`
         insert into market_entry.survey_aggregates (
           study_id, question_id, geo_id, sample_size, option_label, value_percent, unit, quality_status
         ) values (
@@ -498,36 +505,54 @@ export async function persistCustomerResearchRecord(
           ${optionLabel}, ${Math.min(100, Math.max(0, valuePercent))}, '%', 'supported'
         )
       `;
-		};
+	};
 
+	await insertAggregate(
+		"UNMET_NEEDS_RATE",
+		clampText(record.painPoint, "Nhu cầu chưa được đáp ứng", 240),
+		record.unmetNeedsRate,
+	);
+	for (const ch of record.preferredChannels) {
 		await insertAggregate(
-			"UNMET_NEEDS_RATE",
-			clampText(record.painPoint, "Nhu cầu chưa được đáp ứng", 240),
-			record.unmetNeedsRate,
+			"PURCHASE_CHANNEL_PREFERENCE",
+			ch.channel.trim(),
+			ch.sharePercent,
 		);
-		for (const ch of record.preferredChannels) {
-			await insertAggregate(
-				"PURCHASE_CHANNEL_PREFERENCE",
-				ch.channel.trim(),
-				ch.sharePercent,
-			);
-		}
-		if (record.wtpBand.trim()) {
-			await insertAggregate(
-				"WILLINGNESS_TO_PAY_BAND",
-				record.wtpBand.trim(),
-				100,
-			);
-		}
-		if (record.purchaseFrequency.trim()) {
-			await insertAggregate(
-				"PURCHASE_FREQUENCY",
-				record.purchaseFrequency.trim(),
-				100,
-			);
-		}
+	}
+	if (record.wtpBand.trim()) {
+		await insertAggregate(
+			"WILLINGNESS_TO_PAY_BAND",
+			record.wtpBand.trim(),
+			100,
+		);
+	}
+	if (record.purchaseFrequency.trim()) {
+		await insertAggregate(
+			"PURCHASE_FREQUENCY",
+			record.purchaseFrequency.trim(),
+			100,
+		);
+	}
 
-		return { studyId, code, sector };
+	return { studyId, code, sector };
+}
+
+export function persistCustomerResearchRecord(
+	record: CustomerResearchRecord,
+): Promise<PersistedCustomerResearchRecord> {
+	return databasePool().begin((tx) => writeCustomerResearchRecord(tx, record));
+}
+
+/** Writes a whole request batch in one transaction: a rejected record publishes no sibling. */
+export function persistCustomerResearchRecords(
+	records: CustomerResearchRecord[],
+): Promise<PersistedCustomerResearchRecord[]> {
+	return databasePool().begin(async (tx) => {
+		const results: PersistedCustomerResearchRecord[] = [];
+		for (const record of records) {
+			results.push(await writeCustomerResearchRecord(tx, record));
+		}
+		return results;
 	});
 }
 

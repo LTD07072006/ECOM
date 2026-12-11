@@ -1,10 +1,11 @@
 # Vietnam Market Intelligence · ECOM
 
-ECOM là hệ thống tra cứu bối cảnh đầu tư theo địa bàn tại Việt Nam. Người dùng có thể xem bản đồ, kiểm tra nguồn số liệu, lưu và so sánh địa bàn, rồi gửi yêu cầu hỗ trợ đầu tư. Steward xử lý inquiry và lưu báo cáo theo kỳ. Reviewer và steward phụ trách duyệt và công bố các bộ dữ liệu.
+ECOM là hệ thống tra cứu bối cảnh đầu tư theo địa bàn tại Việt Nam. Người dùng có thể xem bản đồ, kiểm tra nguồn số liệu, lưu và so sánh địa bàn, tra cứu trạng thái yêu cầu hỗ trợ, rồi gửi yêu cầu hỗ trợ đầu tư. Bản phát hành này chỉ có bảy trang công khai; phần duyệt và công bố dữ liệu chạy bằng CLI import, không có dashboard nội bộ.
 
 ## Mục lục
 
 - [Chạy lần đầu](#chạy-lần-đầu)
+- [Đường dẫn đang hoạt động](#đường-dẫn-đang-hoạt-động)
 - [Chạy lại và dừng ứng dụng](#chạy-lại-và-dừng-ứng-dụng)
 - [Cấu hình và bảo mật](#cấu-hình-và-bảo-mật)
 - [Ngôn ngữ giao diện](#ngôn-ngữ-giao-diện)
@@ -13,6 +14,22 @@ ECOM là hệ thống tra cứu bối cảnh đầu tư theo địa bàn tại V
 - [Migration và phát hành dữ liệu](#migration-và-phát-hành-dữ-liệu)
 - [Xử lý lỗi thường gặp](#xử-lý-lỗi-thường-gặp)
 - [Cấu trúc dự án](#cấu-trúc-dự-án)
+
+## Đường dẫn đang hoạt động
+
+Bảy trang dưới đây là toàn bộ giao diện web của bản phát hành này. Mọi đường dẫn khác từng được tài liệu cũ nhắc tới đều không còn trang tương ứng.
+
+| Trang | Nội dung |
+| --- | --- |
+| `/` | Bản đồ, tìm kiếm, hồ sơ địa bàn, shortlist, so sánh và export |
+| `/decision` | Đánh giá kịch bản ngành và bằng chứng khảo sát |
+| `/customer-research` | Nghiên cứu nhu cầu khách hàng |
+| `/site-visit` | Bản đồ khảo sát địa điểm, tuyến và vùng tiếp cận |
+| `/inquiries/status` | Tra cứu trạng thái yêu cầu hỗ trợ |
+| `/privacy/inquiries` | Thông báo quyền riêng tư cho yêu cầu hỗ trợ |
+| `/investor-guide` | Hướng dẫn dành cho nhà đầu tư |
+
+API công khai nằm dưới `/api/`: `health`, `geographies`, `decision`, `customer-research/surveys`, `inquiries`, `inquiries/status`, `map`, `site-visit`, `flood`, `fx`, `ai`, `opportunities` và `observability/journey`. Danh sách route hiện hành là các tệp `route.ts` trong `src/app/api/`.
 
 ## Chạy lần đầu
 
@@ -99,8 +116,8 @@ Lệnh thực hiện lần lượt các bước sau.
 | --- | --- |
 | `POSTGRES_PASSWORD` | Mật khẩu dùng khi khởi tạo PostgreSQL. Với volume cũ, giá trị phải khớp mật khẩu hiện hành của role. |
 | `DATABASE_URL` | Kết nối server-side. Mặc định user và database là `market_entry`, địa chỉ `127.0.0.1:55432`. |
-| `RELEASE_REVIEWER_TOKEN` | Mở dashboard phát hành với quyền reviewer để duyệt dataset. |
-| `RELEASE_STEWARD_TOKEN` | Xử lý inquiry và báo cáo nội bộ, công bố hoặc ngừng công bố release theo quyền steward. |
+| `RELEASE_REVIEWER_TOKEN` | Quyền reviewer cho quy trình phát hành dữ liệu và operator identity. Bản phát hành này không còn dashboard `/internal`; token dùng cho API nội bộ, CLI và test phát hành. |
+| `RELEASE_STEWARD_TOKEN` | Quyền steward cho quy trình phát hành dữ liệu và operator identity, dùng cùng phạm vi như trên. |
 | `REQUIRE_RELEASE_APPROVAL` | Setup local tạo giá trị `0`. Đặt `1` cho trình import ở staging và production để yêu cầu quy trình duyệt release. |
 | `INQUIRY_PRIVACY_CONTROLLER`, `INQUIRY_PRIVACY_EMAIL` | Tên đơn vị phụ trách và địa chỉ nhận yêu cầu về dữ liệu. Bắt buộc để nhận inquiry trong bản chạy production. |
 | `ECOM_TRUSTED_PROXY_TOKEN` | Secret riêng của reverse proxy và ứng dụng. Cấu hình khi mở dịch vụ ra Internet để áp dụng hạn mức theo client. Chế độ local dùng một hạn mức chung. |
@@ -125,10 +142,10 @@ Dùng [checklist nghiệm thu vận hành](docs/uat/operational-readiness.md) đ
 ### Nạp khảo sát nhu cầu khách hàng
 
 1. Chạy `bun run db:migrate`. Nếu cấu hình ứng dụng dùng role `ecom_runtime`, DBA chạy lại [grants.sql](database/roles/grants.sql) sau migration.
-2. Mở `/internal/surveys` với token steward. Điền câu hỏi, ngành, phân khúc, kỳ khảo sát, phương pháp lấy mẫu, tổng cỡ mẫu và liên kết HTTPS tới báo cáo nguồn.
-3. Nhập dữ liệu tổng hợp CSV hoặc TSV với các cột `geoId,sampleSize,optionLabel,valuePercent`. Lấy `geoId` từ mục **ID tỉnh để nhập CSV**. Với câu hỏi `UNMET_NEEDS_RATE`, nhập một dòng mỗi tỉnh, cùng định nghĩa chỉ tiêu và tối thiểu hai tỉnh để tính điểm. Dùng `0` khi kết quả đo thực sự là 0%. Mỗi tỉnh cần cỡ mẫu ít nhất 2 và tổng cỡ mẫu các tỉnh không được vượt cỡ mẫu nghiên cứu.
-4. Lưu nháp rồi chọn **Kiểm tra chất lượng**. Xem các tỉnh đã có dữ liệu, các tỉnh còn thiếu, cỡ mẫu, kỳ, nguồn và lỗi theo từng dòng. Kiểm tra riêng điều kiện chấm điểm để biết bằng chứng hoặc chỉ tiêu vĩ mô nào cần bổ sung. Bấm **Công bố** ngay trong báo cáo nếu bản nháp hợp lệ. Khảo sát thường hiển thị là tự khai báo. Khảo sát được đánh dấu DEMO hiển thị là giả lập.
-5. Reviewer đăng nhập bằng token riêng, đối chiếu số liệu, câu hỏi, ranh giới và quyền công bố với tài liệu gốc, rồi nhập tham chiếu hồ sơ và xác minh. Khảo sát đưa trở lại bản nháp cần được xác minh lại sau khi công bố.
+2. Ghi bản ghi qua `POST /api/customer-research/surveys` với `{ "record": … }` hoặc `{ "records": […] }` (tối đa 25). Mỗi bản ghi cần mã tỉnh hai chữ số đã công bố, ngành, phân khúc, kỳ, nguồn, tổng cỡ mẫu và tỷ lệ kênh cộng đúng 100. Schema nằm trong [`repository.ts`](src/features/customer-research/repository.ts).
+3. Một batch ghi trong một transaction. Nếu một bản ghi bị từ chối, ví dụ mã tỉnh không có trong bản công bố trả `404`, cả batch không để lại bản ghi nào đã công bố.
+4. API ghi bản ghi ở dạng `is_demo = true` và công bố ngay, nên chúng hiển thị là giả lập trên giao diện. Bộ khảo sát demo cục bộ nạp bằng `bun run db:seed:surveys`.
+5. Khảo sát thực địa cần được đối chiếu hồ sơ nguồn trước khi công bố production. Bản phát hành này chưa có giao diện xác minh, nên bước đó chạy ngoài ứng dụng.
 
 Khi thiếu bằng chứng nhu cầu đủ điều kiện, `/decision` có thể trả kết quả sàng lọc nếu các chỉ tiêu vĩ mô đủ điều kiện. Dữ liệu phát hành đi kèm hiện chưa có khảo sát nhu cầu đã xác minh theo tỉnh.
 
@@ -137,7 +154,7 @@ Khi thiếu bằng chứng nhu cầu đủ điều kiện, `/decision` có thể
 Giao diện có hai ngôn ngữ, tiếng Việt và tiếng Anh. Nút chuyển **VI / EN** nằm ở góc dưới bên phải của mọi trang.
 
 - Trang công khai mặc định tiếng Anh cho nhà đầu tư nước ngoài.
-- Khu vực nội bộ `/internal/...` mặc định tiếng Việt cho steward và reviewer.
+- Khu vực `/internal/...` không còn trang trong bản phát hành này, nên `defaultLocaleForPath` chỉ còn là quy ước dự phòng cho đường dẫn nội bộ.
 - Lựa chọn được lưu trong cookie `ecom_locale` trong một năm. Thêm `?lang=vi` hoặc `?lang=en` vào URL để đặt ngôn ngữ và lưu lựa chọn đó.
 - Thẻ `<html lang>` đi theo ngôn ngữ đang dùng; số và ngày định dạng theo `vi-VN` hoặc `en-US`.
 
@@ -177,52 +194,23 @@ Mở `/site-visit` để xem điểm hạ tầng và tuyến khảo sát.
 
 Khởi động lại ứng dụng sau khi đổi key. Docker Compose truyền các biến vào container khi chạy. Khi không tải được cấu hình bản đồ nền WeMap, bản đồ tỉnh thử OpenFreeMap rồi chuyển sang bản đồ ranh giới tích hợp nếu cần. Các bản đồ đường phố còn lại dùng nền OpenStreetMap dự phòng.
 
-### 2. Gửi inquiry và xử lý bằng quyền steward
+### 2. Gửi yêu cầu hỗ trợ và tra cứu trạng thái
 
 1. Trong hồ sơ địa bàn, chọn **Request investment support**. Từ shortlist, chọn **Request support for these places**.
 2. Nhập email và nội dung. Khi thử local, dùng dữ liệu giả như `pilot@example.test` và `Tôi muốn tìm hiểu hạ tầng logistics tại Hà Nội.`
 3. Mở **inquiry privacy notice**, đọc thông báo và chọn ô đồng ý. Bấm **Send inquiry** rồi ghi lại mã `INQ-…`.
-4. Mở `/internal/inquiries` trên cùng máy chủ. Nhập `RELEASE_STEWARD_TOKEN` lấy từ `.env` vào **Steward token**, rồi bấm **Load inquiries**.
-5. Tìm inquiry vừa gửi, mở chi tiết và kiểm tra địa bàn, trạng thái và nhật ký. Dùng bộ lọc để thu hẹp danh sách theo trạng thái, quốc gia, lĩnh vực, ngày hoặc địa bàn.
-6. Chọn trạng thái hoặc nhập ghi chú, rồi bấm **Save update**. Khi chọn **Closed**, chọn thêm lý do đóng. Mở nhật ký để đối chiếu thao tác vừa lưu.
+4. Mở `/inquiries/status`, nhập mã tra cứu và email đã dùng để xem trạng thái và nhật ký xử lý của yêu cầu.
 
-### 3. Lưu, tải và so sánh báo cáo
+### 3. Quy trình nội bộ không có giao diện web
 
-1. Trong dashboard steward, mở tab **Báo cáo**. Chọn ngày **From** và **To** theo giờ Việt Nam. Để trống cả hai ngày để dùng 7 ngày lịch gồm hôm nay.
-2. Chọn bộ lọc chung. Nếu lọc theo địa bàn, nhập tên trong ô tìm kiếm, bấm **Find geography** và chọn kết quả.
-3. Bấm **Xem trước**. Đối chiếu kỳ, bộ lọc và tổng inquiry. Xem trước lại sau khi đổi điều kiện.
-4. Bấm **Lưu báo cáo** để lưu snapshot. Trong **Lịch sử theo kỳ**, mở một kỳ để xem số liệu đã lưu, phiên bản công thức và nhật ký.
-5. Bấm **Export stored snapshot** để tải CSV tổng hợp của bản đã lưu. Snapshot lưu tổng và phân nhóm theo địa bàn, trạng thái, lý do đóng và tuần. Giá trị quốc gia, lĩnh vực và mã inquiry dùng để lọc được ẩn trong lịch sử. Phân nhóm quốc gia và lĩnh vực dạng văn bản tự khai chỉ xuất hiện ở báo cáo trực tiếp có quyền steward.
-6. Trong chi tiết, chọn **So sánh với báo cáo** và bấm **So sánh**. Bảng hiển thị số liệu của từng kỳ và chênh lệch theo trạng thái. Giao diện chỉ rõ điều kiện khác nhau nếu hai báo cáo dùng bộ lọc, múi giờ hoặc công thức khác.
-7. Khi cần sửa báo cáo, chọn **Tạo bản đính chính**, kiểm tra kỳ và bộ lọc, rồi xem trước và lưu. Lịch sử liên kết bản mới với bản được đính chính.
+Bản phát hành này không còn dashboard inquiry, dashboard báo cáo, dashboard phát hành, trang hồ sơ dự án, danh mục mặt bằng hay nhập ứng viên CSV. Service, repository, API và bảng dữ liệu của các luồng đó vẫn giữ nguyên:
 
-File CSV tải về dùng UTF-8 có BOM để Excel mở được tiếng Việt. Trình đọc CSV tự động cần hỗ trợ dấu BOM ở đầu file.
-
-### 4. Tạo và chia sẻ hồ sơ dự án đầu tư
-
-1. Mở **Investment projects** hoặc **Hồ sơ dự án đầu tư** trên thanh điều hướng. Tạo dự án với tên, ngành và tiêu chí lựa chọn.
-2. Trên bản đồ, thêm địa điểm vào danh sách đã lưu. Chọn **Lưu danh sách vào dự án**, chọn hồ sơ và xác nhận.
-3. Trên trang đánh giá đầu tư, chọn ngành và các tỉnh. Chọn **Lưu snapshot vào dự án** để gắn kết quả đánh giá đang xem. Snapshot mở bằng liên kết chia sẻ hiện có của trang đánh giá.
-4. Trên trang khảo sát, chọn địa điểm và thêm các điểm dừng theo thứ tự. Chọn **Lưu lịch vào dự án**. Mở hồ sơ để đặt ngày khảo sát hoặc mở lại kế hoạch trên bản đồ. Liên kết mở kế hoạch kiểm tra quyền dự án.
-5. Trong **Quyền truy cập dự án**, nhập tên người nhận, chọn **Chỉ xem** hoặc **Có thể chỉnh sửa**, rồi tạo và gửi riêng liên kết. Người nhận mở liên kết trên trình duyệt của họ và bấm **Chấp nhận lời mời**. Liên kết cấp quyền một lần và hết hạn sau 7 ngày.
-6. Chủ dự án có thể hủy lời mời đang chờ hoặc thu hồi thành viên. Giữ cookie trên trình duyệt đã tạo dự án để duy trì quyền chủ dự án. Phiên bản này xác thực bằng trình duyệt và chia sẻ lời mời bằng liên kết sao chép thủ công.
+- Yêu cầu hỗ trợ ghi qua `POST /api/inquiries`; tra cứu công khai qua `POST /api/inquiries/status`.
+- Thư thông báo dự án chạy bằng `bun run mail:scheduler`, dựa trên tùy chọn trong `project_email_preferences`. Thư chỉ nêu mã dự án, không kèm liên kết vì bản phát hành này không có trang dự án.
+- Khiếu nại dữ liệu và xóa theo yêu cầu chạy theo [runbook phát hành](docs/sprint4-release-runbook.md).
 
 Với database đã khởi tạo, chạy `bun run db:migrate`. Môi trường dùng role `ecom_runtime` cần áp dụng lại `database/roles/grants.sql` sau migration.
 
-### 5. Nhập ứng viên địa điểm từ CSV
-
-1. Trong hồ sơ dự án, mở **Ứng viên địa điểm** và chọn **Nhập ứng viên từ CSV**. Chủ dự án và thành viên có quyền chỉnh sửa có thể nhập ứng viên.
-2. Tải mẫu hoặc chuẩn bị CSV UTF-8 tối đa 100 dòng và 256 KB. Dùng cột `name,address,latitude,longitude` hoặc `Tên,Địa chỉ,Vĩ độ,Kinh độ`. Mỗi dòng cần có tên và địa chỉ hoặc đủ hai tọa độ. Có thể dùng dấu phẩy hoặc dấu chấm phẩy để phân cách cột.
-3. Đọc kết quả theo số dòng CSV và đối chiếu vị trí trên bản đồ xem trước. Với dòng chỉ có địa chỉ, chọn **Tìm tọa độ từ địa chỉ** để tra qua WeMap. Nếu có nhiều kết quả, chọn vị trí khớp trong dòng đó. Tra địa chỉ dùng `NEXT_PUBLIC_WEMAP_TOKEN` đã cấu hình cho trình duyệt.
-4. Chọn **Nhập các dòng hợp lệ**. Ứng dụng gộp thêm tối đa 500 ứng viên vào hồ sơ, giữ ứng viên đã lưu và bỏ qua bản ghi trùng. Bản ghi được nhận diện theo tên và địa chỉ chuẩn hóa, hoặc theo tên và tọa độ làm tròn đến 5 chữ số thập phân.
-
-### Danh mục mặt bằng công nghiệp
-
-1. Mở **Mặt bằng công nghiệp** tại `/inventory`. Lọc theo tỉnh, loại mặt bằng, phạm vi thông tin và diện tích tối thiểu. Có thể chọn đến ba hồ sơ để đối chiếu.
-2. Mở từng hồ sơ để xem cách đo diện tích, thông số kỹ thuật và nguồn. Đất cấp khu chỉ là đầu mối hỏi thông tin. Dòng chưa có diện tích căn hoặc lô bị loại khi đặt ngưỡng diện tích. Diện tích, giá thuê, tình trạng còn chỗ và điều kiện bàn giao cần được xác nhận với đơn vị vận hành.
-3. Chọn **Lưu mặt bằng vào dự án** trong trang chi tiết. Chủ dự án và người có quyền chỉnh sửa có thể thêm hoặc bỏ mặt bằng. Người có quyền xem có thể mở hồ sơ đã lưu.
-
-Danh mục thí điểm được duy trì tại `src/features/inventory/catalog.ts`. Khi cập nhật thông số, giữ ID ổn định, ghi nguồn và cập nhật ngày rà soát. Chỉ dùng tọa độ cấp khu làm điểm tham chiếu, với nhãn cấp khu trên bản đồ.
 
 ## Kiểm thử
 
@@ -308,8 +296,8 @@ Khi phát triển một thay đổi schema mới, cập nhật [`src/db/schema.t
 
 1. Chạy `bun run db:import --validate` hoặc `bun run db:import:wave2 --validate` tương ứng với manifest. Có thể truyền đường dẫn manifest sau cờ.
 2. Sau khi kiểm tra, dùng `--stage` với lệnh import tương ứng.
-3. Reviewer mở `/internal/releases` bằng reviewer token, đối chiếu nguồn, checksum, kỳ và độ phủ rồi duyệt batch.
-4. Steward mở cùng trang bằng steward token, kiểm tra batch đã duyệt và công bố. Công bố foundation trước khi stage Wave 2. Kiểm tra lại `/api/health`, bản đồ, hồ sơ và export sau khi công bố.
+3. Bản phát hành này không có dashboard phát hành, nên bước duyệt và công bố theo vai trò không còn chạy được trên web. Khi `REQUIRE_RELEASE_APPROVAL=1`, lệnh `--publish` bị chặn và cần một quy trình duyệt ngoài ứng dụng trước khi phát hành production.
+4. Ở môi trường local đặt `REQUIRE_RELEASE_APPROVAL=0` (giá trị `setup:local` tạo), `--publish` công bố trực tiếp. Công bố foundation trước khi stage Wave 2. Kiểm tra lại `/api/health`, bản đồ, hồ sơ và export sau khi công bố.
 
 `--publish` trực tiếp phục vụ khởi tạo local và được script setup gọi tự động. Dùng [runbook phát hành](docs/sprint4-release-runbook.md) cho backup, restore, rollback và giám sát trên môi trường dùng chung.
 
@@ -352,8 +340,8 @@ Báo cáo mới dùng công thức `inquiry-funnel-v4`. Tỷ lệ và thời gia
 | Bun dùng nhầm database khi chạy lệnh thủ công | Kiểm tra đích kết nối trong `.env` tại máy. Một biến `DATABASE_URL` cũ trong terminal có thể được ưu tiên. Trong PowerShell, có thể xóa biến phiên hiện tại bằng `Remove-Item Env:DATABASE_URL -ErrorAction SilentlyContinue` rồi thử lại từ thư mục gốc. |
 | Cổng PostgreSQL hoặc tên container đã được dùng | Nếu đó là PostGIS của dự án hiện tại, dùng lại đúng Compose project và `.env`. Với checkout riêng, dùng một bộ tên project, tên container và cổng riêng. |
 | Bản đồ hoặc kết quả tìm kiếm trống | Kiểm tra `/api/health` và `bun run db:check`. Catalog local cần có `publicationStatus=published`. Nếu thiếu nguồn dữ liệu từ lần setup đầu, chạy lại `bun run setup:local`. |
-| Dashboard trả `401` | Lấy token đúng vai trò từ `.env` của bản app đang chạy. Với Playwright, kiểm tra token E2E và `E2E_BASE_URL` thuộc cùng bản chạy. |
-| Không mở được cổng 3000 | Đọc dòng **Local** trong terminal Next.js để biết cổng thực tế. Dùng cùng cổng khi mở dashboard, health và chạy E2E. |
+| API nội bộ trả `401` | Lấy token đúng vai trò từ `.env` của bản app đang chạy. Với Playwright, kiểm tra token E2E và `E2E_BASE_URL` thuộc cùng bản chạy. |
+| Không mở được cổng 3000 | Đọc dòng **Local** trong terminal Next.js để biết cổng thực tế. Dùng cùng cổng khi mở trang, health và chạy E2E. |
 
 ## Cấu trúc dự án
 
