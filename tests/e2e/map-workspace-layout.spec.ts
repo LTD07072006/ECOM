@@ -65,6 +65,9 @@ test("wide desktop: one toolbar, broad map, legend beside the map top edge", asy
 	const filters = await box(page, ".geo-search-filters > summary");
 	if (!compare || !filters) throw new Error("Place rail controls are missing");
 	expect(compare.x).toBeGreaterThanOrEqual(filters.x + filters.width);
+	const filterLabel = await box(page, ".geo-search-filters summary span");
+	if (!filterLabel) throw new Error("Filter label is missing");
+	expect(filterLabel.x + filterLabel.width).toBeLessThanOrEqual(compare.x);
 	expect(
 		Math.abs(compare.y + compare.height / 2 - filters.y - filters.height / 2),
 	).toBeLessThanOrEqual(2);

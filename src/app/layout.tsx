@@ -5,7 +5,6 @@ import "./styles/shell.css";
 import "./styles/map.css";
 import "./styles/decision.css";
 import "./styles/read.css";
-import "./styles/internal.css";
 import "./styles/site-visit.css";
 import "./styles/chat.css";
 import { SiteHeader } from "../components/SiteHeader";

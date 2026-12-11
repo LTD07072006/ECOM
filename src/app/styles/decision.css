@@ -110,12 +110,6 @@
 	background: var(--lane-surface);
 }
 
-.decision-atlas,
-.decision-atlas-image,
-.decision-atlas-credit {
-	display: none;
-}
-
 /* Working areas: ruled groups, not cards stacked inside cards. */
 .decision-flow {
 	display: grid;
@@ -770,10 +764,6 @@
 	.decision-page-header {
 		flex-direction: column;
 		align-items: stretch;
-	}
-
-	.decision-atlas {
-		display: none;
 	}
 
 	.decision-steps {
