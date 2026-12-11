@@ -1,3 +1,4 @@
+import "../styles/decision.css";
 import { headers } from "next/headers";
 import { CustomerResearchStudio } from "../../features/customer-research/CustomerResearchStudio";
 import { readInitialCustomerResearch } from "../../features/customer-research/initial-read";

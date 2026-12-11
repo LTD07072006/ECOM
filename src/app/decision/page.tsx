@@ -1,3 +1,5 @@
+import "../styles/decision.css";
+import "../styles/evidence-list.css";
 import nextDynamic from "next/dynamic";
 import Link from "next/link";
 import { loadInvestmentIncentives } from "../../features/decision/investment-incentives-repository";

@@ -1,6 +1,6 @@
 /* Retail screening workspace: paper ground, ruled working areas, ink nav strip. */
 .decision-page
-	:where(a, button, input, select, summary, textarea):focus-visible {
+:where(a, button, input, select, summary, textarea):focus-visible {
 	outline-color: var(--lane-teal);
 	box-shadow: 0 0 0 4px rgb(8 107 96 / 0.16);
 }
@@ -631,24 +631,6 @@
 	font-size: 0.875rem;
 	font-weight: 600;
 	font-variant-numeric: tabular-nums;
-}
-
-.legal-checklist {
-	display: grid;
-	gap: var(--space-3);
-	margin: 0;
-	padding: 0;
-	list-style: none;
-}
-
-.legal-checklist-item {
-	display: grid;
-	gap: var(--space-2);
-	min-width: 0;
-	padding: var(--space-4);
-	border: 1px solid var(--lane-rule);
-	border-radius: 10px;
-	background: var(--lane-card);
 }
 
 .legal-item-header {

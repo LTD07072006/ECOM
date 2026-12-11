@@ -1,3 +1,4 @@
+import "../styles/decision.css";
 import { getI18n } from "../../lib/i18n/server";
 
 const COPY = {

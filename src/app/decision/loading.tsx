@@ -1,5 +1,6 @@
 "use client";
 
+import "../styles/decision.css";
 import { useI18n } from "../../lib/i18n/provider";
 
 export default function DecisionLoading() {

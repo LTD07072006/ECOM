@@ -141,7 +141,6 @@ export function SiteVisitMap({
 					try {
 						if (!map.getStyle()) return;
 						initialized = true;
-						clearTimeout(unavailableTimer);
 						if (!map.getSource(driveSource))
 							addDriveTimeLayers(
 								map,
@@ -184,6 +183,7 @@ export function SiteVisitMap({
 									);
 							});
 						}
+						clearTimeout(unavailableTimer);
 						setStatus("ready");
 					} catch {
 						// A style swap mid-add retries on the next style.load.

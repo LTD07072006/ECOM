@@ -9,7 +9,7 @@ export { en, vi };
 export type Dictionary = Partial<Record<MessageKey, string>>;
 
 /** Locales whose dictionary ships with the shell, so switching stays instant. */
-export const EAGER_LOCALES = ["vi", "en"] as const;
+const EAGER_LOCALES = ["vi", "en"] as const;
 
 const eager: Partial<Record<UiLocale, Dictionary>> = { en, vi };
 const registered = new Map<UiLocale, Dictionary>();

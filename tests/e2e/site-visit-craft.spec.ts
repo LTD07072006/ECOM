@@ -255,5 +255,9 @@ test("guide headings step without skips and the document summary is a real targe
 			.locator('[data-testid="fdi-licensing-roadmap"] details summary')
 			.first();
 		expectAtLeastMinimum(await targetBox(summary), "document summary");
+		await expect(summary).toHaveCSS("display", "list-item");
+		await summary.focus();
+		await summary.press("Enter");
+		await expect(summary.locator("..")).toHaveJSProperty("open", true);
 	}
 });

@@ -1,6 +1,6 @@
 /* Site visit & logistics: paper working areas, ruled sections, one accent. */
 .site-visit-page
-	:where(a, button, input, select, summary, textarea):focus-visible {
+:where(a, button, input, select, summary, textarea):focus-visible {
 	outline-color: var(--lane-teal);
 	box-shadow: 0 0 0 4px rgb(8 107 96 / 0.16);
 }

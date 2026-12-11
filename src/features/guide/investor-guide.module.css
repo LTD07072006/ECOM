@@ -219,10 +219,8 @@
 }
 
 .docsDetails summary {
-	display: flex;
-	align-items: center;
 	min-height: var(--control-minor);
-	padding-block: 0.35rem;
+	padding-block: 0.55rem;
 	cursor: pointer;
 	font-weight: 600;
 	color: var(--accent-primary);
