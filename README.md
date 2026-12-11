@@ -300,7 +300,7 @@ Khi phát triển một thay đổi schema mới, cập nhật [`src/db/schema.t
 
 1. Chạy `bun run db:import --validate` hoặc `bun run db:import:wave2 --validate` tương ứng với manifest. Có thể truyền đường dẫn manifest sau cờ.
 2. Sau khi kiểm tra, dùng `--stage` với lệnh import tương ứng.
-3. Bản phát hành này không có dashboard phát hành, nên bước duyệt và công bố theo vai trò không còn chạy được trên web. Khi `REQUIRE_RELEASE_APPROVAL=1`, lệnh `--publish` bị chặn và cần một quy trình duyệt ngoài ứng dụng trước khi phát hành production.
+3. Trong staging và production, reviewer và steward lần lượt chạy `bun run db:release approve` và `bun run db:release publish` theo quy trình ở trên. `--publish` trực tiếp bị chặn khi `REQUIRE_RELEASE_APPROVAL=1` hoặc `NODE_ENV=production`.
 4. Ở môi trường local đặt `REQUIRE_RELEASE_APPROVAL=0` (giá trị `setup:local` tạo), `--publish` công bố trực tiếp. Công bố foundation trước khi stage Wave 2. Kiểm tra lại `/api/health`, bản đồ, hồ sơ và export sau khi công bố.
 
 `--publish` trực tiếp phục vụ khởi tạo local và được script setup gọi tự động. Dùng [runbook phát hành](docs/sprint4-release-runbook.md) cho backup, restore, rollback và giám sát trên môi trường dùng chung.

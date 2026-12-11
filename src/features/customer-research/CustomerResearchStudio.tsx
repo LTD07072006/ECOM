@@ -52,7 +52,12 @@ const COPY = {
 		barWtpTitle: "Dải sẵn sàng chi trả (số bản ghi)",
 		barFreqTitle: "Tần suất mua (số bản ghi)",
 		sourceLine:
-			"Nguồn trong bộ lọc: {seed} bản ghi mẫu · {local} bản ghi người dùng tạo · {published} bản ghi đã công bố trên PostGIS (trùng một phần hai nhóm trước)",
+			"Nguồn trong bộ lọc: {seed} bản ghi mẫu · {local} bản ghi người dùng tạo",
+		publishedSource:
+			"{published} bản ghi đã công bố trên PostGIS (trùng một phần hai nhóm trước)",
+		checkingSource: "Đang kiểm tra dữ liệu công bố trên PostGIS",
+		unavailableSource:
+			"Không thể xác nhận dữ liệu công bố trên PostGIS; vẫn hiển thị dữ liệu đã tải",
 		aiButton: "Phân tích insight bằng Trợ lý AI",
 		surveyHeading: "Thêm bản ghi khảo sát mới",
 		sFieldProvince: "Tỉnh / Thành phố *",
@@ -144,7 +149,12 @@ const COPY = {
 		barWtpTitle: "Willingness-to-pay band (record count)",
 		barFreqTitle: "Purchase frequency (record count)",
 		sourceLine:
-			"Sources in the filtered set: {seed} demo records · {local} user-created records · {published} published on PostGIS (partly overlapping the two counts before it)",
+			"Sources in the filtered set: {seed} demo records · {local} user-created records",
+		publishedSource:
+			"{published} published on PostGIS (partly overlapping the two counts before it)",
+		checkingSource: "Checking PostGIS publication",
+		unavailableSource:
+			"PostGIS publication could not be verified; showing previously loaded data",
 		aiButton: "Analyze insights with AI",
 		surveyHeading: "Add a new survey record",
 		sFieldProvince: "Province / City *",
@@ -722,8 +732,16 @@ export function CustomerResearchStudio({
 								>
 									{c.sourceLine
 										.replace("{seed}", String(sourceSummary.seed))
-										.replace("{local}", String(sourceSummary.local))
-										.replace("{published}", String(sourceSummary.published))}
+										.replace("{local}", String(sourceSummary.local))}
+									{" · "}
+									{dbMode === "database"
+										? c.publishedSource.replace(
+												"{published}",
+												String(sourceSummary.published),
+											)
+										: dbMode === "checking"
+											? c.checkingSource
+											: c.unavailableSource}
 								</p>
 							</div>
 

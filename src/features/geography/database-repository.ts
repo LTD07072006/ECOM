@@ -505,9 +505,8 @@ export async function resolveProvinceLocations(
 /** Decimal places kept by the stored geometry, exports and maintenance checks. */
 export const PROVINCE_MAP_FULL_DECIMALS = 6;
 /**
- * Decimal places served to the map canvas. 1e-5° is roughly 1.1 m, so every
- * vertex and ring is kept in place: the display payload has the same topology
- * as the stored shape, unlike a geometric simplification.
+ * Decimal places served to the map canvas. The current release keeps every
+ * vertex and ring at this precision; a denser release can require six decimals.
  */
 export const PROVINCE_MAP_DISPLAY_DECIMALS = 5;
 
