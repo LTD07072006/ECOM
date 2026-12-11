@@ -531,7 +531,11 @@ paths:
       summary: Published provincial boundaries (GeoJSON)
       responses:
         '200':
-          description: GeoJSON feature collection and dataset metadata with ETag and Cache-Control.
+          description: >-
+            GeoJSON feature collection with dataset metadata. Published
+            boundaries have ETag and Cache-Control headers. The display
+            precision is in meta.geometry.decimals and does not apply to
+            analytical geometry.
           content:
             application/json:
               schema: {type: object}
