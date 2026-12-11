@@ -630,31 +630,6 @@ textarea.control {
 	color: var(--lane-danger);
 }
 
-@media (min-width: 40rem) {
-	/* Results before support UI on phones comes from the DOM order below the
-	   tab row; the explicit order restores the desktop layout. Sequential focus
-	   therefore follows the DOM (results, then filters) while desktop paints
-	   filters above the tabs — acceptable here, revisit if focus order is
-	   reported. */
-	.statusBar {
-		order: 0;
-	}
-
-	.filterBar {
-		order: 1;
-	}
-
-	.tabRow,
-	.statusMessage {
-		order: 2;
-	}
-
-	.panel,
-	.surveyForm {
-		order: 3;
-	}
-}
-
 @media (max-width: 40rem) {
 	.studio {
 		gap: var(--space-4);
