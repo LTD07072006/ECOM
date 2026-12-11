@@ -67,8 +67,10 @@
 }
 
 .statusMeta {
-	display: grid;
-	gap: 0.3rem;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.3rem 0.6rem;
 	min-width: 0;
 }
 
@@ -102,7 +104,8 @@
 }
 
 .statusNote {
-	max-width: 62ch;
+	flex: 1 1 16rem;
+	min-width: 0;
 	font-size: 0.8125rem;
 	line-height: 1.5;
 	color: var(--lane-ink-2);
@@ -177,6 +180,13 @@
 	color: var(--lane-ink);
 	background: var(--lane-card);
 	border: 1px solid var(--lane-rule-strong);
+}
+
+/* Secondary data tasks (retry, sync) share the ghost shape at a lower rank. */
+.btnSmall {
+	min-height: 2rem;
+	padding: 0.25rem 0.6rem;
+	font-size: var(--text-xs);
 }
 
 .btnGhost:hover:not(:disabled) {
@@ -320,6 +330,15 @@ textarea.control {
 	color: var(--lane-ink-2);
 }
 
+.sourceCell {
+	grid-column: 1 / -1;
+	padding: 0.55rem var(--space-4);
+	font-size: var(--text-xs);
+	line-height: 1.5;
+	color: var(--lane-ink-2);
+	background: var(--lane-surface);
+}
+
 /* ---------- charts ---------- */
 .chartBlock {
 	padding: var(--space-4);
@@ -333,6 +352,13 @@ textarea.control {
 	margin: 0 0 var(--space-3);
 	font-size: var(--text-sm);
 	font-weight: 600;
+}
+
+.chartNote {
+	margin: calc(-1 * var(--space-2)) 0 var(--space-3);
+	font-size: var(--text-xs);
+	line-height: 1.5;
+	color: var(--lane-ink-2);
 }
 
 .barList {
@@ -352,10 +378,10 @@ textarea.control {
 }
 
 .barLabel {
-	overflow: hidden;
 	color: var(--lane-ink-2);
-	text-overflow: ellipsis;
-	white-space: nowrap;
+	/* WTP bands and frequencies are full phrases; wrapping keeps rows distinct
+	   instead of truncating them into identical-looking ellipses. */
+	overflow-wrap: break-word;
 }
 
 .barTrack {
@@ -602,6 +628,31 @@ textarea.control {
 	margin: 0;
 	font-size: var(--text-sm);
 	color: var(--lane-danger);
+}
+
+@media (min-width: 40rem) {
+	/* Results before support UI on phones comes from the DOM order below the
+	   tab row; the explicit order restores the desktop layout. Sequential focus
+	   therefore follows the DOM (results, then filters) while desktop paints
+	   filters above the tabs — acceptable here, revisit if focus order is
+	   reported. */
+	.statusBar {
+		order: 0;
+	}
+
+	.filterBar {
+		order: 1;
+	}
+
+	.tabRow,
+	.statusMessage {
+		order: 2;
+	}
+
+	.panel,
+	.surveyForm {
+		order: 3;
+	}
 }
 
 @media (max-width: 40rem) {
