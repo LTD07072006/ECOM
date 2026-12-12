@@ -1,4 +1,5 @@
 import { headers } from "next/headers";
+import "./server-catalogue";
 import {
 	createTranslator,
 	formatDate,

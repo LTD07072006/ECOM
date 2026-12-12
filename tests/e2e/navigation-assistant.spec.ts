@@ -105,29 +105,53 @@ test.describe("intent prefetch (production router)", () => {
 		// A full prefetch would reuse an outdated copy of published evidence.
 		expect(prefetched.request().headers()["next-router-prefetch"]).toBe("1");
 
-		const keyboardPrefetch = page.waitForRequest(
-			(request) =>
-				isPrefetch(request) &&
-				new URL(request.url()).pathname === "/investor-guide",
+		const keyboardPrefetch = page.waitForResponse(
+			(response) =>
+				isPrefetch(response.request()) &&
+				new URL(response.url()).pathname === "/investor-guide",
 			{ timeout: 10_000 },
 		);
 		const guideLink = page.locator('.site-nav--bar a[href="/investor-guide"]');
 		await guideLink.focus();
 		await expect(guideLink).toBeFocused();
-		await keyboardPrefetch;
+		const guideShell = await keyboardPrefetch;
+		expect(await guideShell.text()).not.toContain("guide-glossary");
 
-		// The map bundle and the dynamic survey read never enter the router cache.
-		expect(prefetches).not.toContain("/");
-		expect(prefetches).not.toContain("/customer-research");
-
-		const liveDecision = page.waitForRequest(
-			(request) =>
-				new URL(request.url()).pathname === "/decision" &&
-				request.headers().rsc === "1" &&
-				!request.headers()["next-router-prefetch"],
+		// Research preloads its loading screen, not the published survey payload.
+		const researchShell = page.waitForResponse(
+			(response) =>
+				new URL(response.url()).pathname === "/customer-research" &&
+				response.request().headers()["next-router-prefetch"] === "1",
+			{ timeout: 5_000 },
 		);
+		await page.locator('.site-nav--bar a[href="/customer-research"]').hover();
+		const shell = await (await researchShell).text();
+		expect(shell).toContain("Reading published research from PostGIS");
+		expect(shell).not.toContain("initialRecords");
+		expect(prefetches).not.toContain("/");
+
+		let releaseDecision = () => {};
+		const waitForRelease = new Promise<void>((resolve) => {
+			releaseDecision = resolve;
+		});
+		const liveDecision = (request: import("@playwright/test").Request) =>
+			new URL(request.url()).pathname === "/decision" &&
+			request.headers().rsc === "1" &&
+			!request.headers()["next-router-prefetch"];
+		await page.route("**/decision?*", async (route) => {
+			if (liveDecision(route.request())) await waitForRelease;
+			await route.continue();
+		});
+		const live = page.waitForRequest(liveDecision);
 		await decisionLink.click();
-		await liveDecision;
+		try {
+			await live;
+			await expect(
+				page.getByText("Loading published data…", { exact: true }),
+			).toBeVisible();
+		} finally {
+			releaseDecision();
+		}
 		await expect(
 			page.getByRole("heading", {
 				name: "Explore a retail market",
@@ -289,16 +313,17 @@ test.describe("market assistant modal", () => {
 		});
 		await page.goto(`${baseUrl}/investor-guide`);
 
-		await waitForHydration(page);
-		await page.evaluate(() => {
-			window.dispatchEvent(
-				new CustomEvent("ecom:open-chat", {
-					detail: { prompt: "Compare Ha Noi and Hai Phong" },
-				}),
-			);
-		});
 		const dialog = page.locator("dialog#investor-chat-drawer");
-		await expect(dialog).toBeVisible();
+		await expect(async () => {
+			await page.evaluate(() => {
+				window.dispatchEvent(
+					new CustomEvent("ecom:open-chat", {
+						detail: { prompt: "Compare Ha Noi and Hai Phong" },
+					}),
+				);
+			});
+			await expect(dialog).toBeVisible({ timeout: 500 });
+		}).toPass({ timeout: 10_000 });
 		await expect(dialog.locator(".chat-composer textarea")).toHaveValue(
 			"Compare Ha Noi and Hai Phong",
 		);

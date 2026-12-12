@@ -362,3 +362,56 @@ test("e. ink-frame text and focus rings stay legible", async ({ browser }) => {
 
 	await ctx.close();
 });
+
+test("f. an on-demand catalogue keeps server rendering and switching back without a reload", async ({
+	browser,
+}) => {
+	// ja is not part of the shell catalogue: the server sends its dictionary and
+	// the client must hydrate that language instead of the English fallback.
+	const ctx = await browser.newContext({
+		viewport: { width: 1280, height: 900 },
+	});
+	await ctx.addCookies([
+		{
+			name: "ecom_locale",
+			value: "ja",
+			domain: new URL(baseUrl).hostname,
+			path: "/",
+		},
+	]);
+	const page = await ctx.newPage();
+	const errors: string[] = [];
+	page.on("console", (message) => {
+		if (message.type() === "error") errors.push(message.text());
+	});
+	await page.goto(baseUrl);
+
+	await expect(page.locator("html")).toHaveAttribute("lang", "ja");
+	await expect(page.locator(".site-brand")).toHaveText("ベトナム市場情報");
+	await expect(page).toHaveTitle("ベトナム市場情報");
+
+	await page.evaluate(() => {
+		(window as Window & { stayedLoaded?: boolean }).stayedLoaded = true;
+	});
+	await page.locator("header .locale-switcher select").selectOption("vi");
+	await expect(page.locator("html")).toHaveAttribute("lang", "vi");
+	await expect(page).toHaveTitle("Vietnam Market Intelligence");
+	await expect(
+		page.locator(".site-nav--bar .site-nav-link").first(),
+	).toHaveText("Bản đồ cấp tỉnh");
+	// vi ships with the shell, so the switch is local: no document reload.
+	expect(
+		await page.evaluate(
+			() =>
+				(window as Window & { stayedLoaded?: boolean }).stayedLoaded === true,
+		),
+	).toBe(true);
+
+	// The on-demand catalogue also loads into a page that started in another
+	// language, so the switcher never needs a reload either way.
+	await page.locator("header .locale-switcher select").selectOption("ja");
+	await expect(page.locator(".site-brand")).toHaveText("ベトナム市場情報");
+	expect(errors).toEqual([]);
+
+	await ctx.close();
+});

@@ -1,6 +1,6 @@
 # Danh mục chức năng ECOM
 
-**Phiên bản đối chiếu** `main` tại `37f00f4` · 05/12/2026.
+**Tài liệu lịch sử:** đối chiếu `main` tại `37f00f4` (05/12/2026). Danh mục bên dưới mô tả cả những trang và API đã gỡ. Xem [README](../README.md) để biết các tính năng đang phục vụ.
 
 Danh mục này ghi chức năng ứng dụng, API và công cụ vận hành hiện diện trong mã nguồn. Cột điều kiện cho biết khi nào có thể dùng chức năng với dữ liệu thật. Xem thao tác từng bước tại [Hướng dẫn ECOM từ A đến Z](HUONG-DAN-ECOM-A-Z.md).
 

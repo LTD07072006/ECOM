@@ -2,7 +2,7 @@
 
 - **Version:** 1.1.0
 - **Updated:** 2026-11-23
-- **Status:** Active pilot baseline (automated checks enforced in `.github/workflows/release-checks.yml`)
+- **Status:** Historical pilot baseline. Current ECOM public pages and operational workflows are listed in the [README](../README.md). The current automated gate is `.github/workflows/release-checks.yml`.
 - **API Contract:** [docs/openapi.yaml](openapi.yaml)
 - **Entity Matrix:** [docs/entity-feature-matrix.md](entity-feature-matrix.md)
 
@@ -17,7 +17,7 @@
 | **F03** | Side-by-side comparison (2–3 places) & multi-province region aggregation | `ComparisonPanel.tsx`, `RegionPanel.tsx`, `GET /api/geographies/compare`, `GET /api/geographies/batch`, `loadComparableDatabaseCatalog()` | `tests/features/comparison.test.ts`, `tests/api/geographies-compare.test.ts`, `tests/features/region-and-comparison-enhancements.test.ts` | Implemented with common-cohort selection, period picker, delta/bars & URL sharing |
 | **F04** | Customer needs/wants evidence contract & explicit unavailable state | `survey_studies` / `survey_questions` / `survey_aggregates` (`0013`), `GET /api/decision/evidence`, `RetailScenario.tsx` | `tests/api/decision-evidence.test.ts`, `tests/features/decision.test.ts`, `tests/e2e/retail-scenario.spec.ts` | Contract, DB tables, API & UI implemented; real published survey datasets pending data-owner supply |
 | **F05** | Multi-criteria weighted decision support with strict refusal rules | `src/features/decision/model.ts`, `RetailScenario.tsx`, `/decision` (4 sectors + polarity + What-if disclaimer + scenario export) | `tests/features/decision.test.ts` (incl. exact `A=68.35 / B=69.05` benchmark), `tests/e2e/retail-scenario.spec.ts` | Implemented; official scoring refuses ineligible/missing evidence |
-| **F06** | Provenance, source license, quality transparency & dual-role release workflow | `source_registry`, `dataset_versions`, `release_batches`, `/internal/releases`, `GET /api/internal/releases` | `tests/db/release-workflow.integration.test.ts`, `tests/features/operator-identity.test.ts` | Implemented with reviewer/steward separation & individual operator audit |
+| **F06** | Provenance, source license, quality transparency & dual-role release workflow | `source_registry`, `dataset_versions`, `release_batches`, operator CLI `bun run db:release` | `tests/features/release-operator-cli.test.ts`, `tests/features/operator-identity.test.ts` | Implemented with reviewer/steward separation & individual operator audit |
 | **F07** | Provenance-aware JSON & formula-safe CSV exports + legal readiness checklist | `GET /api/geographies/export`, `src/lib/csv.ts`, `src/features/regions/export.ts`, `scenario-export.ts`, `LegalReadinessChecklist.tsx` | `tests/api/geographies-export.test.ts`, `tests/features/legal-readiness.test.ts`, `tests/features/inquiry-reporting.test.ts` | Implemented across shortlist, regions, scenarios, legal checklist, and steward reports |
 
 ## Acceptance Criteria (T01–T06)

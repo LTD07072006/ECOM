@@ -1,22 +1,4 @@
 /* Market assistant: ink control on paper, ruled drawer, teal citations. */
-.chat-launcher,
-.chat-drawer {
-	--lane-ink: #142d43;
-	--lane-ink-2: #3f5666;
-	--lane-ink-3: #55707f;
-	--lane-paper: #edf3f6;
-	--lane-surface: #f5f8fa;
-	--lane-card: #ffffff;
-	--lane-rule: #d5e0e6;
-	--lane-rule-strong: #b8c9d3;
-	--lane-teal: #086b60;
-	--lane-teal-deep: #05544b;
-	--lane-teal-tint: #e0eeea;
-	--lane-warning: #7a4f12;
-	--lane-warning-tint: #fbf1dd;
-	--lane-warning-rule: #e2cda3;
-}
-
 .chat-launcher {
 	display: inline-flex;
 	align-items: center;

@@ -5,9 +5,13 @@ import {
 	seedDefaultLegalReadiness,
 } from "../../../src/features/decision/legal-readiness-repository";
 import {
+	buildProvinceMapEtag,
 	loadComparableDatabaseCatalog,
 	loadDatabaseCatalog,
 	loadProvinceMap,
+	loadProvinceMapSnapshot,
+	PROVINCE_MAP_DISPLAY_DECIMALS,
+	PROVINCE_MAP_FULL_DECIMALS,
 	searchDatabaseGeographies,
 } from "../../../src/features/geography/database-repository";
 import { loadPublishedSurveyStudies } from "../../../src/features/decision/survey-evidence-repository";
@@ -138,6 +142,123 @@ databaseTest(
 			version: "COD-AB v02",
 			source: { license: "CC BY 3.0 IGO" },
 		});
+	},
+);
+
+test("province map ETag covers the served geometry precision", () => {
+	const tag = { geographyVersionId: "gov-v1", datasetId: "ds-v1" };
+	expect(PROVINCE_MAP_DISPLAY_DECIMALS).toBeLessThan(
+		PROVINCE_MAP_FULL_DECIMALS,
+	);
+	expect(buildProvinceMapEtag(tag)).toBe('W/"provinces-g5-gov-v1-ds-v1"');
+	expect(buildProvinceMapEtag(tag, PROVINCE_MAP_FULL_DECIMALS)).toBe(
+		'W/"provinces-g6-gov-v1-ds-v1"',
+	);
+	expect(buildProvinceMapEtag(null)).toBeNull();
+});
+
+function boundaryRings(geometry: {
+	type: string;
+	coordinates: number[][][] | number[][][][];
+}): number[][][] {
+	return geometry.type === "MultiPolygon"
+		? (geometry.coordinates as number[][][][]).flat()
+		: (geometry.coordinates as number[][][]);
+}
+
+databaseTest(
+	"province map display payload keeps every ring and vertex sub-meter accurate",
+	async () => {
+		const full = await loadProvinceMap();
+		let consulted = 0;
+		const snapshot = await loadProvinceMapSnapshot(() => {
+			consulted += 1;
+			return false;
+		});
+		expect(consulted).toBe(1);
+		expect(snapshot?.dataset?.id).toBe(full.dataset?.id);
+		const display = snapshot?.data;
+		if (!display) throw new Error("Expected a display snapshot");
+		expect(display.features).toHaveLength(34);
+		expect(display.features).toHaveLength(full.features.length);
+
+		const referenceById = new Map(full.features.map((item) => [item.id, item]));
+		let maxLongitudeShift = 0;
+		let maxLatitudeShift = 0;
+		for (const feature of display.features) {
+			const reference = referenceById.get(feature.id);
+			if (!reference) throw new Error(`Unknown feature ${feature.id}`);
+			expect(feature.properties).toEqual(reference.properties);
+			expect(feature.geometry.type).toBe(reference.geometry.type);
+			const displayRings = boundaryRings(feature.geometry);
+			const fullRings = boundaryRings(reference.geometry);
+			expect(displayRings.length).toBe(fullRings.length);
+			for (const [ringIndex, ring] of displayRings.entries()) {
+				const referenceRing = fullRings[ringIndex];
+				expect(ring.length).toBe(referenceRing.length);
+				for (const [pointIndex, point] of ring.entries()) {
+					maxLongitudeShift = Math.max(
+						maxLongitudeShift,
+						Math.abs(point[0] - referenceRing[pointIndex][0]),
+					);
+					maxLatitudeShift = Math.max(
+						maxLatitudeShift,
+						Math.abs(point[1] - referenceRing[pointIndex][1]),
+					);
+				}
+			}
+		}
+		// 1e-5° rounding shifts coordinates by at most half a grid step (~0.55 m);
+		// the slack only absorbs float subtraction noise.
+		expect(maxLongitudeShift).toBeLessThanOrEqual(5.1e-6);
+		expect(maxLatitudeShift).toBeLessThanOrEqual(5.1e-6);
+		// Every province stays selectable and shareable: ids match the catalog.
+		const catalogIds = new Set(
+			(await loadDatabaseCatalog(undefined, false, "province")).geographies.map(
+				(geo) => geo.id,
+			),
+		);
+		const featureIds = display.features.flatMap((feature) =>
+			typeof feature.id === "string" ? [feature.id] : [],
+		);
+		expect(new Set(featureIds).size).toBe(34);
+		expect(featureIds.every((id) => catalogIds.has(id))).toBe(true);
+		// The seam only pays off if the served bytes shrink.
+		const displayBytes = JSON.stringify(display).length;
+		const fullBytes = JSON.stringify(full.features).length;
+		expect(displayBytes).toBeLessThan(fullBytes * 0.95);
+	},
+);
+
+databaseTest(
+	"a current province map tag skips the geometry and attribution reads",
+	async () => {
+		const snapshot = await loadProvinceMapSnapshot(() => true);
+		expect(snapshot?.tag.geographyVersionId).toBeTruthy();
+		expect(snapshot?.tag.datasetId).toBeTruthy();
+		expect(snapshot?.data).toBeNull();
+		expect(snapshot?.dataset).toBeNull();
+	},
+);
+
+databaseTest(
+	"catalog reuses one dataset metadata object per published dataset",
+	async () => {
+		const catalog = await loadDatabaseCatalog(undefined, true, "province");
+		const byDataset = new Map<
+			string,
+			NonNullable<(typeof catalog.observations)[number]["dataset"]>
+		>();
+		for (const observation of catalog.observations) {
+			const dataset = observation.dataset;
+			if (!dataset) throw new Error("Expected dataset metadata");
+			expect(observation.source?.id).toBe(dataset.source?.id ?? "");
+			const key = dataset.id ?? dataset.code;
+			const seen = byDataset.get(key);
+			if (seen === undefined) byDataset.set(key, dataset);
+			else expect(dataset === seen).toBe(true);
+		}
+		expect(byDataset.size).toBeGreaterThan(0);
 	},
 );
 

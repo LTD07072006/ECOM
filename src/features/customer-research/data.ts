@@ -3,6 +3,7 @@ import type {
 	CustomerResearchFilters,
 	CustomerResearchRecord,
 	CustomerResearchSummary,
+	RecordSourceSummary,
 } from "./types";
 
 export const PROVINCE_OPTIONS: { code: string; name: string }[] = [
@@ -373,7 +374,12 @@ export function summarizeCustomerResearch(
 		0,
 	);
 	const provinces = new Map<string, { rate: number; sampleSize: number }>();
-	const channelMap = new Map<string, { share: number; count: number }>();
+	// Denominator is every filtered record, not only records naming the channel:
+	// a record without a channel contributes 0, so the mean is the channel's
+	// summed share divided by records.length. Each record's own shares sum to
+	// 100 (repository validation), so the mean stays on a 0–100 scale; the
+	// former sum across records read as a total share and hit 385%.
+	const channelMap = new Map<string, number>();
 	const wtp = new Map<string, number>();
 	const frequencyMap = new Map<string, number>();
 
@@ -385,14 +391,17 @@ export function summarizeCustomerResearch(
 		province.rate += record.unmetNeedsRate * record.sampleSize;
 		province.sampleSize += record.sampleSize;
 		provinces.set(record.provinceName, province);
+		const recordShares = new Map<string, number>();
 		for (const preference of record.preferredChannels) {
-			const current = channelMap.get(preference.channel) ?? {
-				share: 0,
-				count: 0,
-			};
-			current.share += preference.sharePercent;
-			current.count += 1;
-			channelMap.set(preference.channel, current);
+			const channel = preference.channel.trim();
+			if (!channel) continue;
+			recordShares.set(
+				channel,
+				(recordShares.get(channel) ?? 0) + preference.sharePercent,
+			);
+		}
+		for (const [channel, share] of recordShares) {
+			channelMap.set(channel, (channelMap.get(channel) ?? 0) + share);
 		}
 		wtp.set(record.wtpBand, (wtp.get(record.wtpBand) ?? 0) + 1);
 		frequencyMap.set(
@@ -402,11 +411,15 @@ export function summarizeCustomerResearch(
 	}
 
 	const byChannel = [...channelMap.entries()]
-		.map(([channel, value]) => ({
+		.map(([channel, share]) => ({
 			channel,
-			avgSharePercent: value.share / value.count,
+			avgSharePercent: records.length ? share / records.length : 0,
 		}))
-		.sort((a, b) => b.avgSharePercent - a.avgSharePercent);
+		.sort(
+			(a, b) =>
+				b.avgSharePercent - a.avgSharePercent ||
+				a.channel.localeCompare(b.channel),
+		);
 
 	return {
 		totalRecords: records.length,
@@ -425,11 +438,37 @@ export function summarizeCustomerResearch(
 			}))
 			.sort((a, b) => b.avgUnmetNeedsRate - a.avgUnmetNeedsRate),
 		byChannel,
-		byWtpBand: [...wtp.entries()].map(([band, count]) => ({ band, count })),
-		byFrequency: [...frequencyMap.entries()].map(([frequency, count]) => ({
-			frequency,
-			count,
-		})),
+		byWtpBand: [...wtp.entries()]
+			.map(([band, count]) => ({ band, count }))
+			.sort((a, b) => b.count - a.count),
+		byFrequency: [...frequencyMap.entries()]
+			.map(([frequency, count]) => ({ frequency, count }))
+			.sort((a, b) => b.count - a.count),
+	};
+}
+
+/**
+ * Counts each filtered record once per source role. demo + this-device partition
+ * the set; published overlaps both, so the three numbers never add up to total.
+ */
+export function summarizeRecordSources(
+	records: CustomerResearchRecord[],
+	publishedIds: readonly string[],
+): RecordSourceSummary {
+	const published = new Set(publishedIds);
+	let seed = 0;
+	let local = 0;
+	let publishedInFilter = 0;
+	for (const record of records) {
+		if (record.origin === "user") local += 1;
+		else seed += 1;
+		if (published.has(record.id)) publishedInFilter += 1;
+	}
+	return {
+		total: records.length,
+		seed,
+		local,
+		published: publishedInFilter,
 	};
 }
 

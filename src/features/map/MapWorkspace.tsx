@@ -158,6 +158,7 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 	const [selectedYear, setSelectedYear] = useState<TimeSeriesYear>(2025);
 	const [isPlayingTimeline, setIsPlayingTimeline] = useState(false);
 	const [showCustomerNeeds, setShowCustomerNeeds] = useState(false);
+	const [advancedOpen, setAdvancedOpen] = useState(false);
 	const [customerResearchRecords, setCustomerResearchRecords] = useState<
 		CustomerResearchRecord[] | null
 	>(null);
@@ -850,7 +851,19 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 			</div>
 
 			<div className="workspace-search">
-				<GeoSearch onSelect={selectSearchResult} />
+				<GeoSearch
+					onSelect={selectSearchResult}
+					action={
+						<button
+							type="button"
+							className="btn btn-secondary btn-sm workspace-compare"
+							onClick={() => setRegionMode((value) => !value)}
+							aria-expanded={regionMode}
+						>
+							{t(regionMode ? "region.close" : "region.details")}
+						</button>
+					}
+				/>
 			</div>
 
 			<AdminBreadcrumbBar
@@ -901,67 +914,100 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 							);
 						})}
 					</div>
-				</div>
-				<div className="map-toolbar-group map-toolbar-layers">
 					<button
 						type="button"
-						className={`overlay-toggle-btn${showCustomerNeeds ? " is-active" : ""}`}
-						aria-pressed={showCustomerNeeds}
-						title={
-							locale === "vi"
-								? "Lớp Nhu cầu khách hàng (Unmet Needs & WTP)"
-								: "Customer Needs Overlay (Unmet Needs & WTP)"
-						}
-						aria-label={
-							locale === "vi"
-								? "Lớp Nhu cầu khách hàng (Unmet Needs & WTP)"
-								: "Customer Needs Overlay (Unmet Needs & WTP)"
-						}
-						onClick={() => setShowCustomerNeeds((v) => !v)}
+						className="map-advanced-toggle"
+						aria-expanded={advancedOpen}
+						aria-controls="map-advanced-tools"
+						title={locale === "vi" ? "Năm và lớp phụ" : "Year and extra layers"}
+						onClick={() => setAdvancedOpen((value) => !value)}
 					>
-						{locale === "vi" ? "Nhu cầu khách hàng" : "Customer needs"}
-					</button>
-					{profile && !regionMode && (
-						<label className="ward-metric-control">
-							<span>
-								{locale === "vi" ? "Tô màu Phường/Xã" : "Ward colouring"}
-							</span>
-							<select
-								value={wardMetric}
-								onChange={(e) =>
-									setWardMetric(e.target.value as WardChoroplethMetric)
+						{locale === "vi" ? "Năm và lớp" : "Year and layers"}
+						<svg
+							aria-hidden="true"
+							width="12"
+							height="12"
+							viewBox="0 0 12 12"
+							fill="none"
+							stroke="currentColor"
+							strokeWidth="1.6"
+							strokeLinecap="round"
+							strokeLinejoin="round"
+						>
+							<path
+								d={
+									advancedOpen ? "M2.5 7.5 6 4l3.5 3.5" : "M2.5 4.5 6 8l3.5-3.5"
 								}
-							>
-								<option value="off">{locale === "vi" ? "Tắt" : "Off"}</option>
-								<option value="density">
-									{locale === "vi" ? "Mật độ dân số" : "Population density"}
-								</option>
-								<option value="urbanization">
-									{locale === "vi" ? "Tỷ lệ đô thị hóa" : "Urbanization rate"}
-								</option>
-								<option value="purchasingPower">
-									{locale === "vi" ? "Sức mua tiêu dùng" : "Purchasing power"}
-								</option>
-							</select>
-						</label>
+							/>
+						</svg>
+					</button>
+				</div>
+				<div
+					id="map-advanced-tools"
+					className="map-advanced"
+					data-open={advancedOpen}
+				>
+					<div className="map-toolbar-group map-toolbar-layers">
+						<button
+							type="button"
+							className={`overlay-toggle-btn${showCustomerNeeds ? " is-active" : ""}`}
+							aria-pressed={showCustomerNeeds}
+							title={
+								locale === "vi"
+									? "Lớp Nhu cầu khách hàng (Unmet Needs & WTP)"
+									: "Customer Needs Overlay (Unmet Needs & WTP)"
+							}
+							aria-label={
+								locale === "vi"
+									? "Lớp Nhu cầu khách hàng (Unmet Needs & WTP)"
+									: "Customer Needs Overlay (Unmet Needs & WTP)"
+							}
+							onClick={() => setShowCustomerNeeds((v) => !v)}
+						>
+							{locale === "vi" ? "Nhu cầu khách hàng" : "Customer needs"}
+						</button>
+						{profile && !regionMode && (
+							<label className="ward-metric-control">
+								<span>
+									{locale === "vi" ? "Tô màu Phường/Xã" : "Ward colouring"}
+								</span>
+								<select
+									value={wardMetric}
+									onChange={(e) =>
+										setWardMetric(e.target.value as WardChoroplethMetric)
+									}
+								>
+									<option value="off">{locale === "vi" ? "Tắt" : "Off"}</option>
+									<option value="density">
+										{locale === "vi" ? "Mật độ dân số" : "Population density"}
+									</option>
+									<option value="urbanization">
+										{locale === "vi" ? "Tỷ lệ đô thị hóa" : "Urbanization rate"}
+									</option>
+									<option value="purchasingPower">
+										{locale === "vi" ? "Sức mua tiêu dùng" : "Purchasing power"}
+									</option>
+								</select>
+							</label>
+						)}
+					</div>
+					{displayLayer && (
+						<div className="map-toolbar-group map-toolbar-timeline">
+							<TimeSeriesSlider
+								selectedYear={selectedYear}
+								onChangeYear={(yr) => {
+									setIsPlayingTimeline(false);
+									setSelectedYear(yr);
+								}}
+								playing={isPlayingTimeline}
+								onTogglePlay={() => setIsPlayingTimeline((v) => !v)}
+								resolved={timeSliced}
+								locale={locale}
+								disabled={!displayLayer}
+							/>
+						</div>
 					)}
 				</div>
-				{displayLayer && (
-					<div className="map-toolbar-group map-toolbar-timeline">
-						<TimeSeriesSlider
-							selectedYear={selectedYear}
-							onChangeYear={(yr) => {
-								setIsPlayingTimeline(false);
-								setSelectedYear(yr);
-							}}
-							playing={isPlayingTimeline}
-							onTogglePlay={() => setIsPlayingTimeline((v) => !v)}
-							resolved={timeSliced}
-							locale={locale}
-							disabled={!displayLayer}
-						/>
-					</div>
-				)}
 			</div>
 
 			<div className="map-stage-body">
@@ -1014,94 +1060,141 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 				</div>
 			</div>
 
-			<aside className="workspace-panel" aria-label={t("map.railAria")}>
-				<div className="action-row">
-					<button
-						type="button"
-						className="btn btn-secondary btn-sm"
-						onClick={() => setRegionMode((value) => !value)}
-						aria-expanded={regionMode}
-					>
-						{t(regionMode ? "region.close" : "region.details")}
-					</button>
-				</div>
-				{regionMode && (
-					<RegionPanel
-						regions={regions}
-						restore={setRegions}
-						active={activeRegion}
-						setActive={setActiveRegion}
-						remove={(index, id) =>
-							setRegions(
-								(current) =>
-									current.map((ids, i) =>
-										i === index ? ids.filter((value) => value !== id) : ids,
-									) as RegionIds,
-							)
-						}
-						clear={() => setRegions([[], []])}
-						addCurrent={() => {
-							if (selectedProvince) toggleRegion(selectedProvince);
-						}}
-						canAddCurrent={
-							!!selectedProvince &&
-							regions[activeRegion].length < 10 &&
-							!regions[activeRegion].includes(selectedProvince)
-						}
-					/>
+			<div className="stage-controls-slot">
+				{!regionMode && location?.id === "HP-IZ-DEEPC" && (
+					<RoadConnectivity siteId={location.id} />
 				)}
-
-				{profileError && (
+				{layerError && (
 					<p className="banner banner--error" role="status">
-						{t("map.profileError")}
+						{t("map.layersUnavailable")}
 					</p>
 				)}
-				{profile ? (
-					<div className="form-stack">
-						<GeoProfilePanel
-							key={profile.id}
-							profile={profile}
-							infrastructure={provinceInfrastructure}
-							activeCategoryFilter={microCategoryFilter}
-							onCategoryFilterChange={setMicroCategoryFilter}
-							onFocusMicroLocation={(item) => {
-								setFocusedRetail(null);
-								setFocusedLocation(item);
-							}}
-							onDetailModeChange={setDetailExpanded}
-							onDistrictSelect={(item) => {
-								setFocusedRetail(null);
-								setFocusedLocation(null);
-								setPickedSite(null);
-								setDistrict(item);
-							}}
-						/>
-					</div>
-				) : (
-					<div className="banner banner--info">
-						<span>{t("map.emptyPrompt")}</span>
-					</div>
-				)}
-				{province && mergedLayers && (
-					<ProvinceTrend
-						layers={mergedLayers.indicators}
-						activeLayer={displayLayer}
+				{mergedLayers && (
+					<LayerControls
+						data={mergedLayers}
+						catchmentCenter={center}
+						catchmentRadius={radius}
+						onCatchmentRadius={setRadius}
+						selectValue={layerId || baseDisplayLayer?.id || BOUNDARIES_LAYER}
+						layer={displayLayer}
+						setLayer={selectLayer}
+						airports={showAirports}
+						setAirports={setShowAirports}
+						enabledKinds={extraKinds}
+						onToggleKind={toggleExtraKind}
 						province={province}
+						filterMin={filterMin}
+						filterMax={filterMax}
+						onFilterChange={changeFilter}
+						onClearFilter={clearFilter}
+						filterSummary={filterSummary}
+						filterInvalid={filterInputs.invalid}
+						filterInverted={filterInputs.inverted}
+						researchControls={
+							<ResearchFilters
+								layers={mergedLayers.indicators}
+								criteria={researchCriteria}
+								onChange={setResearchCriteria}
+								matched={
+									researchCriteria.length > 0
+										? (matchIds?.length ?? null)
+										: null
+								}
+								missing={research?.missing ?? 0}
+							/>
+						}
+						proximityKind={proximityKind}
+						proximityKm={proximityKm}
+						proximityResult={proximityResult}
+						onProximityChange={(kind, maxKm) => {
+							setProximityResult(null);
+							setProximityKind(kind);
+							setProximityKm(maxKm);
+						}}
 					/>
 				)}
-				<RetailPilotPanel
-					enabled={showRetail}
-					points={retailPoints}
-					selectedProvince={selectedProvince}
-					activePoint={retailFocus?.id}
-					onLocate={selectRetailPoint}
-					onToggle={(enabled) => {
-						setShowRetail(enabled);
-						if (!enabled) setFocusedRetail(null);
-					}}
-				/>
-				{profile && <ShortlistButton geo={profile} />}
-				<ShortlistTray />
+			</div>
+
+			<aside className="workspace-panel" aria-label={t("map.railAria")}>
+				<div className="workspace-panel-main">
+					{regionMode && (
+						<RegionPanel
+							regions={regions}
+							restore={setRegions}
+							active={activeRegion}
+							setActive={setActiveRegion}
+							remove={(index, id) =>
+								setRegions(
+									(current) =>
+										current.map((ids, i) =>
+											i === index ? ids.filter((value) => value !== id) : ids,
+										) as RegionIds,
+								)
+							}
+							clear={() => setRegions([[], []])}
+							addCurrent={() => {
+								if (selectedProvince) toggleRegion(selectedProvince);
+							}}
+							canAddCurrent={
+								!!selectedProvince &&
+								regions[activeRegion].length < 10 &&
+								!regions[activeRegion].includes(selectedProvince)
+							}
+						/>
+					)}
+
+					{profileError && (
+						<p className="banner banner--error" role="status">
+							{t("map.profileError")}
+						</p>
+					)}
+					{profile ? (
+						<div className="form-stack">
+							<GeoProfilePanel
+								key={profile.id}
+								profile={profile}
+								infrastructure={provinceInfrastructure}
+								activeCategoryFilter={microCategoryFilter}
+								onCategoryFilterChange={setMicroCategoryFilter}
+								onFocusMicroLocation={(item) => {
+									setFocusedRetail(null);
+									setFocusedLocation(item);
+								}}
+								onDetailModeChange={setDetailExpanded}
+								onDistrictSelect={(item) => {
+									setFocusedRetail(null);
+									setFocusedLocation(null);
+									setPickedSite(null);
+									setDistrict(item);
+								}}
+							/>
+						</div>
+					) : (
+						<div className="banner banner--info">
+							<span>{t("map.emptyPrompt")}</span>
+						</div>
+					)}
+					{province && mergedLayers && (
+						<ProvinceTrend
+							layers={mergedLayers.indicators}
+							activeLayer={displayLayer}
+							province={province}
+						/>
+					)}
+					<RetailPilotPanel
+						enabled={showRetail}
+						points={retailPoints}
+						selectedProvince={selectedProvince}
+						activePoint={retailFocus?.id}
+						onLocate={selectRetailPoint}
+						onToggle={(enabled) => {
+							setShowRetail(enabled);
+							if (!enabled) setFocusedRetail(null);
+						}}
+					/>
+					{profile && <ShortlistButton geo={profile} />}
+					<ShortlistTray />
+				</div>
 
 				{provinces.length > 0 && (
 					<section
@@ -1183,61 +1276,6 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 					</section>
 				)}
 			</aside>
-
-			<div className="stage-controls-slot">
-				{!regionMode && location?.id === "HP-IZ-DEEPC" && (
-					<RoadConnectivity siteId={location.id} />
-				)}
-				{layerError && (
-					<p className="banner banner--error" role="status">
-						{t("map.layersUnavailable")}
-					</p>
-				)}
-				{mergedLayers && (
-					<LayerControls
-						data={mergedLayers}
-						catchmentCenter={center}
-						catchmentRadius={radius}
-						onCatchmentRadius={setRadius}
-						selectValue={layerId || baseDisplayLayer?.id || BOUNDARIES_LAYER}
-						layer={displayLayer}
-						setLayer={selectLayer}
-						airports={showAirports}
-						setAirports={setShowAirports}
-						enabledKinds={extraKinds}
-						onToggleKind={toggleExtraKind}
-						province={province}
-						filterMin={filterMin}
-						filterMax={filterMax}
-						onFilterChange={changeFilter}
-						onClearFilter={clearFilter}
-						filterSummary={filterSummary}
-						filterInvalid={filterInputs.invalid}
-						filterInverted={filterInputs.inverted}
-						researchControls={
-							<ResearchFilters
-								layers={mergedLayers.indicators}
-								criteria={researchCriteria}
-								onChange={setResearchCriteria}
-								matched={
-									researchCriteria.length > 0
-										? (matchIds?.length ?? null)
-										: null
-								}
-								missing={research?.missing ?? 0}
-							/>
-						}
-						proximityKind={proximityKind}
-						proximityKm={proximityKm}
-						proximityResult={proximityResult}
-						onProximityChange={(kind, maxKm) => {
-							setProximityResult(null);
-							setProximityKind(kind);
-							setProximityKm(maxKm);
-						}}
-					/>
-				)}
-			</div>
 		</section>
 	);
 }

@@ -12,7 +12,7 @@ export function assertLocalPublish(publish: boolean) {
 			process.env.REQUIRE_RELEASE_APPROVAL === "1")
 	) {
 		throw new Error(
-			"Stage the manifest and use the release dashboard for approval and publication.",
+			"Stage the manifest and use bun run db:release for approval and publication.",
 		);
 	}
 }

@@ -1,3 +1,5 @@
+import "./styles/map.css";
+import "./styles/evidence-list.css";
 import { MapWorkspace } from "../features/map/MapWorkspace";
 import {
 	loadPublicCatalog,

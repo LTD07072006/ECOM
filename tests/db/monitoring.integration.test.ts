@@ -133,9 +133,8 @@ describe.skipIf(!run)("project monitoring repository", () => {
 				options,
 			) => {
 				expect(message.to).toBe(address);
-				expect(message.text).toContain(
-					`https://ecom.example.test/projects/${projectId}`,
-				);
+				expect(message.text).toContain(projectId);
+				expect(message.text).not.toContain("/projects/");
 				expect(message.text).not.toContain(prefix);
 				expect(options?.idempotencyKey).toEndWith(`/${member.user_id}`);
 				return { ok: true };

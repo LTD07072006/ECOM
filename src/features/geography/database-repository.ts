@@ -289,8 +289,18 @@ export async function loadDatabaseCatalog(
 				longitude: toNumber(row.longitude),
 				geometryStatus: row.geometry_status,
 			}));
+			// One metadata object per dataset version: the page payload then carries a
+			// single copy instead of one per observation.
+			const datasetByVersion = new Map<string, DatasetMetadata>();
+			const datasetFor = (row: DatasetRow) => {
+				const cached = datasetByVersion.get(row.dataset_id);
+				if (cached) return cached;
+				const created = toDataset(row);
+				datasetByVersion.set(row.dataset_id, created);
+				return created;
+			};
 			const mappedObservations: Observation[] = observations.map((row) => {
-				const dataset = toDataset(row);
+				const dataset = datasetFor(row);
 				const history = historyByKey.get(
 					`${row.geo_id}|${row.indicator}|${row.source_id}|${row.unit}|${row.scope}`,
 				);
@@ -492,6 +502,84 @@ export async function resolveProvinceLocations(
 	`;
 }
 
+/** Decimal places kept by the stored geometry, exports and maintenance checks. */
+export const PROVINCE_MAP_FULL_DECIMALS = 6;
+/**
+ * Decimal places served to the map canvas. The current release keeps every
+ * vertex and ring at this precision; a denser release can require six decimals.
+ */
+export const PROVINCE_MAP_DISPLAY_DECIMALS = 5;
+
+export type ProvinceMapTag = {
+	geographyVersionId: string;
+	datasetId: string;
+};
+
+export type ProvinceMapSnapshot = {
+	tag: ProvinceMapTag;
+	/** Null when the caller's cached tag is current, so geometry is never read. */
+	data: Omit<ProvinceMapData, "dataset"> | null;
+	dataset: DatasetMetadata | null;
+};
+
+/** Identity of the bytes served for one geometry precision. */
+export function buildProvinceMapEtag(
+	tag: ProvinceMapTag | null,
+	decimals: number = PROVINCE_MAP_DISPLAY_DECIMALS,
+): string | null {
+	return tag
+		? `W/"provinces-g${decimals}-${tag.geographyVersionId}-${tag.datasetId}"`
+		: null;
+}
+
+async function selectPublishedProvinceShapes(
+	sql: postgres.TransactionSql,
+	release: { geography_version_id: string },
+	datasetVersionId: string,
+	decimals: number,
+) {
+	return sql<
+		(DatasetRow & {
+			geo_id: string;
+			admin_code: string;
+			display_name: string;
+			geometry: Polygon | MultiPolygon;
+		})[]
+	>`
+    select geo.geo_id, geo.admin_code, geo.display_name, ST_AsGeoJSON(boundary.geom, ${decimals}::int)::json as geometry,
+      ${publishedDatasetColumns(sql)}
+    from market_entry.geo_boundaries as boundary
+    join market_entry.geo_units as geo on geo.geo_id = boundary.geo_id
+    join market_entry.dataset_versions as dataset on dataset.dataset_version_id = boundary.dataset_version_id
+    join market_entry.source_registry as source on source.source_id = dataset.source_id
+    where boundary.dataset_version_id = ${datasetVersionId}
+      and geo.geography_version_id = ${release.geography_version_id} and geo.level = 'province'
+      and geo.valid_from <= current_date and (geo.valid_to is null or geo.valid_to >= current_date)
+    order by geo.admin_code
+  `;
+}
+
+async function selectLatestProvinceBoundaryDatasetId(
+	sql: postgres.TransactionSql,
+	geographyVersionId: string,
+): Promise<string | null> {
+	const [row] = await sql<{ dataset_version_id: string }[]>`
+    select dataset.dataset_version_id
+    from market_entry.dataset_versions as dataset
+    join market_entry.source_registry as source on source.source_id = dataset.source_id
+    where ${publicReleaseConditions(sql)} and exists (
+      select 1 from market_entry.geo_boundaries as boundary
+      join market_entry.geo_units as geo on geo.geo_id = boundary.geo_id
+      where boundary.dataset_version_id = dataset.dataset_version_id
+        and geo.geography_version_id = ${geographyVersionId} and geo.level = 'province'
+    )
+    order by dataset.published_at desc, dataset.dataset_version_id
+    limit 1
+  `;
+	return row?.dataset_version_id ?? null;
+}
+
+/** Full-precision boundaries for exports and maintenance checks. */
 export async function loadProvinceMap(): Promise<ProvinceMapData> {
 	return databasePool().begin(
 		"isolation level repeatable read read only",
@@ -499,26 +587,18 @@ export async function loadProvinceMap(): Promise<ProvinceMapData> {
 			const release = await loadPublishedGeography(sql);
 			if (!release)
 				return { type: "FeatureCollection", features: [], dataset: null };
-			const shapes = await sql<
-				(DatasetRow & {
-					geo_id: string;
-					admin_code: string;
-					display_name: string;
-					geometry: Polygon | MultiPolygon;
-				})[]
-			>`
-        with latest_dataset as (${latestProvinceBoundaryDataset(sql, release.geography_version_id)})
-        select geo.geo_id, geo.admin_code, geo.display_name, ST_AsGeoJSON(boundary.geom, 6)::json as geometry,
-          ${publishedDatasetColumns(sql)}
-        from latest_dataset
-        join market_entry.geo_boundaries as boundary on boundary.dataset_version_id = latest_dataset.dataset_version_id
-        join market_entry.geo_units as geo on geo.geo_id = boundary.geo_id
-        join market_entry.dataset_versions as dataset on dataset.dataset_version_id = boundary.dataset_version_id
-        join market_entry.source_registry as source on source.source_id = dataset.source_id
-        where geo.geography_version_id = ${release.geography_version_id} and geo.level = 'province'
-          and geo.valid_from <= current_date and (geo.valid_to is null or geo.valid_to >= current_date)
-        order by geo.admin_code
-      `;
+			const datasetVersionId = await selectLatestProvinceBoundaryDatasetId(
+				sql,
+				release.geography_version_id,
+			);
+			if (!datasetVersionId)
+				return { type: "FeatureCollection", features: [], dataset: null };
+			const shapes = await selectPublishedProvinceShapes(
+				sql,
+				release,
+				datasetVersionId,
+				PROVINCE_MAP_FULL_DECIMALS,
+			);
 			return {
 				type: "FeatureCollection",
 				features: shapes.map((shape) => ({
@@ -531,6 +611,56 @@ export async function loadProvinceMap(): Promise<ProvinceMapData> {
 						name: shape.display_name,
 					},
 				})),
+				dataset: shapes[0] ? toDataset(shapes[0]) : null,
+			};
+		},
+	);
+}
+
+/**
+ * One release read for the map's tag, geometry and attribution. `isCurrent` is
+ * consulted before the geometry read so a revalidating client costs two
+ * statements in one connection instead of a second pool checkout.
+ */
+export async function loadProvinceMapSnapshot(
+	isCurrent: (tag: ProvinceMapTag) => boolean,
+): Promise<ProvinceMapSnapshot | null> {
+	return databasePool().begin(
+		"isolation level repeatable read read only",
+		async (sql) => {
+			const release = await loadPublishedGeography(sql);
+			if (!release) return null;
+			const datasetId = await selectLatestProvinceBoundaryDatasetId(
+				sql,
+				release.geography_version_id,
+			);
+			if (!datasetId) return null;
+			const tag: ProvinceMapTag = {
+				geographyVersionId: release.geography_version_id,
+				datasetId,
+			};
+			if (isCurrent(tag)) return { tag, data: null, dataset: null };
+			const shapes = await selectPublishedProvinceShapes(
+				sql,
+				release,
+				tag.datasetId,
+				PROVINCE_MAP_DISPLAY_DECIMALS,
+			);
+			return {
+				tag,
+				data: {
+					type: "FeatureCollection",
+					features: shapes.map((shape) => ({
+						type: "Feature",
+						id: shape.geo_id,
+						geometry: shape.geometry,
+						properties: {
+							id: shape.geo_id,
+							code: shape.admin_code,
+							name: shape.display_name,
+						},
+					})),
+				},
 				dataset: shapes[0] ? toDataset(shapes[0]) : null,
 			};
 		},
@@ -1125,37 +1255,6 @@ export async function searchDatabaseGeographies(
 					longitude: toNumber(row.longitude),
 					geometryStatus: row.geometry_status,
 				})),
-			};
-		},
-	);
-}
-
-export async function loadProvinceMapTag(): Promise<{
-	geographyVersionId: string;
-	datasetId: string;
-} | null> {
-	return databasePool().begin(
-		"isolation level repeatable read read only",
-		async (sql) => {
-			const release = await loadPublishedGeography(sql);
-			if (!release) return null;
-			const [row] = await sql<{ dataset_version_id: string }[]>`
-      select dataset.dataset_version_id
-      from market_entry.dataset_versions as dataset
-      join market_entry.source_registry as source on source.source_id = dataset.source_id
-      where ${publicReleaseConditions(sql)} and exists (
-        select 1 from market_entry.geo_boundaries as boundary
-        join market_entry.geo_units as geo on geo.geo_id = boundary.geo_id
-        where boundary.dataset_version_id = dataset.dataset_version_id
-          and geo.geography_version_id = ${release.geography_version_id} and geo.level = 'province'
-      )
-      order by dataset.published_at desc, dataset.dataset_version_id
-      limit 1
-    `;
-			if (!row) return null;
-			return {
-				geographyVersionId: release.geography_version_id,
-				datasetId: row.dataset_version_id,
 			};
 		},
 	);

@@ -68,13 +68,11 @@ function ItineraryLegDetail({ leg }: { leg: ItineraryLeg | null }) {
 export function SiteVisitWorkspace({
 	initialState,
 	wemapToken,
-	wemapEnabled,
 	driveTimeEnabled,
 	projectAccess,
 }: {
 	initialState: SiteVisitState;
 	wemapToken?: string;
-	wemapEnabled: boolean;
 	driveTimeEnabled: boolean;
 	projectAccess?: "owner" | "editor" | "viewer";
 }) {
@@ -409,7 +407,6 @@ export function SiteVisitWorkspace({
 				    options pane and tab order follows what is seen. */}
 				<div id="site-visit-map" className="site-visit-map-wrap" tabIndex={-1}>
 					<SiteVisitMap
-						wemapEnabled={wemapEnabled}
 						candidate={candidate}
 						context={context}
 						driveContours={
@@ -608,7 +605,7 @@ export function SiteVisitWorkspace({
 					<p>{t("siteVisit.compareNote")}</p>
 					<div className="site-visit-candidate-list">
 						{compareCandidates.map((item, index) => (
-							<span key={`${item.label}-${index}`}>
+							<span key={item.label}>
 								{item.label}
 								<button
 									type="button"
@@ -682,7 +679,7 @@ export function SiteVisitWorkspace({
 					<p>{t("siteVisit.itineraryNote")}</p>
 					<ol className="site-visit-stops">
 						{itineraryStops.map((stop, index) => (
-							<li key={`${stop.label}-${index}`}>
+							<li key={stop.label}>
 								<span>{stop.label}</span>
 								<button
 									type="button"

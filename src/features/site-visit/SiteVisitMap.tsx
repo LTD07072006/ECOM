@@ -1,17 +1,22 @@
 "use client";
 
-import "wemap-gl-js/dist/wemap-gl.css";
+import "maplibre-gl/dist/maplibre-gl.css";
 import type { FeatureCollection, LineString, Point } from "geojson";
+import type {
+	GeoJSONSource,
+	Map as MapLibreMap,
+	MapLayerMouseEvent,
+	Marker as MapLibreMarker,
+	StyleSpecification,
+} from "maplibre-gl";
 import type React from "react";
 import { useEffect, useRef, useState } from "react";
-import type wemap from "wemap-gl-js";
-import type { StyleSpecification } from "wemap-gl-js";
 import { useI18n } from "../../lib/i18n/provider";
 import type { LogisticsOverview } from "../map/logistics-overview";
 import {
-	isWemapAssetError,
 	loadBasemap,
 	osmAttribution,
+	recoverWemapBasemap,
 } from "../map/wemap-basemap";
 import { type DriveContours, driveColors } from "./drive-time";
 import type { RouteAssessment } from "./route-assessment";
@@ -21,13 +26,16 @@ import {
 	type SiteVisitCandidate,
 } from "./site-visit-state";
 
-type WemapMap = InstanceType<typeof wemap.Map>;
-type WemapMarker = InstanceType<typeof wemap.Marker>;
 const driveSource = "site-drive-time";
+const contextSource = "site-visit-context";
+const networkSource = "site-visit-network-routes";
 const emptyDriveContours: DriveContours = {
 	type: "FeatureCollection",
 	features: [],
 };
+// Same renderer as the public province map, so one SDK chunk serves both paths.
+const maplibrePromise =
+	typeof window !== "undefined" ? import("maplibre-gl") : null;
 
 function fallbackStyle(): StyleSpecification {
 	return {
@@ -46,7 +54,6 @@ function fallbackStyle(): StyleSpecification {
 }
 
 export function SiteVisitMap({
-	wemapEnabled,
 	candidate,
 	context,
 	driveContours,
@@ -57,7 +64,6 @@ export function SiteVisitMap({
 	onDestinationSelect,
 	onContextSelect,
 }: {
-	wemapEnabled: boolean;
 	candidate: SiteVisitCandidate | null;
 	context: FeatureCollection<Point, SiteContextProperties>;
 	driveContours: DriveContours | null;
@@ -76,9 +82,9 @@ export function SiteVisitMap({
 		"openstreetmap",
 	);
 	const container = useRef<HTMLDivElement>(null);
-	const mapRef = useRef<WemapMap>(null);
-	const candidateMarker = useRef<WemapMarker>(null);
-	const networkMarkers = useRef<WemapMarker[]>([]);
+	const mapRef = useRef<MapLibreMap>(null);
+	const candidateMarker = useRef<MapLibreMarker>(null);
+	const networkMarkers = useRef<MapLibreMarker[]>([]);
 	const networkRenderVersion = useRef(0);
 	const contextRef = useRef(context);
 	const driveContoursRef = useRef(driveContours);
@@ -94,24 +100,24 @@ export function SiteVisitMap({
 	onContextSelectRef.current = onContextSelect;
 	useEffect(() => {
 		const request = new AbortController();
-		let loadTimer: ReturnType<typeof setTimeout> | undefined;
+		let unavailableTimer: ReturnType<typeof setTimeout> | undefined;
+		let initialized = false;
 		setStatus("loading");
-		const styleRequest = wemapEnabled
-			? loadBasemap(request.signal, fallbackStyle)
-			: Promise.resolve({
-					style: fallbackStyle(),
-					provider: "openstreetmap" as const,
-				});
-		void Promise.all([import("wemap-gl-js"), styleRequest])
-			.then(([{ default: wemap }, basemap]) => {
+		const styleRequest = loadBasemap(request.signal, fallbackStyle);
+		void Promise.all([maplibrePromise ?? import("maplibre-gl"), styleRequest])
+			.then(([{ Map: MapView, NavigationControl, setWorkerUrl }, basemap]) => {
 				if (request.signal.aborted || !container.current) return;
-				let usingWemap = basemap.provider === "wemap";
+				setWorkerUrl(
+					new URL(
+						"maplibre-gl/dist/maplibre-gl-worker.mjs",
+						import.meta.url,
+					).toString(),
+				);
 				setProvider(basemap.provider);
 				const initialSite = candidateRef.current;
-				const map = new wemap.Map({
+				const map = new MapView({
 					container: container.current,
-					// SAFETY: the loader returns a spec-valid style; the two SDKs share the spec but not the type names.
-					style: basemap.style as unknown as StyleSpecification,
+					style: basemap.style as StyleSpecification,
 					center: initialSite
 						? [initialSite.longitude, initialSite.latitude]
 						: [105.8542, 21.0285],
@@ -119,87 +125,83 @@ export function SiteVisitMap({
 				});
 				mapRef.current = map;
 				map.addControl(
-					new wemap.NavigationControl({ showCompass: false }),
+					new NavigationControl({ showCompass: false }),
 					"top-right",
 				);
-				const onTimeout = () => {
-					if (!usingWemap) {
-						setStatus("unavailable");
+				// A failed WeMap tile or style keeps the application layers and markers.
+				recoverWemapBasemap(map, basemap, fallbackStyle, () =>
+					setProvider("openstreetmap"),
+				);
+				unavailableTimer = setTimeout(() => setStatus("unavailable"), 12_000);
+				// The constructor applies an object style synchronously, firing style.load
+				// before this listener exists, so run once directly as well.
+				const initialize = () => {
+					if (initialized || request.signal.aborted || mapRef.current !== map)
 						return;
+					try {
+						if (!map.getStyle()) return;
+						initialized = true;
+						if (!map.getSource(driveSource))
+							addDriveTimeLayers(
+								map,
+								driveContoursRef.current ?? emptyDriveContours,
+							);
+						if (!map.getSource(contextSource))
+							map.addSource(contextSource, {
+								type: "geojson",
+								data: contextRef.current,
+							});
+						if (!map.getLayer(contextSource)) {
+							map.addLayer({
+								id: contextSource,
+								type: "circle",
+								source: contextSource,
+								paint: {
+									"circle-radius": 6,
+									"circle-color": [
+										"match",
+										["get", "kind"],
+										"airport",
+										"#26406B",
+										"seaport",
+										"#3E7C67",
+										"industrial_park",
+										"#B5432F",
+										"icd",
+										"#E0AE3A",
+										"#1C1C1A",
+									],
+									"circle-stroke-width": 2,
+									"circle-stroke-color": "#FAFAF7",
+								},
+							});
+							map.on("click", contextSource, (event: MapLayerMouseEvent) => {
+								const properties = event.features?.[0]?.properties;
+								if (properties)
+									onContextSelectRef.current(
+										properties as SiteContextProperties,
+									);
+							});
+						}
+						clearTimeout(unavailableTimer);
+						setStatus("ready");
+					} catch {
+						// A style swap mid-add retries on the next style.load.
+						initialized = false;
 					}
-					usingWemap = false;
-					setProvider("openstreetmap");
-					map.setStyle(fallbackStyle(), {
-						diff: false,
-						localFontFamily: null,
-						localIdeographFontFamily: "sans-serif",
-					});
-					loadTimer = setTimeout(onTimeout, 10_000);
 				};
-				loadTimer = setTimeout(onTimeout, 10_000);
-				map.on("error", (event) => {
-					if (!usingWemap || !isWemapAssetError(event.error)) return;
-					clearTimeout(loadTimer);
-					setStatus("loading");
-					onTimeout();
-				});
-				map.on("style.load", () => {
-					clearTimeout(loadTimer);
-					addDriveTimeLayers(
-						map,
-						driveContoursRef.current ?? emptyDriveContours,
-					);
-					map.addSource("site-visit-context", {
-						type: "geojson",
-						data: contextRef.current,
-					});
-					map.addLayer({
-						id: "site-visit-context",
-						type: "circle",
-						source: "site-visit-context",
-						paint: {
-							"circle-radius": 6,
-							"circle-color": [
-								"match",
-								["get", "kind"],
-								"airport",
-								"#26406B",
-								"seaport",
-								"#3E7C67",
-								"industrial_park",
-								"#B5432F",
-								"icd",
-								"#E0AE3A",
-								"#1C1C1A",
-							],
-							"circle-stroke-width": 2,
-							"circle-stroke-color": "#FAFAF7",
-						},
-					});
-					setStatus("ready");
-				});
-				map.on("click", "site-visit-context", (event: unknown) => {
-					const features =
-						typeof event === "object" && event !== null && "features" in event
-							? (event as { features?: Array<{ properties?: unknown }> })
-									.features
-							: undefined;
-					const feature = features?.[0];
-					if (feature?.properties)
-						onContextSelectRef.current(
-							feature.properties as SiteContextProperties,
-						);
-				});
+				map.on("style.load", initialize);
+				map.on("load", initialize);
+				initialize();
 				map.on("click", (event) => {
-					const layers = [
-						"site-visit-context",
-						"site-visit-network-routes",
-					].filter((id) => map.getLayer(id));
+					const layers = [contextSource, networkSource].filter((id) =>
+						map.getLayer(id),
+					);
 					const features = layers.length
 						? map.queryRenderedFeatures(event.point, { layers })
 						: [];
 					const routeFeature = features.find(
-						(feature) => feature.layer?.id === "site-visit-network-routes",
+						(feature) => feature.layer?.id === networkSource,
 					);
 					const destinationCode = routeFeature?.properties?.destinationCode;
 					if (typeof destinationCode === "string") {
@@ -211,13 +213,14 @@ export function SiteVisitMap({
 						createPinnedCandidate(event.lngLat.lng, event.lngLat.lat),
 					);
 				});
+				map.on("remove", () => clearTimeout(unavailableTimer));
 			})
 			.catch(() => {
 				if (!request.signal.aborted) setStatus("unavailable");
 			});
 		return () => {
 			request.abort();
-			clearTimeout(loadTimer);
+			clearTimeout(unavailableTimer);
 			networkRenderVersion.current += 1;
 			for (const marker of networkMarkers.current) marker.remove();
 			networkMarkers.current = [];
@@ -225,21 +228,22 @@ export function SiteVisitMap({
 			mapRef.current?.remove();
 			mapRef.current = null;
 		};
-	}, [wemapEnabled]);
+	}, []);
 	useEffect(() => {
-		const map = mapRef.current;
-		const source = map?.getSource("site-visit-context");
-		if (source && "setData" in source) source.setData(context);
+		const source = mapRef.current?.getSource(contextSource) as
+			| GeoJSONSource
+			| undefined;
+		source?.setData(context);
 	}, [context]);
 	useEffect(() => {
 		if (status !== "ready") return;
 		let cancelled = false;
-		void import("wemap-gl-js").then(({ default: wemap }) => {
+		void import("maplibre-gl").then(({ Marker }) => {
 			const map = mapRef.current;
 			if (cancelled || !map) return;
 			candidateMarker.current?.remove();
 			if (!candidate) return;
-			candidateMarker.current = new wemap.Marker({
+			candidateMarker.current = new Marker({
 				color: "#B5432F",
 				draggable: true,
 				className: "site-visit-candidate-marker",
@@ -268,8 +272,8 @@ export function SiteVisitMap({
 	useEffect(() => {
 		const map = mapRef.current;
 		if (!map || status !== "ready") return;
-		const source = map.getSource(driveSource);
-		if (!source || !("setData" in source)) return;
+		const source = map.getSource(driveSource) as GeoJSONSource | undefined;
+		if (!source) return;
 		source.setData(driveContours ?? emptyDriveContours);
 		if (!driveContours) return;
 		const outer = driveContours.features.find(
@@ -306,9 +310,12 @@ export function SiteVisitMap({
 		if (!map || status !== "ready") return;
 		if (route) addRoute(map, route.geometry);
 		else {
-			const source = map.getSource("site-visit-route");
-			if (source && "setData" in source)
-				source.setData({ type: "FeatureCollection", features: [] });
+			(map.getSource("site-visit-route") as GeoJSONSource | undefined)?.setData(
+				{
+					type: "FeatureCollection",
+					features: [],
+				},
+			);
 		}
 	}, [route, status]);
 	useEffect(() => {
@@ -328,9 +335,10 @@ export function SiteVisitMap({
 		networkRenderVersion.current += 1;
 		for (const marker of networkMarkers.current) marker.remove();
 		networkMarkers.current = [];
-		const source = map.getSource("site-visit-network-routes");
-		if (source && "setData" in source)
-			source.setData({ type: "FeatureCollection", features: [] });
+		(map.getSource(networkSource) as GeoJSONSource | undefined)?.setData({
+			type: "FeatureCollection",
+			features: [],
+		});
 	}, [network, selectedDestinationCode, status]);
 	return (
 		<>
@@ -347,40 +355,45 @@ export function SiteVisitMap({
 				data-selected-destination={selectedDestinationCode ?? undefined}
 				data-drive-contours={driveContours?.features.length ?? 0}
 			/>
-			{(status !== "ready" || provider === "openstreetmap") && (
-				<p className="site-visit-map-status" role="status">
-					{t(
-						status === "loading"
-							? "siteVisit.mapLoading"
-							: status === "unavailable"
-								? "siteVisit.mapUnavailable"
-								: "siteVisit.mapFallback",
-					)}
-				</p>
-			)}
-			{status === "ready" && (
-				<div className="site-visit-map-hint">
-					<p id="site-visit-pin-hint">{t("siteVisit.mapHint")}</p>
-					<button
-						type="button"
-						className="site-visit-inline-action site-visit-pin-center"
-						onClick={() => {
-							const center = mapRef.current?.getCenter();
-							if (center)
-								onCandidateChange(
-									createPinnedCandidate(center.wrap().lng, center.lat),
-								);
-						}}
-					>
-						{t("siteVisit.pinCenter")}
-					</button>
-				</div>
-			)}
+			{/* Basemap state and pin controls sit below the canvas, never over it. */}
+			<div className="site-visit-map-bar">
+				{status !== "ready" || provider === "openstreetmap" ? (
+					<p className="site-visit-map-status" role="status">
+						{t(
+							status === "loading"
+								? "siteVisit.mapLoading"
+								: status === "unavailable"
+									? "siteVisit.mapUnavailable"
+									: "siteVisit.mapFallback",
+						)}
+					</p>
+				) : null}
+				{status === "ready" && (
+					<>
+						<p className="site-visit-map-hint" id="site-visit-pin-hint">
+							{t("siteVisit.mapHint")}
+						</p>
+						<button
+							type="button"
+							className="site-visit-inline-action site-visit-pin-center"
+							onClick={() => {
+								const center = mapRef.current?.getCenter();
+								if (center)
+									onCandidateChange(
+										createPinnedCandidate(center.wrap().lng, center.lat),
+									);
+							}}
+						>
+							{t("siteVisit.pinCenter")}
+						</button>
+					</>
+				)}
+			</div>
 		</>
 	);
 }
 
-function addDriveTimeLayers(map: WemapMap, data: DriveContours) {
+function addDriveTimeLayers(map: MapLibreMap, data: DriveContours) {
 	map.addSource(driveSource, { type: "geojson", data });
 	for (const minutes of [30, 20, 10] as const) {
 		const color = driveColors[minutes];
@@ -401,7 +414,7 @@ function addDriveTimeLayers(map: WemapMap, data: DriveContours) {
 	}
 }
 
-function addRoute(map: WemapMap, geometry: LineString) {
+function addRoute(map: MapLibreMap, geometry: LineString) {
 	const data: FeatureCollection<LineString> = {
 		type: "FeatureCollection",
 		features: [{ type: "Feature", properties: {}, geometry }],
@@ -418,15 +431,15 @@ function addRoute(map: WemapMap, geometry: LineString) {
 }
 
 function addNetwork(
-	map: WemapMap,
+	map: MapLibreMap,
 	network: LogisticsOverview,
-	networkMarkers: React.MutableRefObject<WemapMarker[]>,
+	networkMarkers: React.MutableRefObject<MapLibreMarker[]>,
 	networkRenderVersion: React.MutableRefObject<number>,
-	mapRef: React.MutableRefObject<WemapMap | null>,
+	mapRef: React.MutableRefObject<MapLibreMap | null>,
 	selectedDestinationCode: string | null,
 ) {
 	const renderVersion = ++networkRenderVersion.current;
-	void import("wemap-gl-js").then(({ default: wemap }) => {
+	void import("maplibre-gl").then(({ Marker }) => {
 		if (
 			renderVersion !== networkRenderVersion.current ||
 			map !== mapRef.current
@@ -435,17 +448,13 @@ function addNetwork(
 		for (const marker of networkMarkers.current) marker.remove();
 		networkMarkers.current = network.markers.features.map((feature) => {
 			const [longitude, latitude] = feature.geometry.coordinates;
-			const marker = new wemap.Marker({
+			return new Marker({
 				color: feature.properties.role === "origin" ? "#B5432F" : "#3E7C67",
 			})
 				.setLngLat([longitude, latitude])
 				.addTo(map);
-			return marker;
 		});
 	});
-	const sourceId = "site-visit-network-routes";
-	const layerId = "site-visit-network-routes";
-	const source = map.getSource(sourceId);
 	const data: FeatureCollection<
 		LineString,
 		{
@@ -464,14 +473,15 @@ function addNetwork(
 			},
 		})),
 	};
-	if (source && "setData" in source) {
+	const source = map.getSource(networkSource) as GeoJSONSource | undefined;
+	if (source) {
 		source.setData(data);
 	} else {
-		map.addSource(sourceId, { type: "geojson", data });
+		map.addSource(networkSource, { type: "geojson", data });
 		map.addLayer({
-			id: layerId,
+			id: networkSource,
 			type: "line",
-			source: sourceId,
+			source: networkSource,
 			paint: {
 				"line-color": [
 					"case",

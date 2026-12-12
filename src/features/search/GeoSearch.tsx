@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import {
 	formalPlaceName,
 	indicatorLabel,
@@ -17,8 +17,10 @@ const searchableIndicators = Object.keys(indicatorGroups);
 
 export function GeoSearch({
 	onSelect,
+	action,
 }: {
 	onSelect: (profile: Profile) => void;
+	action: ReactNode;
 }) {
 	const { t, locale } = useI18n();
 	const listboxId = useId();
@@ -260,158 +262,177 @@ export function GeoSearch({
 					</ul>
 				) : null}
 			</div>
-			<details className="geo-search-filters">
-				<summary>{t("search.filtersToggle")}</summary>
-				<div className="form-stack">
-					<div className="layer-filter-row">
-						<label className="form-field">
-							{t("search.level")}
-							<select
-								className="control-select"
-								value={level}
-								onChange={(event) => {
-									setLevel(event.target.value as "" | Geography["level"]);
-									setSelected("");
-								}}
-							>
-								<option value="">{t("search.allLevels")}</option>
-								<option value="province">
-									{levelLabel(locale, "province")}
-								</option>
-								<option value="commune">{levelLabel(locale, "commune")}</option>
-							</select>
-						</label>
-						<label className="form-field">
-							{t("search.indicator")}
-							<select
-								className="control-select"
-								value={indicator}
-								onChange={(event) => {
-									const nextIndicator = event.target.value;
-									setIndicator(nextIndicator);
-									if (!nextIndicator) {
-										setMinVal("");
-										setMaxVal("");
-										setPeriod("");
-										setQuality("");
-										setFilterMeta(null);
-									}
-									setSelected("");
-								}}
-							>
-								<option value="">{t("search.noIndicator")}</option>
-								{searchableIndicators.map((code) => (
-									<option key={code} value={code}>
-										{indicatorLabel(locale, code, code)}
+			<div className="geo-search-actions">
+				<details className="geo-search-filters">
+					<summary aria-label={t("search.filtersToggle")}>
+						<svg
+							aria-hidden="true"
+							width="16"
+							height="16"
+							viewBox="0 0 16 16"
+							fill="none"
+							stroke="currentColor"
+							strokeWidth="1.4"
+							strokeLinecap="round"
+						>
+							<path d="M2 4h12M2 8h12M2 12h12M5 2.5v3M11 6.5v3M6 10.5v3" />
+						</svg>
+						<span aria-hidden="true">{t("search.filtersShort")}</span>
+					</summary>
+					<div className="form-stack">
+						<div className="layer-filter-row">
+							<label className="form-field">
+								{t("search.level")}
+								<select
+									className="control-select"
+									value={level}
+									onChange={(event) => {
+										setLevel(event.target.value as "" | Geography["level"]);
+										setSelected("");
+									}}
+								>
+									<option value="">{t("search.allLevels")}</option>
+									<option value="province">
+										{levelLabel(locale, "province")}
 									</option>
-								))}
-							</select>
-						</label>
+									<option value="commune">
+										{levelLabel(locale, "commune")}
+									</option>
+								</select>
+							</label>
+							<label className="form-field">
+								{t("search.indicator")}
+								<select
+									className="control-select"
+									value={indicator}
+									onChange={(event) => {
+										const nextIndicator = event.target.value;
+										setIndicator(nextIndicator);
+										if (!nextIndicator) {
+											setMinVal("");
+											setMaxVal("");
+											setPeriod("");
+											setQuality("");
+											setFilterMeta(null);
+										}
+										setSelected("");
+									}}
+								>
+									<option value="">{t("search.noIndicator")}</option>
+									{searchableIndicators.map((code) => (
+										<option key={code} value={code}>
+											{indicatorLabel(locale, code, code)}
+										</option>
+									))}
+								</select>
+							</label>
+						</div>
+						{indicator && (
+							<>
+								<div className="layer-filter-row">
+									<label className="form-field">
+										{t("search.min")}
+										<input
+											className="control-input"
+											type="number"
+											inputMode="decimal"
+											value={minVal}
+											onChange={(event) => {
+												setMinVal(event.target.value);
+												setSelected("");
+											}}
+										/>
+									</label>
+									<label className="form-field">
+										{t("search.max")}
+										<input
+											className="control-input"
+											type="number"
+											inputMode="decimal"
+											value={maxVal}
+											onChange={(event) => {
+												setMaxVal(event.target.value);
+												setSelected("");
+											}}
+										/>
+									</label>
+								</div>
+								<div className="layer-filter-row">
+									<label className="form-field">
+										{t("search.period")}
+										<input
+											className="control-input"
+											type="text"
+											maxLength={32}
+											placeholder="2025"
+											value={period}
+											onChange={(event) => {
+												setPeriod(event.target.value);
+												setSelected("");
+											}}
+										/>
+									</label>
+									<label className="form-field">
+										{t("search.quality")}
+										<select
+											className="control-select"
+											value={quality}
+											onChange={(event) => {
+												setQuality(
+													event.target.value as "" | "verified" | "supported",
+												);
+												setSelected("");
+											}}
+										>
+											<option value="">{t("search.allQuality")}</option>
+											<option value="verified">
+												{qualityLabel(locale, "verified")}
+											</option>
+											<option value="supported">
+												{qualityLabel(locale, "supported")}
+											</option>
+										</select>
+									</label>
+								</div>
+							</>
+						)}
+						{filterMeta && (
+							<div className="search-filter-meta" role="status">
+								<p className="muted">
+									<strong>
+										{indicatorLabel(
+											locale,
+											filterMeta.indicator,
+											filterMeta.label,
+										)}
+									</strong>
+									{` (${unitLabel(locale, filterMeta.unit)}${filterMeta.period ? ` · ${filterMeta.period}` : ""})`}
+									{filterMeta.definition ? ` — ${filterMeta.definition}` : ""}
+								</p>
+								<p className="muted">
+									{t("search.exclusionSummary", {
+										matched: filterMeta.matchedCount,
+										missing: filterMeta.excludedMissingCount,
+										outOfRange: filterMeta.excludedOutOfRangeCount,
+									})}
+								</p>
+							</div>
+						)}
+						{(level || indicator || period || quality || minVal || maxVal) && (
+							<div>
+								<button
+									type="button"
+									className="btn btn-quiet btn-sm"
+									onClick={clearFilters}
+								>
+									{t("search.clearFilters")}
+								</button>
+							</div>
+						)}
 					</div>
-					{indicator && (
-						<>
-							<div className="layer-filter-row">
-								<label className="form-field">
-									{t("search.min")}
-									<input
-										className="control-input"
-										type="number"
-										inputMode="decimal"
-										value={minVal}
-										onChange={(event) => {
-											setMinVal(event.target.value);
-											setSelected("");
-										}}
-									/>
-								</label>
-								<label className="form-field">
-									{t("search.max")}
-									<input
-										className="control-input"
-										type="number"
-										inputMode="decimal"
-										value={maxVal}
-										onChange={(event) => {
-											setMaxVal(event.target.value);
-											setSelected("");
-										}}
-									/>
-								</label>
-							</div>
-							<div className="layer-filter-row">
-								<label className="form-field">
-									{t("search.period")}
-									<input
-										className="control-input"
-										type="text"
-										maxLength={32}
-										placeholder="2025"
-										value={period}
-										onChange={(event) => {
-											setPeriod(event.target.value);
-											setSelected("");
-										}}
-									/>
-								</label>
-								<label className="form-field">
-									{t("search.quality")}
-									<select
-										className="control-select"
-										value={quality}
-										onChange={(event) => {
-											setQuality(
-												event.target.value as "" | "verified" | "supported",
-											);
-											setSelected("");
-										}}
-									>
-										<option value="">{t("search.allQuality")}</option>
-										<option value="verified">
-											{qualityLabel(locale, "verified")}
-										</option>
-										<option value="supported">
-											{qualityLabel(locale, "supported")}
-										</option>
-									</select>
-								</label>
-							</div>
-						</>
-					)}
-					{filterMeta && (
-						<div className="search-filter-meta" role="status">
-							<p className="muted">
-								<strong>
-									{indicatorLabel(
-										locale,
-										filterMeta.indicator,
-										filterMeta.label,
-									)}
-								</strong>
-								{` (${unitLabel(locale, filterMeta.unit)}${filterMeta.period ? ` · ${filterMeta.period}` : ""})`}
-								{filterMeta.definition ? ` — ${filterMeta.definition}` : ""}
-							</p>
-							<p className="muted">
-								{t("search.exclusionSummary", {
-									matched: filterMeta.matchedCount,
-									missing: filterMeta.excludedMissingCount,
-									outOfRange: filterMeta.excludedOutOfRangeCount,
-								})}
-							</p>
-						</div>
-					)}
-					{(level || indicator || period || quality || minVal || maxVal) && (
-						<div>
-							<button
-								type="button"
-								className="btn btn-quiet btn-sm"
-								onClick={clearFilters}
-							>
-								{t("search.clearFilters")}
-							</button>
-						</div>
-					)}
-				</div>
-			</details>
+				</details>
+				{action}
+			</div>
 		</div>
 	);
 }

@@ -1,3 +1,43 @@
+.route-loading {
+	margin: 0;
+	padding: var(--space-3) var(--space-4);
+	color: var(--lane-ink-2);
+	font-size: var(--text-sm);
+}
+
+/* The region picker is shared by Decision and the global inquiry dialog. */
+.decision-places {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+	gap: var(--space-2) var(--space-4);
+	margin: 0;
+	padding: var(--space-4);
+	border: 1px solid var(--lane-rule);
+	border-radius: 10px;
+	background: var(--lane-surface);
+}
+
+.decision-places legend {
+	padding: 0 var(--space-2);
+	color: var(--lane-ink-2);
+	font-size: 0.8125rem;
+	font-weight: 600;
+}
+
+.decision-places label {
+	display: flex;
+	align-items: center;
+	gap: var(--space-2);
+	min-height: 34px;
+	color: var(--lane-ink-2);
+	font-size: 0.8125rem;
+	cursor: pointer;
+}
+
+.decision-places input {
+	accent-color: var(--lane-teal);
+}
+
 .site-header {
 	position: sticky;
 	top: 0;
@@ -68,6 +108,7 @@
 }
 
 .site-nav .site-nav-link {
+	position: relative;
 	display: inline-flex;
 	align-items: center;
 	flex: 0 0 auto;
@@ -85,6 +126,15 @@
 		color var(--duration-fast) var(--ease-out),
 		background-color var(--duration-fast) var(--ease-out),
 		border-color var(--duration-fast) var(--ease-out);
+}
+
+.site-nav-pending[data-pending]::before {
+	position: absolute;
+	inset-inline: var(--space-3);
+	bottom: 0;
+	height: 2px;
+	background: currentColor;
+	content: "";
 }
 
 .site-nav--bar .site-nav-link:hover {

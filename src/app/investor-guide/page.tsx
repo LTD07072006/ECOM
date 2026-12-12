@@ -1,3 +1,4 @@
+import "../styles/read.css";
 import Link from "next/link";
 import {
 	LAW_ENTERPRISES_2020,

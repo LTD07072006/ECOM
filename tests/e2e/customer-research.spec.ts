@@ -107,6 +107,9 @@ test("renders research data server-side without a post-hydration surveys fetch",
 		"PostGIS read failed",
 	);
 	await expect(respondents).not.toHaveText("0");
+	await expect(page.getByTestId("research-source-line")).toContainText(
+		"PostGIS publication could not be verified",
+	);
 });
 
 test("refreshes a restored research snapshot after a successful sync", async ({

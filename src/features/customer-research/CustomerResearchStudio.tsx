@@ -17,6 +17,7 @@ import {
 	SEED_CUSTOMER_RECORDS,
 	saveStoredCustomerRecords,
 	summarizeCustomerResearch,
+	summarizeRecordSources,
 } from "./data";
 import type {
 	CustomerResearchFilters,
@@ -45,8 +46,18 @@ const COPY = {
 		kpiTopChannel: "Kênh dẫn đầu",
 		kpiCoverage: "Tỉnh / Phường phủ sóng",
 		barUnmetTitle: "Nhu cầu chưa đáp ứng theo tỉnh (%)",
-		barChannelTitle: "Ưa thích kênh (% chia sẻ gộp)",
-		barMixTitle: "Dải WTP × Tần suất mua (số bản ghi)",
+		barChannelTitle: "Ưa thích kênh (TB tỷ lệ mỗi bản ghi)",
+		channelNote:
+			"Trung bình tỷ lệ của từng bản ghi; bản ghi không nêu kênh tính 0; mẫu số là số bản ghi sau lọc.",
+		barWtpTitle: "Dải sẵn sàng chi trả (số bản ghi)",
+		barFreqTitle: "Tần suất mua (số bản ghi)",
+		sourceLine:
+			"Nguồn trong bộ lọc: {seed} bản ghi mẫu · {local} bản ghi người dùng tạo",
+		publishedSource:
+			"{published} bản ghi đã công bố trên PostGIS (trùng một phần hai nhóm trước)",
+		checkingSource: "Đang kiểm tra dữ liệu công bố trên PostGIS",
+		unavailableSource:
+			"Không thể xác nhận dữ liệu công bố trên PostGIS; vẫn hiển thị dữ liệu đã tải",
 		aiButton: "Phân tích insight bằng Trợ lý AI",
 		surveyHeading: "Thêm bản ghi khảo sát mới",
 		sFieldProvince: "Tỉnh / Thành phố *",
@@ -66,7 +77,7 @@ const COPY = {
 		sSubmit: "Lưu bản ghi",
 		sSuccess: "Đã lưu. Chuyển sang tab Tổng quan.",
 		channelsMustSum: "Ba giá trị % phải cộng đúng 100 (hiện là {sum}).",
-		tableSearchHint: "Kết quả áp dụng bộ lọc phía trên.",
+		tableSearchHint: "Bộ lọc áp dụng cho Tổng quan và bảng MIS.",
 		thProvince: "Tỉnh",
 		thWard: "Phường/Xã",
 		thSegment: "Phân khúc",
@@ -132,8 +143,18 @@ const COPY = {
 		kpiTopChannel: "Leading channel",
 		kpiCoverage: "Provinces / wards covered",
 		barUnmetTitle: "Unmet-needs rate by province (%)",
-		barChannelTitle: "Channel preference (aggregate share %)",
-		barMixTitle: "WTP band × purchase frequency (record count)",
+		barChannelTitle: "Channel preference (mean of record shares)",
+		channelNote:
+			"Average of each record's own share; records without the channel count 0; denominator is the filtered record count.",
+		barWtpTitle: "Willingness-to-pay band (record count)",
+		barFreqTitle: "Purchase frequency (record count)",
+		sourceLine:
+			"Sources in the filtered set: {seed} demo records · {local} user-created records",
+		publishedSource:
+			"{published} published on PostGIS (partly overlapping the two counts before it)",
+		checkingSource: "Checking PostGIS publication",
+		unavailableSource:
+			"PostGIS publication could not be verified; showing previously loaded data",
 		aiButton: "Analyze insights with AI",
 		surveyHeading: "Add a new survey record",
 		sFieldProvince: "Province / City *",
@@ -153,7 +174,7 @@ const COPY = {
 		sSubmit: "Save record",
 		sSuccess: "Saved. Switched to Dashboard.",
 		channelsMustSum: "The three shares must sum to 100 (currently {sum}).",
-		tableSearchHint: "Results follow the filters above.",
+		tableSearchHint: "Filters apply to the Dashboard and the MIS table.",
 		thProvince: "Province",
 		thWard: "Ward",
 		thSegment: "Segment",
@@ -357,32 +378,43 @@ export function CustomerResearchStudio({
 			.sort((a, b) => b.value - a.value);
 	}, [records]);
 
-	const channelTotals = useMemo(() => {
-		const map = new Map<string, number>();
-		for (const r of records) {
-			for (const ch of r.preferredChannels) {
-				const key = ch.channel.trim();
-				if (!key) continue;
-				map.set(key, (map.get(key) ?? 0) + ch.sharePercent);
-			}
-		}
-		return Array.from(map.entries())
-			.map(([label, value]) => ({ label, value }))
-			.sort((a, b) => b.value - a.value)
-			.slice(0, 8);
-	}, [records]);
+	// The mean per channel already carries the honest denominator (data.ts),
+	// so charts read straight off the summary instead of summing shares.
+	const channelRows = useMemo(
+		() =>
+			summary.byChannel.slice(0, 8).map(({ channel, avgSharePercent }) => ({
+				label: channel,
+				value: avgSharePercent,
+			})),
+		[summary],
+	);
 
-	const wtpFreqCounts = useMemo(() => {
-		const map = new Map<string, number>();
-		for (const r of records) {
-			const key = `${r.wtpBand} · ${r.purchaseFrequency}`;
-			map.set(key, (map.get(key) ?? 0) + 1);
-		}
-		return Array.from(map.entries())
-			.map(([label, value]) => ({ label, value }))
-			.sort((a, b) => b.value - a.value)
-			.slice(0, 8);
-	}, [records]);
+	const wtpRows = useMemo(
+		() =>
+			summary.byWtpBand.map(({ band, count }) => ({
+				label: band,
+				value: count,
+			})),
+		[summary],
+	);
+
+	const frequencyRows = useMemo(
+		() =>
+			summary.byFrequency.map(({ frequency, count }) => ({
+				label: frequency,
+				value: count,
+			})),
+		[summary],
+	);
+
+	const sourceSummary = useMemo(
+		() =>
+			summarizeRecordSources(
+				records,
+				dbRecords.map((r) => r.id),
+			),
+		[records, dbRecords],
+	);
 
 	const handleFilterChange = useCallback(
 		(patch: Partial<CustomerResearchFilters>) => {
@@ -421,9 +453,17 @@ export function CustomerResearchStudio({
 					.join(", ")}`,
 			);
 		}
-		if (wtpFreqCounts.length > 0) {
+		if (wtpRows.length > 0) {
 			lines.push(
-				`- Most common WTP×frequency combos: ${wtpFreqCounts
+				`- Most common WTP bands: ${wtpRows
+					.slice(0, 3)
+					.map((b) => `${b.label} (n=${b.value})`)
+					.join(", ")}`,
+			);
+		}
+		if (frequencyRows.length > 0) {
+			lines.push(
+				`- Most common purchase frequencies: ${frequencyRows
 					.slice(0, 3)
 					.map((b) => `${b.label} (n=${b.value})`)
 					.join(", ")}`,
@@ -435,7 +475,7 @@ export function CustomerResearchStudio({
 				: "- Recommend priority marketing actions grounded in the numbers above.",
 		);
 		return lines.join("\n");
-	}, [locale, summary, barsByProvince, wtpFreqCounts]);
+	}, [locale, summary, barsByProvince, wtpRows, frequencyRows]);
 
 	const openAiAnalysis = useCallback(() => {
 		window.dispatchEvent(
@@ -585,7 +625,7 @@ export function CustomerResearchStudio({
 				<div className={styles.statusActions}>
 					<button
 						type="button"
-						className={styles.btnGhost}
+						className={`${styles.btnGhost} ${styles.btnSmall}`}
 						disabled={dbMode === "checking"}
 						onClick={() => void refreshFromPostgis()}
 						data-testid="research-retry"
@@ -594,7 +634,7 @@ export function CustomerResearchStudio({
 					</button>
 					<button
 						type="button"
-						className={styles.btnGhost}
+						className={`${styles.btnGhost} ${styles.btnSmall}`}
 						disabled={syncing}
 						onClick={() => void syncAllToPostgis()}
 					>
@@ -604,84 +644,6 @@ export function CustomerResearchStudio({
 						{c.viewInDecision}
 					</Link>
 				</div>
-			</section>
-
-			<section className={styles.filterBar} aria-label="filters">
-				<label className={styles.field}>
-					<span className={styles.fieldLabel}>{c.fProvince}</span>
-					<select
-						className={styles.control}
-						value={filters.provinceCode}
-						onChange={(e) =>
-							handleFilterChange({ provinceCode: e.target.value })
-						}
-					>
-						<option value="">{c.all}</option>
-						{PROVINCE_OPTIONS.map((p) => (
-							<option key={p.code} value={p.code}>
-								{p.name}
-							</option>
-						))}
-					</select>
-				</label>
-				<label className={styles.field}>
-					<span className={styles.fieldLabel}>{c.fWard}</span>
-					<input
-						type="text"
-						className={styles.control}
-						value={filters.wardQuery ?? ""}
-						placeholder="—"
-						onChange={(e) => handleFilterChange({ wardQuery: e.target.value })}
-					/>
-				</label>
-				<label className={styles.field}>
-					<span className={styles.fieldLabel}>{c.fType}</span>
-					<select
-						className={styles.control}
-						value={filters.customerType ?? "all"}
-						onChange={(e) =>
-							handleFilterChange({
-								customerType: e.target.value as "all" | CustomerType,
-							})
-						}
-					>
-						<option value="all">{c.all}</option>
-						<option value="b2c">B2C</option>
-						<option value="b2b">B2B</option>
-					</select>
-				</label>
-				<label className={styles.field}>
-					<span className={styles.fieldLabel}>{c.fSector}</span>
-					<select
-						className={styles.control}
-						value={filters.sector}
-						onChange={(e) => handleFilterChange({ sector: e.target.value })}
-					>
-						<option value="">{c.all}</option>
-						{SECTOR_OPTIONS.map((s) => (
-							<option key={s.value} value={s.value}>
-								{locale === "vi" ? s.labelVi : s.labelEn}
-							</option>
-						))}
-					</select>
-				</label>
-				<label className={styles.field}>
-					<span className={styles.fieldLabel}>{c.fKeyword}</span>
-					<input
-						type="text"
-						className={styles.control}
-						value={filters.keyword}
-						placeholder="…"
-						onChange={(e) => handleFilterChange({ keyword: e.target.value })}
-					/>
-				</label>
-				<button
-					type="button"
-					className={styles.btnGhost}
-					onClick={resetFilters}
-				>
-					{c.reset}
-				</button>
 			</section>
 
 			<div className={styles.tabRow} role="tablist" aria-label="tabs">
@@ -764,6 +726,23 @@ export function CustomerResearchStudio({
 									</span>
 									<span className={styles.kpiLabel}>{c.kpiCoverage}</span>
 								</article>
+								<p
+									className={styles.sourceCell}
+									data-testid="research-source-line"
+								>
+									{c.sourceLine
+										.replace("{seed}", String(sourceSummary.seed))
+										.replace("{local}", String(sourceSummary.local))}
+									{" · "}
+									{dbMode === "database"
+										? c.publishedSource.replace(
+												"{published}",
+												String(sourceSummary.published),
+											)
+										: dbMode === "checking"
+											? c.checkingSource
+											: c.unavailableSource}
+								</p>
 							</div>
 
 							<BarChart
@@ -773,10 +752,12 @@ export function CustomerResearchStudio({
 							/>
 							<BarChart
 								title={c.barChannelTitle}
-								rows={channelTotals}
+								rows={channelRows}
 								unit="%"
+								note={c.channelNote}
 							/>
-							<BarChart title={c.barMixTitle} rows={wtpFreqCounts} unit="" />
+							<BarChart title={c.barWtpTitle} rows={wtpRows} unit="" />
+							<BarChart title={c.barFreqTitle} rows={frequencyRows} unit="" />
 						</>
 					)}
 
@@ -937,6 +918,84 @@ export function CustomerResearchStudio({
 					</div>
 				</section>
 			)}
+
+			<section className={styles.filterBar} aria-label="filters">
+				<label className={styles.field}>
+					<span className={styles.fieldLabel}>{c.fProvince}</span>
+					<select
+						className={styles.control}
+						value={filters.provinceCode}
+						onChange={(e) =>
+							handleFilterChange({ provinceCode: e.target.value })
+						}
+					>
+						<option value="">{c.all}</option>
+						{PROVINCE_OPTIONS.map((p) => (
+							<option key={p.code} value={p.code}>
+								{p.name}
+							</option>
+						))}
+					</select>
+				</label>
+				<label className={styles.field}>
+					<span className={styles.fieldLabel}>{c.fWard}</span>
+					<input
+						type="text"
+						className={styles.control}
+						value={filters.wardQuery ?? ""}
+						placeholder="—"
+						onChange={(e) => handleFilterChange({ wardQuery: e.target.value })}
+					/>
+				</label>
+				<label className={styles.field}>
+					<span className={styles.fieldLabel}>{c.fType}</span>
+					<select
+						className={styles.control}
+						value={filters.customerType ?? "all"}
+						onChange={(e) =>
+							handleFilterChange({
+								customerType: e.target.value as "all" | CustomerType,
+							})
+						}
+					>
+						<option value="all">{c.all}</option>
+						<option value="b2c">B2C</option>
+						<option value="b2b">B2B</option>
+					</select>
+				</label>
+				<label className={styles.field}>
+					<span className={styles.fieldLabel}>{c.fSector}</span>
+					<select
+						className={styles.control}
+						value={filters.sector}
+						onChange={(e) => handleFilterChange({ sector: e.target.value })}
+					>
+						<option value="">{c.all}</option>
+						{SECTOR_OPTIONS.map((s) => (
+							<option key={s.value} value={s.value}>
+								{locale === "vi" ? s.labelVi : s.labelEn}
+							</option>
+						))}
+					</select>
+				</label>
+				<label className={styles.field}>
+					<span className={styles.fieldLabel}>{c.fKeyword}</span>
+					<input
+						type="text"
+						className={styles.control}
+						value={filters.keyword}
+						placeholder="…"
+						onChange={(e) => handleFilterChange({ keyword: e.target.value })}
+					/>
+				</label>
+				<button
+					type="button"
+					className={styles.btnGhost}
+					onClick={resetFilters}
+				>
+					{c.reset}
+				</button>
+			</section>
 		</div>
 	);
 }
@@ -945,15 +1004,18 @@ function BarChart({
 	title,
 	rows,
 	unit,
+	note,
 }: {
 	title: string;
 	rows: { label: string; value: number }[];
 	unit: string;
+	note?: string;
 }) {
 	const max = rows.reduce((acc, r) => Math.max(acc, r.value), 0) || 1;
 	return (
 		<section className={styles.chartBlock}>
 			<h2 className={styles.chartTitle}>{title}</h2>
+			{note && <p className={styles.chartNote}>{note}</p>}
 			<ul className={styles.barList}>
 				{rows.map((row) => (
 					<li key={row.label} className={styles.barItem}>

@@ -12,8 +12,10 @@ import {
 	formatDate,
 	formatNumber,
 	formatPercent,
+	registerDictionary,
 	translate,
 	translateCode,
+	type Dictionary,
 	type MessageKey,
 	type MessageParams,
 } from "./index";
@@ -31,11 +33,17 @@ const LocaleContext = createContext<LocaleContextValue>({
 
 export function LocaleProvider({
 	locale,
+	messages,
 	children,
 }: {
 	locale: UiLocale;
+	/** The server's dictionary for a locale the client loads on demand. */
+	messages?: Dictionary;
 	children: ReactNode;
 }) {
+	// Registered during render so hydration reads the server's language, not the
+	// English fallback, before any child renders.
+	if (messages) registerDictionary(locale, messages);
 	const [currentLocale, setCurrentLocale] = useState(locale);
 
 	useEffect(() => {

@@ -135,15 +135,19 @@ test("explicit no-data period stays selected without missing-place copy", async 
 	await page.goto(baseUrl);
 
 	const search = page.locator(".geo-search");
-	await search.getByText("Filter by level and indicator").click();
+	await search.getByText("Filters", { exact: true }).click();
 	await search.getByLabel("Find a place").fill("ha");
-	await search.getByLabel("Indicator").selectOption("POP_AVG");
+	await search
+		.getByRole("combobox", { name: "Indicator", exact: true })
+		.selectOption("POP_AVG");
 	await search.getByLabel("Period").fill("2093");
 
 	const status = search.locator(".search-status");
 	await expect(status).toContainText(gapCopy);
 	await expect(search.getByLabel("Period")).toHaveValue("2093");
-	await expect(search.getByLabel("Indicator")).toHaveValue("POP_AVG");
+	await expect(
+		search.getByRole("combobox", { name: "Indicator", exact: true }),
+	).toHaveValue("POP_AVG");
 	await expect(page.getByText("No matching places.")).toHaveCount(0);
 	await expect(
 		search.getByText("Search is temporarily unavailable."),

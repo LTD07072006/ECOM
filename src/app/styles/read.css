@@ -1,18 +1,4 @@
 /* Reading pages (investor guide, inquiry status, privacy): one measure, ruled hierarchy. */
-.read-page {
-	--lane-ink: #142d43;
-	--lane-ink-2: #3f5666;
-	--lane-ink-3: #55707f;
-	--lane-paper: #edf3f6;
-	--lane-surface: #f5f8fa;
-	--lane-card: #ffffff;
-	--lane-rule: #d5e0e6;
-	--lane-rule-strong: #b8c9d3;
-	--lane-teal: #086b60;
-	--lane-teal-deep: #05544b;
-	--lane-teal-tint: #e0eeea;
-}
-
 .read-page :where(a, button, input, select, summary, textarea):focus-visible {
 	outline-color: var(--lane-teal);
 	box-shadow: 0 0 0 4px rgb(8 107 96 / 0.16);

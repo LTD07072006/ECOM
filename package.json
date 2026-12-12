@@ -34,6 +34,7 @@
     "db:import:wave2": "bun run src/db/import-wave2.ts",
     "db:import:boundaries": "bun run src/db/import-boundaries.ts",
     "db:check": "bun run src/db/check.ts",
+    "db:release": "bun run scripts/release-operator.ts",
     "db:audit:boundaries": "bun run src/db/boundary-audit.ts",
     "survey:aggregate": "bun run scripts/aggregate-pilot-survey.ts",
     "ops:readiness": "bun run scripts/operational-readiness.ts",

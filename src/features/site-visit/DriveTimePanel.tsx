@@ -31,7 +31,7 @@ export function DriveTimePanel({
 
 	return (
 		<section className="drive-time-panel" aria-labelledby="drive-time-heading">
-			<h3 id="drive-time-heading">{t("driveTime.title")}</h3>
+			<h2 id="drive-time-heading">{t("driveTime.title")}</h2>
 			<p className="muted">
 				{t(
 					!enabled

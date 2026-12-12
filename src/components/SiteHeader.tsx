@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { useRef, useState } from "react";
 import { InvestorChatWidget } from "../features/ai/InvestorChatWidget";
@@ -43,6 +43,20 @@ function navItems(
 	];
 }
 
+function NavPending() {
+	const { pending } = useLinkStatus();
+	const { t } = useI18n();
+	return (
+		<span
+			className="site-nav-pending"
+			role="status"
+			data-pending={pending || undefined}
+		>
+			{pending && <span className="sr-only">{t("common.loading")}</span>}
+		</span>
+	);
+}
+
 function IntentNavLink({
 	item,
 	currentLabel,
@@ -71,6 +85,7 @@ function IntentNavLink({
 			onFocus={warm}
 		>
 			<span className="site-nav-link-label">{item.label}</span>
+			<NavPending />
 			{currentLabel && item.current && (
 				<span className="site-nav-link-state">{currentLabel}</span>
 			)}

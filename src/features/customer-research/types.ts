@@ -46,6 +46,7 @@ export interface CustomerResearchSummary {
 		avgUnmetNeedsRate: number;
 		sampleSize: number;
 	}[];
+	/** Mean of each record's own share; a record without the channel counts 0. */
 	byChannel: {
 		channel: string;
 		avgSharePercent: number;
@@ -58,4 +59,18 @@ export interface CustomerResearchSummary {
 		frequency: string;
 		count: number;
 	}[];
+}
+
+export interface RecordSourceSummary {
+	/** Merged records after id de-duplication. */
+	total: number;
+	/** Records tagged origin "seed" (bundled demo data, published or not). */
+	seed: number;
+	/** Records tagged origin "user" (created through the survey form). */
+	local: number;
+	/**
+	 * Filtered records whose id is also published in PostGIS; overlaps seed and
+	 * local, so it is not a third disjoint bucket.
+	 */
+	published: number;
 }

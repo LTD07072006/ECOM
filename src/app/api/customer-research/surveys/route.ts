@@ -2,7 +2,7 @@ import {
 	CustomerResearchProvinceNotFoundError,
 	customerResearchSyncPayloadSchema,
 	loadPersistedCustomerResearchRecords,
-	persistCustomerResearchRecord,
+	persistCustomerResearchRecords,
 	retireCustomerResearchRecord,
 } from "../../../../features/customer-research/repository";
 import { CUSTOMER_TYPES } from "../../../../features/decision/survey-framework";
@@ -59,11 +59,8 @@ export function POST(request: Request) {
 
 		const records =
 			"record" in parsed.data ? [parsed.data.record] : parsed.data.records;
-		const results = [];
 		try {
-			for (const record of records) {
-				results.push(await persistCustomerResearchRecord(record));
-			}
+			const results = await persistCustomerResearchRecords(records);
 			return json(
 				{
 					data: {

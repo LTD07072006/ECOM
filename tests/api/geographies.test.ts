@@ -7,6 +7,7 @@ import { GET as mapLayers } from "../../src/app/api/map/layers/route";
 import { GET as health } from "../../src/app/api/health/route";
 import * as catalog from "../../src/features/geography/catalog";
 import * as dbRepo from "../../src/features/geography/database-repository";
+import * as localBundle from "../../src/features/geography/local-bundle";
 import * as layerRepo from "../../src/features/map/layer-repository";
 import { searchGeographies } from "../../src/features/geography/domain";
 import { demoCatalog } from "../../src/db/seed-data";
@@ -147,58 +148,88 @@ test("GET /api/geographies/batch returns multiple profiles in one request, allow
 	expect(invalid.status).toBe(400);
 });
 
-test("GET /api/map/provinces emits ETag + Cache-Control and honors If-None-Match with 304", async () => {
-	const tagSpy = spyOn(dbRepo, "loadProvinceMapTag").mockResolvedValue({
-		geographyVersionId: "gov-v1",
-		datasetId: "ds-v1",
-	});
-	const mapSpy = spyOn(dbRepo, "loadProvinceMap").mockResolvedValue({
-		type: "FeatureCollection",
-		features: [
-			{
-				type: "Feature",
-				id: "10000000-0000-4000-8000-000000000002",
-				geometry: {
-					type: "Polygon",
-					coordinates: [
-						[
-							[105, 21],
-							[106, 21],
-							[106, 22],
-							[105, 22],
-							[105, 21],
-						],
-					],
-				},
-				properties: {
-					id: "10000000-0000-4000-8000-000000000002",
-					code: "01",
-					name: "Hà Nội",
+test("GET /api/map/provinces distinguishes unavailable storage from an empty release", async () => {
+	const demo = spyOn(localBundle, "isLocalDemoCatalogEnabled").mockReturnValue(
+		false,
+	);
+	const snapshot = spyOn(dbRepo, "loadProvinceMapSnapshot");
+	try {
+		const request = new Request("http://localhost/api/map/provinces");
+		snapshot
+			.mockResolvedValueOnce(null)
+			.mockRejectedValueOnce(new Error("offline"));
+		const empty = await mapProvinces(request);
+		expect(empty.status).toBe(200);
+		expect((await empty.json()).data.features).toEqual([]);
+		const unavailable = await mapProvinces(request);
+		expect(unavailable.status).toBe(503);
+		expect(unavailable.headers.get("ETag")).toBeNull();
+	} finally {
+		snapshot.mockRestore();
+		demo.mockRestore();
+	}
+});
+
+test("GET /api/map/provinces serves one display snapshot and revalidates a precision-aware ETag", async () => {
+	const tag = { geographyVersionId: "gov-v1", datasetId: "ds-v1" };
+	let consulted = 0;
+	const snapshotSpy = spyOn(
+		dbRepo,
+		"loadProvinceMapSnapshot",
+	).mockImplementation(async (isCurrent) => {
+		consulted += 1;
+		if (isCurrent(tag)) return { tag, data: null, dataset: null };
+		return {
+			tag,
+			data: {
+				type: "FeatureCollection",
+				features: [
+					{
+						type: "Feature",
+						id: "10000000-0000-4000-8000-000000000002",
+						geometry: {
+							type: "Polygon",
+							coordinates: [
+								[
+									[105, 21],
+									[106, 21],
+									[106, 22],
+									[105, 22],
+									[105, 21],
+								],
+							],
+						},
+						properties: {
+							id: "10000000-0000-4000-8000-000000000002",
+							code: "01",
+							name: "Hà Nội",
+						},
+					},
+				],
+			},
+			dataset: {
+				id: "ds-v1",
+				code: "VN_PROVINCE_BOUNDARIES",
+				version: "2025.07",
+				owner: "Authority",
+				dataAsOf: "2025-07-01",
+				reviewedAt: "2025-07-01T00:00:00.000Z",
+				reviewDueAt: "2027-07-01T00:00:00.000Z",
+				freshness: "current",
+				publicationStatus: "published",
+				source: demoCatalog.source ?? {
+					id: "src-v1",
+					publisher: "Authority",
+					title: "Boundaries",
+					url: "https://example.test",
+					citation: "Authority",
+					license: "CC-BY-4.0",
+					access: "public",
+					status: "active",
+					updatedAt: "2025-07-01T00:00:00.000Z",
 				},
 			},
-		],
-		dataset: {
-			id: "ds-v1",
-			code: "VN_PROVINCE_BOUNDARIES",
-			version: "2025.07",
-			owner: "Authority",
-			dataAsOf: "2025-07-01",
-			reviewedAt: "2025-07-01T00:00:00.000Z",
-			reviewDueAt: "2027-07-01T00:00:00.000Z",
-			freshness: "current",
-			publicationStatus: "published",
-			source: demoCatalog.source ?? {
-				id: "src-v1",
-				publisher: "Authority",
-				title: "Boundaries",
-				url: "https://example.test",
-				citation: "Authority",
-				license: "CC-BY-4.0",
-				access: "public",
-				status: "active",
-				updatedAt: "2025-07-01T00:00:00.000Z",
-			},
-		},
+		};
 	});
 	try {
 		const first = await mapProvinces(
@@ -206,8 +237,14 @@ test("GET /api/map/provinces emits ETag + Cache-Control and honors If-None-Match
 		);
 		expect(first.status).toBe(200);
 		const etag = first.headers.get("etag");
-		expect(etag).toBe('W/"provinces-g6-gov-v1-ds-v1"');
+		expect(etag).toBe('W/"provinces-g5-gov-v1-ds-v1"');
 		expect(first.headers.get("cache-control")).toContain("public, max-age=300");
+		const body = await first.json();
+		expect(body.data.features).toHaveLength(1);
+		expect(body.meta.dataset.id).toBe("ds-v1");
+		expect(body.meta.geometry).toEqual({
+			decimals: dbRepo.PROVINCE_MAP_DISPLAY_DECIMALS,
+		});
 
 		const cached = await mapProvinces(
 			new Request("http://localhost/api/map/provinces", {
@@ -215,10 +252,20 @@ test("GET /api/map/provinces emits ETag + Cache-Control and honors If-None-Match
 			}),
 		);
 		expect(cached.status).toBe(304);
-		expect(mapSpy).toHaveBeenCalledTimes(1);
+		expect(await cached.text()).toBe("");
+		expect(consulted).toBe(2);
+		expect(snapshotSpy).toHaveBeenCalledTimes(2);
+
+		// A tag written for another geometry precision must revalidate the body.
+		const stale = await mapProvinces(
+			new Request("http://localhost/api/map/provinces", {
+				headers: { "if-none-match": 'W/"provinces-g6-gov-v1-ds-v1"' },
+			}),
+		);
+		expect(stale.status).toBe(200);
+		expect((await stale.json()).data.features).toHaveLength(1);
 	} finally {
-		tagSpy.mockRestore();
-		mapSpy.mockRestore();
+		snapshotSpy.mockRestore();
 	}
 });
 

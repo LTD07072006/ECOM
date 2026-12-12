@@ -1,0 +1,107 @@
+import { randomBytes } from "node:crypto";
+import { expect, test } from "bun:test";
+import postgres from "postgres";
+import { POST } from "../../src/app/api/customer-research/surveys/route";
+import { SEED_CUSTOMER_RECORDS } from "../../src/features/customer-research/data";
+import { toCustomerResearchStudyCode } from "../../src/features/customer-research/repository";
+
+const databaseTest =
+	process.env.RUN_INQUIRY_DB_TESTS === "1" ? test : test.skip;
+
+async function withFixture(
+	run: (sql: ReturnType<typeof postgres>, suffix: string) => Promise<void>,
+) {
+	const url = new URL(process.env.DATABASE_URL ?? "");
+	if (
+		url.hostname !== "127.0.0.1" ||
+		!/^\/ecom_inquiry_it_[a-z0-9_]+$/.test(url.pathname)
+	) {
+		throw new Error("Use a disposable local inquiry database.");
+	}
+	const sql = postgres(url.toString(), { max: 1 });
+	const suffix = randomBytes(4).toString("hex");
+	try {
+		await run(sql, suffix);
+	} finally {
+		await sql`delete from market_entry.survey_studies where code like ${`CR-atomic-${suffix}%`}`;
+		await sql.end({ timeout: 5 });
+	}
+}
+
+function submit(payload: unknown) {
+	return POST(
+		new Request("http://127.0.0.1/api/customer-research/surveys", {
+			method: "POST",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify(payload),
+		}),
+	);
+}
+
+databaseTest(
+	"rejects a batch with an unknown later province without publishing the earlier record",
+	async () => {
+		await withFixture(async (sql, suffix) => {
+			const valid = {
+				...SEED_CUSTOMER_RECORDS[0],
+				id: `atomic-${suffix}-valid`,
+				provinceCode: "01",
+			};
+			const unknownProvince = {
+				...SEED_CUSTOMER_RECORDS[1],
+				id: `atomic-${suffix}-unknown`,
+				provinceCode: "99",
+			};
+
+			const response = await submit({ records: [valid, unknownProvince] });
+
+			expect(response.status).toBe(404);
+			const [leftOver] = await sql<{ count: number }[]>`
+        select count(*)::int as count from market_entry.survey_studies
+        where code = ${toCustomerResearchStudyCode(valid.id)}
+      `;
+			expect(leftOver.count).toBe(0);
+		});
+	},
+	15_000,
+);
+
+databaseTest(
+	"publishes a single record and a fully valid batch unchanged",
+	async () => {
+		await withFixture(async (sql, suffix) => {
+			const first = {
+				...SEED_CUSTOMER_RECORDS[0],
+				id: `atomic-${suffix}-one`,
+				provinceCode: "01",
+			};
+			const second = {
+				...SEED_CUSTOMER_RECORDS[2],
+				id: `atomic-${suffix}-two`,
+				provinceCode: "79",
+			};
+
+			const single = await submit({ record: first });
+			expect(single.status).toBe(201);
+			expect(await single.json()).toMatchObject({
+				data: { syncedCount: 1 },
+			});
+
+			const batch = await submit({ records: [first, second] });
+			expect(batch.status).toBe(201);
+			const body = await batch.json();
+			expect(body.data.syncedCount).toBe(2);
+			expect(body.data.results).toHaveLength(2);
+
+			const published = await sql<{ code: string }[]>`
+        select code from market_entry.survey_studies
+        where code in (
+          ${toCustomerResearchStudyCode(first.id)},
+          ${toCustomerResearchStudyCode(second.id)}
+        ) and publication_status = 'published'
+      `;
+			expect(published).toHaveLength(2);
+		});
+	},
+	15_000,
+);

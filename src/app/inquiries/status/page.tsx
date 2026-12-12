@@ -1,3 +1,4 @@
+import "../../styles/read.css";
 import Link from "next/link";
 import { InquiryStatusLookup } from "../../../features/inquiries/InquiryStatusLookup";
 import { getI18n } from "../../../lib/i18n/server";

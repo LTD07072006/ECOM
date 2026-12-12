@@ -1,6 +1,6 @@
 # Hướng dẫn sử dụng và vận hành ECOM từ A đến Z
 
-**Bản đối chiếu** `main` tại `37f00f4` · 05/12/2026 · Giờ Việt Nam.
+**Tài liệu lịch sử:** đối chiếu `main` tại `37f00f4` (05/12/2026). Bản đang chạy không phục vụ các trang dự án, mặt bằng, portal, đối tác và dashboard nội bộ mô tả dưới đây. Xem [README](../README.md) để biết các trang và quy trình vận hành hiện hành.
 
 Vietnam Market Intelligence (ECOM) hỗ trợ nghiên cứu thị trường, sàng lọc địa điểm và phối hợp với đơn vị hỗ trợ đầu tư tại Việt Nam. Một hành trình điển hình bắt đầu từ bản đồ, đi qua hồ sơ địa bàn và bằng chứng nhu cầu, sau đó chuyển sang dự án chọn địa điểm, khảo sát thực địa, yêu cầu thông tin và hồ sơ bàn giao.
 
