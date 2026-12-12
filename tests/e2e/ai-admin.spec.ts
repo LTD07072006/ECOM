@@ -60,7 +60,13 @@ test("AI admin supports keyboard setup, ordered fallback and logout on a phone",
 	await main.getByLabel("Tên mô hình").fill("demo-primary\ndemo-fallback");
 	await main.getByRole("button", { name: "Thêm tài khoản" }).click();
 	await main.getByLabel("Mô hình chính").selectOption("xkiro/demo-primary");
-	await main.getByLabel("Mô hình dự phòng").selectOption("xkiro/demo-fallback");
+	await main.getByRole("button", { name: "Thêm mô hình dự phòng" }).click();
+	await main
+		.getByLabel("Mô hình dự phòng 1")
+		.selectOption("xkiro/demo-fallback");
+	await expect(
+		main.getByRole("button", { name: "Thêm mô hình dự phòng" }),
+	).toBeDisabled();
 	await main.getByRole("button", { name: "Lưu cấu hình" }).click();
 	await expect(
 		main.getByText("xkiro/demo-primary → xkiro/demo-fallback"),
@@ -288,5 +294,366 @@ test("AI admin rejects unsafe Codex OAuth authorize URLs", async ({ page }) => {
 	).toHaveCount(0);
 	await expect(main.getByRole("status")).toContainText(
 		"Không nhận được liên kết đăng nhập OpenAI hợp lệ",
+	);
+});
+
+test("AI admin edits cross-provider chain up to 4 models, prevents duplicates, reloads and fits 320px", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 320, height: 740 });
+	const longAlias =
+		"xkiro/organization-very-long-namespace/super-long-model-name-v4.1-preview-20261212:free";
+	const catalog = [
+		"codex/gpt-5-codex",
+		"codex/gpt-5-mini",
+		"xkiro/deepseek/deepseek-v4.1-flash",
+		longAlias,
+		"xkiro/qwen/qwen3.8-omni-flash:free",
+	];
+	let selected: string[] = [];
+	const savedPayloads: string[][] = [];
+
+	await page.route("**/api/admin/ai", async (route) => {
+		const r = route.request();
+		if (r.method() === "GET") {
+			return route.fulfill({
+				status: 200,
+				json: {
+					available: catalog,
+					selected,
+					accounts: [
+						{ provider: "codex", models: ["gpt-5-codex", "gpt-5-mini"] },
+						{
+							provider: "xkiro",
+							models: [
+								"deepseek/deepseek-v4.1-flash",
+								longAlias.slice("xkiro/".length),
+								"qwen/qwen3.8-omni-flash:free",
+							],
+						},
+					],
+				},
+			});
+		}
+		const input = r.postDataJSON() as { action: string; models?: string[] };
+		if (input.action === "save" && Array.isArray(input.models)) {
+			selected = input.models;
+			savedPayloads.push(input.models);
+			return route.fulfill({ json: { ok: true } });
+		}
+		return route.fulfill({ status: 400, json: { ok: false } });
+	});
+
+	const base = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000";
+	await page.goto(`${base}/admin/ai`);
+	const main = page.getByRole("main");
+
+	// Clear explanation of fallback order, 44s total budget, and ECOM rules
+	await expect(main).toContainText("44 giây");
+	await expect(main).toContainText("quy tắc dữ liệu ECOM");
+	await expect(
+		main.locator("strong", { hasText: "Quy tắc dữ liệu ECOM" }),
+	).toBeVisible();
+
+	const addFallback = main.getByRole("button", {
+		name: "Thêm mô hình dự phòng",
+	});
+	await expect(addFallback).toHaveCount(0);
+
+	// Build a 4-model cross-provider chain
+	await main.getByLabel("Mô hình chính").selectOption("codex/gpt-5-codex");
+	await expect(addFallback).toBeEnabled();
+
+	await addFallback.click();
+	await main
+		.getByLabel("Mô hình dự phòng 1")
+		.selectOption("xkiro/deepseek/deepseek-v4.1-flash");
+
+	await addFallback.click();
+	await main.getByLabel("Mô hình dự phòng 2").selectOption(longAlias);
+
+	await addFallback.click();
+	await main.getByLabel("Mô hình dự phòng 3").selectOption("codex/gpt-5-mini");
+
+	// Cap at MAX_CHAT_MODELS (4) even though a 5th catalog model remains unused
+	await expect(addFallback).toBeDisabled();
+
+	// No duplicates selectable in any slot
+	const fallback1Options = await main
+		.getByLabel("Mô hình dự phòng 1")
+		.locator("option")
+		.evaluateAll((opts) => opts.map((opt) => (opt as HTMLOptionElement).value));
+	expect(fallback1Options).toContain("xkiro/deepseek/deepseek-v4.1-flash");
+	expect(fallback1Options).toContain("xkiro/qwen/qwen3.8-omni-flash:free");
+	expect(fallback1Options).not.toContain("codex/gpt-5-codex");
+	expect(fallback1Options).not.toContain(longAlias);
+	expect(fallback1Options).not.toContain("codex/gpt-5-mini");
+
+	const primaryOptions = await main
+		.getByLabel("Mô hình chính")
+		.locator("option")
+		.evaluateAll((opts) => opts.map((opt) => (opt as HTMLOptionElement).value));
+	expect(primaryOptions).toContain("");
+	expect(primaryOptions).toContain("codex/gpt-5-codex");
+	expect(primaryOptions).not.toContain("xkiro/deepseek/deepseek-v4.1-flash");
+	expect(primaryOptions).not.toContain(longAlias);
+	expect(primaryOptions).not.toContain("codex/gpt-5-mini");
+
+	// Compact and no horizontal overflow at 320px even with a very long alias
+	expect(
+		await page.evaluate(
+			() => document.documentElement.scrollWidth - innerWidth,
+		),
+	).toBeLessThanOrEqual(0);
+
+	// Save and verify exact payload + rendered saved chain
+	await main.getByRole("button", { name: "Lưu cấu hình" }).click();
+	const expectedChain = [
+		"codex/gpt-5-codex",
+		"xkiro/deepseek/deepseek-v4.1-flash",
+		longAlias,
+		"codex/gpt-5-mini",
+	];
+	expect(savedPayloads).toEqual([expectedChain]);
+	await expect(main.locator("strong")).toHaveText(expectedChain.join(" → "));
+	expect(
+		await page.evaluate(
+			() => document.documentElement.scrollWidth - innerWidth,
+		),
+	).toBeLessThanOrEqual(0);
+
+	// Reload and confirm saved order persists in both summary and selects
+	await page.reload();
+	await expect(main.locator("strong")).toHaveText(expectedChain.join(" → "));
+	await expect(main.getByLabel("Mô hình chính")).toHaveValue(expectedChain[0]);
+	await expect(main.getByLabel("Mô hình dự phòng 1")).toHaveValue(
+		expectedChain[1],
+	);
+	await expect(main.getByLabel("Mô hình dự phòng 2")).toHaveValue(
+		expectedChain[2],
+	);
+	await expect(main.getByLabel("Mô hình dự phòng 3")).toHaveValue(
+		expectedChain[3],
+	);
+});
+
+test("AI admin supports keyboard reordering including primary swap, remove, and empty primary clear", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 320, height: 740 });
+	const catalog = [
+		"codex/gpt-5-codex",
+		"xkiro/deepseek/deepseek-v4.1-flash",
+		"codex/gpt-5-mini",
+	];
+	let selected = [...catalog];
+	const savedPayloads: string[][] = [];
+
+	await page.route("**/api/admin/ai", async (route) => {
+		const r = route.request();
+		if (r.method() === "GET") {
+			return route.fulfill({
+				status: 200,
+				json: {
+					available: catalog,
+					selected,
+					accounts: [
+						{ provider: "codex", models: ["gpt-5-codex", "gpt-5-mini"] },
+						{ provider: "xkiro", models: ["deepseek/deepseek-v4.1-flash"] },
+					],
+				},
+			});
+		}
+		const input = r.postDataJSON() as { action: string; models?: string[] };
+		if (input.action === "save" && Array.isArray(input.models)) {
+			selected = input.models;
+			savedPayloads.push(input.models);
+			return route.fulfill({ json: { ok: true } });
+		}
+		return route.fulfill({ status: 400, json: { ok: false } });
+	});
+
+	const base = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000";
+	await page.goto(`${base}/admin/ai`);
+	const main = page.getByRole("main");
+
+	await expect(main.getByLabel("Mô hình chính")).toHaveValue(
+		"codex/gpt-5-codex",
+	);
+	await expect(main.getByLabel("Mô hình dự phòng 1")).toHaveValue(
+		"xkiro/deepseek/deepseek-v4.1-flash",
+	);
+	await expect(main.getByLabel("Mô hình dự phòng 2")).toHaveValue(
+		"codex/gpt-5-mini",
+	);
+
+	// Primary up is disabled; last fallback down is disabled
+	await expect(
+		main.getByRole("button", { name: "Chuyển vị trí 1 lên" }),
+	).toBeDisabled();
+	await expect(
+		main.getByRole("button", { name: "Chuyển vị trí 3 xuống" }),
+	).toBeDisabled();
+
+	// Keyboard move fallback 1 (position 2) UP -> swaps with primary
+	const moveFallback1Up = main.getByRole("button", {
+		name: "Chuyển vị trí 2 lên",
+	});
+	await moveFallback1Up.focus();
+	await page.keyboard.press("Enter");
+	await expect(main.getByLabel("Mô hình chính")).toHaveValue(
+		"xkiro/deepseek/deepseek-v4.1-flash",
+	);
+	await expect(main.getByLabel("Mô hình dự phòng 1")).toHaveValue(
+		"codex/gpt-5-codex",
+	);
+	// Focus must remain inside the editor (never dropped to body)
+	expect(await page.evaluate(() => document.activeElement?.tagName)).not.toBe(
+		"BODY",
+	);
+
+	// Keyboard move primary (position 1) DOWN -> swaps back with fallback 1
+	const movePrimaryDown = main.getByRole("button", {
+		name: "Chuyển vị trí 1 xuống",
+	});
+	await movePrimaryDown.focus();
+	await page.keyboard.press("Space");
+	await expect(main.getByLabel("Mô hình chính")).toHaveValue(
+		"codex/gpt-5-codex",
+	);
+	await expect(main.getByLabel("Mô hình dự phòng 1")).toHaveValue(
+		"xkiro/deepseek/deepseek-v4.1-flash",
+	);
+
+	// Keyboard move fallback 2 (position 3) UP -> swaps with fallback 1
+	const moveFallback2Up = main.getByRole("button", {
+		name: "Chuyển vị trí 3 lên",
+	});
+	await moveFallback2Up.focus();
+	await page.keyboard.press("Enter");
+	await expect(main.getByLabel("Mô hình dự phòng 1")).toHaveValue(
+		"codex/gpt-5-mini",
+	);
+	await expect(main.getByLabel("Mô hình dự phòng 2")).toHaveValue(
+		"xkiro/deepseek/deepseek-v4.1-flash",
+	);
+
+	// Keyboard remove fallback 1 (position 2) -> fallback 2 shifts up into fallback 1
+	const removeFallback1 = main.getByRole("button", {
+		name: "Xóa vị trí 2",
+	});
+	await removeFallback1.focus();
+	await page.keyboard.press("Enter");
+	await expect(main.getByLabel("Mô hình dự phòng 1")).toHaveValue(
+		"xkiro/deepseek/deepseek-v4.1-flash",
+	);
+	await expect(main.getByLabel("Mô hình dự phòng 2")).toHaveCount(0);
+	expect(await page.evaluate(() => document.activeElement?.tagName)).not.toBe(
+		"BODY",
+	);
+
+	await main.getByRole("button", { name: "Lưu cấu hình" }).click();
+	expect(savedPayloads.at(-1)).toEqual([
+		"codex/gpt-5-codex",
+		"xkiro/deepseek/deepseek-v4.1-flash",
+	]);
+
+	// Clearing primary clears the entire list to rules only
+	await main.getByLabel("Mô hình chính").selectOption("");
+	await expect(main.getByLabel("Mô hình dự phòng 1")).toHaveCount(0);
+	await expect(
+		main.getByRole("button", { name: "Thêm mô hình dự phòng" }),
+	).toHaveCount(0);
+	await main.getByRole("button", { name: "Lưu cấu hình" }).click();
+	expect(savedPayloads.at(-1)).toEqual([]);
+	await expect(
+		main.locator("strong", { hasText: "Quy tắc dữ liệu ECOM" }),
+	).toBeVisible();
+});
+
+test("AI admin preserves still-valid models on refresh when one model is stale without autosaving", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 320, height: 740 });
+	let available = [
+		"codex/removed-primary",
+		"xkiro/still-valid-1",
+		"codex/still-valid-2",
+		"xkiro/extra",
+	];
+	let selected = [
+		"codex/removed-primary",
+		"xkiro/still-valid-1",
+		"codex/still-valid-2",
+	];
+	let saveCount = 0;
+
+	await page.route("**/api/admin/ai", async (route) => {
+		const r = route.request();
+		if (r.method() === "GET") {
+			return route.fulfill({
+				status: 200,
+				json: {
+					available,
+					selected,
+					accounts: [
+						{ provider: "codex", models: ["still-valid-2"] },
+						{ provider: "xkiro", models: ["still-valid-1", "extra"] },
+					],
+				},
+			});
+		}
+		const input = r.postDataJSON() as { action: string; models?: string[] };
+		if (input.action === "save" && Array.isArray(input.models)) {
+			saveCount += 1;
+			selected = input.models;
+			return route.fulfill({ json: { ok: true } });
+		}
+		return route.fulfill({ status: 400, json: { ok: false } });
+	});
+
+	const base = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000";
+	await page.goto(`${base}/admin/ai`);
+	const main = page.getByRole("main");
+
+	await expect(main.getByRole("alert")).toHaveCount(0);
+	await expect(main.getByLabel("Mô hình chính")).toHaveValue(
+		"codex/removed-primary",
+	);
+
+	// Gateway drops the primary model; refresh via Kiểm tra kết nối
+	available = ["xkiro/still-valid-1", "codex/still-valid-2", "xkiro/extra"];
+	await main.getByRole("button", { name: "Kiểm tra kết nối" }).click();
+
+	// Must flag missing model, preserve remaining valid models in order, and NOT autosave
+	expect(saveCount).toBe(0);
+	const alert = main.getByRole("alert");
+	await expect(alert).toBeVisible();
+	await expect(alert).toContainText("codex/removed-primary");
+	await expect(main.getByLabel("Mô hình chính")).toHaveValue(
+		"xkiro/still-valid-1",
+	);
+	await expect(main.getByLabel("Mô hình dự phòng 1")).toHaveValue(
+		"codex/still-valid-2",
+	);
+	await expect(main.getByLabel("Mô hình dự phòng 2")).toHaveCount(0);
+
+	// Server still has stale saved order until explicit Save
+	await expect(main.locator("strong")).toHaveText(
+		"codex/removed-primary → xkiro/still-valid-1 → codex/still-valid-2",
+	);
+	expect(
+		await page.evaluate(
+			() => document.documentElement.scrollWidth - innerWidth,
+		),
+	).toBeLessThanOrEqual(0);
+
+	// Explicit save persists the preserved valid chain and clears the alert
+	await main.getByRole("button", { name: "Lưu cấu hình" }).click();
+	expect(saveCount).toBe(1);
+	expect(selected).toEqual(["xkiro/still-valid-1", "codex/still-valid-2"]);
+	await expect(main.getByRole("alert")).toHaveCount(0);
+	await expect(main.locator("strong")).toHaveText(
+		"xkiro/still-valid-1 → codex/still-valid-2",
 	);
 });

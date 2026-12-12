@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { CodexOAuthPanel, safeCodexAuthUrl } from "./CodexOAuthPanel";
+import { hydrateRoutingDraft, ModelRoutingEditor } from "./ModelRoutingEditor";
 
 const names = { codex: "OpenAI (Codex)", xkiro: "xKiro" };
 type Provider = keyof typeof names;
@@ -43,8 +44,7 @@ export function AdminAi() {
 	const [busy, setBusy] = useState(true);
 	const [message, setMessage] = useState("");
 	const [provider, setProvider] = useState<Provider>("codex");
-	const [primary, setPrimary] = useState("");
-	const [fallback, setFallback] = useState("");
+	const [draftModels, setDraftModels] = useState<string[]>([]);
 	const [confirm, setConfirm] = useState<Provider | null>(null);
 	const [codexAuthUrl, setCodexAuthUrl] = useState<string | null>(null);
 
@@ -53,10 +53,7 @@ export function AdminAi() {
 		if (!response.ok) throw response.status;
 		const data: Settings = await response.json();
 		setSettings(data);
-		const [first, second] = data.selected;
-		const validPrimary = data.available.includes(first);
-		setPrimary(validPrimary ? first : "");
-		setFallback(validPrimary && data.available.includes(second) ? second : "");
+		setDraftModels(hydrateRoutingDraft(data.selected, data.available));
 		if (data.accounts.some((a) => a.provider === "codex")) {
 			setCodexAuthUrl(null);
 		}
@@ -65,6 +62,7 @@ export function AdminAi() {
 	const handleAuthError = useCallback((code: unknown) => {
 		if (code === 401 || code === 403) {
 			setSettings(null);
+			setDraftModels([]);
 			setCodexAuthUrl(null);
 		}
 	}, []);
@@ -85,8 +83,7 @@ export function AdminAi() {
 					if (!response.ok) throw response.status;
 					if (logout) {
 						setSettings(null);
-						setPrimary("");
-						setFallback("");
+						setDraftModels([]);
 						setCodexAuthUrl(null);
 						setMessage("Đã đăng xuất.");
 						return;
@@ -209,65 +206,19 @@ export function AdminAi() {
 						</button>
 					</div>
 					<h2>Trợ lý thị trường</h2>
-					<p style={{ overflowWrap: "anywhere" }}>
-						Đang dùng:{" "}
-						<strong>
-							{settings.selected.join(" → ") || "Quy tắc dữ liệu ECOM"}
-						</strong>
-						. Chỉ áp dụng cho các lượt trò chuyện được phép dùng AI.
-					</p>
-					{settings.selected.some((m) => !settings.available.includes(m)) && (
-						<p role="alert">Có mô hình không còn trên gateway. Hãy chọn lại.</p>
-					)}
-					<form
-						className="form-stack"
-						onSubmit={(e) => {
-							e.preventDefault();
+					<ModelRoutingEditor
+						available={settings.available}
+						saved={settings.selected}
+						draft={draftModels}
+						busy={busy}
+						onChange={setDraftModels}
+						onSave={(models) =>
 							void run(
-								{ action: "save", models: [primary, fallback].filter(Boolean) },
+								{ action: "save", models },
 								"Đã lưu. Cấu hình áp dụng từ câu hỏi tiếp theo.",
-							);
-						}}
-					>
-						<label className="form-field">
-							Mô hình chính
-							<select
-								className="control-select"
-								value={primary}
-								onChange={(e) => {
-									setPrimary(e.target.value);
-									setFallback("");
-								}}
-							>
-								<option value="">Chỉ dùng quy tắc dữ liệu ECOM</option>
-								{settings.available.map((m) => (
-									<option key={m}>{m}</option>
-								))}
-							</select>
-						</label>
-						{primary && (
-							<label className="form-field">
-								Mô hình dự phòng
-								<select
-									className="control-select"
-									value={fallback}
-									onChange={(e) => setFallback(e.target.value)}
-								>
-									<option value="">Không dùng mô hình dự phòng</option>
-									{settings.available
-										.filter((m) => m !== primary)
-										.map((m) => (
-											<option key={m}>{m}</option>
-										))}
-								</select>
-							</label>
-						)}
-						<div className="action-row">
-							<button className="btn btn-primary" type="submit" disabled={busy}>
-								Lưu cấu hình
-							</button>
-						</div>
-					</form>
+							)
+						}
+					/>
 					<h2>Tài khoản CLIProxyAPI</h2>
 					<p>
 						OpenAI (Codex) liên kết qua OAuth; xKiro dùng khóa API được cấp cho
