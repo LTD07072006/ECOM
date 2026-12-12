@@ -998,12 +998,16 @@ export const ko: Partial<Record<MessageKey, string>> = {
 	"decision.loadShortlist": "저장된 후보 목록에서 로드({count})",
 	"decision.sensitivityTitle": "가중치 민감도",
 	"decision.sensitivityExploratory": "게시된 자료에 기반한 탐색적 비교입니다.",
-	"decision.sensitivityUnavailable": "두 개 이상 성의 점수를 비교할 수 있어야 민감도를 계산합니다.",
-	"decision.sensitivityMethod": "5포인트 간격으로 {count}개 시나리오를 계산합니다. 나머지 가중치는 현재 비율을 유지합니다.",
-	"decision.sensitivityReversal": "{criterion}이 {weight}에 도달하면 {from}에서 {to}로 바뀝니다.",
+	"decision.sensitivityUnavailable":
+		"두 개 이상 성의 점수를 비교할 수 있어야 민감도를 계산합니다.",
+	"decision.sensitivityMethod":
+		"5포인트 간격으로 {count}개 시나리오를 계산합니다. 나머지 가중치는 현재 비율을 유지합니다.",
+	"decision.sensitivityReversal":
+		"{criterion}이 {weight}에 도달하면 {from}에서 {to}로 바뀝니다.",
 	"decision.sensitivityScenarios": "모든 가중치 시나리오 보기",
 	"decision.sensitivityWinner": "1위 성",
-	"decision.evidenceReadUnavailable": "고객 니즈 근거를 일시적으로 사용할 수 없습니다.",
+	"decision.evidenceReadUnavailable":
+		"고객 니즈 근거를 일시적으로 사용할 수 없습니다.",
 	"retail.whatIfTwoProvinceNote":
 		"단 두 개의 지역에 대한 최소-최대 점수는 이진 100 대 0 분할을 강제합니다. 가중 종합 점수를 위해 세 번째 지역을 추가합니다. 원시 비율은 아래와 같습니다.",
 	"retail.whatIfRatioCol": "비례몫",

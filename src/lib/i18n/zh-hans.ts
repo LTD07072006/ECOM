@@ -934,9 +934,12 @@ export const zhHans: Partial<Record<MessageKey, string>> = {
 	"decision.loadShortlist": "从已保存候选清单加载（{count}）",
 	"decision.sensitivityTitle": "权重敏感度",
 	"decision.sensitivityExploratory": "基于已发布背景的探索性比较。",
-	"decision.sensitivityUnavailable": "至少有两个省的分数可比较时才能计算敏感度。",
-	"decision.sensitivityMethod": "以 5 个百分点为步长的 {count} 个情景。其余权重保持当前比例。",
-	"decision.sensitivityReversal": "当 {criterion} 达到 {weight} 时，由 {from} 变为 {to}。",
+	"decision.sensitivityUnavailable":
+		"至少有两个省的分数可比较时才能计算敏感度。",
+	"decision.sensitivityMethod":
+		"以 5 个百分点为步长的 {count} 个情景。其余权重保持当前比例。",
+	"decision.sensitivityReversal":
+		"当 {criterion} 达到 {weight} 时，由 {from} 变为 {to}。",
 	"decision.sensitivityScenarios": "查看所有权重情景",
 	"decision.sensitivityWinner": "排名第一的省",
 	"decision.evidenceReadUnavailable": "客户需求证据暂时不可用。",

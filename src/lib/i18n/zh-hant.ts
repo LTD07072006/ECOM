@@ -19,8 +19,7 @@ export const zhHant: Partial<Record<MessageKey, string>> = {
 	"site.prepare": "以此估算填寫諮詢",
 	"site.attach": "將已備妥的參考情境附加到此諮詢",
 	"site.print": "列印管理摘要 / PDF",
-	"site.referenceOnly":
-		"到所列參考設施的直線距離；涵蓋範圍並不完整。",
+	"site.referenceOnly": "到所列參考設施的直線距離；涵蓋範圍並不完整。",
 	"screen.title": "尋找候選場址",
 	"screen.electronics": "電子業",
 	"screen.run": "篩選場址",
@@ -41,10 +40,8 @@ export const zhHant: Partial<Record<MessageKey, string>> = {
 	"district.tab": "區與次區域",
 	"district.current": "現行鄉級單位",
 	"district.advisory": "參考區域 · 非現行行政單位",
-	"district.noMembership":
-		"尚未為此參考區域確立現行坊與社的歸屬。",
-	"district.explainer":
-		"瀏覽已發布的坊與社。參考區域並非行政界線。",
+	"district.noMembership": "尚未為此參考區域確立現行坊與社的歸屬。",
+	"district.explainer": "瀏覽已發布的坊與社。參考區域並非行政界線。",
 	"district.missing": "無可用資料",
 	"district.error": "無法載入次區域。",
 	"district.retry": "再試一次",
@@ -72,8 +69,7 @@ export const zhHant: Partial<Record<MessageKey, string>> = {
 	"district.gateway": "物流門戶",
 	"district.ward_cluster": "現行坊與社",
 	"district.compare": "比較",
-	"district.compareHint":
-		"選取兩到三個區域比較。計數只涵蓋已連結的場址。",
+	"district.compareHint": "選取兩到三個區域比較。計數只涵蓋已連結的場址。",
 	"district.empty": "沒有相符的次區域。請試著調整篩選條件。",
 	"retail.evidenceContext":
 		"全國住戶調查提供支出背景。市場進入評分使用另行查核的省級客戶需求證據。",
@@ -86,8 +82,7 @@ export const zhHant: Partial<Record<MessageKey, string>> = {
 	"region.restore": "開啟",
 	"region.deleteSaved": "刪除",
 	"region.storageFailed": "無法存取此裝置上已儲存的比較。",
-	"region.saveSuccess":
-		"比較已儲存於此裝置。再次開啟時將重新載入資料。",
+	"region.saveSuccess": "比較已儲存於此裝置。再次開啟時將重新載入資料。",
 	"region.print": "列印比較 / 儲存 PDF",
 	"region.reportDate": "報告產生時間",
 	"region.reportWarning":
@@ -106,8 +101,7 @@ export const zhHant: Partial<Record<MessageKey, string>> = {
 	"region.loadError": "無法載入所有已選取的省。請重新選取。",
 	"region.summary": "區域合計",
 	"region.missing": "無法使用：至少有一個省缺少數值或無數值。",
-	"region.incompatible":
-		"無法使用：資料來源、版本、期間、單位或定義不一致。",
+	"region.incompatible": "無法使用：資料來源、版本、期間、單位或定義不一致。",
 	"region.difference": "差異 B − A",
 	"region.noCompare": "無法比較：請選取兩個資料相容的區域。",
 	"region.method":
@@ -134,12 +128,9 @@ export const zhHant: Partial<Record<MessageKey, string>> = {
 		"用這些步驟準備向相關機關與顧問提出的問題。實際要求取決於投資人、業務活動與地點。",
 	"guide.step1": "界定業務活動、客戶與投資模式。",
 	"guide.step2": "探索並比較地點、基礎設施與可取得的市場資料。",
-	"guide.step3":
-		"向主管機關確認投資、企業登記與該產業的特定要求。",
-	"guide.step4":
-		"檢視專案的場所、土地、施工、環境與僱用要求。",
-	"guide.step5":
-		"聯絡相關地方機關，或以您選取的地點送出諮詢。",
+	"guide.step3": "向主管機關確認投資、企業登記與該產業的特定要求。",
+	"guide.step4": "檢視專案的場所、土地、施工、環境與僱用要求。",
+	"guide.step5": "聯絡相關地方機關，或以您選取的地點送出諮詢。",
 	"guide.sources": "延伸閱讀",
 	"guide.sourceCaution":
 		"外部指引可能過時。行動前請確認其發布日期、現行規定與負責機關。",
@@ -147,8 +138,7 @@ export const zhHant: Partial<Record<MessageKey, string>> = {
 	"guide.company": "Invest Vietnam：設立外商投資企業",
 	"guide.land": "Invest Vietnam：投資專案用地",
 	"guide.explore": "在地圖上探索地點",
-	"guide.date":
-		"外部連結於 2026 年 11 月 22 日核對；來源頁面可能更早發布。",
+	"guide.date": "外部連結於 2026 年 11 月 22 日核對；來源頁面可能更早發布。",
 	"common.language": "語言",
 	"common.languageVi": "Tiếng Việt",
 	"common.languageEn": "English",
@@ -173,8 +163,7 @@ export const zhHant: Partial<Record<MessageKey, string>> = {
 	"meta.releaseTitle": "發布作業",
 	"meta.adminInquiriesTitle": "投資人諮詢",
 	"home.title": "越南市場情報",
-	"home.lede":
-		"從地圖開始，探索越南各地經核實的背景、地點與投資訊號。",
+	"home.lede": "從地圖開始，探索越南各地經核實的背景、地點與投資訊號。",
 	"home.decisionLink": "探索零售情境",
 	"home.catalogEffective": "行政目錄生效日 {date}",
 	"home.trustNote": "每個數字都附來源、期間與限制。",
@@ -247,8 +236,7 @@ export const zhHant: Partial<Record<MessageKey, string>> = {
 	"search.unavailable": "搜尋暫時無法使用。",
 	"search.loadingProfile": "正在載入概況…",
 	"search.profileLoaded": "已載入 {name} 的概況。",
-	"search.profileUnavailable":
-		"概況暫時無法使用。請重新選取。",
+	"search.profileUnavailable": "概況暫時無法使用。請重新選取。",
 	"search.resultMeta": "{level} · {parent}",
 	"level.country": "國家",
 	"level.province": "省",
@@ -259,8 +247,7 @@ export const zhHant: Partial<Record<MessageKey, string>> = {
 	"level.township": "鎮",
 	"level.specialZone": "特別區",
 	"level.communeOrWard": "社 / 坊",
-	"profile.contextOnly":
-		"僅供背景參考。這些數字不代表需求、報酬或資格。",
+	"profile.contextOnly": "僅供背景參考。這些數字不代表需求、報酬或資格。",
 	"profile.requestSupport": "申請投資支援",
 	"profile.noObservations": "此地點尚無已發布的背景觀測值。",
 	"profile.sourceLimitations": "來源與限制",
@@ -296,16 +283,14 @@ export const zhHant: Partial<Record<MessageKey, string>> = {
 	"shortlist.removedPlace": "無法使用（已儲存地點）",
 	"shortlist.removeAria": "移除 {name}",
 	"shortlist.unavailableAria": "移除無法使用的地點",
-	"shortlist.someMissing":
-		"部分已儲存地點已不在公開目錄中。",
+	"shortlist.someMissing": "部分已儲存地點已不在公開目錄中。",
 	"shortlist.loadFailed": "無法載入已儲存的地點。",
 	"shortlist.exportUnavailable": "匯出功能無法使用。",
 	"shortlist.requestSupport": "為這些地點申請支援",
 	"shortlist.storageError": "瀏覽器儲存空間無法使用。",
 	"comparison.aria": "地點比較",
 	"comparison.title": "比較背景",
-	"comparison.note":
-		"僅供背景參考。數值依發布原樣顯示；不計算排名或建議。",
+	"comparison.note": "僅供背景參考。數值依發布原樣顯示；不計算排名或建議。",
 	"comparison.loading": "正在載入比較…",
 	"comparison.unavailable": "比較功能無法使用。",
 	"comparison.indicator": "指標",
@@ -323,8 +308,7 @@ export const zhHant: Partial<Record<MessageKey, string>> = {
 		"部分指標的資料集快照、期間、範圍、單位或定義不同，或缺少資料。詳情請見各列。",
 	"inquiry.requiredNote": "必填欄位標示 *。",
 	"inquiry.places": "感興趣的地點",
-	"inquiry.selfReported":
-		"國家與產業由您自行填寫，本表單不會核實。",
+	"inquiry.selfReported": "國家與產業由您自行填寫，本表單不會核實。",
 	"inquiry.email": "電子郵件",
 	"inquiry.message": "訊息",
 	"inquiry.name": "姓名",
@@ -343,14 +327,12 @@ export const zhHant: Partial<Record<MessageKey, string>> = {
 	"inquiry.reference": "參考代碼: {code}",
 	"inquiry.keepCode": "後續查詢時請保留此代碼。",
 	"inquiry.errorDefault": "無法送出您的請求。",
-	"inquiry.errorNetwork":
-		"請求未能送出。請檢查網路連線後再試。",
+	"inquiry.errorNetwork": "請求未能送出。請檢查網路連線後再試。",
 	"privacy.title": "諮詢隱私權通知",
 	"privacy.version": "通知版本 {version}",
 	"privacy.controllerBefore": "{controller} 負責諮詢資料。聯絡",
 	"privacy.controllerAfter": ".",
-	"privacy.noContact":
-		"此環境尚未公布隱私權聯絡資訊。",
+	"privacy.noContact": "此環境尚未公布隱私權聯絡資訊。",
 	"privacy.purposeTitle": "目的與同意",
 	"privacy.purposeBody":
 		"我們會用您的電子郵件、訊息、所選地點與您提供的選填資料來審核請求並回覆您。若啟用電子郵件通知，確認郵件會經由營運者所揭露的郵件服務供應商寄出。勾選同意並送出表單，即表示您同意此用途。表單會記錄通知版本與送出時間。",
@@ -456,8 +438,7 @@ export const zhHant: Partial<Record<MessageKey, string>> = {
 	"admin.statusBreakdown":
 		"新：{new} · 已聯絡：{contacted} · 合格：{qualified} · 已關閉：{closed}",
 	"admin.rates": "聯絡率：{contacted} · 合格率：{qualified}",
-	"admin.averageHours":
-		"平均時數至聯絡：{hours} · 至合格：{qualifiedHours}",
+	"admin.averageHours": "平均時數至聯絡：{hours} · 至合格：{qualifiedHours}",
 	"admin.weeklyTrend": "每週趨勢",
 	"admin.byGeography": "依地理區域",
 	"admin.byCountry": "正規化國家",
@@ -496,8 +477,7 @@ export const zhHant: Partial<Record<MessageKey, string>> = {
 	"admin.notice.loaded": "諮詢已載入。",
 	"admin.notice.none": "找不到諮詢。",
 	"admin.notice.csvPreparing": "正在準備 CSV…",
-	"admin.notice.csvExported":
-		"CSV 已匯出，不含電子郵件、訊息或內部備註。",
+	"admin.notice.csvExported": "CSV 已匯出，不含電子郵件、訊息或內部備註。",
 	"admin.notice.loadingDetail": "正在載入諮詢…",
 	"admin.notice.saving": "正在儲存諮詢…",
 	"admin.notice.saved": "諮詢已更新。",
@@ -566,8 +546,7 @@ export const zhHant: Partial<Record<MessageKey, string>> = {
 	"reports.notice.saved": "報告已儲存。",
 	"reports.notice.savedChanged":
 		"報告已儲存，含 {count} 筆諮詢。數字自預覽後已有變動。",
-	"reports.notice.savedReload":
-		"報告已儲存。請重新載入歷史以查看新報告。",
+	"reports.notice.savedReload": "報告已儲存。請重新載入歷史以查看新報告。",
 	"reports.notice.loadingHistory": "正在載入報告歷史…",
 	"reports.notice.snapshotLoading": "正在載入報告快照…",
 	"reports.notice.snapshotLoaded": "已載入歷史快照。",
@@ -576,8 +555,7 @@ export const zhHant: Partial<Record<MessageKey, string>> = {
 	"reports.notice.comparing": "正在比較報告快照…",
 	"reports.notice.compared": "快照比較完成。總數變化：{delta}。",
 	"reports.notice.different": "這些報告使用不同條件。",
-	"reports.notice.correctionReady":
-		"檢視期間與篩選條件，然後預覽更正。",
+	"reports.notice.correctionReady": "檢視期間與篩選條件，然後預覽更正。",
 	"reports.error.prepare": "無法準備報告。",
 	"reports.error.history": "無法載入報告快照。",
 	"reports.error.snapshot": "無法載入報告快照。",
@@ -632,8 +610,7 @@ export const zhHant: Partial<Record<MessageKey, string>> = {
 	"release.methodLimitations": "方法與限制",
 	"release.validation":
 		"{geometry} 筆無效地理紀錄 · {observations} 筆無效觀測值",
-	"release.evidenceBoundaries":
-		"省界顯示採用 WGS 84。幾何已簡化，且未涵蓋社。",
+	"release.evidenceBoundaries": "省界顯示採用 WGS 84。幾何已簡化，且未涵蓋社。",
 	"release.evidencePoints":
 		"機場參考點以空間包含關係歸屬到省。涵蓋範圍僅限已核實紀錄。",
 	"release.evidenceUnits":
@@ -691,8 +668,7 @@ export const zhHant: Partial<Record<MessageKey, string>> = {
 	"trend.periods": "{count} 期間 ({start}-{end})",
 	"trend.cagr": "{start} → {end} · CAGR {rate}%/年",
 	"cost.title": "五年資本支出與營運支出模擬器",
-	"cost.warning":
-		"僅供初步規劃。這不是租金報價，也不構成具約束力的優惠認定。",
+	"cost.warning": "僅供初步規劃。這不是租金報價，也不構成具約束力的優惠認定。",
 	"cost.assumptions": "投資人假設",
 	"cost.area": "承租面積",
 	"cost.areaUnit": "面積單位",
@@ -728,8 +704,7 @@ export const zhHant: Partial<Record<MessageKey, string>> = {
 	"cost.export": "下載假設與結果（JSON）",
 	"retail.logistics": "物流 & 倉儲",
 	"retail.evidenceSourceUrl": "來源 URL (HTTPS, 選填)",
-	"retail.evidenceUrlInvalid":
-		"來源網址必須使用 HTTPS，且不得內嵌憑證。",
+	"retail.evidenceUrlInvalid": "來源網址必須使用 HTTPS，且不得內嵌憑證。",
 	"retail.evidenceChecklist": "來源可追溯性",
 	"retail.checkReady": "就緒",
 	"retail.checkMissing": "缺少",
@@ -775,25 +750,20 @@ export const zhHant: Partial<Record<MessageKey, string>> = {
 	"admin.sessionRoleMismatch":
 		"此工作階段的角色為 {role}。請登出，並以資料管理員權杖登入以管理諮詢。",
 	"admin.slaOverdue": "SLA 逾期（>48 小時）",
-	"admin.slaBanner":
-		"{count} 筆新諮詢已等待超過 48 小時仍未聯絡。",
+	"admin.slaBanner": "{count} 筆新諮詢已等待超過 48 小時仍未聯絡。",
 	"admin.slaDetailWarning":
 		"此諮詢停留在「新」狀態已 {hours} 小時（超過 48 小時 SLA）。",
 	"reports.funnelChartAria": "諮詢轉換漏斗圖",
 	"reports.weeklyChartAria": "每週諮詢趨勢圖",
-	"reports.chartNoData":
-		"載入諮詢或開啟已儲存的報告，即可檢視漏斗與每週趨勢。",
+	"reports.chartNoData": "載入諮詢或開啟已儲存的報告，即可檢視漏斗與每週趨勢。",
 	"legal.advisoryBadge": "僅供參考的檢查清單",
 	"legal.advisoryDisclaimer":
 		"此產業檢查清單僅供準備之用。除非有合格顧問與越南主管機關的書面核實，完成項目不代表投資資格或法律核准。",
-	"legal.progress":
-		"準備進度：已勾選 {completed} / {total} 項（{percent}%）",
+	"legal.progress": "準備進度：已勾選 {completed} / {total} 項（{percent}%）",
 	"legal.outcomeNotStarted": "未開始 · 待核實",
 	"legal.outcomeInProgress": "進行中 · 待核實",
-	"legal.outcomePreparedVerify":
-		"已備妥 · 需專業法律核實",
-	"legal.outcomeCounselRecorded":
-		"已記錄顧問意見 · 僅供參考（非主管機關核准）",
+	"legal.outcomePreparedVerify": "已備妥 · 需專業法律核實",
+	"legal.outcomeCounselRecorded": "已記錄顧問意見 · 僅供參考（非主管機關核准）",
 	"legal.reviewToVerify": "待驗證",
 	"legal.reviewSpecialist": "需要專業審核",
 	"legal.reviewVerified": "已由法律顧問驗證",
@@ -815,8 +785,7 @@ export const zhHant: Partial<Record<MessageKey, string>> = {
 		"{matched} 個符合 · {missing} 個排除（沒有資料，一律不視為 0）· {outOfRange} 個超出範圍",
 	"shortlist.openDecision": "在情境中評估",
 	"decision.targetSegment": "目標客群（投資者假設）",
-	"decision.targetSegmentPlaceholder":
-		"例如：都市中收入家庭、一級工業承租戶",
+	"decision.targetSegmentPlaceholder": "例如：都市中收入家庭、一級工業承租戶",
 	"decision.hypotheses": "研究假說與假設",
 	"decision.hypothesesPlaceholder":
 		"將假設與已發布統計分開記錄（例如預期通路組合、物流半徑）。",
@@ -831,8 +800,7 @@ export const zhHant: Partial<Record<MessageKey, string>> = {
 	"decision.questionId": "問題 ID (選填)",
 	"decision.evidenceMetaSummary":
 		"區隔: {segment} · n={sample} · 方法: {method} · 期間: {period} · 來源: {source}",
-	"layers.qualityVerifiedNote":
-		"已驗證：直接取自官方統計發布版本。",
+	"layers.qualityVerifiedNote": "已驗證：直接取自官方統計發布版本。",
 	"layers.qualitySupportedNote":
 		"有依據：由官方發布資料推導或調和而成（地圖填色較淡）。",
 	"layers.qualityUnavailableNote": "無法使用：該省沒有已發布數值（與零不同）。",
@@ -863,8 +831,7 @@ export const zhHant: Partial<Record<MessageKey, string>> = {
 	"opportunities.title": "精選工業區與投資機會",
 	"opportunities.note":
 		"已核實的園區概況，含可用土地面積、使用率、公用設施容量與目標資本區間。",
-	"opportunities.empty":
-		"沒有精選園區或專案紀錄符合所選的省／產業篩選。",
+	"opportunities.empty": "沒有精選園區或專案紀錄符合所選的省／產業篩選。",
 	"opportunities.readyAvailable": "有可用土地",
 	"opportunities.readyEarly": "初期／規劃中",
 	"opportunities.areaMeta":
@@ -872,8 +839,7 @@ export const zhHant: Partial<Record<MessageKey, string>> = {
 	"opportunities.capitalMeta": "目標資本：USD {min}M – {max}M",
 	"opportunities.utilitiesMeta": "電力：{power} MW · 污水：{water} m³/日",
 	"ipa.title": "建議的省級投資促進機關與單一窗口",
-	"ipa.note":
-		"您的諮詢會自動轉送至所選省的投資促進主管機關。",
+	"ipa.note": "您的諮詢會自動轉送至所選省的投資促進主管機關。",
 	"brief.exportMarkdown": "匯出管理摘要（.md）",
 	"brief.printA4": "列印／儲存管理摘要（A4 PDF）",
 	"brief.exported": "已匯出 2 頁式管理地點摘要（.md）。",
@@ -957,8 +923,7 @@ export const zhHant: Partial<Record<MessageKey, string>> = {
 	"search.noneHint": "試試省名，例如 Hanoi、Ho Chi Minh City 或 Da Nang。",
 	"profile.defaultQualityNote":
 		"除另有註明外，以下數字均出自官方來源並已發布。",
-	"layers.boundariesLegendSummary":
-		"{count} 個省 · 僅顯示輪廓，未依指標著色",
+	"layers.boundariesLegendSummary": "{count} 個省 · 僅顯示輪廓，未依指標著色",
 	"layers.sourceDetails": "來源詳情",
 	"comparison.capacity": "{count} / {max} 已比較",
 	"region.clearedNotice": "區域已清除。",
@@ -967,9 +932,12 @@ export const zhHant: Partial<Record<MessageKey, string>> = {
 	"decision.loadShortlist": "從已儲存的候選清單載入（{count}）",
 	"decision.sensitivityTitle": "權重敏感度",
 	"decision.sensitivityExploratory": "依已發布背景進行的探索性比較。",
-	"decision.sensitivityUnavailable": "需有至少兩個省的分數可比較，才能計算敏感度。",
-	"decision.sensitivityMethod": "以 5 個百分點為級距的 {count} 個情境。其餘權重維持目前比例。",
-	"decision.sensitivityReversal": "當 {criterion} 達到 {weight} 時，由 {from} 變為 {to}。",
+	"decision.sensitivityUnavailable":
+		"需有至少兩個省的分數可比較，才能計算敏感度。",
+	"decision.sensitivityMethod":
+		"以 5 個百分點為級距的 {count} 個情境。其餘權重維持目前比例。",
+	"decision.sensitivityReversal":
+		"當 {criterion} 達到 {weight} 時，由 {from} 變為 {to}。",
 	"decision.sensitivityScenarios": "檢視所有權重情境",
 	"decision.sensitivityWinner": "排名第一的省",
 	"decision.evidenceReadUnavailable": "客戶需求證據暫時無法使用。",
@@ -978,8 +946,7 @@ export const zhHant: Partial<Record<MessageKey, string>> = {
 	"retail.whatIfRatioCol": "比例份額",
 	"retail.lowerIsBetter": "越低越好",
 	"guide.glossaryTitle": "關鍵術語與方法",
-	"guide.termVerifiedBody":
-		"出自權威來源，中繼資料完整，且已核對。",
+	"guide.termVerifiedBody": "出自權威來源，中繼資料完整，且已核對。",
 	"guide.termSupportedBody":
 		"有來源或方法，但存在限制；可能是推估結果，或尚未完整核對。",
 	"guide.termUnavailableBody":
@@ -989,8 +956,7 @@ export const zhHant: Partial<Record<MessageKey, string>> = {
 		"地區生產總值（GRDP）：省級經濟產出。每個已發布數字都會標明單位，以及係按現行價格或可比價格計算。",
 	"guide.termIrcErcTitle": "IRC / ERC",
 	"guide.termIrcPrefix": "投資登記證書（IRC）：依",
-	"guide.termIrcMid":
-		"核發給須辦理投資登記的專案。企業登記證書（ERC）：依",
+	"guide.termIrcMid": "核發給須辦理投資登記的專案。企業登記證書（ERC）：依",
 	"guide.termIrcSuffix":
 		"於企業設立時核發。專案是否需要其中任一文件，取決於投資人與架構；請向主管機關確認。",
 	"guide.termCatalogTitle": "行政目錄",

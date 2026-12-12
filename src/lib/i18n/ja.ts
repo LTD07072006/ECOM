@@ -38,7 +38,8 @@ export const ja: Partial<Record<MessageKey, string>> = {
 	"screen.caveat":
 		"セクター フィットは推奨事項です。証拠が欠けていると一致しません。",
 	"screen.verificationContact": "工業団地の管理機関に問い合わせる",
-	"screen.verificationDraft": "確認チェックリストを開いて問い合わせの下書きを作る",
+	"screen.verificationDraft":
+		"確認チェックリストを開いて問い合わせの下書きを作る",
 	"screen.verificationIntro": "次の項目の確認にご協力ください：",
 	"district.tab": "地区とサブエリア",
 	"district.current": "現在のコミューンレベル単位",
@@ -185,8 +186,7 @@ export const ja: Partial<Record<MessageKey, string>> = {
 		"地図から始めて、ベトナム全土の検証済みのコンテキスト、場所、投資シグナルを探索します。",
 	"home.decisionLink": "小売シナリオを検討する",
 	"home.catalogEffective": "行政カタログの有効日 {date}",
-	"home.trustNote":
-		"すべての数値には出典・期間・制約が表示されます。",
+	"home.trustNote": "すべての数値には出典・期間・制約が表示されます。",
 	"map.workspace": "ベトナム地図ワークスペース",
 	"map.coverage": "{total} 省のうち {ready} 省の境界を公開済み。",
 	"map.coverageNone": "省境はまだ公開されていません。",
@@ -1024,12 +1024,16 @@ export const ja: Partial<Record<MessageKey, string>> = {
 	"decision.loadShortlist": "保存された候補リストからロード ({count})",
 	"decision.sensitivityTitle": "重みの感度",
 	"decision.sensitivityExploratory": "公開データに基づく探索的な比較です。",
-	"decision.sensitivityUnavailable": "2 つ以上の省のスコアが比較可能になると感度を算出できます。",
-	"decision.sensitivityMethod": "5 ポイント刻みで {count} 通りのシナリオを試算します。残りの重みは現在の比率を保ちます。",
-	"decision.sensitivityReversal": "{criterion} が {weight} に達すると {from} から {to} に変わります。",
+	"decision.sensitivityUnavailable":
+		"2 つ以上の省のスコアが比較可能になると感度を算出できます。",
+	"decision.sensitivityMethod":
+		"5 ポイント刻みで {count} 通りのシナリオを試算します。残りの重みは現在の比率を保ちます。",
+	"decision.sensitivityReversal":
+		"{criterion} が {weight} に達すると {from} から {to} に変わります。",
 	"decision.sensitivityScenarios": "すべての重みシナリオを見る",
 	"decision.sensitivityWinner": "1 位の省",
-	"decision.evidenceReadUnavailable": "顧客ニーズの根拠は一時的に利用できません。",
+	"decision.evidenceReadUnavailable":
+		"顧客ニーズの根拠は一時的に利用できません。",
 	"retail.whatIfTwoProvinceNote":
 		"2 つの省のみの最小-最大スコアにより、バイナリ 100 対 0 分割が強制されます。加重複合スコアを得るために 3 番目の省を追加します。生の比率を以下に示します。",
 	"retail.whatIfRatioCol": "比例シェア",

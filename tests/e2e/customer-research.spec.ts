@@ -108,7 +108,7 @@ test("renders research data server-side without a post-hydration surveys fetch",
 	);
 	await expect(respondents).not.toHaveText("0");
 	await expect(page.getByTestId("research-source-line")).toContainText(
-		"PostGIS publication could not be verified",
+		"Publication could not be verified",
 	);
 });
 
@@ -149,9 +149,7 @@ test("refreshes a restored research snapshot after a successful sync", async ({
 	await page.goto(`${baseUrl}/customer-research`);
 	const status = page.getByTestId("research-status");
 	await expect(status).toContainText(snapshot(data.records.length));
-	await page
-		.getByRole("button", { name: "Sync to PostGIS & /decision" })
-		.click();
+	await page.getByRole("button", { name: "Sync to PostGIS" }).click();
 	await expect(status).toContainText(snapshot(data.records.length + 1));
 	await page
 		.getByRole("link", { name: "Inspect evidence on /decision →" })
