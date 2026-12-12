@@ -9,6 +9,7 @@ import {
 } from "./admin-settings";
 import { DEFAULT_XKIRO_BASE_URL, resolveClipProxyBaseUrl } from "./client";
 
+const oauthProvider = z.string().regex(/^codex(?:-[a-z][a-z0-9-]{0,23})?$/);
 const apiProvider = z.string().regex(/^(?:xkiro|custom-[a-z][a-z0-9-]{0,23})$/);
 const apiKey = z
 	.string()
@@ -43,9 +44,12 @@ export const command = z.discriminatedUnion("action", [
 	}),
 	z.strictObject({
 		action: z.literal("disconnect"),
-		provider: z.union([z.literal("codex"), apiProvider]),
+		provider: z.union([oauthProvider, apiProvider]),
 	}),
-	z.strictObject({ action: z.literal("codex-start") }),
+	z.strictObject({
+		action: z.literal("codex-start"),
+		provider: oauthProvider.default("codex"),
+	}),
 	z.strictObject({ action: z.literal("codex-cancel") }),
 	z.strictObject({
 		action: z.literal("codex-finish"),
@@ -189,7 +193,7 @@ async function updateApiGroup(
 }
 
 // Never mix OAuth with legacy API-key routing, or guess which file to remove.
-async function codexAccount() {
+async function codexFiles() {
 	const [legacy, result] = await Promise.all([
 		gateway("/config/api-keys/codex"),
 		gateway("/credentials"),
@@ -202,27 +206,41 @@ async function codexAccount() {
 					provider: z.string(),
 					source: z.string().optional(),
 					name: z.string().optional(),
+					note: z.string().optional(),
 					disabled: z.boolean().optional(),
 				}),
 			),
 		})
 		.parse(result);
-	const codex = files.filter((f) => f.provider === "codex");
-	if (!codex.length) return null;
-	const [file] = codex;
-	if (
-		codex.length !== 1 ||
-		file.source !== "file" ||
-		!file.name ||
-		!/^codex-[^/\\\p{Cc}]+\.json$/u.test(file.name)
-	)
-		throw new Error("Unexpected Codex credential");
-	return { name: file.name, disabled: file.disabled };
+	return files
+		.filter((f) => f.provider === "codex")
+		.map((file) => {
+			if (
+				file.source !== "file" ||
+				!file.name ||
+				!/^codex-[^/\\\p{Cc}]+\.json$/u.test(file.name)
+			)
+				throw new Error("Unexpected Codex credential");
+			// v8 /credentials omits prefix. Keep the same non-secret alias in its note.
+			const provider = file.note
+				? oauthProvider.parse(
+						file.note.startsWith("ecom:") ? file.note.slice(5) : "",
+					)
+				: "codex";
+			return { name: file.name, provider, disabled: file.disabled };
+		});
+}
+
+async function codexAccounts() {
+	const files = await codexFiles();
+	if (new Set(files.map((f) => f.provider)).size !== files.length)
+		throw new Error("Ambiguous Codex aliases");
+	return files;
 }
 
 export async function readAdmin() {
 	const [codex, groups, selected] = await Promise.all([
-		codexAccount(),
+		codexAccounts(),
 		apiGroups(),
 		chatSettings(true),
 	]);
@@ -240,23 +258,27 @@ export async function readAdmin() {
 		const ids = new Set(
 			data.map((x) => x.id).filter((x) => alias.safeParse(x).success),
 		);
-		codexModels =
-			codex && !codex.disabled
-				? [...ids].filter((x) => x.startsWith("codex/"))
-				: [];
+		const active = codex.filter((f) => !f.disabled);
+		codexModels = [...ids].filter((id) =>
+			active.some((f) => id.startsWith(`${f.provider}/`)),
+		);
 		const ready = expected.filter((x) => ids.has(x));
 		available = [...codexModels, ...ready];
 		if (
 			ready.length === expected.length &&
-			(!codex || codex.disabled || codexModels.length)
+			active.every((f) =>
+				codexModels.some((m) => m.startsWith(`${f.provider}/`)),
+			)
 		)
 			break;
 	}
 	const accounts = [];
-	if (codex)
+	for (const { provider } of codex)
 		accounts.push({
-			provider: "codex",
-			models: codexModels.map((m) => m.slice(6)),
+			provider,
+			models: codexModels
+				.filter((m) => m.startsWith(`${provider}/`))
+				.map((m) => m.slice(provider.length + 1)),
 		});
 	for (const g of groups)
 		accounts.push({
@@ -282,13 +304,15 @@ const login = z.object({
 	url: z.string().url(),
 });
 // The dedicated gateway owns PKCE. Keep only one five-minute, session-bound attempt.
-let pending: { jti: string; state: string; expires: number } | undefined;
-async function startCodex(jti: string) {
+let pending:
+	| { jti: string; state: string; expires: number; provider: string }
+	| undefined;
+async function startCodex(jti: string, provider: string) {
 	if (pending) {
 		if (pending.expires > Date.now() && pending.jti !== jti) return 409;
 		await cancelCodex(pending.jti);
 	}
-	if (await codexAccount()) return 409;
+	if ((await codexAccounts()).some((f) => f.provider === provider)) return 409;
 	const result = login.parse(await gateway("/oauth/auth-url?provider=codex"));
 	const url = new URL(result.url);
 	const q = url.searchParams;
@@ -306,7 +330,12 @@ async function startCodex(jti: string) {
 		!q.get("code_challenge")
 	)
 		throw new Error("Invalid Codex authorization URL");
-	pending = { jti, state: result.state, expires: Date.now() + 300000 };
+	pending = {
+		jti,
+		provider,
+		state: result.state,
+		expires: Date.now() + 300000,
+	};
 	return { url: url.href };
 }
 export async function cancelCodex(jti: string) {
@@ -319,7 +348,7 @@ async function finishCodex(jti: string, redirectUrl: string) {
 	if (!pending || pending.expires <= Date.now()) return 410;
 	if (pending.jti !== jti || !redirectUrl.startsWith(`${callback}?`))
 		return 400;
-	const { state } = pending;
+	const { state, provider } = pending;
 	const url = new URL(redirectUrl);
 	const q = url.searchParams;
 	const code = q.get("code");
@@ -333,7 +362,8 @@ async function finishCodex(jti: string, redirectUrl: string) {
 		!/^[\x21-\x7e]+$/.test(code)
 	)
 		return 400;
-	if (await codexAccount()) return 409;
+	const before = await codexAccounts();
+	if (before.some((f) => f.provider === provider)) return 409;
 	pending = undefined;
 	// Never fetch the submitted URL. Send only the verified fields to the gateway.
 	await gateway("/oauth/callback", "POST", { provider: "codex", state, code });
@@ -345,11 +375,22 @@ async function finishCodex(jti: string, redirectUrl: string) {
 			.parse(await gateway(`/oauth/status?state=${state}`));
 		if (status === "error") return 410;
 		if (status === "wait") continue;
-		const file = await codexAccount();
-		if (!file || file.disabled) return 503;
+		const files = await codexFiles();
+		const added = files.filter(
+			(f) => !before.some((old) => old.name === f.name),
+		);
+		if (!added.length) return 409;
+		if (
+			added.length !== 1 ||
+			files.length !== before.length + 1 ||
+			added[0].disabled
+		)
+			return 503;
+		const [file] = added;
 		await gateway("/credentials/fields", "PATCH", {
 			name: file.name,
-			prefix: "codex",
+			prefix: provider,
+			note: `ecom:${provider}`,
 		});
 		return 200;
 	} while (Date.now() < deadline);
@@ -386,15 +427,15 @@ export async function updateAdmin(input: z.infer<typeof command>, jti: string) {
 		if (input.action === "codex-finish")
 			return await finishCodex(jti, input.redirectUrl);
 		const selected = await chatSettings(true);
-		const provider = input.action === "codex-start" ? "codex" : input.provider;
+		const { provider } = input;
 		if (
 			input.action !== "add-key" &&
 			selected?.some((x) => x.startsWith(`${provider}/`))
 		)
 			return 409;
-		if (input.action === "codex-start") return await startCodex(jti);
-		if (input.provider === "codex") {
-			const file = await codexAccount();
+		if (input.action === "codex-start") return await startCodex(jti, provider);
+		if (oauthProvider.safeParse(provider).success) {
+			const file = (await codexAccounts()).find((f) => f.provider === provider);
 			if (!file) return 400;
 			await gateway(
 				`/credentials?name=${encodeURIComponent(file.name)}`,

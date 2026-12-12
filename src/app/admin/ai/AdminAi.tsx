@@ -1,12 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { type Account, ApiProviderPanel } from "./ApiProviderPanel";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+	type Account,
+	ApiProviderPanel,
+	ProviderSlug,
+} from "./ApiProviderPanel";
 import { CodexOAuthPanel, safeCodexAuthUrl } from "./CodexOAuthPanel";
 import { ModelRoutingEditor } from "./ModelRoutingEditor";
 
 const names = { codex: "OpenAI (Codex)", xkiro: "xKiro" };
-type Provider = string;
 type Settings = {
 	available: string[];
 	selected: string[];
@@ -45,10 +48,11 @@ export function AdminAi() {
 	const [settings, setSettings] = useState<Settings | null>(null);
 	const [busy, setBusy] = useState(true);
 	const [message, setMessage] = useState("");
-	const [provider, setProvider] = useState<Provider>("codex");
+	const [provider, setProvider] = useState("codex");
 	const [draftModels, setDraftModels] = useState<string[]>([]);
-	const [confirm, setConfirm] = useState<Provider | null>(null);
+	const [confirm, setConfirm] = useState<string | null>(null);
 	const [codexAuthUrl, setCodexAuthUrl] = useState<string | null>(null);
+	const oauthTarget = useRef("codex");
 
 	const refreshSettings = useCallback(async () => {
 		const response = await fetch(endpoint, { cache: "no-store" });
@@ -102,6 +106,7 @@ export function AdminAi() {
 					if (body.action === "codex-start") {
 						const url = safeCodexAuthUrl((await response.json())?.url);
 						setCodexAuthUrl(url);
+						oauthTarget.current = String(body.provider ?? "codex");
 						setMessage(
 							url
 								? "Hoàn tất đăng nhập trong 5 phút."
@@ -116,6 +121,7 @@ export function AdminAi() {
 					}
 					if (body.action === "codex-finish") {
 						if ((await response.json())?.ok !== true) throw 400;
+						setProvider(oauthTarget.current);
 						setCodexAuthUrl(null);
 					}
 				}
@@ -125,7 +131,10 @@ export function AdminAi() {
 				handleAuthError(code);
 				if (
 					body?.action === "codex-finish" &&
-					(code === 410 || code === 503 || typeof code !== "number")
+					(code === 409 ||
+						code === 410 ||
+						code === 503 ||
+						typeof code !== "number")
 				)
 					setCodexAuthUrl(null);
 				setMessage(
@@ -232,9 +241,9 @@ export function AdminAi() {
 					/>
 					<h2>Tài khoản CLIProxyAPI</h2>
 					<p>
-						OpenAI (Codex) liên kết qua OAuth; xKiro dùng khóa API được cấp cho
-						ECOM. Không dán mật khẩu, cookie hay liên kết xác thực vào khung trò
-						chuyện.
+						Liên kết từng tài khoản ChatGPT qua OAuth cho Codex. Với xKiro và
+						các nhà cung cấp tương thích OpenAI, dùng khóa API. Chỉ thêm tài
+						khoản được phép dùng cho ECOM.
 					</p>
 					<label className="form-field">
 						Nhà cung cấp
@@ -243,7 +252,7 @@ export function AdminAi() {
 							value={provider}
 							disabled={busy || Boolean(codexAuthUrl)}
 							onChange={(e) => {
-								setProvider(e.target.value as Provider);
+								setProvider(e.target.value);
 								setConfirm(null);
 							}}
 						>
@@ -272,19 +281,43 @@ export function AdminAi() {
 										{a.provider}
 									</option>
 								))}
+							<option value="new-codex">Thêm tài khoản ChatGPT (Codex)</option>
 							<option value="new-custom">
 								Thêm nhà cung cấp OpenAI-compatible
 							</option>
 						</select>
 					</label>
-					{provider === "codex" ? (
+					{provider === "new-codex" && !codexAuthUrl ? (
+						<form
+							className="form-stack"
+							onSubmit={(e) => {
+								e.preventDefault();
+								const slug = new FormData(e.currentTarget).get("slug");
+								void run({ action: "codex-start", provider: `codex-${slug}` });
+							}}
+						>
+							<ProviderSlug prefix="codex" />
+							<p>
+								Đăng nhập bằng tài khoản khác với những tài khoản đã liên kết.
+							</p>
+							<div className="action-row">
+								<button
+									className="btn btn-primary"
+									type="submit"
+									disabled={busy}
+								>
+									Liên kết OpenAI (Codex)
+								</button>
+							</div>
+						</form>
+					) : provider.startsWith("codex") || provider === "new-codex" ? (
 						<CodexOAuthPanel
 							linked={Boolean(current)}
 							models={current?.models ?? []}
 							active={active}
 							busy={busy}
 							authUrl={codexAuthUrl}
-							confirmDisconnect={confirm === "codex"}
+							confirmDisconnect={confirm === provider}
 							onStart={() => void run({ action: "codex-start" })}
 							onFinish={(redirectUrl) =>
 								void run(
@@ -293,10 +326,10 @@ export function AdminAi() {
 								)
 							}
 							onCancel={() => void run({ action: "codex-cancel" })}
-							onRequestDisconnect={() => setConfirm("codex")}
+							onRequestDisconnect={() => setConfirm(provider)}
 							onConfirmDisconnect={() =>
 								void run(
-									{ action: "disconnect", provider: "codex" },
+									{ action: "disconnect", provider },
 									"Đã gỡ tài khoản khỏi gateway.",
 								)
 							}

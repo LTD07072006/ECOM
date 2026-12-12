@@ -297,6 +297,61 @@ test("AI admin rejects unsafe Codex OAuth authorize URLs", async ({ page }) => {
 	);
 });
 
+test("a second Codex login can be linked and removed without disturbing the active account", async ({
+	page,
+}) => {
+	const accounts = [{ provider: "codex", models: ["same"] }];
+	const actions: string[] = [];
+	await page.route("**/api/admin/ai", async (route) => {
+		const request = route.request();
+		if (request.method() === "GET")
+			return route.fulfill({
+				json: {
+					accounts,
+					selected: ["codex/same"],
+					available: accounts.map((a) => `${a.provider}/same`),
+				},
+			});
+		const { action, provider } = request.postDataJSON();
+		actions.push(`${action}:${provider ?? ""}`);
+		if (action === "codex-start")
+			return route.fulfill({
+				json: { url: "https://auth.openai.com/oauth/authorize?state=mock" },
+			});
+		if (action === "codex-finish")
+			accounts.push({ provider: "codex-team", models: ["same"] });
+		if (action === "disconnect" && provider === "codex-team") accounts.pop();
+		return route.fulfill({ json: { ok: true } });
+	});
+	await page.goto(
+		`${process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000"}/admin/ai`,
+	);
+	const main = page.getByRole("main");
+	const selector = main.getByRole("combobox", { name: "Nhà cung cấp" });
+	await selector.selectOption("new-codex");
+	await main.getByLabel("Tên định danh").fill("team");
+	await main.getByRole("button", { name: "Liên kết OpenAI (Codex)" }).click();
+	await main
+		.getByLabel("Liên kết chuyển hướng")
+		.fill("http://localhost:1455/auth/callback?code=fixture");
+	await main.getByRole("button", { name: "Hoàn tất liên kết" }).click();
+	await expect(selector).toHaveValue("codex-team");
+	await expect(
+		main
+			.getByLabel("Mô hình chính")
+			.getByRole("option", { name: "codex-team/same" }),
+	).toHaveCount(1);
+	await main.getByRole("button", { name: "Gỡ tài khoản" }).click();
+	await main.getByRole("button", { name: "Xác nhận gỡ" }).click();
+	await expect(selector).toHaveValue("codex");
+	await expect(main.getByLabel("Mô hình chính")).toHaveValue("codex/same");
+	expect(actions).toEqual([
+		"codex-start:codex-team",
+		"codex-finish:",
+		"disconnect:codex-team",
+	]);
+});
+
 test("steward adds an approved provider, appends a key and chooses the custom model", async ({
 	page,
 }) => {
