@@ -141,9 +141,7 @@ test("a successful empty read is not reported as a failed read", async ({
 
 		const [failedDossierDownload] = await Promise.all([
 			page.waitForEvent("download"),
-			page
-				.getByRole("button", { name: "Export Market Entry Dossier (.json)" })
-				.click(),
+			page.getByRole("button", { name: "Export dossier (.json)" }).click(),
 		]);
 		const failedDossier = JSON.parse(await readDownload(failedDossierDownload));
 		expect(

@@ -255,7 +255,7 @@ test.describe("market assistant modal", () => {
 		await expect(dialog).toBeVisible();
 		await expect(dialog).toHaveJSProperty("tagName", "DIALOG");
 		await expect(
-			page.getByRole("dialog", { name: "ECOM Market Entry Copilot" }),
+			page.getByRole("dialog", { name: "Market Entry Assistant" }),
 		).toBeVisible();
 		await page.waitForTimeout(350);
 
@@ -288,7 +288,7 @@ test.describe("market assistant modal", () => {
 			await page.goto(`${baseUrl}/investor-guide`);
 			await page.locator(".chat-launcher").click();
 			const dialog = page.getByRole("dialog", {
-				name: "ECOM Market Entry Copilot",
+				name: "Market Entry Assistant",
 			});
 			const subtitle = dialog.locator(".chat-drawer-subtitle");
 			await expect(subtitle).toBeVisible();

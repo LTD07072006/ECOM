@@ -376,8 +376,8 @@ export function RetailScenario({
 		setDemoGuideOpen(true);
 		setScenarioExportStatus(
 			locale === "vi"
-				? `Đã nạp kịch bản Demo BTL (${btlPreset.selectedProvinceNames.join(" · ")}) — sẵn sàng trình diễn T01 → T06.`
-				: `Loaded BTL Demo Scenario (${btlPreset.selectedProvinceNames.join(" · ")}) — ready for T01 → T06 walkthrough.`,
+				? `Đã nạp kịch bản mẫu (${btlPreset.selectedProvinceNames.join(" · ")}).`
+				: `Loaded the demo scenario (${btlPreset.selectedProvinceNames.join(" · ")}).`,
 		);
 	}
 
@@ -652,8 +652,8 @@ export function RetailScenario({
 			);
 			setScenarioExportStatus(
 				locale === "vi"
-					? "Đã xuất Hồ sơ Market Entry hợp nhất (.json)."
-					: "Exported Unified Market Entry Dossier (.json).",
+					? "Đã xuất hồ sơ thâm nhập (.json)."
+					: "Exported the market entry dossier (.json).",
 			);
 			return;
 		}
@@ -664,8 +664,8 @@ export function RetailScenario({
 		);
 		setScenarioExportStatus(
 			locale === "vi"
-				? "Đã xuất Hồ sơ Market Entry hợp nhất (.md)."
-				: "Exported Unified Market Entry Dossier (.md).",
+				? "Đã xuất hồ sơ thâm nhập (.md)."
+				: "Exported the market entry dossier (.md).",
 		);
 	}
 
@@ -1590,8 +1590,10 @@ export function RetailScenario({
 									{readStatus === "unavailable" && (
 										<li>{t("decision.evidenceReadUnavailable")}</li>
 									)}
-									{result.reasons.map((reason, index) => (
-										<li key={`${reason.code}-${index}`}>
+									{result.reasons.map((reason) => (
+										<li
+											key={`${reason.code}-${"criterion" in reason ? reason.criterion : "code"}`}
+										>
 											{t(
 												reason.code,
 												"criterion" in reason
@@ -1678,8 +1680,8 @@ export function RetailScenario({
 										onClick={() => exportUnifiedDossier("md")}
 									>
 										{locale === "vi"
-											? "Xuất Hồ sơ Market Entry (.md)"
-											: "Export Market Entry Dossier (.md)"}
+											? "Xuất hồ sơ (.md)"
+											: "Export dossier (.md)"}
 									</button>
 									<button
 										type="button"
@@ -1687,17 +1689,15 @@ export function RetailScenario({
 										onClick={() => exportUnifiedDossier("json")}
 									>
 										{locale === "vi"
-											? "Xuất Hồ sơ Market Entry (.json)"
-											: "Export Market Entry Dossier (.json)"}
+											? "Xuất hồ sơ (.json)"
+											: "Export dossier (.json)"}
 									</button>
 									<button
 										type="button"
 										className="btn btn-primary btn-sm"
 										onClick={openPdfReport}
 									>
-										{locale === "vi"
-											? "Xuất báo cáo PDF hoàn chỉnh (1-Click)"
-											: "Export Complete PDF Report (1-Click)"}
+										{locale === "vi" ? "Xuất báo cáo PDF" : "Export PDF report"}
 									</button>
 								</>
 							)}
@@ -1753,8 +1753,10 @@ export function RetailScenario({
 								<p className="whatif-warning">{t("retail.whatIfDisclaimer")}</p>
 								{!whatIfResult.ok ? (
 									<ul>
-										{whatIfResult.reasons.map((reason, index) => (
-											<li key={`${reason.code}-${index}`}>
+										{whatIfResult.reasons.map((reason) => (
+											<li
+												key={`${reason.code}-${"criterion" in reason ? reason.criterion : "code"}`}
+											>
 												{t(
 													reason.code,
 													"criterion" in reason

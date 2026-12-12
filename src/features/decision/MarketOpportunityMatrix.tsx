@@ -196,7 +196,7 @@ export function MarketOpportunityMatrix({
 				<div
 					className="opportunity-matrix-toggle"
 					role="group"
-					aria-label="X-axis metric"
+					aria-label={isVi ? "Chỉ số trục hoành" : "X-axis metric"}
 				>
 					<button
 						type="button"

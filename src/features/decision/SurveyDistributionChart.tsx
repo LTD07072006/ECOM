@@ -40,8 +40,8 @@ export function SurveyDistributionChart({
 						</h3>
 						<p className="muted">
 							{isVi
-								? "Phân bố nhu cầu khách hàng đã được xác minh và lựa chọn kênh mua sắm sẽ tự động xuất hiện tại đây sau khi các nghiên cứu thực địa được công bố cho những tỉnh đã chọn."
-								: "Verified customer demand and channel preference distributions will appear here automatically once field studies are published for the selected provinces."}
+								? "Chưa có nghiên cứu thực địa nào được công bố cho các tỉnh đã chọn."
+								: "No field studies are published for the selected provinces yet."}
 						</p>
 					</div>
 				</div>
@@ -72,13 +72,13 @@ export function SurveyDistributionChart({
 				<div>
 					<h3>
 						{isVi
-							? "Biểu đồ phân bố kết quả khảo sát khách hàng (§2.5)"
-							: "Customer Survey Distribution Charts (§2.5)"}
+							? "Phân bố kết quả khảo sát khách hàng"
+							: "Customer survey results"}
 					</h3>
 					<p className="muted">
 						{isVi
-							? "Trực quan hóa các câu hỏi nhu cầu, kênh mua sắm và mức sẵn sàng chi trả theo từng tỉnh."
-							: "Visual breakdown of channel preference, willingness-to-pay bands, and unmet needs by province."}
+							? "Kênh mua sắm, mức sẵn sàng chi trả và nhu cầu chưa đáp ứng theo từng tỉnh."
+							: "Channel preference, willingness to pay and unmet needs by province."}
 					</p>
 				</div>
 			</div>

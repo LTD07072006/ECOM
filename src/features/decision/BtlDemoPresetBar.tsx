@@ -47,14 +47,12 @@ export function BtlDemoPresetBar({
 			<div className="legal-readiness-header">
 				<div>
 					<h2 id="btl-demo-title">
-						{isVi
-							? "Kịch bản trình diễn BTL nhanh (Luồng T01 → T06)"
-							: "1-Click Demo Walkthrough (Flow T01 → T06)"}
+						{isVi ? "Kịch bản trình diễn nhanh" : "Quick demo scenario"}
 					</h2>
 					<p className="muted">
 						{isVi
-							? "Nạp sẵn ngành Bán lẻ, 3 tỉnh/thành (Hà Nội · TP.HCM · Đà Nẵng) và giả thuyết mẫu — không tạo dữ liệu khảo sát giả để giữ nguyên kiểm soát M03."
-							: "Prefills Retail sector, Ha Noi · HCMC · Da Nang, and sample assumptions — keeps verified survey evidence empty to preserve M03 governance."}
+							? "Nạp sẵn ngành Bán lẻ, Hà Nội · TP.HCM · Đà Nẵng và giả thuyết mẫu; dữ liệu khảo sát đã xác minh vẫn để trống."
+							: "Prefills the Retail sector, Ha Noi · HCMC · Da Nang and sample assumptions; verified survey evidence stays empty."}
 					</p>
 				</div>
 				<div className="action-row">
@@ -63,9 +61,7 @@ export function BtlDemoPresetBar({
 						className="btn btn-primary btn-sm"
 						onClick={onLoadPreset}
 					>
-						{isVi
-							? "Tải kịch bản Demo BTL 1-click"
-							: "Load 1-Click BTL Demo Scenario"}
+						{isVi ? "Nạp kịch bản mẫu" : "Load demo scenario"}
 					</button>
 					{onOpenPdfReport && (
 						<button
@@ -73,9 +69,7 @@ export function BtlDemoPresetBar({
 							className="btn btn-secondary btn-sm"
 							onClick={onOpenPdfReport}
 						>
-							{isVi
-								? "Xuất báo cáo PDF hoàn chỉnh (1-Click)"
-								: "Export Complete PDF Report (1-Click)"}
+							{isVi ? "Xuất báo cáo PDF" : "Export PDF report"}
 						</button>
 					)}
 					{loaded && (
@@ -87,11 +81,11 @@ export function BtlDemoPresetBar({
 						>
 							{guideOpen
 								? isVi
-									? "Thu gọn lộ trình T01→T06"
-									: "Hide T01→T06 guide"
+									? "Ẩn hướng dẫn"
+									: "Hide demo guide"
 								: isVi
-									? "Mở lộ trình T01→T06"
-									: "Show T01→T06 guide"}
+									? "Mở hướng dẫn"
+									: "Show demo guide"}
 						</button>
 					)}
 				</div>
@@ -136,9 +130,7 @@ export function BtlDemoPresetBar({
 											className="btn btn-quiet btn-sm"
 											onClick={onTriggerOfficialScore}
 										>
-											{isVi
-												? "Thử Chấm điểm T04/T05"
-												: "Test Official Score (T04/T05)"}
+											{isVi ? "Chấm điểm chính thức" : "Official scoring"}
 										</button>
 									)}
 									{step.action === "what_if" && (
@@ -156,7 +148,7 @@ export function BtlDemoPresetBar({
 											className="btn btn-quiet btn-sm"
 											onClick={onOpenAiChat}
 										>
-											{isVi ? "Mở Trợ lý AI Copilot" : "Open AI Copilot"}
+											{isVi ? "Mở Trợ lý AI" : "Open AI assistant"}
 										</button>
 									)}
 									{step.action === "export_dossier" && (

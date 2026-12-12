@@ -46,13 +46,13 @@ export function ProvinceComparisonCharts({
 				<div>
 					<h3>
 						{isVi
-							? `Biểu đồ so sánh trực quan — ${sectorLabel}`
-							: `Visual Comparison Charts — ${sectorLabel}`}
+							? `Biểu đồ so sánh — ${sectorLabel}`
+							: `Comparison charts — ${sectorLabel}`}
 					</h3>
 					<p className="muted">
 						{isVi
-							? "Chuẩn hóa theo giá trị lớn nhất của từng chỉ tiêu giữa các tỉnh đang chọn (chỉ phản ánh dữ liệu đã công bố; ô thiếu giữ nguyên N/A)."
-							: "Normalized to the maximum observed value per indicator across selected provinces (published data only; missing values remain N/A)."}
+							? "Chuẩn hóa theo giá trị lớn nhất của từng chỉ tiêu trong các tỉnh đang chọn; ô thiếu giữ nguyên N/A."
+							: "Normalized to the maximum value per indicator across the selected provinces; missing values stay N/A."}
 					</p>
 				</div>
 				<div
@@ -282,8 +282,8 @@ export function ProvinceComparisonCharts({
 					{radarData.polygons.some((p) => p.hasMissingValues) && (
 						<p className="muted">
 							{isVi
-								? "Lưu ý M03: Tỉnh thiếu chỉ tiêu sẽ không vẽ đa giác khép kín để tránh gán giá trị 0 giả."
-								: "M03 note: Provinces missing one or more criteria omit closed polygons rather than imputing zero."}
+								? "Tỉnh thiếu chỉ tiêu sẽ không vẽ đa giác khép kín để tránh gán giá trị 0 giả."
+								: "Provinces missing a criterion are left unclosed rather than imputed as zero."}
 						</p>
 					)}
 				</div>

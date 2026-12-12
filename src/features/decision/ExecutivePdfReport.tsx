@@ -82,7 +82,7 @@ export function buildStpStrategyFallback(
 			actionChecklist: [
 				`Thiết lập điểm trung chuyển / kho vệ tinh phục vụ cụm ${lead.name} (mật độ fulfillment hiện ${lead.fulfillmentDensity} điểm/100k dân).`,
 				`Ưu tiên kênh phân phối phù hợp tỷ lệ TMĐT ~${avgOnline}% kết hợp điểm chạm bán lẻ địa phương.`,
-				"Đối chiếu lại WTP và rào cản mua hàng sau 30 ngày pilot thông qua /customer-research & Trợ lý AI xKiro.",
+				"Đối chiếu lại WTP và rào cản mua hàng sau 30 ngày pilot qua /customer-research và Trợ lý AI.",
 			],
 		};
 	}
@@ -254,7 +254,7 @@ export function ExecutivePdfReport({
 				setAiError(
 					payload?.error ??
 						(isVi
-							? "Trợ lý AI xKiro đang bận — đã dùng khuyến nghị STP chuẩn từ số liệu."
+							? "Trợ lý AI đang bận — đã dùng khuyến nghị STP chuẩn từ số liệu."
 							: "AI assistant unavailable — showing grounded STP summary."),
 				);
 				return;
@@ -317,13 +317,13 @@ export function ExecutivePdfReport({
 					<div>
 						<strong id="pdf-report-heading">
 							{isVi
-								? "Xem trước Báo cáo Market Entry & TMĐT (PDF A4)"
-								: "Executive Market Entry & E-commerce Report Preview (PDF A4)"}
+								? "Xem trước báo cáo thâm nhập thị trường (PDF A4)"
+								: "Market entry report preview (PDF A4)"}
 						</strong>
 						<p className="muted">
 							{isVi
-								? "Bố cục in A4 gồm Bản đồ, Ma trận Cơ hội, White-space & SLA, Khảo sát MIS và STP."
-								: "Print-ready A4 dossier combining Locator Map, Opportunity Matrix, White-space/SLA, MIS Surveys & STP."}
+								? "Bố cục in A4: bản đồ, ma trận cơ hội, white-space & SLA, khảo sát MIS và STP."
+								: "A4 print layout: locator map, opportunity matrix, white-space & SLA, MIS surveys and STP."}
 						</p>
 					</div>
 					<div className="pdf-report-actions">
@@ -335,11 +335,11 @@ export function ExecutivePdfReport({
 						>
 							{aiBusy
 								? isVi
-									? "Đang gọi AI xKiro…"
-									: "Generating AI STP…"
+									? "Đang tạo khuyến nghị…"
+									: "Generating STP memo…"
 								: isVi
-									? "Tạo khuyến nghị STP bằng AI xKiro"
-									: "Generate AI xKiro STP Memo"}
+									? "Tạo khuyến nghị STP bằng AI"
+									: "Generate AI STP memo"}
 						</button>
 						<button
 							type="button"
@@ -673,8 +673,8 @@ export function ExecutivePdfReport({
 					<section className="pdf-card pdf-stp-card">
 						<h2>
 							{isVi
-								? "5. Khuyến nghị Chiến lược STP & Phân tích Trợ lý AI xKiro"
-								: "5. STP Strategic Recommendations & xKiro AI Analysis"}
+								? "5. Khuyến nghị chiến lược STP"
+								: "5. STP strategic recommendations"}
 						</h2>
 						<div className="pdf-stp-grid">
 							<div>
@@ -693,9 +693,7 @@ export function ExecutivePdfReport({
 						{aiMemo && (
 							<div className="pdf-ai-memo">
 								<strong>
-									{isVi
-										? "Tổng hợp từ Trợ lý AI xKiro:"
-										: "xKiro AI Assistant Synthesis:"}
+									{isVi ? "Tổng hợp từ Trợ lý AI:" : "AI assistant synthesis:"}
 								</strong>
 								<pre className="pdf-ai-pre">{aiMemo}</pre>
 							</div>

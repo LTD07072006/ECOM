@@ -29,7 +29,7 @@ const COPY = {
 	vi: {
 		title: "Nghiên cứu khách hàng & MIS",
 		subtitle:
-			"Nhu cầu–mong muốn của khách hàng theo tỉnh/phường: phân khúc B2C/B2B, kênh ưa thích, dải WTP và tần suất mua.",
+			"Nhu cầu khách hàng theo tỉnh/phường: phân khúc B2C/B2B, kênh ưa thích, mức sẵn sàng chi trả và tần suất mua.",
 		demoNotice: "Dữ liệu mẫu cho trình diễn",
 		tabDashboard: "Tổng quan",
 		tabSurvey: "Nhập khảo sát",
@@ -42,23 +42,23 @@ const COPY = {
 		all: "(Tất cả)",
 		reset: "Đặt lại bộ lọc",
 		kpiRespondents: "Tổng số người trả lời",
-		kpiUnmetAvg: "TB nhu cầu chưa đáp ứng (%)",
+		kpiUnmetAvg: "Mức chưa đáp ứng trung bình (%)",
 		kpiTopChannel: "Kênh dẫn đầu",
 		kpiCoverage: "Tỉnh / Phường phủ sóng",
 		barUnmetTitle: "Nhu cầu chưa đáp ứng theo tỉnh (%)",
-		barChannelTitle: "Ưa thích kênh (TB tỷ lệ mỗi bản ghi)",
+		barChannelTitle: "Ưa thích kênh (% trung bình mỗi bản ghi)",
 		channelNote:
-			"Trung bình tỷ lệ của từng bản ghi; bản ghi không nêu kênh tính 0; mẫu số là số bản ghi sau lọc.",
+			"Trung bình tỷ lệ trong mỗi bản ghi; bản ghi không nêu kênh tính 0; chia cho số bản ghi sau lọc.",
 		barWtpTitle: "Dải sẵn sàng chi trả (số bản ghi)",
 		barFreqTitle: "Tần suất mua (số bản ghi)",
 		sourceLine:
 			"Nguồn trong bộ lọc: {seed} bản ghi mẫu · {local} bản ghi người dùng tạo",
 		publishedSource:
-			"{published} bản ghi đã công bố trên PostGIS (trùng một phần hai nhóm trước)",
+			"{published} bản ghi đã công bố trên PostGIS (có thể trùng với hai nhóm trên)",
 		checkingSource: "Đang kiểm tra dữ liệu công bố trên PostGIS",
 		unavailableSource:
-			"Không thể xác nhận dữ liệu công bố trên PostGIS; vẫn hiển thị dữ liệu đã tải",
-		aiButton: "Phân tích insight bằng Trợ lý AI",
+			"Chưa xác nhận được dữ liệu công bố; đang hiển thị dữ liệu đã tải",
+		aiButton: "Phân tích bằng Trợ lý AI",
 		surveyHeading: "Thêm bản ghi khảo sát mới",
 		sFieldProvince: "Tỉnh / Thành phố *",
 		sFieldWard: "Phường / Xã",
@@ -68,7 +68,7 @@ const COPY = {
 		sFieldDemographics: "Nhân khẩu học / Thông tin tổ chức",
 		sFieldPainPoint: "Điểm đau chính",
 		sFieldUnmet: "Mức nhu cầu chưa đáp ứng (%) *",
-		sFieldChannels: "Ba kênh ưa thích (tổng % phải bằng 100)",
+		sFieldChannels: "Ba kênh ưa thích (tổng 100%)",
 		sFieldChannelName: "Kênh",
 		sFieldChannelShare: "%",
 		sFieldWtp: "Dải sẵn sàng chi trả (WTP)",
@@ -113,20 +113,20 @@ const COPY = {
 		emptyTitle: "Không có bản ghi khớp bộ lọc",
 		emptyBody:
 			"Nới bộ lọc tỉnh, phường, ngành hoặc từ khóa để xem lại số liệu nghiên cứu.",
-		syncBtn: "Đồng bộ lên PostGIS & /decision",
+		syncBtn: "Đồng bộ lên PostGIS",
 		syncRunning: "Đang đồng bộ…",
 		syncDone:
 			"Đã đồng bộ {count} bản ghi lên PostGIS — sẵn sàng trên /decision.",
 		syncFail: "Không thể đồng bộ PostGIS lúc này (dữ liệu vẫn lưu cục bộ).",
 		deleteFail:
 			"Không xóa được bản ghi trên PostGIS. Bản ghi vẫn được giữ lại.",
-		savedPostgis: "Đã lưu & đồng bộ PostGIS — có thể xem ngay trong /decision.",
+		savedPostgis: "Đã lưu và đồng bộ lên PostGIS — xem trong /decision.",
 		viewInDecision: "Xem bằng chứng trong /decision →",
 	},
 	en: {
 		title: "Customer Research & MIS",
 		subtitle:
-			"Customer needs and wants by province/ward: B2C/B2B segments, preferred channels, WTP bands and purchase frequency.",
+			"Customer needs by province/ward: B2C/B2B segments, preferred channels, willingness to pay and purchase frequency.",
 		demoNotice: "Sample demo data",
 		tabDashboard: "Dashboard",
 		tabSurvey: "Survey input",
@@ -151,11 +151,11 @@ const COPY = {
 		sourceLine:
 			"Sources in the filtered set: {seed} demo records · {local} user-created records",
 		publishedSource:
-			"{published} published on PostGIS (partly overlapping the two counts before it)",
+			"{published} published on PostGIS (may overlap the two counts above)",
 		checkingSource: "Checking PostGIS publication",
 		unavailableSource:
-			"PostGIS publication could not be verified; showing previously loaded data",
-		aiButton: "Analyze insights with AI",
+			"Publication could not be verified; showing previously loaded data",
+		aiButton: "Analyze with the AI assistant",
 		surveyHeading: "Add a new survey record",
 		sFieldProvince: "Province / City *",
 		sFieldWard: "Ward / Commune",
@@ -165,7 +165,7 @@ const COPY = {
 		sFieldDemographics: "Demographics / Org info",
 		sFieldPainPoint: "Main pain point",
 		sFieldUnmet: "Unmet-needs rate (%) *",
-		sFieldChannels: "Three preferred channels (shares must sum to 100)",
+		sFieldChannels: "Three preferred channels (100% total)",
 		sFieldChannelName: "Channel",
 		sFieldChannelShare: "%",
 		sFieldWtp: "Willingness-to-pay band",
@@ -209,12 +209,12 @@ const COPY = {
 		emptyTitle: "No records match the filters",
 		emptyBody:
 			"Loosen the province, ward, sector or keyword filter to see research figures again.",
-		syncBtn: "Sync to PostGIS & /decision",
+		syncBtn: "Sync to PostGIS",
 		syncRunning: "Syncing…",
 		syncDone: "Synced {count} records to PostGIS — live on /decision.",
 		syncFail: "PostGIS sync unavailable right now (saved locally).",
 		deleteFail: "Could not retire this record on PostGIS. The record was kept.",
-		savedPostgis: "Saved & synced to PostGIS — live on /decision.",
+		savedPostgis: "Saved and synced to PostGIS — see it in /decision.",
 		viewInDecision: "Inspect evidence on /decision →",
 	},
 };

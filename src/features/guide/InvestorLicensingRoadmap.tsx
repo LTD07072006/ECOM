@@ -21,10 +21,10 @@ type PersistedState = {
 
 const COPY = {
 	vi: {
-		heading: "Lộ trình cấp phép FDI & Danh mục hồ sơ tương tác",
+		heading: "Lộ trình cấp phép FDI và hồ sơ cần chuẩn bị",
 		subtitle:
-			"Chọn mô hình dự án để xem thứ tự thủ tục, cơ quan tiếp nhận và thời gian xử lý luật định theo ngày làm việc.",
-		print: "In checklist",
+			"Chọn loại dự án để xem thứ tự thủ tục, cơ quan tiếp nhận và thời hạn luật định theo ngày làm việc.",
+		print: "In danh mục hồ sơ",
 		reset: "Đặt lại tiến độ",
 		trackSelectorAria: "Chọn loại hình dự án đầu tư",
 		totalSteps: "Số bước áp dụng",
@@ -33,16 +33,16 @@ const COPY = {
 		remainingDays: "Thời gian còn lại dự kiến",
 		workingDaysUnit: "ngày làm việc",
 		authorityLabel: "Cơ quan giải quyết:",
-		docsSummary: "Hồ sơ cốt lõi cần chuẩn bị",
+		docsSummary: "Hồ sơ cần chuẩn bị",
 		legalLabel: "Căn cứ pháp lý:",
 		disclaimer:
-			"Lưu ý: Thời gian nêu trên là thời hạn thẩm định theo luật định kể từ ngày nhận đủ hồ sơ hợp lệ; không bao gồm thời gian hoàn thiện/bổ sung hồ sơ hoặc giải phóng mặt bằng thực tế.",
+			"Lưu ý: thời gian trên là thời hạn thẩm định theo luật, kể từ khi nhận đủ hồ sơ hợp lệ; không gồm thời gian bổ sung hồ sơ hay giải phóng mặt bằng.",
 		stepPrefix: "Bước",
 	},
 	en: {
-		heading: "Interactive FDI Licensing Roadmap & Document Checklist",
+		heading: "FDI Licensing Roadmap and Document Checklist",
 		subtitle:
-			"Select your investment track to review procedural order, competent authorities, and statutory working-day SLAs.",
+			"Select a project type to see the order of procedures, the handling authority and statutory working days.",
 		print: "Print checklist",
 		reset: "Reset progress",
 		trackSelectorAria: "Select investment project track",
@@ -52,10 +52,10 @@ const COPY = {
 		remainingDays: "Remaining estimated SLA",
 		workingDaysUnit: "working days",
 		authorityLabel: "Competent authority:",
-		docsSummary: "Core required documents",
+		docsSummary: "Documents to prepare",
 		legalLabel: "Legal basis:",
 		disclaimer:
-			"Advisory note: Durations reflect statutory review timelines from receipt of a complete dossier and exclude dossier revision or site clearance lead time.",
+			"Durations are statutory review times from receipt of a complete dossier; they exclude dossier revision and site clearance.",
 		stepPrefix: "Step",
 	},
 } as const;
