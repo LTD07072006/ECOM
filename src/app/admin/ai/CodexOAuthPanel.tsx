@@ -57,13 +57,13 @@ export function CodexOAuthPanel({
 		);
 	}
 
-	const safeUrl = safeCodexAuthUrl(authUrl);
-	if (safeUrl) {
+	if (authUrl) {
 		return (
 			<div className="form-stack">
 				<ol style={{ overflowWrap: "anywhere" }}>
 					<li>
-						Mở liên kết đăng nhập OpenAI ở tab mới và xác nhận quyền truy cập.
+						Mở trang đăng nhập OpenAI ở thẻ mới và xác nhận quyền truy cập trong
+						5 phút.
 					</li>
 					<li>
 						Khi trình duyệt chuyển sang{" "}
@@ -81,7 +81,7 @@ export function CodexOAuthPanel({
 				<div className="action-row">
 					<a
 						className="btn btn-secondary"
-						href={safeUrl}
+						href={authUrl}
 						target="_blank"
 						rel="noopener noreferrer"
 						referrerPolicy="no-referrer"
@@ -139,18 +139,20 @@ export function CodexOAuthPanel({
 				{linked
 					? models.length > 0
 						? `Đã liên kết OpenAI (Codex) qua OAuth. Mô hình từ gateway: ${models.join(", ")}.`
-						: "Đã liên kết OpenAI (Codex) qua OAuth. Danh sách mô hình được đọc trực tiếp từ gateway."
+						: "Đã liên kết nhưng chưa có mô hình. Hãy kiểm tra kết nối. Nếu vẫn chưa có, hãy gỡ tài khoản rồi liên kết lại."
 					: "OpenAI (Codex) chỉ liên kết qua OAuth, không dùng khóa API. Danh sách mô hình được đọc từ gateway sau khi liên kết."}
 			</p>
 			<div className="action-row">
-				<button
-					className="btn btn-primary"
-					type="button"
-					disabled={busy}
-					onClick={onStart}
-				>
-					{linked ? "Liên kết lại OpenAI (Codex)" : "Liên kết OpenAI (Codex)"}
-				</button>
+				{!linked && (
+					<button
+						className="btn btn-primary"
+						type="button"
+						disabled={busy}
+						onClick={onStart}
+					>
+						Liên kết OpenAI (Codex)
+					</button>
+				)}
 				{linked && (
 					<button
 						className="btn btn-destructive"

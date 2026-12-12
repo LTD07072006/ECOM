@@ -23,11 +23,11 @@ function statusError(
 		return "Không có quyền quản trị. Kiểm tra mã đăng nhập.";
 	}
 	if (code === 409) {
-		return "Hãy bỏ chọn mô hình của tài khoản này và lưu trước khi thay đổi.";
+		return "Tài khoản đang được sử dụng hoặc có phiên liên kết khác. Hãy kiểm tra cấu hình và thử lại sau.";
 	}
 	if (code === 400) {
 		return context === "codex-finish"
-			? "Liên kết chuyển hướng không hợp lệ hoặc đã hết hạn. Hãy dán toàn bộ địa chỉ từ thanh địa chỉ rồi thử lại."
+			? "Liên kết chuyển hướng không hợp lệ hoặc đã hết hạn. Hãy kiểm tra địa chỉ đã dán. Nếu quá 5 phút, hãy hủy và đăng nhập lại."
 			: "Kiểm tra khóa và tên mô hình rồi thử lại.";
 	}
 	if (code === 429) {
@@ -55,7 +55,7 @@ export function AdminAi() {
 		const validPrimary = data.available.includes(first);
 		setPrimary(validPrimary ? first : "");
 		setFallback(validPrimary && data.available.includes(second) ? second : "");
-		if (data.selected.some((m) => m.startsWith("codex/"))) {
+		if (data.accounts.some((a) => a.provider === "codex")) {
 			setCodexAuthUrl(null);
 		}
 	}, []);
@@ -89,7 +89,23 @@ export function AdminAi() {
 						setMessage("Đã đăng xuất.");
 						return;
 					}
-					if (body.action === "disconnect" && body.provider === "codex") {
+					if (body.action === "codex-start") {
+						const url = safeCodexAuthUrl((await response.json())?.url);
+						setCodexAuthUrl(url);
+						setMessage(
+							url
+								? "Hoàn tất đăng nhập trong 5 phút."
+								: "Không nhận được liên kết đăng nhập OpenAI hợp lệ.",
+						);
+						return;
+					}
+					if (body.action === "codex-cancel") {
+						setCodexAuthUrl(null);
+						setMessage("Đã hủy đăng nhập OpenAI.");
+						return;
+					}
+					if (body.action === "codex-finish") {
+						if ((await response.json())?.ok !== true) throw 400;
 						setCodexAuthUrl(null);
 					}
 				}
@@ -97,103 +113,22 @@ export function AdminAi() {
 				setMessage(success);
 			} catch (code) {
 				handleAuthError(code);
-				setMessage(statusError(code, body ? "default" : "initial"));
-			} finally {
-				setBusy(false);
-			}
-		},
-		[handleAuthError, refreshSettings],
-	);
-
-	const startCodexOAuth = useCallback(async () => {
-		setBusy(true);
-		setMessage("");
-		setConfirm(null);
-		try {
-			const response = await fetch(endpoint, {
-				method: "POST",
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({ action: "codex-start" }),
-			});
-			if (!response.ok) throw response.status;
-			const data: unknown = await response.json();
-			const url =
-				data && typeof data === "object" && "url" in data
-					? safeCodexAuthUrl(data.url)
-					: null;
-			if (!url) {
-				setCodexAuthUrl(null);
-				setMessage("Không nhận được liên kết đăng nhập OpenAI hợp lệ.");
-				return;
-			}
-			setCodexAuthUrl(url);
-			setMessage(
-				"Đã tạo liên kết đăng nhập OpenAI. Hoàn tất xác thực rồi dán địa chỉ chuyển hướng bên dưới.",
-			);
-		} catch (code) {
-			handleAuthError(code);
-			setMessage(statusError(code, "default"));
-		} finally {
-			setBusy(false);
-		}
-	}, [handleAuthError]);
-
-	const finishCodexOAuth = useCallback(
-		async (redirectUrl: string) => {
-			setBusy(true);
-			setMessage("");
-			setConfirm(null);
-			try {
-				const response = await fetch(endpoint, {
-					method: "POST",
-					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify({ action: "codex-finish", redirectUrl }),
-				});
-				if (!response.ok) throw response.status;
-				const data: unknown = await response.json();
-				const verified =
-					data && typeof data === "object" && "ok" in data && data.ok === true;
-				if (!verified) {
-					setMessage(
-						"Liên kết chuyển hướng không hợp lệ hoặc chưa được xác nhận. Hãy thử lại.",
-					);
-					return;
-				}
-				setCodexAuthUrl(null);
-				await refreshSettings();
 				setMessage(
-					"Đã liên kết tài khoản OpenAI (Codex). Chọn mô hình chính ở phía trên để sử dụng.",
+					statusError(
+						code,
+						body?.action === "codex-finish"
+							? "codex-finish"
+							: body
+								? "default"
+								: "initial",
+					),
 				);
-			} catch (code) {
-				handleAuthError(code);
-				setMessage(statusError(code, "codex-finish"));
 			} finally {
 				setBusy(false);
 			}
 		},
 		[handleAuthError, refreshSettings],
 	);
-
-	const cancelCodexOAuth = useCallback(async () => {
-		setBusy(true);
-		setMessage("");
-		setConfirm(null);
-		try {
-			const response = await fetch(endpoint, {
-				method: "POST",
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({ action: "codex-cancel" }),
-			});
-			if (!response.ok) throw response.status;
-			setCodexAuthUrl(null);
-			setMessage("Đã hủy liên kết OpenAI (Codex).");
-		} catch (code) {
-			handleAuthError(code);
-			setMessage(statusError(code, "default"));
-		} finally {
-			setBusy(false);
-		}
-	}, [handleAuthError]);
 
 	useEffect(() => {
 		void run();
@@ -370,9 +305,14 @@ export function AdminAi() {
 							busy={busy}
 							authUrl={codexAuthUrl}
 							confirmDisconnect={confirm === "codex"}
-							onStart={() => void startCodexOAuth()}
-							onFinish={(redirectUrl) => void finishCodexOAuth(redirectUrl)}
-							onCancel={() => void cancelCodexOAuth()}
+							onStart={() => void run({ action: "codex-start" })}
+							onFinish={(redirectUrl) =>
+								void run(
+									{ action: "codex-finish", redirectUrl },
+									"Đã liên kết OpenAI (Codex). Hãy chọn mô hình ở phía trên.",
+								)
+							}
+							onCancel={() => void run({ action: "codex-cancel" })}
 							onRequestDisconnect={() => setConfirm("codex")}
 							onConfirmDisconnect={() =>
 								void run(
