@@ -1,5 +1,6 @@
 "use client";
 
+import { SearchableSelect } from "../../components/SearchableSelect";
 import { indicatorLabel, unitLabel } from "../../lib/i18n/data-labels";
 import { useI18n } from "../../lib/i18n/provider";
 import { readFilterInputs } from "./filters";
@@ -41,30 +42,20 @@ export function ResearchFilters({
 				return (
 					<fieldset className="form-stack research-criterion" key={number}>
 						<legend>{t("mapResearch.criterion", { number })}</legend>
-						<label className="form-field">
-							{t("mapResearch.indicator")}
-							<select
-								className="control-select"
-								value={layer?.id ?? ""}
-								onChange={(event) =>
-									update(index, {
-										layerId: event.target.value,
-										min: "",
-										max: "",
-									})
-								}
-							>
-								<option value="" disabled>
-									{t("mapResearch.chooseIndicator")}
-								</option>
-								{layers.map((item) => (
-									<option key={item.id} value={item.id}>
-										{indicatorLabel(locale, item.indicator, item.label)} ·{" "}
-										{item.period} · {item.dataset.version}
-									</option>
-								))}
-							</select>
-						</label>
+						<SearchableSelect
+							label={t("mapResearch.indicator")}
+							value={layer?.id ?? ""}
+							onChange={(layerId) =>
+								update(index, { layerId, min: "", max: "" })
+							}
+							options={[
+								{ value: "", label: t("mapResearch.chooseIndicator") },
+								...layers.map((item) => ({
+									value: item.id,
+									label: `${indicatorLabel(locale, item.indicator, item.label)} · ${item.period} · ${item.dataset.version}`,
+								})),
+							]}
+						/>
 						{criterion.layerId && !layer && (
 							<p className="field-error">{t("mapResearch.missingLayer")}</p>
 						)}

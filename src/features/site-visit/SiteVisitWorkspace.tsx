@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { SearchableSelect } from "../../components/SearchableSelect";
 import { useI18n } from "../../lib/i18n/provider";
 import { applyOwnedParams } from "../../lib/owned-url-params";
 import { selectLogisticsDestinations } from "../map/logistics-network";
@@ -502,23 +503,19 @@ export function SiteVisitWorkspace({
 						analysis={driveTime}
 					/>
 					<div className="site-visit-field">
-						<label htmlFor="site-visit-destination">
-							{t("siteVisit.destination")}
-						</label>
-						<select
+						<SearchableSelect
 							id="site-visit-destination"
+							label={t("siteVisit.destination")}
 							value={destination}
-							onChange={(event) => {
+							onChange={(next) => {
 								clearRoute();
-								setDestination(event.target.value);
+								setDestination(next);
 							}}
-						>
-							{destinations.map((item) => (
-								<option key={item.code} value={item.code}>
-									{item.name}
-								</option>
-							))}
-						</select>
+							options={destinations.map((item) => ({
+								value: item.code,
+								label: item.name,
+							}))}
+						/>
 					</div>
 					<button
 						type="button"

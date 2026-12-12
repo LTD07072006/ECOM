@@ -771,6 +771,9 @@ export const vi: Record<MessageKey, string> = {
 	"search.applyFilters": "Áp dụng bộ lọc",
 	"search.clearFilters": "Xóa bộ lọc",
 	"search.invalidRange": "Giá trị tối thiểu không được lớn hơn giá trị tối đa.",
+	"select.placeholder": "Nhập để lọc lựa chọn",
+	"select.noMatches": "Không có lựa chọn phù hợp.",
+	"select.clear": "Bỏ lựa chọn",
 
 	"retail.manufacturing": "Sản xuất & công nghiệp",
 	"retail.enterprise": "Doanh nghiệp & dịch vụ",

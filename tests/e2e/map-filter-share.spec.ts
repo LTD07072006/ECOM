@@ -1,4 +1,8 @@
 import { expect, test } from "@playwright/test";
+import {
+	searchableOptions,
+	selectSearchable,
+} from "./searchable-select-helpers";
 
 const baseUrl = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000";
 
@@ -9,15 +13,12 @@ test("filters provinces by a published indicator and restores the shared view", 
 	await context.grantPermissions(["clipboard-read", "clipboard-write"]);
 	await page.goto(baseUrl);
 
-	const layerSelect = page.getByLabel("Colour provinces by");
-	const layerId = await layerSelect.evaluate((select) => {
-		const option = [...(select as HTMLSelectElement).options].find((item) =>
-			item.textContent?.includes("Average population"),
-		);
-		return option?.value ?? "";
-	});
+	const layerId =
+		(await searchableOptions(page, "Colour provinces by")).find((option) =>
+			option.label.includes("Average population"),
+		)?.value ?? "";
 	expect(layerId).not.toBe("");
-	await layerSelect.selectOption(layerId);
+	await selectSearchable(page, "Colour provinces by", { value: layerId });
 
 	const filter = page.getByRole("group", { name: "Filter provinces by value" });
 	await filter.getByLabel("At least").fill("5000000");
@@ -39,7 +40,10 @@ test("filters provinces by a published indicator and restores the shared view", 
 	expect(copied).toContain("min=5000000");
 
 	await page.reload();
-	await expect(page.getByLabel("Colour provinces by")).toHaveValue(layerId);
+	await expect(page.getByLabel("Colour provinces by")).toHaveAttribute(
+		"data-value",
+		layerId,
+	);
 	const restored = page.getByRole("group", {
 		name: "Filter provinces by value",
 	});
@@ -57,14 +61,11 @@ test("rejects inverted bounds without writing them to the URL", async ({
 	page,
 }) => {
 	await page.goto(baseUrl);
-	const layerSelect = page.getByLabel("Colour provinces by");
-	const layerId = await layerSelect.evaluate((select) => {
-		const option = [...(select as HTMLSelectElement).options].find((item) =>
-			item.textContent?.includes("Average population"),
-		);
-		return option?.value ?? "";
-	});
-	await layerSelect.selectOption(layerId);
+	const layerId =
+		(await searchableOptions(page, "Colour provinces by")).find((option) =>
+			option.label.includes("Average population"),
+		)?.value ?? "";
+	await selectSearchable(page, "Colour provinces by", { value: layerId });
 
 	const filter = page.getByRole("group", { name: "Filter provinces by value" });
 	await filter.getByLabel("At least").fill("9000000");

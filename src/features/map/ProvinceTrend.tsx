@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { SearchableSelect } from "../../components/SearchableSelect";
 import {
 	indicatorLabel,
 	qualityLabel,
@@ -34,22 +35,18 @@ export function ProvinceTrend({
 			<summary>{t("mapResearch.trend")}</summary>
 			{trend && (
 				<div className="form-stack">
-					<label className="form-field">
-						{t("mapResearch.trendSeries")}
-						<select
-							className="control-select"
-							value={layerId}
-							onChange={(event) => setLayerId(event.target.value)}
-						>
-							<option value="">{t("mapResearch.currentLayer")}</option>
-							{layers.map((layer) => (
-								<option value={layer.id} key={layer.id}>
-									{indicatorLabel(locale, layer.indicator, layer.label)} ·{" "}
-									{layer.period} · {layer.dataset.version}
-								</option>
-							))}
-						</select>
-					</label>
+					<SearchableSelect
+						label={t("mapResearch.trendSeries")}
+						value={layerId}
+						onChange={setLayerId}
+						options={[
+							{ value: "", label: t("mapResearch.currentLayer") },
+							...layers.map((layer) => ({
+								value: layer.id,
+								label: `${indicatorLabel(locale, layer.indicator, layer.label)} · ${layer.period} · ${layer.dataset.version}`,
+							})),
+						]}
+					/>
 					<p>
 						{province.name} ·{" "}
 						{indicatorLabel(locale, anchor.indicator, anchor.label)} ·{" "}

@@ -1,4 +1,8 @@
 import { expect, test } from "@playwright/test";
+import {
+	searchableOptions,
+	selectSearchable,
+} from "./searchable-select-helpers";
 import { parseScenarioParams } from "../../src/features/decision/scenario-url";
 
 const baseUrl = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000";
@@ -77,16 +81,18 @@ test("site-visit writer keeps unrelated keys and existing links", async ({
 	const link = `${baseUrl}/site-visit?label=Saved%20site&lng=105.8&lat=21&destination=DAD&compare=${encodeURIComponent(compare)}&stops=${encodeURIComponent(stops)}&lang=vi&campaign=pilot`;
 	await page.goto(link);
 	const destination = page.locator("#site-visit-destination");
-	await expect(destination).toHaveValue("DAD");
-	const nextDestination = await destination.evaluate(
-		(select) => (select as HTMLSelectElement).options[0]?.value ?? "",
-	);
+	await expect(destination).toHaveAttribute("data-value", "DAD");
+	const nextDestination =
+		(await searchableOptions(page, /Điểm đến|Route destination/))[0]?.value ??
+		"";
 	expect(nextDestination).not.toBe("");
 	expect(nextDestination).not.toBe("DAD");
 
 	// Changing an owned key rewrites only that key.
-	await destination.selectOption(nextDestination);
-	await expect(destination).toHaveValue(nextDestination);
+	await selectSearchable(page, /Điểm đến|Route destination/, {
+		value: nextDestination,
+	});
+	await expect(destination).toHaveAttribute("data-value", nextDestination);
 	const written = new URL(page.url());
 	expect(written.searchParams.get("destination")).toBe(nextDestination);
 	expect(written.searchParams.get("lang")).toBe("vi");
@@ -95,7 +101,8 @@ test("site-visit writer keeps unrelated keys and existing links", async ({
 
 	// The same link still restores the shared visit after a reload.
 	await page.reload();
-	await expect(page.locator("#site-visit-destination")).toHaveValue(
+	await expect(page.locator("#site-visit-destination")).toHaveAttribute(
+		"data-value",
 		nextDestination,
 	);
 	expect(new URL(page.url()).searchParams.get("campaign")).toBe("pilot");

@@ -3,6 +3,8 @@ import { Be_Vietnam_Pro } from "next/font/google";
 import "./globals.css";
 import "./styles/shell.css";
 import "./styles/chat.css";
+import "./styles/controls.css";
+import "./styles/loading.css";
 import { SiteHeader } from "../components/SiteHeader";
 import { onDemandDictionary } from "../lib/i18n";
 import { LocaleProvider } from "../lib/i18n/provider";

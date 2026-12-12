@@ -9,6 +9,7 @@ import {
 	unitLabel,
 } from "../../lib/i18n/data-labels";
 import { useI18n } from "../../lib/i18n/provider";
+import { SearchableSelect } from "../../components/SearchableSelect";
 import type { LayerFilterSummary } from "./filters";
 import {
 	colorScale,
@@ -125,34 +126,24 @@ function SourceComparison({
 			<summary>{t("layers.compareSources")}</summary>
 			<div className="form-stack">
 				<div className="layer-filter-row">
-					<label className="form-field">
-						{t("layers.firstSource")}
-						<select
-							className="control-select"
-							value={first.id}
-							onChange={(event) => setFirstId(event.target.value)}
-						>
-							{layers.map((item) => (
-								<option key={item.id} value={item.id}>
-									{option(item)}
-								</option>
-							))}
-						</select>
-					</label>
-					<label className="form-field">
-						{t("layers.secondSource")}
-						<select
-							className="control-select"
-							value={second.id}
-							onChange={(event) => setSecondId(event.target.value)}
-						>
-							{others.map((item) => (
-								<option key={item.id} value={item.id}>
-									{option(item)}
-								</option>
-							))}
-						</select>
-					</label>
+					<SearchableSelect
+						label={t("layers.firstSource")}
+						value={first.id}
+						onChange={setFirstId}
+						options={layers.map((item) => ({
+							value: item.id,
+							label: option(item),
+						}))}
+					/>
+					<SearchableSelect
+						label={t("layers.secondSource")}
+						value={second.id}
+						onChange={setSecondId}
+						options={others.map((item) => ({
+							value: item.id,
+							label: option(item),
+						}))}
+					/>
 				</div>
 				<div className="layer-comparison-result" aria-live="polite">
 					{!comparable ? (
@@ -417,26 +408,24 @@ export function LayerControls({
 	return (
 		<section className="layer-controls" aria-label={t("layers.aria")}>
 			<div className="tool-lead">
-				<label className="form-field tool-field tool-field--wide">
-					{t("layers.colourBy")}
-					<select
-						className="control-select"
+				<div className="tool-field tool-field--wide">
+					<SearchableSelect
+						label={t("layers.colourBy")}
 						value={selectValue}
-						onChange={(event) => setLayer(event.target.value)}
-					>
-						<option value={BOUNDARIES_LAYER}>{t("layers.boundaries")}</option>
-						{[...groups].map(([name, items]) => (
-							<optgroup key={name} label={t(name as MessageKey)}>
-								{items.map((item) => (
-									<option value={item.id} key={item.id}>
-										{indicatorLabel(locale, item.indicator, item.label)} ·{" "}
-										{item.period} · {item.dataset.version}
-									</option>
-								))}
-							</optgroup>
-						))}
-					</select>
-				</label>
+						onChange={setLayer}
+						onClear={() => setLayer(BOUNDARIES_LAYER)}
+						options={[
+							{ value: BOUNDARIES_LAYER, label: t("layers.boundaries") },
+							...[...groups].flatMap(([name, items]) =>
+								items.map((item) => ({
+									value: item.id,
+									group: t(name as MessageKey),
+									label: `${indicatorLabel(locale, item.indicator, item.label)} · ${item.period} · ${item.dataset.version}`,
+								})),
+							),
+						]}
+					/>
+				</div>
 				<div className="action-row tool-lead-actions">
 					<button
 						type="button"

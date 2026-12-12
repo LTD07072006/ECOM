@@ -766,6 +766,9 @@ export const en = {
 	"search.applyFilters": "Apply search filters",
 	"search.clearFilters": "Clear filters",
 	"search.invalidRange": "Minimum value cannot exceed maximum value.",
+	"select.placeholder": "Type to filter options",
+	"select.noMatches": "No matching options.",
+	"select.clear": "Clear selection",
 
 	"retail.manufacturing": "Manufacturing & industrial",
 	"retail.enterprise": "Enterprise & services",

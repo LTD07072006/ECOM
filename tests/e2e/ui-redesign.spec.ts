@@ -1,6 +1,10 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
+import {
+	searchableOptions,
+	selectSearchable,
+} from "./searchable-select-helpers";
 
 const baseUrl = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000";
 const evidenceDir = join(process.cwd(), "test-results", "ui-evidence");
@@ -577,15 +581,15 @@ test("q. layer selector matches active choropleth and boundaries-only mode persi
 		{ timeout: 25_000 },
 	);
 
-	const layerSelect = page.getByLabel("Colour provinces by");
-	const popValue = await layerSelect.evaluate((select) => {
-		const option = [...(select as HTMLSelectElement).options].find((item) =>
-			item.textContent?.includes("Average population"),
-		);
-		return option?.value ?? "";
+	const layerSelect = page.getByRole("combobox", {
+		name: "Colour provinces by",
 	});
+	const popValue =
+		(await searchableOptions(page, "Colour provinces by")).find((option) =>
+			option.label.includes("Average population"),
+		)?.value ?? "";
 	expect(popValue).not.toBe("");
-	await expect(layerSelect).toHaveValue(popValue);
+	await expect(layerSelect).toHaveAttribute("data-value", popValue);
 	await expect(page).not.toHaveURL(/layer=/);
 
 	const legend = page.getByLabel("Indicator legend");
@@ -596,7 +600,9 @@ test("q. layer selector matches active choropleth and boundaries-only mode persi
 	// Integer layer thresholds should not display decimal fractions
 	expect(legendText).not.toMatch(/\d+\.\d+\s*–|\s*–\s*\d+\.\d+/);
 
-	await layerSelect.selectOption("boundaries");
+	await selectSearchable(page, "Colour provinces by", {
+		value: "boundaries",
+	});
 	await expect(page).toHaveURL(/layer=boundaries/);
 	await expect(legend).toContainText("Administrative boundaries");
 	await expect(legend).toContainText("outlines only");
@@ -611,7 +617,8 @@ test("q. layer selector matches active choropleth and boundaries-only mode persi
 		{ timeout: 25_000 },
 	);
 	await expect(page).toHaveURL(/layer=boundaries/);
-	await expect(page.getByLabel("Colour provinces by")).toHaveValue(
+	await expect(page.getByLabel("Colour provinces by")).toHaveAttribute(
+		"data-value",
 		"boundaries",
 	);
 	await expect(page.getByLabel("Indicator legend")).toContainText(

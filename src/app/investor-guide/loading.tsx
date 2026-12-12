@@ -1,20 +1,24 @@
-"use client";
-
 import "../styles/read.css";
-import { useI18n } from "../../lib/i18n/provider";
+import { getI18n } from "../../lib/i18n/server";
 
-export default function InvestorGuideLoading() {
-	const { t } = useI18n();
+export default async function InvestorGuideLoading() {
+	const { t } = await getI18n();
 	return (
 		<main id="main-content" className="read-page" tabIndex={-1}>
-			<div className="read-sheet">
-				<div className="read-column">
+			<article className="read-sheet">
+				<div className="read-column" aria-busy="true">
 					<h1>{t("guide.title")}</h1>
 					<p role="status" className="route-loading">
 						{t("common.loading")}
 					</p>
+					<div className="skeleton-stack">
+						<div className="skeleton skeleton-line" />
+						<div className="skeleton skeleton-line" />
+						<div className="skeleton skeleton-line skeleton-line--short" />
+					</div>
+					<div className="skeleton skeleton-panel" />
 				</div>
-			</div>
+			</article>
 		</main>
 	);
 }
