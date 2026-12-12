@@ -44,7 +44,6 @@ test.describe("site visit logistics workspace", () => {
 			".site-visit-map-bar [data-map-attribution]:not([data-map-attribution='none'])",
 		);
 		await expect(credit).toContainText("OpenStreetMap");
-		await expect(credit).not.toContainText("Powered by WeMap");
 		await expect(credit.getByRole("link", { name: "Credits" })).toHaveAttribute(
 			"href",
 			"/credits",

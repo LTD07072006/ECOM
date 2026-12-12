@@ -93,6 +93,9 @@ test("credits page records the boundary release and licence", async ({
 test("site-visit credit sits with the map and follows the provider", async ({
 	page,
 }) => {
+	await page.route("**/api/site-visit/wemap/style.json", (route) =>
+		route.fulfill({ status: 503 }),
+	);
 	await page.goto(`${base}/site-visit`, { waitUntil: "domcontentloaded" });
 	const credit = page.locator(
 		".site-visit-map-bar [data-map-attribution]:not([data-map-attribution='none'])",

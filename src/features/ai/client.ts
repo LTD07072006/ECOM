@@ -218,18 +218,21 @@ export function resolveXkiroChatModels(
 
 /**
  * Resolve the ordered, de-duplicated CLIProxyAPI alias list. Unapproved or
- * malformed entries are dropped; if nothing survives, the approved defaults
- * apply. Order is preserved so failover is predictable.
+ * malformed entries are dropped. A provided list that contains no valid alias
+ * disables the gateway instead of routing to an account the operator omitted.
  */
 export function resolveClipProxyChatModels(
 	envMap: Record<string, string | undefined> = process.env,
 ): string[] {
-	const configured = (envMap.CLIPROXY_CHAT_MODELS ?? "").split(",");
-	const approved = configured
-		.map(pickClipProxyAlias)
-		.filter((alias): alias is string => alias !== null);
+	const configured = envMap.CLIPROXY_CHAT_MODELS?.trim();
+	if (!configured) return [...CLIPROXY_DEFAULT_MODELS];
 	return Array.from(
-		new Set(approved.length > 0 ? approved : CLIPROXY_DEFAULT_MODELS),
+		new Set(
+			configured
+				.split(",")
+				.map(pickClipProxyAlias)
+				.filter((alias): alias is string => alias !== null),
+		),
 	);
 }
 
@@ -244,7 +247,10 @@ export function xkiroConfigured(
 export function clipProxyConfigured(
 	envMap: Record<string, string | undefined> = process.env,
 ): boolean {
-	return Boolean(envMap.CLIPROXY_API_KEY?.trim());
+	return (
+		Boolean(envMap.CLIPROXY_API_KEY?.trim()) &&
+		resolveClipProxyChatModels(envMap).length > 0
+	);
 }
 
 /** True when the configured chat provider has usable credentials. */

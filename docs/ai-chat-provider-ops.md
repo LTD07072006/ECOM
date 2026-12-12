@@ -66,8 +66,7 @@ Repo này gọi nó qua `CLIPROXY_BASE_URL` + `CLIPROXY_API_KEY`, không dùng S
 
 Alias phải được khai báo trước trên gateway. Repo chỉ chấp nhận hai namespace `codex/` và `xkiro/`
 (ví dụ `codex/gpt-5-codex`, `xkiro/deepseek/deepseek-v4.1-flash`), tương ứng `prefix` trên credential
-của gateway. Mọi alias khác bị loại bỏ; nếu không còn alias nào hợp lệ, danh sách mặc định được dùng
-theo đúng thứ tự đó.
+của gateway. Bỏ trống thì dùng hai alias mặc định theo thứ tự trên. Nếu đã nhập danh sách mà không có alias hợp lệ, trợ lý không gọi gateway.
 
 Dùng [mẫu cấu hình CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI/blob/main/config.example.yaml) đúng phiên bản gateway. Trong mẫu v8, đặt key mà ECOM dùng ở `access.api-keys`. Thêm xKiro vào `api-keys.openai-compatibility` với prefix `xkiro` và model mà tài khoản được phép dùng. Cấu hình Codex riêng qua cơ chế đăng nhập của gateway; không dán OAuth token vào trường API key. Kiểm tra ID thực tế từ `GET /v1/models` (yêu cầu proxy key) trước khi đặt `CLIPROXY_CHAT_MODELS`.
 

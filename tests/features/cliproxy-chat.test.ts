@@ -199,10 +199,13 @@ test("resolveClipProxyChatModels drops unapproved and malformed aliases", () => 
 	).toEqual(["codex/gpt-5-codex", "codex/gpt-5"]);
 });
 
-test("resolveClipProxyChatModels falls back to defaults when nothing is approved", () => {
-	expect(
-		resolveClipProxyChatModels({ CLIPROXY_CHAT_MODELS: "openai/gpt-4o,," }),
-	).toEqual([...CLIPROXY_DEFAULT_MODELS]);
+test("an invalid configured alias list does not activate default accounts", () => {
+	const config = {
+		CLIPROXY_CHAT_MODELS: "openai/gpt-4o,,",
+		CLIPROXY_API_KEY: "gateway-key",
+	};
+	expect(resolveClipProxyChatModels(config)).toEqual([]);
+	expect(clipProxyConfigured(config)).toBe(false);
 });
 
 // ---------------------------------------------------------------------------
