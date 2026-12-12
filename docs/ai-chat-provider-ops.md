@@ -84,7 +84,7 @@ từ repository của `decision` để dựng bằng chứng.
 Không có biến `NEXT_PUBLIC_*` nào cho ba nhánh này. Key chỉ nằm trong tiến trình máy chủ và không bao
 giờ trả về client.
 
-## 4. Gateway CLIProxyAPI
+## 4. Gateway CLIProxyAPI khi cấu hình bằng biến môi trường
 
 CLIProxyAPI là proxy OpenAI-compatible chạy trên máy nội bộ: mặc định cổng `8317`, endpoint
 `/v1/chat/completions`, client xác thực bằng một trong các key trong `api-keys` của `config.yaml`.
@@ -94,7 +94,7 @@ Alias phải được khai báo trước trên gateway. Repo chỉ chấp nhận
 (ví dụ `codex/gpt-5-codex`, `xkiro/deepseek/deepseek-v4.1-flash`), tương ứng `prefix` trên credential
 của gateway. Bỏ trống thì dùng hai alias mặc định theo thứ tự trên. Nếu đã nhập danh sách mà không có alias hợp lệ, trợ lý không gọi gateway.
 
-Dùng [mẫu cấu hình CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI/blob/main/config.example.yaml) đúng phiên bản gateway. Trong mẫu v8, đặt key mà ECOM dùng ở `access.api-keys`. Thêm xKiro vào `api-keys.openai-compatibility` với prefix `xkiro` và model mà tài khoản được phép dùng. Cấu hình Codex riêng qua cơ chế đăng nhập của gateway; không dán OAuth token vào trường API key. Kiểm tra ID thực tế từ `GET /v1/models` (yêu cầu proxy key) trước khi đặt `CLIPROXY_CHAT_MODELS`.
+Dùng [mẫu cấu hình CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI/blob/main/config.example.yaml) đúng phiên bản gateway. Trong mẫu v8, đặt key mà ECOM dùng ở `access.api-keys`. Thêm xKiro vào `api-keys.openai-compatibility` với prefix `xkiro` và model mà tài khoản được phép dùng. Đặt khóa OpenAI của tổ chức ở `api-keys.codex`, với `prefix: codex` và `base-url: https://api.openai.com/v1`. Gateway sẽ chuyển yêu cầu sang `/v1/responses`. Không dán OAuth token vào trường API key. Kiểm tra ID thực tế từ `GET /v1/models` (yêu cầu proxy key) trước khi đặt `CLIPROXY_CHAT_MODELS`.
 
 Bật cho local hoặc QA:
 
@@ -106,9 +106,7 @@ Bật cho local hoặc QA:
 
 ### Tài khoản upstream được phép
 
-Gateway có thể dùng OAuth của các CLI chính thức (Claude Code, Codex CLI, Gemini CLI, Antigravity) để
-gọi model mà gói CLI đó đã cấp. Chỉ dùng tài khoản mà tổ chức đã cho phép chạy lưu lượng của hệ thống
-này. Cụ thể:
+Trang quản trị chỉ nhận khóa API của tổ chức. Chỉ dùng tài khoản đã được duyệt cho ECOM:
 
 - Không đăng nhập bằng tài khoản cá nhân của người ngoài nhóm vận hành, không mượn phiên đăng nhập của
   người khác, và không cấu hình `auth-dir` trỏ vào thư mục credential của ai khác.
@@ -117,12 +115,11 @@ này. Cụ thể:
 - Không chuyển dữ liệu thật của nhà đầu tư hoặc dữ liệu nội bộ qua một tài khoản chưa được duyệt.
   Copilot đã ẩn email, số điện thoại và CCCD trước khi gửi, nhưng nội dung câu hỏi vẫn là dữ liệu cần
   kiểm soát.
-- Không đổi cấu hình production trong bước này. Việc đặt gateway cho staging hoặc production cần phê
-  duyệt riêng, kèm hạn mức và người chịu trách nhiệm tài khoản.
+- Trước khi chọn mô hình trên production, xác nhận hạn mức, người chịu trách nhiệm và phạm vi dữ liệu được phép gửi.
 
 **ChatGPT Plus/Pro không phải credit OpenAI API.** Gói ChatGPT là quyền dùng sản phẩm ChatGPT và Codex,
 không sinh ra API key `sk-...` và không trả tiền cho `api.openai.com`. Gọi API trả phí cần tài khoản
-OpenAI Platform có billing riêng (cấu hình qua `openai-compatibility` với API key thật), hoặc một nhà
+OpenAI Platform có billing riêng (cấu hình qua `api-keys.codex`), hoặc một nhà
 cung cấp khác. [Tài liệu OpenAI](https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan) mô tả cách dùng Codex bằng tài khoản ChatGPT. Với lưu lượng website, dùng tài khoản và hình thức truy cập được nhà cung cấp cho phép; không dùng thuê bao cá nhân cho khách truy cập công khai.
 
 ## 5. Ranh giới bảo mật và hạn mức đã kiểm
@@ -142,7 +139,7 @@ cung cấp khác. [Tài liệu OpenAI](https://help.openai.com/en/articles/11369
 ## 6. Kiểm thử cục bộ
 
 ```bash
-bun test tests/features/cliproxy-chat.test.ts tests/features/xkiro-chat.test.ts
+bun test tests/api/ai-admin.test.ts tests/features/cliproxy-chat.test.ts tests/features/xkiro-chat.test.ts
 bun run typecheck
 bun run lint
 bun run format:check
@@ -154,9 +151,6 @@ không liên hệ tài khoản thật. Bộ test phủ các trường hợp: thi
 kế tiếp, toàn bộ alias lỗi thì trả `null`, ngân sách bằng 0 thì không thử lần nào, và `verifyChatReply`
 vẫn hạ cấp số liệu bịa khi provider là `cliproxy`.
 
-## 7. Phạm vi chưa làm
-
-- Chưa bật gateway ở staging hoặc production, chưa push và chưa deploy.
-- `docker-compose.yml` và `docker-compose.staging.yml` chỉ thêm ba biến `CLIPROXY_*` với giá trị rỗng,
-  nên không có hành vi nào thay đổi nếu người vận hành không đặt key.
-- Không thay đổi quota, ngân sách thời gian, luồng `/api/decision/*` hay quy tắc kiểm chứng số liệu.
+Bộ kiểm thử PostGIS có `tests/db/ai-chat.integration.test.ts` để kiểm tra danh sách đã lưu,
+quyền gọi AI và thứ tự dự phòng. `tests/e2e/ai-admin.spec.ts` dùng API giả lập để kiểm tra
+đăng nhập, đổi mô hình, khôi phục lựa chọn không còn hợp lệ, gỡ tài khoản và đăng xuất.
