@@ -322,7 +322,15 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 		[activeRegion],
 	);
 	const pending = useRef<AbortController | null>(null);
+	const profileSection = useRef<HTMLElement>(null);
+	const profileTrigger = useRef<HTMLButtonElement | null>(null);
 	useEffect(() => () => pending.current?.abort(), []);
+	useEffect(() => {
+		if (requestedPlace || !profileTrigger.current) return;
+		if (document.activeElement === profileTrigger.current)
+			profileSection.current?.focus();
+		profileTrigger.current = null;
+	}, [requestedPlace]);
 
 	useEffect(() => {
 		const syncShortlist = () => {
@@ -1115,49 +1123,6 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 				)}
 			</div>
 
-			{/* The selected place reads as a report under the map, in page flow. */}
-			{(profile || profileError) && (
-				<section
-					className="workspace-profile"
-					aria-label={t("map.profileAria")}
-				>
-					{profileError && (
-						<p className="banner banner--error" role="status">
-							{t("map.profileError")}
-						</p>
-					)}
-					{profile && (
-						<div className="form-stack workspace-profile-body">
-							<GeoProfilePanel
-								key={profile.id}
-								profile={profile}
-								infrastructure={provinceInfrastructure}
-								activeCategoryFilter={microCategoryFilter}
-								onCategoryFilterChange={setMicroCategoryFilter}
-								onFocusMicroLocation={(item) => {
-									setFocusedRetail(null);
-									setFocusedLocation(item);
-								}}
-								onDetailModeChange={setDetailExpanded}
-								onDistrictSelect={(item) => {
-									setFocusedRetail(null);
-									setFocusedLocation(null);
-									setPickedSite(null);
-									setDistrict(item);
-								}}
-							/>
-						</div>
-					)}
-					{province && mergedLayers && (
-						<ProvinceTrend
-							layers={mergedLayers.indicators}
-							activeLayer={displayLayer}
-							province={province}
-						/>
-					)}
-				</section>
-			)}
-
 			<aside className="workspace-panel" aria-label={t("map.railAria")}>
 				<div className="workspace-panel-main">
 					{regionMode && (
@@ -1250,7 +1215,11 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 											onMouseLeave={() => setHoveredId(null)}
 											onFocus={() => setHoveredId(item.id)}
 											onBlur={() => setHoveredId(null)}
-											onClick={() => openProfile(item.id)}
+											onClick={(event) => {
+												profileTrigger.current =
+													event.detail === 0 ? event.currentTarget : null;
+												openProfile(item.id);
+											}}
 										>
 											<span className="province-row-name">
 												{isSaved && (
@@ -1286,6 +1255,51 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 					</section>
 				)}
 			</aside>
+
+			{/* The selected place reads as a report under the map, in page flow. */}
+			{(profile || profileError) && (
+				<section
+					ref={profileSection}
+					className="workspace-profile"
+					tabIndex={-1}
+					aria-label={t("map.profileAria")}
+				>
+					{profileError && (
+						<p className="banner banner--error" role="status">
+							{t("map.profileError")}
+						</p>
+					)}
+					{profile && (
+						<div className="form-stack workspace-profile-body">
+							<GeoProfilePanel
+								key={profile.id}
+								profile={profile}
+								infrastructure={provinceInfrastructure}
+								activeCategoryFilter={microCategoryFilter}
+								onCategoryFilterChange={setMicroCategoryFilter}
+								onFocusMicroLocation={(item) => {
+									setFocusedRetail(null);
+									setFocusedLocation(item);
+								}}
+								onDetailModeChange={setDetailExpanded}
+								onDistrictSelect={(item) => {
+									setFocusedRetail(null);
+									setFocusedLocation(null);
+									setPickedSite(null);
+									setDistrict(item);
+								}}
+							/>
+						</div>
+					)}
+					{province && mergedLayers && (
+						<ProvinceTrend
+							layers={mergedLayers.indicators}
+							activeLayer={displayLayer}
+							province={province}
+						/>
+					)}
+				</section>
+			)}
 		</section>
 	);
 }

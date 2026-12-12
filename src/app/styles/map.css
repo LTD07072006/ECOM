@@ -20,9 +20,9 @@
 		"family"
 		"stage"
 		"controls"
-		"profile"
 		"rail"
-		"places";
+		"places"
+		"profile";
 	min-height: calc(100dvh - 64px);
 	align-content: start;
 }

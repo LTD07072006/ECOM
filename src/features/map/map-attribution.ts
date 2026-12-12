@@ -76,10 +76,10 @@ export type CreditsStrings = {
 const en: CreditsStrings = {
 	title: "Map credits and licences",
 	intro:
-		"The map draws a street basemap under a published boundary release. This page records the source and licence of each part. The source, period and licence of an indicator stay with the figures, in the province profile and the layer controls.",
+		"Sources and licences for the street basemap and provincial boundaries. Each indicator lists its own source, period and licence beside the figures.",
 	basemapHeading: "Street basemap",
 	basemapIntro:
-		"The map asks one provider at a time, in this order. Only the provider drawing the map is named on the map.",
+		"Both maps prefer WeMap. The province map can fall back to OpenFreeMap and then OpenStreetMap; Site Visit falls back directly to OpenStreetMap.",
 	wemapBody:
 		"Preferred. WeMap supplies the street basemap and its labels, and the map shows “Powered by WeMap”. Its style renders OpenStreetMap data, so OpenStreetMap is credited too.",
 	openFreeMapBody:
@@ -105,10 +105,10 @@ const en: CreditsStrings = {
 const vi: CreditsStrings = {
 	title: "Nguồn và giấy phép của bản đồ",
 	intro:
-		"Bản đồ gồm bản đồ nền đường phố và bản ranh giới tỉnh, thành phố đã công bố. Trang này ghi nguồn và giấy phép của từng phần. Nguồn, kỳ số liệu và giấy phép của mỗi chỉ tiêu nằm ngay cạnh số liệu, trong hồ sơ tỉnh và bảng lớp bản đồ.",
+		"Nguồn và giấy phép của bản đồ nền và ranh giới tỉnh, thành phố. Mỗi chỉ tiêu ghi nguồn, kỳ số liệu và giấy phép ngay cạnh số liệu.",
 	basemapHeading: "Bản đồ nền đường phố",
 	basemapIntro:
-		"Bản đồ gọi lần lượt từng nguồn theo thứ tự dưới đây. Trên bản đồ chỉ hiện tên nguồn đang vẽ.",
+		"Cả hai bản đồ ưu tiên WeMap. Bản đồ tỉnh có thể dùng OpenFreeMap rồi đến OpenStreetMap; bản đồ khảo sát chuyển thẳng sang OpenStreetMap.",
 	wemapBody:
 		"Ưu tiên. WeMap cấp bản đồ nền đường phố và nhãn địa danh; trên bản đồ hiện “Powered by WeMap”. Kiểu bản đồ này dùng dữ liệu OpenStreetMap nên bản đồ ghi nguồn OpenStreetMap.",
 	openFreeMapBody:

@@ -1011,6 +1011,7 @@ export const vi: Record<MessageKey, string> = {
 
 	"proximity.title": "Khoảng cách tới hạ tầng",
 	"proximity.kindLabel": "Loại hạ tầng",
+	"proximity.anyKind": "Mọi loại hạ tầng",
 	"proximity.none": "Không lọc bán kính",
 	"proximity.radiusKm": "Bán kính tối đa (km)",
 	"proximity.summary":

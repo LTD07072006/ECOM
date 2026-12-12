@@ -70,7 +70,9 @@ test("credits give the active dataset priority over the bundle and keep its lice
 	});
 	expect(current.version).not.toBe(bundled.version);
 	expect(current.publisher).toBe("Current publisher");
-	expect(current.licenseUrl).toBe("https://example.test/credits");
+	expect(current.license).toBe("CC BY 4.0");
+	expect(current.licenseUrl).toBeNull();
+	expect(current.sourceUrl).toBe("https://example.test/credits");
 });
 
 test("credits include the bundled boundary provenance", () => {

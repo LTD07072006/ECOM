@@ -192,11 +192,18 @@ test("desktop: selecting a place reads as a wide profile below the tools", async
 
 	const tools = await box(page, ".layer-controls");
 	const panel = await box(page, ".profile-panel");
+	const rail = await box(page, ".workspace-panel");
 	const crumb = await box(page, ".admin-breadcrumb-bar");
-	if (!tools || !panel || !crumb) throw new Error("Profile layout is missing");
+	if (!tools || !panel || !rail || !crumb)
+		throw new Error("Profile layout is missing");
 
 	expect(panel.width).toBeGreaterThan(560);
 	expect(panel.y).toBeGreaterThanOrEqual(tools.y + tools.height - 1);
+	expect(panel.y).toBeGreaterThanOrEqual(rail.y + rail.height - 1);
+	const lastProvince = page.locator(".province-row").last();
+	await lastProvince.focus();
+	await page.keyboard.press("Tab");
+	await expect(profile.locator(":focus")).toBeVisible();
 
 	// The trail that answers "where am I" is still on the first screen.
 	expect(crumb.y).toBeLessThan(280);
@@ -354,19 +361,20 @@ test("320 phone: map in the first viewport, layer tools before the province list
 	await expect(page.locator(".geo-search-filters > .form-stack")).toBeVisible();
 	await expectNoHorizontalOverflow(page);
 
-	// With a selection, tools, profile and list still follow keyboard order.
+	// Opening a place takes keyboard users straight to its report.
 	await page.locator(".province-row").first().focus();
 	await page.keyboard.press("Enter");
 	await expect(
 		page.locator(".workspace-profile .profile-panel").first(),
 	).toBeVisible({ timeout: 20_000 });
+	await expect(page.locator(".workspace-profile")).toBeFocused();
 	const profile = await box(page, ".workspace-profile");
 	const tools = await box(page, ".stage-controls-slot");
 	const list = await box(page, ".province-list-section");
 	expect(profile && tools && list).toBeTruthy();
 	if (profile && tools && list) {
-		expect(tools.y).toBeLessThan(profile.y);
-		expect(profile.y).toBeLessThan(list.y);
+		expect(tools.y).toBeLessThan(list.y);
+		expect(list.y + list.height).toBeLessThanOrEqual(profile.y + 1);
 	}
 	await expectNoHorizontalOverflow(page);
 });

@@ -873,6 +873,7 @@ export const ko: Partial<Record<MessageKey, string>> = {
 		"사용할 수 없음: 이 지역에 대해 게시된 수치가 없습니다(0과 다름).",
 	"proximity.title": "인프라까지의 거리",
 	"proximity.kindLabel": "인프라 유형",
+	"proximity.anyKind": "모든 인프라 유형",
 	"proximity.none": "반경 필터 없음",
 	"proximity.radiusKm": "최대 반경(km)",
 	"proximity.summary": "{kind}에서 {km} km 이내의 {total}개 성 중 {matched}개.",

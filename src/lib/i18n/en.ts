@@ -1004,6 +1004,7 @@ export const en = {
 
 	"proximity.title": "Distance to infrastructure",
 	"proximity.kindLabel": "Infrastructure type",
+	"proximity.anyKind": "Any infrastructure type",
 	"proximity.none": "No radius filter",
 	"proximity.radiusKm": "Max radius (km)",
 	"proximity.summary":

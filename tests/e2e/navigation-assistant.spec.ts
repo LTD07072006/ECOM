@@ -52,6 +52,19 @@ async function waitForHydration(page: Page) {
 	});
 }
 
+/** Observe a real partial RSC response before changing the locale cookie. */
+async function observeShell(page: Page, pathname: string) {
+	let status: number | undefined;
+	await page.route(`**${pathname}?*`, async (route) => {
+		if (route.request().headers()["next-router-prefetch"] !== "1")
+			return route.continue();
+		const response = await route.fetch({ timeout: 15_000 });
+		await route.fulfill({ response });
+		status = response.status();
+	});
+	return () => expect.poll(() => status, { timeout: 15_000 }).toBe(200);
+}
+
 const chatReply = {
 	answer: "Published evidence is available for Ha Noi.",
 	model: "grounded-rules",
@@ -175,13 +188,9 @@ test.describe("intent prefetch (production router)", () => {
 		await page.goto(`${baseUrl}/customer-research`);
 		await waitForHydration(page);
 		const guideLink = page.locator('.site-nav--bar a[href="/investor-guide"]');
-		const warmed = page.waitForResponse(
-			(response) =>
-				new URL(response.url()).pathname === "/investor-guide" &&
-				isPrefetch(response.request()),
-		);
+		const waitForShell = await observeShell(page, "/investor-guide");
 		await guideLink.hover();
-		expect(await (await warmed).finished()).toBeNull();
+		await waitForShell();
 		await page
 			.getByRole("combobox", { name: "Language", exact: true })
 			.selectOption("vi");
@@ -206,17 +215,10 @@ test.describe("intent prefetch (production router)", () => {
 		await page.goto(`${baseUrl}/customer-research`);
 		await waitForHydration(page);
 		const link = page.locator('.site-nav--bar a[href="/site-visit"]');
-		let shellStatus: number | undefined;
-		await page.route("**/site-visit?*", async (route) => {
-			if (route.request().headers()["next-router-prefetch"] !== "1")
-				return route.continue();
-			const response = await route.fetch({ timeout: 15_000 });
-			await route.fulfill({ response });
-			shellStatus = response.status();
-		});
+		const waitForShell = await observeShell(page, "/site-visit");
 		await link.focus();
 		await expect(link).toBeFocused();
-		await expect.poll(() => shellStatus).toBe(200);
+		await waitForShell();
 		await page
 			.getByRole("combobox", { name: "Language", exact: true })
 			.selectOption("ja");

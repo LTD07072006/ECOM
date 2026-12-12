@@ -14,7 +14,7 @@ export function boundaryProvenance(dataset?: DatasetMetadata | null) {
 		licenseUrl:
 			source.license === "CC BY 3.0 IGO"
 				? "https://creativecommons.org/licenses/by/3.0/igo/"
-				: source.url,
+				: null,
 		sourceUrl: source.url,
 	};
 }

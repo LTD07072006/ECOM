@@ -96,6 +96,10 @@ test("a successful empty read is not reported as a failed read", async ({
 		page.getByRole("button", { name: "Assess evidence and calculate" }),
 	).toBeDisabled();
 
+	// Start the unavailable case without the selection saved by the empty case.
+	await page.evaluate(() =>
+		localStorage.removeItem("ecom:decision-scenario:v1"),
+	);
 	const sql = postgres(disposableUrl, { max: 1 });
 	try {
 		await sql.unsafe("begin");

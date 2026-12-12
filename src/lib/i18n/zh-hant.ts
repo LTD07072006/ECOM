@@ -809,6 +809,7 @@ export const zhHant: Partial<Record<MessageKey, string>> = {
 	"layers.qualityUnavailableNote": "無法使用：該省沒有已發布數值（與零不同）。",
 	"proximity.title": "到基礎設施的距離",
 	"proximity.kindLabel": "基礎設施類型",
+	"proximity.anyKind": "不限基礎設施類型",
 	"proximity.none": "不篩選半徑",
 	"proximity.radiusKm": "最大半徑（km）",
 	"proximity.summary":

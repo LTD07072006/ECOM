@@ -895,6 +895,7 @@ export const ja: Partial<Record<MessageKey, string>> = {
 		"利用不可: この省の公表された数値はありません (ゼロとは異なります)。",
 	"proximity.title": "インフラまでの距離",
 	"proximity.kindLabel": "インフラストラクチャの種類",
+	"proximity.anyKind": "すべてのインフラ種別",
 	"proximity.none": "半径フィルターなし",
 	"proximity.radiusKm": "最大半径 (km)",
 	"proximity.summary": "{kind}から {km} km 以内の {total} 省中 {matched} 省。",

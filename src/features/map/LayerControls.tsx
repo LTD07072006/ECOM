@@ -634,7 +634,7 @@ export function LayerControls({
 										)
 									}
 								>
-									<option value="">{t("proximity.none")}</option>
+									<option value="">{t("proximity.anyKind")}</option>
 									{infrastructureKindOrder.map((kind) => (
 										<option key={kind} value={kind}>
 											{t(`infra.${kind}` as MessageKey)}

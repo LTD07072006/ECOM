@@ -812,6 +812,7 @@ export const zhHans: Partial<Record<MessageKey, string>> = {
 	"layers.qualityUnavailableNote": "不可用：该省没有已发布数据（不同于零）。",
 	"proximity.title": "到基础设施的距离",
 	"proximity.kindLabel": "基础设施类型",
+	"proximity.anyKind": "不限基础设施类型",
 	"proximity.none": "无半径筛选",
 	"proximity.radiusKm": "最大半径（km）",
 	"proximity.summary":
