@@ -311,23 +311,26 @@ export function LayerLegend({
 							quality: qualityLabel(locale, details?.quality ?? "unavailable"),
 						})}
 					</p>
-					<p className="muted">
-						{details?.quality === "verified"
-							? t("layers.qualityVerifiedNote")
-							: details?.quality === "supported"
-								? t("layers.qualitySupportedNote")
-								: t("layers.qualityUnavailableNote")}
-					</p>
-					{details?.missingReason && <p>{details.missingReason}</p>}
-					<p>
-						{t("layers.source", {
-							publisher: layer.dataset.source.publisher,
-							title: layer.dataset.source.title,
-							license: layer.dataset.source.license,
-						})}
-					</p>
-					{details?.method && <p>{details.method}</p>}
-					{details?.limitations && <p>{details.limitations}</p>}
+					<details className="layer-legend-details">
+						<summary>{t("layers.sourceDetails")}</summary>
+						<p className="muted">
+							{details?.quality === "verified"
+								? t("layers.qualityVerifiedNote")
+								: details?.quality === "supported"
+									? t("layers.qualitySupportedNote")
+									: t("layers.qualityUnavailableNote")}
+						</p>
+						{details?.missingReason && <p>{details.missingReason}</p>}
+						<p>
+							{t("layers.source", {
+								publisher: layer.dataset.source.publisher,
+								title: layer.dataset.source.title,
+								license: layer.dataset.source.license,
+							})}
+						</p>
+						{details?.method && <p>{details.method}</p>}
+						{details?.limitations && <p>{details.limitations}</p>}
+					</details>
 				</div>
 			)}
 		</div>
@@ -413,70 +416,28 @@ export function LayerControls({
 
 	return (
 		<section className="layer-controls" aria-label={t("layers.aria")}>
-			{onCatchmentRadius && (
-				<div className="layer-filter">
-					<label className="form-field">
-						{t("site.catchment")}
-						<select
-							className="control-select"
-							disabled={!catchmentCenter}
-							value={catchmentCenter ? catchmentRadius : 0}
-							onChange={(event) =>
-								onCatchmentRadius(Number(event.target.value))
-							}
-						>
-							<option value={0}>{t("proximity.none")}</option>
-							{catchmentRadii.map((km) => (
-								<option key={km} value={km}>
-									{km} km
-								</option>
-							))}
-						</select>
-					</label>
-					{catchmentCenter && catchmentRadius > 0 && (
-						<div className="site-coverage">
-							<small>{t("site.referenceOnly")}</small>
-							{catchmentRadii
-								.filter((km) => km <= catchmentRadius)
-								.map((km) => (
-									<details key={km}>
-										<summary>{km} km</summary>
-										<p>
-											{catchmentFacilities(catchmentCenter)
-												.filter((poi) => poi.distanceKm <= km)
-												.map((poi) => poi.name)
-												.join(" · ") || t("district.missing")}
-										</p>
-									</details>
+			<div className="tool-lead">
+				<label className="form-field tool-field tool-field--wide">
+					{t("layers.colourBy")}
+					<select
+						className="control-select"
+						value={selectValue}
+						onChange={(event) => setLayer(event.target.value)}
+					>
+						<option value={BOUNDARIES_LAYER}>{t("layers.boundaries")}</option>
+						{[...groups].map(([name, items]) => (
+							<optgroup key={name} label={t(name as MessageKey)}>
+								{items.map((item) => (
+									<option value={item.id} key={item.id}>
+										{indicatorLabel(locale, item.indicator, item.label)} ·{" "}
+										{item.period} · {item.dataset.version}
+									</option>
 								))}
-						</div>
-					)}
-				</div>
-			)}
-			<div className="layer-controls-top">
-				<div className="layer-controls-select-wrap">
-					<label className="form-field">
-						{t("layers.colourBy")}
-						<select
-							className="control-select"
-							value={selectValue}
-							onChange={(event) => setLayer(event.target.value)}
-						>
-							<option value={BOUNDARIES_LAYER}>{t("layers.boundaries")}</option>
-							{[...groups].map(([name, items]) => (
-								<optgroup key={name} label={t(name as MessageKey)}>
-									{items.map((item) => (
-										<option value={item.id} key={item.id}>
-											{indicatorLabel(locale, item.indicator, item.label)} ·{" "}
-											{item.period} · {item.dataset.version}
-										</option>
-									))}
-								</optgroup>
-							))}
-						</select>
-					</label>
-				</div>
-				<div className="action-row">
+							</optgroup>
+						))}
+					</select>
+				</label>
+				<div className="action-row tool-lead-actions">
 					<button
 						type="button"
 						className="btn btn-secondary btn-sm"
@@ -491,67 +452,109 @@ export function LayerControls({
 					)}
 				</div>
 			</div>
+			{onCatchmentRadius && (
+				<div className="tool-group">
+					<div className="tool-group-body">
+						<label className="form-field">
+							{t("site.catchment")}
+							<select
+								className="control-select"
+								disabled={!catchmentCenter}
+								value={catchmentCenter ? catchmentRadius : 0}
+								onChange={(event) =>
+									onCatchmentRadius(Number(event.target.value))
+								}
+							>
+								<option value={0}>{t("proximity.none")}</option>
+								{catchmentRadii.map((km) => (
+									<option key={km} value={km}>
+										{km} km
+									</option>
+								))}
+							</select>
+						</label>
+						{catchmentCenter && catchmentRadius > 0 && (
+							<div className="site-coverage">
+								<small>{t("site.referenceOnly")}</small>
+								{catchmentRadii
+									.filter((km) => km <= catchmentRadius)
+									.map((km) => (
+										<details key={km}>
+											<summary>{km} km</summary>
+											<p>
+												{catchmentFacilities(catchmentCenter)
+													.filter((poi) => poi.distanceKm <= km)
+													.map((poi) => poi.name)
+													.join(" · ") || t("district.missing")}
+											</p>
+										</details>
+									))}
+							</div>
+						)}
+					</div>
+				</div>
+			)}
 			{layer && (
 				<div
-					className="layer-filter"
+					className="tool-group"
 					role="group"
 					aria-label={t("layers.filterTitle")}
 				>
-					<p className="muted">
-						<strong>{t("layers.filterTitle")}</strong>
-					</p>
-					<div className="layer-filter-row">
-						<label className="form-field">
-							{t("layers.filterMin")}
-							<input
-								className="control-input"
-								type="number"
-								inputMode="decimal"
-								value={filterMin}
-								onChange={(event) =>
-									onFilterChange(event.target.value, filterMax)
-								}
-							/>
-						</label>
-						<label className="form-field">
-							{t("layers.filterMax")}
-							<input
-								className="control-input"
-								type="number"
-								inputMode="decimal"
-								value={filterMax}
-								onChange={(event) =>
-									onFilterChange(filterMin, event.target.value)
-								}
-							/>
-						</label>
-						{(filterMin !== "" || filterMax !== "") && (
-							<button
-								type="button"
-								className="btn btn-quiet btn-sm"
-								onClick={onClearFilter}
-							>
-								{t("layers.filterClear")}
-							</button>
-						)}
+					<h3 className="tool-group-title">{t("layers.filterTitle")}</h3>
+					<div className="tool-group-body">
+						<div className="layer-filter-row">
+							<label className="form-field tool-field">
+								{t("layers.filterMin")}
+								<input
+									className="control-input tool-input"
+									type="number"
+									inputMode="decimal"
+									value={filterMin}
+									onChange={(event) =>
+										onFilterChange(event.target.value, filterMax)
+									}
+								/>
+							</label>
+							<label className="form-field tool-field">
+								{t("layers.filterMax")}
+								<input
+									className="control-input tool-input"
+									type="number"
+									inputMode="decimal"
+									value={filterMax}
+									onChange={(event) =>
+										onFilterChange(filterMin, event.target.value)
+									}
+								/>
+							</label>
+							{(filterMin !== "" || filterMax !== "") && (
+								<button
+									type="button"
+									className="btn btn-quiet btn-sm"
+									onClick={onClearFilter}
+								>
+									{t("layers.filterClear")}
+								</button>
+							)}
+						</div>
+						{filterInvalid ? (
+							<p className="field-error" role="alert">
+								{t("layers.filterInvalid")}
+							</p>
+						) : filterInverted ? (
+							<p className="field-error" role="alert">
+								{t("layers.filterRange")}
+							</p>
+						) : filterSummary?.active ? (
+							<p className="muted" role="status">
+								{t("layers.filterSummary", {
+									matched: filterSummary.matched,
+									total: filterSummary.total,
+									missing: filterSummary.missing,
+								})}
+							</p>
+						) : null}
 					</div>
-					{filterInvalid ? (
-						<p className="field-error" role="alert">
-							{t("layers.filterInvalid")}
-						</p>
-					) : filterInverted ? (
-						<p className="field-error" role="alert">
-							{t("layers.filterRange")}
-						</p>
-					) : filterSummary?.active ? (
-						<p className="muted" role="status">
-							{t("layers.filterSummary", {
-								matched: filterSummary.matched,
-								total: filterSummary.total,
-								missing: filterSummary.missing,
-							})}
-						</p>
-					) : null}
 				</div>
 			)}
 			{data.infrastructure &&
@@ -568,143 +571,157 @@ export function LayerControls({
 							enabledKinds.includes(feature.properties.kind),
 					).length;
 					return (
-						<div className="poi-control">
-							<div className="infra-kind-list">
-								<label className="checkbox-field">
-									<input
-										type="checkbox"
-										checked={airports}
-										onChange={(event) => setAirports(event.target.checked)}
-									/>
-									<span
-										className="infra-kind-dot"
-										style={{
-											backgroundColor: infrastructureKindColors.airport,
-										}}
-										aria-hidden="true"
-									/>
-									<span>{t("layers.airports")}</span>
-								</label>
-								{otherKinds.map((kind) => (
-									<label key={kind} className="checkbox-field">
+						<div className="tool-group">
+							<h3 className="tool-group-title">{t("layers.pointsTitle")}</h3>
+							<div className="tool-group-body">
+								<div className="infra-kind-list">
+									<label className="checkbox-field">
 										<input
 											type="checkbox"
-											checked={enabledKinds.includes(kind)}
-											onChange={() => onToggleKind?.(kind)}
+											checked={airports}
+											onChange={(event) => setAirports(event.target.checked)}
 										/>
 										<span
 											className="infra-kind-dot"
 											style={{
-												backgroundColor: infrastructureKindColors[kind],
+												backgroundColor: infrastructureKindColors.airport,
 											}}
 											aria-hidden="true"
 										/>
-										<span>
-											{t(`infra.${kind}` as MessageKey)} ({counts[kind]})
-										</span>
+										<span>{t("layers.airports")}</span>
 									</label>
-								))}
+									{otherKinds.map((kind) => (
+										<label key={kind} className="checkbox-field">
+											<input
+												type="checkbox"
+												checked={enabledKinds.includes(kind)}
+												onChange={() => onToggleKind?.(kind)}
+											/>
+											<span
+												className="infra-kind-dot"
+												style={{
+													backgroundColor: infrastructureKindColors[kind],
+												}}
+												aria-hidden="true"
+											/>
+											<span>
+												{t(`infra.${kind}` as MessageKey)} ({counts[kind]})
+											</span>
+										</label>
+									))}
+								</div>
+								{activeTotal > 0 && (
+									<p className="muted">
+										<a
+											href={data.infrastructure.dataset.source.url ?? undefined}
+										>
+											{data.infrastructure.dataset.source.publisher}
+										</a>{" "}
+										· {t("layers.referencePoints", { count: activeTotal })}
+									</p>
+								)}
 							</div>
-							{activeTotal > 0 && (
-								<p className="muted">
-									<a href={data.infrastructure.dataset.source.url ?? undefined}>
-										{data.infrastructure.dataset.source.publisher}
-									</a>{" "}
-									· {t("layers.referencePoints", { count: activeTotal })}
-								</p>
-							)}
 						</div>
 					);
 				})()}
-			{researchControls}
 			{onProximityChange && (
 				<div
-					className="layer-filter proximity-filter"
+					className="tool-group"
 					role="group"
 					aria-label={t("proximity.title")}
 				>
-					<p className="map-label">{t("proximity.title")}</p>
-					<div className="layer-filter-row">
-						<label>
-							{t("proximity.kindLabel")}
-							<select
-								value={proximityKind}
-								onChange={(event) =>
-									onProximityChange(
-										event.target.value as "" | InfrastructureKind,
-										proximityKm,
-									)
-								}
-							>
-								<option value="">{t("proximity.none")}</option>
-								{infrastructureKindOrder.map((kind) => (
-									<option key={kind} value={kind}>
-										{t(`infra.${kind}` as MessageKey)}
-									</option>
-								))}
-							</select>
-						</label>
-						{proximityKind && (
-							<label>
-								{t("proximity.radiusKm")}
-								<input
-									type="number"
-									min="1"
-									max="1500"
-									inputMode="numeric"
-									value={proximityKm}
+					<h3 className="tool-group-title">{t("proximity.title")}</h3>
+					<div className="tool-group-body">
+						<div className="layer-filter-row">
+							<label className="form-field">
+								{t("proximity.kindLabel")}
+								<select
+									className="control-select"
+									value={proximityKind}
 									onChange={(event) =>
-										onProximityChange(proximityKind, event.target.value)
+										onProximityChange(
+											event.target.value as "" | InfrastructureKind,
+											proximityKm,
+										)
 									}
-								/>
+								>
+									<option value="">{t("proximity.none")}</option>
+									{infrastructureKindOrder.map((kind) => (
+										<option key={kind} value={kind}>
+											{t(`infra.${kind}` as MessageKey)}
+										</option>
+									))}
+								</select>
 							</label>
-						)}
-						{proximityKind && (
-							<button
-								type="button"
-								className="text-button"
-								onClick={() => onProximityChange("", "100")}
-							>
-								{t("layers.filterClear")}
-							</button>
+							{proximityKind && (
+								<label className="form-field tool-field">
+									{t("proximity.radiusKm")}
+									<input
+										className="control-input tool-input"
+										type="number"
+										min="1"
+										max="1500"
+										inputMode="numeric"
+										value={proximityKm}
+										onChange={(event) =>
+											onProximityChange(proximityKind, event.target.value)
+										}
+									/>
+								</label>
+							)}
+							{proximityKind && (
+								<button
+									type="button"
+									className="btn btn-quiet btn-sm"
+									onClick={() => onProximityChange("", "100")}
+								>
+									{t("layers.filterClear")}
+								</button>
+							)}
+						</div>
+						{proximityKind && proximityResult && (
+							<div aria-live="polite">
+								<p role="status">
+									{t("proximity.summary", {
+										matched: proximityResult.matchedCount,
+										total: proximityResult.totalProvinces,
+										km: proximityKm,
+										kind: t(`infra.${proximityKind}` as MessageKey),
+									})}
+								</p>
+								{province &&
+									(() => {
+										const match = proximityResult.provinces.find(
+											(item) => item.geoId === province.id,
+										);
+										if (!match) return null;
+										return (
+											<p className="muted">
+												{t("proximity.nearestFacility", {
+													province: match.name,
+													facility: match.nearestPoiName,
+													code: match.nearestPoiCode,
+													km: formatNumber(match.distanceKm),
+												})}
+											</p>
+										);
+									})()}
+							</div>
 						)}
 					</div>
-					{proximityKind && proximityResult && (
-						<div aria-live="polite">
-							<p role="status">
-								{t("proximity.summary", {
-									matched: proximityResult.matchedCount,
-									total: proximityResult.totalProvinces,
-									km: proximityKm,
-									kind: t(`infra.${proximityKind}` as MessageKey),
-								})}
-							</p>
-							{province &&
-								(() => {
-									const match = proximityResult.provinces.find(
-										(item) => item.geoId === province.id,
-									);
-									if (!match) return null;
-									return (
-										<p className="muted">
-											{t("proximity.nearestFacility", {
-												province: match.name,
-												facility: match.nearestPoiName,
-												code: match.nearestPoiCode,
-												km: formatNumber(match.distanceKm),
-											})}
-										</p>
-									);
-								})()}
-						</div>
-					)}
 				</div>
 			)}
-			<SourceComparison
-				layers={data.indicators}
-				active={layer}
-				province={province}
-			/>
+			<div className="tool-group tool-group--wide">
+				<h3 className="tool-group-title">{t("mapResearch.filters")}</h3>
+				<div className="tool-group-body">{researchControls}</div>
+			</div>
+			<div className="tool-group tool-group--wide tool-group--sources">
+				<SourceComparison
+					layers={data.indicators}
+					active={layer}
+					province={province}
+				/>
+			</div>
 		</section>
 	);
 }

@@ -269,6 +269,7 @@ export const en = {
 	"layers.quality": "Quality: {quality}",
 	"layers.source": "Source: {publisher} · {title} · {license}",
 	"layers.airports": "Civil airports",
+	"layers.pointsTitle": "Reference points",
 	"layers.referencePoints": "{count} reference points",
 	"layers.compareSources": "Compare sources",
 	"layers.firstSource": "First source",
@@ -998,7 +999,7 @@ export const en = {
 	"layers.qualityUnavailableNote":
 		"Unavailable: no published figure for this province (distinct from zero).",
 
-	"proximity.title": "Spatial proximity filter",
+	"proximity.title": "Distance to infrastructure",
 	"proximity.kindLabel": "Infrastructure type",
 	"proximity.none": "No radius filter",
 	"proximity.radiusKm": "Max radius (km)",
@@ -1622,6 +1623,7 @@ export const en = {
 	"layers.family.investment": "Investment",
 	"layers.family.workforce": "Workforce",
 	"map.railAria": "Province index and selection rail",
+	"map.profileAria": "Selected place profile",
 	"map.provinceListAria": "All 34 provinces ordered north to south",
 	"map.provinceListHeader": "Provinces north to south ({count})",
 	"search.foundOne": "1 place found.",

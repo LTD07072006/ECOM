@@ -850,6 +850,7 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 				</div>
 			</div>
 
+			{/* Search and the trail it answers to share one place column. */}
 			<div className="workspace-search">
 				<GeoSearch
 					onSelect={selectSearchResult}
@@ -864,23 +865,22 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 						</button>
 					}
 				/>
+				<AdminBreadcrumbBar
+					profile={profile}
+					district={district}
+					districts={provinceDistricts}
+					districtsLoading={districtsLoading}
+					totalProvinces={coverage.total}
+					onResetCountry={resetProvinceSelection}
+					onResetDistrict={() => setDistrict(null)}
+					onSelectDistrict={(item) => {
+						setFocusedRetail(null);
+						setFocusedLocation(null);
+						setPickedSite(null);
+						setDistrict(item);
+					}}
+				/>
 			</div>
-
-			<AdminBreadcrumbBar
-				profile={profile}
-				district={district}
-				districts={provinceDistricts}
-				districtsLoading={districtsLoading}
-				totalProvinces={coverage.total}
-				onResetCountry={resetProvinceSelection}
-				onResetDistrict={() => setDistrict(null)}
-				onSelectDistrict={(item) => {
-					setFocusedRetail(null);
-					setFocusedLocation(null);
-					setPickedSite(null);
-					setDistrict(item);
-				}}
-			/>
 
 			<div className="map-toolbar">
 				<div className="map-toolbar-group map-toolbar-family">
@@ -1115,6 +1115,49 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 				)}
 			</div>
 
+			{/* The selected place reads as a report under the map, in page flow. */}
+			{(profile || profileError) && (
+				<section
+					className="workspace-profile"
+					aria-label={t("map.profileAria")}
+				>
+					{profileError && (
+						<p className="banner banner--error" role="status">
+							{t("map.profileError")}
+						</p>
+					)}
+					{profile && (
+						<div className="form-stack workspace-profile-body">
+							<GeoProfilePanel
+								key={profile.id}
+								profile={profile}
+								infrastructure={provinceInfrastructure}
+								activeCategoryFilter={microCategoryFilter}
+								onCategoryFilterChange={setMicroCategoryFilter}
+								onFocusMicroLocation={(item) => {
+									setFocusedRetail(null);
+									setFocusedLocation(item);
+								}}
+								onDetailModeChange={setDetailExpanded}
+								onDistrictSelect={(item) => {
+									setFocusedRetail(null);
+									setFocusedLocation(null);
+									setPickedSite(null);
+									setDistrict(item);
+								}}
+							/>
+						</div>
+					)}
+					{province && mergedLayers && (
+						<ProvinceTrend
+							layers={mergedLayers.indicators}
+							activeLayer={displayLayer}
+							province={province}
+						/>
+					)}
+				</section>
+			)}
+
 			<aside className="workspace-panel" aria-label={t("map.railAria")}>
 				<div className="workspace-panel-main">
 					{regionMode && (
@@ -1143,43 +1186,10 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 						/>
 					)}
 
-					{profileError && (
-						<p className="banner banner--error" role="status">
-							{t("map.profileError")}
-						</p>
-					)}
-					{profile ? (
-						<div className="form-stack">
-							<GeoProfilePanel
-								key={profile.id}
-								profile={profile}
-								infrastructure={provinceInfrastructure}
-								activeCategoryFilter={microCategoryFilter}
-								onCategoryFilterChange={setMicroCategoryFilter}
-								onFocusMicroLocation={(item) => {
-									setFocusedRetail(null);
-									setFocusedLocation(item);
-								}}
-								onDetailModeChange={setDetailExpanded}
-								onDistrictSelect={(item) => {
-									setFocusedRetail(null);
-									setFocusedLocation(null);
-									setPickedSite(null);
-									setDistrict(item);
-								}}
-							/>
-						</div>
-					) : (
+					{!profile && (
 						<div className="banner banner--info">
 							<span>{t("map.emptyPrompt")}</span>
 						</div>
-					)}
-					{province && mergedLayers && (
-						<ProvinceTrend
-							layers={mergedLayers.indicators}
-							activeLayer={displayLayer}
-							province={province}
-						/>
 					)}
 					<RetailPilotPanel
 						enabled={showRetail}

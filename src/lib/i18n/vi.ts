@@ -272,6 +272,7 @@ export const vi: Record<MessageKey, string> = {
 	"layers.quality": "Chất lượng: {quality}",
 	"layers.source": "Nguồn: {publisher} · {title} · {license}",
 	"layers.airports": "Sân bay dân dụng",
+	"layers.pointsTitle": "Điểm tham chiếu",
 	"layers.referencePoints": "{count} điểm tham chiếu",
 	"layers.compareSources": "Đối chiếu nguồn",
 	"layers.firstSource": "Nguồn thứ nhất",
@@ -1005,7 +1006,7 @@ export const vi: Record<MessageKey, string> = {
 	"layers.qualityUnavailableNote":
 		"Chưa có số liệu: địa bàn không có số liệu công bố (tách biệt hoàn toàn với giá trị 0).",
 
-	"proximity.title": "Lọc bán kính không gian",
+	"proximity.title": "Khoảng cách tới hạ tầng",
 	"proximity.kindLabel": "Loại hạ tầng",
 	"proximity.none": "Không lọc bán kính",
 	"proximity.radiusKm": "Bán kính tối đa (km)",
@@ -1626,6 +1627,7 @@ export const vi: Record<MessageKey, string> = {
 	"layers.family.investment": "Đầu tư",
 	"layers.family.workforce": "Lao động",
 	"map.railAria": "Bảng tra cứu và lựa chọn tỉnh",
+	"map.profileAria": "Hồ sơ địa bàn đang chọn",
 	"map.provinceListAria": "Danh sách 34 tỉnh xếp từ Bắc vào Nam",
 	"map.provinceListHeader": "Danh sách tỉnh từ Bắc vào Nam ({count})",
 	"search.foundOne": "Tìm thấy 1 địa bàn.",

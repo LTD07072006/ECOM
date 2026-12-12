@@ -20,10 +20,26 @@
 		"family"
 		"stage"
 		"controls"
+		"profile"
 		"rail"
 		"places";
 	min-height: calc(100dvh - 64px);
 	align-content: start;
+}
+
+/* The selected place reads as a report under the map, in page flow. */
+.workspace-profile {
+	grid-area: profile;
+	display: grid;
+	gap: var(--space-4);
+	padding: var(--space-4);
+	min-width: 0;
+	background: var(--lane-paper);
+	border-top: 1px solid var(--lane-rule);
+}
+
+.workspace-profile-body {
+	min-width: 0;
 }
 
 /* Header: one tight band above the map, rule below. */
@@ -37,6 +53,8 @@
 
 .workspace-search {
 	grid-area: search;
+	display: grid;
+	gap: var(--space-2);
 	padding: var(--space-2) var(--space-4) var(--space-2);
 	min-width: 0;
 }
@@ -153,6 +171,8 @@
 
 .stage-controls-slot {
 	grid-area: controls;
+	display: grid;
+	align-content: stretch;
 	min-width: 0;
 }
 
@@ -373,13 +393,107 @@
 	cursor: pointer;
 }
 
-/* Controls: a working strip under the map. */
+/* Controls: a compact, named tool strip under the map. */
 .layer-controls {
 	display: grid;
-	gap: var(--space-4);
+	gap: var(--space-3) var(--space-5);
 	padding: var(--space-4);
 	background: var(--lane-surface);
 	border-top: 1px solid var(--lane-rule);
+	align-content: start;
+}
+
+.tool-lead {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	justify-content: space-between;
+	gap: var(--space-3);
+	min-width: 0;
+}
+
+.tool-lead-actions {
+	margin-bottom: 1px;
+}
+
+.tool-group {
+	display: grid;
+	align-content: start;
+	gap: var(--space-2);
+	min-width: 0;
+	padding-top: var(--space-3);
+	border-top: 1px solid var(--lane-rule);
+}
+
+.tool-group-title {
+	margin: 0;
+	color: var(--lane-ink-2);
+	font-size: 0.75rem;
+	font-weight: 600;
+	letter-spacing: 0.01em;
+}
+
+.tool-group-body {
+	display: grid;
+	align-content: start;
+	gap: var(--space-2);
+	min-width: 0;
+}
+
+.tool-group-body > :where(p) {
+	margin: 0;
+}
+
+/* Inside the strip a field reads on one line: name, then a control with a
+   working measure instead of a page-wide box. */
+.layer-controls .form-field {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-1) var(--space-2);
+	font-size: 0.8125rem;
+	font-weight: 600;
+	color: var(--lane-ink-2);
+}
+
+.layer-controls .form-field :where(input, select) {
+	flex: 1 1 8rem;
+	width: auto;
+	min-width: 0;
+	max-width: 16rem;
+	min-height: 34px;
+	padding: 0.3rem 0.5rem;
+	border: 1px solid var(--lane-rule-strong);
+	border-radius: 6px;
+	background: var(--lane-card);
+	color: var(--lane-ink);
+	font-size: 0.8125rem;
+	font-weight: 400;
+}
+
+.layer-controls .form-field :where(input, select):focus-visible {
+	outline: 2px solid var(--lane-teal);
+	outline-offset: 2px;
+}
+
+.layer-controls .tool-field :where(input, select) {
+	flex: 0 1 8rem;
+	max-width: 9rem;
+}
+
+.layer-controls .tool-field--wide :where(select) {
+	flex: 1 1 auto;
+	width: 100%;
+	max-width: 22rem;
+}
+
+.layer-controls .research-criterion .form-field :where(select) {
+	flex: 1 1 12rem;
+	max-width: 22rem;
+}
+
+.layer-controls details {
+	min-width: 0;
 }
 
 .layer-controls-top {
@@ -398,12 +512,12 @@
 .layer-filter-row {
 	display: flex;
 	flex-wrap: wrap;
-	align-items: flex-end;
-	gap: var(--space-3);
+	align-items: center;
+	gap: var(--space-2) var(--space-3);
 }
 
 .layer-filter-row > label {
-	flex: 1 1 8rem;
+	flex: 0 1 auto;
 	min-width: 0;
 }
 
@@ -414,7 +528,17 @@
 .infra-kind-list {
 	display: flex;
 	flex-wrap: wrap;
-	gap: var(--space-2) var(--space-4);
+	gap: var(--space-1) var(--space-3);
+}
+
+.layer-controls .checkbox-field {
+	min-height: 32px;
+	padding: 0;
+	gap: var(--space-2);
+	align-items: center;
+	font-size: 0.8125rem;
+	font-weight: 500;
+	color: var(--lane-ink);
 }
 
 .infra-kind-dot {
@@ -983,15 +1107,259 @@
 	margin: 0.25rem 0;
 }
 
+/* Place trail: where you are, and the control that goes back up.
+   It sits inside the search block, on its own rule. */
+.admin-breadcrumb-bar {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: var(--space-2);
+	padding: var(--space-2) 0 0;
+	color: var(--lane-ink-2);
+	font-size: 0.8125rem;
+	border-top: 1px solid var(--lane-rule);
+}
+
+.admin-crumb-btn {
+	padding: 0.2rem 0;
+	border: 0;
+	background: transparent;
+	color: var(--lane-teal-deep);
+	font: inherit;
+	font-weight: 500;
+	text-align: left;
+	cursor: pointer;
+	text-decoration: underline;
+	text-decoration-color: color-mix(in oklab, var(--lane-teal) 35%, transparent);
+	text-underline-offset: 0.2em;
+	transition: text-decoration-color var(--duration-fast) var(--ease-out);
+}
+
+.admin-crumb-btn:hover {
+	text-decoration-color: currentColor;
+}
+
+.admin-crumb-btn:focus-visible {
+	outline: 2px solid var(--lane-teal);
+	outline-offset: 2px;
+}
+
+.admin-crumb-count {
+	color: var(--lane-ink-3);
+	font-size: 0.75rem;
+	font-variant-numeric: tabular-nums;
+}
+
+.admin-crumb-sep {
+	color: var(--lane-ink-3);
+	user-select: none;
+}
+
+.admin-crumb-group {
+	display: flex;
+	align-items: center;
+	gap: var(--space-2);
+	flex-wrap: wrap;
+	position: relative;
+	min-width: 0;
+}
+
+.admin-crumb-text.active {
+	font-weight: 600;
+	color: var(--lane-ink);
+}
+
+.admin-metric-chips {
+	display: flex;
+	gap: var(--space-1);
+	flex-wrap: wrap;
+}
+
+.admin-ward-chip {
+	padding: 0.1rem 0.4rem;
+	border: 1px solid var(--lane-rule);
+	border-radius: 4px;
+	background: var(--lane-card);
+	color: var(--lane-ink-2);
+	font-size: 0.6875rem;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.admin-ward-picker-wrapper {
+	position: relative;
+}
+
+.admin-ward-picker-toggle {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-2);
+	min-height: 28px;
+	max-width: 100%;
+	padding: 0.15rem 0.5rem;
+	border: 1px solid var(--lane-rule-strong);
+	border-radius: 6px;
+	background: var(--lane-card);
+	color: var(--lane-ink);
+	font: inherit;
+	font-size: 0.75rem;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.admin-ward-picker-toggle.active {
+	border-color: var(--lane-teal);
+	box-shadow: 0 0 0 2px rgb(8 107 96 / 0.16);
+}
+
+.picker-count {
+	padding: 0 0.3rem;
+	border-radius: 4px;
+	background: var(--lane-surface);
+	color: var(--lane-ink-2);
+	font-size: 0.6875rem;
+	font-variant-numeric: tabular-nums;
+}
+
+.admin-ward-popover {
+	position: absolute;
+	top: calc(100% + var(--space-1));
+	left: 0;
+	z-index: 100;
+	display: flex;
+	flex-direction: column;
+	width: min(18rem, calc(100vw - 3rem));
+	max-height: 18rem;
+	overflow: hidden;
+	background: var(--lane-card);
+	border: 1px solid var(--lane-rule-strong);
+	border-radius: 10px;
+	box-shadow: 0 18px 40px -20px rgb(20 45 67 / 0.4);
+}
+
+.admin-ward-search {
+	width: 100%;
+	padding: var(--space-2);
+	border: 0;
+	border-bottom: 1px solid var(--lane-rule);
+	background: var(--lane-surface);
+	color: var(--lane-ink);
+	font: inherit;
+	font-size: 0.8125rem;
+	outline: none;
+}
+
+.admin-ward-search:focus-visible {
+	box-shadow: inset 0 -2px 0 var(--lane-teal);
+}
+
+.admin-ward-loading,
+.admin-ward-empty {
+	padding: var(--space-4);
+	color: var(--lane-ink-3);
+	font-size: 0.8125rem;
+	text-align: center;
+}
+
+.admin-ward-list {
+	flex: 1;
+	margin: 0;
+	padding: 0;
+	overflow-y: auto;
+	list-style: none;
+}
+
+.admin-ward-option {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-1);
+	width: 100%;
+	padding: var(--space-2);
+	border: 0;
+	border-bottom: 1px solid var(--lane-rule);
+	background: transparent;
+	color: var(--lane-ink);
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+
+.admin-ward-option:hover {
+	background: var(--lane-teal-tint);
+}
+
+.ward-name {
+	font-size: 0.8125rem;
+	font-weight: 600;
+}
+
+.ward-meta {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-2);
+	color: var(--lane-ink-3);
+	font-size: 0.6875rem;
+}
+
+.ward-badge {
+	padding: 0.05rem 0.3rem;
+	border-radius: 4px;
+	font-size: 0.6875rem;
+}
+
+.ward-badge.current {
+	background: var(--lane-teal-tint);
+	color: var(--lane-teal-deep);
+}
+
+.ward-badge.advisory {
+	background: var(--lane-surface);
+	color: var(--lane-ink-2);
+}
+
+.ward-purchasing-power {
+	color: var(--lane-ink-2);
+	font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 48rem) {
+	.admin-breadcrumb-bar {
+		align-items: flex-start;
+		gap: var(--space-1) var(--space-2);
+	}
+
+	.admin-crumb-group {
+		width: 100%;
+	}
+
+	.admin-ward-picker-toggle {
+		min-height: 32px;
+	}
+
+	.admin-ward-popover {
+		left: 0;
+		right: 0;
+		width: 100%;
+	}
+}
+
 @media (min-width: 64rem) {
+	/* Two working columns, one document scroller: the map column ends with the
+	   tools strip, the place column ends with the province index, and the
+	   selected place continues full width underneath both. */
 	.workspace.database-map-workspace {
 		grid-template-columns: minmax(0, 1fr) clamp(17rem, 20vw, 20rem);
-		grid-template-rows: auto auto auto auto;
+		/* The map row keeps its design height; the tools row takes the slack so the
+		   map never leaves the first screen and no band opens under it. */
+		grid-template-rows: auto auto clamp(24rem, calc(100dvh - 18rem), 50rem) auto auto;
 		grid-template-areas:
 			"head     search"
 			"family   search"
 			"stage    rail"
-			"controls rail";
+			"controls rail"
+			"profile  profile";
 		align-items: start;
 	}
 	.stage-head {
@@ -1009,10 +1377,17 @@
 		padding-top: var(--space-1);
 		border-top: 1px solid var(--lane-rule);
 	}
+	/* Search and the administrative trail fill the top of the place column so
+	   its surface runs straight into the province index below. */
 	.workspace-search {
-		padding: var(--space-3) var(--space-5) var(--space-2);
+		align-self: stretch;
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-3);
+		padding: var(--space-3) var(--space-5) var(--space-4);
 		background: var(--lane-surface);
 		border-left: 1px solid var(--lane-rule);
+		border-bottom: 1px solid var(--lane-rule);
 		position: relative;
 		z-index: 20;
 	}
@@ -1042,36 +1417,91 @@
 		border-radius: 10px;
 		box-shadow: 0 18px 40px -20px rgb(20 45 67 / 0.4);
 	}
+	/* The trail stays one line in a narrow column; the same figures read in the
+	   legend beside the map and in the profile below it. */
+	.workspace-search .admin-metric-chips {
+		display: none;
+	}
+	.workspace-search .admin-breadcrumb-bar {
+		gap: var(--space-1) var(--space-2);
+	}
+	.workspace-search .admin-crumb-count {
+		display: none;
+	}
+	.stage-controls-slot {
+		align-self: start;
+	}
 	.layer-controls {
+		align-content: start;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
 		padding: var(--space-4) var(--space-5) var(--space-5) var(--space-6);
 	}
+	.layer-controls > .tool-lead,
+	.layer-controls > .tool-group--wide {
+		grid-column: 1 / -1;
+	}
+	/* The place column is page flow: it grows the document, never itself. */
 	.database-map-workspace .workspace-panel {
-		height: 0;
-		min-height: 100%;
-		overflow-y: auto;
-		padding: var(--space-3) var(--space-5) var(--space-5);
+		align-self: stretch;
+		overflow: visible;
+		padding: var(--space-3) var(--space-5) var(--space-4);
 		background: var(--lane-surface);
 		border-left: 1px solid var(--lane-rule);
 		border-top: 0;
 		border-radius: 0;
 	}
+	.database-map-workspace .workspace-panel-main {
+		padding-top: var(--space-1);
+	}
+	/* A denser index: 34 places stay scannable beside the map without turning
+	   the column into its own scroll area. */
+	.database-map-workspace .province-list-header {
+		padding-bottom: 2px;
+	}
+	.database-map-workspace .province-row {
+		min-height: 26px;
+		padding: 0.1rem 0.4rem;
+	}
+	.workspace-profile {
+		padding: var(--space-5) var(--space-6) var(--space-6);
+		background: var(--lane-surface);
+		border-top: 1px solid var(--lane-rule-strong);
+	}
+	/* A wide profile is a report: topic sections flow into columns instead of
+	   one 1300px line per figure. */
+	.workspace-profile .profile-panel {
+		grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr));
+		align-items: start;
+		gap: var(--space-4) var(--space-5);
+	}
+	.workspace-profile .profile-panel > :not(.profile-category) {
+		grid-column: 1 / -1;
+	}
+	.workspace-profile .profile-view-tabs {
+		max-width: 34rem;
+	}
+	/* Figures lead; the repeated source disclosure stays quiet. */
+	.workspace-profile .observation details > summary {
+		color: var(--lane-ink-3);
+		font-size: 0.75rem;
+		font-weight: 500;
+	}
 	.map-stage-body {
+		align-self: stretch;
 		padding: var(--space-3) var(--space-5) var(--space-4) var(--space-6);
 		grid-template-columns: minmax(0, 1fr) clamp(10rem, 14vw, 13.5rem);
 		grid-template-rows: minmax(0, 1fr);
-		height: clamp(26rem, calc(100dvh - 16rem), 50rem);
-		min-height: 26rem;
+		min-height: 0;
 	}
 	.stage-legend-column {
 		align-self: start;
-		max-height: 100%;
-		overflow-y: auto;
-		overscroll-behavior: contain;
+		overflow: visible;
 		padding-right: 2px;
 	}
 	.map-stage {
 		height: 100%;
 		min-height: 0;
+		max-height: 100%;
 	}
 	.stage-legend-column .layer-legend {
 		padding-top: 2px;
@@ -1278,222 +1708,6 @@
 	.layer-controls button:active:not(:disabled),
 	.filter-pill:active:not(:disabled) {
 		transform: none;
-	}
-}
-
-/* Admin Breadcrumb Bar Styles */
-.admin-breadcrumb-bar {
-	display: flex;
-	align-items: center;
-	flex-wrap: wrap;
-	gap: var(--space-2);
-	padding: var(--space-2) 0;
-	font-size: var(--text-sm);
-	color: var(--text-secondary);
-	border-bottom: 1px solid var(--border-hairline);
-	margin-bottom: var(--space-3);
-}
-
-.admin-crumb-btn {
-	background: transparent;
-	border: none;
-	cursor: pointer;
-	font-family: inherit;
-	font-size: inherit;
-	color: var(--accent-navy);
-	text-decoration: underline;
-	text-decoration-color: transparent;
-	transition: text-decoration-color 0.2s ease;
-	padding: var(--space-1);
-}
-
-.admin-crumb-btn:hover {
-	text-decoration-color: currentColor;
-}
-
-.admin-crumb-sep {
-	color: var(--border-strong);
-	user-select: none;
-}
-
-.admin-crumb-group {
-	display: flex;
-	align-items: center;
-	gap: var(--space-2);
-	flex-wrap: wrap;
-	position: relative;
-}
-
-.admin-crumb-text.active {
-	font-weight: 600;
-	color: var(--accent-teal);
-}
-
-/* Metric Chips */
-.admin-metric-chips {
-	display: flex;
-	gap: var(--space-1);
-	flex-wrap: wrap;
-}
-
-.admin-ward-chip {
-	background: var(--bg-card);
-	border: 1px solid var(--border-hairline);
-	border-radius: var(--radius-control);
-	padding: calc(var(--space-1) / 2) var(--space-2);
-	font-size: var(--text-xs);
-	white-space: nowrap;
-	color: var(--text-secondary);
-}
-
-/* Ward Picker */
-.admin-ward-picker-wrapper {
-	position: relative;
-}
-
-.admin-ward-picker-toggle {
-	background: var(--bg-surface);
-	border: 1px solid var(--border-strong);
-	border-radius: var(--radius-control);
-	padding: var(--space-1) var(--space-2);
-	font-size: var(--text-sm);
-	cursor: pointer;
-	display: flex;
-	align-items: center;
-	gap: var(--space-1);
-	min-width: 120px;
-	justify-content: space-between;
-}
-
-.admin-ward-picker-toggle.active {
-	border-color: var(--accent-teal);
-	box-shadow: 0 0 0 1px rgba(0, 128, 128, 0.2);
-}
-
-.picker-count {
-	font-size: var(--text-xs);
-	background: var(--bg-card);
-	padding: 0 var(--space-1);
-	border-radius: 4px;
-	color: var(--text-secondary);
-}
-
-.admin-ward-popover {
-	position: absolute;
-	top: calc(100% + var(--space-1));
-	left: 0;
-	z-index: 100;
-	width: 280px;
-	max-height: 18rem;
-	background: var(--bg-surface);
-	border: 1px solid var(--border-strong);
-	border-radius: var(--radius-control);
-	box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-	display: flex;
-	flex-direction: column;
-	overflow: hidden;
-}
-
-.admin-ward-search {
-	width: 100%;
-	padding: var(--space-2);
-	border: none;
-	border-bottom: 1px solid var(--border-hairline);
-	background: var(--bg-card);
-	font-size: var(--text-sm);
-	outline: none;
-}
-
-.admin-ward-search:focus {
-	background: #fff;
-}
-
-.admin-ward-loading,
-.admin-ward-empty {
-	padding: var(--space-4);
-	text-align: center;
-	color: var(--text-secondary);
-	font-style: italic;
-}
-
-.admin-ward-list {
-	list-style: none;
-	margin: 0;
-	padding: 0;
-	overflow-y: auto;
-	flex: 1;
-}
-
-.admin-ward-option {
-	width: 100%;
-	text-align: left;
-	background: transparent;
-	border: none;
-	border-bottom: 1px solid var(--border-hairline);
-	padding: var(--space-2);
-	cursor: pointer;
-	transition: background 0.1s;
-	display: flex;
-	flex-direction: column;
-	gap: var(--space-1);
-}
-
-.admin-ward-option:hover {
-	background: var(--bg-card);
-}
-
-.ward-name {
-	font-weight: 500;
-	color: var(--text-primary);
-}
-
-.ward-meta {
-	display: flex;
-	justify-content: space-between;
-	align-items: center;
-	font-size: var(--text-xs);
-	color: var(--text-secondary);
-}
-
-.ward-badge {
-	padding: 2px 6px;
-	border-radius: 4px;
-	font-size: 0.7rem;
-	text-transform: uppercase;
-	letter-spacing: 0.5px;
-}
-
-.ward-badge.current {
-	background: rgba(0, 128, 128, 0.1);
-	color: var(--accent-teal);
-}
-
-.ward-badge.advisory {
-	background: rgba(0, 0, 0, 0.05);
-	color: var(--text-secondary);
-}
-
-.ward-purchasing-power {
-	font-weight: 600;
-	color: var(--accent-navy);
-}
-
-@media (max-width: 768px) {
-	.admin-breadcrumb-bar {
-		flex-direction: column;
-		align-items: flex-start;
-		gap: var(--space-1);
-	}
-
-	.admin-crumb-group {
-		width: 100%;
-		justify-content: flex-start;
-	}
-
-	.admin-ward-popover {
-		width: 100%;
-		left: 0;
-		right: 0;
 	}
 }
 

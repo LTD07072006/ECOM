@@ -23,6 +23,32 @@ async function expectNoHorizontalOverflow(page: Page) {
 	expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth);
 }
 
+/**
+ * The workspace scrolls once: the document. Popups (search results, the ward
+ * picker, the comparison overlay) may scroll inside themselves; layout regions
+ * may not.
+ */
+async function innerScrollers(page: Page) {
+	return page.evaluate(() => {
+		const root = document.querySelector(".database-map-workspace");
+		if (!root) return ["workspace-missing"];
+		const skip =
+			".search-results, .admin-ward-list, .admin-ward-popover, .comparison-panel, textarea";
+		const found: string[] = [];
+		for (const el of Array.from(root.querySelectorAll<HTMLElement>("*"))) {
+			const overflowY = getComputedStyle(el).overflowY;
+			if (!/(auto|scroll)/.test(overflowY)) continue;
+			if (el.matches(skip) || el.closest(skip)) continue;
+			if (el.scrollHeight - el.clientHeight > 2) {
+				found.push(
+					`${el.className || el.tagName}: ${el.scrollHeight}>${el.clientHeight}`,
+				);
+			}
+		}
+		return found;
+	});
+}
+
 test("wide desktop: one toolbar, broad map, legend beside the map top edge", async ({
 	page,
 }) => {
@@ -58,9 +84,13 @@ test("wide desktop: one toolbar, broad map, legend beside the map top edge", asy
 	expect(Math.abs(legend.y - map.y)).toBeLessThanOrEqual(32);
 	expect(legend.width).toBeLessThanOrEqual(260);
 
-	// The place rail follows the search controls without a reserved empty row.
+	// The place column is one surface: the search block ends exactly where the
+	// province rail begins, so no paper band is left under the search field.
 	expect(search.y).toBeLessThan(map.y);
 	expect(search.x).toBeGreaterThanOrEqual(rail.x);
+	expect(Math.abs(search.y + search.height - rail.y)).toBeLessThanOrEqual(1);
+
+	// Locating controls read in one line inside that column.
 	const compare = await box(page, ".workspace-compare");
 	const filters = await box(page, ".geo-search-filters > summary");
 	if (!compare || !filters) throw new Error("Place rail controls are missing");
@@ -84,6 +114,97 @@ test("wide desktop: one toolbar, broad map, legend beside the map top edge", asy
 		page.locator(".stage-controls-slot .layer-controls"),
 	).toBeVisible();
 	await expectNoHorizontalOverflow(page);
+	expect(await innerScrollers(page)).toEqual([]);
+});
+
+test("desktop: breadcrumb follows the search, tools stay compact and grouped", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await openWorkspace(page, "en");
+
+	const search = await box(page, ".workspace-search");
+	const crumb = await box(page, ".admin-breadcrumb-bar");
+	const map = await box(page, ".map-stage");
+	const tools = await box(page, ".layer-controls");
+	const list = await box(page, ".province-list-section");
+	if (!search || !crumb || !map || !tools || !list)
+		throw new Error("Workspace regions are missing");
+
+	// The administrative trail belongs under the search field it answers to.
+	expect(crumb.y).toBeGreaterThanOrEqual(search.y);
+	expect(crumb.y + crumb.height).toBeLessThanOrEqual(search.y + search.height);
+	expect(crumb.y).toBeLessThan(map.y);
+
+	// Tools sit directly below the map; the place column runs beside it and the
+	// tools still precede the index in focus order.
+	expect(tools.y).toBeGreaterThanOrEqual(map.y + map.height);
+	expect(list.y).toBeGreaterThanOrEqual(map.y - 1);
+	expect(
+		await page.evaluate(() => {
+			const toolsSlot = document.querySelector(".stage-controls-slot");
+			const places = document.querySelector(".province-list-section");
+			if (!toolsSlot || !places) return false;
+			return Boolean(
+				toolsSlot.compareDocumentPosition(places) &
+					Node.DOCUMENT_POSITION_FOLLOWING,
+			);
+		}),
+	).toBe(true);
+	expect(tools.height).toBeLessThan(560);
+
+	// Grouped tools: named groups instead of a wall of bare fields.
+	const titles = await page
+		.locator(".layer-controls .tool-group-title")
+		.allTextContents();
+	expect(titles.length).toBeGreaterThanOrEqual(3);
+	expect(new Set(titles.map((text) => text.trim())).size).toBe(titles.length);
+
+	// Controls keep a working measure: no full-width giant selects or fields.
+	const widths = await page.evaluate(() =>
+		Array.from(
+			document.querySelectorAll<HTMLElement>(
+				".layer-controls select, .layer-controls input:not([type=checkbox])",
+			),
+		).map((el) => Math.round(el.getBoundingClientRect().width)),
+	);
+	expect(widths.length).toBeGreaterThan(2);
+	for (const width of widths) expect(width).toBeLessThanOrEqual(360);
+
+	// No developer jargon leaks into a public tool label.
+	const toolsText = (
+		await page.locator(".layer-controls").innerText()
+	).toLowerCase();
+	expect(toolsText).not.toContain("postgis");
+	expect(toolsText).not.toContain("st_dwithin");
+	expect(await innerScrollers(page)).toEqual([]);
+});
+
+test("desktop: selecting a place reads as a wide profile below the tools", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await openWorkspace(page, "en");
+
+	await page.locator(".province-row", { hasText: "Hà Nội" }).first().click();
+	const profile = page.locator(".profile-panel").first();
+	await expect(profile).toBeVisible({ timeout: 25_000 });
+
+	const tools = await box(page, ".layer-controls");
+	const panel = await box(page, ".profile-panel");
+	const crumb = await box(page, ".admin-breadcrumb-bar");
+	if (!tools || !panel || !crumb) throw new Error("Profile layout is missing");
+
+	expect(panel.width).toBeGreaterThan(560);
+	expect(panel.y).toBeGreaterThanOrEqual(tools.y + tools.height - 1);
+
+	// The trail that answers "where am I" is still on the first screen.
+	expect(crumb.y).toBeLessThan(280);
+	await expect(page.locator(".admin-breadcrumb-bar")).toContainText("Hà Nội");
+
+	// A long profile scrolls the page, never its own box.
+	expect(await innerScrollers(page)).toEqual([]);
+	await expectNoHorizontalOverflow(page);
 });
 
 test("laptop: legend bins stay beside the map in the first viewport", async ({
@@ -98,6 +219,7 @@ test("laptop: legend bins stay beside the map in the first viewport", async ({
 	expect(Math.abs(legend.y - map.y)).toBeLessThanOrEqual(4);
 	await expect(page.locator(".layer-legend-list li").first()).toBeInViewport();
 	await expectNoHorizontalOverflow(page);
+	expect(await innerScrollers(page)).toEqual([]);
 });
 
 test("phone: search above a full-width map, legend under it, no overflow", async ({
@@ -107,17 +229,21 @@ test("phone: search above a full-width map, legend under it, no overflow", async
 	await openWorkspace(page, "vi");
 
 	const search = await box(page, ".workspace-search");
+	const crumb = await box(page, ".admin-breadcrumb-bar");
 	const toolbar = await box(page, ".map-toolbar");
 	const map = await box(page, ".map-stage");
 	const legend = await box(page, ".stage-legend-column");
-	expect(search && toolbar && map && legend).toBeTruthy();
-	if (!search || !toolbar || !map || !legend) return;
+	expect(search && crumb && toolbar && map && legend).toBeTruthy();
+	if (!search || !crumb || !toolbar || !map || !legend) return;
 
+	// Visual order matches focus order: search, trail, family, map.
+	expect(crumb.y).toBeGreaterThanOrEqual(search.y);
+	expect(crumb.y + crumb.height).toBeLessThanOrEqual(toolbar.y + 1);
 	expect(search.y).toBeLessThan(toolbar.y);
 	expect(toolbar.y + toolbar.height).toBeLessThanOrEqual(map.y);
 	expect(map.x).toBeLessThanOrEqual(16);
 	expect(map.width).toBeGreaterThanOrEqual(350);
-	expect(map.y).toBeLessThan(575);
+	expect(map.y).toBeLessThan(600);
 	expect(legend.y).toBeGreaterThanOrEqual(map.y + map.height - 1);
 
 	// Advanced year and overlay controls stay behind one named disclosure.
@@ -142,6 +268,7 @@ test("phone: search above a full-width map, legend under it, no overflow", async
 		"data-map-status",
 		"ready",
 	);
+	expect(await innerScrollers(page)).toEqual([]);
 });
 
 test("tablet: map precedes the legend with no horizontal overflow", async ({
@@ -164,6 +291,7 @@ test("tablet: map precedes the legend with no horizontal overflow", async ({
 	// Layer tools answer "what am I looking at" before the long place list.
 	expect(controls.y).toBeLessThan(provinceList.y);
 	await expectNoHorizontalOverflow(page);
+	expect(await innerScrollers(page)).toEqual([]);
 
 	// Every family stays reachable once the toolbar wraps on a narrow viewport.
 	for (const label of ["Population", "Economy", "E-commerce", "Investment"]) {
@@ -230,12 +358,16 @@ test("320 phone: map in the first viewport, layer tools before the province list
 	await page.locator(".province-row").first().focus();
 	await page.keyboard.press("Enter");
 	await expect(
-		page.locator(".workspace-panel-main .form-stack").first(),
+		page.locator(".workspace-profile .profile-panel").first(),
 	).toBeVisible({ timeout: 20_000 });
-	const rail = await box(page, ".workspace-panel-main");
+	const profile = await box(page, ".workspace-profile");
 	const tools = await box(page, ".stage-controls-slot");
-	expect(rail && tools).toBeTruthy();
-	if (rail && tools) expect(tools.y).toBeLessThan(rail.y);
+	const list = await box(page, ".province-list-section");
+	expect(profile && tools && list).toBeTruthy();
+	if (profile && tools && list) {
+		expect(tools.y).toBeLessThan(profile.y);
+		expect(profile.y).toBeLessThan(list.y);
+	}
 	await expectNoHorizontalOverflow(page);
 });
 
