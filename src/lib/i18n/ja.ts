@@ -37,6 +37,9 @@ export const ja: Partial<Record<MessageKey, string>> = {
 	"screen.expressway": "高速道路インターチェンジ",
 	"screen.caveat":
 		"セクター フィットは推奨事項です。証拠が欠けていると一致しません。",
+	"screen.verificationContact": "工業団地の管理機関に問い合わせる",
+	"screen.verificationDraft": "確認チェックリストを開いて問い合わせの下書きを作る",
+	"screen.verificationIntro": "次の項目の確認にご協力ください：",
 	"district.tab": "地区とサブエリア",
 	"district.current": "現在のコミューンレベル単位",
 	"district.advisory": "諮問区域 · 現在の行政単位ではない",
@@ -135,7 +138,7 @@ export const ja: Partial<Record<MessageKey, string>> = {
 	"guide.link": "投資家向けガイドと役立つ情報源",
 	"guide.title": "ベトナムへの投資を始める",
 	"guide.intro":
-		"以下の手順を使用して、関連当局やアドバイザーへの質問を準備してください。要件は投資家、活動、場所によって異なります。",
+		"次の手順で、関係当局やアドバイザーに聞く質問を準備してください。要件は投資家、事業内容、場所によって異なります。",
 	"guide.step1": "活動、顧客、投資モデルを定義します。",
 	"guide.step2":
 		"場所、インフラストラクチャ、利用可能な市場データを調査して比較します。",
@@ -144,11 +147,11 @@ export const ja: Partial<Record<MessageKey, string>> = {
 	"guide.step4": "プロジェクトの敷地、土地、建設、環境、雇用要件を確認します。",
 	"guide.step5":
 		"該当する地方自治体に問い合わせるか、選択した場所に問い合わせを送信してください。",
-	"guide.sources": "さらに読む",
+	"guide.sources": "参考資料",
 	"guide.sourceCaution":
 		"外部ガイダンスは古いものである可能性があります。行動する前に、発行日、現在の規則、および責任当局を確認してください。",
 	"guide.investVietnam": "ベトナムへの投資: 投資ガイダンス",
-	"guide.company": "Invest Vietnam: 外国投資会社の設立",
+	"guide.company": "ベトナムへの投資: 外国投資会社の設立",
 	"guide.land": "ベトナムへの投資: 投資プロジェクト用の土地",
 	"guide.explore": "地図上の場所を探索する",
 	"guide.date":
@@ -181,12 +184,12 @@ export const ja: Partial<Record<MessageKey, string>> = {
 	"home.lede":
 		"地図から始めて、ベトナム全土の検証済みのコンテキスト、場所、投資シグナルを探索します。",
 	"home.decisionLink": "小売シナリオを検討する",
-	"home.catalogEffective": "管理カタログ有効 {date}",
+	"home.catalogEffective": "行政カタログの有効日 {date}",
 	"home.trustNote":
-		"すべての図は、そのソース、期間、および限界を示しています。",
+		"すべての数値には出典・期間・制約が表示されます。",
 	"map.workspace": "ベトナム地図ワークスペース",
 	"map.coverage": "{total} 省のうち {ready} 省の境界を公開済み。",
-	"map.coverageNone": "省境は公表されていない。",
+	"map.coverageNone": "省境はまだ公開されていません。",
 	"map.coverageAria": "ジオメトリの範囲",
 	"map.layersUnavailable": "テーマレイヤーは一時的に利用できません。",
 	"map.profileError":
@@ -293,7 +296,7 @@ export const ja: Partial<Record<MessageKey, string>> = {
 	"profile.reviewCurrent": "現在のレビュー",
 	"profile.reviewDueShort": "レビュー期限",
 	"quality.verified": "検証済み",
-	"quality.supported": "サポートされている",
+	"quality.supported": "裏付けあり",
 	"quality.unavailable": "利用不可",
 	"shortlist.save": "候補リストに保存",
 	"shortlist.saved": "候補リストに保存されました",
@@ -363,19 +366,19 @@ export const ja: Partial<Record<MessageKey, string>> = {
 	"privacy.title": "お問い合わせのプライバシー通知",
 	"privacy.version": "通知バージョン {version}",
 	"privacy.controllerBefore":
-		"{controller} は問い合わせデータを担当します。接触",
-	"privacy.controllerAfter": "。",
+		"{controller} が問い合わせデータの管理責任者です。詳細は",
+	"privacy.controllerAfter": "をご覧ください。",
 	"privacy.noContact":
 		"この環境では、プライバシーに関する連絡先の詳細がまだ公開されていません。",
 	"privacy.purposeTitle": "目的と同意",
 	"privacy.purposeBody":
-		"当社は、お客様の電子メール、メッセージ、選択した場所、およびお客様が提供したオプションの詳細を使用して、お客様のリクエストを検討し、お客様に返答します。電子メール通知が有効になっている場合、オペレーターが開示する電子メール サービス プロバイダーを通じて確認電子メールが送信されます。同意ボックスを選択してフォームを送信すると、この使用に同意したものとみなされます。フォームには通知のバージョンと提出時間が記録されます。",
+		"運営者は、お客様のメール、メッセージ、選択した場所、任意でご提供いただいた情報を、お問い合わせの確認と返信に使用します。メール通知が有効な場合、確認メールは運営者が明示するメール配信事業者を通じて送信されます。同意欄にチェックしてフォームを送信すると、この利用に同意したものとみなされます。フォームには通知のバージョンと送信時刻が記録されます。",
 	"privacy.retentionTitle": "アクセスと保持",
 	"privacy.retentionBody":
-		"認定されたレビュー担当者はあなたの問い合わせを読み、その対応を記録することができます。問い合わせの匿名化期限は、チームの最後の更新または提出から 12 か月後のいちじ遅い方で、提出から 24 か月以内です。集計アクティビティと監査タイムスタンプはレポート用に保存できます。バックアップ コピーは、オペレータのバックアップ スケジュールに従って失効します。",
+		"権限を持つ確認担当者は、お問い合わせを閲覧し、対応内容を記録できます。お問い合わせは、チームによる最終更新または送信のいずれか遅い方から 12 か月後、遅くとも送信から 24 か月後に匿名化されます。集計した利用状況と監査タイムスタンプは、報告のために保存される場合があります。バックアップは運営者のバックアップ計画に従って失効します。",
 	"privacy.requestsTitle": "プライバシーのリクエスト",
 	"privacy.requestsBody":
-		"アクセス、修正、削除をリクエストする場合、または同意を撤回する場合は、上記のプライバシー連絡先を使用してください。可能であれば、問い合わせ参照コードを含めてください。権限のあるスタッフは、消去リクエストまたは同意の撤回時にあなたの問い合わせを匿名化することができ、同意を撤回するとそれ以降の処理は停止されます。機密文書や資格情報の送信は避けてください。",
+		"開示・訂正・削除の請求、または同意の撤回は、上記のプライバシー連絡先までお願いします。お問い合わせ参照コードがあれば添えてください。権限を持つ担当者は、消去請求または同意の撤回があった場合にお問い合わせを匿名化でき、同意を撤回すると以降の処理は停止します。機密文書や認証情報は送らないでください。",
 	"decision.title": "小売市場を探索する",
 	"decision.lede":
 		"公開されている省の状況を比較し、重み付け評価に十分な証拠があるかどうかを確認します。",
@@ -787,7 +790,7 @@ export const ja: Partial<Record<MessageKey, string>> = {
 	"status.title": "投資に関する問い合わせを追跡する",
 	"status.intro":
 		"問い合わせ参照コードと、送信時に使用したメールアドレスを入力して処理状況を確認します。",
-	"status.referenceCode": "参考コード",
+	"status.referenceCode": "参照コード",
 	"status.referencePlaceholder": "INQ-2026-XXXXXXXX",
 	"status.email": "提出メール",
 	"status.submit": "ステータスを確認する",
@@ -798,7 +801,7 @@ export const ja: Partial<Record<MessageKey, string>> = {
 	"status.progressAria": "お問い合わせの処理状況",
 	"status.submittedAt": "提出済み",
 	"status.updatedAt": "最終更新日",
-	"status.placesAttached": "付属地域",
+	"status.placesAttached": "関連する地域",
 	"status.timelineTitle": "ステータスのマイルストーン",
 	"status.eventSubmitted": "お問い合わせを受け付けました",
 	"status.eventStatusChanged": "ステータス更新: {from} → {to}",
@@ -980,11 +983,15 @@ export const ja: Partial<Record<MessageKey, string>> = {
 	"common.undo": "元に戻す",
 	"common.confirm": "確認する",
 	"nav.mainAria": "プライマリナビゲーション",
-	"nav.map": "地方の地図",
+	"nav.map": "省別マップ",
 	"nav.investorGuide": "投資家ガイド",
 	"nav.parcels": "工業用地",
-	"nav.projects": "サイトプロジェクト",
+	"nav.projects": "現地プロジェクト",
 	"nav.requestSupport": "サポートをリクエストする",
+	"nav.customerResearch": "顧客調査",
+	"nav.siteVisit": "現地視察・行程",
+	"nav.menu": "メニュー",
+	"nav.current": "現在",
 	"notFound.title": "ページが見つかりません",
 	"notFound.body":
 		"リクエストしたページは存在しないか、移動した可能性があります。",
@@ -1013,6 +1020,14 @@ export const ja: Partial<Record<MessageKey, string>> = {
 	"decision.confirmReset": "リセットの確認",
 	"decision.filterProvinces": "省をフィルタリングする",
 	"decision.loadShortlist": "保存された候補リストからロード ({count})",
+	"decision.sensitivityTitle": "重みの感度",
+	"decision.sensitivityExploratory": "公開データに基づく探索的な比較です。",
+	"decision.sensitivityUnavailable": "2 つ以上の省のスコアが比較可能になると感度を算出できます。",
+	"decision.sensitivityMethod": "5 ポイント刻みで {count} 通りのシナリオを試算します。残りの重みは現在の比率を保ちます。",
+	"decision.sensitivityReversal": "{criterion} が {weight} に達すると {from} から {to} に変わります。",
+	"decision.sensitivityScenarios": "すべての重みシナリオを見る",
+	"decision.sensitivityWinner": "1 位の省",
+	"decision.evidenceReadUnavailable": "顧客ニーズの根拠は一時的に利用できません。",
 	"retail.whatIfTwoProvinceNote":
 		"2 つの省のみの最小-最大スコアにより、バイナリ 100 対 0 分割が強制されます。加重複合スコアを得るために 3 番目の省を追加します。生の比率を以下に示します。",
 	"retail.whatIfRatioCol": "比例シェア",
