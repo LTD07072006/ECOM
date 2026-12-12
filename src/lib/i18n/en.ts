@@ -96,7 +96,7 @@ export const en = {
 	"district.empty": "No sub-areas match. Try changing your filters.",
 	"retail.evidenceContext":
 		"The national household survey provides spending context. Market Entry scoring uses separately verified provincial customer-needs evidence.",
-	"retail.evidenceSource": "National Statistics Office household survey (2024)",
+	"retail.evidenceSource": "National Statistics Office household survey (2025)",
 	"profile.parksExternal":
 		"Explore the Invest Vietnam industrial zones directory (external; verify local details and currency).",
 	"region.saveName": "Name this comparison",

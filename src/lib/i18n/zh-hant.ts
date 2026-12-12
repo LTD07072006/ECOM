@@ -74,7 +74,7 @@ export const zhHant: Partial<Record<MessageKey, string>> = {
 	"district.empty": "無 sub-areas 符合. 嘗試 變更 您的 篩選條件.",
 	"retail.evidenceContext":
 		"全國住戶調查提供支出背景。市場進入評分使用另行查核的省級客戶需求證據。",
-	"retail.evidenceSource": "國家統計局住戶調查（2024）",
+	"retail.evidenceSource": "越南國家統計局住戶調查（2025）",
 	"profile.parksExternal":
 		"Explore 該 Invest 越南 工業 區 directory (external; verify local details 與 currency).",
 	"region.saveName": "姓名 此 比較",

@@ -100,7 +100,7 @@ export const vi: Record<MessageKey, string> = {
 	"district.empty": "Không có khu vực phù hợp. Hãy thử đổi bộ lọc.",
 	"retail.evidenceContext":
 		"Khảo sát mức sống dân cư cung cấp bối cảnh chi tiêu. Điểm gia nhập thị trường dùng khảo sát nhu cầu riêng đã được xác minh theo tỉnh.",
-	"retail.evidenceSource": "Khảo sát mức sống dân cư 2024 của Cục Thống kê",
+	"retail.evidenceSource": "Khảo sát mức sống dân cư 2025 của Cục Thống kê",
 	"profile.parksExternal":
 		"Xem danh mục khu công nghiệp Invest Vietnam (trang ngoài; cần xác minh thông tin địa phương và thời điểm cập nhật).",
 	"region.saveName": "Tên bản so sánh",

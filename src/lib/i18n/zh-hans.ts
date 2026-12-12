@@ -70,7 +70,7 @@ export const zhHans: Partial<Record<MessageKey, string>> = {
 	"district.empty": "没有符合条件的子区域。请尝试更改筛选条件。",
 	"retail.evidenceContext":
 		"全国住户调查提供支出背景。市场进入评分使用另行核实的省级客户需求证据。",
-	"retail.evidenceSource": "国家统计局住户调查（2024）",
+	"retail.evidenceSource": "越南国家统计局住户调查（2025）",
 	"profile.parksExternal":
 		"浏览 Invest Vietnam 工业园区目录（外部网站；请核实当地详情和币种）。",
 	"region.saveName": "为此比较命名",
