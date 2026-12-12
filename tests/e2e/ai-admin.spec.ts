@@ -30,7 +30,8 @@ test("AI admin supports keyboard setup, ordered fallback and logout on a phone",
 		}
 		await route.fulfill({ json: { ok: true } });
 	});
-	await page.goto("/admin/ai?lang=vi");
+	const base = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000";
+	await page.goto(`${base}/admin/ai?lang=vi`);
 	await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
 		"content",
 		/noindex/,
