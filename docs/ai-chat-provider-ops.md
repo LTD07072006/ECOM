@@ -7,10 +7,19 @@ vẫn chỉ dùng Anthropic qua `ANTHROPIC_API_KEY` hoặc `ANTHROPIC_AUTH_TOKEN
 ## 1. Quản trị qua `/admin/ai`
 
 Đăng nhập bằng mã **steward** của ECOM, không dùng khóa CLIProxyAPI. Phiên riêng có hiệu lực tối đa
-15 phút. Trong **Tài khoản CLIProxyAPI**, chọn OpenAI hoặc xKiro, nhập khóa API do tổ chức cấp và
-các tên mô hình theo tài liệu của nhà cung cấp (không thêm tiền tố `codex/` hoặc `xkiro/`). Mỗi nhà
-cung cấp có một khóa. Không dùng cookie hay gói đăng ký cá nhân. **Kiểm tra kết nối** đọc cấu hình
-và danh sách mô hình từ gateway, không xác thực quyền truy cập hay số dư ở nhà cung cấp.
+15 phút. Trong **Tài khoản CLIProxyAPI**, chọn nhà cung cấp:
+
+- **Codex (OAuth)**: mở liên kết đăng nhập OpenAI ở thẻ mới, đăng nhập bằng tài khoản được phép
+  dùng cho ECOM. Khi trình duyệt chuyển về `http://localhost:1455/auth/callback`, sao chép toàn bộ
+  địa chỉ và dán vào ô xác nhận ở thẻ quản trị ban đầu, kể cả khi trang localhost không mở được.
+  Hoàn tất trong 5 phút. Đường dẫn chứa mã dùng một lần, không gửi qua chat hay lưu vào log.
+  Gateway giữ PKCE và token, ECOM đọc danh sách mô hình sau khi liên kết. Nếu hết hạn, hủy và bắt đầu lại.
+- **xKiro (API key)**: nhập khóa API do tổ chức cấp và tên mô hình, mỗi dòng một tên, không thêm
+  tiền tố `xkiro/`. Không nhập mật khẩu hay token OAuth vào ô khóa API.
+
+Mỗi nhà cung cấp có một tài khoản. **Kiểm tra kết nối** đọc danh sách mô hình từ gateway,
+không kiểm tra số dư hay gửi câu hỏi thật. Để đổi tài khoản Codex, bỏ chọn mô hình của tài khoản,
+lưu, gỡ liên kết rồi đăng nhập lại. Gỡ chỉ xóa thông tin ở gateway, không thu hồi quyền ở OpenAI.
 
 Chọn mô hình chính, tùy chọn một mô hình dự phòng, rồi **Lưu cấu hình**. Chỉ các yêu cầu đã được
 phép dùng AI mới sử dụng lựa chọn này, ở chế độ `strict`. Chọn **Chỉ dùng quy tắc dữ liệu ECOM**
@@ -30,7 +39,11 @@ docker compose -p ecom-prod --env-file "$HOME/deploy/ecom/.env" --profile ai up 
 
 Script từ chối ghi đè cấu hình cũ. Gateway v8 chỉ ở mạng Docker `ai`, không công bố cổng, không
 chuyển tiếp giao diện gốc. Chỉ dùng **một** app ghi vào gateway riêng này: API v8 thay cả danh sách.
-Không chỉnh song song từ công cụ khác. Khóa nhà cung cấp nằm trong `ai/gateway/config.yaml`;
+Không chỉnh song song từ công cụ khác. Khóa xKiro nằm trong `ai/gateway/config.yaml`,
+credential OAuth của Codex nằm trong `ai/gateway/auth/`. Không trộn `api-keys.codex` với OAuth:
+nếu đã cấu hình khóa Codex cũ, gỡ khóa ở gateway trước khi chuyển sang giao diện này.
+Không dùng tài khoản OAuth cho khách ẩn danh, kể cả khi bật AI công khai.
+
 `ai/state/chat.json` chỉ chứa tên mô hình. Bảo mật cả bản sao lưu và `.env`, không in `compose config`.
 Thay chứng chỉ TLS và bản sao `ai/state/cert.pem` trước 365 ngày rồi khởi động lại gateway và app.
 Nếu có Cloudflare Access, bảo vệ cả `/admin/ai` và `/api/admin/ai` bằng cùng chính sách steward.
@@ -94,7 +107,7 @@ Alias phải được khai báo trước trên gateway. Repo chỉ chấp nhận
 (ví dụ `codex/gpt-5-codex`, `xkiro/deepseek/deepseek-v4.1-flash`), tương ứng `prefix` trên credential
 của gateway. Bỏ trống thì dùng hai alias mặc định theo thứ tự trên. Nếu đã nhập danh sách mà không có alias hợp lệ, trợ lý không gọi gateway.
 
-Dùng [mẫu cấu hình CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI/blob/main/config.example.yaml) đúng phiên bản gateway. Trong mẫu v8, đặt key mà ECOM dùng ở `access.api-keys`. Thêm xKiro vào `api-keys.openai-compatibility` với prefix `xkiro` và model mà tài khoản được phép dùng. Đặt khóa OpenAI của tổ chức ở `api-keys.codex`, với `prefix: codex` và `base-url: https://api.openai.com/v1`. Gateway sẽ chuyển yêu cầu sang `/v1/responses`. Không dán OAuth token vào trường API key. Kiểm tra ID thực tế từ `GET /v1/models` (yêu cầu proxy key) trước khi đặt `CLIPROXY_CHAT_MODELS`.
+Dùng [mẫu cấu hình CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI/blob/main/config.example.yaml) đúng phiên bản gateway. Trong mẫu v8, đặt key mà ECOM dùng ở `access.api-keys`. Thêm xKiro vào `api-keys.openai-compatibility` với prefix `xkiro` và model mà tài khoản được phép dùng. Đăng nhập Codex qua OAuth trên gateway, đặt `prefix: codex` cho tài khoản. Không dán OAuth token vào trường API key. Kiểm tra ID thực tế từ `GET /v1/models` (yêu cầu proxy key) trước khi đặt `CLIPROXY_CHAT_MODELS`.
 
 Bật cho local hoặc QA:
 
@@ -106,7 +119,7 @@ Bật cho local hoặc QA:
 
 ### Tài khoản upstream được phép
 
-Trang quản trị chỉ nhận khóa API của tổ chức. Chỉ dùng tài khoản đã được duyệt cho ECOM:
+Chỉ dùng tài khoản Codex OAuth và khóa API xKiro đã được duyệt cho ECOM:
 
 - Không đăng nhập bằng tài khoản cá nhân của người ngoài nhóm vận hành, không mượn phiên đăng nhập của
   người khác, và không cấu hình `auth-dir` trỏ vào thư mục credential của ai khác.
@@ -119,7 +132,7 @@ Trang quản trị chỉ nhận khóa API của tổ chức. Chỉ dùng tài kh
 
 **ChatGPT Plus/Pro không phải credit OpenAI API.** Gói ChatGPT là quyền dùng sản phẩm ChatGPT và Codex,
 không sinh ra API key `sk-...` và không trả tiền cho `api.openai.com`. Gọi API trả phí cần tài khoản
-OpenAI Platform có billing riêng (cấu hình qua `api-keys.codex`), hoặc một nhà
+OpenAI Platform có billing riêng hoặc một nhà
 cung cấp khác. [Tài liệu OpenAI](https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan) mô tả cách dùng Codex bằng tài khoản ChatGPT. Với lưu lượng website, dùng tài khoản và hình thức truy cập được nhà cung cấp cho phép; không dùng thuê bao cá nhân cho khách truy cập công khai.
 
 ## 5. Ranh giới bảo mật và hạn mức đã kiểm

@@ -59,6 +59,7 @@ export function POST(request: Request) {
 				messages: parsed.data.messages,
 				locale: parsed.data.locale,
 				useAi: allowAi,
+				anonymous: identity === null,
 				useClaude: allowAi,
 			});
 			return json({ data });

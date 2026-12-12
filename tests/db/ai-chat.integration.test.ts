@@ -41,9 +41,10 @@ describe.skipIf(!run)(
 				CLIPROXY_API_KEY: "qa",
 			};
 			const old = new Map(Object.keys(env).map((k) => [k, process.env[k]]));
-			const ask = (useAi: boolean) =>
+			const ask = (useAi: boolean, anonymous = false) =>
 				runInvestorChat({
 					useAi,
+					anonymous,
 					locale: "vi",
 					messages: [
 						{
@@ -63,6 +64,13 @@ describe.skipIf(!run)(
 				expect(calls).toEqual([]);
 				expect((await ask(true)).model).toBe("grounded-rules");
 				expect(calls).toEqual(models.map((model) => ({ model, strict: true })));
+				calls.length = 0;
+				await ask(true, true);
+				expect(calls.map((c) => c.model)).toEqual(["xkiro/qa-first"]);
+				await saveChatSettings(["codex/qa-next"]);
+				calls.length = 0;
+				expect((await ask(true, true)).model).toBe("grounded-rules");
+				expect(calls).toEqual([]);
 				delete process.env.ECOM_AI_SETTINGS_DIR;
 				await ask(true);
 				expect(calls.at(-1)).toEqual({ model: "qa-default", strict: false });

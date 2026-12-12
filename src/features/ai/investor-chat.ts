@@ -67,10 +67,16 @@ export async function runInvestorChat(input: {
 	locale: "vi" | "en";
 	useClaude?: boolean;
 	useAi?: boolean;
+	anonymous?: boolean;
 	mode?: AiChatMode;
 }): Promise<InvestorChatResponse> {
 	const allowAi = input.useAi ?? input.useClaude ?? false;
-	const managed = allowAi ? await chatSettings() : null;
+	const saved = allowAi ? await chatSettings() : null;
+	// A public-chat opt-in does not authorize anonymous use of Codex OAuth.
+	const managed =
+		input.anonymous && saved
+			? saved.filter((model) => model.startsWith("xkiro/"))
+			: saved;
 	const chatEnv =
 		managed === null
 			? process.env

@@ -1,4 +1,5 @@
 import {
+	cancelCodex,
 	command,
 	readAdmin,
 	updateAdmin,
@@ -37,8 +38,10 @@ function handle(request: Request) {
 			const cookie = request.headers.get("cookie");
 			if (request.method === "DELETE") {
 				const claims = extractOperatorSessionClaims(cookie, Date.now(), "ai");
-				if (claims?.jti)
+				if (claims?.jti) {
 					await revokeOperatorSession({ ...claims, jti: claims.jti });
+					await cancelCodex(claims.jti).catch(() => {});
+				}
 				return session(clearOperatorSessionCookie("ai"));
 			}
 			if (
@@ -73,7 +76,10 @@ function handle(request: Request) {
 			if (request.method === "GET") return json(await readAdmin());
 			const parsed = command.safeParse(payload);
 			if (!parsed.success) return denied(400);
-			const status = await updateAdmin(parsed.data);
+			const claims = extractOperatorSessionClaims(cookie, Date.now(), "ai");
+			if (!claims?.jti) return denied(401);
+			const result = await updateAdmin(parsed.data, claims.jti);
+			const status = typeof result === "number" ? result : 200;
 			if (process.env.NODE_ENV === "production")
 				console.info(
 					JSON.stringify({
@@ -83,6 +89,7 @@ function handle(request: Request) {
 						status,
 					}),
 				);
+			if (typeof result !== "number") return json(result);
 			return status === 200 ? json({ ok: true }) : denied(status);
 		},
 		true,

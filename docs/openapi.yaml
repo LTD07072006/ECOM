@@ -2549,7 +2549,11 @@ paths:
         '503': {description: Gateway unavailable or disabled.}
     post:
       summary: Sign in or update the dedicated AI gateway as a steward
-      description: Same-origin JSON only. Login sets a scoped HttpOnly cookie.
+      description: >-
+        Same-origin JSON only. Login sets a scoped HttpOnly cookie.
+        Use connect with an API key and model names only for xkiro.
+        For Codex use codex-start, then codex-finish with redirectUrl
+        in the same steward session, or codex-cancel. Never log the URL.
       requestBody:
         required: true
         content:
@@ -2558,13 +2562,23 @@ paths:
               type: object
               required: [action]
               properties:
-                action: {enum: [login, save, connect, disconnect]}
+                action:
+                  enum:
+                    - login
+                    - save
+                    - connect
+                    - disconnect
+                    - codex-start
+                    - codex-finish
+                    - codex-cancel
+                redirectUrl: {type: string, writeOnly: true, maxLength: 4096}
                 token: {type: string, writeOnly: true}
                 provider: {enum: [codex, xkiro]}
                 key: {type: string, writeOnly: true}
                 models: {type: array, items: {type: string}}
       responses:
-        '200': {description: Signed in or configuration updated.}
+        '200':
+          description: OpenAI login URL on codex-start, otherwise success.
         '400': {description: Invalid model or request.}
         '401': {description: Session required for configuration changes.}
         '403': {description: Origin or steward authentication rejected.}

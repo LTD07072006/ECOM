@@ -11,6 +11,15 @@ import {
 } from "../../src/features/releases/authorization";
 
 const origin = "https://ecom.test";
+const file = {
+	name: "codex-qa@example.invalid.json",
+	provider: "codex",
+	type: "codex",
+	source: "file",
+	disabled: false,
+	email: "qa@example.invalid",
+	access_token: "private-qa-token",
+};
 function req(method: string, payload?: unknown, cookie = "", site = origin) {
 	return new Request(`${origin}/api/admin/ai`, {
 		method,
@@ -36,10 +45,9 @@ test("AI administration: only the steward can edit the isolated gateway; no key 
 		CLIPROXY_BASE_URL: "",
 	};
 	const old = new Map(Object.keys(env).map((k) => [k, process.env[k]]));
-	const groups: Record<string, unknown[]> = {
-		codex: [],
-		"openai-compatibility": [],
-	};
+	let xkiro: { models: { name: string }[] }[] = [];
+	let linked = false;
+	let prefixed = false;
 	let calls = 0;
 	let stale = false;
 	const server = Bun.serve({
@@ -54,30 +62,27 @@ test("AI administration: only the steward can edit the isolated gateway; no key 
 			) {
 				const data = stale
 					? []
-					: Object.values(groups)
-							.flat()
-							.flatMap((item) => {
-								const p = item as {
-									prefix: string;
-									models: { name: string }[];
-								};
-								return p.models.map((m) => ({ id: `${p.prefix}/${m.name}` }));
-							});
+					: xkiro.flatMap((p) =>
+							p.models.map((m) => ({ id: `xkiro/${m.name}` })),
+						);
+				if (linked && prefixed) data.push({ id: "codex/qa-alt" });
 				stale = false;
 				return Response.json({ data });
 			}
-			const group = path.replace(/^\/v8\/management\/config\/api-keys\//, "");
-			if (
-				!Object.hasOwn(groups, group) ||
-				r.headers.get("authorization") !== "Bearer qa-management"
-			)
+			if (r.headers.get("authorization") !== "Bearer qa-management")
 				return new Response(null, { status: 403 });
+			if (path === "/v8/management/credentials")
+				return Response.json({ files: linked ? [file] : [] });
+			if (path === "/v8/management/config/api-keys/codex" && r.method === "GET")
+				return Response.json([]);
+			if (path !== "/v8/management/config/api-keys/openai-compatibility")
+				return new Response(null, { status: 404 });
 			if (r.method === "PUT") {
-				groups[group] = (await r.json()) as unknown[];
+				xkiro = (await r.json()) as typeof xkiro;
 				stale = true;
 				return Response.json({ status: "ok" });
 			}
-			return Response.json(groups[group]);
+			return Response.json(xkiro);
 		},
 	});
 	try {
@@ -148,7 +153,7 @@ test("AI administration: only the steward can edit the isolated gateway; no key 
 		const result = await send(account);
 		expect(result.status).toBe(200);
 		expect(result.headers.get("cache-control")).toContain("no-store");
-		expect(groups["openai-compatibility"]).toMatchObject([
+		expect(xkiro).toMatchObject([
 			{
 				prefix: "xkiro",
 				"base-url": "https://api.xkiro.com/v1",
@@ -162,14 +167,9 @@ test("AI administration: only the steward can edit the isolated gateway; no key 
 		expect(
 			(await send({ ...account, provider: "codex", models: ["qa-alt"] }))
 				.status,
-		).toBe(200);
-		expect(groups.codex).toMatchObject([
-			{
-				prefix: "codex",
-				"base-url": "https://api.openai.com/v1",
-				models: [{ name: "qa-alt" }],
-			},
-		]);
+		).toBe(400);
+		linked = true;
+		prefixed = true;
 		expect((await send({ ...account, models: ["xkiro/qa-test"] })).status).toBe(
 			400,
 		);
@@ -183,11 +183,8 @@ test("AI administration: only the steward can edit the isolated gateway; no key 
 		expect(
 			(await send({ action: "disconnect", provider: "xkiro" })).status,
 		).toBe(200);
-		expect(groups["openai-compatibility"]).toHaveLength(0);
-		expect(groups.codex[0]).toMatchObject({
-			prefix: "codex",
-			keys: [{ "api-key": account.key }],
-		});
+		expect(xkiro).toHaveLength(0);
+		expect(linked).toBe(true);
 		await writeFile(join(dir, "chat.json"), "{corrupted");
 		expect(await chatSettings()).toEqual([]);
 		expect((await DELETE(req("DELETE", undefined, cookie))).status).toBe(200);
