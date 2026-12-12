@@ -644,6 +644,11 @@ th,
 }
 
 .dialog-surface {
+	/* The dialog mounts inside the ink header and the chat drawer, so it puts the
+	   light-surface text colour and focus ring back for everything inside it. */
+	--focus-ring: #086b60;
+	--focus-ring-halo: rgba(8, 107, 96, 0.18);
+	color: var(--text-primary);
 	width: min(36rem, 100%);
 	max-height: calc(100dvh - 2rem);
 	overflow-y: auto;

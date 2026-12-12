@@ -164,7 +164,9 @@
 	margin-left: auto;
 }
 
-.site-header .btn-cta {
+/* Scoped to the action row: a bare descendant selector also matched the
+   inquiry dialog's own submit button when that dialog was open. */
+.site-header-actions > .btn-cta {
 	min-height: var(--control-major);
 	background: var(--bg-card);
 	border-color: var(--bg-card);
@@ -172,7 +174,7 @@
 	font-weight: 600;
 }
 
-.site-header .btn-cta:hover:not(:disabled) {
+.site-header-actions > .btn-cta:hover:not(:disabled) {
 	background: var(--accent-teal);
 	border-color: var(--accent-teal);
 	color: #ffffff;
