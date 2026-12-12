@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { CodexOAuthPanel, safeCodexAuthUrl } from "./CodexOAuthPanel";
 
 const names = { codex: "OpenAI (Codex)", xkiro: "xKiro" };
 type Provider = keyof typeof names;
@@ -11,6 +12,32 @@ type Settings = {
 };
 const endpoint = "/api/admin/ai";
 
+function statusError(
+	code: unknown,
+	context: "initial" | "default" | "codex-finish",
+) {
+	if (code === 401) {
+		return context === "initial" ? "" : "Phiên đã hết hạn. Hãy đăng nhập lại.";
+	}
+	if (code === 403) {
+		return "Không có quyền quản trị. Kiểm tra mã đăng nhập.";
+	}
+	if (code === 409) {
+		return "Tài khoản đang được sử dụng hoặc có phiên liên kết khác. Hãy kiểm tra cấu hình và thử lại sau.";
+	}
+	if (code === 400) {
+		return context === "codex-finish"
+			? "Liên kết chuyển hướng không hợp lệ hoặc đã hết hạn. Hãy kiểm tra địa chỉ đã dán. Nếu quá 5 phút, hãy hủy và đăng nhập lại."
+			: "Kiểm tra khóa và tên mô hình rồi thử lại.";
+	}
+	if (code === 410)
+		return "Phiên liên kết đã kết thúc. Hãy bắt đầu lại để nhận liên kết mới.";
+	if (code === 429) {
+		return "Quá nhiều yêu cầu. Hãy thử lại sau một phút.";
+	}
+	return "Không kết nối được CLIProxyAPI. Hãy tải lại để kiểm tra cấu hình.";
+}
+
 export function AdminAi() {
 	const [settings, setSettings] = useState<Settings | null>(null);
 	const [busy, setBusy] = useState(true);
@@ -19,6 +46,29 @@ export function AdminAi() {
 	const [primary, setPrimary] = useState("");
 	const [fallback, setFallback] = useState("");
 	const [confirm, setConfirm] = useState<Provider | null>(null);
+	const [codexAuthUrl, setCodexAuthUrl] = useState<string | null>(null);
+
+	const refreshSettings = useCallback(async () => {
+		const response = await fetch(endpoint, { cache: "no-store" });
+		if (!response.ok) throw response.status;
+		const data: Settings = await response.json();
+		setSettings(data);
+		const [first, second] = data.selected;
+		const validPrimary = data.available.includes(first);
+		setPrimary(validPrimary ? first : "");
+		setFallback(validPrimary && data.available.includes(second) ? second : "");
+		if (data.accounts.some((a) => a.provider === "codex")) {
+			setCodexAuthUrl(null);
+		}
+	}, []);
+
+	const handleAuthError = useCallback((code: unknown) => {
+		if (code === 401 || code === 403) {
+			setSettings(null);
+			setCodexAuthUrl(null);
+		}
+	}, []);
+
 	const run = useCallback(
 		async (body?: Record<string, unknown>, success = "") => {
 			setBusy(true);
@@ -37,49 +87,65 @@ export function AdminAi() {
 						setSettings(null);
 						setPrimary("");
 						setFallback("");
+						setCodexAuthUrl(null);
 						setMessage("Đã đăng xuất.");
 						return;
 					}
+					if (body.action === "codex-start") {
+						const url = safeCodexAuthUrl((await response.json())?.url);
+						setCodexAuthUrl(url);
+						setMessage(
+							url
+								? "Hoàn tất đăng nhập trong 5 phút."
+								: "Không nhận được liên kết đăng nhập OpenAI hợp lệ.",
+						);
+						return;
+					}
+					if (body.action === "codex-cancel") {
+						setCodexAuthUrl(null);
+						setMessage("Đã hủy đăng nhập OpenAI.");
+						return;
+					}
+					if (body.action === "codex-finish") {
+						if ((await response.json())?.ok !== true) throw 400;
+						setCodexAuthUrl(null);
+					}
 				}
-				const response = await fetch(endpoint, { cache: "no-store" });
-				if (!response.ok) throw response.status;
-				const data: Settings = await response.json();
-				setSettings(data);
-				const [first, second] = data.selected;
-				const validPrimary = data.available.includes(first);
-				setPrimary(validPrimary ? first : "");
-				setFallback(
-					validPrimary && data.available.includes(second) ? second : "",
-				);
+				await refreshSettings();
 				setMessage(success);
 			} catch (code) {
-				if (code === 401 || code === 403) setSettings(null);
+				handleAuthError(code);
+				if (
+					body?.action === "codex-finish" &&
+					(code === 410 || code === 503 || typeof code !== "number")
+				)
+					setCodexAuthUrl(null);
 				setMessage(
-					code === 401
-						? body
-							? "Phiên đã hết hạn. Hãy đăng nhập lại."
-							: ""
-						: code === 403
-							? "Không có quyền quản trị. Kiểm tra mã đăng nhập."
-							: code === 409
-								? "Hãy bỏ chọn mô hình của tài khoản này và lưu trước khi thay đổi."
-								: code === 400
-									? "Kiểm tra khóa và tên mô hình rồi thử lại."
-									: code === 429
-										? "Quá nhiều yêu cầu. Hãy thử lại sau một phút."
-										: "Không kết nối được CLIProxyAPI. Hãy tải lại để kiểm tra cấu hình.",
+					statusError(
+						code,
+						body?.action === "codex-finish"
+							? "codex-finish"
+							: body
+								? "default"
+								: "initial",
+					),
 				);
 			} finally {
 				setBusy(false);
 			}
 		},
-		[],
+		[handleAuthError, refreshSettings],
 	);
+
 	useEffect(() => {
 		void run();
 	}, [run]);
+
 	const current = settings?.accounts.find((a) => a.provider === provider);
-	const active = settings?.selected.some((m) => m.startsWith(`${provider}/`));
+	const active = Boolean(
+		settings?.selected.some((m) => m.startsWith(`${provider}/`)),
+	);
+
 	return (
 		<>
 			<p role="status" aria-live="polite">
@@ -204,8 +270,9 @@ export function AdminAi() {
 					</form>
 					<h2>Tài khoản CLIProxyAPI</h2>
 					<p>
-						Chỉ dùng khóa API được cấp cho ECOM. Không nhập mật khẩu, cookie hay
-						mã đăng nhập ChatGPT.
+						OpenAI (Codex) liên kết qua OAuth; xKiro dùng khóa API được cấp cho
+						ECOM. Không dán mật khẩu, cookie hay liên kết xác thực vào khung trò
+						chuyện.
 					</p>
 					<label className="form-field">
 						Nhà cung cấp
@@ -217,17 +284,52 @@ export function AdminAi() {
 								setConfirm(null);
 							}}
 						>
-							{(["codex", "xkiro"] as const).map((id) => (
-								<option key={id} value={id}>
-									{names[id]} ·{" "}
-									{settings.accounts.some((x) => x.provider === id)
-										? "Đã cấu hình"
-										: "Chưa có khóa"}
-								</option>
-							))}
+							{(["codex", "xkiro"] as const).map((id) => {
+								const configured = settings.accounts.some(
+									(x) => x.provider === id,
+								);
+								const stateLabel =
+									id === "codex"
+										? configured
+											? "Đã liên kết"
+											: "Chưa liên kết"
+										: configured
+											? "Đã cấu hình"
+											: "Chưa có khóa";
+								return (
+									<option key={id} value={id}>
+										{names[id]} · {stateLabel}
+									</option>
+								);
+							})}
 						</select>
 					</label>
-					{active ? (
+					{provider === "codex" ? (
+						<CodexOAuthPanel
+							linked={Boolean(current)}
+							models={current?.models ?? []}
+							active={active}
+							busy={busy}
+							authUrl={codexAuthUrl}
+							confirmDisconnect={confirm === "codex"}
+							onStart={() => void run({ action: "codex-start" })}
+							onFinish={(redirectUrl) =>
+								void run(
+									{ action: "codex-finish", redirectUrl },
+									"Đã liên kết OpenAI (Codex). Hãy chọn mô hình ở phía trên.",
+								)
+							}
+							onCancel={() => void run({ action: "codex-cancel" })}
+							onRequestDisconnect={() => setConfirm("codex")}
+							onConfirmDisconnect={() =>
+								void run(
+									{ action: "disconnect", provider: "codex" },
+									"Đã gỡ tài khoản khỏi gateway.",
+								)
+							}
+							onCancelDisconnect={() => setConfirm(null)}
+						/>
+					) : active ? (
 						<p>
 							Để đổi hoặc gỡ khóa, hãy bỏ chọn các mô hình của {names[provider]}{" "}
 							rồi lưu cấu hình.
@@ -247,7 +349,7 @@ export function AdminAi() {
 								const key = data.get("key");
 								e.currentTarget.reset();
 								void run(
-									{ action: "connect", provider, key, models },
+									{ action: "connect", provider: "xkiro", key, models },
 									"Đã lưu tài khoản. Chọn mô hình chính ở phía trên để sử dụng.",
 								);
 							}}
@@ -265,18 +367,14 @@ export function AdminAi() {
 								/>
 							</label>
 							<label className="form-field">
-								Tên mô hình, mỗi dòng một tên, không kèm codex/ hoặc xkiro/
+								Tên mô hình, mỗi dòng một tên, không kèm xkiro/
 								<textarea
 									name="models"
 									required
 									rows={3}
 									maxLength={3400}
 									className="control-textarea"
-									placeholder={
-										provider === "codex"
-											? "gpt-5-codex"
-											: "deepseek/deepseek-v4.1-flash"
-									}
+									placeholder="deepseek/deepseek-v4.1-flash"
 									defaultValue={current?.models.join("\n")}
 								/>
 							</label>
@@ -294,18 +392,18 @@ export function AdminAi() {
 										type="button"
 										disabled={busy}
 										onClick={() => {
-											if (confirm === provider)
+											if (confirm === "xkiro")
 												void run(
-													{ action: "disconnect", provider },
+													{ action: "disconnect", provider: "xkiro" },
 													"Đã gỡ tài khoản khỏi gateway.",
 												);
-											else setConfirm(provider);
+											else setConfirm("xkiro");
 										}}
 									>
-										{confirm === provider ? "Xác nhận gỡ" : "Gỡ tài khoản"}
+										{confirm === "xkiro" ? "Xác nhận gỡ" : "Gỡ tài khoản"}
 									</button>
 								)}
-								{confirm && (
+								{confirm === "xkiro" && (
 									<button
 										className="btn btn-quiet"
 										type="button"

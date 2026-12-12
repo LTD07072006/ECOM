@@ -67,6 +67,7 @@ export async function runInvestorChat(input: {
 	locale: "vi" | "en";
 	useClaude?: boolean;
 	useAi?: boolean;
+	anonymous?: boolean;
 	mode?: AiChatMode;
 }): Promise<InvestorChatResponse> {
 	const allowAi = input.useAi ?? input.useClaude ?? false;
@@ -431,6 +432,7 @@ export async function runInvestorChat(input: {
 			} else if (useClipProxy) {
 				const completion = await runClipProxyChatCompletion({
 					envMap: chatEnv,
+					anonymous: input.anonymous,
 					systemPrompt: activeSystemPrompt,
 					messages: llmMessages,
 				});

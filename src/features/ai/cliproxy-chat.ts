@@ -11,6 +11,7 @@ type ClipProxyChatCompletionInput = {
 	systemPrompt: string;
 	messages: ChatMessage[];
 	envMap?: Record<string, string | undefined>;
+	anonymous?: boolean;
 	fetchImpl?: typeof fetch;
 	timeoutMs?: number;
 	totalBudgetMs?: number;
@@ -41,10 +42,14 @@ export async function runClipProxyChatCompletion(
 		return null;
 	}
 
+	// Filter after resolving defaults: a blank environment list restores Codex.
+	const models = resolveClipProxyChatModels(envMap);
 	return runOpenAiCompatibleChatCompletion({
 		baseUrl,
 		apiKey,
-		models: resolveClipProxyChatModels(envMap),
+		models: input.anonymous
+			? models.filter((model) => model.startsWith("xkiro/"))
+			: models,
 		systemPrompt: input.systemPrompt,
 		messages: input.messages,
 		fetchImpl: input.fetchImpl,
