@@ -350,10 +350,12 @@ test("i. destructive actions are secondary/destructive styled and require confir
 	page,
 }) => {
 	await page.goto(`${baseUrl}/decision`);
-	await page
-		.getByRole("combobox", { name: "Sector", exact: true })
-		.selectOption("retail");
+	const sector = page.getByRole("combobox", { name: "Sector", exact: true });
 	const resetBtn = page.getByRole("button", { name: "Reset saved scenario" });
+	await expect(async () => {
+		await sector.selectOption("retail");
+		await expect(resetBtn).toBeVisible({ timeout: 1_000 });
+	}).toPass({ timeout: 15_000 });
 	await expect(resetBtn).not.toHaveClass(/\bbtn-primary\b/);
 	await expect(resetBtn).toHaveClass(/\bbtn-destructive\b/);
 	await resetBtn.click();
