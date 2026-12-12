@@ -414,7 +414,7 @@ test("AI admin edits cross-provider chain up to 4 models, prevents duplicates, r
 		longAlias,
 		"codex/gpt-5-mini",
 	];
-	expect(savedPayloads).toEqual([expectedChain]);
+	await expect.poll(() => savedPayloads).toEqual([expectedChain]);
 	await expect(main.locator("strong")).toHaveText(expectedChain.join(" → "));
 	expect(
 		await page.evaluate(
@@ -553,10 +553,9 @@ test("AI admin supports keyboard reordering including primary swap, remove, and 
 	);
 
 	await main.getByRole("button", { name: "Lưu cấu hình" }).click();
-	expect(savedPayloads.at(-1)).toEqual([
-		"codex/gpt-5-codex",
-		"xkiro/deepseek/deepseek-v4.1-flash",
-	]);
+	await expect
+		.poll(() => savedPayloads.at(-1))
+		.toEqual(["codex/gpt-5-codex", "xkiro/deepseek/deepseek-v4.1-flash"]);
 
 	// Clearing primary clears the entire list to rules only
 	await main.getByLabel("Mô hình chính").selectOption("");
@@ -565,7 +564,7 @@ test("AI admin supports keyboard reordering including primary swap, remove, and 
 		main.getByRole("button", { name: "Thêm mô hình dự phòng" }),
 	).toHaveCount(0);
 	await main.getByRole("button", { name: "Lưu cấu hình" }).click();
-	expect(savedPayloads.at(-1)).toEqual([]);
+	await expect.poll(() => savedPayloads.at(-1)).toEqual([]);
 	await expect(
 		main.locator("strong", { hasText: "Quy tắc dữ liệu ECOM" }),
 	).toBeVisible();
@@ -650,7 +649,7 @@ test("AI admin preserves still-valid models on refresh when one model is stale w
 
 	// Explicit save persists the preserved valid chain and clears the alert
 	await main.getByRole("button", { name: "Lưu cấu hình" }).click();
-	expect(saveCount).toBe(1);
+	await expect.poll(() => saveCount).toBe(1);
 	expect(selected).toEqual(["xkiro/still-valid-1", "codex/still-valid-2"]);
 	await expect(main.getByRole("alert")).toHaveCount(0);
 	await expect(main.locator("strong")).toHaveText(

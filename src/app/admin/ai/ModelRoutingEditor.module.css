@@ -63,17 +63,28 @@
 	font-variant-numeric: tabular-nums;
 }
 
-.slotIndexPrimary {
+.slotCard:first-child .slotIndex {
 	border-color: #a9cfc4;
 	background: var(--lane-teal-tint);
 	color: var(--lane-teal-deep);
 }
 
-.slotLabel {
+.slotHeader {
 	min-width: 0;
 	color: var(--lane-ink);
 	font-size: var(--text-sm);
 	font-weight: 700;
+}
+
+@media (min-width: 640px) {
+	.slotCard {
+		grid-template-columns: minmax(0, 1fr) auto;
+		align-items: center;
+	}
+
+	.slotHeader {
+		grid-column: 1 / -1;
+	}
 }
 
 .modelSelect {

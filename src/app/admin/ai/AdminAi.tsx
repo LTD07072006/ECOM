@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { CodexOAuthPanel, safeCodexAuthUrl } from "./CodexOAuthPanel";
-import { hydrateRoutingDraft, ModelRoutingEditor } from "./ModelRoutingEditor";
+import { ModelRoutingEditor } from "./ModelRoutingEditor";
 
 const names = { codex: "OpenAI (Codex)", xkiro: "xKiro" };
 type Provider = keyof typeof names;
@@ -53,7 +53,9 @@ export function AdminAi() {
 		if (!response.ok) throw response.status;
 		const data: Settings = await response.json();
 		setSettings(data);
-		setDraftModels(hydrateRoutingDraft(data.selected, data.available));
+		setDraftModels(
+			data.selected.filter((model) => data.available.includes(model)),
+		);
 		if (data.accounts.some((a) => a.provider === "codex")) {
 			setCodexAuthUrl(null);
 		}
