@@ -360,6 +360,39 @@ test("runClipProxyChatCompletion follows the configured alias order on failover"
 	}
 });
 
+test("a slow primary leaves time for all three fallbacks", async () => {
+	const models = ["codex/primary", "xkiro/second", "codex/third", "xkiro/last"];
+	const calls: string[] = [];
+	const result = await runClipProxyChatCompletion({
+		systemPrompt: "sys",
+		messages: [{ role: "user", content: "hi" }],
+		envMap: {
+			CLIPROXY_API_KEY: "gateway-key",
+			CLIPROXY_BASE_URL: "https://ai-gateway.example/v1",
+			CLIPROXY_CHAT_MODELS: models.join(","),
+		},
+		totalBudgetMs: 600,
+		fetchImpl: (async (_url: string, opts: RequestInit) => {
+			const { model } = JSON.parse(String(opts.body));
+			calls.push(model);
+			if (calls.length === 1)
+				return new Promise<Response>((_, reject) => {
+					opts.signal?.addEventListener(
+						"abort",
+						() => reject(opts.signal?.reason),
+						{ once: true },
+					);
+				});
+			if (calls.length === 2) return new Response(null, { status: 429 });
+			if (calls.length === 3) return Response.json({ choices: [] });
+			return completionPayload(model);
+		}) as unknown as typeof fetch,
+	});
+	expect(calls).toEqual(models);
+	expect(result?.model).toBe(models[3]);
+	expect(result?.fallbackUsed).toBe(true);
+});
+
 test("runClipProxyChatCompletion never requests an unapproved alias", async () => {
 	const gateway = startMockGateway(() =>
 		completionPayload("codex/gpt-5-codex"),

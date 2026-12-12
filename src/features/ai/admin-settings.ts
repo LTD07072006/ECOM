@@ -3,6 +3,7 @@ import { readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 import { resolveClipProxyChatModels } from "./client";
+import { MAX_CHAT_MODELS } from "./model-routing";
 
 export const alias = z
 	.string()
@@ -14,7 +15,7 @@ export const alias = z
 	);
 export const selectedModels = z
 	.array(alias)
-	.max(2)
+	.max(MAX_CHAT_MODELS)
 	.refine((models) => new Set(models).size === models.length);
 
 // An unconfigured deployment retains the environment-based provider. A missing

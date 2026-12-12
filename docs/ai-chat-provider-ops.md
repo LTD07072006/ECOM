@@ -21,8 +21,14 @@ Mỗi nhà cung cấp có một tài khoản. **Kiểm tra kết nối** đọc 
 không kiểm tra số dư hay gửi câu hỏi thật. Để đổi tài khoản Codex, bỏ chọn mô hình của tài khoản,
 lưu, gỡ liên kết rồi đăng nhập lại. Gỡ chỉ xóa thông tin ở gateway, không thu hồi quyền ở OpenAI.
 
-Chọn mô hình chính, tùy chọn một mô hình dự phòng, rồi **Lưu cấu hình**. Chỉ các yêu cầu đã được
-phép dùng AI mới sử dụng lựa chọn này, ở chế độ `strict`. Chọn **Chỉ dùng quy tắc dữ liệu ECOM**
+Chọn mô hình chính, thêm tối đa ba mô hình dự phòng rồi **Lưu cấu hình**. Bạn có thể xếp xen kẽ
+Codex và xKiro. Mỗi câu hỏi bắt đầu từ đầu danh sách. Nếu một mô hình báo lỗi, hết thời gian chờ
+hoặc trả dữ liệu sai định dạng, ECOM thử mô hình tiếp theo. Khi nhận được phản hồi đúng định dạng,
+ECOM dừng gọi và kiểm tra nội dung theo bằng chứng. Nếu nội dung không đạt hoặc không có mô hình
+nào trả lời hợp lệ, ECOM dùng quy tắc dữ liệu. Không gọi song song các mô hình.
+
+Chỉ các yêu cầu được phép dùng AI mới sử dụng cấu hình này, ở chế độ `strict`. Khách ẩn danh luôn
+bỏ qua Codex và giữ nguyên thứ tự các mô hình xKiro. Chọn **Chỉ dùng quy tắc dữ liệu ECOM**
 và lưu để ngừng gọi AI hoặc để thay/gỡ khóa đang dùng. Không cần khởi động lại. Nếu chưa chọn,
 thiếu hoặc hỏng `chat.json`, chat dùng `grounded-rules`. Không bật `ECOM_PUBLIC_AI_CHAT` để thử.
 
@@ -143,8 +149,10 @@ cung cấp khác. [Tài liệu OpenAI](https://help.openai.com/en/articles/11369
   ngoài, không ghép sai đường dẫn.
 - Alias nằm trong danh sách duyệt, không có segment `..`, không nhận alias do client gửi lên.
 - Mỗi request đặt `redirect: "error"`, nên gateway bị chiếm quyền không thể chuyển key sang host khác.
-- Ngân sách thời gian: 22 giây mỗi lần thử, 44 giây cho cả danh sách, nằm dưới `maxDuration = 60` của
-  route.
+- Cả danh sách có 44 giây. Mỗi lần thử được chia đều thời gian còn lại cho số mô hình chưa thử,
+  tối đa 22 giây. Ví dụ, với bốn mô hình, lần đầu có 11 giây. Nếu lỗi ngay, ba mô hình sau được
+  chia lại gần trọn 44 giây. Trước khi quay về bản chỉ hỗ trợ hai mô hình, hãy lưu lại danh sách
+  có tối đa hai mục, nếu không bản cũ sẽ chuyển về quy tắc dữ liệu.
 - Không log key, header, prompt hay phản hồi thô. Lỗi provider chỉ làm giảm xuống câu trả lời dự phòng.
 - Hạn mức và hồ sơ quan sát giữ nguyên: `observeApi("ai_chat", ...)` và quota theo client không đổi.
 - `verifyChatReply` chạy sau mọi provider như cũ, không có cờ nào bỏ qua nó.

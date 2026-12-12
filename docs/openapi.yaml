@@ -2552,6 +2552,9 @@ paths:
       description: >-
         Same-origin JSON only. Login sets a scoped HttpOnly cookie.
         Use connect with an API key and model names only for xkiro.
+        For save, models is an ordered list of 0 to 4 distinct aliases
+        from the gateway catalog: primary first, then fallbacks.
+        An empty list disables model calls.
         For Codex use codex-start, then codex-finish with redirectUrl
         in the same steward session, or codex-cancel. Never log the URL.
       requestBody:

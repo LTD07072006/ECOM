@@ -59,7 +59,12 @@ describe.skipIf(!run)(
 				expect((await ask(true)).model).toBe("grounded-rules");
 				await writeFile(join(dir, "chat.json"), "{bad");
 				expect((await ask(true)).model).toBe("grounded-rules");
-				const models = ["xkiro/qa-first", "codex/qa-next"];
+				const models = [
+					"codex/qa-main",
+					"xkiro/qa-first",
+					"codex/qa-next",
+					"xkiro/qa-last",
+				];
 				await saveChatSettings(models);
 				expect((await ask(false)).model).toBe("grounded-rules");
 				expect(calls).toEqual([]);
@@ -67,7 +72,10 @@ describe.skipIf(!run)(
 				expect(calls).toEqual(models.map((model) => ({ model, strict: true })));
 				calls.length = 0;
 				await ask(true, true);
-				expect(calls.map((c) => c.model)).toEqual(["xkiro/qa-first"]);
+				expect(calls.map((c) => c.model)).toEqual([
+					"xkiro/qa-first",
+					"xkiro/qa-last",
+				]);
 				await saveChatSettings(["codex/qa-next"]);
 				calls.length = 0;
 				expect((await ask(true, true)).model).toBe("grounded-rules");
