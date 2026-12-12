@@ -22,11 +22,11 @@ export type OpenAiCompatibleChatInput = {
 	fetchImpl?: typeof fetch;
 	timeoutMs?: number;
 	totalBudgetMs?: number;
+	routeSignal?: AbortSignal;
 };
 
 /**
- * Per-attempt budget. A primary + fallback pair must stay well below the AI
- * route's `maxDuration = 60` seconds, including JSON parsing and validation.
+ * Per-attempt ceiling. Shorter slots reserve time for later fallbacks.
  */
 export const DEFAULT_ATTEMPT_TIMEOUT_MS = 22_000;
 
@@ -160,9 +160,12 @@ export async function runOpenAiCompatibleChatCompletion(
 	for (let index = 0; index < input.models.length; index += 1) {
 		const model = input.models[index];
 		const remainingMs = deadline - Date.now();
-		if (remainingMs <= 0) break;
+		if (remainingMs <= 0 || input.routeSignal?.aborted) break;
+		// Recompute after each failure so later models can use any time saved.
+		const slotMs = Math.ceil(remainingMs / (input.models.length - index));
 
 		try {
+			const timeout = AbortSignal.timeout(Math.min(attemptTimeoutMs, slotMs));
 			const response = await fetchImpl(`${input.baseUrl}/chat/completions`, {
 				method: "POST",
 				headers: {
@@ -181,7 +184,9 @@ export async function runOpenAiCompatibleChatCompletion(
 						...input.messages,
 					],
 				}),
-				signal: AbortSignal.timeout(Math.min(attemptTimeoutMs, remainingMs)),
+				signal: input.routeSignal
+					? AbortSignal.any([timeout, input.routeSignal])
+					: timeout,
 				redirect: "error",
 			});
 

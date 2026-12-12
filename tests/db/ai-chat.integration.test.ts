@@ -13,6 +13,7 @@ describe.skipIf(!run)(
 		test("managed chat is opt-in, strict and uses the saved order instead of environment defaults", async () => {
 			const dir = await mkdtemp(join(tmpdir(), "ecom-chat-"));
 			const calls: { model: string; strict: boolean }[] = [];
+			let replaceFallback = false;
 			const server = Bun.serve({
 				hostname: "127.0.0.1",
 				port: 0,
@@ -25,12 +26,20 @@ describe.skipIf(!run)(
 						model: body.model,
 						strict: body.messages[0].content.includes("Strict truthfulness"),
 					});
+					if (replaceFallback) {
+						replaceFallback = false;
+						await saveChatSettings([]);
+						await saveChatSettings(["xkiro/qa-first", "custom-team/qa-model"], {
+							"custom-team": env.ECOM_AI_PROVIDER_URLS,
+						});
+					}
 					return new Response(null, { status: 503 });
 				},
 			});
 			const base = `http://127.0.0.1:${server.port}/v1`;
 			const env = {
 				ECOM_AI_SETTINGS_DIR: dir,
+				ECOM_AI_PROVIDER_URLS: "https://gateway.example/v1",
 				ECOM_AI_CHAT_PROVIDER: "xkiro",
 				ECOM_AI_CHAT_MODE: "hybrid",
 				XKIRO_BASE_URL: base,
@@ -59,7 +68,12 @@ describe.skipIf(!run)(
 				expect((await ask(true)).model).toBe("grounded-rules");
 				await writeFile(join(dir, "chat.json"), "{bad");
 				expect((await ask(true)).model).toBe("grounded-rules");
-				const models = ["xkiro/qa-first", "codex/qa-next"];
+				const models = [
+					"codex/qa-main",
+					"xkiro/qa-first",
+					"codex-team/qa-next",
+					"xkiro/qa-last",
+				];
 				await saveChatSettings(models);
 				expect((await ask(false)).model).toBe("grounded-rules");
 				expect(calls).toEqual([]);
@@ -67,11 +81,29 @@ describe.skipIf(!run)(
 				expect(calls).toEqual(models.map((model) => ({ model, strict: true })));
 				calls.length = 0;
 				await ask(true, true);
-				expect(calls.map((c) => c.model)).toEqual(["xkiro/qa-first"]);
-				await saveChatSettings(["codex/qa-next"]);
+				expect(calls.map((c) => c.model)).toEqual([
+					"xkiro/qa-first",
+					"xkiro/qa-last",
+				]);
+				const custom = "custom-team/qa-model";
+				await saveChatSettings([custom, "codex-team/qa-next"], {
+					"custom-team": env.ECOM_AI_PROVIDER_URLS,
+				});
+				calls.length = 0;
+				await ask(true);
+				expect(calls.map((c) => c.model)).toEqual([
+					custom,
+					"codex-team/qa-next",
+				]);
 				calls.length = 0;
 				expect((await ask(true, true)).model).toBe("grounded-rules");
 				expect(calls).toEqual([]);
+				await saveChatSettings(["xkiro/qa-first", custom], {
+					"custom-team": env.ECOM_AI_PROVIDER_URLS,
+				});
+				replaceFallback = true;
+				await ask(true);
+				expect(calls.map((c) => c.model)).toEqual(["xkiro/qa-first"]);
 				delete process.env.ECOM_AI_SETTINGS_DIR;
 				await ask(true);
 				expect(calls.at(-1)).toEqual({ model: "qa-default", strict: false });

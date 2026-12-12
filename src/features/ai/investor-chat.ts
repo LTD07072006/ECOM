@@ -17,7 +17,7 @@ import {
 	resolveChatProvider,
 	xkiroConfigured,
 } from "./client";
-import { chatSettings } from "./admin-settings";
+import { chatRouteSignal, chatSettings } from "./admin-settings";
 import { runClipProxyChatCompletion } from "./cliproxy-chat";
 import { runXkiroChatCompletion } from "./xkiro-chat";
 import {
@@ -71,6 +71,8 @@ export async function runInvestorChat(input: {
 	mode?: AiChatMode;
 }): Promise<InvestorChatResponse> {
 	const allowAi = input.useAi ?? input.useClaude ?? false;
+	const routeSignal =
+		allowAi && process.env.ECOM_AI_SETTINGS_DIR ? chatRouteSignal() : undefined;
 	const managed = allowAi ? await chatSettings() : null;
 	const chatEnv =
 		managed === null
@@ -80,6 +82,7 @@ export async function runInvestorChat(input: {
 					ECOM_AI_CHAT_PROVIDER: "cliproxy",
 					CLIPROXY_BASE_URL: process.env.CLIPROXY_BASE_URL,
 					CLIPROXY_API_KEY: process.env.CLIPROXY_API_KEY,
+					ECOM_AI_SETTINGS_DIR: process.env.ECOM_AI_SETTINGS_DIR,
 					CLIPROXY_CHAT_MODELS: managed.join(","),
 				};
 	const provider = resolveChatProvider(chatEnv);
@@ -432,6 +435,7 @@ export async function runInvestorChat(input: {
 			} else if (useClipProxy) {
 				const completion = await runClipProxyChatCompletion({
 					envMap: chatEnv,
+					routeSignal,
 					anonymous: input.anonymous,
 					systemPrompt: activeSystemPrompt,
 					messages: llmMessages,

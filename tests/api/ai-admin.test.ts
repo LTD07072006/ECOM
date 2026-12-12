@@ -4,7 +4,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomBytes } from "node:crypto";
 import { GET, POST, DELETE } from "../../src/app/api/admin/ai/route";
-import { chatSettings } from "../../src/features/ai/admin-settings";
+import {
+	chatSettings,
+	selectedModels,
+} from "../../src/features/ai/admin-settings";
 import {
 	createOperatorSessionCookie,
 	verifyOperatorSessionCookie,
@@ -27,6 +30,16 @@ function req(method: string, payload?: unknown, cookie = "", site = origin) {
 		body: payload === undefined ? undefined : JSON.stringify(payload),
 	});
 }
+
+test("model routing rejects repeated aliases and more than three fallbacks", () => {
+	const models = ["codex/one", "xkiro/two", "codex/three", "xkiro/four"];
+	expect(selectedModels.safeParse([...models, "codex/five"]).success).toBe(
+		false,
+	);
+	expect(
+		selectedModels.safeParse([models[0], models[1], models[0]]).success,
+	).toBe(false);
+});
 
 test("AI administration: only the steward can edit the isolated gateway; no key is returned", async () => {
 	const dir = await mkdtemp(join(tmpdir(), "ai-admin-"));
@@ -65,7 +78,8 @@ test("AI administration: only the steward can edit the isolated gateway; no key 
 					: xkiro.flatMap((p) =>
 							p.models.map((m) => ({ id: `xkiro/${m.name}` })),
 						);
-				if (linked && prefixed) data.push({ id: "codex/qa-alt" });
+				if (linked && prefixed)
+					data.push({ id: "codex/qa-alt" }, { id: "codex/qa-last" });
 				stale = false;
 				return Response.json({ data });
 			}
@@ -145,7 +159,7 @@ test("AI administration: only the steward can edit the isolated gateway; no key 
 			action: "connect",
 			provider: "xkiro",
 			key: "example-qa-secret-not-a-real-api-key",
-			models: ["qa-test"],
+			models: ["qa-test", "qa-next"],
 		};
 		expect((await send({ ...account, url: "https://other.test" })).status).toBe(
 			400,
@@ -163,7 +177,9 @@ test("AI administration: only the steward can edit the isolated gateway; no key 
 		const text = await (await GET(req("GET", undefined, cookie))).text();
 		for (const secret of [token, account.key, "qa-client", "qa-management"])
 			expect(text).not.toContain(secret);
-		expect(JSON.parse(text).available).toEqual(["xkiro/qa-test"]);
+		expect(JSON.parse(text).available).toEqual(
+			account.models.map((m) => `xkiro/${m}`),
+		);
 		expect(
 			(await send({ ...account, provider: "codex", models: ["qa-alt"] }))
 				.status,
@@ -176,6 +192,16 @@ test("AI administration: only the steward can edit the isolated gateway; no key 
 		const order = ["xkiro/qa-test", "codex/qa-alt"];
 		expect((await send({ action: "save", models: order })).status).toBe(200);
 		expect(await chatSettings()).toEqual(order);
+		const chain = ["codex/qa-last", ...order, "xkiro/qa-next"];
+		expect((await send({ action: "save", models: chain })).status).toBe(200);
+		expect(
+			(await send({ action: "save", models: [...order, "codex/missing"] }))
+				.status,
+		).toBe(400);
+		expect(await chatSettings()).toEqual(chain);
+		expect(
+			(await (await GET(req("GET", undefined, cookie))).json()).selected,
+		).toEqual(chain);
 		expect(
 			(await send({ action: "disconnect", provider: "xkiro" })).status,
 		).toBe(409);

@@ -2544,15 +2544,28 @@ paths:
       summary: Read gateway models and account metadata without credentials
       security: [{aiSession: []}]
       responses:
-        '200': {description: Available and selected models and provider names.}
+        '200':
+          description: >-
+            Returns available and selected aliases, approvedBaseUrls and
+            accounts. Each account has provider and models (unprefixed).
+            API groups include keyCount and approved custom groups include
+            baseUrl. No credentials.
         '401': {description: Sign in as a steward.}
         '503': {description: Gateway unavailable or disabled.}
     post:
       summary: Sign in or update the dedicated AI gateway as a steward
       description: >-
         Same-origin JSON only. Login sets a scoped HttpOnly cookie.
-        Use connect with an API key and model names only for xkiro.
-        For Codex use codex-start, then codex-finish with redirectUrl
+        For xkiro or custom-<slug>, connect sets 1 to 30 distinct unprefixed
+        models and replaces all keys (key and optionally extraKeys). Supply a
+        baseUrl from approvedBaseUrls only when creating a custom group.
+        Use add-key with provider and key to append, up to 8 distinct keys.
+        Deselect and save before replacing or disconnecting a provider.
+        For save, models is an ordered list of 0 to 4 distinct aliases
+        from the gateway catalog: primary first, then fallbacks.
+        An empty list disables model calls.
+        Use codex-start with optional provider (default codex, or
+        codex-<slug> for a separate account), then codex-finish with redirectUrl
         in the same steward session, or codex-cancel. Never log the URL.
       requestBody:
         required: true
@@ -2567,15 +2580,29 @@ paths:
                     - login
                     - save
                     - connect
+                    - add-key
                     - disconnect
                     - codex-start
                     - codex-finish
                     - codex-cancel
                 redirectUrl: {type: string, writeOnly: true, maxLength: 4096}
                 token: {type: string, writeOnly: true}
-                provider: {enum: [codex, xkiro]}
-                key: {type: string, writeOnly: true}
-                models: {type: array, items: {type: string}}
+                provider:
+                  type: string
+                  pattern: '^(codex|xkiro|(codex|custom)-[a-z][a-z0-9-]{0,23})$'
+                baseUrl: {type: string, format: uri, maxLength: 256}
+                key:
+                  type: string
+                  writeOnly: true
+                  minLength: 12
+                  maxLength: 512
+                extraKeys:
+                  type: array
+                  writeOnly: true
+                  maxItems: 7
+                  uniqueItems: true
+                  items: {type: string, minLength: 12, maxLength: 512}
+                models: {type: array, uniqueItems: true, items: {type: string}}
       responses:
         '200':
           description: OpenAI login URL on codex-start, otherwise success.

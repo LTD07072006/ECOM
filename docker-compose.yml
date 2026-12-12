@@ -41,6 +41,7 @@ services:
       <<: *production-database
       NODE_EXTRA_CA_CERTS: ${ECOM_AI_CA:-}
       ECOM_AI_SETTINGS_DIR: ${ECOM_AI_CA:+/var/lib/ecom-ai}
+      ECOM_AI_PROVIDER_URLS: ${ECOM_AI_PROVIDER_URLS:-}
       CLIPROXY_MANAGEMENT_KEY: ${CLIPROXY_MANAGEMENT_KEY:-}
       NODE_ENV: production
       ECOM_OPERATORS: ${ECOM_OPERATORS:-}

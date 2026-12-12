@@ -1,0 +1,122 @@
+.routingSection {
+	min-width: 0;
+	max-width: 100%;
+}
+
+.savedOrder {
+	margin: 0 0 var(--space-2);
+	overflow-wrap: anywhere;
+}
+
+.explanation {
+	margin: 0 0 var(--space-3);
+	color: var(--lane-ink-3);
+	font-size: 0.875rem;
+	line-height: 1.55;
+}
+
+.staleAlert {
+	margin: 0 0 var(--space-3);
+	overflow-wrap: anywhere;
+}
+
+.routingSection ol.chainList {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	display: grid;
+	gap: var(--space-3);
+	min-width: 0;
+}
+
+.slotCard {
+	display: grid;
+	gap: var(--space-2);
+	min-width: 0;
+	max-width: 100%;
+	padding: 0.75rem;
+	border: 1px solid var(--lane-rule);
+	border-radius: var(--radius-control);
+	background: var(--lane-card);
+}
+
+.slotHeader {
+	display: flex;
+	align-items: center;
+	gap: var(--space-2);
+	min-width: 0;
+}
+
+.slotIndex {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex: 0 0 auto;
+	width: 1.5rem;
+	height: 1.5rem;
+	border: 1px solid var(--lane-rule-strong);
+	border-radius: 999px;
+	background: var(--lane-surface);
+	color: var(--lane-ink);
+	font-size: 0.75rem;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+}
+
+.slotCard:first-child .slotIndex {
+	border-color: #a9cfc4;
+	background: var(--lane-teal-tint);
+	color: var(--lane-teal-deep);
+}
+
+.slotHeader {
+	min-width: 0;
+	color: var(--lane-ink);
+	font-size: var(--text-sm);
+	font-weight: 700;
+}
+
+@media (min-width: 640px) {
+	.slotCard {
+		grid-template-columns: minmax(0, 1fr) auto;
+		align-items: center;
+	}
+
+	.slotHeader {
+		grid-column: 1 / -1;
+	}
+}
+
+.modelSelect {
+	width: 100%;
+	max-width: 100%;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.slotActions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-2);
+}
+
+.toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-2) var(--space-3);
+}
+
+.metaHint {
+	color: var(--lane-ink-3);
+	font-size: 0.8125rem;
+	line-height: 1.4;
+}
+
+.unsavedHint {
+	color: var(--lane-warning);
+	font-size: 0.8125rem;
+	font-weight: 600;
+}
