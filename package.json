@@ -18,6 +18,7 @@
     "test:pilot": "bun run scripts/sprint4-smoke.ts",
     "bench:inquiries": "bun run scripts/benchmark-inquiries.ts",
     "bench:journey": "bun run scripts/benchmark-journey.ts",
+    "i18n:check": "bun run scripts/check-i18n.ts",
     "test:db": "bun run scripts/run-db-tests.ts",
     "db:generate": "bun --bun drizzle-kit generate",
     "db:migrate": "bun run src/db/migrate.ts",

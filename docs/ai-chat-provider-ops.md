@@ -1,0 +1,136 @@
+# AI chat provider: Anthropic, xKiro và gateway CLIProxyAPI
+
+Tài liệu này dành cho người vận hành Copilot chat (`/api/ai/chat`, widget hỏi đáp nhà đầu tư) và cho
+người cấu hình provider AI phía máy chủ. Các tác vụ AI khác (sàng lọc, trích xuất, RFI, draft reply)
+vẫn chỉ dùng Anthropic qua `ANTHROPIC_API_KEY` hoặc `ANTHROPIC_AUTH_TOKEN`.
+
+## 1. Trạng thái bản triển khai hiện tại
+
+Bản `a426927f050afd53054b46eda55707f48dbfcb8b` không đặt `ECOM_AI_CHAT_PROVIDER`, không có
+`ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` và cũng không có `XKIRO_API_KEY`. Vì vậy chat đang chạy
+bằng quy tắc dữ liệu: `runInvestorChat` bỏ qua mọi lần gọi LLM và trả kết quả của
+`composeDeterministicReply` với `model: "grounded-rules"`. Không có request nào đi ra ngoài máy chủ,
+kể cả khi khách đã đăng nhập.
+
+Kiểm tra lại trên một máy chủ bất kỳ:
+
+```bash
+# Chỉ đọc tên provider hiệu lực, không in giá trị secret.
+bun -e 'const c=await import("./src/features/ai/client.ts");console.log({provider:c.resolveChatProvider(),mode:c.resolveChatMode(),llm:c.chatAiConfigured()})'
+```
+
+`llm: false` nghĩa là chat đang ở nhánh quy tắc, không phụ thuộc mạng.
+
+## 2. Thứ tự quyết định cho một câu hỏi chat
+
+Các bước dưới đây chạy theo thứ tự cố định; bước sau không thể nới lỏng bước trước.
+
+| Bước | Điều kiện | Khi không đạt |
+| --- | --- | --- |
+| 1 | `boundedQuery` và body JSON ≤ 16 KiB, 1..12 tin nhắn, tin cuối từ người dùng | `400`, không gọi provider |
+| 2 | Người dùng đã đăng nhập hoặc `ECOM_PUBLIC_AI_CHAT=1` | Trả lời bằng quy tắc dữ liệu |
+| 3 | `resolveChatProvider()` trả `anthropic`, `xkiro` hoặc `cliproxy` | Mặc định `anthropic` |
+| 4 | Provider tương ứng có credential server-side | Trả lời bằng quy tắc dữ liệu |
+| 5 | Provider trả JSON hợp schema trong ngân sách thời gian | Câu trả lời dự phòng + cảnh báo |
+| 6 | `verifyChatReply` hậu kiểm số liệu, URL, trích dẫn | Hạ xuống `grounded-rules` |
+
+`ECOM_AI_CHAT_MODE` chỉ có hiệu lực sau bước 5 và không bỏ qua bước 6. Mặc định là `hybrid` cho xKiro
+và `strict` cho `anthropic` và `cliproxy`: chế độ `strict` không cho phép bất kỳ con số hay URL nào
+ngoài bằng chứng, còn `hybrid` cho phép kiến thức tham chiếu chung kèm cảnh báo.
+
+Luồng `/api/decision/*` không import `src/features/ai/client.ts`, nên đổi provider chat không làm thay
+đổi kết quả nghiên cứu và hồ sơ quyết định. Chiều ngược lại mới có liên hệ: chat đọc bản ghi đã công bố
+từ repository của `decision` để dựng bằng chứng.
+
+## 3. Biến môi trường
+
+| Biến | Ý nghĩa |
+| --- | --- |
+| `ECOM_AI_CHAT_PROVIDER` | `anthropic` (mặc định), `xkiro`, `cliproxy`. Giá trị lạ quay về `anthropic`. |
+| `ECOM_AI_CHAT_MODE` | `strict` hoặc `hybrid`; xem mục 2. |
+| `ECOM_PUBLIC_AI_CHAT` | `1` cho phép khách chưa đăng nhập dùng LLM. Giữ `0` trừ khi có hạn mức riêng. |
+| `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` | Credential Anthropic server-side. |
+| `XKIRO_API_KEY`, `XKIRO_BASE_URL`, `XKIRO_CHAT_MODEL`, `XKIRO_CHAT_FALLBACK_MODEL` | Nhánh xKiro. |
+| `CLIPROXY_BASE_URL` | URL gateway CLIProxyAPI, mặc định `http://127.0.0.1:8317/v1`. |
+| `CLIPROXY_API_KEY` | Proxy service key của gateway, gửi dạng `Authorization: Bearer`. |
+| `CLIPROXY_CHAT_MODELS` | Danh sách alias được duyệt, phân tách bằng dấu phẩy, thứ tự là thứ tự failover. |
+
+Không có biến `NEXT_PUBLIC_*` nào cho ba nhánh này. Key chỉ nằm trong tiến trình máy chủ và không bao
+giờ trả về client.
+
+## 4. Gateway CLIProxyAPI
+
+CLIProxyAPI là proxy OpenAI-compatible chạy trên máy nội bộ: mặc định cổng `8317`, endpoint
+`/v1/chat/completions`, client xác thực bằng một trong các key trong `api-keys` của `config.yaml`.
+Repo này gọi nó qua `CLIPROXY_BASE_URL` + `CLIPROXY_API_KEY`, không dùng SDK riêng.
+
+Alias phải được khai báo trước trên gateway. Repo chỉ chấp nhận hai namespace `codex/` và `xkiro/`
+(ví dụ `codex/gpt-5-codex`, `xkiro/deepseek/deepseek-v4.1-flash`), tương ứng `prefix` trên credential
+của gateway. Bỏ trống thì dùng hai alias mặc định theo thứ tự trên. Nếu đã nhập danh sách mà không có alias hợp lệ, trợ lý không gọi gateway.
+
+Dùng [mẫu cấu hình CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI/blob/main/config.example.yaml) đúng phiên bản gateway. Trong mẫu v8, đặt key mà ECOM dùng ở `access.api-keys`. Thêm xKiro vào `api-keys.openai-compatibility` với prefix `xkiro` và model mà tài khoản được phép dùng. Cấu hình Codex riêng qua cơ chế đăng nhập của gateway; không dán OAuth token vào trường API key. Kiểm tra ID thực tế từ `GET /v1/models` (yêu cầu proxy key) trước khi đặt `CLIPROXY_CHAT_MODELS`.
+
+Bật cho local hoặc QA:
+
+1. Chạy gateway trên loopback, không mở cổng ra ngoài.
+2. Đặt `ECOM_AI_CHAT_PROVIDER=cliproxy`, `CLIPROXY_API_KEY` và, nếu cần, `CLIPROXY_BASE_URL` và
+   `CLIPROXY_CHAT_MODELS` trong `.env` cục bộ (không commit).
+3. Khởi động lại web, gửi một câu hỏi thử bằng tài khoản QA và kiểm tra `model` trả về.
+4. Tắt bằng cách bỏ `CLIPROXY_API_KEY` hoặc đặt lại `ECOM_AI_CHAT_PROVIDER`; chat quay về nhánh quy tắc.
+
+### Tài khoản upstream được phép
+
+Gateway có thể dùng OAuth của các CLI chính thức (Claude Code, Codex CLI, Gemini CLI, Antigravity) để
+gọi model mà gói CLI đó đã cấp. Chỉ dùng tài khoản mà tổ chức đã cho phép chạy lưu lượng của hệ thống
+này. Cụ thể:
+
+- Không đăng nhập bằng tài khoản cá nhân của người ngoài nhóm vận hành, không mượn phiên đăng nhập của
+  người khác, và không cấu hình `auth-dir` trỏ vào thư mục credential của ai khác.
+- Không export cookie, refresh token hay file OAuth ra khỏi máy chủ gateway, không dán vào chat, log,
+  issue hay biến môi trường của ứng dụng này.
+- Không chuyển dữ liệu thật của nhà đầu tư hoặc dữ liệu nội bộ qua một tài khoản chưa được duyệt.
+  Copilot đã ẩn email, số điện thoại và CCCD trước khi gửi, nhưng nội dung câu hỏi vẫn là dữ liệu cần
+  kiểm soát.
+- Không đổi cấu hình production trong bước này. Việc đặt gateway cho staging hoặc production cần phê
+  duyệt riêng, kèm hạn mức và người chịu trách nhiệm tài khoản.
+
+**ChatGPT Plus/Pro không phải credit OpenAI API.** Gói ChatGPT là quyền dùng sản phẩm ChatGPT và Codex,
+không sinh ra API key `sk-...` và không trả tiền cho `api.openai.com`. Gọi API trả phí cần tài khoản
+OpenAI Platform có billing riêng (cấu hình qua `openai-compatibility` với API key thật), hoặc một nhà
+cung cấp khác. [Tài liệu OpenAI](https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan) mô tả cách dùng Codex bằng tài khoản ChatGPT. Với lưu lượng website, dùng tài khoản và hình thức truy cập được nhà cung cấp cho phép; không dùng thuê bao cá nhân cho khách truy cập công khai.
+
+## 5. Ranh giới bảo mật và hạn mức đã kiểm
+
+- Base URL: bắt buộc `https`. `http` chỉ chấp nhận cho `localhost`/`127.0.0.1` khi `NODE_ENV` khác
+  `production`, nên production phải khai báo URL nội bộ có TLS.
+- Base URL có credential nhúng, query string hoặc fragment bị từ chối: cấu hình sai thì không gọi ra
+  ngoài, không ghép sai đường dẫn.
+- Alias nằm trong danh sách duyệt, không có segment `..`, không nhận alias do client gửi lên.
+- Mỗi request đặt `redirect: "error"`, nên gateway bị chiếm quyền không thể chuyển key sang host khác.
+- Ngân sách thời gian: 22 giây mỗi lần thử, 44 giây cho cả danh sách, nằm dưới `maxDuration = 60` của
+  route.
+- Không log key, header, prompt hay phản hồi thô. Lỗi provider chỉ làm giảm xuống câu trả lời dự phòng.
+- Hạn mức và hồ sơ quan sát giữ nguyên: `observeApi("ai_chat", ...)` và quota theo client không đổi.
+- `verifyChatReply` chạy sau mọi provider như cũ, không có cờ nào bỏ qua nó.
+
+## 6. Kiểm thử cục bộ
+
+```bash
+bun test tests/features/cliproxy-chat.test.ts tests/features/xkiro-chat.test.ts
+bun run typecheck
+bun run lint
+bun run format:check
+```
+
+`tests/features/cliproxy-chat.test.ts` dựng một mock upstream bằng `Bun.serve` trên cổng ngẫu nhiên và
+không liên hệ tài khoản thật. Bộ test phủ các trường hợp: thiếu key (không gọi ra ngoài), base URL sai
+(không gọi ra ngoài), alias lạ bị loại, failover đúng thứ tự đã cấu hình, reply sai schema thì thử alias
+kế tiếp, toàn bộ alias lỗi thì trả `null`, ngân sách bằng 0 thì không thử lần nào, và `verifyChatReply`
+vẫn hạ cấp số liệu bịa khi provider là `cliproxy`.
+
+## 7. Phạm vi chưa làm
+
+- Chưa bật gateway ở staging hoặc production, chưa push và chưa deploy.
+- `docker-compose.yml` và `docker-compose.staging.yml` chỉ thêm ba biến `CLIPROXY_*` với giá trị rỗng,
+  nên không có hành vi nào thay đổi nếu người vận hành không đặt key.
+- Không thay đổi quota, ngân sách thời gian, luồng `/api/decision/*` hay quy tắc kiểm chứng số liệu.

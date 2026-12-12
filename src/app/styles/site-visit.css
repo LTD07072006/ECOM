@@ -505,19 +505,6 @@
 	font-variant-numeric: tabular-nums;
 }
 
-.site-visit-attribution {
-	max-width: 92rem;
-	margin: var(--space-3) auto 0;
-	color: var(--lane-ink-3);
-	font-size: 0.75rem;
-}
-
-.site-visit-attribution a {
-	color: var(--lane-ink-2);
-	font-weight: 600;
-	text-underline-offset: 0.18em;
-}
-
 .site-visit-network {
 	max-width: 92rem;
 	margin: var(--space-5) auto 0;

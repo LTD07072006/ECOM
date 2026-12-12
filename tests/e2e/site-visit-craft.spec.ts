@@ -225,7 +225,7 @@ test("guide headings step without skips and the document summary is a real targe
 	page,
 }) => {
 	for (const [locale, heading] of [
-		["en", /Interactive FDI Licensing Roadmap/],
+		["en", /FDI Licensing Roadmap/],
 		["vi", /Lộ trình cấp phép FDI/],
 	] as const) {
 		await page

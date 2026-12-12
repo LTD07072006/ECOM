@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { selectSearchable } from "./searchable-select-helpers";
 
 const baseUrl = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000";
 const gapCopy = "No usable data for 2093.";
@@ -137,9 +138,7 @@ test("explicit no-data period stays selected without missing-place copy", async 
 	const search = page.locator(".geo-search");
 	await search.getByText("Filters", { exact: true }).click();
 	await search.getByLabel("Find a place").fill("ha");
-	await search
-		.getByRole("combobox", { name: "Indicator", exact: true })
-		.selectOption("POP_AVG");
+	await selectSearchable(search, "Indicator", { value: "POP_AVG" });
 	await search.getByLabel("Period").fill("2093");
 
 	const status = search.locator(".search-status");
@@ -147,7 +146,7 @@ test("explicit no-data period stays selected without missing-place copy", async 
 	await expect(search.getByLabel("Period")).toHaveValue("2093");
 	await expect(
 		search.getByRole("combobox", { name: "Indicator", exact: true }),
-	).toHaveValue("POP_AVG");
+	).toHaveAttribute("data-value", "POP_AVG");
 	await expect(page.getByText("No matching places.")).toHaveCount(0);
 	await expect(
 		search.getByText("Search is temporarily unavailable."),

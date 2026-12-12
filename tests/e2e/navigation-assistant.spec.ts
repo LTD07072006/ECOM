@@ -52,6 +52,19 @@ async function waitForHydration(page: Page) {
 	});
 }
 
+/** Observe a real partial RSC response before changing the locale cookie. */
+async function observeShell(page: Page, pathname: string) {
+	let status: number | undefined;
+	await page.route(`**${pathname}?*`, async (route) => {
+		if (route.request().headers()["next-router-prefetch"] !== "1")
+			return route.continue();
+		const response = await route.fetch({ timeout: 15_000 });
+		await route.fulfill({ response });
+		status = response.status();
+	});
+	return () => expect.poll(() => status, { timeout: 15_000 }).toBe(200);
+}
+
 const chatReply = {
 	answer: "Published evidence is available for Ha Noi.",
 	model: "grounded-rules",
@@ -105,29 +118,32 @@ test.describe("intent prefetch (production router)", () => {
 		// A full prefetch would reuse an outdated copy of published evidence.
 		expect(prefetched.request().headers()["next-router-prefetch"]).toBe("1");
 
-		const keyboardPrefetch = page.waitForResponse(
-			(response) =>
-				isPrefetch(response.request()) &&
-				new URL(response.url()).pathname === "/investor-guide",
-			{ timeout: 10_000 },
+		// Capture the real Next response at the interception boundary: Chromium
+		// can discard prefetched bodies before response.text() observes them.
+		const shells = new Map<string, string>();
+		await page.route(
+			/\/(investor-guide|customer-research)\?/,
+			async (route) => {
+				if (route.request().headers()["next-router-prefetch"] !== "1")
+					return route.continue();
+				const response = await route.fetch();
+				const body = await response.text();
+				shells.set(new URL(route.request().url()).pathname, body);
+				await route.fulfill({ response, body });
+			},
 		);
 		const guideLink = page.locator('.site-nav--bar a[href="/investor-guide"]');
 		await guideLink.focus();
 		await expect(guideLink).toBeFocused();
-		const guideShell = await keyboardPrefetch;
-		expect(await guideShell.text()).not.toContain("guide-glossary");
+		await expect.poll(() => shells.get("/investor-guide")).toBeDefined();
+		expect(shells.get("/investor-guide")).not.toContain("guide-glossary");
 
 		// Research preloads its loading screen, not the published survey payload.
-		const researchShell = page.waitForResponse(
-			(response) =>
-				new URL(response.url()).pathname === "/customer-research" &&
-				response.request().headers()["next-router-prefetch"] === "1",
-			{ timeout: 5_000 },
-		);
 		await page.locator('.site-nav--bar a[href="/customer-research"]').hover();
-		const shell = await (await researchShell).text();
-		expect(shell).toContain("Reading published research from PostGIS");
-		expect(shell).not.toContain("initialRecords");
+		await expect
+			.poll(() => shells.get("/customer-research"))
+			.toContain("Reading published research from PostGIS");
+		expect(shells.get("/customer-research")).not.toContain("initialRecords");
 		expect(prefetches).not.toContain("/");
 
 		let releaseDecision = () => {};
@@ -172,13 +188,9 @@ test.describe("intent prefetch (production router)", () => {
 		await page.goto(`${baseUrl}/customer-research`);
 		await waitForHydration(page);
 		const guideLink = page.locator('.site-nav--bar a[href="/investor-guide"]');
-		const warmed = page.waitForResponse(
-			(response) =>
-				new URL(response.url()).pathname === "/investor-guide" &&
-				isPrefetch(response.request()),
-		);
+		const waitForShell = await observeShell(page, "/investor-guide");
 		await guideLink.hover();
-		expect(await (await warmed).finished()).toBeNull();
+		await waitForShell();
 		await page
 			.getByRole("combobox", { name: "Language", exact: true })
 			.selectOption("vi");
@@ -203,13 +215,10 @@ test.describe("intent prefetch (production router)", () => {
 		await page.goto(`${baseUrl}/customer-research`);
 		await waitForHydration(page);
 		const link = page.locator('.site-nav--bar a[href="/site-visit"]');
-		const warmed = page.waitForResponse(
-			(response) =>
-				new URL(response.url()).pathname === "/site-visit" &&
-				isPrefetch(response.request()),
-		);
-		await link.hover();
-		expect(await (await warmed).finished()).toBeNull();
+		const waitForShell = await observeShell(page, "/site-visit");
+		await link.focus();
+		await expect(link).toBeFocused();
+		await waitForShell();
 		await page
 			.getByRole("combobox", { name: "Language", exact: true })
 			.selectOption("ja");
@@ -255,7 +264,7 @@ test.describe("market assistant modal", () => {
 		await expect(dialog).toBeVisible();
 		await expect(dialog).toHaveJSProperty("tagName", "DIALOG");
 		await expect(
-			page.getByRole("dialog", { name: "ECOM Market Entry Copilot" }),
+			page.getByRole("dialog", { name: "Market Entry Assistant" }),
 		).toBeVisible();
 		await page.waitForTimeout(350);
 
@@ -288,7 +297,7 @@ test.describe("market assistant modal", () => {
 			await page.goto(`${baseUrl}/investor-guide`);
 			await page.locator(".chat-launcher").click();
 			const dialog = page.getByRole("dialog", {
-				name: "ECOM Market Entry Copilot",
+				name: "Market Entry Assistant",
 			});
 			const subtitle = dialog.locator(".chat-drawer-subtitle");
 			await expect(subtitle).toBeVisible();

@@ -30,7 +30,9 @@ const bodySchema = z
 
 /**
  * Multi-turn grounded Market Entry Q&A copilot.
- * Supports Anthropic and opt-in xKiro providers (ECOM_AI_CHAT_PROVIDER=xkiro).
+ * Supports Anthropic and the opt-in xKiro and private CLIProxyAPI providers
+ * (ECOM_AI_CHAT_PROVIDER=xkiro|cliproxy). Provider choice never bypasses the
+ * grounded validation below or the route's time budget.
  * Signed-in users (or deployments with ECOM_PUBLIC_AI_CHAT=1) get AI + DB evidence synthesis;
  * anonymous visitors otherwise receive deterministic DB-grounded replies at zero LLM cost.
  * Rate-limited via observeApi("ai_chat", ...).

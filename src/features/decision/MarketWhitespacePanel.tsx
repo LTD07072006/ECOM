@@ -77,13 +77,13 @@ export function MarketWhitespacePanel({
 				<div>
 					<h2 id="whitespace-panel-title">
 						{isVi
-							? "Chỉ số Khoảng trống Thị trường (Market White-space) & Logistics TMĐT"
-							: "Market White-space Index & E-commerce Logistics SLA"}
+							? "White-space thị trường & logistics TMĐT"
+							: "Market white-space & e-commerce logistics"}
 					</h2>
 					<p className="muted">
 						{isVi
-							? "Kết hợp Sức mua/Mật độ dân số với Mật độ điểm bán lẻ, độ phủ Fulfillment và SLA giao hàng 24h–48h để khoanh vùng địa bàn sức mua cao – cạnh tranh thấp."
-							: "Combines purchasing power & density with retail/fulfillment saturation and 24h–48h SLA to pinpoint high-demand, lower-rivalry expansion zones."}
+							? "Kết hợp sức mua, mật độ dân số, độ phủ bán lẻ và SLA giao hàng 24–48h để tìm nơi sức mua cao mà cạnh tranh còn thấp."
+							: "Combines spending power, density, retail saturation and 24–48h delivery SLA to find high-demand areas with lower rivalry."}
 					</p>
 				</div>
 				<button

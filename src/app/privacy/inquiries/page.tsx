@@ -1,18 +1,20 @@
 import "../../styles/read.css";
 import Link from "next/link";
 import {
-	INQUIRY_NOTICE_VERSION,
-	inquiryPrivacyContact,
-} from "../../../features/inquiries/privacy";
+	inquiryNoticeCopy,
+	noticeVersionLine,
+} from "../../../features/inquiries/notice-copy";
+import { inquiryPrivacyContact } from "../../../features/inquiries/privacy";
 import { getI18n } from "../../../lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
 export default async function InquiryPrivacyPage() {
-	const [{ t }, contact] = await Promise.all([
+	const [{ t, uiLocale }, contact] = await Promise.all([
 		getI18n(),
 		Promise.resolve(inquiryPrivacyContact()),
 	]);
+	const copy = inquiryNoticeCopy[uiLocale];
 
 	return (
 		<main id="main-content" className="read-page" tabIndex={-1}>
@@ -23,27 +25,24 @@ export default async function InquiryPrivacyPage() {
 							{t("common.returnToMap")}
 						</Link>
 					</p>
-					<h1>{t("privacy.title")}</h1>
-					<p className="read-meta-line">
-						{t("privacy.version", { version: INQUIRY_NOTICE_VERSION })}
-					</p>
+					<h1>{copy.title}</h1>
+					<p className="read-meta-line">{noticeVersionLine(copy)}</p>
 					{contact ? (
 						<p>
-							{t("privacy.controllerBefore", {
-								controller: contact.controller,
-							})}{" "}
+							{copy.contactLead.replace("{controller}", contact.controller)}{" "}
 							<a href={`mailto:${contact.email}`}>{contact.email}</a>
-							{t("privacy.controllerAfter")}
 						</p>
 					) : (
-						<p className="banner banner--info">{t("privacy.noContact")}</p>
+						<p className="banner banner--info">{copy.contactMissing}</p>
 					)}
-					<h2>{t("privacy.purposeTitle")}</h2>
-					<p>{t("privacy.purposeBody")}</p>
-					<h2>{t("privacy.retentionTitle")}</h2>
-					<p>{t("privacy.retentionBody")}</p>
-					<h2>{t("privacy.requestsTitle")}</h2>
-					<p>{t("privacy.requestsBody")}</p>
+					{copy.sections.map((section) => (
+						<section key={section.heading}>
+							<h2>{section.heading}</h2>
+							{section.body.map((paragraph) => (
+								<p key={paragraph}>{paragraph}</p>
+							))}
+						</section>
+					))}
 				</div>
 			</article>
 		</main>

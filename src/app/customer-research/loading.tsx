@@ -17,9 +17,19 @@ export default async function CustomerResearchLoading() {
 	const copy = COPY[uiLocale === "vi" ? "vi" : "en"];
 	return (
 		<main id="main-content" className="decision-page" tabIndex={-1}>
-			<div aria-busy="true" aria-live="polite">
-				<h1>{copy.title}</h1>
-				<p role="status">{copy.status}</p>
+			<header className="decision-page-header">
+				<div className="decision-page-intro">
+					<h1>{copy.title}</h1>
+					<p role="status">{copy.status}</p>
+				</div>
+			</header>
+			<div aria-busy="true">
+				<div className="skeleton-cards">
+					<div className="skeleton" />
+					<div className="skeleton" />
+					<div className="skeleton" />
+					<div className="skeleton" />
+				</div>
 			</div>
 		</main>
 	);

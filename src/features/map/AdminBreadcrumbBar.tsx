@@ -105,7 +105,10 @@ export function AdminBreadcrumbBar({
 				className="admin-crumb-btn"
 				onClick={onResetCountry}
 			>
-				Việt Nam ({provinceCount} tỉnh · {formatNumber(wardCount)} xã/phường)
+				Việt Nam{" "}
+				<span className="admin-crumb-count">
+					({provinceCount} tỉnh · {formatNumber(wardCount)} xã/phường)
+				</span>
 			</button>
 
 			{profile && (

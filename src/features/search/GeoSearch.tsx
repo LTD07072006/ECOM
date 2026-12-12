@@ -9,6 +9,7 @@ import {
 	unitLabel,
 } from "../../lib/i18n/data-labels";
 import { useI18n } from "../../lib/i18n/provider";
+import { SearchableSelect } from "../../components/SearchableSelect";
 import type { SearchNumericFilterSummary } from "../geography/database-repository";
 import type { Geography, Profile } from "../geography/types";
 import { indicatorGroups } from "../map/layers";
@@ -300,32 +301,28 @@ export function GeoSearch({
 									</option>
 								</select>
 							</label>
-							<label className="form-field">
-								{t("search.indicator")}
-								<select
-									className="control-select"
-									value={indicator}
-									onChange={(event) => {
-										const nextIndicator = event.target.value;
-										setIndicator(nextIndicator);
-										if (!nextIndicator) {
-											setMinVal("");
-											setMaxVal("");
-											setPeriod("");
-											setQuality("");
-											setFilterMeta(null);
-										}
-										setSelected("");
-									}}
-								>
-									<option value="">{t("search.noIndicator")}</option>
-									{searchableIndicators.map((code) => (
-										<option key={code} value={code}>
-											{indicatorLabel(locale, code, code)}
-										</option>
-									))}
-								</select>
-							</label>
+							<SearchableSelect
+								label={t("search.indicator")}
+								value={indicator}
+								onChange={(nextIndicator) => {
+									setIndicator(nextIndicator);
+									if (!nextIndicator) {
+										setMinVal("");
+										setMaxVal("");
+										setPeriod("");
+										setQuality("");
+										setFilterMeta(null);
+									}
+									setSelected("");
+								}}
+								options={[
+									{ value: "", label: t("search.noIndicator") },
+									...searchableIndicators.map((code) => ({
+										value: code,
+										label: indicatorLabel(locale, code, code),
+									})),
+								]}
+							/>
 						</div>
 						{indicator && (
 							<>

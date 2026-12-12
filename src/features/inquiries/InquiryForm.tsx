@@ -2,7 +2,8 @@
 
 import { useId, useState, type FormEvent } from "react";
 import { INQUIRY_NOTICE_VERSION } from "./privacy";
-import { useI18n } from "../../lib/i18n/provider";
+import { inquiryNoticeCopy } from "./notice-copy";
+import { useI18n, useUiLocale } from "../../lib/i18n/provider";
 import type { ScenarioSnapshot } from "./validation";
 
 export type InquiryFormProps = {
@@ -23,6 +24,7 @@ export function InquiryForm({
 	scenarioSnapshot,
 }: InquiryFormProps) {
 	const { t } = useI18n();
+	const notice = inquiryNoticeCopy[useUiLocale()];
 	const privacySummary = useId();
 	const errorId = useId();
 	const [error, setError] = useState<string | null>(null);
@@ -175,11 +177,10 @@ export function InquiryForm({
 				<input name="website" tabIndex={-1} autoComplete="off" />
 			</label>
 			<p className="muted" id={privacySummary}>
-				{t("inquiry.privacyBefore")}{" "}
+				{notice.consentSummary}{" "}
 				<a href="/privacy/inquiries" target="_blank" rel="noopener noreferrer">
-					{t("inquiry.privacyLink")}
-				</a>{" "}
-				{t("inquiry.privacyAfter")}
+					{notice.consentLinkLabel}
+				</a>
 			</p>
 			<label className="checkbox-field">
 				<input
@@ -188,7 +189,7 @@ export function InquiryForm({
 					required
 					aria-describedby={privacySummary}
 				/>
-				<span>{t("inquiry.consent")}</span>
+				<span>{notice.consentLabel}</span>
 			</label>
 			{error && (
 				<p id={errorId} className="banner banner--error" role="alert">

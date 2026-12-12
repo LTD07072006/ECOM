@@ -53,7 +53,7 @@ export function MarketActorsPanel({
 				<div>
 					<h2 id="market-actors-title">
 						{isVi
-							? `Môi trường Cạnh tranh & Nguồn cung (${sectorLabel})`
+							? `Môi trường cạnh tranh & nguồn cung (${sectorLabel})`
 							: `Competitive & Supply Landscape (${sectorLabel})`}
 					</h2>
 					<p className="muted">{pick(summary.disclosure)}</p>
@@ -63,8 +63,8 @@ export function MarketActorsPanel({
 			{summary.status === "unavailable" ? (
 				<p className="banner banner--warning" role="status">
 					{isVi
-						? "Chưa có dữ liệu đối thủ, nhà phân phối hoặc nhà cung cấp đã được kiểm chứng 4 mắt & bản quyền nguồn (M03/R4) cho phạm vi đã chọn."
-						: "No four-eyes verified, license-cleared competitors, distributors, or suppliers are available for the selected scope (M03/R4)."}
+						? "Chưa có đối thủ, nhà phân phối hay nhà cung cấp nào đã kiểm chứng 4 mắt và rõ bản quyền nguồn (M03/R4) cho phạm vi đã chọn."
+						: "No four-eyes verified, licence-cleared competitors, distributors or suppliers exist for the selected scope (M03/R4)."}
 				</p>
 			) : (
 				<>

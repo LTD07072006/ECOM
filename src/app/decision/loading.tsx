@@ -1,10 +1,8 @@
-"use client";
-
 import "../styles/decision.css";
-import { useI18n } from "../../lib/i18n/provider";
+import { getI18n } from "../../lib/i18n/server";
 
-export default function DecisionLoading() {
-	const { t } = useI18n();
+export default async function DecisionLoading() {
+	const { t } = await getI18n();
 	return (
 		<main id="main-content" className="decision-page" tabIndex={-1}>
 			<header className="decision-page-header">
@@ -16,6 +14,10 @@ export default function DecisionLoading() {
 					</p>
 				</div>
 			</header>
+			<div className="decision-flow" aria-busy="true">
+				<section className="panel skeleton skeleton-panel" />
+				<section className="panel skeleton skeleton-panel" />
+			</div>
 		</main>
 	);
 }

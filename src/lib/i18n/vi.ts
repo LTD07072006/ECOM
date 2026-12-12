@@ -99,10 +99,10 @@ export const vi: Record<MessageKey, string> = {
 		"Chọn hai hoặc ba khu vực để so sánh. Số lượng chỉ tính các địa điểm đã liên kết.",
 	"district.empty": "Không có khu vực phù hợp. Hãy thử đổi bộ lọc.",
 	"retail.evidenceContext":
-		"Khảo sát mức sống dân cư cung cấp bối cảnh chi tiêu. Điểm gia nhập thị trường dùng khảo sát nhu cầu riêng đã được xác minh theo tỉnh.",
-	"retail.evidenceSource": "Khảo sát mức sống dân cư 2024 của Cục Thống kê",
+		"Khảo sát mức sống dân cư cho bối cảnh chi tiêu. Điểm gia nhập thị trường dùng khảo sát nhu cầu đã xác minh theo tỉnh.",
+	"retail.evidenceSource": "Khảo sát mức sống dân cư 2025 của Cục Thống kê",
 	"profile.parksExternal":
-		"Xem danh mục khu công nghiệp Invest Vietnam (trang ngoài; cần xác minh thông tin địa phương và thời điểm cập nhật).",
+		"Xem danh mục khu công nghiệp Invest Vietnam (trang ngoài; cần xác minh thông tin địa phương và đơn vị tiền tệ).",
 	"region.saveName": "Tên bản so sánh",
 	"region.save": "Lưu trên thiết bị này",
 	"region.saved": "Bản so sánh đã lưu trên thiết bị",
@@ -119,7 +119,7 @@ export const vi: Record<MessageKey, string> = {
 	"region.title": "So sánh vùng tự chọn",
 	"region.mode": "Chọn tỉnh trên bản đồ",
 	"region.instructions":
-		"Chọn vùng, sau đó bấm các tỉnh trên bản đồ. Cũng có thể thêm tỉnh đang mở từ tìm kiếm. Mỗi tỉnh chỉ thuộc một vùng.",
+		"Chọn vùng, rồi bấm các tỉnh trên bản đồ. Cũng có thể thêm tỉnh đang mở từ tìm kiếm. Mỗi tỉnh chỉ thuộc một vùng.",
 	"region.a": "Vùng A",
 	"region.b": "Vùng B",
 	"region.add": "Thêm tỉnh đang xem",
@@ -137,12 +137,12 @@ export const vi: Record<MessageKey, string> = {
 	"region.noCompare":
 		"Chưa thể so sánh: hãy chọn hai vùng có dữ liệu tương thích.",
 	"region.method":
-		"Tổng cộng các giá trị cấp tỉnh cùng chỉ số, nguồn, bản phát hành, kỳ, đơn vị và định nghĩa. Vùng do người dùng tự chọn, có thể khác vùng kinh tế chính thức.",
+		"Tổng các giá trị cấp tỉnh cùng chỉ số, nguồn, bản phát hành, kỳ, đơn vị và định nghĩa. Vùng do người dùng tự chọn, có thể không trùng vùng kinh tế chính thức.",
 	"region.scope":
-		"Bản đồ hiện hỗ trợ cấp tỉnh; chưa có ranh giới và số liệu cấp quận tại đây. Lực lượng lao động không đồng nghĩa số người có việc làm.",
+		"Bản đồ hiện hỗ trợ cấp tỉnh; chưa có ranh giới và số liệu cấp quận. Lực lượng lao động khác số người có việc làm.",
 	"region.source": "Nguồn và độ phủ",
 	"region.clear": "Xóa các vùng",
-	"region.active": "Đang chọn {region}",
+	"region.active": "Đang sửa {region}",
 	"region.details": "Mở so sánh vùng",
 	"region.close": "Kết thúc chọn vùng",
 	"profile.investorOverview": "Hồ sơ đầu tư",
@@ -153,11 +153,11 @@ export const vi: Record<MessageKey, string> = {
 	"profile.noCategoryData": "Chưa có chỉ số được công bố trong mục này.",
 	"profile.industrialParks": "Khu công nghiệp",
 	"profile.parksUnavailable":
-		"Chưa có bộ dữ liệu khu công nghiệp địa phương được xác minh. Hãy xác nhận vị trí và tình trạng với cơ quan địa phương có thẩm quyền.",
+		"Chưa có bộ dữ liệu khu công nghiệp địa phương đã xác minh. Hãy xác nhận vị trí và tình trạng với cơ quan địa phương.",
 	"guide.link": "Hướng dẫn nhà đầu tư và nguồn tham khảo",
 	"guide.title": "Chuẩn bị đầu tư tại Việt Nam",
 	"guide.intro":
-		"Dùng các bước này để chuẩn bị câu hỏi cho cơ quan có thẩm quyền và đơn vị tư vấn. Yêu cầu phụ thuộc vào nhà đầu tư, ngành nghề và địa điểm.",
+		"Các bước này giúp bạn chuẩn bị câu hỏi cho cơ quan có thẩm quyền và đơn vị tư vấn. Yêu cầu phụ thuộc vào nhà đầu tư, ngành nghề và địa điểm.",
 	"guide.step1": "Xác định hoạt động, khách hàng và mô hình đầu tư.",
 	"guide.step2":
 		"Tìm và so sánh địa phương, hạ tầng và dữ liệu thị trường hiện có.",
@@ -248,7 +248,7 @@ export const vi: Record<MessageKey, string> = {
 	"mapResearch.currentLayer": "Dùng lớp bản đồ hiện tại",
 	"mapResearch.trendChange": "{from} → {to} · {difference} {unit}",
 	"mapResearch.trendUnavailable":
-		"Cần số liệu của ít nhất hai kỳ năm tương thích để tính chênh lệch.",
+		"Cần ít nhất hai kỳ năm tương thích có số liệu để tính chênh lệch.",
 	"mapResearch.trendExcluded":
 		"{count} lớp khác không tương thích với chuỗi này.",
 	"mapResearch.trendTable": "Số liệu các kỳ năm tương thích",
@@ -257,7 +257,7 @@ export const vi: Record<MessageKey, string> = {
 	"mapResearch.retailTitle": "Điểm bán lẻ thí điểm",
 	"mapResearch.retailShow": "Hiện điểm bán lẻ thí điểm",
 	"mapResearch.retailLimit":
-		"Danh sách thí điểm các trung tâm thương mại được chọn. Nguồn được đối chiếu ngày {date}.",
+		"Các trung tâm thương mại đã chọn. Độ phủ chỉ giới hạn trong mẫu thí điểm. Nguồn đối chiếu ngày {date}.",
 	"mapResearch.retailEmpty":
 		"Chưa có điểm thí điểm cho lựa chọn hiện tại. Độ phủ ngoài mẫu chưa được xác định.",
 	"mapResearch.retailOperator": "Nguồn đơn vị vận hành",
@@ -272,6 +272,7 @@ export const vi: Record<MessageKey, string> = {
 	"layers.quality": "Chất lượng: {quality}",
 	"layers.source": "Nguồn: {publisher} · {title} · {license}",
 	"layers.airports": "Sân bay dân dụng",
+	"layers.pointsTitle": "Điểm tham chiếu",
 	"layers.referencePoints": "{count} điểm tham chiếu",
 	"layers.compareSources": "Đối chiếu nguồn",
 	"layers.firstSource": "Nguồn thứ nhất",
@@ -283,7 +284,7 @@ export const vi: Record<MessageKey, string> = {
 	"layers.compareNeedsBoth": "Cả hai nguồn cần có giá trị cho {name}.",
 	"layers.compareResult":
 		"{name} — {first} {firstUnit} so với {second} {secondUnit}. Nguồn hai trừ nguồn một: {delta} {unit}.",
-	"layers.publisher": "Nhà cung cấp",
+	"layers.publisher": "Đơn vị công bố",
 	"layers.version": "Phiên bản",
 	"layers.period": "Kỳ",
 	"layers.geography": "Địa giới",
@@ -396,12 +397,12 @@ export const vi: Record<MessageKey, string> = {
 	"compare.geographyVersion": "Các địa bàn dùng phiên bản địa giới khác nhau.",
 	"compare.duplicateIndicators": "Một địa bàn có quan sát trùng chỉ tiêu.",
 	"compare.missingIndicator": "Thiếu chỉ tiêu ở ít nhất một địa bàn.",
-	"compare.differentSource": "Khác nguồn hoặc khác ảnh chụp bộ dữ liệu.",
+	"compare.differentSource": "Khác nguồn hoặc khác bản chụp dữ liệu.",
 	"compare.differentPeriod": "Khác kỳ quan sát.",
 	"compare.differentUnit": "Khác đơn vị.",
 	"compare.differentDefinition": "Khác định nghĩa hoặc phạm vi.",
 	"compare.incompatibleSummary":
-		"Một số chỉ tiêu khác ảnh chụp bộ dữ liệu, kỳ, phạm vi, đơn vị hoặc định nghĩa, hoặc bị thiếu. Xem từng dòng để biết chi tiết.",
+		"Một số chỉ tiêu khác bản chụp dữ liệu, kỳ, phạm vi, đơn vị hoặc định nghĩa, hoặc bị thiếu. Xem từng dòng để biết chi tiết.",
 
 	"inquiry.requiredNote": "Trường bắt buộc có dấu *.",
 	"inquiry.places": "Địa bàn quan tâm",
@@ -412,7 +413,7 @@ export const vi: Record<MessageKey, string> = {
 	"inquiry.name": "Họ tên",
 	"inquiry.organization": "Tổ chức",
 	"inquiry.country": "Quốc gia",
-	"inquiry.sector": "Lĩnh vực",
+	"inquiry.sector": "Ngành",
 	"inquiry.privacyBefore":
 		"Cán bộ phụ trách dùng thông tin của bạn để xem xét và phản hồi yêu cầu này. Yêu cầu được ẩn danh sau 12 tháng kể từ lần cập nhật cuối. Xem",
 	"inquiry.privacyLink": "thông báo quyền riêng tư (mở tab mới)",
@@ -448,7 +449,7 @@ export const vi: Record<MessageKey, string> = {
 
 	"decision.title": "Khảo sát thị trường bán lẻ",
 	"decision.lede":
-		"So sánh bối cảnh đã công bố của các tỉnh và kiểm tra xem bằng chứng đã đủ cho một đánh giá có trọng số hay chưa.",
+		"So sánh bối cảnh đã công bố của các tỉnh và xem bằng chứng có đủ cho một đánh giá có trọng số không.",
 	"decision.unavailable":
 		"Dữ liệu công bố tạm thời không khả dụng. Thử lại sau.",
 
@@ -474,7 +475,7 @@ export const vi: Record<MessageKey, string> = {
 	"retail.evidenceNone":
 		"Chưa có khảo sát nhu cầu khách hàng cho ngành, phân khúc và các tỉnh đã chọn.",
 	"retail.evidenceRequirement":
-		"Một nghiên cứu cần phân khúc xác định, địa bàn bao phủ, cỡ mẫu, phương pháp, kỳ và nguồn trước khi có thể hỗ trợ đánh giá.",
+		"Một nghiên cứu cần phân khúc xác định, địa bàn bao phủ, cỡ mẫu, phương pháp, kỳ và nguồn để hỗ trợ đánh giá.",
 	"retail.scoreTitle": "Đánh giá có trọng số",
 	"retail.scoreNote":
 		"Tổng trọng số phải bằng 100%. Phép tính so sánh các tỉnh đã chọn trong kịch bản này.",
@@ -513,18 +514,18 @@ export const vi: Record<MessageKey, string> = {
 	"retail.difference": "Chênh lệch so với {name}: {delta} {unit}",
 	"retail.percentage": " ({percent}%)",
 	"retail.percentageUnavailable":
-		" (không tính được tỷ lệ phần trăm: mốc so sánh bằng 0)",
+		" (không tính được tỷ lệ: mốc so sánh bằng 0)",
 	"retail.contactTitle": "Hỏi về các tỉnh đã chọn",
 	"retail.contactBody":
-		"Gửi kèm các địa bàn đã chọn trong yêu cầu của bạn. Bạn sẽ nhận được mã tham chiếu.",
-	"retail.criterionRetail": "Bán lẻ và doanh thu dịch vụ tiêu dùng",
+		"Gửi kèm các tỉnh đã chọn trong yêu cầu. Bạn sẽ nhận mã tham chiếu.",
+	"retail.criterionRetail": "Doanh thu bán lẻ và dịch vụ tiêu dùng",
 	"retail.criterionLabour": "Lực lượng lao động",
 	"retail.reasonSelect": "Chọn hai hoặc ba tỉnh khác nhau.",
 	"retail.reasonSameRelease":
 		"Các địa bàn phải là tỉnh trong cùng một phiên bản địa giới.",
 	"retail.reasonWeights": "Trọng số phải không âm và cộng lại bằng 100%.",
 	"retail.reasonEvidence":
-		"Chưa có bằng chứng nhu cầu khách hàng với phân khúc, mẫu, phương pháp, kỳ, nguồn và độ phủ địa bàn đã chọn.",
+		"Chưa có bằng chứng nhu cầu khách hàng đủ phân khúc, mẫu, phương pháp, kỳ, nguồn và độ phủ địa bàn đã chọn.",
 	"retail.reasonNoValue":
 		"{label}: một tỉnh đã chọn không có giá trị dùng được.",
 	"retail.reasonNotEligible":
@@ -770,6 +771,9 @@ export const vi: Record<MessageKey, string> = {
 	"search.applyFilters": "Áp dụng bộ lọc",
 	"search.clearFilters": "Xóa bộ lọc",
 	"search.invalidRange": "Giá trị tối thiểu không được lớn hơn giá trị tối đa.",
+	"select.placeholder": "Nhập để lọc lựa chọn",
+	"select.noMatches": "Không có lựa chọn phù hợp.",
+	"select.clear": "Bỏ lựa chọn",
 
 	"retail.manufacturing": "Sản xuất & công nghiệp",
 	"retail.enterprise": "Doanh nghiệp & dịch vụ",
@@ -790,7 +794,7 @@ export const vi: Record<MessageKey, string> = {
 		"Nghiên cứu bao phủ tất cả các tỉnh đang chọn",
 	"retail.evidenceAvailable":
 		"Đã cung cấp siêu dữ liệu nghiên cứu nhu cầu khách hàng ({segment}, n = {sample}, {period}).",
-	"retail.evidenceClear": "Xóa siêu dữ liệu nghiên cứu",
+	"retail.evidenceClear": "Xóa thông tin nghiên cứu",
 
 	"infra.airport": "Sân bay",
 	"infra.international": "Quốc tế",
@@ -809,7 +813,7 @@ export const vi: Record<MessageKey, string> = {
 	"infra.expressway_node": "Nút giao cao tốc",
 	"infra.layersTitle": "Lớp hạ tầng",
 	"infra.verifiedTitle": "Hạ tầng đã xác minh",
-	"infra.distanceKm": "cách trung tâm tỉnh ~{km} km",
+	"infra.distanceKm": "Cách trung tâm tỉnh {km} km",
 	"infra.sourceRecord": "Hồ sơ nguồn",
 
 	"trend.aria": "Xu hướng {label} từ {start} đến {end}",
@@ -829,7 +833,7 @@ export const vi: Record<MessageKey, string> = {
 	"cost.baseline": "Thuế suất TNDN cơ sở giả định (%)",
 	"cost.revenue": "Doanh thu năm {year} (VND)",
 	"cost.method":
-		"Chọn vùng lương theo địa chỉ dự án trong phụ lục Nghị định 293/2025/NĐ-CP (hiệu lực 01/01/2026). Nếu bỏ trống lương, mô hình dùng mức tối thiểu vùng. Giá thuê và điện do nhà đầu tư nhập, không phải báo giá thị trường. Đơn giá giữ nguyên, không chiết khấu hay chuyển lỗ. Ưu đãi khớp chỉ để sàng lọc; hãy nhập lịch áp dụng của dự án để mô phỏng.",
+		"Chọn vùng lương theo địa chỉ dự án trong phụ lục Nghị định 293/2025/NĐ-CP (hiệu lực 01/01/2026). Bỏ trống lương thì dùng mức tối thiểu vùng. Giá thuê và giá điện do nhà đầu tư nhập, không phải báo giá thị trường. Đơn giá giữ nguyên, không chiết khấu, không chuyển lỗ. Ưu đãi khớp chỉ là ứng viên; nhập lịch áp dụng của dự án để mô phỏng.",
 	"cost.region": "Vùng lương của địa điểm",
 	"cost.wage": "Lương tháng mỗi lao động (VND, không bắt buộc)",
 	"cost.rentRate": "Đơn giá thuê năm (VND/m²)",
@@ -852,7 +856,7 @@ export const vi: Record<MessageKey, string> = {
 	"cost.landSavings": "Tiền thuê đất tiết kiệm theo giả định",
 	"cost.net": "Chi phí ròng (gồm TNDN phải trả)",
 	"cost.incomplete":
-		"Hoàn thành hoặc kiểm tra giả định cho mỗi địa điểm. Lương không được dưới mức tối thiểu đã chọn; miễn giảm không được vượt thuế cơ sở hoặc tiền thuê đã nhập.",
+		"Điền hoặc sửa giả định cho từng địa điểm. Lương không thấp hơn mức tối thiểu đã chọn; miễn giảm không vượt thuế cơ sở hoặc tiền thuê đã nhập.",
 	"cost.export": "Tải giả định và kết quả (JSON)",
 	"trend.periods": "{count} kỳ ({start}–{end})",
 
@@ -860,24 +864,24 @@ export const vi: Record<MessageKey, string> = {
 	"retail.evidenceSourceUrl": "Liên kết nguồn (HTTPS, tùy chọn)",
 	"retail.evidenceUrlInvalid":
 		"Liên kết nguồn phải dùng HTTPS và không chứa thông tin đăng nhập.",
-	"retail.evidenceChecklist": "Mức độ sẵn sàng provenance",
+	"retail.evidenceChecklist": "Mức sẵn sàng nguồn gốc dữ liệu",
 	"retail.checkReady": "Đủ",
 	"retail.checkMissing": "Thiếu",
 	"retail.whatIfAction": "So sánh có trọng số tham khảo (What-if)",
 	"retail.whatIfHeading":
-		"So sánh bối cảnh tham khảo — KHÔNG phải điểm đánh giá chính thức",
+		"So sánh bối cảnh tham khảo, không phải điểm đánh giá chính thức",
 	"retail.whatIfDisclaimer":
-		"Chế độ này áp dụng trọng số lên các chỉ tiêu bối cảnh đã công bố có thể so sánh để tham khảo tương quan. Kết quả không thay thế bằng chứng nhu cầu khách hàng hay điều kiện chấm điểm chính thức.",
+		"Chỉ áp trọng số của bạn lên các chỉ tiêu đã công bố có thể so sánh để tham khảo. Kết quả không thay thế bằng chứng nhu cầu khách hàng đã công bố hay cách chấm điểm có trọng số chính thức.",
 	"retail.whatIfIneligible":
 		"Chỉ tiêu chưa phê duyệt cho chấm điểm chính thức: {labels}.",
 
 	"status.pageLink": "Tra cứu trạng thái yêu cầu",
 	"status.title": "Tra cứu tiến độ yêu cầu đầu tư",
 	"status.intro":
-		"Nhập mã tham chiếu yêu cầu và email bạn đã dùng khi gửi để kiểm tra trạng thái xử lý hiện tại.",
+		"Nhập mã tham chiếu yêu cầu và email đã dùng khi gửi để kiểm tra tiến độ xử lý.",
 	"status.referenceCode": "Mã tham chiếu",
 	"status.referencePlaceholder": "INQ-2026-XXXXXXXX",
-	"status.email": "Email đã đăng ký",
+	"status.email": "Email đã dùng khi gửi",
 	"status.submit": "Kiểm tra trạng thái",
 	"status.checking": "Đang kiểm tra…",
 	"status.notFound":
@@ -924,7 +928,7 @@ export const vi: Record<MessageKey, string> = {
 
 	"legal.advisoryBadge": "Chỉ mang tính tham khảo",
 	"legal.advisoryDisclaimer":
-		"Danh mục theo ngành này chỉ phục vụ chuẩn bị hồ sơ. Việc đánh dấu hoàn tất không xác nhận đủ điều kiện hay được chấp thuận đầu tư nếu chưa có xác minh bằng văn bản của chuyên gia pháp lý và cơ quan có thẩm quyền.",
+		"Danh mục theo ngành này chỉ để chuẩn bị hồ sơ. Đánh dấu hoàn tất không xác nhận đủ điều kiện đầu tư hay được chấp thuận nếu chưa có xác minh bằng văn bản của chuyên gia pháp lý và cơ quan có thẩm quyền Việt Nam.",
 	"legal.progress":
 		"Tiến độ rà soát chuẩn bị: {completed} / {total} mục ({percent}%)",
 	"legal.outcomeNotStarted": "Chưa bắt đầu · Cần xác minh",
@@ -940,7 +944,7 @@ export const vi: Record<MessageKey, string> = {
 	"legal.effectiveDate": "Hiệu lực từ: {date}",
 	"legal.officialSource": "Văn bản nguồn chính thức",
 	"legal.counselLabel":
-		"Mã tham chiếu xác minh của đơn vị tư vấn pháp lý (tùy chọn — số công văn / đơn vị / ngày)",
+		"Mã tham chiếu xác minh của đơn vị tư vấn pháp lý (tùy chọn: số công văn / đơn vị / ngày)",
 	"legal.counselPlaceholder": "VD: Biên bản rà soát pháp lý #2026-04",
 	"legal.exportJson": "Xuất danh mục (JSON)",
 	"legal.exportCsv": "Xuất danh mục (CSV)",
@@ -986,7 +990,7 @@ export const vi: Record<MessageKey, string> = {
 	"decision.exportScenarioJson": "Xuất kịch bản (JSON)",
 	"decision.exportScenarioCsv": "Xuất kịch bản (CSV)",
 	"decision.scenarioExported":
-		"Đã xuất báo cáo kịch bản ({format}) kèm đầy đủ nguồn và thời gian.",
+		"Đã xuất báo cáo kịch bản ({format}) kèm nguồn và thời gian.",
 	"decision.publishedStudiesTitle": "Nghiên cứu nhu cầu khách hàng đã công bố",
 	"decision.evidenceReadUnavailable":
 		"Tạm thời không thể tải dữ liệu khảo sát nhu cầu khách hàng.",
@@ -1005,8 +1009,9 @@ export const vi: Record<MessageKey, string> = {
 	"layers.qualityUnavailableNote":
 		"Chưa có số liệu: địa bàn không có số liệu công bố (tách biệt hoàn toàn với giá trị 0).",
 
-	"proximity.title": "Lọc bán kính không gian (PostGIS ST_DWithin)",
+	"proximity.title": "Khoảng cách tới hạ tầng",
 	"proximity.kindLabel": "Loại hạ tầng",
+	"proximity.anyKind": "Mọi loại hạ tầng",
 	"proximity.none": "Không lọc bán kính",
 	"proximity.radiusKm": "Bán kính tối đa (km)",
 	"proximity.summary":
@@ -1017,7 +1022,7 @@ export const vi: Record<MessageKey, string> = {
 	"incentives.title": "Ưu đãi đầu tư theo Ngành × Địa bàn",
 	"incentives.advisoryBadge": "Khung ưu đãi tham khảo",
 	"incentives.advisoryDisclaimer":
-		"Khung ưu đãi tổng hợp theo Luật Đầu tư 2020 và Nghị định 31/2021/NĐ-CP. Mức hưởng thực tế được xác định trên Giấy chứng nhận đăng ký đầu tư (IRC) và văn bản của cơ quan Thuế/Hải quan theo mã ngành và vị trí lô đất.",
+		"Khung ưu đãi tổng hợp theo Luật Đầu tư 2020 và Nghị định 31/2021/NĐ-CP. Mức hưởng thực tế xác định trên Giấy chứng nhận đăng ký đầu tư (IRC) và văn bản của cơ quan thuế theo đúng mã ngành và lô đất.",
 	"incentives.provinceZonesTitle": "Phân loại địa bàn ưu đãi của tỉnh đã chọn",
 	"incentives.eligibilityLabel": "Điều kiện & trường hợp loại trừ",
 	"incentives.typeCit": "Thuế TNDN (CIT)",
@@ -1027,13 +1032,13 @@ export const vi: Record<MessageKey, string> = {
 	"incentives.tierEzHightech": "Khu kinh tế / Khu Công nghệ cao",
 	"incentives.tierSpecialDifficult": "Địa bàn đặc biệt khó khăn",
 	"incentives.tierDifficult": "Địa bàn KT-XH khó khăn",
-	"incentives.tierIndustrialPark": "Khu công nghiệp tập trung",
+	"incentives.tierIndustrialPark": "Khu công nghiệp được phê duyệt",
 	"incentives.tierSectorEncouraged": "Ngành ưu đãi (mọi tỉnh)",
 	"incentives.tierStandard": "Địa bàn tiêu chuẩn",
 
 	"opportunities.title": "Khu công nghiệp & Dự án kêu gọi đầu tư tiêu biểu",
 	"opportunities.note":
-		"Hồ sơ chi tiết diện tích đất trống, tỷ lệ lấp đầy, công suất điện/xử lý nước thải và quy mô vốn kêu gọi.",
+		"Hồ sơ khu công nghiệp đã xác minh: diện tích đất trống, tỷ lệ lấp đầy, công suất điện và xử lý nước thải, quy mô vốn kêu gọi.",
 	"opportunities.empty":
 		"Chưa có KCN hoặc dự án mẫu khớp trực tiếp với bộ lọc tỉnh/ngành hiện tại.",
 	"opportunities.readyAvailable": "Sẵn sàng tiếp nhận",
@@ -1047,14 +1052,14 @@ export const vi: Record<MessageKey, string> = {
 	"opportunities.utilitiesMeta":
 		"Điện: {power} MW · Xử lý nước thải: {water} m³/ngày",
 
-	"ipa.title": "Đầu mối Xúc tiến Đầu tư địa phương (IPA / Ban Quản lý KCN-KKT)",
+	"ipa.title":
+		"Đầu mối xúc tiến đầu tư cấp tỉnh được đề xuất (IPA / Ban quản lý KCN-KKT)",
 	"ipa.note":
 		"Yêu cầu của bạn sẽ được định tuyến tới cơ quan xúc tiến đầu tư phụ trách các tỉnh đã chọn.",
 
-	"brief.exportMarkdown": "Xuất Executive Brief (.md)",
-	"brief.printA4": "In / Lưu Executive Brief (PDF A4)",
-	"brief.exported":
-		"Đã xuất báo cáo tóm tắt điều hành Executive Location Brief (.md).",
+	"brief.exportMarkdown": "Xuất bản tóm tắt điều hành (.md)",
+	"brief.printA4": "In / Lưu bản tóm tắt điều hành (PDF A4)",
+	"brief.exported": "Đã xuất bản tóm tắt điều hành 2 trang (.md).",
 
 	"surveys.pageTitle": "Quản lý khảo sát nhu cầu khách hàng (F04/T04)",
 	"surveys.coveredProvinces": "Các tỉnh được khảo sát",
@@ -1151,7 +1156,7 @@ export const vi: Record<MessageKey, string> = {
 	"surveys.quality.issue.invalidQuestion":
 		"Dòng này thiếu câu hỏi hoặc phương án trả lời hợp lệ của khảo sát.",
 	"surveys.quality.issue.invalidSample":
-		"Kiểm tra cỡ mẫu tỉnh. Cần ít nhất hai người để xác minh và cỡ mẫu phải nằm trong tổng mẫu.",
+		"Kiểm tra cỡ mẫu tỉnh. Cần ít nhất 2 và không vượt tổng mẫu nghiên cứu.",
 	"surveys.quality.issue.duplicateAggregate":
 		"Dòng trả lời trùng câu hỏi và tỉnh.",
 	"surveys.quality.issue.inconsistentSample":
@@ -1169,44 +1174,45 @@ export const vi: Record<MessageKey, string> = {
 		"Cần tên nguồn và liên kết HTTPS tới báo cáo để xác minh.",
 	"surveys.quality.issue.missingMethod":
 		"Cần mô tả phương pháp và phân khúc để xác minh.",
-	"surveys.quality.issue.synthetic": "Dữ liệu DEMO chỉ dùng để minh họa.",
+	"surveys.quality.issue.synthetic":
+		"Dữ liệu DEMO không đủ điều kiện chấm điểm chính thức.",
 	"surveys.quality.issue.missingDemandQuestion":
 		"Khảo sát chưa có câu hỏi đo nhu cầu chưa được đáp ứng.",
 	"surveys.quality.issue.noDemandCohort":
 		"Cần dữ liệu nhu cầu tương thích từ ít nhất hai tỉnh trong bản phát hành hiện tại.",
 	"surveys.quality.issue.notVerified":
-		"Điểm chính thức cần bằng chứng đã công bố và được reviewer xác minh.",
+		"Điểm chính thức cần bằng chứng đã công bố và được người đánh giá xác minh.",
 	"surveys.quality.issue.catalogUnavailable":
 		"Danh mục tỉnh đã công bố hiện không khả dụng.",
 	"surveys.quality.issue.noMacroPair":
 		"Cần ít nhất hai tỉnh trong tập tham chiếu có chỉ tiêu vĩ mô tương thích và đã được duyệt.",
 	"surveys.quality.issue.b2bMetricOnB2cSegment":
-		"Không áp dụng chỉ tiêu B2B_SUPPLIER_CRITERIA cho phân khúc khách hàng B2C.",
+		"Không áp dụng B2B_SUPPLIER_CRITERIA cho phân khúc khách hàng B2C.",
 	"surveys.indicatorPresetLabel": "Bộ 5 chỉ tiêu needs/wants chuẩn (§2.5)",
 	"surveys.indicatorScoringTag": "Dùng chấm điểm",
 	"surveys.indicatorContextTag": "Bằng chứng bối cảnh",
 	"surveys.indicator.UNMET_NEEDS_RATE": "Nhu cầu chưa được đáp ứng",
 	"surveys.indicator.PURCHASE_CHANNEL_PREFERENCE": "Ưu tiên kênh mua sắm",
 	"surveys.indicator.WILLINGNESS_TO_PAY_BAND": "Khoảng giá sẵn sàng chi trả",
-	"surveys.indicator.PURCHASE_FREQUENCY": "Tần suất mua / đặt hàng",
+	"surveys.indicator.PURCHASE_FREQUENCY": "Tần suất mua hàng",
 	"surveys.indicator.B2B_SUPPLIER_CRITERIA": "Tiêu chí chọn nhà cung cấp B2B",
 	"surveys.disclosure.title": "Cảnh báo công bố (§2.5)",
 	"surveys.disclosure.UNMET_NEEDS_RATE":
 		"Cần ghi đủ mã câu hỏi, cỡ mẫu, phương pháp và kỳ khảo sát.",
 	"surveys.disclosure.PURCHASE_CHANNEL_PREFERENCE":
-		"Hành vi tự khai qua khảo sát — cần phân biệt rõ với giao dịch thực tế.",
+		"Ưu tiên kênh mua tự khai qua khảo sát; cần phân biệt với giao dịch thực tế.",
 	"surveys.disclosure.WILLINGNESS_TO_PAY_BAND":
-		"Khoảng giá chấp nhận theo câu hỏi khảo sát — không xem là giá giao dịch thực tế nếu chưa kiểm chứng.",
+		"Khoảng giá sẵn sàng chi trả theo cấu trúc câu hỏi khảo sát; không phải giá giao dịch thực tế đã kiểm chứng.",
 	"surveys.disclosure.PURCHASE_FREQUENCY":
 		"Cần đọc kèm kỳ nhớ lại và cấu trúc mẫu khảo sát.",
 	"surveys.disclosure.B2B_SUPPLIER_CRITERIA":
 		"Cần mô tả rõ ngành mục tiêu và vai trò người ra quyết định mua.",
 	"surveys.disclosure.missingRecallPeriod":
-		"Chưa ghi nhận kỳ nhớ lại (recall period) trong hồ sơ phân khúc.",
+		"Chưa ghi nhận kỳ nhớ lại trong hồ sơ phân khúc.",
 	"surveys.disclosure.missingBuyerRole":
-		"Chưa ghi nhận vai trò người ra quyết định mua cho chỉ tiêu B2B này.",
+		"Chưa ghi nhận vai trò người ra quyết định mua cho nghiên cứu tiêu chí nhà cung cấp B2B này.",
 	"surveys.disclosure.b2bSegmentMismatch":
-		"Chỉ tiêu B2B_SUPPLIER_CRITERIA phải gắn với phân khúc khách hàng B2B.",
+		"Tiêu chí chọn nhà cung cấp B2B phải đi với phân khúc khách hàng B2B.",
 	"surveys.segmentFramework.toggle":
 		"Khai báo khung phân khúc 4 chiều B2C/B2B (§2.3)",
 	"surveys.segmentFramework.title": "Khung phân khúc 4 chiều (§2.3)",
@@ -1223,12 +1229,12 @@ export const vi: Record<MessageKey, string> = {
 	"surveys.segmentFramework.demographicsB2c": "Chiều Nhân khẩu học",
 	"surveys.segmentFramework.orgB2b": "Chiều Tổ chức doanh nghiệp",
 	"surveys.segmentFramework.behavior": "Chiều Hành vi mua",
-	"surveys.segmentFramework.needsWants": "Chiều Needs / Wants",
+	"surveys.segmentFramework.needsWants": "Chiều nhu cầu / mong muốn",
 	"surveys.segmentFramework.recallPeriod": "Kỳ nhớ lại (dùng cho tần suất)",
 	"surveys.segmentFramework.buyerRole": "Vai trò quyết định mua (dùng cho B2B)",
 	"surveys.segmentFramework.applySummary": "Điền tóm tắt vào ô Phân khúc",
 	"surveys.segmentFramework.notStructured":
-		"Chưa khai báo khung 4 chiều B2C/B2B; chỉ hiển thị nhãn phân khúc dạng văn bản.",
+		"Chưa khai báo khung 4 chiều B2C/B2B; chỉ hiển thị nhãn phân khúc cũ.",
 
 	"micro.tabsAria": "Chế độ xem hồ sơ địa phương",
 	"micro.tabOverview": "Tổng quan & Chỉ tiêu",
@@ -1236,11 +1242,11 @@ export const vi: Record<MessageKey, string> = {
 	"micro.calloutTitle":
 		"Đã gắn tọa độ {iz} Khu công nghiệp · {rz} Khu dân cư & Đô thị",
 	"micro.calloutNote":
-		"Chuyển sang tab Chi tiết để xem toàn bộ KCN, khu dân cư thương mại, hạ tầng điện/nước, bảng tổng hợp chỉ tiêu và định vị từng điểm trên bản đồ.",
+		"Mở tab Chi tiết để xem từng khu công nghiệp, vùng dân cư, công suất hạ tầng và đặt ghim trên bản đồ thu phóng.",
 	"micro.openFullDetail": "Xem toàn bộ chi tiết địa phương & bản đồ điểm",
 	"micro.mapFilterTitle": "Bộ lọc vị trí chi tiết trên bản đồ",
 	"micro.mapFilterNote":
-		"Chọn nhóm bên dưới để lọc ghim trên bản đồ hoặc bấm 'Định vị trên bản đồ' ở từng thẻ để bay tới đúng tọa độ.",
+		"Chọn một nhóm để lọc ghim trên bản đồ, hoặc bấm Định vị trên bản đồ ở thẻ khu vực để bay tới tọa độ.",
 	"micro.filterAll": "Tất cả vị trí",
 	"micro.badgeIndustrial": "KCN / Khu CNC",
 	"micro.badgeResidential": "Khu dân cư / Đô thị",
@@ -1258,7 +1264,7 @@ export const vi: Record<MessageKey, string> = {
 	"micro.resetVietnamMap": "Toàn bản đồ Việt Nam",
 	"micro.streetModeActive": "Chế độ: Đường giao thông & Khu nhà/KCN",
 	"micro.choroplethModeActive": "Chế độ: Bản đồ vùng Choropleth",
-	"micro.badgeRoadBlocks": "Trục đường & Phân khu nhà xưởng/khu dân cư",
+	"micro.badgeRoadBlocks": "Trục cao tốc & phân khu nhà xưởng",
 	"micro.legendAria": "Chú giải vị trí chi tiết trên bản đồ",
 	"common.skipToMain": "Chuyển đến nội dung chính",
 	"common.undo": "Hoàn tác",
@@ -1479,7 +1485,7 @@ export const vi: Record<MessageKey, string> = {
 	"driveTime.trafficEnabled":
 		"Máy chủ báo có dữ liệu giao thông trực tiếp. Độ phủ có thể khác nhau trên từng tuyến đường.",
 	"driveTime.trafficUnavailable":
-		"Nguồn giao thông trực tiếp chậm hoặc mất kết nối. Kết quả dùng vận tốc mô hình.",
+		"Không có dữ liệu giao thông trực tiếp. Kết quả dùng vận tốc mô hình.",
 	"driveTime.trafficModel":
 		"Kết quả dùng vận tốc mô hình, chưa tính giao thông trực tiếp.",
 	"driveTime.busy": "Đang tính vùng tiếp cận…",
@@ -1504,7 +1510,7 @@ export const vi: Record<MessageKey, string> = {
 		"Đánh dấu điểm để tính số đối thủ. Các điểm đánh dấu vẫn nằm trong tổng số điểm bán.",
 	"siteVisit.title": "Khảo sát địa điểm & logistics",
 	"siteVisit.lede":
-		"Tìm địa điểm ứng viên, xem hạ tầng lân cận và ước tính tuyến đến một điểm logistics quan trọng.",
+		"Tìm địa điểm ứng viên, xem hạ tầng lân cận và ước tính tuyến đến điểm logistics chính.",
 	"siteVisit.searchLabel": "Tìm địa điểm ứng viên",
 	"siteVisit.searchPlaceholder": "Tìm địa chỉ, khu công nghiệp hoặc địa điểm",
 	"siteVisit.searching": "Đang tìm địa điểm…",
@@ -1521,7 +1527,7 @@ export const vi: Record<MessageKey, string> = {
 	"siteVisit.infrastructureKind.icd": "ICD",
 	"siteVisit.infrastructureKind.industrial_park": "Khu công nghiệp",
 	"siteVisit.infrastructureFilterNote":
-		"Hiển thị POI đã công bố trong bán kính {radius} km quanh điểm ứng viên. Số lượng gồm toàn bộ POI lân cận; loại bị bỏ chọn sẽ ẩn trên bản đồ.",
+		"Hiện POI đã công bố trong bán kính {radius} km quanh điểm ứng viên. Số đếm gồm mọi POI lân cận; loại không chọn bị ẩn trên bản đồ.",
 	"siteVisit.infrastructureChooseCandidate":
 		"Hãy chọn hoặc ghim một điểm ứng viên để xem hạ tầng lân cận.",
 	"siteVisit.noNearbyInfrastructure":
@@ -1530,12 +1536,12 @@ export const vi: Record<MessageKey, string> = {
 	"siteVisit.selectInfrastructureFilters": "Chọn tất cả",
 	"siteVisit.routeStatus": "Cách đọc trạng thái tuyến",
 	"siteVisit.routeStatus.live":
-		"Live: được tính bởi nhà cung cấp định tuyến hiện tại.",
+		"Trực tiếp: do nhà cung cấp định tuyến hiện tại tính.",
 	"siteVisit.routeStatus.baseline":
-		"Baseline: ước tính từ dữ liệu cũ hoặc dự phòng, không phải tuyến giao thông hiện tại.",
+		"Dữ liệu cũ: ước tính lưu sẵn hoặc dự phòng, không phải tuyến giao thông hiện tại.",
 	"siteVisit.routeStatus.notCalculated": "Chưa tính tuyến đường",
 	"siteVisit.routeStatus.unavailable":
-		"Unavailable: không có số đo tuyến hợp lệ.",
+		"Không khả dụng: không có số đo tuyến hợp lệ.",
 	"siteVisit.routeStatus.advisory":
 		"Tất cả tuyến chỉ là ước tính tham khảo, không phải tuyến xe tải chính thức hoặc cam kết đầu tư.",
 	"siteVisit.noMatchingRoutes":
@@ -1545,29 +1551,28 @@ export const vi: Record<MessageKey, string> = {
 	"siteVisit.source": "Xem nguồn",
 	"siteVisit.fallback": "Tuyến nền dự phòng",
 	"siteVisit.calculated": "Thời điểm tính",
-	"siteVisit.quota":
-		"Tạm thời đã đạt giới hạn tính tuyến. Vui lòng thử lại sau.",
+	"siteVisit.quota": "Tạm đạt giới hạn tính tuyến. Vui lòng thử lại sau.",
 	"siteVisit.unavailable": "Tạm thời không thể tính tuyến.",
 	"siteVisit.addCompare": "Thêm vào so sánh",
 	"siteVisit.calculateCompare": "Tính các tuyến so sánh",
 	"siteVisit.addStop": "Thêm điểm khảo sát",
 	"siteVisit.compare": "So sánh địa điểm",
 	"siteVisit.compareNote":
-		"Các địa điểm được đối chiếu với cùng tập điểm logistics, không áp dụng điểm số mơ hồ.",
+		"Các địa điểm đối chiếu trên cùng tập điểm logistics; không dùng điểm số mơ hồ.",
 	"siteVisit.candidates": "địa điểm",
 	"siteVisit.remove": "Xóa",
 	"siteVisit.itinerary": "Lộ trình khảo sát",
 	"siteVisit.itineraryNote":
 		"Sắp xếp tối đa năm điểm và chia sẻ lộ trình bằng URL.",
-	"siteVisit.moveUp": "Đưa điểm lên trước",
-	"siteVisit.moveDown": "Đưa điểm xuống sau",
+	"siteVisit.moveUp": "Đưa điểm lên",
+	"siteVisit.moveDown": "Đưa điểm xuống",
 	"siteVisit.unavailableLegs": "chặng chưa có dữ liệu",
 	"siteVisit.share": "Chia sẻ lộ trình",
 	"siteVisit.calculateItinerary": "Tính các chặng khảo sát",
 	"siteVisit.mapData": "Dữ liệu bản đồ:",
 	"siteVisit.mapAria": "Bản đồ khảo sát địa điểm",
 	"siteVisit.mapHint":
-		"Chạm hoặc bấm vào bản đồ để đặt điểm khảo sát. Kéo ghim để điều chỉnh. Bạn cũng có thể dùng phím mũi tên để di chuyển bản đồ rồi đặt điểm tại tâm.",
+		"Bấm bản đồ để đặt điểm khảo sát, kéo ghim để chỉnh, hoặc dùng phím mũi tên di chuyển rồi đặt điểm tại tâm.",
 	"siteVisit.pinCenter": "Đặt điểm tại tâm bản đồ",
 	"siteVisit.mapLoading": "Đang tải bản đồ…",
 	"siteVisit.mapFallback": "Đang hiển thị bản đồ nền OpenStreetMap.",
@@ -1577,7 +1582,7 @@ export const vi: Record<MessageKey, string> = {
 	"siteVisit.searchFailed": "Tìm kiếm địa điểm tạm thời không khả dụng.",
 	"siteVisit.connectionsTitle": "Kết nối từ địa điểm này",
 	"siteVisit.connectionsIntro":
-		"Chọn tối đa 20 điểm đến trong danh mục. Kết quả chỉ mang tính tham khảo và có thể chưa đầy đủ.",
+		"Chọn tối đa 20 điểm đến trong danh mục. Kết quả chỉ là ước tính và có thể chưa đầy đủ.",
 	"siteVisit.connectionsCalculating": "Đang tính kết nối…",
 	"siteVisit.connectionsCalculate": "Tính mạng lưới logistics",
 	"siteVisit.connectionsPartial": "Một số yêu cầu tuyến không khả dụng.",
@@ -1617,7 +1622,7 @@ export const vi: Record<MessageKey, string> = {
 		"Trang bạn yêu cầu không tồn tại hoặc đã được chuyển sang địa chỉ khác.",
 	"error.title": "Đã xảy ra sự cố",
 	"error.body":
-		"Một lỗi ngoài dự kiến đã làm gián đoạn trang này. Vui lòng thử tải lại hoặc quay về bản đồ cấp tỉnh.",
+		"Một lỗi ngoài dự kiến đã dừng trang này. Hãy tải lại, hoặc quay về bản đồ cấp tỉnh.",
 	"error.retry": "Thử lại",
 	"layers.familyAria": "Nhóm chỉ tiêu",
 	"layers.family.population": "Dân số",
@@ -1626,6 +1631,7 @@ export const vi: Record<MessageKey, string> = {
 	"layers.family.investment": "Đầu tư",
 	"layers.family.workforce": "Lao động",
 	"map.railAria": "Bảng tra cứu và lựa chọn tỉnh",
+	"map.profileAria": "Hồ sơ địa bàn đang chọn",
 	"map.provinceListAria": "Danh sách 34 tỉnh xếp từ Bắc vào Nam",
 	"map.provinceListHeader": "Danh sách tỉnh từ Bắc vào Nam ({count})",
 	"search.foundOne": "Tìm thấy 1 địa bàn.",
@@ -1636,25 +1642,25 @@ export const vi: Record<MessageKey, string> = {
 	"layers.boundariesLegendSummary":
 		"{count} tỉnh · chỉ hiển thị ranh giới, không tô màu chỉ tiêu",
 	"layers.sourceDetails": "Chi tiết nguồn",
-	"comparison.capacity": "{count} / {max} đã chọn",
+	"comparison.capacity": "{count} / {max} đã so sánh",
 	"region.clearedNotice": "Đã xóa các vùng.",
 	"decision.confirmReset": "Xác nhận đặt lại",
 	"decision.filterProvinces": "Lọc danh sách tỉnh",
 	"decision.loadShortlist": "Nạp từ danh sách đã lưu ({count})",
 	"retail.whatIfTwoProvinceNote":
-		"Chấm điểm min–max với 2 tỉnh sẽ chia nhị phân 100 và 0. Hãy thêm tỉnh thứ 3 để tính điểm tổng hợp có trọng số; tỷ lệ gốc được hiển thị bên dưới.",
+		"Chấm điểm min–max với 2 tỉnh luôn cho 100 hoặc 0. Thêm tỉnh thứ 3 để có điểm tổng hợp có trọng số; tỷ lệ gốc hiển thị bên dưới.",
 	"retail.whatIfRatioCol": "Tỷ trọng tương đối",
 	"retail.lowerIsBetter": "Càng thấp càng tốt",
 	"guide.glossaryTitle": "Thuật ngữ và phương pháp",
 	"guide.termVerifiedBody":
-		"Nguồn có thẩm quyền, metadata đầy đủ, đã được kiểm tra.",
+		"Nguồn có thẩm quyền, siêu dữ liệu đầy đủ, đã được kiểm tra.",
 	"guide.termSupportedBody":
 		"Có nguồn hoặc phương pháp nhưng còn giới hạn, có thể được mô hình hóa hoặc chưa kiểm tra đầy đủ.",
 	"guide.termUnavailableBody":
-		"Không có số liệu, không được phép dùng, không tương thích hoặc thiếu metadata bắt buộc. Không bao giờ hiển thị thành số 0.",
+		"Không có số liệu, không được phép dùng, không tương thích hoặc thiếu siêu dữ liệu bắt buộc. Không bao giờ hiển thị thành số 0.",
 	"guide.termGrdpTitle": "GRDP",
 	"guide.termGrdpBody":
-		"Tổng sản phẩm trên địa bàn — kết quả sản xuất kinh tế cấp tỉnh. Mỗi số liệu công bố tự ghi rõ đơn vị tính và giá hiện hành hay giá so sánh.",
+		"Tổng sản phẩm trên địa bàn: kết quả sản xuất kinh tế cấp tỉnh. Mỗi số liệu công bố ghi rõ đơn vị tính và giá hiện hành hay giá so sánh.",
 	"guide.termIrcErcTitle": "IRC / ERC",
 	"guide.termIrcPrefix": "Giấy chứng nhận đăng ký đầu tư (IRC): được cấp theo ",
 	"guide.termIrcMid":
@@ -1663,7 +1669,7 @@ export const vi: Record<MessageKey, string> = {
 		" khi thành lập doanh nghiệp. Việc dự án cần loại giấy nào phụ thuộc vào nhà đầu tư và cơ cấu dự án; hãy xác nhận với cơ quan có thẩm quyền.",
 	"guide.termCatalogTitle": "Danh mục đơn vị hành chính",
 	"guide.termCatalogBody":
-		"34 đơn vị hành chính cấp tỉnh và các đơn vị cấp xã trực thuộc trong kỳ công bố hiện hành.",
+		"34 đơn vị hành chính cấp tỉnh và các xã, phường trực thuộc trong bản tham chiếu hiện hành.",
 	"admin.auditAction.submitted": "Đã gửi",
 	"admin.auditAction.noteAdded": "Đã thêm ghi chú",
 	"admin.auditAction.statusChanged": "Đổi trạng thái",
@@ -1679,12 +1685,12 @@ export const vi: Record<MessageKey, string> = {
 	"release.fourEyesApprovedBy": "Người phê duyệt: {actor}",
 	"release.fourEyesNeedsApproval": "Đang chờ người rà soát độc lập phê duyệt",
 	"release.fourEyesPublishedBy": "Người công bố: {actor}",
-	"retail.dataCenter": "Data Center & Hạ tầng AI",
+	"retail.dataCenter": "Trung tâm dữ liệu & hạ tầng AI",
 	"retail.semiconductor": "Bán dẫn & Công nghệ cao",
-	"retail.agritechColdchain": "Nông nghiệp CNC & Chuỗi lạnh",
-	"district.data_center": "Data Center & Hạ tầng AI",
+	"retail.agritechColdchain": "Nông nghiệp công nghệ cao & chuỗi lạnh",
+	"district.data_center": "Trung tâm dữ liệu & hạ tầng AI",
 	"district.semiconductor": "Bán dẫn & Công nghệ cao",
-	"district.agritech_coldchain": "Nông nghiệp CNC & Chuỗi lạnh",
+	"district.agritech_coldchain": "Nông nghiệp công nghệ cao & chuỗi lạnh",
 	"vertical.packBadge": "Bộ tiêu chí ngành dọc",
 	"vertical.criterion": "Tiêu chí",
 	"vertical.threshold": "Ngưỡng đánh giá",

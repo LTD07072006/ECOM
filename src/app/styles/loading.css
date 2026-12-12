@@ -1,0 +1,131 @@
+/* Route loading skeletons. A placeholder keeps the dimensions of the content it
+   replaces, so the swap does not move the page underneath the reader. */
+
+.skeleton {
+	position: relative;
+	overflow: hidden;
+	background: var(--bg-muted);
+	border-radius: var(--radius-control);
+}
+
+.skeleton::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	background: linear-gradient(
+		90deg,
+		transparent 0%,
+		rgb(255 255 255 / 0.65) 50%,
+		transparent 100%
+	);
+	transform: translateX(-100%);
+	animation: skeleton-sweep 1.4s ease-in-out infinite;
+}
+
+@keyframes skeleton-sweep {
+	to {
+		transform: translateX(100%);
+	}
+}
+
+.skeleton-stack {
+	display: grid;
+	gap: var(--space-2);
+	min-width: 0;
+}
+
+.skeleton-title {
+	width: min(18rem, 62%);
+	height: 1.5rem;
+}
+
+.skeleton-line {
+	width: 100%;
+	height: 0.75rem;
+}
+
+.skeleton-line--short {
+	width: 58%;
+}
+
+.skeleton-line--tiny {
+	width: 34%;
+}
+
+.skeleton-chip {
+	width: 7rem;
+	height: 2.25rem;
+	border-radius: 6px;
+}
+
+/* A panel-sized placeholder keeps the block rhythm of the page it stands in. */
+.skeleton-panel {
+	min-height: 11rem;
+	border-radius: var(--radius-panel);
+}
+
+.skeleton-cards {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+	gap: var(--space-3);
+}
+
+.skeleton-cards > .skeleton {
+	min-height: 6.5rem;
+	border-radius: var(--radius-panel);
+}
+
+/* The map stage placeholder mirrors the canvas box, its credit strip and the
+   legend column that sits beside it on desktop. */
+.skeleton-map-stage {
+	display: flex;
+	flex-direction: column;
+	justify-content: flex-end;
+	padding: var(--space-3);
+	gap: var(--space-2);
+	background: var(--lane-surface);
+	border: 1px solid var(--lane-rule);
+	border-radius: var(--lane-radius);
+	min-height: 26rem;
+	height: 100%;
+}
+
+.skeleton-map-stage .skeleton {
+	background: var(--lane-rule);
+}
+
+.map-stage-skeleton {
+	position: absolute;
+	inset: 0;
+	z-index: 2;
+	pointer-events: none;
+	border-radius: 0;
+}
+
+.site-visit-map-wrap > .map-stage-skeleton {
+	position: relative;
+	grid-area: 1 / 1;
+}
+
+.site-visit-map-wrap:has(> .map-stage-skeleton) > .site-visit-map {
+	grid-area: 1 / 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.skeleton::after {
+		animation: none;
+		background: none;
+	}
+}
+
+.skeleton-field {
+	width: 100%;
+	height: 2.75rem;
+}
+
+.skeleton-block {
+	width: 100%;
+	height: 100%;
+	min-height: 16rem;
+	border-radius: var(--radius-panel);
+}

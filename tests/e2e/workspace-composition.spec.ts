@@ -129,7 +129,7 @@ test("phone users can reach the site-visit map before the route inputs", async (
 		"Bản đồ khảo sát địa điểm",
 	);
 	await expect(page.locator(".site-visit-map-hint")).toContainText(
-		"Kéo ghim để điều chỉnh.",
+		/kéo ghim để chỉnh/i,
 		{ timeout: 25_000 },
 	);
 	const pin = page.getByRole("button", { name: "Đặt điểm tại tâm bản đồ" });

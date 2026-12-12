@@ -9,6 +9,8 @@ import { getI18n } from "../lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
+// ProvinceMap owns its skeleton so MapLibre keeps a stable container while it loads.
+
 export default async function HomePage() {
 	// Keep t("home.title") reachable in page source for smoke verification.
 	const [{ t }, summary, provinceCatalog] = await Promise.all([

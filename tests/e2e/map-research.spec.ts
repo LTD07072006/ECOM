@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { selectSearchable } from "./searchable-select-helpers";
 
 const baseUrl = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000";
 
@@ -10,15 +11,8 @@ test("combines province filters, inspects an actual retail trend and locates pil
 		{ name: "ecom_locale", value: "en", url: baseUrl },
 	]);
 	await page.goto(baseUrl);
-	const layer = page.getByLabel("Colour provinces by");
-	await expect(
-		layer.getByRole("option", {
-			name: /Retail sales and consumer services.*PL.V08.01-2025/,
-		}),
-	).toHaveCount(1);
-	await layer.selectOption({
-		label:
-			"Retail sales and consumer services · 2025 (preliminary) · PL.V08.01-2025",
+	await selectSearchable(page, "Colour provinces by", {
+		label: /Retail sales and consumer services.*PL\.V08\.01-2025/,
 	});
 	const primary = page.getByRole("group", {
 		name: "Filter provinces by value",
@@ -26,15 +20,12 @@ test("combines province filters, inspects an actual retail trend and locates pil
 	await primary.getByLabel("At least").fill("100000");
 	await page.getByRole("button", { name: "Add a filter criterion" }).click();
 	const extra = page.getByRole("group", { name: "Criterion 2" });
-	const population = await extra
-		.getByLabel("Indicator and period")
+	await extra.getByLabel("Indicator and period").click();
+	await extra
+		.getByRole("listbox", { name: "Indicator and period" })
 		.getByRole("option", { name: /Average population/ })
 		.first()
-		.getAttribute("value");
-	expect(population).toBeTruthy();
-	await extra
-		.getByLabel("Indicator and period")
-		.selectOption(population as string);
+		.click();
 	await extra.getByLabel("Minimum for criterion 2").fill("1000000");
 	const filtered = page.getByRole("region", {
 		name: "Provinces matching active filters",
