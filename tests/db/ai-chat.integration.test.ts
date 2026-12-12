@@ -39,6 +39,7 @@ describe.skipIf(!run)(
 				XKIRO_CHAT_FALLBACK_MODEL: "qa-default",
 				CLIPROXY_BASE_URL: base,
 				CLIPROXY_API_KEY: "qa",
+				CLIPROXY_CHAT_MODELS: "codex/qa-next",
 			};
 			const old = new Map(Object.keys(env).map((k) => [k, process.env[k]]));
 			const ask = (useAi: boolean, anonymous = false) =>
@@ -74,6 +75,13 @@ describe.skipIf(!run)(
 				delete process.env.ECOM_AI_SETTINGS_DIR;
 				await ask(true);
 				expect(calls.at(-1)).toEqual({ model: "qa-default", strict: false });
+				process.env.ECOM_AI_CHAT_PROVIDER = "cliproxy";
+				calls.length = 0;
+				expect((await ask(true, true)).model).toBe("grounded-rules");
+				expect(calls).toEqual([]);
+				process.env.CLIPROXY_CHAT_MODELS = "codex/qa-next,xkiro/qa-first";
+				await ask(true, true);
+				expect(calls).toEqual([{ model: "xkiro/qa-first", strict: false }]);
 			} finally {
 				server.stop(true);
 				for (const [k, v] of old)

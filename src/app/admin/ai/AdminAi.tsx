@@ -30,6 +30,8 @@ function statusError(
 			? "Liên kết chuyển hướng không hợp lệ hoặc đã hết hạn. Hãy kiểm tra địa chỉ đã dán. Nếu quá 5 phút, hãy hủy và đăng nhập lại."
 			: "Kiểm tra khóa và tên mô hình rồi thử lại.";
 	}
+	if (code === 410)
+		return "Phiên liên kết đã kết thúc. Hãy bắt đầu lại để nhận liên kết mới.";
 	if (code === 429) {
 		return "Quá nhiều yêu cầu. Hãy thử lại sau một phút.";
 	}
@@ -113,6 +115,11 @@ export function AdminAi() {
 				setMessage(success);
 			} catch (code) {
 				handleAuthError(code);
+				if (
+					body?.action === "codex-finish" &&
+					(code === 410 || code === 503 || typeof code !== "number")
+				)
+					setCodexAuthUrl(null);
 				setMessage(
 					statusError(
 						code,

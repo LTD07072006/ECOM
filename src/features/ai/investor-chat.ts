@@ -71,12 +71,7 @@ export async function runInvestorChat(input: {
 	mode?: AiChatMode;
 }): Promise<InvestorChatResponse> {
 	const allowAi = input.useAi ?? input.useClaude ?? false;
-	const saved = allowAi ? await chatSettings() : null;
-	// A public-chat opt-in does not authorize anonymous use of Codex OAuth.
-	const managed =
-		input.anonymous && saved
-			? saved.filter((model) => model.startsWith("xkiro/"))
-			: saved;
+	const managed = allowAi ? await chatSettings() : null;
 	const chatEnv =
 		managed === null
 			? process.env
@@ -437,6 +432,7 @@ export async function runInvestorChat(input: {
 			} else if (useClipProxy) {
 				const completion = await runClipProxyChatCompletion({
 					envMap: chatEnv,
+					anonymous: input.anonymous,
 					systemPrompt: activeSystemPrompt,
 					messages: llmMessages,
 				});

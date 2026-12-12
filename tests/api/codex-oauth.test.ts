@@ -74,9 +74,10 @@ test("Codex OAuth binds the callback to the steward session and only exposes reg
 				r.method === "DELETE" &&
 				u.searchParams.get("state") === state
 			)
-				return Response.json({ status: "ok", cancelled: true });
+				return Response.json({ error: "not_found" }, { status: 404 });
 			if (path === "/oauth/callback" && r.method === "POST") {
 				const body = (await r.json()) as Record<string, string>;
+				if (body.code === "expired") return Response.json({ status: "ok" });
 				if (
 					body.code === "one-time" &&
 					body.state === state &&
@@ -86,7 +87,8 @@ test("Codex OAuth binds the callback to the steward session and only exposes reg
 				return Response.json({ status: "ok", access_token: "secret-access" });
 			}
 			if (path === "/oauth/status" && u.searchParams.get("state") === state) {
-				linked = submitted && ++polls >= 2;
+				if (!submitted) return Response.json({ status: "error" });
+				linked = ++polls >= 2;
 				return Response.json({ status: linked ? "ok" : "wait" });
 			}
 			if (path === "/credentials/fields" && r.method === "PATCH") {
@@ -152,7 +154,7 @@ test("Codex OAuth binds the callback to the steward session and only exposes reg
 		expect(await (await request(start)).json()).toEqual({ url });
 		expect((await request(cancel)).status).toBe(200);
 		expect(events).toContain("DELETE /oauth/session");
-		expect((await request(finish)).status).toBe(400);
+		expect((await request(finish)).status).toBe(410);
 		expect((await request(start)).status).toBe(200);
 		expect((await request(finish, cookie())).status).toBe(400);
 		for (const redirectUrl of [
@@ -162,10 +164,19 @@ test("Codex OAuth binds the callback to the steward session and only exposes reg
 		])
 			expect((await request({ ...finish, redirectUrl })).status).toBe(400);
 		expect(submitted).toBe(false);
+		expect(
+			(
+				await request({
+					...finish,
+					redirectUrl: finish.redirectUrl.replace("one-time", "expired"),
+				})
+			).status,
+		).toBe(410);
+		expect((await request(start)).status).toBe(200);
 		expect(await (await request(finish)).json()).toEqual({ ok: true });
 		expect(prefixed).toBe(true);
 		expect(polls).toBe(2);
-		expect((await request(finish)).status).toBe(400);
+		expect((await request(finish)).status).toBe(410);
 		expect(await (await request()).json()).toEqual({
 			accounts: [{ provider: "codex", models: ["test-model"] }],
 			available: ["codex/test-model"],

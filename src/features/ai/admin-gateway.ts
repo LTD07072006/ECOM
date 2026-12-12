@@ -78,6 +78,12 @@ async function gateway(path: string, method = "GET", body?: unknown) {
 		(await response.json()).error === "not_found"
 	)
 		return [];
+	if (
+		response.status === 404 &&
+		method === "DELETE" &&
+		path.startsWith("/oauth/session?")
+	)
+		return null;
 	if (!response.ok) throw new Error("Gateway unavailable");
 	return response.json() as Promise<unknown>;
 }
@@ -173,9 +179,9 @@ const login = z.object({
 // The dedicated gateway owns PKCE. Keep only one five-minute, session-bound attempt.
 let pending: { jti: string; state: string; expires: number } | undefined;
 async function startCodex(jti: string) {
-	if (pending && pending.expires > Date.now()) {
-		if (pending.jti !== jti) return 409;
-		await cancelCodex(jti);
+	if (pending) {
+		if (pending.expires > Date.now() && pending.jti !== jti) return 409;
+		await cancelCodex(pending.jti);
 	}
 	if (await codexAccount()) return 409;
 	const result = login.parse(await gateway("/oauth/auth-url?provider=codex"));
@@ -205,12 +211,8 @@ export async function cancelCodex(jti: string) {
 	await gateway(`/oauth/session?state=${state}`, "DELETE");
 }
 async function finishCodex(jti: string, redirectUrl: string) {
-	if (
-		!pending ||
-		pending.jti !== jti ||
-		pending.expires <= Date.now() ||
-		!redirectUrl.startsWith(`${callback}?`)
-	)
+	if (!pending || pending.expires <= Date.now()) return 410;
+	if (pending.jti !== jti || !redirectUrl.startsWith(`${callback}?`))
 		return 400;
 	const { state } = pending;
 	const url = new URL(redirectUrl);
@@ -236,7 +238,7 @@ async function finishCodex(jti: string, redirectUrl: string) {
 		const { status } = z
 			.object({ status: z.enum(["ok", "wait", "error"]) })
 			.parse(await gateway(`/oauth/status?state=${state}`));
-		if (status === "error") return 400;
+		if (status === "error") return 410;
 		if (status === "wait") continue;
 		const file = await codexAccount();
 		if (!file || file.disabled) return 503;

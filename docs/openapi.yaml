@@ -2583,6 +2583,7 @@ paths:
         '401': {description: Session required for configuration changes.}
         '403': {description: Origin or steward authentication rejected.}
         '409': {description: Busy or provider in use.}
+        '410': {description: OAuth attempt ended. Start a new login.}
         '429': {description: Too many requests.}
         '503': {description: Gateway unavailable or disabled.}
     delete:

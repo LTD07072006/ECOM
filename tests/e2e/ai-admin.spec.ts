@@ -141,6 +141,8 @@ test("AI admin links OpenAI (Codex) via OAuth only without API key or model inpu
 			return route.fulfill({ json: { ok: true } });
 		}
 		if (input.action === "codex-finish") {
+			if (input.redirectUrl === callbackUrl.replace("fixture-code", "expired"))
+				return route.fulfill({ status: 410, json: { ok: false } });
 			if (input.redirectUrl !== callbackUrl) {
 				return route.fulfill({ status: 400, json: { ok: false } });
 			}
@@ -206,6 +208,11 @@ test("AI admin links OpenAI (Codex) via OAuth only without API key or model inpu
 	await expect(redirectInput).toHaveValue("");
 	await expect(main.getByRole("status")).toContainText("không hợp lệ");
 
+	await redirectInput.fill(callbackUrl.replace("fixture-code", "expired"));
+	await redirectInput.press("Enter");
+	await expect(authLink).toHaveCount(0);
+	await expect(main.getByRole("status")).toContainText("bắt đầu lại");
+	await main.getByRole("button", { name: "Liên kết OpenAI (Codex)" }).click();
 	await redirectInput.fill(callbackUrl);
 	await redirectInput.press("Enter");
 	await expect(authLink).toHaveCount(0);
