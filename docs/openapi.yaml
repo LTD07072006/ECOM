@@ -1,3 +1,4 @@
+---
 openapi: 3.1.0
 info:
   title: ECOM API
@@ -5,7 +6,8 @@ info:
   description: >-
     Public geographic context, decision evidence, and investor inquiry APIs,
     plus authenticated steward and reviewer internal APIs.
-    All public reference values reflect the currently published administrative release.
+    All public reference values reflect the currently published administrative
+    release.
 servers:
   - url: http://127.0.0.1:3000
 components:
@@ -13,17 +15,25 @@ components:
     operatorToken:
       type: http
       scheme: bearer
-      description: Individual operator Bearer token configured via ECOM_OPERATORS.
+      description: Individual operator Bearer token configured via
+        ECOM_OPERATORS.
     cookieAuth:
       type: apiKey
       in: cookie
       name: ecom_operator_session
-      description: Short-lived signed HttpOnly; SameSite=Strict session cookie issued by POST /api/internal/session.
+      description: Short-lived signed HttpOnly; SameSite=Strict session cookie
+        issued by POST /api/internal/session.
+    aiSession:
+      type: apiKey
+      in: cookie
+      name: ecom_ai_session
+      description: Steward only, scoped to /api/admin/ai for up to 15 minutes.
     partnerApiKey:
       type: apiKey
       in: header
       name: X-API-Key
-      description: Scoped B2B/B2G Partner API key (`ecom_pk_...`), accepted via X-API-Key or Authorization Bearer.
+      description: Scoped B2B/B2G Partner API key (`ecom_pk_...`), accepted via
+        X-API-Key or Authorization Bearer.
   schemas:
     ErrorResponse:
       type: object
@@ -38,10 +48,22 @@ components:
         status: {type: string, enum: [ok, degraded]}
         database: {type: string, enum: [ready, unavailable]}
         mode: {type: string, enum: [database, unavailable]}
-        publicationStatus: {type: string, enum: [published, unpublished, unavailable]}
+        publicationStatus:
+          type: string
+          enum:
+            - published
+            - unpublished
+            - unavailable
     Geography:
       type: object
-      required: [id, code, name, displayName, level, geographyVersion, geometryStatus]
+      required:
+        - id
+        - code
+        - name
+        - displayName
+        - level
+        - geographyVersion
+        - geometryStatus
       properties:
         id: {type: string, format: uuid}
         code: {type: string}
@@ -53,10 +75,26 @@ components:
         geographyVersion: {type: string}
         latitude: {type: [number, 'null']}
         longitude: {type: [number, 'null']}
-        geometryStatus: {type: string, enum: [boundary_verified, point_only, not_available]}
+        geometryStatus:
+          type: string
+          enum:
+            - boundary_verified
+            - point_only
+            - not_available
     Observation:
       type: object
-      required: [id, geoId, indicator, label, value, unit, period, quality, scoreEligible, datasetVersion, source]
+      required:
+        - id
+        - geoId
+        - indicator
+        - label
+        - value
+        - unit
+        - period
+        - quality
+        - scoreEligible
+        - datasetVersion
+        - source
       properties:
         id: {type: string}
         geoId: {type: string, format: uuid}
@@ -80,7 +118,10 @@ components:
         - type: object
           required: [observations]
           properties:
-            observations: {type: array, items: {$ref: '#/components/schemas/Observation'}}
+            observations:
+              type: array
+              items:
+                $ref: '#/components/schemas/Observation'
     ComparisonResponse:
       type: object
       required: [data, meta]
@@ -89,7 +130,10 @@ components:
           type: object
           required: [profiles, comparison]
           properties:
-            profiles: {type: array, items: {$ref: '#/components/schemas/Profile'}}
+            profiles:
+              type: array
+              items:
+                $ref: '#/components/schemas/Profile'
             comparison:
               type: object
               required: [compatible, rows]
@@ -111,13 +155,25 @@ components:
           type: object
           required: [status, studies]
           properties:
-            status: {type: string, enum: [available, unavailable, verified, self_reported, synthetic]}
+            status:
+              type: string
+              enum:
+                - available
+                - unavailable
+                - verified
+                - self_reported
+                - synthetic
             reason: {type: [string, 'null']}
             studies: {type: array, items: {type: object}}
         meta: {type: object}
     SegmentProfile:
       type: object
-      required: [customerType, geography, demographicsOrOrg, behavior, needsWants]
+      required:
+        - customerType
+        - geography
+        - demographicsOrOrg
+        - behavior
+        - needsWants
       properties:
         customerType: {type: string, enum: [b2c, b2b]}
         geography: {type: string, minLength: 2, maxLength: 240}
@@ -141,7 +197,14 @@ components:
       properties:
         data:
           type: object
-          required: [referenceCode, status, closeReason, submittedAt, updatedAt, geographyCount, timeline]
+          required:
+            - referenceCode
+            - status
+            - closeReason
+            - submittedAt
+            - updatedAt
+            - geographyCount
+            - timeline
           properties:
             referenceCode: {type: string}
             status: {type: string, enum: [new, contacted, qualified, closed]}
@@ -188,7 +251,8 @@ components:
         application/json:
           schema: {$ref: '#/components/schemas/ErrorResponse'}
     Unauthorized:
-      description: A valid operator token or session cookie with the required role is required.
+      description: A valid operator token or session cookie with the required
+        role is required.
       content:
         application/json:
           schema: {$ref: '#/components/schemas/ErrorResponse'}
@@ -198,7 +262,8 @@ components:
         application/json:
           schema: {$ref: '#/components/schemas/ErrorResponse'}
     MethodNotAllowed:
-      description: Method is not permitted on this immutable or audited endpoint.
+      description: Method is not permitted on this immutable or audited
+        endpoint.
       content:
         application/json:
           schema: {$ref: '#/components/schemas/ErrorResponse'}
@@ -218,32 +283,75 @@ paths:
       summary: Published catalog and database readiness status
       responses:
         '200':
-          description: Lightweight database and publication status without scanning geo_units.
+          description: Lightweight database and publication status without
+            scanning geo_units.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/HealthResponse'}
         '400': {$ref: '#/components/responses/BadRequest'}
   /api/geographies:
     get:
-      summary: Search published places with optional level, period, quality, and numeric indicator filters
+      summary: Search published places with optional level, period, quality, and
+        numeric indicator filters
       parameters:
-        - {name: q, in: query, required: false, schema: {type: string, minLength: 2, maxLength: 120}}
-        - {name: level, in: query, schema: {type: string, enum: [country, province, commune]}}
-        - {name: indicator, in: query, schema: {type: string}, description: Published indicator code used with numeric/period/quality filters.}
-        - {name: period, in: query, schema: {type: string, maxLength: 32}, description: Optional period label (e.g. 2025).}
-        - {name: quality, in: query, schema: {type: string, enum: [verified, supported]}}
-        - {name: min, in: query, schema: {type: number}, description: Inclusive lower numeric threshold.}
-        - {name: max, in: query, schema: {type: number}, description: Inclusive upper numeric threshold.}
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 120
+        - name: level
+          in: query
+          schema:
+            type: string
+            enum:
+              - country
+              - province
+              - commune
+        - name: indicator
+          in: query
+          schema:
+            type: string
+          description: Published indicator code used with
+            numeric/period/quality filters.
+        - name: period
+          in: query
+          schema:
+            type: string
+            maxLength: 32
+          description: Optional period label (e.g. 2025).
+        - name: quality
+          in: query
+          schema:
+            type: string
+            enum:
+              - verified
+              - supported
+        - name: min
+          in: query
+          schema:
+            type: number
+          description: Inclusive lower numeric threshold.
+        - name: max
+          in: query
+          schema:
+            type: number
+          description: Inclusive upper numeric threshold.
       responses:
         '200':
-          description: Matching places, dataset provenance, and transparent numericFilter exclusion counts.
+          description: Matching places, dataset provenance, and transparent
+            numericFilter exclusion counts.
           content:
             application/json:
               schema:
                 type: object
                 required: [data, meta]
                 properties:
-                  data: {type: array, items: {$ref: '#/components/schemas/Geography'}}
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Geography'
                   meta:
                     type: object
                     properties:
@@ -265,21 +373,33 @@ paths:
     get:
       summary: Fetch between 1 and 20 published place profiles in one request
       parameters:
-        - {name: ids, in: query, required: true, schema: {type: string}, description: Comma-separated unique UUIDs (1 to 20).}
+        - name: ids
+          in: query
+          required: true
+          schema:
+            type: string
+          description: Comma-separated unique UUIDs (1 to
+            20).
       responses:
         '200':
-          description: Resolved place profiles with observations and provenance. Returns partial results when at least one requested ID exists (see meta.requested and meta.found).
+          description: Resolved place profiles with observations and provenance.
+            Returns partial results when at least one requested ID exists (see
+            meta.requested and meta.found).
           content:
             application/json:
               schema:
                 type: object
                 required: [data, meta]
                 properties:
-                  data: {type: array, items: {$ref: '#/components/schemas/Profile'}}
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Profile'
                   meta: {type: object}
         '400': {$ref: '#/components/responses/BadRequest'}
         '404':
-          description: None of the requested geography IDs were found in the published release.
+          description: None of the requested geography IDs were found in the
+            published release.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ErrorResponse'}
@@ -288,10 +408,16 @@ paths:
     get:
       summary: Published place profile, observations, and time-series history
       parameters:
-        - {name: geoId, in: path, required: true, schema: {type: string, format: uuid}}
+        - name: geoId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
       responses:
         '200':
-          description: Profile with indicator provenance, quality, and multi-period history.
+          description: Profile with indicator provenance, quality, and
+            multi-period history.
           content:
             application/json:
               schema:
@@ -305,13 +431,27 @@ paths:
         '503': {$ref: '#/components/responses/Unavailable'}
   /api/geographies/{geoId}/districts:
     get:
-      summary: List current communes and advisory investment areas for a published province, or fetch one commune boundary
+      summary: List current communes and advisory investment areas for a
+        published province, or fetch one commune boundary
       parameters:
-        - {name: geoId, in: path, required: true, schema: {type: string, format: uuid}}
-        - {name: unit, in: query, schema: {type: string, format: uuid}, description: Commune within the selected province. Returns null if no public boundary is available.}
+        - name: geoId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: unit
+          in: query
+          schema:
+            type: string
+            format: uuid
+          description: Commune within the selected province.
+            Returns null if no public boundary is available.
       responses:
         '200':
-          description: Published catalogue children and advisory profiles, or the selected public GeoJSON Polygon or MultiPolygon (null when unavailable).
+          description: Published catalogue children and advisory profiles, or
+            the selected public GeoJSON Polygon or MultiPolygon (null when
+            unavailable).
           content:
             application/json:
               schema:
@@ -321,7 +461,15 @@ paths:
                   data:
                     oneOf:
                       - type: array
-                        items: {type: object, required: [id, code, provinceCode, scope, name, demographics]}
+                        items:
+                          type: object
+                          required:
+                            - id
+                            - code
+                            - provinceCode
+                            - scope
+                            - name
+                            - demographics
                       - {type: object, required: [type, coordinates]}
                       - type: 'null'
         '400': {$ref: '#/components/responses/BadRequest'}
@@ -329,13 +477,28 @@ paths:
         '503': {$ref: '#/components/responses/Unavailable'}
   /api/geographies/compare:
     get:
-      summary: Compare two or three published places using coherent common cohorts
+      summary: Compare two or three published places using coherent common
+        cohorts
       parameters:
-        - {name: ids, in: query, required: true, schema: {type: string}, description: Comma-separated unique UUIDs (2 to 3).}
-        - {name: period, in: query, required: false, schema: {type: string, maxLength: 32}, description: Optional period label to pin cohort comparison.}
+        - name: ids
+          in: query
+          required: true
+          schema:
+            type: string
+          description: Comma-separated unique UUIDs (2 to
+            3).
+        - name: period
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 32
+          description: Optional period label to pin cohort
+            comparison.
       responses:
         '200':
-          description: Profiles, row-level compatibility comparison, and available cohort periods.
+          description: Profiles, row-level compatibility comparison, and
+            available cohort periods.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ComparisonResponse'}
@@ -347,10 +510,18 @@ paths:
       summary: Export up to twenty places as JSON or formula-safe UTF-8 CSV
       parameters:
         - {name: ids, in: query, required: true, schema: {type: string}}
-        - {name: format, in: query, required: true, schema: {type: string, enum: [json, csv]}}
+        - name: format
+          in: query
+          required: true
+          schema:
+            type: string
+            enum:
+              - json
+              - csv
       responses:
         '200':
-          description: JSON or UTF-8 CSV including provenance and quality metadata.
+          description: JSON or UTF-8 CSV including provenance and quality
+            metadata.
           content:
             application/json:
               schema: {type: object}
@@ -361,14 +532,43 @@ paths:
         '503': {$ref: '#/components/responses/Unavailable'}
   /api/decision/evidence:
     get:
-      summary: Query published customer needs/wants survey studies and aggregates (F04/T04)
+      summary: Query published customer needs/wants survey studies and
+        aggregates (F04/T04)
       parameters:
-        - {name: sector, in: query, required: false, schema: {type: string, enum: [retail, manufacturing, logistics, enterprise, data_center, semiconductor, agritech_coldchain]}}
-        - {name: geoIds, in: query, required: false, schema: {type: string}, description: Optional comma-separated province UUIDs (up to 10).}
-        - {name: customerType, in: query, required: false, schema: {type: string, enum: [b2c, b2b]}, description: Optional customer segment filter (§2.3 B2C/B2B).}
+        - name: sector
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - retail
+              - manufacturing
+              - logistics
+              - enterprise
+              - data_center
+              - semiconductor
+              - agritech_coldchain
+        - name: geoIds
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Optional comma-separated province UUIDs
+            (up to 10).
+        - name: customerType
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - b2c
+              - b2b
+          description: Optional customer segment filter (§2.3
+            B2C/B2B).
       responses:
         '200':
-          description: Published survey studies or explicit unavailable state when no study exists.
+          description: Published survey studies or explicit unavailable state
+            when no study exists.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/SurveyEvidenceResponse'}
@@ -376,27 +576,42 @@ paths:
         '503': {$ref: '#/components/responses/Unavailable'}
   /api/customer-research/surveys:
     get:
-      summary: List persisted customer research survey studies from PostGIS for live /decision sync
+      summary: List persisted customer research survey studies from PostGIS for
+        live /decision sync
       parameters:
-        - {name: provinceCode, in: query, required: false, schema: {type: string}}
+        - name: provinceCode
+          in: query
+          required: false
+          schema:
+            type: string
         - {name: sector, in: query, required: false, schema: {type: string}}
-        - {name: customerType, in: query, required: false, schema: {type: string, enum: [b2c, b2b]}}
+        - name: customerType
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - b2c
+              - b2b
       responses:
         '200':
-          description: Persisted customer research records and PostGIS availability status.
+          description: Persisted customer research records and PostGIS
+            availability status.
           content:
             application/json:
               schema: {type: object}
         '400': {$ref: '#/components/responses/BadRequest'}
     post:
-      summary: Persist one or more customer research survey records into PostGIS survey_studies for live /decision evidence
+      summary: Persist one or more customer research survey records into PostGIS
+        survey_studies for live /decision evidence
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              description: Single record or batch records customer research survey payload (max 25 records, 32 KB).
+              description: Single record or batch records customer research
+                survey payload (max 25 records, 32 KB).
       responses:
         '201':
           description: Survey records persisted to PostGIS.
@@ -409,7 +624,12 @@ paths:
     delete:
       summary: Retire a persisted customer research survey study by study code
       parameters:
-        - {name: code, in: query, required: true, schema: {type: string, maxLength: 64}}
+        - name: code
+          in: query
+          required: true
+          schema:
+            type: string
+            maxLength: 64
       responses:
         '200':
           description: Survey study retirement status.
@@ -420,46 +640,106 @@ paths:
         '503': {$ref: '#/components/responses/Unavailable'}
   /api/decision/incentives:
     get:
-      summary: Query investment incentives and province zone tiers by sector and selected provinces
+      summary: Query investment incentives and province zone tiers by sector and
+        selected provinces
       parameters:
-        - {name: sector, in: query, required: false, schema: {type: string, enum: [retail, manufacturing, logistics, enterprise, data_center, semiconductor, agritech_coldchain]}}
-        - {name: geoIds, in: query, required: false, schema: {type: string}, description: Optional comma-separated province UUIDs (up to 10).}
+        - name: sector
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - retail
+              - manufacturing
+              - logistics
+              - enterprise
+              - data_center
+              - semiconductor
+              - agritech_coldchain
+        - name: geoIds
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Optional comma-separated province UUIDs
+            (up to 10).
       responses:
         '200':
-          description: Advisory sector and location investment incentives with legal references.
+          description: Advisory sector and location investment incentives with
+            legal references.
           content:
             application/json:
               schema: {type: object}
         '400': {$ref: '#/components/responses/BadRequest'}
   /api/decision/market-actors:
     get:
-      summary: Query four-eyes verified, license-cleared competitors, distributors, suppliers, and retail chains
+      summary: Query four-eyes verified, license-cleared competitors,
+        distributors, suppliers, and retail chains
       parameters:
-        - {name: sector, in: query, required: false, schema: {type: string, enum: [retail, manufacturing, logistics, enterprise, data_center, semiconductor, agritech_coldchain]}}
-        - {name: geoIds, in: query, required: false, schema: {type: string}, description: Optional comma-separated province UUIDs (up to 10).}
+        - name: sector
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - retail
+              - manufacturing
+              - logistics
+              - enterprise
+              - data_center
+              - semiconductor
+              - agritech_coldchain
+        - name: geoIds
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Optional comma-separated province UUIDs
+            (up to 10).
       responses:
         '200':
-          description: Verified market actors summary and list, or explicit unavailable state when none are verified.
+          description: Verified market actors summary and list, or explicit
+            unavailable state when none are verified.
           content:
             application/json:
               schema: {type: object}
         '400': {$ref: '#/components/responses/BadRequest'}
   /api/opportunities:
     get:
-      summary: Query featured industrial parks and FDI investment opportunities by sector and province
+      summary: Query featured industrial parks and FDI investment opportunities
+        by sector and province
       parameters:
-        - {name: sector, in: query, required: false, schema: {type: string, enum: [retail, manufacturing, logistics, enterprise, data_center, semiconductor, agritech_coldchain]}}
-        - {name: provinceCodes, in: query, required: false, schema: {type: string}, description: Comma-separated 2-digit province codes.}
+        - name: sector
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - retail
+              - manufacturing
+              - logistics
+              - enterprise
+              - data_center
+              - semiconductor
+              - agritech_coldchain
+        - name: provinceCodes
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Comma-separated 2-digit province codes.
       responses:
         '200':
-          description: Matching industrial parks and investment opportunity profiles.
+          description: Matching industrial parks and investment opportunity
+            profiles.
           content:
             application/json:
               schema: {type: object}
         '400': {$ref: '#/components/responses/BadRequest'}
   /api/internal/surveys:
     get:
-      summary: List all customer needs survey studies across draft, published, and retired states
+      summary: List all customer needs survey studies across draft, published,
+        and retired states
       security: [{operatorToken: []}, {cookieAuth: []}]
       responses:
         '200':
@@ -469,7 +749,8 @@ paths:
               schema: {type: object}
         '401': {$ref: '#/components/responses/Unauthorized'}
     post:
-      summary: Create or update a customer needs survey study with questions and provincial aggregates
+      summary: Create or update a customer needs survey study with questions and
+        provincial aggregates
       security: [{operatorToken: []}, {cookieAuth: []}]
       requestBody:
         required: true
@@ -480,7 +761,10 @@ paths:
               properties:
                 questionCode:
                   type: string
-                  description: Supports canonical §2.5 codes (UNMET_NEEDS_RATE, PURCHASE_CHANNEL_PREFERENCE, WILLINGNESS_TO_PAY_BAND, PURCHASE_FREQUENCY, B2B_SUPPLIER_CRITERIA) or custom uppercase codes.
+                  description: Supports canonical §2.5 codes (UNMET_NEEDS_RATE,
+                    PURCHASE_CHANNEL_PREFERENCE, WILLINGNESS_TO_PAY_BAND,
+                    PURCHASE_FREQUENCY, B2B_SUPPLIER_CRITERIA) or custom
+                    uppercase codes.
                 segmentProfile: {$ref: '#/components/schemas/SegmentProfile'}
       responses:
         '201':
@@ -502,7 +786,12 @@ paths:
               required: [studyId, publicationStatus]
               properties:
                 studyId: {type: string, format: uuid}
-                publicationStatus: {type: string, enum: [draft, published, retired]}
+                publicationStatus:
+                  type: string
+                  enum:
+                    - draft
+                    - published
+                    - retired
       responses:
         '200':
           description: Survey status updated.
@@ -514,13 +803,31 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
   /api/map/proximity:
     get:
-      summary: Filter provinces within a PostGIS ST_DWithin radius (km) of an infrastructure type
+      summary: Filter provinces within a PostGIS ST_DWithin radius (km) of an
+        infrastructure type
       parameters:
-        - {name: kind, in: query, required: true, schema: {type: string, enum: [airport, seaport, industrial_park, icd, expressway_node]}}
-        - {name: maxKm, in: query, required: true, schema: {type: number, minimum: 1, maximum: 1500}}
+        - name: kind
+          in: query
+          required: true
+          schema:
+            type: string
+            enum:
+              - airport
+              - seaport
+              - industrial_park
+              - icd
+              - expressway_node
+        - name: maxKm
+          in: query
+          required: true
+          schema:
+            type: number
+            minimum: 1
+            maximum: 1500
       responses:
         '200':
-          description: Matched province IDs, nearest facility distances (km), and reference POIs.
+          description: Matched province IDs, nearest facility distances (km),
+            and reference POIs.
           content:
             application/json:
               schema: {type: object}
@@ -531,11 +838,14 @@ paths:
       summary: Published provincial boundaries (GeoJSON)
       responses:
         '200':
-          description: GeoJSON feature collection and dataset metadata with ETag and Cache-Control.
+          description: GeoJSON feature collection and dataset metadata with ETag
+            and Cache-Control.
           content:
             application/json:
               schema: {type: object}
-        '304': {description: Not modified when If-None-Match matches the current boundary release ETag.}
+        '304':
+          description: Not modified when If-None-Match matches
+            the current boundary release ETag.
         '429': {$ref: '#/components/responses/TooManyRequests'}
         '503': {$ref: '#/components/responses/Unavailable'}
   /api/map/layers:
@@ -543,11 +853,14 @@ paths:
       summary: Published indicator and infrastructure layers
       responses:
         '200':
-          description: Layers with source, version, value quality and provenance, plus ETag and Cache-Control.
+          description: Layers with source, version, value quality and
+            provenance, plus ETag and Cache-Control.
           content:
             application/json:
               schema: {type: object}
-        '304': {description: Not modified when If-None-Match matches the current layers ETag.}
+        '304':
+          description: Not modified when If-None-Match matches
+            the current layers ETag.
         '429': {$ref: '#/components/responses/TooManyRequests'}
         '503': {$ref: '#/components/responses/Unavailable'}
   /api/inquiries:
@@ -567,7 +880,12 @@ paths:
                 organization: {type: string, maxLength: 200}
                 country: {type: string, maxLength: 100}
                 sector: {type: string, maxLength: 160}
-                geographyIds: {type: array, maxItems: 20, items: {type: string, format: uuid}}
+                geographyIds:
+                  type: array
+                  maxItems: 20
+                  items:
+                    type: string
+                    format: uuid
                 consent: {const: true}
                 noticeVersion: {const: inquiry-privacy-v3}
                 scenarioSnapshot:
@@ -582,10 +900,21 @@ paths:
                       maxItems: 3
                       uniqueItems: true
                       items: {type: string, pattern: '^[0-9]{2}$'}
-                    sector: {type: string, enum: [retail, manufacturing, logistics, enterprise, data_center, semiconductor, agritech_coldchain]}
+                    sector:
+                      type: string
+                      enum:
+                        - retail
+                        - manufacturing
+                        - logistics
+                        - enterprise
+                        - data_center
+                        - semiconductor
+                        - agritech_coldchain
                     districtId: {type: string, pattern: '^[a-zA-Z0-9-]{1,80}$'}
                     costs:
-                      description: If provided, include exactly one net five-year VND estimate per province code. Null indicates an incomplete estimate.
+                      description: If provided, include exactly one net
+                        five-year VND estimate per province code. Null indicates
+                        an incomplete estimate.
                       type: array
                       minItems: 2
                       maxItems: 3
@@ -595,7 +924,12 @@ paths:
                         required: [code, net]
                         properties:
                           code: {type: string, pattern: '^[0-9]{2}$'}
-                          net: {type: [number, 'null'], minimum: 0, maximum: 9007199254740991}
+                          net:
+                            type:
+                              - number
+                              - 'null'
+                            minimum: 0
+                            maximum: 9007199254740991
                 honeypot: {const: ''}
       responses:
         '201':
@@ -604,17 +938,21 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/InquiryCreatedResponse'}
         '400':
-          description: Request validation failed, unexpected query parameters, or one or more selected places are no longer available.
+          description: Request validation failed, unexpected query parameters,
+            or one or more selected places are no longer available.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ErrorResponse'}
         '413': {description: Request exceeds the 64 KB byte limit.}
-        '415': {description: Unsupported Content-Type (application/json required).}
+        '415':
+          description: Unsupported Content-Type (application/json
+            required).
         '429': {$ref: '#/components/responses/TooManyRequests'}
         '503': {$ref: '#/components/responses/Unavailable'}
   /api/inquiries/status:
     post:
-      summary: Look up public handling status for an inquiry using reference code and submission email
+      summary: Look up public handling status for an inquiry using reference
+        code and submission email
       requestBody:
         required: true
         content:
@@ -623,11 +961,14 @@ paths:
               type: object
               required: [referenceCode, email]
               properties:
-                referenceCode: {type: string, pattern: '^INQ-\d{4}-[A-F0-9]{8}$'}
+                referenceCode:
+                  type: string
+                  pattern: ^INQ-\d{4}-[A-F0-9]{8}$
                 email: {type: string, format: email, maxLength: 254}
       responses:
         '200':
-          description: Non-sensitive handling progress and public status milestones.
+          description: Non-sensitive handling progress and public status
+            milestones.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/InquiryStatusResponse'}
@@ -645,7 +986,8 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/SessionStatusResponse'}
     post:
-      summary: Exchange an operator token for a short-lived HttpOnly SameSite=Strict session cookie
+      summary: Exchange an operator token for a short-lived HttpOnly
+        SameSite=Strict session cookie
       requestBody:
         required: true
         content:
@@ -673,23 +1015,47 @@ paths:
               schema: {$ref: '#/components/schemas/SessionStatusResponse'}
   /api/internal/inquiries:
     get:
-      summary: Steward inquiry list, SQL-aggregated funnel metrics, or bounded streaming CSV export
+      summary: Steward inquiry list, SQL-aggregated funnel metrics, or bounded
+        streaming CSV export
       security: [{operatorToken: []}, {cookieAuth: []}]
       parameters:
-        - {name: status, in: query, schema: {type: string, enum: [new, contacted, qualified, closed]}}
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum:
+              - new
+              - contacted
+              - qualified
+              - closed
         - {name: country, in: query, schema: {type: string, maxLength: 100}}
         - {name: sector, in: query, schema: {type: string, maxLength: 160}}
         - {name: reference, in: query, schema: {type: string, maxLength: 32}}
         - {name: from, in: query, schema: {type: string, format: date-time}}
         - {name: to, in: query, schema: {type: string, format: date-time}}
-        - {name: geographyIds, in: query, schema: {type: string}, description: Comma-separated unique UUIDs (max 20).}
+        - name: geographyIds
+          in: query
+          schema:
+            type: string
+          description: Comma-separated unique UUIDs (max 20).
         - {name: page, in: query, schema: {type: integer, minimum: 1}}
-        - {name: pageSize, in: query, schema: {type: integer, minimum: 1, maximum: 100}}
-        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100}}
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
         - {name: format, in: query, schema: {type: string, enum: [csv]}}
       responses:
         '200':
-          description: Filtered inquiry list and SQL metrics, or streaming safe CSV (max 5,000 rows).
+          description: Filtered inquiry list and SQL metrics, or streaming safe
+            CSV (max 5,000 rows).
           content:
             application/json:
               schema: {type: object}
@@ -697,12 +1063,19 @@ paths:
               schema: {type: string}
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
-        '413': {description: Matching inquiry count exceeds synchronous CSV limit (5,000 rows).}
+        '413':
+          description: Matching inquiry count exceeds synchronous
+            CSV limit (5,000 rows).
         '429': {$ref: '#/components/responses/TooManyRequests'}
         '503': {$ref: '#/components/responses/Unavailable'}
   /api/internal/inquiries/{referenceCode}:
     parameters:
-      - {name: referenceCode, in: path, required: true, schema: {type: string, pattern: '^INQ-\d{4}-[A-F0-9]{8}$'}}
+      - name: referenceCode
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^INQ-\d{4}-[A-F0-9]{8}$
     get:
       summary: Steward inquiry detail and audit history
       security: [{operatorToken: []}, {cookieAuth: []}]
@@ -715,7 +1088,8 @@ paths:
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404':
-          description: Inquiry was not found or the reference code format is invalid.
+          description: Inquiry was not found or the reference code format is
+            invalid.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ErrorResponse'}
@@ -731,8 +1105,20 @@ paths:
             schema:
               type: object
               properties:
-                status: {type: string, enum: [new, contacted, qualified, closed]}
-                closeReason: {type: string, enum: [spam, duplicate, out_of_scope, resolved]}
+                status:
+                  type: string
+                  enum:
+                    - new
+                    - contacted
+                    - qualified
+                    - closed
+                closeReason:
+                  type: string
+                  enum:
+                    - spam
+                    - duplicate
+                    - out_of_scope
+                    - resolved
                 note: {type: string, minLength: 1, maxLength: 5000}
       responses:
         '200':
@@ -743,20 +1129,31 @@ paths:
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404':
-          description: Inquiry was not found or the reference code format is invalid.
+          description: Inquiry was not found or the reference code format is
+            invalid.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ErrorResponse'}
-        '409': {description: Invalid status transition or note on anonymized inquiry.}
+        '409':
+          description: Invalid status transition or note on
+            anonymized inquiry.
         '413': {description: Request body exceeds 32 KB.}
-        '415': {description: Unsupported Content-Type (application/json required).}
+        '415':
+          description: Unsupported Content-Type (application/json
+            required).
         '429': {$ref: '#/components/responses/TooManyRequests'}
         '503': {$ref: '#/components/responses/Unavailable'}
   /api/internal/inquiries/{referenceCode}/erasure:
     parameters:
-      - {name: referenceCode, in: path, required: true, schema: {type: string, pattern: '^INQ-\d{4}-[A-F0-9]{8}$'}}
+      - name: referenceCode
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^INQ-\d{4}-[A-F0-9]{8}$
     post:
-      summary: Anonymize personal data for an inquiry upon erasure request or consent withdrawal
+      summary: Anonymize personal data for an inquiry upon erasure request or
+        consent withdrawal
       security: [{operatorToken: []}, {cookieAuth: []}]
       requestBody:
         required: true
@@ -767,11 +1164,16 @@ paths:
               additionalProperties: false
               required: [reason, ticket]
               properties:
-                reason: {type: string, enum: [erasure_request, consent_withdrawn]}
+                reason:
+                  type: string
+                  enum:
+                    - erasure_request
+                    - consent_withdrawn
                 ticket: {type: string, pattern: '^[A-Za-z0-9._:#/-]{3,64}$'}
       responses:
         '200':
-          description: Inquiry anonymized (or already anonymized, idempotent) and audited.
+          description: Inquiry anonymized (or already anonymized, idempotent)
+            and audited.
           content:
             application/json:
               schema:
@@ -785,14 +1187,22 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
         '413': {description: Request body exceeds 2 KB.}
-        '415': {description: Unsupported Content-Type (application/json required).}
+        '415':
+          description: Unsupported Content-Type (application/json
+            required).
         '429': {$ref: '#/components/responses/TooManyRequests'}
         '503': {$ref: '#/components/responses/Unavailable'}
   /api/internal/inquiries/{referenceCode}/draft-reply:
     parameters:
-      - {name: referenceCode, in: path, required: true, schema: {type: string, pattern: '^INQ-\d{4}-[A-F0-9]{8}$'}}
+      - name: referenceCode
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^INQ-\d{4}-[A-F0-9]{8}$
     post:
-      summary: Generate an AI-assisted grounded draft reply and clarifying questions for a steward (never auto-sends)
+      summary: Generate an AI-assisted grounded draft reply and clarifying
+        questions for a steward (never auto-sends)
       security: [{operatorToken: []}, {cookieAuth: []}]
       requestBody:
         required: false
@@ -804,7 +1214,8 @@ paths:
                 locale: {type: string, enum: [vi, en]}
       responses:
         '200':
-          description: Grounded draft reply, 3-5 clarifying questions, citations, and data gaps.
+          description: Grounded draft reply, 3-5 clarifying questions,
+            citations, and data gaps.
           content:
             application/json:
               schema: {type: object}
@@ -824,7 +1235,8 @@ paths:
               schema: {type: object}
         '401': {$ref: '#/components/responses/Unauthorized'}
     post:
-      summary: Preview or create a report snapshot (defaults to Asia/Ho_Chi_Minh)
+      summary: Preview or create a report snapshot (defaults to
+        Asia/Ho_Chi_Minh)
       security: [{operatorToken: []}, {cookieAuth: []}]
       requestBody:
         required: true
@@ -844,13 +1256,24 @@ paths:
                   type: object
                   additionalProperties: false
                   properties:
-                    status: {type: string, enum: [new, contacted, qualified, closed]}
+                    status:
+                      type: string
+                      enum:
+                        - new
+                        - contacted
+                        - qualified
+                        - closed
                     country: {type: string}
                     sector: {type: string}
                     referenceCode: {type: string}
                     from: {type: string, format: date-time}
                     to: {type: string, format: date-time}
-                    geographyIds: {type: array, maxItems: 20, items: {type: string, format: uuid}}
+                    geographyIds:
+                      type: array
+                      maxItems: 20
+                      items:
+                        type: string
+                        format: uuid
       responses:
         '200':
           description: Preview count.
@@ -876,7 +1299,12 @@ paths:
         '405': {$ref: '#/components/responses/MethodNotAllowed'}
   /api/internal/inquiries/snapshots/{snapshotId}:
     parameters:
-      - {name: snapshotId, in: path, required: true, schema: {type: string, format: uuid}}
+      - name: snapshotId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
     get:
       summary: Get stored snapshot and audit log (read-only)
       security: [{operatorToken: []}, {cookieAuth: []}]
@@ -911,7 +1339,14 @@ paths:
         required: true
         content:
           application/json:
-            schema: {type: object, required: [id], properties: {id: {type: string, format: uuid}}}
+            schema:
+              type: object
+              required:
+                - id
+              properties:
+                id:
+                  type: string
+                  format: uuid
       responses:
         '200':
           description: Formula-safe snapshot CSV.
@@ -933,7 +1368,18 @@ paths:
         required: true
         content:
           application/json:
-            schema: {type: object, required: [left, right], properties: {left: {type: string, format: uuid}, right: {type: string, format: uuid}}}
+            schema:
+              type: object
+              required:
+                - left
+                - right
+              properties:
+                left:
+                  type: string
+                  format: uuid
+                right:
+                  type: string
+                  format: uuid
       responses:
         '200':
           description: Side-by-side totals and differences.
@@ -941,7 +1387,9 @@ paths:
             application/json:
               schema: {type: object}
         '401': {$ref: '#/components/responses/Unauthorized'}
-        '409': {description: Incompatible report conditions (filters, timeZone, or formulaVersion).}
+        '409':
+          description: Incompatible report conditions (filters,
+            timeZone, or formulaVersion).
   /api/internal/releases:
     get:
       summary: Reviewer or steward release overview
@@ -1023,7 +1471,8 @@ paths:
         '400': {$ref: '#/components/responses/BadRequest'}
   /api/parcels:
     get:
-      summary: Pilot catalog of available industrial land, factories and warehouses
+      summary: Pilot catalog of available industrial land, factories and
+        warehouses
       responses:
         '200':
           description: Success.
@@ -1181,7 +1630,9 @@ paths:
               properties:
                 enabled: {type: boolean}
       responses:
-        '200': {description: Saved preference and whether the deployment has a configured sender.}
+        '200':
+          description: Saved preference and whether the deployment
+            has a configured sender.
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {description: A portal session is required.}
@@ -1628,7 +2079,8 @@ paths:
         '400': {$ref: '#/components/responses/BadRequest'}
   /api/fx:
     get:
-      summary: SBV reference exchange rates (VND/USD/JPY/KRW/EUR) matched to an indicator period
+      summary: SBV reference exchange rates (VND/USD/JPY/KRW/EUR) matched to an
+        indicator period
       responses:
         '200':
           description: Success.
@@ -1638,7 +2090,8 @@ paths:
         '400': {$ref: '#/components/responses/BadRequest'}
   /api/map/freight-times:
     get:
-      summary: Truck/container road travel times to nearest seaports, ICDs and airports
+      summary: Truck/container road travel times to nearest seaports, ICDs and
+        airports
       responses:
         '200':
           description: Success.
@@ -2072,7 +2525,8 @@ paths:
         '404': {description: Project or resource not found.}
   /api/ai/screen:
     post:
-      summary: Natural-language site screening (AI parses wording; results only from published data)
+      summary: Natural-language site screening (AI parses wording; results only
+        from published data)
       requestBody:
         required: true
         content:
@@ -2085,9 +2539,47 @@ paths:
             application/json:
               schema: {type: object}
         '400': {$ref: '#/components/responses/BadRequest'}
+  /api/admin/ai:
+    get:
+      summary: Read gateway models and account metadata without credentials
+      security: [{aiSession: []}]
+      responses:
+        '200': {description: Available and selected models and provider names.}
+        '401': {description: Sign in as a steward.}
+        '503': {description: Gateway unavailable or disabled.}
+    post:
+      summary: Sign in or update the dedicated AI gateway as a steward
+      description: Same-origin JSON only. Login sets a scoped HttpOnly cookie.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: {enum: [login, save, connect, disconnect]}
+                token: {type: string, writeOnly: true}
+                provider: {enum: [codex, xkiro]}
+                key: {type: string, writeOnly: true}
+                models: {type: array, items: {type: string}}
+      responses:
+        '200': {description: Signed in or configuration updated.}
+        '400': {description: Invalid model or request.}
+        '401': {description: Session required for configuration changes.}
+        '403': {description: Origin or steward authentication rejected.}
+        '409': {description: Busy or provider in use.}
+        '429': {description: Too many requests.}
+        '503': {description: Gateway unavailable or disabled.}
+    delete:
+      summary: Revoke the current AI administration session
+      security: [{aiSession: []}]
+      responses:
+        '200': {description: Session cleared.}
   /api/ai/chat:
     post:
-      summary: Multi-turn grounded Market Entry Q&A copilot (strictly cites published PostgreSQL data)
+      summary: Multi-turn grounded Market Entry Q&A copilot (strictly cites
+        published PostgreSQL data)
       requestBody:
         required: true
         content:
@@ -2109,7 +2601,8 @@ paths:
                       content: {type: string, minLength: 1, maxLength: 1000}
       responses:
         '200':
-          description: Grounded answer with database citations, data gaps, and suggested follow-ups.
+          description: Grounded answer with database citations, data gaps, and
+            suggested follow-ups.
           content:
             application/json:
               schema: {type: object}
@@ -2149,7 +2642,8 @@ paths:
         '404': {description: Project or resource not found.}
   /api/internal/ai/extract:
     post:
-      summary: Draft extraction from a park brochure or legal PDF (human confirmation required)
+      summary: Draft extraction from a park brochure or legal PDF (human
+        confirmation required)
       security: [{operatorToken: []}, {cookieAuth: []}]
       requestBody:
         required: true
@@ -2214,7 +2708,8 @@ paths:
               schema: {type: object}
         '401': {$ref: '#/components/responses/Unauthorized'}
     post:
-      summary: Create a scoped Partner API key and optional embed token (steward only)
+      summary: Create a scoped Partner API key and optional embed token (steward
+        only)
       security: [{operatorToken: []}, {cookieAuth: []}]
       requestBody:
         required: true
@@ -2233,7 +2728,8 @@ paths:
     parameters:
       - {name: clientId, in: path, required: true, schema: {type: string}}
     patch:
-      summary: Update Partner API client scopes, allowedOrigins, rateLimitPerMin, status, or rotate key
+      summary: Update Partner API client scopes, allowedOrigins,
+        rateLimitPerMin, status, or rotate key
       security: [{operatorToken: []}, {cookieAuth: []}]
       requestBody:
         required: true
@@ -2262,11 +2758,13 @@ paths:
         '404': {description: Partner client not found.}
   /api/v1/partner/geographies:
     get:
-      summary: Search or list published provincial geographies (Partner API, scope geographies:read)
+      summary: Search or list published provincial geographies (Partner API,
+        scope geographies:read)
       security: [{partnerApiKey: []}]
       responses:
         '200':
-          description: Matching geography records with partner rate-limit headers.
+          description: Matching geography records with partner rate-limit
+            headers.
           content:
             application/json:
               schema: {type: object}
@@ -2277,7 +2775,8 @@ paths:
     parameters:
       - {name: geoId, in: path, required: true, schema: {type: string}}
     get:
-      summary: Read full published profile for one geography unit (Partner API, scope geographies:read)
+      summary: Read full published profile for one geography unit (Partner API,
+        scope geographies:read)
       security: [{partnerApiKey: []}]
       responses:
         '200':
@@ -2291,7 +2790,8 @@ paths:
         '429': {description: Partner client quota exceeded.}
   /api/v1/partner/map/provinces:
     get:
-      summary: Read published 34-province map boundary GeoJSON (Partner API, scope map:read)
+      summary: Read published 34-province map boundary GeoJSON (Partner API,
+        scope map:read)
       security: [{partnerApiKey: []}]
       responses:
         '200':
@@ -2304,7 +2804,8 @@ paths:
         '429': {description: Partner client quota exceeded.}
   /api/v1/partner/parcels:
     get:
-      summary: Query industrial parcels GeoJSON (Partner API, scope parcels:read)
+      summary: Query industrial parcels GeoJSON (Partner API, scope
+        parcels:read)
       security: [{partnerApiKey: []}]
       responses:
         '200':
@@ -2318,7 +2819,8 @@ paths:
         '429': {description: Partner client quota exceeded.}
   /api/v1/partner/usage:
     get:
-      summary: Check Partner API client metadata, scopes, allowedOrigins, and current quota usage
+      summary: Check Partner API client metadata, scopes, allowedOrigins, and
+        current quota usage
       security: [{partnerApiKey: []}]
       responses:
         '200':
@@ -2332,7 +2834,12 @@ paths:
     get:
       summary: Retrieve a saved decision snapshot by UUID
       parameters:
-        - {name: snapshotId, in: query, required: true, schema: {type: string, format: uuid}}
+        - name: snapshotId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
       responses:
         '200':
           description: Saved decision snapshot.
@@ -2387,7 +2894,14 @@ paths:
         required: true
         content:
           application/json:
-            schema: {type: object, required: [parkId, field, value, sourceUrl, verifiedOn]}
+            schema:
+              type: object
+              required:
+                - parkId
+                - field
+                - value
+                - sourceUrl
+                - verifiedOn
       responses:
         '201':
           description: Verification evidence created.
@@ -2415,14 +2929,37 @@ paths:
         '409': {description: Evidence review transition is unavailable.}
   /api/internal/market-actors:
     get:
-      summary: List multi-sector market actors across draft, verified, rejected, and retired states
+      summary: List multi-sector market actors across draft, verified, rejected,
+        and retired states
       security: [{operatorToken: []}, {cookieAuth: []}]
       parameters:
-        - {name: status, in: query, required: false, schema: {type: string, enum: [draft, verified, rejected, retired]}}
-        - {name: sector, in: query, required: false, schema: {type: string, enum: [retail, manufacturing, logistics, enterprise, data_center, semiconductor, agritech_coldchain]}}
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - draft
+              - verified
+              - rejected
+              - retired
+        - name: sector
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - retail
+              - manufacturing
+              - logistics
+              - enterprise
+              - data_center
+              - semiconductor
+              - agritech_coldchain
       responses:
         '200':
-          description: Internal market actor queue and current operator identity.
+          description: Internal market actor queue and current operator
+            identity.
           content:
             application/json:
               schema: {type: object}
@@ -2435,7 +2972,16 @@ paths:
         required: true
         content:
           application/json:
-            schema: {type: object, required: [geoId, sector, actorKind, name, sourceName, sourceUrl, sourceLicense]}
+            schema:
+              type: object
+              required:
+                - geoId
+                - sector
+                - actorKind
+                - name
+                - sourceName
+                - sourceUrl
+                - sourceLicense
       responses:
         '201':
           description: Market actor draft created.
@@ -2445,7 +2991,8 @@ paths:
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
     patch:
-      summary: Verify, reject, or retire a market actor as an independent reviewer (four-eyes)
+      summary: Verify, reject, or retire a market actor as an independent
+        reviewer (four-eyes)
       security: [{operatorToken: []}, {cookieAuth: []}]
       requestBody:
         required: true
@@ -2461,7 +3008,9 @@ paths:
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {description: Market actor not found.}
-        '409': {description: Four-eyes, license verification, or status transition conflict.}
+        '409':
+          description: Four-eyes, license verification, or
+            status transition conflict.
   /api/site-visit/wemap/{asset}:
     get:
       summary: Proxy an allowlisted WeMap style, glyph, sprite, or tile asset
@@ -2480,10 +3029,13 @@ paths:
         - {name: lat, in: query, required: true, schema: {type: number}}
         - {name: destination, in: query, required: true, schema: {type: string}}
       responses:
-        '200': {description: Route distance, duration, and evidence assessment.}
+        '200':
+          description: Route distance, duration, and evidence
+            assessment.
         '400': {$ref: '#/components/responses/BadRequest'}
     post:
-      summary: Calculate an itinerary route to a published infrastructure destination
+      summary: Calculate an itinerary route to a published infrastructure
+        destination
       requestBody:
         required: true
         content:
@@ -2495,10 +3047,17 @@ paths:
         '503': {$ref: '#/components/responses/Unavailable'}
   /api/internal/observability:
     get:
-      summary: Query recent API observability metrics for an authenticated operator
+      summary: Query recent API observability metrics for an authenticated
+        operator
       security: [{operatorToken: []}, {cookieAuth: []}]
       parameters:
-        - {name: hours, in: query, schema: {type: integer, minimum: 1, maximum: 24, default: 24}}
+        - name: hours
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 24
+            default: 24
         - {name: route, in: query, schema: {type: string}}
       responses:
         '200':
@@ -2510,7 +3069,8 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
   /api/site-visit/drive-time:
     post:
-      summary: Calculate Valhalla road network travel-time contours from coordinates
+      summary: Calculate Valhalla road network travel-time contours from
+        coordinates
       requestBody:
         required: true
         content:
@@ -2524,7 +3084,15 @@ paths:
               schema:
                 type: object
                 properties:
-                  traffic: {type: string, enum: [enabled, unavailable, model], description: Whether the routing server reported a live traffic feed for this calculation. Coverage may vary by road.}
+                  traffic:
+                    type: string
+                    enum:
+                      - enabled
+                      - unavailable
+                      - model
+                    description: Whether the routing server
+                      reported a live traffic feed for this
+                      calculation. Coverage may vary by road.
         '400': {$ref: '#/components/responses/BadRequest'}
         '502': {description: Road network contours could not be calculated.}
         '503': {$ref: '#/components/responses/Unavailable'}
@@ -2580,7 +3148,15 @@ paths:
         required: true
         content:
           application/json:
-            schema: {type: object, required: [type, journey, totalMs, stages, completed, occurredAt]}
+            schema:
+              type: object
+              required:
+                - type
+                - journey
+                - totalMs
+                - stages
+                - completed
+                - occurredAt
       responses:
         '202': {description: Performance event accepted.}
         '400': {$ref: '#/components/responses/BadRequest'}
@@ -2588,7 +3164,12 @@ paths:
     post:
       summary: Invite a viewer or editor to a project
       parameters:
-        - {name: projectId, in: path, required: true, schema: {type: string, format: uuid}}
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
       requestBody:
         required: true
         content:
@@ -2600,7 +3181,12 @@ paths:
     delete:
       summary: Revoke an existing project invitation
       parameters:
-        - {name: projectId, in: path, required: true, schema: {type: string, format: uuid}}
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
       requestBody:
         required: true
         content:

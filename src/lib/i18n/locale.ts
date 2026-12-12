@@ -55,7 +55,7 @@ export function isLocale(value: unknown): value is Locale {
 }
 
 export function defaultLocaleForPath(pathname: string): Locale {
-	return pathname === "/internal" || pathname.startsWith("/internal/")
+	return /^\/(?:internal|admin)(?:\/|$)/.test(pathname)
 		? DEFAULT_INTERNAL_LOCALE
 		: DEFAULT_PUBLIC_LOCALE;
 }

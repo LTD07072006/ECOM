@@ -39,7 +39,7 @@ const nextConfig: NextConfig = {
         headers: [{ key: "X-Content-Type-Options", value: "nosniff" }],
       },
       {
-        source: "/internal/:path*",
+        source: "/:area(internal|admin)/:path*",
         headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
       },
     ];

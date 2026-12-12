@@ -105,6 +105,8 @@ export function InvestorChatWidget() {
 	const hiddenRoute =
 		pathname === "/embed" ||
 		pathname.startsWith("/embed/") ||
+		pathname === "/admin" ||
+		pathname.startsWith("/admin/") ||
 		pathname === "/internal" ||
 		pathname.startsWith("/internal/");
 

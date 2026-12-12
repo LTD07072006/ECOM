@@ -16,6 +16,16 @@ export type OperatorIdentity = {
 export const OPERATOR_SESSION_COOKIE = "ecom_operator_session";
 export const OPERATOR_SESSION_TTL_SECONDS = 2 * 60 * 60;
 
+const sessions = {
+	operator: {
+		name: OPERATOR_SESSION_COOKIE,
+		path: "/",
+		ttl: OPERATOR_SESSION_TTL_SECONDS,
+	},
+	ai: { name: "ecom_ai_session", path: "/api/admin/ai", ttl: 15 * 60 },
+};
+type SessionScope = keyof typeof sessions;
+
 const tokenPattern = /^[A-Za-z0-9_-]{43,128}$/;
 const operatorIdPattern = /^[a-zA-Z0-9][a-zA-Z0-9._-]{2,63}$/;
 const isoExpiresAtSchema = z.union([
@@ -151,12 +161,15 @@ function loadConfiguredOperators(): ConfiguredOperators | null {
 	};
 }
 
-function sessionSigningKey(config: ConfiguredOperators): Buffer {
+function sessionSigningKey(
+	config: ConfiguredOperators,
+	scope: SessionScope,
+): Buffer {
 	const explicit = process.env.ECOM_SESSION_SECRET?.trim();
 	const material =
 		explicit && explicit.length >= 32 ? explicit : config.keyMaterial;
 	return createHash("sha256")
-		.update(`ecom-operator-session-v1:${material}`)
+		.update(`ecom-${scope}-session-v1:${material}`)
 		.digest();
 }
 
@@ -181,6 +194,7 @@ export function verifyOperatorToken(
 export function createOperatorSessionCookie(
 	identity: OperatorIdentity,
 	nowMs = Date.now(),
+	scope: SessionScope = "operator",
 ): { value: string; expiresAt: string; header: string } | null {
 	const config = loadConfiguredOperators();
 	if (!config) return null;
@@ -190,7 +204,8 @@ export function createOperatorSessionCookie(
 	);
 	if (!entry || isOperatorExpired(entry, nowMs)) return null;
 	const nowSeconds = Math.floor(nowMs / 1000);
-	const defaultExpSeconds = nowSeconds + OPERATOR_SESSION_TTL_SECONDS;
+	const { name, path, ttl } = sessions[scope];
+	const defaultExpSeconds = nowSeconds + ttl;
 	const expSeconds =
 		entry.expiresAtMs === undefined
 			? defaultExpSeconds
@@ -207,12 +222,12 @@ export function createOperatorSessionCookie(
 		}),
 		"utf8",
 	).toString("base64url");
-	const sig = createHmac("sha256", sessionSigningKey(config))
+	const sig = createHmac("sha256", sessionSigningKey(config, scope))
 		.update(payload)
 		.digest("base64url");
 	const value = `${payload}.${sig}`;
 	const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
-	const header = `${OPERATOR_SESSION_COOKIE}=${value}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAge}${secure}`;
+	const header = `${name}=${value}; HttpOnly; SameSite=Strict; Path=${path}; Max-Age=${maxAge}${secure}`;
 	return {
 		value,
 		expiresAt: new Date(expSeconds * 1000).toISOString(),
@@ -220,9 +235,12 @@ export function createOperatorSessionCookie(
 	};
 }
 
-export function clearOperatorSessionCookie(): string {
+export function clearOperatorSessionCookie(
+	scope: SessionScope = "operator",
+): string {
+	const { name, path } = sessions[scope];
 	const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
-	return `${OPERATOR_SESSION_COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0${secure}`;
+	return `${name}=; HttpOnly; SameSite=Strict; Path=${path}; Max-Age=0${secure}`;
 }
 
 function readCookieValue(
@@ -263,8 +281,9 @@ function pruneRevokedJtiCache(nowSeconds: number) {
 export function extractOperatorSessionClaims(
 	cookieHeader: string | null,
 	nowMs = Date.now(),
+	scope: SessionScope = "operator",
 ): OperatorSessionClaims | null {
-	const raw = readCookieValue(cookieHeader, OPERATOR_SESSION_COOKIE);
+	const raw = readCookieValue(cookieHeader, sessions[scope].name);
 	if (!raw || raw.length > 1024) return null;
 	const dot = raw.indexOf(".");
 	if (dot <= 0 || dot !== raw.lastIndexOf(".")) return null;
@@ -275,7 +294,7 @@ export function extractOperatorSessionClaims(
 	const config = loadConfiguredOperators();
 	if (!config) return null;
 
-	const expected = createHmac("sha256", sessionSigningKey(config))
+	const expected = createHmac("sha256", sessionSigningKey(config, scope))
 		.update(payload)
 		.digest();
 	const actual = Buffer.from(sig, "base64url");
@@ -381,14 +400,20 @@ async function isOperatorSessionRevoked(jti: string): Promise<boolean> {
 
 export async function verifyRequestOperatorSession(
 	request: Request,
+	scope: SessionScope = "operator",
 ): Promise<OperatorIdentity | null> {
 	const authHeader = request.headers.get("authorization");
 	if (authHeader !== null) {
+		if (scope === "ai") return null;
 		const token = authHeader.match(/^Bearer ([A-Za-z0-9_-]{43,128})$/)?.[1];
 		return token ? verifyOperatorToken(token) : null;
 	}
-	const claims = extractOperatorSessionClaims(request.headers.get("cookie"));
-	if (!claims) return null;
+	const claims = extractOperatorSessionClaims(
+		request.headers.get("cookie"),
+		Date.now(),
+		scope,
+	);
+	if (!claims || (scope === "ai" && !claims.jti)) return null;
 	if (claims.jti && (await isOperatorSessionRevoked(claims.jti))) {
 		return null;
 	}
