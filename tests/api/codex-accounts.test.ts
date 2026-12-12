@@ -23,6 +23,7 @@ test("a named OAuth account never replaces or removes the first account", async 
 		note: "",
 	};
 	let files = [first];
+	let failPatch = true;
 	const changes: string[] = [];
 	const server = Bun.serve({
 		hostname: "127.0.0.1",
@@ -53,6 +54,7 @@ test("a named OAuth account never replaces or removes the first account", async 
 			}
 			if (path === "/oauth/status") return Response.json({ status: "ok" });
 			if (path === "/credentials/fields") {
+				if (failPatch) return new Response(null, { status: 503 });
 				const body = (await r.json()) as Record<string, string>;
 				changes.push(body.name, body.prefix);
 				second.note = body.note;
@@ -83,6 +85,12 @@ test("a named OAuth account never replaces or removes the first account", async 
 			redirectUrl: `${callback}?state=${state}&code=test`,
 		};
 		expect(await send({ action: "save", models: ["codex/same"] })).toBe(200);
+		expect(await send(start)).toHaveProperty("url");
+		await expect(send(finish)).rejects.toThrow();
+		expect(files).toEqual([first]);
+		expect(changes.splice(0)).toEqual([second.name]);
+		expect((await readAdmin()).available).toEqual(["codex/same"]);
+		failPatch = false;
 		expect(await send(start)).toHaveProperty("url");
 		expect(await send(finish)).toBe(200);
 		expect(changes).toEqual([second.name, "codex-team"]);

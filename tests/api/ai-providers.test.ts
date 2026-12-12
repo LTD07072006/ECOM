@@ -118,6 +118,10 @@ test("provider changes preserve other groups, enforce approved URLs and never re
 			xkiro.key,
 			"fictional-key-e",
 		]);
+		groups[0].models.push({ name: "custom-partner/demo" });
+		expect((await readAdmin()).available).toContain(
+			"xkiro/custom-partner/demo",
+		);
 		groups[0].name = "unmanaged";
 		await expect(send(xkiro)).rejects.toThrow();
 		expect(groups[0].name).toBe("unmanaged");

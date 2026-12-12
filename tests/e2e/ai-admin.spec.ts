@@ -409,10 +409,13 @@ test("steward adds an approved provider, appends a key and chooses the custom mo
 	await main.getByLabel("Mô hình chính").selectOption("custom-lab/demo");
 	await main.getByRole("button", { name: "Lưu cấu hình" }).click();
 	await expect(main.locator("strong")).toHaveText("custom-lab/demo");
+	await main.getByLabel("Mô hình chính").selectOption("");
 	const key = main.getByLabel("Khóa API bổ sung");
 	await key.fill("fictional-test-b");
 	await main.getByRole("button", { name: "Thêm khóa", exact: true }).click();
 	await expect(main).toContainText("2 khóa API");
+	await expect(main.getByLabel("Mô hình chính")).toHaveValue("");
+	expect(selected).toEqual(["custom-lab/demo"]);
 	await expect(key).toHaveValue("");
 	expect(
 		await page.evaluate(

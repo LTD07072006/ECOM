@@ -18,12 +18,10 @@ const apiKey = z
 const id = z
 	.string()
 	.regex(/^[a-zA-Z0-9][a-zA-Z0-9._:/-]{1,109}$/)
-	.refine(
-		(x) => !/^(codex|xkiro|(?:custom|codex)-[a-z][a-z0-9-]{0,23})\//i.test(x),
-	)
+	.refine((x) => !/^(codex|xkiro)\//i.test(x))
 	.refine((x) => !x.split("/").some((s) => !s || s === "." || s === ".."));
 const models = z
-	.array(id)
+	.array(id.refine((x) => !/^(?:custom|codex)-[a-z][a-z0-9-]{0,23}\//i.test(x)))
 	.min(1)
 	.max(30)
 	.refine((xs) => new Set(xs).size === xs.length);
@@ -344,6 +342,10 @@ export async function cancelCodex(jti: string) {
 	pending = undefined;
 	await gateway(`/oauth/session?state=${state}`, "DELETE");
 }
+async function removeCodexFile(name: string) {
+	await gateway(`/credentials?name=${encodeURIComponent(name)}`, "DELETE");
+}
+
 async function finishCodex(jti: string, redirectUrl: string) {
 	if (!pending || pending.expires <= Date.now()) return 410;
 	if (pending.jti !== jti || !redirectUrl.startsWith(`${callback}?`))
@@ -387,11 +389,18 @@ async function finishCodex(jti: string, redirectUrl: string) {
 		)
 			return 503;
 		const [file] = added;
-		await gateway("/credentials/fields", "PATCH", {
-			name: file.name,
-			prefix: provider,
-			note: `ecom:${provider}`,
-		});
+		try {
+			await gateway("/credentials/fields", "PATCH", {
+				name: file.name,
+				prefix: provider,
+				note: `ecom:${provider}`,
+			});
+		} catch (error) {
+			// Only this newly created file can be rolled back. An unmarked second
+			// credential would collide with a legacy account on the next read.
+			await removeCodexFile(file.name);
+			throw error;
+		}
 		return 200;
 	} while (Date.now() < deadline);
 	return 503;
@@ -437,10 +446,7 @@ export async function updateAdmin(input: z.infer<typeof command>, jti: string) {
 		if (oauthProvider.safeParse(provider).success) {
 			const file = (await codexAccounts()).find((f) => f.provider === provider);
 			if (!file) return 400;
-			await gateway(
-				`/credentials?name=${encodeURIComponent(file.name)}`,
-				"DELETE",
-			);
+			await removeCodexFile(file.name);
 			return 200;
 		}
 		return await updateApiGroup(input);

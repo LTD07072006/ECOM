@@ -12,6 +12,7 @@ type ClipProxyChatCompletionInput = {
 	messages: ChatMessage[];
 	envMap?: Record<string, string | undefined>;
 	anonymous?: boolean;
+	routeSignal?: AbortSignal;
 	fetchImpl?: typeof fetch;
 	timeoutMs?: number;
 	totalBudgetMs?: number;
@@ -53,6 +54,7 @@ export async function runClipProxyChatCompletion(
 		systemPrompt: input.systemPrompt,
 		messages: input.messages,
 		fetchImpl: input.fetchImpl,
+		routeSignal: input.routeSignal,
 		timeoutMs: input.timeoutMs,
 		totalBudgetMs: input.totalBudgetMs,
 	});

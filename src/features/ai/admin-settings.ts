@@ -5,6 +5,15 @@ import { z } from "zod";
 import { DEFAULT_XKIRO_BASE_URL, pickClipProxyAlias } from "./client";
 import { MAX_CHAT_MODELS } from "./model-routing";
 
+// Next may bundle the admin and chat routes separately in the single app process.
+const shared = globalThis as typeof globalThis & {
+	ecomChatRoute?: AbortController;
+};
+export function chatRouteSignal() {
+	shared.ecomChatRoute ??= new AbortController();
+	return shared.ecomChatRoute.signal;
+}
+
 export function approvedBaseUrls() {
 	const entries = process.env.ECOM_AI_PROVIDER_URLS?.split(",") ?? [];
 	return [
@@ -83,6 +92,10 @@ export async function saveChatSettings(
 			mode: 0o600,
 		});
 		await rename(temp, path);
+		// Changing a selected account requires a save first. Invalidate even if
+		// the same aliases are later reused for a different endpoint or login.
+		shared.ecomChatRoute?.abort();
+		shared.ecomChatRoute = undefined;
 	} finally {
 		await rm(temp, { force: true });
 	}

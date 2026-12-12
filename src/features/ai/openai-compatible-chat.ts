@@ -22,6 +22,7 @@ export type OpenAiCompatibleChatInput = {
 	fetchImpl?: typeof fetch;
 	timeoutMs?: number;
 	totalBudgetMs?: number;
+	routeSignal?: AbortSignal;
 };
 
 /**
@@ -159,11 +160,12 @@ export async function runOpenAiCompatibleChatCompletion(
 	for (let index = 0; index < input.models.length; index += 1) {
 		const model = input.models[index];
 		const remainingMs = deadline - Date.now();
-		if (remainingMs <= 0) break;
+		if (remainingMs <= 0 || input.routeSignal?.aborted) break;
 		// Recompute after each failure so later models can use any time saved.
 		const slotMs = Math.ceil(remainingMs / (input.models.length - index));
 
 		try {
+			const timeout = AbortSignal.timeout(Math.min(attemptTimeoutMs, slotMs));
 			const response = await fetchImpl(`${input.baseUrl}/chat/completions`, {
 				method: "POST",
 				headers: {
@@ -182,7 +184,9 @@ export async function runOpenAiCompatibleChatCompletion(
 						...input.messages,
 					],
 				}),
-				signal: AbortSignal.timeout(Math.min(attemptTimeoutMs, slotMs)),
+				signal: input.routeSignal
+					? AbortSignal.any([timeout, input.routeSignal])
+					: timeout,
 				redirect: "error",
 			});
 

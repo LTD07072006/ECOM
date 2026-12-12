@@ -49,18 +49,20 @@ export function AdminAi() {
 	const [busy, setBusy] = useState(true);
 	const [message, setMessage] = useState("");
 	const [provider, setProvider] = useState("codex");
-	const [draftModels, setDraftModels] = useState<string[]>([]);
+	const [draftModels, setDraftModels] = useState<string[] | null>(null);
 	const [confirm, setConfirm] = useState<string | null>(null);
 	const [codexAuthUrl, setCodexAuthUrl] = useState<string | null>(null);
 	const oauthTarget = useRef("codex");
 
-	const refreshSettings = useCallback(async () => {
+	const refreshSettings = useCallback(async (resetDraft: boolean) => {
 		const response = await fetch(endpoint, { cache: "no-store" });
 		if (!response.ok) throw response.status;
 		const data: Settings = await response.json();
 		setSettings(data);
-		setDraftModels(
-			data.selected.filter((model) => data.available.includes(model)),
+		setDraftModels((draft) =>
+			(resetDraft || draft === null ? data.selected : draft).filter((model) =>
+				data.available.includes(model),
+			),
 		);
 		setProvider((previous) =>
 			previous.startsWith("new-") ||
@@ -74,7 +76,7 @@ export function AdminAi() {
 	const handleAuthError = useCallback((code: unknown) => {
 		if (code === 401 || code === 403) {
 			setSettings(null);
-			setDraftModels([]);
+			setDraftModels(null);
 			setCodexAuthUrl(null);
 		}
 	}, []);
@@ -95,7 +97,7 @@ export function AdminAi() {
 					if (!response.ok) throw response.status;
 					if (logout) {
 						setSettings(null);
-						setDraftModels([]);
+						setDraftModels(null);
 						setCodexAuthUrl(null);
 						setMessage("Đã đăng xuất.");
 						return;
@@ -125,7 +127,7 @@ export function AdminAi() {
 						setCodexAuthUrl(null);
 					}
 				}
-				await refreshSettings();
+				await refreshSettings(body?.action === "save");
 				setMessage(success);
 			} catch (code) {
 				handleAuthError(code);
@@ -229,7 +231,7 @@ export function AdminAi() {
 					<ModelRoutingEditor
 						available={settings.available}
 						saved={settings.selected}
-						draft={draftModels}
+						draft={draftModels ?? []}
 						busy={busy}
 						onChange={setDraftModels}
 						onSave={(models) =>
