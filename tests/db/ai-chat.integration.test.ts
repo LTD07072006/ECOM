@@ -31,6 +31,7 @@ describe.skipIf(!run)(
 			const base = `http://127.0.0.1:${server.port}/v1`;
 			const env = {
 				ECOM_AI_SETTINGS_DIR: dir,
+				ECOM_AI_PROVIDER_URLS: "https://gateway.example/v1",
 				ECOM_AI_CHAT_PROVIDER: "xkiro",
 				ECOM_AI_CHAT_MODE: "hybrid",
 				XKIRO_BASE_URL: base,
@@ -76,7 +77,16 @@ describe.skipIf(!run)(
 					"xkiro/qa-first",
 					"xkiro/qa-last",
 				]);
-				await saveChatSettings(["codex/qa-next"]);
+				const custom = "custom-team/qa-model";
+				await saveChatSettings([custom, "codex-team/qa-next"], {
+					"custom-team": env.ECOM_AI_PROVIDER_URLS,
+				});
+				calls.length = 0;
+				await ask(true);
+				expect(calls.map((c) => c.model)).toEqual([
+					custom,
+					"codex-team/qa-next",
+				]);
 				calls.length = 0;
 				expect((await ask(true, true)).model).toBe("grounded-rules");
 				expect(calls).toEqual([]);

@@ -14,21 +14,35 @@ vẫn chỉ dùng Anthropic qua `ANTHROPIC_API_KEY` hoặc `ANTHROPIC_AUTH_TOKEN
   địa chỉ và dán vào ô xác nhận ở thẻ quản trị ban đầu, kể cả khi trang localhost không mở được.
   Hoàn tất trong 5 phút. Đường dẫn chứa mã dùng một lần, không gửi qua chat hay lưu vào log.
   Gateway giữ PKCE và token, ECOM đọc danh sách mô hình sau khi liên kết. Nếu hết hạn, hủy và bắt đầu lại.
+  Để thêm tài khoản khác, chọn **Thêm tài khoản ChatGPT (Codex)**, đặt tên như `team-a` và
+  đăng nhập riêng. Cùng một mô hình có thể xuất hiện dưới `codex/` và `codex-team-a/`.
+  Không dùng email làm tên. Gateway giữ tiền tố và ghi chú `ecom:codex-team-a` cùng credential.
 - **xKiro (API key)**: nhập khóa API do tổ chức cấp và tên mô hình, mỗi dòng một tên, không thêm
   tiền tố `xkiro/`. Không nhập mật khẩu hay token OAuth vào ô khóa API.
 
-Mỗi nhà cung cấp có một tài khoản. **Kiểm tra kết nối** đọc danh sách mô hình từ gateway,
+- **OpenAI-compatible**: trên máy chủ, đặt `ECOM_AI_PROVIDER_URLS` thành danh sách địa chỉ HTTPS
+  đã duyệt, cách nhau bằng dấu phẩy (ví dụ `https://api.example.org/v1`), rồi triển khai lại app.
+  Không thêm khóa, query, fragment hoặc cổng vào URL. Khi để trống, không thể thêm nhà cung cấp
+  tùy chỉnh. Chọn địa chỉ đã duyệt, đặt tên và nhập khóa cùng tên mô hình. Mỗi địa chỉ chỉ có
+  một nhóm. Khi bỏ địa chỉ khỏi danh sách và triển khai lại, ECOM bỏ qua nhóm này khi trả lời.
+
+Với xKiro và nhóm tùy chỉnh, **Thêm khóa** giữ nguyên các khóa trước, tối đa 8 khóa khác nhau
+mỗi nhóm. Gateway chọn khóa. Thứ tự mô hình không quy định thứ tự khóa. Muốn loại một khóa,
+bỏ chọn các mô hình của nhóm, lưu, thay toàn bộ khóa rồi bổ sung lại các khóa còn dùng.
+
+**Kiểm tra kết nối** đọc danh sách mô hình từ gateway,
 không kiểm tra số dư hay gửi câu hỏi thật. Để đổi tài khoản Codex, bỏ chọn mô hình của tài khoản,
 lưu, gỡ liên kết rồi đăng nhập lại. Gỡ chỉ xóa thông tin ở gateway, không thu hồi quyền ở OpenAI.
 
 Chọn mô hình chính, thêm tối đa ba mô hình dự phòng rồi **Lưu cấu hình**. Bạn có thể xếp xen kẽ
-Codex và xKiro. Mỗi câu hỏi bắt đầu từ đầu danh sách. Nếu một mô hình báo lỗi, hết thời gian chờ
+Codex, xKiro và nhà cung cấp tùy chỉnh. Mỗi câu hỏi bắt đầu từ đầu danh sách. ECOM chia
+44 giây còn lại cho các mô hình chưa thử, tối đa 22 giây mỗi lần. Nếu một mô hình báo lỗi, hết thời gian chờ
 hoặc trả dữ liệu sai định dạng, ECOM thử mô hình tiếp theo. Khi nhận được phản hồi đúng định dạng,
 ECOM dừng gọi và kiểm tra nội dung theo bằng chứng. Nếu nội dung không đạt hoặc không có mô hình
 nào trả lời hợp lệ, ECOM dùng quy tắc dữ liệu. Không gọi song song các mô hình.
 
 Chỉ các yêu cầu được phép dùng AI mới sử dụng cấu hình này, ở chế độ `strict`. Khách ẩn danh luôn
-bỏ qua Codex và giữ nguyên thứ tự các mô hình xKiro. Chọn **Chỉ dùng quy tắc dữ liệu ECOM**
+chỉ dùng các mô hình xKiro, theo thứ tự đã lưu. Chọn **Chỉ dùng quy tắc dữ liệu ECOM**
 và lưu để ngừng gọi AI hoặc để thay/gỡ khóa đang dùng. Không cần khởi động lại. Nếu chưa chọn,
 thiếu hoặc hỏng `chat.json`, chat dùng `grounded-rules`. Không bật `ECOM_PUBLIC_AI_CHAT` để thử.
 
@@ -45,12 +59,15 @@ docker compose -p ecom-prod --env-file "$HOME/deploy/ecom/.env" --profile ai up 
 
 Script từ chối ghi đè cấu hình cũ. Gateway v8 chỉ ở mạng Docker `ai`, không công bố cổng, không
 chuyển tiếp giao diện gốc. Chỉ dùng **một** app ghi vào gateway riêng này: API v8 thay cả danh sách.
-Không chỉnh song song từ công cụ khác. Khóa xKiro nằm trong `ai/gateway/config.yaml`,
+Không chỉnh song song từ công cụ khác. Các khóa API nằm trong `ai/gateway/config.yaml`,
 credential OAuth của Codex nằm trong `ai/gateway/auth/`. Không trộn `api-keys.codex` với OAuth:
 nếu đã cấu hình khóa Codex cũ, gỡ khóa ở gateway trước khi chuyển sang giao diện này.
 Không dùng tài khoản OAuth cho khách ẩn danh, kể cả khi bật AI công khai.
 
-`ai/state/chat.json` chỉ chứa tên mô hình. Bảo mật cả bản sao lưu và `.env`, không in `compose config`.
+`ai/state/chat.json` lưu mảng tên mô hình hoặc `{models,endpoints}` khi có nhóm tùy chỉnh.
+Không lưu khóa trong tệp này. Trước khi quay về bản chỉ hỗ trợ hai mô hình, lưu tối đa hai
+mô hình thuộc `codex/` và `xkiro/`, gỡ tài khoản có tên và nhóm tùy chỉnh, đưa xKiro về một khóa.
+Bảo mật cả bản sao lưu và `.env`, không in `compose config`.
 Thay chứng chỉ TLS và bản sao `ai/state/cert.pem` trước 365 ngày rồi khởi động lại gateway và app.
 Nếu có Cloudflare Access, bảo vệ cả `/admin/ai` và `/api/admin/ai` bằng cùng chính sách steward.
 Để quay lại cấu hình môi trường, bỏ các biến do script thêm, triển khai lại app rồi dừng `ai-gateway`.

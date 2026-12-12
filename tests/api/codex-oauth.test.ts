@@ -115,7 +115,7 @@ test("Codex OAuth binds the callback to the steward session and only exposes reg
 		]),
 		DATABASE_URL: "",
 		ECOM_AI_SETTINGS_DIR: dir,
-		ECOM_AI_PROVIDER_URLS:"",
+		ECOM_AI_PROVIDER_URLS: "",
 		ECOM_TRUSTED_PROXY_TOKEN: random(),
 		CLIPROXY_BASE_URL: `http://127.0.0.1:${server.port}/v1`,
 		CLIPROXY_API_KEY: "qa-client",

@@ -73,12 +73,15 @@ test("provider changes preserve other groups, enforce approved URLs and never re
 		expect(await send(custom)).toBe(200);
 		expect(groups[0]).toEqual(original);
 		expect(groups[1].keys).toHaveLength(2);
+		expect(await send({ ...custom, provider: "custom-duplicate" })).toBe(409);
 		const models = ["custom-lab/qa-model", "xkiro/qa-model"];
 		expect(await send({ action: "save", models })).toBe(200);
 		expect(await chatSettings()).toEqual(models);
 		process.env.ECOM_AI_PROVIDER_URLS = "";
 		expect(await chatSettings()).toEqual(["xkiro/qa-model"]);
 		expect((await readAdmin()).selected).toEqual(models);
+		expect((await readAdmin()).available).toEqual(["xkiro/qa-model"]);
+		expect(await send({ action: "save", models })).toBe(400);
 		process.env.ECOM_AI_PROVIDER_URLS = baseUrl;
 		const append = {
 			action: "add-key",
@@ -99,6 +102,10 @@ test("provider changes preserve other groups, enforce approved URLs and never re
 		expect(
 			await send({ action: "disconnect", provider: custom.provider }),
 		).toBe(409);
+		for (let i = 3; i < 8; i++)
+			expect(await send({ ...append, key: `fixture-key-${i}` })).toBe(200);
+		expect(await send({ ...append, key: "fixture-key-over-limit" })).toBe(400);
+		expect(groups[1].keys).toHaveLength(8);
 		expect(await send({ action: "save", models: [] })).toBe(200);
 		expect(await send({ ...custom, baseUrl: "https://other.example/v1" })).toBe(
 			400,
