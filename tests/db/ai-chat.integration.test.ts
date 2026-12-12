@@ -62,7 +62,7 @@ describe.skipIf(!run)(
 				const models = [
 					"codex/qa-main",
 					"xkiro/qa-first",
-					"codex/qa-next",
+					"codex-team/qa-next",
 					"xkiro/qa-last",
 				];
 				await saveChatSettings(models);

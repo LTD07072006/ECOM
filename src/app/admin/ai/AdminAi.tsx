@@ -1,15 +1,17 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { type Account, ApiProviderPanel } from "./ApiProviderPanel";
 import { CodexOAuthPanel, safeCodexAuthUrl } from "./CodexOAuthPanel";
 import { ModelRoutingEditor } from "./ModelRoutingEditor";
 
 const names = { codex: "OpenAI (Codex)", xkiro: "xKiro" };
-type Provider = keyof typeof names;
+type Provider = string;
 type Settings = {
 	available: string[];
 	selected: string[];
-	accounts: { provider: Provider; models: string[] }[];
+	accounts: Account[];
+	approvedBaseUrls?: string[];
 };
 const endpoint = "/api/admin/ai";
 
@@ -56,9 +58,13 @@ export function AdminAi() {
 		setDraftModels(
 			data.selected.filter((model) => data.available.includes(model)),
 		);
-		if (data.accounts.some((a) => a.provider === "codex")) {
-			setCodexAuthUrl(null);
-		}
+		setProvider((previous) =>
+			previous.startsWith("new-") ||
+			previous in names ||
+			data.accounts.some((a) => a.provider === previous)
+				? previous
+				: "codex",
+		);
 	}, []);
 
 	const handleAuthError = useCallback((code: unknown) => {
@@ -90,6 +96,9 @@ export function AdminAi() {
 						setMessage("Đã đăng xuất.");
 						return;
 					}
+					if (body.action === "connect") setProvider(String(body.provider));
+					if (body.action === "disconnect")
+						setProvider(body.provider === "xkiro" ? "xkiro" : "codex");
 					if (body.action === "codex-start") {
 						const url = safeCodexAuthUrl((await response.json())?.url);
 						setCodexAuthUrl(url);
@@ -232,6 +241,7 @@ export function AdminAi() {
 						<select
 							className="control-select"
 							value={provider}
+							disabled={busy || Boolean(codexAuthUrl)}
 							onChange={(e) => {
 								setProvider(e.target.value as Provider);
 								setConfirm(null);
@@ -255,6 +265,16 @@ export function AdminAi() {
 									</option>
 								);
 							})}
+							{settings.accounts
+								.filter((a) => !(a.provider in names))
+								.map((a) => (
+									<option key={a.provider} value={a.provider}>
+										{a.provider}
+									</option>
+								))}
+							<option value="new-custom">
+								Thêm nhà cung cấp OpenAI-compatible
+							</option>
 						</select>
 					</label>
 					{provider === "codex" ? (
@@ -282,91 +302,18 @@ export function AdminAi() {
 							}
 							onCancelDisconnect={() => setConfirm(null)}
 						/>
-					) : active ? (
-						<p>
-							Để đổi hoặc gỡ khóa, hãy bỏ chọn các mô hình của {names[provider]}{" "}
-							rồi lưu cấu hình.
-						</p>
 					) : (
-						<form
-							className="form-stack"
-							method="post"
-							key={provider}
-							onSubmit={(e) => {
-								e.preventDefault();
-								const data = new FormData(e.currentTarget);
-								const models = String(data.get("models"))
-									.split(/[\n,]/)
-									.map((s) => s.trim())
-									.filter(Boolean);
-								const key = data.get("key");
-								e.currentTarget.reset();
-								void run(
-									{ action: "connect", provider: "xkiro", key, models },
-									"Đã lưu tài khoản. Chọn mô hình chính ở phía trên để sử dụng.",
-								);
-							}}
-						>
-							<label className="form-field">
-								{current ? "Khóa API mới" : "Khóa API"}
-								<input
-									className="control-input"
-									type="password"
-									name="key"
-									required
-									minLength={12}
-									maxLength={512}
-									autoComplete="off"
-								/>
-							</label>
-							<label className="form-field">
-								Tên mô hình, mỗi dòng một tên, không kèm xkiro/
-								<textarea
-									name="models"
-									required
-									rows={3}
-									maxLength={3400}
-									className="control-textarea"
-									placeholder="deepseek/deepseek-v4.1-flash"
-									defaultValue={current?.models.join("\n")}
-								/>
-							</label>
-							<div className="action-row">
-								<button
-									className="btn btn-primary"
-									type="submit"
-									disabled={busy}
-								>
-									{current ? "Thay khóa và mô hình" : "Thêm tài khoản"}
-								</button>
-								{current && (
-									<button
-										className="btn btn-destructive"
-										type="button"
-										disabled={busy}
-										onClick={() => {
-											if (confirm === "xkiro")
-												void run(
-													{ action: "disconnect", provider: "xkiro" },
-													"Đã gỡ tài khoản khỏi gateway.",
-												);
-											else setConfirm("xkiro");
-										}}
-									>
-										{confirm === "xkiro" ? "Xác nhận gỡ" : "Gỡ tài khoản"}
-									</button>
-								)}
-								{confirm === "xkiro" && (
-									<button
-										className="btn btn-quiet"
-										type="button"
-										onClick={() => setConfirm(null)}
-									>
-										Hủy
-									</button>
-								)}
-							</div>
-						</form>
+						<ApiProviderPanel
+							key={`${provider}:${current?.models.join(",") ?? ""}`}
+							provider={provider}
+							current={current}
+							active={active}
+							busy={busy}
+							urls={(settings.approvedBaseUrls ?? []).filter(
+								(url) => !settings.accounts.some((a) => a.baseUrl === url),
+							)}
+							run={run}
+						/>
 					)}
 				</>
 			)}

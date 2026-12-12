@@ -297,6 +297,75 @@ test("AI admin rejects unsafe Codex OAuth authorize URLs", async ({ page }) => {
 	);
 });
 
+test("steward adds an approved provider, appends a key and chooses the custom model", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 320, height: 740 });
+	const baseUrl = "https://gateway.example/v1";
+	const provider = "custom-lab";
+	let keyCount = 0;
+	let selected: string[] = [];
+	await page.route("**/api/admin/ai", async (route) => {
+		const request = route.request();
+		if (request.method() === "GET")
+			return route.fulfill({
+				json: {
+					selected,
+					approvedBaseUrls: [baseUrl],
+					available: keyCount ? ["custom-lab/demo"] : [],
+					accounts: keyCount
+						? [{ provider, baseUrl, keyCount, models: ["demo"] }]
+						: [],
+				},
+			});
+		const body = request.postDataJSON();
+		if (
+			body.action === "connect" &&
+			body.provider === provider &&
+			body.baseUrl === baseUrl &&
+			body.key === "fictional-test-a" &&
+			body.models[0] === "demo"
+		)
+			keyCount = 1;
+		if (
+			body.action === "add-key" &&
+			body.provider === provider &&
+			body.key === "fictional-test-b"
+		)
+			keyCount++;
+		if (body.action === "save") selected = body.models;
+		return route.fulfill({ json: { ok: true } });
+	});
+	await page.goto(
+		`${process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000"}/admin/ai`,
+	);
+	const main = page.getByRole("main");
+	await main
+		.getByRole("combobox", { name: "Nhà cung cấp" })
+		.selectOption("new-custom");
+	await main.getByLabel("Tên định danh").fill("lab");
+	await main.getByLabel("Địa chỉ API").selectOption(baseUrl);
+	await main.getByLabel("Khóa API", { exact: true }).fill("fictional-test-a");
+	await main.getByLabel("Tên mô hình").fill("demo");
+	await main.getByRole("button", { name: "Thêm nhà cung cấp" }).click();
+	await expect(
+		main.getByRole("combobox", { name: "Nhà cung cấp" }),
+	).toHaveValue(provider);
+	await main.getByLabel("Mô hình chính").selectOption("custom-lab/demo");
+	await main.getByRole("button", { name: "Lưu cấu hình" }).click();
+	await expect(main.locator("strong")).toHaveText("custom-lab/demo");
+	const key = main.getByLabel("Khóa API bổ sung");
+	await key.fill("fictional-test-b");
+	await main.getByRole("button", { name: "Thêm khóa", exact: true }).click();
+	await expect(main).toContainText("2 khóa API");
+	await expect(key).toHaveValue("");
+	expect(
+		await page.evaluate(
+			() => document.documentElement.scrollWidth - innerWidth,
+		),
+	).toBeLessThanOrEqual(0);
+});
+
 test("AI admin edits cross-provider chain up to 4 models, prevents duplicates, reloads and fits 320px", async ({
 	page,
 }) => {

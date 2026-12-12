@@ -91,12 +91,23 @@ export const CLIPROXY_DEFAULT_MODELS = [
 ];
 
 const CLIPROXY_ALIAS_RE = /^(?:codex|xkiro)\/[a-zA-Z0-9._:/-]{2,110}$/;
+const MANAGED_ALIAS_RE =
+	/^(?:codex|custom)-[a-z][a-z0-9-]{0,23}\/[a-zA-Z0-9._:/-]{2,110}$/;
 
-function pickClipProxyAlias(value: string): string | null {
+export function pickClipProxyAlias(
+	value: string,
+	managed = false,
+): string | null {
 	const trimmed = value.trim();
-	if (!CLIPROXY_ALIAS_RE.test(trimmed)) return null;
 	if (
-		trimmed.split("/").some((segment) => segment === ".." || segment === "")
+		!CLIPROXY_ALIAS_RE.test(trimmed) &&
+		!(managed && MANAGED_ALIAS_RE.test(trimmed))
+	)
+		return null;
+	if (
+		trimmed
+			.split("/")
+			.some((segment) => segment === ".." || segment === "." || segment === "")
 	) {
 		return null;
 	}
@@ -230,7 +241,9 @@ export function resolveClipProxyChatModels(
 		new Set(
 			configured
 				.split(",")
-				.map(pickClipProxyAlias)
+				.map((model) =>
+					pickClipProxyAlias(model, Boolean(envMap.ECOM_AI_SETTINGS_DIR)),
+				)
 				.filter((alias): alias is string => alias !== null),
 		),
 	);

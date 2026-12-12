@@ -80,6 +80,7 @@ export async function runInvestorChat(input: {
 					ECOM_AI_CHAT_PROVIDER: "cliproxy",
 					CLIPROXY_BASE_URL: process.env.CLIPROXY_BASE_URL,
 					CLIPROXY_API_KEY: process.env.CLIPROXY_API_KEY,
+					ECOM_AI_SETTINGS_DIR: process.env.ECOM_AI_SETTINGS_DIR,
 					CLIPROXY_CHAT_MODELS: managed.join(","),
 				};
 	const provider = resolveChatProvider(chatEnv);

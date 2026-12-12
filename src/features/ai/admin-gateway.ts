@@ -2,16 +2,24 @@ import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
 import {
 	alias,
+	approvedBaseUrls,
 	chatSettings,
 	saveChatSettings,
 	selectedModels,
 } from "./admin-settings";
 import { DEFAULT_XKIRO_BASE_URL, resolveClipProxyBaseUrl } from "./client";
 
+const apiProvider = z.string().regex(/^(?:xkiro|custom-[a-z][a-z0-9-]{0,23})$/);
+const apiKey = z
+	.string()
+	.trim()
+	.regex(/^[\x21-\x7e]{12,512}$/);
 const id = z
 	.string()
 	.regex(/^[a-zA-Z0-9][a-zA-Z0-9._:/-]{1,109}$/)
-	.refine((x) => !/^(codex|xkiro)\//i.test(x))
+	.refine(
+		(x) => !/^(codex|xkiro|(?:custom|codex)-[a-z][a-z0-9-]{0,23})\//i.test(x),
+	)
 	.refine((x) => !x.split("/").some((s) => !s || s === "." || s === ".."));
 const models = z
 	.array(id)
@@ -22,16 +30,20 @@ export const command = z.discriminatedUnion("action", [
 	z.strictObject({ action: z.literal("save"), models: selectedModels }),
 	z.strictObject({
 		action: z.literal("connect"),
-		provider: z.literal("xkiro"),
-		key: z
-			.string()
-			.trim()
-			.regex(/^[\x21-\x7e]{12,512}$/),
+		provider: apiProvider,
+		baseUrl: z.string().max(256).optional(),
+		key: apiKey,
+		extraKeys: z.array(apiKey).max(7).optional(),
 		models,
 	}),
 	z.strictObject({
+		action: z.literal("add-key"),
+		provider: apiProvider,
+		key: apiKey,
+	}),
+	z.strictObject({
 		action: z.literal("disconnect"),
-		provider: z.enum(["codex", "xkiro"]),
+		provider: z.union([z.literal("codex"), apiProvider]),
 	}),
 	z.strictObject({ action: z.literal("codex-start") }),
 	z.strictObject({ action: z.literal("codex-cancel") }),
@@ -40,14 +52,33 @@ export const command = z.discriminatedUnion("action", [
 		redirectUrl: z.string().trim().max(4096),
 	}),
 ]);
-const xkiroPath = "/config/api-keys/openai-compatibility";
-const xkiroEntry = z.object({
-	name: z.literal("xkiro"),
-	prefix: z.literal("xkiro"),
-	"base-url": z.literal(DEFAULT_XKIRO_BASE_URL),
-	keys: z.array(z.object({ "api-key": z.string().min(1) })).length(1),
-	models: z.array(z.object({ name: id })).min(1),
-});
+const apiPath = "/config/api-keys/openai-compatibility";
+const group = z
+	.strictObject({
+		name: apiProvider,
+		prefix: apiProvider,
+		"base-url": z.string(),
+		keys: z
+			.array(
+				z
+					.strictObject({
+						"api-key": apiKey,
+						auth_index: z.string().optional(),
+					})
+					.transform((k) => ({ "api-key": k["api-key"] })),
+			)
+			.min(1)
+			.max(8),
+		models: z
+			.array(z.strictObject({ name: id }))
+			.min(1)
+			.max(30),
+	})
+	.refine(
+		(g) =>
+			g.name === g.prefix &&
+			(g.name !== "xkiro" || g["base-url"] === DEFAULT_XKIRO_BASE_URL),
+	);
 
 async function gateway(path: string, method = "GET", body?: unknown) {
 	const base = resolveClipProxyBaseUrl();
@@ -88,11 +119,73 @@ async function gateway(path: string, method = "GET", body?: unknown) {
 	return response.json() as Promise<unknown>;
 }
 
-async function xkiroAccount() {
+async function apiGroups() {
 	return z
-		.array(xkiroEntry)
-		.max(1)
-		.parse(await gateway(xkiroPath))[0];
+		.array(group)
+		.refine((gs) => new Set(gs.map((g) => g.name)).size === gs.length)
+		.parse(await gateway(apiPath));
+}
+
+async function updateApiGroup(
+	input: Extract<
+		z.infer<typeof command>,
+		{ action: "connect" | "add-key" | "disconnect" }
+	>,
+) {
+	const groups = await apiGroups();
+	const current = groups.find((g) => g.name === input.provider);
+	if (input.action === "disconnect") {
+		if (!current) return 400;
+		await gateway(
+			apiPath,
+			"PUT",
+			groups.filter((g) => g !== current),
+		);
+		return 200;
+	}
+	const base =
+		current?.["base-url"] ??
+		(input.provider === "xkiro"
+			? DEFAULT_XKIRO_BASE_URL
+			: input.action === "connect"
+				? input.baseUrl
+				: undefined);
+	if (
+		!base ||
+		(input.provider !== "xkiro" && !approvedBaseUrls().includes(base))
+	)
+		return 400;
+	if (input.action === "add-key") {
+		if (
+			!current ||
+			current.keys.length >= 8 ||
+			current.keys.some((k) => k["api-key"] === input.key)
+		)
+			return 400;
+		current.keys.push({ "api-key": input.key });
+	} else {
+		if (input.baseUrl !== undefined && (current || input.provider === "xkiro"))
+			return 400;
+		if (
+			input.provider !== "xkiro" &&
+			!current &&
+			groups.some((g) => g["base-url"] === base)
+		)
+			return 409;
+		const keys = [input.key, ...(input.extraKeys ?? [])];
+		if (new Set(keys).size !== keys.length) return 400;
+		const entry = {
+			name: input.provider,
+			prefix: input.provider,
+			"base-url": base,
+			keys: keys.map((key) => ({ "api-key": key })),
+			models: input.models.map((name) => ({ name })),
+		};
+		if (current) groups[groups.indexOf(current)] = entry;
+		else groups.push(entry);
+	}
+	await gateway(apiPath, "PUT", groups);
+	return 200;
 }
 
 // Never mix OAuth with legacy API-key routing, or guess which file to remove.
@@ -128,12 +221,15 @@ async function codexAccount() {
 }
 
 export async function readAdmin() {
-	const [codex, xkiro, selected] = await Promise.all([
+	const [codex, groups, selected] = await Promise.all([
 		codexAccount(),
-		xkiroAccount(),
-		chatSettings(),
+		apiGroups(),
+		chatSettings(true),
 	]);
-	const expected = xkiro?.models.map((m) => `xkiro/${m.name}`) ?? [];
+	const approved = approvedBaseUrls();
+	const expected = groups
+		.filter((g) => g.name === "xkiro" || approved.includes(g["base-url"]))
+		.flatMap((g) => g.models.map((m) => `${g.name}/${m.name}`));
 	const catalog = z.object({ data: z.array(z.object({ id: z.string() })) });
 	let available: string[] = [];
 	let codexModels: string[] = [];
@@ -162,12 +258,21 @@ export async function readAdmin() {
 			provider: "codex",
 			models: codexModels.map((m) => m.slice(6)),
 		});
-	if (xkiro)
+	for (const g of groups)
 		accounts.push({
-			provider: "xkiro",
-			models: xkiro.models.map((m) => m.name),
+			provider: g.name,
+			models: g.models.map((m) => m.name),
+			keyCount: g.keys.length,
+			...(g.name !== "xkiro" && approved.includes(g["base-url"])
+				? { baseUrl: g["base-url"] }
+				: {}),
 		});
-	return { available, selected: selected ?? [], accounts };
+	return {
+		available,
+		selected: selected ?? [],
+		accounts,
+		approvedBaseUrls: approved,
+	};
 }
 
 const callback = "http://localhost:1455/auth/callback";
@@ -258,11 +363,20 @@ export async function updateAdmin(input: z.infer<typeof command>, jti: string) {
 	writing = true;
 	try {
 		if (input.action === "save") {
+			const endpoints: Record<string, string> = {};
 			if (input.models.length) {
-				const { available } = await readAdmin();
+				const { available, accounts } = await readAdmin();
 				if (input.models.some((x) => !available.includes(x))) return 400;
+				for (const account of accounts) {
+					if (
+						"baseUrl" in account &&
+						account.baseUrl &&
+						input.models.some((m) => m.startsWith(`${account.provider}/`))
+					)
+						endpoints[account.provider] = account.baseUrl;
+				}
 			}
-			await saveChatSettings(input.models);
+			await saveChatSettings(input.models, endpoints);
 			return 200;
 		}
 		if (input.action === "codex-cancel") {
@@ -271,9 +385,13 @@ export async function updateAdmin(input: z.infer<typeof command>, jti: string) {
 		}
 		if (input.action === "codex-finish")
 			return await finishCodex(jti, input.redirectUrl);
-		const selected = await chatSettings();
+		const selected = await chatSettings(true);
 		const provider = input.action === "codex-start" ? "codex" : input.provider;
-		if (selected?.some((x) => x.startsWith(`${provider}/`))) return 409;
+		if (
+			input.action !== "add-key" &&
+			selected?.some((x) => x.startsWith(`${provider}/`))
+		)
+			return 409;
 		if (input.action === "codex-start") return await startCodex(jti);
 		if (input.provider === "codex") {
 			const file = await codexAccount();
@@ -284,21 +402,7 @@ export async function updateAdmin(input: z.infer<typeof command>, jti: string) {
 			);
 			return 200;
 		}
-		await xkiroAccount();
-		const list =
-			input.action === "connect"
-				? [
-						{
-							name: "xkiro",
-							prefix: "xkiro",
-							"base-url": DEFAULT_XKIRO_BASE_URL,
-							keys: [{ "api-key": input.key }],
-							models: input.models.map((name) => ({ name })),
-						},
-					]
-				: [];
-		await gateway(xkiroPath, "PUT", list);
-		return 200;
+		return await updateApiGroup(input);
 	} finally {
 		writing = false;
 	}
