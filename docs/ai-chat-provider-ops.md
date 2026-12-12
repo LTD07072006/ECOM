@@ -4,15 +4,41 @@ Tài liệu này dành cho người vận hành Copilot chat (`/api/ai/chat`, wi
 người cấu hình provider AI phía máy chủ. Các tác vụ AI khác (sàng lọc, trích xuất, RFI, draft reply)
 vẫn chỉ dùng Anthropic qua `ANTHROPIC_API_KEY` hoặc `ANTHROPIC_AUTH_TOKEN`.
 
-## 1. Trạng thái bản triển khai hiện tại
+## 1. Quản trị qua `/admin/ai`
 
-Bản `a426927f050afd53054b46eda55707f48dbfcb8b` không đặt `ECOM_AI_CHAT_PROVIDER`, không có
-`ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` và cũng không có `XKIRO_API_KEY`. Vì vậy chat đang chạy
-bằng quy tắc dữ liệu: `runInvestorChat` bỏ qua mọi lần gọi LLM và trả kết quả của
-`composeDeterministicReply` với `model: "grounded-rules"`. Không có request nào đi ra ngoài máy chủ,
-kể cả khi khách đã đăng nhập.
+Đăng nhập bằng mã **steward** của ECOM, không dùng khóa CLIProxyAPI. Phiên riêng có hiệu lực tối đa
+15 phút. Trong **Tài khoản CLIProxyAPI**, chọn OpenAI hoặc xKiro, nhập khóa API do tổ chức cấp và
+các tên mô hình theo tài liệu của nhà cung cấp (không thêm tiền tố `codex/` hoặc `xkiro/`). Mỗi nhà
+cung cấp có một khóa. Không dùng cookie hay gói đăng ký cá nhân. **Kiểm tra kết nối** đọc cấu hình
+và danh sách mô hình từ gateway, không xác thực quyền truy cập hay số dư ở nhà cung cấp.
 
-Kiểm tra lại trên một máy chủ bất kỳ:
+Chọn mô hình chính, tùy chọn một mô hình dự phòng, rồi **Lưu cấu hình**. Chỉ các yêu cầu đã được
+phép dùng AI mới sử dụng lựa chọn này, ở chế độ `strict`. Chọn **Chỉ dùng quy tắc dữ liệu ECOM**
+và lưu để ngừng gọi AI hoặc để thay/gỡ khóa đang dùng. Không cần khởi động lại. Nếu chưa chọn,
+thiếu hoặc hỏng `chat.json`, chat dùng `grounded-rules`. Không bật `ECOM_PUBLIC_AI_CHAT` để thử.
+
+### Cài một lần trên máy chủ Docker
+
+Dùng thư mục bảo mật **ngoài repo**, UID 1000, `.env` quyền 600 đã có cấu hình ECOM và
+`ECOM_OPERATORS`. Cần Bash, OpenSSL và Docker Compose. Ví dụ với dự án `ecom-prod`:
+
+```bash
+bash scripts/setup-ai-gateway.sh "$HOME/deploy/ecom"
+docker compose -p ecom-prod --env-file "$HOME/deploy/ecom/.env" --profile ai up -d ai-gateway
+# Sau đó triển khai lại app theo quy trình bình thường với cùng .env và tên dự án.
+```
+
+Script từ chối ghi đè cấu hình cũ. Gateway v8 chỉ ở mạng Docker `ai`, không công bố cổng, không
+chuyển tiếp giao diện gốc. Chỉ dùng **một** app ghi vào gateway riêng này: API v8 thay cả danh sách.
+Không chỉnh song song từ công cụ khác. Khóa nhà cung cấp nằm trong `ai/gateway/config.yaml`;
+`ai/state/chat.json` chỉ chứa tên mô hình. Bảo mật cả bản sao lưu và `.env`, không in `compose config`.
+Thay chứng chỉ TLS và bản sao `ai/state/cert.pem` trước 365 ngày rồi khởi động lại gateway và app.
+Nếu có Cloudflare Access, bảo vệ cả `/admin/ai` và `/api/admin/ai` bằng cùng chính sách steward.
+Để quay lại cấu hình môi trường, bỏ các biến do script thêm, triển khai lại app rồi dừng `ai-gateway`.
+
+### Khi không dùng quản trị qua web
+
+Kiểm tra cấu hình biến môi trường (không phản ánh lựa chọn trong `chat.json`):
 
 ```bash
 # Chỉ đọc tên provider hiệu lực, không in giá trị secret.
@@ -29,7 +55,7 @@ Các bước dưới đây chạy theo thứ tự cố định; bước sau khô
 | --- | --- | --- |
 | 1 | `boundedQuery` và body JSON ≤ 16 KiB, 1..12 tin nhắn, tin cuối từ người dùng | `400`, không gọi provider |
 | 2 | Người dùng đã đăng nhập hoặc `ECOM_PUBLIC_AI_CHAT=1` | Trả lời bằng quy tắc dữ liệu |
-| 3 | `resolveChatProvider()` trả `anthropic`, `xkiro` hoặc `cliproxy` | Mặc định `anthropic` |
+| 3 | Có `ECOM_AI_SETTINGS_DIR`: dùng danh sách đã lưu qua CLIProxyAPI. Nếu không, dùng `resolveChatProvider()` | Không chọn mô hình khi quản trị qua web: dùng quy tắc |
 | 4 | Provider tương ứng có credential server-side | Trả lời bằng quy tắc dữ liệu |
 | 5 | Provider trả JSON hợp schema trong ngân sách thời gian | Câu trả lời dự phòng + cảnh báo |
 | 6 | `verifyChatReply` hậu kiểm số liệu, URL, trích dẫn | Hạ xuống `grounded-rules` |

@@ -4,6 +4,26 @@ x-production-database: &production-database
   ECOM_DATABASE_ALLOW_SSL_REQUIRE: ${ECOM_DATABASE_ALLOW_SSL_REQUIRE:-}
 
 services:
+  ai-gateway:
+    profiles: ["ai"]
+    image: "eceasy/cli-proxy-api@sha256:\
+      b23a07518286c1a4fbe4cba2277a29447926b8f1cf8cf7afd8aab20fb928b2c3"
+    command: ["./CLIProxyAPI", "-config", "/state/config.yaml", "-local-model"]
+    user: "1000:1000"
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    environment:
+      HOME: /state
+    volumes:
+      - type: bind
+        source: ${ECOM_AI_HOME:-./.ai-unconfigured}/gateway
+        target: /state
+        bind:
+          create_host_path: false
+    networks:
+      ai:
+        aliases: [ecom-ai-gateway]
   app:
     profiles: ["app"]
     build:
@@ -14,8 +34,14 @@ services:
     cap_drop: ["ALL"]
     ports:
       - "127.0.0.1:${ECOM_APP_PORT:-3000}:3000"
+    networks: [default, ai]
+    volumes:
+      - ${ECOM_AI_STATE:-ecom_ai_state}:/var/lib/ecom-ai
     environment:
       <<: *production-database
+      NODE_EXTRA_CA_CERTS: ${ECOM_AI_CA:-}
+      ECOM_AI_SETTINGS_DIR: ${ECOM_AI_CA:+/var/lib/ecom-ai}
+      CLIPROXY_MANAGEMENT_KEY: ${CLIPROXY_MANAGEMENT_KEY:-}
       NODE_ENV: production
       ECOM_OPERATORS: ${ECOM_OPERATORS:-}
       ECOM_REQUIRE_NAMED_OPERATORS: ${ECOM_REQUIRE_NAMED_OPERATORS:-1}
@@ -205,6 +231,10 @@ services:
       start_period: 60m
       retries: 3
 
+networks:
+  ai:
+
 volumes:
+  ecom_ai_state:
   market_entry_pgdata:
   valhalla_tiles:
