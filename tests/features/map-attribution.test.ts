@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
+import { boundaryProvenance } from "../../src/features/map/boundary-provenance";
 import {
 	attributionLinks,
-	boundaryProvenance,
 	creditsLink,
 	creditsStrings,
 	osmCopyrightUrl,
@@ -45,7 +45,35 @@ test("the credit ends at a localized credits page and keeps its locale", () => {
 	expect(creditsStrings("ja")).toBe(creditsStrings("en"));
 });
 
-test("credits page states the published boundary provenance", () => {
+test("credits give the active dataset priority over the bundle and keep its licence", () => {
+	const bundled = boundaryProvenance();
+	const current = boundaryProvenance({
+		code: "revision",
+		version: "v03",
+		owner: "Release owner",
+		dataAsOf: "2026-01-01",
+		reviewedAt: "2026-02-01",
+		reviewDueAt: "2027-02-01",
+		freshness: "current",
+		publicationStatus: "published",
+		source: {
+			id: "revised",
+			publisher: "Current publisher",
+			title: "Revised boundary release",
+			url: "https://example.test/credits",
+			citation: "New edition",
+			license: "CC BY 4.0",
+			access: "public",
+			status: "active",
+			updatedAt: "2026-02-01",
+		},
+	});
+	expect(current.version).not.toBe(bundled.version);
+	expect(current.publisher).toBe("Current publisher");
+	expect(current.licenseUrl).toBe("https://example.test/credits");
+});
+
+test("credits include the bundled boundary provenance", () => {
 	const provenance = boundaryProvenance();
 	expect(provenance.publisher).toContain("OCHA HDX");
 	expect(provenance.title).toContain("COD-AB");

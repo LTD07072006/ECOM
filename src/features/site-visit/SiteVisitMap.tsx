@@ -358,6 +358,9 @@ export function SiteVisitMap({
 				data-selected-destination={selectedDestinationCode ?? undefined}
 				data-drive-contours={driveContours?.features.length ?? 0}
 			/>
+			{status === "loading" && (
+				<div className="map-stage-skeleton skeleton" aria-hidden="true" />
+			)}
 			{/* Basemap state and pin controls sit below the canvas, never over it. */}
 			<div className="site-visit-map-bar">
 				{status !== "ready" || provider === "openstreetmap" ? (

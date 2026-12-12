@@ -1,4 +1,3 @@
-import boundaryManifest from "../../../data/sprint1/manifest.json";
 import type { UiLocale } from "../../lib/i18n/locale";
 
 export type MapBasemapProvider = "wemap" | "openfreemap" | "openstreetmap";
@@ -11,7 +10,6 @@ export const openFreeMapUrl = "https://openfreemap.org";
 export const openMapTilesUrl = "https://www.openmaptiles.org";
 export const osmCopyrightUrl = "https://www.openstreetmap.org/copyright";
 export const odblUrl = "https://opendatacommons.org/licenses/odbl/";
-export const ccByIgoUrl = "https://creativecommons.org/licenses/by/3.0/igo/";
 
 const creditsLabel: Record<UiLocale, string> = {
 	en: "Credits",
@@ -54,34 +52,6 @@ export function creditsLink(uiLocale: UiLocale): AttributionLink {
 	return { label: creditsLabel[uiLocale], href: creditsPath };
 }
 
-export type BoundaryProvenance = {
-	publisher: string;
-	title: string;
-	version: string;
-	dataAsOf: string;
-	citation: string;
-	license: string;
-	licenseUrl: string;
-	sourceUrl: string;
-};
-
-/** The published boundary release the map draws, read from its manifest. */
-export function boundaryProvenance(): BoundaryProvenance {
-	const { boundaries } = boundaryManifest;
-	return {
-		publisher: boundaries.source.publisher,
-		title: boundaries.source.title,
-		version: boundaries.version,
-		dataAsOf: boundaries.dataAsOf,
-		citation: boundaries.source.citation,
-		license: boundaries.source.license,
-		licenseUrl: boundaries.source.license.includes("CC BY")
-			? ccByIgoUrl
-			: boundaries.source.url,
-		sourceUrl: boundaries.source.url,
-	};
-}
-
 export type CreditsStrings = {
 	title: string;
 	intro: string;
@@ -93,6 +63,7 @@ export type CreditsStrings = {
 	osmLicenseBody: string;
 	boundaryHeading: string;
 	boundaryIntro: string;
+	bundledBoundaryIntro: string;
 	sourceLabel: string;
 	datasetLabel: string;
 	versionLabel: string;
@@ -118,8 +89,9 @@ const en: CreditsStrings = {
 	osmLicenseBody:
 		"OpenStreetMap data, whichever basemap draws it, is available under the Open Database License",
 	boundaryHeading: "Provincial boundaries",
-	boundaryIntro:
-		"The provincial shapes are the release published for this map:",
+	boundaryIntro: "Current published provincial boundaries:",
+	bundledBoundaryIntro:
+		"Bundled boundary reference. The current release could not be confirmed.",
 	sourceLabel: "Source",
 	datasetLabel: "Dataset",
 	versionLabel: "Version",
@@ -146,7 +118,9 @@ const vi: CreditsStrings = {
 	osmLicenseBody:
 		"Dữ liệu OpenStreetMap, dù nguồn nào vẽ, đều theo Giấy phép Cơ sở dữ liệu mở",
 	boundaryHeading: "Ranh giới tỉnh, thành phố",
-	boundaryIntro: "Hình ranh giới lấy từ bản dữ liệu đã công bố cho bản đồ này:",
+	boundaryIntro: "Ranh giới tỉnh đang công bố:",
+	bundledBoundaryIntro:
+		"Nguồn ranh giới đi kèm. Chưa xác nhận được bản đang công bố.",
 	sourceLabel: "Nguồn",
 	datasetLabel: "Bộ dữ liệu",
 	versionLabel: "Phiên bản",

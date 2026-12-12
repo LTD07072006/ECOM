@@ -1760,6 +1760,9 @@ export function ProvinceMap({
 					</aside>
 				</div>
 			)}
+			{status === "loading" && (
+				<div className="map-stage-skeleton skeleton" aria-hidden="true" />
+			)}
 			{status !== "ready" && (
 				<p className="province-map-status" role="status">
 					{status === "loading"

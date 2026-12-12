@@ -43,7 +43,9 @@ export function MapAttribution({
 				) : (
 					<span>{boundarySource.label}</span>
 				))}
-			<Link href={credits.href}>{credits.label}</Link>
+			<Link href={credits.href} prefetch={false}>
+				{credits.label}
+			</Link>
 		</p>
 	);
 }

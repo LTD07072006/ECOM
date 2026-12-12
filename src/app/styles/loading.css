@@ -102,15 +102,13 @@
 	border-radius: 0;
 }
 
-/* Sits where the rendered credit strip lands, so the swap does not jump. */
-.map-stage-skeleton .skeleton-credit {
-	position: absolute;
-	right: var(--space-2);
-	bottom: var(--space-2);
-	width: min(45%, 14rem);
-	height: 0.85rem;
-	border-radius: 4px;
-	background: var(--lane-rule);
+.site-visit-map-wrap > .map-stage-skeleton {
+	position: relative;
+	grid-area: 1 / 1;
+}
+
+.site-visit-map-wrap:has(> .map-stage-skeleton) > .site-visit-map {
+	grid-area: 1 / 1;
 }
 
 @media (prefers-reduced-motion: reduce) {

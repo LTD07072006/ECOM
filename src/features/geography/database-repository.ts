@@ -579,6 +579,28 @@ async function selectLatestProvinceBoundaryDatasetId(
 	return row?.dataset_version_id ?? null;
 }
 
+export async function loadProvinceBoundaryDataset(): Promise<DatasetMetadata | null> {
+	return databasePool().begin(
+		"isolation level repeatable read read only",
+		async (sql) => {
+			const release = await loadPublishedGeography(sql);
+			if (!release) return null;
+			const id = await selectLatestProvinceBoundaryDatasetId(
+				sql,
+				release.geography_version_id,
+			);
+			if (!id) return null;
+			const [row] = await sql<
+				DatasetRow[]
+			>`select ${publishedDatasetColumns(sql)}
+			from market_entry.dataset_versions dataset
+			join market_entry.source_registry source using (source_id)
+			where dataset.dataset_version_id = ${id}`;
+			return row ? toDataset(row) : null;
+		},
+	);
+}
+
 /** Full-precision boundaries for exports and maintenance checks. */
 export async function loadProvinceMap(): Promise<ProvinceMapData> {
 	return databasePool().begin(

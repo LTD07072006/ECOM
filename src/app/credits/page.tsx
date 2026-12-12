@@ -1,7 +1,8 @@
 import "../styles/read.css";
 import Link from "next/link";
+import { loadProvinceBoundaryDataset } from "../../features/geography/database-repository";
+import { boundaryProvenance } from "../../features/map/boundary-provenance";
 import {
-	boundaryProvenance,
 	creditsStrings,
 	odblUrl,
 	openFreeMapUrl,
@@ -14,9 +15,12 @@ import styles from "./credits.module.css";
 export const dynamic = "force-dynamic";
 
 export default async function CreditsPage() {
-	const { t, uiLocale, formatDate } = await getI18n();
+	const [{ t, uiLocale, formatDate }, dataset] = await Promise.all([
+		getI18n(),
+		loadProvinceBoundaryDataset().catch(() => null),
+	]);
 	const copy = creditsStrings(uiLocale);
-	const boundary = boundaryProvenance();
+	const boundary = boundaryProvenance(dataset);
 
 	return (
 		<main id="main-content" className="read-page" tabIndex={-1}>
@@ -51,11 +55,15 @@ export default async function CreditsPage() {
 					</p>
 
 					<h2>{copy.boundaryHeading}</h2>
-					<p>{copy.boundaryIntro}</p>
+					<p>{dataset ? copy.boundaryIntro : copy.bundledBoundaryIntro}</p>
 					<dl className={styles.provenance}>
 						<dt>{copy.sourceLabel}</dt>
 						<dd>
-							<a href={boundary.sourceUrl}>{boundary.publisher}</a>
+							{boundary.sourceUrl ? (
+								<a href={boundary.sourceUrl}>{boundary.publisher}</a>
+							) : (
+								boundary.publisher
+							)}
 						</dd>
 						<dt>{copy.datasetLabel}</dt>
 						<dd>{boundary.title}</dd>
@@ -65,7 +73,11 @@ export default async function CreditsPage() {
 						<dd>{formatDate(boundary.dataAsOf, { timeZone: "UTC" })}</dd>
 						<dt>{copy.licenseLabel}</dt>
 						<dd>
-							<a href={boundary.licenseUrl}>{boundary.license}</a>
+							{boundary.licenseUrl ? (
+								<a href={boundary.licenseUrl}>{boundary.license}</a>
+							) : (
+								boundary.license
+							)}
 						</dd>
 						<dt>{copy.citationLabel}</dt>
 						<dd>{boundary.citation}</dd>
