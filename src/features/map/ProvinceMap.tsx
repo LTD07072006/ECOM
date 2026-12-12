@@ -32,6 +32,7 @@ import {
 } from "./layers";
 import type { CustomerNeedsFeatureProperties } from "./customer-needs-overlay";
 import type { WardChoroplethFeatureProperties } from "./ward-choropleth";
+import { MapAttribution } from "./MapAttribution";
 import type { RetailPoint } from "./map-research";
 import {
 	curatedProvinceMicroLocations,
@@ -1768,31 +1769,19 @@ export function ProvinceMap({
 							: t("map.unavailable")}
 				</p>
 			)}
-			{(dataset || basemapProvider) && (
+			{basemapProvider && (
 				<div className="province-map-credit">
-					<a
-						href="https://www.openstreetmap.org/copyright"
-						target="_blank"
-						rel="noopener noreferrer"
-					>
-						© OpenStreetMap contributors
-					</a>
-					{basemapProvider && basemapProvider !== "openstreetmap" && (
-						<span>{basemapProvider === "wemap" ? "WeMap" : "OpenFreeMap"}</span>
-					)}
-					{dataset && (
-						<a href={dataset.source.url ?? undefined}>
-							{dataset.source.publisher} · {dataset.version}
-						</a>
-					)}
-					{dataset?.source.license === "CC BY 3.0 IGO" ? (
-						<a href="https://creativecommons.org/licenses/by/3.0/igo/">
-							CC BY 3.0 IGO
-						</a>
-					) : (
-						dataset && <span>{dataset.source.license}</span>
-					)}
-					{dataset && <span>{t("map.simplified")}</span>}
+					<MapAttribution
+						provider={basemapProvider}
+						boundarySource={
+							dataset
+								? {
+										label: dataset.source.publisher,
+										href: dataset.source.url,
+									}
+								: null
+						}
+					/>
 				</div>
 			)}
 		</>

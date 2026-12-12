@@ -39,7 +39,16 @@ test.describe("site visit logistics workspace", () => {
 		await expect(
 			page.getByLabel(/route destination|điểm đến tính tuyến/i),
 		).toBeVisible();
-		await expect(page.getByText(/WeMap/)).toBeVisible();
+		// The credit names the basemap actually drawing and links to the licences.
+		const credit = page.locator(
+			".site-visit-map-bar [data-map-attribution]:not([data-map-attribution='none'])",
+		);
+		await expect(credit).toContainText("OpenStreetMap");
+		await expect(credit).not.toContainText("Powered by WeMap");
+		await expect(credit.getByRole("link", { name: "Credits" })).toHaveAttribute(
+			"href",
+			"/credits",
+		);
 		await expect(page.locator(".province-map")).toHaveCount(0);
 		const canvas = page.locator(".site-visit-map canvas");
 		await expect(canvas).toBeVisible();

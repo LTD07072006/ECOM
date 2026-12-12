@@ -13,6 +13,7 @@ import type React from "react";
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "../../lib/i18n/provider";
 import type { LogisticsOverview } from "../map/logistics-overview";
+import { MapAttribution } from "../map/MapAttribution";
 import {
 	loadBasemap,
 	osmAttribution,
@@ -122,6 +123,8 @@ export function SiteVisitMap({
 						? [initialSite.longitude, initialSite.latitude]
 						: [105.8542, 21.0285],
 					zoom: initialSite ? 11 : 6,
+					// The bar credit below the canvas names the provider, always visible.
+					attributionControl: false,
 				});
 				mapRef.current = map;
 				map.addControl(
@@ -388,6 +391,7 @@ export function SiteVisitMap({
 						</button>
 					</>
 				)}
+				{status === "ready" && <MapAttribution provider={provider} />}
 			</div>
 		</>
 	);

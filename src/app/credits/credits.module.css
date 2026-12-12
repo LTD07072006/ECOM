@@ -1,0 +1,46 @@
+.provenance {
+	display: grid;
+	grid-template-columns: minmax(6.5rem, 9rem) minmax(0, 1fr);
+	gap: 0.6rem 1.25rem;
+	margin: 0 0 1.25rem;
+	padding: 0.9rem 1.1rem;
+	background: var(--lane-card);
+	border: 1px solid var(--lane-rule);
+	border-radius: var(--lane-radius);
+}
+
+.provenance dt {
+	color: var(--lane-ink-3);
+	font-size: 0.8125rem;
+	font-weight: 600;
+	line-height: 1.5;
+}
+
+.provenance dd {
+	margin: 0;
+	color: var(--lane-ink-2);
+	font-size: 0.9375rem;
+	line-height: 1.55;
+}
+
+.provenance a {
+	color: var(--lane-teal);
+	font-weight: 600;
+	text-underline-offset: 0.18em;
+}
+
+.provenance a:hover {
+	color: var(--lane-teal-deep);
+}
+
+@media (max-width: 560px) {
+	.provenance {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 0.1rem;
+		padding: 0.85rem 1rem;
+	}
+
+	.provenance dd {
+		margin-bottom: 0.7rem;
+	}
+}

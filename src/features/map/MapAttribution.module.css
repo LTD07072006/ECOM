@@ -1,0 +1,31 @@
+.attribution {
+	/* Wraps under the canvas in the site-visit bar; ignored in a flex parent. */
+	grid-column: 1 / -1;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.15rem 0.75rem;
+	margin: 0;
+	color: var(--lane-ink-2);
+	font-size: 0.75rem;
+	line-height: 1.5;
+	text-wrap: pretty;
+}
+
+.attribution a {
+	color: inherit;
+	text-decoration: underline;
+	text-decoration-thickness: from-font;
+	text-underline-offset: 0.18em;
+}
+
+.attribution a:hover {
+	color: var(--lane-teal-deep);
+}
+
+.attribution a:focus-visible {
+	border-radius: 3px;
+	outline: 2px solid var(--lane-teal);
+	outline-offset: 2px;
+	font-weight: 600;
+}

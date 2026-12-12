@@ -721,20 +721,6 @@ export function SiteVisitWorkspace({
 					</button>
 				</section>
 			)}
-			<div className="site-visit-attribution">
-				{t("siteVisit.mapData")}{" "}
-				<a href="https://wemap.asia/" target="_blank" rel="noreferrer">
-					WeMap
-				</a>{" "}
-				·{" "}
-				<a
-					href="https://www.openstreetmap.org/copyright"
-					target="_blank"
-					rel="noreferrer"
-				>
-					OpenStreetMap
-				</a>
-			</div>
 		</main>
 	);
 }
