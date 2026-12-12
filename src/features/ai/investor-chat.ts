@@ -10,12 +10,14 @@ import {
 	type AiChatMode,
 	aiConfigured,
 	anthropic,
+	clipProxyConfigured,
 	REFUSAL_FALLBACK,
 	resolveAiModel,
 	resolveChatMode,
 	resolveChatProvider,
 	xkiroConfigured,
 } from "./client";
+import { runClipProxyChatCompletion } from "./cliproxy-chat";
 import { runXkiroChatCompletion } from "./xkiro-chat";
 import {
 	type ChatCitation,
@@ -369,7 +371,12 @@ export async function runInvestorChat(input: {
 
 	let result: GroundedChatResult;
 	const useXkiro = provider === "xkiro";
-	const llmAvailable = useXkiro ? xkiroConfigured() : aiConfigured();
+	const useClipProxy = provider === "cliproxy";
+	const llmAvailable = useXkiro
+		? xkiroConfigured()
+		: useClipProxy
+			? clipProxyConfigured()
+			: aiConfigured();
 	if (allowAi && llmAvailable) {
 		try {
 			const rawHistory = sanitizedMessages.slice(0, -1).map((m) => ({
@@ -403,6 +410,14 @@ export async function runInvestorChat(input: {
 			} | null = null;
 			if (useXkiro) {
 				const completion = await runXkiroChatCompletion({
+					systemPrompt: activeSystemPrompt,
+					messages: llmMessages,
+				});
+				if (completion) {
+					modelReply = { output: completion.parsed, model: completion.model };
+				}
+			} else if (useClipProxy) {
+				const completion = await runClipProxyChatCompletion({
 					systemPrompt: activeSystemPrompt,
 					messages: llmMessages,
 				});

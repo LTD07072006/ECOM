@@ -60,7 +60,7 @@ export const REFUSAL_FALLBACK = {
 	fallbacks: "default" as const,
 };
 
-export type AiChatProvider = "anthropic" | "xkiro";
+export type AiChatProvider = "anthropic" | "xkiro" | "cliproxy";
 
 export type AiChatMode = "strict" | "hybrid";
 
@@ -77,18 +77,52 @@ function pickXkiroModelSlug(value: string | undefined): string | null {
 	return trimmed && XKIRO_MODEL_SLUG_RE.test(trimmed) ? trimmed : null;
 }
 
+/** Default local port of the private CLIProxyAPI gateway. */
+export const DEFAULT_CLIPROXY_BASE_URL = "http://127.0.0.1:8317/v1";
+
+/**
+ * Approved aliases only. The `codex/` and `xkiro/` namespaces must be declared
+ * on the gateway credentials (`prefix`), so a typo or an injected alias can
+ * never reach an unapproved upstream account.
+ */
+export const CLIPROXY_DEFAULT_MODELS = [
+	"codex/gpt-5-codex",
+	"xkiro/deepseek/deepseek-v4.1-flash",
+];
+
+const CLIPROXY_ALIAS_RE = /^(?:codex|xkiro)\/[a-zA-Z0-9._:/-]{2,110}$/;
+
+function pickClipProxyAlias(value: string): string | null {
+	const trimmed = value.trim();
+	if (!CLIPROXY_ALIAS_RE.test(trimmed)) return null;
+	if (
+		trimmed.split("/").some((segment) => segment === ".." || segment === "")
+	) {
+		return null;
+	}
+	return trimmed;
+}
+
+function normalizeProviderName(value: string | undefined): string {
+	return (value ?? "")
+		.trim()
+		.toLowerCase()
+		.replace(/[^a-z]/g, "");
+}
+
 /** Resolve which provider serves the investor chat surface. */
 export function resolveChatProvider(
 	envMap: Record<string, string | undefined> = process.env,
 ): AiChatProvider {
-	return envMap.ECOM_AI_CHAT_PROVIDER?.trim().toLowerCase() === "xkiro"
-		? "xkiro"
-		: "anthropic";
+	const provider = normalizeProviderName(envMap.ECOM_AI_CHAT_PROVIDER);
+	if (provider === "xkiro") return "xkiro";
+	if (provider === "cliproxy" || provider === "cliproxyapi") return "cliproxy";
+	return "anthropic";
 }
 
 /**
  * Resolve the chat guardrail mode. `hybrid` is the default for the xKiro
- * provider; everything else stays `strict`.
+ * provider; everything else stays `strict` unless explicitly overridden.
  */
 export function resolveChatMode(
 	envMap: Record<string, string | undefined> = process.env,
@@ -101,24 +135,34 @@ export function resolveChatMode(
 }
 
 /**
- * Resolve and validate the xKiro OpenAI-compatible base URL.
- * Only https is allowed; plain http is tolerated for local development only.
+ * Resolve and validate an OpenAI-compatible base URL.
+ * Only https is allowed; plain http is tolerated for localhost outside
+ * production, where a private gateway legitimately runs on loopback.
+ * Embedded credentials, query strings and fragments are rejected so a
+ * malformed configuration fails closed instead of reshaping the request path.
  */
-export function resolveXkiroBaseUrl(
-	envMap: Record<string, string | undefined> = process.env,
+function resolveOpenAiCompatibleBaseUrl(
+	rawValue: string | undefined,
+	fallback: string,
+	envKey: string,
+	envMap: Record<string, string | undefined>,
 ): string {
-	const raw = envMap.XKIRO_BASE_URL?.trim() || DEFAULT_XKIRO_BASE_URL;
+	const raw = rawValue?.trim() || fallback;
 
 	let url: URL;
 	try {
 		url = new URL(raw);
 	} catch {
-		throw new Error("Invalid XKIRO_BASE_URL: must be an absolute URL.");
+		throw new Error(`Invalid ${envKey}: must be an absolute URL.`);
 	}
 
 	if (url.username || url.password) {
+		throw new Error(`Invalid ${envKey}: embedded credentials are not allowed.`);
+	}
+
+	if (url.search || url.hash) {
 		throw new Error(
-			"Invalid XKIRO_BASE_URL: embedded credentials are not allowed.",
+			`Invalid ${envKey}: query strings and fragments are not allowed.`,
 		);
 	}
 
@@ -129,11 +173,35 @@ export function resolveXkiroBaseUrl(
 
 	if (url.protocol !== "https:" && !allowsInsecureLocal) {
 		throw new Error(
-			"Invalid XKIRO_BASE_URL: only https URLs are allowed (http is limited to localhost outside production).",
+			`Invalid ${envKey}: only https URLs are allowed (http is limited to localhost outside production).`,
 		);
 	}
 
 	return url.toString().replace(/\/+$/, "");
+}
+
+/** Resolve and validate the xKiro OpenAI-compatible base URL. */
+export function resolveXkiroBaseUrl(
+	envMap: Record<string, string | undefined> = process.env,
+): string {
+	return resolveOpenAiCompatibleBaseUrl(
+		envMap.XKIRO_BASE_URL,
+		DEFAULT_XKIRO_BASE_URL,
+		"XKIRO_BASE_URL",
+		envMap,
+	);
+}
+
+/** Resolve and validate the private CLIProxyAPI gateway base URL. */
+export function resolveClipProxyBaseUrl(
+	envMap: Record<string, string | undefined> = process.env,
+): string {
+	return resolveOpenAiCompatibleBaseUrl(
+		envMap.CLIPROXY_BASE_URL,
+		DEFAULT_CLIPROXY_BASE_URL,
+		"CLIPROXY_BASE_URL",
+		envMap,
+	);
 }
 
 /** Resolve the ordered, de-duplicated xKiro chat model list (primary first). */
@@ -148,6 +216,23 @@ export function resolveXkiroChatModels(
 	return Array.from(new Set([primary, fallback]));
 }
 
+/**
+ * Resolve the ordered, de-duplicated CLIProxyAPI alias list. Unapproved or
+ * malformed entries are dropped; if nothing survives, the approved defaults
+ * apply. Order is preserved so failover is predictable.
+ */
+export function resolveClipProxyChatModels(
+	envMap: Record<string, string | undefined> = process.env,
+): string[] {
+	const configured = (envMap.CLIPROXY_CHAT_MODELS ?? "").split(",");
+	const approved = configured
+		.map(pickClipProxyAlias)
+		.filter((alias): alias is string => alias !== null);
+	return Array.from(
+		new Set(approved.length > 0 ? approved : CLIPROXY_DEFAULT_MODELS),
+	);
+}
+
 /** True when the server has xKiro credentials. */
 export function xkiroConfigured(
 	envMap: Record<string, string | undefined> = process.env,
@@ -155,11 +240,20 @@ export function xkiroConfigured(
 	return Boolean(envMap.XKIRO_API_KEY?.trim());
 }
 
+/** True when the server has the private CLIProxyAPI gateway key. */
+export function clipProxyConfigured(
+	envMap: Record<string, string | undefined> = process.env,
+): boolean {
+	return Boolean(envMap.CLIPROXY_API_KEY?.trim());
+}
+
 /** True when the configured chat provider has usable credentials. */
 export function chatAiConfigured(
 	envMap: Record<string, string | undefined> = process.env,
 ): boolean {
-	if (resolveChatProvider(envMap) === "xkiro") return xkiroConfigured(envMap);
+	const provider = resolveChatProvider(envMap);
+	if (provider === "xkiro") return xkiroConfigured(envMap);
+	if (provider === "cliproxy") return clipProxyConfigured(envMap);
 	return Boolean(
 		envMap.ANTHROPIC_API_KEY?.trim() || envMap.ANTHROPIC_AUTH_TOKEN?.trim(),
 	);

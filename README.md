@@ -128,6 +128,7 @@ Lệnh thực hiện lần lượt các bước sau.
 | `ECOM_SESSION_SECRET` | Secret tùy chọn (>=32 ký tự) trộn vào khóa ký HMAC của cookie phiên operator (`ecom_operator_session`). |
 | `ECOM_MAIL_TRANSPORT` | Transport gửi mail: `log`, `resend` hoặc `disabled` (mặc định production là `disabled`; dùng `resend` cần pháp chế duyệt notice và chuyển dữ liệu). |
 | `ECOM_MAIL_FROM`, `RESEND_API_KEY`, `ECOM_STEWARD_NOTIFY_EMAIL` | Địa chỉ gửi, API key Resend (chỉ dùng khi `ECOM_MAIL_TRANSPORT=resend`) và email steward nhận cảnh báo inquiry mới. |
+| `ECOM_AI_CHAT_PROVIDER`, `CLIPROXY_BASE_URL`, `CLIPROXY_API_KEY` | Provider cho Copilot chat: để trống hoặc `anthropic` (mặc định), `xkiro`, hoặc `cliproxy` cho gateway OpenAI-compatible nội bộ. Gateway chỉ chạy server-side, xem [quy trình vận hành](docs/ai-chat-provider-ops.md). |
 
 - Git theo dõi [`.env.example`](.env.example) với các giá trị trống. Cất secret thật trong `.env` cục bộ hoặc secret manager. Khi gửi ảnh chụp hay log lỗi, che mật khẩu, token và toàn bộ chuỗi kết nối.
 - Web local và cổng PostgreSQL mặc định đều bind vào loopback. Token steward dùng chung ghi nhận vai trò steward trong audit. Quy trình cấp quyền cho pilot và production nằm trong [release runbook](docs/sprint4-release-runbook.md).

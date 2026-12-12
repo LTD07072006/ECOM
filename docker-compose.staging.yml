@@ -36,12 +36,17 @@ services:
       ECOM_VALHALLA_LIVE_TRAFFIC: ${ECOM_VALHALLA_LIVE_TRAFFIC:-0}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       ANTHROPIC_AUTH_TOKEN: ${ANTHROPIC_AUTH_TOKEN:-}
-      # Chat provider opt-in: empty/"anthropic" = default Anthropic, "xkiro" = xkiro gateway.
+      # Chat provider opt-in: ""/"anthropic" = default, "xkiro" = xKiro,
+      # "cliproxy" = private OpenAI-compatible CLIProxyAPI gateway
+      # (see docs/ai-chat-provider-ops.md).
       ECOM_AI_CHAT_PROVIDER: ${ECOM_AI_CHAT_PROVIDER:-}
       # Keep anonymous public chat off unless explicitly enabled.
       ECOM_PUBLIC_AI_CHAT: ${ECOM_PUBLIC_AI_CHAT:-0}
       XKIRO_API_KEY: ${XKIRO_API_KEY:-}
       XKIRO_CHAT_MODEL: ${XKIRO_CHAT_MODEL:-deepseek/deepseek-v4.1-flash}
+      CLIPROXY_BASE_URL: ${CLIPROXY_BASE_URL:-}
+      CLIPROXY_API_KEY: ${CLIPROXY_API_KEY:-}
+      CLIPROXY_CHAT_MODELS: ${CLIPROXY_CHAT_MODELS:-}
       ECOM_MAIL_TRANSPORT: ${ECOM_MAIL_TRANSPORT:-resend}
       RESEND_API_KEY: ${RESEND_API_KEY:?Set RESEND_API_KEY for staging transactional email}
       ECOM_MAIL_FROM: ${ECOM_MAIL_FROM:?Set verified sender address ECOM_MAIL_FROM}
