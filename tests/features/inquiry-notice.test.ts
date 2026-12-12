@@ -80,6 +80,13 @@ test("the notice keeps the copy contract the browser suite checks", () => {
 		expect(noticeVersionLine(copy), locale).not.toContain("{version}");
 });
 
+test("the current notice has a new version in the public contract", async () => {
+	expect(INQUIRY_NOTICE_VERSION).toBe("inquiry-privacy-v3");
+	expect(await Bun.file("docs/openapi.yaml").text()).toContain(
+		`noticeVersion: {const: ${INQUIRY_NOTICE_VERSION}}`,
+	);
+});
+
 test("the privacy contact comes only from valid configuration", () => {
 	const previous = {
 		controller: process.env.INQUIRY_PRIVACY_CONTROLLER,

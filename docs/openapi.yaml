@@ -569,7 +569,7 @@ paths:
                 sector: {type: string, maxLength: 160}
                 geographyIds: {type: array, maxItems: 20, items: {type: string, format: uuid}}
                 consent: {const: true}
-                noticeVersion: {const: inquiry-privacy-v2}
+                noticeVersion: {const: inquiry-privacy-v3}
                 scenarioSnapshot:
                   type: object
                   additionalProperties: false
