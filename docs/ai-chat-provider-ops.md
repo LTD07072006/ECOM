@@ -69,20 +69,7 @@ Alias phải được khai báo trước trên gateway. Repo chỉ chấp nhận
 của gateway. Mọi alias khác bị loại bỏ; nếu không còn alias nào hợp lệ, danh sách mặc định được dùng
 theo đúng thứ tự đó.
 
-```yaml
-# Trích config.yaml của gateway, phần cần thiết cho hai alias ở trên.
-api-keys:
-  - "<proxy-service-key-dat-trong-secret-manager>"
-codex-api-key:
-  - api-key: "<key-hoac-oauth-codex>"
-    prefix: "codex"
-openai-compatibility:
-  - name: "xkiro"
-    prefix: "xkiro"
-    base-url: "https://api.xkiro.com/v1"
-    api-key-entries:
-      - api-key: "<xkiro-key>"
-```
+Dùng [mẫu cấu hình CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI/blob/main/config.example.yaml) đúng phiên bản gateway. Trong mẫu v8, đặt key mà ECOM dùng ở `access.api-keys`. Thêm xKiro vào `api-keys.openai-compatibility` với prefix `xkiro` và model mà tài khoản được phép dùng. Cấu hình Codex riêng qua cơ chế đăng nhập của gateway; không dán OAuth token vào trường API key. Kiểm tra ID thực tế từ `GET /v1/models` (yêu cầu proxy key) trước khi đặt `CLIPROXY_CHAT_MODELS`.
 
 Bật cho local hoặc QA:
 
@@ -111,8 +98,7 @@ này. Cụ thể:
 **ChatGPT Plus/Pro không phải credit OpenAI API.** Gói ChatGPT là quyền dùng sản phẩm ChatGPT và Codex,
 không sinh ra API key `sk-...` và không trả tiền cho `api.openai.com`. Gọi API trả phí cần tài khoản
 OpenAI Platform có billing riêng (cấu hình qua `openai-compatibility` với API key thật), hoặc một nhà
-cung cấp khác. Đưa lưu lượng sản xuất qua OAuth của gói thuê bao là dùng sai điều khoản của nhà cung
-cấp, nên repo này không làm việc đó.
+cung cấp khác. [Tài liệu OpenAI](https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan) mô tả cách dùng Codex bằng tài khoản ChatGPT. Với lưu lượng website, dùng tài khoản và hình thức truy cập được nhà cung cấp cho phép; không dùng thuê bao cá nhân cho khách truy cập công khai.
 
 ## 5. Ranh giới bảo mật và hạn mức đã kiểm
 
