@@ -12,7 +12,7 @@ export const ja: Partial<Record<MessageKey, string>> = {
 	"site.delta": "基準値との差",
 	"site.rentShock": "家賃調整",
 	"site.elecShock": "電力調整",
-	"site.chart": "州別の年間累積コスト (VND)",
+	"site.chart": "省別の年間累積コスト (VND)",
 	"site.copy": "シナリオのリンクをコピーする",
 	"site.shareScope":
 		"選択内容、面積、感度が含まれます。賃金地域と料金は、全地点で同一の場合のみ共有されます。",
@@ -27,7 +27,7 @@ export const ja: Partial<Record<MessageKey, string>> = {
 	"screen.run": "候補地を絞り込む",
 	"screen.verified": "入手可能な証拠との一致",
 	"screen.unknown": "検証が必要です",
-	"screen.compare": "上位一致する都道府県を比較する",
+	"screen.compare": "上位一致する省を比較する",
 	"screen.area": "必要なエリア（オプション）",
 	"screen.sector": "セクターフィット",
 	"screen.infrastructure": "60 km 内のインフラストラクチャ",
@@ -41,7 +41,7 @@ export const ja: Partial<Record<MessageKey, string>> = {
 	"district.current": "現在のコミューンレベル単位",
 	"district.advisory": "諮問区域 · 現在の行政単位ではない",
 	"district.noMembership":
-		"現在のワードおよびコミューンのメンバーシップ ha は、この諮問領域に対して確立されていません。",
+		"現在のワードおよびコミューンのメンバーシップは、この諮問領域に対して確立されていません。",
 	"district.explainer":
 		"公開されている区やコミューンを探索してください。諮問区域は行政上の境界ではありません。",
 	"district.missing": "利用可能なデータがありません",
@@ -52,7 +52,7 @@ export const ja: Partial<Record<MessageKey, string>> = {
 	"district.role": "経済的役割",
 	"district.population": "人口",
 	"district.density": "人口密度 (人/km²)",
-	"district.purchasingPower": "Purchaシングパワー",
+	"district.purchasingPower": "購買力",
 	"district.urbanization": "都市化",
 	"district.connections": "トランスポート接続",
 	"district.rent": "家賃目安",
@@ -74,9 +74,9 @@ export const ja: Partial<Record<MessageKey, string>> = {
 	"district.compareHint":
 		"比較する 2 つまたは 3 つの領域を選択します。カウントにはリンクされたサイトのみが含まれます。",
 	"district.empty":
-		"一致するサブエリアはありません。フィルターを chang してみてください。",
+		"一致するサブエリアはありません。フィルターを変更してみてください。",
 	"retail.evidenceContext":
-		"国家的背景: 2025 世帯生活水準調査には家計支出が含まれています。これは、選択した州の小売顧客ニーズの調査ではないため、スコアリングを有効にするために使用することはできません。",
+		"国家的背景: 2025 世帯生活水準調査には家計支出が含まれています。これは、選択した省の小売顧客ニーズの調査ではないため、スコアリングを有効にするために使用することはできません。",
 	"retail.evidenceSource": "国家統計局：2025調査発表",
 	"profile.parksExternal":
 		"Invest Vietnam 工業地帯ディレクトリを探索してください (外部; 現地の詳細と通貨を確認してください)。",
@@ -94,30 +94,30 @@ export const ja: Partial<Record<MessageKey, string>> = {
 	"region.reportWarning":
 		"値は現在公開されているデータから計算されます。保存した選択範囲を再度開くと、より新しいリリースが表示される場合があります。",
 	"region.title": "カスタム領域を比較する",
-	"region.mode": "地図上で都道府県を選択してください",
+	"region.mode": "地図上で省を選択してください",
 	"region.instructions":
-		"地域を選択し、地図上の都道府県をクリックします。検索を通じて開いた州を追加することもできます。州は 1 つの地域にのみ属することができます。",
+		"地域を選択し、地図上の省をクリックします。検索を通じて開いた省を追加することもできます。省は 1 つの地域にのみ属することができます。",
 	"region.a": "地域A",
 	"region.b": "地域B",
 	"region.add": "現在の県を追加",
 	"region.remove": "{name}を削除",
-	"region.empty": "都道府県が選択されていません。",
-	"region.limit": "リージョンには最大 10 州を含めることができます。",
+	"region.empty": "省が選択されていません。",
+	"region.limit": "リージョンには最大 10 省を含めることができます。",
 	"region.loading": "公開されたデータを読み込んでいます…",
 	"region.loadError":
 		"選択したすべての県を読み込むことができませんでした。もう一度選択してみてください。",
 	"region.summary": "地域合計",
 	"region.missing":
-		"使用不可: 少なくとも 1 つの州 ha に値が欠落しているか、使用できない値があります。",
+		"使用不可: 少なくとも 1 つの省で値が欠落しているか、使用できない値があります。",
 	"region.incompatible":
 		"利用不可: データ ソース、バージョン、期間、単位、または定義が異なります。",
 	"region.difference": "差分B−A",
 	"region.noCompare":
 		"比較はできません: 互換性のあるデータを持つ両方のリージョンを選択してください。",
 	"region.method":
-		"合計は、同じ指標、情報源、リリース、期間、単位、定義について公表されている州の数値を合計します。地域はユーザーが定義するものであり、正式な経済地域を表すものではない場合があります。",
+		"合計は、同じ指標、情報源、リリース、期間、単位、定義について公表されている省の数値を合計します。地域はユーザーが定義するものであり、正式な経済地域を表すものではない場合があります。",
 	"region.scope":
-		"現在、マップは州をサポートしています。ここでは、地区の境界と地区レベルの観測は利用できません。労働力と雇用される人々は同じではありません。",
+		"現在、マップは省をサポートしています。ここでは、地区の境界と地区レベルの観測は利用できません。労働力と雇用される人々は同じではありません。",
 	"region.source": "出典と報道範囲",
 	"region.clear": "領域をクリアする",
 	"region.active": "{region}の編集",
@@ -185,27 +185,26 @@ export const ja: Partial<Record<MessageKey, string>> = {
 	"home.trustNote":
 		"すべての図は、そのソース、期間、および限界を示しています。",
 	"map.workspace": "ベトナム地図ワークスペース",
-	"map.coverage": "{ready} または {total} 州の境界が公開されました。",
-	"map.coverageNone": "州境は公表されていない。",
+	"map.coverage": "{total} 省のうち {ready} 省の境界を公開済み。",
+	"map.coverageNone": "省境は公表されていない。",
 	"map.coverageAria": "ジオメトリの範囲",
 	"map.layersUnavailable": "テーマレイヤーは一時的に利用できません。",
 	"map.profileError":
 		"プロファイルを読み込めませんでした。もう一度場所を選択してやり直してください。",
-	"map.emptyPrompt":
-		"地図上で都道府県を選択するか、地名またはコードで検索します。",
-	"map.aria": "州境のインタラクティブな地図",
-	"map.loading": "州の境界を読み込んでいます…",
+	"map.emptyPrompt": "地図上で省を選択するか、地名またはコードで検索します。",
+	"map.aria": "省境のインタラクティブな地図",
+	"map.loading": "省の境界を読み込んでいます…",
 	"map.empty":
-		"州境 ha は公開されていません。場所検索を使用してカタログを探索します。",
+		"省境はまだ公開されていません。場所検索でカタログを探索できます。",
 	"map.unavailable":
-		"地図は一時的に利用できなくなります。場所検索を使用してプロフィールを開きます。",
-	"map.simplified": "簡略化された州の境界線",
+		"地図は一時的に利用できません。場所検索からプロフィールを開けます。",
+	"map.simplified": "簡略化された省の境界線",
 	"map.airportRecord": "空港記録",
 	"layers.aria": "マップレイヤー",
-	"layers.colourBy": "都道府県の色分け",
+	"layers.colourBy": "省の色分け",
 	"layers.boundaries": "行政上の境界",
 	"layers.legendAria": "インジケーターの凡例",
-	"layers.legendSummary": "{total} 州の {unit} · {period} · {covered}",
+	"layers.legendSummary": "{unit} · {period} · {total} 省中 {covered} 省",
 	"layers.unavailable": "データが利用できない",
 	"layers.quality": "品質: {quality}",
 	"layers.source": "ソース: {publisher} · {title} · {license}",
@@ -217,7 +216,7 @@ export const ja: Partial<Record<MessageKey, string>> = {
 	"layers.compareIncompatible":
 		"数値比較には、同じ指標、定義、単位、期間、範囲、地理バージョンが必要です。",
 	"layers.compareSelectProvince":
-		"公表値を比較するには、州を選択してください。",
+		"公表値を比較するには、省を選択してください。",
 	"layers.compareNeedsBoth": "どちらのソースにも {name} の値が必要です。",
 	"layers.compareResult":
 		"{name} — {first} {firstUnit} 対 {second} {secondUnit}。 2 番目から 1 番目を引いたもの: {delta} {unit}。",
@@ -228,15 +227,15 @@ export const ja: Partial<Record<MessageKey, string>> = {
 	"layers.unit": "ユニット",
 	"layers.scope": "範囲",
 	"layers.coverage": "カバレッジ",
-	"layers.covered": "値のある都道府県: {count}",
-	"layers.filterTitle": "値で州をフィルタリングする",
+	"layers.covered": "値のある省: {count}",
+	"layers.filterTitle": "値で省をフィルタリングする",
 	"layers.filterMin": "少なくとも",
 	"layers.filterMax": "せいぜい",
 	"layers.filterClear": "クリアフィルター",
 	"layers.filterSummary":
-		"{total} 州の {matched} が一致 · {missing} have データなし",
+		"{total} 省中 {matched} 省が一致 · {missing} 省はデータなし",
 	"layers.filterInvalid": "値の境界の数値を入力します。",
-	"layers.filterRange": "最小値は最大値 than を超えてはなりません。",
+	"layers.filterRange": "最小値は最大値を超えてはなりません。",
 	"share.copy": "リンクをコピー",
 	"share.copied": "リンクがコピーされました。",
 	"share.failed":
@@ -263,9 +262,9 @@ export const ja: Partial<Record<MessageKey, string>> = {
 		"プロファイルは一時的に利用できません。もう一度選択してみてください。",
 	"search.resultMeta": "{level} · {parent}",
 	"level.country": "国",
-	"level.province": "州",
+	"level.province": "省",
 	"level.municipality": "中央統治都市",
-	"level.provinceOrCity": "州/中央直轄市",
+	"level.provinceOrCity": "省/中央直轄市",
 	"level.commune": "コミューン",
 	"level.ward": "区",
 	"level.township": "郡区",
@@ -354,7 +353,7 @@ export const ja: Partial<Record<MessageKey, string>> = {
 	"inquiry.closeDialog": "お問い合わせフォームを閉じる",
 	"inquiry.send": "お問い合わせを送信する",
 	"inquiry.sending": "送信中…",
-	"inquiry.received": "リクエスト ha を受け取りました。",
+	"inquiry.received": "リクエストを受け付けました。",
 	"inquiry.reference": "参照コード：{code}",
 	"inquiry.keepCode":
 		"リクエストをフォローアップするときは、このコードを保管してください。",
@@ -367,43 +366,43 @@ export const ja: Partial<Record<MessageKey, string>> = {
 		"{controller} は問い合わせデータを担当します。接触",
 	"privacy.controllerAfter": "。",
 	"privacy.noContact":
-		"プライバシーに関する連絡先の詳細 ha は、この環境ではまだ公開されていません。",
+		"この環境では、プライバシーに関する連絡先の詳細がまだ公開されていません。",
 	"privacy.purposeTitle": "目的と同意",
 	"privacy.purposeBody":
 		"当社は、お客様の電子メール、メッセージ、選択した場所、およびお客様が提供したオプションの詳細を使用して、お客様のリクエストを検討し、お客様に返答します。電子メール通知が有効になっている場合、オペレーターが開示する電子メール サービス プロバイダーを通じて確認電子メールが送信されます。同意ボックスを選択してフォームを送信すると、この使用に同意したものとみなされます。フォームには通知のバージョンと提出時間が記録されます。",
 	"privacy.retentionTitle": "アクセスと保持",
 	"privacy.retentionBody":
-		"認定されたレビュー担当者があなたの問い合わせを読み、その handling を記録することができます。調査の匿名化期限は、チームの最後の更新または提出から 12 か月後のいずれか遅い方で、提出から than 24 か月以内です。集計アクティビティと監査タイムスタンプをレポート用に保存できます。バックアップ コピーは、オペレータのバックアップ スケジュールに従って期限切れになります。",
+		"認定されたレビュー担当者はあなたの問い合わせを読み、その対応を記録することができます。問い合わせの匿名化期限は、チームの最後の更新または提出から 12 か月後のいちじ遅い方で、提出から 24 か月以内です。集計アクティビティと監査タイムスタンプはレポート用に保存できます。バックアップ コピーは、オペレータのバックアップ スケジュールに従って失効します。",
 	"privacy.requestsTitle": "プライバシーのリクエスト",
 	"privacy.requestsBody":
 		"アクセス、修正、削除をリクエストする場合、または同意を撤回する場合は、上記のプライバシー連絡先を使用してください。可能であれば、問い合わせ参照コードを含めてください。権限のあるスタッフは、消去リクエストまたは同意の撤回時にあなたの問い合わせを匿名化することができ、同意を撤回するとそれ以降の処理は停止されます。機密文書や資格情報の送信は避けてください。",
 	"decision.title": "小売市場を探索する",
 	"decision.lede":
-		"公開されている州の状況を比較し、重み付け評価に十分な証拠があるかどうかを確認します。",
+		"公開されている省の状況を比較し、重み付け評価に十分な証拠があるかどうかを確認します。",
 	"decision.unavailable":
 		"公開されたデータは一時的に利用できなくなります。後でもう一度試してください。",
 	"retail.sectorTitle": "セクターを選択してください",
 	"retail.sector": "セクタ",
 	"retail.selectSector": "セクターを選択してください",
 	"retail.retail": "小売り",
-	"retail.filterTitle": "州をフィルタリングする",
+	"retail.filterTitle": "省をフィルタリングする",
 	"retail.filterNote":
 		"これらの数字は、公表された期間の市場の状況を提供します。",
 	"retail.retailMinimum": "最小小売売上高および消費者サービス (10 億 VND)",
 	"retail.labourMinimum": "最低労働力（千人）",
 	"retail.missingExcluded":
-		"最小値が設定されている場合、that 指標の値がない州は除外されます。",
+		"最小値を設定すると、その指標に値がない省は除外されます。",
 	"retail.invalid": "最小値には負ではない数値を入力します。",
 	"retail.matchCount":
 		"{count} 地方の試合。比較する 2 つまたは 3 つを選択します。",
-	"retail.provinces": "州",
+	"retail.provinces": "省",
 	"retail.compareTitle": "公開されたコンテキストを比較する",
 	"retail.notComparable": "比べられない",
 	"retail.evidenceTitle": "顧客は証拠を必要としています",
 	"retail.evidenceNone":
-		"小売部門および一部の州については、顧客ニーズの調査は実施されていません。",
+		"小売部門および一部の省については、顧客ニーズの調査は実施されていません。",
 	"retail.evidenceRequirement":
-		"研究では、評価を裏付ける前に、定義されたセグメント、対象地域、サンプルサイズ、方法、期間、情報源が必要です。",
+		"研究では、評価を裏付けるために、定義されたセグメント、対象地域、サンプルサイズ、方法、期間、情報源が必要です。",
 	"retail.scoreTitle": "加重評価",
 	"retail.scoreNote":
 		"重みの合計は100%でなければなりません。この計算はシナリオ内で選択した省を比較します。",
@@ -411,7 +410,7 @@ export const ja: Partial<Record<MessageKey, string>> = {
 	"retail.assess": "証拠を評価して計算する",
 	"retail.assessUnavailable": "評価は利用できません",
 	"retail.scoreRelative":
-		"スコアは選択した州に関連します。等しい値は 50 ポイントを受け取ります。",
+		"スコアは選択した省に関連します。等しい値は 50 ポイントを受け取ります。",
 	"retail.scoreHeading": "{name}・{score} / 100",
 	"retail.partLine":
 		"{label}: {value} → {normalized} / 100 × {weight}% = {contribution}",
@@ -431,31 +430,30 @@ export const ja: Partial<Record<MessageKey, string>> = {
 	"retail.stepEvidence": "証拠",
 	"retail.stepContact": "接触",
 	"retail.indicatorCol": "インジケータ",
-	"retail.excludedTitle": "{count} 州が除外された理由",
+	"retail.excludedTitle": "{count} 省が除外された理由",
 	"retail.excludedMissing": "{label}: 値が使用できません",
 	"retail.excludedBelow": "{label}: {value} {unit}、{minimum} 以下",
 	"retail.baseline": "比較ベースライン",
-	"retail.baselinePlaceholder": "比較する都道府県を選択してください",
+	"retail.baselinePlaceholder": "比較する省を選択してください",
 	"retail.differencesNote":
 		"相違点は、公開された値が互換性のあるソース、期間、定義を使用している場合にのみ表示されます。",
 	"retail.difference": "{name} との違い: {delta} {unit}",
 	"retail.percentage": "（{percent}%）",
 	"retail.percentageUnavailable":
 		"(パーセンテージが利用できません: ベースラインはゼロです)",
-	"retail.contactTitle": "選択した州について質問する",
+	"retail.contactTitle": "選択した省について質問する",
 	"retail.contactBody":
 		"選択した場所をお問い合わせと一緒に送信してください。参照コードを受け取ります。",
 	"retail.criterionRetail": "小売販売および消費者サービス",
 	"retail.criterionLabour": "労働力",
 	"retail.reasonSelect": "2 つまたは 3 つの異なる県を選択します。",
 	"retail.reasonSameRelease":
-		"選択した場所は、同じ地理リリースの州である必要があります。",
+		"選択した場所は、同じ地理リリースの省である必要があります。",
 	"retail.reasonWeights":
 		"重みは負ではなく、合計が 100% になる必要があります。",
 	"retail.reasonEvidence":
-		"顧客は、セグメント、サンプル、方法、期間、ソース、および選択された地理的範囲を含む証拠を必要としていますが、利用できません。",
-	"retail.reasonNoValue":
-		"{label}: 選択された州 ha には使用可能な値がありません。",
+		"セグメント、サンプル、方法、期間、情報源、選択した省の範囲を含む顧客ニーズの証拠がありません。",
+	"retail.reasonNoValue": "{label}: 選択した省に使用可能な値がありません。",
 	"retail.reasonNotEligible":
 		"{label}: このインジケーターはスコアリングが承認されていません。",
 	"retail.reasonMismatch":
@@ -500,12 +498,12 @@ export const ja: Partial<Record<MessageKey, string>> = {
 	"admin.listAria": "お問い合わせ",
 	"admin.row": "{status} · {country} · {sector} · {places} 場所",
 	"admin.pageInfo":
-		"{pages} の {page} ページを表示中 ({total} マッチング問い合わせ)",
+		"{pages} ページ中 {page} ページを表示 ({total} 件の一致する問い合わせ)",
 	"admin.pagesAria": "お問い合わせページ",
 	"admin.previous": "前の",
 	"admin.next": "次",
 	"admin.anonymized":
-		"この問い合わせ ha は保持ポリシーに基づいて匿名化されています。",
+		"この問い合わせは保持ポリシーに基づき匿名化されています。",
 	"admin.email": "電子メール:",
 	"admin.message": "メッセージ：",
 	"admin.geographyVersion": "地理バージョン:",
@@ -669,7 +667,7 @@ export const ja: Partial<Record<MessageKey, string>> = {
 	"release.validationLabel": "検証",
 	"release.geographyCoverage": "地理と報道範囲",
 	"release.coverage":
-		"{geographies} · {expected} 州の {covered} · {communes} コミューン",
+		"{geographies} · {expected} 省中 {covered} 省 · {communes} コミューン",
 	"release.records":
 		"{units} 行政単位 · {boundaries} 境界 · {points} POI · {observations} 観測 · {missing} がありません",
 	"release.period": "期間",
@@ -678,9 +676,9 @@ export const ja: Partial<Record<MessageKey, string>> = {
 	"release.validation":
 		"{geometry} 無効な地理空間レコード · {observations} 無効な観測",
 	"release.evidenceBoundaries":
-		"WGS 84 の州の境界を表示します。ジオメトリは簡略化されており、コミューンはカバーされていません。",
+		"WGS 84 の省の境界を表示します。ジオメトリは簡略化されており、コミューンはカバーされていません。",
 	"release.evidencePoints":
-		"空間的封じ込めによって各州に割り当てられた空港基準点。適用範囲は検証済みの記録に限定されます。",
+		"空間的封じ込めによって各省に割り当てられた空港基準点。適用範囲は検証済みの記録に限定されます。",
 	"release.evidenceUnits":
 		"参照されたスナップショットからの正式な管理名とコード。適用範囲は、有効な地理バージョンに従います。",
 	"release.evidenceFallback": "出典の引用と地理的範囲を参照してください。",
@@ -717,7 +715,7 @@ export const ja: Partial<Record<MessageKey, string>> = {
 	"retail.evidencePeriod": "調査期間",
 	"retail.evidenceSourceInput": "公開されている出典・引用",
 	"retail.evidenceCoversSelected":
-		"調査は現在選択されているすべての州を対象としています",
+		"調査は現在選択されているすべての省を対象としています",
 	"retail.evidenceAvailable":
 		"お客様は、提供された調査メタデータを必要としています ({segment}、n = {sample}、{period})。",
 	"retail.evidenceClear": "研究メタデータをクリアする",
@@ -728,7 +726,7 @@ export const ja: Partial<Record<MessageKey, string>> = {
 	"infra.expressway_node": "高速道路インターチェンジ",
 	"infra.layersTitle": "インフラストラクチャ層",
 	"infra.verifiedTitle": "検証済みのインフラストラクチャ",
-	"infra.distanceKm": "州中心部から {km} km",
+	"infra.distanceKm": "省中心部から {km} km",
 	"infra.sourceRecord": "ソースレコード",
 	"trend.aria": "{start} から {end} への {label} トレンド",
 	"trend.yoyPct": "前年比 {delta}%",
@@ -780,15 +778,15 @@ export const ja: Partial<Record<MessageKey, string>> = {
 	"retail.checkReady": "準備ができて",
 	"retail.checkMissing": "ない",
 	"retail.whatIfAction": "探索的重み付け比較 (What-if)",
-	"retail.whatIfHeading": "状況に応じた探索的な比較 — 公式スコアではありません",
+	"retail.whatIfHeading": "状況に応じた探索的な比較、公式スコアではありません",
 	"retail.whatIfDisclaimer":
-		"このプレビューは、並列探索のみを目的として、比較可能な公開されたコンテキスト インジケーターに重みを適用します。これは、公開された顧客ニーズの証拠や正式な加重スコアリング資格に代わるものではありません。",
+		"比較可能な公開指標に重みを適用し、並べて比較するための参考情報です。公開された顧客ニーズの証拠や正式な重み付けスコアの適格性に代わるものではありません。",
 	"retail.whatIfIneligible":
 		"公式スコアリングが承認されていないインジケーター: {labels}。",
 	"status.pageLink": "問い合わせ状況の追跡",
 	"status.title": "投資に関する問い合わせを追跡する",
 	"status.intro":
-		"問い合わせ参照コードと送信時に使用した電子メール アドレスを入力して、現在の handling の進行状況を確認します。",
+		"問い合わせ参照コードと、送信時に使用したメールアドレスを入力して処理状況を確認します。",
 	"status.referenceCode": "参考コード",
 	"status.referencePlaceholder": "INQ-2026-XXXXXXXX",
 	"status.email": "提出メール",
@@ -797,7 +795,7 @@ export const ja: Partial<Record<MessageKey, string>> = {
 	"status.notFound":
 		"この参照コードと電子メールに一致するお問い合わせは見つかりませんでした。",
 	"status.errorNetwork": "現在お問い合わせ状況を確認できません。",
-	"status.progressAria": "お問い合わせ ha進行状況",
+	"status.progressAria": "お問い合わせの処理状況",
 	"status.submittedAt": "提出済み",
 	"status.updatedAt": "最終更新日",
 	"status.placesAttached": "付属地域",
@@ -823,14 +821,14 @@ export const ja: Partial<Record<MessageKey, string>> = {
 	"admin.sessionSignedOut": "サインアウトしました。",
 	"admin.sessionFailed": "無効なスチュワード トークンです。",
 	"admin.sessionRoleMismatch":
-		"このセッションの ha の役割は {role} です。サインアウトし、スチュワード トークンを使用してサインインして問い合わせを管理します。",
+		"このセッションの役割は {role} です。サインアウトし、スチュワード トークンでサインインして問い合わせを管理してください。",
 	"admin.slaOverdue": "SLA 期限切れ (>48 時間)",
 	"admin.slaBanner":
-		"{count} の新しい問い合わせ ha は 48 時間以上連絡がありませんでした。",
+		"新しい問い合わせ {count} 件が 48 時間以上連絡のない状態です。",
 	"admin.slaDetailWarning":
-		"この問い合わせ ha は、{hours} 時間にわたって新規ステータスになっています (48 時間の SLA を超えています)。",
-	"reports.funnelChartAria": "お問い合わせ変換ファネル chart",
-	"reports.weeklyChartAria": "週間問い合わせ傾向 chart",
+		"この問い合わせは {hours} 時間にわたり新規ステータスのままです (48 時間の SLA 超過)。",
+	"reports.funnelChartAria": "お問い合わせ変換ファネル チャート",
+	"reports.weeklyChartAria": "週間問い合わせ傾向チャート",
 	"reports.chartNoData":
 		"問い合わせをロードするか、保存したレポートを開いてファネルと週次の傾向を視覚化します。",
 	"legal.advisoryBadge": "アドバイザリーチェックリストのみ",
@@ -869,7 +867,7 @@ export const ja: Partial<Record<MessageKey, string>> = {
 		"例えば都市部の中間所得世帯、Tier-1 工業テナント",
 	"decision.hypotheses": "研究の仮説と仮定",
 	"decision.hypothesesPlaceholder":
-		"公表された統計とは別に仮定を記録します (例: 予想される channel ミックス、物流半径)。",
+		"公表された統計とは別に仮定を記録します (例: 予想されるチャネル構成、物流半径)。",
 	"decision.resetScenario": "保存したシナリオをリセットする",
 	"decision.sensitivityWarning":
 		"正規化の感度：省を追加または削除すると最小・最大範囲が再計算され、相対スコアと順位が変わる場合があります。",
@@ -887,19 +885,19 @@ export const ja: Partial<Record<MessageKey, string>> = {
 	"layers.qualitySupportedNote":
 		"サポートされています: 公式リリースから派生または調整されています (マップ塗りつぶしの不透明度を柔らかくして表示)。",
 	"layers.qualityUnavailableNote":
-		"利用不可: この州の公表された数値はありません (ゼロとは異なります)。",
-	"proximity.title": "空間近接フィルター (PostGIS ST_DWithin)",
+		"利用不可: この省の公表された数値はありません (ゼロとは異なります)。",
+	"proximity.title": "空間近接フィルター",
 	"proximity.kindLabel": "インフラストラクチャの種類",
 	"proximity.none": "半径フィルターなし",
 	"proximity.radiusKm": "最大半径 (km)",
-	"proximity.summary": "{km} km / {kind} 内の {total} 州の {matched}。",
+	"proximity.summary": "{kind}から {km} km 以内の {total} 省中 {matched} 省。",
 	"proximity.nearestFacility":
 		"{province} に最も近い: {facility} ({code}) · {km} km",
 	"incentives.title": "セクターおよび場所別の投資インセンティブ",
 	"incentives.advisoryBadge": "アドバイザリーインセンティブマトリックス",
 	"incentives.advisoryDisclaimer":
 		"インセンティブ層は、投資法 2020 および政令 31/2021/ND-CP を要約しています。実際の税金/土地の権利は、投資登録証明書 (IRC) と正確なプロジェクト コードと区画に対する税務当局の裁定に基づいて決定されます。",
-	"incentives.provinceZonesTitle": "選択された州のインセンティブゾーンの分類",
+	"incentives.provinceZonesTitle": "選択された省のインセンティブゾーンの分類",
 	"incentives.eligibilityLabel": "条件と除外事項",
 	"incentives.typeCit": "CIT 税の休日",
 	"incentives.typeLand": "地代の免除",
@@ -909,22 +907,22 @@ export const ja: Partial<Record<MessageKey, string>> = {
 	"incentives.tierSpecialDifficult": "特に難しいエリア",
 	"incentives.tierDifficult": "困難な社会経済領域",
 	"incentives.tierIndustrialPark": "承認された工業団地",
-	"incentives.tierSectorEncouraged": "奨励部門（全州）",
+	"incentives.tierSectorEncouraged": "奨励部門（全省）",
 	"incentives.tierStandard": "標準ゾーン",
 	"opportunities.title": "注目の工業団地と投資機会",
 	"opportunities.note":
 		"利用可能な土地面積、占有率、ユーティリティ容量、目標資本範囲を含む検証済みのゾーンプロファイル。",
 	"opportunities.empty":
-		"選択した州/セクターのフィルターに一致する注目のゾーンまたはプロジェクトのレコードはありません。",
+		"選択した省/セクターのフィルターに一致する注目のゾーンまたはプロジェクトのレコードはありません。",
 	"opportunities.readyAvailable": "土地利用可能",
 	"opportunities.readyEarly": "初期段階・企画中",
 	"opportunities.areaMeta":
 		"利用可能: {available} / {total} ha (占有率: {occupancy}%)",
 	"opportunities.capitalMeta": "目標資本金: USD {min}M – {max}M",
 	"opportunities.utilitiesMeta": "動力：{power} MW・排水：{water} m³/day",
-	"ipa.title": "推奨される州の IPA およびワンストップ当局",
+	"ipa.title": "推奨される省の IPA およびワンストップ当局",
 	"ipa.note":
-		"あなたの問い合わせは、選択した州の重点投資促進当局に自動的に転送されます。",
+		"あなたの問い合わせは、選択した省の重点投資促進当局に自動的に転送されます。",
 	"brief.exportMarkdown": "エグゼクティブ ブリーフ (.md) のエクスポート",
 	"brief.printA4": "エグゼクティブ ブリーフ (A4 PDF) を印刷/保存",
 	"brief.exported":
@@ -943,7 +941,7 @@ export const ja: Partial<Record<MessageKey, string>> = {
 	"surveys.periodStart": "開始日",
 	"surveys.periodEnd": "終了日",
 	"surveys.isDemoLabel": "合成デモ研究としてマークする",
-	"surveys.coveredProvinces": "対象となる州",
+	"surveys.coveredProvinces": "対象となる省",
 	"surveys.publishNew": "下書きを保存",
 	"surveys.saved": "調査研究が保存され、公開されました。",
 	"surveys.saveFailed": "調査研究を保存できませんでした。",
@@ -957,11 +955,11 @@ export const ja: Partial<Record<MessageKey, string>> = {
 	"micro.calloutTitle":
 		"{iz} 工業団地 · {rz} 住宅ゾーンと都市ゾーンのマッピング",
 	"micro.calloutNote":
-		"詳細タブに切り替えて、すべての工業地帯、住宅集水域、公共施設の容量を検査し、ズームされた地図上でピンを見つけます。",
+		"詳細タブを開くと、各工業団地、住宅集水域、ユーティリティ容量を確認し、拡大した地図上でピンを配置できます。",
 	"micro.openFullDetail": "完全な場所の詳細とゾーンマップを表示",
 	"micro.mapFilterTitle": "マップの場所をフィルターする",
 	"micro.mapFilterNote":
-		"カテゴリをクリックしてマップ ピンをフィルターするか、ゾーン カードの [マップ上の位置] をクリックしてその座標に直接移動します。",
+		"カテゴリをクリックすると地図のピンを絞り込めます。ゾーン カードの [地図上で探す] から、その座標へ移動します。",
 	"micro.filterAll": "すべての場所",
 	"micro.badgeIndustrial": "工業団地 / ハイテク",
 	"micro.badgeResidential": "住宅および都市ゾーン",
@@ -989,10 +987,10 @@ export const ja: Partial<Record<MessageKey, string>> = {
 	"nav.requestSupport": "サポートをリクエストする",
 	"notFound.title": "ページが見つかりません",
 	"notFound.body":
-		"リクエストしたページは存在しないか、ha が移動した可能性があります。",
+		"リクエストしたページは存在しないか、移動した可能性があります。",
 	"error.title": "何か問題が発生しました",
 	"error.body":
-		"予期しないエラーによりこのページが中断されました。リロードするか、地方マップに戻ってください。",
+		"予期しないエラーによりこのページは停止しました。再読み込みするか、省の地図に戻ってください。",
 	"error.retry": "もう一度やり直してください",
 	"layers.familyAria": "インジケーターグループ",
 	"layers.family.population": "人口",
@@ -1000,24 +998,24 @@ export const ja: Partial<Record<MessageKey, string>> = {
 	"layers.family.ecommerce": "Eコマース",
 	"layers.family.investment": "投資",
 	"layers.family.workforce": "労働力",
-	"map.railAria": "都道府県インデックスと選択レール",
-	"map.provinceListAria": "すべての 34 州を北から南に並べたもの",
-	"map.provinceListHeader": "北から南への州 ({count})",
+	"map.railAria": "省インデックスと選択レール",
+	"map.provinceListAria": "すべての 34 省を北から南に並べたもの",
+	"map.provinceListHeader": "北から南への省 ({count})",
 	"search.foundOne": "1 の場所が見つかりました。",
-	"search.noneHint": "ハノイ、ホーチミン市、ダナンなどの州名を試してください。",
+	"search.noneHint": "ハノイ、ホーチミン市、ダナンなどの省名を試してください。",
 	"profile.defaultQualityNote":
 		"以下のすべての図は、特に断りのない限り、公式情報源から公表されたものです。",
 	"layers.boundariesLegendSummary":
-		"{count} 州 · アウトラインのみ、インジケーターの色付けなし",
+		"{count} 省 · アウトラインのみ、インジケーターの色付けなし",
 	"layers.sourceDetails": "ソースの詳細",
 	"comparison.capacity": "{count} / {max}の比較",
 	"region.clearedNotice": "地域をクリアしました。",
 	"decision.confirmReset": "リセットの確認",
-	"decision.filterProvinces": "州をフィルタリングする",
+	"decision.filterProvinces": "省をフィルタリングする",
 	"decision.loadShortlist": "保存された候補リストからロード ({count})",
 	"retail.whatIfTwoProvinceNote":
-		"2 つの州のみの最小-最大スコアにより、バイナリ 100 対 0 分割が強制されます。加重複合スコアを得るために 3 番目の州を追加します。生の比率を以下に示します。",
-	"retail.whatIfRatioCol": "比例 share",
+		"2 つの省のみの最小-最大スコアにより、バイナリ 100 対 0 分割が強制されます。加重複合スコアを得るために 3 番目の省を追加します。生の比率を以下に示します。",
+	"retail.whatIfRatioCol": "比例シェア",
 	"retail.lowerIsBetter": "低いほど良い",
 	"guide.glossaryTitle": "重要な用語と方法論",
 	"guide.termVerifiedBody":
@@ -1028,7 +1026,7 @@ export const ja: Partial<Record<MessageKey, string>> = {
 		"データがない、使用が許可されていない、互換性がない、または必要なメタデータが欠落しています。ゼロとして表示されることはありません。",
 	"guide.termGrdpTitle": "GRDP",
 	"guide.termGrdpBody":
-		"地域国内総生産 — 州の経済生産高。公表されている各数値には、独自の単位と、それが現在の価格または同等の価格で測定されているかどうかが記載されています。",
+		"地域国内総生産 — 省の経済生産高。公表されている各数値には、独自の単位と、それが現在の価格または同等の価格で測定されているかどうかが記載されています。",
 	"guide.termIrcErcTitle": "IRC / ERC",
 	"guide.termIrcPrefix": "投資登録証明書 (IRC): に基づいて発行されます。",
 	"guide.termIrcMid":
@@ -1037,7 +1035,7 @@ export const ja: Partial<Record<MessageKey, string>> = {
 		"企業を設立したとき。プロジェクトにどちらが必要かは、投資家と構造によって異なります。管轄当局に確認してください。",
 	"guide.termCatalogTitle": "行政カタログ",
 	"guide.termCatalogBody":
-		"現在のリファレンス リリースで公開されている 34 州の行政単位とコンポーネント コミューン。",
+		"現在のリファレンス リリースで公開されている 34 省の行政単位とコンポーネント コミューン。",
 	"admin.auditAction.submitted": "提出済み",
 	"admin.auditAction.noteAdded": "注記を追加しました",
 	"admin.auditAction.statusChanged": "ステータス変更",

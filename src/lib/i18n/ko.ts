@@ -112,7 +112,7 @@ export const ko: Partial<Record<MessageKey, string>> = {
 	"region.noCompare":
 		"비교할 수 없음: 호환되는 데이터가 있는 두 지역을 모두 선택하세요.",
 	"region.method":
-		"총계는 동일한 지표, 출처, 발표, 기간, 단위 및 정의에 대해 발표된 주정부 수치의 합계입니다. 지역은 사용자가 정의하며 공식적인 경제 지역을 나타내지 않을 수 있습니다.",
+		"총계는 동일한 지표, 출처, 발표, 기간, 단위 및 정의에 대해 발표된 성 수치의 합계입니다. 지역은 사용자가 정의하며 공식적인 경제 지역을 나타내지 않을 수 있습니다.",
 	"region.scope":
 		"지도는 현재 지방을 지원합니다. 구역 경계 및 구역 수준 관찰은 여기에서 확인할 수 없습니다. 노동력은 고용된 사람과 동일하지 않습니다.",
 	"region.source": "출처 및 적용 범위",
@@ -180,7 +180,7 @@ export const ko: Partial<Record<MessageKey, string>> = {
 	"home.catalogEffective": "관리 카탈로그 유효 {date}",
 	"home.trustNote": "모든 그림에는 출처, 기간 및 제한 사항이 나와 있습니다.",
 	"map.workspace": "베트남 지도 작업 공간",
-	"map.coverage": "{total} 지방 경계의 {ready}가 게시되었습니다.",
+	"map.coverage": "{total}개 성 경계 중 {ready}개가 게시되었습니다.",
 	"map.coverageNone": "지방 경계는 게시되지 않습니다.",
 	"map.coverageAria": "기하학 범위",
 	"map.layersUnavailable": "주제별 레이어를 일시적으로 사용할 수 없습니다.",
@@ -188,19 +188,19 @@ export const ko: Partial<Record<MessageKey, string>> = {
 		"프로필을 로드할 수 없습니다. 다시 시도하려면 장소를 선택하세요.",
 	"map.emptyPrompt":
 		"지도에서 지방을 선택하거나 장소 이름이나 코드로 검색하세요.",
-	"map.aria": "주 경계의 대화형 지도",
+	"map.aria": "성 경계의 대화형 지도",
 	"map.loading": "지방 경계 로드 중…",
 	"map.empty":
-		"지방 경계는 공개되지 않았습니다. 카탈로그를 탐색하려면 장소 검색을 사용하세요.",
+		"성 경계는 아직 게시되지 않았습니다. 카탈로그를 둘러보려면 장소 검색을 사용하세요.",
 	"map.unavailable":
 		"지도를 일시적으로 사용할 수 없습니다. 프로필을 열려면 장소 검색을 사용하세요.",
-	"map.simplified": "단순화된 주 경계",
+	"map.simplified": "단순화된 성 경계",
 	"map.airportRecord": "공항 기록",
 	"layers.aria": "지도 레이어",
 	"layers.colourBy": "지방 색상 기준",
 	"layers.boundaries": "행정 구역",
 	"layers.legendAria": "지표 범례",
-	"layers.legendSummary": "{unit} · {period} · {total} 지방의 {covered}",
+	"layers.legendSummary": "{unit} · {period} · {total}개 성 중 {covered}개",
 	"layers.unavailable": "데이터를 사용할 수 없음",
 	"layers.quality": "품질: {quality}",
 	"layers.source": "출처: {publisher} · {title} · {license}",
@@ -228,7 +228,7 @@ export const ko: Partial<Record<MessageKey, string>> = {
 	"layers.filterMax": "기껏해야",
 	"layers.filterClear": "필터 지우기",
 	"layers.filterSummary":
-		"{total} 지방의 {matched} 일치 · {missing}에는 데이터가 없습니다",
+		"{total}개 성 중 {matched}개 일치 · {missing}개는 데이터 없음",
 	"layers.filterInvalid": "값 범위에 대한 숫자를 입력합니다.",
 	"layers.filterRange": "최소값은 최대값보다 클 수 없습니다.",
 	"share.copy": "링크 복사",
@@ -256,9 +256,9 @@ export const ko: Partial<Record<MessageKey, string>> = {
 		"프로필을 일시적으로 사용할 수 없습니다. 다시 선택해 보세요.",
 	"search.resultMeta": "{level} · {parent}",
 	"level.country": "국가",
-	"level.province": "주",
+	"level.province": "성",
 	"level.municipality": "중앙 직할시",
-	"level.provinceOrCity": "도/중앙 직할시",
+	"level.provinceOrCity": "성 / 중앙 직할시",
 	"level.commune": "코뮌",
 	"level.ward": "구",
 	"level.township": "타운십",
@@ -369,7 +369,7 @@ export const ko: Partial<Record<MessageKey, string>> = {
 		"열람, 정정, 삭제를 요청하거나 동의를 철회하려면 위의 개인정보취급방침을 이용하세요. 가능한 경우 문의 참조 코드를 포함하세요. 권한 있는 직원은 삭제 요청 또는 동의 철회 시 귀하의 문의를 익명으로 처리할 수 있으며, 동의 철회 시 추가 처리가 중단됩니다. 민감한 문서나 자격 증명을 보내지 마십시오.",
 	"decision.title": "소매 시장 탐색",
 	"decision.lede":
-		"발표된 주정부의 맥락을 비교하고 가중치 평가를 위한 증거가 충분한지 확인하세요.",
+		"발표된 성별 맥락을 비교하고 가중치 평가에 증거가 충분한지 확인하세요.",
 	"decision.unavailable":
 		"게시된 데이터를 일시적으로 사용할 수 없습니다. 나중에 다시 시도하세요.",
 	"retail.sectorTitle": "부문을 선택하세요",
@@ -391,7 +391,7 @@ export const ko: Partial<Record<MessageKey, string>> = {
 	"retail.evidenceNone":
 		"소매 부문 및 일부 지역에 대해서는 고객 요구 연구가 제공되지 않습니다.",
 	"retail.evidenceRequirement":
-		"연구에서는 평가를 지원하기 전에 정의된 세그먼트, 대상 위치, 표본 크기, 방법, 기간 및 소스가 필요합니다.",
+		"연구에서는 평가를 뒷받침하려면 정의된 세그먼트, 대상 위치, 표본 크기, 방법, 기간 및 출처가 필요합니다.",
 	"retail.scoreTitle": "가중 평가",
 	"retail.scoreNote":
 		"가중치는 총 100%여야 합니다. 계산에서는 이 시나리오 내에서 선택한 지역을 비교합니다.",
@@ -485,7 +485,8 @@ export const ko: Partial<Record<MessageKey, string>> = {
 	"admin.bySector": "정규화된 부문",
 	"admin.listAria": "문의사항",
 	"admin.row": "{status} · {country} · {sector} · {places} 장소",
-	"admin.pageInfo": "{pages}의 {page} 페이지 표시 ({total} 매칭 문의)",
+	"admin.pageInfo":
+		"{pages}페이지 중 {page}페이지 표시 ({total}건 일치하는 문의)",
 	"admin.pagesAria": "문의 페이지",
 	"admin.previous": "이전의",
 	"admin.next": "다음",
@@ -650,7 +651,7 @@ export const ko: Partial<Record<MessageKey, string>> = {
 	"release.validationLabel": "확인",
 	"release.geographyCoverage": "지역 및 적용 범위",
 	"release.coverage":
-		"{geographies} · {expected} 지방의 {covered} · {communes} 코뮌",
+		"{geographies} · {expected}개 성 중 {covered}개 · {communes}개 코뮌",
 	"release.records":
 		"{units} 관리 단위 · {boundaries} 경계 · {points} POI · {observations} 관찰 · {missing} 누락",
 	"release.period": "기간",
@@ -728,7 +729,7 @@ export const ko: Partial<Record<MessageKey, string>> = {
 	"cost.baseline": "기준 법인세 가정(%)",
 	"cost.revenue": "연도 {year} 수익 (VND)",
 	"cost.method":
-		"법령 293/2025/ND-CP(1 1월 2026 유효)의 부록을 사용하여 실제 현장의 임금 지역을 선택합니다. 임금을 입력하지 않으면 지역 최저임금이 사용됩니다. 부지 임대료와 전기 요금을 입력하세요. 이것은 시장 견적이 아닙니다. 할인이나 손실 이월 없이 요금이 일정하게 유지됩니다. 일치하는 인센티브는 후보자에게만 해당됩니다. 프로젝트별 일정을 입력하여 모델링하세요.",
+		"2026년 1월 1일 시행 법령 293/2025/ND-CP의 부록을 사용하여 실제 현장의 임금 지역을 선택합니다. 임금을 입력하지 않으면 지역 최저임금이 사용됩니다. 부지 임대료와 전기 요금을 입력하세요. 이는 시장 견적이 아닙니다. 할인이나 손실 이월 없이 요금이 일정하게 유지됩니다. 일치하는 인센티브는 후보일 뿐이므로 프로젝트별 일정을 입력해 모델링하세요.",
 	"cost.region": "현장 임금 지역",
 	"cost.wage": "근로자 1인당 월급여(VND, 선택)",
 	"cost.rentRate": "연간 임대료(VND/m²)",
@@ -760,14 +761,14 @@ export const ko: Partial<Record<MessageKey, string>> = {
 	"retail.checkReady": "준비가 된",
 	"retail.checkMissing": "없어진",
 	"retail.whatIfAction": "탐색적 가중치 비교(What-if)",
-	"retail.whatIfHeading": "탐색적 상황별 비교 - 공식 점수가 아님",
+	"retail.whatIfHeading": "탐색적 맥락 비교이며 공식 점수가 아님",
 	"retail.whatIfDisclaimer":
-		"이 미리 보기는 병렬 탐색을 위해서만 비교 가능한 게시된 컨텍스트 표시기에 가중치를 적용합니다. 이는 공개된 고객 요구 증거 또는 공식 가중치 점수 자격을 대체하지 않습니다.",
+		"비교 가능한 게시 지표에 가중치를 적용해 나란히 살펴보는 참고용입니다. 게시된 고객 요구 증거나 공식 가중 점수 자격을 대체하지 않습니다.",
 	"retail.whatIfIneligible": "공식 채점에 승인되지 않은 지표: {labels}.",
 	"status.pageLink": "조회현황 조회",
 	"status.title": "투자 문의 추적",
 	"status.intro":
-		"문의 참조번호와 제출 시 입력하신 이메일 주소를 입력하시면 현재 처리 진행 상황을 확인하실 수 있습니다.",
+		"문의 참조번호와 제출 시 사용한 이메일을 입력하면 처리 진행 상황을 확인할 수 있습니다.",
 	"status.referenceCode": "참조 코드",
 	"status.referencePlaceholder": "INQ-2026-XXXXXXXX",
 	"status.email": "제출 이메일",
@@ -863,11 +864,11 @@ export const ko: Partial<Record<MessageKey, string>> = {
 		"지원됨: 공식 릴리스에서 파생되거나 조정되었습니다(더 부드러운 지도 채우기 불투명도로 표시됨).",
 	"layers.qualityUnavailableNote":
 		"사용할 수 없음: 이 지역에 대해 게시된 수치가 없습니다(0과 다름).",
-	"proximity.title": "공간 근접 필터(PostGIS ST_DWithin)",
+	"proximity.title": "공간 근접 필터",
 	"proximity.kindLabel": "인프라 유형",
 	"proximity.none": "반경 필터 없음",
 	"proximity.radiusKm": "최대 반경(km)",
-	"proximity.summary": "{kind}의 {km} km 내에 있는 {total} 지방의 {matched}.",
+	"proximity.summary": "{kind}에서 {km} km 이내의 {total}개 성 중 {matched}개.",
 	"proximity.nearestFacility":
 		"{province}에 가장 가까운 곳: {facility} ({code}) · {km} km",
 	"incentives.title": "부문 및 위치별 투자 인센티브",
@@ -930,11 +931,11 @@ export const ko: Partial<Record<MessageKey, string>> = {
 	"micro.tabDetail": "세부구역 및 주거지역",
 	"micro.calloutTitle": "{iz} 산업 단지 · {rz} 주거 및 도시 구역 지도 작성",
 	"micro.calloutNote":
-		"세부 탭으로 전환하여 모든 산업 구역, 주거지 집수지, 유틸리티 용량을 검사하고 확대된 지도에서 핀을 찾으세요.",
+		"세부 탭을 열면 각 산업 단지, 주거 집수권, 유틸리티 용량을 확인하고 확대한 지도에 핀을 배치할 수 있습니다.",
 	"micro.openFullDetail": "전체 위치 세부정보 및 구역 지도 보기",
 	"micro.mapFilterTitle": "지도 위치 필터링",
 	"micro.mapFilterNote":
-		"카테고리를 클릭하여 지도 핀을 필터링하거나 영역 카드에서 '지도에서 찾기'를 클릭하여 해당 좌표로 직접 이동하세요.",
+		"카테고리를 클릭하면 지도 핀이 필터링됩니다. 영역 카드의 '지도에서 찾기'로 해당 좌표로 이동할 수 있습니다.",
 	"micro.filterAll": "모든 위치",
 	"micro.badgeIndustrial": "산업단지 / 하이테크",
 	"micro.badgeResidential": "주거 및 도시 지역",
@@ -964,7 +965,7 @@ export const ko: Partial<Record<MessageKey, string>> = {
 	"notFound.body": "요청하신 페이지가 존재하지 않거나 이동되었을 수 있습니다.",
 	"error.title": "문제가 발생했습니다.",
 	"error.body":
-		"예상치 못한 오류로 인해 이 페이지가 중단되었습니다. 다시 로드하거나 지역 지도로 돌아가세요.",
+		"예상치 못한 오류로 이 페이지가 중단되었습니다. 새로 고치거나 성 지도로 돌아가세요.",
 	"error.retry": "다시 시도하세요",
 	"layers.familyAria": "지표 그룹",
 	"layers.family.population": "인구",
@@ -999,7 +1000,7 @@ export const ko: Partial<Record<MessageKey, string>> = {
 		"데이터가 없거나 사용이 허용되지 않거나 호환되지 않거나 필수 메타데이터가 누락되었습니다. 0으로 표시되지 않습니다.",
 	"guide.termGrdpTitle": "GRDP",
 	"guide.termGrdpBody":
-		"지역별 국내총생산(Gross Regional Domestic Product) - 주정부 경제 생산량. 게시된 각 수치에는 자체 단위와 현재 가격 또는 비교 가능한 가격으로 측정되었는지 여부가 명시되어 있습니다.",
+		"지역별 국내총생산(Gross Regional Domestic Product) - 성의 경제 생산량. 게시된 각 수치에는 자체 단위와 현재 가격 또는 비교 가능한 가격으로 측정되었는지 여부가 명시되어 있습니다.",
 	"guide.termIrcErcTitle": "IRC / ERC",
 	"guide.termIrcPrefix": "투자등록증명서(IRC):",
 	"guide.termIrcMid": "투자 등록 대상 프로젝트의 경우. 기업등록증명서(ERC):",

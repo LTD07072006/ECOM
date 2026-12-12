@@ -211,13 +211,13 @@ export const en = {
 	"map.coverageAria": "Geometry coverage",
 	"map.layersUnavailable": "Thematic layers are temporarily unavailable.",
 	"map.profileError":
-		"The profile could not be loaded. Select the place again to retry.",
+		"Could not load the profile. Select the place again to retry.",
 	"map.emptyPrompt":
 		"Select a province on the map or search by place name or code.",
 	"map.aria": "Interactive map of provincial boundaries",
 	"map.loading": "Loading provincial boundaries…",
 	"map.empty":
-		"No provincial boundaries have been published. Use place search to explore the catalog.",
+		"No provincial boundaries are published yet. Use place search to explore the catalog.",
 	"map.unavailable":
 		"The map is temporarily unavailable. Use place search to open a profile.",
 	"map.simplified": "Simplified provincial boundaries",
@@ -245,7 +245,7 @@ export const en = {
 	"mapResearch.currentLayer": "Use the current map layer",
 	"mapResearch.trendChange": "{from} → {to} · {difference} {unit}",
 	"mapResearch.trendUnavailable":
-		"At least two comparable annual periods with values are needed to calculate a change.",
+		"A change needs at least two comparable annual periods with values.",
 	"mapResearch.trendExcluded":
 		"{count} other layers are incompatible with this series.",
 	"mapResearch.trendTable": "Comparable annual observations",
@@ -442,7 +442,7 @@ export const en = {
 
 	"decision.title": "Explore a retail market",
 	"decision.lede":
-		"Compare published provincial context and check whether evidence is sufficient for a weighted assessment.",
+		"Compare published provincial context and check whether the evidence supports a weighted assessment.",
 	"decision.unavailable":
 		"Published data is temporarily unavailable. Try again later.",
 
@@ -468,7 +468,7 @@ export const en = {
 	"retail.evidenceNone":
 		"No customer needs study is available for the selected sector, segment and provinces.",
 	"retail.evidenceRequirement":
-		"A study needs a defined segment, covered locations, sample size, method, period and source before it can support an assessment.",
+		"A study needs a defined segment, covered locations, sample size, method, period and source to support an assessment.",
 	"retail.scoreTitle": "Weighted assessment",
 	"retail.scoreNote":
 		"Weights must total 100%. The calculation compares the selected provinces within this scenario.",
@@ -859,16 +859,16 @@ export const en = {
 	"retail.checkMissing": "Missing",
 	"retail.whatIfAction": "Exploratory weighted comparison (What-if)",
 	"retail.whatIfHeading":
-		"Exploratory contextual comparison — NOT an official score",
+		"Exploratory contextual comparison, not an official score",
 	"retail.whatIfDisclaimer":
-		"This preview applies your weights to comparable published context indicators for side-by-side exploration only. It does not replace published customer needs evidence or formal weighted scoring eligibility.",
+		"Applies your weights to comparable published indicators for side-by-side exploration only. It does not replace published customer needs evidence or formal weighted scoring.",
 	"retail.whatIfIneligible":
 		"Indicators not approved for official scoring: {labels}.",
 
 	"status.pageLink": "Track inquiry status",
 	"status.title": "Track your investment inquiry",
 	"status.intro":
-		"Enter your inquiry reference code and the email address used during submission to check current handling progress.",
+		"Enter your inquiry reference code and the email used to submit it to check handling progress.",
 	"status.referenceCode": "Reference code",
 	"status.referencePlaceholder": "INQ-2026-XXXXXXXX",
 	"status.email": "Submission email",
@@ -998,7 +998,7 @@ export const en = {
 	"layers.qualityUnavailableNote":
 		"Unavailable: no published figure for this province (distinct from zero).",
 
-	"proximity.title": "Spatial proximity filter (PostGIS ST_DWithin)",
+	"proximity.title": "Spatial proximity filter",
 	"proximity.kindLabel": "Infrastructure type",
 	"proximity.none": "No radius filter",
 	"proximity.radiusKm": "Max radius (km)",
@@ -1229,11 +1229,11 @@ export const en = {
 	"micro.calloutTitle":
 		"{iz} Industrial Parks · {rz} Residential & Urban Zones mapped",
 	"micro.calloutNote":
-		"Switch to the detailed tab to inspect every industrial zone, residential catchment, utility capacity, and locate pins on the zoomed map.",
+		"Open the detailed tab to inspect each industrial zone, residential catchment and utility capacity, and to place pins on the zoomed map.",
 	"micro.openFullDetail": "View full location detail & zone map",
 	"micro.mapFilterTitle": "Filter map locations",
 	"micro.mapFilterNote":
-		"Click any category to filter map pins or click 'Locate on map' on a zone card to fly directly to its coordinates.",
+		"Click a category to filter map pins, or use Locate on map on a zone card to fly to its coordinates.",
 	"micro.filterAll": "All locations",
 	"micro.badgeIndustrial": "Industrial Park / Hi-Tech",
 	"micro.badgeResidential": "Residential & Urban Zone",
@@ -1519,7 +1519,7 @@ export const en = {
 	"siteVisit.infrastructureKind.icd": "ICDs",
 	"siteVisit.infrastructureKind.industrial_park": "Industrial parks",
 	"siteVisit.infrastructureFilterNote":
-		"Showing published POIs within {radius} km of the candidate site. Counts include all nearby POIs; unchecked kinds are hidden from the map.",
+		"Showing published POIs within {radius} km of the candidate site. Counts cover all nearby POIs; unchecked kinds are hidden on the map.",
 	"siteVisit.infrastructureChooseCandidate":
 		"Choose or pin a candidate site to inspect nearby infrastructure.",
 	"siteVisit.noNearbyInfrastructure":
@@ -1613,7 +1613,7 @@ export const en = {
 	"notFound.body": "The page you requested does not exist or may have moved.",
 	"error.title": "Something went wrong",
 	"error.body":
-		"An unexpected error interrupted this page. Try reloading or return to the provincial map.",
+		"An unexpected error stopped this page. Reload it, or return to the provincial map.",
 	"error.retry": "Try again",
 	"layers.familyAria": "Indicator groups",
 	"layers.family.population": "Population",

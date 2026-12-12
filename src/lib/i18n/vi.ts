@@ -248,7 +248,7 @@ export const vi: Record<MessageKey, string> = {
 	"mapResearch.currentLayer": "Dùng lớp bản đồ hiện tại",
 	"mapResearch.trendChange": "{from} → {to} · {difference} {unit}",
 	"mapResearch.trendUnavailable":
-		"Cần số liệu của ít nhất hai kỳ năm tương thích để tính chênh lệch.",
+		"Cần ít nhất hai kỳ năm tương thích có số liệu để tính chênh lệch.",
 	"mapResearch.trendExcluded":
 		"{count} lớp khác không tương thích với chuỗi này.",
 	"mapResearch.trendTable": "Số liệu các kỳ năm tương thích",
@@ -448,7 +448,7 @@ export const vi: Record<MessageKey, string> = {
 
 	"decision.title": "Khảo sát thị trường bán lẻ",
 	"decision.lede":
-		"So sánh bối cảnh đã công bố của các tỉnh và kiểm tra xem bằng chứng đã đủ cho một đánh giá có trọng số hay chưa.",
+		"So sánh bối cảnh đã công bố của các tỉnh và kiểm tra xem bằng chứng có đủ cho một đánh giá có trọng số hay không.",
 	"decision.unavailable":
 		"Dữ liệu công bố tạm thời không khả dụng. Thử lại sau.",
 
@@ -474,7 +474,7 @@ export const vi: Record<MessageKey, string> = {
 	"retail.evidenceNone":
 		"Chưa có khảo sát nhu cầu khách hàng cho ngành, phân khúc và các tỉnh đã chọn.",
 	"retail.evidenceRequirement":
-		"Một nghiên cứu cần phân khúc xác định, địa bàn bao phủ, cỡ mẫu, phương pháp, kỳ và nguồn trước khi có thể hỗ trợ đánh giá.",
+		"Một nghiên cứu cần phân khúc xác định, địa bàn bao phủ, cỡ mẫu, phương pháp, kỳ và nguồn để hỗ trợ đánh giá.",
 	"retail.scoreTitle": "Đánh giá có trọng số",
 	"retail.scoreNote":
 		"Tổng trọng số phải bằng 100%. Phép tính so sánh các tỉnh đã chọn trong kịch bản này.",
@@ -865,16 +865,16 @@ export const vi: Record<MessageKey, string> = {
 	"retail.checkMissing": "Thiếu",
 	"retail.whatIfAction": "So sánh có trọng số tham khảo (What-if)",
 	"retail.whatIfHeading":
-		"So sánh bối cảnh tham khảo — KHÔNG phải điểm đánh giá chính thức",
+		"So sánh bối cảnh tham khảo, không phải điểm đánh giá chính thức",
 	"retail.whatIfDisclaimer":
-		"Chế độ này áp dụng trọng số lên các chỉ tiêu bối cảnh đã công bố có thể so sánh để tham khảo tương quan. Kết quả không thay thế bằng chứng nhu cầu khách hàng hay điều kiện chấm điểm chính thức.",
+		"Áp dụng trọng số của bạn lên các chỉ tiêu đã công bố có thể so sánh, chỉ để tham khảo song song. Kết quả không thay thế bằng chứng nhu cầu khách hàng đã công bố hay điều kiện chấm điểm có trọng số chính thức.",
 	"retail.whatIfIneligible":
 		"Chỉ tiêu chưa phê duyệt cho chấm điểm chính thức: {labels}.",
 
 	"status.pageLink": "Tra cứu trạng thái yêu cầu",
 	"status.title": "Tra cứu tiến độ yêu cầu đầu tư",
 	"status.intro":
-		"Nhập mã tham chiếu yêu cầu và email bạn đã dùng khi gửi để kiểm tra trạng thái xử lý hiện tại.",
+		"Nhập mã tham chiếu yêu cầu và email đã dùng khi gửi để kiểm tra tiến độ xử lý.",
 	"status.referenceCode": "Mã tham chiếu",
 	"status.referencePlaceholder": "INQ-2026-XXXXXXXX",
 	"status.email": "Email đã đăng ký",
@@ -1005,7 +1005,7 @@ export const vi: Record<MessageKey, string> = {
 	"layers.qualityUnavailableNote":
 		"Chưa có số liệu: địa bàn không có số liệu công bố (tách biệt hoàn toàn với giá trị 0).",
 
-	"proximity.title": "Lọc bán kính không gian (PostGIS ST_DWithin)",
+	"proximity.title": "Lọc bán kính không gian",
 	"proximity.kindLabel": "Loại hạ tầng",
 	"proximity.none": "Không lọc bán kính",
 	"proximity.radiusKm": "Bán kính tối đa (km)",
@@ -1236,11 +1236,11 @@ export const vi: Record<MessageKey, string> = {
 	"micro.calloutTitle":
 		"Đã gắn tọa độ {iz} Khu công nghiệp · {rz} Khu dân cư & Đô thị",
 	"micro.calloutNote":
-		"Chuyển sang tab Chi tiết để xem toàn bộ KCN, khu dân cư thương mại, hạ tầng điện/nước, bảng tổng hợp chỉ tiêu và định vị từng điểm trên bản đồ.",
+		"Mở tab Chi tiết để xem từng khu công nghiệp, vùng dân cư và công suất hạ tầng, và đặt ghim trên bản đồ thu phóng.",
 	"micro.openFullDetail": "Xem toàn bộ chi tiết địa phương & bản đồ điểm",
 	"micro.mapFilterTitle": "Bộ lọc vị trí chi tiết trên bản đồ",
 	"micro.mapFilterNote":
-		"Chọn nhóm bên dưới để lọc ghim trên bản đồ hoặc bấm 'Định vị trên bản đồ' ở từng thẻ để bay tới đúng tọa độ.",
+		"Chọn một nhóm để lọc ghim trên bản đồ, hoặc bấm Định vị trên bản đồ ở thẻ khu vực để bay tới tọa độ.",
 	"micro.filterAll": "Tất cả vị trí",
 	"micro.badgeIndustrial": "KCN / Khu CNC",
 	"micro.badgeResidential": "Khu dân cư / Đô thị",
@@ -1521,7 +1521,7 @@ export const vi: Record<MessageKey, string> = {
 	"siteVisit.infrastructureKind.icd": "ICD",
 	"siteVisit.infrastructureKind.industrial_park": "Khu công nghiệp",
 	"siteVisit.infrastructureFilterNote":
-		"Hiển thị POI đã công bố trong bán kính {radius} km quanh điểm ứng viên. Số lượng gồm toàn bộ POI lân cận; loại bị bỏ chọn sẽ ẩn trên bản đồ.",
+		"Hiển thị POI đã công bố trong bán kính {radius} km quanh điểm ứng viên. Số lượng bao gồm toàn bộ POI lân cận; loại bỏ chọn sẽ bị ẩn trên bản đồ.",
 	"siteVisit.infrastructureChooseCandidate":
 		"Hãy chọn hoặc ghim một điểm ứng viên để xem hạ tầng lân cận.",
 	"siteVisit.noNearbyInfrastructure":
@@ -1617,7 +1617,7 @@ export const vi: Record<MessageKey, string> = {
 		"Trang bạn yêu cầu không tồn tại hoặc đã được chuyển sang địa chỉ khác.",
 	"error.title": "Đã xảy ra sự cố",
 	"error.body":
-		"Một lỗi ngoài dự kiến đã làm gián đoạn trang này. Vui lòng thử tải lại hoặc quay về bản đồ cấp tỉnh.",
+		"Một lỗi ngoài dự kiến đã dừng trang này. Hãy tải lại, hoặc quay về bản đồ cấp tỉnh.",
 	"error.retry": "Thử lại",
 	"layers.familyAria": "Nhóm chỉ tiêu",
 	"layers.family.population": "Dân số",

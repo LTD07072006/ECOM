@@ -69,8 +69,8 @@ export const zhHans: Partial<Record<MessageKey, string>> = {
 	"district.compareHint": "选择两个或三个区域进行比较。计数仅涵盖关联地点。",
 	"district.empty": "没有符合条件的子区域。请尝试更改筛选条件。",
 	"retail.evidenceContext":
-		"全国背景：2025年住户生活水平调查包含家庭支出数据。这不是针对所选省份的零售客户需求研究，不能用于启用评分。",
-	"retail.evidenceSource": "国家统计局：2025年调查发布",
+		"全国住户调查提供支出背景。市场进入评分使用另行核实的省级客户需求证据。",
+	"retail.evidenceSource": "国家统计局住户调查（2024）",
 	"profile.parksExternal":
 		"浏览 Invest Vietnam 工业园区目录（外部网站；请核实当地详情和币种）。",
 	"region.saveName": "为此比较命名",
@@ -357,7 +357,7 @@ export const zhHans: Partial<Record<MessageKey, string>> = {
 	"retail.evidenceTitle": "客户需求证据",
 	"retail.evidenceNone": "没有适用于零售细分市场和所选省份的客户需求研究。",
 	"retail.evidenceRequirement":
-		"研究必须具备明确的细分市场、覆盖地点、样本量、方法、期间和来源，之后才能支持评估。",
+		"研究必须具备明确的细分市场、覆盖地点、样本量、方法、期间和来源，才能支持评估。",
 	"retail.scoreTitle": "加权评估",
 	"retail.scoreNote": "权重总和必须为100%。计算结果比较此情景中所选省份。",
 	"retail.weight": "{label}权重（%）",
@@ -638,7 +638,7 @@ export const zhHans: Partial<Record<MessageKey, string>> = {
 	"retail.criterionEnterprises": "新设企业",
 	"retail.criterionPopulation": "平均人口",
 	"retail.minimumCriterion": "最低{label}（{unit}）",
-	"retail.evidenceProvide": "提供经核实的客户需求研究元数据",
+	"retail.evidenceProvide": "记录自报的研究信息",
 	"retail.evidenceSegment": "目标客户细分",
 	"retail.evidenceSample": "样本量",
 	"retail.evidenceMethod": "研究方法",
@@ -706,14 +706,13 @@ export const zhHans: Partial<Record<MessageKey, string>> = {
 	"retail.checkReady": "已准备",
 	"retail.checkMissing": "缺失",
 	"retail.whatIfAction": "探索性加权比较（假设）",
-	"retail.whatIfHeading": "探索性背景比较——不是官方评分",
+	"retail.whatIfHeading": "探索性背景比较，并非官方评分",
 	"retail.whatIfDisclaimer":
-		"此预览仅将您的权重应用于可比较的已发布背景指标，以便并列探索。它不替代已发布的客户需求证据，也不代表正式加权评分资格。",
+		"将您的权重应用于可比较的已发布指标，仅供并列比较参考。不替代已发布的客户需求证据或正式加权评分资格。",
 	"retail.whatIfIneligible": "未获官方评分批准的指标：{labels}。",
 	"status.pageLink": "跟踪咨询状态",
 	"status.title": "跟踪您的投资咨询",
-	"status.intro":
-		"输入咨询参考代码和提交时使用的电子邮件地址，以查看当前处理进度。",
+	"status.intro": "输入咨询参考代码和提交时使用的电子邮件，以查看处理进度。",
 	"status.referenceCode": "参考代码",
 	"status.referencePlaceholder": "INQ-2026-XXXXXXXX",
 	"status.email": "提交邮箱",
@@ -791,7 +790,7 @@ export const zhHans: Partial<Record<MessageKey, string>> = {
 		"将假设与已发布统计数据分开记录（例如预期渠道组合、物流半径）。",
 	"decision.resetScenario": "重置已保存情景",
 	"decision.sensitivityWarning":
-		"标准化敏感性：添加或移除省份会重新计算最小值–最大值范围，并可能改变相对分数和排名。",
+		"更改所选省份会改变相对宏观分数。需求分数使用经核实研究的固定范围。",
 	"decision.exportScenarioJson": "导出情景（JSON）",
 	"decision.exportScenarioCsv": "导出情景（CSV）",
 	"decision.scenarioExported": "已导出情景报告（{format}），包含来源和时间戳。",
@@ -804,7 +803,7 @@ export const zhHans: Partial<Record<MessageKey, string>> = {
 	"layers.qualitySupportedNote":
 		"有依据：根据官方发布版本推导或协调（地图填充透明度较低）。",
 	"layers.qualityUnavailableNote": "不可用：该省没有已发布数据（不同于零）。",
-	"proximity.title": "空间邻近筛选（PostGIS ST_DWithin）",
+	"proximity.title": "空间邻近筛选",
 	"proximity.kindLabel": "基础设施类型",
 	"proximity.none": "无半径筛选",
 	"proximity.radiusKm": "最大半径（km）",
@@ -870,11 +869,11 @@ export const zhHans: Partial<Record<MessageKey, string>> = {
 	"micro.tabDetail": "详细区域与住宅",
 	"micro.calloutTitle": "已标注{iz}个工业园区 · {rz}个住宅与城市区域",
 	"micro.calloutNote":
-		"切换到详细标签页，查看每个工业区域、住宅服务圈和公用设施容量，并在放大的地图上定位标记。",
+		"打开详细标签页，查看每个工业区域、住宅服务圈和公用设施容量，并在放大的地图上放置标记。",
 	"micro.openFullDetail": "查看完整地点详情与区域地图",
 	"micro.mapFilterTitle": "筛选地图地点",
 	"micro.mapFilterNote":
-		"点击任意类别筛选地图标记，或点击区域卡片上的“在地图上定位”直接飞到其坐标。",
+		"点击类别筛选地图标记，或使用区域卡片上的“在地图上定位”飞到相应坐标。",
 	"micro.filterAll": "所有地点",
 	"micro.badgeIndustrial": "工业园区 / 高科技",
 	"micro.badgeResidential": "住宅与城市区域",
@@ -903,7 +902,7 @@ export const zhHans: Partial<Record<MessageKey, string>> = {
 	"notFound.title": "页面未找到",
 	"notFound.body": "您请求的页面不存在，或可能已移动。",
 	"error.title": "出了点问题",
-	"error.body": "意外错误中断了此页面。请尝试重新加载，或返回省级地图。",
+	"error.body": "意外错误中断了此页面。请重新加载，或返回省级地图。",
 	"error.retry": "重试",
 	"layers.familyAria": "指标组",
 	"layers.family.population": "人口",
