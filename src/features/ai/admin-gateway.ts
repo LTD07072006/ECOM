@@ -16,6 +16,7 @@ const urls = {
 const id = z
 	.string()
 	.regex(/^[a-zA-Z0-9][a-zA-Z0-9._:/-]{1,109}$/)
+	.refine((x) => !/^(codex|xkiro)\//i.test(x))
 	.refine((x) => !x.split("/").some((s) => !s || s === "." || s === ".."));
 const models = z
 	.array(id)
@@ -37,22 +38,34 @@ export const command = z.discriminatedUnion("action", [
 ]);
 const entry = z
 	.object({
-		name: provider,
+		name: z.literal("xkiro").optional(),
 		prefix: provider,
 		"base-url": z.string(),
 		keys: z.array(z.object({ "api-key": z.string().min(1) })).length(1),
 		models: z.array(z.object({ name: id })).min(1),
 	})
-	.refine((x) => x.name === x.prefix && x["base-url"] === urls[x.prefix]);
-const endpoint = "/v8/management/config/api-keys/openai-compatibility";
+	.refine(
+		(x) =>
+			x["base-url"] === urls[x.prefix] &&
+			(x.prefix === "codex" ? !x.name : x.name === x.prefix),
+	);
+// The native Codex executor translates Chat Completions to the Responses API.
+const endpoints = {
+	codex: "/v8/management/config/api-keys/codex",
+	xkiro: "/v8/management/config/api-keys/openai-compatibility",
+} as const;
+type Provider = keyof typeof endpoints;
 
-async function gateway(path: typeof endpoint | "/v1/models", body?: unknown) {
+async function gateway(
+	path: (typeof endpoints)[Provider] | "/v1/models",
+	body?: unknown,
+) {
 	const base = resolveClipProxyBaseUrl();
 	if (!base.endsWith("/v1")) throw new Error("Invalid gateway path");
 	const key =
-		path === endpoint
-			? process.env.CLIPROXY_MANAGEMENT_KEY
-			: process.env.CLIPROXY_API_KEY;
+		path === "/v1/models"
+			? process.env.CLIPROXY_API_KEY
+			: process.env.CLIPROXY_MANAGEMENT_KEY;
 	if (!key) throw new Error("Missing gateway credential");
 	const response = await fetch(base.slice(0, -3) + path, {
 		method: body === undefined ? "GET" : "PUT",
@@ -67,7 +80,7 @@ async function gateway(path: typeof endpoint | "/v1/models", body?: unknown) {
 	});
 	if (
 		response.status === 404 &&
-		path === endpoint &&
+		path !== "/v1/models" &&
 		body === undefined &&
 		(await response.json()).error === "not_found"
 	)
@@ -76,18 +89,23 @@ async function gateway(path: typeof endpoint | "/v1/models", body?: unknown) {
 	return response.json();
 }
 
-async function accounts() {
+async function accounts(provider: Provider) {
 	const list = z
 		.array(entry)
-		.max(2)
-		.parse(await gateway(endpoint));
-	if (new Set(list.map((x) => x.prefix)).size !== list.length)
-		throw new Error("Duplicate upstream");
+		.max(1)
+		.parse(await gateway(endpoints[provider]));
+	if (list.some((x) => x.prefix !== provider))
+		throw new Error("Unexpected upstream");
 	return list;
 }
 
 export async function readAdmin() {
-	const [providers, selected] = await Promise.all([accounts(), chatSettings()]);
+	const [codex, xkiro, selected] = await Promise.all([
+		accounts("codex"),
+		accounts("xkiro"),
+		chatSettings(),
+	]);
+	const providers = [...codex, ...xkiro];
 	const expected = providers.flatMap((p) =>
 		p.models.map((m) => `${p.prefix}/${m.name}`),
 	);
@@ -129,16 +147,18 @@ export async function updateAdmin(input: z.infer<typeof command>) {
 		}
 		const selected = await chatSettings();
 		if (selected?.some((x) => x.startsWith(`${input.provider}/`))) return 409;
-		const list = (await accounts()).filter((x) => x.prefix !== input.provider);
+		// Refuse to overwrite groups not owned by this single-account setup.
+		await accounts(input.provider);
+		const list = [];
 		if (input.action === "connect")
 			list.push({
-				name: input.provider,
+				...(input.provider === "xkiro" ? { name: input.provider } : {}),
 				prefix: input.provider,
 				"base-url": urls[input.provider],
 				keys: [{ "api-key": input.key }],
 				models: input.models.map((name) => ({ name })),
 			});
-		await gateway(endpoint, list);
+		await gateway(endpoints[input.provider], list);
 		return 200;
 	} finally {
 		writing = false;

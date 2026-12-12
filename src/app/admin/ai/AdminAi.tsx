@@ -45,8 +45,12 @@ export function AdminAi() {
 				if (!response.ok) throw response.status;
 				const data: Settings = await response.json();
 				setSettings(data);
-				setPrimary(data.selected[0] ?? "");
-				setFallback(data.selected[1] ?? "");
+				const [first, second] = data.selected;
+				const validPrimary = data.available.includes(first);
+				setPrimary(validPrimary ? first : "");
+				setFallback(
+					validPrimary && data.available.includes(second) ? second : "",
+				);
 				setMessage(success);
 			} catch (code) {
 				if (code === 401 || code === 403) setSettings(null);
@@ -261,7 +265,7 @@ export function AdminAi() {
 								/>
 							</label>
 							<label className="form-field">
-								Tên mô hình, mỗi dòng một tên
+								Tên mô hình, mỗi dòng một tên, không kèm codex/ hoặc xkiro/
 								<textarea
 									name="models"
 									required

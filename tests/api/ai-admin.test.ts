@@ -36,7 +36,10 @@ test("AI administration: only the steward can edit the isolated gateway; no key 
 		CLIPROXY_BASE_URL: "",
 	};
 	const old = new Map(Object.keys(env).map((k) => [k, process.env[k]]));
-	let providers: unknown[] = [];
+	const groups: Record<string, unknown[]> = {
+		codex: [],
+		"openai-compatibility": [],
+	};
 	let calls = 0;
 	let stale = false;
 	const server = Bun.serve({
@@ -51,24 +54,30 @@ test("AI administration: only the steward can edit the isolated gateway; no key 
 			) {
 				const data = stale
 					? []
-					: providers.flatMap((item) => {
-							const p = item as { prefix: string; models: { name: string }[] };
-							return p.models.map((m) => ({ id: `${p.prefix}/${m.name}` }));
-						});
+					: Object.values(groups)
+							.flat()
+							.flatMap((item) => {
+								const p = item as {
+									prefix: string;
+									models: { name: string }[];
+								};
+								return p.models.map((m) => ({ id: `${p.prefix}/${m.name}` }));
+							});
 				stale = false;
 				return Response.json({ data });
 			}
+			const group = path.replace(/^\/v8\/management\/config\/api-keys\//, "");
 			if (
-				path !== "/v8/management/config/api-keys/openai-compatibility" ||
+				!Object.hasOwn(groups, group) ||
 				r.headers.get("authorization") !== "Bearer qa-management"
 			)
 				return new Response(null, { status: 403 });
 			if (r.method === "PUT") {
-				providers = (await r.json()) as unknown[];
+				groups[group] = (await r.json()) as unknown[];
 				stale = true;
 				return Response.json({ status: "ok" });
 			}
-			return Response.json(providers);
+			return Response.json(groups[group]);
 		},
 	});
 	try {
@@ -139,7 +148,7 @@ test("AI administration: only the steward can edit the isolated gateway; no key 
 		const result = await send(account);
 		expect(result.status).toBe(200);
 		expect(result.headers.get("cache-control")).toContain("no-store");
-		expect(providers).toMatchObject([
+		expect(groups["openai-compatibility"]).toMatchObject([
 			{
 				prefix: "xkiro",
 				"base-url": "https://api.xkiro.com/v1",
@@ -154,6 +163,16 @@ test("AI administration: only the steward can edit the isolated gateway; no key 
 			(await send({ ...account, provider: "codex", models: ["qa-alt"] }))
 				.status,
 		).toBe(200);
+		expect(groups.codex).toMatchObject([
+			{
+				prefix: "codex",
+				"base-url": "https://api.openai.com/v1",
+				models: [{ name: "qa-alt" }],
+			},
+		]);
+		expect((await send({ ...account, models: ["xkiro/qa-test"] })).status).toBe(
+			400,
+		);
 		const order = ["xkiro/qa-test", "codex/qa-alt"];
 		expect((await send({ action: "save", models: order })).status).toBe(200);
 		expect(await chatSettings()).toEqual(order);
@@ -164,8 +183,8 @@ test("AI administration: only the steward can edit the isolated gateway; no key 
 		expect(
 			(await send({ action: "disconnect", provider: "xkiro" })).status,
 		).toBe(200);
-		expect(providers).toHaveLength(1);
-		expect(providers[0]).toMatchObject({
+		expect(groups["openai-compatibility"]).toHaveLength(0);
+		expect(groups.codex[0]).toMatchObject({
 			prefix: "codex",
 			keys: [{ "api-key": account.key }],
 		});

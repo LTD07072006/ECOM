@@ -1,4 +1,8 @@
 import { describe, expect, test } from "bun:test";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { saveChatSettings } from "../../src/features/ai/admin-settings";
 import { runInvestorChat } from "../../src/features/ai/investor-chat";
 
 const run = process.env.RUN_DB_TESTS === "1";
@@ -6,6 +10,70 @@ const run = process.env.RUN_DB_TESTS === "1";
 describe.skipIf(!run)(
 	"grounded multi-turn investor chat on live PostgreSQL",
 	() => {
+		test("managed chat is opt-in, strict and uses the saved order instead of environment defaults", async () => {
+			const dir = await mkdtemp(join(tmpdir(), "ecom-chat-"));
+			const calls: { model: string; strict: boolean }[] = [];
+			const server = Bun.serve({
+				hostname: "127.0.0.1",
+				port: 0,
+				async fetch(request) {
+					const body = (await request.json()) as {
+						model: string;
+						messages: { content: string }[];
+					};
+					calls.push({
+						model: body.model,
+						strict: body.messages[0].content.includes("Strict truthfulness"),
+					});
+					return new Response(null, { status: 503 });
+				},
+			});
+			const base = `http://127.0.0.1:${server.port}/v1`;
+			const env = {
+				ECOM_AI_SETTINGS_DIR: dir,
+				ECOM_AI_CHAT_PROVIDER: "xkiro",
+				ECOM_AI_CHAT_MODE: "hybrid",
+				XKIRO_BASE_URL: base,
+				XKIRO_API_KEY: "qa",
+				XKIRO_CHAT_MODEL: "qa-default",
+				XKIRO_CHAT_FALLBACK_MODEL: "qa-default",
+				CLIPROXY_BASE_URL: base,
+				CLIPROXY_API_KEY: "qa",
+			};
+			const old = new Map(Object.keys(env).map((k) => [k, process.env[k]]));
+			const ask = (useAi: boolean) =>
+				runInvestorChat({
+					useAi,
+					locale: "vi",
+					messages: [
+						{
+							role: "user",
+							content: "So sánh Hà Nội và Hải Phòng cho ngành bán lẻ (retail)",
+						},
+					],
+				});
+			try {
+				Object.assign(process.env, env);
+				expect((await ask(true)).model).toBe("grounded-rules");
+				await writeFile(join(dir, "chat.json"), "{bad");
+				expect((await ask(true)).model).toBe("grounded-rules");
+				const models = ["xkiro/qa-first", "codex/qa-next"];
+				await saveChatSettings(models);
+				expect((await ask(false)).model).toBe("grounded-rules");
+				expect(calls).toEqual([]);
+				expect((await ask(true)).model).toBe("grounded-rules");
+				expect(calls).toEqual(models.map((model) => ({ model, strict: true })));
+				delete process.env.ECOM_AI_SETTINGS_DIR;
+				await ask(true);
+				expect(calls.at(-1)).toEqual({ model: "qa-default", strict: false });
+			} finally {
+				server.stop(true);
+				for (const [k, v] of old)
+					if (v === undefined) delete process.env[k];
+					else process.env[k] = v;
+				await rm(dir, { recursive: true, force: true });
+			}
+		});
 		test("carries province and retail sector context across turns and cites published legal/survey gaps", async () => {
 			const turn1 = await runInvestorChat({
 				messages: [
