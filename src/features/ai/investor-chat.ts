@@ -2,10 +2,12 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { safeSourceUrl } from "../../lib/source-url";
 import { loadInvestmentIncentives } from "../decision/investment-incentives-repository";
 import { loadLegalChecklistBySector } from "../decision/legal-readiness-repository";
+import { marketActorDataGap } from "../decision/market-actors";
 import { loadVerifiedMarketActors } from "../decision/market-actors-repository";
 import { loadPublishedSurveyStudies } from "../decision/survey-evidence-repository";
 import { loadDatabaseCatalog } from "../geography/database-repository";
 import { searchParcels } from "../parcels/repository";
+import { chatRouteSignal, chatSettings } from "./admin-settings";
 import {
 	type AiChatMode,
 	aiConfigured,
@@ -17,9 +19,7 @@ import {
 	resolveChatProvider,
 	xkiroConfigured,
 } from "./client";
-import { chatRouteSignal, chatSettings } from "./admin-settings";
 import { runClipProxyChatCompletion } from "./cliproxy-chat";
-import { runXkiroChatCompletion } from "./xkiro-chat";
 import {
 	type ChatCitation,
 	type ChatEvidenceBundle,
@@ -31,6 +31,7 @@ import {
 	redactPii,
 	verifyChatReply,
 } from "./investor-chat-intent";
+import { runXkiroChatCompletion } from "./xkiro-chat";
 
 export type InvestorChatResponse = GroundedChatResult & {
 	context: {
@@ -363,11 +364,7 @@ export async function runInvestorChat(input: {
 		};
 	});
 	if (needCompetition && marketActorEvidence.length === 0) {
-		dataGaps.push(
-			input.locale === "vi"
-				? "Chưa có dữ liệu đối thủ/nhà phân phối/nhà cung cấp đạt kiểm chứng 4 mắt và bản quyền nguồn (M03/R4)."
-				: "No four-eyes verified, license-cleared competitors, distributors, or suppliers are available yet (M03/R4).",
-		);
+		dataGaps.push(marketActorDataGap[input.locale]);
 	}
 
 	const evidence: ChatEvidenceBundle = {

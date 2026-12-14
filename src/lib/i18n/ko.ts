@@ -39,7 +39,7 @@ export const ko: Partial<Record<MessageKey, string>> = {
 	"screen.verificationContact": "산업단지 관리기관에 문의",
 	"screen.verificationDraft": "확인 체크리스트를 열고 문의 초안 작성",
 	"screen.verificationIntro": "다음 항목을 확인해 주세요:",
-	"district.tab": "지구 및 하위 지역",
+	"district.tab": "사·프엉·특구",
 	"district.current": "현재 코뮌 수준 단위",
 	"district.advisory": "자문지역 · 현재 행정단위가 아님",
 	"district.noMembership":
@@ -71,7 +71,7 @@ export const ko: Partial<Record<MessageKey, string>> = {
 	"district.urban": "도시 지역",
 	"district.industrial": "산업지역",
 	"district.gateway": "물류게이트웨이",
-	"district.ward_cluster": "현재의 구와 공동체",
+	"district.ward_cluster": "사·프엉·특구",
 	"district.compare": "비교",
 	"district.compareHint":
 		"비교할 영역을 2~3개 선택하세요. 표지에 연결된 사이트만 계산됩니다.",

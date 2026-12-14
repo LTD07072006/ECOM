@@ -1,13 +1,14 @@
+import { withCommuneReference } from "../../../../../features/geography/commune-reference";
 import {
 	loadDatabaseCatalog,
 	loadPublishedCommuneBoundary,
 	loadPublishedProvinceCommuneBoundaries,
 } from "../../../../../features/geography/database-repository";
-import { getProvinceDistricts } from "../../../../../features/map/province-districts";
 import {
 	isLocalDemoCatalogEnabled,
 	loadLocalBundleCatalog,
 } from "../../../../../features/geography/local-bundle";
+import { getProvinceDistricts } from "../../../../../features/map/province-districts";
 import {
 	boundedQuery,
 	observeApi,
@@ -22,15 +23,13 @@ async function loadLocalDistricts(
 ) {
 	const catalog = loadLocalBundleCatalog();
 	const province = catalog.geographies.find(
-		(geography) => geography.id === geoId,
+		(geography) => geography.id === geoId && geography.level === "province",
 	);
 	if (!province) return error("Province not found.", 404);
 
 	const districts = getProvinceDistricts(province, catalog.geographies);
 	return json({
-		data: unit
-			? districts.find((district) => district.id === unit.toLowerCase())
-			: districts,
+		data: unit ? null : districts.map(withCommuneReference),
 		...(!unit && includeBoundaries ? { boundaries: {} } : {}),
 	});
 }
@@ -83,7 +82,9 @@ export function GET(
 				? await loadPublishedProvinceCommuneBoundaries(id)
 				: undefined;
 			return json({
-				data: getProvinceDistricts(province, children.geographies),
+				data: getProvinceDistricts(province, children.geographies).map(
+					withCommuneReference,
+				),
 				...(boundaries ? { boundaries } : {}),
 			});
 		} catch {

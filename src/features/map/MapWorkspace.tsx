@@ -23,6 +23,7 @@ import { AdminBreadcrumbBar } from "./AdminBreadcrumbBar";
 import {
 	buildCustomerNeedsOverlayGeoJson,
 	type CustomerNeedsFeatureProperties,
+	unmetNeedsColor,
 } from "./customer-needs-overlay";
 import { buildEcommerceAndWhitespaceLayers } from "./ecommerce-layers";
 import { readFilterInputs, summarizeLayerValues } from "./filters";
@@ -39,6 +40,10 @@ import {
 	type ProvinceInfrastructureItem,
 } from "./layers";
 import {
+	buildCommuneOverlayGeoJson,
+	computeMicroCategoryCounts,
+} from "./map-inspector";
+import {
 	evaluateResearchCriteria,
 	locateRetailPilot,
 	type ResearchCriterion,
@@ -53,15 +58,23 @@ import {
 	toProvinceRoadNetworkGeoJson,
 	toProvinceZoneFootprintsGeoJson,
 } from "./province-detail-locations";
-import type { ProvinceDistrictProfile } from "./province-districts";
+import {
+	communeAtPoint,
+	type ProvinceDistrictProfile,
+} from "./province-districts";
+import { timelineLayers } from "./provincial-2026";
 import {
 	type CatchmentCenter,
 	catchmentRadii,
 	type ProvinceProximityMatch,
 	toCatchmentRingsGeoJson,
 } from "./proximity";
-import { resolveLayerForYear, type TimeSeriesYear } from "./time-series";
 import { TimeSeriesSlider } from "./TimeSeriesSlider";
+import {
+	availableYears,
+	resolveLayerForYear,
+	type TimeSeriesYear,
+} from "./time-series";
 import {
 	BOUNDARIES_LAYER,
 	MAP_OWNED_PARAMS,
@@ -75,26 +88,50 @@ import {
 	type WardChoroplethMetric,
 } from "./ward-choropleth";
 
-const RegionPanel = dynamic(() =>
-	import("../regions/RegionPanel").then((mod) => mod.RegionPanel),
+function WorkspacePanelLoading() {
+	const { t } = useI18n();
+	return (
+		<div
+			className="panel"
+			role="status"
+			aria-busy="true"
+			data-testid="workspace-panel-loading"
+		>
+			{t("common.loading")}
+		</div>
+	);
+}
+
+const RegionPanel = dynamic(
+	() => import("../regions/RegionPanel").then((mod) => mod.RegionPanel),
+	{ loading: WorkspacePanelLoading },
 );
-const RetailPilotPanel = dynamic(() =>
-	import("./RetailPilotPanel").then((mod) => mod.RetailPilotPanel),
+const RetailPilotPanel = dynamic(
+	() => import("./RetailPilotPanel").then((mod) => mod.RetailPilotPanel),
+	{ loading: WorkspacePanelLoading },
 );
-const ProvinceTrend = dynamic(() =>
-	import("./ProvinceTrend").then((mod) => mod.ProvinceTrend),
+const ProvinceTrend = dynamic(
+	() => import("./ProvinceTrend").then((mod) => mod.ProvinceTrend),
+	{ loading: WorkspacePanelLoading },
 );
-const RoadConnectivity = dynamic(() =>
-	import("./RoadConnectivity").then((mod) => mod.RoadConnectivity),
+const RoadConnectivity = dynamic(
+	() => import("./RoadConnectivity").then((mod) => mod.RoadConnectivity),
+	{ loading: WorkspacePanelLoading },
 );
-const GeoProfilePanel = dynamic(() =>
-	import("../profile/GeoProfilePanel").then((mod) => mod.GeoProfilePanel),
+const GeoProfilePanel = dynamic(
+	() => import("../profile/GeoProfilePanel").then((mod) => mod.GeoProfilePanel),
+	{ loading: WorkspacePanelLoading },
 );
-const ResearchFilters = dynamic(() =>
-	import("./ResearchFilters").then((mod) => mod.ResearchFilters),
+const ResearchFilters = dynamic(
+	() => import("./ResearchFilters").then((mod) => mod.ResearchFilters),
+	{ loading: WorkspacePanelLoading },
 );
 
+const CLIENT_MAP_LAYERS_TTL_MS = 5 * 60_000;
+let cachedMapLayers: { expiresAt: number; data: MapLayers } | null = null;
+
 type Coverage = {
+	communes: number;
 	total: number;
 	pointOnly: number;
 	boundaryReady: number;
@@ -113,8 +150,43 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 	const [hoveredId, setHoveredId] = useState<string | null>(null);
 	const [shortlistIds, setShortlistIds] = useState<string[]>([]);
 	const [profileError, setProfileError] = useState(false);
+	const stageElement = useRef<HTMLDivElement>(null);
+	useEffect(() => {
+		const stage = stageElement.current;
+		if (!stage) return;
+		const fitStage = () => {
+			if (!window.matchMedia("(min-width: 64rem)").matches) {
+				stage.style.removeProperty("--desktop-map-height");
+				return;
+			}
+			const top = stage.getBoundingClientRect().top + window.scrollY;
+			const height = Math.max(
+				580,
+				Math.min(840, window.innerHeight - top - 12),
+			);
+			const value = `${Math.floor(height)}px`;
+			if (stage.style.getPropertyValue("--desktop-map-height") !== value)
+				stage.style.setProperty("--desktop-map-height", value);
+		};
+		const observer = new ResizeObserver(fitStage);
+		for (const element of stage
+			.closest(".workspace")
+			?.querySelectorAll(".stage-head, .map-toolbar, .workspace-search") ?? [])
+			observer.observe(element);
+		const header = document.querySelector("header");
+		if (header) observer.observe(header);
+		window.addEventListener("resize", fitStage);
+		fitStage();
+		return () => {
+			observer.disconnect();
+			window.removeEventListener("resize", fitStage);
+		};
+	}, []);
+	const [searchResetVersion, setSearchResetVersion] = useState(0);
 	const [layers, setLayers] = useState<MapLayers | null>(null);
 	const [layerError, setLayerError] = useState(false);
+	const [layerRetry, setLayerRetry] = useState(0);
+	const [failedBoundaries, setFailedBoundaries] = useState<string | null>(null);
 	const [layerId, setLayerId] = useState("");
 	const [showAirports, setShowAirports] = useState(false);
 	const [extraKinds, setExtraKinds] = useState<InfrastructureKind[]>([]);
@@ -151,10 +223,18 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 	const [district, setDistrict] = useState<ProvinceDistrictProfile | null>(
 		null,
 	);
+	const districtParentId =
+		profile?.level === "province"
+			? profile.id
+			: profile?.level === "commune"
+				? profile.parentId
+				: null;
 	const [provinceDistricts, setProvinceDistricts] = useState<
 		ProvinceDistrictProfile[]
 	>([]);
 	const [districtsLoading, setDistrictsLoading] = useState(false);
+	const [districtsFailed, setDistrictsFailed] = useState(false);
+	const [districtRetry, setDistrictRetry] = useState(0);
 	const [selectedYear, setSelectedYear] = useState<TimeSeriesYear>(2025);
 	const [isPlayingTimeline, setIsPlayingTimeline] = useState(false);
 	const [showCustomerNeeds, setShowCustomerNeeds] = useState(false);
@@ -173,12 +253,8 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 	);
 	const [radius, setRadius] = useState(0);
 	const location = focusedLocation ?? pickedSite;
-	const longitude =
-		location?.longitude ??
-		(district?.scope === "advisory" ? district.longitude : null);
-	const latitude =
-		location?.latitude ??
-		(district?.scope === "advisory" ? district.latitude : null);
+	const longitude = location?.longitude ?? district?.longitude ?? null;
+	const latitude = location?.latitude ?? district?.latitude ?? null;
 	const center = useMemo<CatchmentCenter | null>(
 		() =>
 			!regionMode && longitude !== null && latitude !== null
@@ -187,30 +263,37 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 		[regionMode, longitude, latitude],
 	);
 	useEffect(() => {
-		if (!profile?.id) {
-			setProvinceDistricts([]);
+		setProvinceDistricts([]);
+		setDistrictsFailed(false);
+		if (!districtParentId) {
 			setDistrictsLoading(false);
 			return;
 		}
 		const controller = new AbortController();
 		setDistrictsLoading(true);
-		fetch(`/api/geographies/${profile.id}/districts`, {
+		fetch(`/api/geographies/${districtParentId}/districts`, {
 			signal: controller.signal,
+			cache: districtRetry ? "reload" : "default",
 		})
-			.then((res) => res.json())
+			.then((res) => {
+				if (!res.ok) throw new Error("Sub-area request failed");
+				return res.json();
+			})
 			.then((body) => {
 				if (!controller.signal.aborted) {
-					setProvinceDistricts(Array.isArray(body?.data) ? body.data : []);
+					if (!Array.isArray(body?.data)) throw new Error("Missing sub-areas");
+					setProvinceDistricts(body.data);
 					setDistrictsLoading(false);
 				}
 			})
 			.catch(() => {
 				if (!controller.signal.aborted) {
+					setDistrictsFailed(true);
 					setDistrictsLoading(false);
 				}
 			});
 		return () => controller.abort();
-	}, [profile?.id]);
+	}, [districtParentId, districtRetry]);
 
 	useEffect(() => {
 		if (!showCustomerNeeds) return;
@@ -252,49 +335,50 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 	}, [showCustomerNeeds]);
 
 	useEffect(() => {
-		if (!profile?.id || wardMetric === "off") return;
+		if (profile?.level !== "province" || regionMode) return;
 		if (communeBoundaries?.provinceId === profile.id) return;
 		const controller = new AbortController();
 		const pid = profile.id;
+		setFailedBoundaries(null);
 		void fetch(
 			`/api/geographies/${encodeURIComponent(pid)}/districts?boundaries=1`,
-			{ signal: controller.signal },
+			{
+				signal: controller.signal,
+				cache: districtRetry ? "reload" : "default",
+			},
 		)
 			.then(async (res) => {
-				if (!res.ok) return;
+				if (!res.ok) throw new Error("Commune boundaries unavailable");
 				const body = (await res.json()) as {
 					boundaries?: Record<string, Polygon | MultiPolygon>;
 				};
-				if (!controller.signal.aborted && body.boundaries) {
+				if (
+					!body?.boundaries ||
+					typeof body.boundaries !== "object" ||
+					Array.isArray(body.boundaries) ||
+					!Object.values(body.boundaries).every(
+						(shape) =>
+							(shape?.type === "Polygon" || shape?.type === "MultiPolygon") &&
+							Array.isArray(shape.coordinates),
+					)
+				)
+					throw new Error("Invalid commune boundaries");
+				if (!controller.signal.aborted) {
 					setCommuneBoundaries({ provinceId: pid, data: body.boundaries });
 				}
 			})
-			.catch(() => {});
+			.catch(() => {
+				if (!controller.signal.aborted) setFailedBoundaries(pid);
+			});
 		return () => controller.abort();
-	}, [profile?.id, wardMetric, communeBoundaries?.provinceId]);
+	}, [
+		profile?.id,
+		profile?.level,
+		regionMode,
+		communeBoundaries?.provinceId,
+		districtRetry,
+	]);
 
-	useEffect(() => {
-		if (!isPlayingTimeline) return;
-		if (
-			typeof window !== "undefined" &&
-			window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
-		) {
-			setIsPlayingTimeline(false);
-			return;
-		}
-		const timer = setInterval(() => {
-			setSelectedYear((prev) =>
-				prev === 2022
-					? 2023
-					: prev === 2023
-						? 2024
-						: prev === 2024
-							? 2025
-							: 2022,
-			);
-		}, 1100);
-		return () => clearInterval(timer);
-	}, [isPlayingTimeline]);
 	const catchment = useMemo(
 		() =>
 			toCatchmentRingsGeoJson(
@@ -352,13 +436,49 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 	}, []);
 
 	useEffect(() => {
+		if (
+			!layerRetry &&
+			cachedMapLayers &&
+			cachedMapLayers.expiresAt > Date.now()
+		) {
+			setLayers(cachedMapLayers.data);
+			markClientJourneyStage("map");
+			return;
+		}
 		const request = new AbortController();
 		const cancelIdle = scheduleWhenIdle(() => {
-			void fetch("/api/map/layers", { signal: request.signal })
+			void fetch("/api/map/layers", {
+				signal: request.signal,
+				cache: layerRetry ? "reload" : "default",
+			})
 				.then(async (response) => {
 					if (!response.ok) throw new Error("Layer request failed");
 					const result: { data: MapLayers } = await response.json();
+					const data = result?.data;
+					if (
+						!Array.isArray(data?.indicators) ||
+						!data.indicators.every(
+							(item) =>
+								item &&
+								typeof item.id === "string" &&
+								typeof item.indicator === "string" &&
+								typeof item.period === "string" &&
+								item.dataset?.source &&
+								item.values &&
+								typeof item.values === "object" &&
+								!Array.isArray(item.values),
+						) ||
+						(data.infrastructure !== null &&
+							(!Array.isArray(data.infrastructure?.points?.features) ||
+								!data.infrastructure.dataset?.source))
+					) {
+						throw new Error("Invalid map layer response");
+					}
 					if (!request.signal.aborted) {
+						cachedMapLayers = {
+							expiresAt: Date.now() + CLIENT_MAP_LAYERS_TTL_MS,
+							data: result.data,
+						};
 						setLayers(result.data);
 						markClientJourneyStage("map");
 					}
@@ -371,7 +491,7 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 			cancelIdle();
 			request.abort();
 		};
-	}, []);
+	}, [layerRetry]);
 
 	const openProfile = useCallback((id: string) => {
 		setDistrict(null);
@@ -401,6 +521,9 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 
 	const selectSearchResult = useCallback((result: Profile) => {
 		pending.current?.abort();
+		setDistrict(null);
+		setFocusedLocation(null);
+		setPickedSite(null);
 		setFocusedRetail(null);
 		setRequestedPlace("");
 		setProfileError(false);
@@ -413,18 +536,19 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 			const state = readMapState(window.location.search);
 			const sharedRegions = readRegionIds(window.location.search);
 			setLayerId(state.layer);
+			setIsPlayingTimeline(false);
+			setSelectedYear(state.year ?? 2025);
 			setShowAirports(state.airports);
 			setResearchCriteria(state.criteria ?? []);
 			setShowRetail(state.retail ?? false);
+			setDistrict(null);
+			setFocusedLocation(null);
+			setPickedSite(null);
 			setFocusedRetail(null);
 			setFilterMin(state.filter.min === null ? "" : String(state.filter.min));
 			setFilterMax(state.filter.max === null ? "" : String(state.filter.max));
-			if (sharedRegions[0].length > 0 || sharedRegions[1].length > 0) {
-				setRegions(sharedRegions);
-				setRegionMode(true);
-			} else {
-				setRegions([[], []]);
-			}
+			setRegions(sharedRegions);
+			setRegionMode(sharedRegions.some((ids) => ids.length > 0));
 			setProfile(null);
 			setProfileError(false);
 			if (state.province) openProfile(state.province);
@@ -459,9 +583,18 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 			: profile?.level === "commune"
 				? profile.parentId
 				: null;
+	const timeline = useMemo(
+		() =>
+			timelineLayers(
+				mergedLayers?.indicators ?? [],
+				provinces,
+				locale === "vi",
+			),
+		[mergedLayers, provinces, locale],
+	);
 	const activeLayer =
 		layerId && layerId !== BOUNDARIES_LAYER
-			? (mergedLayers?.indicators.find((layer) => layer.id === layerId) ?? null)
+			? (timeline.find((layer) => layer.id === layerId) ?? null)
 			: null;
 	const baseDisplayLayer = useMemo(() => {
 		if (layerId === BOUNDARIES_LAYER) return null;
@@ -475,22 +608,53 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 	const timeSliced = useMemo(
 		() =>
 			baseDisplayLayer
-				? resolveLayerForYear(
-						mergedLayers?.indicators ?? [],
-						baseDisplayLayer,
-						selectedYear,
-					)
+				? resolveLayerForYear(timeline, baseDisplayLayer, selectedYear)
 				: null,
-		[baseDisplayLayer, mergedLayers?.indicators, selectedYear],
+		[baseDisplayLayer, timeline, selectedYear],
 	);
-	const displayLayer = timeSliced?.layer ?? baseDisplayLayer;
-
+	const years = useMemo(
+		() => (baseDisplayLayer ? availableYears(timeline, baseDisplayLayer) : []),
+		[baseDisplayLayer, timeline],
+	);
+	const displayLayer = useMemo(
+		() =>
+			timeSliced?.dataOrigin === "projection"
+				? { ...timeSliced.layer, indicator: "POP_PROJECTION" }
+				: timeSliced?.dataOrigin === "backcast" && locale === "en"
+					? { ...timeSliced.layer, period: `${timeSliced.year} (backcast)` }
+					: (timeSliced?.layer ?? null),
+		[timeSliced, locale],
+	);
+	const effectiveYear = years.length ? timeSliced?.year : undefined;
+	// The selector lists indicators from the catalog, while the URL can point at a generated period.
+	const catalogLayerId = baseDisplayLayer?.periodKind
+		? mergedLayers?.indicators.find(
+				(item) =>
+					item.indicator === baseDisplayLayer.indicator &&
+					item.period.includes("2025"),
+			)?.id
+		: baseDisplayLayer?.id;
 	useEffect(() => {
-		if (!baseDisplayLayer && isPlayingTimeline) {
+		if (effectiveYear) setSelectedYear(effectiveYear);
+	}, [effectiveYear]);
+	useEffect(() => {
+		if (!isPlayingTimeline) return;
+		if (
+			years.length < 2 ||
+			window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+		) {
 			setIsPlayingTimeline(false);
+			return;
 		}
-	}, [baseDisplayLayer, isPlayingTimeline]);
-
+		const timer = window.setInterval(
+			() =>
+				setSelectedYear(
+					(prev) => years[(years.indexOf(prev) + 1) % years.length],
+				),
+			1100,
+		);
+		return () => window.clearInterval(timer);
+	}, [isPlayingTimeline, years]);
 	const customerNeedsGeoJson = useMemo<FeatureCollection<
 		Point,
 		CustomerNeedsFeatureProperties
@@ -501,7 +665,7 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 
 	const wardChoroplethGeoJson = useMemo(() => {
 		if (
-			!profile ||
+			profile?.level !== "province" ||
 			regionMode ||
 			wardMetric === "off" ||
 			provinceDistricts.length === 0
@@ -512,32 +676,27 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 			communeBoundaries?.provinceId === profile.id
 				? communeBoundaries.data
 				: undefined;
-		const densityLayer = layers?.indicators.find(
-			(item) => item.indicator === "POP_DENSITY",
-		);
-		const urbanLayer = layers?.indicators.find(
-			(item) => item.indicator === "URBANIZATION_RATE",
-		);
-		const baseline = {
-			density: densityLayer?.values[profile.id] ?? null,
-			urbanization: urbanLayer?.values[profile.id] ?? null,
-			centerLat: profile.latitude,
-			centerLng: profile.longitude,
-		};
 		return buildWardChoroplethGeoJson(
 			provinceDistricts,
 			wardMetric,
 			boundaries,
-			baseline,
 		);
-	}, [
-		profile,
-		regionMode,
-		wardMetric,
-		provinceDistricts,
-		communeBoundaries,
-		layers?.indicators,
-	]);
+	}, [profile, regionMode, wardMetric, provinceDistricts, communeBoundaries]);
+
+	const communeOverlayGeoJson = useMemo(() => {
+		if (
+			profile?.level !== "province" ||
+			regionMode ||
+			provinceDistricts.length === 0
+		) {
+			return null;
+		}
+		const boundaries =
+			communeBoundaries?.provinceId === profile.id
+				? communeBoundaries.data
+				: undefined;
+		return buildCommuneOverlayGeoJson(provinceDistricts, boundaries);
+	}, [profile, regionMode, provinceDistricts, communeBoundaries]);
 
 	const activeFamily: IndicatorFamily | null = displayLayer
 		? layerFamily(displayLayer.indicator)
@@ -604,21 +763,23 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 	const research = useMemo(() => {
 		if (!mergedLayers) return null;
 		const criteria =
-			baseDisplayLayer && filterReady
+			displayLayer && filterReady
 				? [
-						{ layerId: baseDisplayLayer.id, min: filterMin, max: filterMax },
+						{ layerId: displayLayer.id, min: filterMin, max: filterMax },
 						...researchCriteria,
 					]
 				: researchCriteria;
 		return evaluateResearchCriteria(
 			provinces.map((item) => item.id),
-			mergedLayers.indicators,
+			displayLayer
+				? [...mergedLayers.indicators, displayLayer]
+				: mergedLayers.indicators,
 			criteria,
 		);
 	}, [
 		mergedLayers,
 		provinces,
-		baseDisplayLayer,
+		displayLayer,
 		filterReady,
 		filterMin,
 		filterMax,
@@ -635,17 +796,20 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 	}, [layerMatchIds, proximityResult]);
 
 	useEffect(() => {
-		if (!restored) return;
+		if (!restored || (!mergedLayers && !layerError)) return;
 		const inputs = readFilterInputs(filterMin, filterMax);
 		const validFilter =
 			inputs.invalid || inputs.inverted
 				? { min: null, max: null }
 				: inputs.filter;
 		const hasFilterBound = validFilter.min !== null || validFilter.max !== null;
-		const urlLayer =
-			layerId || (hasFilterBound && displayLayer ? displayLayer.id : "");
+		const urlLayer = timeSliced?.layer.periodKind
+			? timeSliced.layer.id
+			: (activeLayer?.periodKind ? catalogLayerId : layerId) ||
+				(hasFilterBound && baseDisplayLayer ? baseDisplayLayer.id : "");
 		const query = mapStateQuery({
 			layer: urlLayer,
+			year: urlLayer || effectiveYear !== 2025 ? effectiveYear : undefined,
 			province: requestedPlace || selectedProvince || "",
 			filter: validFilter,
 			airports: showAirports,
@@ -662,8 +826,14 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 			window.history.replaceState(window.history.state, "", url);
 	}, [
 		restored,
+		mergedLayers,
+		layerError,
 		layerId,
-		displayLayer,
+		baseDisplayLayer,
+		effectiveYear,
+		activeLayer,
+		catalogLayerId,
+		timeSliced,
 		requestedPlace,
 		selectedProvince,
 		filterMin,
@@ -772,14 +942,16 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 		[layers, selectedProvince],
 	);
 	const provinceMicroData = useMemo(() => {
-		if (!profile || regionMode) return null;
+		if (profile?.level !== "province" || regionMode) return null;
 		const allLocations = getProvinceMicroLocations(
 			profile,
 			provinceInfrastructure,
 		);
 		const filtered = district
-			? allLocations.filter((item) =>
-					district.linkedMicroLocationIds.includes(item.id),
+			? allLocations.filter(
+					(item) =>
+						district.linkedMicroLocationIds.includes(item.id) ||
+						communeAtPoint([district], item)?.id === district.id,
 				)
 			: microCategoryFilter === "all"
 				? allLocations
@@ -788,6 +960,7 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 			points: toProvinceMicroLocationGeoJson(filtered, locale),
 			zones: toProvinceZoneFootprintsGeoJson(filtered, locale),
 			roads: toProvinceRoadNetworkGeoJson(profile, filtered, locale),
+			counts: computeMicroCategoryCounts(allLocations),
 		};
 	}, [
 		profile,
@@ -800,6 +973,7 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 
 	const resetProvinceSelection = useCallback(() => {
 		pending.current?.abort();
+		setSearchResetVersion((version) => version + 1);
 		setProfile(null);
 		setRequestedPlace("");
 		setFocusedLocation(null);
@@ -841,7 +1015,10 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 					{displayLayer && (
 						<span>
 							{unitLabel(locale, displayLayer.unit)} ·{" "}
-							{t("layers.covered", { count: coveredCount })} ·{" "}
+							{t("layers.covered", {
+								count: `${coveredCount}/${provinces.length}`,
+							})}{" "}
+							·{" "}
 						</span>
 					)}
 					<aside
@@ -861,7 +1038,9 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 			{/* Search and the trail it answers to share one place column. */}
 			<div className="workspace-search">
 				<GeoSearch
+					resetVersion={searchResetVersion}
 					onSelect={selectSearchResult}
+					layers={mergedLayers?.indicators}
 					action={
 						<button
 							type="button"
@@ -874,13 +1053,21 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 					}
 				/>
 				<AdminBreadcrumbBar
+					key={profile?.id}
 					profile={profile}
 					district={district}
 					districts={provinceDistricts}
 					districtsLoading={districtsLoading}
+					districtsFailed={districtsFailed}
+					onRetry={() => setDistrictRetry((attempt) => attempt + 1)}
 					totalProvinces={coverage.total}
+					totalCommunes={coverage.communes}
 					onResetCountry={resetProvinceSelection}
-					onResetDistrict={() => setDistrict(null)}
+					onResetDistrict={() => {
+						if (profile?.level === "commune" && profile.parentId)
+							openProfile(profile.parentId);
+						else setDistrict(null);
+					}}
 					onSelectDistrict={(item) => {
 						setFocusedRetail(null);
 						setFocusedLocation(null);
@@ -974,10 +1161,12 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 						>
 							{locale === "vi" ? "Nhu cầu khách hàng" : "Customer needs"}
 						</button>
-						{profile && !regionMode && (
+						{profile?.level === "province" && !regionMode && (
 							<label className="ward-metric-control">
 								<span>
-									{locale === "vi" ? "Tô màu Phường/Xã" : "Ward colouring"}
+									{locale === "vi"
+										? "Tô màu cấp xã"
+										: "Commune-level colouring"}
 								</span>
 								<select
 									value={wardMetric}
@@ -989,20 +1178,64 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 									<option value="density">
 										{locale === "vi" ? "Mật độ dân số" : "Population density"}
 									</option>
-									<option value="urbanization">
-										{locale === "vi" ? "Tỷ lệ đô thị hóa" : "Urbanization rate"}
+									<option
+										value="urbanization"
+										disabled={
+											!provinceDistricts.some(
+												(item) => item.demographics.urbanization !== null,
+											)
+										}
+									>
+										{locale === "vi"
+											? "Dân số trong cụm đô thị · ước tính GHSL 2025"
+											: "Urban cluster population share · GHSL 2025 estimate"}
 									</option>
-									<option value="purchasingPower">
-										{locale === "vi" ? "Sức mua tiêu dùng" : "Purchasing power"}
+									<option
+										value="purchasingPower"
+										disabled={
+											!provinceDistricts.some(
+												(item) => item.demographics.purchasingPower !== null,
+											)
+										}
+									>
+										{locale === "vi"
+											? "Sức mua · chưa có số liệu"
+											: "Purchasing power · no data"}
 									</option>
 								</select>
 							</label>
 						)}
 					</div>
-					{displayLayer && (
+					{showCustomerNeeds && (
+						<div className="needs-legend" role="status">
+							<strong>
+								{locale === "vi" ? "Nhu cầu chưa đáp ứng" : "Unmet needs"}
+							</strong>
+							{[0, 65, 75].map((rate, index) => (
+								<span key={rate}>
+									<i
+										aria-hidden="true"
+										style={{ backgroundColor: unmetNeedsColor(rate).color }}
+									/>
+									{["< 65%", "65% – < 75%", "≥ 75%"][index]}
+								</span>
+							))}
+							<span>
+								{locale === "vi"
+									? "Vòng lớn hơn biểu thị cỡ mẫu lớn hơn"
+									: "Larger circles indicate larger samples"}
+							</span>
+							<a href="/customer-research">
+								{locale === "vi"
+									? "Khảo sát khách hàng · Có dữ liệu mẫu"
+									: "Customer surveys · Includes demo data"}
+							</a>
+						</div>
+					)}
+					{timeSliced && (
 						<div className="map-toolbar-group map-toolbar-timeline">
 							<TimeSeriesSlider
-								selectedYear={selectedYear}
+								years={years}
 								onChangeYear={(yr) => {
 									setIsPlayingTimeline(false);
 									setSelectedYear(yr);
@@ -1019,10 +1252,11 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 			</div>
 
 			<div className="map-stage-body">
-				<div className="map-stage database-map-stage">
+				<div className="map-stage database-map-stage" ref={stageElement}>
 					<ProvinceMap
 						selectedId={regionMode ? null : selectedProvince}
 						hoveredId={hoveredId}
+						onHoverProvince={setHoveredId}
 						shortlistIds={shortlistIds}
 						regionIds={regionIds}
 						onSelect={regionMode ? toggleRegion : openProfile}
@@ -1035,6 +1269,9 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 						microLocations={provinceMicroData?.points ?? null}
 						zoneFootprints={provinceMicroData?.zones ?? null}
 						roadNetwork={provinceMicroData?.roads ?? null}
+						microCounts={provinceMicroData?.counts ?? null}
+						microCategoryFilter={microCategoryFilter}
+						onCategoryFilterChange={setMicroCategoryFilter}
 						focusedLocation={focusedLocation}
 						catchment={catchment}
 						onSiteSelect={(site) => {
@@ -1042,10 +1279,19 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 							setFocusedLocation(null);
 							setPickedSite(site);
 						}}
-						district={regionMode ? null : district}
+						district={
+							regionMode
+								? null
+								: profile?.level === "commune"
+									? (provinceDistricts.find((u) => u.id === profile.id) ?? null)
+									: district
+						}
 						onResetProvince={resetProvinceSelection}
 						customerNeeds={customerNeedsGeoJson}
 						wardChoropleth={wardChoroplethGeoJson}
+						communeOverlay={communeOverlayGeoJson}
+						wardMetric={wardMetric}
+						onWardMetricChange={setWardMetric}
 						onSelectDistrictById={(districtId) => {
 							const found = provinceDistricts.find((d) => d.id === districtId);
 							if (found) {
@@ -1072,9 +1318,33 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 				{!regionMode && location?.id === "HP-IZ-DEEPC" && (
 					<RoadConnectivity siteId={location.id} />
 				)}
+				{failedBoundaries &&
+					failedBoundaries === profile?.id &&
+					!regionMode && (
+						<p className="banner banner--error" role="status">
+							{locale === "vi"
+								? "Chưa tải được ranh giới cấp xã."
+								: "Commune boundaries could not be loaded."}{" "}
+							<button
+								type="button"
+								onClick={() => setDistrictRetry((attempt) => attempt + 1)}
+							>
+								{t("error.retry")}
+							</button>
+						</p>
+					)}
 				{layerError && (
 					<p className="banner banner--error" role="status">
-						{t("map.layersUnavailable")}
+						{t("map.layersUnavailable")}{" "}
+						<button
+							type="button"
+							onClick={() => {
+								setLayerError(false);
+								setLayerRetry((attempt) => attempt + 1);
+							}}
+						>
+							{t("error.retry")}
+						</button>
 					</p>
 				)}
 				{mergedLayers && (
@@ -1083,7 +1353,7 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 						catchmentCenter={center}
 						catchmentRadius={radius}
 						onCatchmentRadius={setRadius}
-						selectValue={layerId || baseDisplayLayer?.id || BOUNDARIES_LAYER}
+						selectValue={catalogLayerId || layerId || BOUNDARIES_LAYER}
 						layer={displayLayer}
 						setLayer={selectLayer}
 						airports={showAirports}
@@ -1274,6 +1544,11 @@ export function MapWorkspace({ coverage, provinces }: Props) {
 							<GeoProfilePanel
 								key={profile.id}
 								profile={profile}
+								units={provinceDistricts}
+								selectedUnit={district}
+								unitsLoading={districtsLoading}
+								unitsFailed={districtsFailed}
+								retryUnits={() => setDistrictRetry((v) => v + 1)}
 								infrastructure={provinceInfrastructure}
 								activeCategoryFilter={microCategoryFilter}
 								onCategoryFilterChange={setMicroCategoryFilter}

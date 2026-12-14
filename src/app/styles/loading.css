@@ -102,6 +102,13 @@
 	border-radius: 0;
 }
 
+/* The full-canvas placeholder stays static while the renderer starts. A
+   continuously composited gradient competes with WebGL on software GPUs. */
+.map-stage-skeleton::after {
+	animation: none;
+	background: none;
+}
+
 .site-visit-map-wrap > .map-stage-skeleton {
 	position: relative;
 	grid-area: 1 / 1;

@@ -1,7 +1,9 @@
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, expect, spyOn, test } from "bun:test";
+import type { Map as MapView, StyleSpecification } from "maplibre-gl";
 import {
 	loadBasemap,
 	loadWemapStyle,
+	manageBasemap,
 	osmAttribution,
 	wemapAttribution,
 } from "../../src/features/map/wemap-basemap";
@@ -138,8 +140,32 @@ test("unavailable WeMap config falls back to OpenStreetMap with truthful attribu
 	);
 	expect(basemap.provider).toBe("openstreetmap");
 	expect(basemap.style).toBe(fallback);
-	expect(calls).toEqual(["/api/site-visit/wemap/style.json"]);
+	expect(calls).toEqual([
+		"/api/site-visit/wemap/style.json",
+		"https://tiles.openfreemap.org/styles/bright",
+	]);
 	expect(osmAttribution).toContain("openstreetmap.org/copyright");
+});
+
+test("OpenFreeMap keeps streets available when the WeMap style is absent", async () => {
+	stubFetch((url) =>
+		url.endsWith("style.json")
+			? new Response(null, { status: 204 })
+			: Response.json({
+					version: 8,
+					sources: {},
+					layers: [{ id: "water", type: "background" }],
+					center: [0, 0],
+					zoom: 6,
+				}),
+	);
+	const result = await loadBasemap(
+		new AbortController().signal,
+		rasterFallback,
+	);
+	expect(result.provider).toBe("openfreemap");
+	expect(result.style).not.toHaveProperty("center");
+	expect(result.style).not.toHaveProperty("zoom");
 });
 
 test("a broken tile metadata request also falls back instead of leaving a blank map", async () => {
@@ -177,4 +203,76 @@ test("a reachable WeMap proxy keeps the WeMap basemap", async () => {
 	]);
 	expect(calls[0]).toBe("/api/site-visit/wemap/style.json");
 	for (const call of calls) expect(call).not.toContain("key=");
+});
+
+test("59 failed raster tiles cause one fallback, retain overlays and allow retry", () => {
+	const layers = ["osm", "route", "pin"];
+	const sources = new Set(["osm", "user-data"]);
+	let emit: ((e: { error: Error }) => void) | undefined;
+	let remove: (() => void) | undefined;
+	const map = {
+		on: (type: string, handler: typeof emit) => {
+			if (type === "error") emit = handler;
+		},
+		off: (type: string, handler: typeof emit) => {
+			if (type === "error" && emit === handler) emit = undefined;
+		},
+		once: (type: string, handler: typeof remove) => {
+			if (type === "remove") remove = handler;
+		},
+		getLayer: (id: string) => layers.includes(id),
+		removeLayer: (id: string) => layers.splice(layers.indexOf(id), 1),
+		getSource: (id: string) => sources.has(id),
+		removeSource: (id: string) => sources.delete(id),
+		getStyle: () => ({ layers: layers.map((id) => ({ id })) }),
+		addSource: (id: string) => sources.add(id),
+		addLayer: ({ id }: { id: string }, before: string) =>
+			layers.splice(layers.indexOf(before), 0, id),
+	} as unknown as MapView;
+	const style = (): StyleSpecification => ({
+		...rasterFallback(),
+		sources: {
+			osm: {
+				type: "raster",
+				tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+			},
+		},
+	});
+	const changes: string[] = [];
+	const retry = manageBasemap(
+		map,
+		{ provider: "openstreetmap", style: style() },
+		style,
+		(p) => changes.push(p),
+	);
+	const log = spyOn(console, "error").mockImplementation(() => {});
+	try {
+		const fail = (error: Error) => emit?.({ error });
+		fail(Object.assign(new Error("cancelled"), { name: "AbortError" }));
+		fail(new Error("https://tiles.openfreemap.org/stale.pbf"));
+		expect(changes).toEqual([]);
+		for (let x = 0; x < 59; x++)
+			fail(
+				new Error(
+					`AJAXError: Failed to fetch (0): https://tile.openstreetmap.org/7/${x}/56.png`,
+				),
+			);
+		expect(changes).toEqual(["local"]);
+		expect(layers).toEqual(["local-background", "route", "pin"]);
+		expect([...sources]).toEqual(["user-data"]);
+		expect(log).not.toHaveBeenCalled();
+		const invalid = new Error("invalid feature expression");
+		fail(invalid);
+		expect(log).toHaveBeenCalledWith(invalid);
+		retry();
+		expect(layers).toEqual(["osm", "route", "pin"]);
+		expect(sources.has("osm")).toBe(true);
+		expect(changes).toEqual(["local", "openstreetmap"]);
+		remove?.();
+		expect(emit).toBeUndefined();
+		retry();
+		expect(changes).toHaveLength(2);
+	} finally {
+		log.mockRestore();
+	}
 });

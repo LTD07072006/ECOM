@@ -57,13 +57,13 @@ export const en = {
 	"screen.international_airport": "International airport",
 	"screen.expressway": "Expressway interchange",
 	"screen.caveat": "Sector fit is advisory. Missing evidence is not a match.",
-	"district.tab": "Districts & Sub-areas",
+	"district.tab": "Communes, wards & special zones",
 	"district.current": "Current commune-level unit",
 	"district.advisory": "Advisory area · not a current administrative unit",
 	"district.noMembership":
 		"Current ward and commune membership has not been established for this advisory area.",
 	"district.explainer":
-		"Explore published wards and communes. Advisory areas are not administrative boundaries.",
+		"Published administrative units. Use the area type filter to view advisory investment areas separately.",
 	"district.missing": "No data available",
 	"district.error": "Sub-areas could not be loaded.",
 	"district.retry": "Try again",
@@ -89,7 +89,7 @@ export const en = {
 	"district.urban": "Urban area",
 	"district.industrial": "Industrial area",
 	"district.gateway": "Logistics gateway",
-	"district.ward_cluster": "Current wards and communes",
+	"district.ward_cluster": "Communes, wards & special zones",
 	"district.compare": "Compare",
 	"district.compareHint":
 		"Select two or three areas to compare. Counts cover linked sites only.",
@@ -135,7 +135,7 @@ export const en = {
 	"region.method":
 		"Totals sum published provincial figures for the same indicator, source, release, period, unit and definition. Regions are user-defined and may not represent official economic regions.",
 	"region.scope":
-		"The map currently supports provinces. District boundaries and district-level observations are not available here. Labour force is not the same as people employed.",
+		"This indicator is displayed at province level. Labour force is not the same as people employed.",
 	"region.source": "Source and coverage",
 	"region.clear": "Clear regions",
 	"region.active": "Editing {region}",
@@ -330,7 +330,7 @@ export const en = {
 	"level.ward": "ward",
 	"level.township": "township",
 	"level.specialZone": "special zone",
-	"level.communeOrWard": "commune / ward",
+	"level.communeOrWard": "commune / ward / special zone",
 
 	"profile.contextOnly":
 		"Context only. These figures do not establish demand, returns, or eligibility.",
@@ -732,7 +732,7 @@ export const en = {
 	"release.validationLabel": "Validation",
 	"release.geographyCoverage": "Geography and coverage",
 	"release.coverage":
-		"{geographies} · {covered} of {expected} provinces · {communes} communes",
+		"{geographies} · {covered} of {expected} provinces · {communes} commune-level units",
 	"release.records":
 		"{units} administrative units · {boundaries} boundaries · {points} POIs · {observations} observations · {missing} missing",
 	"release.period": "Period",
@@ -755,7 +755,7 @@ export const en = {
 	"release.overviewLoaded": "Release overview loaded.",
 	"release.serviceUnavailable": "The release service is unavailable.",
 
-	"search.filtersToggle": "Filter by level and indicator",
+	"search.filtersToggle": "Filter search results by level and indicator",
 	"search.filtersShort": "Filters",
 	"search.level": "Level",
 	"search.allLevels": "All levels",
@@ -899,7 +899,7 @@ export const en = {
 	"comparison.deltaPp": "{delta} pp",
 	"comparison.deltaOnly": "{delta}",
 
-	"region.share": "Copy region link",
+	"region.share": "Copy region link A/B",
 	"region.downloadJson": "Download JSON",
 	"region.downloadCsv": "Download CSV",
 

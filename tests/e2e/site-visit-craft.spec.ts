@@ -1,4 +1,6 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
+
+import { serveOsmTiles } from "./osm-tiles";
 
 const base = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000";
 
@@ -19,6 +21,12 @@ function expectAtLeastMinimum(
 }
 
 async function stubWeMapStyle(page: Page, status: 200 | 503) {
+	if (status === 503) {
+		await page.route("https://tiles.openfreemap.org/styles/bright", (r) =>
+			r.fulfill({ status: 503 }),
+		);
+		await serveOsmTiles(page);
+	}
 	await page.route("**/api/site-visit/wemap/style.json", (route) =>
 		status === 200
 			? route.fulfill({
@@ -79,15 +87,15 @@ test("first load of the site-visit map never downloads the WeMap renderer SDK", 
 	expect(largest).toBeLessThan(1_400_000);
 });
 
-test("basemap notice, pin control and legend sit below the canvas, never over it", async ({
-	page,
-}) => {
-	await stubWeMapStyle(page, 503);
-	for (const viewport of [
-		{ width: 320, height: 844 },
-		{ width: 390, height: 844 },
-		{ width: 1440, height: 900 },
-	]) {
+for (const viewport of [
+	{ width: 320, height: 844 },
+	{ width: 390, height: 844 },
+	{ width: 1440, height: 900 },
+]) {
+	test(`basemap notice, pin control and legend sit below the canvas, never over it at ${viewport.width}px`, async ({
+		page,
+	}) => {
+		await stubWeMapStyle(page, 503);
 		await page.setViewportSize(viewport);
 		await page.goto(`${base}/site-visit?label=Test%20site&lng=105.8&lat=21`, {
 			waitUntil: "domcontentloaded",
@@ -112,13 +120,10 @@ test("basemap notice, pin control and legend sit below the canvas, never over it
 		expect(
 			await page.evaluate(() => document.documentElement.scrollWidth),
 		).toBeLessThanOrEqual(viewport.width);
-	}
-});
+	});
+}
 
-test("site-visit filter, matrix and detail targets meet the 24px minimum", async ({
-	page,
-}) => {
-	await page.setViewportSize({ width: 390, height: 844 });
+async function stubLogisticsRoute(page: Page) {
 	await page.route("**/api/site-visit/route**", async (route) => {
 		const requestUrl = new URL(route.request().url());
 		const longitude = Number(requestUrl.searchParams.get("lng"));
@@ -142,6 +147,13 @@ test("site-visit filter, matrix and detail targets meet the 24px minimum", async
 			},
 		});
 	});
+}
+
+test("site-visit filter, matrix and detail targets meet the 24px minimum", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await stubLogisticsRoute(page);
 	await page.goto(`${base}/site-visit?label=Test%20site&lng=105.8&lat=21`, {
 		waitUntil: "domcontentloaded",
 	});
@@ -195,23 +207,44 @@ test("site-visit filter, matrix and detail targets meet the 24px minimum", async
 test("site-visit network copy is translated in Vietnamese", async ({
 	page,
 }) => {
+	await stubLogisticsRoute(page);
 	await page
 		.context()
 		.addCookies([{ name: "ecom_locale", value: "vi", url: base }]);
-	await page.goto(`${base}/site-visit?label=Test%20site&lng=105.8&lat=21`, {
-		waitUntil: "domcontentloaded",
-	});
+	const response = await page.goto(
+		`${base}/site-visit?label=Test%20site&lng=105.8&lat=21`,
+		{
+			waitUntil: "domcontentloaded",
+		},
+	);
+	const initial = await page.evaluate(
+		(html) => {
+			const doc = new DOMParser().parseFromString(html, "text/html");
+			const boxes = Array.from(
+				doc.querySelectorAll<HTMLInputElement>(
+					'.site-visit-network input[type="checkbox"]',
+				),
+			);
+			return {
+				count: boxes.length,
+				locked: boxes.every((box) => box.disabled),
+			};
+		},
+		(await response?.text()) ?? "",
+	);
+	expect(initial.count).toBeGreaterThan(0);
+	expect(initial.locked).toBe(true);
 	await expect(
 		page.getByRole("heading", { level: 2, name: "Kết nối từ địa điểm này" }),
 	).toBeVisible();
 	await expect(
 		page.getByRole("button", { name: "Tính mạng lưới logistics" }),
 	).toBeVisible();
-	await page
-		.getByRole("region", { name: "Kết nối từ địa điểm này" })
-		.getByRole("checkbox")
-		.first()
-		.check();
+	const network = page.getByRole("region", { name: "Kết nối từ địa điểm này" });
+	const target = network.getByRole("checkbox").first();
+	await target.check();
+	await expect(target).toBeChecked();
+	await expect(network).toContainText("1/20");
 	await page.getByRole("button", { name: "Tính mạng lưới logistics" }).click();
 	await expect(
 		page.getByRole("heading", { level: 2, name: "Kết nối địa điểm" }),

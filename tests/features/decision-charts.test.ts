@@ -1,4 +1,6 @@
 import { expect, test } from "bun:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { demoCatalog } from "../../src/db/seed-data";
 import {
 	buildProvinceComparisonChartData,
@@ -7,8 +9,10 @@ import {
 	buildTwoAxisScatterData,
 } from "../../src/features/decision/decision-charts";
 import { criteria, sectorScenarios } from "../../src/features/decision/model";
+import { SurveyDistributionChart } from "../../src/features/decision/SurveyDistributionChart";
 import type { PublishedSurveyStudy } from "../../src/features/decision/survey-evidence-repository";
 import { getProfile } from "../../src/features/geography/domain";
+import { LocaleProvider } from "../../src/lib/i18n/provider";
 
 test("buildProvinceComparisonChartData normalizes positive values and preserves nulls", () => {
 	const baseProfiles = demoCatalog.geographies
@@ -175,6 +179,32 @@ test("buildSurveyDistributionCharts groups PURCHASE_CHANNEL_PREFERENCE and WILLI
 			},
 		],
 	};
+
+	const numeric = {
+		...study,
+		aggregates: [
+			{
+				...study.aggregates[0],
+				valuePercent: null,
+				valueNumeric: 42,
+				unit: "people",
+			},
+		],
+	};
+	for (const [locale, label] of [
+		["vi", "42 người"],
+		["en", "42 people"],
+	] as const) {
+		const children = createElement(SurveyDistributionChart, {
+			studies: [numeric],
+			selectedProvinces: [
+				{ id: p1.id, code: "01", displayName: p1.displayName },
+			],
+		});
+		expect(
+			renderToStaticMarkup(createElement(LocaleProvider, { locale, children })),
+		).toContain(label);
+	}
 
 	const chartsAll = buildSurveyDistributionCharts(
 		[study],

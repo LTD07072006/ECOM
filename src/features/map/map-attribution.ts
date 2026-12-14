@@ -1,6 +1,10 @@
 import type { UiLocale } from "../../lib/i18n/locale";
 
-export type MapBasemapProvider = "wemap" | "openfreemap" | "openstreetmap";
+export type MapBasemapProvider =
+	| "wemap"
+	| "openfreemap"
+	| "openstreetmap"
+	| "local";
 
 export type AttributionLink = { label: string; href: string };
 
@@ -79,13 +83,13 @@ const en: CreditsStrings = {
 		"Sources and licences for the street basemap and provincial boundaries. Each indicator lists its own source, period and licence beside the figures.",
 	basemapHeading: "Street basemap",
 	basemapIntro:
-		"Both maps prefer WeMap. The province map can fall back to OpenFreeMap and then OpenStreetMap; Site Visit falls back directly to OpenStreetMap.",
+		"Both maps prefer WeMap. If the style is unavailable, they try OpenFreeMap and then OpenStreetMap.",
 	wemapBody:
 		"Preferred. WeMap supplies the street basemap and its labels, and the map shows “Powered by WeMap”. Its style renders OpenStreetMap data, so OpenStreetMap is credited too.",
 	openFreeMapBody:
 		"Fallback. OpenFreeMap renders OpenStreetMap data with the OpenMapTiles schema. The map shows OpenFreeMap © OpenMapTiles Data from OpenStreetMap.",
 	openStreetMapBody:
-		"Last fallback. Raster tiles from openstreetmap.org, credited © OpenStreetMap.",
+		"Raster tiles from openstreetmap.org, credited © OpenStreetMap. If street maps are unavailable, the maps use published provincial boundaries when available.",
 	osmLicenseBody:
 		"OpenStreetMap data, whichever basemap draws it, is available under the Open Database License",
 	boundaryHeading: "Provincial boundaries",
@@ -108,13 +112,13 @@ const vi: CreditsStrings = {
 		"Nguồn và giấy phép của bản đồ nền và ranh giới tỉnh, thành phố. Mỗi chỉ tiêu ghi nguồn, kỳ số liệu và giấy phép ngay cạnh số liệu.",
 	basemapHeading: "Bản đồ nền đường phố",
 	basemapIntro:
-		"Cả hai bản đồ ưu tiên WeMap. Bản đồ tỉnh có thể dùng OpenFreeMap rồi đến OpenStreetMap; bản đồ khảo sát chuyển thẳng sang OpenStreetMap.",
+		"Cả hai bản đồ ưu tiên WeMap. Nếu không tải được cấu hình, ứng dụng thử OpenFreeMap rồi đến OpenStreetMap.",
 	wemapBody:
 		"Ưu tiên. WeMap cấp bản đồ nền đường phố và nhãn địa danh; trên bản đồ hiện “Powered by WeMap”. Kiểu bản đồ này dùng dữ liệu OpenStreetMap nên bản đồ ghi nguồn OpenStreetMap.",
 	openFreeMapBody:
 		"Dự phòng. OpenFreeMap hiển thị dữ liệu OpenStreetMap theo lược đồ OpenMapTiles. Trên bản đồ hiện OpenFreeMap © OpenMapTiles Data from OpenStreetMap.",
 	openStreetMapBody:
-		"Dự phòng cuối. Ô bản đồ (raster) từ openstreetmap.org, ghi © OpenStreetMap.",
+		"Ô bản đồ (raster) từ openstreetmap.org, ghi © OpenStreetMap. Khi không tải được bản đồ đường phố, hai bản đồ dùng ranh giới tỉnh đã công bố nếu có.",
 	osmLicenseBody:
 		"Dữ liệu OpenStreetMap, dù nguồn nào vẽ, đều theo Giấy phép Cơ sở dữ liệu mở",
 	boundaryHeading: "Ranh giới tỉnh, thành phố",

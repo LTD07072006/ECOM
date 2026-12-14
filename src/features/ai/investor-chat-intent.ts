@@ -4,6 +4,7 @@ import {
 	normalizeProvinceName,
 	oldProvinceKeys,
 } from "../admin/province-crosswalk-2025";
+import { marketActorDataGap } from "../decision/market-actors";
 import type { SectorId } from "../decision/model";
 
 export type ChatRole = "user" | "assistant";
@@ -426,7 +427,7 @@ export function composeDeterministicReply(
 		sections.push(
 			locale === "vi"
 				? [
-						"Tôi là Trợ lý Market Entry ECOM. Tôi chỉ trả lời từ dữ liệu đã công bố trong hệ thống (không suy đoán số liệu chưa có).",
+						"Tôi trả lời dựa trên số liệu đã công bố và nêu rõ khi thiếu dữ liệu.",
 						"Bạn có thể hỏi nối tiếp theo tỉnh, ngành hoặc nhu cầu mặt bằng, ví dụ:",
 						"• So sánh Hà Nội và Hải Phòng về dân số, GRDP, FDI",
 						"• Có lô đất hoặc nhà xưởng KCN nào ở TP.HCM / Bình Dương không?",
@@ -434,7 +435,7 @@ export function composeDeterministicReply(
 						"• Đã có khảo sát nhu cầu khách hàng (needs/wants) được xác minh chưa?",
 					].join("\n")
 				: [
-						"I am the ECOM Market Entry Copilot. Every figure comes strictly from published catalog records—missing data is reported transparently.",
+						"I use published figures and flag any missing data.",
 						"You can ask multi-turn questions by province, sector, parcels, legal rules, or incentives:",
 						"• Compare Ha Noi and Hai Phong on population, GRDP, and FDI",
 						"• Which industrial parcels are listed in HCMC / Binh Duong?",
@@ -539,8 +540,8 @@ export function composeDeterministicReply(
 		if (verifiedSurveys.length === 0) {
 			sections.push(
 				locale === "vi"
-					? "Bằng chứng Needs/Wants (M03): Hiện chưa có nghiên cứu khảo sát thực tế nào đã xác minh 4 mắt cho ngữ cảnh này. Hệ thống không tự suy diễn nhu cầu từ mật độ dân số hay dữ liệu demo."
-					: "Needs/Wants evidence (M03): No verified non-demo survey study is published for this context yet. ECOM does not infer demand from population density or demo fixtures.",
+					? "Hiện chưa có nghiên cứu khảo sát thực tế được xác minh độc lập cho lựa chọn này. Không thể suy ra nhu cầu từ mật độ dân số hay dữ liệu mẫu."
+					: "No independently verified field survey has been published for this selection. Population density and sample data alone cannot establish demand.",
 			);
 		} else {
 			const header =
@@ -558,11 +559,7 @@ export function composeDeterministicReply(
 	if (context.intents.includes("competition")) {
 		const verifiedActors = evidence.marketActors ?? [];
 		if (verifiedActors.length === 0) {
-			sections.push(
-				locale === "vi"
-					? "Môi trường cạnh tranh & nguồn cung (M03/R4): Hiện chưa có đối thủ, nhà phân phối hoặc nhà cung cấp nào đạt kiểm chứng 4 mắt và xác nhận bản quyền nguồn cho ngữ cảnh này."
-					: "Competitive & supply landscape (M03/R4): No four-eyes verified, license-cleared competitors, distributors, or suppliers are available for this scope yet.",
-			);
+			sections.push(marketActorDataGap[locale]);
 		} else {
 			const header =
 				locale === "vi"

@@ -73,7 +73,7 @@ export const curatedProvinceMicroLocations: readonly ProvinceMicroLocation[] = [
 		},
 		district: {
 			vi: "Thạch Thất – Quốc Oai",
-			en: "Thach That – Quoc Oai District",
+			en: "Thach That – Quoc Oai Area",
 		},
 		latitude: 21.0042,
 		longitude: 105.5294,
@@ -103,7 +103,7 @@ export const curatedProvinceMicroLocations: readonly ProvinceMicroLocation[] = [
 		},
 		district: {
 			vi: "Đông Anh (Cửa ngõ Nội Bài)",
-			en: "Dong Anh District (Noi Bai Gateway)",
+			en: "Dong Anh Area (Noi Bai Gateway)",
 		},
 		latitude: 21.1235,
 		longitude: 105.7764,
@@ -133,7 +133,7 @@ export const curatedProvinceMicroLocations: readonly ProvinceMicroLocation[] = [
 		},
 		district: {
 			vi: "Mê Linh",
-			en: "Me Linh District",
+			en: "Me Linh Area",
 		},
 		latitude: 21.1862,
 		longitude: 105.7495,
@@ -193,7 +193,7 @@ export const curatedProvinceMicroLocations: readonly ProvinceMicroLocation[] = [
 		},
 		district: {
 			vi: "Gia Lâm – Long Biên",
-			en: "Gia Lam – Long Bien District",
+			en: "Gia Lam – Long Bien Area",
 		},
 		latitude: 20.9945,
 		longitude: 105.9462,
@@ -223,7 +223,7 @@ export const curatedProvinceMicroLocations: readonly ProvinceMicroLocation[] = [
 		},
 		district: {
 			vi: "Nam Từ Liêm",
-			en: "Nam Tu Liem District",
+			en: "Nam Tu Liem Area",
 		},
 		latitude: 21.0068,
 		longitude: 105.7445,
@@ -255,7 +255,7 @@ export const curatedProvinceMicroLocations: readonly ProvinceMicroLocation[] = [
 		},
 		district: {
 			vi: "Hải An – Cát Hải",
-			en: "Hai An – Cat Hai District",
+			en: "Hai An – Cat Hai Area",
 		},
 		latitude: 20.8285,
 		longitude: 106.7942,
@@ -285,7 +285,7 @@ export const curatedProvinceMicroLocations: readonly ProvinceMicroLocation[] = [
 		},
 		district: {
 			vi: "Thủy Nguyên (Trung tâm hành chính mới)",
-			en: "Thuy Nguyen City (New Administrative Center)",
+			en: "Thuy Nguyen (New Administrative Center)",
 		},
 		latitude: 20.9032,
 		longitude: 106.6745,
@@ -315,7 +315,7 @@ export const curatedProvinceMicroLocations: readonly ProvinceMicroLocation[] = [
 		},
 		district: {
 			vi: "An Dương (Trục QL10)",
-			en: "An Duong District (NH10 Corridor)",
+			en: "An Duong Area (NH10 Corridor)",
 		},
 		latitude: 20.8614,
 		longitude: 106.5842,
@@ -375,7 +375,7 @@ export const curatedProvinceMicroLocations: readonly ProvinceMicroLocation[] = [
 		},
 		district: {
 			vi: "Hồng Bàng – Lê Chân",
-			en: "Hong Bang – Le Chan District",
+			en: "Hong Bang – Le Chan Area",
 		},
 		latitude: 20.8442,
 		longitude: 106.6788,
@@ -407,7 +407,7 @@ export const curatedProvinceMicroLocations: readonly ProvinceMicroLocation[] = [
 		},
 		district: {
 			vi: "Yên Phong (Trục QL18 – Nội Bài)",
-			en: "Yen Phong District (NH18 – Noi Bai Corridor)",
+			en: "Yen Phong Area (NH18 – Noi Bai Corridor)",
 		},
 		latitude: 21.1984,
 		longitude: 105.9632,
@@ -437,7 +437,7 @@ export const curatedProvinceMicroLocations: readonly ProvinceMicroLocation[] = [
 		},
 		district: {
 			vi: "Từ Sơn (Giáp ranh Gia Lâm – Hà Nội)",
-			en: "Tu Son City (Bordering Gia Lam – Hanoi)",
+			en: "Tu Son (Bordering Gia Lam – Hanoi)",
 		},
 		latitude: 21.0845,
 		longitude: 105.9582,
@@ -462,12 +462,12 @@ export const curatedProvinceMicroLocations: readonly ProvinceMicroLocation[] = [
 		provinceCode: "24",
 		provinceName: "Bắc Ninh",
 		name: {
-			vi: "Khu dân cư trung tâm TP. Bắc Ninh (Suối Hoa – Võ Cường – Ninh Xá)",
-			en: "Bac Ninh City Core Residential & Expat District (Suoi Hoa – Vo Cuong)",
+			vi: "Khu dân cư trung tâm Bắc Ninh (Suối Hoa – Võ Cường – Ninh Xá)",
+			en: "Bac Ninh Core Residential & Expat Area (Suoi Hoa – Vo Cuong)",
 		},
 		district: {
-			vi: "TP. Bắc Ninh",
-			en: "Bac Ninh City",
+			vi: "Bắc Ninh",
+			en: "Bac Ninh",
 		},
 		latitude: 21.1782,
 		longitude: 106.0654,
@@ -499,7 +499,7 @@ export const curatedProvinceMicroLocations: readonly ProvinceMicroLocation[] = [
 		},
 		district: {
 			vi: "Hòa Vang – Liên Chiểu",
-			en: "Hoa Vang – Lien Chieu District",
+			en: "Hoa Vang – Lien Chieu Area",
 		},
 		latitude: 16.1165,
 		longitude: 108.0592,
@@ -529,7 +529,7 @@ export const curatedProvinceMicroLocations: readonly ProvinceMicroLocation[] = [
 		},
 		district: {
 			vi: "Liên Chiểu",
-			en: "Lien Chieu District",
+			en: "Lien Chieu Area",
 		},
 		latitude: 16.0825,
 		longitude: 108.1384,
@@ -555,11 +555,11 @@ export const curatedProvinceMicroLocations: readonly ProvinceMicroLocation[] = [
 		provinceName: "Đà Nẵng",
 		name: {
 			vi: "Khu đô thị trung tâm Hải Châu – Sông Hàn & Công viên Phần mềm số 2",
-			en: "Hai Chau – Han Riverfront Core Urban & Software Park No. 2 District",
+			en: "Hai Chau – Han Riverfront Core Urban & Software Park No. 2 Area",
 		},
 		district: {
 			vi: "Hải Châu – Sơn Trà",
-			en: "Hai Chau – Son Tra District",
+			en: "Hai Chau – Son Tra Area",
 		},
 		latitude: 16.0678,
 		longitude: 108.2208,
@@ -589,7 +589,7 @@ export const curatedProvinceMicroLocations: readonly ProvinceMicroLocation[] = [
 		},
 		district: {
 			vi: "Cẩm Lệ – Ngũ Hành Sơn",
-			en: "Cam Le – Ngu Hanh Son District",
+			en: "Cam Le – Ngu Hanh Son Area",
 		},
 		latitude: 15.9985,
 		longitude: 108.2245,
@@ -621,7 +621,7 @@ export const curatedProvinceMicroLocations: readonly ProvinceMicroLocation[] = [
 		},
 		district: {
 			vi: "Long Thành (Cửa ngõ Sân bay Quốc tế Long Thành)",
-			en: "Long Thanh District (Long Thanh Int'l Airport Gateway)",
+			en: "Long Thanh Area (Long Thanh Int'l Airport Gateway)",
 		},
 		latitude: 10.7885,
 		longitude: 106.9512,
@@ -650,8 +650,8 @@ export const curatedProvinceMicroLocations: readonly ProvinceMicroLocation[] = [
 			en: "Nhon Trach I–VI Mega Industrial Park Complex",
 		},
 		district: {
-			vi: "Nhơn Trạch (Giáp TP. Thủ Đức & Cảng Cát Lái)",
-			en: "Nhon Trach District (Adjacent to Thu Duc City & Cat Lai Port)",
+			vi: "Nhơn Trạch (Giáp Thủ Đức & Cảng Cát Lái)",
+			en: "Nhon Trach Area (Adjacent to Thu Duc & Cat Lai Port)",
 		},
 		latitude: 10.7284,
 		longitude: 106.9045,
@@ -677,11 +677,11 @@ export const curatedProvinceMicroLocations: readonly ProvinceMicroLocation[] = [
 		provinceName: "Đồng Nai",
 		name: {
 			vi: "Khu đô thị trung tâm Biên Hòa & Đại đô thị ven sông Long Hưng (Aqua City)",
-			en: "Bien Hoa Core Urban District & Long Hung Waterfront Township",
+			en: "Bien Hoa Core Urban Area & Long Hung Waterfront Township",
 		},
 		district: {
-			vi: "TP. Biên Hòa",
-			en: "Bien Hoa City",
+			vi: "Biên Hòa",
+			en: "Bien Hoa",
 		},
 		latitude: 10.9452,
 		longitude: 106.8426,
@@ -690,8 +690,8 @@ export const curatedProvinceMicroLocations: readonly ProvinceMicroLocation[] = [
 			en: "~1.1 million Bien Hoa urban residents · Large middle-class & industrial engineer base",
 		},
 		highlightMetric: {
-			vi: "Giáp ranh TP. Thủ Đức · Tuyến Metro số 1 kéo dài & Xa lộ Hà Nội",
-			en: "Bordering Thu Duc City · Extended Metro Line 1 & Hanoi Highway corridor",
+			vi: "Giáp ranh Thủ Đức · Tuyến Metro số 1 kéo dài & Xa lộ Hà Nội",
+			en: "Bordering Thu Duc · Extended Metro Line 1 & Hanoi Highway corridor",
 		},
 		targetFit: {
 			vi: "Trung tâm thương mại vùng, Đại siêu thị, Bệnh viện quốc tế & Chuỗi bán lẻ tiêu dùng",
@@ -712,8 +712,8 @@ export const curatedProvinceMicroLocations: readonly ProvinceMicroLocation[] = [
 			en: "Saigon Hi-Tech Park (SHTP)",
 		},
 		district: {
-			vi: "TP. Thủ Đức",
-			en: "Thu Duc City",
+			vi: "Thủ Đức",
+			en: "Thu Duc",
 		},
 		latitude: 10.8512,
 		longitude: 106.7975,
@@ -743,7 +743,7 @@ export const curatedProvinceMicroLocations: readonly ProvinceMicroLocation[] = [
 		},
 		district: {
 			vi: "Nhà Bè (Nam TP.HCM)",
-			en: "Nha Be District (South HCMC)",
+			en: "Nha Be Area (South HCMC)",
 		},
 		latitude: 10.6412,
 		longitude: 106.7518,
@@ -769,11 +769,11 @@ export const curatedProvinceMicroLocations: readonly ProvinceMicroLocation[] = [
 		provinceName: "TP. Hồ Chí Minh",
 		name: {
 			vi: "Khu đô thị mới Thủ Thiêm – Thảo Điền – An Phú",
-			en: "Thu Thiem IFC – Thao Dien – An Phu Prime Urban District",
+			en: "Thu Thiem IFC – Thao Dien – An Phu Prime Urban Area",
 		},
 		district: {
-			vi: "TP. Thủ Đức",
-			en: "Thu Duc City",
+			vi: "Thủ Đức",
+			en: "Thu Duc",
 		},
 		latitude: 10.7875,
 		longitude: 106.7298,
@@ -782,8 +782,8 @@ export const curatedProvinceMicroLocations: readonly ProvinceMicroLocation[] = [
 			en: "~280,000 affluent residents & largest international expat community in Southern Vietnam",
 		},
 		highlightMetric: {
-			vi: "Trung tâm Tài chính Quốc tế (IFC) quy hoạch · Kết nối trực tiếp Quận 1 qua cầu Ba Son",
-			en: "Planned International Financial Center (IFC) · Direct bridge link to District 1 CBD",
+			vi: "Trung tâm Tài chính Quốc tế (IFC) quy hoạch · Kết nối trực tiếp trung tâm TP.HCM qua cầu Ba Son",
+			en: "Planned International Financial Center (IFC) · Direct bridge link to the city centre",
 		},
 		targetFit: {
 			vi: "Trụ sở tập đoàn đa quốc gia, Trung tâm tài chính, Luxury Retail & Flagship F&B",
@@ -802,8 +802,8 @@ export const curatedProvinceMicroLocations: readonly ProvinceMicroLocation[] = [
 			en: "Phu My Hung New Urban Center & South Saigon Commercial Hub",
 		},
 		district: {
-			vi: "Quận 7",
-			en: "District 7",
+			vi: "Khu vực Phú Mỹ Hưng",
+			en: "Phu My Hung area",
 		},
 		latitude: 10.7295,
 		longitude: 106.7185,
@@ -828,12 +828,12 @@ export const curatedProvinceMicroLocations: readonly ProvinceMicroLocation[] = [
 		provinceCode: "79",
 		provinceName: "TP. Hồ Chí Minh",
 		name: {
-			vi: "Đại đô thị Đông TP. Thủ Đức (Long Bình – Vinhomes Grand Park)",
+			vi: "Đại đô thị Đông Thủ Đức (Long Bình – Vinhomes Grand Park)",
 			en: "East Thu Duc Mega Residential Township (Long Binh – Grand Park)",
 		},
 		district: {
-			vi: "TP. Thủ Đức (Giáp Vành đai 3 & Khu CNC SHTP)",
-			en: "Thu Duc City (Ring Road 3 & SHTP Corridor)",
+			vi: "Thủ Đức (Giáp Vành đai 3 & Khu CNC SHTP)",
+			en: "Thu Duc (Ring Road 3 & SHTP Corridor)",
 		},
 		latitude: 10.8428,
 		longitude: 106.8384,
@@ -894,8 +894,8 @@ export const curatedProvinceMicroLocations: readonly ProvinceMicroLocation[] = [
 			en: "An Van Duong New Urban Area & Thuan Hoa – Phu Xuan Core",
 		},
 		district: {
-			vi: "Quận Thuận Hóa – Phú Xuân (Thành phố Huế)",
-			en: "Thuan Hoa – Phu Xuan District (Hue City)",
+			vi: "Thuận Hóa – Phú Xuân (Thành phố Huế)",
+			en: "Thuan Hoa – Phu Xuan Area (Hue City)",
 		},
 		latitude: 16.4637,
 		longitude: 107.6054,
@@ -956,8 +956,8 @@ export const curatedProvinceMicroLocations: readonly ProvinceMicroLocation[] = [
 			en: "Ninh Kieu CBD & South Can Tho New Urban Township (Cai Rang)",
 		},
 		district: {
-			vi: "Quận Ninh Kiều – Cái Răng (Thành phố Cần Thơ)",
-			en: "Ninh Kieu – Cai Rang District (Can Tho City)",
+			vi: "Ninh Kiều – Cái Răng (Thành phố Cần Thơ)",
+			en: "Ninh Kieu – Cai Rang Area (Can Tho City)",
 		},
 		latitude: 10.0324,
 		longitude: 105.7812,
@@ -1178,7 +1178,7 @@ export function getProvinceMicroLocations(
 				},
 				district: {
 					vi: `Đô thị lõi ${profile.displayName}`,
-					en: `${profile.displayName} Central Urban District`,
+					en: `${profile.displayName} Central Urban Area`,
 				},
 				latitude: Number((baseLat + 0.012).toFixed(4)),
 				longitude: Number((baseLon + 0.015).toFixed(4)),
@@ -1500,8 +1500,8 @@ const curatedProvinceHighways: Record<
 		{
 			id: "RD-BN-QL18",
 			name: {
-				vi: "Quốc lộ 18 (Nội Bài – KCN Yên Phong – TP. Bắc Ninh)",
-				en: "National Highway 18 (Noi Bai – Yen Phong IP – Bac Ninh City)",
+				vi: "Quốc lộ 18 (Nội Bài – KCN Yên Phong – Bắc Ninh)",
+				en: "National Highway 18 (Noi Bai – Yen Phong IP – Bac Ninh)",
 			},
 			roadClass: "highway",
 			coordinates: [

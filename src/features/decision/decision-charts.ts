@@ -50,10 +50,16 @@ export function seriesColorForIndex(index: number): string {
 	return CHART_SERIES_COLORS[index % CHART_SERIES_COLORS.length];
 }
 
+export type ChartLabelFormatters = {
+	label?: (criterion: CriterionDefinition) => string;
+	unit?: (unit: string) => string;
+};
+
 export function buildProvinceComparisonChartData(
 	profiles: readonly Profile[],
 	criteria: readonly CriterionDefinition[],
 	weights: readonly number[],
+	formatters?: ChartLabelFormatters,
 ): ProvinceComparisonChartData {
 	const series: ChartSeries[] = profiles.map((profile, idx) => ({
 		geoId: profile.id,
@@ -121,8 +127,8 @@ export function buildProvinceComparisonChartData(
 
 		return {
 			code: criterion.code,
-			label: criterion.label,
-			unit: criterion.unit,
+			label: formatters?.label ? formatters.label(criterion) : criterion.label,
+			unit: formatters?.unit ? formatters.unit(criterion.unit) : criterion.unit,
 			weightPercent: Number.isFinite(weights[cIdx]) ? weights[cIdx] : 0,
 			maxValue,
 			bars,
@@ -168,7 +174,11 @@ export type RadarChartData = {
 export function buildRadarChartData(
 	profiles: readonly Profile[],
 	criteria: readonly CriterionDefinition[],
-	options: { cx?: number; cy?: number; radius?: number } = {},
+	options: {
+		cx?: number;
+		cy?: number;
+		radius?: number;
+	} & ChartLabelFormatters = {},
 ): RadarChartData | null {
 	if (criteria.length < 3 || profiles.length === 0) return null;
 
@@ -179,6 +189,7 @@ export function buildRadarChartData(
 		profiles,
 		criteria,
 		criteria.map(() => 0),
+		{ label: options.label, unit: options.unit },
 	);
 
 	const axes: RadarAxis[] = criteria.map((criterion, idx) => {
@@ -187,8 +198,8 @@ export function buildRadarChartData(
 		const sin = Math.sin(angleRad);
 		return {
 			code: criterion.code,
-			label: criterion.label,
-			unit: criterion.unit,
+			label: options.label ? options.label(criterion) : criterion.label,
+			unit: options.unit ? options.unit(criterion.unit) : criterion.unit,
 			angleRad,
 			endX: Number((cx + radius * cos).toFixed(2)),
 			endY: Number((cy + radius * sin).toFixed(2)),
@@ -247,6 +258,7 @@ export type TwoAxisScatterData = {
 export function buildTwoAxisScatterData(
 	profiles: readonly Profile[],
 	criteria: readonly CriterionDefinition[],
+	formatters?: ChartLabelFormatters,
 ): TwoAxisScatterData | null {
 	if (criteria.length !== 2 || profiles.length === 0) return null;
 
@@ -254,6 +266,7 @@ export function buildTwoAxisScatterData(
 		profiles,
 		criteria,
 		[50, 50],
+		formatters,
 	);
 	const xGroup = comparison.groups[0];
 	const yGroup = comparison.groups[1];

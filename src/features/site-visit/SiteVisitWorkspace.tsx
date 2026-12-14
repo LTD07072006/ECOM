@@ -31,6 +31,7 @@ import {
 	toSiteVisitContext,
 } from "./site-context";
 import {
+	displayCandidateLabel,
 	SITE_VISIT_OWNED_PARAMS,
 	type SiteVisitCandidate,
 	type SiteVisitState,
@@ -77,7 +78,7 @@ export function SiteVisitWorkspace({
 	driveTimeEnabled: boolean;
 	projectAccess?: "owner" | "editor" | "viewer";
 }) {
-	const { t, formatNumber } = useI18n();
+	const { t, locale, formatNumber } = useI18n();
 	const [candidate, setCandidate] = useState(initialState.candidate);
 	const driveTime = useDriveTime();
 	const clearDriveTime = driveTime.clear;
@@ -93,6 +94,8 @@ export function SiteVisitWorkspace({
 		SiteContextKind[]
 	>(() => [...SITE_CONTEXT_KINDS]);
 	const [pending, setPending] = useState(false);
+	const compareRequest = useRef<AbortController | null>(null);
+	const [comparing, setComparing] = useState(false);
 	const [routeError, setRouteError] = useState<string | null>(null);
 	const [networkOverview, setNetworkOverview] =
 		useState<LogisticsOverview | null>(null);
@@ -237,15 +240,26 @@ export function SiteVisitWorkspace({
 			if (!request.signal.aborted) setRoutePending(false);
 		}
 	}, [candidate, destination, destinations, t]);
+	useEffect(() => () => compareRequest.current?.abort(), []);
+	const changeCompareCandidates = useCallback(
+		(update: (items: SiteVisitCandidate[]) => SiteVisitCandidate[]) => {
+			compareRequest.current?.abort();
+			compareRequest.current = null;
+			setComparing(false);
+			setCompareResults([]);
+			setCompareCandidates(update);
+		},
+		[],
+	);
 	const addCompare = useCallback(() => {
 		if (!candidate) return;
-		setCompareCandidates((current) =>
+		changeCompareCandidates((current) =>
 			limitCandidates([
 				...current.filter((item) => item.label !== candidate.label),
 				candidate,
 			]),
 		);
-	}, [candidate]);
+	}, [candidate, changeCompareCandidates]);
 	const addItinerary = useCallback(() => {
 		if (!candidate) return;
 		const target = destinations.find((item) => item.code === destination);
@@ -261,7 +275,10 @@ export function SiteVisitWorkspace({
 		});
 	}, [candidate, destination, destinations]);
 	const calculateCompare = useCallback(async () => {
-		setPending(true);
+		compareRequest.current?.abort();
+		const request = new AbortController();
+		compareRequest.current = request;
+		setComparing(true);
 		try {
 			const results = await Promise.all(
 				compareCandidates.flatMap((item) =>
@@ -269,6 +286,7 @@ export function SiteVisitWorkspace({
 						try {
 							const response = await fetch(
 								`/api/site-visit/route?lng=${item.longitude}&lat=${item.latitude}&destination=${encodeURIComponent(target.code)}`,
+								{ signal: request.signal },
 							);
 							if (!response.ok) return null;
 							const { data } = (await response.json()) as {
@@ -291,13 +309,17 @@ export function SiteVisitWorkspace({
 					}),
 				),
 			);
+			if (request.signal.aborted) return;
 			setCompareResults(
 				results.filter(
 					(item): item is NonNullable<typeof item> => item !== null,
 				),
 			);
 		} finally {
-			setPending(false);
+			if (compareRequest.current === request) {
+				compareRequest.current = null;
+				setComparing(false);
+			}
 		}
 	}, [compareCandidates, destinations]);
 	const moveStop = (index: number, direction: -1 | 1) => {
@@ -395,7 +417,7 @@ export function SiteVisitWorkspace({
 				<div className="site-visit-status">
 					{candidate ? (
 						<>
-							<strong>{candidate.label}</strong>
+							<strong>{displayCandidateLabel(candidate.label, locale)}</strong>
 							<span>{t("siteVisit.candidateSelected")}</span>
 						</>
 					) : (
@@ -473,8 +495,8 @@ export function SiteVisitWorkspace({
 									onChange={() => toggleContextKind(kind)}
 								/>
 								<span>
-									{t(`siteVisit.infrastructureKind.${kind}`)} (
-									{contextCounts[kind]})
+									{t(`siteVisit.infrastructureKind.${kind}`)}
+									{candidate ? ` (${contextCounts[kind]})` : ""}
 								</span>
 							</label>
 						))}
@@ -599,16 +621,15 @@ export function SiteVisitWorkspace({
 					aria-labelledby="site-visit-compare-title"
 				>
 					<h2 id="site-visit-compare-title">{t("siteVisit.compare")}</h2>
-					<p>{t("siteVisit.compareNote")}</p>
 					<div className="site-visit-candidate-list">
 						{compareCandidates.map((item, index) => (
 							<span key={item.label}>
-								{item.label}
+								{displayCandidateLabel(item.label, locale)}
 								<button
 									type="button"
 									aria-label={`${t("siteVisit.remove")} ${item.label}`}
 									onClick={() =>
-										setCompareCandidates((current) =>
+										changeCompareCandidates((current) =>
 											current.filter((_, position) => position !== index),
 										)
 									}
@@ -621,7 +642,7 @@ export function SiteVisitWorkspace({
 					<button
 						type="button"
 						className="btn"
-						disabled={pending}
+						disabled={pending || comparing}
 						onClick={() => void calculateCompare()}
 					>
 						{t("siteVisit.calculateCompare")}
@@ -637,7 +658,7 @@ export function SiteVisitWorkspace({
 								<div>
 									{row.routes.map((route) => (
 										<span key={route.candidateId}>
-											{route.candidateId}:{" "}
+											{displayCandidateLabel(route.candidateId, locale)}:{" "}
 											{formatNumber(
 												Math.round(route.distanceMeters / 100) / 10,
 											)}{" "}
@@ -673,7 +694,6 @@ export function SiteVisitWorkspace({
 					aria-labelledby="site-visit-itinerary-title"
 				>
 					<h2 id="site-visit-itinerary-title">{t("siteVisit.itinerary")}</h2>
-					<p>{t("siteVisit.itineraryNote")}</p>
 					<ol className="site-visit-stops">
 						{itineraryStops.map((stop, index) => (
 							<li key={stop.label}>
@@ -708,7 +728,7 @@ export function SiteVisitWorkspace({
 					<button
 						type="button"
 						className="btn"
-						disabled={pending || itineraryStops.length < 2}
+						disabled={pending || comparing || itineraryStops.length < 2}
 						onClick={() => void calculateItinerary()}
 					>
 						{t("siteVisit.calculateItinerary")}

@@ -1,6 +1,6 @@
 # Vietnam Market Intelligence · ECOM
 
-ECOM là hệ thống tra cứu bối cảnh đầu tư theo địa bàn tại Việt Nam. Người dùng có thể xem bản đồ, kiểm tra nguồn số liệu, lưu và so sánh địa bàn, tra cứu trạng thái yêu cầu hỗ trợ, rồi gửi yêu cầu hỗ trợ đầu tư. Bản phát hành này chỉ có bảy trang công khai; phần duyệt và công bố dữ liệu chạy bằng CLI import, không có dashboard nội bộ.
+ECOM là hệ thống tra cứu bối cảnh đầu tư theo địa bàn tại Việt Nam. Người dùng có thể xem bản đồ, kiểm tra nguồn số liệu, lưu và so sánh địa bàn, gửi yêu cầu hỗ trợ đầu tư và tra cứu tiến độ xử lý. Phần duyệt và công bố dữ liệu chạy bằng CLI import.
 
 ## Mục lục
 
@@ -17,7 +17,7 @@ ECOM là hệ thống tra cứu bối cảnh đầu tư theo địa bàn tại V
 
 ## Đường dẫn đang hoạt động
 
-Bảy trang dưới đây là toàn bộ giao diện web của bản phát hành này. Mọi đường dẫn khác từng được tài liệu cũ nhắc tới đều không còn trang tương ứng.
+Hệ thống có tám trang công khai. Trang quản trị AI nằm ngoài danh sách này.
 
 | Trang | Nội dung |
 | --- | --- |
@@ -28,6 +28,7 @@ Bảy trang dưới đây là toàn bộ giao diện web của bản phát hành
 | `/inquiries/status` | Tra cứu trạng thái yêu cầu hỗ trợ |
 | `/privacy/inquiries` | Thông báo quyền riêng tư cho yêu cầu hỗ trợ |
 | `/investor-guide` | Hướng dẫn dành cho nhà đầu tư |
+| `/credits` | Nguồn và giấy phép dữ liệu bản đồ |
 
 API công khai nằm dưới `/api/`: `health`, `geographies`, `decision`, `customer-research/surveys`, `inquiries`, `inquiries/status`, `map`, `site-visit`, `flood`, `fx`, `ai`, `opportunities` và `observability/journey`. Danh sách route hiện hành là các tệp `route.ts` trong `src/app/api/`.
 

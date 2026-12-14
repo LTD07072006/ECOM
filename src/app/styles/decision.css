@@ -348,7 +348,11 @@
 }
 
 .decision-flow h2[id] {
-	scroll-margin-top: 7.5rem;
+	scroll-margin-top: calc(
+		var(--decision-header-height, 98px) +
+		var(--decision-steps-height, 48px) +
+		1.25rem
+	);
 }
 
 .decision-section-heading {
@@ -430,7 +434,7 @@
 /* In-page navigation: ink strip, teal current step. */
 .decision-steps {
 	position: sticky;
-	top: calc(56px + 0.5rem);
+	top: calc(var(--decision-header-height, 98px) + 0.5rem);
 	z-index: 20;
 	display: flex;
 	flex-wrap: wrap;

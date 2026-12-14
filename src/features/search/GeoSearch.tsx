@@ -1,6 +1,7 @@
 "use client";
 
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { SearchableSelect } from "../../components/SearchableSelect";
 import {
 	formalPlaceName,
 	indicatorLabel,
@@ -9,22 +10,27 @@ import {
 	unitLabel,
 } from "../../lib/i18n/data-labels";
 import { useI18n } from "../../lib/i18n/provider";
-import { SearchableSelect } from "../../components/SearchableSelect";
 import type { SearchNumericFilterSummary } from "../geography/database-repository";
 import type { Geography, Profile } from "../geography/types";
-import { indicatorGroups } from "../map/layers";
+import { indicatorGroups, type StatisticalLayer } from "../map/layers";
 
 const searchableIndicators = Object.keys(indicatorGroups);
 
 export function GeoSearch({
 	onSelect,
+	layers,
 	action,
+	resetVersion = 0,
 }: {
 	onSelect: (profile: Profile) => void;
+	layers?: readonly StatisticalLayer[];
 	action: ReactNode;
+	resetVersion?: number;
 }) {
 	const { t, locale } = useI18n();
 	const listboxId = useId();
+	const [hydrated, setHydrated] = useState(false);
+	useEffect(() => setHydrated(true), []);
 	const [query, setQuery] = useState("");
 	const [level, setLevel] = useState<"" | Geography["level"]>("");
 	const [indicator, setIndicator] = useState("");
@@ -36,10 +42,25 @@ export function GeoSearch({
 	const [activeIndex, setActiveIndex] = useState(-1);
 	const [filterMeta, setFilterMeta] =
 		useState<SearchNumericFilterSummary | null>(null);
-	const [selected, setSelected] = useState("");
+	const [selected, setSelected] = useState<string | null>(null);
 	const [status, setStatus] = useState("");
+	const filtersRef = useRef<HTMLDetailsElement>(null);
 	const selection = useRef<AbortController | null>(null);
 	useEffect(() => () => selection.current?.abort(), []);
+	useEffect(() => {
+		if (!resetVersion) return;
+		selection.current?.abort();
+		setQuery("");
+		// Treat the cleared query as dismissed until the user changes a search
+		// control. Preserved numeric bounds must not immediately reopen results.
+		setSelected("");
+		setResults([]);
+		setActiveIndex(-1);
+		setFilterMeta(null);
+		setStatus("");
+		if (filtersRef.current) filtersRef.current.open = false;
+		document.getElementById("geo-search-input")?.focus({ preventScroll: true });
+	}, [resetVersion]);
 
 	const hasNumericBounds = Boolean(
 		indicator &&
@@ -81,8 +102,14 @@ export function GeoSearch({
 			return;
 		}
 
+		setResults([]);
+		setActiveIndex(-1);
+		setFilterMeta(null);
+		setStatus("");
 		const controller = new AbortController();
+		selection.current = controller;
 		const timer = window.setTimeout(async () => {
+			if (controller.signal.aborted) return;
 			setStatus(t("search.searching"));
 			try {
 				const params = new URLSearchParams();
@@ -157,6 +184,7 @@ export function GeoSearch({
 			const body: { data: Profile } = await response.json();
 			if (controller.signal.aborted) return;
 			onSelect(body.data);
+			if (filtersRef.current) filtersRef.current.open = false;
 			document.getElementById("geo-search-input")?.focus();
 			setSelected(place.displayName);
 			setQuery(place.displayName);
@@ -169,14 +197,27 @@ export function GeoSearch({
 	}
 
 	function handleKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
-		if (event.key === "Escape" && results.length > 0) {
+		if (event.defaultPrevented) return;
+		if (
+			event.key === "Escape" &&
+			(results.length > 0 ||
+				filtersRef.current?.open ||
+				(query !== selected && query.length >= 2))
+		) {
+			if (filtersRef.current) filtersRef.current.open = false;
+			selection.current?.abort();
+			setStatus("");
 			event.preventDefault();
 			setResults([]);
 			setActiveIndex(-1);
 			document.getElementById("geo-search-input")?.focus();
 			return;
 		}
-		if (results.length === 0) return;
+		if (
+			results.length === 0 ||
+			document.activeElement?.id !== "geo-search-input"
+		)
+			return;
 		if (event.key === "ArrowDown") {
 			event.preventDefault();
 			setActiveIndex((current) =>
@@ -187,10 +228,7 @@ export function GeoSearch({
 			setActiveIndex((current) =>
 				current > 0 ? current - 1 : results.length - 1,
 			);
-		} else if (
-			event.key === "Enter" &&
-			document.activeElement?.id === "geo-search-input"
-		) {
+		} else if (event.key === "Enter") {
 			const target = results[activeIndex >= 0 ? activeIndex : 0];
 			if (target) {
 				event.preventDefault();
@@ -207,7 +245,7 @@ export function GeoSearch({
 		setMinVal("");
 		setMaxVal("");
 		setFilterMeta(null);
-		setSelected("");
+		setSelected(null);
 		if (query.trim().length < 2) {
 			setResults([]);
 			setActiveIndex(-1);
@@ -223,12 +261,13 @@ export function GeoSearch({
 					<label htmlFor="geo-search-input">{t("search.label")}</label>
 					<input
 						id="geo-search-input"
+						disabled={!hydrated}
 						className="control-input"
 						value={query}
 						onChange={(event) => {
 							selection.current?.abort();
 							setQuery(event.target.value);
-							setSelected("");
+							setSelected(null);
 							setResults([]);
 							setActiveIndex(-1);
 							setStatus("");
@@ -241,30 +280,9 @@ export function GeoSearch({
 				<p className="search-status" role="status">
 					{status}
 				</p>
-				{results.length > 0 ? (
-					<ul id={listboxId} className="search-results">
-						{results.map((place, index) => (
-							<li key={place.id}>
-								<button
-									type="button"
-									data-active={index === activeIndex ? "true" : undefined}
-									onClick={() => select(place)}
-								>
-									<strong>{formalPlaceName(locale, place)}</strong>
-									<span>
-										{t("search.resultMeta", {
-											level: levelLabel(locale, place.level, place),
-											parent: place.parentName ?? t("common.vietnam"),
-										})}
-									</span>
-								</button>
-							</li>
-						))}
-					</ul>
-				) : null}
 			</div>
 			<div className="geo-search-actions">
-				<details className="geo-search-filters">
+				<details ref={filtersRef} className="geo-search-filters">
 					<summary aria-label={t("search.filtersToggle")}>
 						<svg
 							aria-hidden="true"
@@ -289,7 +307,7 @@ export function GeoSearch({
 									value={level}
 									onChange={(event) => {
 										setLevel(event.target.value as "" | Geography["level"]);
-										setSelected("");
+										setSelected(null);
 									}}
 								>
 									<option value="">{t("search.allLevels")}</option>
@@ -313,13 +331,18 @@ export function GeoSearch({
 										setQuality("");
 										setFilterMeta(null);
 									}
-									setSelected("");
+									setSelected(null);
 								}}
 								options={[
 									{ value: "", label: t("search.noIndicator") },
 									...searchableIndicators.map((code) => ({
 										value: code,
-										label: indicatorLabel(locale, code, code),
+										label: indicatorLabel(
+											locale,
+											code,
+											layers?.find((layer) => layer.indicator === code)
+												?.label ?? code,
+										),
 									})),
 								]}
 							/>
@@ -336,7 +359,7 @@ export function GeoSearch({
 											value={minVal}
 											onChange={(event) => {
 												setMinVal(event.target.value);
-												setSelected("");
+												setSelected(null);
 											}}
 										/>
 									</label>
@@ -349,7 +372,7 @@ export function GeoSearch({
 											value={maxVal}
 											onChange={(event) => {
 												setMaxVal(event.target.value);
-												setSelected("");
+												setSelected(null);
 											}}
 										/>
 									</label>
@@ -365,7 +388,7 @@ export function GeoSearch({
 											value={period}
 											onChange={(event) => {
 												setPeriod(event.target.value);
-												setSelected("");
+												setSelected(null);
 											}}
 										/>
 									</label>
@@ -378,7 +401,7 @@ export function GeoSearch({
 												setQuality(
 													event.target.value as "" | "verified" | "supported",
 												);
-												setSelected("");
+												setSelected(null);
 											}}
 										>
 											<option value="">{t("search.allQuality")}</option>
@@ -430,6 +453,27 @@ export function GeoSearch({
 				</details>
 				{action}
 			</div>
+			{results.length > 0 ? (
+				<ul id={listboxId} className="search-results">
+					{results.map((place, index) => (
+						<li key={place.id}>
+							<button
+								type="button"
+								data-active={index === activeIndex ? "true" : undefined}
+								onClick={() => select(place)}
+							>
+								<strong>{formalPlaceName(locale, place)}</strong>
+								<span>
+									{t("search.resultMeta", {
+										level: levelLabel(locale, place.level, place),
+										parent: place.parentName ?? t("common.vietnam"),
+									})}
+								</span>
+							</button>
+						</li>
+					))}
+				</ul>
+			) : null}
 		</div>
 	);
 }

@@ -1,3 +1,4 @@
+import { normalizeSearch } from "../geography/domain";
 import type {
 	ChannelPreference,
 	CustomerResearchFilters,
@@ -326,30 +327,24 @@ export const SEED_CUSTOMER_RECORDS: CustomerResearchRecord[] = [
 	},
 ];
 
-const normalize = (value: string): string =>
-	value
-		.normalize("NFD")
-		.replace(/[\u0300-\u036f]/g, "")
-		.toLowerCase();
-
 export function filterCustomerRecords(
 	records: CustomerResearchRecord[],
 	filters: CustomerResearchFilters,
 ): CustomerResearchRecord[] {
-	const wardQuery = filters.wardQuery ? normalize(filters.wardQuery) : "";
-	const keyword = filters.keyword ? normalize(filters.keyword) : "";
+	const wardQuery = filters.wardQuery ? normalizeSearch(filters.wardQuery) : "";
+	const keyword = filters.keyword ? normalizeSearch(filters.keyword) : "";
 
 	return records.filter((record) => {
 		const matchesProvince =
 			!filters.provinceCode || record.provinceCode === filters.provinceCode;
 		const matchesWard =
-			!wardQuery || normalize(record.wardOrCommune).includes(wardQuery);
+			!wardQuery || normalizeSearch(record.wardOrCommune).includes(wardQuery);
 		const matchesType =
 			!filters.customerType ||
 			filters.customerType === "all" ||
 			record.customerType === filters.customerType;
 		const matchesSector = !filters.sector || record.sector === filters.sector;
-		const searchable = normalize(
+		const searchable = normalizeSearch(
 			`${record.painPoint} ${record.segmentLabel} ${record.sector} ${record.wardOrCommune}`,
 		);
 		return (
@@ -373,28 +368,38 @@ export function summarizeCustomerResearch(
 		(sum, record) => sum + record.unmetNeedsRate * record.sampleSize,
 		0,
 	);
-	const provinces = new Map<string, { rate: number; sampleSize: number }>();
+	const provinces = new Map<
+		string,
+		{ provinceName: string; rate: number; sampleSize: number }
+	>();
+	const wards = new Set<string>();
 	// Denominator is every filtered record, not only records naming the channel:
 	// a record without a channel contributes 0, so the mean is the channel's
 	// summed share divided by records.length. Each record's own shares sum to
 	// 100 (repository validation), so the mean stays on a 0–100 scale; the
 	// former sum across records read as a total share and hit 385%.
 	const channelMap = new Map<string, number>();
+	const channelLabels = new Map<string, string>();
 	const wtp = new Map<string, number>();
 	const frequencyMap = new Map<string, number>();
 
 	for (const record of records) {
-		const province = provinces.get(record.provinceName) ?? {
+		const province = provinces.get(record.provinceCode) ?? {
+			provinceName: record.provinceName || record.provinceCode,
 			rate: 0,
 			sampleSize: 0,
 		};
 		province.rate += record.unmetNeedsRate * record.sampleSize;
 		province.sampleSize += record.sampleSize;
-		provinces.set(record.provinceName, province);
+		provinces.set(record.provinceCode, province);
+		const ward = normalizeSearch(record.wardOrCommune);
+		if (ward) wards.add(`${record.provinceCode}:${ward}`);
 		const recordShares = new Map<string, number>();
 		for (const preference of record.preferredChannels) {
-			const channel = preference.channel.trim();
+			const channel = normalizeSearch(preference.channel);
 			if (!channel) continue;
+			if (!channelLabels.has(channel))
+				channelLabels.set(channel, preference.channel.trim());
 			recordShares.set(
 				channel,
 				(recordShares.get(channel) ?? 0) + preference.sharePercent,
@@ -403,16 +408,16 @@ export function summarizeCustomerResearch(
 		for (const [channel, share] of recordShares) {
 			channelMap.set(channel, (channelMap.get(channel) ?? 0) + share);
 		}
-		wtp.set(record.wtpBand, (wtp.get(record.wtpBand) ?? 0) + 1);
-		frequencyMap.set(
-			record.purchaseFrequency,
-			(frequencyMap.get(record.purchaseFrequency) ?? 0) + 1,
-		);
+		const band = record.wtpBand.trim();
+		if (band) wtp.set(band, (wtp.get(band) ?? 0) + 1);
+		const frequency = record.purchaseFrequency.trim();
+		if (frequency)
+			frequencyMap.set(frequency, (frequencyMap.get(frequency) ?? 0) + 1);
 	}
 
 	const byChannel = [...channelMap.entries()]
 		.map(([channel, share]) => ({
-			channel,
+			channel: channelLabels.get(channel) ?? channel,
 			avgSharePercent: records.length ? share / records.length : 0,
 		}))
 		.sort(
@@ -425,14 +430,12 @@ export function summarizeCustomerResearch(
 		totalRecords: records.length,
 		totalSampleSize,
 		avgUnmetNeedsRate: totalSampleSize ? weightedRate / totalSampleSize : 0,
-		provinceCount: new Set(records.map((record) => record.provinceCode)).size,
-		wardCount: new Set(
-			records.map((record) => `${record.provinceCode}:${record.wardOrCommune}`),
-		).size,
+		provinceCount: provinces.size,
+		wardCount: wards.size,
 		topChannel: byChannel[0]?.channel ?? null,
-		byProvince: [...provinces.entries()]
-			.map(([provinceName, value]) => ({
-				provinceName,
+		byProvince: [...provinces.values()]
+			.map((value) => ({
+				provinceName: value.provinceName,
 				avgUnmetNeedsRate: value.sampleSize ? value.rate / value.sampleSize : 0,
 				sampleSize: value.sampleSize,
 			}))
@@ -591,8 +594,8 @@ export function loadStoredCustomerRecords(): CustomerResearchRecord[] {
 
 export function saveStoredCustomerRecords(
 	userRecords: CustomerResearchRecord[],
-): void {
-	if (typeof window === "undefined") return;
+): boolean {
+	if (typeof window === "undefined") return false;
 	try {
 		window.localStorage.setItem(
 			STORAGE_KEY,
@@ -600,9 +603,100 @@ export function saveStoredCustomerRecords(
 				userRecords.map((record) => ({ ...record, origin: "user" })),
 			),
 		);
+		return true;
 	} catch {
-		// Storage may be unavailable or full.
+		return false;
 	}
+}
+
+export const MAX_SYNC_BATCH_SIZE = 25;
+export const MAX_SYNC_PAYLOAD_BYTES = 32 * 1024;
+export const CUSTOMER_RESEARCH_STUDY_CODE_PREFIX = "CR-";
+
+export function toCustomerResearchStudyCode(idOrCode: string): string {
+	const clean = idOrCode
+		.trim()
+		.replace(/^CR-/i, "")
+		.replace(/[^A-Za-z0-9._-]/g, "-")
+		.slice(0, 60);
+	return `${CUSTOMER_RESEARCH_STUDY_CODE_PREFIX}${clean || "RECORD"}`;
+}
+
+export function distinctChannels(channels: readonly ChannelPreference[]) {
+	const keys = channels.map((item) => normalizeSearch(item.channel));
+	return !keys.includes("") && new Set(keys).size === keys.length;
+}
+
+export function confirmedSurveyRecords(
+	batch: readonly CustomerResearchRecord[],
+	results: unknown,
+) {
+	if (!Array.isArray(results)) return [];
+	const codes = new Set(
+		results
+			.map((item) => item?.code)
+			.filter((code) => typeof code === "string"),
+	);
+	return batch.filter((item) =>
+		codes.has(toCustomerResearchStudyCode(item.id)),
+	);
+}
+
+export function isSyncEligibleRecord(record: CustomerResearchRecord): boolean {
+	const channelSum = record.preferredChannels.reduce(
+		(acc, ch) => acc + ch.sharePercent,
+		0,
+	);
+	return record.preferredChannels.length > 0 && Math.round(channelSum) === 100;
+}
+
+export function selectPendingSyncRecords(
+	records: readonly CustomerResearchRecord[],
+	syncedIds: ReadonlySet<string>,
+): CustomerResearchRecord[] {
+	const seen = new Set<string>();
+	const pending: CustomerResearchRecord[] = [];
+	for (const record of records) {
+		if (seen.has(record.id)) continue;
+		seen.add(record.id);
+		if (isSyncEligibleRecord(record) && !syncedIds.has(record.id)) {
+			pending.push(record);
+		}
+	}
+	return pending;
+}
+
+export function chunkSyncBatches(
+	items: readonly CustomerResearchRecord[],
+	batchSize = MAX_SYNC_BATCH_SIZE,
+): CustomerResearchRecord[][] {
+	const size = Math.min(
+		MAX_SYNC_BATCH_SIZE,
+		Math.max(1, Math.floor(batchSize)),
+	);
+	const batches: CustomerResearchRecord[][] = [];
+	const encoder = new TextEncoder();
+	const envelopeBytes = encoder.encode(JSON.stringify({ records: [] })).length;
+	let bytes = envelopeBytes;
+	let batch: CustomerResearchRecord[] = [];
+	for (const item of items) {
+		const itemBytes = encoder.encode(JSON.stringify(item)).length;
+		if (itemBytes + envelopeBytes > MAX_SYNC_PAYLOAD_BYTES)
+			throw new RangeError("Survey record exceeds the upload limit");
+		// Every subsequent item adds its JSON bytes and one comma.
+		if (
+			batch.length &&
+			(batch.length >= size || bytes + 1 + itemBytes > MAX_SYNC_PAYLOAD_BYTES)
+		) {
+			batches.push(batch);
+			batch = [];
+			bytes = envelopeBytes;
+		}
+		bytes += itemBytes + (batch.length ? 1 : 0);
+		batch.push(item);
+	}
+	if (batch.length) batches.push(batch);
+	return batches;
 }
 
 export function createUserRecordId(): string {

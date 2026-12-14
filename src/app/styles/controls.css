@@ -17,7 +17,7 @@
 	align-items: center;
 }
 
-.searchable-select-control input {
+.searchable-select .searchable-select-control input {
 	padding-right: 2.25rem;
 	text-overflow: ellipsis;
 }

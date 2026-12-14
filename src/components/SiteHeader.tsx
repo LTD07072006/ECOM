@@ -1,8 +1,8 @@
 "use client";
 
 import Link, { useLinkStatus } from "next/link";
-import { usePathname } from "next/navigation";
-import { useRef, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { InvestorChatWidget } from "../features/ai/InvestorChatWidget";
 import { InquiryDialog } from "../features/inquiries/InquiryDialog";
 import {
@@ -60,18 +60,64 @@ function NavPending() {
 function IntentNavLink({
 	item,
 	currentLabel,
+	optimistic,
+	onNavigateStart,
 }: {
 	item: NavItem;
 	currentLabel?: string;
+	optimistic: boolean;
+	onNavigateStart: (href: string) => void;
 }) {
 	// Next prefetches on viewport entry by default. Keep every route cold until
-	// the visitor points at or focuses this link, then warm only once.
+	// the visitor points at or presses this link, then warm its RSC/loading shell
+	// once so the actual click swaps immediately.
+	const router = useRouter();
 	const [prefetch, setPrefetch] = useState(false);
+	const hoverTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-	function warm() {
-		if (prefetch) return;
-		if (!shouldIntentPrefetch(item.href, prefetchNetwork())) return;
+	useEffect(() => {
+		return () => {
+			if (hoverTimerRef.current) clearTimeout(hoverTimerRef.current);
+		};
+	}, []);
+
+	function warmNow(forceRoute = false) {
+		if (prefetch || item.current) return;
+		const network = prefetchNetwork();
+		if (network?.saveData) return;
+		if (!forceRoute && !shouldIntentPrefetch(item.href, network)) return;
 		setPrefetch(true);
+		router.prefetch(item.href);
+	}
+
+	function warmHover() {
+		if (prefetch || item.current) return;
+		if (hoverTimerRef.current) clearTimeout(hoverTimerRef.current);
+		hoverTimerRef.current = setTimeout(() => {
+			hoverTimerRef.current = null;
+			warmNow(false);
+		}, 60);
+	}
+
+	function cancelHoverWarm() {
+		if (hoverTimerRef.current) {
+			clearTimeout(hoverTimerRef.current);
+			hoverTimerRef.current = null;
+		}
+	}
+
+	function warmPress(event: React.PointerEvent<HTMLAnchorElement>) {
+		cancelHoverWarm();
+		if (
+			event.metaKey ||
+			event.ctrlKey ||
+			event.shiftKey ||
+			event.altKey ||
+			event.button !== 0
+		) {
+			return;
+		}
+		warmNow(true);
 	}
 
 	return (
@@ -80,9 +126,23 @@ function IntentNavLink({
 			className="site-nav-link"
 			prefetch={prefetch ? null : false}
 			aria-current={item.current ? "page" : undefined}
-			onPointerEnter={warm}
-			onPointerDown={warm}
-			onFocus={warm}
+			data-optimistic={optimistic ? "true" : undefined}
+			onPointerEnter={warmHover}
+			onPointerLeave={cancelHoverWarm}
+			onPointerDown={warmPress}
+			onFocus={() => warmNow(false)}
+			onClick={(event) => {
+				if (
+					event.metaKey ||
+					event.ctrlKey ||
+					event.shiftKey ||
+					event.altKey ||
+					event.button !== 0
+				) {
+					return;
+				}
+				if (!item.current) onNavigateStart(item.href);
+			}}
 		>
 			<span className="site-nav-link-label">{item.label}</span>
 			<NavPending />
@@ -96,10 +156,14 @@ function IntentNavLink({
 function NavLinks({
 	items,
 	currentLabel,
+	pendingHref,
+	onNavigateStart,
 }: {
 	items: NavItem[];
 	/** Renders the current page's name beside the active link; sheet only. */
 	currentLabel?: string;
+	pendingHref: string | null;
+	onNavigateStart: (href: string) => void;
 }) {
 	return (
 		<>
@@ -108,6 +172,8 @@ function NavLinks({
 					key={item.href}
 					item={item}
 					currentLabel={currentLabel}
+					optimistic={pendingHref === item.href}
+					onNavigateStart={onNavigateStart}
 				/>
 			))}
 		</>
@@ -116,9 +182,29 @@ function NavLinks({
 
 export function SiteHeader() {
 	const { t } = useI18n();
+	const router = useRouter();
 	const pathname = usePathname() ?? "/";
 	const disclosureRef = useRef<HTMLDetailsElement>(null);
+	const [pendingNav, setPendingNav] = useState<{
+		from: string;
+		to: string;
+	} | null>(null);
+	const pendingHref =
+		pendingNav && pendingNav.from === pathname ? pendingNav.to : null;
+	useEffect(() => {
+		// The shared header survives Back/Forward as well as link navigation.
+		if (pendingNav && pendingNav.from !== pathname) setPendingNav(null);
+	}, [pathname, pendingNav]);
+	useEffect(() => {
+		// A completed survey write also invalidates prefetched decision data.
+		const refresh = () => router.refresh();
+		window.addEventListener("ecom-surveys-changed", refresh);
+		return () => window.removeEventListener("ecom-surveys-changed", refresh);
+	}, [router]);
 	const items = navItems(pathname, t);
+	const handleNavigateStart = (href: string) => {
+		setPendingNav({ from: pathname, to: href });
+	};
 
 	function focusMain() {
 		const main = document.querySelector("main");
@@ -140,7 +226,13 @@ export function SiteHeader() {
 	return (
 		<>
 			<a
-				href={pathname === "/" ? "#map-workspace" : "#main-content"}
+				href={
+					pathname === "/"
+						? "#map-workspace"
+						: pathname === "/site-visit"
+							? "#site-visit-main"
+							: "#main-content"
+				}
 				className="skip-link"
 				onClick={focusMain}
 			>
@@ -156,7 +248,24 @@ export function SiteHeader() {
 								</Link>
 							</h1>
 						) : (
-							<Link href="/" className="site-brand" prefetch={false}>
+							<Link
+								href="/"
+								className="site-brand"
+								prefetch={false}
+								onPointerDown={(event) => {
+									if (
+										event.button === 0 &&
+										!event.metaKey &&
+										!event.ctrlKey &&
+										!event.shiftKey &&
+										!event.altKey &&
+										!prefetchNetwork()?.saveData
+									) {
+										router.prefetch("/");
+									}
+								}}
+								onClick={() => handleNavigateStart("/")}
+							>
 								{t("home.title")}
 							</Link>
 						)}
@@ -192,7 +301,12 @@ export function SiteHeader() {
 								className="site-nav site-nav--sheet"
 								aria-label={t("nav.mainAria")}
 							>
-								<NavLinks items={items} currentLabel={t("nav.current")} />
+								<NavLinks
+									items={items}
+									currentLabel={t("nav.current")}
+									pendingHref={pendingHref}
+									onNavigateStart={handleNavigateStart}
+								/>
 							</nav>
 						</details>
 						<div className="site-header-actions">
@@ -209,9 +323,20 @@ export function SiteHeader() {
 						className="site-nav site-nav--bar"
 						aria-label={t("nav.mainAria")}
 					>
-						<NavLinks items={items} />
+						<NavLinks
+							items={items}
+							pendingHref={pendingHref}
+							onNavigateStart={handleNavigateStart}
+						/>
 					</nav>
 				</div>
+				{pendingHref && (
+					<div
+						className="site-nav-loading-bar"
+						role="progressbar"
+						aria-label={t("common.loading")}
+					/>
+				)}
 			</header>
 		</>
 	);

@@ -2,8 +2,8 @@ import { describe, expect, test } from "bun:test";
 import {
 	loadDriveTimeWithTraffic,
 	parseValhallaContours,
-	valhallaHasLiveTraffic,
 	ValhallaError,
+	valhallaHasLiveTraffic,
 } from "../../src/features/site-visit/valhalla";
 
 const ring = [
@@ -136,4 +136,35 @@ describe("Valhalla drive-time contours", () => {
 			parseValhallaContours(collection(outer, middle, polygon(10, [[]]))),
 		).toThrow(ValhallaError);
 	});
+});
+
+test("caller cancellation never retries the traffic request or becomes a 502", async () => {
+	const c = new AbortController();
+	const reason = new DOMException("Cancelled", "AbortError");
+	const config = {
+		url: new URL("https://example.test/isochrone"),
+		statusUrl: new URL("https://example.test/status"),
+		token: undefined,
+		demo: false,
+		trafficRequested: true,
+	};
+	let calls = 0;
+	const mock = Object.assign(
+		async () => {
+			calls++;
+			if (calls === 1) return Response.json({ has_live_traffic: true });
+			c.abort(reason);
+			throw c.signal.reason;
+		},
+		{ preconnect: fetch.preconnect },
+	);
+	await expect(
+		loadDriveTimeWithTraffic(
+			config,
+			{ longitude: 105, latitude: 21 },
+			c.signal,
+			mock,
+		),
+	).rejects.toBe(reason);
+	expect(calls).toBe(2);
 });

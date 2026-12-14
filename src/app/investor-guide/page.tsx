@@ -26,13 +26,6 @@ export default async function InvestorGuidePage() {
 					</p>
 					<h1>{t("guide.title")}</h1>
 					<p>{t("guide.intro")}</p>
-					<ol>
-						<li>{t("guide.step1")}</li>
-						<li>{t("guide.step2")}</li>
-						<li>{t("guide.step3")}</li>
-						<li>{t("guide.step4")}</li>
-						<li>{t("guide.step5")}</li>
-					</ol>
 					<InvestorLicensingRoadmap />
 					<p>
 						<Link href="/" className="btn btn-primary">

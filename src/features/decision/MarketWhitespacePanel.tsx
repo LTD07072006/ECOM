@@ -57,12 +57,12 @@ export function MarketWhitespacePanel({
 		const summaryLines = topFive
 			.map(
 				(row) =>
-					`- ${row.name} (${row.code}): White-space ${row.whitespaceScore}/100 (${isVi ? WHITESPACE_TIER_META[row.tier].vi : WHITESPACE_TIER_META[row.tier].en}), ${isVi ? "Cầu" : "Demand"} ${row.demandScore}/100, ${isVi ? "Cạnh tranh" : "Rivalry"} ${row.competitionDensity}/100, ${isVi ? "TMĐT" : "Online"} ~${row.onlinePenetrationPct}%, Fulfillment ${row.fulfillmentDensity} ${isVi ? "điểm/100k dân" : "pts/100k"}, SLA ~${row.deliverySlaHours}h.`,
+					`- ${row.name} (${row.code}): ${isVi ? "Điểm cơ hội" : "Opportunity score"} ${row.whitespaceScore}/100 (${isVi ? WHITESPACE_TIER_META[row.tier].vi : WHITESPACE_TIER_META[row.tier].en}), ${isVi ? "Cầu" : "Demand"} ${row.demandScore}/100, ${isVi ? "Cạnh tranh" : "Rivalry"} ${row.competitionDensity}/100, ${isVi ? "TMĐT" : "Online"} ~${row.onlinePenetrationPct}%, ${isVi ? "Điểm xử lý đơn" : "Fulfillment"} ${row.fulfillmentDensity} ${isVi ? "điểm/100k dân" : "pts/100k"}, SLA ~${row.deliverySlaHours}h.`,
 			)
 			.join("\n");
 		const prompt = isVi
-			? `Hãy phân tích Market White-space & Logistics TMĐT cho ngành ${sector || "retail"}, phân khúc ${targetSegment || "B2C"} dựa trên các chỉ số dẫn xuất sau:\n${summaryLines}\nHãy đề xuất tỉnh ưu tiên mở rộng để tận dụng sức mua cao – cạnh tranh thấp và tối ưu SLA giao hàng.`
-			: `Analyze Market White-space and E-commerce Logistics for ${sector || "retail"} (${targetSegment || "B2C"}) based on:\n${summaryLines}\nRecommend priority expansion provinces capturing high purchasing power with lower competition and optimal delivery SLA.`;
+			? `Phân tích cơ hội mở rộng thị trường và giao nhận TMĐT cho ngành ${sector || "retail"}, phân khúc ${targetSegment || "B2C"} dựa trên các chỉ số dẫn xuất sau:\n${summaryLines}\nĐề xuất các tỉnh có nhu cầu cao, ít cạnh tranh và thời gian giao hàng ngắn.`
+			: `Assess market expansion and e-commerce logistics for ${sector || "retail"} (${targetSegment || "B2C"}) based on:\n${summaryLines}\nRecommend priority expansion provinces capturing high purchasing power with lower competition and optimal delivery SLA.`;
 		window.dispatchEvent(
 			new CustomEvent(ECOM_OPEN_CHAT_EVENT, { detail: { prompt } }),
 		);
@@ -77,23 +77,16 @@ export function MarketWhitespacePanel({
 				<div>
 					<h2 id="whitespace-panel-title">
 						{isVi
-							? "White-space thị trường & logistics TMĐT"
-							: "Market white-space & e-commerce logistics"}
+							? "Cơ hội mở rộng & giao nhận TMĐT"
+							: "Market expansion & e-commerce logistics"}
 					</h2>
-					<p className="muted">
-						{isVi
-							? "Kết hợp sức mua, mật độ dân số, độ phủ bán lẻ và SLA giao hàng 24–48h để tìm nơi sức mua cao mà cạnh tranh còn thấp."
-							: "Combines spending power, density, retail saturation and 24–48h delivery SLA to find high-demand areas with lower rivalry."}
-					</p>
 				</div>
 				<button
 					type="button"
 					className="btn btn-secondary btn-sm whitespace-ai-btn"
 					onClick={askAiWhitespace}
 				>
-					{isVi
-						? "Phân tích White-space bằng AI"
-						: "Analyze White-space with AI"}
+					{isVi ? "Hỏi trợ lý phân tích" : "Ask assistant"}
 				</button>
 			</div>
 
@@ -102,16 +95,14 @@ export function MarketWhitespacePanel({
 					<strong>{summary.blueOceanCount}</strong>
 					<span>
 						{isVi
-							? "Địa bàn Sức mua cao – Cạnh tranh thấp"
-							: "High-demand · Lower-rivalry provinces"}
+							? "Tỉnh cầu cao, cạnh tranh thấp"
+							: "High-demand, low-rivalry provinces"}
 					</span>
 				</article>
 				<article className="whitespace-kpi-card">
 					<strong>{summary.sla24hCount}</strong>
 					<span>
-						{isVi
-							? "Tỉnh đạt SLA giao hàng ≤ 24h"
-							: "Provinces within ≤ 24h SLA"}
+						{isVi ? "Tỉnh giao hàng ≤ 24h" : "Provinces within ≤ 24h SLA"}
 					</span>
 				</article>
 				<article className="whitespace-kpi-card">
@@ -120,9 +111,7 @@ export function MarketWhitespacePanel({
 							? `${summary.topOpportunity.name} (${summary.topOpportunity.whitespaceScore}/100)`
 							: "—"}
 					</strong>
-					<span>
-						{isVi ? "Tỉnh dẫn đầu White-space" : "Top White-space opportunity"}
-					</span>
+					<span>{isVi ? "Tỉnh dẫn đầu" : "Top province"}</span>
 				</article>
 			</div>
 
@@ -130,7 +119,7 @@ export function MarketWhitespacePanel({
 				<div
 					className="whitespace-filter-group"
 					role="group"
-					aria-label={isVi ? "Lọc nhóm địa bàn" : "Filter white-space tier"}
+					aria-label={isVi ? "Lọc nhóm địa bàn" : "Filter market tier"}
 				>
 					<button
 						type="button"
@@ -147,8 +136,8 @@ export function MarketWhitespacePanel({
 						onClick={() => setFilterMode("blue_ocean")}
 					>
 						{isVi
-							? `Khoảng trống vàng (${summary.blueOceanCount})`
-							: `Blue Ocean (${summary.blueOceanCount})`}
+							? `Cầu cao, ít cạnh tranh (${summary.blueOceanCount})`
+							: `High demand, low rivalry (${summary.blueOceanCount})`}
 					</button>
 					<button
 						type="button"
@@ -169,13 +158,13 @@ export function MarketWhitespacePanel({
 						onChange={(e) => setSortBy(e.target.value as SortField)}
 					>
 						<option value="whitespaceScore">
-							{isVi ? "Điểm White-space cao nhất" : "Highest White-space score"}
+							{isVi ? "Điểm cơ hội cao nhất" : "Highest opportunity score"}
 						</option>
 						<option value="demandScore">
-							{isVi ? "Sức mua cao nhất" : "Highest Demand score"}
+							{isVi ? "Sức mua cao nhất" : "Highest demand score"}
 						</option>
 						<option value="deliverySlaHours">
-							{isVi ? "SLA giao hàng nhanh nhất" : "Fastest Delivery SLA"}
+							{isVi ? "SLA giao hàng nhanh nhất" : "Fastest delivery SLA"}
 						</option>
 					</select>
 				</label>
@@ -186,12 +175,12 @@ export function MarketWhitespacePanel({
 					<thead>
 						<tr>
 							<th scope="col">{isVi ? "Địa bàn" : "Province"}</th>
-							<th scope="col">{isVi ? "Nhóm chiến lược" : "Tier"}</th>
+							<th scope="col">{isVi ? "Nhóm" : "Tier"}</th>
 							<th scope="col">
 								{isVi ? "Cầu vs Cạnh tranh" : "Demand vs Rivalry"}
 							</th>
 							<th scope="col" className="num">
-								{isVi ? "White-space" : "White-space"}
+								{isVi ? "Điểm cơ hội" : "Opportunity"}
 							</th>
 							<th scope="col">{isVi ? "TMĐT & Fulfillment" : "E-com & Hub"}</th>
 							<th scope="col">{isVi ? "SLA giao" : "SLA"}</th>

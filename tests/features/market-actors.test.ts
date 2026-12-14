@@ -96,7 +96,7 @@ test("reviewMarketActorSchema enforces action enum and minimum note length", () 
 	expect(shortNote.success).toBe(false);
 });
 
-test("summarizeMarketActors reports M03 unavailable when empty or unverified", () => {
+test("summarizeMarketActors explains missing verification and source rights", () => {
 	const summary = summarizeMarketActors(
 		[
 			makeVerifiedActor({ isDemo: true }),
@@ -109,7 +109,11 @@ test("summarizeMarketActors reports M03 unavailable when empty or unverified", (
 	expect(summary.status).toBe("unavailable");
 	expect(summary.totalVerified).toBe(0);
 	expect(summary.missingGeoIds).toEqual([VALID_GEO_ID, OTHER_GEO_ID]);
-	expect(summary.disclosure.vi).toContain("M03");
+	expect(summary.disclosure.vi).toContain("xác minh độc lập");
+	expect(summary.disclosure.vi).toContain("quyền sử dụng nguồn");
+	expect(summary.disclosure.en).toContain("independent verification");
+	for (const text of [summary.disclosure.vi, summary.disclosure.en])
+		expect(text).not.toMatch(/\b(M03|R4)\b/);
 });
 
 test("summarizeMarketActors groups verified actors by kind, channel, and province gap", () => {
@@ -138,7 +142,7 @@ test("summarizeMarketActors groups verified actors by kind, channel, and provinc
 	expect(summary.missingGeoIds).toEqual([OTHER_GEO_ID]);
 });
 
-test("AI copilot detects competition intent and emits M03 notice when no verified actors exist", () => {
+test("competition answers disclose unavailable verified records without internal codes", () => {
 	const context = extractChatContext([
 		{
 			role: "user",
@@ -164,5 +168,7 @@ test("AI copilot detects competition intent and emits M03 notice when no verifie
 		},
 		"vi",
 	);
-	expect(reply.answer).toContain("M03/R4");
+	expect(reply.answer).toContain("xác minh độc lập");
+	expect(reply.answer).toContain("quyền sử dụng nguồn");
+	expect(reply.answer).not.toMatch(/\b(M03|R4)\b/);
 });

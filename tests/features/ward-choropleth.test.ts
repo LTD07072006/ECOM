@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { ProvinceDistrictProfile } from "../../src/features/map/province-districts";
 import {
 	buildWardChoroplethGeoJson,
+	formatWardMetric,
 	wardRampColor,
 } from "../../src/features/map/ward-choropleth";
 
@@ -93,7 +94,7 @@ describe("ward choropleth GeoJSON builder", () => {
 		expect(result.polygons.features[0]?.properties.score).toBe(100);
 	});
 
-	test("uses provinceBaseline for null ward demographics while keeping explicit ward values unchanged", () => {
+	test("keeps missing observations empty regardless of coordinates, type and order", () => {
 		const sparseDistricts: ProvinceDistrictProfile[] = [
 			sampleDistricts[0],
 			{
@@ -124,28 +125,39 @@ describe("ward choropleth GeoJSON builder", () => {
 			},
 		];
 
-		const res = buildWardChoroplethGeoJson(
-			sparseDistricts,
+		for (const metric of [
 			"density",
-			undefined,
-			{
-				density: 2500,
-				urbanization: 55,
-				centerLat: 21.028,
-				centerLng: 105.852,
-			},
-		);
-		const urbanEst = res.points.features.find(
-			(f) => f.properties.id === "w-sparse-urban",
-		);
-		const ruralEst = res.points.features.find(
-			(f) => f.properties.id === "w-sparse-rural",
-		);
-		expect(res.points.features[0]?.properties.rawValue).toBe(28000);
-		expect(urbanEst?.properties.rawValue).toBeGreaterThan(
-			ruralEst?.properties.rawValue ?? 0,
-		);
-		expect(ruralEst?.properties.color).not.toBe("#cbd5e1");
-		expect(urbanEst?.properties.displayValue).toContain("ước tính");
+			"urbanization",
+			"purchasingPower",
+		] as const) {
+			const res = buildWardChoroplethGeoJson(sparseDistricts, metric);
+			expect(res.points.features[0].properties.rawValue).toBe(
+				metric === "density" ? 28000 : metric === "urbanization" ? 100 : 92,
+			);
+			for (const feature of res.points.features.slice(1)) {
+				expect(feature.properties.rawValue).toBeNull();
+				expect(feature.properties.color).toBe("#cbd5e1");
+				expect(feature.properties.displayValue).toBe("—");
+			}
+		}
 	});
+});
+
+test("ward hover and popup localize the same metric without converting missing values to zero", () => {
+	const density = { metric: "density", rawValue: 19924 } as const;
+	expect(formatWardMetric(density, true)).toBe("19.924 /km²");
+	expect(formatWardMetric(density, false)).toBe("19,924 /km²");
+	expect(
+		formatWardMetric({ ...density, rawValue: null }, false),
+	).toBeUndefined();
+	expect(formatWardMetric({ metric: "urbanization", rawValue: 0 }, true)).toBe(
+		"0%",
+	);
+	expect(
+		formatWardMetric({ metric: "urbanization", rawValue: 52.3 }, true),
+	).toBe("52,3%");
+	const power = buildWardChoroplethGeoJson(sampleDistricts, "purchasingPower")
+		.points.features[1].properties;
+	expect(formatWardMetric(power, false)).toBe("Emerging");
+	expect(formatWardMetric(power, true)).toBe("Đang phát triển");
 });

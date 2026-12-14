@@ -41,7 +41,7 @@ export const ja: Partial<Record<MessageKey, string>> = {
 	"screen.verificationDraft":
 		"確認チェックリストを開いて問い合わせの下書きを作る",
 	"screen.verificationIntro": "次の項目の確認にご協力ください：",
-	"district.tab": "地区とサブエリア",
+	"district.tab": "社・坊・特区",
 	"district.current": "現在のコミューンレベル単位",
 	"district.advisory": "諮問区域 · 現在の行政単位ではない",
 	"district.noMembership":
@@ -73,7 +73,7 @@ export const ja: Partial<Record<MessageKey, string>> = {
 	"district.urban": "市街地",
 	"district.industrial": "工業地帯",
 	"district.gateway": "物流ゲートウェイ",
-	"district.ward_cluster": "現在の区とコミューン",
+	"district.ward_cluster": "社・坊・特区",
 	"district.compare": "比較する",
 	"district.compareHint":
 		"比較する 2 つまたは 3 つの領域を選択します。カウントにはリンクされたサイトのみが含まれます。",

@@ -34,27 +34,27 @@ export function buildStpStrategyFallback(
 	if (rows.length === 0) {
 		return isVi
 			? {
-					segmentation: `Phân khúc trọng tâm ngành ${sectorLabel}: ${segmentLabel}, phân tách theo mật độ đô thị và sức mua bán lẻ bình quân đầu người.`,
+					segmentation: `Phân khúc ngành ${sectorLabel}: ${segmentLabel}, nhóm theo mật độ đô thị và bán lẻ bình quân đầu người.`,
 					targeting:
-						"Ưu tiên chọn 2–3 tỉnh dẫn đầu về cân bằng giữa quy mô sức mua (GRDP/người, bán lẻ) và dư địa cạnh tranh (White-space).",
+						"Chọn 2–3 tỉnh cân bằng giữa sức mua (GRDP/người, bán lẻ) và mức độ cạnh tranh.",
 					positioning:
-						"Định vị chuỗi cung ứng giao nhanh (SLA ≤ 24–36h), tối ưu danh mục theo điểm đau chưa được đáp ứng từ dữ liệu khảo sát MIS.",
+						"Tập trung giao nhanh (SLA ≤ 24–36h) và đáp ứng các điểm đau ghi nhận trong khảo sát MIS.",
 					actionChecklist: [
-						"Đồng bộ khảo sát nhu cầu khách hàng tại /customer-research vào PostGIS để đo mức sẵn sàng chi trả (WTP).",
-						"Kiểm tra bán kính phục vụ kho/bưu cục (Fulfillment SLA 24h) tại cụm phường/xã mục tiêu.",
-						"Khởi chạy chiến dịch thử nghiệm ở 1 địa bàn Khoảng trống vàng (Blue Ocean) trước khi nhân rộng.",
+						"Đồng bộ khảo sát nhu cầu khách hàng tại /customer-research để theo dõi mức sẵn sàng chi trả (WTP).",
+						"Kiểm tra độ phủ kho/bưu cục trong bán kính giao hàng 24h tại phường/xã mục tiêu.",
+						"Thử nghiệm tại 1 tỉnh có cầu cao, cạnh tranh thấp trước khi mở rộng.",
 					],
 				}
 			: {
-					segmentation: `Core segmentation for ${sectorLabel}: ${segmentLabel}, tiered by urban density and retail sales per capita.`,
+					segmentation: `Target segment for ${sectorLabel}: ${segmentLabel}, grouped by urban density and retail sales per capita.`,
 					targeting:
-						"Select 2–3 provinces balancing strong consumer demand with lower fulfillment saturation (Blue Ocean White-space).",
+						"Select 2–3 provinces balancing consumer demand with lower competition.",
 					positioning:
-						"Position around fast-SLA omnichannel fulfillment (24h–36h) tailored to unmet needs logged in the MIS survey set.",
+						"Focus on 24h–36h delivery SLA and addressing unmet needs logged in the MIS survey set.",
 					actionChecklist: [
-						"Sync provincial & ward customer surveys from /customer-research into PostGIS.",
-						"Verify last-mile warehouse / courier hub coverage within the 24h–36h SLA radius.",
-						"Pilot entry in the highest white-space province before scaling regional inventory.",
+						"Sync provincial and ward customer surveys from /customer-research.",
+						"Verify warehouse and courier hub coverage within the 24h–36h SLA radius.",
+						"Run a pilot in the top-ranked province before scaling inventory.",
 					],
 				};
 	}
@@ -74,29 +74,29 @@ export function buildStpStrategyFallback(
 
 	if (isVi) {
 		return {
-			segmentation: `Tập địa bàn phân tích (${provinceList}) đạt độ phủ mua sắm trực tuyến bình quân ~${avgOnline}% cho ngành ${sectorLabel}, tập trung vào nhóm ${segmentLabel}.`,
+			segmentation: `Nhóm tỉnh (${provinceList}) có tỷ lệ mua sắm trực tuyến ước tính ~${avgOnline}% cho ngành ${sectorLabel}, tập trung vào ${segmentLabel}.`,
 			targeting: runnerUp
-				? `Mục tiêu số 1 là ${lead.name} (White-space ${lead.whitespaceScore}/100, Cầu ${lead.demandScore}/100, Cạnh tranh ${lead.competitionDensity}/100) kết hợp bàn đạp ${runnerUp.name} (SLA ~${runnerUp.deliverySlaHours}h).`
-				: `Tập trung nguồn lực vào ${lead.name} (White-space ${lead.whitespaceScore}/100, Cầu ${lead.demandScore}/100, TMĐT ~${lead.onlinePenetrationPct}%).`,
-			positioning: `Định vị giá trị dựa trên tốc độ giao hàng (tâm hub ${fastestSla.name} đạt SLA ~${fastestSla.deliverySlaHours}h) và giải quyết trực tiếp nhóm nhu cầu chưa được đáp ứng từ khảo sát MIS.`,
+				? `Ưu tiên ${lead.name} (điểm cơ hội ${lead.whitespaceScore}/100, cầu ${lead.demandScore}/100, cạnh tranh ${lead.competitionDensity}/100) cùng ${runnerUp.name} (SLA ~${runnerUp.deliverySlaHours}h).`
+				: `Ưu tiên ${lead.name} (điểm cơ hội ${lead.whitespaceScore}/100, cầu ${lead.demandScore}/100, TMĐT ~${lead.onlinePenetrationPct}%).`,
+			positioning: `Tận dụng tốc độ giao hàng (hub ${fastestSla.name}, SLA ~${fastestSla.deliverySlaHours}h) và xử lý các nhu cầu chưa đáp ứng từ khảo sát MIS.`,
 			actionChecklist: [
-				`Thiết lập điểm trung chuyển / kho vệ tinh phục vụ cụm ${lead.name} (mật độ fulfillment hiện ${lead.fulfillmentDensity} điểm/100k dân).`,
-				`Ưu tiên kênh phân phối phù hợp tỷ lệ TMĐT ~${avgOnline}% kết hợp điểm chạm bán lẻ địa phương.`,
-				"Đối chiếu lại WTP và rào cản mua hàng sau 30 ngày pilot qua /customer-research và Trợ lý AI.",
+				`Bố trí điểm trung chuyển hoặc kho vệ tinh cho ${lead.name} (hiện có ${lead.fulfillmentDensity} điểm/100k dân).`,
+				`Phân bổ kênh theo tỷ lệ TMĐT ~${avgOnline}% kết hợp điểm bán địa phương.`,
+				"Đánh giá lại WTP và phản hồi khách hàng sau 30 ngày thử nghiệm tại /customer-research.",
 			],
 		};
 	}
 
 	return {
-		segmentation: `Target cohort (${provinceList}) shows ~${avgOnline}% estimated online retail penetration for ${sectorLabel}, centered on ${segmentLabel}.`,
+		segmentation: `Target provinces (${provinceList}) show ~${avgOnline}% estimated online retail penetration for ${sectorLabel}, focused on ${segmentLabel}.`,
 		targeting: runnerUp
-			? `Primary target: ${lead.name} (White-space ${lead.whitespaceScore}/100, Demand ${lead.demandScore}/100, Rivalry ${lead.competitionDensity}/100), paired with ${runnerUp.name} (${runnerUp.deliverySlaHours}h SLA).`
-			: `Prioritize ${lead.name} (White-space ${lead.whitespaceScore}/100, Demand ${lead.demandScore}/100, ~${lead.onlinePenetrationPct}% e-commerce).`,
-		positioning: `Differentiate via reliable delivery speed (${fastestSla.name} hub anchor at ~${fastestSla.deliverySlaHours}h SLA) and unmet pain-point resolution grounded in MIS surveys.`,
+			? `Prioritize ${lead.name} (opportunity ${lead.whitespaceScore}/100, demand ${lead.demandScore}/100, rivalry ${lead.competitionDensity}/100), paired with ${runnerUp.name} (${runnerUp.deliverySlaHours}h SLA).`
+			: `Prioritize ${lead.name} (opportunity ${lead.whitespaceScore}/100, demand ${lead.demandScore}/100, ~${lead.onlinePenetrationPct}% online).`,
+		positioning: `Build around delivery speed (${fastestSla.name} hub at ~${fastestSla.deliverySlaHours}h SLA) and unmet needs recorded in MIS surveys.`,
 		actionChecklist: [
-			`Deploy micro-fulfillment coverage for ${lead.name} (${lead.fulfillmentDensity} hubs/100k baseline).`,
-			`Align channel mix to ~${avgOnline}% e-commerce adoption alongside verified local partners.`,
-			"Re-assess WTP elasticity and pain points 30 days post-pilot via /customer-research & AI Assistant.",
+			`Add micro-fulfillment coverage for ${lead.name} (${lead.fulfillmentDensity} hubs/100k baseline).`,
+			`Align channel mix to ~${avgOnline}% online adoption alongside local partners.`,
+			"Review WTP and customer pain points 30 days post-pilot via /customer-research.",
 		],
 	};
 }
@@ -231,7 +231,7 @@ export function ExecutivePdfReport({
 			focusWhitespace
 				.map(
 					(r) =>
-						`${r.name} (White-space ${r.whitespaceScore}/100, SLA ${r.deliverySlaHours}h)`,
+						`${r.name} (${isVi ? "điểm cơ hội" : "opportunity score"} ${r.whitespaceScore}/100, SLA ${r.deliverySlaHours}h)`,
 				)
 				.join("; ") || focusProvinces.map((p) => p.displayName).join(", ");
 		const prompt = isVi
@@ -317,14 +317,9 @@ export function ExecutivePdfReport({
 					<div>
 						<strong id="pdf-report-heading">
 							{isVi
-								? "Xem trước báo cáo thâm nhập thị trường (PDF A4)"
-								: "Market entry report preview (PDF A4)"}
+								? "Xem trước báo cáo thị trường (PDF A4)"
+								: "Market report preview (PDF A4)"}
 						</strong>
-						<p className="muted">
-							{isVi
-								? "Bố cục in A4: bản đồ, ma trận cơ hội, white-space & SLA, khảo sát MIS và STP."
-								: "A4 print layout: locator map, opportunity matrix, white-space & SLA, MIS surveys and STP."}
-						</p>
 					</div>
 					<div className="pdf-report-actions">
 						<button
@@ -335,11 +330,11 @@ export function ExecutivePdfReport({
 						>
 							{aiBusy
 								? isVi
-									? "Đang tạo khuyến nghị…"
-									: "Generating STP memo…"
+									? "Đang tạo tóm tắt…"
+									: "Generating summary…"
 								: isVi
-									? "Tạo khuyến nghị STP bằng AI"
-									: "Generate AI STP memo"}
+									? "Tạo tóm tắt STP"
+									: "Generate STP summary"}
 						</button>
 						<button
 							type="button"
@@ -367,13 +362,11 @@ export function ExecutivePdfReport({
 				<article id="ecom-pdf-report-sheet" className="pdf-report-sheet">
 					<header className="pdf-sheet-header">
 						<div>
-							<span className="pdf-eyebrow">
-								VIETNAM MARKETPLACE & E-COMMERCE INTELLIGENCE
-							</span>
+							<span className="pdf-eyebrow">Vietnam Market Intelligence</span>
 							<h1>
 								{isVi
-									? "Báo cáo Nghiên cứu Thị trường, Nhu cầu Khách hàng & Chiến lược Thâm nhập (STP)"
-									: "Market Entry, Customer Needs & E-commerce STP Report"}
+									? "Báo cáo nghiên cứu thị trường & chiến lược thâm nhập (STP)"
+									: "Market Entry & E-commerce STP Report"}
 							</h1>
 						</div>
 						<dl className="pdf-meta-grid">
@@ -402,8 +395,8 @@ export function ExecutivePdfReport({
 						<div className="pdf-card">
 							<h2>
 								{isVi
-									? "1. Bản đồ Định vị Địa bàn & Khoảng trống"
-									: "1. Geographic Locator & White-space Pins"}
+									? "1. Bản đồ cơ hội theo địa bàn"
+									: "1. Market opportunities by province"}
 							</h2>
 							<svg
 								viewBox="0 0 260 320"
@@ -581,8 +574,8 @@ export function ExecutivePdfReport({
 					<section className="pdf-card">
 						<h2>
 							{isVi
-								? "3. Chỉ số Khoảng trống Thị trường (White-space) & Lớp TMĐT"
-								: "3. Market White-space & E-commerce Layers"}
+								? "3. Cơ hội mở rộng & giao nhận TMĐT"
+								: "3. Market Expansion & E-commerce Logistics"}
 						</h2>
 						<table className="pdf-table">
 							<thead>
@@ -590,7 +583,7 @@ export function ExecutivePdfReport({
 									<th>{isVi ? "Tỉnh / Thành" : "Province"}</th>
 									<th>{isVi ? "Cầu" : "Demand"}</th>
 									<th>{isVi ? "Cạnh tranh" : "Rivalry"}</th>
-									<th>White-space</th>
+									<th>{isVi ? "Điểm cơ hội" : "Opportunity"}</th>
 									<th>{isVi ? "Nhóm" : "Tier"}</th>
 									<th>{isVi ? "% TMĐT" : "Online %"}</th>
 									<th>Fulfillment</th>
@@ -625,8 +618,8 @@ export function ExecutivePdfReport({
 					<section className="pdf-card">
 						<h2>
 							{isVi
-								? `4. Bằng chứng Khảo sát Nhu cầu Khách hàng & MIS (${surveyStudies.length} PostGIS · ${matchingMisRecords.length} MIS)`
-								: `4. Customer Needs & MIS Evidence (${surveyStudies.length} PostGIS · ${matchingMisRecords.length} MIS)`}
+								? `4. Khảo sát nhu cầu khách hàng & MIS (${surveyStudies.length} công bố · ${matchingMisRecords.length} MIS)`
+								: `4. Customer Needs & MIS Evidence (${surveyStudies.length} published · ${matchingMisRecords.length} MIS)`}
 						</h2>
 						<table className="pdf-table">
 							<thead>
@@ -693,7 +686,7 @@ export function ExecutivePdfReport({
 						{aiMemo && (
 							<div className="pdf-ai-memo">
 								<strong>
-									{isVi ? "Tổng hợp từ Trợ lý AI:" : "AI assistant synthesis:"}
+									{isVi ? "Tóm tắt từ trợ lý:" : "Assistant summary:"}
 								</strong>
 								<pre className="pdf-ai-pre">{aiMemo}</pre>
 							</div>

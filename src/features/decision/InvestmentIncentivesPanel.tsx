@@ -4,10 +4,10 @@ import { useI18n } from "../../lib/i18n/provider";
 import { safeSourceUrl } from "../../lib/source-url";
 import {
 	canonicalInvestmentIncentives,
-	matchIncentivesForSectorAndProvinces,
 	type IncentiveType,
 	type IncentiveZoneTier,
 	type InvestmentIncentiveItem,
+	matchIncentivesForSectorAndProvinces,
 } from "./investment-incentives";
 import type { SectorId } from "./model";
 

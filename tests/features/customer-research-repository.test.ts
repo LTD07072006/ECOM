@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { SEED_CUSTOMER_RECORDS } from "../../src/features/customer-research/data";
 import {
 	buildStrictSegmentProfile,
 	customerResearchSyncPayloadSchema,
@@ -6,7 +7,6 @@ import {
 	toCustomerResearchStudyCode,
 	toStudySector,
 } from "../../src/features/customer-research/repository";
-import { SEED_CUSTOMER_RECORDS } from "../../src/features/customer-research/data";
 import type { PublishedSurveyStudy } from "../../src/features/decision/survey-evidence-repository";
 import { segmentProfileSchema } from "../../src/features/decision/survey-framework";
 
@@ -167,6 +167,23 @@ describe("customer-research PostGIS repository helpers", () => {
 			new Map([["geo-01", { code: "01", name: "Hà Nội" }]]),
 		);
 		expect(externalMapped[0]?.origin).toBe("seed");
+		expect(externalMapped[0]).toMatchObject({
+			wardOrCommune: "",
+			preferredChannels: [],
+			wtpBand: "",
+			purchaseFrequency: "",
+		});
+		const mapWithRate = (valuePercent: number | null) =>
+			mapStudyToCustomerResearchRecords(
+				{
+					...baseStudy,
+					aggregates: [{ ...baseStudy.aggregates[0], valuePercent }],
+				},
+				new Map([["geo-01", { code: "01", name: "Hà Nội" }]]),
+			);
+		expect(mapWithRate(null)).toEqual([]);
+		expect(mapWithRate(0)[0]?.unmetNeedsRate).toBe(0);
+		expect(mapWithRate(72.45)[0]?.unmetNeedsRate).toBe(72.45);
 
 		const crUserMapped = mapStudyToCustomerResearchRecords(
 			{
@@ -178,4 +195,19 @@ describe("customer-research PostGIS repository helpers", () => {
 		);
 		expect(crUserMapped[0]?.origin).toBe("user");
 	});
+});
+
+test("rejects duplicate channel names even with different case and accent marks", () => {
+	const record = {
+		...SEED_CUSTOMER_RECORDS[0],
+		id: "user-sample",
+		origin: "user",
+		preferredChannels: [
+			{ channel: "Cửa hàng", sharePercent: 70 },
+			{ channel: "cua HANG", sharePercent: 30 },
+		],
+	};
+	expect(customerResearchSyncPayloadSchema.safeParse({ record }).success).toBe(
+		false,
+	);
 });

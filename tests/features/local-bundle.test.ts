@@ -5,6 +5,8 @@ import {
 	loadLocalBundleMapLayers,
 	loadLocalBundleProvinceMap,
 	loadLocalBundlePublishedSurveys,
+	loadLocalBundleSummary,
+	searchLocalBundleGeographies,
 } from "../../src/features/geography/local-bundle";
 
 describe("local geography bundle", () => {
@@ -35,6 +37,36 @@ describe("local geography bundle", () => {
 		).toBe(false);
 	});
 
+	test("finds Đà Nẵng with the same unaccented query as the published catalog", () => {
+		const result = searchLocalBundleGeographies({
+			query: "da nang",
+			level: "province",
+		});
+		expect(result.geographies.map((item) => item.code)).toEqual(["48"]);
+	});
+
+	test("numeric filters respect the selected year, quality and geography", () => {
+		const query = { query: "ha noi", indicator: "POP_AVG" };
+		const current = searchLocalBundleGeographies({ ...query, period: "2025" });
+		expect(current.numericFilter?.matchedCount).toBe(1);
+		const previous = searchLocalBundleGeographies({
+			...query,
+			period: "2024",
+			min: 8800000,
+		});
+		expect(previous.numericFilter).toMatchObject({
+			periodDataStatus: "usable",
+			matchedCount: 0,
+			excludedOutOfRangeCount: 1,
+		});
+		const missing = searchLocalBundleGeographies({ ...query, period: "2099" });
+		expect(missing.geographies).toHaveLength(0);
+		expect(missing.numericFilter?.periodDataStatus).toBe("no_usable_data");
+		expect(
+			searchLocalBundleGeographies({ ...query, quality: "verified" })
+				.geographies,
+		).toHaveLength(0);
+	});
 	test("loads provincial observations and commune geography", () => {
 		const provinces = loadLocalBundleCatalog(undefined, true, "province");
 		expect(provinces.geographies).toHaveLength(34);
@@ -48,7 +80,10 @@ describe("local geography bundle", () => {
 		expect(indicators.has("URBANIZATION_RATE")).toBe(true);
 
 		const communes = loadLocalBundleCatalog(undefined, false, "commune");
-		expect(communes.geographies.length).toBeGreaterThan(3000);
+		expect(communes.geographies.length).toBe(3321);
+		expect(loadLocalBundleSummary().coverage.communes).toBe(
+			communes.geographies.length,
+		);
 		expect(communes.observations).toHaveLength(0);
 	});
 

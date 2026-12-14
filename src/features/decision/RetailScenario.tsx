@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { usePrintDetails } from "../../components/usePrintDetails";
 import type { MessageKey } from "../../lib/i18n";
 import {
 	formalPlaceName,
@@ -11,6 +12,11 @@ import {
 import { useI18n } from "../../lib/i18n/provider";
 import { safeSourceUrl } from "../../lib/source-url";
 import {
+	loadStoredCustomerRecords,
+	SEED_CUSTOMER_RECORDS,
+} from "../customer-research/data";
+import type { CustomerResearchRecord } from "../customer-research/types";
+import {
 	compareProfiles,
 	normalizeSearch,
 	searchTerms,
@@ -18,11 +24,6 @@ import {
 import type { Profile } from "../geography/types";
 import { resolveIpaContactsForInquiry } from "../inquiries/ipa-directory";
 import type { ScenarioSnapshot } from "../inquiries/validation";
-import {
-	loadStoredCustomerRecords,
-	SEED_CUSTOMER_RECORDS,
-} from "../customer-research/data";
-import type { CustomerResearchRecord } from "../customer-research/types";
 import {
 	type InfrastructureKind,
 	infrastructureKindOrder,
@@ -34,8 +35,8 @@ import {
 import { readShortlist } from "../shortlist/store";
 import { BtlDemoPresetBar } from "./BtlDemoPresetBar";
 import { buildBtlDemoPreset, ECOM_OPEN_CHAT_EVENT } from "./btl-demo-preset";
-import { buildExecutiveBriefMarkdown } from "./executive-brief";
 import { ExecutivePdfReport } from "./ExecutivePdfReport";
+import { buildExecutiveBriefMarkdown } from "./executive-brief";
 import {
 	canonicalInvestmentIncentives,
 	type InvestmentIncentiveItem,
@@ -48,14 +49,14 @@ import {
 	defaultLegalChecklistBySector,
 	type LegalChecklistBySector,
 } from "./legal-readiness";
+import { MarketOpportunityMatrix } from "./MarketOpportunityMatrix";
+import { MarketWhitespacePanel } from "./MarketWhitespacePanel";
 import type { PublicMarketActor } from "./market-actors";
 import {
 	buildUnifiedMarketEntryDossier,
 	formatMarketEntryDossierMarkdown,
 } from "./market-entry-dossier";
-import { MarketOpportunityMatrix } from "./MarketOpportunityMatrix";
 import { computeMarketWhitespaceRows } from "./market-whitespace";
-import { MarketWhitespacePanel } from "./MarketWhitespacePanel";
 import {
 	type CustomerEvidencePolicy,
 	calculateContextualRanking,
@@ -83,50 +84,77 @@ import { parseScenarioParams, type ScenarioParams } from "./scenario-url";
 import type { PublishedSurveyRead } from "./survey-evidence-repository";
 import { type CustomerType, getStudyDisclosures } from "./survey-framework";
 
-const CapexOpexSimulator = dynamic(() =>
-	import("./CapexOpexSimulator").then((mod) => mod.CapexOpexSimulator),
+function DynamicSectionFallback() {
+	return (
+		<div
+			className="panel skeleton skeleton-panel"
+			aria-busy="true"
+			data-testid="decision-dynamic-fallback"
+		/>
+	);
+}
+
+const CapexOpexSimulator = dynamic(
+	() => import("./CapexOpexSimulator").then((mod) => mod.CapexOpexSimulator),
+	{ loading: DynamicSectionFallback },
 );
-const SiteScreeningWizard = dynamic(() =>
-	import("./SiteScreeningWizard").then((mod) => mod.SiteScreeningWizard),
+const SiteScreeningWizard = dynamic(
+	() => import("./SiteScreeningWizard").then((mod) => mod.SiteScreeningWizard),
+	{ loading: DynamicSectionFallback },
 );
-const ScenarioSensitivityPanel = dynamic(() =>
-	import("./ScenarioSensitivityPanel").then(
-		(mod) => mod.ScenarioSensitivityPanel,
-	),
+const ScenarioSensitivityPanel = dynamic(
+	() =>
+		import("./ScenarioSensitivityPanel").then(
+			(mod) => mod.ScenarioSensitivityPanel,
+		),
+	{ loading: DynamicSectionFallback },
 );
-const InvestmentIncentivesPanel = dynamic(() =>
-	import("./InvestmentIncentivesPanel").then(
-		(mod) => mod.InvestmentIncentivesPanel,
-	),
+const InvestmentIncentivesPanel = dynamic(
+	() =>
+		import("./InvestmentIncentivesPanel").then(
+			(mod) => mod.InvestmentIncentivesPanel,
+		),
+	{ loading: DynamicSectionFallback },
 );
-const InvestmentOpportunitiesPanel = dynamic(() =>
-	import("./InvestmentOpportunitiesPanel").then(
-		(mod) => mod.InvestmentOpportunitiesPanel,
-	),
+const InvestmentOpportunitiesPanel = dynamic(
+	() =>
+		import("./InvestmentOpportunitiesPanel").then(
+			(mod) => mod.InvestmentOpportunitiesPanel,
+		),
+	{ loading: DynamicSectionFallback },
 );
-const VerticalPackPanel = dynamic(() =>
-	import("./VerticalPackPanel").then((mod) => mod.VerticalPackPanel),
+const VerticalPackPanel = dynamic(
+	() => import("./VerticalPackPanel").then((mod) => mod.VerticalPackPanel),
+	{ loading: DynamicSectionFallback },
 );
-const MarketActorsPanel = dynamic(() =>
-	import("./MarketActorsPanel").then((mod) => mod.MarketActorsPanel),
+const MarketActorsPanel = dynamic(
+	() => import("./MarketActorsPanel").then((mod) => mod.MarketActorsPanel),
+	{ loading: DynamicSectionFallback },
 );
-const ProvinceComparisonCharts = dynamic(() =>
-	import("./ProvinceComparisonCharts").then(
-		(mod) => mod.ProvinceComparisonCharts,
-	),
+const ProvinceComparisonCharts = dynamic(
+	() =>
+		import("./ProvinceComparisonCharts").then(
+			(mod) => mod.ProvinceComparisonCharts,
+		),
+	{ loading: DynamicSectionFallback },
 );
-const SurveyDistributionChart = dynamic(() =>
-	import("./SurveyDistributionChart").then(
-		(mod) => mod.SurveyDistributionChart,
-	),
+const SurveyDistributionChart = dynamic(
+	() =>
+		import("./SurveyDistributionChart").then(
+			(mod) => mod.SurveyDistributionChart,
+		),
+	{ loading: DynamicSectionFallback },
 );
-const LegalReadinessChecklist = dynamic(() =>
-	import("./LegalReadinessChecklist").then(
-		(mod) => mod.LegalReadinessChecklist,
-	),
+const LegalReadinessChecklist = dynamic(
+	() =>
+		import("./LegalReadinessChecklist").then(
+			(mod) => mod.LegalReadinessChecklist,
+		),
+	{ loading: DynamicSectionFallback },
 );
-const InquiryForm = dynamic(() =>
-	import("../inquiries/InquiryForm").then((mod) => mod.InquiryForm),
+const InquiryForm = dynamic(
+	() => import("../inquiries/InquiryForm").then((mod) => mod.InquiryForm),
+	{ loading: DynamicSectionFallback },
 );
 
 const SCENARIO_STORAGE_KEY = "ecom:decision-scenario:v1";
@@ -196,15 +224,21 @@ export function RetailScenario({
 	const [attachment, setAttachment] = useState<ScenarioSnapshot>();
 	const [demoLoaded, setDemoLoaded] = useState(false);
 	const [demoGuideOpen, setDemoGuideOpen] = useState(false);
+	const [presetSyncVersion, setPresetSyncVersion] = useState(0);
+	const [activeStep, setActiveStep] = useState<string>("#sector-title");
 	const [pdfOpen, setPdfOpen] = useState(false);
 	const [pdfCustomerRecords, setPdfCustomerRecords] = useState<
 		CustomerResearchRecord[]
 	>([]);
 	const initializedRef = useRef(false);
+	const flowRef = useRef<HTMLDivElement>(null);
+	const stepsRef = useRef<HTMLElement>(null);
+	const printScenario = usePrintDetails(flowRef);
 
 	useEffect(() => {
 		if (initializedRef.current) return;
 		initializedRef.current = true;
+		let savedSector: SectorId | undefined;
 		const validIds = new Set(provinces.map((profile) => profile.id));
 		try {
 			const storedShortlist = readShortlist(
@@ -228,6 +262,7 @@ export function RetailScenario({
 				};
 				if (saved.sector && saved.sector in sectorScenarios) {
 					const preset = sectorScenarios[saved.sector];
+					savedSector = saved.sector;
 					setSector(saved.sector);
 					setMinimums(
 						Array.isArray(saved.minimums) &&
@@ -261,7 +296,7 @@ export function RetailScenario({
 		const params = new URLSearchParams(window.location.search);
 		const scenario = parseScenarioParams(params);
 		setShared(scenario);
-		if (scenario.sector) {
+		if (scenario.sector && scenario.sector !== savedSector) {
 			const preset = sectorScenarios[scenario.sector];
 			setSector(scenario.sector);
 			setMinimums(preset.criteria.map(() => ""));
@@ -323,12 +358,25 @@ export function RetailScenario({
 	const activeScenario = sector ? sectorScenarios[sector] : null;
 	const activeCriteria = activeScenario?.criteria ?? [];
 
-	function handleSectorChange(value: "" | SectorId) {
+	function updateSector(value: "" | SectorId) {
 		const url = new URL(window.location.href);
 		if (value) url.searchParams.set("sector", value);
 		else url.searchParams.delete("sector");
-		window.history.replaceState(null, "", url);
+		url.hash = "";
+		url.searchParams.delete("geos");
+		url.searchParams.delete("provinces");
+		window.history.replaceState(window.history.state, "", url);
+		setActiveStep("#sector-title");
 		setSector(value);
+	}
+	function jumpToSection(id: string) {
+		// Scoring belongs to the evidence step in the five-step navigation.
+		setActiveStep(id === "score-title" ? "#evidence-title" : `#${id}`);
+		window.history.replaceState(window.history.state, "", `#${id}`);
+		requestAnimationFrame(() => scrollSectionIntoView(id));
+	}
+	function handleSectorChange(value: "" | SectorId) {
+		updateSector(value);
 		setSelected([]);
 		setBenchmarkId("");
 		setCustomerTypeFilter("");
@@ -357,7 +405,7 @@ export function RetailScenario({
 	);
 
 	function loadBtlDemoScenario() {
-		setSector(btlPreset.sector);
+		updateSector(btlPreset.sector);
 		setSelected(btlPreset.selectedGeoIds);
 		setTargetSegment(btlPreset.targetSegment);
 		setHypotheses(btlPreset.hypotheses);
@@ -374,6 +422,7 @@ export function RetailScenario({
 		setConfirmReset(false);
 		setDemoLoaded(true);
 		setDemoGuideOpen(true);
+		setPresetSyncVersion((v) => v + 1);
 		setScenarioExportStatus(
 			locale === "vi"
 				? `Đã nạp kịch bản mẫu (${btlPreset.selectedProvinceNames.join(" · ")}).`
@@ -382,7 +431,7 @@ export function RetailScenario({
 	}
 
 	function resetScenario() {
-		setSector("");
+		updateSector("");
 		setCustomerTypeFilter("");
 		setProximityKind("");
 		setTargetSegment("");
@@ -708,28 +757,70 @@ export function RetailScenario({
 		return () => controller.abort();
 	}, [pdfOpen]);
 
+	const hasActiveScenario = Boolean(activeScenario);
+	const hasChosenProvinces = chosen.length > 0;
+	const currentStep =
+		!hasChosenProvinces &&
+		(activeStep === "#compare-title" || activeStep === "#contact-title")
+			? "#filters-title"
+			: activeStep;
+	useEffect(() => {
+		const flow = flowRef.current;
+		if (!flow) return;
+		const updateStickyOffsets = () => {
+			const headerEl = document.querySelector(".site-header");
+			const headerHeight = headerEl
+				? Math.ceil(headerEl.getBoundingClientRect().height)
+				: 98;
+			const stepsHeight =
+				hasActiveScenario && stepsRef.current
+					? Math.ceil(stepsRef.current.getBoundingClientRect().height)
+					: hasChosenProvinces
+						? 48
+						: 0;
+			flow.style.setProperty("--decision-header-height", `${headerHeight}px`);
+			flow.style.setProperty("--decision-steps-height", `${stepsHeight}px`);
+		};
+		updateStickyOffsets();
+		const observer =
+			typeof ResizeObserver !== "undefined"
+				? new ResizeObserver(updateStickyOffsets)
+				: null;
+		const headerEl = document.querySelector(".site-header");
+		if (headerEl) observer?.observe(headerEl);
+		if (stepsRef.current) observer?.observe(stepsRef.current);
+		window.addEventListener("resize", updateStickyOffsets);
+		return () => {
+			observer?.disconnect();
+			window.removeEventListener("resize", updateStickyOffsets);
+		};
+	}, [hasActiveScenario, hasChosenProvinces]);
+
 	const eligibleShortlistCount = shortlistIds.filter((id) =>
 		candidates.some((profile) => profile.id === id),
 	).length;
 
 	return (
-		<div className="decision-flow">
+		<div ref={flowRef} className="decision-flow">
 			<BtlDemoPresetBar
 				steps={btlPreset.walkthroughSteps}
 				loaded={demoLoaded}
+				hydrated={hydrated}
 				guideOpen={demoGuideOpen}
 				selectedProvinceNames={btlPreset.selectedProvinceNames}
 				canExport={Boolean(activeScenario && sector && chosen.length >= 2)}
 				onLoadPreset={loadBtlDemoScenario}
 				onToggleGuide={() => setDemoGuideOpen((prev) => !prev)}
-				onJumpCompare={() => scrollSectionIntoView("compare-title")}
+				onJumpCompare={() => {
+					jumpToSection("compare-title");
+				}}
 				onTriggerOfficialScore={() => {
 					setShowResult(true);
-					requestAnimationFrame(() => scrollSectionIntoView("score-title"));
+					jumpToSection("score-title");
 				}}
 				onTriggerWhatIf={() => {
 					setShowWhatIf(true);
-					requestAnimationFrame(() => scrollSectionIntoView("score-title"));
+					jumpToSection("score-title");
 				}}
 				onOpenAiChat={() => {
 					window.dispatchEvent(
@@ -744,38 +835,84 @@ export function RetailScenario({
 			/>
 			<SiteScreeningWizard
 				provinces={provinces}
+				scenarioSector={sector}
+				presetSyncVersion={presetSyncVersion}
 				onCompare={(next, ids) => {
 					handleSectorChange(next);
 					setProximityKind("");
 					setSelected(ids);
+					if (ids.length) jumpToSection("compare-title");
 				}}
 			/>
 			{activeScenario && (
-				<nav aria-label={t("retail.stepsAria")} className="decision-steps">
-					<a href="#sector-title">{t("retail.sector")}</a>
-					<a href="#filters-title">{t("retail.stepFilter")}</a>
-					{chosen.length > 0 && (
-						<a href="#compare-title">{t("retail.stepCompare")}</a>
-					)}
-					<a href="#evidence-title">{t("retail.stepEvidence")}</a>
-					{chosen.length > 0 && (
-						<a href="#contact-title">{t("retail.stepContact")}</a>
-					)}
+				<nav
+					ref={stepsRef}
+					aria-label={t("retail.stepsAria")}
+					className="decision-steps"
+				>
+					{[
+						{ href: "#sector-title", label: t("retail.sector"), visible: true },
+						{
+							href: "#filters-title",
+							label: t("retail.stepFilter"),
+							visible: true,
+						},
+						{
+							href: "#compare-title",
+							label: t("retail.stepCompare"),
+							visible: chosen.length > 0,
+						},
+						{
+							href: "#evidence-title",
+							label: t("retail.stepEvidence"),
+							visible: true,
+						},
+						{
+							href: "#contact-title",
+							label: t("retail.stepContact"),
+							visible: chosen.length > 0,
+						},
+					]
+						.filter((step) => step.visible)
+						.map((step) => (
+							<a
+								key={step.href}
+								href={step.href}
+								aria-current={currentStep === step.href ? "step" : undefined}
+								onClick={(event) => {
+									event.preventDefault();
+									setActiveStep(step.href);
+									window.history.replaceState(
+										window.history.state,
+										"",
+										step.href,
+									);
+									document
+										.getElementById(step.href.slice(1))
+										?.scrollIntoView({ behavior: "auto", block: "start" });
+								}}
+							>
+								{step.label}
+							</a>
+						))}
 				</nav>
 			)}
-			<section aria-labelledby="sector-title">
+			<section aria-labelledby="sector-title" aria-busy={!hydrated}>
 				<h2 id="sector-title">{t("retail.sectorTitle")}</h2>
 				<div className="decision-filters">
 					<label className="form-field">
 						{t("retail.sector")}
 						<select
 							className="control-select"
+							disabled={!hydrated}
 							value={sector}
 							onChange={(event) =>
 								handleSectorChange(event.target.value as "" | SectorId)
 							}
 						>
-							<option value="">{t("retail.selectSector")}</option>
+							<option value="">
+								{t(hydrated ? "retail.selectSector" : "common.loading")}
+							</option>
 							<option value="retail">{t("retail.retail")}</option>
 							<option value="manufacturing">{t("retail.manufacturing")}</option>
 							<option value="logistics">{t("retail.logistics")}</option>
@@ -793,6 +930,7 @@ export function RetailScenario({
 							className="control-input"
 							type="text"
 							maxLength={160}
+							disabled={!hydrated}
 							value={targetSegment}
 							placeholder={t("decision.targetSegmentPlaceholder")}
 							onChange={(event) => setTargetSegment(event.target.value)}
@@ -805,6 +943,7 @@ export function RetailScenario({
 						className="control-textarea"
 						rows={2}
 						maxLength={600}
+						disabled={!hydrated}
 						value={hypotheses}
 						placeholder={t("decision.hypothesesPlaceholder")}
 						onChange={(event) => setHypotheses(event.target.value)}
@@ -846,7 +985,6 @@ export function RetailScenario({
 				<>
 					<section aria-labelledby="filters-title">
 						<h2 id="filters-title">{t("retail.filterTitle")}</h2>
-						<p className="muted">{t("retail.filterNote")}</p>
 						<div className="decision-filters">
 							{activeCriteria.map((criterion, index) => (
 								<label key={criterion.code} className="form-field">
@@ -1063,7 +1201,9 @@ export function RetailScenario({
 									</select>
 								</label>
 							)}
-							<p className="muted">{t("retail.differencesNote")}</p>
+							{benchmarkIndex >= 0 && (
+								<p className="muted">{t("retail.differencesNote")}</p>
+							)}
 							<div className="data-table-wrap">
 								<table className="data-table">
 									<thead>
@@ -1635,13 +1775,18 @@ export function RetailScenario({
 										window.dispatchEvent(
 											new CustomEvent(ECOM_OPEN_CHAT_EVENT, {
 												detail: {
-													prompt: `Phân tích STP cho các tỉnh ${chosen.map((p) => p.displayName).join(", ")} trong ngành ${sector || "retail"} và phân khúc ${targetSegment}. Hãy đưa ra Segmentation–Targeting–Positioning, trích dẫn dữ liệu đã công bố và nêu rõ các khoảng trống dữ liệu cần kiểm chứng.`,
+													prompt:
+														locale === "vi"
+															? `Phân tích STP cho các tỉnh ${chosen.map((p) => p.displayName).join(", ")} trong ngành ${sector || "retail"} và phân khúc ${targetSegment}. Hãy đưa ra Segmentation–Targeting–Positioning, trích dẫn dữ liệu đã công bố và nêu rõ các khoảng trống dữ liệu cần kiểm chứng.`
+															: `Analyze segmentation, targeting and positioning (STP) for ${chosen.map((p) => p.displayName).join(", ")} in the ${sector || "retail"} sector${targetSegment ? ` for the segment “${targetSegment}”` : ""}. Cite published data and identify gaps that need verification.`,
 												},
 											}),
 										);
 									}}
 								>
-									Phân tích STP bằng Trợ lý AI
+									{locale === "vi"
+										? "Hỏi trợ lý về STP"
+										: "Ask assistant about STP"}
 								</button>
 							)}
 							{chosen.length >= 2 && (
@@ -1670,7 +1815,7 @@ export function RetailScenario({
 									<button
 										type="button"
 										className="text-button"
-										onClick={() => window.print()}
+										onClick={printScenario}
 									>
 										{t("brief.printA4")}
 									</button>
@@ -1934,7 +2079,7 @@ export function RetailScenario({
 									initialScenario={shared}
 									onAttach={(snapshot) => {
 										setAttachment(snapshot);
-										scrollSectionIntoView("contact-title");
+										jumpToSection("contact-title");
 									}}
 								/>
 							)}

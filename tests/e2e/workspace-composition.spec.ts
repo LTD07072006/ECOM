@@ -1,10 +1,13 @@
 import { expect, test } from "@playwright/test";
 
+import { serveOsmTiles } from "./osm-tiles";
+
 const base = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000";
 
 test("provincial map prefers WeMap and keeps selection on a 503 fallback", async ({
 	page,
 }) => {
+	await serveOsmTiles(page);
 	let unavailable = false;
 	await page.route("**/api/site-visit/wemap/style.json", (route) =>
 		unavailable
@@ -75,6 +78,7 @@ test("a WeMap tile failure falls back without losing the selected province", asy
 			},
 		}),
 	);
+	await serveOsmTiles(page);
 	let failedTiles = 0;
 	await page.route(
 		/\/api\/site-visit\/wemap\/data\/vietnam\/.*\.pbf$/,

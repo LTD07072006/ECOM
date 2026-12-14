@@ -224,7 +224,7 @@ export function buildExecutiveBriefMarkdown(input: {
 		`## 3. ${L({ vi: "Kết quả Đánh giá Đa tiêu chí & Bằng chứng Nhu cầu (F04/F05)", en: "Multi-Criteria Assessment & Customer Evidence (F04/F05)", ja: "多基準評価と顧客ニーズの証拠 (F04/F05)", ko: "다기준 평가 및 고객 증거 (F04/F05)", zhHans: "多指标评估与客户需求证据 (F04/F05)", zhHant: "多指標評估與客戶需求證據 (F04/F05)" })}`,
 	);
 	lines.push(
-		`- **${L({ vi: "Trạng thái bằng chứng nhu cầu (T04)", en: "Customer needs evidence status (T04)", ja: "顧客ニーズ証拠の状態 (T04)", ko: "고객 니즈 증거 상태 (T04)", zhHans: "客户需求证据状态 (T04)", zhHant: "客戶需求證據狀態 (T04)" })}:** ${evidenceSummary}`,
+		`- **${L({ vi: "Trạng thái bằng chứng nhu cầu", en: "Customer needs evidence status", ja: "顧客ニーズ証拠の状態", ko: "고객 니즈 증거 상태", zhHans: "客户需求证据状态", zhHant: "客戶需求證據狀態" })}:** ${evidenceSummary}`,
 	);
 	if (input.officialResult.ok) {
 		for (const item of input.officialResult.results) {
@@ -232,7 +232,7 @@ export function buildExecutiveBriefMarkdown(input: {
 		}
 	} else {
 		lines.push(
-			`- **${L({ vi: "Điểm chính thức (T05)", en: "Official score (T05)", ja: "公式スコア (T05)", ko: "공식 점수 (T05)", zhHans: "正式评分 (T05)", zhHant: "正式評分 (T05)" })}:** ${L({ vi: "Từ chối chấm điểm chính thức do chưa đủ điều kiện dữ liệu/bằng chứng khảo sát", en: "Official score refused due to missing required survey evidence or scoring eligibility", ja: "必要な調査証拠または採点資格が不足しているため、公式スコアは算出されません", ko: "필수 설문 증거 또는 평가 자격이 없어 공식 점수를 산출하지 않음", zhHans: "由于缺少必要的调查证据或评分资格，未提供正式评分", zhHant: "因缺少必要的調查證據或評分資格，未提供正式評分" })}`,
+			`- **${L({ vi: "Điểm chính thức", en: "Official score", ja: "公式スコア", ko: "공식 점수", zhHans: "正式评分", zhHant: "正式評分" })}:** ${L({ vi: "Từ chối chấm điểm chính thức do chưa đủ điều kiện dữ liệu/bằng chứng khảo sát", en: "Official score refused due to missing required survey evidence or scoring eligibility", ja: "必要な調査証拠または採点資格が不足しているため、公式スコアは算出されません", ko: "필수 설문 증거 또는 평가 자격이 없어 공식 점수를 산출하지 않음", zhHans: "由于缺少必要的调查证据或评分资格，未提供正式评分", zhHant: "因缺少必要的調查證據或評分資格，未提供正式評分" })}`,
 		);
 	}
 	if (input.whatIfResult?.ok) {

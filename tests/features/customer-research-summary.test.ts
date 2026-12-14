@@ -1,6 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import {
+	chunkSyncBatches,
+	filterCustomerRecords,
+	MAX_SYNC_BATCH_SIZE,
+	MAX_SYNC_PAYLOAD_BYTES,
 	SEED_CUSTOMER_RECORDS,
+	selectPendingSyncRecords,
 	summarizeCustomerResearch,
 	summarizeRecordSources,
 } from "../../src/features/customer-research/data";
@@ -27,6 +32,40 @@ const record = (
 	origin: "seed",
 	createdAt: "2026-06-30T00:00:00.000Z",
 	...patch,
+});
+
+test("ward and keyword filters match Đ without accents and ignore extra spaces", () => {
+	const rows = [
+		record({ id: "a" }),
+		record({ id: "b", wardOrCommune: "Cầu Giấy" }),
+	];
+	for (const filters of [{ wardQuery: " ba  dinh " }, { keyword: "BA DINH" }]) {
+		expect(filterCustomerRecords(rows, filters)).toEqual([rows[0]]);
+	}
+});
+
+test("one province has one weighted rate even when its labels differ", () => {
+	const summary = summarizeCustomerResearch([
+		record({ id: "a", sampleSize: 20, unmetNeedsRate: 10 }),
+		record({
+			id: "b",
+			provinceName: "TP. Hà Nội",
+			sampleSize: 80,
+			unmetNeedsRate: 60,
+			wardOrCommune: "",
+			wtpBand: "",
+			purchaseFrequency: " ",
+		}),
+	]);
+	expect(summary.byProvince).toEqual([
+		{ provinceName: "Hà Nội", sampleSize: 100, avgUnmetNeedsRate: 50 },
+	]);
+	expect(summary.avgUnmetNeedsRate).toBe(
+		summary.byProvince[0].avgUnmetNeedsRate,
+	);
+	expect(summary.wardCount).toBe(1);
+	expect(summary.byWtpBand).toHaveLength(1);
+	expect(summary.byFrequency).toEqual([{ frequency: "Hàng tuần", count: 1 }]);
 });
 
 describe("summarizeCustomerResearch channel shares", () => {
@@ -161,4 +200,90 @@ describe("summarizeRecordSources", () => {
 			{ total: 1, seed: 1, local: 0, published: 1 },
 		);
 	});
+});
+
+describe("SYNC-01 pending selection and batching", () => {
+	const validChannels = [{ channel: "Sàn TMĐT", sharePercent: 100 }];
+
+	test("preserves all IDs when Vietnamese text exceeds the byte limit before 25 records", () => {
+		const rows = Array.from({ length: 25 }, (_, i) =>
+			record({
+				id: `user-${i}`,
+				origin: "user",
+				preferredChannels: validChannels,
+				painPoint: "ặ".repeat(400),
+			}),
+		);
+		const size = (records: CustomerResearchRecord[]) =>
+			new TextEncoder().encode(JSON.stringify({ records })).length;
+		expect(size(rows)).toBeGreaterThan(MAX_SYNC_PAYLOAD_BYTES);
+		const batches = chunkSyncBatches(rows);
+		expect(batches.flat()).toEqual(rows);
+		for (const batch of batches) {
+			expect(batch.length).toBeLessThanOrEqual(25);
+			expect(size(batch)).toBeLessThanOrEqual(32 * 1024);
+		}
+		expect(size([...batches[0], batches[1][0]])).toBeGreaterThan(
+			MAX_SYNC_PAYLOAD_BYTES,
+		);
+	});
+
+	test("keeps user sync empty at 0 pending without mixing seed records", () => {
+		expect(selectPendingSyncRecords([], new Set())).toEqual([]);
+		const syncedUser = record({
+			id: "user-1",
+			origin: "user",
+			preferredChannels: validChannels,
+		});
+		expect(selectPendingSyncRecords([syncedUser], new Set(["user-1"]))).toEqual(
+			[],
+		);
+	});
+
+	test("chunks 0, 1, 25, and 26 pending records without dropping or duplicating", () => {
+		const makeUsers = (count: number) =>
+			Array.from({ length: count }, (_, idx) =>
+				record({
+					id: `user-${idx + 1}`,
+					origin: "user",
+					preferredChannels: validChannels,
+				}),
+			);
+
+		expect(chunkSyncBatches(makeUsers(0), MAX_SYNC_BATCH_SIZE)).toEqual([]);
+		expect(
+			chunkSyncBatches(makeUsers(1), MAX_SYNC_BATCH_SIZE).map((b) => b.length),
+		).toEqual([1]);
+		expect(
+			chunkSyncBatches(makeUsers(25), MAX_SYNC_BATCH_SIZE).map((b) => b.length),
+		).toEqual([25]);
+
+		const users26 = makeUsers(26);
+		const batches26 = chunkSyncBatches(users26, MAX_SYNC_BATCH_SIZE);
+		expect(batches26.map((b) => b.length)).toEqual([25, 1]);
+
+		// Simulate batch 1 (25) confirmed and batch 2 (1) failed -> retry sends only user-26.
+		const syncedIds = new Set(batches26[0].map((item) => item.id));
+		const remaining = selectPendingSyncRecords(users26, syncedIds);
+		expect(remaining.map((item) => item.id)).toEqual(["user-26"]);
+	});
+});
+
+test("ward and channel summaries fold case and accents while preserving the first spelling", () => {
+	const summary = summarizeCustomerResearch(
+		["Ba Đình", "ba  dinh", "BA ĐÌNH"].map((wardOrCommune, i) =>
+			record({
+				id: String(i),
+				provinceCode: i === 2 ? "79" : "01",
+				wardOrCommune,
+				preferredChannels: [
+					{ channel: i ? "facebook" : "Facebook", sharePercent: 100 },
+				],
+			}),
+		),
+	);
+	expect(summary.wardCount).toBe(2);
+	expect(summary.byChannel).toEqual([
+		{ channel: "Facebook", avgSharePercent: 100 },
+	]);
 });

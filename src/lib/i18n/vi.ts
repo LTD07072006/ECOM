@@ -60,14 +60,14 @@ export const vi: Record<MessageKey, string> = {
 	"screen.expressway": "Nút giao cao tốc",
 	"screen.caveat":
 		"Mức phù hợp ngành chỉ để tham khảo. Thiếu bằng chứng không được tính là đạt.",
-	"district.tab": "Quận / Khu vực trực thuộc",
+	"district.tab": "Xã, phường, đặc khu",
 	"district.current": "Đơn vị cấp xã hiện hành",
 	"district.advisory":
 		"Khu vực tham khảo · không phải đơn vị hành chính hiện hành",
 	"district.noMembership":
 		"Chưa có đối chiếu phường, xã hiện hành cho khu vực tham khảo này.",
 	"district.explainer":
-		"Khám phá phường, xã đã công bố. Khu vực tham khảo không phải địa giới hành chính.",
+		"Danh sách theo địa giới đã công bố. Chọn loại khu vực để xem riêng các cụm đầu tư tham khảo.",
 	"district.missing": "Chưa có dữ liệu",
 	"district.error": "Không tải được danh sách khu vực.",
 	"district.retry": "Thử lại",
@@ -93,7 +93,7 @@ export const vi: Record<MessageKey, string> = {
 	"district.urban": "Khu vực nội đô",
 	"district.industrial": "Khu vực công nghiệp",
 	"district.gateway": "Cửa ngõ logistics",
-	"district.ward_cluster": "Phường, xã hiện hành",
+	"district.ward_cluster": "Xã, phường, đặc khu",
 	"district.compare": "So sánh",
 	"district.compareHint":
 		"Chọn hai hoặc ba khu vực để so sánh. Số lượng chỉ tính các địa điểm đã liên kết.",
@@ -139,7 +139,7 @@ export const vi: Record<MessageKey, string> = {
 	"region.method":
 		"Tổng các giá trị cấp tỉnh cùng chỉ số, nguồn, bản phát hành, kỳ, đơn vị và định nghĩa. Vùng do người dùng tự chọn, có thể không trùng vùng kinh tế chính thức.",
 	"region.scope":
-		"Bản đồ hiện hỗ trợ cấp tỉnh; chưa có ranh giới và số liệu cấp quận. Lực lượng lao động khác số người có việc làm.",
+		"Chỉ tiêu này hiển thị ở cấp tỉnh. Lực lượng lao động khác số người có việc làm.",
 	"region.source": "Nguồn và độ phủ",
 	"region.clear": "Xóa các vùng",
 	"region.active": "Đang sửa {region}",
@@ -737,7 +737,7 @@ export const vi: Record<MessageKey, string> = {
 	"release.validationLabel": "Kiểm tra hợp lệ",
 	"release.geographyCoverage": "Địa giới và độ phủ",
 	"release.coverage":
-		"{geographies} · {covered}/{expected} tỉnh · {communes} xã/phường",
+		"{geographies} · {covered}/{expected} tỉnh · {communes} đơn vị cấp xã",
 	"release.records":
 		"{units} đơn vị hành chính · {boundaries} ranh giới · {points} POI · {observations} quan sát · {missing} thiếu",
 	"release.period": "Kỳ",
@@ -760,7 +760,8 @@ export const vi: Record<MessageKey, string> = {
 	"release.overviewLoaded": "Đã tải tổng quan phát hành.",
 	"release.serviceUnavailable": "Dịch vụ phát hành không khả dụng.",
 
-	"search.filtersToggle": "Lọc theo cấp hành chính và chỉ tiêu",
+	"search.filtersToggle":
+		"Lọc kết quả tìm kiếm theo cấp hành chính và chỉ tiêu",
 	"search.filtersShort": "Bộ lọc",
 	"search.level": "Cấp địa bàn",
 	"search.allLevels": "Tất cả các cấp",
@@ -905,7 +906,7 @@ export const vi: Record<MessageKey, string> = {
 	"comparison.deltaPp": "{delta} điểm %",
 	"comparison.deltaOnly": "{delta}",
 
-	"region.share": "Sao chép liên kết vùng",
+	"region.share": "Sao chép liên kết vùng A/B",
 	"region.downloadJson": "Tải JSON",
 	"region.downloadCsv": "Tải CSV",
 

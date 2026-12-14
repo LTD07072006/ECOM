@@ -1,7 +1,10 @@
+import { MAX_SYNC_PAYLOAD_BYTES } from "../../../../features/customer-research/data";
 import {
 	CustomerResearchProvinceNotFoundError,
 	customerResearchSyncPayloadSchema,
+	isRetirableSurveyCode,
 	loadPersistedCustomerResearchRecords,
+	ProtectedSurveyError,
 	persistCustomerResearchRecords,
 	retireCustomerResearchRecord,
 } from "../../../../features/customer-research/repository";
@@ -10,8 +13,6 @@ import { boundedQuery, observeApi } from "../../../../lib/api-operations";
 import { error, json, readBoundedJson } from "../../../../lib/http";
 
 export const dynamic = "force-dynamic";
-
-const MAX_SYNC_PAYLOAD_BYTES = 32 * 1024;
 
 export function GET(request: Request) {
 	return observeApi("profile", request, async () => {
@@ -48,7 +49,7 @@ export function GET(request: Request) {
 }
 
 export function POST(request: Request) {
-	return observeApi("profile", request, async () => {
+	return observeApi("survey_write", request, async () => {
 		const body = await readBoundedJson(request, MAX_SYNC_PAYLOAD_BYTES);
 		if (!body.ok) return error(body.message, body.status);
 
@@ -71,6 +72,8 @@ export function POST(request: Request) {
 				{ status: 201 },
 			);
 		} catch (cause) {
+			if (cause instanceof ProtectedSurveyError)
+				return error("Protected survey record.", 403);
 			if (cause instanceof CustomerResearchProvinceNotFoundError) {
 				return error(cause.message, 404);
 			}
@@ -83,10 +86,10 @@ export function POST(request: Request) {
 }
 
 export function DELETE(request: Request) {
-	return observeApi("profile", request, async () => {
+	return observeApi("survey_write", request, async () => {
 		const params = boundedQuery(request, "code");
 		const code = params?.get("code")?.trim();
-		if (!params || !code || code.length > 64) {
+		if (!params || !code || !isRetirableSurveyCode(code)) {
 			return error("Invalid survey code parameter.", 400);
 		}
 		try {

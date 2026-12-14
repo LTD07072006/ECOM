@@ -35,72 +35,72 @@ const BTL_WALKTHROUGH_STEPS: readonly BtlDemoStep[] = [
 	{
 		code: "T01",
 		title: {
-			vi: "1. Bản đồ 34 tỉnh & Ranh giới",
-			en: "1. 34-Province Map & Boundaries",
+			vi: "1. Bản đồ 34 tỉnh & ranh giới",
+			en: "1. 34-province map & boundaries",
 		},
 		description: {
-			vi: "Mở bản đồ PostGIS 34 tỉnh/thành (theo đơn vị sau 2025) để xem ranh giới, KCN và lớp hạ tầng.",
-			en: "Inspect the 34-province PostGIS map (post-2025 geography), industrial zones, and infrastructure.",
+			vi: "Xem ranh giới hành chính, khu công nghiệp và hạ tầng trên bản đồ.",
+			en: "View provincial boundaries, industrial zones and infrastructure on the map.",
 		},
 		action: "map",
 	},
 	{
 		code: "T02–T03",
 		title: {
-			vi: "2. Bảng so sánh 3 địa bàn trọng điểm",
-			en: "2. 3-Province Indicator Comparison",
+			vi: "2. Bảng so sánh 3 địa bàn",
+			en: "2. 3-province comparison",
 		},
 		description: {
-			vi: "Đối chiếu chỉ tiêu Bán lẻ & Lực lượng lao động giữa Hà Nội, TP.HCM và Đà Nẵng kèm nguồn & kỳ dữ liệu.",
-			en: "Compare published Retail Sales and Labour Force indicators across Ha Noi, HCMC, and Da Nang with provenance.",
+			vi: "Đối chiếu bán lẻ và lực lượng lao động giữa Hà Nội, TP.HCM và Đà Nẵng.",
+			en: "Compare retail sales and labour force across Ha Noi, HCMC and Da Nang.",
 		},
 		action: "compare",
 	},
 	{
 		code: "T04–T05",
 		title: {
-			vi: "3. Kiểm chứng từ chối chấm điểm (M03)",
-			en: "3. Official Scoring Refusal Check (M03)",
+			vi: "3. Kiểm tra chấm điểm chính thức",
+			en: "3. Official scoring check",
 		},
 		description: {
-			vi: "Chạy chấm điểm chính thức khi chưa có khảo sát thực tế đã xác minh để minh họa cơ chế không suy đoán số liệu.",
-			en: "Run official scoring without a verified survey to demonstrate refusal instead of guessing demand.",
+			vi: "Kiểm tra điều kiện bằng chứng khảo sát trước khi tính điểm chính thức.",
+			en: "Check survey evidence requirements before running official scoring.",
 		},
 		action: "official_score",
 	},
 	{
 		code: "What-if",
 		title: {
-			vi: "4. Xếp hạng What-if tham khảo",
-			en: "4. Exploratory What-If Ranking",
+			vi: "4. So sánh trọng số tham khảo",
+			en: "4. What-if weight comparison",
 		},
 		description: {
-			vi: "Bật bảng xếp hạng phi chính thức dựa trên trọng số 60% / 40% (gắn cảnh báo không đại diện cho nhu cầu thật).",
-			en: "Toggle non-official weight-based ranking (60% / 40%) explicitly labeled as exploratory.",
+			vi: "Xem xếp hạng tham khảo theo trọng số 60% / 40% trên dữ liệu công bố.",
+			en: "View exploratory ranking using 60% / 40% weights on published data.",
 		},
 		action: "what_if",
 	},
 	{
 		code: "AI Copilot",
 		title: {
-			vi: "5. Hỏi trợ lý AI đa lượt (Grounded)",
-			en: "5. Grounded Multi-Turn AI Copilot",
+			vi: "5. Hỏi trợ lý thị trường",
+			en: "5. Ask Market Assistant",
 		},
 		description: {
-			vi: "Mở sẵn câu hỏi mẫu cho Trợ lý AI kiểm tra số liệu Hà Nội–TP.HCM, Nghị định 342/2026/NĐ-CP và khoảng trống dữ liệu.",
-			en: "Open the AI assistant prefilled with Ha Noi–HCMC comparison, Decree 342/2026/ND-CP, and data gap checks.",
+			vi: "Mở trợ lý với câu hỏi so sánh Hà Nội–TP.HCM và rà soát Nghị định 342/2026/NĐ-CP.",
+			en: "Open the assistant with a Ha Noi–HCMC comparison and Decree 342/2026/ND-CP check.",
 		},
 		action: "ai_chat",
 	},
 	{
 		code: "T06",
 		title: {
-			vi: "6. Xuất Hồ sơ Market Entry 4 lớp",
-			en: "6. Export 4-Layer Market Entry Dossier",
+			vi: "6. Xuất hồ sơ thị trường",
+			en: "6. Export market dossier",
 		},
 		description: {
-			vi: "Tải về trọn bộ báo cáo (.md / .json) tổng hợp chỉ tiêu, khoảng trống M03, pháp lý 2025–2026 và ưu đãi.",
-			en: "Download the unified dossier (.md / .json) bundling indicators, M03 gaps, 2025–2026 legal checklist, and incentives.",
+			vi: "Tải báo cáo tổng hợp chỉ tiêu, pháp lý và ưu đãi (.md, .json hoặc PDF).",
+			en: "Download the combined indicators, legal and incentives report (.md, .json or PDF).",
 		},
 		action: "export_dossier",
 	},
@@ -127,12 +127,12 @@ export function buildBtlDemoPreset(
 		weights: [...scenario.defaultWeights],
 		targetSegment:
 			locale === "vi"
-				? "B2C — Hộ gia đình đô thị thu nhập trung bình–khá mua sắm đa kênh tại Hà Nội, TP.HCM và Đà Nẵng"
-				: "B2C — Urban middle-to-upper income households shopping omnichannel across Ha Noi, HCMC, and Da Nang",
+				? "B2C: Hộ gia đình đô thị thu nhập trung bình–khá mua sắm đa kênh tại Hà Nội, TP.HCM và Đà Nẵng"
+				: "B2C: Urban middle-to-upper income households shopping omnichannel in Ha Noi, HCMC and Da Nang",
 		hypotheses:
 			locale === "vi"
-				? "Giả thuyết BTL: Địa bàn có tổng mức bán lẻ và quy mô lao động cao sẽ hấp thụ tốt mô hình bán lẻ đa kênh, nhưng vẫn cần khảo sát thực tế nhu cầu chưa đáp ứng (UNMET_NEEDS_RATE) và kiểm chứng đối thủ trước khi quyết định đầu tư."
-				: "Demo hypothesis: Provinces with higher retail turnover and labour scale favor omnichannel retail, yet verified UNMET_NEEDS_RATE fieldwork and competitor screening remain required before investment decisions.",
+				? "Địa bàn có doanh thu bán lẻ và lực lượng lao động cao thuận lợi cho mô hình bán lẻ đa kênh; cần bổ sung khảo sát nhu cầu chưa đáp ứng và kiểm tra đối thủ trước khi quyết định."
+				: "Provinces with higher retail turnover and labour scale favour omnichannel retail; field verification of unmet demand and local competition is still required before deciding.",
 		aiDemoPrompt:
 			locale === "vi"
 				? "So sánh Hà Nội, TP.HCM và Đà Nẵng cho ngành bán lẻ; kiểm tra Nghị định 342/2026/NĐ-CP và cho biết còn thiếu dữ liệu khảo sát hay đối thủ nào?"

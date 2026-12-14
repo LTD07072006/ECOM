@@ -1,31 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import type { DatasetMetadata, Profile } from "../geography/types";
-import {
-	haversineKm,
-	indicatorGroups,
-	type ProvinceInfrastructureItem,
-} from "../map/layers";
-import {
-	getProvinceMicroLocations,
-	type MicroLocationCategory,
-	type ProvinceMicroLocation,
-} from "../map/province-detail-locations";
-import type { FocusedMicroLocation } from "../map/ProvinceMap";
-import { InquiryForm } from "../inquiries/InquiryForm";
-import { resolveIpaContactsForInquiry } from "../inquiries/ipa-directory";
-import { describeProvinceIncentiveZones } from "../decision/investment-incentives";
-import {
-	canonicalInvestmentOpportunities,
-	filterOpportunities,
-} from "../decision/investment-opportunities";
-import { FxEquivalent } from "../fx/FxEquivalent";
-import { IndicatorTrend } from "./IndicatorTrend";
-import { DistrictPanel } from "./DistrictPanel";
-import { UtilitySpecs } from "./UtilitySpecs";
-import type { ProvinceDistrictProfile } from "../map/province-districts";
-import { useI18n } from "../../lib/i18n/provider";
+import { useId, useState } from "react";
+import type { MessageKey } from "../../lib/i18n";
 import {
 	formalPlaceName,
 	indicatorLabel,
@@ -34,7 +10,46 @@ import {
 	scopeLabel,
 	unitLabel,
 } from "../../lib/i18n/data-labels";
-import type { MessageKey } from "../../lib/i18n";
+import { useI18n } from "../../lib/i18n/provider";
+import { describeProvinceIncentiveZones } from "../decision/investment-incentives";
+import {
+	canonicalInvestmentOpportunities,
+	filterOpportunities,
+} from "../decision/investment-opportunities";
+import { FxEquivalent } from "../fx/FxEquivalent";
+import type { DatasetMetadata, Profile } from "../geography/types";
+import { InquiryForm } from "../inquiries/InquiryForm";
+import { resolveIpaContactsForInquiry } from "../inquiries/ipa-directory";
+import {
+	haversineKm,
+	indicatorGroups,
+	type ProvinceInfrastructureItem,
+} from "../map/layers";
+import type { FocusedMicroLocation } from "../map/ProvinceMap";
+import {
+	getProvinceMicroLocations,
+	type MicroLocationCategory,
+	type ProvinceMicroLocation,
+} from "../map/province-detail-locations";
+import {
+	communeAtPoint,
+	type ProvinceDistrictProfile,
+} from "../map/province-districts";
+import { CommuneFacts, SiteFacts } from "./CommuneFacts";
+import { DistrictPanel } from "./DistrictPanel";
+import { IndicatorTrend } from "./IndicatorTrend";
+import { UtilitySpecs } from "./UtilitySpecs";
+
+function SourceCitation({ url, label }: { url: string | null; label: string }) {
+	if (!url || !/^https?:\/\//i.test(url)) return <>{label}</>;
+	try {
+		const parsed = new URL(url);
+		if (parsed.username || parsed.password) return <>{label}</>;
+		return <a href={parsed.href}>{label}</a>;
+	} catch {
+		return <>{label}</>;
+	}
+}
 
 function DatasetDetails({ dataset }: { dataset: DatasetMetadata }) {
 	const { t, formatDate } = useI18n();
@@ -72,6 +87,11 @@ function DatasetDetails({ dataset }: { dataset: DatasetMetadata }) {
 }
 
 export function GeoProfilePanel({
+	units = [],
+	selectedUnit = null,
+	unitsFailed = false,
+	unitsLoading = false,
+	retryUnits = () => {},
 	profile,
 	infrastructure = [],
 	activeCategoryFilter = "all",
@@ -81,6 +101,11 @@ export function GeoProfilePanel({
 	onDistrictSelect,
 }: {
 	profile: Profile;
+	units?: ProvinceDistrictProfile[];
+	selectedUnit?: ProvinceDistrictProfile | null;
+	unitsFailed?: boolean;
+	unitsLoading?: boolean;
+	retryUnits?: () => void;
 	infrastructure?: ProvinceInfrastructureItem[];
 	activeCategoryFilter?: "all" | MicroLocationCategory;
 	onCategoryFilterChange?: (category: "all" | MicroLocationCategory) => void;
@@ -89,6 +114,7 @@ export function GeoProfilePanel({
 	onDistrictSelect?: (district: ProvinceDistrictProfile | null) => void;
 }) {
 	const { t, locale, formatNumber, formatDate } = useI18n();
+	const tabsId = useId();
 	const [activeTab, setActiveTab] = useState<
 		"overview" | "districts" | "detail"
 	>("overview");
@@ -106,14 +132,21 @@ export function GeoProfilePanel({
 
 	const switchTab = (tab: "overview" | "districts" | "detail") => {
 		setActiveTab(tab);
-		if (tab !== "districts") onDistrictSelect?.(null);
+		onDistrictSelect?.(null);
 		onDetailModeChange?.(tab !== "overview");
 	};
 
 	const pick = (pair: { vi: string; en: string }) =>
 		locale === "vi" ? pair.vi : pair.en;
 
-	const microLocations = getProvinceMicroLocations(profile, infrastructure);
+	const currentUnit =
+		profile.level === "commune"
+			? units.find((unit) => unit.id === profile.id)
+			: selectedUnit;
+	const microLocations =
+		profile.level === "province"
+			? getProvinceMicroLocations(profile, infrastructure)
+			: [];
 	const izLocations = microLocations.filter(
 		(item) => item.category === "industrial_zone",
 	);
@@ -203,6 +236,15 @@ export function GeoProfilePanel({
 						{loc.latitude.toFixed(4)}°N, {loc.longitude.toFixed(4)}°E
 					</code>
 				</p>
+				{loc.id.startsWith("GEN-") ? (
+					<p className="muted">
+						{locale === "vi"
+							? "Điểm minh họa · không dùng để thống kê cấp xã"
+							: "Illustrative location · excluded from commune statistics"}
+					</p>
+				) : (
+					<SiteFacts unit={communeAtPoint(units, loc)} loading={unitsLoading} />
+				)}
 				<p className="micro-card-scale">
 					<strong>{pick(loc.scaleSummary)}</strong>
 				</p>
@@ -238,45 +280,92 @@ export function GeoProfilePanel({
 				<span className="profile-code">{profile.code}</span>
 			</div>
 
-			<div
-				className="profile-view-tabs"
-				role="tablist"
-				aria-label={t("micro.tabsAria")}
-			>
-				<button
-					type="button"
-					role="tab"
-					aria-selected={activeTab === "overview"}
-					className={activeTab === "overview" ? "active" : ""}
-					onClick={() => switchTab("overview")}
-				>
-					{t("micro.tabOverview")}
-				</button>
-				{profile.level === "province" && (
-					<button
-						type="button"
-						role="tab"
-						aria-selected={activeTab === "districts"}
-						className={activeTab === "districts" ? "active" : ""}
-						onClick={() => switchTab("districts")}
-					>
-						{t("district.tab")}
+			{currentUnit && activeTab !== "districts" && (
+				<section className="district-panel">
+					<h3>{currentUnit.name[locale]}</h3>
+					<CommuneFacts
+						item={currentUnit}
+						context={
+							currentUnit.scope === "current"
+								? currentUnit
+								: communeAtPoint(units, currentUnit)
+						}
+					/>
+				</section>
+			)}
+			{profile.level === "commune" &&
+				!currentUnit &&
+				(unitsFailed ? (
+					<button type="button" onClick={retryUnits}>
+						{t("district.retry")}
 					</button>
-				)}
-				<button
-					type="button"
-					role="tab"
-					aria-selected={activeTab === "detail"}
-					className={activeTab === "detail" ? "active" : ""}
-					onClick={() => switchTab("detail")}
+				) : (
+					<p role="status">
+						{t(unitsLoading ? "district.loading" : "district.missing")}
+					</p>
+				))}
+			{profile.level === "province" && (
+				<div
+					className="profile-view-tabs"
+					role="tablist"
+					aria-label={t("micro.tabsAria")}
 				>
-					{t("micro.tabDetail")} ({microLocations.length})
-				</button>
-			</div>
+					{(["overview", "districts", "detail"] as const).map(
+						(tab, index, tabs) => (
+							<button
+								type="button"
+								key={tab}
+								role="tab"
+								id={`${tabsId}-tab-${tab}`}
+								aria-controls={
+									activeTab === tab ? `${tabsId}-${tab}` : undefined
+								}
+								aria-selected={activeTab === tab}
+								tabIndex={activeTab === tab ? 0 : -1}
+								className={activeTab === tab ? "active" : ""}
+								onClick={() => switchTab(tab)}
+								onKeyDown={(event) => {
+									const next =
+										event.key === "Home"
+											? 0
+											: event.key === "End"
+												? tabs.length - 1
+												: event.key === "ArrowLeft"
+													? (index + tabs.length - 1) % tabs.length
+													: event.key === "ArrowRight"
+														? (index + 1) % tabs.length
+														: null;
+									if (next === null) return;
+									event.preventDefault();
+									document
+										.getElementById(`${tabsId}-tab-${tabs[next]}`)
+										?.focus();
+									if (tabs[next] !== activeTab) switchTab(tabs[next]);
+								}}
+							>
+								{tab === "overview"
+									? t("micro.tabOverview")
+									: tab === "districts"
+										? t("district.tab")
+										: `${t("micro.tabDetail")} (${microLocations.length})`}
+							</button>
+						),
+					)}
+				</div>
+			)}
 
 			{activeTab === "districts" && (
-				<div role="tabpanel" aria-label={t("district.tab")}>
+				<div
+					role="tabpanel"
+					id={`${tabsId}-districts`}
+					aria-labelledby={`${tabsId}-tab-districts`}
+				>
 					<DistrictPanel
+						items={units}
+						selected={selectedUnit}
+						error={unitsFailed}
+						loading={unitsLoading}
+						retry={retryUnits}
 						province={profile}
 						locations={microLocations}
 						onSelect={onDistrictSelect}
@@ -284,8 +373,13 @@ export function GeoProfilePanel({
 					/>
 				</div>
 			)}
-			{activeTab === "overview" && (
-				<div className="micro-overview-callout">
+			{profile.level === "province" && activeTab === "overview" && (
+				<div
+					className="micro-overview-callout"
+					role="tabpanel"
+					id={`${tabsId}-overview`}
+					aria-labelledby={`${tabsId}-tab-overview`}
+				>
 					<div>
 						<strong>
 							{t("micro.calloutTitle", {
@@ -293,7 +387,6 @@ export function GeoProfilePanel({
 								rz: formatNumber(rzLocations.length),
 							})}
 						</strong>
-						<p className="muted">{t("micro.calloutNote")}</p>
 					</div>
 					<button
 						type="button"
@@ -306,10 +399,15 @@ export function GeoProfilePanel({
 			)}
 
 			{activeTab === "detail" && (
-				<div className="province-deep-dive" data-testid="province-detail-tab">
+				<div
+					role="tabpanel"
+					id={`${tabsId}-detail`}
+					aria-labelledby={`${tabsId}-tab-detail`}
+					className="province-deep-dive"
+					data-testid="province-detail-tab"
+				>
 					<section className="profile-category">
 						<h4>{t("micro.mapFilterTitle")}</h4>
-						<p className="muted">{t("micro.mapFilterNote")}</p>
 						<div className="micro-filter-pills">
 							{(
 								[
@@ -415,7 +513,6 @@ export function GeoProfilePanel({
 			)}
 
 			<p className="muted">{t("profile.contextOnly")}</p>
-			<p className="muted">{t("profile.defaultQualityNote")}</p>
 			<details className="inquiry-entry">
 				<summary>{t("profile.requestSupport")}</summary>
 				<InquiryForm
@@ -424,7 +521,9 @@ export function GeoProfilePanel({
 					geographyLabels={[profile.displayName]}
 				/>
 			</details>
-			<h3>{t("profile.investorOverview")}</h3>
+			{(profile.level !== "commune" || profile.observations.length > 0) && (
+				<h3>{t("profile.investorOverview")}</h3>
+			)}
 			{(
 				[
 					["profile.market", ["population", "economy"]],
@@ -438,7 +537,11 @@ export function GeoProfilePanel({
 						indicatorGroups[item.indicator] ?? "other",
 					),
 				);
-				if (title === "profile.otherIndicators" && observations.length === 0)
+				if (
+					(profile.level === "commune" ||
+						title === "profile.otherIndicators") &&
+					observations.length === 0
+				)
 					return null;
 				return (
 					<section key={title} className="profile-category">
@@ -490,13 +593,10 @@ export function GeoProfilePanel({
 								<details>
 									<summary>{t("profile.sourceLimitations")}</summary>
 									<p>
-										{observation.source.url ? (
-											<a href={observation.source.url}>
-												{observation.source.citation}
-											</a>
-										) : (
-											observation.source.citation
-										)}
+										<SourceCitation
+											url={observation.source.url}
+											label={observation.source.citation}
+										/>
 									</p>
 									<dl className="dataset-details">
 										<div>
@@ -661,9 +761,10 @@ export function GeoProfilePanel({
 				<details className="catalog-provenance">
 					<summary>{t("profile.adminSource")}</summary>
 					<p>
-						<a href={profile.administrativeDataset.source.url ?? undefined}>
-							{profile.administrativeDataset.source.publisher}
-						</a>
+						<SourceCitation
+							url={profile.administrativeDataset.source.url}
+							label={profile.administrativeDataset.source.publisher}
+						/>
 					</p>
 					<DatasetDetails dataset={profile.administrativeDataset} />
 				</details>

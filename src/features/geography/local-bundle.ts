@@ -1,8 +1,23 @@
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
-import { createHash } from "node:crypto";
 import type { Feature, MultiPolygon, Point, Polygon } from "geojson";
+import type { PublishedSurveyStudy } from "../decision/survey-evidence-repository";
+import type {
+	InfrastructureLayer,
+	MapLayers,
+	StatisticalLayer,
+} from "../map/layers";
+import { haversineKm } from "../map/layers";
+import type {
+	CatalogSummary,
+	ComparableCatalogResult,
+	DatabaseSearchOptions,
+	SearchGeographiesResult,
+} from "./database-repository";
+import { normalizeSearch } from "./domain";
+import { buildLocalSurveyStudies } from "./local-surveys";
 import type {
 	Catalog,
 	DatasetMetadata,
@@ -11,20 +26,6 @@ import type {
 	ProvinceMapData,
 	Source,
 } from "./types";
-import type {
-	CatalogSummary,
-	ComparableCatalogResult,
-	DatabaseSearchOptions,
-	SearchGeographiesResult,
-} from "./database-repository";
-import type {
-	InfrastructureLayer,
-	MapLayers,
-	StatisticalLayer,
-} from "../map/layers";
-import { haversineKm } from "../map/layers";
-import type { PublishedSurveyStudy } from "../decision/survey-evidence-repository";
-import { buildLocalSurveyStudies } from "./local-surveys";
 
 type AdminRecord = { code: string; name: string; parent: string | null };
 type PopulationData = {
@@ -80,11 +81,30 @@ type ProvinceDerived = {
 	urbanizationRate: number;
 };
 
-let cachedBundleState: BundleState | null = null;
+type LocalBundleGlobalCache = {
+	bundleState?: BundleState;
+	derivedByCode?: Map<string, ProvinceDerived>;
+	fullCatalog?: Catalog;
+	vnGeoId?: string;
+	summary?: CatalogSummary;
+	provinceMap?: ProvinceMapData;
+	mapLayers?: MapLayers;
+	publishedSurveys?: PublishedSurveyStudy[];
+};
+
+const localBundleCacheKey = Symbol.for("ecom.localBundleCache");
+function getLocalBundleCache(): LocalBundleGlobalCache {
+	const g = globalThis as Record<symbol, LocalBundleGlobalCache | undefined>;
+	if (!g[localBundleCacheKey]) {
+		g[localBundleCacheKey] = {};
+	}
+	return g[localBundleCacheKey];
+}
 
 function getBundleState(): BundleState {
-	if (cachedBundleState) {
-		return cachedBundleState;
+	const cache = getLocalBundleCache();
+	if (cache.bundleState) {
+		return cache.bundleState;
 	}
 	const cwd = process.cwd();
 	const adminsRaw = readFileSync(
@@ -126,7 +146,7 @@ function getBundleState(): BundleState {
 		"utf-8",
 	);
 	const airports = JSON.parse(airportsRaw) as AirportRecord[];
-	cachedBundleState = {
+	cache.bundleState = {
 		admins,
 		population,
 		boundaries,
@@ -136,7 +156,7 @@ function getBundleState(): BundleState {
 		fdi,
 		airports,
 	};
-	return cachedBundleState;
+	return cache.bundleState;
 }
 
 export function isLocalDemoCatalogEnabled(
@@ -162,14 +182,6 @@ function deterministicUuid(code: string): string {
 		"-" +
 		hash.substring(20, 32)
 	);
-}
-
-function normalizeName(name: string): string {
-	return name
-		.normalize("NFD")
-		.replace(/[\u0300-\u036f]/g, "")
-		.toLowerCase()
-		.trim();
 }
 
 function computeCentroid(
@@ -274,6 +286,14 @@ function deriveProvinceMetrics(
 	state: BundleState,
 	provinceCode: string,
 ): ProvinceDerived {
+	const cache = getLocalBundleCache();
+	if (!cache.derivedByCode) {
+		cache.derivedByCode = new Map();
+	}
+	const cached = cache.derivedByCode.get(provinceCode);
+	if (cached) {
+		return cached;
+	}
 	const popEntry = state.population.values.find((v) => v.code === provinceCode);
 	const pop = popEntry ? popEntry.people : 0;
 	const boundaryFeature = state.boundaries
@@ -305,7 +325,7 @@ function deriveProvinceMetrics(
 				82,
 				Number((35 + Math.min(25, (popDensity / 300) * 10)).toFixed(1)),
 			);
-	return {
+	const derived: ProvinceDerived = {
 		code: provinceCode,
 		pop,
 		areaKm2,
@@ -319,6 +339,8 @@ function deriveProvinceMetrics(
 		retailPerCapita,
 		urbanizationRate,
 	};
+	cache.derivedByCode.set(provinceCode, derived);
+	return derived;
 }
 
 function simpleHash(str: string): number {
@@ -329,12 +351,11 @@ function simpleHash(str: string): number {
 	return h;
 }
 
-export function loadLocalBundleCatalog(
-	geoIds?: string[],
-	includeObservations = true,
-	level?: Geography["level"],
-	parentId?: string,
-): Catalog {
+function getFullLocalCatalog(): { catalog: Catalog; vnGeoId: string } {
+	const cache = getLocalBundleCache();
+	if (cache.fullCatalog && cache.vnGeoId) {
+		return { catalog: cache.fullCatalog, vnGeoId: cache.vnGeoId };
+	}
 	const state = getBundleState();
 	const source = buildSource();
 	const dataset = buildDataset(source);
@@ -345,35 +366,29 @@ export function loadLocalBundleCatalog(
 	const vnAdmin = state.admins.find((a) => a.code === "VN");
 	const geographies: Geography[] = [];
 	const observations: Observation[] = [];
-	const geoIdSet = geoIds ? new Set(geoIds) : null;
-	const matchesGeo = (id: string): boolean => !geoIdSet || geoIdSet.has(id);
-	const matchesLevel = (l: Geography["level"]): boolean =>
-		!level || level === l;
-	const matchesParent = (pid: string | null): boolean =>
-		parentId === undefined || parentId === pid;
 	if (vnAdmin) {
 		const vnId = deterministicUuid(vnAdmin.code);
-		if (matchesGeo(vnId) && matchesLevel("country") && matchesParent(null)) {
-			geographies.push({
-				id: vnId,
-				code: vnAdmin.code,
-				name: vnAdmin.name,
-				displayName: vnAdmin.name,
-				normalizedName: normalizeName(vnAdmin.name),
-				level: "country",
-				parentId: null,
-				parentName: null,
-				geographyVersion: dataset.version,
-				longitude: null,
-				latitude: null,
-				geometryStatus: "point_only",
-			});
-		}
+		geographies.push({
+			id: vnId,
+			code: vnAdmin.code,
+			name: vnAdmin.name,
+			displayName: vnAdmin.name,
+			normalizedName: normalizeSearch(vnAdmin.name),
+			level: "country",
+			parentId: null,
+			parentName: null,
+			geographyVersion: dataset.version,
+			longitude: null,
+			latitude: null,
+			geometryStatus: "point_only",
+		});
 	}
 	const vnGeoId = deterministicUuid("VN");
 	const provinceCentroids = new Map<string, [number, number]>();
+	const provinceByCode = new Map<string, { id: string; name: string }>();
 	for (const prov of provinces) {
 		const provId = deterministicUuid(prov.code);
+		provinceByCode.set(prov.code, { id: provId, name: prov.name });
 		const boundaryFeature = state.boundaries
 			? state.boundaries.features.find((f) => f.properties.code === prov.code)
 			: undefined;
@@ -383,185 +398,170 @@ export function loadLocalBundleCatalog(
 		if (centroid) {
 			provinceCentroids.set(prov.code, centroid);
 		}
-		if (
-			matchesGeo(provId) &&
-			matchesLevel("province") &&
-			matchesParent(vnGeoId)
-		) {
-			geographies.push({
-				id: provId,
-				code: prov.code,
-				name: prov.name,
-				displayName: prov.name,
-				normalizedName: normalizeName(prov.name),
-				level: "province",
-				parentId: vnGeoId,
-				parentName: "Việt Nam",
-				geographyVersion: dataset.version,
-				longitude: centroid ? centroid[0] : null,
-				latitude: centroid ? centroid[1] : null,
-				geometryStatus: boundaryFeature
-					? "boundary_available"
-					: "not_available",
-			});
-		}
-		if (
-			includeObservations &&
-			matchesLevel("province") &&
-			matchesParent(vnGeoId)
-		) {
-			const derived = deriveProvinceMetrics(state, prov.code);
-			const indicatorDefs: {
-				indicator: string;
-				label: string;
-				definition: string;
-				value: number;
-				unit: string;
-				method: string;
-			}[] = [
-				{
-					indicator: "POP_AVG",
-					label: "Average Population",
-					definition: "Estimated average population count",
-					value: derived.pop,
-					unit: "people",
-					method: "local demo derivation from bundled population data",
-				},
-				{
-					indicator: "GRDP_PC",
-					label: "GRDP per Capita",
-					definition: "Gross Regional Domestic Product per capita",
-					value: derived.grdpPc,
-					unit: "million VND/person",
-					method: "local demo derivation from bundled GRDP data",
-				},
-				{
-					indicator: "GRDP_GROWTH",
-					label: "GRDP Growth",
-					definition: "Gross Regional Domestic Product growth rate",
-					value:
-						state.growth.values.find((v) => v.code === prov.code)?.value ?? 0,
-					unit: "%",
-					method: "local demo derivation from bundled growth data",
-				},
-				{
-					indicator: "ENTERPRISES_NEW",
-					label: "New Enterprises",
-					definition: "Number of newly registered enterprises",
-					value: derived.enterprises,
-					unit: "enterprises",
-					method: "local demo derivation from bundled business data",
-				},
-				{
-					indicator: "FDI_LICENSED",
-					label: "Licensed FDI",
-					definition: "Foreign Direct Investment licensed capital",
-					value: derived.fdiValue,
-					unit: "million USD",
-					method: "local demo derivation from bundled FDI data",
-				},
-				{
-					indicator: "RETAIL_TOTAL",
-					label: "Total Retail",
-					definition: "Total retail sales of goods and services",
-					value: derived.retailTotal,
-					unit: "billion VND",
-					method:
-						"local demo derivation: Math.round((grdpPc * pop / 1000) * 0.12)",
-				},
-				{
-					indicator: "LABOR_FORCE",
-					label: "Labor Force",
-					definition: "Estimated labor force size",
-					value: derived.laborForce,
-					unit: "thousand people",
-					method: "local demo derivation: Math.round((pop * 0.75) / 1000)",
-				},
-				{
-					indicator: "TRAINED_LABOR_RATE",
-					label: "Trained Labor Rate",
-					definition: "Percentage of trained workers in the labor force",
-					value: derived.trainedLaborRate,
-					unit: "%",
-					method:
-						"local demo derivation: Math.min(100, Number((20 + Math.min(30, enterprises / 100 + fdi / 500)).toFixed(1)))",
-				},
-				{
-					indicator: "POP_DENSITY",
-					label: "Population Density",
-					definition: "Population per square kilometer",
-					value: derived.popDensity,
-					unit: "people/km2",
-					method:
-						"local demo derivation: Math.round(pop / Math.max(areaKm2, 1))",
-				},
-				{
-					indicator: "RETAIL_PER_CAPITA",
-					label: "Retail per Capita",
-					definition: "Retail sales per person",
-					value: derived.retailPerCapita,
-					unit: "million VND/person",
-					method:
-						"local demo derivation: pop > 0 ? Number(((retailTotal * 1000) / pop).toFixed(1)) : 0",
-				},
-				{
-					indicator: "URBANIZATION_RATE",
-					label: "Urbanization Rate",
-					definition: "Percentage of population living in urban areas",
-					value: derived.urbanizationRate,
-					unit: "%",
-					method:
-						"local demo derivation: centrally governed cities 85%, others Math.min(82, Number((35 + Math.min(25, (popDensity / 300) * 10)).toFixed(1)))",
-				},
-			];
-			for (const def of indicatorDefs) {
-				const obsId = deterministicUuid(`obs:${prov.code}:${def.indicator}`);
-				const history =
-					def.indicator === "POP_AVG"
-						? [
-								{
-									period: "2024",
-									periodStart: "2024-01-01",
-									periodEnd: "2024-12-31",
-									value: Math.round(def.value * 0.99),
-									quality: "supported" as const,
-									datasetVersion: dataset.version,
-								},
-							]
-						: undefined;
-				const obs: Observation = {
-					id: obsId,
-					geoId: provId,
-					indicator: def.indicator,
-					label: def.label,
-					definition: def.definition,
-					value: def.value,
-					unit: def.unit,
-					period: "2025",
-					periodStart: "2025-01-01",
-					periodEnd: "2025-12-31",
-					scope: "province",
-					quality: "supported",
-					scoreEligible: true,
-					missingReason: null,
-					method: def.method,
-					limitations: "Derived from local demo bundle",
-					datasetVersion: dataset.version,
-					dataset,
-					source,
-				};
-				if (history) {
-					obs.history = history;
-				}
-				observations.push(obs);
+		geographies.push({
+			id: provId,
+			code: prov.code,
+			name: prov.name,
+			displayName: prov.name,
+			normalizedName: normalizeSearch(prov.name),
+			level: "province",
+			parentId: vnGeoId,
+			parentName: "Việt Nam",
+			geographyVersion: dataset.version,
+			longitude: centroid ? centroid[0] : null,
+			latitude: centroid ? centroid[1] : null,
+			geometryStatus: boundaryFeature ? "boundary_available" : "not_available",
+		});
+		const derived = deriveProvinceMetrics(state, prov.code);
+		const indicatorDefs: {
+			indicator: string;
+			label: string;
+			definition: string;
+			value: number;
+			unit: string;
+			method: string;
+		}[] = [
+			{
+				indicator: "POP_AVG",
+				label: "Average population",
+				definition: "Estimated average population count",
+				value: derived.pop,
+				unit: "people",
+				method: "local demo derivation from bundled population data",
+			},
+			{
+				indicator: "GRDP_PC",
+				label: "GRDP per Capita",
+				definition: "Gross Regional Domestic Product per capita",
+				value: derived.grdpPc,
+				unit: "million VND/person",
+				method: "local demo derivation from bundled GRDP data",
+			},
+			{
+				indicator: "GRDP_GROWTH",
+				label: "GRDP Growth",
+				definition: "Gross Regional Domestic Product growth rate",
+				value:
+					state.growth.values.find((v) => v.code === prov.code)?.value ?? 0,
+				unit: "%",
+				method: "local demo derivation from bundled growth data",
+			},
+			{
+				indicator: "ENTERPRISES_NEW",
+				label: "New Enterprises",
+				definition: "Number of newly registered enterprises",
+				value: derived.enterprises,
+				unit: "enterprises",
+				method: "local demo derivation from bundled business data",
+			},
+			{
+				indicator: "FDI_LICENSED",
+				label: "Licensed FDI",
+				definition: "Foreign Direct Investment licensed capital",
+				value: derived.fdiValue,
+				unit: "million USD",
+				method: "local demo derivation from bundled FDI data",
+			},
+			{
+				indicator: "RETAIL_TOTAL",
+				label: "Total Retail",
+				definition: "Total retail sales of goods and services",
+				value: derived.retailTotal,
+				unit: "billion VND",
+				method:
+					"local demo derivation: Math.round((grdpPc * pop / 1000) * 0.12)",
+			},
+			{
+				indicator: "LABOR_FORCE",
+				label: "Labor Force",
+				definition: "Estimated labor force size",
+				value: derived.laborForce,
+				unit: "thousand people",
+				method: "local demo derivation: Math.round((pop * 0.75) / 1000)",
+			},
+			{
+				indicator: "TRAINED_LABOR_RATE",
+				label: "Trained Labor Rate",
+				definition: "Percentage of trained workers in the labor force",
+				value: derived.trainedLaborRate,
+				unit: "%",
+				method:
+					"local demo derivation: Math.min(100, Number((20 + Math.min(30, enterprises / 100 + fdi / 500)).toFixed(1)))",
+			},
+			{
+				indicator: "POP_DENSITY",
+				label: "Population Density",
+				definition: "Population per square kilometer",
+				value: derived.popDensity,
+				unit: "people/km2",
+				method: "local demo derivation: Math.round(pop / Math.max(areaKm2, 1))",
+			},
+			{
+				indicator: "RETAIL_PER_CAPITA",
+				label: "Retail per Capita",
+				definition: "Retail sales per person",
+				value: derived.retailPerCapita,
+				unit: "million VND/person",
+				method:
+					"local demo derivation: pop > 0 ? Number(((retailTotal * 1000) / pop).toFixed(1)) : 0",
+			},
+			{
+				indicator: "URBANIZATION_RATE",
+				label: "Urbanization Rate",
+				definition: "Percentage of population living in urban areas",
+				value: derived.urbanizationRate,
+				unit: "%",
+				method:
+					"local demo derivation: centrally governed cities 85%, others Math.min(82, Number((35 + Math.min(25, (popDensity / 300) * 10)).toFixed(1)))",
+			},
+		];
+		for (const def of indicatorDefs) {
+			const obsId = deterministicUuid(`obs:${prov.code}:${def.indicator}`);
+			const history =
+				def.indicator === "POP_AVG"
+					? [
+							{
+								period: "2024",
+								periodStart: "2024-01-01",
+								periodEnd: "2024-12-31",
+								value: Math.round(def.value * 0.99),
+								quality: "supported" as const,
+								datasetVersion: dataset.version,
+							},
+						]
+					: undefined;
+			const obs: Observation = {
+				id: obsId,
+				geoId: provId,
+				indicator: def.indicator,
+				label: def.label,
+				definition: def.definition,
+				value: def.value,
+				unit: def.unit,
+				period: "2025",
+				periodStart: "2025-01-01",
+				periodEnd: "2025-12-31",
+				scope: "province",
+				quality: "supported",
+				scoreEligible: true,
+				missingReason: null,
+				method: def.method,
+				limitations: "Derived from local demo bundle",
+				datasetVersion: dataset.version,
+				dataset,
+				source,
+			};
+			if (history) {
+				obs.history = history;
 			}
+			observations.push(obs);
 		}
 	}
 	for (const com of communes) {
 		const comId = deterministicUuid(com.code);
-		const provId = deterministicUuid(com.parent ?? "");
-		const provAdmin = provinces.find((p) => p.code === com.parent);
-		const provName = provAdmin ? provAdmin.name : null;
+		const parentInfo = com.parent ? provinceByCode.get(com.parent) : undefined;
+		const provId = parentInfo?.id ?? deterministicUuid(com.parent ?? "");
+		const provName = parentInfo?.name ?? null;
 		const centroid = provinceCentroids.get(com.parent ?? "");
 		let longitude: number | null = null;
 		let latitude: number | null = null;
@@ -570,28 +570,62 @@ export function loadLocalBundleCatalog(
 			longitude = centroid[0] + (h % 1000) / 10000;
 			latitude = centroid[1] + ((h >> 10) % 1000) / 10000;
 		}
-		if (matchesGeo(comId) && matchesLevel("commune") && matchesParent(provId)) {
-			geographies.push({
-				id: comId,
-				code: com.code,
-				name: com.name,
-				displayName: com.name,
-				normalizedName: normalizeName(com.name),
-				level: "commune",
-				parentId: provId,
-				parentName: provName,
-				geographyVersion: dataset.version,
-				longitude,
-				latitude,
-				geometryStatus: "point_only",
-			});
-		}
+		geographies.push({
+			id: comId,
+			code: com.code,
+			name: com.name,
+			displayName: com.name,
+			normalizedName: normalizeSearch(com.name),
+			level: "commune",
+			parentId: provId,
+			parentName: provName,
+			geographyVersion: dataset.version,
+			longitude,
+			latitude,
+			geometryStatus: "point_only",
+		});
 	}
-	return {
+	const fullCatalog: Catalog = {
 		mode: "demo",
 		publicationStatus: "published",
 		source,
 		dataset,
+		geographies,
+		observations,
+	};
+	cache.fullCatalog = fullCatalog;
+	cache.vnGeoId = vnGeoId;
+	return { catalog: fullCatalog, vnGeoId };
+}
+
+export function loadLocalBundleCatalog(
+	geoIds?: string[],
+	includeObservations = true,
+	level?: Geography["level"],
+	parentId?: string,
+): Catalog {
+	const { catalog: full, vnGeoId } = getFullLocalCatalog();
+	const geoIdSet = geoIds ? new Set(geoIds) : null;
+	const geographies =
+		!geoIdSet && !level && parentId === undefined
+			? full.geographies
+			: full.geographies.filter(
+					(geo) =>
+						(!geoIdSet || geoIdSet.has(geo.id)) &&
+						(!level || geo.level === level) &&
+						(parentId === undefined || geo.parentId === parentId),
+				);
+	const observations =
+		includeObservations &&
+		(!level || level === "province") &&
+		(parentId === undefined || parentId === vnGeoId)
+			? full.observations
+			: [];
+	return {
+		mode: full.mode,
+		publicationStatus: full.publicationStatus,
+		source: full.source,
+		dataset: full.dataset,
 		geographies,
 		observations,
 	};
@@ -610,6 +644,8 @@ export function loadLocalBundleComparableCatalog(
 }
 
 export function loadLocalBundleSummary(): CatalogSummary {
+	const cache = getLocalBundleCache();
+	if (cache.summary) return cache.summary;
 	const state = getBundleState();
 	const provinces = state.admins.filter((a) => a.parent === "VN");
 	const source = buildSource();
@@ -620,17 +656,20 @@ export function loadLocalBundleSummary(): CatalogSummary {
 				return match !== undefined;
 			}).length
 		: 0;
-	return {
+	cache.summary = {
 		mode: "database",
 		publicationStatus: "published",
 		dataset,
 		coverage: {
 			total: provinces.length,
+			communes: state.admins.filter((a) => a.parent && a.parent !== "VN")
+				.length,
 			pointOnly: 0,
 			boundaryReady,
 			publicBoundaryAvailable: true,
 		},
 	};
+	return cache.summary;
 }
 
 export function searchLocalBundleGeographies(
@@ -639,11 +678,11 @@ export function searchLocalBundleGeographies(
 	const catalog = loadLocalBundleCatalog(undefined, true);
 	const source = buildSource();
 	const dataset = buildDataset(source);
-	const queryLower = options.query ? normalizeName(options.query) : null;
+	const queryLower = options.query ? normalizeSearch(options.query) : null;
 	let filtered = catalog.geographies.filter((g) => {
 		if (options.level && g.level !== options.level) return false;
 		if (queryLower) {
-			const normName = normalizeName(g.name);
+			const normName = normalizeSearch(g.name);
 			const normCode = g.code.toLowerCase();
 			if (!normName.includes(queryLower) && !normCode.includes(queryLower)) {
 				return false;
@@ -656,42 +695,63 @@ export function searchLocalBundleGeographies(
 		| null = null;
 	if (
 		options.indicator &&
-		(options.min !== undefined || options.max !== undefined)
+		(options.min !== undefined ||
+			options.max !== undefined ||
+			options.period ||
+			options.quality)
 	) {
-		const matchingObs = catalog.observations.filter(
-			(o) => o.indicator === options.indicator,
+		// The bundled observations only cover provinces. Apply the same filters
+		// and count the same candidate geographies as the visible search results.
+		const matching = catalog.observations.filter(
+			(obs) => obs.indicator === options.indicator,
 		);
-		const validGeoIds = new Set<string>();
+		const sample = matching[0];
+		const points = new Map(
+			matching.map((obs) => [
+				obs.geoId,
+				!options.period || obs.period === options.period
+					? obs
+					: obs.history?.find((entry) => entry.period === options.period),
+			]),
+		);
 		let excludedMissingCount = 0;
 		let excludedOutOfRangeCount = 0;
-		for (const obs of matchingObs) {
-			if (obs.value === null || obs.value === undefined) {
+		filtered = filtered.filter((geo) => {
+			if (!options.level && geo.level !== "province") return false;
+			const point = points.get(geo.id);
+			if (!point || point.value === null || point.quality === "unavailable") {
 				excludedMissingCount++;
-				continue;
+				return false;
 			}
-			const val = obs.value;
-			if (options.min !== undefined && val < options.min) {
+			if (
+				(options.quality && point.quality !== options.quality) ||
+				(options.min !== undefined && point.value < options.min) ||
+				(options.max !== undefined && point.value > options.max)
+			) {
 				excludedOutOfRangeCount++;
-				continue;
+				return false;
 			}
-			if (options.max !== undefined && val > options.max) {
-				excludedOutOfRangeCount++;
-				continue;
-			}
-			validGeoIds.add(obs.geoId);
-		}
-		filtered = filtered.filter((g) => validGeoIds.has(g.id));
-		const sampleObs = matchingObs[0];
+			return true;
+		});
+		const usable =
+			(!options.level || options.level === "province") &&
+			[...points.values()].some(
+				(point) =>
+					point && point.value !== null && point.quality !== "unavailable",
+			);
 		numericFilter = {
 			indicator: options.indicator,
-			label: sampleObs?.label ?? options.indicator,
-			definition: sampleObs?.definition ?? "",
-			unit: sampleObs?.unit ?? "",
-			period: sampleObs?.period ?? "2025",
-			quality: "supported",
-			matchedCount: validGeoIds.size,
+			label: sample?.label ?? options.indicator,
+			definition: sample?.definition ?? "",
+			unit: sample?.unit ?? "",
+			period: options.period ?? sample?.period ?? "",
+			quality: options.quality ?? null,
+			matchedCount: filtered.length,
 			excludedMissingCount,
 			excludedOutOfRangeCount,
+			...(options.period
+				? { periodDataStatus: usable ? "usable" : "no_usable_data" }
+				: {}),
 		};
 	}
 	const limit = Math.min(options.limit ?? 50, 50);
@@ -708,7 +768,36 @@ export function searchLocalBundleGeographies(
 	return result;
 }
 
+function roundCoord(value: number): number {
+	return Math.round(value * 10_000) / 10_000;
+}
+
+function roundGeometryForDisplay(
+	geometry: Polygon | MultiPolygon,
+): Polygon | MultiPolygon {
+	if (geometry.type === "Polygon") {
+		return {
+			type: "Polygon",
+			coordinates: geometry.coordinates.map((ring) =>
+				ring.map(([lon, lat]) => [roundCoord(lon), roundCoord(lat)]),
+			),
+		};
+	}
+	return {
+		type: "MultiPolygon",
+		coordinates: geometry.coordinates.map((polygon) =>
+			polygon.map((ring) =>
+				ring.map(([lon, lat]) => [roundCoord(lon), roundCoord(lat)]),
+			),
+		),
+	};
+}
+
 export function loadLocalBundleProvinceMap(): ProvinceMapData {
+	const cache = getLocalBundleCache();
+	if (cache.provinceMap) {
+		return cache.provinceMap;
+	}
 	const state = getBundleState();
 	const source = buildSource();
 	const dataset = buildDataset(source);
@@ -722,7 +811,7 @@ export function loadLocalBundleProvinceMap(): ProvinceMapData {
 			if (admin) {
 				features.push({
 					type: "Feature",
-					geometry: f.geometry,
+					geometry: roundGeometryForDisplay(f.geometry),
 					properties: {
 						id: deterministicUuid(admin.code),
 						code: admin.code,
@@ -737,10 +826,15 @@ export function loadLocalBundleProvinceMap(): ProvinceMapData {
 		features,
 		dataset,
 	};
+	cache.provinceMap = result;
 	return result;
 }
 
 export function loadLocalBundleMapLayers(): MapLayers {
+	const cache = getLocalBundleCache();
+	if (cache.mapLayers) {
+		return cache.mapLayers;
+	}
 	const state = getBundleState();
 	const source = buildSource();
 	const dataset = buildDataset(source);
@@ -755,7 +849,7 @@ export function loadLocalBundleMapLayers(): MapLayers {
 	}[] = [
 		{
 			indicator: "POP_AVG",
-			label: "Average Population",
+			label: "Average population",
 			definition: "Estimated average population count",
 			unit: "people",
 			getValue: (_code, d) => d.pop,
@@ -940,18 +1034,25 @@ export function loadLocalBundleMapLayers(): MapLayers {
 			features: airportFeatures,
 		},
 	};
-	return {
+	const result: MapLayers = {
 		indicators,
 		infrastructure,
 	};
+	cache.mapLayers = result;
+	return result;
 }
 
 export function loadLocalBundlePublishedSurveys(): PublishedSurveyStudy[] {
+	const cache = getLocalBundleCache();
+	if (cache.publishedSurveys) {
+		return cache.publishedSurveys;
+	}
 	const state = getBundleState();
 	const provinces = state.admins.filter((a) => a.parent === "VN");
 	const provinceIds: Record<string, string> = {};
 	for (const prov of provinces) {
 		provinceIds[prov.code] = deterministicUuid(prov.code);
 	}
-	return buildLocalSurveyStudies(provinceIds);
+	cache.publishedSurveys = buildLocalSurveyStudies(provinceIds);
+	return cache.publishedSurveys;
 }

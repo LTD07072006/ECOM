@@ -3,8 +3,8 @@ import {
 	minDistanceToMegaHubKm,
 	type ProvinceSignalInput,
 	retailPilotCountsByProvince,
-	scoreProvinceEcommerceBatch,
 	type SlaTier,
+	scoreProvinceEcommerceBatch,
 	type WhitespaceTier,
 } from "../map/ecommerce-layers";
 
@@ -15,20 +15,20 @@ export const WHITESPACE_TIER_META: Record<
 	{ vi: string; en: string; color: string; bg: string }
 > = {
 	blue_ocean: {
-		vi: "Khoảng trống vàng (Cầu cao · Cạnh tranh thấp)",
-		en: "Blue Ocean (High demand · Low rivalry)",
+		vi: "Cầu cao · Cạnh tranh thấp",
+		en: "High demand · Low rivalry",
 		color: "#0f5257",
 		bg: "#d8efe8",
 	},
 	contested_core: {
-		vi: "Thị trường lõi (Cầu cao · Cạnh tranh cao)",
-		en: "Contested Core (High demand · High rivalry)",
+		vi: "Cầu cao · Cạnh tranh cao",
+		en: "High demand · High rivalry",
 		color: "#26406B",
 		bg: "#e2e8f5",
 	},
 	emerging_gap: {
-		vi: "Cơ hội mới nổi (Cạnh tranh thấp)",
-		en: "Emerging Gap (Low rivalry)",
+		vi: "Cạnh tranh thấp",
+		en: "Low rivalry",
 		color: "#92400e",
 		bg: "#fef3c7",
 	},

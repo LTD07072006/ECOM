@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { normalizeSearch } from "../features/geography/domain";
 import { useI18n } from "../lib/i18n/provider";
 
@@ -23,10 +23,6 @@ type SearchableSelectProps = {
 	disabled?: boolean;
 };
 
-function domSafe(value: string): string {
-	return value.replace(/[^\w-]+/g, "-");
-}
-
 /**
  * A searchable select for long option lists: a combobox input, an ARIA listbox
  * and accent-folded filtering, so "hai phong" finds "Hải Phòng". Short lists
@@ -44,8 +40,10 @@ export function SearchableSelect({
 }: SearchableSelectProps) {
 	const { t } = useI18n();
 	const generated = useId();
-	const fieldId = id ?? `searchable-select-${domSafe(generated)}`;
+	const fieldId = id ?? `searchable-select-${generated}`;
 	const listId = `${fieldId}-list`;
+	const [hydrated, setHydrated] = useState(false);
+	useEffect(() => setHydrated(true), []);
 	const [open, setOpen] = useState(false);
 	const [query, setQuery] = useState("");
 	const [active, setActive] = useState(0);
@@ -138,15 +136,13 @@ export function SearchableSelect({
 					role="combobox"
 					autoComplete="off"
 					aria-expanded={open}
-					aria-controls={listId}
+					aria-controls={open ? listId : undefined}
 					aria-autocomplete="list"
 					aria-activedescendant={
-						activeOption
-							? `${fieldId}-opt-${domSafe(activeOption.value)}`
-							: undefined
+						activeOption ? `${fieldId}-opt-${active}` : undefined
 					}
 					data-value={value}
-					disabled={disabled}
+					disabled={disabled || !hydrated}
 					value={open ? query : (selected?.label ?? "")}
 					placeholder={selected ? undefined : t("select.placeholder")}
 					onFocus={() => {
@@ -171,6 +167,7 @@ export function SearchableSelect({
 					<button
 						type="button"
 						className="searchable-select-clear"
+						disabled={disabled || !hydrated}
 						aria-label={t("select.clear")}
 						onMouseDown={(event) => event.preventDefault()}
 						onClick={() => {
@@ -215,7 +212,7 @@ export function SearchableSelect({
 								<button
 									type="button"
 									key={option.value}
-									id={`${fieldId}-opt-${domSafe(option.value)}`}
+									id={`${fieldId}-opt-${index}`}
 									role="option"
 									tabIndex={-1}
 									aria-selected={option.value === value}

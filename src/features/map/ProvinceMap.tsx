@@ -16,10 +16,17 @@ import type {
 	Popup as MapPopup,
 	StyleSpecification,
 } from "maplibre-gl";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+	indicatorLabel,
+	qualityLabel,
+	unitLabel,
+} from "../../lib/i18n/data-labels";
 import { useI18n } from "../../lib/i18n/provider";
 import { safeSourceUrl } from "../../lib/source-url";
 import type { DatasetMetadata, ProvinceMapData } from "../geography/types";
+import type { CustomerNeedsFeatureProperties } from "./customer-needs-overlay";
+import { disposeMap } from "./dispose-map";
 import { scheduleWhenIdle } from "./idle-scheduler";
 import {
 	colorScale,
@@ -30,12 +37,17 @@ import {
 	missingColor,
 	type StatisticalLayer,
 } from "./layers";
-import type { CustomerNeedsFeatureProperties } from "./customer-needs-overlay";
-import type { WardChoroplethFeatureProperties } from "./ward-choropleth";
-import { MapAttribution } from "./MapAttribution";
+import type { MapBasemapProvider as BasemapProvider } from "./map-attribution";
+import {
+	type CommuneOverlayGeoJson,
+	type CommuneOverlayProperties,
+	computeProvinceRankMap,
+	formatCoordinatesHud,
+} from "./map-inspector";
 import type { RetailPoint } from "./map-research";
 import {
 	curatedProvinceMicroLocations,
+	type MicroLocationCategory,
 	type MicroLocationPointProperties,
 	type MicroZonePolygonProperties,
 	type ProvinceRoadProperties,
@@ -48,10 +60,11 @@ import {
 } from "./province-districts";
 import { toCatchmentRingsGeoJson } from "./proximity";
 import {
-	loadWemapStyle,
-	osmAttribution,
-	recoverWemapBasemap,
-} from "./wemap-basemap";
+	formatWardMetric,
+	type WardChoroplethFeatureProperties,
+	type WardChoroplethMetric,
+} from "./ward-choropleth";
+import { loadBasemap, manageBasemap, osmAttribution } from "./wemap-basemap";
 
 const provinceSource = "provinces";
 const hatchLayer = "province-missing-hatch";
@@ -59,6 +72,7 @@ const fillLayer = "province-fill";
 const outlineLayer = "province-outline";
 const focusOutlineLayer = "province-focus-outline";
 const districtSource = "selected-sub-area";
+const districtFillLayer = "selected-sub-area-fill";
 const catchmentSource = "site-catchment";
 const streetBasemapSource = "osm-street-tiles";
 const streetBasemapLayer = "street-basemap";
@@ -73,6 +87,11 @@ const buildingBlocksLineLayer = "province-building-blocks-line";
 const roadNetworkSource = "province-road-network";
 const roadCasingLayer = "province-roads-casing";
 const roadLineLayer = "province-roads-line";
+const communeOverlayPolySource = "commune-overlay-polygons";
+const communeOverlayPolyFillLayer = "commune-overlay-poly-fill";
+const communeOverlayPolyLineLayer = "commune-overlay-poly-line";
+const communeOverlayPointSource = "commune-overlay-points";
+const communeOverlayPointLayer = "commune-overlay-point-circles";
 const wardChoroplethPolySource = "ward-choropleth-polygons";
 const wardChoroplethPolyFillLayer = "ward-choropleth-poly-fill";
 const wardChoroplethPolyLineLayer = "ward-choropleth-poly-line";
@@ -82,9 +101,28 @@ const customerNeedsSource = "customer-needs-overlay";
 const customerNeedsHaloLayer = "customer-needs-halo";
 const customerNeedsCirclesLayer = "customer-needs-circles";
 const hatchPatternId = "missing-hatch";
-type BasemapProvider = "wemap" | "openfreemap" | "openstreetmap";
+
+type HoverInspectorData = {
+	badge?: string;
+	title: string;
+	subtitle?: string;
+	metric?: string;
+	meta?: string;
+};
+
 const maplibrePromise =
 	typeof window !== "undefined" ? import("maplibre-gl") : null;
+
+type ProvinceMapApiResponse = {
+	data: Omit<ProvinceMapData, "dataset">;
+	meta: { dataset: DatasetMetadata | null };
+};
+
+let cachedProvinceMap: {
+	expiresAt: number;
+	payload: ProvinceMapApiResponse;
+} | null = null;
+const CLIENT_PROVINCE_MAP_TTL_MS = 5 * 60_000;
 
 function isRetailHit(view: MapLibreMap, point: { x: number; y: number }) {
 	return (
@@ -136,9 +174,28 @@ export type FocusedMicroLocation = MicroLocationPointProperties & {
 	latitude: number;
 };
 
+// Keep the full north–south extent in view on short desktop screens, while
+// preserving the larger canvas for panning and province detail.
+function countryPadding(canvas: HTMLElement) {
+	const margin = 16;
+	if (!window.matchMedia("(min-width: 64rem)").matches) return margin;
+	const rect = canvas.getBoundingClientRect();
+	const belowFold = Math.max(
+		0,
+		rect.bottom + window.scrollY - window.innerHeight,
+	);
+	return {
+		top: margin,
+		right: margin,
+		left: margin,
+		bottom: margin + Math.min(belowFold, rect.height * 0.4),
+	};
+}
+
 export function ProvinceMap({
 	selectedId,
 	hoveredId = null,
+	onHoverProvince,
 	shortlistIds = [],
 	regionIds = [],
 	onSelect,
@@ -158,10 +215,17 @@ export function ProvinceMap({
 	onResetProvince,
 	customerNeeds = null,
 	wardChoropleth = null,
+	communeOverlay = null,
+	wardMetric = "off",
+	onWardMetricChange,
+	microCategoryFilter = "all",
+	onCategoryFilterChange,
+	microCounts = null,
 	onSelectDistrictById,
 }: {
 	selectedId: string | null;
 	hoveredId?: string | null;
+	onHoverProvince?: (id: string | null) => void;
 	shortlistIds?: string[];
 	regionIds?: string[];
 	onSelect: (id: string) => void;
@@ -196,38 +260,67 @@ export function ProvinceMap({
 		>;
 		points: FeatureCollection<Point, WardChoroplethFeatureProperties>;
 	} | null;
+	communeOverlay?: CommuneOverlayGeoJson | null;
+	wardMetric?: WardChoroplethMetric;
+	onWardMetricChange?: (metric: WardChoroplethMetric) => void;
+	microCategoryFilter?: "all" | MicroLocationCategory;
+	onCategoryFilterChange?: (category: "all" | MicroLocationCategory) => void;
+	microCounts?: Record<MicroLocationCategory, number> | null;
 	onSelectDistrictById?: (id: string) => void;
 }) {
 	const { locale, t, formatNumber } = useI18n();
 	const siteSelect = useRef(onSiteSelect);
 	const retailSelect = useRef(onRetailSelect);
 	const selectDistrictRef = useRef(onSelectDistrictById);
+	const onHoverProvinceRef = useRef(onHoverProvince);
 	retailSelect.current = onRetailSelect;
 	siteSelect.current = onSiteSelect;
 	selectDistrictRef.current = onSelectDistrictById;
+	onHoverProvinceRef.current = onHoverProvince;
 	const tRef = useRef(t);
 	tRef.current = t;
 	const localeRef = useRef(locale);
 	localeRef.current = locale;
+	const formatNumberRef = useRef(formatNumber);
+	formatNumberRef.current = formatNumber;
+	const layerRef = useRef(layer);
+	layerRef.current = layer;
+	const rankMap = useMemo(() => computeProvinceRankMap(layer), [layer]);
+	const rankMapRef = useRef(rankMap);
+	rankMapRef.current = rankMap;
 	const container = useRef<HTMLDivElement>(null);
 	const mapRef = useRef<MapLibreMap | null>(null);
+	const dataStyleApplied = useRef(false);
 	const popupCtorRef = useRef<typeof MapPopup | null>(null);
 	const boundsCtorRef = useRef<typeof LngLatBoundsType | null>(null);
 	const featuresRef = useRef<ProvinceMapData["features"]>([]);
+	const userMoved = useRef(false);
 	const countryBoundsRef = useRef<LngLatBoundsType | null>(null);
 	const previousSelectedIds = useRef<string[]>([]);
 	const previousHoveredId = useRef<string | null>(null);
+	const mapHoveredProvinceRef = useRef<string | null>(null);
 	const onSelectRef = useRef(onSelect);
 	onSelectRef.current = onSelect;
 	const popupRef = useRef<MapPopup | null>(null);
 	const retailPopupRef = useRef<MapPopup | null>(null);
-	const [dataset, setDataset] = useState<DatasetMetadata | null>(null);
 	const [basemapProvider, setBasemapProvider] =
 		useState<BasemapProvider | null>(null);
+	const retryStreets = useRef<(() => void) | null>(null);
 	const [streetMode, setStreetMode] = useState(true);
+	const [showCommunes, setShowCommunes] = useState(true);
+	const [showRoads, setShowRoads] = useState(true);
+	const [hoverInfo, setHoverInfo] = useState<HoverInspectorData | null>(null);
+	const [coordsHud, setCoordsHud] = useState<{
+		lng: number;
+		lat: number;
+		zoom: number;
+	} | null>(null);
+	const [mapRetry, setMapRetry] = useState(0);
 	const [status, setStatus] = useState<
 		"loading" | "empty" | "unavailable" | "ready"
 	>("loading");
+	const [painted, setPainted] = useState(false);
+	const visibleStatus = status === "ready" && !painted ? "loading" : status;
 
 	const openMicroLocationPopup = useCallback(
 		(
@@ -320,20 +413,37 @@ export function ProvinceMap({
 		let map: MapLibreMap | null = null;
 		let removeLifecycleListeners: (() => void) | undefined;
 		let resizeObserver: ResizeObserver | null = null;
+		let resizeFrame: number | null = null;
+		let removePaintListener: (() => void) | undefined;
+		setStatus("loading");
+		setPainted(false);
+		dataStyleApplied.current = false;
 
 		async function mountMap() {
-			const [response, maplibre] = await Promise.all([
-				fetch("/api/map/provinces", {
-					signal: request.signal,
-				}),
+			const freshCache =
+				!mapRetry &&
+				cachedProvinceMap &&
+				cachedProvinceMap.expiresAt > Date.now()
+					? cachedProvinceMap.payload
+					: null;
+			const [result, maplibre] = await Promise.all([
+				freshCache
+					? Promise.resolve(freshCache)
+					: fetch("/api/map/provinces", {
+							cache: mapRetry ? "reload" : "default",
+							signal: request.signal,
+						}).then(async (response) => {
+							if (!response.ok) throw new Error("Boundary request failed");
+							return (await response.json()) as ProvinceMapApiResponse;
+						}),
 				maplibrePromise ?? import("maplibre-gl"),
 			]);
-			if (!response.ok) throw new Error("Boundary request failed");
-			const result: {
-				data: Omit<ProvinceMapData, "dataset">;
-				meta: { dataset: DatasetMetadata | null };
-			} = await response.json();
 			if (request.signal.aborted || !container.current) return;
+			if (
+				result?.data?.type !== "FeatureCollection" ||
+				!Array.isArray(result.data.features)
+			)
+				throw new Error("Invalid province collection");
 			if (!result.meta.dataset || !result.data.features.length) {
 				setStatus("empty");
 				return;
@@ -344,6 +454,7 @@ export function ProvinceMap({
 				Map: MapView,
 				NavigationControl,
 				Popup,
+				ScaleControl,
 				setWorkerUrl,
 			} = maplibre;
 			if (request.signal.aborted || !container.current) return;
@@ -359,13 +470,34 @@ export function ProvinceMap({
 			);
 			const bounds = new LngLatBounds();
 			for (const feature of result.data.features) {
+				if (
+					!feature.properties?.id ||
+					!feature.properties.code ||
+					!feature.properties.name ||
+					(feature.geometry?.type !== "MultiPolygon" &&
+						feature.geometry?.type !== "Polygon")
+				)
+					throw new Error("Invalid province feature");
 				const polygons =
 					feature.geometry.type === "MultiPolygon"
 						? feature.geometry.coordinates
 						: [feature.geometry.coordinates];
+				if (!polygons.length) throw new Error("Empty geometry");
 				for (const polygon of polygons) {
-					for (const [longitude, latitude] of polygon[0])
-						bounds.extend([longitude, latitude]);
+					if (!polygon.length) throw new Error("Empty polygon");
+					for (const ring of polygon) {
+						if (ring.length < 4) throw new Error("Invalid ring");
+						for (const [longitude, latitude] of ring) {
+							if (
+								!Number.isFinite(longitude) ||
+								!Number.isFinite(latitude) ||
+								Math.abs(latitude) > 90 ||
+								Math.abs(longitude) > 180
+							)
+								throw new Error("Invalid coordinate");
+							if (ring === polygon[0]) bounds.extend([longitude, latitude]);
+						}
+					}
 				}
 			}
 			countryBoundsRef.current = bounds;
@@ -391,58 +523,19 @@ export function ProvinceMap({
 						id: streetBasemapLayer,
 						type: "raster",
 						source: streetBasemapSource,
+						layout: { visibility: "none" },
 						paint: {
-							"raster-opacity": 0,
+							"raster-opacity": 1,
 							"raster-fade-duration": 150,
 						},
 					},
 				],
 			});
-			let mapStyle = inlineStyle();
-			let provider: BasemapProvider = "openstreetmap";
-			try {
-				mapStyle = await loadWemapStyle(request.signal, 4_000);
-				provider = "wemap";
-			} catch {
-				try {
-					const styleRes = await fetch(
-						"https://tiles.openfreemap.org/styles/bright",
-						{
-							signal: AbortSignal.any([
-								request.signal,
-								AbortSignal.timeout(2_000),
-							]),
-						},
-					);
-					if (styleRes.ok) {
-						const fetched = (await styleRes.json()) as StyleSpecification;
-						delete fetched.center;
-						delete fetched.zoom;
-						// The fallback supplies transliterations; use them instead of a
-						// second label line that depends on locally installed glyphs.
-						for (const layer of fetched.layers) {
-							if (layer.type !== "symbol" || !layer.layout) continue;
-							const label = layer.layout["text-field"];
-							if (
-								Array.isArray(label) &&
-								label[0] === "case" &&
-								JSON.stringify(label[1]) === '["has","name:nonlatin"]'
-							) {
-								layer.layout["text-field"] = [
-									"coalesce",
-									["get", "name:latin"],
-									["get", "name_en"],
-									["get", "name"],
-								];
-							}
-						}
-						mapStyle = fetched;
-						provider = "openfreemap";
-					}
-				} catch {
-					// Render provincial boundaries against the inline style if the provider is slow or offline.
-				}
-			}
+			const { style: mapStyle, provider } = await loadBasemap(
+				request.signal,
+				inlineStyle,
+				4_000,
+			);
 			setBasemapProvider(provider);
 			if (request.signal.aborted || !container.current) return;
 
@@ -451,23 +544,13 @@ export function ProvinceMap({
 			).matches;
 			const transitionMs = reducedMotion ? 0 : 180;
 
-			const fitPadding = () => {
-				const width = container.current?.clientWidth ?? 0;
-				return width > 0 && width < 500
-					? { top: 10, right: 10, bottom: 56, left: 10 }
-					: { top: 12, right: 12, bottom: 12, left: 12 };
-			};
-
 			const view = new MapView({
 				container: container.current,
 				style: mapStyle,
 				bounds,
-				maxBounds: [
-					[97, 5],
-					[122, 26],
-				],
+				// A fixed geographic maxBounds forces an excessive minimum zoom on wide canvases.
 				fitBoundsOptions: {
-					padding: fitPadding(),
+					padding: countryPadding(container.current),
 					duration: 0,
 				},
 				maxZoom: 18,
@@ -477,31 +560,53 @@ export function ProvinceMap({
 			});
 			map = view;
 			mapRef.current = view;
-			recoverWemapBasemap(
+			retryStreets.current = manageBasemap(
 				view,
 				{ style: mapStyle, provider },
 				inlineStyle,
-				() => setBasemapProvider("openstreetmap"),
+				setBasemapProvider,
 			);
 			view.touchZoomRotate.disableRotation();
-			let userMoved = false;
+			userMoved.current = false;
 			view.on("movestart", (event) => {
 				if (event.originalEvent) {
-					userMoved = true;
+					userMoved.current = true;
 				}
 			});
 			if (typeof ResizeObserver !== "undefined" && container.current) {
-				resizeObserver = new ResizeObserver(() => {
+				let width = container.current.clientWidth;
+				let height = container.current.clientHeight;
+				let viewportHeight = window.innerHeight;
+				const resize = () => {
 					if (request.signal.aborted || mapRef.current !== view) return;
-					view.resize();
-					if (!userMoved) {
-						view.fitBounds(bounds, {
-							padding: fitPadding(),
-							duration: 0,
-						});
-					}
-				});
+					const nextWidth = container.current?.clientWidth ?? 0;
+					const nextHeight = container.current?.clientHeight ?? 0;
+					if (
+						!nextWidth ||
+						!nextHeight ||
+						(width === nextWidth &&
+							height === nextHeight &&
+							viewportHeight === window.innerHeight)
+					)
+						return;
+					viewportHeight = window.innerHeight;
+					width = nextWidth;
+					height = nextHeight;
+					if (resizeFrame !== null) cancelAnimationFrame(resizeFrame);
+					resizeFrame = requestAnimationFrame(() => {
+						resizeFrame = null;
+						if (request.signal.aborted || mapRef.current !== view) return;
+						view.resize();
+						if (!userMoved.current)
+							view.fitBounds(bounds, {
+								padding: countryPadding(view.getContainer()),
+								duration: 0,
+							});
+					});
+				};
+				resizeObserver = new ResizeObserver(resize);
 				resizeObserver.observe(container.current);
+				window.addEventListener("resize", resize, { signal: request.signal });
 			}
 			let initialized = false;
 			removeLifecycleListeners = () => {
@@ -516,7 +621,9 @@ export function ProvinceMap({
 					mapRef.current !== view
 				)
 					return;
-				if (!view.isStyleLoaded()) return;
+				// A parsed style is sufficient for adding our GeoJSON. External
+				// basemap tiles must not hold the analytical layers in loading.
+				if (!view.getStyle()) return;
 				try {
 					if (!view.hasImage(hatchPatternId)) {
 						view.addImage(hatchPatternId, createHatchPatternData());
@@ -808,6 +915,141 @@ export function ProvinceMap({
 						if (typeof id === "string") retailSelect.current?.(id);
 					});
 
+					view.addSource(communeOverlayPolySource, {
+						type: "geojson",
+						data: { type: "FeatureCollection", features: [] },
+					});
+					view.addLayer(
+						{
+							id: communeOverlayPolyFillLayer,
+							type: "fill",
+							source: communeOverlayPolySource,
+							layout: { visibility: "none" },
+							paint: {
+								"fill-color": "#086b60",
+								"fill-opacity": 0.04,
+							},
+						},
+						microLocationLayer,
+					);
+					view.addLayer(
+						{
+							id: communeOverlayPolyLineLayer,
+							type: "line",
+							source: communeOverlayPolySource,
+							layout: { visibility: "none" },
+							paint: {
+								"line-color": "#0f5257",
+								"line-width": [
+									"interpolate",
+									["linear"],
+									["zoom"],
+									8,
+									0.7,
+									13,
+									1.5,
+								],
+								"line-dasharray": [3, 2],
+								"line-opacity": 0.65,
+							},
+						},
+						microLocationLayer,
+					);
+					view.addSource(communeOverlayPointSource, {
+						type: "geojson",
+						data: { type: "FeatureCollection", features: [] },
+					});
+					view.addLayer(
+						{
+							id: communeOverlayPointLayer,
+							type: "circle",
+							source: communeOverlayPointSource,
+							layout: { visibility: "none" },
+							paint: {
+								"circle-radius": [
+									"interpolate",
+									["linear"],
+									["zoom"],
+									8,
+									3.2,
+									12,
+									5.5,
+									15,
+									7.5,
+								],
+								"circle-color": "#086b60",
+								"circle-opacity": 0.72,
+								"circle-stroke-color": "#ffffff",
+								"circle-stroke-width": 1.3,
+							},
+						},
+						microLocationLayer,
+					);
+
+					const openCommunePopup = (
+						props: CommuneOverlayProperties,
+						lng: number,
+						lat: number,
+					) => {
+						const isVi = localeRef.current === "vi";
+						const fmt = formatNumberRef.current;
+						const content = document.createElement("div");
+						content.className = "airport-popup micro-location-popup";
+						const title = document.createElement("strong");
+						title.textContent = isVi
+							? props.nameVi || props.nameEn
+							: props.nameEn || props.nameVi;
+						content.append(title);
+						const popNum =
+							props.population !== null && props.population !== undefined
+								? Number(props.population)
+								: Number.NaN;
+						const densNum =
+							props.density !== null && props.density !== undefined
+								? Number(props.density)
+								: Number.NaN;
+						const urbanNum =
+							props.urbanization !== null && props.urbanization !== undefined
+								? Number(props.urbanization)
+								: Number.NaN;
+						if (Number.isFinite(popNum)) {
+							const p = document.createElement("p");
+							p.textContent = `${isVi ? "Dân số" : "Population"}: ${fmt(popNum)}`;
+							content.append(p);
+						}
+						if (Number.isFinite(densNum)) {
+							const p = document.createElement("p");
+							p.textContent = `${isVi ? "Mật độ" : "Density"}: ${fmt(densNum)} /km²`;
+							content.append(p);
+						}
+						if (Number.isFinite(urbanNum)) {
+							const p = document.createElement("p");
+							p.textContent = `${isVi ? "Cụm đô thị" : "Urban share"}: ${fmt(urbanNum)}%`;
+							content.append(p);
+						}
+						popupRef.current?.remove();
+						popupRef.current = new Popup({ maxWidth: "240px" })
+							.setLngLat([lng, lat])
+							.setDOMContent(content)
+							.addTo(view);
+					};
+
+					for (const communeLayer of [
+						communeOverlayPolyFillLayer,
+						communeOverlayPointLayer,
+					]) {
+						view.on("click", communeLayer, (event) => {
+							const feature = event.features?.[0];
+							if (!feature) return;
+							const props =
+								feature.properties as unknown as CommuneOverlayProperties;
+							if (typeof props.id === "string") {
+								selectDistrictRef.current?.(props.id);
+							}
+							openCommunePopup(props, event.lngLat.lng, event.lngLat.lat);
+						});
+					}
+
 					view.addSource(wardChoroplethPolySource, {
 						type: "geojson",
 						data: { type: "FeatureCollection", features: [] },
@@ -878,8 +1120,8 @@ export function ProvinceMap({
 									: "Population density"
 								: props.metric === "urbanization"
 									? isVi
-										? "Tỷ lệ đô thị hóa"
-										: "Urbanization rate"
+										? "Dân số trong cụm đô thị · ước tính GHSL 2025"
+										: "Urban cluster share · GHSL 2025 estimate"
 									: isVi
 										? "Sức mua tiêu dùng"
 										: "Purchasing power";
@@ -890,7 +1132,11 @@ export function ProvinceMap({
 							? props.nameVi || props.nameEn
 							: props.nameEn || props.nameVi;
 						const metricLine = document.createElement("p");
-						metricLine.textContent = `${metricLabel}: ${props.displayValue}`;
+						metricLine.textContent =
+							metricLabel +
+							": " +
+							(formatWardMetric(props, isVi) ??
+								tRef.current("layers.unavailable"));
 						content.append(title, metricLine);
 						const popNum =
 							props.population !== null && props.population !== undefined
@@ -898,7 +1144,7 @@ export function ProvinceMap({
 								: Number.NaN;
 						if (Number.isFinite(popNum)) {
 							const popLine = document.createElement("p");
-							popLine.textContent = `${isVi ? "Dân số" : "Population"}: ${popNum.toLocaleString()}`;
+							popLine.textContent = `${isVi ? "Dân số" : "Population"}: ${popNum.toLocaleString(isVi ? "vi-VN" : "en-US")}`;
 							content.append(popLine);
 						}
 						popupRef.current?.remove();
@@ -977,14 +1223,21 @@ export function ProvinceMap({
 						const isVi = localeRef.current === "vi";
 						const content = document.createElement("div");
 						content.className = "airport-popup customer-needs-popup";
+						const rate = props.avgUnmetNeedsRate.toLocaleString(
+							isVi ? "vi-VN" : "en-US",
+							{ minimumFractionDigits: 1, maximumFractionDigits: 1 },
+						);
+						const sample = props.totalSampleSize.toLocaleString(
+							isVi ? "vi-VN" : "en-US",
+						);
 						const title = document.createElement("strong");
 						title.textContent = isVi
-							? `${props.provinceName} (${props.avgUnmetNeedsRate}% nhu cầu chưa đáp ứng)`
-							: `${props.provinceName} (${props.avgUnmetNeedsRate}% unmet needs)`;
+							? `${props.provinceName} (${rate}% nhu cầu chưa đáp ứng)`
+							: `${props.provinceName} (${rate}% unmet needs)`;
 						const statsLine = document.createElement("p");
 						statsLine.textContent = isVi
-							? `n=${props.totalSampleSize} · ${props.wardCount} cụm/phường · ${props.topChannel ?? "—"}`
-							: `n=${props.totalSampleSize} · ${props.wardCount} wards · ${props.topChannel ?? "—"}`;
+							? `n=${sample} · ${props.wardCount} cụm/phường · ${props.topChannel ?? "—"}`
+							: `n=${sample} · ${props.wardCount} wards · ${props.topChannel ?? "—"}`;
 						const wtpLine = document.createElement("p");
 						wtpLine.textContent = `WTP: ${props.topWtpBand ?? "—"}`;
 						const link = document.createElement("a");
@@ -1134,6 +1387,8 @@ export function ProvinceMap({
 							customerNeedsCirclesLayer,
 							wardChoroplethPointLayer,
 							wardChoroplethPolyFillLayer,
+							communeOverlayPointLayer,
+							communeOverlayPolyFillLayer,
 						]) {
 							if (
 								view.getLayer(candidateLayer) &&
@@ -1163,6 +1418,8 @@ export function ProvinceMap({
 						customerNeedsCirclesLayer,
 						wardChoroplethPointLayer,
 						wardChoroplethPolyFillLayer,
+						communeOverlayPointLayer,
+						communeOverlayPolyFillLayer,
 					]) {
 						view.on("mouseenter", interactiveLayer, () => {
 							view.getCanvas().style.cursor = "pointer";
@@ -1171,8 +1428,249 @@ export function ProvinceMap({
 							view.getCanvas().style.cursor = "";
 						});
 					}
+
+					const hoverPriorityLayers = [
+						customerNeedsCirclesLayer,
+						microLocationLayer,
+						buildingBlocksFillLayer,
+						zoneBoundaryFillLayer,
+						airportLayer,
+						roadLineLayer,
+						wardChoroplethPointLayer,
+						wardChoroplethPolyFillLayer,
+						communeOverlayPointLayer,
+						communeOverlayPolyFillLayer,
+						fillLayer,
+					];
+
+					view.on("mousemove", (event) => {
+						setCoordsHud({
+							lng: event.lngLat.lng,
+							lat: event.lngLat.lat,
+							zoom: view.getZoom(),
+						});
+
+						const activeLayers = hoverPriorityLayers.filter(
+							(lid) =>
+								view.getLayer(lid) &&
+								view.getLayoutProperty(lid, "visibility") !== "none",
+						);
+						if (!activeLayers.length) {
+							setHoverInfo(null);
+							return;
+						}
+						const hits = view.queryRenderedFeatures(event.point, {
+							layers: activeLayers,
+						});
+						const top = hits[0];
+						if (!top) {
+							if (mapHoveredProvinceRef.current) {
+								mapHoveredProvinceRef.current = null;
+								onHoverProvinceRef.current?.(null);
+							}
+							setHoverInfo(null);
+							return;
+						}
+
+						const isVi = localeRef.current === "vi";
+						const fmt = formatNumberRef.current;
+						const lid = top.layer.id;
+						const props = (top.properties ?? {}) as Record<string, unknown>;
+
+						if (lid === fillLayer) {
+							const id = typeof props.id === "string" ? props.id : null;
+							const name = typeof props.name === "string" ? props.name : "";
+							const code = typeof props.code === "string" ? props.code : "";
+							if (id !== mapHoveredProvinceRef.current) {
+								mapHoveredProvinceRef.current = id;
+								onHoverProvinceRef.current?.(id);
+							}
+							const currentLayer = layerRef.current;
+							if (currentLayer && id) {
+								const rawVal = currentLayer.values[id];
+								const detail = currentLayer.valueDetails?.[id];
+								const rankInfo = rankMapRef.current[id];
+								const hasValue =
+									typeof rawVal === "number" &&
+									detail?.quality !== "unavailable";
+								const label = indicatorLabel(
+									localeRef.current,
+									currentLayer.indicator,
+									currentLayer.label,
+								);
+								const unit = unitLabel(localeRef.current, currentLayer.unit);
+								const metricText = hasValue
+									? `${fmt(rawVal)} ${unit}`
+									: tRef.current("layers.unavailable");
+								const metaParts: string[] = [currentLayer.period];
+								if (rankInfo) {
+									metaParts.push(`#${rankInfo.rank}/${rankInfo.total}`);
+								}
+								if (detail?.quality) {
+									metaParts.push(
+										qualityLabel(localeRef.current, detail.quality),
+									);
+								}
+								setHoverInfo({
+									badge: code ? `${isVi ? "Mã" : "Code"} ${code}` : undefined,
+									title: name,
+									subtitle: label,
+									metric: metricText,
+									meta: metaParts.join(" · "),
+								});
+							} else {
+								setHoverInfo({
+									badge: code ? `${isVi ? "Mã" : "Code"} ${code}` : undefined,
+									title: name,
+									subtitle: tRef.current("layers.boundaries"),
+								});
+							}
+							return;
+						}
+
+						if (mapHoveredProvinceRef.current) {
+							mapHoveredProvinceRef.current = null;
+							onHoverProvinceRef.current?.(null);
+						}
+
+						if (lid === customerNeedsCirclesLayer) {
+							const rate =
+								props.avgUnmetNeedsRate == null
+									? Number.NaN
+									: Number(props.avgUnmetNeedsRate);
+							const sample =
+								props.totalSampleSize == null
+									? Number.NaN
+									: Number(props.totalSampleSize);
+							setHoverInfo({
+								badge: isVi ? "Nhu cầu khách hàng" : "Customer needs",
+								title: String(props.provinceName ?? ""),
+								metric: Number.isFinite(rate)
+									? `${fmt(rate, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}% ${isVi ? "chưa đáp ứng" : "unmet"}`
+									: undefined,
+								meta: [
+									Number.isFinite(sample) ? `n=${fmt(sample)}` : null,
+									typeof props.topChannel === "string" && props.topChannel
+										? props.topChannel
+										: null,
+								]
+									.filter(Boolean)
+									.join(" · "),
+							});
+							return;
+						}
+
+						if (
+							lid === microLocationLayer ||
+							lid === buildingBlocksFillLayer ||
+							lid === zoneBoundaryFillLayer
+						) {
+							const cat = String(props.category ?? "");
+							const badge =
+								cat === "industrial_zone"
+									? tRef.current("micro.badgeIndustrial")
+									: cat === "residential_zone"
+										? tRef.current("micro.badgeResidential")
+										: tRef.current("micro.badgeLogistics");
+							setHoverInfo({
+								badge,
+								title: String(props.blockLabel || props.name || ""),
+								subtitle:
+									typeof props.district === "string"
+										? props.district
+										: undefined,
+								meta:
+									typeof props.scaleSummary === "string"
+										? props.scaleSummary
+										: undefined,
+							});
+							return;
+						}
+
+						if (lid === airportLayer) {
+							setHoverInfo({
+								badge: String(props.code || (isVi ? "Hạ tầng" : "Infra")),
+								title: String(props.name ?? ""),
+								subtitle:
+									typeof props.province === "string"
+										? props.province
+										: undefined,
+							});
+							return;
+						}
+
+						if (lid === roadLineLayer) {
+							const rClass = String(props.roadClass ?? "");
+							const badge =
+								rClass === "highway"
+									? isVi
+										? "Cao tốc"
+										: "Expressway"
+									: rClass === "arterial"
+										? isVi
+											? "Trục chính"
+											: "Arterial"
+										: isVi
+											? "Đường nội khu"
+											: "Internal road";
+							setHoverInfo({
+								badge,
+								title: String(props.name ?? ""),
+							});
+							return;
+						}
+
+						if (
+							lid === wardChoroplethPolyFillLayer ||
+							lid === wardChoroplethPointLayer ||
+							lid === communeOverlayPolyFillLayer ||
+							lid === communeOverlayPointLayer
+						) {
+							const wName = isVi
+								? String(props.nameVi || props.nameEn || "")
+								: String(props.nameEn || props.nameVi || "");
+							const pop = Number(props.population);
+							const dens = Number(props.density);
+							const metaParts: string[] = [];
+							if (Number.isFinite(pop) && pop > 0) {
+								metaParts.push(`${isVi ? "Dân số" : "Pop"}: ${fmt(pop)}`);
+							}
+							if (
+								props.metric !== "density" &&
+								Number.isFinite(dens) &&
+								dens > 0
+							) {
+								metaParts.push(`${fmt(dens)} /km²`);
+							}
+							setHoverInfo({
+								badge: isVi ? "Xã / Phường" : "Ward / Commune",
+								title: wName,
+								metric: props.metric
+									? (formatWardMetric(props, isVi) ??
+										tRef.current("layers.unavailable"))
+									: undefined,
+								meta: metaParts.join(" · ") || undefined,
+							});
+						}
+					});
+
+					view.getCanvas().addEventListener("mouseleave", () => {
+						if (mapHoveredProvinceRef.current) {
+							mapHoveredProvinceRef.current = null;
+							onHoverProvinceRef.current?.(null);
+						}
+						setHoverInfo(null);
+					});
+
+					view.on("zoomend", () => {
+						const center = view.getCenter();
+						setCoordsHud((prev) => ({
+							lng: prev?.lng ?? center.lng,
+							lat: prev?.lat ?? center.lat,
+							zoom: view.getZoom(),
+						}));
+					});
 					initialized = true;
-					setDataset(result.meta.dataset);
 					setStatus("ready");
 					removeLifecycleListeners?.();
 				} catch {
@@ -1183,11 +1681,37 @@ export function ProvinceMap({
 			function handleMapLifecycle() {
 				initializeLayers();
 			}
+			function recordFirstPaint() {
+				if (
+					!initialized ||
+					!dataStyleApplied.current ||
+					request.signal.aborted ||
+					mapRef.current !== view ||
+					!view.getSource(provinceSource)
+				)
+					return;
+				if (!view.isSourceLoaded(provinceSource)) return;
+				if (!view.queryRenderedFeatures({ layers: [fillLayer] }).length) return;
+				if (!freshCache && !request.signal.aborted) {
+					cachedProvinceMap = {
+						expiresAt: Date.now() + CLIENT_PROVINCE_MAP_TTL_MS,
+						payload: result,
+					};
+				}
+				setPainted(true);
+				view.off("render", recordFirstPaint);
+			}
+			view.on("render", recordFirstPaint);
+			removePaintListener = () => view.off("render", recordFirstPaint);
 			view.on("style.load", handleMapLifecycle);
 			view.on("load", handleMapLifecycle);
 			view.addControl(
 				new NavigationControl({ showCompass: false }),
 				"top-right",
+			);
+			view.addControl(
+				new ScaleControl({ maxWidth: 110, unit: "metric" }),
+				"bottom-right",
 			);
 			queueMicrotask(handleMapLifecycle);
 		}
@@ -1201,15 +1725,17 @@ export function ProvinceMap({
 			request.abort();
 			cancelIdle();
 			resizeObserver?.disconnect();
+			if (resizeFrame !== null) cancelAnimationFrame(resizeFrame);
+			removePaintListener?.();
 			removeLifecycleListeners?.();
-			map?.remove();
+			disposeMap(map);
 			mapRef.current = null;
 			previousSelectedIds.current = [];
 			previousHoveredId.current = null;
 			popupRef.current = null;
 			retailPopupRef.current = null;
 		};
-	}, []);
+	}, [mapRetry]);
 
 	useEffect(() => {
 		const map = mapRef.current;
@@ -1232,6 +1758,7 @@ export function ProvinceMap({
 		const BoundsClass = boundsCtorRef.current;
 		if (!BoundsClass) return;
 		if (selectedId) {
+			userMoved.current = true;
 			const feature = featuresRef.current.find(
 				(item) => item.properties.id === selectedId,
 			);
@@ -1253,9 +1780,10 @@ export function ProvinceMap({
 				});
 			}
 		} else if (countryBoundsRef.current) {
+			userMoved.current = false;
 			popupRef.current?.remove();
 			map.fitBounds(countryBoundsRef.current, {
-				padding: 28,
+				padding: countryPadding(map.getContainer()),
 				duration: 400,
 			});
 		}
@@ -1296,21 +1824,24 @@ export function ProvinceMap({
 				: missingColor;
 		}
 		map.setPaintProperty(fillLayer, "fill-color", colors);
+		dataStyleApplied.current = true;
 	}, [layer, status]);
 
 	useEffect(() => {
 		const map = mapRef.current;
 		if (status !== "ready" || !map?.getLayer(fillLayer)) return;
 
-		const showDetailStreets = Boolean(selectedId && streetMode);
+		const showDetailStreets = Boolean(
+			selectedId && streetMode && basemapProvider !== "local",
+		);
 		if (
 			basemapProvider === "openstreetmap" &&
 			map.getLayer(streetBasemapLayer)
 		) {
-			map.setPaintProperty(
+			map.setLayoutProperty(
 				streetBasemapLayer,
-				"raster-opacity",
-				showDetailStreets ? 1 : 0,
+				"visibility",
+				showDetailStreets ? "visible" : "none",
 			);
 		}
 		if (map.getLayer(outlineLayer)) {
@@ -1536,7 +2067,9 @@ export function ProvinceMap({
 	useEffect(() => {
 		const map = mapRef.current;
 		if (status !== "ready" || !map?.getSource(roadNetworkSource)) return;
-		const hasRoads = Boolean(roadNetwork && roadNetwork.features.length > 0);
+		const hasRoads = Boolean(
+			showRoads && roadNetwork && roadNetwork.features.length > 0,
+		);
 		map
 			.getSource<GeoJSONSource>(roadNetworkSource)
 			?.setData(
@@ -1553,7 +2086,48 @@ export function ProvinceMap({
 				);
 			}
 		}
-	}, [roadNetwork, status]);
+	}, [roadNetwork, showRoads, status]);
+
+	useEffect(() => {
+		const map = mapRef.current;
+		if (status !== "ready" || !map?.getSource(communeOverlayPolySource)) return;
+		const active = showCommunes && wardMetric === "off";
+		const hasPolys = Boolean(
+			active && communeOverlay && communeOverlay.polygons.features.length > 0,
+		);
+		const hasPoints = Boolean(
+			active && communeOverlay && communeOverlay.points.features.length > 0,
+		);
+		map
+			.getSource<GeoJSONSource>(communeOverlayPolySource)
+			?.setData(
+				hasPolys && communeOverlay
+					? communeOverlay.polygons
+					: { type: "FeatureCollection", features: [] },
+			);
+		map
+			.getSource<GeoJSONSource>(communeOverlayPointSource)
+			?.setData(
+				hasPoints && communeOverlay
+					? communeOverlay.points
+					: { type: "FeatureCollection", features: [] },
+			);
+		for (const lid of [
+			communeOverlayPolyFillLayer,
+			communeOverlayPolyLineLayer,
+		]) {
+			if (map.getLayer(lid)) {
+				map.setLayoutProperty(lid, "visibility", hasPolys ? "visible" : "none");
+			}
+		}
+		if (map.getLayer(communeOverlayPointLayer)) {
+			map.setLayoutProperty(
+				communeOverlayPointLayer,
+				"visibility",
+				hasPoints ? "visible" : "none",
+			);
+		}
+	}, [communeOverlay, showCommunes, wardMetric, status]);
 
 	useEffect(() => {
 		const map = mapRef.current;
@@ -1625,10 +2199,19 @@ export function ProvinceMap({
 			});
 			map.addLayer(
 				{
+					id: districtFillLayer,
+					type: "fill",
+					source: districtSource,
+					paint: { "fill-color": "#087b75", "fill-opacity": 0.14 },
+				},
+				microLocationLayer,
+			);
+			map.addLayer(
+				{
 					id: districtSource,
 					type: "line",
 					source: districtSource,
-					paint: { "line-color": "#087b75", "line-width": 4 },
+					paint: { "line-color": "#087b75", "line-width": 3.5 },
 				},
 				microLocationLayer,
 			);
@@ -1703,16 +2286,51 @@ export function ProvinceMap({
 		);
 	}, [catchment, status]);
 
+	const fitCurrentView = useCallback(() => {
+		const map = mapRef.current;
+		const BoundsClass = boundsCtorRef.current;
+		if (!map || !BoundsClass) return;
+		if (selectedId) {
+			const feature = featuresRef.current.find(
+				(item) => item.properties.id === selectedId,
+			);
+			if (feature) {
+				const provBounds = new BoundsClass();
+				const polygons =
+					feature.geometry.type === "MultiPolygon"
+						? feature.geometry.coordinates
+						: [feature.geometry.coordinates];
+				for (const polygon of polygons) {
+					for (const [longitude, latitude] of polygon[0]) {
+						provBounds.extend([longitude, latitude]);
+					}
+				}
+				map.fitBounds(provBounds, {
+					padding: 56,
+					maxZoom: 11,
+					duration: 380,
+				});
+				return;
+			}
+		}
+		if (countryBoundsRef.current) {
+			userMoved.current = false;
+			map.fitBounds(countryBoundsRef.current, {
+				padding: countryPadding(map.getContainer()),
+				duration: 380,
+			});
+		}
+	}, [selectedId]);
+
+	const toggleMicroCategory = (cat: MicroLocationCategory) => {
+		if (!onCategoryFilterChange) return;
+		onCategoryFilterChange(microCategoryFilter === cat ? "all" : cat);
+	};
+
+	const isVi = locale === "vi";
+
 	return (
 		<>
-			<div
-				className="province-map"
-				ref={container}
-				role="region"
-				aria-label={t("map.aria")}
-				data-map-status={status}
-				data-basemap-provider={basemapProvider ?? undefined}
-			/>
 			{selectedId && status === "ready" && (
 				<div className="province-map-overlay-bar">
 					{onResetProvince && (
@@ -1730,63 +2348,200 @@ export function ProvinceMap({
 					<button
 						type="button"
 						className="map-reset-view-btn"
-						aria-pressed={streetMode}
-						onClick={() => setStreetMode((current) => !current)}
+						aria-pressed={streetMode && basemapProvider !== "local"}
+						onClick={() => {
+							if (basemapProvider === "local") {
+								retryStreets.current?.();
+								setStreetMode(true);
+							} else setStreetMode((current) => !current);
+						}}
 					>
-						{streetMode
-							? t("micro.streetModeActive")
-							: t("micro.choroplethModeActive")}
+						{basemapProvider === "local"
+							? isVi
+								? "Thử tải lại đường phố"
+								: "Retry street map"
+							: streetMode
+								? t("micro.streetModeActive")
+								: t("micro.choroplethModeActive")}
 					</button>
-					<aside
+					<div
 						className="micro-map-legend"
+						role="group"
 						aria-label={t("micro.legendAria")}
 					>
-						<span>
+						{communeOverlay && communeOverlay.totalCount > 0 && (
+							<button
+								type="button"
+								className="map-layer-chip"
+								aria-pressed={showCommunes && wardMetric === "off"}
+								onClick={() => {
+									if (wardMetric !== "off") {
+										onWardMetricChange?.("off");
+										setShowCommunes(true);
+									} else {
+										setShowCommunes((v) => !v);
+									}
+								}}
+							>
+								<i className="micro-dot commune_unit" aria-hidden="true" />
+								{isVi
+									? `Xã/phường (${communeOverlay.totalCount})`
+									: `Wards (${communeOverlay.totalCount})`}
+							</button>
+						)}
+						{onWardMetricChange &&
+							communeOverlay &&
+							communeOverlay.totalCount > 0 && (
+								<button
+									type="button"
+									className="map-layer-chip"
+									aria-pressed={wardMetric === "density"}
+									onClick={() =>
+										onWardMetricChange(
+											wardMetric === "density" ? "off" : "density",
+										)
+									}
+								>
+									<i className="micro-dot ward_density" aria-hidden="true" />
+									{isVi ? "Mật độ cấp xã" : "Ward density"}
+								</button>
+							)}
+						<button
+							type="button"
+							className="map-layer-chip"
+							aria-pressed={
+								microCategoryFilter === "all" ||
+								microCategoryFilter === "industrial_zone"
+							}
+							onClick={() => toggleMicroCategory("industrial_zone")}
+						>
 							<i className="micro-dot industrial_zone" aria-hidden="true" />
 							{t("micro.badgeIndustrial")}
-						</span>
-						<span>
+							{microCounts ? ` (${microCounts.industrial_zone})` : ""}
+						</button>
+						<button
+							type="button"
+							className="map-layer-chip"
+							aria-pressed={
+								microCategoryFilter === "all" ||
+								microCategoryFilter === "residential_zone"
+							}
+							onClick={() => toggleMicroCategory("residential_zone")}
+						>
 							<i className="micro-dot residential_zone" aria-hidden="true" />
 							{t("micro.badgeResidential")}
-						</span>
-						<span>
+							{microCounts ? ` (${microCounts.residential_zone})` : ""}
+						</button>
+						<button
+							type="button"
+							className="map-layer-chip"
+							aria-pressed={
+								microCategoryFilter === "all" ||
+								microCategoryFilter === "logistics_hub"
+							}
+							onClick={() => toggleMicroCategory("logistics_hub")}
+						>
 							<i className="micro-dot logistics_hub" aria-hidden="true" />
 							{t("micro.badgeLogistics")}
-						</span>
-						<span>
+							{microCounts ? ` (${microCounts.logistics_hub})` : ""}
+						</button>
+						<button
+							type="button"
+							className="map-layer-chip"
+							aria-pressed={showRoads}
+							onClick={() => setShowRoads((v) => !v)}
+						>
 							<i className="micro-road-line" aria-hidden="true" />
-							{t("micro.badgeRoadBlocks")}
-						</span>
-					</aside>
+							{isVi ? "Trục giao thông" : "Roads"}
+						</button>
+					</div>
 				</div>
 			)}
-			{status === "loading" && (
-				<div className="map-stage-skeleton skeleton" aria-hidden="true" />
-			)}
-			{status !== "ready" && (
-				<p className="province-map-status" role="status">
-					{status === "loading"
-						? t("map.loading")
-						: status === "empty"
-							? t("map.empty")
-							: t("map.unavailable")}
-				</p>
-			)}
-			{basemapProvider && (
-				<div className="province-map-credit">
-					<MapAttribution
-						provider={basemapProvider}
-						boundarySource={
-							dataset
-								? {
-										label: dataset.source.publisher,
-										href: dataset.source.url,
-									}
-								: null
-						}
-					/>
-				</div>
-			)}
+			<div className="map-canvas-wrap">
+				<div
+					className="province-map"
+					ref={container}
+					role="region"
+					aria-label={t("map.aria")}
+					data-map-status={visibleStatus}
+					data-map-painted={painted ? "true" : "false"}
+					data-basemap-provider={basemapProvider ?? undefined}
+				/>
+				{status === "ready" && hoverInfo && (
+					<div
+						className="map-hover-card"
+						role="status"
+						aria-live="off"
+						data-testid="map-hover-card"
+					>
+						<div className="map-hover-card-head">
+							<strong>{hoverInfo.title}</strong>
+							{hoverInfo.badge && (
+								<span className="map-hover-card-badge">{hoverInfo.badge}</span>
+							)}
+						</div>
+						{hoverInfo.subtitle && (
+							<span className="map-hover-card-sub">{hoverInfo.subtitle}</span>
+						)}
+						{hoverInfo.metric && (
+							<span className="map-hover-card-metric tabular-nums">
+								{hoverInfo.metric}
+							</span>
+						)}
+						{hoverInfo.meta && (
+							<span className="map-hover-card-meta tabular-nums">
+								{hoverInfo.meta}
+							</span>
+						)}
+					</div>
+				)}
+				{status === "ready" && (
+					<div className="map-hud-bar" data-testid="map-hud-bar">
+						<button
+							type="button"
+							className="map-fit-btn"
+							onClick={fitCurrentView}
+						>
+							{selectedId
+								? isVi
+									? "Vừa tỉnh"
+									: "Fit province"
+								: isVi
+									? "Toàn Việt Nam"
+									: "Fit Vietnam"}
+						</button>
+						{coordsHud && (
+							<span className="map-coords-readout tabular-nums">
+								{formatCoordinatesHud(
+									coordsHud.lng,
+									coordsHud.lat,
+									coordsHud.zoom,
+								)}
+							</span>
+						)}
+					</div>
+				)}
+				{visibleStatus === "loading" && (
+					<div className="map-stage-skeleton skeleton" aria-hidden="true" />
+				)}
+				{visibleStatus !== "ready" && (
+					<p className="province-map-status" role="status">
+						{visibleStatus === "loading"
+							? t("map.loading")
+							: status === "empty"
+								? t("map.empty")
+								: t("map.unavailable")}
+						{visibleStatus === "unavailable" && (
+							<button
+								type="button"
+								onClick={() => setMapRetry((attempt) => attempt + 1)}
+							>
+								{t("error.retry")}
+							</button>
+						)}
+					</p>
+				)}
+			</div>
 		</>
 	);
 }

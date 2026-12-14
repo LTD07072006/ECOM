@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { usePrintDetails } from "../../components/usePrintDetails";
 import { useI18n } from "../../lib/i18n/provider";
+import "./guide-print.css";
 import styles from "./investor-guide.module.css";
 import {
 	estimateTimelineSummary,
@@ -22,12 +24,11 @@ type PersistedState = {
 const COPY = {
 	vi: {
 		heading: "Lộ trình cấp phép FDI và hồ sơ cần chuẩn bị",
-		subtitle:
-			"Chọn loại dự án để xem thứ tự thủ tục, cơ quan tiếp nhận và thời hạn luật định theo ngày làm việc.",
 		print: "In danh mục hồ sơ",
 		reset: "Đặt lại tiến độ",
 		trackSelectorAria: "Chọn loại hình dự án đầu tư",
-		totalSteps: "Số bước áp dụng",
+		projectTypeLabel: "Loại hình dự án",
+		totalSteps: "Bước đã hoàn thành",
 		completion: "Tiến độ chuẩn bị",
 		statutoryTotal: "Tổng thời gian luật định",
 		remainingDays: "Thời gian còn lại dự kiến",
@@ -41,12 +42,11 @@ const COPY = {
 	},
 	en: {
 		heading: "FDI Licensing Roadmap and Document Checklist",
-		subtitle:
-			"Select a project type to see the order of procedures, the handling authority and statutory working days.",
 		print: "Print checklist",
 		reset: "Reset progress",
 		trackSelectorAria: "Select investment project track",
-		totalSteps: "Applicable steps",
+		projectTypeLabel: "Project track",
+		totalSteps: "Completed steps",
 		completion: "Readiness progress",
 		statutoryTotal: "Statutory duration",
 		remainingDays: "Remaining estimated SLA",
@@ -68,6 +68,11 @@ export function InvestorLicensingRoadmap() {
 		Partial<Record<ProjectTrack, string[]>>
 	>({});
 	const [hydrated, setHydrated] = useState(false);
+	const roadmapRef = useRef<HTMLElement>(null);
+	const printChecklist = usePrintDetails(
+		roadmapRef,
+		"details[data-guide-docs]",
+	);
 
 	useEffect(() => {
 		try {
@@ -129,28 +134,30 @@ export function InvestorLicensingRoadmap() {
 
 	return (
 		<section
+			ref={roadmapRef}
 			className={styles.roadmap}
 			aria-labelledby="fdi-roadmap-heading"
 			data-testid="fdi-licensing-roadmap"
+			aria-busy={!hydrated}
 		>
 			<div className={styles.headerRow}>
 				<div className={styles.titleGroup}>
 					<h2 id="fdi-roadmap-heading">{text.heading}</h2>
-					<p className={styles.subtitle}>{text.subtitle}</p>
 				</div>
 				<div className={styles.actions}>
 					<button
 						type="button"
 						className={styles.actionBtn}
 						onClick={resetCurrentTrack}
-						disabled={completedIds.length === 0}
+						disabled={!hydrated || completedIds.length === 0}
 					>
 						{text.reset}
 					</button>
 					<button
 						type="button"
 						className={styles.actionBtn}
-						onClick={() => window.print()}
+						onClick={printChecklist}
+						disabled={!hydrated}
 					>
 						{text.print}
 					</button>
@@ -169,6 +176,7 @@ export function InvestorLicensingRoadmap() {
 							key={option.id}
 							type="button"
 							aria-pressed={active}
+							disabled={!hydrated}
 							className={
 								active
 									? `${styles.trackBtn} ${styles.trackBtnActive}`
@@ -182,6 +190,10 @@ export function InvestorLicensingRoadmap() {
 				})}
 			</div>
 
+			<p className={styles.printTrackBanner} data-testid="guide-print-track">
+				<strong>{text.projectTypeLabel}:</strong>{" "}
+				{activeTrackOption.label[locale]}
+			</p>
 			<p className={styles.trackNote}>{activeTrackOption.summary[locale]}</p>
 
 			<div className={styles.kpiStrip}>
@@ -201,15 +213,17 @@ export function InvestorLicensingRoadmap() {
 						{formatDaysRange(summary.totalMinDays, summary.totalMaxDays)}
 					</span>
 				</div>
-				<div className={styles.kpiCard}>
-					<span className={styles.kpiLabel}>{text.remainingDays}</span>
-					<span className={styles.kpiValue}>
-						{formatDaysRange(
-							summary.remainingMinDays,
-							summary.remainingMaxDays,
-						)}
-					</span>
-				</div>
+				{summary.completedSteps > 0 && (
+					<div className={styles.kpiCard}>
+						<span className={styles.kpiLabel}>{text.remainingDays}</span>
+						<span className={styles.kpiValue}>
+							{formatDaysRange(
+								summary.remainingMinDays,
+								summary.remainingMaxDays,
+							)}
+						</span>
+					</div>
+				)}
 			</div>
 
 			<div
@@ -242,6 +256,7 @@ export function InvestorLicensingRoadmap() {
 									<input
 										type="checkbox"
 										checked={checked}
+										disabled={!hydrated}
 										onChange={() => toggleStep(step.id)}
 									/>
 									<span>
@@ -259,7 +274,7 @@ export function InvestorLicensingRoadmap() {
 								<strong>{text.authorityLabel}</strong> {step.authority[locale]}
 							</p>
 							<p className={styles.metaRow}>{step.notes[locale]}</p>
-							<details className={styles.docsDetails}>
+							<details className={styles.docsDetails} data-guide-docs="">
 								<summary>{text.docsSummary}</summary>
 								<ul>
 									{step.documents[locale].map((doc) => (
