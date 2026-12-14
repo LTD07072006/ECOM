@@ -24,6 +24,18 @@ export type ProvinceDistrictProfile = {
 	latitude: number | null;
 	longitude: number | null;
 	economicRole: Text | null;
+	reference?: {
+		sources: (Text & { url: string })[];
+		demandNote: Text | null;
+		areaKm2: number;
+		airport: string;
+		airportName: string | null;
+		distanceKm: number;
+		points: string[];
+		sourceCode: string;
+		differs?: boolean;
+		airportInside?: string;
+	};
 	demographics: {
 		population: number | null;
 		density: number | null;
@@ -114,8 +126,8 @@ const additionalSeeds: Record<string, Seed[]> = {
 		[
 			"cbd",
 			"urban_district",
-			"Quận 1 – Trung tâm CBD",
-			"District 1 – Central business district",
+			"Trung tâm TP.HCM",
+			"Ho Chi Minh City centre",
 			10.775,
 			106.7,
 			"enterprise",
@@ -363,8 +375,8 @@ const seeds: Record<string, Seed[]> = {
 		[
 			"cau-giay",
 			"urban_district",
-			"Quận Cầu Giấy",
-			"Cầu Giấy District",
+			"Khu vực Cầu Giấy",
+			"Cầu Giấy area",
 			21.031,
 			105.795,
 			"enterprise",
@@ -376,8 +388,8 @@ const seeds: Record<string, Seed[]> = {
 		[
 			"dong-anh",
 			"rural_district",
-			"Huyện Đông Anh",
-			"Đông Anh District",
+			"Khu vực Đông Anh",
+			"Đông Anh area",
 			21.124,
 			105.777,
 			"manufacturing",
@@ -392,8 +404,8 @@ const seeds: Record<string, Seed[]> = {
 		[
 			"thu-duc",
 			"municipal_city",
-			"TP. Thủ Đức",
-			"Thủ Đức City",
+			"Khu vực Thủ Đức",
+			"Thủ Đức area",
 			10.853,
 			106.787,
 			"enterprise",
@@ -408,8 +420,8 @@ const seeds: Record<string, Seed[]> = {
 		[
 			"quan-7",
 			"urban_district",
-			"Quận 7",
-			"District 7",
+			"Khu vực Phú Mỹ Hưng",
+			"Phú Mỹ Hưng area",
 			10.733,
 			106.713,
 			"retail",
@@ -440,8 +452,8 @@ const seeds: Record<string, Seed[]> = {
 		[
 			"hai-chau",
 			"urban_district",
-			"Quận Hải Châu",
-			"Hải Châu District",
+			"Khu vực Hải Châu",
+			"Hải Châu area",
 			16.052,
 			108.219,
 			"retail",
@@ -488,8 +500,8 @@ const seeds: Record<string, Seed[]> = {
 		[
 			"yen-phong",
 			"rural_district",
-			"Huyện Yên Phong",
-			"Yên Phong District",
+			"Khu vực Yên Phong",
+			"Yên Phong area",
 			21.202,
 			105.94,
 			"manufacturing",
@@ -504,8 +516,8 @@ const seeds: Record<string, Seed[]> = {
 		[
 			"long-thanh",
 			"rural_district",
-			"Huyện Long Thành",
-			"Long Thành District",
+			"Khu vực Long Thành",
+			"Long Thành area",
 			10.787,
 			106.963,
 			"logistics",
@@ -550,8 +562,8 @@ const seeds: Record<string, Seed[]> = {
 		[
 			"vinh",
 			"municipal_city",
-			"TP. Vinh",
-			"Vinh City",
+			"Khu vực Vinh",
+			"Vinh area",
 			18.678,
 			105.681,
 			"enterprise",
@@ -586,11 +598,10 @@ export function classifyDistrict(
 				: "urban";
 }
 
-export function getProvinceDistricts(
-	province: { id: string; code: string; name: string },
-	communes: Commune[],
-): ProvinceDistrictProfile[] {
-	const base = {
+type ProvinceRef = { id: string; code: string; name: string };
+
+function sharedFields(province: ProvinceRef) {
+	return {
 		provinceCode: province.code,
 		provinceName: province.name,
 		demographics: {
@@ -605,71 +616,83 @@ export function getProvinceDistricts(
 			},
 		},
 	};
+}
+
+// Investment areas are curated points, never administrative children.
+export function getInvestmentAreas(
+	province: ProvinceRef,
+): ProvinceDistrictProfile[] {
+	const base = sharedFields(province);
 	return [
-		...[
-			...(seeds[province.code] ?? []),
-			...(additionalSeeds[province.code] ?? []),
-		].map(
-			([
-				code,
-				unitType,
-				vi,
-				en,
-				latitude,
-				longitude,
-				sector,
-				roleVi,
-				roleEn,
-				connectionVi,
-				connectionEn,
-				...linkedMicroLocationIds
-			]): ProvinceDistrictProfile => ({
+		...(seeds[province.code] ?? []),
+		...(additionalSeeds[province.code] ?? []),
+	].map(
+		([
+			code,
+			unitType,
+			vi,
+			en,
+			latitude,
+			longitude,
+			sector,
+			roleVi,
+			roleEn,
+			connectionVi,
+			connectionEn,
+			...linkedMicroLocationIds
+		]): ProvinceDistrictProfile => ({
+			...base,
+			id: `${province.code}-${code}`,
+			code,
+			unitType,
+			scope: "advisory",
+			name: { vi, en },
+			latitude,
+			longitude,
+			economicRole: { vi: roleVi, en: roleEn },
+			demographics: {
+				...base.demographics,
+				purchasingPower: sectorContext[sector].purchasing,
+			},
+			realEstateAndUtilities: {
+				rent: null,
+				connections: { vi: connectionVi, en: connectionEn },
+			},
+			recommendedSectors: [
+				{ sector, reason: { vi: roleVi, en: roleEn } },
+				{
+					sector: sectorContext[sector].secondary,
+					reason: sectorContext[sector].reason,
+				},
+			],
+			linkedMicroLocationIds,
+		}),
+	);
+}
+
+export function getProvinceDistricts(
+	province: ProvinceRef,
+	communes: Commune[],
+): ProvinceDistrictProfile[] {
+	const base = sharedFields(province);
+	return communes
+		.filter((unit) => unit.parentId === province.id)
+		.map(
+			(unit): ProvinceDistrictProfile => ({
 				...base,
-				id: `${province.code}-${code}`,
-				code,
-				unitType,
-				scope: "advisory",
-				name: { vi, en },
-				latitude,
-				longitude,
-				economicRole: { vi: roleVi, en: roleEn },
-				demographics: {
-					...base.demographics,
-					purchasingPower: sectorContext[sector].purchasing,
-				},
-				realEstateAndUtilities: {
-					rent: null,
-					connections: { vi: connectionVi, en: connectionEn },
-				},
-				recommendedSectors: [
-					{ sector, reason: { vi: roleVi, en: roleEn } },
-					{
-						sector: sectorContext[sector].secondary,
-						reason: sectorContext[sector].reason,
-					},
-				],
-				linkedMicroLocationIds,
+				id: unit.id,
+				code: unit.code,
+				unitType: "ward_cluster",
+				scope: "current",
+				name: { vi: unit.displayName, en: unit.displayName },
+				latitude: unit.latitude,
+				longitude: unit.longitude,
+				economicRole: null,
+				realEstateAndUtilities: { rent: null, connections: null },
+				recommendedSectors: [],
+				linkedMicroLocationIds: [],
 			}),
-		),
-		...communes
-			.filter((unit) => unit.parentId === province.id)
-			.map(
-				(unit): ProvinceDistrictProfile => ({
-					...base,
-					id: unit.id,
-					code: unit.code,
-					unitType: "ward_cluster",
-					scope: "current",
-					name: { vi: unit.displayName, en: unit.displayName },
-					latitude: unit.latitude,
-					longitude: unit.longitude,
-					economicRole: null,
-					realEstateAndUtilities: { rent: null, connections: null },
-					recommendedSectors: [],
-					linkedMicroLocationIds: [],
-				}),
-			),
-	];
+		);
 }
 
 export function toDistrictBoundaryGeoJson(
@@ -690,4 +713,29 @@ export function toDistrictBoundaryGeoJson(
 					]
 				: [],
 	};
+}
+
+export function communeAtPoint(
+	units: readonly ProvinceDistrictProfile[],
+	point: {
+		latitude: number | null;
+		longitude: number | null;
+		provinceCode: string;
+		id: string;
+	},
+) {
+	if (
+		point.latitude === null ||
+		point.longitude === null ||
+		point.id.startsWith("GEN-")
+	)
+		return;
+	const key = [point.longitude, point.latitude]
+		.map((x) => x.toFixed(6))
+		.join(",");
+	return units.find(
+		(u) =>
+			u.provinceCode === point.provinceCode &&
+			u.reference?.points.includes(key),
+	);
 }

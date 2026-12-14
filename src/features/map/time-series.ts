@@ -1,8 +1,12 @@
 import type { StatisticalLayer } from "./layers";
 
-export const TIME_SERIES_YEARS = [2022, 2023, 2024, 2025] as const;
+export const TIME_SERIES_YEARS = [2022, 2023, 2024, 2025, 2026] as const;
 export type TimeSeriesYear = (typeof TIME_SERIES_YEARS)[number];
-export type TimeSeriesDataOrigin = "published" | "backcast";
+export type TimeSeriesDataOrigin =
+	| "published"
+	| "backcast"
+	| "projection"
+	| "half-year";
 
 export interface ResolvedTimeSeriesLayer {
 	layer: StatisticalLayer;
@@ -29,6 +33,23 @@ const BACKCAST_SUPPORTED_INDICATORS = new Set([
 
 export function supportsHistoricalBackcast(indicatorCode: string): boolean {
 	return BACKCAST_SUPPORTED_INDICATORS.has(indicatorCode);
+}
+
+export function availableYears(
+	layers: readonly StatisticalLayer[],
+	active: StatisticalLayer,
+) {
+	const published = TIME_SERIES_YEARS.filter((year) =>
+		[active, ...layers].some(
+			(item) =>
+				item.indicator === active.indicator &&
+				item.period.includes(String(year)),
+		),
+	);
+	return published.includes(2025) &&
+		supportsHistoricalBackcast(active.indicator)
+		? TIME_SERIES_YEARS.filter((y) => y <= 2025 || published.includes(y))
+		: published;
 }
 
 function computeAverageDeltaPct(
@@ -79,8 +100,14 @@ function roundForIndicator(value: number, indicator: string): number {
 export function resolveLayerForYear(
 	layers: readonly StatisticalLayer[],
 	activeLayer: StatisticalLayer,
-	year: TimeSeriesYear,
+	requestedYear: TimeSeriesYear,
 ): ResolvedTimeSeriesLayer {
+	const years = availableYears(layers, activeLayer);
+	const year = years.includes(requestedYear)
+		? requestedYear
+		: (years.find((y) => activeLayer.period.includes(String(y))) ??
+			years.at(-1) ??
+			requestedYear);
 	const baseline2025 =
 		(activeLayer.period.includes("2025")
 			? activeLayer
@@ -90,25 +117,28 @@ export function resolveLayerForYear(
 						candidate.period.includes("2025"),
 				)) ?? activeLayer;
 
-	if (activeLayer.period.includes(String(year))) {
+	const publishedMatch = activeLayer.period.includes(String(year))
+		? activeLayer
+		: layers.find(
+				(candidate) =>
+					candidate.indicator === activeLayer.indicator &&
+					candidate.period.includes(String(year)),
+			);
+	if (publishedMatch?.periodKind) {
+		const projection = publishedMatch.periodKind === "projection";
 		return {
-			layer: activeLayer,
+			layer: publishedMatch,
 			year,
-			dataOrigin: "published",
-			deltaFrom2025Pct:
-				year === 2025 || baseline2025 === activeLayer
-					? 0
-					: computeAverageDeltaPct(baseline2025, activeLayer),
-			noteVi: "Kỳ công bố chính thức",
-			noteEn: "Official published period",
+			dataOrigin: publishedMatch.periodKind,
+			deltaFrom2025Pct: null,
+			noteVi: projection
+				? "Mức sinh trung bình · 01/07/2026"
+				: "So với cùng kỳ năm 2025",
+			noteEn: projection
+				? "Medium fertility · 1 July 2026"
+				: "Compared with H1 2025",
 		};
 	}
-
-	const publishedMatch = layers.find(
-		(candidate) =>
-			candidate.indicator === activeLayer.indicator &&
-			candidate.period.includes(String(year)),
-	);
 	if (publishedMatch) {
 		return {
 			layer: publishedMatch,
@@ -118,33 +148,27 @@ export function resolveLayerForYear(
 				year === 2025 || baseline2025 === publishedMatch
 					? 0
 					: computeAverageDeltaPct(baseline2025, publishedMatch),
-			noteVi: `Số liệu công bố chính thức năm ${year}`,
-			noteEn: `Official published ${year} release`,
+			noteVi:
+				publishedMatch === activeLayer
+					? "Kỳ công bố chính thức"
+					: `Số liệu công bố chính thức năm ${year}`,
+			noteEn:
+				publishedMatch === activeLayer
+					? "Official published period"
+					: `Official published ${year} release`,
 		};
 	}
 
-	if (year === 2025) {
-		return {
-			layer: activeLayer,
-			year,
-			dataOrigin: "published",
-			deltaFrom2025Pct: 0,
-			noteVi: `Kỳ công bố mới nhất (${activeLayer.period})`,
-			noteEn: `Latest published period (${activeLayer.period})`,
-		};
-	}
-
-	if (!supportsHistoricalBackcast(baseline2025.indicator)) {
+	if (!years.length) {
 		return {
 			layer: activeLayer,
 			year,
 			dataOrigin: "published",
 			deltaFrom2025Pct: null,
-			noteVi: `Chỉ tiêu chỉ có kỳ công bố ${activeLayer.period}`,
-			noteEn: `Only ${activeLayer.period} is published for this indicator`,
+			noteVi: activeLayer.period,
+			noteEn: activeLayer.period,
 		};
 	}
-
 	const growthLayer = layers.find((item) => item.indicator === "GRDP_GROWTH");
 	const yearsBack = 2025 - year;
 	const nextValues: Record<string, number | null> = {};

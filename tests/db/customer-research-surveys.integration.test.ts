@@ -1,12 +1,39 @@
+import { afterAll, beforeAll, expect, test } from "bun:test";
 import { randomBytes } from "node:crypto";
-import { expect, test } from "bun:test";
 import postgres from "postgres";
-import { POST } from "../../src/app/api/customer-research/surveys/route";
+import {
+	DELETE,
+	POST,
+} from "../../src/app/api/customer-research/surveys/route";
 import { SEED_CUSTOMER_RECORDS } from "../../src/features/customer-research/data";
 import { toCustomerResearchStudyCode } from "../../src/features/customer-research/repository";
 
 const databaseTest =
 	process.env.RUN_INQUIRY_DB_TESTS === "1" ? test : test.skip;
+const testProxyToken = randomBytes(32).toString("base64url");
+let previousProxyToken: string | undefined;
+let requestCounter = 0;
+
+beforeAll(() => {
+	previousProxyToken = process.env.ECOM_TRUSTED_PROXY_TOKEN;
+	process.env.ECOM_TRUSTED_PROXY_TOKEN = testProxyToken;
+});
+
+afterAll(() => {
+	if (previousProxyToken === undefined) {
+		delete process.env.ECOM_TRUSTED_PROXY_TOKEN;
+	} else {
+		process.env.ECOM_TRUSTED_PROXY_TOKEN = previousProxyToken;
+	}
+});
+
+function proxyHeaders() {
+	requestCounter += 1;
+	return {
+		"x-ecom-ingress-token": testProxyToken,
+		"x-ecom-client-ip": `203.0.113.${requestCounter}`,
+	};
+}
 
 async function withFixture(
 	run: (sql: ReturnType<typeof postgres>, suffix: string) => Promise<void>,
@@ -32,7 +59,7 @@ function submit(payload: unknown) {
 	return POST(
 		new Request("http://127.0.0.1/api/customer-research/surveys", {
 			method: "POST",
-			headers: { "content-type": "application/json" },
+			headers: { "content-type": "application/json", ...proxyHeaders() },
 			body: JSON.stringify(payload),
 		}),
 	);
@@ -44,11 +71,13 @@ databaseTest(
 		await withFixture(async (sql, suffix) => {
 			const valid = {
 				...SEED_CUSTOMER_RECORDS[0],
+				origin: "user",
 				id: `atomic-${suffix}-valid`,
 				provinceCode: "01",
 			};
 			const unknownProvince = {
 				...SEED_CUSTOMER_RECORDS[1],
+				origin: "user",
 				id: `atomic-${suffix}-unknown`,
 				provinceCode: "99",
 			};
@@ -72,11 +101,13 @@ databaseTest(
 		await withFixture(async (sql, suffix) => {
 			const first = {
 				...SEED_CUSTOMER_RECORDS[0],
+				origin: "user",
 				id: `atomic-${suffix}-one`,
 				provinceCode: "01",
 			};
 			const second = {
 				...SEED_CUSTOMER_RECORDS[2],
+				origin: "user",
 				id: `atomic-${suffix}-two`,
 				provinceCode: "79",
 			};
@@ -104,4 +135,39 @@ databaseTest(
 		});
 	},
 	15_000,
+);
+
+databaseTest(
+	"DELETE only retires user MIS studies, even when a protected demo code has CR prefix",
+	async () => {
+		await withFixture(async (sql, suffix) => {
+			const user = {
+				...SEED_CUSTOMER_RECORDS[0],
+				id: `atomic-${suffix}-user`,
+				origin: "user",
+			};
+			const code = toCustomerResearchStudyCode(user.id);
+			const retire = async () =>
+				DELETE(
+					new Request(
+						`http://127.0.0.1/api/customer-research/surveys?code=${code}`,
+						{ method: "DELETE", headers: proxyHeaders() },
+					),
+				);
+			expect((await submit({ record: user })).status).toBe(201);
+			await sql`update market_entry.survey_studies set method='MIS Customer Research [ui_sector=retail|origin=seed]' where code=${code}`;
+			expect(await (await retire()).json()).toMatchObject({
+				data: { retired: false },
+			});
+			expect((await submit({ record: user })).status).toBe(403);
+			await sql`update market_entry.survey_studies set method='MIS Customer Research [ui_sector=retail|origin=user]' where code=${code}`;
+			expect(await (await retire()).json()).toMatchObject({
+				data: { retired: true },
+			});
+			expect(await (await retire()).json()).toMatchObject({
+				data: { retired: false },
+			});
+		});
+	},
+	15000,
 );

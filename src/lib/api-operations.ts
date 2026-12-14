@@ -2,8 +2,8 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { isIP } from "node:net";
 import type { TransactionSql } from "postgres";
 import {
-	databasePool,
 	type DatabaseDeadline,
+	databasePool,
 	runBudgetedStatement,
 } from "../db/pool";
 import { persistObservabilityEvent } from "../features/observability/repository";
@@ -32,6 +32,7 @@ const limits = {
 	journey: 60,
 	projects: 60,
 	project_create: 6,
+	survey_write: 20,
 } as const;
 const ceilings = {
 	search: 1800,
@@ -54,6 +55,7 @@ const ceilings = {
 	journey: 600,
 	projects: 600,
 	project_create: 60,
+	survey_write: 200,
 } as const;
 type QuotaRoute = keyof typeof limits;
 type Route = QuotaRoute | "health";
@@ -260,7 +262,10 @@ export async function observeApi(
 				request.headers.get("cookie") ?? "",
 			);
 		const csrfFailure =
-			route === "internal" || route === "internal_auth" || hasSessionCookie
+			route === "internal" ||
+			route === "internal_auth" ||
+			route === "survey_write" ||
+			hasSessionCookie
 				? verifySameOriginMutation(request)
 				: null;
 		const quota =

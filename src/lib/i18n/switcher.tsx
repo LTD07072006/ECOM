@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useRef } from "react";
 import { loadDictionary, translate } from "./index";
 import {
@@ -13,6 +14,7 @@ import { useI18n, useSetUiLocale } from "./provider";
 export function LocaleSwitcher() {
 	const { uiLocale, t } = useI18n();
 	const setUiLocale = useSetUiLocale();
+	const router = useRouter();
 	const selection = useRef(0);
 
 	async function select(next: UiLocale) {
@@ -33,6 +35,8 @@ export function LocaleSwitcher() {
 		document.documentElement.lang = next;
 		document.title = translate(next, "meta.appTitle");
 		setUiLocale(next);
+		// Server-rendered headings and previously visited routes use the cookie.
+		router.refresh();
 	}
 
 	return (

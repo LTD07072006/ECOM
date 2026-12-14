@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 const base = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000";
 
@@ -127,6 +127,14 @@ test("search ignores Vietnamese diacritics in long place lists", async ({
 			minimumOptions: 20,
 		},
 	);
+	const ids = await listbox
+		.getByRole("option")
+		.evaluateAll((options) => options.map((option) => option.id));
+	expect(ids).not.toContain("");
+	expect(new Set(ids).size).toBe(ids.length);
+	await control.press("ArrowDown");
+	const active = await control.getAttribute("aria-activedescendant");
+	expect(ids).toContain(active);
 	await control.fill("hai phong");
 	const match = listbox.getByRole("option").first();
 	await expect(match).toContainText(/Hải Phòng/);

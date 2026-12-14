@@ -1,17 +1,21 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { formalPlaceName, levelLabel } from "../../lib/i18n/data-labels";
+import { useI18n } from "../../lib/i18n/provider";
+import { normalizeSearch } from "../geography/domain";
 import type { Profile } from "../geography/types";
 import type { ProvinceDistrictProfile } from "./province-districts";
-import { useI18n } from "../../lib/i18n/provider";
-import { formalPlaceName } from "../../lib/i18n/data-labels";
 
 type Props = {
 	profile: Profile | null;
 	district: ProvinceDistrictProfile | null;
 	districts: ProvinceDistrictProfile[];
 	districtsLoading: boolean;
+	districtsFailed: boolean;
+	onRetry(): void;
 	totalProvinces: number;
+	totalCommunes: number;
 	onResetCountry(): void;
 	onResetDistrict(): void;
 	onSelectDistrict(item: ProvinceDistrictProfile): void;
@@ -38,51 +42,65 @@ const METRIC_KEYS = [
 	"URBANIZATION_RATE",
 ] as const;
 
-function normalizeText(raw: string): string {
-	return raw
-		.normalize("NFD")
-		.replace(/[\u0300-\u036f]/g, "")
-		.toLowerCase()
-		.trim();
-}
-
 export function AdminBreadcrumbBar({
 	profile,
 	district,
 	districts,
 	districtsLoading,
+	districtsFailed,
+	onRetry,
 	totalProvinces,
+	totalCommunes,
 	onResetCountry,
 	onResetDistrict,
 	onSelectDistrict,
 }: Props) {
-	const { locale, formatNumber } = useI18n();
+	const { locale, formatNumber, t } = useI18n();
 	const [isPickerOpen, setIsPickerOpen] = useState(false);
 	const [searchQuery, setSearchQuery] = useState("");
-	const popoverRef = useRef<HTMLDivElement>(null);
+	const pickerRef = useRef<HTMLDivElement>(null);
+	const toggleRef = useRef<HTMLButtonElement>(null);
+	const searchRef = useRef<HTMLInputElement>(null);
+	const pickerLabel =
+		locale === "vi"
+			? "Chọn xã, phường, đặc khu"
+			: "Choose a commune, ward or special zone";
 
 	useEffect(() => {
-		function handleKeyDown(e: KeyboardEvent) {
-			if (e.key === "Escape" && isPickerOpen) {
+		if (!isPickerOpen) return;
+		searchRef.current?.focus({ preventScroll: true });
+		function dismiss(event: Event) {
+			if (
+				event.target instanceof Node &&
+				!pickerRef.current?.contains(event.target)
+			) {
 				setIsPickerOpen(false);
 			}
 		}
-		window.addEventListener("keydown", handleKeyDown);
-		return () => window.removeEventListener("keydown", handleKeyDown);
+		function handleKeyDown(event: KeyboardEvent) {
+			if (event.key === "Escape") {
+				setIsPickerOpen(false);
+				toggleRef.current?.focus();
+			}
+		}
+		document.addEventListener("pointerdown", dismiss);
+		document.addEventListener("focusin", dismiss);
+		document.addEventListener("keydown", handleKeyDown);
+		return () => {
+			document.removeEventListener("pointerdown", dismiss);
+			document.removeEventListener("focusin", dismiss);
+			document.removeEventListener("keydown", handleKeyDown);
+		};
 	}, [isPickerOpen]);
 
-	const provinceCount = totalProvinces || 34;
-	const wardCount = 3321;
-
-	const filteredDistricts = districts.filter((d) => {
-		if (!searchQuery) return true;
-		const q = normalizeText(searchQuery);
-		const nameVi = normalizeText(d.name.vi);
-		const nameEn = normalizeText(d.name.en);
-		return nameVi.includes(q) || nameEn.includes(q);
-	});
-
-	const displayedDistricts = filteredDistricts.slice(0, 80);
+	const query = normalizeSearch(searchQuery);
+	const displayedDistricts = districts.filter(
+		(item) =>
+			!query ||
+			item.code.includes(query) ||
+			normalizeSearch(item.name.vi).includes(query) ||
+			normalizeSearch(item.name.en).includes(query),
+	);
 
 	const observations = profile?.observations;
 	const metricsToRender = observations
@@ -98,20 +116,44 @@ export function AdminBreadcrumbBar({
 	return (
 		<nav
 			className="admin-breadcrumb-bar"
-			aria-label="Administrative hierarchy navigation"
+			aria-label={
+				locale === "vi"
+					? "Điều hướng địa bàn"
+					: "Administrative hierarchy navigation"
+			}
 		>
 			<button
 				type="button"
 				className="admin-crumb-btn"
 				onClick={onResetCountry}
 			>
-				Việt Nam{" "}
+				{t("common.vietnam")}{" "}
 				<span className="admin-crumb-count">
-					({provinceCount} tỉnh · {formatNumber(wardCount)} xã/phường)
+					({formatNumber(totalProvinces)}{" "}
+					{locale === "vi" ? "tỉnh/thành" : "provinces/cities"} ·{" "}
+					{formatNumber(totalCommunes)}{" "}
+					{locale === "vi" ? "đơn vị cấp xã" : "commune-level units"})
 				</span>
 			</button>
 
-			{profile && (
+			{profile?.level === "commune" && (
+				<>
+					{" "}
+					<span aria-hidden="true">›</span>
+					<button
+						type="button"
+						className="admin-crumb-btn"
+						onClick={onResetDistrict}
+					>
+						{profile.parentName}
+					</button>
+					<span aria-hidden="true">›</span>
+					<span className="admin-crumb-text active">
+						{formalPlaceName(locale, profile)}
+					</span>
+				</>
+			)}
+			{profile?.level === "province" && (
 				<>
 					<span className="admin-crumb-sep" aria-hidden="true">
 						›
@@ -150,23 +192,29 @@ export function AdminBreadcrumbBar({
 							</div>
 						)}
 
-						<div className="admin-ward-picker-wrapper">
+						<div className="admin-ward-picker-wrapper" ref={pickerRef}>
 							<button
 								type="button"
 								className={`admin-ward-picker-toggle ${isPickerOpen ? "active" : ""}`}
-								onClick={() => setIsPickerOpen(!isPickerOpen)}
+								ref={toggleRef}
+								onClick={() => {
+									setSearchQuery("");
+									setIsPickerOpen(!isPickerOpen);
+								}}
 								aria-expanded={isPickerOpen}
 								aria-haspopup="dialog"
 							>
-								{district ? district.name[locale] : "Chọn Phường/Xã"}
-								{!districtsLoading && (
+								{district?.scope === "current"
+									? district.name[locale]
+									: pickerLabel}
+								{!districtsLoading && !districtsFailed && (
 									<span className="picker-count">{districts.length}</span>
 								)}
 							</button>
 
 							{isPickerOpen && (
 								<div
-									ref={popoverRef}
+									aria-label={pickerLabel}
 									className="admin-ward-popover"
 									role="dialog"
 									aria-modal="false"
@@ -174,16 +222,34 @@ export function AdminBreadcrumbBar({
 									<input
 										type="text"
 										className="admin-ward-search"
+										ref={searchRef}
+										aria-label={
+											locale === "vi"
+												? "Tìm xã, phường, đặc khu"
+												: "Search communes, wards and special zones"
+										}
 										placeholder={locale === "vi" ? "Tìm kiếm..." : "Search..."}
 										value={searchQuery}
 										onChange={(e) => setSearchQuery(e.target.value)}
 									/>
 
 									{districtsLoading ? (
+										<div className="admin-ward-loading" role="status">
+											{t("district.loading")}
+										</div>
+									) : districtsFailed ? (
 										<div className="admin-ward-loading">
-											{locale === "vi"
-												? "Đang tải dữ liệu..."
-												: "Loading data..."}
+											<p role="alert">{t("district.error")}</p>
+											<button
+												type="button"
+												className="btn btn-secondary btn-sm"
+												onClick={() => {
+													searchRef.current?.focus();
+													onRetry();
+												}}
+											>
+												{t("district.retry")}
+											</button>
 										</div>
 									) : (
 										<ul className="admin-ward-list">
@@ -201,26 +267,19 @@ export function AdminBreadcrumbBar({
 														className="admin-ward-option"
 														onClick={() => {
 															onSelectDistrict(item);
+															toggleRef.current?.focus();
 															setIsPickerOpen(false);
 															setSearchQuery("");
 														}}
 													>
 														<div className="ward-name">{item.name[locale]}</div>
 														<div className="ward-meta">
-															<span className={`ward-badge ${item.scope}`}>
-																{item.scope === "advisory"
-																	? locale === "vi"
-																		? "Khu vực phân tích"
-																		: "Advisory Zone"
-																	: locale === "vi"
-																		? "Phường/Xã"
-																		: "Ward/Commune"}
+															<span className="ward-badge current">
+																{levelLabel(locale, "commune", {
+																	displayName: item.name.vi,
+																})}{" "}
+																· {item.code}
 															</span>
-															{item.demographics.purchasingPower && (
-																<span className="ward-purchasing-power">
-																	{item.demographics.purchasingPower[locale]}
-																</span>
-															)}
 														</div>
 													</button>
 												</li>
@@ -234,7 +293,7 @@ export function AdminBreadcrumbBar({
 				</>
 			)}
 
-			{district && (
+			{district?.scope === "current" && (
 				<>
 					<span className="admin-crumb-sep" aria-hidden="true">
 						›

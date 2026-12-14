@@ -55,7 +55,10 @@ async function layers(request: Request) {
 				data.indicators.length === 0 &&
 				!data.infrastructure
 			) {
-				return json({ data: loadLocalBundleMapLayers() });
+				return json(
+					{ data: loadLocalBundleMapLayers() },
+					{ headers: { "Cache-Control": LAYERS_CACHE_CONTROL } },
+				);
 			}
 			return json({ data });
 		}
@@ -71,7 +74,10 @@ async function layers(request: Request) {
 		);
 	} catch {
 		if (isLocalDemoCatalogEnabled()) {
-			return json({ data: loadLocalBundleMapLayers() });
+			return json(
+				{ data: loadLocalBundleMapLayers() },
+				{ headers: { "Cache-Control": LAYERS_CACHE_CONTROL } },
+			);
 		}
 		reportUnavailable("layers");
 		return error("Map layers are temporarily unavailable.", 503);

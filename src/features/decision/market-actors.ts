@@ -2,6 +2,11 @@ import { z } from "zod";
 import { safeSourceUrl } from "../../lib/source-url";
 import { SECTOR_IDS, type SectorId } from "./model";
 
+export const marketActorDataGap = {
+	vi: "Chưa có dữ liệu về đối thủ, nhà phân phối hoặc nhà cung cấp đã qua xác minh độc lập và xác nhận quyền sử dụng nguồn.",
+	en: "No competitor, distributor or supplier records have passed both independent verification and source licensing checks.",
+} as const;
+
 export const MARKET_ACTOR_KINDS = [
 	"competitor",
 	"distributor",
@@ -195,8 +200,8 @@ export function summarizeMarketActors(
 			coveredGeoIds,
 			missingGeoIds,
 			disclosure: {
-				vi: "Chưa có dữ liệu đối thủ/nhà phân phối/nhà cung cấp được kiểm chứng 4 mắt và xác nhận bản quyền nguồn (R4). Dữ liệu POI tự cào hoặc chưa kiểm chứng bị loại khỏi phân tích cạnh tranh (M03).",
-				en: "No four-eyes verified, license-cleared competitors, distributors, or suppliers are available yet (R4). Unverified or scraped POIs are excluded from competitive analysis (M03).",
+				vi: `${marketActorDataGap.vi} Phân tích loại trừ các địa điểm thu thập tự động hoặc chưa được xác minh.`,
+				en: `${marketActorDataGap.en} Unverified or scraped places are excluded from the analysis.`,
 			},
 		};
 	}

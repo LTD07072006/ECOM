@@ -193,7 +193,7 @@ export const canonicalInvestmentIncentives: readonly InvestmentIncentiveItem[] =
 			},
 			eligibilityNote: {
 				vi: "Dự án kho bãi thông thường ngoài KKT và ngoài địa bàn khó khăn áp dụng thuế suất TNDN phổ thông (20%).",
-				en: "Standard warehousing outside Economic Zones and non-incentive districts is subject to the standard 20% CIT rate.",
+				en: "Standard warehousing outside Economic Zones and non-incentive areas is subject to the standard 20% CIT rate.",
 			},
 			validFrom: "2021-01-01",
 			validTo: null,
@@ -247,11 +247,11 @@ export const canonicalInvestmentIncentives: readonly InvestmentIncentiveItem[] =
 			},
 			description: {
 				vi: "Hoạt động phân phối, bán lẻ hàng hóa tại các đô thị lớn không thuộc ngành ưu đãi thuế TNDN; tuy nhiên dự án trung tâm bảo quản nông sản, chuỗi lạnh tại địa bàn KT-XH khó khăn được hưởng ưu đãi theo địa bàn.",
-				en: "General urban retail distribution is not an encouraged tax sector; however, agricultural cold-chain and commercial infrastructure in designated difficult districts qualify for location-based relief.",
+				en: "General urban retail distribution is not an encouraged tax sector; however, agricultural cold-chain and commercial infrastructure in designated difficult areas qualify for location-based relief.",
 			},
 			eligibilityNote: {
-				vi: "Kiểm tra danh mục cấp xã/huyện thuộc Phụ lục III Nghị định 31/2021/NĐ-CP trước khi lập hồ sơ dự án.",
-				en: "Verify commune/district inclusion in Appendix III of Decree 31/2021/ND-CP prior to project filing.",
+				vi: "Kiểm tra danh mục địa bàn thuộc Phụ lục III Nghị định 31/2021/NĐ-CP trước khi lập hồ sơ dự án.",
+				en: "Verify the location’s inclusion in Appendix III of Decree 31/2021/ND-CP prior to project filing.",
 			},
 			validFrom: "2021-03-26",
 			validTo: null,
@@ -406,11 +406,11 @@ export function describeProvinceIncentiveZones(province: {
 		: hasSpecialDifficult
 			? {
 					vi: `${province.displayName}: Nhiều địa bàn thuộc danh mục điều kiện KT-XH đặc biệt khó khăn / khó khăn (Phụ lục III Nghị định 31/2021/NĐ-CP).`,
-					en: `${province.displayName}: Multiple districts designated as specially difficult / difficult socio-economic areas (Appendix III, Decree 31/2021/ND-CP).`,
+					en: `${province.displayName}: Multiple areas designated as specially difficult / difficult socio-economic areas (Appendix III, Decree 31/2021/ND-CP).`,
 				}
 			: {
-					vi: `${province.displayName}: Có hệ thống Khu công nghiệp tập trung & một số địa bàn cấp huyện thuộc diện KT-XH khó khăn.`,
-					en: `${province.displayName}: Features approved Industrial Parks and selected districts eligible for difficult-area incentives.`,
+					vi: `${province.displayName}: Có hệ thống Khu công nghiệp tập trung & một số địa bàn thuộc diện KT-XH khó khăn.`,
+					en: `${province.displayName}: Features approved Industrial Parks and selected areas eligible for difficult-area incentives.`,
 				};
 
 	return {

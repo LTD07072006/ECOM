@@ -1,8 +1,9 @@
 import type { Map as MapView, StyleSpecification } from "maplibre-gl";
+import type { MapBasemapProvider } from "./map-attribution";
 
 // Shared basemap loader. WeMap styles, tiles, glyphs and sprites are read through
 // the same-origin proxy at /api/site-visit/wemap so the map key stays server-side;
-// every caller resolves a bounded provider and falls back to OpenStreetMap.
+// maps can still draw their geographic data if all street services fail.
 export const wemapStyleUrl = "/api/site-visit/wemap/style.json";
 export const basemapTimeoutMs = 8_000;
 export const osmAttribution =
@@ -13,7 +14,7 @@ export const wemapAttribution = `${osmAttribution} · WeMap`;
 const wemapTileMetadata =
 	/^\/api\/site-visit\/wemap\/data\/(?:vietnam|natural-earth)\.json$/;
 
-export type BasemapProvider = "wemap" | "openstreetmap";
+type BasemapProvider = Exclude<MapBasemapProvider, "local">;
 
 function sameOrigin(path: string) {
 	if (!path.startsWith("/") || typeof window === "undefined") return path;
@@ -72,53 +73,133 @@ export async function loadWemapStyle(
 	return style;
 }
 
-export function isWemapAssetError(error: unknown): boolean {
-	if (!error || typeof error !== "object") return false;
-	const { message, name, url } = error as {
+// Handle failed provider assets at the MapLibre boundary. Other errors still
+// need to reach the console, as they would without an error listener.
+function assetProvider(error: unknown) {
+	if (!error || typeof error !== "object") return null;
+	const { message, url } = error as {
 		message?: unknown;
-		name?: unknown;
 		url?: unknown;
 	};
-	return (
-		name !== "AbortError" &&
-		[url, message].some(
-			(value) =>
-				typeof value === "string" && value.includes("/api/site-visit/wemap/"),
-		)
-	);
+	for (const value of [url, message]) {
+		if (typeof value !== "string") continue;
+		if (value.includes("/api/site-visit/wemap/")) return "wemap";
+		if (value.includes("https://tiles.openfreemap.org/")) return "openfreemap";
+		if (value.includes("https://tile.openstreetmap.org/"))
+			return "openstreetmap";
+	}
+	return null;
 }
 
-// A style diff keeps application-owned GeoJSON, layers, markers and feature state.
-export function recoverWemapBasemap(
+export function manageBasemap(
 	map: MapView,
-	basemap: { style: StyleSpecification; provider: string },
-	fallback: () => StyleSpecification,
-	onFallback?: () => void,
+	initial: { style: StyleSpecification; provider: MapBasemapProvider },
+	streetStyle: () => StyleSpecification,
+	onChange: (provider: MapBasemapProvider) => void,
 ) {
-	if (basemap.provider !== "wemap") return;
-	const baseLayers = new Set(basemap.style.layers.map(({ id }) => id));
-	function recover() {
+	let active = initial;
+	let removed = false;
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	// Replace just the provider layers. A full style reload would also discard
+	// generated images, route layers and the current province's feature state.
+	function swap(next: typeof initial) {
+		if (removed) return;
 		clearTimeout(timer);
-		map.off("error", onError);
-		const current = map.getStyle();
-		const replacement = fallback();
-		for (const [id, source] of Object.entries(current?.sources ?? {})) {
-			if (!(id in basemap.style.sources)) replacement.sources[id] = source;
+		const previous = active;
+		active = next;
+		for (const { id } of [...previous.style.layers].reverse()) {
+			if (map.getLayer(id)) map.removeLayer(id);
 		}
-		replacement.layers = [
-			...replacement.layers,
-			...(current?.layers ?? []).filter(({ id }) => !baseLayers.has(id)),
-		];
-		map.setStyle(replacement);
-		onFallback?.();
+		for (const id of Object.keys(previous.style.sources)) {
+			if (map.getSource(id)) map.removeSource(id);
+		}
+		const before = map.getStyle().layers[0]?.id;
+		for (const [id, source] of Object.entries(next.style.sources))
+			map.addSource(id, source);
+		for (const layer of next.style.layers) map.addLayer(layer, before);
+		onChange(next.provider);
 	}
-	function onError({ error }: { error: unknown }) {
-		if (isWemapAssetError(error)) recover();
+	function restoreStreets() {
+		swap({ style: streetStyle(), provider: "openstreetmap" });
 	}
-	const timer = setTimeout(recover, basemapTimeoutMs);
-	map.on("error", onError);
-	map.once("load", () => clearTimeout(timer));
-	map.once("remove", () => clearTimeout(timer));
+	function handleError({ error }: { error: unknown }) {
+		// MapLibre cancels pending requests on pan and source removal.
+		if (error instanceof Error && error.name === "AbortError") return;
+		const provider = assetProvider(error);
+		if (!provider) {
+			console.error(error);
+			return;
+		}
+		// In-flight requests from a retired provider can fail as a group.
+		if (provider !== active.provider) return;
+		if (provider !== "openstreetmap") {
+			restoreStreets();
+			return;
+		}
+		swap({
+			provider: "local",
+			style: {
+				version: 8,
+				sources: {},
+				layers: [
+					{
+						id: "local-background",
+						type: "background",
+						paint: { "background-color": "#d6e8ef" },
+					},
+				],
+			},
+		});
+	}
+	map.on("error", handleError);
+	if (initial.provider === "wemap") {
+		timer = setTimeout(restoreStreets, basemapTimeoutMs);
+		map.once("load", () => clearTimeout(timer));
+	}
+	map.once("remove", () => {
+		removed = true;
+		clearTimeout(timer);
+		map.off("error", handleError);
+	});
+	return restoreStreets;
+}
+
+async function loadOpenFreeMapStyle(
+	signal: AbortSignal,
+): Promise<StyleSpecification> {
+	const styleRes = await fetch("https://tiles.openfreemap.org/styles/bright", {
+		signal: AbortSignal.any([signal, AbortSignal.timeout(2_000)]),
+	});
+	if (!styleRes.ok) throw new Error("OpenFreeMap unavailable");
+	const fetched = (await styleRes.json()) as StyleSpecification;
+	if (
+		fetched.version !== 8 ||
+		!fetched.sources ||
+		!Array.isArray(fetched.layers) ||
+		!fetched.layers.length
+	)
+		throw new Error("Invalid OpenFreeMap style");
+	delete fetched.center;
+	delete fetched.zoom;
+	// The fallback supplies transliterations; use them instead of a
+	// second label line that depends on locally installed glyphs.
+	for (const layer of fetched.layers) {
+		if (layer.type !== "symbol" || !layer.layout) continue;
+		const label = layer.layout["text-field"];
+		if (
+			Array.isArray(label) &&
+			label[0] === "case" &&
+			JSON.stringify(label[1]) === '["has","name:nonlatin"]'
+		) {
+			layer.layout["text-field"] = [
+				"coalesce",
+				["get", "name:latin"],
+				["get", "name_en"],
+				["get", "name"],
+			];
+		}
+	}
+	return fetched;
 }
 
 export async function loadBasemap<T>(
@@ -132,6 +213,14 @@ export async function loadBasemap<T>(
 			provider: "wemap",
 		};
 	} catch {
-		return { style: fallback(), provider: "openstreetmap" };
+		if (signal.aborted) return { style: fallback(), provider: "openstreetmap" };
+		try {
+			return {
+				style: await loadOpenFreeMapStyle(signal),
+				provider: "openfreemap",
+			};
+		} catch {
+			return { style: fallback(), provider: "openstreetmap" };
+		}
 	}
 }

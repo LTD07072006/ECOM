@@ -66,7 +66,7 @@ export const PROJECT_TRACK_OPTIONS: ReadonlyArray<{
 			en: "Retail Distribution & E-Commerce",
 		},
 		summary: {
-			vi: "Không cần PCCC/Xây dựng cho trụ sở văn phòng; cần kiểm tra Giấy phép kinh doanh & lập cơ sở bán lẻ (ENT).",
+			vi: "Không cần PCCC/Xây dựng công nghiệp cho mặt bằng bán lẻ thuê; cần kiểm tra Giấy phép kinh doanh & lập cơ sở bán lẻ (ENT).",
 			en: "Skips industrial construction/EIA permits for leased retail premises; verify Business License & Economic Needs Test (ENT).",
 		},
 	},
@@ -214,7 +214,7 @@ export const FDI_LICENSING_STEPS: readonly LicensingStep[] = [
 		order: 5,
 		title: {
 			vi: "Thẩm duyệt thiết kế Phòng cháy chữa cháy (PCCC)",
-			en: "Fire Prevention & Fighting (FPT) Design Appraisal",
+			en: "Fire safety design appraisal",
 		},
 		authority: {
 			vi: "Phòng Cảnh sát PCCC & CNCH Công an cấp tỉnh (hoặc Cục C07 cho công trình đặc biệt)",
@@ -266,7 +266,7 @@ export const FDI_LICENSING_STEPS: readonly LicensingStep[] = [
 				"Hồ sơ cấp Giấy phép kinh doanh & giải trình nhu cầu kinh tế ENT nếu lập điểm bán lẻ thứ 2 trở đi > 500 m²",
 			],
 			en: [
-				"Construction design drawings backed by FPT & EIA approvals (for new factory/warehouse build)",
+				"Construction design drawings with fire safety and EIA approvals (for new factory/warehouse build)",
 				"Trading/Business License dossier & Economic Needs Test (ENT) review for 2nd+ retail outlet > 500 sqm",
 			],
 		},
@@ -324,7 +324,61 @@ export function sanitizeCompletedByTrack(
 }
 
 export function getRoadmapForTrack(track: ProjectTrack): LicensingStep[] {
-	return FDI_LICENSING_STEPS.filter((step) => step.requiredFor.includes(track));
+	return FDI_LICENSING_STEPS.filter((step) =>
+		step.requiredFor.includes(track),
+	).map((step) => {
+		if (step.id !== "construction-or-retail-license") return step;
+		if (track === "retail") {
+			return {
+				...step,
+				title: {
+					vi: "Giấy phép kinh doanh & lập cơ sở bán lẻ (ENT)",
+					en: "Retail Business License & ENT Check",
+				},
+				authority: {
+					vi: "Sở Công Thương",
+					en: "Dept. of Industry & Trade (DOIT)",
+				},
+				documents: {
+					vi: [
+						"Hồ sơ cấp Giấy phép kinh doanh & giải trình nhu cầu kinh tế ENT nếu lập điểm bán lẻ thứ 2 trở đi > 500 m²",
+					],
+					en: [
+						"Trading/Business License dossier & Economic Needs Test (ENT) review for 2nd+ retail outlet > 500 sqm",
+					],
+				},
+				legalBasis: "Decree 09/2018/ND-CP (Retail)",
+				notes: {
+					vi: "Không cần PCCC/Xây dựng công nghiệp cho mặt bằng bán lẻ thuê; cơ sở bán lẻ không phát sinh khí thải/nước thải công nghiệp được miễn ĐTM.",
+					en: "Skips industrial construction/EIA permits for leased retail premises; retail outlets without industrial effluent/emissions are exempt from EIA.",
+				},
+			};
+		}
+		return {
+			...step,
+			title: {
+				vi: "Giấy phép xây dựng",
+				en: "Construction Permit",
+			},
+			authority: {
+				vi: "Ban Quản lý KCN / Sở Xây dựng",
+				en: "IP Board / Dept. of Construction",
+			},
+			documents: {
+				vi: [
+					"Bản vẽ thiết kế bản vẽ thi công kèm kết quả thẩm duyệt PCCC & môi trường (nếu xây nhà máy)",
+				],
+				en: [
+					"Construction design drawings with fire safety and EIA approvals (for new factory/warehouse build)",
+				],
+			},
+			legalBasis: "Law on Construction 2014 (amended 2020)",
+			notes: {
+				vi: "Thuê nhà xưởng xây sẵn (RBF) trong KCN đạt chuẩn có thể rút ngắn đáng kể thời gian thi công cải tạo nội thất.",
+				en: "Leasing a pre-certified Ready-Built Factory (RBF) inside an IP avoids ground-up construction permit lead times.",
+			},
+		};
+	});
 }
 
 export function estimateTimelineSummary(

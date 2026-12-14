@@ -1,5 +1,6 @@
 "use client";
 
+import { unitLabel } from "../../lib/i18n/data-labels";
 import { useI18n } from "../../lib/i18n/provider";
 import { buildSurveyDistributionCharts } from "./decision-charts";
 import type { PublishedSurveyStudy } from "./survey-evidence-repository";
@@ -75,11 +76,6 @@ export function SurveyDistributionChart({
 							? "Phân bố kết quả khảo sát khách hàng"
 							: "Customer survey results"}
 					</h3>
-					<p className="muted">
-						{isVi
-							? "Kênh mua sắm, mức sẵn sàng chi trả và nhu cầu chưa đáp ứng theo từng tỉnh."
-							: "Channel preference, willingness to pay and unmet needs by province."}
-					</p>
 				</div>
 			</div>
 			<div className="decision-chart-grid">
@@ -130,7 +126,7 @@ export function SurveyDistributionChart({
 								className="decision-chart-svg"
 								viewBox={`0 0 495 ${svgHeight}`}
 								role="img"
-								aria-label={`${chart.questionCode} distribution`}
+								aria-label={`${chart.questionCode} — ${isVi ? chart.prompt.vi : chart.prompt.en}`}
 							>
 								<title>{`${chart.questionCode}: ${isVi ? chart.prompt.vi : chart.prompt.en}`}</title>
 								{rows.map((row, idx) => {
@@ -185,8 +181,11 @@ export function SurveyDistributionChart({
 														fill="currentColor"
 														style={{ fontVariantNumeric: "tabular-nums" }}
 													>
-														{formatNumber(row.valuePercent)}% (n=
-														{row.sampleSize})
+														{formatNumber(row.valuePercent, {
+															minimumFractionDigits: 1,
+															maximumFractionDigits: 1,
+														})}
+														% (n={formatNumber(row.sampleSize)})
 													</text>
 												</>
 											) : (
@@ -198,7 +197,7 @@ export function SurveyDistributionChart({
 													style={{ fontVariantNumeric: "tabular-nums" }}
 												>
 													{row.valueNumeric !== null
-														? `${formatNumber(row.valueNumeric)} ${row.unit}`
+														? `${formatNumber(row.valueNumeric)} ${unitLabel(locale, row.unit)}`
 														: "— (N/A)"}
 												</text>
 											)}

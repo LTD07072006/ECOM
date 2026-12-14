@@ -137,6 +137,49 @@
 	content: "";
 }
 
+.site-nav--bar .site-nav-link[data-optimistic="true"] {
+	color: var(--shell-on-ink);
+	background: var(--shell-ink-raised);
+	border-bottom-color: var(--shell-on-ink-accent);
+	font-weight: 600;
+}
+
+.site-nav-loading-bar {
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	height: 2.5px;
+	overflow: hidden;
+	pointer-events: none;
+	z-index: 5;
+}
+
+.site-nav-loading-bar::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	width: 45%;
+	background: var(--shell-on-ink-accent);
+	animation: site-nav-slide 0.9s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes site-nav-slide {
+	0% {
+		transform: translateX(-100%);
+	}
+	100% {
+		transform: translateX(320%);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.site-nav-loading-bar::after {
+		width: 100%;
+		animation: none;
+	}
+}
+
 .site-nav--bar .site-nav-link:hover {
 	color: var(--shell-on-ink);
 	background: var(--shell-ink-raised);

@@ -82,6 +82,14 @@ test("buildUnifiedMarketEntryDossier captures all 4 layers, 2025-2026 statutes, 
 	const mdEn = formatMarketEntryDossierMarkdown(dossier, "en");
 	expect(mdEn).toContain("UNIFIED MARKET ENTRY DOSSIER");
 	expect(mdEn).toContain("Remaining Data Gaps & Recommended Fieldwork");
+	for (const text of [mdVi, mdEn])
+		expect(text).not.toMatch(/\b(?:M03|R4|T0[1-6])\b/);
+	expect(mdVi).toContain(
+		dossier.layer3_competitiveLandscape.summary.disclosure.vi,
+	);
+	expect(mdEn).toContain(
+		dossier.layer3_competitiveLandscape.summary.disclosure.en,
+	);
 });
 
 test("buildUnifiedMarketEntryDossier includes verified actors and 5 needs/wants indicators when verified", () => {

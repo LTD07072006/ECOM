@@ -13,11 +13,36 @@ export type SiteVisitState = {
 	compareCandidates?: SiteVisitCandidate[];
 };
 
+export const DEFAULT_PINNED_LABELS = {
+	en: "Pinned location",
+	vi: "Vị trí đã ghim",
+} as const;
+
+export function isDefaultPinnedLabel(label: string): boolean {
+	const normalized = label.trim().toLowerCase();
+	return (
+		normalized === DEFAULT_PINNED_LABELS.en.toLowerCase() ||
+		normalized === DEFAULT_PINNED_LABELS.vi.toLowerCase()
+	);
+}
+
+export function defaultPinnedLabel(locale: "vi" | "en" = "en"): string {
+	return locale === "vi" ? DEFAULT_PINNED_LABELS.vi : DEFAULT_PINNED_LABELS.en;
+}
+
+export function displayCandidateLabel(
+	label: string,
+	locale: "vi" | "en",
+): string {
+	return isDefaultPinnedLabel(label) ? defaultPinnedLabel(locale) : label;
+}
+
 export function createPinnedCandidate(
 	longitude: number,
 	latitude: number,
+	locale: "vi" | "en" = "en",
 ): SiteVisitCandidate {
-	return { label: "Pinned location", longitude, latitude };
+	return { label: defaultPinnedLabel(locale), longitude, latitude };
 }
 
 export const SITE_VISIT_OWNED_PARAMS = [

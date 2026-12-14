@@ -18,18 +18,22 @@ const INLINE_COPY_FILES = [
 	"src/features/decision/ProvinceComparisonCharts.tsx",
 	"src/features/decision/SurveyDistributionChart.tsx",
 	"src/features/decision/MarketActorsPanel.tsx",
+	"src/features/decision/executive-brief.ts",
 	"src/features/decision/TcoModelPanel.tsx",
 ];
 
 // Internal process vocabulary that must not reach a public label: sales phrasing,
 // the upstream AI vendor name, spec section numbers and walkthrough control codes.
-// "M03" stays in the market-actor disclosure because it names the verification
-// control the reader is being told about.
 const BANNED_IN_PUBLIC_COPY: Array<[RegExp, string]> = [
 	[/1-Click/, "sales phrasing"],
 	[/xKiro/, "internal AI vendor name"],
 	[/§\d/, "spec section reference"],
 	[/\b(?:Flow )?T0\d\b/, "internal walkthrough code"],
+	[/\bM03\/R4\b/, "internal verification code"],
+	[
+		/Khoảng trống vàng|Blue Ocean|White-space|AI Copilot|Giả thuyết BTL/i,
+		"marketing copy",
+	],
 ];
 
 const root = join(import.meta.dir, "../..");

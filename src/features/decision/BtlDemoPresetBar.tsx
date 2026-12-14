@@ -7,6 +7,7 @@ import type { BtlDemoStep } from "./btl-demo-preset";
 export function BtlDemoPresetBar({
 	steps,
 	loaded,
+	hydrated = true,
 	guideOpen,
 	selectedProvinceNames,
 	canExport,
@@ -22,6 +23,7 @@ export function BtlDemoPresetBar({
 }: {
 	steps: readonly BtlDemoStep[];
 	loaded: boolean;
+	hydrated?: boolean;
 	guideOpen: boolean;
 	selectedProvinceNames: readonly string[];
 	canExport: boolean;
@@ -47,18 +49,14 @@ export function BtlDemoPresetBar({
 			<div className="legal-readiness-header">
 				<div>
 					<h2 id="btl-demo-title">
-						{isVi ? "Kịch bản trình diễn nhanh" : "Quick demo scenario"}
+						{isVi ? "Kịch bản mẫu" : "Sample scenario"}
 					</h2>
-					<p className="muted">
-						{isVi
-							? "Nạp sẵn ngành Bán lẻ, Hà Nội · TP.HCM · Đà Nẵng và giả thuyết mẫu; dữ liệu khảo sát đã xác minh vẫn để trống."
-							: "Prefills the Retail sector, Ha Noi · HCMC · Da Nang and sample assumptions; verified survey evidence stays empty."}
-					</p>
 				</div>
 				<div className="action-row">
 					<button
 						type="button"
 						className="btn btn-primary btn-sm"
+						disabled={!hydrated}
 						onClick={onLoadPreset}
 					>
 						{isVi ? "Nạp kịch bản mẫu" : "Load demo scenario"}
@@ -81,11 +79,11 @@ export function BtlDemoPresetBar({
 						>
 							{guideOpen
 								? isVi
-									? "Ẩn hướng dẫn"
-									: "Hide demo guide"
+									? "Ẩn lối tắt"
+									: "Hide shortcuts"
 								: isVi
-									? "Mở hướng dẫn"
-									: "Show demo guide"}
+									? "Mở lối tắt"
+									: "Show shortcuts"}
 						</button>
 					)}
 				</div>
@@ -94,25 +92,19 @@ export function BtlDemoPresetBar({
 			{loaded && guideOpen && (
 				<div className="btl-demo-guide">
 					{selectedProvinceNames.length > 0 && (
-						<p className="muted">
-							<strong>{isVi ? "Địa bàn đã nạp:" : "Loaded provinces:"}</strong>{" "}
-							{selectedProvinceNames.join(" · ")}
-						</p>
+						<p className="muted">{selectedProvinceNames.join(" · ")}</p>
 					)}
 					<ol className="legal-checklist">
 						{steps.map((step) => (
 							<li key={step.code} className="legal-checklist-item">
 								<div className="legal-item-head">
 									<strong>{pick(step.title)}</strong>
-									<span className="status-badge status-badge--info">
-										{step.code}
-									</span>
 								</div>
 								<p className="muted">{pick(step.description)}</p>
 								<div className="action-row">
 									{step.action === "map" && (
 										<Link href="/" className="btn btn-quiet btn-sm">
-											{isVi ? "Mở Bản đồ (/)" : "Open Map (/)"}
+											{isVi ? "Mở bản đồ" : "Open map"}
 										</Link>
 									)}
 									{step.action === "compare" && (
@@ -139,7 +131,7 @@ export function BtlDemoPresetBar({
 											className="btn btn-quiet btn-sm"
 											onClick={onTriggerWhatIf}
 										>
-											{isVi ? "Xem Xếp hạng What-if" : "Show What-If Ranking"}
+											{isVi ? "Xem xếp hạng What-if" : "Show What-If ranking"}
 										</button>
 									)}
 									{step.action === "ai_chat" && (
@@ -148,7 +140,7 @@ export function BtlDemoPresetBar({
 											className="btn btn-quiet btn-sm"
 											onClick={onOpenAiChat}
 										>
-											{isVi ? "Mở Trợ lý AI" : "Open AI assistant"}
+											{isVi ? "Mở trợ lý" : "Open assistant"}
 										</button>
 									)}
 									{step.action === "export_dossier" && (
@@ -159,7 +151,7 @@ export function BtlDemoPresetBar({
 												disabled={!canExport}
 												onClick={onExportDossierMd}
 											>
-												{isVi ? "Xuất Hồ sơ (.md)" : "Export Dossier (.md)"}
+												{isVi ? "Xuất hồ sơ (.md)" : "Export dossier (.md)"}
 											</button>
 											<button
 												type="button"
@@ -167,7 +159,7 @@ export function BtlDemoPresetBar({
 												disabled={!canExport}
 												onClick={onExportDossierJson}
 											>
-												{isVi ? "Xuất Hồ sơ (.json)" : "Export Dossier (.json)"}
+												{isVi ? "Xuất hồ sơ (.json)" : "Export dossier (.json)"}
 											</button>
 											{onOpenPdfReport && (
 												<button
@@ -175,9 +167,7 @@ export function BtlDemoPresetBar({
 													className="btn btn-primary btn-sm"
 													onClick={onOpenPdfReport}
 												>
-													{isVi
-														? "Xuất Báo cáo PDF A4"
-														: "Export PDF Report (A4)"}
+													{isVi ? "Xuất PDF (A4)" : "Export PDF (A4)"}
 												</button>
 											)}
 										</>

@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import type { TransactionSql } from "postgres";
 import { z } from "zod";
 import {
@@ -15,13 +16,19 @@ import {
 	segmentProfileSchema,
 } from "../decision/survey-framework";
 import { loadPublishedGeography } from "../geography/database-repository";
+import {
+	CUSTOMER_RESEARCH_STUDY_CODE_PREFIX,
+	distinctChannels,
+	SEED_CUSTOMER_RECORDS,
+	toCustomerResearchStudyCode,
+} from "./data";
 import type {
 	ChannelPreference,
 	CustomerResearchRecord,
 	CustomerType,
 } from "./types";
 
-export const CUSTOMER_RESEARCH_STUDY_CODE_PREFIX = "CR-";
+export { CUSTOMER_RESEARCH_STUDY_CODE_PREFIX, toCustomerResearchStudyCode };
 
 const STUDY_SECTOR_MAP: Record<string, SectorId> = {
 	retail: "retail",
@@ -37,60 +44,72 @@ const channelSchema = z.object({
 	sharePercent: z.number().min(0).max(100),
 });
 
-export const customerResearchRecordSchema = z.object({
-	id: z.string().trim().min(1).max(60),
-	provinceCode: z
-		.string()
-		.trim()
-		.regex(/^\d{2}$/, "Province admin code must be 2 digits"),
-	provinceName: z.string().trim().min(1).max(120),
-	wardOrCommune: z.string().trim().max(120),
-	sector: z.string().trim().min(1).max(40),
-	customerType: z.enum(["b2c", "b2b"]),
-	segmentLabel: z.string().trim().max(160),
-	demographicsOrOrg: z.string().trim().max(240),
-	painPoint: z.string().trim().max(400),
-	unmetNeedsRate: z.number().min(0).max(100),
-	preferredChannels: z
-		.array(channelSchema)
-		.min(1)
-		.max(6)
-		.refine(
-			(channels) =>
-				Math.round(
-					channels.reduce((sum, item) => sum + item.sharePercent, 0),
-				) === 100,
-			"Preferred channel shares must sum to 100",
-		),
-	wtpBand: z.string().trim().max(160),
-	purchaseFrequency: z.string().trim().max(160),
-	sampleSize: z.number().int().min(1).max(1_000_000),
-	periodLabel: z.string().trim().min(2).max(40),
-	sourceLabel: z.string().trim().min(2).max(180),
-	origin: z.enum(["seed", "user"]),
-	createdAt: z.string().trim().min(4).max(60),
-});
+export const customerResearchRecordSchema = z
+	.object({
+		id: z
+			.string()
+			.trim()
+			.regex(/^(?!CR-)[A-Za-z0-9._-]{1,60}$/i),
+		provinceCode: z
+			.string()
+			.trim()
+			.regex(/^\d{2}$/, "Province admin code must be 2 digits"),
+		provinceName: z.string().trim().min(1).max(120),
+		wardOrCommune: z.string().trim().max(120),
+		sector: z
+			.string()
+			.trim()
+			.min(1)
+			.max(40)
+			.regex(/^[^|[\]]+$/),
+		customerType: z.enum(["b2c", "b2b"]),
+		segmentLabel: z.string().trim().max(160),
+		demographicsOrOrg: z.string().trim().max(240),
+		painPoint: z.string().trim().max(400),
+		unmetNeedsRate: z.number().min(0).max(100),
+		preferredChannels: z
+			.array(channelSchema)
+			.min(1)
+			.max(6)
+			.refine(distinctChannels, "Channel names must be distinct")
+			.refine(
+				(channels) =>
+					Math.round(
+						channels.reduce((sum, item) => sum + item.sharePercent, 0),
+					) === 100,
+				"Preferred channel shares must sum to 100",
+			),
+		wtpBand: z.string().trim().max(160),
+		purchaseFrequency: z.string().trim().max(160),
+		sampleSize: z.number().int().min(1).max(1_000_000),
+		periodLabel: z.string().trim().min(2).max(40),
+		sourceLabel: z.string().trim().min(2).max(180),
+		origin: z.enum(["seed", "user"]),
+		createdAt: z.string().trim().min(4).max(60),
+	})
+	.refine(
+		(record) =>
+			record.origin === "seed"
+				? SEED_CUSTOMER_RECORDS.some((seed) => isDeepStrictEqual(seed, record))
+				: !/^seed-/i.test(record.id),
+		"Reserved demo record",
+	);
 
 export const customerResearchSyncPayloadSchema = z.union([
 	z.object({ record: customerResearchRecordSchema }).strict(),
 	z
 		.object({
-			records: z.array(customerResearchRecordSchema).min(1).max(25),
+			records: z
+				.array(customerResearchRecordSchema)
+				.min(1)
+				.max(25)
+				.refine((rows) => new Set(rows.map((r) => r.id)).size === rows.length),
 		})
 		.strict(),
 ]);
 
 export function toStudySector(sector: string): SectorId {
 	return STUDY_SECTOR_MAP[sector.trim().toLowerCase()] ?? "retail";
-}
-
-export function toCustomerResearchStudyCode(idOrCode: string): string {
-	const clean = idOrCode
-		.trim()
-		.replace(/^CR-/i, "")
-		.replace(/[^A-Za-z0-9._-]/g, "-")
-		.slice(0, 60);
-	return `${CUSTOMER_RESEARCH_STUDY_CODE_PREFIX}${clean || "RECORD"}`;
 }
 
 function clampText(text: string, fallback: string, maxLen: number): string {
@@ -209,16 +228,17 @@ export function mapStudyToCustomerResearchRecords(
 	return unmetAggregates
 		.map((unmet): CustomerResearchRecord | null => {
 			const meta = provinceMetaByGeoId.get(unmet.geoId);
-			if (!meta) return null;
+			if (!meta || unmet.valuePercent === null) return null;
 
 			const channelAggs = study.aggregates.filter(
 				(agg) =>
 					agg.geoId === unmet.geoId &&
-					agg.questionCode.toUpperCase() === "PURCHASE_CHANNEL_PREFERENCE",
+					agg.questionCode.toUpperCase() === "PURCHASE_CHANNEL_PREFERENCE" &&
+					agg.valuePercent !== null,
 			);
 			const preferredChannels: ChannelPreference[] = channelAggs.map((ch) => ({
 				channel: ch.optionLabel,
-				sharePercent: Math.round(ch.valuePercent ?? 0),
+				sharePercent: ch.valuePercent ?? 0,
 			}));
 
 			const wtpAgg = study.aggregates.find(
@@ -242,7 +262,7 @@ export function mapStudyToCustomerResearchRecords(
 						: `${rawRecordId}-${meta.code}`,
 				provinceCode: meta.code,
 				provinceName: meta.name,
-				wardOrCommune: wardTag || meta.name,
+				wardOrCommune: wardTag,
 				sector: uiSector,
 				customerType,
 				segmentLabel: study.segment,
@@ -252,13 +272,10 @@ export function mapStudyToCustomerResearchRecords(
 					unmet.optionLabel ||
 					study.segmentProfile?.needsWants ||
 					study.title.vi,
-				unmetNeedsRate: Math.round(unmet.valuePercent ?? 0),
-				preferredChannels:
-					preferredChannels.length > 0
-						? preferredChannels
-						: [{ channel: "Sàn TMĐT", sharePercent: 100 }],
-				wtpBand: wtpAgg?.optionLabel ?? "100–300 nghìn đồng",
-				purchaseFrequency: freqAgg?.optionLabel ?? "Hàng tuần",
+				unmetNeedsRate: unmet.valuePercent,
+				preferredChannels,
+				wtpBand: wtpAgg?.optionLabel ?? "",
+				purchaseFrequency: freqAgg?.optionLabel ?? "",
 				sampleSize: unmet.sampleSize,
 				periodLabel: study.periodLabel,
 				sourceLabel: study.sourceName,
@@ -294,6 +311,8 @@ export async function loadPersistedCustomerResearchRecords(
 		if (read.status === "unavailable" || budget.signal?.aborted) {
 			return { mode: "unavailable", records: [] };
 		}
+		// No published study needs a geography lookup on an empty release.
+		if (!read.studies.length) return { mode: "database", records: [] };
 
 		const releaseProvinces = await databasePool().begin(
 			"isolation level repeatable read read only",
@@ -354,6 +373,8 @@ export async function loadPersistedCustomerResearchRecords(
 	}
 }
 
+export class ProtectedSurveyError extends Error {}
+
 export class CustomerResearchProvinceNotFoundError extends Error {
 	constructor(provinceCode: string) {
 		super(`Province admin code '${provinceCode}' not found.`);
@@ -401,14 +422,24 @@ async function writeCustomerResearchRecord(
 		throw new CustomerResearchProvinceNotFoundError(record.provinceCode);
 	}
 
-	const [existing] = await tx<{ study_id: string }[]>`
-      select study_id from market_entry.survey_studies
-      where code = ${code} limit 1
+	const [existing] = await tx<
+		{ study_id: string; is_demo: boolean; method: string }[]
+	>`
+      select study_id, is_demo, method from market_entry.survey_studies
+      where code = ${code} for update
     `;
 
 	let studyId: string;
 	if (existing) {
 		studyId = existing.study_id;
+		if (
+			!existing.is_demo ||
+			!existing.method.startsWith("MIS Customer Research [") ||
+			parseMetaTag(existing.method, "origin") !== record.origin
+		)
+			throw new ProtectedSurveyError();
+		// A repeated demo import must never rewrite seeded questions or aggregates.
+		if (record.origin === "seed") return { studyId, code, sector };
 		await tx`
         update market_entry.survey_studies
         set sector = ${sector},
@@ -556,15 +587,24 @@ export function persistCustomerResearchRecords(
 	});
 }
 
-/** Retires a synced user/demo record without issuing DELETE on survey_studies (per ecom_runtime grants). */
+export function isRetirableSurveyCode(code: string) {
+	return (
+		/^CR-(?!seed-|CR-)[A-Za-z0-9._-]{1,60}$/i.test(code) &&
+		code.startsWith(CUSTOMER_RESEARCH_STUDY_CODE_PREFIX)
+	);
+}
+
+/** Retire only user studies written by the MIS research form. */
 export async function retireCustomerResearchRecord(
-	codeOrId: string,
+	code: string,
 ): Promise<boolean> {
-	const code = toCustomerResearchStudyCode(codeOrId);
+	if (!isRetirableSurveyCode(code)) return false;
 	const rows = await databasePool()<{ study_id: string }[]>`
     update market_entry.survey_studies
     set publication_status = 'retired'
     where code = ${code} and is_demo = true and publication_status <> 'retired'
+    and method like 'MIS Customer Research [ui_sector=%'
+    and (method like '%|origin=user]' or method like '%|origin=user|ward=%]')
     returning study_id
   `;
 	return rows.length > 0;

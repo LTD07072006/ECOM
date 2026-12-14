@@ -63,15 +63,15 @@ export function MarketActorsPanel({
 			{summary.status === "unavailable" ? (
 				<p className="banner banner--warning" role="status">
 					{isVi
-						? "Chưa có đối thủ, nhà phân phối hay nhà cung cấp nào đã kiểm chứng 4 mắt và rõ bản quyền nguồn (M03/R4) cho phạm vi đã chọn."
-						: "No four-eyes verified, licence-cleared competitors, distributors or suppliers exist for the selected scope (M03/R4)."}
+						? "Chưa có dữ liệu đối thủ, nhà phân phối hoặc nhà cung cấp đã xác minh cho phạm vi đã chọn."
+						: "No verified competitors, distributors or suppliers for the selected scope."}
 				</p>
 			) : (
 				<>
 					<div className="legal-summary">
 						<span>
 							{isVi
-								? `${summary.totalVerified} bản ghi đã kiểm chứng 4 mắt`
+								? `${summary.totalVerified} bản ghi đã xác minh`
 								: `${summary.totalVerified} verified records`}
 						</span>
 						{MARKET_ACTOR_KINDS.filter((k) => summary.byKind[k] > 0).map(

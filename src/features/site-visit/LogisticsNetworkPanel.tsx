@@ -31,6 +31,8 @@ export function LogisticsNetworkPanel({
 	onDestinationSelect,
 }: Props) {
 	const { t } = useI18n();
+	const [hydrated, setHydrated] = useState(false);
+	useEffect(() => setHydrated(true), []);
 	const [selectedCodes, setSelectedCodes] = useState<string[]>([]);
 	const [legs, setLegs] = useState<LogisticsOverviewLeg[]>([]);
 	const [pending, setPending] = useState(false);
@@ -129,6 +131,7 @@ export function LogisticsNetworkPanel({
 	return (
 		<section
 			className="site-visit-network"
+			aria-busy={!hydrated}
 			aria-labelledby="site-visit-network-title"
 		>
 			<div className="site-visit-network-heading">
@@ -145,6 +148,7 @@ export function LogisticsNetworkPanel({
 					<label key={destination.code}>
 						<input
 							type="checkbox"
+							disabled={!hydrated}
 							checked={selectedCodes.includes(destination.code)}
 							onChange={() => toggle(destination.code)}
 						/>

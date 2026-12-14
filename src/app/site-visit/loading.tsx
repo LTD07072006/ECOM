@@ -4,7 +4,7 @@ import { getI18n } from "../../lib/i18n/server";
 export default async function SiteVisitLoading() {
 	const { t } = await getI18n();
 	return (
-		<main id="main-content" className="site-visit-page" tabIndex={-1}>
+		<main id="site-visit-main" className="site-visit-page" tabIndex={-1}>
 			<header className="site-visit-hero">
 				<div>
 					<h1>{t("siteVisit.title")}</h1>

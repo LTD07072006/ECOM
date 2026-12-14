@@ -1,13 +1,14 @@
+import { reportUnavailable } from "../../lib/api-operations";
 import {
+	type CatalogSummary,
+	type ComparableCatalogResult,
 	checkDatabaseReadiness,
+	type DatabaseSearchOptions,
 	loadComparableDatabaseCatalog,
 	loadDatabaseCatalog,
 	loadDatabaseCatalogSummary,
-	searchDatabaseGeographies,
-	type CatalogSummary,
-	type ComparableCatalogResult,
-	type DatabaseSearchOptions,
 	type SearchGeographiesResult,
+	searchDatabaseGeographies,
 } from "./database-repository";
 import {
 	isLocalDemoCatalogEnabled,
@@ -17,7 +18,6 @@ import {
 	searchLocalBundleGeographies,
 } from "./local-bundle";
 import type { Catalog, Geography } from "./types";
-import { reportUnavailable } from "../../lib/api-operations";
 
 export function canUseDecisionCatalog(catalog: Catalog): boolean {
 	return (
@@ -138,6 +138,7 @@ export async function loadPublicCatalogSummary(): Promise<CatalogSummary> {
 			publicationStatus: "unavailable",
 			dataset: null,
 			coverage: {
+				communes: 0,
 				total: 0,
 				pointOnly: 0,
 				boundaryReady: 0,

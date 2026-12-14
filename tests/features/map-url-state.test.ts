@@ -20,6 +20,20 @@ const layerId = JSON.stringify([
 ]);
 const provinceId = "0a604040-a3e0-4706-b42d-7e9cc8a32108";
 
+test("shared local catalog UUID layers survive reload and preserve the selected period", () => {
+	const id = "6f7e77dc-0a9a-4792-a2ce-4ee9e537a20f";
+	expect(parseLayerId(id.toUpperCase())).toBe(id);
+	const state = {
+		layer: id,
+		year: 2023 as const,
+		province: "",
+		filter: { min: 0, max: 500 },
+		airports: false,
+	};
+	expect(readMapState(mapStateQuery(state))).toEqual(state);
+	expect(parseLayerId("6f7e77dc-0a9a-4792-a2ce-4ee9e537a20f-extra")).toBe("");
+});
+
 test("round-trips the shared map view through the query string", () => {
 	const query = mapStateQuery({
 		layer: layerId,
@@ -103,4 +117,38 @@ test("round-trips comparison and non-overlapping region ids via URL state", () =
 	expect(
 		readRegionIds(`?regionA=${id1},${id2}&regionB=${id2},${id3},bad`),
 	).toEqual([[id1, id2], [id3]]);
+});
+
+test("FE-03 restores registered derived layers, filters and an exact supported year", () => {
+	for (const code of [
+		"ECOM_PENETRATION",
+		"FULFILLMENT_COVERAGE",
+		"DELIVERY_SLA_HOURS",
+		"MARKET_WHITESPACE",
+	]) {
+		const layer = `ecom-derived::${code}`;
+		const state = {
+			layer,
+			year: 2022 as const,
+			filter: { min: 0, max: 50 },
+			airports: false,
+			province: "",
+		};
+		expect(readMapState(mapStateQuery(state))).toEqual(state);
+		expect(parseLayerId(`${layer}::ts-2022`)).toBe("");
+	}
+	expect(parseLayerId("ecom-derived::OTHER")).toBe("");
+	for (const year of ["", "2099", "2023.0", "2e3"])
+		expect(readMapState(`?year=${year}`).year).toBeUndefined();
+});
+
+test("only registered 2026 identifiers round-trip and infer the year", () => {
+	for (const layer of ["NSO_POP_PROJECTION-2026", "NIEF_GRDP_H1-2026"]) {
+		const state = readMapState(`?layer=${layer}&min=1`);
+		expect(state.layer).toBe(layer);
+		expect(state.year).toBe(2026);
+		expect(readMapState(mapStateQuery(state))).toEqual(state);
+		expect(parseLayerId(`${layer}-extra`)).toBe("");
+	}
+	expect(parseLayerId("OTHER-2026")).toBe("");
 });

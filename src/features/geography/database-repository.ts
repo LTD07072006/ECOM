@@ -1,14 +1,14 @@
-import type postgres from "postgres";
 import type { MultiPolygon, Polygon } from "geojson";
+import type postgres from "postgres";
 import {
 	type DatabaseDeadline,
 	databasePool,
 	runBudgetedStatement,
 } from "../../db/pool";
 import { safeSourceUrl } from "../../lib/source-url";
-import { searchTerms } from "./domain";
 import { defaultCohortOrderSql, usableCoverageSql } from "./cohort-policy";
 import { buildDerivedProvinceObservations } from "./derived-market-indicators";
+import { searchTerms } from "./domain";
 import type {
 	Catalog,
 	DatasetMetadata,
@@ -690,6 +690,7 @@ export async function loadProvinceMapSnapshot(
 }
 
 export type CatalogCoverage = {
+	communes: number;
 	total: number;
 	pointOnly: number;
 	boundaryReady: number;
@@ -714,6 +715,7 @@ export async function loadDatabaseCatalogSummary(): Promise<CatalogSummary> {
 					publicationStatus: "unpublished",
 					dataset: null,
 					coverage: {
+						communes: 0,
 						total: 0,
 						pointOnly: 0,
 						boundaryReady: 0,
@@ -722,7 +724,9 @@ export async function loadDatabaseCatalogSummary(): Promise<CatalogSummary> {
 				};
 			}
 
-			const [counts] = await sql<{ total: number; boundary_ready: number }[]>`
+			const [counts] = await sql<
+				{ total: number; communes: number; boundary_ready: number }[]
+			>`
       with latest_boundary as (
         select chosen.dataset_version_id
         from market_entry.dataset_versions chosen
@@ -739,6 +743,11 @@ export async function loadDatabaseCatalogSummary(): Promise<CatalogSummary> {
       )
       select
         count(*)::int as total,
+        (select count(*)::int from market_entry.geo_units child
+          where child.geography_version_id = ${release.geography_version_id}
+            and child.level = 'commune'
+            and child.valid_from <= current_date
+            and (child.valid_to is null or child.valid_to >= current_date)) as communes,
         count(boundary.geo_id)::int as boundary_ready
       from market_entry.geo_units as geo
       left join latest_boundary on true
@@ -757,6 +766,7 @@ export async function loadDatabaseCatalogSummary(): Promise<CatalogSummary> {
 				publicationStatus: "published",
 				dataset: toDataset(release),
 				coverage: {
+					communes: counts?.communes ?? 0,
 					total,
 					pointOnly: 0,
 					boundaryReady,
@@ -1286,7 +1296,7 @@ export async function checkDatabaseReadiness(): Promise<{
 	mode: Catalog["mode"];
 	publicationStatus: Catalog["publicationStatus"];
 }> {
-	return databasePool().begin(
+	return databasePool({ readinessProbe: true }).begin(
 		"isolation level repeatable read read only",
 		async (sql) => {
 			const release = await loadPublishedGeography(sql);

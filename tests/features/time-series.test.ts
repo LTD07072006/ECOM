@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { StatisticalLayer } from "../../src/features/map/layers";
+import { timelineLayers } from "../../src/features/map/provincial-2026";
+import data2026 from "../../src/features/map/provincial-2026.json";
 import { resolveLayerForYear } from "../../src/features/map/time-series";
 
 function makeLayer(
@@ -92,4 +94,45 @@ describe("time-series map layer resolver", () => {
 		expect(backcast2023.dataOrigin).toBe("backcast");
 		expect(backcast2023.layer.values.hn).toBeLessThan(1000);
 	});
+});
+
+test("FE-02 single published layers never borrow the requested year", () => {
+	const fdi = makeLayer("FDI", "2025", { a: 0 });
+	expect(resolveLayerForYear([fdi], fdi, 2022).year).toBe(2025);
+	const old = makeLayer("FDI", "2024", { a: 4 });
+	expect(resolveLayerForYear([old], old, 2025).year).toBe(2024);
+	expect(resolveLayerForYear([old, fdi], fdi, 2024).layer).toBe(old);
+});
+
+test("2026 joins by official code and never backcasts forward or compares partial periods", () => {
+	const pop = makeLayer("POP_AVG", "2025", { a: 1 });
+	const growth = makeLayer("GRDP_GROWTH", "2025", { a: 2 });
+	const retail = makeLayer("RETAIL_TOTAL", "2025", { a: 3 });
+	const layers = timelineLayers(
+		[pop, growth, retail],
+		[
+			{ id: "a", code: "01" },
+			{ id: "b", code: "79" },
+		],
+		true,
+	);
+	const p = resolveLayerForYear(layers, pop, 2026);
+	expect(p.dataOrigin).toBe("projection");
+	expect(p.layer.values).toEqual({ a: 8910556, b: 13907301 });
+	expect(p.deltaFrom2025Pct).toBeNull();
+	const g = resolveLayerForYear(layers, growth, 2026);
+	expect(g.layer.values).toEqual({ a: 8.22, b: 8.55 });
+	expect(g.layer.periodEnd).toBe("2026-06-30");
+	expect(g.deltaFrom2025Pct).toBeNull();
+	expect(g.dataOrigin).toBe("half-year");
+	for (const result of [p, g])
+		expect(resolveLayerForYear(layers, result.layer, 2026)).toEqual(result);
+	expect(resolveLayerForYear(layers, retail, 2026).year).toBe(2025);
+	expect(Object.keys(data2026.populationProjection)).toHaveLength(34);
+	expect(Object.keys(data2026.grdpGrowthH1)).toEqual(
+		Object.keys(data2026.populationProjection),
+	);
+	expect(
+		Object.values(data2026.populationProjection).reduce((a, b) => a + b, 0),
+	).toBe(102784475);
 });

@@ -18,6 +18,8 @@ import {
 export const dynamic = "force-dynamic";
 
 const MAP_CACHE_CONTROL = "public, max-age=300, stale-while-revalidate=3600";
+const LOCAL_DEMO_PROVINCES_ETAG = 'W/"local-demo-provinces-v1"';
+let cachedLocalDemoProvincesBody: string | null = null;
 
 function matchesEtag(header: string | null, etag: string): boolean {
 	if (!header) return false;
@@ -36,11 +38,38 @@ export function GET(request: Request) {
 	return observeApi("boundaries", request, () => provinces(request));
 }
 
-function demoOrUnavailable(failed = false) {
+function demoOrUnavailable(request: Request, failed = false) {
 	if (isLocalDemoCatalogEnabled()) {
-		const { dataset: localDataset, ...localFeatures } =
-			loadLocalBundleProvinceMap();
-		return json({ data: localFeatures, meta: { dataset: localDataset } });
+		if (
+			matchesEtag(
+				request.headers.get("if-none-match"),
+				LOCAL_DEMO_PROVINCES_ETAG,
+			)
+		) {
+			return new Response(null, {
+				status: 304,
+				headers: {
+					ETag: LOCAL_DEMO_PROVINCES_ETAG,
+					"Cache-Control": MAP_CACHE_CONTROL,
+				},
+			});
+		}
+		if (!cachedLocalDemoProvincesBody) {
+			const { dataset: localDataset, ...localFeatures } =
+				loadLocalBundleProvinceMap();
+			cachedLocalDemoProvincesBody = JSON.stringify({
+				data: localFeatures,
+				meta: { dataset: localDataset },
+			});
+		}
+		return new Response(cachedLocalDemoProvincesBody, {
+			status: 200,
+			headers: {
+				"Content-Type": "application/json; charset=utf-8",
+				ETag: LOCAL_DEMO_PROVINCES_ETAG,
+				"Cache-Control": MAP_CACHE_CONTROL,
+			},
+		});
 	}
 	reportUnavailable("boundaries");
 	if (failed)
@@ -59,7 +88,7 @@ async function provinces(request: Request) {
 			const candidate = buildProvinceMapEtag(tag);
 			return candidate !== null && matchesEtag(ifNoneMatch, candidate);
 		});
-		if (!snapshot) return demoOrUnavailable();
+		if (!snapshot) return demoOrUnavailable(request);
 		const etag = buildProvinceMapEtag(snapshot.tag) ?? "";
 		if (!snapshot.data) {
 			return new Response(null, {
@@ -68,7 +97,7 @@ async function provinces(request: Request) {
 			});
 		}
 		if (!snapshot.dataset || !snapshot.data.features.length) {
-			return demoOrUnavailable();
+			return demoOrUnavailable(request);
 		}
 		return json(
 			{
@@ -87,6 +116,6 @@ async function provinces(request: Request) {
 			},
 		);
 	} catch {
-		return demoOrUnavailable(true);
+		return demoOrUnavailable(request, true);
 	}
 }

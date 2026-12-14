@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { unitLabel } from "../../lib/i18n/data-labels";
 import { useI18n } from "../../lib/i18n/provider";
 import type { Profile } from "../geography/types";
 import {
@@ -21,16 +22,32 @@ export function ProvinceComparisonCharts({
 	weights: readonly number[];
 	sectorLabel: string;
 }) {
-	const { locale, formatNumber } = useI18n();
+	const { t, locale, formatNumber } = useI18n();
 	const isVi = locale === "vi";
 	const [mode, setMode] = useState<"bars" | "shape">("bars");
 
 	if (profiles.length < 2 || criteria.length === 0) return null;
 
-	const barData = buildProvinceComparisonChartData(profiles, criteria, weights);
-	const radarData = buildRadarChartData(profiles, criteria);
+	const labelFormatters = {
+		label: (criterion: CriterionDefinition) => t(criterion.labelKey),
+		unit: (unit: string) => unitLabel(locale, unit),
+	};
+	const barData = buildProvinceComparisonChartData(
+		profiles,
+		criteria,
+		weights,
+		labelFormatters,
+	);
+	const radarData = buildRadarChartData(profiles, criteria, {
+		cx: 280,
+		cy: 165,
+		radius: 102,
+		...labelFormatters,
+	});
 	const scatterData =
-		radarData === null ? buildTwoAxisScatterData(profiles, criteria) : null;
+		radarData === null
+			? buildTwoAxisScatterData(profiles, criteria, labelFormatters)
+			: null;
 
 	const shapeLabel = radarData
 		? isVi
@@ -49,16 +66,11 @@ export function ProvinceComparisonCharts({
 							? `Biểu đồ so sánh — ${sectorLabel}`
 							: `Comparison charts — ${sectorLabel}`}
 					</h3>
-					<p className="muted">
-						{isVi
-							? "Chuẩn hóa theo giá trị lớn nhất của từng chỉ tiêu trong các tỉnh đang chọn; ô thiếu giữ nguyên N/A."
-							: "Normalized to the maximum value per indicator across the selected provinces; missing values stay N/A."}
-					</p>
 				</div>
 				<div
 					className="decision-chart-tabs"
 					role="group"
-					aria-label="Chart view"
+					aria-label={isVi ? "Chế độ biểu đồ" : "Chart view"}
 				>
 					<button
 						type="button"
@@ -109,8 +121,8 @@ export function ProvinceComparisonCharts({
 					{barData.groups.map((group) => {
 						const rowHeight = 28;
 						const topPad = 14;
-						const labelWidth = 132;
-						const barTrackWidth = 230;
+						const labelWidth = 148;
+						const barTrackWidth = 214;
 						const valueColX = labelWidth + barTrackWidth + 10;
 						const svgWidth = 495;
 						const svgHeight = topPad + group.bars.length * rowHeight + 10;
@@ -149,7 +161,7 @@ export function ProvinceComparisonCharts({
 													fontSize="11"
 													fill="currentColor"
 												>
-													{bar.name.slice(0, 18)}
+													{bar.name.slice(0, 22)}
 												</text>
 												<rect
 													x={labelWidth}
@@ -206,7 +218,7 @@ export function ProvinceComparisonCharts({
 				<div className="decision-chart-subcard">
 					<svg
 						className="decision-chart-svg decision-chart-svg--radar"
-						viewBox="0 0 460 340"
+						viewBox="0 0 560 340"
 						role="img"
 						aria-label={shapeLabel}
 					>
@@ -234,28 +246,38 @@ export function ProvinceComparisonCharts({
 								/>
 							);
 						})}
-						{radarData.axes.map((axis) => (
-							<g key={axis.code}>
-								<line
-									x1={radarData.cx}
-									y1={radarData.cy}
-									x2={axis.endX}
-									y2={axis.endY}
-									stroke="#94a3b8"
-									strokeWidth="1"
-								/>
-								<text
-									x={axis.labelX}
-									y={axis.labelY}
-									fontSize="11"
-									fontWeight="600"
-									textAnchor="middle"
-									fill="currentColor"
-								>
-									{axis.code}
-								</text>
-							</g>
-						))}
+						{radarData.axes.map((axis) => {
+							const cos = Math.cos(axis.angleRad);
+							const anchor =
+								cos > 0.35 ? "start" : cos < -0.35 ? "end" : "middle";
+							const shortLabel =
+								axis.label.length > 26
+									? `${axis.label.slice(0, 24)}…`
+									: axis.label;
+							return (
+								<g key={axis.code}>
+									<title>{`${axis.label} (${axis.unit})`}</title>
+									<line
+										x1={radarData.cx}
+										y1={radarData.cy}
+										x2={axis.endX}
+										y2={axis.endY}
+										stroke="#94a3b8"
+										strokeWidth="1"
+									/>
+									<text
+										x={axis.labelX}
+										y={axis.labelY}
+										fontSize="11"
+										fontWeight="600"
+										textAnchor={anchor}
+										fill="currentColor"
+									>
+										{shortLabel}
+									</text>
+								</g>
+							);
+						})}
 						{radarData.polygons.map((poly) =>
 							poly.points ? (
 								<g key={poly.geoId}>
@@ -349,7 +371,7 @@ export function ProvinceComparisonCharts({
 							fill="currentColor"
 							transform="rotate(-90 18 124)"
 						>
-							{scatterData.yAxis.label}
+							{scatterData.yAxis.label} ({scatterData.yAxis.unit})
 						</text>
 						{scatterData.points.map((pt) => {
 							const cx = 64 + (pt.xPercent / 100) * 350;

@@ -1,0 +1,15 @@
+@media print {
+	body:has([data-testid="fdi-licensing-roadmap"]) .skip-link,
+	body:has([data-testid="fdi-licensing-roadmap"]) .site-header,
+	body:has([data-testid="fdi-licensing-roadmap"]) .chat-fab,
+	body:has([data-testid="fdi-licensing-roadmap"]) .dialog-backdrop,
+	body:has([data-testid="fdi-licensing-roadmap"]) .read-column > p > .btn {
+		display: none;
+	}
+
+	body:has([data-testid="fdi-licensing-roadmap"]) .read-page {
+		min-height: auto;
+		padding: 0;
+		background: #fff;
+	}
+}

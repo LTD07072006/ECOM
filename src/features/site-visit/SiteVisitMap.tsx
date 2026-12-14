@@ -4,26 +4,31 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import type { FeatureCollection, LineString, Point } from "geojson";
 import type {
 	GeoJSONSource,
-	Map as MapLibreMap,
 	MapLayerMouseEvent,
+	Map as MapLibreMap,
 	Marker as MapLibreMarker,
 	StyleSpecification,
 } from "maplibre-gl";
 import type React from "react";
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "../../lib/i18n/provider";
+import type { ProvinceMapData } from "../geography/types";
+import { disposeMap } from "../map/dispose-map";
 import type { LogisticsOverview } from "../map/logistics-overview";
 import { MapAttribution } from "../map/MapAttribution";
+import type { MapBasemapProvider } from "../map/map-attribution";
 import {
 	loadBasemap,
+	manageBasemap,
 	osmAttribution,
-	recoverWemapBasemap,
 } from "../map/wemap-basemap";
 import { type DriveContours, driveColors } from "./drive-time";
 import type { RouteAssessment } from "./route-assessment";
 import type { SiteContextProperties } from "./site-context";
 import {
 	createPinnedCandidate,
+	defaultPinnedLabel,
+	isDefaultPinnedLabel,
 	type SiteVisitCandidate,
 } from "./site-visit-state";
 
@@ -75,13 +80,16 @@ export function SiteVisitMap({
 	onDestinationSelect: (destinationCode: string) => void;
 	onContextSelect: (properties: SiteContextProperties) => void;
 }) {
-	const { t } = useI18n();
+	const { t, locale } = useI18n();
 	const [status, setStatus] = useState<"loading" | "ready" | "unavailable">(
 		"loading",
 	);
-	const [provider, setProvider] = useState<"wemap" | "openstreetmap">(
-		"openstreetmap",
-	);
+	const retryStreets = useRef<(() => void) | null>(null);
+	const [localSource, setLocalSource] = useState<{
+		label: string;
+		href: string | null;
+	} | null>(null);
+	const [provider, setProvider] = useState<MapBasemapProvider>("openstreetmap");
 	const container = useRef<HTMLDivElement>(null);
 	const mapRef = useRef<MapLibreMap>(null);
 	const candidateMarker = useRef<MapLibreMarker>(null);
@@ -90,12 +98,14 @@ export function SiteVisitMap({
 	const contextRef = useRef(context);
 	const driveContoursRef = useRef(driveContours);
 	const candidateRef = useRef(candidate);
+	const localeRef = useRef(locale);
 	const onCandidateChangeRef = useRef(onCandidateChange);
 	const onDestinationSelectRef = useRef(onDestinationSelect);
 	const onContextSelectRef = useRef(onContextSelect);
 	contextRef.current = context;
 	driveContoursRef.current = driveContours;
 	candidateRef.current = candidate;
+	localeRef.current = locale;
 	onCandidateChangeRef.current = onCandidateChange;
 	onDestinationSelectRef.current = onDestinationSelect;
 	onContextSelectRef.current = onContextSelect;
@@ -132,8 +142,11 @@ export function SiteVisitMap({
 					"top-right",
 				);
 				// A failed WeMap tile or style keeps the application layers and markers.
-				recoverWemapBasemap(map, basemap, fallbackStyle, () =>
-					setProvider("openstreetmap"),
+				retryStreets.current = manageBasemap(
+					map,
+					basemap,
+					fallbackStyle,
+					setProvider,
 				);
 				unavailableTimer = setTimeout(() => setStatus("unavailable"), 12_000);
 				// The constructor applies an object style synchronously, firing style.load
@@ -213,7 +226,11 @@ export function SiteVisitMap({
 					}
 					if (features.length > 0) return;
 					onCandidateChangeRef.current(
-						createPinnedCandidate(event.lngLat.lng, event.lngLat.lat),
+						createPinnedCandidate(
+							event.lngLat.lng,
+							event.lngLat.lat,
+							localeRef.current,
+						),
 					);
 				});
 				map.on("remove", () => clearTimeout(unavailableTimer));
@@ -228,10 +245,67 @@ export function SiteVisitMap({
 			for (const marker of networkMarkers.current) marker.remove();
 			networkMarkers.current = [];
 			candidateMarker.current?.remove();
-			mapRef.current?.remove();
+			disposeMap(mapRef.current);
 			mapRef.current = null;
 		};
 	}, []);
+	useEffect(() => {
+		const map = mapRef.current;
+		if (!map || provider !== "local") return;
+		const request = new AbortController();
+		const id = "local-provinces";
+		let onRender: (() => void) | undefined;
+		const draw = async () => {
+			const response = await fetch("/api/map/provinces", {
+				signal: request.signal,
+			}).catch(() => null);
+			if (!response?.ok) return;
+			const {
+				data,
+				meta,
+			}: {
+				data: Omit<ProvinceMapData, "dataset">;
+				meta: Pick<ProvinceMapData, "dataset">;
+			} = await response.json();
+			if (request.signal.aborted || !data.features.length || !meta.dataset)
+				return;
+			const before = map
+				.getStyle()
+				.layers.find((layer) => layer.type !== "background")?.id;
+			map.addSource(id, { type: "geojson", data });
+			map.addLayer(
+				{
+					id,
+					type: "fill",
+					source: id,
+					paint: { "fill-color": "#f5f2e8", "fill-outline-color": "#547871" },
+				},
+				before,
+			);
+			const source = meta.dataset.source;
+			const creditWhenLoaded = () => {
+				if (request.signal.aborted || !map.isSourceLoaded(id)) return;
+				map.off("render", creditWhenLoaded);
+				setLocalSource({
+					label: source.publisher,
+					href: source.url,
+				});
+			};
+			onRender = creditWhenLoaded;
+			map.on("render", creditWhenLoaded);
+		};
+		void draw().catch((error) => {
+			if (!request.signal.aborted) console.error(error);
+		});
+		return () => {
+			request.abort();
+			setLocalSource(null);
+			if (mapRef.current !== map) return;
+			if (onRender) map.off("render", onRender);
+			if (map.getLayer(id)) map.removeLayer(id);
+			if (map.getSource(id)) map.removeSource(id);
+		};
+	}, [provider]);
 	useEffect(() => {
 		const source = mapRef.current?.getSource(contextSource) as
 			| GeoJSONSource
@@ -256,8 +330,12 @@ export function SiteVisitMap({
 			candidateMarker.current.on("dragend", () => {
 				const position = candidateMarker.current?.getLngLat();
 				if (!position) return;
+				const currentLabel = candidateRef.current?.label;
 				onCandidateChangeRef.current({
-					label: candidateRef.current?.label ?? "Pinned location",
+					label:
+						!currentLabel || isDefaultPinnedLabel(currentLabel)
+							? defaultPinnedLabel(localeRef.current)
+							: currentLabel,
 					longitude: position.lng,
 					latitude: position.lat,
 				});
@@ -363,6 +441,24 @@ export function SiteVisitMap({
 			)}
 			{/* Basemap state and pin controls sit below the canvas, never over it. */}
 			<div className="site-visit-map-bar">
+				{status === "ready" && provider === "local" && (
+					<p className="site-visit-map-status" role="status">
+						{locale === "vi"
+							? localSource
+								? "Đang dùng ranh giới tỉnh. Không tải được bản đồ đường phố."
+								: "Không tải được bản đồ đường phố. Kiểm tra tọa độ trước khi đặt ghim."
+							: localSource
+								? "Using provincial boundaries. Street map unavailable."
+								: "Street map unavailable. Check coordinates before placing a pin."}{" "}
+						<button
+							type="button"
+							className="site-visit-inline-action"
+							onClick={() => retryStreets.current?.()}
+						>
+							{locale === "vi" ? "Thử lại" : "Retry"}
+						</button>
+					</p>
+				)}
 				{status !== "ready" || provider === "openstreetmap" ? (
 					<p className="site-visit-map-status" role="status">
 						{t(
@@ -386,7 +482,11 @@ export function SiteVisitMap({
 								const center = mapRef.current?.getCenter();
 								if (center)
 									onCandidateChange(
-										createPinnedCandidate(center.wrap().lng, center.lat),
+										createPinnedCandidate(
+											center.wrap().lng,
+											center.lat,
+											locale,
+										),
 									);
 							}}
 						>
@@ -394,7 +494,9 @@ export function SiteVisitMap({
 						</button>
 					</>
 				)}
-				{status === "ready" && <MapAttribution provider={provider} />}
+				{status === "ready" && (
+					<MapAttribution provider={provider} boundarySource={localSource} />
+				)}
 			</div>
 		</>
 	);

@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+import { serveOsmTiles } from "./osm-tiles";
+
 const base = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000";
 
 async function waitForMap(page: import("@playwright/test").Page) {
@@ -10,7 +12,9 @@ async function waitForMap(page: import("@playwright/test").Page) {
 	);
 }
 
-test("map credit names only the basemap that is drawing", async ({ page }) => {
+test("province map switches basemap without restoring the footer", async ({
+	page,
+}) => {
 	await page.route("**/api/site-visit/wemap/style.json", (route) =>
 		route.fulfill({
 			json: {
@@ -22,16 +26,20 @@ test("map credit names only the basemap that is drawing", async ({ page }) => {
 	);
 	await page.goto(base, { waitUntil: "domcontentloaded" });
 	await waitForMap(page);
-	const credit = page.locator(".province-map-credit");
-	await expect(credit).toContainText("Powered by WeMap");
-	await expect(credit).toContainText("OpenStreetMap");
-	await expect(credit).not.toContainText("OpenFreeMap");
-	await expect(credit.getByRole("link", { name: "Credits" })).toHaveAttribute(
-		"href",
-		"/credits",
-	);
+	const checkCanvas = async (provider: string) => {
+		const map = page.locator(".province-map");
+		await expect(map).toHaveAttribute("data-basemap-provider", provider);
+		await expect(map).toHaveAttribute("data-map-painted", "true");
+		await expect(map.locator("canvas")).toBeVisible();
+		await expect(
+			page.locator(
+				".province-map-credit, .map-stage [data-map-attribution], .map-stage a[href='/credits']",
+			),
+		).toHaveCount(0);
+		await expect(page.locator(".map-hud-bar .map-fit-btn")).toBeVisible();
+	};
+	await checkCanvas("wemap");
 
-	// The fallback drops the WeMap mark and shows OpenFreeMap's required text.
 	await page.unroute("**/api/site-visit/wemap/style.json");
 	await page.route("**/api/site-visit/wemap/style.json", (route) =>
 		route.fulfill({ status: 503 }),
@@ -51,13 +59,8 @@ test("map credit names only the basemap that is drawing", async ({ page }) => {
 		"openfreemap",
 		{ timeout: 25_000 },
 	);
-	await expect(credit).not.toContainText("Powered by WeMap");
-	await expect(credit).toContainText("OpenFreeMap");
-	await expect(credit).toContainText("© OpenMapTiles");
-	await expect(credit).toContainText("Data from OpenStreetMap");
-	await expect(
-		credit.getByRole("link", { name: "Data from OpenStreetMap" }),
-	).toHaveAttribute("href", "https://www.openstreetmap.org/copyright");
+	await waitForMap(page);
+	await checkCanvas("openfreemap");
 });
 
 test("credits page records the boundary release and licence", async ({
@@ -96,6 +99,10 @@ test("site-visit credit sits with the map and follows the provider", async ({
 	await page.route("**/api/site-visit/wemap/style.json", (route) =>
 		route.fulfill({ status: 503 }),
 	);
+	await page.route("https://tiles.openfreemap.org/styles/bright", (r) =>
+		r.fulfill({ status: 503 }),
+	);
+	await serveOsmTiles(page);
 	await page.goto(`${base}/site-visit`, { waitUntil: "domcontentloaded" });
 	const credit = page.locator(
 		".site-visit-map-bar [data-map-attribution]:not([data-map-attribution='none'])",

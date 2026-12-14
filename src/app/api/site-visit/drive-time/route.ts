@@ -2,8 +2,8 @@ import { z } from "zod";
 import { assessDriveTime } from "../../../../features/site-visit/drive-time-repository";
 import {
 	loadDriveTimeWithTraffic,
-	valhallaConfig,
 	ValhallaError,
+	valhallaConfig,
 } from "../../../../features/site-visit/valhalla";
 import { observeApi } from "../../../../lib/api-operations";
 import { error, json, readBoundedJson } from "../../../../lib/http";
@@ -42,6 +42,7 @@ export function POST(request: Request) {
 					{ headers: { "X-Api-Provider": "valhalla" } },
 				);
 			} catch (cause) {
+				if (request.signal.aborted) return new Response(null, { status: 499 });
 				if (!(cause instanceof ValhallaError)) throw cause;
 				return error(
 					"Unable to calculate road network contours.",

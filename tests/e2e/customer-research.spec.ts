@@ -128,7 +128,12 @@ test("refreshes a restored research snapshot after a successful sync", async ({
 	await page.route(SURVEYS_API, async (route) => {
 		if (route.request().method() === "POST") {
 			synced = true;
-			await route.fulfill({ status: 201, json: { data: { syncedCount: 1 } } });
+			await route.fulfill({
+				status: 201,
+				json: {
+					data: { syncedCount: 1, results: [{ code: "CR-sync-probe" }] },
+				},
+			});
 		} else {
 			reads += 1;
 			await route.fulfill({
@@ -146,10 +151,19 @@ test("refreshes a restored research snapshot after a successful sync", async ({
 			});
 		}
 	});
+	await page.addInitScript(
+		(record) => {
+			window.localStorage.setItem(
+				"ecom-customer-research-user-v1",
+				JSON.stringify([record]),
+			);
+		},
+		{ ...SEED_CUSTOMER_RECORDS[0], id: "sync-probe", origin: "user" },
+	);
 	await page.goto(`${baseUrl}/customer-research`);
 	const status = page.getByTestId("research-status");
 	await expect(status).toContainText(snapshot(data.records.length));
-	await page.getByRole("button", { name: "Sync to PostGIS" }).click();
+	await page.getByTestId("research-sync-user").click();
 	await expect(status).toContainText(snapshot(data.records.length + 1));
 	await page
 		.getByRole("link", { name: "Inspect evidence on /decision →" })
@@ -168,7 +182,7 @@ test("refreshes a restored research snapshot after a successful sync", async ({
 	expect(reads).toBe(3);
 });
 
-test("keeps the assistant call to action legible in every state", async ({
+test("keeps the assistant action and its empty-state replacement legible", async ({
 	page,
 	context,
 }) => {
@@ -185,13 +199,22 @@ test("keeps the assistant call to action legible in every state", async ({
 		"enabled CTA contrast",
 	).toBeGreaterThanOrEqual(4.5);
 
-	// Filters that match nothing disable the control; it must still be readable.
+	// Empty results replace the dashboard and its actions with two lines of guidance.
 	await page.getByLabel("Keyword (pain point, segment…)").fill("zzz-no-match");
-	await expect(cta).toBeDisabled();
+	await expect(cta).toHaveCount(0);
 	await expect(page.getByTestId("research-empty")).toBeVisible();
-	const disabled = await composedColors(page, '[data-testid="research-ai"]');
-	expect(
-		contrast(disabled.foreground, disabled.background),
-		"disabled CTA contrast",
-	).toBeGreaterThanOrEqual(4.5);
+	for (const child of ["first-child", "last-child"]) {
+		const colors = await composedColors(
+			page,
+			`[data-testid="research-empty"] p:${child}`,
+		);
+		expect(
+			contrast(colors.foreground, colors.background),
+			`empty state ${child} contrast`,
+		).toBeGreaterThanOrEqual(4.5);
+	}
+	await page
+		.getByRole("button", { name: "Reset filters", exact: true })
+		.click();
+	await expect(cta).toBeEnabled();
 });

@@ -1,4 +1,4 @@
-import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { type BrowserContext, expect, type Page, test } from "@playwright/test";
 
 const baseUrl = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000";
 const inkFrame = "rgb(20, 45, 67)";
@@ -414,4 +414,40 @@ test("f. an on-demand catalogue keeps server rendering and switching back withou
 	expect(errors).toEqual([]);
 
 	await ctx.close();
+});
+
+test("g. desktop Back clears the pending tab and VI/EN refreshes cached page headings", async ({
+	browser,
+}) => {
+	const { context: ctx, page } = await context(browser, "vi", 1366, 768);
+	try {
+		await page.goto(`${baseUrl}/investor-guide`);
+		const guide = page.locator('[data-testid="fdi-licensing-roadmap"]');
+		const bar = page.locator(".site-nav--bar");
+		await expect(guide).toHaveAttribute("aria-busy", "false");
+		await bar.locator('a[href="/decision"]').click();
+		await expect(page.locator(".decision-page-intro h1")).toHaveText(
+			"Khảo sát thị trường bán lẻ",
+		);
+		await page.goBack();
+		await expect(guide).toHaveAttribute("aria-busy", "false");
+		await expect(page.locator(".site-nav-loading-bar")).toHaveCount(0);
+		await expect(bar.locator("[data-optimistic]")).toHaveCount(0);
+		for (const [locale, guideTitle, decisionTitle] of [
+			["en", "Starting an investment in Vietnam", "Explore a retail market"],
+			["vi", "Chuẩn bị đầu tư tại Việt Nam", "Khảo sát thị trường bán lẻ"],
+		] as const) {
+			await page.locator("header .locale-switcher select").selectOption(locale);
+			await expect(page.locator("html")).toHaveAttribute("lang", locale);
+			await expect(page.locator(".read-column h1")).toHaveText(guideTitle);
+			await bar.locator('a[href="/decision"]').click();
+			await expect(page.locator(".decision-page-intro h1")).toHaveText(
+				decisionTitle,
+			);
+			await bar.locator('a[href="/investor-guide"]').click();
+			await expect(page.locator(".read-column h1")).toHaveText(guideTitle);
+		}
+	} finally {
+		await ctx.close();
+	}
 });

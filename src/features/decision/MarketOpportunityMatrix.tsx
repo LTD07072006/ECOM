@@ -1,8 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import type { Profile } from "../geography/types";
 import { useLocale } from "../../lib/i18n/provider";
+import type { Profile } from "../geography/types";
 import { ECOM_OPEN_CHAT_EVENT } from "./btl-demo-preset";
 
 export type OpportunityQuadrant =
@@ -187,11 +187,6 @@ export function MarketOpportunityMatrix({
 					<h2 id="opportunity-matrix-title">
 						{isVi ? "Ma trận cơ hội thị trường" : "Market opportunity matrix"}
 					</h2>
-					<p>
-						{isVi
-							? "So sánh quy mô cơ hội và sức mua tương đối giữa các tỉnh."
-							: "Compare relative market scale and purchasing power across provinces."}
-					</p>
 				</div>
 				<div
 					className="opportunity-matrix-toggle"
@@ -327,7 +322,9 @@ export function MarketOpportunityMatrix({
 						: QUADRANT_META[focused.quadrant].en}
 				</span>
 				<span>X: {format(focused.xValue)}</span>
-				<span>GRDP/người: {format(focused.yValue)}</span>
+				<span>
+					{isVi ? "GRDP/người" : "GRDP/cap"}: {format(focused.yValue)}
+				</span>
 				<span>
 					{isVi ? "Dân số" : "Population"}: {format(focused.population)}
 				</span>
@@ -349,9 +346,7 @@ export function MarketOpportunityMatrix({
 							: "Select for comparison"}
 				</button>
 				<button type="button" className="btn btn-secondary" onClick={openChat}>
-					{isVi
-						? "Phân tích chiến lược STP bằng Trợ lý AI"
-						: "Analyze STP strategy with AI"}
+					{isVi ? "Hỏi trợ lý về STP" : "Ask assistant for STP"}
 				</button>
 			</div>
 		</section>

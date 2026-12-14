@@ -4,15 +4,15 @@ import { useState } from "react";
 import { formalPlaceName } from "../../lib/i18n/data-labels";
 import { useI18n } from "../../lib/i18n/provider";
 import type { Profile } from "../geography/types";
+import type { ScenarioSnapshot } from "../inquiries/validation";
 import { estimateSensitivity } from "./capex-opex";
 import { executiveCostBrief } from "./executive-brief";
-import { scenarioShareUrl, type ScenarioParams } from "./scenario-url";
-import type { ScenarioSnapshot } from "../inquiries/validation";
 import {
-	matchIncentivesForSectorAndProvinces,
 	type InvestmentIncentiveItem,
+	matchIncentivesForSectorAndProvinces,
 } from "./investment-incentives";
 import type { SectorId } from "./model";
+import { type ScenarioParams, scenarioShareUrl } from "./scenario-url";
 
 const years = [1, 2, 3, 4, 5];
 const regionalMinimum = {

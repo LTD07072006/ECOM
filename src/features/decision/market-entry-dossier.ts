@@ -327,17 +327,17 @@ export function buildUnifiedMarketEntryDossier(input: {
 				vi: readUnavailable
 					? "Tạm thời không thể tải dữ liệu khảo sát nhu cầu khách hàng; chưa thể kết luận là chưa có nghiên cứu đã công bố."
 					: layer2Status === "demo_only"
-						? "Mới có dữ liệu khảo sát DEMO/fixture cho ngành và địa bàn đã chọn; chưa mở khóa chấm điểm chính thức T04/T05 bằng dữ liệu thật (M03)."
+						? "Ngành và địa bàn đã chọn mới có dữ liệu khảo sát mẫu. Cần xác minh khảo sát thực tế trước khi chấm điểm chính thức."
 						: layer2Status === "unverified_only"
-							? "Đã có dữ liệu khảo sát công bố nhưng chưa hoàn tất xác minh độc lập 4 mắt; chưa mở khóa chấm điểm chính thức T04/T05 (M03)."
-							: "Chưa có nghiên cứu nhu cầu khách hàng (T04) được công bố và kiểm chứng cho ngành/địa bàn đã chọn (M03).",
+							? "Khảo sát đã công bố đang chờ xác minh độc lập nên chưa thể chấm điểm chính thức."
+							: "Chưa có khảo sát nhu cầu khách hàng đã công bố và xác minh cho ngành và địa bàn đã chọn.",
 				en: readUnavailable
 					? "Customer needs evidence is temporarily unavailable; this is not a no-study result."
 					: layer2Status === "demo_only"
-						? "Only DEMO/fixture survey records exist for this sector/geography; official T04/T05 scoring remains locked pending verified real fieldwork (M03)."
+						? "Only sample surveys are available for this sector and location. Official scoring requires verified field surveys."
 						: layer2Status === "unverified_only"
-							? "Published non-demo survey records are still awaiting independent four-eyes verification; official T04/T05 scoring remains locked (M03)."
-							: "No verified non-demo customer needs survey study is available for this sector/geography (M03).",
+							? "Published field surveys are awaiting independent verification. Official scoring remains unavailable."
+							: "There are no published and verified customer needs surveys for this sector and location.",
 			},
 			recommendedFieldwork: {
 				vi: "Triển khai phỏng vấn B2B/nhà đầu tư và khảo sát thí điểm Phụ lục B.1, ẩn danh PII trước khi nhập /internal/surveys và kiểm chứng 4 mắt.",
@@ -370,12 +370,12 @@ export function buildUnifiedMarketEntryDossier(input: {
 			description: {
 				vi:
 					summary.status === "unavailable"
-						? "Chưa có bản ghi đối thủ/nhà phân phối/nhà cung cấp nào đạt kiểm chứng 4 mắt & bản quyền nguồn (R4) cho ngành và địa bàn này."
-						: `Còn ${summary.missingGeoIds.length} tỉnh/thành đã chọn chưa có bản ghi đối thủ/nhà phân phối được kiểm chứng 4 mắt (R4).`,
+						? "Chưa có bản ghi đối thủ/nhà phân phối/nhà cung cấp nào đạt kiểm chứng 4 mắt & bản quyền nguồn cho ngành và địa bàn này."
+						: `Còn ${summary.missingGeoIds.length} tỉnh/thành đã chọn chưa có bản ghi đối thủ/nhà phân phối được kiểm chứng 4 mắt.`,
 				en:
 					summary.status === "unavailable"
-						? "Zero four-eyes verified, license-cleared competitors, distributors, or suppliers exist for this sector/geography (R4)."
-						: `${summary.missingGeoIds.length} selected province(s) still lack verified four-eyes market actor records (R4).`,
+						? "Zero four-eyes verified, license-cleared competitors, distributors, or suppliers exist for this sector/geography."
+						: `${summary.missingGeoIds.length} selected province(s) still lack verified four-eyes market actor records.`,
 			},
 			recommendedFieldwork: {
 				vi: "Thu thập danh sách đối thủ/nhà phân phối từ nguồn đăng ký DN hợp pháp hoặc khảo sát thực địa, gửi nháp qua /internal/reviews để Reviewer độc lập xác nhận.",
@@ -631,16 +631,10 @@ export function formatMarketEntryDossierMarkdown(
 	lines.push(
 		`- **${isVi ? "Ghi chú kiểm chứng" : "Governance disclosure"}:** ${pick(dossier.layer3_competitiveLandscape.summary.disclosure)}`,
 	);
-	if (dossier.layer3_competitiveLandscape.actors.length === 0) {
+	for (const actor of dossier.layer3_competitiveLandscape.actors) {
 		lines.push(
-			`- ${isVi ? "Chưa có đối thủ/nhà phân phối nào đạt kiểm chứng 4 mắt & bản quyền nguồn (M03)." : "No four-eyes verified, license-cleared market actors available (M03)."}`,
+			`- **${actor.name}** (${pick(MARKET_ACTOR_KIND_LABELS[actor.actorKind])}, ${actor.provinceName}, ${actor.channelPresence}) — ${actor.sourceName} (${actor.sourceLicense}) · ${actor.sourceUrl}`,
 		);
-	} else {
-		for (const actor of dossier.layer3_competitiveLandscape.actors) {
-			lines.push(
-				`- **${actor.name}** (${pick(MARKET_ACTOR_KIND_LABELS[actor.actorKind])}, ${actor.provinceName}, ${actor.channelPresence}) — ${actor.sourceName} (${actor.sourceLicense}) · ${actor.sourceUrl}`,
-			);
-		}
 	}
 
 	lines.push("");

@@ -1,9 +1,9 @@
 import { z } from "zod";
 import type { DriveTimeResult } from "./drive-time";
 import {
-	driveMinutes,
 	type DriveContour,
 	type DriveMinutes,
+	driveMinutes,
 } from "./drive-time";
 
 const coordinate = z.tuple([
@@ -134,6 +134,7 @@ export async function loadValhallaContours(
 	liveTraffic = false,
 	fetchImpl: typeof fetch = fetch,
 ) {
+	signal.throwIfAborted();
 	const deadline = AbortSignal.timeout(10_000);
 	try {
 		const response = await fetchImpl(config.url, {
@@ -187,6 +188,7 @@ export async function loadValhallaContours(
 		}
 		return parseValhallaContours(JSON.parse(text + decoder.decode()));
 	} catch (cause) {
+		signal.throwIfAborted();
 		if (cause instanceof ValhallaError) throw cause;
 		throw new ValhallaError(deadline.aborted ? 504 : 502);
 	}
@@ -201,42 +203,49 @@ export async function loadDriveTimeWithTraffic(
 	contours: DriveContour[];
 	traffic: NonNullable<DriveTimeResult["traffic"]>;
 }> {
+	signal.throwIfAborted();
 	const deadline = AbortSignal.timeout(12_500);
 	const request = AbortSignal.any([signal, deadline]);
-	const live = await valhallaHasLiveTraffic(
-		config,
-		AbortSignal.any([request, AbortSignal.timeout(2500)]),
-		fetchImpl,
-	);
-	if (live) {
-		try {
-			return {
-				contours: await loadValhallaContours(
-					config,
-					origin,
-					request,
-					true,
-					fetchImpl,
-				),
-				traffic: "enabled",
-			};
-		} catch (error) {
-			if (
-				request.aborted ||
-				!(error instanceof ValhallaError) ||
-				(error.status !== 422 && error.status !== 502)
-			)
-				throw error;
-		}
-	}
-	return {
-		contours: await loadValhallaContours(
+	try {
+		const live = await valhallaHasLiveTraffic(
 			config,
-			origin,
-			request,
-			false,
+			AbortSignal.any([request, AbortSignal.timeout(2500)]),
 			fetchImpl,
-		),
-		traffic: config.trafficRequested ? "unavailable" : "model",
-	};
+		);
+		if (live) {
+			try {
+				return {
+					contours: await loadValhallaContours(
+						config,
+						origin,
+						request,
+						true,
+						fetchImpl,
+					),
+					traffic: "enabled",
+				};
+			} catch (error) {
+				if (
+					request.aborted ||
+					!(error instanceof ValhallaError) ||
+					(error.status !== 422 && error.status !== 502)
+				)
+					throw error;
+			}
+		}
+		return {
+			contours: await loadValhallaContours(
+				config,
+				origin,
+				request,
+				false,
+				fetchImpl,
+			),
+			traffic: config.trafficRequested ? "unavailable" : "model",
+		};
+	} catch (error) {
+		signal.throwIfAborted();
+		if (deadline.aborted) throw new ValhallaError(504);
+		throw error;
+	}
 }

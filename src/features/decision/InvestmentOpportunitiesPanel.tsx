@@ -38,7 +38,6 @@ export function InvestmentOpportunitiesPanel({
 			className="legal-readiness opportunities-panel"
 		>
 			<h2 id="opportunities-title">{t("opportunities.title")}</h2>
-			<p className="muted">{t("opportunities.note")}</p>
 			<label>
 				{t("opportunities.readinessFilter")}
 				<select

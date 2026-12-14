@@ -1,14 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useI18n } from "../../lib/i18n/provider";
+import { normalizeSearch } from "../geography/domain";
 import type { Profile } from "../geography/types";
 import type { ProvinceMicroLocation } from "../map/province-detail-locations";
-import { UtilitySpecs } from "./UtilitySpecs";
 import {
 	classifyDistrict,
+	communeAtPoint,
+	getInvestmentAreas,
 	type ProvinceDistrictProfile,
 } from "../map/province-districts";
+import { CommuneFacts } from "./CommuneFacts";
+import { UtilitySpecs } from "./UtilitySpecs";
 
 const sectors = [
 	"retail",
@@ -21,46 +25,32 @@ const sectors = [
 ] as const;
 
 export function DistrictPanel({
+	items,
+	selected,
+	error,
+	loading,
+	retry,
 	province,
 	locations,
 	onSelect,
 	onLocate,
 }: {
+	items: ProvinceDistrictProfile[];
+	selected: ProvinceDistrictProfile | null;
+	error: boolean;
+	loading: boolean;
+	retry: () => void;
 	province: Profile;
 	locations: ProvinceMicroLocation[];
 	onSelect?: (district: ProvinceDistrictProfile | null) => void;
 	onLocate: (location: ProvinceMicroLocation) => void;
 }) {
 	const { locale, t, formatNumber } = useI18n();
-	const [items, setItems] = useState<ProvinceDistrictProfile[] | null>(null);
-	const [error, setError] = useState(false);
-	const [attempt, setAttempt] = useState(0);
-	const [selected, setSelected] = useState<ProvinceDistrictProfile | null>(
-		null,
-	);
-	const [kind, setKind] = useState("");
+	const [kind, setKind] = useState("ward_cluster");
 	const [sector, setSector] = useState("");
 	const [query, setQuery] = useState("");
 	const [compare, setCompare] = useState<string[]>([]);
-	useEffect(() => {
-		const request = new AbortController();
-		fetch(`/api/geographies/${encodeURIComponent(province.id)}/districts`, {
-			signal: request.signal,
-			cache: attempt > 0 ? "reload" : "default",
-		})
-			.then(async (response) => {
-				if (!response.ok) throw new Error("District request failed");
-				const result: { data: ProvinceDistrictProfile[] } =
-					await response.json();
-				if (!request.signal.aborted) setItems(result.data);
-			})
-			.catch(() => {
-				if (!request.signal.aborted) setError(true);
-			});
-		return () => request.abort();
-	}, [province.id, attempt]);
 	const select = (item: ProvinceDistrictProfile | null) => {
-		setSelected(item);
 		onSelect?.(item);
 	};
 	const missing = t("district.missing");
@@ -69,11 +59,13 @@ export function DistrictPanel({
 	const role = (item: ProvinceDistrictProfile) =>
 		item.economicRole?.[locale] ?? missing;
 	const linked = (item: ProvinceDistrictProfile) =>
-		locations.filter((location) =>
-			item.linkedMicroLocationIds.includes(location.id),
+		locations.filter(
+			(location) =>
+				item.linkedMicroLocationIds.includes(location.id) ||
+				communeAtPoint([item], location)?.id === item.id,
 		);
 	const count = (item: ProvinceDistrictProfile) =>
-		item.linkedMicroLocationIds.length
+		linked(item).length
 			? formatNumber(
 					linked(item).filter(
 						(location) => location.category !== "logistics_hub",
@@ -90,19 +82,15 @@ export function DistrictPanel({
 		return (
 			<p role="status">
 				{t("district.error")}{" "}
-				<button
-					type="button"
-					onClick={() => {
-						setError(false);
-						setAttempt(attempt + 1);
-					}}
-				>
+				<button type="button" onClick={retry}>
 					{t("district.retry")}
 				</button>
 			</p>
 		);
-	if (!items) return <p role="status">{t("district.loading")}</p>;
-	if (selected)
+	if (loading) return <p role="status">{t("district.loading")}</p>;
+	if (selected) {
+		const context =
+			selected.scope === "current" ? selected : communeAtPoint(items, selected);
 		return (
 			<section className="district-panel">
 				<button type="button" onClick={() => select(null)}>
@@ -110,48 +98,7 @@ export function DistrictPanel({
 				</button>
 				<h3>{selected.name[locale]}</h3>
 				<p className="muted">{scope(selected)}</p>
-				<dl className="dataset-details">
-					<div>
-						<dt>{t("district.role")}</dt>
-						<dd>{role(selected)}</dd>
-					</div>
-					<div>
-						<dt>{t("district.population")}</dt>
-						<dd>{number(selected.demographics.population)}</dd>
-					</div>
-					<div>
-						<dt>{t("district.density")}</dt>
-						<dd>{number(selected.demographics.density)}</dd>
-					</div>
-					<div>
-						<dt>{t("district.purchasingPower")}</dt>
-						<dd>
-							{selected.demographics.purchasingPower?.[locale] ?? missing}
-						</dd>
-					</div>
-					<div>
-						<dt>{t("district.urbanization")}</dt>
-						<dd>
-							{selected.demographics.urbanization === null
-								? missing
-								: `${number(selected.demographics.urbanization)}%`}
-						</dd>
-					</div>
-					<div>
-						<dt>{t("district.connections")}</dt>
-						<dd>
-							{selected.realEstateAndUtilities.connections?.[locale] ?? missing}
-						</dd>
-					</div>
-					<div>
-						<dt>{t("district.rent")}</dt>
-						<dd>{selected.realEstateAndUtilities.rent?.[locale] ?? missing}</dd>
-					</div>
-				</dl>
-				<p className="muted">{selected.demographics.sourceNote[locale]}</p>
-				{selected.scope === "advisory" && (
-					<p className="muted">{t("district.noMembership")}</p>
-				)}
+				<CommuneFacts item={selected} context={context} />
 				<h4>{t("district.sectors")}</h4>
 				{selected.recommendedSectors.length ? (
 					<ul>
@@ -181,23 +128,25 @@ export function DistrictPanel({
 				)}
 			</section>
 		);
-	const visible = items.filter(
+	}
+	const areas = getInvestmentAreas(province);
+	const visible = (kind === "ward_cluster" ? items : areas).filter(
 		(item) =>
 			(!kind ||
 				kind ===
 					classifyDistrict(item.scope, item.recommendedSectors[0]?.sector)) &&
 			(!sector ||
 				item.recommendedSectors.some((entry) => entry.sector === sector)) &&
-			item.name[locale]
-				.toLocaleLowerCase(locale)
-				.includes(query.trim().toLocaleLowerCase(locale)),
+			(item.code.includes(query.trim()) ||
+				normalizeSearch(item.name[locale]).includes(
+					normalizeSearch(query.trim()),
+				)),
 	);
 	const compared = compare.flatMap((id) =>
-		items.filter((item) => item.id === id),
+		[...items, ...areas].filter((item) => item.id === id),
 	);
 	return (
 		<section className="district-panel">
-			<p className="muted">{t("district.explainer")}</p>
 			<div className="district-filters">
 				<label>
 					{t("district.search")}
@@ -210,34 +159,41 @@ export function DistrictPanel({
 					{t("district.category")}
 					<select
 						value={kind}
-						onChange={(event) => setKind(event.target.value)}
+						onChange={(event) => {
+							setKind(event.target.value);
+							setSector("");
+						}}
 					>
-						<option value="">{t("district.all")}</option>
-						{(["urban", "industrial", "gateway", "ward_cluster"] as const).map(
-							(key) => (
-								<option key={key} value={key}>
-									{t(`district.${key}`)}
-								</option>
-							),
+						<option value="ward_cluster">{t("district.ward_cluster")}</option>
+						{areas.length > 0 && (
+							<optgroup label={t("district.advisory")}>
+								<option value="">{t("district.all")}</option>
+								{(["urban", "industrial", "gateway"] as const).map((key) => (
+									<option key={key} value={key}>
+										{t(`district.${key}`)}
+									</option>
+								))}
+							</optgroup>
 						)}
 					</select>
 				</label>
-				<label>
-					{t("district.sectors")}
-					<select
-						value={sector}
-						onChange={(event) => setSector(event.target.value)}
-					>
-						<option value="">{t("district.all")}</option>
-						{sectors.map((key) => (
-							<option key={key} value={key}>
-								{t(`district.${key}`)}
-							</option>
-						))}
-					</select>
-				</label>
+				{kind !== "ward_cluster" && (
+					<label>
+						{t("district.sectors")}
+						<select
+							value={sector}
+							onChange={(event) => setSector(event.target.value)}
+						>
+							<option value="">{t("district.all")}</option>
+							{sectors.map((key) => (
+								<option key={key} value={key}>
+									{t(`district.${key}`)}
+								</option>
+							))}
+						</select>
+					</label>
+				)}
 			</div>
-			<p>{t("district.compareHint")}</p>
 			{compared.length >= 2 && (
 				<div className="district-comparison">
 					<table>
@@ -295,6 +251,14 @@ export function DistrictPanel({
 								</button>
 								<p className="muted">
 									{scope(item)}
+									{item.reference && (
+										<>
+											{" "}
+											· {item.code} · {t("district.population")}{" "}
+											{number(item.demographics.population)} ·{" "}
+											{number(item.demographics.density)}/km²
+										</>
+									)}
 									{item.economicRole ? ` · ${role(item)}` : ""}
 								</p>
 							</div>

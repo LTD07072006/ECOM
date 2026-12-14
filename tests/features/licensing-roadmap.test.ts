@@ -20,7 +20,7 @@ describe("FDI licensing roadmap & timeline estimation", () => {
 		expect(insideIp.length).toBe(5);
 	});
 
-	test("retail track focuses on IRC, ERC, and retail licensing/ENT without industrial EIA or FPT", () => {
+	test("retail track focuses on IRC, ERC, and retail licensing/ENT without industrial EIA or fire safety appraisal", () => {
 		const retail = getRoadmapForTrack("retail");
 		expect(retail.map((s) => s.id)).toEqual([
 			"irc",
@@ -31,6 +31,14 @@ describe("FDI licensing roadmap & timeline estimation", () => {
 
 	test("logistics track includes EIA and Fire Prevention appraisal", () => {
 		const logistics = getRoadmapForTrack("logistics");
+		expect(
+			logistics.find((step) => step.id === "fire-safety")?.title.en,
+		).toMatch(/fire safety/i);
+		expect(
+			logistics
+				.find((step) => step.id === "construction-or-retail-license")
+				?.documents.en.join(" "),
+		).toContain("fire safety and EIA approvals");
 		expect(logistics.map((s) => s.id)).toEqual([
 			"irc",
 			"erc",

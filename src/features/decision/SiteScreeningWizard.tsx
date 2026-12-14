@@ -1,30 +1,39 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useI18n } from "../../lib/i18n/provider";
 import type { Profile } from "../geography/types";
 import { InquiryForm } from "../inquiries/InquiryForm";
-import { getProvinceDistricts } from "../map/province-districts";
+import { getInvestmentAreas } from "../map/province-districts";
 import { catchmentFacilities } from "../map/proximity";
-import { sectorScenarios, type SectorId } from "./model";
+import { type SectorId, sectorScenarios } from "./model";
 import {
-	screenLocations,
-	infrastructurePrioritiesFromFacilities,
 	type InfrastructurePriority,
+	infrastructurePrioritiesFromFacilities,
 	type ScreeningInput,
+	screenLocations,
 } from "./site-screening";
 import { pilotParksForDistrict, verificationFields } from "./site-verification";
 
+function resolveWizardSector(sector?: "" | SectorId): ScreeningInput["sector"] {
+	return sector && sector in sectorScenarios ? sector : "manufacturing";
+}
+
 export function SiteScreeningWizard({
 	provinces,
+	scenarioSector,
+	presetSyncVersion = 0,
 	onCompare,
 }: {
 	provinces: Profile[];
+	scenarioSector?: "" | SectorId;
+	presetSyncVersion?: number;
 	onCompare: (sector: SectorId, ids: string[]) => void;
 }) {
 	const { t, locale, formatNumber } = useI18n();
+	const isVi = locale === "vi";
 	const [input, setInput] = useState<ScreeningInput>({
-		sector: "manufacturing",
+		sector: resolveWizardSector(scenarioSector),
 		areaM2: null,
 		infrastructure: "any",
 		region: "any",
@@ -32,12 +41,41 @@ export function SiteScreeningWizard({
 	const [area, setArea] = useState("");
 	const [ha, setHa] = useState(true);
 	const [submitted, setSubmitted] = useState<ScreeningInput | null>(null);
+	const lastSyncRef = useRef({
+		sector: scenarioSector,
+		version: presetSyncVersion,
+	});
+
+	useEffect(() => {
+		const prev = lastSyncRef.current;
+		if (prev.sector === scenarioSector && prev.version === presetSyncVersion) {
+			return;
+		}
+		lastSyncRef.current = {
+			sector: scenarioSector,
+			version: presetSyncVersion,
+		};
+		const nextSector = resolveWizardSector(scenarioSector);
+		setInput((current) => ({ ...current, sector: nextSector }));
+		if (prev.version !== presetSyncVersion) {
+			setSubmitted(null);
+		} else {
+			setSubmitted((current) =>
+				current && current.sector !== nextSector ? null : current,
+			);
+		}
+	}, [scenarioSector, presetSyncVersion]);
+
+	const sectorDisplayLabel = (sector: ScreeningInput["sector"]) =>
+		sector === "electronics"
+			? t("screen.electronics")
+			: t(sectorScenarios[sector].labelKey);
 	const result =
 		submitted &&
 		screenLocations(
 			submitted,
 			provinces.flatMap((province) =>
-				getProvinceDistricts(province, []).flatMap((district) => {
+				getInvestmentAreas(province).flatMap((district) => {
 					const parks = pilotParksForDistrict(
 						province.code,
 						district.linkedMicroLocationIds,
@@ -189,6 +227,12 @@ export function SiteScreeningWizard({
 			</form>
 			{result && submitted && (
 				<div className="decision-screening-results" aria-live="polite">
+					<p className="muted" data-testid="screening-scope-note">
+						{isVi
+							? "Phạm vi sàng lọc địa điểm (KCN/cụm địa bàn):"
+							: "Site-screening scope (industrial parks / investment areas):"}{" "}
+						<strong>{sectorDisplayLabel(submitted.sector)}</strong>
+					</p>
 					{(
 						[
 							["verified", result.matches],

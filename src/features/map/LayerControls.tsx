@@ -1,6 +1,7 @@
 "use client";
 
 import { type ReactNode, useState } from "react";
+import { SearchableSelect } from "../../components/SearchableSelect";
 import type { MessageKey } from "../../lib/i18n";
 import {
 	indicatorLabel,
@@ -9,7 +10,6 @@ import {
 	unitLabel,
 } from "../../lib/i18n/data-labels";
 import { useI18n } from "../../lib/i18n/provider";
-import { SearchableSelect } from "../../components/SearchableSelect";
 import type { LayerFilterSummary } from "./filters";
 import {
 	colorScale,
@@ -79,12 +79,24 @@ function SourceDetails({ layer }: { layer: StatisticalLayer }) {
 					<dd>{layer.dataset.source.license}</dd>
 				</div>
 				<div>
-					<dt>{t("layers.review")}</dt>
+					<dt>
+						{layer.periodKind
+							? locale === "vi"
+								? "Ngày công bố"
+								: "Publication date"
+							: t("layers.review")}
+					</dt>
 					<dd>
-						{layer.dataset.freshness === "review_due"
-							? t("layers.due")
-							: t("layers.current")}{" "}
-						· {formatDate(layer.dataset.reviewDueAt)}
+						{layer.periodKind ? (
+							formatDate(layer.dataset.source.updatedAt)
+						) : (
+							<>
+								{layer.dataset.freshness === "review_due"
+									? t("layers.due")
+									: t("layers.current")}{" "}
+								· {formatDate(layer.dataset.reviewDueAt)}
+							</>
+						)}
 					</dd>
 				</div>
 			</dl>
@@ -277,12 +289,24 @@ export function LayerLegend({
 							<dd>{layer.dataset.source.license}</dd>
 						</div>
 						<div>
-							<dt>{t("layers.review")}</dt>
+							<dt>
+								{layer.periodKind
+									? locale === "vi"
+										? "Ngày công bố"
+										: "Publication date"
+									: t("layers.review")}
+							</dt>
 							<dd>
-								{layer.dataset.freshness === "review_due"
-									? t("layers.due")
-									: t("layers.current")}{" "}
-								· {formatDate(layer.dataset.reviewDueAt)}
+								{layer.periodKind ? (
+									formatDate(layer.dataset.source.updatedAt)
+								) : (
+									<>
+										{layer.dataset.freshness === "review_due"
+											? t("layers.due")
+											: t("layers.current")}{" "}
+										· {formatDate(layer.dataset.reviewDueAt)}
+									</>
+								)}
 							</dd>
 						</div>
 					</dl>
@@ -420,7 +444,10 @@ export function LayerControls({
 								items.map((item) => ({
 									value: item.id,
 									group: t(name as MessageKey),
-									label: `${indicatorLabel(locale, item.indicator, item.label)} · ${item.period} · ${item.dataset.version}`,
+									label:
+										item.id === selectValue && layer?.periodKind
+											? `${indicatorLabel(locale, layer.indicator, layer.label)} · ${layer.period}`
+											: `${indicatorLabel(locale, item.indicator, item.label)} · ${item.period} · ${item.dataset.version}`,
 								})),
 							),
 						]}
@@ -432,7 +459,7 @@ export function LayerControls({
 						className="btn btn-secondary btn-sm"
 						onClick={() => void copyLink()}
 					>
-						{t("share.copy")}
+						{t("share.copy")} · {locale === "vi" ? "Bản đồ" : "Map"}
 					</button>
 					{shareStatus && (
 						<span className="muted" role="status">

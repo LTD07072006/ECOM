@@ -72,6 +72,7 @@ export const chartColors = {
 } as const;
 
 export type StatisticalLayer = {
+	periodKind?: "projection" | "half-year";
 	id: string;
 	indicator: string;
 	label: string;

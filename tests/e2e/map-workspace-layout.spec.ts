@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 const base = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000";
 
@@ -106,10 +106,12 @@ test("wide desktop: one toolbar, broad map, legend beside the map top edge", asy
 	await expect(page.locator(".map-advanced-toggle")).toBeHidden();
 	await expect(page.locator(".timeseries-bar")).toBeVisible();
 
-	// Attribution and the working strip below the map survive the recomposition.
-	await expect(page.locator(".province-map-credit")).toContainText(
-		"OpenStreetMap",
-	);
+	// The province footer was removed. The scale and fit controls stay on the map.
+	await expect(page.locator(".province-map-credit")).toHaveCount(0);
+	await expect(page.locator(".map-hud-bar .map-fit-btn")).toBeVisible();
+	await expect(
+		page.locator(".province-map .maplibregl-ctrl-scale"),
+	).toBeVisible();
 	await expect(
 		page.locator(".stage-controls-slot .layer-controls"),
 	).toBeVisible();

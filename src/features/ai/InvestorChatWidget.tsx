@@ -36,9 +36,8 @@ type ChatTurn =
 const COPY = {
 	vi: {
 		launcher: "Hỏi trợ lý thị trường",
-		title: "Trợ lý thâm nhập thị trường",
-		subtitle:
-			"Trả lời dựa trên dữ liệu đã công bố. Không nhập email, SĐT hay CCCD.",
+		title: "Trợ lý thị trường",
+		subtitle: "Dựa trên dữ liệu đã công bố. Không nhập thông tin cá nhân.",
 		reset: "Làm mới",
 		close: "Đóng",
 		startersTitle: "Câu hỏi gợi ý:",
@@ -52,8 +51,8 @@ const COPY = {
 		send: "Gửi",
 		sending: "Đang tra cứu…",
 		sourcesSummary: "Nguồn trích dẫn",
-		gapsHeading: "Khoảng trống / lưu ý dữ liệu:",
-		rulesBadge: "trả lời theo quy tắc (DB)",
+		gapsHeading: "Lưu ý dữ liệu:",
+		rulesBadge: "dữ liệu nội bộ",
 		followUpsLabel: "Hỏi tiếp:",
 		inquiryTrigger: "Gửi yêu cầu tư vấn",
 		demoTag: " (DEMO)",
@@ -62,8 +61,7 @@ const COPY = {
 	en: {
 		launcher: "Ask Market Assistant",
 		title: "Market Entry Assistant",
-		subtitle:
-			"Answers drawn from published data. Do not share email, phone or ID numbers.",
+		subtitle: "Uses published data. Do not enter personal info.",
 		reset: "Reset",
 		close: "Close",
 		startersTitle: "Suggested questions:",
@@ -77,8 +75,8 @@ const COPY = {
 		send: "Send",
 		sending: "Checking…",
 		sourcesSummary: "Sources & citations",
-		gapsHeading: "Data gaps & notices:",
-		rulesBadge: "rule-based (DB)",
+		gapsHeading: "Data notes:",
+		rulesBadge: "built-in data",
 		followUpsLabel: "Follow up:",
 		inquiryTrigger: "Request specialist support",
 		demoTag: " (DEMO)",
@@ -91,6 +89,7 @@ export function InvestorChatWidget() {
 	const locale = useLocale();
 	const t = COPY[locale];
 
+	const [hydrated, setHydrated] = useState(false);
 	const [open, setOpen] = useState(false);
 	const [turns, setTurns] = useState<ChatTurn[]>([]);
 	const [input, setInput] = useState("");
@@ -174,6 +173,7 @@ export function InvestorChatWidget() {
 
 	useEffect(() => {
 		if (hiddenRoute) return;
+		setHydrated(true);
 		function onOpenChat(event: Event) {
 			const detail = (event as CustomEvent<{ prompt?: string }>).detail;
 			setOpen(true);
@@ -212,6 +212,7 @@ export function InvestorChatWidget() {
 
 		try {
 			const res = await fetch("/api/ai/chat", {
+				signal: AbortSignal.timeout(60_000),
 				method: "POST",
 				headers: { "content-type": "application/json" },
 				body: JSON.stringify({ messages: apiMessages, locale }),
@@ -219,8 +220,8 @@ export function InvestorChatWidget() {
 			const payload = await res.json().catch(() => null);
 			if (!res.ok || !payload?.data) {
 				setError(payload?.error ?? t.errorFallback);
-				setTurns(turns);
-				setInput(trimmed);
+				setTurns((prev) => prev.filter((item) => item.id !== userTurn.id));
+				setInput((current) => current || trimmed);
 				return;
 			}
 			const data = payload.data as InvestorChatResponse;
@@ -248,8 +249,8 @@ export function InvestorChatWidget() {
 			scrollToBottom();
 		} catch {
 			setError(t.errorFallback);
-			setTurns(turns);
-			setInput(trimmed);
+			setTurns((prev) => prev.filter((item) => item.id !== userTurn.id));
+			setInput((current) => current || trimmed);
 		} finally {
 			setBusy(false);
 		}
@@ -271,12 +272,13 @@ export function InvestorChatWidget() {
 		<>
 			<button
 				ref={launcherRef}
+				disabled={!hydrated}
 				type="button"
 				className="chat-launcher"
 				aria-label={t.launcher}
 				title={t.launcher}
 				aria-expanded={open}
-				aria-controls="investor-chat-drawer"
+				aria-controls={open ? "investor-chat-drawer" : undefined}
 				onClick={() => setOpen((prev) => !prev)}
 			>
 				<svg
