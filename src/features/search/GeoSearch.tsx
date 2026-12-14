@@ -29,8 +29,6 @@ export function GeoSearch({
 }) {
 	const { t, locale } = useI18n();
 	const listboxId = useId();
-	const [hydrated, setHydrated] = useState(false);
-	useEffect(() => setHydrated(true), []);
 	const [query, setQuery] = useState("");
 	const [level, setLevel] = useState<"" | Geography["level"]>("");
 	const [indicator, setIndicator] = useState("");
@@ -261,7 +259,6 @@ export function GeoSearch({
 					<label htmlFor="geo-search-input">{t("search.label")}</label>
 					<input
 						id="geo-search-input"
-						disabled={!hydrated}
 						className="control-input"
 						value={query}
 						onChange={(event) => {
@@ -281,6 +278,27 @@ export function GeoSearch({
 					{status}
 				</p>
 			</div>
+			{results.length > 0 ? (
+				<ul id={listboxId} className="search-results">
+					{results.map((place, index) => (
+						<li key={place.id}>
+							<button
+								type="button"
+								data-active={index === activeIndex ? "true" : undefined}
+								onClick={() => select(place)}
+							>
+								<strong>{formalPlaceName(locale, place)}</strong>
+								<span>
+									{t("search.resultMeta", {
+										level: levelLabel(locale, place.level, place),
+										parent: place.parentName ?? t("common.vietnam"),
+									})}
+								</span>
+							</button>
+						</li>
+					))}
+				</ul>
+			) : null}
 			<div className="geo-search-actions">
 				<details ref={filtersRef} className="geo-search-filters">
 					<summary aria-label={t("search.filtersToggle")}>
@@ -453,27 +471,6 @@ export function GeoSearch({
 				</details>
 				{action}
 			</div>
-			{results.length > 0 ? (
-				<ul id={listboxId} className="search-results">
-					{results.map((place, index) => (
-						<li key={place.id}>
-							<button
-								type="button"
-								data-active={index === activeIndex ? "true" : undefined}
-								onClick={() => select(place)}
-							>
-								<strong>{formalPlaceName(locale, place)}</strong>
-								<span>
-									{t("search.resultMeta", {
-										level: levelLabel(locale, place.level, place),
-										parent: place.parentName ?? t("common.vietnam"),
-									})}
-								</span>
-							</button>
-						</li>
-					))}
-				</ul>
-			) : null}
 		</div>
 	);
 }

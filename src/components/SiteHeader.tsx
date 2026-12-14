@@ -71,53 +71,12 @@ function IntentNavLink({
 	// Next prefetches on viewport entry by default. Keep every route cold until
 	// the visitor points at or presses this link, then warm its RSC/loading shell
 	// once so the actual click swaps immediately.
-	const router = useRouter();
 	const [prefetch, setPrefetch] = useState(false);
-	const hoverTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-	useEffect(() => {
-		return () => {
-			if (hoverTimerRef.current) clearTimeout(hoverTimerRef.current);
-		};
-	}, []);
-
-	function warmNow(forceRoute = false) {
+	function warm() {
 		if (prefetch || item.current) return;
-		const network = prefetchNetwork();
-		if (network?.saveData) return;
-		if (!forceRoute && !shouldIntentPrefetch(item.href, network)) return;
+		if (!shouldIntentPrefetch(item.href, prefetchNetwork())) return;
 		setPrefetch(true);
-		router.prefetch(item.href);
-	}
-
-	function warmHover() {
-		if (prefetch || item.current) return;
-		if (hoverTimerRef.current) clearTimeout(hoverTimerRef.current);
-		hoverTimerRef.current = setTimeout(() => {
-			hoverTimerRef.current = null;
-			warmNow(false);
-		}, 60);
-	}
-
-	function cancelHoverWarm() {
-		if (hoverTimerRef.current) {
-			clearTimeout(hoverTimerRef.current);
-			hoverTimerRef.current = null;
-		}
-	}
-
-	function warmPress(event: React.PointerEvent<HTMLAnchorElement>) {
-		cancelHoverWarm();
-		if (
-			event.metaKey ||
-			event.ctrlKey ||
-			event.shiftKey ||
-			event.altKey ||
-			event.button !== 0
-		) {
-			return;
-		}
-		warmNow(true);
 	}
 
 	return (
@@ -127,10 +86,9 @@ function IntentNavLink({
 			prefetch={prefetch ? null : false}
 			aria-current={item.current ? "page" : undefined}
 			data-optimistic={optimistic ? "true" : undefined}
-			onPointerEnter={warmHover}
-			onPointerLeave={cancelHoverWarm}
-			onPointerDown={warmPress}
-			onFocus={() => warmNow(false)}
+			onPointerEnter={warm}
+			onPointerDown={warm}
+			onFocus={warm}
 			onClick={(event) => {
 				if (
 					event.metaKey ||

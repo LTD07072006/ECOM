@@ -172,10 +172,8 @@ function downloadScenarioFile(content: string, filename: string, mime: string) {
 }
 
 function scrollSectionIntoView(id: string) {
-	const prefersReduced =
-		window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 	document.getElementById(id)?.scrollIntoView({
-		behavior: prefersReduced ? "auto" : "smooth",
+		behavior: "instant",
 		block: "start",
 	});
 }
@@ -233,6 +231,7 @@ export function RetailScenario({
 	const initializedRef = useRef(false);
 	const flowRef = useRef<HTMLDivElement>(null);
 	const stepsRef = useRef<HTMLElement>(null);
+	const scrollFrameRef = useRef<number | null>(null);
 	const printScenario = usePrintDetails(flowRef);
 
 	useEffect(() => {
@@ -373,7 +372,13 @@ export function RetailScenario({
 		// Scoring belongs to the evidence step in the five-step navigation.
 		setActiveStep(id === "score-title" ? "#evidence-title" : `#${id}`);
 		window.history.replaceState(window.history.state, "", `#${id}`);
-		requestAnimationFrame(() => scrollSectionIntoView(id));
+		if (scrollFrameRef.current !== null) {
+			cancelAnimationFrame(scrollFrameRef.current);
+		}
+		scrollFrameRef.current = requestAnimationFrame(() => {
+			scrollFrameRef.current = null;
+			scrollSectionIntoView(id);
+		});
 	}
 	function handleSectorChange(value: "" | SectorId) {
 		updateSector(value);
@@ -793,6 +798,10 @@ export function RetailScenario({
 		return () => {
 			observer?.disconnect();
 			window.removeEventListener("resize", updateStickyOffsets);
+			if (scrollFrameRef.current !== null) {
+				cancelAnimationFrame(scrollFrameRef.current);
+				scrollFrameRef.current = null;
+			}
 		};
 	}, [hasActiveScenario, hasChosenProvinces]);
 
@@ -881,15 +890,17 @@ export function RetailScenario({
 								aria-current={currentStep === step.href ? "step" : undefined}
 								onClick={(event) => {
 									event.preventDefault();
+									if (scrollFrameRef.current !== null) {
+										cancelAnimationFrame(scrollFrameRef.current);
+										scrollFrameRef.current = null;
+									}
 									setActiveStep(step.href);
 									window.history.replaceState(
 										window.history.state,
 										"",
 										step.href,
 									);
-									document
-										.getElementById(step.href.slice(1))
-										?.scrollIntoView({ behavior: "auto", block: "start" });
+									scrollSectionIntoView(step.href.slice(1));
 								}}
 							>
 								{step.label}

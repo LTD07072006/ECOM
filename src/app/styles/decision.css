@@ -350,6 +350,7 @@
 .decision-flow h2[id] {
 	scroll-margin-top: calc(
 		var(--decision-header-height, 98px) +
+		0.5rem +
 		var(--decision-steps-height, 48px) +
 		1.25rem
 	);

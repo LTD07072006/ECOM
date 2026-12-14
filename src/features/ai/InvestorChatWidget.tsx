@@ -60,7 +60,7 @@ const COPY = {
 	},
 	en: {
 		launcher: "Ask Market Assistant",
-		title: "Market Assistant",
+		title: "Market Entry Assistant",
 		subtitle: "Uses published data. Do not enter personal info.",
 		reset: "Reset",
 		close: "Close",
