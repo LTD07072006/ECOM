@@ -31,19 +31,11 @@ export function TimeSeriesSlider({
 			</div>
 		);
 	const originLabel =
-		resolved.dataOrigin === "projection"
-			? null
-			: resolved.dataOrigin === "half-year"
-				? isVi
-					? "6 tháng đầu năm"
-					: "First half"
-				: resolved.dataOrigin === "backcast"
-					? isVi
-						? "Ước tính hồi tố"
-						: "Backcast"
-					: isVi
-						? "Chính thức"
-						: "Published";
+		resolved.dataOrigin === "half-year"
+			? isVi
+				? "6 tháng đầu năm"
+				: "First half"
+			: null;
 
 	const delta = resolved?.deltaFrom2025Pct ?? null;
 	const deltaBadge =
@@ -62,9 +54,7 @@ export function TimeSeriesSlider({
 						{isVi ? "Biến động theo năm" : "Time-series"} · {selectedYear}
 					</strong>
 					{originLabel && (
-						<span
-							className={`timeseries-origin-badge ${resolved.dataOrigin === "backcast" ? "is-backcast" : "is-published"}`}
-						>
+						<span className="timeseries-origin-badge is-published">
 							{originLabel}
 						</span>
 					)}
