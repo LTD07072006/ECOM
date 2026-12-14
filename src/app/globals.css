@@ -800,7 +800,7 @@ th,
 
 .district-filters {
 	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
 	gap: var(--space-3);
 }
 
@@ -811,27 +811,215 @@ th,
 	font-weight: 600;
 }
 
+.district-meta-bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-2) var(--space-4);
+	font-size: var(--text-xs);
+}
+
+.district-meta-summary {
+	margin: 0;
+}
+
+.district-meta-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-2);
+}
+
+.district-reset-btn,
+.district-back-btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.35rem;
+	min-height: 32px;
+	padding: 0.3rem 0.7rem;
+	border: 1px solid var(--border-strong);
+	border-radius: var(--radius-control);
+	background: var(--bg-card);
+	color: var(--accent-primary);
+	font-size: var(--text-xs);
+	font-weight: 600;
+	cursor: pointer;
+	transition:
+		background-color 140ms ease,
+		border-color 140ms ease,
+		color 140ms ease;
+}
+
+.district-reset-btn:hover,
+.district-back-btn:hover {
+	background: var(--lane-teal-tint);
+	border-color: var(--accent-teal);
+	color: var(--accent-teal-deep);
+}
+
 .district-list {
 	list-style: none;
 	padding: 0;
 	margin: 0;
 	display: grid;
-	gap: var(--space-2);
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--space-3);
+}
+
+@media (min-width: 36rem) {
+	.district-list {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+@media (min-width: 56rem) {
+	.district-list {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+}
+
+@media (min-width: 75rem) {
+	.district-list {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+	}
 }
 
 .district-card {
+	display: flex;
+	flex-direction: column;
+	gap: 0.45rem;
+	min-width: 0;
 	background: var(--bg-card);
 	border: 1px solid var(--border-subtle);
 	border-radius: var(--radius-control);
-	padding: var(--space-3);
+	padding: 0.75rem 0.85rem;
+	transition:
+		border-color 140ms ease,
+		box-shadow 140ms ease;
 }
 
-.district-list > :where(li) {
+.district-card.is-advisory {
+	border-top: 2px solid var(--accent-teal);
+}
+
+.district-card:hover {
+	border-color: var(--border-strong);
+	box-shadow: 0 6px 16px -12px rgb(20 45 67 / 0.35);
+}
+
+.district-card-top {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-2);
+}
+
+.district-scope-badge {
+	display: inline-flex;
+	align-items: center;
+	padding: 0.12rem 0.45rem;
+	border-radius: 999px;
+	font-size: 0.6875rem;
+	font-weight: 600;
+	line-height: 1.3;
+	white-space: nowrap;
+}
+
+.district-scope-badge.is-advisory {
+	background: var(--lane-teal-tint);
+	color: var(--lane-teal-deep);
+}
+
+.district-scope-badge.is-current {
+	background: var(--bg-surface);
+	color: var(--lane-ink-2);
+	border: 1px solid var(--border-subtle);
+}
+
+.district-compare-check {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.3rem;
+	min-height: 24px;
+	font-size: 0.75rem;
+	color: var(--text-secondary);
+	cursor: pointer;
+	user-select: none;
+}
+
+.district-card-title {
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: var(--accent-primary);
+	font-size: 0.9375rem;
+	font-weight: 700;
+	line-height: 1.3;
+	text-align: start;
+	cursor: pointer;
+}
+
+.district-card-title:hover {
+	color: var(--accent-teal);
+	text-decoration: underline;
+	text-underline-offset: 2px;
+}
+
+.district-card-role {
+	margin: 0;
+	font-size: 0.78rem;
+	line-height: 1.45;
+	display: -webkit-box;
+	-webkit-line-clamp: 2;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
+}
+
+.district-card-footer {
+	margin-top: auto;
+	padding-top: 0.35rem;
+	border-top: 1px solid var(--border-subtle);
 	display: flex;
 	flex-wrap: wrap;
-	align-items: baseline;
+	align-items: center;
 	justify-content: space-between;
-	gap: var(--space-2) var(--space-4);
+	gap: 0.35rem;
+}
+
+.district-card-tags {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.25rem;
+}
+
+.district-sector-chip {
+	display: inline-flex;
+	align-items: center;
+	padding: 0.1rem 0.4rem;
+	border-radius: 4px;
+	background: var(--bg-surface);
+	border: 1px solid var(--border-subtle);
+	color: var(--lane-ink-2);
+	font-size: 0.6875rem;
+	font-weight: 600;
+}
+
+.district-card-more {
+	padding: 0.15rem 0.2rem;
+	border: 0;
+	background: transparent;
+	color: var(--accent-teal);
+	font-size: 0.75rem;
+	font-weight: 600;
+	cursor: pointer;
+	white-space: nowrap;
+}
+
+.district-card-more:hover {
+	color: var(--accent-teal-deep);
+	text-decoration: underline;
 }
 
 .district-comparison {

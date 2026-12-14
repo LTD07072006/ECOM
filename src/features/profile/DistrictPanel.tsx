@@ -24,6 +24,25 @@ const sectors = [
 	"agritech_coldchain",
 ] as const;
 
+const PANEL_COPY = {
+	vi: {
+		advisoryBadge: "Cụm trọng điểm",
+		currentBadge: "Phường / Xã",
+		viewDetails: "Xem thông tin",
+		showingCount: (count: number) => `Đang hiển thị ${count} khu vực`,
+		clearFilters: "Xóa bộ lọc",
+		searchPlaceholder: "Nhập tên quận, huyện, phường, xã…",
+	},
+	en: {
+		advisoryBadge: "Key cluster",
+		currentBadge: "Ward / Commune",
+		viewDetails: "View details",
+		showingCount: (count: number) => `Showing ${count} sub-areas`,
+		clearFilters: "Clear filters",
+		searchPlaceholder: "Search district, cluster, ward or commune…",
+	},
+} as const;
+
 export function DistrictPanel({
 	items,
 	selected,
@@ -46,6 +65,7 @@ export function DistrictPanel({
 	onLocate: (location: ProvinceMicroLocation) => void;
 }) {
 	const { locale, t, formatNumber } = useI18n();
+	const copy = PANEL_COPY[locale];
 	const [kind, setKind] = useState("ward_cluster");
 	const [sector, setSector] = useState("");
 	const [query, setQuery] = useState("");
@@ -93,9 +113,15 @@ export function DistrictPanel({
 			selected.scope === "current" ? selected : communeAtPoint(items, selected);
 		return (
 			<section className="district-panel">
-				<button type="button" onClick={() => select(null)}>
-					{t("district.back")}
-				</button>
+				<div>
+					<button
+						type="button"
+						className="district-back-btn"
+						onClick={() => select(null)}
+					>
+						← {t("district.back")}
+					</button>
+				</div>
 				<h3>{selected.name[locale]}</h3>
 				<p className="muted">{scope(selected)}</p>
 				<CommuneFacts item={selected} context={context} />
@@ -152,6 +178,7 @@ export function DistrictPanel({
 					{t("district.search")}
 					<input
 						value={query}
+						placeholder={copy.searchPlaceholder}
 						onChange={(event) => setQuery(event.target.value)}
 					/>
 				</label>
@@ -194,6 +221,25 @@ export function DistrictPanel({
 					</label>
 				)}
 			</div>
+			<div className="district-meta-bar">
+				<p className="muted district-meta-summary">
+					{copy.showingCount(visible.length)}
+				</p>
+				{(query.trim() !== "" || sector !== "") && (
+					<div className="district-meta-actions">
+						<button
+							type="button"
+							className="district-reset-btn"
+							onClick={() => {
+								setQuery("");
+								setSector("");
+							}}
+						>
+							{copy.clearFilters}
+						</button>
+					</div>
+				)}
+			</div>
 			{compared.length >= 2 && (
 				<div className="district-comparison">
 					<table>
@@ -224,6 +270,12 @@ export function DistrictPanel({
 											number(item.demographics.density),
 									],
 									["district.role", role],
+									[
+										"district.connections",
+										(item: ProvinceDistrictProfile) =>
+											item.realEstateAndUtilities.connections?.[locale] ??
+											missing,
+									],
 									["district.zoneCount", count],
 									["district.sectors", recommendations],
 								] as const
@@ -244,40 +296,76 @@ export function DistrictPanel({
 			) : (
 				<ul className="district-list">
 					{visible.map((item) => (
-						<li className="district-card" key={item.id}>
-							<div>
-								<button type="button" onClick={() => select(item)}>
-									{item.name[locale]}
-								</button>
-								<p className="muted">
-									{scope(item)}
-									{item.reference && (
-										<>
-											{" "}
-											· {item.code} · {t("district.population")}{" "}
-											{number(item.demographics.population)} ·{" "}
-											{number(item.demographics.density)}/km²
-										</>
-									)}
-									{item.economicRole ? ` · ${role(item)}` : ""}
-								</p>
+						<li
+							className={`district-card ${
+								item.scope === "advisory" ? "is-advisory" : "is-current"
+							}`}
+							key={item.id}
+						>
+							<div className="district-card-top">
+								<span
+									className={`district-scope-badge ${
+										item.scope === "advisory" ? "is-advisory" : "is-current"
+									}`}
+								>
+									{item.scope === "advisory"
+										? copy.advisoryBadge
+										: copy.currentBadge}
+								</span>
+								<label className="district-compare-check">
+									<input
+										type="checkbox"
+										checked={compare.includes(item.id)}
+										disabled={compare.length >= 3 && !compare.includes(item.id)}
+										onChange={(event) =>
+											setCompare(
+												event.target.checked
+													? [...compare, item.id]
+													: compare.filter((id) => id !== item.id),
+											)
+										}
+										aria-label={`${t("district.compare")}: ${item.name[locale]}`}
+									/>
+									<span>{t("district.compare")}</span>
+								</label>
 							</div>
-							<label>
-								<input
-									type="checkbox"
-									checked={compare.includes(item.id)}
-									disabled={compare.length >= 3 && !compare.includes(item.id)}
-									onChange={(event) =>
-										setCompare(
-											event.target.checked
-												? [...compare, item.id]
-												: compare.filter((id) => id !== item.id),
-										)
-									}
-									aria-label={`${t("district.compare")}: ${item.name[locale]}`}
-								/>{" "}
-								{t("district.compare")}
-							</label>
+							<button
+								type="button"
+								className="district-card-title"
+								onClick={() => select(item)}
+							>
+								{item.name[locale]}
+							</button>
+							<p className="muted district-card-role">
+								{item.reference ? (
+									<>
+										{t("district.population")}{" "}
+										{number(item.demographics.population)} ·{" "}
+										{number(item.demographics.density)}/km²
+										{item.economicRole ? ` · ${role(item)}` : ""}
+									</>
+								) : item.economicRole ? (
+									role(item)
+								) : (
+									scope(item)
+								)}
+							</p>
+							<div className="district-card-footer">
+								<div className="district-card-tags">
+									{item.recommendedSectors.slice(0, 2).map(({ sector: s }) => (
+										<span key={s} className="district-sector-chip">
+											{t(`district.${s}`)}
+										</span>
+									))}
+								</div>
+								<button
+									type="button"
+									className="district-card-more"
+									onClick={() => select(item)}
+								>
+									{copy.viewDetails} →
+								</button>
+							</div>
 						</li>
 					))}
 				</ul>

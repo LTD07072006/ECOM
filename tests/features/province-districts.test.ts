@@ -31,15 +31,19 @@ test("published province codes and curated district links agree", () => {
 	}
 	for (const location of locations.values())
 		expect(codes.has(location.provinceCode)).toBeTrue();
-	const districts = provinces.flatMap((unit) =>
-		getInvestmentAreas({ ...unit, id: unit.code }),
-	);
-	expect(districts.length).toBeGreaterThanOrEqual(25);
+	const districts = provinces.flatMap((unit) => {
+		const list = getInvestmentAreas({ ...unit, id: unit.code });
+		expect(list.length).toBeGreaterThanOrEqual(3);
+		return list;
+	});
+	expect(districts.length).toBeGreaterThanOrEqual(102);
 	for (const district of districts) {
 		expect(district.scope).toBe("advisory");
 		expect(district.name.vi).not.toMatch(/^(Quận|Huyện) /);
 		expect(district.name.en).not.toMatch(/\bdistrict\b/i);
+		expect(district.economicRole).not.toBeNull();
 		expect(district.demographics.purchasingPower).not.toBeNull();
+		expect(district.realEstateAndUtilities.connections).not.toBeNull();
 		expect(district.recommendedSectors.length).toBeGreaterThanOrEqual(2);
 		for (const id of district.linkedMicroLocationIds)
 			expect(locations.get(id)?.provinceCode).toBe(district.provinceCode);
