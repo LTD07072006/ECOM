@@ -50,7 +50,7 @@
 }
 
 @media (max-width: 59.999rem) {
-	.hue-layout .hue-rail {
+	.hue-rail {
 		display: contents;
 	}
 	.hue-rail > :first-child {
@@ -59,7 +59,6 @@
 }
 
 .hue-rail {
-	display: grid;
 	gap: 0.75rem;
 	align-content: start;
 	grid-area: rail;
@@ -351,6 +350,9 @@
 }
 
 @media (min-width: 60rem) {
+	.hue-rail {
+		display: grid;
+	}
 	.hue-layout {
 		grid-template-columns: minmax(19rem, 23rem) minmax(0, 1fr);
 		grid-template-areas: "rail stage";
