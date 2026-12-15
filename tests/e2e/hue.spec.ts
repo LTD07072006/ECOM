@@ -2,6 +2,60 @@ import { expect, test } from "@playwright/test";
 
 const base = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000";
 
+test("Huế reconciles the industry heat layer, comparison, survey and coffee weights", async ({
+	page,
+}) => {
+	test.setTimeout(90000);
+	await page
+		.context()
+		.addCookies([{ name: "ecom_locale", value: "vi", url: base }]);
+	await page.goto(
+		`${base}/hue?industry=cafe&poimode=heat&survey=107.5756567,16.4691946;107.5954703,16.4695871&radius=1`,
+	);
+	const stats = page.locator(".hue-scope-stats");
+	await expect(stats).toContainText("30.444", { timeout: 30000 });
+	await expect(page.locator("#hue-mode")).toHaveValue("heat");
+	await expect(page.locator(".hue-market-ramp")).toBeVisible();
+	await expect(page.locator(".hue-market")).toContainText("Đang vẽ 318 điểm");
+	const add = page.locator("#hue-compare-add");
+	for (const code of ["19753", "19789"]) await add.selectOption(code);
+	const table = page.locator(".hue-compare-table").first();
+	await expect(table).toContainText("80");
+	await expect(table).toContainText("139");
+	await expect(page).toHaveURL(
+		(url) => url.searchParams.get("compare") === "19753,19789",
+	);
+	const counts = page.locator(
+		".hue-market-center dl:first-of-type > div:first-child dd",
+	);
+	await expect(counts).toHaveText(["56", "96"]);
+	await page.locator(".hue-survey-chips button").first().click();
+	await expect(counts).not.toHaveText(["56", "96"]);
+	await page.locator(".hue-survey-chips button").nth(2).click();
+	await expect(counts).toHaveText(["56", "96"]);
+	await page
+		.locator(".hue-market-chip")
+		.filter({ hasText: "Tất cả POI" })
+		.click();
+	await expect(table).toContainText("488");
+	await expect(table).toContainText("978");
+	await expect(page.locator(".hue-market")).toContainText("Đang vẽ 2.936 điểm");
+	const weight = page.locator("#hue-coffee-weight-density");
+	await weight.fill("24");
+	await expect(page.locator(".hue-score-gate")).toBeVisible();
+	await page.locator(".hue-score-weight-foot button").click();
+	await expect(weight).toHaveValue("25");
+	await expect(page.locator(".hue-score-gate")).toHaveCount(0);
+	await page.locator(".hue-compare-chips .hue-compare-locate").first().click();
+	await expect(stats).toContainText("130.247");
+	await expect(stats).toContainText("Chưa có điểm trong mẫu");
+	await expect(page.locator(".hue-focus")).toBeInViewport();
+	await page.locator(".hue-stats-reset").click();
+	await expect(stats).toContainText("1.432.986");
+	await expect(stats).toContainText("Toàn bộ tệp công bố");
+	await expect(page.locator(".hue-map canvas")).toHaveCount(1);
+});
+
 test("Huế keeps one canvas and selection while switching a proxied vector style", async ({
 	page,
 }) => {

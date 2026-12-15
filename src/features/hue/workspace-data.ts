@@ -38,44 +38,6 @@ export const datasetOrder: readonly DatasetKey[] = [
 	"companies",
 ];
 
-export const datasources: readonly {
-	key: DatasetKey;
-	path: string;
-	label: string;
-	detail: string;
-}[] = [
-	{
-		key: "city",
-		path: "/hue/city.geojson",
-		label: "Đường bao thành phố",
-		detail: "Hợp 40 phường, xã theo OCHA COD-AB",
-	},
-	{
-		key: "wards",
-		path: "/hue/wards.geojson",
-		label: "40 phường, xã",
-		detail: "Hồ sơ sắp xếp 2025, dân số theo hồ sơ",
-	},
-	{
-		key: "roads",
-		path: "/hue/roads.geojson",
-		label: "Đường và kiệt",
-		detail: "Đoạn đường OSM, đếm đoạn không phải phố",
-	},
-	{
-		key: "pois",
-		path: "/hue/pois.geojson",
-		label: "Địa điểm, dịch vụ",
-		detail: "POI OpenStreetMap trong đường bao",
-	},
-	{
-		key: "companies",
-		path: "/hue/companies.geojson",
-		label: "Điểm công ty (mẫu)",
-		detail: "Mẫu địa điểm OSM, không phải danh bạ đăng ký",
-	},
-];
-
 export function featureProperties(feature: GeoJSON.Feature): FeatureProperties {
 	const raw = (feature.properties ?? {}) as Partial<FeatureProperties>;
 	return {

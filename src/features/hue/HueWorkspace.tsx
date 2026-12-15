@@ -10,6 +10,8 @@ import {
 } from "react";
 import { formatNumber } from "../../lib/i18n";
 import { useLocale } from "../../lib/i18n/provider";
+import { CoffeeScore } from "./CoffeeScore";
+import { filterIndustry, industries, industryLabel } from "./competition";
 import { HueMap } from "./HueMap";
 import { HueSearch } from "./HueSearch";
 import { HueTools } from "./HueTools";
@@ -22,22 +24,25 @@ import {
 	type SheetSize,
 	workspaceCopy,
 } from "./hue-workspace-copy";
+import { MarketAnalysis } from "./MarketAnalysis";
 import { type Coordinates, drawSurvey } from "./map-tools";
 import { colors, type Layer, type Selection } from "./model";
 import { PointControls } from "./PointControls";
 import { filterPoints, initialPoints } from "./points";
 import { RoadControls } from "./RoadControls";
 import { filterRoads, initialRoads } from "./roads";
+import { ScopeStats } from "./ScopeStats";
+import { SurveyAnalysis } from "./SurveyAnalysis";
 import type { PoiMode } from "./share-state";
 import { useHueShare } from "./useHueShare";
+import { WardAnalysis } from "./WardAnalysis";
 import { WardControls } from "./WardControls";
 import { initialWards, wardView } from "./wards";
-import type { WemapMap } from "./wemap-map";
+import { type WemapMap, wemapCityBounds, wemapFitOptions } from "./wemap-map";
 import {
 	collectionsFromLoad,
 	type DatasetKey,
 	datasetOrder,
-	datasources,
 	type LoadMap,
 	type LoadState,
 } from "./workspace-data";
@@ -199,7 +204,11 @@ export function HueWorkspace() {
 	}, [map, polygon, surveyCenters, radius]);
 	const addCenter = useCallback(
 		(center: Coordinates) =>
-			setSurveyCenters((current) => [...current.slice(-1), center]),
+			setSurveyCenters((current) =>
+				current.some((c) => c.lon === center.lon && c.lat === center.lat)
+					? current
+					: [...current.slice(-1), center],
+			),
 		[],
 	);
 	// Phone sheet size; ignored above 60rem, where the detail is a side column.
@@ -213,8 +222,8 @@ export function HueWorkspace() {
 		[compare, wardFilters.codes],
 	);
 	const points = useMemo(
-		() => filterPoints(collections, pointFilters),
-		[collections, pointFilters],
+		() => filterIndustry(filterPoints(collections, pointFilters), industryKind),
+		[collections, pointFilters, industryKind],
 	);
 	const scope = useMemo(
 		() => wardView(points, wardFilters),
@@ -259,6 +268,10 @@ export function HueWorkspace() {
 			companies: restrict(collections.companies),
 		};
 	}, [collections, scope.codes]);
+	const territory = useMemo(
+		() => ({ ...pointScope, wards: scope.data.wards }),
+		[pointScope, scope.data.wards],
+	);
 	const share = useHueShare({
 		map,
 		data: collections,
@@ -356,6 +369,28 @@ export function HueWorkspace() {
 		setSelection(reconcileAlleyFilter(selection, !namedAlleyOnly));
 	}
 
+	function resetScope() {
+		setSelection(null);
+		setWardFilters(initialWards);
+		setRoadFilters(initialRoads);
+		setPointFilters(initialPoints);
+		setIndustryKind("");
+		setNamedAlleyOnly(false);
+		setCompare([]);
+		setSurveyCenters([]);
+		setPolygon([]);
+		setRadiusKm(null);
+		const bounds = wemapCityBounds(collections);
+		if (map && bounds)
+			map.fitBounds(wemapFitOptions(bounds).bounds as never, {
+				duration: 0,
+				padding: 24,
+			});
+	}
+	function locate(next: Selection) {
+		selectFeature(next);
+		document.querySelector(".hue-stage")?.scrollIntoView({ block: "center" });
+	}
 	const retry = (key: DatasetKey) =>
 		setAttempts((current) => ({ ...current, [key]: current[key] + 1 }));
 
@@ -368,6 +403,13 @@ export function HueWorkspace() {
 				<p className="hue-lede">{copy.heroLede}</p>
 			</header>
 
+			<ScopeStats
+				raw={collections}
+				data={mapData}
+				selection={selection}
+				map={map}
+				onReset={resetScope}
+			/>
 			<div className="hue-layout">
 				<form className="hue-rail" onSubmit={(event) => event.preventDefault()}>
 					<HueSearch
@@ -433,9 +475,26 @@ export function HueWorkspace() {
 								<option value="points">
 									{locale === "vi" ? "Từng điểm" : "Points"}
 								</option>
+								<option value="heat">
+									{locale === "vi" ? "Bản đồ nhiệt" : "Heat map"}
+								</option>
 								<option value="clusters">
 									{locale === "vi" ? "Gom cụm" : "Clusters"}
 								</option>
+							</select>
+						</label>
+						<label className="hue-field">
+							<span>{locale === "vi" ? "Ngành phân tích" : "Industry"}</span>
+							<select
+								id="hue-industry"
+								value={industryKind}
+								onChange={(event) => setIndustryKind(event.target.value)}
+							>
+								{["", ...industries].map((k) => (
+									<option key={k} value={k}>
+										{industryLabel(k, locale)}
+									</option>
+								))}
 							</select>
 						</label>
 						<button
@@ -499,11 +558,13 @@ export function HueWorkspace() {
 
 					<Fold id="hue-load-heading" title={copy.panels.files}>
 						<ul className="hue-statuses">
-							{datasources.map((source) => {
-								const state = loads[source.key];
+							{datasetOrder.map((key) => {
+								const state = loads[key];
 								return (
-									<li key={source.key}>
-										<span className="hue-status-name">{source.label}</span>
+									<li key={key}>
+										<span className="hue-status-name">
+											{copy.layerLabels[key]}
+										</span>
 										<span
 											className={`hue-status is-${state?.status ?? "loading"}`}
 											role="status"
@@ -520,7 +581,7 @@ export function HueWorkspace() {
 											<button
 												type="button"
 												className="hue-retry"
-												onClick={() => retry(source.key)}
+												onClick={() => retry(key)}
 											>
 												{copy.files.retry}
 											</button>
@@ -577,6 +638,41 @@ export function HueWorkspace() {
 				</div>
 			</div>
 
+			<MarketAnalysis
+				map={map}
+				raw={territory}
+				data={mapData}
+				industry={industryKind}
+				onIndustry={setIndustryKind}
+				mode={poiMode}
+				onMode={setPoiMode}
+				centers={surveyCenters}
+				radiusKm={radius}
+				visible={visible.pois}
+				onSelect={locate}
+			/>
+			<SurveyAnalysis
+				data={mapData}
+				centers={surveyCenters}
+				polygon={polygon}
+				radiusKm={radius}
+				onCenters={setSurveyCenters}
+				onPolygon={setPolygon}
+				onRadius={setRadiusKm}
+				selection={selection}
+				onSelect={locate}
+			/>
+			<WardAnalysis
+				data={mapData}
+				metric={wardFilters.metric}
+				onMetric={(metric) =>
+					setWardFilters({ ...wardFilters, metric, bins: [] })
+				}
+				codes={compare}
+				onCodes={setCompare}
+				onSelect={locate}
+			/>
+			<CoffeeScore data={territory} onSelect={selectFeature} />
 			<footer className="hue-sources">
 				<h2>{copy.sources.heading}</h2>
 				<ul>
