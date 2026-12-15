@@ -198,7 +198,10 @@ describe("WardControls", () => {
 		expect(html).toContain(
 			'<legend class="hue-hint">Administrative unit type</legend>',
 		);
-		expect(html.match(/<button[^>]*type="button"/g)?.length).toBe(4);
+		expect(html).toContain("Export boundaries");
+		expect(html.match(/<button[^>]*type="button"/g)?.length).toBe(
+			html.match(/<button/g)?.length,
+		);
 		expect(html).toContain('role="status"');
 		expect(html).toContain('name="hue-ward-admin"');
 		expect(html).toContain('name="hue-ward-mode"');

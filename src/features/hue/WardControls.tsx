@@ -175,6 +175,7 @@ function wardSelection(data: Data, code: string): Selection | null {
 }
 
 export type WardControlsProps = {
+	showLegend?: boolean;
 	data: Data;
 	filters: WardFilters;
 	onChange: (next: WardFilters) => void;
@@ -188,6 +189,7 @@ export function WardControls({
 	onChange,
 	selection,
 	onSelect,
+	showLegend = true,
 }: WardControlsProps) {
 	const locale = useLocale();
 	const copy = COPY[locale];
@@ -228,7 +230,7 @@ export function WardControls({
 		if (!active) {
 			const next = wardSelection(data, code);
 			if (next) onSelect(next);
-		}
+		} else if (focusedCode === code) onSelect(null);
 	};
 	const toggleBin = (index: number) => {
 		onChange({
@@ -395,11 +397,32 @@ export function WardControls({
 					</button>{" "}
 					<button type="button" className="hue-retry" onClick={exportCsv}>
 						{copy.exportCsv}
+					</button>{" "}
+					<button
+						className="hue-retry"
+						type="button"
+						disabled={!view.codes.length}
+						onClick={() => {
+							const link = document.createElement("a");
+							const blob = new Blob([JSON.stringify(view.data.wards)], {
+								type: "application/geo+json",
+							});
+							link.href = URL.createObjectURL(blob);
+							link.download = "hue-wards.geojson";
+							link.click();
+							URL.revokeObjectURL(link.href);
+						}}
+					>
+						{locale === "vi" ? "Xuất ranh giới" : "Export boundaries"} · GeoJSON
 					</button>
 				</p>
 			</section>
 
-			<section className="hue-panel" aria-labelledby="hue-ward-legend-heading">
+			<section
+				hidden={!showLegend}
+				className="hue-panel"
+				aria-labelledby="hue-ward-legend-heading"
+			>
 				<h2 id="hue-ward-legend-heading">{copy.metricLabel}</h2>
 				<label className="hue-field" htmlFor="hue-ward-metric">
 					<span>{copy.metricLabel}</span>
