@@ -92,11 +92,11 @@ Hai nhóm công ty cùng tên ở tọa độ khác cũng không gộp, và cũn
 
 ## Kiểm tra
 
-`tests/features/hue-osm.test.ts` kiểm tra cấu trúc, kiểu thuộc tính, `id` duy nhất trong từng tệp, quan hệ giữa `alley` và tên, việc giữ đủ 34 node công ty qua `sourceIds`, việc không gộp điểm trùng tọa độ, mức `verification`, và khoảng tọa độ của Huế. `tests/features/hue-osm-import.test.ts` chạy lại `scripts/hue/osm.py` khi có tệp đệm và `uv`, rồi so `pois.geojson` và `companies.geojson` với tệp đã phát hành từng byte.
+`tests/features/hue-osm.test.ts` kiểm tra cấu trúc, kiểu thuộc tính, `id` duy nhất trong từng tệp, quan hệ giữa `alley` và tên, việc giữ đủ 34 node công ty qua `sourceIds`, việc không gộp điểm trùng tọa độ, mức `verification`, và khoảng tọa độ của Huế. `scripts/hue/osm-import.test.ts` chạy lại `scripts/hue/osm.py` khi có tệp đệm và `uv`, rồi so `pois.geojson` và `companies.geojson` với tệp đã phát hành từng byte.
 
 Các con số 30.444 / 259 / 2.936 / 1.185 / 19 / 17 / 34 / 456 trong bộ kiểm thử gắn với ảnh chụp 03/12/2026 thành một khối `SNAPSHOT`; ảnh chụp mới cập nhật khối đó. Quy tắc luôn đúng (giữ mọi `id` nguồn, không gộp theo tên, không suy ra pháp nhân) được kiểm riêng, không phụ thuộc số lượng.
 
-Chạy `bun test tests/features/hue-osm.test.ts tests/features/hue-osm-import.test.ts`.
+Chạy `bun test tests/features/hue-osm.test.ts scripts/hue/osm-import.test.ts`.
 
 ## Hạn chế
 

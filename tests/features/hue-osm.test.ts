@@ -71,11 +71,6 @@ const SNAPSHOT = {
 
 const VERIFICATION = new Set(["unverified", "representative", "review"]);
 
-/** Source street recorded by OSM, independent of the free-text address field. */
-function hasSourceStreet(item: Feature): boolean {
-	return item.properties.establishment === true;
-}
-
 const roads = load("roads.geojson");
 const pois = load("pois.geojson");
 const companies = load("companies.geojson");
@@ -186,15 +181,12 @@ describe("Huế OSM layers", () => {
 			Boolean(item.properties.establishment),
 		);
 		expect(establishments).toHaveLength(SNAPSHOT.establishments);
-		expect(establishments.length).toBeGreaterThanOrEqual(200);
-		expect(establishments.length).toBeLessThanOrEqual(500);
 		for (const item of establishments) {
 			expect(String(item.properties.name).length).toBeGreaterThan(0);
 			// An establishment is only claimed when the address is sourced.
 			expect(typeof item.properties.address).toBe("string");
 			expect(String(item.properties.address).length).toBeGreaterThan(0);
 			expect(String(item.properties.kind).length).toBeGreaterThan(0);
-			expect(hasSourceStreet(item)).toBe(true);
 		}
 		// Companies stay in their own file; an establishment is never a company id.
 		const companyIds = new Set(
