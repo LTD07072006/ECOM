@@ -427,7 +427,7 @@ export const marketHeatLayerId = "hue-market-heat";
  * Heat sits under the labels, above the ward fill: the density wash stays
  * readable without hiding a road, a name or a company pin.
  */
-export const marketHeatBeforeLayer = "hue-wards-label";
+export const marketHeatBeforeLayer = "hue-roads-thoroughfare";
 
 export type HeatSettings = {
 	radius: number;

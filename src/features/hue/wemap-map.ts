@@ -357,7 +357,6 @@ export function wemapLayers(): Record<string, unknown>[] {
 			),
 			opacity: 0.7,
 		}),
-		wardLabel(sources.wards),
 		lineLayer("hue-roads-thoroughfare", sources.roads, {
 			filter: ["in", ["get", "kind"], ["literal", thoroughfares]],
 			lineColor: colors.roads,
@@ -495,6 +494,7 @@ export function wemapLayers(): Record<string, unknown>[] {
 				"circle-stroke-width": 2.5,
 			},
 		},
+		wardLabel(sources.wards),
 		pointName("pois", sources.pois),
 		pointName("pois", sources.poisCluster, {
 			id: "hue-pois-cluster-name",

@@ -106,6 +106,17 @@ describe("ward fill metric", () => {
 });
 
 describe("zoom-aware labels", () => {
+	test("ward names stay above dense dots but below company names", () => {
+		const ids = wemapLayers().map((layer) => layer.id);
+		const label = ids.indexOf("hue-wards-label");
+		for (const id of [
+			"hue-pois-dot",
+			"hue-pois-cluster-dot",
+			"hue-roads-thoroughfare",
+		])
+			expect(label).toBeGreaterThan(ids.indexOf(id));
+		expect(label).toBeLessThan(ids.indexOf("hue-companies-name"));
+	});
 	test("wards are labelled inside the polygon from the overview zoom", () => {
 		const ward = layer("hue-wards-label");
 		expect(ward).toMatchObject({
