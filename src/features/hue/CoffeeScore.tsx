@@ -371,7 +371,7 @@ export function CoffeeScore({ data, onSelect }: CoffeeScoreProps) {
 													</button>
 												</td>
 												<td className="hue-score-num">
-													{formatWardNumber(ward.score, 1, locale)}
+													{formatWardNumber(ward.score, 2, locale)}
 												</td>
 												<td>{copy.confidenceValue[ward.confidence]}</td>
 												<td className="hue-score-num">{ward.counts.cafes}</td>

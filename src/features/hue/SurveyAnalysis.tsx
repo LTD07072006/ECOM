@@ -23,7 +23,7 @@ import {
 const copy = {
 	vi: {
 		heading: "Bán kính và vùng khảo sát",
-		lede: "Chọn tâm trên bản đồ hoặc dùng điểm đang chọn. Điểm, công ty và chiều dài đường chỉ tính trong vùng; dân số không được nội suy cho vùng.",
+		lede: "Chọn tâm trên bản đồ hoặc dùng điểm đang chọn. Chỉ tính điểm, công ty và đường còn lại sau khi lọc trong vùng; dân số không được nội suy cho vùng.",
 		radiusLegend: "Bán kính",
 		customRadius: "Bán kính tùy chỉnh",
 		km: "km",
@@ -93,7 +93,7 @@ const copy = {
 	},
 	en: {
 		heading: "Radius and survey area",
-		lede: "Pick a centre on the map or use the current selection. Points, companies and road length are counted inside the area only; population is never interpolated for it.",
+		lede: "Pick a centre on the map or use the current selection. Only filtered points, companies and roads inside the area are counted; population is never interpolated for it.",
 		radiusLegend: "Radius",
 		customRadius: "Custom radius",
 		km: "km",
@@ -441,7 +441,7 @@ export function SurveyAnalysis({
 					<p className="hue-survey-hint">{text.emptyResults}</p>
 				) : null}
 
-				{current && result.polygon.valid === false ? (
+				{current && polygon.length > 0 && result.polygon.valid === false ? (
 					<p className="hue-survey-error" role="alert">
 						{text.problems[result.polygon.problem]}
 					</p>

@@ -610,6 +610,10 @@ function render(
 }
 
 describe("SurveyAnalysis", () => {
+	test("an empty drawing is not an invalid polygon", () => {
+		expect(render("en")).not.toContain('role="alert"');
+		expect(render("en", { polygon: [center] })).toContain('role="alert"');
+	});
 	test("missing layers do not report measured zero inside the circle", () => {
 		const html = render("en", { data: {} });
 		expect(html).toContain("Data unavailable");

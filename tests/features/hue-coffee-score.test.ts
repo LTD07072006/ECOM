@@ -545,6 +545,11 @@ function render(locale: Locale, data: Data = fixture()): string {
 }
 
 describe("HUE-22 CoffeeScore rendering", () => {
+	test("the board shows the precision used for ranking", () => {
+		const html = render("vi", published);
+		for (const value of ["22,33", "22,27", "21,34", "21,29", "21,28"])
+			expect(html).toContain(`>${value}</td>`);
+	});
 	test("Vietnamese copy renders the gate total, board and method", () => {
 		const html = render("vi");
 		expect(html).toContain("Đánh giá vị trí kinh doanh · quán cà phê");
