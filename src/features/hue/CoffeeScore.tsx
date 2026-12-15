@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import "../../app/styles/hue-score.css";
 import { useLocale } from "../../lib/i18n/provider";
 import {
@@ -219,7 +219,10 @@ function weightText(value: number, locale: "vi" | "en"): string {
 	return formatWardNumber(value, Number.isInteger(value) ? 0 : 2, locale);
 }
 
-export function CoffeeScore({ data, onSelect }: CoffeeScoreProps) {
+export const CoffeeScore = memo(function CoffeeScore({
+	data,
+	onSelect,
+}: CoffeeScoreProps) {
 	const locale = useLocale();
 	const copy = COPY[locale];
 	const [weights, setWeights] = useState<CoffeeWeights>(coffeeDefaultWeights);
@@ -517,6 +520,6 @@ export function CoffeeScore({ data, onSelect }: CoffeeScoreProps) {
 			)}
 		</section>
 	);
-}
+});
 
 export type { CoffeeRow };

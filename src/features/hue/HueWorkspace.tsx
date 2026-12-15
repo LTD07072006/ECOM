@@ -325,8 +325,11 @@ export function HueWorkspace({ version }: { version: string }) {
 		[pointScope, industryKind],
 	);
 	const territory = useMemo(
-		() => ({ ...pointScope, wards: scope.data.wards }),
-		[pointScope, scope.data.wards],
+		() =>
+			pointScope === collections
+				? collections
+				: { ...pointScope, wards: scope.data.wards },
+		[collections, pointScope, scope.data.wards],
 	);
 	const share = useHueShare({
 		map,
@@ -449,10 +452,13 @@ export function HueWorkspace({ version }: { version: string }) {
 				padding: 24,
 			});
 	}
-	function locate(next: Selection) {
-		selectFeature(next);
-		document.querySelector(".hue-stage")?.scrollIntoView({ block: "center" });
-	}
+	const locate = useCallback(
+		(next: Selection) => {
+			selectFeature(next);
+			document.querySelector(".hue-stage")?.scrollIntoView({ block: "center" });
+		},
+		[selectFeature],
+	);
 	const retry = (key: DatasetKey) =>
 		setAttempts((current) => ({ ...current, [key]: current[key] + 1 }));
 

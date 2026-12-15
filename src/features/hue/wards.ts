@@ -448,16 +448,23 @@ export function wardView(data: Data, filters: WardFilters): WardView {
 	};
 }
 
+const wardFormats = new Map<string, Intl.NumberFormat>();
 export function formatWardNumber(
 	value: number | null,
 	decimals: number,
 	locale: Locale,
 ): string {
 	if (value === null || !Number.isFinite(value)) return "—";
-	return value.toLocaleString(locale === "vi" ? "vi-VN" : "en-US", {
-		minimumFractionDigits: decimals,
-		maximumFractionDigits: decimals,
-	});
+	const key = `${locale}:${decimals}`;
+	let formatter = wardFormats.get(key);
+	if (!formatter) {
+		formatter = new Intl.NumberFormat(locale === "vi" ? "vi-VN" : "en-US", {
+			minimumFractionDigits: decimals,
+			maximumFractionDigits: decimals,
+		});
+		wardFormats.set(key, formatter);
+	}
+	return formatter.format(value);
 }
 
 /** "12.548 người/km²", or an em dash when the figure is missing. */
