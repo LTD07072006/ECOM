@@ -44,7 +44,7 @@ const vi = {
 	matched: (segments: string, routes: string) =>
 		`${segments} đoạn · ${routes} tuyến liên thông`,
 	zoomHint: (zoom: string, alley: string) =>
-		`Bộ lọc hiện tại cần zoom ${zoom}. Kiệt và ngõ chỉ hiện từ zoom ${alley}.`,
+		`Xem đường ở mức zoom ${zoom}. Nét đứt cho kiệt và ngõ từ zoom ${alley}.`,
 	alleyAreaButton: (name: string, segments: string) =>
 		`Đến vùng nhiều kiệt: ${name} (${segments} đoạn)`,
 	resultsLabel: "Tuyến đường khớp bộ lọc",
@@ -92,7 +92,7 @@ const en: typeof vi = {
 	matched: (segments: string, routes: string) =>
 		`${segments} segments · ${routes} connected routes`,
 	zoomHint: (zoom: string, alley: string) =>
-		`These filters need zoom ${zoom}. Alleys and lanes appear from zoom ${alley}.`,
+		`View streets at zoom ${zoom}. Dashed alley lines appear at zoom ${alley}.`,
 	alleyAreaButton: (name: string, segments: string) =>
 		`Go to the alley area: ${name} (${segments} segments)`,
 	resultsLabel: "Routes matching the filters",

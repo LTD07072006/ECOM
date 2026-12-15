@@ -12,7 +12,13 @@ import {
 	type PointMode,
 	type Selection,
 } from "./model";
-import { groupRoutes, type RoadRoute, routeOf } from "./roads";
+import {
+	alleyZoom,
+	groupRoutes,
+	type RoadRoute,
+	routeOf,
+	streetZoom,
+} from "./roads";
 
 // The whole renderer works from a local style: no WeMap style URL, no access
 // token, no tiles. Only the GeoJSON in `data` reaches the canvas.
@@ -366,7 +372,7 @@ export function wemapLayers(): Record<string, unknown>[] {
 			opacity: 0.95,
 		}),
 		lineLayer("hue-roads-street", sources.roads, {
-			minzoom: 12,
+			minzoom: streetZoom,
 			filter: ["!", ["in", ["get", "kind"], ["literal", thoroughfares]]],
 			lineColor: colors.roads,
 			lineWidth: widthByZoom(
@@ -379,7 +385,7 @@ export function wemapLayers(): Record<string, unknown>[] {
 			opacity: 0.65,
 		}),
 		lineLayer("hue-roads-alley", sources.roads, {
-			minzoom: 14,
+			minzoom: alleyZoom,
 			filter: ["==", ["get", "alley"], true],
 			lineColor: colors.alley,
 			lineWidth: widthByZoom(
@@ -696,7 +702,7 @@ export function wemapMinVisibleZoom(
 ): number {
 	switch (dataset) {
 		case "roads":
-			return feature?.properties?.alley === true ? 14 : 13;
+			return feature?.properties?.alley === true ? alleyZoom : streetZoom + 1;
 		case "pois":
 			return wemapLabelZoom.points;
 		case "companies":

@@ -400,7 +400,14 @@ describe("nearby points", () => {
 
 describe("alley guidance", () => {
 	test("asks for the alley zoom only when alleys are listed", () => {
-		expect(requiredZoom(data)).toBe(14);
+		expect(requiredZoom(data)).toBe(12);
+		expect(
+			requiredZoom({
+				roads: collection(
+					(data.roads?.features ?? []).filter((f) => f.properties?.alley),
+				),
+			}),
+		).toBe(14);
 		expect(
 			requiredZoom({ ...data, roads: collection([merged, unnamed]) }),
 		).toBe(12);
@@ -509,6 +516,7 @@ describe("published roads layer", () => {
 
 	test("groups the real layer into fewer named routes than segments", () => {
 		const routes = groupRoutes({ wards, roads });
+		expect(groupRoutes({ roads })).toBe(routes);
 		expect(routes.length).toBeGreaterThan(1000);
 		expect(routes.length).toBeLessThan(3053);
 		for (const route of routes) {

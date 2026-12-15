@@ -240,12 +240,16 @@ function endKeys(feature: GeoJSON.Feature): string[] {
 	return keys;
 }
 
+const routeCache = new WeakMap<GeoJSON.FeatureCollection, RoadRoute[]>();
 /**
  * Connected same-name segments become one route. Two roads that share a name
  * but no node stay separate, so "Kiệt 27" in two wards is two routes. Unnamed
  * segments are skipped: a nameless row cannot be a named route.
  */
 export function groupRoutes(data: Data): RoadRoute[] {
+	if (!data.roads) return [];
+	const cached = routeCache.get(data.roads);
+	if (cached) return cached;
 	const byName = new Map<string, GeoJSON.Feature[]>();
 	for (const feature of data.roads?.features ?? []) {
 		const { name } = roadProperties(feature);
@@ -321,9 +325,11 @@ export function groupRoutes(data: Data): RoadRoute[] {
 		}
 	}
 
-	return routes.sort(
+	routes.sort(
 		(a, b) => a.name.localeCompare(b.name, "vi") || a.key.localeCompare(b.key),
 	);
+	routeCache.set(data.roads, routes);
+	return routes;
 }
 
 /** The route that contains this segment, if it is a named, grouped one. */
@@ -512,9 +518,8 @@ export function nearbyPoints(
 
 /** Zoom the filtered roads need before they become visible. */
 export function requiredZoom(data: Data): number {
-	return (data.roads?.features ?? []).some(
-		(feature) => roadProperties(feature).alley,
-	)
+	const list = data.roads?.features;
+	return list?.length && list.every((f) => f.properties?.alley === true)
 		? alleyZoom
 		: streetZoom;
 }

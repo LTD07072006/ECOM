@@ -433,6 +433,9 @@ test("Huế draws data received during SDK startup and supports keyboard drill-d
 	await page.getByRole("checkbox", { name: /Tô màu/ }).uncheck();
 	await expect(page.locator("#hue-ward-legend-heading")).toBeHidden();
 	await page.getByRole("checkbox", { name: /Chỉ giữ kiệt/ }).check();
+	await expect(
+		page.locator("[aria-labelledby=hue-layers-heading]"),
+	).toContainText("259 / 30.444");
 	await search.fill("kiet");
 	await expect(options.first()).toContainText(/ki[ệe]t/i);
 	await expect(options.filter({ hasText: /kiệt/i }).first()).toBeVisible();
