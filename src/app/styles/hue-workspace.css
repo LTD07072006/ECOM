@@ -499,6 +499,11 @@
 /* The renderer fills this box; keep a stable, usable height at every width. */
 .hue-map {
 	position: relative;
+	/* The basemap logo and the credits line sit on the bottom edge of this box.
+	   Floating overlays anchor above this band, measured from the box bottom:
+	   a wrapped two-row credit line on a narrower desktop, one row plus the
+	   logo on a wide one. */
+	--hue-credit-band: 6.5rem;
 	min-height: clamp(20rem, 58vh, 44rem);
 	overflow: hidden;
 	background: var(--lane-surface);
@@ -707,11 +712,42 @@
 	}
 }
 
+/* Short laptop screens: the rail has to pay for its first screen, so the six
+   layer switches stay reachable above the fold without scrolling the rail. The
+   spacing itself is unchanged on taller desktops.
+   shortcut: this clears the fold from about 1120px wide, not at 960-1024px,
+   where the 300px rail wraps the search hints and scope buttons; upgrade when a
+   1024x768 screen joins the supported set (fold those hints away first). */
+@media (min-width: 60rem) and (max-height: 51rem) {
+	.hue-page {
+		padding-block-start: 0.75rem;
+	}
+
+	.hue-hero {
+		margin-block-end: 0.625rem;
+	}
+
+	.hue-fold > .hue-fold-summary {
+		min-height: 2rem;
+		padding-block: 0.375rem;
+	}
+
+	.hue-toggle {
+		min-height: 2rem;
+	}
+}
+
 @media (max-width: 59.999rem) {
 	/* Phone: the detail becomes a sheet pinned to the bottom edge. Three sizes,
 	   draggable and steppable from the keyboard. The collapsed size hugs its
 	   own header up to 12rem, which is collapsedSheetHeight in
 	   hue-detail-panel.tsx. */
+	.hue-map {
+		/* A full-width map wraps the credits to three lines, so the overlay
+		   tools need a taller clear band than on desktop. */
+		--hue-credit-band: 10rem;
+	}
+
 	.hue-detail[data-filled="true"] {
 		position: fixed;
 		inset-inline: 0.5rem;

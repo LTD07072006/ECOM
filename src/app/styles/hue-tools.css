@@ -1,9 +1,11 @@
-/* HUE-14 map tools: one overlay strip inside .hue-map, no second sidebar. */
+/* HUE-14 map tools: one overlay strip inside .hue-map, no second sidebar.
+   Both the strip and its panel anchor above the credits band declared on
+   .hue-map, so neither can cover the basemap logo or the credit line. */
 .hue-toolbox > summary {
 	position: absolute;
 	z-index: 3;
 	inset-inline-start: 0.5rem;
-	inset-block-end: 4.5rem;
+	inset-block-end: var(--hue-credit-band, 4.5rem);
 	cursor: pointer;
 	background: var(--lane-card);
 	color: var(--lane-ink);
@@ -19,7 +21,7 @@
 }
 .hue-tools-panel {
 	position: absolute;
-	inset-block-end: 4.5rem;
+	inset-block-end: var(--hue-credit-band, 4.5rem);
 	inset-inline-start: 0.5rem;
 	z-index: 2;
 	display: grid;
@@ -160,6 +162,8 @@
 	.hue-tools-panel {
 		inset-inline: 0.5rem;
 		max-inline-size: none;
+		/* Leave the top toolbar its own room as well as the credit band. */
+		max-block-size: min(40%, calc(100% - 15rem));
 	}
 	.hue-tools-inputs input {
 		inline-size: 5rem;
