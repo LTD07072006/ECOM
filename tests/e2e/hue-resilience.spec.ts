@@ -415,59 +415,43 @@ test("Huế keeps the detail card readable when the selected marker sits on the 
 	page,
 }) => {
 	test.setTimeout(150_000);
-	const canvas = await openHue(page, { width: 1366, height: 768 });
-	await choose(page, "cong ty tnhh my hoang");
+	await page
+		.context()
+		.addCookies([{ name: "ecom_locale", value: "vi", url: base }]);
+	await page.setViewportSize({ width: 1366, height: 768 });
+	// Restore the actual Mỹ Hoàng marker 14 px inside the selected layout's
+	// right edge. A drag has inertia and the popup centre is not its anchor.
+	const markerLon = 107.601205;
+	const zoom = 16;
+	const pixelsPerDegree = (512 * 2 ** zoom) / 360;
+	const lon = markerLon - (576 / 2 - 14) / pixelsPerDegree;
+	await page.goto(
+		`${base}/hue?sel=companies:node/14305328588&lat=16.471517&zoom=${zoom}&lon=${lon}`,
+	);
+	const canvas = page.locator(".hue-map canvas");
 	const focus = page.locator(".hue-focus");
 	await expect(focus).toContainText(/Mỹ Hoàng/i);
 	const label = page.locator(".hue-point-name");
-	await expect(label).toHaveCount(1, { timeout: 20000 });
-
-	// Drag the camera until the labelled marker is anchored at the right edge.
-	const anchor = async () => {
-		const [point, frame] = await Promise.all([
-			label.boundingBox(),
-			canvas.boundingBox(),
-		]);
-		if (!point || !frame) return null;
+	await expect(label).toHaveText(/Mỹ Hoàng/i, { timeout: 20000 });
+	await label.scrollIntoViewIfNeeded();
+	await expect(async () => {
+		const frame = await canvas.boundingBox();
+		const box = await label.boundingBox();
+		if (!frame || !box) throw new Error("Missing map or popup");
+		const right = frame.x + frame.width;
+		await expect(label).toHaveClass(/popup-anchor-right/);
+		// The SDK puts the right tip 14 px left of the point, before fitLabel shifts it.
 		const shift = await label.evaluate(
 			(el) => Number.parseFloat(getComputedStyle(el).translate) || 0,
 		);
-		return { x: point.x + point.width / 2 - shift, frame };
-	};
-	for (let step = 0; step < 5; step++) {
-		const current = await anchor();
-		if (!current) break;
-		const target = current.frame.x + current.frame.width - 14;
-		const delta = current.x - target;
-		if (Math.abs(delta) < 10) break;
-		const center = {
-			x: current.frame.x + current.frame.width / 2,
-			y: current.frame.y + current.frame.height / 2,
-		};
-		await page.mouse.move(center.x, center.y);
-		await page.mouse.down();
-		await page.mouse.move(center.x - delta, center.y, { steps: 6 });
-		await page.mouse.up();
-	}
-	const edge = await anchor();
-	expect(edge, "labelled marker on the map").not.toBeNull();
-	expect(
-		edge ? edge.frame.x + edge.frame.width - edge.x : null,
-		"marker sits at the map edge",
-	).toBeLessThanOrEqual(24);
-
-	await expect
-		.poll(async () => {
-			const frame = await canvas.boundingBox();
-			const box = await label.boundingBox();
-			return (
-				box &&
-				frame &&
-				box.x >= frame.x &&
-				box.x + box.width <= frame.x + frame.width
-			);
-		})
-		.toBe(true);
+		const inset = right - (box.x + box.width - shift + 14);
+		expect(inset).toBeGreaterThanOrEqual(0);
+		expect(inset).toBeLessThanOrEqual(24);
+		expect(box.x).toBeGreaterThanOrEqual(frame.x);
+		expect(box.x + box.width).toBeLessThanOrEqual(right);
+		expect(box.y).toBeGreaterThanOrEqual(frame.y);
+		expect(box.y + box.height).toBeLessThanOrEqual(frame.y + frame.height);
+	}).toPass({ timeout: 10000 });
 	// EC-25: the detail card keeps its heading, facts and close control.
 	const card = page.locator(".hue-detail");
 	await expect(card).toBeVisible();

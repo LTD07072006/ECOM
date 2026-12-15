@@ -205,7 +205,9 @@ export function useHueShare({
 			(!data.city && !data.wards)
 		)
 			return;
-		// Child selection effects fit the feature first. The shared camera wins.
+		// Resolving a late file clears the ref before React commits the selection.
+		// Wait for its fit, otherwise it can overwrite the shared camera.
+		if (lastSelection.current && !state.selection && !missingSelection) return;
 		const frame = requestAnimationFrame(() => {
 			map.jumpTo({
 				center: [next.lon, next.lat],
@@ -214,7 +216,7 @@ export function useHueShare({
 			setPendingCamera(null);
 		});
 		return () => cancelAnimationFrame(frame);
-	}, [map, pendingCamera, data]);
+	}, [map, pendingCamera, data, state.selection, missingSelection]);
 
 	const shared = useMemo(() => ({ ...state, camera }), [state, camera]);
 	// A new, manually entered centre must not leak into browser history until shared.
