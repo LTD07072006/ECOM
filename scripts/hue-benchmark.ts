@@ -1,8 +1,8 @@
 import { resolve } from "node:path";
 import {
-	chromium,
 	type Browser,
 	type BrowserContext,
+	chromium,
 	type Page,
 } from "@playwright/test";
 
@@ -46,6 +46,16 @@ export type NetworkSummary = {
 	externalRequests: string[];
 	requestErrors: string[];
 };
+
+export function hasLayerSet(urls: readonly string[]): boolean {
+	const paths = urls.map((url) => new URL(url).pathname);
+	return (
+		paths.length === 5 &&
+		["city", "wards", "roads", "pois", "companies"].every((key) =>
+			paths.includes(`/hue/${key}.geojson`),
+		)
+	);
+}
 
 export type Phase = "cold" | "warm";
 
@@ -288,6 +298,7 @@ export const INIT_SCRIPT = `(() => {
     } catch {
       key = "";
     }
+    if (!key.endsWith('.geojson')) return originalFetch.apply(this, args);
     const started = performance.now();
     const promise = originalFetch.apply(this, args);
     return promise.then(
@@ -475,6 +486,10 @@ async function measureAlleyFilter(
 		);
 		if (!(toggle instanceof HTMLInputElement))
 			throw new Error("Named-alley filter checkbox not found");
+		if (toggle.checked || toggle.disabled)
+			throw new Error(
+				"Expected an enabled, unfiltered layer at the start of each sample",
+			);
 
 		// Let in-flight frames finish so a pending draw is not counted as the filter
 		// paint. Bounded settle: 2 quiet rAF ticks, at most 1s.
@@ -531,6 +546,9 @@ async function runSample(
 	if (phase === "cold") {
 		await page.goto(`${origin}/hue`, { waitUntil: "commit" });
 	} else {
+		// The new workspace persists the filter in the URL; reload the same
+		// unfiltered route as the baseline without discarding the HTTP cache.
+		await page.evaluate(() => history.replaceState(history.state, "", "/hue"));
 		await page.reload({ waitUntil: "commit" });
 	}
 
@@ -555,16 +573,24 @@ async function runSample(
 	const resources = await page.evaluate(() =>
 		performance
 			.getEntriesByType("resource")
-			.filter((entry) => entry.name.endsWith(".geojson"))
+			.filter((entry) => new URL(entry.name).pathname.endsWith(".geojson"))
 			.map((entry) => {
 				const timing = entry as PerformanceResourceTiming;
 				return {
+					url: timing.name,
 					key: new URL(timing.name).pathname.split("/").pop() ?? "",
 					transferBytes: timing.transferSize,
 					decodedBytes: timing.decodedBodySize,
 				};
 			}),
 	);
+	if (
+		!hasLayerSet(resources.map((r) => r.url)) ||
+		resources.some((r) => r.decodedBytes <= 0)
+	)
+		throw new Error(
+			"Expected one complete Resource Timing entry per GeoJSON layer",
+		);
 	const datasets: Sample["datasets"] = {};
 	for (const [key, value] of Object.entries(bench.datasets)) {
 		const resource = resources.find((entry) => entry.key === key);
@@ -890,7 +916,7 @@ async function main() {
 	}
 	console.log(json);
 
-	const failed = issues.some((issue) => !issue.includes("external requests"));
+	const failed = issues.length > 0 || checks.some((check) => !check.pass);
 	if (failed) process.exitCode = 2;
 
 	console.error(

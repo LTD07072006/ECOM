@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+	hasLayerSet,
 	type NetworkEvent,
 	parseArgs,
 	percentile,
@@ -9,6 +10,15 @@ import {
 
 const origin = "http://127.0.0.1:3417";
 
+test("requires exactly one resource per layer, with or without a version", () => {
+	const paths = ["city", "wards", "roads", "pois", "companies"].map(
+		(key) => `${origin}/hue/${key}.geojson`,
+	);
+	expect(hasLayerSet(paths)).toBe(true);
+	expect(hasLayerSet(paths.map((url) => `${url}?v=abcd`))).toBe(true);
+	expect(hasLayerSet([...paths, paths[0]])).toBe(false);
+	expect(hasLayerSet([...paths.slice(1), paths[1]])).toBe(false);
+});
 describe("percentile", () => {
 	test("nearest rank on six samples keeps every recorded value", () => {
 		const sorted = [10, 20, 30, 40, 50, 60];
