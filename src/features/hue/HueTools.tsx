@@ -32,7 +32,7 @@ const copy = {
 		radius: "Bán kính",
 		cancel: "Hủy công cụ",
 		finish: "Hoàn tất vùng",
-		hint: "Bấm lên bản đồ để thêm điểm, hoặc nhập tọa độ bên dưới. Phím M, D, R đổi công cụ, Esc để hủy; phím tắt không chạy khi đang gõ.",
+		hint: "Bấm lên bản đồ để thêm điểm, hoặc nhập tọa độ bên dưới. Trong bảng công cụ, phím M, D, R đổi chế độ, Esc để hủy; phím tắt không chạy khi đang gõ.",
 		measureTotal: "Tổng chiều dài",
 		points: "điểm",
 		area: "Diện tích",
@@ -50,8 +50,7 @@ const copy = {
 		lat: "Vĩ độ",
 		add: "Thêm điểm",
 		invalid: "Tọa độ không hợp lệ. Kinh độ −180…180, vĩ độ −90…90.",
-		noMap:
-			"Bản đồ chưa sẵn sàng. Các ô nhập tọa độ vẫn dùng được khi bản đồ tải xong.",
+		noMap: "Bản đồ chưa sẵn sàng. Bạn vẫn có thể nhập tọa độ bên dưới.",
 	},
 	en: {
 		toolbar: "Map tools",
@@ -64,7 +63,7 @@ const copy = {
 		radius: "Radius",
 		cancel: "Cancel tool",
 		finish: "Finish area",
-		hint: "Click the map to add a point, or type coordinates below. Keys M, D, R switch tools, Esc cancels; shortcuts never run while typing.",
+		hint: "Click the map to add a point, or type coordinates below. When this panel has focus, M, D, R switch tools, Esc cancels; shortcuts never run while typing.",
 		measureTotal: "Total length",
 		points: "points",
 		area: "Area",
@@ -82,8 +81,7 @@ const copy = {
 		lat: "Latitude",
 		add: "Add point",
 		invalid: "Invalid coordinates. Longitude −180…180, latitude −90…90.",
-		noMap:
-			"The map is not ready yet. The coordinate fields work once it loads.",
+		noMap: "The map is not ready yet. You can still enter coordinates below.",
 	},
 } as const;
 

@@ -540,20 +540,18 @@ export function HueWorkspace() {
 								pointMode={poiMode}
 							/>
 						)}
-						{map && (
-							<details className="hue-toolbox">
-								<summary>{locale === "vi" ? "Đo và vẽ" : "Map tools"}</summary>
-								<HueTools
-									map={map}
-									onCenter={addCenter}
-									onClearCenters={() => setSurveyCenters([])}
-									onPolygon={setPolygon}
-									radiusKm={radius}
-									onRadius={setRadiusKm}
-									locale={locale}
-								/>
-							</details>
-						)}
+						<details className="hue-toolbox">
+							<summary>{locale === "vi" ? "Đo và vẽ" : "Map tools"}</summary>
+							<HueTools
+								map={map}
+								onCenter={addCenter}
+								onClearCenters={() => setSurveyCenters([])}
+								onPolygon={setPolygon}
+								radiusKm={radius}
+								onRadius={setRadiusKm}
+								locale={locale}
+							/>
+						</details>
 					</div>
 					<HueDetailPanel
 						selection={selection}

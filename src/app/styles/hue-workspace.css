@@ -640,6 +640,7 @@
 	}
 
 	.hue-map {
+		scroll-margin-top: 4rem;
 		min-height: 62vh;
 	}
 }

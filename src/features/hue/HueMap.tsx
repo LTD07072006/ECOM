@@ -344,7 +344,7 @@ export function HueMap({
 			onSelectRef.current(null);
 			renderer.current?.fitCity();
 		} else if (event.key === "Escape") {
-			if (overlap) {
+			if (choices) {
 				setOverlap(null);
 				return;
 			}

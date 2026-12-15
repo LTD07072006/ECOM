@@ -520,6 +520,12 @@ export function wemapLayers(): Record<string, unknown>[] {
 				"fill-opacity": wemapSelectionFillOpacity,
 			},
 		},
+		lineLayer("hue-selected-outline", selectionSource, {
+			filter: wemapGeometryFilter("Polygon"),
+			lineColor: wemapSelectionPaint,
+			lineWidth: wemapSelectedWardLineWidth,
+			opacity: 1,
+		}),
 		lineLayer("hue-selected-line", selectionSource, {
 			filter: wemapGeometryFilter("LineString"),
 			lineColor: wemapSelectionPaint,
@@ -1277,9 +1283,29 @@ export async function createWemapRenderer(
 			// A feature whose own layer starts above the fit zoom (an alley, a long
 			// route) is settled in one synchronous move about its own centre: an
 			// animated fit would still be travelling when the zoom is corrected.
+			const canvas = map.getCanvas();
+			const sheet = canvas
+				.closest(".hue-stage")
+				?.querySelector('.hue-detail[data-filled="true"]');
+			const phone = sheet && getComputedStyle(sheet).position === "fixed";
+			if (phone)
+				canvas
+					.closest(".hue-map")
+					?.scrollIntoView({ block: "start", behavior: "instant" });
+			const rect = canvas.getBoundingClientRect();
+			const covered = phone
+				? Math.max(
+						0,
+						Math.min(
+							rect.height - 130,
+							rect.bottom - sheet.getBoundingClientRect().top,
+						),
+					)
+				: 0;
+			const offset: [number, number] = [0, -covered / 2];
 			const camera = map.cameraForBounds(
 				wemapFitOptions(bounds, 48).bounds as never,
-				{ padding: 48, maxZoom: 16.5 } as never,
+				{ padding: 48, maxZoom: 16.5, offset } as never,
 			);
 			const fitted = camera?.zoom ?? minZoom;
 			if (camera?.center && fitted < minZoom) {
@@ -1290,6 +1316,8 @@ export async function createWemapRenderer(
 				wemapFitOptions(bounds, 48).bounds as never,
 				{
 					padding: 48,
+					offset,
+					duration: 0,
 					maxZoom: 16.5,
 				} as never,
 			);

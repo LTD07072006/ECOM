@@ -17,13 +17,13 @@ import {
 	wemapHitLayers,
 	wemapLabelZoom,
 	wemapLayerDatasets,
-	wemapLayerVisibility,
 	wemapLayers,
+	wemapLayerVisibility,
 	wemapPickHit,
 	wemapPointHitLayers,
-	wemapSelectionFeatures,
 	wemapSelectedLineWidth,
 	wemapSelectedWardLineWidth,
+	wemapSelectionFeatures,
 	wemapSelectionFillOpacity,
 } from "../../src/features/hue/wemap-map";
 
@@ -276,6 +276,12 @@ describe("HUE-12 co-located points", () => {
 describe("HUE-13 selection marks", () => {
 	test("a polygon selection is a thin outline under a light wash", () => {
 		const fill = layer("hue-selected-fill");
+		expect(layer("hue-selected-outline")).toMatchObject({
+			source: "hue-selection",
+			type: "line",
+			filter: wemapGeometryFilter("Polygon"),
+			paint: { "line-width": wemapSelectedWardLineWidth },
+		});
 		expect(fill?.filter).toEqual(wemapGeometryFilter("Polygon"));
 		expect(fill?.paint?.["fill-opacity"]).toBe(wemapSelectionFillOpacity);
 		expect(wemapSelectionFillOpacity).toBeGreaterThanOrEqual(0.1);

@@ -190,6 +190,28 @@ test("Huế displays facts and close controls without scrolling", async ({
 					ratio: 1,
 					timeout: 4000,
 				});
+			if (
+				width === 390 &&
+				(query === "cho dong ba" || query.includes("my hoang"))
+			) {
+				await expect
+					.poll(
+						() =>
+							page.evaluate(() => {
+								const rect = document
+									.querySelector(".hue-point-name")
+									?.getBoundingClientRect();
+								const sheet = document
+									.querySelector(".hue-detail")
+									?.getBoundingClientRect();
+								return rect && sheet
+									? [rect.top >= 0, rect.bottom < sheet.top]
+									: null;
+							}),
+						{ timeout: 3500 },
+					)
+					.toEqual([true, true]);
+			}
 			await close.click({ timeout: 4000 });
 			await expect(search).toBeFocused();
 		}
