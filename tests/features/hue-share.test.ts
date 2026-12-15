@@ -105,10 +105,14 @@ describe("share-state encoding", () => {
 	test("free text with query and hash characters survives", () => {
 		const state = defaultShareState();
 		state.roads = { kind: "", query: "a&b=c#d", ward: "" };
-		state.industryKind = "tôn thép";
+		state.industryKind = "hotel";
 		const decoded = decodeShareState(encodeShareState(state));
 		expect(decoded.state.roads.query).toBe("a&b=c#d");
-		expect(decoded.state.industryKind).toBe("tôn thép");
+		expect(decoded.state.industryKind).toBe("hotel");
+		const unknown = decodeShareState("?industry=bad&poimode=heat");
+		expect(unknown.state.industryKind).toBe("");
+		expect(unknown.state.poiMode).toBe("heat");
+		expect(unknown.issues[0]?.key).toBe("industry");
 	});
 });
 

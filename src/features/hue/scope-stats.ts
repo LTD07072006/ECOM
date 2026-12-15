@@ -240,6 +240,11 @@ export function isNarrowed(raw: Data, data: Data): boolean {
 	if (scope.size !== whole.size) return true;
 	for (const code of scope) if (!whole.has(code)) return true;
 	return narrowedKeys.some((key) => {
+		if (key === "companies")
+			return (
+				sampleSplit(raw.companies)?.sample !==
+				sampleSplit(data.companies)?.sample
+			);
 		const before = raw[key]?.features.length ?? 0;
 		const after = data[key]?.features.length ?? 0;
 		return before !== after;

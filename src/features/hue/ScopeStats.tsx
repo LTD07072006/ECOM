@@ -315,7 +315,15 @@ export function ScopeStats({
 				})}
 			</dl>
 			<p className="hue-stats-viewport">{viewportLine}</p>
-			<p className="hue-stats-note">{text.note}</p>
+			<details className="hue-stats-note">
+				<summary>
+					{locale === "vi" ? "Nguồn và cách đếm" : "Sources and counting rules"}
+				</summary>
+				{text.note}{" "}
+				{locale === "vi"
+					? "Số đoạn trong khung nhìn là ước tính theo hộp bao của đoạn."
+					: "Visible segment counts use approximate bounding-box intersections."}
+			</details>
 		</section>
 	);
 }

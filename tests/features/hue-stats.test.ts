@@ -440,6 +440,17 @@ describe("the published Huế file", () => {
 });
 
 describe("the statistics row", () => {
+	test("the reference sample excludes review candidates without narrowing the whole city", () => {
+		const companies = real.companies?.features.filter(
+			(f) => f.properties?.sample,
+		);
+		expect(companies).toHaveLength(17);
+		const html = renderStats("vi", {
+			data: { ...real, companies: collection(companies ?? []) },
+		});
+		expect(html).toContain("Toàn bộ tệp công bố");
+		expect(html).toContain("Không tính 2 điểm đang rà soát");
+	});
 	test("renders the whole city in Vietnamese", () => {
 		const html = renderStats("vi", {});
 		expect(html).toContain("Thống kê theo phạm vi");

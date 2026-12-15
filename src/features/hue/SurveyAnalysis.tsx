@@ -299,7 +299,8 @@ export function SurveyAnalysis({
 						value={Number.isFinite(radiusKm) ? radiusKm : ""}
 						onChange={(event) => {
 							const next = Number(event.target.value.replace(",", "."));
-							if (Number.isFinite(next) && next > 0) onRadius(next);
+							if (next >= minSurveyRadiusKm && next <= maxSurveyRadiusKm)
+								onRadius(next);
 						}}
 					/>
 					<span>{text.km}</span>
@@ -326,7 +327,15 @@ export function SurveyAnalysis({
 								<span className="hue-survey-actions">
 									<button
 										type="button"
-										disabled={!selectedPoint}
+										disabled={
+											!selectedPoint ||
+											centers.some(
+												(c, i) =>
+													i !== index &&
+													c.lon === selectedPoint.lon &&
+													c.lat === selectedPoint.lat,
+											)
+										}
 										onClick={() =>
 											selectedPoint &&
 											onCenters(

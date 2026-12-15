@@ -9,6 +9,7 @@
  */
 
 import type { Locale } from "../../lib/i18n/locale";
+import { industries } from "./competition";
 import type { Dataset, Layer } from "./model";
 import {
 	type Coordinates,
@@ -483,7 +484,11 @@ export function decodeShareState(search: string): ShareDecode {
 				invalid("survey", part.trim());
 				continue;
 			}
-			if (centers.length < maxSurveyCenters) centers.push(center);
+			if (
+				centers.length < maxSurveyCenters &&
+				!centers.some((c) => c.lon === center.lon && c.lat === center.lat)
+			)
+				centers.push(center);
 			else invalid("survey", part.trim());
 		}
 		state.surveyCenters = centers;
@@ -491,8 +496,7 @@ export function decodeShareState(search: string): ShareDecode {
 
 	state.radiusKm = readNumber("radius", radiusMin, radiusMax) ?? null;
 	state.poiMode = readEnum("poimode", poiModes) ?? state.poiMode;
-	state.industryKind =
-		params.get("industry")?.trim().slice(0, maxTextLength) ?? "";
+	state.industryKind = readEnum("industry", industries) ?? "";
 
 	return { state, issues };
 }
