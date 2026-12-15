@@ -4,7 +4,7 @@
  * Two blocks: arithmetic on small fixtures (radius edges, counting each feature
  * once, inverse competition, midrank percentiles, gap statuses) and the published
  * snapshot, where the grid prefilter is checked against a brute-force count.
- * Snapshot facts (40 wards, 2,936 POIs, Nam Đông and Long Quảng without points)
+ * Snapshot facts (40 wards, 2,935 POIs, Nam Đông and Long Quảng without points)
  * belong to the OSM snapshot of 03/12/2026; the arithmetic rules are tested apart.
  */
 

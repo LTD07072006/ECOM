@@ -52,7 +52,7 @@ const SNAPSHOT = {
 	date: "2026-12-03",
 	roads: 30444,
 	alleys: 259,
-	pois: 2936,
+	pois: 2935,
 	unnamedPois: 1185,
 	/** 17 reference nodes + 2 same-name nodes at a different coordinate. */
 	companies: 19,
@@ -76,6 +76,15 @@ const pois = load("pois.geojson");
 const companies = load("companies.geojson");
 
 describe("Huế OSM layers", () => {
+	test("exclude rejected access instructions before search and map rendering", () => {
+		for (const layer of [pois, companies]) {
+			for (const item of layer.features) {
+				expect(item.properties.sourceIds).not.toContain("node/12622178803");
+				expect(item.properties.name).not.toMatch(/illegal entrance to palace/i);
+			}
+		}
+	});
+
 	test("are WGS84 feature collections", () => {
 		for (const collection of [roads, pois, companies]) {
 			expect(collection.type).toBe("FeatureCollection");

@@ -9,7 +9,7 @@ Inputs (see public/hue/OSM.md for the full source query and hashes):
 Run: uv run --with duckdb --with shapely scripts/hue/osm.py
 
 Output is a rebuild of one snapshot: no sampling and no name-only merging. POIs
-keep every source object; companies keep one reference node per name plus any
+keep every eligible source object; companies keep one reference node per name plus any
 same-name node at a different coordinate, flagged for review.
 """
 
@@ -36,6 +36,8 @@ ROOT = Path(__file__).resolve().parents[2]
 LINE_TYPES = ("LineString", "MultiLineString")
 AREA_TYPES = ("Polygon", "MultiPolygon")
 COMPANY_PREFIX = "cong ty"
+# Not a destination: unsafe access instructions, reviewed 2026-12-15.
+EXCLUDED_IDS = {"node/12622178803"}
 ALLEY = re.compile(r"(?:^|\s)(?:kiệt|ngõ|ngách|hẻm|kiet|ngach|hem)\s+\S", re.I)
 # Categories that describe a trading site rather than public infrastructure.
 COMMERCIAL_AMENITY = frozenset(
@@ -277,6 +279,8 @@ def main() -> int:
         addr_street,
         wkb,
     ) in poi_rows:
+        if poi_id in EXCLUDED_IDS:
+            continue
         geom = shapely.wkb.loads(bytes(wkb))
         area = geom.geom_type in AREA_TYPES
         if area:

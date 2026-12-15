@@ -96,8 +96,8 @@ test("Huế reconciles the industry heat layer, comparison, survey and coffee we
 		page.locator(".hue-survey-table tbody tr td:first-of-type"),
 	).toHaveText(["310", "728"]);
 	await expect(table).toContainText("488");
-	await expect(table).toContainText("978");
-	await expect(page.locator(".hue-market")).toContainText("Đang vẽ 2.936 điểm");
+	await expect(table).toContainText("977");
+	await expect(page.locator(".hue-market")).toContainText("Đang vẽ 2.935 điểm");
 	const fold = page.locator("[aria-labelledby=hue-road-fold-heading]");
 	await expect(fold.locator("input[type=search]")).toHaveCount(0);
 	await fold.locator("summary").click();

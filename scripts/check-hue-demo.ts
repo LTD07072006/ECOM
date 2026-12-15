@@ -123,7 +123,7 @@ const expected: [number, number][] = [
 	[named.length, 3053],
 	[alleys.length, 259],
 	[alleyNames.size, 226],
-	[pois.length, 2936],
+	[pois.length, 2935],
 	[unnamedPois.length, 1185],
 	[sampleCompanies.length, 17],
 	[reviewCompanies.length, 2],

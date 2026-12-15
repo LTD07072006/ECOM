@@ -34,7 +34,7 @@ Checks (each one is an entry in the report's `invariants` list):
   provenance      the counts and the snapshot date documented in
                   public/hue/OSM.md still describe the files on disk
 
-Snapshot counts (2.936 POIs, 17 companies) are reported, never asserted: the
+Snapshot counts (2.935 POIs, 17 companies) are reported, never asserted: the
 gate compares versions instead. Absent, unverified and confirmed-zero values
 are labelled separately in `coverage`.
 

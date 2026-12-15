@@ -363,7 +363,7 @@ describe("published Huế dataset", () => {
 			"Chân Mây - Lăng Cô·50831",
 		]);
 		expect(top("pois", 5)).toEqual([
-			"Thuận Hóa·978",
+			"Thuận Hóa·977",
 			"Phú Xuân·488",
 			"Thủy Xuân·222",
 			"Vỹ Dạ·181",
@@ -398,15 +398,15 @@ describe("published Huế dataset", () => {
 			row.companies ?? -1,
 		];
 		expect(summary(phuXuan)).toEqual(["Phú Xuân", 130_247, 488, 0]);
-		expect(summary(thuanHoa)).toEqual(["Thuận Hóa", 98_923, 978, 0]);
+		expect(summary(thuanHoa)).toEqual(["Thuận Hóa", 98_923, 977, 0]);
 		expect(summary(vyDa)).toEqual(["Vỹ Dạ", 49_684, 181, 2]);
 		// POI per 10,000 people, computed from the published figures.
 		expect(phuXuan.poiPer10k).toBeCloseTo(37.47, 2);
-		expect(thuanHoa.poiPer10k).toBeCloseTo(98.86, 2);
+		expect(thuanHoa.poiPer10k).toBeCloseTo(98.76, 2);
 		expect(vyDa.poiPer10k).toBeCloseTo(36.43, 2);
 		// POI figures keep their unit at the metric's precision.
 		expect(formatFigure(phuXuan.poiPer10k, 2, "vi")).toBe("37,47");
-		expect(formatFigure(thuanHoa.poiPer10k, 2, "vi")).toBe("98,86");
+		expect(formatFigure(thuanHoa.poiPer10k, 2, "vi")).toBe("98,76");
 	});
 
 	test("splits the POI total across the published groups", () => {

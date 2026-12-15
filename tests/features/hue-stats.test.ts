@@ -415,7 +415,7 @@ describe("the published Huế file", () => {
 		expect(byKey(figures, "population").missing).toBe(0);
 		expect(byKey(figures, "units").value).toBe(40);
 		expect(byKey(figures, "roads").value).toBe(30_444);
-		expect(byKey(figures, "pois").value).toBe(2_936);
+		expect(byKey(figures, "pois").value).toBe(2_935);
 		expect(byKey(figures, "companies").value).toBe(17);
 		expect(byKey(figures, "companies").excluded).toBe(2);
 	});
@@ -456,7 +456,7 @@ describe("the statistics row", () => {
 		expect(html).toContain("Thống kê theo phạm vi");
 		expect(html).toContain("1.432.986");
 		expect(html).toContain("30.444");
-		expect(html).toContain("2.936");
+		expect(html).toContain("2.935");
 		expect(html).toContain("17");
 		expect(html).toContain("Không tính 2 điểm đang rà soát");
 		expect(html).toContain("Trong khung nhìn: chưa có bản đồ");
@@ -469,7 +469,7 @@ describe("the statistics row", () => {
 		expect(html).toContain("Whole published file");
 		expect(html).toContain("1,432,986");
 		expect(html).toContain("30,444");
-		expect(html).toContain("2,936");
+		expect(html).toContain("2,935");
 		expect(html).toContain("2 review points left out");
 		expect(html).toContain("In view: no map yet");
 	});
@@ -531,7 +531,7 @@ describe("the statistics row", () => {
 		expect(html).toContain("488");
 		// Units and places keep the whole-file figure as the reference.
 		expect(html).toContain("/ 40");
-		expect(html).toContain("/ 2.936");
+		expect(html).toContain("/ 2.935");
 		expect(html).toContain("Về toàn thành phố");
 	});
 });

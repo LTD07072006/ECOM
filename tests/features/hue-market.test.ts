@@ -171,7 +171,7 @@ describe("HUE-19 competitor identity", () => {
 		expect(totals.map((row) => row.key)).toEqual([...industryKeys]);
 		const count = (key: string) =>
 			totals.find((row) => row.key === key)?.count ?? -1;
-		expect(count("")).toBe(2936);
+		expect(count("")).toBe(2935);
 		expect(count("cafe")).toBe(318);
 		expect(count("restaurant")).toBe(407);
 		expect(count("hotel")).toBe(151);

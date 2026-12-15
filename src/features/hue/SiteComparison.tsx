@@ -37,7 +37,7 @@ const pinLimit = 3;
 const copy = {
 	vi: {
 		heading: "So sánh vị trí · chỉ số sàng lọc",
-		lede: "Chấm tối đa ba điểm trên cùng bán kính và cùng ngành rồi so sánh song song. Chỉ số xếp hạng mức phù hợp tương đối từ dữ liệu đã công bố, không phải dự báo doanh thu hay đánh giá y khoa.",
+		lede: "Chấm tối đa ba điểm trên cùng bán kính và cùng ngành rồi so sánh song song. Chỉ số xếp hạng mức phù hợp tương đối từ dữ liệu đã công bố, không phải dự báo doanh thu.",
 		preset: "So sánh 3 quán mẫu",
 		presetNote:
 			"Ba mốc cà phê trong OSM: Mọt (Thuận Hóa), Highlands Coffee (An Cựu), Mr. Rado (Vỹ Dạ). Đây là tâm khảo sát, không phải mặt bằng cho thuê.",
@@ -158,7 +158,7 @@ const copy = {
 	},
 	en: {
 		heading: "Compare sites · screening index",
-		lede: "Scores up to three points on the same radius and sector, side by side. The index ranks relative fit from published layers; it is not a revenue forecast or a medical assessment.",
+		lede: "Scores up to three points on the same radius and sector, side by side. The index ranks relative fit from published layers; it is not a revenue forecast.",
 		preset: "Compare 3 sample cafés",
 		presetNote:
 			"Three OSM café marks: Mọt (Thuận Hóa), Highlands Coffee (An Cựu), Mr. Rado (Vỹ Dạ). Survey centres, not premises for rent.",

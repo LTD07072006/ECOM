@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "requirement": "HUE-25",
-  "generatedAt": "2026-12-15T11:36:28Z",
-  "auditSha": "6c332c254f53a72e959864468ed8471a6e734b60",
+  "generatedAt": "2026-12-15T18:51:26Z",
+  "auditSha": "fcc57b38f1c82bd8419d740ff075bb47df53b82a",
   "command": "uv run --with shapely --with pyproj --with numpy scripts/hue/quality.py",
   "scope": {
     "data": "public/hue",
@@ -61,7 +61,7 @@
     ],
     "counts": {
       "roads": 30444,
-      "pois": 2936,
+      "pois": 2935,
       "companies": 19
     },
     "rows": {
@@ -74,8 +74,8 @@
       "pois": {
         "input": "3.033",
         "excluded": "20",
-        "otherType": "43 (hình tuyến), 34 (công ty)",
-        "kept": 2936
+        "otherType": "43 (hình tuyến), 34 (công ty), 1 (chỉ dẫn xâm nhập trái phép, loại `node/12622178803` tại nguồn)",
+        "kept": 2935
       },
       "companies": {
         "input": "34 node",
@@ -148,9 +148,9 @@
     },
     "pois": {
       "file": "public/hue/pois.geojson",
-      "sha256": "da0fe35c766cd317e7538323dd3b456571df14940bdcacf79f92e8962bbeac64",
-      "bytes": 951220,
-      "features": 2936,
+      "sha256": "f06c0a8db3fb8eef72e1f4b3c9dea6a745fcb787cbae5aedb23ed167cadaf197",
+      "bytes": 950871,
+      "features": 2935,
       "geometryTypes": [
         "Point"
       ],
@@ -162,7 +162,7 @@
         "fast_food": 92,
         "school": 92,
         "fuel": 91,
-        "attraction": 79,
+        "attraction": 78,
         "artwork": 77,
         "convenience": 72,
         "atm": 70,
@@ -336,10 +336,10 @@
     "roads": 30444,
     "roadsNamed": 3053,
     "roadsAlley": 259,
-    "pois": 2936,
-    "poisNamed": 1751,
+    "pois": 2935,
+    "poisNamed": 1750,
     "poisEstablishment": 456,
-    "poisEstablishmentField": 2936,
+    "poisEstablishmentField": 2935,
     "companies": 19,
     "companiesSample": 17,
     "companiesReview": 2,
@@ -351,7 +351,7 @@
   "spatial": {
     "containment": {
       "pois": {
-        "features": 2936,
+        "features": 2935,
         "outside": 0,
         "boundaryDuplicate": 0,
         "declaredMismatch": 0
@@ -432,7 +432,7 @@
       "areaComputedKm2": 7.5652,
       "roadKm": 166.0947,
       "roadState": "measured",
-      "pois": 978,
+      "pois": 977,
       "poiState": "measured",
       "companiesSample": 0,
       "companiesReview": 0,
@@ -1077,7 +1077,7 @@
       "status": "pass",
       "observed": {
         "pois": {
-          "features": 2936,
+          "features": 2935,
           "outside": 0,
           "boundaryDuplicate": 0,
           "declaredMismatch": 0
@@ -1193,7 +1193,7 @@
         ],
         "counts": {
           "roads": 30444,
-          "pois": 2936,
+          "pois": 2935,
           "companies": 19
         },
         "rows": {
@@ -1206,8 +1206,8 @@
           "pois": {
             "input": "3.033",
             "excluded": "20",
-            "otherType": "43 (hình tuyến), 34 (công ty)",
-            "kept": 2936
+            "otherType": "43 (hình tuyến), 34 (công ty), 1 (chỉ dẫn xâm nhập trái phép, loại `node/12622178803` tại nguồn)",
+            "kept": 2935
           },
           "companies": {
             "input": "34 node",
@@ -1244,8 +1244,8 @@
   "status": "pass",
   "changes": {
     "previous": {
-      "generatedAt": "2026-12-15T11:32:40Z",
-      "auditSha": "b1afeb928bac7dbadd92b6c371adf6b59641b5af",
+      "generatedAt": "2026-12-15T11:36:28Z",
+      "auditSha": "6c332c254f53a72e959864468ed8471a6e734b60",
       "status": "pass"
     },
     "datasets": {
@@ -1265,19 +1265,19 @@
         "featuresBefore": 30444,
         "featuresAfter": 30444,
         "delta": 0,
-        "sha256Changed": true
+        "sha256Changed": false
       },
       "pois": {
         "featuresBefore": 2936,
-        "featuresAfter": 2936,
-        "delta": 0,
+        "featuresAfter": 2935,
+        "delta": -1,
         "sha256Changed": true
       },
       "companies": {
-        "featuresBefore": 17,
+        "featuresBefore": 19,
         "featuresAfter": 19,
-        "delta": 2,
-        "sha256Changed": true
+        "delta": 0,
+        "sha256Changed": false
       }
     },
     "codes": {
@@ -1303,13 +1303,13 @@
       },
       "pois": {
         "before": 2936,
-        "after": 2936,
-        "delta": 0
+        "after": 2935,
+        "delta": -1
       },
       "companies": {
-        "before": 17,
+        "before": 19,
         "after": 19,
-        "delta": 2
+        "delta": 0
       },
       "population": {
         "before": 1432986,
