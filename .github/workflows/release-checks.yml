@@ -11,6 +11,8 @@ permissions:
 jobs:
   required:
     name: Required release checks
+    needs: hue-quality
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 35
     env:
@@ -21,6 +23,9 @@ jobs:
       INQUIRY_PRIVACY_CONTROLLER: ECOM test operator
       INQUIRY_PRIVACY_EMAIL: privacy@example.test
     steps:
+      - name: Require passing Huế data quality
+        if: needs.hue-quality.result != 'success'
+        run: exit 1
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
@@ -111,3 +116,25 @@ jobs:
       - name: Stop disposable PostgreSQL
         if: always()
         run: docker rm -f ecom-release-db || true
+
+  hue-quality:
+    name: Huế data quality gate (HUE-25)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      UV_VERSION: "0.13.4"
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Install pinned uv
+        run: pipx install "uv==$UV_VERSION"
+      - name: Audit the published Huế layers and verify the committed report
+        run: >-
+          uv run --with shapely==2.2.0 --with pyproj==3.8.0 --with numpy
+          scripts/hue/quality.py --check
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: "1.4.5"
+      - name: Run the gate's dedicated fixture tests
+        run: bun test scripts/hue/quality.test.ts

@@ -1,0 +1,540 @@
+{
+  "label": "before",
+  "baseSha": "e9e34ace39412e4233959391cda7ce048bcaba3d",
+  "recordedAt": "2026-12-15T11:14:46.315Z",
+  "origin": "http://127.0.0.1:3417",
+  "method": {
+    "what": "HUE-23 /hue load and alley-filter benchmark",
+    "sampleDefinition": "One sample = one /hue navigation. 3 independent browser contexts in order; per context one cold navigation (fresh profile, empty cache) then one warm reload. 6 samples total.",
+    "order": "context 1 cold, context 1 warm, context 2 cold, context 2 warm, context 3 cold, context 3 warm",
+    "viewport": "1366x768, deviceScaleFactor 1, desktop",
+    "network": "localhost, unthrottled (no CDP Network.emulateNetworkConditions, no CPU throttling)",
+    "gl": "Chromium with --use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader (same as playwright.config.ts)",
+    "units": "milliseconds (page performance.now from navigation start), bytes, counts",
+    "metrics": {
+      "mapVisibleMs": "first rAF frame in which the WebGL map issued draw calls (map surface no longer blank)",
+      "mapStatusReadyMs": "the SDK reported ready: canvas mounted and the [data-map-status] fallback removed",
+      "datasetsReadyMs": "every /hue/*.geojson fetch resolved",
+      "mapInteractiveMs": "first trusted canvas click that committed the selection detail (.hue-focus)",
+      "alleyFilterCommitMs": "named-alley checkbox click -> React commit (checked became true)",
+      "alleyFilterPaintMs": "named-alley checkbox click -> first painted frame afterwards (includes paint)",
+      "transferBytes": "sum of CDP Network.loadingFinished encodedDataLength (bytes on the wire)",
+      "decodedBytes": "sum of CDP Network.dataReceived dataLength (bytes after decompression)",
+      "mapCount": "WebGL contexts created, map canvas elements present"
+    },
+    "percentile": "nearest rank: sorted[ceil(p/100 * n) - 1]",
+    "commands": [
+      "bun install --frozen-lockfile",
+      "bun run build",
+      "bun run scripts/start-standalone.ts --hostname 127.0.0.1 --port 3417 &",
+      "E2E_CHROMIUM_PATH=$HOME/.cache/ms-playwright/chromium-1248/chrome-linux64/chrome bun run scripts/hue-benchmark.ts --origin=http://127.0.0.1:3417 --label=after --out=docs/qa/hue-after.json"
+    ]
+  },
+  "browser": {
+    "name": "chromium",
+    "executablePath": "/home/tretrauit/.cache/ms-playwright/chromium-1248/chrome-linux64/chrome",
+    "server": "next production standalone (bun run build)",
+    "chromiumVersion": "156.0.8078.4"
+  },
+  "checks": [
+    {
+      "name": "samples: 3 cold + 3 warm, one per context, in order",
+      "pass": true,
+      "detail": "c1/cold, c1/warm, c2/cold, c2/warm, c3/cold, c3/warm"
+    },
+    {
+      "name": "viewport 1366x768 dpr 1 on every sample",
+      "pass": true,
+      "detail": "1366x768@1"
+    },
+    {
+      "name": "exactly one map instance per sample (1 WebGL context, 1 canvas)",
+      "pass": true,
+      "detail": "1ctx/1cv, 1ctx/1cv, 1ctx/1cv, 1ctx/1cv, 1ctx/1cv, 1ctx/1cv"
+    },
+    {
+      "name": "no external requests",
+      "pass": true,
+      "detail": "map draws local GeoJSON only"
+    },
+    {
+      "name": "no request, console or page errors",
+      "pass": true,
+      "detail": "see per-sample metrics"
+    },
+    {
+      "name": "map painted and committed a click in every sample",
+      "pass": true,
+      "detail": "mapVisibleMs / mapInteractiveMs are non-null"
+    },
+    {
+      "name": "all five GeoJSON files loaded in every sample",
+      "pass": true,
+      "detail": "wards.geojson, roads.geojson, city.geojson, pois.geojson, companies.geojson"
+    }
+  ],
+  "samples": [
+    {
+      "index": 1,
+      "context": 1,
+      "phase": "cold",
+      "navigation": "cold",
+      "metrics": {
+        "mapVisibleMs": 1324.1000000238419,
+        "mapStatusReadyMs": 1720.5,
+        "datasetsReadyMs": 353.8000000715256,
+        "mapInteractiveMs": 2373.5,
+        "alleyFilterCommitMs": 22.399999976158142,
+        "alleyFilterPaintMs": 33.89999997615814,
+        "webglContexts": 1,
+        "mapCanvases": 1,
+        "viewport": {
+          "width": 1366,
+          "height": 768,
+          "dpr": 1
+        },
+        "network": {
+          "requests": 45,
+          "transferBytes": 4437630,
+          "decodedBytes": 19438434,
+          "externalRequests": [],
+          "requestErrors": []
+        },
+        "consoleErrors": [],
+        "pageErrors": [],
+        "frames": 17
+      },
+      "datasets": {
+        "wards.geojson": {
+          "ms": 13.399999976158142,
+          "transferBytes": 800864,
+          "decodedBytes": 2924282
+        },
+        "roads.geojson": {
+          "ms": 13.300000071525574,
+          "transferBytes": 2633610,
+          "decodedBytes": 13029577
+        },
+        "city.geojson": {
+          "ms": 15.600000023841858,
+          "transferBytes": 71820,
+          "decodedBytes": 236128
+        },
+        "pois.geojson": {
+          "ms": 14.299999952316284,
+          "transferBytes": 75174,
+          "decodedBytes": 523965
+        },
+        "companies.geojson": {
+          "ms": 60.40000009536743,
+          "transferBytes": 1120,
+          "decodedBytes": 3580
+        }
+      }
+    },
+    {
+      "index": 2,
+      "context": 1,
+      "phase": "warm",
+      "navigation": "warm reload",
+      "metrics": {
+        "mapVisibleMs": 444.39999997615814,
+        "mapStatusReadyMs": 441.1999999284744,
+        "datasetsReadyMs": 443.39999997615814,
+        "mapInteractiveMs": 1465.6000000238419,
+        "alleyFilterCommitMs": 14,
+        "alleyFilterPaintMs": 46.39999997615814,
+        "webglContexts": 1,
+        "mapCanvases": 1,
+        "viewport": {
+          "width": 1366,
+          "height": 768,
+          "dpr": 1
+        },
+        "network": {
+          "requests": 45,
+          "transferBytes": 17720,
+          "decodedBytes": 19438434,
+          "externalRequests": [],
+          "requestErrors": []
+        },
+        "consoleErrors": [],
+        "pageErrors": [],
+        "frames": 18
+      },
+      "datasets": {
+        "city.geojson": {
+          "ms": 154.60000002384186,
+          "transferBytes": 300,
+          "decodedBytes": 236128
+        },
+        "wards.geojson": {
+          "ms": 154.39999997615814,
+          "transferBytes": 300,
+          "decodedBytes": 2924282
+        },
+        "roads.geojson": {
+          "ms": 154,
+          "transferBytes": 300,
+          "decodedBytes": 13029577
+        },
+        "pois.geojson": {
+          "ms": 153.80000007152557,
+          "transferBytes": 300,
+          "decodedBytes": 523965
+        },
+        "companies.geojson": {
+          "ms": 153.60000002384186,
+          "transferBytes": 300,
+          "decodedBytes": 3580
+        }
+      }
+    },
+    {
+      "index": 3,
+      "context": 2,
+      "phase": "cold",
+      "navigation": "cold",
+      "metrics": {
+        "mapVisibleMs": 791.7999999523163,
+        "mapStatusReadyMs": 648.6999999284744,
+        "datasetsReadyMs": 375.1999999284744,
+        "mapInteractiveMs": 1902.7999999523163,
+        "alleyFilterCommitMs": 56.59999990463257,
+        "alleyFilterPaintMs": 116.59999990463257,
+        "webglContexts": 1,
+        "mapCanvases": 1,
+        "viewport": {
+          "width": 1366,
+          "height": 768,
+          "dpr": 1
+        },
+        "network": {
+          "requests": 45,
+          "transferBytes": 4437637,
+          "decodedBytes": 19438434,
+          "externalRequests": [],
+          "requestErrors": []
+        },
+        "consoleErrors": [],
+        "pageErrors": [],
+        "frames": 26
+      },
+      "datasets": {
+        "city.geojson": {
+          "ms": 14.5,
+          "transferBytes": 71820,
+          "decodedBytes": 236128
+        },
+        "roads.geojson": {
+          "ms": 13.100000023841858,
+          "transferBytes": 2633610,
+          "decodedBytes": 13029577
+        },
+        "wards.geojson": {
+          "ms": 16.300000071525574,
+          "transferBytes": 800864,
+          "decodedBytes": 2924282
+        },
+        "pois.geojson": {
+          "ms": 21,
+          "transferBytes": 75174,
+          "decodedBytes": 523965
+        },
+        "companies.geojson": {
+          "ms": 82.5,
+          "transferBytes": 1120,
+          "decodedBytes": 3580
+        }
+      }
+    },
+    {
+      "index": 4,
+      "context": 2,
+      "phase": "warm",
+      "navigation": "warm reload",
+      "metrics": {
+        "mapVisibleMs": 616.1999999284744,
+        "mapStatusReadyMs": 502.10000002384186,
+        "datasetsReadyMs": 472.2999999523163,
+        "mapInteractiveMs": 1568.8999999761581,
+        "alleyFilterCommitMs": 11.200000047683716,
+        "alleyFilterPaintMs": 252.39999997615814,
+        "webglContexts": 1,
+        "mapCanvases": 1,
+        "viewport": {
+          "width": 1366,
+          "height": 768,
+          "dpr": 1
+        },
+        "network": {
+          "requests": 45,
+          "transferBytes": 17715,
+          "decodedBytes": 19438434,
+          "externalRequests": [],
+          "requestErrors": []
+        },
+        "consoleErrors": [],
+        "pageErrors": [],
+        "frames": 20
+      },
+      "datasets": {
+        "city.geojson": {
+          "ms": 133.89999997615814,
+          "transferBytes": 300,
+          "decodedBytes": 236128
+        },
+        "wards.geojson": {
+          "ms": 133.29999995231628,
+          "transferBytes": 300,
+          "decodedBytes": 2924282
+        },
+        "roads.geojson": {
+          "ms": 132.5,
+          "transferBytes": 300,
+          "decodedBytes": 13029577
+        },
+        "pois.geojson": {
+          "ms": 131.70000004768372,
+          "transferBytes": 300,
+          "decodedBytes": 523965
+        },
+        "companies.geojson": {
+          "ms": 130.60000002384186,
+          "transferBytes": 300,
+          "decodedBytes": 3580
+        }
+      }
+    },
+    {
+      "index": 5,
+      "context": 3,
+      "phase": "cold",
+      "navigation": "cold",
+      "metrics": {
+        "mapVisibleMs": 747.6999999284744,
+        "mapStatusReadyMs": 639.7999999523163,
+        "datasetsReadyMs": 394.7999999523163,
+        "mapInteractiveMs": 1754.7999999523163,
+        "alleyFilterCommitMs": 10.5,
+        "alleyFilterPaintMs": 217,
+        "webglContexts": 1,
+        "mapCanvases": 1,
+        "viewport": {
+          "width": 1366,
+          "height": 768,
+          "dpr": 1
+        },
+        "network": {
+          "requests": 45,
+          "transferBytes": 4437633,
+          "decodedBytes": 19438434,
+          "externalRequests": [],
+          "requestErrors": []
+        },
+        "consoleErrors": [],
+        "pageErrors": [],
+        "frames": 24
+      },
+      "datasets": {
+        "wards.geojson": {
+          "ms": 10.399999976158142,
+          "transferBytes": 800864,
+          "decodedBytes": 2924282
+        },
+        "city.geojson": {
+          "ms": 12.299999952316284,
+          "transferBytes": 71820,
+          "decodedBytes": 236128
+        },
+        "roads.geojson": {
+          "ms": 10.300000071525574,
+          "transferBytes": 2633610,
+          "decodedBytes": 13029577
+        },
+        "pois.geojson": {
+          "ms": 20.5,
+          "transferBytes": 75174,
+          "decodedBytes": 523965
+        },
+        "companies.geojson": {
+          "ms": 74.39999997615814,
+          "transferBytes": 1120,
+          "decodedBytes": 3580
+        }
+      }
+    },
+    {
+      "index": 6,
+      "context": 3,
+      "phase": "warm",
+      "navigation": "warm reload",
+      "metrics": {
+        "mapVisibleMs": 390.2000000476837,
+        "mapStatusReadyMs": 388.10000002384186,
+        "datasetsReadyMs": 389.7000000476837,
+        "mapInteractiveMs": 1265.7000000476837,
+        "alleyFilterCommitMs": 14.800000071525574,
+        "alleyFilterPaintMs": 21,
+        "webglContexts": 1,
+        "mapCanvases": 1,
+        "viewport": {
+          "width": 1366,
+          "height": 768,
+          "dpr": 1
+        },
+        "network": {
+          "requests": 45,
+          "transferBytes": 17704,
+          "decodedBytes": 19438434,
+          "externalRequests": [],
+          "requestErrors": []
+        },
+        "consoleErrors": [],
+        "pageErrors": [],
+        "frames": 19
+      },
+      "datasets": {
+        "city.geojson": {
+          "ms": 136.39999997615814,
+          "transferBytes": 300,
+          "decodedBytes": 236128
+        },
+        "wards.geojson": {
+          "ms": 135.79999995231628,
+          "transferBytes": 300,
+          "decodedBytes": 2924282
+        },
+        "roads.geojson": {
+          "ms": 135.60000002384186,
+          "transferBytes": 300,
+          "decodedBytes": 13029577
+        },
+        "pois.geojson": {
+          "ms": 135.09999990463257,
+          "transferBytes": 300,
+          "decodedBytes": 523965
+        },
+        "companies.geojson": {
+          "ms": 134.70000004768372,
+          "transferBytes": 300,
+          "decodedBytes": 3580
+        }
+      }
+    }
+  ],
+  "summary": {
+    "samples": 6,
+    "all": {
+      "mapVisibleMs": {
+        "count": 6,
+        "min": 390.2000000476837,
+        "p50": 616.1999999284744,
+        "max": 1324.1000000238419
+      },
+      "mapInteractiveMs": {
+        "count": 6,
+        "min": 1265.7000000476837,
+        "p50": 1568.8999999761581,
+        "max": 2373.5
+      },
+      "alleyFilterPaintMs": {
+        "count": 6,
+        "min": 21,
+        "p50": 46.39999997615814,
+        "max": 252.39999997615814
+      },
+      "alleyFilterCommitMs": {
+        "count": 6,
+        "min": 10.5,
+        "p50": 14,
+        "max": 56.59999990463257
+      },
+      "transferBytes": {
+        "count": 6,
+        "min": 17704,
+        "p50": 17720,
+        "max": 4437637
+      },
+      "decodedBytes": {
+        "count": 6,
+        "min": 19438434,
+        "p50": 19438434,
+        "max": 19438434
+      },
+      "requests": {
+        "count": 6,
+        "min": 45,
+        "p50": 45,
+        "max": 45
+      }
+    },
+    "cold": {
+      "mapVisibleMs": {
+        "count": 3,
+        "min": 747.6999999284744,
+        "p50": 791.7999999523163,
+        "max": 1324.1000000238419
+      },
+      "mapInteractiveMs": {
+        "count": 3,
+        "min": 1754.7999999523163,
+        "p50": 1902.7999999523163,
+        "max": 2373.5
+      },
+      "transferBytes": {
+        "count": 3,
+        "min": 4437630,
+        "p50": 4437633,
+        "max": 4437637
+      },
+      "decodedBytes": {
+        "count": 3,
+        "min": 19438434,
+        "p50": 19438434,
+        "max": 19438434
+      }
+    },
+    "warm": {
+      "mapVisibleMs": {
+        "count": 3,
+        "min": 390.2000000476837,
+        "p50": 444.39999997615814,
+        "max": 616.1999999284744
+      },
+      "mapInteractiveMs": {
+        "count": 3,
+        "min": 1265.7000000476837,
+        "p50": 1465.6000000238419,
+        "max": 1568.8999999761581
+      },
+      "transferBytes": {
+        "count": 3,
+        "min": 17704,
+        "p50": 17715,
+        "max": 17720
+      },
+      "decodedBytes": {
+        "count": 3,
+        "min": 19438434,
+        "p50": 19438434,
+        "max": 19438434
+      }
+    },
+    "alleyFilterPaintMsByPhase": {
+      "cold": {
+        "count": 3,
+        "min": 33.89999997615814,
+        "p50": 116.59999990463257,
+        "max": 217
+      },
+      "warm": {
+        "count": 3,
+        "min": 21,
+        "p50": 46.39999997615814,
+        "max": 252.39999997615814
+      }
+    }
+  },
+  "issues": []
+}

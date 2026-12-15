@@ -1,45 +1,82 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+	type ReactNode,
+	useCallback,
+	useEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
+import { formatNumber } from "../../lib/i18n";
+import { useLocale } from "../../lib/i18n/provider";
+import { CoffeeScore } from "./CoffeeScore";
+import { filterIndustry, industries, industryLabel } from "./competition";
+import {
+	datasetMayStart,
+	datasetPaths,
+	datasetUrl,
+	subscribeDataset,
+} from "./dataset-loading";
 import { HueMap } from "./HueMap";
-import { bands, colors, type Layer, type Selection } from "./model";
+import { HueSearch } from "./HueSearch";
+import { HueTools } from "./HueTools";
+import { HueDetailPanel } from "./hue-detail-panel";
+import {
+	type FooterPart,
+	failureCodes,
+	failureText,
+	fill,
+	type SheetSize,
+	workspaceCopy,
+} from "./hue-workspace-copy";
+import { MarketAnalysis } from "./MarketAnalysis";
+import { type Coordinates, drawSurvey } from "./map-tools";
+import { colors, type Layer, type Selection } from "./model";
+import { PointControls } from "./PointControls";
+import { filterPoints, initialPoints } from "./points";
+import { RoadControls } from "./RoadControls";
+import { filterRoads, initialRoads, wardNames } from "./roads";
+import { ScopeStats } from "./ScopeStats";
+import { SurveyAnalysis } from "./SurveyAnalysis";
+import {
+	defaultShareState,
+	encodeShareState,
+	type PoiMode,
+} from "./share-state";
+import { useHueShare } from "./useHueShare";
+import { WardAnalysis } from "./WardAnalysis";
+import { WardControls } from "./WardControls";
+import { initialWards, wardView } from "./wards";
+import { type WemapMap, wemapCityBounds, wemapFitOptions } from "./wemap-map";
 import {
 	collectionsFromLoad,
-	coordinatesLabel,
 	type DatasetKey,
 	datasetOrder,
-	datasources,
-	featureProperties,
-	formatAreaKm2,
-	formatCount,
 	type LoadMap,
 	type LoadState,
-	osmHref,
-	wardDetail,
 } from "./workspace-data";
 import {
-	buildSearchIndex,
 	isSelectionVisible,
-	normalizeText,
 	reconcileAlleyFilter,
 	reconcileSelection,
 	roadsForDisplay,
-	type SearchResult,
-	searchResults,
-	stepIndex,
 	toggleLayer,
 } from "./workspace-search";
 
-const resultLimit = 30;
-
-const layerLabels: Record<Layer, string> = {
-	city: "Đường bao thành phố",
-	wards: "Phường, xã",
-	roads: "Đường và kiệt",
-	pois: "Địa điểm, dịch vụ",
-	population: "Tô màu theo dân số hồ sơ",
-	companies: "Điểm công ty (mẫu)",
-};
+/**
+ * Footer keys are content-addressed: the same paragraph text and link hrefs read
+ * in either locale, so a repeated ", " still gets a unique key.
+ */
+function keyedFooterParts(item: FooterPart[]) {
+	const seen = new Map<string, number>();
+	return item.map((part) => {
+		const base = typeof part === "string" ? `t:${part}` : `a:${part.href}`;
+		const count = seen.get(base) ?? 0;
+		seen.set(base, count + 1);
+		return { key: `${base}#${count}`, part };
+	});
+}
 
 const layerSwatch: Record<Exclude<Layer, "population">, string> = {
 	city: colors.city,
@@ -68,54 +105,108 @@ const defaultAttempts: Record<DatasetKey, number> = {
 
 /** Each file loads on its own so one failure cannot hide the other four. */
 function useDataset(
-	path: string,
+	key: DatasetKey,
 	attempt: number,
+	version: string,
+	start = true,
 ): LoadState<GeoJSON.FeatureCollection> {
 	const [state, setState] = useState<LoadState<GeoJSON.FeatureCollection>>({
 		status: "loading",
 	});
 
 	useEffect(() => {
-		void attempt; // retry counter: change it to refetch this file only
-		const controller = new AbortController();
-		setState({ status: "loading" });
-		fetch(path, { signal: controller.signal })
-			.then(async (response) => {
-				if (!response.ok) throw new Error(`HTTP ${response.status}`);
-				const body = (await response.json()) as GeoJSON.FeatureCollection;
-				if (body?.type !== "FeatureCollection" || !Array.isArray(body.features))
-					throw new Error("Tệp không phải FeatureCollection");
-				setState({ status: "ready", value: body });
+		// A gated layer waits for its boundaries; a retry changes the URL, not the data.
+		if (!start) return;
+		let live = true;
+		// Keep a loaded body on screen while it is refetched: no flicker on a retry.
+		setState((current) =>
+			current.status === "ready" ? current : { status: "loading" },
+		);
+		const request = subscribeDataset(
+			key,
+			datasetUrl(datasetPaths[key], version, attempt),
+		);
+		request.result
+			.then((value) => {
+				if (live) setState({ status: "ready", value });
 			})
 			.catch((error: unknown) => {
-				if (controller.signal.aborted) return;
+				if (!live) return;
 				setState({
 					status: "failed",
-					message: error instanceof Error ? error.message : "Không tải được",
+					message:
+						error instanceof Error ? error.message : failureCodes.network,
 				});
 			});
-		return () => controller.abort();
-	}, [path, attempt]);
+		return () => {
+			live = false;
+			request.release();
+		};
+	}, [key, version, attempt, start]);
 
 	return state;
 }
 
-function populationBandLabel(min: number, index: number): string {
-	if (index === 0) return `Dưới ${formatCount(bands[1].min)}`;
-	const next = bands[index + 1];
-	return next
-		? `${formatCount(min)}–${formatCount(next.min - 1)}`
-		: `${formatCount(min)}+`;
+/**
+ * One collapsible rail panel. Native `details` gives the disclosure, keyboard
+ * handling and screen-reader state for free; the open flag survives a locale
+ * switch because it lives in React state, not in a remounted subtree.
+ */
+function Fold({
+	id,
+	title,
+	hint,
+	defaultOpen = false,
+	keepMounted = false,
+	children,
+}: {
+	id: string;
+	title: string;
+	hint?: string;
+	defaultOpen?: boolean;
+	keepMounted?: boolean;
+	children: ReactNode;
+}) {
+	const [open, setOpen] = useState(defaultOpen);
+	return (
+		<details
+			className="hue-panel hue-fold"
+			aria-labelledby={id}
+			open={open}
+			onToggle={(event) => setOpen(event.currentTarget.open)}
+		>
+			<summary className="hue-fold-summary">
+				<h2 id={id}>{title}</h2>
+				{hint ? <span className="hue-fold-hint">{hint}</span> : null}
+			</summary>
+			<div className="hue-fold-body">
+				{open || keepMounted ? children : null}
+			</div>
+		</details>
+	);
 }
 
-export function HueWorkspace() {
+export function HueWorkspace({ version }: { version: string }) {
+	const locale = useLocale();
+	const copy = workspaceCopy[locale];
+	const number = useCallback(
+		(value: number) => formatNumber(locale, value),
+		[locale],
+	);
+
 	const [attempts, setAttempts] =
 		useState<Record<DatasetKey, number>>(defaultAttempts);
-	const city = useDataset("/hue/city.geojson", attempts.city);
-	const wards = useDataset("/hue/wards.geojson", attempts.wards);
-	const roads = useDataset("/hue/roads.geojson", attempts.roads);
-	const pois = useDataset("/hue/pois.geojson", attempts.pois);
-	const companies = useDataset("/hue/companies.geojson", attempts.companies);
+	const city = useDataset("city", attempts.city, version);
+	const wards = useDataset("wards", attempts.wards, version);
+	// Boundaries and profiles land first; the 13 MB road file starts after them.
+	const roads = useDataset(
+		"roads",
+		attempts.roads,
+		version,
+		datasetMayStart("roads", { city, wards }),
+	);
+	const pois = useDataset("pois", attempts.pois, version);
+	const companies = useDataset("companies", attempts.companies, version);
 
 	const loads: LoadMap = useMemo(
 		() => ({ city, wards, roads, pois, companies }),
@@ -128,40 +219,213 @@ export function HueWorkspace() {
 		useState<Record<Layer, boolean>>(defaultVisible);
 	const [selection, setSelection] = useState<Selection | null>(null);
 	const [namedAlleyOnly, setNamedAlleyOnly] = useState(false);
-	const [query, setQuery] = useState("");
-	const [activeIndex, setActiveIndex] = useState(-1);
+	const [map, setMap] = useState<WemapMap | null>(null);
+	const [poiMode, setPoiMode] = useState<PoiMode>("points");
+	const [industryKind, setIndustryKind] = useState("");
+	const [compare, setCompare] = useState<string[]>([]);
 
-	const roadsForMap = useMemo(
-		() => roadsForDisplay(collections, namedAlleyOnly),
-		[collections, namedAlleyOnly],
-	);
-
-	const mapData = useMemo(
-		() => ({ ...collections, roads: roadsForMap }),
-		[collections, roadsForMap],
-	);
-
-	const index = useMemo(
-		() => buildSearchIndex(collections, visible, { roads: roadsForMap }),
-		[collections, visible, roadsForMap],
-	);
-
-	const results = useMemo(
-		() =>
-			normalizeText(query) ? searchResults(index, query, resultLimit) : [],
-		[index, query],
-	);
-
+	const [surveyCenters, setSurveyCenters] = useState<Coordinates[]>([]);
+	const [polygon, setPolygon] = useState<Coordinates[]>([]);
+	const [radiusKm, setRadiusKm] = useState<number | null>(null);
+	const radius = radiusKm ?? 1;
 	useEffect(() => {
-		if (activeIndex >= 0)
-			document
-				.getElementById(`hue-result-${activeIndex}`)
-				?.scrollIntoView({ block: "nearest" });
-	}, [activeIndex]);
+		drawSurvey(map, { polygon, centers: surveyCenters, radiusKm: radius });
+	}, [map, polygon, surveyCenters, radius]);
+	const addCenter = useCallback(
+		(center: Coordinates) =>
+			setSurveyCenters((current) =>
+				current.some((c) => c.lon === center.lon && c.lat === center.lat)
+					? current
+					: [...current.slice(-1), center],
+			),
+		[],
+	);
+	// Phone sheet size; ignored above 60rem, where the detail is a side column.
+	const [sheet, setSheet] = useState<SheetSize>("half");
+
+	const [pointFilters, setPointFilters] = useState(initialPoints);
+	const [wardFilters, setWardFilters] = useState(initialWards);
+	const [roadFilters, setRoadFilters] = useState(initialRoads);
+	const outlines = useMemo(
+		() => [...new Set([...compare, ...wardFilters.codes])],
+		[compare, wardFilters.codes],
+	);
+	const roadScope = useMemo(() => {
+		if (
+			!collections.roads ||
+			(!namedAlleyOnly &&
+				!roadFilters.kind &&
+				!roadFilters.ward &&
+				!roadFilters.query)
+		)
+			return collections.roads;
+		return filterRoads(
+			{ ...collections, roads: roadsForDisplay(collections, namedAlleyOnly) },
+			roadFilters,
+			[],
+		);
+	}, [collections, namedAlleyOnly, roadFilters]);
+	const points = useMemo(
+		() => ({
+			...filterIndustry(filterPoints(collections, pointFilters), industryKind),
+			roads: roadScope,
+		}),
+		[collections, pointFilters, industryKind, roadScope],
+	);
+	const names = useMemo(() => wardNames(collections), [collections]);
+	const filterLabel =
+		encodeShareState({
+			...defaultShareState(),
+			industryKind,
+			ward: wardFilters,
+			namedAlleyOnly,
+			roads: roadFilters,
+			points: { ...pointFilters, center: null },
+		}) || (locale === "vi" ? "Toàn thành phố" : "Whole city");
+	const scope = useMemo(
+		() => wardView(points, wardFilters),
+		[points, wardFilters],
+	);
+	const roadsForMap = useMemo(
+		() =>
+			!scope.codes.length && collections.wards
+				? { type: "FeatureCollection" as const, features: [] }
+				: roadScope && scope.codes.length === scope.records.length
+					? roadScope
+					: filterRoads(points, initialRoads, scope.codes),
+		[collections.wards, roadScope, scope.codes, scope.records.length, points],
+	);
+	const mapData = useMemo(
+		() => ({
+			...scope.data,
+			roads: collections.roads ? roadsForMap : undefined,
+		}),
+		[scope.data, collections.roads, roadsForMap],
+	);
+	const pointScope = useMemo(() => {
+		if (
+			!collections.wards ||
+			scope.codes.length === collections.wards.features.length
+		)
+			return collections;
+		const allowed = new Set(scope.codes);
+		const restrict = (value?: GeoJSON.FeatureCollection) =>
+			value && {
+				...value,
+				features: value.features.filter((f) => allowed.has(f.properties?.ward)),
+			};
+		return {
+			...collections,
+			pois: restrict(collections.pois),
+			companies: restrict(collections.companies),
+		};
+	}, [collections, scope.codes]);
+	const industryScope = useMemo(
+		() => filterIndustry(pointScope, industryKind),
+		[pointScope, industryKind],
+	);
+	const territory = useMemo(
+		() =>
+			pointScope === collections
+				? collections
+				: { ...pointScope, wards: scope.data.wards },
+		[collections, pointScope, scope.data.wards],
+	);
+	const share = useHueShare({
+		map,
+		data: collections,
+		state: {
+			visible,
+			namedAlleyOnly,
+			selection: selection
+				? { dataset: selection.dataset, id: selection.feature.properties?.id }
+				: null,
+			ward: wardFilters,
+			compare,
+			points: pointFilters,
+			roads: roadFilters,
+			poiMode,
+			industryKind,
+			radiusKm,
+			surveyCenters,
+		},
+		apply: {
+			setVisible,
+			setSelection,
+			setNamedAlleyOnly,
+			setPointFilters,
+			setRoadFilters,
+			setWardFilters,
+			setCompare,
+			setPoiMode,
+			setIndustryKind,
+			setRadiusKm,
+			setSurveyCenters,
+		},
+	});
+	useEffect(() => {
+		if (!selection) return;
+		const id = selection.feature.properties?.id;
+		if (
+			!mapData[selection.dataset]?.features.some((f) => f.properties?.id === id)
+		)
+			setSelection(null);
+	}, [mapData, selection]);
+
+	// Closing the panel hands focus back to whatever opened it, without asking
+	// the map to move: the camera stays where the visit left it.
+	const returnTo = useRef<HTMLElement | null>(null);
+	const clearSelection = useCallback(() => {
+		setSelection(null);
+		const target = returnTo.current;
+		returnTo.current = null;
+		const next = target?.isConnected
+			? target
+			: document.getElementById("hue-search");
+		requestAnimationFrame(() => next?.focus({ preventScroll: true }));
+	}, []);
+	const selectFeature = useCallback(
+		(next: Selection | null) => {
+			if (!next) {
+				clearSelection();
+				return;
+			}
+			const active = document.activeElement;
+			// The map canvas is not focusable; keep the last real control instead.
+			if (active instanceof HTMLElement && active !== document.body)
+				returnTo.current = active;
+			setVisible((current) =>
+				isSelectionVisible(next, current)
+					? current
+					: { ...current, [next.dataset]: true },
+			);
+			setSelection(next);
+			if (active?.id === "hue-search")
+				requestAnimationFrame(() =>
+					document
+						.querySelector<HTMLButtonElement>(".hue-detail-bar button")
+						?.focus({ preventScroll: true }),
+				);
+			// A collapsed sheet would hide the new selection, so reopen it.
+			setSheet((current) => (current === "collapsed" ? "half" : current));
+		},
+		[clearSelection],
+	);
+
+	// The map owns its keyboard shortcuts: clearing from there must not pull
+	// focus out of the canvas, and must never move the camera.
+	const handleMapSelect = useCallback(
+		(next: Selection | null) => {
+			if (next) selectFeature(next);
+			else setSelection(null);
+		},
+		[selectFeature],
+	);
 
 	function handleToggle(layer: Layer) {
 		const next = toggleLayer(visible, layer);
 		setVisible(next);
+		if (!next.roads) setNamedAlleyOnly(false);
 		setSelection(reconcileSelection(selection, next));
 	}
 
@@ -170,127 +434,60 @@ export function HueWorkspace() {
 		setSelection(reconcileAlleyFilter(selection, !namedAlleyOnly));
 	}
 
-	const handlePick = useCallback((result: SearchResult) => {
-		setSelection({ dataset: result.kind, feature: result.feature });
-		setQuery("");
-		setActiveIndex(-1);
-	}, []);
-
-	const handleKeyDown = useCallback(
-		(event: React.KeyboardEvent<HTMLInputElement>) => {
-			if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-				if (!results.length) return;
-				event.preventDefault();
-				setActiveIndex((current) =>
-					stepIndex(
-						current,
-						event.key === "ArrowDown" ? 1 : -1,
-						results.length,
-					),
-				);
-				return;
-			}
-			if (event.key === "Enter") {
-				const picked = results[activeIndex];
-				if (picked) {
-					event.preventDefault();
-					handlePick(picked);
-				}
-				return;
-			}
-			if (event.key === "Escape") {
-				setQuery("");
-				setActiveIndex(-1);
-			}
+	function resetScope() {
+		setSelection(null);
+		setWardFilters(initialWards);
+		setRoadFilters(initialRoads);
+		setPointFilters(initialPoints);
+		setIndustryKind("");
+		setNamedAlleyOnly(false);
+		setCompare([]);
+		setSurveyCenters([]);
+		setPolygon([]);
+		setRadiusKm(null);
+		const bounds = wemapCityBounds(collections);
+		if (map && bounds)
+			map.fitBounds(wemapFitOptions(bounds).bounds as never, {
+				duration: 0,
+				padding: 24,
+			});
+	}
+	const locate = useCallback(
+		(next: Selection) => {
+			selectFeature(next);
+			document.querySelector(".hue-stage")?.scrollIntoView({ block: "center" });
 		},
-		[activeIndex, handlePick, results],
+		[selectFeature],
 	);
-
 	const retry = (key: DatasetKey) =>
 		setAttempts((current) => ({ ...current, [key]: current[key] + 1 }));
 
-	const selectionVisible = isSelectionVisible(selection, visible);
-	const focusLabel = selection
-		? featureProperties(selection.feature).name || "Đối tượng chưa có tên"
-		: null;
+	const failure = (message: string) => failureText(copy, message);
 
 	return (
-		<main id="main-content" lang="vi" className="hue-page" tabIndex={-1}>
+		<main id="main-content" lang={locale} className="hue-page" tabIndex={-1}>
 			<header className="hue-hero">
-				<h1>Thị trường thành phố Huế</h1>
-				<p className="hue-lede">
-					Khảo sát 40 phường, xã theo dân số hồ sơ năm 2025, mạng đường, điểm
-					dịch vụ và mẫu địa điểm công ty.
-				</p>
+				<h1>{copy.heroTitle}</h1>
+				<p className="hue-lede">{copy.heroLede}</p>
 			</header>
 
+			<ScopeStats
+				raw={collections}
+				data={mapData}
+				selection={selection}
+				map={map}
+				onReset={resetScope}
+			/>
 			<div className="hue-layout">
 				<form className="hue-rail" onSubmit={(event) => event.preventDefault()}>
-					<section className="hue-panel" aria-labelledby="hue-search-heading">
-						<h2 id="hue-search-heading">Tìm phường, xã, đường, điểm</h2>
-						<label className="hue-field" htmlFor="hue-search">
-							<span>Tìm không phân biệt dấu và hoa thường</span>
-							<input
-								id="hue-search"
-								type="search"
-								autoComplete="off"
-								role="combobox"
-								aria-expanded={results.length > 0}
-								aria-controls={
-									results.length ? "hue-search-results" : undefined
-								}
-								aria-autocomplete="list"
-								aria-activedescendant={
-									results[activeIndex] ? `hue-result-${activeIndex}` : undefined
-								}
-								placeholder="Ví dụ: Phú Xuân, Kiệt 2, công ty"
-								value={query}
-								onChange={(event) => {
-									setQuery(event.target.value);
-									setActiveIndex(-1);
-								}}
-								onKeyDown={handleKeyDown}
-							/>
-						</label>
-						<p className="hue-hint" role="status">
-							{normalizeText(query)
-								? `Hiển thị ${results.length} kết quả (tối đa ${resultLimit})`
-								: "Gõ để tìm, dùng phím mũi tên và Enter để chọn."}
-						</p>
-						{results.length > 0 ? (
-							<div
-								className="hue-results"
-								id="hue-search-results"
-								role="listbox"
-								aria-label="Kết quả tìm kiếm"
-							>
-								{results.map((result, position) => (
-									<button
-										key={result.key}
-										type="button"
-										id={`hue-result-${position}`}
-										role="option"
-										tabIndex={-1}
-										aria-selected={position === activeIndex}
-										className={
-											position === activeIndex ? "is-active" : undefined
-										}
-										onClick={() => handlePick(result)}
-									>
-										<span className="hue-result-name">{result.name}</span>
-										<span className="hue-result-detail">{result.detail}</span>
-									</button>
-								))}
-							</div>
-						) : null}
-					</section>
-
-					<section className="hue-panel" aria-labelledby="hue-layers-heading">
-						<h2 id="hue-layers-heading">Lớp dữ liệu</h2>
+					<HueSearch
+						data={mapData}
+						visible={visible}
+						onSelect={selectFeature}
+					/>
+					<Fold id="hue-layers-heading" title={copy.panels.layers} defaultOpen>
 						<fieldset className="hue-toggles">
-							<legend className="hue-hint">
-								Bật, tắt từng lớp. Tắt lớp đang chọn sẽ bỏ lựa chọn.
-							</legend>
+							<legend className="hue-hint">{copy.layersHint}</legend>
 							{(
 								[
 									"city",
@@ -314,319 +511,280 @@ export function HueWorkspace() {
 											style={{ background: layerSwatch[layer] }}
 										/>
 									)}
-									<span>{layerLabels[layer]}</span>
+									<span>{copy.layerLabels[layer]}</span>
 								</label>
 							))}
 						</fieldset>
 						<label className="hue-toggle">
 							<input
 								type="checkbox"
+								disabled={!visible.roads}
 								checked={namedAlleyOnly}
 								onChange={handleNamedAlleyToggle}
 							/>
-							<span>Chỉ giữ kiệt, ngõ, ngách có tên</span>
+							<span>{copy.alleyLabel}</span>
 						</label>
-						<p className="hue-hint">
-							Phóng to để xem tên địa điểm và các kiệt nét đứt màu hồng. Chọn
-							chấm tím để xem tên công ty, chấm xanh để xem dịch vụ.
-						</p>
-					</section>
+						{visible.roads && collections.roads && (
+							<p className="hue-hint" role="status">
+								{fill(copy.roadsScope, {
+									shown: number(roadsForMap.features.length),
+									total: number(collections.roads.features.length),
+								})}
+							</p>
+						)}
+						<p className="hue-hint">{copy.layerFooterHint}</p>
+						<label className="hue-field">
+							<span>{locale === "vi" ? "Hiển thị POI" : "POI display"}</span>
+							<select
+								id="hue-mode"
+								value={poiMode}
+								onChange={(event) => setPoiMode(event.target.value as PoiMode)}
+							>
+								<option value="points">
+									{locale === "vi" ? "Từng điểm" : "Points"}
+								</option>
+								<option value="heat">
+									{locale === "vi" ? "Bản đồ nhiệt" : "Heat map"}
+								</option>
+								<option value="clusters">
+									{locale === "vi" ? "Gom cụm" : "Clusters"}
+								</option>
+							</select>
+						</label>
+						<label className="hue-field">
+							<span>{locale === "vi" ? "Ngành phân tích" : "Industry"}</span>
+							<select
+								id="hue-industry"
+								value={industryKind}
+								onChange={(event) => setIndustryKind(event.target.value)}
+							>
+								{["", ...industries].map((k) => (
+									<option key={k} value={k}>
+										{industryLabel(k, locale)}
+									</option>
+								))}
+							</select>
+						</label>
+						<button
+							type="button"
+							className="hue-clear"
+							onClick={() => setVisible(defaultVisible)}
+						>
+							{locale === "vi" ? "Bật lại tất cả lớp" : "Show all layers"}
+						</button>
+					</Fold>
 
-					<section
-						className="hue-panel"
-						aria-labelledby="hue-legend-heading"
-						hidden={!visible.population}
+					<section className="hue-panel">
+						<button
+							type="button"
+							className="hue-clear"
+							onClick={() => void share.share()}
+						>
+							{share.label}
+						</button>
+						<p className="hue-hint">{share.hint}</p>
+						<div role="status">
+							{share.notice} {share.message}
+						</div>
+						{share.status !== "idle" && (
+							<input
+								aria-label={share.label}
+								value={share.href}
+								readOnly
+								onFocus={(e) => e.target.select()}
+							/>
+						)}
+					</section>
+					<Fold id="hue-ward-fold-heading" title={copy.panels.wards}>
+						<WardControls
+							filterLabel={filterLabel}
+							showLegend={visible.population}
+							data={points}
+							filters={wardFilters}
+							onChange={setWardFilters}
+							selection={selection}
+							onSelect={selectFeature}
+						/>
+					</Fold>
+					<Fold id="hue-road-fold-heading" title={copy.panels.roads}>
+						<RoadControls
+							data={mapData}
+							filters={roadFilters}
+							onChange={setRoadFilters}
+							visible={visible.roads}
+							onSelect={selectFeature}
+						/>
+					</Fold>
+					<Fold id="hue-point-fold-heading" title={copy.panels.points}>
+						<PointControls
+							data={industryScope}
+							filters={pointFilters}
+							onChange={setPointFilters}
+							selection={selection}
+							onSelect={selectFeature}
+						/>
+					</Fold>
+
+					<Fold
+						id="hue-load-heading"
+						keepMounted
+						title={copy.panels.files}
+						hint={
+							datasetOrder.some((key) => loads[key]?.status === "failed")
+								? copy.files.retry
+								: datasetOrder.some((key) => loads[key]?.status === "loading")
+									? copy.files.loading
+									: undefined
+						}
 					>
-						<h2 id="hue-legend-heading">Dân số hồ sơ theo phường, xã</h2>
-						<ul className="hue-legend">
-							{bands.map((band, position) => (
-								<li key={band.min}>
-									<span
-										aria-hidden="true"
-										className="hue-swatch"
-										style={{ background: band.color }}
-									/>
-									<span>{populationBandLabel(band.min, position)} người</span>
-								</li>
-							))}
-						</ul>
-						<p className="hue-hint">
-							Quy mô dùng khi sắp xếp đơn vị hành chính, không phải số liệu tổng
-							điều tra dân số.
-						</p>
-					</section>
-
-					<section className="hue-panel" aria-labelledby="hue-load-heading">
-						<h2 id="hue-load-heading">Tệp dữ liệu</h2>
 						<ul className="hue-statuses">
-							{datasources.map((source) => {
-								const state = loads[source.key];
+							{datasetOrder.map((key) => {
+								const state = loads[key];
 								return (
-									<li key={source.key}>
-										<span className="hue-status-name">{source.label}</span>
+									<li key={key}>
+										<span className="hue-status-name">
+											{copy.layerLabels[key]}
+										</span>
 										<span
 											className={`hue-status is-${state?.status ?? "loading"}`}
 											role="status"
 										>
 											{state?.status === "ready"
-												? `${formatCount(state.value.features.length)} đối tượng`
+												? fill(copy.files.ready, {
+														count: number(state.value.features.length),
+													})
 												: state?.status === "failed"
-													? `Lỗi: ${state.message}`
-													: "Đang tải…"}
+													? failure(state.message)
+													: copy.files.loading}
 										</span>
-										{state?.status === "failed" ? (
+										{state?.status !== "ready" &&
+										datasetMayStart(key, loads) ? (
 											<button
 												type="button"
 												className="hue-retry"
-												onClick={() => retry(source.key)}
+												onClick={() => retry(key)}
 											>
-												Thử lại
+												{copy.files.retry}
 											</button>
 										) : null}
 									</li>
 								);
 							})}
 						</ul>
-					</section>
+					</Fold>
 				</form>
 
 				<div className="hue-stage">
 					<div className="hue-map">
 						{datasetOrder.every((key) => loads[key]?.status === "failed") ? (
-							<p className="hue-map-empty">
-								Chưa tải được tệp dữ liệu nào. Dùng nút “Thử lại” trong danh
-								sách tệp.
-							</p>
+							<p className="hue-map-empty">{copy.files.emptyMap}</p>
 						) : (
 							<HueMap
 								data={mapData}
 								visible={visible}
+								opacity={wardFilters.opacity}
+								selectedCodes={outlines}
 								selection={selection}
-								onSelect={setSelection}
+								onSelect={handleMapSelect}
+								onMapReady={setMap}
+								pointMode={poiMode}
 							/>
 						)}
+						<details className="hue-toolbox">
+							<summary>{locale === "vi" ? "Đo và vẽ" : "Map tools"}</summary>
+							<HueTools
+								centers={surveyCenters}
+								polygon={polygon}
+								map={map}
+								onCenter={addCenter}
+								onClearCenters={() => setSurveyCenters([])}
+								onPolygon={setPolygon}
+								radiusKm={radius}
+								onRadius={setRadiusKm}
+								locale={locale}
+							/>
+						</details>
 					</div>
-
-					<section
-						className="hue-detail"
-						aria-live="polite"
-						aria-labelledby="hue-detail-heading"
-					>
-						<h2 id="hue-detail-heading">
-							{selection ? "Chi tiết lựa chọn" : "Chọn một đối tượng"}
-						</h2>
-						{selection ? (
-							selectionVisible ? (
-								<>
-									<p className="hue-focus">{focusLabel}</p>
-									<SelectionDetail
-										selection={selection}
-										collections={collections}
-									/>
-									<button
-										type="button"
-										className="hue-clear"
-										onClick={() => setSelection(null)}
-									>
-										Bỏ lựa chọn
-									</button>
-								</>
-							) : (
-								<p className="hue-hint">
-									Lớp của đối tượng đang tắt, nên lựa chọn được bỏ.
-								</p>
-							)
-						) : (
-							<p className="hue-hint">
-								Bấm vào bản đồ hoặc chọn trong kết quả tìm kiếm để xem dân số,
-								điểm dịch vụ và tọa độ.
-							</p>
-						)}
-					</section>
+					<HueDetailPanel
+						selection={selection}
+						visible={visible}
+						collections={mapData}
+						points={points}
+						wardFilters={wardFilters}
+						onClear={clearSelection}
+						onSelect={selectFeature}
+						sheet={sheet}
+						onSheet={setSheet}
+					/>
 				</div>
 			</div>
 
+			<MarketAnalysis
+				map={map}
+				raw={territory}
+				restricted={scope.excludedCodes.length > 0}
+				data={mapData}
+				industry={industryKind}
+				onIndustry={setIndustryKind}
+				mode={poiMode}
+				onMode={setPoiMode}
+				centers={surveyCenters}
+				radiusKm={radius}
+				visible={visible.pois}
+				onSelect={locate}
+			/>
+			<SurveyAnalysis
+				data={mapData}
+				centers={surveyCenters}
+				polygon={polygon}
+				radiusKm={radius}
+				onCenters={setSurveyCenters}
+				onPolygon={setPolygon}
+				onRadius={setRadiusKm}
+				selection={selection}
+				onSelect={locate}
+			/>
+			<WardAnalysis
+				filterLabel={filterLabel}
+				names={names}
+				data={mapData}
+				metric={wardFilters.metric}
+				onMetric={(metric) =>
+					setWardFilters({ ...wardFilters, metric, bins: [] })
+				}
+				codes={compare}
+				onCodes={setCompare}
+				onSelect={locate}
+			/>
+			<CoffeeScore data={territory} onSelect={locate} />
 			<footer className="hue-sources">
-				<h2>Nguồn, giấy phép và giới hạn</h2>
+				<h2>{copy.sources.heading}</h2>
 				<ul>
-					<li>
-						Địa giới:{" "}
-						<a href="https://data.humdata.org/dataset/cod-ab-vnm">
-							OCHA COD-AB Việt Nam, HDX
-						</a>
-						, giấy phép{" "}
-						<a href="https://creativecommons.org/licenses/by/3.0/igo/">
-							CC BY 3.0 IGO
-						</a>
-						. Bản 18/02/2026, trích 40 đơn vị và hợp thành đường bao Huế. Không
-						dùng phân định pháp lý.
-					</li>
-					<li>
-						Dân số:{" "}
-						<a href="https://sapnhap.bando.com.vn/">
-							hồ sơ sắp xếp đơn vị hành chính 2025
-						</a>
-						, đơn vị người. Đây không phải số liệu tổng điều tra dân số hiện
-						tại.
-					</li>
-					<li>
-						Đường, kiệt và điểm: ©{" "}
-						<a href="https://www.openstreetmap.org/copyright">
-							OpenStreetMap contributors
-						</a>
-						, qua HOT Raw Data API (03/12/2026), theo{" "}
-						<a href="https://opendatacommons.org/licenses/odbl/1-0/">
-							ODbL 1.0
-						</a>
-						. Dữ liệu máy đọc được:{" "}
-						<a href="/hue/roads.geojson">roads.geojson</a>,{" "}
-						<a href="/hue/pois.geojson">pois.geojson</a>,{" "}
-						<a href="/hue/companies.geojson">companies.geojson</a>.
-					</li>
-					<li>
-						<a href="/hue/OSM.md">Phương pháp và độ phủ</a>: đếm đoạn đường,
-						không phải số phố duy nhất. Nhiều lối đi không có tên nên không nhận
-						diện được là kiệt.
-					</li>
-					<li>
-						Điểm đại diện vùng không phải lối vào. Mẫu công ty chủ yếu thuộc
-						ngành tôn thép, không phải danh bạ đăng ký kinh doanh và không xác
-						nhận trụ sở hay tình trạng hoạt động. Số điểm ít có thể do thiếu dữ
-						liệu, không chứng minh thiếu dịch vụ.
-					</li>
+					{copy.sources.items.map((item) => {
+						const parts = keyedFooterParts(item);
+						return (
+							<li key={parts.map((entry) => entry.key).join("|")}>
+								{parts.map(({ key, part }) =>
+									typeof part === "string" ? (
+										<span key={key}>{part}</span>
+									) : (
+										<a
+											key={key}
+											href={
+												part.href.endsWith(".geojson")
+													? datasetUrl(part.href, version)
+													: part.href
+											}
+										>
+											{part.label}
+										</a>
+									),
+								)}
+							</li>
+						);
+					})}
 				</ul>
 			</footer>
 		</main>
-	);
-}
-
-function SelectionDetail({
-	selection,
-	collections,
-}: {
-	selection: Selection;
-	collections: ReturnType<typeof collectionsFromLoad>;
-}) {
-	const props = featureProperties(selection.feature);
-	const href = osmHref(props.id);
-	const coordinates = coordinatesLabel(selection.feature);
-
-	if (selection.dataset === "wards") {
-		const detail = wardDetail(selection.feature, collections);
-		return (
-			<dl className="hue-facts">
-				<div>
-					<dt>Mã phường, xã</dt>
-					<dd>{detail.code || "—"}</dd>
-				</div>
-				<div>
-					<dt>Dân số hồ sơ</dt>
-					<dd>
-						{detail.population === null
-							? "—"
-							: `${formatCount(detail.population)} người`}
-					</dd>
-				</div>
-				<div>
-					<dt>Diện tích hồ sơ</dt>
-					<dd>{formatAreaKm2(detail.areaKm2)}</dd>
-				</div>
-				<div>
-					<dt>Điểm dịch vụ trong phường, xã</dt>
-					<dd>
-						{!collections.pois || !collections.companies
-							? "Chưa đủ dữ liệu điểm"
-							: detail.hasPoints
-								? `${formatCount(detail.pois)} địa điểm · ${formatCount(detail.companies)} điểm công ty`
-								: "Chưa có điểm nào gắn mã này trong dữ liệu"}
-					</dd>
-				</div>
-				<div>
-					<dt>Mã OCHA</dt>
-					<dd>{detail.pcode ?? "—"}</dd>
-				</div>
-			</dl>
-		);
-	}
-
-	if (selection.dataset === "companies" || selection.dataset === "pois") {
-		const ward = collections.wards?.features.find(
-			(f) => f.properties?.code === props.ward,
-		)?.properties?.name;
-		return (
-			<dl className="hue-facts">
-				<div>
-					<dt>Nhóm</dt>
-					<dd>{props.kind || "chưa phân loại"}</dd>
-				</div>
-				<div>
-					<dt>Phường, xã</dt>
-					<dd>{ward ? `${ward} (${props.ward})` : props.ward || "—"}</dd>
-				</div>
-				<div>
-					<dt>Tọa độ (WGS84)</dt>
-					<dd>{coordinates ?? "—"}</dd>
-				</div>
-				<div>
-					<dt>Nguồn</dt>
-					<dd>
-						{href ? (
-							<a href={href}>Xem đối tượng {props.id} trên OSM</a>
-						) : (
-							props.id || "—"
-						)}
-					</dd>
-				</div>
-				{selection.dataset === "companies" ? (
-					<div>
-						<dt>Lưu ý</dt>
-						<dd>
-							Đây là điểm trong mẫu OpenStreetMap, không phải hồ sơ đăng ký kinh
-							doanh.
-						</dd>
-					</div>
-				) : null}
-			</dl>
-		);
-	}
-
-	if (selection.dataset === "roads") {
-		return (
-			<dl className="hue-facts">
-				<div>
-					<dt>Loại đường</dt>
-					<dd>{props.kind || "—"}</dd>
-				</div>
-				<div>
-					<dt>Kiệt, ngõ, ngách</dt>
-					<dd>{props.alley ? "Có, theo tên" : "Không"}</dd>
-				</div>
-				<div>
-					<dt>Mã đối tượng</dt>
-					<dd>{props.id}</dd>
-				</div>
-				<div>
-					<dt>Nguồn</dt>
-					<dd>{href ? <a href={href}>Xem trên OSM</a> : "—"}</dd>
-				</div>
-				{props.name ? null : (
-					<div>
-						<dt>Lưu ý</dt>
-						<dd>
-							Đoạn đường chưa có tên trong nguồn, nên không tìm được theo tên.
-						</dd>
-					</div>
-				)}
-			</dl>
-		);
-	}
-
-	return (
-		<dl className="hue-facts">
-			<div>
-				<dt>Phạm vi</dt>
-				<dd>Hợp 40 phường, xã, không dùng phân định pháp lý</dd>
-			</div>
-		</dl>
 	);
 }

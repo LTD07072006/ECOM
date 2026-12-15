@@ -79,6 +79,58 @@
 	border-radius: var(--lane-radius);
 }
 
+/* Fold: a collapsible rail panel. The card chrome lives on the fold, so the
+   control panels it holds read as flat sections of one card. */
+.hue-fold {
+	padding: 0;
+}
+
+.hue-fold > .hue-fold-summary {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	min-height: var(--control-minor);
+	padding: 0.625rem 0.875rem;
+	list-style: none;
+	cursor: pointer;
+}
+
+.hue-fold > .hue-fold-summary::-webkit-details-marker {
+	display: none;
+}
+
+.hue-fold-hint {
+	margin-inline-start: auto;
+	color: var(--lane-ink-3);
+	font-size: 0.6875rem;
+}
+
+.hue-fold > .hue-fold-summary::after {
+	content: "▾";
+	color: var(--lane-ink-3);
+	font-size: 0.75rem;
+	transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.hue-fold[open] > .hue-fold-summary::after {
+	transform: rotate(180deg);
+}
+
+.hue-fold-body {
+	padding: 0 0.875rem 0.875rem;
+}
+
+.hue-fold-body .hue-panel {
+	padding: 0.4375rem 0;
+	background: transparent;
+	border: 0;
+	border-radius: 0;
+}
+
+.hue-fold-body .hue-panel + .hue-panel {
+	border-top: 1px solid var(--hue-rule);
+}
+
 .hue-panel h2,
 .hue-detail h2,
 .hue-sources h2 {
@@ -88,6 +140,11 @@
 	font-weight: 600;
 	letter-spacing: 0.055em;
 	text-transform: uppercase;
+}
+
+/* Fold titles sit in the summary bar and carry their own spacing. */
+.hue-fold > .hue-fold-summary h2 {
+	margin: 0;
 }
 
 .hue-field {
@@ -266,6 +323,62 @@
 	margin-top: 0.625rem;
 }
 
+/* Detail panel: a pinned head (title, focus heading, close) over a body that
+   scrolls on its own, so a selection never needs scrolling to be closed. */
+.hue-detail {
+	display: flex;
+	flex-direction: column;
+	min-block-size: 0;
+	max-block-size: 100%;
+}
+
+.hue-detail-head {
+	display: grid;
+	gap: 0.375rem;
+}
+
+.hue-detail-bar {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+}
+
+.hue-detail-bar h2 {
+	flex: 1;
+	margin: 0;
+}
+
+.hue-detail-bar .hue-clear {
+	margin: 0;
+}
+
+.hue-detail-body {
+	min-block-size: 0;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+}
+
+.hue-detail-glance {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.25rem 0.375rem;
+	margin: 0;
+	font-size: 0.8125rem;
+	font-variant-numeric: tabular-nums;
+}
+
+.hue-detail-glance span {
+	padding: 0.0625rem 0.4375rem;
+	background: var(--lane-paper);
+	border: 1px solid var(--hue-rule);
+	border-radius: 999px;
+}
+
+/* The grab strip only exists below 60rem; above it the panel is a column. */
+.hue-sheet-handle {
+	display: none;
+}
+
 /* The renderer fills this box; keep a stable, usable height at every width. */
 .hue-map {
 	position: relative;
@@ -388,27 +501,127 @@
 @media (min-width: 60rem) {
 	.hue-rail {
 		display: grid;
-	}
-	.hue-layout {
-		grid-template-columns: minmax(19rem, 23rem) minmax(0, 1fr);
-		grid-template-areas: "rail stage";
+		position: sticky;
+		top: 6.5rem;
+		align-self: start;
+		max-block-size: calc(100dvh - 8.5rem);
+		overflow-y: auto;
+		overflow-x: hidden;
+		overscroll-behavior: contain;
+		scrollbar-gutter: stable;
+		/* Room for the focus ring on the first and last control. */
+		padding: 5px;
 	}
 
+	.hue-layout {
+		grid-template-columns: minmax(18.75rem, 21.25rem) minmax(0, 1fr);
+		grid-template-areas: "rail stage";
+		align-items: start;
+	}
+
+	/* Map and detail sit side by side, so the selection opens in view. */
 	.hue-stage {
 		position: sticky;
 		top: 6.5rem;
 		align-self: start;
-		grid-template-rows: clamp(26rem, 57vh, 46rem) auto;
+		grid-template-columns: minmax(0, 1fr) minmax(17rem, 20.5rem);
+		grid-template-areas: "map detail";
+		grid-template-rows: clamp(24rem, 62vh, 44rem);
 	}
 
 	.hue-map {
 		min-height: 0;
+		grid-area: map;
+	}
+
+	.hue-detail {
+		grid-area: detail;
+	}
+
+	.hue-stage:has(.hue-detail[data-filled="false"]) {
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-areas: "map";
+	}
+	.hue-detail[data-filled="false"] {
+		display: none;
 	}
 }
 
 @media (min-width: 100rem) {
 	.hue-layout {
-		grid-template-columns: minmax(21rem, 25rem) minmax(0, 1fr);
+		grid-template-columns: minmax(20rem, 22.5rem) minmax(0, 1fr);
+	}
+}
+
+@media (max-width: 59.999rem) {
+	/* Phone: the detail becomes a sheet pinned to the bottom edge. Three sizes,
+	   draggable and steppable from the keyboard. The collapsed size hugs its
+	   own header up to 12rem, which is collapsedSheetHeight in
+	   hue-detail-panel.tsx. */
+	.hue-detail[data-filled="true"] {
+		position: fixed;
+		inset-inline: 0.5rem;
+		inset-block-end: 0.5rem;
+		z-index: 30;
+		max-block-size: calc(100dvh - 4.5rem);
+		box-shadow: 0 12px 32px rgb(20 45 67 / 22%);
+		transition: block-size 200ms cubic-bezier(0.23, 1, 0.32, 1);
+	}
+
+	.hue-detail[data-sheet="collapsed"] {
+		block-size: auto;
+		max-block-size: 12rem;
+	}
+
+	.hue-detail[data-sheet="half"] {
+		block-size: 55dvh;
+	}
+
+	.hue-detail[data-sheet="full"] {
+		block-size: min(88dvh, calc(100dvh - 4.5rem));
+	}
+
+	.hue-detail[data-sheet="collapsed"] .hue-detail-body {
+		display: none;
+	}
+
+	.hue-detail[data-sheet="collapsed"] .hue-detail-glance {
+		display: flex;
+	}
+
+	.hue-sheet-handle {
+		display: none;
+	}
+
+	.hue-detail[data-filled="true"] .hue-sheet-handle {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 0.1875rem;
+		width: 100%;
+		min-height: var(--control-minor);
+		padding: 0.375rem 0 0.125rem;
+		color: var(--lane-ink-3);
+		font: inherit;
+		font-size: 0.6875rem;
+		background: transparent;
+		border: 0;
+		touch-action: none;
+		cursor: grab;
+	}
+
+	.hue-sheet-grip {
+		inline-size: 2.75rem;
+		block-size: 0.25rem;
+		background: var(--border-control);
+		border-radius: 999px;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.hue-detail[data-filled="true"],
+	.hue-fold > .hue-fold-summary::after {
+		transition: none;
 	}
 }
 
@@ -427,6 +640,7 @@
 	}
 
 	.hue-map {
+		scroll-margin-top: 4rem;
 		min-height: 62vh;
 	}
 }

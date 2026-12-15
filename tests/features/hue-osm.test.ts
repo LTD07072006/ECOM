@@ -42,6 +42,35 @@ function expectHueBounds(collection: Collection) {
 	}
 }
 
+/**
+ * Counts describe one HOT extract (đường/điểm, ảnh chụp 03/12/2026) and one
+ * OCHA COD-AB release. They are measurements of that snapshot, not timeless
+ * rules about Huế: a new extract updates this object. Rules that must always
+ * hold (schema, id preservation, no name-only merging) are asserted separately.
+ */
+const SNAPSHOT = {
+	date: "2026-12-03",
+	roads: 30444,
+	alleys: 259,
+	pois: 2936,
+	unnamedPois: 1185,
+	/** 17 reference nodes + 2 same-name nodes at a different coordinate. */
+	companies: 19,
+	companySample: 17,
+	/** 34 OSM company nodes in the source extract. */
+	companySources: 34,
+	/** POIs whose point comes from an area footprint (representative_point). */
+	representative: 542,
+	establishments: 456,
+	withAddress: 591,
+	withOpeningHours: 292,
+	/** Coordinate collisions in pois.geojson: 4 named pairs + 1 unnamed pair. */
+	duplicatePoiCoordinates: 5,
+	sameNamePoiDuplicates: 4,
+} as const;
+
+const VERIFICATION = new Set(["unverified", "representative", "review"]);
+
 const roads = load("roads.geojson");
 const pois = load("pois.geojson");
 const companies = load("companies.geojson");
@@ -78,6 +107,7 @@ describe("Huế OSM layers", () => {
 			expect(typeof item.properties.alley).toBe("boolean");
 			if (!item.properties.name) unnamed += 1;
 		}
+		expect(roads.features).toHaveLength(SNAPSHOT.roads);
 		// Most OSM road segments in this extract have no name; they are shown.
 		expect(unnamed).toBeGreaterThan(roads.features.length / 2);
 	});
@@ -86,9 +116,7 @@ describe("Huế OSM layers", () => {
 		const isAlley = (name: string) =>
 			/(?:^|\s)(?:kiệt|ngõ|ngách|hẻm|kiet|ngach|hem)\s+\S/iu.test(name);
 		const alleys = roads.features.filter((item) => item.properties.alley);
-		expect(roads.features).toHaveLength(30444);
-		expect(pois.features).toHaveLength(2936);
-		expect(alleys).toHaveLength(259);
+		expect(alleys).toHaveLength(SNAPSHOT.alleys);
 		for (const item of alleys) {
 			expect(isAlley(String(item.properties.name))).toBe(true);
 		}
@@ -105,37 +133,179 @@ describe("Huế OSM layers", () => {
 		expect(ngo).toEqual([]);
 	});
 
-	test("pois and companies are points with a ward code", () => {
+	test("pois and companies are points with a ward code and source ids", () => {
 		for (const collection of [pois, companies]) {
 			for (const item of collection.features) {
 				expect(item.geometry.type).toBe("Point");
 				expect(typeof item.properties.kind).toBe("string");
 				expect(String(item.properties.ward)).toMatch(/^\d{5}$/);
+				const sourceIds = item.properties.sourceIds;
+				expect(Array.isArray(sourceIds)).toBe(true);
+				expect(sourceIds as string[]).toContain(String(item.properties.id));
+				for (const id of sourceIds as string[]) {
+					expect(id).toMatch(/^(node|way|relation)\/\d+$/);
+				}
 			}
 		}
 	});
 
-	test("companies are one actual node per distinct name", () => {
-		const names = companies.features.map((item) =>
-			String(item.properties.name),
+	test("pois carry sourced address, opening hours and a verification level", () => {
+		let representative = 0;
+		let withAddress = 0;
+		let withOpeningHours = 0;
+		for (const item of pois.features) {
+			const { address, openingHours, representative: isArea } = item.properties;
+			expect(address === null || typeof address === "string").toBe(true);
+			expect(openingHours === null || typeof openingHours === "string").toBe(
+				true,
+			);
+			expect(typeof isArea).toBe("boolean");
+			expect(typeof item.properties.establishment).toBe("boolean");
+			expect(VERIFICATION.has(String(item.properties.verification))).toBe(true);
+			if (isArea) {
+				representative += 1;
+				// Area POIs are placed inside their own footprint, never a centroid.
+				expect(item.properties.verification).not.toBe("unverified");
+			}
+			if (address) withAddress += 1;
+			if (openingHours) withOpeningHours += 1;
+		}
+		// Enrichment is optional per point; these counts are for this snapshot.
+		expect(representative).toBe(SNAPSHOT.representative);
+		expect(withAddress).toBe(SNAPSHOT.withAddress);
+		expect(withOpeningHours).toBe(SNAPSHOT.withOpeningHours);
+	});
+
+	test("mark named commercial points on a source street as establishments", () => {
+		const establishments = pois.features.filter((item) =>
+			Boolean(item.properties.establishment),
 		);
-		expect(names.length).toBe(17);
-		expect(new Set(names).size).toBe(17);
+		expect(establishments).toHaveLength(SNAPSHOT.establishments);
+		for (const item of establishments) {
+			expect(String(item.properties.name).length).toBeGreaterThan(0);
+			// An establishment is only claimed when the address is sourced.
+			expect(typeof item.properties.address).toBe("string");
+			expect(String(item.properties.address).length).toBeGreaterThan(0);
+			expect(String(item.properties.kind).length).toBeGreaterThan(0);
+		}
+		// Companies stay in their own file; an establishment is never a company id.
+		const companyIds = new Set(
+			companies.features.flatMap(
+				(item) => item.properties.sourceIds as string[],
+			),
+		);
+		for (const item of establishments) {
+			expect(companyIds.has(item.properties.id as string)).toBe(false);
+		}
+	});
+
+	test("companies keep every source node without merging by name alone", () => {
+		const reference = companies.features.filter(
+			(item) => item.properties.sample === true,
+		);
+		expect(companies.features).toHaveLength(SNAPSHOT.companies);
+		expect(reference).toHaveLength(SNAPSHOT.companySample);
+		expect(companies.features.length - reference.length).toBe(
+			SNAPSHOT.companies - SNAPSHOT.companySample,
+		);
+
+		const sourceIds = companies.features.flatMap(
+			(item) => item.properties.sourceIds as string[],
+		);
+		// Every one of the 34 source nodes is recorded exactly once.
+		expect(new Set(sourceIds).size).toBe(SNAPSHOT.companySources);
+		expect(sourceIds).toHaveLength(SNAPSHOT.companySources);
+		for (const id of sourceIds) expect(id).toMatch(/^node\/\d+$/);
+
 		for (const item of companies.features) {
-			expect(String(item.properties.id)).toMatch(/^node\/\d+$/);
 			expect(String(item.properties.name).toLowerCase()).toStartWith("công ty");
+			expect(
+				item.properties.sample === true || item.properties.sample === false,
+			).toBe(true);
+			expect(VERIFICATION.has(String(item.properties.verification))).toBe(true);
+			expect(
+				item.properties.address === null ||
+					typeof item.properties.address === "string",
+			).toBe(true);
+		}
+		for (const item of reference) {
+			// A reference node is an unverified sample point, not a head office.
+			expect(item.properties.verification).toBe("unverified");
+		}
+		const review = companies.features.filter(
+			(item) => item.properties.sample === false,
+		);
+		for (const item of review) {
+			expect(item.properties.verification).toBe("review");
+			expect(item.properties.sourceIds as string[]).toHaveLength(1);
+			// Split from a same-name group: the name still exists as a reference.
+			const names = new Set(
+				reference.map((feature) => feature.properties.name),
+			);
+			expect(names.has(item.properties.name)).toBe(true);
+		}
+	});
+
+	test("same-name company nodes at another coordinate stay separate points", () => {
+		const byName = new Map<string, Feature[]>();
+		for (const item of companies.features) {
+			const name = String(item.properties.name);
+			byName.set(name, [...(byName.get(name) ?? []), item]);
+		}
+		const split = [...byName.values()].filter((items) => items.length > 1);
+		expect(split).toHaveLength(SNAPSHOT.companies - SNAPSHOT.companySample);
+		for (const items of split) {
+			const coordinates = items.map((item) =>
+				(item.geometry.coordinates as number[]).join(","),
+			);
+			// Distinct coordinates are the reason these are not one feature.
+			expect(new Set(coordinates).size).toBe(items.length);
+			expect(
+				items.filter((item) => item.properties.sample === true),
+			).toHaveLength(1);
+		}
+	});
+
+	test("poi duplicate review keeps both points and flags them", () => {
+		const byCoordinate = new Map<string, Feature[]>();
+		for (const item of pois.features) {
+			const coordinates = (item.geometry.coordinates as number[]).join(",");
+			byCoordinate.set(coordinates, [
+				...(byCoordinate.get(coordinates) ?? []),
+				item,
+			]);
+		}
+		const collisions = [...byCoordinate.values()].filter(
+			(items) => items.length > 1,
+		);
+		expect(collisions).toHaveLength(SNAPSHOT.duplicatePoiCoordinates);
+		const sharedNames = collisions.filter(
+			(items) => new Set(items.map((item) => item.properties.name)).size === 1,
+		);
+		// Four named collisions in this snapshot; none merged by name alone.
+		expect(sharedNames).toHaveLength(SNAPSHOT.sameNamePoiDuplicates);
+		for (const items of collisions) {
+			for (const item of items) {
+				expect(item.properties.verification).toBe("review");
+			}
 		}
 	});
 
 	test("company nodes are excluded from pois", () => {
 		const companyIds = new Set(
-			companies.features.map((item) => item.properties.id),
+			companies.features.flatMap(
+				(item) => item.properties.sourceIds as string[],
+			),
 		);
+		let unnamed = 0;
 		for (const item of pois.features) {
-			expect(companyIds.has(item.properties.id)).toBe(false);
+			expect(companyIds.has(String(item.properties.id))).toBe(false);
 			expect(String(item.properties.name).toLowerCase()).not.toStartWith(
 				"công ty",
 			);
+			if (!item.properties.name) unnamed += 1;
 		}
+		expect(pois.features).toHaveLength(SNAPSHOT.pois);
+		expect(unnamed).toBe(SNAPSHOT.unnamedPois);
 	});
 });

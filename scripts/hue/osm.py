@@ -7,6 +7,10 @@ Inputs (see public/hue/OSM.md for the full source query and hashes):
   /tmp/hue46-admin/hue.raw.json           OCHA COD-AB adm2 (40 polygons), adm1 Huế
 
 Run: uv run --with duckdb --with shapely scripts/hue/osm.py
+
+Output is a rebuild of one snapshot: no sampling and no name-only merging. POIs
+keep every source object; companies keep one reference node per name plus any
+same-name node at a different coordinate, flagged for review.
 """
 
 from __future__ import annotations
@@ -18,6 +22,7 @@ import os
 import re
 import tempfile
 import unicodedata
+from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
 
@@ -29,8 +34,37 @@ from shapely.prepared import prep
 
 ROOT = Path(__file__).resolve().parents[2]
 LINE_TYPES = ("LineString", "MultiLineString")
+AREA_TYPES = ("Polygon", "MultiPolygon")
 COMPANY_PREFIX = "cong ty"
 ALLEY = re.compile(r"(?:^|\s)(?:kiệt|ngõ|ngách|hẻm|kiet|ngach|hem)\s+\S", re.I)
+# Categories that describe a trading site rather than public infrastructure.
+COMMERCIAL_AMENITY = frozenset(
+    {
+        "restaurant",
+        "cafe",
+        "fast_food",
+        "bar",
+        "pub",
+        "food_court",
+        "bank",
+        "bureau_de_change",
+        "atm",
+        "fuel",
+        "pharmacy",
+        "marketplace",
+        "car_rental",
+        "car_wash",
+        "driving_school",
+        "veterinary",
+        "internet_cafe",
+        "nightclub",
+        "casino",
+        "cinema",
+    }
+)
+COMMERCIAL_TOURISM = frozenset(
+    {"hotel", "guest_house", "hostel", "motel", "apartment", "camp_site", "resort"}
+)
 
 
 def norm(value: str | None) -> str:
@@ -54,6 +88,23 @@ def kind_of(row: dict) -> str:
         if row.get(key):
             return str(row[key])
     return ""
+
+
+def is_commercial(amenity: str | None, shop: str | None, tourism: str | None) -> bool:
+    """A trading category, not a civic or infrastructure one."""
+    return bool(shop) or amenity in COMMERCIAL_AMENITY or tourism in COMMERCIAL_TOURISM
+
+
+def address_of(full: str | None, housenumber: str | None, street: str | None) -> str | None:
+    """Address as recorded by OSM; a bare house number is not an address."""
+    text = (full or "").strip()
+    if text:
+        return text
+    road = (street or "").strip()
+    if not road:
+        return None
+    number = (housenumber or "").strip()
+    return f"{number} {road}".strip()
 
 
 def coords(geom: dict[str, Any]):
@@ -114,6 +165,7 @@ def read_pois(path: Path) -> list[tuple]:
     con = duckdb.connect()
     rows = con.execute(
         "select id, name, name_vi, amenity, shop, tourism, man_made, "
+        "opening_hours, addr_full, addr_housenumber, addr_street, "
         "geom::BLOB as wkb from read_parquet(?)",
         [str(path)],
     ).fetchall()
@@ -199,18 +251,34 @@ def main() -> int:
             )
         )
 
-    # POIs: points inside the city; the 34 "Công ty" nodes are companies only.
+    # POIs: points inside the city; the 34 "Công ty" nodes feed the company layer.
     poi_rows = read_pois(args.poi)
-    companies_by_name: dict[str, tuple] = {}
+    company_nodes: dict[str, list[dict[str, Any]]] = defaultdict(list)
     company_ids = set()
-    pois = []
+    pois: list[dict[str, Any]] = []
+    poi_keys: list[tuple[float, float]] = []
     poi_total = 0
     area_pois = 0
     line_pois = 0
     outside_pois = 0
-    for poi_id, name, name_vi, amenity, shop, tourism, man_made, wkb in poi_rows:
+    with_address = 0
+    with_opening_hours = 0
+    for (
+        poi_id,
+        name,
+        name_vi,
+        amenity,
+        shop,
+        tourism,
+        man_made,
+        opening_hours,
+        addr_full,
+        addr_housenumber,
+        addr_street,
+        wkb,
+    ) in poi_rows:
         geom = shapely.wkb.loads(bytes(wkb))
-        area = geom.geom_type in ("Polygon", "MultiPolygon")
+        area = geom.geom_type in AREA_TYPES
         if area:
             # Area POIs become a point inside their own footprint, never a centroid.
             point = geom.representative_point()
@@ -224,6 +292,7 @@ def main() -> int:
             continue
         if area:
             area_pois += 1
+        px, py = round(point.coords[0][0], 7), round(point.coords[0][1], 7)
         label = (name or name_vi or "").strip()
         row = {
             "amenity": amenity,
@@ -231,16 +300,27 @@ def main() -> int:
             "tourism": tourism,
             "man_made": man_made,
         }
+        address = address_of(addr_full, addr_housenumber, addr_street)
         if poi_id.startswith("node/") and norm(label).startswith(COMPANY_PREFIX + " "):
             company_ids.add(poi_id)
-            key = norm(label)
-            # One node per company name: the lowest numeric OSM node id wins.
-            if key not in companies_by_name or _node_num(poi_id) < _node_num(
-                companies_by_name[key][0]
-            ):
-                companies_by_name[key] = (poi_id, label, point, kind_of(row), ward_of(point))
+            company_nodes[norm(label)].append(
+                {
+                    "id": poi_id,
+                    "name": label,
+                    "kind": kind_of(row),
+                    "ward": ward_of(point),
+                    "point": point,
+                    "coord": (px, py),
+                    "address": address,
+                }
+            )
             continue
         poi_total += 1
+        if address:
+            with_address += 1
+        opening = (opening_hours or "").strip()
+        if opening:
+            with_opening_hours += 1
         pois.append(
             feature(
                 point,
@@ -249,19 +329,70 @@ def main() -> int:
                     "name": label,
                     "kind": kind_of(row),
                     "ward": ward_of(point),
+                    "address": address,
+                    "openingHours": opening or None,
+                    "representative": area,
+                    "establishment": bool(
+                        label
+                        and (addr_street or "").strip()
+                        and is_commercial(amenity, shop, tourism)
+                    ),
+                    "verification": "representative" if area else "unverified",
+                    "sourceIds": [poi_id],
                 },
             )
         )
+        poi_keys.append((px, py))
 
-    companies = [
-        feature(
-            point,
-            {"id": poi_id, "name": label, "kind": kind, "ward": ward},
+    # Shared coordinates are kept as separate points and flagged for review.
+    collisions = Counter(poi_keys)
+    for item, key in zip(pois, poi_keys, strict=True):
+        if collisions[key] > 1:
+            item["properties"]["verification"] = "review"
+
+    # Companies: one reference node per name; same-name nodes at another
+    # coordinate stay separate and are never merged by name alone.
+    companies: list[dict[str, Any]] = []
+    for nodes in company_nodes.values():
+        nodes.sort(key=lambda node: _node_num(node["id"]))
+        reference = nodes[0]
+        collocated = [node for node in nodes if node["coord"] == reference["coord"]]
+        extras = [node for node in nodes if node["coord"] != reference["coord"]]
+        address = next(
+            (node["address"] for node in collocated if node["address"]), None
         )
-        for poi_id, label, point, kind, ward in sorted(
-            companies_by_name.values(), key=lambda item: item[0]
+        companies.append(
+            feature(
+                reference["point"],
+                {
+                    "id": reference["id"],
+                    "name": reference["name"],
+                    "kind": reference["kind"],
+                    "ward": reference["ward"],
+                    "address": address,
+                    "sample": True,
+                    "verification": "unverified",
+                    "sourceIds": [node["id"] for node in collocated],
+                },
+            )
         )
-    ]
+        for node in extras:
+            companies.append(
+                feature(
+                    node["point"],
+                    {
+                        "id": node["id"],
+                        "name": node["name"],
+                        "kind": node["kind"],
+                        "ward": node["ward"],
+                        "address": node["address"],
+                        "sample": False,
+                        "verification": "review",
+                        "sourceIds": [node["id"]],
+                    },
+                )
+            )
+    companies.sort(key=lambda item: _node_num(item["properties"]["id"]))
 
     for filename, data in (
         ("roads.geojson", collection(roads)),
@@ -275,12 +406,18 @@ def main() -> int:
 
     unnamed = sum(1 for item in roads if not item["properties"]["name"])
     alleys = sum(1 for item in roads if item["properties"]["alley"])
+    establishments = sum(1 for item in pois if item["properties"]["establishment"])
+    reviewed = sum(1 for item in pois if item["properties"]["verification"] == "review")
+    sample = sum(1 for item in companies if item["properties"]["sample"])
     print(
         f"roads {road_total} (unnamed {unnamed}, alley {alleys}, "
         f"outside {outside_roads}, area {area_roads}) | "
         f"pois {poi_total} (area {area_pois}, line {line_pois}, "
-        f"outside {outside_pois}) | "
-        f"companies {len(companies)} from {len(company_ids)} nodes"
+        f"outside {outside_pois}, address {with_address}, "
+        f"openingHours {with_opening_hours}, establishment {establishments}, "
+        f"review {reviewed}) | "
+        f"companies {len(companies)} ({sample} sample, "
+        f"{len(companies) - sample} review) from {len(company_ids)} nodes"
     )
     return 0
 

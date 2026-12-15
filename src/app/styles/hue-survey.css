@@ -1,0 +1,354 @@
+/* HUE-18 radius and survey area: one full-width analysis panel, no second map. */
+.hue-survey {
+	--survey-rule: var(--lane-rule);
+	--survey-rule-strong: var(--lane-rule-strong);
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 0.875rem;
+	padding: 0.875rem clamp(0.75rem, 1.6vw, 1.25rem) 1rem;
+	color: var(--lane-ink);
+	background: var(--lane-card);
+	border: 1px solid var(--survey-rule);
+	border-radius: var(--lane-radius);
+	font-size: 0.8125rem;
+	line-height: 1.45;
+}
+
+.hue-survey h3,
+.hue-survey h4,
+.hue-survey h5 {
+	margin: 0;
+	font-weight: 600;
+	letter-spacing: 0.02em;
+}
+
+.hue-survey h3 {
+	font-size: 0.9375rem;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+}
+
+.hue-survey h4 {
+	font-size: 0.8125rem;
+	color: var(--lane-teal-deep);
+}
+
+.hue-survey h5 {
+	font-size: 0.7813rem;
+	color: var(--lane-ink-2);
+}
+
+.hue-survey-head p {
+	max-width: 74ch;
+	margin: 0.3125rem 0 0;
+	color: var(--lane-ink-2);
+}
+
+.hue-survey fieldset {
+	min-inline-size: 0;
+	margin: 0;
+	padding: 0.5rem 0 0;
+	border: 0;
+	border-top: 1px solid var(--survey-rule);
+}
+
+.hue-survey legend {
+	padding: 0;
+	color: var(--lane-ink-3);
+	font-size: 0.75rem;
+	font-weight: 600;
+	letter-spacing: 0.05em;
+	text-transform: uppercase;
+}
+
+.hue-survey-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.25rem;
+	margin-block-start: 0.375rem;
+}
+
+.hue-survey button {
+	min-block-size: var(--control-minor);
+	padding-inline: 0.5rem;
+	color: var(--lane-ink);
+	background: var(--lane-surface);
+	border: 1px solid var(--survey-rule-strong);
+	border-radius: 6px;
+	font: inherit;
+	cursor: pointer;
+}
+
+.hue-survey button:hover:not(:disabled) {
+	background: var(--lane-teal-tint);
+}
+
+.hue-survey button[aria-pressed="true"] {
+	color: #fff;
+	background: var(--lane-teal);
+	border-color: var(--lane-teal-deep);
+}
+
+.hue-survey button:disabled {
+	color: var(--lane-ink-3);
+	background: var(--lane-paper);
+	cursor: not-allowed;
+	opacity: 0.7;
+}
+
+.hue-survey-custom {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.3125rem;
+	margin-block-start: 0.375rem;
+	color: var(--lane-ink-2);
+}
+
+.hue-survey-custom input {
+	inline-size: 6rem;
+	min-block-size: var(--control-minor);
+	padding-inline: 0.375rem;
+	color: var(--lane-ink);
+	background: var(--lane-card);
+	border: 1px solid var(--survey-rule-strong);
+	border-radius: 6px;
+	font: inherit;
+}
+
+.hue-survey-centers,
+.hue-survey-groups ul,
+.hue-survey-list,
+.hue-survey-border ul {
+	margin: 0.375rem 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.hue-survey-centers > li {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.375rem 0.625rem;
+	padding-block: 0.3125rem;
+	border-block-end: 1px dashed var(--survey-rule);
+}
+
+.hue-survey-center-name {
+	font-weight: 600;
+}
+
+.hue-survey-coordinates {
+	color: var(--lane-ink-3);
+	font-variant-numeric: tabular-nums;
+	overflow-wrap: anywhere;
+}
+
+.hue-survey-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.25rem;
+	margin-block-start: 0.375rem;
+}
+
+.hue-survey-centers .hue-survey-actions {
+	margin-block-start: 0;
+	margin-inline-start: auto;
+}
+
+.hue-survey-hint,
+.hue-survey-notes p {
+	margin: 0.375rem 0 0;
+	color: var(--lane-ink-3);
+	font-size: 0.7813rem;
+}
+
+.hue-survey-error {
+	margin: 0.375rem 0 0;
+	padding: 0.375rem 0.5rem;
+	color: var(--lane-danger);
+	background: var(--lane-danger-tint);
+	border: 1px solid var(--lane-danger-rule);
+	border-radius: 6px;
+}
+
+.hue-survey-border {
+	padding: 0.4375rem 0.5rem;
+	color: var(--lane-warning);
+	background: var(--lane-warning-tint);
+	border: 1px solid var(--lane-warning-rule);
+	border-radius: 6px;
+}
+
+.hue-survey-border h5 {
+	color: var(--lane-warning);
+}
+
+.hue-survey-border ul {
+	display: grid;
+	gap: 0.25rem;
+}
+
+/* Cards share the row and wrap to one column on a phone. */
+.hue-survey-cards {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+	gap: 0.625rem;
+	margin-block-start: 0.5rem;
+}
+
+.hue-survey-cards > article {
+	display: grid;
+	gap: 0.3125rem;
+	padding: 0.5rem 0.625rem 0.625rem;
+	background: var(--lane-surface);
+	border: 1px solid var(--survey-rule);
+	border-radius: 8px;
+}
+
+.hue-survey-facts {
+	display: grid;
+	gap: 0.1875rem;
+	margin: 0;
+}
+
+.hue-survey-facts > div {
+	display: flex;
+	justify-content: space-between;
+	gap: 0.5rem;
+	align-items: baseline;
+}
+
+.hue-survey-facts dt {
+	color: var(--lane-ink-3);
+}
+
+.hue-survey-facts dd {
+	margin: 0;
+	font-variant-numeric: tabular-nums;
+	font-weight: 600;
+	text-align: end;
+}
+
+.hue-survey-unit {
+	color: var(--lane-ink-3);
+	font-size: 0.75rem;
+	font-weight: 400;
+}
+
+.hue-survey-groups h5 {
+	margin-block-start: 0.25rem;
+}
+
+.hue-survey-groups li {
+	display: flex;
+	justify-content: space-between;
+	gap: 0.5rem;
+	padding-block: 0.125rem;
+	border-block-end: 1px solid var(--survey-rule);
+	font-variant-numeric: tabular-nums;
+}
+
+.hue-survey-groups li:last-child {
+	border-block-end: 0;
+}
+
+.hue-survey-tablewrap {
+	overflow-x: auto;
+	margin-block-start: 0.625rem;
+}
+
+.hue-survey-table {
+	inline-size: 100%;
+	border-collapse: collapse;
+	font-variant-numeric: tabular-nums;
+}
+
+.hue-survey-table caption {
+	padding-block-end: 0.25rem;
+	color: var(--lane-ink-3);
+	font-size: 0.75rem;
+	font-weight: 600;
+	letter-spacing: 0.05em;
+	text-align: start;
+	text-transform: uppercase;
+}
+
+.hue-survey-table th,
+.hue-survey-table td {
+	padding: 0.3125rem 0.5rem;
+	border-block-end: 1px solid var(--survey-rule);
+	text-align: end;
+	white-space: nowrap;
+}
+
+.hue-survey-table thead th {
+	color: var(--lane-ink-3);
+	font-size: 0.75rem;
+	font-weight: 600;
+}
+
+.hue-survey-table th:first-child {
+	text-align: start;
+}
+
+.hue-survey-list {
+	display: grid;
+	gap: 0.25rem;
+}
+
+.hue-survey-list button {
+	inline-size: 100%;
+	min-block-size: 0;
+	padding: 0.3125rem 0.5rem;
+	text-align: start;
+}
+
+.hue-survey-list-name {
+	display: block;
+	font-weight: 600;
+}
+
+.hue-survey-list-meta {
+	display: block;
+	color: var(--lane-ink-3);
+	font-size: 0.75rem;
+	font-variant-numeric: tabular-nums;
+	overflow-wrap: anywhere;
+}
+
+.hue-survey-pages {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.375rem;
+	margin-block-start: 0.375rem;
+	color: var(--lane-ink-2);
+	font-variant-numeric: tabular-nums;
+}
+
+.hue-survey-pages span {
+	flex: 1 1 12rem;
+	font-size: 0.7813rem;
+}
+
+.hue-survey-notes {
+	display: grid;
+	gap: 0.25rem;
+	padding-block-start: 0.5rem;
+	border-block-start: 1px solid var(--survey-rule);
+}
+
+@media (max-width: 40rem) {
+	.hue-survey {
+		font-size: 0.8125rem;
+	}
+
+	.hue-survey-centers .hue-survey-actions {
+		margin-inline-start: 0;
+		inline-size: 100%;
+	}
+
+	.hue-survey-centers .hue-survey-actions button {
+		flex: 1 1 auto;
+	}
+}

@@ -1,0 +1,794 @@
+"use client";
+
+import { useEffect, useId, useMemo, useState } from "react";
+import { formatNumber } from "../../lib/i18n";
+import { useLocale } from "../../lib/i18n/provider";
+import { coordinateLabel } from "./map-tools";
+import type { Data, Selection } from "./model";
+import {
+	coordinatesOf,
+	coordinatesText,
+	dropSurveyPoint,
+	entityCounts,
+	filterPoints,
+	groupCounts,
+	type IndustrialFilter,
+	industrialCounts,
+	isSaved,
+	kindCounts,
+	kindLabel,
+	type Locale,
+	mapHref,
+	mergeSurveyPoint,
+	nearestPoint,
+	type PointFilters,
+	parseSurveyPoints,
+	poiGroup,
+	poiGroupById,
+	poiGroups,
+	pointProperties,
+	radiusCount,
+	radiusOptions,
+	type SurveyPoint,
+	siteTypeCounts,
+	surveyPointFrom,
+	surveyStorageKey,
+	type Verification,
+	verificationCounts,
+} from "./points";
+import { osmHref } from "./workspace-data";
+
+const verificationLabels: Record<Verification, Record<Locale, string>> = {
+	unverified: { vi: "Chưa xác minh", en: "Unverified" },
+	representative: { vi: "Điểm đại diện", en: "Representative" },
+	review: { vi: "Cần duyệt", en: "Needs review" },
+};
+
+const industrialLabels: Record<IndustrialFilter, Record<Locale, string>> = {
+	any: { vi: "Tất cả", en: "All" },
+	inside: { vi: "Trong khu công nghiệp", en: "Inside industrial park" },
+	outside: { vi: "Ngoài khu công nghiệp", en: "Outside industrial park" },
+	unknown: { vi: "Chưa có thông tin", en: "No information" },
+};
+
+const controlsCopy = {
+	vi: {
+		heading: "Lọc điểm dịch vụ và điểm công ty",
+		hint: "Địa bàn do bộ lọc phía trên quyết định. Nhóm và loại con áp dụng cho điểm dịch vụ; mức xác minh và loại cơ sở áp dụng cho điểm công ty.",
+		groups: "Nhóm địa điểm",
+		groupsHint: "Biểu tượng, màu và số lượng tính trên tệp đã tải.",
+		selectAll: "Chọn tất cả nhóm",
+		clearAll: "Bỏ chọn",
+		kinds: "Loại hình",
+		kindsHint:
+			"Chọn loại con trong nhóm đang chọn. Bộ lọc này cũng áp dụng cho ngành của điểm công ty.",
+		kindsTruncated:
+			"Chỉ hiện các loại nhiều điểm nhất; chọn một nhóm để xem đủ.",
+		companies: "Điểm công ty trong mẫu",
+		verification: "Mức xác minh",
+		siteTypes: "Loại cơ sở",
+		industrial: "Khu công nghiệp",
+		radius: "Bán kính quanh điểm đang chọn",
+		radiusNeedsCenter: "Chọn một điểm trên bản đồ để làm tâm bán kính.",
+		radiusUseSelection: "Lấy điểm đang chọn làm tâm",
+		radiusClear: "Xóa vùng",
+		radiusInside: (count: string, km: string) =>
+			`${count} điểm trong ${km} km quanh tâm`,
+		nearest: "Điểm gần nhất",
+		nearestNone: "Chưa có tâm nên chưa tính được điểm gần nhất.",
+		nearestPick: "Xem điểm gần nhất",
+		counts: "Số lượng trong tệp đã tải",
+		legalEntities: "Pháp nhân",
+		sites: "Cơ sở",
+		points: "Điểm có tọa độ",
+		samplePoints: "Điểm trong mẫu",
+		reviewCandidates: "Điểm cần duyệt",
+		withoutEnterpriseCode: "Chưa có mã doanh nghiệp",
+		filtered: (count: string, total: string) =>
+			`Hiển thị ${count}/${total} điểm sau lọc`,
+		emptySample: "Chưa có điểm trong mẫu",
+		emptyFilter: "Không điểm nào khớp bộ lọc đang chọn.",
+		emptySampleNote:
+			"Không kết luận là không có doanh nghiệp: mẫu chưa bao phủ toàn địa bàn.",
+	},
+	en: {
+		heading: "Filter service and company points",
+		hint: "The ward filter above decides the area. Groups and kinds apply to service points; verification and site type apply to company points.",
+		groups: "Point groups",
+		groupsHint: "Icon, colour and counts come from the loaded file.",
+		selectAll: "Select all groups",
+		clearAll: "Clear",
+		kinds: "Kinds",
+		kindsHint:
+			"Pick a sub-type inside the selected groups. This filter also applies to company industries.",
+		kindsTruncated:
+			"Showing the largest kinds only; pick a group to see every kind.",
+		companies: "Company points in the sample",
+		verification: "Verification",
+		siteTypes: "Site type",
+		industrial: "Industrial park",
+		radius: "Radius around the selected point",
+		radiusNeedsCenter: "Pick a point on the map to place the radius centre.",
+		radiusUseSelection: "Use the selected point as centre",
+		radiusClear: "Clear area",
+		radiusInside: (count: string, km: string) =>
+			`${count} points within ${km} km of the centre`,
+		nearest: "Nearest point",
+		nearestNone: "No centre yet, so no nearest point.",
+		nearestPick: "Show the nearest point",
+		counts: "Counts in the loaded file",
+		legalEntities: "Legal entities",
+		sites: "Sites",
+		points: "Points with coordinates",
+		samplePoints: "Points in the sample",
+		reviewCandidates: "Points needing review",
+		withoutEnterpriseCode: "Without an enterprise code",
+		filtered: (count: string, total: string) =>
+			`Showing ${count}/${total} points after filtering`,
+		emptySample: "No point in the sample",
+		emptyFilter: "No point matches the current filter.",
+		emptySampleNote: "The sample does not cover every business in the area.",
+	},
+} as const;
+
+export function PointControls({
+	data,
+	filters,
+	onChange,
+	selection,
+	onSelect,
+}: {
+	data: Data;
+	filters: PointFilters;
+	onChange: (next: PointFilters) => void;
+	selection: Selection | null;
+	onSelect: (next: Selection) => void;
+}) {
+	const locale = useLocale();
+	const copy = controlsCopy[locale];
+	const uid = useId();
+	const number = (value: number) => formatNumber(locale, value);
+
+	const groups = useMemo(() => groupCounts(data), [data]);
+	const kinds = useMemo(
+		() => kindCounts(data, filters.groups),
+		[data, filters.groups],
+	);
+	const industries = useMemo(
+		() => kindCounts({ pois: data.companies }, []),
+		[data.companies],
+	);
+	const verifications = useMemo(() => verificationCounts(data), [data]);
+	const siteTypes = useMemo(() => siteTypeCounts(data), [data]);
+	const industrial = useMemo(() => industrialCounts(data), [data]);
+	const counts = useMemo(() => entityCounts(data), [data]);
+	const filtered = useMemo(() => filterPoints(data, filters), [data, filters]);
+
+	const total =
+		(data.pois?.features.length ?? 0) + (data.companies?.features.length ?? 0);
+	const shown =
+		(filtered.pois?.features.length ?? 0) +
+		(filtered.companies?.features.length ?? 0);
+
+	const selectedCenter = selection ? coordinatesOf(selection.feature) : null;
+	const nearest = filters.center
+		? nearestPoint(filtered, filters.center)
+		: null;
+	const insideRadius = radiusCount(filtered, filters);
+	const visibleKinds = filters.groups.length
+		? kinds
+		: kinds.filter((entry, i) => i < 12 || filters.kinds.includes(entry.kind));
+
+	function toggleGroup(id: string) {
+		const next = filters.groups.includes(id)
+			? filters.groups.filter((entry) => entry !== id)
+			: [...filters.groups, id];
+		onChange({ ...filters, groups: next });
+	}
+
+	function toggleKind(kind: string) {
+		const next = filters.kinds.includes(kind)
+			? filters.kinds.filter((entry) => entry !== kind)
+			: [...filters.kinds, kind];
+		onChange({ ...filters, kinds: next });
+	}
+
+	function toggleVerification(verification: Verification) {
+		const next = filters.verification.includes(verification)
+			? filters.verification.filter((entry) => entry !== verification)
+			: [...filters.verification, verification];
+		onChange({
+			...filters,
+			verification: next,
+			includeReview: filters.includeReview || next.includes("review"),
+		});
+	}
+
+	function toggleSiteType(siteType: string) {
+		const next = filters.siteTypes.includes(siteType)
+			? filters.siteTypes.filter((entry) => entry !== siteType)
+			: [...filters.siteTypes, siteType];
+		onChange({ ...filters, siteTypes: next });
+	}
+
+	function pickRadius(radiusKm: number) {
+		const center = filters.center ?? selectedCenter;
+		if (!center) return;
+		onChange({
+			...filters,
+			center,
+			radiusKm: filters.radiusKm === radiusKm ? null : radiusKm,
+		});
+	}
+
+	return (
+		<section className="hue-panel" aria-labelledby={`${uid}-heading`}>
+			<h2 id={`${uid}-heading`}>{copy.heading}</h2>
+			<p className="hue-hint">{copy.hint}</p>
+
+			<fieldset className="hue-toggles" id={`${uid}-groups`}>
+				<legend>{copy.groups}</legend>
+				<label className="hue-toggle">
+					<input
+						type="checkbox"
+						checked={filters.establishmentsOnly}
+						onChange={(e) =>
+							onChange({ ...filters, establishmentsOnly: e.target.checked })
+						}
+					/>
+					{locale === "vi"
+						? "Chỉ cơ sở thương mại có tên và đường"
+						: "Named commercial sites with a street"}{" "}
+					(
+					{number(
+						data.pois?.features.filter((f) => f.properties?.establishment)
+							.length ?? 0,
+					)}
+					)
+				</label>
+				<p className="hue-hint">{copy.groupsHint}</p>
+				{groups.map((group) => {
+					const definition = poiGroupById(group.id);
+					if (!definition) return null;
+					return (
+						<label key={group.id} className="hue-toggle">
+							<input
+								type="checkbox"
+								checked={filters.groups.includes(group.id)}
+								onChange={() => toggleGroup(group.id)}
+							/>
+							<span
+								aria-hidden="true"
+								className="hue-swatch"
+								style={{ background: definition.color }}
+							/>
+							<span aria-hidden="true">{definition.icon}</span>
+							<span>
+								{definition.label[locale]} ({number(group.count)})
+							</span>
+						</label>
+					);
+				})}
+				<div className="hue-tools">
+					<button
+						type="button"
+						onClick={() =>
+							onChange({
+								...filters,
+								groups: poiGroups.map((group) => group.id),
+							})
+						}
+					>
+						{copy.selectAll}
+					</button>
+					<button
+						type="button"
+						onClick={() => onChange({ ...filters, groups: [] })}
+					>
+						{copy.clearAll}
+					</button>
+				</div>
+			</fieldset>
+
+			<fieldset className="hue-toggles" id={`${uid}-kinds`}>
+				<legend>{copy.kinds}</legend>
+				<p className="hue-hint">{copy.kindsHint}</p>
+				{visibleKinds.map((entry) => (
+					<label key={entry.kind} className="hue-toggle">
+						<input
+							type="checkbox"
+							checked={filters.kinds.includes(entry.kind)}
+							onChange={() => toggleKind(entry.kind)}
+						/>
+						<span>
+							{kindLabel(entry.kind, locale)} ({number(entry.count)})
+						</span>
+					</label>
+				))}
+				{filters.groups.length ? null : (
+					<p className="hue-hint">{copy.kindsTruncated}</p>
+				)}
+			</fieldset>
+
+			<fieldset className="hue-toggles" id={`${uid}-companies`}>
+				<legend>{copy.companies}</legend>
+				{industries.map((entry) => (
+					<label key={entry.kind} className="hue-toggle">
+						<input
+							type="checkbox"
+							checked={filters.kinds.includes(entry.kind)}
+							onChange={() => toggleKind(entry.kind)}
+						/>
+						<span>
+							{kindLabel(entry.kind, locale)} ({number(entry.count)})
+						</span>
+					</label>
+				))}
+				<label className="hue-toggle">
+					<input
+						type="checkbox"
+						checked={filters.includeReview}
+						onChange={(e) =>
+							onChange({
+								...filters,
+								includeReview: e.target.checked,
+								verification: filters.verification.filter(
+									(v) => v !== "review",
+								),
+							})
+						}
+					/>
+					{locale === "vi"
+						? "Thêm vị trí ngoài mẫu cần duyệt"
+						: "Include additional locations for review"}
+				</label>
+				<p className="hue-hint">{copy.verification}</p>
+				{verifications.map((entry) => (
+					<label key={entry.verification} className="hue-toggle">
+						<input
+							type="checkbox"
+							checked={filters.verification.includes(entry.verification)}
+							onChange={() => toggleVerification(entry.verification)}
+						/>
+						<span>
+							{verificationLabels[entry.verification][locale]} (
+							{number(entry.count)})
+						</span>
+					</label>
+				))}
+				{siteTypes.length ? (
+					<>
+						<p className="hue-hint">{copy.siteTypes}</p>
+						{siteTypes.map((entry) => (
+							<label key={entry.kind} className="hue-toggle">
+								<input
+									type="checkbox"
+									checked={filters.siteTypes.includes(entry.kind)}
+									onChange={() => toggleSiteType(entry.kind)}
+								/>
+								<span>
+									{entry.kind} ({number(entry.count)})
+								</span>
+							</label>
+						))}
+					</>
+				) : null}
+				<p className="hue-hint">{copy.industrial}</p>
+				{(Object.keys(industrialLabels) as IndustrialFilter[]).map((bucket) => {
+					const bucketCount =
+						bucket === "any"
+							? industrial.inside + industrial.outside + industrial.unknown
+							: industrial[bucket];
+					return (
+						<label key={bucket} className="hue-toggle">
+							<input
+								type="radio"
+								name={`${uid}-industrial`}
+								checked={filters.industrial === bucket}
+								onChange={() => onChange({ ...filters, industrial: bucket })}
+							/>
+							<span>
+								{industrialLabels[bucket][locale]} ({number(bucketCount)})
+							</span>
+						</label>
+					);
+				})}
+			</fieldset>
+
+			<fieldset className="hue-toggles" id={`${uid}-radius`}>
+				<legend>{copy.radius}</legend>
+				<p className="hue-hint">
+					{filters.center
+						? `${copy.radiusInside(number(insideRadius), number(filters.radiusKm ?? 0))}`
+						: copy.radiusNeedsCenter}
+				</p>
+				<div className="hue-tools">
+					{radiusOptions.map((option) => (
+						<button
+							key={option}
+							type="button"
+							aria-pressed={filters.radiusKm === option}
+							disabled={!filters.center && !selectedCenter}
+							onClick={() => pickRadius(option)}
+						>
+							{option < 1
+								? `${number(option * 1000)} m`
+								: `${number(option)} km`}
+						</button>
+					))}
+					<button
+						type="button"
+						disabled={!selectedCenter}
+						onClick={() =>
+							selectedCenter && onChange({ ...filters, center: selectedCenter })
+						}
+					>
+						{copy.radiusUseSelection}
+					</button>
+					<button
+						type="button"
+						disabled={!filters.center && !filters.radiusKm}
+						onClick={() =>
+							onChange({ ...filters, center: null, radiusKm: null })
+						}
+					>
+						{copy.radiusClear}
+					</button>
+				</div>
+				<p className="hue-hint" role="status">
+					{nearest
+						? `${copy.nearest}: ${nearestPointLabel(nearest, locale)}`
+						: copy.nearestNone}
+				</p>
+				{nearest ? (
+					<button
+						type="button"
+						onClick={() =>
+							onSelect({ dataset: nearest.dataset, feature: nearest.feature })
+						}
+					>
+						{copy.nearestPick}
+					</button>
+				) : null}
+			</fieldset>
+
+			<section aria-labelledby={`${uid}-counts`}>
+				<h2 id={`${uid}-counts`}>{copy.counts}</h2>
+				<dl className="hue-facts">
+					<div>
+						<dt>{copy.legalEntities}</dt>
+						<dd>
+							{counts.withoutEnterpriseCode && !counts.legalEntities
+								? locale === "vi"
+									? "Chưa xác định"
+									: "Unknown"
+								: number(counts.legalEntities)}
+						</dd>
+					</div>
+					<div>
+						<dt>{copy.sites}</dt>
+						<dd>{number(counts.sites)}</dd>
+					</div>
+					<div>
+						<dt>{copy.points}</dt>
+						<dd>{number(counts.points)}</dd>
+					</div>
+					<div>
+						<dt>{copy.samplePoints}</dt>
+						<dd>{number(counts.samplePoints)}</dd>
+					</div>
+					<div>
+						<dt>{copy.reviewCandidates}</dt>
+						<dd>{number(counts.reviewCandidates)}</dd>
+					</div>
+					<div>
+						<dt>{copy.withoutEnterpriseCode}</dt>
+						<dd>{number(counts.withoutEnterpriseCode)}</dd>
+					</div>
+				</dl>
+				<p className="hue-hint" role="status">
+					{shown === 0
+						? copy.emptySample
+						: copy.filtered(number(shown), number(total))}
+				</p>
+				{shown === 0 ? (
+					<>
+						<p className="hue-hint">{copy.emptyFilter}</p>
+						<p className="hue-hint">{copy.emptySampleNote}</p>
+					</>
+				) : null}
+			</section>
+		</section>
+	);
+}
+
+function nearestPointLabel(
+	point: ReturnType<typeof nearestPoint>,
+	locale: Locale,
+): string {
+	if (!point) return "";
+	const props = pointProperties(point.feature);
+	const name = props.name || kindLabel(props.kind, locale);
+	return `${name} · ${formatNumber(locale, point.distanceKm, {
+		maximumFractionDigits: 2,
+		minimumFractionDigits: 2,
+	})} km`;
+}
+
+const detailCopy = {
+	vi: {
+		heading: "Chi tiết điểm",
+		unnamed: "Điểm chưa có tên trong nguồn",
+		kind: "Loại hình",
+		group: "Nhóm",
+		ward: "Mã phường, xã",
+		wardName: (name: string, code: string) => `${name} (${code})`,
+		address: "Địa chỉ",
+		openingHours: "Giờ mở cửa",
+		representative: "Điểm đại diện vùng, không phải cổng vào",
+		verification: "Mức xác minh",
+		enterpriseCode: "Mã doanh nghiệp",
+		legalName: "Tên pháp lý",
+		siteType: "Loại cơ sở",
+		industrial: "Khu công nghiệp",
+		industrialInside: "Trong khu công nghiệp",
+		industrialOutside: "Ngoài khu công nghiệp",
+		industrialUnknown: "Chưa có thông tin",
+		coordinates: "Tọa độ WGS84 (vĩ độ, kinh độ)",
+		copy: "Sao chép tọa độ",
+		copied: "Đã sao chép tọa độ.",
+		copyFailed: "Trình duyệt không cho sao chép. Chọn và sao chép tay.",
+		map: "Mở bằng ứng dụng bản đồ",
+		source: "Nguồn OSM",
+		save: "Lưu điểm cần khảo sát",
+		saved: "Đã lưu. Bỏ khỏi danh sách khảo sát",
+		savedStatus: "Đã lưu điểm cần khảo sát.",
+		removedStatus: "Đã bỏ điểm khỏi danh sách khảo sát.",
+		sample: "Thuộc mẫu điểm công ty đã công bố",
+		candidate: "Ngoài mẫu, cần duyệt trước khi dùng",
+		disclosure:
+			"Điểm trong mẫu OpenStreetMap, không phải hồ sơ đăng ký kinh doanh. Tọa độ chưa xác định không hiển thị trên bản đồ.",
+		notAPoint: "Bộ lọc điểm chỉ áp dụng cho điểm dịch vụ và điểm công ty.",
+		empty: "Chọn một điểm trên bản đồ hoặc trong kết quả tìm kiếm.",
+		missing: "Chưa có trong nguồn",
+	},
+	en: {
+		heading: "Point detail",
+		unnamed: "Unnamed in the source",
+		kind: "Kind",
+		group: "Group",
+		ward: "Ward code",
+		wardName: (name: string, code: string) => `${name} (${code})`,
+		address: "Address",
+		openingHours: "Opening hours",
+		representative: "Regional stand-in marker, not an entrance",
+		verification: "Verification",
+		enterpriseCode: "Enterprise code",
+		legalName: "Legal name",
+		siteType: "Site type",
+		industrial: "Industrial park",
+		industrialInside: "Inside an industrial park",
+		industrialOutside: "Outside an industrial park",
+		industrialUnknown: "No information",
+		coordinates: "WGS84 coordinates (latitude, longitude)",
+		copy: "Copy coordinates",
+		copied: "Coordinates copied.",
+		copyFailed: "The browser blocked copying. Select the values manually.",
+		map: "Open in a map application",
+		source: "OSM source",
+		save: "Save as a survey point",
+		saved: "Saved. Remove from the survey list",
+		savedStatus: "Saved as a survey point.",
+		removedStatus: "Removed from the survey list.",
+		sample: "Part of the published company sample",
+		candidate: "Outside the sample; review before use",
+		disclosure:
+			"A point from OpenStreetMap, not a business-registry record. Points without coordinates are not drawn on the map.",
+		notAPoint: "The point filter only covers service and company points.",
+		empty: "Pick a point on the map or in the search results.",
+		missing: "Not in the source",
+	},
+} as const;
+
+type DetailStatus = "idle" | "copied" | "copyFailed" | "saved" | "removed";
+
+export function PointDetail({
+	selection,
+	data,
+}: {
+	selection: Selection | null;
+	data: Data;
+}) {
+	const locale = useLocale();
+	const copy = detailCopy[locale];
+	const [saved, setSaved] = useState<SurveyPoint[]>([]);
+	const [status, setStatus] = useState<DetailStatus>("idle");
+
+	useEffect(() => {
+		try {
+			setSaved(
+				parseSurveyPoints(window.localStorage.getItem(surveyStorageKey)),
+			);
+		} catch {
+			setSaved([]);
+		}
+	}, []);
+
+	useEffect(() => {
+		if (status === "idle") return;
+		const timer = window.setTimeout(() => setStatus("idle"), 4000);
+		return () => window.clearTimeout(timer);
+	}, [status]);
+
+	const wardCode = selection?.feature.properties?.ward ?? "";
+	const wardName = data.wards?.features.find(
+		(feature) => feature.properties?.code === wardCode,
+	)?.properties?.name as string | undefined;
+
+	if (!selection) return <p className="hue-hint">{copy.empty}</p>;
+	if (selection.dataset !== "pois" && selection.dataset !== "companies")
+		return <p className="hue-hint">{copy.notAPoint}</p>;
+
+	const props = pointProperties(selection.feature);
+	const coordinates = coordinatesText(selection.feature);
+	const href = osmHref(props.id);
+	const map = mapHref(selection.feature);
+	const group = poiGroupById(poiGroup(props.kind));
+	const isSavedPoint = isSaved(saved, props.id);
+
+	async function copyCoordinates() {
+		const point = selection && coordinatesOf(selection.feature);
+		if (!point) return;
+		try {
+			await navigator.clipboard.writeText(coordinateLabel(point, locale));
+			setStatus("copied");
+		} catch {
+			setStatus("copyFailed");
+		}
+	}
+
+	function toggleSurvey() {
+		const entry = surveyPointFrom(
+			selection?.feature as GeoJSON.Feature,
+			new Date().toISOString(),
+		);
+		if (!entry) return;
+		const next = isSavedPoint
+			? dropSurveyPoint(saved, entry.id)
+			: mergeSurveyPoint(saved, entry);
+		setSaved(next);
+		try {
+			window.localStorage.setItem(surveyStorageKey, JSON.stringify(next));
+		} catch {
+			// Storage can be unavailable; the detail card still shows the change.
+		}
+		setStatus(isSavedPoint ? "removed" : "saved");
+	}
+
+	const statusText =
+		status === "copied"
+			? copy.copied
+			: status === "copyFailed"
+				? copy.copyFailed
+				: status === "saved"
+					? copy.savedStatus
+					: status === "removed"
+						? copy.removedStatus
+						: "";
+
+	return (
+		<div>
+			{!props.name && <p className="hue-hint">{copy.unnamed}</p>}
+			<dl className="hue-facts">
+				<div>
+					<dt>{copy.kind}</dt>
+					<dd>{kindLabel(props.kind, locale)}</dd>
+				</div>
+				{selection.dataset === "pois" && group ? (
+					<div>
+						<dt>{copy.group}</dt>
+						<dd>
+							{group.label[locale]} ({group.icon})
+						</dd>
+					</div>
+				) : null}
+				<div>
+					<dt>{copy.ward}</dt>
+					<dd>
+						{props.ward
+							? wardName
+								? copy.wardName(wardName, props.ward)
+								: props.ward
+							: copy.missing}
+					</dd>
+				</div>
+				<div>
+					<dt>{copy.address}</dt>
+					<dd>{props.address ?? copy.missing}</dd>
+				</div>
+				<div>
+					<dt>{copy.openingHours}</dt>
+					<dd>{props.openingHours ?? copy.missing}</dd>
+				</div>
+				{selection.dataset === "companies" ? (
+					<>
+						<div>
+							<dt>{copy.verification}</dt>
+							<dd>{verificationLabels[props.verification][locale]}</dd>
+						</div>
+						<div>
+							<dt>{copy.enterpriseCode}</dt>
+							<dd>{props.enterpriseCode ?? copy.missing}</dd>
+						</div>
+						<div>
+							<dt>{copy.legalName}</dt>
+							<dd>{props.legalName ?? copy.missing}</dd>
+						</div>
+						<div>
+							<dt>{copy.siteType}</dt>
+							<dd>{props.siteType ?? copy.missing}</dd>
+						</div>
+						<div>
+							<dt>{copy.industrial}</dt>
+							<dd>
+								{props.inIndustrialPark === null
+									? copy.industrialUnknown
+									: props.inIndustrialPark
+										? copy.industrialInside
+										: copy.industrialOutside}
+							</dd>
+						</div>
+					</>
+				) : null}
+				<div>
+					<dt>{copy.coordinates}</dt>
+					<dd>{coordinates ?? copy.missing}</dd>
+				</div>
+				<div>
+					<dt>{copy.source} · OSM 03/12/2026</dt>
+					<dd>
+						{href ? <a href={href}>{props.id}</a> : props.id || copy.missing}
+					</dd>
+				</div>
+			</dl>
+			{selection.dataset === "pois" && (
+				<p className="hue-hint">
+					{verificationLabels[props.verification][locale]}
+				</p>
+			)}
+			{props.representative ? (
+				<p className="hue-hint">{copy.representative}</p>
+			) : null}
+			{selection.dataset === "companies" ? (
+				<p className="hue-hint">
+					{props.sample ? copy.sample : copy.candidate}
+				</p>
+			) : null}
+			<div className="hue-tools">
+				{coordinates ? (
+					<button type="button" onClick={() => void copyCoordinates()}>
+						{copy.copy}
+					</button>
+				) : null}
+				{map ? (
+					<a className="hue-retry" href={map} target="_blank" rel="noreferrer">
+						{copy.map}
+					</a>
+				) : null}
+				{coordinates ? (
+					<button
+						type="button"
+						aria-pressed={isSavedPoint}
+						onClick={toggleSurvey}
+					>
+						{isSavedPoint ? copy.saved : copy.save}
+					</button>
+				) : null}
+			</div>
+			<p className="hue-hint" role="status">
+				{statusText}
+			</p>
+			<p className="hue-hint">{copy.disclosure}</p>
+		</div>
+	);
+}

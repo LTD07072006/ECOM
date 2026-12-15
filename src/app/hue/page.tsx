@@ -1,13 +1,23 @@
 import type { Metadata } from "next";
 import "../styles/hue-workspace.css";
+import { layerVersion } from "@/features/hue/dataset-version";
 import { HueWorkspace } from "../../features/hue/HueWorkspace";
+import { getLocale } from "../../lib/i18n/server";
 
-export const metadata: Metadata = {
-	title: "Huế · Bản đồ địa bàn phường, xã",
-	description:
-		"Bản đồ tra cứu 40 phường, xã của thành phố Huế: dân số theo hồ sơ sắp xếp 2025, đường và kiệt OpenStreetMap, điểm dịch vụ và mẫu điểm công ty.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+	if ((await getLocale()) === "en")
+		return {
+			title: "Huế · Ward and commune map",
+			description:
+				"Explore 40 wards and communes in Huế, with 2025 population profiles, OpenStreetMap roads, services and sample company locations.",
+		};
+	return {
+		title: "Huế · Bản đồ địa bàn phường, xã",
+		description:
+			"Bản đồ tra cứu 40 phường, xã của thành phố Huế: dân số theo hồ sơ sắp xếp 2025, đường và kiệt OpenStreetMap, điểm dịch vụ và mẫu điểm công ty.",
+	};
+}
 
-export default function HuePage() {
-	return <HueWorkspace />;
+export default async function HuePage() {
+	return <HueWorkspace version={await layerVersion()} />;
 }

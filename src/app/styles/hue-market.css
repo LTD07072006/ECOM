@@ -1,0 +1,239 @@
+/* HUE-19/20 market block: one full-width band under the map, no second rail. */
+.hue-market {
+	max-width: 108rem;
+	margin: clamp(1rem, 2vw, 1.5rem) auto 0;
+	padding-top: 0.875rem;
+	border-top: 1px solid var(--hue-rule-strong);
+}
+
+.hue-market-head h2 {
+	margin: 0;
+	font-size: 1rem;
+	font-weight: 700;
+	letter-spacing: -0.01em;
+}
+
+.hue-market-head .hue-hint {
+	max-width: 78ch;
+}
+
+.hue-market-controls {
+	display: grid;
+	gap: 0.75rem;
+	margin-top: 0.75rem;
+	grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
+}
+
+.hue-market-group {
+	display: grid;
+	gap: 0.4375rem;
+	min-inline-size: 0;
+	margin: 0;
+	padding: 0.625rem 0.75rem 0.75rem;
+	background: var(--lane-card);
+	border: 1px solid var(--hue-rule);
+	border-radius: var(--lane-radius);
+}
+
+.hue-market-group legend {
+	padding-inline: 0.25rem;
+	color: var(--lane-ink-3);
+	font-size: 0.75rem;
+	font-weight: 600;
+}
+
+.hue-market-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.25rem;
+}
+
+.hue-market-chip {
+	display: inline-flex;
+	align-items: baseline;
+	gap: 0.375rem;
+	min-height: var(--control-minor);
+	padding-inline: 0.5rem;
+	color: var(--lane-ink);
+	font: inherit;
+	font-size: 0.8125rem;
+	font-weight: 600;
+	background: var(--lane-surface);
+	border: 1px solid var(--lane-rule-strong);
+	border-radius: 6px;
+	cursor: pointer;
+}
+
+.hue-market-chip:hover {
+	background: var(--lane-teal-tint);
+}
+
+.hue-market-chip[aria-pressed="true"] {
+	color: var(--lane-card);
+	background: var(--lane-ink);
+	border-color: var(--lane-ink);
+}
+
+.hue-market-count {
+	color: inherit;
+	font-size: 0.75rem;
+	font-variant-numeric: tabular-nums;
+	opacity: 0.75;
+}
+
+.hue-market-ranges {
+	display: grid;
+	gap: 0.3125rem;
+}
+
+.hue-market-range {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.25rem 0.5rem;
+	color: var(--lane-ink-2);
+	font-size: 0.75rem;
+}
+
+.hue-market-range input {
+	flex: 1 1 6rem;
+	min-inline-size: 5rem;
+	accent-color: var(--lane-ink);
+}
+
+.hue-market-range output {
+	font-variant-numeric: tabular-nums;
+	color: var(--lane-ink);
+}
+
+.hue-market-grid {
+	display: grid;
+	gap: clamp(0.75rem, 1.6vw, 1.25rem);
+	margin-top: 0.75rem;
+	grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr));
+}
+
+.hue-market-panel h3 {
+	margin: 0 0 0.5rem;
+	color: var(--lane-ink);
+	font-size: 0.875rem;
+}
+
+.hue-market-panel h4,
+.hue-market-panel h5 {
+	margin: 0 0 0.375rem;
+	color: var(--lane-ink-2);
+	font-size: 0.8125rem;
+	font-weight: 600;
+}
+
+.hue-market-panel h5 {
+	margin-top: 0.625rem;
+}
+
+/* Mirrors the layer's own density ramp so the legend cannot drift from it. */
+.hue-market-ramp {
+	block-size: 0.5rem;
+	border-radius: 999px;
+	background: linear-gradient(
+		90deg,
+		rgb(23 95 193 / 12%),
+		rgb(23 95 193 / 40%),
+		rgb(31 122 107 / 65%),
+		rgb(180 69 31 / 80%),
+		rgb(194 46 98 / 92%)
+	);
+}
+
+.hue-market-ramp-scale {
+	display: flex;
+	justify-content: space-between;
+	margin-top: 0.1875rem;
+	color: var(--lane-ink-3);
+	font-size: 0.7188rem;
+}
+
+.hue-market-centres {
+	display: grid;
+	gap: 0.75rem;
+}
+
+.hue-market-center {
+	padding-top: 0.5rem;
+	border-top: 1px solid var(--hue-rule);
+}
+
+.hue-market-center:first-child {
+	padding-top: 0;
+	border-top: 0;
+}
+
+.hue-market-coordinates {
+	font-variant-numeric: tabular-nums;
+	color: var(--lane-ink-3);
+	font-weight: 500;
+}
+
+.hue-market-warn {
+	margin: 0.375rem 0 0;
+	color: var(--status-error-fg, #9d2440);
+	font-size: 0.75rem;
+	font-weight: 600;
+	line-height: 1.4;
+}
+
+.hue-market-rows {
+	display: grid;
+	gap: 0.1875rem;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.hue-market-row {
+	display: flex;
+	align-items: baseline;
+	gap: 0.5rem;
+	inline-size: 100%;
+	min-block-size: var(--control-minor);
+	padding-inline: 0.375rem;
+	color: var(--lane-ink);
+	font: inherit;
+	font-size: 0.8125rem;
+	text-align: start;
+	background: none;
+	border: 1px solid transparent;
+	border-radius: 6px;
+	cursor: pointer;
+}
+
+.hue-market-row:hover:not(.is-static) {
+	background: var(--lane-teal-tint);
+	border-color: var(--lane-rule-strong);
+}
+
+.hue-market-row.is-static {
+	cursor: default;
+}
+
+.hue-market-row-name {
+	flex: 1 1 auto;
+	min-inline-size: 0;
+	overflow-wrap: anywhere;
+}
+
+.hue-market-row-value {
+	flex: 0 0 auto;
+	color: var(--lane-ink-3);
+	font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 40rem) {
+	.hue-market-group,
+	.hue-market-panel {
+		padding-inline: 0.5rem;
+	}
+	.hue-market-range input {
+		flex-basis: 100%;
+	}
+}

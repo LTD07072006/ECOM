@@ -1,0 +1,408 @@
+import { describe, expect, test } from "bun:test";
+import { createElement, type ReactElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { HueSearch } from "../../src/features/hue/HueSearch";
+import type { Data, Layer, Selection } from "../../src/features/hue/model";
+import {
+	buildHueIndex,
+	huePageSize,
+	searchHue,
+	shortAdminName,
+} from "../../src/features/hue/workspace-search";
+import type { Locale } from "../../src/lib/i18n/locale";
+import { LocaleProvider } from "../../src/lib/i18n/provider";
+
+const collection = (
+	features: GeoJSON.Feature[],
+): GeoJSON.FeatureCollection => ({ type: "FeatureCollection", features });
+
+const ward = (code: string, name: string): GeoJSON.Feature => ({
+	type: "Feature",
+	geometry: { type: "Polygon", coordinates: [] },
+	properties: { id: code, name, code, population: 130_247, areaKm2: 10.38 },
+});
+
+// Two segments meeting at one node form one route; the pair below never touch,
+// so "Kiệt 27 Ngự Bình" stays two routes in two wards.
+const line = (
+	id: string,
+	name: string,
+	from: [number, number],
+	to: [number, number],
+	wardCode: string,
+): GeoJSON.Feature => ({
+	type: "Feature",
+	geometry: { type: "LineString", coordinates: [from, to] },
+	properties: {
+		id,
+		name,
+		kind: "residential",
+		alley: false,
+		wardMeters: { [wardCode]: 60 },
+	},
+});
+
+const point = (
+	id: string,
+	name: string,
+	kind: string,
+	wardCode: string,
+	options: { address?: string; coordinates?: [number, number] } = {},
+): GeoJSON.Feature => ({
+	type: "Feature",
+	geometry: {
+		type: "Point",
+		coordinates: options.coordinates ?? [107.5795, 16.4796],
+	},
+	properties: {
+		id,
+		name,
+		kind,
+		ward: wardCode,
+		address: options.address ?? null,
+	},
+});
+
+const data: Data = {
+	city: collection([
+		{
+			type: "Feature",
+			geometry: { type: "Polygon", coordinates: [] },
+			properties: { id: "46", name: "Thành phố Huế" },
+		},
+	]),
+	wards: collection([
+		ward("19753", "Phường Phú Xuân"),
+		ward("90001", "Xã A Lưới 1"),
+	]),
+	roads: collection([
+		line("way/1", "Cầu Phú Xuân", [107.5, 16.4], [107.51, 16.4], "19753"),
+		line("way/2", "Cầu Phú Xuân", [107.51, 16.4], [107.52, 16.4], "19753"),
+		line("way/3", "Kiệt 27 Ngự Bình", [107.6, 16.5], [107.61, 16.5], "19753"),
+		line("way/4", "Kiệt 27 Ngự Bình", [107.7, 16.6], [107.71, 16.6], "90001"),
+		line("way/5", "", [107.8, 16.7], [107.81, 16.7], "19753"),
+	]),
+	pois: collection([
+		point("node/1", "Cafe 116", "cafe", "19753"),
+		point("node/2", "", "cafe", "19753"),
+		point("node/3", "Cà phê 2N", "cafe", "19753"),
+		point("node/4", "Nhà hàng Bốn Mùa", "restaurant", "19753"),
+		point("node/5", "Cầu Phú Xuân", "bridge", "19753"),
+	]),
+	companies: collection([
+		point("node/20", "Công ty TNHH Mỹ Hoàng", "trade", "19777", {
+			address: "9 Đường số 3, Hương An, Huế",
+			coordinates: [107.6, 16.47],
+		}),
+	]),
+};
+
+const allVisible: Record<Layer, boolean> = {
+	city: true,
+	wards: true,
+	roads: true,
+	pois: true,
+	population: true,
+	companies: true,
+};
+
+const index = buildHueIndex(data, allVisible);
+
+/** 45 cafés, none named, to page through the 30-row page size. */
+const cafeIndex = buildHueIndex(
+	{
+		...data,
+		pois: collection(
+			Array.from({ length: 45 }, (_, position) =>
+				point(`node/${100 + position}`, "", "cafe", "19753", {
+					coordinates: [107.5 + position / 10_000, 16.4],
+				}),
+			),
+		),
+	},
+	allVisible,
+);
+
+describe("shortAdminName", () => {
+	test("drops the administrative prefix a searcher leaves out", () => {
+		expect(shortAdminName("Phường Phú Xuân")).toBe("phu xuan");
+		expect(shortAdminName("Xã A Lưới 1")).toBe("a luoi 1");
+		expect(shortAdminName("Thành phố Huế")).toBe("hue");
+		expect(shortAdminName("Cầu Phú Xuân")).toBe("cau phu xuan");
+	});
+});
+
+describe("searchHue ranking", () => {
+	test("puts the ward first by matching its name without the prefix", () => {
+		const page = searchHue(index, "phu xuan");
+		expect(page.total).toBeGreaterThan(1);
+		expect(page.rows[0].entry.name).toBe("Phường Phú Xuân");
+		expect(page.rows[0].match).toBe("name");
+		// The bridge route and the bridge point still answer, after the ward.
+		const roles = page.rows.map((row) => row.entry.role);
+		expect(roles[0]).toBe("wards");
+		expect(roles).toContain("roads");
+		expect(roles).toContain("pois");
+	});
+
+	test("keeps the ward first when the prefix is typed", () => {
+		const page = searchHue(index, "phuong phu xuan");
+		expect(page.rows[0].entry.name).toBe("Phường Phú Xuân");
+	});
+
+	test("finds a ward by its administrative code", () => {
+		const page = searchHue(index, "19753");
+		expect(page.total).toBe(1);
+		expect(page.rows[0].entry.name).toBe("Phường Phú Xuân");
+		expect(page.rows[0].match).toBe("code");
+	});
+
+	test("groups connected same-name segments into one route", () => {
+		const routes = searchHue(index, "cau phu xuan").rows.filter(
+			(row) => row.entry.role === "roads",
+		);
+		expect(routes).toHaveLength(1);
+		expect(routes[0].entry.segments).toBe(2);
+		expect(routes[0].entry.wardCodes).toEqual(["19753"]);
+	});
+
+	test("keeps two same-name lanes in two wards as two routes", () => {
+		const routes = searchHue(index, "kiet 27").rows.filter(
+			(row) => row.entry.role === "roads",
+		);
+		expect(routes).toHaveLength(2);
+		expect(routes.map((row) => row.entry.wardCodes[0]).sort()).toEqual([
+			"19753",
+			"90001",
+		]);
+	});
+
+	test("keeps the grouped route and its segment list on the row", () => {
+		const row = searchHue(index, "cau phu xuan").rows.find(
+			(candidate) => candidate.entry.role === "roads",
+		);
+		expect(row?.entry.route?.segments).toHaveLength(2);
+		expect(row?.entry.route?.representative).toBe(row?.entry.feature);
+		const ward = searchHue(index, "19753").rows[0];
+		expect(ward.entry.route).toBeNull();
+	});
+
+	test("never indexes an unnamed road", () => {
+		expect(index.some((entry) => entry.role === "roads" && !entry.name)).toBe(
+			false,
+		);
+	});
+});
+
+describe("searchHue types and synonyms", () => {
+	test("returns every café, including the unnamed one", () => {
+		const page = searchHue(index, "ca phe");
+		const cafes = page.rows.filter((row) => row.entry.kind === "cafe");
+		expect(cafes).toHaveLength(3);
+		expect(cafes.some((row) => row.entry.name === "")).toBe(true);
+		expect(page.rows.some((row) => row.entry.kind === "restaurant")).toBe(
+			false,
+		);
+	});
+
+	test("ranks a name match above a type match", () => {
+		const page = searchHue(index, "cafe");
+		expect(page.rows[0].entry.name).toBe("Cafe 116");
+		expect(page.rows[0].match).toBe("name");
+		const unnamed = page.rows.find((row) => row.entry.name === "");
+		expect(unnamed?.match).toBe("type");
+	});
+
+	test("maps synonyms such as coffee and khách sạn to the same class", () => {
+		const byCoffee = searchHue(index, "coffee");
+		const byCafe = searchHue(index, "cafe");
+		expect(byCoffee.total).toBe(byCafe.total);
+		const hotels = buildHueIndex(
+			{
+				...data,
+				pois: collection([point("node/30", "", "hotel", "19753")]),
+			},
+			allVisible,
+		);
+		expect(searchHue(hotels, "khach san").rows[0].match).toBe("type");
+	});
+
+	test("matches an address and a coordinate when nothing else does", () => {
+		const byAddress = searchHue(index, "huong an");
+		expect(byAddress.rows[0].entry.name).toBe("Công ty TNHH Mỹ Hoàng");
+		expect(byAddress.rows[0].match).toBe("address");
+		const byCoordinates = searchHue(index, "16.47000");
+		expect(byCoordinates.rows[0].entry.name).toBe("Công ty TNHH Mỹ Hoàng");
+		expect(byCoordinates.rows[0].match).toBe("coordinates");
+	});
+});
+
+describe("searchHue pages and groups", () => {
+	test("keeps 30 rows per page and clamps the requested page", () => {
+		expect(huePageSize).toBe(30);
+		const first = searchHue(cafeIndex, "ca phe");
+		expect(first.total).toBe(45);
+		expect(first.rows).toHaveLength(30);
+		expect(first.pages).toBe(2);
+		const second = searchHue(cafeIndex, "ca phe", { page: 2 });
+		expect(second.page).toBe(2);
+		expect(second.rows).toHaveLength(15);
+		const clamped = searchHue(cafeIndex, "ca phe", { page: 99 });
+		expect(clamped.page).toBe(2);
+		expect(clamped.rows).toHaveLength(15);
+	});
+
+	test("reports nothing for an empty query", () => {
+		const page = searchHue(index, "   ");
+		expect(page.total).toBe(0);
+		expect(page.pages).toBe(0);
+		expect(page.rows).toEqual([]);
+		expect(page.groups).toEqual([]);
+	});
+
+	test("groups the visible page by typed role", () => {
+		const page = searchHue(index, "phu xuan");
+		expect(page.groups.length).toBeGreaterThan(1);
+		const counted = page.groups.reduce(
+			(total, group) => total + group.rows.length,
+			0,
+		);
+		expect(counted).toBe(page.rows.length);
+		expect(page.groups[0].role).toBe("wards");
+		expect(page.groups[0].rows[0].entry.name).toBe("Phường Phú Xuân");
+	});
+
+	test("drops a group whose layer is hidden", () => {
+		const hidden = buildHueIndex(data, {
+			...allVisible,
+			companies: false,
+			roads: false,
+		});
+		const page = searchHue(hidden, "phu xuan");
+		expect(page.rows.every((row) => row.entry.role !== "companies")).toBe(true);
+		expect(page.rows.every((row) => row.entry.role !== "roads")).toBe(true);
+	});
+
+	test("keeps wards searchable while only the population fill is on", () => {
+		const fillOnly = buildHueIndex(data, {
+			...allVisible,
+			wards: false,
+			roads: false,
+			pois: false,
+			companies: false,
+			city: false,
+		});
+		expect(searchHue(fillOnly, "19753").total).toBe(1);
+	});
+});
+
+// React 19 types put `children` in the provider props, but the linter requires
+// the third createElement argument. Widening the element type once keeps both.
+const Provider = LocaleProvider as unknown as (props: {
+	locale: Locale;
+}) => ReactElement;
+
+function renderSearch(
+	locale: Locale,
+	options: { initialQuery?: string; fixture?: Data } = {},
+): string {
+	const selections: Selection[] = [];
+	void selections;
+	return renderToStaticMarkup(
+		createElement(
+			Provider,
+			{ locale },
+			createElement(HueSearch, {
+				data: options.fixture ?? data,
+				visible: allVisible,
+				onSelect: () => undefined,
+				initialQuery: options.initialQuery,
+			}),
+		),
+	);
+}
+
+describe("HueSearch", () => {
+	test("does not scan roads for an idle search box", () => {
+		const fixture = {
+			...data,
+			get roads(): GeoJSON.FeatureCollection {
+				throw new Error("unexpected road scan");
+			},
+		};
+		expect(renderSearch("vi", { fixture })).toContain('id="hue-search"');
+	});
+	test("identifies disconnected namesakes with the same class and ward", () => {
+		const html = renderSearch("vi", {
+			initialQuery: "cau ba bi",
+			fixture: {
+				...data,
+				roads: collection([
+					line(
+						"way/1356816666",
+						"Cầu Ba Bi",
+						[107.5, 16.5],
+						[107.51, 16.5],
+						"20161",
+					),
+					line(
+						"way/715001256",
+						"Cầu Ba Bi",
+						[107.5, 16.6],
+						[107.51, 16.6],
+						"20161",
+					),
+				]),
+			},
+		});
+		expect(html).toContain("way/1356816666");
+		expect(html).toContain("way/715001256");
+	});
+	test("labels the search box and its listbox in Vietnamese", () => {
+		const html = renderSearch("vi", { initialQuery: "ca phe" });
+		expect(html).toContain('id="hue-search"');
+		expect(html).toContain('role="listbox"');
+		expect(html).toContain('role="combobox"');
+		expect(html).toContain("Địa điểm");
+		expect(html).toContain("Quán cà phê");
+		expect(html).toContain("Tổng 3 kết quả");
+		expect(html).toContain("Xóa tìm kiếm");
+	});
+
+	test("switches every label to English", () => {
+		const html = renderSearch("en", { initialQuery: "ca phe" });
+		expect(html).toContain("Places");
+		expect(html).toContain("Café");
+		expect(html).toContain("3 results in total");
+		expect(html).toContain("Clear search");
+		expect(html).not.toContain("Tổng 3 kết quả");
+	});
+
+	test("pages with keyboard-reachable buttons and reports the total", () => {
+		const html = renderSearch("vi", {
+			initialQuery: "ca phe",
+			fixture: {
+				...data,
+				pois: collection(
+					Array.from({ length: 45 }, (_, position) =>
+						point(`node/${100 + position}`, "", "cafe", "19753", {
+							coordinates: [107.5 + position / 10_000, 16.4],
+						}),
+					),
+				),
+			},
+		});
+		expect(html).toContain("Tổng 45 kết quả");
+		expect(html).toContain("Trang 1/2");
+		expect(html).toContain("Trang trước");
+		expect(html).toContain("Trang sau");
+		expect(html.match(/role="option"/g) ?? []).toHaveLength(30);
+	});
+
+	test("suggests another query when nothing matches", () => {
+		const html = renderSearch("vi", { initialQuery: "zzzz" });
+		expect(html).toContain("Không tìm thấy kết quả");
+		expect(html).toContain("Xóa tìm kiếm");
+		expect(html).not.toContain('role="listbox"');
+	});
+});
