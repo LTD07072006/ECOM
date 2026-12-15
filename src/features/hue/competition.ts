@@ -389,19 +389,19 @@ export type SurveyCenterAnalysis = {
 };
 
 /**
- * Everything one survey centre reports. `raw` is the territory scope before the
- * display filter, so a radius count is never lowered by what the map happens to
- * be showing.
+ * Use the filtered layer for selectable competitors, but retain the full
+ * territorial dataset for supporting services, roads and boundary checks.
  */
 export function analyzeSurveyCenter(
 	raw: Data,
 	industry: Industry,
 	center: Coordinates,
 	radiusKm: number,
+	filtered: Data = raw,
 ): SurveyCenterAnalysis {
 	const radius = positiveKm(radiusKm);
 	const areaKm2 = circleAreaKm2(radius);
-	const competitors = competitorsWithin(raw, industry, center, radius);
+	const competitors = competitorsWithin(filtered, industry, center, radius);
 	const clearanceKm = territoryClearanceKm(raw, center);
 	return {
 		center,

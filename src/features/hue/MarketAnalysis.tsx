@@ -28,7 +28,7 @@ import type { WemapMap } from "./wemap-map";
 const copy = {
 	vi: {
 		heading: "Phân tích thị trường",
-		lede: "Đối thủ theo ngành, dịch vụ bổ trợ và đường chính quanh tâm khảo sát; bản đồ nhiệt theo ngành. Số liệu đếm trên dữ liệu gốc của phạm vi đang chọn, không theo bộ lọc hiển thị.",
+		lede: "Đối thủ theo ngành, dịch vụ bổ trợ và đường chính quanh tâm khảo sát; bản đồ nhiệt theo ngành. Đối thủ theo bộ lọc điểm. Dịch vụ bổ trợ tính trên tất cả nhóm trong địa bàn.",
 		industryLegend: "Ngành đối thủ",
 		industryHint:
 			"Đối thủ được nhận diện bằng mã loại OSM (cafe, restaurant, hotel, school) hoặc nhóm du lịch; tên điểm không dùng để suy đoán.",
@@ -72,7 +72,7 @@ const copy = {
 	},
 	en: {
 		heading: "Market analysis",
-		lede: "Competitors by industry, supporting services and main roads around each survey centre, plus a heat view by industry. Counts read the source data of the selected scope, not the display filter.",
+		lede: "Competitors by industry, supporting services and main roads around each survey centre, plus a heat view by industry. Competitors follow the point filters. Supporting services use all groups in the selected area.",
 		industryLegend: "Competitor industry",
 		industryHint:
 			"Competitors are matched by OSM kind code (cafe, restaurant, hotel, school) or by the tourism group; point names are never used to guess.",
@@ -180,10 +180,10 @@ export function MarketAnalysis({
 		() =>
 			isIndustry(industry)
 				? centers.map((center) =>
-						analyzeSurveyCenter(raw, industry, center, radiusKm),
+						analyzeSurveyCenter(raw, industry, center, radiusKm, data),
 					)
 				: [],
-		[centers, industry, radiusKm, raw],
+		[centers, industry, radiusKm, raw, data],
 	);
 
 	const drawn = data.pois?.features.length ?? 0;

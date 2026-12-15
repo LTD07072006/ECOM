@@ -657,6 +657,14 @@ describe("MarketAnalysis markup", () => {
 		expect(html).not.toContain("0 points/km²");
 		expect(html).not.toContain("Drawing");
 	});
+	test("competitor links use filtered POIs while support still uses all local kinds", () => {
+		const html = render("vi", {
+			centers: [center],
+			data: { pois: collection([]) },
+		});
+		expect(html).not.toContain("Quán cà phê sông Hương");
+		expect(html).toContain("Giáo dục</dt><dd>1</dd>");
+	});
 	test("one centre reports competitors, density, support and roads", () => {
 		const html = render("vi", { centers: [center] });
 		expect(html).toContain("Bán kính 1 km");

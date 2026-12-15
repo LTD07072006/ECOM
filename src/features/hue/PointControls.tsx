@@ -173,7 +173,7 @@ export function PointControls({
 	const nearest = filters.center
 		? nearestPoint(filtered, filters.center)
 		: null;
-	const insideRadius = radiusCount(data, filters);
+	const insideRadius = radiusCount(filtered, filters);
 	const visibleKinds = filters.groups.length
 		? kinds
 		: kinds.filter((entry, i) => i < 12 || filters.kinds.includes(entry.kind));

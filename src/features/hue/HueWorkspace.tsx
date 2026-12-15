@@ -295,6 +295,10 @@ export function HueWorkspace() {
 			companies: restrict(collections.companies),
 		};
 	}, [collections, scope.codes]);
+	const industryScope = useMemo(
+		() => filterIndustry(pointScope, industryKind),
+		[pointScope, industryKind],
+	);
 	const territory = useMemo(
 		() => ({ ...pointScope, wards: scope.data.wards }),
 		[pointScope, scope.data.wards],
@@ -582,7 +586,7 @@ export function HueWorkspace() {
 					</Fold>
 					<Fold id="hue-point-fold-heading" title={copy.panels.points}>
 						<PointControls
-							data={pointScope}
+							data={industryScope}
 							filters={pointFilters}
 							onChange={setPointFilters}
 							selection={selection}
