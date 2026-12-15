@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 
 const base = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000";
@@ -25,6 +26,33 @@ test("Huế reconciles the industry heat layer, comparison, survey and coffee we
 	await expect(page).toHaveURL(
 		(url) => url.searchParams.get("compare") === "19753,19789",
 	);
+	for (const [name, rows] of [
+		["Xuất bảng so sánh (CSV)", 2],
+		["Xuất bảng CSV", 40],
+	] as const) {
+		if (rows === 40)
+			await page
+				.locator("[aria-labelledby=hue-ward-fold-heading] summary")
+				.click();
+		const [download] = await Promise.all([
+			page.waitForEvent("download"),
+			page.getByRole("button", { name, exact: true }).click(),
+		]);
+		const csv = await readFile(await download.path(), "utf8");
+		const records = csv.trim().split("\n").slice(1);
+		expect(records).toHaveLength(rows);
+		for (const [code, total] of [
+			["19753", "80"],
+			["19789", "139"],
+		]) {
+			const record = records.find((line) => line.startsWith(`"${code}"`));
+			expect(record?.split(",")[6]).toBe(total);
+			expect(record).toContain("industry=cafe");
+			expect(record).toContain("2025");
+			expect(record).toContain("03/12/2026");
+			expect(record).not.toContain("107.5756567");
+		}
+	}
 	const counts = page.locator(
 		".hue-market-center dl:first-of-type > div:first-child dd",
 	);
