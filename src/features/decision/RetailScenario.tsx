@@ -838,8 +838,6 @@ export function RetailScenario({
 						}),
 					);
 				}}
-				onExportDossierMd={() => exportUnifiedDossier("md")}
-				onExportDossierJson={() => exportUnifiedDossier("json")}
 				onOpenPdfReport={openPdfReport}
 			/>
 			<SiteScreeningWizard
@@ -1833,6 +1831,7 @@ export function RetailScenario({
 									<button
 										type="button"
 										className="text-button"
+										id="export-dossier"
 										onClick={() => exportUnifiedDossier("md")}
 									>
 										{locale === "vi"
@@ -1847,13 +1846,6 @@ export function RetailScenario({
 										{locale === "vi"
 											? "Xuất hồ sơ (.json)"
 											: "Export dossier (.json)"}
-									</button>
-									<button
-										type="button"
-										className="btn btn-primary btn-sm"
-										onClick={openPdfReport}
-									>
-										{locale === "vi" ? "Xuất báo cáo PDF" : "Export PDF report"}
 									</button>
 								</>
 							)}
@@ -2126,17 +2118,18 @@ export function RetailScenario({
 					)}
 				</>
 			)}
-			<ExecutivePdfReport
-				open={pdfOpen}
-				onClose={() => setPdfOpen(false)}
-				sector={sector || "retail"}
-				targetSegment={targetSegment}
-				provinces={provinces}
-				chosenProvinces={chosen}
-				whitespaceRows={whitespaceRows}
-				surveyStudies={surveyRead.status === "ok" ? surveyRead.studies : []}
-				customerRecords={pdfCustomerRecords}
-			/>
+			{pdfOpen && (
+				<ExecutivePdfReport
+					onClose={() => setPdfOpen(false)}
+					sector={sector || "retail"}
+					targetSegment={targetSegment}
+					provinces={provinces}
+					chosenProvinces={chosen}
+					whitespaceRows={whitespaceRows}
+					surveyStudies={surveyRead.status === "ok" ? surveyRead.studies : []}
+					customerRecords={pdfCustomerRecords}
+				/>
+			)}
 		</div>
 	);
 }

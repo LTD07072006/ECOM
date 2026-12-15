@@ -13,6 +13,7 @@ import { createPortal } from "react-dom";
 import { useLocale } from "../../lib/i18n/provider";
 import { safeSourceUrl } from "../../lib/source-url";
 import { ECOM_OPEN_CHAT_EVENT } from "../decision/btl-demo-preset";
+import { readChatResponse } from "./chat-stream";
 import type { InvestorChatResponse } from "./investor-chat";
 
 const InquiryDialog = dynamic(
@@ -37,7 +38,13 @@ const COPY = {
 	vi: {
 		launcher: "Hỏi trợ lý thị trường",
 		title: "Trợ lý thị trường",
-		subtitle: "Dựa trên dữ liệu đã công bố. Không nhập thông tin cá nhân.",
+		subtitle: "Không nhập thông tin cá nhân.",
+		checking: "Đang kiểm tra quyền truy cập…",
+		guest: "Khách chỉ tra cứu được dữ liệu đã công bố. Đăng nhập để dùng AI.",
+		glm: "Bạn có thể hỏi GLM-5.3.",
+		ai: "Bạn có thể hỏi trợ lý AI.",
+		unavailable: "Hiện chỉ có thể tra cứu dữ liệu đã công bố.",
+		unknown: "Chưa xác định được quyền sử dụng AI.",
 		reset: "Làm mới",
 		close: "Đóng",
 		startersTitle: "Câu hỏi gợi ý:",
@@ -61,7 +68,13 @@ const COPY = {
 	en: {
 		launcher: "Ask Market Assistant",
 		title: "Market Entry Assistant",
-		subtitle: "Uses published data. Do not enter personal info.",
+		subtitle: "Do not enter personal information.",
+		checking: "Checking access…",
+		guest: "Guests can look up published data. Sign in for AI advice.",
+		glm: "You can ask GLM-5.3.",
+		ai: "You can ask the AI assistant.",
+		unavailable: "Only published data is available right now.",
+		unknown: "Could not check AI access.",
 		reset: "Reset",
 		close: "Close",
 		startersTitle: "Suggested questions:",
@@ -91,9 +104,42 @@ export function InvestorChatWidget() {
 
 	const [hydrated, setHydrated] = useState(false);
 	const [open, setOpen] = useState(false);
+	const [access, setAccess] = useState<
+		"guest" | "glm" | "ai" | "checking" | "unavailable" | "unknown"
+	>("checking");
+	useEffect(() => {
+		if (!open) {
+			setAccess("checking");
+			return;
+		}
+		const controller = new AbortController();
+		void fetch("/api/ai/chat", {
+			cache: "no-store",
+			signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]),
+		})
+			.then(async (res) => (res.ok ? (await res.json()).access : null))
+			.then((value) => {
+				if (!controller.signal.aborted)
+					setAccess(
+						value === "guest" ||
+							value === "glm" ||
+							value === "ai" ||
+							value === "unavailable"
+							? value
+							: "unknown",
+					);
+			})
+			.catch(() => {
+				if (!controller.signal.aborted) setAccess("unknown");
+			});
+		return () => controller.abort();
+	}, [open]);
 	const [turns, setTurns] = useState<ChatTurn[]>([]);
 	const [input, setInput] = useState("");
 	const [busy, setBusy] = useState(false);
+	const [preview, setPreview] = useState("");
+	const requestRef = useRef<AbortController | null>(null);
+	useEffect(() => () => requestRef.current?.abort(), []);
 	const [error, setError] = useState("");
 	const endRef = useRef<HTMLDivElement | null>(null);
 	const launcherRef = useRef<HTMLButtonElement | null>(null);
@@ -210,14 +256,41 @@ export function InvestorChatWidget() {
 			firstUserIdx >= 0 ? sliced.slice(firstUserIdx) : sliced
 		).map((turn) => ({ role: turn.role, content: turn.content }));
 
+		// Keep complete recent turns within the API's UTF-8 body limit.
+		const encode = () => JSON.stringify({ messages: apiMessages, locale });
+		const encoder = new TextEncoder();
+		let body = encode();
+		while (apiMessages.length > 1 && encoder.encode(body).length > 16_384) {
+			apiMessages.splice(0, 2);
+			body = encode();
+		}
+		const controller = new AbortController();
+		requestRef.current = controller;
 		try {
 			const res = await fetch("/api/ai/chat", {
-				signal: AbortSignal.timeout(60_000),
+				signal: AbortSignal.any([
+					controller.signal,
+					AbortSignal.timeout(60_000),
+				]),
 				method: "POST",
-				headers: { "content-type": "application/json" },
-				body: JSON.stringify({ messages: apiMessages, locale }),
+				headers: {
+					"content-type": "application/json",
+					accept: "application/x-ndjson",
+				},
+				body,
 			});
-			const payload = await res.json().catch(() => null);
+			const payload = await readChatResponse(res, (text) => {
+				setPreview(text);
+				const panel = endRef.current?.parentElement;
+				if (
+					panel &&
+					panel.scrollHeight - panel.scrollTop - panel.clientHeight < 90
+				) {
+					requestAnimationFrame(() => {
+						panel.scrollTop = panel.scrollHeight;
+					});
+				}
+			});
 			if (!res.ok || !payload?.data) {
 				setError(payload?.error ?? t.errorFallback);
 				setTurns((prev) => prev.filter((item) => item.id !== userTurn.id));
@@ -225,17 +298,6 @@ export function InvestorChatWidget() {
 				return;
 			}
 			const data = payload.data as InvestorChatResponse;
-			try {
-				window.sessionStorage.setItem(
-					"ecom:last-ai-stp-reply",
-					JSON.stringify({
-						content: data.answer,
-						updatedAt: new Date().toISOString(),
-					}),
-				);
-			} catch {
-				// Ignore storage access errors
-			}
 			turnCounter.current += 1;
 			setTurns((prev) => [
 				...prev,
@@ -252,6 +314,8 @@ export function InvestorChatWidget() {
 			setTurns((prev) => prev.filter((item) => item.id !== userTurn.id));
 			setInput((current) => current || trimmed);
 		} finally {
+			requestRef.current = null;
+			setPreview("");
 			setBusy(false);
 		}
 	}
@@ -309,7 +373,12 @@ export function InvestorChatWidget() {
 								<h2 id="investor-chat-title" className="chat-drawer-title">
 									{t.title}
 								</h2>
-								<p className="chat-drawer-subtitle">{t.subtitle}</p>
+								<p className="chat-drawer-subtitle">
+									<strong role="status" data-testid="chat-access">
+										{t[access]}
+									</strong>{" "}
+									{t.subtitle}
+								</p>
 							</div>
 							<div className="chat-drawer-actions">
 								{turns.length > 0 && (
@@ -458,6 +527,19 @@ export function InvestorChatWidget() {
 								})}
 							</div>
 
+							{busy && preview && (
+								<article
+									className="chat-bubble chat-bubble--assistant"
+									aria-busy="true"
+								>
+									<span className="chat-badge">
+										{locale === "vi"
+											? "Đang viết · Tham khảo"
+											: "Writing · General guidance"}
+									</span>
+									<p className="chat-answer-text">{preview}</p>
+								</article>
+							)}
 							{error && (
 								<p role="alert" className="chat-gaps">
 									{error}

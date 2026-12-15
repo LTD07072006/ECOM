@@ -103,14 +103,6 @@
 	border-color: var(--status-info-border);
 }
 
-.statusNote {
-	flex: 1 1 16rem;
-	min-width: 0;
-	font-size: 0.8125rem;
-	line-height: 1.5;
-	color: var(--lane-ink-2);
-}
-
 .statusActions {
 	display: flex;
 	flex-wrap: wrap;

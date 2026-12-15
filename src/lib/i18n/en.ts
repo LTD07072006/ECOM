@@ -50,7 +50,7 @@ export const en = {
 	"screen.unknown": "Needs verification",
 	"screen.compare": "Compare top matching provinces",
 	"screen.area": "Required area (optional)",
-	"screen.sector": "Sector fit",
+	"screen.sector": "Site screening sector",
 	"screen.infrastructure": "Infrastructure within 60 km",
 	"screen.region": "Wage region",
 	"screen.deep_port": "Deep-water port",
@@ -201,7 +201,7 @@ export const en = {
 	"home.title": "Vietnam Market Intelligence",
 	"home.lede":
 		"Explore verified context, places, and investment signals across Vietnam — starting with the map.",
-	"home.decisionLink": "Explore a retail scenario",
+	"home.decisionLink": "Investment scenarios",
 	"home.catalogEffective": "Administrative catalog effective {date}",
 	"home.trustNote": "Every figure shows its source, period, and limitations.",
 
@@ -441,13 +441,13 @@ export const en = {
 	"privacy.requestsBody":
 		"Use the privacy contact above to request access, correction or deletion, or to withdraw your consent. Include your inquiry reference code if available. Authorized staff can anonymize your inquiry upon an erasure request or withdrawal of consent, and withdrawing consent stops further processing. Please avoid sending sensitive documents or credentials.",
 
-	"decision.title": "Explore a retail market",
+	"decision.title": "Investment scenarios",
 	"decision.lede":
 		"Compare published provincial context and check whether the evidence supports a weighted assessment.",
 	"decision.unavailable":
 		"Published data is temporarily unavailable. Try again later.",
 
-	"retail.sectorTitle": "Choose a sector",
+	"retail.sectorTitle": "Choose a sector to analyse",
 	"retail.sector": "Sector",
 	"retail.selectSector": "Select a sector",
 	"retail.retail": "Retail",
@@ -492,7 +492,7 @@ export const en = {
 		"Check location, premises and any activity-specific authorisations with the relevant authorities.",
 	"retail.checklist4":
 		"Confirm tax, employment and product-specific obligations with qualified advisers.",
-	"retail.stepsAria": "Retail decision steps",
+	"retail.stepsAria": "Investment scenario steps",
 	"retail.stepFilter": "Filter and select",
 	"retail.stepCompare": "Compare",
 	"retail.stepEvidence": "Evidence",

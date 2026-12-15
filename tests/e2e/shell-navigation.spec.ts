@@ -10,14 +10,14 @@ const publicDestinations: Record<
 	en: [
 		{ label: "Provincial Map", href: "/" },
 		{ label: "Customer research", href: "/customer-research" },
-		{ label: "Explore a retail scenario", href: "/decision" },
+		{ label: "Investment scenarios", href: "/decision" },
 		{ label: "Site visit & logistics", href: "/site-visit" },
 		{ label: "Investor Guide", href: "/investor-guide" },
 	],
 	vi: [
 		{ label: "Bản đồ cấp tỉnh", href: "/" },
 		{ label: "Nghiên cứu khách hàng", href: "/customer-research" },
-		{ label: "Khảo sát kịch bản ngành bán lẻ", href: "/decision" },
+		{ label: "Kịch bản đầu tư", href: "/decision" },
 		{ label: "Khảo sát & logistics", href: "/site-visit" },
 		{ label: "Hướng dẫn nhà đầu tư", href: "/investor-guide" },
 	],
@@ -427,15 +427,15 @@ test("g. desktop Back clears the pending tab and VI/EN refreshes cached page hea
 		await expect(guide).toHaveAttribute("aria-busy", "false");
 		await bar.locator('a[href="/decision"]').click();
 		await expect(page.locator(".decision-page-intro h1")).toHaveText(
-			"Khảo sát thị trường bán lẻ",
+			"Kịch bản đầu tư",
 		);
 		await page.goBack();
 		await expect(guide).toHaveAttribute("aria-busy", "false");
 		await expect(page.locator(".site-nav-loading-bar")).toHaveCount(0);
 		await expect(bar.locator("[data-optimistic]")).toHaveCount(0);
 		for (const [locale, guideTitle, decisionTitle] of [
-			["en", "Starting an investment in Vietnam", "Explore a retail market"],
-			["vi", "Chuẩn bị đầu tư tại Việt Nam", "Khảo sát thị trường bán lẻ"],
+			["en", "Starting an investment in Vietnam", "Investment scenarios"],
+			["vi", "Chuẩn bị đầu tư tại Việt Nam", "Kịch bản đầu tư"],
 		] as const) {
 			await page.locator("header .locale-switcher select").selectOption(locale);
 			await expect(page.locator("html")).toHaveAttribute("lang", locale);

@@ -29,7 +29,7 @@ export const ja: Partial<Record<MessageKey, string>> = {
 	"screen.unknown": "検証が必要です",
 	"screen.compare": "上位一致する省を比較する",
 	"screen.area": "必要なエリア（オプション）",
-	"screen.sector": "セクターフィット",
+	"screen.sector": "立地選定の業種",
 	"screen.infrastructure": "60 km 内のインフラストラクチャ",
 	"screen.region": "賃金地域",
 	"screen.deep_port": "深水港",
@@ -184,7 +184,7 @@ export const ja: Partial<Record<MessageKey, string>> = {
 	"home.title": "ベトナム市場情報",
 	"home.lede":
 		"地図から始めて、ベトナム全土の検証済みのコンテキスト、場所、投資シグナルを探索します。",
-	"home.decisionLink": "小売シナリオを検討する",
+	"home.decisionLink": "投資シナリオ",
 	"home.catalogEffective": "行政カタログの有効日 {date}",
 	"home.trustNote": "すべての数値には出典・期間・制約が表示されます。",
 	"map.workspace": "ベトナム地図ワークスペース",
@@ -380,12 +380,12 @@ export const ja: Partial<Record<MessageKey, string>> = {
 	"privacy.requestsTitle": "プライバシーのリクエスト",
 	"privacy.requestsBody":
 		"開示・訂正・削除の請求、または同意の撤回は、上記のプライバシー連絡先までお願いします。お問い合わせ参照コードがあれば添えてください。権限を持つ担当者は、消去請求または同意の撤回があった場合にお問い合わせを匿名化でき、同意を撤回すると以降の処理は停止します。機密文書や認証情報は送らないでください。",
-	"decision.title": "小売市場を探索する",
+	"decision.title": "投資シナリオ",
 	"decision.lede":
 		"公開されている省の状況を比較し、重み付け評価に十分な証拠があるかどうかを確認します。",
 	"decision.unavailable":
 		"公開されたデータは一時的に利用できなくなります。後でもう一度試してください。",
-	"retail.sectorTitle": "セクターを選択してください",
+	"retail.sectorTitle": "分析する業種を選択",
 	"retail.sector": "セクタ",
 	"retail.selectSector": "セクターを選択してください",
 	"retail.retail": "小売り",
@@ -428,7 +428,7 @@ export const ja: Partial<Record<MessageKey, string>> = {
 		"場所、敷地、および活動固有の許可を関連当局に確認してください。",
 	"retail.checklist4":
 		"税金、雇用、製品固有の義務については、資格のあるアドバイザーに確認してください。",
-	"retail.stepsAria": "小売業の意思決定手順",
+	"retail.stepsAria": "投資シナリオの手順",
 	"retail.stepFilter": "フィルターして選択する",
 	"retail.stepCompare": "比較する",
 	"retail.stepEvidence": "証拠",

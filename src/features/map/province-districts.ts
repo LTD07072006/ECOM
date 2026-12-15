@@ -1685,6 +1685,13 @@ type Commune = {
 	longitude: number | null;
 };
 
+export function communeBadge(name: string, vi: boolean) {
+	if (/^Đặc khu\s/i.test(name)) return vi ? "Đặc khu" : "Special zone";
+	if (/^Phường\s/i.test(name)) return vi ? "Phường" : "Ward";
+	if (/^Xã\s/i.test(name)) return vi ? "Xã" : "Commune";
+	return vi ? "Đơn vị cấp xã" : "Commune-level unit";
+}
+
 export function classifyDistrict(
 	scope: ProvinceDistrictProfile["scope"],
 	sector?: DistrictSector,

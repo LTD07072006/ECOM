@@ -94,7 +94,7 @@ test("renders research data server-side without a post-hydration surveys fetch",
 	await expect(respondents).toBeVisible();
 	await expect(respondents).not.toHaveText("0");
 	await expect(page.getByTestId("research-status")).toContainText(
-		`PostGIS · ${data.records.length} published records`,
+		`${data.records.length} published records`,
 	);
 	await expect(page.getByTestId("research-retry")).toBeVisible();
 
@@ -104,11 +104,11 @@ test("renders research data server-side without a post-hydration surveys fetch",
 	await expect.poll(() => surveyReads.length).toBe(1);
 	await expect(page.getByTestId("research-retry")).toBeEnabled();
 	await expect(page.getByTestId("research-status")).toContainText(
-		"PostGIS read failed",
+		"Latest surveys unavailable",
 	);
 	await expect(respondents).not.toHaveText("0");
 	await expect(page.getByTestId("research-source-line")).toContainText(
-		"Publication could not be verified",
+		"Last loaded data",
 	);
 });
 
@@ -122,7 +122,7 @@ test("refreshes a restored research snapshot after a successful sync", async ({
 	]);
 	const initial = await request.get(`${baseUrl}/api/customer-research/surveys`);
 	const { data } = await initial.json();
-	const snapshot = (count: number) => `PostGIS · ${count} published records`;
+	const snapshot = (count: number) => `${count} published records`;
 	let reads = 0;
 	let synced = false;
 	await page.route(SURVEYS_API, async (route) => {
@@ -165,17 +165,15 @@ test("refreshes a restored research snapshot after a successful sync", async ({
 	await expect(status).toContainText(snapshot(data.records.length));
 	await page.getByTestId("research-sync-user").click();
 	await expect(status).toContainText(snapshot(data.records.length + 1));
-	await page
-		.getByRole("link", { name: "Inspect evidence on /decision →" })
-		.click();
+	await page.getByRole("link", { name: "Open investment scenarios →" }).click();
 	await expect(
-		page.getByRole("heading", { name: "Explore a retail market" }),
+		page.getByRole("heading", { name: "Investment scenarios" }),
 	).toBeVisible();
 	await page.goBack();
 	await expect(status).toContainText(snapshot(data.records.length + 1));
 	await page.goForward();
 	await expect(
-		page.getByRole("heading", { name: "Explore a retail market" }),
+		page.getByRole("heading", { name: "Investment scenarios" }),
 	).toBeVisible();
 	await page.goBack();
 	await expect(status).toContainText(snapshot(data.records.length + 1));
@@ -218,3 +216,36 @@ test("keeps the assistant action and its empty-state replacement legible", async
 		.click();
 	await expect(cta).toBeEnabled();
 });
+
+for (const locale of ["vi", "en"]) {
+	test(`research carries logistics into both scenario selectors ${locale}`, async ({
+		page,
+	}) => {
+		await page
+			.context()
+			.addCookies([{ name: "ecom_locale", value: locale, url: baseUrl }]);
+		await page.goto(`${baseUrl}/customer-research`);
+		const status = page.getByTestId("research-status");
+		await expect(status).not.toContainText(/PostGIS|\/decision/);
+		const filter = page.getByRole("combobox", {
+			name: locale === "vi" ? "Ngành nghề" : "Sector",
+			exact: true,
+		});
+		await filter.selectOption("logistics");
+		const link = status.getByRole("link");
+		await expect(link).toHaveAttribute("href", "/decision?sector=logistics");
+		await link.click();
+		await page.waitForURL("**/decision?sector=logistics");
+		await page
+			.locator(".decision-screening select")
+			.first()
+			.waitFor({ state: "visible" });
+		for (const name of locale === "vi"
+			? ["Ngành", "Ngành lọc địa điểm"]
+			: ["Sector", "Site screening sector"]) {
+			await expect(
+				page.getByRole("combobox", { name, exact: true }),
+			).toHaveValue("logistics");
+		}
+	});
+}

@@ -4,17 +4,42 @@ import { useEffect, useState } from "react";
 import { useLocale } from "../../lib/i18n/provider";
 import { convertFromVnd, type FxRate, fxPeriodLabel, vndUnit } from "./convert";
 
-const cache = new Map<string, Promise<FxRate[]>>();
+const cache = new Map<
+	string,
+	{ pending: Promise<FxRate[]>; expires: number }
+>();
+const retryDelay = 2000;
 
 function loadRates(period: string) {
-	let pending = cache.get(period);
-	if (!pending) {
-		pending = fetch(`/api/fx?period=${encodeURIComponent(period)}`)
-			.then((r) => (r.ok ? r.json() : { data: { rates: [] } }))
-			.then((b) => (b.data?.rates ?? []) as FxRate[])
-			.catch(() => []);
-		cache.set(period, pending);
-	}
+	const cached = cache.get(period);
+	if (cached && cached.expires > Date.now()) return cached.pending;
+	const pending = fetch(`/api/fx?period=${encodeURIComponent(period)}`, {
+		signal: AbortSignal.timeout(8000),
+	})
+		.then(async (response) => {
+			if (!response.ok) return [];
+			const data = (await response.json()).data;
+			if (
+				!Array.isArray(data?.rates) ||
+				(data.period && data.period !== period)
+			)
+				return [];
+			return data.rates.filter(
+				(rate: FxRate) =>
+					typeof rate?.currency === "string" &&
+					rate.currency.length === 3 &&
+					Number.isFinite(rate.vndPerUnit) &&
+					rate.vndPerUnit > 0,
+			) as FxRate[];
+		})
+		.catch(() => [])
+		.then((rates) => {
+			if (rates.length)
+				cache.set(period, { pending, expires: Date.now() + 3600000 });
+			else cache.delete(period);
+			return rates;
+		});
+	cache.set(period, { pending, expires: Infinity });
 	return pending;
 }
 
@@ -33,16 +58,29 @@ export function FxEquivalent({
 	const locale = useLocale();
 	const parsed = vndUnit(unit);
 	const period = fxPeriodLabel(periodStart, periodEnd);
-	const [rates, setRates] = useState<FxRate[]>([]);
-
+	const enabled = parsed !== null;
+	const [result, setResult] = useState<{ period: string; rates: FxRate[] }>();
+	const rates = result?.period === period ? result.rates : [];
 	useEffect(() => {
-		if (!parsed) return;
+		if (!enabled) return;
 		let live = true;
-		void loadRates(period).then((r) => live && setRates(r));
+		let timer: number | undefined;
+		let failures = 0;
+		async function refresh() {
+			const rates = await loadRates(period);
+			if (!live) return;
+			setResult({ period, rates });
+			if (!rates.length) {
+				const delay = Math.min(60000, retryDelay * 2 ** failures++);
+				timer = window.setTimeout(refresh, delay);
+			}
+		}
+		void refresh();
 		return () => {
 			live = false;
+			window.clearTimeout(timer);
 		};
-	}, [parsed, period]);
+	}, [enabled, period]);
 
 	if (!parsed || rates.length === 0) return null;
 	const tag = locale === "vi" ? "vi-VN" : "en-US";

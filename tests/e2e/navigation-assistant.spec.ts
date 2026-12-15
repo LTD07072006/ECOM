@@ -142,7 +142,7 @@ test.describe("intent prefetch (production router)", () => {
 		await page.locator('.site-nav--bar a[href="/customer-research"]').hover();
 		await expect
 			.poll(() => shells.get("/customer-research"))
-			.toContain("Reading published research from PostGIS");
+			.toContain("Reading published research");
 		expect(shells.get("/customer-research")).not.toContain("initialRecords");
 		expect(prefetches).not.toContain("/");
 
@@ -170,7 +170,7 @@ test.describe("intent prefetch (production router)", () => {
 		}
 		await expect(
 			page.getByRole("heading", {
-				name: "Explore a retail market",
+				name: "Investment scenarios",
 				exact: true,
 			}),
 		).toBeVisible();

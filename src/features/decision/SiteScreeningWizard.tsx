@@ -16,7 +16,7 @@ import {
 import { pilotParksForDistrict, verificationFields } from "./site-verification";
 
 function resolveWizardSector(sector?: "" | SectorId): ScreeningInput["sector"] {
-	return sector && sector in sectorScenarios ? sector : "manufacturing";
+	return sector && sector in sectorScenarios ? sector : "retail";
 }
 
 export function SiteScreeningWizard({
@@ -142,12 +142,13 @@ export function SiteScreeningWizard({
 					{t("screen.sector")}
 					<select
 						value={input.sector}
-						onChange={(event) =>
+						onChange={(event) => {
+							setSubmitted(null);
 							setInput({
 								...input,
 								sector: event.target.value as ScreeningInput["sector"],
-							})
-						}
+							});
+						}}
 					>
 						{Object.values(sectorScenarios).map((item) => (
 							<option key={item.id} value={item.id}>

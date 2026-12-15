@@ -783,7 +783,7 @@ export function verifyChatReply(
 			.filter((u): u is string => Boolean(u)),
 	);
 	const unverifiedUrls = findUnverifiedUrls(
-		[aiOutput.answer, ...aiOutput.dataGaps],
+		[aiOutput.answer, ...aiOutput.dataGaps, ...aiOutput.suggestedFollowUps],
 		allowedUrls,
 	);
 

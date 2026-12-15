@@ -1126,7 +1126,20 @@
 }
 
 /* ---------- 1-Click Executive PDF Report Modal & Sheet ---------- */
+.pdf-report-backdrop::backdrop {
+	background: transparent;
+}
+
 .pdf-report-backdrop {
+	border: 0;
+	margin: 0;
+	width: 100%;
+	height: 100%;
+	max-width: none;
+	max-height: none;
+	box-sizing: border-box;
+	color: inherit;
+	overscroll-behavior: contain;
 	position: fixed;
 	inset: 0;
 	z-index: 60;

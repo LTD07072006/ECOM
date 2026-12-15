@@ -4,11 +4,11 @@ import { getI18n } from "../../lib/i18n/server";
 const COPY = {
 	vi: {
 		title: "Nghiên cứu khách hàng & MIS",
-		status: "Đang đọc nghiên cứu đã công bố từ PostGIS…",
+		status: "Đang đọc nghiên cứu đã công bố…",
 	},
 	en: {
 		title: "Customer Research & MIS",
-		status: "Reading published research from PostGIS…",
+		status: "Reading published research…",
 	},
 } as const;
 

@@ -49,7 +49,7 @@ export async function runClipProxyChatCompletion(
 		baseUrl,
 		apiKey,
 		models: input.anonymous
-			? models.filter((model) => model.startsWith("xkiro/"))
+			? models.filter((model) => model.startsWith("zai/"))
 			: models,
 		systemPrompt: input.systemPrompt,
 		messages: input.messages,

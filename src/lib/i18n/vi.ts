@@ -52,7 +52,7 @@ export const vi: Record<MessageKey, string> = {
 	"screen.unknown": "Cần xác minh",
 	"screen.compare": "So sánh các tỉnh khớp hàng đầu",
 	"screen.area": "Diện tích yêu cầu (không bắt buộc)",
-	"screen.sector": "Mức phù hợp ngành",
+	"screen.sector": "Ngành lọc địa điểm",
 	"screen.infrastructure": "Hạ tầng trong bán kính 60 km",
 	"screen.region": "Vùng lương",
 	"screen.deep_port": "Cảng nước sâu",
@@ -205,7 +205,7 @@ export const vi: Record<MessageKey, string> = {
 	"home.title": "Vietnam Market Intelligence",
 	"home.lede":
 		"Tra cứu bối cảnh đã kiểm chứng, địa bàn và tín hiệu đầu tư trên toàn Việt Nam — bắt đầu từ bản đồ.",
-	"home.decisionLink": "Khảo sát kịch bản ngành bán lẻ",
+	"home.decisionLink": "Kịch bản đầu tư",
 	"home.catalogEffective": "Danh mục hành chính hiệu lực từ {date}",
 	"home.trustNote": "Mỗi số liệu đều hiển thị nguồn, kỳ và giới hạn sử dụng.",
 
@@ -447,13 +447,13 @@ export const vi: Record<MessageKey, string> = {
 	"privacy.requestsBody":
 		"Dùng đầu mối quyền riêng tư ở trên để yêu cầu truy cập, chỉnh sửa hoặc xóa dữ liệu, hoặc rút lại sự đồng ý. Ghi kèm mã tham chiếu nếu có. Nhân sự được ủy quyền có thể ẩn danh yêu cầu khi có yêu cầu xóa hoặc rút lại sự đồng ý; khi rút lại sự đồng ý, việc xử lý tiếp theo đối với yêu cầu sẽ dừng lại. Vui lòng không gửi tài liệu nhạy cảm hoặc thông tin đăng nhập.",
 
-	"decision.title": "Khảo sát thị trường bán lẻ",
+	"decision.title": "Kịch bản đầu tư",
 	"decision.lede":
 		"So sánh bối cảnh đã công bố của các tỉnh và xem bằng chứng có đủ cho một đánh giá có trọng số không.",
 	"decision.unavailable":
 		"Dữ liệu công bố tạm thời không khả dụng. Thử lại sau.",
 
-	"retail.sectorTitle": "Chọn ngành",
+	"retail.sectorTitle": "Chọn ngành phân tích",
 	"retail.sector": "Ngành",
 	"retail.selectSector": "Chọn một ngành",
 	"retail.retail": "Bán lẻ",
@@ -498,7 +498,7 @@ export const vi: Record<MessageKey, string> = {
 		"Kiểm tra địa điểm, mặt bằng và các giấy phép riêng của ngành với cơ quan liên quan.",
 	"retail.checklist4":
 		"Xác nhận nghĩa vụ thuế, lao động và nghĩa vụ riêng của sản phẩm với chuyên gia tư vấn.",
-	"retail.stepsAria": "Các bước khảo sát ngành bán lẻ",
+	"retail.stepsAria": "Các bước lập kịch bản đầu tư",
 	"retail.stepFilter": "Lọc và chọn",
 	"retail.stepCompare": "So sánh",
 	"retail.stepEvidence": "Bằng chứng",

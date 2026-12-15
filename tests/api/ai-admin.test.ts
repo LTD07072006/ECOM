@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
+import { randomBytes } from "node:crypto";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { randomBytes } from "node:crypto";
-import { GET, POST, DELETE } from "../../src/app/api/admin/ai/route";
+import { DELETE, GET, POST } from "../../src/app/api/admin/ai/route";
 import {
 	chatSettings,
 	selectedModels,
@@ -32,7 +32,7 @@ function req(method: string, payload?: unknown, cookie = "", site = origin) {
 }
 
 test("model routing rejects repeated aliases and more than three fallbacks", () => {
-	const models = ["codex/one", "xkiro/two", "codex/three", "xkiro/four"];
+	const models = ["codex/one", "zai/two", "codex/three", "zai/four"];
 	expect(selectedModels.safeParse([...models, "codex/five"]).success).toBe(
 		false,
 	);
@@ -58,7 +58,7 @@ test("AI administration: only the steward can edit the isolated gateway; no key 
 		CLIPROXY_BASE_URL: "",
 	};
 	const old = new Map(Object.keys(env).map((k) => [k, process.env[k]]));
-	let xkiro: { models: { name: string }[] }[] = [];
+	let zai: { models: { name: string }[] }[] = [];
 	let linked = false;
 	let prefixed = false;
 	let calls = 0;
@@ -75,9 +75,7 @@ test("AI administration: only the steward can edit the isolated gateway; no key 
 			) {
 				const data = stale
 					? []
-					: xkiro.flatMap((p) =>
-							p.models.map((m) => ({ id: `xkiro/${m.name}` })),
-						);
+					: zai.flatMap((p) => p.models.map((m) => ({ id: `zai/${m.name}` })));
 				if (linked && prefixed)
 					data.push({ id: "codex/qa-alt" }, { id: "codex/qa-last" });
 				stale = false;
@@ -92,11 +90,11 @@ test("AI administration: only the steward can edit the isolated gateway; no key 
 			if (path !== "/v8/management/config/api-keys/openai-compatibility")
 				return new Response(null, { status: 404 });
 			if (r.method === "PUT") {
-				xkiro = (await r.json()) as typeof xkiro;
+				zai = (await r.json()) as typeof zai;
 				stale = true;
 				return Response.json({ status: "ok" });
 			}
-			return Response.json(xkiro);
+			return Response.json(zai);
 		},
 	});
 	try {
@@ -153,11 +151,11 @@ test("AI administration: only the steward can edit the isolated gateway; no key 
 			(await send({ action: "save", models: ["unapproved/model"] })).status,
 		).toBe(400);
 		expect(
-			(await send({ action: "save", models: ["xkiro/not-available"] })).status,
+			(await send({ action: "save", models: ["zai/not-available"] })).status,
 		).toBe(400);
 		const account = {
 			action: "connect",
-			provider: "xkiro",
+			provider: "zai",
 			key: "example-qa-secret-not-a-real-api-key",
 			models: ["qa-test", "qa-next"],
 		};
@@ -167,10 +165,10 @@ test("AI administration: only the steward can edit the isolated gateway; no key 
 		const result = await send(account);
 		expect(result.status).toBe(200);
 		expect(result.headers.get("cache-control")).toContain("no-store");
-		expect(xkiro).toMatchObject([
+		expect(zai).toMatchObject([
 			{
-				prefix: "xkiro",
-				"base-url": "https://api.xkiro.com/v1",
+				prefix: "zai",
+				"base-url": "https://api.z.ai/api/paas/v4",
 				keys: [{ "api-key": account.key }],
 			},
 		]);
@@ -178,7 +176,7 @@ test("AI administration: only the steward can edit the isolated gateway; no key 
 		for (const secret of [token, account.key, "qa-client", "qa-management"])
 			expect(text).not.toContain(secret);
 		expect(JSON.parse(text).available).toEqual(
-			account.models.map((m) => `xkiro/${m}`),
+			account.models.map((m) => `zai/${m}`),
 		);
 		expect(
 			(await send({ ...account, provider: "codex", models: ["qa-alt"] }))
@@ -186,13 +184,13 @@ test("AI administration: only the steward can edit the isolated gateway; no key 
 		).toBe(400);
 		linked = true;
 		prefixed = true;
-		expect((await send({ ...account, models: ["xkiro/qa-test"] })).status).toBe(
+		expect((await send({ ...account, models: ["zai/qa-test"] })).status).toBe(
 			400,
 		);
-		const order = ["xkiro/qa-test", "codex/qa-alt"];
+		const order = ["zai/qa-test", "codex/qa-alt"];
 		expect((await send({ action: "save", models: order })).status).toBe(200);
 		expect(await chatSettings()).toEqual(order);
-		const chain = ["codex/qa-last", ...order, "xkiro/qa-next"];
+		const chain = ["codex/qa-last", ...order, "zai/qa-next"];
 		expect((await send({ action: "save", models: chain })).status).toBe(200);
 		expect(
 			(await send({ action: "save", models: [...order, "codex/missing"] }))
@@ -202,14 +200,14 @@ test("AI administration: only the steward can edit the isolated gateway; no key 
 		expect(
 			(await (await GET(req("GET", undefined, cookie))).json()).selected,
 		).toEqual(chain);
-		expect(
-			(await send({ action: "disconnect", provider: "xkiro" })).status,
-		).toBe(409);
+		expect((await send({ action: "disconnect", provider: "zai" })).status).toBe(
+			409,
+		);
 		expect((await send({ action: "save", models: [] })).status).toBe(200);
-		expect(
-			(await send({ action: "disconnect", provider: "xkiro" })).status,
-		).toBe(200);
-		expect(xkiro).toHaveLength(0);
+		expect((await send({ action: "disconnect", provider: "zai" })).status).toBe(
+			200,
+		);
+		expect(zai).toHaveLength(0);
 		expect(linked).toBe(true);
 		await writeFile(join(dir, "chat.json"), "{corrupted");
 		expect(await chatSettings()).toEqual([]);

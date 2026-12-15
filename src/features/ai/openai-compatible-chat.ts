@@ -1,4 +1,5 @@
 import z from "zod";
+import { readModelStream } from "./chat-stream";
 
 import {
 	type AiChatOutput,
@@ -23,6 +24,8 @@ export type OpenAiCompatibleChatInput = {
 	timeoutMs?: number;
 	totalBudgetMs?: number;
 	routeSignal?: AbortSignal;
+	onText?: (text: string) => void;
+	jsonMode?: boolean;
 };
 
 /**
@@ -161,6 +164,7 @@ export async function runOpenAiCompatibleChatCompletion(
 		const model = input.models[index];
 		const remainingMs = deadline - Date.now();
 		if (remainingMs <= 0 || input.routeSignal?.aborted) break;
+		if (index > 0) input.onText?.("");
 		// Recompute after each failure so later models can use any time saved.
 		const slotMs = Math.ceil(remainingMs / (input.models.length - index));
 
@@ -174,6 +178,10 @@ export async function runOpenAiCompatibleChatCompletion(
 				},
 				body: JSON.stringify({
 					model,
+					...(input.onText ? { stream: true } : {}),
+					...(input.jsonMode
+						? { response_format: { type: "json_object" } }
+						: {}),
 					temperature: 0.2,
 					max_tokens: 4096,
 					messages: [
@@ -190,9 +198,17 @@ export async function runOpenAiCompatibleChatCompletion(
 				redirect: "error",
 			});
 
-			if (!response.ok) continue;
+			if (!response.ok) {
+				await response.body?.cancel();
+				continue;
+			}
 
-			const payload: unknown = await response.json();
+			const payload: unknown =
+				input.onText &&
+				response.body &&
+				response.headers?.get("content-type")?.includes("text/event-stream")
+					? await readModelStream(response.body, input.onText)
+					: await response.json();
 
 			const assistantText = extractAssistantText(payload);
 			if (!assistantText) continue;
@@ -209,6 +225,7 @@ export async function runOpenAiCompatibleChatCompletion(
 				fallbackUsed: index > 0,
 			};
 		} catch {
+			input.onText?.("");
 			// Try the next configured model without exposing request details.
 		}
 	}

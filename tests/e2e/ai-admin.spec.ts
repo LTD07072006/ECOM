@@ -17,7 +17,7 @@ test("AI admin supports keyboard setup, ordered fallback and logout on a phone",
 					available,
 					selected,
 					accounts: connected
-						? [{ provider: "xkiro", models: ["demo-primary", "demo-fallback"] }]
+						? [{ provider: "zai", models: ["demo-primary", "demo-fallback"] }]
 						: [],
 				},
 			});
@@ -55,23 +55,21 @@ test("AI admin supports keyboard setup, ordered fallback and logout on a phone",
 	await expect(main.getByRole("status")).toContainText("Không có quyền");
 	await login.fill("fixture-only");
 	await login.press("Enter");
-	await main.getByLabel("Nhà cung cấp").selectOption("xkiro");
+	await main.getByLabel("Nhà cung cấp").selectOption("zai");
 	await main.getByLabel("Khóa API").fill("fake-only-for-test");
 	await main.getByLabel("Tên mô hình").fill("demo-primary\ndemo-fallback");
 	await main.getByRole("button", { name: "Thêm tài khoản" }).click();
-	await main.getByLabel("Mô hình chính").selectOption("xkiro/demo-primary");
+	await main.getByLabel("Mô hình chính").selectOption("zai/demo-primary");
 	await main.getByRole("button", { name: "Thêm mô hình dự phòng" }).click();
-	await main
-		.getByLabel("Mô hình dự phòng 1")
-		.selectOption("xkiro/demo-fallback");
+	await main.getByLabel("Mô hình dự phòng 1").selectOption("zai/demo-fallback");
 	await expect(
 		main.getByRole("button", { name: "Thêm mô hình dự phòng" }),
 	).toBeDisabled();
 	await main.getByRole("button", { name: "Lưu cấu hình" }).click();
 	await expect(
-		main.getByText("xkiro/demo-primary → xkiro/demo-fallback"),
+		main.getByText("zai/demo-primary → zai/demo-fallback"),
 	).toBeVisible();
-	expect(selected).toEqual(["xkiro/demo-primary", "xkiro/demo-fallback"]);
+	expect(selected).toEqual(["zai/demo-primary", "zai/demo-fallback"]);
 	await main.getByRole("button", { name: "Kiểm tra kết nối" }).click();
 	await expect(main.getByRole("status")).toContainText("Đã kết nối");
 	expect(
@@ -429,13 +427,13 @@ test("AI admin edits cross-provider chain up to 4 models, prevents duplicates, r
 }) => {
 	await page.setViewportSize({ width: 320, height: 740 });
 	const longAlias =
-		"xkiro/organization-very-long-namespace/super-long-model-name-v4.1-preview-20261212:free";
+		"zai/organization-very-long-namespace/super-long-model-name-v4.1-preview-20261212:free";
 	const catalog = [
 		"codex/gpt-5-codex",
 		"codex/gpt-5-mini",
-		"xkiro/deepseek/deepseek-v4.1-flash",
+		"zai/glm-5.3-flash",
 		longAlias,
-		"xkiro/qwen/qwen3.8-omni-flash:free",
+		"zai/glm-5.4",
 	];
 	let selected: string[] = [];
 	const savedPayloads: string[][] = [];
@@ -451,11 +449,11 @@ test("AI admin edits cross-provider chain up to 4 models, prevents duplicates, r
 					accounts: [
 						{ provider: "codex", models: ["gpt-5-codex", "gpt-5-mini"] },
 						{
-							provider: "xkiro",
+							provider: "zai",
 							models: [
-								"deepseek/deepseek-v4.1-flash",
-								longAlias.slice("xkiro/".length),
-								"qwen/qwen3.8-omni-flash:free",
+								"glm-5.3-flash",
+								longAlias.slice("zai/".length),
+								"glm-5.4",
 							],
 						},
 					],
@@ -492,9 +490,7 @@ test("AI admin edits cross-provider chain up to 4 models, prevents duplicates, r
 	await expect(addFallback).toBeEnabled();
 
 	await addFallback.click();
-	await main
-		.getByLabel("Mô hình dự phòng 1")
-		.selectOption("xkiro/deepseek/deepseek-v4.1-flash");
+	await main.getByLabel("Mô hình dự phòng 1").selectOption("zai/glm-5.3-flash");
 
 	await addFallback.click();
 	await main.getByLabel("Mô hình dự phòng 2").selectOption(longAlias);
@@ -510,8 +506,8 @@ test("AI admin edits cross-provider chain up to 4 models, prevents duplicates, r
 		.getByLabel("Mô hình dự phòng 1")
 		.locator("option")
 		.evaluateAll((opts) => opts.map((opt) => (opt as HTMLOptionElement).value));
-	expect(fallback1Options).toContain("xkiro/deepseek/deepseek-v4.1-flash");
-	expect(fallback1Options).toContain("xkiro/qwen/qwen3.8-omni-flash:free");
+	expect(fallback1Options).toContain("zai/glm-5.3-flash");
+	expect(fallback1Options).toContain("zai/glm-5.4");
 	expect(fallback1Options).not.toContain("codex/gpt-5-codex");
 	expect(fallback1Options).not.toContain(longAlias);
 	expect(fallback1Options).not.toContain("codex/gpt-5-mini");
@@ -522,7 +518,7 @@ test("AI admin edits cross-provider chain up to 4 models, prevents duplicates, r
 		.evaluateAll((opts) => opts.map((opt) => (opt as HTMLOptionElement).value));
 	expect(primaryOptions).toContain("");
 	expect(primaryOptions).toContain("codex/gpt-5-codex");
-	expect(primaryOptions).not.toContain("xkiro/deepseek/deepseek-v4.1-flash");
+	expect(primaryOptions).not.toContain("zai/glm-5.3-flash");
 	expect(primaryOptions).not.toContain(longAlias);
 	expect(primaryOptions).not.toContain("codex/gpt-5-mini");
 
@@ -537,7 +533,7 @@ test("AI admin edits cross-provider chain up to 4 models, prevents duplicates, r
 	await main.getByRole("button", { name: "Lưu cấu hình" }).click();
 	const expectedChain = [
 		"codex/gpt-5-codex",
-		"xkiro/deepseek/deepseek-v4.1-flash",
+		"zai/glm-5.3-flash",
 		longAlias,
 		"codex/gpt-5-mini",
 	];
@@ -570,7 +566,7 @@ test("AI admin supports keyboard reordering including primary swap, remove, and 
 	await page.setViewportSize({ width: 320, height: 740 });
 	const catalog = [
 		"codex/gpt-5-codex",
-		"xkiro/deepseek/deepseek-v4.1-flash",
+		"zai/glm-5.3-flash",
 		"codex/gpt-5-mini",
 	];
 	let selected = [...catalog];
@@ -586,7 +582,7 @@ test("AI admin supports keyboard reordering including primary swap, remove, and 
 					selected,
 					accounts: [
 						{ provider: "codex", models: ["gpt-5-codex", "gpt-5-mini"] },
-						{ provider: "xkiro", models: ["deepseek/deepseek-v4.1-flash"] },
+						{ provider: "zai", models: ["glm-5.3-flash"] },
 					],
 				},
 			});
@@ -608,7 +604,7 @@ test("AI admin supports keyboard reordering including primary swap, remove, and 
 		"codex/gpt-5-codex",
 	);
 	await expect(main.getByLabel("Mô hình dự phòng 1")).toHaveValue(
-		"xkiro/deepseek/deepseek-v4.1-flash",
+		"zai/glm-5.3-flash",
 	);
 	await expect(main.getByLabel("Mô hình dự phòng 2")).toHaveValue(
 		"codex/gpt-5-mini",
@@ -629,7 +625,7 @@ test("AI admin supports keyboard reordering including primary swap, remove, and 
 	await moveFallback1Up.focus();
 	await page.keyboard.press("Enter");
 	await expect(main.getByLabel("Mô hình chính")).toHaveValue(
-		"xkiro/deepseek/deepseek-v4.1-flash",
+		"zai/glm-5.3-flash",
 	);
 	await expect(main.getByLabel("Mô hình dự phòng 1")).toHaveValue(
 		"codex/gpt-5-codex",
@@ -649,7 +645,7 @@ test("AI admin supports keyboard reordering including primary swap, remove, and 
 		"codex/gpt-5-codex",
 	);
 	await expect(main.getByLabel("Mô hình dự phòng 1")).toHaveValue(
-		"xkiro/deepseek/deepseek-v4.1-flash",
+		"zai/glm-5.3-flash",
 	);
 
 	// Keyboard move fallback 2 (position 3) UP -> swaps with fallback 1
@@ -662,7 +658,7 @@ test("AI admin supports keyboard reordering including primary swap, remove, and 
 		"codex/gpt-5-mini",
 	);
 	await expect(main.getByLabel("Mô hình dự phòng 2")).toHaveValue(
-		"xkiro/deepseek/deepseek-v4.1-flash",
+		"zai/glm-5.3-flash",
 	);
 
 	// Keyboard remove fallback 1 (position 2) -> fallback 2 shifts up into fallback 1
@@ -672,7 +668,7 @@ test("AI admin supports keyboard reordering including primary swap, remove, and 
 	await removeFallback1.focus();
 	await page.keyboard.press("Enter");
 	await expect(main.getByLabel("Mô hình dự phòng 1")).toHaveValue(
-		"xkiro/deepseek/deepseek-v4.1-flash",
+		"zai/glm-5.3-flash",
 	);
 	await expect(main.getByLabel("Mô hình dự phòng 2")).toHaveCount(0);
 	expect(await page.evaluate(() => document.activeElement?.tagName)).not.toBe(
@@ -682,7 +678,7 @@ test("AI admin supports keyboard reordering including primary swap, remove, and 
 	await main.getByRole("button", { name: "Lưu cấu hình" }).click();
 	await expect
 		.poll(() => savedPayloads.at(-1))
-		.toEqual(["codex/gpt-5-codex", "xkiro/deepseek/deepseek-v4.1-flash"]);
+		.toEqual(["codex/gpt-5-codex", "zai/glm-5.3-flash"]);
 
 	// Clearing primary clears the entire list to rules only
 	await main.getByLabel("Mô hình chính").selectOption("");
@@ -703,13 +699,13 @@ test("AI admin preserves still-valid models on refresh when one model is stale w
 	await page.setViewportSize({ width: 320, height: 740 });
 	let available = [
 		"codex/removed-primary",
-		"xkiro/still-valid-1",
+		"zai/still-valid-1",
 		"codex/still-valid-2",
-		"xkiro/extra",
+		"zai/extra",
 	];
 	let selected = [
 		"codex/removed-primary",
-		"xkiro/still-valid-1",
+		"zai/still-valid-1",
 		"codex/still-valid-2",
 	];
 	let saveCount = 0;
@@ -724,7 +720,7 @@ test("AI admin preserves still-valid models on refresh when one model is stale w
 					selected,
 					accounts: [
 						{ provider: "codex", models: ["still-valid-2"] },
-						{ provider: "xkiro", models: ["still-valid-1", "extra"] },
+						{ provider: "zai", models: ["still-valid-1", "extra"] },
 					],
 				},
 			});
@@ -748,7 +744,7 @@ test("AI admin preserves still-valid models on refresh when one model is stale w
 	);
 
 	// Gateway drops the primary model; refresh via Kiểm tra kết nối
-	available = ["xkiro/still-valid-1", "codex/still-valid-2", "xkiro/extra"];
+	available = ["zai/still-valid-1", "codex/still-valid-2", "zai/extra"];
 	await main.getByRole("button", { name: "Kiểm tra kết nối" }).click();
 
 	// Must flag missing model, preserve remaining valid models in order, and NOT autosave
@@ -757,7 +753,7 @@ test("AI admin preserves still-valid models on refresh when one model is stale w
 	await expect(alert).toBeVisible();
 	await expect(alert).toContainText("codex/removed-primary");
 	await expect(main.getByLabel("Mô hình chính")).toHaveValue(
-		"xkiro/still-valid-1",
+		"zai/still-valid-1",
 	);
 	await expect(main.getByLabel("Mô hình dự phòng 1")).toHaveValue(
 		"codex/still-valid-2",
@@ -766,7 +762,7 @@ test("AI admin preserves still-valid models on refresh when one model is stale w
 
 	// Server still has stale saved order until explicit Save
 	await expect(main.locator("strong")).toHaveText(
-		"codex/removed-primary → xkiro/still-valid-1 → codex/still-valid-2",
+		"codex/removed-primary → zai/still-valid-1 → codex/still-valid-2",
 	);
 	expect(
 		await page.evaluate(
@@ -777,9 +773,9 @@ test("AI admin preserves still-valid models on refresh when one model is stale w
 	// Explicit save persists the preserved valid chain and clears the alert
 	await main.getByRole("button", { name: "Lưu cấu hình" }).click();
 	await expect.poll(() => saveCount).toBe(1);
-	expect(selected).toEqual(["xkiro/still-valid-1", "codex/still-valid-2"]);
+	expect(selected).toEqual(["zai/still-valid-1", "codex/still-valid-2"]);
 	await expect(main.getByRole("alert")).toHaveCount(0);
 	await expect(main.locator("strong")).toHaveText(
-		"xkiro/still-valid-1 → codex/still-valid-2",
+		"zai/still-valid-1 → codex/still-valid-2",
 	);
 });

@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import {
-	chatAiConfigured,
 	CLIPROXY_DEFAULT_MODELS,
+	chatAiConfigured,
 	clipProxyConfigured,
 	DEFAULT_CLIPROXY_BASE_URL,
 	resolveChatMode,
@@ -89,18 +89,16 @@ test("resolveChatProvider recognizes cliproxy spellings", () => {
 	);
 });
 
-test("resolveChatProvider keeps anthropic default and xKiro opt-in", () => {
-	expect(resolveChatProvider({})).toBe("anthropic");
+test("resolveChatProvider defaults to Z.ai and respects explicit providers", () => {
+	expect(resolveChatProvider({})).toBe("zai");
 	expect(resolveChatProvider({ ECOM_AI_CHAT_PROVIDER: "anthropic" })).toBe(
 		"anthropic",
 	);
-	expect(resolveChatProvider({ ECOM_AI_CHAT_PROVIDER: "xkiro" })).toBe("xkiro");
-	expect(resolveChatProvider({ ECOM_AI_CHAT_PROVIDER: "unknown" })).toBe(
-		"anthropic",
-	);
+	expect(resolveChatProvider({ ECOM_AI_CHAT_PROVIDER: "zai" })).toBe("zai");
+	expect(resolveChatProvider({ ECOM_AI_CHAT_PROVIDER: "unknown" })).toBe("zai");
 });
 
-test("resolveChatMode keeps strict default for cliproxy and hybrid for xKiro", () => {
+test("resolveChatMode keeps strict default for cliproxy and hybrid for Z.ai", () => {
 	expect(resolveChatMode({ ECOM_AI_CHAT_PROVIDER: "cliproxy" })).toBe("strict");
 	expect(
 		resolveChatMode({
@@ -108,8 +106,8 @@ test("resolveChatMode keeps strict default for cliproxy and hybrid for xKiro", (
 			ECOM_AI_CHAT_MODE: "hybrid",
 		}),
 	).toBe("hybrid");
-	expect(resolveChatMode({ ECOM_AI_CHAT_PROVIDER: "xkiro" })).toBe("hybrid");
-	expect(resolveChatMode({})).toBe("strict");
+	expect(resolveChatMode({ ECOM_AI_CHAT_PROVIDER: "zai" })).toBe("hybrid");
+	expect(resolveChatMode({})).toBe("hybrid");
 });
 
 // ---------------------------------------------------------------------------
@@ -176,7 +174,7 @@ test("resolveClipProxyBaseUrl rejects malformed extra params", () => {
 test("resolveClipProxyChatModels defaults to the approved ordered list", () => {
 	expect(resolveClipProxyChatModels({})).toEqual([
 		"codex/gpt-5-codex",
-		"xkiro/deepseek/deepseek-v4.1-flash",
+		"zai/glm-5.3",
 	]);
 	expect(CLIPROXY_DEFAULT_MODELS[0]).toBe("codex/gpt-5-codex");
 });
@@ -185,16 +183,16 @@ test("resolveClipProxyChatModels keeps configured order and dedupes", () => {
 	expect(
 		resolveClipProxyChatModels({
 			CLIPROXY_CHAT_MODELS:
-				"xkiro/deepseek/deepseek-v4.1-flash, codex/gpt-5-codex , codex/gpt-5-codex",
+				"zai/glm-5.3, codex/gpt-5-codex , codex/gpt-5-codex",
 		}),
-	).toEqual(["xkiro/deepseek/deepseek-v4.1-flash", "codex/gpt-5-codex"]);
+	).toEqual(["zai/glm-5.3", "codex/gpt-5-codex"]);
 });
 
 test("resolveClipProxyChatModels drops unapproved and malformed aliases", () => {
 	expect(
 		resolveClipProxyChatModels({
 			CLIPROXY_CHAT_MODELS:
-				"openai/gpt-4o,javascript:alert(1),codex/gpt-5-codex,codex/../../etc/passwd,xkiro/,codex/gpt-5",
+				"openai/gpt-4o,javascript:alert(1),codex/gpt-5-codex,codex/../../etc/passwd,zai/,codex/gpt-5",
 		}),
 	).toEqual(["codex/gpt-5-codex", "codex/gpt-5"]);
 });
@@ -215,7 +213,7 @@ test("an invalid configured alias list does not activate default accounts", () =
 test("clipProxyConfigured only reads the server gateway key", () => {
 	expect(clipProxyConfigured({ CLIPROXY_API_KEY: "gateway-key" })).toBe(true);
 	expect(clipProxyConfigured({ CLIPROXY_API_KEY: "  " })).toBe(false);
-	expect(clipProxyConfigured({ XKIRO_API_KEY: "gateway-key" })).toBe(false);
+	expect(clipProxyConfigured({ ZAI_API_KEY: "gateway-key" })).toBe(false);
 });
 
 test("chatAiConfigured follows the resolved chat provider", () => {
@@ -335,8 +333,8 @@ test("runClipProxyChatCompletion keeps redirects fail-closed and bounded", async
 
 test("runClipProxyChatCompletion follows the configured alias order on failover", async () => {
 	const gateway = startMockGateway((call) =>
-		call.body.model === "xkiro/deepseek/deepseek-v4.1-flash"
-			? completionPayload("xkiro/deepseek/deepseek-v4.1-flash")
+		call.body.model === "zai/glm-5.3"
+			? completionPayload("zai/glm-5.3")
 			: new Response("overloaded", { status: 503 }),
 	);
 	try {
@@ -351,17 +349,17 @@ test("runClipProxyChatCompletion follows the configured alias order on failover"
 
 		expect(gateway.calls.map((c) => c.body.model)).toEqual([
 			"codex/gpt-5-codex",
-			"xkiro/deepseek/deepseek-v4.1-flash",
+			"zai/glm-5.3",
 		]);
 		expect(result?.fallbackUsed).toBe(true);
-		expect(result?.model).toBe("xkiro/deepseek/deepseek-v4.1-flash");
+		expect(result?.model).toBe("zai/glm-5.3");
 	} finally {
 		gateway.stop();
 	}
 });
 
 test("a slow primary leaves time for all three fallbacks", async () => {
-	const models = ["codex/primary", "xkiro/second", "codex/third", "xkiro/last"];
+	const models = ["codex/primary", "zai/second", "codex/third", "zai/last"];
 	const calls: string[] = [];
 	const result = await runClipProxyChatCompletion({
 		systemPrompt: "sys",

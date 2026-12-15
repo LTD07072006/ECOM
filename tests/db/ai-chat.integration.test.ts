@@ -29,7 +29,7 @@ describe.skipIf(!run)(
 					if (replaceFallback) {
 						replaceFallback = false;
 						await saveChatSettings([]);
-						await saveChatSettings(["xkiro/qa-first", "custom-team/qa-model"], {
+						await saveChatSettings(["zai/qa-first", "custom-team/qa-model"], {
 							"custom-team": env.ECOM_AI_PROVIDER_URLS,
 						});
 					}
@@ -40,12 +40,8 @@ describe.skipIf(!run)(
 			const env = {
 				ECOM_AI_SETTINGS_DIR: dir,
 				ECOM_AI_PROVIDER_URLS: "https://gateway.example/v1",
-				ECOM_AI_CHAT_PROVIDER: "xkiro",
+				ECOM_AI_CHAT_PROVIDER: "cliproxy",
 				ECOM_AI_CHAT_MODE: "hybrid",
-				XKIRO_BASE_URL: base,
-				XKIRO_API_KEY: "qa",
-				XKIRO_CHAT_MODEL: "qa-default",
-				XKIRO_CHAT_FALLBACK_MODEL: "qa-default",
 				CLIPROXY_BASE_URL: base,
 				CLIPROXY_API_KEY: "qa",
 				CLIPROXY_CHAT_MODELS: "codex/qa-next",
@@ -70,9 +66,9 @@ describe.skipIf(!run)(
 				expect((await ask(true)).model).toBe("grounded-rules");
 				const models = [
 					"codex/qa-main",
-					"xkiro/qa-first",
+					"zai/qa-first",
 					"codex-team/qa-next",
-					"xkiro/qa-last",
+					"zai/qa-last",
 				];
 				await saveChatSettings(models);
 				expect((await ask(false)).model).toBe("grounded-rules");
@@ -82,8 +78,8 @@ describe.skipIf(!run)(
 				calls.length = 0;
 				await ask(true, true);
 				expect(calls.map((c) => c.model)).toEqual([
-					"xkiro/qa-first",
-					"xkiro/qa-last",
+					"zai/qa-first",
+					"zai/qa-last",
 				]);
 				const custom = "custom-team/qa-model";
 				await saveChatSettings([custom, "codex-team/qa-next"], {
@@ -98,22 +94,22 @@ describe.skipIf(!run)(
 				calls.length = 0;
 				expect((await ask(true, true)).model).toBe("grounded-rules");
 				expect(calls).toEqual([]);
-				await saveChatSettings(["xkiro/qa-first", custom], {
+				await saveChatSettings(["zai/qa-first", custom], {
 					"custom-team": env.ECOM_AI_PROVIDER_URLS,
 				});
 				replaceFallback = true;
 				await ask(true);
-				expect(calls.map((c) => c.model)).toEqual(["xkiro/qa-first"]);
+				expect(calls.map((c) => c.model)).toEqual(["zai/qa-first"]);
 				delete process.env.ECOM_AI_SETTINGS_DIR;
 				await ask(true);
-				expect(calls.at(-1)).toEqual({ model: "qa-default", strict: false });
+				expect(calls.at(-1)).toEqual({ model: "codex/qa-next", strict: false });
 				process.env.ECOM_AI_CHAT_PROVIDER = "cliproxy";
 				calls.length = 0;
 				expect((await ask(true, true)).model).toBe("grounded-rules");
 				expect(calls).toEqual([]);
-				process.env.CLIPROXY_CHAT_MODELS = "codex/qa-next,xkiro/qa-first";
+				process.env.CLIPROXY_CHAT_MODELS = "codex/qa-next,zai/qa-first";
 				await ask(true, true);
-				expect(calls).toEqual([{ model: "xkiro/qa-first", strict: false }]);
+				expect(calls).toEqual([{ model: "zai/qa-first", strict: false }]);
 			} finally {
 				server.stop(true);
 				for (const [k, v] of old)
