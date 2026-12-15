@@ -52,7 +52,7 @@ Mỗi trang là một payload ArcGIS (`features[].attributes`, `geometry.x`/`geo
 
 Lỗi tạm thời được thử lại **có giới hạn**: tối đa 3 lần, timeout 60 giây mỗi lần (`--timeout 5..300`), nghỉ 1s rồi 3s, chỉ cho timeout/`URLError`/HTTP 429/500/502/503/504. Lỗi 4xx khác, JSON hỏng và `error` của dịch vụ dừng ngay. Dịch vụ nguội có thể vẫn quá 3 lần; khi đó chạy lại sau, không có nhánh tự bịa dữ liệu.
 
-Không có ghi một phần: mọi nội dung (`points.geojson`, `report.json`, `preview.html`) được dựng xong trong bộ nhớ, ghi vào thư mục tạm rồi đổi tên thành `--out`. `--out` phải là thư mục mới và bị từ chối nếu nằm trong `public/` (kể cả qua `resolve()`); tệp công bố không bị thay.
+Không có ghi một phần: mọi nội dung (`points.geojson`, `report.json`, `preview.html`) được dựng xong trong bộ nhớ, ghi vào thư mục tạm rồi đổi tên thành `--out`. `--out` phải là thư mục mới ngoài dự án, kể cả sau khi giải liên kết tượng trưng. Không ghi vào Git, máy chủ web hay ổ đồng bộ công khai.
 
 ## Tọa độ và gán phường, xã
 
@@ -111,7 +111,7 @@ Chống đầu vào độc hại:
 bun test scripts/hue/gis191.test.ts
 ```
 
-24 trường hợp, 153 phép kiểm, chỉ Python 3 stdlib và `bun`, không cần mạng. Bao gồm: nhập 2 trang đầy + 1 trang ngắn; đúng bộ trường; `tenLoaiHinh` vào `legalForm` và `kind` rỗng; buộc quyền/ngày/URL và thư mục mới; `--live` thiếu ngày hoặc thiếu quyền bị từ chối; `--live` + `--pages` bị từ chối; không tự gọi mạng khi thiếu `--live`; `--fetch-plan` in URL tối thiểu; **transport giả** cho `--live` (không mở socket) kiểm tra endpoint cố định, trường tối thiểu, đối chiếu count, thử lại timeout + 504, dừng sau 3 lần và không ghi gì, count lệch bị từ chối; các kiểm tra trang lặp/cụt/thiếu offset/trường bắt buộc; loại trục hoán đổi và điểm ngoài địa giới; lượng hóa mã trùng/ứng viên/chi nhánh khai báo; không rò thuộc tính cá nhân; `preview.html` thoát tên độc hại, không tài nguyên ngoài, có VI/EN; từ chối ghi vào `public/`.
+25 trường hợp, 155 phép kiểm, chỉ Python 3 stdlib và `bun`, không cần mạng. Bao gồm: nhập 2 trang đầy + 1 trang ngắn; đúng bộ trường; `tenLoaiHinh` vào `legalForm` và `kind` rỗng; buộc quyền/ngày/URL và thư mục mới; `--live` thiếu ngày hoặc thiếu quyền bị từ chối; `--live` + `--pages` bị từ chối; không tự gọi mạng khi thiếu `--live`; `--fetch-plan` in URL tối thiểu; **transport giả** cho `--live` (không mở socket) kiểm tra endpoint cố định, trường tối thiểu, đối chiếu count, thử lại timeout + 504, dừng sau 3 lần và không ghi gì, count lệch bị từ chối; các kiểm tra trang lặp/cụt/thiếu offset/trường bắt buộc; loại trục hoán đổi và điểm ngoài địa giới; lượng hóa mã trùng/ứng viên/chi nhánh khai báo; không rò thuộc tính cá nhân; `preview.html` thoát tên độc hại, không tài nguyên ngoài, có VI/EN; từ chối ghi vào `public/` và những thư mục khác trong dự án.
 
 Không có lần gọi thật nào trong bộ kiểm thử hay trong lần thay đổi này.
 

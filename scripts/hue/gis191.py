@@ -20,7 +20,7 @@ and imported offline; `--fetch-plan N` prints the page URLs without fetching.
 Output is `points.geojson`, `report.json` and a standalone `preview.html` in a
 new `--out` directory. All content is built before anything is written and the
 directory appears by rename, so a failed run leaves no partial output. Targets
-inside `public/` are refused: this importer never replaces a published file.
+inside the project are refused: private results must stay outside version control.
 
 `preview.html` opens with no server and no network: points over ward outlines,
 search, zoom, a detail panel, and bilingual VI/EN text. Source text is embedded
@@ -734,6 +734,8 @@ def main() -> int:
         return refuse(
             f"--out {args.out} is inside public/; published files are not replaced"
         )
+    if target == ROOT or ROOT in target.parents:
+        return refuse("--out must be outside the project; keep private data out of Git")
     if target.exists():
         return refuse("--out must be a new directory")
     pages_dir = args.pages

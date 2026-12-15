@@ -184,8 +184,14 @@ describe("hue sights · photographs on disk", () => {
 		}
 	});
 
-	test("public/hue/sights holds only the credited webp files", () => {
-		const names = readdirSync(sightsDir);
+	test("the public photo folder contains matching credits and only licensed files", () => {
+		const credits = JSON.parse(
+			readFileSync(join(sightsDir, "credits.json"), "utf8"),
+		);
+		expect(credits).toEqual(sights.map(({ photo }) => photo));
+		const names = readdirSync(sightsDir).filter(
+			(name) => name !== "credits.json",
+		);
 		expect(names.filter((name) => !name.endsWith(".webp"))).toEqual([]);
 		expect(names.sort()).toEqual(
 			sights

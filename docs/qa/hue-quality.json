@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "requirement": "HUE-25",
-  "generatedAt": "2026-12-15T19:18:18Z",
-  "auditSha": "7534c858cc7a69975123283d6ad3604dcc9fe364",
+  "generatedAt": "2026-12-15T20:07:57Z",
+  "auditSha": "7fd8608e9f902593fe081fb7230571ab8c278ac3",
   "command": "uv run --with shapely --with pyproj --with numpy scripts/hue/quality.py",
   "scope": {
     "data": "public/hue",
@@ -1275,8 +1275,8 @@
   "status": "pass",
   "changes": {
     "previous": {
-      "generatedAt": "2026-12-15T19:04:23Z",
-      "auditSha": "8fe0d970f7c57498cf53c74d29a7dadbbd7cdd34",
+      "generatedAt": "2026-12-15T11:36:28Z",
+      "auditSha": "6c332c254f53a72e959864468ed8471a6e734b60",
       "status": "pass"
     },
     "datasets": {
@@ -1299,15 +1299,15 @@
         "sha256Changed": false
       },
       "pois": {
-        "featuresBefore": 2935,
+        "featuresBefore": 2936,
         "featuresAfter": 2935,
-        "delta": 0,
-        "sha256Changed": false
+        "delta": -1,
+        "sha256Changed": true
       },
       "companies": {
-        "featuresBefore": 1011,
+        "featuresBefore": 19,
         "featuresAfter": 970,
-        "delta": -41,
+        "delta": 951,
         "sha256Changed": true
       }
     },
@@ -1333,14 +1333,14 @@
         "delta": 0
       },
       "pois": {
-        "before": 2935,
+        "before": 2936,
         "after": 2935,
-        "delta": 0
+        "delta": -1
       },
       "companies": {
-        "before": 1011,
+        "before": 19,
         "after": 970,
-        "delta": -41
+        "delta": 951
       },
       "population": {
         "before": 1432986,

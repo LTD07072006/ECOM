@@ -877,6 +877,16 @@ describe("gis191 local preview", () => {
 	});
 });
 
+test("rejects private output anywhere in the project before loading any pages", () => {
+	const target = stage({});
+	const result = run(target, [], {
+		out: join(root, "data", "hue191"),
+		pages: null,
+	});
+	expect(result.exitCode).toBe(2);
+	expect(result.stdout).toContain("outside the project");
+});
+
 test("refuses to write inside public/ and leaves published files alone", () => {
 	const target = stage({ 0: { features: [inside(1)] } });
 	const published = join(root, "public/hue/companies.geojson");
