@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "requirement": "HUE-25",
   "generatedAt": "2026-12-15T11:36:28Z",
-  "baseSha": "6c332c254f53a72e959864468ed8471a6e734b60",
+  "auditSha": "6c332c254f53a72e959864468ed8471a6e734b60",
   "command": "uv run --with shapely --with pyproj --with numpy scripts/hue/quality.py",
   "scope": {
     "data": "public/hue",
@@ -1245,7 +1245,7 @@
   "changes": {
     "previous": {
       "generatedAt": "2026-12-15T11:32:40Z",
-      "baseSha": "b1afeb928bac7dbadd92b6c371adf6b59641b5af",
+      "auditSha": "b1afeb928bac7dbadd92b6c371adf6b59641b5af",
       "status": "pass"
     },
     "datasets": {

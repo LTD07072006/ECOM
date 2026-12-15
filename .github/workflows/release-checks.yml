@@ -11,6 +11,8 @@ permissions:
 jobs:
   required:
     name: Required release checks
+    needs: hue-quality
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 35
     env:
@@ -21,6 +23,9 @@ jobs:
       INQUIRY_PRIVACY_CONTROLLER: ECOM test operator
       INQUIRY_PRIVACY_EMAIL: privacy@example.test
     steps:
+      - name: Require passing Huế data quality
+        if: needs.hue-quality.result != 'success'
+        run: exit 1
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false

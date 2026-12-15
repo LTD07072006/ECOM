@@ -407,6 +407,7 @@ describe("Huế data quality gate (HUE-25)", () => {
 		const { dir, report } = snapshot(data);
 		const first = quality(dir, report);
 		expect(first.report.changes).toMatchObject({ previous: null });
+		expect(first.report).toHaveProperty("auditSha");
 
 		data.pois.push(point("node/4", "10001", [107.006, 16.006]));
 		const { dir: again } = snapshot(data);

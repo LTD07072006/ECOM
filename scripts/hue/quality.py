@@ -764,7 +764,7 @@ def audit(data_dir: Path, catalogue_path: Path) -> dict[str, Any]:
         "schemaVersion": 1,
         "requirement": "HUE-25",
         "generatedAt": datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z"),
-        "baseSha": base_sha(),
+        "auditSha": base_sha(),
         "command": "uv run --with shapely --with pyproj --with numpy scripts/hue/quality.py",
         "scope": {
             "data": "public/hue",
@@ -824,7 +824,7 @@ def diff(previous: dict[str, Any] | None, current: dict[str, Any]) -> dict[str, 
     changes: dict[str, Any] = {
         "previous": {
             "generatedAt": previous.get("generatedAt"),
-            "baseSha": previous.get("baseSha"),
+            "auditSha": previous.get("auditSha", previous.get("baseSha")),
             "status": previous.get("status"),
         },
         "datasets": {},
