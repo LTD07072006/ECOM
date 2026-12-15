@@ -710,6 +710,7 @@ export function HueWorkspace({ version }: { version: string }) {
 			<MarketAnalysis
 				map={map}
 				raw={territory}
+				restricted={scope.excludedCodes.length > 0}
 				data={mapData}
 				industry={industryKind}
 				onIndustry={setIndustryKind}

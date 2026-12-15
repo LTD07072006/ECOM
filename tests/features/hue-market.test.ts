@@ -665,6 +665,13 @@ describe("MarketAnalysis markup", () => {
 		expect(html).not.toContain("Quán cà phê sông Hương");
 		expect(html).toContain("Giáo dục</dt><dd>1</dd>");
 	});
+	test("names the filtered territory and distinguishes a POI at the centre", () => {
+		const html = render("vi", { centers: [center], restricted: true });
+		expect(html).toContain("Chỉ tính điểm trong các địa bàn đang lọc");
+		expect(html).toContain("Đã tính cả điểm trùng tâm");
+		expect(html).toContain("Gần nhất khác tọa độ tâm");
+		expect(html).toContain("400 m");
+	});
 	test("one centre reports competitors, density, support and roads", () => {
 		const html = render("vi", { centers: [center] });
 		expect(html).toContain("Bán kính 1 km");

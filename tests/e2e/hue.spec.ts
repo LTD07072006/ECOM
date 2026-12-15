@@ -57,6 +57,23 @@ test("Huế reconciles the industry heat layer, comparison, survey and coffee we
 		".hue-market-center dl:first-of-type > div:first-child dd",
 	);
 	await expect(counts).toHaveText(["56", "96"]);
+	const centres = page.locator(".hue-market-center");
+	for (const [i, metres, road, support] of [
+		[0, "17 m", "Nguyễn Trãi", ["12", "7", "59"]],
+		[1, "109 m", "Lê Lợi", ["13", "146", "22"]],
+	] as const) {
+		const group = centres.nth(i);
+		await expect(group).toContainText("Đã tính cả điểm trùng tâm");
+		await expect(group.locator("dl").first()).toContainText(metres);
+		await expect(group).toContainText(road);
+		await expect(group.locator("dl").nth(1).locator("dd")).toHaveText([
+			...support,
+		]);
+	}
+	await page.locator("#hue-ward-metric").selectOption("density");
+	await expect(page).toHaveURL(
+		(url) => url.searchParams.get("metric") === "density",
+	);
 	await page.locator(".hue-survey-chips button").first().click();
 	await expect(counts).not.toHaveText(["56", "96"]);
 	await page.locator(".hue-survey-chips button").nth(2).click();
@@ -65,6 +82,9 @@ test("Huế reconciles the industry heat layer, comparison, survey and coffee we
 		.locator(".hue-market-chip")
 		.filter({ hasText: "Tất cả POI" })
 		.click();
+	await expect(
+		page.locator(".hue-survey-table tbody tr td:first-of-type"),
+	).toHaveText(["310", "728"]);
 	await expect(table).toContainText("488");
 	await expect(table).toContainText("978");
 	await expect(page.locator(".hue-market")).toContainText("Đang vẽ 2.936 điểm");

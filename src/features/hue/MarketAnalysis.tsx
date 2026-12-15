@@ -54,6 +54,11 @@ const copy = {
 		densityLabel: "Mật độ",
 		densityUnit: "điểm/km²",
 		nearestLabel: "Gần nhất",
+		away: "Gần nhất khác tọa độ tâm",
+		atCenter: "Đã tính cả điểm trùng tâm trong tổng số.",
+		restricted:
+			"Chỉ tính điểm trong các địa bàn đang lọc. Mật độ vẫn chia cho toàn bộ diện tích vòng tròn.",
+		noRoads: "Chưa ghi nhận đường chính trong vòng.",
 		listHeading: "Danh sách theo khoảng cách",
 		supportHeading: "Dịch vụ bổ trợ trong vòng",
 		roadsHeading: "Đường chính lân cận",
@@ -98,6 +103,11 @@ const copy = {
 		densityLabel: "Density",
 		densityUnit: "points/km²",
 		nearestLabel: "Nearest",
+		away: "Nearest away from the centre",
+		atCenter: "The total includes points at the centre.",
+		restricted:
+			"Only points in the filtered wards are counted. Density still uses the entire circle.",
+		noRoads: "No main road recorded in this radius.",
 		listHeading: "By distance",
 		supportHeading: "Supporting services in radius",
 		roadsHeading: "Main roads nearby",
@@ -137,6 +147,7 @@ export type MarketAnalysisProps = {
 	radiusKm: number;
 	/** The POI layer switch; heat is only meaningful while it is on. */
 	visible: boolean;
+	restricted?: boolean;
 	onSelect: (selection: Selection) => void;
 };
 
@@ -156,6 +167,7 @@ export function MarketAnalysis({
 	centers,
 	radiusKm,
 	visible,
+	restricted = false,
 	onSelect,
 }: MarketAnalysisProps) {
 	const locale = useLocale();
@@ -320,6 +332,9 @@ export function MarketAnalysis({
 
 				<div className="hue-panel hue-market-panel">
 					<h3>{text.centresHeading}</h3>
+					{restricted && centers.length > 0 && (
+						<p className="hue-market-warn">{text.restricted}</p>
+					)}
 					{!raw.pois ? (
 						<p className="hue-hint">{missing}</p>
 					) : centers.length === 0 ? (
@@ -329,6 +344,10 @@ export function MarketAnalysis({
 					) : (
 						<div className="hue-market-centres">
 							{analyses.map((analysis, index) => {
+								const atCenter = analysis.nearest?.distanceKm === 0;
+								const nearest = analysis.competitors.find(
+									(c) => c.distanceKm > 0,
+								);
 								const shownList = analysis.competitors.slice(0, listLimit);
 								const hidden = analysis.competitors.length - shownList.length;
 								return (
@@ -355,14 +374,15 @@ export function MarketAnalysis({
 												</dd>
 											</div>
 											<div>
-												<dt>{text.nearestLabel}</dt>
+												<dt>{atCenter ? text.away : text.nearestLabel}</dt>
 												<dd>
-													{analysis.nearest
-														? `${analysis.nearest.name || kindLabel(analysis.nearest.kind, locale)} · ${formatDistance(analysis.nearest.distanceKm, locale)}`
+													{nearest
+														? `${nearest.name || kindLabel(nearest.kind, locale)} · ${formatDistance(nearest.distanceKm, locale)}`
 														: text.noCompetitors}
 												</dd>
 											</div>
 										</dl>
+										{atCenter && <p className="hue-hint">{text.atCenter}</p>}
 										{analysis.sparse ? (
 											<p className="hue-market-warn">
 												{fill(text.sparse, {
@@ -432,7 +452,7 @@ export function MarketAnalysis({
 												))}
 											</ul>
 										) : (
-											<p className="hue-hint">{text.noCompetitors}</p>
+											<p className="hue-hint">{text.noRoads}</p>
 										)}
 										<p className="hue-hint">{text.straightLine}</p>
 									</article>
