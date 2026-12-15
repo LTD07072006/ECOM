@@ -305,6 +305,31 @@ async function measureStep(
 						scores.join("|") === spec.previous.join("|")
 					)
 						return false;
+					const visibleScores = Array.from(
+						document.querySelectorAll(".hue-site-pin output"),
+					);
+					if (
+						visibleScores.length !== scores.length ||
+						!visibleScores.every((cell, index) => {
+							const rect = cell.getBoundingClientRect();
+							return (
+								norm(cell.textContent) === scores[index] &&
+								rect.width > 0 &&
+								rect.height > 0 &&
+								rect.top >= 0 &&
+								rect.bottom <= innerHeight &&
+								rect.left >= 0 &&
+								rect.right <= innerWidth &&
+								cell.contains(
+									document.elementFromPoint(
+										rect.left + rect.width / 2,
+										rect.top + rect.height / 2,
+									),
+								)
+							);
+						})
+					)
+						return false;
 					const pressed = readPressed();
 					const wanted = labels.map(
 						(label) => `${label}=${label === spec.pressed}`,
@@ -767,7 +792,7 @@ async function main() {
 			commands: [
 				"bun install --frozen-lockfile",
 				"bun run build",
-				"bun run scripts/start-standalone.ts --hostname 127.0.0.1 --port 3418",
+				`bun run scripts/start-standalone.ts --hostname 127.0.0.1 --port ${new URL(args.origin).port}`,
 			],
 			notes:
 				"Next.js production standalone build; no .env file, no DATABASE_URL, no WeMap token",
@@ -785,7 +810,7 @@ async function main() {
 			click:
 				"real trusted click: Playwright dispatches pointer/mouse input through CDP, the page timestamps pointerdown",
 			measurement:
-				"t0 = performance.now() at the capture-phase pointerdown of the click; assertion polled once per animation frame (no timer, no sleep) until the expected `.hue-site-total td` texts match AND differ from the previous radius AND the clicked radius button is aria-pressed; then two more animation frames, t1 = the second frame's rAF timestamp. Wall time = t1 - t0, i.e. click to the frame that paints the result.",
+				"t0 = performance.now() at the capture-phase pointerdown of the click; assertion polled once per animation frame (no timer, no sleep) until the expected `.hue-site-total td` texts match AND differ from the previous radius AND all matching pin scores are on screen and unobscured at their centres AND the clicked radius button is aria-pressed; then two more animation frames, t1 = the second frame's rAF timestamp. Wall time = t1 - t0, i.e. click to the frame that paints the result.",
 			expectedValues:
 				"recomputed from this tree's src/features/hue/site-score.ts + wards.ts (formatWardNumber, vi, 2 decimals) — the DOM must match the modules, and the radius numbers must change",
 			percentile: "nearest rank: sorted[ceil(p/100 * n) - 1]",

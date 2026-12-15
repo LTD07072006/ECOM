@@ -108,9 +108,12 @@ test("Huế compares three centres, sectors, gaps and a map pin offline", async 
 	await expect(page.locator(".hue-scope-stats")).toContainText("30.444", {
 		timeout: 30000,
 	});
+	await page.setViewportSize({ width: 1366, height: 768 });
 	await click("Chấm vị trí");
 	await click("So sánh 3 quán mẫu");
 	const table = page.locator(".hue-site-table");
+	for (const score of await page.locator(".hue-site-pin output").all())
+		await expect(score).toBeInViewport({ ratio: 1 });
 	await expect(page.locator(".hue-site-pin output")).toHaveText([
 		"64,21",
 		"64,61",

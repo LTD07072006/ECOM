@@ -84,8 +84,9 @@ export function useFieldwork(data: Data, map: WemapMap | null) {
 	useEffect(() => {
 		if (!map || typeof IntersectionObserver === "undefined") return;
 		const observer = new IntersectionObserver(
-			([entry]) => setInView(entry.isIntersecting),
-			{ rootMargin: "-64px 0px 0px" },
+			// The sticky header can leave a sliver of canvas above the panel.
+			([entry]) => setInView(entry.intersectionRatio >= 0.25),
+			{ threshold: 0.25 },
 		);
 		observer.observe(map.getCanvas());
 		return () => observer.disconnect();
