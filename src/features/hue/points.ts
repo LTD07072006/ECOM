@@ -29,10 +29,10 @@ export type PointProperties = {
 	siteType: string | null;
 	/** null means the source says nothing — never read it as "outside". */
 	inIndustrialPark: boolean | null;
-	/** The 17 published company points keep sample=true or omit it. */
+	/** False only for points excluded from the analytical sample. */
 	sample: boolean;
 	establishment: boolean;
-	/** `overture` for the 992 Places sites; null for an OSM point. */
+	/** `overture` for Places sites; null for an OSM point. */
 	source: string | null;
 	/** ISO date the source released the record, when it publishes one. */
 	sourceDate: string | null;
@@ -795,11 +795,19 @@ export function verificationCounts(
 	}));
 }
 
-export function siteTypeCounts(data: Data): KindCount[] {
+export function siteTypeLabel(kind: string, locale: Locale) {
+	if (kind === "osm-company")
+		return locale === "vi" ? "Điểm công ty OSM" : "OSM company point";
+	if (kind === "overture-place")
+		return locale === "vi" ? "Cơ sở Overture" : "Overture establishment";
+	return kind;
+}
+
+export function siteTypeCounts(data: Data, includeReview = false): KindCount[] {
 	const counts = new Map<string, number>();
 	for (const feature of data.companies?.features ?? []) {
-		const { siteType } = pointProperties(feature);
-		if (!siteType) continue;
+		const { siteType, sample } = pointProperties(feature);
+		if (!siteType || (!includeReview && !sample)) continue;
 		counts.set(siteType, (counts.get(siteType) ?? 0) + 1);
 	}
 	return [...counts]

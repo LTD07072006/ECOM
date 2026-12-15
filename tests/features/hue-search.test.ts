@@ -108,6 +108,23 @@ const allVisible: Record<Layer, boolean> = {
 
 const index = buildHueIndex(data, allVisible);
 
+test("business search accepts both industry labels and the original code", () => {
+	const sites = buildHueIndex(
+		{
+			companies: collection([
+				point("overture/example", "Nam", "real_estate_service", "19777"),
+			]),
+		},
+		allVisible,
+	);
+	for (const label of [
+		"dich vu bat dong san",
+		"Real estate service",
+		"real_estate_service",
+	])
+		expect(searchHue(sites, label, { scope: "companies" }).total).toBe(1);
+});
+
 /** 45 cafés, none named, to page through the 30-row page size. */
 const cafeIndex = buildHueIndex(
 	{

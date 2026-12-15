@@ -587,7 +587,7 @@ test("Huế draws data received during SDK startup and supports keyboard drill-d
 		"collapsed",
 	);
 	await page
-		.getByRole("checkbox", { name: /Điểm công ty/ })
+		.getByRole("checkbox", { name: /Công ty và cơ sở/ })
 		.uncheck({ timeout: 4500 });
 	await expect(page.locator(".hue-point-name")).toHaveCount(0);
 	await search.fill("cho dong ba");

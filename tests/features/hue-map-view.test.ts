@@ -185,12 +185,12 @@ describe("market pins", () => {
 	});
 
 	test("company names and pins appear only near, never at full extent", () => {
-		// Above the overview zoom, so 1,009 rings never blanket the city map.
+		// Above the overview zoom, so 968 rings never blanket the city map.
 		expect(wemapCompanyPinZoom).toBeGreaterThan(wemapLabelZoom.wards);
 		expect(wemapLabelZoom.companies).toBeGreaterThan(wemapCompanyPinZoom);
 		expect(layer("hue-companies-name")?.minzoom).toBe(wemapLabelZoom.companies);
 		expect(layer("hue-companies-dot")?.minzoom).toBe(wemapCompanyPinZoom);
-		// The 1,009 purple sites stay a small ring, so a POI dot stays readable.
+		// The 968 purple sites stay a small ring, so a POI dot stays readable.
 		expect(typeof layer("hue-companies-dot")?.paint?.["circle-radius"]).toBe(
 			"number",
 		);

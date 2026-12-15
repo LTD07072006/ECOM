@@ -144,6 +144,7 @@ describe("business detail", () => {
 		expect(html).toContain("/hue/CDLA-Permissive-2.0.txt");
 		expect(html).toContain(String(overture.properties?.id));
 		expect(html).toContain("Mã GERS (Overture)");
+		expect(html).toContain("Cơ sở Overture");
 		expect(html).toContain("Độ tin cậy của nguồn");
 		expect(html).toContain(
 			new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 4 }).format(
@@ -161,6 +162,7 @@ describe("business detail", () => {
 		expect(html).toContain("03/12/2026");
 		expect(html).toContain("OpenStreetMap");
 		expect(html).toContain("Minh họa ngành");
+		expect(html).toContain("Điểm công ty OSM");
 		expect(html).not.toContain("Overture Maps Places");
 		expect(html).not.toContain("Mã GERS");
 	});

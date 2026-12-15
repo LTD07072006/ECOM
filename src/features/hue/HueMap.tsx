@@ -54,7 +54,7 @@ const copy = {
 		area: "Diện tích",
 		density: "Mật độ",
 		pois: "Điểm dịch vụ",
-		companies: "Điểm công ty (mẫu)",
+		companies: "Điểm kinh doanh (mẫu)",
 		noPoints: "Chưa có điểm trong mẫu",
 		people: "người",
 		km2: "km²",
@@ -66,7 +66,7 @@ const copy = {
 		overlapHint: "Nhiều điểm cùng tọa độ. Mỗi điểm vẫn giữ vị trí gốc.",
 		overlapClose: "Đóng danh sách chọn",
 		pointDataset: "Điểm dịch vụ",
-		companyDataset: "Điểm công ty (mẫu)",
+		companyDataset: "Điểm kinh doanh (mẫu)",
 	},
 	en: {
 		mapLabel: "Huế city map",
@@ -95,7 +95,7 @@ const copy = {
 		area: "Area",
 		density: "Density",
 		pois: "Service points",
-		companies: "Company points (sample)",
+		companies: "Sample business sites",
 		noPoints: "No points in the sample",
 		people: "people",
 		km2: "km²",
@@ -108,7 +108,7 @@ const copy = {
 			"Several points share these coordinates. Each one keeps its source position.",
 		overlapClose: "Close the chooser",
 		pointDataset: "Service point",
-		companyDataset: "Company point (sample)",
+		companyDataset: "Sample business site",
 	},
 } as const;
 

@@ -72,7 +72,7 @@ export type WorkspaceCopy = {
 const vi: WorkspaceCopy = {
 	heroTitle: "Thị trường thành phố Huế",
 	heroLede:
-		"Khảo sát 40 phường, xã theo dân số hồ sơ năm 2025, mạng đường, điểm dịch vụ và 1.011 điểm công ty, cơ sở từ OSM và Overture Places.",
+		"Khảo sát 40 phường, xã theo dân số hồ sơ năm 2025, mạng đường, điểm dịch vụ và 968 điểm kinh doanh mẫu (17 điểm công ty OSM, 951 cơ sở Overture Places).",
 	panels: {
 		layers: "Lớp dữ liệu",
 		wards: "Phường, xã",
@@ -183,7 +183,7 @@ const vi: WorkspaceCopy = {
 					label: "Overture Maps Places",
 					href: "https://docs.overturemaps.org/guides/places/",
 				},
-				" (18/11/2026), 992 điểm, nguồn meta và Overture, theo ",
+				" (18/11/2026), 951 điểm, nguồn meta và Overture, theo ",
 				{
 					label: "CDLA-Permissive-2.0",
 					href: "/hue/CDLA-Permissive-2.0.txt",
@@ -204,7 +204,7 @@ const vi: WorkspaceCopy = {
 const en: WorkspaceCopy = {
 	heroTitle: "Huế city market",
 	heroLede:
-		"A study of 40 wards and communes: 2025 profile population, the road network, service points and 1,011 business and site points from OSM and Overture Places.",
+		"A study of 40 wards and communes: 2025 profile population, the road network, service points and 968 sample sites (17 OSM company points, 951 Overture establishments).",
 	panels: {
 		layers: "Map layers",
 		wards: "Wards and communes",
@@ -316,7 +316,7 @@ const en: WorkspaceCopy = {
 					label: "Overture Maps Places",
 					href: "https://docs.overturemaps.org/guides/places/",
 				},
-				" (18/11/2026), 992 points, meta and Overture sources, under ",
+				" (18/11/2026), 951 points, meta and Overture sources, under ",
 				{
 					label: "CDLA-Permissive-2.0",
 					href: "/hue/CDLA-Permissive-2.0.txt",

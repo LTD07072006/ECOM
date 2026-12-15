@@ -89,7 +89,7 @@ export const wemapLabelZoom = {
 } as const;
 
 /**
- * The 1,009 purple sites cover the city, so their rings start one step before
+ * The 968 purple sites cover the city, so their rings start one step before
  * their names: at the overview they would hide every POI dot and label.
  */
 export const wemapCompanyPinZoom = 13;
@@ -498,7 +498,7 @@ export function wemapLayers(): Record<string, unknown>[] {
 				"circle-stroke-width": 1,
 			},
 		},
-		// A company is a hollow ring, not another filled dot: the 1,009 sample
+		// A company is a hollow ring, not another filled dot: the sample
 		// sites stay readable inside a POI cloud and keep their own click target.
 		// They only appear near, so the overview stays a POI map.
 		{

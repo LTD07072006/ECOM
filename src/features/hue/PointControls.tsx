@@ -32,6 +32,7 @@ import {
 	radiusOptions,
 	type SurveyPoint,
 	siteTypeCounts,
+	siteTypeLabel,
 	surveyPointFrom,
 	surveyStorageKey,
 	type Verification,
@@ -160,7 +161,10 @@ export function PointControls({
 		[data.companies],
 	);
 	const verifications = useMemo(() => verificationCounts(data), [data]);
-	const siteTypes = useMemo(() => siteTypeCounts(data), [data]);
+	const siteTypes = useMemo(
+		() => siteTypeCounts(data, filters.includeReview),
+		[data, filters.includeReview],
+	);
 	const industrial = useMemo(() => industrialCounts(data), [data]);
 	const counts = useMemo(() => businessCounts(data), [data]);
 	const filtered = useMemo(() => filterPoints(data, filters), [data, filters]);
@@ -368,7 +372,7 @@ export function PointControls({
 									onChange={() => toggleSiteType(entry.kind)}
 								/>
 								<span>
-									{entry.kind} ({number(entry.count)})
+									{siteTypeLabel(entry.kind, locale)} ({number(entry.count)})
 								</span>
 							</label>
 						))}
@@ -538,7 +542,7 @@ const detailCopy = {
 		saved: "Đã lưu. Bỏ khỏi danh sách khảo sát",
 		savedStatus: "Đã lưu điểm cần khảo sát.",
 		removedStatus: "Đã bỏ điểm khỏi danh sách khảo sát.",
-		sample: "Thuộc mẫu điểm công ty đã công bố",
+		sample: "Thuộc mẫu điểm kinh doanh đã công bố",
 		candidate: "Ngoài mẫu, cần duyệt trước khi dùng",
 		disclosure:
 			"Điểm từ OpenStreetMap, không phải hồ sơ đăng ký kinh doanh. Tọa độ chưa xác định không hiển thị trên bản đồ.",
@@ -580,7 +584,7 @@ const detailCopy = {
 		saved: "Saved. Remove from the survey list",
 		savedStatus: "Saved as a survey point.",
 		removedStatus: "Removed from the survey list.",
-		sample: "Part of the published company sample",
+		sample: "Part of the published business site sample",
 		candidate: "Outside the sample; review before use",
 		disclosure:
 			"A point from OpenStreetMap, not a business-registry record. Points without coordinates are not drawn on the map.",
@@ -807,7 +811,11 @@ export function PointDetail({
 						</div>
 						<div>
 							<dt>{copy.siteType}</dt>
-							<dd>{props.siteType ?? copy.missing}</dd>
+							<dd>
+								{props.siteType
+									? siteTypeLabel(props.siteType, locale)
+									: copy.missing}
+							</dd>
 						</div>
 						<div>
 							<dt>{copy.industrial}</dt>

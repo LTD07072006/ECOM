@@ -6,7 +6,7 @@
 
 | Phút | Thao tác | Điều cần chỉ ra |
 |---|---|---|
-| 0–1 | Mở Huế, đợi hàng thống kê hiện 30.444 đoạn đường. Chỉ nguồn ở cuối trang. | SDK WeMap vẽ dữ liệu địa phương. 40 phường, xã; 1.432.986 người theo hồ sơ 2025. Ranh giới OCHA 18/02/2026. 2.935 POI từ OSM/HOT 03/12/2026 sau khi loại một điểm chỉ dẫn ở nguồn, và 1.009 điểm kinh doanh mẫu: 992 Overture 18/11/2026 cộng 17 node OSM 03/12/2026. |
+| 0–1 | Mở Huế, đợi hàng thống kê hiện 30.444 đoạn đường. Chỉ nguồn ở cuối trang. | SDK WeMap vẽ dữ liệu địa phương. 40 phường, xã; 1.432.986 người theo hồ sơ 2025. Ranh giới OCHA 18/02/2026. 2.935 POI từ OSM/HOT 03/12/2026 sau khi loại một điểm chỉ dẫn ở nguồn, và 968 điểm kinh doanh mẫu: 951 Overture 18/11/2026 cộng 17 node OSM 03/12/2026. |
 | 1–2 | Mở **Phường, xã**. Đổi **Dân số hồ sơ** sang **Mật độ dân số**. Thêm Phú Xuân và Thuận Hóa vào bảng so sánh. | Phú Xuân đông dân hơn (130.247 so với 98.923), nhưng mật độ thấp hơn (12.548 so với 13.068 người/km²). So sánh không phải cô lập địa bàn. |
 | 2–3 | Tìm `cau phu xuan`, chọn tuyến cầu rồi đóng. Tìm `kiet 2 le thanh ton`, chọn kiệt. | Tuyến cầu gồm ba đoạn. Kiệt hiện từ zoom 14. Bộ lọc chỉ giữ kiệt có tên sẽ ẩn đường chính; bỏ lọc trước khi phân tích tiếp cận. Khoảng cách đến tim đường không phải lộ trình đi bộ. |
 | 3–4 | Trong **Lớp dữ liệu**, chọn **Bản đồ nhiệt**. Lần lượt chọn Trường học, Khách sạn, Quán cà phê. Chuyển sang **Gom cụm** và phóng vào trung tâm. | 92 trường, 151 khách sạn, 318 quán. Có 83 quán không tên vẫn được tính nhờ loại OSM `cafe`. Màu đậm cho biết nhiều điểm được ghi nhận, không chứng minh đông khách. |
@@ -26,7 +26,7 @@
 | Đường chính gần nhất | Nguyễn Trãi · 363 m | Lê Lợi · 158 m |
 | Giáo dục / lưu trú / du lịch | 12 / 7 / 59 | 13 / 146 / 22 |
 | Đường trong vòng | 81,61 km | 73,14 km |
-| Tất cả POI / điểm kinh doanh mẫu | 310 / 66 | 728 / 152 |
+| Tất cả POI / điểm kinh doanh mẫu | 310 / 63 | 728 / 138 |
 | Khoảng cách đến biên Huế | 11,90 km | 11,15 km |
 
 Điểm mặc định xếp **Thuận Hóa 78,32** và **Phú Xuân 75,23** trên toàn bộ diện tích phường, không phải hai vòng trên. Chỉ 25/40 địa bàn đủ điều kiện; 15 nơi chưa ghi nhận quán không được coi là nơi ít cạnh tranh. Đối thủ theo bộ lọc điểm; dịch vụ bổ trợ tính trên mọi nhóm trong địa bàn. Cô lập Thuận Hóa làm vòng B chỉ còn 80 quán. Trở lại toàn thành phố để so hai tâm.
@@ -44,7 +44,7 @@ GD/LT/DL là số điểm giáo dục, lưu trú và du lịch. Đọc từng d�
 | 3 km | 239 | 1.606 | 540,01 | 53/188/98 | 244 | 1.657 | 572,86 | 53/186/103 |
 | 5 km | 271 | 1.933 | 1.144,07 | 66/204/125 | 265 | 1.862 | 1.177,91 | 71/201/115 |
 
-Tính bằng `surveyAnalysis` và `analyzeSurveyCenter` trên năm tệp trong `public/hue/`; chọn hai ID trên, thứ tự A rồi B. Khoảng cách đường chim bay theo mặt cầu, tính cả biên. [Đối chiếu PostGIS](hue-postgis.md) cho cùng số quán. Với tất cả POI, cách tính ellipsoid cho B là 729 thay vì 728. Không đổi phương pháp giữa hai tâm. Cột điểm kinh doanh mẫu vẫn là 66 và 152 trên vòng 1 km, tính cả 992 điểm Overture 18/11/2026 và 17 node OSM 03/12/2026, không tính 2 điểm chờ duyệt.
+Tính bằng `surveyAnalysis` và `analyzeSurveyCenter` trên năm tệp trong `public/hue/`; chọn hai ID trên, thứ tự A rồi B. Khoảng cách đường chim bay theo mặt cầu, tính cả biên. [Đối chiếu PostGIS](hue-postgis.md) cho cùng số quán. Với tất cả POI, cách tính ellipsoid cho B là 729 thay vì 728. Không đổi phương pháp giữa hai tâm. Cột điểm kinh doanh mẫu là 63 (0 công ty OSM + 63 cơ sở Overture) và 138 (1 + 137) trên vòng 1 km, tính cả 951 điểm Overture 18/11/2026 và 17 node OSM 03/12/2026, không tính 2 điểm chờ duyệt.
 
 ## Dự phòng
 
@@ -78,6 +78,6 @@ cd dist/hue-demo && python3 -m http.server 8791 --bind 127.0.0.1
 bun run scripts/hue-demo-capture.ts --base https://ecommerce-int3506e.tretrauit.me
 ```
 
-Lệnh mở `/hue?industry=cafe&poimode=heat&survey=107.5756567,16.4691946;107.5954703,16.4695871&radius=1`, đợi hàng thống kê hiện `30.444`, `2.935`, `1.009`, kiểm tra chế độ nhiệt báo `318` điểm và hai tâm báo `56`/`96` quán, rồi mở slide bằng `file://` để chụp. Trình duyệt lấy từ `E2E_CHROMIUM_PATH` hoặc mặc định `~/.cache/ms-playwright/chromium-1248/chrome-linux64/chrome`; đổi bằng `--chromium`. Bất kỳ chỉ tiêu nào lệch thì lệnh thoát mã 1, nên ảnh chụp chỉ được coi là bằng chứng khi lệnh PASS.
+Lệnh mở `/hue?industry=cafe&poimode=heat&survey=107.5756567,16.4691946;107.5954703,16.4695871&radius=1`, đợi hàng thống kê hiện `30.444`, `2.935`, `968`, kiểm tra chế độ nhiệt báo `318` điểm và hai tâm báo `56`/`96` quán, rồi mở slide bằng `file://` để chụp. Trình duyệt lấy từ `E2E_CHROMIUM_PATH` hoặc mặc định `~/.cache/ms-playwright/chromium-1248/chrome-linux64/chrome`; đổi bằng `--chromium`. Bất kỳ chỉ tiêu nào lệch thì lệnh thoát mã 1, nên ảnh chụp chỉ được coi là bằng chứng khi lệnh PASS.
 
-Con số ba quán trong [bộ slide](hue-demo.html) không lấy từ ảnh chụp mà tính lại từ `public/hue/`: `bun run scripts/check-hue-demo.ts` so từng ô của bảng với `scoreSites` và so các chỉ tiêu lớp dữ liệu, gồm `992` điểm Overture, `17` node OSM, `35/40` địa bàn có điểm kinh doanh và `27` nhóm ngành.
+Con số ba quán trong [bộ slide](hue-demo.html) không lấy từ ảnh chụp mà tính lại từ `public/hue/`: `bun run scripts/check-hue-demo.ts` so từng ô của bảng với `scoreSites` và so các chỉ tiêu lớp dữ liệu, gồm `951` điểm Overture, `17` node OSM, `35/40` địa bàn có điểm kinh doanh và `27` nhóm ngành.

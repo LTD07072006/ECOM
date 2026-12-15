@@ -8,7 +8,7 @@ const layerLabels = [
 	"Đường và kiệt",
 	"Địa điểm, dịch vụ",
 	"Tô màu theo dân số hồ sơ",
-	"Điểm công ty (mẫu)",
+	"Công ty và cơ sở",
 ] as const;
 
 function layers(page: Page) {
@@ -82,9 +82,9 @@ test("Huế keeps map tools and a restore control when every layer is off, and c
 	await toggle(page, "Địa điểm, dịch vụ").check();
 	await choose(page, "cong ty tnhh my hoang");
 	await expect(focus).toContainText(/Mỹ Hoàng/i);
-	await toggle(page, "Điểm công ty (mẫu)").uncheck();
+	await toggle(page, "Công ty và cơ sở").uncheck();
 	await expect(focus).toHaveCount(0);
-	await toggle(page, "Điểm công ty (mẫu)").check();
+	await toggle(page, "Công ty và cơ sở").check();
 	await choose(page, "cau phu xuan");
 	await expect(focus).toContainText(/Cầu Phú Xuân/i);
 	await toggle(page, "Đường và kiệt").uncheck();
@@ -277,7 +277,7 @@ test("Huế isolates a failed GeoJSON, offers one retry, and holds a slow one wi
 		["Đường bao thành phố", "1 đối tượng"],
 		["Phường, xã", "40 đối tượng"],
 		["Đường và kiệt", "30.444 đối tượng"],
-		["Điểm công ty (mẫu)", "970 đối tượng"],
+		["Công ty và cơ sở", "970 đối tượng"],
 	])
 		await expect(rows.filter({ hasText: name })).toContainText(count);
 	await expect(failed.locator(".hue-scope-stats")).toContainText(
