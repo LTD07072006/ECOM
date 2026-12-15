@@ -4,9 +4,7 @@ Paired before/after benchmark for the site-comparison panel: the preset button
 **So sánh 3 quán mẫu** and the survey radius **1 → 0.5 → 1 → 2 km**.
 
 This document records the **BEFORE** side on the unmodified production build of
-base SHA `fcc57b38f1c82bd8419d740ff075bb47df53b82a`. The same harness is rerun on
-the AFTER build by the orchestrator; nothing in this file is a claim about a
-changed build.
+base SHA `fcc57b38f1c82bd8419d740ff075bb47df53b82a`. The paired table below also records the optimized production build.
 
 - Harness: `scripts/hue-site-compare-benchmark.ts` (`bun run bench:hue-sites`)
 - Helper tests: `scripts/hue-site-compare-benchmark.test.ts` (10 tests, all pass)
@@ -17,7 +15,7 @@ changed build.
 | Field | Value |
 | --- | --- |
 | Base SHA | `fcc57b38f1c82bd8419d740ff075bb47df53b82a` |
-| Recorded at | 2026-12-16T01:53Z (`recordedAt` in the JSON) |
+| Recorded at | 2026-12-15T18:54:43.899Z (`recordedAt` in the JSON) |
 | Build | Next.js 15.5.29 production, `output: "standalone"` |
 | Server | standalone `server.js` on `http://127.0.0.1:3418`, no `.env`, no `DATABASE_URL`, no WeMap token |
 | Route | `/hue` only (Vietnamese, `ecom_locale=vi`) |
@@ -38,13 +36,13 @@ E2E_CHROMIUM_PATH=$HOME/.cache/ms-playwright/chromium-1248/chrome-linux64/chrome
     --out=docs/qa/hue-site-compare-before.json
 ```
 
-The AFTER side only changes `--label=after --out=…` and the build under
-`--origin`. `--runs` accepts 5–20 and must match the BEFORE side if the runs are
-to be read as pairs.
-
-The BEFORE production build is still available in this worktree at
-`.next/standalone` served on port 3418; rebuild with the three commands above if
-the worktree is gone.
+For the historical build, obtain the baseline-only harness with
+`git show 8fe0d97:scripts/hue-site-compare-benchmark.ts > scripts/hue-site-compare-benchmark.ts`
+in a disposable checkout of the base SHA before running the commands above.
+The new harness also checks the score chips, which did not exist on that build.
+For AFTER, build the measured commit, substitute port 3428 in both commands and use
+`--label=after --out=/tmp/hue-after.json`. Never point the harness at a server
+built from different layers: the SHA and expected values come from the local tree.
 
 ## Method
 
@@ -85,7 +83,7 @@ Measurement, all in page time:
 4. Reported wall time = `t1 - t0`.
 
 Preconditions run **before** any measurement is armed, so they never enter a
-timing: `/hue` loaded, `.hue-scope-stats` rendered digits (layers parsed), one
+timing: `/hue` loaded, `.hue-scope-stats` rendered digits (not a guarantee all layers are ready), one
 map canvas mounted, `document.fonts.ready`, the `Chấm vị trí` mode tab clicked,
 and the three radius buttons present.
 
@@ -123,14 +121,23 @@ request attempted, no request/console/page error, all five layers 200, every
 step asserted the expected scores after a changed result, three distinct radius
 result sets, clicked radius button pressed.
 
-## Paired AFTER table (to be filled by the orchestrator)
+## Paired AFTER results (ms)
+
+[Raw runs](hue-site-compare-after.json) at `b83460ee1f8e75b5a468352f81d800928890d067`.
+Five fresh contexts in the same order and on the same host as BEFORE, not interleaved.
+The AFTER check also requires all three score chips to match the table, fit in the
+viewport and be unobscured at their centre. BEFORE checked the DOM and two rAFs but
+did not prove the table was in the viewport. The two builds use different business
+samples; the [source note](../research/hue-defense.md) explains the changed scores.
+The target was met in these 20 interactions, not a guarantee on other hardware.
+Only the preset and 2 km median differences exceed the corresponding BEFORE ranges.
 
 | Step | BEFORE p50 | AFTER p50 | Δ p50 | BEFORE slowest | AFTER slowest |
 | --- | --- | --- | --- | --- | --- |
-| `preset` | 334.8 | | | 366.5 | |
-| `radius-0.5` | 76.5 | | | 80.7 | |
-| `radius-1` | 68.2 | | | 147.9 | |
-| `radius-2` | 176.5 | | | 233.3 | |
+| `preset` | 334.8 | 100.8 | −234.0 | 366.5 | 134.4 |
+| `radius-0.5` | 76.5 | 64.2 | −12.3 | 80.7 | 76.7 |
+| `radius-1` | 68.2 | 52.9 | −15.3 | 147.9 | 55.3 |
+| `radius-2` | 176.5 | 53.7 | −122.8 | 233.3 | 60.9 |
 
 ## What the numbers say about the baseline (proven)
 
@@ -139,7 +146,7 @@ result sets, clicked radius button pressed.
    table; the radius changes paint in 32–233 ms. The preset is the only step that
    resolves three pins, computes `marketGaps` for the food sector and renders the
    table for the first time.
-2. **2 km is the slowest radius, 0.5 km the cheapest**: p50 176.5 ms vs 76.5 ms.
+2. **2 km is slower than 0.5 km**: p50 176.5 ms vs 76.5 ms.
    Every run ordered `radius-0.5 < radius-2`. The 2 km step also grows the
    in-circle point/road set the score reads, so a per-radius work reduction is
    what a real AFTER improvement must show here.
