@@ -1,5 +1,7 @@
 # HUE-24 · Kiểm chứng truy vấn không gian bằng PostGIS
 
+> **Mốc lịch sử, không dùng số cũ cho slide.** [Bản đối soát 16/12/2026](../research/hue-defense.md) cập nhật 2.935 POI (1.750 có tên), 17 điểm công ty OSM + 951 cơ sở Overture trong mẫu và 2 điểm chờ duyệt ngoài mẫu.
+
 Đối chiếu các tệp Huế trong nhánh này bằng PostgreSQL 16 + PostGIS 3.4 trên máy cục bộ. `tests/db/hue-spatial.integration.test.ts` chỉ tạo năm bảng tạm trong phiên, không sửa dữ liệu công bố hay lược đồ ứng dụng.
 
 Kết quả lần chạy gần nhất: **7/7 đạt, 194 lệnh kiểm tra, 0,822 giây**, dưới mức 15 giây của bản phát hành.

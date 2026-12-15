@@ -178,8 +178,7 @@ Only the preset and 2 km median differences exceed the corresponding BEFORE rang
 - The expected scores are recomputed from the tree under test, so the harness
   proves "the DOM shows what these modules compute" and "the numbers changed";
   it does not independently prove the screening index is *correct*, only that
-  the interaction renders it. The recorded values match the committed e2e
-  expectation in `tests/e2e/hue-fieldwork.spec.ts` (`65,26 / 63,55 / 63,95`), so
+  the interaction renders it. The recorded values match the e2e expectation at `fcc57b3` in `tests/e2e/hue-fieldwork.spec.ts` (`65,26 / 63,55 / 63,95`), so
   the BEFORE side is anchored to an independent assertion.
 - No DB, no WeMap token, no auth: the server-rendered path that would need a
   database is out of scope by construction of this task.

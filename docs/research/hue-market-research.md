@@ -1,5 +1,7 @@
 # Khảo sát thị trường toàn thành phố Huế (46)
 
+> **Mốc lịch sử, không dùng số cũ cho slide.** [Bản đối soát 16/12/2026](hue-defense.md) cập nhật 2.935 POI (1.750 có tên), 17 điểm công ty OSM + 951 cơ sở Overture trong mẫu và 2 điểm chờ duyệt ngoài mẫu.
+
 Kiểm tra ngày 15/12/2026, trên nền ECOM `fd707c5`. Câu hỏi: trong mỗi phường, xã có bao nhiêu dân theo hồ sơ sắp xếp và bản đồ ghi nhận được những tuyến đường, dịch vụ, địa điểm công ty nào? Số điểm ít có thể do thiếu dữ liệu, không chứng minh thiếu dịch vụ.
 
 ## Địa giới và dân số

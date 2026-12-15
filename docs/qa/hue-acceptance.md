@@ -1,5 +1,7 @@
 # Nghiệm thu bản đồ nghiên cứu thị trường Huế
 
+> **Mốc lịch sử, không dùng số cũ cho slide.** [Bản đối soát 16/12/2026](../research/hue-defense.md) cập nhật 2.935 POI (1.750 có tên), 17 điểm công ty OSM + 951 cơ sở Overture trong mẫu và 2 điểm chờ duyệt ngoài mẫu.
+
 Đối chiếu đặc tả 25 đề xuất và 35 tình huống, SHA-256 `963d28591750d66b41e633271918db67260d0061720b0346d5cd2adcb6e90237`. Bản gốc `e9e34ace39412e4233959391cda7ce048bcaba3d` đã có #26. Bản ứng dụng được kiểm tra và đo cuối: `ce091567f0717ac979df59dccfb88c3c16283e1b`. Các commit tiếp theo chỉ lưu bằng chứng. Không triển khai lên máy chủ.
 
 **Kết luận:** 21/25 mục đạt trong phạm vi nghiệm thu cục bộ; 4 mục có giới hạn về nguồn, dịch vụ, thiết bị hoặc hiệu năng. 35/35 tình huống hồi quy có bằng chứng trong phạm vi ghi ở từng dòng, gồm 34 đạt và 1 có giới hạn về định danh. Không phải 60 phép thử độc lập trên trình duyệt. “Đạt” áp dụng cho tiêu chí nghiệm thu, không bao gồm mọi ý tưởng mở rộng. “Giới hạn” chỉ rõ phần chưa thể kết luận.

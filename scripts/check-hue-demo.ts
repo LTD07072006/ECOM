@@ -281,6 +281,19 @@ for (const [sector, expectedRows] of [
 }
 
 const foodGaps = marketGaps(data, "food");
+const gapFigures = [
+	["known", "/40 địa bàn có số đo", "địa bàn có POI ăn uống"],
+	["zero", " địa bàn tô hổ phách", "địa bàn có POI khác"],
+	["missing", " địa bàn xám", "địa bàn chưa có POI nào"],
+] as const;
+for (const [status, script, card] of gapFigures) {
+	const count = foodGaps.filter((row) => row.status === status).length;
+	check(
+		html.includes(`${count}${script}`) &&
+			html.includes(`<b>${count}</b><span>${card}`),
+		`food: ${status} count in both script and gap card`,
+	);
+}
 for (const code of ["20179", "20182"]) {
 	const row = foodGaps.find((entry) => entry.code === code);
 	check(
@@ -297,7 +310,7 @@ check(
 /* ------------------------------------------------------------------ report */
 
 console.log(
-	`\n${failures.length ? "FAILED" : "PASS"}: ${failures.length} failure(s), ${expected.length + statStrings.length} figures compared`,
+	`\n${failures.length ? "FAILED" : "PASS"}: ${failures.length} failure(s), ${expected.length + statStrings.length + gapFigures.length} figures compared`,
 );
 if (failures.length) {
 	for (const failure of failures) console.log(`  - ${failure}`);
