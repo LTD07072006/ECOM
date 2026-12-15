@@ -123,6 +123,16 @@ export function HueSearch({
 
 	const index = useMemo(() => buildHueIndex(data, visible), [data, visible]);
 	const names = useMemo(() => wardNames(data), [data]);
+	const duplicateRoads = useMemo(() => {
+		const seen = new Set<string>();
+		const repeated = new Set<string>();
+		for (const entry of index) {
+			if (entry.role !== "roads") continue;
+			if (seen.has(entry.name)) repeated.add(entry.name);
+			seen.add(entry.name);
+		}
+		return repeated;
+	}, [index]);
 	const result = useMemo(
 		() => searchHue(index, query, { page }),
 		[index, query, page],
@@ -165,9 +175,9 @@ export function HueSearch({
 			if (entry.role === "wards") {
 				if (entry.wardCodes[0]) parts.push(t.wardCode(entry.wardCodes[0]));
 			} else if (entry.role === "roads") {
-				parts.push(
-					entry.kind ? roadKindLabel(entry.kind, locale) : t.segments("0"),
-				);
+				if (entry.kind) parts.push(roadKindLabel(entry.kind, locale));
+				if (duplicateRoads.has(entry.name) && entry.feature.properties?.id)
+					parts.push(entry.feature.properties.id);
 				parts.push(t.segments(number.format(entry.segments)));
 				if (where) parts.push(where);
 			} else if (entry.role === "pois" || entry.role === "companies") {
@@ -185,7 +195,7 @@ export function HueSearch({
 			if (row.match !== "name") parts.unshift(t.match[row.match]);
 			return parts.join(" · ");
 		},
-		[locale, number, place, t],
+		[locale, number, place, t, duplicateRoads],
 	);
 
 	const pick = useCallback(
@@ -292,7 +302,7 @@ export function HueSearch({
 				>
 					{result.groups.map((group) => (
 						<div
-							key={group.role}
+							key={group.rows[0].entry.key}
 							role="group"
 							aria-label={t.groupLabel(
 								t.roles[group.role],

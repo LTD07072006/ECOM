@@ -42,7 +42,16 @@ describe("Huế: map, search, detail and export on the 03/12/2026 snapshot", () 
 		const companies = searchHue(index, "cong ty");
 		expect(companies.rows).toHaveLength(17);
 		const dongBa = searchHue(index, "dong ba");
-		expect(dongBa.groups.map((g) => g.role)).toEqual(["pois", "roads"]);
+		expect([...new Set(dongBa.groups.map((g) => g.role))]).toEqual([
+			"pois",
+			"roads",
+		]);
+		for (const query of ["dong ba", "xuan", "hue"]) {
+			const r = searchHue(index, query);
+			const scores = r.rows.map((row) => row.score);
+			expect(scores).toEqual([...scores].sort((a, b) => a - b));
+			expect(r.groups.flatMap((g) => g.rows)).toEqual(r.rows);
+		}
 		expect(dongBa.groups.flatMap((g) => g.rows)).toEqual(dongBa.rows);
 		expect(searchHue(index, "company").rows).toEqual(companies.rows);
 		for (const query of ["ca phe", "coffee", "cafe"]) {

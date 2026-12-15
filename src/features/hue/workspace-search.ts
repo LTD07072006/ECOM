@@ -449,8 +449,8 @@ function roleRank(role: HueRole): number {
 function groupRows(rows: readonly HueRow[]): HueGroup[] {
 	const groups: HueGroup[] = [];
 	for (const row of rows) {
-		const existing = groups.find((group) => group.role === row.entry.role);
-		if (existing) existing.rows.push(row);
+		const last = groups.at(-1);
+		if (last?.role === row.entry.role) last.rows.push(row);
 		else groups.push({ role: row.entry.role, rows: [row] });
 	}
 	return groups;
@@ -497,15 +497,15 @@ export function searchHue(
 		pages === 0
 			? 1
 			: Math.min(Math.max(1, Math.floor(options.page ?? 1)), pages);
-	const groups = groupRows(rows.slice((page - 1) * pageSize, page * pageSize));
+	const paged = rows.slice((page - 1) * pageSize, page * pageSize);
 	return {
 		query,
 		total,
 		page,
 		pages,
 		pageSize,
-		rows: groups.flatMap((group) => group.rows),
-		groups,
+		rows: paged,
+		groups: groupRows(paged),
 	};
 }
 

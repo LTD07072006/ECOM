@@ -323,6 +323,32 @@ function renderSearch(
 }
 
 describe("HueSearch", () => {
+	test("identifies disconnected namesakes with the same class and ward", () => {
+		const html = renderSearch("vi", {
+			initialQuery: "cau ba bi",
+			fixture: {
+				...data,
+				roads: collection([
+					line(
+						"way/1356816666",
+						"Cầu Ba Bi",
+						[107.5, 16.5],
+						[107.51, 16.5],
+						"20161",
+					),
+					line(
+						"way/715001256",
+						"Cầu Ba Bi",
+						[107.5, 16.6],
+						[107.51, 16.6],
+						"20161",
+					),
+				]),
+			},
+		});
+		expect(html).toContain("way/1356816666");
+		expect(html).toContain("way/715001256");
+	});
 	test("labels the search box and its listbox in Vietnamese", () => {
 		const html = renderSearch("vi", { initialQuery: "ca phe" });
 		expect(html).toContain('id="hue-search"');
