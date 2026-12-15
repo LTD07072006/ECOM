@@ -1,6 +1,7 @@
 import { resolveClipProxyBaseUrl, resolveClipProxyChatModels } from "./client";
 import type { ChatMessage } from "./investor-chat-intent";
 import {
+	DEFAULT_TOTAL_BUDGET_MS,
 	type OpenAiCompatibleChatResult,
 	runOpenAiCompatibleChatCompletion,
 } from "./openai-compatible-chat";
@@ -44,18 +45,23 @@ export async function runClipProxyChatCompletion(
 	}
 
 	// Filter after resolving defaults: a blank environment list restores Codex.
-	const models = resolveClipProxyChatModels(envMap);
+	const aliases = resolveClipProxyChatModels(envMap);
+	const models = input.anonymous
+		? aliases.filter((model) => model.startsWith("zai/"))
+		: aliases;
+	const onlyGlm = models.length === 1 && models[0] === "zai/glm-5.3";
 	return runOpenAiCompatibleChatCompletion({
 		baseUrl,
 		apiKey,
-		models: input.anonymous
-			? models.filter((model) => model.startsWith("zai/"))
-			: models,
+		models,
+		jsonMode: onlyGlm,
 		systemPrompt: input.systemPrompt,
 		messages: input.messages,
 		fetchImpl: input.fetchImpl,
 		routeSignal: input.routeSignal,
-		timeoutMs: input.timeoutMs,
+		// With no fallback to reserve time for, GLM can use the full chat budget.
+		timeoutMs:
+			input.timeoutMs ?? (onlyGlm ? DEFAULT_TOTAL_BUDGET_MS : undefined),
 		totalBudgetMs: input.totalBudgetMs,
 	});
 }

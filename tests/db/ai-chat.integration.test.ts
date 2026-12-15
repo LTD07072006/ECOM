@@ -13,6 +13,7 @@ describe.skipIf(!run)(
 		test("managed chat is opt-in, strict and uses the saved order instead of environment defaults", async () => {
 			const dir = await mkdtemp(join(tmpdir(), "ecom-chat-"));
 			const calls: { model: string; strict: boolean }[] = [];
+			let adviceRequest = "";
 			let replaceFallback = false;
 			let replacement: Promise<void> | undefined;
 			const server = Bun.serve({
@@ -23,6 +24,22 @@ describe.skipIf(!run)(
 						model: string;
 						messages: { content: string }[];
 					};
+					if (body.model === "zai/glm-5.3") {
+						adviceRequest = JSON.stringify(body);
+						return Response.json({
+							choices: [
+								{
+									message: {
+										content: JSON.stringify({
+											answer:
+												"Với mặt bằng 25 m², hỏi chủ nhà về thời hạn thuê.",
+											suggestInquiry: false,
+										}),
+									},
+								},
+							],
+						});
+					}
 					calls.push({
 						model: body.model,
 						strict: body.messages[0].content.includes("Strict truthfulness"),
@@ -68,6 +85,25 @@ describe.skipIf(!run)(
 				expect((await ask(true)).model).toBe("grounded-rules");
 				await writeFile(join(dir, "chat.json"), "{bad");
 				expect((await ask(true)).model).toBe("grounded-rules");
+				await saveChatSettings(["zai/glm-5.3"]);
+				const advisory = await runInvestorChat({
+					useAi: true,
+					anonymous: true,
+					locale: "vi",
+					messages: [
+						{
+							role: "user",
+							content:
+								"Trước khi thuê mặt bằng 25 m² mở quán cà phê ở Hà Nội, tôi nên hỏi chủ nhà 3 câu gì?",
+						},
+					],
+				});
+				expect(advisory.model).toBe("zai/glm-5.3");
+				expect(advisory.context.intents).toEqual(["general_help"]);
+				expect(advisory.citations).toEqual([]);
+				expect(advisory.suggestedFollowUps).toEqual([]);
+				expect(adviceRequest).toContain("practical general guidance");
+				expect(adviceRequest).toContain("json_object");
 				const models = [
 					"codex/qa-main",
 					"zai/qa-first",
