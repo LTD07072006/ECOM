@@ -1,0 +1,217 @@
+/* HUE-17/HUE-21: full-width comparison and ranking block below the map. */
+.hue-compare {
+	max-width: 108rem;
+	margin: clamp(0.75rem, 1.6vw, 1.25rem) auto 0;
+	padding: clamp(0.75rem, 1.6vw, 1rem) clamp(0.75rem, 2vw, 1.25rem)
+		clamp(0.9rem, 2vw, 1.25rem);
+	background: var(--lane-card);
+	border: 1px solid var(--lane-rule);
+	border-radius: var(--lane-radius);
+}
+
+.hue-compare-head h2 {
+	margin: 0;
+	font-size: clamp(0.9375rem, 1.4vw, 1.0625rem);
+	font-weight: 700;
+	letter-spacing: -0.01em;
+	line-height: 1.3;
+}
+
+.hue-compare-controls {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: 0.5rem 1.25rem;
+	margin-block: 0.65rem 0.5rem;
+}
+
+/* Two panes on a laptop, one column on a phone: the block never squeezes the map. */
+.hue-compare-panes {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: clamp(0.75rem, 1.6vw, 1.25rem);
+	margin-block-start: 0.75rem;
+}
+
+@media (min-width: 60rem) {
+	.hue-compare-panes {
+		grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+		align-items: start;
+	}
+}
+
+.hue-compare-pane {
+	display: grid;
+	align-content: start;
+	gap: 0.5rem;
+	min-inline-size: 0;
+}
+
+.hue-compare-pane h3 {
+	margin: 0;
+	font-size: 0.9375rem;
+	font-weight: 700;
+}
+
+/* Chosen wards: name to locate, badge when a filter dropped it, remove button. */
+.hue-compare-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.375rem;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.hue-compare-chips li {
+	display: flex;
+	align-items: center;
+	gap: 0.3rem;
+	max-inline-size: 100%;
+	padding: 0.1rem 0.15rem 0.1rem 0.5rem;
+	background: var(--lane-teal-tint);
+	border: 1px solid var(--lane-rule-strong);
+	border-radius: 999px;
+	font-size: 0.8125rem;
+}
+
+.hue-compare-chips .hue-clear {
+	min-height: 0;
+	padding: 0 0.4rem;
+	line-height: 1.5;
+	border-radius: 999px;
+}
+
+.hue-compare-locate {
+	min-height: 0;
+	padding: 0;
+	color: var(--lane-teal-deep);
+	font: inherit;
+	font-weight: 600;
+	text-align: start;
+	text-decoration: underline dotted;
+	text-underline-offset: 2px;
+	background: none;
+	border: 0;
+	cursor: pointer;
+}
+
+.hue-compare-locate:hover:not(:disabled) {
+	text-decoration: underline solid;
+}
+
+.hue-compare-locate:disabled {
+	color: var(--lane-ink-3);
+	text-decoration: none;
+	cursor: not-allowed;
+}
+
+.hue-compare-out {
+	padding: 0 0.25rem;
+	color: var(--lane-warning);
+	font-size: 0.6875rem;
+	font-weight: 600;
+	white-space: nowrap;
+	background: var(--lane-warning-tint);
+	border: 1px solid var(--lane-warning-rule);
+	border-radius: 4px;
+}
+
+.hue-compare-scroll {
+	max-inline-size: 100%;
+	overflow: auto;
+	border: 1px solid var(--lane-rule);
+	border-radius: 8px;
+}
+
+.hue-compare-scroll:focus-visible {
+	outline: 2px solid var(--focus-ring);
+	outline-offset: 2px;
+}
+
+.hue-compare-table {
+	inline-size: 100%;
+	min-inline-size: 31rem;
+	border-collapse: collapse;
+	font-size: 0.8125rem;
+	font-variant-numeric: tabular-nums;
+}
+
+.hue-compare-table caption {
+	padding: 0.5rem 0.55rem;
+	color: var(--lane-ink-2);
+	font-size: 0.7813rem;
+	font-weight: 600;
+	text-align: start;
+	background: var(--lane-surface);
+	border-block-end: 1px solid var(--lane-rule);
+}
+
+.hue-compare-table th,
+.hue-compare-table td {
+	padding: 0.3rem 0.55rem;
+	text-align: end;
+	vertical-align: bottom;
+	border-block-end: 1px solid var(--lane-rule);
+}
+
+.hue-compare-table thead th {
+	color: var(--lane-ink-2);
+	font-size: 0.75rem;
+	font-weight: 600;
+	text-align: end;
+	background: var(--lane-surface);
+}
+
+.hue-compare-table tbody th {
+	font-weight: 600;
+	text-align: start;
+}
+
+.hue-compare-table thead th:first-child,
+.hue-compare-table tbody th {
+	inline-size: 34%;
+}
+
+.hue-compare-table thead th:first-child {
+	text-align: start;
+}
+
+.hue-compare-table select {
+	max-inline-size: 100%;
+	margin-block-start: 0.2rem;
+	padding: 0.1rem 0.25rem;
+	font: inherit;
+	font-size: 0.75rem;
+	font-weight: 400;
+}
+
+/* Bars follow the active metric only, so the table stays readable. */
+.hue-compare-bar {
+	display: block;
+	block-size: 0.4rem;
+	margin-block-start: 0.25rem;
+	overflow: hidden;
+	background: var(--lane-rule);
+	border-radius: 999px;
+}
+
+.hue-compare-bar > span {
+	display: block;
+	block-size: 100%;
+	background: var(--lane-teal);
+	border-radius: 999px;
+}
+
+.hue-compare-table tr.is-bar td {
+	font-weight: 700;
+}
+
+.hue-compare-table tr.is-compared {
+	background: var(--lane-teal-tint);
+}
+
+.hue-compare-table tbody tr:last-child th,
+.hue-compare-table tbody tr:last-child td {
+	border-block-end: 0;
+}
