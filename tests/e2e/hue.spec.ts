@@ -2,6 +2,73 @@ import { expect, test } from "@playwright/test";
 
 const base = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000";
 
+test("Huế keeps one canvas and selection while switching a proxied vector style", async ({
+	page,
+}) => {
+	const proxy = "/api/site-visit/wemap";
+	let tileRequests = 0;
+	await page.route("**/api/site-visit/wemap/**", (route) => {
+		const path = new URL(route.request().url()).pathname;
+		if (path.endsWith("/style.json"))
+			return route.fulfill({
+				json: {
+					version: 8,
+					sources: {
+						openmaptiles: { type: "vector", url: `${proxy}/data/vietnam.json` },
+					},
+					layers: [
+						{
+							id: "water",
+							type: "fill",
+							source: "openmaptiles",
+							"source-layer": "water",
+						},
+					],
+				},
+			});
+		if (path.endsWith("/vietnam.json"))
+			return route.fulfill({
+				json: {
+					tiles: [`${proxy}/data/vietnam/{z}/{x}/{y}.pbf`],
+					minzoom: 0,
+					maxzoom: 16,
+				},
+			});
+		if (path.endsWith(".pbf")) tileRequests++;
+		return route.fulfill({
+			status: 200,
+			contentType: "application/x-protobuf",
+			body: Buffer.alloc(0),
+		});
+	});
+	await page
+		.context()
+		.addCookies([{ name: "ecom_locale", value: "vi", url: base }]);
+	await page.goto(`${base}/hue`);
+	const canvas = page.locator(".hue-map canvas");
+	await expect(canvas).toBeVisible({ timeout: 30000 });
+	await expect(page.locator("[data-map-status]")).toHaveCount(0, {
+		timeout: 30000,
+	});
+	await canvas.evaluate((el) => el.setAttribute("data-original", "yes"));
+	const search = page.locator("#hue-search");
+	await search.fill("19753");
+	await page
+		.getByRole("option")
+		.filter({ hasText: "Phú Xuân" })
+		.first()
+		.click();
+	const toggle = page.getByRole("button", { name: "Đổi nền bản đồ" });
+	await toggle.click();
+	await expect.poll(() => tileRequests).toBeGreaterThan(0);
+	const credit = page.getByRole("link", { name: /Nền: WeMap/ });
+	await expect(credit).toBeVisible();
+	await toggle.click();
+	await expect(credit).toHaveCount(0);
+	await expect(canvas).toHaveAttribute("data-original", "yes");
+	await expect(page.locator(".hue-detail")).toContainText("Phú Xuân");
+});
+
 test("Huế retries a failed basemap without replacing the map or losing local layers", async ({
 	page,
 }) => {

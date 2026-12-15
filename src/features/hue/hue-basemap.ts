@@ -52,7 +52,10 @@ export function hueBasemapSources(
 		const maxzoom =
 			typeof source.maxzoom === "number" ? source.maxzoom : hueBasemapMaxZoom;
 		sources[id] = {
-			...source,
+			// The SDK treats a present but undefined bounds property as an invalid tile extent.
+			...Object.fromEntries(
+				Object.entries(source).filter(([, value]) => value !== undefined),
+			),
 			maxzoom: Math.min(hueBasemapMaxZoom, maxzoom),
 		};
 	}
