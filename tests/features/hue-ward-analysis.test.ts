@@ -184,9 +184,15 @@ describe("compareWards", () => {
 		expect(first.pois).toBe(2);
 		expect(first.companies).toBe(0);
 		// A comparison row keeps its slot when a filter dropped the ward.
-		const dropped = compareWards(data, ["90002", "99999"], "pois");
+		const dropped = compareWards(
+			data,
+			["90002", "99999"],
+			"pois",
+			new Map([["99999", "Phường ngoài vùng"]]),
+		);
+		expect(dropped[1].name).toBe("Phường ngoài vùng");
 		expect(dropped[1].inScope).toBe(false);
-		expect(dropped[1].name).toBe("99999");
+		expect(compareWards(data, ["99999"], "pois")[0].name).toBe("99999");
 		expect(dropped[1].pois).toBeNull();
 		expect(dropped[1].value).toBeNull();
 	});
@@ -250,6 +256,8 @@ describe("compareCsv", () => {
 		expect(headers).toContain("POI (điểm)");
 		expect(headers).toContain("Kỳ dữ liệu — Điểm dịch vụ (POI)");
 		expect(headers).toContain("Phạm vi lọc");
+		expect(lines[1]).toContain("2025");
+		expect(lines[1]).toContain("03/12/2026");
 		// Group columns sit between coverage and the period.
 		expect(headers).toContain("Giáo dục (điểm)");
 		// Header and values carry no grouping separators or locale commas.

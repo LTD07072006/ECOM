@@ -30,10 +30,14 @@ import { colors, type Layer, type Selection } from "./model";
 import { PointControls } from "./PointControls";
 import { filterPoints, initialPoints } from "./points";
 import { RoadControls } from "./RoadControls";
-import { filterRoads, initialRoads } from "./roads";
+import { filterRoads, initialRoads, wardNames } from "./roads";
 import { ScopeStats } from "./ScopeStats";
 import { SurveyAnalysis } from "./SurveyAnalysis";
-import type { PoiMode } from "./share-state";
+import {
+	defaultShareState,
+	encodeShareState,
+	type PoiMode,
+} from "./share-state";
 import { useHueShare } from "./useHueShare";
 import { WardAnalysis } from "./WardAnalysis";
 import { WardControls } from "./WardControls";
@@ -221,10 +225,38 @@ export function HueWorkspace() {
 		() => [...new Set([...compare, ...wardFilters.codes])],
 		[compare, wardFilters.codes],
 	);
+	const roadScope = useMemo(() => {
+		if (
+			!collections.roads ||
+			(!namedAlleyOnly &&
+				!roadFilters.kind &&
+				!roadFilters.ward &&
+				!roadFilters.query)
+		)
+			return collections.roads;
+		return filterRoads(
+			{ ...collections, roads: roadsForDisplay(collections, namedAlleyOnly) },
+			roadFilters,
+			[],
+		);
+	}, [collections, namedAlleyOnly, roadFilters]);
 	const points = useMemo(
-		() => filterIndustry(filterPoints(collections, pointFilters), industryKind),
-		[collections, pointFilters, industryKind],
+		() => ({
+			...filterIndustry(filterPoints(collections, pointFilters), industryKind),
+			roads: roadScope,
+		}),
+		[collections, pointFilters, industryKind, roadScope],
 	);
+	const names = useMemo(() => wardNames(collections), [collections]);
+	const filterLabel =
+		encodeShareState({
+			...defaultShareState(),
+			industryKind,
+			ward: wardFilters,
+			namedAlleyOnly,
+			roads: roadFilters,
+			points: { ...pointFilters, center: null },
+		}) || (locale === "vi" ? "Toàn thành phố" : "Whole city");
 	const scope = useMemo(
 		() => wardView(points, wardFilters),
 		[points, wardFilters],
@@ -233,15 +265,10 @@ export function HueWorkspace() {
 		() =>
 			!scope.codes.length && collections.wards
 				? { type: "FeatureCollection" as const, features: [] }
-				: filterRoads(
-						{
-							...collections,
-							roads: roadsForDisplay(collections, namedAlleyOnly),
-						},
-						roadFilters,
-						scope.codes,
-					),
-		[collections, namedAlleyOnly, roadFilters, scope.codes],
+				: roadScope && scope.codes.length === scope.records.length
+					? roadScope
+					: filterRoads(points, initialRoads, scope.codes),
+		[collections.wards, roadScope, scope.codes, scope.records.length, points],
 	);
 	const mapData = useMemo(
 		() => ({
@@ -529,6 +556,7 @@ export function HueWorkspace() {
 					</section>
 					<Fold id="hue-ward-fold-heading" title={copy.panels.wards}>
 						<WardControls
+							filterLabel={filterLabel}
 							showLegend={visible.population}
 							data={points}
 							filters={wardFilters}
@@ -663,6 +691,8 @@ export function HueWorkspace() {
 				onSelect={locate}
 			/>
 			<WardAnalysis
+				filterLabel={filterLabel}
+				names={names}
 				data={mapData}
 				metric={wardFilters.metric}
 				onMetric={(metric) =>

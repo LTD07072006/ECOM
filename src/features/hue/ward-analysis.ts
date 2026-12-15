@@ -15,9 +15,11 @@ import type { Data, Selection } from "./model";
 import { poiGroup, poiGroups } from "./points";
 import { roadProperties } from "./roads";
 import {
+	csvCell,
 	formatWardNumber,
 	type WardMetric,
 	type WardRecord,
+	wardExportPeriods,
 	wardRecords,
 	wardValue,
 } from "./wards";
@@ -250,6 +252,7 @@ export function compareWards(
 	data: Data,
 	codes: readonly string[],
 	metricKey: string,
+	names?: ReadonlyMap<string, string>,
 ): WardCompare[] {
 	const records = wardRecords(data);
 	const byCode = new Map(records.map((record) => [record.code, record]));
@@ -265,7 +268,7 @@ export function compareWards(
 			inScope && alleys ? (alleys.get(code) ?? { segments: 0, km: 0 }) : null;
 		return {
 			code,
-			name: record?.name ?? code,
+			name: record?.name ?? names?.get(code) ?? code,
 			inScope,
 			record,
 			value: record ? wardValue(record, metricKey) : null,
@@ -294,12 +297,6 @@ export function wardSelection(data: Data, code: string): Selection | null {
 }
 
 /* ---------------------------------------------------------------------- export */
-
-/** A cell can start a formula in Excel and Sheets; an apostrophe keeps it text. */
-function csvCell(value: string): string {
-	const guarded = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
-	return `"${guarded.replace(/"/g, '""')}"`;
-}
 
 /** Numbers stay machine-readable: dot decimals, no grouping, no quotes. */
 function csvNumber(value: number | null): string {
@@ -386,7 +383,7 @@ export function compareCsv(
 			...(row.groups ?? poiGroups.map(() => null)).map((group) =>
 				csvNumber(group?.count ?? null),
 			),
-			csvCell(metric.period[locale]),
+			csvCell(wardExportPeriods(locale)),
 			csvCell(scope.filterLabel),
 		].join(","),
 	);

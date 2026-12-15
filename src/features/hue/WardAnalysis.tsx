@@ -142,6 +142,8 @@ const COPY = {
 export type WardAnalysisProps = {
 	/** Effective, already-filtered map data — the scope every figure reads. */
 	data: Data;
+	names?: ReadonlyMap<string, string>;
+	filterLabel?: string;
 	/** Key of the active fill metric. */
 	metric: string;
 	onMetric: (key: string) => void;
@@ -153,6 +155,8 @@ export type WardAnalysisProps = {
 
 export function WardAnalysis({
 	data,
+	names,
+	filterLabel,
 	metric,
 	onMetric,
 	codes,
@@ -166,8 +170,8 @@ export function WardAnalysis({
 	const active = useMemo(() => compareCodes(codes), [codes]);
 	const records = useMemo(() => wardRecords(data), [data]);
 	const rows = useMemo(
-		() => compareWards(data, active, metric),
-		[data, active, metric],
+		() => compareWards(data, active, metric, names),
+		[data, active, metric, names],
 	);
 	const ranked = useMemo(
 		() => rankWards(records, metric, order),
@@ -199,7 +203,9 @@ export function WardAnalysis({
 
 	const exportCsv = () => {
 		const csv = compareCsv(rows, activeMetric, locale, {
-			filterLabel: copy.scope(records.length),
+			filterLabel: [copy.scope(records.length), filterLabel]
+				.filter(Boolean)
+				.join(" · "),
 		});
 		const url = URL.createObjectURL(
 			new Blob([csv], { type: "text/csv;charset=utf-8" }),

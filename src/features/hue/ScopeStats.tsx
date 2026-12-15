@@ -50,7 +50,7 @@ const copy: Record<Locale, Copy> = {
 		scopeWard: "Đơn vị đang chọn",
 		scopeFileHint: "Không lọc",
 		scopeFilterHint: "Bộ lọc đang thu hẹp phạm vi; số toàn tệp đứng sau dấu /",
-		scopeWardHint: "Hồ sơ công bố của đơn vị, không đổi theo bộ lọc",
+		scopeWardHint: "Dân số và diện tích theo hồ sơ. Số sau lọc / số công bố.",
 		reset: "Về toàn thành phố",
 		inView: "Trong khung nhìn",
 		viewWaiting: "Trong khung nhìn: chưa có bản đồ để đọc phạm vi.",
@@ -99,7 +99,8 @@ const copy: Record<Locale, Copy> = {
 		scopeFileHint: "Nothing filtered",
 		scopeFilterHint:
 			"Filters narrow the scope; the whole-file figure follows the /",
-		scopeWardHint: "The unit's published profile, unchanged by filters",
+		scopeWardHint:
+			"Profile population and area. Filtered counts / published counts.",
 		reset: "Back to the whole city",
 		inView: "In view",
 		viewWaiting: "In view: no map yet to read the camera from.",
@@ -202,14 +203,23 @@ export function ScopeStats({
 	const ward = selection?.dataset === "wards" ? selection.feature : null;
 	const narrowed = useMemo(() => isNarrowed(raw, data), [raw, data]);
 
+	const published = useMemo(
+		() => (ward ? wardFigures(raw, ward) : null),
+		[raw, ward],
+	);
 	const primary = useMemo(
 		() =>
 			ward
-				? wardFigures(raw, ward)
+				? wardFigures(data, ward).map((figure, i) => {
+						const total = published?.[i].value;
+						return total != null && total !== figure.value
+							? { ...figure, total }
+							: figure;
+					})
 				: narrowed
 					? scopeFigures(raw, data)
 					: fileFigures(raw),
-		[ward, narrowed, raw, data],
+		[ward, narrowed, raw, data, published],
 	);
 
 	const [bounds, setBounds] = useState<Bounds | null>(null);

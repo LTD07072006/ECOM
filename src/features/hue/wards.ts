@@ -592,8 +592,15 @@ export function wardNeighbours(data: Data, code: string): string[] {
 	return wardAdjacency(data).get(code) ?? [];
 }
 
-function csvCell(value: string): string {
-	return `"${value.replace(/"/g, '""')}"`;
+export function csvCell(value: string): string {
+	const guarded = /^[=+\-@\t\r\n]/.test(value) ? `'${value}` : value;
+	return `"${guarded.replace(/"/g, '""')}"`;
+}
+export function wardExportPeriods(locale: Locale) {
+	return [
+		wardMetric("population").period[locale],
+		wardMetric("pois").period[locale],
+	].join(" · ");
 }
 
 function csvNumber(value: number | null): string {
@@ -615,7 +622,11 @@ function wardClassLabel(view: WardView, code: string): string {
  * CSV of the wards in scope, for the table export in HUE-17/HUE-04. Numbers stay
  * machine-readable (dot decimals, no grouping); unit and period sit in headers.
  */
-export function wardScopeCsv(view: WardView, locale: Locale): string {
+export function wardScopeCsv(
+	view: WardView,
+	locale: Locale,
+	filterLabel = "",
+): string {
 	const metric = view.metric;
 	const headers =
 		locale === "vi"
@@ -634,6 +645,7 @@ export function wardScopeCsv(view: WardView, locale: Locale): string {
 					"Mật độ đường (km/km²)",
 					`Khoảng chú giải — ${metric.label.vi}`,
 					"Kỳ dữ liệu",
+					"Phạm vi lọc",
 				]
 			: [
 					"Code",
@@ -650,6 +662,7 @@ export function wardScopeCsv(view: WardView, locale: Locale): string {
 					"Road density (km/km²)",
 					`Legend class — ${metric.label.en}`,
 					"Data period",
+					"Filter scope",
 				];
 	const inScope = new Set(view.codes);
 	const rows: string[] = [];
@@ -678,7 +691,8 @@ export function wardScopeCsv(view: WardView, locale: Locale): string {
 				csvNumber(record.roadsKm),
 				csvNumber(wardValue(record, "roadDensity")),
 				csvCell(wardClassLabel(view, record.code)),
-				csvCell(metric.period[locale]),
+				csvCell(wardExportPeriods(locale)),
+				csvCell(filterLabel),
 			].join(","),
 		);
 	}

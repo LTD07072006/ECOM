@@ -175,6 +175,7 @@ function wardSelection(data: Data, code: string): Selection | null {
 
 export type WardControlsProps = {
 	showLegend?: boolean;
+	filterLabel?: string;
 	data: Data;
 	filters: WardFilters;
 	onChange: (next: WardFilters) => void;
@@ -189,6 +190,7 @@ export function WardControls({
 	selection,
 	onSelect,
 	showLegend = true,
+	filterLabel,
 }: WardControlsProps) {
 	const locale = useLocale();
 	const copy = COPY[locale];
@@ -240,7 +242,7 @@ export function WardControls({
 		});
 	};
 	const exportCsv = () => {
-		const csv = wardScopeCsv(view, locale);
+		const csv = wardScopeCsv(view, locale, filterLabel);
 		const url = URL.createObjectURL(
 			new Blob([csv], { type: "text/csv;charset=utf-8" }),
 		);

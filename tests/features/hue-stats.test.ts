@@ -474,6 +474,22 @@ describe("the statistics row", () => {
 		expect(html).toContain("In view: no map yet");
 	});
 
+	test("selected unit keeps its population, counts filtered places and shows the published denominator", () => {
+		if (!phuXuanFeature) throw new Error("missing Phú Xuân");
+		const html = renderStats("vi", {
+			data: {
+				...real,
+				pois: collection(
+					real.pois?.features.filter((f) => f.properties?.kind === "cafe") ??
+						[],
+				),
+			},
+			selection: { dataset: "wards", feature: phuXuanFeature },
+		});
+		expect(html).toContain("130.247");
+		expect(html).toContain(">80</span>");
+		expect(html).toContain("/ 488");
+	});
 	test("renders the selected ward and its sample limitation, bilingual", () => {
 		if (!phuXuanFeature) throw new Error("Phường Phú Xuân is not published");
 		const selection: Selection = { dataset: "wards", feature: phuXuanFeature };
@@ -489,7 +505,7 @@ describe("the statistics row", () => {
 
 		const en = renderStats("en", { selection });
 		expect(en).toContain("Phường Phú Xuân");
-		expect(en).toContain("published profile, unchanged by filters");
+		expect(en).toContain("Filtered counts");
 		expect(en).toContain("130,247");
 		expect(en).toContain("10.38");
 		expect(en).toContain("12,548");

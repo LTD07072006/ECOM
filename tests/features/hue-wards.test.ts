@@ -440,12 +440,14 @@ describe("wardScopeCsv", () => {
 	const view = wardView(data, { ...initialWards, admin: "commune" });
 
 	test("exports the wards in scope with units and period in the header", () => {
-		const csv = wardScopeCsv(view, "vi");
+		const csv = wardScopeCsv(view, "vi", "industry=cafe");
 		const [header, ...rows] = csv.split("\n");
 		expect(rows).toHaveLength(2);
-		// 14 columns: one per published figure plus the legend class and period.
+		expect(rows[0]).toContain("industry=cafe");
+		expect(rows[0]).toContain("2025");
+		expect(rows[0]).toContain("03/12/2026");
 		const headerCells = csvCells(header);
-		expect(headerCells).toHaveLength(14);
+		expect(headerCells).toHaveLength(15);
 		expect(headerCells[1]).toBe("Phường, xã");
 		expect(headerCells).toContain("Dân số hồ sơ (người)");
 		expect(headerCells).toContain("POI/km²");
@@ -454,7 +456,7 @@ describe("wardScopeCsv", () => {
 		expect(rows.join("\n")).toContain('"Xã Phong Điền"');
 		const valued = csvCells(rows[0]);
 		const missing = csvCells(rows[1]);
-		expect(valued).toHaveLength(14);
+		expect(valued).toHaveLength(15);
 		// Missing population stays empty instead of becoming 0, in the value and
 		// in the legend class column.
 		expect(missing[3]).toBe("");
