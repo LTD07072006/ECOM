@@ -1,0 +1,333 @@
+/**
+ * Huế workspace copy — every label the shell owns, in Vietnamese and English.
+ * Pure data plus a placeholder filler, so parity and wording are unit testable.
+ * Geographic names, codes and figures never pass through here.
+ */
+import type { Locale } from "../../lib/i18n/locale";
+import type { Layer } from "./model";
+
+/** Detail sheet heights: collapsed, half and full. */
+export const sheetSizeOrder = ["collapsed", "half", "full"] as const;
+export type SheetSize = (typeof sheetSizeOrder)[number];
+
+export type FooterPart = string | { label: string; href: string };
+export type FooterItem = FooterPart[];
+
+export type WorkspaceCopy = {
+	heroTitle: string;
+	heroLede: string;
+	panels: {
+		layers: string;
+		wards: string;
+		roads: string;
+		points: string;
+		files: string;
+	};
+	layersHint: string;
+	layerLabels: Record<Layer, string>;
+	alleyLabel: string;
+	roadsScope: string;
+	layerFooterHint: string;
+	files: {
+		ready: string;
+		failed: string;
+		failedShape: string;
+		failedNetwork: string;
+		loading: string;
+		retry: string;
+		emptyMap: string;
+	};
+	detail: {
+		heading: string;
+		emptyHeading: string;
+		emptyHint: string;
+		hiddenLayer: string;
+		clear: string;
+		unnamed: string;
+		numberUnit: string;
+		areaUnit: string;
+		missing: string;
+		notLoaded: string;
+		noPois: string;
+		noCompanies: string;
+		wardCode: string;
+		population: string;
+		area: string;
+		pois: string;
+		companies: string;
+		pcode: string;
+		cityScope: string;
+		cityScopeValue: string;
+	};
+	sheet: {
+		handle: string;
+		sizes: Record<SheetSize, string>;
+	};
+	sources: {
+		heading: string;
+		items: FooterItem[];
+	};
+};
+
+const vi: WorkspaceCopy = {
+	heroTitle: "Thị trường thành phố Huế",
+	heroLede:
+		"Khảo sát 40 phường, xã theo dân số hồ sơ năm 2025, mạng đường, điểm dịch vụ và mẫu địa điểm công ty.",
+	panels: {
+		layers: "Lớp dữ liệu",
+		wards: "Phường, xã",
+		roads: "Đường và kiệt",
+		points: "Điểm dịch vụ và công ty",
+		files: "Tệp dữ liệu",
+	},
+	layersHint: "Bật, tắt từng lớp. Tắt lớp đang chọn sẽ bỏ lựa chọn.",
+	layerLabels: {
+		city: "Đường bao thành phố",
+		wards: "Phường, xã",
+		roads: "Đường và kiệt",
+		pois: "Địa điểm, dịch vụ",
+		population: "Tô màu theo dân số hồ sơ",
+		companies: "Điểm công ty (mẫu)",
+	},
+	alleyLabel: "Chỉ giữ kiệt, ngõ, ngách có tên",
+	roadsScope: "{shown} / {total} đoạn đường",
+	layerFooterHint:
+		"Phóng to để xem tên địa điểm và các kiệt nét đứt màu hồng. Chọn chấm tím để xem tên công ty, chấm xanh để xem dịch vụ.",
+	files: {
+		ready: "{count} đối tượng",
+		failed: "Lỗi: {message}",
+		failedShape: "Tệp không phải FeatureCollection",
+		failedNetwork: "Không tải được tệp",
+		loading: "Đang tải…",
+		retry: "Thử lại",
+		emptyMap:
+			"Chưa tải được tệp dữ liệu nào. Dùng nút “Thử lại” trong danh sách tệp.",
+	},
+	detail: {
+		heading: "Chi tiết lựa chọn",
+		emptyHeading: "Chọn một đối tượng",
+		emptyHint:
+			"Bấm vào bản đồ hoặc chọn trong kết quả tìm kiếm để xem dân số, điểm dịch vụ và tọa độ.",
+		hiddenLayer: "Lớp của đối tượng đang tắt, nên lựa chọn được bỏ.",
+		clear: "Bỏ lựa chọn",
+		unnamed: "Đối tượng chưa có tên",
+		numberUnit: "{count} người",
+		areaUnit: "{value} km²",
+		missing: "—",
+		notLoaded: "Chưa tải dữ liệu",
+		noPois: "Chưa ghi nhận địa điểm",
+		noCompanies: "Chưa có điểm trong mẫu",
+		wardCode: "Mã phường, xã",
+		population: "Dân số hồ sơ",
+		area: "Diện tích hồ sơ",
+		pois: "Điểm dịch vụ trong phường, xã",
+		companies: "Điểm công ty (mẫu)",
+		pcode: "Mã OCHA",
+		cityScope: "Phạm vi",
+		cityScopeValue: "Hợp 40 phường, xã, không dùng phân định pháp lý",
+	},
+	sheet: {
+		handle: "Đổi chiều cao bảng chi tiết",
+		sizes: {
+			collapsed: "Thu gọn",
+			half: "Một nửa",
+			full: "Toàn màn hình",
+		},
+	},
+	sources: {
+		heading: "Nguồn, giấy phép và giới hạn",
+		items: [
+			[
+				"Địa giới: ",
+				{
+					label: "OCHA COD-AB Việt Nam, HDX",
+					href: "https://data.humdata.org/dataset/cod-ab-vnm",
+				},
+				", giấy phép ",
+				{
+					label: "CC BY 3.0 IGO",
+					href: "https://creativecommons.org/licenses/by/3.0/igo/",
+				},
+				". Bản 18/02/2026, trích 40 đơn vị và hợp thành đường bao Huế. Không dùng phân định pháp lý.",
+			],
+			[
+				"Dân số: ",
+				{
+					label: "hồ sơ sắp xếp đơn vị hành chính 2025",
+					href: "https://sapnhap.bando.com.vn/",
+				},
+				", đơn vị người. Đây không phải số liệu tổng điều tra dân số hiện tại.",
+			],
+			[
+				"Đường, kiệt và điểm: © ",
+				{
+					label: "OpenStreetMap contributors",
+					href: "https://www.openstreetmap.org/copyright",
+				},
+				", qua HOT Raw Data API (03/12/2026), theo ",
+				{
+					label: "ODbL 1.0",
+					href: "https://opendatacommons.org/licenses/odbl/1-0/",
+				},
+				". Dữ liệu máy đọc được: ",
+				{ label: "roads.geojson", href: "/hue/roads.geojson" },
+				", ",
+				{ label: "pois.geojson", href: "/hue/pois.geojson" },
+				", ",
+				{ label: "companies.geojson", href: "/hue/companies.geojson" },
+				".",
+			],
+			[
+				{ label: "Phương pháp và độ phủ", href: "/hue/OSM.md" },
+				": đếm đoạn đường, không phải số phố duy nhất. Nhiều lối đi không có tên nên không nhận diện được là kiệt.",
+			],
+			[
+				"Điểm đại diện vùng không phải lối vào. Mẫu công ty chủ yếu thuộc ngành tôn thép, không phải danh bạ đăng ký kinh doanh và không xác nhận trụ sở hay tình trạng hoạt động. Số điểm ít có thể do thiếu dữ liệu, không chứng minh thiếu dịch vụ.",
+			],
+		],
+	},
+};
+
+const en: WorkspaceCopy = {
+	heroTitle: "Huế city market",
+	heroLede:
+		"A study of 40 wards and communes: 2025 profile population, the road network, service points and a sample of company locations.",
+	panels: {
+		layers: "Map layers",
+		wards: "Wards and communes",
+		roads: "Roads and alleys",
+		points: "Service and company points",
+		files: "Data files",
+	},
+	layersHint:
+		"Switch each layer on or off. Turning off the selected layer clears the selection.",
+	layerLabels: {
+		city: "City outline",
+		wards: "Wards and communes",
+		roads: "Roads and alleys",
+		pois: "Places and services",
+		population: "Fill by profile population",
+		companies: "Company points (sample)",
+	},
+	alleyLabel: "Keep only named alleys and lanes",
+	roadsScope: "{shown} / {total} road segments",
+	layerFooterHint:
+		"Zoom in for place names and the dashed pink alleys. Pick a purple dot for a company name, a blue dot for a service.",
+	files: {
+		ready: "{count} features",
+		failed: "Error: {message}",
+		failedShape: "The file is not a FeatureCollection",
+		failedNetwork: "The file could not be loaded",
+		loading: "Loading…",
+		retry: "Retry",
+		emptyMap: "No data file loaded. Use “Retry” in the file list.",
+	},
+	detail: {
+		heading: "Selection details",
+		emptyHeading: "Pick a feature",
+		emptyHint:
+			"Click the map or pick a search result to see population, service points and coordinates.",
+		hiddenLayer:
+			"The layer for this feature is off, so the selection was cleared.",
+		clear: "Clear selection",
+		unnamed: "Unnamed feature",
+		numberUnit: "{count} people",
+		areaUnit: "{value} km²",
+		missing: "—",
+		notLoaded: "Not loaded yet",
+		noPois: "No places recorded",
+		noCompanies: "No points in the sample",
+		wardCode: "Ward or commune code",
+		population: "Profile population",
+		area: "Profile area",
+		pois: "Service points in the ward",
+		companies: "Company points (sample)",
+		pcode: "OCHA code",
+		cityScope: "Scope",
+		cityScopeValue: "Union of 40 wards and communes, not a legal delimitation",
+	},
+	sheet: {
+		handle: "Resize the detail panel",
+		sizes: {
+			collapsed: "Collapsed",
+			half: "Half height",
+			full: "Full height",
+		},
+	},
+	sources: {
+		heading: "Sources, licences and limits",
+		items: [
+			[
+				"Boundaries: ",
+				{
+					label: "OCHA COD-AB Viet Nam, HDX",
+					href: "https://data.humdata.org/dataset/cod-ab-vnm",
+				},
+				", licence ",
+				{
+					label: "CC BY 3.0 IGO",
+					href: "https://creativecommons.org/licenses/by/3.0/igo/",
+				},
+				". Version 18/02/2026, 40 units extracted and merged into the Huế outline. Not a legal delimitation.",
+			],
+			[
+				"Population: ",
+				{
+					label: "2025 administrative reorganisation profiles",
+					href: "https://sapnhap.bando.com.vn/",
+				},
+				", unit: people. This is not a current census figure.",
+			],
+			[
+				"Roads, alleys and points: © ",
+				{
+					label: "OpenStreetMap contributors",
+					href: "https://www.openstreetmap.org/copyright",
+				},
+				", via the HOT Raw Data API (03/12/2026), under ",
+				{
+					label: "ODbL 1.0",
+					href: "https://opendatacommons.org/licenses/odbl/1-0/",
+				},
+				". Machine-readable data: ",
+				{ label: "roads.geojson", href: "/hue/roads.geojson" },
+				", ",
+				{ label: "pois.geojson", href: "/hue/pois.geojson" },
+				", ",
+				{ label: "companies.geojson", href: "/hue/companies.geojson" },
+				".",
+			],
+			[
+				{ label: "Method and coverage", href: "/hue/OSM.md" },
+				": road segments are counted, not unique streets. Many lanes have no name, so they cannot be identified as alleys.",
+			],
+			[
+				"A representative point is not an entrance. The company sample is mostly a steel-roofing trade, not a business registry, and it confirms neither premises nor trading status. Few points may mean thin data, not missing services.",
+			],
+		],
+	},
+};
+
+export const workspaceCopy: Record<Locale, WorkspaceCopy> = { vi, en };
+
+/** Fill `{name}` placeholders; unknown names are left untouched. */
+export function fill(
+	template: string,
+	params: Record<string, string | number>,
+): string {
+	return template.replace(/\{(\w+)\}/g, (match, name: string) =>
+		Object.hasOwn(params, name) ? String(params[name]) : match,
+	);
+}
+
+/** Load failures the panel localises; HTTP status codes pass through as they are. */
+export const failureCodes = {
+	shape: "ERR_SHAPE",
+	network: "ERR_NETWORK",
+} as const;
+
+export function failureText(copy: WorkspaceCopy, message: string): string {
+	if (message === failureCodes.shape) return copy.files.failedShape;
+	if (message === failureCodes.network) return copy.files.failedNetwork;
+	return fill(copy.files.failed, { message });
+}

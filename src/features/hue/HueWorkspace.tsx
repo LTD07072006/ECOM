@@ -1,25 +1,39 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+	useCallback,
+	useEffect,
+	useMemo,
+	useRef,
+	useState,
+	type ReactNode,
+} from "react";
+import { formatNumber } from "../../lib/i18n";
+import { useLocale } from "../../lib/i18n/provider";
 import { HueMap } from "./HueMap";
+import { HueDetailPanel } from "./hue-detail-panel";
+import {
+	failureCodes,
+	failureText,
+	fill,
+	type FooterPart,
+	type SheetSize,
+	workspaceCopy,
+} from "./hue-workspace-copy";
 import { colors, type Layer, type Selection } from "./model";
-import { PointControls, PointDetail } from "./PointControls";
+import { PointControls } from "./PointControls";
 import { filterPoints, initialPoints } from "./points";
-import { RoadControls, RoadDetail } from "./RoadControls";
+import { RoadControls } from "./RoadControls";
 import { filterRoads, initialRoads } from "./roads";
-import { WardControls, WardDetailMetric } from "./WardControls";
+import { WardControls } from "./WardControls";
 import { initialWards, wardView } from "./wards";
 import {
 	collectionsFromLoad,
 	type DatasetKey,
 	datasetOrder,
 	datasources,
-	featureProperties,
-	formatAreaKm2,
-	formatCount,
 	type LoadMap,
 	type LoadState,
-	wardDetail,
 } from "./workspace-data";
 import {
 	buildSearchIndex,
@@ -36,14 +50,19 @@ import {
 
 const resultLimit = 30;
 
-const layerLabels: Record<Layer, string> = {
-	city: "Đường bao thành phố",
-	wards: "Phường, xã",
-	roads: "Đường và kiệt",
-	pois: "Địa điểm, dịch vụ",
-	population: "Tô màu theo dân số hồ sơ",
-	companies: "Điểm công ty (mẫu)",
-};
+/**
+ * Footer keys are content-addressed: the same paragraph text and link hrefs read
+ * in either locale, so a repeated ", " still gets a unique key.
+ */
+function keyedFooterParts(item: FooterPart[]) {
+	const seen = new Map<string, number>();
+	return item.map((part) => {
+		const base = typeof part === "string" ? `t:${part}` : `a:${part.href}`;
+		const count = seen.get(base) ?? 0;
+		seen.set(base, count + 1);
+		return { key: `${base}#${count}`, part };
+	});
+}
 
 const layerSwatch: Record<Exclude<Layer, "population">, string> = {
 	city: colors.city,
@@ -88,14 +107,15 @@ function useDataset(
 				if (!response.ok) throw new Error(`HTTP ${response.status}`);
 				const body = (await response.json()) as GeoJSON.FeatureCollection;
 				if (body?.type !== "FeatureCollection" || !Array.isArray(body.features))
-					throw new Error("Tệp không phải FeatureCollection");
+					throw new Error(failureCodes.shape);
 				setState({ status: "ready", value: body });
 			})
 			.catch((error: unknown) => {
 				if (controller.signal.aborted) return;
 				setState({
 					status: "failed",
-					message: error instanceof Error ? error.message : "Không tải được",
+					message:
+						error instanceof Error ? error.message : failureCodes.network,
 				});
 			});
 		return () => controller.abort();
@@ -104,7 +124,49 @@ function useDataset(
 	return state;
 }
 
+/**
+ * One collapsible rail panel. Native `details` gives the disclosure, keyboard
+ * handling and screen-reader state for free; the open flag survives a locale
+ * switch because it lives in React state, not in a remounted subtree.
+ */
+function Fold({
+	id,
+	title,
+	hint,
+	defaultOpen = false,
+	children,
+}: {
+	id: string;
+	title: string;
+	hint?: string;
+	defaultOpen?: boolean;
+	children: ReactNode;
+}) {
+	const [open, setOpen] = useState(defaultOpen);
+	return (
+		<details
+			className="hue-panel hue-fold"
+			aria-labelledby={id}
+			open={open}
+			onToggle={(event) => setOpen(event.currentTarget.open)}
+		>
+			<summary className="hue-fold-summary">
+				<h2 id={id}>{title}</h2>
+				{hint ? <span className="hue-fold-hint">{hint}</span> : null}
+			</summary>
+			<div className="hue-fold-body">{children}</div>
+		</details>
+	);
+}
+
 export function HueWorkspace() {
+	const locale = useLocale();
+	const copy = workspaceCopy[locale];
+	const number = useCallback(
+		(value: number) => formatNumber(locale, value),
+		[locale],
+	);
+
 	const [attempts, setAttempts] =
 		useState<Record<DatasetKey, number>>(defaultAttempts);
 	const city = useDataset("/hue/city.geojson", attempts.city);
@@ -126,6 +188,8 @@ export function HueWorkspace() {
 	const [namedAlleyOnly, setNamedAlleyOnly] = useState(false);
 	const [query, setQuery] = useState("");
 	const [activeIndex, setActiveIndex] = useState(-1);
+	// Phone sheet size; ignored above 60rem, where the detail is a side column.
+	const [sheet, setSheet] = useState<SheetSize>("half");
 
 	const [pointFilters, setPointFilters] = useState(initialPoints);
 	const [wardFilters, setWardFilters] = useState(initialWards);
@@ -189,18 +253,50 @@ export function HueWorkspace() {
 		)
 			setSelection(null);
 	}, [mapData, selection]);
-	const selectFeature = useCallback((next: Selection | null) => {
-		if (!next) {
-			setSelection(null);
-			return;
-		}
-		setVisible((current) =>
-			isSelectionVisible(next, current)
-				? current
-				: { ...current, [next.dataset]: true },
-		);
-		setSelection(next);
+
+	// Closing the panel hands focus back to whatever opened it, without asking
+	// the map to move: the camera stays where the visit left it.
+	const returnTo = useRef<HTMLElement | null>(null);
+	const clearSelection = useCallback(() => {
+		setSelection(null);
+		const target = returnTo.current;
+		returnTo.current = null;
+		const next = target?.isConnected
+			? target
+			: document.getElementById("hue-search");
+		requestAnimationFrame(() => next?.focus({ preventScroll: true }));
 	}, []);
+	const selectFeature = useCallback(
+		(next: Selection | null) => {
+			if (!next) {
+				clearSelection();
+				return;
+			}
+			const active = document.activeElement;
+			// The map canvas is not focusable; keep the last real control instead.
+			if (active instanceof HTMLElement && active !== document.body)
+				returnTo.current = active;
+			setVisible((current) =>
+				isSelectionVisible(next, current)
+					? current
+					: { ...current, [next.dataset]: true },
+			);
+			setSelection(next);
+			// A collapsed sheet would hide the new selection, so reopen it.
+			setSheet((current) => (current === "collapsed" ? "half" : current));
+		},
+		[clearSelection],
+	);
+
+	// The map owns its keyboard shortcuts: clearing from there must not pull
+	// focus out of the canvas, and must never move the camera.
+	const handleMapSelect = useCallback(
+		(next: Selection | null) => {
+			if (next) selectFeature(next);
+			else setSelection(null);
+		},
+		[selectFeature],
+	);
 
 	const results = useMemo(
 		() =>
@@ -227,11 +323,14 @@ export function HueWorkspace() {
 		setSelection(reconcileAlleyFilter(selection, !namedAlleyOnly));
 	}
 
-	const handlePick = useCallback((result: SearchResult) => {
-		setSelection({ dataset: result.kind, feature: result.feature });
-		setQuery("");
-		setActiveIndex(-1);
-	}, []);
+	const handlePick = useCallback(
+		(result: SearchResult) => {
+			selectFeature({ dataset: result.kind, feature: result.feature });
+			setQuery("");
+			setActiveIndex(-1);
+		},
+		[selectFeature],
+	);
 
 	const handleKeyDown = useCallback(
 		(event: React.KeyboardEvent<HTMLInputElement>) => {
@@ -266,19 +365,13 @@ export function HueWorkspace() {
 	const retry = (key: DatasetKey) =>
 		setAttempts((current) => ({ ...current, [key]: current[key] + 1 }));
 
-	const selectionVisible = isSelectionVisible(selection, visible);
-	const focusLabel = selection
-		? featureProperties(selection.feature).name || "Đối tượng chưa có tên"
-		: null;
+	const failure = (message: string) => failureText(copy, message);
 
 	return (
-		<main id="main-content" lang="vi" className="hue-page" tabIndex={-1}>
+		<main id="main-content" lang={locale} className="hue-page" tabIndex={-1}>
 			<header className="hue-hero">
-				<h1>Thị trường thành phố Huế</h1>
-				<p className="hue-lede">
-					Khảo sát 40 phường, xã theo dân số hồ sơ năm 2025, mạng đường, điểm
-					dịch vụ và mẫu địa điểm công ty.
-				</p>
+				<h1>{copy.heroTitle}</h1>
+				<p className="hue-lede">{copy.heroLede}</p>
 			</header>
 
 			<div className="hue-layout">
@@ -342,12 +435,9 @@ export function HueWorkspace() {
 						) : null}
 					</section>
 
-					<section className="hue-panel" aria-labelledby="hue-layers-heading">
-						<h2 id="hue-layers-heading">Lớp dữ liệu</h2>
+					<Fold id="hue-layers-heading" title={copy.panels.layers} defaultOpen>
 						<fieldset className="hue-toggles">
-							<legend className="hue-hint">
-								Bật, tắt từng lớp. Tắt lớp đang chọn sẽ bỏ lựa chọn.
-							</legend>
+							<legend className="hue-hint">{copy.layersHint}</legend>
 							{(
 								[
 									"city",
@@ -371,7 +461,7 @@ export function HueWorkspace() {
 											style={{ background: layerSwatch[layer] }}
 										/>
 									)}
-									<span>{layerLabels[layer]}</span>
+									<span>{copy.layerLabels[layer]}</span>
 								</label>
 							))}
 						</fieldset>
@@ -382,44 +472,49 @@ export function HueWorkspace() {
 								checked={namedAlleyOnly}
 								onChange={handleNamedAlleyToggle}
 							/>
-							<span>Chỉ giữ kiệt, ngõ, ngách có tên</span>
+							<span>{copy.alleyLabel}</span>
 						</label>
 						{visible.roads && collections.roads && (
 							<p className="hue-hint" role="status">
-								{formatCount(roadsForMap.features.length)} /{" "}
-								{formatCount(collections.roads.features.length)} đoạn đường
+								{fill(copy.roadsScope, {
+									shown: number(roadsForMap.features.length),
+									total: number(collections.roads.features.length),
+								})}
 							</p>
 						)}
-						<p className="hue-hint">
-							Phóng to để xem tên địa điểm và các kiệt nét đứt màu hồng. Chọn
-							chấm tím để xem tên công ty, chấm xanh để xem dịch vụ.
-						</p>
-					</section>
+						<p className="hue-hint">{copy.layerFooterHint}</p>
+					</Fold>
 
-					<WardControls
-						showLegend={visible.population}
-						data={points}
-						filters={wardFilters}
-						onChange={setWardFilters}
-						selection={selection}
-						onSelect={selectFeature}
-					/>
-					<RoadControls
-						data={mapData}
-						filters={roadFilters}
-						onChange={setRoadFilters}
-						visible={visible.roads}
-						onSelect={selectFeature}
-					/>
-					<PointControls
-						data={pointScope}
-						filters={pointFilters}
-						onChange={setPointFilters}
-						selection={selection}
-						onSelect={selectFeature}
-					/>
-					<section className="hue-panel" aria-labelledby="hue-load-heading">
-						<h2 id="hue-load-heading">Tệp dữ liệu</h2>
+					<Fold id="hue-ward-fold-heading" title={copy.panels.wards}>
+						<WardControls
+							showLegend={visible.population}
+							data={points}
+							filters={wardFilters}
+							onChange={setWardFilters}
+							selection={selection}
+							onSelect={selectFeature}
+						/>
+					</Fold>
+					<Fold id="hue-road-fold-heading" title={copy.panels.roads}>
+						<RoadControls
+							data={mapData}
+							filters={roadFilters}
+							onChange={setRoadFilters}
+							visible={visible.roads}
+							onSelect={selectFeature}
+						/>
+					</Fold>
+					<Fold id="hue-point-fold-heading" title={copy.panels.points}>
+						<PointControls
+							data={pointScope}
+							filters={pointFilters}
+							onChange={setPointFilters}
+							selection={selection}
+							onSelect={selectFeature}
+						/>
+					</Fold>
+
+					<Fold id="hue-load-heading" title={copy.panels.files}>
 						<ul className="hue-statuses">
 							{datasources.map((source) => {
 								const state = loads[source.key];
@@ -431,10 +526,12 @@ export function HueWorkspace() {
 											role="status"
 										>
 											{state?.status === "ready"
-												? `${formatCount(state.value.features.length)} đối tượng`
+												? fill(copy.files.ready, {
+														count: number(state.value.features.length),
+													})
 												: state?.status === "failed"
-													? `Lỗi: ${state.message}`
-													: "Đang tải…"}
+													? failure(state.message)
+													: copy.files.loading}
 										</span>
 										{state?.status === "failed" ? (
 											<button
@@ -442,23 +539,20 @@ export function HueWorkspace() {
 												className="hue-retry"
 												onClick={() => retry(source.key)}
 											>
-												Thử lại
+												{copy.files.retry}
 											</button>
 										) : null}
 									</li>
 								);
 							})}
 						</ul>
-					</section>
+					</Fold>
 				</form>
 
 				<div className="hue-stage">
 					<div className="hue-map">
 						{datasetOrder.every((key) => loads[key]?.status === "failed") ? (
-							<p className="hue-map-empty">
-								Chưa tải được tệp dữ liệu nào. Dùng nút “Thử lại” trong danh
-								sách tệp.
-							</p>
+							<p className="hue-map-empty">{copy.files.emptyMap}</p>
 						) : (
 							<HueMap
 								data={mapData}
@@ -466,181 +560,45 @@ export function HueWorkspace() {
 								opacity={wardFilters.opacity}
 								selectedCodes={wardFilters.codes}
 								selection={selection}
-								onSelect={setSelection}
+								onSelect={handleMapSelect}
 							/>
 						)}
 					</div>
 
-					<section
-						className="hue-detail"
-						aria-live="polite"
-						aria-labelledby="hue-detail-heading"
-					>
-						<h2 id="hue-detail-heading">
-							{selection ? "Chi tiết lựa chọn" : "Chọn một đối tượng"}
-						</h2>
-						{selection ? (
-							selectionVisible ? (
-								<>
-									{selection.dataset !== "pois" &&
-										selection.dataset !== "companies" && (
-											<p className="hue-focus">{focusLabel}</p>
-										)}
-									<SelectionDetail
-										selection={selection}
-										collections={mapData}
-									/>
-									{selection.dataset === "wards" && (
-										<WardDetailMetric
-											data={points}
-											filters={wardFilters}
-											selection={selection}
-										/>
-									)}
-									<button
-										type="button"
-										className="hue-clear"
-										onClick={() => setSelection(null)}
-									>
-										Bỏ lựa chọn
-									</button>
-								</>
-							) : (
-								<p className="hue-hint">
-									Lớp của đối tượng đang tắt, nên lựa chọn được bỏ.
-								</p>
-							)
-						) : (
-							<p className="hue-hint">
-								Bấm vào bản đồ hoặc chọn trong kết quả tìm kiếm để xem dân số,
-								điểm dịch vụ và tọa độ.
-							</p>
-						)}
-					</section>
+					<HueDetailPanel
+						selection={selection}
+						visible={visible}
+						collections={mapData}
+						points={points}
+						wardFilters={wardFilters}
+						onClear={clearSelection}
+						sheet={sheet}
+						onSheet={setSheet}
+					/>
 				</div>
 			</div>
 
 			<footer className="hue-sources">
-				<h2>Nguồn, giấy phép và giới hạn</h2>
+				<h2>{copy.sources.heading}</h2>
 				<ul>
-					<li>
-						Địa giới:{" "}
-						<a href="https://data.humdata.org/dataset/cod-ab-vnm">
-							OCHA COD-AB Việt Nam, HDX
-						</a>
-						, giấy phép{" "}
-						<a href="https://creativecommons.org/licenses/by/3.0/igo/">
-							CC BY 3.0 IGO
-						</a>
-						. Bản 18/02/2026, trích 40 đơn vị và hợp thành đường bao Huế. Không
-						dùng phân định pháp lý.
-					</li>
-					<li>
-						Dân số:{" "}
-						<a href="https://sapnhap.bando.com.vn/">
-							hồ sơ sắp xếp đơn vị hành chính 2025
-						</a>
-						, đơn vị người. Đây không phải số liệu tổng điều tra dân số hiện
-						tại.
-					</li>
-					<li>
-						Đường, kiệt và điểm: ©{" "}
-						<a href="https://www.openstreetmap.org/copyright">
-							OpenStreetMap contributors
-						</a>
-						, qua HOT Raw Data API (03/12/2026), theo{" "}
-						<a href="https://opendatacommons.org/licenses/odbl/1-0/">
-							ODbL 1.0
-						</a>
-						. Dữ liệu máy đọc được:{" "}
-						<a href="/hue/roads.geojson">roads.geojson</a>,{" "}
-						<a href="/hue/pois.geojson">pois.geojson</a>,{" "}
-						<a href="/hue/companies.geojson">companies.geojson</a>.
-					</li>
-					<li>
-						<a href="/hue/OSM.md">Phương pháp và độ phủ</a>: đếm đoạn đường,
-						không phải số phố duy nhất. Nhiều lối đi không có tên nên không nhận
-						diện được là kiệt.
-					</li>
-					<li>
-						Điểm đại diện vùng không phải lối vào. Mẫu công ty chủ yếu thuộc
-						ngành tôn thép, không phải danh bạ đăng ký kinh doanh và không xác
-						nhận trụ sở hay tình trạng hoạt động. Số điểm ít có thể do thiếu dữ
-						liệu, không chứng minh thiếu dịch vụ.
-					</li>
+					{copy.sources.items.map((item) => {
+						const parts = keyedFooterParts(item);
+						return (
+							<li key={parts.map((entry) => entry.key).join("|")}>
+								{parts.map(({ key, part }) =>
+									typeof part === "string" ? (
+										<span key={key}>{part}</span>
+									) : (
+										<a key={key} href={part.href}>
+											{part.label}
+										</a>
+									),
+								)}
+							</li>
+						);
+					})}
 				</ul>
 			</footer>
 		</main>
-	);
-}
-
-function SelectionDetail({
-	selection,
-	collections,
-}: {
-	selection: Selection;
-	collections: ReturnType<typeof collectionsFromLoad>;
-}) {
-	if (selection.dataset === "wards") {
-		const detail = wardDetail(selection.feature, collections);
-		return (
-			<dl className="hue-facts">
-				<div>
-					<dt>Mã phường, xã</dt>
-					<dd>{detail.code || "—"}</dd>
-				</div>
-				<div>
-					<dt>Dân số hồ sơ</dt>
-					<dd>
-						{detail.population === null
-							? "—"
-							: `${formatCount(detail.population)} người`}
-					</dd>
-				</div>
-				<div>
-					<dt>Diện tích hồ sơ</dt>
-					<dd>{formatAreaKm2(detail.areaKm2)}</dd>
-				</div>
-				<div>
-					<dt>Điểm dịch vụ trong phường, xã</dt>
-					<dd>
-						{!collections.pois
-							? "Chưa tải dữ liệu"
-							: detail.pois
-								? formatCount(detail.pois)
-								: "Chưa ghi nhận địa điểm"}
-					</dd>
-				</div>
-				<div>
-					<dt>Điểm công ty (mẫu)</dt>
-					<dd>
-						{!collections.companies
-							? "Chưa tải dữ liệu"
-							: detail.companies
-								? formatCount(detail.companies)
-								: "Chưa có điểm trong mẫu"}
-					</dd>
-				</div>
-				<div>
-					<dt>Mã OCHA</dt>
-					<dd>{detail.pcode ?? "—"}</dd>
-				</div>
-			</dl>
-		);
-	}
-
-	if (selection.dataset === "companies" || selection.dataset === "pois") {
-		return <PointDetail selection={selection} data={collections} />;
-	}
-	if (selection.dataset === "roads")
-		return <RoadDetail selection={selection} data={collections} />;
-
-	return (
-		<dl className="hue-facts">
-			<div>
-				<dt>Phạm vi</dt>
-				<dd>Hợp 40 phường, xã, không dùng phân định pháp lý</dd>
-			</div>
-		</dl>
 	);
 }
