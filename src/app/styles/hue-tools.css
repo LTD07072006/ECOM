@@ -1,9 +1,11 @@
-/* HUE-14 map tools: one overlay strip inside .hue-map, no second sidebar. */
+/* HUE-14 map tools: one overlay strip inside .hue-map, no second sidebar.
+   Anchor inside the canvas frame, above the SDK logo. The credits and
+   connection status sit outside this frame and can wrap independently. */
 .hue-toolbox > summary {
 	position: absolute;
 	z-index: 3;
 	inset-inline-start: 0.5rem;
-	inset-block-end: 4.5rem;
+	inset-block-end: 3rem;
 	cursor: pointer;
 	background: var(--lane-card);
 	color: var(--lane-ink);
@@ -15,17 +17,17 @@
 }
 .hue-toolbox[open] > summary {
 	inset-block-end: auto;
-	inset-block-start: 5rem;
+	inset-block-start: 0.5rem;
 }
 .hue-tools-panel {
 	position: absolute;
-	inset-block-end: 4.5rem;
+	inset-block-end: 3rem;
 	inset-inline-start: 0.5rem;
 	z-index: 2;
 	display: grid;
 	gap: 0.3rem;
 	max-inline-size: min(26rem, calc(100% - 1rem));
-	max-block-size: min(45%, calc(100% - 12.5rem));
+	max-block-size: min(55%, calc(100% - 8.5rem));
 	overflow: auto;
 	padding: 0.4rem 0.5rem;
 	color: var(--lane-ink);
@@ -155,11 +157,12 @@
 @media (max-width: 40rem) {
 	.hue-toolbox:not([open]) > summary {
 		inset-block-end: auto;
-		inset-block-start: 5.75rem;
+		inset-block-start: 0.5rem;
 	}
 	.hue-tools-panel {
 		inset-inline: 0.5rem;
 		max-inline-size: none;
+		max-block-size: min(60%, calc(100% - 7rem));
 	}
 	.hue-tools-inputs input {
 		inline-size: 5rem;

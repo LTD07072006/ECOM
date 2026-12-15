@@ -70,7 +70,7 @@ const COPY = {
 			"missing-roads": "Thiếu chiều dài đường đã cắt theo địa bàn.",
 		} satisfies Record<CoffeeBlocker, string>,
 		limits:
-			"318 quán cà phê và 2.936 POI là ảnh chụp OSM 03/12/2026. Có 1.185 điểm không tên và hai xã chưa có điểm nào, nên số đếm là mức ghi nhận của mẫu, không phải mức hiện có ngoài thực tế.",
+			"318 quán cà phê và 2.935 POI là ảnh chụp OSM 03/12/2026. Có 1.185 điểm không tên và hai xã chưa có điểm nào, nên số đếm là mức ghi nhận của mẫu, không phải mức hiện có ngoài thực tế.",
 		noRevenue:
 			"Điểm không phải dự báo doanh thu, lợi nhuận, chi phí thuê hay khả năng tồn tại của quán.",
 		methodology: "Nguồn, cách tính và giới hạn",
@@ -164,7 +164,7 @@ const COPY = {
 			"missing-roads": "Clipped road length for this unit is missing.",
 		} satisfies Record<CoffeeBlocker, string>,
 		limits:
-			"318 cafés and 2,936 POIs come from the OSM snapshot of 03/12/2026. 1,185 points have no name and two communes have none at all, so these counts describe the sample, not what exists on the ground.",
+			"318 cafés and 2,935 POIs come from the OSM snapshot of 03/12/2026. 1,185 points have no name and two communes have none at all, so these counts describe the sample, not what exists on the ground.",
 		noRevenue:
 			"The score is not a forecast of revenue, profit, rent or survival.",
 		methodology: "Sources, arithmetic and limits",

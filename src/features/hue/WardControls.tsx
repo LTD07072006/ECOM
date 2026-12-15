@@ -64,7 +64,7 @@ const COPY = {
 			pois: number,
 			companies: number,
 		) =>
-			`${included}/${total} phường, xã · ${selected} đang chọn · ${pois} POI · ${companies} điểm công ty trong phạm vi`,
+			`${included}/${total} phường, xã · ${selected} đang chọn · ${pois} POI · ${companies} cơ sở kinh doanh trong phạm vi`,
 		focused: (name: string) => `Đang xem: ${name}`,
 		detailHeading: "Chi tiết địa bàn",
 		detailCode: "Mã phường, xã",
@@ -77,7 +77,7 @@ const COPY = {
 		detailArea: "Diện tích hồ sơ",
 		detailDensity: "Mật độ dân số",
 		detailPois: "Điểm dịch vụ trong phạm vi",
-		detailCompanies: "Điểm công ty trong mẫu",
+		detailCompanies: "Cơ sở kinh doanh trong mẫu",
 		detailRoads: "Chiều dài đường đã cắt",
 		detailNeighbours: "Phường, xã giáp ranh",
 		detailNeighboursValue: (count: number, names: string) =>
@@ -86,7 +86,7 @@ const COPY = {
 		detailMissing: "Chưa có số liệu cho chỉ tiêu này, không phải giá trị 0.",
 		detailNoPoints: "Chưa có điểm trong mẫu",
 		detailLimit:
-			"Điểm công ty là mẫu OpenStreetMap, không phải danh bạ đăng ký kinh doanh.",
+			"Các cơ sở lấy từ OpenStreetMap và Overture Places, không phải danh bạ đăng ký kinh doanh.",
 	},
 	en: {
 		scope: "Ward and commune scope",
@@ -127,7 +127,7 @@ const COPY = {
 			pois: number,
 			companies: number,
 		) =>
-			`${included}/${total} wards · ${selected} selected · ${pois} POI · ${companies} company points in scope`,
+			`${included}/${total} wards · ${selected} selected · ${pois} POI · ${companies} business sites in scope`,
 		focused: (name: string) => `Current: ${name}`,
 		detailHeading: "Unit detail",
 		detailCode: "Ward code",
@@ -140,7 +140,7 @@ const COPY = {
 		detailArea: "Profile area",
 		detailDensity: "Population density",
 		detailPois: "Service places in scope",
-		detailCompanies: "Company points in the sample",
+		detailCompanies: "Business sites in the sample",
 		detailRoads: "Clipped road length",
 		detailNeighbours: "Neighbouring units",
 		detailNeighboursValue: (count: number, names: string) =>
@@ -149,7 +149,7 @@ const COPY = {
 		detailMissing: "No figure for this metric — not a measured zero.",
 		detailNoPoints: "No published point in this unit",
 		detailLimit:
-			"Company points are an OpenStreetMap sample, not a business register.",
+			"Sites come from OpenStreetMap and Overture Places, not a business register.",
 	},
 } as const;
 

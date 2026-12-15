@@ -3,6 +3,7 @@
  * Pure module: no React, no DOM, safe to unit test.
  */
 import type { Data, Dataset, Layer, Selection } from "./model";
+import { kindLabel } from "./points";
 import { groupRoutes, type RoadRoute } from "./roads";
 import {
 	type Collections,
@@ -42,7 +43,7 @@ const kindDetail = {
 	wards: "Phường, xã",
 	roads: "Đường, kiệt",
 	pois: "Địa điểm",
-	companies: "Điểm công ty",
+	companies: "Cơ sở kinh doanh",
 } satisfies Record<SearchKind, string>;
 
 function detailFor(kind: SearchKind, feature: GeoJSON.Feature): string {
@@ -312,7 +313,9 @@ function hueTerms(
 		codes: codes
 			.map((code) => normalizeText(code ?? ""))
 			.filter((code) => code !== ""),
-		types: kind ? [normalizeText(kind)] : [],
+		types: kind
+			? [kind, kindLabel(kind, "vi"), kindLabel(kind, "en")].map(normalizeText)
+			: [],
 		address: normalizeText(address ?? ""),
 		coordinates: normalizeText(coordinates ?? ""),
 	};

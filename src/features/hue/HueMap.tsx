@@ -1,11 +1,23 @@
 "use client";
 
 import "wemap-gl-js/wemap-gl.css";
+import "../../app/styles/hue-market.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocale } from "../../lib/i18n/provider";
 import { hueBasemapAttribution } from "./hue-basemap";
-import type { Basemap, MapProps, PointMode, Selection } from "./model";
-import { kindLabel } from "./points";
+import {
+	marketCategories,
+	marketCategoryLabel,
+	marketCategoryCounts,
+} from "./market-categories";
+import {
+	colors,
+	type Basemap,
+	type MapProps,
+	type PointMode,
+	type Selection,
+} from "./model";
+import { kindLabel, siteTypeCounts, siteTypeLabel } from "./points";
 import { wardNames } from "./roads";
 import {
 	createWemapRenderer,
@@ -27,6 +39,8 @@ const copy = {
 		zoomOut: "Thu nhỏ",
 		reset: "Toàn thành phố",
 		labelsToggle: "Bật, tắt nhãn địa danh",
+		categories: "Nhóm thị trường",
+		categoryHint: "Số điểm theo bộ lọc. Vòng kinh doanh từ mức 13.",
 		labelsOn: "Nhãn: bật",
 		labelsOff: "Nhãn: tắt",
 		basemapToggle: "Đổi nền bản đồ",
@@ -43,7 +57,7 @@ const copy = {
 		area: "Diện tích",
 		density: "Mật độ",
 		pois: "Điểm dịch vụ",
-		companies: "Điểm công ty (mẫu)",
+		companies: "Điểm kinh doanh (mẫu)",
 		noPoints: "Chưa có điểm trong mẫu",
 		people: "người",
 		km2: "km²",
@@ -55,7 +69,7 @@ const copy = {
 		overlapHint: "Nhiều điểm cùng tọa độ. Mỗi điểm vẫn giữ vị trí gốc.",
 		overlapClose: "Đóng danh sách chọn",
 		pointDataset: "Điểm dịch vụ",
-		companyDataset: "Điểm công ty (mẫu)",
+		companyDataset: "Điểm kinh doanh (mẫu)",
 	},
 	en: {
 		mapLabel: "Huế city map",
@@ -64,6 +78,8 @@ const copy = {
 		zoomOut: "Zoom out",
 		reset: "Whole city",
 		labelsToggle: "Turn place labels on or off",
+		categories: "Market categories",
+		categoryHint: "Filtered counts. Business rings appear from zoom 13.",
 		labelsOn: "Labels: on",
 		labelsOff: "Labels: off",
 		basemapToggle: "Change the basemap",
@@ -81,7 +97,7 @@ const copy = {
 		area: "Area",
 		density: "Density",
 		pois: "Service points",
-		companies: "Company points (sample)",
+		companies: "Sample business sites",
 		noPoints: "No points in the sample",
 		people: "people",
 		km2: "km²",
@@ -94,7 +110,7 @@ const copy = {
 			"Several points share these coordinates. Each one keeps its source position.",
 		overlapClose: "Close the chooser",
 		pointDataset: "Service point",
-		companyDataset: "Company point (sample)",
+		companyDataset: "Sample business site",
 	},
 } as const;
 
@@ -103,6 +119,93 @@ const attributionHrefs = {
 	boundaries: "https://data.humdata.org/dataset/cod-ab-vnm",
 	population: "https://sapnhap.bando.com.vn/",
 } as const;
+
+export function MarketLegend({
+	data,
+	visible,
+	hiddenCategories,
+	onCategories,
+}: Pick<MapProps, "data" | "visible"> & {
+	hiddenCategories: readonly string[];
+	onCategories: (hidden: string[]) => void;
+}) {
+	const locale = useLocale();
+	const text = copy[locale];
+	const format = new Intl.NumberFormat(locale === "vi" ? "vi-VN" : "en-US")
+		.format;
+	// Counts come from the loaded POIs, so a legend row always equals its pins.
+	const categoryCounts = useMemo(() => {
+		const counts = new Map<string, number>();
+		for (const row of marketCategoryCounts(data)) counts.set(row.id, row.count);
+		return counts;
+	}, [data]);
+
+	const sites = useMemo(() => siteTypeCounts(data, true), [data]);
+
+	return (
+		<fieldset
+			className="hue-market-categories"
+			aria-describedby="hue-market-hint"
+		>
+			<legend>
+				{text.categories} ·{" "}
+				<span id="hue-market-hint">{text.categoryHint}</span>
+			</legend>
+			<div className="hue-market-category-items">
+				{marketCategories.map((category) => {
+					const active = !hiddenCategories.includes(category.id);
+					const count = categoryCounts.get(category.id) ?? 0;
+					return (
+						<label
+							key={category.id}
+							className="hue-market-category"
+							data-category={category.id}
+							data-active={active ? "true" : "false"}
+						>
+							<input
+								type="checkbox"
+								checked={active}
+								disabled={!visible.pois}
+								onChange={() =>
+									onCategories(
+										active
+											? [...hiddenCategories, category.id]
+											: hiddenCategories.filter((id) => id !== category.id),
+									)
+								}
+							/>
+							<span
+								aria-hidden="true"
+								className="hue-swatch"
+								style={{ background: category.color }}
+							/>
+							<span>{marketCategoryLabel(category.id, locale)}</span>
+							<span className="hue-market-count">
+								{data.pois ? `(${format(count)})` : "—"}
+							</span>
+						</label>
+					);
+				})}
+				{visible.companies &&
+					sites.map(({ kind, count }) => (
+						<span className="hue-market-category hue-market-site" key={kind}>
+							<span
+								aria-hidden="true"
+								className="hue-swatch"
+								style={{
+									borderColor:
+										kind === "overture-place"
+											? colors.establishments
+											: colors.companies,
+								}}
+							/>
+							{`${siteTypeLabel(kind, locale)} (${format(count)})`}
+						</span>
+					))}
+			</div>
+		</fieldset>
+	);
+}
 
 /**
  * Local GeoJSON stays selectable even when the proxied street style fails.
@@ -116,8 +219,10 @@ export function HueMap({
 	selectedCodes,
 	onlineBasemap = false,
 	pointMode = "points",
+	hiddenCategories = [],
 	onMapReady,
-}: MapProps) {
+	children,
+}: React.PropsWithChildren<MapProps>) {
 	const locale = useLocale();
 	const text = copy[locale];
 	const surface = useRef<HTMLDivElement>(null);
@@ -140,6 +245,7 @@ export function HueMap({
 	 * carries that scope: a stale list is never rendered instead of being cleared.
 	 */
 	const overlapScope = [
+		hiddenCategories.join(","),
 		pointMode,
 		visible.pois,
 		visible.companies,
@@ -332,6 +438,8 @@ export function HueMap({
 	};
 
 	const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+		if (event.target instanceof Element && event.target.closest(".hue-toolbox"))
+			return;
 		if (
 			event.target instanceof HTMLCanvasElement &&
 			event.key !== "0" &&
@@ -363,6 +471,10 @@ export function HueMap({
 		{
 			label: "© OpenStreetMap contributors · ODbL 1.0",
 			href: attributionHrefs.osm,
+		},
+		{
+			label: "Overture Places · CDLA 2.0",
+			href: "/hue/CDLA-Permissive-2.0.txt",
 		},
 		{ label: text.boundaries, href: attributionHrefs.boundaries },
 		{ label: text.populationSource, href: attributionHrefs.population },
@@ -431,17 +543,19 @@ export function HueMap({
 						: text.basemapLocal}
 				</button>
 			</div>
-			<div
-				ref={surface}
-				aria-hidden={showFallback}
-				style={{
-					position: "relative",
-					flex: 1,
-					minBlockSize: "14rem",
-					background: "var(--lane-paper)",
-					opacity: showFallback ? 0 : 1,
-				}}
-			/>
+			<div style={{ position: "relative", flex: 1, minBlockSize: "14rem" }}>
+				<div
+					ref={surface}
+					aria-hidden={showFallback}
+					style={{
+						position: "absolute",
+						inset: 0,
+						background: "var(--lane-paper)",
+						opacity: showFallback ? 0 : 1,
+					}}
+				/>
+				{children}
+			</div>
 			{facts && status === "ready" ? (
 				<div
 					aria-hidden="true"
@@ -544,7 +658,9 @@ export function HueMap({
 										? locale === "vi"
 											? "Công ty · cần duyệt"
 											: "Company · needs review"
-										: text.companyDataset
+										: props.siteType
+											? siteTypeLabel(props.siteType, locale)
+											: text.companyDataset
 									: text.pointDataset,
 								kind,
 								props.address,

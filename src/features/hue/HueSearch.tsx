@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocale } from "../../lib/i18n/provider";
 import type { Data, Layer, Selection } from "./model";
-import { kindLabel } from "./points";
+import { kindLabel, siteTypeLabel } from "./points";
 import { roadKindLabel, wardNames } from "./roads";
 import {
 	buildHueIndex,
@@ -17,7 +17,8 @@ import {
 const vi = {
 	title: "Tìm phường, xã, đường, điểm",
 	label: "Tìm không phân biệt dấu và hoa thường",
-	placeholder: "Ví dụ: Phú Xuân, 19753, cà phê, công ty",
+	// Short enough to fit the rail's field at 1366 px in either language.
+	placeholder: "Phú Xuân, 19753, cà phê",
 	hint: "Tìm theo tên, mã hành chính, loại hình, địa chỉ hoặc tọa độ.",
 	resultsLabel: "Kết quả tìm kiếm",
 	total: (shown: string, total: string, page: string, pages: string) =>
@@ -26,7 +27,7 @@ const vi = {
 		wards: "Địa bàn",
 		roads: "Tuyến đường",
 		pois: "Địa điểm",
-		companies: "Doanh nghiệp",
+		companies: "Cơ sở kinh doanh",
 		city: "Thành phố",
 	},
 	groupLabel: (name: string, count: string) => `${name} · ${count}`,
@@ -54,7 +55,7 @@ const vi = {
 const en: typeof vi = {
 	title: "Find a ward, street or place",
 	label: "Search ignores accents and letter case",
-	placeholder: "For example: Phú Xuân, 19753, coffee, company",
+	placeholder: "Phú Xuân, 19753, coffee",
 	hint: "Search by name, administrative code, class, address or coordinate.",
 	resultsLabel: "Search results",
 	total: (shown: string, total: string, page: string, pages: string) =>
@@ -63,7 +64,7 @@ const en: typeof vi = {
 		wards: "Wards",
 		roads: "Routes",
 		pois: "Places",
-		companies: "Companies",
+		companies: "Business sites",
 		city: "City",
 	},
 	groupLabel: (name: string, count: string) => `${name} · ${count}`,
@@ -198,6 +199,8 @@ export function HueSearch({
 			} else if (entry.role === "pois" || entry.role === "companies") {
 				if (entry.kind) parts.push(kindLabel(entry.kind, locale));
 				const props = entry.feature.properties;
+				if (entry.role === "companies" && props?.siteType)
+					parts.push(siteTypeLabel(props.siteType, locale));
 				if (props?.address) parts.push(props.address);
 				if (
 					props?.id &&
@@ -314,8 +317,8 @@ export function HueSearch({
 					>
 						{layer === "companies"
 							? locale === "vi"
-								? "Công ty"
-								: "Companies"
+								? "Kinh doanh"
+								: "Businesses"
 							: layer === "pois"
 								? t.roles.pois
 								: locale === "vi"
@@ -428,8 +431,8 @@ export function HueSearch({
 				<summary>{t.hint}</summary>
 				{t.segmentHint}{" "}
 				{locale === "vi"
-					? "Chấm xanh: địa điểm · Vòng tím: công ty · Tên địa điểm từ mức 13. Chạm điểm chồng để chọn."
-					: "Blue dots: places · Purple rings: companies · Place labels from zoom 13. Tap overlapping points to choose."}
+					? "Chấm màu: địa điểm · Vòng tím: công ty OSM · Vòng chàm: cơ sở Overture · Tên địa điểm từ mức 13, điểm kinh doanh từ 14. Chạm điểm chồng để chọn."
+					: "Coloured dots: places · Purple rings: OSM companies · Indigo rings: Overture establishments · Place labels from zoom 13, business labels from 14. Tap overlapping points to choose."}
 			</details>
 		</section>
 	);

@@ -179,7 +179,7 @@ describe("WardControls", () => {
 			null,
 		);
 		expect(html).toContain(
-			"2/4 wards · 0 selected · 1 POI · 0 company points in scope",
+			"2/4 wards · 0 selected · 1 POI · 0 business sites in scope",
 		);
 		expect(html).toContain('value="0.82"');
 		expect(html).toContain("82%");

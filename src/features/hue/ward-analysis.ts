@@ -4,7 +4,7 @@
  *
  * Figures are read from the layers the page has already filtered, so a
  * comparison and a rank never mix scopes. `wardRecords` supplies population,
- * area, POI, company points and clipped road length — keeping null for a layer
+ * area, POI, business sites and clipped road length — keeping null for a layer
  * that never loaded apart from a measured zero — and this module adds only what
  * those records do not carry: POI groups, kiệt/ngõ and data coverage.
  */
@@ -332,7 +332,7 @@ export function compareCsv(
 					"Mật độ (người/km²)",
 					"POI (điểm)",
 					"POI/10.000 dân (điểm)",
-					"Điểm công ty (mẫu)",
+					"Cơ sở kinh doanh (mẫu)",
 					"Đường đã cắt (km)",
 					"Kiệt, ngõ (đoạn)",
 					"Kiệt, ngõ (km)",
@@ -347,7 +347,7 @@ export function compareCsv(
 					"Density (people/km²)",
 					"POI (places)",
 					"POI per 10,000 people (places)",
-					"Company points (sample)",
+					"Business sites (sample)",
 					"Clipped road length (km)",
 					"Kiệt/ngõ segments",
 					"Kiệt/ngõ (km)",

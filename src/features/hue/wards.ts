@@ -124,9 +124,12 @@ export const wardMetrics: readonly WardMetric[] = [
 	},
 	{
 		key: "companies",
-		label: { vi: "Điểm công ty (mẫu)", en: "Company points (sample)" },
+		label: { vi: "Cơ sở kinh doanh (mẫu)", en: "Business sites (sample)" },
 		unit: { vi: "điểm", en: "points" },
-		period: { vi: "Ảnh chụp OSM 03/12/2026", en: "OSM snapshot 03/12/2026" },
+		period: {
+			vi: "OSM 03/12/2026 · Overture 18/11/2026",
+			en: "OSM 03/12/2026 · Overture 18/11/2026",
+		},
 		decimals: 0,
 	},
 	{
@@ -581,6 +584,7 @@ export function wardExportPeriods(locale: Locale) {
 	return [
 		wardMetric("population").period[locale],
 		wardMetric("pois").period[locale],
+		"Overture 18/11/2026",
 	].join(" · ");
 }
 
@@ -621,7 +625,7 @@ export function wardScopeCsv(
 					"POI",
 					"POI/10.000 dân",
 					"POI/km²",
-					"Điểm công ty (mẫu)",
+					"Cơ sở kinh doanh (mẫu)",
 					"Đường đã cắt (km)",
 					"Mật độ đường (km/km²)",
 					`Khoảng chú giải — ${metric.label.vi}`,
@@ -638,7 +642,7 @@ export function wardScopeCsv(
 					"POI",
 					"POI per 10,000 people",
 					"POI per km²",
-					"Company points (sample)",
+					"Business sites (sample)",
 					"Clipped road length (km)",
 					"Road density (km/km²)",
 					`Legend class — ${metric.label.en}`,

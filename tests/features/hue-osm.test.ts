@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { osmSnapshot } from "../../src/features/hue/points";
 
 type Geometry = { type: string; coordinates: unknown };
 type Feature = {
@@ -52,7 +53,7 @@ const SNAPSHOT = {
 	date: "2026-12-03",
 	roads: 30444,
 	alleys: 259,
-	pois: 2936,
+	pois: 2935,
 	unnamedPois: 1185,
 	/** 17 reference nodes + 2 same-name nodes at a different coordinate. */
 	companies: 19,
@@ -69,13 +70,83 @@ const SNAPSHOT = {
 	sameNamePoiDuplicates: 4,
 } as const;
 
+test("OSM detail dates track the audited extract", () =>
+	expect(osmSnapshot).toBe(SNAPSHOT.date));
+
 const VERIFICATION = new Set(["unverified", "representative", "review"]);
 
 const roads = load("roads.geojson");
 const pois = load("pois.geojson");
-const companies = load("companies.geojson");
+const businesses = load("companies.geojson");
+const companies = {
+	...businesses,
+	features: businesses.features.filter((item) => !item.properties.source),
+};
+
+test("additional sites are sourced, multisector and not registry records", () => {
+	const sites = businesses.features.filter(
+		(item) => item.properties.source === "overture",
+	);
+	expect(sites).toHaveLength(951);
+	expect(
+		new Set(businesses.features.map((f) => String(f.geometry.coordinates)))
+			.size,
+	).toBe(970);
+	const key = (f: Feature) =>
+		String(f.properties.name ?? "")
+			.normalize("NFD")
+			.toLowerCase()
+			.replaceAll("đ", "d")
+			.replace(/[^a-z0-9]/g, "");
+	const sources = [...pois.features, ...companies.features].map((f) => ({
+		name: key(f),
+		coords: positions(f.geometry)[0],
+	}));
+	for (const site of sites) {
+		const [lon, lat] = positions(site.geometry)[0];
+		const n = key(site);
+		expect(
+			sources.some(
+				({ name, coords: [x, y] }) =>
+					(x === lon && y === lat) ||
+					(Math.abs(x - lon) < 0.001 &&
+						Math.hypot((x - lon) * 106600, (y - lat) * 111200) <= 50 &&
+						(name === n ||
+							(name.length > 4 && n.includes(name)) ||
+							(n.length > 4 && name.includes(n)))),
+			),
+		).toBe(false);
+	}
+	expect(
+		new Set(sites.map((site) => site.properties.kind)).size,
+	).toBeGreaterThan(10);
+	expect(
+		new Set(businesses.features.map((site) => site.properties.id)).size,
+	).toBe(businesses.features.length);
+	for (const { properties: props, geometry } of sites) {
+		expect(props.id).toMatch(/^overture\/[a-f0-9-]{36}$/);
+		expect(props.sourceDate).toBe("2026-11-18");
+		expect(props.verification).toBe("unverified");
+		expect(props.enterpriseCode).toBeUndefined();
+		expect(props.siteType).toBe("overture-place");
+		expect(props.name).not.toMatch(
+			/homestay|chợ đông ba|bảo tàng|chùa diệu đế/i,
+		);
+		expect(props.name).not.toMatch(/(?:\d[ .-]*){8}|https?:|@/i);
+		expect(geometry.type).toBe("Point");
+	}
+});
 
 describe("Huế OSM layers", () => {
+	test("exclude rejected access instructions before search and map rendering", () => {
+		for (const layer of [pois, companies]) {
+			for (const item of layer.features) {
+				expect(item.properties.sourceIds).not.toContain("node/12622178803");
+				expect(item.properties.name).not.toMatch(/illegal entrance to palace/i);
+			}
+		}
+	});
+
 	test("are WGS84 feature collections", () => {
 		for (const collection of [roads, pois, companies]) {
 			expect(collection.type).toBe("FeatureCollection");
@@ -218,6 +289,7 @@ describe("Huế OSM layers", () => {
 		for (const id of sourceIds) expect(id).toMatch(/^node\/\d+$/);
 
 		for (const item of companies.features) {
+			expect(item.properties.siteType).toBe("osm-company");
 			expect(String(item.properties.name).toLowerCase()).toStartWith("công ty");
 			expect(
 				item.properties.sample === true || item.properties.sample === false,

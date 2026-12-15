@@ -4,7 +4,7 @@
  * Two blocks: arithmetic on small fixtures (radius edges, counting each feature
  * once, inverse competition, midrank percentiles, gap statuses) and the published
  * snapshot, where the grid prefilter is checked against a brute-force count.
- * Snapshot facts (40 wards, 2,936 POIs, Nam Đông and Long Quảng without points)
+ * Snapshot facts (40 wards, 2,935 POIs, Nam Đông and Long Quảng without points)
  * belong to the OSM snapshot of 03/12/2026; the arithmetic rules are tested apart.
  */
 
@@ -676,6 +676,42 @@ function demoPins(): SitePin[] {
 describe("published snapshot", () => {
 	const pins = demoPins();
 	const radii = [0.5, 1, 2];
+
+	test("food demand combines disjoint sampled sites; competition remains POI only", () => {
+		const rows = scoreSites(published, pins, "food", 1);
+		expect(
+			rows.map((r) => [
+				r.companyPoints,
+				r.establishments,
+				r.companies,
+				r.competitors,
+				r.score,
+			]),
+		).toEqual([
+			[1, 136, 137, 301, 64.21],
+			[0, 147, 147, 71, 64.61],
+			[0, 48, 48, 26, 63.95],
+		]);
+		const osmOnly = {
+			...published,
+			companies: collection(
+				(published.companies?.features ?? []).filter(
+					(f) => f.properties?.siteType === "osm-company",
+				),
+			),
+		};
+		expect(
+			scoreSites(osmOnly, pins, "food", 1).map((r) => [
+				r.companies,
+				r.competitors,
+				r.score,
+			]),
+		).toEqual([
+			[1, 301, 65.26],
+			[0, 71, 63.55],
+			[0, 26, 63.95],
+		]);
+	});
 
 	test("every demo pin is scored at 0.5, 1 and 2 km", () => {
 		for (const radiusKm of radii) {

@@ -2,6 +2,8 @@
 
 Đối chiếu ngày 15/12/2026 tại `c0f767642edee8d685c9907f65b8a41f2ec34845`. Một lần đọc mỗi nguồn, từ công bố của cơ quan phụ trách đến đối chiếu tên/mã trong [dữ liệu cục bộ](../../public/hue/OSM.md). Đơn vị quan sát là bản ghi trên từng nguồn, không phải lượt khách hay pháp nhân. Không sao chép ảnh, nhạc, dữ liệu cá nhân hay bản đồ lịch sử.
 
+> **Cập nhật 16/12/2026:** [Đối soát mới](hue-defense.md) thay thế kết quả thử GIS, mẫu kinh doanh và phạm vi ảnh bên dưới. Đã xác nhận 3.182 bản ghi GIS, chưa có quyền tái phân phối. Chỉ số mới dùng 17 điểm công ty OSM và 951 cơ sở Overture, không phải số pháp nhân.
+
 ## Có thể công bố thêm tọa độ doanh nghiệp không?
 
 - [Metadata GIS Huế 191](https://gishue.hue.gov.vn/server/rest/services/BanDoNenHC_2026/BanDoNenHanhChinh_TPHue_2026_Final/MapServer/191?f=json) và [dịch vụ](https://gishue.hue.gov.vn/server/rest/services/BanDoNenHC_2026/BanDoNenHanhChinh_TPHue_2026_Final/MapServer?f=json) trả HTTP 200; copyrightText trống, không thấy điều khoản tái phân phối. Năm truy vấn chỉ đếm hết thời gian chờ (25, 45, 30, 30, 30 giây). Không tải bản ghi. Không tái lập được con số trong [lần khảo sát cũ](hue-roadmap-sources.md). Khả năng truy vấn không phải giấy phép.

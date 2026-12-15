@@ -1,7 +1,7 @@
 /**
  * HUE-22 — coffee-shop location score.
  *
- * Snapshot figures (40 wards, 2,936 POIs, 318 cafés, the 25 ranked units) belong
+ * Snapshot figures (40 wards, 2,935 POIs, 318 cafés, the 25 ranked units) belong
  * to the OSM snapshot of 03/12/2026 and the 2025 arrangement records. A new
  * snapshot updates this block; the arithmetic rules are tested separately.
  */
@@ -442,7 +442,7 @@ describe("HUE-22 measurement over the published 40 wards", () => {
 			wards: 40,
 			ranked: 25,
 			unrankable: 15,
-			pois: 2936,
+			pois: 2935,
 			cafes: 318,
 		});
 	});
@@ -451,7 +451,7 @@ describe("HUE-22 measurement over the published 40 wards", () => {
 		expect(
 			publishedResult.ranked.map((row) => [row.rank, row.score, row.name]),
 		).toEqual([
-			[1, 78.32, "Phường Thuận Hóa"],
+			[1, 78.09, "Phường Thuận Hóa"],
 			[2, 75.23, "Phường Phú Xuân"],
 			[3, 51.87, "Phường Vỹ Dạ"],
 			[4, 36.11, "Phường An Cựu"],
@@ -487,7 +487,7 @@ describe("HUE-22 measurement over the published 40 wards", () => {
 		expect(top.counts).toEqual({
 			cafes: 139,
 			schools: 25,
-			tourism: 37,
+			tourism: 36,
 			support: 102,
 		});
 		for (const row of publishedResult.ranked) {

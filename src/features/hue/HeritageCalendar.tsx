@@ -29,6 +29,7 @@ import {
 	moneyText,
 	pointById,
 	sourceCheckedOn,
+	splitEndedEvents,
 	vnToday,
 } from "./heritage-calendar";
 import { LocalMedia } from "./LocalMedia";
@@ -72,6 +73,10 @@ const COPY = {
 			running: "Đang diễn ra",
 			ended: "Đã kết thúc",
 		},
+		showEnded: (count: number) => `Hiện ${count} lễ hội đã kết thúc`,
+		hideEnded: (count: number) => `Ẩn ${count} lễ hội đã kết thúc`,
+		endedOnly: (count: number) =>
+			`Cả ${count} lễ hội đã công bố đều đã kết thúc; lịch mùa sau chưa có nguồn.`,
 		organizer: "Đơn vị tổ chức",
 		venue: "Địa điểm",
 		timelineHeading: "HUE-26–29 · Dòng thời gian di sản",
@@ -82,7 +87,10 @@ const COPY = {
 		dynastyLegend: "Triều vua",
 		styleLegend: "Phong cách kiến trúc",
 		statusLegend: "Hiện trạng",
-		styleEmpty: "chưa có công trình được phân loại trong nguồn đã đọc",
+		styleUnlisted: (count: number) =>
+			`${count} phong cách chưa có công trình được phân loại trong nguồn đã đọc`,
+		statusUnlisted: (count: number) =>
+			`${count} hiện trạng chưa có công trình trong nguồn đã đọc`,
 		dynastyUnknown: "Chưa rõ triều vua trong nguồn",
 		unnamed: "Chưa có tên trong nguồn",
 		undated: (count: number) =>
@@ -152,8 +160,6 @@ const COPY = {
 		budgetWithin: (amount: string) => `Nằm trong ngân sách ${amount}.`,
 		budgetOver: (over: string, budget: string) =>
 			`Vượt ngân sách ${budget} là ${over}.`,
-		budgetUnknown: "Chưa đủ số liệu để so với ngân sách.",
-		unknownAmounts: (names: string) => `Còn thiếu số liệu: ${names}.`,
 		photoRule:
 			"Quy định chụp ảnh tại điểm di tích do đơn vị quản lý quy định và có thể khác nhau giữa các khu vực; biểu phí và quy định công bố nằm ở trang của Trung tâm Bảo tồn Di tích Cố đô Huế. Không mặc định mọi không gian di sản đều cho phép chụp ảnh thương mại.",
 		demoNote:
@@ -234,6 +240,10 @@ const COPY = {
 			running: "Running",
 			ended: "Ended",
 		},
+		showEnded: (count: number) => `Show ${count} ended events`,
+		hideEnded: (count: number) => `Hide ${count} ended events`,
+		endedOnly: (count: number) =>
+			`All ${count} published events have ended; no next-season calendar is sourced yet.`,
 		organizer: "Organiser",
 		venue: "Venue",
 		timelineHeading: "HUE-26–29 · Heritage timeline",
@@ -244,7 +254,10 @@ const COPY = {
 		dynastyLegend: "Reign",
 		styleLegend: "Architectural style",
 		statusLegend: "Conservation state",
-		styleEmpty: "no monument classified in the sources read",
+		styleUnlisted: (count: number) =>
+			`${count} styles have no classified monument in the sources read`,
+		statusUnlisted: (count: number) =>
+			`${count} conservation states carry no monument in the sources read`,
 		dynastyUnknown: "Reign not stated by the source",
 		unnamed: "No name in the source",
 		undated: (count: number) =>
@@ -315,8 +328,6 @@ const COPY = {
 		budgetWithin: (amount: string) => `Within the ${amount} budget.`,
 		budgetOver: (over: string, budget: string) =>
 			`${over} over the ${budget} budget.`,
-		budgetUnknown: "Not enough figures to compare with the budget.",
-		unknownAmounts: (names: string) => `Still unknown: ${names}.`,
 		photoRule:
 			"Photography rules at monuments are set by the managing body and differ between areas; the published fee and rules sit on the Huế Monuments Conservation Centre site. Not every heritage space allows commercial photography.",
 		demoNote:
@@ -403,6 +414,7 @@ export function HeritageCalendar({
 	const [to, setTo] = useState("");
 	const [trialDate, setTrialDate] = useState("");
 	const [openEventId, setOpenEventId] = useState<string | null>(null);
+	const [showEnded, setShowEnded] = useState(false);
 	const [filters, setFilters] = useState(emptyHeritageFilters);
 	const [plan, setPlan] = useState<AoDaiPlan>(defaultAoDaiPlan);
 	const [savedNotice, setSavedNotice] = useState("");
@@ -429,6 +441,11 @@ export function HeritageCalendar({
 	const openEvent =
 		range.events.find((event) => event.id === openEventId) ?? null;
 	const afterShow = openEvent ? afterShowPlaces(data, openEvent, 1) : null;
+	const split = splitEndedEvents(range.events, today);
+	const rangeSet = Boolean(from || to);
+	// A chosen date range shows exactly that window; the default view never lists
+	// a programme that has already finished unless it is asked for.
+	const listed = rangeSet || showEnded ? range.events : split.live;
 
 	const sites = useMemo(
 		() => heritageFilter(heritageSites, filters),
@@ -446,7 +463,7 @@ export function HeritageCalendar({
 		.map((site) => pointById(data, site.osmRef))
 		.filter((feature): feature is GeoJSON.Feature => Boolean(feature));
 
-	const eventFeatures = range.events
+	const eventFeatures = listed
 		.map((event) => pointById(data, event.venueRef))
 		.filter((feature): feature is GeoJSON.Feature => Boolean(feature));
 
@@ -569,8 +586,11 @@ export function HeritageCalendar({
 					</p>
 				) : null}
 				{today ? <p className="hue-hint">{copy.today(today)}</p> : null}
-				<ul className="hue-heritage-list">
-					{range.events.map((event) => {
+				{today && !rangeSet && listed.length === 0 && split.ended.length ? (
+					<p className="hue-hint">{copy.endedOnly(split.ended.length)}</p>
+				) : null}
+				<ul className="hue-heritage-list" id="hue-festival-list">
+					{listed.map((event) => {
 						const venueFeature = pointById(data, event.venueRef);
 						const phase = today ? eventPhase(event, today) : null;
 						return (
@@ -632,6 +652,20 @@ export function HeritageCalendar({
 						);
 					})}
 				</ul>
+				{today && !rangeSet && split.ended.length ? (
+					<div className="hue-heritage-actions">
+						<button
+							type="button"
+							aria-expanded={showEnded}
+							aria-controls="hue-festival-list"
+							onClick={() => setShowEnded(!showEnded)}
+						>
+							{showEnded
+								? copy.hideEnded(split.ended.length)
+								: copy.showEnded(split.ended.length)}
+						</button>
+					</div>
+				) : null}
 				{openEvent && afterShow ? (
 					<div id="hue-after-show" className="hue-heritage-detail">
 						<h4>{copy.afterShowHeading(openEvent.title[locale])}</h4>
@@ -746,9 +780,9 @@ export function HeritageCalendar({
 
 				<fieldset className="hue-heritage-facets">
 					<legend>{copy.styleLegend}</legend>
-					{heritageStyles.map((style) => {
-						const count = counts.styles[style.key] ?? 0;
-						return (
+					{heritageStyles
+						.filter((style) => (counts.styles[style.key] ?? 0) > 0)
+						.map((style) => (
 							<label key={style.key} className="hue-heritage-chip">
 								<input
 									type="checkbox"
@@ -756,33 +790,56 @@ export function HeritageCalendar({
 									onChange={() => toggleStyle(style.key)}
 								/>
 								<span>
-									{style.label[locale]} ({count})
+									{style.label[locale]} ({counts.styles[style.key]})
 								</span>
-								{count ? null : (
-									<span className="hue-heritage-meta">
-										{" "}
-										· {copy.styleEmpty}
-									</span>
-								)}
 							</label>
+						))}
+					{(() => {
+						const unlisted = heritageStyles.filter(
+							(style) => !(counts.styles[style.key] ?? 0),
 						);
-					})}
+						if (!unlisted.length) return null;
+						return (
+							<details className="hue-heritage-unlisted">
+								<summary>{copy.styleUnlisted(unlisted.length)}</summary>
+								<p className="hue-hint">
+									{unlisted.map((style) => style.label[locale]).join(", ")}
+								</p>
+							</details>
+						);
+					})()}
 				</fieldset>
 
 				<fieldset className="hue-heritage-facets">
 					<legend>{copy.statusLegend}</legend>
-					{heritageStatuses.map((status) => (
-						<label key={status.key} className="hue-heritage-chip">
-							<input
-								type="checkbox"
-								checked={filters.statuses.includes(status.key)}
-								onChange={() => toggleStatus(status.key)}
-							/>
-							<span>
-								{status.label[locale]} ({counts.statuses[status.key] ?? 0})
-							</span>
-						</label>
-					))}
+					{heritageStatuses
+						.filter((status) => (counts.statuses[status.key] ?? 0) > 0)
+						.map((status) => (
+							<label key={status.key} className="hue-heritage-chip">
+								<input
+									type="checkbox"
+									checked={filters.statuses.includes(status.key)}
+									onChange={() => toggleStatus(status.key)}
+								/>
+								<span>
+									{status.label[locale]} ({counts.statuses[status.key]})
+								</span>
+							</label>
+						))}
+					{(() => {
+						const unlisted = heritageStatuses.filter(
+							(status) => !(counts.statuses[status.key] ?? 0),
+						);
+						if (!unlisted.length) return null;
+						return (
+							<details className="hue-heritage-unlisted">
+								<summary>{copy.statusUnlisted(unlisted.length)}</summary>
+								<p className="hue-hint">
+									{unlisted.map((status) => status.label[locale]).join(", ")}
+								</p>
+							</details>
+						);
+					})()}
 				</fieldset>
 
 				<div className="hue-heritage-actions">
@@ -1119,42 +1176,39 @@ export function HeritageCalendar({
 							</p>
 						</>
 					)}
-					<p className="hue-heritage-meta">
-						{copy.cashNeeded(moneyText(planner.cashNeeded, locale))}
-					</p>
-					<p className="hue-heritage-meta">
-						{copy.spendWithRefund(moneyText(planner.spendWithRefund, locale))}
-					</p>
-					{plan.depositRefundable ? null : (
+					{planner.cashNeeded === null ? null : (
+						<p className="hue-heritage-meta">
+							{copy.cashNeeded(moneyText(planner.cashNeeded, locale))}
+						</p>
+					)}
+					{planner.spendWithRefund === null ? null : (
+						<p className="hue-heritage-meta">
+							{copy.spendWithRefund(moneyText(planner.spendWithRefund, locale))}
+						</p>
+					)}
+					{planner.spendWithoutRefund === null ? null : (
 						<p className="hue-heritage-meta">
 							{copy.spendWithoutRefund(
 								moneyText(planner.spendWithoutRefund, locale),
 							)}
 						</p>
 					)}
-					<p
-						className={
-							planner.budgetStatus === "over"
-								? "hue-heritage-warn"
-								: "hue-heritage-note"
-						}
-					>
-						{planner.budgetStatus === "unknown"
-							? copy.budgetUnknown
-							: planner.budgetStatus === "over"
+					{planner.budgetStatus === "unknown" ? null : (
+						<p
+							className={
+								planner.budgetStatus === "over"
+									? "hue-heritage-warn"
+									: "hue-heritage-note"
+							}
+						>
+							{planner.budgetStatus === "over"
 								? copy.budgetOver(
 										moneyText(planner.overBy, locale),
 										moneyText(plan.money.budget, locale),
 									)
 								: copy.budgetWithin(moneyText(plan.money.budget, locale))}
-					</p>
-					{planner.unknown.length ? (
-						<p className="hue-hint">
-							{copy.unknownAmounts(
-								planner.unknown.map((key) => amountName(key)).join(", "),
-							)}
 						</p>
-					) : null}
+					)}
 				</div>
 				<p className="hue-heritage-note">{copy.photoRule}</p>
 			</section>

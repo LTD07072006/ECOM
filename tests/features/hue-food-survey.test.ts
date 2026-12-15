@@ -523,10 +523,15 @@ describe("FoodSurvey section", () => {
 		expect(render("en")).toContain("not confirmed");
 	});
 
-	test("an empty store shows a sample-size warning, never a price", () => {
+	test("an empty store shows no price table and no empty statistic block", () => {
 		const html = render("vi");
-		expect(html).toContain("Chưa có quan sát giá nào được xác minh");
 		expect(html).not.toContain("<table");
+		expect(html).not.toContain("HUE-33");
+		expect(html).not.toContain("HUE-34");
+		expect(html).not.toContain("HUE-35");
+		expect(html).not.toContain("Chưa có quan sát giá nào được xác minh");
+		expect(html).toContain("Phiếu khảo sát");
+		expect(html).toContain("Chưa có quan sát nào khớp bộ lọc");
 	});
 
 	test("English copy covers the same mechanics", () => {

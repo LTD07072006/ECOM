@@ -21,7 +21,14 @@ import {
 	poiGroup,
 	pointProperties,
 } from "./points";
-import { pointToRoadMetres, roadProperties } from "./roads";
+import {
+	EQUATOR_M,
+	MERIDIAN_M,
+	pointToRoadMetres,
+	roadProperties,
+} from "./roads";
+import { precomputedSamples, type RoadBoxes, roadBoxes } from "./site-index";
+import type { ReferenceSample } from "./site-index";
 import { wardMissingColor, wardTint } from "./wards";
 import { featureProperties } from "./workspace-data";
 
@@ -181,14 +188,19 @@ function candidates(grid: Grid, box: Box): GeoJSON.Feature[] {
 	return found;
 }
 
+/**
+ * Recorded points inside the circle, on the exact great-circle distance. The two
+ * point layers together hold under 4,000 features, which makes reading every
+ * one of them cheaper than keeping an index — and nothing to build on a click.
+ */
 function pointsInRadius(
-	grid: Grid | null,
+	collection: GeoJSON.FeatureCollection | undefined,
 	point: Coordinates,
 	radiusKm: number,
 ): GeoJSON.Feature[] {
-	if (!grid) return [];
+	if (!collection) return [];
 	const found: GeoJSON.Feature[] = [];
-	for (const feature of candidates(grid, circleBox(point, radiusKm))) {
+	for (const feature of collection.features) {
 		const coordinates = coordinatesOf(feature);
 		if (coordinates && distanceKm(point, coordinates) <= radiusKm)
 			found.push(feature);
@@ -200,7 +212,7 @@ function pointsInRadius(
  * Road segments inside the circle, measured to the centre line. A segment that
  * enters and leaves the circle twice is still one feature and counts once.
  */
-function roadsInRadius(
+function roadsFromGrid(
 	grid: Grid | null,
 	point: Coordinates,
 	radiusKm: number,
@@ -213,6 +225,83 @@ function roadsInRadius(
 		if (pointToRoadMetres(position, feature) <= metres) found.push(feature);
 	}
 	return found;
+}
+
+/**
+ * Squared metres from the point to one stored box, on the same graticule scale
+ * as `pointToRoadMetres`, so it can never exceed the distance to a centre line
+ * inside that box.
+ */
+function boxSquaredMetres(
+	point: Coordinates,
+	west: number,
+	south: number,
+	east: number,
+	north: number,
+	scaleX: number,
+): number {
+	const dx =
+		point.lon < west
+			? (west - point.lon) * scaleX
+			: point.lon > east
+				? (point.lon - east) * scaleX
+				: 0;
+	const dy =
+		point.lat < south
+			? (south - point.lat) * MERIDIAN_M
+			: point.lat > north
+				? (point.lat - north) * MERIDIAN_M
+				: 0;
+	return dx * dx + dy * dy;
+}
+
+/**
+ * The same circle read from the checked-in box index. Boxes are stored rounded
+ * outwards, and every feature is still measured exactly, so this can only skip a
+ * road that is out of the circle under the metric the score already uses.
+ */
+function roadsFromBoxes(
+	boxes: RoadBoxes,
+	roads: GeoJSON.FeatureCollection | undefined,
+	point: Coordinates,
+	radiusKm: number,
+): GeoJSON.Feature[] {
+	const found: GeoJSON.Feature[] = [];
+	if (!roads) return found;
+	const metres = radiusKm * 1000;
+	const limit = metres * metres;
+	const scaleX = EQUATOR_M * Math.cos((point.lat * Math.PI) / 180);
+	const position: [number, number] = [point.lon, point.lat];
+	const count = Math.min(boxes.features, roads.features.length);
+	for (let index = 0; index < count; index += 1) {
+		const base = index * 4;
+		// A stored max below its min is a feature without coordinates.
+		if (boxes.quads[base + 2] < boxes.quads[base]) continue;
+		if (
+			boxSquaredMetres(
+				point,
+				boxes.originLon + boxes.quads[base] / boxes.units,
+				boxes.originLat + boxes.quads[base + 1] / boxes.units,
+				boxes.originLon + boxes.quads[base + 2] / boxes.units,
+				boxes.originLat + boxes.quads[base + 3] / boxes.units,
+				scaleX,
+			) > limit
+		)
+			continue;
+		const feature = roads.features[index];
+		if (pointToRoadMetres(position, feature) <= metres) found.push(feature);
+	}
+	return found;
+}
+
+function roadsInRadius(
+	data: Data,
+	point: Coordinates,
+	radiusKm: number,
+): GeoJSON.Feature[] {
+	const boxes = roadBoxes(data);
+	if (boxes) return roadsFromBoxes(boxes, data.roads, point, radiusKm);
+	return roadsFromGrid(gridOf(data.roads), point, radiusKm);
 }
 
 type WardCell = {
@@ -294,11 +383,17 @@ function wardAt(cells: WardCell[], point: Coordinates): WardCell | null {
 
 /* ----------------------------------------------------------------- pillars */
 
-type Raw = {
+type BusinessSample = {
+	/** Combined sample count, not legal entities. */
+	companies: number | null;
+	companyPoints: number | null;
+	establishments: number | null;
+};
+
+type Raw = BusinessSample & {
 	ward: string;
 	density: number | null;
 	proxy: number | null;
-	companies: number | null;
 	competitors: number;
 	main: number;
 	local: number;
@@ -318,9 +413,8 @@ function densityOf(ward: WardCell): number | null {
 }
 
 /**
- * Demand = centre-ward profile density × πr² + company points in the circle
- * (the 17-point sample; `sample:false` review points are excluded, as the
- * company filter does). `proxy` is the density term alone, so the two can be
+ * Demand = centre-ward profile density × πr² + sampled sites in the circle
+ * (OSM company points + Overture establishments; no review points). `proxy` is the density term alone, so the two can be
  * read apart. Competition is the recorded sector count, inverted downstream.
  */
 function rawPillars(
@@ -334,27 +428,27 @@ function rawPillars(
 	const area = Math.PI * radiusKm * radiusKm;
 	const proxy = density === null ? null : density * area;
 
-	const pois = pointsInRadius(gridOf(data.pois), point, radiusKm);
+	const pois = pointsInRadius(data.pois, point, radiusKm);
 	let competitors = 0;
 	for (const feature of pois) {
 		if (inSector(pointProperties(feature).kind, sector)) competitors += 1;
 	}
 
-	let companies: number | null = null;
+	let companyPoints = 0;
+	let establishments = 0;
 	if (data.companies) {
-		companies = 0;
-		for (const feature of pointsInRadius(
-			gridOf(data.companies),
-			point,
-			radiusKm,
-		)) {
-			if (pointProperties(feature).sample) companies += 1;
+		for (const feature of pointsInRadius(data.companies, point, radiusKm)) {
+			const props = feature.properties;
+			if (props?.sample === false) continue;
+			if (props?.siteType === "overture-place") establishments += 1;
+			else companyPoints += 1;
 		}
 	}
 
+	const companies = data.companies ? companyPoints + establishments : null;
 	let main = 0;
 	let local = 0;
-	for (const feature of roadsInRadius(gridOf(data.roads), point, radiusKm)) {
+	for (const feature of roadsInRadius(data, point, radiusKm)) {
 		const props = roadProperties(feature);
 		if (majorRoadKinds.includes(props.kind)) main += 1;
 		else if (props.alley || props.kind === "residential") local += 1;
@@ -365,6 +459,8 @@ function rawPillars(
 		density,
 		proxy,
 		companies,
+		companyPoints: data.companies ? companyPoints : null,
+		establishments: data.companies ? establishments : null,
 		competitors,
 		main,
 		local,
@@ -377,12 +473,8 @@ function rawPillars(
 
 /* --------------------------------------------------------------- reference */
 
-type Sample = {
-	ward: string;
-	demand: number;
-	competition: number;
-	access: number;
-};
+/** One reference ward: a recorded point scored at this sector and radius. */
+type Sample = ReferenceSample;
 
 const sampleCache = new WeakMap<Data, Map<string, Sample[]>>();
 
@@ -404,17 +496,15 @@ function positionsByWard(data: Data): Map<string, Coordinates[]> {
  * ward's mean POI position, scored at the same radius. A ward without a recorded
  * POI, without a road in the circle, without a profile density, or whose sample
  * falls outside its own polygon is left out rather than scored as zero.
+ *
+ * The checked-in reference set was generated from this function, so it is also
+ * the definition the fast path is measured against.
  */
-function referenceSamples(
+export function liveReferenceSamples(
 	data: Data,
 	sector: Sector,
 	radiusKm: number,
 ): Sample[] {
-	const cached = sampleCache.get(data);
-	const key = `${sector}|${radiusKm}`;
-	const fromCache = cached?.get(key);
-	if (fromCache) return fromCache;
-
 	const samples: Sample[] = [];
 	const cells = wardCells(data.wards);
 	if (data.pois && data.roads && cells.length) {
@@ -454,7 +544,27 @@ function referenceSamples(
 			});
 		}
 	}
+	return samples;
+}
 
+/**
+ * The reference set for this read: the checked-in one when the layers on the page
+ * are the files it was generated from, and the direct read otherwise. A filtered
+ * or rebuilt collection therefore still scores, only slower.
+ */
+function referenceSamples(
+	data: Data,
+	sector: Sector,
+	radiusKm: number,
+): readonly Sample[] {
+	const fast = precomputedSamples(data, sector, radiusKm);
+	if (fast) return fast;
+	const cached = sampleCache.get(data);
+	const key = `${sector}|${radiusKm}`;
+	const fromCache = cached?.get(key);
+	if (fromCache) return fromCache;
+
+	const samples = liveReferenceSamples(data, sector, radiusKm);
 	if (cached) cached.set(key, samples);
 	else sampleCache.set(data, new Map([[key, samples]]));
 	return samples;
@@ -479,11 +589,10 @@ function round(value: number, decimals: number): number {
 
 /* ------------------------------------------------------------------ result */
 
-export type SiteResult = {
+export type SiteResult = BusinessSample & {
 	pin: SitePin;
 	ward: string;
 	proxy: number | null;
-	companies: number | null;
 	competitors: number | null;
 	main: number | null;
 	local: number | null;
@@ -500,6 +609,8 @@ function blank(pin: SitePin, reason: SiteResult["reason"]): SiteResult {
 		ward: "",
 		proxy: null,
 		companies: null,
+		companyPoints: null,
+		establishments: null,
 		competitors: null,
 		main: null,
 		local: null,
@@ -542,6 +653,8 @@ function scoreOne(
 		ward: raw.ward,
 		proxy: raw.proxy === null ? null : round(raw.proxy, 2),
 		companies: raw.companies,
+		companyPoints: raw.companyPoints,
+		establishments: raw.establishments,
 		competitors: raw.competitors,
 		main: raw.main,
 		local: raw.local,

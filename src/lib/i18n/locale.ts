@@ -55,9 +55,12 @@ export function isLocale(value: unknown): value is Locale {
 }
 
 export function defaultLocaleForPath(pathname: string): Locale {
-	return /^\/(?:internal|admin)(?:\/|$)/.test(pathname)
-		? DEFAULT_INTERNAL_LOCALE
-		: DEFAULT_PUBLIC_LOCALE;
+	if (/^\/(?:internal|admin)(?:\/|$)/.test(pathname))
+		return DEFAULT_INTERNAL_LOCALE;
+	// The Huế atlas is field work with local ward names in the data itself, so a
+	// first visit opens in Vietnamese; a stored or ?lang= choice still wins.
+	if (/^\/hue(?:\/|$)/.test(pathname)) return "vi";
+	return DEFAULT_PUBLIC_LOCALE;
 }
 
 export function parseLocale(

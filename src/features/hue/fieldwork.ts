@@ -1,5 +1,6 @@
 import { type Coordinates, radiusCircle } from "./map-tools";
 import type { Data, Selection } from "./model";
+import { extraSights } from "./sights-data";
 import { type ShareSelection, shareDatasets } from "./share-state";
 import {
 	type WemapMap,
@@ -38,7 +39,9 @@ export function readStops(raw: string | null): ShareSelection[] {
 
 export function resolveStops(refs: ShareSelection[], data: Data): Selection[] {
 	return refs.flatMap(({ dataset, id }) => {
-		const feature = wemapFindFeature(data, dataset, id);
+		const feature =
+			wemapFindFeature(data, dataset, id) ??
+			(dataset === "pois" && extraSights.find((f) => f.properties?.id === id));
 		return feature ? [{ dataset, feature }] : [];
 	});
 }

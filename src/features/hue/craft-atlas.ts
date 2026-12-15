@@ -683,6 +683,17 @@ export function ocopState(
 	return until >= now ? "valid" : "expired";
 }
 
+/**
+ * True only when the protocol has a sourced field beyond the star count. A row
+ * of four unknowns is not a product record, so the atlas does not render it.
+ */
+export function ocopSourced(ocop: OcProtocol | null): boolean {
+	if (!ocop) return false;
+	return Boolean(
+		ocop.decision || ocop.validUntil || ocop.unit || ocop.online !== "unknown",
+	);
+}
+
 export function filterProducts(
 	rows: readonly Product[],
 	today: string,

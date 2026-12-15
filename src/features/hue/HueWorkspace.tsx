@@ -19,7 +19,7 @@ import {
 	subscribeDataset,
 } from "./dataset-loading";
 import { FieldPanel } from "./FieldPanel";
-import { HueMap } from "./HueMap";
+import { HueMap, MarketLegend } from "./HueMap";
 import { HueSearch } from "./HueSearch";
 import { HueTools } from "./HueTools";
 import { HueDetailPanel } from "./hue-detail-panel";
@@ -33,7 +33,7 @@ import {
 } from "./hue-workspace-copy";
 import { MarketAnalysis } from "./MarketAnalysis";
 import { type Coordinates, drawSurvey } from "./map-tools";
-import { colors, type Layer, type Selection } from "./model";
+import { colors, type Data, type Layer, type Selection } from "./model";
 import { PointControls } from "./PointControls";
 import { coordinatesOf, filterPoints, initialPoints } from "./points";
 import { RoadControls } from "./RoadControls";
@@ -221,7 +221,12 @@ export function HueWorkspace({
 		[city, wards, roads, pois, companies],
 	);
 
-	const collections = useMemo(() => collectionsFromLoad(loads), [loads]);
+	// The served digest travels with the layers: derived work may reuse it only
+	// while these are the same bytes.
+	const collections = useMemo(
+		(): Data => ({ ...collectionsFromLoad(loads), version }),
+		[loads, version],
+	);
 
 	const [visible, setVisible] =
 		useState<Record<Layer, boolean>>(defaultVisible);
@@ -354,9 +359,10 @@ export function HueWorkspace({
 		state: {
 			visible,
 			namedAlleyOnly,
-			selection: selection
-				? { dataset: selection.dataset, id: selection.feature.properties?.id }
-				: null,
+			selection:
+				selection && !selection.feature.properties?.discoveryOnly
+					? { dataset: selection.dataset, id: selection.feature.properties?.id }
+					: null,
 			ward: wardFilters,
 			compare,
 			points: pointFilters,
@@ -489,9 +495,11 @@ export function HueWorkspace({
 		if (next === "map") setSelection(reconcileSelection(selection, visible));
 		work.changeMode(next);
 		if (next !== "map")
-			requestAnimationFrame(() =>
-				document.getElementById("hue-fieldwork")?.focus(),
-			);
+			requestAnimationFrame(() => {
+				const panel = document.getElementById("hue-fieldwork");
+				panel?.focus({ preventScroll: true });
+				panel?.scrollIntoView({ block: "start", behavior: "instant" });
+			});
 	};
 	const addPick = () => {
 		const pin = selection && coordinatesOf(selection.feature);
@@ -830,27 +838,41 @@ export function HueWorkspace({
 								selectedCodes={field ? undefined : outlines}
 								selection={selection}
 								onSelect={handleMapSelect}
+								hiddenCategories={pointFilters.hiddenCategories}
 								onMapReady={setMap}
 								pointMode={field ? "points" : poiMode}
-							/>
-						)}
-						{!field && (
-							<details className="hue-toolbox">
-								<summary>{locale === "vi" ? "Đo và vẽ" : "Map tools"}</summary>
-								<HueTools
-									centers={surveyCenters}
-									polygon={polygon}
-									map={map}
-									onCenter={addCenter}
-									onClearCenters={() => setSurveyCenters([])}
-									onPolygon={setPolygon}
-									radiusKm={radius}
-									onRadius={setRadiusKm}
-									locale={locale}
-								/>
-							</details>
+							>
+								{!field && (
+									<details className="hue-toolbox">
+										<summary>
+											{locale === "vi" ? "Đo và vẽ" : "Map tools"}
+										</summary>
+										<HueTools
+											centers={surveyCenters}
+											polygon={polygon}
+											map={map}
+											onCenter={addCenter}
+											onClearCenters={() => setSurveyCenters([])}
+											onPolygon={setPolygon}
+											radiusKm={radius}
+											onRadius={setRadiusKm}
+											locale={locale}
+										/>
+									</details>
+								)}
+							</HueMap>
 						)}
 					</div>
+					{!field && (
+						<MarketLegend
+							data={displayed}
+							visible={shown}
+							hiddenCategories={pointFilters.hiddenCategories}
+							onCategories={(hiddenCategories) =>
+								setPointFilters({ ...pointFilters, hiddenCategories })
+							}
+						/>
+					)}
 					<HueDetailPanel
 						selection={selection}
 						visible={shown}

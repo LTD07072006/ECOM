@@ -138,8 +138,6 @@ const COPY = {
 		statsHeading: "HUE-33 · Giá theo món, khẩu phần và ngày",
 		statsHint:
 			"Chỉ gộp các quan sát cùng món, cùng khẩu phần và cùng đơn vị. Cỡ mẫu, ngày và đơn vị luôn hiển thị.",
-		statsEmpty:
-			"Chưa có quan sát giá nào được xác minh. Ghi phiếu khảo sát phía trên để có cỡ mẫu.",
 		colDish: "Món",
 		colComparable: "Khẩu phần / đơn vị",
 		colN: "n",
@@ -154,14 +152,12 @@ const COPY = {
 		chayHeading: "HUE-34 · Lớp ăn chay",
 		chayHint:
 			"Cơ sở chỉ mở ngày chay được tách khỏi cơ sở mở hàng ngày. Chưa có chuyển đổi ngày âm lịch, nên không suy ra rằm hay mùng một.",
-		chayEmpty: "Chưa có quan sát nào ghi thông tin chay.",
 		chayKind: "Loại",
 		chayDaysCol: "Lịch mở cửa",
 		chayPlaces: "Số cơ sở",
 		brandHeading: "HUE-35 · Quán lâu đời và thương hiệu bản địa",
 		brandHint:
 			"Mốc cơ sở tự công bố và mốc có tài liệu độc lập được ghi khác nhau.",
-		brandEmpty: "Chưa có mốc thành lập nào được ghi.",
 		colPlace: "Cơ sở",
 		colYear: "Năm",
 		colSource: "Loại mốc",
@@ -259,8 +255,6 @@ const COPY = {
 		statsHeading: "HUE-33 · Price by dish, portion and date",
 		statsHint:
 			"Only observations with the same dish, portion and unit are pooled. Sample size, dates and unit always show.",
-		statsEmpty:
-			"No verified price observation yet. Fill in a survey above to get a sample size.",
 		colDish: "Dish",
 		colComparable: "Portion / unit",
 		colN: "n",
@@ -275,14 +269,12 @@ const COPY = {
 		chayHeading: "HUE-34 · Vegetarian layer",
 		chayHint:
 			"Venues that open on vegetarian days only are kept apart from every-day ones. No solar-to-lunar conversion exists here, so no rằm or mùng một is claimed.",
-		chayEmpty: "No observation records vegetarian information yet.",
 		chayKind: "Kind",
 		chayDaysCol: "Opening pattern",
 		chayPlaces: "Venues",
 		brandHeading: "HUE-35 · Long-standing venues and local brands",
 		brandHint:
 			"A founding year the venue claims and one an independent document records are labelled apart.",
-		brandEmpty: "No founding year recorded yet.",
 		colPlace: "Venue",
 		colYear: "Year",
 		colSource: "Kind of year",
@@ -1075,12 +1067,10 @@ export function FoodSurvey({
 				</p>
 			</section>
 
-			<section aria-labelledby={`${uid}-stats`}>
-				<h4 id={`${uid}-stats`}>{copy.statsHeading}</h4>
-				<p className="hue-food-hint">{copy.statsHint}</p>
-				{stats.length === 0 ? (
-					<p className="hue-food-hint">{copy.statsEmpty}</p>
-				) : (
+			{stats.length ? (
+				<section aria-labelledby={`${uid}-stats`}>
+					<h4 id={`${uid}-stats`}>{copy.statsHeading}</h4>
+					<p className="hue-food-hint">{copy.statsHint}</p>
 					<div className="hue-food-scroll">
 						<table>
 							<caption>{copy.statsHeading}</caption>
@@ -1126,60 +1116,54 @@ export function FoodSurvey({
 							</tbody>
 						</table>
 					</div>
-				)}
-				{stats.length > 0 ? (
-					<>
-						<h5>{copy.wardsHeading}</h5>
-						<p className="hue-food-hint">{copy.wardsHint}</p>
-						<div className="hue-food-scroll">
-							<table>
-								<caption>{copy.wardsHeading}</caption>
-								<thead>
-									<tr>
-										<th scope="col">{copy.colDish}</th>
-										<th scope="col">{copy.colComparable}</th>
-										<th scope="col">{copy.colWard}</th>
-										<th scope="col">{copy.colN}</th>
-										<th scope="col">{copy.colMedian}</th>
-										<th scope="col">{copy.colRange}</th>
-									</tr>
-								</thead>
-								<tbody>
-									{stats.flatMap((group) =>
-										group.wards.map((ward) => (
-											<tr key={`${group.key}|${ward.ward}`}>
-												<th scope="row">{dishLabel(group.dishId)}</th>
-												<td>
-													{portions.find(
-														(entry) => entry.id === group.portion,
-													)?.[locale] ?? group.portion}{" "}
-													/{" "}
-													{priceUnits.find((unit) => unit.id === group.unit)?.[
-														locale
-													] ?? group.unit}
-												</td>
-												<td>{wardLabel(ward.ward)}</td>
-												<td>{formatNumber(locale, ward.n)}</td>
-												<td>{copy.vnd(ward.medianVnd)}</td>
-												<td>
-													{copy.vnd(ward.minVnd)}–{copy.vnd(ward.maxVnd)}
-												</td>
-											</tr>
-										)),
-									)}
-								</tbody>
-							</table>
-						</div>
-					</>
-				) : null}
-			</section>
+					<h5>{copy.wardsHeading}</h5>
+					<p className="hue-food-hint">{copy.wardsHint}</p>
+					<div className="hue-food-scroll">
+						<table>
+							<caption>{copy.wardsHeading}</caption>
+							<thead>
+								<tr>
+									<th scope="col">{copy.colDish}</th>
+									<th scope="col">{copy.colComparable}</th>
+									<th scope="col">{copy.colWard}</th>
+									<th scope="col">{copy.colN}</th>
+									<th scope="col">{copy.colMedian}</th>
+									<th scope="col">{copy.colRange}</th>
+								</tr>
+							</thead>
+							<tbody>
+								{stats.flatMap((group) =>
+									group.wards.map((ward) => (
+										<tr key={`${group.key}|${ward.ward}`}>
+											<th scope="row">{dishLabel(group.dishId)}</th>
+											<td>
+												{portions.find((entry) => entry.id === group.portion)?.[
+													locale
+												] ?? group.portion}{" "}
+												/{" "}
+												{priceUnits.find((unit) => unit.id === group.unit)?.[
+													locale
+												] ?? group.unit}
+											</td>
+											<td>{wardLabel(ward.ward)}</td>
+											<td>{formatNumber(locale, ward.n)}</td>
+											<td>{copy.vnd(ward.medianVnd)}</td>
+											<td>
+												{copy.vnd(ward.minVnd)}–{copy.vnd(ward.maxVnd)}
+											</td>
+										</tr>
+									)),
+								)}
+							</tbody>
+						</table>
+					</div>
+				</section>
+			) : null}
 
-			<section aria-labelledby={`${uid}-chay`}>
-				<h4 id={`${uid}-chay`}>{copy.chayHeading}</h4>
-				<p className="hue-food-hint">{copy.chayHint}</p>
-				{chay.length === 0 ? (
-					<p className="hue-food-hint">{copy.chayEmpty}</p>
-				) : (
+			{chay.length ? (
+				<section aria-labelledby={`${uid}-chay`}>
+					<h4 id={`${uid}-chay`}>{copy.chayHeading}</h4>
+					<p className="hue-food-hint">{copy.chayHint}</p>
 					<ul className="hue-food-rows">
 						{chay.map((row) => (
 							<li key={`${row.kind}|${row.days}`} className="hue-food-row">
@@ -1203,15 +1187,13 @@ export function FoodSurvey({
 							</li>
 						))}
 					</ul>
-				)}
-			</section>
+				</section>
+			) : null}
 
-			<section aria-labelledby={`${uid}-brand`}>
-				<h4 id={`${uid}-brand`}>{copy.brandHeading}</h4>
-				<p className="hue-food-hint">{copy.brandHint}</p>
-				{brands.length === 0 ? (
-					<p className="hue-food-hint">{copy.brandEmpty}</p>
-				) : (
+			{brands.length ? (
+				<section aria-labelledby={`${uid}-brand`}>
+					<h4 id={`${uid}-brand`}>{copy.brandHeading}</h4>
+					<p className="hue-food-hint">{copy.brandHint}</p>
 					<div className="hue-food-scroll">
 						<table>
 							<caption>{copy.brandHeading}</caption>
@@ -1241,8 +1223,8 @@ export function FoodSurvey({
 							</tbody>
 						</table>
 					</div>
-				)}
-			</section>
+				</section>
+			) : null}
 
 			<p className="hue-food-hint" aria-live="polite">
 				{copy.filtersHeading}:{" "}

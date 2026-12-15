@@ -6,10 +6,12 @@ import { HeritageCalendar } from "./HeritageCalendar";
 import type { Data, Selection } from "./model";
 import { Passport } from "./Passport";
 import { RiverStudy } from "./RiverStudy";
+import { Sights } from "./Sights";
 import { SiteComparison } from "./SiteComparison";
 import type { useFieldwork } from "./useFieldwork";
 
 const topics = {
+	sights: ["Di tích và danh thắng", "Landmarks and sights"],
 	food: ["Ẩm thực và giá", "Food and prices"],
 	craft: ["Làng nghề và OCOP", "Crafts and OCOP"],
 	festival: ["Lễ hội và di sản", "Festivals and heritage"],
@@ -32,7 +34,7 @@ export function FieldPanel({
 }) {
 	const locale = useLocale();
 	const vi = locale === "vi";
-	const [topic, setTopic] = useState<keyof typeof topics>("food");
+	const [topic, setTopic] = useState<keyof typeof topics>("sights");
 	const { saved, onSave, onShow, onChange, privateSession } = work.discovery;
 	const common = { data, selection, onSelect, onSave, onShow };
 	const sites = work.mode === "sites";
@@ -89,13 +91,27 @@ export function FieldPanel({
 					</div>
 					<p className="hue-hint" role="status">
 						{vi
-							? `Đã lưu ${saved.length} điểm trên thiết bị. Điểm nổi bật trên bản đồ có viền trắng hoặc đường bao hồng.`
-							: `${saved.length} stops saved on this device. Look for white rings or pink outlines on the map.`}{" "}
+							? `Đã lưu ${saved.length} điểm trên thiết bị.`
+							: `${saved.length} stops saved on this device.`}{" "}
+						{saved.length
+							? vi
+								? "Điểm nổi bật trên bản đồ có viền trắng hoặc đường bao hồng. "
+								: "Look for white rings or pink outlines on the map. "
+							: null}
 						{privateSession &&
 							(vi
 								? "Không thể cập nhật bộ nhớ thiết bị. Thay đổi chỉ có trong phiên này."
 								: "Device storage unavailable. Changes are session-only.")}
 					</p>
+					{topic === "sights" && (
+						<Sights
+							{...common}
+							onShow={(targets) => {
+								onShow(targets);
+								onMap();
+							}}
+						/>
+					)}
 					{topic === "food" && <FoodSurvey {...common} />}
 					{topic === "craft" && <CraftAtlas {...common} />}
 					{topic === "festival" && <HeritageCalendar {...common} />}

@@ -74,7 +74,7 @@ const vi = {
 	noRoute: "Đoạn chưa có tên nên không gom thành tuyến.",
 	noCrossings: "Không có đường cắt ngang trong lớp đang tải.",
 	nearbyCount: (pois: string, companies: string) =>
-		`${pois} địa điểm · ${companies} điểm công ty`,
+		`${pois} địa điểm · ${companies} cơ sở kinh doanh`,
 	noNearby: "Không có điểm nào trong bán kính này.",
 };
 
@@ -122,7 +122,7 @@ const en: typeof vi = {
 	noRoute: "This segment has no name, so it forms no route.",
 	noCrossings: "No crossing road in the loaded layer.",
 	nearbyCount: (pois: string, companies: string) =>
-		`${pois} places · ${companies} sampled companies`,
+		`${pois} places · ${companies} business sites`,
 	noNearby: "No point inside this radius.",
 };
 

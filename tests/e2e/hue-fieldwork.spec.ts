@@ -24,7 +24,7 @@ test("Huế puts the map before statistics and locates company and café sources
 		const detail = page.locator(".hue-detail");
 		for (const [scope, query, name, address, ward, coords, id] of [
 			[
-				"Công ty",
+				"Kinh doanh",
 				"nguyen danh",
 				"Nguyễn Danh",
 				"Cụm công nghiệp An Hòa",
@@ -46,8 +46,8 @@ test("Huế puts the map before statistics and locates company and café sources
 				.locator(".hue-search-scope")
 				.getByRole("button", { name: scope, exact: true })
 				.click();
-			if (scope === "Công ty")
-				await expect(page.locator(".hue-results button")).toHaveCount(17);
+			if (scope === "Kinh doanh")
+				await expect(page.locator(".hue-results button")).toHaveCount(30);
 			await search.fill(query);
 			const option = page
 				.locator(".hue-results button")
@@ -67,12 +67,50 @@ test("Huế puts the map before statistics and locates company and café sources
 			});
 			await detail.locator(".hue-detail-bar button").click();
 		}
+		await page.locator('.hue-search-scope [data-layer="companies"]').click();
+		await search.fill("Mitsubishi Huế");
+		const establishment = page
+			.locator(".hue-results button")
+			.filter({ hasText: "Mitsubishi Huế" })
+			.first();
+		await expect(establishment).toContainText("Cơ sở Overture");
+		await establishment.click();
+		await expect(detail.locator(".hue-art svg")).toBeVisible();
+		for (const label of ["Cơ sở Overture", "Mã GERS", "18/11/2026", "CDLA"])
+			await expect(detail).toContainText(label);
+		await detail.locator(".hue-detail-bar button").click();
 		expect(
 			await page.evaluate(
 				() => document.documentElement.scrollWidth - innerWidth,
 			),
 		).toBeLessThanOrEqual(0);
 	}
+});
+
+test("Huế keeps legend counts, hidden categories and selected POIs in sync", async ({
+	page,
+}) => {
+	await page.goto(base + "/hue?lang=vi&review=1&sel=pois:node/9852477504");
+	const legend = page.locator(".hue-market-categories");
+	const cafe = legend.locator('[data-category="cafe"]');
+	await expect(legend).toContainText("Điểm công ty OSM (19)", {
+		timeout: 30000,
+	});
+	await expect(legend).toContainText("Cơ sở Overture (951)");
+	await expect(cafe).toContainText("(318)");
+	await expect(page.locator(".hue-focus")).toContainText("Mọt");
+	await cafe.locator("input").uncheck();
+	await expect(cafe).toContainText("(0)");
+	await expect(page.locator(".hue-focus")).toHaveCount(0);
+	await expect(page).toHaveURL(
+		(url) =>
+			url.searchParams.get("hidepoi") === "cafe" &&
+			!url.searchParams.has("sel"),
+	);
+	await page.reload();
+	await expect(cafe.locator("input")).not.toBeChecked();
+	await cafe.locator("input").check();
+	await expect(cafe).toContainText("(318)");
 });
 
 test("Huế does not mount or call the chat assistant", async ({ page }) => {
@@ -108,12 +146,20 @@ test("Huế compares three centres, sectors, gaps and a map pin offline", async 
 	await expect(page.locator(".hue-scope-stats")).toContainText("30.444", {
 		timeout: 30000,
 	});
+	await page.setViewportSize({ width: 1366, height: 768 });
 	await click("Chấm vị trí");
 	await click("So sánh 3 quán mẫu");
 	const table = page.locator(".hue-site-table");
+	for (const score of await page.locator(".hue-site-pin output").all())
+		await expect(score).toBeInViewport({ ratio: 1 });
+	await expect(page.locator(".hue-site-pin output")).toHaveText([
+		"64,21",
+		"64,61",
+		"63,95",
+	]);
 	await expect(table.locator(".hue-site-total td")).toHaveText([
-		"65,26",
-		"63,55",
+		"64,21",
+		"64,61",
 		"63,95",
 	]);
 	await expect(table.locator("tbody tr").first().locator("td")).toHaveText([
@@ -124,19 +170,41 @@ test("Huế compares three centres, sectors, gaps and a map pin offline", async 
 	await expect(table.locator("tbody tr").nth(3).locator(".is-best")).toHaveText(
 		"26",
 	);
-	await expect(page.locator(".hue-site-conclusion")).toContainText("Mọt");
+	await expect(
+		table
+			.locator("tr")
+			.filter({ hasText: "Trong đó: điểm công ty OSM" })
+			.locator("td"),
+	).toHaveText(["1", "0", "0"]);
+	await expect(
+		table
+			.locator("tr")
+			.filter({ hasText: "Trong đó: cơ sở Overture" })
+			.locator("td"),
+	).toHaveText(["136", "147", "48"]);
+	await expect(page.locator(".hue-site-conclusion")).toContainText(
+		"Highlands Coffee",
+	);
 	await expect(page.locator(".hue-site-disclosure")).toHaveText(
-		"Chỉ số sàng lọc; OSM ảnh chụp 03/12/2026; dân số theo hồ sơ sắp xếp 2025",
+		"Chỉ số sàng lọc; OSM 03/12/2026, Overture 18/11/2026; dân số theo hồ sơ sắp xếp 2025",
 	);
 	const weights = page.locator(".hue-site-controls details");
 	await weights.locator("summary").click();
 	await weights.locator("input").first().fill("65");
 	await expect(weights).toContainText("0%");
-	await expect(table.locator(".hue-site-total td").first()).not.toHaveText(
-		"65,26",
-	);
+	// Mọt has equal demand and access percentiles. Moving weight between
+	// those pillars only changes the Highlands score.
+	await expect(table.locator(".hue-site-total td")).toHaveText([
+		"64,21",
+		"62,63",
+		"62,63",
+	]);
 	await click("Khôi phục trọng số");
-	await expect(table.locator(".hue-site-total td").first()).toHaveText("65,26");
+	await expect(table.locator(".hue-site-total td")).toHaveText([
+		"64,21",
+		"64,61",
+		"63,95",
+	]);
 	await click("Hiện lớp khoảng trống");
 	for (const [i, weight] of ["40%", "45%", "35%"].entries()) {
 		const sectors = page.locator(".hue-site-controls fieldset").last();
@@ -173,6 +241,18 @@ test("Huế discovery works on a narrow English viewport; passport is local and 
 	const click = (name: string | RegExp) =>
 		page.getByRole("button", { name, exact: true }).click();
 	await click("Discover Huế");
+	await expect(page.locator(".hue-sight")).toHaveCount(11);
+	for (const slug of ["ngo-mon", "ky-dai"]) {
+		const article = page.locator(`[data-sight="${slug}"]`);
+		await article.getByRole("button", { name: "Show on the map" }).click();
+		await expect(
+			page.locator(".hue-detail .hue-sight-photo img"),
+		).toHaveAttribute("src", `/hue/sights/${slug}.webp`);
+		await expect(
+			article.locator('a[href^="https://www.google.com/maps/dir/"]'),
+		).toHaveCount(1);
+		await page.locator(".hue-detail-bar button").click();
+	}
 	for (const [topic, heading] of [
 		["Food and prices", "Huế food · dish and price survey"],
 		["Crafts and OCOP", "Craft villages, artisans and value chains"],
@@ -249,7 +329,7 @@ test("Huế discovery works on a narrow English viewport; passport is local and 
 	await expect(page.locator(".hue-passport-list>li")).toHaveCount(0);
 	await click("Site screening");
 	await click("Compare 3 sample cafés");
-	await expect(page.locator(".hue-site-conclusion")).toContainText("65.26");
+	await expect(page.locator(".hue-site-conclusion")).toContainText("64.61");
 	expect(
 		await page.evaluate(
 			() => document.documentElement.scrollWidth - innerWidth,

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
 	drawField,
 	fieldGeometry,
@@ -11,6 +11,7 @@ import {
 import { screenCoordinates } from "./map-tools";
 import type { Data, Selection } from "./model";
 import type { ShareSelection } from "./share-state";
+import { extraSights } from "./sights-data";
 import { marketGaps, type Sector, type SitePin } from "./site-score";
 import { wardMissingColor } from "./wards";
 import type { WemapMap } from "./wemap-map";
@@ -76,11 +77,32 @@ export function useFieldwork(data: Data, map: WemapMap | null) {
 			),
 		[mode, pins, radius, places],
 	);
-	useEffect(() => drawField(map, geometry), [geometry, map]);
+	// The scoring controls are below the map. Avoid a WebGL camera move and
+	// retiling behind the table; refresh the current rings when the map returns.
+	const [inView, setInView] = useState(true);
+	const needsFit = useRef(false);
+	useEffect(() => {
+		if (!map || typeof IntersectionObserver === "undefined") return;
+		const observer = new IntersectionObserver(
+			// The sticky header can leave a sliver of canvas above the panel.
+			([entry]) => setInView(entry.intersectionRatio >= 0.25),
+			{ threshold: 0.25 },
+		);
+		observer.observe(map.getCanvas());
+		return () => observer.disconnect();
+	}, [map]);
+	useEffect(() => {
+		if (mode === "sites" && !inView) return;
+		drawField(map, geometry);
+		if (mode === "sites" && needsFit.current && map) {
+			fitField(map, geometry);
+			needsFit.current = false;
+		}
+	}, [geometry, map, mode, inView]);
 	const changePins = (next: SitePin[]) => {
 		setPins(next);
 		setPlacing(false);
-		if (next.length) fitField(map, fieldGeometry(next, radius, []));
+		needsFit.current = next.length > 0;
 	};
 	useEffect(() => {
 		if (!placing || !map) return;
@@ -117,6 +139,14 @@ export function useFieldwork(data: Data, map: WemapMap | null) {
 	}, [map, placing]);
 	const gapActive = mode === "sites" && gap;
 	const painted = useMemo(() => {
+		if (mode === "discover" && data.pois)
+			return {
+				...data,
+				pois: {
+					...data.pois,
+					features: [...data.pois.features, ...extraSights],
+				},
+			};
 		if (!gapActive || !data.wards) return data;
 		const colors = new Map(
 			marketGaps(data, sector).map((row) => [row.code, row.color]),
@@ -136,7 +166,7 @@ export function useFieldwork(data: Data, map: WemapMap | null) {
 				})),
 			},
 		};
-	}, [gapActive, data, sector]);
+	}, [gapActive, data, sector, mode]);
 	return {
 		mode,
 		changeMode,
@@ -153,7 +183,10 @@ export function useFieldwork(data: Data, map: WemapMap | null) {
 			onRadius: setRadius,
 			gap,
 			onGap: setGap,
-			onFit: () => fitField(map, geometry),
+			onFit: () => {
+				needsFit.current = false;
+				fitField(map, geometry);
+			},
 		},
 		discovery: {
 			onShow: show,

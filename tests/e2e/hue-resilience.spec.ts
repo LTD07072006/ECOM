@@ -8,7 +8,7 @@ const layerLabels = [
 	"Đường và kiệt",
 	"Địa điểm, dịch vụ",
 	"Tô màu theo dân số hồ sơ",
-	"Điểm công ty (mẫu)",
+	"Công ty và cơ sở",
 ] as const;
 
 function layers(page: Page) {
@@ -82,9 +82,9 @@ test("Huế keeps map tools and a restore control when every layer is off, and c
 	await toggle(page, "Địa điểm, dịch vụ").check();
 	await choose(page, "cong ty tnhh my hoang");
 	await expect(focus).toContainText(/Mỹ Hoàng/i);
-	await toggle(page, "Điểm công ty (mẫu)").uncheck();
+	await toggle(page, "Công ty và cơ sở").uncheck();
 	await expect(focus).toHaveCount(0);
-	await toggle(page, "Điểm công ty (mẫu)").check();
+	await toggle(page, "Công ty và cơ sở").check();
 	await choose(page, "cau phu xuan");
 	await expect(focus).toContainText(/Cầu Phú Xuân/i);
 	await toggle(page, "Đường và kiệt").uncheck();
@@ -277,7 +277,7 @@ test("Huế isolates a failed GeoJSON, offers one retry, and holds a slow one wi
 		["Đường bao thành phố", "1 đối tượng"],
 		["Phường, xã", "40 đối tượng"],
 		["Đường và kiệt", "30.444 đối tượng"],
-		["Điểm công ty (mẫu)", "19 đối tượng"],
+		["Công ty và cơ sở", "970 đối tượng"],
 	])
 		await expect(rows.filter({ hasText: name })).toContainText(count);
 	await expect(failed.locator(".hue-scope-stats")).toContainText(
@@ -294,10 +294,10 @@ test("Huế isolates a failed GeoJSON, offers one retry, and holds a slow one wi
 	// The retry refetches only the file that failed.
 	poisFails = false;
 	await poisRow.getByRole("button", { name: "Thử lại" }).click();
-	await expect(poisRow).toContainText("2.936 đối tượng", { timeout: 20000 });
+	await expect(poisRow).toContainText("2.935 đối tượng", { timeout: 20000 });
 	await expect.poll(() => poisRequests).toBe(2);
 	await expect(rows.locator("button.hue-retry")).toHaveCount(0);
-	await expect(failed.locator(".hue-scope-stats")).toContainText("2.936 điểm");
+	await expect(failed.locator(".hue-scope-stats")).toContainText("2.935 điểm");
 	await expect(rows.filter({ hasText: "Đường và kiệt" })).toContainText(
 		"30.444 đối tượng",
 	);
@@ -337,14 +337,14 @@ test("Huế isolates a failed GeoJSON, offers one retry, and holds a slow one wi
 		await pendingRow
 			.getByRole("button", { name: "Thử lại" })
 			.click({ timeout: 6000 });
-		await expect(pendingRow).toContainText("2.936 đối tượng", {
+		await expect(pendingRow).toContainText("2.935 đối tượng", {
 			timeout: 20000,
 		});
 		expect(held).toBe(2);
 	} finally {
 		release();
 	}
-	await expect(pending.locator(".hue-scope-stats")).toContainText("2.936 điểm");
+	await expect(pending.locator(".hue-scope-stats")).toContainText("2.935 điểm");
 	await slow.close();
 });
 

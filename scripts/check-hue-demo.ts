@@ -108,6 +108,20 @@ const sampleCompanies = companies.filter(
 const reviewCompanies = companies.filter(
 	(feature) => feature.properties?.sample === false,
 );
+const overtureCompanies = sampleCompanies.filter(
+	(feature) => feature.properties?.source === "overture",
+);
+const osmCompanies = sampleCompanies.filter(
+	(feature) => feature.properties?.source !== "overture",
+);
+const companyWards = new Set(
+	sampleCompanies
+		.map((feature) => String(feature.properties?.ward ?? ""))
+		.filter(Boolean),
+);
+const overtureKinds = new Set(
+	overtureCompanies.map((feature) => String(feature.properties?.kind ?? "")),
+);
 const unnamedPois = pois.filter(
 	(feature) => String(feature.properties?.name ?? "").trim() === "",
 );
@@ -123,10 +137,14 @@ const expected: [number, number][] = [
 	[named.length, 3053],
 	[alleys.length, 259],
 	[alleyNames.size, 226],
-	[pois.length, 2936],
+	[pois.length, 2935],
 	[unnamedPois.length, 1185],
-	[sampleCompanies.length, 17],
+	[sampleCompanies.length, 968],
+	[overtureCompanies.length, 951],
+	[osmCompanies.length, 17],
 	[reviewCompanies.length, 2],
+	[companyWards.size, 35],
+	[overtureKinds.size, 27],
 	[coveredWards.size, 38],
 ];
 for (const [actual, wanted] of expected)
@@ -141,11 +159,30 @@ const statStrings = [
 	vi.format(alleys.length),
 	vi.format(alleyNames.size),
 	vi.format(pois.length),
-	`${vi.format(sampleCompanies.length)} + ${vi.format(reviewCompanies.length)}`,
+	vi.format(sampleCompanies.length),
 	vi.format(coveredWards.size),
 ];
 for (const value of statStrings)
 	check(html.includes(value), `the deck shows ${value}`);
+
+/* the business layer is quoted by source, scope and wording, not just totals */
+const quoted = [
+	`${vi.format(overtureCompanies.length)} Overture`,
+	`${vi.format(osmCompanies.length)} node OSM`,
+	`${overtureKinds.size} nhóm`,
+	`${companyWards.size}/40`,
+	"không phải danh bạ doanh nghiệp",
+	"không phải hồ sơ pháp lý",
+];
+for (const value of quoted)
+	check(html.includes(value), `the deck says ${value}`);
+
+// The published layer drops one access-instruction point; a deck quoting 2.935
+// must not quietly count it back in.
+check(
+	!pois.some((feature) => feature.properties?.id === "node/12622178803"),
+	"the excluded access-instruction point is absent from pois.geojson",
+);
 
 /* ----------------------------------------------------------- scored centres */
 
@@ -181,6 +218,16 @@ const integer = (value: number | null) =>
 	value === null ? "—" : vi.format(value);
 
 for (const [index, row] of rows.entries()) {
+	check(
+		html.includes(
+			rows
+				.map((r) =>
+					[integer(r.establishments), integer(r.companyPoints)].join(" + "),
+				)
+				.join(", "),
+		),
+		"the deck separates Overture establishments and OSM company points in each circle",
+	);
 	const cells = [
 		integer(row.proxy === null ? null : Math.round(row.proxy)),
 		integer(row.companies),
@@ -234,6 +281,19 @@ for (const [sector, expectedRows] of [
 }
 
 const foodGaps = marketGaps(data, "food");
+const gapFigures = [
+	["known", "/40 địa bàn có số đo", "địa bàn có POI ăn uống"],
+	["zero", " địa bàn tô hổ phách", "địa bàn có POI khác"],
+	["missing", " địa bàn xám", "địa bàn chưa có POI nào"],
+] as const;
+for (const [status, script, card] of gapFigures) {
+	const count = foodGaps.filter((row) => row.status === status).length;
+	check(
+		html.includes(`${count}${script}`) &&
+			html.includes(`<b>${count}</b><span>${card}`),
+		`food: ${status} count in both script and gap card`,
+	);
+}
 for (const code of ["20179", "20182"]) {
 	const row = foodGaps.find((entry) => entry.code === code);
 	check(
@@ -250,7 +310,7 @@ check(
 /* ------------------------------------------------------------------ report */
 
 console.log(
-	`\n${failures.length ? "FAILED" : "PASS"}: ${failures.length} failure(s), ${expected.length + statStrings.length} figures compared`,
+	`\n${failures.length ? "FAILED" : "PASS"}: ${failures.length} failure(s), ${expected.length + statStrings.length + gapFigures.length} figures compared`,
 );
 if (failures.length) {
 	for (const failure of failures) console.log(`  - ${failure}`);

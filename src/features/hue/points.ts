@@ -2,10 +2,13 @@
  * Huế study — POI and company point filters, grouping, distance, entity counts
  * and field-survey helpers. Pure module: no React, no DOM, safe to unit test.
  */
+import { filterMarketCategories, marketCategoryIds } from "./market-categories";
 import type { Data } from "./model";
-import { normalizeText } from "./workspace-search";
 
 export type Locale = "vi" | "en";
+
+/** HOT release for OSM rows without an individual source date. */
+export const osmSnapshot = "2026-12-03";
 
 export type Verification = "unverified" | "representative" | "review";
 
@@ -30,9 +33,15 @@ export type PointProperties = {
 	siteType: string | null;
 	/** null means the source says nothing — never read it as "outside". */
 	inIndustrialPark: boolean | null;
-	/** The 17 published company points keep sample=true or omit it. */
+	/** False only for points excluded from the analytical sample. */
 	sample: boolean;
 	establishment: boolean;
+	/** `overture` for Places sites; null for an OSM point. */
+	source: string | null;
+	/** ISO date the source released the record, when it publishes one. */
+	sourceDate: string | null;
+	/** Overture confidence, 0–1; null when the source states none. */
+	confidence: number | null;
 };
 
 function stringOrNull(value: unknown): string | null {
@@ -66,6 +75,12 @@ export function pointProperties(feature: GeoJSON.Feature): PointProperties {
 			typeof raw.inIndustrialPark === "boolean" ? raw.inIndustrialPark : null,
 		sample: raw.sample !== false,
 		establishment: raw.establishment === true,
+		source: stringOrNull(raw.source),
+		sourceDate: stringOrNull(raw.sourceDate),
+		confidence:
+			typeof raw.confidence === "number" && Number.isFinite(raw.confidence)
+				? raw.confidence
+				: null,
 	};
 }
 
@@ -529,6 +544,82 @@ const kindLabels: Record<string, { vi: string; en: string }> = {
 	advertising: { vi: "Biển quảng cáo", en: "Advertising" },
 	gate: { vi: "Cổng", en: "Gate" },
 	gatehouse: { vi: "Nhà cổng", en: "Gatehouse" },
+	// Overture Places basic categories kept in companies.geojson, 18/11/2026.
+	electronics_store: { vi: "Cửa hàng điện tử", en: "Electronics store" },
+	professional_service: {
+		vi: "Dịch vụ chuyên môn",
+		en: "Professional service",
+	},
+	hardware_home_and_garden_store: {
+		vi: "Đồ kim khí, nhà cửa và vườn",
+		en: "Hardware, home and garden store",
+	},
+	travel_service: { vi: "Dịch vụ du lịch", en: "Travel service" },
+	real_estate_service: {
+		vi: "Dịch vụ bất động sản",
+		en: "Real estate service",
+	},
+	technical_service: {
+		vi: "Dịch vụ kỹ thuật, sửa chữa",
+		en: "Technical service",
+	},
+	auto_dealer: { vi: "Đại lý ô tô", en: "Auto dealer" },
+	financial_service: { vi: "Dịch vụ tài chính", en: "Financial service" },
+	automotive_service: { vi: "Dịch vụ ô tô", en: "Automotive service" },
+	bank_or_credit_union: {
+		vi: "Ngân hàng, quỹ tín dụng",
+		en: "Bank or credit union",
+	},
+	building_or_construction_service: {
+		vi: "Dịch vụ xây dựng",
+		en: "Building or construction service",
+	},
+	printing_service: { vi: "Dịch vụ in ấn", en: "Printing service" },
+	manufacturer: { vi: "Nhà sản xuất", en: "Manufacturer" },
+	corporate_or_business_office: {
+		vi: "Văn phòng doanh nghiệp",
+		en: "Corporate or business office",
+	},
+	supplier_or_distributor: {
+		vi: "Nhà cung cấp, phân phối",
+		en: "Supplier or distributor",
+	},
+	b2b_service: {
+		vi: "Dịch vụ cho doanh nghiệp",
+		en: "Business-to-business service",
+	},
+	media_service: { vi: "Dịch vụ truyền thông", en: "Media service" },
+	attorney_or_law_firm: { vi: "Văn phòng luật sư", en: "Attorney or law firm" },
+	legal_service: { vi: "Dịch vụ pháp lý", en: "Legal service" },
+	b2b_transportation_and_storage_service: {
+		vi: "Vận tải và kho bãi cho doanh nghiệp",
+		en: "Business transport and storage",
+	},
+	design_service: { vi: "Dịch vụ thiết kế", en: "Design service" },
+	b2b_office_and_professional_service: {
+		vi: "Văn phòng và dịch vụ chuyên môn",
+		en: "Business office and professional service",
+	},
+	shipping_or_delivery_service: {
+		vi: "Vận chuyển, giao nhận",
+		en: "Shipping or delivery service",
+	},
+	agricultural_service: {
+		vi: "Dịch vụ nông nghiệp",
+		en: "Agricultural service",
+	},
+	b2b_industrial_and_machine_service: {
+		vi: "Dịch vụ công nghiệp và máy móc",
+		en: "Industrial and machine service",
+	},
+	b2b_energy_and_utility_service: {
+		vi: "Dịch vụ năng lượng, tiện ích",
+		en: "Energy and utility service",
+	},
+	b2b_science_and_technology_service: {
+		vi: "Dịch vụ khoa học, công nghệ",
+		en: "Science and technology service",
+	},
 };
 
 /** Bilingual OSM kind label; an unmapped kind keeps its raw source code. */
@@ -554,6 +645,7 @@ export type PointFilters = {
 	verification: Verification[];
 	/** Company site types; empty means every type. */
 	siteTypes: string[];
+	hiddenCategories: string[];
 	/** Industrial-park coverage; `unknown` matches absent information. */
 	industrial: IndustrialFilter;
 	/** Radius centre in WGS84; null keeps the radius off. */
@@ -568,6 +660,7 @@ export const initialPoints: PointFilters = {
 	kinds: [],
 	verification: [],
 	siteTypes: [],
+	hiddenCategories: [],
 	industrial: "any",
 	center: null,
 	radiusKm: null,
@@ -644,21 +737,25 @@ function keepCompany(feature: GeoJSON.Feature, filters: PointFilters): boolean {
 /** Filters POIs and company points; every other dataset key is carried over. */
 export function filterPoints(data: Data, filters: PointFilters): Data {
 	const next: Data = { ...data };
-	if (data.pois)
-		next.pois = {
-			...data.pois,
-			features: data.pois.features.filter((feature) =>
-				keepPoi(feature, filters),
-			),
-		};
-	if (data.companies)
-		next.companies = {
-			...data.companies,
-			features: data.companies.features.filter((feature) =>
-				keepCompany(feature, filters),
-			),
-		};
-	return next;
+	// The renderer uses collection identity to avoid retiling an unchanged source.
+	for (const key of ["pois", "companies"] as const) {
+		const source = data[key];
+		if (!source) continue;
+		const keep = key === "pois" ? keepPoi : keepCompany;
+		const features = source.features.filter((feature) =>
+			keep(feature, filters),
+		);
+		if (features.length !== source.features.length)
+			next[key] = { ...source, features };
+	}
+	return filters.hiddenCategories.length
+		? filterMarketCategories(
+				next,
+				marketCategoryIds.filter(
+					(id) => !filters.hiddenCategories.includes(id),
+				),
+			)
+		: next;
 }
 
 /* ------------------------------------------------------------------ counts */
@@ -708,11 +805,19 @@ export function verificationCounts(
 	}));
 }
 
-export function siteTypeCounts(data: Data): KindCount[] {
+export function siteTypeLabel(kind: string, locale: Locale) {
+	if (kind === "osm-company")
+		return locale === "vi" ? "Điểm công ty OSM" : "OSM company point";
+	if (kind === "overture-place")
+		return locale === "vi" ? "Cơ sở Overture" : "Overture establishment";
+	return kind;
+}
+
+export function siteTypeCounts(data: Data, includeReview = false): KindCount[] {
 	const counts = new Map<string, number>();
 	for (const feature of data.companies?.features ?? []) {
-		const { siteType } = pointProperties(feature);
-		if (!siteType) continue;
+		const { siteType, sample } = pointProperties(feature);
+		if (!siteType || (!includeReview && !sample)) continue;
 		counts.set(siteType, (counts.get(siteType) ?? 0) + 1);
 	}
 	return [...counts]
@@ -737,66 +842,99 @@ export function industrialCounts(data: Data): IndustrialCounts {
 	return counts;
 }
 
-export type EntityCounts = {
-	/** Published company points that carry coordinates. */
+/* ---------------------------------------------------------------- sectors */
+
+/**
+ * A drawing bucket for the business detail card. It groups the source
+ * categories the way a reader pictures them; it is not a destination sector,
+ * a size class or a claim about the premises.
+ */
+export type IndustrySector =
+	| "technology"
+	| "professional"
+	| "home"
+	| "industry"
+	| "travel"
+	| "logistics"
+	| "property"
+	| "automotive"
+	| "workshop"
+	| "finance"
+	| "legal"
+	| "studio"
+	| "agriculture"
+	| "trade"
+	| "general";
+
+const kindSectors: Record<string, IndustrySector> = {
+	electronics_store: "technology",
+	b2b_science_and_technology_service: "technology",
+	professional_service: "professional",
+	corporate_or_business_office: "professional",
+	b2b_office_and_professional_service: "professional",
+	b2b_service: "professional",
+	hardware_home_and_garden_store: "home",
+	building_or_construction_service: "home",
+	manufacturer: "industry",
+	b2b_industrial_and_machine_service: "industry",
+	b2b_energy_and_utility_service: "industry",
+	works: "industry",
+	travel_service: "travel",
+	b2b_transportation_and_storage_service: "logistics",
+	shipping_or_delivery_service: "logistics",
+	supplier_or_distributor: "logistics",
+	real_estate_service: "property",
+	auto_dealer: "automotive",
+	technical_service: "workshop",
+	automotive_service: "workshop",
+	financial_service: "finance",
+	bank_or_credit_union: "finance",
+	attorney_or_law_firm: "legal",
+	legal_service: "legal",
+	printing_service: "studio",
+	design_service: "studio",
+	media_service: "studio",
+	agricultural_service: "agriculture",
+	trade: "trade",
+};
+
+/** The illustration bucket for a source kind; unknown kinds stay neutral. */
+export function industrySector(kind: string): IndustrySector {
+	return kindSectors[kind.trim()] ?? "general";
+}
+
+/* ------------------------------------------------------------------ counts */
+
+export type BusinessCounts = {
+	/** Recorded business and site points that carry coordinates. */
 	points: number;
-	/** Distinct entity-and-coordinate pairs: one row per site. */
-	sites: number;
-	/** Only distinct public enterprise codes, never inferred from names. */
-	legalEntities: number;
 	samplePoints: number;
 	reviewCandidates: number;
 	withoutCoordinates: number;
-	withoutEnterpriseCode: number;
 };
 
-function entityKey(props: PointProperties): string {
-	if (props.enterpriseCode)
-		return `code:${normalizeText(props.enterpriseCode)}`;
-	return `source:${props.id}`;
-}
-
 /**
- * Separates entities from sites so a branch never inflates the company count
- * and a shared name never hides two points. Absent legal identity counts as a
- * sample point, not as a verified legal entity.
+ * Counts recorded points, never businesses: two same-name branches stay two
+ * points, and no enterprise code is read as a legal entity or as scale.
  */
-export function entityCounts(data: Data): EntityCounts {
-	const entities = new Set<string>();
-	const sites = new Set<string>();
+export function businessCounts(data: Data): BusinessCounts {
 	let points = 0;
 	let samplePoints = 0;
 	let reviewCandidates = 0;
 	let withoutCoordinates = 0;
-	let withoutEnterpriseCode = 0;
 
 	for (const feature of data.companies?.features ?? []) {
 		const props = pointProperties(feature);
-		if (!props.enterpriseCode) withoutEnterpriseCode += 1;
-		const coordinates = coordinatesOf(feature);
-		if (!coordinates) {
+		if (!coordinatesOf(feature)) {
 			withoutCoordinates += 1;
 			continue;
 		}
 		points += 1;
 		if (props.sample) samplePoints += 1;
 		if (props.verification === "review") reviewCandidates += 1;
-		const key = entityKey(props);
-		if (props.enterpriseCode) entities.add(key);
-		sites.add(
-			`${key}@${coordinates.lat.toFixed(6)},${coordinates.lon.toFixed(6)}`,
-		);
 	}
 
-	return {
-		points,
-		sites: sites.size,
-		legalEntities: entities.size,
-		samplePoints,
-		reviewCandidates,
-		withoutCoordinates,
-		withoutEnterpriseCode,
-	};
+	return { points, samplePoints, reviewCandidates, withoutCoordinates };
 }
 
 /* ----------------------------------------------------------------- nearest */

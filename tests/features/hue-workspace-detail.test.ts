@@ -15,6 +15,7 @@ import {
 	failureText,
 	fill,
 	type SheetSize,
+	type WorkspaceCopy,
 	workspaceCopy,
 } from "../../src/features/hue/hue-workspace-copy";
 import type { Data, Layer, Selection } from "../../src/features/hue/model";
@@ -150,7 +151,7 @@ describe("workspace copy", () => {
 		const vi = workspaceCopy.vi;
 		expect(vi.detail.clear).toBe("Bỏ lựa chọn");
 		expect(vi.alleyLabel).toBe("Chỉ giữ kiệt, ngõ, ngách có tên");
-		expect(vi.detail.noCompanies).toBe("Chưa có điểm trong mẫu");
+		expect(vi.detail.noCompanies).toBe("Chưa ghi nhận công ty hay cơ sở");
 		expect(vi.detail.numberUnit).toContain("người");
 		expect(vi.panels.layers).toBe("Lớp dữ liệu");
 		expect(vi.detail.heading).toBe("Chi tiết lựa chọn");
@@ -162,10 +163,29 @@ describe("workspace copy", () => {
 		expect(en.alleyLabel).toBe("Keep only named alleys and lanes");
 		expect(en.detail.unnamed).toBe("Unnamed feature");
 		expect(en.sources.heading).toBe("Sources, licences and limits");
-		expect(en.layerLabels.companies).toBe("Company points (sample)");
+		expect(en.layerLabels.companies).toBe("Businesses and sites");
 		// No Vietnamese left in the labels the shell renders itself.
 		for (const label of Object.values(en.layerLabels))
 			expect(label).not.toMatch(/[àáảãạăâđêôơư]/i);
+	});
+
+	test("names the Overture source, its licence and the counting limits", () => {
+		const text = (copy: WorkspaceCopy) =>
+			copy.sources.items
+				.flat()
+				.map((part) => (typeof part === "string" ? part : part.label))
+				.join(" ");
+		const en = text(workspaceCopy.en);
+		expect(en).toContain("Overture Maps Places");
+		expect(en).toContain("CDLA-Permissive-2.0");
+		expect(en).toContain("18/11/2026");
+		expect(en).not.toContain("steel-roofing");
+		const vi = text(workspaceCopy.vi);
+		expect(vi).toContain("Overture Maps Places");
+		expect(vi).toContain("CDLA-Permissive-2.0");
+		expect(vi).toContain("18/11/2026");
+		expect(vi).toContain("951");
+		expect(vi).not.toContain("tôn thép");
 	});
 
 	test("fills placeholders and leaves unknown names alone", () => {
@@ -301,7 +321,7 @@ describe("HueDetailPanel", () => {
 		expect(html).toContain('id="hue-detail-heading">Selection details');
 		expect(html).toContain(">Clear selection<");
 		expect(html).toContain("130,247 people");
-		expect(html).toContain("No points in the sample");
+		expect(html).toContain("No businesses or sites recorded");
 		expect(html).not.toContain("Bỏ lựa chọn");
 		expect(html).not.toContain("người");
 	});

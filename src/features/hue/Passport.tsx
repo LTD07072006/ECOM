@@ -348,7 +348,9 @@ export function Passport({
 						{text.clear}
 					</button>
 				</div>
-				{selection ? null : <p className="hue-hint">{text.noSelection}</p>}
+				{selection || !saved.length ? null : (
+					<p className="hue-hint">{text.noSelection}</p>
+				)}
 				{missing.length ? (
 					<p className="hue-passport-warn">
 						{text.missingPreset(missing.join(", "))}
@@ -424,197 +426,201 @@ export function Passport({
 				)}
 			</section>
 
-			<section
-				className="hue-passport-rain"
-				aria-labelledby={`${headingId}-rain`}
-			>
-				<header>
-					<h3 id={`${headingId}-rain`}>{text.rainLegend}</h3>
-					<p className="hue-passport-note">{text.rainNote}</p>
-				</header>
-				<button
-					type="button"
-					aria-pressed={rain}
-					onClick={() => setRain((current) => !current)}
+			{saved.length ? (
+				<section
+					className="hue-passport-rain"
+					aria-labelledby={`${headingId}-rain`}
 				>
-					{rain ? text.rainOn : text.rainOff}
-				</button>
-				{rain && plan.length ? (
-					<ul className="hue-passport-rain-list">
-						{plan.map((stop) => (
-							<li key={stop.id}>
-								<p className="hue-passport-rain-stop">
-									<strong>{stop.name || text.unnamed}</strong>{" "}
-									{stop.reason === "outdoor"
-										? text.rainOutdoor(stop.kind)
-										: stop.reason === "indoor"
-											? text.rainIndoor(stop.kind)
-											: text.rainUnknown(stop.kind)}
-								</p>
-								{stop.kept ? (
-									<p className="hue-hint">{text.rainKept}</p>
-								) : stop.alternatives.length ? (
-									<ul className="hue-passport-alternatives">
-										{stop.alternatives.map((alternative) => (
-											<li key={featureId(alternative.selection.feature)}>
-												<span>
-													{text.rainAlt(
-														alternative.name,
-														kindLabel(alternative.kind, locale),
-														formatDistance(alternative.km, locale),
-														alternative.sameWard,
-													)}
-												</span>
-												<button
-													type="button"
-													onClick={() => swap(stop.id, alternative.selection)}
-												>
-													{text.rainSwap}
-												</button>
-											</li>
-										))}
-									</ul>
-								) : stop.reason === "outdoor" ? (
-									<p className="hue-hint">{text.rainNone}</p>
-								) : null}
-							</li>
-						))}
-					</ul>
-				) : null}
-				{rain ? <p className="hue-passport-note">{text.rainLimit}</p> : null}
-			</section>
-
-			<section
-				className="hue-passport-feedback"
-				aria-labelledby={`${headingId}-feedback`}
-			>
-				<header>
-					<h3 id={`${headingId}-feedback`}>{text.feedbackHeading}</h3>
-					<p className="hue-passport-note">{text.feedbackNote}</p>
-				</header>
-				{saved.length ? (
-					<ul className="hue-passport-questions">
-						{saved.map((entry) => {
-							const id = featureId(entry.feature);
-							const props = (entry.feature.properties ?? {}) as Record<
-								string,
-								unknown
-							>;
-							const name = String(props.name ?? "");
-							return (
-								<li key={`${id || name}-question`}>
-									<p className="hue-passport-question-place">
-										{name || text.unnamed} · {id}
+					<header>
+						<h3 id={`${headingId}-rain`}>{text.rainLegend}</h3>
+						<p className="hue-passport-note">{text.rainNote}</p>
+					</header>
+					<button
+						type="button"
+						aria-pressed={rain}
+						onClick={() => setRain((current) => !current)}
+					>
+						{rain ? text.rainOn : text.rainOff}
+					</button>
+					{rain && plan.length ? (
+						<ul className="hue-passport-rain-list">
+							{plan.map((stop) => (
+								<li key={stop.id}>
+									<p className="hue-passport-rain-stop">
+										<strong>{stop.name || text.unnamed}</strong>{" "}
+										{stop.reason === "outdoor"
+											? text.rainOutdoor(stop.kind)
+											: stop.reason === "indoor"
+												? text.rainIndoor(stop.kind)
+												: text.rainUnknown(stop.kind)}
 									</p>
-									{feedbackQuestions.map((question) => {
-										const key = `${id}:${question.id}`;
-										const savedAnswer = answerFor(feedback, id, question.id);
-										return (
-											<div key={key} className="hue-passport-answer">
-												<label htmlFor={key}>{question.label[locale]}</label>
-												<input
-													id={key}
-													type="text"
-													maxLength={200}
-													value={drafts[key] ?? ""}
-													onChange={(event) =>
-														setDrafts((current) => ({
-															...current,
-															[key]: event.target.value,
-														}))
-													}
-												/>
-												<button
-													type="button"
-													onClick={() => answer(id, question.id)}
-												>
-													{text.saveAnswer}
-												</button>
-												{savedAnswer ? (
+									{stop.kept ? (
+										<p className="hue-hint">{text.rainKept}</p>
+									) : stop.alternatives.length ? (
+										<ul className="hue-passport-alternatives">
+											{stop.alternatives.map((alternative) => (
+												<li key={featureId(alternative.selection.feature)}>
+													<span>
+														{text.rainAlt(
+															alternative.name,
+															kindLabel(alternative.kind, locale),
+															formatDistance(alternative.km, locale),
+															alternative.sameWard,
+														)}
+													</span>
 													<button
 														type="button"
-														onClick={() => {
-															saveFeedback(
-																dropAnswer(feedback, id, question.id),
-															);
-															setDrafts((current) => ({
-																...current,
-																[key]: "",
-															}));
-														}}
+														onClick={() => swap(stop.id, alternative.selection)}
 													>
-														{text.clearAnswer}
+														{text.rainSwap}
 													</button>
-												) : null}
-											</div>
-										);
-									})}
-								</li>
-							);
-						})}
-					</ul>
-				) : (
-					<p className="hue-hint">{text.empty}</p>
-				)}
-
-				<fieldset className="hue-passport-consent">
-					<legend>{text.consentLegend}</legend>
-					<label>
-						<input
-							type="checkbox"
-							checked={feedback.consent}
-							onChange={(event) =>
-								saveFeedback({ ...feedback, consent: event.target.checked })
-							}
-						/>
-						{text.consent}
-					</label>
-				</fieldset>
-
-				{aggregate ? (
-					<div className="hue-passport-aggregate" aria-live="polite">
-						<h4>{text.aggregateHeading}</h4>
-						<p>
-							{text.sample(aggregate.sampleSize)} ·{" "}
-							{text.places(aggregate.places)}
-						</p>
-						<ul>
-							{aggregate.tallies.map((tally) => (
-								<li key={tally.questionId}>
-									<span>
-										{
-											feedbackQuestions.find(
-												(question) => question.id === tally.questionId,
-											)?.label[locale]
-										}
-									</span>
-									<ul>
-										{tally.texts.map((entry) => (
-											<li key={entry.text}>
-												{entry.text} · {formatNumber(locale, entry.count)}
-											</li>
-										))}
-									</ul>
+												</li>
+											))}
+										</ul>
+									) : stop.reason === "outdoor" ? (
+										<p className="hue-hint">{text.rainNone}</p>
+									) : null}
 								</li>
 							))}
 						</ul>
-						<p className="hue-passport-note">{text.limits}</p>
-						<button type="button" onClick={erase}>
-							{text.erase}
-						</button>
-					</div>
-				) : (
-					<>
-						<p className="hue-hint">{text.consentNeeded}</p>
-						<button type="button" onClick={erase}>
-							{text.erase}
-						</button>
-					</>
-				)}
-				<p className="sr-only" role="status" aria-live="polite">
-					{!storageError && status}
-				</p>
-			</section>
+					) : null}
+					{rain ? <p className="hue-passport-note">{text.rainLimit}</p> : null}
+				</section>
+			) : null}
+
+			{saved.length ? (
+				<section
+					className="hue-passport-feedback"
+					aria-labelledby={`${headingId}-feedback`}
+				>
+					<header>
+						<h3 id={`${headingId}-feedback`}>{text.feedbackHeading}</h3>
+						<p className="hue-passport-note">{text.feedbackNote}</p>
+					</header>
+					{saved.length ? (
+						<ul className="hue-passport-questions">
+							{saved.map((entry) => {
+								const id = featureId(entry.feature);
+								const props = (entry.feature.properties ?? {}) as Record<
+									string,
+									unknown
+								>;
+								const name = String(props.name ?? "");
+								return (
+									<li key={`${id || name}-question`}>
+										<p className="hue-passport-question-place">
+											{name || text.unnamed} · {id}
+										</p>
+										{feedbackQuestions.map((question) => {
+											const key = `${id}:${question.id}`;
+											const savedAnswer = answerFor(feedback, id, question.id);
+											return (
+												<div key={key} className="hue-passport-answer">
+													<label htmlFor={key}>{question.label[locale]}</label>
+													<input
+														id={key}
+														type="text"
+														maxLength={200}
+														value={drafts[key] ?? ""}
+														onChange={(event) =>
+															setDrafts((current) => ({
+																...current,
+																[key]: event.target.value,
+															}))
+														}
+													/>
+													<button
+														type="button"
+														onClick={() => answer(id, question.id)}
+													>
+														{text.saveAnswer}
+													</button>
+													{savedAnswer ? (
+														<button
+															type="button"
+															onClick={() => {
+																saveFeedback(
+																	dropAnswer(feedback, id, question.id),
+																);
+																setDrafts((current) => ({
+																	...current,
+																	[key]: "",
+																}));
+															}}
+														>
+															{text.clearAnswer}
+														</button>
+													) : null}
+												</div>
+											);
+										})}
+									</li>
+								);
+							})}
+						</ul>
+					) : (
+						<p className="hue-hint">{text.empty}</p>
+					)}
+
+					<fieldset className="hue-passport-consent">
+						<legend>{text.consentLegend}</legend>
+						<label>
+							<input
+								type="checkbox"
+								checked={feedback.consent}
+								onChange={(event) =>
+									saveFeedback({ ...feedback, consent: event.target.checked })
+								}
+							/>
+							{text.consent}
+						</label>
+					</fieldset>
+
+					{aggregate ? (
+						<div className="hue-passport-aggregate" aria-live="polite">
+							<h4>{text.aggregateHeading}</h4>
+							<p>
+								{text.sample(aggregate.sampleSize)} ·{" "}
+								{text.places(aggregate.places)}
+							</p>
+							<ul>
+								{aggregate.tallies.map((tally) => (
+									<li key={tally.questionId}>
+										<span>
+											{
+												feedbackQuestions.find(
+													(question) => question.id === tally.questionId,
+												)?.label[locale]
+											}
+										</span>
+										<ul>
+											{tally.texts.map((entry) => (
+												<li key={entry.text}>
+													{entry.text} · {formatNumber(locale, entry.count)}
+												</li>
+											))}
+										</ul>
+									</li>
+								))}
+							</ul>
+							<p className="hue-passport-note">{text.limits}</p>
+							<button type="button" onClick={erase}>
+								{text.erase}
+							</button>
+						</div>
+					) : (
+						<>
+							<p className="hue-hint">{text.consentNeeded}</p>
+							<button type="button" onClick={erase}>
+								{text.erase}
+							</button>
+						</>
+					)}
+					<p className="sr-only" role="status" aria-live="polite">
+						{!storageError && status}
+					</p>
+				</section>
+			) : null}
 
 			<footer className="hue-passport-notes">
 				<p>{text.privacy}</p>

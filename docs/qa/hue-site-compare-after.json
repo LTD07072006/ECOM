@@ -1,0 +1,1720 @@
+{
+  "label": "after",
+  "baseSha": "d239c5e9ff7f5aeebae260d9d0e848528e78ba95",
+  "recordedAt": "2026-12-15T20:35:17.386Z",
+  "origin": "http://127.0.0.1:3431",
+  "machine": {
+    "platform": "linux x64",
+    "os": "Linux 7.3.6-zen1-1-zen x86_64 GNU/Linux",
+    "cpu": "Intel(R) Xeon(R) CPU E5-2620 v4 @ 2.10GHz",
+    "cpuCount": "24",
+    "memoryGb": "94",
+    "bun": "1.4.5",
+    "chromium": "/home/tretrauit/.cache/ms-playwright/chromium-1248/chrome-linux64/chrome"
+  },
+  "build": {
+    "commands": [
+      "bun install --frozen-lockfile",
+      "bun run build",
+      "bun run scripts/start-standalone.ts --hostname 127.0.0.1 --port 3431"
+    ],
+    "notes": "Next.js production standalone build; no .env file, no DATABASE_URL, no WeMap token"
+  },
+  "method": {
+    "what": "HUE partition 8 — /hue site comparison (`So sánh 3 quán mẫu`, radius 1 → 0.5 → 1 → 2 km)",
+    "language": "Vietnamese (ecom_locale=vi cookie)",
+    "sampleDefinition": "One run = one fresh browser context (empty cache and storage) and one /hue load; within it the four steps are measured in order on the same page.",
+    "runs": "5 runs",
+    "viewport": "1366x768, deviceScaleFactor 1, desktop",
+    "network": "isolated localhost origin, unthrottled, no CPU throttling; every non-local request aborted with `blockedbyclient` and reported",
+    "gl": "Chromium --use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader (same flags as playwright.config.ts)",
+    "click": "real trusted click: Playwright dispatches pointer/mouse input through CDP, the page timestamps pointerdown",
+    "measurement": "t0 = performance.now() at the capture-phase pointerdown of the click; assertion polled once per animation frame (no timer, no sleep) until the expected `.hue-site-total td` texts match AND differ from the previous radius AND all matching pin scores are on screen and unobscured at their centres AND the clicked radius button is aria-pressed; then two more animation frames, t1 = the second frame's rAF timestamp. Wall time = t1 - t0, i.e. click to the frame that paints the result.",
+    "expectedValues": "recomputed from this tree's src/features/hue/site-score.ts + wards.ts (formatWardNumber, vi, 2 decimals) — the DOM must match the modules, and the radius numbers must change",
+    "percentile": "nearest rank: sorted[ceil(p/100 * n) - 1]"
+  },
+  "steps": [
+    {
+      "name": "preset",
+      "button": "So sánh 3 quán mẫu",
+      "pressed": "1 km",
+      "radiusKm": 1,
+      "expectedScores": [
+        "64,21",
+        "64,61",
+        "63,95"
+      ]
+    },
+    {
+      "name": "radius-0.5",
+      "button": "500 m",
+      "pressed": "500 m",
+      "radiusKm": 0.5,
+      "expectedScores": [
+        "60,00",
+        "63,95",
+        "61,12"
+      ]
+    },
+    {
+      "name": "radius-1",
+      "button": "1 km",
+      "pressed": "1 km",
+      "radiusKm": 1,
+      "expectedScores": [
+        "64,21",
+        "64,61",
+        "63,95"
+      ]
+    },
+    {
+      "name": "radius-2",
+      "button": "2 km",
+      "pressed": "2 km",
+      "radiusKm": 2,
+      "expectedScores": [
+        "64,21",
+        "62,63",
+        "62,63"
+      ]
+    }
+  ],
+  "summary": {
+    "runs": 5,
+    "steps": {
+      "preset": {
+        "raw": [
+          84.5000000476839,
+          86.19999995231638,
+          106.4999999523161,
+          141.30000002384168,
+          152.30000004768362
+        ],
+        "stats": {
+          "count": 5,
+          "min": 84.5000000476839,
+          "p50": 106.4999999523161,
+          "max": 152.30000004768362
+        },
+        "p50": 106.4999999523161,
+        "slowest": 152.30000004768362
+      },
+      "radius-0.5": {
+        "raw": [
+          37.699999976158324,
+          38.200000071525665,
+          64.60000002384186,
+          76.29999997615778,
+          95.5000000476839
+        ],
+        "stats": {
+          "count": 5,
+          "min": 37.699999976158324,
+          "p50": 64.60000002384186,
+          "max": 95.5000000476839
+        },
+        "p50": 64.60000002384186,
+        "slowest": 95.5000000476839
+      },
+      "radius-1": {
+        "raw": [
+          42.59999999999991,
+          42.700000047683716,
+          42.999999976158506,
+          44.70000002384177,
+          71.40000002384204
+        ],
+        "stats": {
+          "count": 5,
+          "min": 42.59999999999991,
+          "p50": 42.999999976158506,
+          "max": 71.40000002384204
+        },
+        "p50": 42.999999976158506,
+        "slowest": 71.40000002384204
+      },
+      "radius-2": {
+        "raw": [
+          41.799999928474335,
+          43.50000009536734,
+          43.70000002384177,
+          58,
+          60.69999999999982
+        ],
+        "stats": {
+          "count": 5,
+          "min": 41.799999928474335,
+          "p50": 43.70000002384177,
+          "max": 60.69999999999982
+        },
+        "p50": 43.70000002384177,
+        "slowest": 60.69999999999982
+      }
+    }
+  },
+  "runs": [
+    {
+      "run": 1,
+      "steps": [
+        {
+          "name": "preset",
+          "expect": [
+            "64,21",
+            "64,61",
+            "63,95"
+          ],
+          "measurement": {
+            "pointerDownMs": 3476.2999999523163,
+            "paintedMs": 3560.8,
+            "ms": 84.5000000476839,
+            "scores": [
+              "64,21",
+              "64,61",
+              "63,95"
+            ],
+            "pressed": [
+              "500 m=false",
+              "1 km=true",
+              "2 km=false"
+            ],
+            "asserted": true,
+            "timedOut": false
+          }
+        },
+        {
+          "name": "radius-0.5",
+          "expect": [
+            "60,00",
+            "63,95",
+            "61,12"
+          ],
+          "measurement": {
+            "pointerDownMs": 4101.100000023842,
+            "paintedMs": 4177.4,
+            "ms": 76.29999997615778,
+            "scores": [
+              "60,00",
+              "63,95",
+              "61,12"
+            ],
+            "pressed": [
+              "500 m=true",
+              "1 km=false",
+              "2 km=false"
+            ],
+            "asserted": true,
+            "timedOut": false
+          }
+        },
+        {
+          "name": "radius-1",
+          "expect": [
+            "64,21",
+            "64,61",
+            "63,95"
+          ],
+          "measurement": {
+            "pointerDownMs": 4251.100000023842,
+            "paintedMs": 4294.1,
+            "ms": 42.999999976158506,
+            "scores": [
+              "64,21",
+              "64,61",
+              "63,95"
+            ],
+            "pressed": [
+              "500 m=false",
+              "1 km=true",
+              "2 km=false"
+            ],
+            "asserted": true,
+            "timedOut": false
+          }
+        },
+        {
+          "name": "radius-2",
+          "expect": [
+            "64,21",
+            "62,63",
+            "62,63"
+          ],
+          "measurement": {
+            "pointerDownMs": 4350,
+            "paintedMs": 4410.7,
+            "ms": 60.69999999999982,
+            "scores": [
+              "64,21",
+              "62,63",
+              "62,63"
+            ],
+            "pressed": [
+              "500 m=false",
+              "1 km=false",
+              "2 km=true"
+            ],
+            "asserted": true,
+            "timedOut": false
+          }
+        }
+      ],
+      "blockedRequests": [],
+      "requestFailures": [],
+      "requestStatuses": [
+        {
+          "url": "http://127.0.0.1:3431/hue",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/00f4982f357db61e-s.p.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/2173e4bb28c315da-s.p.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/css/3c65d7de75172660.css",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/css/e642f6ce7a35bdd7.css",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/css/7ffc61e9746c5887.css",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/25ab8995c98996d7-s.p.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/6bb6a9cb68044e10-s.p.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/8201559e247ad180-s.p.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/css/45a58795ae379c76.css",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/css/e0c8375c91ad7237.css",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/css/c5ef874fc1db6d2b.css",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/9ddf1512dbee9c99-s.p.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/bed26dc8a57eea87-s.p.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/cd79e1ff94fa521b-s.p.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/e11f95d95ac59fa4-s.p.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/e270c9fc4fe96f5a-s.p.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/webpack-4677bd4b27be9812.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/62a3c74fa0e47362-s.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/c6f81e539d11fc99-s.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/89362aa296165c6d-s.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/main-app-5cae3ae608527872.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/2619-3c9e02e22d10480a.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/3636-037efc0632cbafd0.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/7103-5bc31105ffa4ca31.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/7027-22a9d7a27fdb5651.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/6161-7e3111f4b4dc14c4.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/5066-aa5e1f499609cf8e.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/app/layout-03110148f88f8fac.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/app/error-6da2324243eb6dc8.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/4bd1b696-f785427dddbba9fb.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/app/not-found-51e950da115f61f8.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/app/hue/page-580eb62c4d2367e6.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/8247d8d2a376ae43-s.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/icon.svg",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/1190.a126a33c04df7e17.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/hue/pois.geojson?v=486b49f895ada229",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/hue/city.geojson?v=486b49f895ada229",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/hue/wards.geojson?v=486b49f895ada229",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/hue/companies.geojson?v=486b49f895ada229",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/62096f6a.ba7c4d810c64cdb3.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/3d96ced7.7dabc1246c6de60b.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/4398.d5e055141f74c960.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/4398.d5e055141f74c960.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/62096f6a.ba7c4d810c64cdb3.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/62096f6a.ba7c4d810c64cdb3.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/hue/roads.geojson?v=486b49f895ada229",
+          "status": 200
+        }
+      ],
+      "consoleErrors": [],
+      "pageErrors": [],
+      "viewport": {
+        "width": 1366,
+        "height": 768,
+        "dpr": 1
+      }
+    },
+    {
+      "run": 2,
+      "steps": [
+        {
+          "name": "preset",
+          "expect": [
+            "64,21",
+            "64,61",
+            "63,95"
+          ],
+          "measurement": {
+            "pointerDownMs": 2520.7999999523163,
+            "paintedMs": 2673.1,
+            "ms": 152.30000004768362,
+            "scores": [
+              "64,21",
+              "64,61",
+              "63,95"
+            ],
+            "pressed": [
+              "500 m=false",
+              "1 km=true",
+              "2 km=false"
+            ],
+            "asserted": true,
+            "timedOut": false
+          }
+        },
+        {
+          "name": "radius-0.5",
+          "expect": [
+            "60,00",
+            "63,95",
+            "61,12"
+          ],
+          "measurement": {
+            "pointerDownMs": 3068.1999999284744,
+            "paintedMs": 3106.4,
+            "ms": 38.200000071525665,
+            "scores": [
+              "60,00",
+              "63,95",
+              "61,12"
+            ],
+            "pressed": [
+              "500 m=true",
+              "1 km=false",
+              "2 km=false"
+            ],
+            "asserted": true,
+            "timedOut": false
+          }
+        },
+        {
+          "name": "radius-1",
+          "expect": [
+            "64,21",
+            "64,61",
+            "63,95"
+          ],
+          "measurement": {
+            "pointerDownMs": 3180.2999999523163,
+            "paintedMs": 3223,
+            "ms": 42.700000047683716,
+            "scores": [
+              "64,21",
+              "64,61",
+              "63,95"
+            ],
+            "pressed": [
+              "500 m=false",
+              "1 km=true",
+              "2 km=false"
+            ],
+            "asserted": true,
+            "timedOut": false
+          }
+        },
+        {
+          "name": "radius-2",
+          "expect": [
+            "64,21",
+            "62,63",
+            "62,63"
+          ],
+          "measurement": {
+            "pointerDownMs": 3279.5999999046326,
+            "paintedMs": 3323.1,
+            "ms": 43.50000009536734,
+            "scores": [
+              "64,21",
+              "62,63",
+              "62,63"
+            ],
+            "pressed": [
+              "500 m=false",
+              "1 km=false",
+              "2 km=true"
+            ],
+            "asserted": true,
+            "timedOut": false
+          }
+        }
+      ],
+      "blockedRequests": [],
+      "requestFailures": [],
+      "requestStatuses": [
+        {
+          "url": "http://127.0.0.1:3431/hue",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/00f4982f357db61e-s.p.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/6bb6a9cb68044e10-s.p.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/css/3c65d7de75172660.css",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/2173e4bb28c315da-s.p.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/25ab8995c98996d7-s.p.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/css/e642f6ce7a35bdd7.css",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/9ddf1512dbee9c99-s.p.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/8201559e247ad180-s.p.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/css/7ffc61e9746c5887.css",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/css/45a58795ae379c76.css",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/css/c5ef874fc1db6d2b.css",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/css/e0c8375c91ad7237.css",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/cd79e1ff94fa521b-s.p.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/bed26dc8a57eea87-s.p.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/e11f95d95ac59fa4-s.p.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/e270c9fc4fe96f5a-s.p.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/webpack-4677bd4b27be9812.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/main-app-5cae3ae608527872.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/2619-3c9e02e22d10480a.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/7027-22a9d7a27fdb5651.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/4bd1b696-f785427dddbba9fb.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/3636-037efc0632cbafd0.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/app/error-6da2324243eb6dc8.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/6161-7e3111f4b4dc14c4.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/7103-5bc31105ffa4ca31.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/app/layout-03110148f88f8fac.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/app/not-found-51e950da115f61f8.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/5066-aa5e1f499609cf8e.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/62a3c74fa0e47362-s.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/c6f81e539d11fc99-s.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/89362aa296165c6d-s.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/8247d8d2a376ae43-s.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/app/hue/page-580eb62c4d2367e6.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/icon.svg",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/1190.a126a33c04df7e17.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/hue/companies.geojson?v=486b49f895ada229",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/hue/city.geojson?v=486b49f895ada229",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/hue/pois.geojson?v=486b49f895ada229",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/hue/wards.geojson?v=486b49f895ada229",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/62096f6a.ba7c4d810c64cdb3.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/3d96ced7.7dabc1246c6de60b.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/4398.d5e055141f74c960.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/4398.d5e055141f74c960.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/62096f6a.ba7c4d810c64cdb3.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/62096f6a.ba7c4d810c64cdb3.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/hue/roads.geojson?v=486b49f895ada229",
+          "status": 200
+        }
+      ],
+      "consoleErrors": [],
+      "pageErrors": [],
+      "viewport": {
+        "width": 1366,
+        "height": 768,
+        "dpr": 1
+      }
+    },
+    {
+      "run": 3,
+      "steps": [
+        {
+          "name": "preset",
+          "expect": [
+            "64,21",
+            "64,61",
+            "63,95"
+          ],
+          "measurement": {
+            "pointerDownMs": 2198.2000000476837,
+            "paintedMs": 2304.7,
+            "ms": 106.4999999523161,
+            "scores": [
+              "64,21",
+              "64,61",
+              "63,95"
+            ],
+            "pressed": [
+              "500 m=false",
+              "1 km=true",
+              "2 km=false"
+            ],
+            "asserted": true,
+            "timedOut": false
+          }
+        },
+        {
+          "name": "radius-0.5",
+          "expect": [
+            "60,00",
+            "63,95",
+            "61,12"
+          ],
+          "measurement": {
+            "pointerDownMs": 2725.7999999523163,
+            "paintedMs": 2821.3,
+            "ms": 95.5000000476839,
+            "scores": [
+              "60,00",
+              "63,95",
+              "61,12"
+            ],
+            "pressed": [
+              "500 m=true",
+              "1 km=false",
+              "2 km=false"
+            ],
+            "asserted": true,
+            "timedOut": false
+          }
+        },
+        {
+          "name": "radius-1",
+          "expect": [
+            "64,21",
+            "64,61",
+            "63,95"
+          ],
+          "measurement": {
+            "pointerDownMs": 2899.899999976158,
+            "paintedMs": 2971.3,
+            "ms": 71.40000002384204,
+            "scores": [
+              "64,21",
+              "64,61",
+              "63,95"
+            ],
+            "pressed": [
+              "500 m=false",
+              "1 km=true",
+              "2 km=false"
+            ],
+            "asserted": true,
+            "timedOut": false
+          }
+        },
+        {
+          "name": "radius-2",
+          "expect": [
+            "64,21",
+            "62,63",
+            "62,63"
+          ],
+          "measurement": {
+            "pointerDownMs": 3010.899999976158,
+            "paintedMs": 3054.6,
+            "ms": 43.70000002384177,
+            "scores": [
+              "64,21",
+              "62,63",
+              "62,63"
+            ],
+            "pressed": [
+              "500 m=false",
+              "1 km=false",
+              "2 km=true"
+            ],
+            "asserted": true,
+            "timedOut": false
+          }
+        }
+      ],
+      "blockedRequests": [],
+      "requestFailures": [],
+      "requestStatuses": [
+        {
+          "url": "http://127.0.0.1:3431/hue",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/2173e4bb28c315da-s.p.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/00f4982f357db61e-s.p.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/6bb6a9cb68044e10-s.p.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/9ddf1512dbee9c99-s.p.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/25ab8995c98996d7-s.p.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/8201559e247ad180-s.p.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/css/3c65d7de75172660.css",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/css/e642f6ce7a35bdd7.css",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/css/7ffc61e9746c5887.css",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/css/45a58795ae379c76.css",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/css/e0c8375c91ad7237.css",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/css/c5ef874fc1db6d2b.css",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/bed26dc8a57eea87-s.p.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/cd79e1ff94fa521b-s.p.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/e11f95d95ac59fa4-s.p.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/e270c9fc4fe96f5a-s.p.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/webpack-4677bd4b27be9812.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/main-app-5cae3ae608527872.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/4bd1b696-f785427dddbba9fb.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/2619-3c9e02e22d10480a.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/3636-037efc0632cbafd0.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/7027-22a9d7a27fdb5651.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/6161-7e3111f4b4dc14c4.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/app/layout-03110148f88f8fac.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/5066-aa5e1f499609cf8e.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/app/error-6da2324243eb6dc8.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/7103-5bc31105ffa4ca31.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/app/not-found-51e950da115f61f8.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/62a3c74fa0e47362-s.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/c6f81e539d11fc99-s.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/89362aa296165c6d-s.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/8247d8d2a376ae43-s.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/app/hue/page-580eb62c4d2367e6.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/icon.svg",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/hue/city.geojson?v=486b49f895ada229",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/hue/pois.geojson?v=486b49f895ada229",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/1190.a126a33c04df7e17.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/hue/wards.geojson?v=486b49f895ada229",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/hue/companies.geojson?v=486b49f895ada229",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/62096f6a.ba7c4d810c64cdb3.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/3d96ced7.7dabc1246c6de60b.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/4398.d5e055141f74c960.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/4398.d5e055141f74c960.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/62096f6a.ba7c4d810c64cdb3.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/62096f6a.ba7c4d810c64cdb3.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/hue/roads.geojson?v=486b49f895ada229",
+          "status": 200
+        }
+      ],
+      "consoleErrors": [],
+      "pageErrors": [],
+      "viewport": {
+        "width": 1366,
+        "height": 768,
+        "dpr": 1
+      }
+    },
+    {
+      "run": 4,
+      "steps": [
+        {
+          "name": "preset",
+          "expect": [
+            "64,21",
+            "64,61",
+            "63,95"
+          ],
+          "measurement": {
+            "pointerDownMs": 2425.2000000476837,
+            "paintedMs": 2511.4,
+            "ms": 86.19999995231638,
+            "scores": [
+              "64,21",
+              "64,61",
+              "63,95"
+            ],
+            "pressed": [
+              "500 m=false",
+              "1 km=true",
+              "2 km=false"
+            ],
+            "asserted": true,
+            "timedOut": false
+          }
+        },
+        {
+          "name": "radius-0.5",
+          "expect": [
+            "60,00",
+            "63,95",
+            "61,12"
+          ],
+          "measurement": {
+            "pointerDownMs": 2657.100000023842,
+            "paintedMs": 2694.8,
+            "ms": 37.699999976158324,
+            "scores": [
+              "60,00",
+              "63,95",
+              "61,12"
+            ],
+            "pressed": [
+              "500 m=true",
+              "1 km=false",
+              "2 km=false"
+            ],
+            "asserted": true,
+            "timedOut": false
+          }
+        },
+        {
+          "name": "radius-1",
+          "expect": [
+            "64,21",
+            "64,61",
+            "63,95"
+          ],
+          "measurement": {
+            "pointerDownMs": 2735.5,
+            "paintedMs": 2778.1,
+            "ms": 42.59999999999991,
+            "scores": [
+              "64,21",
+              "64,61",
+              "63,95"
+            ],
+            "pressed": [
+              "500 m=false",
+              "1 km=true",
+              "2 km=false"
+            ],
+            "asserted": true,
+            "timedOut": false
+          }
+        },
+        {
+          "name": "radius-2",
+          "expect": [
+            "64,21",
+            "62,63",
+            "62,63"
+          ],
+          "measurement": {
+            "pointerDownMs": 2836.3000000715256,
+            "paintedMs": 2878.1,
+            "ms": 41.799999928474335,
+            "scores": [
+              "64,21",
+              "62,63",
+              "62,63"
+            ],
+            "pressed": [
+              "500 m=false",
+              "1 km=false",
+              "2 km=true"
+            ],
+            "asserted": true,
+            "timedOut": false
+          }
+        }
+      ],
+      "blockedRequests": [],
+      "requestFailures": [],
+      "requestStatuses": [
+        {
+          "url": "http://127.0.0.1:3431/hue",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/2173e4bb28c315da-s.p.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/00f4982f357db61e-s.p.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/css/3c65d7de75172660.css",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/25ab8995c98996d7-s.p.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/6bb6a9cb68044e10-s.p.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/css/e642f6ce7a35bdd7.css",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/css/e0c8375c91ad7237.css",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/css/45a58795ae379c76.css",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/css/7ffc61e9746c5887.css",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/css/c5ef874fc1db6d2b.css",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/8201559e247ad180-s.p.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/9ddf1512dbee9c99-s.p.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/bed26dc8a57eea87-s.p.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/cd79e1ff94fa521b-s.p.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/e11f95d95ac59fa4-s.p.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/e270c9fc4fe96f5a-s.p.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/webpack-4677bd4b27be9812.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/main-app-5cae3ae608527872.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/3636-037efc0632cbafd0.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/4bd1b696-f785427dddbba9fb.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/2619-3c9e02e22d10480a.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/6161-7e3111f4b4dc14c4.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/7027-22a9d7a27fdb5651.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/app/layout-03110148f88f8fac.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/7103-5bc31105ffa4ca31.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/app/error-6da2324243eb6dc8.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/5066-aa5e1f499609cf8e.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/app/not-found-51e950da115f61f8.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/62a3c74fa0e47362-s.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/c6f81e539d11fc99-s.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/89362aa296165c6d-s.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/8247d8d2a376ae43-s.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/app/hue/page-580eb62c4d2367e6.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/icon.svg",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/1190.a126a33c04df7e17.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/hue/pois.geojson?v=486b49f895ada229",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/hue/city.geojson?v=486b49f895ada229",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/hue/wards.geojson?v=486b49f895ada229",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/hue/companies.geojson?v=486b49f895ada229",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/3d96ced7.7dabc1246c6de60b.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/62096f6a.ba7c4d810c64cdb3.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/4398.d5e055141f74c960.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/4398.d5e055141f74c960.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/62096f6a.ba7c4d810c64cdb3.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/62096f6a.ba7c4d810c64cdb3.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/hue/roads.geojson?v=486b49f895ada229",
+          "status": 200
+        }
+      ],
+      "consoleErrors": [],
+      "pageErrors": [],
+      "viewport": {
+        "width": 1366,
+        "height": 768,
+        "dpr": 1
+      }
+    },
+    {
+      "run": 5,
+      "steps": [
+        {
+          "name": "preset",
+          "expect": [
+            "64,21",
+            "64,61",
+            "63,95"
+          ],
+          "measurement": {
+            "pointerDownMs": 2586.899999976158,
+            "paintedMs": 2728.2,
+            "ms": 141.30000002384168,
+            "scores": [
+              "64,21",
+              "64,61",
+              "63,95"
+            ],
+            "pressed": [
+              "500 m=false",
+              "1 km=true",
+              "2 km=false"
+            ],
+            "asserted": true,
+            "timedOut": false
+          }
+        },
+        {
+          "name": "radius-0.5",
+          "expect": [
+            "60,00",
+            "63,95",
+            "61,12"
+          ],
+          "measurement": {
+            "pointerDownMs": 3146.899999976158,
+            "paintedMs": 3211.5,
+            "ms": 64.60000002384186,
+            "scores": [
+              "60,00",
+              "63,95",
+              "61,12"
+            ],
+            "pressed": [
+              "500 m=true",
+              "1 km=false",
+              "2 km=false"
+            ],
+            "asserted": true,
+            "timedOut": false
+          }
+        },
+        {
+          "name": "radius-1",
+          "expect": [
+            "64,21",
+            "64,61",
+            "63,95"
+          ],
+          "measurement": {
+            "pointerDownMs": 3266.899999976158,
+            "paintedMs": 3311.6,
+            "ms": 44.70000002384177,
+            "scores": [
+              "64,21",
+              "64,61",
+              "63,95"
+            ],
+            "pressed": [
+              "500 m=false",
+              "1 km=true",
+              "2 km=false"
+            ],
+            "asserted": true,
+            "timedOut": false
+          }
+        },
+        {
+          "name": "radius-2",
+          "expect": [
+            "64,21",
+            "62,63",
+            "62,63"
+          ],
+          "measurement": {
+            "pointerDownMs": 3353.5,
+            "paintedMs": 3411.5,
+            "ms": 58,
+            "scores": [
+              "64,21",
+              "62,63",
+              "62,63"
+            ],
+            "pressed": [
+              "500 m=false",
+              "1 km=false",
+              "2 km=true"
+            ],
+            "asserted": true,
+            "timedOut": false
+          }
+        }
+      ],
+      "blockedRequests": [],
+      "requestFailures": [],
+      "requestStatuses": [
+        {
+          "url": "http://127.0.0.1:3431/hue",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/00f4982f357db61e-s.p.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/2173e4bb28c315da-s.p.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/css/3c65d7de75172660.css",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/css/e642f6ce7a35bdd7.css",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/css/7ffc61e9746c5887.css",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/25ab8995c98996d7-s.p.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/6bb6a9cb68044e10-s.p.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/8201559e247ad180-s.p.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/css/45a58795ae379c76.css",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/css/e0c8375c91ad7237.css",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/9ddf1512dbee9c99-s.p.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/cd79e1ff94fa521b-s.p.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/css/c5ef874fc1db6d2b.css",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/bed26dc8a57eea87-s.p.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/e270c9fc4fe96f5a-s.p.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/e11f95d95ac59fa4-s.p.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/webpack-4677bd4b27be9812.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/62a3c74fa0e47362-s.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/c6f81e539d11fc99-s.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/89362aa296165c6d-s.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/main-app-5cae3ae608527872.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/2619-3c9e02e22d10480a.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/3636-037efc0632cbafd0.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/4bd1b696-f785427dddbba9fb.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/6161-7e3111f4b4dc14c4.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/7027-22a9d7a27fdb5651.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/7103-5bc31105ffa4ca31.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/app/error-6da2324243eb6dc8.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/5066-aa5e1f499609cf8e.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/app/layout-03110148f88f8fac.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/app/not-found-51e950da115f61f8.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/app/hue/page-580eb62c4d2367e6.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/media/8247d8d2a376ae43-s.woff2",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/icon.svg",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/1190.a126a33c04df7e17.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/hue/city.geojson?v=486b49f895ada229",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/hue/wards.geojson?v=486b49f895ada229",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/hue/companies.geojson?v=486b49f895ada229",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/hue/pois.geojson?v=486b49f895ada229",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/62096f6a.ba7c4d810c64cdb3.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/3d96ced7.7dabc1246c6de60b.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/4398.d5e055141f74c960.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/4398.d5e055141f74c960.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/62096f6a.ba7c4d810c64cdb3.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/_next/static/chunks/62096f6a.ba7c4d810c64cdb3.js",
+          "status": 200
+        },
+        {
+          "url": "http://127.0.0.1:3431/hue/roads.geojson?v=486b49f895ada229",
+          "status": 200
+        }
+      ],
+      "consoleErrors": [],
+      "pageErrors": [],
+      "viewport": {
+        "width": 1366,
+        "height": 768,
+        "dpr": 1
+      }
+    }
+  ],
+  "checks": [
+    {
+      "name": "runs: 5 fresh loads, 4 steps each in order",
+      "pass": true,
+      "detail": "r1:4 r2:4 r3:4 r4:4 r5:4"
+    },
+    {
+      "name": "viewport 1366x768 dpr 1 on every run",
+      "pass": true,
+      "detail": "1366x768@1"
+    },
+    {
+      "name": "no external request attempted (blocked or otherwise)",
+      "pass": true,
+      "detail": "none"
+    },
+    {
+      "name": "no request, console or page errors",
+      "pass": true,
+      "detail": "see per-run arrays"
+    },
+    {
+      "name": "all five GeoJSON layers answered 200 in every run",
+      "pass": true,
+      "detail": "/hue/city.geojson, /hue/wards.geojson, /hue/roads.geojson, /hue/pois.geojson, /hue/companies.geojson"
+    },
+    {
+      "name": "every step asserted the expected scores after a changed result",
+      "pass": true,
+      "detail": "preset=64,21/64,61/63,95 radius-0.5=60,00/63,95/61,12 radius-1=64,21/64,61/63,95 radius-2=64,21/62,63/62,63"
+    },
+    {
+      "name": "radius steps show three distinct result sets (0.5 / 1 / 2 km)",
+      "pass": true,
+      "detail": "60,00|63,95|61,12  ||  64,21|64,61|63,95  ||  64,21|62,63|62,63"
+    },
+    {
+      "name": "clicked radius button is the one pressed",
+      "pass": true,
+      "detail": "aria-pressed read after the frames"
+    }
+  ],
+  "issues": []
+}

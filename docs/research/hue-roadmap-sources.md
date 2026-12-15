@@ -1,5 +1,7 @@
 # Huế · Nguồn, quyền tái sử dụng và khả thi dữ liệu cho 25 đề xuất
 
+> **Mốc lịch sử, không dùng số cũ cho slide.** [Bản đối soát 16/12/2026](hue-defense.md) cập nhật 2.935 POI (1.750 có tên), 17 điểm công ty OSM + 951 cơ sở Overture trong mẫu và 2 điểm chờ duyệt ngoài mẫu.
+
 Kiểm tra ngày 15/12/2026 trên mốc `e9e34ace39412e4233959391cda7ce048bcaba3d`. Ghi chú này chỉ trả lời bốn câu hỏi chuẩn bị cho lộ trình cải tiến trang Huế: nguồn nào dùng được và với quyền gì, mốc 200–500 cơ sở thật có khả thi không, bản đồ nền WeMap thực tế lấy được qua proxy hiện có tới đâu, và những giới hạn không gian cần ghi trước khi hứa hẹn. Không có dữ liệu nào được nhập vào hệ thống bởi ghi chú này.
 
 ## Phương pháp

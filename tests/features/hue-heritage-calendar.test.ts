@@ -36,6 +36,7 @@ import {
 	nearestHeritage,
 	periodOfYear,
 	sourceCheckedOn,
+	splitEndedEvents,
 	vnToday,
 } from "../../src/features/hue/heritage-calendar";
 import type { Data } from "../../src/features/hue/model";
@@ -164,6 +165,29 @@ describe("BS-03 festival calendar", () => {
 		expect(vnToday(new Date("2026-04-24T16:59:00Z"))).toBe("2026-04-24");
 		expect(vnToday(new Date("2026-04-24T17:00:00Z"))).toBe("2026-04-25");
 		expect(vnToday(new Date("2026-12-31T17:30:00Z"))).toBe("2027-01-01");
+	});
+
+	test("a programme that has fully ended leaves no live row to list", () => {
+		const split = splitEndedEvents(festivalEvents, "2026-12-16");
+		expect(split.live).toHaveLength(0);
+		expect(split.ended).toHaveLength(festivalEvents.length);
+	});
+
+	test("a day inside the programme keeps what has not finished", () => {
+		const split = splitEndedEvents(festivalEvents, "2026-04-26");
+		expect(split.ended.map((event) => event.id)).toEqual(["festival-opening"]);
+		expect(split.live.map((event) => event.id)).toEqual([
+			"hoang-cung-huyen-da",
+			"tuan-nghe-thuat",
+			"ao-dai-quoc-hoc",
+			"ao-dai-phuoc-tich",
+		]);
+	});
+
+	test("with no calendar day yet, nothing is dropped from the list", () => {
+		const split = splitEndedEvents(festivalEvents, null);
+		expect(split.live).toHaveLength(festivalEvents.length);
+		expect(split.ended).toHaveLength(0);
 	});
 });
 
@@ -473,6 +497,31 @@ describe("HeritageCalendar rendering", () => {
 		expect(html).toContain("chưa có công trình được phân loại");
 		expect(html).toContain("không được xếp vào triều vua nào");
 		expect(html).toContain("3/3 công trình khớp bộ lọc");
+	});
+
+	test("zero-count facets leave the filter controls but stay discoverable", () => {
+		const html = render("vi");
+		const styleCounts = heritageCounts(heritageSites).styles;
+		for (const style of heritageStyles) {
+			const count = styleCounts[style.key] ?? 0;
+			if (count > 0) expect(html).toContain(`${style.label.vi} (${count})`);
+			else expect(html).not.toContain(`${style.label.vi} (0)`);
+		}
+		for (const status of heritageStatuses) {
+			const count = heritageCounts(heritageSites).statuses[status.key] ?? 0;
+			if (count > 0) expect(html).toContain(`${status.label.vi} (${count})`);
+			else expect(html).not.toContain(`${status.label.vi} (0)`);
+		}
+		expect(html).toContain("<details");
+		expect(html).toContain("Kiến trúc Pháp");
+	});
+
+	test("an untouched planner prints no unknown price line", () => {
+		const html = render("vi");
+		expect(html).toContain("Các khoản tiền");
+		expect(html).not.toContain("Tiền phải có sẵn trong ngày");
+		expect(html).not.toContain("Còn thiếu số liệu");
+		expect(html).not.toContain("Chưa đủ số liệu để so với ngân sách");
 	});
 
 	test("the conservation block states the missing polygon without a selection", () => {

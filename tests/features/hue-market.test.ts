@@ -138,7 +138,7 @@ describe("HUE-19 competitor identity", () => {
 		};
 		expect(matchesIndustry(mislabelled, "cafe")).toBe(false);
 		expect(matchesIndustry(unnamed, "cafe")).toBe(true);
-		// The tourism key is the POI group, so a museum counts and a bank does not.
+		// Tourism covers the POI group plus museums and landmarks, never a bank.
 		expect(matchesIndustry(unnamed, "tourism")).toBe(false);
 		expect(
 			matchesIndustry(
@@ -146,6 +146,16 @@ describe("HUE-19 competitor identity", () => {
 					type: "Feature",
 					geometry: { type: "Point", coordinates: [107.58, 16.46] },
 					properties: { id: "node/museum", kind: "museum", name: "Bảo tàng" },
+				},
+				"tourism",
+			),
+		).toBe(true);
+		expect(
+			matchesIndustry(
+				{
+					type: "Feature",
+					geometry: { type: "Point", coordinates: [107.58, 16.46] },
+					properties: { id: "node/bank", kind: "bank", name: "Ngân hàng" },
 				},
 				"tourism",
 			),
@@ -164,6 +174,17 @@ describe("HUE-19 competitor identity", () => {
 				"tourism",
 			),
 		).toBe(true);
+		// Hospitality stays its own competitor set, never folded into tourism.
+		expect(
+			matchesIndustry(
+				{
+					type: "Feature",
+					geometry: { type: "Point", coordinates: [107.58, 16.46] },
+					properties: { id: "node/hotel", kind: "hotel", name: "Khách sạn" },
+				},
+				"tourism",
+			),
+		).toBe(false);
 	});
 
 	test("the published snapshot counts 318 cafés, 80 in Phú Xuân, 139 in Thuận Hóa", () => {
@@ -171,11 +192,13 @@ describe("HUE-19 competitor identity", () => {
 		expect(totals.map((row) => row.key)).toEqual([...industryKeys]);
 		const count = (key: string) =>
 			totals.find((row) => row.key === key)?.count ?? -1;
-		expect(count("")).toBe(2936);
+		expect(count("")).toBe(2935);
 		expect(count("cafe")).toBe(318);
 		expect(count("restaurant")).toBe(407);
 		expect(count("hotel")).toBe(151);
 		expect(count("school")).toBe(92);
+		// 236 tourism-group points plus 26 museums and landmarks.
+		expect(count("tourism")).toBe(262);
 
 		const phuXuan = wardScope(published, "19753");
 		const thuanHoa = wardScope(published, "19789");
@@ -730,12 +753,24 @@ describe("MarketAnalysis markup", () => {
 		expect(selected).toEqual([]);
 	});
 
-	test("every POI collection keeps the published group counts in scope", () => {
-		const groups = (published.pois?.features ?? []).map((feature) =>
-			poiGroup(String(feature.properties?.kind)),
+	test("every POI collection keeps the published tourism counts in scope", () => {
+		const features = published.pois?.features ?? [];
+		const tourismGroup = features.filter(
+			(feature) => poiGroup(String(feature.properties?.kind)) === "tourism",
+		);
+		const landmarks = features.filter((feature) =>
+			[
+				"museum",
+				"gallery",
+				"monument",
+				"memorial",
+				"ceremonial_gate",
+				"obelisk",
+				"stupa",
+			].includes(String(feature.properties?.kind)),
 		);
 		expect(
 			industryCounts(published).find((row) => row.key === "tourism")?.count,
-		).toBe(groups.filter((group) => group === "tourism").length);
+		).toBe(tourismGroup.length + landmarks.length);
 	});
 });

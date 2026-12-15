@@ -40,6 +40,9 @@ test("locale resolution falls back to the route default and ignores unknown valu
 	expect(parseLocale(undefined, "vi")).toBe("vi");
 	expect(defaultLocaleForPath("/")).toBe("en");
 	expect(defaultLocaleForPath("/decision")).toBe("en");
+	expect(defaultLocaleForPath("/hue")).toBe("vi");
+	expect(defaultLocaleForPath("/hue/")).toBe("vi");
+	expect(defaultLocaleForPath("/huex")).toBe("en");
 	expect(defaultLocaleForPath("/internal/inquiries")).toBe("vi");
 	expect(defaultLocaleForPath("/internal/releases")).toBe("vi");
 	expect(translate("vi", "search.none")).toBe(vi["search.none"]);

@@ -40,11 +40,17 @@ describe("Huế: map, search, detail and export on the 03/12/2026 snapshot", () 
 	test("every displayed reference company and café has a searchable, resolvable source ID", () => {
 		const index = buildHueIndex(sample, visible);
 		const companies = searchHue(index, "cong ty");
-		expect(companies.rows).toHaveLength(17);
+		expect(companies.total).toBe(71);
+		const allSites = Array.from(
+			{ length: searchHue(index, "", { scope: "companies" }).pages },
+			(_, i) => searchHue(index, "", { scope: "companies", page: i + 1 }).rows,
+		).flat();
+		expect(allSites).toHaveLength(968);
 		const dongBa = searchHue(index, "dong ba");
 		expect([...new Set(dongBa.groups.map((g) => g.role))]).toEqual([
 			"pois",
 			"roads",
+			"companies",
 		]);
 		for (const query of ["dong ba", "xuan", "hue"]) {
 			const r = searchHue(index, query);
@@ -64,7 +70,7 @@ describe("Huế: map, search, detail and export on the 03/12/2026 snapshot", () 
 			const cafes = rows.filter((row) => row.entry.kind === "cafe");
 			expect(cafes).toHaveLength(318);
 			expect(cafes.filter((row) => !row.entry.name)).toHaveLength(83);
-			for (const { entry } of [...companies.rows, ...cafes])
+			for (const { entry } of [...allSites, ...cafes])
 				expect(
 					wemapFindFeature(sample, entry.dataset, entry.feature.properties?.id),
 				).toBe(entry.feature);

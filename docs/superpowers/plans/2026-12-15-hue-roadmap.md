@@ -1,5 +1,7 @@
 # Huế · Triển khai và kiểm chứng 41 đề xuất
 
+> **Mốc lịch sử, không dùng số cũ cho slide.** [Bản đối soát 16/12/2026](../../research/hue-defense.md) cập nhật 2.935 POI (1.750 có tên), 17 điểm công ty OSM + 951 cơ sở Overture trong mẫu và 2 điểm chờ duyệt ngoài mẫu.
+
 Phần đầu ghi lại kế hoạch 25 mục của #26–27. Phần mở rộng từ `c0f7676` giữ sáu lớp và hành vi camera, ẩn trợ lý riêng ở `/hue`, đưa bản đồ lên trước bảng và dùng nền WeMap khi máy chủ có cấu hình. Xem [ma trận kiểm chứng mới](../../qa/hue-fieldwork.md) cho kết quả và giới hạn.
 
 Mốc đối chiếu: `e9e34ace39412e4233959391cda7ce048bcaba3d` (#26). Phạm vi: `/hue`, dữ liệu công khai và kiểm thử; không thay nền tảng, trợ lý AI hoặc cấu hình triển khai. Tách việc theo mô-đun, không chạy đua. Người tích hợp giữ `HueWorkspace.tsx` và trạng thái dùng chung; mỗi nhóm chỉ ghi vào mô-đun và bài kiểm tra của mình.

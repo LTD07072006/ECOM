@@ -2,7 +2,14 @@ import type { WemapMap } from "./wemap-map";
 
 export type Dataset = "city" | "wards" | "roads" | "pois" | "companies";
 export type Layer = Dataset | "population";
-export type Data = Partial<Record<Dataset, GeoJSON.FeatureCollection>>;
+export type Data = Partial<Record<Dataset, GeoJSON.FeatureCollection>> & {
+	/**
+	 * Content digest of the five published files, as served with the page. It
+	 * names the bytes these layers hold, so derived work can be reused only
+	 * while it still describes them.
+	 */
+	version?: string;
+};
 export type Selection = { dataset: Dataset; feature: GeoJSON.Feature };
 /** The server sends only a flag; all street tiles stay behind its proxy. */
 export type Basemap = "local" | "wemap";
@@ -24,6 +31,7 @@ export type MapProps = {
 	selectedCodes?: string[];
 	/** Point rendering mode; defaults to one dot per point. */
 	pointMode?: PointMode;
+	hiddenCategories?: readonly string[];
 	/**
 	 * The live SDK map once it is drawn, and null when it is torn down. Map tools
 	 * live outside this component, so they take the instance from here.
@@ -45,4 +53,5 @@ export const colors = {
 	alley: "#c22e62",
 	pois: "#175fc1",
 	companies: "#862bab",
+	establishments: "#5546ac",
 } as const;

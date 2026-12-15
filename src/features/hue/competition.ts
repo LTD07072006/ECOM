@@ -4,13 +4,17 @@
  * only touches the map instance the workspace already owns, and never creates a
  * second data source, so an overlay can only show what the filters produced.
  */
+import {
+	marketCategoryById,
+	marketCategoryOf,
+	matchesMarketCategory,
+} from "./market-categories";
 import type { Data } from "./model";
 import {
 	type Coordinates,
 	coordinatesOf,
 	distanceKm,
 	poiGroup,
-	poiGroupById,
 	pointProperties,
 } from "./points";
 import { pointToRoadMetres, roadProperties } from "./roads";
@@ -21,9 +25,10 @@ export type Locale = "vi" | "en";
 /* --------------------------------------------------------------- industries */
 
 /**
- * The industries a competitor set is counted for. Four are exact OSM kind codes
- * (`cafe`, `restaurant`, `hotel`, `school`); `tourism` is a POI group id from
- * `points.ts` because OSM has no single `tourism` kind in this snapshot.
+ * The industries a competitor set is counted for. Four are the market
+ * categories from `market-categories.ts` (`cafe`, `restaurant`, `hotel` and
+ * `tourism`, which now carries museums and landmarks); `school` stays an exact
+ * OSM kind code. Hospitality is never folded into tourism.
  */
 export const industries = [
 	"cafe",
@@ -62,9 +67,10 @@ export function isIndustry(value: string): value is Industry {
 }
 
 /**
- * Competitor rule, in one place: a key that names a POI group matches that
- * group, any other key must equal the OSM kind code. Point names are never
- * read, so "Cà phê …" labelled as a fuel station is not a café competitor.
+ * Competitor rule, in one place: a key that names a market category matches
+ * through the shared taxonomy, any other key must equal the OSM kind code.
+ * Point names are never read, so "Cà phê …" labelled as a fuel station is not a
+ * café competitor.
  */
 export function matchesIndustry(
 	feature: GeoJSON.Feature,
@@ -73,7 +79,8 @@ export function matchesIndustry(
 	const kind = pointProperties(feature).kind;
 	if (!kind) return false;
 	if (industry === "") return true;
-	if (poiGroupById(industry)) return poiGroup(kind) === industry;
+	if (marketCategoryById(industry))
+		return matchesMarketCategory(kind, [industry]);
 	return kind === industry;
 }
 
@@ -100,23 +107,23 @@ export type IndustryCount = { key: IndustryKey; count: number };
 /** One pass over the POIs, then the documented rule per key; zero is kept. */
 export function industryCounts(data: Data): IndustryCount[] {
 	const kinds = new Map<string, number>();
-	const groups = new Map<string, number>();
+	const categories = new Map<string, number>();
 	let total = 0;
 	for (const feature of data.pois?.features ?? []) {
 		const kind = pointProperties(feature).kind;
 		if (!kind) continue;
 		total += 1;
 		kinds.set(kind, (kinds.get(kind) ?? 0) + 1);
-		const group = poiGroup(kind);
-		groups.set(group, (groups.get(group) ?? 0) + 1);
+		const category = marketCategoryOf(kind);
+		if (category) categories.set(category, (categories.get(category) ?? 0) + 1);
 	}
 	return industryKeys.map((key) => ({
 		key,
 		count:
 			key === ""
 				? total
-				: poiGroupById(key)
-					? (groups.get(key) ?? 0)
+				: marketCategoryById(key)
+					? (categories.get(key) ?? 0)
 					: (kinds.get(key) ?? 0),
 	}));
 }

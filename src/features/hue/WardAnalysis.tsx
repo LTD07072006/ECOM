@@ -33,7 +33,7 @@ const COPY = {
 		orderAsc: "Tăng dần",
 		scope: (count: number) => `${count} địa bàn trong phạm vi lọc hiện tại`,
 		filterHint:
-			"Số POI, điểm công ty và kiệt đọc theo bộ lọc đang bật, nên so sánh và xếp hạng luôn cùng một phạm vi. Điểm công ty là mẫu OpenStreetMap, không phải danh bạ doanh nghiệp.",
+			"Số POI, cơ sở kinh doanh và kiệt đọc theo bộ lọc đang bật, nên so sánh và xếp hạng luôn cùng một phạm vi. Các cơ sở lấy từ OpenStreetMap và Overture Places, không phải danh bạ doanh nghiệp.",
 		compareHeading: "So sánh địa bàn",
 		compareHint:
 			"Bấm tên địa bàn để định vị trên bản đồ. Đạt giới hạn năm địa bàn vẫn bỏ hoặc đổi được từng địa bàn, kể cả khi bộ lọc đã loại địa bàn đó khỏi phạm vi.",
@@ -73,7 +73,7 @@ const COPY = {
 		rowDensity: "Mật độ dân số",
 		rowPois: "POI",
 		rowPoiPer10k: "POI/10.000 dân",
-		rowCompanies: "Điểm công ty (mẫu)",
+		rowCompanies: "Cơ sở kinh doanh (mẫu)",
 		rowRoads: "Đường đã cắt",
 		rowAlleySegments: "Kiệt, ngõ (đoạn)",
 		rowAlleyKm: "Kiệt, ngõ (km)",
@@ -89,7 +89,7 @@ const COPY = {
 		scope: (count: number) =>
 			`${count} ${count === 1 ? "unit" : "units"} in the current filter scope`,
 		filterHint:
-			"POI, company points and kiệt follow the active filters, so the comparison and the ranking share one scope. Company points are an OpenStreetMap sample, not a business register.",
+			"POI, business sites and kiệt follow the active filters, so the comparison and the ranking share one scope. Sites come from OpenStreetMap and Overture Places, not a business register.",
 		compareHeading: "Compare units",
 		compareHint:
 			"Click a unit name to locate it on the map. At the five-unit limit each unit can still be removed or swapped, even after a filter dropped it from the scope.",
@@ -131,7 +131,7 @@ const COPY = {
 		rowDensity: "Population density",
 		rowPois: "POI",
 		rowPoiPer10k: "POI per 10,000 people",
-		rowCompanies: "Company points (sample)",
+		rowCompanies: "Business sites (sample)",
 		rowRoads: "Clipped road length",
 		rowAlleySegments: "Kiệt/ngõ segments",
 		rowAlleyKm: "Kiệt/ngõ (km)",

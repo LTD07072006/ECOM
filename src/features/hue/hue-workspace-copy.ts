@@ -72,12 +72,12 @@ export type WorkspaceCopy = {
 const vi: WorkspaceCopy = {
 	heroTitle: "Thị trường thành phố Huế",
 	heroLede:
-		"Khảo sát 40 phường, xã theo dân số hồ sơ năm 2025, mạng đường, điểm dịch vụ và mẫu địa điểm công ty.",
+		"Khảo sát 40 phường, xã theo dân số hồ sơ năm 2025, mạng đường, điểm dịch vụ và 968 điểm kinh doanh mẫu (17 điểm công ty OSM, 951 cơ sở Overture Places).",
 	panels: {
 		layers: "Lớp dữ liệu",
 		wards: "Phường, xã",
 		roads: "Đường và kiệt",
-		points: "Điểm dịch vụ và công ty",
+		points: "Điểm dịch vụ, công ty và cơ sở",
 		files: "Tệp dữ liệu",
 	},
 	layersHint: "Bật, tắt từng lớp. Tắt lớp đang chọn sẽ bỏ lựa chọn.",
@@ -87,12 +87,12 @@ const vi: WorkspaceCopy = {
 		roads: "Đường và kiệt",
 		pois: "Địa điểm, dịch vụ",
 		population: "Tô màu theo dân số hồ sơ",
-		companies: "Điểm công ty (mẫu)",
+		companies: "Công ty và cơ sở",
 	},
 	alleyLabel: "Chỉ giữ kiệt, ngõ, ngách có tên",
 	roadsScope: "{shown} / {total} đoạn đường",
 	layerFooterHint:
-		"Phóng to để xem tên địa điểm và các kiệt nét đứt màu hồng. Chọn chấm tím để xem tên công ty, chấm xanh để xem dịch vụ.",
+		"Phóng to để xem tên địa điểm và các kiệt nét đứt màu hồng. Từ mức 13, vòng tím đánh dấu công ty OSM, vòng chàm đánh dấu cơ sở Overture. Chấm màu là điểm dịch vụ.",
 	files: {
 		ready: "{count} đối tượng",
 		failed: "Lỗi: {message}",
@@ -116,12 +116,12 @@ const vi: WorkspaceCopy = {
 		missing: "—",
 		notLoaded: "Chưa tải dữ liệu",
 		noPois: "Chưa ghi nhận địa điểm",
-		noCompanies: "Chưa có điểm trong mẫu",
+		noCompanies: "Chưa ghi nhận công ty hay cơ sở",
 		wardCode: "Mã phường, xã",
 		population: "Dân số hồ sơ",
 		area: "Diện tích hồ sơ",
 		pois: "Điểm dịch vụ trong phường, xã",
-		companies: "Điểm công ty (mẫu)",
+		companies: "Công ty và cơ sở",
 		pcode: "Mã OCHA",
 		cityScope: "Phạm vi",
 		cityScopeValue: "Hợp 40 phường, xã, không dùng phân định pháp lý",
@@ -178,11 +178,24 @@ const vi: WorkspaceCopy = {
 				".",
 			],
 			[
+				"Công ty và cơ sở bổ sung: ",
+				{
+					label: "Overture Maps Places",
+					href: "https://docs.overturemaps.org/guides/places/",
+				},
+				" (18/11/2026), 951 điểm, nguồn meta và Overture, theo ",
+				{
+					label: "CDLA-Permissive-2.0",
+					href: "/hue/CDLA-Permissive-2.0.txt",
+				},
+				". Tệp kết hợp vẫn phát hành theo ODbL 1.0; bản trích độc lập nằm ở data/hue/places.json.",
+			],
+			[
 				{ label: "Phương pháp và độ phủ", href: "/hue/OSM.md" },
 				": đếm đoạn đường, không phải số phố duy nhất. Nhiều lối đi không có tên nên không nhận diện được là kiệt.",
 			],
 			[
-				"Điểm đại diện vùng không phải lối vào. Mẫu công ty chủ yếu thuộc ngành tôn thép, không phải danh bạ đăng ký kinh doanh và không xác nhận trụ sở hay tình trạng hoạt động. Số điểm ít có thể do thiếu dữ liệu, không chứng minh thiếu dịch vụ.",
+				"Điểm đại diện vùng không phải lối vào. Công ty và cơ sở là điểm nguồn ghi nhận, không phải danh bạ đăng ký kinh doanh: không xác nhận mặt bằng, quy mô hay tình trạng hoạt động và không tính thành pháp nhân. Ngành do nguồn gán và có thể sai; số điểm ít có thể do thiếu dữ liệu, không chứng minh thiếu dịch vụ.",
 			],
 		],
 	},
@@ -191,12 +204,12 @@ const vi: WorkspaceCopy = {
 const en: WorkspaceCopy = {
 	heroTitle: "Huế city market",
 	heroLede:
-		"A study of 40 wards and communes: 2025 profile population, the road network, service points and a sample of company locations.",
+		"A study of 40 wards and communes: 2025 profile population, the road network, service points and 968 sample sites (17 OSM company points, 951 Overture establishments).",
 	panels: {
 		layers: "Map layers",
 		wards: "Wards and communes",
 		roads: "Roads and alleys",
-		points: "Service and company points",
+		points: "Service, business and site points",
 		files: "Data files",
 	},
 	layersHint:
@@ -207,12 +220,12 @@ const en: WorkspaceCopy = {
 		roads: "Roads and alleys",
 		pois: "Places and services",
 		population: "Fill by profile population",
-		companies: "Company points (sample)",
+		companies: "Businesses and sites",
 	},
 	alleyLabel: "Keep only named alleys and lanes",
 	roadsScope: "{shown} / {total} road segments",
 	layerFooterHint:
-		"Zoom in for place names and the dashed pink alleys. Pick a purple dot for a company name, a blue dot for a service.",
+		"Zoom in for place names and the dashed pink alleys. From zoom 13, purple rings show OSM company points and indigo rings show Overture establishments. Coloured dots mark services.",
 	files: {
 		ready: "{count} features",
 		failed: "Error: {message}",
@@ -236,12 +249,12 @@ const en: WorkspaceCopy = {
 		missing: "—",
 		notLoaded: "Not loaded yet",
 		noPois: "No places recorded",
-		noCompanies: "No points in the sample",
+		noCompanies: "No businesses or sites recorded",
 		wardCode: "Ward or commune code",
 		population: "Profile population",
 		area: "Profile area",
 		pois: "Service points in the ward",
-		companies: "Company points (sample)",
+		companies: "Businesses and sites",
 		pcode: "OCHA code",
 		cityScope: "Scope",
 		cityScopeValue: "Union of 40 wards and communes, not a legal delimitation",
@@ -298,11 +311,24 @@ const en: WorkspaceCopy = {
 				".",
 			],
 			[
+				"Additional businesses and sites: ",
+				{
+					label: "Overture Maps Places",
+					href: "https://docs.overturemaps.org/guides/places/",
+				},
+				" (18/11/2026), 951 points, meta and Overture sources, under ",
+				{
+					label: "CDLA-Permissive-2.0",
+					href: "/hue/CDLA-Permissive-2.0.txt",
+				},
+				". The combined file stays under ODbL 1.0; the standalone extract is data/hue/places.json.",
+			],
+			[
 				{ label: "Method and coverage", href: "/hue/OSM.md" },
 				": road segments are counted, not unique streets. Many lanes have no name, so they cannot be identified as alleys.",
 			],
 			[
-				"A representative point is not an entrance. The company sample is mostly a steel-roofing trade, not a business registry, and it confirms neither premises nor trading status. Few points may mean thin data, not missing services.",
+				"A representative point is not an entrance. Businesses and sites are points the sources record, not a business registry: neither premises, scale nor trading status is confirmed, and the points are not counted as legal entities. The source-assigned industry can be wrong; few points may mean thin data, not missing services.",
 			],
 		],
 	},
