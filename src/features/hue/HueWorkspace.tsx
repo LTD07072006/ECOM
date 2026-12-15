@@ -30,6 +30,8 @@ import {
 	toggleLayer,
 } from "./workspace-search";
 
+const resultLimit = 30;
+
 const layerLabels: Record<Layer, string> = {
 	city: "Đường bao thành phố",
 	wards: "Phường, xã",
@@ -145,9 +147,17 @@ export function HueWorkspace() {
 	);
 
 	const results = useMemo(
-		() => (normalizeText(query) ? searchResults(index, query) : []),
+		() =>
+			normalizeText(query) ? searchResults(index, query, resultLimit) : [],
 		[index, query],
 	);
+
+	useEffect(() => {
+		if (activeIndex >= 0)
+			document
+				.getElementById(`hue-result-${activeIndex}`)
+				?.scrollIntoView({ block: "nearest" });
+	}, [activeIndex]);
 
 	function handleToggle(layer: Layer) {
 		const next = toggleLayer(visible, layer);
@@ -244,7 +254,7 @@ export function HueWorkspace() {
 						</label>
 						<p className="hue-hint" role="status">
 							{normalizeText(query)
-								? `Hiển thị ${results.length} kết quả (tối đa 12)`
+								? `Hiển thị ${results.length} kết quả (tối đa ${resultLimit})`
 								: "Gõ để tìm, dùng phím mũi tên và Enter để chọn."}
 						</p>
 						{results.length > 0 ? (
@@ -317,8 +327,8 @@ export function HueWorkspace() {
 							<span>Chỉ giữ kiệt, ngõ, ngách có tên</span>
 						</label>
 						<p className="hue-hint">
-							Phóng to để xem đường nhỏ và nét đứt màu hồng chỉ kiệt. Không phân
-							loại lối đi thiếu tên.
+							Phóng to để xem tên địa điểm và các kiệt nét đứt màu hồng. Chọn
+							chấm tím để xem tên công ty, chấm xanh để xem dịch vụ.
 						</p>
 					</section>
 
@@ -540,6 +550,9 @@ function SelectionDetail({
 	}
 
 	if (selection.dataset === "companies" || selection.dataset === "pois") {
+		const ward = collections.wards?.features.find(
+			(f) => f.properties?.code === props.ward,
+		)?.properties?.name;
 		return (
 			<dl className="hue-facts">
 				<div>
@@ -547,8 +560,8 @@ function SelectionDetail({
 					<dd>{props.kind || "chưa phân loại"}</dd>
 				</div>
 				<div>
-					<dt>Mã phường, xã</dt>
-					<dd>{props.ward || "—"}</dd>
+					<dt>Phường, xã</dt>
+					<dd>{ward ? `${ward} (${props.ward})` : props.ward || "—"}</dd>
 				</div>
 				<div>
 					<dt>Tọa độ (WGS84)</dt>

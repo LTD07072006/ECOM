@@ -276,6 +276,13 @@
 	border-radius: var(--lane-radius);
 }
 
+.hue-map .hue-point-name {
+	color: #142d43;
+	font: 700 14px / 1.4 var(--font-sans, sans-serif);
+	overflow-wrap: anywhere;
+	text-align: center;
+}
+
 .hue-tools {
 	display: flex;
 	flex-wrap: wrap;
