@@ -1,32 +1,38 @@
 "use client";
 
 import {
+	type ReactNode,
 	useCallback,
 	useEffect,
 	useMemo,
 	useRef,
 	useState,
-	type ReactNode,
 } from "react";
 import { formatNumber } from "../../lib/i18n";
 import { useLocale } from "../../lib/i18n/provider";
 import { HueMap } from "./HueMap";
+import { HueSearch } from "./HueSearch";
+import { HueTools } from "./HueTools";
 import { HueDetailPanel } from "./hue-detail-panel";
 import {
+	type FooterPart,
 	failureCodes,
 	failureText,
 	fill,
-	type FooterPart,
 	type SheetSize,
 	workspaceCopy,
 } from "./hue-workspace-copy";
+import { type Coordinates, drawSurvey } from "./map-tools";
 import { colors, type Layer, type Selection } from "./model";
 import { PointControls } from "./PointControls";
 import { filterPoints, initialPoints } from "./points";
 import { RoadControls } from "./RoadControls";
 import { filterRoads, initialRoads } from "./roads";
+import type { PoiMode } from "./share-state";
+import { useHueShare } from "./useHueShare";
 import { WardControls } from "./WardControls";
 import { initialWards, wardView } from "./wards";
+import type { WemapMap } from "./wemap-map";
 import {
 	collectionsFromLoad,
 	type DatasetKey,
@@ -36,19 +42,12 @@ import {
 	type LoadState,
 } from "./workspace-data";
 import {
-	buildSearchIndex,
 	isSelectionVisible,
-	normalizeText,
 	reconcileAlleyFilter,
 	reconcileSelection,
 	roadsForDisplay,
-	type SearchResult,
-	searchResults,
-	stepIndex,
 	toggleLayer,
 } from "./workspace-search";
-
-const resultLimit = 30;
 
 /**
  * Footer keys are content-addressed: the same paragraph text and link hrefs read
@@ -186,8 +185,21 @@ export function HueWorkspace() {
 		useState<Record<Layer, boolean>>(defaultVisible);
 	const [selection, setSelection] = useState<Selection | null>(null);
 	const [namedAlleyOnly, setNamedAlleyOnly] = useState(false);
-	const [query, setQuery] = useState("");
-	const [activeIndex, setActiveIndex] = useState(-1);
+	const [map, setMap] = useState<WemapMap | null>(null);
+	const [poiMode, setPoiMode] = useState<PoiMode>("points");
+	const [industryKind, setIndustryKind] = useState("");
+	const [surveyCenters, setSurveyCenters] = useState<Coordinates[]>([]);
+	const [polygon, setPolygon] = useState<Coordinates[]>([]);
+	const [radiusKm, setRadiusKm] = useState<number | null>(null);
+	const radius = radiusKm ?? 1;
+	useEffect(() => {
+		drawSurvey(map, { polygon, centers: surveyCenters, radiusKm: radius });
+	}, [map, polygon, surveyCenters, radius]);
+	const addCenter = useCallback(
+		(center: Coordinates) =>
+			setSurveyCenters((current) => [...current.slice(-1), center]),
+		[],
+	);
 	// Phone sheet size; ignored above 60rem, where the detail is a side column.
 	const [sheet, setSheet] = useState<SheetSize>("half");
 
@@ -241,10 +253,36 @@ export function HueWorkspace() {
 			companies: restrict(collections.companies),
 		};
 	}, [collections, scope.codes]);
-	const index = useMemo(
-		() => buildSearchIndex(mapData, visible),
-		[mapData, visible],
-	);
+	const share = useHueShare({
+		map,
+		data: collections,
+		state: {
+			visible,
+			namedAlleyOnly,
+			selection: selection
+				? { dataset: selection.dataset, id: selection.feature.properties?.id }
+				: null,
+			ward: wardFilters,
+			points: pointFilters,
+			roads: roadFilters,
+			poiMode,
+			industryKind,
+			radiusKm,
+			surveyCenters,
+		},
+		apply: {
+			setVisible,
+			setSelection,
+			setNamedAlleyOnly,
+			setPointFilters,
+			setRoadFilters,
+			setWardFilters,
+			setPoiMode,
+			setIndustryKind,
+			setRadiusKm,
+			setSurveyCenters,
+		},
+	});
 	useEffect(() => {
 		if (!selection) return;
 		const id = selection.feature.properties?.id;
@@ -298,19 +336,6 @@ export function HueWorkspace() {
 		[selectFeature],
 	);
 
-	const results = useMemo(
-		() =>
-			normalizeText(query) ? searchResults(index, query, resultLimit) : [],
-		[index, query],
-	);
-
-	useEffect(() => {
-		if (activeIndex >= 0)
-			document
-				.getElementById(`hue-result-${activeIndex}`)
-				?.scrollIntoView({ block: "nearest" });
-	}, [activeIndex]);
-
 	function handleToggle(layer: Layer) {
 		const next = toggleLayer(visible, layer);
 		setVisible(next);
@@ -322,45 +347,6 @@ export function HueWorkspace() {
 		setNamedAlleyOnly(!namedAlleyOnly);
 		setSelection(reconcileAlleyFilter(selection, !namedAlleyOnly));
 	}
-
-	const handlePick = useCallback(
-		(result: SearchResult) => {
-			selectFeature({ dataset: result.kind, feature: result.feature });
-			setQuery("");
-			setActiveIndex(-1);
-		},
-		[selectFeature],
-	);
-
-	const handleKeyDown = useCallback(
-		(event: React.KeyboardEvent<HTMLInputElement>) => {
-			if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-				if (!results.length) return;
-				event.preventDefault();
-				setActiveIndex((current) =>
-					stepIndex(
-						current,
-						event.key === "ArrowDown" ? 1 : -1,
-						results.length,
-					),
-				);
-				return;
-			}
-			if (event.key === "Enter") {
-				const picked = results[activeIndex];
-				if (picked) {
-					event.preventDefault();
-					handlePick(picked);
-				}
-				return;
-			}
-			if (event.key === "Escape") {
-				setQuery("");
-				setActiveIndex(-1);
-			}
-		},
-		[activeIndex, handlePick, results],
-	);
 
 	const retry = (key: DatasetKey) =>
 		setAttempts((current) => ({ ...current, [key]: current[key] + 1 }));
@@ -376,65 +362,11 @@ export function HueWorkspace() {
 
 			<div className="hue-layout">
 				<form className="hue-rail" onSubmit={(event) => event.preventDefault()}>
-					<section className="hue-panel" aria-labelledby="hue-search-heading">
-						<h2 id="hue-search-heading">Tìm phường, xã, đường, điểm</h2>
-						<label className="hue-field" htmlFor="hue-search">
-							<span>Tìm không phân biệt dấu và hoa thường</span>
-							<input
-								id="hue-search"
-								type="search"
-								autoComplete="off"
-								role="combobox"
-								aria-expanded={results.length > 0}
-								aria-controls={
-									results.length ? "hue-search-results" : undefined
-								}
-								aria-autocomplete="list"
-								aria-activedescendant={
-									results[activeIndex] ? `hue-result-${activeIndex}` : undefined
-								}
-								placeholder="Ví dụ: Phú Xuân, Kiệt 2, công ty"
-								value={query}
-								onChange={(event) => {
-									setQuery(event.target.value);
-									setActiveIndex(-1);
-								}}
-								onKeyDown={handleKeyDown}
-							/>
-						</label>
-						<p className="hue-hint" role="status">
-							{normalizeText(query)
-								? `Hiển thị ${results.length} kết quả (tối đa ${resultLimit})`
-								: "Gõ để tìm, dùng phím mũi tên và Enter để chọn."}
-						</p>
-						{results.length > 0 ? (
-							<div
-								className="hue-results"
-								id="hue-search-results"
-								role="listbox"
-								aria-label="Kết quả tìm kiếm"
-							>
-								{results.map((result, position) => (
-									<button
-										key={result.key}
-										type="button"
-										id={`hue-result-${position}`}
-										role="option"
-										tabIndex={-1}
-										aria-selected={position === activeIndex}
-										className={
-											position === activeIndex ? "is-active" : undefined
-										}
-										onClick={() => handlePick(result)}
-									>
-										<span className="hue-result-name">{result.name}</span>
-										<span className="hue-result-detail">{result.detail}</span>
-									</button>
-								))}
-							</div>
-						) : null}
-					</section>
-
+					<HueSearch
+						data={mapData}
+						visible={visible}
+						onSelect={selectFeature}
+					/>
 					<Fold id="hue-layers-heading" title={copy.panels.layers} defaultOpen>
 						<fieldset className="hue-toggles">
 							<legend className="hue-hint">{copy.layersHint}</legend>
@@ -483,8 +415,51 @@ export function HueWorkspace() {
 							</p>
 						)}
 						<p className="hue-hint">{copy.layerFooterHint}</p>
+						<label className="hue-field">
+							<span>{locale === "vi" ? "Hiển thị POI" : "POI display"}</span>
+							<select
+								id="hue-mode"
+								value={poiMode}
+								onChange={(event) => setPoiMode(event.target.value as PoiMode)}
+							>
+								<option value="points">
+									{locale === "vi" ? "Từng điểm" : "Points"}
+								</option>
+								<option value="clusters">
+									{locale === "vi" ? "Gom cụm" : "Clusters"}
+								</option>
+							</select>
+						</label>
+						<button
+							type="button"
+							className="hue-clear"
+							onClick={() => setVisible(defaultVisible)}
+						>
+							{locale === "vi" ? "Bật lại tất cả lớp" : "Show all layers"}
+						</button>
 					</Fold>
 
+					<section className="hue-panel">
+						<button
+							type="button"
+							className="hue-clear"
+							onClick={() => void share.share()}
+						>
+							{share.label}
+						</button>
+						<p className="hue-hint">{share.hint}</p>
+						<div role="status">
+							{share.notice} {share.message}
+						</div>
+						{share.status !== "idle" && (
+							<input
+								aria-label={share.label}
+								value={share.href}
+								readOnly
+								onFocus={(e) => e.target.select()}
+							/>
+						)}
+					</section>
 					<Fold id="hue-ward-fold-heading" title={copy.panels.wards}>
 						<WardControls
 							showLegend={visible.population}
@@ -561,10 +536,25 @@ export function HueWorkspace() {
 								selectedCodes={wardFilters.codes}
 								selection={selection}
 								onSelect={handleMapSelect}
+								onMapReady={setMap}
+								pointMode={poiMode}
 							/>
 						)}
+						{map && (
+							<details className="hue-toolbox">
+								<summary>{locale === "vi" ? "Đo và vẽ" : "Map tools"}</summary>
+								<HueTools
+									map={map}
+									onCenter={addCenter}
+									onClearCenters={() => setSurveyCenters([])}
+									onPolygon={setPolygon}
+									radiusKm={radius}
+									onRadius={setRadiusKm}
+									locale={locale}
+								/>
+							</details>
+						)}
 					</div>
-
 					<HueDetailPanel
 						selection={selection}
 						visible={visible}
@@ -572,6 +562,7 @@ export function HueWorkspace() {
 						points={points}
 						wardFilters={wardFilters}
 						onClear={clearSelection}
+						onSelect={selectFeature}
 						sheet={sheet}
 						onSheet={setSheet}
 					/>

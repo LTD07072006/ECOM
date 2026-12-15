@@ -676,10 +676,7 @@ export function PointDetail({
 
 	return (
 		<div>
-			<p className="hue-focus">
-				{props.name ||
-					`${copy.unnamed} · ${kindLabel(props.kind, locale)}${props.ward ? ` · ${props.ward}` : ""}`}
-			</p>
+			{!props.name && <p className="hue-hint">{copy.unnamed}</p>}
 			<dl className="hue-facts">
 				<div>
 					<dt>{copy.kind}</dt>

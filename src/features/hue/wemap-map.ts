@@ -1003,7 +1003,10 @@ export async function createWemapRenderer(
 		const hits = map.queryRenderedFeatures([x, y], { layers: queryable });
 		// A counted cluster is a zoom target, not a selectable feature.
 		const cluster = hits.find((hit) => hit.properties?.cluster === true);
-		if (cluster) {
+		if (
+			cluster &&
+			!hits.some((item) => layerDatasets[item.layer?.id ?? ""] === "companies")
+		) {
 			expandCluster(cluster as Feature);
 			return;
 		}
@@ -1145,7 +1148,10 @@ export async function createWemapRenderer(
 			selection
 				? {
 						type: "FeatureCollection",
-						features: wemapSelectionFeatures(selection, routesFor()),
+						features: wemapSelectionFeatures(
+							selection,
+							selection.dataset === "roads" ? routesFor() : [],
+						),
 					}
 				: emptyCollection,
 		);
@@ -1256,7 +1262,10 @@ export async function createWemapRenderer(
 			if (!selection) return;
 			const bounds = wemapBounds({
 				type: "FeatureCollection",
-				features: wemapSelectionFeatures(selection, routesFor()),
+				features: wemapSelectionFeatures(
+					selection,
+					selection.dataset === "roads" ? routesFor() : [],
+				),
 			});
 			if (!bounds) return;
 			const minZoom = wemapMinVisibleZoom(selection.dataset, selection.feature);

@@ -359,7 +359,7 @@
 }
 
 .hue-detail-glance {
-	display: none;
+	display: flex;
 	flex-wrap: wrap;
 	gap: 0.25rem 0.375rem;
 	margin: 0;
@@ -442,11 +442,6 @@
 	font-size: 1rem;
 	font-weight: 600;
 	line-height: 1.35;
-}
-
-/* The focused feature is named once, in the panel head. */
-.hue-detail-body .hue-focus {
-	display: none;
 }
 
 .hue-facts {
@@ -543,9 +538,12 @@
 		grid-area: detail;
 	}
 
-	/* Nothing selected: a short prompt, not a column-sized empty box. */
+	.hue-stage:has(.hue-detail[data-filled="false"]) {
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-areas: "map";
+	}
 	.hue-detail[data-filled="false"] {
-		align-self: start;
+		display: none;
 	}
 }
 

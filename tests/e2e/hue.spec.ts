@@ -101,6 +101,126 @@ test("Huế retries a failed basemap without replacing the map or losing local l
 	).toBeVisible();
 });
 
+test("Huế restores selection on reload, browser back and language switch", async ({
+	page,
+}) => {
+	await page
+		.context()
+		.addCookies([{ name: "ecom_locale", value: "vi", url: base }]);
+	await page.goto(`${base}/hue`);
+	const canvas = page.locator(".hue-map canvas");
+	await expect(canvas).toBeVisible({ timeout: 30000 });
+	const search = page.locator("#hue-search");
+	const heading = page.locator(".hue-detail-head .hue-focus");
+	const choose = async (code: string, name: string) => {
+		await search.fill(code);
+		await expect(
+			page.getByRole("listbox").getByRole("option").first(),
+		).toContainText(name);
+		await search.press("ArrowDown");
+		await search.press("Enter");
+		await expect(heading).toContainText(name);
+	};
+	await choose("19753", "Phú Xuân");
+	await expect(page).toHaveURL(/sel=wards/);
+	await canvas.evaluate((el) => el.setAttribute("data-original", "yes"));
+	const language = page.locator(".locale-switcher select").first();
+	for (const [locale, count] of [
+		["en", "130,247"],
+		["vi", "130.247"],
+	]) {
+		await language.selectOption(locale);
+		await expect(page.locator(".hue-detail-glance")).toContainText(count);
+		await expect(heading).toContainText("Phú Xuân");
+		await expect(canvas).toHaveAttribute("data-original", "yes");
+	}
+	await choose("19789", "Thuận Hóa");
+	await page.goBack();
+	await expect(heading).toContainText("Phú Xuân");
+	await page.reload();
+	await expect(heading).toContainText("Phú Xuân");
+	await page.locator(".hue-detail .hue-clear").first().click();
+	await expect(search).toBeFocused();
+	await search.fill("coffee");
+	await expect(page.getByRole("listbox").getByRole("option")).toHaveCount(30);
+	await search.press("PageDown");
+	await expect(
+		page.locator("[aria-labelledby=hue-search-heading] [role=status]"),
+	).toContainText("2/");
+	await search.press("Escape");
+	await expect(search).toHaveValue("");
+});
+
+test("Huế displays facts and close controls without scrolling", async ({
+	page,
+}) => {
+	test.setTimeout(150000);
+	await page
+		.context()
+		.addCookies([{ name: "ecom_locale", value: "vi", url: base }]);
+	await page.goto(`${base}/hue`);
+	const canvas = page.locator(".hue-map canvas");
+	await expect(canvas).toBeVisible({ timeout: 30000 });
+	const search = page.locator("#hue-search");
+	for (const [width, height] of [
+		[1366, 768],
+		[1440, 900],
+		[390, 844],
+	]) {
+		await page.setViewportSize({ width, height });
+		for (const query of [
+			"19753",
+			"cau phu xuan",
+			"cho dong ba",
+			"cong ty tnhh my hoang",
+		]) {
+			await search.fill(query);
+			await expect(
+				page.getByRole("listbox").getByRole("option").first(),
+			).toBeVisible();
+			await search.press("ArrowDown");
+			await search.press("Enter");
+			const close = page.locator(".hue-detail-bar button");
+			for (const item of [
+				close,
+				page.locator(".hue-detail-head .hue-focus"),
+				page.locator(".hue-detail-glance"),
+			])
+				await expect(item, `${query} at ${width}`).toBeInViewport({
+					ratio: 1,
+					timeout: 4000,
+				});
+			await close.click({ timeout: 4000 });
+			await expect(search).toBeFocused();
+		}
+	}
+});
+
+test("Huế measures without selecting a ward and hides private survey coordinates", async ({
+	page,
+}) => {
+	await page
+		.context()
+		.addCookies([{ name: "ecom_locale", value: "vi", url: base }]);
+	await page.goto(`${base}/hue`);
+	const canvas = page.locator(".hue-map canvas");
+	await expect(canvas).toBeVisible({ timeout: 30000 });
+	const tools = page.locator(".hue-toolbox");
+	await tools.locator("summary").click();
+	await tools.getByRole("button", { name: "Đo khoảng cách" }).click();
+	for (const x of [110, 210])
+		await canvas.click({ position: { x, y: 80 }, timeout: 4000 });
+	await expect(tools).toContainText("2 điểm");
+	await expect(page.locator(".hue-focus")).toHaveCount(0);
+	await tools.getByRole("button", { name: "Hủy công cụ" }).click();
+	await tools.getByRole("button", { name: "Bán kính" }).click();
+	await canvas.click({ position: { x: 110, y: 80 }, timeout: 4000 });
+	await expect(tools).toContainText("Tâm:");
+	await expect(page).not.toHaveURL(/survey=/);
+	await page.getByRole("button", { name: "Chia sẻ trạng thái bản đồ" }).click();
+	await expect(page).toHaveURL(/survey=/);
+});
+
 test("Huế draws data received during SDK startup and supports keyboard drill-down", async ({
 	page,
 }) => {
@@ -160,7 +280,15 @@ test("Huế draws data received during SDK startup and supports keyboard drill-d
 	await expect(
 		page.locator('.hue-detail a[href*="openstreetmap.org/node/"]').first(),
 	).toHaveAttribute("href", /openstreetmap.org\/node\/\d+/);
-	await page.getByRole("checkbox", { name: /Điểm công ty/ }).uncheck();
+	const handle = page.locator(".hue-sheet-handle");
+	await handle.press("Home");
+	await expect(page.locator(".hue-detail")).toHaveAttribute(
+		"data-sheet",
+		"collapsed",
+	);
+	await page
+		.getByRole("checkbox", { name: /Điểm công ty/ })
+		.uncheck({ timeout: 4500 });
 	await expect(page.locator(".hue-point-name")).toHaveCount(0);
 	await search.fill("cho dong ba");
 	await options
@@ -171,11 +299,15 @@ test("Huế draws data received during SDK startup and supports keyboard drill-d
 	await expect(
 		page.locator('.hue-detail a[href*="openstreetmap.org/way/"]').first(),
 	).toHaveAttribute("href", /openstreetmap.org\/way\/161714451$/);
+	await page.getByRole("button", { name: "Bỏ lựa chọn" }).click();
+	await page.locator("[aria-labelledby=hue-ward-fold-heading] summary").click();
+	await expect(page.locator("#hue-ward-legend-heading")).toBeVisible();
 	await page.getByRole("checkbox", { name: /Tô màu/ }).uncheck();
 	await expect(page.locator("#hue-ward-legend-heading")).toBeHidden();
 	await page.getByRole("checkbox", { name: /Chỉ giữ kiệt/ }).check();
 	await search.fill("kiet");
-	await expect(options.first()).toContainText(/kiệt/i);
+	await expect(options.first()).toContainText(/ki[ệe]t/i);
+	await expect(options.filter({ hasText: /kiệt/i }).first()).toBeVisible();
 	expect(
 		await page.evaluate(
 			() => document.documentElement.scrollWidth - innerWidth,

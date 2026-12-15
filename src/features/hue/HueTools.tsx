@@ -104,6 +104,7 @@ const defaultRadiusKm = 1;
 export function HueTools({
 	map,
 	onCenter,
+	onClearCenters,
 	onPolygon,
 	radiusKm,
 	onRadius,
@@ -178,16 +179,14 @@ export function HueTools({
 			const coordinates = { lon: event.lngLat.lng, lat: event.lngLat.lat };
 			setCursor(coordinates);
 		};
-		const leave = () => setCursor(null);
+		// Keep the last fix when moving from the map to the copy button.
 		const refreshScale = () => setScale(scaleBar(map, scaleBarMaxPx, locale));
 		map.on("mousemove", move);
-		map.on("mouseout", leave);
 		map.on("zoom", refreshScale);
 		map.on("resize", refreshScale);
 		refreshScale();
 		return () => {
 			map.off("mousemove", move);
-			map.off("mouseout", leave);
 			map.off("zoom", refreshScale);
 			map.off("resize", refreshScale);
 		};
@@ -197,11 +196,11 @@ export function HueTools({
 		() => ({
 			measure: measurePoints,
 			polygon: polygonPoints,
-			committedPolygon,
-			radiusCenter,
+			committedPolygon: null,
+			radiusCenter: null,
 			radiusKm: radius,
 		}),
-		[committedPolygon, measurePoints, polygonPoints, radius, radiusCenter],
+		[measurePoints, polygonPoints, radius],
 	);
 
 	useEffect(() => {
@@ -233,13 +232,15 @@ export function HueTools({
 		setPolygonPoints([]);
 		setCommittedPolygon(null);
 		setRadiusCenter(null);
+		onClearCenters?.();
 		setManualState("idle");
 		setMode("idle");
-	}, [committedPolygon, onPolygon]);
+	}, [committedPolygon, onPolygon, onClearCenters]);
 
 	const finishPolygon = useCallback(() => {
 		if (polygonPoints.length < 3) return;
 		setCommittedPolygon(polygonPoints);
+		setMode("idle");
 		onPolygon(polygonPoints);
 		setPolygonPoints([]);
 	}, [onPolygon, polygonPoints]);
@@ -356,7 +357,7 @@ export function HueTools({
 			>
 				<button
 					type="button"
-					aria-pressed={fullscreen}
+					aria-pressed={fullscreen || fallback}
 					aria-label={fullscreen ? text.exitFullscreen : text.fullscreen}
 					onClick={() => void toggleFullscreen()}
 				>
@@ -369,7 +370,13 @@ export function HueTools({
 					type="button"
 					className="hue-tools-cancel"
 					aria-label={text.cancel}
-					disabled={mode === "idle" && !measurePoints.length && !radiusCenter}
+					disabled={
+						mode === "idle" &&
+						!measurePoints.length &&
+						!radiusCenter &&
+						!polygonPoints.length &&
+						!committedPolygon
+					}
 					onClick={cancel}
 				>
 					{text.cancel}
@@ -442,12 +449,14 @@ export function HueTools({
 					{text.radiusValue}
 					<input
 						type="number"
-						min="0.1"
-						step="0.25"
+						min="0.05"
+						max="50"
+						step="0.05"
 						value={Number.isFinite(radiusKm) ? radiusKm : defaultRadiusKm}
 						onChange={(event) => {
 							const next = Number(event.target.value.replace(",", "."));
-							if (Number.isFinite(next) && next > 0) onRadius(next);
+							if (Number.isFinite(next) && next >= 0.05 && next <= 50)
+								onRadius(next);
 						}}
 					/>
 					km

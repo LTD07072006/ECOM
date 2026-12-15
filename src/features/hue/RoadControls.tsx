@@ -299,10 +299,12 @@ export function RoadControls({
  * it belongs to, crossing roads and the POIs/companies within 100/250/500 m.
  */
 export function RoadDetail({
+	onSelect,
 	selection,
 	data,
 }: {
 	selection: Selection | null;
+	onSelect?: (selection: Selection) => void;
 	data: Data;
 }) {
 	const locale = useLocale();
@@ -399,6 +401,29 @@ export function RoadDetail({
 								formatMeters(route.lengthMeters, locale),
 							].join(" · ")
 						: t.noRoute}
+					{route && route.segments.length > 1 && onSelect && (
+						<details>
+							<summary>
+								{locale === "vi" ? "Xem từng đoạn" : "Inspect segments"}
+							</summary>
+							{route.segments.map((segment) => {
+								const id = roadProperties(segment).id;
+								return (
+									<button
+										key={id}
+										className="hue-clear"
+										type="button"
+										aria-pressed={props.id === id}
+										onClick={() =>
+											onSelect({ dataset: "roads", feature: segment })
+										}
+									>
+										{id} · {formatMeters(clippedLengthMeters(segment), locale)}
+									</button>
+								);
+							})}
+						</details>
+					)}
 				</dd>
 			</div>
 			<div>

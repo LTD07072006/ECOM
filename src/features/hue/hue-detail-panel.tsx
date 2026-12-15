@@ -12,7 +12,9 @@ import {
 } from "./hue-workspace-copy";
 import type { Data, Layer, Selection } from "./model";
 import { PointDetail } from "./PointControls";
+import { kindLabel, pointProperties } from "./points";
 import { RoadDetail } from "./RoadControls";
+import { clippedLengthMeters, roadKindLabel } from "./roads";
 import { WardDetailMetric } from "./WardControls";
 import type { WardFilters } from "./wards";
 import {
@@ -21,8 +23,6 @@ import {
 	wardDetail,
 } from "./workspace-data";
 import { isSelectionVisible } from "./workspace-search";
-import { clippedLengthMeters, roadKindLabel } from "./roads";
-import { kindLabel, pointProperties } from "./points";
 
 /**
  * Nominal collapsed sheet height in pixels, used when snapping a drag. The
@@ -126,6 +126,7 @@ export type HueDetailPanelProps = {
 	sheet: SheetSize;
 	onSheet: (size: SheetSize) => void;
 	onClear: () => void;
+	onSelect?: (selection: Selection) => void;
 };
 
 /**
@@ -143,6 +144,7 @@ export function HueDetailPanel({
 	sheet,
 	onSheet,
 	onClear,
+	onSelect,
 }: HueDetailPanelProps) {
 	const locale = useLocale();
 	const copy = workspaceCopy[locale];
@@ -271,6 +273,7 @@ export function HueDetailPanel({
 				) : (
 					<>
 						<SelectionDetail
+							onSelect={onSelect}
 							selection={shown}
 							collections={collections}
 							copy={copy}
@@ -292,11 +295,13 @@ export function HueDetailPanel({
 
 function SelectionDetail({
 	selection,
+	onSelect,
 	collections,
 	copy,
 	locale,
 }: {
 	selection: Selection;
+	onSelect?: (selection: Selection) => void;
 	collections: Collections;
 	copy: WorkspaceCopy;
 	locale: "vi" | "en";
@@ -359,7 +364,13 @@ function SelectionDetail({
 	if (selection.dataset === "companies" || selection.dataset === "pois")
 		return <PointDetail selection={selection} data={collections} />;
 	if (selection.dataset === "roads")
-		return <RoadDetail selection={selection} data={collections} />;
+		return (
+			<RoadDetail
+				onSelect={onSelect}
+				selection={selection}
+				data={collections}
+			/>
+		);
 
 	return (
 		<dl className="hue-facts">

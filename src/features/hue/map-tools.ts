@@ -295,6 +295,7 @@ export type HueToolsProps = {
 	map: WemapMap | null;
 	/** Radius centre, or the first measured point, handed to the analysis. */
 	onCenter: (center: Coordinates) => void;
+	onClearCenters?: () => void;
 	/** Finished survey polygon in GeoJSON order; empty after a cancel. */
 	onPolygon: (points: Coordinates[]) => void;
 	radiusKm: number;
