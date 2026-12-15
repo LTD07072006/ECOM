@@ -18,7 +18,7 @@ const vi = {
 	title: "Tìm phường, xã, đường, điểm",
 	label: "Tìm không phân biệt dấu và hoa thường",
 	// Short enough to fit the rail's field at 1366 px in either language.
-	placeholder: "Phú Xuân, 19753, cà phê, công ty",
+	placeholder: "Phú Xuân, 19753, cà phê",
 	hint: "Tìm theo tên, mã hành chính, loại hình, địa chỉ hoặc tọa độ.",
 	resultsLabel: "Kết quả tìm kiếm",
 	total: (shown: string, total: string, page: string, pages: string) =>
@@ -55,7 +55,7 @@ const vi = {
 const en: typeof vi = {
 	title: "Find a ward, street or place",
 	label: "Search ignores accents and letter case",
-	placeholder: "Phú Xuân, 19753, coffee, company",
+	placeholder: "Phú Xuân, 19753, coffee",
 	hint: "Search by name, administrative code, class, address or coordinate.",
 	resultsLabel: "Search results",
 	total: (shown: string, total: string, page: string, pages: string) =>
