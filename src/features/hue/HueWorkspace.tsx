@@ -33,7 +33,7 @@ import {
 } from "./hue-workspace-copy";
 import { MarketAnalysis } from "./MarketAnalysis";
 import { type Coordinates, drawSurvey } from "./map-tools";
-import { colors, type Layer, type Selection } from "./model";
+import { colors, type Data, type Layer, type Selection } from "./model";
 import { PointControls } from "./PointControls";
 import { coordinatesOf, filterPoints, initialPoints } from "./points";
 import { RoadControls } from "./RoadControls";
@@ -221,7 +221,12 @@ export function HueWorkspace({
 		[city, wards, roads, pois, companies],
 	);
 
-	const collections = useMemo(() => collectionsFromLoad(loads), [loads]);
+	// The served digest travels with the layers: derived work may reuse it only
+	// while these are the same bytes.
+	const collections = useMemo(
+		(): Data => ({ ...collectionsFromLoad(loads), version }),
+		[loads, version],
+	);
 
 	const [visible, setVisible] =
 		useState<Record<Layer, boolean>>(defaultVisible);

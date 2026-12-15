@@ -19,6 +19,7 @@
     "bench:inquiries": "bun run scripts/benchmark-inquiries.ts",
     "bench:journey": "bun run scripts/benchmark-journey.ts",
     "bench:hue-sites": "bun run scripts/hue-site-compare-benchmark.ts",
+    "hue:sites:reference": "bun run scripts/hue-site-reference.ts",
     "i18n:check": "bun run scripts/check-i18n.ts",
     "test:db": "bun run scripts/run-db-tests.ts",
     "db:generate": "bun --bun drizzle-kit generate",

@@ -9,8 +9,8 @@ import type { Data } from "./model";
 /** Mean Earth radius (IUGG), the unit for every length in this module. */
 const EARTH_RADIUS_M = 6371008.8;
 /** Meanings per degree on the local graticule, for point-to-segment distances. */
-const MERIDIAN_M = 110574;
-const EQUATOR_M = 111320;
+export const MERIDIAN_M = 110574;
+export const EQUATOR_M = 111320;
 
 /** Zoom at which the map draws named kiệt and ngõ (index: hue-roads-alley). */
 export const alleyZoom = 14;

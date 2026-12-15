@@ -47,7 +47,7 @@ const copy = {
 		addLegend: "Thêm điểm",
 		addSelected: "Thêm điểm đang chọn",
 		addHint:
-			"Chọn một điểm POI hoặc công ty trên bản đồ, hoặc tìm theo tên dưới đây. Tối đa ba điểm.",
+			"Chọn một điểm POI hoặc cơ sở kinh doanh trên bản đồ, hoặc tìm theo tên dưới đây. Tối đa ba điểm.",
 		searchLabel: "Tìm theo tên điểm",
 		searchPlaceholder: "Ví dụ: Mọt, Highlands",
 		searchEmpty: "Không có tên điểm nào khớp.",
@@ -71,7 +71,7 @@ const copy = {
 		metric: "Chỉ tiêu",
 		ward: "Địa bàn",
 		proxy: "Nhu cầu (proxy)",
-		companies: "Công ty trong vòng",
+		companies: "Cơ sở kinh doanh trong vòng",
 		competitors: "Đối thủ cùng ngành",
 		main: "Đường chính cắt vòng",
 		local: "Đường hẻm, nội bộ",
@@ -136,7 +136,7 @@ const copy = {
 		method: [
 			[
 				"Nhu cầu",
-				"Mật độ dân số địa bàn tâm × diện tích hình tròn, cộng số điểm công ty trong vòng (loại 2 điểm cần duyệt). Cột proxy chỉ là phần mật độ × diện tích.",
+				"Mật độ dân số địa bàn tâm × diện tích hình tròn, cộng số cơ sở kinh doanh trong vòng (loại 2 điểm cần duyệt). Cột proxy chỉ là phần mật độ × diện tích.",
 			],
 			[
 				"Cạnh tranh",
@@ -168,7 +168,7 @@ const copy = {
 		addLegend: "Add a point",
 		addSelected: "Add the selected point",
 		addHint:
-			"Pick a POI or company on the map, or search a name below. Three points at most.",
+			"Pick a POI or business site on the map, or search a name below. Three points at most.",
 		searchLabel: "Search a point name",
 		searchPlaceholder: "For example: Mọt, Highlands",
 		searchEmpty: "No point name matches.",
@@ -193,7 +193,7 @@ const copy = {
 		metric: "Measure",
 		ward: "Ward",
 		proxy: "Demand proxy",
-		companies: "Companies in circle",
+		companies: "Business sites in circle",
 		competitors: "Same-sector competitors",
 		main: "Main roads crossing",
 		local: "Alley, local roads",
@@ -258,7 +258,7 @@ const copy = {
 		method: [
 			[
 				"Demand",
-				"Centre-ward population density × circle area, plus company points in the circle (sample review marks excluded). The proxy column is the density × area part alone.",
+				"Centre-ward population density × circle area, plus business sites in the circle (sample review marks excluded). The proxy column is the density × area part alone.",
 			],
 			[
 				"Competition",
