@@ -3,13 +3,14 @@
 import { useEffect, useId, useMemo, useState } from "react";
 import { formatNumber } from "../../lib/i18n";
 import { useLocale } from "../../lib/i18n/provider";
+import { IndustryIllustration } from "./IndustryArt";
 import { coordinateLabel } from "./map-tools";
 import type { Data, Selection } from "./model";
 import {
+	businessCounts,
 	coordinatesOf,
 	coordinatesText,
 	dropSurveyPoint,
-	entityCounts,
 	filterPoints,
 	groupCounts,
 	type IndustrialFilter,
@@ -53,18 +54,18 @@ const industrialLabels: Record<IndustrialFilter, Record<Locale, string>> = {
 
 const controlsCopy = {
 	vi: {
-		heading: "Lọc điểm dịch vụ và điểm công ty",
-		hint: "Địa bàn do bộ lọc phía trên quyết định. Nhóm và loại con áp dụng cho điểm dịch vụ; mức xác minh và loại cơ sở áp dụng cho điểm công ty.",
+		heading: "Lọc điểm dịch vụ, công ty và cơ sở",
+		hint: "Địa bàn do bộ lọc phía trên quyết định. Nhóm và loại con áp dụng cho điểm dịch vụ; ngành, mức xác minh và loại cơ sở áp dụng cho công ty và cơ sở.",
 		groups: "Nhóm địa điểm",
 		groupsHint: "Biểu tượng, màu và số lượng tính trên tệp đã tải.",
 		selectAll: "Chọn tất cả nhóm",
 		clearAll: "Bỏ chọn",
 		kinds: "Loại hình",
 		kindsHint:
-			"Chọn loại con trong nhóm đang chọn. Bộ lọc này cũng áp dụng cho ngành của điểm công ty.",
+			"Chọn loại con trong nhóm đang chọn. Bộ lọc này cũng áp dụng cho ngành của công ty.",
 		kindsTruncated:
 			"Chỉ hiện các loại nhiều điểm nhất; chọn một nhóm để xem đủ.",
-		companies: "Điểm công ty trong mẫu",
+		companies: "Công ty và cơ sở trong tệp",
 		verification: "Mức xác minh",
 		siteTypes: "Loại cơ sở",
 		industrial: "Khu công nghiệp",
@@ -78,12 +79,12 @@ const controlsCopy = {
 		nearestNone: "Chưa có tâm nên chưa tính được điểm gần nhất.",
 		nearestPick: "Xem điểm gần nhất",
 		counts: "Số lượng trong tệp đã tải",
-		legalEntities: "Pháp nhân",
-		sites: "Cơ sở",
 		points: "Điểm có tọa độ",
 		samplePoints: "Điểm trong mẫu",
 		reviewCandidates: "Điểm cần duyệt",
-		withoutEnterpriseCode: "Chưa có mã doanh nghiệp",
+		withoutCoordinates: "Điểm thiếu tọa độ",
+		countsNote:
+			"Mỗi điểm là một vị trí nguồn ghi nhận, không phải một doanh nghiệp đăng ký: không cộng thành số pháp nhân và không suy ra quy mô.",
 		filtered: (count: string, total: string) =>
 			`Hiển thị ${count}/${total} điểm sau lọc`,
 		emptySample: "Chưa có điểm trong mẫu",
@@ -92,8 +93,8 @@ const controlsCopy = {
 			"Không kết luận là không có doanh nghiệp: mẫu chưa bao phủ toàn địa bàn.",
 	},
 	en: {
-		heading: "Filter service and company points",
-		hint: "The ward filter above decides the area. Groups and kinds apply to service points; verification and site type apply to company points.",
+		heading: "Filter service points, businesses and sites",
+		hint: "The ward filter above decides the area. Groups and kinds apply to service points; industry, verification and site type apply to businesses and sites.",
 		groups: "Point groups",
 		groupsHint: "Icon, colour and counts come from the loaded file.",
 		selectAll: "Select all groups",
@@ -103,7 +104,7 @@ const controlsCopy = {
 			"Pick a sub-type inside the selected groups. This filter also applies to company industries.",
 		kindsTruncated:
 			"Showing the largest kinds only; pick a group to see every kind.",
-		companies: "Company points in the sample",
+		companies: "Businesses and sites in the file",
 		verification: "Verification",
 		siteTypes: "Site type",
 		industrial: "Industrial park",
@@ -117,12 +118,12 @@ const controlsCopy = {
 		nearestNone: "No centre yet, so no nearest point.",
 		nearestPick: "Show the nearest point",
 		counts: "Counts in the loaded file",
-		legalEntities: "Legal entities",
-		sites: "Sites",
 		points: "Points with coordinates",
 		samplePoints: "Points in the sample",
 		reviewCandidates: "Points needing review",
-		withoutEnterpriseCode: "Without an enterprise code",
+		withoutCoordinates: "Points without coordinates",
+		countsNote:
+			"Each point is one position the source records, not a registered business: the points are not added up into legal entities and do not imply scale.",
 		filtered: (count: string, total: string) =>
 			`Showing ${count}/${total} points after filtering`,
 		emptySample: "No point in the sample",
@@ -161,7 +162,7 @@ export function PointControls({
 	const verifications = useMemo(() => verificationCounts(data), [data]);
 	const siteTypes = useMemo(() => siteTypeCounts(data), [data]);
 	const industrial = useMemo(() => industrialCounts(data), [data]);
-	const counts = useMemo(() => entityCounts(data), [data]);
+	const counts = useMemo(() => businessCounts(data), [data]);
 	const filtered = useMemo(() => filterPoints(data, filters), [data, filters]);
 
 	const total =
@@ -456,20 +457,6 @@ export function PointControls({
 				<h2 id={`${uid}-counts`}>{copy.counts}</h2>
 				<dl className="hue-facts">
 					<div>
-						<dt>{copy.legalEntities}</dt>
-						<dd>
-							{counts.withoutEnterpriseCode && !counts.legalEntities
-								? locale === "vi"
-									? "Chưa xác định"
-									: "Unknown"
-								: number(counts.legalEntities)}
-						</dd>
-					</div>
-					<div>
-						<dt>{copy.sites}</dt>
-						<dd>{number(counts.sites)}</dd>
-					</div>
-					<div>
 						<dt>{copy.points}</dt>
 						<dd>{number(counts.points)}</dd>
 					</div>
@@ -481,11 +468,14 @@ export function PointControls({
 						<dt>{copy.reviewCandidates}</dt>
 						<dd>{number(counts.reviewCandidates)}</dd>
 					</div>
-					<div>
-						<dt>{copy.withoutEnterpriseCode}</dt>
-						<dd>{number(counts.withoutEnterpriseCode)}</dd>
-					</div>
+					{counts.withoutCoordinates ? (
+						<div>
+							<dt>{copy.withoutCoordinates}</dt>
+							<dd>{number(counts.withoutCoordinates)}</dd>
+						</div>
+					) : null}
 				</dl>
+				<p className="hue-hint">{copy.countsNote}</p>
 				<p className="hue-hint" role="status">
 					{shown === 0
 						? copy.emptySample
@@ -519,7 +509,7 @@ const detailCopy = {
 	vi: {
 		heading: "Chi tiết điểm",
 		unnamed: "Điểm chưa có tên trong nguồn",
-		kind: "Loại hình",
+		kind: "Loại hình, ngành",
 		group: "Nhóm",
 		ward: "Mã phường, xã",
 		wardName: (name: string, code: string) => `${name} (${code})`,
@@ -539,7 +529,11 @@ const detailCopy = {
 		copied: "Đã sao chép tọa độ.",
 		copyFailed: "Trình duyệt không cho sao chép. Chọn và sao chép tay.",
 		map: "Mở bằng ứng dụng bản đồ",
-		source: "Nguồn OSM",
+		source: "Nguồn và ngày",
+		sourceOsm: "OpenStreetMap",
+		sourceOverture: "Overture Maps Places",
+		gers: "Mã GERS (Overture)",
+		confidence: "Độ tin cậy của nguồn",
 		save: "Lưu điểm cần khảo sát",
 		saved: "Đã lưu. Bỏ khỏi danh sách khảo sát",
 		savedStatus: "Đã lưu điểm cần khảo sát.",
@@ -547,7 +541,9 @@ const detailCopy = {
 		sample: "Thuộc mẫu điểm công ty đã công bố",
 		candidate: "Ngoài mẫu, cần duyệt trước khi dùng",
 		disclosure:
-			"Điểm trong mẫu OpenStreetMap, không phải hồ sơ đăng ký kinh doanh. Tọa độ chưa xác định không hiển thị trên bản đồ.",
+			"Điểm từ OpenStreetMap, không phải hồ sơ đăng ký kinh doanh. Tọa độ chưa xác định không hiển thị trên bản đồ.",
+		businessDisclosure:
+			"Công ty và cơ sở do OpenStreetMap hoặc Overture Places ghi nhận, không phải hồ sơ đăng ký kinh doanh: không xác nhận mặt bằng, quy mô hay tình trạng hoạt động và không tính thành pháp nhân. Ngành do nguồn gán và có thể sai.",
 		notAPoint: "Bộ lọc điểm chỉ áp dụng cho điểm dịch vụ và điểm công ty.",
 		empty: "Chọn một điểm trên bản đồ hoặc trong kết quả tìm kiếm.",
 		missing: "Chưa có trong nguồn",
@@ -555,7 +551,7 @@ const detailCopy = {
 	en: {
 		heading: "Point detail",
 		unnamed: "Unnamed in the source",
-		kind: "Kind",
+		kind: "Industry or kind",
 		group: "Group",
 		ward: "Ward code",
 		wardName: (name: string, code: string) => `${name} (${code})`,
@@ -575,7 +571,11 @@ const detailCopy = {
 		copied: "Coordinates copied.",
 		copyFailed: "The browser blocked copying. Select the values manually.",
 		map: "Open in a map application",
-		source: "OSM source",
+		source: "Source and date",
+		sourceOsm: "OpenStreetMap",
+		sourceOverture: "Overture Maps Places",
+		gers: "GERS ID (Overture)",
+		confidence: "Source confidence",
 		save: "Save as a survey point",
 		saved: "Saved. Remove from the survey list",
 		savedStatus: "Saved as a survey point.",
@@ -584,6 +584,8 @@ const detailCopy = {
 		candidate: "Outside the sample; review before use",
 		disclosure:
 			"A point from OpenStreetMap, not a business-registry record. Points without coordinates are not drawn on the map.",
+		businessDisclosure:
+			"Businesses and sites come from OpenStreetMap or Overture Places, not a business-registry record: neither premises, scale nor trading status is confirmed, and the points are not counted as legal entities. The source-assigned industry can be wrong.",
 		notAPoint: "The point filter only covers service and company points.",
 		empty: "Pick a point on the map or in the search results.",
 		missing: "Not in the source",
@@ -635,6 +637,11 @@ export function PointDetail({
 	const sources = [
 		...new Set([props.id, ...(Array.isArray(ids) ? ids : [])]),
 	].filter((id): id is string => typeof id === "string" && !!osmHref(id));
+	const overture =
+		props.source === "overture" || props.id.startsWith("overture/");
+	const sourceDate = props.sourceDate
+		? props.sourceDate.split("-").reverse().join("/")
+		: "03/12/2026";
 	const map = mapHref(selection.feature);
 	const group = poiGroupById(poiGroup(props.kind));
 	const isSavedPoint = isSaved(saved, props.id);
@@ -682,6 +689,9 @@ export function PointDetail({
 	return (
 		<div>
 			{!props.name && <p className="hue-hint">{copy.unnamed}</p>}
+			{selection.dataset === "companies" ? (
+				<IndustryIllustration kind={props.kind} locale={locale} />
+			) : null}
 			<dl className="hue-facts">
 				<div>
 					<dt>{copy.kind}</dt>
@@ -722,10 +732,31 @@ export function PointDetail({
 					</dd>
 				</div>
 				<div>
-					<dt>{copy.source} · 03/12/2026</dt>
+					<dt>{copy.source}</dt>
 					<dd>
-						{sources.length
-							? sources.map((id, i) => (
+						{overture ? (
+							<>
+								<a
+									href="https://docs.overturemaps.org/guides/places/"
+									target="_blank"
+									rel="noreferrer"
+								>
+									{copy.sourceOverture}
+								</a>
+								{` · ${sourceDate} · `}
+								<a
+									href="/hue/CDLA-Permissive-2.0.txt"
+									target="_blank"
+									rel="noreferrer"
+								>
+									CDLA-Permissive-2.0
+								</a>
+							</>
+						) : sources.length ? (
+							<>
+								{copy.sourceOsm}
+								{" · "}
+								{sources.map((id, i) => (
 									<span key={id}>
 										{i > 0 ? " · " : ""}
 										<a
@@ -736,10 +767,30 @@ export function PointDetail({
 											{id}
 										</a>
 									</span>
-								))
-							: props.id || copy.missing}
+								))}
+								{` · ${sourceDate}`}
+							</>
+						) : (
+							props.id || copy.missing
+						)}
 					</dd>
 				</div>
+				{overture ? (
+					<div>
+						<dt>{copy.gers}</dt>
+						<dd className="hue-id">{props.id}</dd>
+					</div>
+				) : null}
+				{props.confidence !== null ? (
+					<div>
+						<dt>{copy.confidence}</dt>
+						<dd>
+							{formatNumber(locale, props.confidence, {
+								maximumFractionDigits: 4,
+							})}
+						</dd>
+					</div>
+				) : null}
 				<div>
 					<dt>{copy.openingHours}</dt>
 					<dd>{props.openingHours ?? copy.missing}</dd>
@@ -800,7 +851,11 @@ export function PointDetail({
 			<p className="hue-hint" role="status">
 				{statusText}
 			</p>
-			<p className="hue-hint">{copy.disclosure}</p>
+			<p className="hue-hint">
+				{selection.dataset === "companies"
+					? copy.businessDisclosure
+					: copy.disclosure}
+			</p>
 		</div>
 	);
 }

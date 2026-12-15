@@ -7,11 +7,11 @@ import {
 	PointDetail,
 } from "../../src/features/hue/PointControls";
 import {
+	businessCounts,
 	coordinatesOf,
 	coordinatesText,
 	distanceKm,
 	dropSurveyPoint,
-	entityCounts,
 	filterPoints,
 	groupCounts,
 	industrialCounts,
@@ -184,6 +184,9 @@ describe("pointProperties", () => {
 			legalName: "CÔNG TY A",
 			siteType: "headquarters",
 			inIndustrialPark: true,
+			source: null,
+			sourceDate: null,
+			confidence: null,
 			sample: true,
 			establishment: false,
 		});
@@ -192,6 +195,9 @@ describe("pointProperties", () => {
 	test("treats a missing sample flag as the published sample and a missing park flag as unknown", () => {
 		const props = pointProperties(point("node/2", "cafe", 107.5, 16.4));
 		expect(props.sample).toBe(true);
+		expect(props.source).toBeNull();
+		expect(props.sourceDate).toBeNull();
+		expect(props.confidence).toBeNull();
 		expect(props.inIndustrialPark).toBeNull();
 		expect(props.verification).toBe("unverified");
 		expect(
@@ -321,7 +327,7 @@ describe("filterPoints", () => {
 			"node/12",
 			"node/13",
 		]);
-		expect(entityCounts(data).withoutCoordinates).toBe(1);
+		expect(businessCounts(data).withoutCoordinates).toBe(1);
 	});
 
 	test("keeps an empty collection rather than dropping the key", () => {
@@ -382,20 +388,17 @@ describe("counts", () => {
 	});
 });
 
-describe("entityCounts", () => {
-	test("counts points, sites and legal entities separately", () => {
-		const counts = entityCounts(baseData());
-		expect(counts.points).toBe(4);
-		expect(counts.sites).toBe(4);
-		// node/11 and node/12 share a name in one ward without an enterprise code.
-		expect(counts.legalEntities).toBe(1);
-		expect(counts.samplePoints).toBe(2);
-		expect(counts.reviewCandidates).toBe(2);
-		expect(counts.withoutCoordinates).toBe(0);
-		expect(counts.withoutEnterpriseCode).toBe(3);
+describe("businessCounts", () => {
+	test("counts recorded, sampled and review points without inventing entities", () => {
+		expect(businessCounts(baseData())).toEqual({
+			points: 4,
+			samplePoints: 2,
+			reviewCandidates: 2,
+			withoutCoordinates: 0,
+		});
 	});
 
-	test("keeps two same-name branches at two coordinates as two sites", () => {
+	test("keeps two same-name branches at two coordinates as two points", () => {
 		const data: Data = {
 			companies: {
 				type: "FeatureCollection",
@@ -413,10 +416,8 @@ describe("entityCounts", () => {
 				],
 			},
 		};
-		const counts = entityCounts(data);
+		const counts = businessCounts(data);
 		expect(counts.points).toBe(2);
-		expect(counts.sites).toBe(2);
-		expect(counts.legalEntities).toBe(0);
 		expect(counts.reviewCandidates).toBe(2);
 	});
 
@@ -433,13 +434,12 @@ describe("entityCounts", () => {
 				],
 			},
 		};
-		const counts = entityCounts(data);
+		const counts = businessCounts(data);
 		expect(counts.points).toBe(0);
-		expect(counts.legalEntities).toBe(0);
 		expect(counts.withoutCoordinates).toBe(1);
 	});
 
-	test("never infers legal identity from a name or a ward", () => {
+	test("never merges a shared name into one business", () => {
 		const data: Data = {
 			companies: {
 				type: "FeatureCollection",
@@ -453,9 +453,7 @@ describe("entityCounts", () => {
 				],
 			},
 		};
-		const counts = entityCounts(data);
-		expect(counts.sites).toBe(3);
-		expect(counts.legalEntities).toBe(0);
+		expect(businessCounts(data).points).toBe(3);
 	});
 });
 
@@ -625,7 +623,9 @@ describe("PointControls and PointDetail markup", () => {
 		expect(vi).toContain("Chưa xác minh (1)");
 		expect(vi).toContain("Cần duyệt (2)");
 		expect(vi).toContain("Chưa có thông tin (2)");
-		expect(vi).toContain("Pháp nhân");
+		expect(vi).toContain("Công ty và cơ sở trong tệp");
+		expect(vi).toContain("không phải một doanh nghiệp đăng ký");
+		expect(vi).not.toContain("Pháp nhân");
 		expect(vi).toContain("Chọn một điểm trên bản đồ để làm tâm bán kính.");
 		expect(vi).toContain("Hiển thị 7/9 điểm sau lọc");
 
@@ -633,7 +633,9 @@ describe("PointControls and PointDetail markup", () => {
 		expect(en).toContain("Food &amp; drink (3)");
 		expect(en).toContain("Select all groups");
 		expect(en).toContain("Needs review (2)");
-		expect(en).toContain("Legal entities");
+		expect(en).toContain("Businesses and sites in the file");
+		expect(en).toContain("not a registered business");
+		expect(en).not.toContain("Legal entities");
 		expect(en).toContain("Radius around the selected point");
 		expect(en).toContain("Showing 7/9 points after filtering");
 	});
