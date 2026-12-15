@@ -1,0 +1,392 @@
+/* Huế study: map-first working atlas on cool paper, one ink rail, fine rules. */
+.hue-page :where(a, button, input, select, summary, textarea):focus-visible {
+	outline: 2px solid var(--focus-ring);
+	outline-offset: 2px;
+	box-shadow: 0 0 0 4px var(--focus-ring-halo);
+}
+
+.hue-page {
+	--hue-rule: var(--lane-rule);
+	--hue-rule-strong: var(--lane-rule-strong);
+	min-height: calc(100vh - 64px);
+	padding: clamp(0.875rem, 2vw, 1.5rem) clamp(1rem, 3.4vw, 2.75rem) 3.5rem;
+	background: var(--lane-paper);
+	color: var(--lane-ink);
+}
+
+.hue-hero {
+	max-width: 108rem;
+	margin: 0 auto clamp(0.75rem, 1.6vw, 1.25rem);
+	padding-bottom: 0.75rem;
+	border-bottom: 1px solid var(--hue-rule-strong);
+}
+
+.hue-eyebrow {
+	margin: 0 0 0.375rem;
+	color: var(--lane-ink-3);
+	font-size: 0.75rem;
+	font-weight: 600;
+	letter-spacing: 0.09em;
+	text-transform: uppercase;
+}
+
+.hue-hero h1 {
+	max-width: 40ch;
+	margin: 0;
+	font-size: clamp(1.25rem, 2.1vw, 1.5rem);
+	font-weight: 700;
+	letter-spacing: -0.02em;
+	line-height: 1.25;
+	text-wrap: balance;
+}
+
+.hue-lede {
+	max-width: 68ch;
+	margin: 0.5rem 0 0;
+	color: var(--lane-ink-2);
+	font-size: 0.9063rem;
+	line-height: 1.5;
+}
+
+/* Phone order: search, map, then supporting rail and detail. */
+.hue-layout {
+	display: grid;
+	gap: clamp(0.75rem, 1.6vw, 1.25rem);
+	max-width: 108rem;
+	margin: 0 auto;
+	grid-template-columns: minmax(0, 1fr);
+	grid-template-areas: "rail" "stage";
+}
+
+.hue-rail {
+	display: grid;
+	gap: 0.75rem;
+	align-content: start;
+	grid-area: rail;
+}
+
+.hue-stage {
+	display: grid;
+	gap: 0.75rem;
+	align-content: start;
+	grid-area: stage;
+}
+
+.hue-panel,
+.hue-detail {
+	padding: 0.75rem 0.875rem 0.875rem;
+	background: var(--lane-card);
+	border: 1px solid var(--hue-rule);
+	border-radius: var(--lane-radius);
+}
+
+.hue-panel h2,
+.hue-detail h2,
+.hue-sources h2 {
+	margin: 0 0 0.5rem;
+	color: var(--lane-ink);
+	font-size: 0.8125rem;
+	font-weight: 600;
+	letter-spacing: 0.055em;
+	text-transform: uppercase;
+}
+
+.hue-field {
+	display: grid;
+	gap: 0.375rem;
+	font-size: 0.75rem;
+	font-weight: 500;
+	color: var(--lane-ink-3);
+}
+
+.hue-field input {
+	width: 100%;
+	min-height: var(--control-major);
+	padding: 0 0.625rem;
+	color: var(--text-primary);
+	font: inherit;
+	font-size: 0.9375rem;
+	background: var(--bg-card);
+	border: 1px solid var(--border-control);
+	border-radius: 8px;
+}
+
+.hue-field input::placeholder {
+	color: var(--text-placeholder);
+}
+
+.hue-hint {
+	margin: 0.4375rem 0 0;
+	color: var(--lane-ink-3);
+	font-size: 0.7813rem;
+	line-height: 1.45;
+}
+
+.hue-results {
+	max-height: 15rem;
+	margin: 0.5rem 0 0;
+	padding: 0;
+	overflow-y: auto;
+	list-style: none;
+	border-top: 1px solid var(--hue-rule);
+}
+
+.hue-results button {
+	display: grid;
+	gap: 0.125rem;
+	width: 100%;
+	padding: 0.4375rem 0.125rem;
+	color: var(--lane-ink);
+	font: inherit;
+	text-align: left;
+	background: transparent;
+	border: 0;
+	border-bottom: 1px solid var(--hue-rule);
+	cursor: pointer;
+}
+
+.hue-results button:hover,
+.hue-results button.is-active {
+	background: var(--lane-teal-tint);
+}
+
+.hue-result-name {
+	font-size: 0.875rem;
+	font-weight: 600;
+}
+
+.hue-result-detail {
+	color: var(--lane-ink-3);
+	font-size: 0.75rem;
+	font-variant-numeric: tabular-nums;
+}
+
+.hue-toggles {
+	display: grid;
+	gap: 0.125rem;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+.hue-toggles legend {
+	padding: 0;
+}
+
+.hue-toggle {
+	display: flex;
+	align-items: center;
+	gap: 0.4375rem;
+	min-height: var(--control-minor);
+	padding: 0.125rem 0;
+	font-size: 0.8438rem;
+	cursor: pointer;
+}
+
+.hue-toggle input {
+	width: 1.0625rem;
+	height: 1.0625rem;
+	margin: 0;
+	accent-color: var(--lane-teal);
+}
+
+.hue-swatch {
+	width: 0.7rem;
+	height: 0.7rem;
+	border-radius: 3px;
+	flex: none;
+}
+
+.hue-legend {
+	display: grid;
+	gap: 0.3125rem;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.hue-legend li {
+	display: flex;
+	align-items: center;
+	gap: 0.4375rem;
+	font-size: 0.8125rem;
+	font-variant-numeric: tabular-nums;
+}
+
+.hue-statuses {
+	display: grid;
+	gap: 0.3125rem;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.hue-statuses li {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 0.25rem 0.4375rem;
+	padding-bottom: 0.25rem;
+	border-bottom: 1px solid var(--hue-rule);
+	font-size: 0.7813rem;
+}
+
+.hue-status-name {
+	font-weight: 600;
+}
+
+.hue-status {
+	color: var(--lane-ink-3);
+	font-variant-numeric: tabular-nums;
+}
+
+.hue-status.is-failed {
+	color: var(--status-error-fg);
+}
+
+.hue-retry,
+.hue-clear {
+	min-height: var(--control-minor);
+	padding: 0 0.625rem;
+	color: var(--accent-primary);
+	font: inherit;
+	font-size: 0.7813rem;
+	font-weight: 600;
+	background: var(--bg-card);
+	border: 1px solid var(--border-control);
+	border-radius: 8px;
+	cursor: pointer;
+}
+
+.hue-retry:hover,
+.hue-clear:hover {
+	background: var(--bg-muted);
+}
+
+.hue-clear {
+	margin-top: 0.625rem;
+}
+
+/* The renderer fills this box; keep a stable, usable height at every width. */
+.hue-map {
+	position: relative;
+	min-height: clamp(20rem, 58vh, 44rem);
+	overflow: hidden;
+	background: var(--lane-surface);
+	border: 1px solid var(--hue-rule-strong);
+	border-radius: var(--lane-radius);
+}
+
+.hue-map-empty {
+	display: grid;
+	place-items: center;
+	height: 100%;
+	min-height: inherit;
+	margin: 0;
+	padding: 1.25rem;
+	color: var(--lane-ink-3);
+	font-size: 0.875rem;
+	text-align: center;
+}
+
+.hue-focus {
+	margin: 0 0 0.5rem;
+	font-size: 1rem;
+	font-weight: 600;
+	line-height: 1.35;
+}
+
+.hue-facts {
+	display: grid;
+	gap: 0.4375rem;
+	margin: 0;
+}
+
+.hue-facts div {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 0.125rem 0.5rem;
+	padding-bottom: 0.3125rem;
+	border-bottom: 1px solid var(--hue-rule);
+}
+
+.hue-facts dt {
+	color: var(--lane-ink-3);
+	font-size: 0.75rem;
+}
+
+.hue-facts dd {
+	margin: 0;
+	font-size: 0.8438rem;
+	font-variant-numeric: tabular-nums;
+}
+
+.hue-facts a {
+	color: var(--accent-primary);
+	text-underline-offset: 2px;
+}
+
+.hue-sources {
+	max-width: 108rem;
+	margin: clamp(1rem, 2vw, 1.5rem) auto 0;
+	padding-top: 0.875rem;
+	border-top: 1px solid var(--hue-rule-strong);
+}
+
+.hue-sources ul {
+	display: grid;
+	gap: 0.4375rem;
+	max-width: 78ch;
+	margin: 0;
+	padding-left: 1.0625rem;
+	color: var(--lane-ink-2);
+	font-size: 0.8125rem;
+	line-height: 1.5;
+}
+
+.hue-sources a {
+	color: var(--accent-primary);
+	text-underline-offset: 2px;
+}
+
+@media (min-width: 60rem) {
+	.hue-layout {
+		grid-template-columns: minmax(19rem, 23rem) minmax(0, 1fr);
+		grid-template-areas: "rail stage";
+		grid-template-rows: auto 1fr;
+	}
+
+	.hue-stage {
+		grid-template-rows: minmax(0, 1fr) auto;
+	}
+
+	.hue-map {
+		min-height: clamp(26rem, calc(100vh - 22rem), 46rem);
+	}
+}
+
+@media (min-width: 100rem) {
+	.hue-layout {
+		grid-template-columns: minmax(21rem, 25rem) minmax(0, 1fr);
+	}
+}
+
+@media (max-width: 37.5rem) {
+	.hue-page {
+		padding: 0.75rem 0.75rem 2.5rem;
+	}
+
+	.hue-panel,
+	.hue-detail {
+		padding: 0.6875rem 0.75rem 0.75rem;
+	}
+
+	.hue-results {
+		max-height: 11rem;
+	}
+
+	.hue-map {
+		min-height: 62vh;
+	}
+}
