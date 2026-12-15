@@ -1,47 +1,116 @@
 "use client";
 
 import "wemap-gl-js/wemap-gl.css";
-import { useCallback, useEffect, useRef, useState } from "react";
-import type { MapProps, Selection } from "./model";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useLocale } from "../../lib/i18n/provider";
+import { hueBasemapAttribution } from "./hue-basemap";
+import type { Basemap, MapProps, Selection } from "./model";
 import {
-	WemapUnsupportedError,
 	createWemapRenderer,
-	wemapFindFeature,
 	type WemapHit,
 	type WemapRenderer,
+	WemapUnsupportedError,
+	wemapFindFeature,
 } from "./wemap-map";
+import { wardDetail } from "./workspace-data";
 
 type Status = "loading" | "ready" | "unsupported" | "error";
+type BasemapStatus = "idle" | "loading" | "failed";
 
-const attribution = [
-	{
-		label: "© OpenStreetMap contributors · ODbL 1.0",
-		href: "https://www.openstreetmap.org/copyright",
+const copy = {
+	vi: {
+		mapLabel: "Bản đồ toàn thành phố Huế",
+		sdk: "WeMap SDK · Phím + / − / 0",
+		zoomIn: "Phóng to",
+		zoomOut: "Thu nhỏ",
+		reset: "Toàn thành phố",
+		labelsToggle: "Bật, tắt nhãn địa danh",
+		labelsOn: "Nhãn: bật",
+		labelsOff: "Nhãn: tắt",
+		basemapToggle: "Đổi nền bản đồ",
+		basemapLocal: "Nền: tối giản",
+		basemapWemap: "Nền: WeMap",
+		basemapLoading: "Đang tải nền WeMap…",
+		basemapFailed: "Không tải được nền WeMap. Bản đồ vẫn dùng nền tối giản.",
+		retry: "Thử lại",
+		loading: "Đang dựng bản đồ…",
+		unsupported: "Trình duyệt này không hỗ trợ bản đồ WebGL.",
+		error: "Không dựng được bản đồ. Bạn vẫn có thể tìm kiếm và xem chi tiết.",
+		hoverHint: "Rê chuột lên phường, xã để xem nhanh số liệu.",
+		population: "Dân số hồ sơ",
+		area: "Diện tích",
+		density: "Mật độ",
+		pois: "Điểm dịch vụ",
+		companies: "Điểm công ty (mẫu)",
+		noPoints: "Chưa có điểm trong mẫu",
+		people: "người",
+		km2: "km²",
+		densityUnit: "người/km²",
+		boundaries: "Ranh giới: OCHA HDX · CC BY 3.0 IGO",
+		populationSource: "Dân số: hồ sơ sắp xếp 2025",
 	},
-	{
-		label: "Ranh giới: OCHA HDX · CC BY 3.0 IGO",
-		href: "https://data.humdata.org/dataset/cod-ab-vnm",
+	en: {
+		mapLabel: "Huế city map",
+		sdk: "WeMap SDK · Keys + / − / 0",
+		zoomIn: "Zoom in",
+		zoomOut: "Zoom out",
+		reset: "Whole city",
+		labelsToggle: "Turn place labels on or off",
+		labelsOn: "Labels: on",
+		labelsOff: "Labels: off",
+		basemapToggle: "Change the basemap",
+		basemapLocal: "Basemap: plain",
+		basemapWemap: "Basemap: WeMap",
+		basemapLoading: "Loading the WeMap basemap…",
+		basemapFailed:
+			"The WeMap basemap did not load. The map keeps the plain background.",
+		retry: "Retry",
+		loading: "Building the map…",
+		unsupported: "This browser cannot draw WebGL maps.",
+		error: "The map could not start. Search and the detail panel still work.",
+		hoverHint: "Hover a ward to see quick figures.",
+		population: "Profile population",
+		area: "Area",
+		density: "Density",
+		pois: "Service points",
+		companies: "Company points (sample)",
+		noPoints: "No points in the sample",
+		people: "people",
+		km2: "km²",
+		densityUnit: "people/km²",
+		boundaries: "Boundaries: OCHA HDX · CC BY 3.0 IGO",
+		populationSource: "Population: 2025 arrangement profiles",
 	},
-	{
-		label: "Dân số: hồ sơ sắp xếp 2025",
-		href: "https://sapnhap.bando.com.vn/",
-	},
-];
+} as const;
 
-const copy: Record<Exclude<Status, "ready">, string> = {
-	loading: "Đang dựng bản đồ…",
-	unsupported: "Trình duyệt này không hỗ trợ bản đồ WebGL.",
-	error: "Không dựng được bản đồ. Bạn vẫn có thể tìm kiếm và xem chi tiết.",
-};
+const attributionHrefs = {
+	osm: "https://www.openstreetmap.org/copyright",
+	boundaries: "https://data.humdata.org/dataset/cod-ab-vnm",
+	population: "https://sapnhap.bando.com.vn/",
+} as const;
 
 /**
  * The Huế city map. It draws only the GeoJSON handed in by the page, so it needs
- * no map key and makes no tile request; everything local stays selectable.
+ * no map key and makes no tile request; the WeMap street basemap is opt-in and
+ * read through the same-origin proxy. Everything local stays selectable.
  */
-export function HueMap({ data, visible, selection, onSelect }: MapProps) {
+export function HueMap({
+	data,
+	visible,
+	selection,
+	onSelect,
+	opacity,
+	selectedCodes,
+}: MapProps) {
+	const locale = useLocale();
+	const text = copy[locale];
 	const surface = useRef<HTMLDivElement>(null);
 	const renderer = useRef<WemapRenderer | null>(null);
 	const [status, setStatus] = useState<Status>("loading");
+	const [labels, setLabels] = useState(true);
+	const [basemap, setBasemap] = useState<Basemap>("local");
+	const [basemapStatus, setBasemapStatus] = useState<BasemapStatus>("idle");
+	const [hover, setHover] = useState<WemapHit | null>(null);
 
 	const dataRef = useRef(data);
 	const visibleRef = useRef(visible);
@@ -60,6 +129,10 @@ export function HueMap({ data, visible, selection, onSelect }: MapProps) {
 		if (feature) onSelectRef.current({ dataset, feature } as Selection);
 	}, []);
 
+	const hovered = useCallback((next: WemapHit | null) => {
+		setHover(next);
+	}, []);
+
 	useEffect(() => {
 		const element = surface.current;
 		if (!element) return;
@@ -74,6 +147,9 @@ export function HueMap({ data, visible, selection, onSelect }: MapProps) {
 			visible: visibleRef.current,
 			onHit: (event) => {
 				if (!cancelled) hit(event);
+			},
+			onHover: (event) => {
+				if (!cancelled) hovered(event);
 			},
 		})
 			.then((renderer_) => {
@@ -101,8 +177,9 @@ export function HueMap({ data, visible, selection, onSelect }: MapProps) {
 			observer?.disconnect();
 			instance?.dispose();
 			renderer.current = null;
+			setHover(null);
 		};
-	}, [hit]);
+	}, [hit, hovered]);
 
 	useEffect(() => {
 		renderer.current?.setData(data);
@@ -115,6 +192,62 @@ export function HueMap({ data, visible, selection, onSelect }: MapProps) {
 	useEffect(() => {
 		if (status === "ready") renderer.current?.setSelection(selection);
 	}, [selection, status]);
+
+	useEffect(() => {
+		if (status !== "ready") return;
+		renderer.current?.setLabels(labels);
+	}, [labels, status]);
+
+	useEffect(() => {
+		if (status === "ready") renderer.current?.setOpacity(opacity);
+	}, [opacity, status]);
+
+	useEffect(() => {
+		if (status === "ready") renderer.current?.setSelectedCodes(selectedCodes);
+	}, [selectedCodes, status]);
+
+	const applyBasemap = useCallback(async (kind: Basemap) => {
+		const instance = renderer.current;
+		if (!instance) return;
+		if (kind === "local") {
+			await instance.setBasemap("local");
+			return;
+		}
+		setBasemapStatus("loading");
+		try {
+			await instance.setBasemap("wemap");
+			setBasemapStatus("idle");
+		} catch {
+			setBasemapStatus("failed");
+		}
+	}, []);
+
+	useEffect(() => {
+		if (status !== "ready") return;
+		void applyBasemap(basemap);
+	}, [applyBasemap, basemap, status]);
+
+	const format = useMemo(() => {
+		const numbers = new Intl.NumberFormat(locale === "vi" ? "vi-VN" : "en-US", {
+			maximumFractionDigits: 2,
+		});
+		return (value: number) => numbers.format(value);
+	}, [locale]);
+
+	// Quick facts come from the source features, not a second derived store.
+	const facts = useMemo(() => {
+		if (!hover) return null;
+		const feature = wemapFindFeature(data, "wards", hover.id);
+		if (!feature) return null;
+		const detail = wardDetail(feature, data);
+		const density =
+			detail.population !== null &&
+			detail.areaKm2 !== null &&
+			detail.areaKm2 > 0
+				? detail.population / detail.areaKm2
+				: null;
+		return { ...detail, density };
+	}, [hover, data]);
 
 	const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
 		if (
@@ -138,14 +271,27 @@ export function HueMap({ data, visible, selection, onSelect }: MapProps) {
 		}
 	};
 
-	const fallbackText = status === "ready" ? null : copy[status];
+	const fallbackText = status === "ready" ? null : text[status];
 	const showFallback = fallbackText !== null;
+	const attribution: { label: string; href: string }[] = [
+		{
+			label: "© OpenStreetMap contributors · ODbL 1.0",
+			href: attributionHrefs.osm,
+		},
+		{ label: text.boundaries, href: attributionHrefs.boundaries },
+		{ label: text.populationSource, href: attributionHrefs.population },
+	];
+	if (basemap === "wemap")
+		attribution.push({
+			label: hueBasemapAttribution[locale],
+			href: hueBasemapAttribution.href,
+		});
 
 	return (
 		<div
 			onKeyDown={onKeyDown}
 			role="group"
-			aria-label="Bản đồ toàn thành phố Huế"
+			aria-label={text.mapLabel}
 			style={{
 				position: "relative",
 				display: "flex",
@@ -156,17 +302,17 @@ export function HueMap({ data, visible, selection, onSelect }: MapProps) {
 			}}
 		>
 			<div className="hue-tools">
-				<span>WeMap SDK · Phím + / − / 0</span>
+				<span>{text.sdk}</span>
 				<button
 					type="button"
-					aria-label="Phóng to"
+					aria-label={text.zoomIn}
 					onClick={() => renderer.current?.zoomBy(1)}
 				>
 					+
 				</button>
 				<button
 					type="button"
-					aria-label="Thu nhỏ"
+					aria-label={text.zoomOut}
 					onClick={() => renderer.current?.zoomBy(-1)}
 				>
 					−
@@ -178,7 +324,23 @@ export function HueMap({ data, visible, selection, onSelect }: MapProps) {
 						renderer.current?.fitCity();
 					}}
 				>
-					Toàn thành phố
+					{text.reset}
+				</button>
+				<button
+					type="button"
+					aria-pressed={labels}
+					aria-label={text.labelsToggle}
+					onClick={() => setLabels(!labels)}
+				>
+					{labels ? text.labelsOn : text.labelsOff}
+				</button>
+				<button
+					type="button"
+					aria-pressed={basemap === "wemap"}
+					aria-label={text.basemapToggle}
+					onClick={() => setBasemap(basemap === "wemap" ? "local" : "wemap")}
+				>
+					{basemap === "wemap" ? text.basemapWemap : text.basemapLocal}
 				</button>
 			</div>
 			<div
@@ -192,6 +354,53 @@ export function HueMap({ data, visible, selection, onSelect }: MapProps) {
 					opacity: showFallback ? 0 : 1,
 				}}
 			/>
+			{facts && status === "ready" ? (
+				<div
+					aria-hidden="true"
+					data-map-hover={facts.code || undefined}
+					style={{
+						position: "absolute",
+						insetBlockStart: "3rem",
+						insetInlineEnd: "0.5rem",
+						maxInlineSize: "min(15rem, 60vw)",
+						padding: "0.5rem 0.625rem",
+						borderRadius: "0.5rem",
+						background: "var(--lane-card)",
+						color: "var(--lane-ink)",
+						fontSize: "0.78rem",
+						lineHeight: 1.45,
+						pointerEvents: "none",
+						boxShadow: "0 2px 8px rgb(20 45 67 / 18%)",
+					}}
+				>
+					<strong style={{ display: "block" }}>
+						{facts.name || facts.code || text.noPoints}
+					</strong>
+					<div>
+						{text.population}:{" "}
+						{facts.population === null
+							? "—"
+							: `${format(facts.population)} ${text.people}`}
+					</div>
+					<div>
+						{text.area}:{" "}
+						{facts.areaKm2 === null
+							? "—"
+							: `${format(facts.areaKm2)} ${text.km2}`}
+					</div>
+					<div>
+						{text.density}:{" "}
+						{facts.density === null
+							? "—"
+							: `${format(facts.density)} ${text.densityUnit}`}
+					</div>
+					<div>
+						{facts.hasPoints
+							? `${text.pois}: ${format(facts.pois)} · ${text.companies}: ${format(facts.companies)}`
+							: text.noPoints}
+					</div>
+				</div>
+			) : null}
 			{showFallback && (
 				<p
 					role="status"
@@ -211,6 +420,37 @@ export function HueMap({ data, visible, selection, onSelect }: MapProps) {
 					{fallbackText}
 				</p>
 			)}
+			{basemapStatus === "failed" || basemapStatus === "loading" ? (
+				<p
+					role="status"
+					data-basemap-status={basemapStatus}
+					style={{
+						display: "flex",
+						alignItems: "center",
+						gap: "0.5rem",
+						margin: 0,
+						padding: "0.25rem 0.5rem",
+						fontSize: "0.75rem",
+						color: "var(--lane-ink-2)",
+					}}
+				>
+					{basemapStatus === "failed"
+						? text.basemapFailed
+						: text.basemapLoading}
+					{basemapStatus === "failed" ? (
+						<button
+							type="button"
+							className="hue-retry"
+							onClick={() => {
+								setBasemapStatus("idle");
+								setBasemap("wemap");
+							}}
+						>
+							{text.retry}
+						</button>
+					) : null}
+				</p>
+			) : null}
 			<p
 				style={{
 					display: "flex",
@@ -233,6 +473,7 @@ export function HueMap({ data, visible, selection, onSelect }: MapProps) {
 						{link.label}
 					</a>
 				))}
+				<span>{text.hoverHint}</span>
 			</p>
 		</div>
 	);

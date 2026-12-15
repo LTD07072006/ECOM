@@ -1,7 +1,9 @@
 "use client";
 
 import type { BBox, Feature, FeatureCollection, Geometry } from "geojson";
+import { loadHueBasemap } from "./hue-basemap";
 import {
+	type Basemap,
 	bands,
 	colors,
 	type Data,
@@ -17,6 +19,9 @@ export const wemapSelectionPaint = colors.alley;
 export const wemapDefaultCenter: [number, number] = [107.5909, 16.4637];
 const datasets: Dataset[] = ["city", "wards", "roads", "pois", "companies"];
 const selectionSource = "hue-selection";
+const hoverSource = "hue-hover";
+/** Basemap layers are inserted under this one, i.e. under every data layer. */
+const basemapAnchor = "hue-wards-fill";
 const emptyCollection: FeatureCollection = {
 	type: "FeatureCollection",
 	features: [],
@@ -45,6 +50,32 @@ export function wemapPopulationExpression(): WemapExpression {
 	for (const band of bands.slice(1)) step.push(band.min, band.color);
 	return step;
 }
+
+export const wemapDefaultFillOpacity = 0.82;
+
+/**
+ * A legend metric decorates each ward with `properties.fillColor` (CSS hex).
+ * When present it wins; otherwise the population bands still paint the fill.
+ * Contract: an invalid colour here is an SDK style error, so decorators must
+ * hand over a hex string.
+ */
+export function wemapFillColorExpression(): WemapExpression {
+	return ["coalesce", ["get", "fillColor"], wemapPopulationExpression()];
+}
+
+/** Clamps the optional opacity prop; a missing or non-finite value is ignored. */
+export function wemapFillOpacity(value?: number): number {
+	if (typeof value !== "number" || !Number.isFinite(value))
+		return wemapDefaultFillOpacity;
+	return Math.min(1, Math.max(0, value));
+}
+
+/** First zoom at which each dataset is worth naming. */
+export const wemapLabelZoom = {
+	wards: 8,
+	points: 13,
+	streets: 15,
+} as const;
 
 /** Inline style: light solid background and nothing that leaves the page. */
 export function wemapStyle(): Record<string, unknown> {
@@ -124,7 +155,7 @@ function pointName(dataset: "pois" | "companies", source: string) {
 		id: `hue-${dataset}-name`,
 		type: "symbol",
 		source,
-		minzoom: company ? 0 : 13,
+		minzoom: company ? 0 : wemapLabelZoom.points,
 		filter: pointNameFilter(),
 		layout: {
 			"text-field": ["get", "name"],
@@ -144,6 +175,60 @@ function pointName(dataset: "pois" | "companies", source: string) {
 }
 
 /**
+ * One label per ward, placed by the SDK at the polygon's interior point, so it
+ * never hangs outside the boundary. Collision is left on: two labels cannot
+ * stack, and the larger population wins the overlap.
+ */
+function wardLabel(source: string) {
+	return {
+		id: "hue-wards-label",
+		type: "symbol",
+		source,
+		minzoom: wemapLabelZoom.wards,
+		filter: ["!=", ["get", "name"], ""],
+		layout: {
+			"text-field": ["get", "name"],
+			"text-font": ["Arial Bold"],
+			"text-size": ["interpolate", ["linear"], ["zoom"], 8, 11, 11, 13, 14, 15],
+			"text-max-width": 9,
+			"text-padding": 6,
+			"text-allow-overlap": false,
+			"symbol-sort-key": ["-", 0, ["coalesce", ["get", "population"], 0]],
+		},
+		paint: {
+			"text-color": "#0f2f45",
+			"text-halo-color": "#ffffff",
+			"text-halo-width": 1.8,
+		},
+	};
+}
+
+/** Street names along the line itself, only once the grid is legible. */
+function roadLabel(source: string) {
+	return {
+		id: "hue-roads-label",
+		type: "symbol",
+		source,
+		minzoom: wemapLabelZoom.streets,
+		filter: ["!=", ["get", "name"], ""],
+		layout: {
+			"text-field": ["get", "name"],
+			"text-font": ["Arial"],
+			"text-size": 11,
+			"symbol-placement": "line",
+			"text-max-angle": 35,
+			"text-padding": 2,
+			"text-allow-overlap": false,
+		},
+		paint: {
+			"text-color": "#5a3a1c",
+			"text-halo-color": "#ffffff",
+			"text-halo-width": 1.6,
+		},
+	};
+}
+
+/**
  * Layer stack in draw order. Roads open up by zoom and alleys only appear once
  * the street grid is legible, so a small map does not become a moiré of lanes.
  */
@@ -155,9 +240,17 @@ export function wemapLayers(): Record<string, unknown>[] {
 			type: "fill",
 			source: sources.wards,
 			paint: {
-				"fill-color": wemapPopulationExpression(),
-				"fill-opacity": 0.82,
+				"fill-color": wemapFillColorExpression(),
+				"fill-opacity": wemapDefaultFillOpacity,
 			},
+		},
+		// Transparent hit target: ward interiors stay selectable while the fill
+		// is off and only the outlines are drawn.
+		{
+			id: "hue-wards-hit",
+			type: "fill",
+			source: sources.wards,
+			paint: { "fill-color": "#000000", "fill-opacity": 0 },
 		},
 		lineLayer("hue-city-line", sources.city, {
 			lineColor: colors.city,
@@ -181,6 +274,7 @@ export function wemapLayers(): Record<string, unknown>[] {
 			),
 			opacity: 0.7,
 		}),
+		wardLabel(sources.wards),
 		lineLayer("hue-roads-thoroughfare", sources.roads, {
 			filter: ["in", ["get", "kind"], ["literal", thoroughfares]],
 			lineColor: colors.roads,
@@ -221,6 +315,7 @@ export function wemapLayers(): Record<string, unknown>[] {
 			dasharray: [2, 1.2],
 			opacity: 0.95,
 		}),
+		roadLabel(sources.roads),
 		{
 			id: "hue-pois-dot",
 			type: "circle",
@@ -255,6 +350,18 @@ export function wemapLayers(): Record<string, unknown>[] {
 		},
 		pointName("pois", sources.pois),
 		pointName("companies", sources.companies),
+		lineLayer("hue-selected-wards-line", sources.wards, {
+			filter: wemapMultiSelectFilter([]),
+			lineColor: wemapSelectionPaint,
+			lineWidth: 2.5,
+			opacity: 1,
+		}),
+		// Hover is a thin outline only, never the selection's heavy overlay.
+		lineLayer("hue-hover-line", hoverSource, {
+			lineColor: colors.wards,
+			lineWidth: 1.5,
+			opacity: 1,
+		}),
 		{
 			id: "hue-selected-fill",
 			type: "fill",
@@ -285,6 +392,7 @@ export function wemapLayers(): Record<string, unknown>[] {
 export function wemapLayerDatasets(): Record<string, Dataset> {
 	return {
 		"hue-wards-fill": "wards",
+		"hue-wards-hit": "wards",
 		"hue-city-line": "city",
 		"hue-wards-line": "wards",
 		"hue-roads-thoroughfare": "roads",
@@ -297,21 +405,80 @@ export function wemapLayerDatasets(): Record<string, Dataset> {
 	};
 }
 
+/**
+ * A point or line under the cursor beats the ward it sits in, whatever order
+ * the renderer reports: clicking a POI inside a ward selects the POI.
+ */
+export function wemapPickHit(layerIds: (string | undefined)[]): string | null {
+	const byLayer = wemapLayerDatasets();
+	const specific = layerIds.find(
+		(id) => id !== undefined && (byLayer[id] ?? "wards") !== "wards",
+	);
+	return specific ?? layerIds[0] ?? null;
+}
+
+/**
+ * Queryable layers for the layers that are currently on: the SDK still returns
+ * features of a hidden layer, so the switcher is applied before querying.
+ */
+export function wemapHitLayers(visible: Record<Layer, boolean>): string[] {
+	const shown = wemapLayerVisibility(visible);
+	return Object.keys(wemapLayerDatasets()).filter((id) => shown[id] === true);
+}
+
+/** Outline filter for a set of ward codes or ids; an empty set matches none. */
+export function wemapMultiSelectFilter(
+	codes: readonly string[],
+): Parameters<WemapMap["setFilter"]>[1] {
+	return [
+		"any",
+		["in", ["get", "code"], ["literal", [...codes]]],
+		["in", ["get", "id"], ["literal", [...codes]]],
+	];
+}
+
+/**
+ * The zoom at which a selected feature is actually drawn: a searched alley is
+ * invisible below 14, so fitting must not settle lower than that.
+ */
+export function wemapMinVisibleZoom(
+	dataset: Dataset,
+	feature?: Feature,
+): number {
+	switch (dataset) {
+		case "roads":
+			return feature?.properties?.alley === true ? 14 : 13;
+		case "pois":
+			return wemapLabelZoom.points;
+		case "companies":
+			return 12;
+		case "wards":
+			return 10;
+		default:
+			return 9;
+	}
+}
+
 /** Visibility rules: population is the ward fill, ward lines stay independent. */
 export function wemapLayerVisibility(
 	visible: Record<Layer, boolean>,
+	labelsOn = true,
 ): Record<string, boolean> {
 	return {
 		"hue-wards-fill": visible.population,
+		"hue-wards-hit": visible.wards || visible.population,
 		"hue-wards-line": visible.wards,
+		"hue-wards-label": visible.wards && labelsOn,
 		"hue-city-line": visible.city,
 		"hue-roads-thoroughfare": visible.roads,
 		"hue-roads-street": visible.roads,
 		"hue-roads-alley": visible.roads,
+		"hue-roads-label": visible.roads && labelsOn,
 		"hue-pois-dot": visible.pois,
-		"hue-pois-name": visible.pois,
-		"hue-companies-name": visible.companies,
+		"hue-pois-name": visible.pois && labelsOn,
+		"hue-companies-name": visible.companies && labelsOn,
 		"hue-companies-dot": visible.companies,
+		"hue-selected-wards-line": visible.wards,
 	};
 }
 
@@ -417,7 +584,12 @@ export type WemapHit = { dataset: Dataset; id: string };
 export type WemapRenderer = {
 	setData(data: Data): void;
 	setVisible(visible: Record<Layer, boolean>): void;
+	setLabels(labelsOn: boolean): void;
+	setOpacity(opacity?: number): void;
+	setSelectedCodes(codes?: string[]): void;
 	setSelection(selection: Selection | null): void;
+	/** Resolves once the basemap is drawn; rejects when it cannot be loaded. */
+	setBasemap(kind: Basemap): Promise<void>;
 	fitCity(): void;
 	zoomBy(delta: number): void;
 	resize(): void;
@@ -450,6 +622,7 @@ export async function createWemapRenderer(
 		visible: Record<Layer, boolean>;
 		cancelled: () => boolean;
 		onHit: (hit: WemapHit) => void;
+		onHover?: (hit: WemapHit | null) => void;
 	},
 ): Promise<WemapRenderer> {
 	// SAFETY: the SDK's style/option types are structural overloads of the plain
@@ -480,6 +653,8 @@ export async function createWemapRenderer(
 		throw error;
 	}
 	let current = options.data;
+	let currentVisible = options.visible;
+	let labelsOn = true;
 
 	const sources = wemapSourceIds();
 	// SAFETY: GeoJSON sources and the layer spec literals below match the SDK
@@ -496,6 +671,11 @@ export async function createWemapRenderer(
 		type: "geojson",
 		data: emptyCollection,
 	} as unknown as WemapSourceSpec);
+	// SAFETY: one hovered ward polygon, drawn as a thin outline.
+	map.addSource(hoverSource, {
+		type: "geojson",
+		data: emptyCollection,
+	} as unknown as WemapSourceSpec);
 	for (const layer of wemapLayers()) {
 		// SAFETY: each spec follows the documented layer schema; the SDK keeps the
 		// matching types private inside its bundled declaration file.
@@ -503,21 +683,71 @@ export async function createWemapRenderer(
 	}
 
 	const layerDatasets = wemapLayerDatasets();
-	const hitLayers = Object.keys(layerDatasets);
+	// Resolve a screen point to one feature, preferring a point or line over the
+	// ward fill it sits on.
+	const resolve = (x: number, y: number): WemapHit | null => {
+		const queryable = wemapHitLayers(currentVisible);
+		if (!queryable.length) return null;
+		const hits = map.queryRenderedFeatures([x, y], { layers: queryable });
+		const layerId = wemapPickHit(hits.map((hit) => hit.layer?.id));
+		if (!layerId) return null;
+		const feature = hits.find((hit) => hit.layer?.id === layerId);
+		return {
+			dataset: layerDatasets[layerId] ?? "wards",
+			id: String(feature?.properties?.id ?? ""),
+		};
+	};
 	map.on("click", (event: { point: { x: number; y: number } }) => {
-		const [hit] = map.queryRenderedFeatures([event.point.x, event.point.y], {
-			layers: hitLayers,
-		});
-		if (!hit) {
-			options.onHit({ dataset: "wards", id: "" });
-			return;
-		}
-		const dataset = layerDatasets[hit.layer?.id ?? ""] ?? "wards";
-		options.onHit({ dataset, id: String(hit.properties?.id ?? "") });
+		options.onHit(
+			resolve(event.point.x, event.point.y) ?? { dataset: "wards", id: "" },
+		);
 	});
 
+	// Hover only outlines the ward under the cursor, so the card stays short.
+	const setHovered = (feature: Feature | null) => {
+		const source = map.getSource(hoverSource) as
+			| { setData?: (data: FeatureCollection) => void }
+			| undefined;
+		const polygon =
+			feature?.geometry.type === "Polygon" ||
+			feature?.geometry.type === "MultiPolygon";
+		source?.setData?.(
+			feature && polygon
+				? { type: "FeatureCollection", features: [feature] }
+				: emptyCollection,
+		);
+	};
+	const wardAt = (x: number, y: number): string => {
+		// One fill layer, forty polygons: cheap enough to run on every pointer move.
+		const wardLayers = wemapHitLayers(currentVisible).filter(
+			(id) => layerDatasets[id] === "wards",
+		);
+		if (!wardLayers.length) return "";
+		const [hit] = map.queryRenderedFeatures([x, y], { layers: wardLayers });
+		return hit ? String(hit.properties?.id ?? "") : "";
+	};
+	let hovered = "";
+	const clearHover = () => {
+		if (!hovered) return;
+		hovered = "";
+		map.getCanvas().style.cursor = "";
+		setHovered(null);
+		options.onHover?.(null);
+	};
+	map.on("mousemove", (event: { point: { x: number; y: number } }) => {
+		const id = wardAt(event.point.x, event.point.y);
+		if (id === hovered) return;
+		hovered = id;
+		map.getCanvas().style.cursor = id ? "pointer" : "";
+		setHovered(id ? wemapFindFeature(current, "wards", id) : null);
+		options.onHover?.(id ? { dataset: "wards", id } : null);
+	});
+	map.on("mouseleave", clearHover);
+
 	const applyVisible = (visible: Record<Layer, boolean>) => {
-		for (const [id, shown] of Object.entries(wemapLayerVisibility(visible))) {
+		for (const [id, shown] of Object.entries(
+			wemapLayerVisibility(visible, labelsOn),
+		)) {
 			map.setLayoutProperty(id, "visibility", shown ? "visible" : "none");
 		}
 	};
@@ -571,7 +801,20 @@ export async function createWemapRenderer(
 	fit(options.data);
 
 	let disposed = false;
-	let selected: Selection | null = null;
+	let basemapLayers: string[] = [];
+	let basemapSources: string[] = [];
+	let basemapRequest = 0;
+	const clearBasemap = () => {
+		for (const id of [...basemapLayers].reverse()) {
+			if (map.getLayer(id)) map.removeLayer(id);
+		}
+		for (const id of basemapSources) {
+			if (map.getSource(id)) map.removeSource(id);
+		}
+		basemapLayers = [];
+		basemapSources = [];
+	};
+
 	return {
 		setData(data: Data) {
 			if (disposed) return;
@@ -588,16 +831,35 @@ export async function createWemapRenderer(
 			if (needsFit) fit(current);
 		},
 		setVisible(visible: Record<Layer, boolean>) {
-			if (!disposed) applyVisible(visible);
+			if (disposed) return;
+			currentVisible = visible;
+			applyVisible(visible);
+		},
+		setLabels(next: boolean) {
+			if (disposed) return;
+			labelsOn = next;
+			applyVisible(currentVisible);
+		},
+		setOpacity(opacity?: number) {
+			if (!disposed)
+				map.setPaintProperty(
+					"hue-wards-fill",
+					"fill-opacity",
+					wemapFillOpacity(opacity),
+				);
+		},
+		setSelectedCodes(codes?: string[]) {
+			if (disposed) return;
+			map.setFilter(
+				"hue-selected-wards-line",
+				wemapMultiSelectFilter(codes ?? []),
+			);
 		},
 		setSelection(selection: Selection | null) {
 			if (disposed) return;
-			selected = selection;
 			applySelection(selection);
-			if (!selection) {
-				fit(current);
-				return;
-			}
+			// Clearing a selection leaves the camera where the user put it.
+			if (!selection) return;
 			const bounds = wemapBounds({
 				type: "FeatureCollection",
 				features: [selection.feature],
@@ -610,6 +872,34 @@ export async function createWemapRenderer(
 					maxZoom: 16.5,
 				} as never,
 			);
+			// A long alley fits below the zoom its own layer starts at.
+			const minZoom = wemapMinVisibleZoom(selection.dataset, selection.feature);
+			if (map.getZoom() < minZoom) map.jumpTo({ zoom: minZoom });
+		},
+		async setBasemap(kind: Basemap) {
+			if (disposed) return;
+			const request = ++basemapRequest;
+			clearBasemap();
+			if (kind === "local") return;
+			const { sources: styleSources, layers } = await loadHueBasemap();
+			if (disposed || request !== basemapRequest) return;
+			try {
+				for (const [id, source] of Object.entries(styleSources)) {
+					// SAFETY: the proxy's style loader hands back resolved vector sources, the
+					// same shape the SDK's addSource takes; the SDK keeps its types private.
+					map.addSource(id, source as unknown as WemapSourceSpec);
+					basemapSources.push(id);
+				}
+				for (const layer of layers) {
+					// SAFETY: geometry-only style layers from the same style document, so
+					// their fields are exactly the SDK's layer schema.
+					map.addLayer(layer as unknown as WemapLayerSpec, basemapAnchor);
+					basemapLayers.push(layer.id);
+				}
+			} catch (error) {
+				clearBasemap();
+				throw error;
+			}
 		},
 		fitCity() {
 			if (!disposed) fit(current);
@@ -618,9 +908,8 @@ export async function createWemapRenderer(
 			if (!disposed) map.zoomTo(map.getZoom() + delta);
 		},
 		resize() {
-			if (disposed) return;
-			map.resize();
-			if (!selected) fit(current);
+			// Resize redraws the canvas only; the camera stays where it is.
+			if (!disposed) map.resize();
 		},
 		dispose() {
 			if (disposed) return;
