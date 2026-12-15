@@ -72,12 +72,16 @@ cd dist/hue-demo && python3 -m http.server 8791 --bind 127.0.0.1
 
 ### Chụp lại bản demo sau khi triển khai
 
-`scripts/hue-demo-capture.ts` chỉ đọc: đặt cookie ngôn ngữ `vi`, không đăng nhập, không gửi bí mật, không ghi gì lên máy chủ. Màn hình lưu vào `dist/hue-demo-capture/` (bị gitignore). Mặc định trỏ vào bản dựng cục bộ; sau khi phụ huynh triển khai, thêm `--base`:
+`scripts/hue-demo-capture.ts` chỉ đọc: đặt cookie ngôn ngữ `vi`, không đăng nhập, không gửi bí mật, không ghi gì lên máy chủ. Màn hình lưu vào `dist/hue-demo-capture/` (bị gitignore). Mặc định trỏ vào bản dựng cục bộ; sau khi triển khai, thêm `--base`:
 
 ```bash
 bun run scripts/hue-demo-capture.ts --base https://ecommerce-int3506e.tretrauit.me
 ```
 
 Lệnh mở `/hue?industry=cafe&poimode=heat&survey=107.5756567,16.4691946;107.5954703,16.4695871&radius=1`, đợi hàng thống kê hiện `30.444`, `2.935`, `968`, kiểm tra chế độ nhiệt báo `318` điểm và hai tâm báo `56`/`96` quán, rồi mở slide bằng `file://` để chụp. Trình duyệt lấy từ `E2E_CHROMIUM_PATH` hoặc mặc định `~/.cache/ms-playwright/chromium-1248/chrome-linux64/chrome`; đổi bằng `--chromium`. Bất kỳ chỉ tiêu nào lệch thì lệnh thoát mã 1, nên ảnh chụp chỉ được coi là bằng chứng khi lệnh PASS.
+
+### Quay lại sau khi xác nhận bản triển khai
+
+Quay ở 1366×768, hồ sơ sạch, không dùng phiên có khảo sát riêng. Mở `/hue` và xác nhận tiếng Việt, sáu lớp cùng nền WeMap hoặc ghi rõ nền tối giản. Tắt rồi bật **Quán cà phê** để thấy số ghim đổi. Trong **Kinh doanh**, lần lượt chọn `nguyen danh` và `Mitsubishi Huế`, chỉ rõ nguồn và hình minh họa. Đóng thẻ, chọn **Chấm vị trí → So sánh 3 quán mẫu**, đọc ba điểm ở 1 km (64,21 / 64,61 / 63,95), chuyển 500 m rồi về 1 km. Bấm **Trở lại bản đồ** và chờ thấy A/B/C. Trong **Khám phá Huế**, chọn Ngọ Môn rồi Kỳ Đài, cho thấy tác giả ảnh và liên kết chỉ đường. Không dùng lại video của mốc `cee80b7`.
 
 Con số ba quán trong [bộ slide](hue-demo.html) không lấy từ ảnh chụp mà tính lại từ `public/hue/`: `bun run scripts/check-hue-demo.ts` so từng ô của bảng với `scoreSites` và so các chỉ tiêu lớp dữ liệu, gồm `951` điểm Overture, `17` node OSM, `35/40` địa bàn có điểm kinh doanh và `27` nhóm ngành.

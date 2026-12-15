@@ -87,6 +87,32 @@ test("Huế puts the map before statistics and locates company and café sources
 	}
 });
 
+test("Huế keeps legend counts, hidden categories and selected POIs in sync", async ({
+	page,
+}) => {
+	await page.goto(base + "/hue?lang=vi&review=1&sel=pois:node/9852477504");
+	const legend = page.locator(".hue-market-categories");
+	const cafe = legend.locator('[data-category="cafe"]');
+	await expect(legend).toContainText("Điểm công ty OSM (19)", {
+		timeout: 30000,
+	});
+	await expect(legend).toContainText("Cơ sở Overture (951)");
+	await expect(cafe).toContainText("(318)");
+	await expect(page.locator(".hue-focus")).toContainText("Mọt");
+	await cafe.locator("input").uncheck();
+	await expect(cafe).toContainText("(0)");
+	await expect(page.locator(".hue-focus")).toHaveCount(0);
+	await expect(page).toHaveURL(
+		(url) =>
+			url.searchParams.get("hidepoi") === "cafe" &&
+			!url.searchParams.has("sel"),
+	);
+	await page.reload();
+	await expect(cafe.locator("input")).not.toBeChecked();
+	await cafe.locator("input").check();
+	await expect(cafe).toContainText("(318)");
+});
+
 test("Huế does not mount or call the chat assistant", async ({ page }) => {
 	const requests: string[] = [];
 	page.on("request", (request) => {
