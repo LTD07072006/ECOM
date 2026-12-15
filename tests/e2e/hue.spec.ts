@@ -243,6 +243,35 @@ test("Huế measures without selecting a ward and hides private survey coordinat
 	await expect(page).toHaveURL(/survey=/);
 });
 
+test("Huế expands a real cluster to its source points", async ({ page }) => {
+	await page
+		.context()
+		.addCookies([{ name: "ecom_locale", value: "vi", url: base }]);
+	await page.goto(
+		`${base}/hue?poimode=clusters&lon=107.518412&lat=16.481214&zoom=13&kinds=trade&layers=pois`,
+	);
+	const canvas = page.locator(".hue-map canvas");
+	await expect(canvas).toBeVisible({ timeout: 30000 });
+	await expect(page.locator("[data-map-status]")).toHaveCount(0, {
+		timeout: 30000,
+	});
+	await expect(page.locator("#hue-mode")).toHaveValue("clusters");
+	const share = page.getByRole("button", { name: "Chia sẻ trạng thái bản đồ" });
+	await expect(async () => {
+		await canvas.click();
+		await expect(page.locator("[data-map-overlap]")).toBeVisible({
+			timeout: 1600,
+		});
+	}).toPass({ timeout: 16000 });
+	await share.click();
+	await expect
+		.poll(() => Number(new URL(page.url()).searchParams.get("zoom")))
+		.toBeGreaterThan(13);
+	await expect(page.locator("[data-map-overlap]")).toContainText(
+		"node/14305328595",
+	);
+});
+
 test("Huế exposes individual IDs for overlapping points in cluster mode", async ({
 	page,
 }) => {
