@@ -1,0 +1,702 @@
+/**
+ * Huế destination sights for the /hue fieldwork panel.
+ *
+ * Every record pairs one published map anchor with one Wikimedia Commons
+ * photograph whose licence was read from the file's `imageinfo` metadata and
+ * whose subject was checked by opening the downloaded file. Coordinates are
+ * the OSM object's point, not a surveyed entrance: the marker is a label.
+ *
+ * Eleven records, nine of them anchored in the published `pois.geojson`
+ * snapshot (03/12/2026). Kỳ Đài and Lăng Tự Đức have no POI in that snapshot,
+ * so their OSM coordinates live here and are marked `inPois: false` rather
+ * than being mixed into the analysis layers.
+ */
+
+import type { Locale } from "../../lib/i18n/locale";
+import type { Data, Selection } from "./model";
+import { featureProperties } from "./workspace-data";
+
+export type SightKind =
+	| "gate"
+	| "flag-tower"
+	| "pass"
+	| "pagoda"
+	| "bridge"
+	| "palace"
+	| "museum"
+	| "tomb"
+	| "market";
+
+export type SightSource = {
+	label: Record<Locale, string>;
+	url: string;
+};
+
+/** A claim and the index of the source in the same record's `sources`. */
+export type SightFact = {
+	vi: string;
+	en: string;
+	source: number;
+};
+
+export type SightPhoto = {
+	/** Path under public/, served as a static file; no runtime remote request. */
+	file: string;
+	commons: string;
+	page: string;
+	author: string;
+	license: string;
+	licenseUrl: string;
+	/** Encoded pixels; also the intrinsic size of the <img>. */
+	width: number;
+	height: number;
+	bytes: number;
+	sha256: string;
+	subject: Record<Locale, string>;
+	change: Record<Locale, string>;
+};
+
+export type Sight = {
+	id: string;
+	name: Record<Locale, string>;
+	kind: SightKind;
+	/** Ward code from the published wards layer, point-in-polygon checked. */
+	ward: string;
+	lon: number;
+	lat: number;
+	anchor: { osm: string; inPois: boolean };
+	photo: SightPhoto;
+	facts: readonly SightFact[];
+	sources: readonly SightSource[];
+};
+
+const DOWNSCALED = {
+	vi: "Thu nhỏ còn 900 px chiều rộng và chuyển sang WebP (q68).",
+	en: "Downscaled to 900 px wide and converted to WebP (q68).",
+};
+
+const sources = {
+	unesco: {
+		label: {
+			vi: "UNESCO 678 · Quần thể di tích Cố đô Huế",
+			en: "UNESCO 678 · Complex of Hué Monuments",
+		},
+		url: "https://whc.unesco.org/en/list/678/",
+	},
+	citadel: {
+		label: {
+			vi: "Trung tâm Bảo tồn Di tích Cố đô Huế · Kinh thành",
+			en: "Hue Monuments Conservation Centre · Citadel",
+		},
+		url: "https://hueworldheritage.org.vn/Di-san/Chi-tiet/tid/Di-tich-lich-su-va-kien-truc-nghe-thuat-Quan-the-kien-truc-Co-do-Hue/pid/44B59D2F-3609-4744-9D05-AE7000AD7324/cid/AA5F67C2-26B2-4A9A-B20E-AE660086FE66",
+	},
+	ngoMonTourism: {
+		label: {
+			vi: "Cổng thông tin Du lịch Việt Nam · Ngọ Môn",
+			en: "Vietnam Tourism · Ngọ Môn gate",
+		},
+		url: "https://vietnamtourism.vn/index.php/tourism/items/447/8",
+	},
+	thaiHoaTourism: {
+		label: {
+			vi: "Cổng thông tin Du lịch Việt Nam · Điện Thái Hòa",
+			en: "Vietnam Tourism · Thái Hòa palace",
+		},
+		url: "https://vietnamtourism.vn/index.php/tourism/items/448",
+	},
+	thaiHoaRestoration: {
+		label: {
+			vi: "Bộ VHTTDL · khởi công tu bổ Điện Thái Hòa 2021",
+			en: "Ministry of Culture · 2021 restoration groundbreaking",
+		},
+		url: "https://bvhttdl.gov.vn/khoi-cong-du-an-bao-ton-tu-bo-tong-the-di-tich-dien-thai-hoa-thuoc-dai-noi-hue-20211123200045195.htm",
+	},
+	haiVanPortal: {
+		label: {
+			vi: "Cổng thông tin Đà Nẵng · Di tích quốc gia Hải Vân Quan",
+			en: "Da Nang portal · Hải Vân Quan national monument",
+		},
+		url: "https://danang.gov.vn/vi/w/di-tich-quoc-gia-hai-van-quan",
+	},
+	dongBaPhoto: {
+		label: {
+			vi: "Wikimedia Commons · ảnh bảng hiệu chợ, 7/2024",
+			en: "Wikimedia Commons · market sign photo, July 2024",
+		},
+		url: "https://commons.wikimedia.org/wiki/File:Dong_Ba_Market_(Hue)_-_Chợ_Đông_Ba_Huế_(July_2024)_-_img_02.jpg",
+	},
+} as const;
+
+const osm = (object: string): SightSource => ({
+	label: {
+		vi: `OpenStreetMap · ${object}`,
+		en: `OpenStreetMap · ${object}`,
+	},
+	url: `https://www.openstreetmap.org/${object}`,
+});
+
+export const sights: readonly Sight[] = [
+	{
+		id: "ngo-mon",
+		name: { vi: "Ngọ Môn", en: "Ngọ Môn gate" },
+		kind: "gate",
+		ward: "19753",
+		lon: 107.5790797,
+		lat: 16.4676837,
+		anchor: { osm: "way/172657562", inPois: true },
+		photo: {
+			file: "/hue/sights/ngo-mon.webp",
+			commons:
+				"File:Huế (2024) - Meridian Gate - Ngọ Môn (Hoàng thành Huế) - img 01.jpg",
+			page: "https://commons.wikimedia.org/wiki/File:Huế_(2024)_-_Meridian_Gate_-_Ngọ_Môn_(Hoàng_thành_Huế)_-_img_01.jpg",
+			author: "Chainwit.",
+			license: "CC BY 4.0",
+			licenseUrl: "https://creativecommons.org/licenses/by/4.0/",
+			width: 900,
+			height: 676,
+			bytes: 120668,
+			sha256:
+				"a0ebeb0a61df44cab0fa10101c5bb657b8dd248967b16204166ae6d4bd5f5464",
+			subject: {
+				vi: "Cổng Ngọ Môn nhìn từ sân trước, ảnh chụp năm 2024.",
+				en: "Ngọ Môn gate seen from the forecourt, photographed in 2024.",
+			},
+			change: DOWNSCALED,
+		},
+		facts: [
+			{
+				vi: "Xây năm 1833, triều Minh Mạng.",
+				en: "Built in 1833, under Minh Mạng.",
+				source: 1,
+			},
+			{
+				vi: "Là cổng chính ở mặt nam Hoàng thành, trong dải phòng thủ ngoài cùng của Kinh thành.",
+				en: "The main gate on the south side of the Imperial City, in the outermost defence band of the Citadel.",
+				source: 2,
+			},
+			{
+				vi: "Thuộc khu vực Kinh thành mà UNESCO ghi danh năm 1993 theo tiêu chí (iv).",
+				en: "Part of the Citadel area inscribed by UNESCO in 1993 under criterion (iv).",
+				source: 3,
+			},
+		],
+		sources: [
+			osm("way/172657562"),
+			sources.ngoMonTourism,
+			sources.citadel,
+			sources.unesco,
+		],
+	},
+	{
+		id: "ky-dai",
+		name: { vi: "Kỳ Đài", en: "Kỳ Đài flag tower" },
+		kind: "flag-tower",
+		ward: "19753",
+		lon: 107.580276,
+		lat: 16.466352,
+		anchor: { osm: "way/218427614", inPois: false },
+		photo: {
+			file: "/hue/sights/ky-dai.webp",
+			commons: "File:Vietnam, Hue, Citadel, Flag Tower of Huế.jpg",
+			page: "https://commons.wikimedia.org/wiki/File:Vietnam,_Hue,_Citadel,_Flag_Tower_of_Huế.jpg",
+			author: "Vyacheslav Argenberg",
+			license: "CC BY 4.0",
+			licenseUrl: "https://creativecommons.org/licenses/by/4.0/",
+			width: 900,
+			height: 600,
+			bytes: 47950,
+			sha256:
+				"b74b8f1cb7eecade873d91f12c59732065edfdd0cac99686efb72f33b808af33",
+			subject: {
+				vi: "Bệ Kỳ Đài; Ngọ Môn ở bên phải khung hình.",
+				en: "The Kỳ Đài base, with Ngọ Môn at the right of the frame.",
+			},
+			change: DOWNSCALED,
+		},
+		facts: [
+			{
+				vi: "Lớp POI đã phát hành không có điểm này; toạ độ lấy từ đối tượng OSM ghi name=Kỳ Đài, man_made=tower.",
+				en: "The published POI layer has no such point; the coordinates come from the OSM object tagged name=Kỳ Đài, man_made=tower.",
+				source: 0,
+			},
+			{
+				vi: "Kinh thành Huế khởi công năm 1805, hoàn thành năm 1832, có 10 cửa chính cùng hệ thống vọng canh và hào nước.",
+				en: "The Huế Citadel broke ground in 1805 and was completed in 1832, with 10 main gates plus a watch-post system and water moat.",
+				source: 1,
+			},
+			{
+				vi: "Quần thể di tích Cố đô Huế được UNESCO ghi danh năm 1993 theo tiêu chí (iv).",
+				en: "The Complex of Hué Monuments was inscribed by UNESCO in 1993 under criterion (iv).",
+				source: 2,
+			},
+		],
+		sources: [osm("way/218427614"), sources.citadel, sources.unesco],
+	},
+	{
+		id: "hai-van-quan",
+		name: { vi: "Hải Vân Quan", en: "Hải Vân Quan pass gate" },
+		kind: "pass",
+		ward: "20137",
+		lon: 108.13129,
+		lat: 16.1877471,
+		anchor: { osm: "way/466418347", inPois: true },
+		photo: {
+			file: "/hue/sights/hai-van-quan.webp",
+			commons:
+				"File:Fortress on top of the Hai Van Pass - Hải Vân Quan (2024) - img 08.jpg",
+			page: "https://commons.wikimedia.org/wiki/File:Fortress_on_top_of_the_Hai_Van_Pass_-_Hải_Vân_Quan_(2024)_-_img_08.jpg",
+			author: "Chainwit.",
+			license: "CC BY 4.0",
+			licenseUrl: "https://creativecommons.org/licenses/by/4.0/",
+			width: 900,
+			height: 1200,
+			bytes: 165228,
+			sha256:
+				"e356abac26183250e9c74d22a7f359e66ac21175e9b27054b4f81986f425e824",
+			subject: {
+				vi: "Tường đá và lối đi trên thành, ảnh chụp năm 2024.",
+				en: "Stone wall and the walkway on top of the fort, photographed in 2024.",
+			},
+			change: DOWNSCALED,
+		},
+		facts: [
+			{
+				vi: "Di tích quốc gia ở độ cao 490 m, trên địa phận phường Hải Vân (Đà Nẵng) và xã Chân Mây - Lăng Cô (Huế).",
+				en: "A national monument at 490 m, on the territory of Hải Vân ward (Da Nang) and Chân Mây - Lăng Cô commune (Huế).",
+				source: 1,
+			},
+			{
+				vi: "Điểm OSM nằm trong xã Chân Mây - Lăng Cô theo địa giới 2025; đây là một điểm trên tuyến, không phải diện tích của di tích.",
+				en: "The OSM point falls in Chân Mây - Lăng Cô commune under the 2025 boundaries; it marks one point on the route, not the monument's area.",
+				source: 0,
+			},
+			{
+				vi: "Không đọc điểm này thành khẳng định di tích thuộc trọn địa phận Huế: công trình nằm trên địa phận cả hai địa phương.",
+				en: "Do not read this point as the monument belonging wholly to Huế: the work straddles both localities.",
+				source: 1,
+			},
+		],
+		sources: [osm("way/466418347"), sources.haiVanPortal],
+	},
+	{
+		id: "thien-mu",
+		name: { vi: "Chùa Thiên Mụ", en: "Thiên Mụ pagoda" },
+		kind: "pagoda",
+		ward: "19774",
+		lon: 107.5445808,
+		lat: 16.4537195,
+		anchor: { osm: "way/205794912", inPois: true },
+		photo: {
+			file: "/hue/sights/thien-mu.webp",
+			commons: "File:Tháp Phước Duyên.jpg",
+			page: "https://commons.wikimedia.org/wiki/File:Tháp_Phước_Duyên.jpg",
+			author: "Bùi Thụy Đào Nguyên",
+			license: "CC BY-SA 3.0",
+			licenseUrl: "https://creativecommons.org/licenses/by-sa/3.0/",
+			width: 900,
+			height: 676,
+			bytes: 159176,
+			sha256:
+				"27b043c61198e5ff3ecf7e12d076101ab4091f0dd951a434c543065ec47808dd",
+			subject: {
+				vi: "Tháp Phước Duyên trước cổng chùa, nhìn qua rừng thông.",
+				en: "The Phước Duyên pagoda tower in front of the temple entrance, seen through pine trees.",
+			},
+			change: DOWNSCALED,
+		},
+		facts: [
+			{
+				vi: "UNESCO nêu Chùa Thiên Mụ (Celestial Lady Pagoda) trong hồ sơ Quần thể di tích Cố đô Huế như một di tích ngoài Kinh thành.",
+				en: "UNESCO names Chua Thien Mu (Celestial Lady Pagoda) in the Complex of Hué Monuments dossier as a monument outside the Citadel.",
+				source: 1,
+			},
+			{
+				vi: "Quần thể được ghi danh năm 1993, tiêu chí (iv); Huế là trung tâm chính trị, văn hoá và tôn giáo của triều Nguyễn từ 1802 đến 1945.",
+				en: "The complex was inscribed in 1993 under criterion (iv); Huế was the political, cultural and religious centre of the Nguyễn dynasty from 1802 to 1945.",
+				source: 1,
+			},
+		],
+		sources: [osm("way/205794912"), sources.unesco],
+	},
+	{
+		id: "truong-tien",
+		name: { vi: "Cầu Trường Tiền", en: "Trường Tiền bridge" },
+		kind: "bridge",
+		ward: "19753",
+		lon: 107.5887855,
+		lat: 16.4689507,
+		anchor: { osm: "way/1431129413", inPois: true },
+		photo: {
+			file: "/hue/sights/truong-tien.webp",
+			commons: "File:Cau Trang tien ve dem.jpg",
+			page: "https://commons.wikimedia.org/wiki/File:Cau_Trang_tien_ve_dem.jpg",
+			author: "Lưu Ly",
+			license: "Public domain (PD-self)",
+			licenseUrl: "https://commons.wikimedia.org/wiki/Template:PD-self",
+			width: 900,
+			height: 600,
+			bytes: 45060,
+			sha256:
+				"2fbbca6c12c7c2c7ff241b53b484c0900df8814d7c97ea92b36ca074e078dbf5",
+			subject: {
+				vi: "Cầu nhìn từ bờ sông về đêm; kết cấu thép nhiều nhịp.",
+				en: "The bridge seen from the river bank at night; multi-span steel structure.",
+			},
+			change: DOWNSCALED,
+		},
+		facts: [
+			{
+				vi: "Lớp POI có cả một điểm attraction và một tuyến bridge cùng tên; mục này neo vào tuyến way/1431129413.",
+				en: "The POI layer holds both an attraction point and a bridge line of the same name; this record anchors on the way/1431129413 line.",
+				source: 0,
+			},
+			{
+				vi: "Sông Hương chảy qua Kinh thành, Hoàng thành, Tử Cấm Thành và khu nội thành theo mô tả của UNESCO.",
+				en: "The Perfume River runs through the Capital City, the Imperial City, the Forbidden Purple City and the Inner City, as UNESCO describes it.",
+				source: 1,
+			},
+		],
+		sources: [osm("way/1431129413"), sources.unesco],
+	},
+	{
+		id: "dien-thai-hoa",
+		name: { vi: "Điện Thái Hòa", en: "Thái Hòa palace" },
+		kind: "palace",
+		ward: "19753",
+		lon: 107.5783867,
+		lat: 16.4687445,
+		anchor: { osm: "way/531031566", inPois: true },
+		photo: {
+			file: "/hue/sights/dien-thai-hoa.webp",
+			commons: "File:Dien Thai Hoa.jpg",
+			page: "https://commons.wikimedia.org/wiki/File:Dien_Thai_Hoa.jpg",
+			author: "Lưu Ly",
+			license: "Public domain (PD-self)",
+			licenseUrl: "https://commons.wikimedia.org/wiki/Template:PD-self",
+			width: 900,
+			height: 600,
+			bytes: 106108,
+			sha256:
+				"e04e1b3537bd0f5e29dd1e9c3dbceed3c5af5f5db8e265762b843e11c74bf04c",
+			subject: {
+				vi: "Điện Thái Hòa nhìn qua bình phong và hồ nước trước điện.",
+				en: "Thái Hòa palace seen past the ornamental screen and the pond in front of it.",
+			},
+			change: DOWNSCALED,
+		},
+		facts: [
+			{
+				vi: "Mốc 1805 và mốc 1833 theo Cổng thông tin Du lịch Việt Nam.",
+				en: "Milestones of 1805 and 1833, per Vietnam Tourism.",
+				source: 1,
+			},
+			{
+				vi: "Khởi công tu bổ năm 2021; nguồn không nêu ngày hoàn thành hay mức mở cửa hiện tại.",
+				en: "Restoration broke ground in 2021; the source states no completion date or current access.",
+				source: 2,
+			},
+			{
+				vi: "Thuộc khu vực Kinh thành mà UNESCO ghi danh năm 1993 theo tiêu chí (iv).",
+				en: "Part of the Citadel area inscribed by UNESCO in 1993 under criterion (iv).",
+				source: 3,
+			},
+		],
+		sources: [
+			osm("way/531031566"),
+			sources.thaiHoaTourism,
+			sources.thaiHoaRestoration,
+			sources.unesco,
+		],
+	},
+	{
+		id: "bao-tang-co-vat",
+		name: {
+			vi: "Bảo tàng Cổ vật Cung đình Huế",
+			en: "Museum of Royal Antiquities",
+		},
+		kind: "museum",
+		ward: "19753",
+		lon: 107.5819424,
+		lat: 16.471309,
+		anchor: { osm: "way/695810710", inPois: true },
+		photo: {
+			file: "/hue/sights/bao-tang-co-vat.webp",
+			commons: "File:Bảo tàng Cổ vật Cung đình Huế (15245479432).jpg",
+			page: "https://commons.wikimedia.org/wiki/File:Bảo_tàng_Cổ_vật_Cung_đình_Huế_(15245479432).jpg",
+			author: "Gin The Wanderer",
+			license: "CC BY 2.0",
+			licenseUrl: "https://creativecommons.org/licenses/by/2.0/",
+			width: 900,
+			height: 600,
+			bytes: 113920,
+			sha256:
+				"8dfcbe051cf177ddaa4afeef7d8f1474c065dd37f9a40879a9e8cffc7a4eed8b",
+			subject: {
+				vi: "Toà nhà bảo tàng, mái ngói; sân trước có súng thần công.",
+				en: "The museum building with its tiled roof; cannon on the forecourt.",
+			},
+			change: DOWNSCALED,
+		},
+		facts: [
+			{
+				vi: "OSM ghi điểm là museum với tên Bảo tàng Cổ vật Cung đình Huế.",
+				en: "OSM tags the point as a museum named Bảo tàng Cổ vật Cung đình Huế.",
+				source: 0,
+			},
+			{
+				vi: "UNESCO mô tả trong Kinh thành có các chức năng hành chính và quân sự, nơi ở của vua, Hoàng thành và Tử Cấm Thành.",
+				en: "UNESCO describes the Citadel as holding administrative and military functions, the royal residence, the Imperial City and the Forbidden Purple City.",
+				source: 1,
+			},
+		],
+		sources: [osm("way/695810710"), sources.unesco],
+	},
+	{
+		id: "tu-hieu",
+		name: { vi: "Chùa Từ Hiếu", en: "Từ Hiếu pagoda" },
+		kind: "pagoda",
+		ward: "19813",
+		lon: 107.5721507,
+		lat: 16.4390272,
+		anchor: { osm: "way/1174326145", inPois: true },
+		photo: {
+			file: "/hue/sights/tu-hieu.webp",
+			commons: "File:Tu Hieu Pagoda.jpg",
+			page: "https://commons.wikimedia.org/wiki/File:Tu_Hieu_Pagoda.jpg",
+			author: "Lưu Ly",
+			license: "Public domain (PD-self)",
+			licenseUrl: "https://commons.wikimedia.org/wiki/Template:PD-self",
+			width: 900,
+			height: 590,
+			bytes: 148748,
+			sha256:
+				"c56b69aa8adf67717d8f467511af2307ad3d22a110a9f68b308df50de8672b2b",
+			subject: {
+				vi: "Chính điện chùa, sân gạch và cây cảnh; người tải mô tả là Tu Hieu Pagoda, Huế.",
+				en: "The temple's main hall, brick yard and potted plants; the uploader describes it as Tu Hieu Pagoda, Huế.",
+			},
+			change: DOWNSCALED,
+		},
+		facts: [
+			{
+				vi: "OSM có hai đối tượng cùng tên: place_of_worship (way/519775822) và monastery (way/1174326145); mục này neo vào đối tượng monastery.",
+				en: "OSM holds two objects of the same name: place_of_worship (way/519775822) and monastery (way/1174326145); this record anchors on the monastery.",
+				source: 0,
+			},
+			{
+				vi: "Chùa không được UNESCO nêu tên trong hồ sơ Quần thể di tích Cố đô Huế; hồ sơ chỉ nêu Chùa Thiên Mụ cùng các đàn, miếu và lăng.",
+				en: "The pagoda is not named in the UNESCO dossier for the Complex of Hué Monuments; that dossier names Chùa Thiên Mụ along with the altars, temples and tombs.",
+				source: 1,
+			},
+		],
+		sources: [osm("way/1174326145"), sources.unesco],
+	},
+	{
+		id: "lang-khai-dinh",
+		name: { vi: "Lăng Khải Định", en: "Khải Định tomb" },
+		kind: "tomb",
+		ward: "19813",
+		lon: 107.5902801,
+		lat: 16.3989537,
+		anchor: { osm: "node/6114438287", inPois: true },
+		photo: {
+			file: "/hue/sights/lang-khai-dinh.webp",
+			commons: "File:Lăng Khải Định - NKS.jpg",
+			page: "https://commons.wikimedia.org/wiki/File:Lăng_Khải_Định_-_NKS.jpg",
+			author: "NKSTTSSHNVN",
+			license: "CC BY-SA 4.0",
+			licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/",
+			width: 900,
+			height: 600,
+			bytes: 127072,
+			sha256:
+				"695c8c35865e02d9c1e29abe502ffd67c8ace94fcd194f256ced0a0f053dc2cf",
+			subject: {
+				vi: "Bậc thềm đá và cổng lăng, ảnh chụp năm 2023.",
+				en: "Stone steps and the tomb gateway, photographed in 2023.",
+			},
+			change: DOWNSCALED,
+		},
+		facts: [
+			{
+				vi: "OSM ghi historic=monument, tourism=attraction, name:en=Royal Tomb of Khai Dinh, wikidata=Q7818621.",
+				en: "OSM tags historic=monument, tourism=attraction, name:en=Royal Tomb of Khai Dinh, wikidata=Q7818621.",
+				source: 0,
+			},
+			{
+				vi: "UNESCO mô tả các lăng vua Nguyễn nằm dọc sông Hương, ở phía thượng nguồn Kinh thành.",
+				en: "UNESCO describes the Nguyễn emperors' tombs as arranged along the Perfume River upstream of the Capital City.",
+				source: 1,
+			},
+		],
+		sources: [osm("node/6114438287"), sources.unesco],
+	},
+	{
+		id: "lang-tu-duc",
+		name: { vi: "Lăng Tự Đức", en: "Tự Đức tomb" },
+		kind: "tomb",
+		ward: "19813",
+		lon: 107.5655159,
+		lat: 16.4330399,
+		anchor: { osm: "relation/18005954", inPois: false },
+		photo: {
+			file: "/hue/sights/lang-tu-duc.webp",
+			commons: "File:Tu-Duc-Royal-Tomb.jpg",
+			page: "https://commons.wikimedia.org/wiki/File:Tu-Duc-Royal-Tomb.jpg",
+			author: "Barrysphere",
+			license: "CC BY-SA 4.0",
+			licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/",
+			width: 900,
+			height: 506,
+			bytes: 87388,
+			sha256:
+				"a591daeab29967608a9b2eefd462ce77c676cb2d2a62390e6df9508f20bfa8fb",
+			subject: {
+				vi: "Toà nhà trong khu lăng, ảnh chụp năm 2019.",
+				en: "A building inside the tomb grounds, photographed in 2019.",
+			},
+			change: DOWNSCALED,
+		},
+		facts: [
+			{
+				vi: "Lớp POI đã phát hành không có lăng này; toạ độ là tâm đối tượng hình vùng relation/18005954 trong OSM, không phải cổng vào.",
+				en: "The published POI layer has no such tomb; the coordinates are the centre of the OSM area relation/18005954, not an entrance.",
+				source: 0,
+			},
+			{
+				vi: "OSM ghi historic=tomb, name Lăng Tự Đức (Tomb of Tu Duc).",
+				en: "OSM tags historic=tomb, name Lăng Tự Đức (Tomb of Tu Duc).",
+				source: 0,
+			},
+			{
+				vi: "UNESCO mô tả các lăng vua Nguyễn nằm dọc sông Hương, ở phía thượng nguồn Kinh thành.",
+				en: "UNESCO describes the Nguyễn emperors' tombs as arranged along the Perfume River upstream of the Capital City.",
+				source: 1,
+			},
+		],
+		sources: [osm("relation/18005954"), sources.unesco],
+	},
+	{
+		id: "cho-dong-ba",
+		name: { vi: "Chợ Đông Ba", en: "Đông Ba market" },
+		kind: "market",
+		ward: "19753",
+		lon: 107.5886452,
+		lat: 16.4724473,
+		anchor: { osm: "way/161714451", inPois: true },
+		photo: {
+			file: "/hue/sights/cho-dong-ba.webp",
+			commons:
+				"File:Dong Ba Market (Hue) - Chợ Đông Ba Huế (July 2024) - img 02.jpg",
+			page: "https://commons.wikimedia.org/wiki/File:Dong_Ba_Market_(Hue)_-_Chợ_Đông_Ba_Huế_(July_2024)_-_img_02.jpg",
+			author: "Chainwit.",
+			license: "CC BY 4.0",
+			licenseUrl: "https://creativecommons.org/licenses/by/4.0/",
+			width: 900,
+			height: 676,
+			bytes: 139166,
+			sha256:
+				"d1cc0d1039c763004902c82f761f3ae4133980221d7c5e8ebb0fd1737f797a79",
+			subject: {
+				vi: "Cổng chợ với bảng hiệu kỷ niệm 125 năm, ảnh chụp 7/2024.",
+				en: "The market entrance with the 125-year anniversary sign, photographed in July 2024.",
+			},
+			change: DOWNSCALED,
+		},
+		facts: [
+			{
+				vi: "Bảng hiệu tại cổng chợ trong ảnh ghi “Chào mừng kỷ niệm 125 năm xây dựng và phát triển chợ Đông Ba (23/8/1899 – 23/8/2024)”.",
+				en: "The sign at the entrance in the photograph reads “Chào mừng kỷ niệm 125 năm xây dựng và phát triển chợ Đông Ba (23/8/1899 – 23/8/2024)”.",
+				source: 1,
+			},
+			{
+				vi: "Lớp POI đã phát hành có điểm way/161714451 với verification=representative: điểm nằm trong vùng chợ, không phải cổng hay lối vào.",
+				en: "The published POI layer holds way/161714451 with verification=representative: the point sits inside the market area, not at a gate or entrance.",
+				source: 0,
+			},
+		],
+		sources: [osm("way/161714451"), sources.dongBaPhoto],
+	},
+];
+
+/** Records whose map point comes from the published POI snapshot. */
+export const poiAnchoredSights: readonly Sight[] = sights.filter(
+	(sight) => sight.anchor.inPois,
+);
+
+export function sightById(id: string): Sight | null {
+	for (const sight of sights) if (sight.id === id) return sight;
+	return null;
+}
+
+/** The published POI feature, or a label point for a sight the layer lacks. */
+export function sightFeature(sight: Sight, data: Data): GeoJSON.Feature | null {
+	if (sight.anchor.inPois) {
+		for (const feature of data.pois?.features ?? []) {
+			if (featureProperties(feature).id === sight.anchor.osm) return feature;
+		}
+		return null;
+	}
+	return {
+		type: "Feature",
+		properties: {
+			id: sight.id,
+			name: sight.name.vi,
+			kind: "attraction",
+			ward: sight.ward,
+		},
+		geometry: { type: "Point", coordinates: [sight.lon, sight.lat] },
+	};
+}
+
+export function sightSelection(sight: Sight, data: Data): Selection | null {
+	const feature = sightFeature(sight, data);
+	return feature ? { dataset: "pois", feature } : null;
+}
+
+/** Every sight the current data can locate, for one onShow call. */
+export function allSightSelections(data: Data): Selection[] {
+	const list: Selection[] = [];
+	for (const sight of sights) {
+		const selection = sightSelection(sight, data);
+		if (selection) list.push(selection);
+	}
+	return list;
+}
+
+/** True when the map's current selection is this sight's point. */
+export function isSightSelected(
+	sight: Sight,
+	selection: Selection | null,
+): boolean {
+	if (!selection || selection.dataset !== "pois") return false;
+	const id = featureProperties(selection.feature).id;
+	return id === sight.anchor.osm || id === sight.id;
+}
+
+export function sightWardName(sight: Sight, data: Data): string {
+	for (const feature of data.wards?.features ?? []) {
+		const props = featureProperties(feature);
+		if ((props.code || props.id) === sight.ward && props.name)
+			return props.name;
+	}
+	return sight.ward;
+}
+
+/** External directions; only the sight's own numbers reach the URL. */
+export function directionsUrl(sight: Sight): string {
+	const destination = `${sight.lat.toFixed(6)}%2C${sight.lon.toFixed(6)}`;
+	return `https://www.google.com/maps/dir/?api=1&destination=${destination}`;
+}
+
+export const kindLabels: Record<SightKind, Record<Locale, string>> = {
+	gate: { vi: "Cổng thành", en: "Citadel gate" },
+	"flag-tower": { vi: "Đài cờ", en: "Flag tower" },
+	pass: { vi: "Cửa ải", en: "Pass gate" },
+	pagoda: { vi: "Chùa", en: "Pagoda" },
+	bridge: { vi: "Cầu", en: "Bridge" },
+	palace: { vi: "Điện", en: "Palace" },
+	museum: { vi: "Bảo tàng", en: "Museum" },
+	tomb: { vi: "Lăng", en: "Royal tomb" },
+	market: { vi: "Chợ", en: "Market" },
+};
