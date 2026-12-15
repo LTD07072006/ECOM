@@ -227,6 +227,21 @@ describe("opt-in WeMap basemap", () => {
 		expect(hueBasemapMaxZoom).toBe(14);
 	});
 
+	test("rejects external vector sources and unresolved style URLs", () => {
+		const invalid = hueBasemapSources({
+			...basemapStyle,
+			sources: {
+				bad: {
+					type: "vector",
+					tiles: [
+						"https://example.test/api/site-visit/wemap/data/vietnam/{z}/{x}/{y}.pbf",
+					],
+				},
+				unresolved: { type: "vector", url: "https://example.test/tile.json" },
+			},
+		});
+		expect(invalid).toEqual({});
+	});
 	test("only same-origin proxied tiles are kept", () => {
 		const serialized = JSON.stringify(hueBasemapSources(basemapStyle));
 		expect(serialized).toContain("/api/site-visit/wemap/");

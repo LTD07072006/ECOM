@@ -148,6 +148,9 @@ export function HueMap({
 			onHit: (event) => {
 				if (!cancelled) hit(event);
 			},
+			onBasemapError: () => {
+				if (!cancelled) setBasemapStatus("failed");
+			},
 			onHover: (event) => {
 				if (!cancelled) hovered(event);
 			},
@@ -210,6 +213,7 @@ export function HueMap({
 		const instance = renderer.current;
 		if (!instance) return;
 		if (kind === "local") {
+			setBasemapStatus("idle");
 			await instance.setBasemap("local");
 			return;
 		}
@@ -281,7 +285,7 @@ export function HueMap({
 		{ label: text.boundaries, href: attributionHrefs.boundaries },
 		{ label: text.populationSource, href: attributionHrefs.population },
 	];
-	if (basemap === "wemap")
+	if (basemap === "wemap" && basemapStatus === "idle")
 		attribution.push({
 			label: hueBasemapAttribution[locale],
 			href: hueBasemapAttribution.href,
@@ -441,10 +445,7 @@ export function HueMap({
 						<button
 							type="button"
 							className="hue-retry"
-							onClick={() => {
-								setBasemapStatus("idle");
-								setBasemap("wemap");
-							}}
+							onClick={() => void applyBasemap("wemap")}
 						>
 							{text.retry}
 						</button>

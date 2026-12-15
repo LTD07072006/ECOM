@@ -29,7 +29,26 @@ export function hueBasemapSources(
 	for (const [id, source] of Object.entries(
 		style.sources as Record<string, StyleSource>,
 	)) {
-		if (source.type !== "vector") continue;
+		if (
+			source.type !== "vector" ||
+			source.url ||
+			!Array.isArray(source.tiles) ||
+			!source.tiles.length
+		)
+			continue;
+		const origin = typeof window === "undefined" ? "" : window.location.origin;
+		if (
+			!source.tiles.every(
+				(tile: unknown) =>
+					typeof tile === "string" &&
+					/^\/api\/site-visit\/wemap\/data\/(vietnam|natural-earth)\/\{z\}\/\{x\}\/\{y\}\.pbf$/.test(
+						origin && tile.startsWith(origin)
+							? tile.slice(origin.length)
+							: tile,
+					),
+			)
+		)
+			continue;
 		const maxzoom =
 			typeof source.maxzoom === "number" ? source.maxzoom : hueBasemapMaxZoom;
 		sources[id] = {
@@ -61,8 +80,13 @@ export async function loadHueBasemap(
 	signal?: AbortSignal,
 ): Promise<HueBasemapStyle> {
 	const style = await loadWemapStyle(signal ?? new AbortController().signal);
-	return {
-		sources: hueBasemapSources(style),
-		layers: hueBasemapLayers(style),
-	};
+	const sources = hueBasemapSources(style);
+	const layers = hueBasemapLayers(style).filter(
+		(layer) =>
+			"source" in layer &&
+			typeof layer.source === "string" &&
+			Object.hasOwn(sources, layer.source),
+	);
+	if (!layers.length) throw new Error("No proxied basemap layers");
+	return { sources, layers };
 }

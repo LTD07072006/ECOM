@@ -623,6 +623,7 @@ export async function createWemapRenderer(
 		cancelled: () => boolean;
 		onHit: (hit: WemapHit) => void;
 		onHover?: (hit: WemapHit | null) => void;
+		onBasemapError?: () => void;
 	},
 ): Promise<WemapRenderer> {
 	// SAFETY: the SDK's style/option types are structural overloads of the plain
@@ -804,6 +805,7 @@ export async function createWemapRenderer(
 	let basemapLayers: string[] = [];
 	let basemapSources: string[] = [];
 	let basemapRequest = 0;
+	let basemapAbort: AbortController | undefined;
 	const clearBasemap = () => {
 		for (const id of [...basemapLayers].reverse()) {
 			if (map.getLayer(id)) map.removeLayer(id);
@@ -814,6 +816,23 @@ export async function createWemapRenderer(
 		basemapLayers = [];
 		basemapSources = [];
 	};
+	map.on("error", (event) => {
+		if (disposed || !basemapSources.length) return;
+		const { sourceId, error } = event as {
+			sourceId?: string;
+			error?: { message?: string; name?: string; url?: string };
+		};
+		if (error?.name === "AbortError") return;
+		if (
+			!basemapSources.includes(sourceId ?? "") &&
+			![error?.message, error?.url].some((value) =>
+				value?.includes("/api/site-visit/wemap/"),
+			)
+		)
+			return;
+		clearBasemap();
+		options.onBasemapError?.();
+	});
 
 	return {
 		setData(data: Data) {
@@ -879,9 +898,17 @@ export async function createWemapRenderer(
 		async setBasemap(kind: Basemap) {
 			if (disposed) return;
 			const request = ++basemapRequest;
+			basemapAbort?.abort();
 			clearBasemap();
 			if (kind === "local") return;
-			const { sources: styleSources, layers } = await loadHueBasemap();
+			basemapAbort = new AbortController();
+			const { sources: styleSources, layers } = await loadHueBasemap(
+				basemapAbort.signal,
+			).catch((error) => {
+				if (disposed || request !== basemapRequest)
+					return { sources: {}, layers: [] };
+				throw error;
+			});
 			if (disposed || request !== basemapRequest) return;
 			try {
 				for (const [id, source] of Object.entries(styleSources)) {
@@ -914,6 +941,7 @@ export async function createWemapRenderer(
 		dispose() {
 			if (disposed) return;
 			disposed = true;
+			basemapAbort?.abort();
 			popup.remove();
 			map.remove();
 		},

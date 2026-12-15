@@ -2,6 +2,38 @@ import { expect, test } from "@playwright/test";
 
 const base = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000";
 
+test("Huế retries a failed basemap without replacing the map or losing local layers", async ({
+	page,
+}) => {
+	let requests = 0;
+	await page.route("**/api/site-visit/wemap/style.json", (route) => {
+		requests++;
+		return route.fulfill({ status: 204 });
+	});
+	await page
+		.context()
+		.addCookies([{ name: "ecom_locale", value: "vi", url: base }]);
+	await page.goto(`${base}/hue`);
+	await expect(page.locator(".hue-map canvas")).toBeVisible({ timeout: 30000 });
+	await expect(page.locator("[data-map-status]")).toHaveCount(0, {
+		timeout: 30000,
+	});
+	const toggle = page.getByRole("button", { name: "Đổi nền bản đồ" });
+	await toggle.click();
+	const failed = page.locator("[data-basemap-status=failed]");
+	await expect(failed).toBeVisible();
+	await failed.getByRole("button").click();
+	await expect.poll(() => requests, { timeout: 3500 }).toBe(2);
+	await expect(failed).toBeVisible();
+	await toggle.click();
+	await expect(failed).toHaveCount(0);
+	await expect(page.locator(".hue-map canvas")).toHaveCount(1);
+	await page.locator("#hue-search").fill("19753");
+	await expect(
+		page.getByRole("option").filter({ hasText: "Phú Xuân" }).first(),
+	).toBeVisible();
+});
+
 test("Huế draws data received during SDK startup and supports keyboard drill-down", async ({
 	page,
 }) => {
