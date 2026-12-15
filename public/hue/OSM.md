@@ -35,6 +35,7 @@ Tệp đệm dùng cho lần dựng này (sha256): `hue_roads_vn411.parquet` `59
 
 ```bash
 uv run --with duckdb --with shapely scripts/hue/osm.py
+uv run --with duckdb --with shapely scripts/hue/roads.py
 ```
 
 Mặc định đọc tệp đệm trong thư mục tạm (`HUE46_CACHE`, `HUE46_ADMIN` để đổi chỗ), ghi đè ba tệp trong `public/hue/`. `--out` trỏ sang thư mục khác để so sánh trước khi thay tệp. Không lấy mẫu, không cắt tỉa theo số lượng: mọi đoạn và điểm thỏa điều kiện đều có trong tệp. Tọa độ làm tròn 7 chữ số thập phân (khoảng 1 cm). Chạy lại trên cùng ảnh chụp cho ra tệp giống từng byte.
@@ -73,6 +74,10 @@ Hai nhóm công ty cùng tên ở tọa độ khác cũng không gộp, và cũn
 | --- | --- | --- | --- |
 | Công Ty TNHH Hùng Huy Group (NMT Phượng Nông) | `node/14305328590` (107.765398, 16.351182) | `node/14305374224` (107.7267017, 16.3698093) | Cùng `addr_full` trong nguồn, khác tọa độ |
 | Công Ty TNHH Tôn Thép Vật Liệu Xây Dựng Dương Phát | `node/14305346303` (107.628402, 16.491218) | `node/14305374237` (107.5957913, 16.514032) | Cùng `addr_full` trong nguồn, khác tọa độ |
+
+## Chiều dài theo phường, xã
+
+Sau khi cắt theo thành phố, `scripts/hue/roads.py` giao từng đoạn với đa giác đã công bố và lưu `wardMeters` theo mã hành chính. Phần trùng biên chỉ tính một lần cho mã nhỏ nhất. Từng phần đo theo cung tròn lớn (bán kính 6.371.008,8 m), làm tròn đến 0,1 m. Có 679 đoạn thuộc nhiều địa bàn, tổng cộng 8.906,2753 km sau làm tròn. Không cộng toàn tuyến cho từng địa bàn. Các thẻ `lanes`, `oneway` và `surface` giữ nguyên giá trị nguồn nếu có.
 
 ## Thuộc tính
 
