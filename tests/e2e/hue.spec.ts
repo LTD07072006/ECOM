@@ -462,6 +462,16 @@ test("Huế draws data received during SDK startup and supports keyboard drill-d
 		"Công Ty TNHH Mỹ Hoàng",
 	);
 	await expect(page.locator(".hue-detail")).toContainText("WGS84");
+	await page
+		.context()
+		.grantPermissions(["clipboard-read", "clipboard-write"], { origin: base });
+	await page
+		.locator(".hue-detail")
+		.getByRole("button", { name: "Sao chép tọa độ" })
+		.click();
+	await expect
+		.poll(() => page.evaluate(() => navigator.clipboard.readText()))
+		.toBe("Vĩ độ 16.47152, Kinh độ 107.60120");
 	await expect(
 		page.locator('.hue-detail a[href*="openstreetmap.org/node/"]').first(),
 	).toHaveAttribute("href", /openstreetmap.org\/node\/\d+/);

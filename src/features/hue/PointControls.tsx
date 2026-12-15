@@ -3,6 +3,7 @@
 import { useEffect, useId, useMemo, useState } from "react";
 import { formatNumber } from "../../lib/i18n";
 import { useLocale } from "../../lib/i18n/provider";
+import { coordinateLabel } from "./map-tools";
 import type { Data, Selection } from "./model";
 import {
 	coordinatesOf,
@@ -636,9 +637,10 @@ export function PointDetail({
 	const isSavedPoint = isSaved(saved, props.id);
 
 	async function copyCoordinates() {
-		if (!coordinates) return;
+		const point = selection && coordinatesOf(selection.feature);
+		if (!point) return;
 		try {
-			await navigator.clipboard.writeText(coordinates);
+			await navigator.clipboard.writeText(coordinateLabel(point, locale));
 			setStatus("copied");
 		} catch {
 			setStatus("copyFailed");
