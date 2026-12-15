@@ -904,6 +904,7 @@ export const zhHant: Partial<Record<MessageKey, string>> = {
 	"nav.parcels": "工業地塊",
 	"nav.projects": "場址專案",
 	"nav.requestSupport": "申請支援",
+	"nav.hueMarket": "順化市場",
 	"nav.customerResearch": "客戶研究",
 	"nav.siteVisit": "考察與行程",
 	"nav.menu": "選單",

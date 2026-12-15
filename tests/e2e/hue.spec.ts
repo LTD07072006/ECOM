@@ -1,0 +1,54 @@
+import { expect, test } from "@playwright/test";
+
+const base = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000";
+
+test("Huế draws data received during SDK startup and supports keyboard drill-down", async ({
+	page,
+}) => {
+	const errors: string[] = [];
+	page.on("pageerror", (error) => errors.push(error.message));
+	await page.goto(`${base}/hue`, { waitUntil: "domcontentloaded" });
+	const canvas = page.locator(".hue-map canvas");
+	await expect(canvas).toBeVisible({ timeout: 30000 });
+	await expect(page.locator("[data-map-status]")).toHaveCount(0, {
+		timeout: 30000,
+	});
+	await expect(page.getByRole("checkbox")).toHaveCount(7);
+	await expect(page.getByText("Thử lại", { exact: true })).toHaveCount(0);
+	// A canvas can exist even if the SDK missed the first setData call.
+	await expect(async () => {
+		await canvas.click();
+		await expect(page.locator(".hue-focus")).toBeVisible({ timeout: 1500 });
+	}).toPass({ timeout: 20000 });
+	const search = page.locator("#hue-search");
+	const options = page.getByRole("listbox").getByRole("option");
+	await search.fill("phuong phu xuan");
+	await expect(options.first()).toContainText("Phú Xuân");
+	await search.press("ArrowDown");
+	await search.press("Enter");
+	await expect(page.locator(".hue-detail")).toContainText("người");
+	await page.getByRole("button", { name: "Bỏ lựa chọn" }).click();
+	await page.setViewportSize({ width: 390, height: 844 });
+	await search.fill("cong ty");
+	await page
+		.getByRole("option")
+		.filter({ hasText: /công ty/i })
+		.first()
+		.click();
+	await expect(page.locator(".hue-detail")).toContainText("WGS84");
+	await expect(page.locator(".hue-detail a")).toHaveAttribute(
+		"href",
+		/openstreetmap.org\/node\/\d+/,
+	);
+	await page.getByRole("checkbox", { name: /Tô màu/ }).uncheck();
+	await expect(page.locator("#hue-legend-heading")).toBeHidden();
+	await page.getByRole("checkbox", { name: /Chỉ giữ kiệt/ }).check();
+	await search.fill("kiet");
+	await expect(options.first()).toContainText(/kiệt/i);
+	expect(
+		await page.evaluate(
+			() => document.documentElement.scrollWidth - innerWidth,
+		),
+	).toBeLessThanOrEqual(0);
+	expect(errors).toEqual([]);
+});

@@ -17,11 +17,12 @@ ECOM là hệ thống tra cứu bối cảnh đầu tư theo địa bàn tại V
 
 ## Đường dẫn đang hoạt động
 
-Hệ thống có tám trang công khai. Trang quản trị AI nằm ngoài danh sách này.
+Hệ thống có chín trang công khai. Trang quản trị AI nằm ngoài danh sách này.
 
 | Trang | Nội dung |
 | --- | --- |
 | `/` | Bản đồ, tìm kiếm, hồ sơ địa bàn, shortlist, so sánh và export |
+| `/hue` | Thị trường Huế (tiếng Việt): địa giới, 40 xã/phường, đường và kiệt, POI, dân số hồ sơ 2025 và mẫu địa điểm công ty. [Nguồn, giấy phép và giới hạn](docs/research/hue-market-research.md). |
 | `/decision` | Đánh giá kịch bản ngành và bằng chứng khảo sát |
 | `/customer-research` | Nghiên cứu nhu cầu khách hàng |
 | `/site-visit` | Bản đồ khảo sát địa điểm, tuyến và vùng tiếp cận |

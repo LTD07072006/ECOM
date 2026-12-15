@@ -1262,6 +1262,7 @@ export const en = {
 	"common.confirm": "Confirm",
 	"nav.mainAria": "Primary navigation",
 	"nav.map": "Provincial Map",
+	"nav.hueMarket": "Huế market",
 	"nav.customerResearch": "Customer research",
 	"nav.siteVisit": "Site visit & logistics",
 	"nav.observability": "Observability",

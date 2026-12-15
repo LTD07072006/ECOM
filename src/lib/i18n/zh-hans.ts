@@ -907,6 +907,7 @@ export const zhHans: Partial<Record<MessageKey, string>> = {
 	"nav.parcels": "工业地块",
 	"nav.projects": "场地项目",
 	"nav.requestSupport": "请求支持",
+	"nav.hueMarket": "顺化市场",
 	"nav.customerResearch": "客户研究",
 	"nav.siteVisit": "实地考察与行程",
 	"nav.menu": "菜单",

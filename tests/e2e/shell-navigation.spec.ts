@@ -9,6 +9,7 @@ const publicDestinations: Record<
 > = {
 	en: [
 		{ label: "Provincial Map", href: "/" },
+		{ label: "Huế market", href: "/hue" },
 		{ label: "Customer research", href: "/customer-research" },
 		{ label: "Investment scenarios", href: "/decision" },
 		{ label: "Site visit & logistics", href: "/site-visit" },
@@ -16,6 +17,7 @@ const publicDestinations: Record<
 	],
 	vi: [
 		{ label: "Bản đồ cấp tỉnh", href: "/" },
+		{ label: "Thị trường Huế", href: "/hue" },
 		{ label: "Nghiên cứu khách hàng", href: "/customer-research" },
 		{ label: "Kịch bản đầu tư", href: "/decision" },
 		{ label: "Khảo sát & logistics", href: "/site-visit" },

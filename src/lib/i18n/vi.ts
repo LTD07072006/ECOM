@@ -1272,6 +1272,7 @@ export const vi: Record<MessageKey, string> = {
 	"common.confirm": "Xác nhận",
 	"nav.mainAria": "Điều hướng chính",
 	"nav.map": "Bản đồ cấp tỉnh",
+	"nav.hueMarket": "Thị trường Huế",
 	"nav.customerResearch": "Nghiên cứu khách hàng",
 	"nav.siteVisit": "Khảo sát & logistics",
 	"nav.observability": "Quan sát vận hành",

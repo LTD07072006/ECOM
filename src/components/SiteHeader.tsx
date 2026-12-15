@@ -20,6 +20,7 @@ function navItems(
 ): NavItem[] {
 	return [
 		{ href: "/", label: t("nav.map"), current: pathname === "/" },
+		{ href: "/hue", label: t("nav.hueMarket"), current: pathname === "/hue" },
 		{
 			href: "/customer-research",
 			label: t("nav.customerResearch"),
