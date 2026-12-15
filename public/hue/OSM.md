@@ -34,11 +34,10 @@ Tệp đệm dùng cho lần dựng này (sha256): `hue_roads_vn411.parquet` `59
 ## Dựng lại
 
 ```bash
-uv run --with duckdb --with shapely scripts/hue/osm.py
-uv run --with duckdb --with shapely scripts/hue/roads.py
+bash scripts/hue/import.sh
 ```
 
-Mặc định đọc tệp đệm trong thư mục tạm (`HUE46_CACHE`, `HUE46_ADMIN` để đổi chỗ), ghi đè ba tệp trong `public/hue/`. `--out` trỏ sang thư mục khác để so sánh trước khi thay tệp. Không lấy mẫu, không cắt tỉa theo số lượng: mọi đoạn và điểm thỏa điều kiện đều có trong tệp. Tọa độ làm tròn 7 chữ số thập phân (khoảng 1 cm). Chạy lại trên cùng ảnh chụp cho ra tệp giống từng byte.
+Mặc định đọc tệp đệm trong thư mục tạm (`HUE46_CACHE`, `HUE46_ADMIN` để đổi chỗ), dựng ba lớp OSM trong thư mục tạm rồi chạy kiểm tra hình học, độ phủ, số lượng và giá trị theo địa bàn trước khi thay tệp. Báo cáo thay đổi: `docs/qa/hue-quality.json`. Cập nhật kỳ và bảng nguồn khi đổi ảnh chụp. CI chạy `uv run --with shapely==2.2.0 --with pyproj==3.8.0 --with numpy scripts/hue/quality.py --check`. Không lấy mẫu, không cắt tỉa theo số lượng: mọi đoạn và điểm thỏa điều kiện đều có trong tệp. Tọa độ làm tròn 7 chữ số thập phân (khoảng 1 cm). Chạy lại trên cùng ảnh chụp cho ra tệp giống từng byte.
 
 ## Phương pháp
 

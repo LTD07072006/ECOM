@@ -228,7 +228,36 @@ afterAll(() => {
 	for (const dir of workdirs) rmSync(dir, { recursive: true, force: true });
 });
 
-describe.skipIf(!uv)("Huế data quality gate (HUE-25)", () => {
+describe("Huế data quality gate (HUE-25)", () => {
+	test("clipping rounds only sub-decimetre pieces and assigns a shared edge once", () => {
+		const data = fixture();
+		data.roads = [
+			line(
+				"way/1",
+				[
+					[107.009, 16.005],
+					[107.0100002, 16.005],
+				],
+				{ wardMeters: { "10001": 106.9 } },
+			),
+			line(
+				"way/2",
+				[
+					[107.01, 16.002],
+					[107.01, 16.004],
+				],
+				{ wardMeters: { "10001": 222 } },
+			),
+		];
+		const { dir, report } = snapshot(data);
+		expect(quality(dir, report).exitCode).toBe(0);
+	});
+	test("commercial sites require a name and address, not just a category", () => {
+		const data = fixture();
+		data.pois[0].properties.establishment = true;
+		const { dir, report } = snapshot(data);
+		expect(quality(dir, report).exitCode).toBe(2);
+	});
 	test("a clean snapshot passes and labels zero, missing and measured data apart", () => {
 		const { dir, report } = snapshot(fixture());
 		const run = quality(dir, report);

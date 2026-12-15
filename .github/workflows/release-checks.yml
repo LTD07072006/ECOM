@@ -123,13 +123,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Install pinned uv
-        run: |
-          installer="$RUNNER_TEMP/uv-install.sh"
-          url="https://astral.sh/uv/${UV_VERSION}/install.sh"
-          curl -LsSf -o "$installer" "$url"
-          sh "$installer"
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-          uv --version
+        run: pipx install "uv==$UV_VERSION"
       - name: Audit the published Huế layers and verify the committed report
         run: >-
           uv run --with shapely==2.2.0 --with pyproj==3.8.0 --with numpy
@@ -138,4 +132,4 @@ jobs:
         with:
           bun-version: "1.4.5"
       - name: Run the gate's dedicated fixture tests
-        run: bun test tests/features/hue-quality.test.ts
+        run: bun test scripts/hue/quality.test.ts

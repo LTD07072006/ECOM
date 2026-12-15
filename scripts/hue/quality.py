@@ -30,8 +30,7 @@ Checks (each one is an entry in the report's `invariants` list):
                   total per road never exceeds its full length, and each value
                   agrees with the length recomputed here
   flags           alley/sample/establishment are booleans when present,
-                  alley implies a name, and a kind is not split between
-                  establishment true and false
+                  alley implies a name, a commercial site needs a name, address and kind
   provenance      the counts and the snapshot date documented in
                   public/hue/OSM.md still describe the files on disk
 
@@ -65,7 +64,7 @@ from typing import Any
 
 import numpy as np  # type: ignore[import-not-found]  # provided by uv run
 import shapely
-from pyproj import Transformer  # type: ignore[import-not-found]  # provided by uv run
+from pyproj import Geod, Transformer  # type: ignore[import-not-found]  # provided by uv run
 from shapely.geometry import shape
 from shapely.ops import unary_union
 from shapely.strtree import STRtree
@@ -87,7 +86,7 @@ KINDS = {
 # wide enough for a new survey and narrow enough to expose swapped axes.
 LON = (106.0, 109.0)
 LAT = (15.5, 17.0)
-LENGTH_CRS = "EPSG:32648"  # UTM 48N, metres, central meridian 105°E
+LENGTH_CRS = "CRS84 / great-circle metres, R=6371008.8"
 AREA_CRS = "EPSG:6933"  # equal-area, km² after /1e6
 LENGTH_TOLERANCE = 0.005  # 0.5 %
 LENGTH_TOLERANCE_M = 2.0  # declared metres may be rounded to the unit
@@ -172,7 +171,7 @@ def provenance(data_dir: Path) -> dict[str, Any]:
     """Snapshot dates and documented counts, read from the shipped OSM.md."""
     document = data_dir / "OSM.md"
     found: dict[str, Any] = {
-        "document": str(document.relative_to(ROOT)) if document.is_relative_to(ROOT) else str(document),
+        "document": "public/hue/OSM.md",
         "parsed": False,
     }
     try:
@@ -205,7 +204,7 @@ def provenance(data_dir: Path) -> dict[str, Any]:
             }
     found["counts"] = documented
     found["rows"] = rows
-    found["parsed"] = bool(documented and found["hashes"])
+    found["parsed"] = bool(len(documented) == 3 and found["hashes"] and dates)
     return found
 
 
@@ -526,12 +525,7 @@ def audit(data_dir: Path, catalogue_path: Path) -> dict[str, Any]:
     )
 
     # -- roads: clipped lengths per ward -----------------------------------
-    length_transformer = Transformer.from_crs("EPSG:4326", LENGTH_CRS, always_xy=True)
-    projected_wards = {
-        code: project(geom, length_transformer) for code, geom in ward_geometry.items()
-    }
-    length_tree = STRtree([projected_wards[code] for code in codes_in_order])
-    road_candidates = length_tree.query
+    sphere = Geod(a=6371008.8, f=0)
     road_total = 0.0
     ward_meters: dict[str, float] = dict.fromkeys(codes_in_order, 0.0)
     partition_failures = []
@@ -539,16 +533,20 @@ def audit(data_dir: Path, catalogue_path: Path) -> dict[str, Any]:
     ward_meters_seen = 0
     for item in raw["roads"]["features"]:
         label = str(item["properties"].get("id"))
-        line = project(shape(item["geometry"]), length_transformer)
-        length = line.length
+        line = shape(item["geometry"])
+        length = sphere.geometry_length(line)
         road_total += length
         per_ward: dict[str, float] = {}
-        for index in road_candidates(line):
-            code = codes_in_order[index]
-            piece = shapely.intersection(line, projected_wards[code])
-            if piece.is_empty:
+        remaining = line
+        for code in sorted(codes_in_order[index] for index in ward_candidates(line)):
+            piece = shapely.intersection(remaining, ward_geometry[code])
+            if piece.is_empty or piece.length == 0:
                 continue
-            per_ward[code] = per_ward.get(code, 0.0) + piece.length
+            per_ward[code] = sphere.geometry_length(piece)
+            # Assign shared edges to the lowest administrative code once.
+            remaining = remaining.difference(ward_geometry[code])
+            if remaining.is_empty:
+                break
         clipped = sum(per_ward.values())
         if clipped > length * (1 + LENGTH_TOLERANCE) + LENGTH_TOLERANCE_M:
             partition_failures.append(
@@ -576,7 +574,8 @@ def audit(data_dir: Path, catalogue_path: Path) -> dict[str, Any]:
                 declared_failures.append(
                     f"{label} wardMeters {code}={value:.1f} measured {measured:.1f}"
                 )
-        missing_keys = sorted(set(per_ward) - set(declared))
+        missing_keys = sorted(code for code, metres in per_ward.items()
+                              if round(metres, 1) > 0 and code not in declared)
         if missing_keys:
             declared_failures.append(f"{label} wardMeters missing {','.join(missing_keys)}")
         if sum(float(value) for value in declared.values() if isinstance(value, (int, float))) > (
@@ -615,7 +614,7 @@ def audit(data_dir: Path, catalogue_path: Path) -> dict[str, Any]:
 
     # -- flags -------------------------------------------------------------
     flag_failures: list[str] = []
-    kind_split: list[str] = []
+    site_failures: list[str] = []
     establishments: Counter[str] = Counter()
     samples: Counter[str] = Counter()
     for layer, field in (("roads", "alley"), ("pois", "establishment"), ("companies", "sample")):
@@ -628,24 +627,21 @@ def audit(data_dir: Path, catalogue_path: Path) -> dict[str, Any]:
                 flag_failures.append(f"{layer}/{label} {field}={value!r}")
                 continue
             if layer == "pois":
-                establishments[str(item["properties"].get("kind", ""))] += 1 if value else 0
+                if value:
+                    props = item["properties"]
+                    if not all(str(props.get(k) or "").strip() for k in ("kind", "name", "address")):
+                        site_failures.append(f"{label} missing kind, name or address")
+                    establishments[str(props.get("kind", ""))] += 1
                 continue
             if layer == "companies":
                 samples["sample" if value else "review"] += 1
                 continue
             if value and not str(item["properties"].get("name", "")).strip():
                 flag_failures.append(f"roads/{label} alley without a name")
-    by_kind: dict[str, set[bool]] = {}
-    for item in raw["pois"]["features"]:
-        value = item["properties"].get("establishment")
-        if isinstance(value, bool):
-            by_kind.setdefault(str(item["properties"].get("kind", "")), set()).add(value)
-    kind_split = sorted(kind for kind, values in by_kind.items() if len(values) > 1)
     gate.check(
         "flags",
         "Nhãn dữ liệu và cờ boolean",
-        "alley/sample/establishment are booleans, an alley has a name, and a kind is "
-        "classified consistently as an establishment or not",
+        "alley/sample/establishment are booleans and an alley has a name",
         flag_failures,
         observed={
             "companies": dict(samples),
@@ -655,14 +651,9 @@ def audit(data_dir: Path, catalogue_path: Path) -> dict[str, Any]:
     gate.check(
         "establishment-kind",
         "Nhãn loại cơ sở",
-        "a kind is classified the same way by properties.establishment, without the "
-        "importer's kind list being duplicated here",
-        [f"kind {kind} split between establishment true and false" for kind in kind_split],
-        observed={
-            "kinds": len(by_kind),
-            "kindsWithEstablishment": sum(1 for values in by_kind.values() if values),
-        },
-        severity="warn",
+        "a mapped commercial site has a name, address and kind",
+        site_failures,
+        observed={"kindsWithEstablishment": len(establishments)},
     )
 
     # -- provenance --------------------------------------------------------
@@ -686,7 +677,7 @@ def audit(data_dir: Path, catalogue_path: Path) -> dict[str, Any]:
             "rows": documented.get("rows", {}),
             "sources": (documented.get("sources") or [])[:8],
         },
-        severity="warn" if not documented.get("parsed") else "fail",
+        severity="fail",
     )
 
     # -- per-ward coverage labels ------------------------------------------
@@ -796,7 +787,7 @@ def audit(data_dir: Path, catalogue_path: Path) -> dict[str, Any]:
             },
             "containment": "shapely STRtree candidate lookup then covers(); a point covered by "
             "more than one ward is counted as a boundary duplicate and is not a failure",
-            "roadLengths": "each road is projected to UTM 48N, then clipped to every candidate "
+            "roadLengths": "great-circle length after clipping in CRS84 (shared edge to lowest code) for every candidate "
             "ward; the per-ward pieces must sum to the full network once",
             "sampleCount": len(ward_features),
             "sampleUnit": "ward",

@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "requirement": "HUE-25",
-  "generatedAt": "2026-12-15T11:32:40Z",
-  "baseSha": "b1afeb928bac7dbadd92b6c371adf6b59641b5af",
+  "generatedAt": "2026-12-15T11:36:28Z",
+  "baseSha": "6c332c254f53a72e959864468ed8471a6e734b60",
   "command": "uv run --with shapely --with pyproj --with numpy scripts/hue/quality.py",
   "scope": {
     "data": "public/hue",
@@ -23,7 +23,7 @@
   "method": {
     "crs": {
       "input": "EPSG:4326 / CRS84 (lon before lat)",
-      "length": "EPSG:32648",
+      "length": "CRS84 / great-circle metres, R=6371008.8",
       "area": "EPSG:6933"
     },
     "tolerance": {
@@ -32,7 +32,7 @@
       "areaAssertion": "positive only; the profile area is a different source"
     },
     "containment": "shapely STRtree candidate lookup then covers(); a point covered by more than one ward is counted as a boundary duplicate and is not a failure",
-    "roadLengths": "each road is projected to UTM 48N, then clipped to every candidate ward; the per-ward pieces must sum to the full network once",
+    "roadLengths": "great-circle length after clipping in CRS84 (shared edge to lowest code) for every candidate ward; the per-ward pieces must sum to the full network once",
     "sampleCount": 40,
     "sampleUnit": "ward",
     "sampleOrder": "wards.geojson feature order (the published catalogue order)"
@@ -62,7 +62,7 @@
     "counts": {
       "roads": 30444,
       "pois": 2936,
-      "companies": 17
+      "companies": 19
     },
     "rows": {
       "roads": {
@@ -80,8 +80,8 @@
       "companies": {
         "input": "34 node",
         "excluded": "0",
-        "otherType": "17 node trùng tên",
-        "kept": 17
+        "otherType": "2 node cùng tên khác tọa độ (cần duyệt)",
+        "kept": 19
       }
     }
   },
@@ -112,8 +112,8 @@
     },
     "roads": {
       "file": "public/hue/roads.geojson",
-      "sha256": "495ed56cefeb271e887c905ee6a55e3ad1d29a908c2b6d067b7cbdbbb58c1567",
-      "bytes": 13029577,
+      "sha256": "466fe7395c3c1d2d7102e02bf6fcabec2c5ebef462b7e83691555b80db2315fe",
+      "bytes": 14001474,
       "features": 30444,
       "geometryTypes": [
         "LineString",
@@ -148,8 +148,8 @@
     },
     "pois": {
       "file": "public/hue/pois.geojson",
-      "sha256": "e4faa7ef35787a1f60953abf8a5ab5705bbdb0a9e1216d28fc1bf1a0fa612e6b",
-      "bytes": 523965,
+      "sha256": "da0fe35c766cd317e7538323dd3b456571df14940bdcacf79f92e8962bbeac64",
+      "bytes": 951220,
       "features": 2936,
       "geometryTypes": [
         "Point"
@@ -318,15 +318,15 @@
     },
     "companies": {
       "file": "public/hue/companies.geojson",
-      "sha256": "2c16c8376e70f62afe90715206a56d5455758df8bec36e9f413f029325bcf41c",
-      "bytes": 3580,
-      "features": 17,
+      "sha256": "46d712c7b9ee205ba74ffed1ba0ddd63a95d523255619fd898a2d6da7b3aca90",
+      "bytes": 7192,
+      "features": 19,
       "geometryTypes": [
         "Point"
       ],
       "kinds": {
-        "trade": 16,
-        "works": 1
+        "trade": 17,
+        "works": 2
       }
     }
   },
@@ -338,15 +338,15 @@
     "roadsAlley": 259,
     "pois": 2936,
     "poisNamed": 1751,
-    "poisEstablishment": 0,
-    "poisEstablishmentField": 0,
-    "companies": 17,
-    "companiesSample": 0,
-    "companiesReview": 0,
-    "companiesSampleField": 0,
+    "poisEstablishment": 456,
+    "poisEstablishmentField": 2936,
+    "companies": 19,
+    "companiesSample": 17,
+    "companiesReview": 2,
+    "companiesSampleField": 19,
     "population": 1432986,
     "wardsWithPois": 38,
-    "wardsWithCompanies": 13
+    "wardsWithCompanies": 15
   },
   "spatial": {
     "containment": {
@@ -357,7 +357,7 @@
         "declaredMismatch": 0
       },
       "companies": {
-        "features": 17,
+        "features": 19,
         "outside": 0,
         "boundaryDuplicate": 0,
         "declaredMismatch": 0
@@ -385,7 +385,7 @@
       "populationState": "measured",
       "areaKm2": 10.38,
       "areaComputedKm2": 10.3638,
-      "roadKm": 215.3348,
+      "roadKm": 215.5737,
       "roadState": "measured",
       "pois": 488,
       "poiState": "measured",
@@ -400,7 +400,7 @@
       "populationState": "measured",
       "areaKm2": 90.14,
       "areaComputedKm2": 90.2743,
-      "roadKm": 300.6733,
+      "roadKm": 301.0213,
       "roadState": "measured",
       "pois": 162,
       "poiState": "measured",
@@ -415,7 +415,7 @@
       "populationState": "measured",
       "areaKm2": 8.93,
       "areaComputedKm2": 8.9139,
-      "roadKm": 149.7575,
+      "roadKm": 149.9576,
       "roadState": "measured",
       "pois": 181,
       "poiState": "measured",
@@ -430,7 +430,7 @@
       "populationState": "measured",
       "areaKm2": 7.57,
       "areaComputedKm2": 7.5652,
-      "roadKm": 165.9119,
+      "roadKm": 166.0947,
       "roadState": "measured",
       "pois": 978,
       "poiState": "measured",
@@ -445,7 +445,7 @@
       "populationState": "measured",
       "areaKm2": 19.43,
       "areaComputedKm2": 19.4207,
-      "roadKm": 175.9705,
+      "roadKm": 176.12,
       "roadState": "measured",
       "pois": 9,
       "poiState": "measured",
@@ -460,7 +460,7 @@
       "populationState": "measured",
       "areaKm2": 37.03,
       "areaComputedKm2": 37.102,
-      "roadKm": 246.7567,
+      "roadKm": 247.015,
       "roadState": "measured",
       "pois": 222,
       "poiState": "measured",
@@ -475,7 +475,7 @@
       "populationState": "measured",
       "areaKm2": 16.71,
       "areaComputedKm2": 16.7029,
-      "roadKm": 185.3537,
+      "roadKm": 185.5697,
       "roadState": "measured",
       "pois": 79,
       "poiState": "measured",
@@ -490,7 +490,7 @@
       "populationState": "measured",
       "areaKm2": 592.48,
       "areaComputedKm2": 592.5789,
-      "roadKm": 599.0281,
+      "roadKm": 599.6832,
       "roadState": "measured",
       "pois": 22,
       "poiState": "measured",
@@ -505,7 +505,7 @@
       "populationState": "measured",
       "areaKm2": 60.85,
       "areaComputedKm2": 60.21,
-      "roadKm": 232.4698,
+      "roadKm": 232.8082,
       "roadState": "measured",
       "pois": 18,
       "poiState": "measured",
@@ -520,7 +520,7 @@
       "populationState": "measured",
       "areaKm2": 87.17,
       "areaComputedKm2": 87.4751,
-      "roadKm": 263.8781,
+      "roadKm": 264.2129,
       "roadState": "measured",
       "pois": 5,
       "poiState": "measured",
@@ -535,7 +535,7 @@
       "populationState": "measured",
       "areaKm2": 187.02,
       "areaComputedKm2": 186.8291,
-      "roadKm": 392.4255,
+      "roadKm": 392.8536,
       "roadState": "measured",
       "pois": 11,
       "poiState": "measured",
@@ -550,7 +550,7 @@
       "populationState": "measured",
       "areaKm2": 45.93,
       "areaComputedKm2": 46.0237,
-      "roadKm": 247.7129,
+      "roadKm": 248.0043,
       "roadState": "measured",
       "pois": 6,
       "poiState": "measured",
@@ -565,7 +565,7 @@
       "populationState": "measured",
       "areaKm2": 41.7,
       "areaComputedKm2": 40.8252,
-      "roadKm": 128.3395,
+      "roadKm": 128.4863,
       "roadState": "measured",
       "pois": 11,
       "poiState": "measured",
@@ -580,7 +580,7 @@
       "populationState": "measured",
       "areaKm2": 82.62,
       "areaComputedKm2": 82.4509,
-      "roadKm": 336.498,
+      "roadKm": 336.9501,
       "roadState": "measured",
       "pois": 4,
       "poiState": "measured",
@@ -595,7 +595,7 @@
       "populationState": "measured",
       "areaKm2": 36.48,
       "areaComputedKm2": 35.389,
-      "roadKm": 141.841,
+      "roadKm": 141.9525,
       "roadState": "measured",
       "pois": 44,
       "poiState": "measured",
@@ -610,13 +610,13 @@
       "populationState": "measured",
       "areaKm2": 20.63,
       "areaComputedKm2": 20.6769,
-      "roadKm": 154.389,
+      "roadKm": 154.5505,
       "roadState": "measured",
       "pois": 8,
       "poiState": "measured",
       "companiesSample": 0,
-      "companiesReview": 0,
-      "companyState": "not-in-sample"
+      "companiesReview": 1,
+      "companyState": "measured"
     },
     {
       "code": "19918",
@@ -625,7 +625,7 @@
       "populationState": "measured",
       "areaKm2": 57.72,
       "areaComputedKm2": 57.9159,
-      "roadKm": 157.4006,
+      "roadKm": 157.563,
       "roadState": "measured",
       "pois": 1,
       "poiState": "measured",
@@ -640,7 +640,7 @@
       "populationState": "measured",
       "areaKm2": 28.83,
       "areaComputedKm2": 29.0989,
-      "roadKm": 177.6693,
+      "roadKm": 177.908,
       "roadState": "measured",
       "pois": 35,
       "poiState": "measured",
@@ -655,7 +655,7 @@
       "populationState": "measured",
       "areaKm2": 86.19,
       "areaComputedKm2": 86.4697,
-      "roadKm": 306.4846,
+      "roadKm": 306.794,
       "roadState": "measured",
       "pois": 11,
       "poiState": "measured",
@@ -670,7 +670,7 @@
       "populationState": "measured",
       "areaKm2": 57.95,
       "areaComputedKm2": 57.3021,
-      "roadKm": 215.2203,
+      "roadKm": 215.4078,
       "roadState": "measured",
       "pois": 41,
       "poiState": "measured",
@@ -685,7 +685,7 @@
       "populationState": "measured",
       "areaKm2": 344.63,
       "areaComputedKm2": 344.6432,
-      "roadKm": 361.4708,
+      "roadKm": 361.848,
       "roadState": "measured",
       "pois": 70,
       "poiState": "measured",
@@ -700,7 +700,7 @@
       "populationState": "measured",
       "areaKm2": 48.92,
       "areaComputedKm2": 48.9213,
-      "roadKm": 314.0235,
+      "roadKm": 314.3287,
       "roadState": "measured",
       "pois": 52,
       "poiState": "measured",
@@ -715,7 +715,7 @@
       "populationState": "measured",
       "areaKm2": 33.93,
       "areaComputedKm2": 33.9393,
-      "roadKm": 155.4993,
+      "roadKm": 155.6669,
       "roadState": "measured",
       "pois": 15,
       "poiState": "measured",
@@ -730,7 +730,7 @@
       "populationState": "measured",
       "areaKm2": 83.28,
       "areaComputedKm2": 83.3435,
-      "roadKm": 260.2953,
+      "roadKm": 260.5768,
       "roadState": "measured",
       "pois": 15,
       "poiState": "measured",
@@ -745,7 +745,7 @@
       "populationState": "measured",
       "areaKm2": 34.6,
       "areaComputedKm2": 34.5529,
-      "roadKm": 171.5419,
+      "roadKm": 171.7386,
       "roadState": "measured",
       "pois": 11,
       "poiState": "measured",
@@ -760,7 +760,7 @@
       "populationState": "measured",
       "areaKm2": 42.8,
       "areaComputedKm2": 42.7151,
-      "roadKm": 234.4986,
+      "roadKm": 234.7171,
       "roadState": "measured",
       "pois": 5,
       "poiState": "measured",
@@ -775,7 +775,7 @@
       "populationState": "measured",
       "areaKm2": 266.5,
       "areaComputedKm2": 266.3868,
-      "roadKm": 164.9353,
+      "roadKm": 165.1258,
       "roadState": "measured",
       "pois": 15,
       "poiState": "measured",
@@ -790,7 +790,7 @@
       "populationState": "measured",
       "areaKm2": 97.62,
       "areaComputedKm2": 97.7745,
-      "roadKm": 193.044,
+      "roadKm": 193.3305,
       "roadState": "measured",
       "pois": 25,
       "poiState": "measured",
@@ -805,7 +805,7 @@
       "populationState": "measured",
       "areaKm2": 464.4,
       "areaComputedKm2": 442.0026,
-      "roadKm": 121.2066,
+      "roadKm": 121.3569,
       "roadState": "measured",
       "pois": 8,
       "poiState": "measured",
@@ -820,7 +820,7 @@
       "populationState": "measured",
       "areaKm2": 198.59,
       "areaComputedKm2": 199.185,
-      "roadKm": 204.3064,
+      "roadKm": 204.5983,
       "roadState": "measured",
       "pois": 10,
       "poiState": "measured",
@@ -835,7 +835,7 @@
       "populationState": "measured",
       "areaKm2": 154.23,
       "areaComputedKm2": 155.5559,
-      "roadKm": 153.8835,
+      "roadKm": 154.1091,
       "roadState": "measured",
       "pois": 16,
       "poiState": "measured",
@@ -850,7 +850,7 @@
       "populationState": "measured",
       "areaKm2": 233.65,
       "areaComputedKm2": 139.6124,
-      "roadKm": 57.2085,
+      "roadKm": 57.3036,
       "roadState": "measured",
       "pois": 6,
       "poiState": "measured",
@@ -865,7 +865,7 @@
       "populationState": "measured",
       "areaKm2": 119.3,
       "areaComputedKm2": 119.1881,
-      "roadKm": 186.4701,
+      "roadKm": 186.6585,
       "roadState": "measured",
       "pois": 80,
       "poiState": "measured",
@@ -880,7 +880,7 @@
       "populationState": "measured",
       "areaKm2": 66.53,
       "areaComputedKm2": 66.4828,
-      "roadKm": 211.8986,
+      "roadKm": 212.1,
       "roadState": "measured",
       "pois": 41,
       "poiState": "measured",
@@ -895,13 +895,13 @@
       "populationState": "measured",
       "areaKm2": 95.62,
       "areaComputedKm2": 95.4891,
-      "roadKm": 265.5788,
+      "roadKm": 265.919,
       "roadState": "measured",
       "pois": 30,
       "poiState": "measured",
       "companiesSample": 0,
-      "companiesReview": 0,
-      "companyState": "not-in-sample"
+      "companiesReview": 1,
+      "companyState": "measured"
     },
     {
       "code": "20137",
@@ -910,7 +910,7 @@
       "populationState": "measured",
       "areaKm2": 261.38,
       "areaComputedKm2": 253.1901,
-      "roadKm": 456.4507,
+      "roadKm": 456.8617,
       "roadState": "measured",
       "pois": 153,
       "poiState": "measured",
@@ -925,7 +925,7 @@
       "populationState": "measured",
       "areaKm2": 177.58,
       "areaComputedKm2": 177.7217,
-      "roadKm": 238.677,
+      "roadKm": 238.9163,
       "roadState": "measured",
       "pois": 46,
       "poiState": "measured",
@@ -940,7 +940,7 @@
       "populationState": "measured",
       "areaKm2": 256.02,
       "areaComputedKm2": 255.8538,
-      "roadKm": 151.829,
+      "roadKm": 151.9689,
       "roadState": "measured",
       "pois": 2,
       "poiState": "measured",
@@ -955,7 +955,7 @@
       "populationState": "measured",
       "areaKm2": 175.95,
       "areaComputedKm2": 175.8581,
-      "roadKm": 107.9166,
+      "roadKm": 108.0403,
       "roadState": "measured",
       "pois": 0,
       "poiState": "confirmed-zero",
@@ -970,7 +970,7 @@
       "populationState": "measured",
       "areaKm2": 215.85,
       "areaComputedKm2": 215.8124,
-      "roadKm": 92.5032,
+      "roadKm": 92.5876,
       "roadState": "measured",
       "pois": 0,
       "poiState": "confirmed-zero",
@@ -1083,7 +1083,7 @@
           "declaredMismatch": 0
         },
         "companies": {
-          "features": 17,
+          "features": 19,
           "outside": 0,
           "boundaryDuplicate": 0,
           "declaredMismatch": 0
@@ -1099,9 +1099,9 @@
       "severity": "fail",
       "status": "pass",
       "observed": {
-        "networkKm": 8896.353,
-        "wardSumKm": 8896.352,
-        "driftMeters": -1.138
+        "networkKm": 8906.28,
+        "wardSumKm": 8906.279,
+        "driftMeters": -0.979
       }
     },
     {
@@ -1111,31 +1111,73 @@
       "severity": "fail",
       "status": "pass",
       "observed": {
-        "roadsWithWardMeters": 0,
+        "roadsWithWardMeters": 30444,
         "roadsTotal": 30444,
-        "label": "not measured"
+        "label": "measured"
       }
     },
     {
       "id": "flags",
       "clause": "Nhãn dữ liệu và cờ boolean",
-      "rule": "alley/sample/establishment are booleans, an alley has a name, and a kind is classified consistently as an establishment or not",
+      "rule": "alley/sample/establishment are booleans and an alley has a name",
       "severity": "fail",
       "status": "pass",
       "observed": {
-        "companies": {},
-        "poisEstablishment": {}
+        "companies": {
+          "sample": 17,
+          "review": 2
+        },
+        "poisEstablishment": {
+          "bakery": 5,
+          "bank": 11,
+          "bar": 13,
+          "beauty": 2,
+          "beverages": 2,
+          "bicycle": 1,
+          "books": 1,
+          "boutique": 1,
+          "cafe": 130,
+          "car_rental": 1,
+          "car_repair": 1,
+          "chocolate": 1,
+          "cinema": 1,
+          "clothes": 3,
+          "computer": 1,
+          "convenience": 3,
+          "copyshop": 1,
+          "department_store": 1,
+          "fast_food": 20,
+          "fuel": 2,
+          "gift": 4,
+          "guest_house": 14,
+          "hairdresser": 3,
+          "hostel": 18,
+          "hotel": 64,
+          "mall": 2,
+          "marketplace": 4,
+          "massage": 2,
+          "mobile_phone": 2,
+          "motorcycle": 1,
+          "motorcycle_repair": 1,
+          "pharmacy": 5,
+          "restaurant": 127,
+          "shoes": 1,
+          "supermarket": 2,
+          "tattoo": 1,
+          "tea": 1,
+          "travel_agency": 2,
+          "tyres": 1
+        }
       }
     },
     {
       "id": "establishment-kind",
       "clause": "Nhãn loại cơ sở",
-      "rule": "a kind is classified the same way by properties.establishment, without the importer's kind list being duplicated here",
-      "severity": "warn",
+      "rule": "a mapped commercial site has a name, address and kind",
+      "severity": "fail",
       "status": "pass",
       "observed": {
-        "kinds": 0,
-        "kindsWithEstablishment": 0
+        "kindsWithEstablishment": 39
       }
     },
     {
@@ -1152,7 +1194,7 @@
         "counts": {
           "roads": 30444,
           "pois": 2936,
-          "companies": 17
+          "companies": 19
         },
         "rows": {
           "roads": {
@@ -1170,8 +1212,8 @@
           "companies": {
             "input": "34 node",
             "excluded": "0",
-            "otherType": "17 node trùng tên",
-            "kept": 17
+            "otherType": "2 node cùng tên khác tọa độ (cần duyệt)",
+            "kept": 19
           }
         },
         "sources": [
@@ -1201,7 +1243,79 @@
   ],
   "status": "pass",
   "changes": {
-    "previous": null,
-    "note": "first recorded version, no earlier report"
+    "previous": {
+      "generatedAt": "2026-12-15T11:32:40Z",
+      "baseSha": "b1afeb928bac7dbadd92b6c371adf6b59641b5af",
+      "status": "pass"
+    },
+    "datasets": {
+      "city": {
+        "featuresBefore": 1,
+        "featuresAfter": 1,
+        "delta": 0,
+        "sha256Changed": false
+      },
+      "wards": {
+        "featuresBefore": 40,
+        "featuresAfter": 40,
+        "delta": 0,
+        "sha256Changed": false
+      },
+      "roads": {
+        "featuresBefore": 30444,
+        "featuresAfter": 30444,
+        "delta": 0,
+        "sha256Changed": true
+      },
+      "pois": {
+        "featuresBefore": 2936,
+        "featuresAfter": 2936,
+        "delta": 0,
+        "sha256Changed": true
+      },
+      "companies": {
+        "featuresBefore": 17,
+        "featuresAfter": 19,
+        "delta": 2,
+        "sha256Changed": true
+      }
+    },
+    "codes": {
+      "added": [],
+      "removed": []
+    },
+    "invariants": {
+      "newlyFailing": [],
+      "newlyPassing": [],
+      "stillFailing": [],
+      "changedOnlyBecauseOfCounts": false
+    },
+    "counts": {
+      "wards": {
+        "before": 40,
+        "after": 40,
+        "delta": 0
+      },
+      "roads": {
+        "before": 30444,
+        "after": 30444,
+        "delta": 0
+      },
+      "pois": {
+        "before": 2936,
+        "after": 2936,
+        "delta": 0
+      },
+      "companies": {
+        "before": 17,
+        "after": 19,
+        "delta": 2
+      },
+      "population": {
+        "before": 1432986,
+        "after": 1432986,
+        "delta": 0
+      }
+    }
   }
 }
