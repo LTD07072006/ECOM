@@ -294,10 +294,18 @@ function detectIntents(
 	}
 	// Folding Vietnamese accents turns both “thuê” (rent) and “thuế” (tax) into “thue”.
 	const taxQuery = fold(
-		text.normalize("NFC").replace(/(?<!\p{L})thuê(?!\p{L})/giu, " "),
+		text
+			.normalize("NFC")
+			.replace(/(?<!\p{L})thuê(?!\p{L})/giu, " ")
+			.replace(/(?<!\p{L})thuế(?!\p{L})/giu, "tax"),
 	);
 	if (
-		/\b(uu dai|thue|cit|qdmtt|mien giam|incentive|tax|holiday)\b/.test(taxQuery)
+		/\b(uu dai|thue|cit|qdmtt|mien giam|incentive|tax|holiday)\b/.test(
+			taxQuery.replace(
+				/\bthue (?=mat bang|nha|cua hang|quan|van phong|kho|dat|phong)\b/g,
+				"",
+			),
+		)
 	) {
 		intents.push("incentives");
 	}
@@ -769,8 +777,21 @@ export function verifyChatReply(
 		.filter((c): c is ChatCitation => Boolean(c));
 
 	const allowedNumbers = buildAllowedEvidenceNumbers(evidence);
+	// An echoed shop area is a user assumption, not a verified market statistic.
+	let answerForVerification = aiOutput.answer;
+	if (
+		context.intents.length === 1 &&
+		context.intents[0] === "general_help" &&
+		!hasCatalogEvidence(evidence)
+	) {
+		const area = /(?<![\d.,])\d+(?:[.,]\d+)?\s*m[²2](?![\p{L}\d])/giu;
+		const supplied = new Set(context.latestUserQuery.match(area));
+		answerForVerification = aiOutput.answer.replace(area, (value) =>
+			supplied.has(value) ? " " : value,
+		);
+	}
 	const ungroundedGroups = [
-		...extractNumberTokenGroups(aiOutput.answer),
+		...extractNumberTokenGroups(answerForVerification),
 		...aiOutput.dataGaps.flatMap((gap) => extractNumberTokenGroups(gap)),
 		...aiOutput.suggestedFollowUps.flatMap((q) => extractNumberTokenGroups(q)),
 	].filter(
@@ -841,7 +862,8 @@ export function verifyChatReply(
 			aiOutput.dataGaps.length > 0 ? aiOutput.dataGaps : evidence.dataGaps,
 		warnings,
 		suggestedFollowUps:
-			aiOutput.suggestedFollowUps.length > 0
+			aiOutput.suggestedFollowUps.length > 0 ||
+			context.intents.includes("general_help")
 				? aiOutput.suggestedFollowUps
 				: buildSuggestedFollowUps(context, evidence, locale),
 		suggestInquiry:

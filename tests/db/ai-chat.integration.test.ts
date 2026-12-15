@@ -31,7 +31,8 @@ describe.skipIf(!run)(
 								{
 									message: {
 										content: JSON.stringify({
-											answer: "Hỏi chủ nhà về thời hạn thuê.",
+											answer:
+												"Với mặt bằng 25 m², hỏi chủ nhà về thời hạn thuê.",
 											suggestInquiry: false,
 										}),
 									},
@@ -93,13 +94,14 @@ describe.skipIf(!run)(
 						{
 							role: "user",
 							content:
-								"Trước khi thuê mặt bằng mở quán cà phê ở Hà Nội, tôi nên hỏi chủ nhà 3 câu gì?",
+								"Trước khi thuê mặt bằng 25 m² mở quán cà phê ở Hà Nội, tôi nên hỏi chủ nhà 3 câu gì?",
 						},
 					],
 				});
 				expect(advisory.model).toBe("zai/glm-5.3");
 				expect(advisory.context.intents).toEqual(["general_help"]);
 				expect(advisory.citations).toEqual([]);
+				expect(advisory.suggestedFollowUps).toEqual([]);
 				expect(adviceRequest).toContain("practical general guidance");
 				expect(adviceRequest).toContain("json_object");
 				const models = [

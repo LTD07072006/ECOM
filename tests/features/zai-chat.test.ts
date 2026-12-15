@@ -64,9 +64,17 @@ test("shop rental advice is not tax or industrial land research", () => {
 	for (const content of [
 		"Trước khi thuê mặt bằng mở quán cà phê ở Hà Nội, tôi nên hỏi chủ nhà 3 câu gì?",
 		"What should I ask a landlord before renting a shop in Hanoi?",
+		"Tôi nên lưu ý gì khi thuê mặt bằng mở quán cà phê ở Hà Nội?",
+		"Truoc khi thue mat bang o Ha Noi, toi nen hoi chu nha gi?",
 	]) {
 		expect(plan(content)).toMatchObject({ general: true, legal: false });
 	}
+	expect(
+		plan(
+			"What should I ask the landlord before renting a shop in Hanoi, and how large is the local workforce?",
+		).general,
+	).toBe(false);
+	expect(plan("Thuế đất ở Hà Nội?").legal).toBe(true);
 	expect(plan("Ưu đãi thuế khi thuê mặt bằng ở Hà Nội?").legal).toBe(true);
 	expect(plan("Giá thuê mặt bằng ở Hà Nội là bao nhiêu?").general).toBe(false);
 	expect(plan("Hỏi chủ nhà về giấy phép ở Hà Nội").general).toBe(false);

@@ -33,6 +33,7 @@ import {
 	redactPii,
 	verifyChatReply,
 } from "./investor-chat-intent";
+import { DEFAULT_TOTAL_BUDGET_MS } from "./openai-compatible-chat";
 import { runZaiChat } from "./zai-chat";
 
 export type InvestorChatResponse = GroundedChatResult & {
@@ -106,6 +107,8 @@ export async function runInvestorChat(input: {
 	signal?: AbortSignal;
 	onText?: (text: string) => void;
 }): Promise<InvestorChatResponse> {
+	// Include evidence loading in the gateway budget so the stream can still send a fallback.
+	const deadline = Date.now() + DEFAULT_TOTAL_BUDGET_MS;
 	const allowAi = input.useAi ?? input.useClaude ?? false;
 	const managedSignal =
 		allowAi && process.env.ECOM_AI_SETTINGS_DIR ? chatRouteSignal() : undefined;
@@ -509,6 +512,7 @@ export async function runInvestorChat(input: {
 			} else if (useClipProxy) {
 				const completion = await runClipProxyChatCompletion({
 					envMap: chatEnv,
+					totalBudgetMs: Math.max(0, deadline - Date.now()),
 					routeSignal,
 					anonymous: input.anonymous,
 					systemPrompt: activeSystemPrompt,
