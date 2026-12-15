@@ -841,23 +841,26 @@ export function HueWorkspace({
 								hiddenCategories={pointFilters.hiddenCategories}
 								onMapReady={setMap}
 								pointMode={field ? "points" : poiMode}
-							/>
-						)}
-						{!field && (
-							<details className="hue-toolbox">
-								<summary>{locale === "vi" ? "Đo và vẽ" : "Map tools"}</summary>
-								<HueTools
-									centers={surveyCenters}
-									polygon={polygon}
-									map={map}
-									onCenter={addCenter}
-									onClearCenters={() => setSurveyCenters([])}
-									onPolygon={setPolygon}
-									radiusKm={radius}
-									onRadius={setRadiusKm}
-									locale={locale}
-								/>
-							</details>
+							>
+								{!field && (
+									<details className="hue-toolbox">
+										<summary>
+											{locale === "vi" ? "Đo và vẽ" : "Map tools"}
+										</summary>
+										<HueTools
+											centers={surveyCenters}
+											polygon={polygon}
+											map={map}
+											onCenter={addCenter}
+											onClearCenters={() => setSurveyCenters([])}
+											onPolygon={setPolygon}
+											radiusKm={radius}
+											onRadius={setRadiusKm}
+											locale={locale}
+										/>
+									</details>
+								)}
+							</HueMap>
 						)}
 					</div>
 					{!field && (

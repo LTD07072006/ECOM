@@ -211,6 +211,17 @@ describe("pointProperties", () => {
 });
 
 describe("filterPoints", () => {
+	test("leaves unchanged sources intact so mode changes do not retile all POIs", () => {
+		const data = baseData();
+		expect(filterPoints(data, initialPoints).pois).toBe(data.pois);
+		expect(filterPoints(data, only()).companies).toBe(data.companies);
+		expect(filterPoints(data, initialPoints).companies).not.toBe(
+			data.companies,
+		);
+		expect(filterPoints(data, only({ groups: ["food"] })).pois).not.toBe(
+			data.pois,
+		);
+	});
 	test("defaults to the reference sample and optionally narrows to sourced establishments", () => {
 		const data = baseData();
 		expect(ids(filterPoints(data, initialPoints), "companies")).toEqual([

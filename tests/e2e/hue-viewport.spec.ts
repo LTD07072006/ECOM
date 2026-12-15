@@ -15,7 +15,7 @@ const base = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000";
 const desktop = { width: 1366, height: 768 };
 const mobile = { width: 390, height: 844 };
 
-/** The six raster layers, in the order the rail lists them. */
+/** The six map layers, in the order the rail lists them. */
 const layerOrder = [
 	"city",
 	"wards",
@@ -219,6 +219,9 @@ test.describe("Huế mobile 390x844", () => {
 		page,
 	}) => {
 		await openHue(page);
+		await expect(page.locator(".hue-map .mapboxgl-ctrl-logo")).toBeVisible({
+			timeout: 20000,
+		});
 		const summary = page.locator(".hue-toolbox > summary");
 		await expect(summary).toBeVisible();
 		await summary.click();

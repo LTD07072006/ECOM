@@ -221,7 +221,8 @@ export function HueMap({
 	pointMode = "points",
 	hiddenCategories = [],
 	onMapReady,
-}: MapProps) {
+	children,
+}: React.PropsWithChildren<MapProps>) {
 	const locale = useLocale();
 	const text = copy[locale];
 	const surface = useRef<HTMLDivElement>(null);
@@ -437,6 +438,8 @@ export function HueMap({
 	};
 
 	const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+		if (event.target instanceof Element && event.target.closest(".hue-toolbox"))
+			return;
 		if (
 			event.target instanceof HTMLCanvasElement &&
 			event.key !== "0" &&
@@ -540,17 +543,19 @@ export function HueMap({
 						: text.basemapLocal}
 				</button>
 			</div>
-			<div
-				ref={surface}
-				aria-hidden={showFallback}
-				style={{
-					position: "relative",
-					flex: 1,
-					minBlockSize: "14rem",
-					background: "var(--lane-paper)",
-					opacity: showFallback ? 0 : 1,
-				}}
-			/>
+			<div style={{ position: "relative", flex: 1, minBlockSize: "14rem" }}>
+				<div
+					ref={surface}
+					aria-hidden={showFallback}
+					style={{
+						position: "absolute",
+						inset: 0,
+						background: "var(--lane-paper)",
+						opacity: showFallback ? 0 : 1,
+					}}
+				/>
+				{children}
+			</div>
 			{facts && status === "ready" ? (
 				<div
 					aria-hidden="true"

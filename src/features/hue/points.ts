@@ -737,20 +737,17 @@ function keepCompany(feature: GeoJSON.Feature, filters: PointFilters): boolean {
 /** Filters POIs and company points; every other dataset key is carried over. */
 export function filterPoints(data: Data, filters: PointFilters): Data {
 	const next: Data = { ...data };
-	if (data.pois)
-		next.pois = {
-			...data.pois,
-			features: data.pois.features.filter((feature) =>
-				keepPoi(feature, filters),
-			),
-		};
-	if (data.companies)
-		next.companies = {
-			...data.companies,
-			features: data.companies.features.filter((feature) =>
-				keepCompany(feature, filters),
-			),
-		};
+	// The renderer uses collection identity to avoid retiling an unchanged source.
+	for (const key of ["pois", "companies"] as const) {
+		const source = data[key];
+		if (!source) continue;
+		const keep = key === "pois" ? keepPoi : keepCompany;
+		const features = source.features.filter((feature) =>
+			keep(feature, filters),
+		);
+		if (features.length !== source.features.length)
+			next[key] = { ...source, features };
+	}
 	return filters.hiddenCategories.length
 		? filterMarketCategories(
 				next,

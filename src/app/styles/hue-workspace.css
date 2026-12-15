@@ -499,11 +499,6 @@
 /* The renderer fills this box; keep a stable, usable height at every width. */
 .hue-map {
 	position: relative;
-	/* The basemap logo and the credits line sit on the bottom edge of this box.
-	   Floating overlays anchor above this band, measured from the box bottom:
-	   a wrapped two-row credit line on a narrower desktop, one row plus the
-	   logo on a wide one. */
-	--hue-credit-band: 6.5rem;
 	min-height: clamp(20rem, 58vh, 44rem);
 	overflow: hidden;
 	background: var(--lane-surface);
@@ -742,12 +737,6 @@
 	   draggable and steppable from the keyboard. The collapsed size hugs its
 	   own header up to 12rem, which is collapsedSheetHeight in
 	   hue-detail-panel.tsx. */
-	.hue-map {
-		/* A full-width map wraps the credits to three lines, so the overlay
-		   tools need a taller clear band than on desktop. */
-		--hue-credit-band: 10rem;
-	}
-
 	.hue-detail[data-filled="true"] {
 		position: fixed;
 		inset-inline: 0.5rem;
