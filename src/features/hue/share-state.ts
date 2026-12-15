@@ -1,0 +1,530 @@
+/**
+ * Huế study — shareable workspace state in the URL (HUE-15).
+ * Pure module: no React, no DOM, safe to unit test.
+ *
+ * A link carries only what differs from the defaults, so a plain visit stays
+ * `/hue`. Every parameter is validated on its own: one bad value drops only
+ * itself and the rest of the link still applies. The camera is written only
+ * when the reader explicitly shares, so no location reaches the URL unasked.
+ */
+
+import type { Locale } from "../../lib/i18n/locale";
+import type { Dataset, Layer } from "./model";
+import {
+	type Coordinates,
+	type IndustrialFilter,
+	initialPoints,
+	type PointFilters,
+	poiGroups,
+	type Verification,
+	verifications,
+} from "./points";
+import { initialRoads, type RoadFilters } from "./roads";
+import {
+	initialWards,
+	type WardAdminType,
+	type WardBinMode,
+	type WardFilters,
+	wardMetrics,
+} from "./wards";
+
+export type PoiMode = "points" | "clusters" | "heat";
+
+/** `zoom: null` keeps whatever zoom the map already has. */
+export type ShareCamera = { lon: number; lat: number; zoom: number | null };
+
+export type ShareSelection = { dataset: Dataset; id: string };
+
+export type ShareState = {
+	visible: Record<Layer, boolean>;
+	namedAlleyOnly: boolean;
+	ward: WardFilters;
+	points: PointFilters;
+	roads: RoadFilters;
+	selection: ShareSelection | null;
+	camera: ShareCamera | null;
+	/** Analysis centres from HUE-18, at most two. */
+	surveyCenters: Coordinates[];
+	/** Analysis radius in km, separate from the point-filter radius. */
+	radiusKm: number | null;
+	poiMode: PoiMode;
+	/** OSM industry kind behind the point filters, so a link reopens the same view. */
+	industryKind: string;
+};
+
+/** The hook owns the camera, so callers cannot put coordinates in the URL by accident. */
+export type ShareViewState = Omit<ShareState, "camera">;
+
+export const shareLayers: readonly Layer[] = [
+	"city",
+	"wards",
+	"roads",
+	"pois",
+	"population",
+	"companies",
+];
+
+export const shareDatasets: readonly Dataset[] = [
+	"city",
+	"wards",
+	"roads",
+	"pois",
+	"companies",
+];
+
+export const poiModes: readonly PoiMode[] = ["points", "clusters", "heat"];
+
+export const maxSurveyCenters = 2;
+
+const adminTypes: readonly WardAdminType[] = ["all", "ward", "commune"];
+const binModes: readonly WardBinMode[] = ["equal", "quantile"];
+const industrialFilters: readonly IndustrialFilter[] = [
+	"any",
+	"inside",
+	"outside",
+	"unknown",
+];
+const metricKeys: readonly string[] = wardMetrics.map((metric) => metric.key);
+const poiGroupIds: readonly string[] = poiGroups.map((group) => group.id);
+
+const maxListLength = 60;
+const maxTextLength = 120;
+const maxIdLength = 200;
+const zoomMin = 1;
+const zoomMax = 22;
+const radiusMin = 0.05;
+const radiusMax = 50;
+
+export function defaultShareState(): ShareState {
+	return {
+		visible: {
+			city: true,
+			wards: true,
+			roads: true,
+			pois: true,
+			population: true,
+			companies: true,
+		},
+		namedAlleyOnly: false,
+		ward: { ...initialWards, codes: [], bins: [] },
+		points: {
+			...initialPoints,
+			groups: [],
+			kinds: [],
+			verification: [],
+			siteTypes: [],
+			center: null,
+			radiusKm: null,
+		},
+		roads: { ...initialRoads },
+		selection: null,
+		camera: null,
+		surveyCenters: [],
+		radiusKm: null,
+		poiMode: "points",
+		industryKind: "",
+	};
+}
+
+export type ShareIssueReason = "invalid" | "unknown";
+
+export type ShareIssue = {
+	/** Parameter name, as it appears in the query string. */
+	key: string;
+	value: string;
+	reason: ShareIssueReason;
+};
+
+export type ShareDecode = { state: ShareState; issues: ShareIssue[] };
+
+/* --------------------------------------------------------------- primitives */
+
+/** Trim, drop blanks and repeats, cap the item length and the list length. */
+function splitList(
+	value: string,
+	maxLength = maxListLength,
+	maxText = maxTextLength,
+): string[] {
+	const out: string[] = [];
+	for (const raw of value.split(",")) {
+		const entry = raw.trim();
+		if (!entry || entry.length > maxText) continue;
+		if (!out.includes(entry)) out.push(entry);
+		if (out.length >= maxLength) break;
+	}
+	return out;
+}
+
+function inRange(value: number, min: number, max: number): boolean {
+	return Number.isFinite(value) && value >= min && value <= max;
+}
+
+function sameList(a: readonly string[], b: readonly string[]): boolean {
+	return a.length === b.length && a.every((entry, index) => entry === b[index]);
+}
+
+function parseCoordinates(value: string): Coordinates | null {
+	const parts = value.split(",");
+	if (parts.length !== 2) return null;
+	const lon = Number(parts[0]);
+	const lat = Number(parts[1]);
+	if (!inRange(lon, -180, 180) || !inRange(lat, -90, 90)) return null;
+	return { lon, lat };
+}
+
+function validCoordinates(center: Coordinates | null): center is Coordinates {
+	return Boolean(
+		center && inRange(center.lon, -180, 180) && inRange(center.lat, -90, 90),
+	);
+}
+
+/** Values stay readable in a shared link; the parser accepts encoded ones too. */
+function encodeValue(value: string): string {
+	return encodeURIComponent(value)
+		.replace(/%2C/gi, ",")
+		.replace(/%3A/gi, ":")
+		.replace(/%3B/gi, ";");
+}
+
+/* ------------------------------------------------------------------- encode */
+
+export function encodeShareState(state: ShareState): string {
+	const base = defaultShareState();
+	const pairs: string[] = [];
+	const put = (key: string, value: string) => {
+		pairs.push(`${key}=${encodeValue(value)}`);
+	};
+	const putText = (key: string, value: string) => {
+		const text = value.trim().slice(0, maxTextLength);
+		if (text) put(key, text);
+	};
+	const putEnum = (
+		key: string,
+		value: string,
+		fallback: string,
+		allowed: readonly string[],
+	) => {
+		if (value === fallback || !allowed.includes(value)) return;
+		put(key, value);
+	};
+	const putNumber = (
+		key: string,
+		value: number | null,
+		fallback: number | null,
+		min: number,
+		max: number,
+	) => {
+		if (value === null || value === fallback) return;
+		if (inRange(value, min, max)) put(key, String(value));
+	};
+	const putList = (
+		key: string,
+		value: readonly string[],
+		fallback: readonly string[],
+	) => {
+		const list = splitList(value.join(","));
+		if (sameList(list, fallback)) return;
+		put(key, list.join(","));
+	};
+
+	const shown = shareLayers.filter((layer) => state.visible[layer] === true);
+	if (shown.length !== shareLayers.length) put("layers", shown.join(","));
+
+	if (state.namedAlleyOnly) put("alley", "1");
+
+	putList("ward", state.ward.codes, base.ward.codes);
+	putEnum("metric", state.ward.metric, base.ward.metric, metricKeys);
+	putNumber("classes", state.ward.binCount, base.ward.binCount, 5, 7);
+	putEnum("binmode", state.ward.binMode, base.ward.binMode, binModes);
+	putEnum("admin", state.ward.admin, base.ward.admin, adminTypes);
+	if (state.ward.isolate) put("isolate", "1");
+	putList(
+		"bins",
+		state.ward.bins.map((bin) => String(bin)),
+		base.ward.bins.map((bin) => String(bin)),
+	);
+	putNumber("opacity", state.ward.opacity, base.ward.opacity, 0, 1);
+
+	putList("groups", state.points.groups, base.points.groups);
+	putList("kinds", state.points.kinds, base.points.kinds);
+	putList("verify", state.points.verification, base.points.verification);
+	putList("sites", state.points.siteTypes, base.points.siteTypes);
+	putEnum(
+		"industrial",
+		state.points.industrial,
+		base.points.industrial,
+		industrialFilters,
+	);
+	if (state.points.includeReview) put("review", "1");
+	if (state.points.establishmentsOnly) put("establish", "1");
+	if (validCoordinates(state.points.center)) {
+		put("poicenter", `${state.points.center.lon},${state.points.center.lat}`);
+	}
+	putNumber(
+		"poiradius",
+		state.points.radiusKm,
+		base.points.radiusKm,
+		radiusMin,
+		radiusMax,
+	);
+
+	putText("road", state.roads.kind);
+	putText("roadq", state.roads.query);
+	putText("roadward", state.roads.ward);
+
+	if (state.selection && shareDatasets.includes(state.selection.dataset)) {
+		const id = state.selection.id.trim().slice(0, maxIdLength);
+		if (id) put("sel", `${state.selection.dataset}:${id}`);
+	}
+
+	if (state.camera) {
+		const { lon, lat, zoom } = state.camera;
+		const placeable = inRange(lon, -180, 180) && inRange(lat, -90, 90);
+		const zoomable = zoom === null || inRange(zoom, zoomMin, zoomMax);
+		if (placeable && zoomable) {
+			put("lon", String(lon));
+			put("lat", String(lat));
+			if (zoom !== null) put("zoom", String(zoom));
+		}
+	}
+
+	const survey = state.surveyCenters
+		.filter(validCoordinates)
+		.slice(0, maxSurveyCenters);
+	if (survey.length)
+		put(
+			"survey",
+			survey.map((center) => `${center.lon},${center.lat}`).join(";"),
+		);
+
+	putNumber("radius", state.radiusKm, base.radiusKm, radiusMin, radiusMax);
+	putEnum("poimode", state.poiMode, base.poiMode, poiModes);
+	putText("industry", state.industryKind);
+
+	return pairs.join("&");
+}
+
+/* ------------------------------------------------------------------- decode */
+
+export function decodeShareState(search: string): ShareDecode {
+	const params = new URLSearchParams(
+		search.startsWith("?") ? search.slice(1) : search,
+	);
+	const state = defaultShareState();
+	const issues: ShareIssue[] = [];
+
+	const invalid = (key: string, value: string | null) => {
+		issues.push({ key, value: value ?? "", reason: "invalid" });
+	};
+	const unknown = (key: string, value: string) => {
+		issues.push({ key, value, reason: "unknown" });
+	};
+
+	const readFlag = (key: string): boolean | undefined => {
+		if (!params.has(key)) return undefined;
+		const value = params.get(key) ?? "";
+		if (value === "1") return true;
+		if (value === "0") return false;
+		invalid(key, value);
+		return undefined;
+	};
+	const readNumber = (
+		key: string,
+		min: number,
+		max: number,
+	): number | null | undefined => {
+		if (!params.has(key)) return undefined;
+		const value = params.get(key) ?? "";
+		const parsed = Number(value);
+		if (!inRange(parsed, min, max)) {
+			invalid(key, value);
+			return null;
+		}
+		return parsed;
+	};
+	const readInteger = (
+		key: string,
+		min: number,
+		max: number,
+	): number | null | undefined => {
+		const parsed = readNumber(key, min, max);
+		if (parsed === undefined || parsed === null) return parsed;
+		if (!Number.isInteger(parsed)) {
+			invalid(key, params.get(key) ?? "");
+			return null;
+		}
+		return parsed;
+	};
+	const readEnum = <T extends string>(
+		key: string,
+		allowed: readonly T[],
+	): T | undefined => {
+		if (!params.has(key)) return undefined;
+		const value = params.get(key) ?? "";
+		if ((allowed as readonly string[]).includes(value)) return value as T;
+		unknown(key, value);
+		return undefined;
+	};
+	const readList = (key: string, allowed?: readonly string[]): string[] => {
+		const raw = params.get(key) ?? "";
+		const list = splitList(raw);
+		if (!allowed) return list;
+		const kept: string[] = [];
+		for (const entry of list) {
+			if (allowed.includes(entry)) kept.push(entry);
+			else unknown(key, entry);
+		}
+		return kept;
+	};
+
+	if (params.has("layers")) {
+		const shown = new Set(readList("layers", shareLayers));
+		state.visible = {
+			city: shown.has("city"),
+			wards: shown.has("wards"),
+			roads: shown.has("roads"),
+			pois: shown.has("pois"),
+			population: shown.has("population"),
+			companies: shown.has("companies"),
+		};
+	}
+
+	state.namedAlleyOnly = readFlag("alley") ?? state.namedAlleyOnly;
+
+	state.ward.codes = readList("ward");
+	state.ward.metric = readEnum("metric", metricKeys) ?? state.ward.metric;
+	state.ward.binCount = readInteger("classes", 5, 7) ?? state.ward.binCount;
+	state.ward.binMode = readEnum("binmode", binModes) ?? state.ward.binMode;
+	state.ward.admin = readEnum("admin", adminTypes) ?? state.ward.admin;
+	state.ward.isolate = readFlag("isolate") ?? state.ward.isolate;
+	state.ward.bins = readList("bins")
+		.map((bin) => Number(bin))
+		.filter((bin) => Number.isInteger(bin) && bin >= 0 && bin < 16);
+	state.ward.opacity = readNumber("opacity", 0, 1) ?? state.ward.opacity;
+
+	state.points.groups = readList("groups", poiGroupIds);
+	state.points.kinds = readList("kinds");
+	state.points.verification = readList(
+		"verify",
+		verifications,
+	) as Verification[];
+	state.points.siteTypes = readList("sites");
+	state.points.industrial =
+		readEnum("industrial", industrialFilters) ?? state.points.industrial;
+	state.points.includeReview = readFlag("review") ?? state.points.includeReview;
+	state.points.establishmentsOnly =
+		readFlag("establish") ?? state.points.establishmentsOnly;
+	if (params.has("poicenter")) {
+		const raw = params.get("poicenter") ?? "";
+		const center = parseCoordinates(raw);
+		if (center) state.points.center = center;
+		else invalid("poicenter", raw);
+	}
+	state.points.radiusKm = readNumber("poiradius", radiusMin, radiusMax) ?? null;
+
+	state.roads.kind = params.get("road")?.trim().slice(0, maxTextLength) ?? "";
+	state.roads.query = params.get("roadq")?.trim().slice(0, maxTextLength) ?? "";
+	state.roads.ward =
+		params.get("roadward")?.trim().slice(0, maxTextLength) ?? "";
+
+	if (params.has("sel")) {
+		const raw = params.get("sel") ?? "";
+		const separator = raw.indexOf(":");
+		const dataset = raw.slice(0, separator);
+		const id = raw
+			.slice(separator + 1)
+			.trim()
+			.slice(0, maxIdLength);
+		if (
+			separator > 0 &&
+			id &&
+			(shareDatasets as readonly string[]).includes(dataset)
+		)
+			state.selection = { dataset: dataset as Dataset, id };
+		else invalid("sel", raw);
+	}
+
+	const lon = readNumber("lon", -180, 180);
+	const lat = readNumber("lat", -90, 90);
+	const zoom = readNumber("zoom", zoomMin, zoomMax);
+	if (typeof lon === "number" && typeof lat === "number") {
+		state.camera = {
+			lon,
+			lat,
+			zoom: typeof zoom === "number" ? zoom : null,
+		};
+	}
+
+	if (params.has("survey")) {
+		const raw = params.get("survey") ?? "";
+		const centers: Coordinates[] = [];
+		const parts = raw.split(";").filter((part) => part.trim());
+		for (const part of parts) {
+			const center = parseCoordinates(part.trim());
+			if (!center) {
+				invalid("survey", part.trim());
+				continue;
+			}
+			if (centers.length < maxSurveyCenters) centers.push(center);
+			else invalid("survey", part.trim());
+		}
+		state.surveyCenters = centers;
+	}
+
+	state.radiusKm = readNumber("radius", radiusMin, radiusMax) ?? null;
+	state.poiMode = readEnum("poimode", poiModes) ?? state.poiMode;
+	state.industryKind =
+		params.get("industry")?.trim().slice(0, maxTextLength) ?? "";
+
+	return { state, issues };
+}
+
+/* ---------------------------------------------------------------- link build */
+
+/** Replace a location's query and hash with the state, keeping only its path. */
+export function shareUrl(href: string, state: ShareState): string {
+	const path = href.split(/[?#]/)[0] ?? "";
+	const query = encodeShareState(state);
+	return query ? `${path}?${query}` : path;
+}
+
+/* -------------------------------------------------------------------- copy */
+
+export type ShareCopy = {
+	button: string;
+	hint: string;
+	copied: string;
+	manual: string;
+	failed: string;
+	invalidParams: string;
+	missingSelection: string;
+};
+
+export const shareCopy: Record<Locale, ShareCopy> = {
+	vi: {
+		button: "Chia sẻ trạng thái bản đồ",
+		hint: "Liên kết ghi lại lớp, bộ lọc, lựa chọn và vùng đang xem. Chỉ khi bạn bấm chia sẻ thì tọa độ camera mới được đưa vào liên kết.",
+		copied: "Đã sao chép liên kết có trạng thái bản đồ.",
+		manual:
+			"Trình duyệt không cho sao chép tự động. Hãy sao chép liên kết ở ô bên dưới.",
+		failed:
+			"Không sao chép được liên kết. Bạn vẫn có thể chép tay từ ô chia sẻ.",
+		invalidParams:
+			"Một số tham số trong liên kết không hợp lệ nên đã bị bỏ qua. Các phần còn lại vẫn được áp dụng.",
+		missingSelection:
+			"Đối tượng trong liên kết không có trong dữ liệu đang tải, nên lựa chọn đã được bỏ.",
+	},
+	en: {
+		button: "Share the map state",
+		hint: "The link records layers, filters, selection and the area in view. The camera coordinates are added only after you press share.",
+		copied: "The link with the map state was copied.",
+		manual:
+			"The browser blocked the copy. Copy the link from the field below instead.",
+		failed:
+			"The link could not be copied. You can copy it by hand from the share field.",
+		invalidParams:
+			"Some link parameters were invalid and were ignored. The rest of the state still applied.",
+		missingSelection:
+			"The selected feature is not in the data that loaded, so the selection was cleared.",
+	},
+};
