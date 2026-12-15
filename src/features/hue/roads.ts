@@ -252,7 +252,7 @@ export function groupRoutes(data: Data): RoadRoute[] {
 	if (cached) return cached;
 	const byName = new Map<string, GeoJSON.Feature[]>();
 	for (const feature of data.roads?.features ?? []) {
-		const { name } = roadProperties(feature);
+		const name = text(feature.properties?.name);
 		if (!name) continue;
 		const key = normalizeSearch(name);
 		const group = byName.get(key);

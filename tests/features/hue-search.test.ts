@@ -323,6 +323,15 @@ function renderSearch(
 }
 
 describe("HueSearch", () => {
+	test("does not scan roads for an idle search box", () => {
+		const fixture = {
+			...data,
+			get roads(): GeoJSON.FeatureCollection {
+				throw new Error("unexpected road scan");
+			},
+		};
+		expect(renderSearch("vi", { fixture })).toContain('id="hue-search"');
+	});
 	test("identifies disconnected namesakes with the same class and ward", () => {
 		const html = renderSearch("vi", {
 			initialQuery: "cau ba bi",

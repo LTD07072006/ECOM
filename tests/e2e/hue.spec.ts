@@ -68,6 +68,11 @@ test("Huế reconciles the industry heat layer, comparison, survey and coffee we
 	await expect(table).toContainText("488");
 	await expect(table).toContainText("978");
 	await expect(page.locator(".hue-market")).toContainText("Đang vẽ 2.936 điểm");
+	const fold = page.locator("[aria-labelledby=hue-road-fold-heading]");
+	await expect(fold.locator("input[type=search]")).toHaveCount(0);
+	await fold.locator("summary").click();
+	await expect(fold.locator("input[type=search]")).toBeVisible();
+	await fold.locator("summary").click();
 	const weight = page.locator("#hue-coffee-weight-density");
 	await weight.fill("24");
 	await expect(page.locator(".hue-score-gate")).toBeVisible();

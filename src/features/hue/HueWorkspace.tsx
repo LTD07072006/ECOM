@@ -142,12 +142,14 @@ function Fold({
 	title,
 	hint,
 	defaultOpen = false,
+	keepMounted = false,
 	children,
 }: {
 	id: string;
 	title: string;
 	hint?: string;
 	defaultOpen?: boolean;
+	keepMounted?: boolean;
 	children: ReactNode;
 }) {
 	const [open, setOpen] = useState(defaultOpen);
@@ -162,7 +164,9 @@ function Fold({
 				<h2 id={id}>{title}</h2>
 				{hint ? <span className="hue-fold-hint">{hint}</span> : null}
 			</summary>
-			<div className="hue-fold-body">{children}</div>
+			<div className="hue-fold-body">
+				{open || keepMounted ? children : null}
+			</div>
 		</details>
 	);
 }
@@ -594,7 +598,18 @@ export function HueWorkspace() {
 						/>
 					</Fold>
 
-					<Fold id="hue-load-heading" title={copy.panels.files}>
+					<Fold
+						id="hue-load-heading"
+						keepMounted
+						title={copy.panels.files}
+						hint={
+							datasetOrder.some((key) => loads[key]?.status === "failed")
+								? copy.files.retry
+								: datasetOrder.some((key) => loads[key]?.status === "loading")
+									? copy.files.loading
+									: undefined
+						}
+					>
 						<ul className="hue-statuses">
 							{datasetOrder.map((key) => {
 								const state = loads[key];
@@ -712,7 +727,7 @@ export function HueWorkspace() {
 				onCodes={setCompare}
 				onSelect={locate}
 			/>
-			<CoffeeScore data={territory} onSelect={selectFeature} />
+			<CoffeeScore data={territory} onSelect={locate} />
 			<footer className="hue-sources">
 				<h2>{copy.sources.heading}</h2>
 				<ul>

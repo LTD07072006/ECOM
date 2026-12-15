@@ -121,7 +121,11 @@ export function HueSearch({
 	const [page, setPage] = useState(1);
 	const [active, setActive] = useState(-1);
 
-	const index = useMemo(() => buildHueIndex(data, visible), [data, visible]);
+	const searching = Boolean(query.trim());
+	const index = useMemo(
+		() => (searching ? buildHueIndex(data, visible) : []),
+		[data, visible, searching],
+	);
 	const names = useMemo(() => wardNames(data), [data]);
 	const duplicateRoads = useMemo(() => {
 		const seen = new Set<string>();

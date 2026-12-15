@@ -254,6 +254,7 @@ export function compareWards(
 	metricKey: string,
 	names?: ReadonlyMap<string, string>,
 ): WardCompare[] {
+	if (!codes.length) return [];
 	const records = wardRecords(data);
 	const byCode = new Map(records.map((record) => [record.code, record]));
 	const groups = groupsByWard(data.pois);

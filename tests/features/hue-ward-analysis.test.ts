@@ -240,6 +240,14 @@ const csvCells = (line: string): string[] =>
 describe("compareCsv", () => {
 	const metric = wardMetric("pois");
 
+	test("does not tally a whole road layer without comparison rows", () => {
+		const fixture = {
+			get roads(): GeoJSON.FeatureCollection {
+				throw new Error("unexpected road scan");
+			},
+		};
+		expect(compareWards(fixture, [], "population")).toEqual([]);
+	});
 	test("keeps numbers machine-readable with the unit and period in the header", () => {
 		const csv = compareCsv(
 			compareWards(data, ["90002", "90001"], "pois"),
