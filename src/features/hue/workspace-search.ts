@@ -2,8 +2,13 @@
  * Huế study — accent-insensitive search, road filtering and selection rules.
  * Pure module: no React, no DOM, safe to unit test.
  */
-import type { Dataset, Layer, Selection } from "./model";
-import { type Collections, featureProperties } from "./workspace-data";
+import type { Data, Dataset, Layer, Selection } from "./model";
+import { groupRoutes, type RoadRoute } from "./roads";
+import {
+	type Collections,
+	coordinatesLabel,
+	featureProperties,
+} from "./workspace-data";
 
 export type SearchKind = Dataset;
 
@@ -175,6 +180,329 @@ export function reconcileAlleyFilter(
 		return selection;
 	const props = featureProperties(selection.feature);
 	return props.alley && props.name.trim() !== "" ? selection : null;
+}
+
+/* ----------------------------------------- grouped and paged search (HUE-09/10) */
+
+/** One page of grouped results; the map keeps the same rows in its own list. */
+export const huePageSize = 30;
+
+/** Result groups, in the order a page lists them before relevance breaks ties. */
+export type HueRole = "wards" | "roads" | "pois" | "companies" | "city";
+
+/** Why a row matched: a name is a name match, a type word is a type filter. */
+export type HueMatch = "name" | "code" | "type" | "address" | "coordinates";
+
+export const hueRoles: readonly HueRole[] = [
+	"wards",
+	"roads",
+	"pois",
+	"companies",
+	"city",
+];
+
+/** Pre-normalised fields, so a keystroke never re-normalises the dataset. */
+type HueTerms = {
+	name: string;
+	/** The name without its administrative prefix, for exact ward matches. */
+	short: string;
+	codes: string[];
+	types: string[];
+	address: string;
+	coordinates: string;
+};
+
+export type HueEntry = {
+	key: string;
+	role: HueRole;
+	dataset: Dataset;
+	/** Published name; "" when the source has none, such as 83 unnamed cafés. */
+	name: string;
+	/** OSM class or dataset role; "" when the source has none. */
+	kind: string;
+	/** Published ward codes this object sits in. */
+	wardCodes: string[];
+	/** Connected segments of a route; 0 for anything that is not a route. */
+	segments: number;
+	/** The grouped route a road row stands for, so its segments can be listed. */
+	route: RoadRoute | null;
+	/** Segment a route selection points at, or the object itself. */
+	feature: GeoJSON.Feature;
+	terms: HueTerms;
+};
+
+export type HueRow = {
+	entry: HueEntry;
+	match: HueMatch;
+	/** Lower sorts first: exact name, prefix, part of the name, code, type… */
+	score: number;
+};
+
+export type HueGroup = { role: HueRole; rows: HueRow[] };
+
+export type HueSearchPage = {
+	query: string;
+	total: number;
+	/** 1-based, clamped to the last page; 1 while nothing matches. */
+	page: number;
+	/** 0 while nothing matches, so a pager can hide itself. */
+	pages: number;
+	pageSize: number;
+	rows: HueRow[];
+	/** The same page rows grouped by role, in ranking order. */
+	groups: HueGroup[];
+};
+
+/**
+ * Type words people actually type, mapped to the OSM class they mean. Only
+ * documented examples: a word absent here still matches a raw class name.
+ */
+export const hueSynonyms: Readonly<Record<string, string>> = {
+	cafe: "cafe",
+	coffee: "cafe",
+	"ca phe": "cafe",
+	"quan ca phe": "cafe",
+	hotel: "hotel",
+	"khach san": "hotel",
+	restaurant: "restaurant",
+	"nha hang": "restaurant",
+	"quan an": "restaurant",
+};
+
+/** Administrative words a ward name carries but a searcher usually leaves out. */
+const adminPrefixes = [
+	"thi tran",
+	"thi xa",
+	"thanh pho",
+	"phuong",
+	"huyen",
+	"quan",
+	"tinh",
+	"xa",
+	"tp",
+	"p",
+	"q",
+];
+
+/** Normalised name without its administrative prefix, so `phu xuan` is exact. */
+export function shortAdminName(value: string): string {
+	let name = normalizeText(value);
+	let stripped = true;
+	while (stripped) {
+		stripped = false;
+		for (const prefix of adminPrefixes) {
+			if (!name.startsWith(`${prefix} `)) continue;
+			name = name.slice(prefix.length + 1);
+			stripped = true;
+		}
+	}
+	return name;
+}
+
+function hueTerms(
+	name: string,
+	codes: (string | undefined)[],
+	kind: string,
+	address: string | null | undefined,
+	coordinates: string | null,
+): HueTerms {
+	return {
+		name: normalizeText(name),
+		short: shortAdminName(name),
+		codes: codes
+			.map((code) => normalizeText(code ?? ""))
+			.filter((code) => code !== ""),
+		types: kind ? [normalizeText(kind)] : [],
+		address: normalizeText(address ?? ""),
+		coordinates: normalizeText(coordinates ?? ""),
+	};
+}
+
+type HueFields = {
+	name: string;
+	kind?: string;
+	wardCodes?: string[];
+	segments?: number;
+	route?: RoadRoute;
+	codes?: (string | undefined)[];
+	address?: string;
+	/** Routes carry the group key from `groupRoutes`, not an OSM id. */
+	key?: string;
+};
+
+/**
+ * Nothing is deduplicated here: connected same-name segments become one route,
+ * while two same-name lanes in different wards stay two routes. Unnamed roads
+ * are skipped because a nameless row cannot form a named route.
+ */
+export function buildHueIndex(
+	data: Data,
+	visible: Record<Layer, boolean>,
+	options: SearchOptions = {},
+): HueEntry[] {
+	const entries: HueEntry[] = [];
+	const push = (
+		role: HueRole,
+		dataset: Dataset,
+		feature: GeoJSON.Feature,
+		fields: HueFields,
+	) => {
+		entries.push({
+			key:
+				fields.key ??
+				`${role}:${featureProperties(feature).id || featureProperties(feature).name}`,
+			role,
+			dataset,
+			name: fields.name,
+			kind: fields.kind ?? "",
+			wardCodes: fields.wardCodes ?? [],
+			segments: fields.segments ?? 0,
+			route: fields.route ?? null,
+			feature,
+			terms: hueTerms(
+				fields.name,
+				fields.codes ?? [],
+				fields.kind ?? "",
+				fields.address,
+				coordinatesLabel(feature),
+			),
+		});
+	};
+
+	if (visible.city)
+		for (const feature of data.city?.features ?? []) {
+			const props = featureProperties(feature);
+			push("city", "city", feature, { name: props.name, codes: [props.id] });
+		}
+
+	if (visible.wards || visible.population)
+		for (const feature of data.wards?.features ?? []) {
+			const props = featureProperties(feature);
+			push("wards", "wards", feature, {
+				name: props.name,
+				wardCodes: props.code ? [props.code] : [],
+				codes: [props.code, props.pcode, props.id],
+			});
+		}
+
+	if (visible.roads)
+		for (const route of groupRoutes({ roads: options.roads ?? data.roads }))
+			push("roads", "roads", route.representative, {
+				key: `roads:${route.key}`,
+				name: route.name,
+				kind: route.kind,
+				wardCodes: route.wards,
+				segments: route.segments.length,
+				route,
+			});
+
+	for (const [dataset, role] of [
+		["pois", "pois"],
+		["companies", "companies"],
+	] as const) {
+		if (!visible[dataset]) continue;
+		for (const feature of data[dataset]?.features ?? []) {
+			const raw = (feature.properties ?? {}) as Record<string, unknown>;
+			const props = featureProperties(feature);
+			push(role, dataset, feature, {
+				name: props.name,
+				kind: props.kind ?? "",
+				wardCodes: props.ward ? [props.ward] : [],
+				codes: [
+					typeof raw.enterpriseCode === "string" ? raw.enterpriseCode : "",
+					props.id,
+				],
+				address: typeof raw.address === "string" ? raw.address : "",
+			});
+		}
+	}
+
+	return entries;
+}
+
+/** Best reason one index entry answers a normalised query, or null. */
+export function hueMatch(
+	entry: HueEntry,
+	needle: string,
+): { match: HueMatch; score: number } | null {
+	if (!needle) return null;
+	const term = hueSynonyms[needle] ?? needle;
+	const { name, short, codes, types, address, coordinates } = entry.terms;
+	if (short !== "" && short === needle) return { match: "name", score: 0 };
+	if (name !== "" && name === needle) return { match: "name", score: 0 };
+	if (name.startsWith(needle) || short.startsWith(needle))
+		return { match: "name", score: 1 };
+	if (name.includes(needle)) return { match: "name", score: 2 };
+	if (codes.includes(needle)) return { match: "code", score: 3 };
+	if (types.includes(term)) return { match: "type", score: 4 };
+	if (types.some((type) => type.startsWith(term)))
+		return { match: "type", score: 5 };
+	if (address.includes(needle)) return { match: "address", score: 6 };
+	if (coordinates.includes(needle)) return { match: "coordinates", score: 7 };
+	return null;
+}
+
+function roleRank(role: HueRole): number {
+	return hueRoles.indexOf(role);
+}
+
+function groupRows(rows: readonly HueRow[]): HueGroup[] {
+	const groups: HueGroup[] = [];
+	for (const row of rows) {
+		const last = groups[groups.length - 1];
+		if (last && last.role === row.entry.role) last.rows.push(row);
+		else groups.push({ role: row.entry.role, rows: [row] });
+	}
+	return groups;
+}
+
+/**
+ * Ranked, accent-insensitive, type-aware search over a page. An exact name wins
+ * over a name prefix, then a name substring, then a code, a type word, an
+ * address and finally a coordinate. Ties follow the role order, so a ward keeps
+ * its place above a bridge route of the same name.
+ */
+export function searchHue(
+	index: readonly HueEntry[],
+	query: string,
+	options: { page?: number; pageSize?: number } = {},
+): HueSearchPage {
+	const pageSize = Math.max(1, Math.floor(options.pageSize ?? huePageSize));
+	const needle = normalizeText(query);
+	const rows: HueRow[] = [];
+	if (needle)
+		for (const entry of index) {
+			const hit = hueMatch(entry, needle);
+			if (hit) rows.push({ entry, ...hit });
+		}
+	rows.sort(
+		(a, b) =>
+			a.score - b.score ||
+			roleRank(a.entry.role) - roleRank(b.entry.role) ||
+			a.entry.name.localeCompare(b.entry.name, "vi") ||
+			a.entry.kind.localeCompare(b.entry.kind, "vi") ||
+			(a.entry.wardCodes[0] ?? "").localeCompare(
+				b.entry.wardCodes[0] ?? "",
+				"vi",
+			) ||
+			a.entry.key.localeCompare(b.entry.key),
+	);
+	const total = rows.length;
+	const pages = total === 0 ? 0 : Math.ceil(total / pageSize);
+	const page =
+		pages === 0
+			? 1
+			: Math.min(Math.max(1, Math.floor(options.page ?? 1)), pages);
+	const paged = rows.slice((page - 1) * pageSize, page * pageSize);
+	return {
+		query,
+		total,
+		page,
+		pages,
+		pageSize,
+		rows: paged,
+		groups: groupRows(paged),
+	};
 }
 
 /** Keyboard step for a listbox: wraps at both ends, ignores empty lists. */
