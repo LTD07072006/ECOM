@@ -569,6 +569,25 @@ export function eventPhase(event: FestivalEvent, today: string): EventPhase {
 	return "running";
 }
 
+/**
+ * Splits a range into what has not finished and what has. A dead programme is
+ * kept apart instead of listed as if it were ahead; with no calendar day yet,
+ * nothing is dropped so a server render still carries every sourced row.
+ */
+export function splitEndedEvents(
+	events: readonly FestivalEvent[],
+	today: string | null,
+): { live: FestivalEvent[]; ended: FestivalEvent[] } {
+	if (!today) return { live: [...events], ended: [] };
+	const live: FestivalEvent[] = [];
+	const ended: FestivalEvent[] = [];
+	for (const event of events) {
+		if (eventPhase(event, today) === "ended") ended.push(event);
+		else live.push(event);
+	}
+	return { live, ended };
+}
+
 export type FestivalRange = {
 	events: FestivalEvent[];
 	/** True when the range end is before its start; nothing is listed then. */

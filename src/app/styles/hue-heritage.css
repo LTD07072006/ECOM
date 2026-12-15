@@ -185,6 +185,24 @@
 	align-items: center;
 }
 
+.hue-heritage-unlisted {
+	margin-block-start: 0.4375rem;
+}
+
+.hue-heritage-unlisted summary {
+	color: var(--lane-ink-3);
+	font-size: 0.75rem;
+	cursor: pointer;
+}
+
+.hue-heritage-unlisted summary::before {
+	content: "▸ ";
+}
+
+.hue-heritage-unlisted[open] summary::before {
+	content: "▾ ";
+}
+
 .hue-heritage button {
 	min-block-size: var(--control-minor);
 	padding-inline: 0.5rem;

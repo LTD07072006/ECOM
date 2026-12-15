@@ -309,8 +309,21 @@ describe("Passport block", () => {
 		expect(html).toContain("Hộ chiếu trải nghiệm");
 		expect(html).toContain("Không cần đăng nhập");
 		expect(html).toContain("Dùng hành trình gợi ý");
-		expect(html).toContain("Chế độ ngày mưa");
 		expect(html).not.toContain("<form");
+	});
+
+	test("an empty passport keeps the itinerary entry point only", () => {
+		const html = render("vi");
+		expect(html).toContain("Chưa lưu điểm nào");
+		expect(html).toContain("Dùng hành trình gợi ý");
+		expect(html).not.toContain("Chế độ ngày mưa");
+		expect(html).not.toContain("Phản hồi tự nguyện");
+	});
+
+	test("a saved itinerary brings back the rainy-day and feedback blocks", () => {
+		const html = render("vi", { saved: [selection(mo)] });
+		expect(html).toContain("Chế độ ngày mưa");
+		expect(html).toContain("Phản hồi tự nguyện");
 	});
 
 	test("lists the saved stops in order with reorder and remove actions", () => {
@@ -342,7 +355,8 @@ describe("Passport block", () => {
 	});
 
 	test("is honest about the sample and about privacy", () => {
-		const html = render("vi");
+		expect(render("vi")).toContain("Không cần đăng nhập để xem hành trình");
+		const html = render("vi", { saved: [selection(mo)] });
 		expect(html).toContain("Chỉ lưu trên thiết bị này");
 		expect(html).toContain("không có theo dõi hành vi");
 	});

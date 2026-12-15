@@ -89,8 +89,13 @@ export function FieldPanel({
 					</div>
 					<p className="hue-hint" role="status">
 						{vi
-							? `Đã lưu ${saved.length} điểm trên thiết bị. Điểm nổi bật trên bản đồ có viền trắng hoặc đường bao hồng.`
-							: `${saved.length} stops saved on this device. Look for white rings or pink outlines on the map.`}{" "}
+							? `Đã lưu ${saved.length} điểm trên thiết bị.`
+							: `${saved.length} stops saved on this device.`}{" "}
+						{saved.length
+							? vi
+								? "Điểm nổi bật trên bản đồ có viền trắng hoặc đường bao hồng. "
+								: "Look for white rings or pink outlines on the map. "
+							: null}
 						{privateSession &&
 							(vi
 								? "Không thể cập nhật bộ nhớ thiết bị. Thay đổi chỉ có trong phiên này."

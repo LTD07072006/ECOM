@@ -24,6 +24,8 @@ import {
 	gradeFor,
 	type NoteDraft,
 	noteIndex,
+	type OcProtocol,
+	ocopSourced,
 	ocopState,
 	parseMonths,
 	placeSelection,
@@ -451,13 +453,59 @@ describe("HUE-36–39 CraftAtlas rendering", () => {
 		expect(html).toContain("Chưa có neo công khai");
 	});
 
-	test("OCOP stars render with unknown validity spelled out", () => {
+	test("an OCOP protocol with every field unknown is not a source-backed row", () => {
+		const unknown: OcProtocol = {
+			stars: 5,
+			decision: null,
+			validUntil: null,
+			online: "unknown",
+			unit: null,
+			source: {
+				label: "Sở NN&MT Huế · sản phẩm OCOP",
+				url: "https://example.test/ocop",
+				checked: "2026-12-15",
+			},
+		};
+		expect(ocopSourced(unknown)).toBe(false);
+		expect(ocopSourced(null)).toBe(false);
+		expect(ocopSourced({ ...unknown, validUntil: "2027-01-01" })).toBe(true);
+		expect(ocopSourced({ ...unknown, decision: "QĐ 351/2025" })).toBe(true);
+		expect(ocopSourced({ ...unknown, online: "yes" })).toBe(true);
+		expect(ocopSourced({ ...unknown, unit: "Cơ sở sản xuất" })).toBe(true);
+		expect(productById("gia-vi-bun-bo").ocop).not.toBeNull();
+		expect(ocopSourced(productById("gia-vi-bun-bo").ocop)).toBe(false);
+	});
+
+	test("the unsourced OCOP product is hidden instead of a table of unknowns", () => {
 		const html = render("en");
 		expect(html).toContain("Craft villages, artisans and value chains");
-		expect(html).toContain("5★");
 		expect(html).toContain("<dd>Workshop");
-		expect(html).toContain("Validity unknown");
-		expect(html).toContain("Online channel unknown");
+		expect(html).not.toContain("5★");
+		expect(html).not.toContain("Validity unknown");
+		expect(html).not.toContain("Online channel unknown");
+		expect(html).not.toContain("OCOP products");
+	});
+
+	test("each season card states one unknown month line, not twelve", () => {
+		const html = render("vi");
+		expect(html.split("Chưa có nguồn mùa vụ").length - 1).toBe(3);
+		expect(html).not.toContain("<li data-state");
+	});
+
+	test("each season card prints the source check date its row claims", () => {
+		const html = render("vi");
+		for (const id of [
+			"thanh-tra-thuy-bieu",
+			"san-vat-dam-pha",
+			"trai-nghiem-a-luoi",
+		] as const) {
+			const product = productById(id);
+			const start = html.indexOf(`<h4>${product.name.vi}</h4>`);
+			expect(start).toBeGreaterThan(-1);
+			const card = html.slice(start, html.indexOf("</article>", start));
+			expect(card).toContain(product.source?.checked ?? "missing source");
+			expect(card).not.toContain("</dd><dt>");
+		}
 	});
 
 	test("the three missing mechanisms are interactive, not prose only", () => {

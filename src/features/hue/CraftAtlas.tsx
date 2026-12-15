@@ -20,6 +20,7 @@ import {
 	noteIndex,
 	type OcRank,
 	ocopState,
+	ocopSourced,
 	type Product,
 	type ProductFilters,
 	parseMonths,
@@ -149,8 +150,6 @@ const COPY = {
 		contact: "Kênh đặt trải nghiệm",
 		contactValue: (value: string | null) =>
 			value ?? "Chưa có kênh được phép công bố",
-		preorder: "Đặt trước",
-		preorderValue: "Chưa có kênh đặt trước được công bố",
 		addFieldwork: "Thêm ghi chép thực địa",
 		chainHeading: "Chuỗi giá trị của một sản phẩm",
 		chainLede:
@@ -228,7 +227,7 @@ const COPY = {
 			],
 			[
 				"OCOP",
-				"Sao lấy từ nguồn công bố sản phẩm. Quyết định, thời hạn và kênh trực tuyến để chưa rõ khi nguồn không nêu; không suy ra còn hiệu lực.",
+				"Sao lấy từ nguồn công bố sản phẩm. Quyết định, thời hạn và kênh trực tuyến để chưa rõ khi nguồn không nêu; không suy ra còn hiệu lực. Sản phẩm chỉ có số sao mà không có trường nào khác có nguồn thì không được liệt kê.",
 			],
 			[
 				"Mùa vụ",
@@ -344,8 +343,6 @@ const COPY = {
 			value === null ? "Not confirmed by the provider" : `${value} guests`,
 		contact: "Booking channel",
 		contactValue: (value: string | null) => value ?? "No approved channel yet",
-		preorder: "Pre-order",
-		preorderValue: "No pre-order channel is published",
 		addFieldwork: "Add a field note",
 		chainHeading: "Value chain of one product",
 		chainLede:
@@ -422,7 +419,7 @@ const COPY = {
 			],
 			[
 				"OCOP",
-				"Stars come from the product announcement. Decision, validity and online channel stay unknown when the source omits them; nothing is inferred as still valid.",
+				"Stars come from the product announcement. Decision, validity and online channel stay unknown when the source omits them; nothing is inferred as still valid. A product with only a star count and no other sourced field is not listed.",
 			],
 			[
 				"Seasons",
@@ -486,6 +483,7 @@ export const CraftAtlas = memo(function CraftAtlas({
 	const targets = useMemo(() => showTargets(rows, features), [rows, features]);
 	const counts = atlasCounts(places, index, features);
 	const ocopRows = filterProducts(products, today, ocopFilters);
+	const ocopAvailable = products.some((product) => ocopSourced(product.ocop));
 	const selectedId =
 		selection?.dataset === "pois"
 			? featureProperties(selection.feature).id
@@ -520,7 +518,6 @@ export const CraftAtlas = memo(function CraftAtlas({
 		setMonthText("");
 		sourceRef.current?.focus();
 	};
-
 	const addNote = () => {
 		const product = draft.productId
 			? (products.find((entry) => entry.id === draft.productId) ?? null)
@@ -791,126 +788,128 @@ export const CraftAtlas = memo(function CraftAtlas({
 				{rows.length ? null : <p className="hue-hint">{copy.empty}</p>}
 			</div>
 
-			<section className="hue-craft-board" aria-labelledby="hue-craft-ocop">
-				<h3 id="hue-craft-ocop">{copy.ocopHeading}</h3>
-				<p className="hue-hint">{copy.ocopLede}</p>
-				<fieldset className="hue-craft-filters">
-					<legend>{copy.ocopHeading}</legend>
-					<label htmlFor="hue-craft-stars">
-						{copy.stars}
-						<select
-							id="hue-craft-stars"
-							value={String(ocopFilters.stars)}
-							onChange={(event) =>
-								setOcopFilters((current) => ({
-									...current,
-									stars:
-										event.target.value === "all"
-											? "all"
-											: (Number(event.target.value) as OcRank),
-								}))
-							}
-						>
-							<option value="all">{copy.all}</option>
-							{OC_RANKS.map((rank) => (
-								<option key={rank} value={rank}>
-									{rank}★
-								</option>
-							))}
-						</select>
-					</label>
-					<label htmlFor="hue-craft-validity">
-						{copy.validity}
-						<select
-							id="hue-craft-validity"
-							value={ocopFilters.validity}
-							onChange={(event) =>
-								setOcopFilters((current) => ({
-									...current,
-									validity: event.target.value as ProductFilters["validity"],
-								}))
-							}
-						>
-							<option value="all">{copy.all}</option>
-							<option value="valid">{copy.valid}</option>
-							<option value="expired">{copy.expired}</option>
-							<option value="unknown">{copy.unknown}</option>
-						</select>
-					</label>
-					<label htmlFor="hue-craft-online">
-						{copy.online}
-						<select
-							id="hue-craft-online"
-							value={ocopFilters.online}
-							onChange={(event) =>
-								setOcopFilters((current) => ({
-									...current,
-									online: event.target.value as ProductFilters["online"],
-								}))
-							}
-						>
-							<option value="all">{copy.all}</option>
-							<option value="yes">{copy.onlineValue.yes}</option>
-							<option value="no">{copy.onlineValue.no}</option>
-							<option value="unknown">{copy.onlineValue.unknown}</option>
-						</select>
-					</label>
-				</fieldset>
-				<div className="hue-craft-tablewrap">
-					<table className="hue-craft-table">
-						<caption className="hue-visually-hidden">
-							{copy.ocopHeading}
-						</caption>
-						<thead>
-							<tr>
-								<th scope="col">{copy.product}</th>
-								<th scope="col">{copy.stars}</th>
-								<th scope="col">{copy.unit}</th>
-								<th scope="col">{copy.decision}</th>
-								<th scope="col">{copy.validity}</th>
-								<th scope="col">{copy.online}</th>
-								<th scope="col">{copy.evidence}</th>
-							</tr>
-						</thead>
-						<tbody>
-							{ocopRows.map((product) => {
-								const ocop = product.ocop;
-								if (!ocop) return null;
-								const state = ocopState(ocop, today);
-								return (
-									<tr key={product.id}>
-										<th scope="row">{product.name[locale]}</th>
-										<td>{ocop.stars}★</td>
-										<td>{ocop.unit ?? copy.unknown}</td>
-										<td>{ocop.decision ?? copy.unknown}</td>
-										<td>
-											{state === "valid"
-												? copy.valid
-												: state === "expired"
-													? copy.expired
-													: copy.validityValue.unknown}
-										</td>
-										<td>{copy.onlineValue[ocop.online]}</td>
-										<td>
-											<a
-												href={ocop.source.url}
-												target="_blank"
-												rel="noreferrer noopener"
-											>
-												{ocop.source.label}
-											</a>{" "}
-											<span>{ocop.source.checked}</span>
-										</td>
-									</tr>
-								);
-							})}
-						</tbody>
-					</table>
-					{ocopRows.length ? null : (
-						<p className="hue-hint">{copy.ocopEmpty}</p>
-					)}
-				</div>
-			</section>
+			{ocopAvailable ? (
+				<section className="hue-craft-board" aria-labelledby="hue-craft-ocop">
+					<h3 id="hue-craft-ocop">{copy.ocopHeading}</h3>
+					<p className="hue-hint">{copy.ocopLede}</p>
+					<fieldset className="hue-craft-filters">
+						<legend>{copy.ocopHeading}</legend>
+						<label htmlFor="hue-craft-stars">
+							{copy.stars}
+							<select
+								id="hue-craft-stars"
+								value={String(ocopFilters.stars)}
+								onChange={(event) =>
+									setOcopFilters((current) => ({
+										...current,
+										stars:
+											event.target.value === "all"
+												? "all"
+												: (Number(event.target.value) as OcRank),
+									}))
+								}
+							>
+								<option value="all">{copy.all}</option>
+								{OC_RANKS.map((rank) => (
+									<option key={rank} value={rank}>
+										{rank}★
+									</option>
+								))}
+							</select>
+						</label>
+						<label htmlFor="hue-craft-validity">
+							{copy.validity}
+							<select
+								id="hue-craft-validity"
+								value={ocopFilters.validity}
+								onChange={(event) =>
+									setOcopFilters((current) => ({
+										...current,
+										validity: event.target.value as ProductFilters["validity"],
+									}))
+								}
+							>
+								<option value="all">{copy.all}</option>
+								<option value="valid">{copy.valid}</option>
+								<option value="expired">{copy.expired}</option>
+								<option value="unknown">{copy.unknown}</option>
+							</select>
+						</label>
+						<label htmlFor="hue-craft-online">
+							{copy.online}
+							<select
+								id="hue-craft-online"
+								value={ocopFilters.online}
+								onChange={(event) =>
+									setOcopFilters((current) => ({
+										...current,
+										online: event.target.value as ProductFilters["online"],
+									}))
+								}
+							>
+								<option value="all">{copy.all}</option>
+								<option value="yes">{copy.onlineValue.yes}</option>
+								<option value="no">{copy.onlineValue.no}</option>
+								<option value="unknown">{copy.onlineValue.unknown}</option>
+							</select>
+						</label>
+					</fieldset>
+					<div className="hue-craft-tablewrap">
+						<table className="hue-craft-table">
+							<caption className="hue-visually-hidden">
+								{copy.ocopHeading}
+							</caption>
+							<thead>
+								<tr>
+									<th scope="col">{copy.product}</th>
+									<th scope="col">{copy.stars}</th>
+									<th scope="col">{copy.unit}</th>
+									<th scope="col">{copy.decision}</th>
+									<th scope="col">{copy.validity}</th>
+									<th scope="col">{copy.online}</th>
+									<th scope="col">{copy.evidence}</th>
+								</tr>
+							</thead>
+							<tbody>
+								{ocopRows.map((product) => {
+									const ocop = product.ocop;
+									if (!ocop) return null;
+									const state = ocopState(ocop, today);
+									return (
+										<tr key={product.id}>
+											<th scope="row">{product.name[locale]}</th>
+											<td>{ocop.stars}★</td>
+											<td>{ocop.unit ?? copy.unknown}</td>
+											<td>{ocop.decision ?? copy.unknown}</td>
+											<td>
+												{state === "valid"
+													? copy.valid
+													: state === "expired"
+														? copy.expired
+														: copy.validityValue.unknown}
+											</td>
+											<td>{copy.onlineValue[ocop.online]}</td>
+											<td>
+												<a
+													href={ocop.source.url}
+													target="_blank"
+													rel="noreferrer noopener"
+												>
+													{ocop.source.label}
+												</a>{" "}
+												<span>{ocop.source.checked}</span>
+											</td>
+										</tr>
+									);
+								})}
+							</tbody>
+						</table>
+						{ocopRows.length ? null : (
+							<p className="hue-hint">{copy.ocopEmpty}</p>
+						)}
+					</div>
+				</section>
+			) : null}
 
 			<section className="hue-craft-board" aria-labelledby="hue-craft-season">
 				<h3 id="hue-craft-season">{copy.seasonHeading}</h3>
@@ -932,34 +931,28 @@ export const CraftAtlas = memo(function CraftAtlas({
 									<div>
 										<dt>{copy.month}</dt>
 										<dd>
-											<ul className="hue-craft-months">
-												{YEARS_MONTHS.map((month) => {
-													const state = seasonState(product, month, index);
-													return (
-														<li key={month} data-state={state}>
-															T{month}
-															<span>{copy.seasonValue[state]}</span>
-														</li>
-													);
-												})}
-											</ul>
+											{(() => {
+												const months = YEARS_MONTHS.filter(
+													(month) =>
+														seasonState(product, month, index) === "in-season",
+												);
+												return months.length
+													? `${months.map((month) => `T${month}`).join(", ")} · ${copy.seasonValue["in-season"]}`
+													: copy.seasonValue.unknown;
+											})()}
 										</dd>
 									</div>
 									<div>
 										<dt>{copy.stock}</dt>
 										<dd>{copy.stockValue[product.stock]}</dd>
 									</div>
-									<div>
-										<dt>{copy.preorder}</dt>
-										<dd>{copy.preorderValue}</dd>
-									</div>
 									{product.booking ? (
-										<>
+										<div>
 											<dt>{copy.conditions}</dt>
 											<dd>
 												{copy.reconfirm} {copy.sensitive}
 											</dd>
-										</>
+										</div>
 									) : null}
 									{product.community ? (
 										<>
@@ -992,13 +985,16 @@ export const CraftAtlas = memo(function CraftAtlas({
 										<dt>{copy.evidence}</dt>
 										<dd>
 											{product.source ? (
-												<a
-													href={product.source.url}
-													target="_blank"
-													rel="noreferrer noopener"
-												>
-													{product.source.label}
-												</a>
+												<>
+													<a
+														href={product.source.url}
+														target="_blank"
+														rel="noreferrer noopener"
+													>
+														{product.source.label}
+													</a>{" "}
+													<span>{product.source.checked}</span>
+												</>
 											) : (
 												copy.unknown
 											)}
@@ -1035,9 +1031,7 @@ export const CraftAtlas = memo(function CraftAtlas({
 								</dl>
 								<button
 									type="button"
-									onClick={() =>
-										starter(product.placeIds[0] ?? places[0].id, product.id)
-									}
+									onClick={() => starter(product.placeIds[0] ?? "", product.id)}
 								>
 									{copy.addFieldwork}
 								</button>
@@ -1165,6 +1159,7 @@ export const CraftAtlas = memo(function CraftAtlas({
 									}))
 								}
 							>
+								<option value="">—</option>
 								{places.map((place) => (
 									<option key={place.id} value={place.id}>
 										{place.name}
