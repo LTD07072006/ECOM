@@ -551,6 +551,8 @@ export function HueWorkspace() {
 						<details className="hue-toolbox">
 							<summary>{locale === "vi" ? "Đo và vẽ" : "Map tools"}</summary>
 							<HueTools
+								centers={surveyCenters}
+								polygon={polygon}
 								map={map}
 								onCenter={addCenter}
 								onClearCenters={() => setSurveyCenters([])}

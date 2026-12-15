@@ -101,6 +101,8 @@ const defaultRadiusKm = 1;
  */
 export function HueTools({
 	map,
+	centers,
+	polygon,
 	onCenter,
 	onClearCenters,
 	onPolygon,
@@ -113,10 +115,8 @@ export function HueTools({
 	const [mode, setMode] = useState<Mode>("idle");
 	const [measurePoints, setMeasurePoints] = useState<Coordinates[]>([]);
 	const [polygonPoints, setPolygonPoints] = useState<Coordinates[]>([]);
-	const [committedPolygon, setCommittedPolygon] = useState<
-		Coordinates[] | null
-	>(null);
-	const [radiusCenter, setRadiusCenter] = useState<Coordinates | null>(null);
+	const committedPolygon = polygon.length ? polygon : null;
+	const radiusCenter = centers.at(-1);
 	const [cursor, setCursor] = useState<Coordinates | null>(null);
 	const [scale, setScale] = useState<ScaleBar | null>(null);
 	const [fullscreen, setFullscreen] = useState(false);
@@ -135,10 +135,7 @@ export function HueTools({
 				setMeasurePoints((points) => [...points, coordinates]);
 			else if (mode === "polygon")
 				setPolygonPoints((points) => [...points, coordinates]);
-			else if (mode === "radius") {
-				setRadiusCenter(coordinates);
-				onCenter(coordinates);
-			}
+			else if (mode === "radius") onCenter(coordinates);
 		},
 		[mode, onCenter],
 	);
@@ -194,11 +191,8 @@ export function HueTools({
 		() => ({
 			measure: measurePoints,
 			polygon: polygonPoints,
-			committedPolygon: null,
-			radiusCenter: null,
-			radiusKm: radius,
 		}),
-		[measurePoints, polygonPoints, radius],
+		[measurePoints, polygonPoints],
 	);
 
 	useEffect(() => {
@@ -228,8 +222,7 @@ export function HueTools({
 		if (committedPolygon) onPolygon([]);
 		setMeasurePoints([]);
 		setPolygonPoints([]);
-		setCommittedPolygon(null);
-		setRadiusCenter(null);
+
 		onClearCenters?.();
 		setManualState("idle");
 		setMode("idle");
@@ -237,7 +230,6 @@ export function HueTools({
 
 	const finishPolygon = useCallback(() => {
 		if (polygonPoints.length < 3) return;
-		setCommittedPolygon(polygonPoints);
 		setMode("idle");
 		onPolygon(polygonPoints);
 		setPolygonPoints([]);
@@ -285,10 +277,7 @@ export function HueTools({
 			setMeasurePoints((points) => [...points, coordinates]);
 		else if (active === "polygon")
 			setPolygonPoints((points) => [...points, coordinates]);
-		else {
-			setRadiusCenter(coordinates);
-			onCenter(coordinates);
-		}
+		else onCenter(coordinates);
 	};
 
 	const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {

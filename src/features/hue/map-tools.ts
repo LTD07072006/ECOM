@@ -293,7 +293,8 @@ export function screenCoordinates(
 export type HueToolsProps = {
 	/** The live WeMap instance from `HueMap`; null while it loads or fails. */
 	map: WemapMap | null;
-	/** Radius centre, or the first measured point, handed to the analysis. */
+	centers: Coordinates[];
+	polygon: Coordinates[];
 	onCenter: (center: Coordinates) => void;
 	onClearCenters?: () => void;
 	/** Finished survey polygon in GeoJSON order; empty after a cancel. */

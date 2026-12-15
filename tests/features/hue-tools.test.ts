@@ -24,7 +24,7 @@ import {
 	toolCollection,
 	validCoordinates,
 } from "../../src/features/hue/map-tools";
-import { distanceKm } from "../../src/features/hue/points";
+import { type Coordinates, distanceKm } from "../../src/features/hue/points";
 import type { WemapMap } from "../../src/features/hue/wemap-map";
 
 /** Sunflower centre in Huế; distances are great-circle from `points.ts`. */
@@ -298,10 +298,16 @@ describe("overlays", () => {
 });
 
 describe("HueTools", () => {
-	const render = (locale: "vi" | "en", map: WemapMap | null = null) =>
+	const render = (
+		locale: "vi" | "en",
+		map: WemapMap | null = null,
+		centers: Coordinates[] = [],
+	) =>
 		renderToStaticMarkup(
 			createElement(HueTools, {
 				map,
+				centers,
+				polygon: [],
 				onCenter: () => undefined,
 				onPolygon: () => undefined,
 				radiusKm: 1,
@@ -310,6 +316,10 @@ describe("HueTools", () => {
 			}),
 		);
 
+	test("reflects restored centres and clearing them from the analysis", () => {
+		expect(render("vi", null, [{ lon: 107.6, lat: 16.4 }])).toContain("Tâm:");
+		expect(render("vi")).not.toContain("Tâm:");
+	});
 	test("is a labelled toolbar with an on/off state per tool", () => {
 		const html = render("vi");
 		expect(html).toContain('role="toolbar"');
