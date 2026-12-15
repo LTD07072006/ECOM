@@ -104,9 +104,7 @@ const attributionHrefs = {
 } as const;
 
 /**
- * The Huế city map. It draws only the GeoJSON handed in by the page, so it needs
- * no map key and makes no tile request; the WeMap street basemap is opt-in and
- * read through the same-origin proxy. Everything local stays selectable.
+ * Local GeoJSON stays selectable even when the proxied street style fails.
  */
 export function HueMap({
 	data,
@@ -115,6 +113,7 @@ export function HueMap({
 	onSelect,
 	opacity,
 	selectedCodes,
+	onlineBasemap = false,
 	pointMode = "points",
 	onMapReady,
 }: MapProps) {
@@ -128,8 +127,12 @@ export function HueMap({
 	textRef.current = text;
 	const [status, setStatus] = useState<Status>("loading");
 	const [labels, setLabels] = useState(true);
-	const [basemap, setBasemap] = useState<Basemap>("local");
-	const [basemapStatus, setBasemapStatus] = useState<BasemapStatus>("idle");
+	const [basemap, setBasemap] = useState<Basemap>(
+		onlineBasemap ? "wemap" : "local",
+	);
+	const [basemapStatus, setBasemapStatus] = useState<BasemapStatus>(
+		onlineBasemap ? "loading" : "idle",
+	);
 	const [hover, setHover] = useState<WemapHit | null>(null);
 	/**
 	 * A chooser only describes the layers and selection it was opened over, so it

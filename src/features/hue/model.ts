@@ -4,7 +4,7 @@ export type Dataset = "city" | "wards" | "roads" | "pois" | "companies";
 export type Layer = Dataset | "population";
 export type Data = Partial<Record<Dataset, GeoJSON.FeatureCollection>>;
 export type Selection = { dataset: Dataset; feature: GeoJSON.Feature };
-/** Local background by default; the WeMap street style is an opt-in switch. */
+/** The server sends only a flag; all street tiles stay behind its proxy. */
 export type Basemap = "local" | "wemap";
 /**
  * How point data is drawn: one dot per point, the SDK's counted clusters, or
@@ -13,6 +13,7 @@ export type Basemap = "local" | "wemap";
 export type PointMode = "points" | "clusters" | "heat";
 
 export type MapProps = {
+	onlineBasemap?: boolean;
 	data: Data;
 	visible: Record<Layer, boolean>;
 	selection: Selection | null;

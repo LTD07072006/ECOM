@@ -186,7 +186,13 @@ function Fold({
 	);
 }
 
-export function HueWorkspace({ version }: { version: string }) {
+export function HueWorkspace({
+	version,
+	onlineBasemap,
+}: {
+	version: string;
+	onlineBasemap: boolean;
+}) {
 	const locale = useLocale();
 	const copy = workspaceCopy[locale];
 	const number = useCallback(
@@ -680,6 +686,7 @@ export function HueWorkspace({ version }: { version: string }) {
 							<p className="hue-map-empty">{copy.files.emptyMap}</p>
 						) : (
 							<HueMap
+								onlineBasemap={onlineBasemap}
 								data={mapData}
 								visible={visible}
 								opacity={wardFilters.opacity}

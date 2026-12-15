@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "../styles/hue-workspace.css";
 import { layerVersion } from "@/features/hue/dataset-version";
+import { wemapMapToken } from "@/features/site-visit/wemap-config";
 import { HueWorkspace } from "../../features/hue/HueWorkspace";
 import { getLocale } from "../../lib/i18n/server";
 
@@ -19,5 +20,10 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function HuePage() {
-	return <HueWorkspace version={await layerVersion()} />;
+	return (
+		<HueWorkspace
+			version={await layerVersion()}
+			onlineBasemap={Boolean(wemapMapToken())}
+		/>
+	);
 }
