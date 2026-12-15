@@ -3,6 +3,7 @@
 	--survey-rule: var(--lane-rule);
 	--survey-rule-strong: var(--lane-rule-strong);
 	display: grid;
+	grid-template-columns: minmax(0, 1fr);
 	gap: 0.875rem;
 	padding: 0.875rem clamp(0.75rem, 1.6vw, 1.25rem) 1rem;
 	color: var(--lane-ink);

@@ -109,6 +109,83 @@ test("Huế reconciles the industry heat layer, comparison, survey and coffee we
 	await expect(page.locator(".hue-map canvas")).toHaveCount(1);
 });
 
+test("Huế replays a two-centre coffee survey in a fresh mobile context", async ({
+	browser,
+	page,
+}) => {
+	test.setTimeout(120000);
+	await page
+		.context()
+		.addCookies([{ name: "ecom_locale", value: "vi", url: base }]);
+	const requests: URL[] = [];
+	page.on("request", (request) => {
+		const url = new URL(request.url());
+		if (url.pathname.endsWith(".geojson")) requests.push(url);
+	});
+	await page.goto(`${base}/hue`);
+	await expect(page.locator(".hue-scope-stats")).toContainText("30.444", {
+		timeout: 30000,
+	});
+	const search = page.locator("#hue-search");
+	await search.fill("kiet 2 le thanh ton");
+	await page.getByRole("listbox").getByRole("option").first().click();
+	await expect(page.locator(".hue-focus")).toContainText("Kiệt 2 Lê Thánh Tôn");
+	await page.locator(".hue-detail-bar button").click();
+	await page.locator("#hue-mode").selectOption("heat");
+	for (const [key, total] of [
+		["school", "92"],
+		["hotel", "151"],
+		["cafe", "318"],
+	]) {
+		await page.locator("#hue-industry").selectOption(key);
+		await expect(page.locator(".hue-market")).toContainText(
+			`Đang vẽ ${total} điểm`,
+		);
+	}
+	const tools = page.locator(".hue-toolbox");
+	await tools.locator("summary").click();
+	await tools.getByRole("button", { name: "Bán kính" }).click();
+	for (const [lon, lat] of [
+		["107.5756567", "16.4691946"],
+		["107.5954703", "16.4695871"],
+	]) {
+		await tools.getByLabel("Kinh độ", { exact: true }).fill(lon);
+		await tools.getByLabel("Vĩ độ", { exact: true }).fill(lat);
+		await tools.getByRole("button", { name: "Thêm điểm" }).click();
+	}
+	await tools.locator("summary").click();
+	await page.locator(".hue-survey-chips button").nth(2).click();
+	await expect(page).not.toHaveURL(/survey=/);
+	const counts = ".hue-market-center dl:first-of-type > div:first-child dd";
+	await expect(page.locator(counts)).toHaveText(["56", "96"]);
+	await page.getByRole("button", { name: "Chia sẻ trạng thái bản đồ" }).click();
+	await expect(page).toHaveURL(/survey=/);
+	const link = page.url();
+	expect(requests).toHaveLength(5);
+	const versions = new Set(requests.map((url) => url.searchParams.get("v")));
+	expect(versions.size).toBe(1);
+	expect([...versions][0]).toMatch(/^[a-f0-9]{16}$/);
+	expect(requests.at(-1)?.pathname).toBe("/hue/roads.geojson");
+	const mobile = await browser.newPage({
+		viewport: { width: 390, height: 844 },
+	});
+	try {
+		await mobile.goto(link);
+		await expect(mobile.locator(counts)).toHaveText(["56", "96"], {
+			timeout: 30000,
+		});
+		await expect(mobile.locator("#hue-industry")).toHaveValue("cafe");
+		await expect(mobile.locator(".hue-map canvas")).toHaveCount(1);
+		expect(
+			await mobile.evaluate(
+				() => document.documentElement.scrollWidth - innerWidth,
+			),
+		).toBeLessThanOrEqual(0);
+	} finally {
+		await mobile.close();
+	}
+});
+
 test("Huế keeps one canvas and selection while switching a proxied vector style", async ({
 	page,
 }) => {
