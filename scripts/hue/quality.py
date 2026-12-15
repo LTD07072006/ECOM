@@ -267,7 +267,7 @@ def audit(data_dir: Path, catalogue_path: Path) -> dict[str, Any]:
         features = body.get("features") or []
         kinds = Counter(str(item["properties"].get("kind", "")) for item in features)
         datasets[layer] = {
-            "file": str(path.relative_to(ROOT)) if path.is_relative_to(ROOT) else str(path),
+            "file": f"public/hue/{layer}.geojson",
             "sha256": sha256(blob).hexdigest(),
             "bytes": len(blob),
             "features": len(features),
@@ -767,7 +767,7 @@ def audit(data_dir: Path, catalogue_path: Path) -> dict[str, Any]:
         "baseSha": base_sha(),
         "command": "uv run --with shapely --with pyproj --with numpy scripts/hue/quality.py",
         "scope": {
-            "data": str(data_dir.relative_to(ROOT)) if data_dir.is_relative_to(ROOT) else str(data_dir),
+            "data": "public/hue",
             "catalogue": str(catalogue_path.relative_to(ROOT))
             if catalogue_path.is_relative_to(ROOT)
             else str(catalogue_path),
