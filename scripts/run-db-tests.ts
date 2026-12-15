@@ -16,6 +16,8 @@ const proc = Bun.spawnSync(
 		"tests/db/ai-chat.integration.test.ts",
 		"tests/db/ai-inquiry-reply.integration.test.ts",
 		"tests/db/market-actors.integration.test.ts",
+		// Skips itself unless DATABASE_URL is a loopback `hue_spatial_test` database.
+		"tests/db/hue-spatial.integration.test.ts",
 	],
 	{
 		env: { ...process.env, RUN_DB_TESTS: "1" },
