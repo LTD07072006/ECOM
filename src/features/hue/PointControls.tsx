@@ -191,7 +191,11 @@ export function PointControls({
 		const next = filters.verification.includes(verification)
 			? filters.verification.filter((entry) => entry !== verification)
 			: [...filters.verification, verification];
-		onChange({ ...filters, verification: next });
+		onChange({
+			...filters,
+			verification: next,
+			includeReview: filters.includeReview || next.includes("review"),
+		});
 	}
 
 	function toggleSiteType(siteType: string) {
@@ -218,6 +222,24 @@ export function PointControls({
 
 			<fieldset className="hue-toggles" id={`${uid}-groups`}>
 				<legend>{copy.groups}</legend>
+				<label className="hue-toggle">
+					<input
+						type="checkbox"
+						checked={filters.establishmentsOnly}
+						onChange={(e) =>
+							onChange({ ...filters, establishmentsOnly: e.target.checked })
+						}
+					/>
+					{locale === "vi"
+						? "Chỉ cơ sở thương mại có tên và đường"
+						: "Named commercial sites with a street"}{" "}
+					(
+					{number(
+						data.pois?.features.filter((f) => f.properties?.establishment)
+							.length ?? 0,
+					)}
+					)
+				</label>
 				<p className="hue-hint">{copy.groupsHint}</p>
 				{groups.map((group) => {
 					const definition = poiGroupById(group.id);
@@ -284,6 +306,24 @@ export function PointControls({
 
 			<fieldset className="hue-toggles" id={`${uid}-companies`}>
 				<legend>{copy.companies}</legend>
+				<label className="hue-toggle">
+					<input
+						type="checkbox"
+						checked={filters.includeReview}
+						onChange={(e) =>
+							onChange({
+								...filters,
+								includeReview: e.target.checked,
+								verification: filters.verification.filter(
+									(v) => v !== "review",
+								),
+							})
+						}
+					/>
+					{locale === "vi"
+						? "Thêm vị trí ngoài mẫu cần duyệt"
+						: "Include additional locations for review"}
+				</label>
 				<p className="hue-hint">{copy.verification}</p>
 				{verifications.map((entry) => (
 					<label key={entry.verification} className="hue-toggle">
@@ -399,7 +439,13 @@ export function PointControls({
 				<dl className="hue-facts">
 					<div>
 						<dt>{copy.legalEntities}</dt>
-						<dd>{number(counts.legalEntities)}</dd>
+						<dd>
+							{counts.withoutEnterpriseCode && !counts.legalEntities
+								? locale === "vi"
+									? "Chưa xác định"
+									: "Unknown"
+								: number(counts.legalEntities)}
+						</dd>
 					</div>
 					<div>
 						<dt>{copy.sites}</dt>
@@ -470,7 +516,7 @@ const detailCopy = {
 		industrialInside: "Trong khu công nghiệp",
 		industrialOutside: "Ngoài khu công nghiệp",
 		industrialUnknown: "Chưa có thông tin",
-		coordinates: "Tọa độ (vĩ độ, kinh độ)",
+		coordinates: "Tọa độ WGS84 (vĩ độ, kinh độ)",
 		copy: "Sao chép tọa độ",
 		copied: "Đã sao chép tọa độ.",
 		copyFailed: "Trình duyệt không cho sao chép. Chọn và sao chép tay.",
@@ -506,7 +552,7 @@ const detailCopy = {
 		industrialInside: "Inside an industrial park",
 		industrialOutside: "Outside an industrial park",
 		industrialUnknown: "No information",
-		coordinates: "Coordinates (latitude, longitude)",
+		coordinates: "WGS84 coordinates (latitude, longitude)",
 		copy: "Copy coordinates",
 		copied: "Coordinates copied.",
 		copyFailed: "The browser blocked copying. Select the values manually.",
@@ -683,12 +729,17 @@ export function PointDetail({
 					<dd>{coordinates ?? copy.missing}</dd>
 				</div>
 				<div>
-					<dt>{copy.source}</dt>
+					<dt>{copy.source} · OSM 03/12/2026</dt>
 					<dd>
 						{href ? <a href={href}>{props.id}</a> : props.id || copy.missing}
 					</dd>
 				</div>
 			</dl>
+			{selection.dataset === "pois" && (
+				<p className="hue-hint">
+					{verificationLabels[props.verification][locale]}
+				</p>
+			)}
 			{props.representative ? (
 				<p className="hue-hint">{copy.representative}</p>
 			) : null}

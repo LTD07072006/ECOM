@@ -104,6 +104,7 @@ const ids = (data: Data, key: "pois" | "companies"): string[] =>
 
 const only = (filters: Partial<PointFilters> = {}): PointFilters => ({
 	...initialPoints,
+	includeReview: true,
 	...filters,
 });
 
@@ -204,9 +205,19 @@ describe("pointProperties", () => {
 });
 
 describe("filterPoints", () => {
-	test("keeps every dataset key and returns the same points when nothing is active", () => {
+	test("defaults to the reference sample and optionally narrows to sourced establishments", () => {
 		const data = baseData();
-		const filtered = filterPoints(data, initialPoints);
+		expect(ids(filterPoints(data, initialPoints), "companies")).toEqual([
+			"node/10",
+			"node/13",
+		]);
+		expect(
+			ids(filterPoints(data, only({ establishmentsOnly: true })), "pois"),
+		).toEqual([]);
+	});
+	test("keeps every dataset key and returns all points with review enabled", () => {
+		const data = baseData();
+		const filtered = filterPoints(data, only());
 		expect(Object.keys(filtered).sort()).toEqual(Object.keys(data).sort());
 		expect(ids(filtered, "pois")).toEqual(ids(data, "pois"));
 		expect(ids(filtered, "companies")).toEqual(ids(data, "companies"));
@@ -303,7 +314,7 @@ describe("filterPoints", () => {
 				kind: "trade",
 			},
 		} as unknown as GeoJSON.Feature);
-		const filtered = filterPoints(data, initialPoints);
+		const filtered = filterPoints(data, only());
 		expect(ids(filtered, "companies")).toEqual([
 			"node/10",
 			"node/11",
@@ -379,7 +390,7 @@ describe("entityCounts", () => {
 		expect(counts.points).toBe(4);
 		expect(counts.sites).toBe(4);
 		// node/11 and node/12 share a name in one ward without an enterprise code.
-		expect(counts.legalEntities).toBe(3);
+		expect(counts.legalEntities).toBe(1);
 		expect(counts.samplePoints).toBe(2);
 		expect(counts.reviewCandidates).toBe(2);
 		expect(counts.withoutCoordinates).toBe(0);
@@ -407,7 +418,7 @@ describe("entityCounts", () => {
 		const counts = entityCounts(data);
 		expect(counts.points).toBe(2);
 		expect(counts.sites).toBe(2);
-		expect(counts.legalEntities).toBe(1);
+		expect(counts.legalEntities).toBe(0);
 		expect(counts.reviewCandidates).toBe(2);
 	});
 
@@ -430,7 +441,7 @@ describe("entityCounts", () => {
 		expect(counts.withoutCoordinates).toBe(1);
 	});
 
-	test("groups the same name inside one ward and separates wards", () => {
+	test("never infers legal identity from a name or a ward", () => {
 		const data: Data = {
 			companies: {
 				type: "FeatureCollection",
@@ -446,7 +457,7 @@ describe("entityCounts", () => {
 		};
 		const counts = entityCounts(data);
 		expect(counts.sites).toBe(3);
-		expect(counts.legalEntities).toBe(2);
+		expect(counts.legalEntities).toBe(0);
 	});
 });
 
@@ -618,7 +629,7 @@ describe("PointControls and PointDetail markup", () => {
 		expect(vi).toContain("Chưa có thông tin (2)");
 		expect(vi).toContain("Pháp nhân");
 		expect(vi).toContain("Chọn một điểm trên bản đồ để làm tâm bán kính.");
-		expect(vi).toContain("Hiển thị 9/9 điểm sau lọc");
+		expect(vi).toContain("Hiển thị 7/9 điểm sau lọc");
 
 		const en = controls("en");
 		expect(en).toContain("Food &amp; drink (3)");
@@ -626,7 +637,7 @@ describe("PointControls and PointDetail markup", () => {
 		expect(en).toContain("Needs review (2)");
 		expect(en).toContain("Legal entities");
 		expect(en).toContain("Radius around the selected point");
-		expect(en).toContain("Showing 9/9 points after filtering");
+		expect(en).toContain("Showing 7/9 points after filtering");
 	});
 
 	test("states the empty sample without claiming there is no business", () => {

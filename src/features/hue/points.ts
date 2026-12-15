@@ -544,6 +544,8 @@ export type Coordinates = { lon: number; lat: number };
 export type IndustrialFilter = "any" | "inside" | "outside" | "unknown";
 
 export type PointFilters = {
+	includeReview: boolean;
+	establishmentsOnly: boolean;
 	/** POI group ids from `poiGroups`; empty means every group. */
 	groups: string[];
 	/** OSM kind codes for POIs and company industries; empty means every kind. */
@@ -560,6 +562,8 @@ export type PointFilters = {
 };
 
 export const initialPoints: PointFilters = {
+	includeReview: false,
+	establishmentsOnly: false,
 	groups: [],
 	kinds: [],
 	verification: [],
@@ -603,6 +607,7 @@ function keepPoi(feature: GeoJSON.Feature, filters: PointFilters): boolean {
 	// A point without coordinates cannot be drawn, so it never reaches the map.
 	if (!coordinatesOf(feature)) return false;
 	const props = pointProperties(feature);
+	if (filters.establishmentsOnly && !props.establishment) return false;
 	if (filters.groups.length && !filters.groups.includes(poiGroup(props.kind)))
 		return false;
 	if (filters.kinds.length && !filters.kinds.includes(props.kind)) return false;
@@ -612,6 +617,7 @@ function keepPoi(feature: GeoJSON.Feature, filters: PointFilters): boolean {
 function keepCompany(feature: GeoJSON.Feature, filters: PointFilters): boolean {
 	if (!coordinatesOf(feature)) return false;
 	const props = pointProperties(feature);
+	if (!filters.includeReview && !props.sample) return false;
 	if (filters.kinds.length && !filters.kinds.includes(props.kind)) return false;
 	if (
 		filters.verification.length &&
@@ -744,7 +750,7 @@ export type EntityCounts = {
 	points: number;
 	/** Distinct entity-and-coordinate pairs: one row per site. */
 	sites: number;
-	/** Distinct entities; name-only matches are grouped inside one ward. */
+	/** Only distinct public enterprise codes, never inferred from names. */
 	legalEntities: number;
 	samplePoints: number;
 	reviewCandidates: number;
@@ -755,7 +761,7 @@ export type EntityCounts = {
 function entityKey(props: PointProperties): string {
 	if (props.enterpriseCode)
 		return `code:${normalizeText(props.enterpriseCode)}`;
-	return `name:${normalizeText(props.legalName ?? props.name)}@${props.ward}`;
+	return `source:${props.id}`;
 }
 
 /**
@@ -784,7 +790,7 @@ export function entityCounts(data: Data): EntityCounts {
 		if (props.sample) samplePoints += 1;
 		if (props.verification === "review") reviewCandidates += 1;
 		const key = entityKey(props);
-		entities.add(key);
+		if (props.enterpriseCode) entities.add(key);
 		sites.add(
 			`${key}@${coordinates.lat.toFixed(6)},${coordinates.lon.toFixed(6)}`,
 		);
