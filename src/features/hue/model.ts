@@ -1,9 +1,16 @@
+import type { WemapMap } from "./wemap-map";
+
 export type Dataset = "city" | "wards" | "roads" | "pois" | "companies";
 export type Layer = Dataset | "population";
 export type Data = Partial<Record<Dataset, GeoJSON.FeatureCollection>>;
 export type Selection = { dataset: Dataset; feature: GeoJSON.Feature };
 /** Local background by default; the WeMap street style is an opt-in switch. */
 export type Basemap = "local" | "wemap";
+/**
+ * How point data is drawn: one dot per point, the SDK's counted clusters, or
+ * nothing at all so the parent can paint a heat layer over the same source.
+ */
+export type PointMode = "points" | "clusters" | "heat";
 
 export type MapProps = {
 	data: Data;
@@ -14,6 +21,13 @@ export type MapProps = {
 	opacity?: number;
 	/** Ward codes or ids outlined together, beside the single selection. */
 	selectedCodes?: string[];
+	/** Point rendering mode; defaults to one dot per point. */
+	pointMode?: PointMode;
+	/**
+	 * The live SDK map once it is drawn, and null when it is torn down. Map tools
+	 * live outside this component, so they take the instance from here.
+	 */
+	onMapReady?: (map: WemapMap | null) => void;
 };
 
 export const bands = [

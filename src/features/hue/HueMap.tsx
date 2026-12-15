@@ -4,7 +4,8 @@ import "wemap-gl-js/wemap-gl.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocale } from "../../lib/i18n/provider";
 import { hueBasemapAttribution } from "./hue-basemap";
-import type { Basemap, MapProps, Selection } from "./model";
+import { kindLabel } from "./points";
+import type { Basemap, MapProps, PointMode, Selection } from "./model";
 import {
 	createWemapRenderer,
 	type WemapHit,
@@ -48,6 +49,12 @@ const copy = {
 		densityUnit: "người/km²",
 		boundaries: "Ranh giới: OCHA HDX · CC BY 3.0 IGO",
 		populationSource: "Dân số: hồ sơ sắp xếp 2025",
+		unnamedPoint: "Địa điểm chưa có tên trên OSM",
+		overlapTitle: "Chọn đối tượng tại vị trí này",
+		overlapHint: "Nhiều điểm cùng tọa độ. Mỗi điểm vẫn giữ vị trí gốc.",
+		overlapClose: "Đóng danh sách chọn",
+		pointDataset: "Điểm dịch vụ",
+		companyDataset: "Điểm công ty (mẫu)",
 	},
 	en: {
 		mapLabel: "Huế city map",
@@ -80,6 +87,13 @@ const copy = {
 		densityUnit: "people/km²",
 		boundaries: "Boundaries: OCHA HDX · CC BY 3.0 IGO",
 		populationSource: "Population: 2025 arrangement profiles",
+		unnamedPoint: "Place without a name in OSM",
+		overlapTitle: "Choose the object at this place",
+		overlapHint:
+			"Several points share these coordinates. Each one keeps its source position.",
+		overlapClose: "Close the chooser",
+		pointDataset: "Service point",
+		companyDataset: "Company point (sample)",
 	},
 } as const;
 
@@ -101,23 +115,48 @@ export function HueMap({
 	onSelect,
 	opacity,
 	selectedCodes,
+	pointMode = "points",
+	onMapReady,
 }: MapProps) {
 	const locale = useLocale();
 	const text = copy[locale];
 	const surface = useRef<HTMLDivElement>(null);
 	const renderer = useRef<WemapRenderer | null>(null);
+	const onMapReadyRef = useRef(onMapReady);
+	const textRef = useRef(text);
+	onMapReadyRef.current = onMapReady;
+	textRef.current = text;
 	const [status, setStatus] = useState<Status>("loading");
 	const [labels, setLabels] = useState(true);
 	const [basemap, setBasemap] = useState<Basemap>("local");
 	const [basemapStatus, setBasemapStatus] = useState<BasemapStatus>("idle");
 	const [hover, setHover] = useState<WemapHit | null>(null);
+	/**
+	 * A chooser only describes the layers and selection it was opened over, so it
+	 * carries that scope: a stale list is never rendered instead of being cleared.
+	 */
+	const overlapScope = [
+		pointMode,
+		visible.pois,
+		visible.companies,
+		selection?.dataset ?? "",
+		String(selection?.feature.properties?.id ?? ""),
+	].join("|");
+	const [overlap, setOverlap] = useState<{
+		scope: string;
+		hits: WemapHit[];
+	} | null>(null);
+	const scopeRef = useRef(overlapScope);
+	scopeRef.current = overlapScope;
 
 	const dataRef = useRef(data);
 	const visibleRef = useRef(visible);
 	const onSelectRef = useRef(onSelect);
+	const pointModeRef = useRef<PointMode>(pointMode);
 	dataRef.current = data;
 	visibleRef.current = visible;
 	onSelectRef.current = onSelect;
+	pointModeRef.current = pointMode;
 
 	const hit = useCallback(({ dataset, id }: WemapHit) => {
 		if (!id) {
@@ -145,8 +184,13 @@ export function HueMap({
 			cancelled: () => cancelled,
 			data: dataRef.current,
 			visible: visibleRef.current,
+			pointMode: pointModeRef.current,
+			unnamedPoint: textRef.current.unnamedPoint,
 			onHit: (event) => {
 				if (!cancelled) hit(event);
+			},
+			onOverlap: (hits) => {
+				if (!cancelled) setOverlap({ scope: scopeRef.current, hits });
 			},
 			onBasemapError: () => {
 				if (!cancelled) setBasemapStatus("failed");
@@ -167,6 +211,8 @@ export function HueMap({
 				observer = new ResizeObserver(() => renderer_.resize());
 				observer.observe(element);
 				setStatus("ready");
+				// Map tools live in the parent; they take the instance from here.
+				onMapReadyRef.current?.(renderer_.map);
 			})
 			.catch((error: unknown) => {
 				if (cancelled) return;
@@ -180,7 +226,9 @@ export function HueMap({
 			observer?.disconnect();
 			instance?.dispose();
 			renderer.current = null;
+			onMapReadyRef.current?.(null);
 			setHover(null);
+			setOverlap(null);
 		};
 	}, [hit, hovered]);
 
@@ -208,6 +256,16 @@ export function HueMap({
 	useEffect(() => {
 		if (status === "ready") renderer.current?.setSelectedCodes(selectedCodes);
 	}, [selectedCodes, status]);
+
+	useEffect(() => {
+		if (status === "ready") renderer.current?.setPointMode(pointMode);
+	}, [pointMode, status]);
+
+	// The SDK popup is drawn outside React, so a locale switch has to reach it.
+	useEffect(() => {
+		if (status === "ready")
+			renderer.current?.setUnnamedPoint(text.unnamedPoint);
+	}, [text.unnamedPoint, status]);
 
 	const applyBasemap = useCallback(async (kind: Basemap) => {
 		const instance = renderer.current;
@@ -253,6 +311,20 @@ export function HueMap({
 		return { ...detail, density };
 	}, [hover, data]);
 
+	// Each choice names its own source feature, so the list never invents a point.
+	const choices = useMemo(() => {
+		if (!overlap || overlap.scope !== overlapScope) return null;
+		return overlap.hits.map((choice) => ({
+			...choice,
+			feature: wemapFindFeature(data, choice.dataset, choice.id),
+		}));
+	}, [overlap, overlapScope, data]);
+
+	const choose = (choice: Selection) => {
+		setOverlap(null);
+		onSelect(choice);
+	};
+
 	const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
 		if (
 			event.target instanceof HTMLCanvasElement &&
@@ -271,6 +343,10 @@ export function HueMap({
 			onSelectRef.current(null);
 			renderer.current?.fitCity();
 		} else if (event.key === "Escape") {
+			if (overlap) {
+				setOverlap(null);
+				return;
+			}
 			onSelectRef.current(null);
 		}
 	};
@@ -403,6 +479,93 @@ export function HueMap({
 							? `${text.pois}: ${format(facts.pois)} · ${text.companies}: ${format(facts.companies)}`
 							: text.noPoints}
 					</div>
+				</div>
+			) : null}
+			{choices && status === "ready" ? (
+				<div
+					role="group"
+					aria-label={text.overlapTitle}
+					data-map-overlap={choices.length}
+					style={{
+						position: "absolute",
+						insetBlockStart: "3rem",
+						insetInlineStart: "0.5rem",
+						maxInlineSize: "min(18rem, 78vw)",
+						padding: "0.5rem",
+						borderRadius: "0.5rem",
+						background: "var(--lane-card)",
+						color: "var(--lane-ink)",
+						fontSize: "0.8rem",
+						boxShadow: "0 2px 10px rgb(20 45 67 / 22%)",
+					}}
+				>
+					<div style={{ display: "flex", gap: "0.5rem", alignItems: "start" }}>
+						<p style={{ margin: 0, flex: 1 }}>{text.overlapHint}</p>
+						<button
+							type="button"
+							aria-label={text.overlapClose}
+							onClick={() => setOverlap(null)}
+						>
+							×
+						</button>
+					</div>
+					<ul
+						style={{
+							listStyle: "none",
+							margin: "0.25rem 0 0",
+							padding: 0,
+							display: "grid",
+							gap: "0.25rem",
+							maxBlockSize: "40vh",
+							overflowY: "auto",
+						}}
+					>
+						{choices.map((choice) => {
+							const props = choice.feature?.properties ?? {};
+							const kind = props.kind
+								? kindLabel(String(props.kind), locale)
+								: "";
+							const meta = [
+								choice.dataset === "companies"
+									? text.companyDataset
+									: text.pointDataset,
+								kind,
+								props.ward ? String(props.ward) : "",
+							]
+								.filter(Boolean)
+								.join(" · ");
+							return (
+								<li key={`${choice.dataset}:${choice.id}`}>
+									<button
+										type="button"
+										disabled={!choice.feature}
+										onClick={() =>
+											choice.feature
+												? choose({
+														dataset: choice.dataset,
+														feature: choice.feature,
+													})
+												: undefined
+										}
+										style={{ inlineSize: "100%", textAlign: "start" }}
+									>
+										<span style={{ display: "block", fontWeight: 600 }}>
+											{props.name || text.unnamedPoint}
+										</span>
+										<span
+											style={{
+												display: "block",
+												fontSize: "0.72rem",
+												color: "var(--lane-ink-2)",
+											}}
+										>
+											{meta}
+										</span>
+									</button>
+								</li>
+							);
+						})}
+					</ul>
 				</div>
 			) : null}
 			{showFallback && (

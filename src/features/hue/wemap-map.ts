@@ -9,8 +9,10 @@ import {
 	type Data,
 	type Dataset,
 	type Layer,
+	type PointMode,
 	type Selection,
 } from "./model";
+import { groupRoutes, type RoadRoute, routeOf } from "./roads";
 
 // The whole renderer works from a local style: no WeMap style URL, no access
 // token, no tiles. Only the GeoJSON in `data` reaches the canvas.
@@ -77,6 +79,11 @@ export const wemapLabelZoom = {
 	streets: 15,
 } as const;
 
+/** Pixels within which the SDK folds points into one counted cluster. */
+export const wemapClusterRadius = 48;
+/** The SDK stops clustering at the zoom that names points, so nothing hides. */
+export const wemapClusterMaxZoom = wemapLabelZoom.points;
+
 /** Inline style: light solid background and nothing that leaves the page. */
 export function wemapStyle(): Record<string, unknown> {
 	return {
@@ -94,14 +101,36 @@ export function wemapStyle(): Record<string, unknown> {
 	};
 }
 
-export function wemapSourceIds(): Record<Dataset | "selection", string> {
+export function wemapSourceIds(): Record<
+	Dataset | "selection" | "poisCluster",
+	string
+> {
 	return {
 		city: "hue-city",
 		wards: "hue-wards",
 		roads: "hue-roads",
 		pois: "hue-pois",
 		companies: "hue-companies",
+		poisCluster: "hue-pois-cluster",
 		selection: selectionSource,
+	};
+}
+
+/**
+ * The SDK clusters the collection the filters already produced, so a cluster's
+ * count and the dots beside it add up to the same filtered total. No coordinate
+ * is moved or invented: overlapping facilities stay where the source put them.
+ */
+export function wemapClusterSpec(
+	collection: FeatureCollection,
+): Record<string, unknown> {
+	return {
+		type: "geojson",
+		data: collection,
+		cluster: true,
+		clusterRadius: wemapClusterRadius,
+		clusterMaxZoom: wemapClusterMaxZoom,
+		clusterMinPoints: 2,
 	};
 }
 
@@ -145,18 +174,37 @@ function lineLayer(
 	return layer;
 }
 
-function pointNameFilter(excludeId = ""): Parameters<WemapMap["setFilter"]>[1] {
-	return ["all", ["!=", ["get", "name"], ""], ["!=", ["get", "id"], excludeId]];
+function pointNameFilter(
+	excludeId = "",
+	clustered = false,
+): Parameters<WemapMap["setFilter"]>[1] {
+	const named = [
+		"all",
+		["!=", ["get", "name"], ""],
+		["!=", ["get", "id"], excludeId],
+	];
+	// A counted cluster carries no name, so leaves are the only named rows.
+	const filter = clustered
+		? ["all", ["!", ["has", "point_count"]], named]
+		: named;
+	// SAFETY: setFilter takes a style expression; its type is the SDK's private
+	// expression union, while this is the same literal shape built above.
+	return filter as unknown as Parameters<WemapMap["setFilter"]>[1];
 }
 
-function pointName(dataset: "pois" | "companies", source: string) {
+function pointName(
+	dataset: "pois" | "companies",
+	source: string,
+	options: { id?: string; clustered?: boolean } = {},
+) {
+	// Companies get their name from the overview zoom: the pin is the evidence.
 	const company = dataset === "companies";
 	return {
-		id: `hue-${dataset}-name`,
+		id: options.id ?? `hue-${dataset}-name`,
 		type: "symbol",
 		source,
 		minzoom: company ? 0 : wemapLabelZoom.points,
-		filter: pointNameFilter(),
+		filter: pointNameFilter("", options.clustered === true),
 		layout: {
 			"text-field": ["get", "name"],
 			"text-font": ["Arial Bold"],
@@ -172,6 +220,35 @@ function pointName(dataset: "pois" | "companies", source: string) {
 			"text-halo-width": 2,
 		},
 	};
+}
+
+/** One selection wash plus one outline per shape family, nothing heavier. */
+export const wemapSelectionFillOpacity = 0.16;
+export const wemapSelectedLineWidth = 4.5;
+export const wemapSelectedWardLineWidth = 2.5;
+
+const geometryFamilies: Record<string, string[]> = {
+	Polygon: ["Polygon", "MultiPolygon"],
+	LineString: ["LineString", "MultiLineString"],
+	Point: ["Point", "MultiPoint"],
+};
+
+/**
+ * Selection marks are split by geometry type, so selecting a polygon cannot
+ * spill point or line marks along its boundary or at every vertex.
+ */
+export function wemapGeometryFilter(type: string): WemapExpression {
+	return ["in", ["geometry-type"], ["literal", geometryFamilies[type] ?? []]];
+}
+
+/** A counted cluster bubble; the SDK writes `point_count` on it. */
+export function wemapClusterCountFilter(): WemapExpression {
+	return ["has", "point_count"];
+}
+
+/** A point the clustering kept whole, i.e. a dot with its own identity. */
+export function wemapClusterLeafFilter(): WemapExpression {
+	return ["!", ["has", "point_count"]];
 }
 
 /**
@@ -316,6 +393,8 @@ export function wemapLayers(): Record<string, unknown>[] {
 			opacity: 0.95,
 		}),
 		roadLabel(sources.roads),
+		// One dot per point, drawn from the unclustered source. The same source
+		// feeds a heat layer later, which is why the points never leave it.
 		{
 			id: "hue-pois-dot",
 			type: "circle",
@@ -337,23 +416,89 @@ export function wemapLayers(): Record<string, unknown>[] {
 				"circle-stroke-width": 1,
 			},
 		},
+		// Clustering is the SDK's own: a counted bubble replaces the dots it
+		// folded, so no extra geometry is generated and no coordinate moves.
+		{
+			id: "hue-pois-cluster-circle",
+			type: "circle",
+			source: sources.poisCluster,
+			filter: wemapClusterCountFilter(),
+			paint: {
+				"circle-color": colors.pois,
+				"circle-opacity": 0.88,
+				"circle-radius": [
+					"interpolate",
+					["linear"],
+					["zoom"],
+					8,
+					10,
+					12,
+					13,
+					16,
+					18,
+				],
+				"circle-stroke-color": "#ffffff",
+				"circle-stroke-width": 1.5,
+			},
+		},
+		{
+			id: "hue-pois-cluster-count",
+			type: "symbol",
+			source: sources.poisCluster,
+			filter: wemapClusterCountFilter(),
+			layout: {
+				"text-field": ["get", "point_count_abbreviated"],
+				"text-font": ["Arial Bold"],
+				"text-size": 12,
+				"text-allow-overlap": true,
+			},
+			paint: { "text-color": "#ffffff" },
+		},
+		{
+			id: "hue-pois-cluster-dot",
+			type: "circle",
+			source: sources.poisCluster,
+			filter: wemapClusterLeafFilter(),
+			paint: {
+				"circle-color": colors.pois,
+				"circle-radius": [
+					"interpolate",
+					["linear"],
+					["zoom"],
+					11,
+					2,
+					14,
+					4,
+					16,
+					6,
+				],
+				"circle-stroke-color": "#ffffff",
+				"circle-stroke-width": 1,
+			},
+		},
+		// A company is a hollow ring, not another filled dot: the 17 sample sites
+		// stay readable inside a POI cloud and keep their own click target.
 		{
 			id: "hue-companies-dot",
 			type: "circle",
 			source: sources.companies,
 			paint: {
-				"circle-color": colors.companies,
-				"circle-radius": ["interpolate", ["linear"], ["zoom"], 10, 5, 16, 8],
-				"circle-stroke-color": "#ffffff",
-				"circle-stroke-width": 1,
+				"circle-color": "rgba(0, 0, 0, 0)",
+				"circle-radius": ["interpolate", ["linear"], ["zoom"], 10, 6, 16, 9],
+				"circle-stroke-color": colors.companies,
+				"circle-stroke-width": 2.5,
 			},
 		},
 		pointName("pois", sources.pois),
+		pointName("pois", sources.poisCluster, {
+			id: "hue-pois-cluster-name",
+			clustered: true,
+		}),
 		pointName("companies", sources.companies),
 		lineLayer("hue-selected-wards-line", sources.wards, {
 			filter: wemapMultiSelectFilter([]),
 			lineColor: wemapSelectionPaint,
-			lineWidth: 2.5,
+			lineWidth: wemapSelectedWardLineWidth,
 			opacity: 1,
 		}),
 		// Hover is a thin outline only, never the selection's heavy overlay.
@@ -362,21 +507,30 @@ export function wemapLayers(): Record<string, unknown>[] {
 			lineWidth: 1.5,
 			opacity: 1,
 		}),
+		// Each shape keeps its own mark: a 10–20% wash under a thin outline for a
+		// polygon, a thicker line for a route, a ring for a point. Filtering by
+		// geometry type is what stops a polygon from drawing a circle per vertex.
 		{
 			id: "hue-selected-fill",
 			type: "fill",
 			source: selectionSource,
-			paint: { "fill-color": wemapSelectionPaint, "fill-opacity": 0.28 },
+			filter: wemapGeometryFilter("Polygon"),
+			paint: {
+				"fill-color": wemapSelectionPaint,
+				"fill-opacity": wemapSelectionFillOpacity,
+			},
 		},
 		lineLayer("hue-selected-line", selectionSource, {
+			filter: wemapGeometryFilter("LineString"),
 			lineColor: wemapSelectionPaint,
-			lineWidth: 3.5,
+			lineWidth: wemapSelectedLineWidth,
 			opacity: 1,
 		}),
 		{
 			id: "hue-selected-point",
 			type: "circle",
 			source: selectionSource,
+			filter: wemapGeometryFilter("Point"),
 			paint: {
 				"circle-color": wemapSelectionPaint,
 				"circle-radius": 9,
@@ -401,29 +555,117 @@ export function wemapLayerDatasets(): Record<string, Dataset> {
 		"hue-companies-dot": "companies",
 		"hue-pois-dot": "pois",
 		"hue-pois-name": "pois",
+		"hue-pois-cluster-circle": "pois",
+		"hue-pois-cluster-count": "pois",
+		"hue-pois-cluster-dot": "pois",
+		"hue-pois-cluster-name": "pois",
 		"hue-companies-name": "companies",
 	};
 }
 
+/** Draw order decides ties: company pins sit over POI dots, points over wards. */
+const pickRank: Record<Dataset, number> = {
+	companies: 0,
+	pois: 1,
+	roads: 2,
+	city: 3,
+	wards: 4,
+};
+
 /**
  * A point or line under the cursor beats the ward it sits in, whatever order
- * the renderer reports: clicking a POI inside a ward selects the POI.
+ * the renderer reports: clicking a POI inside a ward selects the POI. A company
+ * pin wins over a POI dot at the same place, and a label counts as its point.
  */
 export function wemapPickHit(layerIds: (string | undefined)[]): string | null {
 	const byLayer = wemapLayerDatasets();
-	const specific = layerIds.find(
-		(id) => id !== undefined && (byLayer[id] ?? "wards") !== "wards",
-	);
-	return specific ?? layerIds[0] ?? null;
+	let picked: string | null = null;
+	let rank = Number.POSITIVE_INFINITY;
+	for (const id of layerIds) {
+		if (id === undefined) continue;
+		const next = pickRank[byLayer[id] ?? "wards"];
+		if (next < rank) {
+			picked = id;
+			rank = next;
+		}
+	}
+	return picked;
+}
+
+/** Layers that carry a clickable point mark rather than a label or a fill. */
+export function wemapPointHitLayers(): string[] {
+	return [
+		"hue-companies-dot",
+		"hue-pois-dot",
+		"hue-pois-cluster-circle",
+		"hue-pois-cluster-dot",
+	];
 }
 
 /**
  * Queryable layers for the layers that are currently on: the SDK still returns
  * features of a hidden layer, so the switcher is applied before querying.
  */
-export function wemapHitLayers(visible: Record<Layer, boolean>): string[] {
-	const shown = wemapLayerVisibility(visible);
+export function wemapHitLayers(
+	visible: Record<Layer, boolean>,
+	pointMode: PointMode = "points",
+): string[] {
+	const shown = wemapLayerVisibility(visible, true, pointMode);
 	return Object.keys(wemapLayerDatasets()).filter((id) => shown[id] === true);
+}
+
+/** Two coordinates are the same place when they agree to about a decimetre. */
+function pointPlace(feature: Feature): string {
+	const geometry = feature.geometry;
+	if (geometry?.type !== "Point") return "";
+	const [lng, lat] = geometry.coordinates;
+	if (!Number.isFinite(lng) || !Number.isFinite(lat)) return "";
+	return `${lng.toFixed(6)},${lat.toFixed(6)}`;
+}
+
+/**
+ * Every visible point a click could mean. Co-located facilities keep their own
+ * source coordinates and their own entry, so each one stays selectable without
+ * moving anything on the map. A single point resolves to itself.
+ */
+export function wemapCoincidentHits(
+	data: Data,
+	visible: Record<Layer, boolean>,
+	hit: WemapHit,
+): WemapHit[] {
+	if (hit.dataset !== "pois" && hit.dataset !== "companies") return [hit];
+	const clicked = wemapFindFeature(data, hit.dataset, hit.id);
+	const place = clicked ? pointPlace(clicked) : "";
+	if (!place) return [hit];
+	const order: Dataset[] = [
+		hit.dataset,
+		hit.dataset === "pois" ? "companies" : "pois",
+	];
+	const hits: WemapHit[] = [];
+	for (const dataset of order) {
+		if (dataset === "pois" ? !visible.pois : !visible.companies) continue;
+		for (const feature of data[dataset]?.features ?? []) {
+			if (pointPlace(feature) !== place) continue;
+			const id = String(feature.properties?.id ?? "");
+			if (id) hits.push({ dataset, id });
+		}
+	}
+	return hits.length > 1 ? hits : [hit];
+}
+
+/**
+ * What a selection paints: one feature, or every connected same-name segment
+ * when a road belongs to a route, so the whole street reads as selected.
+ */
+export function wemapSelectionFeatures(
+	selection: Selection,
+	routes: readonly RoadRoute[],
+): Feature[] {
+	if (selection.dataset !== "roads") return [selection.feature];
+	const route = routeOf(routes, selection.feature);
+	return route && route.segments.length > 1
+		? [...route.segments]
+		: [selection.feature];
 }
 
 /** Outline filter for a set of ward codes or ids; an empty set matches none. */
@@ -463,7 +705,13 @@ export function wemapMinVisibleZoom(
 export function wemapLayerVisibility(
 	visible: Record<Layer, boolean>,
 	labelsOn = true,
+	pointMode: PointMode = "points",
 ): Record<string, boolean> {
+	// Heat leaves the dots to the parent's heat layer; the unclustered POI source
+	// stays loaded for it. Company pins are sample evidence, not heat input, so
+	// they keep their own switch in every mode.
+	const dots = visible.pois && pointMode !== "heat";
+	const clustered = dots && pointMode === "clusters";
 	return {
 		"hue-wards-fill": visible.population,
 		"hue-wards-hit": visible.wards || visible.population,
@@ -474,8 +722,12 @@ export function wemapLayerVisibility(
 		"hue-roads-street": visible.roads,
 		"hue-roads-alley": visible.roads,
 		"hue-roads-label": visible.roads && labelsOn,
-		"hue-pois-dot": visible.pois,
-		"hue-pois-name": visible.pois && labelsOn,
+		"hue-pois-dot": dots && !clustered,
+		"hue-pois-name": dots && !clustered && labelsOn,
+		"hue-pois-cluster-circle": clustered,
+		"hue-pois-cluster-count": clustered,
+		"hue-pois-cluster-dot": clustered,
+		"hue-pois-cluster-name": clustered && labelsOn,
 		"hue-companies-name": visible.companies && labelsOn,
 		"hue-companies-dot": visible.companies,
 		"hue-selected-wards-line": visible.wards,
@@ -582,12 +834,17 @@ export class WemapUnsupportedError extends Error {
 export type WemapHit = { dataset: Dataset; id: string };
 
 export type WemapRenderer = {
+	/** The live SDK map, for tools that live outside this component. */
+	map: WemapMap;
 	setData(data: Data): void;
 	setVisible(visible: Record<Layer, boolean>): void;
 	setLabels(labelsOn: boolean): void;
 	setOpacity(opacity?: number): void;
 	setSelectedCodes(codes?: string[]): void;
 	setSelection(selection: Selection | null): void;
+	setPointMode(mode: PointMode): void;
+	/** Text for a point whose source has no name, e.g. after a locale switch. */
+	setUnnamedPoint(text: string): void;
 	/** Resolves once the basemap is drawn; rejects when it cannot be loaded. */
 	setBasemap(kind: Basemap): Promise<void>;
 	fitCity(): void;
@@ -622,6 +879,11 @@ export async function createWemapRenderer(
 		visible: Record<Layer, boolean>;
 		cancelled: () => boolean;
 		onHit: (hit: WemapHit) => void;
+		/** Several visible points share the clicked place: let the user choose. */
+		onOverlap?: (hits: WemapHit[]) => void;
+		pointMode?: PointMode;
+		/** Fallback name for a point the source left unnamed, in the UI locale. */
+		unnamedPoint?: string;
 		onHover?: (hit: WemapHit | null) => void;
 		onBasemapError?: () => void;
 	},
@@ -656,6 +918,15 @@ export async function createWemapRenderer(
 	let current = options.data;
 	let currentVisible = options.visible;
 	let labelsOn = true;
+	let currentPointMode: PointMode = options.pointMode ?? "points";
+	let unnamedPoint = options.unnamedPoint ?? "";
+	let currentSelection: Selection | null = null;
+	/** Connected same-name segments, built once per road collection on demand. */
+	let routes: RoadRoute[] | null = null;
+	const routesFor = () => {
+		if (!routes) routes = groupRoutes(current);
+		return routes;
+	};
 
 	const sources = wemapSourceIds();
 	// SAFETY: GeoJSON sources and the layer spec literals below match the SDK
@@ -672,6 +943,12 @@ export async function createWemapRenderer(
 		type: "geojson",
 		data: emptyCollection,
 	} as unknown as WemapSourceSpec);
+	// SAFETY: the clustered source is a GeoJSON source with the SDK's own cluster
+	// options; it holds the filtered POIs only while the cluster mode is on.
+	map.addSource(
+		sources.poisCluster,
+		wemapClusterSpec(emptyCollection) as unknown as WemapSourceSpec,
+	);
 	// SAFETY: one hovered ward polygon, drawn as a thin outline.
 	map.addSource(hoverSource, {
 		type: "geojson",
@@ -684,24 +961,72 @@ export async function createWemapRenderer(
 	}
 
 	const layerDatasets = wemapLayerDatasets();
-	// Resolve a screen point to one feature, preferring a point or line over the
-	// ward fill it sits on.
-	const resolve = (x: number, y: number): WemapHit | null => {
-		const queryable = wemapHitLayers(currentVisible);
-		if (!queryable.length) return null;
+
+	const expandCluster = (feature: Feature) => {
+		const source = map.getSource(sources.poisCluster) as
+			| {
+					getClusterExpansionZoom?: (
+						id: number,
+						callback: (error: unknown, zoom: number) => void,
+					) => void;
+			  }
+			| undefined;
+		const clusterId = Number(feature.properties?.cluster_id);
+		if (!source?.getClusterExpansionZoom || !Number.isFinite(clusterId)) return;
+		const geometry = feature.geometry;
+		const center =
+			geometry?.type === "Point"
+				? (geometry.coordinates as [number, number])
+				: null;
+		source.getClusterExpansionZoom(clusterId, (error, zoom) => {
+			if (disposed || error) return;
+			// The cluster's own expansion zoom is what separates its points; a
+			// degenerate answer still moves one step closer instead of doing nothing.
+			const next =
+				Number.isFinite(zoom) && zoom > map.getZoom()
+					? zoom
+					: map.getZoom() + 2;
+			map.easeTo({
+				...(center ? { center } : {}),
+				zoom: next,
+				duration: 450,
+			} as never);
+		});
+	};
+
+	const click = (x: number, y: number) => {
+		const queryable = wemapHitLayers(currentVisible, currentPointMode);
+		if (!queryable.length) {
+			options.onHit({ dataset: "wards", id: "" });
+			return;
+		}
 		const hits = map.queryRenderedFeatures([x, y], { layers: queryable });
+		// A counted cluster is a zoom target, not a selectable feature.
+		const cluster = hits.find((hit) => hit.properties?.cluster === true);
+		if (cluster) {
+			expandCluster(cluster as Feature);
+			return;
+		}
 		const layerId = wemapPickHit(hits.map((hit) => hit.layer?.id));
-		if (!layerId) return null;
+		if (!layerId) {
+			options.onHit({ dataset: "wards", id: "" });
+			return;
+		}
 		const feature = hits.find((hit) => hit.layer?.id === layerId);
-		return {
+		const hit: WemapHit = {
 			dataset: layerDatasets[layerId] ?? "wards",
 			id: String(feature?.properties?.id ?? ""),
 		};
+		// Co-located points land on one pixel; offer every choice rather than
+		// guessing, and leave the source coordinates untouched.
+		const choices = hit.id
+			? wemapCoincidentHits(current, currentVisible, hit)
+			: [hit];
+		if (choices.length > 1 && options.onOverlap) options.onOverlap(choices);
+		else options.onHit(hit);
 	};
 	map.on("click", (event: { point: { x: number; y: number } }) => {
-		options.onHit(
-			resolve(event.point.x, event.point.y) ?? { dataset: "wards", id: "" },
-		);
+		click(event.point.x, event.point.y);
 	});
 
 	// Hover only outlines the ward under the cursor, so the card stays short.
@@ -729,28 +1054,55 @@ export async function createWemapRenderer(
 	};
 	let hovered = "";
 	const clearHover = () => {
-		if (!hovered) return;
+		const hadHover = hovered !== "";
 		hovered = "";
-		map.getCanvas().style.cursor = "";
-		setHovered(null);
+		if (map.getCanvas().style.cursor) map.getCanvas().style.cursor = "";
+		if (hadHover) setHovered(null);
 		options.onHover?.(null);
 	};
+	const pointAt = (x: number, y: number): boolean => {
+		const shown = wemapLayerVisibility(
+			currentVisible,
+			labelsOn,
+			currentPointMode,
+		);
+		const marks = wemapPointHitLayers().filter((id) => shown[id] === true);
+		if (!marks.length) return false;
+		return map.queryRenderedFeatures([x, y], { layers: marks }).length > 0;
+	};
 	map.on("mousemove", (event: { point: { x: number; y: number } }) => {
-		const id = wardAt(event.point.x, event.point.y);
-		if (id === hovered) return;
-		hovered = id;
-		map.getCanvas().style.cursor = id ? "pointer" : "";
-		setHovered(id ? wemapFindFeature(current, "wards", id) : null);
-		options.onHover?.(id ? { dataset: "wards", id } : null);
+		const { x, y } = event.point;
+		const id = wardAt(x, y);
+		if (id !== hovered) {
+			hovered = id;
+			setHovered(id ? wemapFindFeature(current, "wards", id) : null);
+			options.onHover?.(id ? { dataset: "wards", id } : null);
+		}
+		// A point mark is clickable too, so the cursor has to say so.
+		const cursor = id || pointAt(x, y) ? "pointer" : "";
+		if (map.getCanvas().style.cursor !== cursor)
+			map.getCanvas().style.cursor = cursor;
 	});
 	map.on("mouseleave", clearHover);
 
 	const applyVisible = (visible: Record<Layer, boolean>) => {
 		for (const [id, shown] of Object.entries(
-			wemapLayerVisibility(visible, labelsOn),
+			wemapLayerVisibility(visible, labelsOn, currentPointMode),
 		)) {
 			map.setLayoutProperty(id, "visibility", shown ? "visible" : "none");
 		}
+	};
+
+	/** Only the cluster mode needs a copy of the points; heat reads the other. */
+	const applyClusters = () => {
+		const source = map.getSource(sources.poisCluster) as
+			| { setData?: (data: FeatureCollection) => void }
+			| undefined;
+		source?.setData?.(
+			currentPointMode === "clusters"
+				? wemapDataCollection(current, "pois")
+				: emptyCollection,
+		);
 	};
 
 	const popup = new sdk.Popup({
@@ -761,19 +1113,30 @@ export async function createWemapRenderer(
 		className: "hue-point-name",
 		maxWidth: "min(15rem, 65vw)",
 	});
+	const nameLayers: { id: string; dataset: Dataset }[] = [
+		{ id: "hue-pois-name", dataset: "pois" },
+		{ id: "hue-pois-cluster-name", dataset: "pois" },
+		{ id: "hue-companies-name", dataset: "companies" },
+	];
 	const applySelection = (selection: Selection | null) => {
 		popup.remove();
-		for (const dataset of ["pois", "companies"]) {
+		currentSelection = selection;
+		for (const layer of nameLayers) {
 			const exclude =
-				selection?.dataset === dataset ? selection.feature.properties?.id : "";
-			map.setFilter(`hue-${dataset}-name`, pointNameFilter(exclude));
+				selection?.dataset === layer.dataset
+					? String(selection.feature.properties?.id ?? "")
+					: "";
+			map.setFilter(
+				layer.id,
+				pointNameFilter(exclude, layer.id.includes("cluster")),
+			);
 		}
 		if (selection?.feature.geometry.type === "Point") {
 			const { geometry, properties } = selection.feature;
 			const [lng, lat] = geometry.coordinates;
 			popup
 				.setLngLat([lng, lat])
-				.setText(properties?.name || "Địa điểm chưa có tên trên OSM")
+				.setText(properties?.name || unnamedPoint)
 				.addTo(map);
 		}
 		const source = map.getSource(selectionSource);
@@ -782,7 +1145,7 @@ export async function createWemapRenderer(
 			selection
 				? {
 						type: "FeatureCollection",
-						features: [selection.feature],
+						features: wemapSelectionFeatures(selection, routesFor()),
 					}
 				: emptyCollection,
 		);
@@ -799,6 +1162,8 @@ export async function createWemapRenderer(
 	};
 
 	applyVisible(options.visible);
+	// A map that starts in cluster mode needs its clustered source filled.
+	applyClusters();
 	fit(options.data);
 
 	let disposed = false;
@@ -835,6 +1200,7 @@ export async function createWemapRenderer(
 	});
 
 	return {
+		map,
 		setData(data: Data) {
 			if (disposed) return;
 			const needsFit =
@@ -846,13 +1212,22 @@ export async function createWemapRenderer(
 					| undefined;
 				source?.setData?.(wemapDataCollection(data, dataset));
 			}
+			const roadsChanged = current.roads !== data.roads;
+			const pointsChanged = current.pois !== data.pois;
 			current = data;
+			// Routes and clusters belong to the collection they were built from.
+			if (roadsChanged) routes = null;
+			if (pointsChanged) applyClusters();
 			if (needsFit) fit(current);
+			// A hovered ward that left the scope must not keep an outline.
+			if (hovered && !wemapFindFeature(current, "wards", hovered)) clearHover();
 		},
 		setVisible(visible: Record<Layer, boolean>) {
 			if (disposed) return;
 			currentVisible = visible;
 			applyVisible(visible);
+			// A hovered outline must not outlive the layer it describes.
+			if (!visible.wards) clearHover();
 		},
 		setLabels(next: boolean) {
 			if (disposed) return;
@@ -881,9 +1256,22 @@ export async function createWemapRenderer(
 			if (!selection) return;
 			const bounds = wemapBounds({
 				type: "FeatureCollection",
-				features: [selection.feature],
+				features: wemapSelectionFeatures(selection, routesFor()),
 			});
 			if (!bounds) return;
+			const minZoom = wemapMinVisibleZoom(selection.dataset, selection.feature);
+			// A feature whose own layer starts above the fit zoom (an alley, a long
+			// route) is settled in one synchronous move about its own centre: an
+			// animated fit would still be travelling when the zoom is corrected.
+			const camera = map.cameraForBounds(
+				wemapFitOptions(bounds, 48).bounds as never,
+				{ padding: 48, maxZoom: 16.5 } as never,
+			);
+			const fitted = camera?.zoom ?? minZoom;
+			if (camera?.center && fitted < minZoom) {
+				map.jumpTo({ center: camera.center, zoom: minZoom } as never);
+				return;
+			}
 			map.fitBounds(
 				wemapFitOptions(bounds, 48).bounds as never,
 				{
@@ -891,9 +1279,21 @@ export async function createWemapRenderer(
 					maxZoom: 16.5,
 				} as never,
 			);
-			// A long alley fits below the zoom its own layer starts at.
-			const minZoom = wemapMinVisibleZoom(selection.dataset, selection.feature);
-			if (map.getZoom() < minZoom) map.jumpTo({ zoom: minZoom });
+		},
+		setPointMode(mode: PointMode) {
+			if (disposed || mode === currentPointMode) return;
+			currentPointMode = mode;
+			applyVisible(currentVisible);
+			applyClusters();
+			clearHover();
+		},
+		setUnnamedPoint(text: string) {
+			if (disposed) return;
+			unnamedPoint = text;
+			const feature = currentSelection?.feature;
+			if (!feature || feature.geometry.type !== "Point") return;
+			if (feature.properties?.name) return;
+			popup.setText(text);
 		},
 		async setBasemap(kind: Basemap) {
 			if (disposed) return;
