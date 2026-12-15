@@ -993,6 +993,7 @@ export const ja: Partial<Record<MessageKey, string>> = {
 	"nav.parcels": "工業用地",
 	"nav.projects": "現地プロジェクト",
 	"nav.requestSupport": "サポートをリクエストする",
+	"nav.hueMarket": "フエ市場",
 	"nav.customerResearch": "顧客調査",
 	"nav.siteVisit": "現地視察・行程",
 	"nav.menu": "メニュー",

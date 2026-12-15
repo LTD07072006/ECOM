@@ -969,6 +969,7 @@ export const ko: Partial<Record<MessageKey, string>> = {
 	"nav.parcels": "산업부지",
 	"nav.projects": "현장 프로젝트",
 	"nav.requestSupport": "지원 요청",
+	"nav.hueMarket": "후에 시장",
 	"nav.customerResearch": "고객 조사",
 	"nav.siteVisit": "현장 방문·일정",
 	"nav.menu": "메뉴",
