@@ -1,4 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { datasetVersion, layerVersion } from "@/features/hue/dataset-version";
 import {
 	datasetGates,
@@ -6,6 +9,7 @@ import {
 	datasetPaths,
 	datasetUrl,
 	loadDataset,
+	subscribeDataset,
 } from "../../src/features/hue/dataset-loading";
 import {
 	type DatasetKey,
@@ -35,6 +39,48 @@ const settle = (status: "ready" | "failed"): LoadMap[DatasetKey] =>
 		: { status: "failed", message: "ERR_NETWORK" };
 
 describe("Huế dataset delivery", () => {
+	test("a real file change replaces the release fingerprint", async () => {
+		const dir = await mkdtemp(join(tmpdir(), "hue-release-"));
+		try {
+			for (const key of datasetOrder)
+				await writeFile(
+					join(dir, `${key}.geojson`),
+					JSON.stringify(collection(key)),
+				);
+			const version = await layerVersion(dir);
+			expect(await layerVersion(dir)).toBe(version);
+			await writeFile(
+				join(dir, "roads.geojson"),
+				JSON.stringify(collection("new roads")),
+			);
+			expect(await layerVersion(dir)).not.toBe(version);
+		} finally {
+			await rm(dir, { recursive: true, force: true });
+		}
+	});
+	test("only the last unsubscribe aborts, with a grace microtask for StrictMode", async () => {
+		const signals: AbortSignal[] = [];
+		const fetcher = (_: string, signal: AbortSignal) => {
+			signals.push(signal);
+			return new Promise<GeoJSON.FeatureCollection>((_, reject) =>
+				signal.addEventListener("abort", () => reject(new Error("aborted"))),
+			);
+		};
+		const subscribe = () => subscribeDataset("city", "away", fetcher);
+		const a = subscribe();
+		a.result.catch(() => {});
+		a.release();
+		const b = subscribe(),
+			c = subscribe();
+		b.release();
+		await Promise.resolve();
+		expect(signals).toHaveLength(1);
+		expect(signals[0].aborted).toBe(false);
+		c.release();
+		await Promise.resolve();
+		expect(signals[0].aborted).toBe(true);
+		await expect(a.result).rejects.toThrow("aborted");
+	});
 	test("a missing layer still gives the surviving files a usable version", async () => {
 		expect(await layerVersion("tests/fixtures/hue-unpublished")).toMatch(
 			/^[a-f0-9]{16}$/,

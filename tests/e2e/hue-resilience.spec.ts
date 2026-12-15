@@ -315,7 +315,7 @@ test("Huế isolates a failed GeoJSON, offers one retry, and holds a slow one wi
 	await pending.route("**/hue/**", async (route) => {
 		if (isPois(route.request().url())) {
 			held += 1;
-			await gate;
+			if (held === 1) await gate;
 		}
 		return route.continue();
 	});
@@ -333,8 +333,17 @@ test("Huế isolates a failed GeoJSON, offers one retry, and holds a slow one wi
 	await expect(
 		pending.getByRole("listbox").getByRole("option").first(),
 	).toContainText("Phú Xuân");
-	release();
-	await expect(pendingRow).toContainText("2.936 đối tượng", { timeout: 20000 });
+	try {
+		await pendingRow
+			.getByRole("button", { name: "Thử lại" })
+			.click({ timeout: 6000 });
+		await expect(pendingRow).toContainText("2.936 đối tượng", {
+			timeout: 20000,
+		});
+		expect(held).toBe(2);
+	} finally {
+		release();
+	}
 	await expect(pending.locator(".hue-scope-stats")).toContainText("2.936 điểm");
 	await slow.close();
 });

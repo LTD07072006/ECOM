@@ -16,7 +16,7 @@ import {
 	datasetMayStart,
 	datasetPaths,
 	datasetUrl,
-	loadDataset,
+	subscribeDataset,
 } from "./dataset-loading";
 import { HueMap } from "./HueMap";
 import { HueSearch } from "./HueSearch";
@@ -122,7 +122,11 @@ function useDataset(
 		setState((current) =>
 			current.status === "ready" ? current : { status: "loading" },
 		);
-		loadDataset(key, datasetUrl(datasetPaths[key], version, attempt))
+		const request = subscribeDataset(
+			key,
+			datasetUrl(datasetPaths[key], version, attempt),
+		);
+		request.result
 			.then((value) => {
 				if (live) setState({ status: "ready", value });
 			})
@@ -136,6 +140,7 @@ function useDataset(
 			});
 		return () => {
 			live = false;
+			request.release();
 		};
 	}, [key, version, attempt, start]);
 
@@ -646,7 +651,8 @@ export function HueWorkspace({ version }: { version: string }) {
 													? failure(state.message)
 													: copy.files.loading}
 										</span>
-										{state?.status === "failed" ? (
+										{state?.status !== "ready" &&
+										datasetMayStart(key, loads) ? (
 											<button
 												type="button"
 												className="hue-retry"

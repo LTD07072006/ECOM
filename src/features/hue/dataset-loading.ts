@@ -66,6 +66,7 @@ export async function readCollection(
 }
 
 type Pending = {
+	subscribers: number;
 	url: string;
 	controller: AbortController;
 	result: Promise<GeoJSON.FeatureCollection>;
@@ -82,8 +83,7 @@ const published = new Map<
  * StrictMode's remount, a locale switch, a re-render — joins the request in
  * flight instead of starting another one. A different URL for the same layer (a
  * retry, or a new data version) aborts the stale request first. Failures are
- * never cached, so a retry always refetches. Unmounting aborts nothing: the
- * response stays for the next mount instead of being thrown away and refetched.
+ * never cached, so a retry always refetches. Completed layers survive remounts.
  */
 export function loadDataset(
 	key: DatasetKey,
@@ -113,6 +113,29 @@ export function loadDataset(
 			throw error;
 		},
 	);
-	pending.set(key, { url, controller, result });
+	pending.set(key, { url, controller, result, subscribers: 0 });
 	return result;
+}
+
+export function subscribeDataset(
+	key: DatasetKey,
+	url: string,
+	fetcher?: DatasetFetcher,
+) {
+	const result = loadDataset(key, url, fetcher);
+	const request = pending.get(key);
+	if (request) request.subscribers++;
+	return {
+		result,
+		release() {
+			if (!request || --request.subscribers > 0) return;
+			// StrictMode reattaches synchronously, unlike navigation away from the workspace.
+			queueMicrotask(() => {
+				if (request.subscribers === 0 && pending.get(key) === request) {
+					pending.delete(key);
+					request.controller.abort();
+				}
+			});
+		},
+	};
 }
