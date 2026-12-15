@@ -31,7 +31,7 @@ const copy = {
 		lede: "Đối thủ theo ngành, dịch vụ bổ trợ và đường chính quanh tâm khảo sát; bản đồ nhiệt theo ngành. Đối thủ theo bộ lọc điểm. Dịch vụ bổ trợ tính trên tất cả nhóm trong địa bàn.",
 		industryLegend: "Ngành đối thủ",
 		industryHint:
-			"Đối thủ được nhận diện bằng mã loại OSM (cafe, restaurant, hotel, school) hoặc nhóm du lịch; tên điểm không dùng để suy đoán.",
+			"Đối thủ được nhận diện bằng mã loại OSM (cafe, restaurant, hotel, school) hoặc nhóm du lịch, gồm cả bảo tàng và di tích; tên điểm không dùng để suy đoán.",
 		modeLegend: "Cách hiển thị điểm",
 		modes: { points: "Từng điểm", clusters: "Gom cụm", heat: "Bản đồ nhiệt" },
 		heatRadius: "Bán kính ảnh hưởng",
@@ -80,7 +80,7 @@ const copy = {
 		lede: "Competitors by industry, supporting services and main roads around each survey centre, plus a heat view by industry. Competitors follow the point filters. Supporting services use all groups in the selected area.",
 		industryLegend: "Competitor industry",
 		industryHint:
-			"Competitors are matched by OSM kind code (cafe, restaurant, hotel, school) or by the tourism group; point names are never used to guess.",
+			"Competitors are matched by OSM kind code (cafe, restaurant, hotel, school) or by the tourism group, which includes museums and landmarks; point names are never used to guess.",
 		modeLegend: "How points are drawn",
 		modes: { points: "Points", clusters: "Clusters", heat: "Heat map" },
 		heatRadius: "Influence radius",

@@ -9,6 +9,8 @@ import {
 import type { Layer } from "../../src/features/hue/model";
 import {
 	sameWardPaint,
+	wemapCategoryColorExpression,
+	wemapCompanyPinZoom,
 	wemapDefaultFillOpacity,
 	wemapFillColorExpression,
 	wemapFillOpacity,
@@ -20,6 +22,7 @@ import {
 	wemapMinVisibleZoom,
 	wemapMultiSelectFilter,
 	wemapPickHit,
+	wemapPinRadius,
 } from "../../src/features/hue/wemap-map";
 
 const allVisible: Record<Layer, boolean> = {
@@ -156,6 +159,44 @@ describe("zoom-aware labels", () => {
 			expect(off[id]).toBe(false);
 		expect(off["hue-pois-dot"]).toBe(true);
 		expect(off["hue-companies-dot"]).toBe(true);
+	});
+});
+
+describe("market pins", () => {
+	test("a POI pin keeps one screen size and the colour of its category", () => {
+		const expression = wemapCategoryColorExpression();
+		for (const id of ["hue-pois-dot", "hue-pois-cluster-dot"])
+			expect(layer(id)?.paint).toMatchObject({
+				"circle-color": expression,
+				"circle-radius": wemapPinRadius,
+			});
+		// Fixed pixels at every zoom, so a pin never turns into a blob.
+		expect(typeof wemapPinRadius).toBe("number");
+		expect(typeof layer("hue-pois-dot")?.paint?.["circle-radius"]).toBe(
+			"number",
+		);
+	});
+
+	test("the counted cluster bubble stays a zoom-scaled target", () => {
+		const bubble = layer("hue-pois-cluster-circle");
+		expect(Array.isArray(bubble?.paint?.["circle-radius"])).toBe(true);
+		// Clustering itself is untouched: the cluster still folds the same points.
+		expect(bubble?.filter).toEqual(["has", "point_count"]);
+	});
+
+	test("company names and pins appear only near, never at full extent", () => {
+		// Above the overview zoom, so 1,009 rings never blanket the city map.
+		expect(wemapCompanyPinZoom).toBeGreaterThan(wemapLabelZoom.wards);
+		expect(wemapLabelZoom.companies).toBeGreaterThan(wemapCompanyPinZoom);
+		expect(layer("hue-companies-name")?.minzoom).toBe(wemapLabelZoom.companies);
+		expect(layer("hue-companies-dot")?.minzoom).toBe(wemapCompanyPinZoom);
+		// The 1,009 purple sites stay a small ring, so a POI dot stays readable.
+		expect(typeof layer("hue-companies-dot")?.paint?.["circle-radius"]).toBe(
+			"number",
+		);
+		expect(
+			Number(layer("hue-companies-dot")?.paint?.["circle-stroke-width"]),
+		).toBeLessThan(3);
 	});
 });
 

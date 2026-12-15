@@ -2,6 +2,7 @@
 
 import type { BBox, Feature, FeatureCollection, Geometry } from "geojson";
 import { loadHueBasemap } from "./hue-basemap";
+import { marketCategories } from "./market-categories";
 import {
 	type Basemap,
 	bands,
@@ -82,8 +83,40 @@ export function wemapFillOpacity(value?: number): number {
 export const wemapLabelZoom = {
 	wards: 8,
 	points: 13,
+	/** Company names are a near-in detail, never a label over the whole city. */
+	companies: 14,
 	streets: 15,
 } as const;
+
+/**
+ * The 1,009 purple sites cover the city, so their rings start one step before
+ * their names: at the overview they would hide every POI dot and label.
+ */
+export const wemapCompanyPinZoom = 13;
+
+/**
+ * One screen size for every POI pin, at every zoom. A fixed pixel radius keeps a
+ * category a readable shape instead of a blob that grows with the camera.
+ */
+export const wemapPinRadius = 5;
+
+/** Companies stay a small ring so a POI dot at the same place stays visible. */
+export const wemapCompanyPinRadius = 6;
+
+export const wemapCompanyPinStroke = 2;
+
+/**
+ * POI fill by market category, from the explicit kind lists in
+ * `market-categories.ts` so the dots cannot drift from the legend beside them.
+ * A kind outside the four categories keeps the neutral POI dot.
+ */
+export function wemapCategoryColorExpression(): WemapExpression {
+	const expression: unknown[] = ["match", ["get", "kind"]];
+	for (const category of marketCategories)
+		for (const kind of category.kinds) expression.push(kind, category.color);
+	expression.push(colors.pois);
+	return expression;
+}
 
 /** Pixels within which the SDK folds points into one counted cluster. */
 export const wemapClusterRadius = 48;
@@ -209,7 +242,7 @@ function pointName(
 		id: options.id ?? `hue-${dataset}-name`,
 		type: "symbol",
 		source,
-		minzoom: company ? 0 : wemapLabelZoom.points,
+		minzoom: company ? wemapLabelZoom.companies : wemapLabelZoom.points,
 		filter: pointNameFilter("", options.clustered === true),
 		layout: {
 			"text-field": ["get", "name"],
@@ -402,24 +435,15 @@ export function wemapLayers(): Record<string, unknown>[] {
 		}),
 		roadLabel(sources.roads),
 		// One dot per point, drawn from the unclustered source. The same source
-		// feeds a heat layer later, which is why the points never leave it.
+		// feeds a heat layer later, which is why the points never leave it. Its
+		// fill is the market category, at one fixed screen size.
 		{
 			id: "hue-pois-dot",
 			type: "circle",
 			source: sources.pois,
 			paint: {
-				"circle-color": colors.pois,
-				"circle-radius": [
-					"interpolate",
-					["linear"],
-					["zoom"],
-					8,
-					1,
-					12,
-					3,
-					16,
-					6,
-				],
+				"circle-color": wemapCategoryColorExpression(),
+				"circle-radius": wemapPinRadius,
 				"circle-stroke-color": "#ffffff",
 				"circle-stroke-width": 1,
 			},
@@ -468,33 +492,25 @@ export function wemapLayers(): Record<string, unknown>[] {
 			source: sources.poisCluster,
 			filter: wemapClusterLeafFilter(),
 			paint: {
-				"circle-color": colors.pois,
-				"circle-radius": [
-					"interpolate",
-					["linear"],
-					["zoom"],
-					11,
-					2,
-					14,
-					4,
-					16,
-					6,
-				],
+				"circle-color": wemapCategoryColorExpression(),
+				"circle-radius": wemapPinRadius,
 				"circle-stroke-color": "#ffffff",
 				"circle-stroke-width": 1,
 			},
 		},
-		// A company is a hollow ring, not another filled dot: the 17 sample sites
-		// stay readable inside a POI cloud and keep their own click target.
+		// A company is a hollow ring, not another filled dot: the 1,009 sample
+		// sites stay readable inside a POI cloud and keep their own click target.
+		// They only appear near, so the overview stays a POI map.
 		{
 			id: "hue-companies-dot",
 			type: "circle",
 			source: sources.companies,
+			minzoom: wemapCompanyPinZoom,
 			paint: {
 				"circle-color": "rgba(0, 0, 0, 0)",
-				"circle-radius": ["interpolate", ["linear"], ["zoom"], 10, 6, 16, 9],
+				"circle-radius": wemapCompanyPinRadius,
 				"circle-stroke-color": colors.companies,
-				"circle-stroke-width": 3,
+				"circle-stroke-width": wemapCompanyPinStroke,
 			},
 		},
 		wardLabel(sources.wards),

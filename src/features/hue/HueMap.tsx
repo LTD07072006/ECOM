@@ -1,9 +1,17 @@
 "use client";
 
 import "wemap-gl-js/wemap-gl.css";
+import "../../app/styles/hue-market.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocale } from "../../lib/i18n/provider";
 import { hueBasemapAttribution } from "./hue-basemap";
+import {
+	filterMarketCategories,
+	marketCategories,
+	marketCategoryIds,
+	marketCategoryLabel,
+	marketCategoryCounts,
+} from "./market-categories";
 import type { Basemap, MapProps, PointMode, Selection } from "./model";
 import { kindLabel } from "./points";
 import { wardNames } from "./roads";
@@ -27,6 +35,9 @@ const copy = {
 		zoomOut: "Thu nhỏ",
 		reset: "Toàn thành phố",
 		labelsToggle: "Bật, tắt nhãn địa danh",
+		categories: "Nhóm thị trường",
+		categoryHint:
+			"Bật, tắt từng nhóm điểm trên bản đồ. Số đếm theo tệp đang tải.",
 		labelsOn: "Nhãn: bật",
 		labelsOff: "Nhãn: tắt",
 		basemapToggle: "Đổi nền bản đồ",
@@ -64,6 +75,9 @@ const copy = {
 		zoomOut: "Zoom out",
 		reset: "Whole city",
 		labelsToggle: "Turn place labels on or off",
+		categories: "Market categories",
+		categoryHint:
+			"Turn each point category on or off. Counts follow the loaded file.",
 		labelsOn: "Labels: on",
 		labelsOff: "Labels: off",
 		basemapToggle: "Change the basemap",
@@ -136,6 +150,13 @@ export function HueMap({
 	);
 	const [hover, setHover] = useState<WemapHit | null>(null);
 	/**
+	 * The four market categories start on: the map is the business map first.
+	 * Clearing a box hides that category's pins only, never the rest of the file.
+	 */
+	const [categories, setCategories] = useState<string[]>([
+		...marketCategoryIds,
+	]);
+	/**
 	 * A chooser only describes the layers and selection it was opened over, so it
 	 * carries that scope: a stale list is never rendered instead of being cleared.
 	 */
@@ -154,6 +175,13 @@ export function HueMap({
 	scopeRef.current = overlapScope;
 
 	const dataRef = useRef(data);
+	// What the renderer draws: the filtered file with the category switch applied.
+	const drawn = useMemo(
+		() => filterMarketCategories(data, categories),
+		[data, categories],
+	);
+	const drawnRef = useRef(drawn);
+	drawnRef.current = drawn;
 	const visibleRef = useRef(visible);
 	const onSelectRef = useRef(onSelect);
 	const pointModeRef = useRef<PointMode>(pointMode);
@@ -186,7 +214,7 @@ export function HueMap({
 
 		void createWemapRenderer(element, {
 			cancelled: () => cancelled,
-			data: dataRef.current,
+			data: drawnRef.current,
 			visible: visibleRef.current,
 			pointMode: pointModeRef.current,
 			unnamedPoint: textRef.current.unnamedPoint,
@@ -210,7 +238,7 @@ export function HueMap({
 				}
 				instance = renderer_;
 				renderer.current = renderer_;
-				renderer_.setData(dataRef.current);
+				renderer_.setData(drawnRef.current);
 				renderer_.setVisible(visibleRef.current);
 				observer = new ResizeObserver(() => renderer_.resize());
 				observer.observe(element);
@@ -237,8 +265,8 @@ export function HueMap({
 	}, [hit, hovered]);
 
 	useEffect(() => {
-		renderer.current?.setData(data);
-	}, [data]);
+		renderer.current?.setData(drawn);
+	}, [drawn]);
 
 	useEffect(() => {
 		renderer.current?.setVisible(visible);
@@ -299,6 +327,20 @@ export function HueMap({
 		});
 		return (value: number) => numbers.format(value);
 	}, [locale]);
+
+	// Counts come from the loaded POIs, so a legend row always equals its pins.
+	const categoryCounts = useMemo(() => {
+		const counts = new Map<string, number>();
+		for (const row of marketCategoryCounts(data)) counts.set(row.id, row.count);
+		return counts;
+	}, [data]);
+
+	const toggleCategory = (id: string) =>
+		setCategories((current) =>
+			current.includes(id)
+				? current.filter((entry) => entry !== id)
+				: [...current, id],
+		);
 
 	// Quick facts come from the source features, not a second derived store.
 	const facts = useMemo(() => {
@@ -431,6 +473,38 @@ export function HueMap({
 						: text.basemapLocal}
 				</button>
 			</div>
+			<fieldset className="hue-market-categories" title={text.categoryHint}>
+				<legend>{text.categories}</legend>
+				<div className="hue-market-category-items">
+					{marketCategories.map((category) => {
+						const active = categories.includes(category.id);
+						const count = categoryCounts.get(category.id) ?? 0;
+						return (
+							<label
+								key={category.id}
+								className="hue-market-category"
+								data-category={category.id}
+								data-active={active ? "true" : "false"}
+							>
+								<input
+									type="checkbox"
+									checked={active}
+									onChange={() => toggleCategory(category.id)}
+								/>
+								<span
+									aria-hidden="true"
+									className="hue-swatch"
+									style={{ background: category.color }}
+								/>
+								<span>{marketCategoryLabel(category.id, locale)}</span>
+								<span className="hue-market-count">
+									{data.pois ? `(${format(count)})` : "—"}
+								</span>
+							</label>
+						);
+					})}
+				</div>
+			</fieldset>
 			<div
 				ref={surface}
 				aria-hidden={showFallback}
