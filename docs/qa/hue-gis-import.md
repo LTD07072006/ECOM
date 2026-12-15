@@ -86,7 +86,7 @@ bun test scripts/hue/gis191.test.ts
 
 18 trường hợp, mỗi trường hợp tự dựng trang và địa giới hai phường trong thư mục tạm: nhập 2 trang đầy + 1 trang ngắn theo thứ tự `OBJECTID`, đúng bộ trường, ánh xạ tên trường theo metadata, buộc khai báo quyền/ngày/URL và thư mục đích mới, kiểm tra thứ tự ID kể cả bí danh, chạy hai lần cho ra tệp giống từng byte, `--live` bị từ chối, `--fetch-plan` in URL, từ chối trang lặp, trang cụt giữa dòng, trang cuối còn `exceededTransferLimit`, dãy offset thiếu, trường bắt buộc không dò được, loại điểm hoán đổi trục, loại điểm ngoài địa giới, giữ chi nhánh và gộp bản ghi trùng, không rò thuộc tính cá nhân, từ chối ghi vào `public/`.
 
-Không cần `uv`, không cần `shapely`, không cần mạng: chỉ Python 3 stdlib và `bun`. Lần chạy gần nhất: **17/17 đạt, 75 lệnh kiểm tra**.
+Không cần `uv`, không cần `shapely`, không cần mạng: chỉ Python 3 stdlib và `bun`. Lần chạy gần nhất: **18/18 đạt, 79 lệnh kiểm tra**.
 
 ## Giới hạn
 

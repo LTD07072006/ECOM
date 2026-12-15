@@ -17,7 +17,7 @@ Sau khi giao với hợp 40 đa giác, tệp công bố còn **30.444 đoạn** 
 
 ## Công ty: phân biệt địa điểm và hồ sơ đăng ký
 
-[GIS Huế, lớp 191 – Trụ sở doanh nghiệp](https://gishue.hue.gov.vn/server/rest/services/BanDoNenHC_2026/BanDoNenHanhChinh_TPHue_2026_Final/MapServer/191) trả về 3.182 OBJECTID khi truy vấn `returnIdsOnly`. Truy vấn thuộc tính và hình học hết thời gian trong lần kiểm tra; chưa xác nhận trùng mã, độ chính xác hay quyền phát hành lại. Không sao chép, không quy đổi số ID thành số doanh nghiệp.
+[GIS Huế, lớp 191 – Trụ sở doanh nghiệp](https://gishue.hue.gov.vn/server/rest/services/BanDoNenHC_2026/BanDoNenHanhChinh_TPHue_2026_Final/MapServer/191) từng trả về 3.182 OBJECTID khi truy vấn `returnIdsOnly` trong [khảo sát trước](hue-roadmap-sources.md). [Lần kiểm tra lại](hue-site-scoring.md) không tái lập được số này: cả năm truy vấn đếm đều hết thời gian chờ. Truy vấn thuộc tính và hình học hết thời gian trong lần kiểm tra; chưa xác nhận trùng mã, độ chính xác hay quyền phát hành lại. Không sao chép, không quy đổi số ID thành số doanh nghiệp.
 
 Phương án mở kiểm tra trực tiếp trên POI HOT ở trên: 34 node có `name` bắt đầu bằng “Công ty” không phân biệt hoa thường, 17 tên và 19 vị trí khác nhau, toàn bộ nằm trong hợp 40 đa giác. Nhiều tên trùng tọa độ hoặc rất gần nhau. Đây là mẫu địa điểm thiên về ngành tôn thép, **không phải danh bạ đầy đủ**, không xác nhận trụ sở, tình trạng pháp lý hay hoạt động. Không gán tâm xã cho công ty. Có thể kiểm tra từng node qua liên kết OSM.
 
