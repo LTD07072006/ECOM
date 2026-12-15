@@ -625,7 +625,8 @@ export const poiAnchoredSights: readonly Sight[] = sights.filter(
 );
 
 export function sightById(id: string): Sight | null {
-	for (const sight of sights) if (sight.id === id) return sight;
+	for (const sight of sights)
+		if (sight.id === id || sight.anchor.osm === id) return sight;
 	return null;
 }
 
@@ -641,6 +642,11 @@ export function sightFeature(sight: Sight, data: Data): GeoJSON.Feature | null {
 		type: "Feature",
 		properties: {
 			id: sight.id,
+			discoveryOnly: true,
+			sourceIds: [sight.anchor.osm],
+			sourceDate: "2026-12-16",
+			representative: true,
+			verification: "representative",
 			name: sight.name.vi,
 			kind: "attraction",
 			ward: sight.ward,
@@ -653,6 +659,11 @@ export function sightSelection(sight: Sight, data: Data): Selection | null {
 	const feature = sightFeature(sight, data);
 	return feature ? { dataset: "pois", feature } : null;
 }
+
+/** Only the discovery map includes these two extra anchors, never the scoring inputs. */
+export const extraSights = sights
+	.filter((s) => !s.anchor.inPois)
+	.flatMap((s) => sightFeature(s, {}) ?? []);
 
 /** Every sight the current data can locate, for one onShow call. */
 export function allSightSelections(data: Data): Selection[] {

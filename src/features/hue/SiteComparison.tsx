@@ -552,6 +552,9 @@ export const SiteComparison = memo(function SiteComparison({
 							<span className="hue-site-pin-name">
 								{"ABC"[index]} · {pin.name}
 							</span>
+							<output className="hue-site-num" aria-label={pin.name}>
+								{decimals(results[index]?.score ?? null, 2)}
+							</output>
 							<button
 								type="button"
 								className="hue-site-pin-remove"

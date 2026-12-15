@@ -111,6 +111,11 @@ test("Huế compares three centres, sectors, gaps and a map pin offline", async 
 	await click("Chấm vị trí");
 	await click("So sánh 3 quán mẫu");
 	const table = page.locator(".hue-site-table");
+	await expect(page.locator(".hue-site-pin output")).toHaveText([
+		"64,21",
+		"64,61",
+		"63,95",
+	]);
 	await expect(table.locator(".hue-site-total td")).toHaveText([
 		"64,21",
 		"64,61",
@@ -187,6 +192,17 @@ test("Huế discovery works on a narrow English viewport; passport is local and 
 	const click = (name: string | RegExp) =>
 		page.getByRole("button", { name, exact: true }).click();
 	await click("Discover Huế");
+	await expect(page.locator(".hue-sight")).toHaveCount(11);
+	for (const slug of ["ngo-mon", "ky-dai"]) {
+		const article = page.locator(`[data-sight="${slug}"]`);
+		await article.getByRole("button", { name: "Show on the map" }).click();
+		await expect(
+			page.locator(".hue-detail .hue-sight-photo img"),
+		).toHaveAttribute("src", `/hue/sights/${slug}.webp`);
+		await expect(
+			article.locator('a[href^="https://www.google.com/maps/dir/"]'),
+		).toHaveCount(1);
+	}
 	for (const [topic, heading] of [
 		["Food and prices", "Huế food · dish and price survey"],
 		["Crafts and OCOP", "Craft villages, artisans and value chains"],

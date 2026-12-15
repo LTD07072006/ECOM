@@ -359,9 +359,10 @@ export function HueWorkspace({
 		state: {
 			visible,
 			namedAlleyOnly,
-			selection: selection
-				? { dataset: selection.dataset, id: selection.feature.properties?.id }
-				: null,
+			selection:
+				selection && !selection.feature.properties?.discoveryOnly
+					? { dataset: selection.dataset, id: selection.feature.properties?.id }
+					: null,
 			ward: wardFilters,
 			compare,
 			points: pointFilters,
@@ -494,9 +495,11 @@ export function HueWorkspace({
 		if (next === "map") setSelection(reconcileSelection(selection, visible));
 		work.changeMode(next);
 		if (next !== "map")
-			requestAnimationFrame(() =>
-				document.getElementById("hue-fieldwork")?.focus(),
-			);
+			requestAnimationFrame(() => {
+				const panel = document.getElementById("hue-fieldwork");
+				panel?.focus({ preventScroll: true });
+				panel?.scrollIntoView({ block: "start", behavior: "instant" });
+			});
 	};
 	const addPick = () => {
 		const pin = selection && coordinatesOf(selection.feature);

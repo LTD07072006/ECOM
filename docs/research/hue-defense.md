@@ -43,3 +43,9 @@ Còn **951 cơ sở Overture** (27 nhóm, 35/40 địa bàn) + **17 điểm côn
 | Mr. Rado | 0 | 48 | 26 | 63,95 → 63,95 |
 
 Biên độ 0,66 điểm không đủ cho kết luận chắc chắn. Không suy ra doanh thu, quy mô, số nhân viên hay vị thế pháp lý. Hình trong thẻ kinh doanh là minh họa ngành tự vẽ, không phải ảnh chụp địa điểm.
+
+## Di tích và điểm tham quan
+
+[UNESCO 678](https://whc.unesco.org/en/list/678/) xác nhận quần thể di tích Cố đô Huế được ghi danh năm 1993. [Cục Du lịch Quốc gia](https://vietnamtourism.vn/index.php/tourism/items/447/8) cung cấp mốc Ngọ Môn năm 1833. [Cổng Đà Nẵng](https://danang.gov.vn/vi/w/di-tich-quoc-gia-hai-van-quan) nêu Hải Vân Quan trên địa bàn cả Đà Nẵng và Huế. Không coi mọi điểm trưng bày là di sản UNESCO hoặc suy từ ảnh ra tình trạng mở cửa.
+
+[Danh mục 11 ảnh và nguồn từng câu](../../src/features/hue/sights-data.ts) ghi URL Commons, tác giả, giấy phép, mô tả và thay đổi. Đã đọc thông tin tệp Commons, đối chiếu chủ thể, thu nhỏ 900 px và chuyển WebP. Giữ CC BY/CC BY-SA theo phiên bản ghi trên từng thẻ, ba tệp tác giả đưa vào phạm vi công cộng theo PD-self. Ảnh chùa Từ Hiếu và lăng Tự Đức dựa vào mô tả người đăng, chưa xác nhận bằng EXIF. Loại ảnh cửa Quảng Đức chưa rõ chủ thể. [Kiểm tra](../../tests/features/hue-sights.test.ts) đối chiếu 9 tọa độ POI; riêng [Kỳ Đài](https://www.openstreetmap.org/way/218427614) và [lăng Tự Đức](https://www.openstreetmap.org/relation/18005954) dùng điểm đại diện OSM tra ngày 16/12/2026 chỉ trong khám phá, không thêm vào 2.935 POI phân tích. Tất cả tọa độ là mốc tham khảo, không phải lối vào đã khảo sát.

@@ -3,6 +3,7 @@
 import { useEffect, useId, useMemo, useState } from "react";
 import { formatNumber } from "../../lib/i18n";
 import { useLocale } from "../../lib/i18n/provider";
+import { SightPhoto } from "./Sights";
 import { IndustryIllustration } from "./IndustryArt";
 import { coordinateLabel } from "./map-tools";
 import type { Data, Selection } from "./model";
@@ -695,7 +696,9 @@ export function PointDetail({
 			{!props.name && <p className="hue-hint">{copy.unnamed}</p>}
 			{selection.dataset === "companies" ? (
 				<IndustryIllustration kind={props.kind} locale={locale} />
-			) : null}
+			) : (
+				<SightPhoto id={props.id} />
+			)}
 			<dl className="hue-facts">
 				<div>
 					<dt>{copy.kind}</dt>

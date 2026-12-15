@@ -54,7 +54,7 @@
 	grid-template-columns: minmax(0, 1fr);
 	max-width: 108rem;
 	margin: 1.25rem auto;
-	scroll-margin-top: 7rem;
+	scroll-margin-top: 4.5rem;
 	overflow-wrap: anywhere;
 }
 .hue-fieldwork :where(fieldset, input, select, textarea) {

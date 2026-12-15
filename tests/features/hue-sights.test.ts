@@ -24,6 +24,7 @@ import {
 	sightWardName,
 	sights,
 } from "../../src/features/hue/sights-data";
+import { resolveStops, stopIds } from "../../src/features/hue/fieldwork";
 import { Sights, SightPhoto } from "../../src/features/hue/Sights";
 import type { Data, Selection } from "../../src/features/hue/model";
 import type { Locale } from "../../src/lib/i18n/locale";
@@ -241,12 +242,14 @@ describe("hue sights · map focus helpers", () => {
 			coordinates: [sight.lon, sight.lat],
 		});
 		expect(feature?.properties?.id).toBe(sight.id);
+		expect(feature?.properties?.sourceIds).toEqual([sight.anchor.osm]);
 		expect(isSightSelected(sight, sightSelection(sight, data))).toBe(true);
 	});
 
 	test("onShow receives one selection per sight, and only POIs for POI ids", () => {
 		const targets = allSightSelections(data);
 		expect(targets.length).toBe(sights.length);
+		expect(resolveStops(stopIds(targets), data)).toEqual(targets);
 		expect(targets.every((target) => target.dataset === "pois")).toBe(true);
 		expect(isSightSelected(poiAnchoredSights[0], targets[0])).toBe(true);
 		expect(isSightSelected(poiAnchoredSights[0], null)).toBe(false);

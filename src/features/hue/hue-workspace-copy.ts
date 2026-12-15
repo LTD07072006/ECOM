@@ -92,7 +92,7 @@ const vi: WorkspaceCopy = {
 	alleyLabel: "Chỉ giữ kiệt, ngõ, ngách có tên",
 	roadsScope: "{shown} / {total} đoạn đường",
 	layerFooterHint:
-		"Phóng to để xem tên địa điểm và các kiệt nét đứt màu hồng. Chọn chấm tím để xem tên công ty, chấm xanh để xem dịch vụ.",
+		"Phóng to để xem tên địa điểm và các kiệt nét đứt màu hồng. Từ mức 13, vòng tím đánh dấu công ty OSM, vòng chàm đánh dấu cơ sở Overture. Chấm màu là điểm dịch vụ.",
 	files: {
 		ready: "{count} đối tượng",
 		failed: "Lỗi: {message}",
@@ -225,7 +225,7 @@ const en: WorkspaceCopy = {
 	alleyLabel: "Keep only named alleys and lanes",
 	roadsScope: "{shown} / {total} road segments",
 	layerFooterHint:
-		"Zoom in for place names and the dashed pink alleys. Pick a purple dot for a company name, a blue dot for a service.",
+		"Zoom in for place names and the dashed pink alleys. From zoom 13, purple rings show OSM company points and indigo rings show Overture establishments. Coloured dots mark services.",
 	files: {
 		ready: "{count} features",
 		failed: "Error: {message}",
