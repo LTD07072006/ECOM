@@ -1,8 +1,8 @@
 # HUE-24 · Kiểm chứng truy vấn không gian bằng PostGIS
 
-Đã kiểm chứng [HUE-24](../…/../README.md) trên [bản đồ thị trường Huế](https://ecommerce-int3506e.tretrauit.me/hue) bằng SQL thật, chạy trên PostgreSQL 16 + PostGIS 3.4 dựng tạm tại `127.0.0.1`. Bài kiểm thử nằm ở `tests/db/hue-spatial.integration.test.ts`, chỉ tạo bảng tạm (`pg_temp`) trong một cơ sở dữ liệu dùng một lần; không sửa lược đồ, không chạy migration, không ghi vào dữ liệu đã công bố.
+Đối chiếu các tệp Huế trong nhánh này bằng PostgreSQL 16 + PostGIS 3.4 trên máy cục bộ. `tests/db/hue-spatial.integration.test.ts` chỉ tạo năm bảng tạm trong phiên, không sửa dữ liệu công bố hay lược đồ ứng dụng.
 
-Kết quả lần chạy gần nhất: **7/7 đạt, 197 lệnh kiểm tra, 0,79 giây**, dưới mức 15 giây của bản phát hành.
+Kết quả lần chạy gần nhất: **7/7 đạt, 194 lệnh kiểm tra, 0,822 giây**, dưới mức 15 giây của bản phát hành.
 
 ## Đơn vị và hệ tọa độ
 
@@ -28,7 +28,7 @@ DATABASE_URL='postgres://postgres:<mật khẩu tạm>@127.0.0.1:55433/hue_spati
 bun test tests/db/hue-spatial.integration.test.ts
 ```
 
-**Chốt an toàn.** Bài kiểm thử chỉ chạy khi `RUN_DB_TESTS=1` **và** `DATABASE_URL` trỏ tới máy vòng lặp (`localhost`, `127.0.0.1`, `::1`) **và** tên cơ sở dữ liệu khớp `hue_spatial_test`. Mọi đích khác bị bỏ qua, không ghi gì. Ba trường hợp đã thử: thiếu `RUN_DB_TESTS` → 7 bỏ qua; tên cơ sở dữ liệu `postgres` → 7 bỏ qua; máy chủ ngoài vòng lặp → 7 bỏ qua. Bài kiểm thử cũng khẳng định cả năm bảng nó dùng đều có `relpersistence = 't'` (bảng tạm) và đặt `statement_timeout = '15s'` trước mọi truy vấn.
+**Chốt an toàn.** Bài kiểm thử chỉ chạy khi `RUN_DB_TESTS=1` **và** `DATABASE_URL` trỏ tới máy vòng lặp (`localhost`, `127.0.0.1`, `::1`) **và** tên cơ sở dữ liệu là `hue_spatial_test` hoặc khớp `ecom_inquiry_it_[a-z0-9_]+` như cổng phát hành. URL chỉ nhận giao thức PostgreSQL và không nhận tham số truy vấn. Mọi đích khác bị bỏ qua, không ghi gì. Ba trường hợp đã thử: thiếu `RUN_DB_TESTS` → 7 bỏ qua; tên cơ sở dữ liệu `postgres` → 7 bỏ qua; máy chủ ngoài vòng lặp → 7 bỏ qua. Bài kiểm thử cũng khẳng định cả năm bảng nó dùng đều có `relpersistence = 't'` (bảng tạm) và đặt `statement_timeout = '15s'` trước mọi truy vấn.
 
 ## Bằng chứng đo được
 
@@ -43,7 +43,7 @@ Hai điểm mẫu có nguồn là quán cà phê. Đếm quán `kind = 'cafe'` t
 | `node/10612962605` | 56 | 56 | 310 / 310 |
 | `node/10650977389` | 96 | 96 | 728 / 729 |
 
-Thứ tự theo `order by geom::geography <-> tâm::geography` trùng khớp **toàn bộ** danh sách với thứ tự haversine, không chỉ 5 điểm đầu: 56/56 và 96/96 cùng thứ tự. Khoảng cách lệch tối đa **4,70 m** và **4,58 m**, tương đương **0,480%** ở mốc 1 km; bài kiểm thử dùng ngưỡng 0,5%.
+Thứ tự theo `order by geom::geography <-> tâm::geography` trùng khớp **toàn bộ** danh sách với thứ tự haversine, không chỉ 5 điểm đầu: 56/56 và 96/96 cùng thứ tự. Khoảng cách lệch tối đa **4,70 m** và **4,58 m**, sai lệch tương đối tối đa quan sát được **0,480%**; ngưỡng kiểm thử là giá trị lớn hơn giữa 1 m và 0,5%. Toán tử `<->` sắp thứ tự theo mặt cầu; `ST_Distance` và `ST_DWithin` mặc định dùng ellipsoid.
 
 Một điểm khác biệt có thật: tổng số POI (không lọc loại) quanh `node/10650977389` là **728 theo trình duyệt, 729 theo PostGIS**. Điểm chênh nằm sát mốc 1.000 m, nơi mặt cầu và ellipsoid lệch nhau vài mét. Đây là lý do phải ghi rõ phép đo dùng mặt cầu hay ellipsoid, không phải lỗi của một bên.
 
@@ -76,19 +76,12 @@ Hai ô vuông thử chia nhau đường kinh tuyến 101. Một điểm đặt �
 | 19969 | 125,6 m | 125,7 m | −0,1 m (−0,09%) |
 | **Tổng** | **10.591,2 m** | **10.614,4 m** | — |
 
-Tổng chiều dài hình học của đoạn là 10.591,2 m và **tổng ba phần bằng đúng tổng đoạn** (chênh 0,00 m): cắt theo phường không nhân đôi cũng không bỏ mét nào. Tập mã phường hai bên trùng khít. Đường `way/717870013` lệch nhiều nhất **−0,38%**, `way/844126174` lệch **−0,18%**; mức lệch một chiều này là do `wardMeters` tính trên mặt cầu còn `geography` tính trên ellipsoid.
+Tổng chiều dài hình học của đoạn là 10.591,2 m và **tổng ba phần bằng đúng tổng đoạn** (chênh 0,00 m): cắt theo phường không nhân đôi cũng không bỏ mét nào. Tập mã phường hai bên trùng khít.
 
-### Đường nằm dọc biên chung
+### Đường dọc biên chung
 
-Đây là ca đáng ghi lại. Đoạn thẳng chạy đúng trên biên chung của hai phường:
+Đoạn thử dài 33.182,83 m nằm hoàn toàn trên kinh tuyến 101° giữa hai ô. Cả hai ô cùng thỏa `ST_Covers`. Chọn mã nhỏ nhất (`00001`) trước khi đo cho một lượt gán, không mất hoặc nhân đôi chiều dài. Không giả định kết quả phép giao trùng biên của mọi phiên bản GEOS: trên ảnh PostGIS 3.4 đã chạy, phép giao với từng ô trả về đường rỗng. Phép thử này chỉ xét đoạn nằm trọn trên biên; với đường hỗn hợp, bộ nhập cắt đường ra từng phần trước khi gán.
 
-- `ST_Intersection(đoạn, đa giác)` trả về đoạn rỗng cho **cả hai** phường: 0 m mỗi bên. Không đếm trùng, nhưng **mất** toàn bộ 33.182,83 m nếu chỉ dùng phép giao.
-- Phần còn lại sau khi trừ hợp các phần trong của mọi phường đúng bằng 33.182,83 m. Gán phần dư đó cho phường mã nhỏ nhất bao nó (`ST_Covers`) cho ra **một** lượt gán duy nhất, đúng chiều dài, không cộng dồn.
+### Phạm vi sử dụng
 
-Vì vậy quy tắc đúng là hai bước: cắt phần trong theo từng phường để lấy chiều dài liên phường, rồi gán riêng phần dư nằm trên biên cho mã nhỏ nhất. Chỉ một bước `ST_Intersection` là đủ cho đường cắt ngang nhưng làm mất đường trùng biên.
-
-## Việc còn lại
-
-- Bài kiểm thử cần PostGIS; cụm PostgreSQL cục bộ của máy chưa có tiện ích này nên phải dùng container như trên. Trong `bun run test:db` bài kiểm thử tự bỏ qua khi `DATABASE_URL` không phải cơ sở dữ liệu dùng một lần.
-- Các phép đo trên là ảnh chụp 03/12/2026. Khi phát hành dữ liệu mới, chạy lại: số đếm quán cà phê và số mét từng phường sẽ đổi, còn quy tắc biên và ngưỡng lệch thì giữ nguyên.
-- Chưa đo `ST_Area`, `ST_Union`, `ST_IsValid`, `ST_AsMVT` và `ST_Buffer`; trang Huế hiện không cần chúng để trả lời câu hỏi nào đang mở.
+Cổng `test:release db` phát hiện tệp kiểm thử trong `tests/db` và không chấp nhận bỏ qua. Đây là đối chiếu ngoại tuyến, không phải API bản đồ mới. Hai tâm và một đường thật là mốc riêng của ảnh chụp 03/12/2026, cần chọn lại khi đổi nguồn. Giao diện vẫn tính trực tiếp trong trình duyệt; chưa chuyển dữ liệu sang dịch vụ không gian hay tạo vector tiles.
