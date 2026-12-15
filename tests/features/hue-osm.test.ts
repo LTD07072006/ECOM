@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { osmSnapshot } from "../../src/features/hue/points";
 
 type Geometry = { type: string; coordinates: unknown };
 type Feature = {
@@ -68,6 +69,9 @@ const SNAPSHOT = {
 	duplicatePoiCoordinates: 5,
 	sameNamePoiDuplicates: 4,
 } as const;
+
+test("OSM detail dates track the audited extract", () =>
+	expect(osmSnapshot).toBe(SNAPSHOT.date));
 
 const VERIFICATION = new Set(["unverified", "representative", "review"]);
 

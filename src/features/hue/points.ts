@@ -7,6 +7,9 @@ import type { Data } from "./model";
 
 export type Locale = "vi" | "en";
 
+/** HOT release for OSM rows without an individual source date. */
+export const osmSnapshot = "2026-12-03";
+
 export type Verification = "unverified" | "representative" | "review";
 
 export const verifications: readonly Verification[] = [

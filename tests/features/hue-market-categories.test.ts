@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { type ComponentProps, createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { workspaceCopy } from "../../src/features/hue/hue-workspace-copy";
 import { MarketLegend } from "../../src/features/hue/HueMap";
 import {
 	filterMarketCategories,
@@ -201,7 +202,10 @@ describe("market categories", () => {
 });
 
 describe("map category legend", () => {
-	const render = (locale: "vi" | "en", data: Data = published): string =>
+	const render = (
+		locale: "vi" | "en",
+		data: Data = filterPoints(published, initialPoints),
+	): string =>
 		renderToStaticMarkup(
 			createElement(
 				LocaleProvider,
@@ -230,6 +234,27 @@ describe("map category legend", () => {
 		expect(html).toContain("Cơ sở Overture (951)");
 	});
 
+	test("the legend includes review rings only when those features are displayed", () => {
+		const html = render(
+			"vi",
+			filterPoints(published, { ...initialPoints, includeReview: true }),
+		);
+		expect(html).toContain("Điểm công ty OSM (19)");
+		expect(html).toContain('aria-describedby="hue-market-hint"');
+		expect(html).toContain('id="hue-market-hint"');
+	});
+
+	test("both introductions match the shipped analytical sample by source", () => {
+		const sites =
+			published.companies?.features.filter((f) => f.properties?.sample) ?? [];
+		for (const { heroLede } of Object.values(workspaceCopy)) {
+			expect(heroLede).toContain(String(sites.length));
+			for (const kind of ["overture-place", "osm-company"])
+				expect(heroLede).toContain(
+					String(sites.filter((f) => f.properties?.siteType === kind).length),
+				);
+		}
+	});
 	test("every category is a real checkbox, ticked while it draws", () => {
 		const html = render("vi");
 		const ticked = html.match(/type="checkbox" checked=""/g) ?? [];

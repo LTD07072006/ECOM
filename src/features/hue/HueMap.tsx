@@ -40,7 +40,7 @@ const copy = {
 		reset: "Toàn thành phố",
 		labelsToggle: "Bật, tắt nhãn địa danh",
 		categories: "Nhóm thị trường",
-		categoryHint: "Số điểm theo bộ lọc. Phóng to để thấy các vòng kinh doanh.",
+		categoryHint: "Số điểm theo bộ lọc. Vòng kinh doanh từ mức 13.",
 		labelsOn: "Nhãn: bật",
 		labelsOff: "Nhãn: tắt",
 		basemapToggle: "Đổi nền bản đồ",
@@ -79,7 +79,7 @@ const copy = {
 		reset: "Whole city",
 		labelsToggle: "Turn place labels on or off",
 		categories: "Market categories",
-		categoryHint: "Counts follow filters. Zoom in to see business rings.",
+		categoryHint: "Filtered counts. Business rings appear from zoom 13.",
 		labelsOn: "Labels: on",
 		labelsOff: "Labels: off",
 		basemapToggle: "Change the basemap",
@@ -140,11 +140,17 @@ export function MarketLegend({
 		return counts;
 	}, [data]);
 
-	const sites = useMemo(() => siteTypeCounts(data), [data]);
+	const sites = useMemo(() => siteTypeCounts(data, true), [data]);
 
 	return (
-		<fieldset className="hue-market-categories" title={text.categoryHint}>
-			<legend>{text.categories}</legend>
+		<fieldset
+			className="hue-market-categories"
+			aria-describedby="hue-market-hint"
+		>
+			<legend>
+				{text.categories} ·{" "}
+				<span id="hue-market-hint">{text.categoryHint}</span>
+			</legend>
 			<div className="hue-market-category-items">
 				{marketCategories.map((category) => {
 					const active = !hiddenCategories.includes(category.id);

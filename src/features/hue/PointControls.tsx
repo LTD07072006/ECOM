@@ -23,6 +23,7 @@ import {
 	mapHref,
 	mergeSurveyPoint,
 	nearestPoint,
+	osmSnapshot,
 	type PointFilters,
 	parseSurveyPoints,
 	poiGroup,
@@ -644,9 +645,8 @@ export function PointDetail({
 	].filter((id): id is string => typeof id === "string" && !!osmHref(id));
 	const overture =
 		props.source === "overture" || props.id.startsWith("overture/");
-	const sourceDate = props.sourceDate
-		? props.sourceDate.split("-").reverse().join("/")
-		: "03/12/2026";
+	const date = props.sourceDate ?? (overture ? null : osmSnapshot);
+	const sourceDate = date ? date.split("-").reverse().join("/") : copy.missing;
 	const map = mapHref(selection.feature);
 	const group = poiGroupById(poiGroup(props.kind));
 	const isSavedPoint = isSaved(saved, props.id);

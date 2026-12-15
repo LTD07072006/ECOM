@@ -46,6 +46,8 @@
 
 .hue-market-category.hue-market-site {
 	cursor: default;
+	color: var(--lane-ink-2);
+	font-size: 0.75rem;
 }
 .hue-market-site .hue-swatch {
 	border: 2px solid;
