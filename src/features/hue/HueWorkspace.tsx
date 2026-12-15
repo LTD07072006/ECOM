@@ -12,6 +12,12 @@ import { formatNumber } from "../../lib/i18n";
 import { useLocale } from "../../lib/i18n/provider";
 import { CoffeeScore } from "./CoffeeScore";
 import { filterIndustry, industries, industryLabel } from "./competition";
+import {
+	datasetMayStart,
+	datasetPaths,
+	datasetUrl,
+	loadDataset,
+} from "./dataset-loading";
 import { HueMap } from "./HueMap";
 import { HueSearch } from "./HueSearch";
 import { HueTools } from "./HueTools";
@@ -99,35 +105,39 @@ const defaultAttempts: Record<DatasetKey, number> = {
 
 /** Each file loads on its own so one failure cannot hide the other four. */
 function useDataset(
-	path: string,
+	key: DatasetKey,
 	attempt: number,
+	version: string,
+	start = true,
 ): LoadState<GeoJSON.FeatureCollection> {
 	const [state, setState] = useState<LoadState<GeoJSON.FeatureCollection>>({
 		status: "loading",
 	});
 
 	useEffect(() => {
-		void attempt; // retry counter: change it to refetch this file only
-		const controller = new AbortController();
-		setState({ status: "loading" });
-		fetch(path, { signal: controller.signal })
-			.then(async (response) => {
-				if (!response.ok) throw new Error(`HTTP ${response.status}`);
-				const body = (await response.json()) as GeoJSON.FeatureCollection;
-				if (body?.type !== "FeatureCollection" || !Array.isArray(body.features))
-					throw new Error(failureCodes.shape);
-				setState({ status: "ready", value: body });
+		// A gated layer waits for its boundaries; a retry changes the URL, not the data.
+		if (!start) return;
+		let live = true;
+		// Keep a loaded body on screen while it is refetched: no flicker on a retry.
+		setState((current) =>
+			current.status === "ready" ? current : { status: "loading" },
+		);
+		loadDataset(key, datasetUrl(datasetPaths[key], version, attempt))
+			.then((value) => {
+				if (live) setState({ status: "ready", value });
 			})
 			.catch((error: unknown) => {
-				if (controller.signal.aborted) return;
+				if (!live) return;
 				setState({
 					status: "failed",
 					message:
 						error instanceof Error ? error.message : failureCodes.network,
 				});
 			});
-		return () => controller.abort();
-	}, [path, attempt]);
+		return () => {
+			live = false;
+		};
+	}, [key, version, attempt, start]);
 
 	return state;
 }
@@ -171,7 +181,7 @@ function Fold({
 	);
 }
 
-export function HueWorkspace() {
+export function HueWorkspace({ version }: { version: string }) {
 	const locale = useLocale();
 	const copy = workspaceCopy[locale];
 	const number = useCallback(
@@ -181,11 +191,17 @@ export function HueWorkspace() {
 
 	const [attempts, setAttempts] =
 		useState<Record<DatasetKey, number>>(defaultAttempts);
-	const city = useDataset("/hue/city.geojson", attempts.city);
-	const wards = useDataset("/hue/wards.geojson", attempts.wards);
-	const roads = useDataset("/hue/roads.geojson", attempts.roads);
-	const pois = useDataset("/hue/pois.geojson", attempts.pois);
-	const companies = useDataset("/hue/companies.geojson", attempts.companies);
+	const city = useDataset("city", attempts.city, version);
+	const wards = useDataset("wards", attempts.wards, version);
+	// Boundaries and profiles land first; the 13 MB road file starts after them.
+	const roads = useDataset(
+		"roads",
+		attempts.roads,
+		version,
+		datasetMayStart("roads", { city, wards }),
+	);
+	const pois = useDataset("pois", attempts.pois, version);
+	const companies = useDataset("companies", attempts.companies, version);
 
 	const loads: LoadMap = useMemo(
 		() => ({ city, wards, roads, pois, companies }),
