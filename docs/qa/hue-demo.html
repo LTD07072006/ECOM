@@ -219,11 +219,11 @@
       </li>
       <li>
         <strong>So sánh 3 quán mẫu</strong>
-        <span>Ba quán đã có trong nguồn, đại diện ba phường: Mọt (Thuận Hóa), Highlands Coffee (An Cựu), Mr. Rado (Vỹ Dạ). Bảng xếp ba điểm theo phân vị trong mẫu 38 phường, không theo cảm tính.</span>
+        <span>Ba quán đã có trong nguồn, đại diện ba phường: Mọt (Thuận Hóa), Highlands Coffee (An Cựu), Mr. Rado (Vỹ Dạ). Bảng xếp ba điểm theo phân vị trong mẫu 38 phường, xã, không theo cảm tính.</span>
       </li>
       <li>
         <strong>Khám phá Huế</strong>
-        <span>Chuyển sang lớp khám phá để xem địa danh, món ăn và điểm đến có nguồn, rồi quay lại bảng chấm điểm. Vùng đang xem và bộ lọc được giữ nguyên.</span>
+        <span>Mở bộ 11 ảnh có ghi công, chọn Ngọ Môn rồi Kỳ Đài trên WeMap. Chín mốc dùng POI hiện có; Kỳ Đài và lăng Tự Đức chỉ đánh dấu trong Khám phá, không thêm vào cạnh tranh.</span>
       </li>
     </ol>
     <p class="small" style="margin-top:14px">Kịch bản nói 5 phút ở slide sau. Nếu WebGL hoặc mạng lỗi, dùng bảng số liệu trong slide này và nói rõ đó là ảnh chụp dữ liệu.</p>
@@ -254,7 +254,7 @@
     <h2>Ba quán mẫu, cùng bán kính 1 km, ngành Ăn uống</h2>
     <div class="table-wrap">
       <table>
-        <caption>Bán kính 1 km · nhóm Ăn uống · trọng số nhu cầu 40, cạnh tranh 35, tiếp cận 25 · mẫu 38 phường. Tính bằng <code>src/features/hue/site-score.ts</code> trên năm tệp trong <code>public/hue/</code>.</caption>
+        <caption>Bán kính 1 km · nhóm Ăn uống · trọng số nhu cầu 40, cạnh tranh 35, tiếp cận 25 · mẫu 38 phường, xã. Tính bằng <code>src/features/hue/site-score.ts</code> trên năm tệp trong <code>public/hue/</code>.</caption>
         <thead>
           <tr>
             <th>Quán mẫu</th>
@@ -320,7 +320,7 @@
       </div>
       <div class="panel">
         <h3>Vì sao cạnh tranh thấp ở cả ba</h3>
-        <p class="small" style="margin:0">Phân vị cạnh tranh đảo chiều: càng ít POI cùng ngành trong vòng càng cao. Trong mẫu 38 phường, cả ba vòng đều thuộc nhóm nhiều điểm ghi nhận nhất: chỉ 1/38 tâm tham chiếu có nhiều POI ăn uống hơn Mọt (301 POI), nên phân vị 2,63; đúng 3/38 tâm tham chiếu có nhiều hơn Highlands (71 POI) và Mr. Rado (26 POI), nên cả hai cùng phân vị 7,89.</p>
+        <p class="small" style="margin:0">Phân vị cạnh tranh đảo chiều: càng ít POI cùng ngành trong vòng càng cao. Trong mẫu 38 phường, xã, cả ba vòng đều thuộc nhóm nhiều điểm ghi nhận nhất: chỉ 1/38 tâm tham chiếu có nhiều POI ăn uống hơn Mọt (301 POI), nên phân vị 2,63; đúng 3/38 tâm tham chiếu có nhiều hơn Highlands (71 POI) và Mr. Rado (26 POI), nên cả hai cùng phân vị 7,89.</p>
       </div>
     </div>
   </section>
@@ -332,7 +332,7 @@
       <div class="panel">
         <h3>Nhu cầu</h3>
         <p class="formula">mật độ hồ sơ phường × πr² + điểm kinh doanh mẫu trong vòng</p>
-        <p class="small" style="margin:0">Cột riêng <code>proxy</code> chỉ giữ phần mật độ × πr². Điểm OSM có <code>sample=false</code> (2 điểm chờ duyệt) bị loại, nên tổng cộng 968 điểm mẫu được cộng vào nhu cầu khi nằm trong vòng. Mật độ thiếu thì nhu cầu để trống, không thay bằng 0.</p>
+        <p class="small" style="margin:0">Cột riêng <code>proxy</code> chỉ giữ phần mật độ × πr². Mẫu tăng từ 17 lên 968 điểm; loại 2 điểm OSM chờ duyệt, 15 cơ sở nghi trùng OSM và 26 tên xung đột ngành. Cùng tên trong 50 m là dấu hiệu, không phải định danh. Mật độ thiếu thì nhu cầu để trống, không thay bằng 0.</p>
       </div>
       <div class="panel">
         <h3>Cạnh tranh</h3>
@@ -396,7 +396,7 @@
         <h3>Phép tính</h3>
         <ul class="tight small">
           <li>Dân số trong vòng giả định mật độ đều khắp phường; với xã lớn như A Lưới hay Phong Điền, con số này rất thô.</li>
-          <li>Phân vị chỉ có nghĩa trong mẫu 38 phường, không phải thang chất lượng tuyệt đối; đồng hạng chia đôi bậc.</li>
+          <li>Phân vị chỉ có nghĩa trong mẫu 38 phường, xã, không phải thang chất lượng tuyệt đối; đồng hạng chia đôi bậc.</li>
           <li>Trọng số 40/35/25 là lựa chọn minh bạch, chưa kiểm định bằng doanh thu hay khảo sát khách.</li>
           <li>Thiếu dữ liệu luôn trả về trống hoặc xám; không có điểm nào được suy ra từ dữ liệu không tồn tại.</li>
         </ul>
@@ -435,14 +435,14 @@
       <li><a href="https://production-raw-data-api.s3.amazonaws.com/ISO3/VNM/_layers/osm/roads.parquet">HOT Raw Data API — đường</a> và <a href="https://production-raw-data-api.s3.amazonaws.com/ISO3/VNM/_layers/osm/points_of_interest.parquet">POI</a> — ảnh chụp 03/12/2026, tọa độ CRS84.</li>
       <li><a href="https://docs.wemap.asia/web-sdk">WeMap Web SDK</a> — nền và lớp hiển thị; bản demo chạy được không cần token với style nội tuyến.</li>
       <li><a href="https://www.openstreetmap.org/node/9852477504">Mọt</a>, <a href="https://www.openstreetmap.org/node/13408519702">Highlands Coffee</a>, <a href="https://www.openstreetmap.org/node/6328612948">Mr. Rado</a> — ba quán mẫu, tra ngược từng node.</li>
-      <li><code>public/hue/OSM.md</code>, <code>docs/research/hue-site-scoring.md</code>, <code>docs/research/hue-market-research.md</code> — quy tắc xử lý dữ liệu, giới hạn tái sử dụng và số liệu đã đối chiếu trong kho mã.</li>
+      <li><code>public/hue/OSM.md</code>, <code>docs/research/hue-defense.md</code>, <code>docs/research/hue-market-research.md</code> — quy tắc xử lý dữ liệu, giới hạn tái sử dụng và số liệu đã đối chiếu trong kho mã.</li>
       <li><code>docs/qa/hue-acceptance.md</code>, <code>docs/qa/hue-coffee-demo.md</code> — biên bản đối chiếu giao diện và kịch bản tám phút đã có.</li>
     </ul>
     <p class="small" style="margin-top:16px">Không có ảnh, nhạc, video hay bản đồ lịch sử nào được sao chép vào tệp này. Mọi liên kết mở ra ngoài; slide tự chứa và chạy được khi không có mạng.</p>
   </section>
 
   <footer class="slide slide--plain">
-    <p class="small">Tệp: <code>docs/qa/hue-demo.html</code> · dữ liệu: ảnh chụp OSM/HOT 03/12/2026 và hồ sơ sắp xếp 2025 · tính toán: <code>src/features/hue/site-score.ts</code> · kiểm tra: <code>bun run scripts/check-hue-demo.ts</code>. In bằng Ctrl/Cmd + P, khổ A4, mỗi slide một trang.</p>
+    <p class="small">Tệp: <code>docs/qa/hue-demo.html</code> · dữ liệu: ảnh chụp OSM/HOT 03/12/2026, Overture 18/11/2026 và hồ sơ sắp xếp 2025 · tính toán: <code>src/features/hue/site-score.ts</code> · kiểm tra: <code>bun run scripts/check-hue-demo.ts</code>. In bằng Ctrl/Cmd + P, khổ A4, mỗi slide một trang.</p>
   </footer>
 
 </main>

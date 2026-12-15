@@ -151,11 +151,19 @@ test("Huế compares three centres, sectors, gaps and a map pin offline", async 
 	await weights.locator("summary").click();
 	await weights.locator("input").first().fill("65");
 	await expect(weights).toContainText("0%");
-	await expect(table.locator(".hue-site-total td").first()).not.toHaveText(
+	// Mọt has equal demand and access percentiles. Moving weight between
+	// those pillars only changes the Highlands score.
+	await expect(table.locator(".hue-site-total td")).toHaveText([
 		"64,21",
-	);
+		"62,63",
+		"62,63",
+	]);
 	await click("Khôi phục trọng số");
-	await expect(table.locator(".hue-site-total td").first()).toHaveText("64,21");
+	await expect(table.locator(".hue-site-total td")).toHaveText([
+		"64,21",
+		"64,61",
+		"63,95",
+	]);
 	await click("Hiện lớp khoảng trống");
 	for (const [i, weight] of ["40%", "45%", "35%"].entries()) {
 		const sectors = page.locator(".hue-site-controls fieldset").last();
@@ -202,6 +210,7 @@ test("Huế discovery works on a narrow English viewport; passport is local and 
 		await expect(
 			article.locator('a[href^="https://www.google.com/maps/dir/"]'),
 		).toHaveCount(1);
+		await page.locator(".hue-detail-bar button").click();
 	}
 	for (const [topic, heading] of [
 		["Food and prices", "Huế food · dish and price survey"],

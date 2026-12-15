@@ -428,8 +428,8 @@ export function HueSearch({
 				<summary>{t.hint}</summary>
 				{t.segmentHint}{" "}
 				{locale === "vi"
-					? "Chấm xanh: địa điểm · Vòng tím: cơ sở kinh doanh · Tên địa điểm từ mức 13. Chạm điểm chồng để chọn."
-					: "Blue dots: places · Purple rings: business sites · Place labels from zoom 13. Tap overlapping points to choose."}
+					? "Chấm màu: địa điểm · Vòng tím: công ty OSM · Vòng chàm: cơ sở Overture · Tên địa điểm từ mức 13, điểm kinh doanh từ 14. Chạm điểm chồng để chọn."
+					: "Coloured dots: places · Purple rings: OSM companies · Indigo rings: Overture establishments · Place labels from zoom 13, business labels from 14. Tap overlapping points to choose."}
 			</details>
 		</section>
 	);
