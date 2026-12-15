@@ -41,7 +41,11 @@ const ward = (
 	},
 });
 
-const point = (id: string, kind: string, wardCode: string): GeoJSON.Feature => ({
+const point = (
+	id: string,
+	kind: string,
+	wardCode: string,
+): GeoJSON.Feature => ({
 	type: "Feature",
 	geometry: { type: "Point", coordinates: [107.58, 16.47] },
 	properties: { id, name: "", kind, ward: wardCode },
@@ -86,16 +90,22 @@ const fixture = (): Data => ({
 		point("p12", "attraction", "22222"),
 		point("p13", "viewpoint", "22222"),
 		point("p14", "museum", "22222"),
-		...["convenience", "supermarket", "bakery", "marketplace", "kiosk", "gift"].map(
-			(kind, index) => point(`s${index}`, kind, "22222"),
-		),
+		...[
+			"convenience",
+			"supermarket",
+			"bakery",
+			"marketplace",
+			"kiosk",
+			"gift",
+		].map((kind, index) => point(`s${index}`, kind, "22222")),
 	]),
 	roads: collection([line("r1", { "11111": 1000, "22222": 3000 })]),
 });
 
 function ranked(data: Data, weights?: CoffeeWeights) {
 	const result = coffeeAssessment(data, weights ?? coffeeDefaultWeights);
-	if (result.status !== "ok") throw new Error(`weights rejected: ${result.total}`);
+	if (result.status !== "ok")
+		throw new Error(`weights rejected: ${result.total}`);
 	return result;
 }
 
@@ -149,9 +159,9 @@ describe("HUE-22 weight gate", () => {
 	});
 
 	test("rejects weights over 100, negative weights and non-numeric weights", () => {
-		expect(
-			validCoffeeWeights({ ...coffeeDefaultWeights, density: 26 }),
-		).toBe(false);
+		expect(validCoffeeWeights({ ...coffeeDefaultWeights, density: 26 })).toBe(
+			false,
+		);
 		expect(
 			validCoffeeWeights({ ...coffeeDefaultWeights, density: -5, support: 25 }),
 		).toBe(false);
@@ -227,8 +237,7 @@ describe("HUE-22 ward arithmetic", () => {
 		const result = ranked(fixture());
 		const density = result.ranked.map(
 			(row) =>
-				row.contributions.find((entry) => entry.key === "density")
-					?.component,
+				row.contributions.find((entry) => entry.key === "density")?.component,
 		);
 		expect(density).toEqual([100, 0]);
 	});
@@ -347,7 +356,9 @@ describe("HUE-22 ties, confidence and repeatability", () => {
 			point("b4", "school", "22222"),
 			...["c1", "c2", "c3", "c4"].map((id) => point(id, "cafe", "33333")),
 		]),
-		roads: collection([line("r1", { "11111": 1000, "22222": 1000, "33333": 1000 })]),
+		roads: collection([
+			line("r1", { "11111": 1000, "22222": 1000, "33333": 1000 }),
+		]),
 	});
 
 	test("equal scores share a rank and the next rank skips", () => {
@@ -399,8 +410,11 @@ describe("HUE-22 ties, confidence and repeatability", () => {
 		const reversed = fixture();
 		reversed.wards?.features.reverse();
 		const backward = ranked(reversed);
-		const key = (row: { name: string; score: number | null; rank: number | null }) =>
-			`${row.name}:${row.score}:${row.rank}`;
+		const key = (row: {
+			name: string;
+			score: number | null;
+			rank: number | null;
+		}) => `${row.name}:${row.score}:${row.rank}`;
 		expect(backward.wards.map(key).sort()).toEqual(
 			forward.wards.map(key).sort(),
 		);
@@ -411,7 +425,9 @@ describe("HUE-22 ties, confidence and repeatability", () => {
 
 const dir = join(import.meta.dir, "../../public/hue");
 const load = (name: string): GeoJSON.FeatureCollection =>
-	JSON.parse(readFileSync(join(dir, name), "utf8")) as GeoJSON.FeatureCollection;
+	JSON.parse(
+		readFileSync(join(dir, name), "utf8"),
+	) as GeoJSON.FeatureCollection;
 
 const published: Data = {
 	wards: load("wards.geojson"),
@@ -485,9 +501,9 @@ describe("HUE-22 measurement over the published 40 wards", () => {
 	});
 
 	test("the 15 unrankable wards are all unrecorded for competition", () => {
-		expect(
-			[...new Set(publishedResult.unrankable.flatMap((row) => row.blockers))],
-		).toEqual(["zero-competition"]);
+		expect([
+			...new Set(publishedResult.unrankable.flatMap((row) => row.blockers)),
+		]).toEqual(["zero-competition"]);
 		expect(publishedResult.unrankable.map((row) => row.name)).toEqual([
 			"Phường Dương Nỗ",
 			"Phường Hóa Châu",

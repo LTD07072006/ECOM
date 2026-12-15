@@ -44,7 +44,8 @@ const COPY = {
 		reason: "Lý do",
 		unrankableHint:
 			"Các địa bàn dưới đây không được chấm điểm. Thiếu dữ liệu không phải giá trị 0 và không phải bằng chứng vắng cạnh tranh.",
-		empty: "Chưa có địa bàn nào đủ sáu tiêu chí để xếp hạng. Thử bật lớp điểm và lớp đường.",
+		empty:
+			"Chưa có địa bàn nào đủ sáu tiêu chí để xếp hạng. Thử bật lớp điểm và lớp đường.",
 		contributions: (name: string) => `Đóng góp điểm của ${name}`,
 		contributionsHint:
 			"Điểm chung bằng tổng điểm thành phần nhân trọng số tương ứng.",
@@ -157,7 +158,8 @@ const COPY = {
 		} satisfies Record<CoffeeConfidence, string>,
 		blockers: {
 			"missing-density": "Recorded population or area is missing.",
-			"missing-points": "The point layer has not loaded, so competition is unavailable.",
+			"missing-points":
+				"The point layer has not loaded, so competition is unavailable.",
 			"zero-competition": "No café is recorded in the sample for this unit.",
 			"missing-roads": "Clipped road length for this unit is missing.",
 		} satisfies Record<CoffeeBlocker, string>,
@@ -214,11 +216,7 @@ export type CoffeeScoreProps = {
 
 /** Locale number without trailing noise: integers stay integer, else 2 decimals. */
 function weightText(value: number, locale: "vi" | "en"): string {
-	return formatWardNumber(
-		value,
-		Number.isInteger(value) ? 0 : 2,
-		locale,
-	);
+	return formatWardNumber(value, Number.isInteger(value) ? 0 : 2, locale);
 }
 
 export function CoffeeScore({ data, onSelect }: CoffeeScoreProps) {
@@ -282,7 +280,9 @@ export function CoffeeScore({ data, onSelect }: CoffeeScoreProps) {
 								step={1}
 								value={weights[criterion.key]}
 								aria-describedby={`hue-coffee-weight-note-${criterion.key}`}
-								onChange={(event) => setWeight(criterion.key, event.target.value)}
+								onChange={(event) =>
+									setWeight(criterion.key, event.target.value)
+								}
 							/>
 							<span aria-hidden="true">%</span>
 						</span>
@@ -432,7 +432,11 @@ export function CoffeeScore({ data, onSelect }: CoffeeScoreProps) {
 														{weightText(entry?.weight ?? 0, locale)}%
 													</td>
 													<td className="hue-score-num">
-														{formatWardNumber(entry?.component ?? null, 1, locale)}
+														{formatWardNumber(
+															entry?.component ?? null,
+															1,
+															locale,
+														)}
 													</td>
 													<td className="hue-score-num">
 														{formatWardNumber(entry?.points ?? null, 2, locale)}

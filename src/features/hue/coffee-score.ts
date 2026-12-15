@@ -126,13 +126,12 @@ export function coffeeWeightsTotal(weights: CoffeeWeights): number {
 /** Every weight must be a finite number ≥ 0 and the six must total 100. */
 export function validCoffeeWeights(weights: CoffeeWeights): boolean {
 	const list = coffeeCriteria.map((criterion) => weights[criterion.key]);
-	if (list.some((value) => typeof value !== "number" || !Number.isFinite(value)))
+	if (
+		list.some((value) => typeof value !== "number" || !Number.isFinite(value))
+	)
 		return false;
 	if (list.some((value) => value < 0)) return false;
-	return (
-		Math.abs(coffeeWeightsTotal(weights) - 100) <=
-		coffeeWeightTolerance
-	);
+	return Math.abs(coffeeWeightsTotal(weights) - 100) <= coffeeWeightTolerance;
 }
 
 /** Why one ward cannot be ranked. Missing data is never a measured zero. */
@@ -173,14 +172,24 @@ export function coffeeWardRaw(data: Data): CoffeeRaw[] {
 	const records = wardRecords(data);
 	const counts = new Map<
 		string,
-		{ poi: number; cafes: number; schools: number; tourism: number; support: number }
+		{
+			poi: number;
+			cafes: number;
+			schools: number;
+			tourism: number;
+			support: number;
+		}
 	>();
 	for (const feature of data.pois?.features ?? []) {
 		const props = pointProperties(feature);
 		if (!props.ward) continue;
-		const entry =
-			counts.get(props.ward) ??
-			{ poi: 0, cafes: 0, schools: 0, tourism: 0, support: 0 };
+		const entry = counts.get(props.ward) ?? {
+			poi: 0,
+			cafes: 0,
+			schools: 0,
+			tourism: 0,
+			support: 0,
+		};
 		entry.poi += 1;
 		if (props.kind === "cafe") entry.cafes += 1;
 		const group = poiGroup(props.kind);
@@ -191,9 +200,13 @@ export function coffeeWardRaw(data: Data): CoffeeRaw[] {
 	}
 
 	return records.map((record) => {
-		const sample =
-			counts.get(record.code) ??
-			{ poi: 0, cafes: 0, schools: 0, tourism: 0, support: 0 };
+		const sample = counts.get(record.code) ?? {
+			poi: 0,
+			cafes: 0,
+			schools: 0,
+			tourism: 0,
+			support: 0,
+		};
 		// A ward absent from the point layer has an unknown sample, not zero
 		// schools and not zero competitors.
 		const pointsKnown = Boolean(data.pois);
@@ -273,7 +286,7 @@ export type CoffeeAssessment =
 			ranked: CoffeeRow[];
 			unrankable: CoffeeRow[];
 			coverage: CoffeeCoverage;
-		};
+	  };
 
 /** Scores are compared at this precision, so a tie is repeatable. */
 export const coffeeScorePrecision = 2;
@@ -377,14 +390,14 @@ export function coffeeAssessment(
 		.filter((ward) => ward.score !== null)
 		.sort(
 			(a, b) =>
-				(b.score ?? 0) - (a.score ?? 0) ||
-				a.name.localeCompare(b.name, "vi"),
+				(b.score ?? 0) - (a.score ?? 0) || a.name.localeCompare(b.name, "vi"),
 		);
 	let previous: number | null = null;
 	let previousRank = 0;
 	ranked.forEach((ward, index) => {
 		const score = ward.score ?? 0;
-		ward.rank = previous !== null && score === previous ? previousRank : index + 1;
+		ward.rank =
+			previous !== null && score === previous ? previousRank : index + 1;
 		previous = score;
 		previousRank = ward.rank;
 	});

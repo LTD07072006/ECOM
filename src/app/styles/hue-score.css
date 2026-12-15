@@ -220,7 +220,7 @@
 	color: var(--lane-ink);
 }
 
-.hue-score-total :where(th, td) {
+.hue-score-table tfoot tr.hue-score-total :where(th, td) {
 	font-weight: 700;
 	border-block-start: 1px solid var(--lane-rule-strong);
 }
