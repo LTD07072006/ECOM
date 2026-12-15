@@ -30,8 +30,7 @@ from shapely.prepared import prep
 ROOT = Path(__file__).resolve().parents[2]
 LINE_TYPES = ("LineString", "MultiLineString")
 COMPANY_PREFIX = "cong ty"
-ALLEY_WORDS = frozenset(("kiệt", "ngõ", "ngách", "hẻm"))
-ALLEY_TOKENS = frozenset(("kiet", "ngach", "hem"))
+ALLEY = re.compile(r"(?:^|\s)(?:kiệt|ngõ|ngách|hẻm|kiet|ngach|hem)\s+\S", re.I)
 
 
 def norm(value: str | None) -> str:
@@ -55,15 +54,6 @@ def kind_of(row: dict) -> str:
         if row.get(key):
             return str(row[key])
     return ""
-
-
-def tokens(value: str) -> set[str]:
-    """Unicode-aware word split; diacritics separate ngõ from Ngô."""
-    return set(re.findall(r"[^\W_]+", value.lower()))
-
-
-def is_alley(name: str) -> bool:
-    return bool(tokens(name) & ALLEY_WORDS) or bool(tokens(norm(name)) & ALLEY_TOKENS)
 
 
 def coords(geom: dict[str, Any]):
@@ -153,6 +143,8 @@ def main() -> int:
     raw = read_json(Path(args.admin))
     wards: list[tuple[str, shapely.Geometry]] = []
     for item in raw["features"]:
+        if item["properties"]["adm1_pcode"] != "VNM.011":
+            continue
         name = item["properties"]["adm2_name"]
         code = by_key.get(unit_key(name))
         if not code:
@@ -202,7 +194,7 @@ def main() -> int:
                     "id": way_id,
                     "name": label,
                     "kind": highway or "",
-                    "alley": is_alley(label) if label else False,
+                    "alley": bool(ALLEY.search(label)),
                 },
             )
         )
@@ -239,7 +231,7 @@ def main() -> int:
             "tourism": tourism,
             "man_made": man_made,
         }
-        if norm(label).startswith(COMPANY_PREFIX):
+        if poi_id.startswith("node/") and norm(label).startswith(COMPANY_PREFIX + " "):
             company_ids.add(poi_id)
             key = norm(label)
             # One node per company name: the lowest numeric OSM node id wins.

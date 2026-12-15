@@ -43,13 +43,13 @@ Mặc định đọc tệp đệm trong thư mục tạm (`HUE46_CACHE`, `HUE46_
 
 - **Ghép phường.** Chuẩn hóa tên OCHA và tên danh mục (bỏ dấu, chữ thường, bỏ tiền tố `Phường`/`Xã`/`Đặc khu`), được 40/40 mã. Hợp 40 đa giác thành đường bao thành phố để cắt; không thay hình học OCHA bằng tâm hay đa giác ước lượng.
 - **Đường.** Giao từng đoạn với hợp 40 đa giác; 30.444 đoạn còn lại, trong đó 27.391 đoạn không tên vẫn giữ. 548 đoạn nằm ngoài thành phố mới và 54 đối tượng nguồn có hình dạng vùng (không phải tuyến) bị loại. `kind` lấy từ `highway`. Chỉ `LineString`/`MultiLineString` được ghi nên tệp không có hình vùng.
-- **Kiệt, ngõ, ngách, hẻm.** `alley=true` khi tên có từ `kiệt`, `ngõ`, `ngách` hoặc `hẻm` (hoặc dạng không dấu `kiet`, `ngach`, `hem`). So khớp giữ dấu vì `ngõ` và `Ngô` cùng thành `ngo` khi bỏ dấu. Cách này chỉ nhận diện theo tên: 274 đoạn được đánh dấu, còn lối đi không tên thì không; đường dân cư hay đường dịch vụ không mặc nhiên là kiệt.
+- **Kiệt, ngõ, ngách, hẻm.** `alley=true` khi tên có từ `kiệt`, `ngõ`, `ngách` hoặc `hẻm` (hoặc dạng không dấu `kiet`, `ngach`, `hem`). Phải có nội dung theo sau từ chỉ kiệt để tránh nhận nhầm các tên như Võ Văn Kiệt, Lý Thường Kiệt. So khớp giữ dấu vì `ngõ` và `Ngô` cùng thành `ngo` khi bỏ dấu. Cách này chỉ nhận diện theo tên: 259 đoạn được đánh dấu, còn lối đi không tên thì không; đường dân cư hay đường dịch vụ không mặc nhiên là kiệt.
 - **Địa điểm.** Giữ 2.936 điểm nằm trong thành phố, kể cả điểm không tên (1.185). 34 node "Công ty" được tách riêng, không nằm trong tệp này. `kind` lấy lần lượt `amenity`, `shop`, `tourism`, `man_made`; `ward` là mã 5 chữ số của đa giác OCHA chứa điểm (38/40 phường có ít nhất một điểm). Nguồn có 542 đối tượng dạng vùng: mỗi vùng được thay bằng một điểm nằm **bên trong chính vùng đó** (`representative_point`, không phải tâm hình học); 43 đối tượng dạng tuyến và 20 đối tượng ngoài thành phố bị loại. `id` giữ nguyên `node/…`, `way/…`, `relation/…` để tra ngược OSM.
 - **Công ty.** Lọc 34 đối tượng có tên bắt đầu "Công ty" (không phân biệt hoa thường), nhóm theo tên chuẩn hóa được 17 tên. Mỗi tên giữ **một node thật**: node có số OSM nhỏ nhất, tọa độ không đổi, `kind` từ `shop`/`man_made`, `ward` theo đa giác chứa node. Đây là mẫu địa điểm thiên về tôn thép, không phải danh bạ đầy đủ, không xác nhận trụ sở, tình trạng pháp lý hay hoạt động. Không gán tâm xã cho công ty.
 
 | Lớp | Nguồn | Ngoài thành phố | Loại khác | Trong tệp |
 | --- | --- | --- | --- | --- |
-| Đường | 31.046 | 548 | 54 (hình vùng) | 30.444 (3.053 có tên, 274 kiệt/ngõ/ngách/hẻm) |
+| Đường | 31.046 | 548 | 54 (hình vùng) | 30.444 (3.053 có tên, 259 kiệt/ngõ/ngách/hẻm) |
 | Địa điểm | 3.033 | 20 | 43 (hình tuyến), 34 (công ty) | 2.936 (542 từ hình vùng, 1.185 không tên) |
 | Công ty | 34 node | 0 | 17 node trùng tên | 17 |
 

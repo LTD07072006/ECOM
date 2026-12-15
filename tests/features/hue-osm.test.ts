@@ -83,27 +83,12 @@ describe("Huế OSM layers", () => {
 	});
 
 	test("mark only named kiệt/ngõ/ngách/hẻm segments as alleys", () => {
-		const tokens = (name: string) =>
-			new Set(
-				name
-					.toLowerCase()
-					.split(/[^\p{L}\p{N}]+/u)
-					.filter(Boolean),
-			);
-		// Unaccented variants are matched by the script, except "ngo" (Ngô).
-		const alleyWords = new Set([
-			"kiệt",
-			"ngõ",
-			"ngách",
-			"hẻm",
-			"kiet",
-			"ngach",
-			"hem",
-		]);
 		const isAlley = (name: string) =>
-			[...tokens(name)].some((word) => alleyWords.has(word));
+			/(?:^|\s)(?:kiệt|ngõ|ngách|hẻm|kiet|ngach|hem)\s+\S/iu.test(name);
 		const alleys = roads.features.filter((item) => item.properties.alley);
-		expect(alleys.length).toBeGreaterThan(150);
+		expect(roads.features).toHaveLength(30444);
+		expect(pois.features).toHaveLength(2936);
+		expect(alleys).toHaveLength(259);
 		for (const item of alleys) {
 			expect(isAlley(String(item.properties.name))).toBe(true);
 		}

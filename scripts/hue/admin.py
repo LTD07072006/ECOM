@@ -38,7 +38,7 @@ PROVINCE_CODE = "46"
 ADM1_PCODE = "VNM.011"
 WARD_COUNT = 40
 ROOT = Path(__file__).resolve().parents[2]
-AREA_TOLERANCE_DEG2 = 1e-9
+AREA_TOLERANCE_DEG2 = 1e-12
 OVERLAP_TOLERANCE_DEG2 = 1e-12
 
 
@@ -220,9 +220,10 @@ def checks(ward_features, city):
 def write(path, collection):
     payload = json.dumps(collection, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(payload + "\n", encoding="utf-8")
+    content = (payload + "\n").encode()
+    path.write_bytes(content)
     label = path.relative_to(ROOT) if path.is_relative_to(ROOT) else path
-    return {"path": str(label), "bytes": len(payload) + 1, "sha256": sha256(payload.encode()).hexdigest()}
+    return {"path": str(label), "bytes": len(content), "sha256": sha256(content).hexdigest()}
 
 
 def main(argv):
