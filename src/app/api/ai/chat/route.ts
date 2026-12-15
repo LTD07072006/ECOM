@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { resolveChatProvider } from "../../../../features/ai/client";
 import {
 	chatAccess,
 	runInvestorChat,
@@ -12,9 +13,12 @@ export const maxDuration = 60;
 
 async function permissions(request: Request) {
 	const identity = await projectIdentity(request);
+	const publicGlm =
+		!process.env.ECOM_AI_SETTINGS_DIR && resolveChatProvider() === "zai";
 	return {
 		identity,
-		allowAi: identity !== null || process.env.ECOM_PUBLIC_AI_CHAT === "1",
+		allowAi:
+			publicGlm || identity !== null || process.env.ECOM_PUBLIC_AI_CHAT === "1",
 	};
 }
 
@@ -58,8 +62,7 @@ const bodySchema = z
  * Supports Anthropic, Z.ai and private CLIProxyAPI providers.
  * Provider choice never bypasses the
  * grounded validation below or the route's time budget.
- * Signed-in users (or deployments with ECOM_PUBLIC_AI_CHAT=1) get AI + DB evidence synthesis;
- * anonymous visitors otherwise receive deterministic DB-grounded replies at zero LLM cost.
+ * Direct Z.ai chat is public. Other providers require sign-in or public opt-in.
  * Rate-limited via observeApi("ai_chat", ...).
  */
 export function POST(request: Request) {

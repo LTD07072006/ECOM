@@ -77,7 +77,7 @@ test("POST /api/ai/chat rejects oversized payloads (>16 KB) with 413", async () 
 	expect(response.status).toBe(413);
 });
 
-test("authenticated widget streams a verified GLM-5.3 answer without changing anonymous access", async () => {
+test("direct GLM-5.3 streams for guests and signed-in users while private providers stay opt-in", async () => {
 	const settings = {
 		ECOM_PUBLIC_AI_CHAT: "0",
 		ECOM_AI_CHAT_PROVIDER: "zai",
@@ -147,9 +147,9 @@ test("authenticated widget streams a verified GLM-5.3 answer without changing an
 			);
 		const guestAccess = await access();
 		expect(guestAccess.headers.get("cache-control")).toContain("no-store");
-		expect(await guestAccess.json()).toEqual({ access: "guest" });
+		expect(await guestAccess.json()).toEqual({ access: "glm" });
 		expect(await (await access(true)).json()).toEqual({ access: "glm" });
-		process.env.ECOM_PUBLIC_AI_CHAT = "1";
+		delete process.env.ECOM_PUBLIC_AI_CHAT;
 		expect(await (await access()).json()).toEqual({ access: "glm" });
 		process.env.ZAI_API_KEY = "";
 		expect(await (await access()).json()).toEqual({ access: "unavailable" });
@@ -160,23 +160,28 @@ test("authenticated widget streams a verified GLM-5.3 answer without changing an
 			.split("\n")
 			.map((line) => JSON.parse(line));
 		const guest = guestEvents.at(-1).data;
-		expect(guest.requiresLogin).toBe(true);
-		expect(guest.answer).toContain("chưa đăng nhập");
-		expect(guest.model).toBe("grounded-rules");
-		expect(calls).toHaveLength(0);
+		expect(guest.requiresLogin).toBeUndefined();
+		expect(guestEvents).toContainEqual({ text: answer });
+		expect(guest).toMatchObject({ model: "glm-5.3", answer });
+		expect(calls).toHaveLength(1);
+		process.env.ECOM_AI_CHAT_PROVIDER = "cliproxy";
+		expect(await (await access()).json()).toEqual({ access: "guest" });
+		const restricted = (await (await ask(false)).text()).trim().split("\n");
+		expect(JSON.parse(restricted.at(-1) ?? "").data.requiresLogin).toBe(true);
+		expect(calls).toHaveLength(1);
+		process.env.ECOM_AI_CHAT_PROVIDER = "zai";
 		const res = await ask(true);
 		expect(res.status).toBe(200);
 		const events = (await res.text())
 			.trim()
 			.split("\n")
 			.map((line) => JSON.parse(line));
-		expect(calls).toEqual([
-			{
-				url: "https://api.z.ai/api/paas/v4/chat/completions",
-				model: "glm-5.3",
-				stream: true,
-			},
-		]);
+		const expectedCall = {
+			url: "https://api.z.ai/api/paas/v4/chat/completions",
+			model: "glm-5.3",
+			stream: true,
+		};
+		expect(calls).toEqual([expectedCall, expectedCall]);
 		expect(events).toContainEqual({ text: answer });
 		expect(events.at(-1).data).toMatchObject({ model: "glm-5.3", answer });
 	} finally {

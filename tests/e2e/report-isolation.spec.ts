@@ -33,10 +33,18 @@ for (const locale of ["vi", "en"] as const) {
 		await page.route("**/api/ai/chat", (route) =>
 			route.request().method() === "GET" ? route.continue() : route.fallback(),
 		);
+		const access = await page.request.get(`${base}/api/ai/chat`);
+		expect(access.ok()).toBe(true);
+		const mode = (await access.json()).access;
+		expect(["glm", "unavailable"]).toContain(mode);
 		await page.goto(`${base}/credits`);
 		await page.locator(".chat-launcher").click();
 		await expect(page.getByTestId("chat-access")).toContainText(
-			vi ? "Khách chỉ" : "Guests can",
+			mode === "glm"
+				? "GLM-5.3"
+				: vi
+					? "Hiện chỉ có thể tra cứu"
+					: "Only published data",
 			{ timeout: 20000 },
 		);
 		await page.keyboard.press("Escape");
