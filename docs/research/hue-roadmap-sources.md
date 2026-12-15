@@ -6,7 +6,7 @@ Kiểm tra ngày 15/12/2026 trên mốc `e9e34ace39412e4233959391cda7ce048bcaba3
 
 Mỗi yêu cầu được kiểm tra một lượt theo đúng thứ tự mã: HUE-01 (cơ sở), HUE-02 (nền bản đồ), HUE-24 (API không gian). Các phép đo ghi rõ đơn vị, thứ tự mẫu và số mẫu:
 
-- HUE-01, đo trên hai nguồn: (a) lớp 191 GIS Huế, toàn bộ 3.182 bản ghi lấy theo 8 trang `resultRecordCount=250` theo thứ tự `OBJECTID` tăng dần, đơn vị là bản ghi và mã doanh nghiệp; (b) Overture Places bản `2026-11-18.0`, 41.483 đối tượng trong khung bao thành phố, đơn vị là place; đối chiếu thêm ảnh chụp OSM có sẵn trong kho, đơn vị là đối tượng GeoJSON.
+- HUE-01, đo trên hai nguồn: (a) lớp 191 GIS Huế, 3.182 bản ghi từ [truy vấn lớp 191](https://gishue.hue.gov.vn/server/rest/services/BanDoNenHC_2026/BanDoNenHanhChinh_TPHue_2026_Final/MapServer/191/query) đối chiếu theo `OBJECTID` (không dùng số trang do nhật ký phân trang không đồng nhất), đơn vị là bản ghi và mã doanh nghiệp; (b) Overture Places bản `2026-11-18.0`, 41.483 đối tượng trong khung bao thành phố, đơn vị là place; đối chiếu thêm ảnh chụp OSM có sẵn trong kho, đơn vị là đối tượng GeoJSON.
 - HUE-02, đọc mã nguồn proxy và trang Huế tại mốc trên, đối chiếu với tài liệu API chính thức của WeMap. Không gọi upstream bằng khóa, không dùng credential.
 - HUE-24, đọc tài liệu PostGIS chính thức và mẫu đã có trong kho, cộng một phép đo hình học trên `public/hue/city.geojson`.
 
@@ -22,7 +22,7 @@ Lệnh tái lập phép đo hình học: `uv run --with shapely --with duckdb` t
 | Overture Places | Bản `2026-11-18.0`, theme places | CDLA-Permissive-2.0 và Apache-2.0 tùy nguồn | Dùng được, chưa nhập |
 | Cổng đăng ký doanh nghiệp | Tra cứu, bố cáo | Không phải dữ liệu mở; xem điều 1.5 | Không nhập hàng loạt |
 | WeMap | Bản đồ nền v2 và raster v1 | Chưa xác định được | Cần xác nhận bằng văn bản |
-| Cổng thông tin Huế, danh bạ lữ hành | Trang thông tin | Không có điều khoản tái sử dụng | Không nhập |
+| Cổng thông tin Huế, danh bạ lữ hành | Trang thông tin | Chưa xác định quyền tại [Huế](https://hue.gov.vn/) và [danh bạ](https://quanlyluhanh.vn/) | Không nhập |
 
 Nguồn OSM đã dùng ở trang hiện tại được ghi đầy đủ tại [`public/hue/OSM.md`](../../public/hue/OSM.md), gồm ảnh chụp, mã băm tệp đệm và phép biến đổi. Nghĩa vụ ghi công theo ODbL là "reasonably calculated to make any Person … aware that Content was obtained from OpenStreetMap", chỉ bắt buộc khi Produced Work được dùng công khai ([OSMF, Licence/Attribution Guidelines](https://osmfoundation.org/wiki/Licence/Attribution_Guidelines)). Trang hiện tại đã ghi `© OpenStreetMap contributors` trong [`wemap-basemap.ts`](../../src/features/map/wemap-basemap.ts) và trang ghi nguồn trong [`map-attribution.ts`](../../src/features/map/map-attribution.ts).
 
@@ -35,7 +35,7 @@ Roadmap ghi lớp này từng trả HTTP 403. Ở lần kiểm tra này dịch v
 - `returnIdsOnly=true` trả 3.182 `OBJECTID` liên tục từ 1 đến 3182.
 - Metadata lớp 191 tên "Trụ sở doanh nghiệp", `geometryType` là điểm, trường gồm `maDoanhNghiep`, `ten`, `tenLoaiHinh`, `lat`, `long`, `diaDiem`, `district`, `province`. Dịch vụ `MapServer` khai `spatialReference` Web Mercator (`wkid 102100`) và `capabilities` = `Map,Query,Data`.
 - Cả metadata lớp và metadata dịch vụ đều để `copyrightText` rỗng, không có `accessConstraints`, không có `description`. Không có giấy phép, không có điều khoản, không có thư điện tử liên hệ để xin phép.
-- Một trang 2.000 bản ghi hết thời gian (HTTP 504). Chia 250 bản ghi mỗi trang thì cả 8 trang trả về trong 0,2 giây/trang. Giới hạn cũ không phải quyền truy cập mà là kích thước trang.
+- Một trang 2.000 bản ghi hết thời gian (HTTP 504). Truy vấn chia nhỏ thành công trong lần kiểm tra này; không suy ra nguyên nhân HTTP 403 trước đó.
 
 Kết luận: số lượng lấy được, quyền thì không. Theo quy tắc của chính lộ trình ("Xác minh quyền tái sử dụng từng nguồn"), lớp này chỉ được dùng sau khi Huế trả lời bằng văn bản; trước đó ghi vào `source_registry` với `access_right = 'restricted'` và `status = 'active'`, không đưa vào tệp phát hành.
 
@@ -51,14 +51,14 @@ Theme places của Overture được phát hành theo CDLA-Permissive-2.0 và Ap
 
 Roadmap đề nghị mở rộng lên 200–500 điểm có nguồn trước khi cân nhắc 500–1.500, và yêu cầu tách pháp nhân, cơ sở và điểm có tọa độ. Ba nguồn độc lập đều vượt mốc này, nên 200–500 phải hiểu là **mốc tuyển chọn theo mức xác minh**, không phải mốc giới hạn của nguồn.
 
-### GIS Huế lớp 191: 3.180 pháp nhân có tọa độ trong địa giới mới
+### GIS Huế lớp 191: 3.180 mã doanh nghiệp có tọa độ trong địa giới mới
 
 Đo trên toàn bộ 3.182 bản ghi, đơn vị là mã doanh nghiệp:
 
 - 3.180 mã `maDoanhNghiep` khác nhau; 3.179 tên khác nhau; `lat`/`long` có nội dung ở 3.182/3.182 bản ghi; 3.026 vị trí khác nhau khi làm tròn 7 chữ số thập phân.
-- `x`, `y`, `id`, `diaDiem`, `gioiThieu`, `moTa`, `districtID`, `loaiHinhIDoanhNghiep` rỗng ở 0/3.182 bản ghi. `district` chỉ có 5 bản ghi, `province` 5 bản ghi. Nghĩa là nguồn này cho mã, tên, loại hình và tọa độ, **không cho địa chỉ, không cho mã xã, không cho ngành**.
+- `x`, `y`, `id`, `diaDiem`, `gioiThieu`, `moTa`, `districtID`, `loaiHinhIDoanhNghiep` không cung cấp giá trị hữu ích trong phần thuộc tính đã lấy. Nghĩa là nguồn này cho mã, tên, loại hình và tọa độ, **không cho địa chỉ, không cho mã xã, không cho ngành**.
 - Đối chiếu với `public/hue/city.geojson` bằng `shapely.covers`: 3.182/3.182 bản ghi nằm trong địa giới thành phố mới; 0 điểm nằm trong nhiều hơn một đa giác phường, xã.
-- 0 điểm trùng tâm hình học của bất kỳ phường, xã nào (làm tròn 5 chữ số thập phân), tức nguồn không lấp chỗ trống bằng tâm xã.
+- 0 điểm trùng tâm hình học của bất kỳ phường, xã nào (làm tròn 5 chữ số thập phân), không đủ để kết luận tọa độ đúng trụ sở.
 - Loại hình: 910 doanh nghiệp tư nhân, 830 trách nhiệm hữu hạn hai thành viên trở lên, 794 trách nhiệm hữu hạn một thành viên, 400 cổ phần, 3 địa điểm kinh doanh, 1 chi nhánh, 244 để trống.
 - Khoảng tọa độ 16,1243763–16,7397575 vĩ độ và 107,214951–108,085686 kinh độ, nằm trong khung bao địa giới mới.
 
@@ -73,7 +73,7 @@ Vì vậy về mặt kỹ thuật, một lớp "cơ sở" 200–500 điểm có 
 - Theo `confidence`: 12.006 place đạt ≥ 0,6 và 5.211 đạt ≥ 0,8.
 - Phủ **40/40** phường, xã — so với 38/40 của lớp POI hiện tại, tức hai xã trống của trang hiện tại có dữ liệu trong nguồn này.
 - `operating_status` để trống ở 23.783/23.808 place trong địa giới, chỉ 25 place ghi `open`. Đây là lý do không được coi place là cơ sở đang hoạt động.
-- Nguồn gốc: `meta` 41.106, `Microsoft` 165, `AllThePlaces` 148, `Uberall` 56, `Foursquare` 35, `PinMeTo` 2, `OpenTravel` 1. Giấy phép theo từng nguồn: CDLA-Permissive-2.0, CC0-1.0 và Apache-2.0.
+- Nguồn đầu tiên của mỗi điểm trong địa giới: `meta` 23.616, `Microsoft` 83, `AllThePlaces` 57, `Foursquare` 28, `Uberall` 23, `PinMeTo` 1. Giấy phép theo từng nguồn: CDLA-Permissive-2.0, CC0-1.0 và Apache-2.0.
 - Nhóm phổ biến trong địa giới: `restaurant` 2.165, để trống 1.520, `coffee_shop` 1.394, `fashion_and_apparel_store` 1.385, `professional_service` 931, `hotel` 920, `personal_or_beauty_service` 891.
 
 Phần lớn place đến từ nguồn `meta`, tức trang doanh nghiệp trên mạng xã hội, không phải hồ sơ đăng ký. Vì thế Overture bù đúng chỗ lớp POI OSM thiếu — nhóm dịch vụ chuyên môn và bất động sản — nhưng không thay được bước xác minh.
@@ -87,7 +87,7 @@ Phần lớn place đến từ nguồn `meta`, tức trang doanh nghiệp trên 
 - Lớp này gần như không có cơ sở văn phòng: `post_office` 9, `register_office` 1, `office` 1. Đó chính là khoảng trống mà Overture lấp.
 - 38/40 phường, xã có ít nhất một POI; hai mã trống là `20179` và `20182`. Lớp công ty chỉ phủ 13/40.
 
-Ba nguồn cộng lại vượt xa 1.500, nên khuyến nghị đúng cho HUE-01 là giữ mốc 200–500 như **số điểm đã phân loại mức xác minh** (đã xác minh, tra theo địa chỉ, điểm đại diện, cần kiểm tra, chưa có tọa độ) và chỉ hiển thị trên bản đồ các mức đã xác minh hoặc tra theo địa chỉ. Không dùng số dòng của nguồn làm số cơ sở.
+Ba nguồn cộng lại vượt xa 1.500, nên khuyến nghị đúng cho HUE-01 là giữ mốc 200–500 như **số điểm đã phân loại mức xác minh** (đã xác minh, tra theo địa chỉ, điểm đại diện, cần kiểm tra, chưa có tọa độ) và hiển thị riêng các điểm chưa xác minh có tọa độ gốc, không gắn tọa độ suy đoán. Không dùng số dòng của nguồn làm số cơ sở.
 
 ## 3. HUE-02 · Bản đồ nền WeMap qua proxy hiện có
 
@@ -108,7 +108,7 @@ Nguồn: [`src/app/api/site-visit/wemap/[...asset]/route.ts`](../../src/app/api/
 
 ### Nền đường phố sáng: có sẵn, không cần sửa proxy
 
-WeMap v2 cung cấp 6 kiểu vector: `osm-bright` (sáng, mặc định), `carto`, `mapbox-bright`, `tomtom`, `tomtom-night` (tối), `osm-liberty`, tất cả theo mẫu `https://apis.wemap.asia/v2/styles/{id}/style.json?key={key}` ([WeMap, Vector Stylesheets API v2](https://docs.wemap.asia/api-docs/maps/v2/vector-styles)). Proxy đã trỏ đúng `osm-bright`, nên **nền sáng theo yêu cầu HUE-02 dùng được ngay**, chỉ cần nối trang Huế vào proxy thay vì dựng kiểu nội tuyến.
+WeMap v2 cung cấp 6 kiểu vector: `osm-bright` (sáng, mặc định), `carto`, `mapbox-bright`, `tomtom`, `tomtom-night` (tối), `osm-liberty`, tất cả theo mẫu `https://apis.wemap.asia/v2/styles/{id}/style.json?key={key}` ([WeMap, Vector Stylesheets API v2](https://docs.wemap.asia/api-docs/maps/v2/vector-styles)). Proxy đã trỏ đúng `osm-bright`, nên **nền sáng theo yêu cầu HUE-02 có đường dẫn sẵn khi gói dịch vụ cho phép**, chỉ cần nối trang Huế vào proxy thay vì dựng kiểu nội tuyến.
 
 ### Nền tối: cần sửa proxy
 
@@ -123,7 +123,7 @@ Upstream có một dịch vụ ô raster dạng XYZ `https://apis.wemap.asia/ras
 
 ### Giới hạn zoom ảnh hưởng trực tiếp HUE-03
 
-Dịch vụ ô vector v2 của WeMap nhận `z` từ 0 đến 18 ([Vector Tile URL API v2](https://docs.wemap.asia/api-docs/maps/v2/vector-tiles)), nhưng proxy trả 404 khi `z > 14`. HUE-03 yêu cầu mức zoom chi tiết hiện tên cơ sở, số nhà có nguồn; với proxy hiện tại, mức đó không có ô nền. Hai lựa chọn, cả hai đều là thay đổi có kiểm soát: nâng giới hạn zoom trong proxy, hoặc khai báo `maxzoom` của nguồn và để SDK phóng to ô mức 14 — lựa chọn thứ hai không cần sửa máy chủ nhưng chữ trên nền sẽ mờ khi phóng sâu.
+Dịch vụ ô vector v2 của WeMap nhận `z` từ 0 đến 18 ([Vector Tile URL API v2](https://docs.wemap.asia/api-docs/maps/v2/vector-tiles)), nhưng proxy trả 404 khi `z > 14`. HUE-03 yêu cầu mức zoom chi tiết hiện tên cơ sở, số nhà có nguồn; với proxy hiện tại, mức đó không có ô nền. Hai lựa chọn, cả hai đều là thay đổi có kiểm soát: nâng giới hạn zoom trong proxy, hoặc khai báo `maxzoom` của nguồn và để SDK phóng to ô mức 14 — lựa chọn thứ hai không cần sửa máy chủ và không bổ sung độ chi tiết của hình học.
 
 ### Ghi công và giấy phép: chưa xác định được
 
@@ -147,7 +147,7 @@ PostGIS nói thẳng hai chế độ: `ST_DWithin(geometry, geometry, khoảng_c
 
 ### Quy tắc điểm trên biên
 
-`ST_Covers` tính cả biên, nên một điểm nằm đúng trên đường chung của hai phường sẽ khớp cả hai. Phép đo trên dữ liệu hiện tại cho 0 điểm như vậy, nhưng đó là kết quả của việc các đa giác không chồng nhau, không phải bảo đảm của thuật toán. Khi nhập nguồn mới, phải đếm riêng số điểm khớp nhiều hơn một đa giác và ghi vào báo cáo nhập, đúng như HUE-25 yêu cầu.
+[`ST_Covers`](https://postgis.net/docs/ST_Covers.html) tính cả biên, nên một điểm nằm đúng trên đường chung của hai phường sẽ khớp cả hai. Phép đo trên dữ liệu hiện tại cho 0 điểm như vậy, không phải bảo đảm của thuật toán. Khi nhập nguồn mới, phải đếm riêng số điểm khớp nhiều hơn một đa giác và ghi vào báo cáo nhập, đúng như HUE-25 yêu cầu.
 
 ### Mẫu đã có trong kho, dùng lại thay vì viết mới
 
