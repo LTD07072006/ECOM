@@ -218,6 +218,16 @@ const integer = (value: number | null) =>
 	value === null ? "—" : vi.format(value);
 
 for (const [index, row] of rows.entries()) {
+	check(
+		html.includes(
+			rows
+				.map((r) =>
+					[integer(r.establishments), integer(r.companyPoints)].join(" + "),
+				)
+				.join(", "),
+		),
+		"the deck separates Overture establishments and OSM company points in each circle",
+	);
 	const cells = [
 		integer(row.proxy === null ? null : Math.round(row.proxy)),
 		integer(row.companies),

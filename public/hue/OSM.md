@@ -90,7 +90,7 @@ Sau khi cắt theo thành phố, `scripts/hue/roads.py` giao từng đoạn vớ
 
 `pois.geojson`: `id` (`node/…`, `way/…`, `relation/…`), `name` (chuỗi, rỗng nếu không tên), `kind` (chuỗi, có thể rỗng), `ward` (mã 5 chữ số), `address` (chuỗi hoặc `null`), `openingHours` (chuỗi hoặc `null`), `representative` (boolean, `true` khi điểm thay cho một đối tượng dạng vùng), `establishment` (boolean, xem mục Phương pháp), `verification` (xem bên dưới), `sourceIds` (mảng chuỗi, hiện có một phần tử bằng `id`). Hình học là `Point`.
 
-`companies.geojson`: `id` (`node/…`), `name`, `kind`, `ward`, `address` (chuỗi hoặc `null`), `sample` (boolean: `true` cho 17 node tham chiếu, `false` cho node cùng tên khác tọa độ), `verification`, `sourceIds` (mảng chuỗi; 15 nhóm trùng tên và tọa độ có hai phần tử). Hình học là `Point`.
+`companies.geojson`: 951 cơ sở có `siteType=overture-place`, `id=overture/…`, `source=overture`, ngày `sourceDate`, `confidence`, `sample=true`, không có địa chỉ. Loại 15 điểm nghi trùng tên với OSM trong 50 m và 26 tên xung đột ngành từ 992 ứng viên. Phần OSM có `siteType=osm-company`, `id` (`node/…`), `name`, `kind`, `ward`, `address` (chuỗi hoặc `null`), `sample` (boolean: `true` cho 17 node tham chiếu, `false` cho node cùng tên khác tọa độ), `verification`, `sourceIds` (mảng chuỗi; 15 nhóm trùng tên và tọa độ có hai phần tử). Hình học là `Point`.
 
 `verification` dùng ba mức, chỉ mô tả cách có được điểm chứ không phải đã xác minh thực địa:
 
@@ -112,6 +112,6 @@ Chạy `bun test tests/features/hue-osm.test.ts scripts/hue/osm-import.test.ts`.
 
 - Đếm theo ảnh chụp; thiếu đối tượng nghĩa là thiếu dữ liệu OSM, không chứng minh thiếu dịch vụ.
 - Điểm đại diện của đối tượng vùng nằm trong vùng nhưng không phải vị trí cửa hay lối vào.
-- `establishment` và `companies` là hai cách nhìn khác nhau: một bên là điểm thương mại có tên đường trong OSM, một bên là mẫu điểm có tên "Công ty". Không cộng hai tệp để ra số doanh nghiệp; chưa có mã doanh nghiệp, ngành đăng ký hay tình trạng hoạt động.
+- `establishment` và `companies` là hai cách nhìn khác nhau: một bên là điểm thương mại có tên đường trong OSM, một bên là mẫu 17 điểm công ty OSM + 951 cơ sở Overture. Không cộng hai tệp để ra số doanh nghiệp; chưa có mã doanh nghiệp, ngành đăng ký hay tình trạng hoạt động.
 - 40 phường theo OCHA và mã danh mục 2025 là hai nguồn khác nhau; sai khác địa giới đã ghi trong [khảo sát thị trường](../../docs/research/hue-market-research.md).
-- Chưa đối chiếu lớp trụ sở doanh nghiệp của GIS Huế (lớp 191); không dùng số hiệu ở đó như số doanh nghiệp.
+- Không công bố bản ghi GIS Huế lớp 191; số đếm tổng hợp không phải số doanh nghiệp.

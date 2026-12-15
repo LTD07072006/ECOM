@@ -29,3 +29,17 @@ Thời gian từng trang (giây, theo thứ tự offset): `0.198 0.196 0.198 0.2
 [Overture Places 2026-11-18.0](https://stac.overturemaps.org/2026-11-18.0/places/place/collection.json) · [phân vùng 00013](https://stac.overturemaps.org/2026-11-18.0/places/place/00013/00013.json) · [nguồn và giấy phép](https://docs.overturemaps.org/guides/places/) · [CDLA 2.0 §2.1](https://cdla.dev/permissive-2-0/). Phân vùng 729.011.761 byte, SHA-256 `d6aa993930798f3a3829c7a6eb6e69af2655b58318e222c74fd9f37722b545a2`. Đếm 23.808 place trong đa giác thành phố (không dùng khung bao làm địa giới), chỉ 25 có trạng thái hoạt động. Đây không phải số doanh nghiệp. [Bộ trích](../../scripts/hue/businesses.py) chọn con có nguồn meta + Overture cùng CDLA, giữ nguyên nhóm ngành cơ bản, loại tên chứa dấu hiệu liên hệ và bản ghi trùng gần nhau. Không lấy điện thoại, email, tài khoản, địa chỉ riêng, quy mô hay mã pháp nhân. Có [nguyên văn giấy phép](../../public/hue/CDLA-Permissive-2.0.txt) trong bộ phát hành.
 
 [OSM qua HOT 03/12/2026 và OCHA](../../public/hue/OSM.md) · [ODbL](https://www.openstreetmap.org/copyright). Sau khi loại chỉ dẫn xâm nhập `node/12622178803` trước khi xuất, còn 2.935 POI, trong đó có 456 điểm thương mại có tên đường. Các POI này không được chuyển sang lớp công ty. Phần cơ sở bổ sung có thể khác OSM về độ cập nhật và phân loại. Bản trích riêng theo CDLA, cơ sở dữ liệu ghép theo ODbL kèm thông báo từng nguồn. Không dùng số lượt ghim làm số pháp nhân.
+
+### Đối soát và tác động lên điểm sàng lọc
+
+Trong 992 ứng viên đã lọc trước theo nguồn, độ tin cậy ≥ 0,75 và ngành, không có tọa độ trùng khít OSM nhưng có 70 cặp cách nhau dưới hoặc bằng 10 m. Không xem hai hàng xóm là cùng cơ sở. [Bộ xuất](../../scripts/hue/osm.py) bỏ 15 điểm cách POI hoặc điểm công ty OSM không quá khoảng 50 m và trùng tên sau chuẩn hóa (bỏ dấu, khoảng cách và dấu câu; bằng nhau hoặc bao hàm chuỗi dài ít nhất 5 ký tự). Tiếp đó bỏ 26 tên gợi ý ngành không phù hợp với nhóm dịch vụ đã chọn, như chợ, khách sạn và nhà hàng. Đây là sàng lọc, không định danh: tên viết khác có thể bị sót, tên thương hiệu gần nhau có thể bị loại nhầm.
+
+Còn **951 cơ sở Overture** (27 nhóm, 35/40 địa bàn) + **17 điểm công ty OSM** = **968 điểm kinh doanh mẫu**. Cả 970 vị trí kể cả 2 OSM chờ duyệt có tọa độ riêng. Trước đây chỉ cộng 17 điểm OSM vào nhu cầu trên toàn thành phố; nay cộng tất cả điểm mẫu nằm trong vòng vào mật độ dân số hồ sơ × πr². Đây là biến đại diện, không phải số người hay sức mua thực. Cạnh tranh chỉ đếm POI OSM cùng nhóm. Tham chiếu cũng tính lại theo mẫu mới. [Kiểm thử](../../tests/features/hue-site-score.test.ts) giữ cả đối chứng OSM và kết quả mới, với bán kính 1 km, ăn uống, trọng số 40/35/25:
+
+| Tâm | OSM công ty | Overture cơ sở | POI cạnh tranh | Điểm chỉ OSM → mẫu mới |
+|---|---:|---:|---:|---:|
+| Mọt | 1 | 136 | 301 | 65,26 → 64,21 |
+| Highlands Coffee | 0 | 147 | 71 | 63,55 → 64,61 |
+| Mr. Rado | 0 | 48 | 26 | 63,95 → 63,95 |
+
+Biên độ 0,66 điểm không đủ cho kết luận chắc chắn. Không suy ra doanh thu, quy mô, số nhân viên hay vị thế pháp lý. Hình trong thẻ kinh doanh là minh họa ngành tự vẽ, không phải ảnh chụp địa điểm.

@@ -83,7 +83,36 @@ test("additional sites are sourced, multisector and not registry records", () =>
 	const sites = businesses.features.filter(
 		(item) => item.properties.source === "overture",
 	);
-	expect(sites.length).toBeGreaterThan(500);
+	expect(sites).toHaveLength(951);
+	expect(
+		new Set(businesses.features.map((f) => String(f.geometry.coordinates)))
+			.size,
+	).toBe(970);
+	const key = (f: Feature) =>
+		String(f.properties.name ?? "")
+			.normalize("NFD")
+			.toLowerCase()
+			.replaceAll("đ", "d")
+			.replace(/[^a-z0-9]/g, "");
+	const sources = [...pois.features, ...companies.features].map((f) => ({
+		name: key(f),
+		coords: positions(f.geometry)[0],
+	}));
+	for (const site of sites) {
+		const [lon, lat] = positions(site.geometry)[0];
+		const n = key(site);
+		expect(
+			sources.some(
+				({ name, coords: [x, y] }) =>
+					(x === lon && y === lat) ||
+					(Math.abs(x - lon) < 0.001 &&
+						Math.hypot((x - lon) * 106600, (y - lat) * 111200) <= 50 &&
+						(name === n ||
+							(name.length > 4 && n.includes(name)) ||
+							(n.length > 4 && name.includes(n)))),
+			),
+		).toBe(false);
+	}
 	expect(
 		new Set(sites.map((site) => site.properties.kind)).size,
 	).toBeGreaterThan(10);
@@ -96,7 +125,9 @@ test("additional sites are sourced, multisector and not registry records", () =>
 		expect(props.verification).toBe("unverified");
 		expect(props.enterpriseCode).toBeUndefined();
 		expect(props.siteType).toBe("overture-place");
-		expect(props.name).not.toMatch(/homestay|chợ đông ba|bảo tàng|chùa diệu đế/i);
+		expect(props.name).not.toMatch(
+			/homestay|chợ đông ba|bảo tàng|chùa diệu đế/i,
+		);
 		expect(props.name).not.toMatch(/(?:\d[ .-]*){8}|https?:|@/i);
 		expect(geometry.type).toBe("Point");
 	}

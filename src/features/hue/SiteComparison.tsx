@@ -21,7 +21,7 @@ import { normalizeText } from "./workspace-search";
 
 /** Exact wording for the Vietnamese demo. */
 const disclosure =
-	"Chỉ số sàng lọc; OSM ảnh chụp 03/12/2026; dân số theo hồ sơ sắp xếp 2025";
+	"Chỉ số sàng lọc; OSM 03/12/2026, Overture 18/11/2026; dân số theo hồ sơ sắp xếp 2025";
 
 /** The three café survey marks, in the order the button adds them. */
 const presets = [
@@ -107,7 +107,7 @@ const copy = {
 		conclusionNone:
 			"Không điểm nào chấm được trong vòng này. Tăng bán kính hoặc chọn điểm khác.",
 		conclusionTail:
-			"Chênh lệch nhỏ không nên đọc thành khác biệt chắc chắn; đây là chỉ số sàng lọc từ dữ liệu OSM.",
+			"Chênh lệch nhỏ không nên đọc thành khác biệt chắc chắn; đây là chỉ số sàng lọc từ dữ liệu OSM và Overture.",
 		gapHeading: "Khoảng trống thị trường theo địa bàn",
 		gapOn: "Hiện lớp khoảng trống",
 		gapOff: "Tắt lớp khoảng trống",
@@ -136,7 +136,7 @@ const copy = {
 		method: [
 			[
 				"Nhu cầu",
-				"Mật độ dân số địa bàn tâm × diện tích hình tròn, cộng số cơ sở kinh doanh trong vòng (loại 2 điểm cần duyệt). Cột proxy chỉ là phần mật độ × diện tích.",
+				"Mật độ dân số địa bàn tâm × diện tích hình tròn, cộng điểm kinh doanh trong vòng. Mẫu nay gồm 951 cơ sở Overture bên cạnh 17 điểm công ty OSM; loại 2 điểm cần duyệt. Đã lọc điểm nghi trùng OSM theo tên trong 50 m, vẫn có thể sót. Cột proxy chỉ là phần mật độ × diện tích.",
 			],
 			[
 				"Cạnh tranh",
@@ -153,6 +153,7 @@ const copy = {
 		] as readonly (readonly [string, string])[],
 		sourceLinks: [
 			["OpenStreetMap · ODbL", "https://www.openstreetmap.org/copyright"],
+			["Overture Places · CDLA 2.0", "/hue/CDLA-Permissive-2.0.txt"],
 			["Hồ sơ sắp xếp 2025", "https://sapnhap.bando.com.vn/"],
 		] as readonly (readonly [string, string])[],
 	},
@@ -229,7 +230,7 @@ const copy = {
 		conclusionNone:
 			"No point could be scored inside this circle. Raise the radius or pick another point.",
 		conclusionTail:
-			"A small difference is not a settled difference; this is a screening index built from OSM layers.",
+			"A small difference is not a settled difference; this is a screening index built from OSM and Overture.",
 		gapHeading: "Market gaps by ward",
 		gapOn: "Show the gap layer",
 		gapOff: "Hide the gap layer",
@@ -258,7 +259,7 @@ const copy = {
 		method: [
 			[
 				"Demand",
-				"Centre-ward population density × circle area, plus business sites in the circle (sample review marks excluded). The proxy column is the density × area part alone.",
+				"Centre-ward population density × circle area, plus business sites in the circle. The 17 OSM company points are now supplemented by 951 Overture establishments; two review sites are excluded. Name matching within 50 m removes likely OSM duplicates but may miss some. The proxy column is the density × area part alone.",
 			],
 			[
 				"Competition",
@@ -275,6 +276,7 @@ const copy = {
 		] as readonly (readonly [string, string])[],
 		sourceLinks: [
 			["OpenStreetMap · ODbL", "https://www.openstreetmap.org/copyright"],
+			["Overture Places · CDLA 2.0", "/hue/CDLA-Permissive-2.0.txt"],
 			["2025 arrangement record", "https://sapnhap.bando.com.vn/"],
 		] as readonly (readonly [string, string])[],
 	},
@@ -443,6 +445,20 @@ export const SiteComparison = memo(function SiteComparison({
 			0,
 			true,
 		),
+		{
+			label:
+				locale === "vi"
+					? "Trong đó: điểm công ty OSM"
+					: "Of which: OSM company points",
+			cell: (r: SiteResult) => decimals(r.companyPoints, 0),
+		},
+		{
+			label:
+				locale === "vi"
+					? "Trong đó: cơ sở Overture"
+					: "Of which: Overture establishments",
+			cell: (r: SiteResult) => decimals(r.establishments, 0),
+		},
 		metric(text.main, (r) => r.main),
 		metric(text.local, (r) => r.local),
 		metric(text.percentileDemand, (r) => r.percentiles?.demand ?? null, 2),
@@ -514,7 +530,7 @@ export const SiteComparison = memo(function SiteComparison({
 				<p className="hue-site-disclosure">
 					{locale === "vi"
 						? disclosure
-						: "Screening index; OSM snapshot 3 Dec 2026; population from the 2025 administrative reorganisation profiles"}
+						: "Screening index; OSM 3 Dec 2026, Overture 18 Nov 2026; population from the 2025 administrative reorganisation profiles"}
 				</p>
 			</header>
 

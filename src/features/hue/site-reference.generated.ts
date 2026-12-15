@@ -11,7 +11,7 @@
  */
 export const SITE_REFERENCE_FORMAT = 1;
 
-export const SITE_REFERENCE_VERSION = "f4ec86a2bc50b07d";
+export const SITE_REFERENCE_VERSION = "486b49f895ada229";
 
 /** Published feature counts; a layer of another size takes the direct path. */
 export const SITE_REFERENCE_COUNTS = {
@@ -19,7 +19,7 @@ export const SITE_REFERENCE_COUNTS = {
 	wards: 40,
 	roads: 30444,
 	pois: 2935,
-	companies: 1011,
+	companies: 970,
 };
 
 export type GeneratedReferenceSample = {
@@ -36,7 +36,7 @@ export const SITE_REFERENCE_SAMPLES: Record<
 	"food|0.5": [
 		{
 			ward: "19753",
-			demand: 9876.082330253124,
+			demand: 9875.082330253124,
 			competition: 47,
 			access: 47,
 		},
@@ -48,13 +48,13 @@ export const SITE_REFERENCE_SAMPLES: Record<
 		},
 		{
 			ward: "19777",
-			demand: 4392.733745827416,
+			demand: 4391.733745827416,
 			competition: 33,
 			access: 72,
 		},
 		{
 			ward: "19789",
-			demand: 10327.400596798649,
+			demand: 10320.400596798649,
 			competition: 124,
 			access: 64,
 		},
@@ -72,7 +72,7 @@ export const SITE_REFERENCE_SAMPLES: Record<
 		},
 		{
 			ward: "19815",
-			demand: 2616.428212249903,
+			demand: 2615.428212249903,
 			competition: 5,
 			access: 54,
 		},
@@ -174,7 +174,7 @@ export const SITE_REFERENCE_SAMPLES: Record<
 		},
 		{
 			ward: "19996",
-			demand: 292.72636335845465,
+			demand: 291.72636335845465,
 			competition: 7,
 			access: 61,
 		},
@@ -266,7 +266,7 @@ export const SITE_REFERENCE_SAMPLES: Record<
 	"food|1": [
 		{
 			ward: "19753",
-			demand: 39509.3293210125,
+			demand: 39503.3293210125,
 			competition: 126,
 			access: 182,
 		},
@@ -278,19 +278,19 @@ export const SITE_REFERENCE_SAMPLES: Record<
 		},
 		{
 			ward: "19777",
-			demand: 17577.934983309664,
+			demand: 17572.934983309664,
 			competition: 231,
 			access: 258,
 		},
 		{
 			ward: "19789",
-			demand: 41220.602387194594,
+			demand: 41202.602387194594,
 			competition: 321,
 			access: 175,
 		},
 		{
 			ward: "19804",
-			demand: 5826.164301290259,
+			demand: 5824.164301290259,
 			competition: 0,
 			access: 163,
 		},
@@ -302,7 +302,7 @@ export const SITE_REFERENCE_SAMPLES: Record<
 		},
 		{
 			ward: "19815",
-			demand: 10453.712848999612,
+			demand: 10452.712848999612,
 			competition: 11,
 			access: 224,
 		},
@@ -404,13 +404,13 @@ export const SITE_REFERENCE_SAMPLES: Record<
 		},
 		{
 			ward: "19996",
-			demand: 1144.9054534338186,
+			demand: 1143.9054534338186,
 			competition: 7,
 			access: 154,
 		},
 		{
 			ward: "20014",
-			demand: 3755.4780690045945,
+			demand: 3754.4780690045945,
 			competition: 1,
 			access: 24,
 		},
@@ -496,7 +496,7 @@ export const SITE_REFERENCE_SAMPLES: Record<
 	"food|2": [
 		{
 			ward: "19753",
-			demand: 157968.31728405,
+			demand: 157945.31728405,
 			competition: 499,
 			access: 880,
 		},
@@ -508,31 +508,31 @@ export const SITE_REFERENCE_SAMPLES: Record<
 		},
 		{
 			ward: "19777",
-			demand: 70296.73993323866,
+			demand: 70269.73993323866,
 			competition: 458,
 			access: 906,
 		},
 		{
 			ward: "19789",
-			demand: 164685.40954877838,
+			demand: 164655.40954877838,
 			competition: 594,
 			access: 868,
 		},
 		{
 			ward: "19804",
-			demand: 23267.657205161035,
+			demand: 23265.657205161035,
 			competition: 9,
 			access: 551,
 		},
 		{
 			ward: "19813",
-			demand: 14739.908794399145,
+			demand: 14738.908794399145,
 			competition: 42,
 			access: 392,
 		},
 		{
 			ward: "19815",
-			demand: 41859.85139599845,
+			demand: 41850.85139599845,
 			competition: 89,
 			access: 793,
 		},
@@ -598,7 +598,7 @@ export const SITE_REFERENCE_SAMPLES: Record<
 		},
 		{
 			ward: "19930",
-			demand: 19577.45042677669,
+			demand: 19576.45042677669,
 			competition: 11,
 			access: 745,
 		},
@@ -634,13 +634,13 @@ export const SITE_REFERENCE_SAMPLES: Record<
 		},
 		{
 			ward: "19996",
-			demand: 4542.621813735274,
+			demand: 4541.621813735274,
 			competition: 7,
 			access: 398,
 		},
 		{
 			ward: "20014",
-			demand: 15012.912276018378,
+			demand: 15011.912276018378,
 			competition: 2,
 			access: 153,
 		},
@@ -726,7 +726,7 @@ export const SITE_REFERENCE_SAMPLES: Record<
 	"shopping|0.5": [
 		{
 			ward: "19753",
-			demand: 9876.082330253124,
+			demand: 9875.082330253124,
 			competition: 7,
 			access: 47,
 		},
@@ -738,13 +738,13 @@ export const SITE_REFERENCE_SAMPLES: Record<
 		},
 		{
 			ward: "19777",
-			demand: 4392.733745827416,
+			demand: 4391.733745827416,
 			competition: 13,
 			access: 72,
 		},
 		{
 			ward: "19789",
-			demand: 10327.400596798649,
+			demand: 10320.400596798649,
 			competition: 19,
 			access: 64,
 		},
@@ -762,7 +762,7 @@ export const SITE_REFERENCE_SAMPLES: Record<
 		},
 		{
 			ward: "19815",
-			demand: 2616.428212249903,
+			demand: 2615.428212249903,
 			competition: 2,
 			access: 54,
 		},
@@ -864,7 +864,7 @@ export const SITE_REFERENCE_SAMPLES: Record<
 		},
 		{
 			ward: "19996",
-			demand: 292.72636335845465,
+			demand: 291.72636335845465,
 			competition: 1,
 			access: 61,
 		},
@@ -956,7 +956,7 @@ export const SITE_REFERENCE_SAMPLES: Record<
 	"shopping|1": [
 		{
 			ward: "19753",
-			demand: 39509.3293210125,
+			demand: 39503.3293210125,
 			competition: 40,
 			access: 182,
 		},
@@ -968,19 +968,19 @@ export const SITE_REFERENCE_SAMPLES: Record<
 		},
 		{
 			ward: "19777",
-			demand: 17577.934983309664,
+			demand: 17572.934983309664,
 			competition: 46,
 			access: 258,
 		},
 		{
 			ward: "19789",
-			demand: 41220.602387194594,
+			demand: 41202.602387194594,
 			competition: 66,
 			access: 175,
 		},
 		{
 			ward: "19804",
-			demand: 5826.164301290259,
+			demand: 5824.164301290259,
 			competition: 2,
 			access: 163,
 		},
@@ -992,7 +992,7 @@ export const SITE_REFERENCE_SAMPLES: Record<
 		},
 		{
 			ward: "19815",
-			demand: 10453.712848999612,
+			demand: 10452.712848999612,
 			competition: 5,
 			access: 224,
 		},
@@ -1094,13 +1094,13 @@ export const SITE_REFERENCE_SAMPLES: Record<
 		},
 		{
 			ward: "19996",
-			demand: 1144.9054534338186,
+			demand: 1143.9054534338186,
 			competition: 1,
 			access: 154,
 		},
 		{
 			ward: "20014",
-			demand: 3755.4780690045945,
+			demand: 3754.4780690045945,
 			competition: 0,
 			access: 24,
 		},
@@ -1186,7 +1186,7 @@ export const SITE_REFERENCE_SAMPLES: Record<
 	"shopping|2": [
 		{
 			ward: "19753",
-			demand: 157968.31728405,
+			demand: 157945.31728405,
 			competition: 110,
 			access: 880,
 		},
@@ -1198,31 +1198,31 @@ export const SITE_REFERENCE_SAMPLES: Record<
 		},
 		{
 			ward: "19777",
-			demand: 70296.73993323866,
+			demand: 70269.73993323866,
 			competition: 105,
 			access: 906,
 		},
 		{
 			ward: "19789",
-			demand: 164685.40954877838,
+			demand: 164655.40954877838,
 			competition: 148,
 			access: 868,
 		},
 		{
 			ward: "19804",
-			demand: 23267.657205161035,
+			demand: 23265.657205161035,
 			competition: 6,
 			access: 551,
 		},
 		{
 			ward: "19813",
-			demand: 14739.908794399145,
+			demand: 14738.908794399145,
 			competition: 4,
 			access: 392,
 		},
 		{
 			ward: "19815",
-			demand: 41859.85139599845,
+			demand: 41850.85139599845,
 			competition: 33,
 			access: 793,
 		},
@@ -1288,7 +1288,7 @@ export const SITE_REFERENCE_SAMPLES: Record<
 		},
 		{
 			ward: "19930",
-			demand: 19577.45042677669,
+			demand: 19576.45042677669,
 			competition: 7,
 			access: 745,
 		},
@@ -1324,13 +1324,13 @@ export const SITE_REFERENCE_SAMPLES: Record<
 		},
 		{
 			ward: "19996",
-			demand: 4542.621813735274,
+			demand: 4541.621813735274,
 			competition: 1,
 			access: 398,
 		},
 		{
 			ward: "20014",
-			demand: 15012.912276018378,
+			demand: 15011.912276018378,
 			competition: 0,
 			access: 153,
 		},
@@ -1416,7 +1416,7 @@ export const SITE_REFERENCE_SAMPLES: Record<
 	"lodging|0.5": [
 		{
 			ward: "19753",
-			demand: 9876.082330253124,
+			demand: 9875.082330253124,
 			competition: 2,
 			access: 47,
 		},
@@ -1428,13 +1428,13 @@ export const SITE_REFERENCE_SAMPLES: Record<
 		},
 		{
 			ward: "19777",
-			demand: 4392.733745827416,
+			demand: 4391.733745827416,
 			competition: 12,
 			access: 72,
 		},
 		{
 			ward: "19789",
-			demand: 10327.400596798649,
+			demand: 10320.400596798649,
 			competition: 51,
 			access: 64,
 		},
@@ -1452,7 +1452,7 @@ export const SITE_REFERENCE_SAMPLES: Record<
 		},
 		{
 			ward: "19815",
-			demand: 2616.428212249903,
+			demand: 2615.428212249903,
 			competition: 0,
 			access: 54,
 		},
@@ -1554,7 +1554,7 @@ export const SITE_REFERENCE_SAMPLES: Record<
 		},
 		{
 			ward: "19996",
-			demand: 292.72636335845465,
+			demand: 291.72636335845465,
 			competition: 0,
 			access: 61,
 		},
@@ -1646,7 +1646,7 @@ export const SITE_REFERENCE_SAMPLES: Record<
 	"lodging|1": [
 		{
 			ward: "19753",
-			demand: 39509.3293210125,
+			demand: 39503.3293210125,
 			competition: 7,
 			access: 182,
 		},
@@ -1658,19 +1658,19 @@ export const SITE_REFERENCE_SAMPLES: Record<
 		},
 		{
 			ward: "19777",
-			demand: 17577.934983309664,
+			demand: 17572.934983309664,
 			competition: 107,
 			access: 258,
 		},
 		{
 			ward: "19789",
-			demand: 41220.602387194594,
+			demand: 41202.602387194594,
 			competition: 143,
 			access: 175,
 		},
 		{
 			ward: "19804",
-			demand: 5826.164301290259,
+			demand: 5824.164301290259,
 			competition: 0,
 			access: 163,
 		},
@@ -1682,7 +1682,7 @@ export const SITE_REFERENCE_SAMPLES: Record<
 		},
 		{
 			ward: "19815",
-			demand: 10453.712848999612,
+			demand: 10452.712848999612,
 			competition: 1,
 			access: 224,
 		},
@@ -1784,13 +1784,13 @@ export const SITE_REFERENCE_SAMPLES: Record<
 		},
 		{
 			ward: "19996",
-			demand: 1144.9054534338186,
+			demand: 1143.9054534338186,
 			competition: 0,
 			access: 154,
 		},
 		{
 			ward: "20014",
-			demand: 3755.4780690045945,
+			demand: 3754.4780690045945,
 			competition: 0,
 			access: 24,
 		},
@@ -1876,7 +1876,7 @@ export const SITE_REFERENCE_SAMPLES: Record<
 	"lodging|2": [
 		{
 			ward: "19753",
-			demand: 157968.31728405,
+			demand: 157945.31728405,
 			competition: 156,
 			access: 880,
 		},
@@ -1888,31 +1888,31 @@ export const SITE_REFERENCE_SAMPLES: Record<
 		},
 		{
 			ward: "19777",
-			demand: 70296.73993323866,
+			demand: 70269.73993323866,
 			competition: 169,
 			access: 906,
 		},
 		{
 			ward: "19789",
-			demand: 164685.40954877838,
+			demand: 164655.40954877838,
 			competition: 177,
 			access: 868,
 		},
 		{
 			ward: "19804",
-			demand: 23267.657205161035,
+			demand: 23265.657205161035,
 			competition: 2,
 			access: 551,
 		},
 		{
 			ward: "19813",
-			demand: 14739.908794399145,
+			demand: 14738.908794399145,
 			competition: 7,
 			access: 392,
 		},
 		{
 			ward: "19815",
-			demand: 41859.85139599845,
+			demand: 41850.85139599845,
 			competition: 15,
 			access: 793,
 		},
@@ -1978,7 +1978,7 @@ export const SITE_REFERENCE_SAMPLES: Record<
 		},
 		{
 			ward: "19930",
-			demand: 19577.45042677669,
+			demand: 19576.45042677669,
 			competition: 1,
 			access: 745,
 		},
@@ -2014,13 +2014,13 @@ export const SITE_REFERENCE_SAMPLES: Record<
 		},
 		{
 			ward: "19996",
-			demand: 4542.621813735274,
+			demand: 4541.621813735274,
 			competition: 0,
 			access: 398,
 		},
 		{
 			ward: "20014",
-			demand: 15012.912276018378,
+			demand: 15011.912276018378,
 			competition: 0,
 			access: 153,
 		},

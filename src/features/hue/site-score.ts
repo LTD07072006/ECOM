@@ -383,11 +383,17 @@ function wardAt(cells: WardCell[], point: Coordinates): WardCell | null {
 
 /* ----------------------------------------------------------------- pillars */
 
-type Raw = {
+type BusinessSample = {
+	/** Combined sample count, not legal entities. */
+	companies: number | null;
+	companyPoints: number | null;
+	establishments: number | null;
+};
+
+type Raw = BusinessSample & {
 	ward: string;
 	density: number | null;
 	proxy: number | null;
-	companies: number | null;
 	competitors: number;
 	main: number;
 	local: number;
@@ -407,9 +413,8 @@ function densityOf(ward: WardCell): number | null {
 }
 
 /**
- * Demand = centre-ward profile density × πr² + company points in the circle
- * (the 17-point sample; `sample:false` review points are excluded, as the
- * company filter does). `proxy` is the density term alone, so the two can be
+ * Demand = centre-ward profile density × πr² + sampled sites in the circle
+ * (OSM company points + Overture establishments; no review points). `proxy` is the density term alone, so the two can be
  * read apart. Competition is the recorded sector count, inverted downstream.
  */
 function rawPillars(
@@ -429,14 +434,18 @@ function rawPillars(
 		if (inSector(pointProperties(feature).kind, sector)) competitors += 1;
 	}
 
-	let companies: number | null = null;
+	let companyPoints = 0;
+	let establishments = 0;
 	if (data.companies) {
-		companies = 0;
 		for (const feature of pointsInRadius(data.companies, point, radiusKm)) {
-			if (pointProperties(feature).sample) companies += 1;
+			const props = feature.properties;
+			if (props?.sample === false) continue;
+			if (props?.siteType === "overture-place") establishments += 1;
+			else companyPoints += 1;
 		}
 	}
 
+	const companies = data.companies ? companyPoints + establishments : null;
 	let main = 0;
 	let local = 0;
 	for (const feature of roadsInRadius(data, point, radiusKm)) {
@@ -450,6 +459,8 @@ function rawPillars(
 		density,
 		proxy,
 		companies,
+		companyPoints: data.companies ? companyPoints : null,
+		establishments: data.companies ? establishments : null,
 		competitors,
 		main,
 		local,
@@ -578,11 +589,10 @@ function round(value: number, decimals: number): number {
 
 /* ------------------------------------------------------------------ result */
 
-export type SiteResult = {
+export type SiteResult = BusinessSample & {
 	pin: SitePin;
 	ward: string;
 	proxy: number | null;
-	companies: number | null;
 	competitors: number | null;
 	main: number | null;
 	local: number | null;
@@ -599,6 +609,8 @@ function blank(pin: SitePin, reason: SiteResult["reason"]): SiteResult {
 		ward: "",
 		proxy: null,
 		companies: null,
+		companyPoints: null,
+		establishments: null,
 		competitors: null,
 		main: null,
 		local: null,
@@ -641,6 +653,8 @@ function scoreOne(
 		ward: raw.ward,
 		proxy: raw.proxy === null ? null : round(raw.proxy, 2),
 		companies: raw.companies,
+		companyPoints: raw.companyPoints,
+		establishments: raw.establishments,
 		competitors: raw.competitors,
 		main: raw.main,
 		local: raw.local,

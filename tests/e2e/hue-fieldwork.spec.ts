@@ -124,7 +124,21 @@ test("Huế compares three centres, sectors, gaps and a map pin offline", async 
 	await expect(table.locator("tbody tr").nth(3).locator(".is-best")).toHaveText(
 		"26",
 	);
-	await expect(page.locator(".hue-site-conclusion")).toContainText("Highlands Coffee");
+	await expect(
+		table
+			.locator("tr")
+			.filter({ hasText: "Trong đó: điểm công ty OSM" })
+			.locator("td"),
+	).toHaveText(["1", "0", "0"]);
+	await expect(
+		table
+			.locator("tr")
+			.filter({ hasText: "Trong đó: cơ sở Overture" })
+			.locator("td"),
+	).toHaveText(["136", "147", "48"]);
+	await expect(page.locator(".hue-site-conclusion")).toContainText(
+		"Highlands Coffee",
+	);
 	await expect(page.locator(".hue-site-disclosure")).toHaveText(
 		"Chỉ số sàng lọc; OSM 03/12/2026, Overture 18/11/2026; dân số theo hồ sơ sắp xếp 2025",
 	);
