@@ -368,6 +368,12 @@ export function HueWorkspace() {
 					: { ...current, [next.dataset]: true },
 			);
 			setSelection(next);
+			if (active?.id === "hue-search")
+				requestAnimationFrame(() =>
+					document
+						.querySelector<HTMLButtonElement>(".hue-detail-bar button")
+						?.focus({ preventScroll: true }),
+				);
 			// A collapsed sheet would hide the new selection, so reopen it.
 			setSheet((current) => (current === "collapsed" ? "half" : current));
 		},

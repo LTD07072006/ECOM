@@ -174,6 +174,9 @@ test("Huế restores selection on reload, browser back and language switch", asy
 		await search.press("ArrowDown");
 		await search.press("Enter");
 		await expect(heading).toContainText(name);
+		await expect(page).toHaveURL(
+			(url) => url.searchParams.get("sel") === `wards:${code}`,
+		);
 	};
 	await choose("19753", "Phú Xuân");
 	await expect(page).toHaveURL(/sel=wards/);
@@ -190,6 +193,9 @@ test("Huế restores selection on reload, browser back and language switch", asy
 	}
 	await choose("19789", "Thuận Hóa");
 	await page.goBack();
+	await expect(page).toHaveURL(
+		(url) => url.searchParams.get("sel") === "wards:19753",
+	);
 	await expect(heading).toContainText("Phú Xuân");
 	await page.reload();
 	await expect(heading).toContainText("Phú Xuân");
@@ -391,7 +397,25 @@ test("Huế draws data received during SDK startup and supports keyboard drill-d
 	await expect(page.locator(".hue-detail")).toContainText(
 		"Chưa có điểm trong mẫu",
 	);
-	await page.getByRole("button", { name: "Bỏ lựa chọn" }).click();
+	await expect(page.locator(".hue-detail-bar button")).toBeFocused({
+		timeout: 2500,
+	});
+	await page.keyboard.press("Escape");
+	await expect(search).toBeFocused();
+	await expect(page.locator(".hue-focus")).toHaveCount(0);
+	await search.fill("cong ty");
+	await expect(options).toHaveCount(17);
+	for (let i = 0; i < 17; i++) {
+		await page.keyboard.press("ArrowDown");
+		await expect(search).toHaveAttribute(
+			"aria-activedescendant",
+			`hue-result-${i}`,
+		);
+	}
+	await page.keyboard.press("Enter");
+	await expect(page.locator(".hue-detail-bar button")).toBeFocused();
+	await page.keyboard.press("Escape");
+	await expect(search).toBeFocused();
 	await page.setViewportSize({ width: 390, height: 844 });
 	await search.fill("cong ty");
 	await expect(options).toHaveCount(17);
