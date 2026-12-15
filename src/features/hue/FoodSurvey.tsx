@@ -313,6 +313,7 @@ export function FoodSurvey({
 	onSave,
 }: FoodSurveyProps) {
 	const locale = useLocale();
+	const [storageError, setStorageError] = useState(false);
 	const copy = COPY[locale];
 	const uid = useId();
 	const [group, setGroup] = useState<(typeof dishGroups)[number]["id"] | "all">(
@@ -327,10 +328,13 @@ export function FoodSurvey({
 	const formRef = useRef<HTMLDivElement | null>(null);
 
 	useEffect(() => {
-		const loaded = parseFoodSurvey(
-			window.localStorage.getItem(foodSurveyStorageKey),
-		);
-		setStore(loaded);
+		try {
+			setStore(
+				parseFoodSurvey(window.localStorage.getItem(foodSurveyStorageKey)),
+			);
+		} catch {
+			setStorageError(true);
+		}
 		setDraft({ ...initialDraft(new Date().toISOString().slice(0, 10)) });
 	}, []);
 
@@ -407,7 +411,12 @@ export function FoodSurvey({
 
 	const commit = (next: FoodSurveyStore) => {
 		setStore(next);
-		window.localStorage.setItem(foodSurveyStorageKey, JSON.stringify(next));
+		try {
+			window.localStorage.setItem(foodSurveyStorageKey, JSON.stringify(next));
+			setStorageError(false);
+		} catch {
+			setStorageError(true);
+		}
 	};
 
 	const toggleDish = (id: string) =>
@@ -1021,7 +1030,13 @@ export function FoodSurvey({
 					</button>
 				</div>
 				<p aria-live="polite" className="hue-food-status">
-					{problem === null ? (status ?? "") : copy.problem[problem]}
+					{storageError
+						? locale === "vi"
+							? "Không cập nhật được bộ nhớ. Thay đổi chỉ trong phiên; dữ liệu cũ có thể vẫn còn."
+							: "Storage unavailable. Session changes only; old records may remain."
+						: problem === null
+							? (status ?? "")
+							: copy.problem[problem]}
 				</p>
 			</section>
 

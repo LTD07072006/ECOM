@@ -70,6 +70,8 @@ Hai bản ghi trùng khít (cùng tên, ngành, địa chỉ, tọa độ làm t
 
 Tên trường nguồn được dò theo danh sách ứng viên đã chuẩn hóa dấu (`TEN`, `TENDOANHNGHIEP`, `MADN`, `MASOTHUE`, `DIACHI`, `NGANH`, `LOAIHINH`…). Không dò được trường bắt buộc (`objectId`, `name`) thì lần chạy dừng với danh sách thuộc tính thật của trang — không tự bịa giá trị, cũng không đoán mò.
 
+Bắt buộc nhập tham chiếu văn bản cho phép xử lý (`--authorization`), ngày hợp lệ YYYY-MM-DD và thư mục đích mới. Đây là khai báo của người vận hành, không phải kiểm chứng giấy phép. Chỉ chấp nhận URL truy vấn chuẩn lớp 191, không kèm khóa. Trường `tenLoaiHinh` là loại hình doanh nghiệp, không dùng làm ngành kinh doanh.
+
 ## Không ghi đè tệp công bố
 
 `--out` trỏ vào `public/` (kể cả qua `resolve()`) bị từ chối. Lớp công ty đã công bố vẫn nguyên 17 điểm mẫu cộng 2 điểm cần duyệt, và hợp đồng lớp trong `src/features/hue/model.ts` (`id`, `name`, `kind`, `ward`) không đổi. Bài kiểm thử đối chiếu byte của `public/hue/companies.geojson` trước và sau khi bị từ chối.

@@ -14,7 +14,7 @@ const row = (
 ): GapRow => {
 	const ratio =
 		status === "known" && population && count !== null
-			? count / population
+			? population / count
 			: null;
 	return {
 		code,
@@ -58,27 +58,18 @@ describe("gap shortlists", () => {
 			row("3", "Phường Dày", "known", 12000, 30),
 			row("4", "Phường Đông", "known", 50000, 18),
 		]);
-		// population median = 40000, count median = 14; the upper-half median of
-		// four ratios averages the two highest (18/50000 and 30/12000).
-		expect(lists.thresholds).toEqual({
-			populationMedian: 40000,
-			countMedian: 14,
-			ratioThirdQuartile: (18 / 50000 + 30 / 12000) / 2,
-		});
-		// Only the 60k ward also stays at or under the median count of 14 (18 does not).
-		expect(lists.opportunity.map((pick) => pick.code)).toEqual(["1"]);
+		expect(lists.thresholds?.populationMedian).toBe(40000);
+		expect(lists.opportunity.map((p) => p.code)).toEqual(["1", "4"]);
 	});
 
-	test("saturation needs the upper ratio quartile and at least the median count", () => {
+	test("saturation sorts the fewest people per outlet first", () => {
 		const lists = gapShortlists([
 			row("1", "Phường A", "known", 20000, 2),
 			row("2", "Phường B", "known", 20000, 8),
 			row("3", "Phường C", "known", 20000, 14),
 			row("4", "Phường D", "known", 20000, 20),
 		]);
-		// ratio Q3 = (14/20000 + 20/20000) / 2, count median = 11: only the top ward
-		// clears both thresholds.
-		expect(lists.saturation.map((pick) => pick.code)).toEqual(["4"]);
+		expect(lists.saturation.map((p) => p.code)).toEqual(["4", "3", "2", "1"]);
 	});
 
 	test("lists stop at five rows and ties keep a stable order", () => {

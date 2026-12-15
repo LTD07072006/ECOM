@@ -114,16 +114,18 @@ const copy = {
 		gapLegend: "Chú giải lớp khoảng trống",
 		gapMissing: "Thiếu dữ liệu",
 		gapZero: "Ghi nhận 0 điểm",
-		gapKnown: "Tương quan điểm/người",
+		gapKnown: "Dân số / POI cùng ngành",
 		gapRamp: ["Thấp nhất", "Thấp", "Cao", "Cao nhất"],
 		gapZeroNote:
 			"Ô vàng là địa bàn không có điểm nào thuộc ngành này trong OSM nhưng có điểm ngành khác; đó không phải bằng chứng ngành vắng mặt.",
-		opportunityHeading: "Dân số cao, nguồn cung thấp",
-		opportunityHint: (population: string, count: string) =>
-			`Lọc địa bàn có dân số ≥ ${population} (trung vị) và số điểm ≤ ${count} (trung vị).`,
-		saturationHeading: "Nguồn cung dày",
-		saturationHint: (ratio: string, count: string) =>
-			`Lọc địa bàn có tương quan điểm/người ≥ ${ratio} (tứ phân vị ba) và số điểm ≥ ${count} (trung vị).`,
+		opportunityHeading: "Đông dân, ít điểm bán",
+		opportunityHint: (population: string) =>
+			"5 tỷ lệ người/điểm cao nhất trong nhóm dân số từ trung vị (" +
+			population +
+			") trở lên.",
+		saturationHeading: "Dấu hiệu bão hòa",
+		saturationHint:
+			"5 tỷ lệ người/điểm thấp nhất. Không phải kết luận về sức mua.",
 		listEmpty: "Chưa địa bàn nào đạt ngưỡng này.",
 		listPick: "Xem {name} trên bản đồ",
 		listMeta: (count: string, population: string) =>
@@ -132,7 +134,7 @@ const copy = {
 		method: [
 			[
 				"Nhu cầu",
-				"Mật độ dân số địa bàn tâm × diện tích hình tròn, cộng số điểm công ty trong vòng (điểm đánh dấu mẫu bị loại). Cột proxy chỉ là phần mật độ × diện tích.",
+				"Mật độ dân số địa bàn tâm × diện tích hình tròn, cộng số điểm công ty trong vòng (loại 2 điểm cần duyệt). Cột proxy chỉ là phần mật độ × diện tích.",
 			],
 			[
 				"Cạnh tranh",
@@ -232,16 +234,18 @@ const copy = {
 		gapLegend: "Gap layer legend",
 		gapMissing: "Missing data",
 		gapZero: "Zero points recorded",
-		gapKnown: "Points per resident",
+		gapKnown: "Residents / sector POI",
 		gapRamp: ["Lowest", "Low", "High", "Highest"],
 		gapZeroNote:
 			"Amber means the ward has no point of this sector in OSM but does have points of other sectors; that is not evidence the sector is absent.",
 		opportunityHeading: "High population, low supply",
-		opportunityHint: (population: string, count: string) =>
-			`Wards with population ≥ ${population} (median) and points ≤ ${count} (median).`,
-		saturationHeading: "Dense supply",
-		saturationHint: (ratio: string, count: string) =>
-			`Wards with points per resident ≥ ${ratio} (upper quartile) and points ≥ ${count} (median).`,
+		opportunityHint: (population: string) =>
+			"Top 5 residents per POI among wards at or above median population (" +
+			population +
+			").",
+		saturationHeading: "Possible saturation",
+		saturationHint:
+			"5 lowest resident-to-POI ratios. Not a measure of spending.",
 		listEmpty: "No ward reaches this threshold.",
 		listPick: "See {name} on the map",
 		listMeta: (count: string, population: string) =>
@@ -299,7 +303,7 @@ function pointPin(feature: GeoJSON.Feature): SitePin | null {
 }
 
 function samePin(a: SitePin, b: SitePin): boolean {
-	return a.lon === b.lon && a.lat === b.lat && a.name === b.name;
+	return a.lon === b.lon && a.lat === b.lat;
 }
 
 export const SiteComparison = memo(function SiteComparison({
@@ -369,7 +373,11 @@ export const SiteComparison = memo(function SiteComparison({
 			const pin = feature ? pointPin(feature) : null;
 			if (pin) resolved.push({ ...pin, name: pin.name || preset.name });
 		}
-		if (resolved.length) onPins(resolved);
+		if (resolved.length === 3) {
+			onSector("food");
+			onRadius(1);
+			onPins(resolved);
+		}
 		setQuery("");
 	};
 
@@ -384,87 +392,76 @@ export const SiteComparison = memo(function SiteComparison({
 	const scored = results.filter(
 		(result): result is SiteResult & { score: number } => result.score !== null,
 	);
-	const best = scored.reduce<SiteResult | null>(
-		(top, result) =>
-			!top || (result.score ?? 0) > (top.score ?? 0) ? result : top,
-		null,
-	);
 	const ranked = [...scored].sort((a, b) => b.score - a.score);
-	const sampleSize = results.reduce(
-		(size, result) => Math.max(size, result.sampleSize),
-		0,
-	);
-
+	const leaders = ranked.filter((r) => r.score === ranked[0].score);
+	const sampleSize = Math.max(0, ...results.map((r) => r.referenceSize));
+	const metric = (
+		label: string,
+		get: (r: SiteResult) => number | null,
+		digits = 0,
+		inverse = false,
+	) => {
+		const values = scored.map(get).filter((v): v is number => v !== null);
+		const top = inverse ? Math.min(...values) : Math.max(...values);
+		return {
+			label,
+			cell: (r: SiteResult) => {
+				const value = get(r);
+				const str = decimals(value, digits);
+				return scored.length > 1 && r.score !== null && value === top ? (
+					<strong className="hue-site-num is-best">{str}</strong>
+				) : (
+					str
+				);
+			},
+		};
+	};
 	const rows = [
-		{ key: "ward", label: text.ward, cell: (r: SiteResult) => r.ward || "—" },
 		{
-			key: "proxy",
-			label: text.proxy,
-			cell: (r: SiteResult) => decimals(r.proxy, 0),
+			label: text.ward,
+			cell: (r: SiteResult) => gaps.find((g) => g.code === r.ward)?.name || "—",
 		},
+		metric(text.proxy, (r) => r.proxy),
+		metric(text.companies, (r) => r.companies),
+		metric(text.competitors, (r) => r.competitors, 0, true),
+		metric(text.main, (r) => r.main),
+		metric(text.local, (r) => r.local),
+		metric(text.percentileDemand, (r) => r.percentiles?.demand ?? null, 2),
+		metric(
+			text.percentileCompetition,
+			(r) => r.percentiles?.competition ?? null,
+			2,
+		),
+		metric(text.percentileAccess, (r) => r.percentiles?.access ?? null, 2),
 		{
-			key: "companies",
-			label: text.companies,
-			cell: (r: SiteResult) => decimals(r.companies, 0),
-		},
-		{
-			key: "competitors",
-			label: text.competitors,
-			cell: (r: SiteResult) => decimals(r.competitors, 0),
-		},
-		{
-			key: "main",
-			label: text.main,
-			cell: (r: SiteResult) => decimals(r.main, 0),
-		},
-		{
-			key: "local",
-			label: text.local,
-			cell: (r: SiteResult) => decimals(r.local, 0),
-		},
-		{
-			key: "pctDemand",
-			label: text.percentileDemand,
-			cell: (r: SiteResult) => decimals(r.percentiles?.demand ?? null, 0),
-		},
-		{
-			key: "pctCompetition",
-			label: text.percentileCompetition,
-			cell: (r: SiteResult) => decimals(r.percentiles?.competition ?? null, 0),
-		},
-		{
-			key: "pctAccess",
-			label: text.percentileAccess,
-			cell: (r: SiteResult) => decimals(r.percentiles?.access ?? null, 0),
-		},
-		{
-			key: "status",
 			label: text.status,
 			cell: (r: SiteResult) => (r.reason ? text.reason[r.reason] : text.ok),
 		},
 		{
-			key: "sample",
 			label: text.sample,
-			cell: (r: SiteResult) => decimals(r.sampleSize, 0),
+			cell: (r: SiteResult) => decimals(r.referenceSize || null, 0),
 		},
-	] as const;
-
+	];
 	const conclusion =
-		ranked.length >= 2
-			? text.conclusionLead(
-					ranked[0].pin.name,
-					decimals(ranked[0].score, 1),
-					ranked[1].pin.name,
-					decimals(ranked[0].score - ranked[1].score, 1),
-				)
-			: ranked.length === 1
-				? text.conclusionSingle(
+		leaders.length > 1
+			? (locale === "vi" ? "Đồng hạng cao nhất: " : "Tied for first: ") +
+				leaders.map((r) => r.pin.name).join(", ") +
+				" · " +
+				decimals(leaders[0].score, 2)
+			: ranked.length >= 2
+				? text.conclusionLead(
 						ranked[0].pin.name,
-						decimals(ranked[0].score, 1),
+						decimals(ranked[0].score, 2),
+						ranked[1].pin.name,
+						decimals(ranked[0].score - ranked[1].score, 2),
 					)
-				: text.conclusionNone;
+				: ranked.length === 1
+					? text.conclusionSingle(
+							ranked[0].pin.name,
+							decimals(ranked[0].score, 1),
+						)
+					: text.conclusionNone;
 
-	const ratioDigits = (value: number) => (Math.abs(value) >= 1 ? 2 : 4);
 	const missingColor =
 		gaps.find((row) => row.status === "missing")?.color ?? wardMissingColor;
 	const zeroColor =
@@ -475,7 +472,11 @@ export const SiteComparison = memo(function SiteComparison({
 			<header className="hue-site-head">
 				<h2 id="hue-site-heading">{text.heading}</h2>
 				<p className="hue-hint">{text.lede}</p>
-				<p className="hue-site-disclosure">{disclosure}</p>
+				<p className="hue-site-disclosure">
+					{locale === "vi"
+						? disclosure
+						: "Screening index; OSM snapshot 3 Dec 2026; population from the 2025 administrative reorganisation profiles"}
+				</p>
 			</header>
 
 			<fieldset className="hue-site-group">
@@ -613,7 +614,7 @@ export const SiteComparison = memo(function SiteComparison({
 											scope="col"
 										>
 											{result.pin.name}
-											{best && samePin(best.pin, result.pin) ? (
+											{leaders.some((r) => r === result) ? (
 												<span className="hue-site-besttag">{text.best}</span>
 											) : null}
 										</th>
@@ -622,11 +623,11 @@ export const SiteComparison = memo(function SiteComparison({
 							</thead>
 							<tbody>
 								{rows.map((row) => (
-									<tr key={row.key}>
+									<tr key={row.label}>
 										<th scope="row">{row.label}</th>
 										{results.map((result) => (
 											<td
-												key={`${row.key}-${result.pin.name}-${result.pin.lon}`}
+												key={result.pin.lon + ":" + result.pin.lat}
 												className="hue-site-num"
 											>
 												{row.cell(result)}
@@ -640,12 +641,12 @@ export const SiteComparison = memo(function SiteComparison({
 										<td
 											key={`score-${result.pin.name}-${result.pin.lon}`}
 											className={
-												best && samePin(best.pin, result.pin)
+												leaders.some((r) => r === result)
 													? "hue-site-num is-best"
 													: "hue-site-num"
 											}
 										>
-											{decimals(result.score, 1)}
+											{decimals(result.score, 2)}
 										</td>
 									))}
 								</tr>
@@ -706,8 +707,7 @@ export const SiteComparison = memo(function SiteComparison({
 								<p className="hue-hint">
 									{lists.thresholds
 										? text.opportunityHint(
-												decimals(lists.thresholds.populationMedian, 0),
-												decimals(lists.thresholds.countMedian, 0),
+												decimals(lists.thresholds.populationMedian, 1),
 											)
 										: text.listEmpty}
 								</p>
@@ -734,15 +734,7 @@ export const SiteComparison = memo(function SiteComparison({
 							<section aria-labelledby="hue-site-saturation">
 								<h4 id="hue-site-saturation">{text.saturationHeading}</h4>
 								<p className="hue-hint">
-									{lists.thresholds
-										? text.saturationHint(
-												decimals(
-													lists.thresholds.ratioThirdQuartile,
-													ratioDigits(lists.thresholds.ratioThirdQuartile),
-												),
-												decimals(lists.thresholds.countMedian, 0),
-											)
-										: text.listEmpty}
+									{lists.thresholds ? text.saturationHint : text.listEmpty}
 								</p>
 								<ul className="hue-site-picks">
 									{lists.saturation.map((pick) => (

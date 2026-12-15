@@ -1,0 +1,157 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+	drawField,
+	fieldGeometry,
+	fitField,
+	passportKey,
+	readStops,
+	resolveStops,
+	stopIds,
+} from "./fieldwork";
+import { screenCoordinates } from "./map-tools";
+import type { Data, Selection } from "./model";
+import type { ShareSelection } from "./share-state";
+import { marketGaps, type Sector, type SitePin } from "./site-score";
+import type { WemapMap } from "./wemap-map";
+
+export type FieldMode = "map" | "sites" | "discover";
+
+export function useFieldwork(data: Data, map: WemapMap | null) {
+	const [mode, setMode] = useState<FieldMode>("map");
+	const [pins, setPins] = useState<SitePin[]>([]);
+	const [sector, setSector] = useState<Sector>("food");
+	const [radius, setRadius] = useState(1);
+	const [gap, setGap] = useState(false);
+	const [placing, setPlacing] = useState(false);
+	const [places, setPlaces] = useState<Selection[]>([]);
+	const [refs, setRefs] = useState<ShareSelection[]>([]);
+	const [privateSession, setPrivateSession] = useState(false);
+	const saved = useMemo(() => resolveStops(refs, data), [refs, data]);
+	useEffect(() => {
+		try {
+			setRefs(readStops(localStorage.getItem(passportKey)));
+		} catch {
+			setPrivateSession(true);
+		}
+	}, []);
+	const updateStops = useCallback((next: Selection[]) => {
+		const ids = stopIds(next);
+		setRefs(ids);
+		try {
+			if (ids.length) localStorage.setItem(passportKey, JSON.stringify(ids));
+			else localStorage.removeItem(passportKey);
+			setPrivateSession(false);
+		} catch {
+			setPrivateSession(true);
+		}
+	}, []);
+	const save = useCallback(
+		(s: Selection) => updateStops([...saved, s]),
+		[saved, updateStops],
+	);
+	const show = useCallback(
+		(list: Selection[]) => {
+			setPlaces(list);
+			fitField(map, fieldGeometry([], 0, list));
+		},
+		[map],
+	);
+	const changeMode = (next: FieldMode) => {
+		setPlacing(false);
+		setMode(next);
+	};
+	const geometry = useMemo(
+		() =>
+			fieldGeometry(
+				mode === "sites" ? pins : [],
+				radius,
+				mode === "discover" ? places : [],
+			),
+		[mode, pins, radius, places],
+	);
+	useEffect(() => drawField(map, geometry), [geometry, map]);
+	const changePins = (next: SitePin[]) => {
+		setPins(next);
+		setPlacing(false);
+		if (next.length) fitField(map, fieldGeometry(next, radius, []));
+	};
+	useEffect(() => {
+		if (!placing || !map) return;
+		const canvas = map.getCanvas();
+		const capture = (event: MouseEvent) => {
+			if (event.button !== 0) return;
+			event.preventDefault();
+			event.stopImmediatePropagation();
+			const point = screenCoordinates(map, event.offsetX, event.offsetY);
+			if (!point) return;
+			setPlacing(false);
+			setPins((current) =>
+				current.length >= 3 ||
+				current.some((p) => p.lon === point.lon && p.lat === point.lat)
+					? current
+					: [
+							...current,
+							{
+								...point,
+								name: `${point.lat.toFixed(5)}, ${point.lon.toFixed(5)}`,
+							},
+						],
+			);
+		};
+		const cancel = (event: KeyboardEvent) => {
+			if (event.key === "Escape") setPlacing(false);
+		};
+		canvas.addEventListener("click", capture, true);
+		window.addEventListener("keydown", cancel);
+		return () => {
+			canvas.removeEventListener("click", capture, true);
+			window.removeEventListener("keydown", cancel);
+		};
+	}, [map, placing]);
+	const gapActive = mode === "sites" && gap;
+	const painted = useMemo(() => {
+		if (!gapActive || !data.wards) return data;
+		const colors = new Map(
+			marketGaps(data, sector).map((row) => [row.code, row.color]),
+		);
+		return {
+			...data,
+			wards: {
+				...data.wards,
+				features: data.wards.features.map((ward) => ({
+					...ward,
+					properties: {
+						...ward.properties,
+						fillColor: colors.get(ward.properties?.code),
+					},
+				})),
+			},
+		};
+	}, [gapActive, data, sector]);
+	return {
+		mode,
+		changeMode,
+		painted,
+		placing,
+		setPlacing,
+		gapActive,
+		sites: {
+			pins,
+			onPins: changePins,
+			sector,
+			onSector: setSector,
+			radiusKm: radius,
+			onRadius: setRadius,
+			gap,
+			onGap: setGap,
+			onFit: () => fitField(map, geometry),
+		},
+		discovery: {
+			onShow: show,
+			onSave: save,
+			saved,
+			onChange: updateStops,
+			privateSession,
+		},
+	};
+}

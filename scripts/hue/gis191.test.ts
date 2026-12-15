@@ -122,6 +122,8 @@ function run(
 		join(root, "scripts/hue/gis191.py"),
 		"--source-date",
 		"2026-12-15",
+		"--authorization",
+		"synthetic-fixtures",
 		"--wards",
 		wards(join(target.pages, "..")),
 		...(args.pages === null ? [] : ["--pages", args.pages ?? target.pages]),
@@ -155,6 +157,44 @@ afterAll(() => {
 });
 
 describe("gis191 staged import", () => {
+	test("matches published layer 191 aliases", () => {
+		const target = stage({
+			0: {
+				features: [
+					{
+						attributes: {
+							OBJECTID: 1,
+							maDoanhNghiep: "001",
+							ten: "A",
+							tenLoaiHinh: "TNHH",
+							diaDiem: "B",
+						},
+						geometry: { x: 107.001, y: 16.002 },
+					},
+				],
+			},
+		});
+		expect(run(target).features?.[0].properties).toMatchObject({
+			name: "A",
+			kind: "TNHH",
+			enterpriseCode: "001",
+			address: "B",
+		});
+	});
+	test("refuses missing permission, invalid dates, noncanonical provenance or an existing output", () => {
+		for (const pair of [
+			["--authorization", "  "],
+			["--source-date", "2026-02-29"],
+			["--source-url", "https://example.org/"],
+		]) {
+			const t = stage({ 0: { features: [inside(1)] } });
+			expect(run(t, pair).exitCode).toBe(2);
+			expect(existsSync(t.out)).toBe(false);
+		}
+		const t = stage({ 0: { features: [inside(1)] } });
+		expect(run(t).exitCode).toBe(0);
+		expect(run(t).exitCode).toBe(2);
+	});
 	test("imports two full pages and a short page in OBJECTID order", () => {
 		const target = stage({
 			0: { features: fullPage(1) },
@@ -179,7 +219,7 @@ describe("gis191 staged import", () => {
 			mode: "staged-offline",
 			date: "2026-12-15",
 			rights: "not-found",
-			authorization: null,
+			authorization: "synthetic-fixtures",
 		});
 		const ids =
 			result.features?.map((feature) => Number(feature.properties.sourceId)) ??

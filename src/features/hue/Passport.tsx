@@ -188,6 +188,7 @@ export function Passport({
 	onChange,
 }: PassportProps) {
 	const locale = useLocale();
+	const [storageError, setStorageError] = useState(false);
 	const text = copy[locale];
 	const headingId = useId();
 	const [rain, setRain] = useState(false);
@@ -198,9 +199,13 @@ export function Passport({
 
 	useEffect(() => {
 		if (typeof window === "undefined") return;
-		const stored = parseFeedback(
-			window.localStorage.getItem(feedbackStorageKey),
-		);
+		let stored: Feedback;
+		try {
+			stored = parseFeedback(window.localStorage.getItem(feedbackStorageKey));
+		} catch {
+			setStorageError(true);
+			return;
+		}
 		setFeedback(stored);
 		setDrafts(
 			Object.fromEntries(
@@ -217,8 +222,9 @@ export function Passport({
 		if (typeof window === "undefined") return;
 		try {
 			window.localStorage.setItem(feedbackStorageKey, serializeFeedback(next));
+			setStorageError(false);
 		} catch {
-			// A full or blocked store keeps the answers in memory only.
+			setStorageError(true);
 		}
 	};
 
@@ -297,6 +303,13 @@ export function Passport({
 
 	return (
 		<section className="hue-passport" aria-labelledby={headingId}>
+			{storageError && (
+				<p role="alert">
+					{locale === "vi"
+						? "Không cập nhật được bộ nhớ. Thay đổi chỉ trong phiên; phản hồi cũ có thể vẫn còn."
+						: "Storage unavailable. Session changes only; old answers may remain."}
+				</p>
+			)}
 			<header className="hue-passport-head">
 				<h2 id={headingId}>{text.heading}</h2>
 				<p className="hue-hint">{text.lede}</p>
@@ -600,7 +613,7 @@ export function Passport({
 					</>
 				)}
 				<p className="sr-only" role="status" aria-live="polite">
-					{status}
+					{!storageError && status}
 				</p>
 			</section>
 

@@ -14,6 +14,83 @@
 	color: var(--lane-ink);
 }
 
+.hue-default-rail:not([hidden]) {
+	display: contents;
+}
+.hue-hero,
+.hue-field-heading,
+.hue-field-nav {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+}
+.hue-hero,
+.hue-field-heading {
+	justify-content: space-between;
+}
+.hue-field-nav button {
+	font: inherit;
+	font-size: 0.875rem;
+	font-weight: 600;
+	color: var(--lane-ink);
+	background: var(--lane-card);
+	border: 1px solid var(--lane-rule-strong);
+	border-radius: 6px;
+	padding: 0.5rem 0.75rem;
+	min-height: 2.625rem;
+	cursor: pointer;
+}
+.hue-field-nav button:hover {
+	background: var(--lane-teal-tint);
+}
+.hue-field-nav button[aria-pressed="true"] {
+	background: var(--lane-ink);
+	color: var(--lane-card);
+}
+.hue-fieldwork {
+	display: grid;
+	gap: 0.75rem;
+	grid-template-columns: minmax(0, 1fr);
+	max-width: 108rem;
+	margin: 1.25rem auto;
+	scroll-margin-top: 7rem;
+	overflow-wrap: anywhere;
+}
+.hue-fieldwork :where(fieldset, input, select, textarea) {
+	min-width: 0;
+	max-width: 100%;
+}
+.hue-field-heading {
+	padding-block: 0.6rem;
+	border-top: 2px solid var(--lane-ink);
+}
+.hue-field-heading h2 {
+	font-size: 1.25rem;
+	margin: 0;
+}
+.hue-field-controls {
+	display: grid;
+	gap: 0.5rem;
+}
+.hue-field-controls .hue-retry[aria-pressed="true"] {
+	background: var(--lane-ink);
+	color: var(--lane-card);
+}
+.hue-layout[data-placing="true"] canvas {
+	cursor: crosshair;
+}
+@media (max-width: 59.999rem) {
+	.hue-layout[data-field="true"] {
+		grid-template-areas: "search" "tools" "stage";
+	}
+	.hue-field-controls {
+		grid-area: tools;
+	}
+	.hue-field-nav button {
+		flex: 1 1 auto;
+	}
+}
 .hue-hero {
 	max-width: 108rem;
 	margin: 0 auto clamp(0.75rem, 1.6vw, 1.25rem);

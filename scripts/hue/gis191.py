@@ -21,7 +21,7 @@ inside `public/` is refused: this importer never replaces a published file.
 
 Usage:
     python3 scripts/hue/gis191.py --pages /tmp/hue191 --out /tmp/hue191-out \
-        --source-date 2026-12-15
+        --source-date 2026-12-15 --authorization APPROVAL-REF
 
     --fetch-plan URLS   print the staged page URLs (offsets 0,200,400 …) and
                         exit; no network access, no output written
@@ -41,6 +41,7 @@ import argparse
 import json
 import unicodedata
 from collections import Counter
+from datetime import date
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlencode
@@ -87,9 +88,10 @@ FIELD_ALIASES = {
         "tengiaodich",
         "name",
     ),
-    "kind": ("nganh", "nganhnghe", "loaihinh", "loainganh", "loai", "kind"),
+    "kind": ("nganh", "nganhnghe", "tenloaihinh", "loaihinh", "loainganh", "loai", "kind"),
     "address": ("diachi", "diachihientai", "diachitruso", "diadiem", "address"),
     "enterpriseCode": (
+        "madoanhnghiep",
         "madn",
         "masodn",
         "masothue",
@@ -488,6 +490,15 @@ def main() -> int:
         )
     if not args.source_date:
         return refuse("--source-date is required; every point carries its source date")
+    if not (args.authorization or "").strip():
+        return refuse("--authorization must reference written permission for staging")
+    try:
+        if date.fromisoformat(args.source_date).isoformat() != args.source_date:
+            raise ValueError
+    except ValueError:
+        return refuse("--source-date must be a valid YYYY-MM-DD date")
+    if args.source_url != f"{SERVICE}/query":
+        return refuse("--source-url must be the canonical layer 191 query URL")
     if not args.out:
         return refuse("--out is required; nothing is written into public/ by default")
     target = args.out.resolve()
@@ -496,6 +507,8 @@ def main() -> int:
         return refuse(
             f"--out {args.out} is inside public/; published files are not replaced"
         )
+    if target.exists():
+        return refuse("--out must be a new directory")
     if args.pages is None:
         return refuse(
             "offline mode; pass --pages DIR with staged page-<offset>.json files"
@@ -519,7 +532,7 @@ def main() -> int:
         rows, fields, wards, {"url": args.source_url, "date": args.source_date}
     )
 
-    args.out.mkdir(parents=True, exist_ok=True)
+    args.out.mkdir(parents=True, mode=0o700)
     (args.out / "points.geojson").write_text(
         json.dumps(
             {"type": "FeatureCollection", "features": built["features"]},
