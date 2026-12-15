@@ -11,11 +11,13 @@ Kiểm tra ngày 15/12/2026, trên nền ECOM `fd707c5`. Câu hỏi: trong mỗi
 
 [HOT Raw Data API – đường](https://production-raw-data-api.s3.amazonaws.com/ISO3/VNM/_layers/osm/roads.parquet) và [POI](https://production-raw-data-api.s3.amazonaws.com/ISO3/VNM/_layers/osm/points_of_interest.parquet), ảnh chụp tệp 03/12/2026, tọa độ CRS84 (kinh độ, vĩ độ). Lọc DuckDB theo `adm1_pcode='VN411'` (Thua Thien Hue, nhãn cũ) được 31.046 đoạn và 3.033 POI **trước** kiểm tra không gian. Chỉ 3.092 đoạn có `name`; 1.230 POI thiếu cả `name` và `name_vi`. Cắt theo hình học mới, không lấy huyện cũ làm xã. Đếm đoạn, không phải phố duy nhất. Nhận diện kiệt/ngõ/ngách/hẻm theo tên không bao quát các lối không tên; đường dân cư hoặc dịch vụ không mặc nhiên là kiệt.
 
+Sau khi giao với hợp 40 đa giác, tệp công bố còn **30.444 đoạn** (3.053 đoạn có tên, 259 đoạn kiệt/ngõ/ngách/hẻm có tên) và **2.936 POI** ở 38/40 địa bàn; tệp công ty tách riêng có 17 điểm mẫu và 2 điểm chờ duyệt. Dùng đúng các số sau cắt này trong slide và biên bản; [quy tắc xử lý](../../public/hue/OSM.md) ghi lại từng bước loại. Số trước cắt chỉ để đối chiếu quy trình.
+
 © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), qua HOT. Phần trích và biến đổi dữ liệu OSM được cung cấp theo [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), giữ thông báo nguồn, liên kết giấy phép và tệp dữ liệu máy đọc được. Dữ liệu hành chính ghi nguồn riêng như trên.
 
 ## Công ty: phân biệt địa điểm và hồ sơ đăng ký
 
-[GIS Huế, lớp 191 – Trụ sở doanh nghiệp](https://gishue.hue.gov.vn/server/rest/services/BanDoNenHC_2026/BanDoNenHanhChinh_TPHue_2026_Final/MapServer/191) trả về 3.182 OBJECTID khi truy vấn `returnIdsOnly`. Truy vấn thuộc tính và hình học hết thời gian trong lần kiểm tra; chưa xác nhận trùng mã, độ chính xác hay quyền phát hành lại. Không sao chép, không quy đổi số ID thành số doanh nghiệp.
+[GIS Huế, lớp 191 – Trụ sở doanh nghiệp](https://gishue.hue.gov.vn/server/rest/services/BanDoNenHC_2026/BanDoNenHanhChinh_TPHue_2026_Final/MapServer/191) từng trả về 3.182 OBJECTID khi truy vấn `returnIdsOnly` trong [khảo sát trước](hue-roadmap-sources.md). [Lần kiểm tra lại](hue-site-scoring.md) không tái lập được số này: cả năm truy vấn đếm đều hết thời gian chờ. Truy vấn thuộc tính và hình học hết thời gian trong lần kiểm tra; chưa xác nhận trùng mã, độ chính xác hay quyền phát hành lại. Không sao chép, không quy đổi số ID thành số doanh nghiệp.
 
 Phương án mở kiểm tra trực tiếp trên POI HOT ở trên: 34 node có `name` bắt đầu bằng “Công ty” không phân biệt hoa thường, 17 tên và 19 vị trí khác nhau, toàn bộ nằm trong hợp 40 đa giác. Nhiều tên trùng tọa độ hoặc rất gần nhau. Đây là mẫu địa điểm thiên về ngành tôn thép, **không phải danh bạ đầy đủ**, không xác nhận trụ sở, tình trạng pháp lý hay hoạt động. Không gán tâm xã cho công ty. Có thể kiểm tra từng node qua liên kết OSM.
 

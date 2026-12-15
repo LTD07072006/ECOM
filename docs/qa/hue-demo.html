@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Huế · Chấm vị trí, so sánh ba quán mẫu và khoảng trống thị trường</title>
+<meta name="description" content="Bộ slide demo offline cho luồng chấm vị trí trên bản đồ Huế: dữ liệu công khai, cách tính phân vị, ba quán mẫu và giới hạn bằng chứng." />
+<style>
+  :root {
+    --ink: #1b2430;
+    --muted: #5a6675;
+    --paper: #fbf8f2;
+    --card: #ffffff;
+    --line: #dcd4c6;
+    --teal: #0f5257;
+    --teal-soft: #eaf6f1;
+    --teal-mid: #3f9e95;
+    --amber: #b3742a;
+    --amber-soft: #fdf2e2;
+    --rose: #8c2f4b;
+    --gray: #d9d5cb;
+    --radius: 14px;
+    --shadow: 0 1px 2px rgba(27, 36, 48, .06), 0 12px 32px rgba(27, 36, 48, .07);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font: 16px/1.6 -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .deck { max-width: 1080px; margin: 0 auto; padding: 28px 20px 64px; }
+  .slide {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: clamp(20px, 3vw, 40px);
+    margin: 0 0 26px;
+  }
+  .slide--plain { background: transparent; border: 0; box-shadow: none; padding-left: 0; padding-right: 0; }
+  .eyebrow {
+    display: inline-block;
+    font-size: 12px;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--teal);
+    background: var(--teal-soft);
+    border-radius: 999px;
+    padding: 4px 12px;
+    margin-bottom: 14px;
+  }
+  h1, h2, h3 { margin: 0 0 12px; line-height: 1.2; }
+  h1 {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: clamp(30px, 5vw, 48px);
+    font-weight: 600;
+    letter-spacing: -.01em;
+  }
+  h2 {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: clamp(22px, 3.2vw, 30px);
+    font-weight: 600;
+  }
+  h3 { font-size: 17px; font-weight: 650; }
+  p { margin: 0 0 12px; }
+  p.lead { font-size: clamp(17px, 2.2vw, 20px); color: var(--muted); max-width: 62ch; }
+  small, .small { font-size: 13px; color: var(--muted); }
+  a { color: var(--teal); text-underline-offset: 2px; }
+  a:focus-visible, button:focus-visible { outline: 3px solid var(--teal-mid); outline-offset: 2px; border-radius: 4px; }
+  code {
+    font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    background: #f4efe6;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    padding: 1px 5px;
+  }
+  .meta { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 4px; padding: 0; list-style: none; }
+  .meta li {
+    font-size: 13px;
+    border: 1px solid var(--line);
+    background: #fffdf8;
+    border-radius: 999px;
+    padding: 5px 11px;
+    color: var(--muted);
+  }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin: 20px 0 8px; }
+  .stat { border: 1px solid var(--line); border-left: 4px solid var(--teal); border-radius: 10px; padding: 12px 14px; background: #fffdf8; }
+  .stat b { display: block; font: 600 26px/1.15 Georgia, serif; color: var(--teal); font-variant-numeric: tabular-nums; }
+  .stat span { font-size: 13px; color: var(--muted); }
+  .flow { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin: 18px 0 6px; padding: 0; list-style: none; counter-reset: step; }
+  .flow li {
+    counter-increment: step;
+    position: relative;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 16px 16px 14px 58px;
+    background: linear-gradient(180deg, #fff, #fffdf8);
+  }
+  .flow li::before {
+    content: counter(step);
+    position: absolute;
+    left: 16px;
+    top: 16px;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--teal);
+    color: #fff;
+    font-weight: 700;
+    font-size: 14px;
+    display: grid;
+    place-items: center;
+  }
+  .flow strong { display: block; margin-bottom: 4px; }
+  .flow span { font-size: 14px; color: var(--muted); }
+  .table-wrap { overflow-x: auto; margin: 14px 0 6px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 620px; }
+  caption { text-align: left; font-size: 13px; color: var(--muted); padding: 0 0 8px; }
+  th, td { padding: 9px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+  thead th { background: #f4efe6; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: #4a5563; border-bottom: 2px solid var(--line); }
+  tbody tr:nth-child(even) { background: #fdfbf6; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .pill { display: inline-block; font-size: 12px; border-radius: 999px; padding: 2px 9px; background: var(--teal-soft); color: var(--teal); border: 1px solid #cfe6dd; }
+  .pill--amber { background: var(--amber-soft); color: #8a5a1c; border-color: #f0d9b6; }
+  .pill--rose { background: #fbeef2; color: var(--rose); border-color: #edd3dc; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+  .panel { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; background: #fffdf8; }
+  .panel h3 { margin-bottom: 6px; }
+  ul.tight { margin: 6px 0 0; padding-left: 20px; }
+  ul.tight li { margin-bottom: 6px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0 0; padding: 0; list-style: none; font-size: 13px; }
+  .legend li { display: flex; align-items: center; gap: 7px; }
+  .swatch { width: 18px; height: 12px; border-radius: 3px; border: 1px solid rgba(0,0,0,.12); }
+  .warn { border-left: 4px solid var(--amber); background: var(--amber-soft); border-radius: 10px; padding: 12px 14px; }
+  .ok { border-left: 4px solid var(--teal-mid); background: var(--teal-soft); border-radius: 10px; padding: 12px 14px; }
+  .formula { font: 14px/1.7 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: #f4efe6; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; overflow-x: auto; }
+  footer.slide { font-size: 13px; color: var(--muted); }
+  .sources { columns: 2; column-gap: 26px; font-size: 13.5px; }
+  .sources li { margin-bottom: 9px; break-inside: avoid; }
+  @media (max-width: 640px) {
+    .sources { columns: 1; }
+    .deck { padding: 16px 12px 44px; }
+  }
+  @media print {
+    @page { size: A4; margin: 14mm 12mm; }
+    body { background: #fff; font-size: 11.5pt; }
+    .deck { max-width: none; padding: 0; }
+    .slide {
+      box-shadow: none;
+      border: 1px solid #cfc7b8;
+      margin: 0 0 10mm;
+      break-after: page;
+      page-break-after: always;
+      padding: 8mm;
+    }
+    .slide:last-child { break-after: auto; page-break-after: auto; }
+    .slide--plain { border: 0; padding-left: 0; padding-right: 0; }
+    .stat, .panel, .flow li, tr, .warn, .ok, .formula { break-inside: avoid; page-break-inside: avoid; }
+    a { color: #08464a; text-decoration: none; }
+    table { min-width: 0; }
+    .table-wrap { overflow: visible; }
+  }
+</style>
+</head>
+<body>
+<main class="deck">
+
+  <section class="slide">
+    <span class="eyebrow">Demo offline · dữ liệu công khai</span>
+    <h1>Huế: chấm vị trí, so sánh ba quán mẫu, đọc khoảng trống thị trường</h1>
+    <p class="lead">Bộ slide tự chứa cho buổi bảo vệ: mở <code>/hue</code>, chấm ba điểm quán cà phê đã có trong nguồn, so sánh phân vị nhu cầu – cạnh tranh – tiếp cận, rồi chuyển sang lớp khoảng trống theo phường, xã. Mọi con số dưới đây đến từ ảnh chụp công khai ngày 03/12/2026 và hồ sơ sắp xếp 2025; không có điểm số tự đặt.</p>
+    <ul class="meta">
+      <li>Ảnh chụp OSM/HOT 03/12/2026</li>
+      <li>Hồ sơ sắp xếp đơn vị hành chính 2025</li>
+      <li>Địa giới OCHA COD-AB 18/02/2026</li>
+      <li>Bán kính demo 1 km · ngành Ăn uống</li>
+      <li>Không doanh thu, không dự báo</li>
+    </ul>
+    <p class="small" style="margin-top:16px">Trang demo: <code>/hue</code>. Tệp này chạy offline, không tải tài nguyên ngoài; in được ở khổ A4. Bản đồ và số liệu sống nằm trên trang, slide chỉ chụp lại cách đọc.</p>
+  </section>
+
+  <section class="slide">
+    <span class="eyebrow">Dữ liệu đang dùng</span>
+    <h2>Sáu lớp, một ảnh chụp, ba nguồn gốc</h2>
+    <div class="stats">
+      <div class="stat"><b>40</b><span>phường, xã theo địa giới OCHA và danh mục NSO</span></div>
+      <div class="stat"><b>1.432.986</b><span>người theo hồ sơ sắp xếp 2025 — không phải điều tra hiện tại</span></div>
+      <div class="stat"><b>4.947,1 km²</b><span>tổng diện tích hồ sơ 2025 của 40 đơn vị</span></div>
+      <div class="stat"><b>30.444</b><span>đoạn đường cắt vào thành phố, trong đó 3.053 đoạn có tên</span></div>
+      <div class="stat"><b>259</b><span>đoạn kiệt, ngõ, ngách, hẻm nhận diện theo tên (226 tên khác nhau)</span></div>
+      <div class="stat"><b>2.936</b><span>điểm quan tâm (POI) trong 38/40 địa bàn</span></div>
+      <div class="stat"><b>17 + 2</b><span>điểm công ty mẫu, cộng 2 điểm riêng đang chờ duyệt</span></div>
+      <div class="stat"><b>38</b><span>phường, xã đủ điều kiện làm mẫu phân vị</span></div>
+    </div>
+    <div class="grid2" style="margin-top:18px">
+      <div class="panel">
+        <h3>Đọc đúng kỳ dữ liệu</h3>
+        <p class="small" style="margin:0">Dân số và diện tích là <strong>hồ sơ dùng khi sắp xếp năm 2025</strong> của 40 đơn vị. Con số này khác dãy dân số cấp tỉnh và khác tổng diện tích suy ra từ địa giới OCHA khoảng 125 km² (riêng A Lưới lệch khoảng 94 km²). Vì vậy mật độ trong slide luôn là <em>dân số hồ sơ chia diện tích hồ sơ</em>, không trộn hai nguồn.</p>
+      </div>
+      <div class="panel">
+        <h3>Điểm công ty là mẫu, không phải danh bạ</h3>
+        <p class="small" style="margin:0">17 điểm mẫu và 2 điểm chờ duyệt đều là node OpenStreetMap thiên về tôn thép, vật liệu xây dựng; không xác nhận trụ sở, mã doanh nghiệp hay tình trạng hoạt động. Hai điểm chờ duyệt bị loại khỏi mọi phép tính nhu cầu.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="slide">
+    <span class="eyebrow">Luồng demo</span>
+    <h2>Ba bước trên cùng một vùng đang xem</h2>
+    <ol class="flow">
+      <li>
+        <strong>Chấm vị trí</strong>
+        <span>Chọn ngành và bán kính, đặt điểm trên bản đồ hoặc thêm từ tìm kiếm. Mỗi điểm trả về phường, dân số ước tính trong vòng, số điểm công ty mẫu, số POI cùng ngành, số đoạn đường chính và đường nhỏ.</span>
+      </li>
+      <li>
+        <strong>So sánh 3 quán mẫu</strong>
+        <span>Ba quán đã có trong nguồn, đại diện ba phường: Mọt (Thuận Hóa), Highlands Coffee (An Cựu), Mr. Rado (Vỹ Dạ). Bảng xếp ba điểm theo phân vị trong mẫu 38 phường, không theo cảm tính.</span>
+      </li>
+      <li>
+        <strong>Khám phá Huế</strong>
+        <span>Chuyển sang lớp khám phá để xem địa danh, món ăn và điểm đến có nguồn, rồi quay lại bảng chấm điểm. Vùng đang xem và bộ lọc được giữ nguyên.</span>
+      </li>
+    </ol>
+    <p class="small" style="margin-top:14px">Kịch bản nói 5 phút ở slide sau. Nếu WebGL hoặc mạng lỗi, dùng bảng số liệu trong slide này và nói rõ đó là ảnh chụp dữ liệu.</p>
+  </section>
+
+  <section class="slide">
+    <span class="eyebrow">Kịch bản 5 phút</span>
+    <h2>Nói gì, bấm gì</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th style="width:86px">Phút</th><th style="width:34%">Thao tác</th><th>Điều cần chỉ ra</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>0:00–0:40</td><td>Mở <code>/hue</code>, đợi hàng thống kê hiện đủ.</td><td>30.444 đoạn, 2.936 POI, 40 đơn vị, 1.432.986 người theo hồ sơ 2025. Ghi nguồn ở cuối trang.</td></tr>
+          <tr><td>0:40–1:40</td><td>Mở <strong>Chấm vị trí</strong>, chọn ngành Ăn uống, bán kính 1 km, thêm ba quán mẫu.</td><td>Điểm chấm là <em>quán đã có trong nguồn</em>, dùng làm tâm khảo sát — không phải mặt bằng cho thuê.</td></tr>
+          <tr><td>1:40–2:40</td><td>Đọc bảng so sánh ba quán, chỉ vào cột phân vị.</td><td>Mọt có nhu cầu phân vị 100 nhưng cạnh tranh 2,63: vòng 1 km chứa 301 POI ăn uống đã ghi nhận. Highlands và Mr. Rado ít POI hơn nhưng vẫn nằm nhóm cạnh tranh cao của mẫu.</td></tr>
+          <tr><td>2:40–3:40</td><td>Mở lớp <strong>Khoảng trống thị trường</strong>, chọn Ăn uống.</td><td>29/40 địa bàn có số đo; 9 địa bàn tô hổ phách vì ghi nhận POI khác nhưng chưa có POI ăn uống; 2 địa bàn xám vì chưa có POI nào. Không đọc “0 ghi nhận” thành “không có quán”.</td></tr>
+          <tr><td>3:40–4:30</td><td>Chuyển <strong>Khám phá Huế</strong>, mở một địa danh có nguồn rồi quay lại bảng.</td><td>Lớp khám phá chỉ hiện địa điểm có nguồn công khai; bộ lọc và vùng xem giữ nguyên khi quay lại.</td></tr>
+          <tr><td>4:30–5:00</td><td>Nêu giới hạn.</td><td>Cỡ mẫu 38, POI là điểm ghi nhận chứ không phải lượt khách; chưa có doanh thu, giá thuê hay kết luận pháp lý.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="slide">
+    <span class="eyebrow">Kết quả thật từ dữ liệu</span>
+    <h2>Ba quán mẫu, cùng bán kính 1 km, ngành Ăn uống</h2>
+    <div class="table-wrap">
+      <table>
+        <caption>Bán kính 1 km · nhóm Ăn uống · trọng số nhu cầu 40, cạnh tranh 35, tiếp cận 25 · mẫu 38 phường. Tính bằng <code>src/features/hue/site-score.ts</code> trên năm tệp trong <code>public/hue/</code>.</caption>
+        <thead>
+          <tr>
+            <th>Quán mẫu</th>
+            <th>Phường</th>
+            <th class="num">Dân số ước tính trong vòng</th>
+            <th class="num">Công ty mẫu</th>
+            <th class="num">POI ăn uống</th>
+            <th class="num">Đường chính</th>
+            <th class="num">Đường nhỏ, kiệt</th>
+            <th class="num">Nhu cầu</th>
+            <th class="num">Cạnh tranh</th>
+            <th class="num">Tiếp cận</th>
+            <th class="num">Điểm</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Mọt</strong> <span class="small">node/9852477504</span></td>
+            <td>Thuận Hóa · 19789</td>
+            <td class="num">41.054</td>
+            <td class="num">1</td>
+            <td class="num">301</td>
+            <td class="num">27</td>
+            <td class="num">207</td>
+            <td class="num">100,00</td>
+            <td class="num">2,63</td>
+            <td class="num">97,37</td>
+            <td class="num"><strong>65,26</strong></td>
+          </tr>
+          <tr>
+            <td><strong>Highlands Coffee</strong> <span class="small">node/13408519702</span></td>
+            <td>An Cựu · 19815</td>
+            <td class="num">10.398</td>
+            <td class="num">0</td>
+            <td class="num">71</td>
+            <td class="num">35</td>
+            <td class="num">240</td>
+            <td class="num">89,47</td>
+            <td class="num">7,89</td>
+            <td class="num">100,00</td>
+            <td class="num"><strong>63,55</strong></td>
+          </tr>
+          <tr>
+            <td><strong>Mr. Rado</strong> <span class="small">node/6328612948</span></td>
+            <td>Vỹ Dạ · 19777</td>
+            <td class="num">17.479</td>
+            <td class="num">0</td>
+            <td class="num">26</td>
+            <td class="num">14</td>
+            <td class="num">226</td>
+            <td class="num">92,11</td>
+            <td class="num">7,89</td>
+            <td class="num">97,37</td>
+            <td class="num"><strong>63,95</strong></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="grid2" style="margin-top:16px">
+      <div class="panel">
+        <h3>Đọc ba dòng này thế nào</h3>
+        <p class="small" style="margin:0">Dân số trong vòng là <em>mật độ hồ sơ phường × πr²</em>, tức số người ước tính nếu cả phường có cùng mật độ — không phải đếm dân. Cột công ty chỉ tính 17 điểm mẫu; cột POI là số điểm cùng nhóm ăn uống đã ghi nhận trong vòng, không phải số quán đang mở. Điểm 65,26 / 63,55 / 63,95 chênh nhau dưới 2 điểm, nên kết luận đúng là “ba tâm này gần như tương đương trong mẫu”, không phải “Mọt tốt nhất”.</p>
+      </div>
+      <div class="panel">
+        <h3>Vì sao cạnh tranh thấp ở cả ba</h3>
+        <p class="small" style="margin:0">Phân vị cạnh tranh đảo chiều: càng ít POI cùng ngành trong vòng càng cao. Trong mẫu 38 phường, cả ba vòng đều thuộc nhóm nhiều điểm ghi nhận nhất, nên phân vị chỉ 2,63–7,89. Highlands (71 POI) và Mr. Rado (26 POI) cùng phân vị 7,89 vì trong cả hai trường hợp, đúng 3/38 tâm tham chiếu có nhiều POI ăn uống hơn.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="slide">
+    <span class="eyebrow">Cách tính</span>
+    <h2>Ba trụ, một mẫu, không nội suy</h2>
+    <div class="grid2">
+      <div class="panel">
+        <h3>Nhu cầu</h3>
+        <p class="formula">mật độ hồ sơ phường × πr² + điểm công ty mẫu trong vòng</p>
+        <p class="small" style="margin:0">Cột riêng <code>proxy</code> chỉ giữ phần mật độ × πr². Điểm công ty có <code>sample=false</code> (2 điểm chờ duyệt) bị loại. Mật độ thiếu thì nhu cầu để trống, không thay bằng 0.</p>
+      </div>
+      <div class="panel">
+        <h3>Cạnh tranh</h3>
+        <p class="formula">đảo chiều số POI cùng nhóm ngành trong vòng</p>
+        <p class="small" style="margin:0">Nhóm ngành lấy từ <code>poiGroup(kind)</code>: Ăn uống, Bán lẻ (loại dịch vụ làm đẹp, giặt là, sửa xe, sao chụp và xăm), Lưu trú. Tên quán không được đọc để đoán ngành.</p>
+      </div>
+      <div class="panel">
+        <h3>Tiếp cận</h3>
+        <p class="formula">đoạn đường chính + đoạn residential/kiệt cắt vòng tròn, mỗi đoạn một lần</p>
+        <p class="small" style="margin:0">Tám lớp đường chính lấy đúng danh sách của trang (motorway tới secondary_link). Một tuyến nhiều đốt vẫn đếm theo từng đoạn nguồn, mỗi đối tượng đường chỉ tính một lần.</p>
+      </div>
+      <div class="panel">
+        <h3>Phân vị và điểm</h3>
+        <p class="formula">điểm = 0,40·nhu cầu + 0,35·cạnh tranh + 0,25·tiếp cận</p>
+        <p class="small" style="margin:0">Mỗi trụ là hạng giữa (midrank) 0–100 trong mẫu phân vị: mỗi phường một mẫu, tâm là POI gần vị trí trung bình các POI của phường, cùng bán kính. Đồng hạng chia đôi bậc.</p>
+      </div>
+    </div>
+    <div class="ok" style="margin-top:16px">
+      <h3 style="margin-bottom:4px">Mẫu phân vị gồm những phường nào</h3>
+      <p class="small" style="margin:0">Chỉ phường, xã có ít nhất một POI và một đoạn đường đã ghi nhận, đủ năm tệp, và tâm mẫu nằm trong thành phố: <strong>38/40</strong>. Hai địa bàn chưa có POI (Xã Nam Đông, Xã Long Quảng) không vào mẫu, và điểm rơi vào đó trả về “thiếu dữ liệu” thay vì được điểm cạnh tranh cao. Trọng số là lựa chọn sàng lọc minh bạch, chưa kiểm định bằng doanh thu.</p>
+    </div>
+  </section>
+
+  <section class="slide">
+    <span class="eyebrow">Khoảng trống thị trường</span>
+    <h2>40 phường, xã: chỗ nào có số, chỗ nào chỉ là thiếu dữ liệu</h2>
+    <div class="stats">
+      <div class="stat" style="border-left-color: var(--teal-mid)"><b>29</b><span>địa bàn có POI ăn uống, tô theo tứ phân vị dân số / POI ăn uống</span></div>
+      <div class="stat" style="border-left-color: var(--amber)"><b>9</b><span>địa bàn có POI khác nhưng chưa ghi nhận POI ăn uống</span></div>
+      <div class="stat" style="border-left-color: #9c9589"><b>2</b><span>địa bàn chưa có POI nào: Nam Đông, Long Quảng</span></div>
+    </div>
+    <ul class="legend">
+      <li><span class="swatch" style="background:#eaf6f1"></span>Tứ phân vị 1 — tỷ lệ thấp nhất</li>
+      <li><span class="swatch" style="background:#9dd8c6"></span>Tứ phân vị 2</li>
+      <li><span class="swatch" style="background:#3f9e95"></span>Tứ phân vị 3</li>
+      <li><span class="swatch" style="background:#0f5257"></span>Tứ phân vị 4 — tỷ lệ cao nhất</li>
+      <li><span class="swatch" style="background:#e8b364"></span>0 ghi nhận, còn POI khác</li>
+      <li><span class="swatch" style="background:#d9d5cb"></span>Thiếu dữ liệu</li>
+    </ul>
+    <div class="warn" style="margin-top:16px">
+      <h3 style="margin-bottom:4px">“0 ghi nhận” không phải “không có quán”</h3>
+      <p class="small" style="margin:0">Màu hổ phách nghĩa là trong ảnh chụp 03/12/2026 không có POI ăn uống nào được ghi vào địa bàn đó, dù địa bàn có POI khác. Đó là dấu hiệu cần khảo sát thực địa, không phải kết luận thị trường trống. Chín địa bàn đang ở trạng thái này, trong đó có nhóm A Lưới và các xã ven đầm phá. Hai địa bàn xám thì chưa có POI nào, nên không thể nói gì.</p>
+    </div>
+    <p class="small" style="margin-top:14px">Tỷ lệ = dân số hồ sơ 2025 / số POI ăn uống. 1.185/2.936 POI không có tên trong nguồn, vẫn được tính theo loại OSM, nên tỷ lệ phản ánh <em>số người trên mỗi điểm ghi nhận</em> chứ không phải mật độ cơ sở thật.</p>
+  </section>
+
+  <section class="slide">
+    <span class="eyebrow">Giới hạn bằng chứng</span>
+    <h2>Những gì slide này không được dùng để nói</h2>
+    <div class="grid2">
+      <div class="panel">
+        <h3>Dữ liệu</h3>
+        <ul class="tight small">
+          <li>Ảnh chụp OSM/HOT 03/12/2026, độ phủ không đều: 1.185 POI không tên, hai xã chưa có POI, nhiều lối đi không tên không được đánh nhãn kiệt.</li>
+          <li>POI là điểm ghi nhận, không xác nhận cơ sở còn mở, giá bán hay giờ bán món.</li>
+          <li>17 điểm công ty là mẫu thiên về tôn thép; không có mã doanh nghiệp, không xác nhận trụ sở.</li>
+          <li>Dân số và diện tích là hồ sơ sắp xếp 2025, không phải điều tra dân số hiện tại.</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h3>Phép tính</h3>
+        <ul class="tight small">
+          <li>Dân số trong vòng giả định mật độ đều khắp phường; với xã lớn như A Lưới hay Phong Điền, con số này rất thô.</li>
+          <li>Phân vị chỉ có nghĩa trong mẫu 38 phường, không phải thang chất lượng tuyệt đối; đồng hạng chia đôi bậc.</li>
+          <li>Trọng số 40/35/25 là lựa chọn minh bạch, chưa kiểm định bằng doanh thu hay khảo sát khách.</li>
+          <li>Thiếu dữ liệu luôn trả về trống hoặc xám; không có điểm nào được suy ra từ dữ liệu không tồn tại.</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h3>Không phải kết luận</h3>
+        <ul class="tight small">
+          <li>Không dự báo doanh thu, lợi nhuận, giá thuê hay lượng khách.</li>
+          <li>Không kết luận pháp lý về đất đai, giấy phép, bảo tồn di sản hay quy hoạch.</li>
+          <li>Không chấm điểm y tế, an toàn hay rủi ro cá nhân.</li>
+          <li>Không thay thế khảo sát thực địa: ba quán mẫu là tâm khảo sát, không phải mặt bằng gợi ý thuê.</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h3>Phạm vi tệp này</h3>
+        <ul class="tight small">
+          <li>Slide tĩnh, không nhúng bản đồ, không gọi dịch vụ ngoài; số liệu chụp tại một mốc mã nguồn.</li>
+          <li>Bảng điểm tái lập bằng <code>bun run scripts/check-hue-demo.ts</code>: script tính lại từ <code>public/hue/</code> và đối chiếu các chỉ tiêu chính và bảng điểm ba quán.</li>
+          <li>Ảnh chụp mới hoặc đổi trọng số sẽ làm lệch bảng; khi đó cập nhật cả script lẫn slide.</li>
+          <li>Nền WeMap cần gói dịch vụ; bản demo dùng nền tối giản và các lớp GeoJSON cục bộ.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="slide">
+    <span class="eyebrow">Nguồn</span>
+    <h2>Liên kết gốc, giấy phép và nơi tra ngược</h2>
+    <ul class="sources">
+      <li><a href="https://data.humdata.org/dataset/cod-ab-vnm">OCHA COD-AB Việt Nam (HDX)</a> — địa giới bản 18/02/2026, CC BY 3.0 IGO. Dùng để gán điểm vào phường, xã; không phải ranh giới pháp lý.</li>
+      <li><a href="https://danhmuchanhchinh.nso.gov.vn/Doi_Chieu_Moi.aspx">Cục Thống kê — danh mục hành chính</a> — 40/40 đơn vị của mã cha 46, dùng để ghép tên và mã.</li>
+      <li><a href="https://sapnhap.bando.com.vn/">Bản đồ sắp xếp đơn vị hành chính 2025</a> — nguồn dân số và diện tích hồ sơ của 40 đơn vị.</li>
+      <li><a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> và <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a> — POI, đường, điểm công ty; giữ ghi công và chia sẻ lại theo giấy phép.</li>
+      <li><a href="https://production-raw-data-api.s3.amazonaws.com/ISO3/VNM/_layers/osm/roads.parquet">HOT Raw Data API — đường</a> và <a href="https://production-raw-data-api.s3.amazonaws.com/ISO3/VNM/_layers/osm/points_of_interest.parquet">POI</a> — ảnh chụp 03/12/2026, tọa độ CRS84.</li>
+      <li><a href="https://docs.wemap.asia/web-sdk">WeMap Web SDK</a> — nền và lớp hiển thị; bản demo chạy được không cần token với style nội tuyến.</li>
+      <li><a href="https://www.openstreetmap.org/node/9852477504">Mọt</a>, <a href="https://www.openstreetmap.org/node/13408519702">Highlands Coffee</a>, <a href="https://www.openstreetmap.org/node/6328612948">Mr. Rado</a> — ba quán mẫu, tra ngược từng node.</li>
+      <li><code>public/hue/OSM.md</code>, <code>docs/research/hue-site-scoring.md</code>, <code>docs/research/hue-market-research.md</code> — quy tắc xử lý dữ liệu, giới hạn tái sử dụng và số liệu đã đối chiếu trong kho mã.</li>
+      <li><code>docs/qa/hue-acceptance.md</code>, <code>docs/qa/hue-coffee-demo.md</code> — biên bản đối chiếu giao diện và kịch bản tám phút đã có.</li>
+    </ul>
+    <p class="small" style="margin-top:16px">Không có ảnh, nhạc, video hay bản đồ lịch sử nào được sao chép vào tệp này. Mọi liên kết mở ra ngoài; slide tự chứa và chạy được khi không có mạng.</p>
+  </section>
+
+  <footer class="slide slide--plain">
+    <p class="small">Tệp: <code>docs/qa/hue-demo.html</code> · dữ liệu: ảnh chụp OSM/HOT 03/12/2026 và hồ sơ sắp xếp 2025 · tính toán: <code>src/features/hue/site-score.ts</code> · kiểm tra: <code>bun run scripts/check-hue-demo.ts</code>. In bằng Ctrl/Cmd + P, khổ A4, mỗi slide một trang.</p>
+  </footer>
+
+</main>
+</body>
+</html>

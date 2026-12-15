@@ -121,10 +121,21 @@ export function HueSearch({
 	const [page, setPage] = useState(1);
 	const [active, setActive] = useState(-1);
 
-	const searching = Boolean(query.trim());
+	const [scope, setScope] = useState<"pois" | "companies">();
+	useEffect(() => {
+		if (scope && !visible[scope]) {
+			setScope(undefined);
+			setActive(-1);
+			setPage(1);
+		}
+	}, [visible, scope]);
+	const searching = Boolean(query.trim() || scope);
 	const index = useMemo(
-		() => (searching ? buildHueIndex(data, visible) : []),
-		[data, visible, searching],
+		() =>
+			searching
+				? buildHueIndex(scope ? { [scope]: data[scope] } : data, visible)
+				: [],
+		[data, visible, searching, scope],
 	);
 	const names = useMemo(() => wardNames(data), [data]);
 	const duplicateRoads = useMemo(() => {
@@ -138,8 +149,8 @@ export function HueSearch({
 		return repeated;
 	}, [index]);
 	const result = useMemo(
-		() => searchHue(index, query, { page }),
-		[index, query, page],
+		() => searchHue(index, query, { page, scope }),
+		[index, query, page, scope],
 	);
 
 	useEffect(() => {
@@ -186,14 +197,13 @@ export function HueSearch({
 				if (where) parts.push(where);
 			} else if (entry.role === "pois" || entry.role === "companies") {
 				if (entry.kind) parts.push(kindLabel(entry.kind, locale));
+				const props = entry.feature.properties;
+				if (props?.address) parts.push(props.address);
 				if (
-					entry.role === "companies" ||
-					entry.feature.properties?.verification === "review"
-				) {
-					const props = entry.feature.properties;
-					if (props?.address) parts.push(props.address);
-					if (props?.id) parts.push(props.id);
-				}
+					props?.id &&
+					(entry.role === "companies" || !props.address || !props.name)
+				)
+					parts.push(props.id);
 				if (where) parts.push(where);
 			}
 			if (row.match !== "name") parts.unshift(t.match[row.match]);
@@ -205,6 +215,7 @@ export function HueSearch({
 	const pick = useCallback(
 		(entry: HueEntry) => {
 			onSelect({ dataset: entry.dataset, feature: entry.feature });
+			setScope(undefined);
 			setQuery("");
 			setPage(1);
 			setActive(-1);
@@ -213,6 +224,7 @@ export function HueSearch({
 	);
 
 	const clear = useCallback(() => {
+		setScope(undefined);
 		setQuery("");
 		setPage(1);
 		setActive(-1);
@@ -280,6 +292,38 @@ export function HueSearch({
 					onKeyDown={handleKeyDown}
 				/>
 			</label>
+			<div
+				className="hue-search-scope"
+				role="group"
+				aria-label={locale === "vi" ? "Phạm vi tìm kiếm" : "Search scope"}
+			>
+				{([undefined, "pois", "companies"] as const).map((layer) => (
+					<button
+						type="button"
+						key={layer ?? "all"}
+						data-layer={layer}
+						aria-pressed={scope === layer}
+						disabled={!!layer && !visible[layer]}
+						onClick={() => {
+							setScope(layer);
+							goTo(1);
+							document
+								.getElementById("hue-search")
+								?.focus({ preventScroll: true });
+						}}
+					>
+						{layer === "companies"
+							? locale === "vi"
+								? "Công ty"
+								: "Companies"
+							: layer === "pois"
+								? t.roles.pois
+								: locale === "vi"
+									? "Tất cả"
+									: "All"}
+					</button>
+				))}
+			</div>
 			<p className="hue-hint" id="hue-search-status" role="status">
 				{result.total > 0
 					? t.total(
@@ -288,11 +332,11 @@ export function HueSearch({
 							number.format(result.page),
 							number.format(result.pages),
 						)
-					: query.trim()
+					: searching
 						? t.noResults
 						: t.idle}
 			</p>
-			{query.trim() ? (
+			{searching ? (
 				<button type="button" className="hue-clear" onClick={clear}>
 					{t.clear}
 				</button>
@@ -380,8 +424,13 @@ export function HueSearch({
 					))}
 				</>
 			) : null}
-			<p className="hue-hint">{t.segmentHint}</p>
-			<p className="hue-hint">{t.hint}</p>
+			<details className="hue-hint">
+				<summary>{t.hint}</summary>
+				{t.segmentHint}{" "}
+				{locale === "vi"
+					? "Chấm xanh: địa điểm · Vòng tím: công ty · Tên địa điểm từ mức 13. Chạm điểm chồng để chọn."
+					: "Blue dots: places · Purple rings: companies · Place labels from zoom 13. Tap overlapping points to choose."}
+			</details>
 		</section>
 	);
 }

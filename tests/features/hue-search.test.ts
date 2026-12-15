@@ -133,6 +133,17 @@ describe("shortAdminName", () => {
 });
 
 describe("searchHue ranking", () => {
+	test("browse a single point layer and search within it without changing map filters", () => {
+		expect(
+			searchHue(index, "", { scope: "companies" }).rows.map(
+				(row) => row.entry.name,
+			),
+		).toEqual(["Công ty TNHH Mỹ Hoàng"]);
+		expect(searchHue(index, "", { scope: "pois" }).total).toBe(5);
+		expect(searchHue(index, "phu xuan", { scope: "pois" }).total).toBe(1);
+		expect(searchHue(index, "phu xuan", { scope: "companies" }).total).toBe(0);
+		expect(searchHue(index, "").total).toBe(0);
+	});
 	test("puts the ward first by matching its name without the prefix", () => {
 		const page = searchHue(index, "phu xuan");
 		expect(page.total).toBeGreaterThan(1);

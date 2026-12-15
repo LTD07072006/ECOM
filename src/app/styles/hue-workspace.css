@@ -14,6 +14,122 @@
 	color: var(--lane-ink);
 }
 
+.hue-default-rail:not([hidden]) {
+	display: contents;
+}
+.hue-hero,
+.hue-field-heading,
+.hue-field-nav {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+}
+.hue-hero,
+.hue-field-heading {
+	justify-content: space-between;
+}
+.hue-field-nav button {
+	font: inherit;
+	font-size: 0.875rem;
+	font-weight: 600;
+	color: var(--lane-ink);
+	background: var(--lane-card);
+	border: 1px solid var(--lane-rule-strong);
+	border-radius: 6px;
+	padding: 0.5rem 0.75rem;
+	min-height: 2.625rem;
+	cursor: pointer;
+}
+.hue-field-nav button:hover {
+	background: var(--lane-teal-tint);
+}
+.hue-field-nav button[aria-pressed="true"] {
+	background: var(--lane-ink);
+	color: var(--lane-card);
+}
+.hue-fieldwork {
+	display: grid;
+	gap: 0.75rem;
+	grid-template-columns: minmax(0, 1fr);
+	max-width: 108rem;
+	margin: 1.25rem auto;
+	scroll-margin-top: 7rem;
+	overflow-wrap: anywhere;
+}
+.hue-fieldwork :where(fieldset, input, select, textarea) {
+	min-width: 0;
+	max-width: 100%;
+}
+.hue-field-heading {
+	padding-block: 0.6rem;
+	border-top: 2px solid var(--lane-ink);
+}
+.hue-field-heading h2 {
+	font-size: 1.25rem;
+	margin: 0;
+}
+.hue-field-controls {
+	display: grid;
+	gap: 0.5rem;
+}
+.hue-field-controls .hue-retry[aria-pressed="true"] {
+	background: var(--lane-ink);
+	color: var(--lane-card);
+}
+.hue-search-scope {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.25rem;
+	margin-top: 0.45rem;
+}
+.hue-search-scope button {
+	flex: 1 1 auto;
+	color: var(--lane-ink);
+	border: 1px solid var(--lane-rule-strong);
+	border-radius: 6px;
+	background: var(--lane-card);
+	font-size: 0.8125rem;
+	min-height: 2.5rem;
+	cursor: pointer;
+}
+.hue-search-scope button[aria-pressed="true"] {
+	background: var(--lane-teal-tint);
+	border-color: var(--lane-teal-deep);
+	font-weight: 700;
+}
+.hue-search-scope button:disabled {
+	opacity: 0.55;
+	cursor: not-allowed;
+}
+.hue-search-scope [data-layer]::before {
+	content: "";
+	display: inline-block;
+	vertical-align: middle;
+	margin-right: 0.375rem;
+	border-radius: 50%;
+	width: 0.625rem;
+	height: 0.625rem;
+	background: #175fc1;
+}
+.hue-search-scope [data-layer="companies"]::before {
+	background: transparent;
+	border: 2px solid #862bab;
+}
+.hue-layout[data-placing="true"] canvas {
+	cursor: crosshair;
+}
+@media (max-width: 59.999rem) {
+	.hue-layout[data-field="true"] {
+		grid-template-areas: "search" "tools" "stage";
+	}
+	.hue-field-controls {
+		grid-area: tools;
+	}
+	.hue-field-nav button {
+		flex: 1 1 auto;
+	}
+}
 .hue-hero {
 	max-width: 108rem;
 	margin: 0 auto clamp(0.75rem, 1.6vw, 1.25rem);
@@ -47,6 +163,7 @@
 	margin: 0 auto;
 	grid-template-columns: minmax(0, 1fr);
 	grid-template-areas: "search" "stage";
+	margin-block-end: 1rem;
 }
 
 @media (max-width: 59.999rem) {
@@ -526,7 +643,7 @@
 		align-self: start;
 		grid-template-columns: minmax(0, 1fr) minmax(17rem, 20.5rem);
 		grid-template-areas: "map detail";
-		grid-template-rows: clamp(24rem, 62vh, 44rem);
+		grid-template-rows: clamp(25rem, calc(100dvh - 16rem), 52rem);
 	}
 
 	.hue-map {
@@ -626,6 +743,25 @@
 }
 
 @media (max-width: 37.5rem) {
+	.hue-lede,
+	.hue-rail > :first-child > .hue-field > span,
+	#hue-search-heading,
+	.hue-rail
+		> :first-child:has(input:placeholder-shown):not(:has(.hue-clear))
+		#hue-search-status {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+	.hue-hero .hue-field-nav {
+		width: 100%;
+		gap: 0.25rem;
+	}
+	.hue-hero .hue-field-nav button {
+		padding-inline: 0.375rem;
+	}
 	.hue-page {
 		padding: 0.75rem 0.75rem 2.5rem;
 	}
@@ -640,7 +776,7 @@
 	}
 
 	.hue-map {
-		scroll-margin-top: 4rem;
+		scroll-margin-top: 7rem;
 		min-height: 62vh;
 	}
 }

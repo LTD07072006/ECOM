@@ -1,0 +1,269 @@
+/* HUE-31 – HUE-35 and BS-01 food survey: one full-width panel under the map.
+   Every rule stays inside .hue-food so the shared workspace is untouched. */
+.hue-food {
+	--food-rule: var(--lane-rule);
+	--food-ink-2: var(--lane-ink-2);
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 0.875rem;
+	padding: 0.875rem clamp(0.75rem, 1.6vw, 1.25rem) 1rem;
+	color: var(--lane-ink);
+	background: var(--lane-card);
+	border: 1px solid var(--food-rule);
+	border-radius: var(--lane-radius);
+	font-size: 0.8125rem;
+	line-height: 1.45;
+}
+
+.hue-food h3,
+.hue-food h4,
+.hue-food h5 {
+	margin: 0;
+	font-weight: 600;
+	letter-spacing: 0.02em;
+}
+
+.hue-food h3 {
+	font-size: 0.9375rem;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+}
+
+.hue-food h4 {
+	font-size: 0.8125rem;
+	color: var(--lane-teal-deep);
+}
+
+.hue-food h5 {
+	font-size: 0.7813rem;
+	color: var(--food-ink-2);
+}
+
+.hue-food p {
+	margin: 0;
+}
+
+.hue-food-head p,
+.hue-food-hint,
+.hue-food-caveat {
+	max-width: 74ch;
+	color: var(--food-ink-2);
+}
+
+.hue-food-caveat {
+	margin-top: 0.375rem;
+	padding-left: 0.625rem;
+	border-left: 2px solid var(--lane-teal);
+}
+
+.hue-food-story {
+	display: grid;
+	gap: 0.4375rem;
+	padding: 0.625rem 0.75rem;
+	background: var(--lane-surface);
+	border-radius: var(--lane-radius);
+}
+
+.hue-food fieldset {
+	min-inline-size: 0;
+	margin: 0;
+	padding: 0.375rem 0 0;
+	border: 0;
+}
+
+.hue-food legend {
+	padding: 0;
+	color: var(--food-ink-2);
+	font-size: 0.75rem;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+}
+
+.hue-food label {
+	display: grid;
+	gap: 0.1875rem;
+	color: var(--food-ink-2);
+	font-size: 0.75rem;
+}
+
+.hue-food select,
+.hue-food input {
+	min-height: 1.875rem;
+	padding: 0.1875rem 0.375rem;
+	color: var(--lane-ink);
+	background: var(--lane-card);
+	border: 1px solid var(--food-rule);
+	border-radius: 0.25rem;
+	font: inherit;
+}
+
+.hue-food input[type="checkbox"] {
+	min-height: 0;
+	width: 0.9375rem;
+	height: 0.9375rem;
+	margin: 0;
+}
+
+.hue-food-picker {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.625rem 1rem;
+	align-items: flex-start;
+}
+
+.hue-food-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.25rem 0.5rem;
+}
+
+.hue-food-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.375rem;
+	padding: 0.125rem 0.375rem 0.125rem 0.25rem;
+	color: var(--lane-ink);
+	background: var(--lane-surface);
+	border: 1px solid var(--food-rule);
+	border-radius: 999px;
+	font-size: 0.75rem;
+}
+
+.hue-food-candidates,
+.hue-food-rows {
+	display: grid;
+	gap: 0.375rem;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.hue-food-candidate,
+.hue-food-row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.375rem 0.75rem;
+	justify-content: space-between;
+	padding: 0.4375rem 0.625rem;
+	background: var(--lane-surface);
+	border: 1px solid var(--food-rule);
+	border-radius: 0.3125rem;
+}
+
+.hue-food-row-main {
+	display: grid;
+	gap: 0.125rem;
+	min-width: 12rem;
+	flex: 1 1 20rem;
+}
+
+.hue-food-meta {
+	color: var(--food-ink-2);
+	font-size: 0.75rem;
+}
+
+.hue-food-tag {
+	justify-self: start;
+	padding: 0.0625rem 0.375rem;
+	color: var(--lane-teal-deep);
+	background: var(--lane-card);
+	border: 1px dashed var(--lane-teal);
+	border-radius: 999px;
+	font-size: 0.6875rem;
+	text-transform: lowercase;
+}
+
+.hue-food-buttons {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.375rem;
+	align-items: center;
+}
+
+.hue-food-buttons button {
+	padding: 0.1875rem 0.5rem;
+	color: var(--lane-ink);
+	background: var(--lane-card);
+	border: 1px solid var(--food-rule);
+	border-radius: 0.25rem;
+	font: inherit;
+	cursor: pointer;
+}
+
+.hue-food-buttons button:hover {
+	border-color: var(--lane-teal);
+}
+
+.hue-food-buttons button:focus-visible,
+.hue-food-chip:focus-within {
+	outline: 2px solid var(--lane-teal);
+	outline-offset: 2px;
+}
+
+.hue-food-form {
+	display: grid;
+	gap: 0.5rem;
+	padding: 0.625rem 0.75rem;
+	background: var(--lane-surface);
+	border: 1px solid var(--food-rule);
+	border-radius: var(--lane-radius);
+}
+
+.hue-food-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+	gap: 0.5rem 0.75rem;
+}
+
+.hue-food-serving {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem 0.75rem;
+	align-items: flex-end;
+}
+
+.hue-food-status {
+	min-height: 1.125rem;
+	color: var(--lane-teal-deep);
+	font-size: 0.75rem;
+}
+
+.hue-food-scroll {
+	overflow-x: auto;
+}
+
+.hue-food table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 0.75rem;
+}
+
+.hue-food caption {
+	padding-bottom: 0.25rem;
+	color: var(--food-ink-2);
+	text-align: left;
+	caption-side: top;
+}
+
+.hue-food th,
+.hue-food td {
+	padding: 0.25rem 0.4375rem;
+	border-bottom: 1px solid var(--food-rule);
+	text-align: left;
+	white-space: nowrap;
+}
+
+.hue-food thead th {
+	color: var(--food-ink-2);
+	font-weight: 600;
+}
+
+.hue-food tbody th {
+	font-weight: 600;
+}
+
+@media (max-width: 40rem) {
+	.hue-food-row-main {
+		min-width: 0;
+	}
+}

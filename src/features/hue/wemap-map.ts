@@ -214,11 +214,14 @@ function pointName(
 		layout: {
 			"text-field": ["get", "name"],
 			"text-font": ["Arial Bold"],
-			"text-size": company ? 14 : 13,
+			"text-size": company
+				? ["interpolate", ["linear"], ["zoom"], 8, 12, 13, 15]
+				: 13,
 			"text-max-width": 12,
+			"text-allow-overlap": false,
 			"text-variable-anchor": ["top", "bottom", "left", "right"],
-			"text-radial-offset": 0.85,
-			"text-padding": 4,
+			"text-radial-offset": company ? 1.1 : 0.85,
+			"text-padding": company ? 10 : 4,
 		},
 		paint: {
 			"text-color": company ? "#571276" : "#103663",
@@ -491,7 +494,7 @@ export function wemapLayers(): Record<string, unknown>[] {
 				"circle-color": "rgba(0, 0, 0, 0)",
 				"circle-radius": ["interpolate", ["linear"], ["zoom"], 10, 6, 16, 9],
 				"circle-stroke-color": colors.companies,
-				"circle-stroke-width": 2.5,
+				"circle-stroke-width": 3,
 			},
 		},
 		wardLabel(sources.wards),

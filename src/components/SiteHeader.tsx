@@ -275,7 +275,7 @@ export function SiteHeader() {
 								trigger={t("nav.requestSupport")}
 								triggerClassName="btn btn-cta"
 							/>
-							<InvestorChatWidget />
+							{pathname !== "/hue" && <InvestorChatWidget />}
 						</div>
 					</div>
 					<nav

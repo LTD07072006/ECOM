@@ -1,0 +1,398 @@
+/* HUE-26–30, HUE-40, BS-03–06: one full-width heritage panel below the map. */
+.hue-heritage {
+	--heritage-rule: var(--lane-rule);
+	--heritage-rule-strong: var(--lane-rule-strong);
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 0.875rem;
+	inline-size: 100%;
+	min-inline-size: 0;
+	padding: 0.875rem clamp(0.75rem, 1.6vw, 1.25rem) 1rem;
+	color: var(--lane-ink);
+	background: var(--lane-card);
+	border: 1px solid var(--heritage-rule);
+	border-radius: var(--lane-radius);
+	font-size: 0.8125rem;
+	line-height: 1.45;
+}
+
+.hue-heritage :where(button, input, select, a, summary):focus-visible {
+	outline: 2px solid var(--focus-ring);
+	outline-offset: 2px;
+}
+
+.hue-heritage h2,
+.hue-heritage h3,
+.hue-heritage h4 {
+	margin: 0;
+	font-weight: 600;
+	letter-spacing: 0.02em;
+}
+
+.hue-heritage-head h2 {
+	font-size: 0.8125rem;
+	letter-spacing: 0.055em;
+	text-transform: uppercase;
+}
+
+.hue-heritage-head .hue-hint {
+	max-inline-size: 78ch;
+}
+
+.hue-local-media label {
+	display: grid;
+	gap: 0.375rem;
+	margin-block: 0.5rem;
+	min-width: 0;
+}
+.hue-local-media input[type="checkbox"] {
+	justify-self: start;
+}
+.hue-local-media :where(input, textarea) {
+	max-width: 100%;
+}
+.hue-heritage-block > * {
+	min-width: 0;
+}
+.hue-heritage-block,
+.hue-heritage-detail {
+	grid-template-columns: minmax(0, 1fr);
+}
+.hue-heritage-block {
+	display: grid;
+	gap: 0.5rem;
+	padding-block-start: 0.625rem;
+	border-top: 1px solid var(--heritage-rule);
+}
+
+.hue-heritage-block h3 {
+	font-size: 0.875rem;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+}
+
+.hue-heritage-block h4 {
+	font-size: 0.8125rem;
+	color: var(--lane-teal-deep);
+}
+
+.hue-heritage-note {
+	margin: 0.25rem 0 0;
+	max-inline-size: 78ch;
+	color: var(--lane-ink-2);
+	font-size: 0.7813rem;
+	line-height: 1.45;
+}
+
+.hue-heritage-meta {
+	margin: 0.1875rem 0 0;
+	color: var(--lane-ink-3);
+	font-size: 0.7813rem;
+	font-variant-numeric: tabular-nums;
+	overflow-wrap: anywhere;
+}
+
+.hue-heritage-figure {
+	margin: 0.25rem 0 0;
+	font-weight: 600;
+}
+
+.hue-heritage-warn {
+	margin: 0.375rem 0 0;
+	padding: 0.375rem 0.5rem;
+	color: var(--lane-warning);
+	background: var(--lane-warning-tint);
+	border: 1px solid var(--lane-warning-rule);
+	border-radius: 6px;
+	font-size: 0.7813rem;
+	line-height: 1.45;
+}
+
+/* Date range, clocks and money boxes wrap to one column on a phone. */
+.hue-heritage-dates,
+.hue-heritage-clocks {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem 0.75rem;
+	align-items: flex-end;
+}
+
+.hue-heritage-dates label,
+.hue-heritage-clocks label {
+	display: grid;
+	gap: 0.1875rem;
+	color: var(--lane-ink-3);
+	font-size: 0.75rem;
+	font-weight: 600;
+	letter-spacing: 0.03em;
+	text-transform: uppercase;
+}
+
+.hue-heritage
+	:where(input[type="date"], input[type="time"], input[type="number"], select) {
+	min-block-size: var(--control-minor);
+	padding-inline: 0.375rem;
+	color: var(--lane-ink);
+	background: var(--lane-card);
+	border: 1px solid var(--heritage-rule-strong);
+	border-radius: 6px;
+	font: inherit;
+}
+
+.hue-heritage input[type="number"] {
+	inline-size: 7rem;
+	text-align: end;
+}
+
+.hue-heritage-period {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.375rem;
+	align-items: center;
+	color: var(--lane-ink-2);
+}
+
+.hue-heritage-facets {
+	min-inline-size: 0;
+	margin: 0;
+	padding: 0.5rem 0 0;
+	border: 0;
+	border-top: 1px solid var(--heritage-rule);
+}
+
+.hue-heritage-facets legend {
+	padding: 0;
+	color: var(--lane-ink-3);
+	font-size: 0.75rem;
+	font-weight: 600;
+	letter-spacing: 0.05em;
+	text-transform: uppercase;
+}
+
+.hue-heritage-chip {
+	display: inline-flex;
+	gap: 0.3125rem;
+	align-items: center;
+	margin: 0.3125rem 0.5rem 0 0;
+	color: var(--lane-ink-2);
+	font-size: 0.7813rem;
+}
+
+.hue-heritage-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.375rem 0.625rem;
+	align-items: center;
+}
+
+.hue-heritage button {
+	min-block-size: var(--control-minor);
+	padding-inline: 0.5rem;
+	color: var(--lane-ink);
+	background: var(--lane-surface);
+	border: 1px solid var(--heritage-rule-strong);
+	border-radius: 6px;
+	font: inherit;
+	cursor: pointer;
+}
+
+.hue-heritage button:hover:not(:disabled) {
+	background: var(--lane-teal-tint);
+}
+
+.hue-heritage button:disabled {
+	color: var(--lane-ink-3);
+	background: var(--lane-paper);
+	cursor: not-allowed;
+	opacity: 0.7;
+}
+
+.hue-heritage a {
+	color: var(--lane-teal-deep);
+	font-size: 0.7813rem;
+	text-underline-offset: 2px;
+}
+
+.hue-heritage-list,
+.hue-heritage-timeline {
+	margin: 0.25rem 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.hue-heritage-list > li {
+	padding-block: 0.4375rem;
+	border-bottom: 1px solid var(--heritage-rule);
+}
+
+.hue-heritage-list > li:last-child {
+	border-bottom: 0;
+}
+
+.hue-heritage-row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.375rem 0.5rem;
+	align-items: baseline;
+}
+
+.hue-heritage-title {
+	font-size: 0.8125rem;
+	font-weight: 600;
+}
+
+.hue-heritage-badge {
+	padding: 0.0625rem 0.375rem;
+	color: var(--lane-ink-2);
+	background: var(--lane-surface);
+	border: 1px solid var(--heritage-rule);
+	border-radius: 999px;
+	font-size: 0.6875rem;
+	font-weight: 600;
+	letter-spacing: 0.03em;
+	text-transform: uppercase;
+}
+
+.hue-heritage-badge[data-phase="running"] {
+	color: var(--lane-teal-deep);
+	background: var(--lane-teal-tint);
+	border-color: var(--lane-teal);
+}
+
+.hue-heritage-badge[data-phase="ended"] {
+	color: var(--lane-ink-3);
+}
+
+.hue-heritage-list .hue-heritage-actions {
+	margin-block-start: 0.3125rem;
+}
+
+.hue-heritage-timeline > li {
+	display: grid;
+	grid-template-columns: 3.5rem minmax(0, 1fr);
+	gap: 0.625rem;
+	padding-block: 0.4375rem;
+	border-bottom: 1px solid var(--heritage-rule);
+}
+
+.hue-heritage-timeline > li:last-child {
+	border-bottom: 0;
+}
+
+.hue-heritage-year {
+	margin: 0;
+	color: var(--lane-teal-deep);
+	font-size: 0.875rem;
+	font-variant-numeric: tabular-nums;
+	font-weight: 600;
+}
+
+.hue-heritage-timeline .hue-heritage-actions {
+	margin-block-start: 0.3125rem;
+}
+
+.hue-heritage-detail {
+	display: grid;
+	gap: 0.25rem;
+	padding: 0.5rem 0.625rem 0.625rem;
+	background: var(--lane-surface);
+	border: 1px solid var(--heritage-rule);
+	border-radius: 8px;
+}
+
+.hue-heritage-detail[data-state="conflict"] {
+	border-color: var(--lane-warning-rule);
+}
+
+.hue-heritage-table {
+	inline-size: 100%;
+	border-collapse: collapse;
+	font-size: 0.7813rem;
+	font-variant-numeric: tabular-nums;
+}
+
+.hue-heritage-table caption {
+	text-align: start;
+}
+
+.hue-heritage-table th,
+.hue-heritage-table td {
+	padding: 0.25rem 0.375rem;
+	text-align: start;
+	border-bottom: 1px solid var(--heritage-rule);
+	vertical-align: top;
+}
+
+.hue-heritage-table thead th {
+	color: var(--lane-ink-3);
+	font-size: 0.6875rem;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+}
+
+.hue-heritage-facts {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.25rem 1.25rem;
+	margin: 0.25rem 0 0;
+}
+
+.hue-heritage-facts dt {
+	color: var(--lane-ink-3);
+	font-size: 0.75rem;
+	text-transform: uppercase;
+	letter-spacing: 0.03em;
+}
+
+.hue-heritage-facts dd {
+	margin: 0;
+	font-weight: 600;
+}
+
+.hue-heritage-limits {
+	margin: 0;
+	max-inline-size: 84ch;
+	color: var(--lane-ink-2);
+	font-size: 0.7813rem;
+	line-height: 1.45;
+}
+
+.hue-heritage-method {
+	padding-block-start: 0.5rem;
+	border-top: 1px solid var(--heritage-rule);
+}
+
+.hue-heritage-method summary {
+	color: var(--lane-ink-2);
+	font-size: 0.7813rem;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.hue-heritage-method dl {
+	display: grid;
+	gap: 0.375rem;
+	margin: 0.5rem 0 0;
+}
+
+.hue-heritage-method dt {
+	font-size: 0.7813rem;
+	font-weight: 600;
+}
+
+.hue-heritage-method dd {
+	margin: 0.125rem 0 0;
+	color: var(--lane-ink-2);
+	font-size: 0.7813rem;
+	line-height: 1.45;
+}
+
+@media (max-width: 34rem) {
+	.hue-heritage-timeline > li {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.hue-heritage input[type="number"] {
+		inline-size: 100%;
+	}
+}

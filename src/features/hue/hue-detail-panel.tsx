@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { type ReactNode, useRef } from "react";
 import { formatNumber } from "../../lib/i18n";
 import { useLocale } from "../../lib/i18n/provider";
 import {
@@ -119,6 +119,7 @@ export function detailGlance(
 }
 
 export type HueDetailPanelProps = {
+	actions?: ReactNode;
 	selection: Selection | null;
 	visible: Record<Layer, boolean>;
 	collections: Collections;
@@ -138,6 +139,7 @@ export type HueDetailPanelProps = {
  * camera; closing here never asks it to move.
  */
 export function HueDetailPanel({
+	actions,
 	selection,
 	visible,
 	collections,
@@ -274,6 +276,7 @@ export function HueDetailPanel({
 					<p className="hue-hint">{text.hiddenLayer}</p>
 				) : (
 					<>
+						{actions}
 						<SelectionDetail
 							onSelect={onSelect}
 							selection={shown}
