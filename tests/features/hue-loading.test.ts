@@ -1,10 +1,10 @@
 import { describe, expect, test } from "bun:test";
+import { datasetVersion, layerVersion } from "@/features/hue/dataset-version";
 import {
 	datasetGates,
 	datasetMayStart,
 	datasetPaths,
 	datasetUrl,
-	datasetVersion,
 	loadDataset,
 } from "../../src/features/hue/dataset-loading";
 import {
@@ -35,6 +35,11 @@ const settle = (status: "ready" | "failed"): LoadMap[DatasetKey] =>
 		: { status: "failed", message: "ERR_NETWORK" };
 
 describe("Huế dataset delivery", () => {
+	test("a missing layer still gives the surviving files a usable version", async () => {
+		expect(await layerVersion("tests/fixtures/hue-unpublished")).toMatch(
+			/^[a-f0-9]{16}$/,
+		);
+	});
 	test("one version keys every layer, so a release moves all five URLs together", () => {
 		const before = digests("a");
 		const after = { ...before, roads: "roads-b" };
@@ -147,6 +152,25 @@ describe("Huế dataset delivery", () => {
 		expect(fresh.features).toHaveLength(1);
 	});
 
+	test("a stale response cannot overwrite a newer version even if cancellation was ignored", async () => {
+		let release!: (value: GeoJSON.FeatureCollection) => void;
+		const delayed = loadDataset(
+			"pois",
+			"v1",
+			() =>
+				new Promise((resolve) => {
+					release = resolve;
+				}),
+		);
+		const current = await loadDataset("pois", "v2", async () =>
+			collection("fresh"),
+		);
+		release(collection("stale"));
+		await delayed;
+		expect(
+			await loadDataset("pois", "v2", async () => collection("refetched")),
+		).toBe(current);
+	});
 	test("a failed load is never cached, so a retry refetches", async () => {
 		let calls = 0;
 		const fetchFail = () => {

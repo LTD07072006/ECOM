@@ -755,7 +755,14 @@ export function HueWorkspace({ version }: { version: string }) {
 									typeof part === "string" ? (
 										<span key={key}>{part}</span>
 									) : (
-										<a key={key} href={part.href}>
+										<a
+											key={key}
+											href={
+												part.href.endsWith(".geojson")
+													? datasetUrl(part.href, version)
+													: part.href
+											}
+										>
 											{part.label}
 										</a>
 									),

@@ -7,7 +7,7 @@
  */
 
 import { failureCodes } from "./hue-workspace-copy";
-import { type DatasetKey, datasetOrder, type LoadMap } from "./workspace-data";
+import type { DatasetKey, LoadMap } from "./workspace-data";
 
 /** Published static files. They are served as-is; only the query changes. */
 export const datasetPaths: Record<DatasetKey, string> = {
@@ -17,29 +17,6 @@ export const datasetPaths: Record<DatasetKey, string> = {
 	pois: "/hue/pois.geojson",
 	companies: "/hue/companies.geojson",
 };
-
-const encoder = new TextEncoder();
-
-function fnv1a32(bytes: Uint8Array, seed: number): number {
-	let hash = seed;
-	for (const byte of bytes) {
-		hash = Math.imul((hash ^ byte) >>> 0, 0x01000193) >>> 0;
-	}
-	return hash;
-}
-
-/**
- * One short version shared by all five layers, derived from the per-file
- * content digests in dataset order. Every layer moves together, so a data
- * release can never serve a mix of two versions (EC-35).
- */
-export function datasetVersion(digests: Record<DatasetKey, string>): string {
-	const bytes = encoder.encode(
-		datasetOrder.map((key) => `${key}:${digests[key]}\n`).join(),
-	);
-	const head = fnv1a32(bytes, 0x811c9dc5).toString(36);
-	return `${head}-${fnv1a32(bytes, 0x9e3779b9).toString(36)}`;
-}
 
 /**
  * `?v=` makes each URL content-addressed, so a reload reuses the cached body
@@ -77,7 +54,10 @@ export async function readCollection(
 	url: string,
 	signal: AbortSignal,
 ): Promise<GeoJSON.FeatureCollection> {
-	const response = await fetch(url, { signal });
+	const response = await fetch(url, {
+		signal,
+		cache: url.includes("&retry=") ? "reload" : "default",
+	});
 	if (!response.ok) throw new Error(`HTTP ${response.status}`);
 	const body = (await response.json()) as GeoJSON.FeatureCollection;
 	if (body?.type !== "FeatureCollection" || !Array.isArray(body.features))
@@ -110,22 +90,26 @@ export function loadDataset(
 	url: string,
 	fetchCollection: DatasetFetcher = readCollection,
 ): Promise<GeoJSON.FeatureCollection> {
-	const ready = published.get(key);
-	if (ready?.url === url) return Promise.resolve(ready.value);
-
 	const running = pending.get(key);
 	if (running?.url === url) return running.result;
-	running?.controller.abort();
+	if (running) {
+		pending.delete(key);
+		running.controller.abort();
+	}
+	const ready = published.get(key);
+	if (ready?.url === url) return Promise.resolve(ready.value);
 
 	const controller = new AbortController();
 	const result = fetchCollection(url, controller.signal).then(
 		(value) => {
-			published.set(key, { url, value });
-			if (pending.get(key)?.url === url) pending.delete(key);
+			if (pending.get(key)?.controller === controller) {
+				published.set(key, { url, value });
+				pending.delete(key);
+			}
 			return value;
 		},
 		(error: unknown) => {
-			if (pending.get(key)?.url === url) pending.delete(key);
+			if (pending.get(key)?.controller === controller) pending.delete(key);
 			throw error;
 		},
 	);
