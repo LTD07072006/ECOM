@@ -170,28 +170,31 @@
   <section class="slide">
     <span class="eyebrow">Demo offline · dữ liệu công khai</span>
     <h1>Huế: chấm vị trí, so sánh ba quán mẫu, đọc khoảng trống thị trường</h1>
-    <p class="lead">Bộ slide tự chứa cho buổi bảo vệ: mở <code>/hue</code>, chấm ba điểm quán cà phê đã có trong nguồn, so sánh phân vị nhu cầu – cạnh tranh – tiếp cận, rồi chuyển sang lớp khoảng trống theo phường, xã. Mọi con số dưới đây đến từ ảnh chụp công khai ngày 03/12/2026 và hồ sơ sắp xếp 2025; không có điểm số tự đặt.</p>
+    <p class="lead">Bộ slide tự chứa cho buổi bảo vệ: mở <code>/hue</code>, chấm ba điểm quán cà phê đã có trong nguồn, so sánh phân vị nhu cầu – cạnh tranh – tiếp cận, rồi chuyển sang lớp khoảng trống theo phường, xã. Mọi con số dưới đây đến từ ảnh chụp công khai ngày 03/12/2026, lớp cơ sở kinh doanh Overture ngày 18/11/2026 và hồ sơ sắp xếp 2025; không có điểm số tự đặt.</p>
     <ul class="meta">
       <li>Ảnh chụp OSM/HOT 03/12/2026</li>
+      <li>Overture Places 18/11/2026</li>
       <li>Hồ sơ sắp xếp đơn vị hành chính 2025</li>
       <li>Địa giới OCHA COD-AB 18/02/2026</li>
       <li>Bán kính demo 1 km · ngành Ăn uống</li>
-      <li>Không doanh thu, không dự báo</li>
+      <li>Không doanh thu, không dự báo, không tư vấn pháp lý</li>
     </ul>
     <p class="small" style="margin-top:16px">Trang demo: <code>/hue</code>. Tệp này chạy offline, không tải tài nguyên ngoài; in được ở khổ A4. Bản đồ và số liệu sống nằm trên trang, slide chỉ chụp lại cách đọc.</p>
   </section>
 
   <section class="slide">
     <span class="eyebrow">Dữ liệu đang dùng</span>
-    <h2>Sáu lớp, một ảnh chụp, ba nguồn gốc</h2>
+    <h2>Sáu lớp, một ảnh chụp, năm nguồn gốc</h2>
+    <p class="small" style="margin:-4px 0 0">Năm nguồn: OSM/HOT 03/12/2026 (đường, POI, 17 điểm kinh doanh), Overture Places 18/11/2026 (992 điểm kinh doanh), địa giới OCHA 18/02/2026, danh mục NSO và hồ sơ sắp xếp 2025 (dân số, diện tích). Nền bản đồ WeMap không phải nguồn số liệu.</p>
     <div class="stats">
       <div class="stat"><b>40</b><span>phường, xã theo địa giới OCHA và danh mục NSO</span></div>
       <div class="stat"><b>1.432.986</b><span>người theo hồ sơ sắp xếp 2025 — không phải điều tra hiện tại</span></div>
       <div class="stat"><b>4.947,1 km²</b><span>tổng diện tích hồ sơ 2025 của 40 đơn vị</span></div>
       <div class="stat"><b>30.444</b><span>đoạn đường cắt vào thành phố, trong đó 3.053 đoạn có tên</span></div>
       <div class="stat"><b>259</b><span>đoạn kiệt, ngõ, ngách, hẻm nhận diện theo tên (226 tên khác nhau)</span></div>
-      <div class="stat"><b>2.935</b><span>điểm quan tâm (POI) trong 38/40 địa bàn</span></div>
-      <div class="stat"><b>17 + 2</b><span>điểm công ty mẫu, cộng 2 điểm riêng đang chờ duyệt</span></div>
+      <div class="stat"><b>2.935</b><span>điểm quan tâm (POI) trong 38/40 địa bàn, sau khi loại một điểm chỉ dẫn xâm nhập trái phép ở nguồn</span></div>
+      <div class="stat"><b>1.009</b><span>điểm kinh doanh mẫu: 992 Overture Places 18/11/2026 và 17 node OSM 03/12/2026</span></div>
+      <div class="stat"><b>2</b><span>điểm cùng tên khác tọa độ đang chờ duyệt, bị loại khỏi mọi phép tính</span></div>
       <div class="stat"><b>38</b><span>phường, xã đủ điều kiện làm mẫu phân vị</span></div>
     </div>
     <div class="grid2" style="margin-top:18px">
@@ -200,8 +203,8 @@
         <p class="small" style="margin:0">Dân số và diện tích là <strong>hồ sơ dùng khi sắp xếp năm 2025</strong> của 40 đơn vị. Con số này khác dãy dân số cấp tỉnh và khác tổng diện tích suy ra từ địa giới OCHA khoảng 125 km² (riêng A Lưới lệch khoảng 94 km²). Vì vậy mật độ trong slide luôn là <em>dân số hồ sơ chia diện tích hồ sơ</em>, không trộn hai nguồn.</p>
       </div>
       <div class="panel">
-        <h3>Điểm công ty là mẫu, không phải danh bạ</h3>
-        <p class="small" style="margin:0">17 điểm mẫu và 2 điểm chờ duyệt đều là node OpenStreetMap thiên về tôn thép, vật liệu xây dựng; không xác nhận trụ sở, mã doanh nghiệp hay tình trạng hoạt động. Hai điểm chờ duyệt bị loại khỏi mọi phép tính nhu cầu.</p>
+        <h3>Lớp kinh doanh: 992 Overture + 17 node OSM</h3>
+        <p class="small" style="margin:0"><strong>992 Overture</strong> Places (nguồn meta và Overture, 18/11/2026, confidence ≥ 0,75, <strong>27 nhóm</strong> dịch vụ, trải <strong>35/40</strong> địa bàn) cộng <strong>17 node OSM</strong> (03/12/2026, thiên về tôn thép, vật liệu xây dựng). Đây là điểm ghi nhận theo nguồn, <strong>không phải danh bạ doanh nghiệp</strong> và <strong>không phải hồ sơ pháp lý</strong>: không mã số thuế, không xác nhận trụ sở hay tình trạng hoạt động, ngành theo nguồn có thể sai. Hai điểm chờ duyệt bị loại khỏi mọi phép tính nhu cầu. Nhóm <em>legal_service</em> hay <em>attorney_or_law_firm</em> chỉ là nhãn ngành của nguồn, không phải tư vấn pháp lý.</p>
       </div>
     </div>
   </section>
@@ -235,9 +238,9 @@
           <tr><th style="width:86px">Phút</th><th style="width:34%">Thao tác</th><th>Điều cần chỉ ra</th></tr>
         </thead>
         <tbody>
-          <tr><td>0:00–0:40</td><td>Mở <code>/hue</code>, đợi hàng thống kê hiện đủ.</td><td>30.444 đoạn, 2.935 POI, 40 đơn vị, 1.432.986 người theo hồ sơ 2025. Ghi nguồn ở cuối trang.</td></tr>
+          <tr><td>0:00–0:40</td><td>Mở <code>/hue</code>, đợi hàng thống kê hiện đủ.</td><td>30.444 đoạn, 2.935 POI, 1.009 điểm kinh doanh, 40 đơn vị, 1.432.986 người theo hồ sơ 2025. Ghi nguồn ở cuối trang.</td></tr>
           <tr><td>0:40–1:40</td><td>Mở <strong>Chấm vị trí</strong>, chọn ngành Ăn uống, bán kính 1 km, thêm ba quán mẫu.</td><td>Điểm chấm là <em>quán đã có trong nguồn</em>, dùng làm tâm khảo sát — không phải mặt bằng cho thuê.</td></tr>
-          <tr><td>1:40–2:40</td><td>Đọc bảng so sánh ba quán, chỉ vào cột phân vị.</td><td>Mọt có nhu cầu phân vị 100 nhưng cạnh tranh 2,63: vòng 1 km chứa 301 POI ăn uống đã ghi nhận. Highlands và Mr. Rado ít POI hơn nhưng vẫn nằm nhóm cạnh tranh cao của mẫu.</td></tr>
+          <tr><td>1:40–2:40</td><td>Đọc bảng so sánh ba quán, chỉ vào cột phân vị.</td><td>Mọt có nhu cầu phân vị 97,37 nhưng cạnh tranh 2,63: vòng 1 km chứa 301 POI ăn uống đã ghi nhận và 149 điểm kinh doanh mẫu. Highlands và Mr. Rado ít POI hơn nhưng vẫn nằm nhóm cạnh tranh cao của mẫu (7,89).</td></tr>
           <tr><td>2:40–3:40</td><td>Mở lớp <strong>Khoảng trống thị trường</strong>, chọn Ăn uống.</td><td>29/40 địa bàn có số đo; 9 địa bàn tô hổ phách vì ghi nhận POI khác nhưng chưa có POI ăn uống; 2 địa bàn xám vì chưa có POI nào. Không đọc “0 ghi nhận” thành “không có quán”.</td></tr>
           <tr><td>3:40–4:30</td><td>Chuyển <strong>Khám phá Huế</strong>, mở một địa danh có nguồn rồi quay lại bảng.</td><td>Lớp khám phá chỉ hiện địa điểm có nguồn công khai; bộ lọc và vùng xem giữ nguyên khi quay lại.</td></tr>
           <tr><td>4:30–5:00</td><td>Nêu giới hạn.</td><td>Cỡ mẫu 38, POI là điểm ghi nhận chứ không phải lượt khách; chưa có doanh thu, giá thuê hay kết luận pháp lý.</td></tr>
@@ -272,33 +275,33 @@
             <td><strong>Mọt</strong> <span class="small">node/9852477504</span></td>
             <td>Thuận Hóa · 19789</td>
             <td class="num">41.054</td>
-            <td class="num">1</td>
+            <td class="num">149</td>
             <td class="num">301</td>
             <td class="num">27</td>
             <td class="num">207</td>
-            <td class="num">100,00</td>
+            <td class="num">97,37</td>
             <td class="num">2,63</td>
             <td class="num">97,37</td>
-            <td class="num"><strong>65,26</strong></td>
+            <td class="num"><strong>64,21</strong></td>
           </tr>
           <tr>
             <td><strong>Highlands Coffee</strong> <span class="small">node/13408519702</span></td>
             <td>An Cựu · 19815</td>
             <td class="num">10.398</td>
-            <td class="num">0</td>
+            <td class="num">153</td>
             <td class="num">71</td>
             <td class="num">35</td>
             <td class="num">240</td>
-            <td class="num">89,47</td>
+            <td class="num">92,11</td>
             <td class="num">7,89</td>
             <td class="num">100,00</td>
-            <td class="num"><strong>63,55</strong></td>
+            <td class="num"><strong>64,61</strong></td>
           </tr>
           <tr>
             <td><strong>Mr. Rado</strong> <span class="small">node/6328612948</span></td>
             <td>Vỹ Dạ · 19777</td>
             <td class="num">17.479</td>
-            <td class="num">0</td>
+            <td class="num">49</td>
             <td class="num">26</td>
             <td class="num">14</td>
             <td class="num">226</td>
@@ -313,11 +316,11 @@
     <div class="grid2" style="margin-top:16px">
       <div class="panel">
         <h3>Đọc ba dòng này thế nào</h3>
-        <p class="small" style="margin:0">Dân số trong vòng là <em>mật độ hồ sơ phường × πr²</em>, tức số người ước tính nếu cả phường có cùng mật độ — không phải đếm dân. Cột công ty chỉ tính 17 điểm mẫu; cột POI là số điểm cùng nhóm ăn uống đã ghi nhận trong vòng, không phải số quán đang mở. Điểm 65,26 / 63,55 / 63,95 chênh nhau dưới 2 điểm, nên kết luận đúng là “ba tâm này gần như tương đương trong mẫu”, không phải “Mọt tốt nhất”.</p>
+        <p class="small" style="margin:0">Dân số trong vòng là <em>mật độ hồ sơ phường × πr²</em>, tức số người ước tính nếu cả phường có cùng mật độ — không phải đếm dân. Cột công ty tính cả 1.009 điểm kinh doanh mẫu (992 Overture + 17 node OSM); cột POI là số điểm cùng nhóm ăn uống đã ghi nhận trong vòng, không phải số quán đang mở. Điểm 64,21 / 64,61 / 63,95 chênh nhau dưới 1 điểm, nên kết luận đúng là “ba tâm này gần như tương đương trong mẫu”, không phải “Mọt tốt nhất”.</p>
       </div>
       <div class="panel">
         <h3>Vì sao cạnh tranh thấp ở cả ba</h3>
-        <p class="small" style="margin:0">Phân vị cạnh tranh đảo chiều: càng ít POI cùng ngành trong vòng càng cao. Trong mẫu 38 phường, cả ba vòng đều thuộc nhóm nhiều điểm ghi nhận nhất, nên phân vị chỉ 2,63–7,89. Highlands (71 POI) và Mr. Rado (26 POI) cùng phân vị 7,89 vì trong cả hai trường hợp, đúng 3/38 tâm tham chiếu có nhiều POI ăn uống hơn.</p>
+        <p class="small" style="margin:0">Phân vị cạnh tranh đảo chiều: càng ít POI cùng ngành trong vòng càng cao. Trong mẫu 38 phường, cả ba vòng đều thuộc nhóm nhiều điểm ghi nhận nhất: chỉ 1/38 tâm tham chiếu có nhiều POI ăn uống hơn Mọt (301 POI), nên phân vị 2,63; đúng 3/38 tâm tham chiếu có nhiều hơn Highlands (71 POI) và Mr. Rado (26 POI), nên cả hai cùng phân vị 7,89.</p>
       </div>
     </div>
   </section>
@@ -329,7 +332,7 @@
       <div class="panel">
         <h3>Nhu cầu</h3>
         <p class="formula">mật độ hồ sơ phường × πr² + điểm công ty mẫu trong vòng</p>
-        <p class="small" style="margin:0">Cột riêng <code>proxy</code> chỉ giữ phần mật độ × πr². Điểm công ty có <code>sample=false</code> (2 điểm chờ duyệt) bị loại. Mật độ thiếu thì nhu cầu để trống, không thay bằng 0.</p>
+        <p class="small" style="margin:0">Cột riêng <code>proxy</code> chỉ giữ phần mật độ × πr². Điểm công ty có <code>sample=false</code> (2 điểm chờ duyệt) bị loại, nên tổng cộng 1.009 điểm mẫu được cộng vào nhu cầu khi nằm trong vòng. Mật độ thiếu thì nhu cầu để trống, không thay bằng 0.</p>
       </div>
       <div class="panel">
         <h3>Cạnh tranh</h3>
@@ -385,7 +388,7 @@
         <ul class="tight small">
           <li>Ảnh chụp OSM/HOT 03/12/2026, độ phủ không đều: 1.185 POI không tên, hai xã chưa có POI, nhiều lối đi không tên không được đánh nhãn kiệt.</li>
           <li>POI là điểm ghi nhận, không xác nhận cơ sở còn mở, giá bán hay giờ bán món.</li>
-          <li>17 điểm công ty là mẫu thiên về tôn thép; không có mã doanh nghiệp, không xác nhận trụ sở.</li>
+          <li>1.009 điểm kinh doanh là điểm ghi nhận theo nguồn (992 Overture 18/11/2026, 17 node OSM 03/12/2026), không phải danh bạ doanh nghiệp: không mã số thuế, không xác nhận trụ sở hay hoạt động, ngành theo nguồn có thể sai.</li>
           <li>Dân số và diện tích là hồ sơ sắp xếp 2025, không phải điều tra dân số hiện tại.</li>
         </ul>
       </div>
@@ -402,7 +405,7 @@
         <h3>Không phải kết luận</h3>
         <ul class="tight small">
           <li>Không dự báo doanh thu, lợi nhuận, giá thuê hay lượng khách.</li>
-          <li>Không kết luận pháp lý về đất đai, giấy phép, bảo tồn di sản hay quy hoạch.</li>
+          <li>Không kết luận pháp lý về đất đai, giấy phép, bảo tồn di sản hay quy hoạch; nhãn ngành <em>legal_service</em> trong lớp kinh doanh không phải tư vấn pháp lý.</li>
           <li>Không chấm điểm y tế, an toàn hay rủi ro cá nhân.</li>
           <li>Không thay thế khảo sát thực địa: ba quán mẫu là tâm khảo sát, không phải mặt bằng gợi ý thuê.</li>
         </ul>
@@ -411,6 +414,7 @@
         <h3>Phạm vi tệp này</h3>
         <ul class="tight small">
           <li>Slide tĩnh, không nhúng bản đồ, không gọi dịch vụ ngoài; số liệu chụp tại một mốc mã nguồn.</li>
+          <li>Gói để trình bày: <code>bun run scripts/hue-demo-package.ts</code> rồi mở <code>dist/hue-demo/index.html</code> bằng <code>file://</code>, hoặc phục vụ tĩnh bằng <code>python3 -m http.server</code>. Lệnh từ chối đóng gói nếu tệp có script, ảnh hay CSS ngoài.</li>
           <li>Bảng điểm tái lập bằng <code>bun run scripts/check-hue-demo.ts</code>: script tính lại từ <code>public/hue/</code> và đối chiếu các chỉ tiêu chính và bảng điểm ba quán.</li>
           <li>Ảnh chụp mới hoặc đổi trọng số sẽ làm lệch bảng; khi đó cập nhật cả script lẫn slide.</li>
           <li>Nền WeMap cần gói dịch vụ; bản demo dùng nền tối giản và các lớp GeoJSON cục bộ.</li>
@@ -427,6 +431,7 @@
       <li><a href="https://danhmuchanhchinh.nso.gov.vn/Doi_Chieu_Moi.aspx">Cục Thống kê — danh mục hành chính</a> — 40/40 đơn vị của mã cha 46, dùng để ghép tên và mã.</li>
       <li><a href="https://sapnhap.bando.com.vn/">Bản đồ sắp xếp đơn vị hành chính 2025</a> — nguồn dân số và diện tích hồ sơ của 40 đơn vị.</li>
       <li><a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> và <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a> — POI, đường, điểm công ty; giữ ghi công và chia sẻ lại theo giấy phép.</li>
+      <li><a href="https://docs.overturemaps.org/guides/places/">Overture Maps — Places</a> và <a href="https://github.com/OvertureMaps/data/blob/main/README.md">giấy phép CDLA-Permissive-2.0</a> — bản phát hành 18/11/2026, 992 điểm đã lọc theo confidence và địa bàn. Bản trích độc lập <code>data/hue/places.json</code> theo CDLA; tệp kết hợp vẫn theo ODbL cho phần OSM.</li>
       <li><a href="https://production-raw-data-api.s3.amazonaws.com/ISO3/VNM/_layers/osm/roads.parquet">HOT Raw Data API — đường</a> và <a href="https://production-raw-data-api.s3.amazonaws.com/ISO3/VNM/_layers/osm/points_of_interest.parquet">POI</a> — ảnh chụp 03/12/2026, tọa độ CRS84.</li>
       <li><a href="https://docs.wemap.asia/web-sdk">WeMap Web SDK</a> — nền và lớp hiển thị; bản demo chạy được không cần token với style nội tuyến.</li>
       <li><a href="https://www.openstreetmap.org/node/9852477504">Mọt</a>, <a href="https://www.openstreetmap.org/node/13408519702">Highlands Coffee</a>, <a href="https://www.openstreetmap.org/node/6328612948">Mr. Rado</a> — ba quán mẫu, tra ngược từng node.</li>

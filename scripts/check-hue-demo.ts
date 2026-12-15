@@ -108,6 +108,20 @@ const sampleCompanies = companies.filter(
 const reviewCompanies = companies.filter(
 	(feature) => feature.properties?.sample === false,
 );
+const overtureCompanies = sampleCompanies.filter(
+	(feature) => feature.properties?.source === "overture",
+);
+const osmCompanies = sampleCompanies.filter(
+	(feature) => feature.properties?.source !== "overture",
+);
+const companyWards = new Set(
+	sampleCompanies
+		.map((feature) => String(feature.properties?.ward ?? ""))
+		.filter(Boolean),
+);
+const overtureKinds = new Set(
+	overtureCompanies.map((feature) => String(feature.properties?.kind ?? "")),
+);
 const unnamedPois = pois.filter(
 	(feature) => String(feature.properties?.name ?? "").trim() === "",
 );
@@ -125,8 +139,12 @@ const expected: [number, number][] = [
 	[alleyNames.size, 226],
 	[pois.length, 2935],
 	[unnamedPois.length, 1185],
-	[sampleCompanies.length, 17],
+	[sampleCompanies.length, 1009],
+	[overtureCompanies.length, 992],
+	[osmCompanies.length, 17],
 	[reviewCompanies.length, 2],
+	[companyWards.size, 35],
+	[overtureKinds.size, 27],
 	[coveredWards.size, 38],
 ];
 for (const [actual, wanted] of expected)
@@ -141,11 +159,30 @@ const statStrings = [
 	vi.format(alleys.length),
 	vi.format(alleyNames.size),
 	vi.format(pois.length),
-	`${vi.format(sampleCompanies.length)} + ${vi.format(reviewCompanies.length)}`,
+	vi.format(sampleCompanies.length),
 	vi.format(coveredWards.size),
 ];
 for (const value of statStrings)
 	check(html.includes(value), `the deck shows ${value}`);
+
+/* the business layer is quoted by source, scope and wording, not just totals */
+const quoted = [
+	`${vi.format(overtureCompanies.length)} Overture`,
+	`${vi.format(osmCompanies.length)} node OSM`,
+	`${overtureKinds.size} nhóm`,
+	`${companyWards.size}/40`,
+	"không phải danh bạ doanh nghiệp",
+	"không phải hồ sơ pháp lý",
+];
+for (const value of quoted)
+	check(html.includes(value), `the deck says ${value}`);
+
+// The published layer drops one access-instruction point; a deck quoting 2.935
+// must not quietly count it back in.
+check(
+	!pois.some((feature) => feature.properties?.id === "node/12622178803"),
+	"the excluded access-instruction point is absent from pois.geojson",
+);
 
 /* ----------------------------------------------------------- scored centres */
 
