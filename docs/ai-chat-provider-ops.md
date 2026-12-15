@@ -44,7 +44,7 @@ lưu, gỡ liên kết rồi đăng nhập lại. Gỡ chỉ xóa thông tin ở
 
 Chọn mô hình chính, thêm tối đa ba mô hình dự phòng rồi **Lưu cấu hình**. Bạn có thể xếp xen kẽ
 Codex, Z.ai và nhà cung cấp tùy chỉnh. Mỗi câu hỏi bắt đầu từ đầu danh sách. ECOM chia
-44 giây còn lại cho các mô hình chưa thử, tối đa 22 giây mỗi lần. Nếu một mô hình báo lỗi, hết thời gian chờ
+44 giây còn lại cho các mô hình chưa thử, tối đa 22 giây mỗi lần. Nếu chỉ có `zai/glm-5.3` đủ điều kiện, mô hình này được dùng trọn 44 giây. Nếu một mô hình báo lỗi, hết thời gian chờ
 hoặc trả dữ liệu sai định dạng, ECOM thử mô hình tiếp theo. Khi nhận được phản hồi đúng định dạng,
 ECOM dừng gọi và kiểm tra nội dung theo bằng chứng. Nếu nội dung không đạt hoặc không có mô hình
 nào trả lời hợp lệ, ECOM dùng quy tắc dữ liệu. Không gọi song song các mô hình.
@@ -175,7 +175,7 @@ cung cấp khác. [Tài liệu OpenAI](https://help.openai.com/en/articles/11369
 - Alias nằm trong danh sách duyệt, không có segment `..`, không nhận alias do client gửi lên.
 - Mỗi request đặt `redirect: "error"`, nên gateway bị chiếm quyền không thể chuyển key sang host khác.
 - Cả danh sách có 44 giây. Mỗi lần thử được chia đều thời gian còn lại cho số mô hình chưa thử,
-  tối đa 22 giây. Ví dụ, với bốn mô hình, lần đầu có 11 giây. Nếu lỗi ngay, ba mô hình sau được
+  tối đa 22 giây khi có dự phòng. Ví dụ, với bốn mô hình, lần đầu có 11 giây. Nếu lỗi ngay, ba mô hình sau được
   chia lại gần trọn 44 giây. Trước khi quay về bản chỉ hỗ trợ hai mô hình, hãy lưu lại danh sách
   có tối đa hai mục, nếu không bản cũ sẽ chuyển về quy tắc dữ liệu.
 - Không log key, header, prompt hay phản hồi thô. Lỗi provider chỉ làm giảm xuống câu trả lời dự phòng.

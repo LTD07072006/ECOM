@@ -276,7 +276,7 @@ function detectIntents(
 		intents.push("province_stats");
 	}
 	if (
-		/\b(lo dat|kcn|khu cong nghiep|nha xuong|kho|mat bang|parcel|land|factory|warehouse|mva|dien|ha\b|m2)\b/.test(
+		/\b(lo dat|kcn|khu cong nghiep|nha xuong|kho|mat bang|parcel|land|factory|warehouse|mva|dien|\d+\s*ha|hecta|hectare|m2)\b/.test(
 			q,
 		)
 	) {
@@ -292,7 +292,13 @@ function detectIntents(
 	) {
 		intents.push("legal");
 	}
-	if (/\b(uu dai|thue|cit|qdmtt|mien giam|incentive|tax|holiday)\b/.test(q)) {
+	// Folding Vietnamese accents turns both “thuê” (rent) and “thuế” (tax) into “thue”.
+	const taxQuery = fold(
+		text.normalize("NFC").replace(/(?<!\p{L})thuê(?!\p{L})/giu, " "),
+	);
+	if (
+		/\b(uu dai|thue|cit|qdmtt|mien giam|incentive|tax|holiday)\b/.test(taxQuery)
+	) {
 		intents.push("incentives");
 	}
 	if (

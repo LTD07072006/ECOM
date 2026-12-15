@@ -16,9 +16,14 @@ export function planChat(context: ChatContext) {
 		/\b(phan tich chuyen sau|tham dinh|mo hinh tai chinh|do nhay|dinh gia|dong tien|npv|irr|due diligence|sensitivity analysis|cash flow)\b/.test(
 			q,
 		);
+	const rentalAdvice =
+		/\b(hoi chu nha|hoi ben cho thue|truoc khi thue|landlord|before renting)\b/.test(
+			q,
+		);
 	const general =
 		!complex &&
-		!context.provinceCodes.length &&
+		(!context.provinceCodes.length ||
+			(rentalAdvice && context.provinceCodes.length === 1)) &&
 		!context.intents.some((i) => i === "competition" || i === "flood") &&
 		!/\b(grdp|fdi|dan so|population|so lieu|thong ke|chi so|kcn|lo dat|khu cong nghiep|warehouse|industrial park|uu dai|ngap lut|flood|doi thu|nha cung cap|bao cao|da xac minh|khao sat|survey|verified|published|competitor|statistics|thi phan|market share|gia thue|muc luong|ty gia|chinh sach|quy dinh|luong toi thieu)\b/.test(
 			q,
