@@ -714,6 +714,10 @@ async function main() {
 				deviceScaleFactor: 1,
 				isMobile: false,
 			});
+			// The baseline workspace was Vietnamese even on a fresh public session.
+			await context.addCookies([
+				{ name: "ecom_locale", value: "vi", url: args.origin },
+			]);
 			await context.addInitScript(INIT_SCRIPT);
 			const page = await context.newPage();
 			const consoleErrors: string[] = [];
@@ -862,6 +866,8 @@ async function main() {
 		origin: args.origin,
 		method: {
 			what: "HUE-23 /hue load and alley-filter benchmark",
+			language:
+				"Vietnamese workspace (ecom_locale=vi to match the previously fixed labels)",
 			sampleDefinition:
 				"One sample = one /hue navigation. 3 independent browser contexts in order; per context one cold navigation (fresh profile, empty cache) then one warm reload. 6 samples total.",
 			order:
