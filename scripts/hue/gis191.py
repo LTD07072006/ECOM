@@ -1,36 +1,48 @@
 #!/usr/bin/env python3
 """HUE-01 / HUE-25 importer for GIS Huế layer 191 (company locations).
 
-Rights are not settled. The ArcGIS metadata of `SERVICE` has an empty
-`copyrightText`, publishes no redistribution terms, and the five earlier queries
-all timed out without returning a record — see
-docs/research/hue-site-scoring.md. Being able to query is not a licence, so this
-script opens no socket at all: `--live` is refused, and pages have to be staged
-offline by an operator who holds a written permission. `--fetch-plan` prints the
-exact page URLs that operator should request, so nothing about offset order or
-page size is left to memory.
+No network access happens unless the operator passes `--live`. Live mode needs
+an explicit written-authorisation reference and its date, reads the fixed
+official HTTPS endpoint only, and fetches the five published fields:
 
-Offline pages are ArcGIS query payloads (`features[].attributes` plus
-`geometry.x`/`geometry.y`, `outSR=4326`), stored as `page-<offset>.json` with
-offsets 0, 200, 400 … The staged request contract is `resultRecordCount=200`
-plus `orderByFields=OBJECTID`, so record order is deterministic and a repeated,
-short or missing page fails the run instead of being silently absorbed.
+    OBJECTID, ten, maDoanhNghiep, tenLoaiHinh, diaDiem
 
-Output goes to `--out` as `points.geojson` and `report.json`. Any target path
-inside `public/` is refused: this importer never replaces a published file.
+`tenLoaiHinh` is the enterprise legal form, never an industry. Pages are
+requested with `resultRecordCount=200`, `orderByFields=OBJECTID` and
+`outSR=4326`; the service's `returnCountOnly` count is read first and compared
+with the records the pages actually hold, so a short, repeated, missing or
+truncated page fails instead of being absorbed. Transient failures (timeout,
+429, 5xx including 504) are retried a bounded number of times with a pause.
+
+Pages can also be staged by the operator (`--pages DIR`, `page-<offset>.json`)
+and imported offline; `--fetch-plan N` prints the page URLs without fetching.
+
+Output is `points.geojson`, `report.json` and a standalone `preview.html` in a
+new `--out` directory. All content is built before anything is written and the
+directory appears by rename, so a failed run leaves no partial output. Targets
+inside `public/` are refused: this importer never replaces a published file.
+
+`preview.html` opens with no server and no network: points over ward outlines,
+search, zoom, a detail panel, and bilingual VI/EN text. Source text is embedded
+as escaped JSON and rendered with textContent under a no-network CSP.
 
 Usage:
-    python3 scripts/hue/gis191.py --pages /tmp/hue191 --out /tmp/hue191-out \
-        --source-date 2026-12-15 --authorization APPROVAL-REF
+    python3 scripts/hue/gis191.py --live --authorization REF-… \
+        --authorization-date 2026-12-15 --source-date 2026-12-15 \
+        --out /tmp/hue191-out
 
-    --fetch-plan URLS   print the staged page URLs (offsets 0,200,400 …) and
-                        exit; no network access, no output written
-    --live              refused: no permission exists for this layer
-    --authorization REF reference for the permission that allowed staging,
-                        recorded in the report
+    python3 scripts/hue/gis191.py --pages /tmp/hue191 --out /tmp/hue191-out \
+        --source-date 2026-12-15 --authorization OTHER-REF
+
+    --fetch-plan N      print the page URLs (offsets 0,200,400 …) and exit; no
+                        network call, nothing written
+    --live              fetch explicitly; needs --authorization and
+                        --authorization-date, and is refused without them
+    --timeout SECONDS   per-request timeout, default 60 (cold service calls are slow)
     --wards PATH        ward polygons for containment (default
                         public/hue/wards.geojson, read-only)
-    --source-url        provenance URL written per point (default: query URL)
+    --source-url        provenance URL written per point; must be the canonical
+                        layer 191 query URL
 
 Exit codes: 0 imported, 2 refused or untrustworthy input (nothing written).
 """
@@ -39,20 +51,36 @@ from __future__ import annotations
 
 import argparse
 import json
+import shutil
+import tempfile
 import unicodedata
+import urllib.error
+import urllib.request
 from collections import Counter
 from datetime import date
 from pathlib import Path
+from time import sleep
 from typing import Any
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
+
+from gis191_preview import build_preview
 
 ROOT = Path(__file__).resolve().parents[2]
 SERVICE = (
     "https://gishue.hue.gov.vn/server/rest/services/BanDoNenHC_2026/"
     "BanDoNenHanhChinh_TPHue_2026_Final/MapServer/191"
 )
+# Minimal request: the five fields the published layer actually carries. No
+# phone numbers, owners or notes are ever requested.
+LIVE_FIELDS = ("OBJECTID", "ten", "maDoanhNghiep", "tenLoaiHinh", "diaDiem")
 PAGE_SIZE = 200
 MAX_PAGES = 100
+TIMEOUT = 60.0
+ATTEMPTS = 3
+BACKOFF = (1.0, 3.0)
+RETRY_STATUS = frozenset({429, 500, 502, 503, 504})
+OFFICIAL_HOST = "gishue.hue.gov.vn"
+USER_AGENT = "hue-gis191-import/2 (local operator, offline preview)"
 # Huế after the 2025 arrangement: lon 107.03–108.19, lat 15.99–16.74. The
 # envelope is wide enough for a new survey and narrow enough to expose a
 # swapped axis (see LON/LAT in scripts/hue/quality.py).
@@ -64,11 +92,13 @@ OUTPUT_FIELDS = (
     "id",
     "name",
     "kind",
+    "legalForm",
     "ward",
     "address",
     "enterpriseCode",
     "verification",
     "branch",
+    "branchCandidate",
     "source",
     "sourceUrl",
     "sourceDate",
@@ -77,6 +107,7 @@ OUTPUT_FIELDS = (
 # Source field candidates, compared after norm_key(). Layer 191 is called an
 # administrative basemap, so its names match neither OSM nor the registry; an
 # unmapped required field fails the run and lists what the page really has.
+# `tenLoaiHinh` maps to legalForm only: it is a legal form, not an industry.
 FIELD_ALIASES = {
     "objectId": ("objectid", "fid", "oid", "gid"),
     "name": (
@@ -88,8 +119,9 @@ FIELD_ALIASES = {
         "tengiaodich",
         "name",
     ),
-    "kind": ("nganh", "nganhnghe", "tenloaihinh", "loaihinh", "loainganh", "loai", "kind"),
-    "address": ("diachi", "diachihientai", "diachitruso", "diadiem", "address"),
+    "kind": ("nganh", "nganhnghe", "linhvuc", "loainganh", "kind"),
+    "legalForm": ("tenloaihinh", "loaihinhdoanhnghiep", "loaihinh", "legalform"),
+    "address": ("diachi", "diadiem", "diachihientai", "diachitruso", "address"),
     "enterpriseCode": (
         "madoanhnghiep",
         "madn",
@@ -100,8 +132,19 @@ FIELD_ALIASES = {
         "madinhdanh",
         "madoituong",
     ),
+    "declaredBranch": ("lachinhanh", "chinhanh", "loaidiem", "branch"),
 }
 REQUIRED = ("objectId", "name")
+
+
+class FetchError(Exception):
+    """A live request failed in a way the operator has to see."""
+
+
+Point = tuple[float, float]
+Ring = list[Point]
+WardPolygon = list[Ring]
+Ward = tuple[str, list[WardPolygon], tuple[float, float, float, float]]
 
 
 def norm_key(value: str) -> str:
@@ -115,6 +158,12 @@ def norm_key(value: str) -> str:
     return "".join(ch for ch in text if ch.isalnum())
 
 
+DECLARED_TRUE = frozenset(
+    norm_key(value)
+    for value in ("1", "true", "yes", "y", "có", "chi nhánh", "chi nhanh", "branch")
+)
+
+
 def refuse(message: str) -> int:
     print(f"refused: {message}", flush=True)
     return 2
@@ -126,11 +175,11 @@ def fail(message: str) -> int:
 
 
 def query_url(offset: int) -> str:
-    """The one request shape every page must be staged with."""
+    """The one request shape every page is fetched with."""
     return f"{SERVICE}/query?" + urlencode(
         {
             "where": "1=1",
-            "outFields": "*",
+            "outFields": ",".join(LIVE_FIELDS),
             "returnGeometry": "true",
             "outSR": "4326",
             "orderByFields": "OBJECTID",
@@ -139,6 +188,68 @@ def query_url(offset: int) -> str:
             "f": "json",
         }
     )
+
+
+def count_url() -> str:
+    """Service-side record count, used to cross-check the pages."""
+    return f"{SERVICE}/query?" + urlencode(
+        {"where": "1=1", "returnCountOnly": "true", "f": "json"}
+    )
+
+
+def open_url(url: str, timeout: float) -> bytes:
+    """Single transport call; tests replace this to avoid any live request."""
+    parts = urlsplit(url)
+    if parts.scheme != "https" or parts.hostname != OFFICIAL_HOST:
+        raise FetchError(f"refusing a URL outside the official endpoint: {url}")
+    request = urllib.request.Request(  # noqa: S310
+        url,
+        headers={"User-Agent": USER_AGENT, "Accept": "application/json"},
+    )
+    with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310
+        return response.read()
+
+
+def request_json(url: str, timeout: float) -> dict[str, Any]:
+    """Fetch one JSON object, retrying only transient failures, bounded."""
+    last = "no attempt"
+    for attempt in range(ATTEMPTS):
+        try:
+            payload = json.loads(open_url(url, timeout).decode("utf-8"))
+        except urllib.error.HTTPError as error:
+            last = f"HTTP {error.code}"
+            if error.code not in RETRY_STATUS:
+                raise FetchError(f"{last} for {url}") from error
+        except (urllib.error.URLError, TimeoutError, OSError) as error:
+            last = type(error).__name__
+        except (UnicodeDecodeError, json.JSONDecodeError) as error:
+            raise FetchError(f"malformed JSON from {url}: {error}") from error
+        else:
+            if not isinstance(payload, dict):
+                raise FetchError(f"expected a JSON object from {url}")
+            if "error" in payload:
+                raise FetchError(f"service error from {url}: {payload['error']}")
+            return payload
+        if attempt + 1 < ATTEMPTS:
+            sleep(BACKOFF[min(attempt, len(BACKOFF) - 1)])
+    raise FetchError(f"gave up after {ATTEMPTS} attempts ({last}) for {url}")
+
+
+def fetch_live(timeout: float) -> tuple[list[tuple[int, dict[str, Any]]], int]:
+    """Read the count, then exactly the pages the count implies."""
+    counted = request_json(count_url(), timeout)
+    count = counted.get("count")
+    if isinstance(count, bool) or not isinstance(count, int) or count < 0:
+        raise FetchError("service count is not a non-negative integer")
+    if count > PAGE_SIZE * MAX_PAGES:
+        raise FetchError(f"service count {count} exceeds the {MAX_PAGES}-page budget")
+    pages: list[tuple[int, dict[str, Any]]] = []
+    for offset in range(0, count, PAGE_SIZE):
+        payload = request_json(query_url(offset), timeout)
+        if not isinstance(payload.get("features"), list):
+            raise FetchError(f"page at offset {offset} has no features list")
+        pages.append((offset, payload))
+    return pages, count
 
 
 def read_json(path: Path) -> Any:
@@ -212,16 +323,16 @@ def resolve_fields(rows: list[dict[str, Any]]) -> dict[str, str | None]:
 
 
 def pagination_checks(
-    pages: list[tuple[int, dict[str, Any]]], rows: list[dict[str, Any]], fields: dict[str, str | None]
+    pages: list[tuple[int, dict[str, Any]]],
+    rows: list[dict[str, Any]],
+    fields: dict[str, str | None],
+    expected_count: int | None = None,
 ) -> list[dict[str, Any]]:
     """Reject repeated, short, missing or duplicated pages before anything is built."""
     offsets = [offset for offset, _ in pages]
     expected = [index * PAGE_SIZE for index in range(len(pages))]
     ids = [
-        [
-            object_id(item["attributes"], fields)
-            for item in payload["features"]
-        ]
+        [object_id(item["attributes"], fields) for item in payload["features"]]
         for _, payload in pages
     ]
     checks: list[dict[str, Any]] = []
@@ -292,13 +403,40 @@ def pagination_checks(
     if valid:
         valid = all(int(a) < int(b) for a, b in zip(ordered, ordered[1:], strict=False))
     add("pagination-records", [] if valid else ["missing or unordered object IDs"])
+    if expected_count is not None:
+        held = sum(len(payload.get("features") or []) for _, payload in pages)
+        add(
+            "pagination-count",
+            []
+            if held == expected_count
+            else [f"service count {expected_count} but pages hold {held} records"],
+        )
     return checks
 
 
-def ward_polygons(path: Path) -> list[tuple[str, list[Any]]]:
-    """Ward code plus polygon list, sorted by code so containment is stable."""
+def normalize_polygons(polygons: list[Any]) -> list[WardPolygon]:
+    """Ward rings as float pairs, so containment does no conversion per point."""
+    normalized: list[WardPolygon] = []
+    for polygon in polygons:
+        rings: WardPolygon = []
+        for ring in polygon:
+            points: Ring = []
+            for position in ring:
+                try:
+                    points.append((float(position[0]), float(position[1])))
+                except (TypeError, ValueError, IndexError):
+                    continue
+            if len(points) >= 3:
+                rings.append(points)
+        if rings:
+            normalized.append(rings)
+    return normalized
+
+
+def wards_with_bounds(path: Path) -> list[Ward]:
+    """Ward code, normalized polygons and bounding box, sorted by code."""
     collection = read_json(path)
-    wards: list[tuple[str, list[Any]]] = []
+    wards = []
     for item in collection.get("features") or []:
         code = str(item.get("properties", {}).get("code") or "").strip()
         geometry = item.get("geometry") or {}
@@ -312,38 +450,43 @@ def ward_polygons(path: Path) -> list[tuple[str, list[Any]]]:
             polygons = coordinates
         else:
             raise SystemExit(f"ward {code} has geometry {kind}, expected a polygon")
-        wards.append((code, polygons))
+        normalized = normalize_polygons(polygons)
+        if not normalized:
+            continue
+        lons = [lon for polygon in normalized for ring in polygon for lon, _ in ring]
+        lats = [lat for polygon in normalized for ring in polygon for _, lat in ring]
+        wards.append((code, normalized, (min(lons), min(lats), max(lons), max(lats))))
     if not wards:
         raise SystemExit(f"no ward polygons in {path}")
     wards.sort(key=lambda entry: entry[0])
     return wards
 
 
-def inside_ring(lon: float, lat: float, ring: list[Any]) -> bool:
-    """Ray casting; positions are lon/lat pairs, the closing point is optional."""
+def inside_ring(lon: float, lat: float, ring: Ring) -> bool:
+    """Ray casting; the closing point is optional."""
     if len(ring) < 3:
         return False
     inside = False
-    previous = ring[-1]
-    for current in ring:
-        x1, y1 = float(current[0]), float(current[1])
-        x2, y2 = float(previous[0]), float(previous[1])
+    x1, y1 = ring[-1]
+    for x2, y2 in ring:
         if (y1 > lat) != (y2 > lat):
             crossing = (x2 - x1) * (lat - y1) / (y2 - y1) + x1
             if lon < crossing:
                 inside = not inside
-        previous = current
+        x1, y1 = x2, y2
     return inside
 
 
-def inside_polygon(lon: float, lat: float, polygon: list[Any]) -> bool:
+def inside_polygon(lon: float, lat: float, polygon: WardPolygon) -> bool:
     if not polygon or not inside_ring(lon, lat, polygon[0]):
         return False
     return not any(inside_ring(lon, lat, hole) for hole in polygon[1:])
 
 
-def ward_of(lon: float, lat: float, wards: list[tuple[str, list[Any]]]) -> str:
-    for code, polygons in wards:
+def ward_of(lon: float, lat: float, wards: list[Ward]) -> str:
+    for code, polygons, (min_lon, min_lat, max_lon, max_lat) in wards:
+        if not (min_lon <= lon <= max_lon and min_lat <= lat <= max_lat):
+            continue
         if any(inside_polygon(lon, lat, polygon) for polygon in polygons):
             return code
     return ""
@@ -361,13 +504,28 @@ def coordinate(row: dict[str, Any]) -> tuple[float, float] | None:
     return float(x), float(y)
 
 
+def declared_branch(attributes: dict[str, Any], fields: dict[str, str | None]) -> bool:
+    """True only when the source itself declares this record a branch."""
+    key = fields.get("declaredBranch")
+    if not key:
+        return False
+    value = attributes.get(key)
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)):
+        return value == 1
+    if isinstance(value, str):
+        return norm_key(value) in DECLARED_TRUE
+    return False
+
+
 def build(
     rows: list[dict[str, Any]],
     fields: dict[str, str | None],
-    wards: list[tuple[str, list[Any]]],
+    wards: list[Ward],
     source: dict[str, str],
 ) -> dict[str, Any]:
-    """Turn raw rows into points, branches and a list of drops with reasons."""
+    """Turn raw rows into points, branch candidates and a list of drops."""
     points: list[dict[str, Any]] = []
     drops: list[dict[str, str]] = []
     identities: dict[tuple[str, ...], str] = {}
@@ -393,9 +551,10 @@ def build(
             drops.append({"sourceId": source_id, "reason": "outside_city"})
             continue
         kind = str(attributes.get(fields.get("kind") or "") or "").strip()
+        legal_form = str(attributes.get(fields.get("legalForm") or "") or "").strip()
         address = str(attributes.get(fields.get("address") or "") or "").strip()
         code = str(attributes.get(fields.get("enterpriseCode") or "") or "").strip()
-        identity = (code, name, kind, address, f"{lon:.7f}", f"{lat:.7f}")
+        identity = (code, name, kind, legal_form, address, f"{lon:.7f}", f"{lat:.7f}")
         if identity in identities:
             drops.append(
                 {
@@ -412,11 +571,13 @@ def build(
                 "id": f"gis191/{source_id or len(points) + 1}",
                 "name": name,
                 "kind": kind,
+                "legalForm": legal_form,
                 "ward": ward,
                 "address": address or None,
                 "enterpriseCode": code or None,
                 "verification": "unverified",
-                "branch": False,
+                "branch": declared_branch(attributes, fields),
+                "branchCandidate": False,
                 "source": "gis-hue-layer-191",
                 "sourceUrl": source["url"],
                 "sourceDate": source["date"],
@@ -426,17 +587,53 @@ def build(
             }
         )
 
-    # One enterprise code at more than one coordinate is a branch, not a duplicate.
-    places: dict[str, set[tuple[float, float]]] = {}
+    # Quantify repeated enterprise codes. A code at several coordinates makes
+    # its points *candidates* for branches; only a source-declared branch field
+    # is reported as a branch, and shared coordinates are counted separately.
+    by_code: dict[str, dict[str, Any]] = {}
+    by_coord: dict[tuple[float, float], set[str]] = {}
     for point in points:
-        if point["enterpriseCode"]:
-            places.setdefault(point["enterpriseCode"], set()).add(
-                (point["_lon"], point["_lat"])
-            )
-    branch_codes = {code for code, coords in places.items() if len(coords) > 1}
+        code = point["enterpriseCode"]
+        coordinate_key = (point["_lon"], point["_lat"])
+        if code:
+            entry = by_code.setdefault(code, {"count": 0, "coords": set()})
+            entry["count"] += 1
+            entry["coords"].add(coordinate_key)
+        by_coord.setdefault(coordinate_key, set())
+        if code:
+            by_coord[coordinate_key].add(code)
+    candidate_codes = {
+        code for code, entry in by_code.items() if len(entry["coords"]) > 1
+    }
     for point in points:
-        point["branch"] = bool(point["enterpriseCode"] in branch_codes)
-    counts["branches"] = sum(1 for point in points if point["branch"])
+        point["branchCandidate"] = bool(point["enterpriseCode"] in candidate_codes)
+    shared_coords = {
+        coordinate_key
+        for coordinate_key, codes in by_coord.items()
+        if len(codes) > 1
+    }
+    counts["enterpriseCodes"] = len(by_code)
+    counts["coordinates"] = len(by_coord)
+    counts["repeatedCodes"] = sum(
+        1 for entry in by_code.values() if entry["count"] > 1
+    )
+    counts["repeatedCodeRecords"] = sum(
+        entry["count"] for entry in by_code.values() if entry["count"] > 1
+    )
+    counts["candidateBranchGroups"] = len(candidate_codes)
+    counts["candidateBranchRecords"] = sum(
+        1 for point in points if point["branchCandidate"]
+    )
+    counts["sharedCoordinates"] = len(shared_coords)
+    counts["sharedCoordinateRecords"] = sum(
+        1
+        for point in points
+        if (point["_lon"], point["_lat"]) in shared_coords and point["enterpriseCode"]
+    )
+    counts["declaredBranches"] = sum(1 for point in points if point["branch"])
+    counts["declaredAndCandidate"] = sum(
+        1 for point in points if point["branch"] and point["branchCandidate"]
+    )
     counts["duplicates"] = sum(
         1 for drop in drops if drop["reason"] == "duplicate_record"
     )
@@ -471,6 +668,30 @@ def sort_key(source_id: str) -> tuple[int, int, str]:
     return (0, int(source_id), "") if source_id.isdigit() else (1, 0, source_id)
 
 
+def write_outputs(target: Path, files: dict[str, str]) -> None:
+    """Write every file into a staging directory, then rename it into place."""
+    parent = target.parent
+    parent.mkdir(parents=True, exist_ok=True)
+    staging = Path(tempfile.mkdtemp(prefix=f".{target.name}.", dir=parent))
+    try:
+        for name, text in files.items():
+            (staging / name).write_text(text, encoding="utf-8")
+        staging.chmod(0o700)
+        staging.rename(target)
+    except BaseException:
+        shutil.rmtree(staging, ignore_errors=True)
+        raise
+
+
+def valid_date(value: str | None) -> bool:
+    if not value:
+        return False
+    try:
+        return date.fromisoformat(value).isoformat() == value
+    except ValueError:
+        return False
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--pages", type=Path, default=None)
@@ -479,6 +700,8 @@ def main() -> int:
     parser.add_argument("--source-date", default=None)
     parser.add_argument("--source-url", default=f"{SERVICE}/query")
     parser.add_argument("--authorization", default=None)
+    parser.add_argument("--authorization-date", default=None)
+    parser.add_argument("--timeout", type=float, default=TIMEOUT)
     parser.add_argument("--fetch-plan", type=int, default=0)
     parser.add_argument("--live", action="store_true")
     args = parser.parse_args()
@@ -487,21 +710,20 @@ def main() -> int:
         for page in range(args.fetch_plan):
             print(query_url(page * PAGE_SIZE))
         return 0
-    if args.live:
-        return refuse(
-            "no permission exists for GIS Huế layer 191 (empty copyrightText, no "
-            "redistribution terms); stage pages offline after a written permission "
-            "and use --fetch-plan to list the URLs"
-        )
-    if not args.source_date:
-        return refuse("--source-date is required; every point carries its source date")
-    if not (args.authorization or "").strip():
-        return refuse("--authorization must reference written permission for staging")
-    try:
-        if date.fromisoformat(args.source_date).isoformat() != args.source_date:
-            raise ValueError
-    except ValueError:
+    if args.live and args.pages is not None:
+        return refuse("--live fetches from the service; do not also pass --pages")
+    if not valid_date(args.source_date):
         return refuse("--source-date must be a valid YYYY-MM-DD date")
+    if not (args.authorization or "").strip():
+        return refuse("--authorization must reference written permission")
+    if args.live:
+        if not valid_date(args.authorization_date):
+            return refuse(
+                "--live needs --authorization-date YYYY-MM-DD for the written "
+                "permission; there is no default fetch"
+            )
+        if not 5 <= args.timeout <= 300:
+            return refuse("--timeout must be between 5 and 300 seconds")
     if args.source_url != f"{SERVICE}/query":
         return refuse("--source-url must be the canonical layer 191 query URL")
     if not args.out:
@@ -514,50 +736,57 @@ def main() -> int:
         )
     if target.exists():
         return refuse("--out must be a new directory")
-    if args.pages is None:
+    pages_dir = args.pages
+    if not args.live and pages_dir is None:
         return refuse(
-            "offline mode; pass --pages DIR with staged page-<offset>.json files"
+            "offline mode; pass --pages DIR with staged page-<offset>.json files, "
+            "or pass --live with an authorization reference and date"
         )
 
     try:
-        pages = load_pages(args.pages)
+        if args.live:
+            pages, expected_count = fetch_live(args.timeout)
+            mode = "live-fetch"
+        else:
+            assert pages_dir is not None
+            pages, expected_count = load_pages(pages_dir), None
+            mode = "staged-offline"
         rows = records_of(pages)
         fields = resolve_fields(rows)
-    except SystemExit as error:
+    except (SystemExit, FetchError) as error:
         return fail(str(error))
-    checks = pagination_checks(pages, rows, fields)
+    checks = pagination_checks(pages, rows, fields, expected_count)
     failing = [check for check in checks if check["status"] == "fail"]
     if failing:
         for check in failing:
             print(f"{check['id']}: {'; '.join(check['detail'])}", flush=True)
         return fail("pagination is not reproducible; no output written")
 
-    wards = ward_polygons(args.wards)
-    built = build(
-        rows, fields, wards, {"url": args.source_url, "date": args.source_date}
-    )
+    try:
+        wards = wards_with_bounds(args.wards)
+        built = build(
+            rows, fields, wards, {"url": args.source_url, "date": args.source_date}
+        )
+        preview_html = build_preview(built["features"], args.wards)
+    except (SystemExit, OSError, ValueError, TypeError) as error:
+        return fail(str(error))
 
-    args.out.mkdir(parents=True, mode=0o700)
-    (args.out / "points.geojson").write_text(
-        json.dumps(
-            {"type": "FeatureCollection", "features": built["features"]},
-            ensure_ascii=False,
-            separators=(",", ":"),
-        ),
-        encoding="utf-8",
-    )
     report = {
         "source": {
             "service": SERVICE,
             "layer": 191,
             "url": args.source_url,
             "date": args.source_date,
-            "mode": "staged-offline",
+            "mode": mode,
             "authorization": args.authorization,
-            "rights": "not-found",
+            "authorizationDate": args.authorization_date,
+            "rights": "operator-declared" if mode == "live-fetch" else "not-found",
             "note": (
-                "Empty copyrightText, no redistribution terms, earlier queries "
-                "timed out. Not publishable until a written permission exists."
+                "The operator declares a written permission; this run does not "
+                "verify it. Nothing here is publishable as-is."
+                if mode == "live-fetch"
+                else "Empty copyrightText and no redistribution terms; staged "
+                "offline only. Nothing here is publishable as-is."
             ),
         },
         "pagination": {
@@ -566,6 +795,12 @@ def main() -> int:
             "pages": len(pages),
             "offsets": [offset for offset, _ in pages],
             "records": len(rows),
+            "count": expected_count,
+            "countMatches": (
+                None if expected_count is None else sum(
+                    len(payload.get("features") or []) for _, payload in pages
+                ) == expected_count
+            ),
         },
         "fields": fields,
         "wards": {
@@ -578,15 +813,30 @@ def main() -> int:
         "counts": built["counts"],
         "drops": built["drops"],
         "checks": checks,
+        "preview": {
+            "file": "preview.html",
+            "points": len(built["features"]),
+            "bytes": len(preview_html.encode("utf-8")),
+        },
     }
-    (args.out / "report.json").write_text(
-        json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-    )
+    files = {
+        "points.geojson": json.dumps(
+            {"type": "FeatureCollection", "features": built["features"]},
+            ensure_ascii=False,
+            separators=(",", ":"),
+        ),
+        "report.json": json.dumps(report, ensure_ascii=False, indent=2) + "\n",
+        "preview.html": preview_html,
+    }
+    try:
+        write_outputs(target, files)
+    except OSError as error:
+        return fail(f"cannot write {target}: {error}")
     counts = built["counts"]
     print(
-        f"staged pages {len(pages)} records {counts['records']} "
+        f"{mode} pages {len(pages)} records {counts['records']} "
         f"kept {counts['kept']} dropped {counts['dropped']} "
-        f"branches {counts['branches']} -> {args.out}",
+        f"candidates {counts['candidateBranchGroups']} -> {target}",
         flush=True,
     )
     return 0

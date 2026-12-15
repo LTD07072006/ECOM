@@ -10,9 +10,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 // HUE-01/HUE-25 gate for scripts/hue/gis191.py. Every case stages its own
-// ArcGIS pages and its own two-ward boundary in a temporary directory, so no
-// assertion depends on a live service, a recorded snapshot or public/hue.
+// ArcGIS pages, its own two-ward boundary and — for the live path — its own
+// mocked transport, so no assertion depends on a live service, a recorded
+// snapshot or public/hue.
 const root = join(import.meta.dir, "../..");
+const script = join(root, "scripts/hue/gis191.py");
 const python = Bun.which("python3");
 const workdirs: string[] = [];
 
@@ -25,23 +27,31 @@ type Page = {
 	features: Row[];
 	exceededTransferLimit?: boolean;
 };
+type Feature = {
+	properties: Record<string, unknown>;
+	geometry: { coordinates: number[] };
+};
 type Report = {
 	source: {
 		mode: string;
 		date: string;
 		rights: string;
 		authorization: string | null;
+		authorizationDate: string | null;
 	};
 	pagination: {
 		pageSize: number;
 		pages: number;
 		offsets: number[];
 		records: number;
+		count: number | null;
+		countMatches: boolean | null;
 	};
 	fields: Record<string, string | null>;
 	counts: Record<string, number>;
 	drops: { sourceId: string; reason: string; duplicateOf?: string }[];
 	checks: { id: string; status: string; detail: string[] }[];
+	preview: { file: string; points: number; bytes: number };
 };
 
 // lon 107.00–107.01 is 10001, lon 107.01–107.02 is 10002.
@@ -96,14 +106,25 @@ const inside = (id: number, extra: Record<string, unknown> = {}): Row =>
 const fullPage = (start: number): Row[] =>
 	Array.from({ length: 200 }, (_, index) => inside(start + index));
 
+/** Layer 191's published minimal field set, exactly as live mode requests it. */
+const liveRow = (id: number): Row => ({
+	attributes: {
+		OBJECTID: id,
+		ten: `Doanh nghiệp ${id}`,
+		maDoanhNghiep: `03121${id}`,
+		tenLoaiHinh: "TNHH",
+		diaDiem: `${id} Lê Lợi`,
+	},
+	geometry: { x: 107.001 + (id % 80) * 0.0001, y: 16.002 },
+});
+const livePage = (start: number): Row[] =>
+	Array.from({ length: 200 }, (_, index) => liveRow(start + index));
+
 type Staged = {
 	pages: string;
 	out: string;
 	report?: Report;
-	features?: {
-		properties: Record<string, unknown>;
-		geometry: { coordinates: number[] };
-	}[];
+	features?: Feature[];
 };
 
 function stage(pages: Record<number, Page>): Staged {
@@ -118,15 +139,34 @@ function stage(pages: Record<number, Page>): Staged {
 	return { pages: dir, out: join(dir, "out") };
 }
 
+function spawnScript(args: string[]) {
+	if (!python) throw new Error("python3 not found");
+	return Bun.spawnSync({
+		cmd: [python, script, ...args],
+		cwd: root,
+		stdout: "pipe",
+		stderr: "pipe",
+	});
+}
+
+function readReport(out: string): Report | undefined {
+	const path = join(out, "report.json");
+	return existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : undefined;
+}
+
+function readFeatures(out: string): Feature[] | undefined {
+	const path = join(out, "points.geojson");
+	return existsSync(path)
+		? JSON.parse(readFileSync(path, "utf8")).features
+		: undefined;
+}
+
 function run(
 	target: Staged,
 	extra: string[] = [],
 	args: { out?: string; pages?: string | null } = {},
 ) {
-	if (!python) throw new Error("python3 not found");
-	const cmd = [
-		python,
-		join(root, "scripts/hue/gis191.py"),
+	const result = spawnScript([
 		"--source-date",
 		"2026-12-15",
 		"--authorization",
@@ -136,27 +176,131 @@ function run(
 		...(args.pages === null ? [] : ["--pages", args.pages ?? target.pages]),
 		...(args.out === null ? [] : ["--out", args.out ?? target.out]),
 		...extra,
-	];
-	const result = Bun.spawnSync({
-		cmd,
-		cwd: root,
-		stdout: "pipe",
-		stderr: "pipe",
-	});
-	const read = (name: string) =>
-		existsSync(join(target.out, name))
-			? JSON.parse(readFileSync(join(target.out, name), "utf8"))
-			: undefined;
-	target.report = read("report.json");
-	target.features = read("points.geojson")?.features;
+	]);
+	target.report = readReport(target.out);
+	target.features = readFeatures(target.out);
 	return {
-		cmd,
 		exitCode: result.exitCode,
 		stdout: result.stdout.toString(),
 		stderr: result.stderr.toString(),
 		report: target.report as Report,
-		features: target.features as Staged["features"],
+		features: target.features as Feature[],
 	};
+}
+
+// --- live mode: mocked transport, no socket is ever opened ------------------
+
+type LiveSpec = {
+	count: unknown;
+	pages: Record<string, Page>;
+	errors?: Record<string, (number | "timeout")[]>;
+};
+
+type LiveTarget = {
+	dir: string;
+	out: string;
+	fixture: string;
+	harness: string;
+	wardPath: string;
+};
+
+const LIVE_HARNESS = `import importlib.util
+import json
+import sys
+import urllib.error
+from pathlib import Path
+
+repo, fixture_path, out, ward_path = sys.argv[1:5]
+fixture = json.loads(Path(fixture_path).read_text(encoding="utf-8"))
+sys.path.insert(0, str(Path(repo) / "scripts/hue"))
+spec = importlib.util.spec_from_file_location(
+    "gis191", Path(repo) / "scripts/hue/gis191.py"
+)
+module = importlib.util.module_from_spec(spec)
+sys.modules["gis191"] = module
+spec.loader.exec_module(module)
+module.sleep = lambda seconds: None
+keys, urls = [], []
+
+def name_of(url):
+    if "returnCountOnly" in url:
+        return "count"
+    return "offset:" + url.split("resultOffset=")[1].split("&")[0]
+
+def fake_open(url, timeout):
+    name = name_of(url)
+    keys.append(name)
+    urls.append(url)
+    pending = fixture.get("errors", {}).get(name) or []
+    if pending:
+        code = pending.pop(0)
+        if code == "timeout":
+            raise TimeoutError("synthetic cold timeout")
+        raise urllib.error.HTTPError(url, int(code), "synthetic", None, None)
+    if name == "count":
+        payload = fixture["count"]
+    else:
+        payload = fixture["pages"][name.split(":", 1)[1]]
+    return json.dumps(payload).encode("utf-8")
+
+module.open_url = fake_open
+sys.argv = [
+    "gis191.py",
+    "--live",
+    "--out", out,
+    "--wards", ward_path,
+    "--source-date", "2026-12-15",
+    "--authorization", "test-ref",
+    "--authorization-date", "2026-12-15",
+]
+code = module.main()
+print("TRACE " + json.dumps({"keys": keys, "urls": urls}))
+sys.exit(code)
+`;
+
+function liveTarget(spec: LiveSpec): LiveTarget {
+	const dir = mkdtempSync(join(tmpdir(), "hue-gis191-live-"));
+	workdirs.push(dir);
+	const fixture = join(dir, "fixture.json");
+	writeFileSync(fixture, JSON.stringify(spec));
+	const harness = join(dir, "harness.py");
+	writeFileSync(harness, LIVE_HARNESS);
+	return {
+		dir,
+		out: join(dir, "out"),
+		fixture,
+		harness,
+		wardPath: wards(dir),
+	};
+}
+
+function runLive(target: LiveTarget) {
+	if (!python) throw new Error("python3 not found");
+	const result = Bun.spawnSync({
+		cmd: [
+			python,
+			target.harness,
+			root,
+			target.fixture,
+			target.out,
+			target.wardPath,
+		],
+		cwd: root,
+		stdout: "pipe",
+		stderr: "pipe",
+	});
+	return {
+		exitCode: result.exitCode,
+		stdout: result.stdout.toString(),
+		stderr: result.stderr.toString(),
+		report: readReport(target.out) as Report,
+	};
+}
+
+function traceOf(stdout: string): { keys: string[]; urls: string[] } {
+	const line = stdout.split("\n").find((entry) => entry.startsWith("TRACE "));
+	if (!line) throw new Error(`no TRACE line in ${stdout}`);
+	return JSON.parse(line.slice(6));
 }
 
 afterAll(() => {
@@ -173,7 +317,7 @@ describe("gis191 staged import", () => {
 			expect(result.stdout).toContain("4326");
 		}
 	});
-	test("matches published layer 191 aliases", () => {
+	test("reads tenLoaiHinh as the legal form, never as the industry", () => {
 		const target = stage({
 			0: {
 				features: [
@@ -190,9 +334,11 @@ describe("gis191 staged import", () => {
 				],
 			},
 		});
-		expect(run(target).features?.[0].properties).toMatchObject({
+		const properties = run(target).features?.[0].properties;
+		expect(properties).toMatchObject({
 			name: "A",
-			kind: "TNHH",
+			kind: "",
+			legalForm: "TNHH",
 			enterpriseCode: "001",
 			address: "B",
 		});
@@ -238,6 +384,8 @@ describe("gis191 staged import", () => {
 			pages: 3,
 			offsets: [0, 200, 400],
 			records: 420,
+			count: null,
+			countMatches: null,
 		});
 		expect(result.report.counts.records).toBe(420);
 		expect(result.report.counts.kept).toBe(420);
@@ -250,6 +398,7 @@ describe("gis191 staged import", () => {
 			date: "2026-12-15",
 			rights: "not-found",
 			authorization: "synthetic-fixtures",
+			authorizationDate: null,
 		});
 		const ids =
 			result.features?.map((feature) => Number(feature.properties.sourceId)) ??
@@ -268,11 +417,13 @@ describe("gis191 staged import", () => {
 			"id",
 			"name",
 			"kind",
+			"legalForm",
 			"ward",
 			"address",
 			"enterpriseCode",
 			"verification",
 			"branch",
+			"branchCandidate",
 			"source",
 			"sourceUrl",
 			"sourceDate",
@@ -282,11 +433,13 @@ describe("gis191 staged import", () => {
 			id: "gis191/1",
 			name: "Doanh nghiệp 1",
 			kind: "Thương mại",
+			legalForm: "",
 			ward: "10001",
 			address: "1 Lê Lợi",
 			enterpriseCode: "03121",
 			verification: "unverified",
 			branch: false,
+			branchCandidate: false,
 			source: "gis-hue-layer-191",
 			sourceDate: "2026-12-15",
 			sourceId: "1",
@@ -297,46 +450,73 @@ describe("gis191 staged import", () => {
 		]);
 	});
 
-	test("is byte identical when staged twice", () => {
+	test("is byte identical when staged twice, preview included", () => {
 		const pages = { 0: { features: [inside(1), inside(2)] } };
 		const first = stage(pages);
 		const second = stage(pages);
 		expect(run(first).exitCode).toBe(0);
 		expect(run(second).exitCode).toBe(0);
-		expect(
-			readFileSync(join(first.out, "points.geojson")).equals(
-				readFileSync(join(second.out, "points.geojson")),
-			),
-		).toBe(true);
-		expect(
-			readFileSync(join(first.out, "report.json")).equals(
-				readFileSync(join(second.out, "report.json")),
-			),
-		).toBe(true);
+		for (const name of ["points.geojson", "report.json", "preview.html"]) {
+			expect(
+				readFileSync(join(first.out, name)).equals(
+					readFileSync(join(second.out, name)),
+				),
+			).toBe(true);
+		}
 	});
 
-	test("never queries the service: --live is refused", () => {
+	test("never fetches by default and needs a dated authorisation for --live", () => {
 		const target = stage({ 0: { features: [inside(1)] } });
-		const live = run(target, ["--live"]);
-		expect(live.exitCode).toBe(2);
-		expect(live.stdout).toContain("no permission exists for GIS Huế layer 191");
-		expect(existsSync(join(target.out, "points.geojson"))).toBe(false);
 		const missing = run(target, [], { pages: null });
 		expect(missing.exitCode).toBe(2);
 		expect(missing.stdout).toContain("offline mode");
+
+		const noDate = spawnScript([
+			"--live",
+			"--authorization",
+			"permission-ref",
+			"--source-date",
+			"2026-12-15",
+			"--out",
+			join(target.pages, "live-out"),
+		]);
+		expect(noDate.exitCode).toBe(2);
+		expect(noDate.stdout.toString()).toContain("--authorization-date");
+
+		const noPermission = spawnScript([
+			"--live",
+			"--authorization",
+			"   ",
+			"--authorization-date",
+			"2026-12-15",
+			"--source-date",
+			"2026-12-15",
+			"--out",
+			join(target.pages, "live-out"),
+		]);
+		expect(noPermission.exitCode).toBe(2);
+		expect(noPermission.stdout.toString()).toContain("--authorization");
+
+		const conflict = spawnScript([
+			"--live",
+			"--pages",
+			target.pages,
+			"--authorization",
+			"permission-ref",
+			"--authorization-date",
+			"2026-12-15",
+			"--source-date",
+			"2026-12-15",
+			"--out",
+			join(target.pages, "live-out"),
+		]);
+		expect(conflict.exitCode).toBe(2);
+		expect(conflict.stdout.toString()).toContain("--pages");
+		expect(existsSync(join(target.pages, "live-out"))).toBe(false);
 	});
 
-	test("prints the staged page URLs instead of fetching them", () => {
-		const result = Bun.spawnSync({
-			cmd: [
-				python as string,
-				join(root, "scripts/hue/gis191.py"),
-				"--fetch-plan",
-				"2",
-			],
-			cwd: root,
-			stdout: "pipe",
-		});
+	test("prints the staged page URLs with the minimal field set", () => {
+		const result = spawnScript(["--fetch-plan", "2"]);
 		expect(result.exitCode).toBe(0);
 		const lines = result.stdout.toString().trim().split("\n");
 		expect(lines).toHaveLength(2);
@@ -345,8 +525,141 @@ describe("gis191 staged import", () => {
 		for (const line of lines) {
 			expect(line).toContain("resultRecordCount=200");
 			expect(line).toContain("orderByFields=OBJECTID");
+			expect(line).toContain("outSR=4326");
+			expect(line).toContain(
+				"outFields=OBJECTID%2Cten%2CmaDoanhNghiep%2CtenLoaiHinh%2CdiaDiem",
+			);
+			expect(line).not.toContain("outFields=%2A");
 			expect(line.startsWith("https://gishue.hue.gov.vn/")).toBe(true);
 		}
+	});
+});
+
+describe("gis191 live fetch (mocked transport)", () => {
+	test("requests only the fixed endpoint and minimal fields, then cross-checks the count", () => {
+		const target = liveTarget({
+			count: { count: 420 },
+			pages: {
+				"0": {
+					spatialReference: { wkid: 4326 },
+					features: livePage(1),
+					exceededTransferLimit: true,
+				},
+				"200": {
+					spatialReference: { wkid: 4326 },
+					features: livePage(201),
+					exceededTransferLimit: true,
+				},
+				"400": {
+					spatialReference: { wkid: 4326 },
+					features: livePage(401).slice(0, 20),
+				},
+			},
+		});
+		const result = runLive(target);
+		expect(result.exitCode, result.stdout + result.stderr).toBe(0);
+		const trace = traceOf(result.stdout);
+		expect(
+			trace.urls.every((url) =>
+				url.startsWith("https://gishue.hue.gov.vn/server/rest/services/"),
+			),
+		).toBe(true);
+		expect(trace.urls.some((url) => url.includes("returnCountOnly=true"))).toBe(
+			true,
+		);
+		const pages = trace.urls.filter((url) => url.includes("resultOffset="));
+		expect(pages).toHaveLength(3);
+		for (const url of pages) {
+			expect(url).toContain(
+				"outFields=OBJECTID%2Cten%2CmaDoanhNghiep%2CtenLoaiHinh%2CdiaDiem",
+			);
+			expect(url).toContain("resultRecordCount=200");
+			expect(url).toContain("orderByFields=OBJECTID");
+			expect(url).toContain("outSR=4326");
+			expect(url).not.toContain("outFields=%2A");
+		}
+		expect(result.report.source).toMatchObject({
+			mode: "live-fetch",
+			authorization: "test-ref",
+			authorizationDate: "2026-12-15",
+			rights: "operator-declared",
+		});
+		expect(result.report.pagination).toMatchObject({
+			pages: 3,
+			records: 420,
+			count: 420,
+			countMatches: true,
+		});
+		expect(
+			result.report.checks.find((check) => check.id === "pagination-count")
+				?.status,
+		).toBe("pass");
+		expect(result.report.checks.every((check) => check.status === "pass")).toBe(
+			true,
+		);
+		expect(result.report.counts.kept).toBe(420);
+		expect(existsSync(join(target.out, "preview.html"))).toBe(true);
+		expect(
+			readFeatures(target.out)?.every(
+				(feature) => feature.properties.kind === "",
+			),
+		).toBe(true);
+	});
+
+	test("retries a cold timeout and a 504, then succeeds", () => {
+		const target = liveTarget({
+			count: { count: 3 },
+			pages: {
+				"0": {
+					spatialReference: { wkid: 4326 },
+					features: [liveRow(1), liveRow(2), liveRow(3)],
+				},
+			},
+			errors: { "offset:0": ["timeout", 504] },
+		});
+		const result = runLive(target);
+		expect(result.exitCode, result.stdout + result.stderr).toBe(0);
+		const trace = traceOf(result.stdout);
+		expect(trace.keys.filter((key) => key === "offset:0")).toHaveLength(3);
+		expect(trace.keys.filter((key) => key === "count")).toHaveLength(1);
+		expect(result.report.pagination.countMatches).toBe(true);
+	});
+
+	test("stops after the bounded attempts and writes nothing", () => {
+		const target = liveTarget({
+			count: { count: 3 },
+			pages: {
+				"0": {
+					spatialReference: { wkid: 4326 },
+					features: [liveRow(1)],
+				},
+			},
+			errors: { "offset:0": [504, 504, 504] },
+		});
+		const result = runLive(target);
+		expect(result.exitCode).toBe(2);
+		expect(result.stdout).toContain("gave up after 3 attempts");
+		const trace = traceOf(result.stdout);
+		expect(trace.keys.filter((key) => key === "offset:0")).toHaveLength(3);
+		expect(existsSync(target.out)).toBe(false);
+		expect(existsSync(join(target.out, "preview.html"))).toBe(false);
+	});
+
+	test("refuses a count that the pages do not match", () => {
+		const target = liveTarget({
+			count: { count: 4 },
+			pages: {
+				"0": {
+					spatialReference: { wkid: 4326 },
+					features: [liveRow(1), liveRow(2), liveRow(3)],
+				},
+			},
+		});
+		const result = runLive(target);
+		expect(result.exitCode).toBe(2);
+		expect(result.stdout).toContain("pagination-count");
+		expect(result.stdout).toContain("pages hold 3 records");
+		expect(existsSync(target.out)).toBe(false);
 	});
 });
 
@@ -438,7 +751,7 @@ describe("gis191 coordinates, duplicates and branches", () => {
 		]);
 	});
 
-	test("keeps two branches and collapses an exact duplicate", () => {
+	test("quantifies repeated enterprise codes instead of calling them branches", () => {
 		const first = row(1, "Công ty Một", 107.002, 16.002, {
 			MADN: "0312000001",
 		});
@@ -468,13 +781,43 @@ describe("gis191 coordinates, duplicates and branches", () => {
 		expect(result.report.counts).toMatchObject({
 			kept: 3,
 			duplicates: 1,
-			branches: 2,
+			enterpriseCodes: 2,
+			coordinates: 2,
+			repeatedCodes: 1,
+			repeatedCodeRecords: 2,
+			candidateBranchGroups: 1,
+			candidateBranchRecords: 2,
+			sharedCoordinates: 1,
+			sharedCoordinateRecords: 2,
+			declaredBranches: 0,
+			declaredAndCandidate: 0,
 		});
 		expect(result.report.drops).toMatchObject([
 			{ sourceId: "3", reason: "duplicate_record", duplicateOf: "1" },
 		]);
-		const flags = result.features?.map((feature) => feature.properties.branch);
-		expect(flags).toEqual([true, true, false]);
+		expect(
+			result.features?.map((feature) => feature.properties.branch),
+		).toEqual([false, false, false]);
+		expect(
+			result.features?.map((feature) => feature.properties.branchCandidate),
+		).toEqual([true, true, false]);
+	});
+
+	test("reports a branch only when the source declares it", () => {
+		const target = stage({
+			0: {
+				features: [
+					inside(1, { LaChiNhanh: true }),
+					inside(2, { LaChiNhanh: false }),
+				],
+			},
+		});
+		const result = run(target);
+		expect(result.exitCode).toBe(0);
+		expect(result.report.counts.declaredBranches).toBe(1);
+		expect(
+			result.features?.map((feature) => feature.properties.branch),
+		).toEqual([true, false]);
 	});
 
 	test("leaves personal-looking attributes out of the output", () => {
@@ -495,6 +838,42 @@ describe("gis191 coordinates, duplicates and branches", () => {
 		for (const secret of ["0900 000 000", "Nguyễn Văn A", "liên hệ riêng"]) {
 			expect(written).not.toContain(secret);
 		}
+	});
+});
+
+describe("gis191 local preview", () => {
+	test("builds a standalone bilingual page, escapes hostile names and never links out", () => {
+		const hostile =
+			'Công ty <script>alert(1)</script></script><img src=x onerror="alert(2)">';
+		const target = stage({
+			0: { features: [row(1, hostile, 107.002, 16.002), inside(2)] },
+		});
+		const result = run(target);
+		expect(result.exitCode, result.stdout + result.stderr).toBe(0);
+		const html = readFileSync(join(target.out, "preview.html"), "utf8");
+		expect(result.report.preview).toEqual({
+			file: "preview.html",
+			points: 2,
+			bytes: Buffer.byteLength(html, "utf8"),
+		});
+		expect(html).toContain("default-src 'none'");
+		expect(html).toContain('id="search"');
+		expect(html).toContain('id="total"');
+		expect(html).toContain('"code":"10001"');
+		expect(html).toContain("Phường Một");
+		expect(html).toContain("Tìm theo tên");
+		expect(html).toContain("Search name");
+		expect(html).toContain('"points":[');
+		expect(html).toContain('"bounds":[');
+		expect(html.split("</script>").length - 1).toBe(1);
+		expect(html).not.toContain("</script><img");
+		expect(html).toContain("\\u003cscript\\u003ealert(1)\\u003c/script\\u003e");
+		expect(html).not.toMatch(/<script[^>]+src=/i);
+		expect(html).not.toMatch(/<link[^>]+href=/i);
+		expect(html).not.toContain("@import");
+		expect(html).not.toContain("fetch(");
+		expect(html).not.toContain("XMLHttpRequest");
+		expect(html).not.toContain("new Image");
 	});
 });
 
