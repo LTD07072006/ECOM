@@ -130,6 +130,14 @@ describe("zoom-aware labels", () => {
 });
 
 describe("ward interaction", () => {
+	test("hidden point labels never absorb clicks over wards", () => {
+		for (const mode of ["clusters", "points"] as const) {
+			const layers = wemapHitLayers(allVisible, mode, false);
+			expect(layers).not.toContain("hue-companies-name");
+			expect(layers.some((layer) => layer.endsWith("-name"))).toBeFalse();
+			expect(layers).toContain("hue-companies-dot");
+		}
+	});
 	test("interiors stay selectable while either ward layer is on", () => {
 		expect(wemapLayerDatasets()["hue-wards-hit"]).toBe("wards");
 		const linesOnly = wemapLayerVisibility({

@@ -609,8 +609,9 @@ export function wemapPointHitLayers(): string[] {
 export function wemapHitLayers(
 	visible: Record<Layer, boolean>,
 	pointMode: PointMode = "points",
+	labelsOn = true,
 ): string[] {
-	const shown = wemapLayerVisibility(visible, true, pointMode);
+	const shown = wemapLayerVisibility(visible, labelsOn, pointMode);
 	return Object.keys(wemapLayerDatasets()).filter((id) => shown[id] === true);
 }
 
@@ -995,7 +996,11 @@ export async function createWemapRenderer(
 	};
 
 	const click = (x: number, y: number) => {
-		const queryable = wemapHitLayers(currentVisible, currentPointMode);
+		const queryable = wemapHitLayers(
+			currentVisible,
+			currentPointMode,
+			labelsOn,
+		);
 		if (!queryable.length) {
 			options.onHit({ dataset: "wards", id: "" });
 			return;
