@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { type ComponentProps, createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { HueMap } from "../../src/features/hue/HueMap";
+import { MarketLegend } from "../../src/features/hue/HueMap";
 import {
 	filterMarketCategories,
 	marketCategories,
@@ -206,16 +206,16 @@ describe("map category legend", () => {
 			createElement(
 				LocaleProvider,
 				{ locale } as ComponentProps<typeof LocaleProvider>,
-				createElement(HueMap, {
+				createElement(MarketLegend, {
 					data,
 					visible: allVisible,
-					selection: null,
-					onSelect: () => undefined,
+					hiddenCategories: [],
+					onCategories: () => undefined,
 				}),
 			),
 		);
 
-	test("the legend sits in the map card with a count per category", () => {
+	test("the map legend shows a count per category", () => {
 		const html = render("vi");
 		expect(html).toContain("Nhóm thị trường");
 		for (const category of marketCategories) {

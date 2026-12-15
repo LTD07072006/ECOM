@@ -19,7 +19,7 @@ import {
 	subscribeDataset,
 } from "./dataset-loading";
 import { FieldPanel } from "./FieldPanel";
-import { HueMap } from "./HueMap";
+import { HueMap, MarketLegend } from "./HueMap";
 import { HueSearch } from "./HueSearch";
 import { HueTools } from "./HueTools";
 import { HueDetailPanel } from "./hue-detail-panel";
@@ -838,11 +838,7 @@ export function HueWorkspace({
 								selectedCodes={field ? undefined : outlines}
 								selection={selection}
 								onSelect={handleMapSelect}
-								showMarket={!field}
 								hiddenCategories={pointFilters.hiddenCategories}
-								onCategories={(hiddenCategories) =>
-									setPointFilters({ ...pointFilters, hiddenCategories })
-								}
 								onMapReady={setMap}
 								pointMode={field ? "points" : poiMode}
 							/>
@@ -864,6 +860,16 @@ export function HueWorkspace({
 							</details>
 						)}
 					</div>
+					{!field && (
+						<MarketLegend
+							data={displayed}
+							visible={shown}
+							hiddenCategories={pointFilters.hiddenCategories}
+							onCategories={(hiddenCategories) =>
+								setPointFilters({ ...pointFilters, hiddenCategories })
+							}
+						/>
+					)}
 					<HueDetailPanel
 						selection={selection}
 						visible={shown}

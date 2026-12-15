@@ -120,6 +120,87 @@ const attributionHrefs = {
 	population: "https://sapnhap.bando.com.vn/",
 } as const;
 
+export function MarketLegend({
+	data,
+	visible,
+	hiddenCategories,
+	onCategories,
+}: Pick<MapProps, "data" | "visible"> & {
+	hiddenCategories: readonly string[];
+	onCategories: (hidden: string[]) => void;
+}) {
+	const locale = useLocale();
+	const text = copy[locale];
+	const format = new Intl.NumberFormat(locale === "vi" ? "vi-VN" : "en-US")
+		.format;
+	// Counts come from the loaded POIs, so a legend row always equals its pins.
+	const categoryCounts = useMemo(() => {
+		const counts = new Map<string, number>();
+		for (const row of marketCategoryCounts(data)) counts.set(row.id, row.count);
+		return counts;
+	}, [data]);
+
+	const sites = useMemo(() => siteTypeCounts(data), [data]);
+
+	return (
+		<fieldset className="hue-market-categories" title={text.categoryHint}>
+			<legend>{text.categories}</legend>
+			<div className="hue-market-category-items">
+				{marketCategories.map((category) => {
+					const active = !hiddenCategories.includes(category.id);
+					const count = categoryCounts.get(category.id) ?? 0;
+					return (
+						<label
+							key={category.id}
+							className="hue-market-category"
+							data-category={category.id}
+							data-active={active ? "true" : "false"}
+						>
+							<input
+								type="checkbox"
+								checked={active}
+								disabled={!visible.pois}
+								onChange={() =>
+									onCategories(
+										active
+											? [...hiddenCategories, category.id]
+											: hiddenCategories.filter((id) => id !== category.id),
+									)
+								}
+							/>
+							<span
+								aria-hidden="true"
+								className="hue-swatch"
+								style={{ background: category.color }}
+							/>
+							<span>{marketCategoryLabel(category.id, locale)}</span>
+							<span className="hue-market-count">
+								{data.pois ? `(${format(count)})` : "—"}
+							</span>
+						</label>
+					);
+				})}
+				{visible.companies &&
+					sites.map(({ kind, count }) => (
+						<span className="hue-market-category hue-market-site" key={kind}>
+							<span
+								aria-hidden="true"
+								className="hue-swatch"
+								style={{
+									borderColor:
+										kind === "overture-place"
+											? colors.establishments
+											: colors.companies,
+								}}
+							/>
+							{`${siteTypeLabel(kind, locale)} (${format(count)})`}
+						</span>
+					))}
+			</div>
+		</fieldset>
+	);
+}
+
 /**
  * Local GeoJSON stays selectable even when the proxied street style fails.
  */
@@ -133,8 +214,6 @@ export function HueMap({
 	onlineBasemap = false,
 	pointMode = "points",
 	hiddenCategories = [],
-	onCategories,
-	showMarket = true,
 	onMapReady,
 }: MapProps) {
 	const locale = useLocale();
@@ -320,15 +399,6 @@ export function HueMap({
 		return (value: number) => numbers.format(value);
 	}, [locale]);
 
-	// Counts come from the loaded POIs, so a legend row always equals its pins.
-	const categoryCounts = useMemo(() => {
-		const counts = new Map<string, number>();
-		for (const row of marketCategoryCounts(data)) counts.set(row.id, row.count);
-		return counts;
-	}, [data]);
-
-	const sites = useMemo(() => siteTypeCounts(data), [data]);
-
 	// Quick facts come from the source features, not a second derived store.
 	const facts = useMemo(() => {
 		if (!hover) return null;
@@ -464,66 +534,6 @@ export function HueMap({
 						: text.basemapLocal}
 				</button>
 			</div>
-			{showMarket && (
-				<fieldset className="hue-market-categories" title={text.categoryHint}>
-					<legend>{text.categories}</legend>
-					<div className="hue-market-category-items">
-						{marketCategories.map((category) => {
-							const active = !hiddenCategories.includes(category.id);
-							const count = categoryCounts.get(category.id) ?? 0;
-							return (
-								<label
-									key={category.id}
-									className="hue-market-category"
-									data-category={category.id}
-									data-active={active ? "true" : "false"}
-								>
-									<input
-										type="checkbox"
-										checked={active}
-										disabled={!visible.pois}
-										onChange={() =>
-											onCategories?.(
-												active
-													? [...hiddenCategories, category.id]
-													: hiddenCategories.filter((id) => id !== category.id),
-											)
-										}
-									/>
-									<span
-										aria-hidden="true"
-										className="hue-swatch"
-										style={{ background: category.color }}
-									/>
-									<span>{marketCategoryLabel(category.id, locale)}</span>
-									<span className="hue-market-count">
-										{data.pois ? `(${format(count)})` : "—"}
-									</span>
-								</label>
-							);
-						})}
-						{visible.companies &&
-							sites.map(({ kind, count }) => (
-								<span
-									className="hue-market-category hue-market-site"
-									key={kind}
-								>
-									<span
-										aria-hidden="true"
-										className="hue-swatch"
-										style={{
-											borderColor:
-												kind === "overture-place"
-													? colors.establishments
-													: colors.companies,
-										}}
-									/>
-									{siteTypeLabel(kind, locale) + " (" + format(count) + ")"}
-								</span>
-							))}
-					</div>
-				</fieldset>
-			)}
 			<div
 				ref={surface}
 				aria-hidden={showFallback}
@@ -637,7 +647,9 @@ export function HueMap({
 										? locale === "vi"
 											? "Công ty · cần duyệt"
 											: "Company · needs review"
-										: text.companyDataset
+										: props.siteType
+											? siteTypeLabel(props.siteType, locale)
+											: text.companyDataset
 									: text.pointDataset,
 								kind,
 								props.address,

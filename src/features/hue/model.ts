@@ -32,8 +32,6 @@ export type MapProps = {
 	/** Point rendering mode; defaults to one dot per point. */
 	pointMode?: PointMode;
 	hiddenCategories?: readonly string[];
-	onCategories?: (hidden: string[]) => void;
-	showMarket?: boolean;
 	/**
 	 * The live SDK map once it is drawn, and null when it is torn down. Map tools
 	 * live outside this component, so they take the instance from here.
