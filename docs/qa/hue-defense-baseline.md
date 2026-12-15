@@ -40,7 +40,7 @@ For the historical build, obtain the baseline-only harness with
 `git show 8fe0d97:scripts/hue-site-compare-benchmark.ts > scripts/hue-site-compare-benchmark.ts`
 in a disposable checkout of the base SHA before running the commands above.
 The new harness also checks the score chips, which did not exist on that build.
-For AFTER, build the measured commit, substitute port 3428 in both commands and use
+For AFTER, build the measured commit, substitute port 3431 in both commands and use
 `--label=after --out=/tmp/hue-after.json`. Never point the harness at a server
 built from different layers: the SHA and expected values come from the local tree.
 
@@ -123,7 +123,7 @@ result sets, clicked radius button pressed.
 
 ## Paired AFTER results (ms)
 
-[Raw runs](hue-site-compare-after.json) at `b83460ee1f8e75b5a468352f81d800928890d067`.
+[Raw runs](hue-site-compare-after.json) at `d239c5e9ff7f5aeebae260d9d0e848528e78ba95` (2026-12-15T20:35:17.386Z).
 Five fresh contexts in the same order and on the same host as BEFORE, not interleaved.
 The AFTER check also requires all three score chips to match the table, fit in the
 viewport and be unobscured at their centre. BEFORE checked the DOM and two rAFs but
@@ -134,10 +134,20 @@ Only the preset and 2 km median differences exceed the corresponding BEFORE rang
 
 | Step | BEFORE p50 | AFTER p50 | Δ p50 | BEFORE slowest | AFTER slowest |
 | --- | --- | --- | --- | --- | --- |
-| `preset` | 334.8 | 100.8 | −234.0 | 366.5 | 134.4 |
-| `radius-0.5` | 76.5 | 64.2 | −12.3 | 80.7 | 76.7 |
-| `radius-1` | 68.2 | 52.9 | −15.3 | 147.9 | 55.3 |
-| `radius-2` | 176.5 | 53.7 | −122.8 | 233.3 | 60.9 |
+| `preset` | 334.8 | 106.5 | −228.3 | 366.5 | 152.3 |
+| `radius-0.5` | 76.5 | 64.6 | −11.9 | 80.7 | 95.5 |
+| `radius-1` | 68.2 | 43.0 | −25.2 | 147.9 | 71.4 |
+| `radius-2` | 176.5 | 43.7 | −132.8 | 233.3 | 60.7 |
+
+An intermediate run at `c6c326ef40c7ff8aab242f6dccd4985bce50e128` missed the
+budget once: the five preset times were 93.9, 121.6, 87.0, **230.6**, 86.2 ms.
+The integrated build reuses unchanged POI sources instead of retiling them on
+mode switches and anchors the tool overlay to the canvas, not to a fixed credit
+height. Host contention and pending WebGL work can still affect long frames.
+The earlier `b83460e` measurements are retained in `git show 2f6a0d9:docs/qa/hue-site-compare-after.json`.
+Only ring drawing and camera fitting wait until at least 25% of the canvas is in
+view; the numeric scores are computed immediately. The benchmark does not time
+the separate return to the map.
 
 ## What the numbers say about the baseline (proven)
 
@@ -170,7 +180,7 @@ Only the preset and 2 km median differences exceed the corresponding BEFORE rang
   identical code; a `preset` AFTER delta below that swing is noise. The radius
   steps are the stabler signal (0.5 and 2 km moved by < 10 %).
 - Only one viewport (1366×768), one locale (vi), one sector (food, set by the
-  preset), and the two default weights — the custom weight sliders, the gap
+  preset), and the three default weights — the custom weight sliders, the gap
   layer, sector switching and the passport are **not** measured here.
 - Software GL (swiftshader) is deliberately identical on both sides but is not a
   GPU frame budget; the two-frame floor is a rAF floor, not a compositor

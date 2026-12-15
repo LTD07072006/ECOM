@@ -30,7 +30,7 @@ Khoảng trống = dân số hồ sơ / POI cùng ngành. Theo thứ tự có t�
 
 | Phạm vi | Kết quả | Bằng chứng, phần còn thiếu |
 |---|---|---|
-| HUE-01 | Một phần | 968 vị trí mẫu ở 35 địa bàn + 2 chờ duyệt, không đếm pháp nhân. 24 ca GIS giả lập, chưa có phép xuất bản dữ liệu GIS. |
+| HUE-01 | Một phần | 968 vị trí mẫu ở 35 địa bàn + 2 chờ duyệt, không đếm pháp nhân. 25 ca GIS giả lập (155 phép kiểm), chưa có phép xuất bản dữ liệu GIS. |
 | HUE-02 | Một phần | Không khóa dùng nền trơn. Với cấu hình giả, chặn proxy ở trình duyệt trả 503: một yêu cầu tự động, không lộ giá trị thử trong HTML/URL, còn một canvas. Kiểm thử thành công dùng style và tile mô phỏng, không xác nhận dịch vụ thật. |
 | HUE-03, HUE-04, HUE-05, HUE-06, HUE-07 | Đạt cục bộ | Nhãn theo zoom, địa giới, mật độ, đường/kiệt, phân nhóm POI; map-view, wards, roads, points, consistency. Sáu lớp giữ nguyên. |
 | HUE-08, HUE-09, HUE-10, HUE-11, HUE-12, HUE-13, HUE-14 | Đạt cục bộ | VI/EN, tuyến, tìm theo lớp, bảng kéo, cụm/chồng, lựa chọn và đo vẽ. Ví dụ và kích thước ở trên. |
@@ -57,6 +57,10 @@ Khoảng trống = dân số hồ sơ / POI cùng ngành. Theo thứ tự có t�
 | EC-12, EC-13, EC-14, EC-15, EC-16, EC-17, EC-18, EC-19, EC-20 | Hồi quy đạt | Tìm, bàn phím, đổi zoom/cỡ/thẻ, khôi phục URL #27. Không bao gồm ghim chấm mới. |
 | EC-21, EC-22, EC-23, EC-24, EC-25, EC-26, EC-27, EC-28, EC-29 | Hồi quy đạt | Hỏng/chậm, thiếu WebGL, lỗi nền, mép bản đồ, VI/EN, màn hình và bàn phím. |
 | EC-30, EC-31, EC-32, EC-33, EC-34, EC-35 | Hồi quy theo bộ kiểm | Mẫu số, biên, đường qua nhiều phường, thay lọc, CSV và phiên bản. Đã thay tệp dữ liệu công khai trong nhánh; không thử lại đổi cache trên máy chủ thật. |
+
+## Kiểm lại bản tích hợp
+
+Bản dựng production `d239c5e9ff7f5aeebae260d9d0e848528e78ba95`, không DB, cổng 3431: [đối chiếu năm lượt mỗi bản](hue-defense-baseline.md). Cả 20 lần tương tác kiểm ba điểm đúng và hiện trên màn hình trong 37,7–152,3 ms. Chỉ vẽ lại vòng khi bản đồ đủ hiện (từ 25% canvas); khi trở lên, đọc các vòng A/B/C theo bán kính hiện tại. Không coi số đo trên một máy là cam kết cho thiết bị khác. [Kịch bản và bản dự phòng](hue-coffee-demo.md); trình đối chiếu slide kiểm 29 số liệu, không kiểm tự động mọi câu.
 
 ## Số đo lịch sử của `cee80b7` (không dùng video và số đo cũ cho bản bảo vệ mới)
 
