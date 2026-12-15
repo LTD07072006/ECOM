@@ -98,6 +98,18 @@ describe("share-state encoding", () => {
 });
 
 describe("share-state validation", () => {
+	test("malformed coordinates, codes and unknown-only layers do not blank the map", () => {
+		const { state, issues } = decodeShareState(
+			"?layers=unknown&ward=no,19753&bins=5,0,1&survey=,15&lon=&lat=10&metric=density",
+		);
+		expect(state.visible).toEqual(defaultShareState().visible);
+		expect(state.ward.codes).toEqual(["19753"]);
+		expect(state.ward.bins).toEqual([0, 1]);
+		expect(state.camera).toBeNull();
+		expect(state.surveyCenters).toHaveLength(0);
+		expect(state.ward.metric).toBe("density");
+		expect(issues.length).toBeGreaterThan(3);
+	});
 	test("a bad value drops only itself", () => {
 		const decoded = decodeShareState(
 			"?metric=nonsense&classes=9&opacity=0.5&admin=ward&alley=1",

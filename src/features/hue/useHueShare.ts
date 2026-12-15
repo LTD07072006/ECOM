@@ -4,9 +4,7 @@
  * Huế study — keeps the workspace state in the URL and restores it (HUE-15).
  *
  * The camera is read from the live WeMap instance only when the reader presses
- * share, so a plain visit never puts coordinates in the address bar. Filter
- * changes are mirrored with `replaceState`, which means F5 keeps the view and
- * the back button restores it without adding history entries of its own.
+ * share. Selection changes create history entries; filter edits update the current one.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -109,7 +107,9 @@ export function useHueShare({
 	const [href, setHref] = useState<string | null>(null);
 	const [invalidParams, setInvalidParams] = useState(false);
 	const [missingSelection, setMissingSelection] = useState(false);
-	const pendingCamera = useRef<ShareCamera | null>(null);
+	const [pendingCamera, setPendingCamera] = useState<ShareCamera | null>(null);
+	const lastSelection = useRef<string | null>(null);
+	const restoredQuery = useRef("");
 	const pendingSelection = useRef<ShareSelection | null>(null);
 
 	/**
@@ -133,7 +133,10 @@ export function useHueShare({
 			}
 			setMissingSelection(false);
 			applyRef.current.setSelection({ dataset: pending.dataset, feature });
-			if (!visible[pending.dataset]) {
+			if (
+				!visible[pending.dataset] &&
+				!(pending.dataset === "wards" && visible.population)
+			) {
 				applyRef.current.setVisible({
 					...visible,
 					[pending.dataset]: true,
@@ -144,7 +147,7 @@ export function useHueShare({
 	);
 
 	const applyDecoded = useCallback(
-		(decoded: ShareDecode, source: Data, visible: Record<Layer, boolean>) => {
+		(decoded: ShareDecode, source: Data) => {
 			const next = decoded.state;
 			const target = applyRef.current;
 			target.setVisible(next.visible);
@@ -158,10 +161,16 @@ export function useHueShare({
 			target.setIndustryKind(next.industryKind);
 			pendingSelection.current = next.selection;
 			target.setSelection(null);
-			pendingCamera.current = next.camera;
+			setPendingCamera(next.camera);
+			setCamera(next.camera);
+			setStatus("idle");
+			restoredQuery.current = window.location.search;
+			lastSelection.current = next.selection
+				? `${next.selection.dataset}:${next.selection.id}`
+				: null;
 			setInvalidParams(decoded.issues.length > 0);
 			setMissingSelection(false);
-			resolvePending(source, visible);
+			resolvePending(source, next.visible);
 		},
 		[resolvePending],
 	);
@@ -171,19 +180,14 @@ export function useHueShare({
 		if (started.current) return;
 		started.current = true;
 		setHref(window.location.href);
-		applyDecoded(decodeShareState(window.location.search), data, state.visible);
-	}, [applyDecoded, data, state.visible]);
-
+		applyDecoded(decodeShareState(window.location.search), data);
+	}, [applyDecoded, data]);
 	useEffect(() => {
 		const onPopState = () =>
-			applyDecoded(
-				decodeShareState(window.location.search),
-				data,
-				state.visible,
-			);
+			applyDecoded(decodeShareState(window.location.search), data);
 		window.addEventListener("popstate", onPopState);
 		return () => window.removeEventListener("popstate", onPopState);
-	}, [applyDecoded, data, state.visible]);
+	}, [applyDecoded, data]);
 
 	// Wait for the file behind a shared id instead of dropping the id first.
 	useEffect(() => {
@@ -191,34 +195,59 @@ export function useHueShare({
 	}, [data, resolvePending, state.visible]);
 
 	useEffect(() => {
-		const next = pendingCamera.current;
-		if (!next || !map) return;
-		pendingCamera.current = null;
-		map.jumpTo({
-			center: [next.lon, next.lat],
-			zoom: next.zoom ?? map.getZoom(),
+		const next = pendingCamera;
+		if (
+			!next ||
+			!map ||
+			pendingSelection.current ||
+			(!data.city && !data.wards)
+		)
+			return;
+		// Child selection effects fit the feature first. The shared camera wins.
+		const frame = requestAnimationFrame(() => {
+			map.jumpTo({
+				center: [next.lon, next.lat],
+				zoom: next.zoom ?? map.getZoom(),
+			});
+			setPendingCamera(null);
 		});
-		setCamera(next);
-	}, [map]);
+		return () => cancelAnimationFrame(frame);
+	}, [map, pendingCamera, data]);
 
 	const shared = useMemo(() => ({ ...state, camera }), [state, camera]);
-
-	// Mirror filter changes so F5 and a reopened tab keep the same view. The
-	// equality check keeps this effect from rewriting what it just wrote.
+	// A new, manually entered centre must not leak into browser history until shared.
+	const [consent, setConsent] = useState("");
+	const centers = JSON.stringify([state.surveyCenters, state.points.center]);
 	useEffect(() => {
-		if (!href) return;
-		const query = encodeShareState(shared);
-		if (window.location.search.replace(/^\?/, "") === query) return;
-		window.history.replaceState(
-			window.history.state,
-			"",
-			shareUrl(href, shared),
-		);
-	}, [href, shared]);
+		if (!href || pendingSelection.current) return;
+		const restored = decodeShareState(restoredQuery.current).state;
+		const allowed =
+			consent === centers ||
+			JSON.stringify([restored.surveyCenters, restored.points.center]) ===
+				centers;
+		const mirrored = allowed
+			? shared
+			: {
+					...shared,
+					surveyCenters: [],
+					points: { ...shared.points, center: null },
+				};
+		const query = encodeShareState(mirrored);
+		const id = state.selection
+			? `${state.selection.dataset}:${state.selection.id}`
+			: null;
+		const push = id !== null && id !== lastSelection.current;
+		lastSelection.current = id;
+		if (window.location.search.slice(1) === query) return;
+		const url = shareUrl(href, mirrored);
+		if (push) window.history.pushState(null, "", url);
+		else window.history.replaceState(null, "", url);
+	}, [href, shared, centers, consent, state.selection]);
 
 	const share = useCallback(async (): Promise<ShareStatus> => {
 		const captured = cameraFromMap(map) ?? camera;
 		setCamera(captured);
+		setConsent(centers);
 		const link = shareUrl(window.location.href, {
 			...stateRef.current,
 			camera: captured,
@@ -236,7 +265,7 @@ export function useHueShare({
 			setStatus("failed");
 			return "failed";
 		}
-	}, [camera, map]);
+	}, [camera, map, centers]);
 
 	const notices = [
 		invalidParams ? copy.invalidParams : null,

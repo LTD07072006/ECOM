@@ -165,7 +165,7 @@ function sameList(a: readonly string[], b: readonly string[]): boolean {
 
 function parseCoordinates(value: string): Coordinates | null {
 	const parts = value.split(",");
-	if (parts.length !== 2) return null;
+	if (parts.length !== 2 || parts.some((part) => !part.trim())) return null;
 	const lon = Number(parts[0]);
 	const lat = Number(parts[1]);
 	if (!inRange(lon, -180, 180) || !inRange(lat, -90, 90)) return null;
@@ -336,7 +336,7 @@ export function decodeShareState(search: string): ShareDecode {
 		if (!params.has(key)) return undefined;
 		const value = params.get(key) ?? "";
 		const parsed = Number(value);
-		if (!inRange(parsed, min, max)) {
+		if (!value.trim() || !inRange(parsed, min, max)) {
 			invalid(key, value);
 			return null;
 		}
@@ -379,19 +379,24 @@ export function decodeShareState(search: string): ShareDecode {
 
 	if (params.has("layers")) {
 		const shown = new Set(readList("layers", shareLayers));
-		state.visible = {
-			city: shown.has("city"),
-			wards: shown.has("wards"),
-			roads: shown.has("roads"),
-			pois: shown.has("pois"),
-			population: shown.has("population"),
-			companies: shown.has("companies"),
-		};
+		if (shown.size || params.get("layers") === "")
+			state.visible = {
+				city: shown.has("city"),
+				wards: shown.has("wards"),
+				roads: shown.has("roads"),
+				pois: shown.has("pois"),
+				population: shown.has("population"),
+				companies: shown.has("companies"),
+			};
 	}
 
 	state.namedAlleyOnly = readFlag("alley") ?? state.namedAlleyOnly;
 
-	state.ward.codes = readList("ward");
+	state.ward.codes = readList("ward").filter((code) => {
+		if (/^\d{5}$/.test(code)) return true;
+		invalid("ward", code);
+		return false;
+	});
 	state.ward.metric = readEnum("metric", metricKeys) ?? state.ward.metric;
 	state.ward.binCount = readInteger("classes", 5, 7) ?? state.ward.binCount;
 	state.ward.binMode = readEnum("binmode", binModes) ?? state.ward.binMode;
@@ -399,7 +404,12 @@ export function decodeShareState(search: string): ShareDecode {
 	state.ward.isolate = readFlag("isolate") ?? state.ward.isolate;
 	state.ward.bins = readList("bins")
 		.map((bin) => Number(bin))
-		.filter((bin) => Number.isInteger(bin) && bin >= 0 && bin < 16);
+		.filter((bin) => {
+			if (Number.isInteger(bin) && bin >= 0 && bin < state.ward.binCount)
+				return true;
+			invalid("bins", String(bin));
+			return false;
+		});
 	state.ward.opacity = readNumber("opacity", 0, 1) ?? state.ward.opacity;
 
 	state.points.groups = readList("groups", poiGroupIds);
