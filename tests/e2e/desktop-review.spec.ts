@@ -52,13 +52,13 @@ test("research: empty and partial receipts and stale GET keep only unconfirmed I
 	const button = page.getByTestId("research-sync-user");
 	await expect(pending).toContainText("2 pending");
 	await button.click();
-	await expect(page.getByText(/PostGIS sync is unconfirmed/)).toBeVisible();
+	await expect(page.getByText(/Sync is unconfirmed/)).toBeVisible();
 	await expect(pending).toContainText("2 pending");
 	await button.click();
 	await expect(page.getByText(/1 remain unconfirmed/)).toBeVisible();
 	await expect(pending).toContainText("1 pending");
 	await button.click();
-	await expect(page.getByText(/Synced 1 records to PostGIS/)).toBeVisible();
+	await expect(page.getByText(/Records synced — 1/)).toBeVisible();
 	await expect(pending).toContainText("0 pending");
 	await expect(button).toBeDisabled();
 	expect(sent).toEqual([
@@ -138,6 +138,8 @@ test("chat: timeout drops just the failed turn and keeps the new draft", async (
 	});
 	let calls = 0;
 	await page.route("**/api/ai/chat", async (r) => {
+		if (r.request().method() === "GET")
+			return r.fulfill({ json: { access: "glm" } });
 		calls++;
 		if (calls === 2) return;
 		await r.fulfill({

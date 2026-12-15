@@ -62,17 +62,14 @@ services:
       ECOM_PROJECT_EMAIL_ORIGIN: ${ECOM_PROJECT_EMAIL_ORIGIN:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       ANTHROPIC_AUTH_TOKEN: ${ANTHROPIC_AUTH_TOKEN:-}
-      # Chat provider opt-in: ""/"anthropic" = default, "xkiro" = xKiro,
+      # Default investor chat uses Z.ai directly.
       # "cliproxy" = private OpenAI-compatible CLIProxyAPI gateway
       # (see docs/ai-chat-provider-ops.md).
-      ECOM_AI_CHAT_PROVIDER: ${ECOM_AI_CHAT_PROVIDER:-}
+      ECOM_AI_CHAT_PROVIDER: ${ECOM_AI_CHAT_PROVIDER:-zai}
       ECOM_AI_CHAT_MODE: ${ECOM_AI_CHAT_MODE:-}
       # Keep anonymous public chat off unless explicitly enabled.
       ECOM_PUBLIC_AI_CHAT: ${ECOM_PUBLIC_AI_CHAT:-0}
-      XKIRO_API_KEY: ${XKIRO_API_KEY:-}
-      XKIRO_BASE_URL: ${XKIRO_BASE_URL:-}
-      XKIRO_CHAT_MODEL: ${XKIRO_CHAT_MODEL:-deepseek/deepseek-v4.1-flash}
-      XKIRO_CHAT_FALLBACK_MODEL: ${XKIRO_CHAT_FALLBACK_MODEL:-qwen/qwen3.8-omni-flash:free}
+      ZAI_API_KEY: ${ZAI_API_KEY:-}
       CLIPROXY_BASE_URL: ${CLIPROXY_BASE_URL:-}
       CLIPROXY_API_KEY: ${CLIPROXY_API_KEY:-}
       CLIPROXY_CHAT_MODELS: ${CLIPROXY_CHAT_MODELS:-}
@@ -110,13 +107,10 @@ services:
       ECOM_VALHALLA_URL: ${ECOM_VALHALLA_URL:-}
       ECOM_VALHALLA_TOKEN: ${ECOM_VALHALLA_TOKEN:-}
       ECOM_VALHALLA_LIVE_TRAFFIC: ${ECOM_VALHALLA_LIVE_TRAFFIC:-0}
-      ECOM_AI_CHAT_PROVIDER: ${ECOM_AI_CHAT_PROVIDER:-}
+      ECOM_AI_CHAT_PROVIDER: ${ECOM_AI_CHAT_PROVIDER:-zai}
       ECOM_AI_CHAT_MODE: ${ECOM_AI_CHAT_MODE:-}
       ECOM_PUBLIC_AI_CHAT: ${ECOM_PUBLIC_AI_CHAT:-0}
-      XKIRO_API_KEY: ${XKIRO_API_KEY:-}
-      XKIRO_BASE_URL: ${XKIRO_BASE_URL:-}
-      XKIRO_CHAT_MODEL: ${XKIRO_CHAT_MODEL:-deepseek/deepseek-v4.1-flash}
-      XKIRO_CHAT_FALLBACK_MODEL: ${XKIRO_CHAT_FALLBACK_MODEL:-qwen/qwen3.8-omni-flash:free}
+      ZAI_API_KEY: ${ZAI_API_KEY:-}
       CLIPROXY_BASE_URL: ${CLIPROXY_BASE_URL:-}
       CLIPROXY_API_KEY: ${CLIPROXY_API_KEY:-}
       CLIPROXY_CHAT_MODELS: ${CLIPROXY_CHAT_MODELS:-}

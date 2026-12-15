@@ -7,10 +7,10 @@ import {
 	saveChatSettings,
 	selectedModels,
 } from "./admin-settings";
-import { DEFAULT_XKIRO_BASE_URL, resolveClipProxyBaseUrl } from "./client";
+import { DEFAULT_ZAI_BASE_URL, resolveClipProxyBaseUrl } from "./client";
 
 const oauthProvider = z.string().regex(/^codex(?:-[a-z][a-z0-9-]{0,23})?$/);
-const apiProvider = z.string().regex(/^(?:xkiro|custom-[a-z][a-z0-9-]{0,23})$/);
+const apiProvider = z.string().regex(/^(?:zai|custom-[a-z][a-z0-9-]{0,23})$/);
 const apiKey = z
 	.string()
 	.trim()
@@ -18,7 +18,7 @@ const apiKey = z
 const id = z
 	.string()
 	.regex(/^[a-zA-Z0-9][a-zA-Z0-9._:/-]{1,109}$/)
-	.refine((x) => !/^(codex|xkiro)\//i.test(x))
+	.refine((x) => !/^(codex|zai)\//i.test(x))
 	.refine((x) => !x.split("/").some((s) => !s || s === "." || s === ".."));
 const models = z
 	.array(id.refine((x) => !/^(?:custom|codex)-[a-z][a-z0-9-]{0,23}\//i.test(x)))
@@ -79,7 +79,7 @@ const group = z
 	.refine(
 		(g) =>
 			g.name === g.prefix &&
-			(g.name !== "xkiro" || g["base-url"] === DEFAULT_XKIRO_BASE_URL),
+			(g.name !== "zai" || g["base-url"] === DEFAULT_ZAI_BASE_URL),
 	);
 
 async function gateway(path: string, method = "GET", body?: unknown) {
@@ -147,15 +147,12 @@ async function updateApiGroup(
 	}
 	const base =
 		current?.["base-url"] ??
-		(input.provider === "xkiro"
-			? DEFAULT_XKIRO_BASE_URL
+		(input.provider === "zai"
+			? DEFAULT_ZAI_BASE_URL
 			: input.action === "connect"
 				? input.baseUrl
 				: undefined);
-	if (
-		!base ||
-		(input.provider !== "xkiro" && !approvedBaseUrls().includes(base))
-	)
+	if (!base || (input.provider !== "zai" && !approvedBaseUrls().includes(base)))
 		return 400;
 	if (input.action === "add-key") {
 		if (
@@ -166,10 +163,10 @@ async function updateApiGroup(
 			return 400;
 		current.keys.push({ "api-key": input.key });
 	} else {
-		if (input.baseUrl !== undefined && (current || input.provider === "xkiro"))
+		if (input.baseUrl !== undefined && (current || input.provider === "zai"))
 			return 400;
 		if (
-			input.provider !== "xkiro" &&
+			input.provider !== "zai" &&
 			!current &&
 			groups.some((g) => g["base-url"] === base)
 		)
@@ -244,7 +241,7 @@ export async function readAdmin() {
 	]);
 	const approved = approvedBaseUrls();
 	const expected = groups
-		.filter((g) => g.name === "xkiro" || approved.includes(g["base-url"]))
+		.filter((g) => g.name === "zai" || approved.includes(g["base-url"]))
 		.flatMap((g) => g.models.map((m) => `${g.name}/${m.name}`));
 	const catalog = z.object({ data: z.array(z.object({ id: z.string() })) });
 	let available: string[] = [];
@@ -283,7 +280,7 @@ export async function readAdmin() {
 			provider: g.name,
 			models: g.models.map((m) => m.name),
 			keyCount: g.keys.length,
-			...(g.name !== "xkiro" && approved.includes(g["base-url"])
+			...(g.name !== "zai" && approved.includes(g["base-url"])
 				? { baseUrl: g["base-url"] }
 				: {}),
 		});

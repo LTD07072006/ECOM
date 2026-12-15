@@ -17,8 +17,7 @@ export function BtlDemoPresetBar({
 	onTriggerOfficialScore,
 	onTriggerWhatIf,
 	onOpenAiChat,
-	onExportDossierMd,
-	onExportDossierJson,
+
 	onOpenPdfReport,
 }: {
 	steps: readonly BtlDemoStep[];
@@ -33,8 +32,7 @@ export function BtlDemoPresetBar({
 	onTriggerOfficialScore: () => void;
 	onTriggerWhatIf: () => void;
 	onOpenAiChat: () => void;
-	onExportDossierMd: () => void;
-	onExportDossierJson: () => void;
+
 	onOpenPdfReport?: () => void;
 }) {
 	const { locale } = useI18n();
@@ -65,6 +63,7 @@ export function BtlDemoPresetBar({
 						<button
 							type="button"
 							className="btn btn-secondary btn-sm"
+							disabled={!hydrated}
 							onClick={onOpenPdfReport}
 						>
 							{isVi ? "Xuất báo cáo PDF" : "Export PDF report"}
@@ -144,33 +143,19 @@ export function BtlDemoPresetBar({
 										</button>
 									)}
 									{step.action === "export_dossier" && (
-										<>
-											<button
-												type="button"
-												className="btn btn-quiet btn-sm"
-												disabled={!canExport}
-												onClick={onExportDossierMd}
-											>
-												{isVi ? "Xuất hồ sơ (.md)" : "Export dossier (.md)"}
-											</button>
-											<button
-												type="button"
-												className="btn btn-quiet btn-sm"
-												disabled={!canExport}
-												onClick={onExportDossierJson}
-											>
-												{isVi ? "Xuất hồ sơ (.json)" : "Export dossier (.json)"}
-											</button>
-											{onOpenPdfReport && (
-												<button
-													type="button"
-													className="btn btn-primary btn-sm"
-													onClick={onOpenPdfReport}
-												>
-													{isVi ? "Xuất PDF (A4)" : "Export PDF (A4)"}
-												</button>
-											)}
-										</>
+										<button
+											type="button"
+											className="btn btn-quiet btn-sm"
+											disabled={!canExport}
+											onClick={() => {
+												const button =
+													document.getElementById("export-dossier");
+												button?.focus({ preventScroll: true });
+												button?.scrollIntoView({ block: "center" });
+											}}
+										>
+											{isVi ? "Đến mục xuất hồ sơ" : "Go to dossier exports"}
+										</button>
 									)}
 								</div>
 							</li>

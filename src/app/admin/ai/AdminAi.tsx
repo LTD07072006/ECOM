@@ -9,7 +9,7 @@ import {
 import { CodexOAuthPanel, safeCodexAuthUrl } from "./CodexOAuthPanel";
 import { ModelRoutingEditor } from "./ModelRoutingEditor";
 
-const names = { codex: "OpenAI (Codex)", xkiro: "xKiro" };
+const names = { codex: "OpenAI (Codex)", zai: "Z.ai" };
 type Settings = {
 	available: string[];
 	selected: string[];
@@ -104,7 +104,7 @@ export function AdminAi() {
 					}
 					if (body.action === "connect") setProvider(String(body.provider));
 					if (body.action === "disconnect")
-						setProvider(body.provider === "xkiro" ? "xkiro" : "codex");
+						setProvider(body.provider === "zai" ? "zai" : "codex");
 					if (body.action === "codex-start") {
 						const url = safeCodexAuthUrl((await response.json())?.url);
 						setCodexAuthUrl(url);
@@ -243,9 +243,9 @@ export function AdminAi() {
 					/>
 					<h2>Tài khoản CLIProxyAPI</h2>
 					<p>
-						Liên kết từng tài khoản ChatGPT qua OAuth cho Codex. Với xKiro và
-						các nhà cung cấp tương thích OpenAI, dùng khóa API. Chỉ thêm tài
-						khoản được phép dùng cho ECOM.
+						Liên kết từng tài khoản ChatGPT qua OAuth cho Codex. Với Z.ai và các
+						nhà cung cấp tương thích OpenAI, dùng khóa API. Chỉ thêm tài khoản
+						được phép dùng cho ECOM.
 					</p>
 					<label className="form-field">
 						Nhà cung cấp
@@ -258,7 +258,7 @@ export function AdminAi() {
 								setConfirm(null);
 							}}
 						>
-							{(["codex", "xkiro"] as const).map((id) => {
+							{(["codex", "zai"] as const).map((id) => {
 								const configured = settings.accounts.some(
 									(x) => x.provider === id,
 								);

@@ -60,37 +60,23 @@ export const REFUSAL_FALLBACK = {
 	fallbacks: "default" as const,
 };
 
-export type AiChatProvider = "anthropic" | "xkiro" | "cliproxy";
+export type AiChatProvider = "anthropic" | "cliproxy" | "zai";
 
 export type AiChatMode = "strict" | "hybrid";
 
-export const DEFAULT_XKIRO_BASE_URL = "https://api.xkiro.com/v1";
-
-export const XKIRO_CHAT_DEFAULT_MODEL = "deepseek/deepseek-v4.1-flash";
-
-export const XKIRO_CHAT_FALLBACK_MODEL = "qwen/qwen3.8-omni-flash:free";
-
-const XKIRO_MODEL_SLUG_RE = /^[a-zA-Z0-9._:/-]{3,120}$/;
-
-function pickXkiroModelSlug(value: string | undefined): string | null {
-	const trimmed = value?.trim();
-	return trimmed && XKIRO_MODEL_SLUG_RE.test(trimmed) ? trimmed : null;
-}
+export const DEFAULT_ZAI_BASE_URL = "https://api.z.ai/api/paas/v4";
 
 /** Default local port of the private CLIProxyAPI gateway. */
 export const DEFAULT_CLIPROXY_BASE_URL = "http://127.0.0.1:8317/v1";
 
 /**
- * Approved aliases only. The `codex/` and `xkiro/` namespaces must be declared
+ * Approved aliases only. The `codex/` and `zai/` namespaces must be declared
  * on the gateway credentials (`prefix`), so a typo or an injected alias can
  * never reach an unapproved upstream account.
  */
-export const CLIPROXY_DEFAULT_MODELS = [
-	"codex/gpt-5-codex",
-	"xkiro/deepseek/deepseek-v4.1-flash",
-];
+export const CLIPROXY_DEFAULT_MODELS = ["codex/gpt-5-codex", "zai/glm-5.3"];
 
-const CLIPROXY_ALIAS_RE = /^(?:codex|xkiro)\/[a-zA-Z0-9._:/-]{2,110}$/;
+const CLIPROXY_ALIAS_RE = /^(?:codex|zai)\/[a-zA-Z0-9._:/-]{2,110}$/;
 const MANAGED_ALIAS_RE =
 	/^(?:codex|custom)-[a-z][a-z0-9-]{0,23}\/[a-zA-Z0-9._:/-]{2,110}$/;
 
@@ -121,18 +107,23 @@ function normalizeProviderName(value: string | undefined): string {
 		.replace(/[^a-z]/g, "");
 }
 
+export function isRetiredChatHost(host: string) {
+	return /(^|\.)xkiro\.com\.?$/i.test(host);
+}
+
 /** Resolve which provider serves the investor chat surface. */
 export function resolveChatProvider(
 	envMap: Record<string, string | undefined> = process.env,
 ): AiChatProvider {
 	const provider = normalizeProviderName(envMap.ECOM_AI_CHAT_PROVIDER);
-	if (provider === "xkiro") return "xkiro";
+
+	if (provider === "anthropic") return "anthropic";
 	if (provider === "cliproxy" || provider === "cliproxyapi") return "cliproxy";
-	return "anthropic";
+	return "zai";
 }
 
 /**
- * Resolve the chat guardrail mode. `hybrid` is the default for the xKiro
+ * Resolve the chat guardrail mode. `hybrid` is the default for the Z.ai
  * provider; everything else stays `strict` unless explicitly overridden.
  */
 export function resolveChatMode(
@@ -141,7 +132,7 @@ export function resolveChatMode(
 	const mode = envMap.ECOM_AI_CHAT_MODE?.trim().toLowerCase();
 	if (mode === "strict") return "strict";
 	if (mode === "hybrid") return "hybrid";
-	if (!mode && resolveChatProvider(envMap) === "xkiro") return "hybrid";
+	if (!mode && resolveChatProvider(envMap) === "zai") return "hybrid";
 	return "strict";
 }
 
@@ -167,6 +158,8 @@ function resolveOpenAiCompatibleBaseUrl(
 		throw new Error(`Invalid ${envKey}: must be an absolute URL.`);
 	}
 
+	if (isRetiredChatHost(url.hostname))
+		throw new Error("Unsupported gateway host.");
 	if (url.username || url.password) {
 		throw new Error(`Invalid ${envKey}: embedded credentials are not allowed.`);
 	}
@@ -191,18 +184,6 @@ function resolveOpenAiCompatibleBaseUrl(
 	return url.toString().replace(/\/+$/, "");
 }
 
-/** Resolve and validate the xKiro OpenAI-compatible base URL. */
-export function resolveXkiroBaseUrl(
-	envMap: Record<string, string | undefined> = process.env,
-): string {
-	return resolveOpenAiCompatibleBaseUrl(
-		envMap.XKIRO_BASE_URL,
-		DEFAULT_XKIRO_BASE_URL,
-		"XKIRO_BASE_URL",
-		envMap,
-	);
-}
-
 /** Resolve and validate the private CLIProxyAPI gateway base URL. */
 export function resolveClipProxyBaseUrl(
 	envMap: Record<string, string | undefined> = process.env,
@@ -213,18 +194,6 @@ export function resolveClipProxyBaseUrl(
 		"CLIPROXY_BASE_URL",
 		envMap,
 	);
-}
-
-/** Resolve the ordered, de-duplicated xKiro chat model list (primary first). */
-export function resolveXkiroChatModels(
-	envMap: Record<string, string | undefined> = process.env,
-): string[] {
-	const primary =
-		pickXkiroModelSlug(envMap.XKIRO_CHAT_MODEL) ?? XKIRO_CHAT_DEFAULT_MODEL;
-	const fallback =
-		pickXkiroModelSlug(envMap.XKIRO_CHAT_FALLBACK_MODEL) ??
-		XKIRO_CHAT_FALLBACK_MODEL;
-	return Array.from(new Set([primary, fallback]));
 }
 
 /**
@@ -249,13 +218,6 @@ export function resolveClipProxyChatModels(
 	);
 }
 
-/** True when the server has xKiro credentials. */
-export function xkiroConfigured(
-	envMap: Record<string, string | undefined> = process.env,
-): boolean {
-	return Boolean(envMap.XKIRO_API_KEY?.trim());
-}
-
 /** True when the server has the private CLIProxyAPI gateway key. */
 export function clipProxyConfigured(
 	envMap: Record<string, string | undefined> = process.env,
@@ -271,7 +233,7 @@ export function chatAiConfigured(
 	envMap: Record<string, string | undefined> = process.env,
 ): boolean {
 	const provider = resolveChatProvider(envMap);
-	if (provider === "xkiro") return xkiroConfigured(envMap);
+	if (provider === "zai") return Boolean(envMap.ZAI_API_KEY?.trim());
 	if (provider === "cliproxy") return clipProxyConfigured(envMap);
 	return Boolean(
 		envMap.ANTHROPIC_API_KEY?.trim() || envMap.ANTHROPIC_AUTH_TOKEN?.trim(),

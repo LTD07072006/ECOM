@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { POST } from "../../src/app/api/ai/chat/route";
+import { GET, POST } from "../../src/app/api/ai/chat/route";
 
 test("POST /api/ai/chat rejects non-JSON requests with 415", async () => {
 	const response = await POST(
@@ -75,4 +75,115 @@ test("POST /api/ai/chat rejects oversized payloads (>16 KB) with 413", async () 
 		}),
 	);
 	expect(response.status).toBe(413);
+});
+
+test("authenticated widget streams a verified GLM-5.3 answer without changing anonymous access", async () => {
+	const settings = {
+		ECOM_PUBLIC_AI_CHAT: "0",
+		ECOM_AI_CHAT_PROVIDER: "zai",
+		ECOM_AI_CHAT_MODE: "hybrid",
+		ECOM_AI_SETTINGS_DIR: "",
+		ZAI_API_KEY: "mock-only",
+		ECOM_OPERATORS: "",
+		ECOM_REQUIRE_NAMED_OPERATORS: "0",
+		RELEASE_REVIEWER_TOKEN: "r".repeat(48),
+		RELEASE_STEWARD_TOKEN: "s".repeat(48),
+	};
+	const old = Object.keys(settings).map(
+		(key) => [key, process.env[key]] as const,
+	);
+	const original = globalThis.fetch;
+	const calls: unknown[] = [];
+	const answer = "Thử thay bao bì trước và giữ nguyên giá bán.";
+	const ask = (signedIn: boolean) =>
+		POST(
+			new Request("http://localhost/api/ai/chat", {
+				method: "POST",
+				headers: {
+					accept: "application/x-ndjson",
+					"content-type": "application/json",
+					...(signedIn
+						? { authorization: `Bearer ${settings.RELEASE_REVIEWER_TOKEN}` }
+						: {}),
+				},
+				body: JSON.stringify({
+					locale: "vi",
+					messages: [
+						{
+							role: "user",
+							content: "Làm sao biết khách không mua vì bao bì hay vì giá?",
+						},
+					],
+				}),
+			}),
+		);
+	try {
+		Object.assign(process.env, settings);
+		globalThis.fetch = (async (url: string, init: RequestInit) => {
+			const body = JSON.parse(String(init.body));
+			calls.push({ url, model: body.model, stream: body.stream });
+			const content = JSON.stringify({
+				answer,
+				citationIds: [],
+				dataGaps: [],
+				suggestedFollowUps: [],
+				suggestInquiry: false,
+			});
+			const data = JSON.stringify({
+				model: body.model,
+				choices: [{ delta: { content } }],
+			});
+			return new Response(`data: ${data}\n\ndata: [DONE]\n\n`, {
+				headers: { "content-type": "text/event-stream" },
+			});
+		}) as unknown as typeof fetch;
+		const access = (signedIn = false) =>
+			GET(
+				new Request("http://localhost/api/ai/chat", {
+					headers: signedIn
+						? { authorization: `Bearer ${settings.RELEASE_REVIEWER_TOKEN}` }
+						: {},
+				}),
+			);
+		const guestAccess = await access();
+		expect(guestAccess.headers.get("cache-control")).toContain("no-store");
+		expect(await guestAccess.json()).toEqual({ access: "guest" });
+		expect(await (await access(true)).json()).toEqual({ access: "glm" });
+		process.env.ECOM_PUBLIC_AI_CHAT = "1";
+		expect(await (await access()).json()).toEqual({ access: "glm" });
+		process.env.ZAI_API_KEY = "";
+		expect(await (await access()).json()).toEqual({ access: "unavailable" });
+		Object.assign(process.env, settings);
+		expect(calls).toHaveLength(0);
+		const guestEvents = (await (await ask(false)).text())
+			.trim()
+			.split("\n")
+			.map((line) => JSON.parse(line));
+		const guest = guestEvents.at(-1).data;
+		expect(guest.requiresLogin).toBe(true);
+		expect(guest.answer).toContain("chưa đăng nhập");
+		expect(guest.model).toBe("grounded-rules");
+		expect(calls).toHaveLength(0);
+		const res = await ask(true);
+		expect(res.status).toBe(200);
+		const events = (await res.text())
+			.trim()
+			.split("\n")
+			.map((line) => JSON.parse(line));
+		expect(calls).toEqual([
+			{
+				url: "https://api.z.ai/api/paas/v4/chat/completions",
+				model: "glm-5.3",
+				stream: true,
+			},
+		]);
+		expect(events).toContainEqual({ text: answer });
+		expect(events.at(-1).data).toMatchObject({ model: "glm-5.3", answer });
+	} finally {
+		globalThis.fetch = original;
+		for (const [key, value] of old) {
+			if (value === undefined) delete process.env[key];
+			else process.env[key] = value;
+		}
+	}
 });

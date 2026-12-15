@@ -201,7 +201,7 @@ test.describe("FE-01, FE-12, FE-13: /decision desktop flows (VI & EN)", () => {
 		await page.waitForLoadState("networkidle");
 
 		const wizardSelect = page.getByRole("combobox", {
-			name: "Mức phù hợp ngành",
+			name: "Ngành lọc địa điểm",
 		});
 		const sectorSelect = page.getByRole("combobox", {
 			name: "Ngành",

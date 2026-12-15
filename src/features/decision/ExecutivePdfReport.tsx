@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "../../lib/i18n/provider";
 import type { CustomerResearchRecord } from "../customer-research/types";
 import type { Profile } from "../geography/types";
@@ -40,7 +40,7 @@ export function buildStpStrategyFallback(
 					positioning:
 						"Tập trung giao nhanh (SLA ≤ 24–36h) và đáp ứng các điểm đau ghi nhận trong khảo sát MIS.",
 					actionChecklist: [
-						"Đồng bộ khảo sát nhu cầu khách hàng tại /customer-research để theo dõi mức sẵn sàng chi trả (WTP).",
+						"Đồng bộ khảo sát nhu cầu khách hàng trong mục Nghiên cứu khách hàng để theo dõi mức sẵn sàng chi trả (WTP).",
 						"Kiểm tra độ phủ kho/bưu cục trong bán kính giao hàng 24h tại phường/xã mục tiêu.",
 						"Thử nghiệm tại 1 tỉnh có cầu cao, cạnh tranh thấp trước khi mở rộng.",
 					],
@@ -52,7 +52,7 @@ export function buildStpStrategyFallback(
 					positioning:
 						"Focus on 24h–36h delivery SLA and addressing unmet needs logged in the MIS survey set.",
 					actionChecklist: [
-						"Sync provincial and ward customer surveys from /customer-research.",
+						"Sync provincial and ward customer surveys from Customer Research.",
 						"Verify warehouse and courier hub coverage within the 24h–36h SLA radius.",
 						"Run a pilot in the top-ranked province before scaling inventory.",
 					],
@@ -82,7 +82,7 @@ export function buildStpStrategyFallback(
 			actionChecklist: [
 				`Bố trí điểm trung chuyển hoặc kho vệ tinh cho ${lead.name} (hiện có ${lead.fulfillmentDensity} điểm/100k dân).`,
 				`Phân bổ kênh theo tỷ lệ TMĐT ~${avgOnline}% kết hợp điểm bán địa phương.`,
-				"Đánh giá lại WTP và phản hồi khách hàng sau 30 ngày thử nghiệm tại /customer-research.",
+				"Đánh giá lại WTP và phản hồi khách hàng sau 30 ngày thử nghiệm trong mục Nghiên cứu khách hàng.",
 			],
 		};
 	}
@@ -96,13 +96,12 @@ export function buildStpStrategyFallback(
 		actionChecklist: [
 			`Add micro-fulfillment coverage for ${lead.name} (${lead.fulfillmentDensity} hubs/100k baseline).`,
 			`Align channel mix to ~${avgOnline}% online adoption alongside local partners.`,
-			"Review WTP and customer pain points 30 days post-pilot via /customer-research.",
+			"Review WTP and customer pain points 30 days post-pilot via Customer Research.",
 		],
 	};
 }
 
 export function ExecutivePdfReport({
-	open,
 	onClose,
 	sector,
 	targetSegment,
@@ -111,9 +110,7 @@ export function ExecutivePdfReport({
 	whitespaceRows,
 	surveyStudies,
 	customerRecords,
-	initialAiMemo,
 }: {
-	open: boolean;
 	onClose: () => void;
 	sector: string;
 	targetSegment: string;
@@ -122,48 +119,28 @@ export function ExecutivePdfReport({
 	whitespaceRows: readonly ProvinceWhitespaceRow[];
 	surveyStudies: readonly PublishedSurveyStudy[];
 	customerRecords: readonly CustomerResearchRecord[];
-	initialAiMemo?: string | null;
 }) {
 	const { locale, formatNumber } = useI18n();
 	const isVi = locale === "vi";
-	const [aiMemo, setAiMemo] = useState<string>(initialAiMemo ?? "");
+	const [aiMemo, setAiMemo] = useState<string>("");
 	const [aiBusy, setAiBusy] = useState(false);
 	const [aiError, setAiError] = useState<string | null>(null);
 
-	useEffect(() => {
-		if (!open) return;
-		if (initialAiMemo?.trim()) {
-			setAiMemo(initialAiMemo.trim());
-		} else {
-			try {
-				const cached = window.sessionStorage.getItem("ecom:last-ai-stp-reply");
-				if (cached) {
-					const parsed = JSON.parse(cached) as { content?: string };
-					if (parsed?.content?.trim()) setAiMemo(parsed.content.trim());
-				}
-			} catch {
-				// Ignore storage access errors
-			}
-		}
-	}, [open, initialAiMemo]);
-
-	useEffect(() => {
-		if (!open) return;
-		const onKey = (e: KeyboardEvent) => {
-			if (e.key === "Escape") onClose();
-		};
-		window.addEventListener("keydown", onKey);
-		return () => window.removeEventListener("keydown", onKey);
-	}, [open, onClose]);
-
-	useEffect(() => {
-		if (!open) {
-			document.body.classList.remove("ecom-printing-pdf");
-		}
+	const dialogRef = useRef<HTMLDialogElement>(null);
+	const requestRef = useRef<AbortController | null>(null);
+	useLayoutEffect(() => {
+		const dialog = dialogRef.current;
+		if (!dialog) return;
+		const opener = document.activeElement;
+		dialog.showModal();
 		return () => {
+			requestRef.current?.abort();
+			dialog.close();
 			document.body.classList.remove("ecom-printing-pdf");
+			if (opener instanceof HTMLElement && opener.isConnected)
+				opener.focus({ preventScroll: true });
 		};
-	}, [open]);
+	}, []);
 
 	const focusProvinces = useMemo(() => {
 		if (chosenProvinces.length > 0) return chosenProvinces;
@@ -203,8 +180,6 @@ export function ExecutivePdfReport({
 		[focusWhitespace, sector, targetSegment, locale],
 	);
 
-	if (!open) return null;
-
 	const triggerPrintPdf = () => {
 		document.body.classList.add("ecom-printing-pdf");
 		const mql =
@@ -225,7 +200,11 @@ export function ExecutivePdfReport({
 	};
 
 	const generateAiStpMemo = async () => {
+		if (requestRef.current) return;
+		const controller = new AbortController();
+		requestRef.current = controller;
 		setAiBusy(true);
+		setAiMemo("");
 		setAiError(null);
 		const targetNames =
 			focusWhitespace
@@ -240,6 +219,10 @@ export function ExecutivePdfReport({
 		try {
 			const response = await fetch("/api/ai/chat", {
 				method: "POST",
+				signal: AbortSignal.any([
+					controller.signal,
+					AbortSignal.timeout(60000),
+				]),
 				headers: { "Content-Type": "application/json" },
 				body: JSON.stringify({
 					messages: [{ role: "user", content: prompt }],
@@ -247,10 +230,24 @@ export function ExecutivePdfReport({
 				}),
 			});
 			const payload = (await response.json().catch(() => null)) as {
-				data?: { answer?: string };
+				data?: { answer?: string; model?: string; requiresLogin?: boolean };
 				error?: string;
 			} | null;
-			if (!response.ok || !payload?.data?.answer) {
+			if (controller.signal.aborted) return;
+			if (payload?.data?.requiresLogin) {
+				setAiError(
+					isVi
+						? "Đăng nhập để tạo tóm tắt AI. Báo cáo vẫn có khuyến nghị từ dữ liệu hiện có."
+						: "Sign in to generate an AI summary. The report still includes recommendations based on available data.",
+				);
+				return;
+			}
+			if (
+				!response.ok ||
+				!payload?.data?.answer?.trim() ||
+				!payload.data.model ||
+				payload.data.model === "grounded-rules"
+			) {
 				setAiError(
 					payload?.error ??
 						(isVi
@@ -260,25 +257,16 @@ export function ExecutivePdfReport({
 				return;
 			}
 			setAiMemo(payload.data.answer);
-			try {
-				window.sessionStorage.setItem(
-					"ecom:last-ai-stp-reply",
-					JSON.stringify({
-						content: payload.data.answer,
-						updatedAt: new Date().toISOString(),
-					}),
-				);
-			} catch {
-				// Ignore storage quota issues
-			}
 		} catch {
+			if (controller.signal.aborted) return;
 			setAiError(
 				isVi
 					? "Không kết nối được /api/ai/chat — sử dụng khuyến nghị STP mặc định."
 					: "Unable to reach /api/ai/chat — using data-grounded STP fallback.",
 			);
 		} finally {
-			setAiBusy(false);
+			requestRef.current = null;
+			if (!controller.signal.aborted) setAiBusy(false);
 		}
 	};
 
@@ -300,16 +288,31 @@ export function ExecutivePdfReport({
 	const reportDate = new Date().toLocaleDateString(isVi ? "vi-VN" : "en-US");
 
 	return (
-		<div
+		<dialog
+			ref={dialogRef}
 			className="pdf-report-backdrop"
-			role="dialog"
-			aria-modal="true"
 			aria-labelledby="pdf-report-heading"
+			onCancel={(event) => {
+				event.preventDefault();
+				onClose();
+			}}
 			onClick={(event) => {
 				if (event.target === event.currentTarget) onClose();
 			}}
 			onKeyDown={(event) => {
-				if (event.key === "Escape") onClose();
+				if (event.key !== "Tab") return;
+				const controls = event.currentTarget.querySelectorAll<HTMLElement>(
+					"button:enabled,a[href],input:enabled,select:enabled,textarea:enabled,[tabindex='0']",
+				);
+				const first = controls[0],
+					last = controls[controls.length - 1];
+				if (event.shiftKey && document.activeElement === first) {
+					event.preventDefault();
+					last?.focus();
+				} else if (!event.shiftKey && document.activeElement === last) {
+					event.preventDefault();
+					first?.focus();
+				}
 			}}
 		>
 			<div className="pdf-report-modal">
@@ -637,8 +640,8 @@ export function ExecutivePdfReport({
 									<tr>
 										<td colSpan={6} className="muted">
 											{isVi
-												? "Chưa có khảo sát khách hàng cho địa bàn này — hãy nhập hoặc đồng bộ tại /customer-research."
-												: "No customer surveys available for this province yet — add or sync records on /customer-research."}
+												? "Chưa có khảo sát khách hàng cho địa bàn này — hãy nhập hoặc đồng bộ trong mục Nghiên cứu khách hàng."
+												: "No customer surveys available for this province yet — add or sync records on Customer Research."}
 										</td>
 									</tr>
 								) : (
@@ -699,6 +702,6 @@ export function ExecutivePdfReport({
 					</section>
 				</article>
 			</div>
-		</div>
+		</dialog>
 	);
 }

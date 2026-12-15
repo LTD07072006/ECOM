@@ -54,6 +54,7 @@ import {
 	utilityKeys,
 } from "./province-detail-locations";
 import {
+	communeBadge,
 	type DistrictBoundary,
 	type ProvinceDistrictProfile,
 	toDistrictBoundaryGeoJson,
@@ -1643,7 +1644,7 @@ export function ProvinceMap({
 								metaParts.push(`${fmt(dens)} /km²`);
 							}
 							setHoverInfo({
-								badge: isVi ? "Xã / Phường" : "Ward / Commune",
+								badge: communeBadge(String(props.nameVi || wName), isVi),
 								title: wName,
 								metric: props.metric
 									? (formatWardMetric(props, isVi) ??

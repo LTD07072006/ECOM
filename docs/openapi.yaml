@@ -2556,7 +2556,7 @@ paths:
       summary: Sign in or update the dedicated AI gateway as a steward
       description: >-
         Same-origin JSON only. Login sets a scoped HttpOnly cookie.
-        For xkiro or custom-<slug>, connect sets 1 to 30 distinct unprefixed
+        For zai or custom-<slug>, connect sets 1 to 30 distinct unprefixed
         models and replaces all keys (key and optionally extraKeys). Supply a
         baseUrl from approvedBaseUrls only when creating a custom group.
         Use add-key with provider and key to append, up to 8 distinct keys.
@@ -2589,7 +2589,7 @@ paths:
                 token: {type: string, writeOnly: true}
                 provider:
                   type: string
-                  pattern: '^(codex|xkiro|(codex|custom)-[a-z][a-z0-9-]{0,23})$'
+                  pattern: '^(codex|zai|(codex|custom)-[a-z][a-z0-9-]{0,23})$'
                 baseUrl: {type: string, format: uri, maxLength: 256}
                 key:
                   type: string
@@ -2619,9 +2619,22 @@ paths:
       responses:
         '200': {description: Session cleared.}
   /api/ai/chat:
+    get:
+      summary: Check chat access for the current visitor without sending a prompt
+      responses:
+        "200":
+          description: Current access mode, private and not cached
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [access]
+                properties:
+                  access:
+                    type: string
+                    enum: [guest, glm, ai, unavailable]
     post:
-      summary: Multi-turn grounded Market Entry Q&A copilot (strictly cites
-        published PostgreSQL data)
+      summary: Investor chat with verified data and optional general guidance
       requestBody:
         required: true
         content:
@@ -2646,6 +2659,8 @@ paths:
           description: Grounded answer with database citations, data gaps, and
             suggested follow-ups.
           content:
+            application/x-ndjson:
+              schema: {type: string, description: "Start event, optional text previews, then final data or error."}
             application/json:
               schema: {type: object}
         '400': {$ref: '#/components/responses/BadRequest'}

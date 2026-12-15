@@ -56,9 +56,9 @@ const COPY = {
 		barWtpTitle: "Dải sẵn sàng chi trả (số bản ghi)",
 		barFreqTitle: "Tần suất mua (số bản ghi)",
 		sourceLine: "Trong bộ lọc: {seed} mẫu · {local} tự nhập",
-		publishedSource: "{published} trên PostGIS",
-		checkingSource: "Đang kiểm tra PostGIS",
-		unavailableSource: "Chưa xác nhận dữ liệu công bố; đang dùng bản đã tải",
+		publishedSource: "{published} đã công bố",
+		checkingSource: "Đang cập nhật",
+		unavailableSource: "Theo bản đã tải",
 		aiButton: "Hỏi trợ lý phân tích",
 		surveyHeading: "Thêm bản ghi khảo sát mới",
 		sFieldProvince: "Tỉnh / Thành phố *",
@@ -76,9 +76,9 @@ const COPY = {
 		sFieldFreq: "Tần suất mua",
 		sFieldSample: "Cỡ mẫu n *",
 		sSubmit: "Lưu bản ghi",
-		savedLocal: "Đã lưu trên thiết bị. Chưa xác nhận đồng bộ với PostGIS.",
+		savedLocal: "Đã lưu trên thiết bị. Chưa xác nhận đồng bộ.",
 		notSaved:
-			"Chưa xác nhận lưu trên thiết bị hoặc PostGIS. Hãy xuất JSON trước khi rời trang.",
+			"Chưa xác nhận lưu trên thiết bị hoặc đồng bộ. Hãy xuất JSON trước khi rời trang.",
 		storageFailed:
 			"Không thể cập nhật bộ nhớ trên thiết bị. Bản ghi có thể xuất hiện lại sau khi tải trang.",
 		delLabel: "Xóa bản ghi",
@@ -101,37 +101,35 @@ const COPY = {
 		delConfirm: "Xóa bản ghi này?",
 		restoreSeed: "Xóa bản ghi trên thiết bị",
 		restoreConfirm:
-			"Xóa các bản ghi lưu trên thiết bị này? Bản ghi đã công bố trên PostGIS vẫn được giữ lại.",
+			"Xóa các bản ghi lưu trên thiết bị này? Bản ghi đã công bố vẫn được giữ lại.",
 		exportCsv: "Xuất CSV",
 		exportJson: "Xuất JSON",
 		originSeed: "mẫu",
 		originUser: "người dùng",
-		originDb: "PostGIS",
-		syncChecking: "Đang đọc lại PostGIS…",
-		syncConnected: "PostGIS · {count} bản ghi đã công bố",
-		syncLocalOnly: "Chưa đọc được PostGIS — có thể thử lại",
+		originDb: "Đã công bố",
+		syncChecking: "Đang tải khảo sát…",
+		syncConnected: "{count} bản ghi đã công bố",
+		syncLocalOnly:
+			"Chưa tải được khảo sát mới nhất. Vẫn có thể dùng dữ liệu trên máy.",
 		retry: "Thử lại",
-		refreshPostgis: "Đọc lại PostGIS",
-		syncError:
-			"Không đọc được nghiên cứu đã công bố từ PostGIS. Dữ liệu mẫu và bản ghi trên máy này vẫn dùng được.",
+		refreshPostgis: "Làm mới",
+		syncStatus: "Trạng thái đồng bộ",
 		aiTitle: "Hỏi trợ lý về dữ liệu đang lọc",
 		emptyTitle: "Không có bản ghi khớp bộ lọc",
 		emptyBody:
 			"Nới bộ lọc tỉnh, phường, ngành hoặc từ khóa để xem lại số liệu nghiên cứu.",
-		syncBtn: "Đồng bộ lên PostGIS",
+		syncBtn: "Đồng bộ khảo sát",
 		syncDemoBtn: "Nạp dữ liệu mẫu",
 		pendingSyncCount: "{count} chờ đồng bộ",
 		syncRunning: "Đang đồng bộ…",
-		syncDone:
-			"Đã đồng bộ {count} bản ghi lên PostGIS — sẵn sàng trên /decision.",
+		syncDone: "Đã đồng bộ {count} bản ghi.",
 		syncPartialFail:
 			"Đã đồng bộ {synced} bản ghi, còn {remaining} bản ghi chưa xác nhận — hãy thử lại hoặc xuất JSON.",
 		syncFail:
-			"Chưa xác nhận đồng bộ PostGIS. Hãy thử lại hoặc xuất JSON để giữ bản sao.",
-		deleteFail:
-			"Không xóa được bản ghi trên PostGIS. Bản ghi vẫn được giữ lại.",
-		savedPostgis: "Đã lưu và đồng bộ lên PostGIS — xem trong /decision.",
-		viewInDecision: "Xem bằng chứng trong /decision →",
+			"Chưa xác nhận đồng bộ. Hãy thử lại hoặc xuất JSON để giữ bản sao.",
+		deleteFail: "Không xóa được bản ghi. Vui lòng thử lại.",
+		savedPostgis: "Đã lưu và đồng bộ.",
+		viewInDecision: "Mở kịch bản đầu tư →",
 	},
 	en: {
 		title: "Customer Research & MIS",
@@ -157,9 +155,9 @@ const COPY = {
 		barWtpTitle: "Willingness-to-pay band (record count)",
 		barFreqTitle: "Purchase frequency (record count)",
 		sourceLine: "In view: {seed} sample · {local} user-created",
-		publishedSource: "{published} on PostGIS",
-		checkingSource: "Checking PostGIS",
-		unavailableSource: "Publication could not be verified; showing loaded data",
+		publishedSource: "{published} published",
+		checkingSource: "Updating",
+		unavailableSource: "Last loaded data",
 		aiButton: "Analyze with assistant",
 		surveyHeading: "Add a new survey record",
 		sFieldProvince: "Province / City *",
@@ -177,9 +175,9 @@ const COPY = {
 		sFieldFreq: "Purchase frequency",
 		sFieldSample: "Sample size n *",
 		sSubmit: "Save record",
-		savedLocal: "Saved on this device. PostGIS sync is unconfirmed.",
+		savedLocal: "Saved on this device. Sync is unconfirmed.",
 		notSaved:
-			"Saving on this device and PostGIS could not be confirmed. Export JSON before leaving this page.",
+			"Could not confirm saving or syncing. Export JSON before leaving this page.",
 		storageFailed:
 			"Device storage could not be updated. Records may reappear on reload.",
 		delLabel: "Delete record",
@@ -201,35 +199,34 @@ const COPY = {
 		delConfirm: "Delete this record?",
 		restoreSeed: "Clear device records",
 		restoreConfirm:
-			"Clear records saved on this device? Published PostGIS records will remain.",
+			"Clear records saved on this device? Published records will remain.",
 		exportCsv: "Export CSV",
 		exportJson: "Export JSON",
 		originSeed: "seed",
 		originUser: "user",
-		originDb: "PostGIS",
-		syncChecking: "Re-reading PostGIS…",
-		syncConnected: "PostGIS · {count} published records",
-		syncLocalOnly: "PostGIS read failed — retry available",
+		originDb: "Published",
+		syncChecking: "Loading surveys…",
+		syncConnected: "{count} published records",
+		syncLocalOnly:
+			"Latest surveys unavailable. You can still use data on this device.",
 		retry: "Retry",
-		refreshPostgis: "Re-read PostGIS",
-		syncError:
-			"Could not read published studies from PostGIS. Sample data and records on this device still work.",
+		refreshPostgis: "Refresh",
+		syncStatus: "Sync status",
 		aiTitle: "Ask about filtered data",
 		emptyTitle: "No records match the filters",
 		emptyBody:
 			"Loosen the province, ward, sector or keyword filter to see research figures again.",
-		syncBtn: "Sync to PostGIS",
+		syncBtn: "Sync surveys",
 		syncDemoBtn: "Sync demo data",
 		pendingSyncCount: "{count} pending sync",
 		syncRunning: "Syncing…",
-		syncDone: "Synced {count} records to PostGIS — live on /decision.",
+		syncDone: "Records synced — {count}.",
 		syncPartialFail:
 			"Synced {synced} records; {remaining} remain unconfirmed — retry or export JSON.",
-		syncFail:
-			"PostGIS sync is unconfirmed. Retry or export JSON to keep a copy.",
-		deleteFail: "Could not retire this record on PostGIS. The record was kept.",
-		savedPostgis: "Saved and synced to PostGIS — see it in /decision.",
-		viewInDecision: "Inspect evidence on /decision →",
+		syncFail: "Sync is unconfirmed. Retry or export JSON to keep a copy.",
+		deleteFail: "Could not delete this record. Try again.",
+		savedPostgis: "Saved and synced.",
+		viewInDecision: "Open investment scenarios →",
 	},
 };
 
@@ -756,7 +753,7 @@ export function CustomerResearchStudio({
 
 			<section
 				className={styles.statusBar}
-				aria-label="PostGIS status"
+				aria-label={c.syncStatus}
 				data-testid="research-status"
 			>
 				<div className={styles.statusMeta}>
@@ -793,9 +790,6 @@ export function CustomerResearchStudio({
 							}),
 						)}
 					</span>
-					{dbMode === "unavailable" && (
-						<span className={styles.statusNote}>{c.syncError}</span>
-					)}
 				</div>
 				<div className={styles.statusActions}>
 					<button
@@ -805,7 +799,7 @@ export function CustomerResearchStudio({
 						onClick={() => void refreshFromPostgis()}
 						data-testid="research-retry"
 					>
-						{dbMode === "checking" ? c.syncChecking : c.refreshPostgis}
+						{dbMode === "unavailable" ? c.retry : c.refreshPostgis}
 					</button>
 					<button
 						type="button"
@@ -814,11 +808,7 @@ export function CustomerResearchStudio({
 						onClick={() => void syncAllToPostgis()}
 						data-testid="research-sync-user"
 					>
-						{syncing
-							? c.syncRunning
-							: pendingUserRecords.length > 0
-								? `${c.syncBtn} (${formatNumber(locale, pendingUserRecords.length, { maximumFractionDigits: 0 })})`
-								: c.syncBtn}
+						{syncing ? c.syncRunning : c.syncBtn}
 					</button>
 					{pendingSeedRecords.length > 0 && (
 						<button
@@ -831,7 +821,14 @@ export function CustomerResearchStudio({
 							{`${c.syncDemoBtn} (${formatNumber(locale, pendingSeedRecords.length, { maximumFractionDigits: 0 })})`}
 						</button>
 					)}
-					<Link href="/decision" className={styles.btnPrimary}>
+					<Link
+						href={
+							filters.sector === "retail" || filters.sector === "logistics"
+								? `/decision?sector=${filters.sector}`
+								: "/decision"
+						}
+						className={styles.btnPrimary}
+					>
 						{c.viewInDecision}
 					</Link>
 				</div>

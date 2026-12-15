@@ -1,8 +1,16 @@
-# AI chat provider: Anthropic, xKiro và gateway CLIProxyAPI
+# AI chat provider: Anthropic, Z.ai và gateway CLIProxyAPI
 
 Tài liệu này dành cho người vận hành Copilot chat (`/api/ai/chat`, widget hỏi đáp nhà đầu tư) và cho
 người cấu hình provider AI phía máy chủ. Các tác vụ AI khác (sàng lọc, trích xuất, RFI, draft reply)
 vẫn chỉ dùng Anthropic qua `ANTHROPIC_API_KEY` hoặc `ANTHROPIC_AUTH_TOKEN`.
+
+## Kết nối trực tiếp mặc định
+
+Đặt `ECOM_AI_CHAT_PROVIDER=zai` và `ZAI_API_KEY` trên máy chủ, để trống `ECOM_AI_SETTINGS_DIR` rồi khởi động lại ứng dụng. Cấu hình quản trị bên dưới là tùy chọn riêng và được ưu tiên khi có thư mục quản trị.
+
+- Trợ lý dùng `glm-5.3` với mức suy luận mặc định của Z.ai cho cả câu hỏi thông thường và phân tích chuyên sâu. Mỗi lượt chỉ gọi tối đa một model tại `https://api.z.ai/api/paas/v4/chat/completions`.
+- Widget nhận bản xem trước qua NDJSON cho câu hỏi chung ở chế độ hybrid. Câu hỏi số liệu và pháp lý phải qua kiểm tra trước khi hiển thị. Tra cứu dân số đơn giản có thể trả thẳng từ dữ liệu nội bộ.
+- Khi thiếu khóa hoặc lời gọi thất bại, ứng dụng dùng dữ liệu có sẵn hoặc báo chưa thể trả lời. Không chuyển tiếp sang dịch vụ AI khác.
 
 ## 1. Quản trị qua `/admin/ai`
 
@@ -17,8 +25,8 @@ vẫn chỉ dùng Anthropic qua `ANTHROPIC_API_KEY` hoặc `ANTHROPIC_AUTH_TOKEN
   Để thêm tài khoản khác, chọn **Thêm tài khoản ChatGPT (Codex)**, đặt tên như `team-a` và
   đăng nhập riêng. Cùng một mô hình có thể xuất hiện dưới `codex/` và `codex-team-a/`.
   Không dùng email làm tên. Gateway giữ tiền tố và ghi chú `ecom:codex-team-a` cùng credential.
-- **xKiro (API key)**: nhập khóa API do tổ chức cấp và tên mô hình, mỗi dòng một tên, không thêm
-  tiền tố `xkiro/`. Không nhập mật khẩu hay token OAuth vào ô khóa API.
+- **Z.ai (API key)**: nhập khóa API do tổ chức cấp và tên mô hình, mỗi dòng một tên, không thêm
+  tiền tố `zai/`. Không nhập mật khẩu hay token OAuth vào ô khóa API.
 
 - **OpenAI-compatible**: trên máy chủ, đặt `ECOM_AI_PROVIDER_URLS` thành danh sách địa chỉ HTTPS
   đã duyệt, cách nhau bằng dấu phẩy (ví dụ `https://api.example.org/v1`), rồi triển khai lại app.
@@ -26,7 +34,7 @@ vẫn chỉ dùng Anthropic qua `ANTHROPIC_API_KEY` hoặc `ANTHROPIC_AUTH_TOKEN
   tùy chỉnh. Chọn địa chỉ đã duyệt, đặt tên và nhập khóa cùng tên mô hình. Mỗi địa chỉ chỉ có
   một nhóm. Khi bỏ địa chỉ khỏi danh sách và triển khai lại, ECOM bỏ qua nhóm này khi trả lời.
 
-Với xKiro và nhóm tùy chỉnh, **Thêm khóa** giữ nguyên các khóa trước, tối đa 8 khóa khác nhau
+Với Z.ai và nhóm tùy chỉnh, **Thêm khóa** giữ nguyên các khóa trước, tối đa 8 khóa khác nhau
 mỗi nhóm. Gateway chọn khóa. Thứ tự mô hình không quy định thứ tự khóa. Muốn loại một khóa,
 bỏ chọn các mô hình của nhóm, lưu, thay toàn bộ khóa rồi bổ sung lại các khóa còn dùng.
 
@@ -35,14 +43,14 @@ không kiểm tra số dư hay gửi câu hỏi thật. Để đổi tài khoả
 lưu, gỡ liên kết rồi đăng nhập lại. Gỡ chỉ xóa thông tin ở gateway, không thu hồi quyền ở OpenAI.
 
 Chọn mô hình chính, thêm tối đa ba mô hình dự phòng rồi **Lưu cấu hình**. Bạn có thể xếp xen kẽ
-Codex, xKiro và nhà cung cấp tùy chỉnh. Mỗi câu hỏi bắt đầu từ đầu danh sách. ECOM chia
+Codex, Z.ai và nhà cung cấp tùy chỉnh. Mỗi câu hỏi bắt đầu từ đầu danh sách. ECOM chia
 44 giây còn lại cho các mô hình chưa thử, tối đa 22 giây mỗi lần. Nếu một mô hình báo lỗi, hết thời gian chờ
 hoặc trả dữ liệu sai định dạng, ECOM thử mô hình tiếp theo. Khi nhận được phản hồi đúng định dạng,
 ECOM dừng gọi và kiểm tra nội dung theo bằng chứng. Nếu nội dung không đạt hoặc không có mô hình
 nào trả lời hợp lệ, ECOM dùng quy tắc dữ liệu. Không gọi song song các mô hình.
 
 Chỉ các yêu cầu được phép dùng AI mới sử dụng cấu hình này, ở chế độ `strict`. Khách ẩn danh luôn
-chỉ dùng các mô hình xKiro, theo thứ tự đã lưu. Chọn **Chỉ dùng quy tắc dữ liệu ECOM**
+chỉ dùng các mô hình Z.ai, theo thứ tự đã lưu. Chọn **Chỉ dùng quy tắc dữ liệu ECOM**
 và lưu để ngừng gọi AI hoặc để thay/gỡ khóa đang dùng. Không cần khởi động lại. Nếu chưa chọn,
 thiếu hoặc hỏng `chat.json`, chat dùng `grounded-rules`. Không bật `ECOM_PUBLIC_AI_CHAT` để thử.
 
@@ -66,7 +74,7 @@ Không dùng tài khoản OAuth cho khách ẩn danh, kể cả khi bật AI cô
 
 `ai/state/chat.json` lưu mảng tên mô hình hoặc `{models,endpoints}` khi có nhóm tùy chỉnh.
 Không lưu khóa trong tệp này. Trước khi quay về bản chỉ hỗ trợ hai mô hình, lưu tối đa hai
-mô hình thuộc `codex/` và `xkiro/`, gỡ tài khoản có tên và nhóm tùy chỉnh, đưa xKiro về một khóa.
+mô hình thuộc `codex/` và `zai/`, gỡ tài khoản có tên và nhóm tùy chỉnh, đưa Z.ai về một khóa.
 Bảo mật cả bản sao lưu và `.env`, không in `compose config`.
 Thay chứng chỉ TLS và bản sao `ai/state/cert.pem` trước 365 ngày rồi khởi động lại gateway và app.
 Nếu có Cloudflare Access, bảo vệ cả `/admin/ai` và `/api/admin/ai` bằng cùng chính sách steward.
@@ -96,7 +104,7 @@ Các bước dưới đây chạy theo thứ tự cố định; bước sau khô
 | 5 | Provider trả JSON hợp schema trong ngân sách thời gian | Câu trả lời dự phòng + cảnh báo |
 | 6 | `verifyChatReply` hậu kiểm số liệu, URL, trích dẫn | Hạ xuống `grounded-rules` |
 
-`ECOM_AI_CHAT_MODE` chỉ có hiệu lực sau bước 5 và không bỏ qua bước 6. Mặc định là `hybrid` cho xKiro
+`ECOM_AI_CHAT_MODE` chỉ có hiệu lực sau bước 5 và không bỏ qua bước 6. Mặc định là `hybrid` cho Z.ai
 và `strict` cho `anthropic` và `cliproxy`: chế độ `strict` không cho phép bất kỳ con số hay URL nào
 ngoài bằng chứng, còn `hybrid` cho phép kiến thức tham chiếu chung kèm cảnh báo.
 
@@ -108,11 +116,11 @@ từ repository của `decision` để dựng bằng chứng.
 
 | Biến | Ý nghĩa |
 | --- | --- |
-| `ECOM_AI_CHAT_PROVIDER` | `anthropic` (mặc định), `xkiro`, `cliproxy`. Giá trị lạ quay về `anthropic`. |
+| `ECOM_AI_CHAT_PROVIDER` | `zai` (mặc định), `anthropic`, `cliproxy`. Giá trị lạ quay về `zai`. |
 | `ECOM_AI_CHAT_MODE` | `strict` hoặc `hybrid`; xem mục 2. |
 | `ECOM_PUBLIC_AI_CHAT` | `1` cho phép khách chưa đăng nhập dùng LLM. Giữ `0` trừ khi có hạn mức riêng. |
 | `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` | Credential Anthropic server-side. |
-| `XKIRO_API_KEY`, `XKIRO_BASE_URL`, `XKIRO_CHAT_MODEL`, `XKIRO_CHAT_FALLBACK_MODEL` | Nhánh xKiro. |
+| `ZAI_API_KEY` | Khóa Z.ai của máy chủ, chỉ dùng cho kết nối trực tiếp. |
 | `CLIPROXY_BASE_URL` | URL gateway CLIProxyAPI, mặc định `http://127.0.0.1:8317/v1`. |
 | `CLIPROXY_API_KEY` | Proxy service key của gateway, gửi dạng `Authorization: Bearer`. |
 | `CLIPROXY_CHAT_MODELS` | Danh sách alias được duyệt, phân tách bằng dấu phẩy, thứ tự là thứ tự failover. |
@@ -126,11 +134,11 @@ CLIProxyAPI là proxy OpenAI-compatible chạy trên máy nội bộ: mặc đ�
 `/v1/chat/completions`, client xác thực bằng một trong các key trong `api-keys` của `config.yaml`.
 Repo này gọi nó qua `CLIPROXY_BASE_URL` + `CLIPROXY_API_KEY`, không dùng SDK riêng.
 
-Alias phải được khai báo trước trên gateway. Repo chỉ chấp nhận hai namespace `codex/` và `xkiro/`
-(ví dụ `codex/gpt-5-codex`, `xkiro/deepseek/deepseek-v4.1-flash`), tương ứng `prefix` trên credential
+Alias phải được khai báo trước trên gateway. Repo chỉ chấp nhận hai namespace `codex/` và `zai/`
+(ví dụ `codex/gpt-5-codex`, `zai/glm-5.3`), tương ứng `prefix` trên credential
 của gateway. Bỏ trống thì dùng hai alias mặc định theo thứ tự trên. Nếu đã nhập danh sách mà không có alias hợp lệ, trợ lý không gọi gateway.
 
-Dùng [mẫu cấu hình CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI/blob/main/config.example.yaml) đúng phiên bản gateway. Trong mẫu v8, đặt key mà ECOM dùng ở `access.api-keys`. Thêm xKiro vào `api-keys.openai-compatibility` với prefix `xkiro` và model mà tài khoản được phép dùng. Đăng nhập Codex qua OAuth trên gateway, đặt `prefix: codex` cho tài khoản. Không dán OAuth token vào trường API key. Kiểm tra ID thực tế từ `GET /v1/models` (yêu cầu proxy key) trước khi đặt `CLIPROXY_CHAT_MODELS`.
+Dùng [mẫu cấu hình CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI/blob/main/config.example.yaml) đúng phiên bản gateway. Trong mẫu v8, đặt key mà ECOM dùng ở `access.api-keys`. Thêm Z.ai vào `api-keys.openai-compatibility` với prefix `zai` và model mà tài khoản được phép dùng. Đăng nhập Codex qua OAuth trên gateway, đặt `prefix: codex` cho tài khoản. Không dán OAuth token vào trường API key. Kiểm tra ID thực tế từ `GET /v1/models` (yêu cầu proxy key) trước khi đặt `CLIPROXY_CHAT_MODELS`.
 
 Bật cho local hoặc QA:
 
@@ -142,7 +150,7 @@ Bật cho local hoặc QA:
 
 ### Tài khoản upstream được phép
 
-Chỉ dùng tài khoản Codex OAuth và khóa API xKiro đã được duyệt cho ECOM:
+Chỉ dùng tài khoản Codex OAuth và khóa API Z.ai đã được duyệt cho ECOM:
 
 - Không đăng nhập bằng tài khoản cá nhân của người ngoài nhóm vận hành, không mượn phiên đăng nhập của
   người khác, và không cấu hình `auth-dir` trỏ vào thư mục credential của ai khác.
@@ -177,7 +185,7 @@ cung cấp khác. [Tài liệu OpenAI](https://help.openai.com/en/articles/11369
 ## 6. Kiểm thử cục bộ
 
 ```bash
-bun test tests/api/ai-admin.test.ts tests/features/cliproxy-chat.test.ts tests/features/xkiro-chat.test.ts
+bun test tests/api/ai-admin.test.ts tests/features/cliproxy-chat.test.ts tests/features/zai-chat.test.ts tests/features/chat-grounding.test.ts
 bun run typecheck
 bun run lint
 bun run format:check

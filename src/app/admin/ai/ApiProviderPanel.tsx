@@ -180,11 +180,7 @@ export function ApiProviderPanel({
 							rows={3}
 							maxLength={3400}
 							className="control-textarea"
-							placeholder={
-								provider === "xkiro"
-									? "deepseek/deepseek-v4.1-flash"
-									: "model-name"
-							}
+							placeholder={provider === "zai" ? "glm-5.3" : "model-name"}
 							defaultValue={current?.models.join("\n")}
 						/>
 					</label>

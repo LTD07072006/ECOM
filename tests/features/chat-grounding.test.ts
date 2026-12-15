@@ -1,12 +1,11 @@
 import { expect, test } from "bun:test";
 import {
 	chatAiConfigured,
-	DEFAULT_XKIRO_BASE_URL,
+	DEFAULT_CLIPROXY_BASE_URL,
 	resolveChatMode,
 	resolveChatProvider,
-	resolveXkiroBaseUrl,
-	resolveXkiroChatModels,
-	xkiroConfigured,
+	resolveClipProxyBaseUrl,
+	resolveClipProxyChatModels,
 } from "../../src/features/ai/client";
 import {
 	type AiChatOutput,
@@ -15,38 +14,37 @@ import {
 	hasCatalogEvidence,
 	verifyChatReply,
 } from "../../src/features/ai/investor-chat-intent";
-import { runXkiroChatCompletion } from "../../src/features/ai/xkiro-chat";
+import { runOpenAiCompatibleChatCompletion } from "../../src/features/ai/openai-compatible-chat";
+import { runZaiChat } from "../../src/features/ai/zai-chat";
 
 // ---------------------------------------------------------------------------
 // 1. Config Helpers Tests
 // ---------------------------------------------------------------------------
 
-test("resolveChatProvider defaults to anthropic", () => {
-	expect(resolveChatProvider({})).toBe("anthropic");
+test("resolveChatProvider defaults to Z.ai", () => {
+	expect(resolveChatProvider({})).toBe("zai");
 });
 
-test("resolveChatProvider returns xkiro on case-insensitive env var", () => {
-	expect(resolveChatProvider({ ECOM_AI_CHAT_PROVIDER: "xkiro" })).toBe("xkiro");
-	expect(resolveChatProvider({ ECOM_AI_CHAT_PROVIDER: " XKIRO " })).toBe(
-		"xkiro",
-	);
+test("resolveChatProvider returns zai on case-insensitive env var", () => {
+	expect(resolveChatProvider({ ECOM_AI_CHAT_PROVIDER: "zai" })).toBe("zai");
+	expect(resolveChatProvider({ ECOM_AI_CHAT_PROVIDER: " ZAI " })).toBe("zai");
 });
 
 test("resolveChatMode defaults to strict for Anthropic", () => {
-	expect(resolveChatMode({})).toBe("strict");
+	expect(resolveChatMode({})).toBe("hybrid");
 	expect(resolveChatMode({ ECOM_AI_CHAT_PROVIDER: "anthropic" })).toBe(
 		"strict",
 	);
 });
 
-test("resolveChatMode defaults to hybrid for xKiro", () => {
-	expect(resolveChatMode({ ECOM_AI_CHAT_PROVIDER: "xkiro" })).toBe("hybrid");
+test("resolveChatMode defaults to hybrid for Z.ai", () => {
+	expect(resolveChatMode({ ECOM_AI_CHAT_PROVIDER: "zai" })).toBe("hybrid");
 });
 
 test("resolveChatMode respects explicit overrides", () => {
 	expect(
 		resolveChatMode({
-			ECOM_AI_CHAT_PROVIDER: "xkiro",
+			ECOM_AI_CHAT_PROVIDER: "zai",
 			ECOM_AI_CHAT_MODE: "strict",
 		}),
 	).toBe("strict");
@@ -58,90 +56,79 @@ test("resolveChatMode respects explicit overrides", () => {
 	).toBe("hybrid");
 });
 
-test("resolveXkiroBaseUrl defaults correctly and strips trailing slashes", () => {
-	const base = resolveXkiroBaseUrl({});
-	expect(base).toBe(DEFAULT_XKIRO_BASE_URL);
+test("resolveClipProxyBaseUrl defaults correctly and strips trailing slashes", () => {
+	const base = resolveClipProxyBaseUrl({});
+	expect(base).toBe(DEFAULT_CLIPROXY_BASE_URL);
 
-	const custom = resolveXkiroBaseUrl({
-		XKIRO_BASE_URL: "https://custom.api.com/v1///",
+	const custom = resolveClipProxyBaseUrl({
+		CLIPROXY_BASE_URL: "https://custom.api.com/v1///",
 	});
 	expect(custom).toBe("https://custom.api.com/v1");
 });
 
-test("resolveXkiroBaseUrl allows localhost http in non-production", () => {
-	const url = resolveXkiroBaseUrl({
+test("resolveClipProxyBaseUrl allows localhost http in non-production", () => {
+	const url = resolveClipProxyBaseUrl({
 		NODE_ENV: "development",
-		XKIRO_BASE_URL: "http://127.0.0.1:8787/v1",
+		CLIPROXY_BASE_URL: "http://127.0.0.1:8787/v1",
 	});
 	expect(url).toBe("http://127.0.0.1:8787/v1");
 });
 
-test("resolveXkiroBaseUrl throws on localhost http in production", () => {
+test("resolveClipProxyBaseUrl throws on localhost http in production", () => {
 	expect(() =>
-		resolveXkiroBaseUrl({
+		resolveClipProxyBaseUrl({
 			NODE_ENV: "production",
-			XKIRO_BASE_URL: "http://127.0.0.1:8787/v1",
+			CLIPROXY_BASE_URL: "http://127.0.0.1:8787/v1",
 		}),
 	).toThrow(/only https URLs are allowed/);
 });
 
-test("resolveXkiroBaseUrl throws on non-localhost http", () => {
+test("resolveClipProxyBaseUrl throws on non-localhost http", () => {
 	expect(() =>
-		resolveXkiroBaseUrl({
-			XKIRO_BASE_URL: "http://external-api.com/v1",
+		resolveClipProxyBaseUrl({
+			CLIPROXY_BASE_URL: "http://external-api.com/v1",
 		}),
 	).toThrow(/only https URLs are allowed/);
 });
 
-test("resolveXkiroBaseUrl throws on embedded credentials", () => {
+test("resolveClipProxyBaseUrl throws on embedded credentials", () => {
 	expect(() =>
-		resolveXkiroBaseUrl({
-			XKIRO_BASE_URL: "https://user:pass@api.xkiro.ai/v1",
+		resolveClipProxyBaseUrl({
+			CLIPROXY_BASE_URL: "https://user:pass@api.zai.ai/v1",
 		}),
 	).toThrow(/embedded credentials are not allowed/);
 });
 
-test("resolveXkiroBaseUrl throws on invalid URL", () => {
+test("resolveClipProxyBaseUrl throws on invalid URL", () => {
 	expect(() =>
-		resolveXkiroBaseUrl({
-			XKIRO_BASE_URL: "not-a-url",
+		resolveClipProxyBaseUrl({
+			CLIPROXY_BASE_URL: "not-a-url",
 		}),
 	).toThrow(/must be an absolute URL/);
 });
 
-test("resolveXkiroChatModels defaults and deduplication", () => {
-	const defaults = resolveXkiroChatModels({});
-	expect(defaults).toEqual([
-		"deepseek/deepseek-v4.1-flash",
-		"qwen/qwen3.8-omni-flash:free",
-	]);
-
-	const overridden = resolveXkiroChatModels({
-		XKIRO_CHAT_MODEL: "model-a",
-		XKIRO_CHAT_FALLBACK_MODEL: "model-b",
-	});
-	expect(overridden).toEqual(["model-a", "model-b"]);
-
-	const deduped = resolveXkiroChatModels({
-		XKIRO_CHAT_MODEL: "same-model",
-		XKIRO_CHAT_FALLBACK_MODEL: "same-model",
-	});
-	expect(deduped).toEqual(["same-model"]);
-});
-
-test("configuration flags", () => {
-	expect(xkiroConfigured({ XKIRO_API_KEY: "key" })).toBe(true);
-	expect(xkiroConfigured({ XKIRO_API_KEY: "" })).toBe(false);
-
-	expect(chatAiConfigured({ ANTHROPIC_API_KEY: "key" })).toBe(true);
+test("resolveClipProxyChatModels defaults and deduplication", () => {
 	expect(
-		chatAiConfigured({ XKIRO_API_KEY: "key", ECOM_AI_CHAT_PROVIDER: "xkiro" }),
+		resolveClipProxyChatModels({
+			CLIPROXY_CHAT_MODELS: "zai/a1,zai/a1,codex/b2",
+		}),
+	).toEqual(["zai/a1", "codex/b2"]);
+});
+test("configuration flags", () => {
+	expect(
+		chatAiConfigured({
+			ECOM_AI_CHAT_PROVIDER: "anthropic",
+			ANTHROPIC_API_KEY: "key",
+		}),
 	).toBe(true);
-	expect(chatAiConfigured({ ECOM_AI_CHAT_PROVIDER: "xkiro" })).toBe(false);
+	expect(
+		chatAiConfigured({ ZAI_API_KEY: "key", ECOM_AI_CHAT_PROVIDER: "zai" }),
+	).toBe(true);
+	expect(chatAiConfigured({ ECOM_AI_CHAT_PROVIDER: "zai" })).toBe(false);
 });
 
 // ---------------------------------------------------------------------------
-// 2. runXkiroChatCompletion Tests
+// 2. runZaiChat Tests
 // ---------------------------------------------------------------------------
 
 function createMockResponse(body: unknown, status = 200) {
@@ -152,14 +139,15 @@ function createMockResponse(body: unknown, status = 200) {
 	};
 }
 
-test("runXkiroChatCompletion returns null without API key", async () => {
+test("runZaiChat returns null without API key", async () => {
 	let called = false;
 	const mockFetch = (() => {
 		called = true;
 		return Promise.resolve(createMockResponse({}));
 	}) as unknown as typeof fetch;
 
-	const result = await runXkiroChatCompletion({
+	const result = await runZaiChat({
+		model: "glm-5.3",
 		systemPrompt: "sys",
 		messages: [{ role: "user", content: "hi" }],
 		envMap: {},
@@ -170,9 +158,9 @@ test("runXkiroChatCompletion returns null without API key", async () => {
 	expect(called).toBe(false);
 });
 
-test("runXkiroChatCompletion succeeds on primary model with fenced JSON", async () => {
+test("runZaiChat succeeds on primary model with fenced JSON", async () => {
 	const apiKey = "test-key";
-	const baseUrl = "https://mock.xkiro.local/v1";
+	const baseUrl = "https://api.z.ai/api/paas/v4";
 
 	const aiOutput: AiChatOutput = {
 		answer: "Hello world",
@@ -183,7 +171,7 @@ test("runXkiroChatCompletion succeeds on primary model with fenced JSON", async 
 	};
 
 	const mockPayload = {
-		model: "deepseek/deepseek-v4.1-flash",
+		model: "glm-5.3",
 		choices: [
 			{
 				message: {
@@ -204,12 +192,12 @@ test("runXkiroChatCompletion succeeds on primary model with fenced JSON", async 
 		return Promise.resolve(createMockResponse(mockPayload));
 	}) as unknown as typeof fetch;
 
-	const result = await runXkiroChatCompletion({
+	const result = await runZaiChat({
+		model: "glm-5.3",
 		systemPrompt: "sys",
 		messages: [{ role: "user", content: "hi" }],
 		envMap: {
-			XKIRO_API_KEY: apiKey,
-			XKIRO_BASE_URL: baseUrl,
+			ZAI_API_KEY: apiKey,
 		},
 		fetchImpl: mockFetch,
 	});
@@ -217,16 +205,16 @@ test("runXkiroChatCompletion succeeds on primary model with fenced JSON", async 
 	expect(result).not.toBeNull();
 	expect(result?.parsed.answer).toBe("Hello world");
 	expect(result?.fallbackUsed).toBe(false);
-	expect(result?.model).toBe("deepseek/deepseek-v4.1-flash");
+	expect(result?.model).toBe("glm-5.3");
 
 	expect(capturedUrl).toBe(`${baseUrl}/chat/completions`);
 	const headers = capturedHeaders as Record<string, string>;
 	expect(headers.authorization).toBe(`Bearer ${apiKey}`);
-	expect(JSON.parse(capturedBody).model).toBe("deepseek/deepseek-v4.1-flash");
+	expect(JSON.parse(capturedBody).model).toBe("glm-5.3");
 });
 
-test("runXkiroChatCompletion falls back when primary fails (503)", async () => {
-	const fallbackModel = "qwen/qwen3.8-omni-flash:free";
+test("runOpenAiCompatibleChatCompletion falls back when primary fails (503)", async () => {
+	const fallbackModel = "backup";
 	const aiOutput: AiChatOutput = {
 		answer: "Fallback answer",
 		citationIds: [],
@@ -249,10 +237,12 @@ test("runXkiroChatCompletion falls back when primary fails (503)", async () => {
 		return Promise.resolve(createMockResponse(successPayload));
 	}) as unknown as typeof fetch;
 
-	const result = await runXkiroChatCompletion({
+	const result = await runOpenAiCompatibleChatCompletion({
 		systemPrompt: "sys",
 		messages: [{ role: "user", content: "hi" }],
-		envMap: { XKIRO_API_KEY: "key" },
+		apiKey: "key",
+		baseUrl: "https://mock.example/v1",
+		models: ["primary", "backup"],
 		fetchImpl: mockFetch,
 	});
 
@@ -262,14 +252,16 @@ test("runXkiroChatCompletion falls back when primary fails (503)", async () => {
 	expect(result?.parsed.answer).toBe("Fallback answer");
 });
 
-test("runXkiroChatCompletion returns null when both models fail", async () => {
+test("runOpenAiCompatibleChatCompletion returns null when both models fail", async () => {
 	const mockFetch = (() =>
 		Promise.resolve(createMockResponse({}, 500))) as unknown as typeof fetch;
 
-	const result = await runXkiroChatCompletion({
+	const result = await runOpenAiCompatibleChatCompletion({
 		systemPrompt: "sys",
 		messages: [{ role: "user", content: "hi" }],
-		envMap: { XKIRO_API_KEY: "key" },
+		apiKey: "key",
+		baseUrl: "https://mock.example/v1",
+		models: ["primary", "backup"],
 		fetchImpl: mockFetch,
 	});
 
@@ -347,10 +339,10 @@ test("verifyChatReply hybrid mode allows general numeric advice with empty evide
 
 	const result = verifyChatReply(aiOutput, baseContext, emptyEvidence, "en", {
 		mode: "hybrid",
-		modelLabel: "xkiro-deepseek",
+		modelLabel: "glm-5.3",
 	});
 
-	expect(result.model).toBe("xkiro-deepseek");
+	expect(result.model).toBe("glm-5.3");
 	expect(result.answer).toContain("20%");
 	expect(result.warnings.length).toBeGreaterThan(0);
 	expect(result.warnings[0]).toContain("general AI reference guidance");
@@ -368,7 +360,7 @@ test("verifyChatReply hybrid mode still rejects unverified URLs even with empty 
 
 	const result = verifyChatReply(aiOutput, baseContext, emptyEvidence, "en", {
 		mode: "hybrid",
-		modelLabel: "xkiro",
+		modelLabel: "zai",
 	});
 
 	expect(result.model).toBe("grounded-rules");
@@ -393,7 +385,7 @@ test("verifyChatReply hybrid mode appends legal disclaimer when intent is legal"
 
 	const result = verifyChatReply(aiOutput, legalContext, emptyEvidence, "en", {
 		mode: "hybrid",
-		modelLabel: "xkiro",
+		modelLabel: "zai",
 	});
 
 	expect(result.answer).toContain("does not certify market-entry eligibility");
@@ -417,7 +409,7 @@ test("verifyChatReply hybrid mode rejects fabricated stats when DB evidence exis
 
 	const result = verifyChatReply(aiOutput, dbContext, populatedEvidence, "en", {
 		mode: "hybrid",
-		modelLabel: "xkiro",
+		modelLabel: "zai",
 	});
 
 	expect(result.model).toBe("grounded-rules");

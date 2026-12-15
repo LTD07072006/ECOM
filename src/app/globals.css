@@ -1006,22 +1006,6 @@ th,
 	font-weight: 600;
 }
 
-.district-card-more {
-	padding: 0.15rem 0.2rem;
-	border: 0;
-	background: transparent;
-	color: var(--accent-teal);
-	font-size: 0.75rem;
-	font-weight: 600;
-	cursor: pointer;
-	white-space: nowrap;
-}
-
-.district-card-more:hover {
-	color: var(--accent-teal-deep);
-	text-decoration: underline;
-}
-
 .district-comparison {
 	overflow-x: auto;
 }
@@ -1457,12 +1441,15 @@ th,
 	body.ecom-printing-pdf :has(#ecom-pdf-report-sheet) {
 		overflow: visible;
 	}
+	body.ecom-printing-pdf > :not(:has(#ecom-pdf-report-sheet)),
 	body.ecom-printing-pdf
 		:has(#ecom-pdf-report-sheet)
 		> :not(:has(#ecom-pdf-report-sheet), #ecom-pdf-report-sheet) {
 		display: none;
 	}
 	body.ecom-printing-pdf .pdf-report-backdrop {
+		height: auto;
+		width: auto;
 		position: static;
 		inset: auto;
 		background: transparent;

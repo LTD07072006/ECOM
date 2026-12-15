@@ -2,7 +2,11 @@ import { randomUUID } from "node:crypto";
 import { readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
-import { DEFAULT_XKIRO_BASE_URL, pickClipProxyAlias } from "./client";
+import {
+	DEFAULT_ZAI_BASE_URL,
+	isRetiredChatHost,
+	pickClipProxyAlias,
+} from "./client";
 import { MAX_CHAT_MODELS } from "./model-routing";
 
 // Next may bundle the admin and chat routes separately in the single app process.
@@ -31,7 +35,8 @@ export function approvedBaseUrls() {
 					return (
 						URL.canParse(s) &&
 						new URL(s).href.replace(/\/+$/, "") === s &&
-						s !== DEFAULT_XKIRO_BASE_URL
+						!isRetiredChatHost(new URL(s).hostname) &&
+						s !== DEFAULT_ZAI_BASE_URL
 					);
 				}),
 		),

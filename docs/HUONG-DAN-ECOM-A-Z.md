@@ -294,9 +294,7 @@ Các bước và tệp mẫu nằm trong [Bộ triển khai pilot](uat/phase3-pi
 3. Giữ `ECOM_PUBLIC_AI_CHAT=0` nếu chỉ muốn người đăng nhập đủ điều kiện dùng mô hình. Bật `1` khi đã có hạn mức và chấp thuận cho khách công khai gọi mô hình. Trường hợp chưa cấu hình chứng thực vẫn chạy luồng quy tắc khi chức năng hỗ trợ.
 4. Chạy `bun run ops:readiness` để kiểm tra cấu hình. Với tài khoản được phép thử có chi phí, chạy thêm `--probe` để kiểm tra tìm kiếm và đọc PDF mẫu. Chỉ gửi tài liệu được phép chuyển cho nhà cung cấp. Kiểm tra câu trả lời khi thiếu nguồn và đối chiếu số trang hoặc bộ lọc với dữ liệu gốc.
 
-Để dùng **xKiro cho Copilot nhà đầu tư**, đặt `ECOM_AI_CHAT_PROVIDER=xkiro` và `XKIRO_API_KEY` tại máy chủ. Dùng `XKIRO_CHAT_MODEL` để đổi model mặc định `deepseek/deepseek-v4.1-flash`. Khởi động lại web sau khi đổi. Các tác vụ AI khác vẫn dùng Anthropic. Giữ `ECOM_PUBLIC_AI_CHAT=0` và chỉ bật cho QA trên loopback và không đưa cấu hình hoặc khóa vào Git.
-
-Ở bản này, ứng dụng triển khai Anthropic cho các tác vụ AI, riêng chat có thể tùy chọn xKiro như trên. OpenAI và Ollama cần tích hợp nhà cung cấp riêng. Việc đăng nhập Codex Desktop hoặc CLI dùng cho công cụ phát triển, còn backend ECOM đọc cấu hình của quá trình chạy ứng dụng. [Mã cấu hình AI](../src/features/ai/client.ts) · [Checklist kiểm chứng](uat/operational-readiness.md)
+Trợ lý nhà đầu tư dùng `ECOM_AI_CHAT_PROVIDER=zai` và `ZAI_API_KEY` trên máy chủ. Giữ `ECOM_PUBLIC_AI_CHAT=0` để giới hạn quyền truy cập AI. Xem [hướng dẫn cấu hình](ai-chat-provider-ops.md). Các tác vụ AI khác vẫn dùng Anthropic. OpenAI và Ollama cần tích hợp nhà cung cấp riêng. Việc đăng nhập Codex Desktop hoặc CLI dùng cho công cụ phát triển, còn backend ECOM đọc cấu hình của quá trình chạy ứng dụng. [Mã cấu hình AI](../src/features/ai/client.ts) · [Checklist kiểm chứng](uat/operational-readiness.md)
 
 ## 11. Cài đặt vận hành và xử lý sự cố
 

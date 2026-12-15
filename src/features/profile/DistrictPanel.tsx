@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useI18n } from "../../lib/i18n/provider";
 import { normalizeSearch } from "../geography/domain";
 import type { Profile } from "../geography/types";
@@ -8,6 +8,7 @@ import type { ProvinceMicroLocation } from "../map/province-detail-locations";
 import {
 	classifyDistrict,
 	communeAtPoint,
+	communeBadge,
 	getInvestmentAreas,
 	type ProvinceDistrictProfile,
 } from "../map/province-districts";
@@ -27,19 +28,25 @@ const sectors = [
 const PANEL_COPY = {
 	vi: {
 		advisoryBadge: "Cụm trọng điểm",
-		currentBadge: "Phường / Xã",
+		allClusters: "Tất cả cụm trọng điểm",
+		selected: "Đã chọn",
+		remove: "Bỏ chọn",
+		clearSelection: "Bỏ chọn hết",
 		viewDetails: "Xem thông tin",
 		showingCount: (count: number) => `Đang hiển thị ${count} khu vực`,
 		clearFilters: "Xóa bộ lọc",
-		searchPlaceholder: "Nhập tên quận, huyện, phường, xã…",
+		searchPlaceholder: "Tên hoặc mã xã, phường, đặc khu, cụm…",
 	},
 	en: {
 		advisoryBadge: "Key cluster",
-		currentBadge: "Ward / Commune",
+		allClusters: "All key clusters",
+		selected: "Selected",
+		remove: "Remove",
+		clearSelection: "Clear selection",
 		viewDetails: "View details",
 		showingCount: (count: number) => `Showing ${count} sub-areas`,
 		clearFilters: "Clear filters",
-		searchPlaceholder: "Search district, cluster, ward or commune…",
+		searchPlaceholder: "Ward, commune, special zone or cluster name or code…",
 	},
 } as const;
 
@@ -70,9 +77,48 @@ export function DistrictPanel({
 	const [sector, setSector] = useState("");
 	const [query, setQuery] = useState("");
 	const [compare, setCompare] = useState<string[]>([]);
-	const select = (item: ProvinceDistrictProfile | null) => {
+	const panel = useRef<HTMLElement>(null);
+	const origin = useRef<{ id: string; top: number } | null>(null);
+	const openDetails = (
+		item: ProvinceDistrictProfile,
+		button: HTMLButtonElement,
+	) => {
+		origin.current = {
+			id: item.id,
+			top: button.getBoundingClientRect().top,
+		};
 		onSelect?.(item);
 	};
+	useLayoutEffect(() => {
+		const root = panel.current;
+		const saved = origin.current;
+		if (!root || loading || error || !saved) return;
+		if (selected?.id === saved.id) {
+			root.querySelector<HTMLElement>("h3")?.focus({ preventScroll: true });
+			root
+				.querySelector(".district-back-btn")
+				?.scrollIntoView({ block: "center", behavior: "instant" });
+		} else if (!selected?.id) {
+			origin.current = null;
+			const card = root.querySelector(
+				`[data-unit-id="${CSS.escape(saved.id)}"]`,
+			);
+			const button = card?.querySelector<HTMLButtonElement>(
+				".district-card-title",
+			);
+			if (!button) return;
+			button.focus({ preventScroll: true });
+			const top =
+				saved.top >= 100 &&
+				saved.top + button.offsetHeight <= window.innerHeight
+					? saved.top
+					: window.innerHeight / 2;
+			window.scrollBy({
+				top: button.getBoundingClientRect().top - top,
+				behavior: "instant",
+			});
+		}
+	}, [selected?.id, loading, error]);
 	const missing = t("district.missing");
 	const number = (value: number | null) =>
 		value === null ? missing : formatNumber(value);
@@ -112,17 +158,17 @@ export function DistrictPanel({
 		const context =
 			selected.scope === "current" ? selected : communeAtPoint(items, selected);
 		return (
-			<section className="district-panel">
+			<section ref={panel} className="district-panel">
 				<div>
 					<button
 						type="button"
 						className="district-back-btn"
-						onClick={() => select(null)}
+						onClick={() => onSelect?.(null)}
 					>
 						← {t("district.back")}
 					</button>
 				</div>
-				<h3>{selected.name[locale]}</h3>
+				<h3 tabIndex={-1}>{selected.name[locale]}</h3>
 				<p className="muted">{scope(selected)}</p>
 				<CommuneFacts item={selected} context={context} />
 				<h4>{t("district.sectors")}</h4>
@@ -172,7 +218,7 @@ export function DistrictPanel({
 		[...items, ...areas].filter((item) => item.id === id),
 	);
 	return (
-		<section className="district-panel">
+		<section ref={panel} className="district-panel">
 			<div className="district-filters">
 				<label>
 					{t("district.search")}
@@ -194,7 +240,7 @@ export function DistrictPanel({
 						<option value="ward_cluster">{t("district.ward_cluster")}</option>
 						{areas.length > 0 && (
 							<optgroup label={t("district.advisory")}>
-								<option value="">{t("district.all")}</option>
+								<option value="">{copy.allClusters}</option>
 								{(["urban", "industrial", "gateway"] as const).map((key) => (
 									<option key={key} value={key}>
 										{t(`district.${key}`)}
@@ -225,13 +271,14 @@ export function DistrictPanel({
 				<p className="muted district-meta-summary">
 					{copy.showingCount(visible.length)}
 				</p>
-				{(query.trim() !== "" || sector !== "") && (
+				{(query !== "" || sector !== "" || kind !== "ward_cluster") && (
 					<div className="district-meta-actions">
 						<button
 							type="button"
 							className="district-reset-btn"
 							onClick={() => {
 								setQuery("");
+								setKind("ward_cluster");
 								setSector("");
 							}}
 						>
@@ -240,6 +287,33 @@ export function DistrictPanel({
 					</div>
 				)}
 			</div>
+			{compared.length > 0 && (
+				<div className="district-selection district-meta-actions">
+					<span>
+						{copy.selected} {compared.length}/3
+					</span>
+					{compared.map((item) => (
+						<button
+							type="button"
+							key={item.id}
+							className="district-reset-btn"
+							aria-label={`${copy.remove} ${item.name[locale]}`}
+							onClick={() =>
+								setCompare((ids) => ids.filter((id) => id !== item.id))
+							}
+						>
+							{item.name[locale]} ×
+						</button>
+					))}
+					<button
+						type="button"
+						className="district-reset-btn"
+						onClick={() => setCompare([])}
+					>
+						{copy.clearSelection}
+					</button>
+				</div>
+			)}
 			{compared.length >= 2 && (
 				<div className="district-comparison">
 					<table>
@@ -297,6 +371,7 @@ export function DistrictPanel({
 				<ul className="district-list">
 					{visible.map((item) => (
 						<li
+							data-unit-id={item.id}
 							className={`district-card ${
 								item.scope === "advisory" ? "is-advisory" : "is-current"
 							}`}
@@ -310,7 +385,7 @@ export function DistrictPanel({
 								>
 									{item.scope === "advisory"
 										? copy.advisoryBadge
-										: copy.currentBadge}
+										: communeBadge(item.name.vi, locale === "vi")}
 								</span>
 								<label className="district-compare-check">
 									<input
@@ -332,9 +407,10 @@ export function DistrictPanel({
 							<button
 								type="button"
 								className="district-card-title"
-								onClick={() => select(item)}
+								aria-label={`${item.name[locale]} · ${copy.viewDetails}`}
+								onClick={(event) => openDetails(item, event.currentTarget)}
 							>
-								{item.name[locale]}
+								{item.name[locale]} <span aria-hidden="true">→</span>
 							</button>
 							<p className="muted district-card-role">
 								{item.reference ? (
@@ -350,22 +426,19 @@ export function DistrictPanel({
 									scope(item)
 								)}
 							</p>
-							<div className="district-card-footer">
-								<div className="district-card-tags">
-									{item.recommendedSectors.slice(0, 2).map(({ sector: s }) => (
-										<span key={s} className="district-sector-chip">
-											{t(`district.${s}`)}
-										</span>
-									))}
+							{item.recommendedSectors.length > 0 && (
+								<div className="district-card-footer">
+									<div className="district-card-tags">
+										{item.recommendedSectors
+											.slice(0, 2)
+											.map(({ sector: s }) => (
+												<span key={s} className="district-sector-chip">
+													{t(`district.${s}`)}
+												</span>
+											))}
+									</div>
 								</div>
-								<button
-									type="button"
-									className="district-card-more"
-									onClick={() => select(item)}
-								>
-									{copy.viewDetails} →
-								</button>
-							</div>
+							)}
 						</li>
 					))}
 				</ul>

@@ -28,7 +28,7 @@ export const ko: Partial<Record<MessageKey, string>> = {
 	"screen.unknown": "확인 필요",
 	"screen.compare": "가장 일치하는 지역 비교",
 	"screen.area": "필수지역 (선택)",
-	"screen.sector": "섹터 적합성",
+	"screen.sector": "입지 선정 업종",
 	"screen.infrastructure": "60 km 내의 인프라",
 	"screen.region": "임금지역",
 	"screen.deep_port": "심해항",
@@ -179,7 +179,7 @@ export const ko: Partial<Record<MessageKey, string>> = {
 	"home.title": "베트남 시장 정보",
 	"home.lede":
 		"지도를 시작으로 베트남 전역의 검증된 상황, 장소, 투자 신호를 살펴보세요.",
-	"home.decisionLink": "소매 시나리오 살펴보기",
+	"home.decisionLink": "투자 시나리오",
 	"home.catalogEffective": "행정 카탈로그 시행일 {date}",
 	"home.trustNote": "모든 수치에 출처, 기간, 한계가 표시됩니다.",
 	"map.workspace": "베트남 지도 작업 공간",
@@ -371,12 +371,12 @@ export const ko: Partial<Record<MessageKey, string>> = {
 	"privacy.requestsTitle": "개인정보 보호 요청",
 	"privacy.requestsBody":
 		"열람, 정정, 삭제를 요청하거나 동의를 철회하려면 위의 개인정보 문의처를 이용하세요. 가능하면 문의 참조 코드를 함께 적어 주세요. 권한 있는 직원은 삭제 요청이나 동의 철회 시 문의를 익명 처리할 수 있으며, 동의를 철회하면 이후 처리가 중단됩니다. 민감한 문서나 인증 정보는 보내지 마세요.",
-	"decision.title": "소매 시장 탐색",
+	"decision.title": "투자 시나리오",
 	"decision.lede":
 		"발표된 성별 맥락을 비교하고 가중치 평가에 증거가 충분한지 확인하세요.",
 	"decision.unavailable":
 		"게시된 데이터를 일시적으로 사용할 수 없습니다. 나중에 다시 시도하세요.",
-	"retail.sectorTitle": "부문을 선택하세요",
+	"retail.sectorTitle": "분석할 업종 선택",
 	"retail.sector": "부문",
 	"retail.selectSector": "부문을 선택하세요",
 	"retail.retail": "소매",
@@ -416,7 +416,7 @@ export const ko: Partial<Record<MessageKey, string>> = {
 	"retail.checklist3": "관련 당국에 위치, 건물 및 활동별 승인을 확인하세요.",
 	"retail.checklist4":
 		"자격을 갖춘 조언자와 함께 세금, 고용 및 제품별 의무를 확인하세요.",
-	"retail.stepsAria": "소매 결정 단계",
+	"retail.stepsAria": "투자 시나리오 단계",
 	"retail.stepFilter": "필터링 및 선택",
 	"retail.stepCompare": "비교",
 	"retail.stepEvidence": "증거",

@@ -203,3 +203,26 @@ test.describe("P2-02 & P2-03: delayed-chunk Suspense isolation and pre-hydration
 		});
 	}
 });
+
+test("Customer Research EN hydrates cleanly at 1366x768 on first visit and reload", async ({
+	page,
+}) => {
+	await setLocaleCookie(page, "en");
+	await page.setViewportSize({ width: 1366, height: 768 });
+	const issues: string[] = [];
+	page.on("pageerror", (error) => issues.push(error.message));
+	page.on("console", (msg) => {
+		if (/hydrat|didn't match|server rendered HTML/i.test(msg.text()))
+			issues.push(msg.text());
+	});
+	for (const action of ["cold", "warm"]) {
+		if (action === "cold") await page.goto(`${baseUrl}/customer-research`);
+		else await page.reload();
+		await expect(page.getByLabel("Filters", { exact: true })).toHaveAttribute(
+			"aria-busy",
+			"false",
+		);
+		await expect(page.getByTestId("research-total-respondents")).toBeVisible();
+		expect(issues).toEqual([]);
+	}
+});
