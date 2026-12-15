@@ -238,8 +238,9 @@ export function majorRoadsWithin(
 	const point: [number, number] = [center.lon, center.lat];
 	const found: MajorRoad[] = [];
 	for (const feature of raw.roads?.features ?? []) {
+		if (!majorRoadKinds.includes(String(feature.properties?.kind ?? "").trim()))
+			continue;
 		const props = roadProperties(feature);
-		if (!majorRoadKinds.includes(props.kind)) continue;
 		const distance = pointToRoadMetres(point, feature);
 		if (!(distance <= metres)) continue;
 		found.push({

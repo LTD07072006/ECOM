@@ -23,7 +23,7 @@
 import type { BBox } from "geojson";
 import type { Data } from "./model";
 import { pointProperties } from "./points";
-import { roadProperties } from "./roads";
+
 import type { WemapMap } from "./wemap-map";
 import { featureProperties } from "./workspace-data";
 
@@ -290,8 +290,16 @@ export function wardRoadTotals(
 	const totals = new Map<string, { segments: number; metres: number }>();
 	let carriesClipping = false;
 	for (const feature of roads.features) {
-		const { wardMeters } = roadProperties(feature);
+		const wardMeters: unknown = feature.properties?.wardMeters;
+		if (!wardMeters || typeof wardMeters !== "object") continue;
 		for (const [code, metres] of Object.entries(wardMeters)) {
+			if (
+				typeof metres !== "number" ||
+				!Number.isFinite(metres) ||
+				metres <= 0 ||
+				!/^\d{5}$/.test(code)
+			)
+				continue;
 			carriesClipping = true;
 			const entry = totals.get(code) ?? { segments: 0, metres: 0 };
 			entry.segments += 1;

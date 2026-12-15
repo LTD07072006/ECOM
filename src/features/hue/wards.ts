@@ -11,6 +11,7 @@
 import type { Feature, FeatureCollection } from "geojson";
 import type { Locale } from "../../lib/i18n/locale";
 import type { Data } from "./model";
+import { wardRoadTotals } from "./scope-stats";
 import { countFeaturesByWard, featureProperties } from "./workspace-data";
 
 export type WardAdminType = "all" | "ward" | "commune";
@@ -223,43 +224,16 @@ export function wardValue(record: WardRecord, key: string): number | null {
 	}
 }
 
-const roadTotals = new WeakMap<FeatureCollection, Map<string, number>>();
-
-/** Metres of road clipped into each ward, summed over published road segments. */
-function roadMetresByWard(
-	roads: FeatureCollection | undefined,
-): Map<string, number> | null {
-	if (!roads) return null;
-	const cached = roadTotals.get(roads);
-	if (cached) return cached;
-	const totals = new Map<string, number>();
-	let carriesClipping = false;
-	for (const feature of roads.features) {
-		const raw = feature.properties?.wardMeters;
-		if (!raw || typeof raw !== "object") continue;
-		carriesClipping = true;
-		for (const [code, metres] of Object.entries(
-			raw as Record<string, unknown>,
-		)) {
-			if (typeof metres !== "number" || !Number.isFinite(metres)) continue;
-			totals.set(code, (totals.get(code) ?? 0) + metres);
-		}
-	}
-	// A road layer without clipped lengths is unknown, not a measured zero.
-	if (carriesClipping) roadTotals.set(roads, totals);
-	return carriesClipping ? totals : null;
-}
-
 export function wardRecords(data: Data): WardRecord[] {
 	const pois = countFeaturesByWard(data.pois);
 	const companies = countFeaturesByWard(data.companies);
-	const roadMetres = roadMetresByWard(data.roads);
+	const roadMetres = wardRoadTotals(data.roads);
 	const records: WardRecord[] = [];
 	for (const feature of data.wards?.features ?? []) {
 		const props = featureProperties(feature);
 		const code = props.code || props.id;
 		if (!code) continue;
-		const metres = roadMetres?.get(code);
+		const metres = roadMetres?.get(code)?.metres;
 		records.push({
 			code,
 			name: props.name,

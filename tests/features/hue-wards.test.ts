@@ -134,6 +134,13 @@ describe("wardAdmin", () => {
 });
 
 describe("wardRecords", () => {
+	test("negative or empty allocations are not a road measurement", () => {
+		for (const bad of [{ "90001": -100 }, {}] as Record<string, number>[])
+			expect(
+				wardRecords({ ...data, roads: collection([line("bad", bad)]) })[0]
+					.roadsKm,
+			).toBeNull();
+	});
 	test("unavailable layers never produce measured zero in the legend", () => {
 		const absent = wardRecords({ wards: data.wards })[0];
 		for (const key of ["pois", "companies", "poiDensity", "poiPer10k"])

@@ -8,6 +8,7 @@ import {
 } from "../../src/features/hue/hue-basemap";
 import type { Layer } from "../../src/features/hue/model";
 import {
+	sameWardPaint,
 	wemapDefaultFillOpacity,
 	wemapFillColorExpression,
 	wemapFillOpacity,
@@ -70,6 +71,24 @@ const basemapStyle = {
 } as unknown as StyleSpecification;
 
 describe("ward fill metric", () => {
+	test("a road-only filter does not retile unchanged ward polygons", () => {
+		const ward = {
+			type: "Feature" as const,
+			geometry: { type: "Polygon" as const, coordinates: [] },
+			properties: { id: "19753", fillColor: "#001122", fillOpacity: 0.8 },
+		};
+		const data = { type: "FeatureCollection" as const, features: [ward] };
+		const repaint = (color: string) => ({
+			...data,
+			features: [
+				{ ...ward, properties: { ...ward.properties, fillColor: color } },
+			],
+		});
+		expect(sameWardPaint(data, repaint("#001122"))).toBe(true);
+		expect(sameWardPaint(data, repaint("#003344"))).toBe(false);
+		expect(sameWardPaint(data, structuredClone(data))).toBe(false);
+		expect(sameWardPaint(data, { ...data, features: [] })).toBe(false);
+	});
 	test("a decorated legend colour wins over the population bands", () => {
 		const expression = wemapFillColorExpression() as unknown[];
 		expect(expression[0]).toBe("coalesce");

@@ -825,6 +825,27 @@ export function wemapFindFeature(
 	);
 }
 
+/** wardView shares the source geometry but decorates fresh properties per filter. */
+export function sameWardPaint(
+	before?: FeatureCollection,
+	after?: FeatureCollection,
+): boolean {
+	return (
+		!!before &&
+		!!after &&
+		before.features.length === after.features.length &&
+		before.features.every((ward, i) => {
+			const next = after.features[i];
+			return (
+				ward.geometry === next.geometry &&
+				ward.properties?.id === next.properties?.id &&
+				ward.properties?.fillColor === next.properties?.fillColor &&
+				ward.properties?.fillOpacity === next.properties?.fillOpacity
+			);
+		})
+	);
+}
+
 export function wemapDataCollection(
 	data: Data,
 	dataset: Dataset,
@@ -1150,7 +1171,8 @@ export async function createWemapRenderer(
 					);
 		label.style.translate = shift ? `${shift}px` : "";
 	};
-	map.on("render", fitLabel);
+	map.on("moveend", fitLabel);
+	map.on("idle", fitLabel);
 	const nameLayers: { id: string; dataset: Dataset }[] = [
 		{ id: "hue-pois-name", dataset: "pois" },
 		{ id: "hue-pois-cluster-name", dataset: "pois" },
@@ -1248,6 +1270,8 @@ export async function createWemapRenderer(
 				!current.city && !current.wards && (data.city || data.wards);
 			for (const dataset of datasets) {
 				if (current[dataset] === data[dataset]) continue;
+				if (dataset === "wards" && sameWardPaint(current.wards, data.wards))
+					continue;
 				const source = map.getSource(sources[dataset]) as
 					| { setData?: (data: FeatureCollection) => void }
 					| undefined;
@@ -1408,7 +1432,8 @@ export async function createWemapRenderer(
 			if (disposed) return;
 			disposed = true;
 			basemapAbort?.abort();
-			map.off("render", fitLabel);
+			map.off("moveend", fitLabel);
+			map.off("idle", fitLabel);
 			popup.remove();
 			map.remove();
 		},

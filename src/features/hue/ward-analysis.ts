@@ -169,8 +169,8 @@ export function alleyByWard(
 	if (!roads) return null;
 	const stats = new Map<string, AlleyStats>();
 	for (const feature of roads.features) {
+		if (feature.properties?.alley !== true) continue;
 		const props = roadProperties(feature);
-		if (!props.alley) continue;
 		for (const [code, metres] of Object.entries(props.wardMeters)) {
 			if (!Number.isFinite(metres) || metres <= 0) continue;
 			const entry = stats.get(code) ?? { segments: 0, km: 0 };
