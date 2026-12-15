@@ -47,7 +47,7 @@ test("Huế puts the map before statistics and locates company and café sources
 				.getByRole("button", { name: scope, exact: true })
 				.click();
 			if (scope === "Công ty")
-				await expect(page.locator(".hue-results button")).toHaveCount(17);
+				await expect(page.locator(".hue-results button")).toHaveCount(30);
 			await search.fill(query);
 			const option = page
 				.locator(".hue-results button")

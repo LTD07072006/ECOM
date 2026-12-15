@@ -397,9 +397,9 @@ describe("published Huế dataset", () => {
 			row.pois ?? -1,
 			row.companies ?? -1,
 		];
-		expect(summary(phuXuan)).toEqual(["Phú Xuân", 130_247, 488, 0]);
-		expect(summary(thuanHoa)).toEqual(["Thuận Hóa", 98_923, 977, 0]);
-		expect(summary(vyDa)).toEqual(["Vỹ Dạ", 49_684, 181, 2]);
+		expect(summary(phuXuan)).toEqual(["Phú Xuân", 130_247, 488, 161]);
+		expect(summary(thuanHoa)).toEqual(["Thuận Hóa", 98_923, 977, 254]);
+		expect(summary(vyDa)).toEqual(["Vỹ Dạ", 49_684, 181, 126]);
 		// POI per 10,000 people, computed from the published figures.
 		expect(phuXuan.poiPer10k).toBeCloseTo(37.47, 2);
 		expect(thuanHoa.poiPer10k).toBeCloseTo(98.76, 2);

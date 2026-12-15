@@ -4,6 +4,12 @@ Ba tệp trong thư mục này: `roads.geojson`, `pois.geojson`, `companies.geoj
 
 © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), dữ liệu lấy qua [HOT Raw Data API](https://export.hotosm.org/). Phần trích và biến đổi dữ liệu OSM trong ba tệp này được cung cấp theo [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/): giữ thông báo nguồn này, liên kết giấy phép và tệp dữ liệu máy đọc được khi phát hành lại. Dữ liệu hành chính dùng để cắt có nguồn riêng, ghi bên dưới.
 
+## Cơ sở kinh doanh bổ sung · 18/11/2026
+
+Lớp công ty nay có thêm **992 cơ sở** Overture Maps Foundation, nguồn meta và Overture, 27 nhóm dịch vụ, 35 địa bàn. Đây là các điểm có tên và ngành theo nguồn, không phải 992 doanh nghiệp đăng ký. Ngành có thể sai; chưa kiểm chứng địa chỉ, quy mô, hoạt động hay quan hệ chi nhánh. Dùng để sàng lọc học thuật. Không cộng với POI để đếm pháp nhân. Phần mô tả “Công ty” bên dưới chỉ nói về 19 điểm OSM ban đầu.
+
+[Tệp nguồn Places](https://stac.overturemaps.org/2026-11-18.0/places/place/00013/00013.json) · [hướng dẫn](https://docs.overturemaps.org/guides/places/) · [CDLA-Permissive-2.0](CDLA-Permissive-2.0.txt). Phát hành cơ sở dữ liệu kết hợp theo ODbL 1.0, kèm nguyên văn CDLA cho phần Places. Bản trích độc lập [places.json](../../data/hue/places.json) theo CDLA: ID, kinh độ, vĩ độ, tên, nhóm, mã địa bàn OCHA, confidence. Tải tệp Parquet ở assets.aws.href rồi chạy `uv run --with duckdb==2.0.1 --with shapely==2.2.0 python scripts/hue/businesses.py /tmp/places.parquet > /tmp/places.json`; đối chiếu trước khi thay bản trích. Mã kiểm SHA-256 cố định, chỉ giữ nguồn meta + Overture cùng CDLA, confidence ≥ 0,75, điểm trong đa giác và loại hình chọn trong mã; bỏ tên chứa thông tin liên hệ, một số tin rao, điểm trùng tọa độ và cùng tên trong cửa sổ ±0,001° mỗi trục (ưu tiên confidence cao hơn rồi ID). Một thương hiệu vẫn có thể xuất hiện ở nhiều nơi; không xác nhận cơ sở độc lập. Không lấy số điện thoại, email, địa chỉ riêng, liên kết mạng xã hội hay trường nhạy cảm.
+
 ## Nguồn và giấy phép
 
 - Đường: [HOT, `roads.parquet` của VNM](https://production-raw-data-api.s3.amazonaws.com/ISO3/VNM/_layers/osm/roads.parquet), ảnh chụp tệp 03/12/2026, CRS84.
@@ -53,7 +59,7 @@ Mặc định đọc tệp đệm trong thư mục tạm (`HUE46_CACHE`, `HUE46_
 | --- | --- | --- | --- | --- |
 | Đường | 31.046 | 548 | 54 (hình vùng) | 30.444 (3.053 có tên, 259 kiệt/ngõ/ngách/hẻm) |
 | Địa điểm | 3.033 | 20 | 43 (hình tuyến), 34 (công ty), 1 (chỉ dẫn xâm nhập trái phép, loại `node/12622178803` tại nguồn) | 2.935 (542 từ hình vùng, 1.185 không tên, 456 cơ sở thương mại) |
-| Công ty | 34 node | 0 | 2 node cùng tên khác tọa độ (cần duyệt) | 19 (17 mẫu + 2 cần duyệt) |
+| Công ty | 34 node OSM + 992 Overture Places | 0 | 2 node cùng tên khác tọa độ (cần duyệt) | 1.011 (1.009 mẫu + 2 cần duyệt) |
 
 ## Trùng tọa độ và cần duyệt
 

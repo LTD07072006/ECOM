@@ -277,7 +277,7 @@ test("Huế isolates a failed GeoJSON, offers one retry, and holds a slow one wi
 		["Đường bao thành phố", "1 đối tượng"],
 		["Phường, xã", "40 đối tượng"],
 		["Đường và kiệt", "30.444 đối tượng"],
-		["Điểm công ty (mẫu)", "19 đối tượng"],
+		["Điểm công ty (mẫu)", "1.011 đối tượng"],
 	])
 		await expect(rows.filter({ hasText: name })).toContainText(count);
 	await expect(failed.locator(".hue-scope-stats")).toContainText(

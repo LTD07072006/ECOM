@@ -73,7 +73,32 @@ const VERIFICATION = new Set(["unverified", "representative", "review"]);
 
 const roads = load("roads.geojson");
 const pois = load("pois.geojson");
-const companies = load("companies.geojson");
+const businesses = load("companies.geojson");
+const companies = {
+	...businesses,
+	features: businesses.features.filter((item) => !item.properties.source),
+};
+
+test("additional sites are sourced, multisector and not registry records", () => {
+	const sites = businesses.features.filter(
+		(item) => item.properties.source === "overture",
+	);
+	expect(sites.length).toBeGreaterThan(500);
+	expect(
+		new Set(sites.map((site) => site.properties.kind)).size,
+	).toBeGreaterThan(10);
+	expect(
+		new Set(businesses.features.map((site) => site.properties.id)).size,
+	).toBe(businesses.features.length);
+	for (const { properties: props, geometry } of sites) {
+		expect(props.id).toMatch(/^overture\/[a-f0-9-]{36}$/);
+		expect(props.sourceDate).toBe("2026-11-18");
+		expect(props.verification).toBe("unverified");
+		expect(props.enterpriseCode).toBeUndefined();
+		expect(props.name).not.toMatch(/(?:\d[ .-]*){8}|https?:|@/i);
+		expect(geometry.type).toBe("Point");
+	}
+});
 
 describe("Huế OSM layers", () => {
 	test("exclude rejected access instructions before search and map rendering", () => {

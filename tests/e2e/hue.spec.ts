@@ -111,7 +111,7 @@ test("Huế reconciles the industry heat layer, comparison, survey and coffee we
 	await expect(page.locator(".hue-score-gate")).toHaveCount(0);
 	await page.locator(".hue-compare-chips .hue-compare-locate").first().click();
 	await expect(stats).toContainText("130.247");
-	await expect(stats).toContainText("Chưa có điểm trong mẫu");
+	await expect(stats).toContainText("161");
 	await expect(page.locator(".hue-focus")).toBeInViewport();
 	await page.locator(".hue-stats-reset").click();
 	await expect(stats).toContainText("1.432.986");
@@ -534,9 +534,7 @@ test("Huế draws data received during SDK startup and supports keyboard drill-d
 	await search.press("ArrowDown");
 	await search.press("Enter");
 	await expect(page.locator(".hue-detail")).toContainText("người");
-	await expect(page.locator(".hue-detail")).toContainText(
-		"Chưa có điểm trong mẫu",
-	);
+	await expect(page.locator(".hue-detail")).toContainText("161");
 	await expect(page.locator(".hue-detail-bar button")).toBeFocused({
 		timeout: 2500,
 	});
@@ -544,8 +542,8 @@ test("Huế draws data received during SDK startup and supports keyboard drill-d
 	await expect(search).toBeFocused();
 	await expect(page.locator(".hue-focus")).toHaveCount(0);
 	await search.fill("cong ty");
-	await expect(options).toHaveCount(17);
-	for (let i = 0; i < 17; i++) {
+	await expect(options).toHaveCount(30);
+	for (let i = 0; i < 30; i++) {
 		await page.keyboard.press("ArrowDown");
 		await expect(search).toHaveAttribute(
 			"aria-activedescendant",
@@ -558,7 +556,7 @@ test("Huế draws data received during SDK startup and supports keyboard drill-d
 	await expect(search).toBeFocused();
 	await page.setViewportSize({ width: 390, height: 844 });
 	await search.fill("cong ty");
-	await expect(options).toHaveCount(17);
+	await expect(options).toHaveCount(30);
 	await search.fill("cong ty tnhh my hoang");
 	await page
 		.getByRole("option")

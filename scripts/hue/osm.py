@@ -397,6 +397,16 @@ def main() -> int:
                 )
             )
     companies.sort(key=lambda item: _node_num(item["properties"]["id"]))
+    # The separately licensed Places extract is independent of OSM names and IDs.
+    places = read_json(ROOT / "data/hue/places.json")
+    for uid, lon, lat, name, kind, ward, confidence in places:
+        place_id = f"overture/{uid}"
+        companies.append(feature(shapely.Point(lon, lat), {
+            "id": place_id, "name": name, "kind": kind, "ward": ward,
+            "address": None, "source": "overture", "sourceDate": "2026-11-18",
+            "sourceIds": [place_id], "confidence": confidence,
+            "sample": True, "verification": "unverified", "establishment": True,
+        }))
 
     for filename, data in (
         ("roads.geojson", collection(roads)),
@@ -421,7 +431,7 @@ def main() -> int:
         f"openingHours {with_opening_hours}, establishment {establishments}, "
         f"review {reviewed}) | "
         f"companies {len(companies)} ({sample} sample, "
-        f"{len(companies) - sample} review) from {len(company_ids)} nodes"
+        f"{len(companies) - sample} review) from {len(company_ids)} OSM nodes and {len(places)} Places"
     )
     return 0
 
