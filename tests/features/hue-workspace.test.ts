@@ -120,6 +120,12 @@ describe("searchResults", () => {
 		expect(hits.every((hit) => hit.kind === "wards")).toBe(true);
 	});
 
+	test("finds a unit by exact administrative code", () => {
+		expect(searchResults(index, "11635").map((r) => r.name)).toEqual([
+			"Phú Hội",
+		]);
+	});
+
 	test("finds roads and companies by unaccented query", () => {
 		const roads = searchResults(index, "kiet 12");
 		expect(roads.map((hit) => hit.name)).toEqual(["Kiệt 12 Nguyễn Huệ"]);
@@ -188,6 +194,23 @@ describe("selection and visibility", () => {
 		expect(isSelectionVisible(selection, off)).toBe(false);
 		expect(reconcileSelection(selection, off)).toBeNull();
 		expect(toggleLayer(allVisible, "companies").companies).toBe(false);
+	});
+
+	test("ward fill and boundary are independent selection targets", () => {
+		const ward: Selection = {
+			dataset: "wards",
+			feature: collections.wards.features[0],
+		};
+		const fillOnly = { ...allVisible, wards: false };
+		expect(reconcileSelection(ward, fillOnly)).toBe(ward);
+		expect(
+			buildSearchIndex(collections, fillOnly).some(
+				(item) => item.kind === "wards",
+			),
+		).toBe(true);
+		expect(
+			reconcileSelection(ward, { ...fillOnly, population: false }),
+		).toBeNull();
 	});
 
 	test("drops a road the named-alley filter hides", () => {

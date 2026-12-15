@@ -84,7 +84,7 @@ export function buildSearchIndex(
 	};
 	if (visible.city)
 		for (const f of collections.city?.features ?? []) push("city", f);
-	if (visible.wards)
+	if (visible.wards || visible.population)
 		for (const f of collections.wards?.features ?? []) push("wards", f);
 	if (visible.roads)
 		for (const f of options.roads?.features ??
@@ -108,6 +108,10 @@ export function searchResults(
 	const scored: { result: SearchResult; score: number }[] = [];
 	for (const result of index) {
 		const name = normalizeText(result.name);
+		if (result.kind === "wards" && result.feature.properties?.code === needle) {
+			scored.push({ result, score: 0 });
+			continue;
+		}
 		if (!name.includes(needle)) continue;
 		let score = 2;
 		if (name === needle) score = 0;
@@ -150,6 +154,8 @@ export function isSelectionVisible(
 	selection: Selection | null,
 	visible: Record<Layer, boolean>,
 ): boolean {
+	if (selection?.dataset === "wards")
+		return visible.wards || visible.population;
 	return selection ? visible[selection.dataset] !== false : true;
 }
 
