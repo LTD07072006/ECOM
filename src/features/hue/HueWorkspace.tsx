@@ -226,12 +226,14 @@ export function HueWorkspace() {
 								autoComplete="off"
 								role="combobox"
 								aria-expanded={results.length > 0}
-								aria-controls="hue-search-results"
+								aria-controls={
+									results.length ? "hue-search-results" : undefined
+								}
 								aria-autocomplete="list"
 								aria-activedescendant={
-									activeIndex >= 0 ? `hue-result-${activeIndex}` : undefined
+									results[activeIndex] ? `hue-result-${activeIndex}` : undefined
 								}
-								placeholder="Ví dụ: Phú Hội, Bến Nghé, công ty"
+								placeholder="Ví dụ: Phú Xuân, Kiệt 2, công ty"
 								value={query}
 								onChange={(event) => {
 									setQuery(event.target.value);
@@ -242,7 +244,7 @@ export function HueWorkspace() {
 						</label>
 						<p className="hue-hint" role="status">
 							{normalizeText(query)
-								? `Tìm thấy ${results.length} kết quả`
+								? `Hiển thị ${results.length} kết quả (tối đa 12)`
 								: "Gõ để tìm, dùng phím mũi tên và Enter để chọn."}
 						</p>
 						{results.length > 0 ? (
@@ -258,6 +260,7 @@ export function HueWorkspace() {
 										type="button"
 										id={`hue-result-${position}`}
 										role="option"
+										tabIndex={-1}
 										aria-selected={position === activeIndex}
 										className={
 											position === activeIndex ? "is-active" : undefined
@@ -314,8 +317,8 @@ export function HueWorkspace() {
 							<span>Chỉ giữ kiệt, ngõ, ngách có tên</span>
 						</label>
 						<p className="hue-hint">
-							Lối đi không tên không nằm trong bộ lọc này vì không kiểm chứng
-							được tên.
+							Phóng to để xem đường nhỏ và nét đứt màu hồng chỉ kiệt. Không phân
+							loại lối đi thiếu tên.
 						</p>
 					</section>
 
@@ -378,7 +381,7 @@ export function HueWorkspace() {
 				</form>
 
 				<div className="hue-stage">
-					<div className="hue-map" role="group" aria-label="Bản đồ Huế">
+					<div className="hue-map">
 						{datasetOrder.every((key) => loads[key]?.status === "failed") ? (
 							<p className="hue-map-empty">
 								Chưa tải được tệp dữ liệu nào. Dùng nút “Thử lại” trong danh
@@ -394,7 +397,11 @@ export function HueWorkspace() {
 						)}
 					</div>
 
-					<section className="hue-detail" aria-labelledby="hue-detail-heading">
+					<section
+						className="hue-detail"
+						aria-live="polite"
+						aria-labelledby="hue-detail-heading"
+					>
 						<h2 id="hue-detail-heading">
 							{selection ? "Chi tiết lựa chọn" : "Chọn một đối tượng"}
 						</h2>
@@ -467,13 +474,15 @@ export function HueWorkspace() {
 						<a href="/hue/companies.geojson">companies.geojson</a>.
 					</li>
 					<li>
-						Đếm đoạn đường, không phải số phố duy nhất. Nhiều lối đi không có
-						tên nên không nhận diện được là kiệt.
+						<a href="/hue/OSM.md">Phương pháp và độ phủ</a>: đếm đoạn đường,
+						không phải số phố duy nhất. Nhiều lối đi không có tên nên không nhận
+						diện được là kiệt.
 					</li>
 					<li>
-						Công ty là mẫu điểm OpenStreetMap, không phải danh bạ đăng ký kinh
-						doanh và không xác nhận trụ sở hay tình trạng hoạt động. Số điểm ít
-						có thể do thiếu dữ liệu, không chứng minh thiếu dịch vụ.
+						Điểm đại diện vùng không phải lối vào. Mẫu công ty chủ yếu thuộc
+						ngành tôn thép, không phải danh bạ đăng ký kinh doanh và không xác
+						nhận trụ sở hay tình trạng hoạt động. Số điểm ít có thể do thiếu dữ
+						liệu, không chứng minh thiếu dịch vụ.
 					</li>
 				</ul>
 			</footer>
@@ -556,10 +565,13 @@ function SelectionDetail({
 					</dd>
 				</div>
 				{selection.dataset === "companies" ? (
-					<p className="hue-hint">
-						Đây là điểm trong mẫu OpenStreetMap, không phải hồ sơ đăng ký kinh
-						doanh.
-					</p>
+					<div>
+						<dt>Lưu ý</dt>
+						<dd>
+							Đây là điểm trong mẫu OpenStreetMap, không phải hồ sơ đăng ký kinh
+							doanh.
+						</dd>
+					</div>
 				) : null}
 			</dl>
 		);
@@ -585,9 +597,12 @@ function SelectionDetail({
 					<dd>{href ? <a href={href}>Xem trên OSM</a> : "—"}</dd>
 				</div>
 				{props.name ? null : (
-					<p className="hue-hint">
-						Đoạn đường chưa có tên trong nguồn, nên không tìm được theo tên.
-					</p>
+					<div>
+						<dt>Lưu ý</dt>
+						<dd>
+							Đoạn đường chưa có tên trong nguồn, nên không tìm được theo tên.
+						</dd>
+					</div>
 				)}
 			</dl>
 		);

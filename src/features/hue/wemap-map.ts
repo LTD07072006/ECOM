@@ -12,12 +12,9 @@ import {
 
 // The whole renderer works from a local style: no WeMap style URL, no access
 // token, no tiles. Only the GeoJSON in `data` reaches the canvas.
-export const wemapBackground = "#eef3f6";
+const wemapBackground = "#edf3f6";
 export const wemapSelectionPaint = colors.alley;
 export const wemapDefaultCenter: [number, number] = [107.5909, 16.4637];
-export const wemapAttribution =
-	'<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a> · ODbL 1.0';
-
 const datasets: Dataset[] = ["city", "wards", "roads", "pois", "companies"];
 const selectionSource = "hue-selection";
 const emptyCollection: FeatureCollection = {
@@ -35,17 +32,6 @@ const thoroughfares = [
 	"secondary",
 	"secondary_link",
 ];
-const localStreets = [
-	"tertiary",
-	"tertiary_link",
-	"residential",
-	"unclassified",
-	"living_street",
-	"service",
-	"pedestrian",
-	"track",
-];
-
 /** A style expression array as the renderer accepts it. */
 export type WemapExpression = readonly unknown[];
 
@@ -179,7 +165,7 @@ export function wemapLayers(): Record<string, unknown>[] {
 		}),
 		lineLayer("hue-roads-street", sources.roads, {
 			minzoom: 12,
-			filter: ["in", ["get", "kind"], ["literal", localStreets]],
+			filter: ["!", ["in", ["get", "kind"], ["literal", thoroughfares]]],
 			lineColor: colors.roads,
 			lineWidth: widthByZoom(
 				[
@@ -221,7 +207,17 @@ export function wemapLayers(): Record<string, unknown>[] {
 			source: sources.pois,
 			paint: {
 				"circle-color": colors.pois,
-				"circle-radius": ["interpolate", ["linear"], ["zoom"], 10, 2.5, 16, 6],
+				"circle-radius": [
+					"interpolate",
+					["linear"],
+					["zoom"],
+					8,
+					1,
+					12,
+					3,
+					16,
+					6,
+				],
 				"circle-stroke-color": "#ffffff",
 				"circle-stroke-width": 1,
 			},
@@ -366,8 +362,6 @@ export function wemapDataCollection(
 ): FeatureCollection {
 	return data[dataset] ?? emptyCollection;
 }
-
-export { datasets };
 
 type WemapModule = typeof import("wemap-gl-js/esm");
 export type WemapMap = InstanceType<WemapModule["Map"]>;
@@ -517,6 +511,7 @@ export async function createWemapRenderer(
 	fit(options.data);
 
 	let disposed = false;
+	let selected: Selection | null = null;
 	return {
 		setData(data: Data) {
 			if (disposed) return;
@@ -537,6 +532,7 @@ export async function createWemapRenderer(
 		},
 		setSelection(selection: Selection | null) {
 			if (disposed) return;
+			selected = selection;
 			applySelection(selection);
 			if (!selection) {
 				fit(current);
@@ -562,7 +558,9 @@ export async function createWemapRenderer(
 			if (!disposed) map.zoomTo(map.getZoom() + delta);
 		},
 		resize() {
-			if (!disposed) map.resize();
+			if (disposed) return;
+			map.resize();
+			if (!selected) fit(current);
 		},
 		dispose() {
 			if (disposed) return;

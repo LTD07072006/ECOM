@@ -31,7 +31,7 @@ const attribution = [
 const copy: Record<Exclude<Status, "ready">, string> = {
 	loading: "Đang dựng bản đồ…",
 	unsupported: "Trình duyệt này không hỗ trợ bản đồ WebGL.",
-	error: "Không dựng được bản đồ. Bảng danh sách bên cạnh vẫn dùng được.",
+	error: "Không dựng được bản đồ. Bạn vẫn có thể tìm kiếm và xem chi tiết.",
 };
 
 /**
@@ -39,11 +39,9 @@ const copy: Record<Exclude<Status, "ready">, string> = {
  * no map key and makes no tile request; everything local stays selectable.
  */
 export function HueMap({ data, visible, selection, onSelect }: MapProps) {
-	const frame = useRef<HTMLDivElement>(null);
 	const surface = useRef<HTMLDivElement>(null);
 	const renderer = useRef<WemapRenderer | null>(null);
 	const [status, setStatus] = useState<Status>("loading");
-	const [failed, setFailed] = useState(false);
 
 	const dataRef = useRef(data);
 	const visibleRef = useRef(visible);
@@ -69,7 +67,6 @@ export function HueMap({ data, visible, selection, onSelect }: MapProps) {
 		let observer: ResizeObserver | undefined;
 		let instance: WemapRenderer | null = null;
 		setStatus("loading");
-		setFailed(false);
 
 		void createWemapRenderer(element, {
 			cancelled: () => cancelled,
@@ -94,9 +91,6 @@ export function HueMap({ data, visible, selection, onSelect }: MapProps) {
 			})
 			.catch((error: unknown) => {
 				if (cancelled) return;
-				setFailed(
-					error instanceof Error && error.name === "WemapUnsupportedError",
-				);
 				setStatus(
 					error instanceof WemapUnsupportedError ? "unsupported" : "error",
 				);
@@ -123,6 +117,12 @@ export function HueMap({ data, visible, selection, onSelect }: MapProps) {
 	}, [selection, status]);
 
 	const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+		if (
+			event.target instanceof HTMLCanvasElement &&
+			event.key !== "0" &&
+			event.key !== "Escape"
+		)
+			return;
 		if (event.key === "+" || event.key === "=") {
 			event.preventDefault();
 			renderer.current?.zoomBy(1);
@@ -143,7 +143,6 @@ export function HueMap({ data, visible, selection, onSelect }: MapProps) {
 
 	return (
 		<div
-			ref={frame}
 			onKeyDown={onKeyDown}
 			role="group"
 			aria-label="Bản đồ toàn thành phố Huế"
@@ -156,17 +155,32 @@ export function HueMap({ data, visible, selection, onSelect }: MapProps) {
 				minBlockSize: "18rem",
 			}}
 		>
-			<p
-				style={{
-					margin: 0,
-					padding: "0.35rem 0.5rem",
-					fontSize: "0.72rem",
-					color: "#3f4c58",
-					background: "#eef3f6",
-				}}
-			>
-				WeMap SDK · Phím + và − để thu phóng, phím 0 để về toàn thành phố.
-			</p>
+			<div className="hue-tools">
+				<span>WeMap SDK · Phím + / − / 0</span>
+				<button
+					type="button"
+					aria-label="Phóng to"
+					onClick={() => renderer.current?.zoomBy(1)}
+				>
+					+
+				</button>
+				<button
+					type="button"
+					aria-label="Thu nhỏ"
+					onClick={() => renderer.current?.zoomBy(-1)}
+				>
+					−
+				</button>
+				<button
+					type="button"
+					onClick={() => {
+						onSelect(null);
+						renderer.current?.fitCity();
+					}}
+				>
+					Toàn thành phố
+				</button>
+			</div>
 			<div
 				ref={surface}
 				aria-hidden={showFallback}
@@ -174,7 +188,7 @@ export function HueMap({ data, visible, selection, onSelect }: MapProps) {
 					position: "relative",
 					flex: 1,
 					minBlockSize: "14rem",
-					background: "#eef3f6",
+					background: "var(--lane-paper)",
 					opacity: showFallback ? 0 : 1,
 				}}
 			/>
@@ -188,11 +202,11 @@ export function HueMap({ data, visible, selection, onSelect }: MapProps) {
 						margin: 0,
 						padding: "0.75rem",
 						borderRadius: "0.5rem",
-						background: "#ffffff",
-						color: "#1c2b3a",
+						background: "var(--lane-card)",
+						color: "var(--lane-ink)",
 						fontSize: "0.85rem",
 					}}
-					data-map-status={failed ? "failed" : status}
+					data-map-status={status}
 				>
 					{fallbackText}
 				</p>
@@ -205,7 +219,7 @@ export function HueMap({ data, visible, selection, onSelect }: MapProps) {
 					margin: 0,
 					padding: "0.25rem 0.5rem",
 					fontSize: "0.7rem",
-					color: "#3f4c58",
+					color: "var(--lane-ink-2)",
 				}}
 			>
 				{attribution.map((link) => (

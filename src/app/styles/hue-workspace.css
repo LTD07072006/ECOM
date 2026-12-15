@@ -276,6 +276,35 @@
 	border-radius: var(--lane-radius);
 }
 
+.hue-tools {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.25rem;
+	padding: 0.3rem;
+	color: var(--lane-ink-2);
+	font-size: 0.75rem;
+}
+.hue-tools span {
+	margin-inline-end: auto;
+}
+.hue-tools button {
+	min-height: var(--control-minor);
+	min-width: var(--control-minor);
+	padding-inline: 0.5rem;
+	border: 1px solid var(--lane-rule-strong);
+	border-radius: 6px;
+	color: var(--lane-ink);
+	background: var(--lane-card);
+	cursor: pointer;
+}
+.hue-tools button:hover {
+	background: var(--lane-teal-tint);
+}
+.hue-map [role="group"]:focus-visible {
+	outline: 2px solid var(--focus-ring);
+	outline-offset: -2px;
+}
 .hue-map-empty {
 	display: grid;
 	place-items: center;
