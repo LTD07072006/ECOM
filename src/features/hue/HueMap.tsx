@@ -23,7 +23,7 @@ const attribution = [
 		href: "https://data.humdata.org/dataset/cod-ab-vnm",
 	},
 	{
-		label: "Dân số: hồ sơ sắp nhập 2025",
+		label: "Dân số: hồ sơ sắp xếp 2025",
 		href: "https://sapnhap.bando.com.vn/",
 	},
 ];
@@ -47,11 +47,9 @@ export function HueMap({ data, visible, selection, onSelect }: MapProps) {
 
 	const dataRef = useRef(data);
 	const visibleRef = useRef(visible);
-	const selectionRef = useRef(selection);
 	const onSelectRef = useRef(onSelect);
 	dataRef.current = data;
 	visibleRef.current = visible;
-	selectionRef.current = selection;
 	onSelectRef.current = onSelect;
 
 	const hit = useCallback(({ dataset, id }: WemapHit) => {
@@ -74,6 +72,7 @@ export function HueMap({ data, visible, selection, onSelect }: MapProps) {
 		setFailed(false);
 
 		void createWemapRenderer(element, {
+			cancelled: () => cancelled,
 			data: dataRef.current,
 			visible: visibleRef.current,
 			onHit: (event) => {
@@ -87,7 +86,8 @@ export function HueMap({ data, visible, selection, onSelect }: MapProps) {
 				}
 				instance = renderer_;
 				renderer.current = renderer_;
-				if (selectionRef.current) renderer_.setSelection(selectionRef.current);
+				renderer_.setData(dataRef.current);
+				renderer_.setVisible(visibleRef.current);
 				observer = new ResizeObserver(() => renderer_.resize());
 				observer.observe(element);
 				setStatus("ready");
@@ -165,7 +165,7 @@ export function HueMap({ data, visible, selection, onSelect }: MapProps) {
 					background: "#eef3f6",
 				}}
 			>
-				Phím + và − để phóng to, thu nhỏ; phím 0 để về toàn thành phố.
+				WeMap SDK · Phím + và − để thu phóng, phím 0 để về toàn thành phố.
 			</p>
 			<div
 				ref={surface}

@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { HueMap } from "./HueMap";
 import { bands, colors, type Layer, type Selection } from "./model";
 import {
-	cloneLoadMap,
 	collectionsFromLoad,
 	coordinatesLabel,
 	type DatasetKey,
@@ -101,7 +100,10 @@ function useDataset(
 
 function populationBandLabel(min: number, index: number): string {
 	if (index === 0) return `Dưới ${formatCount(bands[1].min)}`;
-	return `${formatCount(min)}+`;
+	const next = bands[index + 1];
+	return next
+		? `${formatCount(min)}–${formatCount(next.min - 1)}`
+		: `${formatCount(min)}+`;
 }
 
 export function HueWorkspace() {
@@ -113,15 +115,10 @@ export function HueWorkspace() {
 	const pois = useDataset("/hue/pois.geojson", attempts.pois);
 	const companies = useDataset("/hue/companies.geojson", attempts.companies);
 
-	const loads: LoadMap = useMemo(() => {
-		const next = cloneLoadMap({});
-		next.city = city;
-		next.wards = wards;
-		next.roads = roads;
-		next.pois = pois;
-		next.companies = companies;
-		return next;
-	}, [city, wards, roads, pois, companies]);
+	const loads: LoadMap = useMemo(
+		() => ({ city, wards, roads, pois, companies }),
+		[city, wards, roads, pois, companies],
+	);
 
 	const collections = useMemo(() => collectionsFromLoad(loads), [loads]);
 
@@ -152,25 +149,16 @@ export function HueWorkspace() {
 		[index, query],
 	);
 
-	const handleToggle = useCallback((layer: Layer) => {
-		setVisible((current) => {
-			const next = toggleLayer(current, layer);
-			setSelection((active) => reconcileSelection(active, next));
-			return next;
-		});
-	}, []);
+	function handleToggle(layer: Layer) {
+		const next = toggleLayer(visible, layer);
+		setVisible(next);
+		setSelection(reconcileSelection(selection, next));
+	}
 
-	const handleNamedAlleyToggle = useCallback(() => {
-		setNamedAlleyOnly((current) => {
-			const next = !current;
-			setSelection((active) => reconcileAlleyFilter(active, next));
-			return next;
-		});
-	}, []);
-
-	const handleSelect = useCallback((next: Selection | null) => {
-		setSelection(next);
-	}, []);
+	function handleNamedAlleyToggle() {
+		setNamedAlleyOnly(!namedAlleyOnly);
+		setSelection(reconcileAlleyFilter(selection, !namedAlleyOnly));
+	}
 
 	const handlePick = useCallback((result: SearchResult) => {
 		setSelection({ dataset: result.kind, feature: result.feature });
@@ -217,14 +205,12 @@ export function HueWorkspace() {
 		: null;
 
 	return (
-		<main className="hue-page">
+		<main id="main-content" lang="vi" className="hue-page" tabIndex={-1}>
 			<header className="hue-hero">
-				<p className="hue-eyebrow">Khảo sát địa bàn · 46 · Huế</p>
-				<h1>Huế theo phường, xã, đường và điểm dịch vụ</h1>
+				<h1>Thị trường thành phố Huế</h1>
 				<p className="hue-lede">
-					Bản đồ mở để tra từng phường, xã: dân số theo hồ sơ sắp xếp 2025, các
-					tuyến đường và kiệt OpenStreetMap, điểm dịch vụ và một mẫu điểm công
-					ty trong cùng đường bao thành phố.
+					Khảo sát 40 phường, xã theo dân số hồ sơ năm 2025, mạng đường, điểm
+					dịch vụ và mẫu địa điểm công ty.
 				</p>
 			</header>
 
@@ -403,7 +389,7 @@ export function HueWorkspace() {
 								data={mapData}
 								visible={visible}
 								selection={selection}
-								onSelect={handleSelect}
+								onSelect={setSelection}
 							/>
 						)}
 					</div>
@@ -423,7 +409,7 @@ export function HueWorkspace() {
 									<button
 										type="button"
 										className="hue-clear"
-										onClick={() => handleSelect(null)}
+										onClick={() => setSelection(null)}
 									>
 										Bỏ lựa chọn
 									</button>
@@ -455,18 +441,23 @@ export function HueWorkspace() {
 						<a href="https://creativecommons.org/licenses/by/3.0/igo/">
 							CC BY 3.0 IGO
 						</a>
-						. Dùng cho phân tích, không dùng phân định pháp lý.
+						. Bản 18/02/2026, trích 40 đơn vị và hợp thành đường bao Huế. Không
+						dùng phân định pháp lý.
 					</li>
 					<li>
-						Dân số: hồ sơ phục vụ sắp xếp đơn vị hành chính 2025, đơn vị người.
-						Đây không phải số liệu tổng điều tra dân số hiện tại.
+						Dân số:{" "}
+						<a href="https://sapnhap.bando.com.vn/">
+							hồ sơ sắp xếp đơn vị hành chính 2025
+						</a>
+						, đơn vị người. Đây không phải số liệu tổng điều tra dân số hiện
+						tại.
 					</li>
 					<li>
 						Đường, kiệt và điểm: ©{" "}
 						<a href="https://www.openstreetmap.org/copyright">
 							OpenStreetMap contributors
 						</a>
-						, qua HOT Raw Data API, theo{" "}
+						, qua HOT Raw Data API (03/12/2026), theo{" "}
 						<a href="https://opendatacommons.org/licenses/odbl/1-0/">
 							ODbL 1.0
 						</a>
@@ -524,9 +515,11 @@ function SelectionDetail({
 				<div>
 					<dt>Điểm dịch vụ trong phường, xã</dt>
 					<dd>
-						{detail.hasPoints
-							? `${formatCount(detail.pois)} địa điểm · ${formatCount(detail.companies)} điểm công ty`
-							: "Chưa có điểm nào gắn mã này trong dữ liệu"}
+						{!collections.pois || !collections.companies
+							? "Chưa đủ dữ liệu điểm"
+							: detail.hasPoints
+								? `${formatCount(detail.pois)} địa điểm · ${formatCount(detail.companies)} điểm công ty`
+								: "Chưa có điểm nào gắn mã này trong dữ liệu"}
 					</dd>
 				</div>
 				<div>

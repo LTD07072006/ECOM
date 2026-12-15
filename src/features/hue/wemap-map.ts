@@ -374,11 +374,6 @@ export type WemapMap = InstanceType<WemapModule["Map"]>;
 type WemapMapOptions = ConstructorParameters<WemapModule["Map"]>[0];
 type WemapLayerSpec = Parameters<WemapMap["addLayer"]>[0];
 type WemapSourceSpec = Parameters<WemapMap["addSource"]>[1];
-type WemapSdk = {
-	Map: WemapModule["Map"];
-	supported?: unknown;
-};
-
 export class WemapUnsupportedError extends Error {
 	constructor() {
 		super("This browser cannot draw WebGL maps");
@@ -399,37 +394,6 @@ export type WemapRenderer = {
 };
 
 const loadTimeoutMs = 10_000;
-
-/**
- * The ESM entry asks the bundler to emit a module worker; the UMD entry carries
- * its own inlined worker. Prefer ESM and fall back when it cannot start.
- */
-async function loadWemapSdk(variant: "esm" | "umd"): Promise<WemapSdk> {
-	// SAFETY: both package entries expose `Map` and a support probe; only the
-	// bundle layout differs, which is exactly what the two casts stand for.
-	if (variant === "esm") {
-		// SAFETY: the ESM entry re-exports the same Map class at runtime.
-		return (await import("wemap-gl-js/esm")) as unknown as WemapSdk;
-	}
-	// SAFETY: the UMD entry exposes the SDK object as its default export.
-	const module = (await import("wemap-gl-js")) as unknown as {
-		default?: WemapSdk;
-		Map?: WemapModule["Map"];
-	};
-	// SAFETY: a build without a default export still carries Map as a named one.
-	return module.default?.Map ? module.default : (module as unknown as WemapSdk);
-}
-
-function canDraw(sdk: WemapSdk): boolean {
-	const probe = sdk.supported;
-	if (probe === undefined) return true;
-	return (
-		probe === true ||
-		Boolean(
-			(probe as { webGLContextAttributes?: boolean }).webGLContextAttributes,
-		)
-	);
-}
 
 function waitForLoad(map: WemapMap): Promise<void> {
 	return new Promise((resolve, reject) => {
@@ -453,6 +417,7 @@ export async function createWemapRenderer(
 	options: {
 		data: Data;
 		visible: Record<Layer, boolean>;
+		cancelled: () => boolean;
 		onHit: (hit: WemapHit) => void;
 	},
 ): Promise<WemapRenderer> {
@@ -468,27 +433,21 @@ export async function createWemapRenderer(
 		pitchWithRotate: false,
 		renderWorldCopies: false,
 	} as unknown as WemapMapOptions;
-	let map: WemapMap | null = null;
-	let failure: unknown = new Error("The map could not start");
-	for (const variant of ["esm", "umd"] as const) {
-		try {
-			const sdk = await loadWemapSdk(variant);
-			if (!canDraw(sdk)) throw new WemapUnsupportedError();
-			const candidate = new sdk.Map(mapOptions);
-			try {
-				await waitForLoad(candidate);
-			} catch (error) {
-				candidate.remove();
-				throw error;
-			}
-			map = candidate;
-			break;
-		} catch (error) {
-			if (error instanceof WemapUnsupportedError) throw error;
-			failure = error;
-		}
+	const sdk = await import("wemap-gl-js/esm");
+	if (options.cancelled()) throw new Error("Map unmounted");
+	let map: WemapMap;
+	try {
+		map = new sdk.Map(mapOptions);
+	} catch {
+		throw new WemapUnsupportedError();
 	}
-	if (!map) throw failure;
+	try {
+		await waitForLoad(map);
+	} catch (error) {
+		map.remove();
+		throw error;
+	}
+	let current = options.data;
 
 	const sources = wemapSourceIds();
 	// SAFETY: GeoJSON sources and the layer spec literals below match the SDK
@@ -547,10 +506,11 @@ export async function createWemapRenderer(
 	const fit = (data: Data) => {
 		const bounds = wemapCityBounds(data);
 		if (!bounds) return;
-		map.fitBounds(
-			wemapFitOptions(bounds).bounds as never,
-			{ padding: 32, maxZoom: 15.5 } as never,
-		);
+		map.fitBounds(wemapFitOptions(bounds).bounds as never, {
+			padding: 24,
+			maxZoom: 15.5,
+			duration: 0,
+		});
 	};
 
 	applyVisible(options.visible);
@@ -560,12 +520,17 @@ export async function createWemapRenderer(
 	return {
 		setData(data: Data) {
 			if (disposed) return;
+			const needsFit =
+				!current.city && !current.wards && (data.city || data.wards);
 			for (const dataset of datasets) {
+				if (current[dataset] === data[dataset]) continue;
 				const source = map.getSource(sources[dataset]) as
 					| { setData?: (data: FeatureCollection) => void }
 					| undefined;
 				source?.setData?.(wemapDataCollection(data, dataset));
 			}
+			current = data;
+			if (needsFit) fit(current);
 		},
 		setVisible(visible: Record<Layer, boolean>) {
 			if (!disposed) applyVisible(visible);
@@ -574,7 +539,7 @@ export async function createWemapRenderer(
 			if (disposed) return;
 			applySelection(selection);
 			if (!selection) {
-				fit(options.data);
+				fit(current);
 				return;
 			}
 			const bounds = wemapBounds({
@@ -591,7 +556,7 @@ export async function createWemapRenderer(
 			);
 		},
 		fitCity() {
-			if (!disposed) fit(options.data);
+			if (!disposed) fit(current);
 		},
 		zoomBy(delta: number) {
 			if (!disposed) map.zoomTo(map.getZoom() + delta);

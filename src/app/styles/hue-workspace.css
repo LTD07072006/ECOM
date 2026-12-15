@@ -21,15 +21,6 @@
 	border-bottom: 1px solid var(--hue-rule-strong);
 }
 
-.hue-eyebrow {
-	margin: 0 0 0.375rem;
-	color: var(--lane-ink-3);
-	font-size: 0.75rem;
-	font-weight: 600;
-	letter-spacing: 0.09em;
-	text-transform: uppercase;
-}
-
 .hue-hero h1 {
 	max-width: 40ch;
 	margin: 0;
@@ -55,7 +46,16 @@
 	max-width: 108rem;
 	margin: 0 auto;
 	grid-template-columns: minmax(0, 1fr);
-	grid-template-areas: "rail" "stage";
+	grid-template-areas: "search" "stage";
+}
+
+@media (max-width: 59.999rem) {
+	.hue-layout .hue-rail {
+		display: contents;
+	}
+	.hue-rail > :first-child {
+		grid-area: search;
+	}
 }
 
 .hue-rail {
@@ -354,15 +354,17 @@
 	.hue-layout {
 		grid-template-columns: minmax(19rem, 23rem) minmax(0, 1fr);
 		grid-template-areas: "rail stage";
-		grid-template-rows: auto 1fr;
 	}
 
 	.hue-stage {
-		grid-template-rows: minmax(0, 1fr) auto;
+		position: sticky;
+		top: 6.5rem;
+		align-self: start;
+		grid-template-rows: clamp(26rem, 57vh, 46rem) auto;
 	}
 
 	.hue-map {
-		min-height: clamp(26rem, calc(100vh - 22rem), 46rem);
+		min-height: 0;
 	}
 }
 

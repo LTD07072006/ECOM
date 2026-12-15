@@ -76,10 +76,6 @@ export const datasources: readonly {
 	},
 ];
 
-export function cloneLoadMap(source: LoadMap): LoadMap {
-	return { ...source };
-}
-
 export function featureProperties(feature: GeoJSON.Feature): FeatureProperties {
 	const raw = (feature.properties ?? {}) as Partial<FeatureProperties>;
 	return {
