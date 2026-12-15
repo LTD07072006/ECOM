@@ -45,7 +45,7 @@ describe("Huế: map, search, detail and export on the 03/12/2026 snapshot", () 
 			{ length: searchHue(index, "", { scope: "companies" }).pages },
 			(_, i) => searchHue(index, "", { scope: "companies", page: i + 1 }).rows,
 		).flat();
-		expect(allSites).toHaveLength(1009);
+		expect(allSites).toHaveLength(968);
 		const dongBa = searchHue(index, "dong ba");
 		expect([...new Set(dongBa.groups.map((g) => g.role))]).toEqual([
 			"pois",

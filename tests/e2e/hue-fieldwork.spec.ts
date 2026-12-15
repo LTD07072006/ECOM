@@ -112,8 +112,8 @@ test("Huế compares three centres, sectors, gaps and a map pin offline", async 
 	await click("So sánh 3 quán mẫu");
 	const table = page.locator(".hue-site-table");
 	await expect(table.locator(".hue-site-total td")).toHaveText([
-		"65,26",
-		"63,55",
+		"64,21",
+		"64,61",
 		"63,95",
 	]);
 	await expect(table.locator("tbody tr").first().locator("td")).toHaveText([
@@ -124,19 +124,19 @@ test("Huế compares three centres, sectors, gaps and a map pin offline", async 
 	await expect(table.locator("tbody tr").nth(3).locator(".is-best")).toHaveText(
 		"26",
 	);
-	await expect(page.locator(".hue-site-conclusion")).toContainText("Mọt");
+	await expect(page.locator(".hue-site-conclusion")).toContainText("Highlands Coffee");
 	await expect(page.locator(".hue-site-disclosure")).toHaveText(
-		"Chỉ số sàng lọc; OSM ảnh chụp 03/12/2026; dân số theo hồ sơ sắp xếp 2025",
+		"Chỉ số sàng lọc; OSM 03/12/2026, Overture 18/11/2026; dân số theo hồ sơ sắp xếp 2025",
 	);
 	const weights = page.locator(".hue-site-controls details");
 	await weights.locator("summary").click();
 	await weights.locator("input").first().fill("65");
 	await expect(weights).toContainText("0%");
 	await expect(table.locator(".hue-site-total td").first()).not.toHaveText(
-		"65,26",
+		"64,21",
 	);
 	await click("Khôi phục trọng số");
-	await expect(table.locator(".hue-site-total td").first()).toHaveText("65,26");
+	await expect(table.locator(".hue-site-total td").first()).toHaveText("64,21");
 	await click("Hiện lớp khoảng trống");
 	for (const [i, weight] of ["40%", "45%", "35%"].entries()) {
 		const sectors = page.locator(".hue-site-controls fieldset").last();
@@ -249,7 +249,7 @@ test("Huế discovery works on a narrow English viewport; passport is local and 
 	await expect(page.locator(".hue-passport-list>li")).toHaveCount(0);
 	await click("Site screening");
 	await click("Compare 3 sample cafés");
-	await expect(page.locator(".hue-site-conclusion")).toContainText("65.26");
+	await expect(page.locator(".hue-site-conclusion")).toContainText("64.61");
 	expect(
 		await page.evaluate(
 			() => document.documentElement.scrollWidth - innerWidth,

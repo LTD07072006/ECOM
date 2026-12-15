@@ -397,17 +397,43 @@ def main() -> int:
                 )
             )
     companies.sort(key=lambda item: _node_num(item["properties"]["id"]))
-    # The separately licensed Places extract is independent of OSM names and IDs.
+    for item in companies:
+        item["properties"]["siteType"] = "osm-company"
+    # Never count a likely OSM match again in the demand proxy. Proximity
+    # alone is not evidence: retain unrelated neighbours in the same building.
+    def name_key(label):
+        return re.sub("[^a-z0-9]", "", norm(label))
+
+    osm_sites = [
+        (*item["geometry"]["coordinates"], name_key(item["properties"]["name"]))
+        for item in [*pois, *companies] if item["properties"]["name"]
+    ]
+    overlap = conflicts = 0
     places = read_json(ROOT / "data/hue/places.json")
     for uid, lon, lat, name, kind, ward, confidence in places:
+        key = name_key(name)
+        if any(
+            abs(x - lon) < 0.001 and abs(y - lat) < 0.001
+            and ((x - lon) * 106600) ** 2 + ((y - lat) * 111200) ** 2 <= 50**2
+            and (key == other or (len(other) > 4 and other in key)
+                 or (len(key) > 4 and key in other))
+            for x, y, other in osm_sites
+        ):
+            overlap += 1
+            continue
+        # Obvious conflicts between the supplied category and the venue name.
+        if re.search(r"homestay|khách sạn|nhà nghỉ|resort|bảo tàng|chùa |nhà hàng|^quán |cà phê|cafe|coffee|^chợ |nhà thờ|đặc sản|đậu hủ|bánh lọc", name, re.I):
+            conflicts += 1
+            continue
         place_id = f"overture/{uid}"
         companies.append(feature(shapely.Point(lon, lat), {
             "id": place_id, "name": name, "kind": kind, "ward": ward,
             "address": None, "source": "overture", "sourceDate": "2026-11-18",
-            "sourceIds": [place_id], "confidence": confidence,
+            "sourceIds": [place_id], "confidence": confidence, "siteType": "overture-place",
             "sample": True, "verification": "unverified", "establishment": True,
         }))
 
+    print(f"Places: {len(places)} candidates, {overlap} possible duplicates, {conflicts} category conflicts")
     for filename, data in (
         ("roads.geojson", collection(roads)),
         ("pois.geojson", collection(pois)),
@@ -431,7 +457,7 @@ def main() -> int:
         f"openingHours {with_opening_hours}, establishment {establishments}, "
         f"review {reviewed}) | "
         f"companies {len(companies)} ({sample} sample, "
-        f"{len(companies) - sample} review) from {len(company_ids)} OSM nodes and {len(places)} Places"
+        f"{len(companies) - sample} review) from {len(company_ids)} OSM nodes and {len(places) - overlap - conflicts} Places"
     )
     return 0
 

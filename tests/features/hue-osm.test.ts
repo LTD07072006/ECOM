@@ -95,6 +95,8 @@ test("additional sites are sourced, multisector and not registry records", () =>
 		expect(props.sourceDate).toBe("2026-11-18");
 		expect(props.verification).toBe("unverified");
 		expect(props.enterpriseCode).toBeUndefined();
+		expect(props.siteType).toBe("overture-place");
+		expect(props.name).not.toMatch(/homestay|chợ đông ba|bảo tàng|chùa diệu đế/i);
 		expect(props.name).not.toMatch(/(?:\d[ .-]*){8}|https?:|@/i);
 		expect(geometry.type).toBe("Point");
 	}
@@ -252,6 +254,7 @@ describe("Huế OSM layers", () => {
 		for (const id of sourceIds) expect(id).toMatch(/^node\/\d+$/);
 
 		for (const item of companies.features) {
+			expect(item.properties.siteType).toBe("osm-company");
 			expect(String(item.properties.name).toLowerCase()).toStartWith("công ty");
 			expect(
 				item.properties.sample === true || item.properties.sample === false,

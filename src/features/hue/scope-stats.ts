@@ -204,7 +204,7 @@ function companyFigure(
 
 /**
  * The whole published file, untouched by filters. POI counts every published
- * place (2,936); the company figure counts sample points (17) and reports the
+ * place; the business figure counts eligible sample sites and reports the
  * review rows (2) beside it, because a sample is not a register.
  */
 export function fileFigures(raw: Data): StatFigure[] {

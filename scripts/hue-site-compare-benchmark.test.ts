@@ -93,19 +93,19 @@ describe("preset and expected scores", () => {
 
 	test("renders the recorded production scores per radius", () => {
 		expect(expectedScores(data, pins, "food", 0.5)).toEqual([
-			"61,05",
-			"63,42",
+			"60,00",
+			"63,95",
 			"61,12",
 		]);
 		expect(expectedScores(data, pins, "food", 1)).toEqual([
-			"65,26",
-			"63,55",
+			"64,21",
+			"64,61",
 			"63,95",
 		]);
 		expect(expectedScores(data, pins, "food", 2)).toEqual([
-			"65,26",
-			"62,11",
-			"63,69",
+			"64,21",
+			"62,63",
+			"62,63",
 		]);
 	});
 

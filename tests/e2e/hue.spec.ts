@@ -111,7 +111,7 @@ test("Huế reconciles the industry heat layer, comparison, survey and coffee we
 	await expect(page.locator(".hue-score-gate")).toHaveCount(0);
 	await page.locator(".hue-compare-chips .hue-compare-locate").first().click();
 	await expect(stats).toContainText("130.247");
-	await expect(stats).toContainText("161");
+	await expect(stats).toContainText("152");
 	await expect(page.locator(".hue-focus")).toBeInViewport();
 	await page.locator(".hue-stats-reset").click();
 	await expect(stats).toContainText("1.432.986");
@@ -534,7 +534,7 @@ test("Huế draws data received during SDK startup and supports keyboard drill-d
 	await search.press("ArrowDown");
 	await search.press("Enter");
 	await expect(page.locator(".hue-detail")).toContainText("người");
-	await expect(page.locator(".hue-detail")).toContainText("161");
+	await expect(page.locator(".hue-detail")).toContainText("152");
 	await expect(page.locator(".hue-detail-bar button")).toBeFocused({
 		timeout: 2500,
 	});
