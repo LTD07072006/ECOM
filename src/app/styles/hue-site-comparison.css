@@ -63,7 +63,7 @@
 	cursor: pointer;
 }
 
-.hue-site button:hover:not(:disabled) {
+.hue-site button:hover:not(:disabled, [aria-pressed="true"], .is-primary) {
 	background: var(--lane-teal-tint);
 }
 

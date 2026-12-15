@@ -471,6 +471,12 @@ export const SiteComparison = memo(function SiteComparison({
 			cell: (r: SiteResult) => (r.reason ? text.reason[r.reason] : text.ok),
 		},
 		{
+			label:
+				locale === "vi" ? "Tất cả POI trong vòng" : "All POIs within radius",
+			cell: (r: SiteResult) =>
+				decimals(r.ward && data.pois ? r.sampleSize : null, 0),
+		},
+		{
 			label: text.sample,
 			cell: (r: SiteResult) => decimals(r.referenceSize || null, 0),
 		},
@@ -522,12 +528,14 @@ export const SiteComparison = memo(function SiteComparison({
 					>
 						{text.preset}
 					</button>
-					{pins.map((pin) => (
+					{pins.map((pin, index) => (
 						<span
 							className="hue-site-pin"
 							key={`${pin.name}-${pin.lon}-${pin.lat}`}
 						>
-							<span className="hue-site-pin-name">{pin.name}</span>
+							<span className="hue-site-pin-name">
+								{"ABC"[index]} · {pin.name}
+							</span>
 							<button
 								type="button"
 								className="hue-site-pin-remove"
@@ -692,12 +700,9 @@ export const SiteComparison = memo(function SiteComparison({
 							<thead>
 								<tr>
 									<th scope="col">{text.metric}</th>
-									{results.map((result) => (
-										<th
-											key={`${result.pin.name}-${result.pin.lon}`}
-											scope="col"
-										>
-											{result.pin.name}
+									{results.map((result, index) => (
+										<th key={`${result.pin.lat}-${result.pin.lon}`} scope="col">
+											{"ABC"[index]} · {result.pin.name}
 											{leaders.some((r) => r === result) ? (
 												<span className="hue-site-besttag">{text.best}</span>
 											) : null}
@@ -723,7 +728,7 @@ export const SiteComparison = memo(function SiteComparison({
 									<th scope="row">{text.score}</th>
 									{results.map((result) => (
 										<td
-											key={`score-${result.pin.name}-${result.pin.lon}`}
+											key={`score-${result.pin.lat}-${result.pin.lon}`}
 											className={
 												leaders.some((r) => r === result)
 													? "hue-site-num is-best"
@@ -737,7 +742,12 @@ export const SiteComparison = memo(function SiteComparison({
 							</tbody>
 						</table>
 					</div>
-					<p className="hue-hint">{text.percentileHint}</p>
+					<p className="hue-hint">
+						{text.percentileHint}{" "}
+						{locale === "vi"
+							? "Gần biên, diện tích vẫn tính cả vòng nhưng không có điểm và đường ngoài Huế."
+							: "Near the boundary, area covers the whole circle but points and roads outside Huế are unavailable."}
+					</p>
 					{sampleSize ? (
 						<p className="hue-hint">{text.sampleNote(sampleSize)}</p>
 					) : null}

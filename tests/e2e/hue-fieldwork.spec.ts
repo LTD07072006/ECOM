@@ -112,6 +112,36 @@ test("Huế discovery works on a narrow English viewport; passport is local and 
 			await page.getByLabel(/Simulate rescheduling/).fill("2027-01-08");
 			await expect(page.locator(".hue-heritage")).toContainText("SIMULATION");
 			await click("Restore 25 Apr 2026");
+			const media = page.locator(".hue-local-media");
+			await media.locator("summary").click();
+			await expect(media.locator("input[type=file]")).toHaveCount(0);
+			await media.locator("input[type=checkbox]").check();
+			await media.locator("input[type=text]").fill("Synthetic · test · 2026");
+			await media.locator("textarea").fill("Test tone");
+			const wav = Buffer.alloc(48044);
+			wav.write("RIFF");
+			wav.writeUInt32LE(48036, 4);
+			wav.write("WAVEfmt ", 8);
+			wav.writeUInt32LE(16, 16);
+			wav.writeUInt16LE(1, 20);
+			wav.writeUInt16LE(1, 22);
+			wav.writeUInt32LE(8000, 24);
+			wav.writeUInt32LE(16000, 28);
+			wav.writeUInt16LE(2, 32);
+			wav.writeUInt16LE(16, 34);
+			wav.write("data", 36);
+			wav.writeUInt32LE(48000, 40);
+			await media.locator('input[accept="audio/*"]').setInputFiles({
+				name: "test.wav",
+				mimeType: "audio/wav",
+				buffer: wav,
+			});
+			await click("Play recording");
+			await expect(
+				media.getByRole("button", { name: "Stop playback" }),
+			).toBeVisible();
+			await media.locator("input[type=checkbox]").uncheck();
+			await expect(media.locator("input[type=file]")).toHaveCount(0);
 			await expect(page.locator(".hue-heritage")).not.toContainText(
 				"SIMULATION",
 			);

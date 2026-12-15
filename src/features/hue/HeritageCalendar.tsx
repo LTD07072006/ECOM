@@ -31,6 +31,7 @@ import {
 	sourceCheckedOn,
 	vnToday,
 } from "./heritage-calendar";
+import { LocalMedia } from "./LocalMedia";
 import type { Data, Selection } from "./model";
 import { coordinatesOf, kindLabel } from "./points";
 import { featureProperties } from "./workspace-data";
@@ -694,6 +695,14 @@ export function HeritageCalendar({
 				<h3 id="hue-timeline-heading">{copy.timelineHeading}</h3>
 				<p className="hue-hint">{copy.timelineLede}</p>
 				<p className="hue-heritage-note">{heritageBasemapNote[locale]}</p>
+				<LocalMedia
+					key={selectionProps?.id || "none"}
+					place={
+						selectionProps?.name ||
+						selectionProps?.id ||
+						(locale === "vi" ? "Chưa chọn địa điểm" : "No location selected")
+					}
+				/>
 
 				<label className="hue-heritage-period" htmlFor="hue-heritage-period">
 					<span>{copy.period}</span>

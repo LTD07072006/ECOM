@@ -459,6 +459,10 @@ describe("HeritageCalendar rendering", () => {
 		expect(html).toContain("Hoàng Cung Huyễn Dạ");
 		expect(html).toContain("Ngọ Môn");
 		expect(html).toContain("Điện Cần Chánh");
+		expect(html).toContain("Tư liệu tại điểm");
+		expect(html).toContain("Nhã nhạc");
+		expect(html).not.toContain("<audio");
+		expect(html).not.toContain('type="file"');
 	});
 
 	test("renders every style facet, including the unclassified ones", () => {
