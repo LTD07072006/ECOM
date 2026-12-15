@@ -289,13 +289,14 @@ test("Huế isolates a failed GeoJSON, offers one retry, and holds a slow one wi
 	await expect(
 		failed.getByRole("listbox").getByRole("option").first(),
 	).toContainText("Phú Xuân");
-	await expect(failed.locator(".hue-retry")).toHaveCount(5);
+	await expect(rows.locator("button.hue-retry")).toHaveCount(1);
 
 	// The retry refetches only the file that failed.
 	poisFails = false;
 	await poisRow.getByRole("button", { name: "Thử lại" }).click();
 	await expect(poisRow).toContainText("2.936 đối tượng", { timeout: 20000 });
 	await expect.poll(() => poisRequests).toBe(2);
+	await expect(rows.locator("button.hue-retry")).toHaveCount(0);
 	await expect(failed.locator(".hue-scope-stats")).toContainText("2.936 điểm");
 	await expect(rows.filter({ hasText: "Đường và kiệt" })).toContainText(
 		"30.444 đối tượng",
@@ -419,7 +420,10 @@ test("Huế keeps the detail card readable when the selected marker sits on the 
 			canvas.boundingBox(),
 		]);
 		if (!point || !frame) return null;
-		return { x: point.x + point.width / 2, frame };
+		const shift = await label.evaluate(
+			(el) => Number.parseFloat(getComputedStyle(el).translate) || 0,
+		);
+		return { x: point.x + point.width / 2 - shift, frame };
 	};
 	for (let step = 0; step < 5; step++) {
 		const current = await anchor();
@@ -443,6 +447,18 @@ test("Huế keeps the detail card readable when the selected marker sits on the 
 		"marker sits at the map edge",
 	).toBeLessThanOrEqual(24);
 
+	await expect
+		.poll(async () => {
+			const frame = await canvas.boundingBox();
+			const box = await label.boundingBox();
+			return (
+				box &&
+				frame &&
+				box.x >= frame.x &&
+				box.x + box.width <= frame.x + frame.width
+			);
+		})
+		.toBe(true);
 	// EC-25: the detail card keeps its heading, facts and close control.
 	const card = page.locator(".hue-detail");
 	await expect(card).toBeVisible();

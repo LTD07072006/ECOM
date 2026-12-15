@@ -1133,6 +1133,24 @@ export async function createWemapRenderer(
 		className: "hue-point-name",
 		maxWidth: "min(15rem, 65vw)",
 	});
+	// Keep the SDK's anchor transform intact when the label reaches the detail rail.
+	const fitLabel = () => {
+		const label = popup.getElement();
+		if (!label || !popup.isOpen()) return;
+		const frame = map.getCanvas().getBoundingClientRect();
+		const rect = label.getBoundingClientRect();
+		const left = rect.left - (Number.parseFloat(label.style.translate) || 0);
+		const x = left + rect.width / 2;
+		const shift =
+			x < frame.left || x > frame.right
+				? 0
+				: Math.max(
+						frame.left - left,
+						Math.min(0, frame.right - left - rect.width),
+					);
+		label.style.translate = shift ? `${shift}px` : "";
+	};
+	map.on("render", fitLabel);
 	const nameLayers: { id: string; dataset: Dataset }[] = [
 		{ id: "hue-pois-name", dataset: "pois" },
 		{ id: "hue-pois-cluster-name", dataset: "pois" },
@@ -1390,6 +1408,7 @@ export async function createWemapRenderer(
 			if (disposed) return;
 			disposed = true;
 			basemapAbort?.abort();
+			map.off("render", fitLabel);
 			popup.remove();
 			map.remove();
 		},
