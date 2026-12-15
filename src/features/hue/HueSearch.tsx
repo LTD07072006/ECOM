@@ -172,6 +172,14 @@ export function HueSearch({
 				if (where) parts.push(where);
 			} else if (entry.role === "pois" || entry.role === "companies") {
 				if (entry.kind) parts.push(kindLabel(entry.kind, locale));
+				if (
+					entry.role === "companies" ||
+					entry.feature.properties?.verification === "review"
+				) {
+					const props = entry.feature.properties;
+					if (props?.address) parts.push(props.address);
+					if (props?.id) parts.push(props.id);
+				}
 				if (where) parts.push(where);
 			}
 			if (row.match !== "name") parts.unshift(t.match[row.match]);

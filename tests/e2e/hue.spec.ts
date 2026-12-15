@@ -221,6 +221,29 @@ test("Huế measures without selecting a ward and hides private survey coordinat
 	await expect(page).toHaveURL(/survey=/);
 });
 
+test("Huế exposes individual IDs for overlapping points in cluster mode", async ({
+	page,
+}) => {
+	await page
+		.context()
+		.addCookies([{ name: "ecom_locale", value: "vi", url: base }]);
+	await page.goto(
+		`${base}/hue?poimode=clusters&lon=107.518412&lat=16.481214&zoom=17`,
+	);
+	const canvas = page.locator(".hue-map canvas");
+	await expect(canvas).toBeVisible({ timeout: 30000 });
+	const picker = page.locator('[data-map-overlap="2"]');
+	await expect(async () => {
+		await canvas.click();
+		await expect(picker).toBeVisible({ timeout: 1500 });
+	}).toPass({ timeout: 15000 });
+	await expect(picker).toContainText("node/14305328595");
+	await picker.getByRole("button", { name: /14305374229/ }).click();
+	await expect(
+		page.locator('.hue-detail a[href*="node/14305374229"]').first(),
+	).toBeVisible();
+});
+
 test("Huế draws data received during SDK startup and supports keyboard drill-down", async ({
 	page,
 }) => {

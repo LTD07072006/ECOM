@@ -4,8 +4,8 @@ import "wemap-gl-js/wemap-gl.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocale } from "../../lib/i18n/provider";
 import { hueBasemapAttribution } from "./hue-basemap";
-import { kindLabel } from "./points";
 import type { Basemap, MapProps, PointMode, Selection } from "./model";
+import { kindLabel } from "./points";
 import {
 	createWemapRenderer,
 	type WemapHit,
@@ -314,10 +314,11 @@ export function HueMap({
 	// Each choice names its own source feature, so the list never invents a point.
 	const choices = useMemo(() => {
 		if (!overlap || overlap.scope !== overlapScope) return null;
-		return overlap.hits.map((choice) => ({
+		const hits = overlap.hits.map((choice) => ({
 			...choice,
 			feature: wemapFindFeature(data, choice.dataset, choice.id),
 		}));
+		return hits.every((choice) => choice.feature) ? hits : null;
 	}, [overlap, overlapScope, data]);
 
 	const choose = (choice: Selection) => {
@@ -416,11 +417,13 @@ export function HueMap({
 				</button>
 				<button
 					type="button"
-					aria-pressed={basemap === "wemap"}
+					aria-pressed={basemap === "wemap" && basemapStatus !== "failed"}
 					aria-label={text.basemapToggle}
 					onClick={() => setBasemap(basemap === "wemap" ? "local" : "wemap")}
 				>
-					{basemap === "wemap" ? text.basemapWemap : text.basemapLocal}
+					{basemap === "wemap" && basemapStatus !== "failed"
+						? text.basemapWemap
+						: text.basemapLocal}
 				</button>
 			</div>
 			<div
@@ -475,9 +478,13 @@ export function HueMap({
 							: `${format(facts.density)} ${text.densityUnit}`}
 					</div>
 					<div>
-						{facts.hasPoints
-							? `${text.pois}: ${format(facts.pois)} · ${text.companies}: ${format(facts.companies)}`
-							: text.noPoints}
+						{text.pois}: {data.pois ? format(facts.pois) : "—"} ·{" "}
+						{text.companies}:{" "}
+						{data.companies
+							? facts.companies
+								? format(facts.companies)
+								: text.noPoints
+							: "—"}
 					</div>
 				</div>
 			) : null}
@@ -531,6 +538,7 @@ export function HueMap({
 									: text.pointDataset,
 								kind,
 								props.ward ? String(props.ward) : "",
+								choice.id,
 							]
 								.filter(Boolean)
 								.join(" · ");
