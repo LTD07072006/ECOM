@@ -646,6 +646,17 @@ describe("MarketAnalysis markup", () => {
 		expect(noIndustry).toContain("Chọn một ngành");
 	});
 
+	test("an unavailable layer is not a zero count or a working heatmap", () => {
+		const html = render("en", {
+			data: {},
+			raw: {},
+			centers: [center],
+			mode: "heat",
+		});
+		expect(html).toContain("POI data unavailable");
+		expect(html).not.toContain("0 points/km²");
+		expect(html).not.toContain("Drawing");
+	});
 	test("one centre reports competitors, density, support and roads", () => {
 		const html = render("vi", { centers: [center] });
 		expect(html).toContain("Bán kính 1 km");
@@ -680,7 +691,7 @@ describe("MarketAnalysis markup", () => {
 		expect(heat).toContain("Cường độ");
 		expect(heat).toContain("Độ trong suốt");
 		expect(heat.match(/type="range"/g)).toHaveLength(3);
-		expect(heat).toContain("Đang vẽ 5 điểm");
+		expect(heat).toContain("Chưa vẽ được lớp nhiệt");
 		expect(heat).toContain("khác nhu cầu thị trường");
 
 		const empty = render("vi", {

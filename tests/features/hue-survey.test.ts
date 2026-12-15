@@ -610,8 +610,21 @@ function render(
 }
 
 describe("SurveyAnalysis", () => {
+	test("missing layers do not report measured zero inside the circle", () => {
+		const html = render("en", { data: {} });
+		expect(html).toContain("Data unavailable");
+		expect(html).not.toContain("<dd>0</dd>");
+		expect(html).not.toContain("0.00 km");
+	});
 	test("renders Vietnamese labels, presets and the clipped-length unit", () => {
-		const html = render("vi");
+		const html = render("vi", {
+			data: {
+				pois: collection([
+					point("node/1", "Cà phê Một", "cafe", 107.58, 16.4605),
+				]),
+				roads: collection([]),
+			},
+		});
 		expect(html).toContain("Bán kính và vùng khảo sát");
 		expect(html).toContain("Tâm A");
 		expect(html).toContain("Chiều dài đường đã cắt");

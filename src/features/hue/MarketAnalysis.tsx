@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import "../../app/styles/hue-market.css";
 import { formatNumber } from "../../lib/i18n";
 import { useLocale } from "../../lib/i18n/provider";
@@ -63,7 +63,7 @@ const copy = {
 			"Dữ liệu thưa: dưới {count} điểm trong vòng, chưa đủ để kết luận cạnh tranh thấp.",
 		outside: "Tâm nằm ngoài địa giới thành phố Huế.",
 		beyond:
-			"Vòng tròn vượt ranh giới thành phố {km} km; phần ngoài không có dữ liệu.",
+			"Vòng tròn vượt địa giới. Tâm cách biên {km} km. Phần ngoài thiếu dữ liệu; mật độ tính trên cả hình tròn.",
 		noCompetitors: "Không có điểm nào trong vòng bán kính.",
 		more: "+{count} điểm nữa",
 		radius: "Bán kính",
@@ -107,7 +107,7 @@ const copy = {
 			"Sparse data: fewer than {count} points in the radius, not enough to call this low competition.",
 		outside: "The centre sits outside the Huế city boundary.",
 		beyond:
-			"The circle leaves the city boundary by {km} km; nothing outside it is in the data.",
+			"The circle leaves the city boundary, {km} km from the centre. Density uses the full circle despite missing data outside.",
 		noCompetitors: "No points inside this radius.",
 		more: "+{count} more",
 		radius: "Radius",
@@ -166,27 +166,15 @@ export function MarketAnalysis({
 		});
 
 	const [heat, setHeat] = useState<HeatSettings>(heatDefaults);
-	const heatRef = useRef(heat);
-	heatRef.current = heat;
-
-	// The layer is added once per map and removed with it, so a stale overlay can
-	// never outlive the instance that drew it.
+	const [heatReady, setHeatReady] = useState(false);
+	useEffect(() => () => removeMarketHeat(map), [map]);
 	useEffect(() => {
-		if (!map) return;
-		applyMarketHeat(map, heatRef.current);
-		return () => removeMarketHeat(map);
-	}, [map]);
-
-	useEffect(() => {
-		applyMarketHeat(map, heat);
-	}, [map, heat]);
-
-	useEffect(() => {
-		// Idempotent: covers a map that arrived after the first effect ran.
-		applyMarketHeat(map, heatRef.current);
-		setMarketHeatVisible(map, visible && mode === "heat");
-	}, [map, mode, visible]);
-
+		const ready = applyMarketHeat(map, heat);
+		setHeatReady(ready);
+		if (ready) setMarketHeatVisible(map, visible && mode === "heat");
+	}, [map, mode, visible, heat]);
+	const missing =
+		locale === "vi" ? "Chưa có dữ liệu POI" : "POI data unavailable";
 	const counts = useMemo(() => industryCounts(raw), [raw]);
 	const analyses = useMemo(
 		() =>
@@ -243,7 +231,9 @@ export function MarketAnalysis({
 								onClick={() => onIndustry(key)}
 							>
 								<span>{industryLabel(key, locale)}</span>
-								<span className="hue-market-count">{number(count)}</span>
+								<span className="hue-market-count">
+									{raw.pois ? number(count) : "—"}
+								</span>
 							</button>
 						))}
 					</div>
@@ -313,18 +303,26 @@ export function MarketAnalysis({
 						</div>
 						<p className="hue-hint">{text.legendNote}</p>
 						<p className="hue-hint" role="status">
-							{visible
-								? drawn > 0
-									? fill(text.mapCount, { count: number(drawn) })
-									: text.coverage
-								: text.poisOff}
+							{!data.pois
+								? missing
+								: visible
+									? drawn > 0
+										? !heatReady
+											? locale === "vi"
+												? "Chưa vẽ được lớp nhiệt"
+												: "Heat layer unavailable"
+											: fill(text.mapCount, { count: number(drawn) })
+										: text.coverage
+									: text.poisOff}
 						</p>
 					</div>
 				) : null}
 
 				<div className="hue-panel hue-market-panel">
 					<h3>{text.centresHeading}</h3>
-					{centers.length === 0 ? (
+					{!raw.pois ? (
+						<p className="hue-hint">{missing}</p>
+					) : centers.length === 0 ? (
 						<p className="hue-hint">{text.centresEmpty}</p>
 					) : !isIndustry(industry) ? (
 						<p className="hue-hint">{text.needsIndustry}</p>
@@ -411,7 +409,13 @@ export function MarketAnalysis({
 											))}
 										</dl>
 										<h5>{text.roadsHeading}</h5>
-										{analysis.roads.length ? (
+										{!raw.roads ? (
+											<p>
+												{locale === "vi"
+													? "Chưa có dữ liệu đường"
+													: "Road data unavailable"}
+											</p>
+										) : analysis.roads.length ? (
 											<ul className="hue-market-rows">
 												{analysis.roads.map((road) => (
 													<li key={`${road.kind}-${road.id}`}>

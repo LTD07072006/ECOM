@@ -15,6 +15,7 @@ import {
 	minSurveyRadiusKm,
 	type PolygonProblem,
 	paginate,
+	type SurveyShapeSummary,
 	surveyAnalysis,
 	surveyRadii,
 } from "./survey";
@@ -247,6 +248,7 @@ export function SurveyAnalysis({
 		onCenters([...centers, point].slice(0, maxSurveyCenters));
 	};
 
+	const unavailable = locale === "vi" ? "Chưa có dữ liệu" : "Data unavailable";
 	const groupList = (
 		groups: readonly { id: string; count: number }[],
 		label: string,
@@ -265,6 +267,46 @@ export function SurveyAnalysis({
 			</div>
 		) : null;
 
+	const facts = (entry: SurveyShapeSummary) => (
+		<>
+			<dl className="hue-survey-facts">
+				{entry.shape.kind === "polygon" && (
+					<div>
+						<dt>{text.area}</dt>
+						<dd>{formatShapeArea(entry.shape.areaKm2, locale)}</dd>
+					</div>
+				)}
+				<div>
+					<dt>{text.poiTotal}</dt>
+					<dd>{data.pois ? number(entry.poiTotal) : unavailable}</dd>
+				</div>
+				<div>
+					<dt>{text.companyTotal}</dt>
+					<dd>{data.companies ? number(entry.companyTotal) : unavailable}</dd>
+				</div>
+				<div>
+					<dt>{text.roadLength}</dt>
+					<dd>
+						{data.roads ? (
+							<>
+								{formatRoadKm(entry.roadKm, locale)}{" "}
+								<span className="hue-survey-unit">
+									({number(entry.roadSegments)} {text.roadSegments})
+								</span>
+							</>
+						) : (
+							unavailable
+						)}
+					</dd>
+				</div>
+			</dl>
+			{data.pois && !entry.poiTotal && (
+				<p className="hue-survey-hint">{text.noPoints}</p>
+			)}
+			{groupList(entry.poiGroups, text.groups)}
+			{groupList(entry.companyGroups, text.companyGroups)}
+		</>
+	);
 	return (
 		<section className="hue-survey" aria-labelledby={`${uid}-heading`}>
 			<header className="hue-survey-head">
@@ -429,64 +471,14 @@ export function SurveyAnalysis({
 									{coordinateText(entry.shape.center)}
 								</p>
 							) : null}
-							<dl className="hue-survey-facts">
-								<div>
-									<dt>{text.poiTotal}</dt>
-									<dd>{number(entry.poiTotal)}</dd>
-								</div>
-								<div>
-									<dt>{text.companyTotal}</dt>
-									<dd>{number(entry.companyTotal)}</dd>
-								</div>
-								<div>
-									<dt>{text.roadLength}</dt>
-									<dd>
-										{formatRoadKm(entry.roadKm, locale)}{" "}
-										<span className="hue-survey-unit">
-											({number(entry.roadSegments)} {text.roadSegments})
-										</span>
-									</dd>
-								</div>
-							</dl>
-							{entry.poiTotal ? null : (
-								<p className="hue-survey-hint">{text.noPoints}</p>
-							)}
-							{groupList(entry.poiGroups, text.groups)}
-							{groupList(entry.companyGroups, text.companyGroups)}
+							{facts(entry)}
 						</article>
 					))}
 
 					{areaShape ? (
 						<article key="polygon">
 							<h5>{text.areaLabelVi}</h5>
-							<dl className="hue-survey-facts">
-								<div>
-									<dt>{text.area}</dt>
-									<dd>{formatShapeArea(areaShape.shape.areaKm2, locale)}</dd>
-								</div>
-								<div>
-									<dt>{text.poiTotal}</dt>
-									<dd>{number(areaShape.poiTotal)}</dd>
-								</div>
-								<div>
-									<dt>{text.companyTotal}</dt>
-									<dd>{number(areaShape.companyTotal)}</dd>
-								</div>
-								<div>
-									<dt>{text.roadLength}</dt>
-									<dd>
-										{formatRoadKm(areaShape.roadKm, locale)}{" "}
-										<span className="hue-survey-unit">
-											({number(areaShape.roadSegments)} {text.roadSegments})
-										</span>
-									</dd>
-								</div>
-							</dl>
-							{areaShape.poiTotal ? null : (
-								<p className="hue-survey-hint">{text.noPoints}</p>
-							)}
-							{groupList(areaShape.poiGroups, text.groups)}
-							{groupList(areaShape.companyGroups, text.companyGroups)}
+							{facts(areaShape)}
 						</article>
 					) : null}
 				</div>
@@ -510,9 +502,17 @@ export function SurveyAnalysis({
 										<th scope="row">
 											{shapeLabel(entry.shape.index, entry.shape.kind)}
 										</th>
-										<td>{number(entry.poiTotal)}</td>
-										<td>{number(entry.companyTotal)}</td>
-										<td>{formatRoadKm(entry.roadKm, locale)}</td>
+										<td>{data.pois ? number(entry.poiTotal) : unavailable}</td>
+										<td>
+											{data.companies
+												? number(entry.companyTotal)
+												: unavailable}
+										</td>
+										<td>
+											{data.roads
+												? formatRoadKm(entry.roadKm, locale)
+												: unavailable}
+										</td>
 										<td>{formatShapeArea(entry.shape.areaKm2, locale)}</td>
 									</tr>
 								))}
@@ -611,7 +611,9 @@ export function SurveyAnalysis({
 							</div>
 						</>
 					) : (
-						<p className="hue-survey-hint">{text.listEmpty}</p>
+						<p className="hue-survey-hint">
+							{data.companies && data.pois ? text.listEmpty : unavailable}
+						</p>
 					)}
 				</section>
 			) : null}
