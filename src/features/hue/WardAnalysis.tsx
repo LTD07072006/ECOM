@@ -6,8 +6,6 @@ import { useLocale } from "../../lib/i18n/provider";
 import type { Data, Selection } from "./model";
 import { poiGroups } from "./points";
 import {
-	type RankOrder,
-	type WardCompare,
 	addCode,
 	canAddCode,
 	compareCodes,
@@ -16,9 +14,11 @@ import {
 	comparePerTable,
 	compareWards,
 	formatFigure,
+	type RankOrder,
 	rankWards,
 	removeCode,
 	swapCode,
+	type WardCompare,
 	wardSelection,
 } from "./ward-analysis";
 import { wardMetric, wardMetrics, wardRecords, wardValue } from "./wards";

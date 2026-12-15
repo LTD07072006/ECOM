@@ -15,11 +15,11 @@ import type { Data, Selection } from "./model";
 import { poiGroup, poiGroups } from "./points";
 import { roadProperties } from "./roads";
 import {
+	formatWardNumber,
 	type WardMetric,
 	type WardRecord,
-	formatWardNumber,
-	wardValue,
 	wardRecords,
+	wardValue,
 } from "./wards";
 
 /** Five wards is the most the comparison table takes at once. */

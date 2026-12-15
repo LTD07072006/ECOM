@@ -2,10 +2,10 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { SurveyAnalysis } from "../../src/features/hue/SurveyAnalysis";
 import type { Data } from "../../src/features/hue/model";
 import { type Coordinates, distanceKm } from "../../src/features/hue/points";
 import { roadLengthMeters } from "../../src/features/hue/roads";
+import { SurveyAnalysis } from "../../src/features/hue/SurveyAnalysis";
 import {
 	borderWarnings,
 	cityPolygons,

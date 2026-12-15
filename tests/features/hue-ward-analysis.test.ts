@@ -1,16 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { join } from "node:path";
 import type { Data } from "../../src/features/hue/model";
+import { filterPoints, initialPoints } from "../../src/features/hue/points";
 import {
 	WardAnalysis,
 	type WardAnalysisProps,
 } from "../../src/features/hue/WardAnalysis";
-import type { Locale } from "../../src/lib/i18n/locale";
-import { LocaleProvider } from "../../src/lib/i18n/provider";
-import { filterPoints, initialPoints } from "../../src/features/hue/points";
 import {
 	addCode,
 	alleyByWard,
@@ -27,6 +25,8 @@ import {
 	wardSelection,
 } from "../../src/features/hue/ward-analysis";
 import { wardMetric, wardRecords } from "../../src/features/hue/wards";
+import type { Locale } from "../../src/lib/i18n/locale";
+import { LocaleProvider } from "../../src/lib/i18n/provider";
 
 const collection = (
 	features: GeoJSON.Feature[],
