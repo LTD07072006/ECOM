@@ -19,7 +19,7 @@ import { formatWardNumber, wardMissingColor, wardTint } from "./wards";
 import { featureProperties } from "./workspace-data";
 import { normalizeText } from "./workspace-search";
 
-/** Printed verbatim in every locale: it cites the layers, not the interface. */
+/** Exact wording for the Vietnamese demo. */
 const disclosure =
 	"Chỉ số sàng lọc; OSM ảnh chụp 03/12/2026; dân số theo hồ sơ sắp xếp 2025";
 
@@ -84,6 +84,8 @@ const copy = {
 		reason: {
 			missing: "Thiếu dữ liệu",
 			outside: "Ngoài địa giới",
+			radius: "Bán kính không hỗ trợ",
+			weights: "Trọng số không hợp lệ",
 			sparse: "Dữ liệu thưa",
 		},
 		ok: "Đủ dữ liệu",
@@ -138,11 +140,11 @@ const copy = {
 			],
 			[
 				"Cạnh tranh",
-				"Đảo của số điểm cùng ngành trong vòng, nhóm theo mã loại OSM. Một địa bàn thiếu dữ liệu không được tính là cạnh tranh thấp.",
+				"Đảo của số điểm cùng ngành trong vòng, nhóm theo mã loại OSM. Ăn uống tính cả nhóm, không chỉ cà phê. Thiếu dữ liệu không đồng nghĩa ít cạnh tranh.",
 			],
 			[
 				"Tiếp cận",
-				"Đường chính cộng đường hẻm, nội bộ cắt qua hình tròn; mỗi đoạn chỉ tính một lần.",
+				"Mỗi đoạn đường chính, dân cư hoặc kiệt cắt vòng tính một lần, trọng số ngang nhau. Nơi OSM chia đường thành nhiều đoạn có thể được điểm cao hơn.",
 			],
 			[
 				"Bộ tham chiếu",
@@ -204,6 +206,8 @@ const copy = {
 		reason: {
 			missing: "Missing data",
 			outside: "Outside the boundary",
+			radius: "Unsupported radius",
+			weights: "Invalid weights",
 			sparse: "Sparse data",
 		},
 		ok: "Complete",
@@ -258,11 +262,11 @@ const copy = {
 			],
 			[
 				"Competition",
-				"Inverse of the same-sector point count in the circle, grouped by OSM kind. A ward with missing data is never treated as weak competition.",
+				"Inverse of the same-sector point count in the circle, grouped by OSM kind. Food & drink includes the whole group, not just cafés. Missing coverage is never evidence of weak competition.",
 			],
 			[
 				"Access",
-				"Main roads plus residential and alley ways crossing the circle; each feature counts once.",
+				"Main, residential and alley segments count equally once per feature. More finely split OSM roads can inflate this score.",
 			],
 			[
 				"Reference set",
@@ -323,12 +327,21 @@ export const SiteComparison = memo(function SiteComparison({
 	const locale = useLocale();
 	const text = copy[locale];
 	const [query, setQuery] = useState("");
+	const labelFor = (id: Sector) =>
+		id === "shopping"
+			? locale === "vi"
+				? "Bán lẻ"
+				: "Retail"
+			: poiGroupLabel(id, locale);
+	const sectorLabel = labelFor(sector);
 	const decimals = (value: number | null, digits: number) =>
 		formatWardNumber(value, digits, locale);
 
+	const [custom, setCustom] = useState<typeof siteWeights.food | null>(null);
+	const weights = custom ?? siteWeights[sector];
 	const results = useMemo(
-		() => scoreSites(data, pins, sector, radiusKm),
-		[data, pins, sector, radiusKm],
+		() => scoreSites(data, pins, sector, radiusKm, weights),
+		[data, pins, sector, radiusKm, weights],
 	);
 	const gaps = useMemo(() => marketGaps(data, sector), [data, sector]);
 	const lists = useMemo(() => gapShortlists(gaps), [gaps]);
@@ -374,6 +387,7 @@ export const SiteComparison = memo(function SiteComparison({
 			if (pin) resolved.push({ ...pin, name: pin.name || preset.name });
 		}
 		if (resolved.length === 3) {
+			setCustom(null);
 			onSector("food");
 			onRadius(1);
 			onPins(resolved);
@@ -423,7 +437,12 @@ export const SiteComparison = memo(function SiteComparison({
 		},
 		metric(text.proxy, (r) => r.proxy),
 		metric(text.companies, (r) => r.companies),
-		metric(text.competitors, (r) => r.competitors, 0, true),
+		metric(
+			`${text.competitors} · ${sectorLabel}`,
+			(r) => r.competitors,
+			0,
+			true,
+		),
 		metric(text.main, (r) => r.main),
 		metric(text.local, (r) => r.local),
 		metric(text.percentileDemand, (r) => r.percentiles?.demand ?? null, 2),
@@ -433,6 +452,20 @@ export const SiteComparison = memo(function SiteComparison({
 			2,
 		),
 		metric(text.percentileAccess, (r) => r.percentiles?.access ?? null, 2),
+		{
+			label:
+				locale === "vi"
+					? "Đóng góp: nhu cầu + cạnh tranh + tiếp cận"
+					: "Contributions: demand + competition + access",
+			cell: (r: SiteResult) => {
+				const p = r.percentiles;
+				return p
+					? (["demand", "competition", "access"] as const)
+							.map((key) => decimals((p[key] * weights[key]) / 100, 2))
+							.join(" + ")
+					: "—";
+			},
+		},
 		{
 			label: text.status,
 			cell: (r: SiteResult) => (r.reason ? text.reason[r.reason] : text.ok),
@@ -458,7 +491,7 @@ export const SiteComparison = memo(function SiteComparison({
 				: ranked.length === 1
 					? text.conclusionSingle(
 							ranked[0].pin.name,
-							decimals(ranked[0].score, 1),
+							decimals(ranked[0].score, 2),
 						)
 					: text.conclusionNone;
 
@@ -585,13 +618,59 @@ export const SiteComparison = memo(function SiteComparison({
 								key={id}
 								type="button"
 								aria-pressed={sector === id}
-								onClick={() => onSector(id)}
+								onClick={() => {
+									setCustom(null);
+									onSector(id);
+								}}
 							>
-								{poiGroupLabel(id, locale)}
+								{labelFor(id)}
 							</button>
 						))}
 					</div>
-					<p className="hue-hint">{text.weights(siteWeights[sector])}</p>
+					<p className="hue-hint">{text.weights(weights)}</p>
+					<details>
+						<summary>
+							{locale === "vi" ? "Điều chỉnh trọng số" : "Adjust weights"}
+						</summary>
+						{(["demand", "competition"] as const).map((key) => {
+							const other = key === "demand" ? "competition" : "demand";
+							return (
+								<label key={key}>
+									{key === "demand"
+										? locale === "vi"
+											? "Nhu cầu"
+											: "Demand"
+										: locale === "vi"
+											? "Cạnh tranh"
+											: "Competition"}{" "}
+									{weights[key]}%
+									<input
+										type="range"
+										min={0}
+										max={100 - weights[other]}
+										value={weights[key]}
+										onChange={(event) => {
+											const value = event.target.valueAsNumber;
+											setCustom({
+												...weights,
+												[key]: value,
+												access: 100 - value - weights[other],
+											});
+										}}
+									/>
+								</label>
+							);
+						})}
+						<p>
+							{locale === "vi"
+								? "Tiếp cận nhận phần còn lại"
+								: "Remaining access weight"}
+							: {weights.access}%
+						</p>
+						<button type="button" onClick={() => setCustom(null)}>
+							{locale === "vi" ? "Khôi phục trọng số" : "Reset weights"}
+						</button>
+					</details>
 				</fieldset>
 			</div>
 
@@ -601,7 +680,12 @@ export const SiteComparison = memo(function SiteComparison({
 					aria-labelledby="hue-site-board-heading"
 				>
 					<h3 id="hue-site-board-heading">{text.tableHeading}</h3>
-					<p className="hue-hint">{text.tableHint}</p>
+					<p className="hue-hint">
+						{text.tableHint}{" "}
+						{locale === "vi"
+							? "Ghim chỉ giữ đến khi tải lại trang; không có trong liên kết bản đồ."
+							: "Pins last until reload and are not included in map links."}
+					</p>
 					<div className="hue-site-tablewrap">
 						<table className="hue-site-table">
 							<caption className="sr-only">{text.tableHeading}</caption>
@@ -627,7 +711,7 @@ export const SiteComparison = memo(function SiteComparison({
 										<th scope="row">{row.label}</th>
 										{results.map((result) => (
 											<td
-												key={result.pin.lon + ":" + result.pin.lat}
+												key={`${result.pin.lon}:${result.pin.lat}`}
 												className="hue-site-num"
 											>
 												{row.cell(result)}
@@ -701,6 +785,11 @@ export const SiteComparison = memo(function SiteComparison({
 							))}
 						</div>
 						<p className="hue-hint">{text.gapZeroNote}</p>
+						<p className="hue-hint">
+							{locale === "vi"
+								? "Đây là danh sách cần khảo sát, không phải kết luận về sức cạnh tranh. Dưới 5 điểm cùng ngành: mẫu rất thưa."
+								: "Survey leads, not conclusions about competition. Fewer than 5 sector points: very sparse coverage."}
+						</p>
 						<div className="hue-site-lists">
 							<section aria-labelledby="hue-site-opportunity">
 								<h4 id="hue-site-opportunity">{text.opportunityHeading}</h4>
@@ -714,6 +803,11 @@ export const SiteComparison = memo(function SiteComparison({
 								<ul className="hue-site-picks">
 									{lists.opportunity.map((pick) => (
 										<li key={pick.code}>
+											{pick.count < 5 && (
+												<strong>
+													{locale === "vi" ? "Mẫu thưa" : "Sparse"}
+												</strong>
+											)}
 											<button
 												type="button"
 												aria-label={fill(text.listPick, { name: pick.name })}

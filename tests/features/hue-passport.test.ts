@@ -195,6 +195,11 @@ const entry = (placeId: string, questionId: string, answer: string) => ({
 });
 
 describe("voluntary feedback", () => {
+	test("a self-reported visit is not a verified visit or a count of saves", () => {
+		const report = putAnswer(emptyFeedback, entry("node/1", "visit", "yes"));
+		expect(answerFor(report, "node/1", "visit")).toBe("yes");
+		expect(aggregateFeedback(report)).toBeNull();
+	});
 	test("keeps one answer per place and question, the later one wins", () => {
 		let feedback = putAnswer(emptyFeedback, entry("node/1", "heard", "bạn bè"));
 		feedback = putAnswer(feedback, entry("node/1", "heard", "mạng xã hội"));

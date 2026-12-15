@@ -329,7 +329,33 @@ describe("HUE-33 verification, consent and deletion", () => {
 		...overrides,
 	});
 
+	test("a price correction replaces one comparable row but a new portion stays distinct", () => {
+		const place = { placeId: "node/1", placeName: "A", ward: "19777" };
+		const initial = observationFrom(draft(), place);
+		const changed = observationFrom(draft({ price: "50000" }), place);
+		const large = observationFrom(draft({ portion: "lon" }), place);
+		expect(initial.id).toBe(changed.id);
+		expect(initial.id).not.toBe(large.id);
+		const stored = saveObservation(
+			{
+				consent: true,
+				observations: Array.from({ length: 500 }, (_, i) => ({
+					...initial,
+					id: String(i),
+				})),
+			},
+			large,
+		);
+		expect(stored.observations).toHaveLength(501);
+		expect(parseFoodSurvey(JSON.stringify(stored)).observations).toHaveLength(
+			501,
+		);
+	});
 	test("every missing field is its own refusal", () => {
+		expect(draftProblem(draft({ price: "-10000" }), true)).toBe("price");
+		expect(draftProblem(draft({ observedOn: "2026-02-29" }), true)).toBe(
+			"observedOn",
+		);
 		expect(draftProblem(draft({ placeId: "" }), true)).toBe("place");
 		expect(draftProblem(draft({ dishId: "" }), true)).toBe("dish");
 		expect(draftProblem(draft({ price: "0" }), true)).toBe("price");

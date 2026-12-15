@@ -333,6 +333,14 @@ describe("BS-03 after the show", () => {
 });
 
 describe("HUE-40 áo dài day planner", () => {
+	test("a missing duration is not a zero-minute stop", () => {
+		const result = aoDaiPlan({
+			...defaultAoDaiPlan,
+			durations: { ...defaultAoDaiPlan.durations, travel: null },
+		});
+		expect(result.timeStatus).toBe("unknown");
+		expect(result.finishesAt).toBeNull();
+	});
 	test("defaults stay unknown money rather than zero", () => {
 		const result = aoDaiPlan(defaultAoDaiPlan);
 		expect(result.timeStatus).toBe("ok");

@@ -29,6 +29,22 @@ import { featureProperties } from "./workspace-data";
 
 export type Sector = "food" | "shopping" | "lodging";
 
+// The ordinary map combines shops with services. Screening needs retail only.
+const services = new Set([
+	"motorcycle_repair",
+	"car_repair",
+	"beauty",
+	"hairdresser",
+	"laundry",
+	"tattoo",
+	"copyshop",
+	"photo",
+]);
+function inSector(kind: string, sector: Sector) {
+	return (
+		poiGroup(kind) === sector && (sector !== "shopping" || !services.has(kind))
+	);
+}
 export type SitePin = { lon: number; lat: number; name: string };
 
 export type Pillars = { demand: number; competition: number; access: number };
@@ -132,7 +148,8 @@ function gridOf(
 function circleBox(point: Coordinates, radiusKm: number): Box {
 	const dLat = radiusKm / 0.110574 / 1000;
 	const cos = Math.max(1e-6, Math.abs(Math.cos((point.lat * Math.PI) / 180)));
-	const dLon = radiusKm / 0.11132 / 1000 / cos;
+	// A conservative bound must contain the spherical POI circle as well as road segments.
+	const dLon = dLat / cos;
 	return [
 		point.lon - dLon,
 		point.lat - dLat,
@@ -320,7 +337,7 @@ function rawPillars(
 	const pois = pointsInRadius(gridOf(data.pois), point, radiusKm);
 	let competitors = 0;
 	for (const feature of pois) {
-		if (poiGroup(pointProperties(feature).kind) === sector) competitors += 1;
+		if (inSector(pointProperties(feature).kind, sector)) competitors += 1;
 	}
 
 	let companies: number | null = null;
@@ -472,7 +489,7 @@ export type SiteResult = {
 	local: number | null;
 	percentiles: Pillars | null;
 	score: number | null;
-	reason: "missing" | "outside" | "sparse" | null;
+	reason: "missing" | "outside" | "sparse" | "radius" | "weights" | null;
 	referenceSize: number;
 	sampleSize: number;
 };
@@ -508,9 +525,9 @@ function scoreOne(
 	pin: SitePin,
 	sector: Sector,
 	radiusKm: number,
+	weights: Pillars,
 ): SiteResult {
-	if (!finitePin(pin) || ![0.5, 1, 2].includes(radiusKm))
-		return blank(pin, "missing");
+	if (!finitePin(pin)) return blank(pin, "missing");
 	if (!data.wards || !data.pois || !data.roads) return blank(pin, "missing");
 
 	const point: Coordinates = { lon: pin.lon, lat: pin.lat };
@@ -573,7 +590,6 @@ function scoreOne(
 			2,
 		),
 	};
-	const weights = siteWeights[sector];
 	return {
 		...result,
 		percentiles,
@@ -593,8 +609,16 @@ export function scoreSites(
 	pins: SitePin[],
 	sector: Sector,
 	radiusKm: number,
+	weights: Pillars = siteWeights[sector],
 ): SiteResult[] {
-	return pins.map((pin) => scoreOne(data, pin, sector, radiusKm));
+	if (![0.5, 1, 2].includes(radiusKm))
+		return pins.map((pin) => blank(pin, "radius"));
+	if (
+		!Object.values(weights).every((v) => Number.isInteger(v) && v >= 0) ||
+		weights.demand + weights.competition + weights.access !== 100
+	)
+		return pins.map((pin) => blank(pin, "weights"));
+	return pins.map((pin) => scoreOne(data, pin, sector, radiusKm, weights));
 }
 
 /* ------------------------------------------------------------- market gaps */
@@ -628,8 +652,7 @@ export function marketGaps(data: Data, sector: Sector): GapRow[] {
 		const { ward, kind } = pointProperties(feature);
 		if (!ward) continue;
 		totals.set(ward, (totals.get(ward) ?? 0) + 1);
-		if (poiGroup(kind) === sector)
-			counts.set(ward, (counts.get(ward) ?? 0) + 1);
+		if (inSector(kind, sector)) counts.set(ward, (counts.get(ward) ?? 0) + 1);
 	}
 
 	const rows: GapRow[] = cells.map((cell) => {

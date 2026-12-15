@@ -198,6 +198,26 @@ function wardCentre(index: number): SitePin {
 /* ------------------------------------------------------------------ weights */
 
 describe("site weights", () => {
+	test("custom weights sum to 100 or are rejected without ranking", () => {
+		const data = gridData();
+		const pins = [wardCentre(0)];
+		const [custom] = scoreSites(data, pins, "food", radius, {
+			demand: 100,
+			competition: 0,
+			access: 0,
+		});
+		expect(custom.score).not.toBeNull();
+		expect(custom.score).toBe(custom.percentiles?.demand ?? null);
+		for (const demand of [-1, 99, Number.NaN])
+			expect(
+				scoreSites(data, pins, "food", radius, {
+					demand,
+					competition: 0,
+					access: 0,
+				})[0].reason,
+			).toBe("weights");
+		expect(scoreSites(data, pins, "food", 3)[0].reason).toBe("radius");
+	});
 	test("every sector scores on three pillars that sum to 100", () => {
 		const sectors: Sector[] = ["food", "shopping", "lodging"];
 		for (const sector of sectors) {
@@ -601,6 +621,16 @@ describe("marketGaps", () => {
 		}
 	});
 
+	test("retail excludes personal services and repair shops", () => {
+		const salon = pointFeature("h1", "hairdresser", lon0, lat0, {
+			ward: "30002",
+		});
+		const dataWithSalon = { ...data, pois: collection([...points, salon]) };
+		expect(
+			marketGaps(dataWithSalon, "shopping").find((r) => r.code === "30002")
+				?.count,
+		).toBe(1);
+	});
 	test("the sector changes the count, not the ward list", () => {
 		const food = marketGaps(data, "food");
 		const lodging = marketGaps(data, "lodging");
@@ -822,7 +852,7 @@ describe("published market gaps", () => {
 				(sum, row) => sum + (row.count ?? 0),
 				0,
 			);
-			expect(summed).toBe(total);
+			expect(summed).toBe(sector === "shopping" ? 247 : total);
 		}
 	});
 

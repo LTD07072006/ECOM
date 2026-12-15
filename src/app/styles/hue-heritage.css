@@ -39,6 +39,13 @@
 	max-inline-size: 78ch;
 }
 
+.hue-heritage-block > * {
+	min-width: 0;
+}
+.hue-heritage-block,
+.hue-heritage-detail {
+	grid-template-columns: minmax(0, 1fr);
+}
 .hue-heritage-block {
 	display: grid;
 	gap: 0.5rem;
@@ -95,7 +102,7 @@
 	display: flex;
 	flex-wrap: wrap;
 	gap: 0.5rem 0.75rem;
-	align-items: end;
+	align-items: flex-end;
 }
 
 .hue-heritage-dates label,

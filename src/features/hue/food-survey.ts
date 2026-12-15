@@ -529,7 +529,13 @@ export type DraftProblem =
 	| "evidence"
 	| "consent";
 
-const isoDate = /^\d{4}-\d{2}-\d{2}$/;
+function validDate(value: string) {
+	const stamp = Date.parse(value);
+	return (
+		Number.isFinite(stamp) &&
+		new Date(stamp).toISOString().slice(0, 10) === value
+	);
+}
 
 function hourValue(raw: string): number | null {
 	if (raw.trim() === "") return null;
@@ -548,9 +554,14 @@ export function draftProblem(
 ): DraftProblem | null {
 	if (draft.placeId.trim() === "") return "place";
 	if (draft.dishId.trim() === "") return "dish";
-	const price = Number(draft.price.replace(/[^\d]/g, ""));
-	if (!Number.isFinite(price) || price <= 0) return "price";
-	if (!isoDate.test(draft.observedOn)) return "observedOn";
+	const price = Number(draft.price);
+	if (
+		!/^\d+$/.test(draft.price.trim()) ||
+		!Number.isSafeInteger(price) ||
+		price <= 0
+	)
+		return "price";
+	if (!validDate(draft.observedOn)) return "observedOn";
 	const from = hourValue(draft.servingFrom);
 	const to = hourValue(draft.servingTo);
 	if (draft.servingFrom.trim() !== "" || draft.servingTo.trim() !== "") {
@@ -566,12 +577,12 @@ export function observationFrom(
 	draft: ObservationDraft,
 	place: { placeId: string; placeName: string; ward: string },
 ): FoodObservation {
-	const price = Number(draft.price.replace(/[^\d]/g, ""));
+	const price = Number(draft.price);
 	const from = hourValue(draft.servingFrom);
 	const to = hourValue(draft.servingTo);
 	const brandYear = Number(draft.brandYear);
 	return {
-		id: `${place.placeId}|${draft.dishId}|${draft.observedOn}|${price}`,
+		id: `${place.placeId}|${comparableKey(draft)}|${draft.observedOn}`,
 		placeId: place.placeId,
 		placeName: place.placeName,
 		ward: place.ward,
@@ -606,8 +617,6 @@ export function observationFrom(
 /* ------------------------------------------------------------- the store */
 
 export const foodSurveyStorageKey = "hue-food-survey";
-/** The specification's own target range; the local store refuses to grow past it. */
-export const maxObservations = 500;
 
 export type FoodSurveyStore = {
 	/** Consent to keep observations on this device only. */
@@ -666,7 +675,7 @@ function observationOf(value: unknown): FoodObservation | null {
 	const observedOn = text(raw.observedOn);
 	const priceVnd = raw.priceVnd;
 	if (dishId === null || portion === null || unit === null) return null;
-	if (placeId === "" || !isoDate.test(observedOn)) return null;
+	if (placeId === "" || !validDate(observedOn)) return null;
 	if (
 		typeof priceVnd !== "number" ||
 		!Number.isFinite(priceVnd) ||
@@ -732,7 +741,6 @@ export function parseFoodSurvey(raw: string | null): FoodSurveyStore {
 		? record.observations
 				.map(observationOf)
 				.filter((entry): entry is FoodObservation => entry !== null)
-				.slice(0, maxObservations)
 		: [];
 	return { consent: record.consent === true, observations };
 }
@@ -747,7 +755,7 @@ export function saveObservation(
 	);
 	const observations =
 		index < 0
-			? [...store.observations, observation].slice(0, maxObservations)
+			? [...store.observations, observation]
 			: store.observations.map((entry, at) =>
 					at === index ? observation : entry,
 				);

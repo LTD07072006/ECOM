@@ -169,10 +169,15 @@ def load_pages(directory: Path) -> list[tuple[int, dict[str, Any]]]:
 def records_of(pages: list[tuple[int, dict[str, Any]]]) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
     for offset, payload in pages:
-        features = payload.get("features")
+        features = payload.get("features") if isinstance(payload, dict) else None
         if not isinstance(features, list):
             raise SystemExit(f"page at offset {offset} has no features list")
+        ref = payload.get("spatialReference")
+        if not isinstance(ref, dict) or ref.get("latestWkid", ref.get("wkid")) != 4326:
+            raise SystemExit(f"page at offset {offset} requires spatialReference WKID 4326")
         for index, item in enumerate(features):
+            if not isinstance(item, dict) or not isinstance(item.get("attributes"), dict):
+                raise SystemExit(f"invalid record {index} on page {offset}")
             rows.append(
                 {
                     "offset": offset,
@@ -207,15 +212,15 @@ def resolve_fields(rows: list[dict[str, Any]]) -> dict[str, str | None]:
 
 
 def pagination_checks(
-    pages: list[tuple[int, dict[str, Any]]], rows: list[dict[str, Any]]
+    pages: list[tuple[int, dict[str, Any]]], rows: list[dict[str, Any]], fields: dict[str, str | None]
 ) -> list[dict[str, Any]]:
     """Reject repeated, short, missing or duplicated pages before anything is built."""
     offsets = [offset for offset, _ in pages]
     expected = [index * PAGE_SIZE for index in range(len(pages))]
     ids = [
         [
-            str((item.get("attributes") or {}).get("OBJECTID", index))
-            for index, item in enumerate(payload.get("features") or [])
+            object_id(item["attributes"], fields)
+            for item in payload["features"]
         ]
         for _, payload in pages
     ]
@@ -273,11 +278,8 @@ def pagination_checks(
                     f"{len(shared)} record id(s), e.g. {sorted(shared)[0]}"
                 )
     add("pagination-repeated", repeated)
-    seen: Counter[str] = Counter(
-        str(row["attributes"]["OBJECTID"])
-        for row in rows
-        if row["attributes"].get("OBJECTID") is not None
-    )
+    ordered = [object_id(row["attributes"], fields) for row in rows]
+    seen = Counter(ordered)
     add(
         "pagination-record-ids",
         [
@@ -286,7 +288,10 @@ def pagination_checks(
             if count > 1
         ],
     )
-    add("pagination-records", [] if rows else ["no records in the pages"])
+    valid = ordered and all(key.isascii() and key.isdigit() for key in ordered)
+    if valid:
+        valid = all(int(a) < int(b) for a, b in zip(ordered, ordered[1:], strict=False))
+    add("pagination-records", [] if valid else ["missing or unordered object IDs"])
     return checks
 
 
@@ -390,7 +395,7 @@ def build(
         kind = str(attributes.get(fields.get("kind") or "") or "").strip()
         address = str(attributes.get(fields.get("address") or "") or "").strip()
         code = str(attributes.get(fields.get("enterpriseCode") or "") or "").strip()
-        identity = (name, kind, address, f"{lon:.7f}", f"{lat:.7f}")
+        identity = (code, name, kind, address, f"{lon:.7f}", f"{lat:.7f}")
         if identity in identities:
             drops.append(
                 {
@@ -514,13 +519,13 @@ def main() -> int:
             "offline mode; pass --pages DIR with staged page-<offset>.json files"
         )
 
-    pages = load_pages(args.pages)
-    rows = records_of(pages)
     try:
+        pages = load_pages(args.pages)
+        rows = records_of(pages)
         fields = resolve_fields(rows)
     except SystemExit as error:
         return fail(str(error))
-    checks = pagination_checks(pages, rows)
+    checks = pagination_checks(pages, rows, fields)
     failing = [check for check in checks if check["status"] == "fail"]
     if failing:
         for check in failing:
@@ -557,7 +562,7 @@ def main() -> int:
         },
         "pagination": {
             "pageSize": PAGE_SIZE,
-            "orderBy": "OBJECTID",
+            "orderBy": fields["objectId"],
             "pages": len(pages),
             "offsets": [offset for offset, _ in pages],
             "records": len(rows),

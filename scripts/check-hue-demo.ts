@@ -180,7 +180,7 @@ const shred = (value: number | null) =>
 const integer = (value: number | null) =>
 	value === null ? "—" : vi.format(value);
 
-for (const row of rows) {
+for (const [index, row] of rows.entries()) {
 	const cells = [
 		integer(row.proxy === null ? null : Math.round(row.proxy)),
 		integer(row.companies),
@@ -195,8 +195,22 @@ for (const row of rows) {
 		shred(row.percentiles.access),
 		shred(row.score),
 	);
-	for (const cell of cells)
-		check(html.includes(cell), `${row.pin.name}: the deck shows ${cell}`);
+	const printed =
+		html
+			.split("<tr>")
+			.find((line) => line.split("</tr>")[0].includes(sampleIds[index]))
+			?.split("</tr>")[0] ?? "";
+	const values = [
+		...printed.matchAll(/<td class="num">(?:<strong>)?([\d.,]+)/g),
+	].map((m) => m[1]);
+	check(
+		printed.includes(row.pin.name) &&
+			printed.includes(row.ward) &&
+			values.length === cells.length,
+		`row identity and column count: ${row.pin.name}`,
+	);
+	for (const [column, cell] of cells.entries())
+		check(values[column] === cell, `${row.pin.name}: the deck shows ${cell}`);
 }
 
 /* ------------------------------------------------------------- market gaps */
@@ -204,7 +218,7 @@ for (const row of rows) {
 console.log("market gaps");
 for (const [sector, expectedRows] of [
 	["food", [29, 9, 2]],
-	["shopping", [29, 9, 2]],
+	["shopping", [27, 11, 2]],
 	["lodging", [24, 14, 2]],
 ] as [Sector, number[]][]) {
 	const rows = marketGaps(data, sector);

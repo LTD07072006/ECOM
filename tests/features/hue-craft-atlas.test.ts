@@ -14,15 +14,15 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { CraftAtlas } from "../../src/features/hue/CraftAtlas";
 import {
 	type AtlasFilters,
-	type FieldNote,
-	type NoteDraft,
 	atlasCounts,
 	defaultAtlasFilters,
 	defaultProductFilters,
+	type FieldNote,
 	featureIndex,
 	filterPlaces,
 	filterProducts,
 	gradeFor,
+	type NoteDraft,
 	noteIndex,
 	ocopState,
 	parseMonths,
@@ -162,17 +162,11 @@ describe("HUE-36 role, craft and ward filters", () => {
 
 	test("verifiedOnly drops landmark-only claims but keeps a verified role", () => {
 		expect(ids({ verifiedOnly: true, role: "making" })).toEqual([
-			"lang-sinh",
 			"thuy-xuan",
 			"thanh-tien",
 		]);
 		expect(ids({ verifiedOnly: true, role: "shop" })).toEqual([]);
-		expect(ids({ verifiedOnly: true })).toEqual([
-			"phuoc-tich",
-			"lang-sinh",
-			"thuy-xuan",
-			"thanh-tien",
-		]);
+		expect(ids({ verifiedOnly: true })).toEqual(["thuy-xuan", "thanh-tien"]);
 	});
 });
 
@@ -355,7 +349,7 @@ describe("fieldwork notes and consent", () => {
 		const notes = noteIndex([accepted({ role: "making" })]);
 		expect(gradeFor(phuocTich, "making", empty)).toBe("context");
 		expect(gradeFor(phuocTich, "making", notes)).toBe("fieldwork");
-		expect(gradeFor(phuocTich, "experience", notes)).toBe("verified");
+		expect(gradeFor(phuocTich, "experience", notes)).toBe("context");
 		expect(gradeFor(phuocTich, "shop", notes)).toBeNull();
 	});
 
@@ -418,7 +412,7 @@ describe("map actions and counting over the published snapshot", () => {
 		expect(counts.places).toBe(12);
 		expect(counts.linked).toBe(10);
 		expect(counts.missingAnchor).toBe(2);
-		expect(counts.roles).toEqual({ verified: 4, fieldwork: 0, context: 10 });
+		expect(counts.roles).toEqual({ verified: 2, fieldwork: 0, context: 12 });
 	});
 });
 
@@ -461,6 +455,7 @@ describe("HUE-36–39 CraftAtlas rendering", () => {
 		const html = render("en");
 		expect(html).toContain("Craft villages, artisans and value chains");
 		expect(html).toContain("5★");
+		expect(html).toContain("<dd>Workshop");
 		expect(html).toContain("Validity unknown");
 		expect(html).toContain("Online channel unknown");
 	});

@@ -12,6 +12,7 @@ import { screenCoordinates } from "./map-tools";
 import type { Data, Selection } from "./model";
 import type { ShareSelection } from "./share-state";
 import { marketGaps, type Sector, type SitePin } from "./site-score";
+import { wardMissingColor } from "./wards";
 import type { WemapMap } from "./wemap-map";
 
 export type FieldMode = "map" | "sites" | "discover";
@@ -34,17 +35,23 @@ export function useFieldwork(data: Data, map: WemapMap | null) {
 			setPrivateSession(true);
 		}
 	}, []);
-	const updateStops = useCallback((next: Selection[]) => {
-		const ids = stopIds(next);
-		setRefs(ids);
-		try {
-			if (ids.length) localStorage.setItem(passportKey, JSON.stringify(ids));
-			else localStorage.removeItem(passportKey);
-			setPrivateSession(false);
-		} catch {
-			setPrivateSession(true);
-		}
-	}, []);
+	const updateStops = useCallback(
+		(next: Selection[]) => {
+			const ids = [
+				...stopIds(next),
+				...refs.filter((ref) => !data[ref.dataset]),
+			];
+			setRefs(ids);
+			try {
+				if (ids.length) localStorage.setItem(passportKey, JSON.stringify(ids));
+				else localStorage.removeItem(passportKey);
+				setPrivateSession(false);
+			} catch {
+				setPrivateSession(true);
+			}
+		},
+		[refs, data],
+	);
 	const save = useCallback(
 		(s: Selection) => updateStops([...saved, s]),
 		[saved, updateStops],
@@ -122,7 +129,9 @@ export function useFieldwork(data: Data, map: WemapMap | null) {
 					...ward,
 					properties: {
 						...ward.properties,
-						fillColor: colors.get(ward.properties?.code),
+						fillColor:
+							colors.get(ward.properties?.code || ward.properties?.id) ??
+							wardMissingColor,
 					},
 				})),
 			},

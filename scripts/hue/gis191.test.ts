@@ -20,7 +20,11 @@ type Row = {
 	attributes: Record<string, unknown>;
 	geometry?: { x: number; y: number };
 };
-type Page = { features: Row[]; exceededTransferLimit?: boolean };
+type Page = {
+	spatialReference?: { wkid: number } | null;
+	features: Row[];
+	exceededTransferLimit?: boolean;
+};
 type Report = {
 	source: {
 		mode: string;
@@ -106,7 +110,10 @@ function stage(pages: Record<number, Page>): Staged {
 	const dir = mkdtempSync(join(tmpdir(), "hue-gis191-"));
 	workdirs.push(dir);
 	for (const [offset, page] of Object.entries(pages)) {
-		writeFileSync(join(dir, `page-${offset}.json`), JSON.stringify(page));
+		writeFileSync(
+			join(dir, `page-${offset}.json`),
+			JSON.stringify({ spatialReference: { wkid: 4326 }, ...page }),
+		);
 	}
 	return { pages: dir, out: join(dir, "out") };
 }
@@ -157,6 +164,15 @@ afterAll(() => {
 });
 
 describe("gis191 staged import", () => {
+	test("refuses absent or non-WGS84 spatial references", () => {
+		for (const spatialReference of [null, { wkid: 3857 }]) {
+			const result = run(
+				stage({ 0: { spatialReference, features: [inside(1)] } }),
+			);
+			expect(result.exitCode).not.toBe(0);
+			expect(result.stdout).toContain("4326");
+		}
+	});
 	test("matches published layer 191 aliases", () => {
 		const target = stage({
 			0: {
@@ -194,6 +210,20 @@ describe("gis191 staged import", () => {
 		const t = stage({ 0: { features: [inside(1)] } });
 		expect(run(t).exitCode).toBe(0);
 		expect(run(t).exitCode).toBe(2);
+	});
+	test("uses the resolved object ID field across pages and rejects unordered rows", () => {
+		const alias = (id: number) => ({
+			...inside(id),
+			attributes: { FID: id, ten: `C${id}` },
+		});
+		const t = stage({
+			0: { features: fullPage(1).map((_, i) => alias(i + 1)) },
+			200: { features: [alias(201)] },
+		});
+		expect(run(t).exitCode).toBe(0);
+		expect(run(stage({ 0: { features: [alias(3), alias(1)] } })).exitCode).toBe(
+			2,
+		);
 	});
 	test("imports two full pages and a short page in OBJECTID order", () => {
 		const target = stage({
@@ -422,7 +452,14 @@ describe("gis191 coordinates, duplicates and branches", () => {
 					first,
 					row(2, "Công ty Một", 107.003, 16.003, { MADN: "0312000001" }),
 					duplicate,
-					row(4, "Công ty Hai", 107.004, 16.004, { MADN: "0312000002" }),
+					{
+						...first,
+						attributes: {
+							...first.attributes,
+							OBJECTID: 4,
+							MADN: "0312000002",
+						},
+					},
 				],
 			},
 		});

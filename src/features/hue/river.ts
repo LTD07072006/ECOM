@@ -132,11 +132,12 @@ export function bankComparison(data: Data): BankGroup[] {
 			? null
 			: sumOrNull(wards.map((ward) => ward.areaKm2));
 		// An absent company layer is "no data", never a zero count of points.
-		const companies = data.companies
-			? sumOrNull(
-					wards.map((ward) => records.get(ward.code)?.companies ?? null),
-				)
-			: null;
+		const companies =
+			!missing.length && data.companies
+				? sumOrNull(
+						wards.map((ward) => records.get(ward.code)?.companies ?? null),
+					)
+				: null;
 		return {
 			bank,
 			wards,
@@ -144,19 +145,22 @@ export function bankComparison(data: Data): BankGroup[] {
 			population,
 			areaKm2,
 			density: ratio(population, areaKm2),
-			pois: data.pois ? (sumOrNull(wards.map((ward) => ward.pois)) ?? 0) : null,
+			pois:
+				!missing.length && data.pois
+					? sumOrNull(wards.map((ward) => ward.pois))
+					: null,
 			poiGroups: wardPoiGroups(data, new Set(codes)),
 			companies,
 		};
 	});
 }
 
-/** Sum of the figures that exist; null when the list is empty, so 0 is never invented. */
+/** A bank total requires a complete set of ward figures. */
 function sumOrNull(values: readonly (number | null)[]): number | null {
 	if (!values.length) return null;
 	let total = 0;
 	for (const value of values) {
-		if (value === null || !Number.isFinite(value)) continue;
+		if (value === null || !Number.isFinite(value)) return null;
 		total += value;
 	}
 	return total;

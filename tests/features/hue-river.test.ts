@@ -116,6 +116,8 @@ describe("ward-level bank proxy", () => {
 		};
 		const [north] = bankComparison(partial);
 		expect(north.missing).toEqual(["19774"]);
+		expect(north.pois).toBeNull();
+		expect(north.companies).toBeNull();
 		expect(north.population).toBeNull();
 		expect(north.areaKm2).toBeNull();
 		expect(north.density).toBeNull();

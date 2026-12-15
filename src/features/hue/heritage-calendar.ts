@@ -746,7 +746,7 @@ export type AoDaiPlan = {
 	startAt: string;
 	returnBy: string;
 	depositRefundable: boolean;
-	durations: Record<AoDaiStopKey, number>;
+	durations: Record<AoDaiStopKey, number | null>;
 	/** Every amount is typed in by the reader; none is a published price. */
 	money: {
 		budget: number | null;
@@ -841,7 +841,12 @@ export function aoDaiPlan(plan: AoDaiPlan): AoDaiResult {
 	let cursor = start;
 	if (cursor !== null) {
 		for (const key of order) {
-			const span = minutes(plan.durations[key]);
+			const duration = plan.durations[key];
+			if (duration === null) {
+				cursor = null;
+				break;
+			}
+			const span = minutes(duration);
 			timeline.push({ key, startMinute: cursor, endMinute: cursor + span });
 			cursor += span;
 		}

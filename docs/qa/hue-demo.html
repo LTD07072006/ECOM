@@ -317,7 +317,7 @@
       </div>
       <div class="panel">
         <h3>Vì sao cạnh tranh thấp ở cả ba</h3>
-        <p class="small" style="margin:0">Phân vị cạnh tranh đảo chiều: càng ít POI cùng ngành trong vòng càng cao. Trong mẫu 38 phường, cả ba vòng đều thuộc nhóm nhiều điểm ghi nhận nhất, nên phân vị chỉ 2,63–7,89. Highlands (71 POI) và Mr. Rado (26 POI) cùng phân vị 7,89 vì <strong>đồng hạng giữa</strong>: hai giá trị nằm cùng một bậc của mẫu.</p>
+        <p class="small" style="margin:0">Phân vị cạnh tranh đảo chiều: càng ít POI cùng ngành trong vòng càng cao. Trong mẫu 38 phường, cả ba vòng đều thuộc nhóm nhiều điểm ghi nhận nhất, nên phân vị chỉ 2,63–7,89. Highlands (71 POI) và Mr. Rado (26 POI) cùng phân vị 7,89 vì trong cả hai trường hợp, đúng 3/38 tâm tham chiếu có nhiều POI ăn uống hơn.</p>
       </div>
     </div>
   </section>
@@ -334,7 +334,7 @@
       <div class="panel">
         <h3>Cạnh tranh</h3>
         <p class="formula">đảo chiều số POI cùng nhóm ngành trong vòng</p>
-        <p class="small" style="margin:0">Nhóm ngành lấy từ <code>poiGroup(kind)</code>: Ăn uống, Mua sắm &amp; dịch vụ, Lưu trú. Tên quán không được đọc để đoán ngành.</p>
+        <p class="small" style="margin:0">Nhóm ngành lấy từ <code>poiGroup(kind)</code>: Ăn uống, Bán lẻ (loại dịch vụ làm đẹp, giặt là, sửa xe, sao chụp và xăm), Lưu trú. Tên quán không được đọc để đoán ngành.</p>
       </div>
       <div class="panel">
         <h3>Tiếp cận</h3>
@@ -411,7 +411,7 @@
         <h3>Phạm vi tệp này</h3>
         <ul class="tight small">
           <li>Slide tĩnh, không nhúng bản đồ, không gọi dịch vụ ngoài; số liệu chụp tại một mốc mã nguồn.</li>
-          <li>Bảng điểm tái lập bằng <code>bun run scripts/check-hue-demo.ts</code>: script tính lại từ <code>public/hue/</code> và đối chiếu từng con số in trong tệp này.</li>
+          <li>Bảng điểm tái lập bằng <code>bun run scripts/check-hue-demo.ts</code>: script tính lại từ <code>public/hue/</code> và đối chiếu các chỉ tiêu chính và bảng điểm ba quán.</li>
           <li>Ảnh chụp mới hoặc đổi trọng số sẽ làm lệch bảng; khi đó cập nhật cả script lẫn slide.</li>
           <li>Nền WeMap cần gói dịch vụ; bản demo dùng nền tối giản và các lớp GeoJSON cục bộ.</li>
         </ul>

@@ -141,7 +141,7 @@ const COPY = {
 		spare: (minutes: string) => `Còn dư ${minutes} phút trước giờ trả áo.`,
 		overdue: (minutes: string) =>
 			`Xung đột lịch: kế hoạch vượt ${minutes} phút so với giờ phải trả áo.`,
-		timeUnknown: "Chưa đọc được giờ nhận hoặc giờ trả áo.",
+		timeUnknown: "Cần giờ nhận, giờ trả áo và thời lượng từng bước.",
 		cashNeeded: (amount: string) =>
 			`Tiền phải có sẵn trong ngày, gồm cả cọc: ${amount}.`,
 		spendWithRefund: (amount: string) =>
@@ -304,7 +304,7 @@ const COPY = {
 			`${minutes} minutes to spare before the return time.`,
 		overdue: (minutes: string) =>
 			`Schedule conflict: the plan runs ${minutes} minutes past the return time.`,
-		timeUnknown: "The pick-up or return time could not be read.",
+		timeUnknown: "Enter pick-up and return times and a duration for each step.",
 		cashNeeded: (amount: string) =>
 			`Cash needed on the day, deposit included: ${amount}.`,
 		spendWithRefund: (amount: string) =>
@@ -400,6 +400,7 @@ export function HeritageCalendar({
 	const [today, setToday] = useState<string | null>(null);
 	const [from, setFrom] = useState("");
 	const [to, setTo] = useState("");
+	const [trialDate, setTrialDate] = useState("");
 	const [openEventId, setOpenEventId] = useState<string | null>(null);
 	const [filters, setFilters] = useState(emptyHeritageFilters);
 	const [plan, setPlan] = useState<AoDaiPlan>(defaultAoDaiPlan);
@@ -410,8 +411,19 @@ export function HeritageCalendar({
 	}, []);
 
 	const range = useMemo(
-		() => eventsBetween(festivalEvents, from, to),
-		[from, to],
+		() =>
+			eventsBetween(
+				trialDate
+					? festivalEvents.map((event) =>
+							event.id === "festival-opening"
+								? { ...event, startsOn: trialDate, endsOn: trialDate }
+								: event,
+						)
+					: festivalEvents,
+				from,
+				to,
+			),
+		[from, to, trialDate],
 	);
 	const openEvent =
 		range.events.find((event) => event.id === openEventId) ?? null;
@@ -464,7 +476,7 @@ export function HeritageCalendar({
 	const setDuration = (key: AoDaiStopKey, raw: string) =>
 		setPlan((current) => ({
 			...current,
-			durations: { ...current.durations, [key]: toNumber(raw) ?? 0 },
+			durations: { ...current.durations, [key]: toNumber(raw) },
 		}));
 	const setAmount = (key: AoDaiAmountKey, raw: string) =>
 		setPlan((current) => ({
@@ -533,6 +545,23 @@ export function HeritageCalendar({
 						{copy.showOnMap}
 					</button>
 				</div>
+				<div className="hue-heritage-dates">
+					<label>
+						{locale === "vi"
+							? "Thử đổi ngày khai mạc (mô phỏng, không thay lịch gốc)"
+							: "Simulate rescheduling opening day (does not edit the source)"}
+						<input
+							type="date"
+							value={trialDate}
+							onChange={(event) => setTrialDate(event.target.value)}
+						/>
+					</label>
+					{trialDate && (
+						<button type="button" onClick={() => setTrialDate("")}>
+							{locale === "vi" ? "Khôi phục 25/04/2026" : "Restore 25 Apr 2026"}
+						</button>
+					)}
+				</div>
 				{range.invalid ? (
 					<p className="hue-heritage-warn" role="alert">
 						{copy.rangeInvalid}
@@ -546,7 +575,12 @@ export function HeritageCalendar({
 						return (
 							<li key={event.id}>
 								<div className="hue-heritage-row">
-									<h4 className="hue-heritage-title">{event.title[locale]}</h4>
+									<h4 className="hue-heritage-title">
+										{event.title[locale]}{" "}
+										{trialDate &&
+											event.id === "festival-opening" &&
+											(locale === "vi" ? "· MÔ PHỎNG" : "· SIMULATION")}
+									</h4>
 									{phase ? (
 										<span className="hue-heritage-badge" data-phase={phase}>
 											{copy.phase[phase]}
@@ -980,7 +1014,7 @@ export function HeritageCalendar({
 									inputMode="numeric"
 									min={0}
 									step={5}
-									value={plan.durations[key]}
+									value={plan.durations[key] ?? ""}
 									onChange={(event) => setDuration(key, event.target.value)}
 								/>
 							</label>

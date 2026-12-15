@@ -5,28 +5,28 @@ import "../../app/styles/hue-craft-atlas.css";
 import { useLocale } from "../../lib/i18n/provider";
 import {
 	type AtlasFilters,
-	type EvidenceGrade,
-	type FieldNote,
-	type NoteDraft,
-	type NoteKind,
-	type OcRank,
-	type Product,
-	type ProductFilters,
-	type Role,
 	atlasCounts,
 	crafts,
 	defaultAtlasFilters,
 	defaultProductFilters,
+	type EvidenceGrade,
+	type FieldNote,
 	featureIndex,
 	filterPlaces,
 	filterProducts,
 	gradeFor,
+	type NoteDraft,
+	type NoteKind,
 	noteIndex,
+	type OcRank,
 	ocopState,
+	type Product,
+	type ProductFilters,
 	parseMonths,
-	places,
 	placeSelection,
+	places,
 	products,
+	type Role,
 	relationsFor,
 	seasonState,
 	showTargets,
@@ -206,7 +206,7 @@ const COPY = {
 			["▲", "Nơi sản xuất", "xưởng, lò hoặc gia đình làm nghề."],
 			["●", "Nơi trải nghiệm", "điểm đón khách, có thể trùng nơi sản xuất."],
 			["■", "Điểm bán", "cửa hàng, chợ hoặc quầy quà tặng."],
-			["— —", "Quan hệ có nguồn", "nét đứt, tách khỏi lộ trình giao thông."],
+			["— —", "Nét đứt", "quan hệ chưa xác minh, không phải lộ trình."],
 		] as readonly (readonly [string, string, string])[],
 		limits:
 			"10/12 địa điểm có neo trong ảnh chụp OSM 03/12/2026; hai làng nghề chưa có điểm công khai nên không được ghim. Không địa điểm nào xác nhận lịch tiếp khách, giá hay năng lực đón khách trong ngày.",
@@ -397,11 +397,11 @@ const COPY = {
 		saved: "Note saved for this session.",
 		legend: "Legend",
 		legendRows: [
-			["▲", "Making: workshop, kiln or working household."],
-			["●", "Experience: visitor point, possibly the same place as making."],
-			["■", "Shop: store, market or gift counter."],
-			["— —", "Dashed: sourced relationship, kept apart from travel routes."],
-		] as readonly (readonly [string, string])[],
+			["▲", "Making", "Workshop, kiln or working household."],
+			["●", "Experience", "Visitor point, possibly the same place as making."],
+			["■", "Shop", "Store, market or gift counter."],
+			["— —", "Dashed", "Unconfirmed link, not a travel route."],
+		] as readonly (readonly [string, string, string])[],
 		limits:
 			"10 of 12 places carry an anchor in the OSM snapshot of 03/12/2026; two craft villages have no public point and stay unpinned. No place confirms visitor hours, prices or same-day capacity.",
 		noRank:
@@ -532,7 +532,11 @@ export const CraftAtlas = memo(function CraftAtlas({
 			setMessage(copy.reasons[result.reason]);
 			return;
 		}
-		setNotes((current) => [...current, result.note]);
+		setNotes((current) =>
+			current.some((note) => note.id === result.note.id)
+				? current
+				: [...current, result.note],
+		);
 		setMessage(copy.saved);
 		setDraft((current) => ({
 			...current,

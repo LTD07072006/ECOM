@@ -63,8 +63,7 @@ const copy = {
 		rainUnknown: (kind: string) =>
 			`Chưa rõ loại ${kind || "của điểm này"} nên không xếp vào nhóm nào.`,
 		rainKept: "Bạn đã đánh dấu bắt buộc giữ nên không gợi ý thay.",
-		rainNone:
-			"Không có điểm trong nhà nào trong bán kính 2 km của bộ lọc hiện tại.",
+		rainNone: "Chưa thấy điểm thay thế trong 2 km theo loại POI.",
 		rainSwap: "Đổi sang điểm này",
 		rainAlt: (name: string, kind: string, km: string, sameWard: boolean) =>
 			`${name || kind} · ${kind} · ${km}${sameWard ? " · cùng phường" : ""}`,
@@ -129,7 +128,7 @@ const copy = {
 		rainUnknown: (kind: string) =>
 			`Kind ${kind || "of this place"} is unknown, so it is in neither group.`,
 		rainKept: "You marked this stop as required, so nothing is suggested.",
-		rainNone: "No indoor point inside 2 km in the current filter.",
+		rainNone: "No alternative found by POI type within 2 km.",
 		rainSwap: "Swap to this point",
 		rainAlt: (name: string, kind: string, km: string, sameWard: boolean) =>
 			`${name || kind} · ${kind} · ${km}${sameWard ? " · same ward" : ""}`,

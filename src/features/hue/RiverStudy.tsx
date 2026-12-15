@@ -37,7 +37,7 @@ const copy = {
 		area: "Diện tích",
 		density: "Mật độ dân số",
 		densityUnit: "/km²",
-		pois: "Điểm POI trong bộ lọc",
+		pois: "Tổng POI đã ghi nhận",
 		companies: "Điểm công ty mẫu",
 		groups: "Cơ cấu POI",
 		missingWard: (codes: string) => `Thiếu dữ liệu cho mã ${codes}.`,
@@ -45,7 +45,7 @@ const copy = {
 		periods: (wards: string, pois: string) =>
 			`Dân số, diện tích: ${wards}. POI: ${pois}. Hai kỳ dữ liệu khác nhau nên chỉ đọc dân số và diện tích như cùng kỳ.`,
 		showBank: (bank: string) => `Làm nổi bật điểm ${bank.toLowerCase()}`,
-		noBankPoints: "Bộ lọc hiện không còn điểm nào ở bờ này.",
+		noBankPoints: "Chưa ghi nhận điểm ở bờ này.",
 		wardsHeading: "Phường trong nhóm bờ",
 		bridgesHeading: "Đầu cầu và khoảng cách thẳng",
 		bridgeNote:
@@ -90,7 +90,7 @@ const copy = {
 		area: "Area",
 		density: "Population density",
 		densityUnit: "/km²",
-		pois: "POI in the current filter",
+		pois: "All recorded POIs",
 		companies: "Sample company points",
 		groups: "POI mix",
 		missingWard: (codes: string) => `No data for code(s) ${codes}.`,
@@ -98,7 +98,7 @@ const copy = {
 		periods: (wards: string, pois: string) =>
 			`Population and area: ${wards}. POI: ${pois}. The two periods differ, so only population and area read as the same period.`,
 		showBank: (bank: string) => `Highlight ${bank.toLowerCase()} points`,
-		noBankPoints: "The current filter leaves no point on this bank.",
+		noBankPoints: "No recorded points on this bank.",
 		wardsHeading: "Wards inside each bank group",
 		bridgesHeading: "Bridgeheads and straight distance",
 		bridgeNote:

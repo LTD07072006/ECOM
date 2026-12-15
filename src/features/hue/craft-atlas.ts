@@ -173,7 +173,7 @@ export const places: readonly Place[] = [
 		name: "Làng cổ Phước Tích",
 		featureId: "node/9960123517",
 		wardCode: "19831",
-		roles: { making: "context", experience: "verified" },
+		roles: { making: "context", experience: "context" },
 		status: "unknown",
 		publicLocation: true,
 		evidence: [osm("node/9960123517"), SOURCES.communityPlan],
@@ -195,7 +195,7 @@ export const places: readonly Place[] = [
 		name: "Làng Sình",
 		featureId: "node/9960092017",
 		wardCode: "19909",
-		roles: { making: "verified", experience: "context" },
+		roles: { making: "context", experience: "context" },
 		status: "unknown",
 		publicLocation: true,
 		evidence: [osm("node/9960092017"), SOURCES.thanhTien],
@@ -512,7 +512,7 @@ export function validateNote(
 		ok: true,
 		note: {
 			...rest,
-			id: `${draft.kind}:${draft.placeId}:${draft.checked}:${rest.source}`,
+			id: JSON.stringify(rest),
 		},
 	};
 }
@@ -533,7 +533,10 @@ export function noteIndex(notes: readonly FieldNote[]): NoteIndex {
 		if (note.kind === "relation" && note.toPlaceId)
 			linked.add(`${note.placeId}>${note.toPlaceId}`);
 		if (note.kind === "season" && note.productId)
-			seasons.set(note.productId, new Set(note.months));
+			seasons.set(
+				note.productId,
+				new Set([...(seasons.get(note.productId) ?? []), ...note.months]),
+			);
 	}
 	return { roles, relations: linked, seasons };
 }

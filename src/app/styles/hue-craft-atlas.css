@@ -38,7 +38,7 @@
 .hue-craft-filters {
 	display: flex;
 	flex-wrap: wrap;
-	align-items: end;
+	align-items: flex-end;
 	gap: 0.5rem 0.9rem;
 	margin: 0;
 	padding: 0.625rem 0.75rem 0.75rem;

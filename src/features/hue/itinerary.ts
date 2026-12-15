@@ -275,6 +275,13 @@ export const feedbackQuestions: readonly FeedbackQuestion[] = [
 		},
 	},
 	{
+		id: "visit",
+		label: {
+			vi: "Bạn đã ghé chưa? (tự báo, không xác nhận tại điểm)",
+			en: "Have you visited? (self-report, not verified on site)",
+		},
+	},
+	{
 		id: "no-buy",
 		label: {
 			vi: "Điều gì khiến bạn chưa mua sản phẩm?",

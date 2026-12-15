@@ -46,9 +46,11 @@ Mọi kiểm tra ở trạng thái `pass` mới ghi tệp. Có một kiểm tra 
 - Gán phường bằng phép phủ điểm trong đa giác (ray casting) trên `wards.geojson`, xét `Polygon` và `MultiPolygon` kể cả lỗ, duyệt theo mã tăng dần nên điểm nằm trên biên luôn về cùng một mã giữa các lần chạy. Điểm trong đường bao nhưng ngoài 40 đa giác → `outside_city`.
 - Chỉ đọc `public/hue/wards.geojson`; không sửa tệp này.
 
+Từng trang phải khai báo `spatialReference.wkid` hoặc `latestWkid` = 4326. Thiếu hoặc sai hệ tọa độ thì dừng trước khi tạo tập điểm.
+
 ## Id trùng và chi nhánh
 
-Hai bản ghi trùng khít (cùng tên, ngành, địa chỉ, tọa độ làm tròn 7 chữ số) là **một điểm**: bản ghi sau bị loại với `reason: "duplicate_record"` và `duplicateOf` trỏ về bản ghi giữ lại. Cùng mã doanh nghiệp nhưng khác tọa độ là **chi nhánh**: cả hai điểm được giữ, mỗi điểm có `branch: true`, và `counts.branches` đếm số điểm thuộc nhóm đó. Không gộp theo tên, không gộp theo mã doanh nghiệp.
+Hai bản ghi trùng khít (cùng mã doanh nghiệp, tên, ngành, địa chỉ, tọa độ làm tròn 7 chữ số) là **một điểm**: bản ghi sau bị loại với `reason: "duplicate_record"` và `duplicateOf` trỏ về bản ghi giữ lại. Cùng mã doanh nghiệp nhưng khác tọa độ là **chi nhánh**: cả hai điểm được giữ, mỗi điểm có `branch: true`, và `counts.branches` đếm số điểm thuộc nhóm đó. Không gộp theo tên, không gộp theo mã doanh nghiệp.
 
 ## Trường công khai và nguồn từng điểm
 
@@ -82,9 +84,9 @@ Bắt buộc nhập tham chiếu văn bản cho phép xử lý (`--authorization
 bun test scripts/hue/gis191.test.ts
 ```
 
-14 trường hợp, mỗi trường hợp tự dựng trang và địa giới hai phường trong thư mục tạm: nhập 2 trang đầy + 1 trang ngắn theo thứ tự `OBJECTID`, đúng bộ trường, chạy hai lần cho ra tệp giống từng byte, `--live` bị từ chối, `--fetch-plan` in URL, từ chối trang lặp, trang cụt giữa dòng, trang cuối còn `exceededTransferLimit`, dãy offset thiếu, trường bắt buộc không dò được, loại điểm hoán đổi trục, loại điểm ngoài địa giới, giữ chi nhánh và gộp bản ghi trùng, không rò thuộc tính cá nhân, từ chối ghi vào `public/`.
+18 trường hợp, mỗi trường hợp tự dựng trang và địa giới hai phường trong thư mục tạm: nhập 2 trang đầy + 1 trang ngắn theo thứ tự `OBJECTID`, đúng bộ trường, ánh xạ tên trường theo metadata, buộc khai báo quyền/ngày/URL và thư mục đích mới, kiểm tra thứ tự ID kể cả bí danh, chạy hai lần cho ra tệp giống từng byte, `--live` bị từ chối, `--fetch-plan` in URL, từ chối trang lặp, trang cụt giữa dòng, trang cuối còn `exceededTransferLimit`, dãy offset thiếu, trường bắt buộc không dò được, loại điểm hoán đổi trục, loại điểm ngoài địa giới, giữ chi nhánh và gộp bản ghi trùng, không rò thuộc tính cá nhân, từ chối ghi vào `public/`.
 
-Không cần `uv`, không cần `shapely`, không cần mạng: chỉ Python 3 stdlib và `bun`. Lần chạy gần nhất: **14/14 đạt, 64 lệnh kiểm tra, 1,7 giây**.
+Không cần `uv`, không cần `shapely`, không cần mạng: chỉ Python 3 stdlib và `bun`. Lần chạy gần nhất: **17/17 đạt, 75 lệnh kiểm tra**.
 
 ## Giới hạn
 

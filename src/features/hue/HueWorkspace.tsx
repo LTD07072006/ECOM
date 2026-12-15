@@ -413,11 +413,12 @@ export function HueWorkspace({
 			// The map canvas is not focusable; keep the last real control instead.
 			if (active instanceof HTMLElement && active !== document.body)
 				returnTo.current = active;
-			setVisible((current) =>
-				isSelectionVisible(next, current)
-					? current
-					: { ...current, [next.dataset]: true },
-			);
+			if (!field)
+				setVisible((current) =>
+					isSelectionVisible(next, current)
+						? current
+						: { ...current, [next.dataset]: true },
+				);
 			setSelection(next);
 			if (active?.id === "hue-search")
 				requestAnimationFrame(() =>
@@ -428,7 +429,7 @@ export function HueWorkspace({
 			// A collapsed sheet would hide the new selection, so reopen it.
 			setSheet((current) => (current === "collapsed" ? "half" : current));
 		},
-		[clearSelection],
+		[clearSelection, field],
 	);
 
 	// The map owns its keyboard shortcuts: clearing from there must not pull
@@ -485,6 +486,7 @@ export function HueWorkspace({
 	const scrollMap = () =>
 		document.querySelector(".hue-stage")?.scrollIntoView({ block: "center" });
 	const openMode = (next: FieldMode) => {
+		if (next === "map") setSelection(reconcileSelection(selection, visible));
 		work.changeMode(next);
 		if (next !== "map")
 			requestAnimationFrame(() =>
@@ -596,7 +598,7 @@ export function HueWorkspace({
 										· {work.sites.pins.length}/3
 									</p>
 									{work.sites.pins.map((pin, i) => (
-										<p className="hue-hint" key={pin.lon + ":" + pin.lat}>
+										<p className="hue-hint" key={`${pin.lon}:${pin.lat}`}>
 											<b>{"ABC"[i]}</b> · {pin.name}
 										</p>
 									))}

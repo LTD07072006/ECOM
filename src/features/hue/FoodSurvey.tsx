@@ -339,7 +339,7 @@ export function FoodSurvey({
 	}, []);
 
 	const wardOf = useMemo(() => wardNames(data), [data]);
-	const matched = useMemo(
+	const nameMatches = useMemo(
 		() => candidates(data, filters.dishIds),
 		[data, filters.dishIds],
 	);
@@ -353,6 +353,26 @@ export function FoodSurvey({
 	const visible = useMemo(
 		() => filterObservations(store.observations, filters),
 		[store.observations, filters],
+	);
+	const constrained = !!(
+		filters.windows.length ||
+		filters.priceBandId ||
+		filters.chayOnly
+	);
+	const surveyed = filters.windows.length
+		? visible.buckets.matched
+		: visible.rows;
+	const matched = useMemo(
+		() =>
+			constrained
+				? nameMatches.filter((entry) =>
+						surveyed.some(
+							(row) =>
+								row.placeId === entry.id && entry.dishIds.includes(row.dishId),
+						),
+					)
+				: nameMatches,
+		[constrained, surveyed, nameMatches],
 	);
 	const stats = useMemo(
 		() => priceStatistics(store.observations),
@@ -388,15 +408,18 @@ export function FoodSurvey({
 
 	const servingByPlace = useMemo(() => {
 		const map = new Map<string, FoodObservation[]>();
-		for (const row of store.observations) {
+		for (const row of surveyed) {
 			map.set(row.placeId, [...(map.get(row.placeId) ?? []), row]);
 		}
 		return map;
-	}, [store.observations]);
+	}, [surveyed]);
 
 	// Highlight on every filter change, but never on the first paint: the parent
 	// owns the map and this panel must not clear its highlight while it mounts.
-	const highlightKey = `${filters.dishIds.join(",")}|${filters.windows.join(",")}`;
+	const highlightKey = JSON.stringify([
+		filters,
+		matched.map((entry) => entry.id),
+	]);
 	const highlight = useRef(highlightKey);
 	useEffect(() => {
 		if (firstRender.current) {
@@ -564,11 +587,10 @@ export function FoodSurvey({
 					<button
 						type="button"
 						onClick={() => {
-							toggleDish("com-hen");
-							setFilters((current) => ({
-								...current,
+							setFilters({
+								...initialFilters,
 								dishIds: ["com-hen"],
-							}));
+							});
 							setGroup("com");
 							startSurvey(null, "com-hen");
 						}}
@@ -590,7 +612,12 @@ export function FoodSurvey({
 
 			<section aria-labelledby={`${uid}-candidates`}>
 				<h4 id={`${uid}-candidates`}>{copy.candidatesHeading}</h4>
-				<p className="hue-food-hint">{copy.candidatesHint}</p>
+				<p className="hue-food-hint">
+					{copy.candidatesHint}{" "}
+					{locale === "vi"
+						? "Lọc giờ, giá hoặc món chay chỉ giữ ứng viên có phiếu phù hợp. Xem cả những quán không khớp tên ở phần quan sát."
+						: "Time, price or vegetarian filters require a matching survey. Observations also include venues without a name match."}
+				</p>
 				<div className="hue-food-picker">
 					<label>
 						<span>{copy.groupLegend}</span>
@@ -635,7 +662,10 @@ export function FoodSurvey({
 					<ul className="hue-food-candidates">
 						{matched.slice(0, listedCandidates).map((entry) => {
 							const servings = servingByPlace.get(entry.id) ?? [];
-							const serving = servings.find((row) => row.serving !== null);
+							const serving = servings.find(
+								(row) =>
+									row.serving !== null && entry.dishIds.includes(row.dishId),
+							);
 							return (
 								<li key={entry.id} className="hue-food-candidate">
 									<span className="hue-food-row-main">
@@ -651,7 +681,7 @@ export function FoodSurvey({
 										<span className="hue-food-meta">
 											{copy.servingHours}:{" "}
 											{serving?.serving
-												? servingLabel(serving.serving)
+												? `${dishLabel(serving.dishId)} · ${servingLabel(serving.serving)}`
 												: copy.servingUnknown}
 										</span>
 										<span className="hue-food-tag">{copy.candidateTag}</span>
@@ -787,7 +817,12 @@ export function FoodSurvey({
 				aria-labelledby={`${uid}-form`}
 			>
 				<h4 id={`${uid}-form`}>{copy.formHeading}</h4>
-				<p className="hue-food-hint">{copy.formHint}</p>
+				<p className="hue-food-hint">
+					{copy.formHint}{" "}
+					{locale === "vi"
+						? "Lưu lại cùng quán, món, khẩu phần, đơn vị và ngày sẽ cập nhật giá cũ. Nhập giá bằng chữ số, không có dấu phân cách."
+						: "Saving the same venue, dish, portion, unit and day updates its price. Enter digits without separators."}
+				</p>
 				<div className="hue-food-grid">
 					<label>
 						<span>{copy.placeLabel}</span>
@@ -1117,7 +1152,11 @@ export function FoodSurvey({
 												<td>
 													{portions.find(
 														(entry) => entry.id === group.portion,
-													)?.[locale] ?? group.portion}
+													)?.[locale] ?? group.portion}{" "}
+													/{" "}
+													{priceUnits.find((unit) => unit.id === group.unit)?.[
+														locale
+													] ?? group.unit}
 												</td>
 												<td>{wardLabel(ward.ward)}</td>
 												<td>{formatNumber(locale, ward.n)}</td>
