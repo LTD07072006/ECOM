@@ -26,7 +26,7 @@ const vi = {
 		wards: "Địa bàn",
 		roads: "Tuyến đường",
 		pois: "Địa điểm",
-		companies: "Doanh nghiệp",
+		companies: "Cơ sở kinh doanh",
 		city: "Thành phố",
 	},
 	groupLabel: (name: string, count: string) => `${name} · ${count}`,
@@ -63,7 +63,7 @@ const en: typeof vi = {
 		wards: "Wards",
 		roads: "Routes",
 		pois: "Places",
-		companies: "Companies",
+		companies: "Business sites",
 		city: "City",
 	},
 	groupLabel: (name: string, count: string) => `${name} · ${count}`,
@@ -428,8 +428,8 @@ export function HueSearch({
 				<summary>{t.hint}</summary>
 				{t.segmentHint}{" "}
 				{locale === "vi"
-					? "Chấm xanh: địa điểm · Vòng tím: công ty · Tên địa điểm từ mức 13. Chạm điểm chồng để chọn."
-					: "Blue dots: places · Purple rings: companies · Place labels from zoom 13. Tap overlapping points to choose."}
+					? "Chấm xanh: địa điểm · Vòng tím: cơ sở kinh doanh · Tên địa điểm từ mức 13. Chạm điểm chồng để chọn."
+					: "Blue dots: places · Purple rings: business sites · Place labels from zoom 13. Tap overlapping points to choose."}
 			</details>
 		</section>
 	);

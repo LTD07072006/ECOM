@@ -42,7 +42,7 @@ const kindDetail = {
 	wards: "Phường, xã",
 	roads: "Đường, kiệt",
 	pois: "Địa điểm",
-	companies: "Điểm công ty",
+	companies: "Cơ sở kinh doanh",
 } satisfies Record<SearchKind, string>;
 
 function detailFor(kind: SearchKind, feature: GeoJSON.Feature): string {
