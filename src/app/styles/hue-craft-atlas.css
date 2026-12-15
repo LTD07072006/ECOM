@@ -1,0 +1,484 @@
+/* HUE-36–39 craft, OCOP and value-chain atlas: full-width boards under the map. */
+.hue-craft {
+	display: grid;
+	gap: 0.75rem;
+	inline-size: 100%;
+	min-inline-size: 0;
+	padding: 0.875rem 1rem 1rem;
+	color: var(--lane-ink);
+	background: var(--lane-card);
+	border: 1px solid var(--lane-rule);
+	border-radius: var(--lane-radius);
+}
+
+.hue-craft-head h2 {
+	margin: 0;
+	font-size: 0.8125rem;
+	font-weight: 600;
+	letter-spacing: 0.055em;
+	text-transform: uppercase;
+}
+
+.hue-craft-head .hue-hint {
+	max-inline-size: 82ch;
+}
+
+.hue-craft :where(a, button, input, select, summary, textarea):focus-visible {
+	outline: 2px solid var(--focus-ring);
+	outline-offset: 2px;
+}
+
+.hue-craft-counts {
+	margin: 0;
+	color: var(--lane-ink-2);
+	font-size: 0.8125rem;
+	font-variant-numeric: tabular-nums;
+}
+
+.hue-craft-filters {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: end;
+	gap: 0.5rem 0.9rem;
+	margin: 0;
+	padding: 0.625rem 0.75rem 0.75rem;
+	border: 1px solid var(--lane-rule);
+	border-radius: 8px;
+}
+
+.hue-craft-filters legend {
+	padding: 0 0.25rem;
+	color: var(--lane-ink-3);
+	font-size: 0.75rem;
+	font-weight: 600;
+	letter-spacing: 0.03em;
+	text-transform: uppercase;
+}
+
+.hue-craft-filters label {
+	display: grid;
+	gap: 0.25rem;
+	color: var(--lane-ink-3);
+	font-size: 0.75rem;
+	font-weight: 600;
+}
+
+.hue-craft-filters select,
+.hue-craft-filters input[type="text"],
+.hue-craft-filters input[type="date"],
+.hue-craft-filters input[type="url"],
+.hue-craft-note select,
+.hue-craft-note input {
+	min-block-size: var(--control-minor);
+	padding: 0 0.5rem;
+	color: var(--lane-ink);
+	font: inherit;
+	font-size: 0.8125rem;
+	background: var(--bg-card, var(--lane-card));
+	border: 1px solid var(--lane-rule-strong);
+	border-radius: 8px;
+}
+
+.hue-craft-check {
+	display: flex;
+	align-items: center;
+	gap: 0.4rem;
+	max-inline-size: 34rem;
+	color: var(--lane-ink-2);
+	font-size: 0.75rem;
+	font-weight: 500;
+	line-height: 1.4;
+}
+
+.hue-craft-show {
+	display: grid;
+	gap: 0.25rem;
+	margin-inline-start: auto;
+}
+
+.hue-craft-show button,
+.hue-craft-actions button,
+.hue-craft-note button,
+.hue-craft-card button,
+.hue-craft-notes button {
+	min-block-size: var(--control-minor);
+	padding: 0 0.7rem;
+	color: var(--lane-ink);
+	font: inherit;
+	font-size: 0.75rem;
+	font-weight: 600;
+	background: var(--lane-teal-tint);
+	border: 1px solid var(--lane-rule-strong);
+	border-radius: 8px;
+	cursor: pointer;
+}
+
+.hue-craft-show button:disabled {
+	color: var(--lane-ink-3);
+	background: var(--lane-surface);
+	cursor: not-allowed;
+}
+
+.hue-craft-show .hue-hint,
+.hue-craft-matches {
+	margin: 0;
+	max-inline-size: 44ch;
+	font-size: 0.7rem;
+}
+
+.hue-craft-matches {
+	color: var(--lane-ink-2);
+	font-variant-numeric: tabular-nums;
+}
+
+.hue-craft-tablewrap {
+	overflow-x: auto;
+}
+
+.hue-craft-table {
+	inline-size: 100%;
+	border-collapse: collapse;
+	font-size: 0.8125rem;
+}
+
+.hue-craft-table th,
+.hue-craft-table td {
+	padding: 0.4rem 0.55rem;
+	text-align: start;
+	vertical-align: top;
+	border-block-end: 1px solid var(--lane-rule);
+}
+
+.hue-craft-table thead th {
+	color: var(--lane-ink-3);
+	font-size: 0.7rem;
+	font-weight: 600;
+	letter-spacing: 0.03em;
+	text-transform: uppercase;
+}
+
+.hue-craft-table tbody th[scope="row"] {
+	font-weight: 600;
+}
+
+.hue-craft-table tr.is-open {
+	background: var(--lane-teal-tint);
+}
+
+.hue-craft-craft {
+	display: block;
+	color: var(--lane-ink-3);
+	font-size: 0.7rem;
+	font-weight: 500;
+}
+
+.hue-craft-roles,
+.hue-craft-sources,
+.hue-craft-notes,
+.hue-craft-months {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.hue-craft-roles li {
+	padding-block: 0.1rem;
+	font-size: 0.75rem;
+}
+
+.hue-craft-roles li[data-grade="verified"] {
+	color: var(--lane-teal-deep);
+	font-weight: 600;
+}
+
+.hue-craft-roles li[data-grade="fieldwork"] {
+	color: var(--lane-warning);
+}
+
+.hue-craft-roles li[data-grade="context"] {
+	color: var(--lane-ink-3);
+}
+
+.hue-craft-sources li {
+	padding-block: 0.1rem;
+	font-size: 0.75rem;
+	line-height: 1.35;
+}
+
+.hue-craft-sources span {
+	color: var(--lane-ink-3);
+	font-variant-numeric: tabular-nums;
+}
+
+.hue-craft a {
+	color: var(--lane-teal-deep);
+	text-decoration-thickness: 1px;
+	text-underline-offset: 2px;
+}
+
+.hue-craft-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.3rem;
+	min-inline-size: 13rem;
+}
+
+.hue-craft-missing {
+	margin: 0;
+	color: var(--lane-ink-3);
+	font-size: 0.72rem;
+	font-style: italic;
+}
+
+.hue-craft-board {
+	display: grid;
+	gap: 0.5rem;
+	padding-block-start: 0.75rem;
+	border-block-start: 1px solid var(--lane-rule);
+}
+
+.hue-craft-board h3 {
+	margin: 0;
+	font-size: 0.8125rem;
+	font-weight: 600;
+	letter-spacing: 0.03em;
+}
+
+.hue-craft-board .hue-hint {
+	max-inline-size: 82ch;
+}
+
+.hue-craft-cards {
+	display: grid;
+	gap: 0.6rem;
+	grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+}
+
+.hue-craft-card {
+	display: grid;
+	gap: 0.5rem;
+	justify-items: start;
+	padding: 0.65rem 0.75rem 0.75rem;
+	background: var(--lane-surface);
+	border: 1px solid var(--lane-rule);
+	border-radius: 8px;
+}
+
+.hue-craft-card h4 {
+	margin: 0;
+	font-size: 0.8125rem;
+	font-weight: 600;
+}
+
+.hue-craft-card dl {
+	display: grid;
+	gap: 0.35rem;
+	margin: 0;
+	font-size: 0.75rem;
+}
+
+.hue-craft-card dt {
+	color: var(--lane-ink-3);
+	font-size: 0.7rem;
+	font-weight: 600;
+	letter-spacing: 0.02em;
+	text-transform: uppercase;
+}
+
+.hue-craft-card dd {
+	margin: 0.1rem 0 0;
+	line-height: 1.4;
+}
+
+.hue-craft-card dd button {
+	margin-inline-start: 0.4rem;
+}
+
+.hue-craft-months {
+	display: grid;
+	gap: 0.15rem;
+	grid-template-columns: repeat(auto-fit, minmax(4.6rem, 1fr));
+}
+
+.hue-craft-months li {
+	padding: 0.15rem 0.3rem;
+	font-size: 0.7rem;
+	font-variant-numeric: tabular-nums;
+	border-radius: 5px;
+	background: var(--lane-card);
+	border: 1px solid var(--lane-rule);
+}
+
+.hue-craft-months li span {
+	display: block;
+	color: var(--lane-ink-3);
+	font-size: 0.63rem;
+	line-height: 1.25;
+}
+
+.hue-craft-months li[data-state="in-season"] {
+	color: var(--lane-teal-deep);
+	border-color: var(--lane-teal);
+}
+
+.hue-craft-months li[data-state="out-of-season"] {
+	color: var(--lane-ink-3);
+}
+
+.hue-craft-link {
+	font-size: 0.74rem;
+}
+
+.hue-craft-link.is-solid {
+	text-decoration: underline;
+	text-decoration-color: var(--lane-teal);
+}
+
+.hue-craft-link.is-dashed {
+	text-decoration: underline dashed var(--lane-warning);
+	text-underline-offset: 3px;
+}
+
+.hue-craft-legendline {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.35rem 0.6rem;
+	margin: 0;
+	color: var(--lane-ink-3);
+	font-size: 0.72rem;
+}
+
+.hue-craft-note fieldset {
+	display: grid;
+	gap: 0.5rem;
+	margin: 0;
+	padding: 0.6rem 0.75rem 0.75rem;
+	border: 1px solid var(--lane-rule);
+	border-radius: 8px;
+}
+
+.hue-craft-note legend {
+	padding: 0 0.25rem;
+	color: var(--lane-ink-3);
+	font-size: 0.72rem;
+	font-weight: 600;
+	letter-spacing: 0.03em;
+	text-transform: uppercase;
+}
+
+.hue-craft-note label {
+	display: grid;
+	gap: 0.25rem;
+	color: var(--lane-ink-3);
+	font-size: 0.72rem;
+	font-weight: 600;
+}
+
+.hue-craft-note input[type="text"],
+.hue-craft-note input[type="url"],
+.hue-craft-note input[type="date"] {
+	max-inline-size: 30rem;
+}
+
+.hue-craft-note button[type="submit"] {
+	justify-self: start;
+}
+
+.hue-craft-message {
+	min-block-size: 1.1rem;
+	margin: 0.35rem 0 0;
+	color: var(--lane-warning);
+	font-size: 0.75rem;
+	font-weight: 600;
+}
+
+.hue-craft-notes li {
+	padding: 0.3rem 0;
+	font-size: 0.75rem;
+	line-height: 1.4;
+	border-block-end: 1px solid var(--lane-rule);
+}
+
+.hue-craft-notes button {
+	margin-inline-start: 0.35rem;
+	color: var(--lane-danger);
+	background: var(--lane-danger-tint);
+	border-color: var(--lane-danger-rule);
+}
+
+.hue-craft-legend {
+	display: grid;
+	gap: 0.3rem;
+	margin: 0;
+	font-size: 0.75rem;
+}
+
+.hue-craft-legend div {
+	display: grid;
+	grid-template-columns: minmax(7rem, auto) 1fr;
+	gap: 0.6rem;
+}
+
+.hue-craft-legend dt {
+	color: var(--lane-ink);
+	font-weight: 600;
+}
+
+.hue-craft-legend dd {
+	margin: 0;
+	color: var(--lane-ink-2);
+}
+
+.hue-craft-limits {
+	margin: 0;
+	max-inline-size: 88ch;
+	color: var(--lane-ink-2);
+	font-size: 0.72rem;
+	line-height: 1.45;
+}
+
+.hue-craft-method {
+	font-size: 0.75rem;
+}
+
+.hue-craft-method summary {
+	color: var(--lane-teal-deep);
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.hue-craft-method dl {
+	display: grid;
+	gap: 0.4rem;
+	margin: 0.5rem 0 0;
+}
+
+.hue-craft-method dt {
+	font-weight: 600;
+}
+
+.hue-craft-method dd {
+	margin: 0.1rem 0 0;
+	color: var(--lane-ink-2);
+	line-height: 1.45;
+}
+
+.hue-visually-hidden {
+	position: absolute;
+	inline-size: 1px;
+	block-size: 1px;
+	margin: -1px;
+	padding: 0;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+	border: 0;
+}
+
+@media (max-width: 720px) {
+	.hue-craft-legend div {
+		grid-template-columns: 1fr;
+		gap: 0;
+	}
+}
