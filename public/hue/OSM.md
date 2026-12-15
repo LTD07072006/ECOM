@@ -7,7 +7,7 @@ Ba tệp trong thư mục này: `roads.geojson`, `pois.geojson`, `companies.geoj
 ## Nguồn và giấy phép
 
 - Đường: [HOT, `roads.parquet` của VNM](https://production-raw-data-api.s3.amazonaws.com/ISO3/VNM/_layers/osm/roads.parquet), ảnh chụp tệp 03/12/2026, CRS84.
-- Địa điểm: [HOT, `points_of_interest.parquet` của VNM](https://production-raw-data-api.s3.amazonaws.com/ISO3/VNM/_layers/osm/points_of_interest.parquet), cùng ảnh chụp.
+- Địa điểm: [HOT, `points_of_interest.parquet` của VNM](https://production-raw-data-api.s3.amazonaws.com/ISO3/VNM/_layers/osm/points_of_interest.parquet), cùng ảnh chụp. Các trường `opening_hours`, `addr_full`, `addr_housenumber`, `addr_street` lấy nguyên từ ảnh chụp này.
 - Địa giới để cắt: [OCHA COD-AB Việt Nam, bản 1 hiệu lực 18/02/2026](https://data.humdata.org/dataset/cod-ab-vnm), [CC BY 3.0 IGO](https://creativecommons.org/licenses/by/3.0/igo/), 40 đa giác cấp xã/phường của `adm1_pcode=VNM.011`. Chỉ dùng để cắt hình học và gán phường, không phải phân định pháp lý.
 - Mã phường 5 chữ số: [`data/sprint1/administration.json`](../../data/sprint1/administration.json) (Cục Thống kê), ghép tên chuẩn hóa trong mã cha `46`. Không coi `VNM.011` hay `VN411` là mã Việt Nam.
 
@@ -37,37 +37,71 @@ Tệp đệm dùng cho lần dựng này (sha256): `hue_roads_vn411.parquet` `59
 uv run --with duckdb --with shapely scripts/hue/osm.py
 ```
 
-Mặc định đọc tệp đệm trong thư mục tạm (`HUE46_CACHE`, `HUE46_ADMIN` để đổi chỗ), ghi đè ba tệp trong `public/hue/`. Không lấy mẫu, không cắt tỉa theo số lượng: mọi đoạn và điểm thỏa điều kiện đều có trong tệp. Tọa độ làm tròn 7 chữ số thập phân (khoảng 1 cm).
+Mặc định đọc tệp đệm trong thư mục tạm (`HUE46_CACHE`, `HUE46_ADMIN` để đổi chỗ), ghi đè ba tệp trong `public/hue/`. `--out` trỏ sang thư mục khác để so sánh trước khi thay tệp. Không lấy mẫu, không cắt tỉa theo số lượng: mọi đoạn và điểm thỏa điều kiện đều có trong tệp. Tọa độ làm tròn 7 chữ số thập phân (khoảng 1 cm). Chạy lại trên cùng ảnh chụp cho ra tệp giống từng byte.
 
 ## Phương pháp
 
 - **Ghép phường.** Chuẩn hóa tên OCHA và tên danh mục (bỏ dấu, chữ thường, bỏ tiền tố `Phường`/`Xã`/`Đặc khu`), được 40/40 mã. Hợp 40 đa giác thành đường bao thành phố để cắt; không thay hình học OCHA bằng tâm hay đa giác ước lượng.
 - **Đường.** Giao từng đoạn với hợp 40 đa giác; 30.444 đoạn còn lại, trong đó 27.391 đoạn không tên vẫn giữ. 548 đoạn nằm ngoài thành phố mới và 54 đối tượng nguồn có hình dạng vùng (không phải tuyến) bị loại. `kind` lấy từ `highway`. Chỉ `LineString`/`MultiLineString` được ghi nên tệp không có hình vùng.
 - **Kiệt, ngõ, ngách, hẻm.** `alley=true` khi tên có từ `kiệt`, `ngõ`, `ngách` hoặc `hẻm` (hoặc dạng không dấu `kiet`, `ngach`, `hem`). Phải có nội dung theo sau từ chỉ kiệt để tránh nhận nhầm các tên như Võ Văn Kiệt, Lý Thường Kiệt. So khớp giữ dấu vì `ngõ` và `Ngô` cùng thành `ngo` khi bỏ dấu. Cách này chỉ nhận diện theo tên: 259 đoạn được đánh dấu, còn lối đi không tên thì không; đường dân cư hay đường dịch vụ không mặc nhiên là kiệt.
-- **Địa điểm.** Giữ 2.936 điểm nằm trong thành phố, kể cả điểm không tên (1.185). 34 node "Công ty" được tách riêng, không nằm trong tệp này. `kind` lấy lần lượt `amenity`, `shop`, `tourism`, `man_made`; `ward` là mã 5 chữ số của đa giác OCHA chứa điểm (38/40 phường có ít nhất một điểm). Nguồn có 542 đối tượng dạng vùng: mỗi vùng được thay bằng một điểm nằm **bên trong chính vùng đó** (`representative_point`, không phải tâm hình học); 43 đối tượng dạng tuyến và 20 đối tượng ngoài thành phố bị loại. `id` giữ nguyên `node/…`, `way/…`, `relation/…` để tra ngược OSM.
-- **Công ty.** Lọc 34 đối tượng có tên bắt đầu "Công ty" (không phân biệt hoa thường), nhóm theo tên chuẩn hóa được 17 tên. Mỗi tên giữ **một node thật**: node có số OSM nhỏ nhất, tọa độ không đổi, `kind` từ `shop`/`man_made`, `ward` theo đa giác chứa node. Đây là mẫu địa điểm thiên về tôn thép, không phải danh bạ đầy đủ, không xác nhận trụ sở, tình trạng pháp lý hay hoạt động. Không gán tâm xã cho công ty.
+- **Địa điểm.** Giữ 2.936 điểm nằm trong thành phố, kể cả điểm không tên (1.185). 34 node "Công ty" được tách sang tệp công ty, không nằm trong tệp này. `kind` lấy lần lượt `amenity`, `shop`, `tourism`, `man_made`; `ward` là mã 5 chữ số của đa giác OCHA chứa điểm (38/40 phường có ít nhất một điểm). Nguồn có 542 đối tượng dạng vùng: mỗi vùng được thay bằng một điểm nằm **bên trong chính vùng đó** (`representative_point`, không phải tâm hình học), đánh dấu `representative=true` và `verification="representative"`; 43 đối tượng dạng tuyến và 20 đối tượng ngoài thành phố bị loại. `id` giữ nguyên `node/…`, `way/…`, `relation/…` để tra ngược OSM.
+- **Địa chỉ, giờ mở cửa.** `address` lấy `addr_full` khi nguồn có; nếu không, ghép số nhà với tên đường khi có tên đường (575 điểm). Điểm chỉ có số nhà mà không có tên đường thì để `address=null` vì số nhà một mình không phải địa chỉ. `openingHours` lấy nguyên `opening_hours` (292 điểm). Không suy đoán giờ mở cửa hay địa chỉ từ tên điểm.
+- **Cơ sở thương mại.** `establishment=true` chỉ khi hội đủ ba điều kiện từ nguồn: có tên, có `addr_street`, và ngành là thương mại — `shop`, hoặc `amenity` thuộc nhóm ăn uống/tài chính/nhiên liệu/nhà thuốc/chợ/dịch vụ, hoặc `tourism` lưu trú. Được 456 điểm (quán cà phê 130, nhà hàng 127, khách sạn 64, …). Đây là điểm trên bản đồ, không phải pháp nhân hay cơ sở đã đăng ký; `companies.geojson` là tệp riêng và không trùng `id`.
+- **Công ty.** Lọc 34 node có tên bắt đầu "Công ty" (không phân biệt hoa thường), nhóm theo tên chuẩn hóa được 17 tên. Mỗi tên giữ **một node tham chiếu**: node có số OSM nhỏ nhất, tọa độ không đổi, `kind` từ `shop`/`man_made`, `ward` theo đa giác chứa node. 15 tên có hai node trùng cả tên lẫn tọa độ nên cả hai `id` nguồn được ghi trong `sourceIds` của cùng một feature. 2 tên còn lại có node thứ hai ở tọa độ khác: node đó thành feature riêng `sample=false`, `verification="review"`, không gộp theo tên và không suy ra chi nhánh hay pháp nhân. Tệp có 19 feature cho đủ 34 node. `address` lấy `addr_full` của nguồn, không hình thành địa chỉ mới. Đây là mẫu địa điểm thiên về tôn thép, không xác nhận trụ sở, tình trạng pháp lý hay hoạt động. Không gán tâm xã cho công ty.
 
 | Lớp | Nguồn | Ngoài thành phố | Loại khác | Trong tệp |
 | --- | --- | --- | --- | --- |
 | Đường | 31.046 | 548 | 54 (hình vùng) | 30.444 (3.053 có tên, 259 kiệt/ngõ/ngách/hẻm) |
-| Địa điểm | 3.033 | 20 | 43 (hình tuyến), 34 (công ty) | 2.936 (542 từ hình vùng, 1.185 không tên) |
-| Công ty | 34 node | 0 | 17 node trùng tên | 17 |
+| Địa điểm | 3.033 | 20 | 43 (hình tuyến), 34 (công ty) | 2.936 (542 từ hình vùng, 1.185 không tên, 456 cơ sở thương mại) |
+| Công ty | 34 node | 0 | 2 node cùng tên khác tọa độ (cần duyệt) | 19 (17 mẫu + 2 cần duyệt) |
+
+## Trùng tọa độ và cần duyệt
+
+Không gộp đối tượng theo tên: mỗi đối tượng nguồn vẫn là một feature và giữ `id` riêng, người dùng phải chọn được từng điểm. Có 5 nhóm điểm trong `pois.geojson` dùng chung một tọa độ; 4 nhóm trùng cả tên. Cả 10 điểm đều `verification="review"`. Bốn trường hợp có tên được rà riêng:
+
+| Tên | Hai `id` nguồn | Tọa độ dùng chung | Xử lý |
+| --- | --- | --- | --- |
+| Hộ Kinh Doanh Hương Toàn (`trade`) | `node/14305328595`, `node/14305374229` | 107.518412, 16.481214 | Giữ cả hai feature, chờ đối chiếu thực địa |
+| Nhà Máy Tôn Bảo Khánh Thủy Dương (`works`) | `node/14305374233`, `node/14305328599` | 107.609416, 16.438509 | Giữ cả hai feature, chờ đối chiếu thực địa |
+| Doanh Nghiệp Tư Nhân Kim Thuận (`trade`) | `node/14305328596`, `node/14305374230` | 107.558191, 16.492516 | Giữ cả hai feature, chờ đối chiếu thực địa |
+| Nhà Máy Cán Tôn Dương Khánh (`works`) | `node/14305346306`, `node/14305374240` | 107.741218, 16.425097 | Giữ cả hai feature, chờ đối chiếu thực địa |
+| (không tên, `motorcycle_repair`) | `node/14285469201` ("Sua xe Thao"), `node/14285427601` | 108.0089701, 16.2705082 | Giữ cả hai, không gộp theo tên gần giống |
+
+Hai nhóm công ty cùng tên ở tọa độ khác cũng không gộp, và cũng không được coi là chi nhánh:
+
+| Tên | Node tham chiếu (`sample=true`) | Node cần duyệt (`sample=false`) | Ghi chú |
+| --- | --- | --- | --- |
+| Công Ty TNHH Hùng Huy Group (NMT Phượng Nông) | `node/14305328590` (107.765398, 16.351182) | `node/14305374224` (107.7267017, 16.3698093) | Cùng `addr_full` trong nguồn, khác tọa độ |
+| Công Ty TNHH Tôn Thép Vật Liệu Xây Dựng Dương Phát | `node/14305346303` (107.628402, 16.491218) | `node/14305374237` (107.5957913, 16.514032) | Cùng `addr_full` trong nguồn, khác tọa độ |
 
 ## Thuộc tính
 
 `roads.geojson`: `id` (chuỗi, `way/…`, duy nhất trong tệp), `name` (chuỗi, rỗng nếu không tên), `kind` (giá trị `highway`), `alley` (boolean).
 
-`pois.geojson`, `companies.geojson`: `id` (`node/…`, `way/…`, `relation/…`), `name` (chuỗi, rỗng nếu không tên), `kind` (chuỗi, có thể rỗng), `ward` (mã 5 chữ số). Hình học là `Point`.
+`pois.geojson`: `id` (`node/…`, `way/…`, `relation/…`), `name` (chuỗi, rỗng nếu không tên), `kind` (chuỗi, có thể rỗng), `ward` (mã 5 chữ số), `address` (chuỗi hoặc `null`), `openingHours` (chuỗi hoặc `null`), `representative` (boolean, `true` khi điểm thay cho một đối tượng dạng vùng), `establishment` (boolean, xem mục Phương pháp), `verification` (xem bên dưới), `sourceIds` (mảng chuỗi, hiện có một phần tử bằng `id`). Hình học là `Point`.
+
+`companies.geojson`: `id` (`node/…`), `name`, `kind`, `ward`, `address` (chuỗi hoặc `null`), `sample` (boolean: `true` cho 17 node tham chiếu, `false` cho node cùng tên khác tọa độ), `verification`, `sourceIds` (mảng chuỗi; 15 nhóm trùng tên và tọa độ có hai phần tử). Hình học là `Point`.
+
+`verification` dùng ba mức, chỉ mô tả cách có được điểm chứ không phải đã xác minh thực địa:
+
+- `unverified`: một điểm OSM, chưa đối chiếu ngoài hiện trường.
+- `representative`: điểm nằm trong vùng của chính đối tượng dạng vùng, không phải cổng hay lối vào.
+- `review`: dùng chung tọa độ với điểm khác trong cùng tệp, hoặc cùng tên công ty ở tọa độ khác; giữ nguyên để rà soát.
 
 `id` không ổn định theo thời gian: OSM có thể sửa, gộp hoặc xóa đối tượng, nên chỉ dùng để tra cứu tại ảnh chụp 03/12/2026.
 
 ## Kiểm tra
 
-`tests/features/hue-osm.test.ts` kiểm tra cấu trúc, kiểu thuộc tính, `id` duy nhất trong từng tệp, quan hệ giữa `alley` và tên, việc tách 17 công ty khỏi địa điểm, và khoảng tọa độ của Huế. Chạy `bun test tests/features/hue-osm.test.ts`.
+`tests/features/hue-osm.test.ts` kiểm tra cấu trúc, kiểu thuộc tính, `id` duy nhất trong từng tệp, quan hệ giữa `alley` và tên, việc giữ đủ 34 node công ty qua `sourceIds`, việc không gộp điểm trùng tọa độ, mức `verification`, và khoảng tọa độ của Huế. `tests/features/hue-osm-import.test.ts` chạy lại `scripts/hue/osm.py` khi có tệp đệm và `uv`, rồi so `pois.geojson` và `companies.geojson` với tệp đã phát hành từng byte.
+
+Các con số 30.444 / 259 / 2.936 / 1.185 / 19 / 17 / 34 / 456 trong bộ kiểm thử gắn với ảnh chụp 03/12/2026 thành một khối `SNAPSHOT`; ảnh chụp mới cập nhật khối đó. Quy tắc luôn đúng (giữ mọi `id` nguồn, không gộp theo tên, không suy ra pháp nhân) được kiểm riêng, không phụ thuộc số lượng.
+
+Chạy `bun test tests/features/hue-osm.test.ts tests/features/hue-osm-import.test.ts`.
 
 ## Hạn chế
 
 - Đếm theo ảnh chụp; thiếu đối tượng nghĩa là thiếu dữ liệu OSM, không chứng minh thiếu dịch vụ.
 - Điểm đại diện của đối tượng vùng nằm trong vùng nhưng không phải vị trí cửa hay lối vào.
+- `establishment` và `companies` là hai cách nhìn khác nhau: một bên là điểm thương mại có tên đường trong OSM, một bên là mẫu điểm có tên "Công ty". Không cộng hai tệp để ra số doanh nghiệp; chưa có mã doanh nghiệp, ngành đăng ký hay tình trạng hoạt động.
 - 40 phường theo OCHA và mã danh mục 2025 là hai nguồn khác nhau; sai khác địa giới đã ghi trong [khảo sát thị trường](../../docs/research/hue-market-research.md).
 - Chưa đối chiếu lớp trụ sở doanh nghiệp của GIS Huế (lớp 191); không dùng số hiệu ở đó như số doanh nghiệp.
