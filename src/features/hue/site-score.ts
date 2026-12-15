@@ -473,6 +473,7 @@ export type SiteResult = {
 	percentiles: Pillars | null;
 	score: number | null;
 	reason: "missing" | "outside" | "sparse" | null;
+	referenceSize: number;
 	sampleSize: number;
 };
 
@@ -489,6 +490,7 @@ function blank(pin: SitePin, reason: SiteResult["reason"]): SiteResult {
 		score: null,
 		reason,
 		sampleSize: 0,
+		referenceSize: 0,
 	};
 }
 
@@ -507,7 +509,8 @@ function scoreOne(
 	sector: Sector,
 	radiusKm: number,
 ): SiteResult {
-	if (!finitePin(pin) || !(radiusKm > 0)) return blank(pin, "missing");
+	if (!finitePin(pin) || ![0.5, 1, 2].includes(radiusKm))
+		return blank(pin, "missing");
 	if (!data.wards || !data.pois || !data.roads) return blank(pin, "missing");
 
 	const point: Coordinates = { lon: pin.lon, lat: pin.lat };
@@ -529,14 +532,20 @@ function scoreOne(
 		score: null,
 		reason: null,
 		sampleSize: raw.sampleSize,
+		referenceSize: 0,
 	};
 
 	// No recorded POI in the circle is missing coverage, not weak competition.
 	if (raw.sampleSize === 0) return { ...result, reason: "sparse" };
 	// A ward with no profile density cannot carry the demand pillar.
-	if (raw.demand === null) return { ...result, reason: "missing" };
+	if (raw.demand === null || raw.companies === null || !data.city)
+		return { ...result, reason: "missing" };
+	if (!raw.main && !raw.local) return { ...result, reason: "sparse" };
 
 	const samples = referenceSamples(data, sector, radiusKm);
+	result.referenceSize = samples.length;
+	if (!samples.some((sample) => sample.ward === ward.code))
+		return { ...result, reason: "sparse" };
 	if (samples.length < minReferenceSamples)
 		return { ...result, reason: "sparse" };
 
@@ -604,7 +613,7 @@ export type GapRow = {
 export const gapZeroColor = "#e8b364";
 
 /**
- * Sector POIs per 10,000 residents for every published ward (HUE-21 gap view).
+ * Residents per recorded sector POI for every published ward (HUE-21 gap view).
  *
  * `missing` is absent coverage — no POI layer, no point at all in the ward, or no
  * profile population — and is never drawn as an empty market. `zero` is a ward
@@ -638,13 +647,13 @@ export function marketGaps(data: Data, sector: Sector): GapRow[] {
 			};
 		}
 		const count = counts.get(cell.code) ?? 0;
-		if (count === 0) {
+		if (count === 0 && population && population > 0) {
 			return {
 				code: cell.code,
 				name: cell.name,
 				population,
 				count: 0,
-				ratio: population && population > 0 ? 0 : null,
+				ratio: null,
 				color: gapZeroColor,
 				status: "zero",
 			};
@@ -665,7 +674,7 @@ export function marketGaps(data: Data, sector: Sector): GapRow[] {
 			name: cell.name,
 			population,
 			count,
-			ratio: (count * 10000) / population,
+			ratio: population / count,
 			color: wardMissingColor,
 			status: "known",
 		};

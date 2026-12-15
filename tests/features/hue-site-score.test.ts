@@ -181,6 +181,7 @@ function gridData(overrides: Partial<Data> = {}): Data {
 		wards: collection(wards),
 		roads: collection(roads),
 		pois: collection(pois),
+		companies: collection([]),
 		...overrides,
 	};
 }
@@ -317,7 +318,14 @@ describe("scoreSites arithmetic", () => {
 		expect(result.companies).toBe(1);
 		expect(result.reason).toBeNull();
 
-		const [withoutLayer] = scoreSites(data, [centre], "food", radius);
+		const [withoutLayer] = scoreSites(
+			{ ...data, companies: undefined },
+			[centre],
+			"food",
+			radius,
+		);
+		expect(withoutLayer.reason).toBe("missing");
+		expect(withoutLayer.score).toBeNull();
 		expect(withoutLayer.companies).toBeNull();
 		expect(withoutLayer.proxy).toBe(7853.98);
 	});
@@ -526,7 +534,7 @@ describe("marketGaps", () => {
 		wardFeature("30006", "Phường F", lon0, lat0, 10000),
 	];
 	const points: GeoJSON.Feature[] = [
-		// A: three food points, ratio 3 per 10,000.
+		// A: three food points for 10,000 people.
 		pointFeature("a1", "restaurant", lon0, lat0, { ward: "30001" }),
 		pointFeature("a2", "cafe", lon0, lat0, { ward: "30001" }),
 		pointFeature("a3", "bar", lon0, lat0, { ward: "30001" }),
@@ -564,24 +572,23 @@ describe("marketGaps", () => {
 
 		const zero = byCode.get("30002");
 		expect(zero?.count).toBe(0);
-		expect(zero?.ratio).toBe(0);
+		expect(zero?.ratio).toBeNull();
 		expect(zero?.status).toBe("zero");
 		expect(zero?.color).toBe(gapZeroColor);
 		expect(gapZeroColor).toBe("#e8b364");
 
 		const known = byCode.get("30001");
 		expect(known?.count).toBe(3);
-		expect(known?.ratio).toBe(3);
+		expect(known?.ratio).toBeCloseTo(10000 / 3);
 		expect(known?.status).toBe("known");
 	});
 
 	test("known ratios take the four ward tint quartiles", () => {
 		const gaps = marketGaps(data, "food");
 		const byCode = new Map(gaps.map((row) => [row.code, row]));
-		// Known ratios: F 1, A 3, E 5.
-		expect(byCode.get("30006")?.color).toBe(wardTint(0, 4));
+		expect(byCode.get("30005")?.color).toBe(wardTint(0, 4));
 		expect(byCode.get("30001")?.color).toBe(wardTint(1, 4));
-		expect(byCode.get("30005")?.color).toBe(wardTint(2, 4));
+		expect(byCode.get("30006")?.color).toBe(wardTint(2, 4));
 	});
 
 	test("no POI layer leaves every ward missing", () => {
@@ -714,6 +721,7 @@ describe("published snapshot", () => {
 		const results = scoreSites(published, pins, "food", radiusKm);
 		results.forEach((result, index) => {
 			expect(result.sampleSize).toBe(expected[index].sampleSize);
+			expect(result.referenceSize).toBe(38);
 			expect(result.competitors).toBe(expected[index].competitors);
 			expect(result.companies).toBe(expected[index].companies);
 			expect(result.main).toBe(expected[index].main);
@@ -818,7 +826,7 @@ describe("published market gaps", () => {
 		}
 	});
 
-	test("a known ratio is the sector count per 10,000 residents", () => {
+	test("a known ratio is the population per recorded sector POI", () => {
 		for (const row of marketGaps(published, "food")) {
 			if (
 				row.status !== "known" ||
@@ -826,7 +834,7 @@ describe("published market gaps", () => {
 				row.count === null
 			)
 				continue;
-			expect(row.ratio).toBeCloseTo((row.count * 10000) / row.population, 9);
+			expect(row.ratio).toBeCloseTo(row.population / row.count, 9);
 		}
 	});
 
