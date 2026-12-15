@@ -153,6 +153,10 @@
 }
 
 @media (max-width: 40rem) {
+	.hue-toolbox:not([open]) > summary {
+		inset-block-end: auto;
+		inset-block-start: 5.75rem;
+	}
 	.hue-tools-panel {
 		inset-inline: 0.5rem;
 		max-inline-size: none;

@@ -657,6 +657,22 @@ describe("PointControls and PointDetail markup", () => {
 		expect(html).toContain('aria-pressed="false"');
 	});
 
+	test("shows all contributing OSM ids once without unsafe links", () => {
+		const feature = {
+			...selected.feature,
+			properties: {
+				...selected.feature.properties,
+				sourceIds: ["node/11", "way/99", "way/99", "javascript:alert(1)", 3],
+			},
+		};
+		const html = render(
+			"vi",
+			createElement(PointDetail, { selection: { ...selected, feature }, data }),
+		);
+		expect(html.split("openstreetmap.org/way/99")).toHaveLength(2);
+		expect(html).not.toContain("javascript:");
+		expect(html.indexOf("WGS84")).toBeLessThan(html.indexOf("Mã doanh nghiệp"));
+	});
 	test("describes a company point with verification, source and sample note", () => {
 		const html = render(
 			"vi",

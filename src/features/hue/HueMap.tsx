@@ -6,6 +6,7 @@ import { useLocale } from "../../lib/i18n/provider";
 import { hueBasemapAttribution } from "./hue-basemap";
 import type { Basemap, MapProps, PointMode, Selection } from "./model";
 import { kindLabel } from "./points";
+import { wardNames } from "./roads";
 import {
 	createWemapRenderer,
 	type WemapHit,
@@ -315,6 +316,7 @@ export function HueMap({
 	}, [hover, data]);
 
 	// Each choice names its own source feature, so the list never invents a point.
+	const names = useMemo(() => wardNames(data), [data]);
 	const choices = useMemo(() => {
 		if (!overlap || overlap.scope !== overlapScope) return null;
 		const hits = overlap.hits.map((choice) => ({
@@ -500,7 +502,8 @@ export function HueMap({
 						position: "absolute",
 						insetBlockStart: "3rem",
 						insetInlineStart: "0.5rem",
-						maxInlineSize: "min(18rem, 78vw)",
+						maxInlineSize: "min(22rem, 92%, 78vw)",
+						overflowWrap: "anywhere",
 						padding: "0.5rem",
 						borderRadius: "0.5rem",
 						background: "var(--lane-card)",
@@ -526,7 +529,7 @@ export function HueMap({
 							padding: 0,
 							display: "grid",
 							gap: "0.25rem",
-							maxBlockSize: "40vh",
+							maxBlockSize: "min(35vh, 17rem)",
 							overflowY: "auto",
 						}}
 					>
@@ -537,10 +540,17 @@ export function HueMap({
 								: "";
 							const meta = [
 								choice.dataset === "companies"
-									? text.companyDataset
+									? props.sample === false
+										? locale === "vi"
+											? "Công ty · cần duyệt"
+											: "Company · needs review"
+										: text.companyDataset
 									: text.pointDataset,
 								kind,
-								props.ward ? String(props.ward) : "",
+								props.address,
+								props.ward
+									? (names.get(String(props.ward)) ?? String(props.ward))
+									: "",
 								choice.id,
 							]
 								.filter(Boolean)

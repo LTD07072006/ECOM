@@ -77,6 +77,45 @@
 	background: var(--lane-ink);
 	color: var(--lane-card);
 }
+.hue-search-scope {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.25rem;
+	margin-top: 0.45rem;
+}
+.hue-search-scope button {
+	flex: 1 1 auto;
+	color: var(--lane-ink);
+	border: 1px solid var(--lane-rule-strong);
+	border-radius: 6px;
+	background: var(--lane-card);
+	font-size: 0.8125rem;
+	min-height: 2.5rem;
+	cursor: pointer;
+}
+.hue-search-scope button[aria-pressed="true"] {
+	background: var(--lane-teal-tint);
+	border-color: var(--lane-teal-deep);
+	font-weight: 700;
+}
+.hue-search-scope button:disabled {
+	opacity: 0.55;
+	cursor: not-allowed;
+}
+.hue-search-scope [data-layer]::before {
+	content: "";
+	display: inline-block;
+	vertical-align: middle;
+	margin-right: 0.375rem;
+	border-radius: 50%;
+	width: 0.625rem;
+	height: 0.625rem;
+	background: #175fc1;
+}
+.hue-search-scope [data-layer="companies"]::before {
+	background: transparent;
+	border: 2px solid #862bab;
+}
 .hue-layout[data-placing="true"] canvas {
 	cursor: crosshair;
 }
@@ -124,6 +163,7 @@
 	margin: 0 auto;
 	grid-template-columns: minmax(0, 1fr);
 	grid-template-areas: "search" "stage";
+	margin-block-end: 1rem;
 }
 
 @media (max-width: 59.999rem) {
@@ -603,7 +643,7 @@
 		align-self: start;
 		grid-template-columns: minmax(0, 1fr) minmax(17rem, 20.5rem);
 		grid-template-areas: "map detail";
-		grid-template-rows: clamp(24rem, 62vh, 44rem);
+		grid-template-rows: clamp(25rem, calc(100dvh - 16rem), 52rem);
 	}
 
 	.hue-map {
@@ -703,6 +743,25 @@
 }
 
 @media (max-width: 37.5rem) {
+	.hue-lede,
+	.hue-rail > :first-child > .hue-field > span,
+	#hue-search-heading,
+	.hue-rail
+		> :first-child:has(input:placeholder-shown):not(:has(.hue-clear))
+		#hue-search-status {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+	.hue-hero .hue-field-nav {
+		width: 100%;
+		gap: 0.25rem;
+	}
+	.hue-hero .hue-field-nav button {
+		padding-inline: 0.375rem;
+	}
 	.hue-page {
 		padding: 0.75rem 0.75rem 2.5rem;
 	}
@@ -717,7 +776,7 @@
 	}
 
 	.hue-map {
-		scroll-margin-top: 4rem;
+		scroll-margin-top: 7rem;
 		min-height: 62vh;
 	}
 }

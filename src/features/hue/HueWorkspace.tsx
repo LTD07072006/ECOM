@@ -543,15 +543,6 @@ export function HueWorkspace({
 				</div>
 			</header>
 
-			{!field && (
-				<ScopeStats
-					raw={collections}
-					data={mapData}
-					selection={selection}
-					map={map}
-					onReset={resetScope}
-				/>
-			)}
 			<div
 				className="hue-layout"
 				data-field={field}
@@ -897,6 +888,15 @@ export function HueWorkspace({
 				</div>
 			</div>
 
+			{!field && (
+				<ScopeStats
+					raw={collections}
+					data={mapData}
+					selection={selection}
+					map={map}
+					onReset={resetScope}
+				/>
+			)}
 			{field && (
 				<FieldPanel
 					work={work}

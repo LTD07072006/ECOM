@@ -2,6 +2,79 @@ import { expect, test } from "@playwright/test";
 
 const base = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000";
 
+test("Huế puts the map before statistics and locates company and café sources", async ({
+	page,
+}) => {
+	test.setTimeout(90000);
+	await page
+		.context()
+		.addCookies([{ name: "ecom_locale", value: "vi", url: base }]);
+	for (const [width, height] of [
+		[1366, 768],
+		[390, 844],
+	]) {
+		await page.setViewportSize({ width, height });
+		await page.goto(`${base}/hue`);
+		await expect(page.locator(".hue-scope-stats")).toContainText("30.444", {
+			timeout: 30000,
+		});
+		const map = page.locator(".hue-map canvas");
+		await expect(map).toBeInViewport({ ratio: 0.55, timeout: 15000 });
+		const search = page.locator("#hue-search");
+		const detail = page.locator(".hue-detail");
+		for (const [scope, query, name, address, ward, coords, id] of [
+			[
+				"Công ty",
+				"nguyen danh",
+				"Nguyễn Danh",
+				"Cụm công nghiệp An Hòa",
+				"Hương An",
+				"16.48849, 107.54121",
+				"14305374217",
+			],
+			[
+				"Địa điểm",
+				"mot",
+				"Mọt",
+				"13 Kiệt 64 Nguyễn Công Trứ",
+				"Thuận Hóa",
+				"16.46958, 107.59834",
+				"9852477504",
+			],
+		]) {
+			await page
+				.locator(".hue-search-scope")
+				.getByRole("button", { name: scope, exact: true })
+				.click();
+			if (scope === "Công ty")
+				await expect(page.locator(".hue-results button")).toHaveCount(17);
+			await search.fill(query);
+			const option = page
+				.locator(".hue-results button")
+				.filter({ hasText: address })
+				.first();
+			await expect(option).toContainText(name);
+			await option.click();
+			await expect(page.locator(".hue-point-name")).toContainText(name);
+			await expect(detail.locator(".hue-focus")).toBeInViewport({ ratio: 1 });
+			for (const item of [address, ward, coords, "Chưa xác minh", "03/12/2026"])
+				await expect(detail).toContainText(item);
+			await expect(
+				detail.locator(`a[href="https://www.openstreetmap.org/node/${id}"]`),
+			).toHaveCount(1);
+			await expect(detail.locator(".hue-detail-bar button")).toBeInViewport({
+				ratio: 1,
+			});
+			await detail.locator(".hue-detail-bar button").click();
+		}
+		expect(
+			await page.evaluate(
+				() => document.documentElement.scrollWidth - innerWidth,
+			),
+		).toBeLessThanOrEqual(0);
+	}
+});
+
 test("Huế does not mount or call the chat assistant", async ({ page }) => {
 	const requests: string[] = [];
 	page.on("request", (request) => {

@@ -631,7 +631,10 @@ export function PointDetail({
 
 	const props = pointProperties(selection.feature);
 	const coordinates = coordinatesText(selection.feature);
-	const href = osmHref(props.id);
+	const ids = selection.feature.properties?.sourceIds;
+	const sources = [
+		...new Set([props.id, ...(Array.isArray(ids) ? ids : [])]),
+	].filter((id): id is string => typeof id === "string" && !!osmHref(id));
 	const map = mapHref(selection.feature);
 	const group = poiGroupById(poiGroup(props.kind));
 	const isSavedPoint = isSaved(saved, props.id);
@@ -707,15 +710,42 @@ export function PointDetail({
 					<dd>{props.address ?? copy.missing}</dd>
 				</div>
 				<div>
+					<dt>{copy.coordinates}</dt>
+					<dd>{coordinates ?? copy.missing}</dd>
+				</div>
+				<div>
+					<dt>{copy.verification}</dt>
+					<dd>
+						{verificationLabels[props.verification][locale]}{" "}
+						{selection.dataset === "companies" &&
+							`· ${props.sample ? copy.sample : copy.candidate}`}
+					</dd>
+				</div>
+				<div>
+					<dt>{copy.source} · 03/12/2026</dt>
+					<dd>
+						{sources.length
+							? sources.map((id, i) => (
+									<span key={id}>
+										{i > 0 ? " · " : ""}
+										<a
+											href={osmHref(id) ?? undefined}
+											target="_blank"
+											rel="noreferrer"
+										>
+											{id}
+										</a>
+									</span>
+								))
+							: props.id || copy.missing}
+					</dd>
+				</div>
+				<div>
 					<dt>{copy.openingHours}</dt>
 					<dd>{props.openingHours ?? copy.missing}</dd>
 				</div>
 				{selection.dataset === "companies" ? (
 					<>
-						<div>
-							<dt>{copy.verification}</dt>
-							<dd>{verificationLabels[props.verification][locale]}</dd>
-						</div>
 						<div>
 							<dt>{copy.enterpriseCode}</dt>
 							<dd>{props.enterpriseCode ?? copy.missing}</dd>
@@ -740,30 +770,12 @@ export function PointDetail({
 						</div>
 					</>
 				) : null}
-				<div>
-					<dt>{copy.coordinates}</dt>
-					<dd>{coordinates ?? copy.missing}</dd>
-				</div>
-				<div>
-					<dt>{copy.source} · OSM 03/12/2026</dt>
-					<dd>
-						{href ? <a href={href}>{props.id}</a> : props.id || copy.missing}
-					</dd>
-				</div>
 			</dl>
-			{selection.dataset === "pois" && (
-				<p className="hue-hint">
-					{verificationLabels[props.verification][locale]}
-				</p>
-			)}
+
 			{props.representative ? (
 				<p className="hue-hint">{copy.representative}</p>
 			) : null}
-			{selection.dataset === "companies" ? (
-				<p className="hue-hint">
-					{props.sample ? copy.sample : copy.candidate}
-				</p>
-			) : null}
+
 			<div className="hue-tools">
 				{coordinates ? (
 					<button type="button" onClick={() => void copyCoordinates()}>

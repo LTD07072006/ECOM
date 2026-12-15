@@ -465,7 +465,11 @@ function groupRows(rows: readonly HueRow[]): HueGroup[] {
 export function searchHue(
 	index: readonly HueEntry[],
 	query: string,
-	options: { page?: number; pageSize?: number } = {},
+	options: {
+		page?: number;
+		pageSize?: number;
+		scope?: "pois" | "companies";
+	} = {},
 ): HueSearchPage {
 	const pageSize = Math.max(1, Math.floor(options.pageSize ?? huePageSize));
 	const normalized = normalizeText(query);
@@ -474,9 +478,12 @@ export function searchHue(
 			? "cong ty"
 			: normalized;
 	const rows: HueRow[] = [];
-	if (needle)
+	if (needle || options.scope)
 		for (const entry of index) {
-			const hit = hueMatch(entry, needle);
+			if (options.scope && entry.role !== options.scope) continue;
+			const hit = needle
+				? hueMatch(entry, needle)
+				: { match: "name" as const, score: 0 };
 			if (hit) rows.push({ entry, ...hit });
 		}
 	rows.sort(
