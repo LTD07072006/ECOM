@@ -1,0 +1,175 @@
+/* HUE-41 / BS-07 two banks of the Hương: one full-width read, no second map. */
+.hue-river {
+	--river-rule: var(--lane-rule);
+	--river-rule-strong: var(--lane-rule-strong);
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 0.875rem;
+	padding: 0.875rem clamp(0.75rem, 1.6vw, 1.25rem) 1rem;
+	color: var(--lane-ink);
+	background: var(--lane-card);
+	border: 1px solid var(--river-rule);
+	border-radius: var(--lane-radius);
+	font-size: 0.8125rem;
+	line-height: 1.45;
+}
+
+.hue-river h2,
+.hue-river h3,
+.hue-river h4 {
+	margin: 0;
+	font-weight: 600;
+	letter-spacing: 0.02em;
+}
+
+.hue-river h2 {
+	font-size: 0.9375rem;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+}
+
+.hue-river h3 {
+	font-size: 0.875rem;
+}
+
+.hue-river-head p,
+.hue-river-note {
+	margin: 0.125rem 0 0;
+	max-width: 78ch;
+	color: var(--lane-ink-3);
+	font-size: 0.78125rem;
+}
+
+.hue-river section {
+	display: grid;
+	gap: 0.5rem;
+	padding-top: 0.75rem;
+	border-top: 1px solid var(--river-rule);
+}
+
+.hue-river-table {
+	width: 100%;
+	border-collapse: collapse;
+	font-variant-numeric: tabular-nums;
+}
+
+.hue-river-caption {
+	caption-side: bottom;
+	padding-top: 0.375rem;
+	color: var(--lane-ink-3);
+	font-size: 0.75rem;
+	text-align: left;
+}
+
+.hue-river-table th,
+.hue-river-table td {
+	padding: 0.375rem 0.5rem;
+	text-align: left;
+	vertical-align: top;
+	border-bottom: 1px solid var(--river-rule);
+}
+
+.hue-river-table thead th {
+	color: var(--lane-ink-2);
+	font-size: 0.75rem;
+	font-weight: 600;
+	text-transform: uppercase;
+	letter-spacing: 0.03em;
+}
+
+.hue-river-table tbody th {
+	color: var(--lane-ink-2);
+	font-weight: 600;
+	white-space: nowrap;
+}
+
+.hue-river-wards,
+.hue-river-groups,
+.hue-river-reach-list {
+	display: grid;
+	gap: 0.125rem;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.hue-river-reach-list li {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.25rem 0.75rem;
+	padding: 0.25rem 0;
+	border-bottom: 1px dashed var(--river-rule);
+}
+
+.hue-river-codes {
+	display: block;
+	color: var(--lane-ink-3);
+	font-size: 0.71875rem;
+	letter-spacing: 0.04em;
+}
+
+.hue-river-warn {
+	display: block;
+	margin-top: 0.25rem;
+	color: var(--lane-warning);
+	font-size: 0.75rem;
+}
+
+.hue-river button {
+	min-height: var(--control-minor);
+	padding: 0.25rem 0.5rem;
+	color: var(--lane-teal-deep);
+	background: var(--lane-teal-tint);
+	border: 1px solid var(--river-rule-strong);
+	border-radius: 8px;
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+
+.hue-river button:disabled {
+	color: var(--lane-ink-3);
+	background: var(--lane-surface);
+	cursor: not-allowed;
+}
+
+.hue-river button:focus-visible {
+	outline: 2px solid var(--focus-ring);
+	outline-offset: 2px;
+}
+
+.hue-river-notes {
+	display: grid;
+	gap: 0.25rem;
+	color: var(--lane-ink-3);
+	font-size: 0.75rem;
+}
+
+.hue-river-notes p {
+	margin: 0;
+}
+
+@media (max-width: 720px) {
+	.hue-river-table,
+	.hue-river-table thead,
+	.hue-river-table tbody,
+	.hue-river-table tr,
+	.hue-river-table th,
+	.hue-river-table td {
+		display: block;
+		width: 100%;
+	}
+
+	.hue-river-table thead {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+
+	.hue-river-table tbody th {
+		padding-bottom: 0;
+		border-bottom: 0;
+	}
+}
