@@ -229,6 +229,19 @@ describe("focus heading and glance", () => {
 		);
 	});
 
+	test("shows the OSM reference and street type for an unnamed road", () => {
+		const selection: Selection = {
+			dataset: "roads",
+			feature: road("way/4848", "", "residential"),
+		};
+		for (const locale of ["vi", "en"] as const) {
+			const html = renderPanel(locale, selection);
+			expect(html).toContain("way/4848");
+			expect(html).toContain(
+				locale === "vi" ? "Đường khu dân cư" : "Residential street",
+			);
+		}
+	});
 	test("names an unnamed point by its kind", () => {
 		const selection: Selection = {
 			dataset: "pois",

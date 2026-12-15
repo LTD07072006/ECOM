@@ -68,6 +68,8 @@ export function focusLabel(
 ): string {
 	const props = featureProperties(selection.feature);
 	if (props.name) return props.name;
+	if (selection.dataset === "roads" && props.id)
+		return `${roadKindLabel(props.kind ?? "", locale)} · ${props.id}`;
 	if (selection.dataset === "pois" || selection.dataset === "companies") {
 		const kind = kindLabel(props.kind ?? "", locale);
 		return kind ? `${copy.detail.unnamed} · ${kind}` : copy.detail.unnamed;

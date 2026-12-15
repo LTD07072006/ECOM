@@ -74,6 +74,16 @@ test("Huế reconciles the industry heat layer, comparison, survey and coffee we
 	await expect(page).toHaveURL(
 		(url) => url.searchParams.get("metric") === "density",
 	);
+	const custom = page.locator(".hue-survey-custom input");
+	await custom.selectText();
+	await custom.pressSequentially("0.75");
+	await expect(custom).toHaveValue("0.75", { timeout: 1500 });
+	await expect(page).toHaveURL(
+		(url) => url.searchParams.get("radius") === "0.75",
+	);
+	await custom.fill("60");
+	await custom.press("Tab");
+	await expect(custom).toHaveValue("0.75");
 	await page.locator(".hue-survey-chips button").first().click();
 	await expect(counts).not.toHaveText(["56", "96"]);
 	await page.locator(".hue-survey-chips button").nth(2).click();

@@ -6,6 +6,7 @@ import { formatNumber } from "../../lib/i18n";
 import { useLocale } from "../../lib/i18n/provider";
 import type { Data, Selection } from "./model";
 import { type Coordinates, coordinatesOf, poiGroupLabel } from "./points";
+import { RadiusInput } from "./RadiusInput";
 import {
 	formatRoadKm,
 	formatShapeArea,
@@ -330,20 +331,12 @@ export function SurveyAnalysis({
 						</button>
 					))}
 				</div>
-				<label className="hue-survey-custom">
+				<label htmlFor="hue-survey-radius-km" className="hue-survey-custom">
 					{text.customRadius}
-					<input
-						type="number"
-						inputMode="decimal"
-						min={minSurveyRadiusKm}
-						max={maxSurveyRadiusKm}
-						step="0.05"
-						value={Number.isFinite(radiusKm) ? radiusKm : ""}
-						onChange={(event) => {
-							const next = Number(event.target.value.replace(",", "."));
-							if (next >= minSurveyRadiusKm && next <= maxSurveyRadiusKm)
-								onRadius(next);
-						}}
+					<RadiusInput
+						id="hue-survey-radius-km"
+						radiusKm={radiusKm}
+						onRadius={onRadius}
 					/>
 					<span>{text.km}</span>
 				</label>

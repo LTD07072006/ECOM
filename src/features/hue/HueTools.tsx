@@ -20,6 +20,8 @@ import {
 	toolCollection,
 } from "./map-tools";
 
+import { RadiusInput } from "./RadiusInput";
+
 const copy = {
 	vi: {
 		toolbar: "Công cụ bản đồ",
@@ -432,19 +434,12 @@ export function HueTools({
 						placeholder="16.4637"
 					/>
 				</label>
-				<label className="hue-tools-radius">
+				<label htmlFor="hue-tools-radius-km" className="hue-tools-radius">
 					{text.radiusValue}
-					<input
-						type="number"
-						min="0.05"
-						max="50"
-						step="0.05"
-						value={Number.isFinite(radiusKm) ? radiusKm : defaultRadiusKm}
-						onChange={(event) => {
-							const next = Number(event.target.value.replace(",", "."));
-							if (Number.isFinite(next) && next >= 0.05 && next <= 50)
-								onRadius(next);
-						}}
+					<RadiusInput
+						id="hue-tools-radius-km"
+						radiusKm={radius}
+						onRadius={onRadius}
 					/>
 					km
 				</label>
