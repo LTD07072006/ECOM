@@ -449,8 +449,8 @@ function roleRank(role: HueRole): number {
 function groupRows(rows: readonly HueRow[]): HueGroup[] {
 	const groups: HueGroup[] = [];
 	for (const row of rows) {
-		const last = groups[groups.length - 1];
-		if (last && last.role === row.entry.role) last.rows.push(row);
+		const existing = groups.find((group) => group.role === row.entry.role);
+		if (existing) existing.rows.push(row);
 		else groups.push({ role: row.entry.role, rows: [row] });
 	}
 	return groups;
@@ -468,7 +468,11 @@ export function searchHue(
 	options: { page?: number; pageSize?: number } = {},
 ): HueSearchPage {
 	const pageSize = Math.max(1, Math.floor(options.pageSize ?? huePageSize));
-	const needle = normalizeText(query);
+	const normalized = normalizeText(query);
+	const needle =
+		normalized === "company" || normalized === "companies"
+			? "cong ty"
+			: normalized;
 	const rows: HueRow[] = [];
 	if (needle)
 		for (const entry of index) {
@@ -493,15 +497,15 @@ export function searchHue(
 		pages === 0
 			? 1
 			: Math.min(Math.max(1, Math.floor(options.page ?? 1)), pages);
-	const paged = rows.slice((page - 1) * pageSize, page * pageSize);
+	const groups = groupRows(rows.slice((page - 1) * pageSize, page * pageSize));
 	return {
 		query,
 		total,
 		page,
 		pages,
 		pageSize,
-		rows: paged,
-		groups: groupRows(paged),
+		rows: groups.flatMap((group) => group.rows),
+		groups,
 	};
 }
 
