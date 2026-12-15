@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocale } from "../../lib/i18n/provider";
 import type { Data, Layer, Selection } from "./model";
-import { kindLabel } from "./points";
+import { kindLabel, siteTypeLabel } from "./points";
 import { roadKindLabel, wardNames } from "./roads";
 import {
 	buildHueIndex,
@@ -198,6 +198,8 @@ export function HueSearch({
 			} else if (entry.role === "pois" || entry.role === "companies") {
 				if (entry.kind) parts.push(kindLabel(entry.kind, locale));
 				const props = entry.feature.properties;
+				if (entry.role === "companies" && props?.siteType)
+					parts.push(siteTypeLabel(props.siteType, locale));
 				if (props?.address) parts.push(props.address);
 				if (
 					props?.id &&
@@ -314,8 +316,8 @@ export function HueSearch({
 					>
 						{layer === "companies"
 							? locale === "vi"
-								? "Công ty"
-								: "Companies"
+								? "Kinh doanh"
+								: "Businesses"
 							: layer === "pois"
 								? t.roles.pois
 								: locale === "vi"

@@ -24,7 +24,7 @@ test("Huế puts the map before statistics and locates company and café sources
 		const detail = page.locator(".hue-detail");
 		for (const [scope, query, name, address, ward, coords, id] of [
 			[
-				"Công ty",
+				"Kinh doanh",
 				"nguyen danh",
 				"Nguyễn Danh",
 				"Cụm công nghiệp An Hòa",
@@ -46,7 +46,7 @@ test("Huế puts the map before statistics and locates company and café sources
 				.locator(".hue-search-scope")
 				.getByRole("button", { name: scope, exact: true })
 				.click();
-			if (scope === "Công ty")
+			if (scope === "Kinh doanh")
 				await expect(page.locator(".hue-results button")).toHaveCount(30);
 			await search.fill(query);
 			const option = page
@@ -67,6 +67,18 @@ test("Huế puts the map before statistics and locates company and café sources
 			});
 			await detail.locator(".hue-detail-bar button").click();
 		}
+		await page.locator('.hue-search-scope [data-layer="companies"]').click();
+		await search.fill("Mitsubishi Huế");
+		const establishment = page
+			.locator(".hue-results button")
+			.filter({ hasText: "Mitsubishi Huế" })
+			.first();
+		await expect(establishment).toContainText("Cơ sở Overture");
+		await establishment.click();
+		await expect(detail.locator(".hue-art svg")).toBeVisible();
+		for (const label of ["Cơ sở Overture", "Mã GERS", "18/11/2026", "CDLA"])
+			await expect(detail).toContainText(label);
+		await detail.locator(".hue-detail-bar button").click();
 		expect(
 			await page.evaluate(
 				() => document.documentElement.scrollWidth - innerWidth,
