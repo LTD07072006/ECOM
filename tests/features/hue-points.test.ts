@@ -355,14 +355,12 @@ describe("counts", () => {
 		expect(counts.find((entry) => entry.id === "finance")?.count).toBe(0);
 	});
 
-	test("kind counts follow the selected groups and keep company kinds visible", () => {
+	test("POI counts follow groups without mixing in company industries", () => {
 		const data = baseData();
 		const scoped = kindCounts(data, ["food"]);
 		expect(scoped.map((entry) => entry.kind).sort()).toEqual([
 			"cafe",
 			"restaurant",
-			"trade",
-			"works",
 		]);
 		expect(kindCounts(data, []).map((entry) => entry.kind)).toContain("school");
 	});

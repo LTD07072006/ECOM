@@ -167,8 +167,8 @@ export type WardRecord = {
 	admin: "ward" | "commune";
 	population: number | null;
 	areaKm2: number | null;
-	pois: number;
-	companies: number;
+	pois: number | null;
+	companies: number | null;
 	/** Null when the road layer has not loaded or carries no clipped lengths. */
 	roadsKm: number | null;
 };
@@ -209,7 +209,9 @@ export function wardValue(record: WardRecord, key: string): number | null {
 		case "poiDensity":
 			return ratio(record.pois, record.areaKm2);
 		case "poiPer10k":
-			return ratio(record.pois * 10000, record.population);
+			return record.pois === null
+				? null
+				: ratio(record.pois * 10000, record.population);
 		case "companies":
 			return record.companies;
 		case "roadsKm":
@@ -221,11 +223,15 @@ export function wardValue(record: WardRecord, key: string): number | null {
 	}
 }
 
+const roadTotals = new WeakMap<FeatureCollection, Map<string, number>>();
+
 /** Metres of road clipped into each ward, summed over published road segments. */
 function roadMetresByWard(
 	roads: FeatureCollection | undefined,
 ): Map<string, number> | null {
 	if (!roads) return null;
+	const cached = roadTotals.get(roads);
+	if (cached) return cached;
 	const totals = new Map<string, number>();
 	let carriesClipping = false;
 	for (const feature of roads.features) {
@@ -240,6 +246,7 @@ function roadMetresByWard(
 		}
 	}
 	// A road layer without clipped lengths is unknown, not a measured zero.
+	if (carriesClipping) roadTotals.set(roads, totals);
 	return carriesClipping ? totals : null;
 }
 
@@ -259,8 +266,8 @@ export function wardRecords(data: Data): WardRecord[] {
 			admin: wardAdmin(props.name),
 			population: props.population ?? null,
 			areaKm2: props.areaKm2 ?? null,
-			pois: pois.get(code) ?? 0,
-			companies: companies.get(code) ?? 0,
+			pois: data.pois ? (pois.get(code) ?? 0) : null,
+			companies: data.companies ? (companies.get(code) ?? 0) : null,
 			roadsKm: roadMetres ? (metres ?? 0) / 1000 : null,
 		});
 	}

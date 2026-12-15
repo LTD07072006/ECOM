@@ -88,7 +88,7 @@ const controlsCopy = {
 		emptySample: "Chưa có điểm trong mẫu",
 		emptyFilter: "Không điểm nào khớp bộ lọc đang chọn.",
 		emptySampleNote:
-			"Không kết luận là không có doanh nghiệp: mẫu công ty chỉ có 17 điểm đã công bố.",
+			"Không kết luận là không có doanh nghiệp: mẫu chưa bao phủ toàn địa bàn.",
 	},
 	en: {
 		heading: "Filter service and company points",
@@ -126,8 +126,7 @@ const controlsCopy = {
 			`Showing ${count}/${total} points after filtering`,
 		emptySample: "No point in the sample",
 		emptyFilter: "No point matches the current filter.",
-		emptySampleNote:
-			"This is not evidence that there is no business: the company sample is 17 published points.",
+		emptySampleNote: "The sample does not cover every business in the area.",
 	},
 } as const;
 
@@ -154,6 +153,10 @@ export function PointControls({
 		() => kindCounts(data, filters.groups),
 		[data, filters.groups],
 	);
+	const industries = useMemo(
+		() => kindCounts({ pois: data.companies }, []),
+		[data.companies],
+	);
 	const verifications = useMemo(() => verificationCounts(data), [data]);
 	const siteTypes = useMemo(() => siteTypeCounts(data), [data]);
 	const industrial = useMemo(() => industrialCounts(data), [data]);
@@ -171,7 +174,9 @@ export function PointControls({
 		? nearestPoint(filtered, filters.center)
 		: null;
 	const insideRadius = radiusCount(data, filters);
-	const visibleKinds = filters.groups.length ? kinds : kinds.slice(0, 12);
+	const visibleKinds = filters.groups.length
+		? kinds
+		: kinds.filter((entry, i) => i < 12 || filters.kinds.includes(entry.kind));
 
 	function toggleGroup(id: string) {
 		const next = filters.groups.includes(id)
@@ -306,6 +311,18 @@ export function PointControls({
 
 			<fieldset className="hue-toggles" id={`${uid}-companies`}>
 				<legend>{copy.companies}</legend>
+				{industries.map((entry) => (
+					<label key={entry.kind} className="hue-toggle">
+						<input
+							type="checkbox"
+							checked={filters.kinds.includes(entry.kind)}
+							onChange={() => toggleKind(entry.kind)}
+						/>
+						<span>
+							{kindLabel(entry.kind, locale)} ({number(entry.count)})
+						</span>
+					</label>
+				))}
 				<label className="hue-toggle">
 					<input
 						type="checkbox"
@@ -526,7 +543,7 @@ const detailCopy = {
 		saved: "Đã lưu. Bỏ khỏi danh sách khảo sát",
 		savedStatus: "Đã lưu điểm cần khảo sát.",
 		removedStatus: "Đã bỏ điểm khỏi danh sách khảo sát.",
-		sample: "Thuộc mẫu 17 điểm công ty đã công bố",
+		sample: "Thuộc mẫu điểm công ty đã công bố",
 		candidate: "Ngoài mẫu, cần duyệt trước khi dùng",
 		disclosure:
 			"Điểm trong mẫu OpenStreetMap, không phải hồ sơ đăng ký kinh doanh. Tọa độ chưa xác định không hiển thị trên bản đồ.",
@@ -562,7 +579,7 @@ const detailCopy = {
 		saved: "Saved. Remove from the survey list",
 		savedStatus: "Saved as a survey point.",
 		removedStatus: "Removed from the survey list.",
-		sample: "Part of the 17 published company points",
+		sample: "Part of the published company sample",
 		candidate: "Outside the sample; review before use",
 		disclosure:
 			"A point from OpenStreetMap, not a business-registry record. Points without coordinates are not drawn on the map.",

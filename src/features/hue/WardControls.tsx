@@ -19,7 +19,6 @@ import {
 	wardMissingColor,
 	wardNeighbours,
 	wardRank,
-	wardRecords,
 	wardScopeCsv,
 	wardValue,
 	wardView,
@@ -418,19 +417,17 @@ export function WardControls({
 				</p>
 			</section>
 
-			<section
-				hidden={!showLegend}
-				className="hue-panel"
-				aria-labelledby="hue-ward-legend-heading"
-			>
-				<h2 id="hue-ward-legend-heading">{copy.metricLabel}</h2>
+			<section className="hue-panel" aria-label={copy.metricLabel}>
+				<h2 hidden={!showLegend} id="hue-ward-legend-heading">
+					{copy.metricLabel}
+				</h2>
 				<label className="hue-field" htmlFor="hue-ward-metric">
 					<span>{copy.metricLabel}</span>
 					<select
 						id="hue-ward-metric"
 						value={view.metric.key}
 						onChange={(event) =>
-							onChange({ ...filters, metric: event.target.value })
+							onChange({ ...filters, metric: event.target.value, bins: [] })
 						}
 					>
 						{wardMetrics.map((metric) => (
@@ -440,90 +437,101 @@ export function WardControls({
 						))}
 					</select>
 				</label>
-				<label className="hue-field" htmlFor="hue-ward-bins">
-					<span>{copy.classesLabel}</span>
-					<select
-						id="hue-ward-bins"
-						value={clampBinCount(filters.binCount)}
-						onChange={(event) =>
-							onChange({
-								...filters,
-								binCount: clampBinCount(Number(event.target.value)),
-							})
-						}
-					>
-						{[5, 6, 7].map((count) => (
-							<option key={count} value={count}>
-								{copy.classCount(count)}
-							</option>
+				<p className="hue-hint">
+					{locale === "vi"
+						? "Chỉ tiêu điểm tính sau lọc."
+						: "Point metrics reflect active filters."}
+				</p>
+				<div hidden={!showLegend}>
+					<label className="hue-field" htmlFor="hue-ward-bins">
+						<span>{copy.classesLabel}</span>
+						<select
+							id="hue-ward-bins"
+							value={clampBinCount(filters.binCount)}
+							onChange={(event) =>
+								onChange({
+									...filters,
+									binCount: clampBinCount(Number(event.target.value)),
+									bins: [],
+								})
+							}
+						>
+							{[5, 6, 7].map((count) => (
+								<option key={count} value={count}>
+									{copy.classCount(count)}
+								</option>
+							))}
+						</select>
+					</label>
+					<fieldset className="hue-toggles">
+						<legend className="hue-hint">{copy.modeLegend}</legend>
+						{(["equal", "quantile"] as WardBinMode[]).map((mode) => (
+							<label key={mode} className="hue-toggle">
+								<input
+									type="radio"
+									name="hue-ward-mode"
+									checked={filters.binMode === mode}
+									onChange={() => onChange({ ...filters, binMode: mode })}
+								/>
+								<span>
+									{mode === "equal" ? copy.modeEqual : copy.modeQuantile}
+								</span>
+							</label>
 						))}
-					</select>
-				</label>
-				<fieldset className="hue-toggles">
-					<legend className="hue-hint">{copy.modeLegend}</legend>
-					{(["equal", "quantile"] as WardBinMode[]).map((mode) => (
-						<label key={mode} className="hue-toggle">
-							<input
-								type="radio"
-								name="hue-ward-mode"
-								checked={filters.binMode === mode}
-								onChange={() => onChange({ ...filters, binMode: mode })}
-							/>
-							<span>
-								{mode === "equal" ? copy.modeEqual : copy.modeQuantile}
-							</span>
-						</label>
-					))}
-				</fieldset>
-				<fieldset
-					className="hue-toggles"
-					aria-describedby="hue-ward-legend-hint"
-				>
-					<legend>{copy.legend(view.metric.label[locale])}</legend>
-					{view.classification.buckets.map((bucket) => (
-						<label key={bucket.index} className="hue-toggle">
-							<input
-								type="checkbox"
-								checked={bins.includes(bucket.index)}
-								onChange={() => toggleBin(bucket.index)}
-							/>
+					</fieldset>
+					<fieldset
+						className="hue-toggles"
+						aria-describedby="hue-ward-legend-hint"
+					>
+						<legend>{copy.legend(view.metric.label[locale])}</legend>
+						{view.classification.buckets.map((bucket) => (
+							<label key={bucket.index} className="hue-toggle">
+								<input
+									type="checkbox"
+									checked={bins.includes(bucket.index)}
+									onChange={() => toggleBin(bucket.index)}
+								/>
+								<span
+									aria-hidden="true"
+									className="hue-swatch"
+									style={{ background: bucket.color }}
+								/>
+								<span>{bucketLabel(bucket, view.metric, locale, copy)}</span>
+								<span className="hue-result-detail">
+									{copy.bucketWards(bucket.count)}
+								</span>
+							</label>
+						))}
+					</fieldset>
+					<ul className="hue-legend">
+						<li>
 							<span
 								aria-hidden="true"
 								className="hue-swatch"
-								style={{ background: bucket.color }}
+								style={{ background: wardMissingColor }}
 							/>
-							<span>{bucketLabel(bucket, view.metric, locale, copy)}</span>
-							<span className="hue-result-detail">
-								{copy.bucketWards(bucket.count)}
-							</span>
-						</label>
-					))}
-				</fieldset>
-				<ul className="hue-legend">
-					<li>
-						<span
-							aria-hidden="true"
-							className="hue-swatch"
-							style={{ background: wardMissingColor }}
-						/>
-						<span>{copy.missing(view.classification.missing.length)}</span>
-					</li>
-				</ul>
-				<p className="hue-hint" id="hue-ward-legend-hint">
-					{view.metric.unit[locale]} · {view.metric.period[locale]} ·{" "}
-					{copy.legendHint}
-				</p>
-				{bins.length ? (
-					<p className="hue-hint">
-						<button
-							type="button"
-							className="hue-clear"
-							onClick={() => onChange({ ...filters, bins: [] })}
-						>
-							{copy.clearBins}
-						</button>
+							<span>{copy.missing(view.classification.missing.length)}</span>
+						</li>
+					</ul>
+					<p className="hue-hint" id="hue-ward-legend-hint">
+						{view.metric.unit[locale]} · {view.metric.period[locale]} ·{" "}
+						{copy.legendHint}
+						{locale === "vi"
+							? " Diện tích theo hồ sơ, chênh với đa giác ở A Lưới 4 (67%) và A Lưới 5 (5%)."
+							: " Profile areas differ from mapped polygons in A Lưới 4 (67%) and A Lưới 5 (5%)."}
 					</p>
-				) : null}
+					{bins.length ? (
+						<p className="hue-hint">
+							<button
+								type="button"
+								className="hue-clear"
+								onClick={() => onChange({ ...filters, bins: [] })}
+							>
+								{copy.clearBins}
+							</button>
+						</p>
+					) : null}
+				</div>
 			</section>
 		</>
 	);
@@ -543,8 +551,8 @@ export function WardDetailMetric({
 }: WardDetailMetricProps) {
 	const locale = useLocale();
 	const copy = COPY[locale];
-	const records = useMemo(() => wardRecords(data), [data]);
 	const view = useMemo(() => wardView(data, filters), [data, filters]);
+	const records = view.records;
 	if (selection.dataset !== "wards") return null;
 
 	const props = featureProperties(selection.feature);
@@ -634,7 +642,7 @@ export function WardDetailMetric({
 				<div>
 					<dt>{copy.detailPois}</dt>
 					<dd>
-						{record === undefined
+						{record?.pois == null
 							? "—"
 							: record.pois === 0
 								? copy.detailNoPoints
@@ -644,7 +652,7 @@ export function WardDetailMetric({
 				<div>
 					<dt>{copy.detailCompanies}</dt>
 					<dd>
-						{record === undefined
+						{record?.companies == null
 							? "—"
 							: record.companies === 0
 								? copy.detailNoPoints

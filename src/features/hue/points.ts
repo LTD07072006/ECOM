@@ -680,21 +680,13 @@ export function groupCounts(data: Data): GroupCount[] {
 
 export type KindCount = { kind: string; count: number };
 
-/**
- * Kind counts for the group currently selected (all groups when none), plus
- * every company kind so the kind filter stays reversible.
- */
+/** Count one point layer at a time; trade and works occur in both. */
 export function kindCounts(data: Data, groups: readonly string[]): KindCount[] {
 	const counts = new Map<string, number>();
 	for (const feature of data.pois?.features ?? []) {
 		const props = pointProperties(feature);
 		if (!props.kind) continue;
 		if (groups.length && !groups.includes(poiGroup(props.kind))) continue;
-		counts.set(props.kind, (counts.get(props.kind) ?? 0) + 1);
-	}
-	for (const feature of data.companies?.features ?? []) {
-		const props = pointProperties(feature);
-		if (!props.kind) continue;
 		counts.set(props.kind, (counts.get(props.kind) ?? 0) + 1);
 	}
 	return [...counts]

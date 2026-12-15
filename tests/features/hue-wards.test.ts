@@ -134,6 +134,11 @@ describe("wardAdmin", () => {
 });
 
 describe("wardRecords", () => {
+	test("unavailable layers never produce measured zero in the legend", () => {
+		const absent = wardRecords({ wards: data.wards })[0];
+		for (const key of ["pois", "companies", "poiDensity", "poiPer10k"])
+			expect(wardValue(absent, key)).toBeNull();
+	});
 	const records = wardRecords(data);
 	const byCode = new Map(records.map((record) => [record.code, record]));
 	const mustGet = (code: string) => {
@@ -249,6 +254,7 @@ describe("classifyWards", () => {
 
 	test("a single value still fills one class and leaves the rest empty", () => {
 		const single = wardRecords({
+			companies: collection([]),
 			wards: collection([
 				ward("w1", "Phường Phú Xuân", "90001", 130_247, 10.38),
 			]),
