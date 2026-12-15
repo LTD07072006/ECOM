@@ -39,6 +39,7 @@ export type ShareState = {
 	visible: Record<Layer, boolean>;
 	namedAlleyOnly: boolean;
 	ward: WardFilters;
+	compare: string[];
 	points: PointFilters;
 	roads: RoadFilters;
 	selection: ShareSelection | null;
@@ -107,6 +108,7 @@ export function defaultShareState(): ShareState {
 		},
 		namedAlleyOnly: false,
 		ward: { ...initialWards, codes: [], bins: [] },
+		compare: [],
 		points: {
 			...initialPoints,
 			groups: [],
@@ -233,6 +235,7 @@ export function encodeShareState(state: ShareState): string {
 	if (state.namedAlleyOnly) put("alley", "1");
 
 	putList("ward", state.ward.codes, base.ward.codes);
+	putList("compare", state.compare.slice(0, 5), base.compare);
 	putEnum("metric", state.ward.metric, base.ward.metric, metricKeys);
 	putNumber("classes", state.ward.binCount, base.ward.binCount, 5, 7);
 	putEnum("binmode", state.ward.binMode, base.ward.binMode, binModes);
@@ -397,6 +400,11 @@ export function decodeShareState(search: string): ShareDecode {
 		invalid("ward", code);
 		return false;
 	});
+	for (const code of readList("compare")) {
+		if (/^\d{5}$/.test(code) && state.compare.length < 5)
+			state.compare.push(code);
+		else invalid("compare", code);
+	}
 	state.ward.metric = readEnum("metric", metricKeys) ?? state.ward.metric;
 	state.ward.binCount = readInteger("classes", 5, 7) ?? state.ward.binCount;
 	state.ward.binMode = readEnum("binmode", binModes) ?? state.ward.binMode;

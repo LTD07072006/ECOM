@@ -39,6 +39,7 @@ export type HueShareApply = {
 	setRoadFilters(next: ShareViewState["roads"]): void;
 	setSelection(next: Selection | null): void;
 	setSurveyCenters(next: Coordinates[]): void;
+	setCompare(next: string[]): void;
 	setRadiusKm(next: number | null): void;
 	setPoiMode(next: PoiMode): void;
 	setIndustryKind(next: string): void;
@@ -156,6 +157,7 @@ export function useHueShare({
 			target.setPointFilters(next.points);
 			target.setRoadFilters(next.roads);
 			target.setSurveyCenters(next.surveyCenters);
+			target.setCompare(next.compare);
 			target.setRadiusKm(next.radiusKm);
 			target.setPoiMode(next.poiMode);
 			target.setIndustryKind(next.industryKind);

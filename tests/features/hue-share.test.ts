@@ -19,6 +19,7 @@ function richState(): ShareState {
 		companies: true,
 	};
 	state.namedAlleyOnly = true;
+	state.compare = ["19753", "19789"];
 	state.ward = {
 		...state.ward,
 		codes: ["19753", "19760"],
@@ -56,6 +57,20 @@ function richState(): ShareState {
 }
 
 describe("share-state encoding", () => {
+	test("comparison restores up to five distinct codes independently of ward isolation", () => {
+		const { state, issues } = decodeShareState(
+			"?compare=19753,19753,19789,bad,19815,20001,20002,20003&ward=19789",
+		);
+		expect(state.compare).toEqual([
+			"19753",
+			"19789",
+			"19815",
+			"20001",
+			"20002",
+		]);
+		expect(issues.map((x) => x.key)).toEqual(["compare", "compare"]);
+		expect(state.ward.codes).toEqual(["19789"]);
+	});
 	test("a default visit leaves the URL alone", () => {
 		expect(encodeShareState(defaultShareState())).toBe("");
 		expect(

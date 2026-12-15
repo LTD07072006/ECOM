@@ -188,6 +188,8 @@ export function HueWorkspace() {
 	const [map, setMap] = useState<WemapMap | null>(null);
 	const [poiMode, setPoiMode] = useState<PoiMode>("points");
 	const [industryKind, setIndustryKind] = useState("");
+	const [compare, setCompare] = useState<string[]>([]);
+
 	const [surveyCenters, setSurveyCenters] = useState<Coordinates[]>([]);
 	const [polygon, setPolygon] = useState<Coordinates[]>([]);
 	const [radiusKm, setRadiusKm] = useState<number | null>(null);
@@ -206,6 +208,10 @@ export function HueWorkspace() {
 	const [pointFilters, setPointFilters] = useState(initialPoints);
 	const [wardFilters, setWardFilters] = useState(initialWards);
 	const [roadFilters, setRoadFilters] = useState(initialRoads);
+	const outlines = useMemo(
+		() => [...new Set([...compare, ...wardFilters.codes])],
+		[compare, wardFilters.codes],
+	);
 	const points = useMemo(
 		() => filterPoints(collections, pointFilters),
 		[collections, pointFilters],
@@ -263,6 +269,7 @@ export function HueWorkspace() {
 				? { dataset: selection.dataset, id: selection.feature.properties?.id }
 				: null,
 			ward: wardFilters,
+			compare,
 			points: pointFilters,
 			roads: roadFilters,
 			poiMode,
@@ -277,6 +284,7 @@ export function HueWorkspace() {
 			setPointFilters,
 			setRoadFilters,
 			setWardFilters,
+			setCompare,
 			setPoiMode,
 			setIndustryKind,
 			setRadiusKm,
@@ -533,7 +541,7 @@ export function HueWorkspace() {
 								data={mapData}
 								visible={visible}
 								opacity={wardFilters.opacity}
-								selectedCodes={wardFilters.codes}
+								selectedCodes={outlines}
 								selection={selection}
 								onSelect={handleMapSelect}
 								onMapReady={setMap}
