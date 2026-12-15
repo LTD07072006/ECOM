@@ -87,6 +87,25 @@ describe("hue wemap renderer", () => {
 		expect(JSON.stringify(style)).not.toContain("http");
 	});
 
+	test("point labels follow their layers and companies draw over POIs", () => {
+		const layers = wemapLayers();
+		const ids = layers.map((layer) => layer.id);
+		expect(ids.indexOf("hue-companies-dot")).toBeGreaterThan(
+			ids.indexOf("hue-pois-dot"),
+		);
+		for (const dataset of ["companies", "pois"] as const) {
+			const id = `hue-${dataset}-name`;
+			expect(layers.find((layer) => layer.id === id)).toMatchObject({
+				type: "symbol",
+				source: `hue-${dataset}`,
+				layout: { "text-field": ["get", "name"] },
+			});
+			expect(
+				wemapLayerVisibility({ ...allVisible, [dataset]: false })[id],
+			).toBe(false);
+		}
+	});
+
 	test("population fill uses the shared bands", () => {
 		const expression = wemapPopulationExpression() as unknown[];
 		expect(expression[0]).toBe("step");

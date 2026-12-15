@@ -7,6 +7,10 @@ test("Huế draws data received during SDK startup and supports keyboard drill-d
 }) => {
 	const errors: string[] = [];
 	page.on("pageerror", (error) => errors.push(error.message));
+	page.on("request", (request) => {
+		if (request.url().includes("/hue/fonts/"))
+			errors.push("Unexpected remote glyph request");
+	});
 	await page.goto(`${base}/hue`, { waitUntil: "domcontentloaded" });
 	const canvas = page.locator(".hue-map canvas");
 	await expect(canvas).toBeVisible({ timeout: 30000 });
@@ -30,15 +34,32 @@ test("Huế draws data received during SDK startup and supports keyboard drill-d
 	await page.getByRole("button", { name: "Bỏ lựa chọn" }).click();
 	await page.setViewportSize({ width: 390, height: 844 });
 	await search.fill("cong ty");
+	await expect(options).toHaveCount(17);
+	await search.fill("cong ty tnhh my hoang");
 	await page
 		.getByRole("option")
 		.filter({ hasText: /công ty/i })
 		.first()
 		.click();
+	await expect(page.locator(".hue-map .hue-point-name")).toHaveText(
+		"Công Ty TNHH Mỹ Hoàng",
+	);
 	await expect(page.locator(".hue-detail")).toContainText("WGS84");
 	await expect(page.locator(".hue-detail a")).toHaveAttribute(
 		"href",
 		/openstreetmap.org\/node\/\d+/,
+	);
+	await page.getByRole("checkbox", { name: /Điểm công ty/ }).uncheck();
+	await expect(page.locator(".hue-point-name")).toHaveCount(0);
+	await search.fill("cho dong ba");
+	await options
+		.filter({ hasText: /Chợ Đông Ba/i })
+		.first()
+		.click();
+	await expect(page.locator(".hue-point-name")).toContainText(/Chợ Đông Ba/i);
+	await expect(page.locator(".hue-detail a")).toHaveAttribute(
+		"href",
+		/openstreetmap.org\/way\/161714451$/,
 	);
 	await page.getByRole("checkbox", { name: /Tô màu/ }).uncheck();
 	await expect(page.locator("#hue-legend-heading")).toBeHidden();

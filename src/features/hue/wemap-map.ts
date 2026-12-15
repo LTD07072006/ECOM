@@ -50,6 +50,8 @@ export function wemapPopulationExpression(): WemapExpression {
 export function wemapStyle(): Record<string, unknown> {
 	return {
 		version: 8,
+		// SDK validation requires a template even when localFontFamily draws every glyph.
+		glyphs: "/hue/fonts/{fontstack}/{range}.pbf",
 		sources: {},
 		layers: [
 			{
@@ -110,6 +112,35 @@ function lineLayer(
 	if (options.minzoom !== undefined) layer.minzoom = options.minzoom;
 	if (options.filter) layer.filter = options.filter;
 	return layer;
+}
+
+function pointNameFilter(excludeId = ""): Parameters<WemapMap["setFilter"]>[1] {
+	return ["all", ["!=", ["get", "name"], ""], ["!=", ["get", "id"], excludeId]];
+}
+
+function pointName(dataset: "pois" | "companies", source: string) {
+	const company = dataset === "companies";
+	return {
+		id: `hue-${dataset}-name`,
+		type: "symbol",
+		source,
+		minzoom: company ? 0 : 13,
+		filter: pointNameFilter(),
+		layout: {
+			"text-field": ["get", "name"],
+			"text-font": ["Arial Bold"],
+			"text-size": company ? 14 : 13,
+			"text-max-width": 12,
+			"text-variable-anchor": ["top", "bottom", "left", "right"],
+			"text-radial-offset": 0.85,
+			"text-padding": 4,
+		},
+		paint: {
+			"text-color": company ? "#571276" : "#103663",
+			"text-halo-color": "#fff",
+			"text-halo-width": 2,
+		},
+	};
 }
 
 /**
@@ -191,17 +222,6 @@ export function wemapLayers(): Record<string, unknown>[] {
 			opacity: 0.95,
 		}),
 		{
-			id: "hue-companies-dot",
-			type: "circle",
-			source: sources.companies,
-			paint: {
-				"circle-color": colors.companies,
-				"circle-radius": ["interpolate", ["linear"], ["zoom"], 10, 3, 16, 7],
-				"circle-stroke-color": "#ffffff",
-				"circle-stroke-width": 1,
-			},
-		},
-		{
 			id: "hue-pois-dot",
 			type: "circle",
 			source: sources.pois,
@@ -222,6 +242,19 @@ export function wemapLayers(): Record<string, unknown>[] {
 				"circle-stroke-width": 1,
 			},
 		},
+		{
+			id: "hue-companies-dot",
+			type: "circle",
+			source: sources.companies,
+			paint: {
+				"circle-color": colors.companies,
+				"circle-radius": ["interpolate", ["linear"], ["zoom"], 10, 5, 16, 8],
+				"circle-stroke-color": "#ffffff",
+				"circle-stroke-width": 1,
+			},
+		},
+		pointName("pois", sources.pois),
+		pointName("companies", sources.companies),
 		{
 			id: "hue-selected-fill",
 			type: "fill",
@@ -259,6 +292,8 @@ export function wemapLayerDatasets(): Record<string, Dataset> {
 		"hue-roads-alley": "roads",
 		"hue-companies-dot": "companies",
 		"hue-pois-dot": "pois",
+		"hue-pois-name": "pois",
+		"hue-companies-name": "companies",
 	};
 }
 
@@ -274,6 +309,8 @@ export function wemapLayerVisibility(
 		"hue-roads-street": visible.roads,
 		"hue-roads-alley": visible.roads,
 		"hue-pois-dot": visible.pois,
+		"hue-pois-name": visible.pois,
+		"hue-companies-name": visible.companies,
 		"hue-companies-dot": visible.companies,
 	};
 }
@@ -420,6 +457,7 @@ export async function createWemapRenderer(
 	const mapOptions = {
 		container,
 		style: wemapStyle(),
+		localFontFamily: "Arial, sans-serif",
 		center: wemapDefaultCenter,
 		zoom: 10,
 		attributionControl: false,
@@ -484,7 +522,29 @@ export async function createWemapRenderer(
 		}
 	};
 
+	const popup = new sdk.Popup({
+		closeButton: false,
+		closeOnClick: false,
+		focusAfterOpen: false,
+		offset: 14,
+		className: "hue-point-name",
+		maxWidth: "min(15rem, 65vw)",
+	});
 	const applySelection = (selection: Selection | null) => {
+		popup.remove();
+		for (const dataset of ["pois", "companies"]) {
+			const exclude =
+				selection?.dataset === dataset ? selection.feature.properties?.id : "";
+			map.setFilter(`hue-${dataset}-name`, pointNameFilter(exclude));
+		}
+		if (selection?.feature.geometry.type === "Point") {
+			const { geometry, properties } = selection.feature;
+			const [lng, lat] = geometry.coordinates;
+			popup
+				.setLngLat([lng, lat])
+				.setText(properties?.name || "Địa điểm chưa có tên trên OSM")
+				.addTo(map);
+		}
 		const source = map.getSource(selectionSource);
 		if (!source) return;
 		(source as { setData?: (data: FeatureCollection) => void }).setData?.(
@@ -565,6 +625,7 @@ export async function createWemapRenderer(
 		dispose() {
 			if (disposed) return;
 			disposed = true;
+			popup.remove();
 			map.remove();
 		},
 	};
