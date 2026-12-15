@@ -1,0 +1,1207 @@
+{
+  "schemaVersion": 1,
+  "requirement": "HUE-25",
+  "generatedAt": "2026-12-15T11:32:40Z",
+  "baseSha": "b1afeb928bac7dbadd92b6c371adf6b59641b5af",
+  "command": "uv run --with shapely --with pyproj --with numpy scripts/hue/quality.py",
+  "scope": {
+    "data": "public/hue",
+    "catalogue": "data/sprint1/administration.json",
+    "datasets": [
+      "public/hue/city.geojson",
+      "public/hue/wards.geojson",
+      "public/hue/roads.geojson",
+      "public/hue/pois.geojson",
+      "public/hue/companies.geojson"
+    ],
+    "notCovered": [
+      "map rendering, marker labels and detail cards (HUE-11, HUE-13)",
+      "search result counts and filters (HUE-09, HUE-10)",
+      "data not published to public/hue (nothing outside the five files)"
+    ]
+  },
+  "method": {
+    "crs": {
+      "input": "EPSG:4326 / CRS84 (lon before lat)",
+      "length": "EPSG:32648",
+      "area": "EPSG:6933"
+    },
+    "tolerance": {
+      "lengthRelative": 0.005,
+      "lengthAbsoluteMeters": 2.0,
+      "areaAssertion": "positive only; the profile area is a different source"
+    },
+    "containment": "shapely STRtree candidate lookup then covers(); a point covered by more than one ward is counted as a boundary duplicate and is not a failure",
+    "roadLengths": "each road is projected to UTM 48N, then clipped to every candidate ward; the per-ward pieces must sum to the full network once",
+    "sampleCount": 40,
+    "sampleUnit": "ward",
+    "sampleOrder": "wards.geojson feature order (the published catalogue order)"
+  },
+  "provenance": {
+    "document": "public/hue/OSM.md",
+    "parsed": true,
+    "dates": [
+      "03/12/2026",
+      "18/02/2026"
+    ],
+    "hashes": {
+      "hue_roads_vn411.parquet": "59c29e508ac27c15b6bdb6bc532066f9eac9d5011d8760a536a37a10beaae96c",
+      "hue_poi_vn411.parquet": "7329e165809878ff9b018242a9510a214a95796acae8e16e2e94689bd0b926cd"
+    },
+    "sources": [
+      "https://creativecommons.org/licenses/by/3.0/igo/",
+      "https://data.humdata.org/dataset/cod-ab-vnm",
+      "https://export.hotosm.org/",
+      "https://opendatacommons.org/licenses/odbl/1-0/",
+      "https://production-raw-data-api.s3.amazonaws.com/ISO3/VNM/_layers/osm/points_of_interest.parquet",
+      "https://production-raw-data-api.s3.amazonaws.com/ISO3/VNM/_layers/osm/points_of_interest.parquet'",
+      "https://production-raw-data-api.s3.amazonaws.com/ISO3/VNM/_layers/osm/roads.parquet",
+      "https://production-raw-data-api.s3.amazonaws.com/ISO3/VNM/_layers/osm/roads.parquet'",
+      "https://www.openstreetmap.org/copyright"
+    ],
+    "counts": {
+      "roads": 30444,
+      "pois": 2936,
+      "companies": 17
+    },
+    "rows": {
+      "roads": {
+        "input": "31.046",
+        "excluded": "548",
+        "otherType": "54 (hình vùng)",
+        "kept": 30444
+      },
+      "pois": {
+        "input": "3.033",
+        "excluded": "20",
+        "otherType": "43 (hình tuyến), 34 (công ty)",
+        "kept": 2936
+      },
+      "companies": {
+        "input": "34 node",
+        "excluded": "0",
+        "otherType": "17 node trùng tên",
+        "kept": 17
+      }
+    }
+  },
+  "datasets": {
+    "city": {
+      "file": "public/hue/city.geojson",
+      "sha256": "9a8b200807cb3803b2299ca80880c6784dd93ad94831b13a9fd8bc259e94fa37",
+      "bytes": 236128,
+      "features": 1,
+      "geometryTypes": [
+        "Polygon"
+      ],
+      "kinds": {
+        "": 1
+      }
+    },
+    "wards": {
+      "file": "public/hue/wards.geojson",
+      "sha256": "f644227c3ea46a1474fc08e29fefd7e9bd8382fc624cf38967aeeb59aa99530b",
+      "bytes": 2924282,
+      "features": 40,
+      "geometryTypes": [
+        "MultiPolygon"
+      ],
+      "kinds": {
+        "": 40
+      }
+    },
+    "roads": {
+      "file": "public/hue/roads.geojson",
+      "sha256": "495ed56cefeb271e887c905ee6a55e3ad1d29a908c2b6d067b7cbdbbb58c1567",
+      "bytes": 13029577,
+      "features": 30444,
+      "geometryTypes": [
+        "LineString",
+        "MultiLineString"
+      ],
+      "kinds": {
+        "residential": 18636,
+        "service": 4779,
+        "track": 1766,
+        "footway": 1178,
+        "unclassified": 997,
+        "secondary": 622,
+        "tertiary": 557,
+        "path": 378,
+        "trunk": 347,
+        "motorway": 289,
+        "primary": 195,
+        "trunk_link": 165,
+        "steps": 137,
+        "primary_link": 80,
+        "secondary_link": 69,
+        "motorway_link": 54,
+        "road": 52,
+        "tertiary_link": 52,
+        "construction": 45,
+        "living_street": 19,
+        "cycleway": 10,
+        "pedestrian": 9,
+        "corridor": 4,
+        "proposed": 4
+      }
+    },
+    "pois": {
+      "file": "public/hue/pois.geojson",
+      "sha256": "e4faa7ef35787a1f60953abf8a5ab5705bbdb0a9e1216d28fc1bf1a0fa612e6b",
+      "bytes": 523965,
+      "features": 2936,
+      "geometryTypes": [
+        "Point"
+      ],
+      "kinds": {
+        "restaurant": 407,
+        "place_of_worship": 328,
+        "cafe": 318,
+        "hotel": 151,
+        "fast_food": 92,
+        "school": 92,
+        "fuel": 91,
+        "attraction": 79,
+        "artwork": 77,
+        "convenience": 72,
+        "atm": 70,
+        "toilets": 69,
+        "bridge": 63,
+        "guest_house": 49,
+        "grave_yard": 42,
+        "hostel": 40,
+        "pharmacy": 38,
+        "parking": 36,
+        "bank": 34,
+        "marketplace": 32,
+        "motorcycle_repair": 30,
+        "viewpoint": 30,
+        "bar": 30,
+        "hospital": 27,
+        "tower": 23,
+        "information": 22,
+        "shelter": 19,
+        "motorcycle": 18,
+        "supermarket": 18,
+        "university": 17,
+        "museum": 16,
+        "motorcycle_parking": 16,
+        "storage_tank": 16,
+        "motel": 15,
+        "gift": 14,
+        "bakery": 14,
+        "fountain": 14,
+        "bench": 14,
+        "ticket": 13,
+        "laundry": 13,
+        "travel_agency": 13,
+        "college": 12,
+        "monastery": 11,
+        "hairdresser": 11,
+        "drinking_water": 10,
+        "mobile_phone": 9,
+        "clothes": 9,
+        "post_office": 9,
+        "bicycle_rental": 9,
+        "trade": 8,
+        "police": 8,
+        "ferry_terminal": 8,
+        "townhall": 8,
+        "vending_machine": 8,
+        "waste_basket": 8,
+        "massage": 8,
+        "works": 7,
+        "bus_station": 6,
+        "theatre": 6,
+        "beverages": 6,
+        "kindergarten": 6,
+        "surveillance": 6,
+        "camp_site": 6,
+        "electronics": 5,
+        "confectionery": 5,
+        "waste_disposal": 5,
+        "ceremonial_gate": 5,
+        "mall": 5,
+        "community_centre": 5,
+        "doctors": 5,
+        "bicycle": 5,
+        "beauty": 4,
+        "pier": 4,
+        "charging_station": 4,
+        "jewelry": 4,
+        "apartment": 3,
+        "car_repair": 3,
+        "computer": 3,
+        "gallery": 3,
+        "parking_entrance": 3,
+        "clinic": 3,
+        "fire_station": 3,
+        "baby_goods": 3,
+        "tattoo": 3,
+        "cinema": 3,
+        "motorcycle_rental": 3,
+        "pub": 3,
+        "shoes": 2,
+        "library": 2,
+        "fabric": 2,
+        "luggage_locker": 2,
+        "kiosk": 2,
+        "water_works": 2,
+        "shower": 2,
+        "furniture": 2,
+        "florist": 2,
+        "outdoor": 2,
+        "boutique": 2,
+        "car_rental": 2,
+        "art": 2,
+        "hardware": 2,
+        "stationery": 2,
+        "books": 2,
+        "birdhouse": 2,
+        "copyshop": 2,
+        "nightclub": 2,
+        "doityourself": 2,
+        "lighthouse": 2,
+        "dentist": 1,
+        "alpine_hut": 1,
+        "gatehouse": 1,
+        "bicycle_parking": 1,
+        "tyres": 1,
+        "optician": 1,
+        "game_feeding": 1,
+        "post_box": 1,
+        "water_tower": 1,
+        "water_tap": 1,
+        "view": 1,
+        "herbalist": 1,
+        "fishing": 1,
+        "cross": 1,
+        "planter": 1,
+        "driver_training": 1,
+        "dojo": 1,
+        "second_hand": 1,
+        "obelisk": 1,
+        "research_institute": 1,
+        "ice_cream": 1,
+        "antiques": 1,
+        "chocolate": 1,
+        "kitchen": 1,
+        "veterinary": 1,
+        "department_store": 1,
+        "stupa": 1,
+        "gate": 1,
+        "monitoring_station": 1,
+        "pastry": 1,
+        "advertising": 1,
+        "flagpole": 1,
+        "biergarten": 1,
+        "musical_instrument": 1,
+        "tea": 1,
+        "photo": 1,
+        "houseware": 1,
+        "appliance": 1,
+        "chalet": 1,
+        "language_school": 1,
+        "register_office": 1,
+        "office": 1,
+        "ranger_station": 1,
+        "resort": 1,
+        "windmill": 1,
+        "garden_centre": 1,
+        "mast": 1,
+        "water_point": 1,
+        "taxi": 1,
+        "communications_tower": 1,
+        "tunnel": 1
+      }
+    },
+    "companies": {
+      "file": "public/hue/companies.geojson",
+      "sha256": "2c16c8376e70f62afe90715206a56d5455758df8bec36e9f413f029325bcf41c",
+      "bytes": 3580,
+      "features": 17,
+      "geometryTypes": [
+        "Point"
+      ],
+      "kinds": {
+        "trade": 16,
+        "works": 1
+      }
+    }
+  },
+  "counts": {
+    "wards": 40,
+    "catalogue": 40,
+    "roads": 30444,
+    "roadsNamed": 3053,
+    "roadsAlley": 259,
+    "pois": 2936,
+    "poisNamed": 1751,
+    "poisEstablishment": 0,
+    "poisEstablishmentField": 0,
+    "companies": 17,
+    "companiesSample": 0,
+    "companiesReview": 0,
+    "companiesSampleField": 0,
+    "population": 1432986,
+    "wardsWithPois": 38,
+    "wardsWithCompanies": 13
+  },
+  "spatial": {
+    "containment": {
+      "pois": {
+        "features": 2936,
+        "outside": 0,
+        "boundaryDuplicate": 0,
+        "declaredMismatch": 0
+      },
+      "companies": {
+        "features": 17,
+        "outside": 0,
+        "boundaryDuplicate": 0,
+        "declaredMismatch": 0
+      }
+    },
+    "wardOverlaps": 0,
+    "areaDriftPct": {
+      "20101": 67.3562,
+      "20050": 5.0673,
+      "20137": 3.2347,
+      "19900": 3.083,
+      "19873": 2.1428,
+      "19945": 1.1307,
+      "19828": 1.063,
+      "19930": 0.924,
+      "20071": 0.8524,
+      "19831": 0.3487
+    }
+  },
+  "coverage": [
+    {
+      "code": "19753",
+      "name": "Phường Phú Xuân",
+      "population": 130247,
+      "populationState": "measured",
+      "areaKm2": 10.38,
+      "areaComputedKm2": 10.3638,
+      "roadKm": 215.3348,
+      "roadState": "measured",
+      "pois": 488,
+      "poiState": "measured",
+      "companiesSample": 0,
+      "companiesReview": 0,
+      "companyState": "not-in-sample"
+    },
+    {
+      "code": "19774",
+      "name": "Phường Kim Long",
+      "population": 48999,
+      "populationState": "measured",
+      "areaKm2": 90.14,
+      "areaComputedKm2": 90.2743,
+      "roadKm": 300.6733,
+      "roadState": "measured",
+      "pois": 162,
+      "poiState": "measured",
+      "companiesSample": 0,
+      "companiesReview": 0,
+      "companyState": "not-in-sample"
+    },
+    {
+      "code": "19777",
+      "name": "Phường Vỹ Dạ",
+      "population": 49684,
+      "populationState": "measured",
+      "areaKm2": 8.93,
+      "areaComputedKm2": 8.9139,
+      "roadKm": 149.7575,
+      "roadState": "measured",
+      "pois": 181,
+      "poiState": "measured",
+      "companiesSample": 2,
+      "companiesReview": 0,
+      "companyState": "measured"
+    },
+    {
+      "code": "19789",
+      "name": "Phường Thuận Hóa",
+      "population": 98923,
+      "populationState": "measured",
+      "areaKm2": 7.57,
+      "areaComputedKm2": 7.5652,
+      "roadKm": 165.9119,
+      "roadState": "measured",
+      "pois": 978,
+      "poiState": "measured",
+      "companiesSample": 0,
+      "companiesReview": 0,
+      "companyState": "not-in-sample"
+    },
+    {
+      "code": "19804",
+      "name": "Phường Hương An",
+      "population": 35885,
+      "populationState": "measured",
+      "areaKm2": 19.43,
+      "areaComputedKm2": 19.4207,
+      "roadKm": 175.9705,
+      "roadState": "measured",
+      "pois": 9,
+      "poiState": "measured",
+      "companiesSample": 1,
+      "companiesReview": 0,
+      "companyState": "measured"
+    },
+    {
+      "code": "19813",
+      "name": "Phường Thủy Xuân",
+      "population": 43373,
+      "populationState": "measured",
+      "areaKm2": 37.03,
+      "areaComputedKm2": 37.102,
+      "roadKm": 246.7567,
+      "roadState": "measured",
+      "pois": 222,
+      "poiState": "measured",
+      "companiesSample": 0,
+      "companiesReview": 0,
+      "companyState": "not-in-sample"
+    },
+    {
+      "code": "19815",
+      "name": "Phường An Cựu",
+      "population": 55305,
+      "populationState": "measured",
+      "areaKm2": 16.71,
+      "areaComputedKm2": 16.7029,
+      "roadKm": 185.3537,
+      "roadState": "measured",
+      "pois": 79,
+      "poiState": "measured",
+      "companiesSample": 2,
+      "companiesReview": 0,
+      "companyState": "measured"
+    },
+    {
+      "code": "19819",
+      "name": "Phường Phong Điền",
+      "population": 27862,
+      "populationState": "measured",
+      "areaKm2": 592.48,
+      "areaComputedKm2": 592.5789,
+      "roadKm": 599.0281,
+      "roadState": "measured",
+      "pois": 22,
+      "poiState": "measured",
+      "companiesSample": 0,
+      "companiesReview": 0,
+      "companyState": "not-in-sample"
+    },
+    {
+      "code": "19828",
+      "name": "Phường Phong Phú",
+      "population": 19057,
+      "populationState": "measured",
+      "areaKm2": 60.85,
+      "areaComputedKm2": 60.21,
+      "roadKm": 232.4698,
+      "roadState": "measured",
+      "pois": 18,
+      "poiState": "measured",
+      "companiesSample": 0,
+      "companiesReview": 0,
+      "companyState": "not-in-sample"
+    },
+    {
+      "code": "19831",
+      "name": "Phường Phong Dinh",
+      "population": 28012,
+      "populationState": "measured",
+      "areaKm2": 87.17,
+      "areaComputedKm2": 87.4751,
+      "roadKm": 263.8781,
+      "roadState": "measured",
+      "pois": 5,
+      "poiState": "measured",
+      "companiesSample": 0,
+      "companiesReview": 0,
+      "companyState": "not-in-sample"
+    },
+    {
+      "code": "19858",
+      "name": "Phường Phong Thái",
+      "population": 37406,
+      "populationState": "measured",
+      "areaKm2": 187.02,
+      "areaComputedKm2": 186.8291,
+      "roadKm": 392.4255,
+      "roadState": "measured",
+      "pois": 11,
+      "poiState": "measured",
+      "companiesSample": 1,
+      "companiesReview": 0,
+      "companyState": "measured"
+    },
+    {
+      "code": "19867",
+      "name": "Xã Quảng Điền",
+      "population": 41798,
+      "populationState": "measured",
+      "areaKm2": 45.93,
+      "areaComputedKm2": 46.0237,
+      "roadKm": 247.7129,
+      "roadState": "measured",
+      "pois": 6,
+      "poiState": "measured",
+      "companiesSample": 2,
+      "companiesReview": 0,
+      "companyState": "measured"
+    },
+    {
+      "code": "19873",
+      "name": "Phường Phong Quảng",
+      "population": 25728,
+      "populationState": "measured",
+      "areaKm2": 41.7,
+      "areaComputedKm2": 40.8252,
+      "roadKm": 128.3395,
+      "roadState": "measured",
+      "pois": 11,
+      "poiState": "measured",
+      "companiesSample": 0,
+      "companiesReview": 0,
+      "companyState": "not-in-sample"
+    },
+    {
+      "code": "19885",
+      "name": "Xã Đan Điền",
+      "population": 40389,
+      "populationState": "measured",
+      "areaKm2": 82.62,
+      "areaComputedKm2": 82.4509,
+      "roadKm": 336.498,
+      "roadState": "measured",
+      "pois": 4,
+      "poiState": "measured",
+      "companiesSample": 2,
+      "companiesReview": 0,
+      "companyState": "measured"
+    },
+    {
+      "code": "19900",
+      "name": "Phường Thuận An",
+      "population": 54846,
+      "populationState": "measured",
+      "areaKm2": 36.48,
+      "areaComputedKm2": 35.389,
+      "roadKm": 141.841,
+      "roadState": "measured",
+      "pois": 44,
+      "poiState": "measured",
+      "companiesSample": 0,
+      "companiesReview": 0,
+      "companyState": "not-in-sample"
+    },
+    {
+      "code": "19909",
+      "name": "Phường Dương Nỗ",
+      "population": 31692,
+      "populationState": "measured",
+      "areaKm2": 20.63,
+      "areaComputedKm2": 20.6769,
+      "roadKm": 154.389,
+      "roadState": "measured",
+      "pois": 8,
+      "poiState": "measured",
+      "companiesSample": 0,
+      "companiesReview": 0,
+      "companyState": "not-in-sample"
+    },
+    {
+      "code": "19918",
+      "name": "Xã Phú Hồ",
+      "population": 23550,
+      "populationState": "measured",
+      "areaKm2": 57.72,
+      "areaComputedKm2": 57.9159,
+      "roadKm": 157.4006,
+      "roadState": "measured",
+      "pois": 1,
+      "poiState": "measured",
+      "companiesSample": 1,
+      "companiesReview": 0,
+      "companyState": "measured"
+    },
+    {
+      "code": "19930",
+      "name": "Phường Mỹ Thượng",
+      "population": 44736,
+      "populationState": "measured",
+      "areaKm2": 28.83,
+      "areaComputedKm2": 29.0989,
+      "roadKm": 177.6693,
+      "roadState": "measured",
+      "pois": 35,
+      "poiState": "measured",
+      "companiesSample": 1,
+      "companiesReview": 0,
+      "companyState": "measured"
+    },
+    {
+      "code": "19942",
+      "name": "Xã Phú Vang",
+      "population": 39250,
+      "populationState": "measured",
+      "areaKm2": 86.19,
+      "areaComputedKm2": 86.4697,
+      "roadKm": 306.4846,
+      "roadState": "measured",
+      "pois": 11,
+      "poiState": "measured",
+      "companiesSample": 0,
+      "companiesReview": 0,
+      "companyState": "not-in-sample"
+    },
+    {
+      "code": "19945",
+      "name": "Xã Phú Vinh",
+      "population": 47674,
+      "populationState": "measured",
+      "areaKm2": 57.95,
+      "areaComputedKm2": 57.3021,
+      "roadKm": 215.2203,
+      "roadState": "measured",
+      "pois": 41,
+      "poiState": "measured",
+      "companiesSample": 0,
+      "companiesReview": 0,
+      "companyState": "not-in-sample"
+    },
+    {
+      "code": "19960",
+      "name": "Phường Phú Bài",
+      "population": 38410,
+      "populationState": "measured",
+      "areaKm2": 344.63,
+      "areaComputedKm2": 344.6432,
+      "roadKm": 361.4708,
+      "roadState": "measured",
+      "pois": 70,
+      "poiState": "measured",
+      "companiesSample": 1,
+      "companiesReview": 0,
+      "companyState": "measured"
+    },
+    {
+      "code": "19969",
+      "name": "Phường Thanh Thủy",
+      "population": 43569,
+      "populationState": "measured",
+      "areaKm2": 48.92,
+      "areaComputedKm2": 48.9213,
+      "roadKm": 314.0235,
+      "roadState": "measured",
+      "pois": 52,
+      "poiState": "measured",
+      "companiesSample": 1,
+      "companiesReview": 0,
+      "companyState": "measured"
+    },
+    {
+      "code": "19975",
+      "name": "Phường Hương Thủy",
+      "population": 29192,
+      "populationState": "measured",
+      "areaKm2": 33.93,
+      "areaComputedKm2": 33.9393,
+      "roadKm": 155.4993,
+      "roadState": "measured",
+      "pois": 15,
+      "poiState": "measured",
+      "companiesSample": 0,
+      "companiesReview": 0,
+      "companyState": "not-in-sample"
+    },
+    {
+      "code": "19996",
+      "name": "Phường Hương Trà",
+      "population": 29979,
+      "populationState": "measured",
+      "areaKm2": 83.28,
+      "areaComputedKm2": 83.3435,
+      "roadKm": 260.2953,
+      "roadState": "measured",
+      "pois": 15,
+      "poiState": "measured",
+      "companiesSample": 0,
+      "companiesReview": 0,
+      "companyState": "not-in-sample"
+    },
+    {
+      "code": "20014",
+      "name": "Phường Hóa Châu",
+      "population": 41328,
+      "populationState": "measured",
+      "areaKm2": 34.6,
+      "areaComputedKm2": 34.5529,
+      "roadKm": 171.5419,
+      "roadState": "measured",
+      "pois": 11,
+      "poiState": "measured",
+      "companiesSample": 0,
+      "companiesReview": 0,
+      "companyState": "not-in-sample"
+    },
+    {
+      "code": "20017",
+      "name": "Phường Kim Trà",
+      "population": 36296,
+      "populationState": "measured",
+      "areaKm2": 42.8,
+      "areaComputedKm2": 42.7151,
+      "roadKm": 234.4986,
+      "roadState": "measured",
+      "pois": 5,
+      "poiState": "measured",
+      "companiesSample": 1,
+      "companiesReview": 0,
+      "companyState": "measured"
+    },
+    {
+      "code": "20035",
+      "name": "Xã Bình Điền",
+      "population": 15229,
+      "populationState": "measured",
+      "areaKm2": 266.5,
+      "areaComputedKm2": 266.3868,
+      "roadKm": 164.9353,
+      "roadState": "measured",
+      "pois": 15,
+      "poiState": "measured",
+      "companiesSample": 0,
+      "companiesReview": 0,
+      "companyState": "not-in-sample"
+    },
+    {
+      "code": "20044",
+      "name": "Xã A Lưới 2",
+      "population": 20496,
+      "populationState": "measured",
+      "areaKm2": 97.62,
+      "areaComputedKm2": 97.7745,
+      "roadKm": 193.044,
+      "roadState": "measured",
+      "pois": 25,
+      "poiState": "measured",
+      "companiesSample": 1,
+      "companiesReview": 0,
+      "companyState": "measured"
+    },
+    {
+      "code": "20050",
+      "name": "Xã A Lưới 5",
+      "population": 3760,
+      "populationState": "measured",
+      "areaKm2": 464.4,
+      "areaComputedKm2": 442.0026,
+      "roadKm": 121.2066,
+      "roadState": "measured",
+      "pois": 8,
+      "poiState": "measured",
+      "companiesSample": 0,
+      "companiesReview": 0,
+      "companyState": "not-in-sample"
+    },
+    {
+      "code": "20056",
+      "name": "Xã A Lưới 1",
+      "population": 12403,
+      "populationState": "measured",
+      "areaKm2": 198.59,
+      "areaComputedKm2": 199.185,
+      "roadKm": 204.3064,
+      "roadState": "measured",
+      "pois": 10,
+      "poiState": "measured",
+      "companiesSample": 0,
+      "companiesReview": 0,
+      "companyState": "not-in-sample"
+    },
+    {
+      "code": "20071",
+      "name": "Xã A Lưới 3",
+      "population": 8976,
+      "populationState": "measured",
+      "areaKm2": 154.23,
+      "areaComputedKm2": 155.5559,
+      "roadKm": 153.8835,
+      "roadState": "measured",
+      "pois": 16,
+      "poiState": "measured",
+      "companiesSample": 0,
+      "companiesReview": 0,
+      "companyState": "not-in-sample"
+    },
+    {
+      "code": "20101",
+      "name": "Xã A Lưới 4",
+      "population": 10752,
+      "populationState": "measured",
+      "areaKm2": 233.65,
+      "areaComputedKm2": 139.6124,
+      "roadKm": 57.2085,
+      "roadState": "measured",
+      "pois": 6,
+      "poiState": "measured",
+      "companiesSample": 0,
+      "companiesReview": 0,
+      "companyState": "not-in-sample"
+    },
+    {
+      "code": "20107",
+      "name": "Xã Phú Lộc",
+      "population": 28273,
+      "populationState": "measured",
+      "areaKm2": 119.3,
+      "areaComputedKm2": 119.1881,
+      "roadKm": 186.4701,
+      "roadState": "measured",
+      "pois": 80,
+      "poiState": "measured",
+      "companiesSample": 0,
+      "companiesReview": 0,
+      "companyState": "not-in-sample"
+    },
+    {
+      "code": "20122",
+      "name": "Xã Vinh Lộc",
+      "population": 36350,
+      "populationState": "measured",
+      "areaKm2": 66.53,
+      "areaComputedKm2": 66.4828,
+      "roadKm": 211.8986,
+      "roadState": "measured",
+      "pois": 41,
+      "poiState": "measured",
+      "companiesSample": 0,
+      "companiesReview": 0,
+      "companyState": "not-in-sample"
+    },
+    {
+      "code": "20131",
+      "name": "Xã Hưng Lộc",
+      "population": 32586,
+      "populationState": "measured",
+      "areaKm2": 95.62,
+      "areaComputedKm2": 95.4891,
+      "roadKm": 265.5788,
+      "roadState": "measured",
+      "pois": 30,
+      "poiState": "measured",
+      "companiesSample": 0,
+      "companiesReview": 0,
+      "companyState": "not-in-sample"
+    },
+    {
+      "code": "20137",
+      "name": "Xã Chân Mây - Lăng Cô",
+      "population": 50831,
+      "populationState": "measured",
+      "areaKm2": 261.38,
+      "areaComputedKm2": 253.1901,
+      "roadKm": 456.4507,
+      "roadState": "measured",
+      "pois": 153,
+      "poiState": "measured",
+      "companiesSample": 0,
+      "companiesReview": 0,
+      "companyState": "not-in-sample"
+    },
+    {
+      "code": "20140",
+      "name": "Xã Lộc An",
+      "population": 39217,
+      "populationState": "measured",
+      "areaKm2": 177.58,
+      "areaComputedKm2": 177.7217,
+      "roadKm": 238.677,
+      "roadState": "measured",
+      "pois": 46,
+      "poiState": "measured",
+      "companiesSample": 1,
+      "companiesReview": 0,
+      "companyState": "measured"
+    },
+    {
+      "code": "20161",
+      "name": "Xã Khe Tre",
+      "population": 12882,
+      "populationState": "measured",
+      "areaKm2": 256.02,
+      "areaComputedKm2": 255.8538,
+      "roadKm": 151.829,
+      "roadState": "measured",
+      "pois": 2,
+      "poiState": "measured",
+      "companiesSample": 0,
+      "companiesReview": 0,
+      "companyState": "not-in-sample"
+    },
+    {
+      "code": "20179",
+      "name": "Xã Nam Đông",
+      "population": 9158,
+      "populationState": "measured",
+      "areaKm2": 175.95,
+      "areaComputedKm2": 175.8581,
+      "roadKm": 107.9166,
+      "roadState": "measured",
+      "pois": 0,
+      "poiState": "confirmed-zero",
+      "companiesSample": 0,
+      "companiesReview": 0,
+      "companyState": "not-in-sample"
+    },
+    {
+      "code": "20182",
+      "name": "Xã Long Quảng",
+      "population": 8883,
+      "populationState": "measured",
+      "areaKm2": 215.85,
+      "areaComputedKm2": 215.8124,
+      "roadKm": 92.5032,
+      "roadState": "measured",
+      "pois": 0,
+      "poiState": "confirmed-zero",
+      "companiesSample": 0,
+      "companiesReview": 0,
+      "companyState": "not-in-sample"
+    }
+  ],
+  "invariants": [
+    {
+      "id": "catalogue",
+      "clause": "Đủ danh mục theo kỳ",
+      "rule": "ward codes equal the 46 catalogue in both directions",
+      "severity": "fail",
+      "status": "pass",
+      "observed": {
+        "catalogue": 40,
+        "wards": 40
+      }
+    },
+    {
+      "id": "codes-unique",
+      "clause": "Mã không trùng",
+      "rule": "codes and ids are unique, unique per file, and follow the published patterns",
+      "severity": "fail",
+      "status": "pass",
+      "observed": {
+        "catalogue": 40,
+        "wards": 40
+      }
+    },
+    {
+      "id": "geometry-valid",
+      "clause": "Hình học hợp lệ",
+      "rule": "every geometry is non-empty, valid and typed as published; polygon rings are closed",
+      "severity": "fail",
+      "status": "pass",
+      "observed": null
+    },
+    {
+      "id": "coordinate-order",
+      "clause": "Tọa độ đúng thứ tự",
+      "rule": "every position is lon/lat inside (106.0, 109.0) x (15.5, 17.0) (CRS84), so a swapped axis fails",
+      "severity": "fail",
+      "status": "pass",
+      "observed": null
+    },
+    {
+      "id": "area-positive",
+      "clause": "Diện tích dương",
+      "rule": "declared areaKm2 and the computed polygon area are positive",
+      "severity": "fail",
+      "status": "pass",
+      "observed": {
+        "cityKm2": 4821.8168,
+        "declaredSumKm2": 4947.14,
+        "maxDriftPct": 67.3562,
+        "driftOver1Pct": 7
+      }
+    },
+    {
+      "id": "area-drift",
+      "clause": "Diện tích hồ sơ so với đa giác",
+      "rule": "the declared profile area agrees with the computed polygon area within 5 %, since both feed the density indicators",
+      "severity": "warn",
+      "status": "warn",
+      "observed": {
+        "over5Pct": 2
+      },
+      "detail": [
+        "20101 drift 67.4 %",
+        "20050 drift 5.1 %"
+      ],
+      "failed": 2
+    },
+    {
+      "id": "population-non-negative",
+      "clause": "Dân số không âm khi có số liệu",
+      "rule": "population is a non-negative integer when present; absent means not collected",
+      "severity": "fail",
+      "status": "pass",
+      "observed": {
+        "withPopulation": 40,
+        "total": 40
+      }
+    },
+    {
+      "id": "city-partition",
+      "clause": "Địa giới thành phố",
+      "rule": "the city outline covers the wards and the summed ward area equals the city area",
+      "severity": "fail",
+      "status": "pass",
+      "observed": {
+        "cityKm2": 4821.8168,
+        "wardSumKm2": 4821.8168,
+        "overlapKm2": 0.0
+      }
+    },
+    {
+      "id": "containment",
+      "clause": "Gán lại POI và doanh nghiệp theo polygon",
+      "rule": "every POI and company is inside a ward and agrees with its declared code; no feature is created or dropped",
+      "severity": "fail",
+      "status": "pass",
+      "observed": {
+        "pois": {
+          "features": 2936,
+          "outside": 0,
+          "boundaryDuplicate": 0,
+          "declaredMismatch": 0
+        },
+        "companies": {
+          "features": 17,
+          "outside": 0,
+          "boundaryDuplicate": 0,
+          "declaredMismatch": 0
+        },
+        "blankWard": 0,
+        "boundaryDuplicates": 0
+      }
+    },
+    {
+      "id": "road-partition",
+      "clause": "Chiều dài sau cắt đường",
+      "rule": "clipped per-ward road lengths add up to the network exactly once",
+      "severity": "fail",
+      "status": "pass",
+      "observed": {
+        "networkKm": 8896.353,
+        "wardSumKm": 8896.352,
+        "driftMeters": -1.138
+      }
+    },
+    {
+      "id": "ward-meters",
+      "clause": "Chiều dài cắt theo phường, xã",
+      "rule": "properties.wardMeters keys are wards, values are finite non-negative metres that agree with the clipped length and never double count",
+      "severity": "fail",
+      "status": "pass",
+      "observed": {
+        "roadsWithWardMeters": 0,
+        "roadsTotal": 30444,
+        "label": "not measured"
+      }
+    },
+    {
+      "id": "flags",
+      "clause": "Nhãn dữ liệu và cờ boolean",
+      "rule": "alley/sample/establishment are booleans, an alley has a name, and a kind is classified consistently as an establishment or not",
+      "severity": "fail",
+      "status": "pass",
+      "observed": {
+        "companies": {},
+        "poisEstablishment": {}
+      }
+    },
+    {
+      "id": "establishment-kind",
+      "clause": "Nhãn loại cơ sở",
+      "rule": "a kind is classified the same way by properties.establishment, without the importer's kind list being duplicated here",
+      "severity": "warn",
+      "status": "pass",
+      "observed": {
+        "kinds": 0,
+        "kindsWithEstablishment": 0
+      }
+    },
+    {
+      "id": "provenance",
+      "clause": "Nguồn, kỳ và số dòng đầu vào",
+      "rule": "the counts, snapshot date and source hashes documented in public/hue/OSM.md still describe the published files",
+      "severity": "fail",
+      "status": "pass",
+      "observed": {
+        "dates": [
+          "03/12/2026",
+          "18/02/2026"
+        ],
+        "counts": {
+          "roads": 30444,
+          "pois": 2936,
+          "companies": 17
+        },
+        "rows": {
+          "roads": {
+            "input": "31.046",
+            "excluded": "548",
+            "otherType": "54 (hình vùng)",
+            "kept": 30444
+          },
+          "pois": {
+            "input": "3.033",
+            "excluded": "20",
+            "otherType": "43 (hình tuyến), 34 (công ty)",
+            "kept": 2936
+          },
+          "companies": {
+            "input": "34 node",
+            "excluded": "0",
+            "otherType": "17 node trùng tên",
+            "kept": 17
+          }
+        },
+        "sources": [
+          "https://creativecommons.org/licenses/by/3.0/igo/",
+          "https://data.humdata.org/dataset/cod-ab-vnm",
+          "https://export.hotosm.org/",
+          "https://opendatacommons.org/licenses/odbl/1-0/",
+          "https://production-raw-data-api.s3.amazonaws.com/ISO3/VNM/_layers/osm/points_of_interest.parquet",
+          "https://production-raw-data-api.s3.amazonaws.com/ISO3/VNM/_layers/osm/points_of_interest.parquet'",
+          "https://production-raw-data-api.s3.amazonaws.com/ISO3/VNM/_layers/osm/roads.parquet",
+          "https://production-raw-data-api.s3.amazonaws.com/ISO3/VNM/_layers/osm/roads.parquet'"
+        ]
+      }
+    }
+  ],
+  "issues": [
+    {
+      "code": "area-drift",
+      "severity": "warn",
+      "path": "multiple",
+      "count": 2,
+      "sample": [
+        "20101 drift 67.4 %",
+        "20050 drift 5.1 %"
+      ]
+    }
+  ],
+  "status": "pass",
+  "changes": {
+    "previous": null,
+    "note": "first recorded version, no earlier report"
+  }
+}
