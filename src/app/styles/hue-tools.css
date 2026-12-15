@@ -1,0 +1,145 @@
+/* HUE-14 map tools: one overlay strip inside .hue-map, no second sidebar. */
+.hue-tools-panel {
+	position: absolute;
+	inset-block-end: 0.5rem;
+	inset-inline-start: 0.5rem;
+	z-index: 2;
+	display: grid;
+	gap: 0.3rem;
+	max-inline-size: min(26rem, calc(100% - 1rem));
+	max-block-size: calc(100% - 1rem);
+	overflow: auto;
+	padding: 0.4rem 0.5rem;
+	color: var(--lane-ink);
+	background: var(--lane-card);
+	border: 1px solid var(--lane-rule-strong);
+	border-radius: 10px;
+	box-shadow: 0 4px 14px rgb(20 45 67 / 16%);
+	font-size: 0.75rem;
+	line-height: 1.4;
+}
+
+.hue-tools-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.25rem;
+}
+
+.hue-tools-panel button {
+	min-height: var(--control-minor);
+	padding-inline: 0.5rem;
+	color: var(--lane-ink);
+	font: inherit;
+	font-weight: 600;
+	background: var(--lane-surface);
+	border: 1px solid var(--lane-rule-strong);
+	border-radius: 6px;
+	cursor: pointer;
+}
+
+.hue-tools-panel button:hover:not(:disabled) {
+	background: var(--lane-teal-tint);
+}
+
+.hue-tools-panel button[aria-pressed="true"] {
+	color: var(--lane-card);
+	background: var(--lane-ink);
+	border-color: var(--lane-ink);
+}
+
+.hue-tools-panel button:disabled {
+	color: var(--lane-ink-3);
+	cursor: not-allowed;
+}
+
+.hue-tools-cancel {
+	color: var(--status-error-fg, #9d2440);
+}
+
+.hue-tools-readout {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.25rem 0.5rem;
+	color: var(--lane-ink-2);
+}
+
+.hue-tools-readout span {
+	min-inline-size: 0;
+	overflow-wrap: anywhere;
+}
+
+.hue-tools-scale {
+	display: inline-flex;
+	flex-direction: column;
+	gap: 0.1rem;
+	font-variant-numeric: tabular-nums;
+}
+
+.hue-tools-scale-bar {
+	block-size: 5px;
+	border: 1px solid var(--lane-ink);
+	border-block-start: 0;
+}
+
+.hue-tools-label {
+	margin-inline-end: auto;
+	font-weight: 600;
+	color: var(--lane-ink-2);
+}
+
+.hue-tools-inputs label {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.25rem;
+}
+
+.hue-tools-inputs input {
+	inline-size: 6.5rem;
+	min-height: var(--control-minor);
+	padding-inline: 0.4rem;
+	color: var(--lane-ink);
+	font: inherit;
+	background: var(--lane-card);
+	border: 1px solid var(--lane-rule-strong);
+	border-radius: 6px;
+}
+
+.hue-tools-inputs .hue-tools-radius input {
+	inline-size: 4.25rem;
+}
+
+.hue-tools-note,
+.hue-tools-hint {
+	margin: 0;
+	color: var(--lane-ink-2);
+	font-size: 0.7188rem;
+	overflow-wrap: anywhere;
+}
+
+.hue-tools-note.is-error {
+	color: var(--status-error-fg, #9d2440);
+	font-weight: 600;
+}
+
+/* The fullscreen API was refused: expand the map box in place instead. */
+.hue-map.is-hue-tools-fullscreen {
+	position: fixed;
+	inset: 0;
+	z-index: 40;
+	min-block-size: 100vh;
+	border: 0;
+	border-radius: 0;
+	background: var(--lane-paper);
+}
+
+@media (max-width: 40rem) {
+	.hue-tools-panel {
+		inset-inline: 0.5rem;
+		max-inline-size: none;
+	}
+	.hue-tools-inputs input {
+		inline-size: 5rem;
+	}
+}
