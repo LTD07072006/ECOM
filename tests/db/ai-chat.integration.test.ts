@@ -14,6 +14,7 @@ describe.skipIf(!run)(
 			const dir = await mkdtemp(join(tmpdir(), "ecom-chat-"));
 			const calls: { model: string; strict: boolean }[] = [];
 			let replaceFallback = false;
+			let replacement: Promise<void> | undefined;
 			const server = Bun.serve({
 				hostname: "127.0.0.1",
 				port: 0,
@@ -28,10 +29,13 @@ describe.skipIf(!run)(
 					});
 					if (replaceFallback) {
 						replaceFallback = false;
-						await saveChatSettings([]);
-						await saveChatSettings(["zai/qa-first", "custom-team/qa-model"], {
-							"custom-team": env.ECOM_AI_PROVIDER_URLS,
-						});
+						replacement = (async () => {
+							await saveChatSettings([]);
+							await saveChatSettings(["zai/qa-first", "custom-team/qa-model"], {
+								"custom-team": env.ECOM_AI_PROVIDER_URLS,
+							});
+						})();
+						await replacement;
 					}
 					return new Response(null, { status: 503 });
 				},
@@ -99,6 +103,9 @@ describe.skipIf(!run)(
 				});
 				replaceFallback = true;
 				await ask(true);
+				// The first save aborts the request before the gateway handler finishes.
+				expect(replacement).toBeDefined();
+				await replacement;
 				expect(calls.map((c) => c.model)).toEqual(["zai/qa-first"]);
 				delete process.env.ECOM_AI_SETTINGS_DIR;
 				await ask(true);
