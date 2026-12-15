@@ -2,10 +2,15 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { HueMap } from "./HueMap";
-import { bands, colors, type Layer, type Selection } from "./model";
+import { colors, type Layer, type Selection } from "./model";
+import { PointControls, PointDetail } from "./PointControls";
+import { filterPoints, initialPoints } from "./points";
+import { RoadControls, RoadDetail } from "./RoadControls";
+import { filterRoads, initialRoads } from "./roads";
+import { WardControls, WardDetailMetric } from "./WardControls";
+import { initialWards, wardView } from "./wards";
 import {
 	collectionsFromLoad,
-	coordinatesLabel,
 	type DatasetKey,
 	datasetOrder,
 	datasources,
@@ -14,7 +19,6 @@ import {
 	formatCount,
 	type LoadMap,
 	type LoadState,
-	osmHref,
 	wardDetail,
 } from "./workspace-data";
 import {
@@ -100,14 +104,6 @@ function useDataset(
 	return state;
 }
 
-function populationBandLabel(min: number, index: number): string {
-	if (index === 0) return `Dưới ${formatCount(bands[1].min)}`;
-	const next = bands[index + 1];
-	return next
-		? `${formatCount(min)}–${formatCount(next.min - 1)}`
-		: `${formatCount(min)}+`;
-}
-
 export function HueWorkspace() {
 	const [attempts, setAttempts] =
 		useState<Record<DatasetKey, number>>(defaultAttempts);
@@ -131,20 +127,80 @@ export function HueWorkspace() {
 	const [query, setQuery] = useState("");
 	const [activeIndex, setActiveIndex] = useState(-1);
 
+	const [pointFilters, setPointFilters] = useState(initialPoints);
+	const [wardFilters, setWardFilters] = useState(initialWards);
+	const [roadFilters, setRoadFilters] = useState(initialRoads);
+	const points = useMemo(
+		() => filterPoints(collections, pointFilters),
+		[collections, pointFilters],
+	);
+	const scope = useMemo(
+		() => wardView(points, wardFilters),
+		[points, wardFilters],
+	);
 	const roadsForMap = useMemo(
-		() => roadsForDisplay(collections, namedAlleyOnly),
-		[collections, namedAlleyOnly],
+		() =>
+			!scope.codes.length && collections.wards
+				? { type: "FeatureCollection" as const, features: [] }
+				: filterRoads(
+						{
+							...collections,
+							roads: roadsForDisplay(collections, namedAlleyOnly),
+						},
+						roadFilters,
+						scope.codes,
+					),
+		[collections, namedAlleyOnly, roadFilters, scope.codes],
 	);
-
 	const mapData = useMemo(
-		() => ({ ...collections, roads: roadsForMap }),
-		[collections, roadsForMap],
+		() => ({
+			...scope.data,
+			roads: collections.roads ? roadsForMap : undefined,
+		}),
+		[scope.data, collections.roads, roadsForMap],
 	);
-
+	const pointScope = useMemo(() => {
+		if (
+			!collections.wards ||
+			scope.codes.length === collections.wards.features.length
+		)
+			return collections;
+		const allowed = new Set(scope.codes);
+		const restrict = (value?: GeoJSON.FeatureCollection) =>
+			value && {
+				...value,
+				features: value.features.filter((f) => allowed.has(f.properties?.ward)),
+			};
+		return {
+			...collections,
+			pois: restrict(collections.pois),
+			companies: restrict(collections.companies),
+		};
+	}, [collections, scope.codes]);
 	const index = useMemo(
-		() => buildSearchIndex(collections, visible, { roads: roadsForMap }),
-		[collections, visible, roadsForMap],
+		() => buildSearchIndex(mapData, visible),
+		[mapData, visible],
 	);
+	useEffect(() => {
+		if (!selection) return;
+		const id = selection.feature.properties?.id;
+		if (
+			!mapData[selection.dataset]?.features.some((f) => f.properties?.id === id)
+		)
+			setSelection(null);
+	}, [mapData, selection]);
+	const selectFeature = useCallback((next: Selection | null) => {
+		if (!next) {
+			setSelection(null);
+			return;
+		}
+		setVisible((current) =>
+			isSelectionVisible(next, current)
+				? current
+				: { ...current, [next.dataset]: true },
+		);
+		setSelection(next);
+	}, []);
 
 	const results = useMemo(
 		() =>
@@ -162,6 +218,7 @@ export function HueWorkspace() {
 	function handleToggle(layer: Layer) {
 		const next = toggleLayer(visible, layer);
 		setVisible(next);
+		if (!next.roads) setNamedAlleyOnly(false);
 		setSelection(reconcileSelection(selection, next));
 	}
 
@@ -321,41 +378,46 @@ export function HueWorkspace() {
 						<label className="hue-toggle">
 							<input
 								type="checkbox"
+								disabled={!visible.roads}
 								checked={namedAlleyOnly}
 								onChange={handleNamedAlleyToggle}
 							/>
 							<span>Chỉ giữ kiệt, ngõ, ngách có tên</span>
 						</label>
+						{visible.roads && collections.roads && (
+							<p className="hue-hint" role="status">
+								{formatCount(roadsForMap.features.length)} /{" "}
+								{formatCount(collections.roads.features.length)} đoạn đường
+							</p>
+						)}
 						<p className="hue-hint">
 							Phóng to để xem tên địa điểm và các kiệt nét đứt màu hồng. Chọn
 							chấm tím để xem tên công ty, chấm xanh để xem dịch vụ.
 						</p>
 					</section>
 
-					<section
-						className="hue-panel"
-						aria-labelledby="hue-legend-heading"
-						hidden={!visible.population}
-					>
-						<h2 id="hue-legend-heading">Dân số hồ sơ theo phường, xã</h2>
-						<ul className="hue-legend">
-							{bands.map((band, position) => (
-								<li key={band.min}>
-									<span
-										aria-hidden="true"
-										className="hue-swatch"
-										style={{ background: band.color }}
-									/>
-									<span>{populationBandLabel(band.min, position)} người</span>
-								</li>
-							))}
-						</ul>
-						<p className="hue-hint">
-							Quy mô dùng khi sắp xếp đơn vị hành chính, không phải số liệu tổng
-							điều tra dân số.
-						</p>
-					</section>
-
+					<WardControls
+						showLegend={visible.population}
+						data={points}
+						filters={wardFilters}
+						onChange={setWardFilters}
+						selection={selection}
+						onSelect={selectFeature}
+					/>
+					<RoadControls
+						data={mapData}
+						filters={roadFilters}
+						onChange={setRoadFilters}
+						visible={visible.roads}
+						onSelect={selectFeature}
+					/>
+					<PointControls
+						data={pointScope}
+						filters={pointFilters}
+						onChange={setPointFilters}
+						selection={selection}
+						onSelect={selectFeature}
+					/>
 					<section className="hue-panel" aria-labelledby="hue-load-heading">
 						<h2 id="hue-load-heading">Tệp dữ liệu</h2>
 						<ul className="hue-statuses">
@@ -401,6 +463,8 @@ export function HueWorkspace() {
 							<HueMap
 								data={mapData}
 								visible={visible}
+								opacity={wardFilters.opacity}
+								selectedCodes={wardFilters.codes}
 								selection={selection}
 								onSelect={setSelection}
 							/>
@@ -418,11 +482,21 @@ export function HueWorkspace() {
 						{selection ? (
 							selectionVisible ? (
 								<>
-									<p className="hue-focus">{focusLabel}</p>
+									{selection.dataset !== "pois" &&
+										selection.dataset !== "companies" && (
+											<p className="hue-focus">{focusLabel}</p>
+										)}
 									<SelectionDetail
 										selection={selection}
-										collections={collections}
+										collections={mapData}
 									/>
+									{selection.dataset === "wards" && (
+										<WardDetailMetric
+											data={points}
+											filters={wardFilters}
+											selection={selection}
+										/>
+									)}
 									<button
 										type="button"
 										className="hue-clear"
@@ -507,10 +581,6 @@ function SelectionDetail({
 	selection: Selection;
 	collections: ReturnType<typeof collectionsFromLoad>;
 }) {
-	const props = featureProperties(selection.feature);
-	const href = osmHref(props.id);
-	const coordinates = coordinatesLabel(selection.feature);
-
 	if (selection.dataset === "wards") {
 		const detail = wardDetail(selection.feature, collections);
 		return (
@@ -534,11 +604,21 @@ function SelectionDetail({
 				<div>
 					<dt>Điểm dịch vụ trong phường, xã</dt>
 					<dd>
-						{!collections.pois || !collections.companies
-							? "Chưa đủ dữ liệu điểm"
-							: detail.hasPoints
-								? `${formatCount(detail.pois)} địa điểm · ${formatCount(detail.companies)} điểm công ty`
-								: "Chưa có điểm nào gắn mã này trong dữ liệu"}
+						{!collections.pois
+							? "Chưa tải dữ liệu"
+							: detail.pois
+								? formatCount(detail.pois)
+								: "Chưa ghi nhận địa điểm"}
+					</dd>
+				</div>
+				<div>
+					<dt>Điểm công ty (mẫu)</dt>
+					<dd>
+						{!collections.companies
+							? "Chưa tải dữ liệu"
+							: detail.companies
+								? formatCount(detail.companies)
+								: "Chưa có điểm trong mẫu"}
 					</dd>
 				</div>
 				<div>
@@ -550,76 +630,10 @@ function SelectionDetail({
 	}
 
 	if (selection.dataset === "companies" || selection.dataset === "pois") {
-		const ward = collections.wards?.features.find(
-			(f) => f.properties?.code === props.ward,
-		)?.properties?.name;
-		return (
-			<dl className="hue-facts">
-				<div>
-					<dt>Nhóm</dt>
-					<dd>{props.kind || "chưa phân loại"}</dd>
-				</div>
-				<div>
-					<dt>Phường, xã</dt>
-					<dd>{ward ? `${ward} (${props.ward})` : props.ward || "—"}</dd>
-				</div>
-				<div>
-					<dt>Tọa độ (WGS84)</dt>
-					<dd>{coordinates ?? "—"}</dd>
-				</div>
-				<div>
-					<dt>Nguồn</dt>
-					<dd>
-						{href ? (
-							<a href={href}>Xem đối tượng {props.id} trên OSM</a>
-						) : (
-							props.id || "—"
-						)}
-					</dd>
-				</div>
-				{selection.dataset === "companies" ? (
-					<div>
-						<dt>Lưu ý</dt>
-						<dd>
-							Đây là điểm trong mẫu OpenStreetMap, không phải hồ sơ đăng ký kinh
-							doanh.
-						</dd>
-					</div>
-				) : null}
-			</dl>
-		);
+		return <PointDetail selection={selection} data={collections} />;
 	}
-
-	if (selection.dataset === "roads") {
-		return (
-			<dl className="hue-facts">
-				<div>
-					<dt>Loại đường</dt>
-					<dd>{props.kind || "—"}</dd>
-				</div>
-				<div>
-					<dt>Kiệt, ngõ, ngách</dt>
-					<dd>{props.alley ? "Có, theo tên" : "Không"}</dd>
-				</div>
-				<div>
-					<dt>Mã đối tượng</dt>
-					<dd>{props.id}</dd>
-				</div>
-				<div>
-					<dt>Nguồn</dt>
-					<dd>{href ? <a href={href}>Xem trên OSM</a> : "—"}</dd>
-				</div>
-				{props.name ? null : (
-					<div>
-						<dt>Lưu ý</dt>
-						<dd>
-							Đoạn đường chưa có tên trong nguồn, nên không tìm được theo tên.
-						</dd>
-					</div>
-				)}
-			</dl>
-		);
-	}
+	if (selection.dataset === "roads")
+		return <RoadDetail selection={selection} data={collections} />;
 
 	return (
 		<dl className="hue-facts">

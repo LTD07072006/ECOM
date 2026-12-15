@@ -11,13 +11,21 @@ test("Huế draws data received during SDK startup and supports keyboard drill-d
 		if (request.url().includes("/hue/fonts/"))
 			errors.push("Unexpected remote glyph request");
 	});
+	await page
+		.context()
+		.addCookies([{ name: "ecom_locale", value: "vi", url: base }]);
 	await page.goto(`${base}/hue`, { waitUntil: "domcontentloaded" });
 	const canvas = page.locator(".hue-map canvas");
 	await expect(canvas).toBeVisible({ timeout: 30000 });
 	await expect(page.locator("[data-map-status]")).toHaveCount(0, {
 		timeout: 30000,
 	});
-	await expect(page.getByRole("checkbox")).toHaveCount(7);
+	await expect(
+		page.locator("[aria-labelledby=hue-layers-heading] fieldset input"),
+	).toHaveCount(6);
+	await expect(
+		page.getByRole("checkbox", { name: /Chỉ giữ kiệt/ }),
+	).toBeEnabled();
 	await expect(page.getByText("Thử lại", { exact: true })).toHaveCount(0);
 	// A canvas can exist even if the SDK missed the first setData call.
 	await expect(async () => {
@@ -26,11 +34,16 @@ test("Huế draws data received during SDK startup and supports keyboard drill-d
 	}).toPass({ timeout: 20000 });
 	const search = page.locator("#hue-search");
 	const options = page.getByRole("listbox").getByRole("option");
+	await search.fill("19753");
+	await expect(options.first()).toContainText("Phú Xuân");
 	await search.fill("phuong phu xuan");
 	await expect(options.first()).toContainText("Phú Xuân");
 	await search.press("ArrowDown");
 	await search.press("Enter");
 	await expect(page.locator(".hue-detail")).toContainText("người");
+	await expect(page.locator(".hue-detail")).toContainText(
+		"Chưa có điểm trong mẫu",
+	);
 	await page.getByRole("button", { name: "Bỏ lựa chọn" }).click();
 	await page.setViewportSize({ width: 390, height: 844 });
 	await search.fill("cong ty");
@@ -45,10 +58,9 @@ test("Huế draws data received during SDK startup and supports keyboard drill-d
 		"Công Ty TNHH Mỹ Hoàng",
 	);
 	await expect(page.locator(".hue-detail")).toContainText("WGS84");
-	await expect(page.locator(".hue-detail a")).toHaveAttribute(
-		"href",
-		/openstreetmap.org\/node\/\d+/,
-	);
+	await expect(
+		page.locator('.hue-detail a[href*="openstreetmap.org/node/"]').first(),
+	).toHaveAttribute("href", /openstreetmap.org\/node\/\d+/);
 	await page.getByRole("checkbox", { name: /Điểm công ty/ }).uncheck();
 	await expect(page.locator(".hue-point-name")).toHaveCount(0);
 	await search.fill("cho dong ba");
@@ -57,12 +69,11 @@ test("Huế draws data received during SDK startup and supports keyboard drill-d
 		.first()
 		.click();
 	await expect(page.locator(".hue-point-name")).toContainText(/Chợ Đông Ba/i);
-	await expect(page.locator(".hue-detail a")).toHaveAttribute(
-		"href",
-		/openstreetmap.org\/way\/161714451$/,
-	);
+	await expect(
+		page.locator('.hue-detail a[href*="openstreetmap.org/way/"]').first(),
+	).toHaveAttribute("href", /openstreetmap.org\/way\/161714451$/);
 	await page.getByRole("checkbox", { name: /Tô màu/ }).uncheck();
-	await expect(page.locator("#hue-legend-heading")).toBeHidden();
+	await expect(page.locator("#hue-ward-legend-heading")).toBeHidden();
 	await page.getByRole("checkbox", { name: /Chỉ giữ kiệt/ }).check();
 	await search.fill("kiet");
 	await expect(options.first()).toContainText(/kiệt/i);
