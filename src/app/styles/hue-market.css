@@ -37,6 +37,14 @@
 	cursor: pointer;
 }
 
+.hue-market-category.hue-market-site {
+	cursor: default;
+}
+.hue-market-site .hue-swatch {
+	border: 2px solid;
+	border-radius: 50%;
+}
+
 .hue-market-category input {
 	width: 1rem;
 	height: 1rem;

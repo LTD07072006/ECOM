@@ -10,6 +10,7 @@
 
 import type { Locale } from "../../lib/i18n/locale";
 import { industries } from "./competition";
+import { marketCategoryIds } from "./market-categories";
 import type { Dataset, Layer } from "./model";
 import {
 	type Coordinates,
@@ -116,6 +117,7 @@ export function defaultShareState(): ShareState {
 			kinds: [],
 			verification: [],
 			siteTypes: [],
+			hiddenCategories: [],
 			center: null,
 			radiusKm: null,
 		},
@@ -253,6 +255,11 @@ export function encodeShareState(state: ShareState): string {
 	putList("kinds", state.points.kinds, base.points.kinds);
 	putList("verify", state.points.verification, base.points.verification);
 	putList("sites", state.points.siteTypes, base.points.siteTypes);
+	putList(
+		"hidepoi",
+		state.points.hiddenCategories,
+		base.points.hiddenCategories,
+	);
 	putEnum(
 		"industrial",
 		state.points.industrial,
@@ -428,6 +435,7 @@ export function decodeShareState(search: string): ShareDecode {
 		verifications,
 	) as Verification[];
 	state.points.siteTypes = readList("sites");
+	state.points.hiddenCategories = readList("hidepoi", marketCategoryIds);
 	state.points.industrial =
 		readEnum("industrial", industrialFilters) ?? state.points.industrial;
 	state.points.includeReview = readFlag("review") ?? state.points.includeReview;

@@ -2,6 +2,7 @@
  * Huế study — POI and company point filters, grouping, distance, entity counts
  * and field-survey helpers. Pure module: no React, no DOM, safe to unit test.
  */
+import { filterMarketCategories, marketCategoryIds } from "./market-categories";
 import type { Data } from "./model";
 
 export type Locale = "vi" | "en";
@@ -641,6 +642,7 @@ export type PointFilters = {
 	verification: Verification[];
 	/** Company site types; empty means every type. */
 	siteTypes: string[];
+	hiddenCategories: string[];
 	/** Industrial-park coverage; `unknown` matches absent information. */
 	industrial: IndustrialFilter;
 	/** Radius centre in WGS84; null keeps the radius off. */
@@ -655,6 +657,7 @@ export const initialPoints: PointFilters = {
 	kinds: [],
 	verification: [],
 	siteTypes: [],
+	hiddenCategories: [],
 	industrial: "any",
 	center: null,
 	radiusKm: null,
@@ -745,7 +748,14 @@ export function filterPoints(data: Data, filters: PointFilters): Data {
 				keepCompany(feature, filters),
 			),
 		};
-	return next;
+	return filters.hiddenCategories.length
+		? filterMarketCategories(
+				next,
+				marketCategoryIds.filter(
+					(id) => !filters.hiddenCategories.includes(id),
+				),
+			)
+		: next;
 }
 
 /* ------------------------------------------------------------------ counts */

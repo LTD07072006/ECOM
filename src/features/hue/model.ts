@@ -24,6 +24,9 @@ export type MapProps = {
 	selectedCodes?: string[];
 	/** Point rendering mode; defaults to one dot per point. */
 	pointMode?: PointMode;
+	hiddenCategories?: readonly string[];
+	onCategories?: (hidden: string[]) => void;
+	showMarket?: boolean;
 	/**
 	 * The live SDK map once it is drawn, and null when it is torn down. Map tools
 	 * live outside this component, so they take the instance from here.
@@ -45,4 +48,5 @@ export const colors = {
 	alley: "#c22e62",
 	pois: "#175fc1",
 	companies: "#862bab",
+	establishments: "#5546ac",
 } as const;

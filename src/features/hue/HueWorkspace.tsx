@@ -830,6 +830,11 @@ export function HueWorkspace({
 								selectedCodes={field ? undefined : outlines}
 								selection={selection}
 								onSelect={handleMapSelect}
+								showMarket={!field}
+								hiddenCategories={pointFilters.hiddenCategories}
+								onCategories={(hiddenCategories) =>
+									setPointFilters({ ...pointFilters, hiddenCategories })
+								}
 								onMapReady={setMap}
 								pointMode={field ? "points" : poiMode}
 							/>

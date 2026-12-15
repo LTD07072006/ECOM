@@ -13,7 +13,11 @@ import {
 	marketCategoryOf,
 } from "../../src/features/hue/market-categories";
 import { colors, type Data, type Layer } from "../../src/features/hue/model";
-import { poiGroup } from "../../src/features/hue/points";
+import {
+	filterPoints,
+	initialPoints,
+	poiGroup,
+} from "../../src/features/hue/points";
 import {
 	wemapCategoryColorExpression,
 	wemapPinRadius,
@@ -29,7 +33,22 @@ function load(name: string): GeoJSON.FeatureCollection {
 }
 
 /** The published POI file, exactly as the page fetches it. */
-const published: Data = { pois: load("pois.geojson") };
+const published: Data = {
+	pois: load("pois.geojson"),
+	companies: load("companies.geojson"),
+};
+
+test("market switches narrow the shared workspace without filtering business sites", () => {
+	const data = filterPoints(published, {
+		...initialPoints,
+		hiddenCategories: ["cafe", "hotel"],
+	});
+	expect(data.pois?.features).toHaveLength(2935 - 318 - 151);
+	expect(data.companies?.features).toHaveLength(968);
+	expect(data.pois?.features.some((f) => f.properties?.kind === "cafe")).toBe(
+		false,
+	);
+});
 
 const allVisible: Record<Layer, boolean> = {
 	city: true,
@@ -207,6 +226,8 @@ describe("map category legend", () => {
 		expect(html).toContain("407");
 		expect(html).toContain("151");
 		expect(html).toContain("262");
+		expect(html).toContain("Điểm công ty OSM (17)");
+		expect(html).toContain("Cơ sở Overture (951)");
 	});
 
 	test("every category is a real checkbox, ticked while it draws", () => {

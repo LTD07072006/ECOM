@@ -190,6 +190,9 @@ describe("market pins", () => {
 		expect(wemapLabelZoom.companies).toBeGreaterThan(wemapCompanyPinZoom);
 		expect(layer("hue-companies-name")?.minzoom).toBe(wemapLabelZoom.companies);
 		expect(layer("hue-companies-dot")?.minzoom).toBe(wemapCompanyPinZoom);
+		expect(
+			layer("hue-companies-dot")?.paint?.["circle-stroke-color"],
+		).toContain("overture-place");
 		// The 968 purple sites stay a small ring, so a POI dot stays readable.
 		expect(typeof layer("hue-companies-dot")?.paint?.["circle-radius"]).toBe(
 			"number",

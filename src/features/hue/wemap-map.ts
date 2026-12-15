@@ -509,7 +509,13 @@ export function wemapLayers(): Record<string, unknown>[] {
 			paint: {
 				"circle-color": "rgba(0, 0, 0, 0)",
 				"circle-radius": wemapCompanyPinRadius,
-				"circle-stroke-color": colors.companies,
+				"circle-stroke-color": [
+					"match",
+					["get", "siteType"],
+					"overture-place",
+					colors.establishments,
+					colors.companies,
+				],
 				"circle-stroke-width": wemapCompanyPinStroke,
 			},
 		},
