@@ -117,8 +117,8 @@
 	overflow-wrap: anywhere;
 }
 
-.hue-sight figcaption a,
-.hue-sight-photo figcaption a {
+.hue-sight :where(figcaption) a,
+.hue-sight-photo :where(figcaption) a {
 	color: inherit;
 	text-decoration: underline;
 }

@@ -111,7 +111,7 @@ declare global {
 	interface Window {
 		__hueCsp?: string[];
 		/** Frame stamps of the transition a test is timing. */
-		__hueTiming?: { ms: number; frames: number[] } | { timeout: true };
+		__hueTiming?: Promise<{ ms: number; frames: number[] } | { timeout: true }>;
 	}
 }
 
@@ -801,11 +801,8 @@ async function timeRadiusTransition(page: Page) {
 	const half = page
 		.locator(".hue-site")
 		.getByRole("button", { name: "500 m", exact: true });
-	await half.scrollIntoViewIfNeeded();
-	const target = await half.boundingBox();
-	if (!target) throw new Error("the 500 m chip is not on screen");
-
-	const pending = page.evaluate(() => {
+	// Install the listener before Playwright can dispatch pointerdown, even on a busy worker.
+	await half.evaluate((button) => {
 		const signature = () => {
 			const radar =
 				document
@@ -817,18 +814,17 @@ async function timeRadiusTransition(page: Page) {
 			return `${radar}::${totals}`;
 		};
 		const before = signature();
-		return new Promise<{ ms: number; frames: number[] }>((resolve) => {
+		window.__hueTiming = new Promise((resolve) => {
 			const frames: number[] = [];
 			let start = 0;
 			let last = 0;
-			const settle = (timedOut: boolean) => {
-				window.__hueTiming = timedOut
-					? { timeout: true }
-					: { ms: Number((performance.now() - start).toFixed(1)), frames };
-				resolve(window.__hueTiming as { ms: number; frames: number[] });
-			};
-			const deadline = setTimeout(() => settle(true), 5_000);
+			let expired = false;
+			const deadline = setTimeout(() => {
+				expired = true;
+				resolve({ timeout: true });
+			}, 5000);
 			const tick = () => {
+				if (expired) return;
 				const now = performance.now();
 				frames.push(Number((now - last).toFixed(1)));
 				last = now;
@@ -838,10 +834,13 @@ async function timeRadiusTransition(page: Page) {
 				}
 				requestAnimationFrame(() => {
 					clearTimeout(deadline);
-					settle(false);
+					resolve({
+						ms: Number((performance.now() - start).toFixed(1)),
+						frames,
+					});
 				});
 			};
-			window.addEventListener(
+			button.addEventListener(
 				"pointerdown",
 				() => {
 					start = performance.now();
@@ -853,11 +852,11 @@ async function timeRadiusTransition(page: Page) {
 		});
 	});
 
-	await page.mouse.click(
-		target.x + target.width / 2,
-		target.y + target.height / 2,
-	);
-	return pending;
+	await half.click();
+	return page.evaluate(() => {
+		if (!window.__hueTiming) throw new Error("Timing listener not installed");
+		return window.__hueTiming;
+	});
 }
 
 test("The radar keeps three polygons over the table, and a 1 km → 500 m repaint stays inside the frame budget", async ({
