@@ -99,11 +99,11 @@ export function useFieldwork(data: Data, map: WemapMap | null) {
 			needsFit.current = false;
 		}
 	}, [geometry, map, mode, inView]);
-	const changePins = (next: SitePin[]) => {
+	const changePins = useCallback((next: SitePin[]) => {
 		setPins(next);
 		setPlacing(false);
 		needsFit.current = next.length > 0;
-	};
+	}, []);
 	useEffect(() => {
 		if (!placing || !map) return;
 		const canvas = map.getCanvas();
@@ -167,14 +167,17 @@ export function useFieldwork(data: Data, map: WemapMap | null) {
 			},
 		};
 	}, [gapActive, data, sector, mode]);
-	return {
-		mode,
-		changeMode,
-		painted,
-		placing,
-		setPlacing,
-		gapActive,
-		sites: {
+	const fit = useCallback(() => {
+		needsFit.current = false;
+		fitField(map, geometry);
+	}, [map, geometry]);
+	// QA-04: the panel's props keep their identity across a workspace render that
+	// does not touch the comparison (a map selection, a share notice, a fold), so
+	// `SiteComparison`'s own memo holds and the table and radar are not rebuilt
+	// for state they do not read. A radius, a sector or a pin edit still changes
+	// them, which is exactly when the readout has to be recomputed.
+	const sites = useMemo(
+		() => ({
 			pins,
 			onPins: changePins,
 			sector,
@@ -183,17 +186,28 @@ export function useFieldwork(data: Data, map: WemapMap | null) {
 			onRadius: setRadius,
 			gap,
 			onGap: setGap,
-			onFit: () => {
-				needsFit.current = false;
-				fitField(map, geometry);
-			},
-		},
-		discovery: {
+			onFit: fit,
+		}),
+		[changePins, fit, gap, pins, radius, sector],
+	);
+	const discovery = useMemo(
+		() => ({
 			onShow: show,
 			onSave: save,
 			saved,
 			onChange: updateStops,
 			privateSession,
-		},
+		}),
+		[privateSession, save, saved, show, updateStops],
+	);
+	return {
+		mode,
+		changeMode,
+		painted,
+		placing,
+		setPlacing,
+		gapActive,
+		sites,
+		discovery,
 	};
 }

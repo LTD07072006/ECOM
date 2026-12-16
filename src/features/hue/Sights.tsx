@@ -78,6 +78,40 @@ export type SightsProps = {
 	onDirections?: (s: Selection) => void;
 };
 
+/** How many card photographs the gallery's first screenful holds. */
+const firstScreenful = 8;
+
+/**
+ * The first screenful of the gallery, as the cards ship it. A reader spends a
+ * while on the comparison tab before this gallery mounts, so these eight
+ * photographs are fetched there: the cards then draw finished images instead of
+ * the empty frames a lazy `<img>` leaves behind.
+ */
+export const sightPreloads: readonly Sight["photo"][] = sights
+	.slice(0, firstScreenful)
+	.map((sight) => sight.photo);
+
+/**
+ * `as="image"` hints for `sightPreloads`; React hoists them into `<head>`.
+ * `fetchpriority="low"` keeps them off the bandwidth the five GeoJSON layers and
+ * the basemap need, because the gallery is one tab away, not on screen yet.
+ */
+export function SightPreload() {
+	return (
+		<>
+			{sightPreloads.map((photo) => (
+				<link
+					key={photo.file}
+					rel="preload"
+					as="image"
+					href={photo.file}
+					fetchPriority="low"
+				/>
+			))}
+		</>
+	);
+}
+
 /** One credited photograph for the detail panel; null when the id is unknown. */
 export function SightPhoto({
 	id,
@@ -247,7 +281,7 @@ export function Sights({
 										alt={`${sight.name[locale]} — ${photo.subject[locale]}`}
 										// FIX-06: the first screenful is fetched at once, so a card
 										// never flashes an empty frame while the reader scrolls.
-										loading={index < 8 ? "eager" : "lazy"}
+										loading={index < firstScreenful ? "eager" : "lazy"}
 										decoding="async"
 									/>
 								</figure>

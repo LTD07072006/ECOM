@@ -6,7 +6,7 @@ import { HeritageCalendar } from "./HeritageCalendar";
 import type { Data, Selection } from "./model";
 import { Passport } from "./Passport";
 import { RiverStudy } from "./RiverStudy";
-import { Sights } from "./Sights";
+import { SightPreload, Sights } from "./Sights";
 import { SiteComparison } from "./SiteComparison";
 import type { useFieldwork } from "./useFieldwork";
 
@@ -48,6 +48,9 @@ export function FieldPanel({
 			aria-labelledby="hue-field-title"
 			tabIndex={-1}
 		>
+			{/* QA-04: the gallery is one tab away, so its first screenful is fetched
+			    while this tab is open (low priority, never ahead of the map layers). */}
+			<SightPreload />
 			<div className="hue-field-heading">
 				<h2 id="hue-field-title">
 					{sites
