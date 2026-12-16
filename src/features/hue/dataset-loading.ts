@@ -35,6 +35,20 @@ export const datasetGates: Partial<Record<DatasetKey, readonly DatasetKey[]>> =
 		roads: ["wards", "city"],
 	};
 
+/** Only preload the two boundaries that gate the road layer. */
+export const datasetPreloadOrder: readonly DatasetKey[] =
+	datasetGates.roads ?? [];
+
+/**
+ * The hint hrefs. They must be byte-identical to what `subscribeDataset` asks
+ * for on its first attempt, or the preload is downloaded twice.
+ */
+export function datasetPreloadUrls(version: string): string[] {
+	return datasetPreloadOrder.map((key) =>
+		datasetUrl(datasetPaths[key], version),
+	);
+}
+
 /** True once every gated layer has finished, whether it loaded or failed. */
 export function datasetMayStart(key: DatasetKey, loads: LoadMap): boolean {
 	const gates = datasetGates[key];
@@ -97,7 +111,9 @@ export function loadDataset(
 		running.controller.abort();
 	}
 	const ready = published.get(key);
-	if (ready?.url === url) return Promise.resolve(ready.value);
+	// A successful retry also repairs the canonical URL for the next route.
+	if (ready && (ready.url === url || ready.url.startsWith(`${url}&retry=`)))
+		return Promise.resolve(ready.value);
 
 	const controller = new AbortController();
 	const result = fetchCollection(url, controller.signal).then(

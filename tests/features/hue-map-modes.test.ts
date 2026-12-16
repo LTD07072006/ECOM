@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { StyleSpecification } from "maplibre-gl";
 import {
+	type HueBasemapStyle,
 	hueBasemapAttributionFor,
 	hueBasemapMaxZoom,
 	hueBasemapPalettes,
@@ -8,19 +9,18 @@ import {
 	hueBuildingExtrusionLayer,
 	hueBuildingExtrusionMinZoom,
 	hueMapModes,
-	type HueBasemapStyle,
 	hueModeCamera,
 	hueModeStyle,
 	hueWardExtrusionLayer,
 	hueWardExtrusionMaxZoom,
 	hueWardExtrusionMinZoom,
 } from "../../src/features/hue/hue-basemap";
-import type { Data } from "../../src/features/hue/model";
 import {
 	hueWardExtrusionFeatures,
 	hueWardExtrusionHeight,
 	hueWardExtrusions,
 } from "../../src/features/hue/hue-map-modes";
+import type { Data } from "../../src/features/hue/model";
 import { wardRecords } from "../../src/features/hue/wards";
 
 type LayerSpec = {
@@ -404,6 +404,14 @@ describe("3D ward and building extrusions", () => {
 		>;
 		expect(Object.hasOwn(original, "hueHeight")).toBe(false);
 		expect(hueWardExtrusionFeatures({})).toBeUndefined();
+	});
+
+	test("flat maps skip the second copy of ward polygons", () => {
+		expect(hueWardExtrusionFeatures(wardData, "light")).toBeUndefined();
+		expect(hueWardExtrusionFeatures(wardData, "dark")).toBeUndefined();
+		expect(hueWardExtrusionFeatures(wardData, "3d")).toEqual(
+			hueWardExtrusionFeatures(wardData),
+		);
 	});
 });
 

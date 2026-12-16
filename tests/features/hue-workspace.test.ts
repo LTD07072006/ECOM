@@ -167,6 +167,10 @@ describe("ward detail", () => {
 	test("counts only points carrying the ward code", () => {
 		const counts = countFeaturesByWard(collections.pois);
 		expect(counts.get("11635")).toBe(2);
+		expect(countFeaturesByWard(collections.pois)).toBe(counts);
+		expect(
+			countFeaturesByWard({ ...collections.pois, features: [] }).size,
+		).toBe(0);
 		const detail = wardDetail(collections.wards.features[0], collections);
 		expect(detail.name).toBe("Phú Hội");
 		expect(detail.population).toBe(21_480);

@@ -188,6 +188,16 @@ const data: Data = {
 };
 
 describe("road properties and lengths", () => {
+	test("reuses validated tags only for the same published feature", () => {
+		const road = line("way/9", "Đường A", "primary", [
+			[107, 16],
+			[107, 17],
+		]);
+		expect(roadProperties(road)).toBe(roadProperties(road));
+		expect(roadProperties({ ...road, properties: { name: "B" } }).name).toBe(
+			"B",
+		);
+	});
 	test("reads tags and keeps ward lengths as metres", () => {
 		const props = roadProperties(
 			line(

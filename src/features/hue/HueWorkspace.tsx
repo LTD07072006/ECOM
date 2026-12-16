@@ -919,6 +919,11 @@ export function HueWorkspace({
 							<button
 								type="button"
 								className="hue-clear"
+								disabled={
+									share.restoringCamera &&
+									Boolean(map) &&
+									!datasetOrder.some((key) => loads[key]?.status === "failed")
+								}
 								onClick={() => void share.share()}
 							>
 								{share.label}

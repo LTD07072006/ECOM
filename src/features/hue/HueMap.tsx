@@ -316,7 +316,7 @@ export function HueMap({
 
 		void createWemapRenderer(element, {
 			cancelled: () => cancelled,
-			data: dataRef.current,
+			getData: () => dataRef.current,
 			visible: visibleRef.current,
 			pointMode: pointModeRef.current,
 			unnamedPoint: textRef.current.unnamedPoint,

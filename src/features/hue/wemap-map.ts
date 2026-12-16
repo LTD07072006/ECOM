@@ -61,6 +61,16 @@ const emptyCollection: FeatureCollection = {
 	features: [],
 };
 
+/** The thoroughfare ladder, shared by its stroke and the casing under it. */
+const thoroughfareWidths: [number, number][] = [
+	[8, 0.8],
+	[12, 1.8],
+	[16, 4],
+];
+const thoroughfareScale = 1.4;
+/** Pixels of rim the casing shows around a thoroughfare. */
+const wemapRoadCasingPad = 2.4;
+
 const thoroughfares = [
 	"motorway",
 	"motorway_link",
@@ -93,8 +103,14 @@ export const wemapDefaultFillOpacity = 0.82;
  * Contract: an invalid colour here is an SDK style error, so decorators must
  * hand over a hex string.
  */
-export function wemapFillColorExpression(): WemapExpression {
-	return ["coalesce", ["get", "fillColor"], wemapPopulationExpression()];
+export function wemapFillColorExpression(
+	mode: HueMapMode = "light",
+): WemapExpression {
+	return [
+		"coalesce",
+		["get", "fillColor"],
+		mode === "dark" ? "#334155" : wemapPopulationExpression(),
+	];
 }
 
 /** Clamps the optional opacity prop; a missing or non-finite value is ignored. */
@@ -109,7 +125,7 @@ export function wemapFillOpacity(value?: number): number {
  * carry the reading, so the population fill drops to a faint wash instead of
  * painting bright bands over the dark canvas.
  */
-export const wemapDarkFillOpacity = 0.14;
+export const wemapDarkFillOpacity = 0.075;
 
 /** The ward fill a mode actually paints, from the opacity the page asked for. */
 export function wemapWardFillOpacity(
@@ -128,6 +144,41 @@ export function wemapWardLabelPaint(mode: HueMapMode): {
 	return mode === "dark"
 		? { "text-color": "#e2e8f0", "text-halo-color": "#0f172a" }
 		: { "text-color": "#0f2f45", "text-halo-color": "#ffffff" };
+}
+
+/**
+ * The ink of one road class per mode. The basemap is drawn under the ward
+ * choropleth, so this network is the only thing that separates two streets at
+ * core zoom: the classes need their own tone, not the same grey three times.
+ */
+export type WemapRoadInk = {
+	/** The primary stroke, and the legend colour in the bright mode. */
+	thoroughfare: string;
+	/** The residential stroke under it. */
+	street: string;
+	/** The dashed kiệt and ngõ stroke. */
+	alley: string;
+	/** The rim drawn under a thoroughfare, darker than its own stroke. */
+	casing: string;
+};
+
+/** §2.3: one ink per mode, so a mode switch is a repaint, not a new style. */
+export function wemapRoadInk(mode: HueMapMode): WemapRoadInk {
+	return mode === "dark"
+		? {
+				thoroughfare: "#64748b",
+				// Not the ward rim (#475569) and not the ward wash (#334155): a street has
+				// to be its own class against both.
+				street: "#3f4c61",
+				alley: "#7c3a5b",
+				casing: "#0b1220",
+			}
+		: {
+				thoroughfare: colors.roads,
+				street: colors.roads,
+				alley: colors.alley,
+				casing: "#7a4a1c",
+			};
 }
 
 /**
@@ -345,10 +396,11 @@ export function wemapClusterSpec(
 function widthByZoom(
 	zoomStops: [number, number][],
 	kindScale: number,
+	pad = 0,
 ): WemapExpression {
 	const expression: unknown[] = ["interpolate", ["linear"], ["zoom"]];
 	for (const [zoom, width] of zoomStops)
-		expression.push(zoom, width * kindScale);
+		expression.push(zoom, width * kindScale + pad);
 	return expression;
 }
 
@@ -416,20 +468,31 @@ function pointName(
 		layout: {
 			"text-field": ["get", "name"],
 			"text-font": ["Arial Bold"],
+			// The ramp has to start where the layer does: stops below the company
+			// label's own minzoom pinned every name to its largest step.
 			"text-size": company
-				? ["interpolate", ["linear"], ["zoom"], 8, 12, 13, 15]
+				? [
+						"interpolate",
+						["linear"],
+						["zoom"],
+						wemapLabelZoom.companies,
+						12.5,
+						18,
+						14,
+					]
 				: 13,
 			"text-max-width": 12,
 			"text-allow-overlap": false,
 			"text-variable-anchor": ["right", "left", "top", "bottom"],
 			"text-radial-offset": company ? 1.1 : 0.9,
-			"text-padding": company ? 10 : 6,
+			"text-padding": company ? 10 : 9,
 			"symbol-sort-key": wemapLabelSortKey(dataset),
 		},
 		paint: {
 			"text-color": company ? "#571276" : "#103663",
 			"text-halo-color": "#fff",
-			"text-halo-width": 2,
+			// A 2px halo disappeared into the busy brown-and-teal core.
+			"text-halo-width": 2.4,
 		},
 	};
 }
@@ -527,7 +590,7 @@ function roadLabel(source: string) {
 		paint: {
 			"text-color": "#5a3a1c",
 			"text-halo-color": "#ffffff",
-			"text-halo-width": 1.6,
+			"text-halo-width": 2,
 		},
 	};
 }
@@ -581,6 +644,7 @@ export function wemapLayers(
 ): Record<string, unknown>[] {
 	const sources = wemapSourceIds();
 	const iconImage = mapIconExpression(options.kinds ?? []);
+	const ink = wemapRoadInk("light");
 	return [
 		{
 			id: "hue-wards-fill",
@@ -612,45 +676,53 @@ export function wemapLayers(
 		}),
 		lineLayer("hue-wards-line", sources.wards, {
 			lineColor: colors.wards,
+			// A 0.5px rim vanished under the 0.82 wash: the 40 boundaries read as
+			// one green field with only the selection marked.
 			lineWidth: widthByZoom(
 				[
-					[9, 0.5],
-					[14, 1.4],
+					[9, 0.6],
+					[14, 1.8],
 				],
 				1,
 			),
-			opacity: 0.7,
+			opacity: 0.8,
+		}),
+		// The casing is paint, never data: it carries no dataset, so it answers no
+		// click and only separates a thoroughfare from the wash it crosses.
+		lineLayer("hue-roads-casing", sources.roads, {
+			filter: ["in", ["get", "kind"], ["literal", thoroughfares]],
+			lineColor: ink.casing,
+			lineWidth: widthByZoom(
+				thoroughfareWidths,
+				thoroughfareScale,
+				wemapRoadCasingPad,
+			),
+			opacity: 0.5,
 		}),
 		lineLayer("hue-roads-thoroughfare", sources.roads, {
 			filter: ["in", ["get", "kind"], ["literal", thoroughfares]],
-			lineColor: colors.roads,
-			lineWidth: widthByZoom(
-				[
-					[8, 0.8],
-					[12, 1.8],
-					[16, 4],
-				],
-				1.4,
-			),
+			lineColor: ink.thoroughfare,
+			lineWidth: widthByZoom(thoroughfareWidths, thoroughfareScale),
 			opacity: 0.95,
 		}),
 		lineLayer("hue-roads-street", sources.roads, {
 			minzoom: streetZoom,
 			filter: ["!", ["in", ["get", "kind"], ["literal", thoroughfares]]],
-			lineColor: colors.roads,
+			lineColor: ink.street,
 			lineWidth: widthByZoom(
 				[
-					[12, 0.5],
-					[16, 1.8],
+					[12, 0.6],
+					[16, 2.2],
 				],
 				1,
 			),
-			opacity: 0.65,
+			// 0.65 over a saturated fill left the residential grid unreadable.
+			opacity: 0.85,
 		}),
 		lineLayer("hue-roads-alley", sources.roads, {
 			minzoom: alleyZoom,
 			filter: ["==", ["get", "alley"], true],
-			lineColor: colors.alley,
+			lineColor: ink.alley,
 			lineWidth: widthByZoom(
 				[
 					[14, 0.8],
@@ -704,19 +776,6 @@ export function wemapLayers(
 				"circle-stroke-width": 1.5,
 			},
 		},
-		{
-			id: "hue-pois-cluster-count",
-			type: "symbol",
-			source: sources.poisCluster,
-			filter: wemapClusterCountFilter(),
-			layout: {
-				"text-field": ["get", "point_count_abbreviated"],
-				"text-font": ["Arial Bold"],
-				"text-size": 12,
-				"text-allow-overlap": true,
-			},
-			paint: { "text-color": "#ffffff" },
-		},
 		// A leaf the clustering left whole is the same place, so it keeps the same
 		// industry pin; only the counted bubble above it is a different object.
 		pinLayer("hue-pois-cluster-pin", sources.poisCluster, {
@@ -752,20 +811,6 @@ export function wemapLayers(
 				"circle-stroke-width": 1.5,
 			},
 		},
-		{
-			id: "hue-companies-cluster-count",
-			type: "symbol",
-			source: sources.companiesCluster,
-			filter: wemapClusterCountFilter(),
-			minzoom: wemapCompanyClusterZoom,
-			layout: {
-				"text-field": ["get", "point_count_abbreviated"],
-				"text-font": ["Arial Bold"],
-				"text-size": 11,
-				"text-allow-overlap": true,
-			},
-			paint: { "text-color": "#ffffff" },
-		},
 		// A company is a round badge, not another teardrop: the sample sites stay
 		// readable inside a POI cloud and keep their own click target. It collides
 		// like every other label, so two names never stack on one place.
@@ -782,6 +827,38 @@ export function wemapLayers(
 			clustered: true,
 		}),
 		pointName("companies", sources.companies),
+		// WeMap places symbols in reverse layer order. Reserve the bubble radius
+		// before fitting nearby names, not just the width of its digits.
+		{
+			id: "hue-pois-cluster-count",
+			type: "symbol",
+			source: sources.poisCluster,
+			filter: wemapClusterCountFilter(),
+			layout: {
+				"text-field": ["get", "point_count_abbreviated"],
+				"text-font": ["Arial Bold"],
+				"text-size": 12,
+				"text-allow-overlap": true,
+				"text-padding": 12,
+			},
+			paint: { "text-color": "#ffffff" },
+		},
+		{
+			id: "hue-companies-cluster-count",
+			type: "symbol",
+			source: sources.companiesCluster,
+			filter: wemapClusterCountFilter(),
+			minzoom: wemapCompanyClusterZoom,
+			layout: {
+				"text-field": ["get", "point_count_abbreviated"],
+				"text-font": ["Arial Bold"],
+				"text-size": 11,
+				"text-allow-overlap": true,
+				"text-padding": 12,
+			},
+			paint: { "text-color": "#ffffff" },
+		},
+
 		lineLayer("hue-selected-wards-line", sources.wards, {
 			filter: wemapMultiSelectFilter([]),
 			lineColor: wemapSelectionPaint,
@@ -1039,6 +1116,7 @@ export function wemapLayerVisibility(
 		"hue-wards-line": visible.wards,
 		"hue-wards-label": visible.wards && labelsOn,
 		"hue-city-line": visible.city,
+		"hue-roads-casing": visible.roads,
 		"hue-roads-thoroughfare": visible.roads,
 		"hue-roads-street": visible.roads,
 		"hue-roads-alley": visible.roads,
@@ -1550,7 +1628,7 @@ function waitForLoad(map: WemapMap): Promise<void> {
 export async function createWemapRenderer(
 	container: HTMLElement,
 	options: {
-		data: Data;
+		getData: () => Data;
 		visible: Record<Layer, boolean>;
 		cancelled: () => boolean;
 		onHit: (hit: WemapHit) => void;
@@ -1592,7 +1670,7 @@ export async function createWemapRenderer(
 		map.remove();
 		throw error;
 	}
-	let current = options.data;
+	let current = options.getData();
 	let currentVisible = options.visible;
 	let labelsOn = true;
 	let currentPointMode: PointMode = options.pointMode ?? "points";
@@ -1617,7 +1695,7 @@ export async function createWemapRenderer(
 		// SAFETY: a GeoJSON source is exactly what the SDK's addSource takes.
 		map.addSource(sources[dataset], {
 			type: "geojson",
-			data: wemapDataCollection(options.data, dataset),
+			data: wemapDataCollection(current, dataset),
 		} as unknown as WemapSourceSpec);
 	}
 	// SAFETY: same GeoJSON source shape, holding at most one selection feature.
@@ -1635,7 +1713,7 @@ export async function createWemapRenderer(
 	// radius and range, so folding 968 badges never touches the POI source.
 	map.addSource(
 		sources.companiesCluster,
-		wemapClusterSpec(wemapDataCollection(options.data, "companies"), {
+		wemapClusterSpec(wemapDataCollection(current, "companies"), {
 			radius: wemapCompanyClusterRadius,
 			maxZoom: wemapCompanyClusterMaxZoom,
 		}) as unknown as WemapSourceSpec,
@@ -1645,13 +1723,7 @@ export async function createWemapRenderer(
 		type: "geojson",
 		data: emptyCollection,
 	} as unknown as WemapSourceSpec);
-	// SAFETY: the 3D blocks read this local copy, so the choropleth keeps its own
-	// painted source and a tile failure never removes the ward heights.
-	map.addSource(hueWardExtrusionSourceId, {
-		type: "geojson",
-		data: hueWardExtrusionFeatures(options.data) ?? emptyCollection,
-	} as unknown as WemapSourceSpec);
-	for (const layer of wemapLayers({ kinds: mapPoiKinds(options.data) })) {
+	for (const layer of wemapLayers({ kinds: mapPoiKinds(current) })) {
 		// SAFETY: each spec follows the documented layer schema; the SDK keeps the
 		// matching types private inside its bundled declaration file.
 		map.addLayer(layer as unknown as WemapLayerSpec);
@@ -1943,7 +2015,7 @@ export async function createWemapRenderer(
 	applyVisible(options.visible);
 	// A map that starts in cluster mode needs its clustered source filled.
 	applyClusters();
-	fit(options.data);
+	fit(current);
 
 	let disposed = false;
 	/** The proxied style as fetched; a mode switch reuses it and its tiles. */
@@ -1963,6 +2035,7 @@ export async function createWemapRenderer(
 			wemapWardFillOpacity(requestedOpacity, basemapMode),
 		);
 		const dark = basemapMode === "dark";
+		const ink = wemapRoadInk(basemapMode);
 		map.setPaintProperty(
 			"hue-wards-line",
 			"line-color",
@@ -1971,24 +2044,15 @@ export async function createWemapRenderer(
 		map.setPaintProperty(
 			"hue-wards-fill",
 			"fill-color",
-			dark ? "#334155" : (wemapFillColorExpression() as never),
+			wemapFillColorExpression(basemapMode) as never,
 		);
-		for (const layer of [
-			"hue-roads-thoroughfare",
-			"hue-roads-street",
-			"hue-roads-alley",
-		])
-			map.setPaintProperty(
-				layer,
-				"line-color",
-				dark
-					? layer === "hue-roads-thoroughfare"
-						? "#64748b"
-						: "#334155"
-					: layer === "hue-roads-alley"
-						? colors.alley
-						: colors.roads,
-			);
+		for (const [layer, color] of [
+			["hue-roads-casing", ink.casing],
+			["hue-roads-thoroughfare", ink.thoroughfare],
+			["hue-roads-street", ink.street],
+			["hue-roads-alley", ink.alley],
+		] as const)
+			map.setPaintProperty(layer, "line-color", color);
 		const label = wemapWardLabelPaint(basemapMode);
 		map.setPaintProperty("hue-wards-label", "text-color", label["text-color"]);
 		map.setPaintProperty(
@@ -2020,13 +2084,13 @@ export async function createWemapRenderer(
 	 * covers the whole viewport: anything drawn under it would disappear in 3D.
 	 */
 	const extrusionAnchor = () => {
-		const order = map.getStyle().layers.map((layer) => layer.id);
 		for (const id of [
+			"hue-roads-casing",
 			"hue-roads-thoroughfare",
 			"hue-companies-pin",
 			"hue-pois-pin",
 		]) {
-			if (order.includes(id)) return id;
+			if (map.getLayer(id)) return id;
 		}
 		return undefined;
 	};
@@ -2047,6 +2111,17 @@ export async function createWemapRenderer(
 			// SDK's layer schema; the SDK keeps its types private.
 			map.addLayer(layer as unknown as WemapLayerSpec, basemapAnchor);
 			basemapLayers.push(layer.id);
+		}
+		// The second polygon index is only needed in 3D. Build it from the latest scope.
+		const blocks = map.getSource(hueWardExtrusionSourceId);
+		if (basemapMode !== "3d" && blocks)
+			map.removeSource(hueWardExtrusionSourceId);
+		if (basemapMode === "3d" && !blocks) {
+			// SAFETY: a local FeatureCollection satisfies the SDK's private GeoJSON source spec.
+			map.addSource(hueWardExtrusionSourceId, {
+				type: "geojson",
+				data: hueWardExtrusionFeatures(current, basemapMode) ?? emptyCollection,
+			} as unknown as WemapSourceSpec);
 		}
 		const anchor = extrusionAnchor() ?? basemapAnchor;
 		for (const layer of plan.extrusions) {
@@ -2110,18 +2185,15 @@ export async function createWemapRenderer(
 					| undefined;
 				source?.setData?.(wemapDataCollection(data, dataset));
 			}
-			// Heights follow population, POI and company counts, so the 3D source is
-			// refreshed from the same change that would retile the ward fill. It is kept
-			// current even in 2D: data that arrives before the first 3D switch is there.
 			if (
 				wardsRetile ||
 				current.pois !== data.pois ||
 				current.companies !== data.companies
 			) {
 				const blocks = map.getSource(hueWardExtrusionSourceId) as
-					| { setData?: (data: FeatureCollection) => void }
+					| { setData: (data: FeatureCollection) => void }
 					| undefined;
-				blocks?.setData?.(hueWardExtrusionFeatures(data) ?? emptyCollection);
+				blocks?.setData(hueWardExtrusionFeatures(data) ?? emptyCollection);
 			}
 			const roadsChanged = current.roads !== data.roads;
 			const pointsChanged = current.pois !== data.pois;

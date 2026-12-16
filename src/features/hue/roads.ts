@@ -63,9 +63,14 @@ function wardMetres(value: unknown): Record<string, number> {
 	return metres;
 }
 
+// Published features are immutable; filters share the original feature objects.
+const roadTags = new WeakMap<GeoJSON.Feature, RoadProperties>();
+
 export function roadProperties(feature: GeoJSON.Feature): RoadProperties {
+	const cached = roadTags.get(feature);
+	if (cached) return cached;
 	const raw = (feature.properties ?? {}) as Record<string, unknown>;
-	return {
+	const props = {
 		id: text(raw.id),
 		name: text(raw.name),
 		kind: text(raw.kind),
@@ -75,6 +80,8 @@ export function roadProperties(feature: GeoJSON.Feature): RoadProperties {
 		surface: text(raw.surface),
 		wardMeters: wardMetres(raw.wardMeters),
 	};
+	roadTags.set(feature, props);
+	return props;
 }
 
 type Position = [number, number];
@@ -164,7 +171,11 @@ export function filterRoads(
 	const features = (data.roads?.features ?? []).filter((feature) => {
 		const props = roadProperties(feature);
 		if (kind && props.kind !== kind) return false;
-		if (needle && !normalizeSearch(props.name).includes(needle)) return false;
+		if (
+			needle &&
+			(!props.name || !normalizeSearch(props.name).includes(needle))
+		)
+			return false;
 		if (included) {
 			const codes = Object.keys(props.wardMeters);
 			if (!codes.some((code) => included.has(code))) return false;

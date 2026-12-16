@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import "../styles/hue-workspace.css";
+import { datasetPreloadUrls } from "@/features/hue/dataset-loading";
 import { layerVersion } from "@/features/hue/dataset-version";
 import { wemapMapToken } from "@/features/site-visit/wemap-config";
 import { HueWorkspace } from "../../features/hue/HueWorkspace";
@@ -20,10 +22,28 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function HuePage() {
+	const [version, request] = await Promise.all([layerVersion(), headers()]);
+	// Client transitions already have a shared layer cache; hints would bypass it.
+	const preload =
+		request.get("sec-fetch-dest") === "document"
+			? datasetPreloadUrls(version)
+			: [];
 	return (
-		<HueWorkspace
-			version={await layerVersion()}
-			onlineBasemap={Boolean(wemapMapToken())}
-		/>
+		<>
+			{/* Match fetch credentials so hydration reuses both boundary responses. */}
+			{preload.map((href) => (
+				<link
+					key={href}
+					rel="preload"
+					as="fetch"
+					crossOrigin="anonymous"
+					href={href}
+				/>
+			))}
+			<HueWorkspace
+				version={version}
+				onlineBasemap={Boolean(wemapMapToken())}
+			/>
+		</>
 	);
 }

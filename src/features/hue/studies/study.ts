@@ -1,12 +1,45 @@
 import { type Industry, isIndustry } from "../competition";
-import type { Data } from "../model";
-import { coordinatesOf, type Coordinates } from "../points";
+import type { Data, Dataset } from "../model";
+import { type Coordinates, coordinatesOf } from "../points";
 import {
 	autoSurveyCenter,
 	decodeShareState,
 	defaultShareState,
 	encodeShareState,
 } from "../share-state";
+
+/**
+ * The five study routes, in the order the header's "next" link walks them.
+ * One list so a route, its document title, its heading and that link can never
+ * disagree about which pages exist.
+ */
+export const studyRoutes = [
+	"atlas",
+	"customers",
+	"compare",
+	"fieldwork",
+	"heritage",
+] as const;
+export type StudyPage = (typeof studyRoutes)[number];
+/** Short name for the tab title and the cross-page link. */
+export const studyTitles: Record<StudyPage, readonly [string, string]> = {
+	atlas: ["Địa bàn", "Areas"],
+	customers: ["Khách hàng", "Customers"],
+	compare: ["Mặt bằng", "Sites"],
+	fieldwork: ["Thực địa", "Fieldwork"],
+	heritage: ["Bản sắc Huế", "Huế heritage"],
+};
+/** The heading each page prints above its own screen. */
+export const studyHeadings: Record<StudyPage, readonly [string, string]> = {
+	atlas: ["Chọn địa bàn", "Choose an area"],
+	customers: ["Khách hàng và cạnh tranh", "Customers and competition"],
+	compare: ["So sánh mặt bằng", "Compare sites"],
+	fieldwork: ["Đường tiếp cận và thực địa", "Access and fieldwork"],
+	heritage: [
+		"Bản sắc Huế, mùa vụ và thủ tục",
+		"Huế heritage, seasons and permits",
+	],
+};
 export const demoCenters: Coordinates[] = [
 	{ lon: 107.5616013, lat: 16.4539007 },
 	{ lon: 107.5983449, lat: 16.4695754 },
@@ -37,6 +70,49 @@ export type StudyProps = {
 	loadRoads: () => void;
 };
 export const studyKey = "hue.study.v1";
+
+export function retryStudyLayers(
+	attempts: Partial<Record<Dataset, number>>,
+	failed: readonly Dataset[],
+): Partial<Record<Dataset, number>> {
+	if (!failed.length) return attempts;
+	const next = { ...attempts };
+	for (const key of failed) next[key] = (next[key] ?? 0) + 1;
+	return next;
+}
+
+type StudyStorage = {
+	getItem(key: string): string | null;
+	setItem(key: string, value: string): void;
+};
+
+/** Reads the in-tab handoff; a disabled or corrupt store simply reads empty. */
+export function readStoredStudy(
+	storage: () => StudyStorage | undefined,
+): Partial<StudyScope> | null {
+	try {
+		const value: unknown = JSON.parse(storage()?.getItem(studyKey) ?? "null");
+		return value && typeof value === "object" && !Array.isArray(value)
+			? (value as Partial<StudyScope>)
+			: null;
+	} catch {
+		return null;
+	}
+}
+/** Money typed into the site comparison never leaves this tab as text. */
+export function storeStudyScope(
+	storage: () => StudyStorage | undefined,
+	scope: StudyScope,
+): void {
+	try {
+		storage()?.setItem(
+			studyKey,
+			JSON.stringify({ ...scope, finance: undefined }),
+		);
+	} catch {
+		/* A disabled store is optional, not an error. */
+	}
+}
 export function studyScope(
 	query: string,
 	stored: unknown = null,

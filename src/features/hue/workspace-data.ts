@@ -62,16 +62,25 @@ export function collectionsFromLoad(loads: LoadMap): Collections {
 	return data;
 }
 
+const wardCounts = new WeakMap<
+	GeoJSON.FeatureCollection,
+	ReadonlyMap<string, number>
+>();
+
 /** Ward counts are only meaningful for datasets that carry a `ward` code. */
 export function countFeaturesByWard(
 	collection: GeoJSON.FeatureCollection | undefined,
-): Map<string, number> {
+): ReadonlyMap<string, number> {
+	if (!collection) return new Map();
+	const cached = wardCounts.get(collection);
+	if (cached) return cached;
 	const counts = new Map<string, number>();
-	for (const feature of collection?.features ?? []) {
+	for (const feature of collection.features) {
 		const { ward } = featureProperties(feature);
 		if (!ward) continue;
 		counts.set(ward, (counts.get(ward) ?? 0) + 1);
 	}
+	wardCounts.set(collection, counts);
 	return counts;
 }
 

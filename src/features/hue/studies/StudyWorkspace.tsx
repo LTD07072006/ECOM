@@ -1,12 +1,23 @@
 "use client";
-import Link from "next/link";
 import dynamic from "next/dynamic";
-import { useState, useCallback, useEffect } from "react";
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
 import { useLocale } from "@/lib/i18n/provider";
 import { datasetPaths, datasetUrl, subscribeDataset } from "../dataset-loading";
 import type { Data, Dataset } from "../model";
-import { studyKey, studyMapHref, studyScope, type StudyScope } from "./study";
 import { StudyAI } from "./StudyAI";
+import {
+	readStoredStudy,
+	retryStudyLayers,
+	type StudyPage,
+	type StudyScope,
+	storeStudyScope,
+	studyHeadings,
+	studyMapHref,
+	studyRoutes,
+	studyScope,
+	studyTitles,
+} from "./study";
 import "./study.css";
 const screens = {
 	atlas: dynamic(() => import("./Atlas").then((m) => m.Atlas)),
@@ -15,30 +26,12 @@ const screens = {
 	fieldwork: dynamic(() => import("./Fieldwork").then((m) => m.Fieldwork)),
 	heritage: dynamic(() => import("./Heritage").then((m) => m.Heritage)),
 };
-const titles = {
-	atlas: ["Chọn địa bàn", "Choose an area"],
-	customers: ["Khách hàng và cạnh tranh", "Customers and competition"],
-	compare: ["So sánh mặt bằng", "Compare sites"],
-	fieldwork: ["Đường tiếp cận và thực địa", "Access and fieldwork"],
-	heritage: [
-		"Bản sắc Huế, mùa vụ và thủ tục",
-		"Huế heritage, seasons and permits",
-	],
-};
-const stages = [
-	"atlas",
-	"customers",
-	"compare",
-	"fieldwork",
-	"heritage",
-] as const;
-type Page = (typeof stages)[number];
 export function Study({
 	page,
 	version,
 	onlineBasemap,
 }: {
-	page: Page;
+	page: StudyPage;
 	version: string;
 	onlineBasemap: boolean;
 }) {
@@ -48,7 +41,7 @@ export function Study({
 	const [errors, setErrors] = useState<Dataset[]>([]);
 	const [scope, setScope] = useState<StudyScope>();
 	const [roads, setRoads] = useState(false);
-	const [attempt, retry] = useState(0);
+	const [attempts, retry] = useState<Partial<Record<Dataset, number>>>({});
 	const [include, includeCenters] = useState(false);
 	const loadRoads = useCallback(() => setRoads(true), []);
 	const update = useCallback((patch: Partial<StudyScope>) => {
@@ -59,7 +52,10 @@ export function Study({
 		let active = true;
 		const keys: Dataset[] = ["city", "wards", "pois", "companies"];
 		const files = keys.map((key) =>
-			subscribeDataset(key, datasetUrl(datasetPaths[key], version, attempt)),
+			subscribeDataset(
+				key,
+				datasetUrl(datasetPaths[key], version, attempts[key] ?? 0),
+			),
 		);
 		void Promise.allSettled(files.map((f) => f.result)).then((results) => {
 			if (!active) return;
@@ -71,25 +67,22 @@ export function Study({
 			});
 			setData((prev) => ({ ...prev, ...loaded }));
 			setErrors((prev) => [...prev.filter((k) => k === "roads"), ...missing]);
-			let stored: unknown;
-			try {
-				stored = JSON.parse(sessionStorage.getItem(studyKey) ?? "null");
-			} catch {
-				/* Storage may be disabled. */
-			}
+			// `location.search` is read here, not at mount, so a deep link still
+			// wins over the tab's stored scope once the layers it names are known.
+			const stored = readStoredStudy(() => window.sessionStorage);
 			setScope((prev) => prev ?? studyScope(location.search, stored, loaded));
 		});
 		return () => {
 			active = false;
 			for (const file of files) file.release();
 		};
-	}, [version, attempt]);
+	}, [version, attempts]);
 	useEffect(() => {
 		if (!roads) return;
 		let active = true;
 		const file = subscribeDataset(
 			"roads",
-			datasetUrl(datasetPaths.roads, version, attempt),
+			datasetUrl(datasetPaths.roads, version, attempts.roads ?? 0),
 		);
 		void file.result.then(
 			(collection) => {
@@ -107,32 +100,24 @@ export function Study({
 			active = false;
 			file.release();
 		};
-	}, [roads, version, attempt]);
+	}, [roads, version, attempts.roads]);
 	useEffect(() => {
-		if (scope)
-			try {
-				sessionStorage.setItem(
-					studyKey,
-					JSON.stringify({ ...scope, finance: undefined }),
-				);
-			} catch {
-				/* Optional per-tab handoff. */
-			}
+		if (scope) storeStudyScope(() => window.sessionStorage, scope);
 	}, [scope]);
 	const Screen = screens[page],
-		next = stages[(stages.indexOf(page) + 1) % stages.length];
+		next = studyRoutes[(studyRoutes.indexOf(page) + 1) % studyRoutes.length];
 	const props = scope
 		? { scope, data, locale, loadRoads, onlineBasemap, update }
 		: null;
 	return (
 		<main className="hue-page hue-study" id="main-content">
 			<header className="study-heading">
-				<h1>{titles[page][vi ? 0 : 1]}</h1>
+				<h1>{studyHeadings[page][vi ? 0 : 1]}</h1>
 				<div className="study-actions">
 					<a href="#study-ai">{vi ? "Hỏi AI" : "Ask AI"}</a>
 					<a href="#study-sources">{vi ? "Nguồn" : "Sources"}</a>
 					<Link prefetch={false} href={`/hue/${next}`}>
-						{titles[next][vi ? 0 : 1]} →
+						{studyTitles[next][vi ? 0 : 1]} →
 					</Link>
 				</div>
 			</header>
@@ -142,7 +127,12 @@ export function Study({
 						? "Thiếu lớp dữ liệu, không đọc số thiếu là 0"
 						: "Missing layers; missing counts are not zeros"}
 					: {errors.join(", ")}{" "}
-					<button type="button" onClick={() => retry((n) => n + 1)}>
+					<button
+						type="button"
+						onClick={() =>
+							retry((current) => retryStudyLayers(current, errors))
+						}
+					>
 						{vi ? "Thử lại" : "Retry"}
 					</button>
 				</p>
@@ -170,9 +160,9 @@ export function Study({
 									: "Include up to two centers in the map URL"}
 							</label>
 						)}
-						<a href={studyMapHref(scope, include)}>
+						<Link prefetch={false} href={studyMapHref(scope, include)}>
 							{vi ? "Mở trong Bản đồ Huế" : "Open in Huế map"}
-						</a>
+						</Link>
 						<button
 							type="button"
 							onClick={() => update({ ...studyScope(""), finance: undefined })}

@@ -493,6 +493,31 @@ describe("wardScopeCsv", () => {
 });
 
 describe("wardAdjacency", () => {
+	test("rounding stays exact across adjacent longitude and latitude cells", () => {
+		const wards: GeoJSON.FeatureCollection = {
+			type: "FeatureCollection",
+			features: [0, 0.000004, 0.000006].map((offset, i) => ({
+				type: "Feature",
+				properties: { code: String(i + 1) },
+				geometry: {
+					type: "Polygon",
+					coordinates: [
+						[
+							[107 + offset, 16],
+							[107, 17 + offset],
+							[108 + i, 17],
+							[107 + offset, 16],
+						],
+					],
+				},
+			})),
+		};
+		expect([...wardAdjacency({ wards })]).toEqual([
+			["1", ["2"]],
+			["2", ["1"]],
+		]);
+	});
+
 	test("links wards that share an edge in both directions", () => {
 		const wards = collection([
 			square("a", "Phường A", 107.5, 16.4, 0.01),

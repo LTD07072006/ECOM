@@ -504,6 +504,7 @@ export async function askStudyAi(
 	request: StudyAiRequest,
 	fetchImpl: typeof fetch = fetch,
 	data?: Data,
+	signal?: AbortSignal,
 ): Promise<StudyAiReply> {
 	try {
 		const response = await fetchImpl("/api/hue/study-ai", {
@@ -517,6 +518,7 @@ export async function askStudyAi(
 					centers: publicIds(request.scope.centers, data),
 				},
 			}),
+			signal,
 		});
 		if (!response.ok)
 			return {

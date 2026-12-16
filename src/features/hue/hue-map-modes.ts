@@ -4,6 +4,7 @@
  * company density when a unit has no population — never from a guessed figure.
  */
 import type { FeatureCollection } from "geojson";
+import type { HueMapMode } from "./hue-basemap";
 import type { Data } from "./model";
 import { type WardRecord, wardRecords } from "./wards";
 
@@ -101,7 +102,9 @@ export function hueWardExtrusions(records: WardRecord[]): HueWardExtrusion[] {
  */
 export function hueWardExtrusionFeatures(
 	data: Data,
+	mode: HueMapMode = "3d",
 ): FeatureCollection | undefined {
+	if (mode !== "3d") return undefined;
 	const wards = data.wards;
 	if (!wards) return undefined;
 	const heights = new Map(
