@@ -122,7 +122,7 @@ const copy = {
 		tableScope:
 			"Cột “Đối thủ cùng ngành trong vòng” đếm đúng ngành {industry} trong vòng {radius}.",
 		radarScope:
-			"Radar và số thô ở chú giải đếm cả nhóm {sector} trong cùng bán kính {radius}; {industry} chỉ là một phần của nhóm đó, nên số thô lớn hơn cột bảng.",
+			"Radar và số thô ở chú giải đếm cả nhóm {sector} trong cùng bán kính {radius}; {industry} chỉ là một phần của nhóm đó, nên số thô có thể lớn hơn số trong bảng.",
 		roadsGate:
 			"Cần nạp mạng đường phố Huế (1 lần) để chấm điểm Tiếp cận và vẽ Biểu đồ Radar 3 trục.",
 		roadsGateAction: "Tải lớp đường ngay",
@@ -310,7 +310,7 @@ const copy = {
 		tableScope:
 			"The “same-industry competitors in the circle” row counts exactly {industry} within {radius}.",
 		radarScope:
-			"The radar and its raw key count the whole {sector} sector at the same {radius}; {industry} is only part of that sector, so the raw figure is larger than the table row.",
+			"The radar and its raw key count the whole {sector} sector at the same {radius}; {industry} is only part of that sector, so the raw figure can exceed the table count.",
 		roadsGate:
 			"The Huế street network has to load once before the access pillar can score and the three-axis radar can draw.",
 		roadsGateAction: "Load the road layer now",

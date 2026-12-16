@@ -230,9 +230,9 @@ export function PointMedia({
 }) {
 	const { id, kind, name, source, confidence } = pointProperties(feature);
 	const [failed, setFailed] = useState<string>();
-	if (id && failed !== id && sightById(id))
-		return <SightPhoto id={id} eager onError={() => setFailed(id)} />;
 	const photo = creditedPhoto(feature);
+	if (!photo && id && failed !== id && sightById(id))
+		return <SightPhoto id={id} eager onError={() => setFailed(id)} />;
 	if (photo && failed !== id)
 		return (
 			<CompanyPhoto
@@ -307,7 +307,12 @@ export function CompanyPhoto({
 			<figcaption>
 				<a href={media.source} target="_blank" rel="noopener noreferrer">
 					{companyMediaCredit(media, locale)}
-				</a>
+				</a>{" "}
+				·{" "}
+				<a href={media.licenseUrl} target="_blank" rel="noopener noreferrer">
+					{locale === "vi" ? "Giấy phép" : "Licence"}
+				</a>{" "}
+				· WebP
 			</figcaption>
 		</figure>
 	);

@@ -124,7 +124,6 @@ export function mediaYear(photo: MediaPhoto): string | null {
  * premises' photo), `file` is a basename inside the shelf, and `source` is the
  * Commons file page it came from. `credits.json` is the record; the shelf path
  * and the credit line are built here so the card cannot drift from the file.
- * The array ships empty until the photographs and their licences are cleared.
  */
 export type CompanyMedia = {
 	/** Point id (`companies`/`pois` feature id) this photograph belongs to. */
