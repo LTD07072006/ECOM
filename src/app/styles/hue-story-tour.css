@@ -1,0 +1,102 @@
+/* HUE §4.2 story tour: one small strip the parent mounts on the map toolbar.
+   Self-contained so the page can place it inline or inside an overlay without
+   editing this sheet; `--hue-story-tour-lift` keeps it above another overlay. */
+.hue-story-tour {
+	display: grid;
+	gap: 0.3rem;
+	max-inline-size: min(26rem, 100%);
+	margin-block-start: var(--hue-story-tour-lift, 0);
+	padding: 0.4rem 0.5rem;
+	color: var(--lane-ink);
+	background: var(--lane-card);
+	border: 1px solid var(--lane-rule-strong);
+	border-radius: 10px;
+	box-shadow: 0 4px 14px rgb(20 45 67 / 16%);
+	font-size: 0.75rem;
+	line-height: 1.4;
+}
+
+.hue-story-tour-start,
+.hue-story-tour-actions button {
+	min-block-size: 2rem;
+	padding: 0.25rem 0.55rem;
+	color: inherit;
+	font: inherit;
+	font-weight: 600;
+	background: var(--lane-card);
+	border: 1px solid var(--lane-rule-strong);
+	border-radius: 999px;
+	cursor: pointer;
+}
+
+.hue-story-tour-start {
+	justify-self: start;
+}
+
+.hue-story-tour-start:hover,
+.hue-story-tour-actions button:hover {
+	background: var(--lane-rule-strong);
+}
+
+.hue-story-tour-start:disabled,
+.hue-story-tour-actions button:disabled {
+	opacity: 0.55;
+	cursor: not-allowed;
+}
+
+.hue-story-tour-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.3rem;
+}
+
+.hue-story-tour-step {
+	margin: 0;
+	font-weight: 600;
+}
+
+.hue-story-tour-progress {
+	overflow: hidden;
+	block-size: 0.25rem;
+	background: var(--lane-rule-strong);
+	border-radius: 999px;
+}
+
+.hue-story-tour-progress > span {
+	display: block;
+	block-size: 100%;
+	background: var(--lane-ink);
+	transition: inline-size 300ms ease-out;
+}
+
+.hue-story-tour-note,
+.hue-story-tour-gap {
+	margin: 0;
+	color: var(--lane-ink-muted, var(--lane-ink));
+	font-size: 0.7rem;
+}
+
+.hue-story-tour-gap {
+	font-weight: 600;
+}
+
+/* The strip can sit inside a toolbar button row that centres its children. */
+.hue-story-tour[data-tour-status="idle"] {
+	justify-items: stretch;
+}
+
+@media (max-width: 40rem) {
+	.hue-story-tour {
+		font-size: 0.7rem;
+	}
+
+	.hue-story-tour-actions button {
+		min-block-size: 2.25rem;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.hue-story-tour-progress > span {
+		transition: none;
+	}
+}
