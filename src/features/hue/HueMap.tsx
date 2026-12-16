@@ -5,8 +5,8 @@ import "../../app/styles/hue-market.css";
 import "../../app/styles/hue-map-icons.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocale } from "../../lib/i18n/provider";
-import { hueBasemapAttribution, type HueMapMode } from "./hue-basemap";
 import { HueMapModes } from "./HueMapModes";
+import { type HueMapMode, hueBasemapAttribution } from "./hue-basemap";
 import {
 	marketCategories,
 	marketCategoryCounts,
@@ -428,12 +428,6 @@ export function HueMap({
 		void applyBasemap(basemap, mapMode);
 	}, [applyBasemap, basemap, mapMode, status]);
 
-	// The plain local basemap has no camera modes: switching back to it rests the
-	// view instead of leaving a tilted 3D camera over a flat background.
-	useEffect(() => {
-		if (basemap === "local" && mapMode !== "light") changeMapMode("light");
-	}, [basemap, mapMode, changeMapMode]);
-
 	const format = useMemo(() => {
 		const numbers = new Intl.NumberFormat(locale === "vi" ? "vi-VN" : "en-US", {
 			maximumFractionDigits: 2,
@@ -503,7 +497,7 @@ export function HueMap({
 	const fallbackText = status === "ready" ? null : text[status];
 	const showFallback = fallbackText !== null;
 	/** The mode strip needs a live SDK map; the switch and the retry stay below. */
-	const showModes = basemap === "wemap" && status === "ready";
+	const showModes = status === "ready";
 	const attribution: { label: string; href: string }[] = [
 		{
 			label: "© OpenStreetMap contributors · ODbL 1.0",
@@ -598,6 +592,7 @@ export function HueMap({
 					<HueMapModes
 						mode={mapMode}
 						onModeChange={changeMapMode}
+						local={basemap === "local"}
 						basemapStatus={
 							// Only 3D has something to explain when the vector is missing, so
 							// the strip stays compact in the other modes.

@@ -4,6 +4,7 @@ import type { BBox, Feature, FeatureCollection, Geometry } from "geojson";
 import {
 	type HueBasemapStyle,
 	type HueMapMode,
+	hueBasemapPalettes,
 	hueBuildingExtrusionLayer,
 	hueModeCamera,
 	hueModeStyle,
@@ -1613,6 +1614,11 @@ export async function createWemapRenderer(
 		dropLayers(extrusionLayers);
 		dropLayers(basemapLayers);
 		const plan = hueBasemapPlan(basemapKind, basemapMode, basemapStyle);
+		map.setPaintProperty(
+			"hue-background",
+			"background-color",
+			hueBasemapPalettes[basemapMode].background ?? wemapBackground,
+		);
 		for (const layer of plan.layers) {
 			// SAFETY: geometry-only layers of the proxied document are exactly the
 			// SDK's layer schema; the SDK keeps its types private.

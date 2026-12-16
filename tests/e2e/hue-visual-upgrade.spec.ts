@@ -53,11 +53,7 @@ const topics = [
 ] as const;
 
 /** Tabs that have to open on a real, credited photograph (§1.2, §3.4). */
-const photographedTopics = new Set([
-	"Ẩm thực và giá",
-	"Làng nghề và OCOP",
-	"Hai bờ sông Hương",
-]);
+const photographedTopics = new Set(topics);
 
 type Rect = { x: number; y: number; width: number; height: number };
 
@@ -283,6 +279,37 @@ test("The canonical deep link opens the pagoda, derives its own 5 km circle and 
 			`${name}: the 5 km circle is the one the link asked for`,
 		).toHaveCount(1);
 
+		await expect(card.locator("img").first()).toHaveAttribute(
+			"src",
+			"/hue/media/huyen-khong-son-thuong.webp",
+		);
+		await card
+			.locator("img")
+			.first()
+			.evaluate((image) => (image as HTMLImageElement).decode());
+		// §2.4.1 / §4.1 — a real cover photograph and the in-circle breakdown live
+		// in the card itself, not only in the analysis rail below. Both are reported
+		// softly so one missing piece never hides the other viewport's sheet rules.
+		const covers = await card.locator("img").count();
+		expect
+			.soft(covers, `${name}: the place card opens on a real cover photograph`)
+			.toBeGreaterThan(0);
+		if (covers > 0) {
+			const decoded = await card
+				.locator("img")
+				.first()
+				.evaluate((element) => (element as HTMLImageElement).naturalWidth);
+			expect
+				.soft(decoded, `${name}: the cover photograph decodes`)
+				.toBeGreaterThan(0);
+		}
+		expect
+			.soft(
+				await card.locator(".hue-chart-breakdown").count(),
+				`${name}: the in-circle breakdown chart belongs to the card`,
+			)
+			.toBeGreaterThan(0);
+
 		if (size === desktop) {
 			// §2.4 — on a laptop the card slides down the left side; the middle of the
 			// canvas (where the circle is read) stays clear.
@@ -328,29 +355,6 @@ test("The canonical deep link opens the pagoda, derives its own 5 km circle and 
 					foldedHeader.y + foldedHeader.height,
 				);
 		}
-
-		// §2.4.1 / §4.1 — a real cover photograph and the in-circle breakdown live
-		// in the card itself, not only in the analysis rail below. Both are reported
-		// softly so one missing piece never hides the other viewport's sheet rules.
-		const covers = await card.locator("img").count();
-		expect
-			.soft(covers, `${name}: the place card opens on a real cover photograph`)
-			.toBeGreaterThan(0);
-		if (covers > 0) {
-			const decoded = await card
-				.locator("img")
-				.first()
-				.evaluate((element) => (element as HTMLImageElement).naturalWidth);
-			expect
-				.soft(decoded, `${name}: the cover photograph decodes`)
-				.toBeGreaterThan(0);
-		}
-		expect
-			.soft(
-				await card.locator(".hue-chart-breakdown").count(),
-				`${name}: the in-circle breakdown chart belongs to the card`,
-			)
-			.toBeGreaterThan(0);
 
 		await expectClean(page, guard);
 		await context.close();
@@ -399,13 +403,13 @@ test("The sights gallery leads with the photograph and the six discovery tabs ke
 	await page.getByRole("button", { name: "Khám phá Huế", exact: true }).click();
 
 	const cards = page.locator(".hue-sight");
-	await expect(cards, "every published sight keeps a card").toHaveCount(11);
+	await expect(cards, "every published sight keeps a card").toHaveCount(16);
 
 	// Only the lazy photographs already on screen have decoded, so each card is
 	// scrolled to before its image is judged.
 	const photos = page.locator(".hue-sight img");
 	const count = await photos.count();
-	expect(count).toBeGreaterThanOrEqual(11);
+	expect(count).toBe(16);
 	for (let index = 0; index < count; index += 1) {
 		const photo = photos.nth(index);
 		await photo.scrollIntoViewIfNeeded();
@@ -465,12 +469,23 @@ test("The sights gallery leads with the photograph and the six discovery tabs ke
 		await tabs.nth(index).click();
 		await expect(frontFace(page)).toHaveCount(1);
 		await expect(page.locator(".hue-field-panel")).toHaveCount(6);
+		await frontFace(page)
+			.locator("img")
+			.evaluateAll(async (images) => {
+				await Promise.all(
+					images.map(async (image) => {
+						const photo = image as HTMLImageElement;
+						photo.loading = "eager";
+						await photo.decode();
+					}),
+				);
+			});
 		const panels = await page.evaluate(() =>
 			[...document.querySelectorAll(".hue-field-panel")].map((panel) => ({
 				hidden: (panel as HTMLElement).hidden,
 				images: panel.querySelectorAll("img").length,
 				broken: [...panel.querySelectorAll("img")].filter(
-					(image) => (image as HTMLImageElement).naturalWidth === 0,
+					(image) => image.complete && image.naturalWidth === 0,
 				).length,
 			})),
 		);
@@ -566,14 +581,14 @@ test("Each one-tap chip narrows the drawn points to its own set", async ({
 	const sights = page.locator('.hue-search-chips button[data-chip="sights"]');
 	await sights.click();
 	await expect(sights).toHaveAttribute("aria-pressed", "true");
-	await expect(sights).toContainText("(11)");
+	await expect(sights).toContainText("(16)");
 	const sightText = (await drawn.textContent()) ?? "";
 	const sightCount = Number(sightText.replace(/[^\d]/g, ""));
 	expect(
 		sightCount,
 		"Di tích: a strict subset of the published points",
 	).toBeGreaterThan(0);
-	expect(sightCount).toBeLessThanOrEqual(11);
+	expect(sightCount).toBe(12);
 	counts.push(sightCount);
 	expect(new Set(counts).size, "each chip draws a different set").toBe(
 		counts.length,
@@ -671,8 +686,8 @@ test("Directions draw a real route from a locally answered endpoint", async ({
 	await openHue(page, deepLink);
 
 	await page
-		.locator('.hue-detail [aria-label*="Chỉ đường"] button')
-		.first()
+		.locator(".hue-place-actions")
+		.getByRole("button", { name: "Chỉ đường", exact: true })
 		.click();
 	const panel = page.locator(".hue-directions");
 	await expect(panel).toBeVisible();
@@ -709,6 +724,14 @@ test("The story tour walks all four stops", async ({ browser }) => {
 	const guard = watch(page);
 	await openHue(page);
 
+	await page.route("**/api/hue/route", (route) =>
+		route.fulfill({
+			status: 200,
+			json: {
+				data: { ...routeFixture, estimate: true, durationSeconds: null },
+			},
+		}),
+	);
 	const tour = page.locator(".hue-story-tour");
 	await expect(tour).toHaveAttribute("data-tour-status", "idle");
 	await tour.getByRole("button", { name: /Tour Huế/ }).click();
@@ -720,7 +743,7 @@ test("The story tour walks all four stops", async ({ browser }) => {
 		await expect(step).toContainText(`Điểm ${index}/4`, { timeout: 30_000 });
 		seen.push((await step.textContent()) ?? "");
 		if (index < 4) {
-			await page.locator(".hue-story-tour-next").click();
+			await page.locator(".hue-story-tour-next").click({ timeout: 5000 });
 		}
 	}
 	expect(seen).toHaveLength(4);

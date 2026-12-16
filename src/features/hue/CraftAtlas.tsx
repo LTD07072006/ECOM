@@ -19,8 +19,8 @@ import {
 	type NoteKind,
 	noteIndex,
 	type OcRank,
-	ocopState,
 	ocopSourced,
+	ocopState,
 	type Product,
 	type ProductFilters,
 	parseMonths,
@@ -33,10 +33,10 @@ import {
 	showTargets,
 	validateNote,
 } from "./craft-atlas";
-import type { Data, Selection } from "./model";
-import { featureProperties } from "./workspace-data";
 import { MediaIllustration } from "./discovery-media";
 import { type MediaPhoto, mediaKey, mediaOfGroup } from "./media";
+import type { Data, Selection } from "./model";
+import { featureProperties } from "./workspace-data";
 
 const ROLES: readonly Role[] = ["making", "experience", "shop"];
 const YEARS_MONTHS = Array.from({ length: 12 }, (_, index) => index + 1);
@@ -972,8 +972,8 @@ export const CraftAtlas = memo(function CraftAtlas({
 				</section>
 			) : null}
 
-			<section className="hue-craft-board" aria-labelledby="hue-craft-season">
-				<h3 id="hue-craft-season">{copy.seasonHeading}</h3>
+			<details className="hue-craft-board">
+				<summary id="hue-craft-season">{copy.seasonHeading}</summary>
 				<p className="hue-hint">{copy.seasonLede}</p>
 				<div className="hue-craft-cards">
 					{(
@@ -1099,7 +1099,7 @@ export const CraftAtlas = memo(function CraftAtlas({
 							</article>
 						))}
 				</div>
-			</section>
+			</details>
 
 			<section className="hue-craft-board" aria-labelledby="hue-craft-chain">
 				<h3 id="hue-craft-chain">{copy.chainHeading}</h3>

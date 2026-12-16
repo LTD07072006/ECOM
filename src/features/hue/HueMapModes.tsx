@@ -3,8 +3,8 @@
 import "../../app/styles/hue-map-modes.css";
 import { useLocale } from "../../lib/i18n/provider";
 import {
-	hueBasemapAttributionFor,
 	type HueMapMode,
+	hueBasemapAttributionFor,
 	hueMapModes,
 } from "./hue-basemap";
 
@@ -13,6 +13,7 @@ export type HueBasemapStatus = "idle" | "loading" | "failed" | "unsupported";
 
 export type HueMapModesProps = {
 	mode: HueMapMode;
+	local?: boolean;
 	onModeChange: (mode: HueMapMode) => void;
 	/**
 	 * "failed" or "unsupported" means the WeMap vector never loaded: the panel
@@ -71,12 +72,13 @@ export function HueMapModes({
 	mode,
 	onModeChange,
 	basemapStatus = "idle",
+	local = false,
 }: HueMapModesProps) {
 	const locale = useLocale();
 	const copy = COPY[locale];
 	const credit = hueBasemapAttributionFor(mode);
 	const degraded =
-		basemapStatus === "failed" || basemapStatus === "unsupported";
+		local || basemapStatus === "failed" || basemapStatus === "unsupported";
 	const status =
 		basemapStatus === "loading"
 			? copy.loading
@@ -105,21 +107,29 @@ export function HueMapModes({
 							onChange={() => onModeChange(value)}
 						/>
 						<span className="hue-map-mode-thumb" aria-hidden="true" />
-						<span className="hue-map-mode-name">{copy.modes[value]}</span>
+						<span className="hue-map-mode-name">
+							{local && value === "light"
+								? locale === "vi"
+									? "Sáng"
+									: "Light"
+								: copy.modes[value]}
+						</span>
 					</label>
 				))}
 			</fieldset>
 			<p className="hue-map-modes-hint">{copy.hint}</p>
 			{status ? <p className="hue-map-modes-status">{status}</p> : null}
 			{note ? <p className="hue-map-modes-note">{note}</p> : null}
-			<a
-				className="hue-map-modes-credit"
-				href={credit.href}
-				target="_blank"
-				rel="noreferrer noopener"
-			>
-				{credit[locale]}
-			</a>
+			{!degraded && basemapStatus === "idle" && (
+				<a
+					className="hue-map-modes-credit"
+					href={credit.href}
+					target="_blank"
+					rel="noreferrer noopener"
+				>
+					{credit[locale]}
+				</a>
+			)}
 		</div>
 	);
 }
