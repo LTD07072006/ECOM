@@ -10,6 +10,8 @@ import type { Selection } from "../model";
 import { poiGroupLabel } from "../points";
 import { wardMissingColor } from "../wards";
 import {
+	type AtlasExclusions,
+	type AtlasMetricKey,
 	applyExclusions,
 	atlasBanks,
 	atlasBankValue,
@@ -21,15 +23,14 @@ import {
 	atlasNumber,
 	atlasRows,
 	atlasValue,
-	type AtlasExclusions,
-	type AtlasMetricKey,
-	type ExclusionReason,
 	classifyAtlas,
 	decodeShortlist,
+	type ExclusionReason,
 	encodeShortlist,
 	hasExclusions,
 	noExclusions,
 	rankAtlasRows,
+	type ShortlistEntry,
 	scopeAdd,
 	scopeLimit,
 	shortlistAdd,
@@ -40,7 +41,6 @@ import {
 	shortlistReason,
 	shortlistRemove,
 	shortlistStorageKey,
-	type ShortlistEntry,
 } from "./atlas-data";
 import "./atlas.css";
 import { StudyMap } from "./StudyMap";

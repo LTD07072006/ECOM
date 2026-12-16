@@ -24,7 +24,10 @@ import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { Data } from "../../src/features/hue/model";
-import type { Coordinates } from "../../src/features/hue/points";
+import {
+	type Coordinates,
+	pointProperties,
+} from "../../src/features/hue/points";
 import { Compare } from "../../src/features/hue/studies/Compare";
 import { StudyMap } from "../../src/features/hue/studies/StudyMap";
 import type { StudyScope } from "../../src/features/hue/studies/study";
@@ -196,8 +199,15 @@ describe("QA-09c · heritage date label and the shop name", () => {
 		expect(rule).toMatch(/gap:\s*0\.375rem/);
 	});
 
-	test("no published row still spells the city Hué", () => {
+	test("the craft and place labels correct the typo without rewriting the OSM snapshot", () => {
 		expect(read("features/hue/craft-atlas.ts")).not.toContain("Làng Hué");
-		expect(readPublic("public/hue/pois.geojson")).not.toContain("Làng Hué");
+		const pois: GeoJSON.FeatureCollection = JSON.parse(
+			readPublic("public/hue/pois.geojson"),
+		);
+		const place = pois.features.find(
+			(f) => f.properties?.id === "node/13516110330",
+		);
+		if (!place) throw new Error("Missing craft POI");
+		expect(pointProperties(place).name).toBe("Làng Huế");
 	});
 });

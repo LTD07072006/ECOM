@@ -11,7 +11,7 @@
  */
 export const SITE_REFERENCE_FORMAT = 1;
 
-export const SITE_REFERENCE_VERSION = "ae1a283d5588d0a2";
+export const SITE_REFERENCE_VERSION = "486b49f895ada229";
 
 /** Published feature counts; a layer of another size takes the direct path. */
 export const SITE_REFERENCE_COUNTS = {
