@@ -300,7 +300,8 @@ export function Atlas({
 }: StudyProps) {
 	const copy = COPY[locale];
 	const [metric, setMetric] = useState<AtlasMetricKey>("density");
-	const [thick, setThick] = useState(false);
+	const [mode, setMode] =
+		useState<import("../hue-basemap").HueMapMode>("light");
 	const [rules, setRules] = useState<AtlasExclusions>(noExclusions);
 	const [picked, setPicked] = useState<string | null>(null);
 	const [limitHit, setLimitHit] = useState(false);
@@ -462,7 +463,14 @@ export function Atlas({
 					selection={selection}
 					onSelect={handleSelect}
 					selectedCodes={scope.wards}
-					mapMode={thick ? "3d" : "light"}
+					mapMode={mode}
+					onMapModeChange={setMode}
+					visible={{
+						population: true,
+						pois: false,
+						companies: false,
+						roads: false,
+					}}
 					label={copy.mapLabel}
 				/>
 
@@ -503,8 +511,10 @@ export function Atlas({
 					<label className="hue-toggle hue-atlas-3d">
 						<input
 							type="checkbox"
-							checked={thick}
-							onChange={(event) => setThick(event.target.checked)}
+							checked={mode === "3d"}
+							onChange={(event) =>
+								setMode(event.target.checked ? "3d" : "light")
+							}
 						/>
 						<span>{copy.threeD}</span>
 					</label>

@@ -226,7 +226,7 @@ export const wemapCompanyClusterRadius = 42;
  * Above this zoom each sample site is a badge again. The badges start at
  * `wemapCompanyPinZoom`, so the bubbles hand over without leaving a gap.
  */
-export const wemapCompanyClusterMaxZoom = wemapCompanyPinZoom;
+export const wemapCompanyClusterMaxZoom = 14;
 
 /**
  * Pins start here. Above it the map names wards and shows the photographed
@@ -1421,6 +1421,7 @@ export function sameWardPaint(
 				ward.geometry === next.geometry &&
 				ward.properties?.id === next.properties?.id &&
 				ward.properties?.fillColor === next.properties?.fillColor &&
+				ward.properties?.hueHeight === next.properties?.hueHeight &&
 				ward.properties?.fillOpacity === next.properties?.fillOpacity
 			);
 		})

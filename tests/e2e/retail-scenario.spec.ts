@@ -6,6 +6,7 @@ test("retail scenario filters and compares provinces before explaining why scori
 	page,
 }) => {
 	await page.goto(baseUrl);
+	await page.locator(".site-secondary summary").click();
 	await page.getByRole("link", { name: "Investment scenarios" }).click();
 	await expect(
 		page.getByRole("heading", { name: "Investment scenarios" }),

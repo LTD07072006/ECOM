@@ -333,6 +333,26 @@
 	color: var(--accent-teal-deep);
 }
 
+.site-secondary {
+	position: relative;
+}
+.site-secondary summary {
+	display: list-item;
+	cursor: pointer;
+	padding: 0.75rem;
+	font-size: var(--text-sm);
+}
+.site-secondary .site-legacy {
+	inline-size: max-content;
+	max-inline-size: 70vw;
+	inset-inline-start: 0;
+}
+.site-secondary:not([open]) .site-legacy {
+	display: none;
+}
+.site-nav--sheet strong {
+	padding-block: 0.75rem 0.25rem;
+}
 .site-error-page {
 	width: min(44rem, calc(100% - 2rem));
 	margin: var(--space-8) auto;
@@ -345,6 +365,7 @@
 }
 
 @media (max-width: 68rem) {
+	.site-secondary,
 	.site-nav--bar {
 		display: none;
 	}

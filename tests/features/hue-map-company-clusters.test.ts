@@ -72,7 +72,7 @@ describe("FIX-03 sample sites fold into counted bubbles", () => {
 	test("clustering is the SDK's, with the radius and range the spec sets", () => {
 		expect(wemapCompanyClusterRadius).toBe(42);
 		expect(wemapCompanyClusterZoom).toBe(13);
-		expect(wemapCompanyClusterMaxZoom).toBe(wemapCompanyPinZoom);
+		expect(wemapCompanyClusterMaxZoom).toBe(14);
 		const spec = wemapClusterSpec(collection, {
 			radius: wemapCompanyClusterRadius,
 			maxZoom: wemapCompanyClusterMaxZoom,
@@ -97,7 +97,7 @@ describe("FIX-03 sample sites fold into counted bubbles", () => {
 			wemapCompanyClusterZoom,
 		);
 		expect(layer("hue-companies-pin")?.minzoom).toBe(wemapCompanyPinZoom);
-		expect(wemapCompanyClusterMaxZoom).toBe(wemapCompanyPinZoom);
+		expect(wemapCompanyPinZoom).toBe(14.5);
 	});
 
 	test("a bubble stays a circle with a readable count, never a named place", () => {

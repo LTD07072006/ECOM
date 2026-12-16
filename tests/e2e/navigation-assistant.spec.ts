@@ -101,6 +101,7 @@ test.describe("intent prefetch (production router)", () => {
 		// A public page without page-level map links, so any request is the header's.
 		await page.goto(`${baseUrl}/site-visit`);
 		await waitForHydration(page);
+		await page.locator(".site-secondary summary").click();
 
 		// No eager all-route prefetch on load.
 		await page.waitForTimeout(1500);
@@ -112,7 +113,7 @@ test.describe("intent prefetch (production router)", () => {
 				new URL(response.url()).pathname === "/decision",
 			{ timeout: 10_000 },
 		);
-		const decisionLink = page.locator('.site-nav--bar a[href="/decision"]');
+		const decisionLink = page.locator('.site-legacy a[href="/decision"]');
 		await decisionLink.hover();
 		const prefetched = await pointerPrefetch;
 		// A full prefetch would reuse an outdated copy of published evidence.
@@ -132,14 +133,14 @@ test.describe("intent prefetch (production router)", () => {
 				await route.fulfill({ response, body });
 			},
 		);
-		const guideLink = page.locator('.site-nav--bar a[href="/investor-guide"]');
+		const guideLink = page.locator('.site-legacy a[href="/investor-guide"]');
 		await guideLink.focus();
 		await expect(guideLink).toBeFocused();
 		await expect.poll(() => shells.get("/investor-guide")).toBeDefined();
 		expect(shells.get("/investor-guide")).not.toContain("guide-glossary");
 
 		// Research preloads its loading screen, not the published survey payload.
-		await page.locator('.site-nav--bar a[href="/customer-research"]').hover();
+		await page.locator('.site-legacy a[href="/customer-research"]').hover();
 		await expect
 			.poll(() => shells.get("/customer-research"))
 			.toContain("Reading published research");
@@ -187,7 +188,8 @@ test.describe("intent prefetch (production router)", () => {
 		await page.setViewportSize({ width: 1280, height: 900 });
 		await page.goto(`${baseUrl}/customer-research`);
 		await waitForHydration(page);
-		const guideLink = page.locator('.site-nav--bar a[href="/investor-guide"]');
+		await page.locator(".site-secondary summary").click();
+		const guideLink = page.locator('.site-legacy a[href="/investor-guide"]');
 		const waitForShell = await observeShell(page, "/investor-guide");
 		await guideLink.hover();
 		await waitForShell();
@@ -195,6 +197,7 @@ test.describe("intent prefetch (production router)", () => {
 			.getByRole("combobox", { name: "Language", exact: true })
 			.selectOption("vi");
 		await expect(page.locator("html")).toHaveAttribute("lang", "vi");
+		await page.locator(".site-secondary:not([open]) summary").click();
 		await guideLink.click();
 		await expect(
 			page.getByRole("heading", {
@@ -214,7 +217,8 @@ test.describe("intent prefetch (production router)", () => {
 		await page.setViewportSize({ width: 1280, height: 900 });
 		await page.goto(`${baseUrl}/customer-research`);
 		await waitForHydration(page);
-		const link = page.locator('.site-nav--bar a[href="/site-visit"]');
+		await page.locator(".site-secondary summary").click();
+		const link = page.locator('.site-legacy a[href="/site-visit"]');
 		const waitForShell = await observeShell(page, "/site-visit");
 		await link.focus();
 		await expect(link).toBeFocused();
@@ -222,6 +226,7 @@ test.describe("intent prefetch (production router)", () => {
 		await page
 			.getByRole("combobox", { name: "Language", exact: true })
 			.selectOption("ja");
+		await page.locator(".site-secondary:not([open]) summary").click();
 		await link.click();
 		await expect(page).toHaveURL((url) => url.pathname === "/site-visit");
 		await expect(page).toHaveTitle("ベトナム市場情報");
@@ -241,7 +246,8 @@ test.describe("intent prefetch (production router)", () => {
 		const prefetches = recordPrefetches(page);
 		await page.goto(`${baseUrl}/site-visit`);
 		await waitForHydration(page);
-		await page.locator('.site-nav--bar a[href="/investor-guide"]').hover();
+		await page.locator(".site-secondary summary").click();
+		await page.locator('.site-legacy a[href="/investor-guide"]').hover();
 		await page.waitForTimeout(2000);
 		expect(prefetches).toEqual([]);
 		await context.close();

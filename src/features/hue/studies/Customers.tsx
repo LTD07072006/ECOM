@@ -372,13 +372,16 @@ export function Customers({
 			<div className="study-grid">
 				<StudyMap
 					data={mapData}
+					visible={{ companies: false }}
 					onlineBasemap={onlineBasemap}
 					centers={centers}
 					radiusKm={scope.radiusKm}
 					selectedCodes={scope.wards}
 					pointMode={mode}
 					focus={centers[activeIndex]}
-					zoom={centers[activeIndex] ? 13.5 : 11}
+					zoom={
+						centers[activeIndex] ? 14 - Math.log2(scope.radiusKm / 0.5) : 11
+					}
 					onMovePin={(index, point) =>
 						setCenters(
 							centers.map((center, at) => (at === index ? point : center)),

@@ -38,6 +38,8 @@ import {
 	setFieldStop,
 	writeFieldPlan,
 } from "./fieldwork-plan";
+import { drawHueRoute, hueRouteLineOf } from "../hue-route-overlay";
+import type { WemapMap } from "../wemap-map";
 import { StudyMap } from "./StudyMap";
 import { demoCenters, type StudyProps } from "./study";
 
@@ -319,7 +321,8 @@ export function Fieldwork({
 	} | null>(null);
 	const [busy, setBusy] = useState(false);
 	const [copied, setCopied] = useState<"idle" | "done" | "failed">("idle");
-	const loaded = useRef(false);
+	const [loaded, setLoaded] = useState(false);
+	const [map, setMap] = useState<WemapMap | null>(null);
 	const clientRef = useRef<ReturnType<typeof createHueRouteClient> | null>(
 		null,
 	);
@@ -367,10 +370,10 @@ export function Fieldwork({
 		} catch {
 			setStorageBlocked(true);
 		}
-		loaded.current = true;
+		setLoaded(true);
 	}, []);
 	useEffect(() => {
-		if (!loaded.current) return;
+		if (!loaded) return;
 		try {
 			if (stops.length)
 				localStorage.setItem(fieldPlanKey, writeFieldPlan(stops));
@@ -379,7 +382,7 @@ export function Fieldwork({
 		} catch {
 			setStorageBlocked(true);
 		}
-	}, [stops]);
+	}, [stops, loaded]);
 	useEffect(() => () => clientRef.current?.clear(), []);
 
 	const origins = useMemo<OriginOption[]>(() => {
@@ -405,10 +408,29 @@ export function Fieldwork({
 
 	const origin =
 		origins.find((option) => option.key === originKey) ?? origins[0];
+	useEffect(() => {
+		clientRef.current?.clear();
+		setConsent(false);
+		setOutcome(null);
+		setTarget(null);
+	}, [origin]);
+	useEffect(() => {
+		drawHueRoute(
+			map,
+			outcome?.stopId === target && outcome.result.status === "ready"
+				? hueRouteLineOf(outcome.result.route)
+				: null,
+		);
+	}, [map, outcome, target]);
 	const routeSummary = useMemo(() => {
-		if (!outcome || outcome.result.status !== "ready") return null;
+		if (
+			!outcome ||
+			outcome.stopId !== target ||
+			outcome.result.status !== "ready"
+		)
+			return null;
 		return formatHueRouteSummary(outcome.result.route, locale);
-	}, [outcome, locale]);
+	}, [outcome, target, locale]);
 	const summary = useMemo(
 		() =>
 			fieldPlanSummary(
@@ -441,9 +463,9 @@ export function Fieldwork({
 
 	const addSelection = () => {
 		if (!selection) return;
-		const before = stops.length;
-		setStops((current) => addFieldStop(current, selection));
-		if (before === stops.length) return;
+		const next = addFieldStop(stops, selection);
+		if (next.length === stops.length) return;
+		setStops(next);
 		setSelection(null);
 	};
 
@@ -489,6 +511,7 @@ export function Fieldwork({
 					onlineBasemap={onlineBasemap}
 					selection={selection}
 					onSelect={setSelection}
+					onMapReady={setMap}
 					selectedCodes={scope.wards}
 					pointMode="points"
 					visible={{

@@ -8,20 +8,20 @@ const publicDestinations: Record<
 	Array<{ label: string; href: string }>
 > = {
 	en: [
-		{ label: "Provincial Map", href: "/" },
-		{ label: "Huế market", href: "/hue" },
-		{ label: "Customer research", href: "/customer-research" },
-		{ label: "Investment scenarios", href: "/decision" },
-		{ label: "Site visit & logistics", href: "/site-visit" },
-		{ label: "Investor Guide", href: "/investor-guide" },
+		{ label: "Areas", href: "/hue/atlas" },
+		{ label: "Huế map", href: "/hue" },
+		{ label: "Customers", href: "/hue/customers" },
+		{ label: "Sites", href: "/hue/compare" },
+		{ label: "Fieldwork", href: "/hue/fieldwork" },
+		{ label: "Huế heritage", href: "/hue/heritage" },
 	],
 	vi: [
-		{ label: "Bản đồ cấp tỉnh", href: "/" },
-		{ label: "Thị trường Huế", href: "/hue" },
-		{ label: "Nghiên cứu khách hàng", href: "/customer-research" },
-		{ label: "Kịch bản đầu tư", href: "/decision" },
-		{ label: "Khảo sát & logistics", href: "/site-visit" },
-		{ label: "Hướng dẫn nhà đầu tư", href: "/investor-guide" },
+		{ label: "Địa bàn", href: "/hue/atlas" },
+		{ label: "Bản đồ Huế", href: "/hue" },
+		{ label: "Khách hàng", href: "/hue/customers" },
+		{ label: "Mặt bằng", href: "/hue/compare" },
+		{ label: "Thực địa", href: "/hue/fieldwork" },
+		{ label: "Bản sắc Huế", href: "/hue/heritage" },
 	],
 };
 
@@ -69,7 +69,7 @@ test("a. desktop bar exposes every public destination on the ink frame without c
 }) => {
 	for (const locale of ["en", "vi"] as const) {
 		const { context: ctx, page } = await context(browser, locale, 1280, 900);
-		await page.goto(baseUrl);
+		await page.goto(`${baseUrl}/hue/atlas`);
 
 		await expect(page.locator("header.site-header")).toHaveCSS(
 			"background-color",
@@ -136,7 +136,7 @@ test("a. desktop bar exposes every public destination on the ink frame without c
 			'.site-nav--bar .site-nav-link[aria-current="page"]',
 		);
 		await expect(current).toHaveCount(1);
-		await expect(current).toHaveAttribute("href", "/");
+		await expect(current).toHaveAttribute("href", "/hue/atlas");
 		const activeState = await current.evaluate((el) => {
 			const style = getComputedStyle(el);
 			return {
@@ -187,7 +187,7 @@ for (const [locale, width, height] of [
 			width,
 			height,
 		);
-		await page.goto(baseUrl);
+		await page.goto(`${baseUrl}/hue/atlas`);
 
 		// The bar is gone at this breakpoint: nothing is silently scrolled away.
 		expect(await page.locator(".site-nav--bar").boundingBox()).toBeNull();
@@ -203,7 +203,9 @@ for (const [locale, width, height] of [
 		const expected = publicDestinations[locale];
 		for (const destination of expected) {
 			await expect(
-				page.locator("header").getByRole("link", { name: destination.label }),
+				page
+					.locator(".site-nav-disclosure")
+					.getByRole("link", { name: new RegExp(`^${destination.label}`) }),
 			).toHaveCount(0);
 		}
 
@@ -215,7 +217,7 @@ for (const [locale, width, height] of [
 		);
 		for (const destination of expected) {
 			const link = page.locator("header").getByRole("link", {
-				name: new RegExp(destination.label),
+				name: new RegExp(`^${destination.label}`),
 			});
 			await expect(
 				link,
@@ -236,14 +238,14 @@ for (const [locale, width, height] of [
 
 		// The current route is spelled out, not left to colour alone.
 		const current = page.locator(
-			'.site-nav--sheet .site-nav-link[aria-current="page"]',
+			'details.site-nav-disclosure .site-nav-link[aria-current="page"]',
 		);
 		await expect(current).toHaveCount(1);
 		await expect(
-			page.locator(".site-nav--sheet .site-nav-link-state").first(),
+			page.locator("details.site-nav-disclosure .site-nav-link-state").first(),
 		).toBeVisible();
 		await expect(
-			page.locator(".site-nav--sheet .site-nav-link-state").first(),
+			page.locator("details.site-nav-disclosure .site-nav-link-state").first(),
 		).toHaveText(locale === "vi" ? "Hiện tại" : "Current");
 
 		const actions = page.locator(".site-header-actions");
@@ -263,7 +265,7 @@ test("c. the disclosure closes on Escape, returns focus, and closes when a desti
 	browser,
 }) => {
 	const { context: ctx, page } = await context(browser, "en", 390, 844);
-	await page.goto(baseUrl);
+	await page.goto(`${baseUrl}/hue/atlas`);
 
 	const details = page.locator("details.site-nav-disclosure");
 	const toggle = page.locator(".site-nav-toggle");
@@ -289,7 +291,7 @@ test("d. switching locale keeps the header destinations reachable and translated
 	browser,
 }) => {
 	const { context: ctx, page } = await context(browser, "vi", 390, 844);
-	await page.goto(baseUrl);
+	await page.goto(`${baseUrl}/hue/atlas`);
 	await expect(page.locator("html")).toHaveAttribute("lang", "vi");
 
 	await page.locator("header .locale-switcher select").selectOption("en");
@@ -297,7 +299,9 @@ test("d. switching locale keeps the header destinations reachable and translated
 	await page.locator(".site-nav-toggle").click();
 	for (const destination of publicDestinations.en) {
 		await expect(
-			page.locator("header").getByRole("link", { name: destination.label }),
+			page
+				.locator(".site-nav-disclosure")
+				.getByRole("link", { name: new RegExp(`^${destination.label}`) }),
 		).toBeVisible();
 	}
 	await ctx.close();
@@ -305,7 +309,7 @@ test("d. switching locale keeps the header destinations reachable and translated
 
 test("e. ink-frame text and focus rings stay legible", async ({ browser }) => {
 	const { context: ctx, page } = await context(browser, "en", 1280, 900);
-	await page.goto(baseUrl);
+	await page.goto(`${baseUrl}/hue/atlas`);
 
 	const ink = await page.evaluate(() => {
 		const header = document.querySelector("header.site-header");
@@ -400,7 +404,7 @@ test("f. an on-demand catalogue keeps server rendering and switching back withou
 	await expect(page).toHaveTitle("Vietnam Market Intelligence");
 	await expect(
 		page.locator(".site-nav--bar .site-nav-link").first(),
-	).toHaveText("Bản đồ cấp tỉnh");
+	).toHaveText("Địa bàn");
 	// vi ships with the shell, so the switch is local: no document reload.
 	expect(
 		await page.evaluate(
@@ -425,8 +429,9 @@ test("g. desktop Back clears the pending tab and VI/EN refreshes cached page hea
 	try {
 		await page.goto(`${baseUrl}/investor-guide`);
 		const guide = page.locator('[data-testid="fdi-licensing-roadmap"]');
-		const bar = page.locator(".site-nav--bar");
+		const bar = page.locator(".site-legacy");
 		await expect(guide).toHaveAttribute("aria-busy", "false");
+		await page.locator(".site-secondary summary").click();
 		await bar.locator('a[href="/decision"]').click();
 		await expect(page.locator(".decision-page-intro h1")).toHaveText(
 			"Kịch bản đầu tư",
@@ -442,10 +447,12 @@ test("g. desktop Back clears the pending tab and VI/EN refreshes cached page hea
 			await page.locator("header .locale-switcher select").selectOption(locale);
 			await expect(page.locator("html")).toHaveAttribute("lang", locale);
 			await expect(page.locator(".read-column h1")).toHaveText(guideTitle);
+			await page.locator(".site-secondary summary").click();
 			await bar.locator('a[href="/decision"]').click();
 			await expect(page.locator(".decision-page-intro h1")).toHaveText(
 				decisionTitle,
 			);
+			await page.locator(".site-secondary summary").click();
 			await bar.locator('a[href="/investor-guide"]').click();
 			await expect(page.locator(".read-column h1")).toHaveText(guideTitle);
 		}

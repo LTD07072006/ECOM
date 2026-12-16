@@ -1,0 +1,180 @@
+.hue-study {
+	max-inline-size: 100rem;
+	margin-inline: auto;
+	line-height: 1.5;
+	overflow-wrap: anywhere;
+}
+.hue-study :where(h1, h2, h3, p) {
+	margin: 0 0 0.65rem;
+}
+.hue-study h1 {
+	font-size: clamp(1.35rem, 2vw, 2rem);
+	line-height: 1.2;
+	letter-spacing: -0.025em;
+}
+.hue-study h2 {
+	font-size: 1.15rem;
+	line-height: 1.35;
+}
+.hue-study h3 {
+	font-size: 1rem;
+}
+.hue-study :where(a) {
+	color: var(--accent-teal-deep);
+	text-underline-offset: 0.2em;
+}
+.hue-study :where(section, article, fieldset, div, figure) {
+	min-inline-size: 0;
+}
+.hue-study :where(section, footer) {
+	scroll-margin-block-start: 10rem;
+}
+.study-heading,
+.study-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem 1rem;
+	align-items: center;
+}
+.study-heading {
+	justify-content: space-between;
+	margin-block-end: 1rem;
+}
+.study-heading h1 {
+	margin: 0;
+}
+.study-heading a {
+	font-weight: 600;
+	font-size: 0.9rem;
+}
+.study-grid {
+	display: grid;
+	grid-template-columns: minmax(0, 1.95fr) minmax(19rem, 1fr);
+	gap: 1rem;
+	align-items: start;
+}
+.study-map {
+	isolation: isolate;
+	position: relative;
+	block-size: clamp(32rem, calc(100dvh - 14rem), 48rem);
+	background: var(--lane-card);
+	border: 1px solid var(--lane-rule-strong);
+	border-radius: var(--radius-panel);
+	overflow: hidden;
+	--hue-map-modes-lift: 2.5rem;
+}
+.study-map .hue-tools span {
+	display: none;
+}
+.study-map .hue-tools {
+	position: static;
+	display: flex;
+	flex-wrap: wrap;
+}
+.study-pin {
+	display: grid;
+	place-items: center;
+	inline-size: 2rem;
+	block-size: 2rem;
+	background: var(--shell-ink);
+	color: white;
+	border-radius: 50%;
+	border: 2px solid white;
+	box-shadow: 0 2px 6px #142d4359;
+	font-weight: 700;
+}
+.study-section,
+.study-panel {
+	background: var(--lane-card);
+	border: 1px solid var(--lane-rule);
+	padding: clamp(0.8rem, 1.5vw, 1.5rem);
+	border-radius: var(--radius-panel);
+}
+.study-section {
+	margin-block-start: 1rem;
+}
+.study-panel {
+	max-block-size: clamp(32rem, calc(100dvh - 14rem), 48rem);
+	overflow: auto;
+}
+.hue-study
+	:where(
+		button,
+		select,
+		textarea,
+		input:not([type="radio"], [type="checkbox"], [type="range"])
+	) {
+	max-inline-size: 100%;
+	min-block-size: 2.65rem;
+	border: 1px solid var(--lane-rule-strong);
+	border-radius: 0.4rem;
+	background: var(--lane-card);
+	color: var(--lane-ink);
+	padding: 0.45rem 0.7rem;
+	font: inherit;
+}
+.hue-study :where(button, summary, select) {
+	cursor: pointer;
+}
+.hue-study :where(button:hover:not(:disabled)) {
+	background: var(--lane-teal-tint);
+}
+.hue-study :where(button[aria-pressed="true"]) {
+	background: var(--accent-teal-deep);
+	color: white;
+}
+.hue-study :where(button:disabled) {
+	cursor: not-allowed;
+	opacity: 0.65;
+}
+.study-table {
+	overflow: auto;
+}
+.hue-study :where(table) {
+	border-collapse: collapse;
+	width: 100%;
+	text-align: start;
+	font-variant-numeric: tabular-nums;
+}
+.hue-study :where(th, td) {
+	text-align: start;
+	border-block-end: 1px solid var(--lane-rule);
+	padding: 0.5rem;
+}
+.hue-study footer {
+	font-size: 0.875rem;
+	color: var(--lane-ink-2);
+}
+@media (max-width: 58rem) {
+	.study-grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.study-panel {
+		max-block-size: none;
+		overflow: visible;
+	}
+	.study-map {
+		block-size: clamp(25rem, 57dvh, 34rem);
+	}
+	.study-map .hue-tools button {
+		font-size: 0.78rem;
+		padding-inline: 0.35rem;
+	}
+}
+@media print {
+	.site-header,
+	.study-heading .study-actions,
+	.hue-study button,
+	#study-ai,
+	.study-map {
+		display: none;
+	}
+	.study-grid {
+		display: block;
+	}
+	.study-table,
+	.study-panel {
+		max-block-size: none;
+		overflow: visible;
+	}
+}
