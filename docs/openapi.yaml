@@ -3102,6 +3102,54 @@ paths:
         '200': {description: Itinerary route and evidence assessment.}
         '400': {$ref: '#/components/responses/BadRequest'}
         '503': {$ref: '#/components/responses/Unavailable'}
+  /api/hue/route:
+    post:
+      summary: Calculate a Huế directions route to an allowlisted destination
+      description: POST only and same-origin. The provider (WeMap Routing,
+        driving profile), language and key are fixed on the server; a request
+        chooses a destination id and an origin, never a provider, profile or
+        key. A destination is a catalogued sight id or a published OSM object
+        id carrying coordinates inside the published city bounds. When routing
+        is unavailable the response is a dashed straight-line estimate instead
+        of a street route.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [destinationId]
+              additionalProperties: false
+              properties:
+                destinationId: {type: string, maxLength: 64}
+                destination:
+                  type: array
+                  description: GeoJSON order; required only for an OSM
+                    object id.
+                  minItems: 2
+                  maxItems: 2
+                  items: {type: number}
+                originId:
+                  type: string
+                  description: A published origin preset such as truong-tien.
+                origin:
+                  type: array
+                  description: GeoJSON order. The point the visitor picked.
+                  minItems: 2
+                  maxItems: 2
+                  items: {type: number}
+      responses:
+        '200':
+          description: Route geometry with distance and duration, or a dashed
+            straight-line estimate, plus an external map link.
+          content:
+            application/json:
+              schema: {type: object}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '403': {description: Cross-site or cross-origin mutation rejected.}
+        '413': {description: Request body exceeds 2048 bytes.}
+        '415': {description: A JSON body is required.}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
   /api/internal/observability:
     get:
       summary: Query recent API observability metrics for an authenticated
