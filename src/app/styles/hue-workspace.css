@@ -120,12 +120,6 @@
 	cursor: crosshair;
 }
 @media (max-width: 59.999rem) {
-	.hue-layout[data-field="true"] {
-		grid-template-areas: "search" "tools" "stage";
-	}
-	.hue-field-controls {
-		grid-area: tools;
-	}
 	.hue-field-nav button {
 		flex: 1 1 auto;
 	}
@@ -155,27 +149,19 @@
 	line-height: 1.5;
 }
 
-/* Phone order: search, map, then supporting rail and detail. */
+/* The search pill lives inside the map. Keep the supporting rail below it. */
 .hue-layout {
 	display: grid;
 	gap: clamp(0.75rem, 1.6vw, 1.25rem);
 	max-width: 108rem;
 	margin: 0 auto;
 	grid-template-columns: minmax(0, 1fr);
-	grid-template-areas: "search" "stage";
+	grid-template-areas: "stage" "rail";
 	margin-block-end: 1rem;
 }
 
-@media (max-width: 59.999rem) {
-	.hue-rail {
-		display: contents;
-	}
-	.hue-rail > :first-child {
-		grid-area: search;
-	}
-}
-
 .hue-rail {
+	display: grid;
 	gap: 0.75rem;
 	align-content: start;
 	grid-area: rail;
