@@ -2,6 +2,7 @@
 
 import "wemap-gl-js/wemap-gl.css";
 import "../../app/styles/hue-market.css";
+import "../../app/styles/hue-map-icons.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocale } from "../../lib/i18n/provider";
 import { hueBasemapAttribution } from "./hue-basemap";
@@ -41,7 +42,7 @@ const copy = {
 		labelsToggle: "Bật, tắt nhãn địa danh",
 		categories: "Nhóm thị trường",
 		categoryHint:
-			"Chỉ hiện địa điểm có tên. Phân tích vẫn tính cả điểm chưa có tên. Vòng kinh doanh từ mức 13.",
+			"Chỉ hiện địa điểm có tên. Phân tích vẫn tính cả điểm chưa có tên. Biểu tượng theo ngành từ mức 12; điểm kinh doanh mẫu từ mức 13.",
 		labelsOn: "Nhãn: bật",
 		labelsOff: "Nhãn: tắt",
 		basemapToggle: "Đổi nền bản đồ",
@@ -81,7 +82,7 @@ const copy = {
 		labelsToggle: "Turn place labels on or off",
 		categories: "Market categories",
 		categoryHint:
-			"Only named places are shown. Analyses still count unnamed places. Business rings appear from zoom 13.",
+			"Only named places are shown. Analyses still count unnamed places. Industry pins appear from zoom 12, sample business sites from zoom 13.",
 		labelsOn: "Labels: on",
 		labelsOff: "Labels: off",
 		basemapToggle: "Change the basemap",
@@ -231,8 +232,10 @@ export function HueMap({
 	const renderer = useRef<WemapRenderer | null>(null);
 	const onMapReadyRef = useRef(onMapReady);
 	const textRef = useRef(text);
+	const localeRef = useRef(locale);
 	onMapReadyRef.current = onMapReady;
 	textRef.current = text;
+	localeRef.current = locale;
 	const [status, setStatus] = useState<Status>("loading");
 	const [labels, setLabels] = useState(true);
 	const [basemap, setBasemap] = useState<Basemap>(
@@ -298,6 +301,7 @@ export function HueMap({
 			visible: visibleRef.current,
 			pointMode: pointModeRef.current,
 			unnamedPoint: textRef.current.unnamedPoint,
+			locale: localeRef.current,
 			onHit: (event) => {
 				if (!cancelled) hit(event);
 			},
@@ -373,11 +377,14 @@ export function HueMap({
 		if (status === "ready") renderer.current?.setPointMode(pointMode);
 	}, [pointMode, status]);
 
-	// The SDK popup is drawn outside React, so a locale switch has to reach it.
+	// The SDK popup and the hover card are drawn outside React, so a locale switch
+	// has to reach them both.
 	useEffect(() => {
-		if (status === "ready")
+		if (status === "ready") {
 			renderer.current?.setUnnamedPoint(text.unnamedPoint);
-	}, [text.unnamedPoint, status]);
+			renderer.current?.setLocale(locale);
+		}
+	}, [text.unnamedPoint, locale, status]);
 
 	const applyBasemap = useCallback(async (kind: Basemap) => {
 		const instance = renderer.current;

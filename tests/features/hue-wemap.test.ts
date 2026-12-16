@@ -5,8 +5,8 @@ import {
 	wemapCityBounds,
 	wemapFindFeature,
 	wemapFitOptions,
-	wemapLayerVisibility,
 	wemapLayers,
+	wemapLayerVisibility,
 	wemapPopulationExpression,
 	wemapStyle,
 } from "../../src/features/hue/wemap-map";
@@ -90,8 +90,8 @@ describe("hue wemap renderer", () => {
 	test("point labels follow their layers and companies draw over POIs", () => {
 		const layers = wemapLayers();
 		const ids = layers.map((layer) => layer.id);
-		expect(ids.indexOf("hue-companies-dot")).toBeGreaterThan(
-			ids.indexOf("hue-pois-dot"),
+		expect(ids.indexOf("hue-companies-pin")).toBeGreaterThan(
+			ids.indexOf("hue-pois-pin"),
 		);
 		for (const dataset of ["companies", "pois"] as const) {
 			const id = `hue-${dataset}-name`;

@@ -151,13 +151,13 @@ describe("HUE-12 clustering by the SDK", () => {
 		expect(wemapClusterLeafFilter()).toEqual(["!", ["has", "point_count"]]);
 	});
 
-	test("cluster mode queries clusters and leaves, never the plain dots", () => {
+	test("cluster mode queries clusters and leaves, never the plain pins", () => {
 		const clustered = wemapHitLayers(allVisible, "clusters");
 		expect(clustered).toContain("hue-pois-cluster-circle");
 		expect(clustered).toContain("hue-pois-cluster-count");
-		expect(clustered).toContain("hue-pois-cluster-dot");
+		expect(clustered).toContain("hue-pois-cluster-pin");
 		expect(clustered).toContain("hue-pois-cluster-name");
-		expect(clustered).not.toContain("hue-pois-dot");
+		expect(clustered).not.toContain("hue-pois-pin");
 		expect(clustered).not.toContain("hue-pois-name");
 	});
 
@@ -170,16 +170,16 @@ describe("HUE-12 clustering by the SDK", () => {
 		for (const id of [
 			"hue-pois-cluster-circle",
 			"hue-pois-cluster-count",
-			"hue-pois-cluster-dot",
+			"hue-pois-cluster-pin",
 			"hue-pois-cluster-name",
 		])
 			expect(hidden[id]).toBe(false);
 		// The company sample is independent of the POI switch.
-		expect(hidden["hue-companies-dot"]).toBe(true);
+		expect(hidden["hue-companies-pin"]).toBe(true);
 	});
 
 	test("a point mark under the cursor never resolves to a ward or a label", () => {
-		expect(wemapPointHitLayers()).toContain("hue-companies-dot");
+		expect(wemapPointHitLayers()).toContain("hue-companies-pin");
 		for (const id of wemapPointHitLayers()) {
 			expect(wemapLayerDatasets()[id]).toBeOneOf(["pois", "companies"]);
 			expect(id).not.toContain("-name");
@@ -191,27 +191,29 @@ describe("HUE-12 clustering by the SDK", () => {
 		for (const mode of modes) {
 			const shown = wemapLayerVisibility(allVisible, true, mode);
 			const drawn = [
-				"hue-pois-dot",
+				"hue-pois-pin",
+				"hue-pois-pin-featured",
 				"hue-pois-name",
 				"hue-pois-cluster-circle",
 				"hue-pois-cluster-count",
-				"hue-pois-cluster-dot",
+				"hue-pois-cluster-pin",
 				"hue-pois-cluster-name",
 			].filter((id) => shown[id]);
 			expect(drawn).toEqual(
 				mode === "points"
-					? ["hue-pois-dot", "hue-pois-name"]
+					? ["hue-pois-pin", "hue-pois-pin-featured", "hue-pois-name"]
 					: mode === "clusters"
 						? [
+								"hue-pois-pin-featured",
 								"hue-pois-cluster-circle",
 								"hue-pois-cluster-count",
-								"hue-pois-cluster-dot",
+								"hue-pois-cluster-pin",
 								"hue-pois-cluster-name",
 							]
 						: [],
 			);
 			// A sample company stays visible in every mode: it is not heat input.
-			expect(shown["hue-companies-dot"]).toBe(true);
+			expect(shown["hue-companies-pin"]).toBe(true);
 		}
 	});
 
@@ -336,30 +338,31 @@ describe("HUE-13 selection marks", () => {
 		]);
 	});
 
-	test("companies keep their own mark, distinct from a POI dot", () => {
-		const companies = layer("hue-companies-dot");
-		const pois = layer("hue-pois-dot");
-		expect(companies?.paint?.["circle-color"]).toBe("rgba(0, 0, 0, 0)");
-		expect(pois?.paint?.["circle-color"]).not.toBe("rgba(0, 0, 0, 0)");
-		expect(companies?.paint?.["circle-stroke-width"]).toBeGreaterThan(
-			Number(pois?.paint?.["circle-stroke-width"]),
+	test("companies keep their own badge, distinct from a POI pin", () => {
+		const companies = layer("hue-companies-pin");
+		const pois = layer("hue-pois-pin");
+		// A badge is a different shape and a different sprite, not another pin.
+		expect(companies?.type).toBe("symbol");
+		expect(JSON.stringify(companies?.layout)).toContain("pin-company-");
+		expect(JSON.stringify(pois?.layout?.["icon-image"])).not.toContain(
+			"pin-company-",
 		);
-		// Drawn over the POI dots, so a co-located pin is the top hit.
+		// Drawn over the POI pins, so a co-located pin is the top hit.
 		const ids = wemapLayers().map((item) => item.id);
-		expect(ids.indexOf("hue-companies-dot")).toBeGreaterThan(
-			ids.indexOf("hue-pois-dot"),
+		expect(ids.indexOf("hue-companies-pin")).toBeGreaterThan(
+			ids.indexOf("hue-pois-pin"),
 		);
-		expect(ids.indexOf("hue-companies-dot")).toBeGreaterThan(
-			ids.indexOf("hue-pois-cluster-dot"),
+		expect(ids.indexOf("hue-companies-pin")).toBeGreaterThan(
+			ids.indexOf("hue-pois-cluster-pin"),
 		);
 	});
 
-	test("a company pin wins the pick over a POI dot at the same place", () => {
-		expect(wemapPickHit(["hue-pois-dot", "hue-companies-dot"])).toBe(
-			"hue-companies-dot",
+	test("a company badge wins the pick over a POI pin at the same place", () => {
+		expect(wemapPickHit(["hue-pois-pin", "hue-companies-pin"])).toBe(
+			"hue-companies-pin",
 		);
-		expect(wemapPickHit(["hue-wards-hit", "hue-companies-dot"])).toBe(
-			"hue-companies-dot",
+		expect(wemapPickHit(["hue-wards-hit", "hue-companies-pin"])).toBe(
+			"hue-companies-pin",
 		);
 		// #26: a label is still clickable and resolves to its own point.
 		expect(wemapLayerDatasets()["hue-pois-name"]).toBe("pois");

@@ -3,8 +3,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { type ComponentProps, createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { workspaceCopy } from "../../src/features/hue/hue-workspace-copy";
 import { MarketLegend } from "../../src/features/hue/HueMap";
+import { workspaceCopy } from "../../src/features/hue/hue-workspace-copy";
+import { mapIconById, mapIconForKind } from "../../src/features/hue/map-icons";
 import {
 	filterMarketCategories,
 	marketCategories,
@@ -19,10 +20,6 @@ import {
 	initialPoints,
 	poiGroup,
 } from "../../src/features/hue/points";
-import {
-	wemapCategoryColorExpression,
-	wemapPinRadius,
-} from "../../src/features/hue/wemap-map";
 import { LocaleProvider } from "../../src/lib/i18n/provider";
 
 const dir = join(import.meta.dir, "../../public/hue");
@@ -175,29 +172,17 @@ describe("market categories", () => {
 		);
 	});
 
-	test("the colour expression paints exactly the category kinds", () => {
-		const expression = wemapCategoryColorExpression() as unknown[];
-		expect(expression[0]).toBe("match");
-		expect(expression[1]).toEqual(["get", "kind"]);
-		const pairs = expression.slice(2, -1);
-		expect(pairs).toHaveLength(
-			2 *
-				marketCategories.reduce(
-					(total, category) => total + category.kinds.length,
-					0,
-				),
-		);
+	test("every category kind paints the pin of that category, in its colour", () => {
 		for (const category of marketCategories)
 			for (const kind of category.kinds) {
-				const at = pairs.indexOf(kind);
-				expect(at).toBeGreaterThanOrEqual(0);
-				expect(pairs[at + 1]).toBe(category.color);
+				// The pin is the map's only category mark now, so the mapping and
+				// the legend have to agree on both the icon and the colour.
+				const icon = mapIconById(mapIconForKind(kind));
+				expect(icon?.fill).toBe(category.color);
 				expect(marketCategoryOf(kind)).toBe(category.id);
 			}
-		// Anything else keeps the neutral POI dot.
-		expect(expression.at(-1)).toBe(colors.pois);
-		// A fixed screen size, not a zoom interpolation, so a pin never grows.
-		expect(typeof wemapPinRadius).toBe("number");
+		// A kind no category claims still draws the neutral pin, never nothing.
+		expect(mapIconById(mapIconForKind("toilets"))?.fill).toBe(colors.pois);
 	});
 });
 
