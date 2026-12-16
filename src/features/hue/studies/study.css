@@ -164,7 +164,7 @@
 @media print {
 	.site-header,
 	.study-heading .study-actions,
-	.hue-study button,
+	.hue-study :where(button),
 	#study-ai,
 	.study-map {
 		display: none;

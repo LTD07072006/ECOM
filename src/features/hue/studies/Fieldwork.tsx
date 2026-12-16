@@ -409,6 +409,7 @@ export function Fieldwork({
 	const origin =
 		origins.find((option) => option.key === originKey) ?? origins[0];
 	useEffect(() => {
+		if (origin) setOriginKey(origin.key);
 		clientRef.current?.clear();
 		setConsent(false);
 		setOutcome(null);
