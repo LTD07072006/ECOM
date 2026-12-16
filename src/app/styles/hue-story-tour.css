@@ -16,6 +16,26 @@
 	line-height: 1.4;
 }
 
+.hue-story-tour[data-tour-status="idle"] {
+	display: contents;
+}
+.hue-story-tour[data-tour-status="idle"] > :not(button) {
+	display: none;
+}
+.hue-story-tour:not([data-tour-status="idle"]) {
+	max-block-size: min(48dvh, 17rem);
+	overflow: auto;
+}
+.hue-map:has(:where(.hue-toolbox[open]))
+	.hue-route-tools:has([data-tour-status="idle"]) {
+	display: none;
+}
+@media (max-width: 40rem) {
+	.hue-stage .hue-map .hue-route-tools:has([data-tour-status="idle"]) {
+		top: 0.5rem;
+		--hue-route-bottom: auto;
+	}
+}
 .hue-story-tour-start,
 .hue-story-tour-actions button {
 	min-block-size: 2rem;

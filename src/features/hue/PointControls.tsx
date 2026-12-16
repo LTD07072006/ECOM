@@ -260,8 +260,6 @@ export function PointControls({
 					)}
 					)
 				</label>
-				<p className="hue-hint">{copy.groupsHint}</p>
-				<p className="hue-hint">{copy.groupsHint}</p>
 				{groups.map((group) => {
 					const definition = poiGroupById(group.id);
 					if (!definition) return null;

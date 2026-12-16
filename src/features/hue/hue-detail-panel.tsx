@@ -5,6 +5,7 @@ import "../../app/styles/hue-place-card.css";
 import { formatNumber } from "../../lib/i18n";
 import { useLocale } from "../../lib/i18n/provider";
 import { RadiusBreakdownChart } from "./HueCharts";
+import { hueRouteExternalUrl } from "./hue-routing";
 import {
 	fill,
 	type SheetSize,
@@ -12,7 +13,6 @@ import {
 	type WorkspaceCopy,
 	workspaceCopy,
 } from "./hue-workspace-copy";
-import { hueRouteExternalUrl } from "./hue-routing";
 import { PointMedia } from "./IndustryArt";
 import { formatDistance } from "./map-tools";
 import type { Data, Layer, Selection } from "./model";
@@ -26,9 +26,9 @@ import {
 	mergeSurveyPoint,
 	parseSurveyPoints,
 	pointProperties,
+	type SurveyPoint,
 	surveyPointFrom,
 	surveyStorageKey,
-	type SurveyPoint,
 } from "./points";
 import { RoadDetail } from "./RoadControls";
 import { clippedLengthMeters, roadKindLabel } from "./roads";
@@ -79,7 +79,7 @@ export function sheetHeight(
 	const ceiling = sheetCeiling(viewportHeight, headerHeight);
 	if (size === "full")
 		return Math.min(viewportHeight * 0.88, viewportHeight - 64, ceiling);
-	return Math.min(viewportHeight * 0.55, ceiling);
+	return Math.min(viewportHeight * 0.43, ceiling);
 }
 
 /** The sheet size whose height is closest to a dragged height. */
@@ -108,9 +108,9 @@ export function unobstructedCollapse(
 	return mapBottom !== null && mapBottom <= headerHeight;
 }
 
-/** Below 60rem the panel is a fixed sheet; above it, it floats in the stage. */
+/** Below 64rem the panel is a fixed sheet; above it, it floats in the stage. */
 function fixedSheet(): boolean {
-	return window.matchMedia("(max-width: 59.999rem)").matches;
+	return window.matchMedia("(max-width: 63.999rem)").matches;
 }
 
 /** Move one step in the size order, clamped at both ends. */
@@ -220,7 +220,7 @@ export type HueDetailPanelProps = {
 
 /**
  * The selection panel: one pinned focus heading with the close button, then a
- * scrollable body. Below 60rem it is a bottom sheet with three sizes that can be
+ * scrollable body. Below 64rem it is a bottom sheet with three sizes that can be
  * dragged, stepped with the keyboard, or left collapsed. The map keeps its own
  * camera; closing here never asks it to move.
  */
@@ -335,7 +335,6 @@ export function HueDetailPanel({
 			ref={section}
 			className="hue-detail"
 			aria-labelledby="hue-detail-heading"
-			aria-live="polite"
 			data-filled={selection ? "true" : "false"}
 			data-sheet={sheet}
 			onKeyDown={(event) => {
@@ -413,7 +412,9 @@ export function HueDetailPanel({
 					) : null}
 				</div>
 				{shown ? (
-					<p className="hue-focus">{focusLabel(shown, locale, copy)}</p>
+					<p className="hue-focus" aria-live="polite">
+						{focusLabel(shown, locale, copy)}
+					</p>
 				) : null}
 				{shown && glance.length ? (
 					<p className="hue-detail-glance" aria-hidden="true">
@@ -795,7 +796,8 @@ function PlaceActions({
 	return (
 		<>
 			<div className="hue-place-actions" role="group" aria-label={text.actions}>
-				{onDirections ? (
+				{selection.dataset === "companies" &&
+				!properties.sample ? null : onDirections ? (
 					<button
 						type="button"
 						className="hue-place-action"

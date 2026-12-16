@@ -39,6 +39,7 @@ import {
 	routeOf,
 	streetZoom,
 } from "./roads";
+import { sightById } from "./sights-data";
 
 // The whole renderer works from a local style: no WeMap style URL, no access
 // token, no tiles. Only the GeoJSON in `data` reaches the canvas.
@@ -1139,8 +1140,17 @@ export function wemapOverlays(canvas: HTMLElement): WemapOverlays {
 	if (!panel) return overlays;
 	const position = getComputedStyle(panel).position;
 	const rect = panel.getBoundingClientRect();
-	if (position === "fixed") overlays.sheetTop = rect.top;
-	else if (position === "absolute") overlays.cardRight = rect.right;
+	if (position === "fixed") {
+		overlays.sheetTop = rect.top;
+		const search = canvas
+			.closest(".hue-map")
+			?.querySelector(".hue-search-pill");
+		if (search)
+			overlays.headerBottom = Math.max(
+				overlays.headerBottom ?? 0,
+				search.getBoundingClientRect().bottom,
+			);
+	} else if (position === "absolute") overlays.cardRight = rect.right;
 	return overlays;
 }
 
@@ -1207,10 +1217,15 @@ export function wemapFitVisible(
 	} = {},
 ): boolean {
 	try {
-		const ne = map.project([bounds[2], bounds[3]] as never);
-		const sw = map.project([bounds[0], bounds[1]] as never);
+		const corners = [bounds[0], bounds[2]].flatMap((lon) =>
+			[bounds[1], bounds[3]].map((lat) => map.project([lon, lat] as never)),
+		);
+		const span = (axis: "x" | "y") => {
+			const values = corners.map((p) => p[axis]);
+			return Math.max(...values) - Math.min(...values);
+		};
 		const plan = wemapFramePlan(
-			{ width: Math.abs(ne.x - sw.x), height: Math.abs(ne.y - sw.y) },
+			{ width: span("x"), height: span("y") },
 			framing.frame,
 			framing.insets,
 			options.padding ?? 48,
@@ -1394,7 +1409,7 @@ export type WemapRenderer = {
 	setLabels(labelsOn: boolean): void;
 	setOpacity(opacity?: number): void;
 	setSelectedCodes(codes?: string[]): void;
-	setSelection(selection: Selection | null): void;
+	setSelection(selection: Selection | null, fitCamera?: boolean): void;
 	setPointMode(mode: PointMode): void;
 	/** Text for a point whose source has no name, e.g. after a locale switch. */
 	setUnnamedPoint(text: string): void;
@@ -1763,7 +1778,9 @@ export async function createWemapRenderer(
 				.setText(
 					selection.dataset === "companies"
 						? `${properties?.name || unnamedPoint} · ${lat}, ${lng}`
-						: properties?.name || unnamedPoint,
+						: sightById(properties?.id)?.name[tooltipLocale] ||
+								properties?.name ||
+								unnamedPoint,
 				)
 				.addTo(map);
 		}
@@ -1873,8 +1890,6 @@ export async function createWemapRenderer(
 				hueWardHeightExpression() as never,
 			);
 		}
-		// 3D tilts the camera; every other mode comes back to the flat bright view.
-		map.easeTo({ ...plan.camera, duration: 450 } as never);
 	};
 	map.on("error", (event) => {
 		if (disposed || !basemapSources.length) return;
@@ -1967,9 +1982,10 @@ export async function createWemapRenderer(
 				wemapMultiSelectFilter(codes ?? []),
 			);
 		},
-		setSelection(selection: Selection | null) {
+		setSelection(selection: Selection | null, fitCamera = true) {
 			if (disposed) return;
 			applySelection(selection);
+			if (!fitCamera) return;
 			// Clearing a selection leaves the camera where the user put it.
 			if (!selection) return;
 			const bounds = wemapBounds({
@@ -2022,6 +2038,8 @@ export async function createWemapRenderer(
 		async setBasemap(kind: Basemap, mode = basemapMode) {
 			if (disposed) return;
 			basemapKind = kind;
+			// A late style response must not interrupt a tour flight.
+			if (mode !== basemapMode) map.jumpTo(hueModeCamera(mode) as never);
 			basemapMode = mode;
 			if (kind === "local") {
 				basemapAbort?.abort();

@@ -439,6 +439,20 @@ describe("hue route client", () => {
 		originId: "truong-tien",
 	} as const;
 
+	test("accepts coincident endpoints only for an estimate", async () => {
+		const same = {
+			...route,
+			distanceMeters: 0,
+			origin: route.destination,
+			geometry: hueRouteStraightLine(route.destination, route.destination),
+		};
+		for (const mode of ["live", "estimate"]) {
+			const client = createHueRouteClient(async () => ok({ ...same, mode }));
+			expect((await client.run(body)).status).toBe(
+				mode === "estimate" ? "ready" : "error",
+			);
+		}
+	});
 	test("posts the request as JSON and returns the route", async () => {
 		let seen: RequestInit | undefined;
 		const client = createHueRouteClient(async (_url, init) => {

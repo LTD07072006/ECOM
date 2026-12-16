@@ -9,7 +9,7 @@
  *
  * The sights chip is the one that reads the catalogue rather than the layer: a
  * discovery-only anchor (Kỳ Đài, Lăng Tự Đức) is listed and counted, but it is
- * never added to the map or to any count, because no published POI row holds it.
+ * never added to the POI layer or its analytical totals, because no published POI row holds it.
  */
 import type { Locale } from "../../lib/i18n/locale";
 import { matchesIndustry } from "./competition";

@@ -495,7 +495,13 @@ export function HueWorkspace({
 		const next = target?.isConnected
 			? target
 			: document.getElementById("hue-search");
-		requestAnimationFrame(() => next?.focus({ preventScroll: true }));
+		requestAnimationFrame(() => {
+			if (!next) return;
+			// Restore keyboard focus without reopening the search sheet over the map.
+			next.dataset.returningFocus = "true";
+			next.focus({ preventScroll: true });
+			delete next.dataset.returningFocus;
+		});
 	}, []);
 	const selectFeature = useCallback(
 		(next: Selection | null) => {
@@ -521,7 +527,13 @@ export function HueWorkspace({
 						?.focus({ preventScroll: true }),
 				);
 			// A collapsed sheet would hide the new selection, so reopen it.
-			setSheet((current) => (current === "collapsed" ? "half" : current));
+			setSheet((current) =>
+				field && window.innerWidth < 1024
+					? "collapsed"
+					: current === "collapsed"
+						? "half"
+						: current,
+			);
 		},
 		[clearSelection, field],
 	);
@@ -594,11 +606,16 @@ export function HueWorkspace({
 	 * card. Exposed for the parent to call with whatever selection a card holds;
 	 * a place without a published id or a point opens nothing.
 	 */
+	const directionsTrigger = useRef<HTMLElement | null>(null);
 	const openDirections = useCallback(
 		(place: Selection | null) => {
 			if (!directions.open(place)) return;
+			directionsTrigger.current =
+				document.activeElement instanceof HTMLElement
+					? document.activeElement
+					: null;
 			setRouteLine(null);
-			setSheet("collapsed");
+			if (window.innerWidth < 1024) setSheet("collapsed");
 			requestAnimationFrame(() => {
 				const panel = document.querySelector<HTMLElement>(".hue-directions");
 				panel?.scrollIntoView({ block: "center" });
@@ -612,6 +629,13 @@ export function HueWorkspace({
 	const closeDirections = useCallback(() => {
 		directions.close();
 		setRouteLine(null);
+		const trigger = directionsTrigger.current;
+		requestAnimationFrame(() => {
+			const target = trigger?.checkVisibility()
+				? trigger
+				: document.querySelector<HTMLElement>(".hue-sheet-handle");
+			target?.focus();
+		});
 	}, [directions]);
 	const tourPlan = useMemo(() => hueStoryTourPlan(collections), [collections]);
 	/**
@@ -658,6 +682,7 @@ export function HueWorkspace({
 	const scrollMap = () =>
 		document.querySelector(".hue-stage")?.scrollIntoView({ block: "center" });
 	const openMode = (next: FieldMode) => {
+		if (tourView) endTour();
 		if (next === "map") setSelection(reconcileSelection(selection, visible));
 		work.changeMode(next);
 		if (next !== "map")
@@ -1000,6 +1025,7 @@ export function HueWorkspace({
 									field ? (work.gapActive ? 0.82 : 0.25) : wardFilters.opacity
 								}
 								selectedCodes={field ? undefined : outlines}
+								touring={!!tourView}
 								selection={tourView ? tourView.selection : selection}
 								onSelect={handleMapSelect}
 								hiddenCategories={pointFilters.hiddenCategories}
@@ -1039,7 +1065,7 @@ export function HueWorkspace({
 											position: "absolute",
 											zIndex: 3,
 											insetInlineEnd: "0.5rem",
-											insetBlockEnd: "3rem",
+											insetBlockEnd: "var(--hue-route-bottom, 3rem)",
 											display: "grid",
 											gap: "0.4rem",
 											justifyItems: "end",

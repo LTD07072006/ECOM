@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { createElement, type ComponentProps, type ReactElement } from "react";
+import { type ComponentProps, createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
 	HueDetailPanel,
@@ -256,6 +256,19 @@ describe("place card quick actions", () => {
 		expect(card).not.toContain("maps/dir/");
 	});
 
+	test("does not offer directions to review-only records", () => {
+		const card = renderCard("vi", {
+			selection: {
+				dataset: "companies",
+				feature: feature(
+					{ ...company.properties, sample: false },
+					[107.5, 16.4],
+				),
+			},
+			onDirections: () => undefined,
+		});
+		expect(card).not.toContain("Chỉ đường");
+	});
 	test("hides a scan preset row that has no parent to frame the circle", () => {
 		const card = renderCard("vi");
 		expect(card).not.toContain("Quét 1 km");

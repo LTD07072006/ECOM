@@ -14,6 +14,7 @@ export type HueBasemapStatus = "idle" | "loading" | "failed" | "unsupported";
 export type HueMapModesProps = {
 	mode: HueMapMode;
 	local?: boolean;
+	footerCredit?: boolean;
 	onModeChange: (mode: HueMapMode) => void;
 	/**
 	 * "failed" or "unsupported" means the WeMap vector never loaded: the panel
@@ -73,6 +74,7 @@ export function HueMapModes({
 	onModeChange,
 	basemapStatus = "idle",
 	local = false,
+	footerCredit = false,
 }: HueMapModesProps) {
 	const locale = useLocale();
 	const copy = COPY[locale];
@@ -120,7 +122,7 @@ export function HueMapModes({
 			<p className="hue-map-modes-hint">{copy.hint}</p>
 			{status ? <p className="hue-map-modes-status">{status}</p> : null}
 			{note ? <p className="hue-map-modes-note">{note}</p> : null}
-			{!degraded && basemapStatus === "idle" && (
+			{!footerCredit && !degraded && basemapStatus === "idle" && (
 				<a
 					className="hue-map-modes-credit"
 					href={credit.href}

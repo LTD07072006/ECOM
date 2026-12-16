@@ -75,7 +75,11 @@ export function FieldPanel({
 				/>
 			) : (
 				<>
-					<div className="hue-field-nav">
+					<div
+						className="hue-field-nav"
+						role="group"
+						aria-label={vi ? "Chủ đề khám phá" : "Discovery topics"}
+					>
 						{(Object.keys(topics) as (keyof typeof topics)[]).map((key) => (
 							<button
 								type="button"

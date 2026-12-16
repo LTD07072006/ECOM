@@ -248,6 +248,7 @@ test("The canonical deep link opens the pagoda, derives its own 5 km circle and 
 	for (const [name, size] of [
 		["1366×768", desktop],
 		["862×698", tablet],
+		["390×844", { width: 390, height: 844 }],
 	] as const) {
 		const context = await freshContext(browser, size);
 		const page = await context.newPage();
@@ -313,7 +314,17 @@ test("The canonical deep link opens the pagoda, derives its own 5 km circle and 
 		if (size === desktop) {
 			// §2.4 — on a laptop the card slides down the left side; the middle of the
 			// canvas (where the circle is read) stays clear.
+			await page.locator("#hue-search").click({ trial: true, timeout: 3000 });
+			await page
+				.locator('[data-chip="cafe"]')
+				.click({ trial: true, timeout: 3000 });
 			const cardBox = await box(page, ".hue-detail");
+			for (const control of [".hue-map-modes", ".hue-toolbox > summary"]) {
+				const rect = await box(page, control);
+				expect(rect?.y).toBeGreaterThanOrEqual(
+					(cardBox?.y ?? 0) + (cardBox?.height ?? 0),
+				);
+			}
 			const mapBox = await box(page, ".hue-map");
 			expect(cardBox && mapBox).toBeTruthy();
 			if (cardBox && mapBox)
@@ -510,10 +521,11 @@ test("The sights gallery leads with the photograph and the six discovery tabs ke
 			"Làng nghề: the empty season grid is folded away",
 		)
 		.toBe(0);
+	await expect(page.locator("#hue-craft-ocop")).toHaveCount(0);
 	await tabs.nth(3).click();
 	expect
 		.soft(
-			await visibleCopies(page, "ĐÃ KẾT THÚC"),
+			await visibleCopies(page, "Đã kết thúc"),
 			"Lễ hội: ended festivals are not the front face",
 		)
 		.toBe(0);
@@ -728,7 +740,13 @@ test("The story tour walks all four stops", async ({ browser }) => {
 		route.fulfill({
 			status: 200,
 			json: {
-				data: { ...routeFixture, estimate: true, durationSeconds: null },
+				data: {
+					...routeFixture,
+					mode: "estimate",
+					provider: "straight-line",
+					estimate: true,
+					durationSeconds: null,
+				},
 			},
 		}),
 	);

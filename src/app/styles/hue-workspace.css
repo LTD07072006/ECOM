@@ -119,7 +119,7 @@
 .hue-layout[data-placing="true"] canvas {
 	cursor: crosshair;
 }
-@media (max-width: 59.999rem) {
+@media (max-width: 63.999rem) {
 	.hue-field-nav button {
 		flex: 1 1 auto;
 	}
@@ -477,7 +477,7 @@
 	border-radius: 999px;
 }
 
-/* The grab strip sizes a fixed sheet below 60rem and folds the floating card
+/* The grab strip sizes a fixed sheet below 64rem and folds the floating card
    above it. One button, so pointer drag and the keyboard share one target. */
 .hue-sheet-handle {
 	display: none;
@@ -671,7 +671,7 @@
 	text-underline-offset: 2px;
 }
 
-@media (min-width: 60rem) {
+@media (min-width: 64rem) {
 	.hue-rail {
 		display: grid;
 		position: sticky;
@@ -700,7 +700,7 @@
 		align-self: start;
 		grid-template-columns: minmax(0, 1fr);
 		grid-template-areas: "map";
-		grid-template-rows: clamp(25rem, calc(100dvh - 16rem), 52rem);
+		grid-template-rows: clamp(30rem, calc(100dvh - 16rem), 52rem);
 	}
 
 	.hue-map {
@@ -713,11 +713,12 @@
 	   credits, basemap logo) clear. */
 	.hue-detail[data-filled="true"] {
 		position: absolute;
-		inset-block-start: 3rem;
+		grid-area: map;
+		inset-block-start: 9.75rem;
 		inset-inline-start: 0.75rem;
 		z-index: 20;
-		inline-size: min(22.5rem, calc(100% - 1.5rem));
-		max-block-size: calc(100% - 8.5rem);
+		inline-size: min(22.5rem, 46%);
+		max-block-size: calc(100% - 19rem);
 		box-shadow: 0 10px 28px rgb(20 45 67 / 22%);
 	}
 
@@ -730,9 +731,54 @@
 	}
 
 	.hue-detail[data-sheet="full"] {
-		block-size: calc(100% - 8.5rem);
+		block-size: calc(100% - 16rem);
 	}
 
+	.hue-stage:has(.hue-detail[data-filled="true"]) .hue-map-modes {
+		inset-inline-start: 7rem;
+		inset-block-end: 1rem;
+		max-inline-size: calc(100% - 17rem);
+	}
+	.hue-stage:has(.hue-detail[data-filled="true"]) .hue-map-mode-thumb {
+		block-size: 0.75rem;
+	}
+	.hue-detail-head {
+		grid-template-columns: 3rem 1fr;
+		align-items: center;
+		gap: 0.25rem;
+	}
+	.hue-detail-head :is(.hue-focus, .hue-detail-glance) {
+		grid-column: 1 / -1;
+		margin: 0;
+	}
+	.hue-detail[data-filled="true"] .hue-detail-head .hue-detail-bar h2 {
+		font-size: 0.75rem;
+	}
+	.hue-stage:has(.hue-detail[data-filled="true"]) .hue-map-modes-note {
+		position: absolute;
+		bottom: 100%;
+		background: var(--lane-card);
+		inset-inline-start: 100%;
+		width: 10rem;
+	}
+	.hue-stage:has(.hue-detail[data-filled="true"])
+		.hue-toolbox:where(:not([open]))
+		> summary {
+		inset-block-end: 1.25rem;
+	}
+
+	.hue-map .hue-search:has([data-open="true"]) {
+		z-index: 22;
+	}
+	.hue-stage .hue-map .hue-toolbox[open] > summary {
+		z-index: 23;
+	}
+	.hue-map .hue-tools span {
+		display: none;
+	}
+	.hue-map .hue-tools {
+		justify-content: flex-end;
+	}
 	/* The tools panel and the overlap chooser open over the same corner, so a
 	   transient overlay asked for by the reader stays on top of the card. */
 	.hue-map [data-map-overlap],
@@ -757,7 +803,7 @@
    shortcut: this clears the fold from about 1120px wide, not at 960-1024px,
    where the 300px rail wraps the search hints and scope buttons; upgrade when a
    1024x768 screen joins the supported set (fold those hints away first). */
-@media (min-width: 60rem) and (max-height: 51rem) {
+@media (min-width: 64rem) and (max-height: 51rem) {
 	.hue-page {
 		padding-block-start: 0.75rem;
 	}
@@ -776,7 +822,7 @@
 	}
 }
 
-@media (max-width: 59.999rem) {
+@media (max-width: 63.999rem) {
 	/* Phone and tablet: the detail becomes a sheet pinned to the bottom edge.
 	   Three sizes, draggable and steppable from the keyboard. The ceiling comes
 	   from the measured sticky header, so the sheet never starts behind it (the
@@ -803,8 +849,17 @@
 		max-block-size: min(12rem, var(--hue-sheet-ceiling));
 	}
 
+	.hue-stage:has(.hue-detail[data-filled="true"][data-sheet="half"])
+		.hue-search:not(:focus-within)
+		.hue-search-chips {
+		display: none;
+	}
+	.hue-stage:has(.hue-detail[data-filled="true"]:not([data-sheet="collapsed"]))
+		.hue-map-modes {
+		display: none;
+	}
 	.hue-detail[data-sheet="half"] {
-		block-size: min(55dvh, var(--hue-sheet-ceiling));
+		block-size: min(43dvh, var(--hue-sheet-ceiling));
 	}
 
 	.hue-detail[data-sheet="full"] {

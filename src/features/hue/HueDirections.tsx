@@ -19,6 +19,8 @@ import {
 	type HueDirectionsProps,
 	type HueRoute,
 	type HueRouteBody,
+	hueRouteDistanceKm,
+	hueRouteMaxOriginKm,
 	hueRoutePresets,
 } from "./hue-routing";
 
@@ -89,6 +91,10 @@ export function HueDirections({
 
 	const useCustom =
 		consent && pickedOrigin !== undefined && pickedOrigin !== null;
+	const tooFar =
+		useCustom &&
+		hueRouteDistanceKm(pickedOrigin, destination.coordinates) >
+			hueRouteMaxOriginKm;
 	const groupName = `hue-directions-origin-${destination.id.replace(/[^\w-]/g, "")}`;
 
 	const release = useCallback(() => {
@@ -138,7 +144,7 @@ export function HueDirections({
 			aria-label={text.title}
 			onSubmit={(event) => {
 				event.preventDefault();
-				if (status === "loading") return;
+				if (status === "loading" || tooFar) return;
 				void submit();
 			}}
 		>
@@ -213,7 +219,14 @@ export function HueDirections({
 			</fieldset>
 
 			<div className="hue-directions-actions">
-				<button type="submit" disabled={status === "loading"}>
+				{tooFar && (
+					<p role="alert">
+						{locale === "vi"
+							? `Chọn điểm xuất phát cách đích không quá ${hueRouteMaxOriginKm} km.`
+							: `Choose a start within ${hueRouteMaxOriginKm} km of the destination.`}
+					</p>
+				)}
+				<button type="submit" disabled={status === "loading" || tooFar}>
 					{status === "loading" ? text.loading : text.submit}
 				</button>
 				{route ? (

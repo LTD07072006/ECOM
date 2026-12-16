@@ -45,7 +45,7 @@ const copy = {
 		noCentre: "Chưa có tâm khảo sát để đếm cơ cấu trong vòng.",
 		noPois: "Chưa tải lớp POI nên chưa đếm được ngành nào.",
 		breakdownHint:
-			"Đếm trên toàn bộ vòng tròn, không lọc theo địa bàn; điểm kinh doanh cần duyệt bị loại khỏi cột cơ sở.",
+			"Chỉ tính bốn nhóm POI hiển thị và cơ sở kinh doanh, không phải tất cả POI. Đếm trên toàn bộ vòng tròn, không lọc theo địa bàn; điểm kinh doanh cần duyệt bị loại khỏi cột cơ sở.",
 		companyLabel: "Cơ sở kinh doanh",
 		emptyCircle: "Chưa có điểm nào trong vòng bán kính này.",
 		missing: "chưa có dữ liệu",
@@ -57,7 +57,7 @@ const copy = {
 		pois: "POI đã ghi nhận",
 		companies: "Cơ sở kinh doanh",
 		riverNote:
-			"Gộp theo bốn phường của mỗi bờ (proxy nghiên cứu), không phải ranh giới sông do cơ quan công bố. Dân số, diện tích theo hồ sơ sắp xếp 2025; POI theo ảnh chụp OSM 03/12/2026 nên chỉ đọc cùng kỳ trong từng nhóm.",
+			"So sánh bốn phường, mỗi bờ hai phường, không theo ranh giới sông chính thức. Chỉ so chiều dài cột trong cùng một hàng. Dân số, diện tích theo hồ sơ sắp xếp 2025; POI theo ảnh chụp OSM 03/12/2026 nên chỉ đọc cùng kỳ trong từng nhóm.",
 		riverEmpty: "Chưa đủ dữ liệu cho cả hai bờ.",
 	},
 	en: {
@@ -73,7 +73,7 @@ const copy = {
 		noCentre: "No survey centre yet, so there is no circle to break down.",
 		noPois: "No POI layer is loaded, so no category can be counted.",
 		breakdownHint:
-			"Counted over the whole circle, never by ward filter; business rows flagged for review are left out of the companies bar.",
+			"Only the four POI categories shown and business sites are included, not all POIs. Counted over the whole circle, never by ward filter; business rows flagged for review are left out of the companies bar.",
 		companyLabel: "Business sites",
 		emptyCircle: "No point falls inside this radius.",
 		missing: "no data",
@@ -85,7 +85,7 @@ const copy = {
 		pois: "Recorded POIs",
 		companies: "Business sites",
 		riverNote:
-			"Grouped by the four wards on each bank (a research proxy), not a published river boundary. Population and area are the 2025 administrative record; POIs are the 03/12/2026 OSM snapshot, so read each block within its own period. A ward the layer misses reads as no data for its bank.",
+			"Four wards in total, two per bank, not an official river boundary. Compare bar lengths only within a row. Population and area are the 2025 administrative record; POIs are the 03/12/2026 OSM snapshot, so read each block within its own period. A ward the layer misses reads as no data for its bank.",
 		riverEmpty: "Not enough data for both banks.",
 	},
 } as const;

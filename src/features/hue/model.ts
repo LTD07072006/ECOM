@@ -25,6 +25,7 @@ export type MapProps = {
 	data: Data;
 	visible: Record<Layer, boolean>;
 	selection: Selection | null;
+	touring?: boolean;
 	onSelect: (selection: Selection | null) => void;
 	/** Population fill opacity, 0–1. The map keeps its own default when omitted. */
 	opacity?: number;

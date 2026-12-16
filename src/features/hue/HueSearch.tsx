@@ -379,7 +379,9 @@ export function HueSearch({
 						autoComplete="off"
 						role="combobox"
 						aria-expanded={expanded && result.rows.length > 0}
-						onFocus={() => setExpanded(true)}
+						onFocus={(event) =>
+							setExpanded(!event.currentTarget.dataset.returningFocus)
+						}
 						onClick={() => setExpanded(true)}
 						aria-controls={
 							result.rows.length ? "hue-search-results" : undefined
@@ -446,6 +448,13 @@ export function HueSearch({
 					})}
 				</div>
 			) : null}
+			{chip === "sights" && (
+				<span className="hue-hint">
+					{locale === "vi"
+						? "Danh mục gồm cả điểm chỉ có trong Khám phá, không có ghim POI."
+						: "The catalogue includes discovery-only sights without POI pins."}
+				</span>
+			)}
 			<div className="hue-search-sheet" data-open={expanded ? "true" : "false"}>
 				<p className="hue-search-status" id="hue-search-status" role="status">
 					{result.total > 0

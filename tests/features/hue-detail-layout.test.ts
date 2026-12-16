@@ -168,7 +168,7 @@ describe("sheet heights against the real header", () => {
 
 	test("keeps the unmeasured default so the first paint is unchanged", () => {
 		expect(sheetHeight("collapsed", 844)).toBe(184);
-		expect(sheetHeight("half", 844)).toBeCloseTo(464.2, 1);
+		expect(sheetHeight("half", 844)).toBeCloseTo(362.92, 1);
 		expect(sheetHeight("full", 844)).toBeCloseTo(742.72, 1);
 		expect(sheetHeight("full", 768)).toBeCloseTo(675.84, 1);
 	});
@@ -231,7 +231,7 @@ describe("detail panel markup", () => {
 
 describe("stylesheet layout rules", () => {
 	test("never gives the detail panel its own map column again", () => {
-		const desktop = block(css, "@media (min-width: 60rem) {");
+		const desktop = block(css, "@media (min-width: 64rem) {");
 		expect(css).not.toContain('grid-template-areas: "map detail"');
 		expect(desktop).toContain('grid-template-areas: "map"');
 		// The map fills the stage; the card floats over its left edge.
@@ -244,7 +244,7 @@ describe("stylesheet layout rules", () => {
 	});
 
 	test("keeps the floating card off the middle of the map", () => {
-		const desktop = block(css, "@media (min-width: 60rem) {");
+		const desktop = block(css, "@media (min-width: 64rem) {");
 		const card = block(desktop, '.hue-detail[data-filled="true"] {');
 		expect(card).toContain("inset-inline-start");
 		expect(card).not.toContain("inset-inline: 0");
@@ -253,7 +253,7 @@ describe("stylesheet layout rules", () => {
 	});
 
 	test("sizes the fixed sheet from the measured header, not a guess", () => {
-		const sheet = block(css, "@media (max-width: 59.999rem) {\n\t/* Phone");
+		const sheet = block(css, "@media (max-width: 63.999rem) {\n\t/* Phone");
 		expect(sheet).toContain("--hue-sheet-ceiling");
 		expect(sheet).toContain("var(--hue-header-offset");
 		expect(sheet).toContain("env(safe-area-inset-bottom)");
@@ -269,7 +269,7 @@ describe("stylesheet layout rules", () => {
 	});
 
 	test("stacks the floating card under the map tools on narrow desktops", () => {
-		const desktop = block(css, "@media (min-width: 60rem) {");
+		const desktop = block(css, "@media (min-width: 64rem) {");
 		// Both overlays open over the card's corner, so they stay on top of it.
 		expect(desktop).toContain(".hue-map .hue-tools-panel {");
 		expect(block(desktop, ".hue-map .hue-tools-panel {")).toContain(

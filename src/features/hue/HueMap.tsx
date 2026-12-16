@@ -218,6 +218,7 @@ export function HueMap({
 	data,
 	visible,
 	selection,
+	touring = false,
 	onSelect,
 	opacity,
 	selectedCodes,
@@ -374,9 +375,15 @@ export function HueMap({
 		renderer.current?.setVisible(visible);
 	}, [visible]);
 
+	const wasTouring = useRef(false);
 	useEffect(() => {
-		if (status === "ready") renderer.current?.setSelection(selection);
-	}, [selection, status]);
+		if (status === "ready")
+			renderer.current?.setSelection(
+				selection,
+				!touring && !wasTouring.current,
+			);
+		wasTouring.current = touring;
+	}, [selection, status, touring]);
 
 	useEffect(() => {
 		if (status !== "ready") return;
@@ -510,9 +517,8 @@ export function HueMap({
 		{ label: text.boundaries, href: attributionHrefs.boundaries },
 		{ label: text.populationSource, href: attributionHrefs.population },
 	];
-	// The strip carries the per-mode WeMap credit; the footer only repeats it when
-	// no strip is drawn, so a mode is never credited twice.
-	if (basemap === "wemap" && basemapStatus === "idle" && !showModes)
+	// The footer remains visible even when a sheet or toolbox hides the mode strip.
+	if (basemap === "wemap" && basemapStatus === "idle")
 		attribution.push({
 			label: hueBasemapAttribution[locale],
 			href: hueBasemapAttribution.href,
@@ -590,9 +596,10 @@ export function HueMap({
 				{children}
 				{showModes ? (
 					<HueMapModes
+						footerCredit
 						mode={mapMode}
 						onModeChange={changeMapMode}
-						local={basemap === "local"}
+						local={basemap === "local" || basemapStatus !== "idle"}
 						basemapStatus={
 							// Only 3D has something to explain when the vector is missing, so
 							// the strip stays compact in the other modes.

@@ -430,13 +430,14 @@ test("Huế measures without selecting a ward and hides private survey coordinat
 	const tools = page.locator(".hue-toolbox");
 	await tools.locator("summary").click();
 	await tools.getByRole("button", { name: "Đo khoảng cách" }).click();
-	for (const x of [110, 210])
-		await canvas.click({ position: { x, y: 80 }, timeout: 4000 });
+	// Use the exposed map to the right of the floating search and drawing panel.
+	for (const x of [480, 570])
+		await canvas.click({ position: { x, y: 156 }, timeout: 4000 });
 	await expect(tools).toContainText("2 điểm");
 	await expect(page.locator(".hue-focus")).toHaveCount(0);
 	await tools.getByRole("button", { name: "Hủy công cụ" }).click();
 	await tools.getByRole("button", { name: "Bán kính" }).click();
-	await canvas.click({ position: { x: 110, y: 80 }, timeout: 4000 });
+	await canvas.click({ position: { x: 480, y: 156 }, timeout: 4000 });
 	await expect(tools).toContainText("Tâm:");
 	await expect(page).not.toHaveURL(/survey=/);
 	await page.getByRole("button", { name: "Chia sẻ trạng thái bản đồ" }).click();

@@ -95,7 +95,7 @@
 }
 
 .hue-place-status:empty {
-	display: none;
+	position: absolute;
 }
 
 .hue-place-link {

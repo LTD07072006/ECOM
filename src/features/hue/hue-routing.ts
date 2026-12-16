@@ -347,7 +347,8 @@ function parseHueRoute(payload: unknown): HueRoute | null {
 	if (
 		typeof value.distanceMeters !== "number" ||
 		!Number.isFinite(value.distanceMeters) ||
-		value.distanceMeters <= 0
+		value.distanceMeters < 0 ||
+		(value.mode === "live" && value.distanceMeters === 0)
 	)
 		return null;
 	if (typeof value.destinationId !== "string") return null;
@@ -363,7 +364,11 @@ function parseHueRoute(payload: unknown): HueRoute | null {
 		!geometry.coordinates.every((point) => coordinatePair(point))
 	)
 		return null;
-	if (typeof value.externalUrl !== "string") return null;
+	if (
+		typeof value.externalUrl !== "string" ||
+		!value.externalUrl.startsWith("https://www.google.com/maps/dir/?")
+	)
+		return null;
 	return data as HueRoute;
 }
 

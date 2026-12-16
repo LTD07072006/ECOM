@@ -214,7 +214,7 @@ describe("detail sheet sizes", () => {
 	test("keeps the collapsed height in step with the stylesheet", () => {
 		expect(collapsedSheetHeight).toBe(184);
 		expect(sheetHeight("collapsed", 844)).toBe(184);
-		expect(sheetHeight("half", 844)).toBeCloseTo(464.2, 1);
+		expect(sheetHeight("half", 844)).toBeCloseTo(362.92, 1);
 		expect(sheetHeight("full", 844)).toBeCloseTo(742.72, 1);
 	});
 
