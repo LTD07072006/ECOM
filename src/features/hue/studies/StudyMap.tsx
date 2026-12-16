@@ -1,11 +1,11 @@
 "use client";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { HueMap } from "../HueMap";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import {
 	applyMarketHeat,
 	heatDefaults,
 	removeMarketHeat,
 } from "../competition";
+import { HueMap } from "../HueMap";
 import { radiusCircle, setToolCollection } from "../map-tools";
 import type { Data, Layer, MapProps } from "../model";
 import { type Coordinates, namedMapPoints, pointProperties } from "../points";
@@ -24,7 +24,11 @@ type Props = Partial<Omit<MapProps, "visible">> & {
 	pinOffset?: number;
 };
 const empty: Coordinates[] = [];
-export function StudyMap({
+/**
+ * Memoised because a keystroke elsewhere on a study page must not rebuild the
+ * markers, the circles and the layer set of a WebGL frame it never touched.
+ */
+export const StudyMap = memo(function StudyMap({
 	data,
 	visible,
 	selection = null,
@@ -134,4 +138,4 @@ export function StudyMap({
 			/>
 		</div>
 	);
-}
+});

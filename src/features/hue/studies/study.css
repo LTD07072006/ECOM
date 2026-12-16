@@ -69,7 +69,9 @@
 	border: 1px solid var(--lane-rule-strong);
 	border-radius: var(--radius-panel);
 	overflow: hidden;
-	--hue-map-modes-lift: 2.5rem;
+	/* FIX-02 measured the basemap logo and its attribution line at 44 px; the
+	   strip keeps 8 px clear of them instead of sitting inside that zone. */
+	--hue-map-modes-lift: 3.25rem;
 }
 .study-map .hue-tools span {
 	display: none;

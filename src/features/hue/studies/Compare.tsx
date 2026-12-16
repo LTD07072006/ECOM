@@ -45,6 +45,7 @@ import {
 	coordinatesOf,
 	distanceKm,
 	poiGroup,
+	poiGroupLabel,
 	pointProperties,
 } from "../points";
 import {
@@ -60,6 +61,8 @@ import { demoCenters, type StudyProps } from "./study";
 
 const letters = ["A", "B", "C"] as const;
 const maxSites = 3;
+/** One shared empty circle list, so an empty pane keeps one prop identity. */
+const noCenter: Coordinates[] = [];
 /** The two frames the panes draw, in kilometres; 250–1,000 m per the note. */
 const radiusOptions = [0.25, 0.5, 0.75, 1] as const;
 /** Radii the published scoring reference covers; anything else is unscored. */
@@ -109,6 +112,13 @@ const copy = {
 		radiusScored:
 			"Chỉ số sàng lọc chỉ tính ở 0,5 / 1 / 2 km. Bảng đếm vẫn đúng ở mọi bán kính.",
 		industry: "Ngành so sánh",
+		tableScope:
+			"Cột “Đối thủ cùng ngành trong vòng” đếm đúng ngành {industry} trong vòng {radius}.",
+		radarScope:
+			"Radar và số thô ở chú giải đếm cả nhóm {sector} trong cùng bán kính {radius}; {industry} chỉ là một phần của nhóm đó, nên số thô lớn hơn cột bảng.",
+		roadsGate:
+			"Cần nạp mạng đường phố Huế (1 lần) để chấm điểm Tiếp cận và vẽ Biểu đồ Radar 3 trục.",
+		roadsGateAction: "Tải lớp đường ngay",
 		layers: "Lớp trên bản đồ",
 		competition: "Cùng ngành (đối thủ)",
 		amenities: "Tiện ích: trường, lưu trú, tham quan",
@@ -290,6 +300,13 @@ const copy = {
 		radiusScored:
 			"The screening score is computed at 0.5 / 1 / 2 km only. The counts hold at every radius.",
 		industry: "Industry compared",
+		tableScope:
+			"The “same-industry competitors in the circle” row counts exactly {industry} within {radius}.",
+		radarScope:
+			"The radar and its raw key count the whole {sector} sector at the same {radius}; {industry} is only part of that sector, so the raw figure is larger than the table row.",
+		roadsGate:
+			"The Huế street network has to load once before the access pillar can score and the three-axis radar can draw.",
+		roadsGateAction: "Load the road layer now",
 		layers: "Layers on the map",
 		competition: "Same industry (competitors)",
 		amenities: "Amenities: schools, lodging, sights",
@@ -857,14 +874,17 @@ export function Compare({
 		return { ...data, pois: { ...data.pois, features } };
 	}, [data, showCompetition, showAmenities, scope.industry]);
 
-	const visible: Partial<Record<Layer, boolean>> = {
-		city: true,
-		wards: true,
-		roads: showRoads && Boolean(data.roads),
-		pois: true,
-		companies: showCompanies,
-		population: false,
-	};
+	const visible: Partial<Record<Layer, boolean>> = useMemo(
+		() => ({
+			city: true,
+			wards: true,
+			roads: showRoads && Boolean(data.roads),
+			pois: true,
+			companies: showCompanies,
+			population: false,
+		}),
+		[showRoads, data.roads, showCompanies],
+	);
 	const pointMode: PointMode = heat ? "heat" : "points";
 
 	const readyA = useCallback((map: WemapMap | null) => {
@@ -929,6 +949,23 @@ export function Compare({
 		[sites],
 	);
 
+	/**
+	 * One array and one mover per frame, held across renders so a finance
+	 * keystroke leaves both memoised map panes exactly as they were.
+	 */
+	const paneCenters = useMemo(
+		() => [sites[0] ? [sites[0]] : noCenter, sites[1] ? [sites[1]] : noCenter],
+		[sites],
+	);
+	const pinMovers = useMemo(
+		() =>
+			sites.map(
+				(_, index) => (_pin: number, point: Coordinates) =>
+					moveSite(index, point),
+			),
+		[sites, moveSite],
+	);
+
 	/* ------------------------------------------------------------ formatting */
 
 	/** A count with no POI layer is missing data, never a zero. */
@@ -989,7 +1026,7 @@ export function Compare({
 									<StudyMap
 										data={mapData}
 										onlineBasemap={onlineBasemap}
-										centers={center ? [center] : []}
+										centers={paneCenters[index]}
 										radiusKm={scope.radiusKm}
 										focus={center}
 										zoom={zoom}
@@ -999,11 +1036,7 @@ export function Compare({
 										pointMode={pointMode}
 										visible={visible}
 										onMapReady={index === 0 ? readyA : readyB}
-										onMovePin={
-											center
-												? (_pin, point) => moveSite(index, point)
-												: undefined
-										}
+										onMovePin={center ? pinMovers[index] : undefined}
 										onPick={picking ? addSite : undefined}
 										label={`${text.site} ${letters[index]} · ${index === 0 ? text.paneA : text.paneB}`}
 									/>
@@ -1266,6 +1299,12 @@ export function Compare({
 			<section className="study-section" aria-labelledby="study-compare-table">
 				<h2 id="study-compare-table">{text.tableTitle}</h2>
 				<p className="hue-hint">{text.tableHint}</p>
+				<p className="hue-hint">
+					{fill(text.tableScope, {
+						industry: industryLabel(scope.industry, locale),
+						radius: km(scope.radiusKm),
+					})}
+				</p>
 				{!data.pois && <p className="hue-hint">{text.noPois}</p>}
 				<div className="study-table">
 					<table>
@@ -1448,6 +1487,15 @@ export function Compare({
 			>
 				<h2 id="study-compare-radar">{text.radarTitle}</h2>
 				<p className="hue-hint">{text.radarHint}</p>
+				{sector && (
+					<p className="hue-hint">
+						{fill(text.radarScope, {
+							industry: industryLabel(scope.industry, locale),
+							sector: poiGroupLabel(sector, locale),
+							radius: km(scope.radiusKm),
+						})}
+					</p>
+				)}
 				{sector ? (
 					<fieldset className="study-compare-fieldset">
 						<legend>{text.weights}</legend>
@@ -1495,7 +1543,16 @@ export function Compare({
 				) : (
 					<p className="hue-hint">{text.gapSector}</p>
 				)}
-				{radarResults && <SiteRadarChart results={radarResults} />}
+				{!data.roads ? (
+					<div className="study-compare-gate">
+						<p>{text.roadsGate}</p>
+						<button type="button" onClick={loadRoads}>
+							{text.roadsGateAction}
+						</button>
+					</div>
+				) : (
+					radarResults && <SiteRadarChart results={radarResults} />
+				)}
 			</section>
 
 			<section

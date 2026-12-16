@@ -258,7 +258,7 @@ export const places: readonly Place[] = [
 	{
 		id: "lang-hue-shop",
 		craftId: null,
-		name: "Làng Hué",
+		name: "Làng Huế",
 		featureId: "node/13516110330",
 		wardCode: "19813",
 		roles: { shop: "context" },

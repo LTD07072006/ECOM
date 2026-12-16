@@ -69,6 +69,13 @@
 	color: var(--heritage-soft);
 }
 
+/* The date and the event picker sit under their own labels: a bare text node
+   next to an input left the field flush against the label. */
+.heritage-page .study-actions > label {
+	display: grid;
+	gap: 0.375rem;
+}
+
 .heritage-groups {
 	gap: 0.3rem;
 }
