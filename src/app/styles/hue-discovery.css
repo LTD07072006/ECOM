@@ -1,0 +1,144 @@
+/* Huế discovery surfaces: the shared credit, disclosure and contribution blocks. */
+.hue-media-credit,
+.hue-sight-credit {
+	display: flex;
+	align-items: baseline;
+	gap: 0.25rem 0.375rem;
+	min-inline-size: 0;
+	color: var(--lane-ink-3);
+	font-size: 0.6875rem;
+	line-height: 1.4;
+	overflow-wrap: anywhere;
+}
+
+.hue-media-credit-line,
+.hue-sight-credit-line {
+	min-inline-size: 0;
+}
+
+.hue-media-info {
+	display: inline-flex;
+	align-items: baseline;
+	flex-wrap: wrap;
+	gap: 0.125rem;
+	min-inline-size: 0;
+	max-inline-size: 100%;
+}
+
+.hue-media-info > summary {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-inline-size: 1.5rem;
+	min-block-size: 1.5rem;
+	padding: 0 0.25rem;
+	color: var(--lane-ink-2);
+	background: var(--lane-card);
+	border: 1px solid var(--lane-rule);
+	border-radius: 999px;
+	font-size: 0.6875rem;
+	line-height: 1;
+	cursor: pointer;
+	list-style: none;
+}
+
+.hue-media-info > summary::-webkit-details-marker {
+	display: none;
+}
+
+.hue-media-info[open] > summary {
+	border-color: var(--lane-rule-strong);
+	color: var(--lane-ink);
+}
+
+.hue-media-info-body {
+	flex-basis: 100%;
+	display: grid;
+	gap: 0.25rem;
+	padding: 0.375rem 0.5rem;
+	color: var(--lane-ink-2);
+	background: var(--lane-card);
+	border: 1px solid var(--lane-rule);
+	border-radius: 6px;
+	font-size: 0.6875rem;
+	line-height: 1.45;
+}
+
+.hue-media-info-body p {
+	margin: 0;
+}
+
+.hue-media-info-body a {
+	color: inherit;
+	text-decoration: underline;
+}
+
+.hue-media-info-body :where(a, summary):focus-visible,
+.hue-contribute > summary:focus-visible {
+	outline: 2px solid var(--focus-ring);
+	outline-offset: 2px;
+}
+
+/* Fieldwork entry: folded, because nothing in it is sourced yet. */
+.hue-contribute {
+	display: grid;
+	gap: 0.5rem;
+	min-inline-size: 0;
+	padding: 0.5rem 0.625rem;
+	color: var(--lane-ink-2);
+	background: var(--lane-card);
+	border: 1px dashed var(--lane-rule-strong);
+	border-radius: 8px;
+}
+
+.hue-contribute > summary {
+	min-block-size: 2.25rem;
+	color: var(--lane-ink);
+	font-size: 0.8125rem;
+	font-weight: 600;
+	line-height: 2.25rem;
+	cursor: pointer;
+}
+
+.hue-contribute > summary::-webkit-details-marker {
+	display: none;
+}
+
+.hue-contribute > summary::after {
+	margin-inline-start: 0.375rem;
+	color: var(--lane-ink-3);
+	font-weight: 400;
+	content: "+";
+}
+
+.hue-contribute[open] > summary::after {
+	content: "−";
+}
+
+/* A tab that stays mounted but is not on screen. */
+.hue-field-panel[hidden] {
+	display: none;
+}
+
+.hue-discovery-photo {
+	display: grid;
+	gap: 0.25rem;
+	margin: 0;
+	min-inline-size: 0;
+}
+
+.hue-discovery-photo img {
+	display: block;
+	inline-size: 100%;
+	block-size: auto;
+	aspect-ratio: 16 / 9;
+	object-fit: cover;
+	border-radius: 8px;
+	background: var(--lane-rule);
+}
+
+.hue-discovery-photo figcaption {
+	display: grid;
+	gap: 0.125rem;
+	color: var(--lane-ink-3);
+}

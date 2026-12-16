@@ -175,6 +175,7 @@ const COPY = {
 		notesLede:
 			"Ghi chép chỉ lưu trong phiên trình duyệt, cần tên nguồn và ngày kiểm tra. Ghi chép không nâng mức đã xác minh và không thay thế xác nhận của cơ sở.",
 		notesEmpty: "Chưa có ghi chép nào trong phiên này.",
+		contribute: "Đóng góp dữ liệu thực địa (nhập tay)",
 		kind: "Loại ghi chép",
 		kinds: {
 			role: "Xác nhận vai trò",
@@ -368,6 +369,7 @@ const COPY = {
 		notesLede:
 			"Notes stay in this browser session and need a named source and a check date. A note does not raise a claim to verified and does not replace the provider's own confirmation.",
 		notesEmpty: "No note in this session yet.",
+		contribute: "Fieldwork contribution (typed by hand)",
 		kind: "Note type",
 		kinds: {
 			role: "Confirm a role",
@@ -1119,86 +1121,46 @@ export const CraftAtlas = memo(function CraftAtlas({
 			<section className="hue-craft-board" aria-labelledby="hue-craft-notes">
 				<h3 id="hue-craft-notes">{copy.notesHeading}</h3>
 				<p className="hue-hint">{copy.notesLede}</p>
-				<form
-					className="hue-craft-note"
-					onSubmit={(event) => {
-						event.preventDefault();
-						addNote();
-					}}
-				>
-					<fieldset>
-						<legend>{copy.addFieldwork}</legend>
-						<label htmlFor="hue-craft-kind">
-							{copy.kind}
-							<select
-								id="hue-craft-kind"
-								value={draft.kind}
-								onChange={(event) =>
-									setDraft((current) => ({
-										...current,
-										kind: event.target.value as NoteKind,
-									}))
-								}
-							>
-								{(["role", "relation", "season"] as const).map((kind) => (
-									<option key={kind} value={kind}>
-										{copy.kinds[kind]}
-									</option>
-								))}
-							</select>
-						</label>
-						<label htmlFor="hue-craft-note-place">
-							{copy.place}
-							<select
-								id="hue-craft-note-place"
-								value={draft.placeId}
-								onChange={(event) =>
-									setDraft((current) => ({
-										...current,
-										placeId: event.target.value,
-									}))
-								}
-							>
-								<option value="">—</option>
-								{places.map((place) => (
-									<option key={place.id} value={place.id}>
-										{place.name}
-									</option>
-								))}
-							</select>
-						</label>
-						{draft.kind === "role" ? (
-							<label htmlFor="hue-craft-note-role">
-								{copy.role}
+				{/* Nothing in a typed note is sourced yet, so the form stays folded. */}
+				<details className="hue-contribute">
+					<summary>{copy.contribute}</summary>
+					<form
+						className="hue-craft-note"
+						onSubmit={(event) => {
+							event.preventDefault();
+							addNote();
+						}}
+					>
+						<fieldset>
+							<legend>{copy.addFieldwork}</legend>
+							<label htmlFor="hue-craft-kind">
+								{copy.kind}
 								<select
-									id="hue-craft-note-role"
-									value={draft.role ?? ""}
+									id="hue-craft-kind"
+									value={draft.kind}
 									onChange={(event) =>
 										setDraft((current) => ({
 											...current,
-											role: (event.target.value || null) as Role | null,
+											kind: event.target.value as NoteKind,
 										}))
 									}
 								>
-									<option value="">—</option>
-									{ROLES.map((role) => (
-										<option key={role} value={role}>
-											{copy.roles[role]}
+									{(["role", "relation", "season"] as const).map((kind) => (
+										<option key={kind} value={kind}>
+											{copy.kinds[kind]}
 										</option>
 									))}
 								</select>
 							</label>
-						) : null}
-						{draft.kind === "relation" ? (
-							<label htmlFor="hue-craft-note-to">
-								{copy.toPlace}
+							<label htmlFor="hue-craft-note-place">
+								{copy.place}
 								<select
-									id="hue-craft-note-to"
-									value={draft.toPlaceId ?? ""}
+									id="hue-craft-note-place"
+									value={draft.placeId}
 									onChange={(event) =>
 										setDraft((current) => ({
 											...current,
-											toPlaceId: event.target.value || null,
+											placeId: event.target.value,
 										}))
 									}
 								>
@@ -1210,120 +1172,167 @@ export const CraftAtlas = memo(function CraftAtlas({
 									))}
 								</select>
 							</label>
-						) : null}
-						{draft.kind === "season" ? (
-							<>
-								<label htmlFor="hue-craft-note-product">
-									{copy.product}
+							{draft.kind === "role" ? (
+								<label htmlFor="hue-craft-note-role">
+									{copy.role}
 									<select
-										id="hue-craft-note-product"
-										value={draft.productId ?? ""}
+										id="hue-craft-note-role"
+										value={draft.role ?? ""}
 										onChange={(event) =>
 											setDraft((current) => ({
 												...current,
-												productId: event.target.value || null,
+												role: (event.target.value || null) as Role | null,
 											}))
 										}
 									>
 										<option value="">—</option>
-										{products.map((product) => (
-											<option key={product.id} value={product.id}>
-												{product.name[locale]}
+										{ROLES.map((role) => (
+											<option key={role} value={role}>
+												{copy.roles[role]}
 											</option>
 										))}
 									</select>
 								</label>
-								<label htmlFor="hue-craft-note-months">
-									{copy.months}
-									<input
-										id="hue-craft-note-months"
-										type="text"
-										inputMode="numeric"
-										value={monthText}
-										placeholder="8, 9, 10"
-										onChange={(event) => setMonthText(event.target.value)}
-									/>
+							) : null}
+							{draft.kind === "relation" ? (
+								<label htmlFor="hue-craft-note-to">
+									{copy.toPlace}
+									<select
+										id="hue-craft-note-to"
+										value={draft.toPlaceId ?? ""}
+										onChange={(event) =>
+											setDraft((current) => ({
+												...current,
+												toPlaceId: event.target.value || null,
+											}))
+										}
+									>
+										<option value="">—</option>
+										{places.map((place) => (
+											<option key={place.id} value={place.id}>
+												{place.name}
+											</option>
+										))}
+									</select>
 								</label>
-							</>
-						) : null}
-						<label htmlFor="hue-craft-note-source">
-							{copy.source}
-							<input
-								id="hue-craft-note-source"
-								ref={sourceRef}
-								type="text"
-								value={draft.source}
-								placeholder={copy.sourcePlaceholder}
-								onChange={(event) =>
-									setDraft((current) => ({
-										...current,
-										source: event.target.value,
-									}))
-								}
-							/>
-						</label>
-						<label htmlFor="hue-craft-note-url">
-							{copy.url}
-							<input
-								id="hue-craft-note-url"
-								type="url"
-								value={draft.url}
-								onChange={(event) =>
-									setDraft((current) => ({
-										...current,
-										url: event.target.value,
-									}))
-								}
-							/>
-						</label>
-						<label htmlFor="hue-craft-note-checked">
-							{copy.checked}
-							<input
-								id="hue-craft-note-checked"
-								type="date"
-								value={draft.checked}
-								onChange={(event) =>
-									setDraft((current) => ({
-										...current,
-										checked: event.target.value,
-									}))
-								}
-							/>
-						</label>
-						<label htmlFor="hue-craft-note-summary">
-							{copy.summary}
-							<input
-								id="hue-craft-note-summary"
-								type="text"
-								value={draft.summary}
-								onChange={(event) =>
-									setDraft((current) => ({
-										...current,
-										summary: event.target.value,
-									}))
-								}
-							/>
-						</label>
-						<label className="hue-craft-check" htmlFor="hue-craft-note-consent">
-							<input
-								id="hue-craft-note-consent"
-								type="checkbox"
-								checked={draft.consent}
-								onChange={(event) =>
-									setDraft((current) => ({
-										...current,
-										consent: event.target.checked,
-									}))
-								}
-							/>
-							{copy.consentBox}
-						</label>
-						<button type="submit">{copy.submit}</button>
-					</fieldset>
-					<p className="hue-craft-message" role="status" aria-live="polite">
-						{message ?? ""}
-					</p>
-				</form>
+							) : null}
+							{draft.kind === "season" ? (
+								<>
+									<label htmlFor="hue-craft-note-product">
+										{copy.product}
+										<select
+											id="hue-craft-note-product"
+											value={draft.productId ?? ""}
+											onChange={(event) =>
+												setDraft((current) => ({
+													...current,
+													productId: event.target.value || null,
+												}))
+											}
+										>
+											<option value="">—</option>
+											{products.map((product) => (
+												<option key={product.id} value={product.id}>
+													{product.name[locale]}
+												</option>
+											))}
+										</select>
+									</label>
+									<label htmlFor="hue-craft-note-months">
+										{copy.months}
+										<input
+											id="hue-craft-note-months"
+											type="text"
+											inputMode="numeric"
+											value={monthText}
+											placeholder="8, 9, 10"
+											onChange={(event) => setMonthText(event.target.value)}
+										/>
+									</label>
+								</>
+							) : null}
+							<label htmlFor="hue-craft-note-source">
+								{copy.source}
+								<input
+									id="hue-craft-note-source"
+									ref={sourceRef}
+									type="text"
+									value={draft.source}
+									placeholder={copy.sourcePlaceholder}
+									onChange={(event) =>
+										setDraft((current) => ({
+											...current,
+											source: event.target.value,
+										}))
+									}
+								/>
+							</label>
+							<label htmlFor="hue-craft-note-url">
+								{copy.url}
+								<input
+									id="hue-craft-note-url"
+									type="url"
+									value={draft.url}
+									onChange={(event) =>
+										setDraft((current) => ({
+											...current,
+											url: event.target.value,
+										}))
+									}
+								/>
+							</label>
+							<label htmlFor="hue-craft-note-checked">
+								{copy.checked}
+								<input
+									id="hue-craft-note-checked"
+									type="date"
+									value={draft.checked}
+									onChange={(event) =>
+										setDraft((current) => ({
+											...current,
+											checked: event.target.value,
+										}))
+									}
+								/>
+							</label>
+							<label htmlFor="hue-craft-note-summary">
+								{copy.summary}
+								<input
+									id="hue-craft-note-summary"
+									type="text"
+									value={draft.summary}
+									onChange={(event) =>
+										setDraft((current) => ({
+											...current,
+											summary: event.target.value,
+										}))
+									}
+								/>
+							</label>
+							<label
+								className="hue-craft-check"
+								htmlFor="hue-craft-note-consent"
+							>
+								<input
+									id="hue-craft-note-consent"
+									type="checkbox"
+									checked={draft.consent}
+									onChange={(event) =>
+										setDraft((current) => ({
+											...current,
+											consent: event.target.checked,
+										}))
+									}
+								/>
+								{copy.consentBox}
+							</label>
+							<button type="submit">{copy.submit}</button>
+						</fieldset>
+						<p className="hue-craft-message" role="status" aria-live="polite">
+							{message ?? ""}
+						</p>
+					</form>
+				</details>
 				{notes.length ? (
 					<ul className="hue-craft-notes">
 						{notes.map((note) => (

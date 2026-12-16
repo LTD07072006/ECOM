@@ -4,6 +4,8 @@ import { useId, useMemo } from "react";
 import "../../app/styles/hue-river.css";
 import { formatNumber } from "../../lib/i18n";
 import { useLocale } from "../../lib/i18n/provider";
+import { DiscoveryPhoto } from "./discovery-media";
+import { RiverCompareChart } from "./HueCharts";
 import { formatArea, formatDistance } from "./map-tools";
 import type { Data, Selection } from "./model";
 import { type Coordinates, coordinatesOf, poiGroupLabel } from "./points";
@@ -68,6 +70,7 @@ const copy = {
 			"Chỉ là khoảng cách thẳng. Muốn biết quãng đường thực tế phải có mạng định tuyến qua cầu; ở đây không ước lượng thời gian đi bộ.",
 		noPoints: "Chưa tải lớp POI nên chưa đếm được điểm.",
 		noRoads: "Chưa tải lớp đường nên chưa đo được cầu.",
+		methodHeading: "Nguồn & phương pháp",
 		method:
 			"Điểm nằm đúng bán kính vẫn được tính. Mỗi đầu cầu đếm riêng nên một điểm gần cả hai đầu xuất hiện ở cả hai cột.",
 		source:
@@ -121,6 +124,7 @@ const copy = {
 			"Straight distance only. A real crossing needs a routing network over a bridge; no walking time is estimated here.",
 		noPoints: "The POI layer is not loaded, so nothing is counted.",
 		noRoads: "The road layer is not loaded, so no bridge is measured.",
+		methodHeading: "Sources & method",
 		method:
 			"A point exactly on the radius still counts. Each bridge end counts on its own, so a point near both appears in both columns.",
 		source:
@@ -180,6 +184,7 @@ export function RiverStudy({
 		<section className="hue-river" aria-labelledby={headingId}>
 			<header className="hue-river-head">
 				<h2 id={headingId}>{text.heading}</h2>
+				<RiverCompareChart banks={banks} />
 				<p className="hue-hint">{text.lede}</p>
 			</header>
 
@@ -189,6 +194,7 @@ export function RiverStudy({
 			>
 				<header>
 					<h3 id={`${headingId}-banks`}>{text.banksHeading}</h3>
+					<DiscoveryPhoto slot="river-bank" />
 					<p className="hue-river-note">{text.banksNote}</p>
 				</header>
 				<table className="hue-river-table">
@@ -433,8 +439,11 @@ export function RiverStudy({
 			</section>
 
 			<footer className="hue-river-notes">
-				<p>{text.method}</p>
-				<p>{text.source}</p>
+				<details className="hue-media-info hue-river-method">
+					<summary>{`ⓘ ${text.methodHeading}`}</summary>
+					<p>{text.method}</p>
+					<p>{text.source}</p>
+				</details>
 			</footer>
 		</section>
 	);
