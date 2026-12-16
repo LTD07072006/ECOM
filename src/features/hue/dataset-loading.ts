@@ -111,7 +111,9 @@ export function loadDataset(
 		running.controller.abort();
 	}
 	const ready = published.get(key);
-	if (ready?.url === url) return Promise.resolve(ready.value);
+	// A successful retry also repairs the canonical URL for the next route.
+	if (ready && (ready.url === url || ready.url.startsWith(`${url}&retry=`)))
+		return Promise.resolve(ready.value);
 
 	const controller = new AbortController();
 	const result = fetchCollection(url, controller.signal).then(

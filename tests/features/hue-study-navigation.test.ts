@@ -1,81 +1,34 @@
-import { beforeEach, describe, expect, test } from "bun:test";
-import {
-	datasetPaths,
-	datasetUrl,
-} from "../../src/features/hue/dataset-loading";
+import { describe, expect, test } from "bun:test";
 import {
 	demoCenters,
 	readStoredStudy,
-	resetStudyAttempts,
 	retryStudyLayers,
-	studyAttempts,
+	type StudyScope,
+	storeStudyScope,
 	studyHeadings,
 	studyKey,
 	studyRoutes,
 	studyScope,
 	studyTitles,
-	storeStudyScope,
-	type StudyScope,
 } from "../../src/features/hue/studies/study";
 import {
-	type StudyAiScope,
 	askStudyAi,
 	readStudyAiRequest,
+	type StudyAiScope,
 	studyAiPages,
 } from "../../src/features/hue/studies/study-ai";
 
 /* ------------------------------------------------------- retry and reuse */
 
-const key = (layer: keyof typeof datasetPaths) =>
-	datasetUrl(datasetPaths[layer], "v1", studyAttempts()[layer] ?? 0);
-
-describe("study layer retry", () => {
-	beforeEach(() => resetStudyAttempts());
-
-	test("a retry asks again only for the layer that failed", () => {
-		const before = {
-			city: key("city"),
-			wards: key("wards"),
-			pois: key("pois"),
-			companies: key("companies"),
-			roads: key("roads"),
-		};
-		retryStudyLayers(["companies"]);
-		expect(key("companies")).toBe(`${datasetPaths.companies}?v=v1&retry=1`);
-		// Every other URL is byte-identical, so the loader's published body is
-		// reused instead of being downloaded again.
-		expect(key("city")).toBe(before.city);
-		expect(key("wards")).toBe(before.wards);
-		expect(key("pois")).toBe(before.pois);
-		// A POI failure must never pull the 14 MB road file again.
-		expect(key("roads")).toBe(before.roads);
+test("only failed study layers get new retry URLs", () => {
+	const attempts = { pois: 1, roads: 1 };
+	expect(retryStudyLayers(attempts, ["companies", "pois"])).toEqual({
+		pois: 2,
+		roads: 1,
+		companies: 1,
 	});
-
-	test("counters outlive the route change and never restart at zero", () => {
-		expect(studyAttempts()).toEqual({});
-		const after = retryStudyLayers(["pois"]);
-		expect(after).toEqual({ pois: 1 });
-		// A later mount reads this module state, so it asks for the URL that
-		// worked, not the one that served the bad body.
-		expect(studyAttempts()).toBe(after);
-		retryStudyLayers(["pois"]);
-		expect(studyAttempts()).toEqual({ pois: 2 });
-		expect(key("pois")).toBe(`${datasetPaths.pois}?v=v1&retry=2`);
-	});
-
-	test("nothing failed, nothing changes", () => {
-		const idle = retryStudyLayers(["pois"]);
-		// Identity, not just equality: the loader effect keys on this object and
-		// must not re-subscribe five layers for nothing.
-		expect(retryStudyLayers([])).toBe(idle);
-	});
-
-	test("a roads failure retries only roads", () => {
-		const healthy = key("pois");
-		expect(retryStudyLayers(["roads"])).toEqual({ roads: 1 });
-		expect(key("pois")).toBe(healthy);
-		expect(key("roads")).toBe(`${datasetPaths.roads}?v=v1&retry=1`);
-	});
+	expect(retryStudyLayers(attempts, ["roads"])).toEqual({ pois: 1, roads: 2 });
+	expect(retryStudyLayers(attempts, [])).toBe(attempts);
 });
 
 /* -------------------------------------------------------- tab handoff */

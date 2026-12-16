@@ -262,6 +262,15 @@ describe("Huế dataset delivery", () => {
 			collection("companies"),
 		);
 		expect(body.features).toHaveLength(1);
+		// Another route starts at attempt zero but must reuse the successful retry.
+		expect(await loadDataset("companies", failUrl, fetchFail)).toBe(body);
 		expect(calls).toBe(2);
+		await expect(
+			loadDataset(
+				"companies",
+				datasetUrl(datasetPaths.companies, "new-version"),
+				fetchFail,
+			),
+		).rejects.toThrow("HTTP 503");
 	});
 });

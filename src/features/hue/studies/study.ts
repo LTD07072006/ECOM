@@ -1,6 +1,6 @@
 import { type Industry, isIndustry } from "../competition";
 import type { Data, Dataset } from "../model";
-import { coordinatesOf, type Coordinates } from "../points";
+import { type Coordinates, coordinatesOf } from "../points";
 import {
 	autoSurveyCenter,
 	decodeShareState,
@@ -71,28 +71,14 @@ export type StudyProps = {
 };
 export const studyKey = "hue.study.v1";
 
-/**
- * Retry counters live beside the loader's own published map, not in a
- * component, so a layer that needed a fresh URL keeps it after the reader
- * moves to another study route: the retried body is reused instead of being
- * asked for again at the URL that failed.
- */
-let studyAttemptCounts: Partial<Record<Dataset, number>> = {};
-export function studyAttempts(): Partial<Record<Dataset, number>> {
-	return studyAttemptCounts;
-}
-/** Bumps only the layers that failed; healthy URLs stay byte-identical. */
 export function retryStudyLayers(
+	attempts: Partial<Record<Dataset, number>>,
 	failed: readonly Dataset[],
 ): Partial<Record<Dataset, number>> {
-	if (failed.length === 0) return studyAttemptCounts;
-	const next = { ...studyAttemptCounts };
+	if (!failed.length) return attempts;
+	const next = { ...attempts };
 	for (const key of failed) next[key] = (next[key] ?? 0) + 1;
-	studyAttemptCounts = next;
 	return next;
-}
-export function resetStudyAttempts() {
-	studyAttemptCounts = {};
 }
 
 type StudyStorage = {

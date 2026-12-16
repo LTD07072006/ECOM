@@ -1,24 +1,23 @@
 "use client";
-import Link from "next/link";
 import dynamic from "next/dynamic";
-import { useState, useCallback, useEffect } from "react";
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
 import { useLocale } from "@/lib/i18n/provider";
 import { datasetPaths, datasetUrl, subscribeDataset } from "../dataset-loading";
 import type { Data, Dataset } from "../model";
+import { StudyAI } from "./StudyAI";
 import {
 	readStoredStudy,
 	retryStudyLayers,
+	type StudyPage,
+	type StudyScope,
 	storeStudyScope,
-	studyAttempts,
 	studyHeadings,
 	studyMapHref,
 	studyRoutes,
 	studyScope,
 	studyTitles,
-	type StudyPage,
-	type StudyScope,
 } from "./study";
-import { StudyAI } from "./StudyAI";
 import "./study.css";
 const screens = {
 	atlas: dynamic(() => import("./Atlas").then((m) => m.Atlas)),
@@ -42,9 +41,7 @@ export function Study({
 	const [errors, setErrors] = useState<Dataset[]>([]);
 	const [scope, setScope] = useState<StudyScope>();
 	const [roads, setRoads] = useState(false);
-	// Retry counters outlive this mount, so a layer that needed a fresh URL keeps
-	// it on the next route instead of asking the failed one again.
-	const [attempts, retry] = useState(studyAttempts);
+	const [attempts, retry] = useState<Partial<Record<Dataset, number>>>({});
 	const [include, includeCenters] = useState(false);
 	const loadRoads = useCallback(() => setRoads(true), []);
 	const update = useCallback((patch: Partial<StudyScope>) => {
@@ -130,7 +127,12 @@ export function Study({
 						? "Thiếu lớp dữ liệu, không đọc số thiếu là 0"
 						: "Missing layers; missing counts are not zeros"}
 					: {errors.join(", ")}{" "}
-					<button type="button" onClick={() => retry(retryStudyLayers(errors))}>
+					<button
+						type="button"
+						onClick={() =>
+							retry((current) => retryStudyLayers(current, errors))
+						}
+					>
 						{vi ? "Thử lại" : "Retry"}
 					</button>
 				</p>
@@ -158,8 +160,6 @@ export function Study({
 									: "Include up to two centers in the map URL"}
 							</label>
 						)}
-						{/* A client link, not a document load: the five GeoJSON layers the
-						    map needs are already published in this tab. */}
 						<Link prefetch={false} href={studyMapHref(scope, include)}>
 							{vi ? "Mở trong Bản đồ Huế" : "Open in Huế map"}
 						</Link>
