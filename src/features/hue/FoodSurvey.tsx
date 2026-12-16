@@ -4,6 +4,8 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import "../../app/styles/hue-food-survey.css";
 import { formatNumber } from "../../lib/i18n";
 import { useLocale } from "../../lib/i18n/provider";
+import { MediaIllustration } from "./discovery-media";
+import { mediaOfGroup } from "./media";
 import {
 	type BrandSource,
 	brandRows,
@@ -63,6 +65,9 @@ const COPY = {
 		storySources: "Nguồn",
 		storyTourism: "Cổng du lịch Huế",
 		storyAgency: "Cục Du lịch",
+		photos: "Món ăn trong ảnh",
+		photosHint:
+			"Năm ảnh minh họa món, mỗi ảnh chụp đúng nơi ghi ngay dưới ảnh. Không ảnh nào là mặt bằng của quán nào, kể cả quán cùng tên món.",
 		candidatesHeading: "Quán theo tên món (ứng viên)",
 		candidatesHint:
 			"Chỉ điểm có tên OSM chứa tên món và là cơ sở ăn uống. Không gán món cho mọi nhà hàng.",
@@ -181,6 +186,9 @@ const COPY = {
 		storySources: "Sources",
 		storyTourism: "Huế tourism portal",
 		storyAgency: "Vietnam National Authority of Tourism",
+		photos: "Dishes in the photographs",
+		photosHint:
+			"Five illustrative dish frames, each shot where its own line says. None of them is any venue's premises, not even a venue sharing the dish name.",
 		candidatesHeading: "Venues matched on a dish name (candidates)",
 		candidatesHint:
 			"Only eating places whose OSM name contains a dish name. No dish is assigned from the OSM kind.",
@@ -601,6 +609,22 @@ export function FoodSurvey({
 							{copy.storyAgency}
 						</a>
 					</span>
+				</div>
+			</section>
+
+			<section className="hue-food-media" aria-labelledby={`${uid}-photos`}>
+				<h4 id={`${uid}-photos`}>{copy.photos}</h4>
+				<p className="hue-food-hint">{copy.photosHint}</p>
+				<div className="hue-media-illustrations">
+					{mediaOfGroup("food").map((photo) => (
+						<MediaIllustration
+							key={photo.file}
+							photo={photo}
+							title={
+								dish(photo.anchorId ?? "")?.[locale] ?? photo.subject[locale]
+							}
+						/>
+					))}
 				</div>
 			</section>
 

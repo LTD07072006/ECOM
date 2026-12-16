@@ -35,6 +35,8 @@ import {
 } from "./craft-atlas";
 import type { Data, Selection } from "./model";
 import { featureProperties } from "./workspace-data";
+import { MediaIllustration } from "./discovery-media";
+import { type MediaPhoto, mediaKey, mediaOfGroup } from "./media";
 
 const ROLES: readonly Role[] = ["making", "experience", "shop"];
 const YEARS_MONTHS = Array.from({ length: 12 }, (_, index) => index + 1);
@@ -44,6 +46,10 @@ const COPY = {
 	vi: {
 		heading: "Làng nghề, nghệ nhân và chuỗi giá trị",
 		lede: "Phân biệt nơi sản xuất, nơi trải nghiệm và điểm bán của từng nghề Huế, kèm mức bằng chứng cho từng vai trò. Địa danh trên bản đồ không phải xưởng đã xác minh, và không có mối quan hệ mua bán nào được suy ra từ khoảng cách hay tên giống nhau.",
+		photos: "Ảnh nghề và làng nghề",
+		photosHint:
+			"Mỗi ảnh chụp đúng cảnh ghi trong chú thích, không phải ảnh minh họa thay thế. Nơi chụp có thể không phải làng: ảnh hoa giấy chụp trước chùa Thiên Mụ, ảnh hương chụp ở quầy ven đường.",
+		photoTitles: { "non-la-hue": "Nón lá thường" } as Record<string, string>,
 		counts: (
 			linked: number,
 			total: number,
@@ -243,6 +249,10 @@ const COPY = {
 	en: {
 		heading: "Craft villages, artisans and value chains",
 		lede: "Separates where a Huế craft is made, where it can be experienced and where it is sold, with the evidence grade of every role. A mapped place name is not a verified workshop, and no supply relationship is inferred from distance or a similar name.",
+		photos: "Photographs of the crafts",
+		photosHint:
+			"Each frame shows exactly what its note says, never a stand-in. Where it was shot may not be the village: the paper flowers were shot in front of Thiên Mụ pagoda and the incense at a roadside stall.",
+		photoTitles: { "non-la-hue": "Plain nón lá" } as Record<string, string>,
 		counts: (
 			linked: number,
 			total: number,
@@ -477,6 +487,26 @@ export const CraftAtlas = memo(function CraftAtlas({
 	const sourceRef = useRef<HTMLInputElement>(null);
 
 	const features = useMemo(() => featureIndex(data), [data]);
+	const craftPhotos = useMemo(() => mediaOfGroup("craft"), []);
+	// A photo's anchor is a craft or a place id; only a place with a published
+	// POI can be opened on the map, so the rest render without a map button.
+	const photoPlace = (photo: MediaPhoto) => {
+		// Without an anchor there is no place to look up: an unanchored craft
+		// (the plain nón lá) must never fall through to a shop that has none.
+		if (!photo.anchorId) return null;
+		return (
+			places.find((entry) => entry.id === photo.anchorId) ??
+			places.find((entry) => entry.craftId === photo.anchorId) ??
+			null
+		);
+	};
+	const photoTitle = (photo: MediaPhoto) => {
+		const place = photoPlace(photo);
+		if (place) return place.name;
+		const craft = crafts.find((entry) => entry.id === photo.anchorId);
+		if (craft) return craft.name[locale];
+		return copy.photoTitles[mediaKey(photo)] ?? photo.subject[locale];
+	};
 	const index = useMemo(() => noteIndex(notes), [notes]);
 	const rows = useMemo(
 		() => filterPlaces(places, index, filters),
@@ -583,6 +613,35 @@ export const CraftAtlas = memo(function CraftAtlas({
 					)}
 				</p>
 			</header>
+
+			<section className="hue-craft-photos" aria-labelledby="hue-craft-photos">
+				<h3 id="hue-craft-photos">{copy.photos}</h3>
+				<p className="hue-hint">{copy.photosHint}</p>
+				<div className="hue-media-illustrations">
+					{craftPhotos.map((photo) => {
+						const place = photoPlace(photo);
+						const target = place ? placeSelection(place, features) : null;
+						return (
+							<MediaIllustration
+								key={photo.file}
+								photo={photo}
+								title={photoTitle(photo)}
+								className="hue-craft-photo-card"
+							>
+								{target ? (
+									<button
+										type="button"
+										className="hue-media-anchor"
+										onClick={() => onSelect(target)}
+									>
+										{copy.openDetails}
+									</button>
+								) : null}
+							</MediaIllustration>
+						);
+					})}
+				</div>
+			</section>
 
 			<fieldset className="hue-craft-filters">
 				<legend>{copy.filters}</legend>

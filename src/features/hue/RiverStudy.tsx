@@ -4,8 +4,9 @@ import { useId, useMemo } from "react";
 import "../../app/styles/hue-river.css";
 import { formatNumber } from "../../lib/i18n";
 import { useLocale } from "../../lib/i18n/provider";
-import { DiscoveryPhoto } from "./discovery-media";
+import { discoveryPhoto, MediaIllustration } from "./discovery-media";
 import { RiverCompareChart } from "./HueCharts";
+import { sightById, sightSelection } from "./sights-data";
 import { formatArea, formatDistance } from "./map-tools";
 import type { Data, Selection } from "./model";
 import { type Coordinates, coordinatesOf, poiGroupLabel } from "./points";
@@ -47,6 +48,7 @@ const copy = {
 		periods: (wards: string, pois: string) =>
 			`Dân số, diện tích: ${wards}. POI: ${pois}. Hai kỳ dữ liệu khác nhau nên chỉ đọc dân số và diện tích như cùng kỳ.`,
 		showBank: (bank: string) => `Làm nổi bật điểm ${bank.toLowerCase()}`,
+		showOnMap: "Xem trên bản đồ",
 		noBankPoints: "Chưa ghi nhận điểm ở bờ này.",
 		wardsHeading: "Phường trong nhóm bờ",
 		bridgesHeading: "Đầu cầu và khoảng cách thẳng",
@@ -101,6 +103,7 @@ const copy = {
 		periods: (wards: string, pois: string) =>
 			`Population and area: ${wards}. POI: ${pois}. The two periods differ, so only population and area read as the same period.`,
 		showBank: (bank: string) => `Highlight ${bank.toLowerCase()} points`,
+		showOnMap: "View on the map",
 		noBankPoints: "No recorded points on this bank.",
 		wardsHeading: "Wards inside each bank group",
 		bridgesHeading: "Bridgeheads and straight distance",
@@ -168,6 +171,14 @@ export function RiverStudy({
 		return point ? crossBankReach(spans, point) : null;
 	}, [selection, spans]);
 
+	const bridgeSight = sightById("truong-tien");
+	const bridgePhoto = discoveryPhoto("river-bank");
+	// The bridge photo decorates the bridge's own published POI, nothing else.
+	const bridgeTarget = useMemo(
+		() => (bridgeSight ? sightSelection(bridgeSight, data) : null),
+		[bridgeSight, data],
+	);
+
 	const wardFeature = (code: string): Selection | null => {
 		for (const feature of data.wards?.features ?? []) {
 			const props = (feature.properties ?? {}) as Record<string, unknown>;
@@ -194,7 +205,19 @@ export function RiverStudy({
 			>
 				<header>
 					<h3 id={`${headingId}-banks`}>{text.banksHeading}</h3>
-					<DiscoveryPhoto slot="river-bank" />
+					{bridgePhoto ? (
+						<MediaIllustration photo={bridgePhoto}>
+							{bridgeTarget && bridgeSight ? (
+								<button
+									type="button"
+									className="hue-media-anchor"
+									onClick={() => onSelect(bridgeTarget)}
+								>
+									{text.showOnMap} · {bridgeSight.name[locale]}
+								</button>
+							) : null}
+						</MediaIllustration>
+					) : null}
 					<p className="hue-river-note">{text.banksNote}</p>
 				</header>
 				<table className="hue-river-table">

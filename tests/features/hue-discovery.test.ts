@@ -188,23 +188,18 @@ describe("discovery media slots", () => {
 		expect(statSync(path).size).toBe(photo.bytes);
 	});
 
-	test("a slot with no real photograph stays empty, never a placeholder image", () => {
-		const pending = Object.entries(discoveryMediaSlots).filter(
-			([, sight]) => sight === null,
+	test("every slot carries a real photograph, and an unknown slot stays empty", () => {
+		const empty = Object.entries(discoveryMediaSlots).filter(
+			([, key]) => key === null,
 		);
-		expect(pending.length).toBeGreaterThan(0);
-		for (const [slot] of pending) {
-			expect(
-				discoveryPhoto(slot as keyof typeof discoveryMediaSlots),
-			).toBeNull();
-			const html = wrap(
-				"vi",
-				createElement(DiscoveryPhoto, {
-					slot: slot as keyof typeof discoveryMediaSlots,
-				}),
-			);
-			expect(html).toBe("");
-		}
+		expect(empty).toEqual([]);
+		const html = wrap(
+			"vi",
+			createElement(DiscoveryPhoto, {
+				slot: "no-such-slot" as keyof typeof discoveryMediaSlots,
+			}),
+		);
+		expect(html).toBe("");
 	});
 
 	test("an attached slot renders the photograph with author and licence", () => {
