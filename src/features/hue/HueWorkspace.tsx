@@ -19,21 +19,21 @@ import {
 	subscribeDataset,
 } from "./dataset-loading";
 import { FieldPanel } from "./FieldPanel";
-import type { HueMapMode } from "./hue-basemap";
 import { HueDirections } from "./HueDirections";
 import { HueMap, MarketLegend } from "./HueMap";
 import { HueSearch } from "./HueSearch";
 import { HueStoryTour } from "./HueStoryTour";
 import { HueTools } from "./HueTools";
+import type { HueMapMode } from "./hue-basemap";
 import { HueDetailPanel } from "./hue-detail-panel";
 import {
-	type HueRouteLine,
 	drawHueRoute,
+	type HueRouteLine,
 	hueRouteLineOf,
 	removeHueRoute,
 } from "./hue-route-overlay";
 import { hueStoryTourPlan } from "./hue-story-tour";
-import { type StoryRestore, applyStoryFrame } from "./hue-tour-frames";
+import { applyStoryFrame, type StoryRestore } from "./hue-tour-frames";
 import {
 	type FooterPart,
 	failureCodes,
@@ -62,8 +62,8 @@ import {
 	encodeShareState,
 	type PoiMode,
 } from "./share-state";
-import { type FieldMode, useFieldwork } from "./useFieldwork";
 import { useHueDirections } from "./use-hue-directions";
+import { type FieldMode, useFieldwork } from "./useFieldwork";
 import { useHueShare } from "./useHueShare";
 import { WardAnalysis } from "./WardAnalysis";
 import { WardControls } from "./WardControls";
@@ -575,6 +575,14 @@ export function HueWorkspace({
 		(place: Selection | null) => {
 			if (!directions.open(place)) return;
 			setRouteLine(null);
+			setSheet("collapsed");
+			requestAnimationFrame(() => {
+				const panel = document.querySelector<HTMLElement>(".hue-directions");
+				panel?.scrollIntoView({ block: "center" });
+				panel
+					?.querySelector<HTMLInputElement>("input:checked")
+					?.focus({ preventScroll: true });
+			});
 		},
 		[directions],
 	);
@@ -997,7 +1005,7 @@ export function HueWorkspace({
 										/>
 									</details>
 								)}
-								{!field && (
+								{(!field || directions.target) && (
 									<div
 										className="hue-route-tools"
 										style={{
@@ -1155,6 +1163,7 @@ export function HueWorkspace({
 			)}
 			{field && (
 				<FieldPanel
+					onDirections={openDirections}
 					work={work}
 					data={collections}
 					selection={selection}

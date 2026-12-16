@@ -255,8 +255,8 @@ test("Huế discovery works on a narrow English viewport; passport is local and 
 			page.locator(".hue-detail .hue-sight-photo img"),
 		).toHaveAttribute("src", `/hue/sights/${slug}.webp`);
 		await expect(
-			article.locator('a[href^="https://www.google.com/maps/dir/"]'),
-		).toHaveCount(1);
+			article.getByRole("button", { name: "Directions on the map" }),
+		).toBeEnabled();
 		await page.locator(".hue-detail-bar button").click();
 	}
 	for (const [topic, heading] of [
