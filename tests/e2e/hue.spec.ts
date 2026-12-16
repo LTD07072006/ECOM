@@ -486,9 +486,16 @@ test("Huế exposes individual IDs for overlapping points in cluster mode", asyn
 	await expect(canvas).toBeVisible({ timeout: 30000 });
 	const picker = page.locator('[data-map-overlap="2"]');
 	await expect(async () => {
-		await canvas.click();
-		await expect(picker).toBeVisible({ timeout: 1500 });
+		// The SDK paints the city before restoring the z17 camera. Clicking the
+		// overview can select a different landmark and move the camera again.
+		await canvas.hover({ position: { x: 8, y: 150 } });
+		await canvas.hover();
+		await expect(page.locator(".hue-hover-card")).toContainText("Hương Toàn", {
+			timeout: 1000,
+		});
 	}).toPass({ timeout: 15000 });
+	await canvas.click();
+	await expect(picker).toBeVisible();
 	await expect(picker).toContainText("node/14305328595");
 	await picker.getByRole("button", { name: /14305374229/ }).click();
 	await expect(

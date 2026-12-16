@@ -1,14 +1,14 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import {
 	type IndustrySector,
 	industrySector,
 	type Locale,
 	pointProperties,
 } from "./points";
-import { sightById } from "./sights-data";
 import { SightPhoto } from "./Sights";
+import { sightById } from "./sights-data";
 
 /**
  * One drawing per industry sector, drawn for this study and never traced from
@@ -190,6 +190,10 @@ const art: Record<IndustrySector, ReactNode> = {
  * is a published sight, otherwise the labelled sector sketch. A business point
  * never borrows a photograph of different premises, and a sight never falls
  * back to a sketch while its own file exists.
+ *
+ * FIX-05: a point with no local WebP draws the sketch straight away — no empty
+ * cover is ever reserved for a photograph that will not come — and a file that
+ * fails to decode falls back to the sketch instead of a blank frame.
  */
 export function PointMedia({
 	feature,
@@ -199,7 +203,9 @@ export function PointMedia({
 	locale: Locale;
 }) {
 	const { id, kind } = pointProperties(feature);
-	if (id && sightById(id)) return <SightPhoto id={id} />;
+	const [failed, setFailed] = useState<string>();
+	if (id && failed !== id && sightById(id))
+		return <SightPhoto id={id} eager onError={() => setFailed(id)} />;
 	return <IndustryIllustration kind={kind} locale={locale} />;
 }
 

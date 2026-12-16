@@ -348,7 +348,12 @@ export const SiteComparison = memo(function SiteComparison({
 		formatWardNumber(value, digits, locale);
 
 	const [custom, setCustom] = useState<typeof siteWeights.food | null>(null);
+	// FIX-06: the weights are one of the sector's own module objects unless the
+	// reader moved a slider, so this key never changes identity by accident.
 	const weights = custom ?? siteWeights[sector];
+	// FIX-06: scoring is memoised on (data, pins, sector, radiusKm, weights). The
+	// three sample cafés press it exactly once; typing in the search box, opening
+	// the method fold or toggling the gap layer re-renders without rescoring.
 	const results = useMemo(
 		() => scoreSites(data, pins, sector, radiusKm, weights),
 		[data, pins, sector, radiusKm, weights],

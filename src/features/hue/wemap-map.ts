@@ -105,6 +105,32 @@ export function wemapFillOpacity(value?: number): number {
 }
 
 /**
+ * What a dark basemap keeps of the choropleth: the ward outline and its label
+ * carry the reading, so the population fill drops to a faint wash instead of
+ * painting bright bands over the dark canvas.
+ */
+export const wemapDarkFillOpacity = 0.14;
+
+/** The ward fill a mode actually paints, from the opacity the page asked for. */
+export function wemapWardFillOpacity(
+	opacity: number | undefined,
+	mode: HueMapMode,
+): number {
+	const fill = wemapFillOpacity(opacity);
+	return mode === "dark" ? Math.min(fill, wemapDarkFillOpacity) : fill;
+}
+
+/** Ward label colours per mode: a dark canvas needs a light label. */
+export function wemapWardLabelPaint(mode: HueMapMode): {
+	"text-color": string;
+	"text-halo-color": string;
+} {
+	return mode === "dark"
+		? { "text-color": "#e2e8f0", "text-halo-color": "#0f172a" }
+		: { "text-color": "#0f2f45", "text-halo-color": "#ffffff" };
+}
+
+/**
  * §2.3.3 ward block heights on screen. The source carries the real density
  * height (0–80 m), which is under a pixel across the city, so the drawn height is
  * scaled for reading. Ground metres per pixel halve with every zoom level, so the
@@ -175,16 +201,32 @@ export function hueBasemapPlan(
 export const wemapLabelZoom = {
 	wards: 8,
 	points: 13,
-	/** Company names are a near-in detail, never a label over the whole city. */
-	companies: 14,
+	/**
+	 * A company name is a near-in detail. It also waits until every badge is a
+	 * badge again, so a counted bubble is never given a site's name.
+	 */
+	companies: 15.5,
 	streets: 15,
 } as const;
 
 /**
- * The 968 purple sites cover the city, so their rings start one step before
- * their names: at the overview they would hide every POI dot and label.
+ * The 968 sample sites are one purple blanket over the city core, so the source
+ * clusters them from `wemapCompanyClusterZoom` and only draws a badge of its own
+ * once the camera can separate two sites.
  */
-export const wemapCompanyPinZoom = 13;
+export const wemapCompanyPinZoom = 14.5;
+
+/** The zoom at which the sample sites start folding into counted bubbles. */
+export const wemapCompanyClusterZoom = 13;
+
+/** Pixels within which the SDK folds the sample sites into one counted bubble. */
+export const wemapCompanyClusterRadius = 42;
+
+/**
+ * Above this zoom each sample site is a badge again. The badges start at
+ * `wemapCompanyPinZoom`, so the bubbles hand over without leaving a gap.
+ */
+export const wemapCompanyClusterMaxZoom = 14;
 
 /**
  * Pins start here. Above it the map names wards and shows the photographed
@@ -266,7 +308,7 @@ export function wemapStyle(): Record<string, unknown> {
 }
 
 export function wemapSourceIds(): Record<
-	Dataset | "selection" | "poisCluster",
+	Dataset | "selection" | "poisCluster" | "companiesCluster",
 	string
 > {
 	return {
@@ -276,6 +318,7 @@ export function wemapSourceIds(): Record<
 		pois: "hue-pois",
 		companies: "hue-companies",
 		poisCluster: "hue-pois-cluster",
+		companiesCluster: "hue-companies-cluster",
 		selection: selectionSource,
 	};
 }
@@ -287,13 +330,14 @@ export function wemapSourceIds(): Record<
  */
 export function wemapClusterSpec(
 	collection: FeatureCollection,
+	options: { radius?: number; maxZoom?: number } = {},
 ): Record<string, unknown> {
 	return {
 		type: "geojson",
 		data: collection,
 		cluster: true,
-		clusterRadius: wemapClusterRadius,
-		clusterMaxZoom: wemapClusterMaxZoom,
+		clusterRadius: options.radius ?? wemapClusterRadius,
+		clusterMaxZoom: options.maxZoom ?? wemapClusterMaxZoom,
 		clusterMinPoints: 2,
 	};
 }
@@ -378,8 +422,9 @@ function pointName(
 			"text-max-width": 12,
 			"text-allow-overlap": false,
 			"text-variable-anchor": ["right", "left", "top", "bottom"],
-			"text-radial-offset": company ? 1.1 : 0.85,
-			"text-padding": company ? 10 : 4,
+			"text-radial-offset": company ? 1.1 : 0.9,
+			"text-padding": company ? 10 : 6,
+			"symbol-sort-key": wemapLabelSortKey(dataset),
 		},
 		paint: {
 			"text-color": company ? "#571276" : "#103663",
@@ -406,6 +451,22 @@ const geometryFamilies: Record<string, string[]> = {
  */
 export function wemapGeometryFilter(type: string): WemapExpression {
 	return ["in", ["geometry-type"], ["literal", geometryFamilies[type] ?? []]];
+}
+
+/**
+ * Collision priority for names: a photographed sight keeps its label, a service
+ * point comes next and a sample site last, whatever order the layers draw in.
+ */
+export function wemapLabelSortKey(
+	dataset: "pois" | "companies",
+): WemapExpression {
+	if (dataset === "companies") return ["literal", 3];
+	return [
+		"case",
+		["in", ["get", "id"], ["literal", [...featuredLandmarkIds]]],
+		1,
+		2,
+	];
 }
 
 /** A counted cluster bubble; the SDK writes `point_count` on it. */
@@ -440,8 +501,7 @@ function wardLabel(source: string) {
 			"symbol-sort-key": ["-", 0, ["coalesce", ["get", "population"], 0]],
 		},
 		paint: {
-			"text-color": "#0f2f45",
-			"text-halo-color": "#ffffff",
+			...wemapWardLabelPaint("light"),
 			"text-halo-width": 1.8,
 		},
 	};
@@ -485,6 +545,8 @@ function pinLayer(
 		filter?: WemapExpression;
 		minzoom?: number;
 		allowOverlap?: boolean;
+		/** Room a placed icon keeps from its neighbours, in screen pixels. */
+		iconPadding?: number;
 		sortKey?: WemapExpression;
 	},
 ): Record<string, unknown> {
@@ -494,7 +556,7 @@ function pinLayer(
 		"icon-size": pinIconSize,
 		"icon-allow-overlap": overlap,
 		"icon-ignore-placement": overlap,
-		"icon-padding": overlap ? 0 : 2,
+		"icon-padding": overlap ? 0 : (options.iconPadding ?? 2),
 	};
 	if (options.sortKey) layout["symbol-sort-key"] = options.sortKey;
 	const layer: Record<string, unknown> = {
@@ -665,15 +727,53 @@ export function wemapLayers(
 			minzoom: wemapPinZoom,
 			sortKey: wemapPinSortKey(),
 		}),
+		// The 968 sample sites are one purple blanket over the core, so the SDK
+		// folds them into counted bubbles first: a bubble is a zoom target, never a
+		// place with a name. Only a camera that separates two sites draws badges.
+		{
+			id: "hue-companies-cluster-circle",
+			type: "circle",
+			source: sources.companiesCluster,
+			filter: wemapClusterCountFilter(),
+			minzoom: wemapCompanyClusterZoom,
+			paint: {
+				"circle-color": colors.companies,
+				"circle-opacity": 0.9,
+				"circle-radius": [
+					"interpolate",
+					["linear"],
+					["zoom"],
+					wemapCompanyClusterZoom,
+					10,
+					wemapCompanyClusterMaxZoom,
+					15,
+				],
+				"circle-stroke-color": "#ffffff",
+				"circle-stroke-width": 1.5,
+			},
+		},
+		{
+			id: "hue-companies-cluster-count",
+			type: "symbol",
+			source: sources.companiesCluster,
+			filter: wemapClusterCountFilter(),
+			minzoom: wemapCompanyClusterZoom,
+			layout: {
+				"text-field": ["get", "point_count_abbreviated"],
+				"text-font": ["Arial Bold"],
+				"text-size": 11,
+				"text-allow-overlap": true,
+			},
+			paint: { "text-color": "#ffffff" },
+		},
 		// A company is a round badge, not another teardrop: the sample sites stay
-		// readable inside a POI cloud and keep their own click target. They only
-		// appear near, so the overview stays a POI map.
-		// Badges overlap on purpose: a sample site stays findable inside a dense
-		// POI cloud, which is why the layer is also the top pick in its place.
-		pinLayer("hue-companies-pin", sources.companies, {
+		// readable inside a POI cloud and keep their own click target. It collides
+		// like every other label, so two names never stack on one place.
+		pinLayer("hue-companies-pin", sources.companiesCluster, {
 			iconImage: mapCompanyIconExpression(),
+			filter: wemapClusterLeafFilter(),
+			iconPadding: 4,
 			minzoom: wemapCompanyPinZoom,
-			allowOverlap: true,
 		}),
 		wardLabel(sources.wards),
 		pointName("pois", sources.pois),
@@ -761,6 +861,8 @@ export function wemapLayerDatasets(): Record<string, Dataset> {
 		"hue-roads-thoroughfare": "roads",
 		"hue-roads-street": "roads",
 		"hue-roads-alley": "roads",
+		"hue-companies-cluster-circle": "companies",
+		"hue-companies-cluster-count": "companies",
 		"hue-companies-pin": "companies",
 		"hue-pois-pin": "pois",
 		"hue-pois-pin-featured": "pois",
@@ -949,6 +1051,8 @@ export function wemapLayerVisibility(
 		"hue-pois-cluster-pin": clustered,
 		"hue-pois-cluster-name": clustered && labelsOn,
 		"hue-companies-name": visible.companies && labelsOn,
+		"hue-companies-cluster-circle": visible.companies,
+		"hue-companies-cluster-count": visible.companies && labelsOn,
 		"hue-companies-pin": visible.companies,
 		"hue-selected-wards-line": visible.wards,
 	};
@@ -1317,6 +1421,7 @@ export function sameWardPaint(
 				ward.geometry === next.geometry &&
 				ward.properties?.id === next.properties?.id &&
 				ward.properties?.fillColor === next.properties?.fillColor &&
+				ward.properties?.hueHeight === next.properties?.hueHeight &&
 				ward.properties?.fillOpacity === next.properties?.fillOpacity
 			);
 		})
@@ -1526,6 +1631,15 @@ export async function createWemapRenderer(
 		sources.poisCluster,
 		wemapClusterSpec(emptyCollection) as unknown as WemapSourceSpec,
 	);
+	// SAFETY: the sample sites take a second clustered source with their own
+	// radius and range, so folding 968 badges never touches the POI source.
+	map.addSource(
+		sources.companiesCluster,
+		wemapClusterSpec(wemapDataCollection(options.data, "companies"), {
+			radius: wemapCompanyClusterRadius,
+			maxZoom: wemapCompanyClusterMaxZoom,
+		}) as unknown as WemapSourceSpec,
+	);
 	// SAFETY: one hovered ward polygon, drawn as a thin outline.
 	map.addSource(hoverSource, {
 		type: "geojson",
@@ -1545,8 +1659,8 @@ export async function createWemapRenderer(
 
 	const layerDatasets = wemapLayerDatasets();
 
-	const expandCluster = (feature: Feature) => {
-		const source = map.getSource(sources.poisCluster) as
+	const expandCluster = (feature: Feature, sourceId: string) => {
+		const source = map.getSource(sourceId) as
 			| {
 					getClusterExpansionZoom?: (
 						id: number,
@@ -1588,13 +1702,22 @@ export async function createWemapRenderer(
 			return;
 		}
 		const hits = map.queryRenderedFeatures([x, y], { layers: queryable });
-		// A counted cluster is a zoom target, not a selectable feature.
+		// A counted cluster is a zoom target, not a selectable feature. A company
+		// bubble always expands: a badge under the cursor still wins its own place.
 		const cluster = hits.find((hit) => hit.properties?.cluster === true);
+		const companyCluster =
+			cluster?.layer?.id?.startsWith(sources.companiesCluster) === true;
 		if (
 			cluster &&
-			!hits.some((item) => layerDatasets[item.layer?.id ?? ""] === "companies")
+			(companyCluster ||
+				!hits.some(
+					(item) => layerDatasets[item.layer?.id ?? ""] === "companies",
+				))
 		) {
-			expandCluster(cluster as Feature);
+			expandCluster(
+				cluster as Feature,
+				companyCluster ? sources.companiesCluster : sources.poisCluster,
+			);
 			return;
 		}
 		const layerId = wemapPickHit(hits.map((hit) => hit.layer?.id));
@@ -1724,6 +1847,14 @@ export async function createWemapRenderer(
 		);
 	};
 
+	/** The sample sites own their clustered source, so no other layer is refilled. */
+	const applyCompanyClusters = () => {
+		const source = map.getSource(sources.companiesCluster) as
+			| { setData?: (data: FeatureCollection) => void }
+			| undefined;
+		source?.setData?.(wemapDataCollection(current, "companies"));
+	};
+
 	const popup = new sdk.Popup({
 		closeButton: false,
 		closeOnClick: false,
@@ -1819,6 +1950,53 @@ export async function createWemapRenderer(
 	let basemapStyle: HueBasemapStyle | null = null;
 	let basemapKind: Basemap = "local";
 	let basemapMode: HueMapMode = "light";
+	/** The opacity the page last asked for; the mode decides how much is painted. */
+	let requestedOpacity: number | undefined;
+	/**
+	 * The choropleth follows the mode: the dark basemap keeps the ward outline and
+	 * a faint wash, the bright one keeps the population bands as the page set them.
+	 */
+	const applyWardPaint = () => {
+		map.setPaintProperty(
+			"hue-wards-fill",
+			"fill-opacity",
+			wemapWardFillOpacity(requestedOpacity, basemapMode),
+		);
+		const dark = basemapMode === "dark";
+		map.setPaintProperty(
+			"hue-wards-line",
+			"line-color",
+			dark ? "#475569" : colors.wards,
+		);
+		map.setPaintProperty(
+			"hue-wards-fill",
+			"fill-color",
+			dark ? "#334155" : (wemapFillColorExpression() as never),
+		);
+		for (const layer of [
+			"hue-roads-thoroughfare",
+			"hue-roads-street",
+			"hue-roads-alley",
+		])
+			map.setPaintProperty(
+				layer,
+				"line-color",
+				dark
+					? layer === "hue-roads-thoroughfare"
+						? "#64748b"
+						: "#334155"
+					: layer === "hue-roads-alley"
+						? colors.alley
+						: colors.roads,
+			);
+		const label = wemapWardLabelPaint(basemapMode);
+		map.setPaintProperty("hue-wards-label", "text-color", label["text-color"]);
+		map.setPaintProperty(
+			"hue-wards-label",
+			"text-halo-color",
+			label["text-halo-color"],
+		);
+	};
 	const basemapLayers: string[] = [];
 	const basemapSources: string[] = [];
 	const extrusionLayers: string[] = [];
@@ -1863,6 +2041,7 @@ export async function createWemapRenderer(
 			"background-color",
 			hueBasemapPalettes[basemapMode].background ?? wemapBackground,
 		);
+		applyWardPaint();
 		for (const layer of plan.layers) {
 			// SAFETY: geometry-only layers of the proxied document are exactly the
 			// SDK's layer schema; the SDK keeps its types private.
@@ -1946,10 +2125,12 @@ export async function createWemapRenderer(
 			}
 			const roadsChanged = current.roads !== data.roads;
 			const pointsChanged = current.pois !== data.pois;
+			const companiesChanged = current.companies !== data.companies;
 			current = data;
 			// Routes and clusters belong to the collection they were built from.
 			if (roadsChanged) routes = null;
 			if (pointsChanged) applyClusters();
+			if (companiesChanged) applyCompanyClusters();
 			if (needsFit) fit(current);
 			// A hovered ward that left the scope must not keep an outline.
 			if (hovered && !wemapFindFeature(current, "wards", hovered)) clearHover();
@@ -1968,12 +2149,9 @@ export async function createWemapRenderer(
 			applyVisible(currentVisible);
 		},
 		setOpacity(opacity?: number) {
-			if (!disposed)
-				map.setPaintProperty(
-					"hue-wards-fill",
-					"fill-opacity",
-					wemapFillOpacity(opacity),
-				);
+			if (disposed) return;
+			requestedOpacity = opacity;
+			applyWardPaint();
 		},
 		setSelectedCodes(codes?: string[]) {
 			if (disposed) return;

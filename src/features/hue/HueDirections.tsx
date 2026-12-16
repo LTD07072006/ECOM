@@ -7,6 +7,9 @@
  * to the parent, which draws it on the WeMap instance. Teardown, a second
  * request and a destination change all abort the request in flight.
  *
+ * FIX-06: opening the panel asks for the route on the published default preset
+ * straight away. A point the visitor picked is never sent unprompted.
+ *
  * The browser position is never read: without a selected point the default is
  * the published Cầu Trường Tiền preset.
  */
@@ -20,7 +23,9 @@ import {
 	type HueRoute,
 	type HueRouteBody,
 	hueRouteDistanceKm,
+	hueRouteExternalUrl,
 	hueRouteMaxOriginKm,
+	hueRouteOpenBody,
 	hueRoutePresets,
 } from "./hue-routing";
 
@@ -36,6 +41,7 @@ const copy = {
 		consentHint:
 			"Chỉ điểm này được gửi. Trình duyệt không đọc vị trí hiện tại của bạn.",
 		submit: "Chỉ đường",
+		retry: "Thử lại",
 		loading: "Đang tính tuyến đường…",
 		clear: "Xoá tuyến",
 		external: "Mở bản đồ ngoài",
@@ -57,6 +63,7 @@ const copy = {
 		consentHint:
 			"Only that point is sent. The browser never reads your current position.",
 		submit: "Get directions",
+		retry: "Try again",
 		loading: "Calculating the route…",
 		clear: "Clear route",
 		external: "Open in external map",
@@ -113,25 +120,47 @@ export function HueDirections({
 		[client],
 	);
 
-	const submit = async () => {
+	/** One request: the panel's own state follows whatever the client returns. */
+	const run = useCallback(
+		async (body: HueRouteBody) => {
+			setStatus("loading");
+			setRoute(null);
+			onRouteRef.current(null);
+			const result = await client.run(body);
+			if (result.status === "aborted") return;
+			if (result.status === "error") {
+				setStatus("error");
+				return;
+			}
+			setRoute(result.route);
+			setStatus("ready");
+			onRouteRef.current(result.route);
+		},
+		[client],
+	);
+
+	const submit = () => {
 		const body: HueRouteBody = {
 			destinationId: destination.id,
 		};
 		if (useCustom && pickedOrigin) body.origin = pickedOrigin;
 		else body.originId = originId;
-		setStatus("loading");
-		setRoute(null);
-		onRouteRef.current(null);
-		const result = await client.run(body);
-		if (result.status === "aborted") return;
-		if (result.status === "error") {
-			setStatus("error");
-			return;
-		}
-		setRoute(result.route);
-		setStatus("ready");
-		onRouteRef.current(result.route);
+		return run(body);
 	};
+
+	// FIX-06: opening the panel on the published default asks for the real route
+	// at once, so the reader never has to press a button to move off the
+	// straight-line estimate. Only a published preset leaves unprompted: a point
+	// the visitor picked stays on the device until they tick consent and press.
+	const asked = useRef(false);
+	useEffect(() => {
+		if (asked.current) return;
+		asked.current = true;
+		if (useCustom) return;
+		const body = hueRouteOpenBody(destination.id);
+		if (!body) return;
+		void run(body);
+	}, [destination.id, run, useCustom]);
 
 	const chooseOrigin = (value: string) => {
 		setOriginId(value);
@@ -269,14 +298,19 @@ export function HueDirections({
 			{status === "error" ? (
 				<div className="hue-directions-result is-error" role="alert">
 					<p className="hue-directions-note">{text.error}</p>
-					<a
-						className="hue-directions-external"
-						href={`https://www.google.com/maps/dir/?api=1&destination=${destination.coordinates[1].toFixed(6)}%2C${destination.coordinates[0].toFixed(6)}`}
-						target="_blank"
-						rel="noreferrer noopener"
-					>
-						{text.external} ↗
-					</a>
+					<div className="hue-directions-actions">
+						<button type="button" onClick={() => void submit()}>
+							{text.retry}
+						</button>
+						<a
+							className="hue-directions-external"
+							href={hueRouteExternalUrl(destination.coordinates)}
+							target="_blank"
+							rel="noreferrer noopener"
+						>
+							{text.external} ↗
+						</a>
+					</div>
 				</div>
 			) : null}
 		</form>

@@ -40,6 +40,7 @@ const COPY = {
 		codes: (count: number) => `${count}/${compareLimit} địa bàn đang so sánh`,
 		addLabel: "Thêm địa bàn",
 		addPlaceholder: "Chọn một phường, xã",
+		quickPick: "So sánh nhanh 3 phường lõi (Thuận Hóa · Phú Xuân · An Cựu)",
 		fullHint: "Đã đủ năm địa bàn — đổi ở tiêu đề bảng hoặc bỏ bớt",
 		removeLabel: (name: string) => `Bỏ ${name} khỏi so sánh`,
 		swapLabel: (name: string) => `Đổi ${name} thành địa bàn khác`,
@@ -96,6 +97,8 @@ const COPY = {
 		codes: (count: number) => `${count}/${compareLimit} units compared`,
 		addLabel: "Add a unit",
 		addPlaceholder: "Pick a ward or commune",
+		quickPick:
+			"Quick compare the three core wards (Thuận Hóa · Phú Xuân · An Cựu)",
 		fullHint: "Five units already — swap one in a table header or remove one",
 		removeLabel: (name: string) => `Remove ${name} from the comparison`,
 		swapLabel: (name: string) => `Swap ${name} for another unit`,
@@ -138,6 +141,13 @@ const COPY = {
 		rowCoverage: "POI group coverage",
 	},
 } as const;
+
+/**
+ * FIX-01 quick pick: Thuận Hóa (19789), Phú Xuân (19753) and An Cựu (19815), the
+ * three core wards named in `public/hue/wards.geojson`. Off the real file, so a
+ * renamed code drops the shortcut instead of inventing one.
+ */
+const coreWardCodes = ["19789", "19753", "19815"];
 
 export type WardAnalysisProps = {
 	/** Effective, already-filtered map data — the scope every figure reads. */
@@ -200,6 +210,13 @@ export function WardAnalysis({
 			isCompared(code) ? removeCode(active, code) : addCode(active, code),
 		);
 	const available = records.filter((record) => !isCompared(record.code));
+
+	/** FIX-01: one press fills the empty 0/5 state with the three core wards. */
+	const quickCodes = useMemo(() => {
+		const present = new Set(records.map((record) => record.code));
+		const wanted = coreWardCodes.filter((code) => present.has(code));
+		return wanted.length === coreWardCodes.length ? wanted : [];
+	}, [records]);
 
 	const exportCsv = () => {
 		const csv = compareCsv(rows, activeMetric, locale, {
@@ -356,7 +373,18 @@ export function WardAnalysis({
 							))}
 						</ul>
 					) : (
-						<p className="hue-hint">{copy.empty}</p>
+						<>
+							<p className="hue-hint">{copy.empty}</p>
+							{quickCodes.length ? (
+								<button
+									type="button"
+									className="hue-retry"
+									onClick={() => onCodes(quickCodes.slice(0, compareLimit))}
+								>
+									{copy.quickPick}
+								</button>
+							) : null}
+						</>
 					)}
 
 					<label className="hue-field" htmlFor="hue-compare-add">

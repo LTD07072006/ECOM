@@ -1,6 +1,65 @@
 /* §2.5 directions panel. A self-contained card the parent can mount on a
    place card or in the map toolbar: it owns no layout beyond its own box, so
    the same markup works in the desktop side card and in a mobile sheet. */
+
+/* FIX-02: the one left dock. Directions take the place card's own slot, so the
+   two panels can never cover the map at the same time. */
+.hue-dock {
+	display: grid;
+	align-content: start;
+	gap: 0.4rem;
+	min-inline-size: 0;
+}
+
+.hue-dock-back {
+	justify-self: start;
+	min-block-size: var(--control-minor);
+	padding-inline: 0.5rem;
+	color: var(--lane-ink);
+	font: inherit;
+	font-size: 0.75rem;
+	font-weight: 600;
+	background: var(--lane-card);
+	border: 1px solid var(--lane-rule-strong);
+	border-radius: 6px;
+	cursor: pointer;
+}
+
+.hue-dock-back:hover {
+	background: var(--lane-teal-tint);
+}
+
+@media (min-width: 64rem) {
+	/* The same top edge as the place card, under the search pill. */
+	.hue-dock {
+		position: absolute;
+		grid-area: map;
+		inset-block-start: 9.75rem;
+		inset-inline-start: 0.75rem;
+		z-index: 21;
+		inline-size: min(22.5rem, 46%);
+		max-block-size: calc(100% - 19rem);
+		overflow: auto;
+		overscroll-behavior: contain;
+	}
+}
+
+@media (max-width: 63.999rem) {
+	/* A phone gets the same bottom sheet the place card uses, above it. */
+	.hue-dock {
+		position: fixed;
+		inset-inline: 0.5rem;
+		inset-block-end: max(0.5rem, env(safe-area-inset-bottom));
+		z-index: 31;
+		max-block-size: min(
+			70dvh,
+			calc(100dvh - var(--hue-header-offset, 6.75rem) - 1rem)
+		);
+		overflow: auto;
+		overscroll-behavior: contain;
+	}
+}
+
 .hue-directions {
 	display: grid;
 	gap: 0.55rem;
@@ -232,4 +291,8 @@
 	.hue-directions-close {
 		transition: background-color 120ms ease-out;
 	}
+}
+
+.hue-dock .hue-directions {
+	max-inline-size: 100%;
 }

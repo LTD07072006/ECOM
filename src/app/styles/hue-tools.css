@@ -5,7 +5,10 @@
 	position: absolute;
 	z-index: 3;
 	inset-inline-start: 0.5rem;
-	inset-block-end: 3rem;
+	/* FIX-02: 4.5rem clears the basemap logo and its attribution line in the
+	   bottom-left corner; the basemap strip is lifted above this button through
+	   --hue-map-modes-lift. */
+	inset-block-end: 4.5rem;
 	cursor: pointer;
 	background: var(--lane-card);
 	color: var(--lane-ink);
@@ -21,13 +24,13 @@
 }
 .hue-tools-panel {
 	position: absolute;
-	inset-block-end: 3rem;
+	inset-block-end: 4.5rem;
 	inset-inline-start: 0.5rem;
 	z-index: 2;
 	display: grid;
 	gap: 0.3rem;
 	max-inline-size: min(26rem, calc(100% - 1rem));
-	max-block-size: min(55%, calc(100% - 8.5rem));
+	max-block-size: min(55%, calc(100% - 10rem));
 	overflow: auto;
 	padding: 0.4rem 0.5rem;
 	color: var(--lane-ink);
@@ -162,7 +165,9 @@
 	.hue-tools-panel {
 		inset-inline: 0.5rem;
 		max-inline-size: none;
-		max-block-size: min(60%, calc(100% - 7rem));
+		/* FIX-02: an open panel stops under the search pill and its chips, so the
+		   two overlays no longer share the ~24 px the 60% cap used to eat. */
+		max-block-size: min(56%, calc(100% - 13rem));
 	}
 	.hue-tools-inputs input {
 		inline-size: 5rem;

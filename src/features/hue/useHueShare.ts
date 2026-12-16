@@ -26,6 +26,7 @@ import {
 	shareUrl,
 } from "./share-state";
 import { featureProperties } from "./workspace-data";
+import { studyKey, studyScope } from "./studies/study";
 
 /** The slice of the WeMap instance the camera needs; `WemapMap` fits as is. */
 export type ShareMapView = {
@@ -271,6 +272,24 @@ export function useHueShare({
 			shared: consent,
 			link: centersKey(restored.surveyCenters, restored.points.center),
 		});
+		// Keep an in-tab handoff, never append private centers to navigation URLs.
+		if (
+			shared.selection ||
+			shared.surveyCenters.length ||
+			shared.compare.length ||
+			shared.ward.codes.length ||
+			shared.industryKind ||
+			shared.radiusKm
+		) {
+			try {
+				sessionStorage.setItem(
+					studyKey,
+					JSON.stringify(studyScope(encodeShareState(shared), null, data)),
+				);
+			} catch {
+				/* Storage is optional. */
+			}
+		}
 		const query = encodeShareState(mirrored);
 		const id = state.selection
 			? `${state.selection.dataset}:${state.selection.id}`
@@ -281,7 +300,7 @@ export function useHueShare({
 		const url = shareUrl(href, mirrored);
 		if (push) window.history.pushState(null, "", url);
 		else window.history.replaceState(null, "", url);
-	}, [href, shared, consent, state.selection]);
+	}, [href, shared, consent, state.selection, data]);
 
 	const share = useCallback(async (): Promise<ShareStatus> => {
 		const captured = cameraFromMap(map) ?? camera;

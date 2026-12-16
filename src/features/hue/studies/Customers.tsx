@@ -1,0 +1,786 @@
+"use client";
+
+import { useEffect, useId, useMemo, useState } from "react";
+import { formatNumber } from "../../../lib/i18n";
+import {
+	competitorSampleMinimum,
+	industries,
+	industryLabel,
+	isIndustry,
+} from "../competition";
+import {
+	dish,
+	foodSurveyStorageKey,
+	type FoodSurveyStore,
+	parseFoodSurvey,
+	portions,
+	priceUnits,
+} from "../food-survey";
+import type { PointMode } from "../model";
+import { formatArea, formatDistance } from "../map-tools";
+import type { Coordinates } from "../points";
+import {
+	centerCensus,
+	centerName,
+	customerRadii,
+	customerReadout,
+	customerSampleMinimum,
+	allSources,
+	customerSources,
+	customersMapData,
+	defaultSources,
+	namedCompetitors,
+	scopedSurveySamples,
+	type ScopedSamples,
+	serviceGaps,
+	sourceLabels,
+	type SourceToggles,
+} from "./customers-analysis";
+import "./customers.css";
+// `./study` (props, demo centres) and `./StudyMap` (the shared map wrapper) are
+// supplied by the page shell; this page owns neither file.
+import { StudyMap } from "./StudyMap";
+import { demoCenters, type StudyProps } from "./study";
+
+const copy = {
+	vi: {
+		panelHeading: "Tâm, ngành và lớp điểm",
+		industryLabel: "Ngành đối thủ",
+		industryNote:
+			"Đối thủ nhận diện bằng mã loại OSM (cafe, restaurant, hotel, school) hoặc nhóm du lịch; tên điểm không được dùng để suy đoán.",
+		radiusLegend: "Bán kính phân tích",
+		radiusNote:
+			"Bốn mức đề xuất cho một cụm phố: 500 m, 1 km, 2 km, 5 km. Mọi bảng dưới tính đúng bán kính đang chọn.",
+		radiusOutside: (value: string) =>
+			`Bán kính đang chọn là ${value} km, ngoài bốn mức đề xuất; bảng vẫn tính đúng giá trị này.`,
+		modeLegend: "Cách hiển thị điểm",
+		modes: {
+			heat: "Bản đồ nhiệt",
+			clusters: "Gom cụm",
+			points: "Từng điểm",
+		},
+		modeNote:
+			"Ba cách vẽ cùng một tập điểm. Bản đồ nhiệt và cụm chỉ để nhìn mật độ; muốn mở một điểm có tên thì chọn Từng điểm.",
+		sourcesLegend: "Lớp điểm trên bản đồ",
+		sourceNote:
+			"Ba nhóm sau là nguồn hút khách giả định, đọc từ nhóm POI và mã loại. Chúng không phải số khách và không chứng minh ai sẽ ghé quán.",
+		heritageNote:
+			"Di tích, tham quan dùng chung phân loại thị trường du lịch, gồm cả điểm thông tin và đại lý du lịch; không gồm cơ sở thờ tự.",
+		centersLegend: "Hai tâm khảo sát",
+		noCenters:
+			"Chưa có tâm. Trang không tự lấy tâm hình học từ phường đang chọn; hãy đặt tâm bằng một trong hai cách dưới.",
+		loadExamples: "Tải hai tâm ví dụ công khai",
+		loadExamplesNote:
+			"Hai mốc công khai trong tệp POI, dùng để so sánh; không phải mặt bằng đang cho thuê.",
+		armPick: "Đặt tâm bằng cách bấm bản đồ",
+		armPickActive: "Đang chờ bấm trên bản đồ để đặt tâm.",
+		armPickCancel: "Hủy đặt tâm",
+		centerFull: "Đã đủ hai tâm. Bỏ một tâm trước khi thêm.",
+		centerLabel: (index: number) => `Tâm ${centerName(index)}`,
+		selectCenter: (index: number) => `Xem tâm ${centerName(index)} trên bản đồ`,
+		removeCenter: (index: number) => `Bỏ tâm ${centerName(index)}`,
+		clearCenters: "Xóa cả hai tâm",
+		centerSummary: (total: number, competitors: number) =>
+			`Đang vẽ ${total} · cùng ngành ${competitors}`,
+		extraCenters: (count: number) =>
+			`Có ${count} tâm thừa ngoài hai tâm được tính. Trang này chỉ phân tích hai tâm đầu.`,
+		dropExtras: "Bỏ các tâm thừa",
+		mapHint:
+			"Kéo tâm A hoặc B trên bản đồ để đổi vị trí; số đếm cập nhật theo tâm mới.",
+		datasetLine: (pois: string, named: string) =>
+			`Toàn tệp: ${pois} POI, ${named} điểm có tên. Đây là số dòng trước khi lọc, không phải tổng cơ sở đang kinh doanh.`,
+		noPois:
+			"Chưa tải lớp POI nên không đếm được điểm nào. Kiểm tra lại kết nối rồi mở lại trang.",
+		noFootfall:
+			"Chưa có số khách, lưu lượng qua lại hay doanh thu. Mọi con số dưới đây là điểm ghi nhận trong một vòng tròn.",
+		countsHeading: "Đếm điểm trong vòng bán kính theo từng tâm",
+		thCenter: "Tâm",
+		thRadius: "Bán kính",
+		thArea: "Diện tích",
+		thTotal: "Đang vẽ",
+		thNamed: "Có tên",
+		sparse: (count: number) =>
+			`Dữ liệu thưa: dưới ${count} điểm cùng ngành trong vòng, chưa đủ để kết luận cạnh tranh thấp.`,
+		gapsHeading: "Khoảng trống dịch vụ trong vòng",
+		gapsNote:
+			"0 nghĩa là không có điểm nào của ngành đó được ghi trong vòng — không chứng minh ngành vắng trên thực địa. Ô trống là thiếu lớp POI.",
+		gapMissing: "Thiếu lớp",
+		gapZero: "0 ghi nhận",
+		thIndustry: "Ngành",
+		namedHeading: (index: number) =>
+			`Điểm cùng ngành có tên, gần tâm ${centerName(index)}`,
+		namedEmpty: "Không có điểm cùng ngành nào có tên trong vòng này.",
+		hypothesesHeading: "Giả thuyết cần kiểm chứng",
+		hypothesesEmpty:
+			"Chưa có tâm nên chưa có giả thuyết. Đặt hai tâm để so hai vòng cùng bán kính.",
+		questionsHeading: "Câu hỏi cho khách và chủ quán",
+		questionsNote:
+			"Đây là câu hỏi để hỏi người, không phải số liệu. Câu trả lời chỉ nhập ở luồng khảo sát hiện có.",
+		writeHeading: "Ghi khảo sát",
+		writeNote:
+			"Trang này không gửi dữ liệu và không có biểu mẫu riêng. Mở luồng khảo sát khách hàng hiện có để nhập câu trả lời.",
+		writeLink: "Mở luồng khảo sát khách hàng",
+		samplesHeading: "Tổng hợp khảo sát trên thiết bị",
+		samplesLoading: "Đang đọc dữ liệu khảo sát lưu trên thiết bị…",
+		samplesConsent:
+			"Chưa có đồng ý lưu cục bộ nên không tổng hợp gì. Bật đồng ý trong luồng khảo sát món ăn để dùng phần này.",
+		samplesScope:
+			"Chọn ít nhất một phường hoặc một tâm để giới hạn phạm vi mẫu. Không có phạm vi thì không hiển thị tổng hợp.",
+		samplesInsufficient: (eligible: number) =>
+			`Chỉ có ${eligible} quan sát hợp lệ, đúng phạm vi và đã xác minh; cần tối thiểu ${customerSampleMinimum} cho mỗi nhóm món. Không hiển thị số tổng hợp.`,
+		samplesCaption: "Giá đã xác minh trong phạm vi đang chọn",
+		thDish: "Món",
+		thUnit: "Đơn vị",
+		thN: "Mẫu n",
+		thMedian: "Trung vị",
+		samplesNote:
+			"Chỉ quan sát đã xác minh, đã đồng ý lưu cục bộ, đúng phường và đúng vòng bán kính. Không có tên người trả lời, không có tên quán, không định vị ai. Mẫu tự chọn không đại diện cho khách Huế.",
+		samplesEligible: (n: number) => `${n} quan sát hợp lệ trong phạm vi này.`,
+	},
+	en: {
+		panelHeading: "Centres, industry and point layers",
+		industryLabel: "Competitor industry",
+		industryNote:
+			"Competitors are recognised by OSM kind code, or by the tourism category; a point's name is never used to guess.",
+		radiusLegend: "Analysis radius",
+		radiusNote:
+			"Four radii for a street cluster: 500 m, 1 km, 2 km, 5 km. Every table below uses the radius you pick.",
+		radiusOutside: (value: string) =>
+			`The selected radius is ${value} km, outside the four proposed steps; the tables still use it.`,
+		modeLegend: "How points are drawn",
+		modes: {
+			heat: "Heatmap",
+			clusters: "Clusters",
+			points: "Single points",
+		},
+		modeNote:
+			"Three ways to draw the same set. Heat and clusters only show density; switch to Single points to open a named place.",
+		sourcesLegend: "Point layers on the map",
+		sourceNote:
+			"The last three are assumed attraction sources, read from the POI group and kind code. They are not visitor counts and do not prove anyone will come.",
+		heritageNote:
+			"Heritage and attractions follow the shared tourism category, which also holds information points and travel agencies; places of worship are not included.",
+		centersLegend: "Two survey centres",
+		noCenters:
+			"No centre yet. The page never takes a geometric centre from the selected ward; place one of the two ways below.",
+		loadExamples: "Load the two public example centres",
+		loadExamplesNote:
+			"Two public places from the POI file, used as comparison anchors; not premises that are for rent.",
+		armPick: "Place a centre by clicking the map",
+		armPickActive: "Waiting for a click on the map to place the centre.",
+		armPickCancel: "Cancel placing a centre",
+		centerFull: "Both centres are set. Remove one before adding another.",
+		centerLabel: (index: number) => `Centre ${centerName(index)}`,
+		selectCenter: (index: number) =>
+			`Show centre ${centerName(index)} on the map`,
+		removeCenter: (index: number) => `Remove centre ${centerName(index)}`,
+		clearCenters: "Clear both centres",
+		centerSummary: (total: number, competitors: number) =>
+			`Drawn ${total} · same industry ${competitors}`,
+		extraCenters: (count: number) =>
+			`${count} extra centre(s) sit outside the two this page analyses. Only the first two are counted.`,
+		dropExtras: "Drop the extra centres",
+		mapHint:
+			"Drag centre A or B on the map to move it; the counts follow the new position.",
+		datasetLine: (pois: string, named: string) =>
+			`Whole file: ${pois} POIs, ${named} with a name. These are rows before any filter, not the number of businesses open today.`,
+		noPois:
+			"The POI layer is not loaded, so nothing can be counted. Check the connection and open the page again.",
+		noFootfall:
+			"No visitor count, passing traffic or revenue. Every figure below is a recorded point inside one circle.",
+		countsHeading: "Points inside the radius, per centre",
+		thCenter: "Centre",
+		thRadius: "Radius",
+		thArea: "Area",
+		thTotal: "Drawn",
+		thNamed: "Named",
+		sparse: (count: number) =>
+			`Sparse data: fewer than ${count} same-industry points inside the circle, not enough to call competition low.`,
+		gapsHeading: "Service gaps inside the circle",
+		gapsNote:
+			"A zero means no point of that industry is recorded in the circle — it does not prove the industry is absent on the ground. An empty cell is a missing POI layer.",
+		gapMissing: "Missing layer",
+		gapZero: "0 recorded",
+		thIndustry: "Industry",
+		namedHeading: (index: number) =>
+			`Named same-industry points near centre ${centerName(index)}`,
+		namedEmpty: "No named same-industry point inside this circle.",
+		hypothesesHeading: "Hypotheses to test",
+		hypothesesEmpty:
+			"No centre yet, so no hypothesis. Set two centres to compare two circles at one radius.",
+		questionsHeading: "Questions for customers and owners",
+		questionsNote:
+			"These are questions to ask people, not figures. Answers are entered only in the existing survey flow.",
+		writeHeading: "Write a survey",
+		writeNote:
+			"This page sends nothing and has no form of its own. Open the existing customer-research flow to enter answers.",
+		writeLink: "Open the customer-research flow",
+		samplesHeading: "On-device survey aggregate",
+		samplesLoading: "Reading the survey data stored on this device…",
+		samplesConsent:
+			"No local-storage consent, so nothing is aggregated. Give consent in the food-survey flow to use this block.",
+		samplesScope:
+			"Pick at least one ward or one centre to scope the sample. Without a scope no aggregate is shown.",
+		samplesInsufficient: (eligible: number) =>
+			`Only ${eligible} verified observations inside this scope; at least ${customerSampleMinimum} are needed per dish group. No aggregate is shown.`,
+		samplesCaption: "Verified prices inside the selected scope",
+		thDish: "Dish",
+		thUnit: "Unit",
+		thN: "Sample n",
+		thMedian: "Median",
+		samplesNote:
+			"Only verified observations, kept with local consent, matching both the ward and the circle. No respondent name, no venue name, nobody located. A self-selected sample does not represent Huế's customers.",
+		samplesEligible: (n: number) => `${n} eligible observations in this scope.`,
+	},
+} as const;
+
+function formatKm(locale: "vi" | "en", value: number): string {
+	return formatNumber(locale, value, { maximumFractionDigits: 2 });
+}
+
+function dishLabel(locale: "vi" | "en", id: string): string {
+	const entry = dish(id);
+	return entry ? entry[locale] : id;
+}
+
+function portionLabel(locale: "vi" | "en", id: string): string {
+	return portions.find((entry) => entry.id === id)?.[locale] ?? id;
+}
+
+function unitLabel(locale: "vi" | "en", id: string): string {
+	return priceUnits.find((entry) => entry.id === id)?.[locale] ?? id;
+}
+
+function vnd(locale: "vi" | "en", value: number): string {
+	return `${formatNumber(locale, value)} ₫`;
+}
+
+/**
+ * Customers & competition: two circles at one radius, counted by source, with
+ * the hypotheses and questions a field visit can answer. The parent owns the
+ * page frame, the data and the AI; this page only shows counts it can name.
+ */
+export function Customers({
+	locale,
+	onlineBasemap,
+	data,
+	scope,
+	update,
+}: StudyProps) {
+	const c = copy[locale];
+	const ids = useId();
+	const [sources, setSources] = useState<SourceToggles>(defaultSources);
+	const [mode, setMode] = useState<PointMode>("clusters");
+	const [active, setActive] = useState(0);
+	const [armed, setArmed] = useState(false);
+	const [store, setStore] = useState<FoodSurveyStore | null>(null);
+
+	useEffect(() => {
+		try {
+			setStore(
+				parseFoodSurvey(window.localStorage.getItem(foodSurveyStorageKey)),
+			);
+		} catch {
+			setStore(null);
+		}
+	}, []);
+
+	const centers = useMemo(() => scope.centers.slice(0, 2), [scope.centers]);
+	const extraCenters = scope.centers.length - centers.length;
+	const activeIndex = Math.min(active, Math.max(0, centers.length - 1));
+
+	const mapData = useMemo(
+		() =>
+			customersMapData(data, scope.industry, sources, centers, scope.radiusKm),
+		[centers, data, scope.industry, scope.radiusKm, sources],
+	);
+	const censuses = useMemo(
+		() =>
+			centers.map((center) =>
+				centerCensus(data, scope.industry, center, scope.radiusKm, allSources),
+			),
+		[data, centers, scope.industry, scope.radiusKm],
+	);
+	const gaps = useMemo(
+		() => serviceGaps(data, centers, scope.radiusKm),
+		[data, centers, scope.radiusKm],
+	);
+	const readout = useMemo(
+		() =>
+			customerReadout({
+				locale,
+				industry: scope.industry,
+				radiusKm: scope.radiusKm,
+				censuses,
+				toggles: sources,
+			}),
+		[censuses, locale, scope.industry, scope.radiusKm, sources],
+	);
+	const samples = useMemo(
+		() =>
+			scopedSurveySamples({
+				observations: store?.observations ?? [],
+				consent: store?.consent === true,
+				data,
+				wards: scope.wards,
+				centers,
+				radiusKm: scope.radiusKm,
+			}),
+		[centers, data, scope.radiusKm, scope.wards, store],
+	);
+	const nearest = useMemo(
+		() =>
+			centers[activeIndex]
+				? namedCompetitors(
+						data,
+						scope.industry,
+						centers[activeIndex],
+						scope.radiusKm,
+					)
+				: [],
+		[activeIndex, centers, data, scope.industry, scope.radiusKm],
+	);
+
+	const pois = data.pois?.features ?? [];
+	const namedTotal = useMemo(
+		() =>
+			pois.filter((feature) => {
+				const name = feature.properties?.name;
+				return typeof name === "string" && name.trim() !== "";
+			}).length,
+		[pois],
+	);
+
+	function setCenters(next: Coordinates[]) {
+		const kept = next.slice(0, 2);
+		update({ centers: kept });
+		setActive((index) => Math.min(index, Math.max(0, kept.length - 1)));
+	}
+
+	function placeCenter(point: Coordinates) {
+		if (centers.length >= 2) return;
+		setCenters([...centers, point]);
+		setArmed(false);
+	}
+
+	function toggle(key: (typeof customerSources)[number]) {
+		setSources((current) => ({ ...current, [key]: !current[key] }));
+	}
+
+	return (
+		<>
+			<div className="study-grid">
+				<StudyMap
+					data={mapData}
+					visible={{ companies: false }}
+					onlineBasemap={onlineBasemap}
+					centers={centers}
+					radiusKm={scope.radiusKm}
+					selectedCodes={scope.wards}
+					pointMode={mode}
+					focus={centers[activeIndex]}
+					zoom={
+						centers[activeIndex] ? 14 - Math.log2(scope.radiusKm / 0.5) : 11
+					}
+					onMovePin={(index, point) =>
+						setCenters(
+							centers.map((center, at) => (at === index ? point : center)),
+						)
+					}
+					onPick={armed ? placeCenter : undefined}
+				/>
+				<section className="study-panel">
+					<h2>{c.panelHeading}</h2>
+
+					<div className="hue-customers-field">
+						<label htmlFor={`${ids}-industry`}>{c.industryLabel}</label>
+						<select
+							id={`${ids}-industry`}
+							value={scope.industry}
+							onChange={(event) => {
+								const value = event.target.value;
+								if (isIndustry(value)) update({ industry: value });
+							}}
+						>
+							{industries.map((industry) => (
+								<option key={industry} value={industry}>
+									{industryLabel(industry, locale)}
+								</option>
+							))}
+						</select>
+						<p className="hue-customers-note">{c.industryNote}</p>
+					</div>
+
+					<fieldset className="hue-customers-field">
+						<legend>{c.radiusLegend}</legend>
+						<div className="study-actions">
+							{customerRadii.map((radius) => (
+								<button
+									key={radius}
+									type="button"
+									aria-pressed={scope.radiusKm === radius}
+									onClick={() => update({ radiusKm: radius })}
+								>
+									{radius < 1
+										? `${formatNumber(locale, radius * 1000)} m`
+										: `${formatNumber(locale, radius)} km`}
+								</button>
+							))}
+						</div>
+						<p className="hue-customers-note">{c.radiusNote}</p>
+						{(customerRadii as readonly number[]).includes(
+							scope.radiusKm,
+						) ? null : (
+							<p className="hue-customers-note" role="status">
+								{c.radiusOutside(formatKm(locale, scope.radiusKm))}
+							</p>
+						)}
+					</fieldset>
+
+					<fieldset className="hue-customers-field">
+						<legend>{c.modeLegend}</legend>
+						<div className="study-actions">
+							{(["heat", "clusters", "points"] as const).map((value) => (
+								<button
+									key={value}
+									type="button"
+									aria-pressed={mode === value}
+									onClick={() => setMode(value)}
+								>
+									{c.modes[value]}
+								</button>
+							))}
+						</div>
+						<p className="hue-customers-note">{c.modeNote}</p>
+					</fieldset>
+
+					<fieldset className="hue-customers-field">
+						<legend>{c.sourcesLegend}</legend>
+						<div className="hue-customers-toggles">
+							{customerSources.map((key) => (
+								<label key={key}>
+									<input
+										type="checkbox"
+										checked={sources[key]}
+										onChange={() => toggle(key)}
+									/>
+									<span>{sourceLabels[key][locale]}</span>
+								</label>
+							))}
+						</div>
+						<p className="hue-customers-note">{c.sourceNote}</p>
+						<p className="hue-customers-note">{c.heritageNote}</p>
+					</fieldset>
+
+					<fieldset className="hue-customers-field">
+						<legend>{c.centersLegend}</legend>
+						{centers.length === 0 ? (
+							<p className="hue-customers-note" role="status">
+								{c.noCenters}
+							</p>
+						) : null}
+						<ul className="hue-customers-centers">
+							{centers.map((center, index) => (
+								<li key={`${center.lon},${center.lat}`}>
+									<button
+										type="button"
+										aria-pressed={activeIndex === index}
+										onClick={() => setActive(index)}
+										title={c.selectCenter(index)}
+									>
+										{c.centerLabel(index)}
+									</button>
+									<span>
+										{c.centerSummary(
+											censuses[index]?.total ?? 0,
+											censuses[index]?.counts.industry ?? 0,
+										)}
+									</span>
+									<button
+										type="button"
+										onClick={() =>
+											setCenters(centers.filter((_, at) => at !== index))
+										}
+									>
+										{c.removeCenter(index)}
+									</button>
+								</li>
+							))}
+						</ul>
+						<div className="study-actions">
+							{centers.length === 0 ? (
+								<button
+									type="button"
+									onClick={() => setCenters(demoCenters.slice(0, 2))}
+								>
+									{c.loadExamples}
+								</button>
+							) : null}
+							{centers.length < 2 ? (
+								<button
+									type="button"
+									aria-pressed={armed}
+									onClick={() => setArmed((value) => !value)}
+								>
+									{armed ? c.armPickCancel : c.armPick}
+								</button>
+							) : null}
+							{centers.length > 0 ? (
+								<button type="button" onClick={() => setCenters([])}>
+									{c.clearCenters}
+								</button>
+							) : null}
+						</div>
+						{armed ? (
+							<p className="hue-customers-note" role="status">
+								{c.armPickActive}
+							</p>
+						) : null}
+						{centers.length === 0 ? (
+							<p className="hue-customers-note">{c.loadExamplesNote}</p>
+						) : (
+							<p className="hue-customers-note">{c.mapHint}</p>
+						)}
+						{centers.length >= 2 ? (
+							<p className="hue-customers-note">{c.centerFull}</p>
+						) : null}
+						{extraCenters > 0 ? (
+							<>
+								<p className="hue-customers-note" role="status">
+									{c.extraCenters(extraCenters)}
+								</p>
+								<div className="study-actions">
+									<button
+										type="button"
+										onClick={() =>
+											update({ centers: scope.centers.slice(0, 2) })
+										}
+									>
+										{c.dropExtras}
+									</button>
+								</div>
+							</>
+						) : null}
+					</fieldset>
+
+					<p className="hue-customers-note">
+						{c.datasetLine(
+							formatNumber(locale, pois.length),
+							formatNumber(locale, namedTotal),
+						)}
+					</p>
+					<p className="hue-customers-note">{c.noFootfall}</p>
+				</section>
+			</div>
+
+			{pois.length === 0 ? (
+				<section className="study-section">
+					<p role="status">{c.noPois}</p>
+				</section>
+			) : null}
+
+			<section className="study-section">
+				<h2>{c.countsHeading}</h2>
+				<div className="study-table">
+					<table className="hue-customers-table">
+						<thead>
+							<tr>
+								<th scope="col">{c.thCenter}</th>
+								<th scope="col">{c.thRadius}</th>
+								<th scope="col">{c.thArea}</th>
+								{customerSources.map((key) => (
+									<th key={key} scope="col">
+										{sourceLabels[key][locale]}
+									</th>
+								))}
+								<th scope="col">{c.thTotal}</th>
+								<th scope="col">{c.thNamed}</th>
+							</tr>
+						</thead>
+						<tbody>
+							{centers.map((center, index) => {
+								const census = censuses[index];
+								return (
+									<tr key={`${center.lon},${center.lat}`}>
+										<th scope="row">{c.centerLabel(index)}</th>
+										<td>{formatNumber(locale, census?.radiusKm ?? 0)} km</td>
+										<td>{formatArea(census?.areaKm2 ?? 0, locale)}</td>
+										{customerSources.map((key) => (
+											<td key={key}>
+												{formatNumber(locale, census?.counts[key] ?? 0)}
+											</td>
+										))}
+										<td>{formatNumber(locale, census?.total ?? 0)}</td>
+										<td>{formatNumber(locale, census?.named ?? 0)}</td>
+									</tr>
+								);
+							})}
+						</tbody>
+					</table>
+				</div>
+				{centers.length === 0 ? <p>{c.noCenters}</p> : null}
+				{censuses.some((census) => census.sparse) ? (
+					<p className="hue-customers-note" role="status">
+						{c.sparse(competitorSampleMinimum)}
+					</p>
+				) : null}
+			</section>
+
+			<section className="study-section">
+				<h2>{c.gapsHeading}</h2>
+				{centers.length === 0 ? <p>{c.noCenters}</p> : null}
+				<div className="study-table" hidden={centers.length === 0}>
+					<table className="hue-customers-table">
+						<thead>
+							<tr>
+								<th scope="col">{c.thIndustry}</th>
+								{centers.map((_, index) => (
+									<th key={centerName(index)} scope="col">
+										{c.centerLabel(index)}
+									</th>
+								))}
+							</tr>
+						</thead>
+						<tbody>
+							{gaps.map((row) => (
+								<tr key={row.industry}>
+									<th scope="row">{industryLabel(row.industry, locale)}</th>
+									{row.counts.map((value: number | null, index: number) => (
+										<td key={centerName(index)}>
+											{value === null
+												? c.gapMissing
+												: value === 0
+													? c.gapZero
+													: formatNumber(locale, value)}
+										</td>
+									))}
+								</tr>
+							))}
+						</tbody>
+					</table>
+				</div>
+				<p className="hue-customers-note">{c.gapsNote}</p>
+			</section>
+
+			{centers[activeIndex] ? (
+				<section className="study-section">
+					<h2>{c.namedHeading(activeIndex)}</h2>
+					{nearest.length === 0 ? (
+						<p>{c.namedEmpty}</p>
+					) : (
+						<ul className="hue-customers-named">
+							{nearest.map((row) => (
+								<li key={row.id}>
+									<span>{row.name}</span>
+									<span>{formatDistance(row.distanceKm, locale)}</span>
+								</li>
+							))}
+						</ul>
+					)}
+				</section>
+			) : null}
+
+			<section className="study-section">
+				<h2>{c.hypothesesHeading}</h2>
+				{readout.hypotheses.length === 0 ? (
+					<p>{c.hypothesesEmpty}</p>
+				) : (
+					<ul>
+						{readout.hypotheses.map((line) => (
+							<li key={line}>{line}</li>
+						))}
+					</ul>
+				)}
+				<h3>{c.questionsHeading}</h3>
+				<ul>
+					{readout.questions.map((line) => (
+						<li key={line}>{line}</li>
+					))}
+				</ul>
+				<p className="hue-customers-note">{c.questionsNote}</p>
+			</section>
+
+			<section className="study-section">
+				<h2>{c.writeHeading}</h2>
+				<p className="hue-customers-note">{c.writeNote}</p>
+				<div className="study-actions">
+					<a href="/customer-research">{c.writeLink}</a>
+				</div>
+			</section>
+
+			<section className="study-section">
+				<h2>{c.samplesHeading}</h2>
+				<SampleBlock
+					locale={locale}
+					samples={samples}
+					loading={store === null}
+				/>
+			</section>
+		</>
+	);
+}
+
+function SampleBlock({
+	locale,
+	samples,
+	loading,
+}: {
+	locale: "vi" | "en";
+	samples: ScopedSamples;
+	loading: boolean;
+}) {
+	const c = copy[locale];
+	if (loading) {
+		return (
+			<p className="hue-customers-note" role="status">
+				{c.samplesLoading}
+			</p>
+		);
+	}
+	if (samples.status === "consent") return <p>{c.samplesConsent}</p>;
+	if (samples.status === "scope") return <p>{c.samplesScope}</p>;
+	if (samples.status === "insufficient") {
+		return (
+			<>
+				<p role="status">{c.samplesInsufficient(samples.eligible)}</p>
+				<p className="hue-customers-note">{c.samplesNote}</p>
+			</>
+		);
+	}
+	return (
+		<>
+			<p className="hue-customers-note">
+				{c.samplesEligible(samples.eligible)}
+			</p>
+			<div className="study-table">
+				<table className="hue-customers-table">
+					<caption className="hue-customers-caption">
+						{c.samplesCaption}
+					</caption>
+					<thead>
+						<tr>
+							<th scope="col">{c.thDish}</th>
+							<th scope="col">{c.thUnit}</th>
+							<th scope="col">{c.thN}</th>
+							<th scope="col">{c.thMedian}</th>
+						</tr>
+					</thead>
+					<tbody>
+						{samples.rows.map((row) => (
+							<tr key={`${row.dishId}|${row.portion}|${row.unit}`}>
+								<th scope="row">
+									{dishLabel(locale, row.dishId)} ·{" "}
+									{portionLabel(locale, row.portion)}
+								</th>
+								<td>{unitLabel(locale, row.unit)}</td>
+								<td>{formatNumber(locale, row.n)}</td>
+								<td>{vnd(locale, row.medianVnd)}</td>
+							</tr>
+						))}
+					</tbody>
+				</table>
+			</div>
+			<p className="hue-customers-note">{c.samplesNote}</p>
+		</>
+	);
+}

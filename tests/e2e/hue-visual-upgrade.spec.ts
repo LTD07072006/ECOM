@@ -679,7 +679,7 @@ test("The basemap switcher offers four modes and switching them keeps the six la
 
 /* ------------------------------------------------------ §6.3 directions */
 
-test("Directions draw a real route from a locally answered endpoint", async ({
+test("Directions ask for a real route the moment the panel opens", async ({
 	browser,
 }) => {
 	test.setTimeout(240_000);
@@ -703,8 +703,10 @@ test("Directions draw a real route from a locally answered endpoint", async ({
 		.click();
 	const panel = page.locator(".hue-directions");
 	await expect(panel).toBeVisible();
-	await panel.getByRole("button", { name: "Chỉ đường", exact: true }).click();
 
+	// FIX-06: opening the panel asks for the real route on the published default
+	// preset, so the reader never presses a button to leave the estimate. The
+	// line is drawn without a submit press of any kind.
 	const result = panel.locator(".hue-directions-result");
 	await expect(result).toHaveClass(/is-live/, { timeout: 30_000 });
 	await expect(result.locator(".hue-directions-summary")).toContainText(
@@ -713,12 +715,14 @@ test("Directions draw a real route from a locally answered endpoint", async ({
 	await expect(result.locator(".hue-directions-summary")).toContainText("~22");
 	await expect(result).not.toHaveClass(/is-estimate/);
 
-	// The request carries a published record id and a preset origin: no provider,
-	// no coordinate, no token from the client.
+	// The opening request carries a published record id and a preset origin: no
+	// provider, no coordinate, no token from the client — and exactly one request
+	// per open, so the automatic call cannot become a retry loop.
 	expect(bodies).toHaveLength(1);
 	const body = JSON.parse(bodies[0]) as Record<string, unknown>;
 	expect(Object.keys(body).sort()).toEqual(["destinationId", "originId"]);
 	expect(body.destinationId).toBe("node/5614454822");
+	expect(body.originId).toBe("truong-tien");
 
 	await panel.getByRole("button", { name: "Xoá tuyến", exact: true }).click();
 	await expect(page.locator(".hue-directions-result")).toHaveCount(0);

@@ -276,6 +276,11 @@ export function HueWorkspace({
 	const field = work.mode !== "map";
 	const drawing = work.mode === "sites";
 	const vi = locale === "vi";
+	// FIX-02: one left dock, one overlay corner. On the map the directions panel
+	// replaces the place card in the dock and the corner keeps the story tour; in a
+	// field mode the corner carries whichever of the two the reader opened.
+	const dockedDirections = !field && Boolean(directions.target);
+	const cornerTools = field ? Boolean(directions.target) : !directions.target;
 	const [poiMode, setPoiMode] = useState<PoiMode>("points");
 	const [industryKind, setIndustryKind] = useState("");
 	const [compare, setCompare] = useState<string[]>([]);
@@ -683,6 +688,8 @@ export function HueWorkspace({
 		document.querySelector(".hue-stage")?.scrollIntoView({ block: "center" });
 	const openMode = (next: FieldMode) => {
 		if (tourView) endTour();
+		// FIX-02: a panel opened on the map never stays stuck over another mode.
+		if (next !== "map" && directions.target) closeDirections();
 		if (next === "map") setSelection(reconcileSelection(selection, visible));
 		work.changeMode(next);
 		if (next !== "map")
@@ -1058,21 +1065,9 @@ export function HueWorkspace({
 										/>
 									</details>
 								)}
-								{(!field || directions.target) && (
-									<div
-										className="hue-route-tools"
-										style={{
-											position: "absolute",
-											zIndex: 3,
-											insetInlineEnd: "0.5rem",
-											insetBlockEnd: "var(--hue-route-bottom, 3rem)",
-											display: "grid",
-											gap: "0.4rem",
-											justifyItems: "end",
-											maxInlineSize: "min(26rem, calc(100% - 1rem))",
-										}}
-									>
-										{directions.target ? (
+								{cornerTools && (
+									<div className="hue-route-tools">
+										{field ? (
 											<>
 												{directions.picking ? (
 													<p className="hue-hint" role="status">
@@ -1081,17 +1076,19 @@ export function HueWorkspace({
 															: "Tap the map to pick a starting point. Esc cancels."}
 													</p>
 												) : null}
-												<HueDirections
-													key={directions.target.id}
-													destination={directions.target}
-													locale={locale}
-													pickedOrigin={directions.picked}
-													onPickOrigin={map ? directions.pick : undefined}
-													onRoute={(route) =>
-														setRouteLine(route ? hueRouteLineOf(route) : null)
-													}
-													onClose={closeDirections}
-												/>
+												{directions.target ? (
+													<HueDirections
+														key={directions.target.id}
+														destination={directions.target}
+														locale={locale}
+														pickedOrigin={directions.picked}
+														onPickOrigin={map ? directions.pick : undefined}
+														onRoute={(route) =>
+															setRouteLine(route ? hueRouteLineOf(route) : null)
+														}
+														onClose={closeDirections}
+													/>
+												) : null}
 											</>
 										) : (
 											<>
@@ -1128,45 +1125,78 @@ export function HueWorkspace({
 							}
 						/>
 					)}
-					<HueDetailPanel
-						selection={selection}
-						visible={shown}
-						collections={displayed}
-						raw={collections}
-						centers={effectiveCenters}
-						radiusKm={radiusKm}
-						onScan={scanSelection}
-						onDirections={openDirections}
-						points={field ? collections : points}
-						wardFilters={field ? initialWards : wardFilters}
-						unobstructed={field}
-						actions={
-							field && selection ? (
-								<div className="hue-field-nav">
-									{coordinatesOf(selection.feature) && (
+					{dockedDirections && directions.target ? (
+						<section
+							className="hue-dock"
+							aria-label={vi ? "Bảng chỉ đường" : "Directions panel"}
+						>
+							<button
+								type="button"
+								className="hue-dock-back"
+								onClick={closeDirections}
+							>
+								{vi ? "← Quay lại thẻ" : "← Back to the place card"}
+							</button>
+							{directions.picking ? (
+								<p className="hue-hint" role="status">
+									{vi
+										? "Chạm bản đồ để chọn điểm xuất phát. Esc để huỷ."
+										: "Tap the map to pick a starting point. Esc cancels."}
+								</p>
+							) : null}
+							<HueDirections
+								key={directions.target.id}
+								destination={directions.target}
+								locale={locale}
+								pickedOrigin={directions.picked}
+								onPickOrigin={map ? directions.pick : undefined}
+								onRoute={(route) =>
+									setRouteLine(route ? hueRouteLineOf(route) : null)
+								}
+								onClose={closeDirections}
+							/>
+						</section>
+					) : (
+						<HueDetailPanel
+							selection={selection}
+							visible={shown}
+							collections={displayed}
+							raw={collections}
+							centers={effectiveCenters}
+							radiusKm={radiusKm}
+							onScan={scanSelection}
+							onDirections={openDirections}
+							points={field ? collections : points}
+							wardFilters={field ? initialWards : wardFilters}
+							unobstructed={field}
+							actions={
+								field && selection ? (
+									<div className="hue-field-nav">
+										{coordinatesOf(selection.feature) && (
+											<button
+												type="button"
+												disabled={work.sites.pins.length >= 3}
+												onClick={addPick}
+											>
+												{vi ? "Thêm vào so sánh" : "Add to comparison"}
+											</button>
+										)}
 										<button
 											type="button"
-											disabled={work.sites.pins.length >= 3}
-											onClick={addPick}
+											onClick={() => work.discovery.onSave(selection)}
 										>
-											{vi ? "Thêm vào so sánh" : "Add to comparison"}
+											{vi ? "Lưu vào hộ chiếu" : "Save to passport"} ·{" "}
+											{work.discovery.saved.length}
 										</button>
-									)}
-									<button
-										type="button"
-										onClick={() => work.discovery.onSave(selection)}
-									>
-										{vi ? "Lưu vào hộ chiếu" : "Save to passport"} ·{" "}
-										{work.discovery.saved.length}
-									</button>
-								</div>
-							) : null
-						}
-						onClear={clearSelection}
-						onSelect={selectFeature}
-						sheet={sheet}
-						onSheet={setSheet}
-					/>
+									</div>
+								) : null
+							}
+							onClear={clearSelection}
+							onSelect={selectFeature}
+							sheet={sheet}
+							onSheet={setSheet}
+						/>
+					)}
 				</div>
 			</div>
 

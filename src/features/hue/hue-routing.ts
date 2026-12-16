@@ -104,6 +104,18 @@ export type HueRouteBody = {
 	origin?: HueRouteCoordinates;
 };
 
+/**
+ * The body the directions panel sends the moment it opens: the published
+ * default origin, by id, and the destination record id. Nothing else — no
+ * coordinate, no provider, no token. `null` when the sight catalogue carries no
+ * preset, so a page without that file never sends a half-built request.
+ */
+export function hueRouteOpenBody(destinationId: string): HueRouteBody | null {
+	const preset = hueRoutePresets[0];
+	if (!preset) return null;
+	return { destinationId, originId: preset.id };
+}
+
 export function coordinatePair(value: unknown): HueRouteCoordinates | null {
 	if (!Array.isArray(value) || value.length !== 2) return null;
 	const longitude = Number(value[0]);

@@ -423,6 +423,14 @@ export function HueDetailPanel({
 						))}
 					</p>
 				) : null}
+				{shown && card ? (
+					<PlaceCardHead
+						selection={shown}
+						radiusKm={radiusKm}
+						onDirections={onDirections}
+						onScan={onScan}
+					/>
+				) : null}
 			</header>
 			<div className="hue-detail-body" id="hue-detail-body">
 				{!selection ? (
@@ -433,13 +441,11 @@ export function HueDetailPanel({
 					<>
 						{actions}
 						{card ? (
-							<PlaceCard
+							<PlaceCardCircle
 								selection={shown}
 								layers={raw ?? collections}
 								centers={centers}
 								radiusKm={radiusKm}
-								onDirections={onDirections}
-								onScan={onScan}
 							/>
 						) : null}
 						<SelectionDetail
@@ -640,38 +646,26 @@ const cardCopy = {
 } as const;
 
 /**
- * The card above the facts: the place's own media, its quick actions and, when
- * the live circle is this place's own, what the circle holds. A ward or a road
- * has no card: its figures already name what they describe.
+ * FIX-05: the pinned top of the card — the compact cover and the four quick
+ * actions — lives in the detail header, above the scrolling body, so the
+ * buttons are on screen the moment a place is selected. A ward or a road has no
+ * card: its figures already name what they describe.
  */
-function PlaceCard({
+function PlaceCardHead({
 	selection,
-	layers,
-	centers,
 	radiusKm,
 	onDirections,
 	onScan,
 }: {
 	selection: Selection;
-	layers: Data;
-	centers: readonly Coordinates[];
 	radiusKm: number | null;
 	onDirections?: (selection: Selection) => void;
 	onScan?: (km: number) => void;
 }) {
 	const locale = useLocale();
-	const text = cardCopy[locale];
 	if (selection.dataset !== "pois" && selection.dataset !== "companies")
 		return null;
 	const at = coordinatesOf(selection.feature);
-	// Only a circle centred on this place describes this place; one centred
-	// elsewhere is another place's figure and never borrows this heading.
-	const circle =
-		at && radiusKm !== null && centers.some((center) => samePlace(center, at))
-			? at
-			: null;
-	const distance = radiusKm === null ? "" : formatDistance(radiusKm, locale);
-
 	return (
 		<div className="hue-place-card">
 			<div className="hue-place-cover">
@@ -685,17 +679,39 @@ function PlaceCard({
 					onScan={onScan}
 				/>
 			) : null}
-			{circle && radiusKm !== null ? (
-				<section className="hue-place-circle">
-					<h3>{text.circle(distance)}</h3>
-					<RadiusBreakdownChart
-						data={layers}
-						center={circle}
-						radiusKm={radiusKm}
-					/>
-				</section>
-			) : null}
 		</div>
+	);
+}
+
+/**
+ * What the live circle holds, when that circle is this place's own. It stays in
+ * the scrolling body: the pinned head only carries what a reader acts on.
+ */
+function PlaceCardCircle({
+	selection,
+	layers,
+	centers,
+	radiusKm,
+}: {
+	selection: Selection;
+	layers: Data;
+	centers: readonly Coordinates[];
+	radiusKm: number | null;
+}) {
+	const locale = useLocale();
+	const text = cardCopy[locale];
+	if (selection.dataset !== "pois" && selection.dataset !== "companies")
+		return null;
+	const at = coordinatesOf(selection.feature);
+	// Only a circle centred on this place describes this place; one centred
+	// elsewhere is another place's figure and never borrows this heading.
+	if (!at || radiusKm === null) return null;
+	if (!centers.some((center) => samePlace(center, at))) return null;
+	return (
+		<section className="hue-place-circle">
+			<h3>{text.circle(formatDistance(radiusKm, locale))}</h3>
+			<RadiusBreakdownChart data={layers} center={at} radiusKm={radiusKm} />
+		</section>
 	);
 }
 

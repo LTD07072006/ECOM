@@ -215,3 +215,16 @@
 .hue-compare-table tbody tr:last-child td {
 	border-block-end: 0;
 }
+
+/* FIX-01: the 40-row ranking scrolls inside its own frame instead of dragging
+   the whole pane to 1 411 px, and its head stays put while it scrolls. */
+.hue-compare-pane:last-child .hue-compare-scroll {
+	max-block-size: min(30rem, 58dvh);
+	overflow: auto;
+}
+
+.hue-compare-pane:last-child .hue-compare-table thead th {
+	position: sticky;
+	inset-block-start: 0;
+	z-index: 2;
+}

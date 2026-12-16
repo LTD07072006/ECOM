@@ -117,7 +117,10 @@ export function hueWardExtrusionFeatures(
 			const code = String(properties.code || properties.id || "");
 			return {
 				...feature,
-				properties: { ...properties, hueHeight: heights.get(code) ?? 0 },
+				properties: {
+					...properties,
+					hueHeight: properties.hueHeight ?? heights.get(code) ?? 0,
+				},
 			};
 		}),
 	};

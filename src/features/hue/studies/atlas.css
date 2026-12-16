@@ -1,0 +1,260 @@
+/* Huế study — Atlas of the 40 published units: one map, one panel, one table. */
+.hue-atlas {
+	--atlas-rule: var(--lane-rule);
+	--atlas-ink-3: var(--lane-ink-3);
+	display: grid;
+	gap: 0.875rem;
+	color: var(--lane-ink);
+	font-size: 0.8125rem;
+	line-height: 1.45;
+}
+
+.hue-atlas h2,
+.hue-atlas h3 {
+	margin: 0;
+	font-weight: 600;
+	letter-spacing: 0.02em;
+}
+
+.hue-atlas h2 {
+	font-size: 0.9375rem;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+}
+
+.hue-atlas h3 {
+	font-size: 0.8438rem;
+}
+
+.hue-atlas .hue-hint {
+	margin: 0.125rem 0 0;
+	max-width: 78ch;
+	color: var(--atlas-ink-3);
+	font-size: 0.78125rem;
+}
+
+.hue-atlas-metrics {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.375rem;
+	margin-top: 0.5rem;
+}
+
+.hue-atlas-metrics button {
+	padding: 0.3125rem 0.5625rem;
+	border: 1px solid var(--atlas-rule);
+	border-radius: calc(var(--lane-radius) / 2);
+	background: transparent;
+	color: inherit;
+	font-size: 0.75rem;
+	line-height: 1.25;
+	cursor: pointer;
+}
+
+.hue-atlas-metrics button[aria-pressed="true"] {
+	border-color: var(--lane-rule-strong);
+	background: var(--lane-rule);
+	font-weight: 600;
+}
+
+.hue-atlas-metrics button:disabled {
+	opacity: 0.55;
+	cursor: not-allowed;
+}
+
+.hue-atlas-3d {
+	margin-top: 0.5rem;
+}
+
+.hue-atlas-legend {
+	display: grid;
+	gap: 0.1875rem;
+	margin: 0.375rem 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.hue-atlas-legend li {
+	display: grid;
+	grid-template-columns: 0.875rem minmax(0, 1fr) auto;
+	align-items: center;
+	gap: 0.4375rem;
+	font-variant-numeric: tabular-nums;
+}
+
+.hue-atlas-swatch {
+	display: inline-block;
+	width: 0.875rem;
+	height: 0.875rem;
+	border: 1px solid rgb(0 0 0 / 12%);
+	border-radius: 3px;
+}
+
+.hue-atlas-count {
+	color: var(--atlas-ink-3);
+	font-size: 0.75rem;
+}
+
+.hue-atlas-rules {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+	gap: 0.5rem;
+	margin-top: 0.5rem;
+}
+
+.hue-atlas-rules .hue-toggle {
+	grid-column: 1 / -1;
+}
+
+.hue-atlas-excluded,
+.hue-atlas-chips,
+.hue-atlas-shortlist {
+	display: grid;
+	gap: 0.375rem;
+	margin: 0.5rem 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.hue-atlas-excluded li {
+	padding-left: 0.625rem;
+	border-left: 2px solid var(--atlas-rule);
+	color: var(--atlas-ink-3);
+}
+
+.hue-atlas-excluded strong {
+	color: var(--lane-ink);
+	font-weight: 600;
+}
+
+.hue-atlas-chips {
+	grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+}
+
+.hue-atlas-chips li {
+	display: flex;
+	align-items: center;
+	gap: 0.25rem;
+	padding: 0.1875rem 0.4375rem;
+	border: 1px solid var(--atlas-rule);
+	border-radius: calc(var(--lane-radius) / 2);
+}
+
+.hue-atlas-chips li > button:first-child {
+	flex: 1 1 auto;
+	min-width: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+
+.hue-atlas-shortlist {
+	grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+}
+
+.hue-atlas-shortlist > li {
+	display: grid;
+	gap: 0.375rem;
+	padding: 0.5rem 0.625rem;
+	border: 1px solid var(--atlas-rule);
+	border-radius: var(--lane-radius);
+	background: var(--lane-card);
+}
+
+.hue-atlas-shortlist-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.375rem;
+}
+
+.hue-atlas-shortlist textarea {
+	width: 100%;
+	resize: vertical;
+	font: inherit;
+}
+
+.hue-atlas table {
+	width: 100%;
+	border-collapse: collapse;
+	font-variant-numeric: tabular-nums;
+}
+
+.hue-atlas caption {
+	caption-side: bottom;
+	padding-top: 0.375rem;
+	color: var(--atlas-ink-3);
+	font-size: 0.75rem;
+	text-align: left;
+}
+
+.hue-atlas th,
+.hue-atlas td {
+	padding: 0.3125rem 0.5rem;
+	border-bottom: 1px solid var(--atlas-rule);
+	text-align: left;
+	vertical-align: top;
+}
+
+.hue-atlas thead th {
+	font-size: 0.75rem;
+	letter-spacing: 0.02em;
+	text-transform: uppercase;
+	color: var(--atlas-ink-3);
+	white-space: nowrap;
+}
+
+.hue-atlas tbody th {
+	font-weight: 500;
+}
+
+.hue-atlas tbody th > button {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: left;
+	text-decoration: underline dotted;
+	cursor: pointer;
+}
+
+.hue-atlas tbody td button {
+	padding: 0.1875rem 0.4375rem;
+	border: 1px solid var(--atlas-rule);
+	border-radius: calc(var(--lane-radius) / 2);
+	background: transparent;
+	color: inherit;
+	font-size: 0.75rem;
+	cursor: pointer;
+}
+
+.hue-atlas tbody td button[aria-pressed="true"] {
+	border-color: var(--lane-rule-strong);
+	background: var(--lane-rule);
+	font-weight: 600;
+}
+
+.hue-atlas tbody tr:last-child th,
+.hue-atlas tbody tr:last-child td {
+	border-bottom: 0;
+}
+
+@media (max-width: 640px) {
+	.hue-atlas {
+		font-size: 0.78125rem;
+	}
+
+	.hue-atlas th,
+	.hue-atlas td {
+		padding: 0.25rem 0.375rem;
+	}
+
+	.hue-atlas-shortlist {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}

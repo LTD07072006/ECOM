@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { type ComponentProps, createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
@@ -193,8 +195,12 @@ describe("place card cover", () => {
 		expect(card).toContain("/hue/sights/ngo-mon.webp");
 		// One photograph only: the facts never repeat the cover.
 		expect(card.match(/hue-sight-photo/g) ?? []).toHaveLength(1);
-		// The cover leads the scrolling body, before the facts.
+		// FIX-05: the cover is pinned in the detail head, before the scrolling
+		// body and before the facts, so the action row is never scrolled away.
 		expect(card.indexOf("hue-place-cover")).toBeGreaterThan(
+			card.indexOf('class="hue-detail-head"'),
+		);
+		expect(card.indexOf("hue-place-cover")).toBeLessThan(
 			card.indexOf('id="hue-detail-body"'),
 		);
 		expect(card.indexOf("hue-place-cover")).toBeLessThan(
@@ -350,12 +356,25 @@ describe("place card keeps the sheet contract", () => {
 		expect(html).not.toContain("hue-chart-breakdown");
 	});
 
-	test("keeps the cover out of the collapsed pill", () => {
+	test("keeps the collapsed phone pill to its headings", () => {
 		const collapsed = renderCard("vi", { sheet: "collapsed" });
 		expect(collapsed).toContain('aria-controls="hue-detail-body"');
 		expect(collapsed).toContain('aria-expanded="false"');
-		expect(collapsed.indexOf("hue-place-cover")).toBeGreaterThan(
+		// FIX-05 pins the cover in the head; the collapsed pill hides it through
+		// the stylesheet and keeps the action row the reader came for.
+		expect(collapsed.indexOf("hue-place-cover")).toBeLessThan(
 			collapsed.indexOf('id="hue-detail-body"'),
+		);
+		expect(collapsed).toContain("hue-place-actions");
+		const css = readFileSync(
+			join(import.meta.dir, "../../src/app/styles/hue-place-card.css"),
+			"utf8",
+		);
+		expect(css).toContain(
+			'.hue-detail[data-sheet="collapsed"] .hue-place-cover {',
+		);
+		expect(css).toMatch(
+			/@media \(max-width: 63\.999rem\) \{[\s\S]*?\.hue-detail\[data-sheet="collapsed"\] \.hue-place-cover \{\s*display: none;/,
 		);
 	});
 

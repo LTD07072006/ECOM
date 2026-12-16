@@ -43,7 +43,7 @@ const copy = {
 		labelsToggle: "Bật, tắt nhãn địa danh",
 		categories: "Nhóm thị trường",
 		categoryHint:
-			"Chỉ hiện địa điểm có tên. Phân tích vẫn tính cả điểm chưa có tên. Biểu tượng theo ngành từ mức 12; điểm kinh doanh mẫu từ mức 13.",
+			"Chỉ hiện địa điểm có tên. Phân tích vẫn tính cả điểm chưa có tên. Biểu tượng theo ngành từ mức 12; điểm kinh doanh mẫu gộp thành cụm từ mức 13 và hiện riêng từ mức 14,5, tên hiện từ mức 15,5.",
 		labelsOn: "Nhãn: bật",
 		labelsOff: "Nhãn: tắt",
 		basemapToggle: "Đổi nền bản đồ",
@@ -83,7 +83,7 @@ const copy = {
 		labelsToggle: "Turn place labels on or off",
 		categories: "Market categories",
 		categoryHint:
-			"Only named places are shown. Analyses still count unnamed places. Industry pins appear from zoom 12, sample business sites from zoom 13.",
+			"Only named places are shown. Analyses still count unnamed places. Industry pins appear from zoom 12; sample business sites cluster from 13, stand alone from 14.5 and are named from 15.5.",
 		labelsOn: "Labels: on",
 		labelsOff: "Labels: off",
 		basemapToggle: "Change the basemap",

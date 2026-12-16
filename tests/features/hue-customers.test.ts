@@ -1,0 +1,481 @@
+import { describe, expect, test } from "bun:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import type { FoodObservation } from "../../src/features/hue/food-survey";
+import type { Data } from "../../src/features/hue/model";
+import type { Coordinates } from "../../src/features/hue/points";
+import {
+	centerCensus,
+	centerName,
+	customerRadii,
+	customerReadout,
+	customersMapData,
+	defaultSources,
+	namedCompetitors,
+	scopedSurveySamples,
+	serviceGaps,
+	sourceBucket,
+	type SourceToggles,
+} from "../../src/features/hue/studies/customers-analysis";
+import { Customers } from "../../src/features/hue/studies/Customers";
+import type { StudyScope } from "../../src/features/hue/studies/study";
+
+/* --------------------------------------------------------------- fixtures */
+
+const A: Coordinates = { lon: 107.56, lat: 16.45 };
+const B: Coordinates = { lon: 107.6, lat: 16.47 };
+/** Degrees of latitude in a kilometre, close enough for a circle fixture. */
+const kmPerLat = 111.195;
+
+function northOf(center: Coordinates, km: number): Coordinates {
+	return { lon: center.lon, lat: center.lat + km / kmPerLat };
+}
+
+function point(
+	id: string,
+	name: string,
+	kind: string,
+	coordinates: Coordinates,
+	ward = "19789",
+): GeoJSON.Feature {
+	return {
+		type: "Feature",
+		geometry: {
+			type: "Point",
+			coordinates: [coordinates.lon, coordinates.lat],
+		},
+		properties: { id, name, kind, ward },
+	};
+}
+
+function collection(features: GeoJSON.Feature[]): GeoJSON.FeatureCollection {
+	return { type: "FeatureCollection", features };
+}
+
+const pois = collection([
+	point("cafe-1", "Cà phê Một", "cafe", northOf(A, 0.2)),
+	point("cafe-2", "", "cafe", northOf(A, 0.4)),
+	point("cafe-3", "Cà phê Xa", "cafe", northOf(A, 2)),
+	point("hotel-1", "Khách sạn Một", "hotel", northOf(A, 0.1)),
+	point("school-1", "Trường Một", "school", northOf(A, 0.1)),
+	point("museum-1", "Bảo tàng Một", "museum", northOf(A, 0.1)),
+	point("cafe-b", "Cà phê B", "cafe", northOf(B, 0.2)),
+	point("cafe-b2", "Cà phê B hai", "cafe", northOf(B, 0.3)),
+	point("hotel-b", "Khách sạn B", "hotel", northOf(B, 0.35)),
+]);
+
+const data: Data = {
+	pois,
+	wards: collection([]),
+	city: collection([]),
+};
+
+const allOn: SourceToggles = {
+	industry: true,
+	lodging: true,
+	education: true,
+	heritage: true,
+};
+
+function observation(
+	overrides: Partial<FoodObservation> & { placeId: string },
+): FoodObservation {
+	return {
+		id: overrides.id ?? `obs-${overrides.placeId}-${overrides.priceVnd ?? 0}`,
+		placeName: "private place name",
+		ward: "19789",
+		dishId: "bun-bo",
+		priceVnd: 45000,
+		portion: "vua",
+		unit: "to",
+		observedOn: "2026-12-10",
+		serving: null,
+		evidence: { kind: "thuc-dia", note: "menu on the wall" },
+		chay: null,
+		brand: null,
+		note: "",
+		...overrides,
+	} as FoodObservation;
+}
+
+/* ------------------------------------------------------------------ radii */
+
+describe("customer radii", () => {
+	test("the four proposed radii are 500 m to 5 km", () => {
+		expect(customerRadii).toEqual([0.5, 1, 2, 5]);
+	});
+
+	test("only the industry is on by default", () => {
+		expect(defaultSources).toEqual({
+			industry: true,
+			lodging: false,
+			education: false,
+			heritage: false,
+		});
+	});
+});
+
+/* ----------------------------------------------------------------- counts */
+
+describe("circle counts", () => {
+	test("counts every source inside the radius and nothing outside", () => {
+		const census = centerCensus(data, "cafe", A, 0.5, allOn);
+		expect(census.counts).toEqual({
+			industry: 2,
+			lodging: 1,
+			education: 1,
+			heritage: 1,
+		});
+		expect(census.total).toBe(5);
+		// The 2 km café is outside 500 m; the circle area is the documented one.
+		expect(census.areaKm2).toBeCloseTo(Math.PI * 0.25, 6);
+	});
+
+	test("a toggled-off group is not drawn or counted", () => {
+		const census = centerCensus(data, "cafe", A, 0.5, defaultSources);
+		expect(census.counts.industry).toBe(2);
+		expect(census.total).toBe(2);
+	});
+
+	test("each point has one bucket, never two", () => {
+		const census = centerCensus(data, "cafe", A, 0.5, allOn);
+		const mapFeatures =
+			customersMapData(data, "cafe", allOn, [A, B], 0.5).pois?.features ?? [];
+		const second = centerCensus(data, "cafe", B, 0.5, allOn);
+		// The two fixture circles do not overlap, so the drawn pins are the sum.
+		expect(census.total + second.total).toBe(mapFeatures.length);
+		for (const feature of mapFeatures) {
+			expect(sourceBucket(feature, "cafe", allOn)).not.toBeNull();
+		}
+		const hotel = mapFeatures.find((f) => f.properties?.id === "hotel-1");
+		expect(hotel && sourceBucket(hotel, "cafe", allOn)).toBe("lodging");
+	});
+
+	test("unnamed points stay in the total and out of the named count", () => {
+		const census = centerCensus(data, "cafe", A, 0.5, allOn);
+		expect(census.named).toBe(4);
+		expect(census.total).toBe(5);
+	});
+
+	test("a sparse competitor set is flagged below the shared minimum", () => {
+		expect(centerCensus(data, "cafe", A, 0.5).sparse).toBe(true);
+		// 5 km from A reaches every café in the fixture, still below the minimum.
+		const wide = centerCensus(data, "cafe", A, 5, defaultSources);
+		expect(wide.counts.industry).toBe(5);
+		expect(wide.sparse).toBe(true);
+		const real = centerCensus(
+			{
+				pois: collection(
+					[...Array(10)].map((_, i) =>
+						point(`c${i}`, `C ${i}`, "cafe", northOf(A, 0.01 * i)),
+					),
+				),
+			},
+			"cafe",
+			A,
+			0.5,
+		);
+		expect(real.counts.industry).toBe(10);
+		expect(real.sparse).toBe(false);
+	});
+
+	test("two centres keep their own counts at the same radius", () => {
+		const [a, b] = [
+			centerCensus(data, "cafe", A, 0.5, allOn),
+			centerCensus(data, "cafe", B, 0.5, allOn),
+		];
+		expect(a.counts.industry).toBe(2);
+		expect(b.counts.industry).toBe(2);
+		expect(b.counts.lodging).toBe(1);
+		expect(b.counts.heritage).toBe(0);
+	});
+
+	test("a broken radius measures no circle", () => {
+		const census = centerCensus(data, "cafe", A, Number.NaN);
+		expect(census.total).toBe(0);
+		expect(census.areaKm2).toBe(0);
+	});
+});
+
+/* --------------------------------------------------------------- map data */
+
+describe("map data", () => {
+	test("only the enabled sources inside the circles reach the map", () => {
+		const filtered = customersMapData(data, "cafe", allOn, [A, B], 0.5);
+		expect(filtered.pois?.features).toHaveLength(8);
+		expect(filtered.wards).toBe(data.wards);
+		expect(filtered.city).toBe(data.city);
+	});
+
+	test("a point outside every circle is never drawn", () => {
+		const filtered = customersMapData(data, "cafe", defaultSources, [A], 0.5);
+		const ids = (filtered.pois?.features ?? []).map((f) => f.properties?.id);
+		expect(ids).toEqual(["cafe-1", "cafe-2"]);
+	});
+
+	test("with no centre there is no circle, so no point is drawn", () => {
+		const filtered = customersMapData(data, "cafe", allOn, [], 0.5);
+		expect(filtered.pois?.features).toEqual([]);
+	});
+
+	test("with every source off the map draws no point", () => {
+		const filtered = customersMapData(
+			data,
+			"cafe",
+			{
+				industry: false,
+				lodging: false,
+				education: false,
+				heritage: false,
+			},
+			[A, B],
+			0.5,
+		);
+		expect(filtered.pois?.features).toEqual([]);
+	});
+
+	test("a missing POI layer is handed over unchanged", () => {
+		const empty: Data = { wards: collection([]) };
+		expect(customersMapData(empty, "cafe", allOn, [A], 0.5)).toBe(empty);
+	});
+});
+
+/* ----------------------------------------------------------- named points */
+
+describe("named points", () => {
+	test("nearest competitors carry a name and stay inside the circle", () => {
+		const rows = namedCompetitors(data, "cafe", A, 0.5);
+		expect(rows.map((row) => row.id)).toEqual(["cafe-1"]);
+		expect(namedCompetitors(data, "cafe", A, 2).map((row) => row.id)).toEqual([
+			"cafe-1",
+			"cafe-3",
+		]);
+	});
+});
+
+/* ---------------------------------------------------------- service gaps */
+
+describe("service gaps", () => {
+	test("a zero is a recorded zero and a missing layer is not", () => {
+		const rows = serviceGaps(data, [A, B], 0.5);
+		const cafe = rows.find((row) => row.industry === "cafe");
+		expect(cafe?.counts).toEqual([2, 2]);
+		const school = rows.find((row) => row.industry === "school");
+		expect(school?.counts).toEqual([1, 0]);
+		expect(school?.status).toEqual(["known", "zero"]);
+
+		const missing = serviceGaps({ wards: collection([]) }, [A], 0.5);
+		expect(missing.every((row) => row.status[0] === "missing")).toBe(true);
+		expect(missing.every((row) => row.counts[0] === null)).toBe(true);
+	});
+});
+
+/* --------------------------------------------------------------- readout */
+
+describe("hypotheses and questions", () => {
+	const censuses = [
+		centerCensus(data, "cafe", A, 0.5, allOn),
+		centerCensus(data, "cafe", B, 0.5, allOn),
+	];
+
+	test("both circles are compared with their own counts", () => {
+		const vi = customerReadout({
+			locale: "vi",
+			industry: "cafe",
+			radiusKm: 0.5,
+			censuses,
+			toggles: allOn,
+		});
+		const en = customerReadout({
+			locale: "en",
+			industry: "cafe",
+			radiusKm: 0.5,
+			censuses,
+			toggles: allOn,
+		});
+		expect(vi.hypotheses.join(" ")).toContain("A");
+		expect(vi.hypotheses.join(" ")).toContain("2");
+		expect(en.hypotheses.length).toBeGreaterThan(0);
+		expect(en.hypotheses).not.toEqual(vi.hypotheses);
+	});
+
+	test("a zero proxy is called a data gap, not missing demand", () => {
+		const vi = customerReadout({
+			locale: "vi",
+			industry: "cafe",
+			radiusKm: 0.5,
+			censuses,
+			toggles: allOn,
+		});
+		const text = vi.hypotheses.join(" ");
+		// Centre B records no heritage point inside this circle.
+		expect(text).toContain("khoảng trống dữ liệu");
+		expect(text).toContain("tâm B");
+	});
+
+	test("nothing claims footfall, visitors per day or revenue", () => {
+		for (const locale of ["vi", "en"] as const) {
+			const readout = customerReadout({
+				locale,
+				industry: "cafe",
+				radiusKm: 0.5,
+				censuses,
+				toggles: allOn,
+			});
+			const text = [...readout.hypotheses, ...readout.questions]
+				.join(" ")
+				.toLowerCase();
+			expect(text).not.toMatch(
+				/footfall|visitors? per day|lượt khách\/ngày|doanh thu dự báo/,
+			);
+		}
+	});
+
+	test("no centre means no hypothesis to test", () => {
+		const readout = customerReadout({
+			locale: "vi",
+			industry: "cafe",
+			radiusKm: 0.5,
+			censuses: [],
+			toggles: allOn,
+		});
+		expect(readout.hypotheses).toEqual([]);
+		expect(readout.questions.length).toBeGreaterThan(0);
+	});
+
+	test("centres are named A and B", () => {
+		expect(centerName(0)).toBe("A");
+		expect(centerName(1)).toBe("B");
+		expect(centerName(2)).toBe("C");
+	});
+});
+
+/* --------------------------------------------------------- survey samples */
+
+describe("scoped survey samples", () => {
+	const enough = [
+		observation({ placeId: "cafe-1" }),
+		observation({ placeId: "cafe-1" }),
+		observation({ placeId: "cafe-1" }),
+		observation({ placeId: "cafe-1" }),
+		observation({ placeId: "cafe-1" }),
+	];
+
+	test("no consent means no aggregate", () => {
+		const result = scopedSurveySamples({
+			observations: enough,
+			consent: false,
+			data,
+			wards: [],
+			centers: [A],
+			radiusKm: 0.5,
+		});
+		expect(result.status).toBe("consent");
+		expect(result.rows).toEqual([]);
+	});
+
+	test("a scope is required: no ward and no centre means no aggregate", () => {
+		const result = scopedSurveySamples({
+			observations: enough,
+			consent: true,
+			data,
+			wards: [],
+			centers: [],
+			radiusKm: 0.5,
+		});
+		expect(result.status).toBe("scope");
+	});
+
+	test("unverified, unplaced and out-of-scope rows are excluded", () => {
+		const result = scopedSurveySamples({
+			observations: [
+				...enough,
+				observation({ placeId: "cafe-1", evidence: null }),
+				observation({ placeId: "unknown-place" }),
+				observation({ placeId: "cafe-3" }),
+				observation({ placeId: "cafe-1", ward: "19753" }),
+			],
+			consent: true,
+			data,
+			wards: ["19789"],
+			centers: [A],
+			radiusKm: 0.5,
+		});
+		expect(result.status).toBe("ok");
+		expect(result.eligible).toBe(5);
+		expect(result.rows).toHaveLength(1);
+		expect(result.rows[0]?.n).toBe(5);
+	});
+
+	test("below the minimum sample nothing is shown", () => {
+		const result = scopedSurveySamples({
+			observations: enough.slice(0, 4),
+			consent: true,
+			data,
+			wards: [],
+			centers: [A],
+			radiusKm: 0.5,
+		});
+		expect(result.status).toBe("insufficient");
+		expect(result.rows).toEqual([]);
+		expect(result.eligible).toBe(4);
+	});
+
+	test("the aggregate keeps no place name and no observation id", () => {
+		const result = scopedSurveySamples({
+			observations: enough,
+			consent: true,
+			data,
+			wards: [],
+			centers: [A],
+			radiusKm: 0.5,
+		});
+		const text = JSON.stringify(result);
+		expect(text).not.toContain("private place name");
+		expect(text).not.toContain("obs-");
+		expect(text).not.toContain("cafe-1");
+	});
+});
+
+/* ------------------------------------------------------------ the page */
+
+describe("customers page", () => {
+	const scope: StudyScope = {
+		wards: ["19789"],
+		centers: [A, B],
+		industry: "cafe",
+		radiusKm: 0.5,
+	};
+
+	function render(
+		locale: "vi" | "en",
+		centers: Coordinates[] = [A, B],
+	): string {
+		return renderToStaticMarkup(
+			createElement(Customers, {
+				locale,
+				onlineBasemap: false,
+				data,
+				scope: { ...scope, centers },
+				update: () => {},
+				loadRoads: () => {},
+			}),
+		);
+	}
+
+	test("renders the tools, the write link and the honesty note in both locales", () => {
+		const vi = render("vi");
+		expect(vi).toContain("/customer-research");
+		expect(vi).toContain("Tâm A");
+		expect(vi).toContain("Tâm B");
+		const en = render("en");
+		expect(en).toContain("/customer-research");
+		expect(en).not.toMatch(/lượt khách/);
+	});
+
+	test("the empty state offers the public example centres instead of inventing one", () => {
+		const html = render("vi", []);
+		expect(html).toContain("Tải hai tâm ví dụ công khai");
+		expect(html).toContain("Chưa có tâm");
+	});
+});

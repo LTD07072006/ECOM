@@ -1,0 +1,121 @@
+import { expect, test } from "@playwright/test";
+const url = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000";
+const pages = ["atlas", "customers", "compare", "fieldwork", "heritage"];
+for (const [width, height, locale] of [
+	[1366, 768, "vi"],
+	[390, 844, "en"],
+] as const) {
+	test(`Huế studies: ${locale} ${width}×${height} maps, scope, privacy and legacy navigation`, async ({
+		page,
+		context,
+	}) => {
+		test.setTimeout(180000);
+		await context.addCookies([{ name: "ecom_locale", value: locale, url }]);
+		await page.setViewportSize({ width, height });
+		const errors: string[] = [],
+			requests: string[] = [];
+		page.on("pageerror", (e) => errors.push(e.message));
+		await page.route(/\/api\/(?:ai\/|hue\/(?:route|ai))/, (route) => {
+			requests.push(route.request().url());
+			return route.abort();
+		});
+		let studyRequests = 0;
+		await page.route("**/api/hue/study-ai", (route) => {
+			studyRequests++;
+			if (
+				route.request().postDataJSON()?.consent !== false ||
+				studyRequests > 1
+			)
+				return route.abort();
+			return route.continue();
+		});
+		await page.route("**/api/site-visit/wemap/**", (route) => route.abort());
+		for (const name of pages) {
+			const response = await page.goto(
+				`${url}/hue/${name}${name === "atlas" ? "?sel=wards:19789&radius=5" : ""}`,
+			);
+			expect(response?.status()).toBe(200);
+			await expect(page.locator("main h1")).toHaveCount(1);
+			await expect(page.locator(".chat-launcher")).toHaveCount(0);
+			await expect(page.locator("#study-ai")).toBeVisible();
+			await expect(page.locator(".study-map canvas").first()).toBeVisible({
+				timeout: 20000,
+			});
+			await expect
+				.poll(() =>
+					page.evaluate(
+						() =>
+							JSON.parse(sessionStorage.getItem("hue.study.v1") ?? "{}").wards,
+					),
+				)
+				.toEqual(["19789"]);
+			expect(
+				await page.evaluate(
+					() => document.documentElement.scrollWidth - innerWidth,
+				),
+				name,
+			).toBeLessThanOrEqual(0);
+			if (name === "customers") {
+				await page
+					.getByRole("button", {
+						name: /Tải hai tâm ví dụ công khai|Load the two public example centres/,
+					})
+					.click();
+				const counts = page
+					.locator(".hue-customers-table")
+					.first()
+					.locator("tbody tr");
+				await expect(counts).toHaveCount(2);
+				for (const [i, n] of [268, 266].entries())
+					await expect(counts.nth(i).locator("td").nth(2)).toHaveText(
+						String(n),
+					);
+				await page.getByRole("button", { name: "500 m", exact: true }).click();
+				for (const [i, n] of [1, 41].entries())
+					await expect(counts.nth(i).locator("td").nth(2)).toHaveText(
+						String(n),
+					);
+				await expect(page.locator(".study-pin")).toHaveCount(2);
+				await page.locator(".study-ai-toggle").click();
+				await page
+					.locator("#study-ai-question")
+					.fill("B có bao nhiêu quán cà phê trong 500 m?");
+				const pending = page.waitForResponse((r) =>
+					r.url().endsWith("/api/hue/study-ai"),
+				);
+				await page.locator(".study-ai-form button").click();
+				const result = await pending;
+				expect(result.status()).toBe(200);
+				const payload = result.request().postDataJSON();
+				expect(payload.consent).toBe(false);
+				expect(payload.scope.centers).toEqual([
+					"node/13764151602",
+					"node/9852477504",
+				]);
+				expect((await result.json()).data.aiUsed).toBe(false);
+				await expect(page.locator(".study-ai-text")).toContainText("41");
+			}
+			if (name === "atlas")
+				expect(
+					await page.evaluate(() =>
+						performance
+							.getEntriesByType("resource")
+							.some((e) => e.name.includes("roads.geojson")),
+					),
+				).toBe(false);
+		}
+		expect(studyRequests).toBe(1);
+		expect(errors).toEqual([]);
+		expect(requests).toEqual([]);
+		const menu = width < 1000 ? ".site-nav-disclosure" : ".site-secondary";
+		await page.locator(`${menu} summary`).click();
+		for (const href of [
+			"/",
+			"/customer-research",
+			"/decision",
+			"/site-visit",
+			"/investor-guide",
+		])
+			await expect(page.locator(`${menu} a[href="${href}"]`)).toBeVisible();
+	});
+}

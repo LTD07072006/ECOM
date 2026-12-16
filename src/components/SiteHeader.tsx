@@ -2,7 +2,7 @@
 
 import Link, { useLinkStatus } from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { InvestorChatWidget } from "../features/ai/InvestorChatWidget";
 import { InquiryDialog } from "../features/inquiries/InquiryDialog";
 import {
@@ -14,13 +14,13 @@ import { LocaleSwitcher } from "../lib/i18n/switcher";
 
 type NavItem = { href: string; label: string; current: boolean };
 
-function navItems(
+function legacyItems(
 	pathname: string,
 	t: ReturnType<typeof useI18n>["t"],
 ): NavItem[] {
 	return [
 		{ href: "/", label: t("nav.map"), current: pathname === "/" },
-		{ href: "/hue", label: t("nav.hueMarket"), current: pathname === "/hue" },
+
 		{
 			href: "/customer-research",
 			label: t("nav.customerResearch"),
@@ -140,10 +140,10 @@ function NavLinks({
 }
 
 export function SiteHeader() {
-	const { t } = useI18n();
+	const { t, locale } = useI18n();
 	const router = useRouter();
 	const pathname = usePathname() ?? "/";
-	const disclosureRef = useRef<HTMLDetailsElement>(null);
+
 	const [pendingNav, setPendingNav] = useState<{
 		from: string;
 		to: string;
@@ -160,7 +160,20 @@ export function SiteHeader() {
 		window.addEventListener("ecom-surveys-changed", refresh);
 		return () => window.removeEventListener("ecom-surveys-changed", refresh);
 	}, [router]);
-	const items = navItems(pathname, t);
+	const items = [
+		["/hue/atlas", "Địa bàn", "Areas"],
+		["/hue", "Bản đồ Huế", "Huế map"],
+		["/hue/customers", "Khách hàng", "Customers"],
+		["/hue/compare", "Mặt bằng", "Sites"],
+		["/hue/fieldwork", "Thực địa", "Fieldwork"],
+		["/hue/heritage", "Bản sắc Huế", "Huế heritage"],
+	].map(([href, vi, en]) => ({
+		href,
+		label: locale === "vi" ? vi : en,
+		current: pathname === href,
+	}));
+	const legacy = legacyItems(pathname, t);
+	const nationwide = locale === "vi" ? "Toàn quốc" : "Nationwide";
 	const handleNavigateStart = (href: string) => {
 		setPendingNav({ from: pathname, to: href });
 	};
@@ -176,7 +189,7 @@ export function SiteHeader() {
 	}
 
 	function closeOnEscape(event: React.KeyboardEvent<HTMLDetailsElement>) {
-		const disclosure = disclosureRef.current;
+		const disclosure = event.currentTarget;
 		if (event.key !== "Escape" || !disclosure?.open) return;
 		disclosure.open = false;
 		disclosure.querySelector("summary")?.focus();
@@ -202,13 +215,13 @@ export function SiteHeader() {
 					<div className="site-header-top">
 						{pathname === "/" ? (
 							<h1 className="site-brand-heading">
-								<Link href="/" className="site-brand" prefetch={false}>
+								<Link href="/hue/atlas" className="site-brand" prefetch={false}>
 									{t("home.title")}
 								</Link>
 							</h1>
 						) : (
 							<Link
-								href="/"
+								href="/hue/atlas"
 								className="site-brand"
 								prefetch={false}
 								onPointerDown={(event) => {
@@ -220,10 +233,10 @@ export function SiteHeader() {
 										!event.altKey &&
 										!prefetchNetwork()?.saveData
 									) {
-										router.prefetch("/");
+										router.prefetch("/hue/atlas");
 									}
 								}}
-								onClick={() => handleNavigateStart("/")}
+								onClick={() => handleNavigateStart("/hue/atlas")}
 							>
 								{t("home.title")}
 							</Link>
@@ -233,7 +246,6 @@ export function SiteHeader() {
 						<details
 							key={pathname}
 							className="site-nav-disclosure"
-							ref={disclosureRef}
 							onKeyDown={closeOnEscape}
 						>
 							<summary className="site-nav-toggle">
@@ -266,6 +278,34 @@ export function SiteHeader() {
 									pendingHref={pendingHref}
 									onNavigateStart={handleNavigateStart}
 								/>
+								<strong>{nationwide}</strong>
+								<NavLinks
+									items={legacy}
+									currentLabel={t("nav.current")}
+									pendingHref={pendingHref}
+									onNavigateStart={handleNavigateStart}
+								/>
+							</nav>
+						</details>
+						<details
+							key={`secondary${pathname}`}
+							className="site-secondary"
+							onKeyDown={closeOnEscape}
+							onBlur={(event) => {
+								if (!event.currentTarget.contains(event.relatedTarget))
+									event.currentTarget.open = false;
+							}}
+						>
+							<summary>{nationwide}</summary>
+							<nav
+								className="site-nav site-nav--sheet site-legacy"
+								aria-label={nationwide}
+							>
+								<NavLinks
+									items={legacy}
+									pendingHref={pendingHref}
+									onNavigateStart={handleNavigateStart}
+								/>
 							</nav>
 						</details>
 						<div className="site-header-actions">
@@ -275,7 +315,9 @@ export function SiteHeader() {
 								trigger={t("nav.requestSupport")}
 								triggerClassName="btn btn-cta"
 							/>
-							{pathname !== "/hue" && <InvestorChatWidget />}
+							{pathname !== "/hue" && !pathname.startsWith("/hue/") && (
+								<InvestorChatWidget />
+							)}
 						</div>
 					</div>
 					<nav
