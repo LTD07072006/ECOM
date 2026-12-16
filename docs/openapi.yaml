@@ -3106,6 +3106,52 @@ paths:
         '200': {description: Itinerary route and evidence assessment.}
         '400': {$ref: '#/components/responses/BadRequest'}
         '503': {$ref: '#/components/responses/Unavailable'}
+  /api/hue/study-ai:
+    post:
+      summary: Ask a scoped question about published Huế evidence
+      description: Uses the investor chat quota and permissions. Only
+        published point IDs are accepted. Without consent or when the model
+        is unavailable, returns a deterministic evidence summary.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [page, locale, question, consent, scope]
+              properties:
+                page: {enum: [atlas, customers, compare, fieldwork, heritage]}
+                locale: {enum: [vi, en]}
+                question: {type: string, minLength: 1, maxLength: 500}
+                consent: {type: boolean}
+                scope:
+                  type: object
+                  required: [wards, centers, industry, radiusKm]
+                  properties:
+                    wards:
+                      type: array
+                      maxItems: 3
+                      items: {type: string, pattern: '^[0-9]{5}$'}
+                    centers:
+                      type: array
+                      maxItems: 3
+                      items: {type: string, maxLength: 120}
+                    industry: {enum: [cafe, restaurant, hotel, school, tourism]}
+                    radiusKm: {type: number, minimum: 0.05, maximum: 50}
+                finance:
+                  type: array
+                  maxItems: 3
+                  items:
+                    type: object
+                    required: [rent, fitOut, payroll, utilities, operations,
+                               price, variableCost, days, orders]
+                    additionalProperties: {type: number, minimum: 0}
+      responses:
+        '200':
+          description: Answer with evidence, citations, gaps and aiUsed flag.
+        '400': {description: Invalid question or scope.}
+        '429': {description: Chat quota exceeded.}
+        '503': {description: Published layers unavailable.}
   /api/hue/route:
     post:
       summary: Calculate a Huế directions route to a published destination
