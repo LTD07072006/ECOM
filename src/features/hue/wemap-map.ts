@@ -61,6 +61,16 @@ const emptyCollection: FeatureCollection = {
 	features: [],
 };
 
+/** The thoroughfare ladder, shared by its stroke and the casing under it. */
+const thoroughfareWidths: [number, number][] = [
+	[8, 0.8],
+	[12, 1.8],
+	[16, 4],
+];
+const thoroughfareScale = 1.4;
+/** Pixels of rim the casing shows around a thoroughfare. */
+const wemapRoadCasingPad = 2.4;
+
 const thoroughfares = [
 	"motorway",
 	"motorway_link",
@@ -134,6 +144,41 @@ export function wemapWardLabelPaint(mode: HueMapMode): {
 	return mode === "dark"
 		? { "text-color": "#e2e8f0", "text-halo-color": "#0f172a" }
 		: { "text-color": "#0f2f45", "text-halo-color": "#ffffff" };
+}
+
+/**
+ * The ink of one road class per mode. The basemap is drawn under the ward
+ * choropleth, so this network is the only thing that separates two streets at
+ * core zoom: the classes need their own tone, not the same grey three times.
+ */
+export type WemapRoadInk = {
+	/** The primary stroke, and the legend colour in the bright mode. */
+	thoroughfare: string;
+	/** The residential stroke under it. */
+	street: string;
+	/** The dashed kiệt and ngõ stroke. */
+	alley: string;
+	/** The rim drawn under a thoroughfare, darker than its own stroke. */
+	casing: string;
+};
+
+/** §2.3: one ink per mode, so a mode switch is a repaint, not a new style. */
+export function wemapRoadInk(mode: HueMapMode): WemapRoadInk {
+	return mode === "dark"
+		? {
+				thoroughfare: "#64748b",
+				// Not the ward rim (#475569) and not the ward wash (#334155): a street has
+				// to be its own class against both.
+				street: "#3f4c61",
+				alley: "#7c3a5b",
+				casing: "#0b1220",
+			}
+		: {
+				thoroughfare: colors.roads,
+				street: colors.roads,
+				alley: colors.alley,
+				casing: "#7a4a1c",
+			};
 }
 
 /**
@@ -422,8 +467,18 @@ function pointName(
 		layout: {
 			"text-field": ["get", "name"],
 			"text-font": ["Arial Bold"],
+			// The ramp has to start where the layer does: stops below the company
+			// label's own minzoom pinned every name to its largest step.
 			"text-size": company
-				? ["interpolate", ["linear"], ["zoom"], 8, 12, 13, 15]
+				? [
+						"interpolate",
+						["linear"],
+						["zoom"],
+						wemapLabelZoom.companies,
+						12.5,
+						18,
+						14,
+					]
 				: 13,
 			"text-max-width": 12,
 			"text-allow-overlap": false,
@@ -435,7 +490,8 @@ function pointName(
 		paint: {
 			"text-color": company ? "#571276" : "#103663",
 			"text-halo-color": "#fff",
-			"text-halo-width": 2,
+			// A 2px halo disappeared into the busy brown-and-teal core.
+			"text-halo-width": 2.4,
 		},
 	};
 }
@@ -533,7 +589,7 @@ function roadLabel(source: string) {
 		paint: {
 			"text-color": "#5a3a1c",
 			"text-halo-color": "#ffffff",
-			"text-halo-width": 1.6,
+			"text-halo-width": 2,
 		},
 	};
 }
@@ -587,6 +643,7 @@ export function wemapLayers(
 ): Record<string, unknown>[] {
 	const sources = wemapSourceIds();
 	const iconImage = mapIconExpression(options.kinds ?? []);
+	const ink = wemapRoadInk("light");
 	return [
 		{
 			id: "hue-wards-fill",
@@ -618,45 +675,53 @@ export function wemapLayers(
 		}),
 		lineLayer("hue-wards-line", sources.wards, {
 			lineColor: colors.wards,
+			// A 0.5px rim vanished under the 0.82 wash: the 40 boundaries read as
+			// one green field with only the selection marked.
 			lineWidth: widthByZoom(
 				[
-					[9, 0.5],
-					[14, 1.4],
+					[9, 0.6],
+					[14, 1.8],
 				],
 				1,
 			),
-			opacity: 0.7,
+			opacity: 0.8,
+		}),
+		// The casing is paint, never data: it carries no dataset, so it answers no
+		// click and only separates a thoroughfare from the wash it crosses.
+		lineLayer("hue-roads-casing", sources.roads, {
+			filter: ["in", ["get", "kind"], ["literal", thoroughfares]],
+			lineColor: ink.casing,
+			lineWidth: [
+				"+",
+				widthByZoom(thoroughfareWidths, thoroughfareScale),
+				wemapRoadCasingPad,
+			] as WemapExpression,
+			opacity: 0.5,
 		}),
 		lineLayer("hue-roads-thoroughfare", sources.roads, {
 			filter: ["in", ["get", "kind"], ["literal", thoroughfares]],
-			lineColor: colors.roads,
-			lineWidth: widthByZoom(
-				[
-					[8, 0.8],
-					[12, 1.8],
-					[16, 4],
-				],
-				1.4,
-			),
+			lineColor: ink.thoroughfare,
+			lineWidth: widthByZoom(thoroughfareWidths, thoroughfareScale),
 			opacity: 0.95,
 		}),
 		lineLayer("hue-roads-street", sources.roads, {
 			minzoom: streetZoom,
 			filter: ["!", ["in", ["get", "kind"], ["literal", thoroughfares]]],
-			lineColor: colors.roads,
+			lineColor: ink.street,
 			lineWidth: widthByZoom(
 				[
-					[12, 0.5],
-					[16, 1.8],
+					[12, 0.6],
+					[16, 2.2],
 				],
 				1,
 			),
-			opacity: 0.65,
+			// 0.65 over a saturated fill left the residential grid unreadable.
+			opacity: 0.85,
 		}),
 		lineLayer("hue-roads-alley", sources.roads, {
 			minzoom: alleyZoom,
 			filter: ["==", ["get", "alley"], true],
-			lineColor: colors.alley,
+			lineColor: ink.alley,
 			lineWidth: widthByZoom(
 				[
 					[14, 0.8],
@@ -1045,6 +1110,7 @@ export function wemapLayerVisibility(
 		"hue-wards-line": visible.wards,
 		"hue-wards-label": visible.wards && labelsOn,
 		"hue-city-line": visible.city,
+		"hue-roads-casing": visible.roads,
 		"hue-roads-thoroughfare": visible.roads,
 		"hue-roads-street": visible.roads,
 		"hue-roads-alley": visible.roads,
@@ -1963,6 +2029,7 @@ export async function createWemapRenderer(
 			wemapWardFillOpacity(requestedOpacity, basemapMode),
 		);
 		const dark = basemapMode === "dark";
+		const ink = wemapRoadInk(basemapMode);
 		map.setPaintProperty(
 			"hue-wards-line",
 			"line-color",
@@ -1973,22 +2040,13 @@ export async function createWemapRenderer(
 			"fill-color",
 			wemapFillColorExpression(basemapMode) as never,
 		);
-		for (const layer of [
-			"hue-roads-thoroughfare",
-			"hue-roads-street",
-			"hue-roads-alley",
-		])
-			map.setPaintProperty(
-				layer,
-				"line-color",
-				dark
-					? layer === "hue-roads-thoroughfare"
-						? "#64748b"
-						: "#334155"
-					: layer === "hue-roads-alley"
-						? colors.alley
-						: colors.roads,
-			);
+		for (const [layer, color] of [
+			["hue-roads-casing", ink.casing],
+			["hue-roads-thoroughfare", ink.thoroughfare],
+			["hue-roads-street", ink.street],
+			["hue-roads-alley", ink.alley],
+		] as const)
+			map.setPaintProperty(layer, "line-color", color);
 		const label = wemapWardLabelPaint(basemapMode);
 		map.setPaintProperty("hue-wards-label", "text-color", label["text-color"]);
 		map.setPaintProperty(
@@ -2021,6 +2079,7 @@ export async function createWemapRenderer(
 	 */
 	const extrusionAnchor = () => {
 		for (const id of [
+			"hue-roads-casing",
 			"hue-roads-thoroughfare",
 			"hue-companies-pin",
 			"hue-pois-pin",

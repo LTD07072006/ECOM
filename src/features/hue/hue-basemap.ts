@@ -248,7 +248,11 @@ function hueLayerRole(
 	if (group === null) return null;
 	if (group === "road") return hueIsRoadCasing(layer) ? "roadCasing" : "road";
 	if (group === "building")
-		return paintKey.endsWith("outline-color") ? "buildingOutline" : "building";
+		// A stroke is an edge, not a roof: a building's outline layer took the fill
+		// role and painted its edges in the roof's tone on the dark canvas.
+		return paintKey.includes("outline") || layer.type === "line"
+			? "buildingOutline"
+			: "building";
 	return group;
 }
 
@@ -392,7 +396,17 @@ export function hueBuildingExtrusionLayer(
 		minzoom: hueBuildingExtrusionMinZoom,
 		layout: { visibility: visible ? "visible" : "none" },
 		paint: {
-			"fill-extrusion-color": "#cbd5e1",
+			// A flat tone merged the whole block field into one pale mass; grading the
+			// colour by the tile's own height lets the massing read without labels.
+			"fill-extrusion-color": [
+				"interpolate",
+				["linear"],
+				["coalesce", ["to-number", ["get", "render_height"]], 6],
+				0,
+				"#b7c4d3",
+				40,
+				"#eef2f7",
+			],
 			"fill-extrusion-height": [
 				"coalesce",
 				["to-number", ["get", "render_height"]],
