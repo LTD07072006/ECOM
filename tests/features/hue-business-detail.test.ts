@@ -105,7 +105,7 @@ describe("published business kinds", () => {
 			);
 			expect(vi).toContain(`data-sector="${sector}"`);
 			expect(vi).toContain('aria-hidden="true"');
-			expect(vi).toContain("Minh họa ngành");
+			expect(vi).toContain("Minh họa nhóm ngành");
 			expect(vi).toContain("không phải mặt bằng thực tế");
 			expect(en).toContain("Sector illustration");
 			expect(en).toContain("not the actual premises");
@@ -161,7 +161,7 @@ describe("business detail", () => {
 		expect(html).toContain("openstreetmap.org/node/");
 		expect(html).toContain("03/12/2026");
 		expect(html).toContain("OpenStreetMap");
-		expect(html).toContain("Minh họa ngành");
+		expect(html).toContain("Minh họa nhóm ngành");
 		expect(html).toContain("Điểm công ty OSM");
 		expect(html).not.toContain("Overture Maps Places");
 		expect(html).not.toContain("Mã GERS");
@@ -175,7 +175,7 @@ describe("business detail", () => {
 		// A service point now carries the labelled sector sketch too (HUE §1.2):
 		// the card header is media for every point, never a photograph borrowed
 		// from somewhere else.
-		expect(html).toContain("Minh họa ngành");
+		expect(html).toContain("Minh họa nhóm ngành");
 		expect(html).not.toContain("hue-sight-photo");
 	});
 

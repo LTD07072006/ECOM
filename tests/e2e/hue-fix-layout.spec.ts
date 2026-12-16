@@ -393,9 +393,12 @@ test("FIX-05 · a café without a photograph shows the sketch, actions included"
 	}
 
 	const cover = await rectOf(page, ".hue-place-cover");
-	expect(cover?.height ?? 0, "the cover stays compact").toBeLessThanOrEqual(
-		121,
+	// QA-01: the cover is readable — 108 px for a sector card with its caption on
+	// screen — instead of the 54 px the review measured.
+	expect(cover?.height ?? 0, "the cover is readable").toBeGreaterThanOrEqual(
+		108,
 	);
+	await expect(card.locator(".hue-place-cover figcaption")).toBeVisible();
 
 	await context.close();
 });

@@ -281,25 +281,36 @@ describe("FIX-05 · the card's top is pinned above its scroll box", () => {
 		expect(block(placeCard, ".hue-detail-body {")).toContain("flex: 1");
 	});
 
-	test("the cover is capped so the four actions stay on screen", () => {
-		// 7.5rem = 120 px at the root size: a compact cover, not a hero image.
-		expect(block(placeCard, ".hue-place-cover {")).toContain(
-			"max-block-size: 7.5rem",
+	test("the cover is sized so the actions stay on screen", () => {
+		// QA-01: 8.5rem = 136 px for a real photograph, 6.75rem = 108 px for a
+		// sector card, both with their caption. The cover scrolls with the facts,
+		// so its height costs a scroll and never the pinned action row.
+		expect(
+			block(
+				placeCard,
+				".hue-place-cover :is(.hue-sight-photo, .hue-company-photo) img {",
+			),
+		).toContain("block-size: 8.5rem");
+		expect(placeCard).toMatch(
+			/\.hue-place-cover \.hue-art \{\s*min-block-size: 6\.75rem/,
 		);
-		expect(block(placeCard, ".hue-place-cover .hue-art svg {")).toContain(
-			"max-block-size: 5rem",
-		);
+		// The 54 px squeeze the review measured is gone for good.
+		expect(placeCard).not.toContain("3.25rem");
 	});
 
-	test("the head carries the cover and the actions, the body the figures", () => {
+	test("the head carries the actions, the body the cover and the figures", () => {
 		expect(detailSource).toContain(
 			"{shown && card ? (\n\t\t\t\t\t<PlaceCardHead",
 		);
 		expect(detailSource).toContain("<PlaceCardCircle");
+		// The cover opens the scrolling body, after the pinned action row.
+		expect(detailSource).toContain(
+			"{card ? <PlaceCardMedia selection={shown} locale={locale} /> : null}",
+		);
 		// A point with no local WebP draws the sketch at once: no image element,
 		// so there is nothing that can spin.
 		const art = source("features/hue/IndustryArt.tsx");
-		expect(art).toContain("return <IndustryIllustration");
+		expect(art).toContain("return (\n\t\t<IndustryIllustration");
 		expect(art).toContain("onError={() => setFailed(id)}");
 		const sightPhoto = source("features/hue/Sights.tsx");
 		expect(sightPhoto).toContain("onError={onError}");
