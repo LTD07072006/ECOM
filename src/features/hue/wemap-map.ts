@@ -485,7 +485,7 @@ function pointName(
 			"text-allow-overlap": false,
 			"text-variable-anchor": ["right", "left", "top", "bottom"],
 			"text-radial-offset": company ? 1.1 : 0.9,
-			"text-padding": company ? 10 : 6,
+			"text-padding": company ? 10 : 9,
 			"symbol-sort-key": wemapLabelSortKey(dataset),
 		},
 		paint: {
@@ -776,19 +776,6 @@ export function wemapLayers(
 				"circle-stroke-width": 1.5,
 			},
 		},
-		{
-			id: "hue-pois-cluster-count",
-			type: "symbol",
-			source: sources.poisCluster,
-			filter: wemapClusterCountFilter(),
-			layout: {
-				"text-field": ["get", "point_count_abbreviated"],
-				"text-font": ["Arial Bold"],
-				"text-size": 12,
-				"text-allow-overlap": true,
-			},
-			paint: { "text-color": "#ffffff" },
-		},
 		// A leaf the clustering left whole is the same place, so it keeps the same
 		// industry pin; only the counted bubble above it is a different object.
 		pinLayer("hue-pois-cluster-pin", sources.poisCluster, {
@@ -824,20 +811,6 @@ export function wemapLayers(
 				"circle-stroke-width": 1.5,
 			},
 		},
-		{
-			id: "hue-companies-cluster-count",
-			type: "symbol",
-			source: sources.companiesCluster,
-			filter: wemapClusterCountFilter(),
-			minzoom: wemapCompanyClusterZoom,
-			layout: {
-				"text-field": ["get", "point_count_abbreviated"],
-				"text-font": ["Arial Bold"],
-				"text-size": 11,
-				"text-allow-overlap": true,
-			},
-			paint: { "text-color": "#ffffff" },
-		},
 		// A company is a round badge, not another teardrop: the sample sites stay
 		// readable inside a POI cloud and keep their own click target. It collides
 		// like every other label, so two names never stack on one place.
@@ -854,6 +827,38 @@ export function wemapLayers(
 			clustered: true,
 		}),
 		pointName("companies", sources.companies),
+		// WeMap places symbols in reverse layer order. Reserve the bubble radius
+		// before fitting nearby names, not just the width of its digits.
+		{
+			id: "hue-pois-cluster-count",
+			type: "symbol",
+			source: sources.poisCluster,
+			filter: wemapClusterCountFilter(),
+			layout: {
+				"text-field": ["get", "point_count_abbreviated"],
+				"text-font": ["Arial Bold"],
+				"text-size": 12,
+				"text-allow-overlap": true,
+				"text-padding": 12,
+			},
+			paint: { "text-color": "#ffffff" },
+		},
+		{
+			id: "hue-companies-cluster-count",
+			type: "symbol",
+			source: sources.companiesCluster,
+			filter: wemapClusterCountFilter(),
+			minzoom: wemapCompanyClusterZoom,
+			layout: {
+				"text-field": ["get", "point_count_abbreviated"],
+				"text-font": ["Arial Bold"],
+				"text-size": 11,
+				"text-allow-overlap": true,
+				"text-padding": 12,
+			},
+			paint: { "text-color": "#ffffff" },
+		},
+
 		lineLayer("hue-selected-wards-line", sources.wards, {
 			filter: wemapMultiSelectFilter([]),
 			lineColor: wemapSelectionPaint,

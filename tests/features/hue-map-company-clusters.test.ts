@@ -211,6 +211,21 @@ describe("FIX-03 names collide instead of stacking", () => {
 		}
 	});
 
+	test("cluster counts reserve the bubble before names compete for space", () => {
+		const order = ids();
+		for (const count of [
+			"hue-companies-cluster-count",
+			"hue-pois-cluster-count",
+		]) {
+			expect(order.indexOf(count)).toBeGreaterThan(
+				order.indexOf("hue-companies-name"),
+			);
+			expect(
+				Number(layer(count)?.layout?.["text-padding"]),
+			).toBeGreaterThanOrEqual(12);
+		}
+	});
+
 	test("the bubbles sit under the labels and over the POI pins", () => {
 		const order = ids();
 		expect(order.indexOf("hue-companies-cluster-circle")).toBeGreaterThan(
