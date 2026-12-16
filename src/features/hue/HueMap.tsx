@@ -7,12 +7,12 @@ import { useLocale } from "../../lib/i18n/provider";
 import { hueBasemapAttribution } from "./hue-basemap";
 import {
 	marketCategories,
-	marketCategoryLabel,
 	marketCategoryCounts,
+	marketCategoryLabel,
 } from "./market-categories";
 import {
-	colors,
 	type Basemap,
+	colors,
 	type MapProps,
 	type PointMode,
 	type Selection,
@@ -40,7 +40,8 @@ const copy = {
 		reset: "Toàn thành phố",
 		labelsToggle: "Bật, tắt nhãn địa danh",
 		categories: "Nhóm thị trường",
-		categoryHint: "Số điểm theo bộ lọc. Vòng kinh doanh từ mức 13.",
+		categoryHint:
+			"Chỉ hiện địa điểm có tên. Phân tích vẫn tính cả điểm chưa có tên. Vòng kinh doanh từ mức 13.",
 		labelsOn: "Nhãn: bật",
 		labelsOff: "Nhãn: tắt",
 		basemapToggle: "Đổi nền bản đồ",
@@ -79,7 +80,8 @@ const copy = {
 		reset: "Whole city",
 		labelsToggle: "Turn place labels on or off",
 		categories: "Market categories",
-		categoryHint: "Filtered counts. Business rings appear from zoom 13.",
+		categoryHint:
+			"Only named places are shown. Analyses still count unnamed places. Business rings appear from zoom 13.",
 		labelsOn: "Labels: on",
 		labelsOff: "Labels: off",
 		basemapToggle: "Change the basemap",

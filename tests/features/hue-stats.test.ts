@@ -400,6 +400,7 @@ function renderStats(
 			createElement(ScopeStats, {
 				raw: props.raw ?? real,
 				data: props.data ?? real,
+				mapData: props.data ?? real,
 				selection: props.selection ?? null,
 				map: props.map ?? null,
 				onReset: props.onReset ?? (() => undefined),

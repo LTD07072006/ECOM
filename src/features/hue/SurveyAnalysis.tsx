@@ -553,6 +553,7 @@ export function SurveyAnalysis({
 											onClick={() =>
 												onSelect({ dataset: row.dataset, feature: row.feature })
 											}
+											disabled={row.dataset === "pois" && !row.name?.trim()}
 										>
 											<span className="hue-survey-list-name">
 												{row.name || text.unnamed}

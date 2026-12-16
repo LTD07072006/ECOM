@@ -136,7 +136,8 @@ export type MarketAnalysisProps = {
 	map: WemapMap | null;
 	/** Territory scope before the industry filter: the counting base. */
 	raw: Data;
-	/** What the map draws, after the page's own filters. */
+	drawn: number;
+	/** Filtered survey data, including unnamed competitors. */
 	data: Data;
 	/** "" is every POI; otherwise an industry key from `competition.ts`. */
 	industry: string;
@@ -167,6 +168,7 @@ export function MarketAnalysis({
 	centers,
 	radiusKm,
 	visible,
+	drawn,
 	restricted = false,
 	onSelect,
 }: MarketAnalysisProps) {
@@ -198,7 +200,6 @@ export function MarketAnalysis({
 		[centers, industry, radiusKm, raw, data],
 	);
 
-	const drawn = data.pois?.features.length ?? 0;
 	const heatShown = mode === "heat";
 	const radius = Number.isFinite(radiusKm) && radiusKm > 0 ? radiusKm : 0;
 
@@ -207,6 +208,7 @@ export function MarketAnalysis({
 			<button
 				type="button"
 				className="hue-market-row"
+				disabled={!competitor.name?.trim()}
 				title={text.selectPoint}
 				onClick={() =>
 					onSelect({ dataset: "pois", feature: competitor.feature })

@@ -35,7 +35,12 @@ import { MarketAnalysis } from "./MarketAnalysis";
 import { type Coordinates, drawSurvey } from "./map-tools";
 import { colors, type Data, type Layer, type Selection } from "./model";
 import { PointControls } from "./PointControls";
-import { coordinatesOf, filterPoints, initialPoints } from "./points";
+import {
+	coordinatesOf,
+	filterPoints,
+	initialPoints,
+	namedMapPoints,
+} from "./points";
 import { RoadControls } from "./RoadControls";
 import { filterRoads, initialRoads, wardNames } from "./roads";
 import { ScopeStats } from "./ScopeStats";
@@ -322,7 +327,12 @@ export function HueWorkspace({
 		}),
 		[scope.data, collections.roads, roadsForMap],
 	);
-	const displayed = field ? work.painted : mapData;
+	const activeData = field ? work.painted : mapData;
+	const displayed = useMemo(() => namedMapPoints(activeData), [activeData]);
+	const namedCollections = useMemo(
+		() => namedMapPoints(collections),
+		[collections],
+	);
 	const shown = field ? defaultVisible : visible;
 	const pointScope = useMemo(() => {
 		if (
@@ -343,7 +353,7 @@ export function HueWorkspace({
 		};
 	}, [collections, scope.codes]);
 	const industryScope = useMemo(
-		() => filterIndustry(pointScope, industryKind),
+		() => namedMapPoints(filterIndustry(pointScope, industryKind)),
 		[pointScope, industryKind],
 	);
 	const territory = useMemo(
@@ -355,7 +365,7 @@ export function HueWorkspace({
 	);
 	const share = useHueShare({
 		map,
-		data: collections,
+		data: namedCollections,
 		state: {
 			visible,
 			namedAlleyOnly,
@@ -914,6 +924,7 @@ export function HueWorkspace({
 				<ScopeStats
 					raw={collections}
 					data={mapData}
+					mapData={displayed}
 					selection={selection}
 					map={map}
 					onReset={resetScope}
@@ -934,6 +945,7 @@ export function HueWorkspace({
 					raw={territory}
 					restricted={scope.excludedCodes.length > 0}
 					data={mapData}
+					drawn={displayed.pois?.features.length ?? 0}
 					industry={industryKind}
 					onIndustry={setIndustryKind}
 					mode={poiMode}

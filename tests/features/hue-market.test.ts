@@ -623,6 +623,7 @@ describe("MarketAnalysis markup", () => {
 			map: null,
 			raw,
 			data: raw,
+			drawn: (overrides.data ?? raw).pois?.features.length ?? 0,
 			industry: "cafe",
 			onIndustry: () => undefined,
 			mode: "points" as PointMode,

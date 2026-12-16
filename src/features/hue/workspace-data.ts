@@ -126,5 +126,6 @@ export function coordinatesLabel(feature: GeoJSON.Feature): string | null {
 	if (feature.geometry?.type !== "Point") return null;
 	const [lon, lat] = feature.geometry.coordinates;
 	if (typeof lon !== "number" || typeof lat !== "number") return null;
-	return `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
+	const rounded = `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
+	return feature.properties?.siteType ? `${rounded} ${lat}, ${lon}` : rounded;
 }

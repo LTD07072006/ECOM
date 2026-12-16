@@ -17,7 +17,7 @@ test("Huế reconciles the industry heat layer, comparison, survey and coffee we
 	await expect(stats).toContainText("30.444", { timeout: 30000 });
 	await expect(page.locator("#hue-mode")).toHaveValue("heat");
 	await expect(page.locator(".hue-market-ramp")).toBeVisible();
-	await expect(page.locator(".hue-market")).toContainText("Đang vẽ 318 điểm");
+	await expect(page.locator(".hue-market")).toContainText("Đang vẽ 235 điểm");
 	const add = page.locator("#hue-compare-add");
 	for (const code of ["19753", "19789"]) await add.selectOption(code);
 	const table = page.locator(".hue-compare-table").first();
@@ -97,7 +97,7 @@ test("Huế reconciles the industry heat layer, comparison, survey and coffee we
 	).toHaveText(["310", "728"]);
 	await expect(table).toContainText("488");
 	await expect(table).toContainText("977");
-	await expect(page.locator(".hue-market")).toContainText("Đang vẽ 2.935 điểm");
+	await expect(page.locator(".hue-market")).toContainText("Đang vẽ 1.750 điểm");
 	const fold = page.locator("[aria-labelledby=hue-road-fold-heading]");
 	await expect(fold.locator("input[type=search]")).toHaveCount(0);
 	await fold.locator("summary").click();
@@ -143,9 +143,9 @@ test("Huế replays a two-centre coffee survey in a fresh mobile context", async
 	await page.locator(".hue-detail-bar button").click();
 	await page.locator("#hue-mode").selectOption("heat");
 	for (const [key, total] of [
-		["school", "92"],
-		["hotel", "151"],
-		["cafe", "318"],
+		["school", "83"],
+		["hotel", "127"],
+		["cafe", "235"],
 	]) {
 		await page.locator("#hue-industry").selectOption(key);
 		await expect(page.locator(".hue-market")).toContainText(
@@ -564,7 +564,7 @@ test("Huế draws data received during SDK startup and supports keyboard drill-d
 		.first()
 		.click();
 	await expect(page.locator(".hue-map .hue-point-name")).toHaveText(
-		"Công Ty TNHH Mỹ Hoàng",
+		"Công Ty TNHH Mỹ Hoàng · 16.471517, 107.601205",
 	);
 	await expect(page.locator(".hue-detail")).toContainText("WGS84");
 	await page
@@ -576,7 +576,7 @@ test("Huế draws data received during SDK startup and supports keyboard drill-d
 		.click();
 	await expect
 		.poll(() => page.evaluate(() => navigator.clipboard.readText()))
-		.toBe("Vĩ độ 16.47152, Kinh độ 107.60120");
+		.toBe("16.471517, 107.601205");
 	await expect(
 		page.locator('.hue-detail a[href*="openstreetmap.org/node/"]').first(),
 	).toHaveAttribute("href", /openstreetmap.org\/node\/\d+/);

@@ -21,6 +21,7 @@ import {
 	kindLabel,
 	mapHref,
 	mergeSurveyPoint,
+	namedMapPoints,
 	nearestPoint,
 	type PointFilters,
 	parseSurveyPoints,
@@ -507,6 +508,27 @@ describe("distance and nearest point", () => {
 		expect(radiusCount(baseData(), only({ center }))).toBe(0);
 		expect(radiusCount(baseData(), only({ center, radiusKm: 0.1 }))).toBe(2);
 	});
+});
+
+test("only named POIs reach the map without changing the study or business coordinates", async () => {
+	const data: Data = {
+		pois: await Bun.file("public/hue/pois.geojson").json(),
+		companies: await Bun.file("public/hue/companies.geojson").json(),
+	};
+	const shown = namedMapPoints(data);
+	expect(shown.pois?.features.length).toBe(1750);
+	expect(shown.pois?.features.every((f) => f.properties?.name.trim())).toBe(
+		true,
+	);
+	expect(data.pois?.features.length).toBe(2935);
+	expect(shown.companies).toBe(data.companies);
+	expect(shown.companies?.features.length).toBe(970);
+	expect(
+		shown.companies?.features.every((f) => {
+			const c = coordinatesOf(f);
+			return c && coordinatesText(f) === `${c.lat}, ${c.lon}`;
+		}),
+	).toBe(true);
 });
 
 describe("sharing and survey", () => {

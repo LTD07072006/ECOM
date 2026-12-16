@@ -29,7 +29,7 @@ test("Huế puts the map before statistics and locates company and café sources
 				"Nguyễn Danh",
 				"Cụm công nghiệp An Hòa",
 				"Hương An",
-				"16.48849, 107.54121",
+				"16.488486, 107.541212",
 				"14305374217",
 			],
 			[
@@ -54,6 +54,7 @@ test("Huế puts the map before statistics and locates company and café sources
 				.filter({ hasText: address })
 				.first();
 			await expect(option).toContainText(name);
+			if (scope === "Kinh doanh") await expect(option).toContainText(coords);
 			await option.click();
 			await expect(page.locator(".hue-point-name")).toContainText(name);
 			await expect(detail.locator(".hue-focus")).toBeInViewport({ ratio: 1 });
@@ -90,14 +91,14 @@ test("Huế puts the map before statistics and locates company and café sources
 test("Huế keeps legend counts, hidden categories and selected POIs in sync", async ({
 	page,
 }) => {
-	await page.goto(base + "/hue?lang=vi&review=1&sel=pois:node/9852477504");
+	await page.goto(`${base}/hue?lang=vi&review=1&sel=pois:node/9852477504`);
 	const legend = page.locator(".hue-market-categories");
 	const cafe = legend.locator('[data-category="cafe"]');
 	await expect(legend).toContainText("Điểm công ty OSM (19)", {
 		timeout: 30000,
 	});
 	await expect(legend).toContainText("Cơ sở Overture (951)");
-	await expect(cafe).toContainText("(318)");
+	await expect(cafe).toContainText("(235)");
 	await expect(page.locator(".hue-focus")).toContainText("Mọt");
 	await cafe.locator("input").uncheck();
 	await expect(cafe).toContainText("(0)");
@@ -110,7 +111,12 @@ test("Huế keeps legend counts, hidden categories and selected POIs in sync", a
 	await page.reload();
 	await expect(cafe.locator("input")).not.toBeChecked();
 	await cafe.locator("input").check();
-	await expect(cafe).toContainText("(318)");
+	await expect(cafe).toContainText("(235)");
+	await page.goto(`${base}/hue?sel=pois:node/13105367685`);
+	await expect(cafe).toContainText("(235)");
+	await expect(page.locator(".hue-focus")).toHaveCount(0);
+	await page.locator('.hue-search-scope [data-layer="pois"]').click();
+	await expect(page.locator("#hue-search-status")).toContainText("1.750");
 });
 
 test("Huế does not mount or call the chat assistant", async ({ page }) => {

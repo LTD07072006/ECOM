@@ -146,7 +146,8 @@ const copy: Record<Locale, Copy> = {
 export type ScopeStatsProps = {
 	/** Published layers, before filters: the whole-file reference. */
 	raw: Data;
-	/** Layers after filtering, the ones the map is drawing. */
+	mapData: Data;
+	/** Analytical counts retain unnamed POIs. */
 	data: Data;
 	selection: Selection | null;
 	/** The live map; its camera rectangle feeds the viewport figures. */
@@ -188,6 +189,7 @@ function figureText(
 export function ScopeStats({
 	raw,
 	data,
+	mapData,
 	selection,
 	map,
 	onReset,
@@ -236,7 +238,10 @@ export function ScopeStats({
 			map.off(viewportEvent, read);
 		};
 	}, [map]);
-	const viewport = useMemo(() => viewportFigures(data, bounds), [data, bounds]);
+	const viewport = useMemo(
+		() => viewportFigures(mapData, bounds),
+		[mapData, bounds],
+	);
 
 	const scopeName = ward
 		? (ward.properties?.name as string | undefined) || text.scopeWard

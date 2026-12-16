@@ -990,11 +990,24 @@ export function radiusCount(data: Data, filters: PointFilters): number {
 
 /* ---------------------------------------------------------------- sharing */
 
-/** Latitude first, longitude second: the order shown on the detail card. */
+/** Only hide unnamed pins. Survey and scoring denominators still use the source. */
+export function namedMapPoints(data: Data): Data {
+	const pois = data.pois;
+	if (!pois) return data;
+	const features = pois.features.filter((f) =>
+		stringOrNull(f.properties?.name),
+	);
+	return features.length === pois.features.length
+		? data
+		: { ...data, pois: { ...pois, features } };
+}
+
+/** Keep business coordinates at source precision, latitude first. */
 export function coordinatesText(feature: GeoJSON.Feature): string | null {
 	const coordinates = coordinatesOf(feature);
-	return coordinates === null
-		? null
+	if (!coordinates) return null;
+	return feature.properties?.siteType
+		? `${coordinates.lat}, ${coordinates.lon}`
 		: `${coordinates.lat.toFixed(5)}, ${coordinates.lon.toFixed(5)}`;
 }
 
