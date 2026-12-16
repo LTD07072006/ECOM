@@ -12,8 +12,8 @@ import {
 	type Sight,
 	sightById,
 	sightSelection,
-	sightWardName,
 	sights,
+	sightWardName,
 } from "./sights-data";
 
 const COPY = {
@@ -79,7 +79,17 @@ export type SightsProps = {
 };
 
 /** One credited photograph for the detail panel; null when the id is unknown. */
-export function SightPhoto({ id }: { id: string }) {
+export function SightPhoto({
+	id,
+	eager = false,
+	onError,
+}: {
+	id: string;
+	/** The place card's own cover is on screen at once; the gallery defers. */
+	eager?: boolean;
+	/** A file that fails to decode lets the card swap in its sector sketch. */
+	onError?: () => void;
+}) {
 	const locale = useLocale();
 	const sight = sightById(id);
 	if (!sight) return null;
@@ -93,8 +103,9 @@ export function SightPhoto({ id }: { id: string }) {
 				width={photo.width}
 				height={photo.height}
 				alt={`${sight.name[locale]} — ${photo.subject[locale]}`}
-				loading="lazy"
+				loading={eager ? "eager" : "lazy"}
 				decoding="async"
+				onError={onError}
 			/>
 			<figcaption>
 				{/* The card title can be the source's romanised name; the sight record
@@ -212,7 +223,7 @@ export function Sights({
 				</p>
 			</div>
 			<ul className="hue-sights-list">
-				{sights.map((sight) => {
+				{sights.map((sight, index) => {
 					const target = sightSelection(sight, data);
 					const selected = isSightSelected(sight, selection);
 					const { photo } = sight;
@@ -234,7 +245,9 @@ export function Sights({
 										width={photo.width}
 										height={photo.height}
 										alt={`${sight.name[locale]} — ${photo.subject[locale]}`}
-										loading="lazy"
+										// FIX-06: the first screenful is fetched at once, so a card
+										// never flashes an empty frame while the reader scrolls.
+										loading={index < 8 ? "eager" : "lazy"}
 										decoding="async"
 									/>
 								</figure>

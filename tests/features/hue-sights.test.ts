@@ -9,10 +9,14 @@
 
 import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { resolveStops, stopIds } from "../../src/features/hue/fieldwork";
+import { mediaPhoto } from "../../src/features/hue/media";
+import type { Data, Selection } from "../../src/features/hue/model";
+import { SightPhoto, Sights } from "../../src/features/hue/Sights";
 import {
 	allSightSelections,
 	directionsUrl,
@@ -21,13 +25,9 @@ import {
 	sightById,
 	sightFeature,
 	sightSelection,
-	sightWardName,
 	sights,
+	sightWardName,
 } from "../../src/features/hue/sights-data";
-import { resolveStops, stopIds } from "../../src/features/hue/fieldwork";
-import { mediaPhoto } from "../../src/features/hue/media";
-import { Sights, SightPhoto } from "../../src/features/hue/Sights";
-import type { Data, Selection } from "../../src/features/hue/model";
 import type { Locale } from "../../src/lib/i18n/locale";
 import { LocaleProvider } from "../../src/lib/i18n/provider";
 
@@ -366,14 +366,22 @@ describe("hue sights · rendered gallery", () => {
 		const html = render("vi");
 		const images = html.match(/<img [^>]+>/g) ?? [];
 		expect(images.length).toBe(sights.length);
-		for (const image of images) {
+		for (const [index, image] of images.entries()) {
 			expect(image).toMatch(/src="\/hue\/(sights|media)\//);
 			expect(image).toContain('alt="');
 			expect(image).toContain('width="');
 			expect(image).toContain('height="');
-			expect(image).toContain('loading="lazy"');
+			// FIX-06: the first screenful is fetched at once so a card never
+			// flashes an empty frame; the rest still defer until scrolled to.
+			expect(image).toContain(index < 8 ? 'loading="eager"' : 'loading="lazy"');
 			expect(image).toContain('decoding="async"');
 		}
+		expect(
+			images.slice(0, 8).every((image) => image.includes('loading="eager"')),
+		).toBe(true);
+		expect(
+			images.slice(8).every((image) => image.includes('loading="lazy"')),
+		).toBe(true);
 		const external = html.match(/<a [^>]*https:\/\/[^>]*>/g) ?? [];
 		expect(external.length).toBeGreaterThan(sights.length);
 		for (const anchor of external) {

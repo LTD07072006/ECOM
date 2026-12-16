@@ -1,18 +1,43 @@
 /* HUE §2.4 — the place card over the map: media, quick actions, circle card. */
 
+/* FIX-05: the card's top is pinned. The head keeps its cover and its four
+   quick actions whatever the body scrolls to; only the body scrolls. */
+.hue-detail-head {
+	flex: none;
+}
+
+.hue-detail-body {
+	flex: 1;
+}
+
 .hue-place-card {
 	display: grid;
 	gap: 0.5rem;
 	margin-block-end: 0.625rem;
 }
 
-/* The cover is one 16:9 box whichever media it holds: a credited photograph
-   fills it, the sector sketch is centred in it. */
+/* The head lays its own children out in two columns on a laptop, so the card
+   spans both. */
+.hue-detail-head > .hue-place-card {
+	grid-column: 1 / -1;
+}
+
+/* A compact cover: 7.5rem keeps a sketch or a photograph from pushing the
+   action row out of the pinned head. */
 .hue-place-cover {
+	max-block-size: 7.5rem;
 	overflow: hidden;
 	background: var(--lane-surface);
 	border: 1px solid var(--hue-rule);
 	border-radius: 8px;
+}
+
+/* The collapsed phone pill is a heading and nothing else: the cover comes back
+   with the first step up. */
+@media (max-width: 63.999rem) {
+	.hue-detail[data-sheet="collapsed"] .hue-place-cover {
+		display: none;
+	}
 }
 
 .hue-place-cover .hue-sight-photo,
@@ -26,6 +51,7 @@
 .hue-place-cover .hue-sight-photo img {
 	inline-size: 100%;
 	aspect-ratio: 16 / 9;
+	max-block-size: 7.5rem;
 	object-fit: cover;
 	border-radius: 0;
 }
@@ -35,11 +61,12 @@
 }
 
 .hue-place-cover .hue-art {
-	padding: 0.5rem;
+	padding: 0.25rem;
 }
 
 .hue-place-cover .hue-art svg {
 	inline-size: 100%;
+	max-block-size: 5rem;
 }
 
 .hue-place-actions {

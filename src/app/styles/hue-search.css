@@ -109,13 +109,14 @@
 
 .hue-search-chips {
 	display: flex;
+	/* FIX-02: chips wrap onto a second row instead of scrolling sideways, so no
+	   label is cut (Doanh nghiệp (968) included) and the strip never hides a chip
+	   behind the map's right-hand controls. */
+	flex-wrap: wrap;
 	align-items: center;
 	gap: 0.25rem;
-	overflow-x: auto;
-	scrollbar-width: thin;
+	overflow: visible;
 	padding-block-end: 0.125rem;
-	/* Chips are one row on a phone too, so the map keeps its height. */
-	overscroll-behavior-inline: contain;
 }
 
 .hue-search-chips button {
@@ -305,6 +306,15 @@
 	.hue-map:has(.hue-toolbox[open]) .hue-search {
 		inset-inline-start: 0.5rem;
 		inline-size: calc(100% - 1rem);
+	}
+	/* FIX-02: the phone keeps every chip whole; wrapping costs a row, never a
+	   truncated label. */
+	.hue-search-chips {
+		gap: 0.1875rem;
+	}
+	.hue-search-chips button {
+		font-size: 0.75rem;
+		padding-inline: 0.5rem;
 	}
 	.hue-search-sheet {
 		max-block-size: min(18rem, 46dvh);

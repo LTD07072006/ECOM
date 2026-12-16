@@ -172,6 +172,21 @@
 	gap: 0.75rem;
 	align-content: start;
 	grid-area: stage;
+	/* FIX-02: the basemap strip clears the map-tools button, which in turn clears
+	   the basemap logo in the bottom-left corner. */
+	--hue-map-modes-lift: 7.5rem;
+}
+
+/* FIX-02: the one overlay corner the route tools and the story tour own. */
+.hue-route-tools {
+	position: absolute;
+	z-index: 3;
+	inset-inline-end: 0.5rem;
+	inset-block-end: var(--hue-route-bottom, 3rem);
+	display: grid;
+	gap: 0.4rem;
+	justify-items: end;
+	max-inline-size: min(26rem, calc(100% - 1rem));
 }
 
 .hue-panel,
@@ -693,18 +708,22 @@
 	}
 
 	/* The map is the page: one full-bleed column, and the selection card floats
-	   over its left edge under the search rail. */
+	   over its left edge under the search rail. FIX-02: the row is measured from
+	   the viewport with a 32.5rem floor, so the canvas is 500–560 px at
+	   1366×768 instead of the 406 px the 30rem/16rem pair produced. */
 	.hue-stage {
 		position: sticky;
 		top: 6.5rem;
 		align-self: start;
 		grid-template-columns: minmax(0, 1fr);
 		grid-template-areas: "map";
-		grid-template-rows: clamp(30rem, calc(100dvh - 16rem), 52rem);
+		grid-template-rows: clamp(32.5rem, calc(100dvh - 10.5rem), 54rem);
 	}
 
 	.hue-map {
-		min-height: 0;
+		/* FIX-02: a floor in pixels, so a short laptop can never shrink the canvas
+		   under the 500 px the overlay layout is judged at. */
+		min-block-size: 31.25rem;
 		grid-area: map;
 	}
 
