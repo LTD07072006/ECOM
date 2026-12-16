@@ -151,7 +151,11 @@ export function Study({
 				<>
 					<Screen {...props} />
 					<section className="study-section" id="study-ai">
-						<StudyAI page={page} {...props} />
+						<StudyAI
+							key={JSON.stringify([locale, scope])}
+							page={page}
+							{...props}
+						/>
 					</section>
 					<div className="study-section study-actions">
 						{scope.centers.length > 0 && (
