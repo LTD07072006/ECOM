@@ -42,6 +42,7 @@ import {
 	namedMapPoints,
 } from "./points";
 import { RoadControls } from "./RoadControls";
+import { focusRadius, wardCodesAt } from "./radius-focus";
 import { filterRoads, initialRoads, wardNames } from "./roads";
 import { ScopeStats } from "./ScopeStats";
 import { SurveyAnalysis } from "./SurveyAnalysis";
@@ -109,6 +110,9 @@ const defaultAttempts: Record<DatasetKey, number> = {
 	pois: 0,
 	companies: 0,
 };
+
+/** Radius presets on the place card, in kilometres. */
+const scanRadii = [1, 2, 5] as const;
 
 /** Each file loads on its own so one failure cannot hide the other four. */
 function useDataset(
@@ -250,12 +254,27 @@ export function HueWorkspace({
 	const [polygon, setPolygon] = useState<Coordinates[]>([]);
 	const [radiusKm, setRadiusKm] = useState<number | null>(null);
 	const radius = radiusKm ?? 1;
+	/** Circles in force: from a link, a place scan or the reader's own picks. */
+	const effectiveCenters = surveyCenters;
+	// A circle the workspace has to frame: a link's own, or one just scanned.
+	const [fitRequest, setFitRequest] = useState<{
+		centers: Coordinates[];
+		radiusKm: number;
+	} | null>(null);
 	useEffect(() => {
 		drawSurvey(
 			map,
-			field ? {} : { polygon, centers: surveyCenters, radiusKm: radius },
+			field ? {} : { polygon, centers: effectiveCenters, radiusKm: radius },
 		);
-	}, [map, polygon, surveyCenters, radius, field]);
+	}, [map, polygon, effectiveCenters, radius, field]);
+	// The renderer fits the city as soon as its boundaries land, so the circle is
+	// only framed once they are here; otherwise that later fit would win.
+	const territoryReady = Boolean(collections.city || collections.wards);
+	useEffect(() => {
+		if (!fitRequest || !map || !territoryReady) return;
+		focusRadius(map, fitRequest.centers, fitRequest.radiusKm);
+		setFitRequest(null);
+	}, [fitRequest, map, territoryReady]);
 	const addCenter = useCallback(
 		(center: Coordinates) =>
 			setSurveyCenters((current) =>
@@ -272,8 +291,14 @@ export function HueWorkspace({
 	const [wardFilters, setWardFilters] = useState(initialWards);
 	const [roadFilters, setRoadFilters] = useState(initialRoads);
 	const outlines = useMemo(
-		() => [...new Set([...compare, ...wardFilters.codes])],
-		[compare, wardFilters.codes],
+		() => [
+			...new Set([
+				...compare,
+				...wardFilters.codes,
+				...wardCodesAt(collections, effectiveCenters),
+			]),
+		],
+		[compare, wardFilters.codes, collections, effectiveCenters],
 	);
 	const roadScope = useMemo(() => {
 		if (
@@ -380,8 +405,10 @@ export function HueWorkspace({
 			poiMode,
 			industryKind,
 			radiusKm,
-			surveyCenters,
+			surveyCenters: effectiveCenters,
 		},
+		onRadiusFocus: (focus) =>
+			setFitRequest({ centers: [focus.center], radiusKm: focus.radiusKm }),
 		apply: {
 			setVisible,
 			setSelection,
@@ -481,6 +508,7 @@ export function HueWorkspace({
 		setSurveyCenters([]);
 		setPolygon([]);
 		setRadiusKm(null);
+		setFitRequest(null);
 		const bounds = wemapCityBounds(collections);
 		if (map && bounds)
 			map.fitBounds(wemapFitOptions(bounds).bounds as never, {
@@ -494,6 +522,21 @@ export function HueWorkspace({
 			document.querySelector(".hue-stage")?.scrollIntoView({ block: "center" });
 		},
 		[selectFeature],
+	);
+	/**
+	 * "Quét bán kính": the selected place becomes the centre of a circle of `km`
+	 * and that circle is framed. Exposed for the Place Card; the panel's preset
+	 * row is its first reader.
+	 */
+	const scanSelection = useCallback(
+		(km: number) => {
+			setRadiusKm(km);
+			const point = selection ? coordinatesOf(selection.feature) : null;
+			if (!point) return;
+			setSurveyCenters([point]);
+			setFitRequest({ centers: [point], radiusKm: km });
+		},
+		[selection],
 	);
 	const retry = (key: DatasetKey) =>
 		setAttempts((current) => ({ ...current, [key]: current[key] + 1 }));
@@ -858,7 +901,7 @@ export function HueWorkspace({
 											{locale === "vi" ? "Đo và vẽ" : "Map tools"}
 										</summary>
 										<HueTools
-											centers={surveyCenters}
+											centers={effectiveCenters}
 											polygon={polygon}
 											map={map}
 											onCenter={addCenter}
@@ -890,8 +933,7 @@ export function HueWorkspace({
 						points={field ? collections : points}
 						wardFilters={field ? initialWards : wardFilters}
 						actions={
-							field &&
-							selection && (
+							field && selection ? (
 								<div className="hue-field-nav">
 									{coordinatesOf(selection.feature) && (
 										<button
@@ -910,7 +952,28 @@ export function HueWorkspace({
 										{work.discovery.saved.length}
 									</button>
 								</div>
-							)
+							) : selection && coordinatesOf(selection.feature) ? (
+								<div
+									className="hue-field-nav"
+									role="group"
+									aria-label={
+										vi
+											? "Quét bán kính quanh điểm này"
+											: "Scan a radius around this place"
+									}
+								>
+									{scanRadii.map((km) => (
+										<button
+											key={km}
+											type="button"
+											aria-pressed={radiusKm === km}
+											onClick={() => scanSelection(km)}
+										>
+											{vi ? `Quét ${km} km` : `Scan ${km} km`}
+										</button>
+									))}
+								</div>
+							) : null
 						}
 						onClear={clearSelection}
 						onSelect={selectFeature}
@@ -950,14 +1013,14 @@ export function HueWorkspace({
 					onIndustry={setIndustryKind}
 					mode={poiMode}
 					onMode={setPoiMode}
-					centers={surveyCenters}
+					centers={effectiveCenters}
 					radiusKm={radius}
 					visible={!field && visible.pois}
 					onSelect={locate}
 				/>
 				<SurveyAnalysis
 					data={mapData}
-					centers={surveyCenters}
+					centers={effectiveCenters}
 					polygon={polygon}
 					radiusKm={radius}
 					onCenters={setSurveyCenters}

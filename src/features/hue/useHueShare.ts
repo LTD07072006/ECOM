@@ -10,8 +10,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocale } from "../../lib/i18n/provider";
 import type { Data, Layer, Selection } from "./model";
-import type { Coordinates } from "./points";
+import { type Coordinates, coordinatesOf } from "./points";
 import {
+	autoSurveyCenter,
+	centersKey,
+	consentedShareState,
 	decodeShareState,
 	encodeShareState,
 	type PoiMode,
@@ -54,9 +57,24 @@ export type HueShareOptions = {
 	map: ShareMapView | null;
 	/** Published collections, used to resolve a selection id after its file loads. */
 	data: Data;
+	/** A link that names a place and a radius asks for that circle to come into view. */
+	onRadiusFocus?: (focus: RadiusFocus) => void;
 };
 
 export type ShareStatus = "idle" | "copied" | "manual" | "failed";
+
+/** The circle a link asked for once its place has loaded. */
+export type RadiusFocus = { center: Coordinates; radiusKm: number };
+
+/** A shared selection still waiting for the file behind its id. */
+type PendingSelection = {
+	selection: ShareSelection;
+	/** Centres the link stated outright; those win over the selected place. */
+	centers: readonly Coordinates[];
+	radiusKm: number | null;
+	/** A link that carries a camera keeps it, so no fit is imposed on it. */
+	camera: boolean;
+};
 
 export type HueShare = {
 	/** Link for the current state; the camera appears only after `share`. */
@@ -92,6 +110,7 @@ export function useHueShare({
 	apply,
 	map,
 	data,
+	onRadiusFocus,
 }: HueShareOptions): HueShare {
 	const locale = useLocale();
 	const copy = shareCopy[locale];
@@ -102,6 +121,8 @@ export function useHueShare({
 	applyRef.current = apply;
 	const stateRef = useRef(state);
 	stateRef.current = state;
+	const focusRef = useRef(onRadiusFocus);
+	focusRef.current = onRadiusFocus;
 
 	const [camera, setCamera] = useState<ShareCamera | null>(null);
 	const [status, setStatus] = useState<ShareStatus>("idle");
@@ -111,7 +132,7 @@ export function useHueShare({
 	const [pendingCamera, setPendingCamera] = useState<ShareCamera | null>(null);
 	const lastSelection = useRef<string | null>(null);
 	const restoredQuery = useRef("");
-	const pendingSelection = useRef<ShareSelection | null>(null);
+	const pendingSelection = useRef<PendingSelection | null>(null);
 
 	/**
 	 * A shared id can arrive before its file does, so the request waits for the
@@ -121,11 +142,11 @@ export function useHueShare({
 		(source: Data, visible: Record<Layer, boolean>) => {
 			const pending = pendingSelection.current;
 			if (!pending) return;
-			const collection = source[pending.dataset];
+			const collection = source[pending.selection.dataset];
 			if (!collection) return;
 			pendingSelection.current = null;
 			const feature = collection.features.find(
-				(candidate) => featureProperties(candidate).id === pending.id,
+				(candidate) => featureProperties(candidate).id === pending.selection.id,
 			);
 			if (!feature) {
 				applyRef.current.setSelection(null);
@@ -133,16 +154,31 @@ export function useHueShare({
 				return;
 			}
 			setMissingSelection(false);
-			applyRef.current.setSelection({ dataset: pending.dataset, feature });
+			applyRef.current.setSelection({
+				dataset: pending.selection.dataset,
+				feature,
+			});
 			if (
-				!visible[pending.dataset] &&
-				!(pending.dataset === "wards" && visible.population)
+				!visible[pending.selection.dataset] &&
+				!(pending.selection.dataset === "wards" && visible.population)
 			) {
 				applyRef.current.setVisible({
 					...visible,
-					[pending.dataset]: true,
+					[pending.selection.dataset]: true,
 				});
 			}
+			// A link that names a place and a radius but no centre: the place is the
+			// centre of its own circle, drawn and framed once the file is here.
+			const center = autoSurveyCenter({
+				radiusKm: pending.radiusKm,
+				dataset: pending.selection.dataset,
+				explicitCenters: pending.centers,
+				point: coordinatesOf(feature),
+			});
+			if (!center || pending.radiusKm === null) return;
+			applyRef.current.setSurveyCenters([center]);
+			if (!pending.camera)
+				focusRef.current?.({ center, radiusKm: pending.radiusKm });
 		},
 		[],
 	);
@@ -161,7 +197,14 @@ export function useHueShare({
 			target.setRadiusKm(next.radiusKm);
 			target.setPoiMode(next.poiMode);
 			target.setIndustryKind(next.industryKind);
-			pendingSelection.current = next.selection;
+			pendingSelection.current = next.selection
+				? {
+						selection: next.selection,
+						centers: next.surveyCenters,
+						radiusKm: next.radiusKm,
+						camera: next.camera !== null,
+					}
+				: null;
 			target.setSelection(null);
 			setPendingCamera(next.camera);
 			setCamera(next.camera);
@@ -221,21 +264,13 @@ export function useHueShare({
 	const shared = useMemo(() => ({ ...state, camera }), [state, camera]);
 	// A new, manually entered centre must not leak into browser history until shared.
 	const [consent, setConsent] = useState("");
-	const centers = JSON.stringify([state.surveyCenters, state.points.center]);
 	useEffect(() => {
 		if (!href || pendingSelection.current) return;
 		const restored = decodeShareState(restoredQuery.current).state;
-		const allowed =
-			consent === centers ||
-			JSON.stringify([restored.surveyCenters, restored.points.center]) ===
-				centers;
-		const mirrored = allowed
-			? shared
-			: {
-					...shared,
-					surveyCenters: [],
-					points: { ...shared.points, center: null },
-				};
+		const mirrored = consentedShareState(shared, {
+			shared: consent,
+			link: centersKey(restored.surveyCenters, restored.points.center),
+		});
 		const query = encodeShareState(mirrored);
 		const id = state.selection
 			? `${state.selection.dataset}:${state.selection.id}`
@@ -246,12 +281,17 @@ export function useHueShare({
 		const url = shareUrl(href, mirrored);
 		if (push) window.history.pushState(null, "", url);
 		else window.history.replaceState(null, "", url);
-	}, [href, shared, centers, consent, state.selection]);
+	}, [href, shared, consent, state.selection]);
 
 	const share = useCallback(async (): Promise<ShareStatus> => {
 		const captured = cameraFromMap(map) ?? camera;
 		setCamera(captured);
-		setConsent(centers);
+		setConsent(
+			centersKey(
+				stateRef.current.surveyCenters,
+				stateRef.current.points.center,
+			),
+		);
 		const link = shareUrl(window.location.href, {
 			...stateRef.current,
 			camera: captured,
@@ -269,7 +309,7 @@ export function useHueShare({
 			setStatus("failed");
 			return "failed";
 		}
-	}, [camera, map, centers]);
+	}, [camera, map]);
 
 	const notices = [
 		invalidParams ? copy.invalidParams : null,
