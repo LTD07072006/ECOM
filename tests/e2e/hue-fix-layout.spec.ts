@@ -398,6 +398,7 @@ test("FIX-05 · a café without a photograph shows the sketch, actions included"
 	expect(cover?.height ?? 0, "the cover is readable").toBeGreaterThanOrEqual(
 		108,
 	);
+	expect(cover?.height).toBeLessThanOrEqual(121);
 	await expect(card.locator(".hue-place-cover figcaption")).toBeVisible();
 
 	await context.close();

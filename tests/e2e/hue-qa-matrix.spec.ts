@@ -56,8 +56,8 @@ const companyLink = (id: string, radiusKm = 5) =>
 /** Chùa Huyền Không Sơn Thượng: a published sight, so it has a real cover. */
 const sightLink = "/hue?sel=pois:node%2F5614454822&radius=5";
 
-/** Two published centres 1 km apart, the pair the QA-06 links use. */
-const survey = "16.4697,107.5795;16.4750,107.5850";
+/** Published A/B demo centres, longitude first as required by share-state. */
+const survey = "107.5616013,16.4539007;107.5983449,16.4695754";
 const compareLink = `/hue/compare?survey=${survey}&radius=1&industry=restaurant`;
 const customersLink = `/hue/customers?survey=${survey}&radius=1&industry=restaurant`;
 
@@ -153,9 +153,12 @@ async function openStudy(page: Page, path: string) {
 		waitUntil: "domcontentloaded",
 		timeout: 120_000,
 	});
-	await expect(page.locator(".study-map canvas")).toHaveCount(1, {
-		timeout: 120_000,
-	});
+	await expect(page.locator(".study-map canvas")).toHaveCount(
+		path.startsWith("/hue/compare") ? 2 : 1,
+		{
+			timeout: 120_000,
+		},
+	);
 	await expect(page.locator(".study-panel").first()).toBeVisible({
 		timeout: 120_000,
 	});
@@ -422,7 +425,8 @@ test("QA-02 · a new company drops the old scan, and the directions dock opens a
 
 		const scans = page.locator('.hue-place-actions button:has-text("Quét")');
 		await expect(scans).toHaveCount(3);
-		// Precondition of the review: the deep link arrives with 5 km pressed.
+		// A radius parameter alone does not place a scan centre.
+		await scans.filter({ hasText: "5 km" }).click();
 		await expect(
 			page.locator('.hue-place-actions button:has-text("Quét 5 km")'),
 		).toHaveAttribute("aria-pressed", "true");
@@ -781,7 +785,7 @@ test("QA-05 · the fieldwork ends stack, each at least 280 px inside the panel",
 		});
 
 		const layout = await page.evaluate(() => {
-			const panel = document.querySelector(".fieldwork");
+			const panel = document.querySelector(".fieldwork-panel");
 			const ends = [...document.querySelectorAll(".fieldwork-end")];
 			const box = (element: Element) => {
 				const rect = element.getBoundingClientRect();
@@ -897,26 +901,23 @@ test("QA-06 · the compare page reconciles its competitor figures and offers the
 		// press of the roads step.
 		const tableHints = await sectionHints(page, "Bảng so sánh song song");
 		const radarHints = await sectionHints(page, "Trọng số và radar ba trục");
-		// A scope line has to carry the figure a reader is reconciling, next to the
-		// noun it counts: "41 đối thủ trong 500 m" or "bộ tham chiếu 180 điểm".
-		const explains = (text: string) =>
-			/(\d[^·]{0,40}(tham chiếu|đối thủ|trong vòng|bán kính)|(tham chiếu|đối thủ|trong vòng|bán kính)[^·]{0,40}\d)/i.test(
-				text,
-			);
-		const reconciled =
-			figures.length > 0 &&
-			figures.every((value) => value === figures[0]) &&
-			new RegExp(`\\b${figures[0]}\\b`).test(radarHints);
-		expect(
-			reconciled || (explains(tableHints) && explains(radarHints)),
-			`the competitor figures ${JSON.stringify(figures)} need a scope line: table hints "${tableHints.slice(0, 220)}" · radar hints "${radarHints.slice(0, 220)}"`,
-		).toBe(true);
+		expect(tableHints).toMatch(/đếm đúng ngành Nhà hàng trong vòng 1 km/i);
+		expect(radarHints).toMatch(/đếm cả nhóm .+ trong cùng bán kính 1 km/i);
 
 		const cta = radar.getByRole("button", { name: /đường/i });
 		await expect(
 			cta,
 			"the radar offers the one-time roads step instead of an empty frame",
 		).toHaveCount(1);
+		await cta.click();
+		await expect(radar.locator("svg").first()).toBeVisible();
+		const rentA = page.getByLabel("A Thuê mặt bằng mỗi tháng", { exact: true });
+		await rentA.fill("1200000");
+		await page
+			.getByLabel("B Thuê mặt bằng mỗi tháng", { exact: true })
+			.fill("3400000");
+		await page.getByRole("button", { name: "Bỏ điểm A", exact: true }).click();
+		await expect(rentA).toHaveValue("3400000");
 
 		await expectClean(guard);
 	} finally {
@@ -943,7 +944,10 @@ test("QA-06 · customers count schools the same way twice, and the map fills its
 			const left = outer.left + Number.parseFloat(style.borderLeftWidth);
 			const top = outer.top + Number.parseFloat(style.borderTopWidth);
 			const right = outer.right - Number.parseFloat(style.borderRightWidth);
-			const bottom = outer.bottom - Number.parseFloat(style.borderBottomWidth);
+			// The bottom attribution row is not unused canvas space.
+			const credits = map.querySelector("p:has(a[href*=openstreetmap])");
+			if (!credits) throw new Error("Missing attribution");
+			const bottom = credits.getBoundingClientRect().top;
 			return {
 				left: inner.left - left,
 				top: inner.top - top,
@@ -1126,7 +1130,7 @@ test("QA-08 · typing without consent never leaves Hỏi unlocked and unlabelled
 		// With consent, the same button is the real ask.
 		await assistant.locator(".study-ai-consent input").check();
 		await expect(submit).toBeEnabled();
-		await expect(submit).toContainText(/Hỏi|Ask/);
+		await expect(submit).toHaveText("Hỏi Trợ lý AI");
 
 		await expectClean(guard);
 	} finally {
@@ -1153,7 +1157,7 @@ async function stripGeometry(page: Page) {
 			const markBox = watermark?.getBoundingClientRect();
 			return {
 				inset: box.bottom - stripBox.bottom,
-				gap: markBox ? stripBox.top - markBox.bottom : null,
+				gap: markBox ? markBox.top - stripBox.bottom : null,
 				overlap: markBox
 					? stripBox.left < markBox.right &&
 						markBox.left < stripBox.right &&
@@ -1184,7 +1188,7 @@ test("QA-09 · no stray diacritics, a readable date field and the strip clear of
 		expect(craft, "the DOM still spells `Làng Hué`").toBe(false);
 
 		for (const [path, label] of [
-			["/hue/compare", "compare"],
+			[compareLink, "compare"],
 			["/hue/heritage", "heritage"],
 		] as const) {
 			await openStudy(page, path);
@@ -1211,7 +1215,7 @@ test("QA-09 · no stray diacritics, a readable date field and the strip clear of
 					expect(
 						strip.gap,
 						`${label} frame ${index}: ${strip.gap.toFixed(1)} px between the strip and the watermark`,
-					).toBeGreaterThanOrEqual(6);
+					).toBeGreaterThanOrEqual(8);
 				}
 			}
 		}

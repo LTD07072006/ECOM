@@ -579,6 +579,18 @@ function clusteredConditions(
 		: ["all", ...named.slice(1)];
 }
 
+export function wemapSelectionLabelFilter(id: string, excludeId: string) {
+	return pointNameFilter(
+		id === "hue-companies-name"
+			? { excludeId }
+			: {
+					excludeId,
+					clustered: id.includes("cluster"),
+					featured: id.includes("featured"),
+				},
+	);
+}
+
 function pointName(
 	dataset: "pois" | "companies",
 	source: string,
@@ -2114,16 +2126,15 @@ export async function createWemapRenderer(
 	};
 	map.on("moveend", fitLabel);
 	map.on("idle", fitLabel);
-	const nameLayers: { id: string; dataset: Dataset; clustered: boolean }[] = [
-		{ id: "hue-pois-name", dataset: "pois", clustered: false },
-		{ id: "hue-pois-featured-name", dataset: "pois", clustered: false },
-		{ id: "hue-pois-cluster-name", dataset: "pois", clustered: true },
+	const nameLayers: { id: string; dataset: Dataset }[] = [
+		{ id: "hue-pois-name", dataset: "pois" },
+		{ id: "hue-pois-featured-name", dataset: "pois" },
+		{ id: "hue-pois-cluster-name", dataset: "pois" },
 		{
 			id: "hue-pois-featured-cluster-name",
 			dataset: "pois",
-			clustered: true,
 		},
-		{ id: "hue-companies-name", dataset: "companies", clustered: false },
+		{ id: "hue-companies-name", dataset: "companies" },
 	];
 	const applySelection = (selection: Selection | null) => {
 		popup.remove();
@@ -2135,18 +2146,7 @@ export async function createWemapRenderer(
 					? String(selection.feature.properties?.id ?? "")
 					: "";
 			// The featured split is half of the filter, so clearing a selection keeps it.
-			map.setFilter(
-				layer.id,
-				pointNameFilter(
-					layer.dataset === "pois"
-						? {
-								excludeId: exclude,
-								clustered: layer.clustered,
-								featured: !layer.id.includes("featured"),
-							}
-						: { excludeId: exclude },
-				),
-			);
+			map.setFilter(layer.id, wemapSelectionLabelFilter(layer.id, exclude));
 		}
 		if (selection?.feature.geometry.type === "Point") {
 			const { geometry, properties } = selection.feature;

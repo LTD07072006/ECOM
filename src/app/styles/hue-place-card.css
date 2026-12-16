@@ -45,8 +45,7 @@
 }
 
 .hue-place-cover .hue-sight-photo,
-.hue-place-cover .hue-company-photo,
-.hue-place-cover .hue-art {
+.hue-place-cover .hue-company-photo {
 	margin: 0;
 	background: transparent;
 	border: 0;
@@ -67,12 +66,14 @@
 /* The pills sit over the drawing, so the card reserves their line. */
 .hue-place-cover .hue-art {
 	min-block-size: 6.75rem;
-	padding: 1.625rem 0.5rem 0.375rem;
+	margin: 0;
+	gap: 0.125rem;
+	padding: 1.5rem 0.375rem 0.25rem;
 }
 
 .hue-place-cover .hue-art svg {
 	inline-size: 100%;
-	max-block-size: 4.5rem;
+	max-block-size: 3rem;
 }
 
 .hue-place-actions {

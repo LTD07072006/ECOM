@@ -8,6 +8,7 @@ import {
 	wemapLayers,
 	wemapLayerVisibility,
 	wemapSecondaryLabelZoom,
+	wemapSelectionLabelFilter,
 } from "../../src/features/hue/wemap-map";
 
 /**
@@ -24,6 +25,15 @@ type LayerSpec = {
 	filter?: unknown;
 	layout?: Record<string, unknown>;
 };
+
+test("selection reset preserves each name layer's initial featured and cluster filters", () => {
+	for (const id of [...nameLayers, "hue-companies-name"]) {
+		expect(layer(id)?.filter, id).toEqual(wemapSelectionLabelFilter(id, ""));
+		expect(JSON.stringify(wemapSelectionLabelFilter(id, "chosen"))).toContain(
+			'"chosen"',
+		);
+	}
+});
 
 const allVisible: Record<Layer, boolean> = {
 	city: true,
