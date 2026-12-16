@@ -498,14 +498,15 @@ describe("HUE-20 heat layer spec", () => {
 		expect(layer.paint?.["heatmap-color"]).toEqual(ramp);
 	});
 
-	test("heat mode hides every dot and keeps the company sample", () => {
+	test("heat mode hides every pin and keeps the company sample", () => {
 		const heat = wemapLayerVisibility(allVisible, true, "heat");
-		expect(heat["hue-pois-dot"]).toBe(false);
+		expect(heat["hue-pois-pin"]).toBe(false);
+		expect(heat["hue-pois-pin-featured"]).toBe(false);
 		expect(heat["hue-pois-name"]).toBe(false);
 		expect(heat["hue-pois-cluster-circle"]).toBe(false);
-		expect(heat["hue-companies-dot"]).toBe(true);
+		expect(heat["hue-companies-pin"]).toBe(true);
 		const points = wemapLayerVisibility(allVisible, true, "points");
-		expect(points["hue-pois-dot"]).toBe(true);
+		expect(points["hue-pois-pin"]).toBe(true);
 	});
 });
 

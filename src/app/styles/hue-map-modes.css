@@ -1,0 +1,168 @@
+/* HUE-2.3 basemap modes: four square thumbnails in the lower-left corner of the
+   map frame, Google Maps style. `--hue-map-modes-lift` lets the parent mount
+   the strip above another overlay without editing this sheet. The map tools
+   summary owns the corner itself, so the strip starts above it. */
+.hue-map-modes {
+	position: absolute;
+	inset-block-end: var(--hue-map-modes-lift, 5.25rem);
+	inset-inline-start: 0.5rem;
+	z-index: 3;
+	display: grid;
+	gap: 0.25rem;
+	max-inline-size: min(20rem, calc(100% - 1rem));
+	padding: 0.35rem 0.45rem;
+	color: var(--lane-ink);
+	background: var(--lane-card);
+	border: 1px solid var(--lane-rule-strong);
+	border-radius: 10px;
+	box-shadow: 0 4px 14px rgb(20 45 67 / 16%);
+	font-size: 0.7rem;
+	line-height: 1.35;
+}
+
+.hue-map-modes-list {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.3rem;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+/* The legend and status stay readable to a screen reader, out of the way. */
+.hue-map-modes-legend,
+.hue-map-modes-hint {
+	position: absolute;
+	inline-size: 1px;
+	block-size: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+.hue-map-mode {
+	position: relative;
+	display: grid;
+	justify-items: center;
+	gap: 0.15rem;
+	padding: 0.1rem;
+	border-radius: 8px;
+	cursor: pointer;
+}
+
+.hue-map-mode input {
+	position: absolute;
+	inset: 0;
+	margin: 0;
+	opacity: 0;
+	cursor: pointer;
+}
+
+.hue-map-mode-thumb {
+	display: block;
+	inline-size: 2.75rem;
+	block-size: 2.75rem;
+	border: 2px solid var(--lane-rule-strong);
+	border-radius: 6px;
+	background-color: #e8eef3;
+}
+
+.hue-map-mode[data-mode="light"] .hue-map-mode-thumb {
+	background-image: linear-gradient(
+		160deg,
+		#d9ead3 0 42%,
+		#9ecae1 42% 56%,
+		#ffffff 56% 100%
+	);
+}
+
+.hue-map-mode[data-mode="dark"] .hue-map-mode-thumb {
+	background-image: linear-gradient(
+		160deg,
+		#1e293b 0 42%,
+		#334155 42% 56%,
+		#0f172a 56% 100%
+	);
+}
+
+.hue-map-mode[data-mode="3d"] .hue-map-mode-thumb {
+	background-image:
+		repeating-linear-gradient(90deg, #ffffff 0 0.3rem, #e3dccd 0.3rem 0.6rem),
+		linear-gradient(160deg, #d9ead3 0 100%);
+}
+
+.hue-map-mode[data-mode="minimal"] .hue-map-mode-thumb {
+	background-image: linear-gradient(
+		160deg,
+		#eef1e9 0 42%,
+		#e8eef3 42% 56%,
+		#efefea 56% 100%
+	);
+}
+
+.hue-map-mode input:checked + .hue-map-mode-thumb {
+	border-color: var(--lane-ink);
+	box-shadow:
+		0 0 0 2px var(--lane-paper),
+		0 0 0 3px var(--lane-ink);
+}
+
+.hue-map-mode input:focus-visible + .hue-map-mode-thumb {
+	outline: 2px solid var(--focus-ring);
+	outline-offset: 2px;
+	box-shadow: 0 0 0 4px var(--focus-ring-halo);
+}
+
+.hue-map-mode-name {
+	font-size: 0.65rem;
+	font-weight: 600;
+	text-align: center;
+}
+
+.hue-map-modes-status,
+.hue-map-modes-note {
+	margin: 0;
+	max-inline-size: 18rem;
+	font-size: 0.68rem;
+}
+
+.hue-map-modes-status {
+	font-weight: 600;
+}
+
+.hue-map-modes-credit {
+	font-size: 0.62rem;
+	color: inherit;
+	opacity: 0.75;
+}
+
+/* The open tools panel fills this corner: the strip steps aside instead of
+   sitting on top of it. */
+.hue-map:has(.hue-toolbox[open]) .hue-map-modes {
+	display: none;
+}
+
+@media (max-width: 640px) {
+	.hue-map-modes {
+		padding: 0.25rem 0.3rem;
+		font-size: 0.65rem;
+		/* The tools summary moves to the top edge on a phone frame. */
+		inset-block-end: var(--hue-map-modes-lift, 0.5rem);
+	}
+
+	.hue-map-mode-thumb {
+		inline-size: 2.25rem;
+		block-size: 2.25rem;
+	}
+
+	.hue-map-modes-status,
+	.hue-map-modes-note {
+		display: none;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.hue-map-mode-thumb {
+		transition: none;
+	}
+}

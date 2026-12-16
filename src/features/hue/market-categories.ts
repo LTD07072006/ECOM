@@ -35,7 +35,7 @@ export type MarketCategory = {
 /**
  * `tourism` is the tourism group from `points.ts` (attraction, viewpoint, view,
  * information, ticket, artwork, travel_agency, lighthouse) plus the museums and
- * landmarks that group files as culture.
+ * selected landmarks. It excludes places of worship and other cultural sites.
  */
 export const marketCategories: readonly MarketCategory[] = [
 	{

@@ -2620,7 +2620,8 @@ paths:
         '200': {description: Session cleared.}
   /api/ai/chat:
     get:
-      summary: Check chat access for the current visitor without sending a prompt
+      summary: Check chat access for the current visitor without sending a
+        prompt
       responses:
         "200":
           description: Current access mode, private and not cached
@@ -2660,7 +2661,10 @@ paths:
             suggested follow-ups.
           content:
             application/x-ndjson:
-              schema: {type: string, description: "Start event, optional text previews, then final data or error."}
+              schema:
+                type: string
+                description: Start event, optional text previews, then final
+                  data or error.
             application/json:
               schema: {type: object}
         '400': {$ref: '#/components/responses/BadRequest'}
@@ -3102,6 +3106,63 @@ paths:
         '200': {description: Itinerary route and evidence assessment.}
         '400': {$ref: '#/components/responses/BadRequest'}
         '503': {$ref: '#/components/responses/Unavailable'}
+  /api/hue/route:
+    post:
+      summary: Calculate a Huế directions route to a published destination
+        record
+      description: POST only and same-origin. The provider (WeMap Routing,
+        driving profile), language and key are fixed on the server; a request
+        chooses a destination id and an origin, never a provider, profile, key
+        or destination point. The id is resolved on the server against the
+        current public Hue files — a catalogued sight id, a named POI id
+        (node|way|relation/N) or a published company record id (an OSM company
+        point or an Overture Place, overture/<uuid>). An id those records do not
+        carry is refused, and destination coordinates in the body are ignored,
+        so the destination can never be supplied by the caller. When routing is
+        unavailable the response is a dashed straight-line estimate instead of
+        a street route.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [destinationId]
+              additionalProperties: false
+              properties:
+                destinationId:
+                  type: string
+                  maxLength: 64
+                  description: A published sight id, named POI id or company
+                    record id; resolved on the server.
+                destination:
+                  type: array
+                  description: Ignored. Sent by the place-card client only; the
+                    destination point always comes from the published record.
+                  minItems: 2
+                  maxItems: 2
+                  items: {type: number}
+                originId:
+                  type: string
+                  description: A published origin preset such as truong-tien.
+                origin:
+                  type: array
+                  description: GeoJSON order. The point the visitor picked.
+                  minItems: 2
+                  maxItems: 2
+                  items: {type: number}
+      responses:
+        '200':
+          description: Route geometry with distance and duration, or a dashed
+            straight-line estimate, plus an external map link.
+          content:
+            application/json:
+              schema: {type: object}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '403': {description: Cross-site or cross-origin mutation rejected.}
+        '413': {description: Request body exceeds 2048 bytes.}
+        '415': {description: A JSON body is required.}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
   /api/internal/observability:
     get:
       summary: Query recent API observability metrics for an authenticated

@@ -1,8 +1,11 @@
 "use client";
 
-import { type ReactNode, useRef } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import "../../app/styles/hue-place-card.css";
 import { formatNumber } from "../../lib/i18n";
 import { useLocale } from "../../lib/i18n/provider";
+import { RadiusBreakdownChart } from "./HueCharts";
+import { hueRouteExternalUrl } from "./hue-routing";
 import {
 	fill,
 	type SheetSize,
@@ -10,11 +13,27 @@ import {
 	type WorkspaceCopy,
 	workspaceCopy,
 } from "./hue-workspace-copy";
+import { PointMedia } from "./IndustryArt";
+import { formatDistance } from "./map-tools";
 import type { Data, Layer, Selection } from "./model";
 import { PointDetail } from "./PointControls";
-import { kindLabel, pointProperties } from "./points";
+import {
+	type Coordinates,
+	coordinatesOf,
+	dropSurveyPoint,
+	isSaved,
+	kindLabel,
+	mergeSurveyPoint,
+	parseSurveyPoints,
+	pointProperties,
+	type SurveyPoint,
+	surveyPointFrom,
+	surveyStorageKey,
+} from "./points";
 import { RoadDetail } from "./RoadControls";
 import { clippedLengthMeters, roadKindLabel } from "./roads";
+import { defaultShareState, shareDatasets, shareUrl } from "./share-state";
+import { sightById } from "./sights-data";
 import { WardDetailMetric } from "./WardControls";
 import type { WardFilters } from "./wards";
 import {
@@ -31,25 +50,67 @@ import { isSelectionVisible } from "./workspace-search";
  */
 export const collapsedSheetHeight = 184;
 
-/** Pixel height of each sheet size for a given viewport height. */
-export function sheetHeight(size: SheetSize, viewportHeight: number): number {
+/** Gap the fixed sheet keeps under the sticky header and above the fold. */
+const sheetHeaderGap = 16;
+
+/**
+ * The tallest a sheet may grow: the viewport minus the measured sticky header
+ * and the sheet's own bottom gap. The stylesheet proves the same figure with
+ * `--hue-header-offset`, so a drag and a CSS size can never disagree.
+ */
+export function sheetCeiling(
+	viewportHeight: number,
+	headerHeight: number,
+): number {
+	return viewportHeight - Math.max(headerHeight, 0) - sheetHeaderGap;
+}
+
+/**
+ * Pixel height of each sheet size for a given viewport height. `headerHeight` is
+ * the measured `header.site-header`; omitting it keeps the first paint, before
+ * the header has been measured, on the plain viewport arithmetic.
+ */
+export function sheetHeight(
+	size: SheetSize,
+	viewportHeight: number,
+	headerHeight = 0,
+): number {
 	if (size === "collapsed") return collapsedSheetHeight;
+	const ceiling = sheetCeiling(viewportHeight, headerHeight);
 	if (size === "full")
-		return Math.min(viewportHeight * 0.88, viewportHeight - 64);
-	return viewportHeight * 0.55;
+		return Math.min(viewportHeight * 0.88, viewportHeight - 64, ceiling);
+	return Math.min(viewportHeight * 0.43, ceiling);
 }
 
 /** The sheet size whose height is closest to a dragged height. */
 export function nearestSheetSize(
 	height: number,
 	viewportHeight: number,
+	headerHeight = 0,
 ): SheetSize {
 	return sheetSizeOrder.reduce((best, size) =>
-		Math.abs(sheetHeight(size, viewportHeight) - height) <
-		Math.abs(sheetHeight(best, viewportHeight) - height)
+		Math.abs(sheetHeight(size, viewportHeight, headerHeight) - height) <
+		Math.abs(sheetHeight(best, viewportHeight, headerHeight) - height)
 			? size
 			: best,
 	);
+}
+
+/**
+ * A fixed sheet steps aside once the whole map has scrolled up behind the
+ * sticky header, which is the point where it would cover the section below.
+ * `mapBottom` is `null` when the map is not on the page.
+ */
+export function unobstructedCollapse(
+	mapBottom: number | null,
+	headerHeight: number,
+): boolean {
+	return mapBottom !== null && mapBottom <= headerHeight;
+}
+
+/** Below 64rem the panel is a fixed sheet; above it, it floats in the stage. */
+function fixedSheet(): boolean {
+	return window.matchMedia("(max-width: 63.999rem)").matches;
 }
 
 /** Move one step in the size order, clamped at both ends. */
@@ -67,6 +128,10 @@ export function focusLabel(
 	copy: WorkspaceCopy,
 ): string {
 	const props = featureProperties(selection.feature);
+	if (selection.dataset === "pois" && props.id) {
+		const sight = sightById(props.id);
+		if (sight) return sight.name[locale];
+	}
 	if (props.name) return props.name;
 	if (selection.dataset === "roads" && props.id)
 		return `${roadKindLabel(props.kind ?? "", locale)} · ${props.id}`;
@@ -120,9 +185,19 @@ export function detailGlance(
 
 export type HueDetailPanelProps = {
 	actions?: ReactNode;
+	/**
+	 * The active mode left the map. A fixed sheet then has to fold itself so it
+	 * never covers the controls of the panel that just opened.
+	 */
+	unobstructed?: boolean;
 	selection: Selection | null;
 	visible: Record<Layer, boolean>;
 	collections: Collections;
+	/**
+	 * The unfiltered published layers. The place card counts its own circle over
+	 * these, so a ward filter never shrinks the bars the circle's radius states.
+	 */
+	raw?: Data;
 	/** Point dataset after the point filters, for the ward figure card. */
 	points: Data;
 	wardFilters: WardFilters;
@@ -130,11 +205,22 @@ export type HueDetailPanelProps = {
 	onSheet: (size: SheetSize) => void;
 	onClear: () => void;
 	onSelect?: (selection: Selection) => void;
+	/**
+	 * Draw the route to this place on the map. Optional: without the seam the
+	 * card still offers directions, through the external map link.
+	 */
+	onDirections?: (selection: Selection) => void;
+	/** Make this place the centre of a `km` circle. Without it no preset is shown. */
+	onScan?: (km: number) => void;
+	/** Circles currently drawn, so the card charts only a circle around itself. */
+	centers?: readonly Coordinates[];
+	/** Analysis radius in kilometres, or null when no circle is on. */
+	radiusKm?: number | null;
 };
 
 /**
  * The selection panel: one pinned focus heading with the close button, then a
- * scrollable body. Below 60rem it is a bottom sheet with three sizes that can be
+ * scrollable body. Below 64rem it is a bottom sheet with three sizes that can be
  * dragged, stepped with the keyboard, or left collapsed. The map keeps its own
  * camera; closing here never asks it to move.
  */
@@ -143,12 +229,18 @@ export function HueDetailPanel({
 	selection,
 	visible,
 	collections,
+	raw,
 	points,
 	wardFilters,
 	sheet,
 	onSheet,
 	onClear,
 	onSelect,
+	onDirections,
+	onScan,
+	centers = [],
+	radiusKm = null,
+	unobstructed = false,
 }: HueDetailPanelProps) {
 	const locale = useLocale();
 	const copy = workspaceCopy[locale];
@@ -156,10 +248,72 @@ export function HueDetailPanel({
 	const section = useRef<HTMLElement>(null);
 	const drag = useRef<{ startY: number; startHeight: number } | null>(null);
 	const moved = useRef(false);
+	const header = useRef(0);
+	const wasOffMap = useRef(unobstructed);
 	const shown =
 		selection && isSelectionVisible(selection, visible) ? selection : null;
+	// A mode that brings its own actions owns the action surface; on the map the
+	// card is the one place a place's quick actions live.
+	const card = actions == null;
 	const glance = shown ? detailGlance(shown, collections, locale, copy) : [];
 	const viewport = () => window.innerHeight;
+
+	// The sheet is sized from the header that is actually on screen: the static
+	// stylesheet figure is only a first-paint guess.
+	useEffect(() => {
+		const element = document.querySelector<HTMLElement>("header.site-header");
+		if (!element) return;
+		const measure = () => {
+			header.current = element.getBoundingClientRect().height;
+			document.documentElement.style.setProperty(
+				"--hue-header-offset",
+				`${header.current}px`,
+			);
+		};
+		measure();
+		const observer = new ResizeObserver(measure);
+		observer.observe(element);
+		return () => {
+			observer.disconnect();
+			document.documentElement.style.removeProperty("--hue-header-offset");
+		};
+	}, []);
+
+	// Leaving the map for a full-width mode folds a fixed sheet to its pill, so it
+	// never covers the controls of the panel that was just opened.
+	useEffect(() => {
+		if (unobstructed && !wasOffMap.current && shown && fixedSheet())
+			onSheet("collapsed");
+		wasOffMap.current = unobstructed;
+	}, [unobstructed, shown, onSheet]);
+
+	// Scrolling the map up behind the header does the same: from there on the
+	// fixed sheet would sit on top of the section being read.
+	useEffect(() => {
+		if (!shown || sheet === "collapsed") return;
+		let frame = 0;
+		const onScroll = () => {
+			if (frame) return;
+			frame = requestAnimationFrame(() => {
+				frame = 0;
+				if (!fixedSheet()) return;
+				const map = document.querySelector(".hue-map");
+				if (!map) return;
+				if (
+					unobstructedCollapse(
+						map.getBoundingClientRect().bottom,
+						header.current,
+					)
+				)
+					onSheet("collapsed");
+			});
+		};
+		window.addEventListener("scroll", onScroll, { passive: true });
+		return () => {
+			window.removeEventListener("scroll", onScroll);
+			if (frame) cancelAnimationFrame(frame);
+		};
+	}, [shown, sheet, onSheet]);
 
 	const resize = (height: number) => {
 		const element = section.current;
@@ -173,7 +327,7 @@ export function HueDetailPanel({
 		if (!element) return;
 		const height = element.getBoundingClientRect().height;
 		element.style.blockSize = "";
-		onSheet(nearestSheetSize(height, viewport()));
+		onSheet(nearestSheetSize(height, viewport(), header.current));
 	};
 
 	return (
@@ -181,7 +335,6 @@ export function HueDetailPanel({
 			ref={section}
 			className="hue-detail"
 			aria-labelledby="hue-detail-heading"
-			aria-live="polite"
 			data-filled={selection ? "true" : "false"}
 			data-sheet={sheet}
 			onKeyDown={(event) => {
@@ -222,7 +375,7 @@ export function HueDetailPanel({
 						resize(
 							Math.min(
 								Math.max(next, sheetHeight("collapsed", viewport()) * 0.7),
-								sheetHeight("full", viewport()),
+								sheetHeight("full", viewport(), header.current),
 							),
 						);
 					}}
@@ -259,7 +412,9 @@ export function HueDetailPanel({
 					) : null}
 				</div>
 				{shown ? (
-					<p className="hue-focus">{focusLabel(shown, locale, copy)}</p>
+					<p className="hue-focus" aria-live="polite">
+						{focusLabel(shown, locale, copy)}
+					</p>
 				) : null}
 				{shown && glance.length ? (
 					<p className="hue-detail-glance" aria-hidden="true">
@@ -277,7 +432,18 @@ export function HueDetailPanel({
 				) : (
 					<>
 						{actions}
+						{card ? (
+							<PlaceCard
+								selection={shown}
+								layers={raw ?? collections}
+								centers={centers}
+								radiusKm={radiusKm}
+								onDirections={onDirections}
+								onScan={onScan}
+							/>
+						) : null}
 						<SelectionDetail
+							embedded={card}
 							onSelect={onSelect}
 							selection={shown}
 							collections={collections}
@@ -304,12 +470,14 @@ function SelectionDetail({
 	collections,
 	copy,
 	locale,
+	embedded,
 }: {
 	selection: Selection;
 	onSelect?: (selection: Selection) => void;
 	collections: Collections;
 	copy: WorkspaceCopy;
 	locale: "vi" | "en";
+	embedded?: boolean;
 }) {
 	const text = copy.detail;
 	const number = (value: number) => formatNumber(locale, value);
@@ -367,7 +535,13 @@ function SelectionDetail({
 	}
 
 	if (selection.dataset === "companies" || selection.dataset === "pois")
-		return <PointDetail selection={selection} data={collections} />;
+		return (
+			<PointDetail
+				embedded={embedded}
+				selection={selection}
+				data={collections}
+			/>
+		);
 	if (selection.dataset === "roads")
 		return (
 			<RoadDetail
@@ -384,5 +558,308 @@ function SelectionDetail({
 				<dd>{text.cityScopeValue}</dd>
 			</div>
 		</dl>
+	);
+}
+
+/* ------------------------------------------------------------- place card */
+
+/** Radius presets on the place card, in kilometres. */
+export const scanPresets = [1, 2, 5] as const;
+
+/** Two coordinate pairs name the same place, to the precision a link keeps. */
+function samePlace(a: Coordinates, b: Coordinates): boolean {
+	return Math.abs(a.lon - b.lon) < 1e-5 && Math.abs(a.lat - b.lat) < 1e-5;
+}
+
+/**
+ * True when the published layers can address this place by id. A discovery
+ * label has no row in any file, so it shares nothing rather than a link that
+ * opens on an empty map.
+ */
+export function shareablePlace(selection: Selection | null): boolean {
+	if (!selection) return false;
+	const properties = selection.feature.properties ?? {};
+	if (properties.discoveryOnly === true) return false;
+	const id = typeof properties.id === "string" ? properties.id.trim() : "";
+	return Boolean(id) && shareDatasets.includes(selection.dataset);
+}
+
+/**
+ * The public link for one place and the circle around it: the selection id and
+ * the radius, never a centre and never a camera. A reader who opens it sees the
+ * same place-centred circle without reading where anyone was looking.
+ */
+export function publicPlaceHref(
+	baseHref: string,
+	selection: Selection | null,
+	radiusKm: number | null = null,
+): string | null {
+	if (!selection || !shareablePlace(selection)) return null;
+	const state = defaultShareState();
+	state.selection = {
+		dataset: selection.dataset,
+		id: String(selection.feature.properties?.id ?? "").trim(),
+	};
+	state.radiusKm = radiusKm;
+	return shareUrl(baseHref, state);
+}
+
+type CardStatus = "idle" | "saved" | "removed" | "shared" | "manual";
+
+const cardCopy = {
+	vi: {
+		actions: "Thao tác nhanh cho địa điểm này",
+		directions: "Chỉ đường",
+		directionsExternal: "Chỉ đường ↗",
+		scan: "Quét bán kính",
+		scanPreset: (km: number) => `Quét ${km} km`,
+		save: "Lưu",
+		saved: "Đã lưu",
+		savedStatus: "Đã lưu điểm cần khảo sát.",
+		removedStatus: "Đã bỏ điểm khỏi danh sách khảo sát.",
+		share: "Chia sẻ",
+		shared: "Đã sao chép liên kết của địa điểm và bán kính.",
+		manual: "Trình duyệt không cho sao chép. Liên kết ở ô bên dưới.",
+		circle: (distance: string) => `Xung quanh trong bán kính ${distance}`,
+	},
+	en: {
+		actions: "Quick actions for this place",
+		directions: "Directions",
+		directionsExternal: "Directions ↗",
+		scan: "Scan a radius",
+		scanPreset: (km: number) => `Scan ${km} km`,
+		save: "Save",
+		saved: "Saved",
+		savedStatus: "Saved as a survey point.",
+		removedStatus: "Removed from the survey list.",
+		share: "Share",
+		shared: "The link to the place and its radius was copied.",
+		manual: "The browser blocked the copy. The link is in the field below.",
+		circle: (distance: string) => `Around within ${distance}`,
+	},
+} as const;
+
+/**
+ * The card above the facts: the place's own media, its quick actions and, when
+ * the live circle is this place's own, what the circle holds. A ward or a road
+ * has no card: its figures already name what they describe.
+ */
+function PlaceCard({
+	selection,
+	layers,
+	centers,
+	radiusKm,
+	onDirections,
+	onScan,
+}: {
+	selection: Selection;
+	layers: Data;
+	centers: readonly Coordinates[];
+	radiusKm: number | null;
+	onDirections?: (selection: Selection) => void;
+	onScan?: (km: number) => void;
+}) {
+	const locale = useLocale();
+	const text = cardCopy[locale];
+	if (selection.dataset !== "pois" && selection.dataset !== "companies")
+		return null;
+	const at = coordinatesOf(selection.feature);
+	// Only a circle centred on this place describes this place; one centred
+	// elsewhere is another place's figure and never borrows this heading.
+	const circle =
+		at && radiusKm !== null && centers.some((center) => samePlace(center, at))
+			? at
+			: null;
+	const distance = radiusKm === null ? "" : formatDistance(radiusKm, locale);
+
+	return (
+		<div className="hue-place-card">
+			<div className="hue-place-cover">
+				<PointMedia feature={selection.feature} locale={locale} />
+			</div>
+			{at ? (
+				<PlaceActions
+					selection={selection}
+					radiusKm={radiusKm}
+					onDirections={onDirections}
+					onScan={onScan}
+				/>
+			) : null}
+			{circle && radiusKm !== null ? (
+				<section className="hue-place-circle">
+					<h3>{text.circle(distance)}</h3>
+					<RadiusBreakdownChart
+						data={layers}
+						center={circle}
+						radiusKm={radiusKm}
+					/>
+				</section>
+			) : null}
+		</div>
+	);
+}
+
+/**
+ * The four quick actions. Directions draws the route when the parent offers the
+ * seam and opens an external map otherwise, so the button is never dead; the
+ * scan presets only appear with a parent that can frame the circle; save is the
+ * same local survey list the rest of the page writes; share copies the public
+ * place link and falls back to a field the reader can copy by hand.
+ */
+function PlaceActions({
+	selection,
+	radiusKm,
+	onDirections,
+	onScan,
+}: {
+	selection: Selection;
+	radiusKm: number | null;
+	onDirections?: (selection: Selection) => void;
+	onScan?: (km: number) => void;
+}) {
+	const locale = useLocale();
+	const text = cardCopy[locale];
+	const uid = useId();
+	const [saved, setSaved] = useState<SurveyPoint[]>([]);
+	const [status, setStatus] = useState<CardStatus>("idle");
+	const [link, setLink] = useState<string | null>(null);
+
+	useEffect(() => {
+		try {
+			setSaved(
+				parseSurveyPoints(window.localStorage.getItem(surveyStorageKey)),
+			);
+		} catch {
+			setSaved([]);
+		}
+	}, []);
+
+	useEffect(() => {
+		if (status === "idle") return;
+		const timer = window.setTimeout(() => setStatus("idle"), 4000);
+		return () => window.clearTimeout(timer);
+	}, [status]);
+
+	const at = coordinatesOf(selection.feature);
+	if (!at) return null;
+	const properties = pointProperties(selection.feature);
+	const savedPoint = properties.id ? isSaved(saved, properties.id) : false;
+
+	function toggleSave() {
+		const entry = surveyPointFrom(
+			selection.feature as GeoJSON.Feature,
+			new Date().toISOString(),
+		);
+		if (!entry) return;
+		const next = savedPoint
+			? dropSurveyPoint(saved, entry.id)
+			: mergeSurveyPoint(saved, entry);
+		setSaved(next);
+		try {
+			window.localStorage.setItem(surveyStorageKey, JSON.stringify(next));
+		} catch {
+			// Storage can be unavailable; the card still shows the change.
+		}
+		setStatus(savedPoint ? "removed" : "saved");
+	}
+
+	async function sharePlace() {
+		const href = publicPlaceHref(window.location.href, selection, radiusKm);
+		if (!href) return;
+		const clipboard = navigator.clipboard;
+		if (!clipboard?.writeText) {
+			setLink(href);
+			setStatus("manual");
+			return;
+		}
+		try {
+			await clipboard.writeText(href);
+			setLink(null);
+			setStatus("shared");
+		} catch {
+			setLink(href);
+			setStatus("manual");
+		}
+	}
+
+	const message =
+		status === "saved"
+			? text.savedStatus
+			: status === "removed"
+				? text.removedStatus
+				: status === "shared"
+					? text.shared
+					: status === "manual"
+						? text.manual
+						: "";
+
+	return (
+		<>
+			<div className="hue-place-actions" role="group" aria-label={text.actions}>
+				{selection.dataset === "companies" &&
+				!properties.sample ? null : onDirections ? (
+					<button
+						type="button"
+						className="hue-place-action"
+						onClick={() => onDirections(selection)}
+					>
+						{text.directions}
+					</button>
+				) : (
+					<a
+						className="hue-place-action"
+						href={hueRouteExternalUrl([at.lon, at.lat])}
+						target="_blank"
+						rel="noreferrer"
+					>
+						{text.directionsExternal}
+					</a>
+				)}
+				{onScan ? (
+					<div className="hue-place-scan" role="group" aria-label={text.scan}>
+						{scanPresets.map((km) => (
+							<button
+								key={km}
+								type="button"
+								className="hue-place-action"
+								aria-pressed={radiusKm === km}
+								onClick={() => onScan(km)}
+							>
+								{text.scanPreset(km)}
+							</button>
+						))}
+					</div>
+				) : null}
+				<button
+					type="button"
+					className="hue-place-action"
+					aria-pressed={savedPoint}
+					onClick={toggleSave}
+				>
+					{savedPoint ? text.saved : text.save}
+				</button>
+				{shareablePlace(selection) ? (
+					<button
+						type="button"
+						className="hue-place-action"
+						onClick={() => void sharePlace()}
+					>
+						{text.share}
+					</button>
+				) : null}
+			</div>
+			<p className="hue-place-status" role="status" id={`${uid}-status`}>
+				{message}
+			</p>
+			{link ? (
+				<input
+					className="hue-place-link"
+					aria-label={text.share}
+					readOnly
+					value={link}
+					onFocus={(event) => event.currentTarget.select()}
+				/>
+			) : null}
+		</>
 	);
 }

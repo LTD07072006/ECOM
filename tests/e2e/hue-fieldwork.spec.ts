@@ -42,15 +42,18 @@ test("Huế puts the map before statistics and locates company and café sources
 				"9852477504",
 			],
 		]) {
+			await search.click();
 			await page
 				.locator(".hue-search-scope")
 				.getByRole("button", { name: scope, exact: true })
 				.click();
 			if (scope === "Kinh doanh")
-				await expect(page.locator(".hue-results button")).toHaveCount(30);
+				await expect(page.locator(".hue-search-results button")).toHaveCount(
+					30,
+				);
 			await search.fill(query);
 			const option = page
-				.locator(".hue-results button")
+				.locator(".hue-search-results button")
 				.filter({ hasText: address })
 				.first();
 			await expect(option).toContainText(name);
@@ -68,10 +71,11 @@ test("Huế puts the map before statistics and locates company and café sources
 			});
 			await detail.locator(".hue-detail-bar button").click();
 		}
+		await search.click();
 		await page.locator('.hue-search-scope [data-layer="companies"]').click();
 		await search.fill("Mitsubishi Huế");
 		const establishment = page
-			.locator(".hue-results button")
+			.locator(".hue-search-results button")
 			.filter({ hasText: "Mitsubishi Huế" })
 			.first();
 		await expect(establishment).toContainText("Cơ sở Overture");
@@ -115,6 +119,7 @@ test("Huế keeps legend counts, hidden categories and selected POIs in sync", a
 	await page.goto(`${base}/hue?sel=pois:node/13105367685`);
 	await expect(cafe).toContainText("(235)");
 	await expect(page.locator(".hue-focus")).toHaveCount(0);
+	await page.locator("#hue-search").click();
 	await page.locator('.hue-search-scope [data-layer="pois"]').click();
 	await expect(page.locator("#hue-search-status")).toContainText("1.750");
 });
@@ -247,7 +252,7 @@ test("Huế discovery works on a narrow English viewport; passport is local and 
 	const click = (name: string | RegExp) =>
 		page.getByRole("button", { name, exact: true }).click();
 	await click("Discover Huế");
-	await expect(page.locator(".hue-sight")).toHaveCount(11);
+	await expect(page.locator(".hue-sight")).toHaveCount(16);
 	for (const slug of ["ngo-mon", "ky-dai"]) {
 		const article = page.locator(`[data-sight="${slug}"]`);
 		await article.getByRole("button", { name: "Show on the map" }).click();
@@ -255,8 +260,8 @@ test("Huế discovery works on a narrow English viewport; passport is local and 
 			page.locator(".hue-detail .hue-sight-photo img"),
 		).toHaveAttribute("src", `/hue/sights/${slug}.webp`);
 		await expect(
-			article.locator('a[href^="https://www.google.com/maps/dir/"]'),
-		).toHaveCount(1);
+			article.getByRole("button", { name: "Directions on the map" }),
+		).toBeEnabled();
 		await page.locator(".hue-detail-bar button").click();
 	}
 	for (const [topic, heading] of [

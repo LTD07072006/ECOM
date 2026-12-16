@@ -27,6 +27,12 @@ import {
 import { formatDistance } from "./map-tools";
 import type { Data, Selection } from "./model";
 import { kindLabel } from "./points";
+import { featureIndex, placeSelection, places } from "./craft-atlas";
+import { MediaIllustration } from "./discovery-media";
+import { mediaPhoto } from "./media";
+
+/** The village gate of a stop the suggested itinerary actually carries. */
+const PASSPORT_PHOTO = mediaPhoto("lang-phuoc-tich");
 
 const copy = {
 	vi: {
@@ -45,6 +51,8 @@ const copy = {
 		clear: "Xóa toàn bộ hành trình",
 		show: "Làm nổi bật hành trình trên bản đồ",
 		locate: "Mở chi tiết điểm này",
+		photoNote:
+			"Ảnh cổng làng cổ Phước Tích — một trong bảy điểm của hành trình gợi ý, nên đây là ảnh của đúng điểm sẽ mở trên bản đồ chứ không phải ảnh thay thế.",
 		moveUp: "Lên",
 		moveDown: "Xuống",
 		remove: "Bỏ khỏi hành trình",
@@ -110,6 +118,8 @@ const copy = {
 		clear: "Clear the whole itinerary",
 		show: "Highlight the itinerary on the map",
 		locate: "Open this place's details",
+		photoNote:
+			"The gate of Phước Tích village, one of the seven stops in the suggested itinerary, so this is a photograph of the very place the button opens.",
 		moveUp: "Up",
 		moveDown: "Down",
 		remove: "Remove from the itinerary",
@@ -238,6 +248,16 @@ export function Passport({
 	const aggregate = useMemo(() => aggregateFeedback(feedback), [feedback]);
 	const missing = useMemo(() => missingPresetIds(data), [data]);
 	const selectedId = selection ? featureId(selection.feature) : "";
+	// The photo's anchor is an atlas place id; only a published POI opens on the map.
+	const passportStop = useMemo(() => {
+		const place = places.find(
+			(entry) => entry.id === (PASSPORT_PHOTO?.anchorId ?? ""),
+		);
+		return place
+			? { name: place.name, target: placeSelection(place, featureIndex(data)) }
+			: null;
+	}, [data]);
+	const passportTarget = passportStop?.target ?? null;
 	const alreadySaved = selectedId !== "" && ids.includes(selectedId);
 
 	const addCurrent = () => {
@@ -348,6 +368,23 @@ export function Passport({
 						{text.clear}
 					</button>
 				</div>
+				{PASSPORT_PHOTO && passportStop ? (
+					<MediaIllustration
+						photo={PASSPORT_PHOTO}
+						title={passportStop.name}
+						note={text.photoNote}
+					>
+						{passportTarget ? (
+							<button
+								type="button"
+								className="hue-media-anchor"
+								onClick={() => onSelect(passportTarget)}
+							>
+								{text.locate}
+							</button>
+						) : null}
+					</MediaIllustration>
+				) : null}
 				{selection || !saved.length ? null : (
 					<p className="hue-hint">{text.noSelection}</p>
 				)}

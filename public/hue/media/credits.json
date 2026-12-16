@@ -1,0 +1,482 @@
+[
+	{
+		"file": "/hue/media/huyen-khong-son-thuong.webp",
+		"commons": "File:Huyền Không Sơn Thượng.JPG",
+		"page": "https://commons.wikimedia.org/wiki/File:Huyền_Không_Sơn_Thượng.JPG",
+		"author": "Lê Thy",
+		"license": "CC BY 3.0",
+		"licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+		"width": 800,
+		"height": 600,
+		"sourceWidth": 2048,
+		"sourceHeight": 1536,
+		"bytes": 111922,
+		"sha256": "7adb399465fdf6b5a5ed10862639df5b566c46580cb35311151feb562ba810d2",
+		"group": "landmark",
+		"capturedAt": null,
+		"location": {
+			"vi": "Phường Kim Long, Huế",
+			"en": "Kim Long ward, Huế"
+		},
+		"illustration": false,
+		"anchorId": "node/5614454822",
+		"subject": {
+			"vi": "Chính điện chùa Huyền Không Sơn Thượng nhìn từ sân vườn bonsai, hàng thông phía sau.",
+			"en": "Main hall of Huyền Không Sơn Thượng pagoda seen from its bonsai garden, pines behind."
+		},
+		"change": {
+			"vi": "Thu nhỏ còn 800 px chiều rộng (Lanczos) và chuyển sang WebP (q72).",
+			"en": "Downscaled to 800 px wide (Lanczos) and converted to WebP (q72)."
+		}
+	},
+	{
+		"file": "/hue/media/phu-cam.webp",
+		"commons": "File:2024 Huế - Phủ Cam Cathedral (Nhà thờ chính tòa Phủ Cam) - img 02.jpg",
+		"page": "https://commons.wikimedia.org/wiki/File:2024_Huế_-_Phủ_Cam_Cathedral_(Nhà_thờ_chính_tòa_Phủ_Cam)_-_img_02.jpg",
+		"author": "Chainwit.",
+		"license": "CC BY 4.0",
+		"licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+		"width": 800,
+		"height": 600,
+		"sourceWidth": 4032,
+		"sourceHeight": 3024,
+		"bytes": 69368,
+		"sha256": "372dad1fb19e1168f0c3ac9202d8300014bd35019a0b09fb57b2a796df7597a5",
+		"group": "landmark",
+		"capturedAt": "2024-07-30",
+		"location": {
+			"vi": "Phường Thuận Hóa, Huế",
+			"en": "Thuận Hóa ward, Huế"
+		},
+		"illustration": false,
+		"anchorId": "way/118792054",
+		"subject": {
+			"vi": "Mặt tiền Nhà thờ chính tòa Phủ Cam với hai tháp chuông, nhìn từ bậc thềm trước nhà thờ.",
+			"en": "Façade of Phủ Cam Cathedral with its twin towers, seen from the front steps."
+		},
+		"change": {
+			"vi": "Thu nhỏ còn 800 px chiều rộng (Lanczos) và chuyển sang WebP (q72).",
+			"en": "Downscaled to 800 px wide (Lanczos) and converted to WebP (q72)."
+		}
+	},
+	{
+		"file": "/hue/media/ga-hue.webp",
+		"commons": "File:Hue Vietnam Hue-Railway-Station-01.jpg",
+		"page": "https://commons.wikimedia.org/wiki/File:Hue_Vietnam_Hue-Railway-Station-01.jpg",
+		"author": "CEphoto, Uwe Aranas",
+		"license": "CC BY-SA 3.0",
+		"licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+		"width": 800,
+		"height": 534,
+		"sourceWidth": 4272,
+		"sourceHeight": 2848,
+		"bytes": 30666,
+		"sha256": "bbeb41035310f47ea66531440661f45915c65e3421e87ae716942ec644bdc4ac",
+		"group": "landmark",
+		"capturedAt": "2010-11-23",
+		"location": {
+			"vi": "Phường Thuận Hóa, Huế",
+			"en": "Thuận Hóa ward, Huế"
+		},
+		"illustration": false,
+		"anchorId": null,
+		"subject": {
+			"vi": "Mặt tiền ga Huế màu hồng, bảng \"GA HUÉ\" và băng-rôn chào khách.",
+			"en": "The pink façade of Huế railway station with its \"GA HUÉ\" sign and welcome banner."
+		},
+		"change": {
+			"vi": "Thu nhỏ còn 800 px chiều rộng (Lanczos) và chuyển sang WebP (q72).",
+			"en": "Downscaled to 800 px wide (Lanczos) and converted to WebP (q72)."
+		}
+	},
+	{
+		"file": "/hue/media/doi-vong-canh.webp",
+		"commons": "File:Hue DoiVongCanh.jpg",
+		"page": "https://commons.wikimedia.org/wiki/File:Hue_DoiVongCanh.jpg",
+		"author": "Дмитрий Чан",
+		"license": "CC0",
+		"licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+		"width": 500,
+		"height": 389,
+		"sourceWidth": 500,
+		"sourceHeight": 389,
+		"bytes": 32168,
+		"sha256": "c6c5201a11bbd909dd46d115ed11a01b5c36f59d4f0c2b9bd0b871f65938f4d0",
+		"group": "landmark",
+		"capturedAt": "1992-07-23",
+		"location": {
+			"vi": "Phường Thủy Xuân, Huế",
+			"en": "Thủy Xuân ward, Huế"
+		},
+		"illustration": false,
+		"anchorId": null,
+		"subject": {
+			"vi": "Khúc sông Hương nhìn từ đồi Vọng Cảnh, bờ nam phủ thông.",
+			"en": "Bend of the Hương river seen from Vọng Cảnh hill, the south bank under pine."
+		},
+		"change": {
+			"vi": "Giữ nguyên khổ 500×389 của nguồn (không phóng to) và chuyển sang WebP (q72).",
+			"en": "Kept at the source's 500×389 (no upscaling) and converted to WebP (q72)."
+		}
+	},
+	{
+		"file": "/hue/media/pha-tam-giang.webp",
+		"commons": "File:Aerial view of the Tam Giang Lagoon.jpg",
+		"page": "https://commons.wikimedia.org/wiki/File:Aerial_view_of_the_Tam_Giang_Lagoon.jpg",
+		"author": "Christophe95",
+		"license": "CC BY-SA 4.0",
+		"licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+		"width": 800,
+		"height": 600,
+		"sourceWidth": 5184,
+		"sourceHeight": 3888,
+		"bytes": 25404,
+		"sha256": "65ea445fffc0715570ec37897b0bc26e3d832fbfdb70113305d2359e350c72da",
+		"group": "landmark",
+		"capturedAt": "2018-08-02",
+		"location": {
+			"vi": "Phường Phong Quảng, Huế",
+			"en": "Phong Quảng ward, Huế"
+		},
+		"illustration": false,
+		"anchorId": "node/5285085021",
+		"subject": {
+			"vi": "Ảnh từ trên cao cửa đầm phá Tam Giang, doi cát và ruộng ven bờ.",
+			"en": "Aerial view of the Tam Giang lagoon mouth, sand spit and fields along the shore."
+		},
+		"change": {
+			"vi": "Thu nhỏ còn 800 px chiều rộng (Lanczos) và chuyển sang WebP (q72).",
+			"en": "Downscaled to 800 px wide (Lanczos) and converted to WebP (q72)."
+		}
+	},
+	{
+		"file": "/hue/media/bun-bo-hue.webp",
+		"commons": "File:Bún bò Huế - Huế (2024) 01.jpg",
+		"page": "https://commons.wikimedia.org/wiki/File:Bún_bò_Huế_-_Huế_(2024)_01.jpg",
+		"author": "Chainwit.",
+		"license": "CC BY 4.0",
+		"licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+		"width": 800,
+		"height": 600,
+		"sourceWidth": 4032,
+		"sourceHeight": 3024,
+		"bytes": 35680,
+		"sha256": "499fb53d68b6a9641814f004f9774b97a4852039ace00064aa7b54c274b77d4e",
+		"group": "food",
+		"capturedAt": "2024-07-30",
+		"location": {
+			"vi": "Huế (tiêu đề tệp và EXIF GPS của ảnh)",
+			"en": "Huế (file title and the photo's EXIF GPS)"
+		},
+		"illustration": true,
+		"anchorId": "bun-bo",
+		"subject": {
+			"vi": "Bát bún bò Huế (bún bò giò) trong một quán tại Huế, ảnh chụp 7/2024.",
+			"en": "A bowl of bún bò Huế (bún bò giò) at a restaurant in Huế, photographed July 2024."
+		},
+		"change": {
+			"vi": "Thu nhỏ còn 800 px chiều rộng (Lanczos) và chuyển sang WebP (q72).",
+			"en": "Downscaled to 800 px wide (Lanczos) and converted to WebP (q72)."
+		}
+	},
+	{
+		"file": "/hue/media/com-hen.webp",
+		"commons": "File:Com Hen at Hue Vietnam.JPG",
+		"page": "https://commons.wikimedia.org/wiki/File:Com_Hen_at_Hue_Vietnam.JPG",
+		"author": "Tonbi ko",
+		"license": "CC BY-SA 3.0",
+		"licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+		"width": 800,
+		"height": 602,
+		"sourceWidth": 1200,
+		"sourceHeight": 904,
+		"bytes": 32846,
+		"sha256": "196f947fc317e46d9bf0faa35f797a8d5af279d4e4a21868ed7c4dcd001fa186",
+		"group": "food",
+		"capturedAt": "2013-08-19",
+		"location": {
+			"vi": "Huế (tệp nằm trong Commons Category:Cuisine of Huế)",
+			"en": "Huế (file sits in Commons Category:Cuisine of Huế)"
+		},
+		"illustration": true,
+		"anchorId": "com-hen",
+		"subject": {
+			"vi": "Bát cơm hến dọn kèm bát nước hến; lon nước và khay gia vị trong khung.",
+			"en": "A bowl of cơm hến served with its clam broth; drinks cans and a condiment tray in frame."
+		},
+		"change": {
+			"vi": "Thu nhỏ còn 800 px chiều rộng (Lanczos) và chuyển sang WebP (q72).",
+			"en": "Downscaled to 800 px wide (Lanczos) and converted to WebP (q72)."
+		}
+	},
+	{
+		"file": "/hue/media/banh-beo.webp",
+		"commons": "File:Bánh bèo chén.jpg",
+		"page": "https://commons.wikimedia.org/wiki/File:Bánh_bèo_chén.jpg",
+		"author": "Nha Nghi La from Ho Chi Minh, Viet Nam",
+		"license": "CC BY 2.0",
+		"licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+		"width": 800,
+		"height": 600,
+		"sourceWidth": 1280,
+		"sourceHeight": 960,
+		"bytes": 26562,
+		"sha256": "9e7a5d5c2c52935ad6da106eb6d2d224c3bbc2edc1c6535c25e91b9642b965ff",
+		"group": "food",
+		"capturedAt": "2007-02-10",
+		"location": {
+			"vi": "Không rõ: trang Commons không ghi nơi chụp",
+			"en": "Unknown: the Commons page states no place"
+		},
+		"illustration": true,
+		"anchorId": "banh-beo",
+		"subject": {
+			"vi": "Đĩa bánh bèo chén rắc tôm chấy, dọn nhiều chén nhỏ trên một đĩa.",
+			"en": "Bánh bèo chén cups topped with dried shrimp, several small bowls on one plate."
+		},
+		"change": {
+			"vi": "Thu nhỏ còn 800 px chiều rộng (Lanczos) và chuyển sang WebP (q72).",
+			"en": "Downscaled to 800 px wide (Lanczos) and converted to WebP (q72)."
+		}
+	},
+	{
+		"file": "/hue/media/che-hue.webp",
+		"commons": "File:Lễ hội ẩm thực Cửa Việt th4n2023 đặc sản món chè Huế (chè hạt sen) (1).jpg",
+		"page": "https://commons.wikimedia.org/wiki/File:Lễ_hội_ẩm_thực_Cửa_Việt_th4n2023_đặc_sản_món_chè_Huế_(chè_hạt_sen)_(1).jpg",
+		"author": "Phương Huy",
+		"license": "CC BY-SA 4.0",
+		"licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+		"width": 800,
+		"height": 954,
+		"sourceWidth": 2801,
+		"sourceHeight": 3340,
+		"bytes": 69538,
+		"sha256": "c00487d121ed8e699fb6366dc0b45a3425522b7d75efb83839f595d04700fede",
+		"group": "food",
+		"capturedAt": "2023-04-30",
+		"location": {
+			"vi": "Quảng Trị, không phải Huế",
+			"en": "Quảng Trị, not Huế"
+		},
+		"illustration": true,
+		"anchorId": "che-hat-sen",
+		"subject": {
+			"vi": "Chè hạt sen trong thau lớn tại Lễ hội ẩm thực Cửa Việt 2023, Quảng Trị.",
+			"en": "Chè hạt sen in a serving basin at the 2023 Cửa Việt food festival, Quảng Trị."
+		},
+		"change": {
+			"vi": "Thu nhỏ còn 800 px chiều rộng (Lanczos) và chuyển sang WebP (q72).",
+			"en": "Downscaled to 800 px wide (Lanczos) and converted to WebP (q72)."
+		}
+	},
+	{
+		"file": "/hue/media/ca-phe-muoi.webp",
+		"commons": "File:Cà Phê Muối - The Big Bowl 2024-07-08.jpg",
+		"page": "https://commons.wikimedia.org/wiki/File:Cà_Phê_Muối_-_The_Big_Bowl_2024-07-08.jpg",
+		"author": "Andy Li",
+		"license": "CC0",
+		"licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+		"width": 800,
+		"height": 1066,
+		"sourceWidth": 3024,
+		"sourceHeight": 4032,
+		"bytes": 42918,
+		"sha256": "f9b3369341f9abc5d63d5c9cb4e90c2867496d2d2c72856ca7cd97cde7473e15",
+		"group": "food",
+		"capturedAt": "2024-07-08",
+		"location": {
+			"vi": "Brighton, Anh, không phải Huế",
+			"en": "Brighton, UK, not Huế"
+		},
+		"illustration": true,
+		"anchorId": "ca-phe-muoi",
+		"subject": {
+			"vi": "Ly cà phê muối tại The Big Bowl, Brighton (Anh), 2024.",
+			"en": "A glass of cà phê muối at The Big Bowl, Brighton (UK), 2024."
+		},
+		"change": {
+			"vi": "Thu nhỏ còn 800 px chiều rộng (Lanczos) và chuyển sang WebP (q72).",
+			"en": "Downscaled to 800 px wide (Lanczos) and converted to WebP (q72)."
+		}
+	},
+	{
+		"file": "/hue/media/lang-huong-thuy-xuan.webp",
+		"commons": "File:Hue Vietnam Incense-stick-sale-near-Tomb-of-Emperor-Tự-Đức-01.jpg",
+		"page": "https://commons.wikimedia.org/wiki/File:Hue_Vietnam_Incense-stick-sale-near-Tomb-of-Emperor-Tự-Đức-01.jpg",
+		"author": "CEphoto, Uwe Aranas",
+		"license": "CC BY-SA 3.0",
+		"licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+		"width": 800,
+		"height": 534,
+		"sourceWidth": 4202,
+		"sourceHeight": 2801,
+		"bytes": 121532,
+		"sha256": "cda0aa8cdc0c2c53609da7978350296c96f55706a9ff34826463334ca07c723c",
+		"group": "craft",
+		"capturedAt": "2010-11-23",
+		"location": {
+			"vi": "Phường Thủy Xuân, Huế",
+			"en": "Thủy Xuân ward, Huế"
+		},
+		"illustration": false,
+		"anchorId": "huong-thuy-xuan",
+		"subject": {
+			"vi": "Các bó hương (nhang) đã nhuộm phơi trước một quầy bán dọc đường gần lăng Tự Đức.",
+			"en": "Dyed incense (joss-stick) bundles drying at a roadside stall near the Tự Đức tomb."
+		},
+		"change": {
+			"vi": "Thu nhỏ còn 800 px chiều rộng (Lanczos) và chuyển sang WebP (q72).",
+			"en": "Downscaled to 800 px wide (Lanczos) and converted to WebP (q72)."
+		}
+	},
+	{
+		"file": "/hue/media/non-la-hue.webp",
+		"commons": "File:Making conical hats - Hue countryside.jpg",
+		"page": "https://commons.wikimedia.org/wiki/File:Making_conical_hats_-_Hue_countryside.jpg",
+		"author": "Cyril Doussin",
+		"license": "CC BY-SA 2.0",
+		"licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+		"width": 800,
+		"height": 1066,
+		"sourceWidth": 1944,
+		"sourceHeight": 2592,
+		"bytes": 82680,
+		"sha256": "7c3959d75e1b57f1e7181cf898edebc2323fabeb6b74c28337b866471f73924d",
+		"group": "craft",
+		"capturedAt": "2007-03-09",
+		"location": {
+			"vi": "Nông thôn Huế",
+			"en": "Huế countryside"
+		},
+		"illustration": false,
+		"anchorId": null,
+		"subject": {
+			"vi": "Người phụ nữ chuốt vành và chằm nón lá trong nhà; đây là nón lá thường, không phải nón bài thơ.",
+			"en": "A woman shaving the rim and lacing a conical hat indoors; an ordinary nón lá, not a nón bài thơ."
+		},
+		"change": {
+			"vi": "Thu nhỏ còn 800 px chiều rộng (Lanczos) và chuyển sang WebP (q72).",
+			"en": "Downscaled to 800 px wide (Lanczos) and converted to WebP (q72)."
+		}
+	},
+	{
+		"file": "/hue/media/hoa-giay-thanh-tien.webp",
+		"commons": "File:Hoa giay Thanh Tien.JPG",
+		"page": "https://commons.wikimedia.org/wiki/File:Hoa_giay_Thanh_Tien.JPG",
+		"author": "Lưu Ly",
+		"license": "CC BY-SA 3.0",
+		"licenseUrl": "http://creativecommons.org/licenses/by-sa/3.0/",
+		"width": 800,
+		"height": 768,
+		"sourceWidth": 1000,
+		"sourceHeight": 959,
+		"bytes": 73882,
+		"sha256": "665cd4ff0f5fdca341def720f8a22a9b2e7cf808561edfbee4591fcc8793b2f1",
+		"group": "craft",
+		"capturedAt": null,
+		"location": {
+			"vi": "Trước chùa Thiên Mụ, Huế",
+			"en": "In front of Thiên Mụ pagoda, Huế"
+		},
+		"illustration": false,
+		"anchorId": "hoa-giay-thanh-tien",
+		"subject": {
+			"vi": "Hoa giấy Thanh Tiên bán trước chùa Thiên Mụ; sản phẩm của làng, không phải cảnh làng.",
+			"en": "Thanh Tiên paper flowers sold in front of Thiên Mụ pagoda; the village's product, not the village."
+		},
+		"change": {
+			"vi": "Thu nhỏ còn 800 px chiều rộng (Lanczos) và chuyển sang WebP (q72).",
+			"en": "Downscaled to 800 px wide (Lanczos) and converted to WebP (q72)."
+		}
+	},
+	{
+		"file": "/hue/media/lang-phuoc-tich.webp",
+		"commons": "File:Phước Tích - panoramio (2).jpg",
+		"page": "https://commons.wikimedia.org/wiki/File:Phước_Tích_-_panoramio_(2).jpg",
+		"author": "Duy Nguyen",
+		"license": "CC BY-SA 3.0",
+		"licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+		"width": 800,
+		"height": 450,
+		"sourceWidth": 3200,
+		"sourceHeight": 1802,
+		"bytes": 75076,
+		"sha256": "cb4d24eb937b744898af9c635d03593d40d51e2efaed026c16be73f94876fd24",
+		"group": "craft",
+		"capturedAt": "2014-04-30",
+		"location": {
+			"vi": "Phước Tích, Huế",
+			"en": "Phước Tích, Huế"
+		},
+		"illustration": false,
+		"anchorId": "phuoc-tich",
+		"subject": {
+			"vi": "Cổng làng và bảng thông tin \"Làng cổ Phước Tích\".",
+			"en": "The village gate and the \"Làng cổ Phước Tích\" information board."
+		},
+		"change": {
+			"vi": "Thu nhỏ còn 800 px chiều rộng (Lanczos) và chuyển sang WebP (q72).",
+			"en": "Downscaled to 800 px wide (Lanczos) and converted to WebP (q72)."
+		}
+	},
+	{
+		"file": "/hue/media/cau-truong-tien-ngay.webp",
+		"commons": "File:2024-07 Cầu Trường Tiền - Truong Tien Bridge - Huế - img 04.jpg",
+		"page": "https://commons.wikimedia.org/wiki/File:2024-07_Cầu_Trường_Tiền_-_Truong_Tien_Bridge_-_Huế_-_img_04.jpg",
+		"author": "Chainwit.",
+		"license": "CC BY 4.0",
+		"licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+		"width": 800,
+		"height": 600,
+		"sourceWidth": 4032,
+		"sourceHeight": 3024,
+		"bytes": 124556,
+		"sha256": "b4138ccfcd75b550348870389d1a930f1a8dccd0d59e0a86214e15e04df810e9",
+		"group": "river",
+		"capturedAt": "2024-07-31",
+		"location": {
+			"vi": "Huế",
+			"en": "Huế"
+		},
+		"illustration": false,
+		"anchorId": "truong-tien",
+		"subject": {
+			"vi": "Mặt cầu Trường Tiền nhìn dọc cầu về phía bắc; sông chỉ hiện ở mép trái khung hình.",
+			"en": "The Trường Tiền bridge deck looking north along the span; the river only shows at the left edge."
+		},
+		"change": {
+			"vi": "Thu nhỏ còn 800 px chiều rộng (Lanczos) và chuyển sang WebP (q72).",
+			"en": "Downscaled to 800 px wide (Lanczos) and converted to WebP (q72)."
+		}
+	},
+	{
+		"file": "/hue/media/festival-hue.webp",
+		"commons": "File:Festival Huế.jpg",
+		"page": "https://commons.wikimedia.org/wiki/File:Festival_Huế.jpg",
+		"author": "AJ Oswald",
+		"license": "CC BY-SA 2.0",
+		"licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+		"width": 800,
+		"height": 1066,
+		"sourceWidth": 1200,
+		"sourceHeight": 1600,
+		"bytes": 144216,
+		"sha256": "ba96a07c80532d61344e26246efe9c4c1cb2c3a8cbf526582b83590bbbcaea8c",
+		"group": "festival",
+		"capturedAt": "2007-08-20",
+		"location": {
+			"vi": "Sông Hương, Huế",
+			"en": "Hương river, Huế"
+		},
+		"illustration": false,
+		"anchorId": null,
+		"subject": {
+			"vi": "Thuyền rồng chở đoàn diễn viên trong ngày Festival Huế trên sông Hương, 8/2007.",
+			"en": "A dragon boat carrying costumed performers on the Hương river during the 2007 Huế Festival."
+		},
+		"change": {
+			"vi": "Thu nhỏ còn 800 px chiều rộng (Lanczos) và chuyển sang WebP (q72).",
+			"en": "Downscaled to 800 px wide (Lanczos) and converted to WebP (q72)."
+		}
+	}
+]

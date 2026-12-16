@@ -2,7 +2,9 @@ import { describe, expect, test } from "bun:test";
 import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { HueSearch } from "../../src/features/hue/HueSearch";
+import type { QuickFilterId } from "../../src/features/hue/hue-quick-filters";
 import type { Data, Layer, Selection } from "../../src/features/hue/model";
+import { sights } from "../../src/features/hue/sights-data";
 import {
 	buildHueIndex,
 	huePageSize,
@@ -332,7 +334,12 @@ const Provider = LocaleProvider as unknown as (props: {
 
 function renderSearch(
 	locale: Locale,
-	options: { initialQuery?: string; fixture?: Data } = {},
+	options: {
+		initialQuery?: string;
+		fixture?: Data;
+		filter?: QuickFilterId;
+		visible?: Record<Layer, boolean>;
+	} = {},
 ): string {
 	const selections: Selection[] = [];
 	void selections;
@@ -342,9 +349,11 @@ function renderSearch(
 			{ locale },
 			createElement(HueSearch, {
 				data: options.fixture ?? data,
-				visible: allVisible,
+				visible: options.visible ?? allVisible,
 				onSelect: () => undefined,
 				initialQuery: options.initialQuery,
+				filter: options.filter,
+				onFilter: () => undefined,
 			}),
 		),
 	);
@@ -432,5 +441,58 @@ describe("HueSearch", () => {
 		expect(html).toContain("Không tìm thấy kết quả");
 		expect(html).toContain("Xóa tìm kiếm");
 		expect(html).not.toContain('role="listbox"');
+	});
+});
+
+describe("HueSearch quick chips", () => {
+	test("offers the five one-tap filters with a live count", () => {
+		const html = renderSearch("vi");
+		for (const id of ["cafe", "restaurant", "hotel", "sights", "companies"])
+			expect(html).toContain(`data-chip="${id}"`);
+		// The fixture holds three cafés, one restaurant and no hotel, and the sight
+		// count is the catalogue's, not the layer's.
+		expect(html).toContain("Cà phê");
+		expect(html).toContain("(3)");
+		expect(html).toContain(`(${sights.length})`);
+		expect(html).toMatch(/data-chip="hotel"[^>]*disabled/);
+	});
+
+	test("marks the pressed chip and browses only its rows", () => {
+		const html = renderSearch("vi", { filter: "cafe" });
+		expect(html).toMatch(/data-chip="cafe"[^>]*aria-pressed="true"/);
+		expect(html).toContain("Cafe 116");
+		expect(html).toContain("Cà phê 2N");
+		expect(html).not.toContain("Nhà hàng Bốn Mùa");
+	});
+
+	test("lists the whole sight catalogue with its photo thumbnails", () => {
+		const html = renderSearch("vi", { filter: "sights" });
+		expect(html).toContain("/hue/sights/ky-dai.webp");
+		expect(html).toContain("Kỳ Đài");
+		expect(html).toContain("Lăng Tự Đức");
+		// This fixture holds no published sight anchor, so the two catalogued
+		// discovery-only anchors are the whole list here.
+		expect(html.match(/role="option"/g) ?? []).toHaveLength(
+			sights.filter((sight) => !sight.anchor.inPois).length,
+		);
+	});
+
+	test("disables a chip whose layer is switched off", () => {
+		const html = renderSearch("vi", {
+			visible: { ...allVisible, companies: false },
+		});
+		expect(html).toMatch(/data-chip="companies"[^>]*disabled/);
+	});
+
+	test("switches the chip labels to English", () => {
+		const html = renderSearch("en");
+		expect(html).toContain("Businesses");
+		expect(html).toContain("Sights");
+		expect(html).not.toContain("Doanh nghiệp");
+	});
+
+	test("shows the source coordinate of every point row", () => {
+		const html = renderSearch("vi", { initialQuery: "ca phe" });
+		expect(html).toContain("16.47960");
 	});
 });

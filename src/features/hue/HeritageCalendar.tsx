@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import "../../app/styles/hue-heritage.css";
 import { useLocale } from "../../lib/i18n/provider";
+import { MediaIllustration } from "./discovery-media";
+import { mediaPhoto, mediaYear } from "./media";
 import {
 	type AoDaiAmountKey,
 	type AoDaiPlan,
@@ -50,6 +52,12 @@ const COPY = {
 		to: "Đến ngày",
 		rangeInvalid: "Ngày kết thúc phải sau hoặc bằng ngày bắt đầu.",
 		today: (date: string) => `Hôm nay theo giờ Việt Nam: ${date}.`,
+		archiveTitle: (year: string | null) =>
+			year
+				? `Festival Huế ${year} · ảnh lưu trữ`
+				: "Festival Huế · ảnh lưu trữ",
+		archiveNote:
+			"Ảnh này chụp trong kỳ Festival 2007, không phải chương trình đang mở: ngày tháng ở danh sách bên dưới mới là lịch từ văn bản thành phố.",
 		clearRange: "Xóa khoảng ngày",
 		showOnMap: "Hiện trên bản đồ",
 		openMap: "Bản đồ",
@@ -218,6 +226,12 @@ const COPY = {
 		to: "To",
 		rangeInvalid: "The end date must fall on or after the start date.",
 		today: (date: string) => `Today in Vietnam time: ${date}.`,
+		archiveTitle: (year: string | null) =>
+			year
+				? `Festival Huế ${year} · archive photograph`
+				: "Festival Huế · archive photograph",
+		archiveNote:
+			"This frame was shot during the 2007 Festival, not a programme that is open now: only the dates in the list below come from the city's documents.",
 		clearRange: "Clear the dates",
 		showOnMap: "Show on the map",
 		openMap: "Map",
@@ -418,6 +432,7 @@ export function HeritageCalendar({
 	const [filters, setFilters] = useState(emptyHeritageFilters);
 	const [plan, setPlan] = useState<AoDaiPlan>(defaultAoDaiPlan);
 	const [savedNotice, setSavedNotice] = useState("");
+	const festivalPhoto = mediaPhoto("festival-hue");
 
 	useEffect(() => {
 		setToday(vnToday(new Date()));
@@ -527,6 +542,14 @@ export function HeritageCalendar({
 			>
 				<h3 id="hue-festival-heading">{copy.festivalHeading}</h3>
 				<p className="hue-hint">{copy.festivalLede}</p>
+				{festivalPhoto ? (
+					<MediaIllustration
+						photo={festivalPhoto}
+						className="hue-heritage-archive"
+						title={copy.archiveTitle(mediaYear(festivalPhoto))}
+						note={copy.archiveNote}
+					/>
+				) : null}
 				<div className="hue-heritage-dates">
 					<label htmlFor="hue-festival-from">
 						<span>{copy.from}</span>

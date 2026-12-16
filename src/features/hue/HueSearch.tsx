@@ -1,7 +1,16 @@
 "use client";
 
+import "../../app/styles/hue-search.css";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocale } from "../../lib/i18n/provider";
+import {
+	type QuickFilterId,
+	quickFilterCounts,
+	quickFilterEntries,
+	quickFilters,
+	searchResultSight,
+	searchRowGlyph,
+} from "./hue-quick-filters";
 import type { Data, Layer, Selection } from "./model";
 import { coordinatesText, kindLabel, siteTypeLabel } from "./points";
 import { roadKindLabel, wardNames } from "./roads";
@@ -17,9 +26,10 @@ import {
 const vi = {
 	title: "Tìm phường, xã, đường, điểm",
 	label: "Tìm không phân biệt dấu và hoa thường",
-	// Short enough to fit the rail's field at 1366 px in either language.
+	// Short enough to fit the pill at 1366 px in either language.
 	placeholder: "Phú Xuân, 19753, cà phê",
 	hint: "Tìm theo tên, mã hành chính, loại hình, địa chỉ hoặc tọa độ.",
+	chipsLabel: "Lọc nhanh trên bản đồ",
 	resultsLabel: "Kết quả tìm kiếm",
 	total: (shown: string, total: string, page: string, pages: string) =>
 		`Tổng ${total} kết quả · Trang ${page}/${pages} · ${shown} dòng`,
@@ -57,6 +67,7 @@ const en: typeof vi = {
 	label: "Search ignores accents and letter case",
 	placeholder: "Phú Xuân, 19753, coffee",
 	hint: "Search by name, administrative code, class, address or coordinate.",
+	chipsLabel: "Quick filters on the map",
 	resultsLabel: "Search results",
 	total: (shown: string, total: string, page: string, pages: string) =>
 		`${total} results in total · Page ${page}/${pages} · ${shown} rows`,
@@ -97,19 +108,34 @@ export type HueSearchProps = {
 	onSelect: (selection: Selection) => void;
 	/** Seeds the box for a deep link, or for a test that renders one page. */
 	initialQuery?: string;
+	/**
+	 * The chip the page is filtering the map by. Pass `onFilter` to let the box
+	 * own the press; both are optional so a page without a map still searches.
+	 */
+	filter?: QuickFilterId | null;
+	onFilter?: (filter: QuickFilterId | null) => void;
+	/** Hide the chips where another view already owns wayfinding. */
+	showChips?: boolean;
 };
 
 /**
- * Grouped, paged search over the six published layers. Roads answer as
- * connected same-name routes, so three "Cầu Phú Xuân" segments are one row and
- * two same-name lanes in two wards stay two rows. The parent owns the selection
- * and enables the layer that owns it.
+ * The floating search pill over the map (spec §2.4): a grouped, paged search
+ * over the six published layers, five one-tap chips beside it, and a dropdown
+ * of grouped suggestions with an icon — or a real photo thumbnail for a sight.
+ *
+ * Roads answer as connected same-name routes, so three "Cầu Phú Xuân" segments
+ * are one row and two same-name lanes in two wards stay two rows. The parent
+ * owns the selection and enables the layer that owns it; a chip only narrows
+ * what this box browses, never an analysis denominator.
  */
 export function HueSearch({
 	data,
 	visible,
 	onSelect,
 	initialQuery,
+	filter,
+	onFilter,
+	showChips = true,
 }: HueSearchProps) {
 	const locale = useLocale();
 	const t = copy[locale];
@@ -121,6 +147,9 @@ export function HueSearch({
 	const [query, setQuery] = useState(initialQuery ?? "");
 	const [page, setPage] = useState(1);
 	const [active, setActive] = useState(-1);
+	/** Uncontrolled fallback, so a page that does not own the map still filters. */
+	const [ownChip, setOwnChip] = useState<QuickFilterId | null>(null);
+	const chip = onFilter ? (filter ?? null) : ownChip;
 
 	const [scope, setScope] = useState<"pois" | "companies">();
 	useEffect(() => {
@@ -130,13 +159,32 @@ export function HueSearch({
 			setPage(1);
 		}
 	}, [visible, scope]);
-	const searching = Boolean(query.trim() || scope);
+
+	const counts = useMemo(() => quickFilterCounts(data), [data]);
+	const opened = Boolean(query.trim() || scope || chip);
+	const [expanded, setExpanded] = useState(Boolean(initialQuery));
+
+	// A chip only ever searches points, so the 30 444-road index stays unbuilt
+	// while one is pressed.
+	const indexVisible = useMemo<Record<Layer, boolean>>(
+		() =>
+			chip
+				? {
+						...visible,
+						city: false,
+						wards: false,
+						population: false,
+						roads: false,
+						pois: chip !== "companies" && visible.pois,
+						companies: chip === "companies" && visible.companies,
+					}
+				: visible,
+		[visible, chip],
+	);
 	const index = useMemo(
 		() =>
-			searching
-				? buildHueIndex(scope ? { [scope]: data[scope] } : data, visible)
-				: [],
-		[data, visible, searching, scope],
+			opened ? quickFilterEntries(buildHueIndex(data, indexVisible), chip) : [],
+		[data, indexVisible, opened, chip],
 	);
 	const names = useMemo(() => wardNames(data), [data]);
 	const duplicateRoads = useMemo(() => {
@@ -150,8 +198,12 @@ export function HueSearch({
 		return repeated;
 	}, [index]);
 	const result = useMemo(
-		() => searchHue(index, query, { page, scope }),
-		[index, query, page, scope],
+		() =>
+			searchHue(index, query, {
+				page,
+				scope: chip ? (chip === "companies" ? "companies" : "pois") : scope,
+			}),
+		[index, query, page, scope, chip],
 	);
 
 	useEffect(() => {
@@ -174,6 +226,10 @@ export function HueSearch({
 
 	const label = useCallback(
 		(entry: HueEntry): string => {
+			// A catalogued sight keeps its own localised name; the published POI row
+			// carries the OSM name, which a reader usually reads in Vietnamese.
+			const sight = searchResultSight(entry);
+			if (sight) return sight.name[locale];
 			if (entry.name) return entry.name;
 			if (!entry.kind) return t.unnamed;
 			const kind = kindLabel(entry.kind, locale);
@@ -197,15 +253,14 @@ export function HueSearch({
 				parts.push(t.segments(number.format(entry.segments)));
 				if (where) parts.push(where);
 			} else if (entry.role === "pois" || entry.role === "companies") {
-				if (entry.role === "companies") {
-					const coords = coordinatesText(entry.feature);
-					if (coords)
-						parts.push(
-							locale === "vi"
-								? `Vĩ độ, kinh độ: ${coords}`
-								: `Latitude, longitude: ${coords}`,
-						);
-				}
+				// The source coordinate, so a row is checkable against the file.
+				const coords = coordinatesText(entry.feature);
+				if (coords)
+					parts.push(
+						locale === "vi"
+							? `Vĩ độ, kinh độ: ${coords}`
+							: `Latitude, longitude: ${coords}`,
+					);
 				if (entry.kind) parts.push(kindLabel(entry.kind, locale));
 				const props = entry.feature.properties;
 				if (entry.role === "companies" && props?.siteType)
@@ -226,6 +281,7 @@ export function HueSearch({
 
 	const pick = useCallback(
 		(entry: HueEntry) => {
+			setExpanded(false);
 			onSelect({ dataset: entry.dataset, feature: entry.feature });
 			setScope(undefined);
 			setQuery("");
@@ -241,6 +297,19 @@ export function HueSearch({
 		setPage(1);
 		setActive(-1);
 	}, []);
+
+	const pressChip = useCallback(
+		(id: QuickFilterId) => {
+			const next = chip === id ? null : id;
+			setExpanded(false);
+			if (onFilter) onFilter(next);
+			else setOwnChip(next);
+			setScope(undefined);
+			setPage(1);
+			setActive(-1);
+		},
+		[chip, onFilter],
+	);
 
 	const goTo = useCallback((next: number) => {
 		setPage(next);
@@ -272,177 +341,276 @@ export function HueSearch({
 				pick(picked.entry);
 				return;
 			}
-			if (event.key === "Escape") clear();
+			if (event.key === "Escape") {
+				setExpanded(false);
+				// Escape unwinds one step: the query first, then the pressed chip.
+				if (query.trim() || scope) clear();
+				else if (chip) pressChip(chip);
+			}
 		},
-		[active, clear, goTo, pick, result.page, result.pages, result.rows],
+		[active, chip, clear, goTo, pick, pressChip, query, result, scope],
 	);
 
 	return (
-		<section className="hue-panel" aria-labelledby="hue-search-heading">
-			<h2 id="hue-search-heading">{t.title}</h2>
-			<label className="hue-field" htmlFor="hue-search">
-				<span>{t.label}</span>
-				<input
-					id="hue-search"
-					type="search"
-					autoComplete="off"
-					role="combobox"
-					aria-expanded={result.rows.length > 0}
-					aria-controls={result.rows.length ? "hue-search-results" : undefined}
-					aria-autocomplete="list"
-					aria-describedby="hue-search-status"
-					aria-activedescendant={
-						result.rows[active] ? `hue-result-${active}` : undefined
-					}
-					placeholder={t.placeholder}
-					value={query}
-					onChange={(event) => {
-						setQuery(event.target.value);
-						setPage(1);
-						setActive(-1);
-					}}
-					onKeyDown={handleKeyDown}
-				/>
-			</label>
-			<div
-				className="hue-search-scope"
-				role="group"
-				aria-label={locale === "vi" ? "Phạm vi tìm kiếm" : "Search scope"}
-			>
-				{([undefined, "pois", "companies"] as const).map((layer) => (
+		<section
+			className="hue-search"
+			aria-labelledby="hue-search-heading"
+			data-chip={chip ?? "none"}
+			onBlur={(event) => {
+				if (!event.currentTarget.contains(event.relatedTarget))
+					setExpanded(false);
+			}}
+			// The map group zooms on +, − and 0 and clears on Escape; a keystroke in
+			// the search box belongs to the box, never to the camera.
+			onKeyDown={(event) => event.stopPropagation()}
+		>
+			<h2 className="hue-search-sr" id="hue-search-heading">
+				{t.title}
+			</h2>
+			<div className="hue-search-pill">
+				<span className="hue-search-glyph" aria-hidden="true">
+					⌕
+				</span>
+				<label className="hue-search-field" htmlFor="hue-search">
+					<span className="hue-search-sr">{t.label}</span>
+					<input
+						id="hue-search"
+						type="search"
+						autoComplete="off"
+						role="combobox"
+						aria-expanded={expanded && result.rows.length > 0}
+						onFocus={(event) =>
+							setExpanded(!event.currentTarget.dataset.returningFocus)
+						}
+						onClick={() => setExpanded(true)}
+						aria-controls={
+							result.rows.length ? "hue-search-results" : undefined
+						}
+						aria-autocomplete="list"
+						aria-describedby="hue-search-status"
+						aria-activedescendant={
+							result.rows[active] ? `hue-result-${active}` : undefined
+						}
+						placeholder={t.placeholder}
+						value={query}
+						onChange={(event) => {
+							setExpanded(true);
+							setQuery(event.target.value);
+							setPage(1);
+							setActive(-1);
+						}}
+						onKeyDown={handleKeyDown}
+					/>
+				</label>
+				{query || scope ? (
 					<button
 						type="button"
-						key={layer ?? "all"}
-						data-layer={layer}
-						aria-pressed={scope === layer}
-						disabled={!!layer && !visible[layer]}
+						className="hue-search-clear"
 						onClick={() => {
-							setScope(layer);
-							goTo(1);
+							clear();
 							document
 								.getElementById("hue-search")
 								?.focus({ preventScroll: true });
 						}}
 					>
-						{layer === "companies"
-							? locale === "vi"
-								? "Kinh doanh"
-								: "Businesses"
-							: layer === "pois"
-								? t.roles.pois
-								: locale === "vi"
-									? "Tất cả"
-									: "All"}
+						<span aria-hidden="true">×</span>
+						<span className="hue-search-sr">{t.clear}</span>
 					</button>
-				))}
+				) : null}
 			</div>
-			<p className="hue-hint" id="hue-search-status" role="status">
-				{result.total > 0
-					? t.total(
-							number.format(result.rows.length),
-							number.format(result.total),
-							number.format(result.page),
-							number.format(result.pages),
-						)
-					: searching
-						? t.noResults
-						: t.idle}
-			</p>
-			{searching ? (
-				<button type="button" className="hue-clear" onClick={clear}>
-					{t.clear}
-				</button>
-			) : null}
-			{result.rows.length > 0 ? (
+			{showChips ? (
 				<div
-					className="hue-results"
-					id="hue-search-results"
-					role="listbox"
-					aria-label={t.resultsLabel}
+					className="hue-search-chips"
+					role="group"
+					aria-label={t.chipsLabel}
 				>
-					{result.groups.map((group) => (
-						<div
-							key={group.rows[0].entry.key}
-							role="group"
-							aria-label={t.groupLabel(
-								t.roles[group.role],
-								number.format(group.rows.length),
-							)}
-						>
-							<p className="hue-hint">
-								{t.groupLabel(
+					{quickFilters.map((option) => {
+						const count = counts[option.id];
+						const pressed = chip === option.id;
+						const loaded =
+							option.id === "companies" ? visible.companies : visible.pois;
+						return (
+							<button
+								key={option.id}
+								type="button"
+								data-chip={option.id}
+								aria-pressed={pressed}
+								disabled={!pressed && (count === 0 || !loaded)}
+								onClick={() => pressChip(option.id)}
+							>
+								<span aria-hidden="true">{option.glyph}</span>
+								<span>{option.label[locale]}</span>
+								<span className="hue-search-chip-count">
+									({number.format(count)})
+								</span>
+							</button>
+						);
+					})}
+				</div>
+			) : null}
+			{chip === "sights" && (
+				<span className="hue-hint">
+					{locale === "vi"
+						? "Danh mục gồm cả điểm chỉ có trong Khám phá, không có ghim POI."
+						: "The catalogue includes discovery-only sights without POI pins."}
+				</span>
+			)}
+			<div className="hue-search-sheet" data-open={expanded ? "true" : "false"}>
+				<p className="hue-search-status" id="hue-search-status" role="status">
+					{result.total > 0
+						? t.total(
+								number.format(result.rows.length),
+								number.format(result.total),
+								number.format(result.page),
+								number.format(result.pages),
+							)
+						: opened
+							? t.noResults
+							: t.idle}
+				</p>
+				{chip ? null : (
+					<div
+						className="hue-search-scope"
+						role="group"
+						aria-label={locale === "vi" ? "Phạm vi tìm kiếm" : "Search scope"}
+					>
+						{([undefined, "pois", "companies"] as const).map((layer) => (
+							<button
+								type="button"
+								key={layer ?? "all"}
+								data-layer={layer}
+								aria-pressed={scope === layer}
+								disabled={!!layer && !visible[layer]}
+								onClick={() => {
+									setScope(layer);
+									goTo(1);
+									document
+										.getElementById("hue-search")
+										?.focus({ preventScroll: true });
+								}}
+							>
+								{layer === "companies"
+									? locale === "vi"
+										? "Kinh doanh"
+										: "Businesses"
+									: layer === "pois"
+										? t.roles.pois
+										: locale === "vi"
+											? "Tất cả"
+											: "All"}
+							</button>
+						))}
+					</div>
+				)}
+				{result.rows.length > 0 ? (
+					<div
+						className="hue-search-results"
+						id="hue-search-results"
+						role="listbox"
+						aria-label={t.resultsLabel}
+					>
+						{result.groups.map((group) => (
+							<div
+								key={group.rows[0].entry.key}
+								role="group"
+								aria-label={t.groupLabel(
 									t.roles[group.role],
 									number.format(group.rows.length),
 								)}
-							</p>
-							{group.rows.map((row) => {
-								const position = result.rows.indexOf(row);
-								return (
-									<button
-										key={row.entry.key}
-										type="button"
-										id={`hue-result-${position}`}
-										role="option"
-										tabIndex={-1}
-										aria-selected={position === active}
-										className={position === active ? "is-active" : undefined}
-										onClick={() => pick(row.entry)}
-									>
-										<span className="hue-result-name">{label(row.entry)}</span>
-										<span className="hue-result-detail">{detail(row)}</span>
-									</button>
-								);
-							})}
-						</div>
-					))}
-				</div>
-			) : null}
-			{result.pages > 1 ? (
-				<div>
-					<button
-						type="button"
-						className="hue-clear"
-						disabled={result.page <= 1}
-						onClick={() => goTo(result.page - 1)}
-					>
-						{t.previous}
-					</button>
-					<button
-						type="button"
-						className="hue-clear"
-						disabled={result.page >= result.pages}
-						onClick={() => goTo(result.page + 1)}
-					>
-						{t.next}
-					</button>
-				</div>
-			) : null}
-			{query.trim() && result.total === 0 ? (
-				<>
-					<p className="hue-hint">{t.suggestions}</p>
-					{t.examples.map((example) => (
+							>
+								<p className="hue-search-group">
+									{t.groupLabel(
+										t.roles[group.role],
+										number.format(group.rows.length),
+									)}
+								</p>
+								{group.rows.map((row) => {
+									const position = result.rows.indexOf(row);
+									const sight = searchResultSight(row.entry);
+									return (
+										<button
+											key={row.entry.key}
+											type="button"
+											id={`hue-result-${position}`}
+											role="option"
+											tabIndex={-1}
+											aria-selected={position === active}
+											className={position === active ? "is-active" : undefined}
+											onClick={() => pick(row.entry)}
+										>
+											{sight ? (
+												/* biome-ignore lint/performance/noImgElement: static local WebP thumbnail, no remote loader */
+												<img
+													className="hue-search-thumb"
+													src={sight.photo.file}
+													alt=""
+													width={36}
+													height={36}
+													loading="lazy"
+													decoding="async"
+												/>
+											) : (
+												<span className="hue-search-icon" aria-hidden="true">
+													{searchRowGlyph(row.entry)}
+												</span>
+											)}
+											<span className="hue-result-name">
+												{label(row.entry)}
+											</span>
+											<span className="hue-result-detail">{detail(row)}</span>
+										</button>
+									);
+								})}
+							</div>
+						))}
+					</div>
+				) : null}
+				{result.pages > 1 ? (
+					<div className="hue-search-pager">
 						<button
-							key={example}
 							type="button"
-							className="hue-clear"
-							onClick={() => {
-								setQuery(example);
-								setPage(1);
-								setActive(-1);
-							}}
+							disabled={result.page <= 1}
+							onClick={() => goTo(result.page - 1)}
 						>
-							{example}
+							{t.previous}
 						</button>
-					))}
-				</>
-			) : null}
-			<details className="hue-hint">
-				<summary>{t.hint}</summary>
-				{t.segmentHint}{" "}
-				{locale === "vi"
-					? "Chấm màu: địa điểm · Vòng tím: công ty OSM · Vòng chàm: cơ sở Overture · Tên địa điểm từ mức 13, điểm kinh doanh từ 14. Chạm điểm chồng để chọn."
-					: "Coloured dots: places · Purple rings: OSM companies · Indigo rings: Overture establishments · Place labels from zoom 13, business labels from 14. Tap overlapping points to choose."}
-			</details>
+						<button
+							type="button"
+							disabled={result.page >= result.pages}
+							onClick={() => goTo(result.page + 1)}
+						>
+							{t.next}
+						</button>
+					</div>
+				) : null}
+				{opened && result.total === 0 ? (
+					<>
+						<p className="hue-search-status">{t.suggestions}</p>
+						<div className="hue-search-pager">
+							{t.examples.map((example) => (
+								<button
+									key={example}
+									type="button"
+									onClick={() => {
+										setQuery(example);
+										setPage(1);
+										setActive(-1);
+									}}
+								>
+									{example}
+								</button>
+							))}
+						</div>
+					</>
+				) : null}
+				<details className="hue-search-more">
+					<summary>{t.hint}</summary>
+					{t.segmentHint}{" "}
+					{locale === "vi"
+						? "Chấm màu: địa điểm · Vòng tím: công ty OSM · Vòng chàm: cơ sở Overture · Tên địa điểm từ mức 13, điểm kinh doanh từ 14. Chạm điểm chồng để chọn."
+						: "Coloured dots: places · Purple rings: OSM companies · Indigo rings: Overture establishments · Place labels from zoom 13, business labels from 14. Tap overlapping points to choose."}
+				</details>
+			</div>
 		</section>
 	);
 }

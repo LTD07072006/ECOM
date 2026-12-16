@@ -25,6 +25,7 @@ import {
 	sights,
 } from "../../src/features/hue/sights-data";
 import { resolveStops, stopIds } from "../../src/features/hue/fieldwork";
+import { mediaPhoto } from "../../src/features/hue/media";
 import { Sights, SightPhoto } from "../../src/features/hue/Sights";
 import type { Data, Selection } from "../../src/features/hue/model";
 import type { Locale } from "../../src/lib/i18n/locale";
@@ -41,15 +42,30 @@ const data: Data = { pois, wards };
 
 const LICENCES = new Set([
 	"CC BY 4.0",
+	"CC BY 3.0",
 	"CC BY 2.0",
 	"CC BY-SA 4.0",
 	"CC BY-SA 3.0",
+	"CC0",
 	"Public domain (PD-self)",
 ]);
 
 const poiById = new Map(
 	pois.features.map((feature) => [String(feature.properties?.id), feature]),
 );
+
+/**
+ * The two shelves a card can read: the destination shelf and the bonus shelf.
+ * Their record ids are the shelf keys, so one helper names both.
+ */
+const onShelf = (prefix: string) =>
+	sights.filter((sight) => sight.photo.file.startsWith(prefix));
+
+/**
+ * Commons publishes the CC0 deed as an `http` URL and the shelf record keeps
+ * what the file page states. Every other licence URL must be secure.
+ */
+const CC0_DEED = "http://creativecommons.org/publicdomain/zero/1.0/deed.en";
 
 function insideRing(x: number, y: number, ring: number[][]): boolean {
 	let hit = false;
@@ -168,7 +184,7 @@ describe("hue sights · photographs on disk", () => {
 	test("every credited file is the WebP that ships, at the recorded size", () => {
 		for (const sight of sights) {
 			const photo = sight.photo;
-			expect(photo.file).toStartWith("/hue/sights/");
+			expect(photo.file).toMatch(/^\/hue\/(sights|media)\/[a-z0-9-]+\.webp$/);
 			expect(photo.file.endsWith(".webp")).toBe(true);
 			const path = join(hueDir, "..", photo.file);
 			const bytes = readFileSync(path);
@@ -184,17 +200,17 @@ describe("hue sights · photographs on disk", () => {
 		}
 	});
 
-	test("the public photo folder contains matching credits and only licensed files", () => {
+	test("the destination shelf holds exactly the cards that read it", () => {
 		const credits = JSON.parse(
 			readFileSync(join(sightsDir, "credits.json"), "utf8"),
 		);
-		expect(credits).toEqual(sights.map(({ photo }) => photo));
+		expect(credits).toEqual(onShelf("/hue/sights/").map(({ photo }) => photo));
 		const names = readdirSync(sightsDir).filter(
 			(name) => name !== "credits.json",
 		);
 		expect(names.filter((name) => !name.endsWith(".webp"))).toEqual([]);
 		expect(names.sort()).toEqual(
-			sights
+			onShelf("/hue/sights/")
 				.map((sight) => sight.photo.file.replace("/hue/sights/", ""))
 				.sort(),
 		);
@@ -206,11 +222,37 @@ describe("hue sights · photographs on disk", () => {
 		expect(total).toBeLessThan(2_000_000);
 	});
 
+	test("the five bonus landmarks read the media shelf rows they ship with", () => {
+		const credits = JSON.parse(
+			readFileSync(join(hueDir, "media", "credits.json"), "utf8"),
+		) as Record<string, unknown>[];
+		const cards = onShelf("/hue/media/");
+		expect(cards.length).toBe(5);
+		const landmarkRows = credits.filter((row) => row.group === "landmark");
+		expect(landmarkRows.map((row) => row.file)).toEqual(
+			cards.map((sight) => sight.photo.file),
+		);
+		// The five rows are the same records the cards read, field for field.
+		for (const [index, sight] of cards.entries())
+			expect(sight.photo as unknown as Record<string, unknown>).toEqual(
+				landmarkRows[index],
+			);
+		// The card id is the shelf key, so a card can never point at another file.
+		for (const sight of cards)
+			expect(sight.id).toBe(
+				sight.photo.file.replace("/hue/media/", "").replace(".webp", ""),
+			);
+	});
+
 	test("licence, author, file page and the change are stated per file", () => {
 		for (const sight of sights) {
 			const photo = sight.photo;
 			expect(LICENCES.has(photo.license), photo.license).toBe(true);
-			expect(photo.licenseUrl.startsWith("https://")).toBe(true);
+			expect(
+				photo.licenseUrl.startsWith("https://") ||
+					photo.licenseUrl === CC0_DEED,
+				photo.licenseUrl,
+			).toBe(true);
 			expect(photo.author.trim()).not.toBe("");
 			expect(photo.commons.startsWith("File:")).toBe(true);
 			expect(
@@ -325,7 +367,7 @@ describe("hue sights · rendered gallery", () => {
 		const images = html.match(/<img [^>]+>/g) ?? [];
 		expect(images.length).toBe(sights.length);
 		for (const image of images) {
-			expect(image).toContain('src="/hue/sights/');
+			expect(image).toMatch(/src="\/hue\/(sights|media)\//);
 			expect(image).toContain('alt="');
 			expect(image).toContain('width="');
 			expect(image).toContain('height="');
@@ -338,7 +380,8 @@ describe("hue sights · rendered gallery", () => {
 			expect(anchor).toContain('target="_blank"');
 			expect(anchor).toContain('rel="noopener noreferrer"');
 		}
-		expect(html).not.toContain("http://");
+		// The one insecure link is the CC0 deed Commons publishes as http.
+		expect(html.replaceAll(CC0_DEED, "")).not.toContain("http://");
 	});
 
 	test("the selected sight is marked and its map button is pressed", () => {
@@ -373,5 +416,64 @@ describe("hue sights · SightPhoto", () => {
 		expect(html).toContain("NKSTTSSHNVN");
 		expect(html).toContain("CC BY-SA 4.0");
 		expect(html).toContain("https://commons.wikimedia.org/wiki/File:");
+	});
+
+	test("the deep link's POI id renders the bonus shelf photo and the Vietnamese name", () => {
+		const html = renderPhoto("node/5614454822");
+		expect(html).toContain('src="/hue/media/huyen-khong-son-thuong.webp"');
+		expect(html).toContain("Chùa Huyền Không Sơn Thượng");
+		expect(html).toContain("Lê Thy");
+		expect(html).toContain("CC BY 3.0");
+	});
+});
+
+describe("hue sights · five bonus landmarks", () => {
+	test("the deep link's anchor resolves to the Vietnamese pagoda, not a look-alike", () => {
+		const sight = sightById("node/5614454822");
+		if (!sight) throw new Error("node/5614454822 resolves to no sight");
+		expect(sight.id).toBe("huyen-khong-son-thuong");
+		expect(sight.name.vi).toBe("Chùa Huyền Không Sơn Thượng");
+		expect(sight.anchor.inPois).toBe(true);
+		expect(sight.lon).toBeCloseTo(107.4938092, 7);
+		expect(sight.lat).toBeCloseTo(16.4508253, 7);
+		// The in-town Sơn Hạ pagoda and the Theravada twin are other objects.
+		expect(sightById("way/632173201")).toBeNull();
+		expect(sightById("node/5621121121")).toBeNull();
+	});
+
+	test("the source's romanised name and the look-alikes stay in the facts", () => {
+		const sight = sightById("huyen-khong-son-thuong");
+		if (!sight) throw new Error("huyen-khong-son-thuong is missing");
+		const facts = sight.facts.map((fact) => fact.vi).join(" ");
+		expect(facts).toContain("Huyen Khong Son Thuong Pagoda");
+		expect(facts).toContain("Chùa Huyền Không Sơn Hạ");
+		expect(facts).toContain("node/5621121121");
+	});
+
+	test("Ga Huế and Đồi Vọng Cảnh stay discovery-only label points", () => {
+		for (const id of ["ga-hue", "doi-vong-canh"]) {
+			const sight = sightById(id);
+			if (!sight) throw new Error(`${id} is missing`);
+			expect(sight.anchor.inPois).toBe(false);
+			const feature = sightFeature(sight, data);
+			expect(feature?.properties?.discoveryOnly).toBe(true);
+			expect(feature?.properties?.id).toBe(id);
+			expect(feature?.geometry).toEqual({
+				type: "Point",
+				coordinates: [sight.lon, sight.lat],
+			});
+			// A label point never becomes a scoring input.
+			expect(poiAnchoredSights.some((entry) => entry.id === id)).toBe(false);
+		}
+	});
+
+	test("the 1992 Đồi Vọng Cảnh file ships at its source's 500 px", () => {
+		const row = mediaPhoto("doi-vong-canh");
+		if (!row) throw new Error("doi-vong-canh is not on the media shelf");
+		expect(row.capturedAt).toBe("1992-07-23");
+		expect(row.width).toBe(500);
+		expect(row.width).toBe(row.sourceWidth);
+		expect(row.license).toBe("CC0");
+		expect(sightById("doi-vong-canh")?.photo.file).toBe(row.file);
 	});
 });

@@ -19,8 +19,8 @@ import {
 	type NoteKind,
 	noteIndex,
 	type OcRank,
-	ocopState,
 	ocopSourced,
+	ocopState,
 	type Product,
 	type ProductFilters,
 	parseMonths,
@@ -33,6 +33,8 @@ import {
 	showTargets,
 	validateNote,
 } from "./craft-atlas";
+import { MediaIllustration } from "./discovery-media";
+import { type MediaPhoto, mediaKey, mediaOfGroup } from "./media";
 import type { Data, Selection } from "./model";
 import { featureProperties } from "./workspace-data";
 
@@ -44,6 +46,10 @@ const COPY = {
 	vi: {
 		heading: "Làng nghề, nghệ nhân và chuỗi giá trị",
 		lede: "Phân biệt nơi sản xuất, nơi trải nghiệm và điểm bán của từng nghề Huế, kèm mức bằng chứng cho từng vai trò. Địa danh trên bản đồ không phải xưởng đã xác minh, và không có mối quan hệ mua bán nào được suy ra từ khoảng cách hay tên giống nhau.",
+		photos: "Ảnh nghề và làng nghề",
+		photosHint:
+			"Mỗi ảnh chụp đúng cảnh ghi trong chú thích, không phải ảnh minh họa thay thế. Nơi chụp có thể không phải làng: ảnh hoa giấy chụp trước chùa Thiên Mụ, ảnh hương chụp ở quầy ven đường.",
+		photoTitles: { "non-la-hue": "Nón lá thường" } as Record<string, string>,
 		counts: (
 			linked: number,
 			total: number,
@@ -175,6 +181,7 @@ const COPY = {
 		notesLede:
 			"Ghi chép chỉ lưu trong phiên trình duyệt, cần tên nguồn và ngày kiểm tra. Ghi chép không nâng mức đã xác minh và không thay thế xác nhận của cơ sở.",
 		notesEmpty: "Chưa có ghi chép nào trong phiên này.",
+		contribute: "Đóng góp dữ liệu thực địa (nhập tay)",
 		kind: "Loại ghi chép",
 		kinds: {
 			role: "Xác nhận vai trò",
@@ -242,6 +249,10 @@ const COPY = {
 	en: {
 		heading: "Craft villages, artisans and value chains",
 		lede: "Separates where a Huế craft is made, where it can be experienced and where it is sold, with the evidence grade of every role. A mapped place name is not a verified workshop, and no supply relationship is inferred from distance or a similar name.",
+		photos: "Photographs of the crafts",
+		photosHint:
+			"Each frame shows exactly what its note says, never a stand-in. Where it was shot may not be the village: the paper flowers were shot in front of Thiên Mụ pagoda and the incense at a roadside stall.",
+		photoTitles: { "non-la-hue": "Plain nón lá" } as Record<string, string>,
 		counts: (
 			linked: number,
 			total: number,
@@ -368,6 +379,7 @@ const COPY = {
 		notesLede:
 			"Notes stay in this browser session and need a named source and a check date. A note does not raise a claim to verified and does not replace the provider's own confirmation.",
 		notesEmpty: "No note in this session yet.",
+		contribute: "Fieldwork contribution (typed by hand)",
 		kind: "Note type",
 		kinds: {
 			role: "Confirm a role",
@@ -475,6 +487,26 @@ export const CraftAtlas = memo(function CraftAtlas({
 	const sourceRef = useRef<HTMLInputElement>(null);
 
 	const features = useMemo(() => featureIndex(data), [data]);
+	const craftPhotos = useMemo(() => mediaOfGroup("craft"), []);
+	// A photo's anchor is a craft or a place id; only a place with a published
+	// POI can be opened on the map, so the rest render without a map button.
+	const photoPlace = (photo: MediaPhoto) => {
+		// Without an anchor there is no place to look up: an unanchored craft
+		// (the plain nón lá) must never fall through to a shop that has none.
+		if (!photo.anchorId) return null;
+		return (
+			places.find((entry) => entry.id === photo.anchorId) ??
+			places.find((entry) => entry.craftId === photo.anchorId) ??
+			null
+		);
+	};
+	const photoTitle = (photo: MediaPhoto) => {
+		const place = photoPlace(photo);
+		if (place) return place.name;
+		const craft = crafts.find((entry) => entry.id === photo.anchorId);
+		if (craft) return craft.name[locale];
+		return copy.photoTitles[mediaKey(photo)] ?? photo.subject[locale];
+	};
 	const index = useMemo(() => noteIndex(notes), [notes]);
 	const rows = useMemo(
 		() => filterPlaces(places, index, filters),
@@ -581,6 +613,35 @@ export const CraftAtlas = memo(function CraftAtlas({
 					)}
 				</p>
 			</header>
+
+			<section className="hue-craft-photos" aria-labelledby="hue-craft-photos">
+				<h3 id="hue-craft-photos">{copy.photos}</h3>
+				<p className="hue-hint">{copy.photosHint}</p>
+				<div className="hue-media-illustrations">
+					{craftPhotos.map((photo) => {
+						const place = photoPlace(photo);
+						const target = place ? placeSelection(place, features) : null;
+						return (
+							<MediaIllustration
+								key={photo.file}
+								photo={photo}
+								title={photoTitle(photo)}
+								className="hue-craft-photo-card"
+							>
+								{target ? (
+									<button
+										type="button"
+										className="hue-media-anchor"
+										onClick={() => onSelect(target)}
+									>
+										{copy.openDetails}
+									</button>
+								) : null}
+							</MediaIllustration>
+						);
+					})}
+				</div>
+			</section>
 
 			<fieldset className="hue-craft-filters">
 				<legend>{copy.filters}</legend>
@@ -911,8 +972,8 @@ export const CraftAtlas = memo(function CraftAtlas({
 				</section>
 			) : null}
 
-			<section className="hue-craft-board" aria-labelledby="hue-craft-season">
-				<h3 id="hue-craft-season">{copy.seasonHeading}</h3>
+			<details className="hue-craft-board">
+				<summary id="hue-craft-season">{copy.seasonHeading}</summary>
 				<p className="hue-hint">{copy.seasonLede}</p>
 				<div className="hue-craft-cards">
 					{(
@@ -1038,7 +1099,7 @@ export const CraftAtlas = memo(function CraftAtlas({
 							</article>
 						))}
 				</div>
-			</section>
+			</details>
 
 			<section className="hue-craft-board" aria-labelledby="hue-craft-chain">
 				<h3 id="hue-craft-chain">{copy.chainHeading}</h3>
@@ -1119,86 +1180,46 @@ export const CraftAtlas = memo(function CraftAtlas({
 			<section className="hue-craft-board" aria-labelledby="hue-craft-notes">
 				<h3 id="hue-craft-notes">{copy.notesHeading}</h3>
 				<p className="hue-hint">{copy.notesLede}</p>
-				<form
-					className="hue-craft-note"
-					onSubmit={(event) => {
-						event.preventDefault();
-						addNote();
-					}}
-				>
-					<fieldset>
-						<legend>{copy.addFieldwork}</legend>
-						<label htmlFor="hue-craft-kind">
-							{copy.kind}
-							<select
-								id="hue-craft-kind"
-								value={draft.kind}
-								onChange={(event) =>
-									setDraft((current) => ({
-										...current,
-										kind: event.target.value as NoteKind,
-									}))
-								}
-							>
-								{(["role", "relation", "season"] as const).map((kind) => (
-									<option key={kind} value={kind}>
-										{copy.kinds[kind]}
-									</option>
-								))}
-							</select>
-						</label>
-						<label htmlFor="hue-craft-note-place">
-							{copy.place}
-							<select
-								id="hue-craft-note-place"
-								value={draft.placeId}
-								onChange={(event) =>
-									setDraft((current) => ({
-										...current,
-										placeId: event.target.value,
-									}))
-								}
-							>
-								<option value="">—</option>
-								{places.map((place) => (
-									<option key={place.id} value={place.id}>
-										{place.name}
-									</option>
-								))}
-							</select>
-						</label>
-						{draft.kind === "role" ? (
-							<label htmlFor="hue-craft-note-role">
-								{copy.role}
+				{/* Nothing in a typed note is sourced yet, so the form stays folded. */}
+				<details className="hue-contribute">
+					<summary>{copy.contribute}</summary>
+					<form
+						className="hue-craft-note"
+						onSubmit={(event) => {
+							event.preventDefault();
+							addNote();
+						}}
+					>
+						<fieldset>
+							<legend>{copy.addFieldwork}</legend>
+							<label htmlFor="hue-craft-kind">
+								{copy.kind}
 								<select
-									id="hue-craft-note-role"
-									value={draft.role ?? ""}
+									id="hue-craft-kind"
+									value={draft.kind}
 									onChange={(event) =>
 										setDraft((current) => ({
 											...current,
-											role: (event.target.value || null) as Role | null,
+											kind: event.target.value as NoteKind,
 										}))
 									}
 								>
-									<option value="">—</option>
-									{ROLES.map((role) => (
-										<option key={role} value={role}>
-											{copy.roles[role]}
+									{(["role", "relation", "season"] as const).map((kind) => (
+										<option key={kind} value={kind}>
+											{copy.kinds[kind]}
 										</option>
 									))}
 								</select>
 							</label>
-						) : null}
-						{draft.kind === "relation" ? (
-							<label htmlFor="hue-craft-note-to">
-								{copy.toPlace}
+							<label htmlFor="hue-craft-note-place">
+								{copy.place}
 								<select
-									id="hue-craft-note-to"
-									value={draft.toPlaceId ?? ""}
+									id="hue-craft-note-place"
+									value={draft.placeId}
 									onChange={(event) =>
 										setDraft((current) => ({
 											...current,
-											toPlaceId: event.target.value || null,
+											placeId: event.target.value,
 										}))
 									}
 								>
@@ -1210,120 +1231,167 @@ export const CraftAtlas = memo(function CraftAtlas({
 									))}
 								</select>
 							</label>
-						) : null}
-						{draft.kind === "season" ? (
-							<>
-								<label htmlFor="hue-craft-note-product">
-									{copy.product}
+							{draft.kind === "role" ? (
+								<label htmlFor="hue-craft-note-role">
+									{copy.role}
 									<select
-										id="hue-craft-note-product"
-										value={draft.productId ?? ""}
+										id="hue-craft-note-role"
+										value={draft.role ?? ""}
 										onChange={(event) =>
 											setDraft((current) => ({
 												...current,
-												productId: event.target.value || null,
+												role: (event.target.value || null) as Role | null,
 											}))
 										}
 									>
 										<option value="">—</option>
-										{products.map((product) => (
-											<option key={product.id} value={product.id}>
-												{product.name[locale]}
+										{ROLES.map((role) => (
+											<option key={role} value={role}>
+												{copy.roles[role]}
 											</option>
 										))}
 									</select>
 								</label>
-								<label htmlFor="hue-craft-note-months">
-									{copy.months}
-									<input
-										id="hue-craft-note-months"
-										type="text"
-										inputMode="numeric"
-										value={monthText}
-										placeholder="8, 9, 10"
-										onChange={(event) => setMonthText(event.target.value)}
-									/>
+							) : null}
+							{draft.kind === "relation" ? (
+								<label htmlFor="hue-craft-note-to">
+									{copy.toPlace}
+									<select
+										id="hue-craft-note-to"
+										value={draft.toPlaceId ?? ""}
+										onChange={(event) =>
+											setDraft((current) => ({
+												...current,
+												toPlaceId: event.target.value || null,
+											}))
+										}
+									>
+										<option value="">—</option>
+										{places.map((place) => (
+											<option key={place.id} value={place.id}>
+												{place.name}
+											</option>
+										))}
+									</select>
 								</label>
-							</>
-						) : null}
-						<label htmlFor="hue-craft-note-source">
-							{copy.source}
-							<input
-								id="hue-craft-note-source"
-								ref={sourceRef}
-								type="text"
-								value={draft.source}
-								placeholder={copy.sourcePlaceholder}
-								onChange={(event) =>
-									setDraft((current) => ({
-										...current,
-										source: event.target.value,
-									}))
-								}
-							/>
-						</label>
-						<label htmlFor="hue-craft-note-url">
-							{copy.url}
-							<input
-								id="hue-craft-note-url"
-								type="url"
-								value={draft.url}
-								onChange={(event) =>
-									setDraft((current) => ({
-										...current,
-										url: event.target.value,
-									}))
-								}
-							/>
-						</label>
-						<label htmlFor="hue-craft-note-checked">
-							{copy.checked}
-							<input
-								id="hue-craft-note-checked"
-								type="date"
-								value={draft.checked}
-								onChange={(event) =>
-									setDraft((current) => ({
-										...current,
-										checked: event.target.value,
-									}))
-								}
-							/>
-						</label>
-						<label htmlFor="hue-craft-note-summary">
-							{copy.summary}
-							<input
-								id="hue-craft-note-summary"
-								type="text"
-								value={draft.summary}
-								onChange={(event) =>
-									setDraft((current) => ({
-										...current,
-										summary: event.target.value,
-									}))
-								}
-							/>
-						</label>
-						<label className="hue-craft-check" htmlFor="hue-craft-note-consent">
-							<input
-								id="hue-craft-note-consent"
-								type="checkbox"
-								checked={draft.consent}
-								onChange={(event) =>
-									setDraft((current) => ({
-										...current,
-										consent: event.target.checked,
-									}))
-								}
-							/>
-							{copy.consentBox}
-						</label>
-						<button type="submit">{copy.submit}</button>
-					</fieldset>
-					<p className="hue-craft-message" role="status" aria-live="polite">
-						{message ?? ""}
-					</p>
-				</form>
+							) : null}
+							{draft.kind === "season" ? (
+								<>
+									<label htmlFor="hue-craft-note-product">
+										{copy.product}
+										<select
+											id="hue-craft-note-product"
+											value={draft.productId ?? ""}
+											onChange={(event) =>
+												setDraft((current) => ({
+													...current,
+													productId: event.target.value || null,
+												}))
+											}
+										>
+											<option value="">—</option>
+											{products.map((product) => (
+												<option key={product.id} value={product.id}>
+													{product.name[locale]}
+												</option>
+											))}
+										</select>
+									</label>
+									<label htmlFor="hue-craft-note-months">
+										{copy.months}
+										<input
+											id="hue-craft-note-months"
+											type="text"
+											inputMode="numeric"
+											value={monthText}
+											placeholder="8, 9, 10"
+											onChange={(event) => setMonthText(event.target.value)}
+										/>
+									</label>
+								</>
+							) : null}
+							<label htmlFor="hue-craft-note-source">
+								{copy.source}
+								<input
+									id="hue-craft-note-source"
+									ref={sourceRef}
+									type="text"
+									value={draft.source}
+									placeholder={copy.sourcePlaceholder}
+									onChange={(event) =>
+										setDraft((current) => ({
+											...current,
+											source: event.target.value,
+										}))
+									}
+								/>
+							</label>
+							<label htmlFor="hue-craft-note-url">
+								{copy.url}
+								<input
+									id="hue-craft-note-url"
+									type="url"
+									value={draft.url}
+									onChange={(event) =>
+										setDraft((current) => ({
+											...current,
+											url: event.target.value,
+										}))
+									}
+								/>
+							</label>
+							<label htmlFor="hue-craft-note-checked">
+								{copy.checked}
+								<input
+									id="hue-craft-note-checked"
+									type="date"
+									value={draft.checked}
+									onChange={(event) =>
+										setDraft((current) => ({
+											...current,
+											checked: event.target.value,
+										}))
+									}
+								/>
+							</label>
+							<label htmlFor="hue-craft-note-summary">
+								{copy.summary}
+								<input
+									id="hue-craft-note-summary"
+									type="text"
+									value={draft.summary}
+									onChange={(event) =>
+										setDraft((current) => ({
+											...current,
+											summary: event.target.value,
+										}))
+									}
+								/>
+							</label>
+							<label
+								className="hue-craft-check"
+								htmlFor="hue-craft-note-consent"
+							>
+								<input
+									id="hue-craft-note-consent"
+									type="checkbox"
+									checked={draft.consent}
+									onChange={(event) =>
+										setDraft((current) => ({
+											...current,
+											consent: event.target.checked,
+										}))
+									}
+								/>
+								{copy.consentBox}
+							</label>
+							<button type="submit">{copy.submit}</button>
+						</fieldset>
+						<p className="hue-craft-message" role="status" aria-live="polite">
+							{message ?? ""}
+						</p>
+					</form>
+				</details>
 				{notes.length ? (
 					<ul className="hue-craft-notes">
 						{notes.map((note) => (

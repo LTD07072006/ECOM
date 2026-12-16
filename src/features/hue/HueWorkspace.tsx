@@ -19,10 +19,27 @@ import {
 	subscribeDataset,
 } from "./dataset-loading";
 import { FieldPanel } from "./FieldPanel";
+import { HueDirections } from "./HueDirections";
 import { HueMap, MarketLegend } from "./HueMap";
 import { HueSearch } from "./HueSearch";
+import { HueStoryTour } from "./HueStoryTour";
 import { HueTools } from "./HueTools";
+import type { HueMapMode } from "./hue-basemap";
 import { HueDetailPanel } from "./hue-detail-panel";
+import {
+	drawHueRoute,
+	type HueRouteLine,
+	hueRouteLineOf,
+	removeHueRoute,
+} from "./hue-route-overlay";
+import { hueStoryTourPlan } from "./hue-story-tour";
+import {
+	applyStoryFrame,
+	restoreStoryCamera,
+	type StoryCameraView,
+	type StoryView,
+	storyCameraOf,
+} from "./hue-tour-frames";
 import {
 	type FooterPart,
 	failureCodes,
@@ -42,6 +59,7 @@ import {
 	namedMapPoints,
 } from "./points";
 import { RoadControls } from "./RoadControls";
+import { focusRadius, wardCodesAt } from "./radius-focus";
 import { filterRoads, initialRoads, wardNames } from "./roads";
 import { ScopeStats } from "./ScopeStats";
 import { SurveyAnalysis } from "./SurveyAnalysis";
@@ -50,7 +68,9 @@ import {
 	encodeShareState,
 	type PoiMode,
 } from "./share-state";
+import { useHueDirections } from "./use-hue-directions";
 import { type FieldMode, useFieldwork } from "./useFieldwork";
+import { useHueQuickFilters } from "./useHueQuickFilters";
 import { useHueShare } from "./useHueShare";
 import { WardAnalysis } from "./WardAnalysis";
 import { WardControls } from "./WardControls";
@@ -238,6 +258,20 @@ export function HueWorkspace({
 	const [selection, setSelection] = useState<Selection | null>(null);
 	const [namedAlleyOnly, setNamedAlleyOnly] = useState(false);
 	const [map, setMap] = useState<WemapMap | null>(null);
+
+	// HUE §4.2 — the tour and the directions panel own the map mode and the one
+	// line the page draws. A running tour paints its frames into `tourView`, a
+	// view scoped to the tour, so the reader's own selection, circles, radius,
+	// fieldwork pins and share URL are never written; `preTour` only has to hold
+	// the mode and the camera the reader was looking at.
+	const [mapMode, setMapMode] = useState<HueMapMode>("light");
+	const directions = useHueDirections(map);
+	const [routeLine, setRouteLine] = useState<HueRouteLine | null>(null);
+	const [tourView, setTourView] = useState<StoryView | null>(null);
+	const preTour = useRef<{
+		mapMode: HueMapMode;
+		camera: StoryCameraView | null;
+	} | null>(null);
 	const work = useFieldwork(collections, map);
 	const field = work.mode !== "map";
 	const drawing = work.mode === "sites";
@@ -249,13 +283,36 @@ export function HueWorkspace({
 	const [surveyCenters, setSurveyCenters] = useState<Coordinates[]>([]);
 	const [polygon, setPolygon] = useState<Coordinates[]>([]);
 	const [radiusKm, setRadiusKm] = useState<number | null>(null);
-	const radius = radiusKm ?? 1;
+	// While a tour runs, the circles and radius it paints are the tour's own; the
+	// reader's saved values sit untouched underneath and come back on `end`.
+	const radius = tourView?.radiusKm ?? radiusKm ?? 1;
+	/** Circles in force: from a link, a place scan or the reader's own picks. */
+	const effectiveCenters = tourView?.centers ?? surveyCenters;
+	// A circle the workspace has to frame: a link's own, or one just scanned.
+	const [fitRequest, setFitRequest] = useState<{
+		centers: Coordinates[];
+		radiusKm: number;
+	} | null>(null);
 	useEffect(() => {
 		drawSurvey(
 			map,
-			field ? {} : { polygon, centers: surveyCenters, radiusKm: radius },
+			field ? {} : { polygon, centers: effectiveCenters, radiusKm: radius },
 		);
-	}, [map, polygon, surveyCenters, radius, field]);
+	}, [map, polygon, effectiveCenters, radius, field]);
+	// The directions line lives on the SDK instance, so it is written here and
+	// this feature's own layers are removed when the page lets go of the map.
+	useEffect(() => {
+		drawHueRoute(map, routeLine);
+	}, [map, routeLine]);
+	useEffect(() => () => removeHueRoute(map), [map]);
+	// The renderer fits the city as soon as its boundaries land, so the circle is
+	// only framed once they are here; otherwise that later fit would win.
+	const territoryReady = Boolean(collections.city || collections.wards);
+	useEffect(() => {
+		if (!fitRequest || !map || !territoryReady) return;
+		focusRadius(map, fitRequest.centers, fitRequest.radiusKm);
+		setFitRequest(null);
+	}, [fitRequest, map, territoryReady]);
 	const addCenter = useCallback(
 		(center: Coordinates) =>
 			setSurveyCenters((current) =>
@@ -272,8 +329,14 @@ export function HueWorkspace({
 	const [wardFilters, setWardFilters] = useState(initialWards);
 	const [roadFilters, setRoadFilters] = useState(initialRoads);
 	const outlines = useMemo(
-		() => [...new Set([...compare, ...wardFilters.codes])],
-		[compare, wardFilters.codes],
+		() => [
+			...new Set([
+				...compare,
+				...wardFilters.codes,
+				...wardCodesAt(collections, effectiveCenters),
+			]),
+		],
+		[compare, wardFilters.codes, collections, effectiveCenters],
 	);
 	const roadScope = useMemo(() => {
 		if (
@@ -333,6 +396,14 @@ export function HueWorkspace({
 		() => namedMapPoints(collections),
 		[collections],
 	);
+	// The five one-tap filters (spec §2.4): a view of the same named points, never
+	// a change to the survey, the ward limit or any analysis denominator.
+	const chips = useHueQuickFilters({
+		map,
+		data: displayed,
+		selection,
+		onDeselect: () => setSelection(null),
+	});
 	const shown = field ? defaultVisible : visible;
 	const pointScope = useMemo(() => {
 		if (
@@ -380,8 +451,12 @@ export function HueWorkspace({
 			poiMode,
 			industryKind,
 			radiusKm,
+			// The tour's own circles are painted on the map, never shared: this is the
+			// reader's own survey, so a tour can never rewrite a centre-carrying URL.
 			surveyCenters,
 		},
+		onRadiusFocus: (focus) =>
+			setFitRequest({ centers: [focus.center], radiusKm: focus.radiusKm }),
 		apply: {
 			setVisible,
 			setSelection,
@@ -398,6 +473,9 @@ export function HueWorkspace({
 	});
 	useEffect(() => {
 		if (!selection) return;
+		// A catalogued sight keeps its own label point: the search lists Kỳ Đài and
+		// Lăng Tự Đức, and the published layer has no row to find them by.
+		if (selection.feature.properties?.discoveryOnly) return;
 		const id = selection.feature.properties?.id;
 		if (
 			!displayed[selection.dataset]?.features.some(
@@ -417,7 +495,13 @@ export function HueWorkspace({
 		const next = target?.isConnected
 			? target
 			: document.getElementById("hue-search");
-		requestAnimationFrame(() => next?.focus({ preventScroll: true }));
+		requestAnimationFrame(() => {
+			if (!next) return;
+			// Restore keyboard focus without reopening the search sheet over the map.
+			next.dataset.returningFocus = "true";
+			next.focus({ preventScroll: true });
+			delete next.dataset.returningFocus;
+		});
 	}, []);
 	const selectFeature = useCallback(
 		(next: Selection | null) => {
@@ -443,7 +527,13 @@ export function HueWorkspace({
 						?.focus({ preventScroll: true }),
 				);
 			// A collapsed sheet would hide the new selection, so reopen it.
-			setSheet((current) => (current === "collapsed" ? "half" : current));
+			setSheet((current) =>
+				field && window.innerWidth < 1024
+					? "collapsed"
+					: current === "collapsed"
+						? "half"
+						: current,
+			);
 		},
 		[clearSelection, field],
 	);
@@ -481,6 +571,7 @@ export function HueWorkspace({
 		setSurveyCenters([]);
 		setPolygon([]);
 		setRadiusKm(null);
+		setFitRequest(null);
 		const bounds = wemapCityBounds(collections);
 		if (map && bounds)
 			map.fitBounds(wemapFitOptions(bounds).bounds as never, {
@@ -495,6 +586,95 @@ export function HueWorkspace({
 		},
 		[selectFeature],
 	);
+	/**
+	 * "Quét bán kính": the selected place becomes the centre of a circle of `km`
+	 * and that circle is framed. Exposed for the Place Card; the panel's preset
+	 * row is its first reader.
+	 */
+	const scanSelection = useCallback(
+		(km: number) => {
+			setRadiusKm(km);
+			const point = selection ? coordinatesOf(selection.feature) : null;
+			if (!point) return;
+			setSurveyCenters([point]);
+			setFitRequest({ centers: [point], radiusKm: km });
+		},
+		[selection],
+	);
+	/**
+	 * Opens the directions panel for a place, from the Place Card or a discovery
+	 * card. Exposed for the parent to call with whatever selection a card holds;
+	 * a place without a published id or a point opens nothing.
+	 */
+	const directionsTrigger = useRef<HTMLElement | null>(null);
+	const openDirections = useCallback(
+		(place: Selection | null) => {
+			if (!directions.open(place)) return;
+			directionsTrigger.current =
+				document.activeElement instanceof HTMLElement
+					? document.activeElement
+					: null;
+			setRouteLine(null);
+			if (window.innerWidth < 1024) setSheet("collapsed");
+			requestAnimationFrame(() => {
+				const panel = document.querySelector<HTMLElement>(".hue-directions");
+				panel?.scrollIntoView({ block: "center" });
+				panel
+					?.querySelector<HTMLInputElement>("input:checked")
+					?.focus({ preventScroll: true });
+			});
+		},
+		[directions],
+	);
+	const closeDirections = useCallback(() => {
+		directions.close();
+		setRouteLine(null);
+		const trigger = directionsTrigger.current;
+		requestAnimationFrame(() => {
+			const target = trigger?.checkVisibility()
+				? trigger
+				: document.querySelector<HTMLElement>(".hue-sheet-handle");
+			target?.focus();
+		});
+	}, [directions]);
+	const tourPlan = useMemo(() => hueStoryTourPlan(collections), [collections]);
+	/**
+	 * Applies one frame's mode, selection, line and circles to the tour-scoped
+	 * view, then the tour panel flies the camera to it. The reader's own state is
+	 * never written, so nothing here can reach the share URL or the saved pins;
+	 * the camera and mode the tour started on are kept for `endTour`.
+	 */
+	const applyTourStop = useCallback(
+		(index: number) => {
+			const state = tourPlan.stops[index]?.state;
+			if (!state) return;
+			preTour.current ??= { mapMode, camera: storyCameraOf(map) };
+			const view = applyStoryFrame(collections, state, {
+				centers: surveyCenters,
+				radiusKm,
+			});
+			setMapMode(view.mapMode);
+			setTourView(view);
+			// The dashed estimate goes up at once; the tour replaces it with the
+			// provider's line (or the same estimate) through `onRoute`.
+			setRouteLine(view.route);
+		},
+		[collections, map, mapMode, radiusKm, surveyCenters, tourPlan],
+	);
+	/**
+	 * Ends a tour — a stop, a replay, or autoplay reaching the last frame — by
+	 * dropping the tour view and putting the reader's mode and camera back. With
+	 * nothing captured there is nothing to restore, so a repeated exit is a no-op.
+	 */
+	const endTour = useCallback(() => {
+		const saved = preTour.current;
+		preTour.current = null;
+		setTourView(null);
+		setRouteLine(null);
+		if (!saved) return;
+		setMapMode(saved.mapMode);
+		restoreStoryCamera(map, saved.camera);
+	}, [map]);
 	const retry = (key: DatasetKey) =>
 		setAttempts((current) => ({ ...current, [key]: current[key] + 1 }));
 
@@ -502,6 +682,7 @@ export function HueWorkspace({
 	const scrollMap = () =>
 		document.querySelector(".hue-stage")?.scrollIntoView({ block: "center" });
 	const openMode = (next: FieldMode) => {
+		if (tourView) endTour();
 		if (next === "map") setSelection(reconcileSelection(selection, visible));
 		work.changeMode(next);
 		if (next !== "map")
@@ -567,11 +748,6 @@ export function HueWorkspace({
 				data-placing={work.placing}
 			>
 				<form className="hue-rail" onSubmit={(event) => event.preventDefault()}>
-					<HueSearch
-						data={displayed}
-						visible={shown}
-						onSelect={selectFeature}
-					/>
 					{field && (
 						<div className="hue-panel hue-field-controls">
 							<p className="hue-hint">
@@ -833,32 +1009,44 @@ export function HueWorkspace({
 					</div>
 				</form>
 
-				<div className="hue-stage">
+				<div className="hue-stage" data-map-mode={mapMode}>
 					<div className="hue-map">
 						{datasetOrder.every((key) => loads[key]?.status === "failed") ? (
 							<p className="hue-map-empty">{copy.files.emptyMap}</p>
 						) : (
 							<HueMap
 								onlineBasemap={onlineBasemap}
-								data={displayed}
+								mapMode={mapMode}
+								onMapModeChange={setMapMode}
+								// A chip is a map-mode view; fieldwork keeps every painted point.
+								data={field ? displayed : chips.mapData}
 								visible={shown}
 								opacity={
 									field ? (work.gapActive ? 0.82 : 0.25) : wardFilters.opacity
 								}
 								selectedCodes={field ? undefined : outlines}
-								selection={selection}
+								touring={!!tourView}
+								selection={tourView ? tourView.selection : selection}
 								onSelect={handleMapSelect}
 								hiddenCategories={pointFilters.hiddenCategories}
 								onMapReady={setMap}
 								pointMode={field ? "points" : poiMode}
 							>
+								<HueSearch
+									data={displayed}
+									visible={shown}
+									onSelect={selectFeature}
+									filter={field ? undefined : chips.filter}
+									onFilter={field ? undefined : chips.select}
+									showChips={!field}
+								/>
 								{!field && (
 									<details className="hue-toolbox">
 										<summary>
 											{locale === "vi" ? "Đo và vẽ" : "Map tools"}
 										</summary>
 										<HueTools
-											centers={surveyCenters}
+											centers={effectiveCenters}
 											polygon={polygon}
 											map={map}
 											onCenter={addCenter}
@@ -870,12 +1058,69 @@ export function HueWorkspace({
 										/>
 									</details>
 								)}
+								{(!field || directions.target) && (
+									<div
+										className="hue-route-tools"
+										style={{
+											position: "absolute",
+											zIndex: 3,
+											insetInlineEnd: "0.5rem",
+											insetBlockEnd: "var(--hue-route-bottom, 3rem)",
+											display: "grid",
+											gap: "0.4rem",
+											justifyItems: "end",
+											maxInlineSize: "min(26rem, calc(100% - 1rem))",
+										}}
+									>
+										{directions.target ? (
+											<>
+												{directions.picking ? (
+													<p className="hue-hint" role="status">
+														{vi
+															? "Chạm bản đồ để chọn điểm xuất phát. Esc để huỷ."
+															: "Tap the map to pick a starting point. Esc cancels."}
+													</p>
+												) : null}
+												<HueDirections
+													key={directions.target.id}
+													destination={directions.target}
+													locale={locale}
+													pickedOrigin={directions.picked}
+													onPickOrigin={map ? directions.pick : undefined}
+													onRoute={(route) =>
+														setRouteLine(route ? hueRouteLineOf(route) : null)
+													}
+													onClose={closeDirections}
+												/>
+											</>
+										) : (
+											<>
+												<HueStoryTour
+													data={collections}
+													map={map}
+													locale={locale}
+													mode={mapMode}
+													onStop={applyTourStop}
+													onRoute={setRouteLine}
+													onExit={endTour}
+												/>{" "}
+												{routeLine?.mode === "estimate" ? (
+													<p className="hue-hint" role="status">
+														{vi
+															? "Đường nối ước lượng (nét đứt) — không phải tuyến đường thực tế."
+															: "Dashed straight-line estimate — not an actual street route."}
+													</p>
+												) : null}
+											</>
+										)}
+									</div>
+								)}
 							</HueMap>
 						)}
 					</div>
 					{!field && (
 						<MarketLegend
-							data={displayed}
+							data={chips.mapData}
 							visible={shown}
 							hiddenCategories={pointFilters.hiddenCategories}
 							onCategories={(hiddenCategories) =>
@@ -887,11 +1132,16 @@ export function HueWorkspace({
 						selection={selection}
 						visible={shown}
 						collections={displayed}
+						raw={collections}
+						centers={effectiveCenters}
+						radiusKm={radiusKm}
+						onScan={scanSelection}
+						onDirections={openDirections}
 						points={field ? collections : points}
 						wardFilters={field ? initialWards : wardFilters}
+						unobstructed={field}
 						actions={
-							field &&
-							selection && (
+							field && selection ? (
 								<div className="hue-field-nav">
 									{coordinatesOf(selection.feature) && (
 										<button
@@ -910,7 +1160,7 @@ export function HueWorkspace({
 										{work.discovery.saved.length}
 									</button>
 								</div>
-							)
+							) : null
 						}
 						onClear={clearSelection}
 						onSelect={selectFeature}
@@ -924,7 +1174,7 @@ export function HueWorkspace({
 				<ScopeStats
 					raw={collections}
 					data={mapData}
-					mapData={displayed}
+					mapData={chips.mapData}
 					selection={selection}
 					map={map}
 					onReset={resetScope}
@@ -932,6 +1182,7 @@ export function HueWorkspace({
 			)}
 			{field && (
 				<FieldPanel
+					onDirections={openDirections}
 					work={work}
 					data={collections}
 					selection={selection}
@@ -945,19 +1196,19 @@ export function HueWorkspace({
 					raw={territory}
 					restricted={scope.excludedCodes.length > 0}
 					data={mapData}
-					drawn={displayed.pois?.features.length ?? 0}
+					drawn={chips.mapData.pois?.features.length ?? 0}
 					industry={industryKind}
 					onIndustry={setIndustryKind}
 					mode={poiMode}
 					onMode={setPoiMode}
-					centers={surveyCenters}
+					centers={effectiveCenters}
 					radiusKm={radius}
 					visible={!field && visible.pois}
 					onSelect={locate}
 				/>
 				<SurveyAnalysis
 					data={mapData}
-					centers={surveyCenters}
+					centers={effectiveCenters}
 					polygon={polygon}
 					radiusKm={radius}
 					onCenters={setSurveyCenters}

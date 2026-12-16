@@ -1,7 +1,14 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { type IndustrySector, industrySector, type Locale } from "./points";
+import {
+	type IndustrySector,
+	industrySector,
+	type Locale,
+	pointProperties,
+} from "./points";
+import { sightById } from "./sights-data";
+import { SightPhoto } from "./Sights";
 
 /**
  * One drawing per industry sector, drawn for this study and never traced from
@@ -177,6 +184,24 @@ const art: Record<IndustrySector, ReactNode> = {
 		</>
 	),
 };
+
+/**
+ * The media header of one place: its credited Wikimedia photograph when the id
+ * is a published sight, otherwise the labelled sector sketch. A business point
+ * never borrows a photograph of different premises, and a sight never falls
+ * back to a sketch while its own file exists.
+ */
+export function PointMedia({
+	feature,
+	locale,
+}: {
+	feature: GeoJSON.Feature;
+	locale: Locale;
+}) {
+	const { id, kind } = pointProperties(feature);
+	if (id && sightById(id)) return <SightPhoto id={id} />;
+	return <IndustryIllustration kind={kind} locale={locale} />;
+}
 
 export function IndustryIllustration({
 	kind,

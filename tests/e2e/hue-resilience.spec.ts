@@ -419,12 +419,22 @@ test("Huế keeps the detail card readable when the selected marker sits on the 
 		.context()
 		.addCookies([{ name: "ecom_locale", value: "vi", url: base }]);
 	await page.setViewportSize({ width: 1366, height: 768 });
+	// The map is full-bleed and the place card floats over its left edge, so the
+	// canvas is as wide as the stage, not the 576 px a side column left. Measure
+	// the layout instead of remembering a figure: the marker belongs 14 px inside
+	// the right edge of the map that is actually drawn.
+	await page.goto(`${base}/hue`);
+	const mapCanvas = page.locator(".hue-map canvas");
+	await expect(mapCanvas).toBeVisible({ timeout: 30000 });
+	const layout = await mapCanvas.boundingBox();
+	if (!layout) throw new Error("Missing map canvas");
+	expect(layout.width).toBeGreaterThan(240);
 	// Restore the actual Mỹ Hoàng marker 14 px inside the selected layout's
 	// right edge. A drag has inertia and the popup centre is not its anchor.
 	const markerLon = 107.601205;
 	const zoom = 16;
 	const pixelsPerDegree = (512 * 2 ** zoom) / 360;
-	const lon = markerLon - (576 / 2 - 14) / pixelsPerDegree;
+	const lon = markerLon - (layout.width / 2 - 14) / pixelsPerDegree;
 	await page.goto(
 		`${base}/hue?sel=companies:node/14305328588&lat=16.471517&zoom=${zoom}&lon=${lon}`,
 	);
@@ -451,6 +461,11 @@ test("Huế keeps the detail card readable when the selected marker sits on the 
 		expect(box.x + box.width).toBeLessThanOrEqual(right);
 		expect(box.y).toBeGreaterThanOrEqual(frame.y);
 		expect(box.y + box.height).toBeLessThanOrEqual(frame.y + frame.height);
+		// The floating place card owns the map's left edge, so the label has to
+		// stay clear of it rather than sliding under it.
+		const place = await page.locator(".hue-detail").boundingBox();
+		if (!place) throw new Error("Missing place card");
+		expect(box.x).toBeGreaterThanOrEqual(place.x + place.width);
 	}).toPass({ timeout: 10000 });
 	// EC-25: the detail card keeps its heading, facts and close control.
 	const card = page.locator(".hue-detail");

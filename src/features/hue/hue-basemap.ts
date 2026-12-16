@@ -78,6 +78,316 @@ export type HueBasemapStyle = {
 	layers: StyleLayer[];
 };
 
+/** The basemap modes of the layers switcher (§2.3). */
+export const hueMapModes = ["light", "dark", "3d", "minimal"] as const;
+export type HueMapMode = (typeof hueMapModes)[number];
+
+/**
+ * One colour per basemap role. A null role keeps the vendor's own paint, so
+ * the bright mode only lifts the river, the parks and the thoroughfares.
+ */
+export type HueBasemapPalette = {
+	background: string | null;
+	water: string | null;
+	park: string | null;
+	road: string | null;
+	roadCasing: string | null;
+	building: string | null;
+	buildingOutline: string | null;
+	land: string | null;
+	boundary: string | null;
+};
+
+/** §2.3.1: the bright basemap with a readable Hương river and fewer grey roads. */
+const hueLightPalette: HueBasemapPalette = {
+	background: null,
+	water: "#9ecae1",
+	park: "#d9ead3",
+	road: "#ffffff",
+	roadCasing: "#cbd5e1",
+	building: null,
+	buildingOutline: null,
+	land: null,
+	boundary: null,
+};
+
+export const hueBasemapPalettes = {
+	light: hueLightPalette,
+	// 3D is a camera mode: the same bright basemap gains extrusions above it.
+	"3d": hueLightPalette,
+	// §2.3.2: the dark Heatmap basemap, no extra style URL or token.
+	dark: {
+		background: "#0f172a",
+		water: "#1e293b",
+		park: "#16302a",
+		road: "#334155",
+		roadCasing: "#1b2433",
+		building: "#293445",
+		buildingOutline: "#3b4a61",
+		land: "#111d2e",
+		boundary: "#475569",
+	},
+	// §2.3.4: the analysis basemap, desaturated so the 40-unit choropleth wins.
+	minimal: {
+		background: "#fbfbf9",
+		water: "#e8eef3",
+		park: "#eef1e9",
+		road: "#efefea",
+		roadCasing: "#dcded8",
+		building: "#f0f0ec",
+		buildingOutline: "#e2e3dd",
+		land: "#f5f5f1",
+		boundary: "#c8c9c4",
+	},
+} as const satisfies Record<HueMapMode, HueBasemapPalette>;
+
+/** §2.3.3: only the 3D mode tilts the camera; every other mode stays flat. */
+export function hueModeCamera(mode: HueMapMode): {
+	pitch: number;
+	bearing: number;
+} {
+	return mode === "3d" ? { pitch: 52, bearing: -18 } : { pitch: 0, bearing: 0 };
+}
+
+/** The basemap credit for a mode: the tiles are the same proxied WeMap ones. */
+export function hueBasemapAttributionFor(mode: HueMapMode): {
+	href: string;
+	vi: string;
+	en: string;
+} {
+	const scale = {
+		light: "Nền",
+		dark: "Nền tối",
+		"3d": "Nền 3D",
+		minimal: "Nền tối giản",
+	}[mode];
+	const label = {
+		light: "Basemap",
+		dark: "Dark basemap",
+		"3d": "3D basemap",
+		minimal: "Minimal basemap",
+	}[mode];
+	return {
+		href: hueBasemapAttribution.href,
+		vi: `${scale}: WeMap · © OpenStreetMap contributors`,
+		en: `${label}: WeMap · © OpenStreetMap contributors`,
+	};
+}
+
+/** A paint value: a colour literal, an expression array, or legacy stops. */
+type HuePaintValue =
+	| string
+	| number
+	| boolean
+	| null
+	| readonly HuePaintValue[]
+	| { readonly [key: string]: HuePaintValue };
+
+const hueWaterSourceLayers = new Set(["water", "waterway", "ocean", "lakes"]);
+const hueLandSourceLayers = new Set(["landuse", "landcover", "land"]);
+const hueRoadSourceLayers = new Set(["transportation", "aeroway"]);
+
+type HueBasemapGroup =
+	| "background"
+	| "water"
+	| "park"
+	| "building"
+	| "boundary"
+	| "road"
+	| "land";
+
+function hueLayerSource(layer: StyleLayer): string {
+	return (layer as { "source-layer"?: string })["source-layer"] ?? "";
+}
+
+function hueLayerGroup(layer: StyleLayer): HueBasemapGroup | null {
+	if (layer.type === "background") return "background";
+	const sourceLayer = hueLayerSource(layer);
+	const id = layer.id;
+	if (id.includes("water") || hueWaterSourceLayers.has(sourceLayer))
+		return "water";
+	if (id.includes("park") || sourceLayer === "park") return "park";
+	if (sourceLayer === "building" || id.startsWith("building"))
+		return "building";
+	if (sourceLayer === "boundary" || id.startsWith("boundary"))
+		return "boundary";
+	if (
+		hueRoadSourceLayers.has(sourceLayer) ||
+		id.startsWith("highway-") ||
+		id.includes("railway")
+	)
+		return "road";
+	if (hueLandSourceLayers.has(sourceLayer)) return "land";
+	return null;
+}
+
+/** The casing and footpath strokes sit behind the carriageway colours. */
+function hueIsRoadCasing(layer: StyleLayer): boolean {
+	return /cas(?:ing)?|-path-|-hatching/.test(layer.id);
+}
+
+/**
+ * Which palette role a proxied layer paints, read from the WeMap style's own
+ * ids and `source-layer`s. An unrecognised layer keeps its vendor colour.
+ */
+function hueLayerRole(
+	layer: StyleLayer,
+	paintKey: string,
+): keyof HueBasemapPalette | null {
+	const group = hueLayerGroup(layer);
+	if (group === null) return null;
+	if (group === "road") return hueIsRoadCasing(layer) ? "roadCasing" : "road";
+	if (group === "building")
+		return paintKey.endsWith("outline-color") ? "buildingOutline" : "building";
+	return group;
+}
+
+/** A CSS colour literal: hex, rgb()/rgba(), hsl()/hsla() or `transparent`. */
+function hueIsColor(value: string): boolean {
+	return (
+		/^#[0-9a-f]{3,8}$/i.test(value) ||
+		/^(?:rgb|hsl)a?\(/i.test(value) ||
+		value === "transparent"
+	);
+}
+
+/** Recolours every colour literal in a paint value, keeping expressions intact. */
+function hueRecolor(value: HuePaintValue, color: string): HuePaintValue {
+	if (typeof value === "string") return hueIsColor(value) ? color : value;
+	if (Array.isArray(value)) return value.map((item) => hueRecolor(item, color));
+	if (value && typeof value === "object") {
+		const recoloured: Record<string, HuePaintValue> = {};
+		for (const [key, entry] of Object.entries(value))
+			recoloured[key] = hueRecolor(entry, color);
+		return recoloured;
+	}
+	return value;
+}
+
+/**
+ * A legacy zoom-stop value is flattened to one tone, so a dark basemap does not
+ * keep bright buildings at z16. Expressions keep their structure.
+ */
+function huePaintColor(value: HuePaintValue, color: string): HuePaintValue {
+	if (
+		value &&
+		typeof value === "object" &&
+		!Array.isArray(value) &&
+		Array.isArray((value as { stops?: unknown }).stops)
+	)
+		return color;
+	return hueRecolor(value, color);
+}
+
+/**
+ * Recolours the proxied basemap for a mode. Sources are handed back untouched:
+ * a mode never adds a style URL, a token or a third-party host.
+ */
+export function hueModeStyle(
+	base: HueBasemapStyle,
+	mode: HueMapMode,
+): HueBasemapStyle {
+	const palette = hueBasemapPalettes[mode];
+	return {
+		sources: base.sources,
+		layers: base.layers.map((layer) => {
+			const paint = (layer as { paint?: Record<string, unknown> }).paint;
+			if (!paint) return layer;
+			let recoloured: Record<string, unknown> | null = null;
+			for (const [key, value] of Object.entries(paint)) {
+				if (!key.endsWith("-color")) continue;
+				const role = hueLayerRole(layer, key);
+				const color = role ? palette[role] : null;
+				if (!color) continue;
+				recoloured ??= { ...paint };
+				recoloured[key] = huePaintColor(value as HuePaintValue, color);
+			}
+			return recoloured
+				? ({ ...layer, paint: recoloured } as StyleLayer)
+				: layer;
+		}),
+	};
+}
+
+/** Include the city overview, which fits below z9 on laptop screens. */
+export const hueWardExtrusionMinZoom = 7;
+export const hueWardExtrusionMaxZoom = 14.5;
+
+/**
+ * §2.3.3: above z14.5 the blocks come from the proxied WeMap `building` layer.
+ * The proxy still stops at z14, so the SDK overscales that tile at z15–19; the
+ * layer needs no `maxzoom` and the source needs no change.
+ */
+export const hueBuildingExtrusionMinZoom = 14.5;
+
+/**
+ * The 40 ward blocks, painted over the ward polygons. `hueHeight` is the real
+ * density-derived height computed by `hueWardExtrusionFeatures`.
+ */
+export function hueWardExtrusionLayer(
+	source: string,
+	visible = true,
+): StyleLayer {
+	const spec = {
+		id: "hue-wards-extrusion",
+		type: "fill-extrusion",
+		source,
+		minzoom: hueWardExtrusionMinZoom,
+		maxzoom: hueWardExtrusionMaxZoom,
+		layout: { visibility: visible ? "visible" : "none" },
+		paint: {
+			"fill-extrusion-color": ["coalesce", ["get", "fillColor"], "#3f9e95"],
+			"fill-extrusion-height": [
+				"coalesce",
+				["to-number", ["get", "hueHeight"]],
+				0,
+			],
+			"fill-extrusion-base": 0,
+			"fill-extrusion-opacity": 0.78,
+		},
+	};
+	// SAFETY: the SDK's StyleLayer union omits fill-extrusion, so this is
+	// MapLibre's documented extrusion spec under the SDK's structural overload.
+	return spec as unknown as StyleLayer;
+}
+
+/**
+ * 3D buildings straight from the proxied vector tile, using the `render_height`
+ * and `render_min_height` its `building` layer carries. Null when no proxied
+ * vector source is loaded, so an offline map keeps only the ward blocks.
+ */
+export function hueBuildingExtrusionLayer(
+	source: string | undefined,
+	visible = true,
+): StyleLayer | null {
+	if (!source) return null;
+	const spec = {
+		id: "hue-buildings-extrusion",
+		type: "fill-extrusion",
+		source,
+		"source-layer": "building",
+		minzoom: hueBuildingExtrusionMinZoom,
+		layout: { visibility: visible ? "visible" : "none" },
+		paint: {
+			"fill-extrusion-color": "#cbd5e1",
+			"fill-extrusion-height": [
+				"coalesce",
+				["to-number", ["get", "render_height"]],
+				6,
+			],
+			"fill-extrusion-base": [
+				"coalesce",
+				["to-number", ["get", "render_min_height"]],
+				0,
+			],
+			"fill-extrusion-opacity": 0.85,
+		},
+	};
+	// SAFETY: same extrusion gap as the ward blocks; the source-layer and paint
+	// keys are the ones the proxied WeMap building tile actually carries.
+	return spec as unknown as StyleLayer;
+}
+
 /** Loads the proxied style and keeps only what the local data map can draw. */
 export async function loadHueBasemap(
 	signal?: AbortSignal,

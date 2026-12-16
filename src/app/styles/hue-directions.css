@@ -1,0 +1,235 @@
+/* §2.5 directions panel. A self-contained card the parent can mount on a
+   place card or in the map toolbar: it owns no layout beyond its own box, so
+   the same markup works in the desktop side card and in a mobile sheet. */
+.hue-directions {
+	display: grid;
+	gap: 0.55rem;
+	box-sizing: border-box;
+	padding: 0.7rem 0.75rem;
+	color: var(--lane-ink);
+	background: var(--lane-card);
+	border: 1px solid var(--lane-rule-strong);
+	border-radius: var(--lane-radius);
+	box-shadow: 0 4px 14px rgb(20 45 67 / 14%);
+	font-size: 0.8125rem;
+	line-height: 1.45;
+	max-inline-size: min(22rem, 100%);
+}
+
+.hue-directions-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem;
+}
+
+.hue-directions-head h3 {
+	margin: 0;
+	font-size: 0.9375rem;
+	line-height: 1.2;
+}
+
+/* 44 px on touch, 36 px with a pointer: the close button stays reachable. */
+.hue-directions-close {
+	min-inline-size: var(--control-major);
+	min-block-size: var(--control-major);
+	border: 1px solid transparent;
+	border-radius: 999px;
+	background: transparent;
+	color: var(--lane-ink-2);
+	font-size: 1.125rem;
+	line-height: 1;
+	cursor: pointer;
+}
+
+.hue-directions-close:hover {
+	background: var(--lane-surface);
+}
+
+.hue-directions-origin {
+	display: grid;
+	gap: 0.3rem;
+	margin: 0;
+	padding: 0.35rem 0.5rem 0.5rem;
+	border: 1px solid var(--lane-rule);
+	border-radius: 10px;
+}
+
+.hue-directions-origin legend {
+	padding-inline: 0.25rem;
+	color: var(--lane-ink-2);
+	font-size: 0.75rem;
+	font-weight: 600;
+}
+
+.hue-directions-origin label {
+	display: flex;
+	align-items: center;
+	gap: 0.45rem;
+	min-block-size: var(--control-minor);
+	cursor: pointer;
+}
+
+.hue-directions-origin input[type="radio"],
+.hue-directions-origin input[type="checkbox"] {
+	flex: none;
+	inline-size: 1.05rem;
+	block-size: 1.05rem;
+	margin: 0;
+	accent-color: var(--lane-teal);
+}
+
+.hue-directions-origin input:disabled + span {
+	color: var(--lane-ink-3);
+}
+
+.hue-directions-consent {
+	align-items: flex-start;
+	font-size: 0.75rem;
+}
+
+.hue-directions-hint {
+	margin: 0;
+	color: var(--lane-ink-3);
+	font-size: 0.6875rem;
+	line-height: 1.35;
+}
+
+.hue-directions-pick,
+.hue-directions-actions button,
+.hue-directions-external {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-block-size: var(--control-minor);
+	padding-inline: 0.7rem;
+	border: 1px solid var(--lane-rule-strong);
+	border-radius: 8px;
+	background: var(--lane-surface);
+	color: var(--lane-ink);
+	font: inherit;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.hue-directions-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.4rem;
+}
+
+.hue-directions-actions button[type="submit"] {
+	background: var(--lane-teal);
+	border-color: var(--lane-teal-deep);
+	color: var(--workspace-on-ink);
+}
+
+.hue-directions-actions button:disabled {
+	cursor: progress;
+	opacity: 0.75;
+}
+
+.hue-directions-status:empty {
+	display: none;
+}
+
+.hue-directions-status {
+	margin: 0;
+	color: var(--lane-ink-2);
+	font-size: 0.75rem;
+}
+
+.hue-directions-result {
+	display: grid;
+	gap: 0.3rem;
+	padding: 0.5rem 0.55rem;
+	border-radius: 10px;
+	border: 1px solid var(--lane-rule);
+	background: var(--lane-surface);
+}
+
+/* The live line is the blue pair the map draws; the estimate is the dashed
+   grey pair, so the swatch matches exactly what appears on the canvas. */
+.hue-directions-result.is-live {
+	border-color: #b9d4f6;
+	background: #f4f8fe;
+}
+
+.hue-directions-result.is-estimate {
+	border-style: dashed;
+	border-color: var(--lane-rule-strong);
+	background: var(--lane-card);
+}
+
+.hue-directions-result.is-error {
+	border-color: var(--lane-danger-rule);
+	background: var(--lane-danger-tint);
+	color: var(--lane-danger);
+}
+
+.hue-directions-summary {
+	display: flex;
+	align-items: center;
+	gap: 0.4rem;
+	margin: 0;
+	font-weight: 700;
+	font-variant-numeric: tabular-nums;
+}
+
+.hue-directions-swatch {
+	flex: none;
+	inline-size: 1.4rem;
+	block-size: 0;
+	border-block-start: 4px solid #1a73e8;
+	border-radius: 2px;
+}
+
+.hue-directions-result.is-estimate .hue-directions-swatch {
+	border-block-start: 3px dashed var(--lane-ink-3);
+}
+
+.hue-directions-note {
+	margin: 0;
+	color: var(--lane-ink-2);
+	font-size: 0.75rem;
+}
+
+.hue-directions-result.is-error .hue-directions-note {
+	color: var(--lane-danger);
+}
+
+.hue-directions-external {
+	justify-self: start;
+	text-decoration: none;
+	font-size: 0.75rem;
+}
+
+.hue-directions button:focus-visible,
+.hue-directions a:focus-visible,
+.hue-directions input:focus-visible {
+	outline: 2px solid var(--focus-ring);
+	outline-offset: 2px;
+}
+
+/* Touch: full-width targets, no hover-only affordance. */
+@media (pointer: coarse) {
+	.hue-directions-actions button,
+	.hue-directions-pick,
+	.hue-directions-external {
+		min-block-size: var(--control-major);
+		flex: 1 1 auto;
+	}
+}
+
+@media (max-width: 40rem) {
+	.hue-directions {
+		max-inline-size: 100%;
+		font-size: 0.8125rem;
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.hue-directions-close {
+		transition: background-color 120ms ease-out;
+	}
+}

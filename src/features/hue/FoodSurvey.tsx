@@ -4,6 +4,8 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import "../../app/styles/hue-food-survey.css";
 import { formatNumber } from "../../lib/i18n";
 import { useLocale } from "../../lib/i18n/provider";
+import { MediaIllustration } from "./discovery-media";
+import { mediaOfGroup } from "./media";
 import {
 	type BrandSource,
 	brandRows,
@@ -63,6 +65,9 @@ const COPY = {
 		storySources: "Nguồn",
 		storyTourism: "Cổng du lịch Huế",
 		storyAgency: "Cục Du lịch",
+		photos: "Món ăn trong ảnh",
+		photosHint:
+			"Năm ảnh minh họa món, mỗi ảnh chụp đúng nơi ghi ngay dưới ảnh. Không ảnh nào là mặt bằng của quán nào, kể cả quán cùng tên món.",
 		candidatesHeading: "Quán theo tên món (ứng viên)",
 		candidatesHint:
 			"Chỉ điểm có tên OSM chứa tên món và là cơ sở ăn uống. Không gán món cho mọi nhà hàng.",
@@ -95,6 +100,7 @@ const COPY = {
 		outside: "Ngoài khung giờ",
 		noRows: "Chưa có quan sát nào khớp bộ lọc.",
 		formHeading: "Phiếu khảo sát",
+		contribute: "Đóng góp dữ liệu thực địa (nhập tay)",
 		formHint:
 			"Ghi đúng một món, một khẩu phần và ngày quan sát. Dữ liệu chỉ nằm trong trình duyệt này.",
 		placeLabel: "Quán",
@@ -180,6 +186,9 @@ const COPY = {
 		storySources: "Sources",
 		storyTourism: "Huế tourism portal",
 		storyAgency: "Vietnam National Authority of Tourism",
+		photos: "Dishes in the photographs",
+		photosHint:
+			"Five illustrative dish frames, each shot where its own line says. None of them is any venue's premises, not even a venue sharing the dish name.",
 		candidatesHeading: "Venues matched on a dish name (candidates)",
 		candidatesHint:
 			"Only eating places whose OSM name contains a dish name. No dish is assigned from the OSM kind.",
@@ -212,6 +221,7 @@ const COPY = {
 		outside: "Outside the window",
 		noRows: "No observation matches the current filters.",
 		formHeading: "Survey form",
+		contribute: "Fieldwork contribution (typed by hand)",
 		formHint:
 			"Record one dish, one portion and the day you saw it. The data stays in this browser.",
 		placeLabel: "Venue",
@@ -602,6 +612,22 @@ export function FoodSurvey({
 				</div>
 			</section>
 
+			<section className="hue-food-media" aria-labelledby={`${uid}-photos`}>
+				<h4 id={`${uid}-photos`}>{copy.photos}</h4>
+				<p className="hue-food-hint">{copy.photosHint}</p>
+				<div className="hue-media-illustrations">
+					{mediaOfGroup("food").map((photo) => (
+						<MediaIllustration
+							key={photo.file}
+							photo={photo}
+							title={
+								dish(photo.anchorId ?? "")?.[locale] ?? photo.subject[locale]
+							}
+						/>
+					))}
+				</div>
+			</section>
+
 			<section aria-labelledby={`${uid}-candidates`}>
 				<h4 id={`${uid}-candidates`}>{copy.candidatesHeading}</h4>
 				<p className="hue-food-hint">
@@ -803,269 +829,276 @@ export function FoodSurvey({
 				)}
 			</section>
 
-			<section
-				ref={formRef}
-				className="hue-food-form"
-				aria-labelledby={`${uid}-form`}
-			>
-				<h4 id={`${uid}-form`}>{copy.formHeading}</h4>
-				<p className="hue-food-hint">
-					{copy.formHint}{" "}
-					{locale === "vi"
-						? "Lưu lại cùng quán, món, khẩu phần, đơn vị và ngày sẽ cập nhật giá cũ. Nhập giá bằng chữ số, không có dấu phân cách."
-						: "Saving the same venue, dish, portion, unit and day updates its price. Enter digits without separators."}
-				</p>
-				<div className="hue-food-grid">
-					<label>
-						<span>{copy.placeLabel}</span>
-						<select
-							value={draft.placeId}
-							onChange={(event) =>
-								setDraft({ ...draft, placeId: event.target.value })
-							}
-						>
-							<option value="">{copy.placeEmpty}</option>
-							{placeChoices.map((place) => (
-								<option key={place.id} value={place.id}>
-									{place.name} · {wardLabel(place.ward)}
-								</option>
-							))}
-						</select>
-					</label>
-					<label>
-						<span>{copy.dishLabel}</span>
-						<select
-							value={draft.dishId}
-							onChange={(event) =>
-								setDraft({ ...draft, dishId: event.target.value })
-							}
-						>
-							<option value="">{copy.allDishes}</option>
-							{dishes.map((entry) => (
-								<option key={entry.id} value={entry.id}>
-									{entry[locale]}
-								</option>
-							))}
-						</select>
-					</label>
-					<label>
-						<span>{copy.priceLabel}</span>
-						<input
-							inputMode="numeric"
-							value={draft.price}
-							onChange={(event) =>
-								setDraft({ ...draft, price: event.target.value })
-							}
-						/>
-					</label>
-					<label>
-						<span>{copy.portionLabel}</span>
-						<select
-							value={draft.portion}
-							onChange={(event) =>
-								setDraft({
-									...draft,
-									portion: event.target.value as PortionId,
-								})
-							}
-						>
-							{portions.map((entry) => (
-								<option key={entry.id} value={entry.id}>
-									{entry[locale]}
-								</option>
-							))}
-						</select>
-					</label>
-					<label>
-						<span>{copy.unitLabel}</span>
-						<select
-							value={draft.unit}
-							onChange={(event) =>
-								setDraft({ ...draft, unit: event.target.value as PriceUnitId })
-							}
-						>
-							{priceUnits.map((entry) => (
-								<option key={entry.id} value={entry.id}>
-									{entry[locale]}
-								</option>
-							))}
-						</select>
-					</label>
-					<label>
-						<span>{copy.dateLabel}</span>
-						<input
-							type="date"
-							value={draft.observedOn}
-							onChange={(event) =>
-								setDraft({ ...draft, observedOn: event.target.value })
-							}
-						/>
-					</label>
-				</div>
+			{/* The form is typed fieldwork, not sourced data: it opens on request. */}
+			<details className="hue-contribute">
+				<summary>{copy.contribute}</summary>
+				<section
+					ref={formRef}
+					className="hue-food-form"
+					aria-labelledby={`${uid}-form`}
+				>
+					<h4 id={`${uid}-form`}>{copy.formHeading}</h4>
+					<p className="hue-food-hint">
+						{copy.formHint}{" "}
+						{locale === "vi"
+							? "Lưu lại cùng quán, món, khẩu phần, đơn vị và ngày sẽ cập nhật giá cũ. Nhập giá bằng chữ số, không có dấu phân cách."
+							: "Saving the same venue, dish, portion, unit and day updates its price. Enter digits without separators."}
+					</p>
+					<div className="hue-food-grid">
+						<label>
+							<span>{copy.placeLabel}</span>
+							<select
+								value={draft.placeId}
+								onChange={(event) =>
+									setDraft({ ...draft, placeId: event.target.value })
+								}
+							>
+								<option value="">{copy.placeEmpty}</option>
+								{placeChoices.map((place) => (
+									<option key={place.id} value={place.id}>
+										{place.name} · {wardLabel(place.ward)}
+									</option>
+								))}
+							</select>
+						</label>
+						<label>
+							<span>{copy.dishLabel}</span>
+							<select
+								value={draft.dishId}
+								onChange={(event) =>
+									setDraft({ ...draft, dishId: event.target.value })
+								}
+							>
+								<option value="">{copy.allDishes}</option>
+								{dishes.map((entry) => (
+									<option key={entry.id} value={entry.id}>
+										{entry[locale]}
+									</option>
+								))}
+							</select>
+						</label>
+						<label>
+							<span>{copy.priceLabel}</span>
+							<input
+								inputMode="numeric"
+								value={draft.price}
+								onChange={(event) =>
+									setDraft({ ...draft, price: event.target.value })
+								}
+							/>
+						</label>
+						<label>
+							<span>{copy.portionLabel}</span>
+							<select
+								value={draft.portion}
+								onChange={(event) =>
+									setDraft({
+										...draft,
+										portion: event.target.value as PortionId,
+									})
+								}
+							>
+								{portions.map((entry) => (
+									<option key={entry.id} value={entry.id}>
+										{entry[locale]}
+									</option>
+								))}
+							</select>
+						</label>
+						<label>
+							<span>{copy.unitLabel}</span>
+							<select
+								value={draft.unit}
+								onChange={(event) =>
+									setDraft({
+										...draft,
+										unit: event.target.value as PriceUnitId,
+									})
+								}
+							>
+								{priceUnits.map((entry) => (
+									<option key={entry.id} value={entry.id}>
+										{entry[locale]}
+									</option>
+								))}
+							</select>
+						</label>
+						<label>
+							<span>{copy.dateLabel}</span>
+							<input
+								type="date"
+								value={draft.observedOn}
+								onChange={(event) =>
+									setDraft({ ...draft, observedOn: event.target.value })
+								}
+							/>
+						</label>
+					</div>
 
-				<fieldset className="hue-food-serving">
-					<legend>{copy.servingLabel}</legend>
-					<label>
-						<span>{copy.servingFrom}</span>
-						<input
-							inputMode="numeric"
-							value={draft.servingFrom}
-							onChange={(event) =>
-								setDraft({ ...draft, servingFrom: event.target.value })
-							}
-						/>
-					</label>
-					<label>
-						<span>{copy.servingTo}</span>
-						<input
-							inputMode="numeric"
-							value={draft.servingTo}
-							onChange={(event) =>
-								setDraft({ ...draft, servingTo: event.target.value })
-							}
-						/>
-					</label>
-					<p className="hue-food-hint">{copy.servingHint}</p>
-				</fieldset>
+					<fieldset className="hue-food-serving">
+						<legend>{copy.servingLabel}</legend>
+						<label>
+							<span>{copy.servingFrom}</span>
+							<input
+								inputMode="numeric"
+								value={draft.servingFrom}
+								onChange={(event) =>
+									setDraft({ ...draft, servingFrom: event.target.value })
+								}
+							/>
+						</label>
+						<label>
+							<span>{copy.servingTo}</span>
+							<input
+								inputMode="numeric"
+								value={draft.servingTo}
+								onChange={(event) =>
+									setDraft({ ...draft, servingTo: event.target.value })
+								}
+							/>
+						</label>
+						<p className="hue-food-hint">{copy.servingHint}</p>
+					</fieldset>
 
-				<div className="hue-food-grid">
+					<div className="hue-food-grid">
+						<label>
+							<span>{copy.evidenceLabel}</span>
+							<select
+								value={draft.evidenceKind}
+								onChange={(event) =>
+									setDraft({
+										...draft,
+										evidenceKind: event.target.value as EvidenceKind,
+									})
+								}
+							>
+								{evidenceKinds.map((entry) => (
+									<option key={entry.id} value={entry.id}>
+										{entry[locale]}
+									</option>
+								))}
+							</select>
+						</label>
+						<label>
+							<span>{copy.evidenceNoteLabel}</span>
+							<input
+								value={draft.evidenceNote}
+								onChange={(event) =>
+									setDraft({ ...draft, evidenceNote: event.target.value })
+								}
+							/>
+						</label>
+						<label>
+							<span>{copy.chayLabel}</span>
+							<select
+								value={draft.chayKind}
+								onChange={(event) =>
+									setDraft({
+										...draft,
+										chayKind: event.target.value as ChayKind | "",
+									})
+								}
+							>
+								<option value="">{copy.unknown}</option>
+								{chayKinds.map((entry) => (
+									<option key={entry.id} value={entry.id}>
+										{entry[locale]}
+									</option>
+								))}
+							</select>
+						</label>
+						<label>
+							<span>{copy.chayDaysLabel}</span>
+							<select
+								value={draft.chayDays}
+								onChange={(event) =>
+									setDraft({
+										...draft,
+										chayDays: event.target.value as ChayDaysId | "",
+									})
+								}
+							>
+								<option value="">{copy.unknown}</option>
+								{chayDays.map((entry) => (
+									<option key={entry.id} value={entry.id}>
+										{entry[locale]}
+									</option>
+								))}
+							</select>
+						</label>
+						<label>
+							<span>{copy.brandYear}</span>
+							<input
+								inputMode="numeric"
+								value={draft.brandYear}
+								onChange={(event) =>
+									setDraft({ ...draft, brandYear: event.target.value })
+								}
+							/>
+						</label>
+						<label>
+							<span>{copy.brandSource}</span>
+							<select
+								value={draft.brandSource}
+								onChange={(event) =>
+									setDraft({
+										...draft,
+										brandSource: event.target.value as BrandSource | "",
+									})
+								}
+							>
+								<option value="">{copy.unknown}</option>
+								{brandSources.map((entry) => (
+									<option key={entry.id} value={entry.id}>
+										{entry[locale]}
+									</option>
+								))}
+							</select>
+						</label>
+					</div>
+					<p className="hue-food-hint">{copy.evidenceNoteHint}</p>
 					<label>
-						<span>{copy.evidenceLabel}</span>
-						<select
-							value={draft.evidenceKind}
-							onChange={(event) =>
-								setDraft({
-									...draft,
-									evidenceKind: event.target.value as EvidenceKind,
-								})
-							}
-						>
-							{evidenceKinds.map((entry) => (
-								<option key={entry.id} value={entry.id}>
-									{entry[locale]}
-								</option>
-							))}
-						</select>
-					</label>
-					<label>
-						<span>{copy.evidenceNoteLabel}</span>
+						<span>{copy.noteLabel}</span>
 						<input
-							value={draft.evidenceNote}
+							value={draft.note}
 							onChange={(event) =>
-								setDraft({ ...draft, evidenceNote: event.target.value })
+								setDraft({ ...draft, note: event.target.value })
 							}
 						/>
 					</label>
-					<label>
-						<span>{copy.chayLabel}</span>
-						<select
-							value={draft.chayKind}
-							onChange={(event) =>
-								setDraft({
-									...draft,
-									chayKind: event.target.value as ChayKind | "",
-								})
-							}
-						>
-							<option value="">{copy.unknown}</option>
-							{chayKinds.map((entry) => (
-								<option key={entry.id} value={entry.id}>
-									{entry[locale]}
-								</option>
-							))}
-						</select>
-					</label>
-					<label>
-						<span>{copy.chayDaysLabel}</span>
-						<select
-							value={draft.chayDays}
-							onChange={(event) =>
-								setDraft({
-									...draft,
-									chayDays: event.target.value as ChayDaysId | "",
-								})
-							}
-						>
-							<option value="">{copy.unknown}</option>
-							{chayDays.map((entry) => (
-								<option key={entry.id} value={entry.id}>
-									{entry[locale]}
-								</option>
-							))}
-						</select>
-					</label>
-					<label>
-						<span>{copy.brandYear}</span>
+					<label className="hue-food-chip">
 						<input
-							inputMode="numeric"
-							value={draft.brandYear}
-							onChange={(event) =>
-								setDraft({ ...draft, brandYear: event.target.value })
-							}
+							type="checkbox"
+							checked={store.consent}
+							onChange={() => commit({ ...store, consent: !store.consent })}
 						/>
+						<span>{copy.consent}</span>
 					</label>
-					<label>
-						<span>{copy.brandSource}</span>
-						<select
-							value={draft.brandSource}
-							onChange={(event) =>
-								setDraft({
-									...draft,
-									brandSource: event.target.value as BrandSource | "",
-								})
-							}
+					<div className="hue-food-buttons">
+						<button type="button" onClick={submit}>
+							{copy.save}
+						</button>
+						<button
+							type="button"
+							onClick={() => {
+								commit(emptyStore());
+								setStatus(copy.cleared);
+							}}
 						>
-							<option value="">{copy.unknown}</option>
-							{brandSources.map((entry) => (
-								<option key={entry.id} value={entry.id}>
-									{entry[locale]}
-								</option>
-							))}
-						</select>
-					</label>
-				</div>
-				<p className="hue-food-hint">{copy.evidenceNoteHint}</p>
-				<label>
-					<span>{copy.noteLabel}</span>
-					<input
-						value={draft.note}
-						onChange={(event) =>
-							setDraft({ ...draft, note: event.target.value })
-						}
-					/>
-				</label>
-				<label className="hue-food-chip">
-					<input
-						type="checkbox"
-						checked={store.consent}
-						onChange={() => commit({ ...store, consent: !store.consent })}
-					/>
-					<span>{copy.consent}</span>
-				</label>
-				<div className="hue-food-buttons">
-					<button type="button" onClick={submit}>
-						{copy.save}
-					</button>
-					<button
-						type="button"
-						onClick={() => {
-							commit(emptyStore());
-							setStatus(copy.cleared);
-						}}
-					>
-						{copy.clearAll}
-					</button>
-				</div>
-				<p aria-live="polite" className="hue-food-status">
-					{storageError
-						? locale === "vi"
-							? "Không cập nhật được bộ nhớ. Thay đổi chỉ trong phiên; dữ liệu cũ có thể vẫn còn."
-							: "Storage unavailable. Session changes only; old records may remain."
-						: problem === null
-							? (status ?? "")
-							: copy.problem[problem]}
-				</p>
-			</section>
+							{copy.clearAll}
+						</button>
+					</div>
+					<p aria-live="polite" className="hue-food-status">
+						{storageError
+							? locale === "vi"
+								? "Không cập nhật được bộ nhớ. Thay đổi chỉ trong phiên; dữ liệu cũ có thể vẫn còn."
+								: "Storage unavailable. Session changes only; old records may remain."
+							: problem === null
+								? (status ?? "")
+								: copy.problem[problem]}
+					</p>
+				</section>
+			</details>
 
 			{stats.length ? (
 				<section aria-labelledby={`${uid}-stats`}>

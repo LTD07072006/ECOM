@@ -1,8 +1,26 @@
 "use client";
 
 import type { BBox, Feature, FeatureCollection, Geometry } from "geojson";
-import { loadHueBasemap } from "./hue-basemap";
-import { marketCategories } from "./market-categories";
+import {
+	type HueBasemapStyle,
+	type HueMapMode,
+	hueBasemapPalettes,
+	hueBuildingExtrusionLayer,
+	hueModeCamera,
+	hueModeStyle,
+	hueWardExtrusionLayer,
+	hueWardExtrusionMaxZoom,
+	hueWardExtrusionMinZoom,
+	loadHueBasemap,
+} from "./hue-basemap";
+import { hueWardExtrusionFeatures } from "./hue-map-modes";
+import {
+	featuredLandmarkIds,
+	mapCompanyIconExpression,
+	mapIconExpression,
+	mapPoiKinds,
+	registerMapIcons,
+} from "./map-icons";
 import {
 	type Basemap,
 	bands,
@@ -13,6 +31,7 @@ import {
 	type PointMode,
 	type Selection,
 } from "./model";
+import { kindLabel, type Locale, siteTypeLabel } from "./points";
 import {
 	alleyZoom,
 	groupRoutes,
@@ -20,6 +39,7 @@ import {
 	routeOf,
 	streetZoom,
 } from "./roads";
+import { sightById } from "./sights-data";
 
 // The whole renderer works from a local style: no WeMap style URL, no access
 // token, no tiles. Only the GeoJSON in `data` reaches the canvas.
@@ -31,6 +51,11 @@ const selectionSource = "hue-selection";
 const hoverSource = "hue-hover";
 /** Basemap layers are inserted under this one, i.e. under every data layer. */
 const basemapAnchor = "hue-wards-fill";
+/**
+ * The local GeoJSON copy behind the 3D ward blocks. It keeps the real ward
+ * heights, so the blocks draw with no tile and survive a failed basemap.
+ */
+export const hueWardExtrusionSourceId = "hue-wards-extrusion";
 const emptyCollection: FeatureCollection = {
 	type: "FeatureCollection",
 	features: [],
@@ -79,6 +104,73 @@ export function wemapFillOpacity(value?: number): number {
 	return Math.min(1, Math.max(0, value));
 }
 
+/**
+ * §2.3.3 ward block heights on screen. The source carries the real density
+ * height (0–80 m), which is under a pixel across the city, so the drawn height is
+ * scaled for reading. Ground metres per pixel halve with every zoom level, so the
+ * factor halves with it (an exponential ramp): a ward block keeps one legible
+ * screen height instead of becoming a wall at street zoom or vanishing citywide.
+ * The factor is a display choice only: `hueHeight`, and the density ranking it
+ * encodes, stay untouched. `zoom` has to be the top-level interpolation input,
+ * which is why the factor multiplies inside each stop.
+ */
+export function hueWardHeightExpression(): WemapExpression {
+	const height = ["coalesce", ["to-number", ["get", "hueHeight"]], 0];
+	return [
+		"interpolate",
+		["exponential", 0.5],
+		["zoom"],
+		hueWardExtrusionMinZoom,
+		["*", height, 55 * 2 ** (9 - hueWardExtrusionMinZoom)],
+		hueWardExtrusionMaxZoom,
+		["*", height, 55 * 2 ** (9 - hueWardExtrusionMaxZoom)],
+	];
+}
+
+/** The basemap source that carries the WeMap `building` layer, if proxied. */
+export function hueBuildingSourceId(
+	style: HueBasemapStyle | null,
+): string | undefined {
+	if (!style) return undefined;
+	for (const layer of style.layers) {
+		const spec = layer as { source?: unknown; "source-layer"?: string };
+		if (spec["source-layer"] !== "building") continue;
+		const id = typeof spec.source === "string" ? spec.source : null;
+		if (id && Object.hasOwn(style.sources, id)) return id;
+	}
+	return undefined;
+}
+
+export type HueBasemapPlan = {
+	/** Basemap layers, drawn in order under every data layer. */
+	layers: HueBasemapStyle["layers"];
+	/** 3D blocks, above the basemap and the flat choropleth, under the streets. */
+	extrusions: HueBasemapStyle["layers"];
+	camera: { pitch: number; bearing: number };
+};
+
+/**
+ * What a (basemap kind, mode) pair draws. Kept pure so a mode switch, a failed
+ * style and the offline local basemap are all one plan, in one layer order.
+ */
+export function hueBasemapPlan(
+	kind: Basemap,
+	mode: HueMapMode,
+	style: HueBasemapStyle | null,
+): HueBasemapPlan {
+	const layers =
+		kind === "wemap" && style ? hueModeStyle(style, mode).layers : [];
+	const extrusions: HueBasemapStyle["layers"] = [];
+	if (mode === "3d") {
+		extrusions.push(hueWardExtrusionLayer(hueWardExtrusionSourceId));
+		const buildings = hueBuildingExtrusionLayer(
+			kind === "wemap" ? hueBuildingSourceId(style) : undefined,
+		);
+		if (buildings) extrusions.push(buildings);
+	}
+	return { layers, extrusions, camera: hueModeCamera(mode) };
+}
+
 /** First zoom at which each dataset is worth naming. */
 export const wemapLabelZoom = {
 	wards: 8,
@@ -95,26 +187,59 @@ export const wemapLabelZoom = {
 export const wemapCompanyPinZoom = 13;
 
 /**
- * One screen size for every POI pin, at every zoom. A fixed pixel radius keeps a
- * category a readable shape instead of a blob that grows with the camera.
+ * Pins start here. Above it the map names wards and shows the photographed
+ * sights only, so the city overview reads as a city, not a storm of dots.
  */
-export const wemapPinRadius = 5;
+export const wemapPinZoom = 12;
 
-/** Companies stay a small ring so a POI dot at the same place stays visible. */
-export const wemapCompanyPinRadius = 6;
+/** The nine photographed sights are the only pins drawn over the whole city. */
+export const wemapFeaturedPinZoom = wemapLabelZoom.wards;
 
-export const wemapCompanyPinStroke = 2;
+/** A selected point wears a ring this wide: findable from the city overview. */
+export const wemapSelectedHaloRadius = 18;
 
-/**
- * POI fill by market category, from the explicit kind lists in
- * `market-categories.ts` so the dots cannot drift from the legend beside them.
- * A kind outside the four categories keeps the neutral POI dot.
- */
-export function wemapCategoryColorExpression(): WemapExpression {
+/** One fixed screen size; the sprite is already drawn at its CSS pixels. */
+const pinIconSize = 1;
+
+/** Only a named, identified point gets a pin: a nameless pin is noise. */
+export const wemapPinNamedFilter: WemapExpression = [
+	"all",
+	["!=", ["get", "name"], ""],
+	["!=", ["get", "id"], ""],
+];
+
+/** Only the published sight anchors, by id, never guessed from a kind. */
+export function wemapFeaturedFilter(): WemapExpression {
+	return [
+		"all",
+		wemapPinNamedFilter,
+		["in", ["get", "id"], ["literal", [...featuredLandmarkIds]]],
+	];
+}
+
+/** Every named point that is not a featured sight, so one place draws one pin. */
+export function wemapPinFilter(): WemapExpression {
+	return [
+		"all",
+		wemapPinNamedFilter,
+		["!", ["in", ["get", "id"], ["literal", [...featuredLandmarkIds]]]],
+	];
+}
+
+/** Collision priority: heritage first, shops last, so the landmark wins. */
+export function wemapPinSortKey(): WemapExpression {
+	const rank: Record<string, number> = {
+		place_of_worship: 0,
+		monastery: 0,
+		attraction: 1,
+		museum: 1,
+		hotel: 2,
+		restaurant: 2,
+	};
 	const expression: unknown[] = ["match", ["get", "kind"]];
-	for (const category of marketCategories)
-		for (const kind of category.kinds) expression.push(kind, category.color);
-	expression.push(colors.pois);
+	for (const [kind, value] of Object.entries(rank))
+		expression.push(kind, value);
+	expression.push(9);
 	return expression;
 }
 
@@ -252,7 +377,7 @@ function pointName(
 				: 13,
 			"text-max-width": 12,
 			"text-allow-overlap": false,
-			"text-variable-anchor": ["top", "bottom", "left", "right"],
+			"text-variable-anchor": ["right", "left", "top", "bottom"],
 			"text-radial-offset": company ? 1.1 : 0.85,
 			"text-padding": company ? 10 : 4,
 		},
@@ -348,11 +473,52 @@ function roadLabel(source: string) {
 }
 
 /**
+ * One industry pin layer. The sprite carries the size and the colour, so the
+ * layer only chooses which image each point gets; collision stays the SDK's.
+ * A featured sight is allowed to overlap: nine large pins still read as a map.
+ */
+function pinLayer(
+	id: string,
+	source: string,
+	options: {
+		iconImage: unknown;
+		filter?: WemapExpression;
+		minzoom?: number;
+		allowOverlap?: boolean;
+		sortKey?: WemapExpression;
+	},
+): Record<string, unknown> {
+	const overlap = options.allowOverlap === true;
+	const layout: Record<string, unknown> = {
+		"icon-image": options.iconImage,
+		"icon-size": pinIconSize,
+		"icon-allow-overlap": overlap,
+		"icon-ignore-placement": overlap,
+		"icon-padding": overlap ? 0 : 2,
+	};
+	if (options.sortKey) layout["symbol-sort-key"] = options.sortKey;
+	const layer: Record<string, unknown> = {
+		id,
+		type: "symbol",
+		source,
+		layout,
+	};
+	if (options.minzoom !== undefined) layer.minzoom = options.minzoom;
+	if (options.filter) layer.filter = options.filter;
+	return layer;
+}
+
+/**
  * Layer stack in draw order. Roads open up by zoom and alleys only appear once
  * the street grid is legible, so a small map does not become a moiré of lanes.
+ * `kinds` is the point file's own vocabulary: every loaded kind gets its pin
+ * without the style inventing a kind the data does not carry.
  */
-export function wemapLayers(): Record<string, unknown>[] {
+export function wemapLayers(
+	options: { kinds?: readonly string[] } = {},
+): Record<string, unknown>[] {
 	const sources = wemapSourceIds();
+	const iconImage = mapIconExpression(options.kinds ?? []);
 	return [
 		{
 			id: "hue-wards-fill",
@@ -434,21 +600,24 @@ export function wemapLayers(): Record<string, unknown>[] {
 			opacity: 0.95,
 		}),
 		roadLabel(sources.roads),
-		// One dot per point, drawn from the unclustered source. The same source
-		// feeds a heat layer later, which is why the points never leave it. Its
-		// fill is the market category, at one fixed screen size.
-		{
-			id: "hue-pois-dot",
-			type: "circle",
-			source: sources.pois,
-			paint: {
-				"circle-color": wemapCategoryColorExpression(),
-				"circle-radius": wemapPinRadius,
-				"circle-stroke-color": "#ffffff",
-				"circle-stroke-width": 1,
-			},
-		},
-		// Clustering is the SDK's own: a counted bubble replaces the dots it
+		// One sprite pin per named point, from the unclustered source the heat layer
+		// also reads. The pin is a fixed-size image, so a category keeps its shape
+		// instead of growing into a blob with the camera.
+		pinLayer("hue-pois-pin", sources.pois, {
+			iconImage,
+			filter: wemapPinFilter(),
+			minzoom: wemapPinZoom,
+			sortKey: wemapPinSortKey(),
+		}),
+		// The nine photographed sights keep one large pin over the whole city, so
+		// the overview already says which places carry a real photo.
+		pinLayer("hue-pois-pin-featured", sources.pois, {
+			iconImage: "pin-landmark-featured",
+			filter: wemapFeaturedFilter(),
+			minzoom: wemapFeaturedPinZoom,
+			allowOverlap: true,
+		}),
+		// Clustering is the SDK's own: a counted bubble replaces the pins it
 		// folded, so no extra geometry is generated and no coordinate moves.
 		{
 			id: "hue-pois-cluster-circle",
@@ -486,39 +655,26 @@ export function wemapLayers(): Record<string, unknown>[] {
 			},
 			paint: { "text-color": "#ffffff" },
 		},
-		{
-			id: "hue-pois-cluster-dot",
-			type: "circle",
-			source: sources.poisCluster,
-			filter: wemapClusterLeafFilter(),
-			paint: {
-				"circle-color": wemapCategoryColorExpression(),
-				"circle-radius": wemapPinRadius,
-				"circle-stroke-color": "#ffffff",
-				"circle-stroke-width": 1,
-			},
-		},
-		// A company is a hollow ring, not another filled dot: the sample
-		// sites stay readable inside a POI cloud and keep their own click target.
-		// They only appear near, so the overview stays a POI map.
-		{
-			id: "hue-companies-dot",
-			type: "circle",
-			source: sources.companies,
+		// A leaf the clustering left whole is the same place, so it keeps the same
+		// industry pin; only the counted bubble above it is a different object.
+		pinLayer("hue-pois-cluster-pin", sources.poisCluster, {
+			// A fully expanded cluster must still expose co-located leaves to the picker.
+			allowOverlap: true,
+			iconImage,
+			filter: ["all", wemapClusterLeafFilter(), wemapPinFilter()],
+			minzoom: wemapPinZoom,
+			sortKey: wemapPinSortKey(),
+		}),
+		// A company is a round badge, not another teardrop: the sample sites stay
+		// readable inside a POI cloud and keep their own click target. They only
+		// appear near, so the overview stays a POI map.
+		// Badges overlap on purpose: a sample site stays findable inside a dense
+		// POI cloud, which is why the layer is also the top pick in its place.
+		pinLayer("hue-companies-pin", sources.companies, {
+			iconImage: mapCompanyIconExpression(),
 			minzoom: wemapCompanyPinZoom,
-			paint: {
-				"circle-color": "rgba(0, 0, 0, 0)",
-				"circle-radius": wemapCompanyPinRadius,
-				"circle-stroke-color": [
-					"match",
-					["get", "siteType"],
-					"overture-place",
-					colors.establishments,
-					colors.companies,
-				],
-				"circle-stroke-width": wemapCompanyPinStroke,
-			},
-		},
+			allowOverlap: true,
+		}),
 		wardLabel(sources.wards),
 		pointName("pois", sources.pois),
 		pointName("pois", sources.poisCluster, {
@@ -563,6 +719,22 @@ export function wemapLayers(): Record<string, unknown>[] {
 			lineWidth: wemapSelectedLineWidth,
 			opacity: 1,
 		}),
+		// A selected point wears a halo wide enough to find from the overview, then
+		// the core ring. Only points take it: a line or a ward keeps its own mark.
+		{
+			id: "hue-selected-halo",
+			type: "circle",
+			source: selectionSource,
+			filter: wemapGeometryFilter("Point"),
+			paint: {
+				"circle-color": wemapSelectionPaint,
+				"circle-radius": wemapSelectedHaloRadius,
+				"circle-opacity": 0.22,
+				"circle-stroke-color": wemapSelectionPaint,
+				"circle-stroke-width": 2,
+				"circle-stroke-opacity": 0.85,
+			},
+		},
 		{
 			id: "hue-selected-point",
 			type: "circle",
@@ -589,30 +761,37 @@ export function wemapLayerDatasets(): Record<string, Dataset> {
 		"hue-roads-thoroughfare": "roads",
 		"hue-roads-street": "roads",
 		"hue-roads-alley": "roads",
-		"hue-companies-dot": "companies",
-		"hue-pois-dot": "pois",
+		"hue-companies-pin": "companies",
+		"hue-pois-pin": "pois",
+		"hue-pois-pin-featured": "pois",
 		"hue-pois-name": "pois",
 		"hue-pois-cluster-circle": "pois",
 		"hue-pois-cluster-count": "pois",
-		"hue-pois-cluster-dot": "pois",
+		"hue-pois-cluster-pin": "pois",
 		"hue-pois-cluster-name": "pois",
 		"hue-companies-name": "companies",
 	};
 }
 
-/** Draw order decides ties: company pins sit over POI dots, points over wards. */
+/** Draw order decides ties: company pins over POI pins, points over wards. */
 const pickRank: Record<Dataset, number> = {
 	companies: 0,
-	pois: 1,
-	roads: 2,
-	city: 3,
-	wards: 4,
+	pois: 2,
+	roads: 3,
+	city: 4,
+	wards: 5,
+};
+
+/** A featured sight is the one pin drawn above the city, so it owns its place. */
+const layerPickRank: Record<string, number> = {
+	"hue-pois-pin-featured": 1,
 };
 
 /**
  * A point or line under the cursor beats the ward it sits in, whatever order
  * the renderer reports: clicking a POI inside a ward selects the POI. A company
- * pin wins over a POI dot at the same place, and a label counts as its point.
+ * badge wins over a POI pin at the same place, a featured sight pin over the
+ * plain one, and a label counts as its point.
  */
 export function wemapPickHit(layerIds: (string | undefined)[]): string | null {
 	const byLayer = wemapLayerDatasets();
@@ -620,7 +799,7 @@ export function wemapPickHit(layerIds: (string | undefined)[]): string | null {
 	let rank = Number.POSITIVE_INFINITY;
 	for (const id of layerIds) {
 		if (id === undefined) continue;
-		const next = pickRank[byLayer[id] ?? "wards"];
+		const next = layerPickRank[id] ?? pickRank[byLayer[id] ?? "wards"];
 		if (next < rank) {
 			picked = id;
 			rank = next;
@@ -632,10 +811,11 @@ export function wemapPickHit(layerIds: (string | undefined)[]): string | null {
 /** Layers that carry a clickable point mark rather than a label or a fill. */
 export function wemapPointHitLayers(): string[] {
 	return [
-		"hue-companies-dot",
-		"hue-pois-dot",
+		"hue-companies-pin",
+		"hue-pois-pin-featured",
+		"hue-pois-pin",
 		"hue-pois-cluster-circle",
-		"hue-pois-cluster-dot",
+		"hue-pois-cluster-pin",
 	];
 }
 
@@ -745,9 +925,10 @@ export function wemapLayerVisibility(
 	labelsOn = true,
 	pointMode: PointMode = "points",
 ): Record<string, boolean> {
-	// Heat leaves the dots to the parent's heat layer; the unclustered POI source
-	// stays loaded for it. Company pins are sample evidence, not heat input, so
-	// they keep their own switch in every mode.
+	// Heat leaves the pins to the parent's heat layer; the unclustered POI source
+	// stays loaded for it. Company badges are sample evidence, not heat input, so
+	// they keep their own switch in every mode. The nine photographed sights stay
+	// pinned whenever the point layer is on, so the overview never loses them.
 	const dots = visible.pois && pointMode !== "heat";
 	const clustered = dots && pointMode === "clusters";
 	return {
@@ -760,14 +941,15 @@ export function wemapLayerVisibility(
 		"hue-roads-street": visible.roads,
 		"hue-roads-alley": visible.roads,
 		"hue-roads-label": visible.roads && labelsOn,
-		"hue-pois-dot": dots && !clustered,
+		"hue-pois-pin": dots && !clustered,
+		"hue-pois-pin-featured": dots,
 		"hue-pois-name": dots && !clustered && labelsOn,
 		"hue-pois-cluster-circle": clustered,
 		"hue-pois-cluster-count": clustered,
-		"hue-pois-cluster-dot": clustered,
+		"hue-pois-cluster-pin": clustered,
 		"hue-pois-cluster-name": clustered && labelsOn,
 		"hue-companies-name": visible.companies && labelsOn,
-		"hue-companies-dot": visible.companies,
+		"hue-companies-pin": visible.companies,
 		"hue-selected-wards-line": visible.wards,
 	};
 }
@@ -837,6 +1019,247 @@ export function wemapFitOptions(
 	};
 }
 
+/** A box in viewport pixels: the whole canvas, or the part of it nothing covers. */
+export type WemapFrame = {
+	x: number;
+	y: number;
+	width: number;
+	height: number;
+};
+
+/**
+ * Overlays sitting on the canvas, in viewport pixels: the sticky header above it,
+ * the phone sheet pinned over its bottom, the desktop place card on its left.
+ * Each is `null` when that overlay is not on the map at all.
+ */
+export type WemapOverlays = {
+	headerBottom?: number | null;
+	sheetTop?: number | null;
+	cardRight?: number | null;
+};
+
+/**
+ * Canvas pixels an overlay hides, one figure per edge. In Huế only the top (the
+ * sticky header), the bottom (a phone sheet) and the left (the place card) are ever
+ * taken; `right` stays for symmetry, so a plan is a plain box inset.
+ */
+export type WemapInsets = {
+	top: number;
+	right: number;
+	bottom: number;
+	left: number;
+};
+
+/**
+ * Least canvas a fit will aim at. Only a pathological overlay — a sheet dragged
+ * over the whole map — reaches it; the figure exists so a fully covered canvas
+ * zooms to the region instead of to the world.
+ */
+export const wemapVisibleFloor = 48;
+
+function clampSpan(value: number, room: number): number {
+	if (!Number.isFinite(value) || value <= 0) return 0;
+	return Math.max(0, Math.min(value, room));
+}
+
+/**
+ * What each overlay hides of the canvas. A phone sheet hides the canvas bottom,
+ * the desktop card its left edge, and the sticky header the top once the map has
+ * scrolled up behind it. No edge gives up the whole map: the floor stays.
+ */
+export function wemapFrameInsets(
+	frame: { x: number; y: number; width: number; height: number },
+	overlays: WemapOverlays,
+): WemapInsets {
+	const height = Math.max(0, frame.height);
+	const width = Math.max(0, frame.width);
+	const top = clampSpan(
+		overlays.headerBottom == null ? 0 : overlays.headerBottom - frame.y,
+		height - wemapVisibleFloor,
+	);
+	const bottom = clampSpan(
+		overlays.sheetTop == null ? 0 : frame.y + height - overlays.sheetTop,
+		height - top - wemapVisibleFloor,
+	);
+	const left = clampSpan(
+		overlays.cardRight == null ? 0 : overlays.cardRight - frame.x,
+		width - wemapVisibleFloor,
+	);
+	return { top, right: 0, bottom, left };
+}
+
+/**
+ * The insets and the screen point a fit has to aim at: the middle of the part of
+ * the canvas no overlay covers, minus the padding a fit keeps from its edge.
+ */
+export function wemapFramePlan(
+	box: { width: number; height: number },
+	frame: { width: number; height: number },
+	insets: WemapInsets,
+	padding: number,
+): { zoomDelta: number; target: { x: number; y: number } } {
+	const roomWidth = Math.max(0, frame.width - insets.left - insets.right);
+	const roomHeight = Math.max(0, frame.height - insets.top - insets.bottom);
+	// A thin strip still has to hold the box: the padding gives way to a sixth of
+	// the room it has, so a sheet over most of the map leaves a circle, not a dot,
+	// while a full canvas keeps the figure the caller asked for.
+	const pad = Math.max(
+		8,
+		Math.min(padding, Math.min(roomWidth, roomHeight) / 6),
+	);
+	const available = {
+		width: Math.max(1, roomWidth - 2 * pad),
+		height: Math.max(1, roomHeight - 2 * pad),
+	};
+	let scale = Number.POSITIVE_INFINITY;
+	const width = Number.isFinite(box.width) ? Math.max(0, box.width) : 0;
+	const height = Number.isFinite(box.height) ? Math.max(0, box.height) : 0;
+	if (width > 0) scale = Math.min(scale, available.width / width);
+	if (height > 0) scale = Math.min(scale, available.height / height);
+	return {
+		zoomDelta: Math.log2(scale),
+		target: {
+			x: insets.left + pad + available.width / 2,
+			y: insets.top + pad + available.height / 2,
+		},
+	};
+}
+
+/**
+ * The overlays in place over the canvas, measured. A phone sheet is fixed to the
+ * viewport, the desktop place card floats inside the stage; both are found from
+ * the canvas itself, so no caller has to pass them down.
+ */
+export function wemapOverlays(canvas: HTMLElement): WemapOverlays {
+	const overlays: WemapOverlays = {};
+	const header = canvas.ownerDocument.querySelector("header.site-header");
+	if (header) overlays.headerBottom = header.getBoundingClientRect().bottom;
+	const panel = canvas
+		.closest(".hue-stage")
+		?.querySelector<HTMLElement>('.hue-detail[data-filled="true"]');
+	if (!panel) return overlays;
+	const position = getComputedStyle(panel).position;
+	const rect = panel.getBoundingClientRect();
+	if (position === "fixed") {
+		overlays.sheetTop = rect.top;
+		const search = canvas
+			.closest(".hue-map")
+			?.querySelector(".hue-search-pill");
+		if (search)
+			overlays.headerBottom = Math.max(
+				overlays.headerBottom ?? 0,
+				search.getBoundingClientRect().bottom,
+			);
+	} else if (position === "absolute") overlays.cardRight = rect.right;
+	return overlays;
+}
+
+/**
+ * Where a fit has to aim: the canvas box and what its overlays hide. A fixed
+ * sheet is read in viewport pixels, so the map is scrolled clear of the sticky
+ * header first — the same rule the map's own scroll margin states in CSS.
+ */
+export function wemapFraming(
+	map: WemapMap,
+): { frame: WemapFrame; insets: WemapInsets } | null {
+	try {
+		const canvas = map.getCanvas();
+		const panel = canvas
+			.closest(".hue-stage")
+			?.querySelector('.hue-detail[data-filled="true"]');
+		if (panel && getComputedStyle(panel).position === "fixed")
+			canvas
+				.closest(".hue-map")
+				?.scrollIntoView({ block: "start", behavior: "instant" });
+		const frame = canvas.getBoundingClientRect();
+		return { frame, insets: wemapFrameInsets(frame, wemapOverlays(canvas)) };
+	} catch {
+		return null;
+	}
+}
+
+/**
+ * Canvas a point's name bubble needs below it: its own height plus the offset the
+ * popup keeps from the point. Measured, so a longer place name reserves more.
+ */
+function wemapLabelRoom(map: WemapMap): number {
+	try {
+		const label = map
+			.getContainer()
+			.querySelector<HTMLElement>(".hue-point-name");
+		return label ? label.getBoundingClientRect().height + 14 : 96;
+	} catch {
+		return 96;
+	}
+}
+
+/**
+ * Frame `bounds` in the part of the canvas nothing covers. `fitBounds` cannot do
+ * that: it centres the box in a symmetrically padded canvas, so an overlay on one
+ * edge only arrives as an offset, and its zoom can leave the box short of the room
+ * it was handed. Projecting the box once and aiming the camera at the middle of the
+ * visible part is exact — and because the selection fit and the radius fit both
+ * come through here, neither can shift a camera the other has just placed.
+ *
+ * `labelRoom` is the canvas a selected point's name bubble takes below it: the SDK
+ * hangs the bubble under a point near the canvas top, so a short visible strip has
+ * to reserve that half of it or the bubble lands under the phone sheet.
+ */
+export function wemapFitVisible(
+	map: WemapMap,
+	bounds: BBox,
+	framing: { frame: WemapFrame; insets: WemapInsets },
+	options: {
+		padding?: number;
+		minZoom?: number;
+		maxZoom?: number;
+		labelRoom?: number;
+	} = {},
+): boolean {
+	try {
+		const corners = [bounds[0], bounds[2]].flatMap((lon) =>
+			[bounds[1], bounds[3]].map((lat) => map.project([lon, lat] as never)),
+		);
+		const span = (axis: "x" | "y") => {
+			const values = corners.map((p) => p[axis]);
+			return Math.max(...values) - Math.min(...values);
+		};
+		const plan = wemapFramePlan(
+			{ width: span("x"), height: span("y") },
+			framing.frame,
+			framing.insets,
+			options.padding ?? 48,
+		);
+		const zoom = Math.max(
+			options.minZoom ?? 0,
+			Math.min(options.maxZoom ?? 16, map.getZoom() + plan.zoomDelta),
+		);
+		const target = {
+			x: plan.target.x,
+			y: Math.max(
+				framing.insets.top + 8,
+				plan.target.y - (options.labelRoom ?? 0) / 2,
+			),
+		};
+		const center: [number, number] = [
+			(bounds[0] + bounds[2]) / 2,
+			(bounds[1] + bounds[3]) / 2,
+		];
+		map.jumpTo({ center, zoom } as never);
+		// The box now hangs at the canvas middle. Moving the camera to the point that
+		// currently sits opposite the visible middle puts the box on that middle.
+		const middle = map.project(map.getCenter() as never);
+		const aim = map.unproject([
+			2 * middle.x - target.x,
+			2 * middle.y - target.y,
+		] as never);
+		map.jumpTo({ center: [aim.lng, aim.lat], zoom } as never);
+		return true;
+	} catch {
+		return false;
+	}
+}
+
 /** Resolve the original feature behind a click, by matching `properties.id`. */
 export function wemapFindFeature(
 	data: Data,
@@ -848,6 +1271,35 @@ export function wemapFindFeature(
 		features.find((feature) => String(feature.properties?.id ?? "") === id) ??
 		null
 	);
+}
+
+/** What a hovered pin says about itself: a title and one short line. */
+export type WemapHoverCard = { title: string; meta: string };
+
+/**
+ * Name, kind and ward of the pin under the cursor, from the source feature only.
+ * The card adds nothing the file does not say, and an unnamed point falls back
+ * to the page's own wording instead of a blank bubble.
+ */
+export function wemapHoverCard(
+	feature: Feature,
+	options: { locale: Locale; wardName: string; unnamed: string },
+): WemapHoverCard {
+	const properties = (feature.properties ?? {}) as Record<string, unknown>;
+	const text = (value: unknown): string =>
+		typeof value === "string" ? value.trim() : "";
+	const siteType = text(properties.siteType);
+	const kind = text(properties.kind);
+	// A company source is the more precise fact; a kind is the fallback.
+	let type = "";
+	if (siteType) type = siteTypeLabel(siteType, options.locale);
+	else if (kind) type = kindLabel(kind, options.locale);
+	return {
+		title: text(properties.name) || options.unnamed,
+		meta: [type, options.wardName, text(properties.address)]
+			.filter(Boolean)
+			.join(" · "),
+	};
 }
 
 /** wardView shares the source geometry but decorates fresh properties per filter. */
@@ -892,6 +1344,63 @@ export class WemapUnsupportedError extends Error {
 
 export type WemapHit = { dataset: Dataset; id: string };
 
+/**
+ * The hover mini-card: one absolutely placed node, written with `textContent` so
+ * a place name can never reach the page as HTML. Position is a transform only,
+ * so a pointer move never reflows the map, and the card takes no pointer events.
+ */
+function createHoverCard(
+	container: HTMLElement,
+	content: (feature: Feature) => WemapHoverCard,
+): {
+	show(feature: Feature, x: number, y: number): void;
+	hide(): void;
+	dispose(): void;
+} {
+	const card = document.createElement("div");
+	card.className = "hue-hover-card";
+	card.setAttribute("aria-hidden", "true");
+	card.hidden = true;
+	const title = document.createElement("strong");
+	const meta = document.createElement("span");
+	card.append(title, meta);
+	container.append(card);
+	let filled = "";
+	let size = { width: 0, height: 0 };
+	return {
+		show(feature: Feature, x: number, y: number) {
+			const id = String(feature.properties?.id ?? "");
+			if (id !== filled) {
+				const text = content(feature);
+				title.textContent = text.title;
+				meta.textContent = text.meta;
+				meta.hidden = !text.meta;
+				card.hidden = false;
+				filled = id;
+				// Measured once per card; a plain move only writes the transform.
+				size = { width: card.offsetWidth, height: card.offsetHeight };
+			}
+			const left = Math.min(
+				Math.max(4, x + 16),
+				Math.max(4, container.clientWidth - size.width - 8),
+			);
+			const top = Math.min(
+				Math.max(4, y + 16),
+				Math.max(4, container.clientHeight - size.height - 8),
+			);
+			card.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
+		},
+		hide() {
+			if (card.hidden) return;
+			card.hidden = true;
+			filled = "";
+		},
+		dispose() {
+			card.remove();
+		},
+	};
+}
+
 export type WemapRenderer = {
 	/** The live SDK map, for tools that live outside this component. */
 	map: WemapMap;
@@ -900,12 +1409,14 @@ export type WemapRenderer = {
 	setLabels(labelsOn: boolean): void;
 	setOpacity(opacity?: number): void;
 	setSelectedCodes(codes?: string[]): void;
-	setSelection(selection: Selection | null): void;
+	setSelection(selection: Selection | null, fitCamera?: boolean): void;
 	setPointMode(mode: PointMode): void;
 	/** Text for a point whose source has no name, e.g. after a locale switch. */
 	setUnnamedPoint(text: string): void;
+	/** Language of the hover card, so a locale switch reaches the canvas. */
+	setLocale(locale: Locale): void;
 	/** Resolves once the basemap is drawn; rejects when it cannot be loaded. */
-	setBasemap(kind: Basemap): Promise<void>;
+	setBasemap(kind: Basemap, mode?: HueMapMode): Promise<void>;
 	fitCity(): void;
 	zoomBy(delta: number): void;
 	resize(): void;
@@ -943,6 +1454,8 @@ export async function createWemapRenderer(
 		pointMode?: PointMode;
 		/** Fallback name for a point the source left unnamed, in the UI locale. */
 		unnamedPoint?: string;
+		/** Page language of the hover card, until `setLocale` says otherwise. */
+		locale?: Locale;
 		onHover?: (hit: WemapHit | null) => void;
 		onBasemapError?: () => void;
 	},
@@ -979,6 +1492,8 @@ export async function createWemapRenderer(
 	let labelsOn = true;
 	let currentPointMode: PointMode = options.pointMode ?? "points";
 	let unnamedPoint = options.unnamedPoint ?? "";
+	/** Tools and hover text follow the page language without a remount. */
+	let tooltipLocale: Locale = options.locale ?? "vi";
 	let currentSelection: Selection | null = null;
 	/** Connected same-name segments, built once per road collection on demand. */
 	let routes: RoadRoute[] | null = null;
@@ -988,6 +1503,9 @@ export async function createWemapRenderer(
 	};
 
 	const sources = wemapSourceIds();
+	// Sprites are generated locally before the first symbol layer is added, so the
+	// first frame already carries industry pins and nothing asks a server.
+	registerMapIcons(map);
 	// SAFETY: GeoJSON sources and the layer spec literals below match the SDK
 	// schema; the SDK keeps its types private in the bundled d.ts.
 	for (const dataset of datasets) {
@@ -1013,7 +1531,13 @@ export async function createWemapRenderer(
 		type: "geojson",
 		data: emptyCollection,
 	} as unknown as WemapSourceSpec);
-	for (const layer of wemapLayers()) {
+	// SAFETY: the 3D blocks read this local copy, so the choropleth keeps its own
+	// painted source and a tile failure never removes the ward heights.
+	map.addSource(hueWardExtrusionSourceId, {
+		type: "geojson",
+		data: hueWardExtrusionFeatures(options.data) ?? emptyCollection,
+	} as unknown as WemapSourceSpec);
+	for (const layer of wemapLayers({ kinds: mapPoiKinds(options.data) })) {
 		// SAFETY: each spec follows the documented layer schema; the SDK keeps the
 		// matching types private inside its bundled declaration file.
 		map.addLayer(layer as unknown as WemapLayerSpec);
@@ -1092,6 +1616,7 @@ export async function createWemapRenderer(
 		else options.onHit(hit);
 	};
 	map.on("click", (event: { point: { x: number; y: number } }) => {
+		hideCard();
 		click(event.point.x, event.point.y);
 	});
 
@@ -1126,16 +1651,38 @@ export async function createWemapRenderer(
 		if (hadHover) setHovered(null);
 		options.onHover?.(null);
 	};
-	const pointAt = (x: number, y: number): boolean => {
+	const pointAt = (x: number, y: number): Feature | null => {
 		const shown = wemapLayerVisibility(
 			currentVisible,
 			labelsOn,
 			currentPointMode,
 		);
 		const marks = wemapPointHitLayers().filter((id) => shown[id] === true);
-		if (!marks.length) return false;
-		return map.queryRenderedFeatures([x, y], { layers: marks }).length > 0;
+		if (!marks.length) return null;
+		const hits = map.queryRenderedFeatures([x, y], { layers: marks });
+		const layerId = wemapPickHit(hits.map((hit) => hit.layer?.id));
+		if (!layerId) return null;
+		return (hits.find((hit) => hit.layer?.id === layerId) as Feature) ?? null;
 	};
+
+	const wardNameOf = (code: unknown): string => {
+		if (typeof code !== "string" || !code) return "";
+		for (const ward of current.wards?.features ?? []) {
+			const properties = ward.properties ?? {};
+			if ((properties.code ?? properties.id) !== code) continue;
+			return String(properties.name ?? "");
+		}
+		return "";
+	};
+	// One card for the whole session, filled from the feature under the cursor.
+	const hoverCard = createHoverCard(container, (feature) =>
+		wemapHoverCard(feature, {
+			locale: tooltipLocale,
+			wardName: wardNameOf(feature.properties?.ward),
+			unnamed: unnamedPoint,
+		}),
+	);
+	const hideCard = () => hoverCard.hide();
 	map.on("mousemove", (event: { point: { x: number; y: number } }) => {
 		const { x, y } = event.point;
 		const id = wardAt(x, y);
@@ -1144,12 +1691,18 @@ export async function createWemapRenderer(
 			setHovered(id ? wemapFindFeature(current, "wards", id) : null);
 			options.onHover?.(id ? { dataset: "wards", id } : null);
 		}
-		// A point mark is clickable too, so the cursor has to say so.
-		const cursor = id || pointAt(x, y) ? "pointer" : "";
+		const point = pointAt(x, y);
+		if (point) hoverCard.show(point, x, y);
+		else hideCard();
+		// A pin is clickable too, so the cursor has to say so.
+		const cursor = id || point ? "pointer" : "";
 		if (map.getCanvas().style.cursor !== cursor)
 			map.getCanvas().style.cursor = cursor;
 	});
-	map.on("mouseleave", clearHover);
+	map.on("mouseleave", () => {
+		hideCard();
+		clearHover();
+	});
 
 	const applyVisible = (visible: Record<Layer, boolean>) => {
 		for (const [id, shown] of Object.entries(
@@ -1205,6 +1758,7 @@ export async function createWemapRenderer(
 	];
 	const applySelection = (selection: Selection | null) => {
 		popup.remove();
+		hideCard();
 		currentSelection = selection;
 		for (const layer of nameLayers) {
 			const exclude =
@@ -1224,7 +1778,9 @@ export async function createWemapRenderer(
 				.setText(
 					selection.dataset === "companies"
 						? `${properties?.name || unnamedPoint} · ${lat}, ${lng}`
-						: properties?.name || unnamedPoint,
+						: sightById(properties?.id)?.name[tooltipLocale] ||
+								properties?.name ||
+								unnamedPoint,
 				)
 				.addTo(map);
 		}
@@ -1259,19 +1815,81 @@ export async function createWemapRenderer(
 	fit(options.data);
 
 	let disposed = false;
-	let basemapLayers: string[] = [];
-	let basemapSources: string[] = [];
+	/** The proxied style as fetched; a mode switch reuses it and its tiles. */
+	let basemapStyle: HueBasemapStyle | null = null;
+	let basemapKind: Basemap = "local";
+	let basemapMode: HueMapMode = "light";
+	const basemapLayers: string[] = [];
+	const basemapSources: string[] = [];
+	const extrusionLayers: string[] = [];
 	let basemapRequest = 0;
 	let basemapAbort: AbortController | undefined;
-	const clearBasemap = () => {
-		for (const id of [...basemapLayers].reverse()) {
+	const dropLayers = (ids: string[]) => {
+		for (const id of [...ids].reverse()) {
 			if (map.getLayer(id)) map.removeLayer(id);
 		}
-		for (const id of basemapSources) {
+		ids.length = 0;
+	};
+	const dropSources = (ids: string[]) => {
+		for (const id of ids) {
 			if (map.getSource(id)) map.removeSource(id);
 		}
-		basemapLayers = [];
-		basemapSources = [];
+		ids.length = 0;
+	};
+	/**
+	 * The blocks stand above the flat choropleth and under the street network, the
+	 * labels and the pins. The 40 ward polygons tile the city, so a block field
+	 * covers the whole viewport: anything drawn under it would disappear in 3D.
+	 */
+	const extrusionAnchor = () => {
+		const order = map.getStyle().layers.map((layer) => layer.id);
+		for (const id of [
+			"hue-roads-thoroughfare",
+			"hue-companies-pin",
+			"hue-pois-pin",
+		]) {
+			if (order.includes(id)) return id;
+		}
+		return undefined;
+	};
+	/** Draws the planned basemap, then the blocks standing on it, then the camera. */
+	const drawBasemap = () => {
+		// Dependent layers first: a building block reads a basemap source.
+		dropLayers(extrusionLayers);
+		dropLayers(basemapLayers);
+		const plan = hueBasemapPlan(basemapKind, basemapMode, basemapStyle);
+		map.setPaintProperty(
+			"hue-background",
+			"background-color",
+			hueBasemapPalettes[basemapMode].background ?? wemapBackground,
+		);
+		for (const layer of plan.layers) {
+			// SAFETY: geometry-only layers of the proxied document are exactly the
+			// SDK's layer schema; the SDK keeps its types private.
+			map.addLayer(layer as unknown as WemapLayerSpec, basemapAnchor);
+			basemapLayers.push(layer.id);
+		}
+		const anchor = extrusionAnchor() ?? basemapAnchor;
+		for (const layer of plan.extrusions) {
+			// SAFETY: same extrusion spec the SDK draws through its structural
+			// overload; the layer ids are fixed by the plan.
+			map.addLayer(layer as unknown as WemapLayerSpec, anchor);
+			extrusionLayers.push(layer.id);
+		}
+		if (extrusionLayers.includes("hue-wards-extrusion")) {
+			// The blocks carry the choropleth's own colours, so 3D keeps the reading
+			// instead of covering the map with one flat tone.
+			map.setPaintProperty(
+				"hue-wards-extrusion",
+				"fill-extrusion-color",
+				wemapFillColorExpression() as never,
+			);
+			map.setPaintProperty(
+				"hue-wards-extrusion",
+				"fill-extrusion-height",
+				hueWardHeightExpression() as never,
+			);
+		}
 	};
 	map.on("error", (event) => {
 		if (disposed || !basemapSources.length) return;
@@ -1287,7 +1905,12 @@ export async function createWemapRenderer(
 			)
 		)
 			return;
-		clearBasemap();
+		// A failed tile keeps the local ward blocks and lets a retry refetch.
+		dropLayers(extrusionLayers);
+		dropLayers(basemapLayers);
+		dropSources(basemapSources);
+		basemapStyle = null;
+		drawBasemap();
 		options.onBasemapError?.();
 	});
 
@@ -1297,14 +1920,29 @@ export async function createWemapRenderer(
 			if (disposed) return;
 			const needsFit =
 				!current.city && !current.wards && (data.city || data.wards);
+			const wardsRetile =
+				current.wards !== data.wards &&
+				!sameWardPaint(current.wards, data.wards);
 			for (const dataset of datasets) {
 				if (current[dataset] === data[dataset]) continue;
-				if (dataset === "wards" && sameWardPaint(current.wards, data.wards))
-					continue;
+				if (dataset === "wards" && !wardsRetile) continue;
 				const source = map.getSource(sources[dataset]) as
 					| { setData?: (data: FeatureCollection) => void }
 					| undefined;
 				source?.setData?.(wemapDataCollection(data, dataset));
+			}
+			// Heights follow population, POI and company counts, so the 3D source is
+			// refreshed from the same change that would retile the ward fill. It is kept
+			// current even in 2D: data that arrives before the first 3D switch is there.
+			if (
+				wardsRetile ||
+				current.pois !== data.pois ||
+				current.companies !== data.companies
+			) {
+				const blocks = map.getSource(hueWardExtrusionSourceId) as
+					| { setData?: (data: FeatureCollection) => void }
+					| undefined;
+				blocks?.setData?.(hueWardExtrusionFeatures(data) ?? emptyCollection);
 			}
 			const roadsChanged = current.roads !== data.roads;
 			const pointsChanged = current.pois !== data.pois;
@@ -1322,6 +1960,7 @@ export async function createWemapRenderer(
 			applyVisible(visible);
 			// A hovered outline must not outlive the layer it describes.
 			if (!visible.wards) clearHover();
+			if (!visible.pois) hideCard();
 		},
 		setLabels(next: boolean) {
 			if (disposed) return;
@@ -1343,9 +1982,10 @@ export async function createWemapRenderer(
 				wemapMultiSelectFilter(codes ?? []),
 			);
 		},
-		setSelection(selection: Selection | null) {
+		setSelection(selection: Selection | null, fitCamera = true) {
 			if (disposed) return;
 			applySelection(selection);
+			if (!fitCamera) return;
 			// Clearing a selection leaves the camera where the user put it.
 			if (!selection) return;
 			const bounds = wemapBounds({
@@ -1358,46 +1998,20 @@ export async function createWemapRenderer(
 			if (!bounds) return;
 			const minZoom = wemapMinVisibleZoom(selection.dataset, selection.feature);
 			// A feature whose own layer starts above the fit zoom (an alley, a long
-			// route) is settled in one synchronous move about its own centre: an
-			// animated fit would still be travelling when the zoom is corrected.
-			const canvas = map.getCanvas();
-			const sheet = canvas
-				.closest(".hue-stage")
-				?.querySelector('.hue-detail[data-filled="true"]');
-			const phone = sheet && getComputedStyle(sheet).position === "fixed";
-			if (phone)
-				canvas
-					.closest(".hue-map")
-					?.scrollIntoView({ block: "start", behavior: "instant" });
-			const rect = canvas.getBoundingClientRect();
-			const covered = phone
-				? Math.max(
-						0,
-						Math.min(
-							rect.height - 130,
-							rect.bottom - sheet.getBoundingClientRect().top,
-						),
-					)
-				: 0;
-			const offset: [number, number] = [0, -covered / 2];
-			const camera = map.cameraForBounds(
-				wemapFitOptions(bounds, 48).bounds as never,
-				{ padding: 48, maxZoom: 16.5, offset } as never,
-			);
-			const fitted = camera?.zoom ?? minZoom;
-			if (camera?.center && fitted < minZoom) {
-				map.jumpTo({ center: camera.center, zoom: minZoom } as never);
-				return;
-			}
-			map.fitBounds(
-				wemapFitOptions(bounds, 48).bounds as never,
-				{
+			// route) settles in one synchronous move about its own centre: an animated
+			// fit would still be travelling when the zoom is corrected. The same call
+			// frames the unoccluded canvas, so a place card or a sheet never hides it.
+			const framing = wemapFraming(map);
+			if (framing)
+				wemapFitVisible(map, bounds, framing, {
 					padding: 48,
-					offset,
-					duration: 0,
+					minZoom,
 					maxZoom: 16.5,
-				} as never,
-			);
+					labelRoom:
+						selection.feature.geometry.type === "Point"
+							? wemapLabelRoom(map)
+							: 0,
+				});
 		},
 		setPointMode(mode: PointMode) {
 			if (disposed || mode === currentPointMode) return;
@@ -1405,6 +2019,7 @@ export async function createWemapRenderer(
 			applyVisible(currentVisible);
 			applyClusters();
 			clearHover();
+			hideCard();
 		},
 		setUnnamedPoint(text: string) {
 			if (disposed) return;
@@ -1414,36 +2029,61 @@ export async function createWemapRenderer(
 			if (feature.properties?.name) return;
 			popup.setText(text);
 		},
-		async setBasemap(kind: Basemap) {
+		setLocale(locale: Locale) {
 			if (disposed) return;
+			tooltipLocale = locale;
+			// The card keeps text from the old language until the cursor moves again.
+			hideCard();
+		},
+		async setBasemap(kind: Basemap, mode = basemapMode) {
+			if (disposed) return;
+			basemapKind = kind;
+			// A late style response must not interrupt a tour flight.
+			if (mode !== basemapMode) map.jumpTo(hueModeCamera(mode) as never);
+			basemapMode = mode;
+			if (kind === "local") {
+				basemapAbort?.abort();
+				basemapRequest++;
+				dropLayers(extrusionLayers);
+				dropLayers(basemapLayers);
+				dropSources(basemapSources);
+				basemapStyle = null;
+				drawBasemap();
+				return;
+			}
+			// A loaded style is reused as fetched: switching a mode only repaints its
+			// layers, so no vector tile is requested twice.
+			if (basemapStyle) {
+				drawBasemap();
+				return;
+			}
 			const request = ++basemapRequest;
 			basemapAbort?.abort();
-			clearBasemap();
-			if (kind === "local") return;
 			basemapAbort = new AbortController();
-			const { sources: styleSources, layers } = await loadHueBasemap(
-				basemapAbort.signal,
-			).catch((error) => {
-				if (disposed || request !== basemapRequest)
-					return { sources: {}, layers: [] };
+			const style = await loadHueBasemap(basemapAbort.signal).catch((error) => {
+				if (disposed || request !== basemapRequest) throw error;
+				// No street style: still draw what needs no tile, so a 3D switch tilts
+				// the camera over the local ward blocks instead of doing nothing.
+				basemapStyle = null;
+				drawBasemap();
 				throw error;
 			});
-			if (disposed || request !== basemapRequest) return;
+			if (!style || disposed || request !== basemapRequest) return;
 			try {
-				for (const [id, source] of Object.entries(styleSources)) {
+				for (const [id, source] of Object.entries(style.sources)) {
 					// SAFETY: the proxy's style loader hands back resolved vector sources, the
 					// same shape the SDK's addSource takes; the SDK keeps its types private.
 					map.addSource(id, source as unknown as WemapSourceSpec);
 					basemapSources.push(id);
 				}
-				for (const layer of layers) {
-					// SAFETY: geometry-only style layers from the same style document, so
-					// their fields are exactly the SDK's layer schema.
-					map.addLayer(layer as unknown as WemapLayerSpec, basemapAnchor);
-					basemapLayers.push(layer.id);
-				}
+				basemapStyle = style;
+				drawBasemap();
 			} catch (error) {
-				clearBasemap();
+				// A style that cannot be added is never cached, so the retry refetches.
+				dropLayers(extrusionLayers);
+				dropLayers(basemapLayers);
+				dropSources(basemapSources);
+				basemapStyle = null;
 				throw error;
 			}
 		},
@@ -1463,6 +2103,7 @@ export async function createWemapRenderer(
 			basemapAbort?.abort();
 			map.off("moveend", fitLabel);
 			map.off("idle", fitLabel);
+			hoverCard.dispose();
 			popup.remove();
 			map.remove();
 		},

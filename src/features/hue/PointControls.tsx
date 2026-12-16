@@ -3,7 +3,7 @@
 import { useEffect, useId, useMemo, useState } from "react";
 import { formatNumber } from "../../lib/i18n";
 import { useLocale } from "../../lib/i18n/provider";
-import { IndustryIllustration } from "./IndustryArt";
+import { PointMedia } from "./IndustryArt";
 import { coordinateLabel } from "./map-tools";
 import type { Data, Selection } from "./model";
 import {
@@ -39,7 +39,6 @@ import {
 	type Verification,
 	verificationCounts,
 } from "./points";
-import { SightPhoto } from "./Sights";
 import { osmHref } from "./workspace-data";
 
 const verificationLabels: Record<Verification, Record<Locale, string>> = {
@@ -58,6 +57,7 @@ const industrialLabels: Record<IndustrialFilter, Record<Locale, string>> = {
 const controlsCopy = {
 	vi: {
 		heading: "Lọc điểm dịch vụ, công ty và cơ sở",
+		about: "Nguồn & phương pháp",
 		hint: "Địa bàn do bộ lọc phía trên quyết định. Nhóm và loại con áp dụng cho điểm dịch vụ; ngành, mức xác minh và loại cơ sở áp dụng cho công ty và cơ sở.",
 		groups: "Nhóm địa điểm",
 		groupsHint: "Biểu tượng, màu và số lượng tính trên tệp đã tải.",
@@ -97,6 +97,7 @@ const controlsCopy = {
 	},
 	en: {
 		heading: "Filter service points, businesses and sites",
+		about: "Sources & method",
 		hint: "The ward filter above decides the area. Groups and kinds apply to service points; industry, verification and site type apply to businesses and sites.",
 		groups: "Point groups",
 		groupsHint: "Icon, colour and counts come from the loaded file.",
@@ -231,7 +232,13 @@ export function PointControls({
 	return (
 		<section className="hue-panel" aria-labelledby={`${uid}-heading`}>
 			<h2 id={`${uid}-heading`}>{copy.heading}</h2>
-			<p className="hue-hint">{copy.hint}</p>
+			<details className="hue-about">
+				<summary>{`ⓘ ${copy.about}`}</summary>
+				<p className="hue-hint">{copy.hint}</p>
+				<p className="hue-hint">{copy.groupsHint}</p>
+				<p className="hue-hint">{copy.kindsHint}</p>
+				<p className="hue-hint">{copy.countsNote}</p>
+			</details>
 
 			<fieldset className="hue-toggles" id={`${uid}-groups`}>
 				<legend>{copy.groups}</legend>
@@ -253,7 +260,6 @@ export function PointControls({
 					)}
 					)
 				</label>
-				<p className="hue-hint">{copy.groupsHint}</p>
 				{groups.map((group) => {
 					const definition = poiGroupById(group.id);
 					if (!definition) return null;
@@ -299,7 +305,6 @@ export function PointControls({
 
 			<fieldset className="hue-toggles" id={`${uid}-kinds`}>
 				<legend>{copy.kinds}</legend>
-				<p className="hue-hint">{copy.kindsHint}</p>
 				{visibleKinds.map((entry) => (
 					<label key={entry.kind} className="hue-toggle">
 						<input
@@ -481,7 +486,6 @@ export function PointControls({
 						</div>
 					) : null}
 				</dl>
-				<p className="hue-hint">{copy.countsNote}</p>
 				<p className="hue-hint" role="status">
 					{shown === 0
 						? copy.emptySample
@@ -514,6 +518,7 @@ function nearestPointLabel(
 const detailCopy = {
 	vi: {
 		heading: "Chi tiết điểm",
+		about: "Nguồn & phương pháp",
 		unnamed: "Điểm chưa có tên trong nguồn",
 		kind: "Loại hình, ngành",
 		group: "Nhóm",
@@ -556,6 +561,7 @@ const detailCopy = {
 	},
 	en: {
 		heading: "Point detail",
+		about: "Sources & method",
 		unnamed: "Unnamed in the source",
 		kind: "Industry or kind",
 		group: "Group",
@@ -603,9 +609,16 @@ type DetailStatus = "idle" | "copied" | "copyFailed" | "saved" | "removed";
 export function PointDetail({
 	selection,
 	data,
+	embedded = false,
 }: {
 	selection: Selection | null;
 	data: Data;
+	/**
+	 * Rendered inside the place card, which already shows the media and the
+	 * quick actions: the facts, the disclosure fold and an inline copy button
+	 * stay, so no photograph and no action appears twice in one card.
+	 */
+	embedded?: boolean;
 }) {
 	const locale = useLocale();
 	const copy = detailCopy[locale];
@@ -698,10 +711,8 @@ export function PointDetail({
 	return (
 		<div>
 			{!props.name && <p className="hue-hint">{copy.unnamed}</p>}
-			{selection.dataset === "companies" ? (
-				<IndustryIllustration kind={props.kind} locale={locale} />
-			) : (
-				<SightPhoto id={props.id} />
+			{embedded ? null : (
+				<PointMedia feature={selection.feature} locale={locale} />
 			)}
 			<dl className="hue-facts">
 				<div>
@@ -732,7 +743,18 @@ export function PointDetail({
 				</div>
 				<div>
 					<dt>{copy.coordinates}</dt>
-					<dd>{coordinates ?? copy.missing}</dd>
+					<dd>
+						{coordinates ?? copy.missing}
+						{embedded && coordinates ? (
+							<button
+								type="button"
+								className="hue-place-copy"
+								onClick={() => void copyCoordinates()}
+							>
+								{copy.copy}
+							</button>
+						) : null}
+					</dd>
 				</div>
 				<div>
 					<dt>{copy.verification}</dt>
@@ -842,35 +864,45 @@ export function PointDetail({
 				<p className="hue-hint">{copy.representative}</p>
 			) : null}
 
-			<div className="hue-tools">
-				{coordinates ? (
-					<button type="button" onClick={() => void copyCoordinates()}>
-						{copy.copy}
-					</button>
-				) : null}
-				{map ? (
-					<a className="hue-retry" href={map} target="_blank" rel="noreferrer">
-						{copy.map}
-					</a>
-				) : null}
-				{coordinates ? (
-					<button
-						type="button"
-						aria-pressed={isSavedPoint}
-						onClick={toggleSurvey}
-					>
-						{isSavedPoint ? copy.saved : copy.save}
-					</button>
-				) : null}
-			</div>
+			{embedded ? null : (
+				<div className="hue-tools">
+					{coordinates ? (
+						<button type="button" onClick={() => void copyCoordinates()}>
+							{copy.copy}
+						</button>
+					) : null}
+					{map ? (
+						<a
+							className="hue-retry"
+							href={map}
+							target="_blank"
+							rel="noreferrer"
+						>
+							{copy.map}
+						</a>
+					) : null}
+					{coordinates ? (
+						<button
+							type="button"
+							aria-pressed={isSavedPoint}
+							onClick={toggleSurvey}
+						>
+							{isSavedPoint ? copy.saved : copy.save}
+						</button>
+					) : null}
+				</div>
+			)}
 			<p className="hue-hint" role="status">
 				{statusText}
 			</p>
-			<p className="hue-hint">
-				{selection.dataset === "companies"
-					? copy.businessDisclosure
-					: copy.disclosure}
-			</p>
+			<details className="hue-about">
+				<summary>{`ⓘ ${copy.about}`}</summary>
+				<p className="hue-hint">
+					{selection.dataset === "companies"
+						? copy.businessDisclosure
+						: copy.disclosure}
+				</p>
+			</details>
 		</div>
 	);
 }

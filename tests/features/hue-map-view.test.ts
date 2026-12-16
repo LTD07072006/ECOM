@@ -9,7 +9,6 @@ import {
 import type { Layer } from "../../src/features/hue/model";
 import {
 	sameWardPaint,
-	wemapCategoryColorExpression,
 	wemapCompanyPinZoom,
 	wemapDefaultFillOpacity,
 	wemapFillColorExpression,
@@ -22,7 +21,6 @@ import {
 	wemapMinVisibleZoom,
 	wemapMultiSelectFilter,
 	wemapPickHit,
-	wemapPinRadius,
 } from "../../src/features/hue/wemap-map";
 
 const allVisible: Record<Layer, boolean> = {
@@ -113,8 +111,8 @@ describe("zoom-aware labels", () => {
 		const ids = wemapLayers().map((layer) => layer.id);
 		const label = ids.indexOf("hue-wards-label");
 		for (const id of [
-			"hue-pois-dot",
-			"hue-pois-cluster-dot",
+			"hue-pois-pin",
+			"hue-pois-cluster-pin",
 			"hue-roads-thoroughfare",
 		])
 			expect(label).toBeGreaterThan(ids.indexOf(id));
@@ -157,23 +155,23 @@ describe("zoom-aware labels", () => {
 			"hue-companies-name",
 		])
 			expect(off[id]).toBe(false);
-		expect(off["hue-pois-dot"]).toBe(true);
-		expect(off["hue-companies-dot"]).toBe(true);
+		expect(off["hue-pois-pin"]).toBe(true);
+		expect(off["hue-companies-pin"]).toBe(true);
 	});
 });
 
 describe("market pins", () => {
-	test("a POI pin keeps one screen size and the colour of its category", () => {
-		const expression = wemapCategoryColorExpression();
-		for (const id of ["hue-pois-dot", "hue-pois-cluster-dot"])
-			expect(layer(id)?.paint).toMatchObject({
-				"circle-color": expression,
-				"circle-radius": wemapPinRadius,
-			});
-		// Fixed pixels at every zoom, so a pin never turns into a blob.
-		expect(typeof wemapPinRadius).toBe("number");
-		expect(typeof layer("hue-pois-dot")?.paint?.["circle-radius"]).toBe(
-			"number",
+	test("a POI pin draws one fixed sprite, at every zoom", () => {
+		for (const id of ["hue-pois-pin", "hue-pois-cluster-pin"]) {
+			const pin = layer(id);
+			expect(pin?.type).toBe("symbol");
+			// The sprite carries the size; the layer never scales it by zoom.
+			expect(pin?.layout?.["icon-size"]).toBe(1);
+			expect(Array.isArray(pin?.layout?.["icon-image"])).toBe(true);
+		}
+		// The industry mark is the category, so no second coloured dot remains.
+		expect(wemapLayers().some((item) => item.id === "hue-pois-dot")).toBe(
+			false,
 		);
 	});
 
@@ -184,22 +182,18 @@ describe("market pins", () => {
 		expect(bubble?.filter).toEqual(["has", "point_count"]);
 	});
 
-	test("company names and pins appear only near, never at full extent", () => {
-		// Above the overview zoom, so 968 rings never blanket the city map.
+	test("company names and badges appear only near, never at full extent", () => {
+		// Above the overview zoom, so 968 badges never blanket the city map.
 		expect(wemapCompanyPinZoom).toBeGreaterThan(wemapLabelZoom.wards);
 		expect(wemapLabelZoom.companies).toBeGreaterThan(wemapCompanyPinZoom);
 		expect(layer("hue-companies-name")?.minzoom).toBe(wemapLabelZoom.companies);
-		expect(layer("hue-companies-dot")?.minzoom).toBe(wemapCompanyPinZoom);
-		expect(
-			layer("hue-companies-dot")?.paint?.["circle-stroke-color"],
-		).toContain("overture-place");
-		// The 968 purple sites stay a small ring, so a POI dot stays readable.
-		expect(typeof layer("hue-companies-dot")?.paint?.["circle-radius"]).toBe(
-			"number",
+		const badge = layer("hue-companies-pin");
+		expect(badge?.minzoom).toBe(wemapCompanyPinZoom);
+		expect(badge?.type).toBe("symbol");
+		// The badge still tells the two sources apart, as the ring did.
+		expect(JSON.stringify(badge?.layout?.["icon-image"])).toContain(
+			"overture-place",
 		);
-		expect(
-			Number(layer("hue-companies-dot")?.paint?.["circle-stroke-width"]),
-		).toBeLessThan(3);
 	});
 });
 
@@ -209,7 +203,7 @@ describe("ward interaction", () => {
 			const layers = wemapHitLayers(allVisible, mode, false);
 			expect(layers).not.toContain("hue-companies-name");
 			expect(layers.some((layer) => layer.endsWith("-name"))).toBeFalse();
-			expect(layers).toContain("hue-companies-dot");
+			expect(layers).toContain("hue-companies-pin");
 		}
 	});
 	test("interiors stay selectable while either ward layer is on", () => {
@@ -243,8 +237,8 @@ describe("ward interaction", () => {
 	});
 
 	test("a point or line under the cursor beats the ward fill", () => {
-		expect(wemapPickHit(["hue-wards-hit", "hue-pois-dot"])).toBe(
-			"hue-pois-dot",
+		expect(wemapPickHit(["hue-wards-hit", "hue-pois-pin"])).toBe(
+			"hue-pois-pin",
 		);
 		expect(wemapPickHit(["hue-wards-hit"])).toBe("hue-wards-hit");
 		expect(wemapPickHit([undefined, "hue-roads-alley"])).toBe(
@@ -262,7 +256,7 @@ describe("ward interaction", () => {
 			companies: false,
 		});
 		expect(slow.some((id) => id.startsWith("hue-roads"))).toBe(false);
-		expect(slow).not.toContain("hue-companies-dot");
+		expect(slow).not.toContain("hue-companies-pin");
 		expect(slow).toContain("hue-wards-hit");
 		// With both ward layers off there is no ward to hit at all.
 		expect(

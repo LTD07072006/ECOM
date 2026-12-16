@@ -2,9 +2,11 @@
 
 import "wemap-gl-js/wemap-gl.css";
 import "../../app/styles/hue-market.css";
+import "../../app/styles/hue-map-icons.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocale } from "../../lib/i18n/provider";
-import { hueBasemapAttribution } from "./hue-basemap";
+import { HueMapModes } from "./HueMapModes";
+import { type HueMapMode, hueBasemapAttribution } from "./hue-basemap";
 import {
 	marketCategories,
 	marketCategoryCounts,
@@ -41,7 +43,7 @@ const copy = {
 		labelsToggle: "Bật, tắt nhãn địa danh",
 		categories: "Nhóm thị trường",
 		categoryHint:
-			"Chỉ hiện địa điểm có tên. Phân tích vẫn tính cả điểm chưa có tên. Vòng kinh doanh từ mức 13.",
+			"Chỉ hiện địa điểm có tên. Phân tích vẫn tính cả điểm chưa có tên. Biểu tượng theo ngành từ mức 12; điểm kinh doanh mẫu từ mức 13.",
 		labelsOn: "Nhãn: bật",
 		labelsOff: "Nhãn: tắt",
 		basemapToggle: "Đổi nền bản đồ",
@@ -81,7 +83,7 @@ const copy = {
 		labelsToggle: "Turn place labels on or off",
 		categories: "Market categories",
 		categoryHint:
-			"Only named places are shown. Analyses still count unnamed places. Business rings appear from zoom 13.",
+			"Only named places are shown. Analyses still count unnamed places. Industry pins appear from zoom 12, sample business sites from zoom 13.",
 		labelsOn: "Labels: on",
 		labelsOff: "Labels: off",
 		basemapToggle: "Change the basemap",
@@ -216,6 +218,7 @@ export function HueMap({
 	data,
 	visible,
 	selection,
+	touring = false,
 	onSelect,
 	opacity,
 	selectedCodes,
@@ -223,6 +226,8 @@ export function HueMap({
 	pointMode = "points",
 	hiddenCategories = [],
 	onMapReady,
+	mapMode: controlledMode,
+	onMapModeChange,
 	children,
 }: React.PropsWithChildren<MapProps>) {
 	const locale = useLocale();
@@ -231,8 +236,10 @@ export function HueMap({
 	const renderer = useRef<WemapRenderer | null>(null);
 	const onMapReadyRef = useRef(onMapReady);
 	const textRef = useRef(text);
+	const localeRef = useRef(locale);
 	onMapReadyRef.current = onMapReady;
 	textRef.current = text;
+	localeRef.current = locale;
 	const [status, setStatus] = useState<Status>("loading");
 	const [labels, setLabels] = useState(true);
 	const [basemap, setBasemap] = useState<Basemap>(
@@ -240,6 +247,21 @@ export function HueMap({
 	);
 	const [basemapStatus, setBasemapStatus] = useState<BasemapStatus>(
 		onlineBasemap ? "loading" : "idle",
+	);
+	/**
+	 * The mode switcher of §2.3: uncontrolled by default, so the map works on its
+	 * own, and driven by a parent (a tour, a shared link) when it passes `mapMode`.
+	 */
+	const [ownMode, setOwnMode] = useState<HueMapMode>("light");
+	const mapMode = controlledMode ?? ownMode;
+	const onMapModeChangeRef = useRef(onMapModeChange);
+	onMapModeChangeRef.current = onMapModeChange;
+	const changeMapMode = useCallback(
+		(next: HueMapMode) => {
+			if (controlledMode === undefined) setOwnMode(next);
+			onMapModeChangeRef.current?.(next);
+		},
+		[controlledMode],
 	);
 	const [hover, setHover] = useState<WemapHit | null>(null);
 	/**
@@ -298,6 +320,7 @@ export function HueMap({
 			visible: visibleRef.current,
 			pointMode: pointModeRef.current,
 			unnamedPoint: textRef.current.unnamedPoint,
+			locale: localeRef.current,
 			onHit: (event) => {
 				if (!cancelled) hit(event);
 			},
@@ -352,9 +375,15 @@ export function HueMap({
 		renderer.current?.setVisible(visible);
 	}, [visible]);
 
+	const wasTouring = useRef(false);
 	useEffect(() => {
-		if (status === "ready") renderer.current?.setSelection(selection);
-	}, [selection, status]);
+		if (status === "ready")
+			renderer.current?.setSelection(
+				selection,
+				!touring && !wasTouring.current,
+			);
+		wasTouring.current = touring;
+	}, [selection, status, touring]);
 
 	useEffect(() => {
 		if (status !== "ready") return;
@@ -373,23 +402,28 @@ export function HueMap({
 		if (status === "ready") renderer.current?.setPointMode(pointMode);
 	}, [pointMode, status]);
 
-	// The SDK popup is drawn outside React, so a locale switch has to reach it.
+	// The SDK popup and the hover card are drawn outside React, so a locale switch
+	// has to reach them both.
 	useEffect(() => {
-		if (status === "ready")
+		if (status === "ready") {
 			renderer.current?.setUnnamedPoint(text.unnamedPoint);
-	}, [text.unnamedPoint, status]);
+			renderer.current?.setLocale(locale);
+		}
+	}, [text.unnamedPoint, locale, status]);
 
-	const applyBasemap = useCallback(async (kind: Basemap) => {
+	const applyBasemap = useCallback(async (kind: Basemap, mode: HueMapMode) => {
 		const instance = renderer.current;
 		if (!instance) return;
 		if (kind === "local") {
 			setBasemapStatus("idle");
-			await instance.setBasemap("local");
+			await instance.setBasemap("local", mode);
 			return;
 		}
-		setBasemapStatus("loading");
+		// A mode switch repaints layers the renderer already fetched, so it is not
+		// a load; only a basemap that is still missing says so.
+		setBasemapStatus((current) => (current === "idle" ? current : "loading"));
 		try {
-			await instance.setBasemap("wemap");
+			await instance.setBasemap("wemap", mode);
 			setBasemapStatus("idle");
 		} catch {
 			setBasemapStatus("failed");
@@ -398,8 +432,8 @@ export function HueMap({
 
 	useEffect(() => {
 		if (status !== "ready") return;
-		void applyBasemap(basemap);
-	}, [applyBasemap, basemap, status]);
+		void applyBasemap(basemap, mapMode);
+	}, [applyBasemap, basemap, mapMode, status]);
 
 	const format = useMemo(() => {
 		const numbers = new Intl.NumberFormat(locale === "vi" ? "vi-VN" : "en-US", {
@@ -469,6 +503,8 @@ export function HueMap({
 
 	const fallbackText = status === "ready" ? null : text[status];
 	const showFallback = fallbackText !== null;
+	/** The mode strip needs a live SDK map; the switch and the retry stay below. */
+	const showModes = status === "ready";
 	const attribution: { label: string; href: string }[] = [
 		{
 			label: "© OpenStreetMap contributors · ODbL 1.0",
@@ -481,6 +517,7 @@ export function HueMap({
 		{ label: text.boundaries, href: attributionHrefs.boundaries },
 		{ label: text.populationSource, href: attributionHrefs.population },
 	];
+	// The footer remains visible even when a sheet or toolbox hides the mode strip.
 	if (basemap === "wemap" && basemapStatus === "idle")
 		attribution.push({
 			label: hueBasemapAttribution[locale],
@@ -557,6 +594,21 @@ export function HueMap({
 					}}
 				/>
 				{children}
+				{showModes ? (
+					<HueMapModes
+						footerCredit
+						mode={mapMode}
+						onModeChange={changeMapMode}
+						local={basemap === "local" || basemapStatus !== "idle"}
+						basemapStatus={
+							// Only 3D has something to explain when the vector is missing, so
+							// the strip stays compact in the other modes.
+							mapMode === "3d" && basemapStatus !== "idle"
+								? basemapStatus
+								: undefined
+						}
+					/>
+				) : null}
 			</div>
 			{facts && status === "ready" ? (
 				<div
@@ -747,7 +799,7 @@ export function HueMap({
 						<button
 							type="button"
 							className="hue-retry"
-							onClick={() => void applyBasemap("wemap")}
+							onClick={() => void applyBasemap("wemap", mapMode)}
 						>
 							{text.retry}
 						</button>

@@ -1,5 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import {
+	autoSurveyCenter,
+	centersKey,
+	consentedShareState,
 	decodeShareState,
 	defaultShareState,
 	encodeShareState,
@@ -277,5 +280,107 @@ describe("share-state validation", () => {
 		expect(query).not.toContain("&radius=");
 		expect(decodeShareState(query).state.radiusKm).toBeNull();
 		expect(decodeShareState(query).state.ward.opacity).toBe(0.82);
+	});
+});
+
+/** The place named by the live deep link: Chùa Huyền Không Sơn Thượng. */
+const pagoda = { lon: 107.4938092, lat: 16.4508253 };
+
+describe("share-state radius centre", () => {
+	const derive = (
+		search: string,
+		point: { lon: number; lat: number } | null = pagoda,
+	) => {
+		const { state } = decodeShareState(search);
+		return autoSurveyCenter({
+			radiusKm: state.radiusKm,
+			dataset: state.selection?.dataset ?? null,
+			explicitCenters: state.surveyCenters,
+			point,
+		});
+	};
+
+	test("the deep link's place becomes the centre of its radius", () => {
+		expect(derive("?sel=pois:node%2F5614454822&radius=5")).toEqual(pagoda);
+		expect(derive("?sel=companies:c1&radius=0.5")).toEqual(pagoda);
+	});
+
+	test("the band is 0.25–15 km; a hand-set radius stays manual", () => {
+		expect(derive("?sel=pois:p1&radius=0.25")).toEqual(pagoda);
+		expect(derive("?sel=pois:p1&radius=15")).toEqual(pagoda);
+		for (const radius of ["0.05", "0.24", "15.01", "50", "nonsense"])
+			expect(derive(`?sel=pois:p1&radius=${radius}`)).toBeNull();
+		expect(derive("?sel=pois:p1")).toBeNull();
+	});
+
+	test("a centre stated in the link always wins", () => {
+		expect(derive("?sel=pois:p1&radius=5&survey=107.6,16.4")).toBeNull();
+	});
+
+	test("only a place selection can seed the centre", () => {
+		expect(derive("?sel=roads:way%2F1&radius=5")).toBeNull();
+		expect(derive("?sel=wards:19753&radius=5")).toBeNull();
+		expect(derive("?radius=5")).toBeNull();
+	});
+
+	test("an unplaceable or invalid point derives nothing", () => {
+		expect(derive("?sel=pois:p1&radius=5", null)).toBeNull();
+		expect(
+			derive("?sel=pois:p1&radius=5", { lon: 200, lat: 16.45 }),
+		).toBeNull();
+		expect(
+			derive("?sel=pois:p1&radius=5", { lon: Number.NaN, lat: 16.45 }),
+		).toBeNull();
+	});
+
+	test("an invalid radius never invents a centre", () => {
+		expect(derive("?sel=pois:p1&radius=0")).toBeNull();
+		expect(derive("?sel=pois:p1&radius=-3")).toBeNull();
+		expect(derive("?sel=atlantis:1&radius=5")).toBeNull();
+	});
+});
+
+describe("share-state centre consent", () => {
+	const derived = () => {
+		const state = decodeShareState("?sel=pois:p1&radius=5").state;
+		return { ...state, surveyCenters: [pagoda] };
+	};
+
+	test("a centre derived from a link is not written back to the URL", () => {
+		const link = centersKey([], null);
+		const mirrored = consentedShareState(derived(), { shared: "", link });
+		const query = encodeShareState(mirrored);
+		expect(query).toContain("radius=5");
+		expect(query).toContain("sel=pois:p1");
+		expect(query).not.toContain("survey=");
+	});
+
+	test("a centred link keeps its own centre; a shared centre stays after consent", () => {
+		const query = "?survey=107.6,16.4&radius=5";
+		const link = centersKey(decodeShareState(query).state.surveyCenters, null);
+		const state = decodeShareState(query).state;
+		expect(
+			encodeShareState(consentedShareState(state, { shared: "", link })),
+		).toContain("survey=107.6,16.4");
+		const picked = { ...state, surveyCenters: [pagoda] };
+		expect(
+			encodeShareState(
+				consentedShareState(picked, {
+					shared: centersKey(picked.surveyCenters, null),
+					link,
+				}),
+			),
+		).toContain(`survey=${pagoda.lon},${pagoda.lat}`);
+	});
+
+	test("an unshared point-filter centre is stripped with the survey centres", () => {
+		const state = decodeShareState("?poicenter=107.6,16.4&poiradius=1").state;
+		const mirrored = consentedShareState(state, {
+			shared: "",
+			link: centersKey([], null),
+		});
+		const query = encodeShareState(mirrored);
+		expect(query).not.toContain("poicenter=");
+		expect(query).toContain("poiradius=1");
 	});
 });

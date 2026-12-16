@@ -25,12 +25,15 @@ export function FieldPanel({
 	selection,
 	onSelect,
 	onMap,
+	onDirections,
 }: {
 	work: ReturnType<typeof useFieldwork>;
 	data: Data;
 	selection: Selection | null;
 	onSelect: (s: Selection) => void;
 	onMap: () => void;
+	/** Optional map-directions seam; the sights panel falls back to an external link. */
+	onDirections?: (s: Selection) => void;
 }) {
 	const locale = useLocale();
 	const vi = locale === "vi";
@@ -72,7 +75,11 @@ export function FieldPanel({
 				/>
 			) : (
 				<>
-					<div className="hue-field-nav">
+					<div
+						className="hue-field-nav"
+						role="group"
+						aria-label={vi ? "Chủ đề khám phá" : "Discovery topics"}
+					>
 						{(Object.keys(topics) as (keyof typeof topics)[]).map((key) => (
 							<button
 								type="button"
@@ -103,22 +110,36 @@ export function FieldPanel({
 								? "Không thể cập nhật bộ nhớ thiết bị. Thay đổi chỉ có trong phiên này."
 								: "Device storage unavailable. Changes are session-only.")}
 					</p>
-					{topic === "sights" && (
+					{/*
+					 * Every panel stays mounted and is hidden with CSS instead, so a tab
+					 * switch keeps scroll position, saved stops and decoded photographs
+					 * and never flashes an empty frame.
+					 */}
+					<div className="hue-field-panel" hidden={topic !== "sights"}>
 						<Sights
 							{...common}
+							onDirections={onDirections}
 							onShow={(targets) => {
 								onShow(targets);
 								onMap();
 							}}
 						/>
-					)}
-					{topic === "food" && <FoodSurvey {...common} />}
-					{topic === "craft" && <CraftAtlas {...common} />}
-					{topic === "festival" && <HeritageCalendar {...common} />}
-					{topic === "river" && <RiverStudy {...common} />}
-					{topic === "passport" && (
+					</div>
+					<div className="hue-field-panel" hidden={topic !== "food"}>
+						<FoodSurvey {...common} />
+					</div>
+					<div className="hue-field-panel" hidden={topic !== "craft"}>
+						<CraftAtlas {...common} />
+					</div>
+					<div className="hue-field-panel" hidden={topic !== "festival"}>
+						<HeritageCalendar {...common} />
+					</div>
+					<div className="hue-field-panel" hidden={topic !== "river"}>
+						<RiverStudy {...common} />
+					</div>
+					<div className="hue-field-panel" hidden={topic !== "passport"}>
 						<Passport {...common} saved={saved} onChange={onChange} />
-					)}
+					</div>
 				</>
 			)}
 		</section>

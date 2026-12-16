@@ -98,6 +98,14 @@ const zoomMax = 22;
 const radiusMin = 0.05;
 const radiusMax = 50;
 
+/**
+ * A link may name a place and a radius without a centre: the place is then the
+ * centre of its own circle. Only this band auto-centres, so a radius the reader
+ * set by hand stays manual, and a centre stated in the link always wins.
+ */
+export const autoRadiusMinKm = 0.25;
+export const autoRadiusMaxKm = 15;
+
 export function defaultShareState(): ShareState {
 	return {
 		visible: {
@@ -189,6 +197,77 @@ function encodeValue(value: string): string {
 		.replace(/%2C/gi, ",")
 		.replace(/%3A/gi, ":")
 		.replace(/%3B/gi, ";");
+}
+
+/* ------------------------------------------------- radius centre from a link */
+
+export type AutoCenterInput = {
+	/** Analysis radius the link carries; null when it names none. */
+	radiusKm: number | null;
+	/** Dataset of the linked selection, which has to be a place. */
+	dataset: Dataset | null;
+	/** Centres the link states outright; those always win. */
+	explicitCenters: readonly Coordinates[];
+	/** Coordinates of the selection once its file has loaded. */
+	point: Coordinates | null;
+};
+
+/**
+ * The centre a radius link implies, or null when it implies none. Deriving here
+ * keeps the rule out of the hook and gives it one place to be tested.
+ */
+export function autoSurveyCenter({
+	radiusKm,
+	dataset,
+	explicitCenters,
+	point,
+}: AutoCenterInput): Coordinates | null {
+	if (explicitCenters.length) return null;
+	if (!validCoordinates(point)) return null;
+	if (dataset !== "pois" && dataset !== "companies") return null;
+	if (radiusKm === null || !inRange(radiusKm, autoRadiusMinKm, autoRadiusMaxKm))
+		return null;
+	return { lon: point.lon, lat: point.lat };
+}
+
+/* ---------------------------------------------------------- centre consent */
+
+/**
+ * Canonical key for the two centres a share can carry. Two states with the same
+ * key hold the same centres, so a comparison never depends on object identity.
+ */
+export function centersKey(
+	surveyCenters: readonly Coordinates[],
+	pointCenter: Coordinates | null,
+): string {
+	const circles = surveyCenters.map((center) => `${center.lon},${center.lat}`);
+	const filter = pointCenter ? `${pointCenter.lon},${pointCenter.lat}` : "";
+	return `${circles.join(";")}|${filter}`;
+}
+
+export type CenterConsent = {
+	/** Centres the reader agreed to share by pressing share. */
+	shared: string;
+	/** Centres the link already carried when it opened. */
+	link: string;
+};
+
+/**
+ * The state a history entry may hold: centres reach the URL only after the
+ * reader shares them, or when the link they opened already had them. A centre
+ * derived from the link's own selection is never written back this way.
+ */
+export function consentedShareState(
+	state: ShareState,
+	consent: CenterConsent,
+): ShareState {
+	const key = centersKey(state.surveyCenters, state.points.center);
+	if (key === consent.shared || key === consent.link) return state;
+	return {
+		...state,
+		surveyCenters: [],
+		points: { ...state.points, center: null },
+	};
 }
 
 /* ------------------------------------------------------------------- encode */

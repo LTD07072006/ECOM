@@ -121,7 +121,7 @@ test.describe("Huế desktop 1366x768", () => {
 			page,
 		}) => {
 			await openHue(page, "/hue", locale);
-			const field = page.locator(".hue-rail input[type='search']").first();
+			const field = page.locator("#hue-search").first();
 			await expect(field).toBeVisible();
 			const measured = await field.evaluate((el) => {
 				const input = el as HTMLInputElement;
@@ -242,9 +242,10 @@ test.describe("Huế language default", () => {
 		await page.setViewportSize(desktop);
 		await page.goto(`${base}/hue`);
 		await expect(page.locator(".hue-page")).toHaveAttribute("lang", "vi");
-		await expect(
-			page.locator(".hue-rail input[type='search']").first(),
-		).toHaveAttribute("placeholder", /Phú Xuân/);
+		await expect(page.locator("#hue-search").first()).toHaveAttribute(
+			"placeholder",
+			/Phú Xuân/,
+		);
 	});
 
 	test("an explicit English preference still wins", async ({ page }) => {
@@ -254,9 +255,10 @@ test.describe("Huế language default", () => {
 			.addCookies([{ name: "ecom_locale", value: "en", url: base }]);
 		await page.goto(`${base}/hue`);
 		await expect(page.locator(".hue-page")).toHaveAttribute("lang", "en");
-		await expect(
-			page.locator(".hue-rail input[type='search']").first(),
-		).toHaveAttribute("placeholder", /coffee/);
+		await expect(page.locator("#hue-search").first()).toHaveAttribute(
+			"placeholder",
+			/coffee/,
+		);
 	});
 
 	test("the lang query parameter still overrides the route default", async ({
