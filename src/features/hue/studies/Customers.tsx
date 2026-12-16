@@ -374,7 +374,7 @@ export function Customers({
 
 	return (
 		<>
-			<div className="study-grid">
+			<div className="study-grid hue-customers-grid">
 				<StudyMap
 					data={mapData}
 					visible={{ companies: false }}
