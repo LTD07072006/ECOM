@@ -15,6 +15,7 @@ import { PointDetail } from "./PointControls";
 import { kindLabel, pointProperties } from "./points";
 import { RoadDetail } from "./RoadControls";
 import { clippedLengthMeters, roadKindLabel } from "./roads";
+import { sightById } from "./sights-data";
 import { WardDetailMetric } from "./WardControls";
 import type { WardFilters } from "./wards";
 import {
@@ -109,6 +110,10 @@ export function focusLabel(
 	copy: WorkspaceCopy,
 ): string {
 	const props = featureProperties(selection.feature);
+	if (selection.dataset === "pois" && props.id) {
+		const sight = sightById(props.id);
+		if (sight) return sight.name[locale];
+	}
 	if (props.name) return props.name;
 	if (selection.dataset === "roads" && props.id)
 		return `${roadKindLabel(props.kind ?? "", locale)} · ${props.id}`;

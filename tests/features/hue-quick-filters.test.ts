@@ -12,8 +12,8 @@ import {
 import type { Data, Layer } from "../../src/features/hue/model";
 import {
 	poiAnchoredSights,
-	sights,
 	sightById,
+	sights,
 } from "../../src/features/hue/sights-data";
 import { wemapBounds } from "../../src/features/hue/wemap-map";
 import {
@@ -213,10 +213,12 @@ describe("quickFilterEntries", () => {
 		const extras = rows.filter(
 			(entry) => entry.feature.properties?.discoveryOnly,
 		);
-		// One published sight sits in the fixture; the catalogue adds both anchors
+		// One published sight sits in the fixture; the catalogue adds the four anchors
 		// the POI layer cannot hold, so the list is catalogue-sized, not layer-sized.
 		expect(published.map((entry) => entry.name)).toEqual(["Ngọ Môn"]);
 		expect(extras.map((entry) => entry.feature.properties?.id).sort()).toEqual([
+			"doi-vong-canh",
+			"ga-hue",
 			"ky-dai",
 			"lang-tu-duc",
 		]);

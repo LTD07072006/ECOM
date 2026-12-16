@@ -117,7 +117,7 @@ export const mapIcons: readonly MapIcon[] = [
 		...pinSize,
 	},
 	{ id: "pin-place", fill: "#175fc1", glyph: "disc", shape: "pin", ...pinSize },
-	// The nine published sights with a real photo: larger and gilded, so the city
+	// The published sights with a real photo: larger and gilded, so the city
 	// overview reads as a heritage map before any name is drawn.
 	{
 		id: "pin-landmark-featured",
