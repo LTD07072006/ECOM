@@ -2620,7 +2620,8 @@ paths:
         '200': {description: Session cleared.}
   /api/ai/chat:
     get:
-      summary: Check chat access for the current visitor without sending a prompt
+      summary: Check chat access for the current visitor without sending a
+        prompt
       responses:
         "200":
           description: Current access mode, private and not cached
@@ -2660,7 +2661,10 @@ paths:
             suggested follow-ups.
           content:
             application/x-ndjson:
-              schema: {type: string, description: "Start event, optional text previews, then final data or error."}
+              schema:
+                type: string
+                description: Start event, optional text previews, then final
+                  data or error.
             application/json:
               schema: {type: object}
         '400': {$ref: '#/components/responses/BadRequest'}
@@ -3104,14 +3108,19 @@ paths:
         '503': {$ref: '#/components/responses/Unavailable'}
   /api/hue/route:
     post:
-      summary: Calculate a Huế directions route to an allowlisted destination
+      summary: Calculate a Huế directions route to a published destination
+        record
       description: POST only and same-origin. The provider (WeMap Routing,
         driving profile), language and key are fixed on the server; a request
-        chooses a destination id and an origin, never a provider, profile or
-        key. A destination is a catalogued sight id or a published OSM object
-        id carrying coordinates inside the published city bounds. When routing
-        is unavailable the response is a dashed straight-line estimate instead
-        of a street route.
+        chooses a destination id and an origin, never a provider, profile, key
+        or destination point. The id is resolved on the server against the
+        current public Hue files — a catalogued sight id, a named POI id
+        (node|way|relation/N) or a published company record id (an OSM company
+        point or an Overture Place, overture/<uuid>). An id those records do not
+        carry is refused, and destination coordinates in the body are ignored,
+        so the destination can never be supplied by the caller. When routing is
+        unavailable the response is a dashed straight-line estimate instead of
+        a street route.
       requestBody:
         required: true
         content:
@@ -3121,11 +3130,15 @@ paths:
               required: [destinationId]
               additionalProperties: false
               properties:
-                destinationId: {type: string, maxLength: 64}
+                destinationId:
+                  type: string
+                  maxLength: 64
+                  description: A published sight id, named POI id or company
+                    record id; resolved on the server.
                 destination:
                   type: array
-                  description: GeoJSON order; required only for an OSM
-                    object id.
+                  description: Ignored. Sent by the place-card client only; the
+                    destination point always comes from the published record.
                   minItems: 2
                   maxItems: 2
                   items: {type: number}

@@ -9,7 +9,9 @@
  * body the visitor asked for.
  *
  * The server keeps the provider fixed (WeMap Routing, driving profile). A
- * client cannot name a provider, a profile or a key.
+ * client cannot name a provider, a profile or a key, and it cannot name a
+ * destination point either: a request carries a published record id, which the
+ * server resolves from the current `public/hue` files.
  */
 
 import type { Locale } from "../../lib/i18n/locale";
@@ -37,9 +39,10 @@ export const hueRouteMaxOriginKm = 60;
 
 /** Longest id accepted, so an over-long string cannot reach a lookup. */
 const maxIdLength = 64;
-const osmIdPattern = /^(?:node|way|relation)\/\d{1,12}$/;
 const allowedKeys = new Set([
 	"destinationId",
+	// Accepted from the panel and then ignored: a destination point is never
+	// read from the request. See `readHueRouteRequest`.
 	"destination",
 	"originId",
 	"origin",
@@ -101,7 +104,7 @@ export type HueRouteBody = {
 	origin?: HueRouteCoordinates;
 };
 
-function coordinatePair(value: unknown): HueRouteCoordinates | null {
+export function coordinatePair(value: unknown): HueRouteCoordinates | null {
 	if (!Array.isArray(value) || value.length !== 2) return null;
 	const longitude = Number(value[0]);
 	const latitude = Number(value[1]);
@@ -111,7 +114,7 @@ function coordinatePair(value: unknown): HueRouteCoordinates | null {
 	return [longitude, latitude];
 }
 
-function insideCity([longitude, latitude]: HueRouteCoordinates): boolean {
+export function hueRouteInsideCity([longitude, latitude]: HueRouteCoordinates) {
 	return (
 		longitude >= hueRouteBounds.west &&
 		longitude <= hueRouteBounds.east &&
@@ -162,15 +165,22 @@ export const hueRouteLineStyle = {
 	},
 } as const;
 
+/** The published-record lookup the server injects; `null` means unknown. */
+export type HueRouteDestinationResolver = (
+	id: string,
+) => HueRouteDestination | null;
+
 /**
- * Validates a request body. A catalogued id is resolved on the server, so the
- * coordinates a client sends for it are ignored; an OSM object id is accepted
- * only with coordinates inside the published city, and an origin is accepted
- * only as a preset or as a point inside the same bounds, close enough to the
- * destination to be a real Huế trip.
+ * Validates a request body. The destination is a published record id — a sight
+ * id, a published POI or a published company record — resolved by the server,
+ * which injects `resolve`. Any `destination` coordinates in the body are
+ * ignored, so a caller can never hand this endpoint a point of its own. An
+ * origin is accepted only as a preset or as a point inside the published city,
+ * close enough to the destination to be a real Huế trip.
  */
 export function readHueRouteRequest(
 	body: unknown,
+	resolve: HueRouteDestinationResolver,
 ): HueRouteRequest | HueRouteRequestError {
 	if (typeof body !== "object" || body === null || Array.isArray(body))
 		return { error: "shape" };
@@ -183,20 +193,13 @@ export function readHueRouteRequest(
 	const destinationId = rawId.trim();
 	if (!destinationId || destinationId.length > maxIdLength)
 		return { error: "destination" };
-
-	const sight = sightById(destinationId);
-	let destination: HueRouteDestination | null = null;
-	if (sight) {
-		destination = {
-			id: sight.id,
-			coordinates: [sight.lon, sight.lat],
-		};
-	} else if (osmIdPattern.test(destinationId)) {
-		const coordinates = coordinatePair(value.destination);
-		if (coordinates && insideCity(coordinates))
-			destination = { id: destinationId, coordinates };
-	}
-	if (!destination) return { error: "destination" };
+	const resolved = resolve(destinationId);
+	if (!resolved || !hueRouteInsideCity(resolved.coordinates))
+		return { error: "destination" };
+	const destination: HueRouteDestination = {
+		id: destinationId,
+		coordinates: resolved.coordinates,
+	};
 
 	const rawOriginId = value.originId;
 	let origin: HueRouteOrigin | null = null;
@@ -209,7 +212,8 @@ export function readHueRouteRequest(
 		origin = { id: preset.id, coordinates: preset.coordinates, custom: false };
 	} else {
 		const coordinates = coordinatePair(value.origin);
-		if (!coordinates || !insideCity(coordinates)) return { error: "origin" };
+		if (!coordinates || !hueRouteInsideCity(coordinates))
+			return { error: "origin" };
 		if (
 			hueRouteDistanceKm(coordinates, destination.coordinates) >
 			hueRouteMaxOriginKm

@@ -6,6 +6,7 @@ import {
 	createHueRouteClient,
 	formatHueRouteDuration,
 	formatHueRouteSummary,
+	type HueRouteDestination,
 	hueRouteBounds,
 	hueRouteDistanceKm,
 	hueRouteExternalUrl,
@@ -23,12 +24,23 @@ if (!truongTien || !ngoMon) throw new Error("sight catalogue changed");
 
 const centre: [number, number] = [truongTien.lon, truongTien.lat];
 
+/**
+ * The published-catalogue resolver the server injects. Here it stands in for
+ * the real public files, so the validator can be checked without a filesystem.
+ */
+function published(id: string): HueRouteDestination | null {
+	const sight = sights.find(
+		(candidate) => candidate.id === id || candidate.anchor.osm === id,
+	);
+	return sight ? { id, coordinates: [sight.lon, sight.lat] } : null;
+}
+
 function request(body: Record<string, unknown>) {
-	return readHueRouteRequest(body);
+	return readHueRouteRequest(body, published);
 }
 
 describe("hue route allowlist", () => {
-	test("resolves a sight by its public id without trusting client coordinates", () => {
+	test("resolves a sight by its public id and never from client coordinates", () => {
 		const parsed = request({
 			destinationId: "ngo-mon",
 			// A client-supplied point far from Ngọ Môn must not win.
@@ -54,30 +66,28 @@ describe("hue route allowlist", () => {
 		expect(parsed.destination.coordinates[0]).toBeCloseTo(anchor.lon, 6);
 	});
 
-	test("accepts a published OSM object id with bounded coordinates only", () => {
-		const parsed = request({
-			destinationId: "node/5614454822",
-			destination: [107.5787, 16.4545],
-			originId: "truong-tien",
-		});
+	test("asks the resolver for the trimmed id and uses its point", () => {
+		const asked: string[] = [];
+		const parsed = readHueRouteRequest(
+			{
+				destinationId: "  ngo-mon  ",
+				// Inside the city bounds on purpose: a point alone must never resolve.
+				destination: [107.5787, 16.4545],
+				originId: "truong-tien",
+			},
+			(id) => {
+				asked.push(id);
+				return { id, coordinates: [107.5787, 16.4545] };
+			},
+		);
+		expect(asked).toEqual(["ngo-mon"]);
 		expect("error" in parsed).toBe(false);
 		if ("error" in parsed) return;
-		expect(parsed.destination.id).toBe("node/5614454822");
 		expect(parsed.destination.coordinates).toEqual([107.5787, 16.4545]);
 	});
 
-	test("rejects an OSM id without coordinates", () => {
-		expect(
-			request({ destinationId: "node/5614454822", originId: "truong-tien" }),
-		).toEqual({ error: "destination" });
-	});
-
-	test("rejects coordinates outside the published city bounds", () => {
-		for (const destination of [
-			[105.85, 21.03], // Hà Nội
-			[hueRouteBounds.east + 0.01, 16.46],
-			[107.58, hueRouteBounds.south - 0.01],
-		]) {
+	test("rejects an id the published catalogue does not know, coordinates or not", () => {
+		for (const destination of [undefined, [107.5787, 16.4545]]) {
 			expect(
 				request({
 					destinationId: "node/5614454822",
@@ -88,7 +98,22 @@ describe("hue route allowlist", () => {
 		}
 	});
 
-	test("rejects ids outside the allowlist and malformed OSM ids", () => {
+	test("rejects a resolved destination outside the published city bounds", () => {
+		for (const coordinates of [
+			[105.85, 21.03], // Hà Nội
+			[hueRouteBounds.east + 0.01, 16.46],
+			[107.58, hueRouteBounds.south - 0.01],
+		] as [number, number][]) {
+			expect(
+				readHueRouteRequest(
+					{ destinationId: "ngo-mon", originId: "truong-tien" },
+					(id) => ({ id, coordinates }),
+				),
+			).toEqual({ error: "destination" });
+		}
+	});
+
+	test("rejects ids outside the allowlist and malformed ids", () => {
 		for (const destinationId of [
 			"secret-stop",
 			"node/abc",
@@ -112,6 +137,7 @@ describe("hue route allowlist", () => {
 			request({
 				destinationId: "ngo-mon",
 				originId: "truong-tien",
+				destination: [107.59, 16.47],
 				profile: "truck",
 				apiKey: "secret",
 			}),
@@ -120,7 +146,7 @@ describe("hue route allowlist", () => {
 
 	test("rejects a body that is not a plain object", () => {
 		for (const body of [null, undefined, [], "ngo-mon", 7]) {
-			expect(readHueRouteRequest(body)).toEqual({ error: "shape" });
+			expect(readHueRouteRequest(body, published)).toEqual({ error: "shape" });
 		}
 	});
 });

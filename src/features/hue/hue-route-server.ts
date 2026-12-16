@@ -1,65 +1,108 @@
 /**
  * Server side of `POST /api/hue/route`. The provider, profile and language are
- * fixed here; a request can choose a destination and an origin, never a
- * provider. The routing credential is read at request time and never leaves
- * this module: no coordinate, id or token is logged or echoed.
+ * fixed here; a request can choose a destination record and an origin, never a
+ * provider and never a destination point. The routing credential is read at
+ * request time and never leaves this module: no request body is logged, and an
+ * error never echoes a coordinate or an id.
+ *
+ * A destination id is resolved against the current `public/hue` files per
+ * process, not a database: the sights catalogue, every named POI and every
+ * published company record (OSM company points and Overture Places). An id the
+ * published files do not carry is unknown and is refused, so this endpoint can
+ * never be asked to route to a point the app did not publish.
  */
 
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { resolveRouteAssessment } from "../site-visit/route-assessment";
+import { requestWemapRoute } from "../site-visit/wemap-route-provider";
 import {
-	resolveRouteAssessment,
-	type WemapRouteLike,
-} from "../site-visit/route-assessment";
-import { wemapRoutingToken } from "../site-visit/wemap-config";
-import {
+	coordinatePair,
 	type HueRoute,
 	type HueRouteCoordinates,
+	type HueRouteDestination,
 	type HueRouteRequest,
+	type HueRouteRequestError,
 	hueRouteDistanceKm,
+	readHueRouteRequest,
 	toHueRoute,
 } from "./hue-routing";
+import { sights } from "./sights-data";
 
-const ROUTING_TIMEOUT_MS = 12_000;
-const PROFILE = "driving";
-const LANGUAGE = "vi";
+const datasetDir = join(process.cwd(), "public", "hue");
 
-let wemapSdkPromise: Promise<typeof import("wemap-gl-js")> | null = null;
+type PublishedFeature = {
+	properties?: { id?: unknown; name?: unknown; sample?: unknown } | null;
+	geometry?: { coordinates?: unknown } | null;
+};
 
-function loadWemapSdk() {
-	wemapSdkPromise ??= import("wemap-gl-js");
-	return wemapSdkPromise;
+async function readFeatures(file: string): Promise<PublishedFeature[]> {
+	const body = JSON.parse(await readFile(join(datasetDir, file), "utf8")) as {
+		features?: unknown;
+	};
+	return Array.isArray(body.features)
+		? (body.features as PublishedFeature[])
+		: [];
 }
 
-async function requestWemapRoute(
-	origin: HueRouteCoordinates,
-	target: HueRouteCoordinates,
-): Promise<WemapRouteLike> {
-	const token = wemapRoutingToken();
-	if (!token) throw new Error("WeMap routing is unavailable");
-	const { default: wemap } = await loadWemapSdk();
-	const provider = wemap.weRoutingProvider({ version: 2, apiKey: token });
-	let timeoutId: ReturnType<typeof setTimeout> | undefined;
-	try {
-		const routes = await Promise.race([
-			provider.getRoute([origin, target], {
-				profile: PROFILE,
-				language: LANGUAGE,
-				apiKey: token,
-			}),
-			new Promise<never>((_, reject) => {
-				timeoutId = setTimeout(
-					() => reject(new Error("Routing request timed out")),
-					ROUTING_TIMEOUT_MS,
-				);
-			}),
-		]);
-		const result = Array.isArray(routes)
-			? (routes[0] as WemapRouteLike | undefined)
-			: undefined;
-		if (!result) throw new Error("No route");
-		return result;
-	} finally {
-		if (timeoutId) clearTimeout(timeoutId);
+function publish(
+	index: Map<string, HueRouteDestination>,
+	features: readonly PublishedFeature[],
+	accept: (feature: PublishedFeature) => boolean,
+) {
+	for (const feature of features) {
+		const id = feature.properties?.id;
+		if (typeof id !== "string" || !id || !accept(feature)) continue;
+		// A sight keeps its published point when the same object id is listed.
+		if (index.has(id)) continue;
+		const coordinates = coordinatePair(feature.geometry?.coordinates);
+		if (coordinates) index.set(id, { id, coordinates });
 	}
+}
+
+function named({ properties }: PublishedFeature) {
+	const name = properties?.name;
+	return typeof name === "string" && name.trim() !== "";
+}
+
+async function buildDestinations() {
+	const [pois, companies] = await Promise.all([
+		readFeatures("pois.geojson"),
+		readFeatures("companies.geojson"),
+	]);
+	const index = new Map<string, HueRouteDestination>();
+	for (const sight of sights) {
+		const coordinates: HueRouteCoordinates = [sight.lon, sight.lat];
+		index.set(sight.id, { id: sight.id, coordinates });
+		index.set(sight.anchor.osm, { id: sight.anchor.osm, coordinates });
+	}
+	// The map hides an unnamed point, so it is not a place a visitor can route to.
+	publish(index, pois, named);
+	// `sample` marks a published company row; two review-only rows stay private.
+	publish(index, companies, (feature) => feature.properties?.sample === true);
+	return index;
+}
+
+let destinations: Promise<Map<string, HueRouteDestination>> | null = null;
+
+/**
+ * The routable ids of the current release, built once per process. A failed
+ * read is not cached, so the next request retries instead of staying broken.
+ */
+export function hueDestinations() {
+	destinations ??= buildDestinations().catch((cause: unknown) => {
+		destinations = null;
+		throw cause;
+	});
+	return destinations;
+}
+
+/** Shape and origin checks plus the published-record lookup for the id. */
+export async function resolveHueRouteRequest(
+	body: unknown,
+): Promise<HueRouteRequest | HueRouteRequestError> {
+	const catalog = await hueDestinations();
+	return readHueRouteRequest(body, (id) => catalog.get(id) ?? null);
 }
 
 /**
