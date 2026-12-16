@@ -33,7 +33,7 @@
 }
 
 .hue-detail-head:has(.hue-place-card) {
-	max-block-size: calc(100% - 3.25rem);
+	max-block-size: calc(100% - 2.25rem);
 	overflow-y: auto;
 }
 .hue-detail[data-sheet="collapsed"] .hue-detail-head {
