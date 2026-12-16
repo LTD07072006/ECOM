@@ -1,14 +1,15 @@
 import { describe, expect, test } from "bun:test";
 import type { StyleSpecification } from "maplibre-gl";
 import {
+	type HueBasemapStyle,
 	hueBasemapPalettes,
 	hueDarkFallbackPaint,
-	type HueBasemapStyle,
 	hueModeStyle,
 } from "../../src/features/hue/hue-basemap";
 import {
 	wemapDarkFillOpacity,
 	wemapDefaultFillOpacity,
+	wemapFillColorExpression,
 	wemapFillOpacity,
 	wemapLayers,
 	wemapWardFillOpacity,
@@ -154,6 +155,14 @@ describe("FIX-04 the choropleth yields to the dark canvas", () => {
 		}
 		// The clamp still applies: a nonsense number is the default, not dark mode.
 		expect(wemapWardFillOpacity(Number.NaN, "light")).toBe(wemapFillOpacity());
+	});
+
+	test("dark mode preserves the selected metric rather than flattening the atlas", () => {
+		expect(wemapFillColorExpression("dark")).toEqual([
+			"coalesce",
+			["get", "fillColor"],
+			"#334155",
+		]);
 	});
 
 	test("ward names turn light on a dark basemap, dark on a bright one", () => {

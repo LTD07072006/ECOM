@@ -93,8 +93,14 @@ export const wemapDefaultFillOpacity = 0.82;
  * Contract: an invalid colour here is an SDK style error, so decorators must
  * hand over a hex string.
  */
-export function wemapFillColorExpression(): WemapExpression {
-	return ["coalesce", ["get", "fillColor"], wemapPopulationExpression()];
+export function wemapFillColorExpression(
+	mode: HueMapMode = "light",
+): WemapExpression {
+	return [
+		"coalesce",
+		["get", "fillColor"],
+		mode === "dark" ? "#334155" : wemapPopulationExpression(),
+	];
 }
 
 /** Clamps the optional opacity prop; a missing or non-finite value is ignored. */
@@ -109,7 +115,7 @@ export function wemapFillOpacity(value?: number): number {
  * carry the reading, so the population fill drops to a faint wash instead of
  * painting bright bands over the dark canvas.
  */
-export const wemapDarkFillOpacity = 0.14;
+export const wemapDarkFillOpacity = 0.075;
 
 /** The ward fill a mode actually paints, from the opacity the page asked for. */
 export function wemapWardFillOpacity(
@@ -1965,7 +1971,7 @@ export async function createWemapRenderer(
 		map.setPaintProperty(
 			"hue-wards-fill",
 			"fill-color",
-			dark ? "#334155" : (wemapFillColorExpression() as never),
+			wemapFillColorExpression(basemapMode) as never,
 		);
 		for (const layer of [
 			"hue-roads-thoroughfare",

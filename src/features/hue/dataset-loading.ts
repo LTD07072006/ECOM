@@ -35,13 +35,7 @@ export const datasetGates: Partial<Record<DatasetKey, readonly DatasetKey[]>> =
 		roads: ["wards", "city"],
 	};
 
-/**
- * What the HTML asks the browser to start before any script runs: the two files
- * the road file waits on, and nothing else. The first paint needs the boundary
- * fill, hydration is hundreds of milliseconds away, and hinting a gated or an
- * already-ungated file would either jump the gate or put a download in front of
- * the boundaries. Kept in gate order — the test holds it to `datasetGates.roads`.
- */
+/** Only preload the two boundaries that gate the road layer. */
 export const datasetPreloadOrder: readonly DatasetKey[] =
 	datasetGates.roads ?? [];
 

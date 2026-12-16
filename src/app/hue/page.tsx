@@ -24,14 +24,7 @@ export default async function HuePage() {
 	const version = await layerVersion();
 	return (
 		<>
-			{/*
-			 * The boundary files start with the HTML, not after hydration. The road
-			 * file waits on both, so moving their discovery to the document moves the
-			 * whole chain. `crossOrigin="anonymous"` is the credentials mode the
-			 * client's `fetch` uses, so the hint is reused instead of downloaded twice.
-			 * Drawn from `datasetPreloadOrder`: gated files and the two layers that
-			 * already start on mount are deliberately absent.
-			 */}
+			{/* Match fetch credentials so hydration reuses both boundary responses. */}
 			{datasetPreloadUrls(version).map((href) => (
 				<link
 					key={href}
