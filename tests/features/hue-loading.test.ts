@@ -7,6 +7,8 @@ import {
 	datasetGates,
 	datasetMayStart,
 	datasetPaths,
+	datasetPreloadOrder,
+	datasetPreloadUrls,
 	datasetUrl,
 	loadDataset,
 	subscribeDataset,
@@ -121,6 +123,29 @@ describe("Huế dataset delivery", () => {
 			datasetUrl("/hue/roads.geojson", "abc", 1),
 		);
 		expect(datasetUrl("/hue/pois.geojson", "")).toBe("/hue/pois.geojson?v=");
+	});
+
+	test("the document preloads the boundary pair at the exact URL the first load asks for", () => {
+		const version = datasetVersion(digests("a"));
+		// A hint the fetch cannot reuse is a duplicate download, so this is the
+		// same `datasetUrl(path, version, 0)` the workspace subscribes with.
+		expect(datasetPreloadUrls(version)).toEqual([
+			datasetUrl(datasetPaths.wards, version),
+			datasetUrl(datasetPaths.city, version),
+		]);
+		// The gates are the single source of the order: boundaries first.
+		expect(datasetPreloadOrder).toEqual([...(datasetGates.roads ?? [])]);
+		// The 13 MB road file stays behind its gate; the two ungated layers keep
+		// starting on mount so they cannot queue in front of the boundaries.
+		const hinted = datasetPreloadUrls(version);
+		expect(hinted.filter((href) => href.includes("roads.geojson"))).toEqual([]);
+		expect(hinted).toHaveLength(2);
+		// A hint never carries a retry, which is a different URL by design.
+		expect(hinted.some((href) => href.includes("retry="))).toBe(false);
+		// A release moves the hints with the layers: no stale preload.
+		expect(
+			datasetPreloadUrls(datasetVersion({ ...digests("a"), roads: "b" })),
+		).not.toEqual(hinted);
 	});
 
 	test("boundaries and profiles settle before the detailed road file starts", () => {

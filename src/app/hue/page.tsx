@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "../styles/hue-workspace.css";
+import { datasetPreloadUrls } from "@/features/hue/dataset-loading";
 import { layerVersion } from "@/features/hue/dataset-version";
 import { wemapMapToken } from "@/features/site-visit/wemap-config";
 import { HueWorkspace } from "../../features/hue/HueWorkspace";
@@ -20,10 +21,30 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function HuePage() {
+	const version = await layerVersion();
 	return (
-		<HueWorkspace
-			version={await layerVersion()}
-			onlineBasemap={Boolean(wemapMapToken())}
-		/>
+		<>
+			{/*
+			 * The boundary files start with the HTML, not after hydration. The road
+			 * file waits on both, so moving their discovery to the document moves the
+			 * whole chain. `crossOrigin="anonymous"` is the credentials mode the
+			 * client's `fetch` uses, so the hint is reused instead of downloaded twice.
+			 * Drawn from `datasetPreloadOrder`: gated files and the two layers that
+			 * already start on mount are deliberately absent.
+			 */}
+			{datasetPreloadUrls(version).map((href) => (
+				<link
+					key={href}
+					rel="preload"
+					as="fetch"
+					crossOrigin="anonymous"
+					href={href}
+				/>
+			))}
+			<HueWorkspace
+				version={version}
+				onlineBasemap={Boolean(wemapMapToken())}
+			/>
+		</>
 	);
 }

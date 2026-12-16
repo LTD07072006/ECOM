@@ -35,6 +35,26 @@ export const datasetGates: Partial<Record<DatasetKey, readonly DatasetKey[]>> =
 		roads: ["wards", "city"],
 	};
 
+/**
+ * What the HTML asks the browser to start before any script runs: the two files
+ * the road file waits on, and nothing else. The first paint needs the boundary
+ * fill, hydration is hundreds of milliseconds away, and hinting a gated or an
+ * already-ungated file would either jump the gate or put a download in front of
+ * the boundaries. Kept in gate order — the test holds it to `datasetGates.roads`.
+ */
+export const datasetPreloadOrder: readonly DatasetKey[] =
+	datasetGates.roads ?? [];
+
+/**
+ * The hint hrefs. They must be byte-identical to what `subscribeDataset` asks
+ * for on its first attempt, or the preload is downloaded twice.
+ */
+export function datasetPreloadUrls(version: string): string[] {
+	return datasetPreloadOrder.map((key) =>
+		datasetUrl(datasetPaths[key], version),
+	);
+}
+
 /** True once every gated layer has finished, whether it loaded or failed. */
 export function datasetMayStart(key: DatasetKey, loads: LoadMap): boolean {
 	const gates = datasetGates[key];
