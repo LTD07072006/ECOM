@@ -135,9 +135,12 @@ describe("HUE-14 pinned industry sprites", () => {
 		expect(layerIds()).not.toContain("hue-pois-cluster-dot");
 	});
 
-	test("a company is a badge by source, drawn over the POI pins", () => {
+	test("a company is a badge from its clustered source, drawn over the POI pins", () => {
 		const badge = layer("hue-companies-pin");
-		expect(badge).toMatchObject({ type: "symbol", source: "hue-companies" });
+		expect(badge).toMatchObject({
+			type: "symbol",
+			source: "hue-companies-cluster",
+		});
 		expect(badge?.minzoom).toBe(wemapCompanyPinZoom);
 		expect(badge?.layout?.["icon-image"]).toEqual([
 			"match",
@@ -151,8 +154,11 @@ describe("HUE-14 pinned industry sprites", () => {
 		for (const id of ["pin-company-overture", "pin-company-osm"])
 			expect(expression).toContain(id);
 		expect(mapIconById("pin-company-osm")?.shape).toBe("badge");
-		// A badge overlaps: the sample stays visible inside a dense pin cloud.
-		expect(badge?.layout?.["icon-allow-overlap"]).toBe(true);
+		// FIX-03: 968 badges no longer overlap each other; the SDK folds them into
+		// bubbles above this zoom, and a placed badge keeps 4 px of room.
+		expect(badge?.layout?.["icon-allow-overlap"]).toBe(false);
+		expect(badge?.layout?.["icon-padding"]).toBe(4);
+		expect(JSON.stringify(badge?.filter)).toContain("point_count");
 		const ids = layerIds();
 		expect(ids.indexOf("hue-companies-pin")).toBeGreaterThan(
 			ids.indexOf("hue-pois-pin"),
@@ -329,7 +335,7 @@ describe("HUE-14 zoom ladder stays put", () => {
 		expect(wemapLabelZoom).toEqual({
 			wards: 8,
 			points: 13,
-			companies: 14,
+			companies: 15.5,
 			streets: 15,
 		});
 	});

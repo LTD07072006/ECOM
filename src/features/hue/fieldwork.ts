@@ -82,14 +82,70 @@ export function fitField(
 	map.fitBounds(bounds as never, { maxZoom, padding, duration: 0 });
 }
 
-const source = "hue-field";
-// One additional source keeps the two-centre survey and its URL independent.
-export function drawField(
-	map: WemapMap | null,
+const fieldSource = "hue-field";
+/** The comparison sites' own source: a pin edit never rewrites the survey. */
+export const hueSitesPinSourceId = "hue-sites-pins";
+
+type FieldLayer = Record<string, unknown> & { id: string };
+
+const fieldLayers: FieldLayer[] = [
+	{
+		id: "field-area",
+		type: "fill",
+		filter: ["==", ["geometry-type"], "Polygon"],
+		paint: { "fill-color": ["get", "color"], "fill-opacity": 0.12 },
+	},
+	{
+		id: "field-edge",
+		type: "line",
+		filter: ["!=", ["geometry-type"], "Point"],
+		paint: { "line-color": ["get", "color"], "line-width": 2 },
+	},
+	{
+		id: "field-points",
+		type: "circle",
+		filter: ["==", ["geometry-type"], "Point"],
+		paint: {
+			"circle-radius": 8,
+			"circle-color": ["get", "color"],
+			"circle-stroke-color": "white",
+			"circle-stroke-width": 2,
+		},
+	},
+];
+
+const sitesPinLayers: FieldLayer[] = [
+	{
+		id: "field-pin-circle",
+		type: "circle",
+		paint: {
+			"circle-radius": 13,
+			"circle-color": ["get", "color"],
+			"circle-stroke-color": "white",
+			"circle-stroke-width": 2,
+		},
+	},
+	{
+		id: "field-letters",
+		type: "symbol",
+		layout: {
+			"text-field": ["get", "letter"],
+			"text-font": ["Arial Bold"],
+			"text-size": 15,
+			"text-allow-overlap": true,
+		},
+		paint: { "text-color": "white" },
+	},
+];
+
+/** Creates one source with its layers on first use, then only replaces its data. */
+function drawSource(
+	map: WemapMap,
+	id: string,
 	data: GeoJSON.FeatureCollection,
+	layers: FieldLayer[],
 ) {
-	if (!map) return;
-	const existing = map.getSource(source) as
+	const existing = map.getSource(id) as
 		| { setData: (data: GeoJSON.FeatureCollection) => void }
 		| undefined;
 	if (existing) {
@@ -97,45 +153,39 @@ export function drawField(
 		return;
 	}
 	if (!data.features.length) return;
-	map.addSource(source, { type: "geojson", data });
-	const color = ["get", "color"];
-	const layers = [
-		{
-			id: "field-area",
-			type: "fill",
-			filter: ["==", ["geometry-type"], "Polygon"],
-			paint: { "fill-color": color, "fill-opacity": 0.12 },
-		},
-		{
-			id: "field-edge",
-			type: "line",
-			filter: ["!=", ["geometry-type"], "Point"],
-			paint: { "line-color": color, "line-width": 2 },
-		},
-		{
-			id: "field-points",
-			type: "circle",
-			filter: ["==", ["geometry-type"], "Point"],
-			paint: {
-				"circle-radius": ["case", ["has", "letter"], 13, 8],
-				"circle-color": color,
-				"circle-stroke-color": "white",
-				"circle-stroke-width": 2,
-			},
-		},
-		{
-			id: "field-letters",
-			type: "symbol",
-			filter: ["has", "letter"],
-			layout: {
-				"text-field": ["get", "letter"],
-				"text-font": ["Arial Bold"],
-				"text-size": 15,
-				"text-allow-overlap": true,
-			},
-			paint: { "text-color": "white" },
-		},
-	];
+	map.addSource(id, { type: "geojson", data });
 	for (const layer of layers)
-		map.addLayer({ ...layer, source } as Parameters<WemapMap["addLayer"]>[0]);
+		map.addLayer({ ...layer, source: id } as Parameters<
+			WemapMap["addLayer"]
+		>[0]);
+}
+
+/**
+ * Draws one fieldwork state: the survey rings and picked places on `hue-field`,
+ * the A/B/C comparison marks on `hue-sites-pins`. Two sources keep a pin edit
+ * from rewriting the survey, and neither touches the 30 444-segment road source.
+ */
+export function drawField(
+	map: WemapMap | null,
+	data: GeoJSON.FeatureCollection,
+) {
+	if (!map) return;
+	const pins = data.features.filter(
+		(feature) => feature.properties?.letter !== undefined,
+	);
+	const areas = data.features.filter(
+		(feature) => feature.properties?.letter === undefined,
+	);
+	drawSource(
+		map,
+		fieldSource,
+		{ type: "FeatureCollection", features: areas },
+		fieldLayers,
+	);
+	drawSource(
+		map,
+		hueSitesPinSourceId,
+		{ type: "FeatureCollection", features: pins },
+		sitesPinLayers,
+	);
 }

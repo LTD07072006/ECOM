@@ -183,6 +183,16 @@ type HuePaintValue =
 	| readonly HuePaintValue[]
 	| { readonly [key: string]: HuePaintValue };
 
+/**
+ * What a dark basemap paints a layer it has no role for. The proxied style names
+ * dozens of fill and line layers; the ones outside the six roles kept their own
+ * bright colour and left a pale patch on the dark canvas at mid zoom.
+ */
+export const hueDarkFallbackPaint = {
+	fill: "#111d2e",
+	line: "#293548",
+} as const;
+
 const hueWaterSourceLayers = new Set(["water", "waterway", "ocean", "lakes"]);
 const hueLandSourceLayers = new Set(["landuse", "landcover", "land"]);
 const hueRoadSourceLayers = new Set(["transportation", "aeroway"]);
@@ -279,6 +289,15 @@ function huePaintColor(value: HuePaintValue, color: string): HuePaintValue {
 	return hueRecolor(value, color);
 }
 
+/** The dark tone an unclassified layer takes, or null when it has no fill/line. */
+function hueDarkFallback(type: string, paintKey: string): string | null {
+	if (type === "fill" || paintKey.startsWith("fill-"))
+		return hueDarkFallbackPaint.fill;
+	if (type === "line" || paintKey.startsWith("line-"))
+		return hueDarkFallbackPaint.line;
+	return null;
+}
+
 /**
  * Recolours the proxied basemap for a mode. Sources are handed back untouched:
  * a mode never adds a style URL, a token or a third-party host.
@@ -297,7 +316,11 @@ export function hueModeStyle(
 			for (const [key, value] of Object.entries(paint)) {
 				if (!key.endsWith("-color")) continue;
 				const role = hueLayerRole(layer, key);
-				const color = role ? palette[role] : null;
+				const color = role
+					? palette[role]
+					: mode === "dark"
+						? hueDarkFallback(layer.type, key)
+						: null;
 				if (!color) continue;
 				recoloured ??= { ...paint };
 				recoloured[key] = huePaintColor(value as HuePaintValue, color);
