@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import type { StyleSpecification } from "maplibre-gl";
 import {
-	hueBasemapPalettes,
 	type HueBasemapStyle,
+	hueBasemapPalettes,
 	hueBuildingExtrusionLayer,
 	hueModeStyle,
 } from "../../src/features/hue/hue-basemap";
@@ -143,6 +143,10 @@ describe("street hierarchy", () => {
 		const casing = layer("hue-roads-casing");
 		expect(casing?.type).toBe("line");
 		expect(casing?.source).toBe("hue-roads");
+		// The SDK rejects zoom beneath an arithmetic operator.
+		expect(zoomStops(casing?.paint?.["line-width"])).toEqual(
+			zoomStops(layer("hue-roads-thoroughfare")?.paint?.["line-width"]),
+		);
 		// The same kinds the thoroughfare stroke draws, so the rim hugs its line.
 		expect(JSON.stringify(casing?.filter)).toBe(
 			JSON.stringify(layer("hue-roads-thoroughfare")?.filter),

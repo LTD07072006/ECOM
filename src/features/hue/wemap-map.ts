@@ -396,10 +396,11 @@ export function wemapClusterSpec(
 function widthByZoom(
 	zoomStops: [number, number][],
 	kindScale: number,
+	pad = 0,
 ): WemapExpression {
 	const expression: unknown[] = ["interpolate", ["linear"], ["zoom"]];
 	for (const [zoom, width] of zoomStops)
-		expression.push(zoom, width * kindScale);
+		expression.push(zoom, width * kindScale + pad);
 	return expression;
 }
 
@@ -691,11 +692,11 @@ export function wemapLayers(
 		lineLayer("hue-roads-casing", sources.roads, {
 			filter: ["in", ["get", "kind"], ["literal", thoroughfares]],
 			lineColor: ink.casing,
-			lineWidth: [
-				"+",
-				widthByZoom(thoroughfareWidths, thoroughfareScale),
+			lineWidth: widthByZoom(
+				thoroughfareWidths,
+				thoroughfareScale,
 				wemapRoadCasingPad,
-			] as WemapExpression,
+			),
 			opacity: 0.5,
 		}),
 		lineLayer("hue-roads-thoroughfare", sources.roads, {

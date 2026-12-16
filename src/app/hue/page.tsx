@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import "../styles/hue-workspace.css";
 import { datasetPreloadUrls } from "@/features/hue/dataset-loading";
 import { layerVersion } from "@/features/hue/dataset-version";
@@ -21,11 +22,16 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function HuePage() {
-	const version = await layerVersion();
+	const [version, request] = await Promise.all([layerVersion(), headers()]);
+	// Client transitions already have a shared layer cache; hints would bypass it.
+	const preload =
+		request.get("sec-fetch-dest") === "document"
+			? datasetPreloadUrls(version)
+			: [];
 	return (
 		<>
 			{/* Match fetch credentials so hydration reuses both boundary responses. */}
-			{datasetPreloadUrls(version).map((href) => (
+			{preload.map((href) => (
 				<link
 					key={href}
 					rel="preload"

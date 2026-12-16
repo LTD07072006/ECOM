@@ -1,5 +1,29 @@
 import { expect, test } from "@playwright/test";
+
 const url = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000";
+test("Huế atlas to map retains the ward and reuses all four healthy layers", async ({
+	page,
+}) => {
+	const files: string[] = [];
+	page.on("request", (request) => {
+		const path = new URL(request.url()).pathname;
+		if (path.endsWith(".geojson")) files.push(path);
+	});
+	await page.goto(`${url}/hue/atlas?sel=wards:19815`);
+	await page.locator('.study-actions a[href^="/hue?"]').click();
+	await expect(page.locator(".hue-detail")).toContainText("An Cựu", {
+		timeout: 30000,
+	});
+	await expect(
+		page.locator("[aria-labelledby=hue-layers-heading]"),
+	).toContainText("30.444 / 30.444", { timeout: 30000 });
+	expect(files.sort()).toEqual(
+		["city", "companies", "pois", "roads", "wards"].map(
+			(key) => `/hue/${key}.geojson`,
+		),
+	);
+});
+
 const pages = ["atlas", "customers", "compare", "fieldwork", "heritage"];
 for (const [width, height, locale] of [
 	[1366, 768, "vi"],
