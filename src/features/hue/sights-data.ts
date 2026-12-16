@@ -6,13 +6,16 @@
  * whose subject was checked by opening the downloaded file. Coordinates are
  * the OSM object's point, not a surveyed entrance: the marker is a label.
  *
- * Eleven records, nine of them anchored in the published `pois.geojson`
- * snapshot (03/12/2026). Kỳ Đài and Lăng Tự Đức have no POI in that snapshot,
- * so their OSM coordinates live here and are marked `inPois: false` rather
- * than being mixed into the analysis layers.
+ * Sixteen records: eleven whose photograph ships in `public/hue/sights/` and
+ * five bonus landmarks whose photograph ships in `public/hue/media/` (their id
+ * is that shelf's key). Twelve are anchored in the published `pois.geojson`
+ * snapshot (03/12/2026). Kỳ Đài, Lăng Tự Đức, Ga Huế and Đồi Vọng Cảnh have no
+ * POI in that snapshot, so their OSM coordinates live here and are marked
+ * `inPois: false` rather than being mixed into the analysis layers.
  */
 
 import type { Locale } from "../../lib/i18n/locale";
+import { mediaPhoto } from "./media";
 import type { Data, Selection } from "./model";
 import { featureProperties } from "./workspace-data";
 
@@ -25,7 +28,11 @@ export type SightKind =
 	| "palace"
 	| "museum"
 	| "tomb"
-	| "market";
+	| "market"
+	| "church"
+	| "station"
+	| "hill"
+	| "lagoon";
 
 export type SightSource = {
 	label: Record<Locale, string>;
@@ -134,6 +141,35 @@ const osm = (object: string): SightSource => ({
 	},
 	url: `https://www.openstreetmap.org/${object}`,
 });
+
+/** The Commons file page the credit already links, usable as a cited source. */
+function commonsSource(photo: SightPhoto): SightSource {
+	const title = photo.commons.replace(/^File:/, "");
+	return {
+		label: {
+			vi: `Wikimedia Commons · ${title}`,
+			en: `Wikimedia Commons · ${title}`,
+		},
+		url: photo.page,
+	};
+}
+
+/**
+ * The five bonus landmarks ship on the `/hue/media` shelf and their record id
+ * is that shelf's key. Reading the same credit row the cards read keeps one
+ * authority for author, licence, pixel size and the recorded change.
+ */
+function landmarkPhoto(key: string): SightPhoto {
+	const photo = mediaPhoto(key);
+	if (!photo) throw new Error(`/hue/media/credits.json has no ${key}.webp`);
+	return photo;
+}
+
+const huyenKhongPhoto = landmarkPhoto("huyen-khong-son-thuong");
+const phuCamPhoto = landmarkPhoto("phu-cam");
+const gaHuePhoto = landmarkPhoto("ga-hue");
+const doiVongCanhPhoto = landmarkPhoto("doi-vong-canh");
+const phaTamGiangPhoto = landmarkPhoto("pha-tam-giang");
 
 export const sights: readonly Sight[] = [
 	{
@@ -617,6 +653,197 @@ export const sights: readonly Sight[] = [
 		],
 		sources: [osm("way/161714451"), sources.dongBaPhoto],
 	},
+	{
+		id: "huyen-khong-son-thuong",
+		name: {
+			vi: "Chùa Huyền Không Sơn Thượng",
+			en: "Huyền Không Sơn Thượng pagoda",
+		},
+		kind: "pagoda",
+		ward: "19774",
+		lon: 107.4938092,
+		lat: 16.4508253,
+		anchor: { osm: "node/5614454822", inPois: true },
+		photo: huyenKhongPhoto,
+		facts: [
+			{
+				vi: "OSM ghi node/5614454822 là place_of_worship, religion=buddhist, name:vi “Chùa Huyền Không Sơn Thượng”.",
+				en: "OSM tags node/5614454822 as place_of_worship, religion=buddhist, name:vi “Chùa Huyền Không Sơn Thượng”.",
+				source: 0,
+			},
+			{
+				vi: "Lớp POI đã phát hành giữ tên La-tinh “Huyen Khong Son Thuong Pagoda”; thẻ này hiện tên tiếng Việt, tên gốc ở lại đây.",
+				en: "The published POI layer keeps the romanised name “Huyen Khong Son Thuong Pagoda”; the card shows the Vietnamese name and the source name stays here.",
+				source: 0,
+			},
+			{
+				vi: "Còn một điểm trùng tên node/5621121121 (name:en “Huyen Khong Son Thuong - Theravada Pagoda”); mục này chỉ neo vào node/5614454822.",
+				en: "A same-named node/5621121121 (name:en “Huyen Khong Son Thuong - Theravada Pagoda”) also exists; this record anchors on node/5614454822 only.",
+				source: 0,
+			},
+			{
+				vi: "Không phải Chùa Huyền Không Sơn Hạ ở 3 Lê Quý Đôn, Phường Thuận Hóa (way/632173201) — một ngôi chùa khác cùng tên trong phố.",
+				en: "Not the Chùa Huyền Không Sơn Hạ at 3 Lê Quý Đôn, Thuận Hóa ward (way/632173201), a different same-named pagoda in town.",
+				source: 1,
+			},
+			{
+				vi: "Ảnh chụp chính điện nhìn từ sân vườn bonsai; tác giả Lê Thy, giấy phép CC BY 3.0.",
+				en: "The photograph shows the main hall from the bonsai garden; Lê Thy, CC BY 3.0.",
+				source: 2,
+			},
+		],
+		sources: [
+			osm("node/5614454822"),
+			osm("way/632173201"),
+			commonsSource(huyenKhongPhoto),
+		],
+	},
+	{
+		id: "phu-cam",
+		name: {
+			vi: "Nhà thờ Phủ Cam",
+			en: "Phủ Cam Cathedral",
+		},
+		kind: "church",
+		ward: "19789",
+		lon: 107.5877342,
+		lat: 16.4526467,
+		anchor: { osm: "way/118792054", inPois: true },
+		photo: phuCamPhoto,
+		facts: [
+			{
+				vi: "OSM ghi way/118792054 là building=cathedral, denomination=roman_catholic, name “Nhà Thờ Phủ Cam”, name:en “Immaculate Heart of Mary Cathedral”, địa chỉ 1 Đoàn Hữu Trưng.",
+				en: "OSM tags way/118792054 as building=cathedral, denomination=roman_catholic, name “Nhà Thờ Phủ Cam”, name:en “Immaculate Heart of Mary Cathedral”, at 1 Đoàn Hữu Trưng.",
+				source: 0,
+			},
+			{
+				vi: "Không phải Nhà thờ Dòng Chúa Cứu Thế Huế ở 142 Nguyễn Khuyến (way/1172894102), một nhà thờ Công giáo khác trong thành phố.",
+				en: "Not the Redemptorist Church of Huế at 142 Nguyễn Khuyến (way/1172894102), a different Catholic church in the city.",
+				source: 1,
+			},
+			{
+				vi: "Ảnh chụp mặt tiền hai tháp chuông năm 2024; tác giả Chainwit., giấy phép CC BY 4.0.",
+				en: "The photograph shows the twin-towered façade in 2024; Chainwit., CC BY 4.0.",
+				source: 2,
+			},
+		],
+		sources: [
+			osm("way/118792054"),
+			osm("way/1172894102"),
+			commonsSource(phuCamPhoto),
+		],
+	},
+	{
+		id: "ga-hue",
+		name: { vi: "Ga Huế", en: "Huế Railway Station" },
+		kind: "station",
+		ward: "19789",
+		lon: 107.5780522,
+		lat: 16.4564476,
+		anchor: { osm: "way/175063593", inPois: false },
+		photo: gaHuePhoto,
+		facts: [
+			{
+				vi: "OSM ghi way/175063593 là building=train_station với name:vi “Ga Huế”, name:en “Hue Railway Station” và kiến trúc thuộc địa Pháp.",
+				en: "OSM tags way/175063593 as building=train_station with name:vi “Ga Huế”, name:en “Hue Railway Station” and French colonial architecture.",
+				source: 0,
+			},
+			{
+				vi: "Lớp POI đã phát hành không có ga này, nên mục chỉ nằm trong lớp khám phá (discoveryOnly), không vào lớp phân tích.",
+				en: "The published POI layer has no such station, so this record stays in the discovery layer (discoveryOnly) and never enters the analysis layers.",
+				source: 0,
+			},
+			{
+				vi: "Còn một điểm khác cùng tên node/14101154794 ở Phú Quốc; mục này không phải điểm đó.",
+				en: "A different same-named point node/14101154794 sits on Phú Quốc; this record is not that point.",
+				source: 1,
+			},
+			{
+				vi: "Ảnh chụp mặt tiền màu hồng của ga năm 2010; tác giả CEphoto, Uwe Aranas, giấy phép CC BY-SA 3.0.",
+				en: "The photograph shows the station's pink façade in 2010; CEphoto, Uwe Aranas, CC BY-SA 3.0.",
+				source: 2,
+			},
+		],
+		sources: [
+			osm("way/175063593"),
+			osm("node/14101154794"),
+			commonsSource(gaHuePhoto),
+		],
+	},
+	{
+		id: "doi-vong-canh",
+		name: { vi: "Đồi Vọng Cảnh", en: "Vọng Cảnh hill" },
+		kind: "hill",
+		ward: "19813",
+		lon: 107.5639447,
+		lat: 16.4283613,
+		anchor: { osm: "way/1075018793", inPois: false },
+		photo: doiVongCanhPhoto,
+		facts: [
+			{
+				vi: "OSM ghi way/1075018793 là landuse=forest, attraction=tourism, name:vi “Đồi Vọng Cảnh”.",
+				en: "OSM tags way/1075018793 as landuse=forest, attraction=tourism, name:vi “Đồi Vọng Cảnh”.",
+				source: 0,
+			},
+			{
+				vi: "Lớp POI đã phát hành không có đồi này, nên mục chỉ nằm trong lớp khám phá (discoveryOnly), không vào lớp phân tích.",
+				en: "The published POI layer has no such hill, so this record stays in the discovery layer (discoveryOnly) and never enters the analysis layers.",
+				source: 0,
+			},
+			{
+				vi: "Không phải khách sạn “Vọng cảnh” (node/4247558393, tourism=hotel) — điểm duy nhất trong lớp POI mang tên gần giống.",
+				en: "Not the “Vọng cảnh” hotel (node/4247558393, tourism=hotel), the only POI row whose name comes close.",
+				source: 1,
+			},
+			{
+				vi: "Ảnh chụp năm 1992; bản gốc chỉ rộng 500 px nên tệp giữ nguyên khổ đó thay vì phóng to; giấy phép CC0.",
+				en: "The photograph dates from 1992; the original is only 500 px wide, so the file keeps that size rather than upscaling; licence CC0.",
+				source: 2,
+			},
+		],
+		sources: [
+			osm("way/1075018793"),
+			osm("node/4247558393"),
+			commonsSource(doiVongCanhPhoto),
+		],
+	},
+	{
+		id: "pha-tam-giang",
+		name: { vi: "Phá Tam Giang", en: "Tam Giang lagoon" },
+		kind: "lagoon",
+		ward: "19873",
+		lon: 107.5600626,
+		lat: 16.589672,
+		anchor: { osm: "node/5285085021", inPois: true },
+		photo: phaTamGiangPhoto,
+		facts: [
+			{
+				vi: "OSM ghi node/5285085021 với name “Phá Tam Giang”, tourism=attraction; lớp POI xếp điểm vào Phường Phong Quảng.",
+				en: "OSM tags node/5285085021 with name “Phá Tam Giang”, tourism=attraction; the POI layer places the point in Phong Quảng ward.",
+				source: 0,
+			},
+			{
+				vi: "Điểm neo là một điểm trên đầm phá, không phải đường bao diện tích của đầm.",
+				en: "The anchor is one point on the lagoon, not the outline of its area.",
+				source: 0,
+			},
+			{
+				vi: "Còn một điểm khác node/6181892185 (“Tam giang lagoon”, tourism=viewpoint) ở toạ độ khác; mục này neo vào node/5285085021.",
+				en: "Another row node/6181892185 (“Tam giang lagoon”, tourism=viewpoint) sits at a different point; this record anchors on node/5285085021.",
+				source: 1,
+			},
+			{
+				vi: "Ảnh chụp từ máy bay trên đường bay Phú Bài – Nội Bài năm 2018; tác giả Christophe95, giấy phép CC BY-SA 4.0.",
+				en: "The photograph was taken from a plane on the Phú Bài – Nội Bài route in 2018; Christophe95, CC BY-SA 4.0.",
+				source: 2,
+			},
+		],
+		sources: [
+			osm("node/5285085021"),
+			osm("node/6181892185"),
+			commonsSource(phaTamGiangPhoto),
+		],
+	},
 ];
 
 /** Records whose map point comes from the published POI snapshot. */
@@ -710,4 +937,8 @@ export const kindLabels: Record<SightKind, Record<Locale, string>> = {
 	museum: { vi: "Bảo tàng", en: "Museum" },
 	tomb: { vi: "Lăng", en: "Royal tomb" },
 	market: { vi: "Chợ", en: "Market" },
+	church: { vi: "Nhà thờ", en: "Church" },
+	station: { vi: "Ga tàu", en: "Railway station" },
+	hill: { vi: "Đồi", en: "Hill" },
+	lagoon: { vi: "Đầm phá", en: "Lagoon" },
 };

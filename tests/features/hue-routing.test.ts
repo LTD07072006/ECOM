@@ -87,10 +87,12 @@ describe("hue route allowlist", () => {
 	});
 
 	test("rejects an id the published catalogue does not know, coordinates or not", () => {
+		// way/632173201 (Chùa Huyền Không Sơn Hạ) is a published POI but not a
+		// sight, so the route allowlist must still refuse it.
 		for (const destination of [undefined, [107.5787, 16.4545]]) {
 			expect(
 				request({
-					destinationId: "node/5614454822",
+					destinationId: "way/632173201",
 					destination,
 					originId: "truong-tien",
 				}),

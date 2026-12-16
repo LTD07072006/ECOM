@@ -97,6 +97,9 @@ export function SightPhoto({ id }: { id: string }) {
 				decoding="async"
 			/>
 			<figcaption>
+				{/* The card title can be the source's romanised name; the sight record
+				    always states the Vietnamese one. */}
+				<strong>{sight.name[locale]}</strong>
 				<a href={photo.page} target="_blank" rel="noopener noreferrer">
 					{copy.photoFile}: {photo.commons}
 				</a>
