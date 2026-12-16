@@ -1,0 +1,993 @@
+"use client";
+
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import "./fieldwork.css";
+import { formatNumber } from "../../../lib/i18n";
+import type { Locale } from "../../../lib/i18n/locale";
+import {
+	createHueRouteClient,
+	formatHueRouteSummary,
+	hueRoutePresets,
+} from "../hue-routing";
+import { formatDistance } from "../map-tools";
+import type { Selection } from "../model";
+import { pointProperties } from "../points";
+import { formatMeters, roadKindLabel, surfaceLabel } from "../roads";
+import {
+	corridorNamed,
+	corridorsMissing,
+	type FieldCorridor,
+	fieldCorridors,
+	fieldworkScanKm,
+	stopCandidates,
+} from "./fieldwork-corridor";
+import {
+	addFieldStop,
+	canStop,
+	fieldPlanKey,
+	fieldPlanSummary,
+	type FieldPlanRow,
+	type FieldRouteOutcome,
+	type FieldStop,
+	missingFieldTasks,
+	moveFieldStop,
+	readFieldPlan,
+	removeFieldStop,
+	requestFieldRoute,
+	resolveFieldPlan,
+	setFieldStop,
+	writeFieldPlan,
+} from "./fieldwork-plan";
+import { StudyMap } from "./StudyMap";
+import { demoCenters, type StudyProps } from "./study";
+
+const copy = {
+	vi: {
+		panelLabel: "Đường tiếp cận và phiếu thực địa",
+		mapLabel: "Bản đồ hành lang qua cầu và các điểm dừng thực địa",
+		corridorHeading: "Chọn cầu và hai đầu cầu",
+		corridorLede:
+			"Hình học cầu lấy từ các đoạn đường cùng tên trong lớp đường, gồm cả đường dẫn lên cầu. Khoảng cách dưới đây là đường thẳng giữa hai đỉnh xa nhau nhất, không phải chiều dài công bố của công trình.",
+		roadsGate: "Chưa tải lớp đường nên chưa đọc được cầu, phố và kiệt.",
+		roadsGateAction: "Tải lớp đường",
+		poisGate: "Chưa tải lớp điểm nên chưa đếm được điểm quanh đầu cầu.",
+		noCorridors: "Lớp đường không có hình học cho cầu nào trong danh sách.",
+		missingBridges: (names: string) =>
+			`Thiếu hình học: ${names}. Không đo và không suy chiều dài.`,
+		span: "Khoảng cách thẳng",
+		spanCounts: (segments: string, vertices: string) =>
+			`đoạn: ${segments} · đỉnh: ${vertices}`,
+		endNorth: "Đầu bắc",
+		endSouth: "Đầu nam",
+		endRadius: (radius: string) =>
+			`Bán kính đọc dữ liệu ${radius} quanh mỗi đầu cầu`,
+		roadHeading: "Phố và kiệt trong bán kính",
+		roadName: "Tên đường",
+		roadKind: "Loại",
+		roadDistance: "Cách đầu cầu",
+		roadSurface: "Mặt đường",
+		noRoads: "Không có đoạn đường có tên trong bán kính này.",
+		unnamed: (count: string) => `Đoạn không có tên không hiển thị: ${count}.`,
+		alleyNote:
+			"Nhãn kiệt không nói được tải trọng hay xe tải có vào được; phải ghi tại chỗ.",
+		poiHeading: "Điểm quanh mỗi đầu cầu",
+		poiTotal: "Toàn bộ điểm",
+		poiNamed: "Trong đó có tên",
+		poiNote:
+			"Đếm trên lớp điểm phân tích, gồm cả điểm không tên; chỉ điểm có tên mới thành điểm dừng và điểm đến của tuyến.",
+		candidateHeading: "Gợi ý điểm dừng",
+		candidateAdd: "Thêm",
+		candidateAdded: "Đã thêm",
+		candidateEmpty:
+			"Chưa có điểm có tên trong hai đầu cầu. Phóng to bản đồ và chọn trực tiếp.",
+		selectionAdd: "Thêm điểm đang chọn trên bản đồ",
+		selectionNone: "Chưa chọn điểm nào có tên trên bản đồ.",
+		planHeading: "Điểm dừng theo thứ tự",
+		planEmpty:
+			"Chưa có điểm dừng. Thêm từ gợi ý hoặc từ bản đồ; thứ tự là thứ tự đi thực địa.",
+		planMissing: (count: string) =>
+			`${count} điểm đã lưu không còn trong lớp điểm đang tải nên không hiện.`,
+		planFull: (limit: number) => `Đã đủ ${limit} điểm; bỏ bớt trước khi thêm.`,
+		stopNumber: "Điểm",
+		up: "Lên",
+		down: "Xuống",
+		remove: "Bỏ",
+		route: "Tuyến",
+		checkHeading: "Phiếu kiểm tra tại chỗ",
+		checkLede:
+			"Đánh dấu chỉ khi đã đứng tại điểm. Phiếu ở lại thiết bị này; không có gì được gửi đi.",
+		entrance: "Đã thấy lối vào",
+		parking: "Đã thấy chỗ dừng hoặc quay xe",
+		delivery: "Khung giờ giao hàng ghi tại chỗ",
+		deliveryPlaceholder: "Ví dụ: 7–9h các ngày thường",
+		notes: "Ghi chú tại chỗ",
+		notesPlaceholder: "Biển hiệu, bậc thềm, chỗ đỗ, người liên hệ…",
+		left: (count: string) => `còn thiếu ${count} mục`,
+		complete: "đủ mục",
+		routeHeading: "Tuyến thực tế hay đường thẳng",
+		routeLede:
+			"Điểm đến là một điểm đã công bố, không phải toạ độ tự do. Điểm xuất phát chỉ được gửi khi bạn đồng ý; không có định vị thiết bị.",
+		origin: "Điểm xuất phát",
+		originPreset: "Mốc công khai",
+		originCentre: "đầu cầu",
+		originScan: "điểm quét",
+		consent:
+			"Tôi đồng ý gửi điểm xuất phát và mã điểm đến tới dịch vụ tính tuyến của WeMap.",
+		consentOff: "Chưa đồng ý thì chỉ xem được khoảng cách thẳng, không gửi gì.",
+		consentFirst: "Đồng ý gửi điểm xuất phát trước khi tính tuyến.",
+		routeTarget: "Điểm đến",
+		routeTargetNone: "Chọn một điểm dừng để tính tuyến.",
+		routeAsk: "Tính tuyến",
+		routeBusy: "Đang hỏi dịch vụ tính tuyến…",
+		routeLive: "Tuyến thực tế",
+		routeEstimate: "Đường thẳng, chưa có tuyến thực tế",
+		routeEstimateNote:
+			"Đây là đường chim bay nét đứt, không phải lộ trình đường phố. Không có vùng 15 phút và không suy thời gian đi.",
+		routeError:
+			"Dịch vụ tính tuyến không trả lời. Vẫn xem được khoảng cách thẳng và mở bản đồ ngoài.",
+		routeBlockedConsent: "Chưa đồng ý nên không gửi.",
+		routeBlockedOrigin: "Điểm xuất phát nằm ngoài phạm vi thành phố Huế.",
+		routeBlockedDestination: "Điểm đến chưa có mã công bố.",
+		routeAgain: "Thử lại",
+		routeExternal: "Mở bản đồ ngoài",
+		routeNoConsentLine:
+			"Chưa tính tuyến: bảng dưới chỉ là khoảng cách thẳng giữa hai điểm.",
+		summaryHeading: "Tổng hợp cục bộ và hỗ trợ",
+		summaryLede:
+			"Bản nháp chỉ nằm trên thiết bị này. Sao chép để dán vào biên bản hoặc gửi cho người phụ trách; trang không tự nộp khảo sát hay yêu cầu.",
+		summaryEmpty: "Thêm ít nhất một điểm dừng để có bản tổng hợp.",
+		summaryCopy: "Sao chép bản nháp",
+		summaryCopied: "Đã sao chép.",
+		summaryCopyFailed:
+			"Trình duyệt chặn sao chép. Chọn toàn bộ văn bản để chép tay.",
+		storageBlocked:
+			"Bộ nhớ thiết bị không dùng được. Thay đổi chỉ có trong phiên này.",
+		supportHeading: "Đầu mối và luồng cũ",
+		supportStatus: "Tra cứu yêu cầu hỗ trợ",
+		supportStatusNote:
+			"Gửi câu hỏi về lối vào, tải trọng hoặc giấy tờ mặt bằng và theo dõi mã.",
+		supportVisit: "Khảo sát và logistics",
+		supportVisitNote:
+			"Luồng khảo sát cũ vẫn giữ nguyên cho đặt lịch và ghi nhận chuyến đi.",
+		privacyHeading: "Dữ liệu và giới hạn",
+		privacyPoints: [
+			"POI phân tích có tên và không tên; chỉ điểm có tên thành điểm dừng và điểm đến của tuyến.",
+			"Đếm công ty theo bản ghi mẫu đã công bố; dòng chỉ để rà soát không hiển thị và không dùng làm mẫu số.",
+			"Ghi chú, giờ giao hàng và danh sách điểm nằm trong bộ nhớ thiết bị, không gửi lên máy chủ.",
+			"Không có định vị thiết bị, không có vùng thời gian đi, không suy tải trọng từ nhãn kiệt.",
+		],
+		poiDenominator: (total: string, named: string) =>
+			`Lớp điểm phân tích: ${total} điểm, ${named} điểm có tên.`,
+		companyDenominator: (sample: string, review: string) =>
+			`Công ty: ${sample} bản ghi mẫu; ${review} dòng chỉ để rà soát không hiển thị.`,
+		companyLoading: "Chưa tải lớp công ty.",
+	},
+	en: {
+		panelLabel: "Approach and fieldwork sheet",
+		mapLabel: "Map of the bridge corridor and fieldwork stops",
+		corridorHeading: "Choose a bridge and its two ends",
+		corridorLede:
+			"Bridge geometry comes from the same-named road segments in the loaded roads layer, approaches included. The figure below is the straight span between the two farthest vertices, not the structure's official length.",
+		roadsGate:
+			"The roads layer is not loaded, so bridges, streets and alleys cannot be read.",
+		roadsGateAction: "Load the roads layer",
+		poisGate:
+			"The point layer is not loaded, so nothing can be counted around the bridge ends.",
+		noCorridors: "No bridge in the list has geometry in the road layer.",
+		missingBridges: (names: string) =>
+			`No geometry for: ${names}. Nothing is measured or inferred.`,
+		span: "Straight span",
+		spanCounts: (segments: string, vertices: string) =>
+			`segments: ${segments} · vertices: ${vertices}`,
+		endNorth: "North end",
+		endSouth: "South end",
+		endRadius: (radius: string) =>
+			`Data read within ${radius} of each bridge end`,
+		roadHeading: "Streets and alleys in the radius",
+		roadName: "Road",
+		roadKind: "Class",
+		roadDistance: "From the bridge end",
+		roadSurface: "Surface",
+		noRoads: "No named road inside this radius.",
+		unnamed: (count: string) => `Unnamed segments left unlisted: ${count}.`,
+		alleyNote:
+			"An alley label says nothing about load capacity or whether a truck gets in; that is written on site.",
+		poiHeading: "Points around each bridge end",
+		poiTotal: "All points",
+		poiNamed: "Of which named",
+		poiNote:
+			"Counted on the analysis point layer, unnamed points included; only a named point can become a stop or a route destination.",
+		candidateHeading: "Suggested stops",
+		candidateAdd: "Add",
+		candidateAdded: "Added",
+		candidateEmpty:
+			"No named point inside the two bridge ends yet. Zoom the map and pick one directly.",
+		selectionAdd: "Add the point selected on the map",
+		selectionNone: "No named point selected on the map.",
+		planHeading: "Stops in order",
+		planEmpty:
+			"No stops yet. Add one from the suggestions or the map; the order is the driving order.",
+		planMissing: (count: string) =>
+			`${count} saved stops are not in the loaded point layer and stay hidden.`,
+		planFull: (limit: number) =>
+			`${limit} stops is the limit; remove one first.`,
+		stopNumber: "Stop",
+		up: "Up",
+		down: "Down",
+		remove: "Remove",
+		route: "Route",
+		checkHeading: "On-site checklist",
+		checkLede:
+			"Tick only after standing at the point. The sheet stays on this device; nothing is sent.",
+		entrance: "Entrance seen",
+		parking: "Parking or turning space seen",
+		delivery: "Delivery window written on site",
+		deliveryPlaceholder: "For example: 7–9h on weekdays",
+		notes: "On-site note",
+		notesPlaceholder: "Signage, kerb, parking, contact person…",
+		left: (count: string) => `${count} checks open`,
+		complete: "complete",
+		routeHeading: "A real route or a straight line",
+		routeLede:
+			"The destination is a published point, never a free coordinate. The starting point leaves only when you agree; there is no device geolocation.",
+		origin: "Starting point",
+		originPreset: "Public landmark",
+		originCentre: "bridge end",
+		originScan: "scan point",
+		consent:
+			"I agree to send the starting point and the destination id to the WeMap routing service.",
+		consentOff:
+			"Without consent you only read a straight distance, and nothing is sent.",
+		consentFirst: "Agree to send the starting point before asking for a route.",
+		routeTarget: "Destination",
+		routeTargetNone: "Choose a stop to route to.",
+		routeAsk: "Get the route",
+		routeBusy: "Asking the routing service…",
+		routeLive: "Live route",
+		routeEstimate: "Straight line, no live route",
+		routeEstimateNote:
+			"This is a dashed straight line, not a street itinerary. No 15-minute area is drawn and no duration is inferred.",
+		routeError:
+			"The routing service did not answer. The straight distance and the external map still work.",
+		routeBlockedConsent: "No consent, so nothing was sent.",
+		routeBlockedOrigin: "The starting point is outside the city of Huế.",
+		routeBlockedDestination: "The destination has no published id.",
+		routeAgain: "Try again",
+		routeExternal: "Open in an external map",
+		routeNoConsentLine:
+			"No route was requested: the table below is only the straight distance between two points.",
+		summaryHeading: "Local summary and support",
+		summaryLede:
+			"The draft lives on this device only. Copy it into a report or send it to the person in charge; the page never submits a survey or a request by itself.",
+		summaryEmpty: "Add at least one stop to get a summary.",
+		summaryCopy: "Copy the draft",
+		summaryCopied: "Copied.",
+		summaryCopyFailed:
+			"The browser blocked copying. Select the text to copy by hand.",
+		storageBlocked:
+			"Device storage is unavailable. Changes last for this session only.",
+		supportHeading: "Contacts and existing flows",
+		supportStatus: "Check a support request",
+		supportStatusNote:
+			"Ask about entrances, load capacity or premises paperwork, and follow the reference.",
+		supportVisit: "Site survey and logistics",
+		supportVisitNote:
+			"The existing survey flow still handles scheduling and trip records.",
+		privacyHeading: "Data and its limits",
+		privacyPoints: [
+			"The analysis point layer holds named and unnamed points; only a named point becomes a stop or a route destination.",
+			"Company counts use published sample records; review-only rows stay hidden and are never a denominator.",
+			"Notes, delivery windows and the stop list live in device storage and are not uploaded.",
+			"No device geolocation, no travel-time area, and no load-capacity guess from an alley label.",
+		],
+		poiDenominator: (total: string, named: string) =>
+			`Analysis point layer — total ${total}, named ${named}.`,
+		companyDenominator: (sample: string, review: string) =>
+			`Companies — sample records ${sample}, review-only rows hidden ${review}.`,
+		companyLoading: "The company layer is not loaded.",
+	},
+} as const;
+
+/** Letters the parent draws for the shared scan centres, in order. */
+const letters = ["A", "B", "C"] as const;
+
+type OriginOption =
+	| { key: string; label: string; kind: "preset"; id: string }
+	| { key: string; label: string; kind: "point"; lon: number; lat: number };
+
+export function Fieldwork({
+	locale,
+	onlineBasemap,
+	data,
+	scope,
+	update,
+	loadRoads,
+}: StudyProps) {
+	const t = copy[locale];
+	const vi = locale === "vi";
+	const headingId = useId();
+	const [bridgeName, setBridgeName] = useState<string | null>(null);
+	const [selection, setSelection] = useState<Selection | null>(null);
+	const [stops, setStops] = useState<FieldStop[]>([]);
+	const [storageBlocked, setStorageBlocked] = useState(false);
+	const [originKey, setOriginKey] = useState("preset:truong-tien");
+	const [consent, setConsent] = useState(false);
+	const [target, setTarget] = useState<string | null>(null);
+	const [outcome, setOutcome] = useState<{
+		stopId: string;
+		result: FieldRouteOutcome;
+	} | null>(null);
+	const [busy, setBusy] = useState(false);
+	const [copied, setCopied] = useState<"idle" | "done" | "failed">("idle");
+	const loaded = useRef(false);
+	const clientRef = useRef<ReturnType<typeof createHueRouteClient> | null>(
+		null,
+	);
+
+	const corridors = useMemo(() => fieldCorridors(data), [data]);
+	const missingBridges = useMemo(() => corridorsMissing(data), [data]);
+	const corridor = corridorNamed(corridors, bridgeName);
+	const roadsLoaded = Boolean(data.roads?.features?.length);
+
+	const roleCounts = useMemo(() => {
+		let named = 0;
+		for (const feature of data.pois?.features ?? [])
+			if (pointProperties(feature).name) named += 1;
+		let sample = 0;
+		let review = 0;
+		for (const feature of data.companies?.features ?? []) {
+			const props = pointProperties(feature);
+			if (props.sample) sample += 1;
+			else review += 1;
+		}
+		return {
+			poiTotal: data.pois?.features?.length ?? 0,
+			poiNamed: named,
+			companySample: sample,
+			companyReview: review,
+		};
+	}, [data]);
+
+	const plan = useMemo(() => resolveFieldPlan(data, stops), [data, stops]);
+	const planIds = useMemo(
+		() => new Set(plan.rows.map((row) => row.id)),
+		[plan.rows],
+	);
+	const candidates = useMemo(
+		() => (corridor ? stopCandidates(data, corridor) : []),
+		[data, corridor],
+	);
+
+	// Read once, then write only after the first read so an empty state cannot
+	// wipe a plan the visitor already has.
+	useEffect(() => {
+		try {
+			setStops(readFieldPlan(localStorage.getItem(fieldPlanKey)));
+			setStorageBlocked(false);
+		} catch {
+			setStorageBlocked(true);
+		}
+		loaded.current = true;
+	}, []);
+	useEffect(() => {
+		if (!loaded.current) return;
+		try {
+			if (stops.length)
+				localStorage.setItem(fieldPlanKey, writeFieldPlan(stops));
+			else localStorage.removeItem(fieldPlanKey);
+			setStorageBlocked(false);
+		} catch {
+			setStorageBlocked(true);
+		}
+	}, [stops]);
+	useEffect(() => () => clientRef.current?.clear(), []);
+
+	const origins = useMemo<OriginOption[]>(() => {
+		const presets: OriginOption[] = hueRoutePresets.map((preset) => ({
+			key: `preset:${preset.id}`,
+			label: `${t.originPreset} · ${preset.name[locale]}`,
+			kind: "preset",
+			id: preset.id,
+		}));
+		const centres: OriginOption[] = scope.centers
+			.slice(0, letters.length)
+			.map((center, index) => ({
+				key: `center:${index}`,
+				label: `${letters[index]} · ${
+					corridor && index < 2 ? t.originCentre : t.originScan
+				}`,
+				kind: "point",
+				lon: center.lon,
+				lat: center.lat,
+			}));
+		return [...presets, ...centres];
+	}, [locale, scope.centers, corridor, t]);
+
+	const origin =
+		origins.find((option) => option.key === originKey) ?? origins[0];
+	const routeSummary = useMemo(() => {
+		if (!outcome || outcome.result.status !== "ready") return null;
+		return formatHueRouteSummary(outcome.result.route, locale);
+	}, [outcome, locale]);
+	const summary = useMemo(
+		() =>
+			fieldPlanSummary(
+				plan.rows,
+				{
+					bridge: corridor?.name ?? null,
+					spanKm: corridor?.spanKm ?? null,
+					route: routeSummary,
+				},
+				locale,
+			),
+		[plan.rows, corridor, routeSummary, locale],
+	);
+
+	const chooseBridge = (next: FieldCorridor) => {
+		setBridgeName(next.name);
+		setCopied("idle");
+		// The two 250 m ends are the survey centres of this page, so the shared
+		// scope draws exactly the rings that were counted.
+		update({
+			centers: [next.north.coordinates, next.south.coordinates],
+			radiusKm: fieldworkScanKm,
+		});
+	};
+
+	const loadExamples = () => {
+		setBridgeName(null);
+		update({ centers: demoCenters, radiusKm: 0.5 });
+	};
+
+	const addSelection = () => {
+		if (!selection) return;
+		const before = stops.length;
+		setStops((current) => addFieldStop(current, selection));
+		if (before === stops.length) return;
+		setSelection(null);
+	};
+
+	const askRoute = async (stopId: string) => {
+		const row = plan.rows.find((candidate) => candidate.id === stopId);
+		if (!row) return;
+		setTarget(stopId);
+		setBusy(true);
+		clientRef.current ??= createHueRouteClient();
+		const result = await requestFieldRoute(clientRef.current, {
+			destination: { id: row.id, coordinates: row.coordinates },
+			origin: origin
+				? origin.kind === "preset"
+					? { kind: "preset", id: origin.id }
+					: { kind: "point", coordinates: { lon: origin.lon, lat: origin.lat } }
+				: null,
+			consent,
+		});
+		setBusy(false);
+		setOutcome({ stopId, result });
+	};
+
+	const copySummary = async () => {
+		if (!summary) return;
+		try {
+			await navigator.clipboard.writeText(summary);
+			setCopied("done");
+		} catch {
+			setCopied("failed");
+		}
+	};
+
+	const routeFor = outcome && outcome.stopId === target ? outcome.result : null;
+	const routeRow = routeFor
+		? (plan.rows.find((row) => row.id === target) ?? null)
+		: null;
+
+	return (
+		<div className="fieldwork">
+			<div className="study-grid">
+				<StudyMap
+					data={data}
+					onlineBasemap={onlineBasemap}
+					selection={selection}
+					onSelect={setSelection}
+					selectedCodes={scope.wards}
+					pointMode="points"
+					visible={{
+						city: true,
+						wards: true,
+						roads: true,
+						pois: true,
+						companies: false,
+						population: false,
+					}}
+					centers={scope.centers}
+					radiusKm={scope.radiusKm}
+					focus={corridor ? corridor.midpoint : scope.centers[0]}
+					zoom={corridor ? 15 : 13}
+					label={t.mapLabel}
+				/>
+				<section className="study-panel" aria-label={t.panelLabel}>
+					<h2 id={headingId}>{t.corridorHeading}</h2>
+					<p className="fieldwork-note">{t.corridorLede}</p>
+
+					{!roadsLoaded ? (
+						<div className="fieldwork-gate">
+							<p>{t.roadsGate}</p>
+							<button type="button" className="btn" onClick={loadRoads}>
+								{t.roadsGateAction}
+							</button>
+						</div>
+					) : (
+						<div
+							className="study-actions"
+							role="group"
+							aria-labelledby={headingId}
+						>
+							{corridors.map((candidate) => (
+								<button
+									key={candidate.name}
+									type="button"
+									aria-pressed={candidate.name === bridgeName}
+									onClick={() => chooseBridge(candidate)}
+								>
+									{candidate.name}
+								</button>
+							))}
+							<button type="button" onClick={loadExamples}>
+								{vi ? "Dùng hai điểm mẫu A/B" : "Load the public A/B examples"}
+							</button>
+						</div>
+					)}
+
+					{roadsLoaded && !corridors.length && (
+						<p className="fieldwork-gate" role="status">
+							{t.noCorridors}
+						</p>
+					)}
+					{roadsLoaded && missingBridges.length > 0 && (
+						<p className="fieldwork-hint">
+							{t.missingBridges(missingBridges.join(", "))}
+						</p>
+					)}
+					{!roadsLoaded && missingBridges.length > 0 && (
+						<p className="fieldwork-hint">
+							{t.missingBridges(missingBridges.join(", "))}
+						</p>
+					)}
+
+					{corridor && (
+						<>
+							<p className="fieldwork-figure">
+								{t.span}:{" "}
+								<strong>{formatDistance(corridor.spanKm, locale)}</strong> ·{" "}
+								{t.spanCounts(
+									formatNumber(locale, corridor.segments),
+									formatNumber(locale, corridor.vertices),
+								)}
+							</p>
+							<p className="fieldwork-hint">
+								{t.endRadius(formatDistance(fieldworkScanKm, locale))}
+							</p>
+							<div className="fieldwork-ends">
+								{([corridor.north, corridor.south] as const).map(
+									(end, index) => (
+										<article key={end.side} className="fieldwork-end">
+											<h3>
+												{index === 0 ? t.endNorth : t.endSouth} ·{" "}
+												{letters[index]}
+											</h3>
+											{data.pois?.features?.length ? (
+												<p>
+													{t.poiTotal}:{" "}
+													<strong>{formatNumber(locale, end.poiTotal)}</strong>{" "}
+													· {t.poiNamed}:{" "}
+													<strong>{formatNumber(locale, end.poiNamed)}</strong>
+												</p>
+											) : (
+												<p className="fieldwork-hint">{t.poisGate}</p>
+											)}
+											<h4>{t.roadHeading}</h4>
+											{end.roads.length ? (
+												<div className="study-table">
+													<table>
+														<thead>
+															<tr>
+																<th scope="col">{t.roadName}</th>
+																<th scope="col">{t.roadKind}</th>
+																<th scope="col">{t.roadDistance}</th>
+															</tr>
+														</thead>
+														<tbody>
+															{end.roads.map((road) => (
+																<tr key={`${road.name}|${road.kind}`}>
+																	<th scope="row">{road.name}</th>
+																	<td>
+																		{roadKindLabel(road.kind, locale)} ·{" "}
+																		{surfaceLabel(road.surface, locale)}
+																	</td>
+																	<td>{formatMeters(road.meters, locale)}</td>
+																</tr>
+															))}
+														</tbody>
+													</table>
+												</div>
+											) : (
+												<p className="fieldwork-hint">{t.noRoads}</p>
+											)}
+											{end.unnamedSegments > 0 && (
+												<p className="fieldwork-hint">
+													{t.unnamed(formatNumber(locale, end.unnamedSegments))}
+												</p>
+											)}
+										</article>
+									),
+								)}
+							</div>
+							<p className="fieldwork-hint">{t.alleyNote}</p>
+							<p className="fieldwork-hint">{t.poiNote}</p>
+						</>
+					)}
+
+					<h3>{t.candidateHeading}</h3>
+					{corridor && candidates.length ? (
+						<ul className="fieldwork-candidates">
+							{candidates.map((candidate) => {
+								const added = planIds.has(candidate.id);
+								return (
+									<li key={`${candidate.side}:${candidate.id}`}>
+										<span>
+											{candidate.name} · {formatDistance(candidate.km, locale)}
+										</span>
+										<button
+											type="button"
+											disabled={added || stops.length >= 6}
+											onClick={() =>
+												setStops((current) =>
+													addFieldStop(current, {
+														dataset: "pois",
+														feature: candidate.feature,
+													}),
+												)
+											}
+										>
+											{added ? t.candidateAdded : t.candidateAdd}
+										</button>
+									</li>
+								);
+							})}
+						</ul>
+					) : (
+						<p className="fieldwork-hint">{t.candidateEmpty}</p>
+					)}
+					{selection && (
+						<div className="study-actions">
+							<button
+								type="button"
+								disabled={!canStop(selection) || stops.length >= 6}
+								onClick={addSelection}
+							>
+								{t.selectionAdd}
+							</button>
+							<span className="fieldwork-hint">
+								{canStop(selection)
+									? selection && pointProperties(selection.feature).name
+									: t.selectionNone}
+							</span>
+						</div>
+					)}
+
+					<h3>{t.planHeading}</h3>
+					{plan.rows.length ? (
+						<ol className="fieldwork-plan">
+							{plan.rows.map((row, index) => (
+								<li key={row.id} aria-current={row.id === target}>
+									<span>
+										{index + 1}. {row.name} · {row.wardName}
+									</span>
+									<span className="study-actions">
+										<button
+											type="button"
+											disabled={index === 0}
+											onClick={() =>
+												setStops((c) => moveFieldStop(c, row.id, -1))
+											}
+										>
+											{t.up}
+										</button>
+										<button
+											type="button"
+											disabled={index === plan.rows.length - 1}
+											onClick={() =>
+												setStops((c) => moveFieldStop(c, row.id, 1))
+											}
+										>
+											{t.down}
+										</button>
+										<button
+											type="button"
+											aria-pressed={row.id === target}
+											disabled={!consent || busy}
+											title={consent ? undefined : t.consentFirst}
+											onClick={() => void askRoute(row.id)}
+										>
+											{t.route}
+										</button>
+										<button
+											type="button"
+											onClick={() => {
+												setStops((c) => removeFieldStop(c, row.id));
+												if (target === row.id) setTarget(null);
+											}}
+										>
+											{t.remove}
+										</button>
+									</span>
+								</li>
+							))}
+						</ol>
+					) : (
+						<p className="fieldwork-hint">{t.planEmpty}</p>
+					)}
+					{plan.missing.length > 0 && (
+						<p className="fieldwork-hint">
+							{t.planMissing(formatNumber(locale, plan.missing.length))}
+						</p>
+					)}
+					{stops.length >= 6 && (
+						<p className="fieldwork-hint">{t.planFull(6)}</p>
+					)}
+					{storageBlocked && (
+						<p className="fieldwork-gate" role="status">
+							{t.storageBlocked}
+						</p>
+					)}
+				</section>
+			</div>
+
+			<section className="study-section" aria-labelledby={`${headingId}-check`}>
+				<h2 id={`${headingId}-check`}>{t.checkHeading}</h2>
+				<p className="fieldwork-note">{t.checkLede}</p>
+				{plan.rows.length ? (
+					<ul className="fieldwork-sheet">
+						{plan.rows.map((row, index) => (
+							<FieldStopCard
+								key={row.id}
+								row={row}
+								index={index}
+								locale={locale}
+								onChange={(patch) =>
+									setStops((current) => setFieldStop(current, row.id, patch))
+								}
+							/>
+						))}
+					</ul>
+				) : (
+					<p className="fieldwork-hint">{t.planEmpty}</p>
+				)}
+			</section>
+
+			<section className="study-section" aria-labelledby={`${headingId}-route`}>
+				<h2 id={`${headingId}-route`}>{t.routeHeading}</h2>
+				<p className="fieldwork-note">{t.routeLede}</p>
+				<fieldset className="fieldwork-origin">
+					<legend>{t.origin}</legend>
+					{origins.map((option) => (
+						<label key={option.key}>
+							<input
+								type="radio"
+								name={`${headingId}-origin`}
+								value={option.key}
+								checked={option.key === origin?.key}
+								onChange={() => setOriginKey(option.key)}
+							/>
+							{option.label}
+						</label>
+					))}
+				</fieldset>
+				<label className="fieldwork-consent">
+					<input
+						type="checkbox"
+						checked={consent}
+						onChange={(event) => setConsent(event.target.checked)}
+					/>
+					{t.consent}
+				</label>
+				{!consent && <p className="fieldwork-hint">{t.consentOff}</p>}
+				<p className="fieldwork-hint">
+					{t.routeTarget}:{" "}
+					{routeRow
+						? `${routeRow.name}`
+						: (plan.rows.find((row) => row.id === target)?.name ??
+							t.routeTargetNone)}
+				</p>
+				{busy && (
+					<p className="fieldwork-hint" role="status">
+						{t.routeBusy}
+					</p>
+				)}
+				{routeFor && (
+					<div className="fieldwork-route" role="status" aria-live="polite">
+						{routeFor.status === "ready" ? (
+							<>
+								<p>
+									<strong>
+										{routeFor.route.estimate ? t.routeEstimate : t.routeLive}
+									</strong>{" "}
+									· {formatHueRouteSummary(routeFor.route, locale)}
+								</p>
+								{routeFor.route.estimate && (
+									<p className="fieldwork-hint">{t.routeEstimateNote}</p>
+								)}
+								<p>
+									<a
+										href={routeFor.route.externalUrl}
+										target="_blank"
+										rel="noreferrer"
+									>
+										{t.routeExternal} ↗
+									</a>
+								</p>
+							</>
+						) : null}
+						{routeFor.status === "blocked" && (
+							<p className="fieldwork-hint">
+								{routeFor.reason === "consent"
+									? t.routeBlockedConsent
+									: routeFor.reason === "origin"
+										? t.routeBlockedOrigin
+										: t.routeBlockedDestination}
+							</p>
+						)}
+						{(routeFor.status === "error" || routeFor.status === "aborted") && (
+							<p className="fieldwork-hint">
+								{t.routeError}{" "}
+								{target && (
+									<button type="button" onClick={() => void askRoute(target)}>
+										{t.routeAgain}
+									</button>
+								)}
+							</p>
+						)}
+					</div>
+				)}
+				{!routeFor && !busy && (
+					<p className="fieldwork-hint">{t.routeNoConsentLine}</p>
+				)}
+			</section>
+
+			<section
+				className="study-section"
+				aria-labelledby={`${headingId}-summary`}
+			>
+				<h2 id={`${headingId}-summary`}>{t.summaryHeading}</h2>
+				<p className="fieldwork-note">{t.summaryLede}</p>
+				{summary ? (
+					<>
+						<pre className="fieldwork-summary">{summary}</pre>
+						<div className="study-actions">
+							<button type="button" onClick={() => void copySummary()}>
+								{t.summaryCopy}
+							</button>
+							<span className="fieldwork-hint" role="status" aria-live="polite">
+								{copied === "done"
+									? t.summaryCopied
+									: copied === "failed"
+										? t.summaryCopyFailed
+										: ""}
+							</span>
+						</div>
+					</>
+				) : (
+					<p className="fieldwork-hint">{t.summaryEmpty}</p>
+				)}
+
+				<h3>{t.supportHeading}</h3>
+				<ul className="fieldwork-support">
+					<li>
+						<a href="/inquiries/status">{t.supportStatus}</a> —{" "}
+						{t.supportStatusNote}
+					</li>
+					<li>
+						<a href="/site-visit">{t.supportVisit}</a> — {t.supportVisitNote}
+					</li>
+				</ul>
+
+				<h3>{t.privacyHeading}</h3>
+				<ul className="fieldwork-limits">
+					{t.privacyPoints.map((point) => (
+						<li key={point}>{point}</li>
+					))}
+				</ul>
+				<p className="fieldwork-hint">
+					{t.poiDenominator(
+						formatNumber(locale, roleCounts.poiTotal),
+						formatNumber(locale, roleCounts.poiNamed),
+					)}
+				</p>
+				<p className="fieldwork-hint">
+					{data.companies?.features?.length
+						? t.companyDenominator(
+								formatNumber(locale, roleCounts.companySample),
+								formatNumber(locale, roleCounts.companyReview),
+							)
+						: t.companyLoading}
+				</p>
+			</section>
+		</div>
+	);
+}
+
+function FieldStopCard({
+	row,
+	index,
+	locale,
+	onChange,
+}: {
+	row: FieldPlanRow;
+	index: number;
+	locale: Locale;
+	onChange: (
+		patch: Partial<
+			Pick<FieldStop, "access" | "parking" | "delivery" | "notes">
+		>,
+	) => void;
+}) {
+	const id = useId();
+	const missing = missingFieldTasks(row);
+	const t = copy[locale];
+	return (
+		<li className="fieldwork-stop">
+			<fieldset>
+				<legend>
+					{index + 1}. {row.name}
+					{row.wardName ? ` · ${row.wardName}` : ""}
+					<span className="fieldwork-hint">
+						{" "}
+						· {missing.length ? t.left(String(missing.length)) : t.complete}
+					</span>
+				</legend>
+				<div className="fieldwork-checks">
+					<label htmlFor={`${id}-access`}>
+						<input
+							id={`${id}-access`}
+							type="checkbox"
+							checked={row.access}
+							onChange={(event) => onChange({ access: event.target.checked })}
+						/>
+						{t.entrance}
+					</label>
+					<label htmlFor={`${id}-parking`}>
+						<input
+							id={`${id}-parking`}
+							type="checkbox"
+							checked={row.parking}
+							onChange={(event) => onChange({ parking: event.target.checked })}
+						/>
+						{t.parking}
+					</label>
+					<label htmlFor={`${id}-delivery`}>
+						{t.delivery}
+						<input
+							id={`${id}-delivery`}
+							type="text"
+							maxLength={80}
+							value={row.delivery}
+							placeholder={t.deliveryPlaceholder}
+							onChange={(event) => onChange({ delivery: event.target.value })}
+						/>
+					</label>
+					<label htmlFor={`${id}-notes`}>
+						{t.notes}
+						<textarea
+							id={`${id}-notes`}
+							maxLength={600}
+							rows={2}
+							value={row.notes}
+							placeholder={t.notesPlaceholder}
+							onChange={(event) => onChange({ notes: event.target.value })}
+						/>
+					</label>
+				</div>
+			</fieldset>
+		</li>
+	);
+}

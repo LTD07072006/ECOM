@@ -1,0 +1,227 @@
+/* Fieldwork study: the corridor panel, the on-site sheet and the local draft.
+ * The parent owns .hue-study, .study-grid, .study-panel, .study-section,
+ * .study-actions, .study-table, buttons, inputs and tables; only the pieces
+ * unique to this page live here. */
+.fieldwork {
+	--fieldwork-rule: var(--lane-rule);
+	--fieldwork-rule-strong: var(--lane-rule-strong);
+	display: grid;
+	gap: 0.875rem;
+	color: var(--lane-ink);
+}
+
+.fieldwork h2,
+.fieldwork h3,
+.fieldwork h4 {
+	margin: 0;
+	font-weight: 600;
+}
+
+.fieldwork h2 {
+	font-size: 0.9375rem;
+}
+
+.fieldwork h3 {
+	font-size: 0.875rem;
+}
+
+.fieldwork h4 {
+	font-size: 0.8125rem;
+	color: var(--lane-ink-2);
+}
+
+.fieldwork-note,
+.fieldwork-hint {
+	margin: 0.125rem 0 0;
+	color: var(--lane-ink-3);
+	font-size: 0.78125rem;
+	line-height: 1.45;
+}
+
+.fieldwork-figure {
+	margin: 0;
+	font-size: 0.8125rem;
+}
+
+/* A gate is a refusal to guess, not an error: it reads as a paper note. */
+.fieldwork-gate {
+	margin: 0;
+	padding: 0.625rem 0.75rem;
+	border: 1px dashed var(--fieldwork-rule-strong);
+	border-radius: var(--lane-radius);
+	background: var(--lane-surface);
+	color: var(--lane-ink-2);
+	font-size: 0.8125rem;
+	line-height: 1.45;
+}
+
+.fieldwork-gate p {
+	margin: 0 0 0.5rem;
+}
+
+.fieldwork-ends {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 0.75rem;
+}
+
+.fieldwork-end {
+	display: grid;
+	gap: 0.375rem;
+	padding: 0.625rem 0.75rem;
+	border: 1px solid var(--fieldwork-rule);
+	border-radius: var(--lane-radius);
+	background: var(--lane-card);
+}
+
+.fieldwork-end p {
+	margin: 0;
+	font-size: 0.8125rem;
+}
+
+.fieldwork-candidates,
+.fieldwork-plan,
+.fieldwork-sheet,
+.fieldwork-support,
+.fieldwork-limits {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	display: grid;
+	gap: 0.375rem;
+}
+
+.fieldwork-candidates li,
+.fieldwork-plan li {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem;
+	padding: 0.375rem 0.625rem;
+	border: 1px solid var(--fieldwork-rule);
+	border-radius: var(--lane-radius);
+	background: var(--lane-card);
+	font-size: 0.8125rem;
+}
+
+.fieldwork-plan li[aria-current="true"] {
+	border-color: var(--lane-teal);
+	background: var(--lane-teal-tint);
+}
+
+.fieldwork-stop fieldset {
+	margin: 0;
+	padding: 0.625rem 0.75rem;
+	border: 1px solid var(--fieldwork-rule);
+	border-radius: var(--lane-radius);
+	background: var(--lane-card);
+}
+
+.fieldwork-stop legend {
+	padding: 0 0.25rem;
+	font-size: 0.8125rem;
+	font-weight: 600;
+}
+
+.fieldwork-checks {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 0.5rem;
+	font-size: 0.8125rem;
+}
+
+.fieldwork-checks label {
+	display: grid;
+	gap: 0.25rem;
+}
+
+.fieldwork-checks label:has(input[type="checkbox"]) {
+	grid-template-columns: auto minmax(0, 1fr);
+	align-items: center;
+	justify-items: start;
+}
+
+.fieldwork-checks input[type="text"],
+.fieldwork-checks textarea {
+	width: 100%;
+	max-width: 34rem;
+}
+
+.fieldwork-origin {
+	display: grid;
+	gap: 0.375rem;
+	margin: 0;
+	padding: 0.625rem 0.75rem;
+	border: 1px solid var(--fieldwork-rule);
+	border-radius: var(--lane-radius);
+	font-size: 0.8125rem;
+}
+
+.fieldwork-origin label,
+.fieldwork-consent {
+	display: flex;
+	align-items: flex-start;
+	gap: 0.5rem;
+}
+
+.fieldwork-route {
+	display: grid;
+	gap: 0.25rem;
+	padding: 0.5rem 0.75rem;
+	border-inline-start: 3px solid var(--lane-teal);
+	background: var(--lane-surface);
+	font-size: 0.8125rem;
+}
+
+.fieldwork-route p {
+	margin: 0;
+}
+
+.fieldwork-summary {
+	margin: 0;
+	padding: 0.75rem;
+	max-block-size: 22rem;
+	overflow: auto;
+	border: 1px solid var(--fieldwork-rule);
+	border-radius: var(--lane-radius);
+	background: var(--lane-paper);
+	color: var(--lane-ink-2);
+	font-family: var(--font-mono, ui-monospace, monospace);
+	font-size: 0.75rem;
+	line-height: 1.5;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.fieldwork-support li,
+.fieldwork-limits li {
+	padding-inline-start: 0.875rem;
+	text-indent: -0.875rem;
+	color: var(--lane-ink-2);
+	font-size: 0.8125rem;
+	line-height: 1.45;
+}
+
+.fieldwork-support li::before,
+.fieldwork-limits li::before {
+	content: "· ";
+	text-indent: 0;
+}
+
+@media (min-width: 48rem) {
+	.fieldwork-ends {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	.fieldwork-checks {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.fieldwork * {
+		transition: none;
+		animation: none;
+	}
+}
