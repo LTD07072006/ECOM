@@ -59,6 +59,10 @@
 	margin: 0 0 0.5rem;
 }
 
+.fieldwork-panel {
+	container-type: inline-size;
+}
+
 .fieldwork-ends {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
@@ -72,6 +76,17 @@
 	border: 1px solid var(--fieldwork-rule);
 	border-radius: var(--lane-radius);
 	background: var(--lane-card);
+}
+
+.fieldwork-end .study-table {
+	overflow-x: auto;
+}
+
+/* Vietnamese words are short but a 140 px column still split them per syllable. */
+.fieldwork-end :is(th, td) {
+	word-break: normal;
+	overflow-wrap: break-word;
+	hyphens: none;
 }
 
 .fieldwork-end p {
@@ -210,11 +225,15 @@
 }
 
 @media (min-width: 48rem) {
-	.fieldwork-ends {
+	.fieldwork-checks {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
+}
 
-	.fieldwork-checks {
+/* The two ends sit in the study panel, so the panel's own width decides: at
+ * 1366 px it is ~395 px wide and the sheets stack. */
+@container (min-width: 42rem) {
+	.fieldwork-ends {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
 }

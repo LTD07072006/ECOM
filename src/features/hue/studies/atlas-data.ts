@@ -717,6 +717,27 @@ export function atlasGroupCoverage(
 	});
 }
 
+/* --------------------------------------------------------------------- scope */
+
+/** The map scope holds at most three units, as the page states. */
+export const scopeLimit = 3;
+
+/**
+ * Adds a unit to the map scope while a slot is free. A code the scope already
+ * holds and a full scope are both left untouched: the ward name press locates
+ * a unit, it never removes one.
+ */
+export function scopeAdd(
+	wards: readonly string[],
+	code: string,
+	limit: number = scopeLimit,
+): string[] {
+	const trimmed = code.trim();
+	if (!trimmed || wards.includes(trimmed) || wards.length >= limit)
+		return [...wards];
+	return [...wards, trimmed];
+}
+
 /* ----------------------------------------------------------------- shortlist */
 
 /** Two reasons are the point of the exercise; three is the ceiling. */

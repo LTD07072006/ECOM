@@ -529,7 +529,10 @@ export function Fieldwork({
 					zoom={corridor ? 15 : 13}
 					label={t.mapLabel}
 				/>
-				<section className="study-panel" aria-label={t.panelLabel}>
+				<section
+					className="study-panel fieldwork-panel"
+					aria-label={t.panelLabel}
+				>
 					<h2 id={headingId}>{t.corridorHeading}</h2>
 					<p className="fieldwork-note">{t.corridorLede}</p>
 
