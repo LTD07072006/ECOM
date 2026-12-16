@@ -118,6 +118,7 @@ describe("HUE-14 pinned industry sprites", () => {
 
 	test("cluster mode keeps its bubble and pins the leaves", () => {
 		const leaves = layer("hue-pois-cluster-pin");
+		expect(leaves?.layout?.["icon-allow-overlap"]).toBe(true);
 		expect(leaves).toMatchObject({
 			type: "symbol",
 			source: "hue-pois-cluster",

@@ -656,6 +656,8 @@ export function wemapLayers(
 		// A leaf the clustering left whole is the same place, so it keeps the same
 		// industry pin; only the counted bubble above it is a different object.
 		pinLayer("hue-pois-cluster-pin", sources.poisCluster, {
+			// A fully expanded cluster must still expose co-located leaves to the picker.
+			allowOverlap: true,
 			iconImage,
 			filter: ["all", wemapClusterLeafFilter(), wemapPinFilter()],
 			minzoom: wemapPinZoom,
