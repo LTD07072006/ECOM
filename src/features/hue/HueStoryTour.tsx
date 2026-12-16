@@ -28,18 +28,28 @@ import {
 } from "react";
 import "../../app/styles/hue-story-tour.css";
 import type { Locale } from "../../lib/i18n/locale";
-import type { Data } from "./model";
+import { SiteRadarChart } from "./HueCharts";
+import type { HueMapMode } from "./hue-basemap";
+import type { HueRouteLine } from "./hue-route-overlay";
+import { createHueRouteClient } from "./hue-routing";
 import {
 	hueStoryTourPlan,
 	type StoryCamera,
 	type StoryStopId,
 	type StoryTourAction,
+	storyModeTakenOver,
 	storyTourInitial,
 	storyTourProgress,
 	storyTourReducer,
 	storyTourStepMs,
 	storyTourTitles,
 } from "./hue-story-tour";
+import {
+	resolveStoryRoute,
+	type StoryRouteClient,
+	storyPresetResults,
+} from "./hue-tour-frames";
+import type { Data } from "./model";
 import type { WemapMap } from "./wemap-map";
 
 export type HueStoryTourProps = {
@@ -55,6 +65,17 @@ export type HueStoryTourProps = {
 	onStop: (index: number) => void;
 	/** Optional: restore the pre-tour view when the visitor ends the tour. */
 	onExit?: () => void;
+	/**
+	 * Optional: the line this frame draws. The estimate arrives first and is
+	 * replaced by the provider's route when frame 3's request answers; null clears
+	 * it. The tour never draws the line itself.
+	 */
+	onRoute?: (line: HueRouteLine | null) => void;
+	/**
+	 * Optional: the basemap mode the page is actually showing. A mode the tour did
+	 * not ask for means the visitor took over, and the tour stops.
+	 */
+	mode?: HueMapMode;
 };
 
 const copy = {
@@ -68,6 +89,11 @@ const copy = {
 		resume: "Tiếp tục",
 		stop: "Dừng tour",
 		note: "30 giây · bốn khung hình. Trang áp dụng chế độ, tuyến và preset; tour chỉ bay camera nên dữ liệu và ghim khảo sát không đổi.",
+		live: "Đã vẽ tuyến WeMap thật: Cầu Trường Tiền → Ngọ Môn.",
+		estimate:
+			"Chưa có tuyến đường thực tế — đường nối ước lượng nét đứt (không phải tuyến phố).",
+		inset:
+			"Radar ba quán mẫu · cùng bán kính 1 km và trọng số của bảng so sánh.",
 		reduced:
 			"Đã bật giảm chuyển động: camera chuyển ngay sang từng khung, không bay.",
 		unavailable: "Chưa tải đủ dữ liệu cho tour.",
@@ -84,6 +110,11 @@ const copy = {
 		resume: "Resume",
 		stop: "End tour",
 		note: "30 s across four frames. The page applies the mode, the route and the presets; the tour only flies the camera, so data and fieldwork pins stay as they are.",
+		live: "Live WeMap route drawn: Trường Tiền bridge → Ngọ Môn.",
+		estimate:
+			"No live route available — the dashed line is a straight-line estimate, not a street route.",
+		inset:
+			"Three-preset radar, on the comparison table's 1 km circle and weights.",
 		reduced:
 			"Reduced motion is on: the camera jumps to each frame instead of flying.",
 		unavailable: "Not enough data has loaded for the tour.",
@@ -109,6 +140,9 @@ function applyCamera(
 			{
 				padding: camera.padding,
 				maxZoom: camera.maxZoom,
+				// A bounds fit lands flat unless the frame's tilt travels with it.
+				pitch: camera.pitch,
+				bearing: camera.bearing,
 				duration,
 				essential: !reduced,
 			} as never,
@@ -138,12 +172,37 @@ function useReducedMotion(): boolean {
 	return reduced;
 }
 
+/**
+ * Frame 4's inset: the same `SiteRadarChart` the comparison table draws, scored
+ * from the published layers at the panel's own defaults. It is a read-only
+ * figure — no preset is written to the visitor's pins — and it renders nothing
+ * at all until all three cafés are loaded.
+ */
+export function StoryCoffeeInset({
+	data,
+	locale,
+}: {
+	data: Data;
+	locale: Locale;
+}) {
+	const results = useMemo(() => storyPresetResults(data), [data]);
+	if (results.length !== 3) return null;
+	return (
+		<div className="hue-story-tour-inset" data-tour-inset="coffee">
+			<p className="hue-story-tour-inset-note">{copy[locale].inset}</p>
+			<SiteRadarChart results={results} />
+		</div>
+	);
+}
+
 export function HueStoryTour({
 	data,
 	map,
 	locale,
 	onStop,
 	onExit,
+	onRoute,
+	mode,
 }: HueStoryTourProps) {
 	const text = copy[locale];
 	const plan = useMemo(() => hueStoryTourPlan(data), [data]);
@@ -161,22 +220,54 @@ export function HueStoryTour({
 	onStopRef.current = onStop;
 	const onExitRef = useRef(onExit);
 	onExitRef.current = onExit;
+	const onRouteRef = useRef(onRoute);
+	onRouteRef.current = onRoute;
 
 	const mapRef = useRef(map);
 	mapRef.current = map;
 	/** True while a flight this panel started may still be running. */
 	const flewRef = useRef(false);
+	/** One in-flight route request at a time; it aborts its own predecessor. */
+	const routeClient = useRef<StoryRouteClient | null>(null);
+	const routeSeq = useRef(0);
+	const [routeState, setRouteState] = useState<"live" | "estimate" | null>(
+		null,
+	);
+	/** The mode this tour last asked the page for; anything else is the reader. */
+	const modeIntent = useRef<HueMapMode | null>(null);
+	const modeSeen = useRef<HueMapMode | undefined>(undefined);
 
-	// The parent applies the frame here, before this component flies.
+	const end = useCallback(() => {
+		// A frame's answer that lands after the tour ends is dropped, not drawn.
+		routeSeq.current += 1;
+		routeClient.current?.clear();
+		setRouteState(null);
+		onRouteRef.current?.(null);
+		// Ending mid-flight stops our camera before the parent restores its view.
+		if (flewRef.current) {
+			flewRef.current = false;
+			mapRef.current?.stop();
+		}
+		dispatch({ type: "stop" });
+		onExitRef.current?.();
+	}, []);
+
+	// The parent applies the frame here, before this component flies. Recording
+	// the mode it asked for lets the watch below tell its own commit apart.
 	useEffect(() => {
-		if (!active) return;
+		if (!active) {
+			modeIntent.current = null;
+			return;
+		}
+		modeIntent.current = frame?.state.mapMode ?? null;
 		onStopRef.current(state.index);
-	}, [active, state.index]);
+	}, [active, frame, state.index]);
 
-	// A data change can shorten the script under the current frame.
+	// A data change can shorten the script under the current frame; ending here
+	// restores the reader's own view instead of leaving the page on a lost frame.
 	useEffect(() => {
-		if (active && state.index >= plan.stops.length) dispatch({ type: "stop" });
-	}, [active, plan.stops.length, state.index]);
+		if (active && state.index >= plan.stops.length) end();
+	}, [active, plan.stops.length, state.index, end]);
 
 	// One dwell per frame; the timer is cleared on pause, on the next frame and
 	// on unmount, so a stopped tour leaves nothing scheduled. The index is a
@@ -188,10 +279,70 @@ export function HueStoryTour({
 		return () => clearTimeout(timer);
 	}, [state.status, state.index]);
 
+	// Autoplay reaches the last frame and stops there; the reader's own view goes
+	// back exactly as `end` puts it back, so a replay starts from what they own.
+	useEffect(() => {
+		if (state.status === "finished") end();
+	}, [state.status, end]);
+
+	// A basemap mode this tour did not ask for means the reader took over.
+	useEffect(() => {
+		const previous = modeSeen.current;
+		modeSeen.current = mode;
+		if (!active || mode === undefined) return;
+		if (storyModeTakenOver({ mode, previous, intent: modeIntent.current }))
+			end();
+	}, [mode, active, end]);
+
+	// Panning or tapping the canvas is the reader taking the map back, too.
+	useEffect(() => {
+		if (!active || !map) return;
+		const takeOver = () => end();
+		map.on("dragstart", takeOver);
+		map.on("click", takeOver);
+		return () => {
+			map.off("dragstart", takeOver);
+			map.off("click", takeOver);
+		};
+	}, [active, map, end]);
+
+	// Frame 3 asks the provider once, for the one published pair. The dashed
+	// estimate is already on screen, so an answer only ever refines it. Ending the
+	// frame or the tour clears the request; a late answer is dropped by sequence.
+	useEffect(() => {
+		if (!active || !frame) {
+			setRouteState(null);
+			return;
+		}
+		const request = frame.state.route;
+		if (!request) {
+			routeSeq.current += 1;
+			routeClient.current?.clear();
+			setRouteState(null);
+			onRouteRef.current?.(null);
+			return;
+		}
+		const seq = ++routeSeq.current;
+		setRouteState("estimate");
+		routeClient.current ??= createHueRouteClient();
+		const client = routeClient.current;
+		void resolveStoryRoute(data, request, client).then((result) => {
+			if (seq !== routeSeq.current || result.status === "aborted") return;
+			if (result.status === "none") {
+				setRouteState(null);
+				onRouteRef.current?.(null);
+				return;
+			}
+			setRouteState(result.status);
+			onRouteRef.current?.(result.line);
+		});
+	}, [active, frame, data]);
+
 	// Never let someone else's animation be cut: this runs on unmount only, and
 	// only when a flight this panel started may still be running.
 	useEffect(
 		() => () => {
+			routeClient.current?.clear();
 			if (!flewRef.current) return;
 			flewRef.current = false;
 			mapRef.current?.stop();
@@ -213,16 +364,6 @@ export function HueStoryTour({
 		});
 		return () => cancelAnimationFrame(handle);
 	}, [active, frame, map, reduced]);
-
-	const end = useCallback(() => {
-		// Ending mid-flight stops our camera before the parent restores its view.
-		if (flewRef.current) {
-			flewRef.current = false;
-			mapRef.current?.stop();
-		}
-		dispatch({ type: "stop" });
-		onExitRef.current?.();
-	}, []);
 
 	const go = useCallback((action: StoryTourAction["type"]) => {
 		dispatch({ type: action });
@@ -314,6 +455,16 @@ export function HueStoryTour({
 						<span style={{ inlineSize: `${percent}%` }} />
 					</div>
 				</>
+			) : null}
+
+			{routeState ? (
+				<p className="hue-story-tour-route" role="status">
+					{routeState === "live" ? text.live : text.estimate}
+				</p>
+			) : null}
+
+			{active && frame?.state.presets ? (
+				<StoryCoffeeInset data={data} locale={locale} />
 			) : null}
 
 			<p className="hue-story-tour-note">

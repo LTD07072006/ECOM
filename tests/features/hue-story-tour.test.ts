@@ -1,16 +1,15 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { createElement, type ReactElement } from "react";
+import { type ComponentProps, createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import type { Locale } from "../../src/lib/i18n/locale";
-import type { Data } from "../../src/features/hue/model";
-import { presetIds } from "../../src/features/hue/itinerary";
 import {
 	HueStoryTour,
 	type HueStoryTourProps,
+	StoryCoffeeInset,
 } from "../../src/features/hue/HueStoryTour";
 import {
 	hueStoryTourPlan,
+	storyModeTakenOver,
 	storyTourCafeIds,
 	storyTourDurationMs,
 	storyTourFeatureIds,
@@ -21,6 +20,14 @@ import {
 	storyTourStopIds,
 	storyTourTitles,
 } from "../../src/features/hue/hue-story-tour";
+import {
+	storyCoffeeRadiusKm,
+	storyPresetResults,
+} from "../../src/features/hue/hue-tour-frames";
+import { presetIds } from "../../src/features/hue/itinerary";
+import type { Data } from "../../src/features/hue/model";
+import type { Locale } from "../../src/lib/i18n/locale";
+import { LocaleProvider } from "../../src/lib/i18n/provider";
 
 /* --------------------------------------------------------------- fixtures */
 
@@ -125,6 +132,9 @@ describe("the four-frame stop plan", () => {
 			],
 			padding: 24,
 			maxZoom: 15.5,
+			// A bounds fit alone lands flat, so the tilt travels with the frame.
+			pitch: 52,
+			bearing: -18,
 		});
 		expect(city.state.mapMode).toBe("3d");
 		expect(city.state.presets).toBe(false);
@@ -144,6 +154,8 @@ describe("the four-frame stop plan", () => {
 			],
 			padding: 24,
 			maxZoom: 15.5,
+			pitch: 52,
+			bearing: -18,
 		});
 	});
 
@@ -182,6 +194,8 @@ describe("the four-frame stop plan", () => {
 		expect(coffee.state.radiusKm).toBe(1);
 		expect(coffee.camera.kind).toBe("bounds");
 		if (coffee.camera.kind !== "bounds") throw new Error("unreachable");
+		// Frame 4 is the flat survey view, so the tilt is reset with the frame.
+		expect([coffee.camera.pitch, coffee.camera.bearing]).toEqual([0, 0]);
 		const [[west, south], [east, north]] = coffee.camera.bounds;
 		for (const cafe of cafes) {
 			const [lon, lat] =
@@ -292,6 +306,29 @@ describe("30-second pacing", () => {
 
 /* --------------------------------------------------------------- reducer */
 
+describe("giving the map back when the reader takes over", () => {
+	test("the tour's own frame-to-frame mode is not a take-over", () => {
+		expect(
+			storyModeTakenOver({ mode: "dark", previous: "3d", intent: "dark" }),
+		).toBe(false);
+	});
+
+	test("a mode nobody asked for stops the tour", () => {
+		expect(
+			storyModeTakenOver({ mode: "light", previous: "dark", intent: "dark" }),
+		).toBe(true);
+	});
+
+	test("the first mode seen and a repeated one are never changes", () => {
+		expect(
+			storyModeTakenOver({ mode: "light", previous: undefined, intent: "3d" }),
+		).toBe(false);
+		expect(
+			storyModeTakenOver({ mode: "dark", previous: "dark", intent: "3d" }),
+		).toBe(false);
+	});
+});
+
 describe("the tour state machine", () => {
 	const step = (
 		state = storyTourInitial,
@@ -387,6 +424,57 @@ describe("the tour state machine", () => {
 		expect(
 			storyTourReducer({ status: "playing", index: 0 }, { type: "tick" }, 0),
 		).toEqual(storyTourInitial);
+	});
+});
+
+describe("the coffee-frame radar inset", () => {
+	const published: Data = {
+		city: readPublished("city.geojson"),
+		wards: readPublished("wards.geojson"),
+		roads: readPublished("roads.geojson"),
+		pois: readPublished("pois.geojson"),
+		companies: readPublished("companies.geojson"),
+	};
+
+	test("scores the three presets at the comparison panel's own defaults", () => {
+		// The panel's preset button sets sector "food" and a 1 km circle; the inset
+		// reads the same defaults so the two figures can never disagree.
+		expect(storyCoffeeRadiusKm).toBe(1);
+		expect(storyPresetResults(published).map((result) => result.score)).toEqual(
+			[64.21, 64.61, 63.95],
+		);
+	});
+
+	test("draws one polygon per preset from the published layers", () => {
+		const html = renderToStaticMarkup(
+			createElement(
+				LocaleProvider,
+				{ locale: "vi" } as ComponentProps<typeof LocaleProvider>,
+				createElement(StoryCoffeeInset, { data: published, locale: "vi" }),
+			),
+		);
+		expect(html.match(/class="hue-chart-poly/g) ?? []).toHaveLength(3);
+		expect(html).toContain("A · Mọt");
+		expect(html).toContain("B · Highlands Coffee");
+		expect(html).toContain("C · Mr. Rado");
+		expect(html).toContain("hue-story-tour-inset");
+	});
+
+	test("no radar at all when a preset is not in the loaded layers", () => {
+		const partial: Data = {
+			...published,
+			pois: collection(
+				readPublished("pois.geojson").features.filter(
+					(feature) => feature.properties?.id !== storyTourCafeIds[1],
+				),
+			),
+		};
+		expect(storyPresetResults(partial)).toEqual([]);
+		expect(
+			renderToStaticMarkup(
+				createElement(StoryCoffeeInset, { data: partial, locale: "vi" }),
+			),
+		).toBe("");
 	});
 });
 

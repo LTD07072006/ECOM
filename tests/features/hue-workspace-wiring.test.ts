@@ -1,10 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import type { Locale } from "../../src/lib/i18n/locale";
-import type { Data, Selection } from "../../src/features/hue/model";
-import type {
-	HueRoute,
-	HueRouteCoordinates,
-} from "../../src/features/hue/hue-routing";
 import {
 	clearHueRoute,
 	drawHueRoute,
@@ -14,17 +8,29 @@ import {
 	hueRouteSourceId,
 	removeHueRoute,
 } from "../../src/features/hue/hue-route-overlay";
-import {
-	applyStoryFrame,
-	storyFrameRoute,
-	storyPresetCenters,
-} from "../../src/features/hue/hue-tour-frames";
+import type {
+	HueRoute,
+	HueRouteCoordinates,
+} from "../../src/features/hue/hue-routing";
+import { createHueRouteClient } from "../../src/features/hue/hue-routing";
 import {
 	storyTourCafeIds,
 	storyTourFeatureIds,
 } from "../../src/features/hue/hue-story-tour";
+import {
+	applyStoryFrame,
+	resolveStoryRoute,
+	restoreStoryCamera,
+	storyCameraOf,
+	storyFrameRoute,
+	storyPresetCenters,
+	storyRouteBody,
+	storyRouteOriginId,
+} from "../../src/features/hue/hue-tour-frames";
+import type { Data, Selection } from "../../src/features/hue/model";
 import { directionsTargetOf } from "../../src/features/hue/use-hue-directions";
 import type { WemapMap } from "../../src/features/hue/wemap-map";
+import type { Locale } from "../../src/lib/i18n/locale";
 
 /* --------------------------------------------------------------- fixtures */
 
@@ -317,6 +323,177 @@ describe("what the tour asks the map to show", () => {
 		expect(
 			storyPresetCenters(data()).map((center) => [center.lon, center.lat]),
 		).toEqual(cafePoints);
+	});
+});
+
+/* ------------------------------------------------------- the destination */
+
+describe("the frame-three line a visitor starts", () => {
+	const route = {
+		from: storyTourFeatureIds.bridge,
+		to: storyTourFeatureIds.gate,
+	};
+	const livePayload = {
+		data: {
+			mode: "live",
+			destinationId: storyTourFeatureIds.gate,
+			originId: storyRouteOriginId,
+			origin: bridge,
+			destination: gate,
+			distanceMeters: 1_240,
+			durationSeconds: 300,
+			geometry: { type: "LineString", coordinates: [bridge, gate] },
+			estimate: false,
+			provider: "wemap",
+			externalUrl:
+				"https://www.google.com/maps/dir/?api=1&destination=16.467684%2C107.579080",
+		},
+	};
+	const json = (payload: unknown) =>
+		new Response(JSON.stringify(payload), {
+			status: 200,
+			headers: { "content-type": "application/json" },
+		});
+	const clientOf = (fetchImpl: () => Promise<Response>) =>
+		createHueRouteClient(fetchImpl as never);
+
+	test("only the published bridge→gate pair may leave the app", () => {
+		expect(storyRouteBody(route)).toEqual({
+			destinationId: storyTourFeatureIds.gate,
+			originId: storyRouteOriginId,
+		});
+		// The preset is a published sight, so no private origin is ever sent.
+		expect(storyRouteOriginId).toBe("truong-tien");
+		expect(
+			storyRouteBody({
+				from: storyTourFeatureIds.bridge,
+				to: storyTourCafeIds[0],
+			}),
+		).toBeNull();
+		expect(
+			storyRouteBody({
+				from: storyTourCafeIds[0],
+				to: storyTourFeatureIds.gate,
+			}),
+		).toBeNull();
+		expect(storyRouteBody(null)).toBeNull();
+	});
+
+	test("the request body names ids, never a coordinate", () => {
+		const body = storyRouteBody(route);
+		if (!body) throw new Error("unreachable");
+		expect(Object.keys(body).sort()).toEqual(["destinationId", "originId"]);
+	});
+
+	test("a live answer draws the solid provider line", async () => {
+		const outcome = await resolveStoryRoute(
+			data(),
+			route,
+			clientOf(async () => json(livePayload)),
+		);
+		expect(outcome.status).toBe("live");
+		if (outcome.status !== "live") throw new Error("unreachable");
+		expect(outcome.line.mode).toBe("live");
+	});
+
+	test("an unavailable provider falls back to the dashed straight line", async () => {
+		const outcome = await resolveStoryRoute(
+			data(),
+			route,
+			clientOf(async () => new Response("nope", { status: 502 })),
+		);
+		expect(outcome.status).toBe("estimate");
+		if (outcome.status !== "estimate") throw new Error("unreachable");
+		expect(outcome.line.mode).toBe("estimate");
+		expect(outcome.line.geometry.coordinates).toEqual([bridge, gate]);
+	});
+
+	test("a frame with an unloaded end asks the provider nothing", async () => {
+		let called = false;
+		const outcome = await resolveStoryRoute(
+			data({ without: storyTourFeatureIds.bridge }),
+			route,
+			clientOf(async () => {
+				called = true;
+				return json(livePayload);
+			}),
+		);
+		expect(outcome.status).toBe("none");
+		expect(called).toBe(false);
+	});
+
+	test("a superseded answer never overwrites the newer line", async () => {
+		const pending: ((response: Response) => void)[] = [];
+		const client = clientOf(
+			() => new Promise<Response>((resolve) => pending.push(resolve)),
+		);
+		const first = resolveStoryRoute(data(), route, client);
+		const second = resolveStoryRoute(data(), route, client);
+		// Starting the second request aborts the first, so its late answer is dropped.
+		expect(await first).toEqual({ status: "aborted" });
+		pending[1](json(livePayload));
+		expect((await second).status).toBe("live");
+	});
+});
+
+/* ------------------------------------------------------------ the camera */
+
+describe("the camera a tour hands back", () => {
+	const fakeView = (overrides: Record<string, unknown> = {}) =>
+		({
+			getCenter: () => ({ lng: 107.6, lat: 16.47 }),
+			getZoom: () => 13.25,
+			getPitch: () => 52,
+			getBearing: () => -18,
+			...overrides,
+		}) as never;
+
+	test("reads the visitor's centre, zoom, tilt and bearing", () => {
+		expect(storyCameraOf(fakeView())).toEqual({
+			center: [107.6, 16.47],
+			zoom: 13.25,
+			pitch: 52,
+			bearing: -18,
+		});
+	});
+
+	test("a map that is not drawn yet, or reads rubbish, saves nothing", () => {
+		expect(storyCameraOf(null)).toBeNull();
+		expect(storyCameraOf(fakeView({ getZoom: () => Number.NaN }))).toBeNull();
+		expect(
+			storyCameraOf(
+				fakeView({
+					getCenter: () => {
+						throw new Error("style is loading");
+					},
+				}),
+			),
+		).toBeNull();
+	});
+
+	test("ending the tour puts the saved camera back, tilt included", () => {
+		const calls: unknown[] = [];
+		const map = {
+			jumpTo: (view: unknown) => calls.push(view),
+		} as unknown as WemapMap;
+		const saved = {
+			center: [107.5, 16.4] as [number, number],
+			zoom: 12,
+			pitch: 0,
+			bearing: 0,
+		};
+		expect(restoreStoryCamera(map, saved)).toBe(true);
+		expect(calls).toEqual([saved]);
+	});
+
+	test("nothing saved means nothing to put back", () => {
+		const calls: unknown[] = [];
+		const map = {
+			jumpTo: (view: unknown) => calls.push(view),
+		} as unknown as WemapMap;
+		expect(restoreStoryCamera(map, null)).toBe(false);
+		expect(restoreStoryCamera(null, null)).toBe(false);
+		expect(calls).toHaveLength(0);
 	});
 });
 

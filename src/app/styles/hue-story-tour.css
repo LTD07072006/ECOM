@@ -100,3 +100,49 @@
 		transition: none;
 	}
 }
+
+/* Frame 4's radar, kept to a corner inset: the strip is inside the map toolbar
+   overlay, so the figure is scaled down rather than allowed to grow. */
+.hue-story-tour-inset {
+	display: grid;
+	gap: 0.2rem;
+	max-block-size: 12rem;
+	max-inline-size: min(20rem, 100%);
+	overflow: auto;
+	overscroll-behavior: contain;
+}
+
+.hue-story-tour-inset-note,
+.hue-story-tour-route {
+	margin: 0;
+	color: var(--lane-ink-muted, var(--lane-ink));
+	font-size: 0.68rem;
+	line-height: 1.35;
+}
+
+.hue-story-tour-route {
+	font-weight: 600;
+}
+
+.hue-story-tour-inset .hue-chart {
+	gap: 0.2rem;
+}
+
+.hue-story-tour-inset .hue-chart-title {
+	font-size: 0.7rem;
+}
+
+.hue-story-tour-inset .hue-chart-svg {
+	max-inline-size: 100%;
+	max-block-size: 7.5rem;
+}
+
+.hue-story-tour-inset .hue-chart-keys {
+	gap: 0.1rem;
+	font-size: 0.65rem;
+}
+
+/* The long percentile explainer lives in the analysis section, not this inset. */
+.hue-story-tour-inset .hue-chart-note {
+	display: none;
+}

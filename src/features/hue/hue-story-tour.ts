@@ -106,6 +106,9 @@ export type StoryCamera =
 			bounds: [[number, number], [number, number]];
 			padding: number;
 			maxZoom: number;
+			/** Carried with the fit: a bounds fit alone lands flat. */
+			pitch: number;
+			bearing: number;
 	  }
 	| {
 			kind: "center";
@@ -221,10 +224,15 @@ export function hueStoryTourPlan(data: Data): StoryTourPlan {
 		missing.push("city");
 	} else {
 		// Same framing helper the map's own reset uses, with a wider margin so the
-		// extruded ward blocks are not clipped at the screen edge.
+		// extruded ward blocks are not clipped at the screen edge. The tilt rides
+		// with the fit, so the 3D frame is actually seen in 3D.
 		push(
 			"city",
-			{ kind: "bounds", ...wemapFitOptions(cityBounds, 24) },
+			{
+				kind: "bounds",
+				...wemapFitOptions(cityBounds, 24),
+				...hueModeCamera("3d"),
+			},
 			{ mapMode: "3d" },
 		);
 	}
@@ -271,7 +279,13 @@ export function hueStoryTourPlan(data: Data): StoryTourPlan {
 	} else {
 		push(
 			"coffee",
-			{ kind: "bounds", bounds: cafeBounds, padding: 48, maxZoom: 14.5 },
+			{
+				kind: "bounds",
+				bounds: cafeBounds,
+				padding: 48,
+				maxZoom: 14.5,
+				...hueModeCamera("light"),
+			},
 			{ mapMode: "light", presets: true, radiusKm: 1 },
 		);
 	}
@@ -349,4 +363,26 @@ export function storyTourReducer(
 export function storyTourProgress(index: number, stopCount: number): number {
 	if (!(stopCount > 0)) return 0;
 	return clampIndex(Math.trunc(index) + 1, Math.trunc(stopCount)) / stopCount;
+}
+
+/**
+ * Whether a basemap mode the page is showing means the reader took over. The
+ * tour sets the mode itself frame by frame, so its own commit — the mode it last
+ * asked for — is never a take-over, and neither is the mode the page held before
+ * the tour started. Any other transition stops the tour.
+ */
+export function storyModeTakenOver({
+	mode,
+	previous,
+	intent,
+}: {
+	/** The mode the page is showing now. */
+	mode: HueMapMode;
+	/** The mode the page showed on the previous render, if any. */
+	previous: HueMapMode | undefined;
+	/** The mode this tour last asked the page for, or null. */
+	intent: HueMapMode | null;
+}): boolean {
+	if (previous === undefined || previous === mode) return false;
+	return mode !== intent;
 }

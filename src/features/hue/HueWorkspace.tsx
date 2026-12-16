@@ -33,7 +33,13 @@ import {
 	removeHueRoute,
 } from "./hue-route-overlay";
 import { hueStoryTourPlan } from "./hue-story-tour";
-import { applyStoryFrame, type StoryRestore } from "./hue-tour-frames";
+import {
+	applyStoryFrame,
+	restoreStoryCamera,
+	type StoryCameraView,
+	type StoryView,
+	storyCameraOf,
+} from "./hue-tour-frames";
 import {
 	type FooterPart,
 	failureCodes,
@@ -257,14 +263,18 @@ export function HueWorkspace({
 	const [map, setMap] = useState<WemapMap | null>(null);
 
 	// HUE §4.2 — the tour and the directions panel own the map mode and the one
-	// line the page draws. The visitor's own view is captured in `preTour` so a
-	// tour ends on exactly the mode, selection and circles it started from.
+	// line the page draws. A running tour paints its frames into `tourView`, a
+	// view scoped to the tour, so the reader's own selection, circles, radius,
+	// fieldwork pins and share URL are never written; `preTour` only has to hold
+	// the mode and the camera the reader was looking at.
 	const [mapMode, setMapMode] = useState<HueMapMode>("light");
 	const directions = useHueDirections(map);
 	const [routeLine, setRouteLine] = useState<HueRouteLine | null>(null);
-	const preTour = useRef<
-		(StoryRestore & { mapMode: HueMapMode; selection: Selection | null }) | null
-	>(null);
+	const [tourView, setTourView] = useState<StoryView | null>(null);
+	const preTour = useRef<{
+		mapMode: HueMapMode;
+		camera: StoryCameraView | null;
+	} | null>(null);
 	const work = useFieldwork(collections, map);
 	const field = work.mode !== "map";
 	const drawing = work.mode === "sites";
@@ -276,9 +286,11 @@ export function HueWorkspace({
 	const [surveyCenters, setSurveyCenters] = useState<Coordinates[]>([]);
 	const [polygon, setPolygon] = useState<Coordinates[]>([]);
 	const [radiusKm, setRadiusKm] = useState<number | null>(null);
-	const radius = radiusKm ?? 1;
+	// While a tour runs, the circles and radius it paints are the tour's own; the
+	// reader's saved values sit untouched underneath and come back on `end`.
+	const radius = tourView?.radiusKm ?? radiusKm ?? 1;
 	/** Circles in force: from a link, a place scan or the reader's own picks. */
-	const effectiveCenters = surveyCenters;
+	const effectiveCenters = tourView?.centers ?? surveyCenters;
 	// A circle the workspace has to frame: a link's own, or one just scanned.
 	const [fitRequest, setFitRequest] = useState<{
 		centers: Coordinates[];
@@ -442,7 +454,9 @@ export function HueWorkspace({
 			poiMode,
 			industryKind,
 			radiusKm,
-			surveyCenters: effectiveCenters,
+			// The tour's own circles are painted on the map, never shared: this is the
+			// reader's own survey, so a tour can never rewrite a centre-carrying URL.
+			surveyCenters,
 		},
 		onRadiusFocus: (focus) =>
 			setFitRequest({ centers: [focus.center], radiusKm: focus.radiusKm }),
@@ -604,44 +618,42 @@ export function HueWorkspace({
 	}, [directions]);
 	const tourPlan = useMemo(() => hueStoryTourPlan(collections), [collections]);
 	/**
-	 * Applies one frame's mode, selection, line and circles, then the tour panel
-	 * flies the camera to it. The pre-tour view is captured on the first frame and
-	 * put back by `endTour`, so a tour never edits the visitor's own survey,
-	 * filters or pins.
+	 * Applies one frame's mode, selection, line and circles to the tour-scoped
+	 * view, then the tour panel flies the camera to it. The reader's own state is
+	 * never written, so nothing here can reach the share URL or the saved pins;
+	 * the camera and mode the tour started on are kept for `endTour`.
 	 */
 	const applyTourStop = useCallback(
 		(index: number) => {
 			const state = tourPlan.stops[index]?.state;
 			if (!state) return;
-			const saved = preTour.current ?? {
-				mapMode,
-				selection,
+			preTour.current ??= { mapMode, camera: storyCameraOf(map) };
+			const view = applyStoryFrame(collections, state, {
 				centers: surveyCenters,
 				radiusKm,
-			};
-			preTour.current = saved;
-			const view = applyStoryFrame(collections, state, {
-				centers: saved.centers,
-				radiusKm: saved.radiusKm,
 			});
 			setMapMode(view.mapMode);
-			setSelection(view.selection);
+			setTourView(view);
+			// The dashed estimate goes up at once; the tour replaces it with the
+			// provider's line (or the same estimate) through `onRoute`.
 			setRouteLine(view.route);
-			setSurveyCenters(view.centers);
-			setRadiusKm(view.radiusKm);
 		},
-		[collections, mapMode, radiusKm, selection, surveyCenters, tourPlan],
+		[collections, map, mapMode, radiusKm, surveyCenters, tourPlan],
 	);
+	/**
+	 * Ends a tour — a stop, a replay, or autoplay reaching the last frame — by
+	 * dropping the tour view and putting the reader's mode and camera back. With
+	 * nothing captured there is nothing to restore, so a repeated exit is a no-op.
+	 */
 	const endTour = useCallback(() => {
 		const saved = preTour.current;
 		preTour.current = null;
+		setTourView(null);
+		setRouteLine(null);
 		if (!saved) return;
 		setMapMode(saved.mapMode);
-		setSelection(saved.selection);
-		setSurveyCenters(saved.centers);
-		setRadiusKm(saved.radiusKm);
-		setRouteLine(null);
-	}, []);
+		restoreStoryCamera(map, saved.camera);
+	}, [map]);
 	const retry = (key: DatasetKey) =>
 		setAttempts((current) => ({ ...current, [key]: current[key] + 1 }));
 
@@ -989,7 +1001,7 @@ export function HueWorkspace({
 									field ? (work.gapActive ? 0.82 : 0.25) : wardFilters.opacity
 								}
 								selectedCodes={field ? undefined : outlines}
-								selection={selection}
+								selection={tourView ? tourView.selection : selection}
 								onSelect={handleMapSelect}
 								hiddenCategories={pointFilters.hiddenCategories}
 								onMapReady={setMap}
@@ -1062,9 +1074,11 @@ export function HueWorkspace({
 													data={collections}
 													map={map}
 													locale={locale}
+													mode={mapMode}
 													onStop={applyTourStop}
+													onRoute={setRouteLine}
 													onExit={endTour}
-												/>
+												/>{" "}
 												{routeLine?.mode === "estimate" ? (
 													<p className="hue-hint" role="status">
 														{vi
