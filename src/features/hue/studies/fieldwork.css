@@ -84,9 +84,17 @@
 
 /* Vietnamese words are short but a 140 px column still split them per syllable. */
 .fieldwork-end :is(th, td) {
+	padding: 0.125rem 0.25rem;
+	font-size: 0.8125rem;
+	line-height: 1.35;
 	word-break: normal;
 	overflow-wrap: break-word;
 	hyphens: none;
+}
+
+.fieldwork-end :is(h3, h4) {
+	margin: 0;
+	font-size: 0.9375rem;
 }
 
 .fieldwork-end p {
