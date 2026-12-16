@@ -1,0 +1,99 @@
+/*
+ * Customers & competition study (Huế).
+ *
+ * Layout and spacing only: `.hue-study` already styles the buttons, inputs,
+ * tables and headings inside this page, so nothing here restyles a control and
+ * no selector leaves the page.
+ */
+
+.hue-customers-field {
+	border: 0;
+	margin: 0 0 0.9rem;
+	padding: 0;
+	min-inline-size: 0;
+}
+
+.hue-customers-field > label,
+.hue-customers-field > legend {
+	display: block;
+	margin-block-end: 0.35rem;
+	font-weight: 600;
+	font-size: 0.9rem;
+}
+
+.hue-customers-field select {
+	inline-size: 100%;
+	max-inline-size: 24rem;
+}
+
+.hue-customers-note {
+	margin: 0.35rem 0 0;
+	font-size: 0.82rem;
+	line-height: 1.45;
+	opacity: 0.85;
+}
+
+.hue-customers-toggles {
+	display: grid;
+	gap: 0.35rem 0.75rem;
+	grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+}
+
+.hue-customers-toggles label {
+	display: flex;
+	align-items: center;
+	gap: 0.4rem;
+	font-size: 0.9rem;
+}
+
+.hue-customers-centers,
+.hue-customers-named {
+	display: grid;
+	gap: 0.4rem;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.hue-customers-centers li {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.4rem;
+	font-size: 0.85rem;
+}
+
+.hue-customers-named li {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 0.6rem;
+	font-size: 0.88rem;
+}
+
+.hue-customers-table {
+	inline-size: 100%;
+	border-collapse: collapse;
+	font-size: 0.85rem;
+}
+
+.hue-customers-table th,
+.hue-customers-table td {
+	padding: 0.35rem 0.45rem;
+	text-align: start;
+	vertical-align: top;
+}
+
+.hue-customers-caption {
+	padding-block-end: 0.3rem;
+	font-size: 0.82rem;
+	text-align: start;
+	opacity: 0.85;
+}
+
+@media (max-width: 40rem) {
+	.hue-customers-table {
+		font-size: 0.78rem;
+	}
+}
