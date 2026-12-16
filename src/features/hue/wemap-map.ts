@@ -1221,7 +1221,11 @@ export async function createWemapRenderer(
 			const [lng, lat] = geometry.coordinates;
 			popup
 				.setLngLat([lng, lat])
-				.setText(properties?.name || unnamedPoint)
+				.setText(
+					selection.dataset === "companies"
+						? `${properties?.name || unnamedPoint} · ${lat}, ${lng}`
+						: properties?.name || unnamedPoint,
+				)
 				.addTo(map);
 		}
 		const source = map.getSource(selectionSource);

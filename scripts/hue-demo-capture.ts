@@ -73,7 +73,7 @@ try {
 			const market = document.querySelector(".hue-market")?.textContent ?? "";
 			return (
 				["30.444", "2.935", "968"].every((figure) => row.includes(figure)) &&
-				market.includes("318")
+				market.includes("Đang vẽ 235 điểm")
 			);
 		},
 		undefined,
@@ -90,8 +90,10 @@ try {
 		"the heat mode from the URL is applied",
 	);
 	check(
-		(await page.locator(".hue-market").innerText()).includes("318"),
-		"the café heat layer reports 318 recorded points",
+		(await page.locator(".hue-market").innerText()).includes(
+			"Đang vẽ 235 điểm",
+		),
+		"the café heat layer shows 235 named points",
 	);
 	const counts = await page
 		.locator(".hue-market-center dl:first-of-type > div:first-child dd")

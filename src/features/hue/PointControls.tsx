@@ -3,7 +3,6 @@
 import { useEffect, useId, useMemo, useState } from "react";
 import { formatNumber } from "../../lib/i18n";
 import { useLocale } from "../../lib/i18n/provider";
-import { SightPhoto } from "./Sights";
 import { IndustryIllustration } from "./IndustryArt";
 import { coordinateLabel } from "./map-tools";
 import type { Data, Selection } from "./model";
@@ -40,6 +39,7 @@ import {
 	type Verification,
 	verificationCounts,
 } from "./points";
+import { SightPhoto } from "./Sights";
 import { osmHref } from "./workspace-data";
 
 const verificationLabels: Record<Verification, Record<Locale, string>> = {
@@ -655,7 +655,11 @@ export function PointDetail({
 		const point = selection && coordinatesOf(selection.feature);
 		if (!point) return;
 		try {
-			await navigator.clipboard.writeText(coordinateLabel(point, locale));
+			await navigator.clipboard.writeText(
+				selection.dataset === "companies" && coordinates
+					? coordinates
+					: coordinateLabel(point, locale),
+			);
 			setStatus("copied");
 		} catch {
 			setStatus("copyFailed");
