@@ -1,0 +1,1012 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { formatNumber } from "../../../lib/i18n";
+import type { Locale } from "../../../lib/i18n/locale";
+import { places as craftPlaces } from "../craft-atlas";
+import {
+	conservationLookup,
+	festivalEvents,
+	heritageListing,
+	heritageSites,
+	sourceCheckedOn,
+	vnToday,
+} from "../heritage-calendar";
+import type { Selection } from "../model";
+import { type Coordinates, coordinatesOf } from "../points";
+import { sightFeature, sights } from "../sights-data";
+import {
+	compareSurveyWindows,
+	craftPlaceHasPoint,
+	dateText,
+	heritageDenominators,
+	heritageFacets,
+	heritageGates,
+	heritageGroups,
+	heritageMapData,
+	heritageProcedures,
+	heritageRadii,
+	heritageRadius,
+	heritageTimeline,
+	procedureCounts,
+	type HeritageGroupId,
+} from "./heritage-study";
+import "./heritage.css";
+import { StudyMap } from "./StudyMap";
+import type { StudyProps } from "./study";
+
+/* -------------------------------------------------------------------- copy */
+
+const COPY = {
+	vi: {
+		panelHeading: "Chọn cụm di tích để kiểm chứng",
+		lede: "Lịch sự kiện có nguồn, vòng tham chiếu quanh một di tích, và những thủ tục phải hỏi cơ quan trước khi ký. Vòng trên bản đồ dùng để đếm, không phải ranh bảo vệ.",
+		mapLabel: "Bản đồ cụm di tích và điểm quanh vòng tham chiếu",
+		facetsHeading: "Lớp điểm đang vẽ",
+		facetsHint:
+			"Bật tắt để đổi điểm hiển thị trên bản đồ. Số bên cạnh đọc từ toàn bộ lớp dữ liệu, không phải từ phần đang vẽ.",
+		radiusHeading: "Bán kính vòng tham chiếu",
+		radiusOption: (km: string) => `${km} km`,
+		centreHeading: "Tâm vòng",
+		noCentre: "Chưa chọn tâm.",
+		centreKind: {
+			sight: "Di tích trong danh mục",
+			pick: "Điểm bấm trên bản đồ",
+			survey: "Tâm khảo sát dùng chung",
+		},
+		clearCentre: "Bỏ tâm",
+		centreNotes: "Vòng chỉ là tham chiếu để đếm, không phải ranh bảo vệ.",
+		pickHint: "Bấm lên bản đồ để đặt tâm, hoặc chọn một di tích bên dưới.",
+		pickerHeading: "Di tích có điểm đã phát hành",
+		pickerNote:
+			"Điểm là điểm đại diện của nguồn, không phải cổng hay lối vào. Di tích không có điểm trong dữ liệu vẫn được liệt kê nhưng không thành tâm.",
+		surveyCentre: (label: string) => `Dùng tâm ${label}`,
+		pickSight: "Đặt tâm",
+		unmappedSight: "Không có điểm trong dữ liệu",
+		noWard: "Chưa rõ phường",
+		loadRoads: "Tải lớp đường để đo đầu cầu",
+		roadsLoading: "Đang tải lớp đường…",
+		countsHeading: "Đếm trong vòng tham chiếu",
+		countsEmpty: "Chưa có tâm nên chưa đếm.",
+		columnFacet: "Lớp",
+		columnInside: "Trong vòng",
+		columnTotal: "Toàn lớp",
+		columnNamed: "Có tên",
+		unavailable: {
+			layer: "Thiếu lớp POI",
+			roads: "Chưa tải lớp đường",
+		},
+		denominatorHeading: "Mẫu số đang dùng",
+		denominatorPois: (total: string, named: string) =>
+			`${total} điểm POI đã ghi nhận, ${named} điểm có tên. Phân tích đọc cả ${total}; bản đồ chỉ vẽ ${named}.`,
+		denominatorCompanies: (total: string, sample: string, review: string) =>
+			`${total} dòng cơ sở: ${sample} dòng trong mẫu và ${review} dòng nguồn gắn cờ rà soát. Không cộng POI với cơ sở.`,
+		denominatorCrafts: (total: number, mapped: number) =>
+			`${total} bản ghi làng nghề, ${mapped} bản ghi có điểm trong lớp POI đã phát hành.`,
+		denominatorEvents: (total: number, mapped: number) =>
+			`${total} sự kiện đã công bố, ${mapped} sự kiện có điểm diễn trong dữ liệu.`,
+		missingLayers: (layers: string) =>
+			`Chưa tải được lớp ${layers}. Số liệu liên quan để trống thay vì hiện 0.`,
+		timelineHeading: "Lịch 12 tháng có nguồn",
+		timelineLede:
+			"Chỉ những dòng đã công bố ngày mới vào lịch. Tháng trống được ghi rõ để không bị đọc thành tháng không có lễ hội.",
+		eventPhase: {
+			upcoming: "Sắp diễn ra",
+			running: "Đang diễn ra",
+			ended: "Đã kết thúc",
+		},
+		venue: "Điểm diễn",
+		organizer: "Đơn vị tổ chức",
+		sources: "Nguồn",
+		venueNoPoint: "Chỉ biết cấp thành phố: giữ trên lịch, không gán tọa độ.",
+		emptyMonth: "Chưa có dòng nào được công bố cho tháng này.",
+		undatedHeading: "Dòng chưa có ngày dùng được",
+		undatedNote:
+			"Ngày của dòng này không đọc được như một ngày lịch, nên không được xếp vào tháng nào.",
+		compareHeading: "Trước và trong sự kiện",
+		compareLede:
+			"So sánh hai khoảng ngày để lên lịch khảo sát. Đây là so lịch, không phải dự báo khách: lớp POI là một ảnh chụp nên số điểm và số điểm có giờ mở cửa giữ nguyên.",
+		compareEvent: "Sự kiện để so",
+		compareBefore: "Trước sự kiện",
+		compareDuring: "Trong sự kiện",
+		compareFrom: "Từ ngày",
+		compareTo: "Đến ngày",
+		compareDays: "Số ngày",
+		compareClash: "Sự kiện trùng khoảng",
+		compareHours: "Điểm trong vòng có giờ mở cửa",
+		compareInside: "Điểm trong vòng",
+		compareSame: "Giữ nguyên ở cả hai khoảng",
+		compareNone: "Không có",
+		surveyDate: "Ngày khảo sát dự kiến",
+		surveyDateNote:
+			"Ngày này chỉ để đối chiếu với khoảng sự kiện; trang không gửi và không lưu ở đâu khác.",
+		proceduresHeading: "Kiểm tra thủ tục và đầu mối",
+		proceduresLede:
+			"Mỗi dòng ghi cơ quan, trang nguồn và ngày rà soát, hoặc ghi rõ là chưa xác minh. Không mục nào là kết luận pháp lý.",
+		procedureTopic: "Nội dung",
+		procedureQuestion: "Câu hỏi cho cơ quan",
+		procedureAgency: "Cơ quan",
+		procedureChecked: "Ngày rà soát",
+		procedureStatus: {
+			sourced: "Có nguồn đã đọc",
+			unverified: "Chưa xác minh",
+		},
+		procedureSummary: (sourced: number, unverified: number) =>
+			`${sourced} mục có nguồn đã đọc, ${unverified} mục chưa xác minh.`,
+		conservationHeading: "Tham chiếu bảo tồn",
+		conservationNearest: (name: string, meters: string) =>
+			`Di tích gần nhất có điểm: ${name}, cách ${meters} m theo đường thẳng.`,
+		conservationNoPoint:
+			"Chưa có tâm nên chưa đo được khoảng cách tới di tích.",
+		conservationNoPolygon:
+			"Chưa có đa giác vùng bảo vệ hay vùng đệm được công bố trong dữ liệu, nên chỉ đo được khoảng cách thẳng.",
+		conservationUnmapped: (names: string) =>
+			`Di tích không có điểm trong dữ liệu nên không đo được: ${names}.`,
+		contactHeading: "Liên hệ và yêu cầu hỗ trợ",
+		contactLede:
+			"Tra cứu yêu cầu đã gửi, hoặc mở luồng pháp lý đầy đủ của dự án. Trang này không tự gửi yêu cầu và không lưu dữ liệu cá nhân.",
+		contactInquiries: "Tra cứu yêu cầu theo mã theo dõi",
+		contactLegal: "Mở luồng pháp lý và hồ sơ",
+		contactConservation: "Trung tâm Bảo tồn Di tích Cố đô Huế",
+		contactUnesco: "UNESCO · Quần thể di tích Cố đô Huế",
+		contactFees: "Giá vé và thông tin tham quan",
+		checkedOn: (date: string) => `Đối chiếu nguồn lần cuối: ${date}.`,
+		craftsHeading: "Làng nghề có bằng chứng",
+		craftsLede:
+			"Bản ghi làng nghề đi kèm mức bằng chứng cho từng vai trò. Điểm trên bản đồ là mốc đã có tên trong lớp POI, không phải xưởng đã xác minh đang mở cửa.",
+		craftName: "Bản ghi",
+		craftWard: "Mã phường",
+		craftRoles: "Vai trò đã ghi nhận",
+		craftRole: {
+			making: "sản xuất",
+			experience: "trải nghiệm",
+			shop: "bán",
+		},
+		craftGrade: {
+			verified: "đã kiểm",
+			fieldwork: "ghi thực địa",
+			context: "bối cảnh",
+		},
+		craftNoRole: "Chưa ghi nhận vai trò nào",
+		craftPoint: "Điểm bản đồ",
+		craftHasPoint: "Có điểm",
+		craftNoPoint: "Không có điểm",
+	},
+	en: {
+		panelHeading: "Pick a monument cluster to verify",
+		lede: "A sourced event calendar, a reference ring around one monument, and the procedures to ask a body before signing. The ring counts points; it is not a protection boundary.",
+		mapLabel:
+			"Map of the monument cluster and the points inside the reference ring",
+		facetsHeading: "Layers being drawn",
+		facetsHint:
+			"Toggle to change which points the map draws. The count beside each one reads the whole layer, not the drawn subset.",
+		radiusHeading: "Reference ring radius",
+		radiusOption: (km: string) => `${km} km`,
+		centreHeading: "Ring centre",
+		noCentre: "No centre chosen.",
+		centreKind: {
+			sight: "Catalogue monument",
+			pick: "Point clicked on the map",
+			survey: "Shared survey centre",
+		},
+		clearCentre: "Clear centre",
+		centreNotes: "The ring is a counting reference, not a protection boundary.",
+		pickHint: "Click the map to place the centre, or pick a monument below.",
+		pickerHeading: "Monuments with a published point",
+		pickerNote:
+			"A point represents an area in the source, not a gate or entrance. A monument without a point is still listed but cannot be a centre.",
+		surveyCentre: (label: string) => `Use centre ${label}`,
+		pickSight: "Set centre",
+		unmappedSight: "No point in the data",
+		noWard: "Ward unknown",
+		loadRoads: "Load the roads layer to measure bridge ends",
+		roadsLoading: "Loading the roads layer…",
+		countsHeading: "Counts inside the reference ring",
+		countsEmpty: "No centre, so nothing is counted yet.",
+		columnFacet: "Layer",
+		columnInside: "Inside",
+		columnTotal: "Whole layer",
+		columnNamed: "Named",
+		unavailable: {
+			layer: "POI layer missing",
+			roads: "Roads layer not loaded",
+		},
+		denominatorHeading: "Denominators in use",
+		denominatorPois: (total: string, named: string) =>
+			`${total} recorded POI rows, ${named} with a name. Analysis reads all ${total}; the map draws only ${named}.`,
+		denominatorCompanies: (total: string, sample: string, review: string) =>
+			`${total} company rows: ${sample} in the sample and ${review} the source flags for review. POIs and companies are never summed.`,
+		denominatorCrafts: (total: number, mapped: number) =>
+			`${total} craft-atlas rows, ${mapped} with a point in the published POI layer.`,
+		denominatorEvents: (total: number, mapped: number) =>
+			`${total} published events, ${mapped} with a venue point in the data.`,
+		missingLayers: (layers: string) =>
+			`The ${layers} layer did not load. Related figures stay blank rather than showing 0.`,
+		timelineHeading: "Sourced twelve-month calendar",
+		timelineLede:
+			"Only rows with a published date enter the calendar. An empty month is stated so it cannot be read as a month without a festival.",
+		eventPhase: {
+			upcoming: "Upcoming",
+			running: "Running",
+			ended: "Ended",
+		},
+		venue: "Venue",
+		organizer: "Organiser",
+		sources: "Sources",
+		venueNoPoint:
+			"City level only: kept on the calendar, no coordinate assigned.",
+		emptyMonth: "No published row covers this month.",
+		undatedHeading: "Rows without a usable date",
+		undatedNote:
+			"This row's date does not read as a calendar day, so it is filed under no month.",
+		compareHeading: "Before and during an event",
+		compareLede:
+			"Compare two date windows to plan a survey. This compares calendars, not visitor volume: the POI layer is one snapshot, so its counts and opening-hours coverage stay the same.",
+		compareEvent: "Event to compare",
+		compareBefore: "Before the event",
+		compareDuring: "During the event",
+		compareFrom: "From",
+		compareTo: "To",
+		compareDays: "Days",
+		compareClash: "Events overlapping",
+		compareHours: "Points in the ring with opening hours",
+		compareInside: "Points in the ring",
+		compareSame: "Unchanged in both windows",
+		compareNone: "None",
+		surveyDate: "Planned survey date",
+		surveyDateNote:
+			"This date is only matched against the event windows; the page sends it nowhere and stores it nowhere.",
+		proceduresHeading: "Procedures and contacts",
+		proceduresLede:
+			"Each row names the body, the source page and the review date, or says plainly that it is unverified. No row is a legal conclusion.",
+		procedureTopic: "Topic",
+		procedureQuestion: "Question for the body",
+		procedureAgency: "Body",
+		procedureChecked: "Reviewed on",
+		procedureStatus: { sourced: "Source read", unverified: "Unverified" },
+		procedureSummary: (sourced: number, unverified: number) =>
+			`${sourced} rows with a source read, ${unverified} unverified.`,
+		conservationHeading: "Conservation reference",
+		conservationNearest: (name: string, meters: string) =>
+			`Nearest monument with a point: ${name}, ${meters} m away in a straight line.`,
+		conservationNoPoint:
+			"No centre, so no distance to a monument can be measured.",
+		conservationNoPolygon:
+			"No published protection or buffer polygon is in the dataset, so only straight-line distance is measurable.",
+		conservationUnmapped: (names: string) =>
+			`Monuments with no point in the data, so unmeasurable: ${names}.`,
+		contactHeading: "Contacts and support",
+		contactLede:
+			"Look up a request already sent, or open the project's full legal flow. This page sends no request and stores no personal data.",
+		contactInquiries: "Look up a request by tracking code",
+		contactLegal: "Open the legal flow and dossier",
+		contactConservation: "Huế Monuments Conservation Centre",
+		contactUnesco: "UNESCO · Complex of Hué Monuments",
+		contactFees: "Visitor fees and information",
+		checkedOn: (date: string) => `Sources last compared on ${date}.`,
+		craftsHeading: "Craft villages with evidence",
+		craftsLede:
+			"Each craft row carries an evidence grade per role. A point on the map is a named anchor in the POI layer, not a verified workshop that is open.",
+		craftName: "Row",
+		craftWard: "Ward code",
+		craftRoles: "Recorded roles",
+		craftRole: {
+			making: "making",
+			experience: "experience",
+			shop: "selling",
+		},
+		craftGrade: {
+			verified: "verified",
+			fieldwork: "fieldwork",
+			context: "context",
+		},
+		craftNoRole: "No role recorded",
+		craftPoint: "Map point",
+		craftHasPoint: "Has a point",
+		craftNoPoint: "No point",
+	},
+} as const;
+
+/* ------------------------------------------------------------------- types */
+
+type Centre = {
+	point: Coordinates;
+	label: string;
+	kind: "sight" | "pick" | "survey";
+};
+
+/* --------------------------------------------------------------- component */
+
+export function Heritage({
+	locale,
+	onlineBasemap,
+	data,
+	scope,
+	update,
+	loadRoads,
+}: StudyProps) {
+	const copy = COPY[locale];
+	const [groups, setGroups] = useState<HeritageGroupId[]>(() =>
+		heritageGroups.map((group) => group.id),
+	);
+	const [radiusKm, setRadiusKm] = useState(() =>
+		heritageRadius(scope.radiusKm),
+	);
+	const [centre, setCentre] = useState<Centre | null>(null);
+	const [selection, setSelection] = useState<Selection | null>(null);
+	const [eventId, setEventId] = useState<string>(
+		() => festivalEvents[0]?.id ?? "",
+	);
+	const [surveyDate, setSurveyDate] = useState("");
+
+	const today = useMemo(() => vnToday(new Date()), []);
+	const denominators = useMemo(() => heritageDenominators(data), [data]);
+	const facets = useMemo(
+		() => heritageFacets(data, centre?.point ?? null, radiusKm),
+		[data, centre, radiusKm],
+	);
+	const timeline = useMemo(
+		() => heritageTimeline(festivalEvents, data, today),
+		[data, today],
+	);
+	const mapData = useMemo(() => heritageMapData(data, groups), [data, groups]);
+	const riverUnavailable =
+		facets.find((facet) => facet.id === "river")?.unavailable === "roads";
+
+	const event = useMemo(
+		() => festivalEvents.find((row) => row.id === eventId) ?? null,
+		[eventId],
+	);
+	const comparison = useMemo(
+		() =>
+			event
+				? compareSurveyWindows({
+						event,
+						data,
+						center: centre?.point ?? null,
+						radiusKm,
+					})
+				: null,
+		[event, data, centre, radiusKm],
+	);
+	const conservation = useMemo(
+		() => conservationLookup(data, centre?.point ?? null),
+		[data, centre],
+	);
+	const counts = procedureCounts(heritageProcedures);
+
+	const visible = { population: false, companies: false } as const;
+
+	function toggleGroup(id: HeritageGroupId) {
+		setGroups((current) =>
+			current.includes(id)
+				? current.filter((group) => group !== id)
+				: [...current, id],
+		);
+	}
+
+	function changeRadius(next: number) {
+		const radius = heritageRadius(next);
+		setRadiusKm(radius);
+		update({ radiusKm: radius });
+	}
+
+	function pickSight(id: string) {
+		const sight = sights.find((row) => row.id === id);
+		if (!sight) return;
+		const feature = sightFeature(sight, data);
+		const coordinates = feature ? coordinatesOf(feature) : null;
+		if (!coordinates) return;
+		setCentre({
+			point: coordinates,
+			label: sight.name[locale],
+			kind: "sight",
+		});
+		setSelection(feature ? { dataset: "pois", feature } : null);
+	}
+
+	function clearCentre() {
+		setCentre(null);
+	}
+
+	return (
+		<div className="heritage-page">
+			<div className="study-grid">
+				<StudyMap
+					data={mapData}
+					onlineBasemap={onlineBasemap}
+					selection={selection}
+					onSelect={(next) => {
+						setSelection(next);
+						const coordinates = next ? coordinatesOf(next.feature) : null;
+						if (coordinates) {
+							setCentre({
+								point: coordinates,
+								label: next ? selectionName(next) : "",
+								kind: "pick",
+							});
+						}
+					}}
+					onPick={(point) => setCentre({ point, label: "", kind: "pick" })}
+					selectedCodes={scope.wards}
+					visible={visible}
+					centers={centre ? [centre.point] : []}
+					radiusKm={centre ? radiusKm : undefined}
+					focus={centre?.point}
+					zoom={centre ? 14 : 12}
+					label={copy.mapLabel}
+				/>
+				<section className="study-panel" aria-labelledby="heritage-panel">
+					<h2 id="heritage-panel">{copy.panelHeading}</h2>
+					<p className="heritage-hint">{copy.lede}</p>
+
+					{denominators.missingLayers.length > 0 && (
+						<p className="heritage-gate" role="status">
+							{copy.missingLayers(denominators.missingLayers.join(", "))}
+						</p>
+					)}
+
+					<fieldset className="heritage-groups">
+						<legend>{copy.facetsHeading}</legend>
+						<p className="heritage-hint">{copy.facetsHint}</p>
+						{heritageGroups.map((group) => {
+							const facet = facets.find((row) => row.id === group.id);
+							return (
+								<label key={group.id} className="heritage-chip">
+									<input
+										type="checkbox"
+										checked={groups.includes(group.id)}
+										onChange={() => toggleGroup(group.id)}
+									/>
+									<span>{group.label[locale]}</span>
+									<small>
+										{facet?.unavailable
+											? copy.unavailable[facet.unavailable]
+											: formatNumber(locale as Locale, facet?.total ?? 0)}
+									</small>
+								</label>
+							);
+						})}
+					</fieldset>
+
+					<fieldset className="heritage-radius">
+						<legend>{copy.radiusHeading}</legend>
+						<div className="study-actions">
+							{heritageRadii.map((radius) => (
+								<button
+									key={radius}
+									type="button"
+									aria-pressed={radiusKm === radius}
+									onClick={() => changeRadius(radius)}
+								>
+									{copy.radiusOption(formatNumber(locale as Locale, radius))}
+								</button>
+							))}
+						</div>
+					</fieldset>
+
+					<div className="heritage-centre">
+						<h3>{copy.centreHeading}</h3>
+						{centre ? (
+							<>
+								<p>
+									<strong>{centre.label || copy.centreKind.pick}</strong>
+									{" · "}
+									{copy.centreKind[centre.kind]}
+								</p>
+								<button type="button" onClick={clearCentre}>
+									{copy.clearCentre}
+								</button>
+							</>
+						) : (
+							<p className="heritage-hint">{copy.pickHint}</p>
+						)}
+						<p className="heritage-gate">{copy.centreNotes}</p>
+						{scope.centers[0] && (
+							<button
+								type="button"
+								onClick={() =>
+									setCentre({
+										point: scope.centers[0],
+										label: "A",
+										kind: "survey",
+									})
+								}
+							>
+								{copy.surveyCentre("A")}
+							</button>
+						)}
+					</div>
+
+					<div className="heritage-picker">
+						<h3>{copy.pickerHeading}</h3>
+						<p className="heritage-hint">{copy.pickerNote}</p>
+						<ul>
+							{sights.map((sight) => (
+								<li key={sight.id}>
+									<button type="button" onClick={() => pickSight(sight.id)}>
+										{copy.pickSight}
+									</button>
+									<span>{sight.name[locale]}</span>
+								</li>
+							))}
+							{heritageSites
+								.filter(
+									(site) =>
+										!site.osmRef ||
+										!sights.some((sight) => sight.anchor.osm === site.osmRef),
+								)
+								.map((site) => (
+									<li key={site.id} className="is-unmapped">
+										<span>{site.name[locale]}</span>
+										<small>{copy.unmappedSight}</small>
+									</li>
+								))}
+						</ul>
+					</div>
+
+					{riverUnavailable && (
+						<button type="button" onClick={loadRoads}>
+							{copy.loadRoads}
+						</button>
+					)}
+				</section>
+			</div>
+
+			<section className="study-section" aria-labelledby="heritage-counts">
+				<h2 id="heritage-counts">{copy.countsHeading}</h2>
+				{centre ? (
+					<div className="study-table">
+						<table>
+							<thead>
+								<tr>
+									<th scope="col">{copy.columnFacet}</th>
+									<th scope="col">{copy.columnInside}</th>
+									<th scope="col">{copy.columnTotal}</th>
+									<th scope="col">{copy.columnNamed}</th>
+								</tr>
+							</thead>
+							<tbody>
+								{facets.map((facet) => {
+									const group = heritageGroups.find(
+										(row) => row.id === facet.id,
+									);
+									return (
+										<tr key={facet.id}>
+											<th scope="row">{group?.label[locale]}</th>
+											<td>
+												{facet.unavailable
+													? copy.unavailable[facet.unavailable]
+													: formatNumber(locale as Locale, facet.inside ?? 0)}
+											</td>
+											<td>
+												{facet.unavailable
+													? copy.unavailable[facet.unavailable]
+													: formatNumber(locale as Locale, facet.total ?? 0)}
+											</td>
+											<td>
+												{facet.unavailable
+													? copy.unavailable[facet.unavailable]
+													: formatNumber(locale as Locale, facet.named ?? 0)}
+											</td>
+										</tr>
+									);
+								})}
+							</tbody>
+						</table>
+					</div>
+				) : (
+					<p className="heritage-gate">{copy.countsEmpty}</p>
+				)}
+				<p className="heritage-gate">
+					{heritageGates.circleNotBoundary[locale]}
+				</p>
+			</section>
+
+			<section
+				className="study-section"
+				aria-labelledby="heritage-denominators"
+			>
+				<h2 id="heritage-denominators">{copy.denominatorHeading}</h2>
+				<ul className="heritage-figures">
+					{denominators.pois !== null && denominators.namedPois !== null && (
+						<li>
+							{copy.denominatorPois(
+								formatNumber(locale as Locale, denominators.pois),
+								formatNumber(locale as Locale, denominators.namedPois),
+							)}
+						</li>
+					)}
+					{denominators.companies !== null &&
+						denominators.sampleCompanies !== null &&
+						denominators.reviewCompanies !== null && (
+							<li>
+								{copy.denominatorCompanies(
+									formatNumber(locale as Locale, denominators.companies),
+									formatNumber(locale as Locale, denominators.sampleCompanies),
+									formatNumber(locale as Locale, denominators.reviewCompanies),
+								)}
+							</li>
+						)}
+					<li>
+						{copy.denominatorCrafts(
+							denominators.craftPlaces,
+							denominators.mappedCraftPlaces,
+						)}
+					</li>
+					<li>
+						{copy.denominatorEvents(
+							denominators.events,
+							denominators.mappedEvents,
+						)}
+					</li>
+				</ul>
+				{denominators.craftPlaces > denominators.mappedCraftPlaces && (
+					<p className="heritage-gate">
+						{heritageGates.craftsNotWorkshops[locale]}
+					</p>
+				)}
+			</section>
+
+			<section
+				className="study-section heritage-timeline"
+				aria-labelledby="heritage-timeline"
+			>
+				<h2 id="heritage-timeline">{copy.timelineHeading}</h2>
+				<p className="heritage-hint">{copy.timelineLede}</p>
+				{timeline.bands.map((band) => (
+					<div key={band.year} className="heritage-year">
+						<h3>{band.year}</h3>
+						<ul className="heritage-months">
+							{band.months.map((month) => (
+								<li
+									key={month.key}
+									className={month.entries.length ? "is-filled" : "is-empty"}
+								>
+									<h4>{month.label[locale]}</h4>
+									{month.entries.length === 0 ? (
+										<p className="heritage-hint">{copy.emptyMonth}</p>
+									) : (
+										month.entries.map((entry) => (
+											<div key={entry.event.id} className="heritage-event">
+												<p>
+													<strong>{entry.event.title[locale]}</strong>
+													<span className="heritage-badge">
+														{copy.eventPhase[entry.phase]}
+													</span>
+												</p>
+												<p>
+													{dateText(locale, entry.event.startsOn)}
+													{entry.event.endsOn !== entry.event.startsOn &&
+														` – ${dateText(locale, entry.event.endsOn)}`}
+												</p>
+												<p>
+													{copy.venue}: {entry.event.venue[locale]}
+													{!entry.hasPoint && ` · ${copy.venueNoPoint}`}
+												</p>
+												<p>
+													{copy.organizer}: {entry.event.organizer[locale]}
+												</p>
+												<p className="heritage-sources">
+													{copy.sources}:{" "}
+													{entry.event.sources.map((source) => (
+														<a key={source.url} href={source.url}>
+															{source.label[locale]}
+														</a>
+													))}
+												</p>
+												{entry.event.note && <p>{entry.event.note[locale]}</p>}
+											</div>
+										))
+									)}
+								</li>
+							))}
+						</ul>
+					</div>
+				))}
+				<p className="heritage-gate">
+					{heritageGates.calendarNotTraffic[locale]}
+				</p>
+				<p className="heritage-gate">{heritageGates.planYearsOnly[locale]}</p>
+				<p className="heritage-gate">{heritageGates.venueUnknown[locale]}</p>
+				{timeline.undated.length > 0 && (
+					<div className="heritage-undated">
+						<h3>{copy.undatedHeading}</h3>
+						<p className="heritage-hint">{copy.undatedNote}</p>
+						<ul>
+							{timeline.undated.map((row) => (
+								<li key={row.id}>{row.title[locale]}</li>
+							))}
+						</ul>
+					</div>
+				)}
+			</section>
+
+			<section
+				className="study-section heritage-compare"
+				aria-labelledby="heritage-compare"
+			>
+				<h2 id="heritage-compare">{copy.compareHeading}</h2>
+				<p className="heritage-hint">{copy.compareLede}</p>
+				<div className="study-actions">
+					<label>
+						{copy.compareEvent}
+						<select
+							value={eventId}
+							onChange={(change) => setEventId(change.target.value)}
+						>
+							{festivalEvents.map((row) => (
+								<option key={row.id} value={row.id}>
+									{row.title[locale]}
+								</option>
+							))}
+						</select>
+					</label>
+					<label>
+						{copy.surveyDate}
+						<input
+							type="date"
+							value={surveyDate}
+							onChange={(change) => setSurveyDate(change.target.value)}
+						/>
+					</label>
+				</div>
+				<p className="heritage-hint">{copy.surveyDateNote}</p>
+				{comparison ? (
+					<div className="study-table">
+						<table>
+							<thead>
+								<tr>
+									<th scope="col"> </th>
+									<th scope="col">{copy.compareBefore}</th>
+									<th scope="col">{copy.compareDuring}</th>
+								</tr>
+							</thead>
+							<tbody>
+								<tr>
+									<th scope="row">{copy.compareFrom}</th>
+									<td>{dateText(locale, comparison.before.from)}</td>
+									<td>{dateText(locale, comparison.during.from)}</td>
+								</tr>
+								<tr>
+									<th scope="row">{copy.compareTo}</th>
+									<td>{dateText(locale, comparison.before.to)}</td>
+									<td>{dateText(locale, comparison.during.to)}</td>
+								</tr>
+								<tr>
+									<th scope="row">{copy.compareDays}</th>
+									<td>{numberText(locale, comparison.before.days)}</td>
+									<td>{numberText(locale, comparison.during.days)}</td>
+								</tr>
+								<tr>
+									<th scope="row">{copy.compareClash}</th>
+									<td>
+										{numberText(locale, comparison.before.eventIds.length)}
+									</td>
+									<td>
+										{numberText(locale, comparison.during.eventIds.length)}
+									</td>
+								</tr>
+								<tr>
+									<th scope="row">{copy.compareInside}</th>
+									<td colSpan={2}>
+										{numberText(locale, comparison.inside)} · {copy.compareSame}
+									</td>
+								</tr>
+								<tr>
+									<th scope="row">{copy.compareHours}</th>
+									<td colSpan={2}>
+										{numberText(locale, comparison.withHours)} ·{" "}
+										{copy.compareSame}
+									</td>
+								</tr>
+							</tbody>
+						</table>
+					</div>
+				) : (
+					<p className="heritage-gate">{copy.compareNone}</p>
+				)}
+				<p className="heritage-gate">{heritageGates.snapshotStatic[locale]}</p>
+				<p className="heritage-gate">
+					{heritageGates.calendarNotTraffic[locale]}
+				</p>
+				{!centre && (
+					<p className="heritage-gate">{heritageGates.noCircle[locale]}</p>
+				)}
+				{centre && comparison?.withHours === 0 && (
+					<p className="heritage-gate">{heritageGates.noHours[locale]}</p>
+				)}
+				{surveyDate && !matchesAnyWindow(surveyDate, comparison) && (
+					<p className="heritage-hint">
+						{copy.compareNone}: {dateText(locale, surveyDate)}
+					</p>
+				)}
+			</section>
+
+			<section
+				className="study-section heritage-procedures"
+				aria-labelledby="heritage-procedures"
+			>
+				<h2 id="heritage-procedures">{copy.proceduresHeading}</h2>
+				<p className="heritage-hint">{copy.proceduresLede}</p>
+				<p className="heritage-hint">
+					{copy.procedureSummary(counts.sourced, counts.unverified)} ·{" "}
+					{copy.checkedOn(sourceCheckedOn)}
+				</p>
+				<div className="study-table">
+					<table>
+						<thead>
+							<tr>
+								<th scope="col">{copy.procedureTopic}</th>
+								<th scope="col">{copy.procedureQuestion}</th>
+								<th scope="col">{copy.procedureAgency}</th>
+								<th scope="col">{copy.procedureChecked}</th>
+							</tr>
+						</thead>
+						<tbody>
+							{heritageProcedures.map((row) => (
+								<tr key={row.id}>
+									<th scope="row">{row.topic[locale]}</th>
+									<td>{row.question[locale]}</td>
+									<td>
+										<a href={row.url}>{row.agency[locale]}</a>
+										<small className="heritage-badge">
+											{copy.procedureStatus[row.status]}
+										</small>
+									</td>
+									<td>
+										{row.checkedOn ? dateText(locale, row.checkedOn) : "—"}
+									</td>
+								</tr>
+							))}
+						</tbody>
+					</table>
+				</div>
+				<ul className="heritage-figures">
+					{heritageProcedures.map((row) => (
+						<li key={`${row.id}-note`}>{row.note[locale]}</li>
+					))}
+				</ul>
+			</section>
+
+			<section
+				className="study-section heritage-conservation"
+				aria-labelledby="heritage-conservation"
+			>
+				<h2 id="heritage-conservation">{copy.conservationHeading}</h2>
+				{conservation.nearest ? (
+					<p>
+						{copy.conservationNearest(
+							conservation.nearest.site.name[locale],
+							formatNumber(locale as Locale, conservation.nearest.meters),
+						)}
+					</p>
+				) : (
+					<p className="heritage-gate">{copy.conservationNoPoint}</p>
+				)}
+				<p className="heritage-gate">{copy.conservationNoPolygon}</p>
+				{conservation.unmapped.length > 0 && (
+					<p className="heritage-hint">
+						{copy.conservationUnmapped(
+							conservation.unmapped.map((site) => site.name[locale]).join(", "),
+						)}
+					</p>
+				)}
+				<p className="heritage-hint">
+					{heritageListing.label[locale]} · {copy.checkedOn(sourceCheckedOn)}
+				</p>
+			</section>
+
+			<section
+				className="study-section heritage-crafts"
+				aria-labelledby="heritage-crafts"
+			>
+				<h2 id="heritage-crafts">{copy.craftsHeading}</h2>
+				<p className="heritage-hint">{copy.craftsLede}</p>
+				<div className="study-table">
+					<table>
+						<thead>
+							<tr>
+								<th scope="col">{copy.craftName}</th>
+								<th scope="col">{copy.craftWard}</th>
+								<th scope="col">{copy.craftRoles}</th>
+								<th scope="col">{copy.craftPoint}</th>
+							</tr>
+						</thead>
+						<tbody>
+							{craftPlaces.map((place) => (
+								<tr key={place.id}>
+									<th scope="row">{place.name}</th>
+									<td>{place.wardCode ?? "—"}</td>
+									<td>{roleText(place.roles, locale) || copy.craftNoRole}</td>
+									<td>
+										{
+											copy[
+												craftPlaceHasPoint(place, data)
+													? "craftHasPoint"
+													: "craftNoPoint"
+											]
+										}
+									</td>
+								</tr>
+							))}
+						</tbody>
+					</table>
+				</div>
+				<p className="heritage-gate">
+					{heritageGates.craftsNotWorkshops[locale]}
+				</p>
+			</section>
+
+			<section
+				className="study-section heritage-contact"
+				aria-labelledby="heritage-contact"
+			>
+				<h2 id="heritage-contact">{copy.contactHeading}</h2>
+				<p className="heritage-hint">{copy.contactLede}</p>
+				<ul>
+					<li>
+						<a href="/inquiries/status">{copy.contactInquiries}</a>
+					</li>
+					<li>
+						<a href="/decision">{copy.contactLegal}</a>
+					</li>
+					<li>
+						<a href={heritageListing.agencyUrl}>{copy.contactConservation}</a>
+					</li>
+					<li>
+						<a href={heritageListing.url}>{copy.contactUnesco}</a>
+					</li>
+					<li>
+						<a href={heritageListing.feesUrl}>{copy.contactFees}</a>
+					</li>
+				</ul>
+			</section>
+		</div>
+	);
+}
+
+/* ---------------------------------------------------------------- helpers */
+
+function selectionName(selection: Selection): string {
+	const props = (selection.feature.properties ?? {}) as Record<string, unknown>;
+	return typeof props.name === "string" ? props.name : "";
+}
+
+function numberText(locale: Locale, value: number | null): string {
+	return value === null ? "—" : formatNumber(locale, value);
+}
+
+function matchesAnyWindow(
+	date: string,
+	comparison: ReturnType<typeof compareSurveyWindows> | null,
+): boolean {
+	if (!comparison) return false;
+	for (const window of [comparison.before, comparison.during]) {
+		if (!window.from || !window.to) continue;
+		if (date >= window.from && date <= window.to) return true;
+	}
+	return false;
+}
+
+function roleText(
+	roles: Partial<Record<"making" | "experience" | "shop", string>>,
+	locale: Locale,
+): string {
+	const grades: Record<string, string> = {
+		verified: locale === "vi" ? "đã kiểm" : "verified",
+		fieldwork: locale === "vi" ? "ghi thực địa" : "fieldwork",
+		context: locale === "vi" ? "bối cảnh" : "context",
+	};
+	const roleNames: Record<string, string> = {
+		making: locale === "vi" ? "sản xuất" : "making",
+		experience: locale === "vi" ? "trải nghiệm" : "experience",
+		shop: locale === "vi" ? "bán" : "selling",
+	};
+	return Object.entries(roles)
+		.map(
+			([role, grade]) =>
+				`${roleNames[role] ?? role} (${grades[grade] ?? grade})`,
+		)
+		.join(", ");
+}
