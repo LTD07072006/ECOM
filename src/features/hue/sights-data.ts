@@ -77,9 +77,10 @@ export type Sight = {
 	sources: readonly SightSource[];
 };
 
+/** QA-04: a card is drawn at 272–380 CSS px, so 640 px is its 2× card size. */
 const DOWNSCALED = {
-	vi: "Thu nhỏ còn 900 px chiều rộng và chuyển sang WebP (q68).",
-	en: "Downscaled to 900 px wide and converted to WebP (q68).",
+	vi: "Thu nhỏ còn 640 px chiều rộng và chuyển sang WebP (q60).",
+	en: "Downscaled to 640 px wide and converted to WebP (q60).",
 };
 
 const sources = {
@@ -188,11 +189,11 @@ export const sights: readonly Sight[] = [
 			author: "Chainwit.",
 			license: "CC BY 4.0",
 			licenseUrl: "https://creativecommons.org/licenses/by/4.0/",
-			width: 900,
-			height: 676,
-			bytes: 120668,
+			width: 640,
+			height: 480,
+			bytes: 53410,
 			sha256:
-				"a0ebeb0a61df44cab0fa10101c5bb657b8dd248967b16204166ae6d4bd5f5464",
+				"65bf0dbd37d8828e120c16d424b727cc629be01dd3822d65a6f5c350ec6938d7",
 			subject: {
 				vi: "Cổng Ngọ Môn nhìn từ sân trước, ảnh chụp năm 2024.",
 				en: "Ngọ Môn gate seen from the forecourt, photographed in 2024.",
@@ -238,11 +239,11 @@ export const sights: readonly Sight[] = [
 			author: "Vyacheslav Argenberg",
 			license: "CC BY 4.0",
 			licenseUrl: "https://creativecommons.org/licenses/by/4.0/",
-			width: 900,
-			height: 600,
-			bytes: 47950,
+			width: 640,
+			height: 426,
+			bytes: 17934,
 			sha256:
-				"b74b8f1cb7eecade873d91f12c59732065edfdd0cac99686efb72f33b808af33",
+				"906811b55df61960bffb44996fa07af642a0b1b931e79a431ba6e9f711623ebd",
 			subject: {
 				vi: "Bệ Kỳ Đài; Ngọ Môn ở bên phải khung hình.",
 				en: "The Kỳ Đài base, with Ngọ Môn at the right of the frame.",
@@ -284,11 +285,11 @@ export const sights: readonly Sight[] = [
 			author: "Chainwit.",
 			license: "CC BY 4.0",
 			licenseUrl: "https://creativecommons.org/licenses/by/4.0/",
-			width: 900,
-			height: 1200,
-			bytes: 165228,
+			width: 640,
+			height: 854,
+			bytes: 67002,
 			sha256:
-				"e356abac26183250e9c74d22a7f359e66ac21175e9b27054b4f81986f425e824",
+				"12f04542fde5a0db0ff8c57f31c08d50fda03a8127417fa2a23aad0848b12e63",
 			subject: {
 				vi: "Tường đá và lối đi trên thành, ảnh chụp năm 2024.",
 				en: "Stone wall and the walkway on top of the fort, photographed in 2024.",
@@ -329,11 +330,11 @@ export const sights: readonly Sight[] = [
 			author: "Bùi Thụy Đào Nguyên",
 			license: "CC BY-SA 3.0",
 			licenseUrl: "https://creativecommons.org/licenses/by-sa/3.0/",
-			width: 900,
-			height: 676,
-			bytes: 159176,
+			width: 640,
+			height: 480,
+			bytes: 66792,
 			sha256:
-				"27b043c61198e5ff3ecf7e12d076101ab4091f0dd951a434c543065ec47808dd",
+				"a66cded9751cba910d8e117fc8c071bbd9a6b9a12f3167f6ed07c73801f1a299",
 			subject: {
 				vi: "Tháp Phước Duyên trước cổng chùa, nhìn qua rừng thông.",
 				en: "The Phước Duyên pagoda tower in front of the temple entrance, seen through pine trees.",
@@ -369,11 +370,11 @@ export const sights: readonly Sight[] = [
 			author: "Lưu Ly",
 			license: "Public domain (PD-self)",
 			licenseUrl: "https://commons.wikimedia.org/wiki/Template:PD-self",
-			width: 900,
-			height: 600,
-			bytes: 45060,
+			width: 640,
+			height: 426,
+			bytes: 20580,
 			sha256:
-				"2fbbca6c12c7c2c7ff241b53b484c0900df8814d7c97ea92b36ca074e078dbf5",
+				"b27c8914309f1274a8b6e86ae41c4f42710b7acb50e0407f761d919b8da790d7",
 			subject: {
 				vi: "Cầu nhìn từ bờ sông về đêm; kết cấu thép nhiều nhịp.",
 				en: "The bridge seen from the river bank at night; multi-span steel structure.",
@@ -409,11 +410,11 @@ export const sights: readonly Sight[] = [
 			author: "Lưu Ly",
 			license: "Public domain (PD-self)",
 			licenseUrl: "https://commons.wikimedia.org/wiki/Template:PD-self",
-			width: 900,
-			height: 600,
-			bytes: 106108,
+			width: 640,
+			height: 426,
+			bytes: 44132,
 			sha256:
-				"e04e1b3537bd0f5e29dd1e9c3dbceed3c5af5f5db8e265762b843e11c74bf04c",
+				"b8826804aeeab6d6a2d1560e110fa4ce1704786be563510977ff1b618612ebf0",
 			subject: {
 				vi: "Điện Thái Hòa nhìn qua bình phong và hồ nước trước điện.",
 				en: "Thái Hòa palace seen past the ornamental screen and the pond in front of it.",
@@ -462,11 +463,11 @@ export const sights: readonly Sight[] = [
 			author: "Gin The Wanderer",
 			license: "CC BY 2.0",
 			licenseUrl: "https://creativecommons.org/licenses/by/2.0/",
-			width: 900,
-			height: 600,
-			bytes: 113920,
+			width: 640,
+			height: 426,
+			bytes: 46818,
 			sha256:
-				"8dfcbe051cf177ddaa4afeef7d8f1474c065dd37f9a40879a9e8cffc7a4eed8b",
+				"22c55a77fd07aa8a56c330aedc35a2faf7c7355c1fa8b9e18e72ce553991afc8",
 			subject: {
 				vi: "Toà nhà bảo tàng, mái ngói; sân trước có súng thần công.",
 				en: "The museum building with its tiled roof; cannon on the forecourt.",
@@ -502,11 +503,11 @@ export const sights: readonly Sight[] = [
 			author: "Lưu Ly",
 			license: "Public domain (PD-self)",
 			licenseUrl: "https://commons.wikimedia.org/wiki/Template:PD-self",
-			width: 900,
-			height: 590,
-			bytes: 148748,
+			width: 640,
+			height: 420,
+			bytes: 67064,
 			sha256:
-				"c56b69aa8adf67717d8f467511af2307ad3d22a110a9f68b308df50de8672b2b",
+				"4ede1328b349cf1b3da9830aca76866f0c6fa0d05807c668d286844483349590",
 			subject: {
 				vi: "Chính điện chùa, sân gạch và cây cảnh; người tải mô tả là Tu Hieu Pagoda, Huế.",
 				en: "The temple's main hall, brick yard and potted plants; the uploader describes it as Tu Hieu Pagoda, Huế.",
@@ -542,11 +543,11 @@ export const sights: readonly Sight[] = [
 			author: "NKSTTSSHNVN",
 			license: "CC BY-SA 4.0",
 			licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/",
-			width: 900,
-			height: 600,
-			bytes: 127072,
+			width: 640,
+			height: 426,
+			bytes: 53740,
 			sha256:
-				"695c8c35865e02d9c1e29abe502ffd67c8ace94fcd194f256ced0a0f053dc2cf",
+				"418034f8427de3b4573719c4026701375a37387f3bb38aaa38dfca273a2ca930",
 			subject: {
 				vi: "Bậc thềm đá và cổng lăng, ảnh chụp năm 2023.",
 				en: "Stone steps and the tomb gateway, photographed in 2023.",
@@ -582,11 +583,11 @@ export const sights: readonly Sight[] = [
 			author: "Barrysphere",
 			license: "CC BY-SA 4.0",
 			licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/",
-			width: 900,
-			height: 506,
-			bytes: 87388,
+			width: 640,
+			height: 360,
+			bytes: 36594,
 			sha256:
-				"a591daeab29967608a9b2eefd462ce77c676cb2d2a62390e6df9508f20bfa8fb",
+				"89683e48cbeb68046eda773c55bb335daf7990f7697f48f3b926e84d1cd18031",
 			subject: {
 				vi: "Toà nhà trong khu lăng, ảnh chụp năm 2019.",
 				en: "A building inside the tomb grounds, photographed in 2019.",
@@ -628,11 +629,11 @@ export const sights: readonly Sight[] = [
 			author: "Chainwit.",
 			license: "CC BY 4.0",
 			licenseUrl: "https://creativecommons.org/licenses/by/4.0/",
-			width: 900,
-			height: 676,
-			bytes: 139166,
+			width: 640,
+			height: 480,
+			bytes: 61408,
 			sha256:
-				"d1cc0d1039c763004902c82f761f3ae4133980221d7c5e8ebb0fd1737f797a79",
+				"9a08db7bdb0c173811c9913060b99ec238e9bf0fec4c0d56d8227701e995453a",
 			subject: {
 				vi: "Cổng chợ với bảng hiệu kỷ niệm 125 năm, ảnh chụp 7/2024.",
 				en: "The market entrance with the 125-year anniversary sign, photographed in July 2024.",

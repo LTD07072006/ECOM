@@ -3,6 +3,7 @@
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import "../../app/styles/hue-place-card.css";
 import { formatNumber } from "../../lib/i18n";
+import type { Locale } from "../../lib/i18n/locale";
 import { useLocale } from "../../lib/i18n/provider";
 import { RadiusBreakdownChart } from "./HueCharts";
 import { hueRouteExternalUrl } from "./hue-routing";
@@ -279,6 +280,20 @@ export function HueDetailPanel({
 		};
 	}, []);
 
+	/**
+	 * QA-02: a new place starts its card at the top. The dock keeps its own scroll
+	 * position between places, so a reader who scrolled to the radius chart would
+	 * otherwise open the next company halfway down its facts.
+	 */
+	const shownId = shown
+		? `${shown.dataset}:${featureProperties(shown.feature).id}`
+		: null;
+	useEffect(() => {
+		if (!shownId) return;
+		const root = section.current;
+		root?.querySelector<HTMLElement>(".hue-detail-body")?.scrollTo({ top: 0 });
+	}, [shownId]);
+
 	// Leaving the map for a full-width mode folds a fixed sheet to its pill, so it
 	// never covers the controls of the panel that was just opened.
 	useEffect(() => {
@@ -427,6 +442,7 @@ export function HueDetailPanel({
 					<PlaceCardHead
 						selection={shown}
 						radiusKm={radiusKm}
+						centers={centers}
 						onDirections={onDirections}
 						onScan={onScan}
 					/>
@@ -439,6 +455,7 @@ export function HueDetailPanel({
 					<p className="hue-hint">{text.hiddenLayer}</p>
 				) : (
 					<>
+						{card ? <PlaceCardMedia selection={shown} locale={locale} /> : null}
 						{actions}
 						{card ? (
 							<PlaceCardCircle
@@ -646,39 +663,59 @@ const cardCopy = {
 } as const;
 
 /**
- * FIX-05: the pinned top of the card — the compact cover and the four quick
- * actions — lives in the detail header, above the scrolling body, so the
- * buttons are on screen the moment a place is selected. A ward or a road has no
- * card: its figures already name what they describe.
+ * QA-01: the pinned top of the card — the six quick actions — lives in the
+ * detail header, above the scrolling body, so the buttons are on screen the
+ * moment a place is selected. The cover scrolls with the facts below it. A ward
+ * or a road has no card: its figures already name what they describe.
  */
 function PlaceCardHead({
 	selection,
 	radiusKm,
+	centers,
 	onDirections,
 	onScan,
 }: {
 	selection: Selection;
 	radiusKm: number | null;
+	centers: readonly Coordinates[];
 	onDirections?: (selection: Selection) => void;
 	onScan?: (km: number) => void;
 }) {
-	const locale = useLocale();
 	if (selection.dataset !== "pois" && selection.dataset !== "companies")
 		return null;
 	const at = coordinatesOf(selection.feature);
 	return (
 		<div className="hue-place-card">
-			<div className="hue-place-cover">
-				<PointMedia feature={selection.feature} locale={locale} />
-			</div>
 			{at ? (
 				<PlaceActions
 					selection={selection}
 					radiusKm={radiusKm}
+					centers={centers}
 					onDirections={onDirections}
 					onScan={onScan}
 				/>
 			) : null}
+		</div>
+	);
+}
+
+/**
+ * QA-01: the card's cover opens the scrolling body. It is a credited photograph
+ * of these premises when one exists and a labelled sector card otherwise, at a
+ * height a reader can see — the review measured it squeezed to 54 px.
+ */
+function PlaceCardMedia({
+	selection,
+	locale,
+}: {
+	selection: Selection;
+	locale: Locale;
+}) {
+	if (selection.dataset !== "pois" && selection.dataset !== "companies")
+		return null;
+	return (
+		<div className="hue-place-cover">
+			<PointMedia feature={selection.feature} locale={locale} />
 		</div>
 	);
 }
@@ -725,11 +762,13 @@ function PlaceCardCircle({
 function PlaceActions({
 	selection,
 	radiusKm,
+	centers,
 	onDirections,
 	onScan,
 }: {
 	selection: Selection;
 	radiusKm: number | null;
+	centers: readonly Coordinates[];
 	onDirections?: (selection: Selection) => void;
 	onScan?: (km: number) => void;
 }) {
@@ -760,6 +799,9 @@ function PlaceActions({
 	if (!at) return null;
 	const properties = pointProperties(selection.feature);
 	const savedPoint = properties.id ? isSaved(saved, properties.id) : false;
+	// QA-02: a preset is only pressed for the place whose circle is on the map.
+	// A radius left over from the last company must not light this one's button.
+	const scanned = centers.some((center) => samePlace(center, at));
 
 	function toggleSave() {
 		const entry = surveyPointFrom(
@@ -838,7 +880,7 @@ function PlaceActions({
 								key={km}
 								type="button"
 								className="hue-place-action"
-								aria-pressed={radiusKm === km}
+								aria-pressed={scanned && radiusKm === km}
 								onClick={() => onScan(km)}
 							>
 								{text.scanPreset(km)}

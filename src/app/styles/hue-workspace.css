@@ -595,35 +595,153 @@
 	line-height: 1.35;
 }
 
-/* Business detail: one drawn sector sketch, clearly captioned as an
-   illustration so it never reads as the premises the point records. */
+/* Business detail: one drawn sector card, coloured by the sector group, clearly
+   captioned as an illustration so it never reads as the premises the point
+   records. QA-01: the group palette and the source pill live on the card itself,
+   so 950 points without a public photograph still read as different trades. */
 .hue-art {
+	position: relative;
 	display: grid;
 	gap: 0.375rem;
 	justify-items: center;
 	margin: 0 0 0.625rem;
-	padding: 0.625rem 0.5rem 0.5rem;
-	background: var(--lane-surface);
+	padding: 1.5rem 0.5rem 0.5rem;
+	color: color-mix(in oklab, var(--hue-art-hue, #0f766e) 76%, var(--lane-ink));
+	background: linear-gradient(
+		135deg,
+		color-mix(in oklab, var(--hue-art-hue, #0f766e) 10%, var(--lane-card)),
+		color-mix(in oklab, var(--hue-art-hue, #0f766e) 26%, var(--lane-card))
+	);
 	border: 1px solid var(--hue-rule);
 	border-radius: var(--lane-radius);
 }
 
+/* A faint map grid under the drawing: a printed plate, not a photograph. */
+.hue-art::before {
+	position: absolute;
+	inset: 0;
+	background-image:
+		linear-gradient(to right, rgb(15 23 42 / 0.06) 1px, transparent 1px),
+		linear-gradient(to bottom, rgb(15 23 42 / 0.06) 1px, transparent 1px);
+	background-size: 1.25rem 1.25rem;
+	border-radius: inherit;
+	content: "";
+	pointer-events: none;
+}
+
+.hue-art[data-sector="technology"] {
+	--hue-art-hue: #0e7490;
+}
+.hue-art[data-sector="professional"] {
+	--hue-art-hue: #1f3a63;
+}
+.hue-art[data-sector="home"] {
+	--hue-art-hue: #6b5b3e;
+}
+.hue-art[data-sector="industry"] {
+	--hue-art-hue: #4b5563;
+}
+.hue-art[data-sector="travel"] {
+	--hue-art-hue: #0f766e;
+}
+.hue-art[data-sector="logistics"] {
+	--hue-art-hue: #b45309;
+}
+.hue-art[data-sector="property"] {
+	--hue-art-hue: #4d7c0f;
+}
+.hue-art[data-sector="automotive"] {
+	--hue-art-hue: #1d4ed8;
+}
+.hue-art[data-sector="workshop"] {
+	--hue-art-hue: #9a3412;
+}
+.hue-art[data-sector="finance"] {
+	--hue-art-hue: #15803d;
+}
+.hue-art[data-sector="legal"] {
+	--hue-art-hue: #6d28d9;
+}
+.hue-art[data-sector="studio"] {
+	--hue-art-hue: #be185d;
+}
+.hue-art[data-sector="agriculture"] {
+	--hue-art-hue: #65a30d;
+}
+.hue-art[data-sector="trade"] {
+	--hue-art-hue: #c2410c;
+}
+.hue-art[data-sector="general"] {
+	--hue-art-hue: #64748b;
+}
+
+/* The two pills: the sector on the left, where the point comes from on the
+   right. Both are content, so neither is hidden at any width. */
+.hue-art-pill {
+	position: absolute;
+	z-index: 1;
+	inset-block-start: 0.375rem;
+	padding: 0.0625rem 0.4375rem;
+	font-size: 0.6875rem;
+	font-weight: 600;
+	line-height: 1.5;
+	color: var(--lane-ink);
+	background: var(--lane-paper);
+	border: 1px solid var(--hue-rule);
+	border-radius: 999px;
+}
+
+.hue-art-sector {
+	inset-inline-start: 0.375rem;
+}
+
+.hue-art-origin {
+	inset-inline-end: 0.375rem;
+	font-variant-numeric: tabular-nums;
+}
+
 .hue-art svg {
+	position: relative;
 	width: min(100%, 13rem);
 	height: auto;
-	color: var(--lane-ink-2);
 }
 
 .hue-art-accent {
-	fill: var(--lane-teal-tint);
-	stroke: var(--lane-teal);
+	fill: color-mix(in oklab, var(--hue-art-hue, #0f766e) 22%, transparent);
+	stroke: color-mix(in oklab, var(--hue-art-hue, #0f766e) 82%, var(--lane-ink));
 }
 
 .hue-art figcaption {
-	color: var(--lane-ink-3);
+	position: relative;
+	color: color-mix(in oklab, var(--hue-art-hue, #0f766e) 34%, var(--lane-ink));
 	font-size: 0.6875rem;
 	line-height: 1.4;
 	text-align: center;
+}
+
+/* A public photograph of these exact premises: the picture fills the cover and
+   the one credit line the licence asks for sits under it. */
+.hue-company-photo {
+	display: grid;
+	margin: 0;
+}
+
+.hue-company-photo img {
+	inline-size: 100%;
+	block-size: 8.5rem;
+	object-fit: cover;
+	background: var(--lane-surface);
+}
+
+.hue-company-photo figcaption {
+	padding: 0.375rem 0.5rem 0.4375rem;
+	color: var(--lane-ink-3);
+	font-size: 0.6875rem;
+	line-height: 1.4;
+}
+
+.hue-company-photo a {
+	color: inherit;
 }
 
 .hue-id {

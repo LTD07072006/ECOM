@@ -5,12 +5,12 @@ import type { Locale } from "../../../lib/i18n/locale";
 import type { StudyProps } from "./study";
 import "./study-ai.css";
 import {
-	type StudyAiAction,
-	type StudyAiAnswer,
-	type StudyAiPage,
 	askStudyAi,
 	publicIds,
 	readStudyAiRequest,
+	type StudyAiAction,
+	type StudyAiAnswer,
+	type StudyAiPage,
 	studyAiMaxQuestion,
 	studyAiPageLabel,
 	studyAiSuggestedQuestions,
@@ -25,6 +25,8 @@ type Copy = {
 	questionLabel: string;
 	placeholder: string;
 	ask: string;
+	askRules: string;
+	consentHint: string;
 	asking: string;
 	suggestions: string;
 	error: string;
@@ -54,7 +56,10 @@ const copy: Record<Locale, Copy> = {
 			"Tôi đồng ý gửi bảng tổng hợp này tới nhà cung cấp AI đã cấu hình trên máy chủ.",
 		questionLabel: "Câu hỏi về phạm vi đang chọn",
 		placeholder: "Ví dụ: B có bao nhiêu quán cà phê trong 500 m?",
-		ask: "Hỏi",
+		ask: "Hỏi Trợ lý AI",
+		askRules: "Hỏi (chỉ bảng quy tắc)",
+		consentHint:
+			"Chưa tích đồng ý: câu hỏi chỉ được trả lời bằng bảng quy tắc trên máy chủ, không gửi tới nhà cung cấp AI.",
 		asking: "Đang hỏi…",
 		suggestions: "Gợi ý câu hỏi",
 		error: "Chưa hỏi được",
@@ -83,7 +88,10 @@ const copy: Record<Locale, Copy> = {
 			"I agree to send this summary to the AI provider configured on the server.",
 		questionLabel: "Question about the selected scope",
 		placeholder: "For example: how many cafés does B have within 500 m?",
-		ask: "Ask",
+		ask: "Ask the AI assistant",
+		askRules: "Ask (rule table only)",
+		consentHint:
+			"No consent ticked: the question is answered by the server's rule table only and is not sent to the AI provider.",
 		asking: "Asking…",
 		suggestions: "Suggested questions",
 		error: "Could not ask",
@@ -109,6 +117,16 @@ const nf = (locale: Locale) =>
 	new Intl.NumberFormat(locale === "vi" ? "vi-VN" : "en-US", {
 		maximumFractionDigits: 2,
 	});
+
+/**
+ * The ask button's own label. Asking is allowed before consent — the server then
+ * answers from its rule table with no provider call — so the button says which
+ * of the two answers it will get instead of reading as a consented AI request.
+ */
+export function studyAiAskLabel(locale: Locale, consent: boolean): string {
+	const text = copy[locale === "en" ? "en" : "vi"];
+	return consent ? text.ask : text.askRules;
+}
 
 /** One entry in the "show the calculation" panel: a label and a value. */
 function Row({ label, value }: { label: string; value: string }) {
@@ -229,9 +247,12 @@ export function StudyAI({
 							onChange={(event) => setQuestion(event.target.value)}
 						/>
 						<button type="submit" disabled={pending || !question.trim()}>
-							{pending ? text.asking : text.ask}
+							{pending ? text.asking : studyAiAskLabel(locale, consent)}
 						</button>
 					</div>
+					{!consent && question.trim() !== "" ? (
+						<p className="study-ai-note">{text.consentHint}</p>
+					) : null}
 				</form>
 
 				<div className="study-ai-suggest">

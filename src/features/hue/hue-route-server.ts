@@ -107,10 +107,13 @@ export async function resolveHueRouteRequest(
 
 /**
  * A live route when the provider answers, otherwise the dashed straight-line
- * estimate `toHueRoute` builds from the same two points.
+ * estimate `toHueRoute` builds from the same two points. `requestRoute` is the
+ * one seam a test may replace: the route endpoint never passes it, so a caller
+ * cannot choose a provider either.
  */
 export async function resolveHueRoute(
 	request: HueRouteRequest,
+	options: { requestRoute?: typeof requestWemapRoute } = {},
 ): Promise<HueRoute> {
 	const { destination, origin } = request;
 	const assessment = await resolveRouteAssessment({
@@ -128,7 +131,7 @@ export async function resolveHueRoute(
 			observedOn: new Date().toISOString().slice(0, 10),
 			sourceUrl: "https://www.openstreetmap.org/",
 		},
-		requestRoute: requestWemapRoute,
+		requestRoute: options.requestRoute ?? requestWemapRoute,
 	});
 	return toHueRoute({
 		assessment,

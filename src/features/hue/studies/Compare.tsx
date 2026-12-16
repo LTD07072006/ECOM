@@ -12,7 +12,14 @@
 
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+	useCallback,
+	useEffect,
+	useImperativeHandle,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 
 import { formatNumber } from "../../../lib/i18n";
 import {
@@ -45,6 +52,7 @@ import {
 	coordinatesOf,
 	distanceKm,
 	poiGroup,
+	poiGroupLabel,
 	pointProperties,
 } from "../points";
 import {
@@ -60,6 +68,8 @@ import { demoCenters, type StudyProps } from "./study";
 
 const letters = ["A", "B", "C"] as const;
 const maxSites = 3;
+/** One shared empty circle list, so an empty pane keeps one prop identity. */
+const noCenter: Coordinates[] = [];
 /** The two frames the panes draw, in kilometres; 250–1,000 m per the note. */
 const radiusOptions = [0.25, 0.5, 0.75, 1] as const;
 /** Radii the published scoring reference covers; anything else is unscored. */
@@ -109,6 +119,13 @@ const copy = {
 		radiusScored:
 			"Chỉ số sàng lọc chỉ tính ở 0,5 / 1 / 2 km. Bảng đếm vẫn đúng ở mọi bán kính.",
 		industry: "Ngành so sánh",
+		tableScope:
+			"Cột “Đối thủ cùng ngành trong vòng” đếm đúng ngành {industry} trong vòng {radius}.",
+		radarScope:
+			"Radar và số thô ở chú giải đếm cả nhóm {sector} trong cùng bán kính {radius}; {industry} chỉ là một phần của nhóm đó, nên số thô có thể lớn hơn số trong bảng.",
+		roadsGate:
+			"Cần nạp mạng đường phố Huế (1 lần) để chấm điểm Tiếp cận và vẽ Biểu đồ Radar 3 trục.",
+		roadsGateAction: "Tải lớp đường ngay",
 		layers: "Lớp trên bản đồ",
 		competition: "Cùng ngành (đối thủ)",
 		amenities: "Tiện ích: trường, lưu trú, tham quan",
@@ -290,6 +307,13 @@ const copy = {
 		radiusScored:
 			"The screening score is computed at 0.5 / 1 / 2 km only. The counts hold at every radius.",
 		industry: "Industry compared",
+		tableScope:
+			"The “same-industry competitors in the circle” row counts exactly {industry} within {radius}.",
+		radarScope:
+			"The radar and its raw key count the whole {sector} sector at the same {radius}; {industry} is only part of that sector, so the raw figure can exceed the table count.",
+		roadsGate:
+			"The Huế street network has to load once before the access pillar can score and the three-axis radar can draw.",
+		roadsGateAction: "Load the road layer now",
 		layers: "Layers on the map",
 		competition: "Same industry (competitors)",
 		amenities: "Amenities: schools, lodging, sights",
@@ -589,15 +613,7 @@ export function Compare({
 	);
 	const sector = sectorOf(scope.industry);
 
-	const [drafts, setDrafts] = useState<FinanceDraft[]>(() =>
-		draftRows(scope.finance, Math.min(scope.centers.length, maxSites)),
-	);
-	const [scenarios, setScenarios] = useState(() =>
-		Array.from({ length: Math.min(scope.centers.length, maxSites) }, () => ({
-			low: "",
-			high: "",
-		})),
-	);
+	const financeRef = useRef<{ remove: (index: number) => void }>(null);
 	const [weightsDraft, setWeightsDraft] = useState<Record<
 		keyof Pillars,
 		string
@@ -617,19 +633,6 @@ export function Compare({
 
 	const updateRef = useRef(update);
 	updateRef.current = update;
-
-	useEffect(() => {
-		setDrafts((rows) =>
-			rows.length === sites.length
-				? rows
-				: resize(rows, sites.length, blankDraft()),
-		);
-		setScenarios((rows) =>
-			rows.length === sites.length
-				? rows
-				: resize(rows, sites.length, { low: "", high: "" }),
-		);
-	}, [sites.length]);
 
 	/* ------------------------------------------------------------- geometry */
 
@@ -742,102 +745,6 @@ export function Compare({
 		[scored],
 	);
 
-	/* --------------------------------------------------------------- finance */
-
-	const readouts = useMemo(
-		() =>
-			sites.map((_, index) => {
-				const parsed = drafts[index] ? parseFinanceDraft(drafts[index]) : null;
-				return parsed ? financeReadout(parsed) : null;
-			}),
-		[drafts, sites],
-	);
-
-	const published = useMemo(() => {
-		const inputs = sites.map((_, index) =>
-			drafts[index] ? parseFinanceDraft(drafts[index]) : null,
-		);
-		return inputs.every((input) => input !== null)
-			? (inputs as CompareFinance[])
-			: undefined;
-	}, [drafts, sites]);
-	const publishedKey = published ? JSON.stringify(published) : "";
-	useEffect(() => {
-		updateRef.current({
-			finance: publishedKey
-				? (JSON.parse(publishedKey) as CompareFinance[])
-				: undefined,
-		});
-	}, [publishedKey]);
-
-	const ranking = useMemo(
-		() => rankFinance(readouts.map((readout) => readout ?? unusableReadout)),
-		[readouts],
-	);
-	const leader = ranking[0] ?? null;
-
-	const scenarioTable = useMemo(
-		() =>
-			readouts.map((readout, index) => {
-				if (!readout) return null;
-				const base = readout.input.orders;
-				const at = (orders: number) =>
-					financeReadout({ ...readout.input, orders });
-				const typed = (value: string | undefined) => {
-					const digits = (value ?? "").trim();
-					if (!digits) return null;
-					const orders = Number(digits);
-					return Number.isFinite(orders) && orders >= 0 ? orders : null;
-				};
-				return {
-					low: at(typed(scenarios[index]?.low) ?? base),
-					base: readout,
-					high: at(typed(scenarios[index]?.high) ?? base),
-				};
-			}),
-		[readouts, scenarios],
-	);
-
-	const sensitivity = useMemo(
-		() =>
-			rentShocks.map((shock) => {
-				const cells = readouts.map((readout) =>
-					readout
-						? financeReadout({
-								...readout.input,
-								rent: readout.input.rent * (1 + shock / 100),
-							})
-						: null,
-				);
-				let best: number | null = null;
-				cells.forEach((cell, index) => {
-					if (!cell || cell.breakEvenPerDay === null) return;
-					if (
-						best === null ||
-						(cells[best]?.breakEvenPerDay ?? Number.POSITIVE_INFINITY) >
-							cell.breakEvenPerDay
-					)
-						best = index;
-				});
-				return { shock, cells, best };
-			}),
-		[readouts],
-	);
-
-	const reversals = useMemo(
-		() =>
-			pairs.map((pair) => {
-				const left = readouts[pair.from];
-				const right = readouts[pair.to];
-				return {
-					...pair,
-					value:
-						left && right ? reversalBetween(left.input, right.input) : null,
-				};
-			}),
-		[pairs, readouts],
-	);
-
 	/* ------------------------------------------------------------------ maps */
 
 	const mapData = useMemo(() => {
@@ -857,14 +764,17 @@ export function Compare({
 		return { ...data, pois: { ...data.pois, features } };
 	}, [data, showCompetition, showAmenities, scope.industry]);
 
-	const visible: Partial<Record<Layer, boolean>> = {
-		city: true,
-		wards: true,
-		roads: showRoads && Boolean(data.roads),
-		pois: true,
-		companies: showCompanies,
-		population: false,
-	};
+	const visible: Partial<Record<Layer, boolean>> = useMemo(
+		() => ({
+			city: true,
+			wards: true,
+			roads: showRoads && Boolean(data.roads),
+			pois: true,
+			companies: showCompanies,
+			population: false,
+		}),
+		[showRoads, data.roads, showCompanies],
+	);
 	const pointMode: PointMode = heat ? "heat" : "points";
 
 	const readyA = useCallback((map: WemapMap | null) => {
@@ -920,13 +830,29 @@ export function Compare({
 
 	const removeSite = useCallback(
 		(index: number) => {
-			setDrafts((rows) => rows.filter((_, at) => at !== index));
-			setScenarios((rows) => rows.filter((_, at) => at !== index));
+			financeRef.current?.remove(index);
 			updateRef.current({
 				centers: sites.filter((_, at) => at !== index),
 			});
 		},
 		[sites],
+	);
+
+	/**
+	 * One array and one mover per frame, held across renders so a finance
+	 * keystroke leaves both memoised map panes exactly as they were.
+	 */
+	const paneCenters = useMemo(
+		() => [sites[0] ? [sites[0]] : noCenter, sites[1] ? [sites[1]] : noCenter],
+		[sites],
+	);
+	const pinMovers = useMemo(
+		() =>
+			sites.map(
+				(_, index) => (_pin: number, point: Coordinates) =>
+					moveSite(index, point),
+			),
+		[sites, moveSite],
 	);
 
 	/* ------------------------------------------------------------ formatting */
@@ -938,26 +864,11 @@ export function Compare({
 		value === null
 			? "—"
 			: formatNumber(locale, value, { maximumFractionDigits: digits });
-	const money = (value: number | null) =>
-		value === null ? "—" : `${number(value)} ${text.money}`;
+
 	const km = (value: number | null, digits = 2) =>
 		value === null ? "—" : `${number(value, digits)} ${text.km}`;
 	const fill = (template: string, values: Record<string, string>) =>
 		template.replace(/\{(\w+)\}/g, (_, key: string) => values[key] ?? "");
-
-	const problemText = (readout: FinanceReadout) =>
-		readout.problems
-			.map((problem) => text.problems[problem] ?? problem)
-			.join(" ");
-
-	const draftHint = (draft: FinanceDraft) => {
-		const gaps = draftGaps(draft);
-		return gaps.length
-			? fill(text.gaps, {
-					fields: gaps.map((field) => text.fieldLabels[field]).join(", "),
-				})
-			: null;
-	};
 
 	const radiusChoices = useMemo(() => {
 		const choices: number[] = [...radiusOptions];
@@ -989,7 +900,7 @@ export function Compare({
 									<StudyMap
 										data={mapData}
 										onlineBasemap={onlineBasemap}
-										centers={center ? [center] : []}
+										centers={paneCenters[index]}
 										radiusKm={scope.radiusKm}
 										focus={center}
 										zoom={zoom}
@@ -999,11 +910,7 @@ export function Compare({
 										pointMode={pointMode}
 										visible={visible}
 										onMapReady={index === 0 ? readyA : readyB}
-										onMovePin={
-											center
-												? (_pin, point) => moveSite(index, point)
-												: undefined
-										}
+										onMovePin={center ? pinMovers[index] : undefined}
 										onPick={picking ? addSite : undefined}
 										label={`${text.site} ${letters[index]} · ${index === 0 ? text.paneA : text.paneB}`}
 									/>
@@ -1266,6 +1173,12 @@ export function Compare({
 			<section className="study-section" aria-labelledby="study-compare-table">
 				<h2 id="study-compare-table">{text.tableTitle}</h2>
 				<p className="hue-hint">{text.tableHint}</p>
+				<p className="hue-hint">
+					{fill(text.tableScope, {
+						industry: industryLabel(scope.industry, locale),
+						radius: km(scope.radiusKm),
+					})}
+				</p>
 				{!data.pois && <p className="hue-hint">{text.noPois}</p>}
 				<div className="study-table">
 					<table>
@@ -1448,6 +1361,15 @@ export function Compare({
 			>
 				<h2 id="study-compare-radar">{text.radarTitle}</h2>
 				<p className="hue-hint">{text.radarHint}</p>
+				{sector && (
+					<p className="hue-hint">
+						{fill(text.radarScope, {
+							industry: industryLabel(scope.industry, locale),
+							sector: poiGroupLabel(sector, locale),
+							radius: km(scope.radiusKm),
+						})}
+					</p>
+				)}
 				{sector ? (
 					<fieldset className="study-compare-fieldset">
 						<legend>{text.weights}</legend>
@@ -1495,9 +1417,213 @@ export function Compare({
 				) : (
 					<p className="hue-hint">{text.gapSector}</p>
 				)}
-				{radarResults && <SiteRadarChart results={radarResults} />}
+				{!data.roads ? (
+					<div className="study-compare-gate">
+						<p>{text.roadsGate}</p>
+						<button type="button" onClick={loadRoads}>
+							{text.roadsGateAction}
+						</button>
+					</div>
+				) : (
+					radarResults && <SiteRadarChart results={radarResults} />
+				)}
 			</section>
 
+			<CompareFinanceForm
+				ref={financeRef}
+				locale={locale}
+				data={data}
+				scope={scope}
+				update={update}
+				sites={sites}
+				pairs={pairs}
+				number={number}
+				km={km}
+				fill={fill}
+			/>
+
+			<section className="study-section" aria-labelledby="hue-compare-limits">
+				<h2 id="hue-compare-limits">{text.reportLimits}</h2>
+				<ul className="hue-compare-limits">
+					<li>{text.limitPoi}</li>
+					<li>{text.limitNamed}</li>
+					<li>{text.limitSample}</li>
+					<li>{text.limitCircle}</li>
+					<li>{text.limitFitOut}</li>
+					<li>{text.limitForecast}</li>
+					<li>{text.limitUnverified}</li>
+					<li>{text.limitPrice}</li>
+				</ul>
+			</section>
+		</div>
+	);
+}
+
+function CompareFinanceForm({
+	locale,
+	data,
+	scope,
+	update,
+	sites,
+	pairs,
+	ref,
+	number,
+	km,
+	fill,
+}: Pick<StudyProps, "locale" | "data" | "scope" | "update"> & {
+	sites: Coordinates[];
+	pairs: { from: number; to: number }[];
+	ref: React.Ref<{ remove: (index: number) => void }>;
+	number: (value: number | null, digits?: number) => string;
+	km: (value: number | null, digits?: number) => string;
+	fill: (template: string, values: Record<string, string>) => string;
+}) {
+	const text = copy[locale];
+	const updateRef = useRef(update);
+	updateRef.current = update;
+	const [drafts, setDrafts] = useState<FinanceDraft[]>(() =>
+		draftRows(scope.finance, Math.min(scope.centers.length, maxSites)),
+	);
+	const [scenarios, setScenarios] = useState(() =>
+		Array.from({ length: Math.min(scope.centers.length, maxSites) }, () => ({
+			low: "",
+			high: "",
+		})),
+	);
+	useImperativeHandle(
+		ref,
+		() => ({
+			remove(index) {
+				setDrafts((rows) => rows.filter((_, at) => at !== index));
+				setScenarios((rows) => rows.filter((_, at) => at !== index));
+			},
+		}),
+		[],
+	);
+	useEffect(() => {
+		setDrafts((rows) =>
+			rows.length === sites.length
+				? rows
+				: resize(rows, sites.length, blankDraft()),
+		);
+		setScenarios((rows) =>
+			rows.length === sites.length
+				? rows
+				: resize(rows, sites.length, { low: "", high: "" }),
+		);
+	}, [sites.length]);
+	/* --------------------------------------------------------------- finance */
+
+	const readouts = useMemo(
+		() =>
+			sites.map((_, index) => {
+				const parsed = drafts[index] ? parseFinanceDraft(drafts[index]) : null;
+				return parsed ? financeReadout(parsed) : null;
+			}),
+		[drafts, sites],
+	);
+
+	const published = useMemo(() => {
+		const inputs = sites.map((_, index) =>
+			drafts[index] ? parseFinanceDraft(drafts[index]) : null,
+		);
+		return inputs.every((input) => input !== null)
+			? (inputs as CompareFinance[])
+			: undefined;
+	}, [drafts, sites]);
+	const publishedKey = published ? JSON.stringify(published) : "";
+	useEffect(() => {
+		updateRef.current({
+			finance: publishedKey
+				? (JSON.parse(publishedKey) as CompareFinance[])
+				: undefined,
+		});
+	}, [publishedKey]);
+
+	const ranking = useMemo(
+		() => rankFinance(readouts.map((readout) => readout ?? unusableReadout)),
+		[readouts],
+	);
+	const leader = ranking[0] ?? null;
+
+	const scenarioTable = useMemo(
+		() =>
+			readouts.map((readout, index) => {
+				if (!readout) return null;
+				const base = readout.input.orders;
+				const at = (orders: number) =>
+					financeReadout({ ...readout.input, orders });
+				const typed = (value: string | undefined) => {
+					const digits = (value ?? "").trim();
+					if (!digits) return null;
+					const orders = Number(digits);
+					return Number.isFinite(orders) && orders >= 0 ? orders : null;
+				};
+				return {
+					low: at(typed(scenarios[index]?.low) ?? base),
+					base: readout,
+					high: at(typed(scenarios[index]?.high) ?? base),
+				};
+			}),
+		[readouts, scenarios],
+	);
+
+	const sensitivity = useMemo(
+		() =>
+			rentShocks.map((shock) => {
+				const cells = readouts.map((readout) =>
+					readout
+						? financeReadout({
+								...readout.input,
+								rent: readout.input.rent * (1 + shock / 100),
+							})
+						: null,
+				);
+				let best: number | null = null;
+				cells.forEach((cell, index) => {
+					if (!cell || cell.breakEvenPerDay === null) return;
+					if (
+						best === null ||
+						(cells[best]?.breakEvenPerDay ?? Number.POSITIVE_INFINITY) >
+							cell.breakEvenPerDay
+					)
+						best = index;
+				});
+				return { shock, cells, best };
+			}),
+		[readouts],
+	);
+
+	const reversals = useMemo(
+		() =>
+			pairs.map((pair) => {
+				const left = readouts[pair.from];
+				const right = readouts[pair.to];
+				return {
+					...pair,
+					value:
+						left && right ? reversalBetween(left.input, right.input) : null,
+				};
+			}),
+		[pairs, readouts],
+	);
+	const money = (value: number | null) =>
+		value === null ? "—" : `${number(value)} ${text.money}`;
+	const problemText = (readout: FinanceReadout) =>
+		readout.problems
+			.map((problem) => text.problems[problem] ?? problem)
+			.join(" ");
+
+	const draftHint = (draft: FinanceDraft) => {
+		const gaps = draftGaps(draft);
+		return gaps.length
+			? fill(text.gaps, {
+					fields: gaps.map((field) => text.fieldLabels[field]).join(", "),
+				})
+			: null;
+	};
+	return (
+		<>
 			<section
 				className="study-section"
 				aria-labelledby="study-compare-finance"
@@ -1881,24 +2007,9 @@ export function Compare({
 					<p className="hue-hint">{text.reversalGap}</p>
 				)}
 			</section>
-
-			<section className="study-section" aria-labelledby="hue-compare-limits">
-				<h2 id="hue-compare-limits">{text.reportLimits}</h2>
-				<ul className="hue-compare-limits">
-					<li>{text.limitPoi}</li>
-					<li>{text.limitNamed}</li>
-					<li>{text.limitSample}</li>
-					<li>{text.limitCircle}</li>
-					<li>{text.limitFitOut}</li>
-					<li>{text.limitForecast}</li>
-					<li>{text.limitUnverified}</li>
-					<li>{text.limitPrice}</li>
-				</ul>
-			</section>
-		</div>
+		</>
 	);
 }
-
 /* ------------------------------------------------------------------ helpers */
 
 type Copy = (typeof copy)[keyof typeof copy];

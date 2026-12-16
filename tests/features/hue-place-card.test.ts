@@ -195,12 +195,11 @@ describe("place card cover", () => {
 		expect(card).toContain("/hue/sights/ngo-mon.webp");
 		// One photograph only: the facts never repeat the cover.
 		expect(card.match(/hue-sight-photo/g) ?? []).toHaveLength(1);
-		// FIX-05: the cover is pinned in the detail head, before the scrolling
-		// body and before the facts, so the action row is never scrolled away.
-		expect(card.indexOf("hue-place-cover")).toBeGreaterThan(
-			card.indexOf('class="hue-detail-head"'),
+		// QA-01: the head keeps the actions; the cover and the facts scroll.
+		expect(card.indexOf("hue-place-actions")).toBeLessThan(
+			card.indexOf('id="hue-detail-body"'),
 		);
-		expect(card.indexOf("hue-place-cover")).toBeLessThan(
+		expect(card.indexOf("hue-place-cover")).toBeGreaterThan(
 			card.indexOf('id="hue-detail-body"'),
 		);
 		expect(card.indexOf("hue-place-cover")).toBeLessThan(
@@ -212,7 +211,7 @@ describe("place card cover", () => {
 		const poi = renderCard("vi", {
 			selection: { dataset: "pois", feature: cafe },
 		});
-		expect(poi).toContain("Minh họa ngành");
+		expect(poi).toContain("Minh họa nhóm ngành");
 		expect(poi).toContain("không phải mặt bằng thực tế");
 		expect(poi).not.toContain("hue-sight-photo");
 
@@ -222,7 +221,7 @@ describe("place card cover", () => {
 		expect(site).toContain("Sector illustration");
 		expect(site).toContain("not the actual premises");
 		expect(site).not.toContain("hue-sight-photo");
-		expect(site).not.toContain("Minh họa ngành");
+		expect(site).not.toContain("Minh họa nhóm ngành");
 	});
 });
 
@@ -360,21 +359,27 @@ describe("place card keeps the sheet contract", () => {
 		const collapsed = renderCard("vi", { sheet: "collapsed" });
 		expect(collapsed).toContain('aria-controls="hue-detail-body"');
 		expect(collapsed).toContain('aria-expanded="false"');
-		// FIX-05 pins the cover in the head; the collapsed pill hides it through
-		// the stylesheet and keeps the action row the reader came for.
-		expect(collapsed.indexOf("hue-place-cover")).toBeLessThan(
+		// QA-01: the pinned head is the action row; the cover opens the body, so
+		// the collapsed pill folds it with the rest of the body.
+		expect(collapsed.indexOf("hue-place-actions")).toBeLessThan(
 			collapsed.indexOf('id="hue-detail-body"'),
 		);
-		expect(collapsed).toContain("hue-place-actions");
+		expect(collapsed.indexOf("hue-place-cover")).toBeGreaterThan(
+			collapsed.indexOf('id="hue-detail-body"'),
+		);
 		const css = readFileSync(
 			join(import.meta.dir, "../../src/app/styles/hue-place-card.css"),
 			"utf8",
 		);
-		expect(css).toContain(
-			'.hue-detail[data-sheet="collapsed"] .hue-place-cover {',
+		const sheetCss = readFileSync(
+			join(import.meta.dir, "../../src/app/styles/hue-workspace.css"),
+			"utf8",
 		);
-		expect(css).toMatch(
-			/@media \(max-width: 63\.999rem\) \{[\s\S]*?\.hue-detail\[data-sheet="collapsed"\] \.hue-place-cover \{\s*display: none;/,
+		expect(sheetCss).toContain(
+			'.hue-detail[data-sheet="collapsed"] .hue-detail-body {',
+		);
+		expect(css).not.toContain(
+			'.hue-detail[data-sheet="collapsed"] .hue-place-cover {',
 		);
 	});
 

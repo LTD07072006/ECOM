@@ -61,7 +61,11 @@ export function pointProperties(feature: GeoJSON.Feature): PointProperties {
 	const raw = (feature.properties ?? {}) as Record<string, unknown>;
 	return {
 		id: stringOrNull(raw.id) ?? "",
-		name: stringOrNull(raw.name) ?? "",
+		// Correct the display label without changing the audited OSM snapshot.
+		name:
+			raw.id === "node/13516110330" && raw.name === "Làng Hué"
+				? "Làng Huế"
+				: (stringOrNull(raw.name) ?? ""),
 		kind: stringOrNull(raw.kind) ?? "",
 		ward: stringOrNull(raw.ward) ?? "",
 		address: stringOrNull(raw.address),

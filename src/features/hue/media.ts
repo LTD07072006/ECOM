@@ -24,6 +24,7 @@
  *
  * Pure module: no React, no DOM, no filesystem, safe to unit test.
  */
+import businessCredits from "../../../public/hue/business-media/credits.json";
 import credits from "../../../public/hue/media/credits.json";
 import type { Locale } from "../../lib/i18n/locale";
 
@@ -112,4 +113,55 @@ export function mediaCreditLine(photo: MediaPhoto, locale: Locale): string {
 /** `hiện vật chụp 2024` / `photographed 2024`, or null when the page states no date. */
 export function mediaYear(photo: MediaPhoto): string | null {
 	return photo.capturedAt ? photo.capturedAt.slice(0, 4) : null;
+}
+
+/**
+ * `/hue/business-media` — the third shelf: a real photograph of one business
+ * point, when a public photograph of that exact place exists.
+ *
+ * The row is the whole attribution, and it is short on purpose: `id` is the one
+ * point id the photograph may decorate (a business never borrows another
+ * premises' photo), `file` is a basename inside the shelf, and `source` is the
+ * Commons file page it came from. `credits.json` is the record; the shelf path
+ * and the credit line are built here so the card cannot drift from the file.
+ */
+export type CompanyMedia = {
+	/** Point id (`companies`/`pois` feature id) this photograph belongs to. */
+	id: string;
+	/** File name inside `/hue/business-media`, never a path or a URL. */
+	file: string;
+	author: string;
+	license: string;
+	/** Commons file page the photograph was published on. */
+	source: string;
+	licenseUrl: string;
+};
+
+const businessPrefix = "/hue/business-media/";
+
+export const companyMedia: readonly CompanyMedia[] =
+	businessCredits as readonly CompanyMedia[];
+
+export const companyMediaById: ReadonlyMap<string, CompanyMedia> = new Map(
+	companyMedia.map((photo) => [photo.id, photo] as const),
+);
+
+/** The credited photograph for a point id, or undefined when it carries none. */
+export function companyMediaFor(id: string): CompanyMedia | undefined {
+	return companyMediaById.get(id);
+}
+
+/** The static URL of a credited photograph; never a remote image. */
+export function companyMediaSrc(media: CompanyMedia): string {
+	return `${businessPrefix}${media.file}`;
+}
+
+/** The one line under the photograph: public, author, licence, Wikimedia Commons. */
+export function companyMediaCredit(
+	media: CompanyMedia,
+	locale: Locale,
+): string {
+	return locale === "vi"
+		? `Ảnh địa điểm công khai · ${media.author} · ${media.license} · Wikimedia Commons`
+		: `Public photo of the place · ${media.author} · ${media.license} · Wikimedia Commons`;
 }

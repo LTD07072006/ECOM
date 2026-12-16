@@ -1,0 +1,82 @@
+[
+	{
+		"id": "way/239566031",
+		"file": "hotel-saigon-morin.webp",
+		"author": "Chainwit.",
+		"license": "CC BY 4.0",
+		"source": "https://commons.wikimedia.org/wiki/File:Hotel_Saigon_Morin,_Hue_(2024)_01.jpg",
+		"licenseUrl": "https://creativecommons.org/licenses/by/4.0"
+	},
+	{
+		"id": "way/749331141",
+		"file": "vincom-plaza-hue.webp",
+		"author": "Chainwit.",
+		"license": "CC BY 4.0",
+		"source": "https://commons.wikimedia.org/wiki/File:Huế_2024_-_Vincom_Plaza_-_img_02.jpg",
+		"licenseUrl": "https://creativecommons.org/licenses/by/4.0"
+	},
+	{
+		"id": "way/251616147",
+		"file": "silk-path-grand-hotel.webp",
+		"author": "Tttrung",
+		"license": "CC BY-SA 4.0",
+		"source": "https://commons.wikimedia.org/wiki/File:Silk_Path_Grand_Hotel_and_Spa_Huế.jpg",
+		"licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+	},
+	{
+		"id": "node/697249882",
+		"file": "pilgrimage-village.webp",
+		"author": "Gfcva85",
+		"license": "CC BY 3.0",
+		"source": "https://commons.wikimedia.org/wiki/File:Pilgrimage_Village_Boutique_Resort_Spa_(65352593).jpeg",
+		"licenseUrl": "https://creativecommons.org/licenses/by/3.0"
+	},
+	{
+		"id": "way/1167997485",
+		"file": "song-huong-floating-restaurant.webp",
+		"author": "Chainwit.",
+		"license": "CC BY 4.0",
+		"source": "https://commons.wikimedia.org/wiki/File:Nhà_Hàng_Nổi_Sông_Hương_(Sông_Hương_Floating_Restaurant)_Hue_(2024).jpg",
+		"licenseUrl": "https://creativecommons.org/licenses/by/4.0"
+	},
+	{
+		"id": "way/1033684220",
+		"file": "nha-hat-song-huong.webp",
+		"author": "Nhiếp ảnh gia Ropin Nguyễn",
+		"license": "CC BY-SA 4.0",
+		"source": "https://commons.wikimedia.org/wiki/File:Nhà_hát_Sông_Hương.jpg",
+		"licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0"
+	},
+	{
+		"id": "way/161714451",
+		"file": "cho-dong-ba.webp",
+		"author": "Chainwit.",
+		"license": "CC BY 4.0",
+		"source": "https://commons.wikimedia.org/wiki/File:Dong_Ba_Market_(Hue)_-_Chợ_Đông_Ba_Huế_(July_2024)_-_img_01.jpg",
+		"licenseUrl": "https://creativecommons.org/licenses/by/4.0"
+	},
+	{
+		"id": "node/2264793596",
+		"file": "mandarin-cafe.webp",
+		"author": "Shoestring (Wikivoyage user)",
+		"license": "Public domain (PD-author)",
+		"source": "https://commons.wikimedia.org/wiki/File:Mandarin_Café_Hue.JPG",
+		"licenseUrl": "https://commons.wikimedia.org/wiki/Template:PD-author"
+	},
+	{
+		"id": "node/2264793625",
+		"file": "omar-khayyam.webp",
+		"author": "Shoestring (Wikivoyage user)",
+		"license": "Public domain (PD-author)",
+		"source": "https://commons.wikimedia.org/wiki/File:Omar_Indian_Restaurant_Hue.JPG",
+		"licenseUrl": "https://commons.wikimedia.org/wiki/Template:PD-author"
+	},
+	{
+		"id": "node/1497215449",
+		"file": "xuan-trang.webp",
+		"author": "Shoestring (Wikivoyage user)",
+		"license": "Public domain (PD-author)",
+		"source": "https://commons.wikimedia.org/wiki/File:Restaurant_Xuan_Tran_Hue.JPG",
+		"licenseUrl": "https://commons.wikimedia.org/wiki/Template:PD-author"
+	}
+]

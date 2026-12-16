@@ -223,6 +223,12 @@
 	cursor: pointer;
 }
 
+.hue-atlas tbody th > button[aria-pressed="true"] {
+	color: var(--lane-ink);
+	font-weight: 600;
+	text-decoration: none;
+}
+
 .hue-atlas tbody td button {
 	padding: 0.1875rem 0.4375rem;
 	border: 1px solid var(--atlas-rule);

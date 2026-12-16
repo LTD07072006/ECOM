@@ -146,12 +146,19 @@ test("Huế waits for the linked camera before allowing a share", async ({
 	const boundaries = new Promise<void>((resolve) => {
 		release = resolve;
 	});
-	await page.route(/\/hue\/(city|wards)\.geojson$/, async (route) => {
-		await boundaries;
-		await route.continue();
-	});
+	const held = new Set<string>();
+	// Boundary preloads carry a content version (?v=…), so match the path only.
+	await page.route(
+		(url) => /^\/hue\/(city|wards)\.geojson$/.test(url.pathname),
+		async (route) => {
+			held.add(new URL(route.request().url()).pathname);
+			await boundaries;
+			await route.continue();
+		},
+	);
 	try {
 		await openMap(page, 16);
+		await expect.poll(() => held.size).toBe(2);
 		const share = page.getByRole("button", {
 			name: "Chia sẻ trạng thái bản đồ",
 		});

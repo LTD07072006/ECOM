@@ -10,6 +10,8 @@ import type { Selection } from "../model";
 import { poiGroupLabel } from "../points";
 import { wardMissingColor } from "../wards";
 import {
+	type AtlasExclusions,
+	type AtlasMetricKey,
 	applyExclusions,
 	atlasBanks,
 	atlasBankValue,
@@ -21,15 +23,16 @@ import {
 	atlasNumber,
 	atlasRows,
 	atlasValue,
-	type AtlasExclusions,
-	type AtlasMetricKey,
-	type ExclusionReason,
 	classifyAtlas,
 	decodeShortlist,
+	type ExclusionReason,
 	encodeShortlist,
 	hasExclusions,
 	noExclusions,
 	rankAtlasRows,
+	type ShortlistEntry,
+	scopeAdd,
+	scopeLimit,
 	shortlistAdd,
 	shortlistHas,
 	shortlistMax,
@@ -38,7 +41,6 @@ import {
 	shortlistReason,
 	shortlistRemove,
 	shortlistStorageKey,
-	type ShortlistEntry,
 } from "./atlas-data";
 import "./atlas.css";
 import { StudyMap } from "./StudyMap";
@@ -265,8 +267,6 @@ function wardCode(feature: GeoJSON.Feature): string {
 	return typeof raw.id === "string" ? raw.id : "";
 }
 
-const scopeLimit = 3;
-
 const thresholdFields = [
 	{ key: "population", copy: "thresholdPopulation" },
 	{ key: "density", copy: "thresholdDensity" },
@@ -419,6 +419,26 @@ export function Atlas({
 		if (!code) return;
 		setPicked(code);
 		toggleScope(code);
+	};
+
+	/** A name press locates the unit and adds it; only the map press toggles. */
+	const addScope = (code: string) => {
+		if (scope.wards.includes(code)) {
+			setLimitHit(false);
+			return;
+		}
+		const next = scopeAdd(scope.wards, code);
+		if (next.length === scope.wards.length) {
+			setLimitHit(true);
+			return;
+		}
+		setLimitHit(false);
+		update({ wards: next });
+	};
+
+	const selectWard = (code: string) => {
+		setPicked(code);
+		addScope(code);
 	};
 
 	const reasonText = (reason: ExclusionReason) => {
@@ -668,7 +688,7 @@ export function Atlas({
 							const name = names.get(code) ?? code;
 							return (
 								<li key={code}>
-									<button type="button" onClick={() => setPicked(code)}>
+									<button type="button" onClick={() => selectWard(code)}>
 										{name}
 									</button>
 									<button
@@ -788,7 +808,12 @@ export function Atlas({
 								return (
 									<tr key={row.code}>
 										<th scope="row">
-											<button type="button" onClick={() => setPicked(row.code)}>
+											<button
+												type="button"
+												data-ward={row.code}
+												aria-pressed={scope.wards.includes(row.code)}
+												onClick={() => selectWard(row.code)}
+											>
 												{row.name}
 											</button>
 										</th>

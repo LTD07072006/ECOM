@@ -1,14 +1,17 @@
 import { describe, expect, test } from "bun:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { StudyAI } from "../../src/features/hue/studies/StudyAI";
 import {
-	type StudyAiAnswer,
-	type StudyAiScope,
+	StudyAI,
+	studyAiAskLabel,
+} from "../../src/features/hue/studies/StudyAI";
+import {
 	askStudyAi,
 	buildStudyAiActions,
 	readStudyAiAnswer,
 	readStudyAiRequest,
+	type StudyAiAnswer,
+	type StudyAiScope,
 	studyAiMapHref,
 	studyAiPageLabel,
 	studyAiSuggestedQuestions,
@@ -70,6 +73,22 @@ describe("study ai widget", () => {
 		for (const suggestion of studyAiSuggestedQuestions("compare", "vi"))
 			expect(vi).toContain(suggestion.replace(/'/g, "&#x27;"));
 		expect(en).toContain('type="checkbox"');
+	});
+
+	test("asks without consent from the local rule table, and says so on the button", () => {
+		// The unchecked state still asks: `POST /api/hue/study-ai` answers from the
+		// rule table without a provider call (`aiUsed: false`). The label has to
+		// carry that, so an unlocked button never reads as a consented AI ask.
+		expect(studyAiAskLabel("vi", false)).toBe("Hỏi (chỉ bảng quy tắc)");
+		expect(studyAiAskLabel("vi", true)).toBe("Hỏi Trợ lý AI");
+		expect(studyAiAskLabel("en", false)).toBe("Ask (rule table only)");
+		expect(studyAiAskLabel("en", true)).toBe("Ask the AI assistant");
+		const vi = renderToStaticMarkup(
+			createElement(StudyAI, { ...props, page: "compare" as const }),
+		);
+		// Server markup is the untouched, unchecked state.
+		expect(vi).toContain("Hỏi (chỉ bảng quy tắc)");
+		expect(vi).not.toContain("Hỏi Trợ lý AI");
 	});
 
 	test("labels every page in both locales", () => {

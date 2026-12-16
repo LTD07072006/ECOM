@@ -69,6 +69,26 @@
 	font-size: 1rem;
 }
 
+/* A gate is a refusal to guess: the radar needs the road layer, so the slot says
+   so and offers the one press that loads it, instead of an empty box. */
+.study-compare-gate {
+	display: grid;
+	justify-items: start;
+	gap: 0.5rem;
+	padding: 0.75rem 0.875rem;
+	border: 1px dashed var(--lane-rule-strong);
+	border-radius: 0.5rem;
+	background: var(--lane-surface, #f7f5ef);
+	color: var(--lane-ink-2);
+	font-size: 0.8125rem;
+	line-height: 1.45;
+}
+
+.study-compare-gate p {
+	margin: 0;
+	max-inline-size: 56ch;
+}
+
 .study-compare-fieldset {
 	display: grid;
 	gap: 0.375rem;

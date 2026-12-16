@@ -2,6 +2,12 @@
 
 import { type ReactNode, useState } from "react";
 import {
+	type CompanyMedia,
+	companyMediaById,
+	companyMediaCredit,
+	companyMediaSrc,
+} from "./media";
+import {
 	type IndustrySector,
 	industrySector,
 	type Locale,
@@ -16,8 +22,27 @@ import { sightById } from "./sights-data";
  * sketch for the premises the point records.
  */
 const artNote: Record<Locale, string> = {
-	vi: "Minh họa ngành · không phải mặt bằng thực tế.",
-	en: "Sector illustration · not the actual premises.",
+	vi: "Minh họa nhóm ngành · chưa có ảnh mặt bằng công khai · không phải mặt bằng thực tế.",
+	en: "Sector illustration · no public photo of the premises · not the actual premises.",
+};
+
+/** The theme name on the card's top-left pill, one per drawing bucket. */
+const sectorLabels: Record<IndustrySector, Record<Locale, string>> = {
+	technology: { vi: "Công nghệ & điện tử", en: "Technology & electronics" },
+	professional: { vi: "Dịch vụ chuyên môn", en: "Professional services" },
+	home: { vi: "Nhà cửa & xây dựng", en: "Home & building" },
+	industry: { vi: "Sản xuất & công nghiệp", en: "Manufacturing" },
+	travel: { vi: "Du lịch", en: "Travel" },
+	logistics: { vi: "Vận tải & kho bãi", en: "Transport & storage" },
+	property: { vi: "Bất động sản", en: "Real estate" },
+	automotive: { vi: "Ô tô", en: "Automotive" },
+	workshop: { vi: "Sửa chữa & kỹ thuật", en: "Repair & technical" },
+	finance: { vi: "Tài chính & ngân hàng", en: "Finance & banking" },
+	legal: { vi: "Pháp lý", en: "Legal" },
+	studio: { vi: "In ấn & thiết kế", en: "Print & design" },
+	agriculture: { vi: "Nông nghiệp", en: "Agriculture" },
+	trade: { vi: "Thương mại", en: "Trade" },
+	general: { vi: "Chưa rõ nhóm ngành", en: "Unclassified sector" },
 };
 
 const horizon = <path d="M14 59h92" opacity="0.4" />;
@@ -187,9 +212,10 @@ const art: Record<IndustrySector, ReactNode> = {
 
 /**
  * The media header of one place: its credited Wikimedia photograph when the id
- * is a published sight, otherwise the labelled sector sketch. A business point
- * never borrows a photograph of different premises, and a sight never falls
- * back to a sketch while its own file exists.
+ * is a published sight, the public photograph of these exact premises when the
+ * business shelf credits one, otherwise the labelled sector card. A business
+ * point never borrows a photograph of different premises, and a sight never
+ * falls back to a sketch while its own file exists.
  *
  * FIX-05: a point with no local WebP draws the sketch straight away — no empty
  * cover is ever reserved for a photograph that will not come — and a file that
@@ -202,26 +228,117 @@ export function PointMedia({
 	feature: GeoJSON.Feature;
 	locale: Locale;
 }) {
-	const { id, kind } = pointProperties(feature);
+	const { id, kind, name, source, confidence } = pointProperties(feature);
 	const [failed, setFailed] = useState<string>();
-	if (id && failed !== id && sightById(id))
+	const photo = creditedPhoto(feature);
+	if (!photo && id && failed !== id && sightById(id))
 		return <SightPhoto id={id} eager onError={() => setFailed(id)} />;
-	return <IndustryIllustration kind={kind} locale={locale} />;
+	if (photo && failed !== id)
+		return (
+			<CompanyPhoto
+				media={photo}
+				name={name}
+				locale={locale}
+				onError={() => setFailed(id)}
+			/>
+		);
+	return (
+		<IndustryIllustration
+			kind={kind}
+			locale={locale}
+			origin={originBadge(source, confidence)}
+		/>
+	);
+}
+
+/**
+ * The credited photograph for this exact point, from whichever published layer
+ * it came from: a POI (`pois.geojson`) and a company (`companies.geojson`) are
+ * looked up the same way — by the row's own id — so a hotel's photograph can
+ * never land on a tour company. `shelf` is the credits map; only the tests
+ * replace it, so the exact-id rule is proven before any asset ships.
+ */
+export function creditedPhoto(
+	feature: GeoJSON.Feature,
+	shelf: ReadonlyMap<string, CompanyMedia> = companyMediaById,
+): CompanyMedia | undefined {
+	const { id } = pointProperties(feature);
+	return id ? shelf.get(id) : undefined;
+}
+
+/**
+ * `Overture · 76%` or `OSM`: where the point itself comes from, so a reader can
+ * weigh the card before reading the facts. Null when the record names neither.
+ */
+function originBadge(source: string | null, confidence: number | null) {
+	if (source === "overture")
+		return confidence === null
+			? "Overture"
+			: `Overture · ${Math.round(confidence * 100)}%`;
+	return source === null ? "OSM" : source;
+}
+
+/**
+ * A public photograph of these exact premises, with the one credit line the
+ * licence asks for underneath it. It is the same shelf record the card links to,
+ * so the picture and its attribution can never disagree.
+ */
+export function CompanyPhoto({
+	media,
+	name,
+	locale,
+	onError,
+}: {
+	media: CompanyMedia;
+	name: string;
+	locale: Locale;
+	onError?: () => void;
+}) {
+	return (
+		<figure className="hue-company-photo">
+			{/* biome-ignore lint/performance/noImgElement: static local WebP, no remote loader */}
+			<img
+				src={companyMediaSrc(media)}
+				alt={name}
+				loading="eager"
+				decoding="async"
+				onError={onError}
+			/>
+			<figcaption>
+				<a href={media.source} target="_blank" rel="noopener noreferrer">
+					{companyMediaCredit(media, locale)}
+				</a>{" "}
+				·{" "}
+				<a href={media.licenseUrl} target="_blank" rel="noopener noreferrer">
+					{locale === "vi" ? "Giấy phép" : "Licence"}
+				</a>{" "}
+				· WebP
+			</figcaption>
+		</figure>
+	);
 }
 
 export function IndustryIllustration({
 	kind,
 	locale,
+	origin,
 }: {
 	kind: string;
 	locale: Locale;
+	/** `Overture · 76%` / `OSM`, when the record names a source. */
+	origin?: string | null;
 }) {
 	const sector = industrySector(kind);
 	return (
-		<figure className="hue-art">
+		<figure className="hue-art" data-sector={sector}>
+			<span className="hue-art-pill hue-art-sector">
+				{sectorLabels[sector][locale]}
+			</span>
+			{origin ? (
+				<span className="hue-art-pill hue-art-origin">{origin}</span>
+			) : null}
 			<svg
 				aria-hidden="true"
-				data-sector={sector}
 				focusable="false"
 				role="presentation"
 				stroke="currentColor"

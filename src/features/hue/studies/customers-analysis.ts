@@ -15,8 +15,8 @@ import {
 	circleAreaKm2,
 	competitorSampleMinimum,
 	competitorsWithin,
-	industries,
 	type Industry,
+	industries,
 	industryLabel,
 	matchesIndustry,
 } from "../competition";
@@ -27,8 +27,8 @@ import {
 	type Coordinates,
 	coordinatesOf,
 	distanceKm,
-	pointProperties,
 	poiGroup,
+	pointProperties,
 } from "../points";
 
 export type Locale = "vi" | "en";
@@ -228,6 +228,19 @@ export function serviceGaps(
 			),
 		};
 	});
+}
+
+/**
+ * The gap table's row label. Its rows follow the shared competitor rule — an OSM
+ * kind code, or the tourism market category — while the count table above groups
+ * points by POI group. Only `school` collides: that POI group also holds
+ * universities, colleges, kindergartens and libraries, so the gap row states the
+ * narrower rule instead of repeating one word over two different figures.
+ */
+export function gapRowLabel(industry: Industry, locale: Locale): string {
+	if (industry === "school")
+		return locale === "en" ? "Schools (OSM kind)" : "Trường học (mã OSM)";
+	return industryLabel(industry, locale);
 }
 
 /* ------------------------------------------------- hypotheses and questions */

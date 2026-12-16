@@ -623,7 +623,10 @@ export function HueWorkspace({
 			if (window.innerWidth < 1024) setSheet("collapsed");
 			requestAnimationFrame(() => {
 				const panel = document.querySelector<HTMLElement>(".hue-directions");
-				panel?.scrollIntoView({ block: "center" });
+				// QA-02: the dock is what scrolls, and it opens at its own top. Centring
+				// the directions panel scrolled "← Quay lại thẻ" and × above the chip row.
+				const dock = panel?.closest<HTMLElement>(".hue-dock");
+				dock?.scrollTo({ top: 0 });
 				panel
 					?.querySelector<HTMLInputElement>("input:checked")
 					?.focus({ preventScroll: true });

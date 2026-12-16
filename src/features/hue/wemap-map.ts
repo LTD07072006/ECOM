@@ -182,6 +182,102 @@ export function wemapRoadInk(mode: HueMapMode): WemapRoadInk {
 }
 
 /**
+ * QA-03.2: the dark city overview. Across z8–11.5 the ward rims, the city outline
+ * and the thoroughfares all sat within a few tones of the dark canvas, so the
+ * whole province read as one black field with nothing to orient by. Each boundary
+ * keeps a lifted tone over that band and hands back to the core ink by z13.
+ */
+export const hueDarkOverviewZoom = { from: 8, to: 11.5, core: 13 } as const;
+
+/** The overview tones, pinned so one reading of the dark map matches another. */
+export const hueDarkOverviewPaint = {
+	/** Lighter than the core rim `hueBasemapPalettes.dark.boundary`. */
+	wardLine: "#64748b",
+	wardLineWidth: 1.25,
+	cityLine: "#38bdf8",
+	cityLineOpacity: 0.7,
+	/** Between the casing and the rim: a street still reads as its own class. */
+	thoroughfare: "#475569",
+} as const;
+
+/** The overview tone across the band, then the core tone from z13 on. */
+function overviewLadder<T>(core: T, overview: T): unknown[] {
+	return [
+		"interpolate",
+		["linear"],
+		["zoom"],
+		hueDarkOverviewZoom.from,
+		overview,
+		hueDarkOverviewZoom.to,
+		overview,
+		hueDarkOverviewZoom.core,
+		core,
+	];
+}
+
+/** Ward rim ink: the dark mode lifts it over the overview, bright modes are flat. */
+export function wemapWardLineColor(mode: HueMapMode): string | WemapExpression {
+	return mode === "dark"
+		? overviewLadder(
+				hueBasemapPalettes.dark.boundary,
+				hueDarkOverviewPaint.wardLine,
+			)
+		: colors.wards;
+}
+
+/** The overview rim is heavier, so 40 boundaries survive the zoomed-out canvas. */
+export function wemapWardLineWidth(mode: HueMapMode): WemapExpression {
+	const core = widthByZoom(
+		[
+			[9, 0.6],
+			[14, 1.8],
+		],
+		1,
+	);
+	if (mode !== "dark") return core;
+	return [
+		"interpolate",
+		["linear"],
+		["zoom"],
+		hueDarkOverviewZoom.from,
+		hueDarkOverviewPaint.wardLineWidth,
+		hueDarkOverviewZoom.to,
+		hueDarkOverviewPaint.wardLineWidth,
+		// The core ladder the bright mode ships, so the rim keeps one weight there.
+		14,
+		1.8,
+	];
+}
+
+/** The city outline keeps a cool blue over the overview and its ink at the core. */
+export function wemapCityLineColor(mode: HueMapMode): string | WemapExpression {
+	return mode === "dark"
+		? overviewLadder(colors.city, hueDarkOverviewPaint.cityLine)
+		: colors.city;
+}
+
+/** Opacity that matches the outline it carries: visible, never opaque. */
+export function wemapCityLineOpacity(
+	mode: HueMapMode,
+): number | WemapExpression {
+	return mode === "dark"
+		? overviewLadder(0.95, hueDarkOverviewPaint.cityLineOpacity)
+		: 0.95;
+}
+
+/** A thoroughfare keeps its own tone between the dark casing and the ward rim. */
+export function wemapThoroughfareColor(
+	mode: HueMapMode,
+): string | WemapExpression {
+	return mode === "dark"
+		? overviewLadder(
+				wemapRoadInk("dark").thoroughfare,
+				hueDarkOverviewPaint.thoroughfare,
+			)
+		: colors.roads;
+}
+
+/**
  * §2.3.3 ward block heights on screen. The source carries the real density
  * height (0–80 m), which is under a pixel across the city, so the drawn height is
  * scaled for reading. Ground metres per pixel halve with every zoom level, so the
@@ -259,6 +355,13 @@ export const wemapLabelZoom = {
 	companies: 15.5,
 	streets: 15,
 } as const;
+
+/**
+ * QA-03.3: a secondary POI name waits half a zoom past its pin, so at z13 it no
+ * longer grazes the counted bubble it belongs to. The photographed sights are
+ * the exception and keep their names from `wemapLabelZoom.points`.
+ */
+export const wemapSecondaryLabelZoom = wemapLabelZoom.points + 0.5;
 
 /**
  * The 968 sample sites are one purple blanket over the city core, so the source
@@ -434,37 +537,85 @@ function lineLayer(
 	return layer;
 }
 
+type PointNameFilterOptions = {
+	excludeId?: string;
+	clustered?: boolean;
+	/** `true` only the photographed sights, `false` only every other point. */
+	featured?: boolean;
+};
+
 function pointNameFilter(
-	excludeId = "",
-	clustered = false,
+	options: PointNameFilterOptions = {},
 ): Parameters<WemapMap["setFilter"]>[1] {
-	const named = [
+	const named: unknown[] = [
 		"all",
 		["!=", ["get", "name"], ""],
-		["!=", ["get", "id"], excludeId],
+		["!=", ["get", "id"], options.excludeId ?? ""],
 	];
 	// A counted cluster carries no name, so leaves are the only named rows.
-	const filter = clustered
-		? ["all", ["!", ["has", "point_count"]], named]
-		: named;
+	const conditions = clusteredConditions(named, options.clustered === true);
+	// One place draws one name: the two halves of the point catalogue never share
+	// a row, so a photographed sight is never labelled twice.
+	if (options.featured !== undefined) {
+		const featured: unknown[] = [
+			"in",
+			["get", "id"],
+			["literal", [...featuredLandmarkIds]],
+		];
+		conditions.splice(1, 0, options.featured ? featured : ["!", featured]);
+	}
 	// SAFETY: setFilter takes a style expression; its type is the SDK's private
 	// expression union, while this is the same literal shape built above.
-	return filter as unknown as Parameters<WemapMap["setFilter"]>[1];
+	return conditions as unknown as Parameters<WemapMap["setFilter"]>[1];
+}
+
+/** A counted cluster keeps its own rows only when a leaf is the named one. */
+function clusteredConditions(
+	named: readonly unknown[],
+	clustered: boolean,
+): unknown[] {
+	return clustered
+		? ["all", ["!", ["has", "point_count"]], named]
+		: ["all", ...named.slice(1)];
+}
+
+export function wemapSelectionLabelFilter(id: string, excludeId: string) {
+	return pointNameFilter(
+		id === "hue-companies-name"
+			? { excludeId }
+			: {
+					excludeId,
+					clustered: id.includes("cluster"),
+					featured: id.includes("featured"),
+				},
+	);
 }
 
 function pointName(
 	dataset: "pois" | "companies",
 	source: string,
-	options: { id?: string; clustered?: boolean } = {},
+	options: {
+		id?: string;
+		clustered?: boolean;
+		featured?: boolean;
+		minzoom?: number;
+	} = {},
 ) {
 	// Companies get their name from the overview zoom: the pin is the evidence.
 	const company = dataset === "companies";
+	const featured = company ? undefined : options.featured;
 	return {
 		id: options.id ?? `hue-${dataset}-name`,
 		type: "symbol",
 		source,
-		minzoom: company ? wemapLabelZoom.companies : wemapLabelZoom.points,
-		filter: pointNameFilter("", options.clustered === true),
+		minzoom:
+			options.minzoom ??
+			(company ? wemapLabelZoom.companies : wemapLabelZoom.points),
+		filter: pointNameFilter(
+			featured === undefined
+				? { clustered: options.clustered === true }
+				: { clustered: options.clustered === true, featured },
+		),
 		layout: {
 			"text-field": ["get", "name"],
 			"text-font": ["Arial Bold"],
@@ -485,7 +636,8 @@ function pointName(
 			"text-allow-overlap": false,
 			"text-variable-anchor": ["right", "left", "top", "bottom"],
 			"text-radial-offset": company ? 1.1 : 0.9,
-			"text-padding": company ? 10 : 9,
+			// QA-03.3: 9 px sat inside the cluster ring the core labels grazed.
+			"text-padding": company ? 10 : 12,
 			"symbol-sort-key": wemapLabelSortKey(dataset),
 		},
 		paint: {
@@ -821,10 +973,26 @@ export function wemapLayers(
 			minzoom: wemapCompanyPinZoom,
 		}),
 		wardLabel(sources.wards),
-		pointName("pois", sources.pois),
+		// QA-03.3: the photographed sights keep the earlier name zoom; every other
+		// point name waits until the bubble under it is a badge again.
+		pointName("pois", sources.pois, {
+			minzoom: wemapSecondaryLabelZoom,
+			featured: false,
+		}),
+		pointName("pois", sources.pois, {
+			id: "hue-pois-featured-name",
+			featured: true,
+		}),
 		pointName("pois", sources.poisCluster, {
 			id: "hue-pois-cluster-name",
 			clustered: true,
+			minzoom: wemapSecondaryLabelZoom,
+			featured: false,
+		}),
+		pointName("pois", sources.poisCluster, {
+			id: "hue-pois-featured-cluster-name",
+			clustered: true,
+			featured: true,
 		}),
 		pointName("companies", sources.companies),
 		// WeMap places symbols in reverse layer order. Reserve the bubble radius
@@ -944,10 +1112,12 @@ export function wemapLayerDatasets(): Record<string, Dataset> {
 		"hue-pois-pin": "pois",
 		"hue-pois-pin-featured": "pois",
 		"hue-pois-name": "pois",
+		"hue-pois-featured-name": "pois",
 		"hue-pois-cluster-circle": "pois",
 		"hue-pois-cluster-count": "pois",
 		"hue-pois-cluster-pin": "pois",
 		"hue-pois-cluster-name": "pois",
+		"hue-pois-featured-cluster-name": "pois",
 		"hue-companies-name": "companies",
 	};
 }
@@ -1124,10 +1294,12 @@ export function wemapLayerVisibility(
 		"hue-pois-pin": dots && !clustered,
 		"hue-pois-pin-featured": dots,
 		"hue-pois-name": dots && !clustered && labelsOn,
+		"hue-pois-featured-name": dots && !clustered && labelsOn,
 		"hue-pois-cluster-circle": clustered,
 		"hue-pois-cluster-count": clustered,
 		"hue-pois-cluster-pin": clustered,
 		"hue-pois-cluster-name": clustered && labelsOn,
+		"hue-pois-featured-cluster-name": clustered && labelsOn,
 		"hue-companies-name": visible.companies && labelsOn,
 		"hue-companies-cluster-circle": visible.companies,
 		"hue-companies-cluster-count": visible.companies && labelsOn,
@@ -1956,7 +2128,12 @@ export async function createWemapRenderer(
 	map.on("idle", fitLabel);
 	const nameLayers: { id: string; dataset: Dataset }[] = [
 		{ id: "hue-pois-name", dataset: "pois" },
+		{ id: "hue-pois-featured-name", dataset: "pois" },
 		{ id: "hue-pois-cluster-name", dataset: "pois" },
+		{
+			id: "hue-pois-featured-cluster-name",
+			dataset: "pois",
+		},
 		{ id: "hue-companies-name", dataset: "companies" },
 	];
 	const applySelection = (selection: Selection | null) => {
@@ -1968,10 +2145,8 @@ export async function createWemapRenderer(
 				selection?.dataset === layer.dataset
 					? String(selection.feature.properties?.id ?? "")
 					: "";
-			map.setFilter(
-				layer.id,
-				pointNameFilter(exclude, layer.id.includes("cluster")),
-			);
+			// The featured split is half of the filter, so clearing a selection keeps it.
+			map.setFilter(layer.id, wemapSelectionLabelFilter(layer.id, exclude));
 		}
 		if (selection?.feature.geometry.type === "Point") {
 			const { geometry, properties } = selection.feature;
@@ -2034,12 +2209,33 @@ export async function createWemapRenderer(
 			"fill-opacity",
 			wemapWardFillOpacity(requestedOpacity, basemapMode),
 		);
-		const dark = basemapMode === "dark";
 		const ink = wemapRoadInk(basemapMode);
 		map.setPaintProperty(
 			"hue-wards-line",
 			"line-color",
-			dark ? "#475569" : colors.wards,
+			wemapWardLineColor(basemapMode) as never,
+		);
+		map.setPaintProperty(
+			"hue-wards-line",
+			"line-width",
+			wemapWardLineWidth(basemapMode) as never,
+		);
+		// QA-03.2: the city outline and the thoroughfares keep an overview tone too,
+		// so a citywide dark map still says where the province and its roads run.
+		map.setPaintProperty(
+			"hue-city-line",
+			"line-color",
+			wemapCityLineColor(basemapMode) as never,
+		);
+		map.setPaintProperty(
+			"hue-city-line",
+			"line-opacity",
+			wemapCityLineOpacity(basemapMode) as never,
+		);
+		map.setPaintProperty(
+			"hue-roads-thoroughfare",
+			"line-color",
+			wemapThoroughfareColor(basemapMode) as never,
 		);
 		map.setPaintProperty(
 			"hue-wards-fill",
@@ -2048,7 +2244,6 @@ export async function createWemapRenderer(
 		);
 		for (const [layer, color] of [
 			["hue-roads-casing", ink.casing],
-			["hue-roads-thoroughfare", ink.thoroughfare],
 			["hue-roads-street", ink.street],
 			["hue-roads-alley", ink.alley],
 		] as const)
