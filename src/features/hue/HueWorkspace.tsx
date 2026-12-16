@@ -19,10 +19,21 @@ import {
 	subscribeDataset,
 } from "./dataset-loading";
 import { FieldPanel } from "./FieldPanel";
+import type { HueMapMode } from "./hue-basemap";
+import { HueDirections } from "./HueDirections";
 import { HueMap, MarketLegend } from "./HueMap";
 import { HueSearch } from "./HueSearch";
+import { HueStoryTour } from "./HueStoryTour";
 import { HueTools } from "./HueTools";
 import { HueDetailPanel } from "./hue-detail-panel";
+import {
+	type HueRouteLine,
+	drawHueRoute,
+	hueRouteLineOf,
+	removeHueRoute,
+} from "./hue-route-overlay";
+import { hueStoryTourPlan } from "./hue-story-tour";
+import { type StoryRestore, applyStoryFrame } from "./hue-tour-frames";
 import {
 	type FooterPart,
 	failureCodes,
@@ -52,6 +63,7 @@ import {
 	type PoiMode,
 } from "./share-state";
 import { type FieldMode, useFieldwork } from "./useFieldwork";
+import { useHueDirections } from "./use-hue-directions";
 import { useHueShare } from "./useHueShare";
 import { WardAnalysis } from "./WardAnalysis";
 import { WardControls } from "./WardControls";
@@ -242,6 +254,16 @@ export function HueWorkspace({
 	const [selection, setSelection] = useState<Selection | null>(null);
 	const [namedAlleyOnly, setNamedAlleyOnly] = useState(false);
 	const [map, setMap] = useState<WemapMap | null>(null);
+
+	// HUE §4.2 — the tour and the directions panel own the map mode and the one
+	// line the page draws. The visitor's own view is captured in `preTour` so a
+	// tour ends on exactly the mode, selection and circles it started from.
+	const [mapMode, setMapMode] = useState<HueMapMode>("light");
+	const directions = useHueDirections(map);
+	const [routeLine, setRouteLine] = useState<HueRouteLine | null>(null);
+	const preTour = useRef<
+		(StoryRestore & { mapMode: HueMapMode; selection: Selection | null }) | null
+	>(null);
 	const work = useFieldwork(collections, map);
 	const field = work.mode !== "map";
 	const drawing = work.mode === "sites";
@@ -267,6 +289,12 @@ export function HueWorkspace({
 			field ? {} : { polygon, centers: effectiveCenters, radiusKm: radius },
 		);
 	}, [map, polygon, effectiveCenters, radius, field]);
+	// The directions line lives on the SDK instance, so it is written here and
+	// this feature's own layers are removed when the page lets go of the map.
+	useEffect(() => {
+		drawHueRoute(map, routeLine);
+	}, [map, routeLine]);
+	useEffect(() => () => removeHueRoute(map), [map]);
 	// The renderer fits the city as soon as its boundaries land, so the circle is
 	// only framed once they are here; otherwise that later fit would win.
 	const territoryReady = Boolean(collections.city || collections.wards);
@@ -538,6 +566,62 @@ export function HueWorkspace({
 		},
 		[selection],
 	);
+	/**
+	 * Opens the directions panel for a place, from the Place Card or a discovery
+	 * card. Exposed for the parent to call with whatever selection a card holds;
+	 * a place without a published id or a point opens nothing.
+	 */
+	const openDirections = useCallback(
+		(place: Selection | null) => {
+			if (!directions.open(place)) return;
+			setRouteLine(null);
+		},
+		[directions],
+	);
+	const closeDirections = useCallback(() => {
+		directions.close();
+		setRouteLine(null);
+	}, [directions]);
+	const tourPlan = useMemo(() => hueStoryTourPlan(collections), [collections]);
+	/**
+	 * Applies one frame's mode, selection, line and circles, then the tour panel
+	 * flies the camera to it. The pre-tour view is captured on the first frame and
+	 * put back by `endTour`, so a tour never edits the visitor's own survey,
+	 * filters or pins.
+	 */
+	const applyTourStop = useCallback(
+		(index: number) => {
+			const state = tourPlan.stops[index]?.state;
+			if (!state) return;
+			const saved = preTour.current ?? {
+				mapMode,
+				selection,
+				centers: surveyCenters,
+				radiusKm,
+			};
+			preTour.current = saved;
+			const view = applyStoryFrame(collections, state, {
+				centers: saved.centers,
+				radiusKm: saved.radiusKm,
+			});
+			setMapMode(view.mapMode);
+			setSelection(view.selection);
+			setRouteLine(view.route);
+			setSurveyCenters(view.centers);
+			setRadiusKm(view.radiusKm);
+		},
+		[collections, mapMode, radiusKm, selection, surveyCenters, tourPlan],
+	);
+	const endTour = useCallback(() => {
+		const saved = preTour.current;
+		preTour.current = null;
+		if (!saved) return;
+		setMapMode(saved.mapMode);
+		setSelection(saved.selection);
+		setSurveyCenters(saved.centers);
+		setRadiusKm(saved.radiusKm);
+		setRouteLine(null);
+	}, []);
 	const retry = (key: DatasetKey) =>
 		setAttempts((current) => ({ ...current, [key]: current[key] + 1 }));
 
@@ -876,7 +960,7 @@ export function HueWorkspace({
 					</div>
 				</form>
 
-				<div className="hue-stage">
+				<div className="hue-stage" data-map-mode={mapMode}>
 					<div className="hue-map">
 						{datasetOrder.every((key) => loads[key]?.status === "failed") ? (
 							<p className="hue-map-empty">{copy.files.emptyMap}</p>
@@ -912,6 +996,61 @@ export function HueWorkspace({
 											locale={locale}
 										/>
 									</details>
+								)}
+								{!field && (
+									<div
+										className="hue-route-tools"
+										style={{
+											position: "absolute",
+											zIndex: 3,
+											insetInlineEnd: "0.5rem",
+											insetBlockEnd: "3rem",
+											display: "grid",
+											gap: "0.4rem",
+											justifyItems: "end",
+											maxInlineSize: "min(26rem, calc(100% - 1rem))",
+										}}
+									>
+										{directions.target ? (
+											<>
+												{directions.picking ? (
+													<p className="hue-hint" role="status">
+														{vi
+															? "Chạm bản đồ để chọn điểm xuất phát. Esc để huỷ."
+															: "Tap the map to pick a starting point. Esc cancels."}
+													</p>
+												) : null}
+												<HueDirections
+													key={directions.target.id}
+													destination={directions.target}
+													locale={locale}
+													pickedOrigin={directions.picked}
+													onPickOrigin={map ? directions.pick : undefined}
+													onRoute={(route) =>
+														setRouteLine(route ? hueRouteLineOf(route) : null)
+													}
+													onClose={closeDirections}
+												/>
+											</>
+										) : (
+											<>
+												<HueStoryTour
+													data={collections}
+													map={map}
+													locale={locale}
+													onStop={applyTourStop}
+													onExit={endTour}
+												/>
+												{routeLine?.mode === "estimate" ? (
+													<p className="hue-hint" role="status">
+														{vi
+															? "Đường nối ước lượng (nét đứt) — không phải tuyến đường thực tế."
+															: "Dashed straight-line estimate — not an actual street route."}
+													</p>
+												) : null}
+											</>
+										)}
+									</div>
 								)}
 							</HueMap>
 						)}
@@ -954,26 +1093,46 @@ export function HueWorkspace({
 									</button>
 								</div>
 							) : selection && coordinatesOf(selection.feature) ? (
-								<div
-									className="hue-field-nav"
-									role="group"
-									aria-label={
-										vi
-											? "Quét bán kính quanh điểm này"
-											: "Scan a radius around this place"
-									}
-								>
-									{scanRadii.map((km) => (
+								<>
+									<div
+										className="hue-field-nav"
+										role="group"
+										aria-label={
+											vi
+												? "Quét bán kính quanh điểm này"
+												: "Scan a radius around this place"
+										}
+									>
+										{scanRadii.map((km) => (
+											<button
+												key={km}
+												type="button"
+												aria-pressed={radiusKm === km}
+												onClick={() => scanSelection(km)}
+											>
+												{vi ? `Quét ${km} km` : `Scan ${km} km`}
+											</button>
+										))}
+									</div>
+									<div
+										className="hue-field-nav"
+										role="group"
+										aria-label={
+											vi ? "Chỉ đường tới điểm này" : "Directions to this place"
+										}
+									>
 										<button
-											key={km}
 											type="button"
-											aria-pressed={radiusKm === km}
-											onClick={() => scanSelection(km)}
+											aria-pressed={
+												directions.target?.id ===
+												selection.feature.properties?.id
+											}
+											onClick={() => openDirections(selection)}
 										>
-											{vi ? `Quét ${km} km` : `Scan ${km} km`}
+											{vi ? "Chỉ đường" : "Directions"}
 										</button>
-									))}
-								</div>
+									</div>
+								</>
 							) : null
 						}
 						onClear={clearSelection}
