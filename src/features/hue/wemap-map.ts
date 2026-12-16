@@ -1,7 +1,18 @@
 "use client";
 
 import type { BBox, Feature, FeatureCollection, Geometry } from "geojson";
-import { loadHueBasemap } from "./hue-basemap";
+import {
+	type HueBasemapStyle,
+	type HueMapMode,
+	hueBuildingExtrusionLayer,
+	hueModeCamera,
+	hueModeStyle,
+	hueWardExtrusionLayer,
+	hueWardExtrusionMaxZoom,
+	hueWardExtrusionMinZoom,
+	loadHueBasemap,
+} from "./hue-basemap";
+import { hueWardExtrusionFeatures } from "./hue-map-modes";
 import {
 	featuredLandmarkIds,
 	mapCompanyIconExpression,
@@ -38,6 +49,11 @@ const selectionSource = "hue-selection";
 const hoverSource = "hue-hover";
 /** Basemap layers are inserted under this one, i.e. under every data layer. */
 const basemapAnchor = "hue-wards-fill";
+/**
+ * The local GeoJSON copy behind the 3D ward blocks. It keeps the real ward
+ * heights, so the blocks draw with no tile and survive a failed basemap.
+ */
+export const hueWardExtrusionSourceId = "hue-wards-extrusion";
 const emptyCollection: FeatureCollection = {
 	type: "FeatureCollection",
 	features: [],
@@ -84,6 +100,74 @@ export function wemapFillOpacity(value?: number): number {
 	if (typeof value !== "number" || !Number.isFinite(value))
 		return wemapDefaultFillOpacity;
 	return Math.min(1, Math.max(0, value));
+}
+
+/**
+ * §2.3.3 ward block heights on screen. The source carries the real density
+ * height (0–80 m), which is under a pixel across the city, so the drawn height is
+ * scaled for reading. Ground metres per pixel halve with every zoom level, so the
+ * factor halves with it (an exponential ramp): a ward block keeps one legible
+ * screen height instead of becoming a wall at street zoom or vanishing citywide.
+ * The factor is a display choice only: `hueHeight`, and the density ranking it
+ * encodes, stay untouched. `zoom` has to be the top-level interpolation input,
+ * which is why the factor multiplies inside each stop.
+ */
+export function hueWardHeightExpression(): WemapExpression {
+	const height = ["coalesce", ["to-number", ["get", "hueHeight"]], 0];
+	return [
+		"interpolate",
+		["exponential", 2],
+		["zoom"],
+		hueWardExtrusionMinZoom,
+		["*", height, 55],
+		hueWardExtrusionMaxZoom,
+		// 55 / 2^5.5 levels: the city factor, halved once per level.
+		["*", height, 1.22],
+	];
+}
+
+/** The basemap source that carries the WeMap `building` layer, if proxied. */
+export function hueBuildingSourceId(
+	style: HueBasemapStyle | null,
+): string | undefined {
+	if (!style) return undefined;
+	for (const layer of style.layers) {
+		const spec = layer as { source?: unknown; "source-layer"?: string };
+		if (spec["source-layer"] !== "building") continue;
+		const id = typeof spec.source === "string" ? spec.source : null;
+		if (id && Object.hasOwn(style.sources, id)) return id;
+	}
+	return undefined;
+}
+
+export type HueBasemapPlan = {
+	/** Basemap layers, drawn in order under every data layer. */
+	layers: HueBasemapStyle["layers"];
+	/** 3D blocks, above the basemap and the flat choropleth, under the streets. */
+	extrusions: HueBasemapStyle["layers"];
+	camera: { pitch: number; bearing: number };
+};
+
+/**
+ * What a (basemap kind, mode) pair draws. Kept pure so a mode switch, a failed
+ * style and the offline local basemap are all one plan, in one layer order.
+ */
+export function hueBasemapPlan(
+	kind: Basemap,
+	mode: HueMapMode,
+	style: HueBasemapStyle | null,
+): HueBasemapPlan {
+	const layers =
+		kind === "wemap" && style ? hueModeStyle(style, mode).layers : [];
+	const extrusions: HueBasemapStyle["layers"] = [];
+	if (mode === "3d") {
+		extrusions.push(hueWardExtrusionLayer(hueWardExtrusionSourceId));
+		const buildings = hueBuildingExtrusionLayer(
+			kind === "wemap" ? hueBuildingSourceId(style) : undefined,
+		);
+		if (buildings) extrusions.push(buildings);
+	}
+	return { layers, extrusions, camera: hueModeCamera(mode) };
 }
 
 /** First zoom at which each dataset is worth naming. */
@@ -1088,7 +1172,7 @@ export type WemapRenderer = {
 	/** Language of the hover card, so a locale switch reaches the canvas. */
 	setLocale(locale: Locale): void;
 	/** Resolves once the basemap is drawn; rejects when it cannot be loaded. */
-	setBasemap(kind: Basemap): Promise<void>;
+	setBasemap(kind: Basemap, mode?: HueMapMode): Promise<void>;
 	fitCity(): void;
 	zoomBy(delta: number): void;
 	resize(): void;
@@ -1202,6 +1286,12 @@ export async function createWemapRenderer(
 	map.addSource(hoverSource, {
 		type: "geojson",
 		data: emptyCollection,
+	} as unknown as WemapSourceSpec);
+	// SAFETY: the 3D blocks read this local copy, so the choropleth keeps its own
+	// painted source and a tile failure never removes the ward heights.
+	map.addSource(hueWardExtrusionSourceId, {
+		type: "geojson",
+		data: hueWardExtrusionFeatures(options.data) ?? emptyCollection,
 	} as unknown as WemapSourceSpec);
 	for (const layer of wemapLayers({ kinds: mapPoiKinds(options.data) })) {
 		// SAFETY: each spec follows the documented layer schema; the SDK keeps the
@@ -1479,19 +1569,78 @@ export async function createWemapRenderer(
 	fit(options.data);
 
 	let disposed = false;
-	let basemapLayers: string[] = [];
-	let basemapSources: string[] = [];
+	/** The proxied style as fetched; a mode switch reuses it and its tiles. */
+	let basemapStyle: HueBasemapStyle | null = null;
+	let basemapKind: Basemap = "local";
+	let basemapMode: HueMapMode = "light";
+	const basemapLayers: string[] = [];
+	const basemapSources: string[] = [];
+	const extrusionLayers: string[] = [];
 	let basemapRequest = 0;
 	let basemapAbort: AbortController | undefined;
-	const clearBasemap = () => {
-		for (const id of [...basemapLayers].reverse()) {
+	const dropLayers = (ids: string[]) => {
+		for (const id of [...ids].reverse()) {
 			if (map.getLayer(id)) map.removeLayer(id);
 		}
-		for (const id of basemapSources) {
+		ids.length = 0;
+	};
+	const dropSources = (ids: string[]) => {
+		for (const id of ids) {
 			if (map.getSource(id)) map.removeSource(id);
 		}
-		basemapLayers = [];
-		basemapSources = [];
+		ids.length = 0;
+	};
+	/**
+	 * The blocks stand above the flat choropleth and under the street network, the
+	 * labels and the pins. The 40 ward polygons tile the city, so a block field
+	 * covers the whole viewport: anything drawn under it would disappear in 3D.
+	 */
+	const extrusionAnchor = () => {
+		const order = map.getStyle().layers.map((layer) => layer.id);
+		for (const id of [
+			"hue-roads-thoroughfare",
+			"hue-companies-dot",
+			"hue-pois-dot",
+		]) {
+			if (order.includes(id)) return id;
+		}
+		return undefined;
+	};
+	/** Draws the planned basemap, then the blocks standing on it, then the camera. */
+	const drawBasemap = () => {
+		// Dependent layers first: a building block reads a basemap source.
+		dropLayers(extrusionLayers);
+		dropLayers(basemapLayers);
+		const plan = hueBasemapPlan(basemapKind, basemapMode, basemapStyle);
+		for (const layer of plan.layers) {
+			// SAFETY: geometry-only layers of the proxied document are exactly the
+			// SDK's layer schema; the SDK keeps its types private.
+			map.addLayer(layer as unknown as WemapLayerSpec, basemapAnchor);
+			basemapLayers.push(layer.id);
+		}
+		const anchor = extrusionAnchor() ?? basemapAnchor;
+		for (const layer of plan.extrusions) {
+			// SAFETY: same extrusion spec the SDK draws through its structural
+			// overload; the layer ids are fixed by the plan.
+			map.addLayer(layer as unknown as WemapLayerSpec, anchor);
+			extrusionLayers.push(layer.id);
+		}
+		if (extrusionLayers.includes("hue-wards-extrusion")) {
+			// The blocks carry the choropleth's own colours, so 3D keeps the reading
+			// instead of covering the map with one flat tone.
+			map.setPaintProperty(
+				"hue-wards-extrusion",
+				"fill-extrusion-color",
+				wemapFillColorExpression() as never,
+			);
+			map.setPaintProperty(
+				"hue-wards-extrusion",
+				"fill-extrusion-height",
+				hueWardHeightExpression() as never,
+			);
+		}
+		// 3D tilts the camera; every other mode comes back to the flat bright view.
+		map.easeTo({ ...plan.camera, duration: 450 } as never);
 	};
 	map.on("error", (event) => {
 		if (disposed || !basemapSources.length) return;
@@ -1507,7 +1656,12 @@ export async function createWemapRenderer(
 			)
 		)
 			return;
-		clearBasemap();
+		// A failed tile keeps the local ward blocks and lets a retry refetch.
+		dropLayers(extrusionLayers);
+		dropLayers(basemapLayers);
+		dropSources(basemapSources);
+		basemapStyle = null;
+		drawBasemap();
 		options.onBasemapError?.();
 	});
 
@@ -1517,14 +1671,29 @@ export async function createWemapRenderer(
 			if (disposed) return;
 			const needsFit =
 				!current.city && !current.wards && (data.city || data.wards);
+			const wardsRetile =
+				current.wards !== data.wards &&
+				!sameWardPaint(current.wards, data.wards);
 			for (const dataset of datasets) {
 				if (current[dataset] === data[dataset]) continue;
-				if (dataset === "wards" && sameWardPaint(current.wards, data.wards))
-					continue;
+				if (dataset === "wards" && !wardsRetile) continue;
 				const source = map.getSource(sources[dataset]) as
 					| { setData?: (data: FeatureCollection) => void }
 					| undefined;
 				source?.setData?.(wemapDataCollection(data, dataset));
+			}
+			// Heights follow population, POI and company counts, so the 3D source is
+			// refreshed from the same change that would retile the ward fill. It is kept
+			// current even in 2D: data that arrives before the first 3D switch is there.
+			if (
+				wardsRetile ||
+				current.pois !== data.pois ||
+				current.companies !== data.companies
+			) {
+				const blocks = map.getSource(hueWardExtrusionSourceId) as
+					| { setData?: (data: FeatureCollection) => void }
+					| undefined;
+				blocks?.setData?.(hueWardExtrusionFeatures(data) ?? emptyCollection);
 			}
 			const roadsChanged = current.roads !== data.roads;
 			const pointsChanged = current.pois !== data.pois;
@@ -1636,6 +1805,7 @@ export async function createWemapRenderer(
 			if (feature.properties?.name) return;
 			popup.setText(text);
 		},
+<<<<<<< HEAD
 		setLocale(locale: Locale) {
 			if (disposed) return;
 			tooltipLocale = locale;
@@ -1643,35 +1813,55 @@ export async function createWemapRenderer(
 			hideCard();
 		},
 		async setBasemap(kind: Basemap) {
+=======
+		async setBasemap(kind: Basemap, mode = basemapMode) {
+>>>>>>> bf8e216 (feat(hue): wire the dark, 3D and minimal basemap modes into the map)
 			if (disposed) return;
+			basemapKind = kind;
+			basemapMode = mode;
+			if (kind === "local") {
+				basemapAbort?.abort();
+				basemapRequest++;
+				dropLayers(extrusionLayers);
+				dropLayers(basemapLayers);
+				dropSources(basemapSources);
+				basemapStyle = null;
+				drawBasemap();
+				return;
+			}
+			// A loaded style is reused as fetched: switching a mode only repaints its
+			// layers, so no vector tile is requested twice.
+			if (basemapStyle) {
+				drawBasemap();
+				return;
+			}
 			const request = ++basemapRequest;
 			basemapAbort?.abort();
-			clearBasemap();
-			if (kind === "local") return;
 			basemapAbort = new AbortController();
-			const { sources: styleSources, layers } = await loadHueBasemap(
-				basemapAbort.signal,
-			).catch((error) => {
-				if (disposed || request !== basemapRequest)
-					return { sources: {}, layers: [] };
+			const style = await loadHueBasemap(basemapAbort.signal).catch((error) => {
+				if (disposed || request !== basemapRequest) throw error;
+				// No street style: still draw what needs no tile, so a 3D switch tilts
+				// the camera over the local ward blocks instead of doing nothing.
+				basemapStyle = null;
+				drawBasemap();
 				throw error;
 			});
-			if (disposed || request !== basemapRequest) return;
+			if (!style || disposed || request !== basemapRequest) return;
 			try {
-				for (const [id, source] of Object.entries(styleSources)) {
+				for (const [id, source] of Object.entries(style.sources)) {
 					// SAFETY: the proxy's style loader hands back resolved vector sources, the
 					// same shape the SDK's addSource takes; the SDK keeps its types private.
 					map.addSource(id, source as unknown as WemapSourceSpec);
 					basemapSources.push(id);
 				}
-				for (const layer of layers) {
-					// SAFETY: geometry-only style layers from the same style document, so
-					// their fields are exactly the SDK's layer schema.
-					map.addLayer(layer as unknown as WemapLayerSpec, basemapAnchor);
-					basemapLayers.push(layer.id);
-				}
+				basemapStyle = style;
+				drawBasemap();
 			} catch (error) {
-				clearBasemap();
+				// A style that cannot be added is never cached, so the retry refetches.
+				dropLayers(extrusionLayers);
+				dropLayers(basemapLayers);
+				dropSources(basemapSources);
+				basemapStyle = null;
 				throw error;
 			}
 		},

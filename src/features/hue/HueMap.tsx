@@ -5,7 +5,8 @@ import "../../app/styles/hue-market.css";
 import "../../app/styles/hue-map-icons.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocale } from "../../lib/i18n/provider";
-import { hueBasemapAttribution } from "./hue-basemap";
+import { hueBasemapAttribution, type HueMapMode } from "./hue-basemap";
+import { HueMapModes } from "./HueMapModes";
 import {
 	marketCategories,
 	marketCategoryCounts,
@@ -224,6 +225,8 @@ export function HueMap({
 	pointMode = "points",
 	hiddenCategories = [],
 	onMapReady,
+	mapMode: controlledMode,
+	onMapModeChange,
 	children,
 }: React.PropsWithChildren<MapProps>) {
 	const locale = useLocale();
@@ -243,6 +246,21 @@ export function HueMap({
 	);
 	const [basemapStatus, setBasemapStatus] = useState<BasemapStatus>(
 		onlineBasemap ? "loading" : "idle",
+	);
+	/**
+	 * The mode switcher of §2.3: uncontrolled by default, so the map works on its
+	 * own, and driven by a parent (a tour, a shared link) when it passes `mapMode`.
+	 */
+	const [ownMode, setOwnMode] = useState<HueMapMode>("light");
+	const mapMode = controlledMode ?? ownMode;
+	const onMapModeChangeRef = useRef(onMapModeChange);
+	onMapModeChangeRef.current = onMapModeChange;
+	const changeMapMode = useCallback(
+		(next: HueMapMode) => {
+			if (controlledMode === undefined) setOwnMode(next);
+			onMapModeChangeRef.current?.(next);
+		},
+		[controlledMode],
 	);
 	const [hover, setHover] = useState<WemapHit | null>(null);
 	/**
@@ -386,17 +404,19 @@ export function HueMap({
 		}
 	}, [text.unnamedPoint, locale, status]);
 
-	const applyBasemap = useCallback(async (kind: Basemap) => {
+	const applyBasemap = useCallback(async (kind: Basemap, mode: HueMapMode) => {
 		const instance = renderer.current;
 		if (!instance) return;
 		if (kind === "local") {
 			setBasemapStatus("idle");
-			await instance.setBasemap("local");
+			await instance.setBasemap("local", mode);
 			return;
 		}
-		setBasemapStatus("loading");
+		// A mode switch repaints layers the renderer already fetched, so it is not
+		// a load; only a basemap that is still missing says so.
+		setBasemapStatus((current) => (current === "idle" ? current : "loading"));
 		try {
-			await instance.setBasemap("wemap");
+			await instance.setBasemap("wemap", mode);
 			setBasemapStatus("idle");
 		} catch {
 			setBasemapStatus("failed");
@@ -405,8 +425,14 @@ export function HueMap({
 
 	useEffect(() => {
 		if (status !== "ready") return;
-		void applyBasemap(basemap);
-	}, [applyBasemap, basemap, status]);
+		void applyBasemap(basemap, mapMode);
+	}, [applyBasemap, basemap, mapMode, status]);
+
+	// The plain local basemap has no camera modes: switching back to it rests the
+	// view instead of leaving a tilted 3D camera over a flat background.
+	useEffect(() => {
+		if (basemap === "local" && mapMode !== "light") changeMapMode("light");
+	}, [basemap, mapMode, changeMapMode]);
 
 	const format = useMemo(() => {
 		const numbers = new Intl.NumberFormat(locale === "vi" ? "vi-VN" : "en-US", {
@@ -476,6 +502,8 @@ export function HueMap({
 
 	const fallbackText = status === "ready" ? null : text[status];
 	const showFallback = fallbackText !== null;
+	/** The mode strip needs a live SDK map; the switch and the retry stay below. */
+	const showModes = basemap === "wemap" && status === "ready";
 	const attribution: { label: string; href: string }[] = [
 		{
 			label: "© OpenStreetMap contributors · ODbL 1.0",
@@ -488,7 +516,9 @@ export function HueMap({
 		{ label: text.boundaries, href: attributionHrefs.boundaries },
 		{ label: text.populationSource, href: attributionHrefs.population },
 	];
-	if (basemap === "wemap" && basemapStatus === "idle")
+	// The strip carries the per-mode WeMap credit; the footer only repeats it when
+	// no strip is drawn, so a mode is never credited twice.
+	if (basemap === "wemap" && basemapStatus === "idle" && !showModes)
 		attribution.push({
 			label: hueBasemapAttribution[locale],
 			href: hueBasemapAttribution.href,
@@ -564,6 +594,19 @@ export function HueMap({
 					}}
 				/>
 				{children}
+				{showModes ? (
+					<HueMapModes
+						mode={mapMode}
+						onModeChange={changeMapMode}
+						basemapStatus={
+							// Only 3D has something to explain when the vector is missing, so
+							// the strip stays compact in the other modes.
+							mapMode === "3d" && basemapStatus !== "idle"
+								? basemapStatus
+								: undefined
+						}
+					/>
+				) : null}
 			</div>
 			{facts && status === "ready" ? (
 				<div
@@ -754,7 +797,7 @@ export function HueMap({
 						<button
 							type="button"
 							className="hue-retry"
-							onClick={() => void applyBasemap("wemap")}
+							onClick={() => void applyBasemap("wemap", mapMode)}
 						>
 							{text.retry}
 						</button>

@@ -1,3 +1,4 @@
+import type { HueMapMode } from "./hue-basemap";
 import type { WemapMap } from "./wemap-map";
 
 export type Dataset = "city" | "wards" | "roads" | "pois" | "companies";
@@ -37,6 +38,14 @@ export type MapProps = {
 	 * live outside this component, so they take the instance from here.
 	 */
 	onMapReady?: (map: WemapMap | null) => void;
+	/**
+	 * Basemap mode (§2.3). Omit it to keep the mode inside the map, which starts on
+	 * the bright WeMap basemap; pass it to let a parent (a tour, a shared link)
+	 * own the mode.
+	 */
+	mapMode?: HueMapMode;
+	/** Every mode change, controlled or not, so a parent can store it. */
+	onMapModeChange?: (mode: HueMapMode) => void;
 };
 
 export const bands = [

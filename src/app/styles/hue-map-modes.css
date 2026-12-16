@@ -1,9 +1,10 @@
 /* HUE-2.3 basemap modes: four square thumbnails in the lower-left corner of the
    map frame, Google Maps style. `--hue-map-modes-lift` lets the parent mount
-   the strip above another overlay without editing this sheet. */
+   the strip above another overlay without editing this sheet. The map tools
+   summary owns the corner itself, so the strip starts above it. */
 .hue-map-modes {
 	position: absolute;
-	inset-block-end: var(--hue-map-modes-lift, 0.5rem);
+	inset-block-end: var(--hue-map-modes-lift, 5.25rem);
 	inset-inline-start: 0.5rem;
 	z-index: 3;
 	display: grid;
@@ -135,10 +136,18 @@
 	opacity: 0.75;
 }
 
+/* The open tools panel fills this corner: the strip steps aside instead of
+   sitting on top of it. */
+.hue-map:has(.hue-toolbox[open]) .hue-map-modes {
+	display: none;
+}
+
 @media (max-width: 640px) {
 	.hue-map-modes {
 		padding: 0.25rem 0.3rem;
 		font-size: 0.65rem;
+		/* The tools summary moves to the top edge on a phone frame. */
+		inset-block-end: var(--hue-map-modes-lift, 0.5rem);
 	}
 
 	.hue-map-mode-thumb {
