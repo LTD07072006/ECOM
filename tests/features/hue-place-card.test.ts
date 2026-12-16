@@ -1,0 +1,390 @@
+import { describe, expect, test } from "bun:test";
+import { createElement, type ComponentProps, type ReactElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import {
+	HueDetailPanel,
+	publicPlaceHref,
+	scanPresets,
+} from "../../src/features/hue/hue-detail-panel";
+import type { Data, Layer, Selection } from "../../src/features/hue/model";
+import {
+	PointControls,
+	PointDetail,
+} from "../../src/features/hue/PointControls";
+import { initialPoints } from "../../src/features/hue/points";
+import type { Locale } from "../../src/lib/i18n/locale";
+import { LocaleProvider } from "../../src/lib/i18n/provider";
+
+/**
+ * HUE §2.4 — the place card over the map.
+ *
+ * What the card promises: the cover is a real credited photograph when the
+ * point is a published sight and a labelled sector sketch otherwise, the four
+ * quick actions are reachable from the keyboard, the radius mini-chart counts
+ * the whole circle (not the ward filter) and only when that circle is the
+ * card's own place, and a share link carries the place and its radius but no
+ * coordinate the reader did not publish.
+ */
+
+const feature = (
+	properties: Record<string, unknown>,
+	coordinates: [number, number],
+): GeoJSON.Feature => ({
+	type: "Feature",
+	geometry: { type: "Point", coordinates },
+	properties,
+});
+
+/** Ngọ Môn: a published sight, anchored in the POI layer by OSM id. */
+const sight = feature(
+	{
+		id: "way/172657562",
+		name: "Ngọ Môn",
+		kind: "attraction",
+		ward: "19753",
+		verification: "representative",
+	},
+	[107.5790797, 16.4676837],
+);
+
+/** A café 0.3 km from the sight, so the circle has something to count. */
+const cafe = feature(
+	{ id: "node/1", name: "Cà phê Một", kind: "cafe", ward: "19753" },
+	[107.58, 16.47],
+);
+
+/** A discovery-only anchor: a label the published layers never carry. */
+const anchorOnly = feature(
+	{
+		id: "ky-dai",
+		name: "Kỳ Đài",
+		kind: "attraction",
+		ward: "19753",
+		discoveryOnly: true,
+		representative: true,
+		verification: "representative",
+	},
+	[107.580276, 16.466352],
+);
+
+const company = feature(
+	{ id: "node/2", name: "Công ty Một", kind: "company", ward: "19753" },
+	[107.59, 16.48],
+);
+
+const collection = (
+	features: GeoJSON.Feature[],
+): GeoJSON.FeatureCollection => ({ type: "FeatureCollection", features });
+
+/** What the ward filter left on screen: the sight alone. */
+const filtered: Data = { pois: collection([sight]) };
+
+/** The whole published layers, which the circle is counted over. */
+const raw: Data = {
+	pois: collection([sight, cafe]),
+	companies: collection([]),
+};
+
+const visible: Record<Layer, boolean> = {
+	city: true,
+	wards: true,
+	roads: true,
+	pois: true,
+	population: true,
+	companies: true,
+};
+
+const wardFilters = {
+	admin: "all",
+	codes: [],
+	bins: [],
+	metric: "population",
+	binMode: "equal",
+	binCount: 4,
+	opacity: 0.35,
+} as never;
+
+const Provider = LocaleProvider as unknown as (props: {
+	locale: Locale;
+}) => ReactElement;
+
+const render = (locale: Locale, node: ReactElement): string =>
+	renderToStaticMarkup(createElement(Provider, { locale }, node));
+
+type PanelProps = ComponentProps<typeof HueDetailPanel>;
+
+function renderCard(
+	locale: Locale,
+	overrides: Partial<PanelProps> = {},
+): string {
+	return render(
+		locale,
+		createElement(HueDetailPanel, {
+			selection: { dataset: "pois", feature: sight } as Selection,
+			visible,
+			collections: filtered,
+			points: filtered,
+			wardFilters,
+			sheet: "half",
+			onSheet: () => undefined,
+			onClear: () => undefined,
+			...overrides,
+		}),
+	);
+}
+
+/** One rendered `<details>` block, so a fold can be read on its own. */
+function fold(html: string): string {
+	return (
+		html.match(/<details class="hue-about">[\s\S]*?<\/details>/)?.[0] ?? ""
+	);
+}
+
+describe("public place link", () => {
+	test("names the place and the radius, and no coordinate at all", () => {
+		const href = publicPlaceHref(
+			"https://example.test/hue?survey=107.5,16.4&lon=107.5&lat=16.4&zoom=15",
+			{ dataset: "pois", feature: sight },
+			5,
+		);
+		expect(href).toBe(
+			"https://example.test/hue?sel=pois:way%2F172657562&radius=5",
+		);
+		for (const leaked of ["survey=", "lon=", "lat=", "zoom=", "poicenter="])
+			expect(href).not.toContain(leaked);
+		// The 5 km circle is rebuilt from the place, not from a shared centre.
+		expect(href?.split("?").slice(1).join("?")).not.toContain("107.57");
+	});
+
+	test("drops the radius when no circle is on", () => {
+		expect(
+			publicPlaceHref("https://example.test/hue", {
+				dataset: "companies",
+				feature: company,
+			}),
+		).toBe("https://example.test/hue?sel=companies:node%2F2");
+	});
+
+	test("refuses a label the published layers cannot address", () => {
+		expect(
+			publicPlaceHref(
+				"https://example.test/hue",
+				{
+					dataset: "pois",
+					feature: anchorOnly,
+				},
+				2,
+			),
+		).toBeNull();
+		expect(
+			publicPlaceHref("https://example.test/hue", {
+				dataset: "pois",
+				feature: feature({ name: "Không mã" }, [107.5, 16.4]),
+			}),
+		).toBeNull();
+		expect(publicPlaceHref("https://example.test/hue", null, 5)).toBeNull();
+	});
+});
+
+describe("place card cover", () => {
+	test("shows the credited photograph of a published sight", () => {
+		const card = renderCard("vi");
+		expect(card).toContain("hue-place-cover");
+		expect(card).toContain("/hue/sights/ngo-mon.webp");
+		// One photograph only: the facts never repeat the cover.
+		expect(card.match(/hue-sight-photo/g) ?? []).toHaveLength(1);
+		// The cover leads the scrolling body, before the facts.
+		expect(card.indexOf("hue-place-cover")).toBeGreaterThan(
+			card.indexOf('id="hue-detail-body"'),
+		);
+		expect(card.indexOf("hue-place-cover")).toBeLessThan(
+			card.indexOf("hue-facts"),
+		);
+	});
+
+	test("labels a sector sketch for a point without a photograph", () => {
+		const poi = renderCard("vi", {
+			selection: { dataset: "pois", feature: cafe },
+		});
+		expect(poi).toContain("Minh họa ngành");
+		expect(poi).toContain("không phải mặt bằng thực tế");
+		expect(poi).not.toContain("hue-sight-photo");
+
+		const site = renderCard("en", {
+			selection: { dataset: "companies", feature: company },
+		});
+		expect(site).toContain("Sector illustration");
+		expect(site).toContain("not the actual premises");
+		expect(site).not.toContain("hue-sight-photo");
+		expect(site).not.toContain("Minh họa ngành");
+	});
+});
+
+describe("place card quick actions", () => {
+	test("offers the four actions as one labelled group", () => {
+		const card = renderCard("vi", {
+			onScan: () => undefined,
+			radiusKm: 2,
+			centers: [{ lon: 107.5790797, lat: 16.4676837 }],
+		});
+		expect(card).toContain('class="hue-place-actions"');
+		expect(card).toContain('role="group"');
+		expect(card).toContain("Quét bán kính");
+		expect(card).toContain("Quét 1 km");
+		expect(card).toContain("Quét 2 km");
+		expect(card).toContain("Quét 5 km");
+		expect(card).toContain(">Chia sẻ<");
+		expect(card).toContain(">Lưu<");
+		// The presets are the card's own numbers, in kilometres.
+		expect([...scanPresets]).toEqual([1, 2, 5]);
+		// The live circle is the one the reader sees pressed.
+		expect(card).toMatch(/<button[^>]*aria-pressed="true"[^>]*>Quét 2 km</);
+		expect(card).toMatch(/<button[^>]*aria-pressed="false"[^>]*>Quét 1 km</);
+	});
+
+	test("falls back to an external directions link without a map seam", () => {
+		const card = renderCard("vi");
+		expect(card).toContain(
+			"https://www.google.com/maps/dir/?api=1&amp;destination=",
+		);
+		expect(card).toContain(">Chỉ đường ↗<");
+	});
+
+	test("draws directions in the app once the parent wires the seam", () => {
+		const card = renderCard("vi", { onDirections: () => undefined });
+		expect(card).toMatch(/<button[^>]*>Chỉ đường</);
+		expect(card).not.toContain("maps/dir/");
+	});
+
+	test("hides a scan preset row that has no parent to frame the circle", () => {
+		const card = renderCard("vi");
+		expect(card).not.toContain("Quét 1 km");
+	});
+
+	test("keeps the English action labels apart from the Vietnamese ones", () => {
+		const card = renderCard("en", { onScan: () => undefined });
+		expect(card).toContain("Scan 1 km");
+		expect(card).toContain(">Save<");
+		expect(card).toContain(">Share<");
+		expect(card).toContain(">Directions ↗<");
+		expect(card).not.toContain("Quét");
+	});
+
+	test("offers no share for a label outside the published layers", () => {
+		const card = renderCard("vi", {
+			selection: { dataset: "pois", feature: anchorOnly },
+		});
+		expect(card).not.toContain(">Chia sẻ<");
+		expect(card).toContain(">Lưu<");
+	});
+});
+
+describe("radius mini-card", () => {
+	test("counts the whole circle over the published layers", () => {
+		const card = renderCard("vi", {
+			raw,
+			onScan: () => undefined,
+			radiusKm: 5,
+			centers: [{ lon: 107.5790797, lat: 16.4676837 }],
+		});
+		expect(card).toContain("hue-chart-breakdown");
+		expect(card).toContain("Xung quanh trong bán kính 5 km");
+		// The café is only in the raw layers: the ward filter never sees it.
+		expect(filtered.pois?.features).toHaveLength(1);
+		expect(card).toContain("Quán cà phê 1");
+	});
+
+	test("draws no circle that belongs to another place", () => {
+		const elsewhere = renderCard("vi", {
+			raw,
+			radiusKm: 5,
+			centers: [{ lon: 107.6, lat: 16.5 }],
+		});
+		expect(elsewhere).not.toContain("hue-chart-breakdown");
+		const off = renderCard("vi", {
+			raw,
+			centers: [{ lon: 107.5790797, lat: 16.4676837 }],
+		});
+		expect(off).not.toContain("hue-chart-breakdown");
+	});
+
+	test("leaves the field-mode actions as the only action surface", () => {
+		const card = renderCard("vi", {
+			actions: createElement("button", { type: "button" }, "Thêm vào so sánh"),
+			onScan: () => undefined,
+		});
+		expect(card).toContain("Thêm vào so sánh");
+		expect(card).not.toContain("hue-place-actions");
+		expect(card).not.toContain("hue-place-cover");
+	});
+});
+
+describe("place card keeps the sheet contract", () => {
+	test("leaves a ward without a card: its figures already name themselves", () => {
+		const ward = feature(
+			{ id: "19753", name: "Phường Phú Xuân", code: "19753" },
+			[107.58, 16.47],
+		);
+		const html = renderCard("vi", {
+			selection: { dataset: "wards", feature: ward },
+			raw,
+			onScan: () => undefined,
+			radiusKm: 5,
+			centers: [{ lon: 107.58, lat: 16.47 }],
+		});
+		expect(html).not.toContain("hue-place-card");
+		expect(html).not.toContain("hue-place-actions");
+		expect(html).not.toContain("hue-chart-breakdown");
+	});
+
+	test("keeps the cover out of the collapsed pill", () => {
+		const collapsed = renderCard("vi", { sheet: "collapsed" });
+		expect(collapsed).toContain('aria-controls="hue-detail-body"');
+		expect(collapsed).toContain('aria-expanded="false"');
+		expect(collapsed.indexOf("hue-place-cover")).toBeGreaterThan(
+			collapsed.indexOf('id="hue-detail-body"'),
+		);
+	});
+
+	test("keeps WGS84 coordinates readable and copyable in the facts", () => {
+		const card = renderCard("vi");
+		expect(card).toContain("WGS84");
+		expect(card).toContain("16.46768, 107.57908");
+		expect(card).toContain("Sao chép tọa độ");
+	});
+});
+
+describe("sources and method stay available, folded", () => {
+	test("folds the point filter method into one disclosure", () => {
+		const html = render(
+			"vi",
+			createElement(PointControls, {
+				data: raw,
+				filters: initialPoints,
+				onChange: () => undefined,
+				selection: null,
+				onSelect: () => undefined,
+			}),
+		);
+		const about = fold(html);
+		expect(about).toContain("phương pháp");
+		expect(about).toContain("không phải một doanh nghiệp đăng ký");
+		// The live radius state stays on the surface, not inside the fold.
+		expect(about).not.toContain(
+			"Chọn một điểm trên bản đồ để làm tâm bán kính",
+		);
+	});
+
+	test("folds a business disclosure behind the same summary", () => {
+		const html = render(
+			"vi",
+			createElement(PointDetail, {
+				selection: { dataset: "companies", feature: company },
+				data: raw,
+			}),
+		);
+		const about = fold(html);
+		expect(about).toContain("phương pháp");
+		expect(about).toContain("không phải hồ sơ đăng ký kinh doanh");
+	});
+});

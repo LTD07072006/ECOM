@@ -130,9 +130,6 @@ const defaultAttempts: Record<DatasetKey, number> = {
 	companies: 0,
 };
 
-/** Radius presets on the place card, in kilometres. */
-const scanRadii = [1, 2, 5] as const;
-
 /** Each file loads on its own so one failure cannot hide the other four. */
 function useDataset(
 	key: DatasetKey,
@@ -994,6 +991,8 @@ export function HueWorkspace({
 						) : (
 							<HueMap
 								onlineBasemap={onlineBasemap}
+								mapMode={mapMode}
+								onMapModeChange={setMapMode}
 								// A chip is a map-mode view; fieldwork keeps every painted point.
 								data={field ? displayed : chips.mapData}
 								visible={shown}
@@ -1107,6 +1106,11 @@ export function HueWorkspace({
 						selection={selection}
 						visible={shown}
 						collections={displayed}
+						raw={collections}
+						centers={effectiveCenters}
+						radiusKm={radiusKm}
+						onScan={scanSelection}
+						onDirections={openDirections}
 						points={field ? collections : points}
 						wardFilters={field ? initialWards : wardFilters}
 						unobstructed={field}
@@ -1130,47 +1134,6 @@ export function HueWorkspace({
 										{work.discovery.saved.length}
 									</button>
 								</div>
-							) : selection && coordinatesOf(selection.feature) ? (
-								<>
-									<div
-										className="hue-field-nav"
-										role="group"
-										aria-label={
-											vi
-												? "Quét bán kính quanh điểm này"
-												: "Scan a radius around this place"
-										}
-									>
-										{scanRadii.map((km) => (
-											<button
-												key={km}
-												type="button"
-												aria-pressed={radiusKm === km}
-												onClick={() => scanSelection(km)}
-											>
-												{vi ? `Quét ${km} km` : `Scan ${km} km`}
-											</button>
-										))}
-									</div>
-									<div
-										className="hue-field-nav"
-										role="group"
-										aria-label={
-											vi ? "Chỉ đường tới điểm này" : "Directions to this place"
-										}
-									>
-										<button
-											type="button"
-											aria-pressed={
-												directions.target?.id ===
-												selection.feature.properties?.id
-											}
-											onClick={() => openDirections(selection)}
-										>
-											{vi ? "Chỉ đường" : "Directions"}
-										</button>
-									</div>
-								</>
 							) : null
 						}
 						onClear={clearSelection}

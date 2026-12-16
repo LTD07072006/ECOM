@@ -172,7 +172,11 @@ describe("business detail", () => {
 		expect(html).toContain("OpenStreetMap");
 		expect(html).toContain("03/12/2026");
 		expect(html).toContain("openstreetmap.org/node/1");
-		expect(html).not.toContain("Minh họa ngành");
+		// A service point now carries the labelled sector sketch too (HUE §1.2):
+		// the card header is media for every point, never a photograph borrowed
+		// from somewhere else.
+		expect(html).toContain("Minh họa ngành");
+		expect(html).not.toContain("hue-sight-photo");
 	});
 
 	test("switches the Overture detail to English", () => {
