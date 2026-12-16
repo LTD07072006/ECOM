@@ -309,8 +309,8 @@ export function hueModeStyle(
 	};
 }
 
-/** §2.3.3: ward blocks replace the flat choropleth from z9 to z14.5. */
-export const hueWardExtrusionMinZoom = 9;
+/** Include the city overview, which fits below z9 on laptop screens. */
+export const hueWardExtrusionMinZoom = 7;
 export const hueWardExtrusionMaxZoom = 14.5;
 
 /**

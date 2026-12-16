@@ -154,9 +154,9 @@ describe("3D block heights", () => {
 		const expression = hueWardHeightExpression();
 		// The SDK rejects `zoom` anywhere but the top-level interpolation input.
 		expect(expression[0]).toBe("interpolate");
-		// Exponential base 2: the factor halves per zoom level, so a block keeps one
+		// Exponential base ½: the factor halves per zoom level, so a block keeps one
 		// screen height instead of becoming a wall at street zoom.
-		expect(expression[1]).toEqual(["exponential", 2]);
+		expect(expression[1]).toEqual(["exponential", 0.5]);
 		expect(expression[2]).toEqual(["zoom"]);
 		expect(JSON.stringify(expression).match(/"zoom"/g)).toHaveLength(1);
 		expect(expression[3]).toBe(hueWardExtrusionMinZoom);
@@ -171,7 +171,11 @@ describe("3D block heights", () => {
 		const streetFactor = Number(streetStop[2]);
 		// Halving per level over the block range is what keeps the screen height.
 		const levels = hueWardExtrusionMaxZoom - hueWardExtrusionMinZoom;
-		expect(cityFactor / streetFactor).toBeCloseTo(2 ** levels, -1);
+		expect(cityFactor / streetFactor).toBeCloseTo(2 ** levels);
+		const progress = (0.5 - 1) / (0.5 ** levels - 1);
+		expect(cityFactor + progress * (streetFactor - cityFactor)).toBeCloseTo(
+			cityFactor / 2,
+		);
 		expect(cityFactor).toBeGreaterThan(1);
 	});
 

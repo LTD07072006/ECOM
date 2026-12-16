@@ -116,13 +116,12 @@ export function hueWardHeightExpression(): WemapExpression {
 	const height = ["coalesce", ["to-number", ["get", "hueHeight"]], 0];
 	return [
 		"interpolate",
-		["exponential", 2],
+		["exponential", 0.5],
 		["zoom"],
 		hueWardExtrusionMinZoom,
-		["*", height, 55],
+		["*", height, 55 * 2 ** (9 - hueWardExtrusionMinZoom)],
 		hueWardExtrusionMaxZoom,
-		// 55 / 2^5.5 levels: the city factor, halved once per level.
-		["*", height, 1.22],
+		["*", height, 55 * 2 ** (9 - hueWardExtrusionMaxZoom)],
 	];
 }
 
@@ -1599,8 +1598,8 @@ export async function createWemapRenderer(
 		const order = map.getStyle().layers.map((layer) => layer.id);
 		for (const id of [
 			"hue-roads-thoroughfare",
-			"hue-companies-dot",
-			"hue-pois-dot",
+			"hue-companies-pin",
+			"hue-pois-pin",
 		]) {
 			if (order.includes(id)) return id;
 		}
@@ -1805,17 +1804,13 @@ export async function createWemapRenderer(
 			if (feature.properties?.name) return;
 			popup.setText(text);
 		},
-<<<<<<< HEAD
 		setLocale(locale: Locale) {
 			if (disposed) return;
 			tooltipLocale = locale;
 			// The card keeps text from the old language until the cursor moves again.
 			hideCard();
 		},
-		async setBasemap(kind: Basemap) {
-=======
 		async setBasemap(kind: Basemap, mode = basemapMode) {
->>>>>>> bf8e216 (feat(hue): wire the dark, 3D and minimal basemap modes into the map)
 			if (disposed) return;
 			basemapKind = kind;
 			basemapMode = mode;
