@@ -10,31 +10,32 @@ import {
 } from "../competition";
 import {
 	dish,
-	foodSurveyStorageKey,
 	type FoodSurveyStore,
+	foodSurveyStorageKey,
 	parseFoodSurvey,
 	portions,
 	priceUnits,
 } from "../food-survey";
-import type { PointMode } from "../model";
 import { formatArea, formatDistance } from "../map-tools";
+import type { PointMode } from "../model";
 import type { Coordinates } from "../points";
 import {
+	allSources,
 	centerCensus,
 	centerName,
 	customerRadii,
 	customerReadout,
 	customerSampleMinimum,
-	allSources,
 	customerSources,
 	customersMapData,
 	defaultSources,
+	gapRowLabel,
 	namedCompetitors,
-	scopedSurveySamples,
 	type ScopedSamples,
+	type SourceToggles,
+	scopedSurveySamples,
 	serviceGaps,
 	sourceLabels,
-	type SourceToggles,
 } from "./customers-analysis";
 import "./customers.css";
 // `./study` (props, demo centres) and `./StudyMap` (the shared map wrapper) are
@@ -104,6 +105,8 @@ const copy = {
 		gapsHeading: "Khoảng trống dịch vụ trong vòng",
 		gapsNote:
 			"0 nghĩa là không có điểm nào của ngành đó được ghi trong vòng — không chứng minh ngành vắng trên thực địa. Ô trống là thiếu lớp POI.",
+		gapsCriterion:
+			"Mỗi hàng ở bảng này đếm theo quy tắc đối thủ chung: mã loại OSM, hoặc nhóm du lịch. Vì vậy “Trường học” ở đây chỉ là mã OSM school, còn cột “Trường học” ở bảng đếm phía trên tính cả nhóm POI giáo dục (đại học, cao đẳng, mẫu giáo, thư viện…). Hai số khác nhau là do hai cách lọc, không phải mâu thuẫn.",
 		gapMissing: "Thiếu lớp",
 		gapZero: "0 ghi nhận",
 		thIndustry: "Ngành",
@@ -199,6 +202,8 @@ const copy = {
 		gapsHeading: "Service gaps inside the circle",
 		gapsNote:
 			"A zero means no point of that industry is recorded in the circle — it does not prove the industry is absent on the ground. An empty cell is a missing POI layer.",
+		gapsCriterion:
+			"Every row here follows the shared competitor rule: an OSM kind code, or the tourism category. So “Schools” here is the OSM school kind only, while the “Schools” column in the count table above counts the whole education POI group (universities, colleges, kindergartens, libraries…). The two figures differ by filter, not by contradiction.",
 		gapMissing: "Missing layer",
 		gapZero: "0 recorded",
 		thIndustry: "Industry",
@@ -644,7 +649,7 @@ export function Customers({
 						<tbody>
 							{gaps.map((row) => (
 								<tr key={row.industry}>
-									<th scope="row">{industryLabel(row.industry, locale)}</th>
+									<th scope="row">{gapRowLabel(row.industry, locale)}</th>
 									{row.counts.map((value: number | null, index: number) => (
 										<td key={centerName(index)}>
 											{value === null
@@ -660,6 +665,7 @@ export function Customers({
 					</table>
 				</div>
 				<p className="hue-customers-note">{c.gapsNote}</p>
+				<p className="hue-customers-note">{c.gapsCriterion}</p>
 			</section>
 
 			{centers[activeIndex] ? (

@@ -1,9 +1,12 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { FoodObservation } from "../../src/features/hue/food-survey";
 import type { Data } from "../../src/features/hue/model";
 import type { Coordinates } from "../../src/features/hue/points";
+import { Customers } from "../../src/features/hue/studies/Customers";
 import {
 	centerCensus,
 	centerName,
@@ -11,13 +14,13 @@ import {
 	customerReadout,
 	customersMapData,
 	defaultSources,
+	gapRowLabel,
 	namedCompetitors,
+	type SourceToggles,
 	scopedSurveySamples,
 	serviceGaps,
 	sourceBucket,
-	type SourceToggles,
 } from "../../src/features/hue/studies/customers-analysis";
-import { Customers } from "../../src/features/hue/studies/Customers";
 import type { StudyScope } from "../../src/features/hue/studies/study";
 
 /* --------------------------------------------------------------- fixtures */
@@ -256,6 +259,31 @@ describe("named points", () => {
 /* ---------------------------------------------------------- service gaps */
 
 describe("service gaps", () => {
+	test("the school row is labelled with its narrower OSM rule, not the education group", () => {
+		// A university and a kindergarten are education POIs — the count table's
+		// `Trường học` column reads the POI group — but the gap row counts the OSM
+		// `school` kind alone. The same word over two rules is what the review saw
+		// as 13 against 7 at one centre.
+		const mixed: Data = {
+			pois: collection([
+				point("school-1", "Trường Một", "school", northOf(A, 0.1)),
+				point("uni-1", "Đại học Một", "university", northOf(A, 0.15)),
+				point("kinder-1", "Mẫu giáo Một", "kindergarten", northOf(A, 0.2)),
+			]),
+		};
+		expect(centerCensus(mixed, "cafe", A, 0.5, allOn).counts.education).toBe(3);
+		expect(
+			serviceGaps(mixed, [A], 0.5).find((row) => row.industry === "school")
+				?.counts,
+		).toEqual([1]);
+		// So only the gap row states its rule; every unambiguous row keeps the
+		// shared industry label, so both tables still read the same elsewhere.
+		expect(gapRowLabel("school", "vi")).toBe("Trường học (mã OSM)");
+		expect(gapRowLabel("school", "en")).toBe("Schools (OSM kind)");
+		expect(gapRowLabel("cafe", "vi")).toBe("Quán cà phê");
+		expect(gapRowLabel("cafe", "en")).toBe("Cafés");
+	});
+
 	test("a zero is a recorded zero and a missing layer is not", () => {
 		const rows = serviceGaps(data, [A, B], 0.5);
 		const cafe = rows.find((row) => row.industry === "cafe");
@@ -477,5 +505,33 @@ describe("customers page", () => {
 		const html = render("vi", []);
 		expect(html).toContain("Tải hai tâm ví dụ công khai");
 		expect(html).toContain("Chưa có tâm");
+	});
+
+	test("both count tables say which rule they counted, in both locales", () => {
+		// The review saw `Trường học` report 13 in the count table and 7 in the gap
+		// table at one centre. Both are right for their own rule, so every table
+		// that repeats a word states its filter next to the numbers.
+		const vi = render("vi");
+		expect(vi).toContain("Trường học (mã OSM)");
+		expect(vi).toContain("chỉ là mã OSM school");
+		const en = render("en");
+		expect(en).toContain("Schools (OSM kind)");
+		expect(en).toContain("is the OSM school kind only");
+	});
+
+	test("the map frame paints the map paper, so no white strip shows above the canvas", () => {
+		// `.hue-tools` is a transparent row inside the frame; on the main map the
+		// frame paints the map paper, so that row reads as part of the map. This
+		// frame painted the card white, which showed as a white strip above the
+		// canvas — clearest at the top-right, where no tool sits.
+		const css = readFileSync(
+			join(import.meta.dir, "../../src/features/hue/studies/study.css"),
+			"utf8",
+		);
+		const start = css.indexOf(".study-map {");
+		expect(start).toBeGreaterThan(-1);
+		const frame = css.slice(start, css.indexOf("}", start));
+		expect(frame).toContain("background: var(--lane-paper)");
+		expect(frame).not.toContain("var(--lane-card)");
 	});
 });

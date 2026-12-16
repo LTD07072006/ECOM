@@ -61,7 +61,11 @@
 	isolation: isolate;
 	position: relative;
 	block-size: clamp(32rem, calc(100dvh - 14rem), 48rem);
-	background: var(--lane-card);
+	/* QA-06: the map paper, not the card white. `.hue-tools` is a transparent row
+	   inside this frame and the canvas only fills the box below it, so the frame
+	   colour is what shows above the canvas — card white read as a white strip at
+	   the map's top-right, while the paper matches the canvas behind it. */
+	background: var(--lane-paper);
 	border: 1px solid var(--lane-rule-strong);
 	border-radius: var(--radius-panel);
 	overflow: hidden;
