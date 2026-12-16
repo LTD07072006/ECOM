@@ -20,7 +20,7 @@ const base = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000";
 /** The reviewed deep link: Phường An Cựu (19815) at 1366×768. */
 const reviewed = "/hue?sel=wards:19815";
 /** A published café with no Wikimedia file: its cover is the sector sketch. */
-const cafeLink = "/hue?sel=pois:node%2F9852477504";
+const cafeLink = "/hue?sel=pois:node%2F12620728401";
 /** Chùa Huyền Không Sơn Thượng: a published sight, so it has a real cover. */
 const sightLink = "/hue?sel=pois:node%2F5614454822&radius=5";
 
@@ -349,6 +349,7 @@ test("FIX-05 · a café without a photograph shows the sketch, actions included"
 	const context = await contextAt(browser, desktop);
 	const page = await context.newPage();
 	await openHue(page, cafeLink);
+	await expect(page.locator(".hue-detail")).toContainText("Ca Phe Che Nong");
 
 	const card = page.locator(".hue-detail");
 	await expect(card).toHaveAttribute("data-filled", "true");
