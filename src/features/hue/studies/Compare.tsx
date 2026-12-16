@@ -12,7 +12,14 @@
 
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+	useCallback,
+	useEffect,
+	useImperativeHandle,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 
 import { formatNumber } from "../../../lib/i18n";
 import {
@@ -606,15 +613,7 @@ export function Compare({
 	);
 	const sector = sectorOf(scope.industry);
 
-	const [drafts, setDrafts] = useState<FinanceDraft[]>(() =>
-		draftRows(scope.finance, Math.min(scope.centers.length, maxSites)),
-	);
-	const [scenarios, setScenarios] = useState(() =>
-		Array.from({ length: Math.min(scope.centers.length, maxSites) }, () => ({
-			low: "",
-			high: "",
-		})),
-	);
+	const financeRef = useRef<{ remove: (index: number) => void }>(null);
 	const [weightsDraft, setWeightsDraft] = useState<Record<
 		keyof Pillars,
 		string
@@ -634,19 +633,6 @@ export function Compare({
 
 	const updateRef = useRef(update);
 	updateRef.current = update;
-
-	useEffect(() => {
-		setDrafts((rows) =>
-			rows.length === sites.length
-				? rows
-				: resize(rows, sites.length, blankDraft()),
-		);
-		setScenarios((rows) =>
-			rows.length === sites.length
-				? rows
-				: resize(rows, sites.length, { low: "", high: "" }),
-		);
-	}, [sites.length]);
 
 	/* ------------------------------------------------------------- geometry */
 
@@ -759,102 +745,6 @@ export function Compare({
 		[scored],
 	);
 
-	/* --------------------------------------------------------------- finance */
-
-	const readouts = useMemo(
-		() =>
-			sites.map((_, index) => {
-				const parsed = drafts[index] ? parseFinanceDraft(drafts[index]) : null;
-				return parsed ? financeReadout(parsed) : null;
-			}),
-		[drafts, sites],
-	);
-
-	const published = useMemo(() => {
-		const inputs = sites.map((_, index) =>
-			drafts[index] ? parseFinanceDraft(drafts[index]) : null,
-		);
-		return inputs.every((input) => input !== null)
-			? (inputs as CompareFinance[])
-			: undefined;
-	}, [drafts, sites]);
-	const publishedKey = published ? JSON.stringify(published) : "";
-	useEffect(() => {
-		updateRef.current({
-			finance: publishedKey
-				? (JSON.parse(publishedKey) as CompareFinance[])
-				: undefined,
-		});
-	}, [publishedKey]);
-
-	const ranking = useMemo(
-		() => rankFinance(readouts.map((readout) => readout ?? unusableReadout)),
-		[readouts],
-	);
-	const leader = ranking[0] ?? null;
-
-	const scenarioTable = useMemo(
-		() =>
-			readouts.map((readout, index) => {
-				if (!readout) return null;
-				const base = readout.input.orders;
-				const at = (orders: number) =>
-					financeReadout({ ...readout.input, orders });
-				const typed = (value: string | undefined) => {
-					const digits = (value ?? "").trim();
-					if (!digits) return null;
-					const orders = Number(digits);
-					return Number.isFinite(orders) && orders >= 0 ? orders : null;
-				};
-				return {
-					low: at(typed(scenarios[index]?.low) ?? base),
-					base: readout,
-					high: at(typed(scenarios[index]?.high) ?? base),
-				};
-			}),
-		[readouts, scenarios],
-	);
-
-	const sensitivity = useMemo(
-		() =>
-			rentShocks.map((shock) => {
-				const cells = readouts.map((readout) =>
-					readout
-						? financeReadout({
-								...readout.input,
-								rent: readout.input.rent * (1 + shock / 100),
-							})
-						: null,
-				);
-				let best: number | null = null;
-				cells.forEach((cell, index) => {
-					if (!cell || cell.breakEvenPerDay === null) return;
-					if (
-						best === null ||
-						(cells[best]?.breakEvenPerDay ?? Number.POSITIVE_INFINITY) >
-							cell.breakEvenPerDay
-					)
-						best = index;
-				});
-				return { shock, cells, best };
-			}),
-		[readouts],
-	);
-
-	const reversals = useMemo(
-		() =>
-			pairs.map((pair) => {
-				const left = readouts[pair.from];
-				const right = readouts[pair.to];
-				return {
-					...pair,
-					value:
-						left && right ? reversalBetween(left.input, right.input) : null,
-				};
-			}),
-		[pairs, readouts],
-	);
-
 	/* ------------------------------------------------------------------ maps */
 
 	const mapData = useMemo(() => {
@@ -940,8 +830,7 @@ export function Compare({
 
 	const removeSite = useCallback(
 		(index: number) => {
-			setDrafts((rows) => rows.filter((_, at) => at !== index));
-			setScenarios((rows) => rows.filter((_, at) => at !== index));
+			financeRef.current?.remove(index);
 			updateRef.current({
 				centers: sites.filter((_, at) => at !== index),
 			});
@@ -975,26 +864,11 @@ export function Compare({
 		value === null
 			? "—"
 			: formatNumber(locale, value, { maximumFractionDigits: digits });
-	const money = (value: number | null) =>
-		value === null ? "—" : `${number(value)} ${text.money}`;
+
 	const km = (value: number | null, digits = 2) =>
 		value === null ? "—" : `${number(value, digits)} ${text.km}`;
 	const fill = (template: string, values: Record<string, string>) =>
 		template.replace(/\{(\w+)\}/g, (_, key: string) => values[key] ?? "");
-
-	const problemText = (readout: FinanceReadout) =>
-		readout.problems
-			.map((problem) => text.problems[problem] ?? problem)
-			.join(" ");
-
-	const draftHint = (draft: FinanceDraft) => {
-		const gaps = draftGaps(draft);
-		return gaps.length
-			? fill(text.gaps, {
-					fields: gaps.map((field) => text.fieldLabels[field]).join(", "),
-				})
-			: null;
-	};
 
 	const radiusChoices = useMemo(() => {
 		const choices: number[] = [...radiusOptions];
@@ -1555,6 +1429,201 @@ export function Compare({
 				)}
 			</section>
 
+			<CompareFinanceForm
+				ref={financeRef}
+				locale={locale}
+				data={data}
+				scope={scope}
+				update={update}
+				sites={sites}
+				pairs={pairs}
+				number={number}
+				km={km}
+				fill={fill}
+			/>
+
+			<section className="study-section" aria-labelledby="hue-compare-limits">
+				<h2 id="hue-compare-limits">{text.reportLimits}</h2>
+				<ul className="hue-compare-limits">
+					<li>{text.limitPoi}</li>
+					<li>{text.limitNamed}</li>
+					<li>{text.limitSample}</li>
+					<li>{text.limitCircle}</li>
+					<li>{text.limitFitOut}</li>
+					<li>{text.limitForecast}</li>
+					<li>{text.limitUnverified}</li>
+					<li>{text.limitPrice}</li>
+				</ul>
+			</section>
+		</div>
+	);
+}
+
+function CompareFinanceForm({
+	locale,
+	data,
+	scope,
+	update,
+	sites,
+	pairs,
+	ref,
+	number,
+	km,
+	fill,
+}: Pick<StudyProps, "locale" | "data" | "scope" | "update"> & {
+	sites: Coordinates[];
+	pairs: { from: number; to: number }[];
+	ref: React.Ref<{ remove: (index: number) => void }>;
+	number: (value: number | null, digits?: number) => string;
+	km: (value: number | null, digits?: number) => string;
+	fill: (template: string, values: Record<string, string>) => string;
+}) {
+	const text = copy[locale];
+	const updateRef = useRef(update);
+	updateRef.current = update;
+	const [drafts, setDrafts] = useState<FinanceDraft[]>(() =>
+		draftRows(scope.finance, Math.min(scope.centers.length, maxSites)),
+	);
+	const [scenarios, setScenarios] = useState(() =>
+		Array.from({ length: Math.min(scope.centers.length, maxSites) }, () => ({
+			low: "",
+			high: "",
+		})),
+	);
+	useImperativeHandle(
+		ref,
+		() => ({
+			remove(index) {
+				setDrafts((rows) => rows.filter((_, at) => at !== index));
+				setScenarios((rows) => rows.filter((_, at) => at !== index));
+			},
+		}),
+		[],
+	);
+	useEffect(() => {
+		setDrafts((rows) =>
+			rows.length === sites.length
+				? rows
+				: resize(rows, sites.length, blankDraft()),
+		);
+		setScenarios((rows) =>
+			rows.length === sites.length
+				? rows
+				: resize(rows, sites.length, { low: "", high: "" }),
+		);
+	}, [sites.length]);
+	/* --------------------------------------------------------------- finance */
+
+	const readouts = useMemo(
+		() =>
+			sites.map((_, index) => {
+				const parsed = drafts[index] ? parseFinanceDraft(drafts[index]) : null;
+				return parsed ? financeReadout(parsed) : null;
+			}),
+		[drafts, sites],
+	);
+
+	const published = useMemo(() => {
+		const inputs = sites.map((_, index) =>
+			drafts[index] ? parseFinanceDraft(drafts[index]) : null,
+		);
+		return inputs.every((input) => input !== null)
+			? (inputs as CompareFinance[])
+			: undefined;
+	}, [drafts, sites]);
+	const publishedKey = published ? JSON.stringify(published) : "";
+	useEffect(() => {
+		updateRef.current({
+			finance: publishedKey
+				? (JSON.parse(publishedKey) as CompareFinance[])
+				: undefined,
+		});
+	}, [publishedKey]);
+
+	const ranking = useMemo(
+		() => rankFinance(readouts.map((readout) => readout ?? unusableReadout)),
+		[readouts],
+	);
+	const leader = ranking[0] ?? null;
+
+	const scenarioTable = useMemo(
+		() =>
+			readouts.map((readout, index) => {
+				if (!readout) return null;
+				const base = readout.input.orders;
+				const at = (orders: number) =>
+					financeReadout({ ...readout.input, orders });
+				const typed = (value: string | undefined) => {
+					const digits = (value ?? "").trim();
+					if (!digits) return null;
+					const orders = Number(digits);
+					return Number.isFinite(orders) && orders >= 0 ? orders : null;
+				};
+				return {
+					low: at(typed(scenarios[index]?.low) ?? base),
+					base: readout,
+					high: at(typed(scenarios[index]?.high) ?? base),
+				};
+			}),
+		[readouts, scenarios],
+	);
+
+	const sensitivity = useMemo(
+		() =>
+			rentShocks.map((shock) => {
+				const cells = readouts.map((readout) =>
+					readout
+						? financeReadout({
+								...readout.input,
+								rent: readout.input.rent * (1 + shock / 100),
+							})
+						: null,
+				);
+				let best: number | null = null;
+				cells.forEach((cell, index) => {
+					if (!cell || cell.breakEvenPerDay === null) return;
+					if (
+						best === null ||
+						(cells[best]?.breakEvenPerDay ?? Number.POSITIVE_INFINITY) >
+							cell.breakEvenPerDay
+					)
+						best = index;
+				});
+				return { shock, cells, best };
+			}),
+		[readouts],
+	);
+
+	const reversals = useMemo(
+		() =>
+			pairs.map((pair) => {
+				const left = readouts[pair.from];
+				const right = readouts[pair.to];
+				return {
+					...pair,
+					value:
+						left && right ? reversalBetween(left.input, right.input) : null,
+				};
+			}),
+		[pairs, readouts],
+	);
+	const money = (value: number | null) =>
+		value === null ? "—" : `${number(value)} ${text.money}`;
+	const problemText = (readout: FinanceReadout) =>
+		readout.problems
+			.map((problem) => text.problems[problem] ?? problem)
+			.join(" ");
+
+	const draftHint = (draft: FinanceDraft) => {
+		const gaps = draftGaps(draft);
+		return gaps.length
+			? fill(text.gaps, {
+					fields: gaps.map((field) => text.fieldLabels[field]).join(", "),
+				})
+			: null;
+	};
+	return (
+		<>
 			<section
 				className="study-section"
 				aria-labelledby="study-compare-finance"
@@ -1938,24 +2007,9 @@ export function Compare({
 					<p className="hue-hint">{text.reversalGap}</p>
 				)}
 			</section>
-
-			<section className="study-section" aria-labelledby="hue-compare-limits">
-				<h2 id="hue-compare-limits">{text.reportLimits}</h2>
-				<ul className="hue-compare-limits">
-					<li>{text.limitPoi}</li>
-					<li>{text.limitNamed}</li>
-					<li>{text.limitSample}</li>
-					<li>{text.limitCircle}</li>
-					<li>{text.limitFitOut}</li>
-					<li>{text.limitForecast}</li>
-					<li>{text.limitUnverified}</li>
-					<li>{text.limitPrice}</li>
-				</ul>
-			</section>
-		</div>
+		</>
 	);
 }
-
 /* ------------------------------------------------------------------ helpers */
 
 type Copy = (typeof copy)[keyof typeof copy];
