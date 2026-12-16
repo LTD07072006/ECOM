@@ -1,11 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import type { Data } from "../../src/features/hue/model";
 import type { Coordinates } from "../../src/features/hue/points";
+import { radiusBounds, wardCodesAt } from "../../src/features/hue/radius-focus";
 import {
-	focusInsets,
-	radiusBounds,
-	wardCodesAt,
-} from "../../src/features/hue/radius-focus";
+	wemapFrameInsets,
+	wemapFramePlan,
+	wemapVisibleFloor,
+} from "../../src/features/hue/wemap-map";
 
 /** Two square wards side by side, with a hole in the second one. */
 const square = (west: number, east: number): [number, number][][] => [
@@ -141,30 +142,138 @@ describe("ward highlight", () => {
 });
 
 describe("radius focus insets", () => {
-	const canvas = { height: 600, bottom: 700 };
+	// The live canvas at 862x698: the phone sheet is pinned over its bottom edge.
+	const phone = { x: 30, y: 162, width: 801, height: 305 };
+	// The live canvas at 1366x768: the place card floats on its left edge.
+	const desktop = { x: 405, y: 260, width: 916, height: 413 };
 
-	test("a clear canvas only gets the padding", () => {
-		expect(focusInsets(canvas, null)).toEqual({
-			padding: 48,
-			offset: [0, 0],
+	test("a clear canvas needs no compensation", () => {
+		expect(wemapFrameInsets(desktop, {})).toEqual({
+			top: 0,
+			right: 0,
+			bottom: 0,
+			left: 0,
 		});
 	});
 
-	test("the phone sheet moves the circle up into the free half", () => {
-		// The sheet top leaves 300px of canvas visible under it.
-		expect(focusInsets(canvas, { top: 400 })).toEqual({
-			padding: 48,
-			offset: [0, -150],
+	test("the desktop card gives away its own width on the left", () => {
+		const insets = wemapFrameInsets(desktop, { cardRight: 776 });
+		expect(insets.left).toBe(371);
+		expect([insets.top, insets.bottom]).toEqual([0, 0]);
+	});
+
+	test("the phone sheet gives away the canvas it covers at the bottom", () => {
+		// Canvas 162..862, sheet top 701: 161 px of map are hidden.
+		const tall = { ...phone, height: 700 };
+		expect(wemapFrameInsets(tall, { sheetTop: 701 }).bottom).toBe(161);
+	});
+
+	test("a collapsed sheet hides less than an open one", () => {
+		const tall = { ...phone, height: 700 };
+		const open = wemapFrameInsets(tall, { sheetTop: 400 }).bottom;
+		const collapsed = wemapFrameInsets(tall, { sheetTop: 600 }).bottom;
+		expect(open).toBe(462);
+		expect(collapsed).toBe(262);
+	});
+
+	test("the live phone sheet is honoured to the pixel, not capped", () => {
+		// Canvas 162..467 behind a sheet starting at 306: 161 px really are hidden.
+		expect(wemapFrameInsets(phone, { sheetTop: 306 }).bottom).toBe(161);
+	});
+
+	test("a sticky header over the canvas is given back to the top", () => {
+		// The map scrolled up behind a 400 px header: 238 px of it are covered.
+		const tall = { ...phone, height: 700 };
+		expect(wemapFrameInsets(tall, { headerBottom: 400 }).top).toBe(238);
+		// On the live phone canvas that much header is capped by the floor.
+		expect(wemapFrameInsets(phone, { headerBottom: 400 }).top).toBe(238);
+	});
+
+	test("a header above the canvas changes nothing", () => {
+		const insets = wemapFrameInsets(phone, { headerBottom: 108 });
+		expect([insets.top, insets.bottom]).toEqual([0, 0]);
+	});
+
+	test("no edge gives up the whole map", () => {
+		// A sheet covering everything, a header over the rest, a card past the edge.
+		const sheet = wemapFrameInsets(phone, { sheetTop: phone.y });
+		expect(sheet.bottom).toBe(phone.height - wemapVisibleFloor);
+		const header = wemapFrameInsets(phone, { headerBottom: phone.y + 1000 });
+		expect(header.top).toBe(phone.height - wemapVisibleFloor);
+		expect(header.bottom).toBe(0);
+		const card = wemapFrameInsets(phone, { cardRight: phone.x + 5000 });
+		expect(card.left).toBe(phone.width - wemapVisibleFloor);
+	});
+
+	test("a sheet below the canvas, and a card left of it, change nothing", () => {
+		const insets = wemapFrameInsets(phone, {
+			sheetTop: 900,
+			cardRight: 10,
 		});
+		expect([insets.bottom, insets.left]).toEqual([0, 0]);
+	});
+});
+
+describe("visible frame plan", () => {
+	const desktop = { width: 916, height: 413 };
+	const insets = { top: 0, right: 0, bottom: 0, left: 371 };
+
+	test("a box narrower than the room zooms in and sits in the middle of it", () => {
+		const plan = wemapFramePlan(
+			{ width: 400, height: 200 },
+			desktop,
+			insets,
+			48,
+		);
+		// 545 px of room less 96 of padding holds 449; the box is 400 wide.
+		expect(plan.zoomDelta).toBeCloseTo(Math.log2(449 / 400), 6);
+		expect(plan.target.x).toBeCloseTo(371 + 48 + 449 / 2, 6);
+		expect(plan.target.y).toBeCloseTo(48 + 317 / 2, 6);
 	});
 
-	test("a sheet covering almost everything keeps a readable sliver", () => {
-		const { offset } = focusInsets(canvas, { top: 100 });
-		// 600 − 184 collapsed pixels, halved by the centred offset.
-		expect(offset[1]).toBeCloseTo(-208, 5);
+	test("a box taller than the room zooms out to the height it has", () => {
+		const plan = wemapFramePlan(
+			{ width: 300, height: 600 },
+			{ width: 801, height: 305 },
+			{ top: 0, right: 0, bottom: 161, left: 0 },
+			48,
+		);
+		// 144 px of room keep 53 of usable height once the padding is capped.
+		expect(plan.zoomDelta).toBeLessThan(-2);
+		expect(plan.target.y).toBeGreaterThan(0);
+		expect(plan.target.y).toBeLessThan(144);
 	});
 
-	test("a sheet below the canvas changes nothing", () => {
-		expect(focusInsets(canvas, { top: 720 }).offset).toEqual([0, 0]);
+	test("a point has no size, so the fit lands on the maximum zoom", () => {
+		const plan = wemapFramePlan({ width: 0, height: 0 }, desktop, insets, 48);
+		expect(plan.zoomDelta).toBe(Number.POSITIVE_INFINITY);
+		expect(plan.target).toEqual({ x: 371 + 48 + 224.5, y: 48 + 158.5 });
+	});
+
+	test("a box with no width still fits by its height", () => {
+		const plan = wemapFramePlan({ width: 0, height: 317 }, desktop, insets, 48);
+		expect(plan.zoomDelta).toBeCloseTo(0, 6);
+	});
+
+	test("a sliver of canvas still leaves room for the box", () => {
+		const plan = wemapFramePlan(
+			{ width: 100, height: 100 },
+			{ width: 801, height: 200 },
+			{ top: 0, right: 0, bottom: 190, left: 0 },
+			48,
+		);
+		expect(Number.isFinite(plan.zoomDelta)).toBe(true);
+		expect(plan.target.x).toBeGreaterThan(0);
+		expect(plan.target.y).toBeGreaterThan(0);
+	});
+
+	test("a box with no finite size is refused rather than aimed at NaN", () => {
+		const plan = wemapFramePlan(
+			{ width: Number.NaN, height: 0 },
+			desktop,
+			insets,
+			48,
+		);
+		expect(plan.zoomDelta).toBe(Number.POSITIVE_INFINITY);
 	});
 });

@@ -1018,6 +1018,233 @@ export function wemapFitOptions(
 	};
 }
 
+/** A box in viewport pixels: the whole canvas, or the part of it nothing covers. */
+export type WemapFrame = {
+	x: number;
+	y: number;
+	width: number;
+	height: number;
+};
+
+/**
+ * Overlays sitting on the canvas, in viewport pixels: the sticky header above it,
+ * the phone sheet pinned over its bottom, the desktop place card on its left.
+ * Each is `null` when that overlay is not on the map at all.
+ */
+export type WemapOverlays = {
+	headerBottom?: number | null;
+	sheetTop?: number | null;
+	cardRight?: number | null;
+};
+
+/**
+ * Canvas pixels an overlay hides, one figure per edge. In Huế only the top (the
+ * sticky header), the bottom (a phone sheet) and the left (the place card) are ever
+ * taken; `right` stays for symmetry, so a plan is a plain box inset.
+ */
+export type WemapInsets = {
+	top: number;
+	right: number;
+	bottom: number;
+	left: number;
+};
+
+/**
+ * Least canvas a fit will aim at. Only a pathological overlay — a sheet dragged
+ * over the whole map — reaches it; the figure exists so a fully covered canvas
+ * zooms to the region instead of to the world.
+ */
+export const wemapVisibleFloor = 48;
+
+function clampSpan(value: number, room: number): number {
+	if (!Number.isFinite(value) || value <= 0) return 0;
+	return Math.max(0, Math.min(value, room));
+}
+
+/**
+ * What each overlay hides of the canvas. A phone sheet hides the canvas bottom,
+ * the desktop card its left edge, and the sticky header the top once the map has
+ * scrolled up behind it. No edge gives up the whole map: the floor stays.
+ */
+export function wemapFrameInsets(
+	frame: { x: number; y: number; width: number; height: number },
+	overlays: WemapOverlays,
+): WemapInsets {
+	const height = Math.max(0, frame.height);
+	const width = Math.max(0, frame.width);
+	const top = clampSpan(
+		overlays.headerBottom == null ? 0 : overlays.headerBottom - frame.y,
+		height - wemapVisibleFloor,
+	);
+	const bottom = clampSpan(
+		overlays.sheetTop == null ? 0 : frame.y + height - overlays.sheetTop,
+		height - top - wemapVisibleFloor,
+	);
+	const left = clampSpan(
+		overlays.cardRight == null ? 0 : overlays.cardRight - frame.x,
+		width - wemapVisibleFloor,
+	);
+	return { top, right: 0, bottom, left };
+}
+
+/**
+ * The insets and the screen point a fit has to aim at: the middle of the part of
+ * the canvas no overlay covers, minus the padding a fit keeps from its edge.
+ */
+export function wemapFramePlan(
+	box: { width: number; height: number },
+	frame: { width: number; height: number },
+	insets: WemapInsets,
+	padding: number,
+): { zoomDelta: number; target: { x: number; y: number } } {
+	const roomWidth = Math.max(0, frame.width - insets.left - insets.right);
+	const roomHeight = Math.max(0, frame.height - insets.top - insets.bottom);
+	// A thin strip still has to hold the box: the padding gives way to a sixth of
+	// the room it has, so a sheet over most of the map leaves a circle, not a dot,
+	// while a full canvas keeps the figure the caller asked for.
+	const pad = Math.max(
+		8,
+		Math.min(padding, Math.min(roomWidth, roomHeight) / 6),
+	);
+	const available = {
+		width: Math.max(1, roomWidth - 2 * pad),
+		height: Math.max(1, roomHeight - 2 * pad),
+	};
+	let scale = Number.POSITIVE_INFINITY;
+	const width = Number.isFinite(box.width) ? Math.max(0, box.width) : 0;
+	const height = Number.isFinite(box.height) ? Math.max(0, box.height) : 0;
+	if (width > 0) scale = Math.min(scale, available.width / width);
+	if (height > 0) scale = Math.min(scale, available.height / height);
+	return {
+		zoomDelta: Math.log2(scale),
+		target: {
+			x: insets.left + pad + available.width / 2,
+			y: insets.top + pad + available.height / 2,
+		},
+	};
+}
+
+/**
+ * The overlays in place over the canvas, measured. A phone sheet is fixed to the
+ * viewport, the desktop place card floats inside the stage; both are found from
+ * the canvas itself, so no caller has to pass them down.
+ */
+export function wemapOverlays(canvas: HTMLElement): WemapOverlays {
+	const overlays: WemapOverlays = {};
+	const header = canvas.ownerDocument.querySelector("header.site-header");
+	if (header) overlays.headerBottom = header.getBoundingClientRect().bottom;
+	const panel = canvas
+		.closest(".hue-stage")
+		?.querySelector<HTMLElement>('.hue-detail[data-filled="true"]');
+	if (!panel) return overlays;
+	const position = getComputedStyle(panel).position;
+	const rect = panel.getBoundingClientRect();
+	if (position === "fixed") overlays.sheetTop = rect.top;
+	else if (position === "absolute") overlays.cardRight = rect.right;
+	return overlays;
+}
+
+/**
+ * Where a fit has to aim: the canvas box and what its overlays hide. A fixed
+ * sheet is read in viewport pixels, so the map is scrolled clear of the sticky
+ * header first — the same rule the map's own scroll margin states in CSS.
+ */
+export function wemapFraming(
+	map: WemapMap,
+): { frame: WemapFrame; insets: WemapInsets } | null {
+	try {
+		const canvas = map.getCanvas();
+		const panel = canvas
+			.closest(".hue-stage")
+			?.querySelector('.hue-detail[data-filled="true"]');
+		if (panel && getComputedStyle(panel).position === "fixed")
+			canvas
+				.closest(".hue-map")
+				?.scrollIntoView({ block: "start", behavior: "instant" });
+		const frame = canvas.getBoundingClientRect();
+		return { frame, insets: wemapFrameInsets(frame, wemapOverlays(canvas)) };
+	} catch {
+		return null;
+	}
+}
+
+/**
+ * Canvas a point's name bubble needs below it: its own height plus the offset the
+ * popup keeps from the point. Measured, so a longer place name reserves more.
+ */
+function wemapLabelRoom(map: WemapMap): number {
+	try {
+		const label = map
+			.getContainer()
+			.querySelector<HTMLElement>(".hue-point-name");
+		return label ? label.getBoundingClientRect().height + 14 : 96;
+	} catch {
+		return 96;
+	}
+}
+
+/**
+ * Frame `bounds` in the part of the canvas nothing covers. `fitBounds` cannot do
+ * that: it centres the box in a symmetrically padded canvas, so an overlay on one
+ * edge only arrives as an offset, and its zoom can leave the box short of the room
+ * it was handed. Projecting the box once and aiming the camera at the middle of the
+ * visible part is exact — and because the selection fit and the radius fit both
+ * come through here, neither can shift a camera the other has just placed.
+ *
+ * `labelRoom` is the canvas a selected point's name bubble takes below it: the SDK
+ * hangs the bubble under a point near the canvas top, so a short visible strip has
+ * to reserve that half of it or the bubble lands under the phone sheet.
+ */
+export function wemapFitVisible(
+	map: WemapMap,
+	bounds: BBox,
+	framing: { frame: WemapFrame; insets: WemapInsets },
+	options: {
+		padding?: number;
+		minZoom?: number;
+		maxZoom?: number;
+		labelRoom?: number;
+	} = {},
+): boolean {
+	try {
+		const ne = map.project([bounds[2], bounds[3]] as never);
+		const sw = map.project([bounds[0], bounds[1]] as never);
+		const plan = wemapFramePlan(
+			{ width: Math.abs(ne.x - sw.x), height: Math.abs(ne.y - sw.y) },
+			framing.frame,
+			framing.insets,
+			options.padding ?? 48,
+		);
+		const zoom = Math.max(
+			options.minZoom ?? 0,
+			Math.min(options.maxZoom ?? 16, map.getZoom() + plan.zoomDelta),
+		);
+		const target = {
+			x: plan.target.x,
+			y: Math.max(
+				framing.insets.top + 8,
+				plan.target.y - (options.labelRoom ?? 0) / 2,
+			),
+		};
+		const center: [number, number] = [
+			(bounds[0] + bounds[2]) / 2,
+			(bounds[1] + bounds[3]) / 2,
+		];
+		map.jumpTo({ center, zoom } as never);
+		// The box now hangs at the canvas middle. Moving the camera to the point that
+		// currently sits opposite the visible middle puts the box on that middle.
+		const middle = map.project(map.getCenter() as never);
+		const aim = map.unproject([
+			2 * middle.x - target.x,
+			2 * middle.y - target.y,
+		] as never);
+		map.jumpTo({ center: [aim.lng, aim.lat], zoom } as never);
+		return true;
+	} catch {
+		return false;
+	}
+}
+
 /** Resolve the original feature behind a click, by matching `properties.id`. */
 export function wemapFindFeature(
 	data: Data,
@@ -1755,46 +1982,20 @@ export async function createWemapRenderer(
 			if (!bounds) return;
 			const minZoom = wemapMinVisibleZoom(selection.dataset, selection.feature);
 			// A feature whose own layer starts above the fit zoom (an alley, a long
-			// route) is settled in one synchronous move about its own centre: an
-			// animated fit would still be travelling when the zoom is corrected.
-			const canvas = map.getCanvas();
-			const sheet = canvas
-				.closest(".hue-stage")
-				?.querySelector('.hue-detail[data-filled="true"]');
-			const phone = sheet && getComputedStyle(sheet).position === "fixed";
-			if (phone)
-				canvas
-					.closest(".hue-map")
-					?.scrollIntoView({ block: "start", behavior: "instant" });
-			const rect = canvas.getBoundingClientRect();
-			const covered = phone
-				? Math.max(
-						0,
-						Math.min(
-							rect.height - 130,
-							rect.bottom - sheet.getBoundingClientRect().top,
-						),
-					)
-				: 0;
-			const offset: [number, number] = [0, -covered / 2];
-			const camera = map.cameraForBounds(
-				wemapFitOptions(bounds, 48).bounds as never,
-				{ padding: 48, maxZoom: 16.5, offset } as never,
-			);
-			const fitted = camera?.zoom ?? minZoom;
-			if (camera?.center && fitted < minZoom) {
-				map.jumpTo({ center: camera.center, zoom: minZoom } as never);
-				return;
-			}
-			map.fitBounds(
-				wemapFitOptions(bounds, 48).bounds as never,
-				{
+			// route) settles in one synchronous move about its own centre: an animated
+			// fit would still be travelling when the zoom is corrected. The same call
+			// frames the unoccluded canvas, so a place card or a sheet never hides it.
+			const framing = wemapFraming(map);
+			if (framing)
+				wemapFitVisible(map, bounds, framing, {
 					padding: 48,
-					offset,
-					duration: 0,
+					minZoom,
 					maxZoom: 16.5,
-				} as never,
-			);
+					labelRoom:
+						selection.feature.geometry.type === "Point"
+							? wemapLabelRoom(map)
+							: 0,
+				});
 		},
 		setPointMode(mode: PointMode) {
 			if (disposed || mode === currentPointMode) return;
