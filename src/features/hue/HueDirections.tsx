@@ -110,7 +110,6 @@ export function HueDirections({
 	const submit = async () => {
 		const body: HueRouteBody = {
 			destinationId: destination.id,
-			destination: destination.coordinates,
 		};
 		if (useCustom && pickedOrigin) body.origin = pickedOrigin;
 		else body.originId = originId;
