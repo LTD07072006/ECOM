@@ -524,14 +524,17 @@ export function wardAdjacency(data: Data): Map<string, string[]> {
 	const cached = adjacencyCache.get(collection);
 	if (cached) return cached;
 
-	const owners = new Map<string, string[]>();
+	const owners = new Map<number, string[]>();
 	for (const feature of collection.features) {
 		const code = codeOf(feature);
 		if (!code) continue;
-		const seen = new Set<string>();
+		const seen = new Set<number>();
 		for (const ring of ringsOf(feature)) {
 			for (const position of ring) {
-				const key = `${Math.round(position[0] * 1e5)},${Math.round(position[1] * 1e5)}`;
+				// Latitude spans 18,000,001 cells. Pack both axes into one exact safe integer.
+				const key =
+					Math.round(position[0] * 1e5) * 20_000_000 +
+					Math.round(position[1] * 1e5);
 				if (seen.has(key)) continue;
 				seen.add(key);
 				const codes = owners.get(key);

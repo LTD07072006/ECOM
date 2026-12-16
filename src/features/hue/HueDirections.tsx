@@ -256,7 +256,11 @@ export function HueDirections({
 					</p>
 				)}
 				<button type="submit" disabled={status === "loading" || tooFar}>
-					{status === "loading" ? text.loading : text.submit}
+					{status === "loading"
+						? text.loading
+						: route?.estimate
+							? text.retry
+							: text.submit}
 				</button>
 				{route ? (
 					<button type="button" onClick={release}>

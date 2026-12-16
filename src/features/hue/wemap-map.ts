@@ -1550,7 +1550,7 @@ function waitForLoad(map: WemapMap): Promise<void> {
 export async function createWemapRenderer(
 	container: HTMLElement,
 	options: {
-		data: Data;
+		getData: () => Data;
 		visible: Record<Layer, boolean>;
 		cancelled: () => boolean;
 		onHit: (hit: WemapHit) => void;
@@ -1592,7 +1592,7 @@ export async function createWemapRenderer(
 		map.remove();
 		throw error;
 	}
-	let current = options.data;
+	let current = options.getData();
 	let currentVisible = options.visible;
 	let labelsOn = true;
 	let currentPointMode: PointMode = options.pointMode ?? "points";
@@ -1617,7 +1617,7 @@ export async function createWemapRenderer(
 		// SAFETY: a GeoJSON source is exactly what the SDK's addSource takes.
 		map.addSource(sources[dataset], {
 			type: "geojson",
-			data: wemapDataCollection(options.data, dataset),
+			data: wemapDataCollection(current, dataset),
 		} as unknown as WemapSourceSpec);
 	}
 	// SAFETY: same GeoJSON source shape, holding at most one selection feature.
@@ -1635,7 +1635,7 @@ export async function createWemapRenderer(
 	// radius and range, so folding 968 badges never touches the POI source.
 	map.addSource(
 		sources.companiesCluster,
-		wemapClusterSpec(wemapDataCollection(options.data, "companies"), {
+		wemapClusterSpec(wemapDataCollection(current, "companies"), {
 			radius: wemapCompanyClusterRadius,
 			maxZoom: wemapCompanyClusterMaxZoom,
 		}) as unknown as WemapSourceSpec,
@@ -1645,13 +1645,7 @@ export async function createWemapRenderer(
 		type: "geojson",
 		data: emptyCollection,
 	} as unknown as WemapSourceSpec);
-	// SAFETY: the 3D blocks read this local copy, so the choropleth keeps its own
-	// painted source and a tile failure never removes the ward heights.
-	map.addSource(hueWardExtrusionSourceId, {
-		type: "geojson",
-		data: hueWardExtrusionFeatures(options.data) ?? emptyCollection,
-	} as unknown as WemapSourceSpec);
-	for (const layer of wemapLayers({ kinds: mapPoiKinds(options.data) })) {
+	for (const layer of wemapLayers({ kinds: mapPoiKinds(current) })) {
 		// SAFETY: each spec follows the documented layer schema; the SDK keeps the
 		// matching types private inside its bundled declaration file.
 		map.addLayer(layer as unknown as WemapLayerSpec);
@@ -1943,7 +1937,7 @@ export async function createWemapRenderer(
 	applyVisible(options.visible);
 	// A map that starts in cluster mode needs its clustered source filled.
 	applyClusters();
-	fit(options.data);
+	fit(current);
 
 	let disposed = false;
 	/** The proxied style as fetched; a mode switch reuses it and its tiles. */
@@ -2020,13 +2014,12 @@ export async function createWemapRenderer(
 	 * covers the whole viewport: anything drawn under it would disappear in 3D.
 	 */
 	const extrusionAnchor = () => {
-		const order = map.getStyle().layers.map((layer) => layer.id);
 		for (const id of [
 			"hue-roads-thoroughfare",
 			"hue-companies-pin",
 			"hue-pois-pin",
 		]) {
-			if (order.includes(id)) return id;
+			if (map.getLayer(id)) return id;
 		}
 		return undefined;
 	};
@@ -2047,6 +2040,17 @@ export async function createWemapRenderer(
 			// SDK's layer schema; the SDK keeps its types private.
 			map.addLayer(layer as unknown as WemapLayerSpec, basemapAnchor);
 			basemapLayers.push(layer.id);
+		}
+		// The second polygon index is only needed in 3D. Build it from the latest scope.
+		const blocks = map.getSource(hueWardExtrusionSourceId);
+		if (basemapMode !== "3d" && blocks)
+			map.removeSource(hueWardExtrusionSourceId);
+		if (basemapMode === "3d" && !blocks) {
+			// SAFETY: a local FeatureCollection satisfies the SDK's private GeoJSON source spec.
+			map.addSource(hueWardExtrusionSourceId, {
+				type: "geojson",
+				data: hueWardExtrusionFeatures(current, basemapMode) ?? emptyCollection,
+			} as unknown as WemapSourceSpec);
 		}
 		const anchor = extrusionAnchor() ?? basemapAnchor;
 		for (const layer of plan.extrusions) {
@@ -2110,18 +2114,15 @@ export async function createWemapRenderer(
 					| undefined;
 				source?.setData?.(wemapDataCollection(data, dataset));
 			}
-			// Heights follow population, POI and company counts, so the 3D source is
-			// refreshed from the same change that would retile the ward fill. It is kept
-			// current even in 2D: data that arrives before the first 3D switch is there.
 			if (
 				wardsRetile ||
 				current.pois !== data.pois ||
 				current.companies !== data.companies
 			) {
 				const blocks = map.getSource(hueWardExtrusionSourceId) as
-					| { setData?: (data: FeatureCollection) => void }
+					| { setData: (data: FeatureCollection) => void }
 					| undefined;
-				blocks?.setData?.(hueWardExtrusionFeatures(data) ?? emptyCollection);
+				blocks?.setData(hueWardExtrusionFeatures(data) ?? emptyCollection);
 			}
 			const roadsChanged = current.roads !== data.roads;
 			const pointsChanged = current.pois !== data.pois;

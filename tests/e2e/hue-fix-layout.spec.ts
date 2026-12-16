@@ -402,6 +402,46 @@ test("FIX-05 · a café without a photograph shows the sketch, actions included"
 
 /* -------------------------------------------------------------- FIX-06 */
 
+test("FIX-06 · a route estimate offers a retry without losing the destination", async ({
+	browser,
+}) => {
+	const context = await contextAt(browser, desktop);
+	const page = await context.newPage();
+	const requests: string[] = [];
+	await page.route("**/api/hue/route", async (route) => {
+		requests.push(route.request().postData() ?? "");
+		await route.fulfill({
+			json: {
+				data:
+					requests.length === 1
+						? {
+								...routeFixture,
+								estimate: true,
+								mode: "estimate",
+								provider: "local",
+							}
+						: routeFixture,
+			},
+		});
+	});
+	await openHue(page, sightLink);
+	await page
+		.locator(".hue-place-actions")
+		.getByRole("button", { name: "Chỉ đường", exact: true })
+		.click();
+	await expect(page.locator(".hue-directions-result")).toHaveClass(
+		/is-estimate/,
+	);
+	await page
+		.locator(".hue-directions")
+		.getByRole("button", { name: "Thử lại" })
+		.click();
+	await expect(page.locator(".hue-directions-result")).toHaveClass(/is-live/);
+	expect(requests).toHaveLength(2);
+	expect(requests[1]).toBe(requests[0]);
+	await context.close();
+});
+
 test("FIX-06 · opening directions asks once, and a picked origin needs consent", async ({
 	browser,
 }) => {
