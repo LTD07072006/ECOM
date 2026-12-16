@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useRef } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import { formatNumber } from "../../lib/i18n";
 import { useLocale } from "../../lib/i18n/provider";
 import {
@@ -31,25 +31,67 @@ import { isSelectionVisible } from "./workspace-search";
  */
 export const collapsedSheetHeight = 184;
 
-/** Pixel height of each sheet size for a given viewport height. */
-export function sheetHeight(size: SheetSize, viewportHeight: number): number {
+/** Gap the fixed sheet keeps under the sticky header and above the fold. */
+const sheetHeaderGap = 16;
+
+/**
+ * The tallest a sheet may grow: the viewport minus the measured sticky header
+ * and the sheet's own bottom gap. The stylesheet proves the same figure with
+ * `--hue-header-offset`, so a drag and a CSS size can never disagree.
+ */
+export function sheetCeiling(
+	viewportHeight: number,
+	headerHeight: number,
+): number {
+	return viewportHeight - Math.max(headerHeight, 0) - sheetHeaderGap;
+}
+
+/**
+ * Pixel height of each sheet size for a given viewport height. `headerHeight` is
+ * the measured `header.site-header`; omitting it keeps the first paint, before
+ * the header has been measured, on the plain viewport arithmetic.
+ */
+export function sheetHeight(
+	size: SheetSize,
+	viewportHeight: number,
+	headerHeight = 0,
+): number {
 	if (size === "collapsed") return collapsedSheetHeight;
+	const ceiling = sheetCeiling(viewportHeight, headerHeight);
 	if (size === "full")
-		return Math.min(viewportHeight * 0.88, viewportHeight - 64);
-	return viewportHeight * 0.55;
+		return Math.min(viewportHeight * 0.88, viewportHeight - 64, ceiling);
+	return Math.min(viewportHeight * 0.55, ceiling);
 }
 
 /** The sheet size whose height is closest to a dragged height. */
 export function nearestSheetSize(
 	height: number,
 	viewportHeight: number,
+	headerHeight = 0,
 ): SheetSize {
 	return sheetSizeOrder.reduce((best, size) =>
-		Math.abs(sheetHeight(size, viewportHeight) - height) <
-		Math.abs(sheetHeight(best, viewportHeight) - height)
+		Math.abs(sheetHeight(size, viewportHeight, headerHeight) - height) <
+		Math.abs(sheetHeight(best, viewportHeight, headerHeight) - height)
 			? size
 			: best,
 	);
+}
+
+/**
+ * A fixed sheet steps aside once the whole map has scrolled up behind the
+ * sticky header, which is the point where it would cover the section below.
+ * `mapBottom` is `null` when the map is not on the page.
+ */
+export function unobstructedCollapse(
+	mapBottom: number | null,
+	headerHeight: number,
+): boolean {
+	return mapBottom !== null && mapBottom <= headerHeight;
+}
+
+/** Below 60rem the panel is a fixed sheet; above it, it floats in the stage. */
+function fixedSheet(): boolean {
+	return window.matchMedia("(max-width: 59.999rem)").matches;
 }
 
 /** Move one step in the size order, clamped at both ends. */
@@ -120,6 +162,11 @@ export function detailGlance(
 
 export type HueDetailPanelProps = {
 	actions?: ReactNode;
+	/**
+	 * The active mode left the map. A fixed sheet then has to fold itself so it
+	 * never covers the controls of the panel that just opened.
+	 */
+	unobstructed?: boolean;
 	selection: Selection | null;
 	visible: Record<Layer, boolean>;
 	collections: Collections;
@@ -149,6 +196,7 @@ export function HueDetailPanel({
 	onSheet,
 	onClear,
 	onSelect,
+	unobstructed = false,
 }: HueDetailPanelProps) {
 	const locale = useLocale();
 	const copy = workspaceCopy[locale];
@@ -156,10 +204,69 @@ export function HueDetailPanel({
 	const section = useRef<HTMLElement>(null);
 	const drag = useRef<{ startY: number; startHeight: number } | null>(null);
 	const moved = useRef(false);
+	const header = useRef(0);
+	const wasOffMap = useRef(unobstructed);
 	const shown =
 		selection && isSelectionVisible(selection, visible) ? selection : null;
 	const glance = shown ? detailGlance(shown, collections, locale, copy) : [];
 	const viewport = () => window.innerHeight;
+
+	// The sheet is sized from the header that is actually on screen: the static
+	// stylesheet figure is only a first-paint guess.
+	useEffect(() => {
+		const element = document.querySelector<HTMLElement>("header.site-header");
+		if (!element) return;
+		const measure = () => {
+			header.current = element.getBoundingClientRect().height;
+			document.documentElement.style.setProperty(
+				"--hue-header-offset",
+				`${header.current}px`,
+			);
+		};
+		measure();
+		const observer = new ResizeObserver(measure);
+		observer.observe(element);
+		return () => {
+			observer.disconnect();
+			document.documentElement.style.removeProperty("--hue-header-offset");
+		};
+	}, []);
+
+	// Leaving the map for a full-width mode folds a fixed sheet to its pill, so it
+	// never covers the controls of the panel that was just opened.
+	useEffect(() => {
+		if (unobstructed && !wasOffMap.current && shown && fixedSheet())
+			onSheet("collapsed");
+		wasOffMap.current = unobstructed;
+	}, [unobstructed, shown, onSheet]);
+
+	// Scrolling the map up behind the header does the same: from there on the
+	// fixed sheet would sit on top of the section being read.
+	useEffect(() => {
+		if (!shown || sheet === "collapsed") return;
+		let frame = 0;
+		const onScroll = () => {
+			if (frame) return;
+			frame = requestAnimationFrame(() => {
+				frame = 0;
+				if (!fixedSheet()) return;
+				const map = document.querySelector(".hue-map");
+				if (!map) return;
+				if (
+					unobstructedCollapse(
+						map.getBoundingClientRect().bottom,
+						header.current,
+					)
+				)
+					onSheet("collapsed");
+			});
+		};
+		window.addEventListener("scroll", onScroll, { passive: true });
+		return () => {
+			window.removeEventListener("scroll", onScroll);
+			if (frame) cancelAnimationFrame(frame);
+		};
+	}, [shown, sheet, onSheet]);
 
 	const resize = (height: number) => {
 		const element = section.current;
@@ -173,7 +280,7 @@ export function HueDetailPanel({
 		if (!element) return;
 		const height = element.getBoundingClientRect().height;
 		element.style.blockSize = "";
-		onSheet(nearestSheetSize(height, viewport()));
+		onSheet(nearestSheetSize(height, viewport(), header.current));
 	};
 
 	return (
@@ -222,7 +329,7 @@ export function HueDetailPanel({
 						resize(
 							Math.min(
 								Math.max(next, sheetHeight("collapsed", viewport()) * 0.7),
-								sheetHeight("full", viewport()),
+								sheetHeight("full", viewport(), header.current),
 							),
 						);
 					}}

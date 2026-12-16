@@ -54,7 +54,7 @@
 	grid-template-columns: minmax(0, 1fr);
 	max-width: 108rem;
 	margin: 1.25rem auto;
-	scroll-margin-top: 4.5rem;
+	scroll-margin-top: calc(var(--hue-header-offset, 4.5rem) + 0.5rem);
 	overflow-wrap: anywhere;
 }
 .hue-fieldwork :where(fieldset, input, select, textarea) {
@@ -491,8 +491,38 @@
 	border-radius: 999px;
 }
 
-/* The grab strip only exists below 60rem; above it the panel is a column. */
+/* The grab strip sizes a fixed sheet below 60rem and folds the floating card
+   above it. One button, so pointer drag and the keyboard share one target. */
 .hue-sheet-handle {
+	display: none;
+}
+
+.hue-detail[data-filled="true"] .hue-sheet-handle {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 0.1875rem;
+	inline-size: 100%;
+	min-height: var(--control-minor);
+	padding: 0.375rem 0 0.125rem;
+	color: var(--lane-ink-3);
+	font: inherit;
+	font-size: 0.6875rem;
+	background: transparent;
+	border: 0;
+	touch-action: none;
+	cursor: grab;
+}
+
+.hue-sheet-grip {
+	inline-size: 2.75rem;
+	block-size: 0.25rem;
+	background: var(--border-control);
+	border-radius: 999px;
+}
+
+/* Collapsed keeps the heading and the pinned figures; only the body folds. */
+.hue-detail[data-sheet="collapsed"] .hue-detail-body {
 	display: none;
 }
 
@@ -501,6 +531,9 @@
 	position: relative;
 	min-height: clamp(20rem, 58vh, 44rem);
 	overflow: hidden;
+	/* A selection scrolls this box to its top edge; the offset is the measured
+	   sticky header, so the map lands below it at any header wrap width. */
+	scroll-margin-block-start: calc(var(--hue-header-offset, 6.75rem) + 0.5rem);
 	background: var(--lane-surface);
 	border: 1px solid var(--hue-rule-strong);
 	border-radius: var(--lane-radius);
@@ -673,13 +706,14 @@
 		align-items: start;
 	}
 
-	/* Map and detail sit side by side, so the selection opens in view. */
+	/* The map is the page: one full-bleed column, and the selection card floats
+	   over its left edge under the search rail. */
 	.hue-stage {
 		position: sticky;
 		top: 6.5rem;
 		align-self: start;
-		grid-template-columns: minmax(0, 1fr) minmax(17rem, 20.5rem);
-		grid-template-areas: "map detail";
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-areas: "map";
 		grid-template-rows: clamp(25rem, calc(100dvh - 16rem), 52rem);
 	}
 
@@ -688,14 +722,38 @@
 		grid-area: map;
 	}
 
-	.hue-detail {
-		grid-area: detail;
+	/* Place card: 22.5rem on the map's left edge. It never spans the middle of
+	   the map, and its capped height keeps the map's bottom strip (tools,
+	   credits, basemap logo) clear. */
+	.hue-detail[data-filled="true"] {
+		position: absolute;
+		inset-block-start: 3rem;
+		inset-inline-start: 0.75rem;
+		z-index: 20;
+		inline-size: min(22.5rem, calc(100% - 1.5rem));
+		max-block-size: calc(100% - 8.5rem);
+		box-shadow: 0 10px 28px rgb(20 45 67 / 22%);
 	}
 
-	.hue-stage:has(.hue-detail[data-filled="false"]) {
-		grid-template-columns: minmax(0, 1fr);
-		grid-template-areas: "map";
+	.hue-detail[data-sheet="collapsed"] {
+		block-size: auto;
 	}
+
+	.hue-detail[data-sheet="half"] {
+		block-size: min(24rem, 55%);
+	}
+
+	.hue-detail[data-sheet="full"] {
+		block-size: calc(100% - 8.5rem);
+	}
+
+	/* The tools panel and the overlap chooser open over the same corner, so a
+	   transient overlay asked for by the reader stays on top of the card. */
+	.hue-map [data-map-overlap],
+	.hue-map .hue-tools-panel {
+		z-index: 21;
+	}
+
 	.hue-detail[data-filled="false"] {
 		display: none;
 	}
@@ -733,67 +791,38 @@
 }
 
 @media (max-width: 59.999rem) {
-	/* Phone: the detail becomes a sheet pinned to the bottom edge. Three sizes,
-	   draggable and steppable from the keyboard. The collapsed size hugs its
-	   own header up to 12rem, which is collapsedSheetHeight in
-	   hue-detail-panel.tsx. */
+	/* Phone and tablet: the detail becomes a sheet pinned to the bottom edge.
+	   Three sizes, draggable and steppable from the keyboard. The ceiling comes
+	   from the measured sticky header, so the sheet never starts behind it (the
+	   live baseline slid 32.4px under at 862x698 and 14.9px at 390x844). The
+	   collapsed size hugs its own header up to 12rem, which is
+	   collapsedSheetHeight in hue-detail-panel.tsx. */
 	.hue-detail[data-filled="true"] {
 		position: fixed;
 		inset-inline: 0.5rem;
-		inset-block-end: 0.5rem;
+		inset-block-end: max(0.5rem, env(safe-area-inset-bottom));
 		z-index: 30;
-		max-block-size: calc(100dvh - 4.5rem);
+		--hue-sheet-ceiling: calc(
+			100dvh -
+			var(--hue-header-offset, 6.75rem) -
+			1rem
+		);
+		max-block-size: var(--hue-sheet-ceiling);
 		box-shadow: 0 12px 32px rgb(20 45 67 / 22%);
 		transition: block-size 200ms cubic-bezier(0.23, 1, 0.32, 1);
 	}
 
 	.hue-detail[data-sheet="collapsed"] {
 		block-size: auto;
-		max-block-size: 12rem;
+		max-block-size: min(12rem, var(--hue-sheet-ceiling));
 	}
 
 	.hue-detail[data-sheet="half"] {
-		block-size: 55dvh;
+		block-size: min(55dvh, var(--hue-sheet-ceiling));
 	}
 
 	.hue-detail[data-sheet="full"] {
-		block-size: min(88dvh, calc(100dvh - 4.5rem));
-	}
-
-	.hue-detail[data-sheet="collapsed"] .hue-detail-body {
-		display: none;
-	}
-
-	.hue-detail[data-sheet="collapsed"] .hue-detail-glance {
-		display: flex;
-	}
-
-	.hue-sheet-handle {
-		display: none;
-	}
-
-	.hue-detail[data-filled="true"] .hue-sheet-handle {
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		gap: 0.1875rem;
-		width: 100%;
-		min-height: var(--control-minor);
-		padding: 0.375rem 0 0.125rem;
-		color: var(--lane-ink-3);
-		font: inherit;
-		font-size: 0.6875rem;
-		background: transparent;
-		border: 0;
-		touch-action: none;
-		cursor: grab;
-	}
-
-	.hue-sheet-grip {
-		inline-size: 2.75rem;
-		block-size: 0.25rem;
-		background: var(--border-control);
-		border-radius: 999px;
+		block-size: min(88dvh, calc(100dvh - 4rem), var(--hue-sheet-ceiling));
 	}
 }
 
@@ -838,7 +867,6 @@
 	}
 
 	.hue-map {
-		scroll-margin-top: 7rem;
 		min-height: 62vh;
 	}
 }

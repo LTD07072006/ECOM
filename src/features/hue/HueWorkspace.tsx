@@ -932,6 +932,7 @@ export function HueWorkspace({
 						collections={displayed}
 						points={field ? collections : points}
 						wardFilters={field ? initialWards : wardFilters}
+						unobstructed={field}
 						actions={
 							field && selection ? (
 								<div className="hue-field-nav">
