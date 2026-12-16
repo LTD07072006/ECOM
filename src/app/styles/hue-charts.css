@@ -1,0 +1,174 @@
+/* HUE §4.1 — SVG charts. Geometry comes from each viewBox, so a projector and a
+   narrow laptop show the same shape; only the box width changes. */
+.hue-chart {
+	--hue-chart-a: #174b68;
+	--hue-chart-b: #b0511b;
+	--hue-chart-c: #2d7a3f;
+	display: grid;
+	gap: 0.375rem;
+	min-inline-size: 0;
+}
+
+.hue-chart-title {
+	margin: 0;
+	color: var(--lane-ink-2);
+	font-size: 0.8125rem;
+	font-weight: 700;
+}
+
+.hue-chart-svg {
+	inline-size: 100%;
+	max-inline-size: 22rem;
+	block-size: auto;
+	overflow: visible;
+}
+
+.hue-chart-svg-wide {
+	max-inline-size: 24rem;
+}
+
+.hue-chart-grid {
+	fill: none;
+	stroke: var(--lane-rule);
+	stroke-width: 1;
+}
+
+.hue-chart-axis {
+	stroke: var(--lane-rule-strong);
+	stroke-width: 1;
+}
+
+.hue-chart-axis-label,
+.hue-chart-label,
+.hue-chart-value,
+.hue-chart-bank {
+	font-family: var(--font-body);
+	font-size: 9.5px;
+}
+
+.hue-chart-axis-label {
+	fill: var(--lane-ink-3);
+	font-weight: 600;
+}
+
+.hue-chart-label {
+	fill: var(--lane-ink-2);
+}
+
+.hue-chart-value {
+	fill: var(--lane-ink);
+	font-variant-numeric: tabular-nums;
+}
+
+.hue-chart-bank {
+	font-size: 10px;
+	font-weight: 700;
+}
+
+.hue-chart-bank.is-north {
+	fill: var(--hue-chart-a);
+}
+
+.hue-chart-bank.is-south {
+	fill: var(--hue-chart-b);
+}
+
+.hue-chart-track {
+	fill: var(--lane-surface);
+	stroke: var(--lane-rule);
+	stroke-width: 0.5;
+}
+
+.hue-chart-poly {
+	fill-opacity: 0.16;
+	stroke-width: 1.5;
+	stroke-linejoin: round;
+}
+
+.hue-chart-poly.is-a {
+	fill: var(--hue-chart-a);
+	stroke: var(--hue-chart-a);
+}
+
+.hue-chart-poly.is-b {
+	fill: var(--hue-chart-b);
+	stroke: var(--hue-chart-b);
+}
+
+.hue-chart-poly.is-c {
+	fill: var(--hue-chart-c);
+	stroke: var(--hue-chart-c);
+}
+
+.hue-chart-keys {
+	display: grid;
+	gap: 0.1875rem;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	font-size: 0.75rem;
+}
+
+.hue-chart-keys li {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.125rem 0.375rem;
+	align-items: baseline;
+}
+
+.hue-chart-key {
+	flex: none;
+	inline-size: 0.625rem;
+	block-size: 0.625rem;
+	border-radius: 2px;
+}
+
+.hue-chart-key.is-a {
+	background: var(--hue-chart-a);
+}
+
+.hue-chart-key.is-b {
+	background: var(--hue-chart-b);
+}
+
+.hue-chart-key.is-c {
+	background: var(--hue-chart-c);
+}
+
+.hue-chart-key-name {
+	font-weight: 600;
+}
+
+.hue-chart-key-values,
+.hue-chart-key-raw {
+	color: var(--lane-ink-3);
+	font-variant-numeric: tabular-nums;
+}
+
+.hue-chart-note {
+	margin: 0;
+	max-inline-size: 62ch;
+	color: var(--lane-ink-3);
+	font-size: 0.7188rem;
+	line-height: 1.45;
+}
+
+/* The radar sits beside the table on a wide screen, under it on a narrow one. */
+.hue-site-board-split {
+	display: grid;
+	gap: 0.75rem;
+	min-inline-size: 0;
+}
+
+@media (min-width: 60rem) {
+	.hue-site-board-split {
+		grid-template-columns: minmax(0, 1.7fr) minmax(0, 21rem);
+		align-items: start;
+	}
+}
+
+/* Inside one survey-centre readout, the bars sit between the facts and the list. */
+.hue-market-breakdown {
+	min-inline-size: 0;
+	max-inline-size: 26rem;
+}

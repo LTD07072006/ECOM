@@ -3,6 +3,7 @@
 import { memo, useMemo, useState } from "react";
 import "../../app/styles/hue-site-comparison.css";
 import { useLocale } from "../../lib/i18n/provider";
+import { SiteRadarChart } from "./HueCharts";
 import { fill } from "./hue-workspace-copy";
 import type { Data, Selection } from "./model";
 import { poiGroupLabel, pointProperties } from "./points";
@@ -68,6 +69,10 @@ const copy = {
 		tableHeading: "Bảng so sánh song song",
 		tableHint:
 			"Mỗi cột là một điểm, cùng bán kính, cùng ngành và cùng bộ địa bàn tham chiếu. Dấu — là thiếu dữ liệu, khác với số 0.",
+		pinsNote:
+			"Ghim chỉ giữ đến khi tải lại trang; không có trong liên kết bản đồ.",
+		boundaryNote:
+			"Gần biên, diện tích vẫn tính cả vòng nhưng không có điểm và đường ngoài Huế.",
 		metric: "Chỉ tiêu",
 		ward: "Địa bàn",
 		proxy: "Nhu cầu (proxy)",
@@ -191,6 +196,9 @@ const copy = {
 		tableHeading: "Side-by-side comparison",
 		tableHint:
 			"One column per point, with the same radius, sector and reference set. An em dash is missing data, which is not a zero.",
+		pinsNote: "Pins last until reload and are not included in map links.",
+		boundaryNote:
+			"Near the boundary, area covers the whole circle but points and roads outside Huế are unavailable.",
 		metric: "Measure",
 		ward: "Ward",
 		proxy: "Demand proxy",
@@ -527,11 +535,6 @@ export const SiteComparison = memo(function SiteComparison({
 			<header className="hue-site-head">
 				<h2 id="hue-site-heading">{text.heading}</h2>
 				<p className="hue-hint">{text.lede}</p>
-				<p className="hue-site-disclosure">
-					{locale === "vi"
-						? disclosure
-						: "Screening index; OSM 3 Dec 2026, Overture 18 Nov 2026; population from the 2025 administrative reorganisation profiles"}
-				</p>
 			</header>
 
 			<fieldset className="hue-site-group">
@@ -707,66 +710,61 @@ export const SiteComparison = memo(function SiteComparison({
 					aria-labelledby="hue-site-board-heading"
 				>
 					<h3 id="hue-site-board-heading">{text.tableHeading}</h3>
-					<p className="hue-hint">
-						{text.tableHint}{" "}
-						{locale === "vi"
-							? "Ghim chỉ giữ đến khi tải lại trang; không có trong liên kết bản đồ."
-							: "Pins last until reload and are not included in map links."}
-					</p>
-					<div className="hue-site-tablewrap">
-						<table className="hue-site-table">
-							<caption className="sr-only">{text.tableHeading}</caption>
-							<thead>
-								<tr>
-									<th scope="col">{text.metric}</th>
-									{results.map((result, index) => (
-										<th key={`${result.pin.lat}-${result.pin.lon}`} scope="col">
-											{"ABC"[index]} · {result.pin.name}
-											{leaders.some((r) => r === result) ? (
-												<span className="hue-site-besttag">{text.best}</span>
-											) : null}
-										</th>
+					<p className="hue-hint">{text.tableHint}</p>
+					<div className="hue-site-board-split">
+						<div className="hue-site-tablewrap">
+							<table className="hue-site-table">
+								<caption className="sr-only">{text.tableHeading}</caption>
+								<thead>
+									<tr>
+										<th scope="col">{text.metric}</th>
+										{results.map((result, index) => (
+											<th
+												key={`${result.pin.lat}-${result.pin.lon}`}
+												scope="col"
+											>
+												{"ABC"[index]} · {result.pin.name}
+												{leaders.some((r) => r === result) ? (
+													<span className="hue-site-besttag">{text.best}</span>
+												) : null}
+											</th>
+										))}
+									</tr>
+								</thead>
+								<tbody>
+									{rows.map((row) => (
+										<tr key={row.label}>
+											<th scope="row">{row.label}</th>
+											{results.map((result) => (
+												<td
+													key={`${result.pin.lon}:${result.pin.lat}`}
+													className="hue-site-num"
+												>
+													{row.cell(result)}
+												</td>
+											))}
+										</tr>
 									))}
-								</tr>
-							</thead>
-							<tbody>
-								{rows.map((row) => (
-									<tr key={row.label}>
-										<th scope="row">{row.label}</th>
+									<tr className="hue-site-total">
+										<th scope="row">{text.score}</th>
 										{results.map((result) => (
 											<td
-												key={`${result.pin.lon}:${result.pin.lat}`}
-												className="hue-site-num"
+												key={`score-${result.pin.lat}-${result.pin.lon}`}
+												className={
+													leaders.some((r) => r === result)
+														? "hue-site-num is-best"
+														: "hue-site-num"
+												}
 											>
-												{row.cell(result)}
+												{decimals(result.score, 2)}
 											</td>
 										))}
 									</tr>
-								))}
-								<tr className="hue-site-total">
-									<th scope="row">{text.score}</th>
-									{results.map((result) => (
-										<td
-											key={`score-${result.pin.lat}-${result.pin.lon}`}
-											className={
-												leaders.some((r) => r === result)
-													? "hue-site-num is-best"
-													: "hue-site-num"
-											}
-										>
-											{decimals(result.score, 2)}
-										</td>
-									))}
-								</tr>
-							</tbody>
-						</table>
+								</tbody>
+							</table>
+						</div>
+						<SiteRadarChart results={results} />
 					</div>
-					<p className="hue-hint">
-						{text.percentileHint}{" "}
-						{locale === "vi"
-							? "Gần biên, diện tích vẫn tính cả vòng nhưng không có điểm và đường ngoài Huế."
-							: "Near the boundary, area covers the whole circle but points and roads outside Huế are unavailable."}
-					</p>
 					{sampleSize ? (
 						<p className="hue-hint">{text.sampleNote(sampleSize)}</p>
 					) : null}
@@ -886,6 +884,16 @@ export const SiteComparison = memo(function SiteComparison({
 
 			<details className="hue-site-method">
 				<summary>{text.sources}</summary>
+				<p className="hue-site-disclosure">
+					{locale === "vi"
+						? disclosure
+						: "Screening index; OSM 3 Dec 2026, Overture 18 Nov 2026; population from the 2025 administrative reorganisation profiles"}
+				</p>
+				<p className="hue-hint">{text.tableHint}</p>
+				<p className="hue-hint">{text.pinsNote}</p>
+				<p className="hue-hint">
+					{text.percentileHint} {text.boundaryNote}
+				</p>
 				<dl>
 					{text.method.map(([term, body]) => (
 						<div key={term}>

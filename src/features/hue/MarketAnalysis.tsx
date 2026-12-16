@@ -19,6 +19,7 @@ import {
 	removeMarketHeat,
 	setMarketHeatVisible,
 } from "./competition";
+import { RadiusBreakdownChart } from "./HueCharts";
 import { fill } from "./hue-workspace-copy";
 import { formatDistance } from "./map-tools";
 import type { Data, PointMode, Selection } from "./model";
@@ -46,6 +47,7 @@ const copy = {
 			"Chưa có điểm nào trong phạm vi đang chọn nên lớp nhiệt trống. Đổi địa bàn, bộ lọc hoặc ngành để xem vùng khác.",
 		mapCount: "Đang vẽ {count} điểm",
 		poisOff: "Lớp POI đang tắt nên bản đồ nhiệt không hiện.",
+		breakdownHeading: "Cơ cấu trong vòng bán kính",
 		centresHeading: "Tâm khảo sát",
 		centresEmpty:
 			"Chưa có tâm khảo sát. Đặt tâm bằng công cụ bản đồ, sau đó chọn ngành ở trên.",
@@ -95,6 +97,7 @@ const copy = {
 			"No points fall in the current scope, so the heat layer is empty. Change the ward, the filter or the industry.",
 		mapCount: "Drawing {count} points",
 		poisOff: "The POI layer is off, so no heat is drawn.",
+		breakdownHeading: "Composition of the circle",
 		centresHeading: "Survey centres",
 		centresEmpty:
 			"No survey centre yet. Place one with the map tools, then pick an industry above.",
@@ -403,6 +406,14 @@ export function MarketAnalysis({
 												})}
 											</p>
 										) : null}
+										<h5>{text.breakdownHeading}</h5>
+										<div className="hue-market-breakdown">
+											<RadiusBreakdownChart
+												data={raw}
+												center={analysis.center}
+												radiusKm={analysis.radiusKm}
+											/>
+										</div>
 										{shownList.length ? (
 											<>
 												<h5>{text.listHeading}</h5>
