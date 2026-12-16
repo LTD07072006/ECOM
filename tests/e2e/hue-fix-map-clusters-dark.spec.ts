@@ -135,6 +135,36 @@ async function cameraZoom(page: Page, wanted: number) {
 		.toBeCloseTo(wanted, 1);
 }
 
+test("Huế waits for the linked camera before allowing a share", async ({
+	browser,
+}) => {
+	const { context, page, guard } = await freshContext(browser, {
+		width: 1366,
+		height: 768,
+	});
+	let release!: () => void;
+	const boundaries = new Promise<void>((resolve) => {
+		release = resolve;
+	});
+	await page.route(/\/hue\/(city|wards)\.geojson$/, async (route) => {
+		await boundaries;
+		await route.continue();
+	});
+	try {
+		await openMap(page, 16);
+		const share = page.getByRole("button", {
+			name: "Chia sẻ trạng thái bản đồ",
+		});
+		await expect(share).toBeDisabled({ timeout: 1500 });
+		release();
+		await cameraZoom(page, 16);
+		await expectClean(guard);
+	} finally {
+		release();
+		await context.close();
+	}
+});
+
 type Sample = {
 	width: number;
 	height: number;
@@ -291,14 +321,17 @@ for (const size of sizes) {
 			// Positive control: the same detector must see the badges when close.
 			await openMap(page, 16);
 			await cameraZoom(page, 16);
-			await expect
-				.poll(async () => (await sampleMap(page)).companies)
-				.toBeGreaterThan(0.002);
-			const near16 = await sampleMap(page);
-			expect(
-				near16.companies,
-				`z16: the company badges paint ${(near16.companies * 100).toFixed(3)}% of the band`,
-			).toBeGreaterThan(0.002);
+			// The SDK can fade badges out and back in while it places labels.
+			// Require two consecutive passing samples, not a single transient peak.
+			await expect(async () => {
+				for (let frame = 0; frame < 2; frame++) {
+					const near16 = await sampleMap(page);
+					expect(
+						near16.companies,
+						`z16: the company badges paint ${(near16.companies * 100).toFixed(3)}% of the band`,
+					).toBeGreaterThan(0.002);
+				}
+			}).toPass({ timeout: 10_000 });
 			expect(
 				core13.companies,
 				`z13.5: ${(core13.companies * 100).toFixed(1)}% of the core is company purple, so the 968 rings still blanket it`,

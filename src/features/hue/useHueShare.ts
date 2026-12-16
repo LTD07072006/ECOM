@@ -25,8 +25,8 @@ import {
 	shareCopy,
 	shareUrl,
 } from "./share-state";
-import { featureProperties } from "./workspace-data";
 import { studyKey, studyScope } from "./studies/study";
+import { featureProperties } from "./workspace-data";
 
 /** The slice of the WeMap instance the camera needs; `WemapMap` fits as is. */
 export type ShareMapView = {
@@ -78,6 +78,7 @@ type PendingSelection = {
 };
 
 export type HueShare = {
+	restoringCamera: boolean;
 	/** Link for the current state; the camera appears only after `share`. */
 	href: string;
 	status: ShareStatus;
@@ -303,7 +304,8 @@ export function useHueShare({
 	}, [href, shared, consent, state.selection, data]);
 
 	const share = useCallback(async (): Promise<ShareStatus> => {
-		const captured = cameraFromMap(map) ?? camera;
+		// Never replace the linked view with the temporary city overview during startup.
+		const captured = pendingCamera ?? cameraFromMap(map) ?? camera;
 		setCamera(captured);
 		setConsent(
 			centersKey(
@@ -328,7 +330,7 @@ export function useHueShare({
 			setStatus("failed");
 			return "failed";
 		}
-	}, [camera, map]);
+	}, [camera, map, pendingCamera]);
 
 	const notices = [
 		invalidParams ? copy.invalidParams : null,
@@ -336,6 +338,7 @@ export function useHueShare({
 	].filter((entry): entry is string => Boolean(entry));
 
 	return {
+		restoringCamera: pendingCamera !== null,
 		href: shareUrl(
 			href ?? (typeof window === "undefined" ? "/hue" : window.location.href),
 			shared,
