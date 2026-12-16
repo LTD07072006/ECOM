@@ -9,6 +9,7 @@ import {
 	type StudyAiAnswer,
 	type StudyAiPage,
 	askStudyAi,
+	publicIds,
 	readStudyAiRequest,
 	studyAiMaxQuestion,
 	studyAiPageLabel,
@@ -135,6 +136,8 @@ export function StudyAI({
 	const [error, setError] = useState<string | null>(null);
 	const [panel, setPanel] = useState<"explain" | "sources" | null>(null);
 	const format = nf(locale);
+	const privateScope =
+		publicIds(scope.centers, data).length !== scope.centers.length;
 
 	async function submit(event: React.FormEvent<HTMLFormElement>) {
 		event.preventDefault();
@@ -187,6 +190,13 @@ export function StudyAI({
 
 			<div id="study-ai-body" hidden={!open}>
 				<p className="study-ai-note">{text.note}</p>
+				{privateScope && (
+					<p role="status">
+						{locale === "vi"
+							? "Có tâm riêng. Không gửi bất kỳ tâm nào để tránh nhầm A/B. AI chỉ nhận địa bàn và số liệu tài chính nếu đồng ý."
+							: "A center is private. All centers stay local to preserve A/B labels. AI can use wards and consented finance only."}
+					</p>
+				)}
 
 				<label className="study-ai-consent">
 					<input

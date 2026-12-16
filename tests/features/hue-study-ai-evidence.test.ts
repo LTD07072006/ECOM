@@ -752,6 +752,14 @@ describe("published Huế layers", () => {
 		});
 		expect(narrow.centers[0]).toMatchObject({ pois: 8, industry: 1 });
 		expect(narrow.centers[1]).toMatchObject({ pois: 377, industry: 41 });
+		expect(
+			buildStudyEvidence({
+				page: "customers",
+				locale: "vi",
+				data,
+				scope: { ...scope, centers: [B], industry: "tourism", radiusKm: 0.5 },
+			}).centers[0].industry,
+		).toBe(11);
 	});
 
 	test("resolves the two public example centres to their published ids", () => {

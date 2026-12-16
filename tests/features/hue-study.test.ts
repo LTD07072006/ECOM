@@ -31,6 +31,8 @@ test("ward radius is not a center, even after investigating other sites", () => 
 		radiusKm: 5,
 	});
 	expect(studyScope("", previous)).toEqual(previous);
+	expect(studyScope("?radius=20").radiusKm).toBe(20);
+	expect(studyScope("?radius=0.05").radiusKm).toBe(0.05);
 });
 test("private points stay out of map links until requested", () => {
 	const scope = { ...studyScope(""), centers: demoCenters, wards: ["19789"] };

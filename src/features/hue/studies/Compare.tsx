@@ -13,7 +13,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import "../../app/styles/hue-charts.css";
+
 import { formatNumber } from "../../../lib/i18n";
 import {
 	blankFinance,

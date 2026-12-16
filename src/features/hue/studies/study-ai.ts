@@ -16,7 +16,7 @@ import { type Coordinates, coordinatesOf, pointProperties } from "../points";
 import type { Data } from "../model";
 import { demoCenters } from "./study";
 import { redactPii } from "../../ai/investor-chat-intent";
-function publicIds(centers: Coordinates[], data?: Data) {
+export function publicIds(centers: Coordinates[], data?: Data) {
 	const ids: string[] = [];
 	for (const center of centers) {
 		const demo = demoCenters.findIndex(
@@ -45,10 +45,12 @@ function publicIds(centers: Coordinates[], data?: Data) {
 	return ids;
 }
 export function safeQuestion(text: string) {
-	return redactPii(text).sanitized.replace(
-		/[-+]?\d{1,3}[.,]\d{3,}\s*[,;/ ]+\s*[-+]?\d{1,3}[.,]\d{3,}/g,
-		"[location]",
-	);
+	return redactPii(text)
+		.sanitized.replace(
+			/[-+]?\d{1,3}[.,]\d{3,}\s*[,;/ ]+\s*[-+]?\d{1,3}[.,]\d{3,}/g,
+			"[location]",
+		)
+		.replace(/[-+]?\d{1,3}[.,]\d{4,}/g, "[location]");
 }
 
 /* ------------------------------------------------------------------- pages */
@@ -165,6 +167,8 @@ export type StudyAiFinanceLine = {
 	paybackMonths: number | null;
 	/** Rent the site can still pay while the typed orders break even. */
 	rentCeiling: number | null;
+	rent?: number;
+	headroom?: number;
 	problem: null | "inputs" | "contribution" | "days";
 };
 

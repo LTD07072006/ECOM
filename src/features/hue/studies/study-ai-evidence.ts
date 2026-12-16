@@ -50,6 +50,7 @@ const nf = (locale: Locale) =>
 		maximumFractionDigits: 2,
 	});
 
+import { matchesIndustry } from "../competition";
 const labels = ["A", "B", "C"];
 
 /* ------------------------------------------------------------------ centres */
@@ -176,12 +177,14 @@ export function studyAiFinanceLines(
 		if (contribution <= 0)
 			return { ...line, monthlyFixed, problem: "contribution" };
 		const breakEvenOrdersPerDay = Math.ceil(
-			monthlyFixed / contribution / entry.days,
+			monthlyFixed / (contribution * entry.days),
 		);
 		const monthlySurplus =
 			contribution * entry.orders * entry.days - monthlyFixed;
 		return {
 			label: line.label,
+			rent: entry.rent,
+			headroom: monthlySurplus,
 			monthlyFixed,
 			contributionPerOrder: contribution,
 			breakEvenOrdersPerDay,
@@ -296,7 +299,7 @@ function centerEvidence(
 			entry.pois += 1;
 			const props = pointProperties(feature);
 			if (props.name.trim()) entry.namedPois += 1;
-			if (props.kind === scope.industry) entry.industry += 1;
+			if (matchesIndustry(feature, scope.industry)) entry.industry += 1;
 		}
 		for (const feature of data.companies.features) {
 			const props = pointProperties(feature);
@@ -512,7 +515,8 @@ export function numbersIn(text: string): number[] {
 		const raw = match[0];
 		const plain = Number(raw.replace(/[.,]/g, ""));
 		if (Number.isFinite(plain)) values.push(plain);
-		if (/^-?\d+[.,]\d+$/.test(raw)) {
+		if (/^-?\d+[.,]\d+$/.test(raw) && !/^\d{1,3}[.,]\d{3}$/.test(raw)) {
+			values.pop();
 			const decimal = Number(raw.replace(",", "."));
 			if (Number.isFinite(decimal)) values.push(decimal);
 		}
@@ -576,13 +580,10 @@ export function checkStudyAnswer(input: {
 
 	const withoutUrls = text.replace(urlPattern, " ");
 	const allowed = evidenceNumbers(evidence);
+	for (const c of evidence.centers) allowed.push(c.radiusKm * 1000);
 	const near = (value: number) =>
 		allowed.some((candidate) => {
-			const scaled = [candidate, candidate * 1000, candidate / 1000];
-			return scaled.some(
-				(option) =>
-					Math.abs(option - value) <= Math.max(1e-6, Math.abs(option) * 1e-6),
-			);
+			return Math.abs(candidate - value) <= 1e-6;
 		});
 	for (const value of numbersIn(withoutUrls))
 		if (!near(value))

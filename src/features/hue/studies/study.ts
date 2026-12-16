@@ -107,7 +107,7 @@ export function studyScope(
 			: [],
 		industry: industry && isIndustry(industry) ? industry : "cafe",
 		radiusKm:
-			radius && Number.isFinite(radius) && radius >= 0.25 && radius <= 15
+			radius && Number.isFinite(radius) && radius >= 0.05 && radius <= 50
 				? radius
 				: 0.5,
 	};
