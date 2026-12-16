@@ -50,6 +50,7 @@ import {
 	studyAiMaxWards,
 	studyAiMinRadiusKm,
 	studyAiPages,
+	safeQuestion,
 } from "./study-ai";
 
 /* ------------------------------------------------------------------- input */
@@ -77,14 +78,7 @@ export const studyAiBodySchema = z.object({
 	consent: z.boolean(),
 	scope: z.object({
 		wards: z.array(z.string().regex(/^\d{5}$/)).max(studyAiMaxWards),
-		centers: z
-			.array(
-				z.object({
-					lon: z.number().min(-180).max(180),
-					lat: z.number().min(-90).max(90),
-				}),
-			)
-			.max(studyAiMaxCenters),
+		centers: z.array(z.string().min(1).max(120)).max(studyAiMaxCenters),
 		industry: z.enum(studyAiIndustries),
 		radiusKm: z
 			.number()
@@ -379,7 +373,7 @@ export async function answerStudyQuestion(
 	if (!request.consent) return fallback("no-consent");
 	if (!input.allowAi) return fallback("unavailable");
 
-	const managed = await settings().catch(() => null);
+	const managed = await settings().catch(() => []);
 	const plan = planStudyAiProvider(envMap, managed);
 	if (plan.kind === "none") return fallback("unavailable");
 
@@ -395,7 +389,7 @@ export async function answerStudyQuestion(
 			messages: [
 				{
 					role: "user",
-					content: `LOCALE: ${locale}\nPAGE: ${request.page}\nQUESTION: ${redacted.sanitized}\n\nEVIDENCE JSON:\n${JSON.stringify(evidence)}`,
+					content: `LOCALE: ${locale}\nPAGE: ${request.page}\nQUESTION: ${safeQuestion(redacted.sanitized)}\n\nEVIDENCE JSON:\n${JSON.stringify(evidence)}`,
 				},
 			],
 			anonymous: input.anonymous,
@@ -418,9 +412,9 @@ export async function answerStudyQuestion(
 				check.citations.length > 0 ? check.citations : evidence.citations,
 			actions,
 			evidence,
-			dataGaps: [...new Set([...evidence.dataGaps, ...reply.output.dataGaps])],
+			dataGaps: evidence.dataGaps,
 			warnings,
-			followUps: reply.output.suggestedFollowUps,
+			followUps: [],
 		};
 	} catch {
 		return fallback("outage");

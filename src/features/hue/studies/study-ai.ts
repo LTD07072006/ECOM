@@ -12,7 +12,44 @@
  */
 import type { Locale } from "../../../lib/i18n/locale";
 import type { Industry } from "../competition";
-import type { Coordinates } from "../points";
+import { type Coordinates, coordinatesOf, pointProperties } from "../points";
+import type { Data } from "../model";
+import { demoCenters } from "./study";
+import { redactPii } from "../../ai/investor-chat-intent";
+function publicIds(centers: Coordinates[], data?: Data) {
+	const ids: string[] = [];
+	for (const center of centers) {
+		const demo = demoCenters.findIndex(
+			(p) => p.lon === center.lon && p.lat === center.lat,
+		);
+		if (demo >= 0) {
+			ids.push(["node/13764151602", "node/9852477504"][demo]);
+			continue;
+		}
+		const match = (f: GeoJSON.Feature) => {
+			const p = coordinatesOf(f);
+			return (
+				p?.lon === center.lon &&
+				p.lat === center.lat &&
+				!!pointProperties(f).name
+			);
+		};
+		const f =
+			data?.pois?.features.find(match) ??
+			data?.companies?.features.find(
+				(p) => match(p) && pointProperties(p).sample,
+			);
+		if (!f) return [];
+		ids.push(pointProperties(f).id);
+	}
+	return ids;
+}
+export function safeQuestion(text: string) {
+	return redactPii(text).sanitized.replace(
+		/[-+]?\d{1,3}[.,]\d{3,}\s*[,;/ ]+\s*[-+]?\d{1,3}[.,]\d{3,}/g,
+		"[location]",
+	);
+}
 
 /* ------------------------------------------------------------------- pages */
 
@@ -292,7 +329,8 @@ export function studyAiMapHref(scope: StudyAiScope): string {
 		.filter(
 			(center) => Number.isFinite(center.lon) && Number.isFinite(center.lat),
 		)
-		.slice(0, studyAiMaxCenters);
+		.filter((c) => publicIds([c]).length > 0)
+		.slice(0, 2);
 	const radius = Number.isFinite(scope.radiusKm)
 		? Math.min(Math.max(scope.radiusKm, studyAiMinRadiusKm), studyAiMaxRadiusKm)
 		: studyAiMinRadiusKm;
@@ -461,12 +499,20 @@ export type StudyAiReply =
 export async function askStudyAi(
 	request: StudyAiRequest,
 	fetchImpl: typeof fetch = fetch,
+	data?: Data,
 ): Promise<StudyAiReply> {
 	try {
 		const response = await fetchImpl("/api/hue/study-ai", {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify(request),
+			body: JSON.stringify({
+				...request,
+				question: safeQuestion(request.question),
+				scope: {
+					...request.scope,
+					centers: publicIds(request.scope.centers, data),
+				},
+			}),
 		});
 		if (!response.ok)
 			return {

@@ -1,9 +1,14 @@
 import { chatAccess } from "../../../../features/ai/investor-chat";
 import {
 	answerStudyQuestion,
+	publishedStudyData,
 	studyAiBodySchema,
 } from "../../../../features/hue/studies/study-ai-server";
-import { projectIdentity } from "../../../../features/portal/identity";
+import { chatPermissions } from "../../../../features/ai/chat-permissions";
+import {
+	coordinatesOf,
+	pointProperties,
+} from "../../../../features/hue/points";
 import { boundedQuery, observeApi } from "../../../../lib/api-operations";
 import { error, json, readBoundedJson } from "../../../../lib/http";
 
@@ -33,10 +38,27 @@ export function POST(request: Request) {
 					"Cần một câu hỏi hợp lệ (tối đa 500 ký tự) và phạm vi Huế hợp lệ.",
 					400,
 				);
-			const identity = await projectIdentity(request);
-			const access = await chatAccess(identity === null);
+			const { identity, allowAi } = await chatPermissions(request);
+			const access =
+				allowAi && parsed.data.consent
+					? await chatAccess(identity === null)
+					: "unavailable";
+			const layers = await publishedStudyData().catch(() => null);
+			if (!layers) return error("Missing Huế layers.", 503);
+			const centers = [];
+			for (const id of parsed.data.scope.centers) {
+				const f =
+					layers.pois.features.find((p) => p.properties?.id === id) ??
+					layers.companies.features.find(
+						(p) => p.properties?.id === id && pointProperties(p).sample,
+					);
+				const p = f && coordinatesOf(f);
+				if (!p || !f || !pointProperties(f).name)
+					return error("Unknown public point.", 400);
+				centers.push(p);
+			}
 			const data = await answerStudyQuestion({
-				request: parsed.data,
+				request: { ...parsed.data, scope: { ...parsed.data.scope, centers } },
 				allowAi: access !== "unavailable",
 				anonymous: identity === null,
 				signal: request.signal,

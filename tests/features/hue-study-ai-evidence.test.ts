@@ -126,7 +126,7 @@ describe("study ai request schema", () => {
 		consent: true,
 		scope: {
 			wards: ["19789"],
-			centers: [A],
+			centers: ["node/13764151602"],
 			industry: "cafe",
 			radiusKm: 0.5,
 		},
@@ -146,6 +146,7 @@ describe("study ai request schema", () => {
 	test("refuses a radius, a ward code, a centre count or a question outside the bound", () => {
 		const bad = (patch: Record<string, unknown>) =>
 			studyAiBodySchema.safeParse({ ...base, ...patch }).success;
+		expect(bad({ scope: { ...base.scope, centers: [A] } })).toBe(false);
 		expect(bad({ scope: { ...base.scope, radiusKm: 0.01 } })).toBe(false);
 		expect(bad({ scope: { ...base.scope, radiusKm: 60 } })).toBe(false);
 		expect(bad({ scope: { ...base.scope, wards: ["1978"] } })).toBe(false);

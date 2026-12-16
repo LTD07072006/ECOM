@@ -165,7 +165,7 @@ describe("study ai links", () => {
 	test("opens the published survey link when centres exist", () => {
 		const href = studyAiMapHref(scope);
 		expect(href).toBe(
-			"/hue?survey=107.5616013,16.4539007;107.5983449,16.4695754;107.58,16.46&radius=0.5",
+			"/hue?survey=107.5616013,16.4539007;107.5983449,16.4695754&radius=0.5",
 		);
 	});
 
@@ -294,6 +294,8 @@ describe("study ai response", () => {
 		if (ok.ok) expect(ok.answer.model).toBe("custom-a/glm-5.3");
 		expect(calls[0]?.url).toBe("/api/hue/study-ai");
 		expect(calls[0]?.body).not.toContain("notes");
+		expect(calls[0]?.body).not.toContain("107.58");
+		expect(calls[0]?.body).not.toContain('"lon"');
 
 		const limited = await askStudyAi(
 			request,

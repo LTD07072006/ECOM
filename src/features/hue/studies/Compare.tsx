@@ -920,6 +920,8 @@ export function Compare({
 
 	const removeSite = useCallback(
 		(index: number) => {
+			setDrafts((rows) => rows.filter((_, at) => at !== index));
+			setScenarios((rows) => rows.filter((_, at) => at !== index));
 			updateRef.current({
 				centers: sites.filter((_, at) => at !== index),
 			});
@@ -968,47 +970,53 @@ export function Compare({
 	/* --------------------------------------------------------------- render */
 
 	return (
-		<div className="hue-compare">
+		<div className="study-compare">
 			<div className="study-grid">
-				<div className="hue-compare-maps hue-compare-noprint">
+				<div className="study-compare-maps study-compare-noprint">
 					{panes.map((center, index) => (
 						<div
-							className="hue-compare-pane"
+							className="study-compare-pane"
 							key={index === 0 ? "pane-a" : "pane-b"}
 						>
-							<div className="hue-compare-pane-head">
-								<span className="hue-compare-pane-label">
+							<div className="study-compare-pane-head">
+								<span className="study-compare-pane-label">
 									{index === 0 ? text.paneA : text.paneB} · {letters[index]} ·{" "}
 									{km(scope.radiusKm)}
 								</span>
 							</div>
-							{center ? (
-								<div className="hue-compare-map">
+							{center || index === 0 ? (
+								<div className="study-compare-map">
 									<StudyMap
 										data={mapData}
 										onlineBasemap={onlineBasemap}
-										centers={[center]}
+										centers={center ? [center] : []}
 										radiusKm={scope.radiusKm}
 										focus={center}
 										zoom={zoom}
 										mapMode={mapMode}
+										onMapModeChange={setMapMode}
+										pinOffset={index}
 										pointMode={pointMode}
 										visible={visible}
 										onMapReady={index === 0 ? readyA : readyB}
-										onMovePin={(_pin, point) => moveSite(index, point)}
+										onMovePin={
+											center
+												? (_pin, point) => moveSite(index, point)
+												: undefined
+										}
 										onPick={picking ? addSite : undefined}
 										label={`${text.site} ${letters[index]} · ${index === 0 ? text.paneA : text.paneB}`}
 									/>
 								</div>
 							) : (
-								<p className="hue-compare-placeholder">{text.addSecond}</p>
+								<p className="study-compare-placeholder">{text.addSecond}</p>
 							)}
 						</div>
 					))}
 				</div>
 
-				<section className="study-panel hue-compare-noprint">
-					<h2 className="hue-compare-panel-title">{text.controls}</h2>
+				<section className="study-panel study-compare-noprint">
+					<h2 className="study-compare-panel-title">{text.controls}</h2>
 					<div className="study-actions">
 						<button
 							type="button"
@@ -1049,7 +1057,7 @@ export function Compare({
 					<p className="hue-hint">{text.pickNote}</p>
 					<p className="hue-hint">{text.frameHint}</p>
 
-					<fieldset className="hue-compare-fieldset">
+					<fieldset className="study-compare-fieldset">
 						<legend>{text.radius}</legend>
 						<div className="study-actions">
 							{radiusChoices.map((choice) => (
@@ -1067,9 +1075,9 @@ export function Compare({
 						{!scoreable && <p className="hue-hint">{text.radiusScored}</p>}
 					</fieldset>
 
-					<fieldset className="hue-compare-fieldset">
+					<fieldset className="study-compare-fieldset">
 						<legend>{text.industry}</legend>
-						<label className="hue-compare-field">
+						<label className="study-compare-field">
 							<span>{text.industry}</span>
 							<select
 								value={scope.industry}
@@ -1088,9 +1096,9 @@ export function Compare({
 						</label>
 					</fieldset>
 
-					<fieldset className="hue-compare-fieldset">
+					<fieldset className="study-compare-fieldset">
 						<legend>{text.layers}</legend>
-						<label className="hue-compare-check">
+						<label className="study-compare-check">
 							<input
 								type="checkbox"
 								checked={showCompetition}
@@ -1098,7 +1106,7 @@ export function Compare({
 							/>
 							<span>{text.competition}</span>
 						</label>
-						<label className="hue-compare-check">
+						<label className="study-compare-check">
 							<input
 								type="checkbox"
 								checked={showAmenities}
@@ -1106,7 +1114,7 @@ export function Compare({
 							/>
 							<span>{text.amenities}</span>
 						</label>
-						<label className="hue-compare-check">
+						<label className="study-compare-check">
 							<input
 								type="checkbox"
 								checked={showCompanies}
@@ -1114,7 +1122,7 @@ export function Compare({
 							/>
 							<span>{text.companies}</span>
 						</label>
-						<label className="hue-compare-check">
+						<label className="study-compare-check">
 							<input
 								type="checkbox"
 								checked={showRoads && Boolean(data.roads)}
@@ -1129,7 +1137,7 @@ export function Compare({
 							</button>
 						)}
 						{!data.roads && <p className="hue-hint">{text.roadsNote}</p>}
-						<label className="hue-compare-check">
+						<label className="study-compare-check">
 							<input
 								type="checkbox"
 								checked={heat}
@@ -1139,7 +1147,7 @@ export function Compare({
 						</label>
 					</fieldset>
 
-					<fieldset className="hue-compare-fieldset">
+					<fieldset className="study-compare-fieldset">
 						<legend>{text.mode}</legend>
 						<div className="study-actions">
 							{modeChoices.map((mode) => (
@@ -1155,13 +1163,13 @@ export function Compare({
 						</div>
 					</fieldset>
 
-					<fieldset className="hue-compare-fieldset">
+					<fieldset className="study-compare-fieldset">
 						<legend>{text.sites}</legend>
 						{sites.length === 0 && <p className="hue-hint">{text.addSecond}</p>}
-						<ol className="hue-compare-sites">
+						<ol className="study-compare-sites">
 							{sites.map((site, index) => (
 								<li key={`${letters[index]}-${site.lon}-${site.lat}`}>
-									<div className="hue-compare-site-head">
+									<div className="study-compare-site-head">
 										<strong>
 											{letters[index]} ·{" "}
 											{formatNumber(locale, site.lat, {
@@ -1180,8 +1188,8 @@ export function Compare({
 											{text.remove}
 										</button>
 									</div>
-									<div className="hue-compare-site-grid">
-										<label className="hue-compare-field">
+									<div className="study-compare-site-grid">
+										<label className="study-compare-field">
 											<span>{text.lat}</span>
 											<input
 												type="number"
@@ -1195,7 +1203,7 @@ export function Compare({
 												}
 											/>
 										</label>
-										<label className="hue-compare-field">
+										<label className="study-compare-field">
 											<span>{text.lon}</span>
 											<input
 												type="number"
@@ -1210,7 +1218,7 @@ export function Compare({
 											/>
 										</label>
 									</div>
-									<div className="study-actions hue-compare-nudge">
+									<div className="study-actions study-compare-nudge">
 										<button
 											type="button"
 											aria-label={`${text.nudgeUp} ${letters[index]}`}
@@ -1255,8 +1263,8 @@ export function Compare({
 				</section>
 			</div>
 
-			<section className="study-section" aria-labelledby="hue-compare-table">
-				<h2 id="hue-compare-table">{text.tableTitle}</h2>
+			<section className="study-section" aria-labelledby="study-compare-table">
+				<h2 id="study-compare-table">{text.tableTitle}</h2>
 				<p className="hue-hint">{text.tableHint}</p>
 				{!data.pois && <p className="hue-hint">{text.noPois}</p>}
 				<div className="study-table">
@@ -1394,8 +1402,11 @@ export function Compare({
 				<p className="hue-hint">{text.sparseNote}</p>
 			</section>
 
-			<section className="study-section" aria-labelledby="hue-compare-overlap">
-				<h2 id="hue-compare-overlap">{text.intersectionTitle}</h2>
+			<section
+				className="study-section"
+				aria-labelledby="study-compare-overlap"
+			>
+				<h2 id="study-compare-overlap">{text.intersectionTitle}</h2>
 				<p className="hue-hint">{text.intersectionHint}</p>
 				{pairs.length ? (
 					<div className="study-table">
@@ -1432,15 +1443,15 @@ export function Compare({
 			</section>
 
 			<section
-				className="study-section hue-compare-noprint"
-				aria-labelledby="hue-compare-radar"
+				className="study-section study-compare-noprint"
+				aria-labelledby="study-compare-radar"
 			>
-				<h2 id="hue-compare-radar">{text.radarTitle}</h2>
+				<h2 id="study-compare-radar">{text.radarTitle}</h2>
 				<p className="hue-hint">{text.radarHint}</p>
 				{sector ? (
-					<fieldset className="hue-compare-fieldset">
+					<fieldset className="study-compare-fieldset">
 						<legend>{text.weights}</legend>
-						<div className="hue-compare-weights">
+						<div className="study-compare-weights">
 							{(
 								[
 									["demand", text.demand],
@@ -1448,7 +1459,7 @@ export function Compare({
 									["access", text.access],
 								] as const
 							).map(([pillar, label]) => (
-								<label className="hue-compare-field" key={pillar}>
+								<label className="study-compare-field" key={pillar}>
 									<span>{label}</span>
 									<input
 										type="number"
@@ -1487,8 +1498,11 @@ export function Compare({
 				{radarResults && <SiteRadarChart results={radarResults} />}
 			</section>
 
-			<section className="study-section" aria-labelledby="hue-compare-finance">
-				<h2 id="hue-compare-finance">{text.financeTitle}</h2>
+			<section
+				className="study-section"
+				aria-labelledby="study-compare-finance"
+			>
+				<h2 id="study-compare-finance">{text.financeTitle}</h2>
 				<p className="hue-hint">{text.financeHint}</p>
 				<p className="hue-hint">
 					{fill(text.budgetNote, {
@@ -1498,7 +1512,7 @@ export function Compare({
 						)}%`,
 					})}
 				</p>
-				<div className="study-table hue-compare-noprint">
+				<div className="study-table study-compare-noprint">
 					<table>
 						<thead>
 							<tr>

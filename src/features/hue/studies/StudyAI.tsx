@@ -48,7 +48,7 @@ const copy: Record<Locale, Copy> = {
 		assistant: "Trợ lý AI",
 		show: "Mở trợ lý",
 		hide: "Ẩn trợ lý",
-		note: "Trợ lý chỉ nhận bảng tổng hợp của phạm vi đang chọn: phường, tâm A/B/C, số điểm và bán kính. Không gửi tọa độ riêng, ghi chú, câu trả lời khảo sát, số điện thoại hay email. Đừng nhập thông tin cá nhân.",
+		note: "Trợ lý chỉ nhận bảng tổng hợp của phạm vi đang chọn: phường, tâm A/B/C, số điểm và bán kính. Không gửi tọa độ riêng, ghi chú, câu trả lời khảo sát, số điện thoại hay email. Chỉ đối chiếu tâm trùng mốc công khai. Khi đồng ý, câu hỏi và số liệu tài chính đã nhập cũng được xử lý. Đừng nhập thông tin cá nhân.",
 		consent:
 			"Tôi đồng ý gửi bảng tổng hợp này tới nhà cung cấp AI đã cấu hình trên máy chủ.",
 		questionLabel: "Câu hỏi về phạm vi đang chọn",
@@ -77,7 +77,7 @@ const copy: Record<Locale, Copy> = {
 		assistant: "AI assistant",
 		show: "Open assistant",
 		hide: "Hide assistant",
-		note: "The assistant receives only the summary of the selected scope: wards, centres A/B/C, point counts and radius. No private coordinates, notes, survey answers, phone numbers or emails are sent. Do not type personal details.",
+		note: "The assistant receives only the summary of the selected scope: wards, centres A/B/C, point counts and radius. No private coordinates, notes, survey answers, phone numbers or emails are sent. Only exact public points are matched. Consent includes your question and entered financial figures. Do not type personal details.",
 		consent:
 			"I agree to send this summary to the AI provider configured on the server.",
 		questionLabel: "Question about the selected scope",
@@ -120,6 +120,7 @@ function Row({ label, value }: { label: string; value: string }) {
 }
 
 export function StudyAI({
+	data,
 	locale,
 	scope,
 	page,
@@ -151,7 +152,7 @@ export function StudyAI({
 		}
 		setPending(true);
 		setError(null);
-		const reply = await askStudyAi(payload);
+		const reply = await askStudyAi(payload, fetch, data);
 		setPending(false);
 		if (reply.ok) setAnswer(reply.answer);
 		else setError(reply.message);

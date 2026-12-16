@@ -21,6 +21,7 @@ type Props = Partial<Omit<MapProps, "visible">> & {
 	onMovePin?: (index: number, point: Coordinates) => void;
 	onPick?: (point: Coordinates) => void;
 	label?: string;
+	pinOffset?: number;
 };
 const empty: Coordinates[] = [];
 export function StudyMap({
@@ -37,6 +38,7 @@ export function StudyMap({
 	onMovePin,
 	onPick,
 	label,
+	pinOffset = 0,
 	...props
 }: Props) {
 	const [map, setMap] = useState<WemapMap | null>(null);
@@ -77,7 +79,7 @@ export function StudyMap({
 			centers.forEach(({ lon, lat }, i) => {
 				const element = document.createElement("span");
 				element.className = "study-pin";
-				element.textContent = String.fromCharCode(65 + i);
+				element.textContent = String.fromCharCode(65 + i + pinOffset);
 				const pin = new Marker({ element, draggable })
 					.setLngLat([lon, lat])
 					.addTo(map);
@@ -92,7 +94,7 @@ export function StudyMap({
 			closed = true;
 			for (const pin of markers) pin.remove();
 		};
-	}, [map, centers, radiusKm, draggable]);
+	}, [map, centers, radiusKm, draggable, pinOffset]);
 	const display = useMemo(() => {
 		const result = pointMode === "heat" ? data : namedMapPoints(data);
 		const companies = result.companies;

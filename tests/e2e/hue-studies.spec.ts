@@ -66,6 +66,24 @@ for (const [width, height, locale] of [
 						String(n),
 					);
 				await expect(page.locator(".study-pin")).toHaveCount(2);
+				await page.locator(".study-ai-toggle").click();
+				await page
+					.locator("#study-ai-question")
+					.fill("B có bao nhiêu quán cà phê trong 500 m?");
+				const pending = page.waitForResponse((r) =>
+					r.url().endsWith("/api/hue/study-ai"),
+				);
+				await page.locator(".study-ai-form button").click();
+				const result = await pending;
+				expect(result.status()).toBe(200);
+				const payload = result.request().postDataJSON();
+				expect(payload.consent).toBe(false);
+				expect(payload.scope.centers).toEqual([
+					"node/13764151602",
+					"node/9852477504",
+				]);
+				expect((await result.json()).data.aiUsed).toBe(false);
+				await expect(page.locator(".study-ai-text")).toContainText("41");
 			}
 			if (name === "atlas")
 				expect(

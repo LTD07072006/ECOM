@@ -1,26 +1,15 @@
 import { z } from "zod";
-import { resolveChatProvider } from "../../../../features/ai/client";
+import { chatPermissions as permissions } from "../../../../features/ai/chat-permissions";
 import {
 	chatAccess,
 	runInvestorChat,
 } from "../../../../features/ai/investor-chat";
-import { projectIdentity } from "../../../../features/portal/identity";
+
 import { boundedQuery, observeApi } from "../../../../lib/api-operations";
 import { error, json, readBoundedJson } from "../../../../lib/http";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
-
-async function permissions(request: Request) {
-	const identity = await projectIdentity(request);
-	const publicGlm =
-		!process.env.ECOM_AI_SETTINGS_DIR && resolveChatProvider() === "zai";
-	return {
-		identity,
-		allowAi:
-			publicGlm || identity !== null || process.env.ECOM_PUBLIC_AI_CHAT === "1",
-	};
-}
 
 export async function GET(request: Request) {
 	const { identity, allowAi } = await permissions(request);
