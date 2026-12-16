@@ -1286,6 +1286,8 @@ test("QA-smoke · all six tabs open on a 390×844 English phone", async ({
 			});
 			await expect(page.locator("h1")).not.toBeEmpty();
 
+			// Wait for the hydrated controls, including the heritage event picker.
+			await expect(page.locator("canvas").first()).toBeVisible();
 			// No layer may push the phone's page sideways.
 			expect(
 				await page.evaluate(
