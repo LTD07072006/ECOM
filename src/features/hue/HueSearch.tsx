@@ -4,10 +4,10 @@ import "../../app/styles/hue-search.css";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocale } from "../../lib/i18n/provider";
 import {
+	type QuickFilterId,
 	quickFilterCounts,
 	quickFilterEntries,
 	quickFilters,
-	type QuickFilterId,
 	searchResultSight,
 	searchRowGlyph,
 } from "./hue-quick-filters";
@@ -162,6 +162,7 @@ export function HueSearch({
 
 	const counts = useMemo(() => quickFilterCounts(data), [data]);
 	const opened = Boolean(query.trim() || scope || chip);
+	const [expanded, setExpanded] = useState(Boolean(initialQuery));
 
 	// A chip only ever searches points, so the 30 444-road index stays unbuilt
 	// while one is pressed.
@@ -280,6 +281,7 @@ export function HueSearch({
 
 	const pick = useCallback(
 		(entry: HueEntry) => {
+			setExpanded(false);
 			onSelect({ dataset: entry.dataset, feature: entry.feature });
 			setScope(undefined);
 			setQuery("");
@@ -299,6 +301,7 @@ export function HueSearch({
 	const pressChip = useCallback(
 		(id: QuickFilterId) => {
 			const next = chip === id ? null : id;
+			setExpanded(false);
 			if (onFilter) onFilter(next);
 			else setOwnChip(next);
 			setScope(undefined);
@@ -339,6 +342,7 @@ export function HueSearch({
 				return;
 			}
 			if (event.key === "Escape") {
+				setExpanded(false);
 				// Escape unwinds one step: the query first, then the pressed chip.
 				if (query.trim() || scope) clear();
 				else if (chip) pressChip(chip);
@@ -352,6 +356,10 @@ export function HueSearch({
 			className="hue-search"
 			aria-labelledby="hue-search-heading"
 			data-chip={chip ?? "none"}
+			onBlur={(event) => {
+				if (!event.currentTarget.contains(event.relatedTarget))
+					setExpanded(false);
+			}}
 			// The map group zooms on +, − and 0 and clears on Escape; a keystroke in
 			// the search box belongs to the box, never to the camera.
 			onKeyDown={(event) => event.stopPropagation()}
@@ -370,7 +378,9 @@ export function HueSearch({
 						type="search"
 						autoComplete="off"
 						role="combobox"
-						aria-expanded={result.rows.length > 0}
+						aria-expanded={expanded && result.rows.length > 0}
+						onFocus={() => setExpanded(true)}
+						onClick={() => setExpanded(true)}
 						aria-controls={
 							result.rows.length ? "hue-search-results" : undefined
 						}
@@ -382,6 +392,7 @@ export function HueSearch({
 						placeholder={t.placeholder}
 						value={query}
 						onChange={(event) => {
+							setExpanded(true);
 							setQuery(event.target.value);
 							setPage(1);
 							setActive(-1);
@@ -422,7 +433,7 @@ export function HueSearch({
 								type="button"
 								data-chip={option.id}
 								aria-pressed={pressed}
-								disabled={count === 0 || !loaded}
+								disabled={!pressed && (count === 0 || !loaded)}
 								onClick={() => pressChip(option.id)}
 							>
 								<span aria-hidden="true">{option.glyph}</span>
@@ -435,7 +446,7 @@ export function HueSearch({
 					})}
 				</div>
 			) : null}
-			<div className="hue-search-sheet" data-open={opened ? "true" : "false"}>
+			<div className="hue-search-sheet" data-open={expanded ? "true" : "false"}>
 				<p className="hue-search-status" id="hue-search-status" role="status">
 					{result.total > 0
 						? t.total(
