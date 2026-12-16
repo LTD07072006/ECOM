@@ -64,6 +64,7 @@ import {
 } from "./share-state";
 import { useHueDirections } from "./use-hue-directions";
 import { type FieldMode, useFieldwork } from "./useFieldwork";
+import { useHueQuickFilters } from "./useHueQuickFilters";
 import { useHueShare } from "./useHueShare";
 import { WardAnalysis } from "./WardAnalysis";
 import { WardControls } from "./WardControls";
@@ -386,6 +387,14 @@ export function HueWorkspace({
 		() => namedMapPoints(collections),
 		[collections],
 	);
+	// The five one-tap filters (spec §2.4): a view of the same named points, never
+	// a change to the survey, the ward limit or any analysis denominator.
+	const chips = useHueQuickFilters({
+		map,
+		data: displayed,
+		selection,
+		onDeselect: () => setSelection(null),
+	});
 	const shown = field ? defaultVisible : visible;
 	const pointScope = useMemo(() => {
 		if (
@@ -453,6 +462,9 @@ export function HueWorkspace({
 	});
 	useEffect(() => {
 		if (!selection) return;
+		// A catalogued sight keeps its own label point: the search lists Kỳ Đài and
+		// Lăng Tự Đức, and the published layer has no row to find them by.
+		if (selection.feature.properties?.discoveryOnly) return;
 		const id = selection.feature.properties?.id;
 		if (
 			!displayed[selection.dataset]?.features.some(
@@ -702,11 +714,6 @@ export function HueWorkspace({
 				data-placing={work.placing}
 			>
 				<form className="hue-rail" onSubmit={(event) => event.preventDefault()}>
-					<HueSearch
-						data={displayed}
-						visible={shown}
-						onSelect={selectFeature}
-					/>
 					{field && (
 						<div className="hue-panel hue-field-controls">
 							<p className="hue-hint">
@@ -975,7 +982,8 @@ export function HueWorkspace({
 						) : (
 							<HueMap
 								onlineBasemap={onlineBasemap}
-								data={displayed}
+								// A chip is a map-mode view; fieldwork keeps every painted point.
+								data={field ? displayed : chips.mapData}
 								visible={shown}
 								opacity={
 									field ? (work.gapActive ? 0.82 : 0.25) : wardFilters.opacity
@@ -987,6 +995,14 @@ export function HueWorkspace({
 								onMapReady={setMap}
 								pointMode={field ? "points" : poiMode}
 							>
+								<HueSearch
+									data={displayed}
+									visible={shown}
+									onSelect={selectFeature}
+									filter={field ? undefined : chips.filter}
+									onFilter={field ? undefined : chips.select}
+									showChips={!field}
+								/>
 								{!field && (
 									<details className="hue-toolbox">
 										<summary>
@@ -1065,7 +1081,7 @@ export function HueWorkspace({
 					</div>
 					{!field && (
 						<MarketLegend
-							data={displayed}
+							data={chips.mapData}
 							visible={shown}
 							hiddenCategories={pointFilters.hiddenCategories}
 							onCategories={(hiddenCategories) =>
@@ -1155,7 +1171,7 @@ export function HueWorkspace({
 				<ScopeStats
 					raw={collections}
 					data={mapData}
-					mapData={displayed}
+					mapData={chips.mapData}
 					selection={selection}
 					map={map}
 					onReset={resetScope}
@@ -1177,7 +1193,7 @@ export function HueWorkspace({
 					raw={territory}
 					restricted={scope.excludedCodes.length > 0}
 					data={mapData}
-					drawn={displayed.pois?.features.length ?? 0}
+					drawn={chips.mapData.pois?.features.length ?? 0}
 					industry={industryKind}
 					onIndustry={setIndustryKind}
 					mode={poiMode}
