@@ -203,9 +203,9 @@ export function PointMedia({
 	locale: Locale;
 }) {
 	const { id, kind } = pointProperties(feature);
-	const [failed, setFailed] = useState(false);
-	if (id && !failed && sightById(id))
-		return <SightPhoto id={id} eager onError={() => setFailed(true)} />;
+	const [failed, setFailed] = useState<string>();
+	if (id && failed !== id && sightById(id))
+		return <SightPhoto id={id} eager onError={() => setFailed(id)} />;
 	return <IndustryIllustration kind={kind} locale={locale} />;
 }
 

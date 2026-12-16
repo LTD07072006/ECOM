@@ -197,7 +197,12 @@ test.describe("intent prefetch (production router)", () => {
 			.getByRole("combobox", { name: "Language", exact: true })
 			.selectOption("vi");
 		await expect(page.locator("html")).toHaveAttribute("lang", "vi");
-		await page.locator(".site-secondary:not([open]) summary").click();
+		if (
+			!(await page
+				.locator(".site-secondary")
+				.evaluate((el) => el.hasAttribute("open")))
+		)
+			await page.locator(".site-secondary summary").click();
 		await guideLink.click();
 		await expect(
 			page.getByRole("heading", {
@@ -226,7 +231,12 @@ test.describe("intent prefetch (production router)", () => {
 		await page
 			.getByRole("combobox", { name: "Language", exact: true })
 			.selectOption("ja");
-		await page.locator(".site-secondary:not([open]) summary").click();
+		if (
+			!(await page
+				.locator(".site-secondary")
+				.evaluate((el) => el.hasAttribute("open")))
+		)
+			await page.locator(".site-secondary summary").click();
 		await link.click();
 		await expect(page).toHaveURL((url) => url.pathname === "/site-visit");
 		await expect(page).toHaveTitle("ベトナム市場情報");

@@ -40,6 +40,10 @@
 	justify-content: space-between;
 	margin-block-end: 1rem;
 }
+.study-actions > label {
+	min-inline-size: 0;
+	max-inline-size: 100%;
+}
 .study-heading h1 {
 	margin: 0;
 }

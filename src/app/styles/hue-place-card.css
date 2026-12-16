@@ -32,6 +32,27 @@
 	border-radius: 8px;
 }
 
+.hue-detail-head:has(.hue-place-card) {
+	max-block-size: calc(100% - 3.25rem);
+	overflow-y: auto;
+}
+.hue-detail[data-sheet="collapsed"] .hue-detail-head {
+	max-block-size: 100%;
+}
+.hue-detail-head .hue-place-cover {
+	block-size: 3.25rem;
+}
+.hue-detail-head .hue-place-cover :is(img, svg) {
+	block-size: 2.875rem;
+	object-fit: cover;
+}
+.hue-detail-head .hue-place-cover figcaption {
+	display: none;
+}
+.hue-detail-head .hue-place-card {
+	margin-block-end: 0.25rem;
+	gap: 0.25rem;
+}
 /* The collapsed phone pill is a heading and nothing else: the cover comes back
    with the first step up. */
 @media (max-width: 63.999rem) {
@@ -97,6 +118,10 @@
 	cursor: pointer;
 }
 
+.hue-detail-head .hue-place-action {
+	padding-inline: 0.32rem;
+	min-height: 1.85rem;
+}
 .hue-place-action:hover {
 	background: var(--lane-teal-tint);
 }

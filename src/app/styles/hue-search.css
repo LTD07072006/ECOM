@@ -10,7 +10,7 @@
 	inset-inline-start: 0.5rem;
 	display: grid;
 	gap: 0.375rem;
-	inline-size: min(44rem, calc(100% - 1rem));
+	inline-size: min(50rem, calc(100% - 1rem));
 	min-inline-size: 0;
 	/* A long query or a long place name must never widen the canvas. */
 	overflow: hidden;
@@ -125,7 +125,7 @@
 	align-items: center;
 	gap: 0.3rem;
 	min-block-size: var(--control-minor, 36px);
-	padding-inline: 0.625rem;
+	padding-inline: 0.375rem;
 	font: inherit;
 	font-size: 0.8125rem;
 	font-weight: 600;
@@ -299,7 +299,7 @@
 @media (max-width: 40rem) {
 	.hue-search {
 		/* Clear the map tools summary, which sits top-left on a phone. */
-		inset-block-start: 2.75rem;
+		inset-block-start: 3.25rem;
 		inset-inline-start: 0.5rem;
 		inline-size: calc(100% - 1rem);
 	}

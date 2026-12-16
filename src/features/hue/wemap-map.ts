@@ -1962,6 +1962,33 @@ export async function createWemapRenderer(
 			"fill-opacity",
 			wemapWardFillOpacity(requestedOpacity, basemapMode),
 		);
+		const dark = basemapMode === "dark";
+		map.setPaintProperty(
+			"hue-wards-line",
+			"line-color",
+			dark ? "#475569" : colors.wards,
+		);
+		map.setPaintProperty(
+			"hue-wards-fill",
+			"fill-color",
+			dark ? "#334155" : (wemapFillColorExpression() as never),
+		);
+		for (const layer of [
+			"hue-roads-thoroughfare",
+			"hue-roads-street",
+			"hue-roads-alley",
+		])
+			map.setPaintProperty(
+				layer,
+				"line-color",
+				dark
+					? layer === "hue-roads-thoroughfare"
+						? "#64748b"
+						: "#334155"
+					: layer === "hue-roads-alley"
+						? colors.alley
+						: colors.roads,
+			);
 		const label = wemapWardLabelPaint(basemapMode);
 		map.setPaintProperty("hue-wards-label", "text-color", label["text-color"]);
 		map.setPaintProperty(

@@ -300,7 +300,7 @@ describe("FIX-05 · the card's top is pinned above its scroll box", () => {
 		// so there is nothing that can spin.
 		const art = source("features/hue/IndustryArt.tsx");
 		expect(art).toContain("return <IndustryIllustration");
-		expect(art).toContain("onError={() => setFailed(true)}");
+		expect(art).toContain("onError={() => setFailed(id)}");
 		const sightPhoto = source("features/hue/Sights.tsx");
 		expect(sightPhoto).toContain("onError={onError}");
 	});

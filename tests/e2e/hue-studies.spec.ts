@@ -19,6 +19,16 @@ for (const [width, height, locale] of [
 			requests.push(route.request().url());
 			return route.abort();
 		});
+		let studyRequests = 0;
+		await page.route("**/api/hue/study-ai", (route) => {
+			studyRequests++;
+			if (
+				route.request().postDataJSON()?.consent !== false ||
+				studyRequests > 1
+			)
+				return route.abort();
+			return route.continue();
+		});
 		await page.route("**/api/site-visit/wemap/**", (route) => route.abort());
 		for (const name of pages) {
 			const response = await page.goto(
@@ -94,6 +104,7 @@ for (const [width, height, locale] of [
 					),
 				).toBe(false);
 		}
+		expect(studyRequests).toBe(1);
 		expect(errors).toEqual([]);
 		expect(requests).toEqual([]);
 		const menu = width < 1000 ? ".site-nav-disclosure" : ".site-secondary";

@@ -593,6 +593,8 @@ export function checkStudyAnswer(input: {
 	const citations = evidence.citations.filter(
 		(citation) => wanted.has(citation.id) || wanted.size === 0,
 	);
+	if (wanted.size && !citations.length)
+		return { ok: false, problem: "links", detail: "unknown citations" };
 	return { ok: true, citations };
 }
 

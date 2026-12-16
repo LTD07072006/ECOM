@@ -34,7 +34,8 @@ const sizes = [
 ] as const;
 
 /** The Huế core: Thuận Hóa / Phú Xuân, where the 968 sample sites sit. */
-const core = { lon: 107.5855, lat: 16.4632 };
+// Published company point in a dense cluster, for a positive badge control.
+const core = { lon: 107.603044, lat: 16.4601795 };
 
 /** The canvas colour a dark basemap paints. */
 const darkCanvas = { r: 15, g: 23, b: 42 };
@@ -99,11 +100,16 @@ async function expectClean(guard: Guard) {
 }
 
 /** Opens the map at a camera and waits until the SDK board is drawable. */
-async function openMap(page: Page, zoom: number) {
-	await page.goto(`${base}/hue?lon=${core.lon}&lat=${core.lat}&zoom=${zoom}`, {
-		waitUntil: "domcontentloaded",
-		timeout: 120_000,
-	});
+async function openMap(page: Page, zoom: number, background = false) {
+	// Isolate the ward wash and base from intentionally bright POI sprites and road labels.
+	const layers = background ? "&layers=city,wards,population" : "";
+	await page.goto(
+		`${base}/hue?lon=${core.lon}&lat=${core.lat}&zoom=${zoom}${layers}`,
+		{
+			waitUntil: "domcontentloaded",
+			timeout: 120_000,
+		},
+	);
 	await expect(page.locator(".hue-map canvas")).toHaveCount(1, {
 		timeout: 120_000,
 	});
@@ -145,13 +151,15 @@ type Sample = {
  * box at the top and the toolbox at the bottom right, so it measures data only.
  */
 async function sampleMap(page: Page): Promise<Sample> {
-	const box = await page.locator(".hue-map").boundingBox();
+	await page.locator(".hue-map canvas").scrollIntoViewIfNeeded();
+	await page.mouse.move(1, 1);
+	const box = await page.locator(".hue-map canvas").boundingBox();
 	if (!box) throw new Error("the map has no box");
 	const clip = {
-		x: Math.round(box.x + box.width * 0.12),
-		y: Math.round(box.y + box.height * 0.3),
-		width: Math.round(box.width * 0.55),
-		height: Math.round(box.height * 0.4),
+		x: Math.round(box.x + box.width * 0.33),
+		y: Math.round(box.y + box.height * 0.33),
+		width: Math.round(box.width * 0.42),
+		height: Math.round(box.height * 0.32),
 	};
 	const shot = await page.screenshot({ clip });
 	return page.evaluate(
@@ -234,11 +242,17 @@ for (const size of sizes) {
 		const { context, page, guard } = await freshContext(browser, size);
 		try {
 			for (const zoom of [11, 14]) {
-				await openMap(page, zoom);
+				await openMap(page, zoom, true);
 				await cameraZoom(page, zoom);
 				await setMode(page, "light");
 				const bright = await sampleMap(page);
 				await setMode(page, "dark");
+				await expect
+					.poll(async () => (await sampleMap(page)).mean)
+					.toBeLessThan(60);
+				await expect
+					.poll(async () => (await sampleMap(page)).darkCanvas)
+					.toBeGreaterThan(0.5);
 				const dark = await sampleMap(page);
 				// A shipped page cannot fail these without a real regression.
 				expect(
@@ -277,6 +291,9 @@ for (const size of sizes) {
 			// Positive control: the same detector must see the badges when close.
 			await openMap(page, 16);
 			await cameraZoom(page, 16);
+			await expect
+				.poll(async () => (await sampleMap(page)).companies)
+				.toBeGreaterThan(0.002);
 			const near16 = await sampleMap(page);
 			expect(
 				near16.companies,

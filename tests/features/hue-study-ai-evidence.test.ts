@@ -390,6 +390,12 @@ describe("study ai answer checks", () => {
 		expect(good.ok).toBe(true);
 	});
 
+	test("does not substitute unrelated citations when none match", () => {
+		expect(check("Tâm B có 1 POI trong 0,5 km.", ["invented"])).toMatchObject({
+			ok: false,
+			problem: "links",
+		});
+	});
 	test("drops an unknown citation id and keeps a known one", () => {
 		const result = check("Tâm B có 1 POI trong 0,5 km.", ["osm", "invented"]);
 		expect(result.ok).toBe(true);
