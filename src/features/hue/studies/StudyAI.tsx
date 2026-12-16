@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Locale } from "../../../lib/i18n/locale";
 import type { StudyProps } from "./study";
 import "./study-ai.css";
@@ -132,6 +132,8 @@ export function StudyAI({
 	const [question, setQuestion] = useState("");
 	const [consent, setConsent] = useState(false);
 	const [pending, setPending] = useState(false);
+	const inFlight = useRef<AbortController | null>(null);
+	useEffect(() => () => inFlight.current?.abort(), []);
 	const [answer, setAnswer] = useState<StudyAiAnswer | null>(null);
 	const [error, setError] = useState<string | null>(null);
 	const [panel, setPanel] = useState<"explain" | "sources" | null>(null);
@@ -141,6 +143,9 @@ export function StudyAI({
 
 	async function submit(event: React.FormEvent<HTMLFormElement>) {
 		event.preventDefault();
+		// Enter in the field submits the form while the button is already
+		// disabled, so a second answer could overtake the first one.
+		if (pending) return;
 		const payload = readStudyAiRequest(
 			page,
 			locale,
@@ -153,9 +158,13 @@ export function StudyAI({
 			setError(text.tooShort);
 			return;
 		}
+		const controller = new AbortController();
+		inFlight.current = controller;
 		setPending(true);
 		setError(null);
-		const reply = await askStudyAi(payload, fetch, data);
+		const reply = await askStudyAi(payload, fetch, data, controller.signal);
+		// A navigation or a scope change unmounts this widget; its answer is stale.
+		if (controller.signal.aborted) return;
 		setPending(false);
 		if (reply.ok) setAnswer(reply.answer);
 		else setError(reply.message);
