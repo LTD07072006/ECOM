@@ -38,6 +38,11 @@ import { wardDetail } from "./workspace-data";
 type Status = "loading" | "ready" | "unsupported" | "error";
 type BasemapStatus = "idle" | "loading" | "failed";
 
+/** The map box a fullscreen switch acts on, from any element inside the frame. */
+function mapFrameOf(element: HTMLElement | null | undefined) {
+	return element?.closest<HTMLElement>(".hue-map") ?? element ?? null;
+}
+
 const copy = {
 	vi: {
 		mapLabel: "Bản đồ toàn thành phố Huế",
@@ -45,17 +50,19 @@ const copy = {
 		maplibre: "MapLibre GL · Phím + / − / 0",
 		zoomIn: "Phóng to",
 		zoomOut: "Thu nhỏ",
-		reset: "Toàn thành phố",
+		reset: "Toàn cảnh",
 		labelsToggle: "Bật, tắt nhãn địa danh",
 		categories: "Nhóm thị trường",
 		categoryHint:
 			"Chỉ hiện địa điểm có tên. Phân tích vẫn tính cả điểm chưa có tên. Biểu tượng theo ngành từ mức 12; điểm kinh doanh mẫu gộp thành cụm từ mức 13 và hiện riêng từ mức 14,5, tên hiện từ mức 15,5.",
 		labelsOn: "Nhãn: bật",
 		labelsOff: "Nhãn: tắt",
+		fullscreen: "Toàn màn hình",
+		exitFullscreen: "Thoát toàn màn hình",
 		basemapToggle: "Đổi nền bản đồ",
 		basemapLocal: "Nền: tối giản",
-		switchToWemap: "Dùng WeMap",
-		switchToLocal: "Dùng MapLibre",
+		switchToWemap: "WeMap",
+		switchToLocal: "MapLibre",
 		basemapWemap: "Nền: WeMap",
 		basemapLoading: "Đang tải nền WeMap…",
 		basemapFailed: "Không tải được nền WeMap. Bản đồ vẫn dùng nền tối giản.",
@@ -96,6 +103,8 @@ const copy = {
 			"Only named places are shown. Analyses still count unnamed places. Industry pins appear from zoom 12; sample business sites cluster from 13, stand alone from 14.5 and are named from 15.5.",
 		labelsOn: "Labels: on",
 		labelsOff: "Labels: off",
+		fullscreen: "Fullscreen",
+		exitFullscreen: "Exit fullscreen",
 		basemapToggle: "Change the basemap",
 		basemapLocal: "Basemap: plain",
 		switchToWemap: "Use WeMap",
@@ -309,6 +318,12 @@ export function HueMap({
 	);
 	const [hover, setHover] = useState<WemapHit | null>(null);
 	/**
+	 * The frame the corner cluster's fullscreen button hands to the API: the map
+	 * box, so the canvas keeps its overlays (search, chips, readout, tour).
+	 */
+	const frame = useRef<HTMLDivElement>(null);
+	const [fullscreen, setFullscreen] = useState(false);
+	/**
 	 * A chooser only describes the layers and selection it was opened over, so it
 	 * carries that scope: a stale list is never rendered instead of being cleared.
 	 */
@@ -488,6 +503,35 @@ export function HueMap({
 		}
 	}, [text.unnamedPoint, locale, status]);
 
+	useEffect(() => {
+		const refresh = () => setFullscreen(Boolean(document.fullscreenElement));
+		document.addEventListener("fullscreenchange", refresh);
+		return () => document.removeEventListener("fullscreenchange", refresh);
+	}, []);
+
+	/**
+	 * The map box goes fullscreen, canvas and overlays together. A browser that
+	 * refuses the API (or an embedded frame) expands the same box in place with
+	 * the class HueTools also uses for its own fallback, so Escape still exits.
+	 */
+	const toggleFullscreen = useCallback(async () => {
+		const element = mapFrameOf(frame.current);
+		if (!element) return;
+		if (document.fullscreenElement) {
+			await document.exitFullscreen?.().catch(() => undefined);
+			return;
+		}
+		try {
+			if (typeof element.requestFullscreen !== "function")
+				throw new Error("unsupported");
+			await element.requestFullscreen();
+		} catch {
+			const next = !element.classList.contains("is-hue-tools-fullscreen");
+			element.classList.toggle("is-hue-tools-fullscreen", next);
+			setFullscreen(next);
+		}
+	}, []);
+
 	const applyBasemap = useCallback(
 		async (kind: Basemap, mode: HueMapMode) => {
 			const instance = renderer.current;
@@ -576,6 +620,12 @@ export function HueMap({
 			onSelectRef.current(null);
 			renderer.current?.fitCity();
 		} else if (event.key === "Escape") {
+			if (fullscreen && !document.fullscreenElement) {
+				// The API was refused: escape the expanded box, not the selection.
+				mapFrameOf(frame.current)?.classList.remove("is-hue-tools-fullscreen");
+				setFullscreen(false);
+				return;
+			}
 			if (choices) {
 				setOverlap(null);
 				return;
@@ -597,6 +647,7 @@ export function HueMap({
 
 	return (
 		<div
+			ref={frame}
 			onKeyDown={onKeyDown}
 			role="group"
 			aria-label={text.mapLabel}
@@ -665,6 +716,16 @@ export function HueMap({
 							? text.basemapWemap
 							: text.basemapLocal}
 				</button>
+				{/* Spec §2.3: the browser's own fullscreen, in the corner cluster. */}
+				<button
+					type="button"
+					aria-pressed={fullscreen}
+					aria-label={fullscreen ? text.exitFullscreen : text.fullscreen}
+					title={fullscreen ? text.exitFullscreen : text.fullscreen}
+					onClick={() => void toggleFullscreen()}
+				>
+					<span aria-hidden="true">⛶</span>
+				</button>
 			</div>
 			<div style={{ position: "relative", flex: 1, minBlockSize: "14rem" }}>
 				<div
@@ -698,21 +759,8 @@ export function HueMap({
 			{facts && status === "ready" ? (
 				<div
 					aria-hidden="true"
+					className="hue-map-hover"
 					data-map-hover={facts.code || undefined}
-					style={{
-						position: "absolute",
-						insetBlockStart: "3rem",
-						insetInlineEnd: "0.5rem",
-						maxInlineSize: "min(15rem, 60vw)",
-						padding: "0.5rem 0.625rem",
-						borderRadius: "0.5rem",
-						background: "var(--lane-card)",
-						color: "var(--lane-ink)",
-						fontSize: "0.78rem",
-						lineHeight: 1.45,
-						pointerEvents: "none",
-						boxShadow: "0 2px 8px rgb(20 45 67 / 18%)",
-					}}
 				>
 					<strong style={{ display: "block" }}>
 						{facts.name || facts.code || text.noPoints}
@@ -911,29 +959,13 @@ export function HueMap({
 					</button>
 				</p>
 			) : null}
-			<p
-				style={{
-					display: "flex",
-					flexWrap: "wrap",
-					gap: "0.15rem 0.75rem",
-					margin: 0,
-					padding: "0.25rem 0.5rem",
-					fontSize: "0.7rem",
-					color: "var(--lane-ink-2)",
-				}}
-			>
+			<p className="hue-map-credits">
 				{attribution.map((link) => (
-					<a
-						key={link.href}
-						href={link.href}
-						target="_blank"
-						rel="noreferrer"
-						style={{ color: "inherit" }}
-					>
+					<a key={link.href} href={link.href} target="_blank" rel="noreferrer">
 						{link.label}
 					</a>
 				))}
-				<span>{text.hoverHint}</span>
+				<span className="hue-map-credit-hint">{text.hoverHint}</span>
 			</p>
 		</div>
 	);

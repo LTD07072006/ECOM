@@ -16,6 +16,12 @@ export type FooterItem = FooterPart[];
 export type WorkspaceCopy = {
 	heroTitle: string;
 	heroLede: string;
+	/** The one-line figures beside the title: units, roads, POI, businesses. */
+	heroCounts: Record<"units" | "roads" | "pois" | "companies", string>;
+	/** The folded rail's own switch, with the live layer count. */
+	layersButton: string;
+	jumpAnalytics: string;
+	sourcesToggle: string;
 	panels: {
 		layers: string;
 		wards: string;
@@ -81,9 +87,19 @@ export type WorkspaceCopy = {
 };
 
 const vi: WorkspaceCopy = {
-	heroTitle: "Thị trường thành phố Huế",
+	// The short name: the hero is one 40 px row above a full-viewport map.
+	heroTitle: "Thị trường TP. Huế",
 	heroLede:
 		"Khảo sát 40 phường, xã theo dân số hồ sơ năm 2025, mạng đường, điểm dịch vụ và 968 điểm kinh doanh mẫu (17 điểm công ty OSM, 951 cơ sở Overture Places).",
+	heroCounts: {
+		units: "{count} xã",
+		roads: "{count} đường",
+		pois: "{count} POI",
+		companies: "{count} DN",
+	},
+	layersButton: "Lớp ({on}/{total})",
+	jumpAnalytics: "Biểu đồ & số liệu",
+	sourcesToggle: "Nguồn & chú giải",
 	panels: {
 		layers: "Lớp dữ liệu",
 		wards: "Phường, xã",
@@ -226,6 +242,15 @@ const en: WorkspaceCopy = {
 	heroTitle: "Huế city market",
 	heroLede:
 		"A study of 40 wards and communes: 2025 profile population, the road network, service points and 968 sample sites (17 OSM company points, 951 Overture establishments).",
+	heroCounts: {
+		units: "{count} communes",
+		roads: "{count} roads",
+		pois: "{count} POI",
+		companies: "{count} businesses",
+	},
+	layersButton: "Layers ({on}/{total})",
+	jumpAnalytics: "Charts and figures",
+	sourcesToggle: "Sources and notes",
 	panels: {
 		layers: "Map layers",
 		wards: "Wards and communes",

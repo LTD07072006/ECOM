@@ -38,13 +38,14 @@
 
 /* ------------------------------------------------------------------- pill */
 
+/* Spec §2.4: the pill is a compact 260 × 34 px tool, not a hero search bar. */
 .hue-search-pill {
-	max-inline-size: 30rem;
+	max-inline-size: 16.25rem;
 	display: flex;
 	align-items: center;
 	gap: 0.375rem;
-	min-block-size: var(--control-major, 44px);
-	padding-inline: 0.625rem 0.375rem;
+	min-block-size: 2.125rem;
+	padding-inline: 0.5rem 0.25rem;
 	background: var(--lane-card);
 	border: 1px solid var(--lane-rule-strong);
 	border-radius: 999px;
@@ -64,13 +65,14 @@
 
 .hue-search-field input {
 	inline-size: 100%;
-	/* 1rem keeps iOS from zooming the page when the box takes focus. */
+	/* 16 px is what keeps iOS from zooming the page: the phone block below
+	   restores it, while the laptop pill reads at 12.5 px. */
 	font: inherit;
-	font-size: 1rem;
+	font-size: 0.78125rem;
 	color: var(--lane-ink);
 	background: transparent;
 	border: 0;
-	padding: 0.5rem 0;
+	padding: 0.25rem 0;
 }
 
 .hue-search-field input:focus-visible {
@@ -124,10 +126,11 @@
 	display: inline-flex;
 	align-items: center;
 	gap: 0.3rem;
-	min-block-size: var(--control-minor, 36px);
-	padding-inline: 0.375rem;
+	/* Spec §2.4: 26 px chips; 24 px is the WCAG 2.5.8 floor. */
+	min-block-size: 1.625rem;
+	padding-inline: 0.5rem;
 	font: inherit;
-	font-size: 0.8125rem;
+	font-size: 0.71875rem;
 	font-weight: 600;
 	white-space: nowrap;
 	color: var(--lane-ink);
@@ -463,6 +466,17 @@
 		inset-block-start: 3.25rem;
 		inset-inline-start: 0.5rem;
 		inline-size: calc(100% - 1rem);
+	}
+	/* A phone keeps the comfortable pill: 44 px tall and full width, and a 16 px
+	   field so iOS never zooms the page on focus. */
+	.hue-search-pill {
+		max-inline-size: none;
+		min-block-size: 2.75rem;
+		padding-inline: 0.625rem 0.375rem;
+	}
+	.hue-search-field input {
+		font-size: 1rem;
+		padding: 0.5rem 0;
 	}
 	.hue-map:has(.hue-toolbox[open]) .hue-search {
 		inset-inline-start: 0.5rem;

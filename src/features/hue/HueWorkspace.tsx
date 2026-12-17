@@ -68,6 +68,7 @@ import { focusRadius, wardCodesAt } from "./radius-focus";
 import { filterRoads, initialRoads, wardNames } from "./roads";
 import { ScopeStats } from "./ScopeStats";
 import { SurveyAnalysis } from "./SurveyAnalysis";
+import { fileFigures } from "./scope-stats";
 import {
 	defaultShareState,
 	encodeShareState,
@@ -96,6 +97,7 @@ import {
 } from "./workspace-data";
 import {
 	isSelectionVisible,
+	layerKeys,
 	reconcileAlleyFilter,
 	reconcileSelection,
 	roadsForDisplay,
@@ -381,9 +383,9 @@ export function HueWorkspace({
 	);
 	// Phone sheet size; ignored above 60rem, where the detail is a side column.
 	const [sheet, setSheet] = useState<SheetSize>("half");
-	// The rail folds to a 44 px strip on request, so the map can take the column.
-	const [railFolded, setRailFolded] = useState(false);
-
+	// Spec §2.2: the six switches start folded behind one 32 px button, so the
+	// map owns the first viewport instead of sharing it with a 300 px column.
+	const [railFolded, setRailFolded] = useState(true);
 	const [pointFilters, setPointFilters] = useState(initialPoints);
 	const [wardFilters, setWardFilters] = useState(initialWards);
 	const [roadFilters, setRoadFilters] = useState(initialRoads);
@@ -420,6 +422,26 @@ export function HueWorkspace({
 		[collections, pointFilters, industryKind, roadScope],
 	);
 	const names = useMemo(() => wardNames(collections), [collections]);
+	// The hero badge: the same four whole-file figures ScopeStats reports below, so
+	// the one-line summary and the full row can never disagree.
+	const counts = useMemo(() => {
+		const figures = new Map(fileFigures(collections).map((f) => [f.key, f]));
+		return (["units", "roads", "pois", "companies"] as const).map((key) => {
+			const figure = figures.get(key);
+			return {
+				key,
+				status: figure?.status ?? "unavailable",
+				text:
+					figure?.status === "value" && figure.value !== null
+						? fill(copy.heroCounts[key], { count: number(figure.value) })
+						: "—",
+			};
+		});
+	}, [collections, copy.heroCounts, number]);
+	const layersOn = useMemo(
+		() => layerKeys.filter((layer) => visible[layer]).length,
+		[visible],
+	);
 	const filterLabel =
 		encodeShareState({
 			...defaultShareState(),
@@ -802,6 +824,9 @@ export function HueWorkspace({
 		// FIX-02: a panel opened on the map never stays stuck over another mode.
 		if (next !== "map" && directions.target) closeDirections();
 		if (next === "map") setSelection(reconcileSelection(selection, visible));
+		// The map-first tray starts folded; a field mode's own controls live in it,
+		// so opening one unfolds the tray and coming back folds it again.
+		setRailFolded(next === "map");
 		work.changeMode(next);
 		if (next !== "map")
 			requestAnimationFrame(() => {
@@ -832,12 +857,23 @@ export function HueWorkspace({
 	};
 
 	return (
-		<main id="main-content" lang={locale} className="hue-page" tabIndex={-1}>
+		<main
+			id="main-content"
+			lang={locale}
+			className="hue-page hue-map-first"
+			tabIndex={-1}
+		>
+			{/* One 40 px row above a full-viewport map: short title, the four
+			    published figures, the three modes and the jump to the deck. */}
 			<header className="hue-hero">
-				<div>
-					<h1>{copy.heroTitle}</h1>
-					<p className="hue-lede">{copy.heroLede}</p>
-				</div>
+				<h1>{copy.heroTitle}</h1>
+				<ul className="hue-hero-counts">
+					{counts.map((figure) => (
+						<li key={figure.key} data-state={figure.status}>
+							{figure.text}
+						</li>
+					))}
+				</ul>
 				<div
 					className="hue-field-nav"
 					role="group"
@@ -858,6 +894,11 @@ export function HueWorkspace({
 						</button>
 					))}
 				</div>
+				{/* A native anchor: it works before hydration, keeps the URL hash and
+				    lands on the chart deck the other section builds at #hue-analytics. */}
+				<a className="hue-analytics-jump" href="#hue-analytics">
+					<span aria-hidden="true">↓</span> {copy.jumpAnalytics}
+				</a>
 			</header>
 
 			<div
@@ -866,287 +907,308 @@ export function HueWorkspace({
 				data-placing={work.placing}
 				data-rail={railFolded ? "folded" : "open"}
 			>
-				<form className="hue-rail" onSubmit={(event) => event.preventDefault()}>
+				<form
+					className="hue-rail"
+					onSubmit={(event) => event.preventDefault()}
+					onKeyDown={(event) => {
+						// Escape closes the popover; the map keeps its own Escape handling.
+						if (event.key !== "Escape" || railFolded) return;
+						event.stopPropagation();
+						setRailFolded(true);
+					}}
+				>
 					<button
 						type="button"
 						className="hue-rail-fold"
 						aria-expanded={!railFolded}
+						aria-controls="hue-rail-body"
 						onClick={() => setRailFolded(!railFolded)}
 					>
-						<span aria-hidden="true" className="hue-rail-fold-glyph">
-							{railFolded ? "»" : "«"}
-						</span>
-						{railFolded
+						{field
 							? vi
-								? "Mở bảng lọc"
-								: "Show filters"
-							: vi
-								? "Thu gọn bảng lọc"
-								: "Fold filters"}
-					</button>
-					{field && (
-						<div className="hue-panel hue-field-controls">
-							<p className="hue-hint">
-								{vi
-									? "Dùng toàn bộ dữ liệu công bố, không áp dụng bộ lọc bản đồ."
-									: "Uses all published data, independent of map filters."}
-							</p>
-							{drawing && (
-								<>
-									<button
-										className="hue-retry"
-										type="button"
-										aria-pressed={work.placing}
-										disabled={!map || work.sites.pins.length >= 3}
-										onClick={() => work.setPlacing(!work.placing)}
-									>
-										{work.placing
-											? vi
-												? "Hủy đặt ghim"
-												: "Cancel pin"
-											: vi
-												? "Đặt ghim trên bản đồ"
-												: "Drop a pin on the map"}
-									</button>
-									<p className="hue-hint" role="status">
-										{work.placing
-											? vi
-												? "Chạm bản đồ để chọn tâm. Esc để hủy."
-												: "Tap to set the centre. Esc cancels."
-											: vi
-												? "Chọn điểm từ ô tìm kiếm hoặc ghim trực tiếp."
-												: "Use search or drop a pin."}{" "}
-										· {work.sites.pins.length}/3
-									</p>
-									{work.sites.pins.map((pin, i) => (
-										<p className="hue-hint" key={`${pin.lon}:${pin.lat}`}>
-											<b>{"ABC"[i]}</b> · {pin.name}
-										</p>
-									))}
-									{work.gapActive && (
-										<p className="hue-hint">
-											{vi
-												? "Người/điểm cùng ngành · màu đậm: tỷ lệ cao; vàng: 0 điểm ghi nhận; xám: thiếu dữ liệu."
-												: "People per sector POI · darker: higher; amber: zero recorded; grey: missing."}
-										</p>
-									)}
-								</>
-							)}
-							<button
-								type="button"
-								className="hue-clear"
-								onClick={() => openMode(work.mode)}
-							>
-								{drawing
-									? vi
-										? "Xem bảng so sánh"
-										: "View comparison"
-									: vi
-										? "Xem chủ đề"
-										: "View topics"}{" "}
-								↓
-							</button>
-						</div>
-					)}
-					<div className="hue-default-rail" hidden={field}>
-						<Fold
-							id="hue-layers-heading"
-							title={copy.panels.layers}
-							defaultOpen
-						>
-							<fieldset className="hue-toggles">
-								<legend className="hue-hint">{copy.layersHint}</legend>
-								{(
-									[
-										"city",
-										"wards",
-										"roads",
-										"pois",
-										"population",
-										"companies",
-									] as Layer[]
-								).map((layer) => (
-									<label key={layer} className="hue-toggle">
-										<input
-											type="checkbox"
-											checked={visible[layer]}
-											onChange={() => handleToggle(layer)}
-										/>
-										{layer === "population" ? null : (
-											<span
-												aria-hidden="true"
-												className="hue-swatch"
-												style={{ background: layerSwatch[layer] }}
-											/>
-										)}
-										<span>{copy.layerLabels[layer]}</span>
-									</label>
-								))}
-							</fieldset>
-							<label className="hue-toggle">
-								<input
-									type="checkbox"
-									disabled={!visible.roads}
-									checked={namedAlleyOnly}
-									onChange={handleNamedAlleyToggle}
-								/>
-								<span>{copy.alleyLabel}</span>
-							</label>
-							{visible.roads && collections.roads && (
-								<p className="hue-hint" role="status">
-									{fill(copy.roadsScope, {
-										shown: number(roadsForMap.features.length),
-										total: number(collections.roads.features.length),
-									})}
-								</p>
-							)}
-							<p className="hue-hint">{copy.layerFooterHint}</p>
-							<label className="hue-field">
-								<span>{locale === "vi" ? "Hiển thị POI" : "POI display"}</span>
-								<select
-									id="hue-mode"
-									value={poiMode}
-									onChange={(event) =>
-										setPoiMode(event.target.value as PoiMode)
-									}
-								>
-									<option value="points">
-										{locale === "vi" ? "Từng điểm" : "Points"}
-									</option>
-									<option value="heat">
-										{locale === "vi" ? "Bản đồ nhiệt" : "Heat map"}
-									</option>
-									<option value="clusters">
-										{locale === "vi" ? "Gom cụm" : "Clusters"}
-									</option>
-								</select>
-							</label>
-							<label className="hue-field">
-								<span>{locale === "vi" ? "Ngành phân tích" : "Industry"}</span>
-								<select
-									id="hue-industry"
-									value={industryKind}
-									onChange={(event) => setIndustryKind(event.target.value)}
-								>
-									{["", ...industries].map((k) => (
-										<option key={k} value={k}>
-											{industryLabel(k, locale)}
-										</option>
-									))}
-								</select>
-							</label>
-							<button
-								type="button"
-								className="hue-clear"
-								onClick={() => setVisible(defaultVisible)}
-							>
-								{locale === "vi" ? "Bật lại tất cả lớp" : "Show all layers"}
-							</button>
-						</Fold>
-
-						<section className="hue-panel">
-							<button
-								type="button"
-								className="hue-clear"
-								disabled={
-									share.restoringCamera &&
-									Boolean(map) &&
-									!datasetOrder.some((key) => loads[key]?.status === "failed")
-								}
-								onClick={() => void share.share()}
-							>
-								{share.label}
-							</button>
-							<p className="hue-hint">{share.hint}</p>
-							<div role="status">
-								{share.notice} {share.message}
-							</div>
-							{share.status !== "idle" && (
-								<input
-									aria-label={share.label}
-									value={share.href}
-									readOnly
-									onFocus={(e) => e.target.select()}
-								/>
-							)}
-						</section>
-						<Fold id="hue-ward-fold-heading" title={copy.panels.wards}>
-							<WardControls
-								filterLabel={filterLabel}
-								showLegend={visible.population}
-								data={points}
-								filters={wardFilters}
-								onChange={setWardFilters}
-								selection={selection}
-								onSelect={selectFeature}
-							/>
-						</Fold>
-						<Fold id="hue-road-fold-heading" title={copy.panels.roads}>
-							<RoadControls
-								data={mapData}
-								filters={roadFilters}
-								onChange={setRoadFilters}
-								visible={visible.roads}
-								onSelect={selectFeature}
-							/>
-						</Fold>
-						<Fold id="hue-point-fold-heading" title={copy.panels.points}>
-							<PointControls
-								data={industryScope}
-								filters={pointFilters}
-								onChange={setPointFilters}
-								selection={selection}
-								onSelect={selectFeature}
-							/>
-						</Fold>
-
-						<Fold
-							id="hue-load-heading"
-							keepMounted
-							title={copy.panels.files}
-							hint={
-								datasetOrder.some((key) => loads[key]?.status === "failed")
-									? copy.files.retry
-									: datasetOrder.some((key) => loads[key]?.status === "loading")
-										? copy.files.loading
-										: undefined
-							}
-						>
-							<ul className="hue-statuses">
-								{datasetOrder.map((key) => {
-									const state = loads[key];
-									return (
-										<li key={key}>
-											<span className="hue-status-name">
-												{copy.layerLabels[key]}
-											</span>
-											<span
-												className={`hue-status is-${state?.status ?? "loading"}`}
-												role="status"
-											>
-												{state?.status === "ready"
-													? fill(copy.files.ready, {
-															count: number(state.value.features.length),
-														})
-													: state?.status === "failed"
-														? failure(state.message)
-														: copy.files.loading}
-											</span>
-											{state?.status !== "ready" &&
-											datasetMayStart(key, loads) ? (
-												<button
-													type="button"
-													className="hue-retry"
-													onClick={() => retry(key)}
-												>
-													{copy.files.retry}
-												</button>
-											) : null}
-										</li>
-									);
+								? "Bảng điều khiển"
+								: "Controls"
+							: fill(copy.layersButton, {
+									on: layersOn,
+									total: layerKeys.length,
 								})}
-							</ul>
-						</Fold>
+						<span aria-hidden="true" className="hue-rail-fold-glyph">
+							{railFolded ? "▾" : "▴"}
+						</span>
+					</button>
+					<div className="hue-rail-body" id="hue-rail-body" hidden={railFolded}>
+						{field && (
+							<div className="hue-panel hue-field-controls">
+								<p className="hue-hint">
+									{vi
+										? "Dùng toàn bộ dữ liệu công bố, không áp dụng bộ lọc bản đồ."
+										: "Uses all published data, independent of map filters."}
+								</p>
+								{drawing && (
+									<>
+										<button
+											className="hue-retry"
+											type="button"
+											aria-pressed={work.placing}
+											disabled={!map || work.sites.pins.length >= 3}
+											onClick={() => work.setPlacing(!work.placing)}
+										>
+											{work.placing
+												? vi
+													? "Hủy đặt ghim"
+													: "Cancel pin"
+												: vi
+													? "Đặt ghim trên bản đồ"
+													: "Drop a pin on the map"}
+										</button>
+										<p className="hue-hint" role="status">
+											{work.placing
+												? vi
+													? "Chạm bản đồ để chọn tâm. Esc để hủy."
+													: "Tap to set the centre. Esc cancels."
+												: vi
+													? "Chọn điểm từ ô tìm kiếm hoặc ghim trực tiếp."
+													: "Use search or drop a pin."}{" "}
+											· {work.sites.pins.length}/3
+										</p>
+										{work.sites.pins.map((pin, i) => (
+											<p className="hue-hint" key={`${pin.lon}:${pin.lat}`}>
+												<b>{"ABC"[i]}</b> · {pin.name}
+											</p>
+										))}
+										{work.gapActive && (
+											<p className="hue-hint">
+												{vi
+													? "Người/điểm cùng ngành · màu đậm: tỷ lệ cao; vàng: 0 điểm ghi nhận; xám: thiếu dữ liệu."
+													: "People per sector POI · darker: higher; amber: zero recorded; grey: missing."}
+											</p>
+										)}
+									</>
+								)}
+								<button
+									type="button"
+									className="hue-clear"
+									onClick={() => openMode(work.mode)}
+								>
+									{drawing
+										? vi
+											? "Xem bảng so sánh"
+											: "View comparison"
+										: vi
+											? "Xem chủ đề"
+											: "View topics"}{" "}
+									↓
+								</button>
+							</div>
+						)}
+						<div className="hue-default-rail" hidden={field}>
+							<Fold
+								id="hue-layers-heading"
+								title={copy.panels.layers}
+								defaultOpen
+							>
+								<fieldset className="hue-toggles">
+									<legend className="hue-hint">
+										{vi ? "Sáu lớp, bật hoặc tắt" : "Six layers, on or off"}
+									</legend>
+									{layerKeys.map((layer) => (
+										<label key={layer} className="hue-toggle">
+											<input
+												type="checkbox"
+												checked={visible[layer]}
+												onChange={() => handleToggle(layer)}
+											/>
+											{layer === "population" ? null : (
+												<span
+													aria-hidden="true"
+													className="hue-swatch"
+													style={{ background: layerSwatch[layer] }}
+												/>
+											)}
+											<span>{copy.layerLabels[layer]}</span>
+										</label>
+									))}
+								</fieldset>
+								<label className="hue-toggle">
+									<input
+										type="checkbox"
+										disabled={!visible.roads}
+										checked={namedAlleyOnly}
+										onChange={handleNamedAlleyToggle}
+									/>
+									<span>{copy.alleyLabel}</span>
+								</label>
+								{visible.roads && collections.roads && (
+									<p className="hue-hint" role="status">
+										{fill(copy.roadsScope, {
+											shown: number(roadsForMap.features.length),
+											total: number(collections.roads.features.length),
+										})}
+									</p>
+								)}
+								{/* The four-line reading note lives behind ⓘ, so the popover stays
+							    short enough to open over the map. */}
+								<details className="hue-help">
+									<summary>
+										<span aria-hidden="true">ⓘ</span>{" "}
+										{vi ? "Cách đọc lớp" : "How to read the layers"}
+									</summary>
+									<p className="hue-hint">{copy.layersHint}</p>
+									<p className="hue-hint">{copy.layerFooterHint}</p>
+								</details>
+								<label className="hue-field">
+									<span>
+										{locale === "vi" ? "Hiển thị POI" : "POI display"}
+									</span>
+									<select
+										id="hue-mode"
+										value={poiMode}
+										onChange={(event) =>
+											setPoiMode(event.target.value as PoiMode)
+										}
+									>
+										<option value="points">
+											{locale === "vi" ? "Từng điểm" : "Points"}
+										</option>
+										<option value="heat">
+											{locale === "vi" ? "Bản đồ nhiệt" : "Heat map"}
+										</option>
+										<option value="clusters">
+											{locale === "vi" ? "Gom cụm" : "Clusters"}
+										</option>
+									</select>
+								</label>
+								<label className="hue-field">
+									<span>
+										{locale === "vi" ? "Ngành phân tích" : "Industry"}
+									</span>
+									<select
+										id="hue-industry"
+										value={industryKind}
+										onChange={(event) => setIndustryKind(event.target.value)}
+									>
+										{["", ...industries].map((k) => (
+											<option key={k} value={k}>
+												{industryLabel(k, locale)}
+											</option>
+										))}
+									</select>
+								</label>
+								<button
+									type="button"
+									className="hue-clear"
+									onClick={() => setVisible(defaultVisible)}
+								>
+									{locale === "vi" ? "Bật lại tất cả lớp" : "Show all layers"}
+								</button>
+							</Fold>
+
+							<section className="hue-panel">
+								<button
+									type="button"
+									className="hue-clear"
+									disabled={
+										share.restoringCamera &&
+										Boolean(map) &&
+										!datasetOrder.some((key) => loads[key]?.status === "failed")
+									}
+									onClick={() => void share.share()}
+								>
+									{share.label}
+								</button>
+								<p className="hue-hint">{share.hint}</p>
+								<div role="status">
+									{share.notice} {share.message}
+								</div>
+								{share.status !== "idle" && (
+									<input
+										aria-label={share.label}
+										value={share.href}
+										readOnly
+										onFocus={(e) => e.target.select()}
+									/>
+								)}
+							</section>
+							<Fold id="hue-ward-fold-heading" title={copy.panels.wards}>
+								<WardControls
+									filterLabel={filterLabel}
+									showLegend={visible.population}
+									data={points}
+									filters={wardFilters}
+									onChange={setWardFilters}
+									selection={selection}
+									onSelect={selectFeature}
+								/>
+							</Fold>
+							<Fold id="hue-road-fold-heading" title={copy.panels.roads}>
+								<RoadControls
+									data={mapData}
+									filters={roadFilters}
+									onChange={setRoadFilters}
+									visible={visible.roads}
+									onSelect={selectFeature}
+								/>
+							</Fold>
+							<Fold id="hue-point-fold-heading" title={copy.panels.points}>
+								<PointControls
+									data={industryScope}
+									filters={pointFilters}
+									onChange={setPointFilters}
+									selection={selection}
+									onSelect={selectFeature}
+								/>
+							</Fold>
+
+							<Fold
+								id="hue-load-heading"
+								keepMounted
+								title={copy.panels.files}
+								hint={
+									datasetOrder.some((key) => loads[key]?.status === "failed")
+										? copy.files.retry
+										: datasetOrder.some(
+													(key) => loads[key]?.status === "loading",
+												)
+											? copy.files.loading
+											: undefined
+								}
+							>
+								<ul className="hue-statuses">
+									{datasetOrder.map((key) => {
+										const state = loads[key];
+										return (
+											<li key={key}>
+												<span className="hue-status-name">
+													{copy.layerLabels[key]}
+												</span>
+												<span
+													className={`hue-status is-${state?.status ?? "loading"}`}
+													role="status"
+												>
+													{state?.status === "ready"
+														? fill(copy.files.ready, {
+																count: number(state.value.features.length),
+															})
+														: state?.status === "failed"
+															? failure(state.message)
+															: copy.files.loading}
+												</span>
+												{state?.status !== "ready" &&
+												datasetMayStart(key, loads) ? (
+													<button
+														type="button"
+														className="hue-retry"
+														onClick={() => retry(key)}
+													>
+														{copy.files.retry}
+													</button>
+												) : null}
+											</li>
+										);
+									})}
+								</ul>
+							</Fold>
+						</div>
 					</div>
 				</form>
 
@@ -1448,7 +1510,13 @@ export function HueWorkspace({
 				/>
 				<CoffeeScore data={territory} onSelect={locate} />
 			</div>
-			<footer className="hue-sources">
+			{/* Folded: the licence wall cost the first screen its bottom edge. It is
+			    one 22 px line here and opens on request, method paragraph included. */}
+			<details className="hue-sources">
+				<summary>
+					<span aria-hidden="true">ⓘ</span> {copy.sourcesToggle}
+				</summary>
+				<p className="hue-sources-lede">{copy.heroLede}</p>
 				<h2>{copy.sources.heading}</h2>
 				<ul>
 					{copy.sources.items.map((item) => {
@@ -1475,7 +1543,7 @@ export function HueWorkspace({
 						);
 					})}
 				</ul>
-			</footer>
+			</details>
 		</main>
 	);
 }

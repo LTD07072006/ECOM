@@ -185,7 +185,7 @@ const tools = read("hue-tools.css");
 const workspaceSource = source("features/hue/HueWorkspace.tsx");
 
 describe("FIX-02 · a map canvas a reader can work in", () => {
-	test("the desktop row is measured from the viewport with a 31.25rem floor", () => {
+	test("the desktop row is measured from the viewport with a 32rem floor", () => {
 		const desktop = block(workspace, "@media (min-width: 64rem) {");
 		const stage = block(desktop, ".hue-stage {");
 		// Measured from the frame's own top: the 10.5rem guess left 47 px of the
@@ -193,19 +193,21 @@ describe("FIX-02 · a map canvas a reader can work in", () => {
 		expect(stage).toContain("grid-template-rows: clamp(");
 		expect(stage).toContain("calc(100dvh - var(--hue-stage-top, 13.5rem)");
 		expect(stage).not.toContain("calc(100dvh - 10.5rem)");
-		// The floor is the 500 px the canvas review measures.
-		expect(stage).toContain("31.25rem");
+		// The floor is the 512 px the map-first layout is judged at, up from the
+		// 500 px this fix first measured.
+		expect(stage).toContain("32rem");
+		expect(stage).not.toContain("31.25rem");
 		// The old pair left the canvas at 406.4 px on the reviewed viewport.
 		expect(workspace).not.toContain(
 			"clamp(30rem, calc(100dvh - 16rem), 52rem)",
 		);
 	});
 
-	test("the canvas keeps a 500 px floor even on a short laptop", () => {
+	test("the canvas keeps a 512 px floor even on a short laptop", () => {
 		const desktop = block(workspace, "@media (min-width: 64rem) {");
 		const map = block(desktop, ".hue-map {");
-		expect(map).toContain("min-block-size: 31.25rem");
-		expect(31.25 * 16).toBeGreaterThanOrEqual(500);
+		expect(map).toContain("min-block-size: 32rem");
+		expect(32 * 16).toBeGreaterThanOrEqual(512);
 	});
 });
 
