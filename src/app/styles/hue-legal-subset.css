@@ -1,0 +1,263 @@
+/* #37: the verified legal subset and its in-page quality dashboard. */
+.hue-legal {
+	max-width: 108rem;
+	margin: clamp(0.75rem, 1.6vw, 1.25rem) auto 0;
+	padding: clamp(0.75rem, 1.6vw, 1rem) clamp(0.75rem, 2vw, 1.25rem)
+		clamp(0.9rem, 2vw, 1.25rem);
+	background: var(--lane-card);
+	border: 1px solid var(--lane-rule);
+	border-radius: var(--lane-radius);
+}
+
+.hue-legal-head h2 {
+	margin: 0;
+	font-size: clamp(0.9375rem, 1.4vw, 1.0625rem);
+	font-weight: 700;
+	letter-spacing: -0.01em;
+	line-height: 1.3;
+}
+
+.hue-legal-head .hue-hint {
+	margin: 0.25rem 0 0;
+	max-width: 62rem;
+}
+
+.hue-legal h3 {
+	margin: 0 0 0.35rem;
+	font-size: 0.8125rem;
+	font-weight: 700;
+	letter-spacing: 0.01em;
+	color: var(--lane-ink);
+}
+
+/* The rights state is the first thing read: an empty subset is a fact, not a bug. */
+.hue-legal-status {
+	margin: 0.6rem 0 0.75rem;
+	padding: 0.5rem 0.7rem;
+	font-size: 0.8125rem;
+	line-height: 1.45;
+	color: var(--lane-ink);
+	background: var(--lane-teal-tint);
+	border: 1px solid var(--lane-rule);
+	border-radius: calc(var(--lane-radius) * 0.6);
+}
+
+.hue-legal-status[data-empty="true"] {
+	background: var(--lane-warning-tint);
+	border-color: var(--lane-warning-rule);
+}
+
+.hue-legal-split {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr));
+	gap: 0.75rem 1.25rem;
+	margin-block: 0.75rem;
+}
+
+.hue-legal-facts {
+	display: grid;
+	gap: 0.3rem;
+	margin: 0;
+	font-size: 0.75rem;
+}
+
+.hue-legal-facts div {
+	display: grid;
+	grid-template-columns: minmax(8rem, 14rem) 1fr;
+	gap: 0.25rem 0.6rem;
+	align-items: baseline;
+}
+
+.hue-legal-facts dt {
+	color: var(--lane-ink-2);
+	font-weight: 600;
+}
+
+.hue-legal-facts dd {
+	margin: 0;
+	color: var(--lane-ink);
+	line-height: 1.45;
+	overflow-wrap: anywhere;
+}
+
+.hue-legal-hint {
+	display: block;
+	margin-top: 0.15rem;
+	font-size: 0.6875rem;
+	line-height: 1.4;
+	color: var(--lane-ink-3);
+}
+
+.hue-legal-excluded,
+.hue-legal-fields,
+.hue-legal-limits {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	font-size: 0.75rem;
+	line-height: 1.45;
+}
+
+.hue-legal-excluded li {
+	display: flex;
+	justify-content: space-between;
+	gap: 0.6rem;
+	padding-block: 0.2rem;
+	border-bottom: 1px solid var(--lane-rule);
+	color: var(--lane-ink-2);
+}
+
+.hue-legal-excluded li > span:last-child {
+	font-variant-numeric: tabular-nums;
+	color: var(--lane-ink);
+}
+
+.hue-legal-fields {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.25rem;
+	margin-block: 0.3rem;
+}
+
+.hue-legal-fields li {
+	display: flex;
+	align-items: center;
+	gap: 0.3rem;
+	padding: 0.15rem 0.45rem;
+	background: var(--lane-surface);
+	border: 1px solid var(--lane-rule);
+	border-radius: 999px;
+}
+
+.hue-legal-fields li code {
+	font-size: 0.6875rem;
+}
+
+/* A gated field is named but struck through: the contract has it, the licence does not. */
+.hue-legal-fields li[data-gated="true"] {
+	background: var(--lane-warning-tint);
+	border-color: var(--lane-warning-rule);
+}
+
+.hue-legal-fields li[data-gated="true"] code {
+	text-decoration: line-through;
+	color: var(--lane-ink-3);
+}
+
+.hue-legal-limits {
+	list-style: disc;
+	padding-inline-start: 1.1rem;
+}
+
+.hue-legal-limits li {
+	margin-block: 0.2rem;
+	color: var(--lane-ink-2);
+}
+
+.hue-legal-scroll {
+	max-width: 100%;
+	overflow-x: auto;
+	margin-block: 0.3rem 0.6rem;
+}
+
+.hue-legal-wards,
+.hue-legal-rows {
+	width: 100%;
+	min-width: 24rem;
+	border-collapse: collapse;
+	font-size: 0.75rem;
+}
+
+.hue-legal-rows {
+	min-width: 40rem;
+}
+
+.hue-legal-wards caption,
+.hue-legal-rows caption {
+	padding-block: 0.2rem 0.35rem;
+	text-align: start;
+	font-size: 0.6875rem;
+	color: var(--lane-ink-3);
+}
+
+.hue-legal-wards th,
+.hue-legal-wards td,
+.hue-legal-rows th,
+.hue-legal-rows td {
+	padding: 0.3rem 0.45rem;
+	text-align: start;
+	vertical-align: top;
+	border-bottom: 1px solid var(--lane-rule);
+}
+
+.hue-legal-wards thead th,
+.hue-legal-rows thead th {
+	font-weight: 700;
+	color: var(--lane-ink-2);
+	white-space: nowrap;
+}
+
+.hue-legal-wards tbody th,
+.hue-legal-rows tbody th {
+	font-weight: 600;
+	color: var(--lane-ink);
+}
+
+.hue-legal-wards td,
+.hue-legal-rows td {
+	color: var(--lane-ink-2);
+	font-variant-numeric: tabular-nums;
+}
+
+.hue-legal-wards tr[data-empty="true"] td {
+	color: var(--lane-ink-3);
+}
+
+.hue-legal-rows-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.4rem 0.75rem;
+	margin-top: 0.75rem;
+}
+
+.hue-legal-rows-head h3 {
+	margin: 0;
+}
+
+.hue-legal-csv {
+	min-block-size: 2rem;
+	padding-inline: 0.7rem;
+	font-size: 0.75rem;
+	font-weight: 600;
+	color: var(--lane-paper);
+	background: var(--lane-teal);
+	border: 1px solid var(--lane-teal);
+	border-radius: 999px;
+	cursor: pointer;
+}
+
+.hue-legal-csv:disabled {
+	color: var(--lane-ink-3);
+	background: transparent;
+	border-color: var(--lane-rule);
+	cursor: not-allowed;
+}
+
+.hue-legal-csv:focus-visible,
+.hue-legal a:focus-visible {
+	outline: 2px solid var(--lane-teal);
+	outline-offset: 2px;
+}
+
+@media (max-width: 47.99rem) {
+	.hue-legal-facts div {
+		grid-template-columns: 1fr;
+		gap: 0;
+	}
+
+	.hue-legal-split {
+		grid-template-columns: 1fr;
+	}
+}

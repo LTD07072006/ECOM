@@ -53,6 +53,7 @@ import {
 	type SheetSize,
 	workspaceCopy,
 } from "./hue-workspace-copy";
+import { LegalSubset } from "./LegalSubset";
 import { MarketAnalysis } from "./MarketAnalysis";
 import { type Coordinates, drawSurvey } from "./map-tools";
 import { colors, type Data, type Layer, type Selection } from "./model";
@@ -1523,6 +1524,8 @@ export function HueWorkspace({
 					locale={locale}
 					onSelect={locate}
 				/>
+				{/* #37: a separate verified legal subset, never a seventh layer. */}
+				<LegalSubset data={collections} />
 				<CoffeeScore data={territory} onSelect={locate} />
 			</div>
 			{/* Folded: the licence wall cost the first screen its bottom edge. It is
