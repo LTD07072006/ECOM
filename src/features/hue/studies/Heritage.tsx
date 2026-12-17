@@ -146,9 +146,8 @@ const COPY = {
 			`Di tích không có điểm trong dữ liệu nên không đo được: ${names}.`,
 		contactHeading: "Liên hệ và yêu cầu hỗ trợ",
 		contactLede:
-			"Tra cứu yêu cầu đã gửi, hoặc mở luồng pháp lý đầy đủ của dự án. Trang này không tự gửi yêu cầu và không lưu dữ liệu cá nhân.",
+			"Tra cứu yêu cầu đã gửi. Trang này không tự gửi yêu cầu và không lưu dữ liệu cá nhân.",
 		contactInquiries: "Tra cứu yêu cầu theo mã theo dõi",
-		contactLegal: "Mở luồng pháp lý và hồ sơ",
 		contactConservation: "Trung tâm Bảo tồn Di tích Cố đô Huế",
 		contactUnesco: "UNESCO · Quần thể di tích Cố đô Huế",
 		contactFees: "Giá vé và thông tin tham quan",
@@ -279,9 +278,8 @@ const COPY = {
 			`Monuments with no point in the data, so unmeasurable: ${names}.`,
 		contactHeading: "Contacts and support",
 		contactLede:
-			"Look up a request already sent, or open the project's full legal flow. This page sends no request and stores no personal data.",
+			"Look up a request already sent. This page sends no request and stores no personal data.",
 		contactInquiries: "Look up a request by tracking code",
-		contactLegal: "Open the legal flow and dossier",
 		contactConservation: "Huế Monuments Conservation Centre",
 		contactUnesco: "UNESCO · Complex of Hué Monuments",
 		contactFees: "Visitor fees and information",
@@ -977,9 +975,6 @@ export function Heritage({
 				<ul>
 					<li>
 						<a href="/inquiries/status">{copy.contactInquiries}</a>
-					</li>
-					<li>
-						<a href="/decision">{copy.contactLegal}</a>
 					</li>
 					<li>
 						<a href={heritageListing.agencyUrl}>{copy.contactConservation}</a>

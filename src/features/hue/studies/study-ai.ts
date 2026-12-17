@@ -401,8 +401,8 @@ export function buildStudyAiActions(
 		});
 	actions.push({
 		id: "survey",
-		label: vi ? "Lưu vào khảo sát" : "Save to a survey",
-		href: "/customer-research",
+		label: vi ? "Xem khảo sát khách hàng" : "See customer surveys",
+		href: "/hue/customers",
 	});
 	const map = actions.find((action) => action.id === "map");
 	if (map) map.href = studyAiMapHref(scope);

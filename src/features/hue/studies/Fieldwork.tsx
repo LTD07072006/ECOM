@@ -150,13 +150,10 @@ const copy = {
 			"Trình duyệt chặn sao chép. Chọn toàn bộ văn bản để chép tay.",
 		storageBlocked:
 			"Bộ nhớ thiết bị không dùng được. Thay đổi chỉ có trong phiên này.",
-		supportHeading: "Đầu mối và luồng cũ",
+		supportHeading: "Đầu mối hỗ trợ",
 		supportStatus: "Tra cứu yêu cầu hỗ trợ",
 		supportStatusNote:
 			"Gửi câu hỏi về lối vào, tải trọng hoặc giấy tờ mặt bằng và theo dõi mã.",
-		supportVisit: "Khảo sát và logistics",
-		supportVisitNote:
-			"Luồng khảo sát cũ vẫn giữ nguyên cho đặt lịch và ghi nhận chuyến đi.",
 		privacyHeading: "Dữ liệu và giới hạn",
 		privacyPoints: [
 			"POI phân tích có tên và không tên; chỉ điểm có tên thành điểm dừng và điểm đến của tuyến.",
@@ -276,13 +273,10 @@ const copy = {
 			"The browser blocked copying. Select the text to copy by hand.",
 		storageBlocked:
 			"Device storage is unavailable. Changes last for this session only.",
-		supportHeading: "Contacts and existing flows",
+		supportHeading: "Support contacts",
 		supportStatus: "Check a support request",
 		supportStatusNote:
 			"Ask about entrances, load capacity or premises paperwork, and follow the reference.",
-		supportVisit: "Site survey and logistics",
-		supportVisitNote:
-			"The existing survey flow still handles scheduling and trip records.",
 		privacyHeading: "Data and its limits",
 		privacyPoints: [
 			"The analysis point layer holds named and unnamed points; only a named point becomes a stop or a route destination.",
@@ -964,9 +958,6 @@ export function Fieldwork({
 					<li>
 						<a href="/inquiries/status">{t.supportStatus}</a> —{" "}
 						{t.supportStatusNote}
-					</li>
-					<li>
-						<a href="/site-visit">{t.supportVisit}</a> — {t.supportVisitNote}
 					</li>
 				</ul>
 

@@ -13,14 +13,15 @@ export type PrefetchNetwork =
 	| undefined;
 
 /**
- * Keep the heavy map cold. Other destinations warm only their route shells
- * so localized content and survey evidence stay fresh.
+ * Keep the heavy map cold. The study tabs warm only their route shells so
+ * localized content and survey evidence stay fresh.
  */
 const INTENT_PREFETCH_ROUTES = new Set([
-	"/customer-research",
-	"/decision",
-	"/site-visit",
-	"/investor-guide",
+	"/hue/atlas",
+	"/hue/customers",
+	"/hue/compare",
+	"/hue/fieldwork",
+	"/hue/heritage",
 ]);
 
 export function isIntentPrefetchRoute(href: string): boolean {

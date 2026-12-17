@@ -18,7 +18,7 @@ export default function GlobalError({
 				<button type="button" className="btn btn-primary" onClick={reset}>
 					{t("error.retry")}
 				</button>
-				<Link href="/" className="btn btn-secondary">
+				<Link href="/hue" className="btn btn-secondary">
 					{t("common.returnToMap")}
 				</Link>
 			</div>

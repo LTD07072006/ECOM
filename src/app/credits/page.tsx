@@ -27,7 +27,7 @@ export default async function CreditsPage() {
 			<article className="read-sheet">
 				<div className="read-column">
 					<p>
-						<Link href="/" className="btn btn-quiet btn-sm">
+						<Link href="/hue" className="btn btn-quiet btn-sm">
 							{t("common.returnToMap")}
 						</Link>
 					</p>
