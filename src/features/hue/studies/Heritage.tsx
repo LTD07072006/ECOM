@@ -49,6 +49,8 @@ const COPY = {
 		facetsHeading: "Lớp điểm đang vẽ",
 		facetsHint:
 			"Bật tắt để đổi điểm hiển thị trên bản đồ. Số bên cạnh đọc từ toàn bộ lớp dữ liệu, không phải từ phần đang vẽ.",
+		taxonomyNote:
+			"“Du lịch” đọc danh mục thị trường du lịch, cùng vị từ với bộ lọc bản đồ và khối thị trường. “Lưu trú” đọc nhóm lưu trú của lớp POI, rộng hơn danh mục “Khách sạn” (chỉ mã khách sạn), nên hai số không cộng với nhau.",
 		radiusHeading: "Bán kính vòng tham chiếu",
 		radiusOption: (km: string) => `${km} km`,
 		centreHeading: "Tâm vòng",
@@ -183,6 +185,8 @@ const COPY = {
 		facetsHeading: "Layers being drawn",
 		facetsHint:
 			"Toggle to change which points the map draws. The count beside each one reads the whole layer, not the drawn subset.",
+		taxonomyNote:
+			'"Tourism" reads the market tourism category, the same predicate as the map filter and the market block. "Lodging" reads the POI lodging group, wider than the "Hotels" category (the hotel code only), so the two figures are never added.',
 		radiusHeading: "Reference ring radius",
 		radiusOption: (km: string) => `${km} km`,
 		centreHeading: "Ring centre",
@@ -476,6 +480,7 @@ export function Heritage({
 								</label>
 							);
 						})}
+						<p className="heritage-hint">{copy.taxonomyNote}</p>
 					</fieldset>
 
 					<fieldset className="heritage-radius">

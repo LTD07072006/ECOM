@@ -15,9 +15,15 @@ import {
 	festivalEvents,
 	heritageSites,
 } from "../../src/features/hue/heritage-calendar";
-import type { Data } from "../../src/features/hue/model";
 import { featuredLandmarkIds } from "../../src/features/hue/map-icons";
-import type { Coordinates } from "../../src/features/hue/points";
+import { marketCategoryCounts } from "../../src/features/hue/market-categories";
+import type { Data } from "../../src/features/hue/model";
+import {
+	type Coordinates,
+	coordinatesOf,
+	poiGroup,
+	pointProperties,
+} from "../../src/features/hue/points";
 import {
 	compareSurveyWindows,
 	craftPlaceHasPoint,
@@ -37,6 +43,7 @@ import {
 	referenceCircle,
 	shiftIsoDate,
 } from "../../src/features/hue/studies/heritage-study";
+import { pointInShape } from "../../src/features/hue/survey";
 
 const dir = join(import.meta.dir, "../../public/hue");
 
@@ -162,18 +169,20 @@ describe("heritage denominators keep both samples", () => {
 /* ------------------------------------------------------------------ facets */
 
 describe("heritage facet counts", () => {
-	test("counts the five note facets on the published layer", () => {
+	test("counts the six note facets on the published layer", () => {
 		const rows = heritageFacets(published, null, 2);
 		const byId = new Map(rows.map((row) => [row.id, row]));
 		expect([...byId.keys()]).toEqual([
 			"sights",
 			"tourism",
+			"lodging",
 			"foods",
 			"crafts",
 			"river",
 		]);
 		expect(byId.get("sights")?.total).toBe(12);
-		expect(byId.get("tourism")?.total).toBe(503);
+		expect(byId.get("tourism")?.total).toBe(262);
+		expect(byId.get("lodging")?.total).toBe(267);
 		expect(byId.get("foods")?.total).toBe(880);
 		expect(byId.get("crafts")?.total).toBe(10);
 	});
@@ -262,6 +271,13 @@ describe("heritage map subset", () => {
 		expect(craftPlaceHasPoint(anchored, {})).toBe(false);
 	});
 
+	test("the lodging chip draws lodging points and nothing else", () => {
+		const drawn = heritageMapData(published, ["lodging"]);
+		expect(drawn.pois?.features).toHaveLength(267);
+		for (const feature of drawn.pois?.features ?? [])
+			expect(poiGroup(pointProperties(feature).kind)).toBe("lodging");
+	});
+
 	test("chosen facets narrow the drawn points only", () => {
 		const drawn = heritageMapData(scene, ["foods"]);
 		expect(drawn.pois?.features).toHaveLength(3);
@@ -271,6 +287,71 @@ describe("heritage map subset", () => {
 		expect(heritageMapData(scene, ["sights"]).pois?.features).toHaveLength(1);
 		// The source fixture is untouched, so a later count cannot move.
 		expect(scene.pois?.features).toHaveLength(5);
+	});
+});
+
+/* ----------------------------------------------------------------- taxonomy */
+
+/** One count over the published POI layer, so each figure names its own rule. */
+function countPublished(predicate: (kind: string) => boolean): number {
+	return (published.pois?.features ?? []).filter((feature) =>
+		predicate(pointProperties(feature).kind),
+	).length;
+}
+
+describe("heritage taxonomy", () => {
+	test("the tourism chip reads the market category, not the POI group", () => {
+		const rows = heritageFacets(published, null, 2);
+		const tourism = rows.find((row) => row.id === "tourism");
+		const market = marketCategoryCounts(published).find(
+			(row) => row.id === "tourism",
+		);
+		// One predicate with the map filter and the market block, culture included.
+		expect(tourism?.total).toBe(market?.count);
+		expect(tourism?.total).toBe(262);
+		// The POI group of the same name is narrower: it leaves culture out.
+		expect(countPublished((kind) => poiGroup(kind) === "tourism")).toBe(236);
+	});
+
+	test("lodging is its own chip, wider than the market hotel category", () => {
+		const rows = heritageFacets(published, null, 2);
+		const lodging = rows.find((row) => row.id === "lodging");
+		const hotel = marketCategoryCounts(published).find(
+			(row) => row.id === "hotel",
+		);
+		expect(lodging?.total).toBe(267);
+		expect(hotel?.count).toBe(151);
+		// Guest houses, hostels and motels are lodging but not market hotels, so
+		// the two figures are never added together.
+		expect(lodging?.total).toBe(
+			countPublished((kind) => poiGroup(kind) === "lodging"),
+		);
+		expect(lodging?.total).not.toBe(hotel?.count);
+	});
+
+	test("the B Mọt audit ring reconciles the 21 and the 20", () => {
+		const centre: Coordinates = { lon: 107.5983449, lat: 16.4695754 };
+		const rows = heritageFacets(published, centre, 1);
+		const inside = (id: string) => rows.find((row) => row.id === id)?.inside;
+		expect(published.pois?.features.length).toBe(2935);
+		// 1 km of B Mọt: 661 POIs, 21 tourism by category, 20 by group.
+		expect(inside("tourism")).toBe(21);
+		expect(inside("lodging")).toBe(147);
+		const ring = referenceCircle(centre, 1);
+		if (!ring) throw new Error("ring missing");
+		const byGroup = (published.pois?.features ?? []).filter((feature) => {
+			const coordinates = coordinatesOf(feature);
+			return (
+				coordinates !== null &&
+				pointInShape(ring, coordinates) &&
+				poiGroup(pointProperties(feature).kind) === "tourism"
+			);
+		});
+		// The single difference is way/118540998, a museum in the culture group.
+		expect(byGroup).toHaveLength(20);
+		expect(byGroup.map((feature) => pointProperties(feature).id)).not.toContain(
+			"way/118540998",
+		);
 	});
 });
 
@@ -520,7 +601,14 @@ describe("bilingual gates and facets", () => {
 
 	test("every facet has a label and a definition in both languages", () => {
 		const ids = heritageGroups.map((group) => group.id);
-		expect(ids).toEqual(["sights", "tourism", "foods", "crafts", "river"]);
+		expect(ids).toEqual([
+			"sights",
+			"tourism",
+			"lodging",
+			"foods",
+			"crafts",
+			"river",
+		]);
 		for (const group of heritageGroups) {
 			expect(group.label.vi.length).toBeGreaterThan(0);
 			expect(group.label.en.length).toBeGreaterThan(0);
