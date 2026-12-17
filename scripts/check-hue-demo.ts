@@ -598,12 +598,13 @@ const facets = heritageFacets(
 const inside = (id: string) => facets.find((facet) => facet.id === id)?.inside;
 check(
 	inside("sights") === 6 &&
-		inside("tourism") === 246 &&
+		inside("tourism") === 108 &&
+		inside("lodging") === 156 &&
 		inside("foods") === 528 &&
 		inside("crafts") === 1,
-	"Ngọ Môn 2 km: 6 sights, 246 tourism and lodging, 528 food, 1 craft",
+	"Ngọ Môn 2 km: 6 sights, 108 tourism, 156 lodging, 528 food, 1 craft",
 );
-for (const value of ["6 · 246 · 528 · 1", "246", "528"])
+for (const value of ["6 · 108 · 156 · 528 · 1", "108", "156", "528"])
 	check(html.includes(value), `the deck shows ${value}`);
 
 /* the deck title carries the route, not the old three-café demo */

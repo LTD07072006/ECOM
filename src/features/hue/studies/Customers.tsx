@@ -103,7 +103,7 @@ const copy = {
 		thCenter: "Tâm",
 		thRadius: "Bán kính",
 		thArea: "Diện tích",
-		thTotal: "Đang vẽ",
+		thTotal: "Tổng bốn nguồn",
 		thNamed: "Có tên",
 		sparse: (count: number) =>
 			`Dữ liệu thưa: dưới ${count} điểm cùng ngành trong vòng, chưa đủ để kết luận cạnh tranh thấp.`,
@@ -206,7 +206,7 @@ const copy = {
 		thCenter: "Centre",
 		thRadius: "Radius",
 		thArea: "Area",
-		thTotal: "Drawn",
+		thTotal: "All four sources",
 		thNamed: "Named",
 		sparse: (count: number) =>
 			`Sparse data: fewer than ${count} same-industry points inside the circle, not enough to call competition low.`,
