@@ -245,9 +245,7 @@ export function SiteHeader() {
 								trigger={t("nav.requestSupport")}
 								triggerClassName="btn btn-cta"
 							/>
-							{pathname !== "/hue" && !pathname.startsWith("/hue/") && (
-								<InvestorChatWidget />
-							)}
+							{pathname.startsWith("/admin") && <InvestorChatWidget />}
 						</div>
 					</div>
 					<nav

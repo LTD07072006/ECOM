@@ -1,88 +1,66 @@
 import "../styles/read.css";
 import Link from "next/link";
-import { loadProvinceBoundaryDataset } from "../../features/geography/database-repository";
-import { boundaryProvenance } from "../../features/map/boundary-provenance";
-import {
-	creditsStrings,
-	odblUrl,
-	openFreeMapUrl,
-	osmCopyrightUrl,
-	wemapUrl,
-} from "../../features/map/map-attribution";
+import { hueMapCredits } from "../../features/hue/hue-basemap";
+import { creditsStrings, odblUrl } from "../../features/map/map-attribution";
 import { getI18n } from "../../lib/i18n/server";
 import styles from "./credits.module.css";
 
-export const dynamic = "force-dynamic";
-
 export default async function CreditsPage() {
-	const [{ t, uiLocale, formatDate }, dataset] = await Promise.all([
-		getI18n(),
-		loadProvinceBoundaryDataset().catch(() => null),
-	]);
+	const { t, uiLocale, locale } = await getI18n();
+	const vi = locale === "vi";
 	const copy = creditsStrings(uiLocale);
-	const boundary = boundaryProvenance(dataset);
-
+	const sources = hueMapCredits({
+		locale,
+		engine: "maplibre",
+		wemapBasemap: true,
+	});
 	return (
 		<main id="main-content" className="read-page" tabIndex={-1}>
 			<article className="read-sheet">
 				<div className="read-column">
-					<p>
-						<Link href="/hue" className="btn btn-quiet btn-sm">
-							{t("common.returnToMap")}
-						</Link>
-					</p>
+					<Link href="/hue" className="btn btn-quiet btn-sm">
+						{t("common.returnToMap")}
+					</Link>
 					<h1>{copy.title}</h1>
-					<p>{copy.intro}</p>
-
-					<h2>{copy.basemapHeading}</h2>
-					<p>{copy.basemapIntro}</p>
-					<dl className={styles.provenance}>
-						<dt>
-							<a href={wemapUrl}>WeMap</a>
-						</dt>
-						<dd>{copy.wemapBody}</dd>
-						<dt>
-							<a href={openFreeMapUrl}>OpenFreeMap</a>
-						</dt>
-						<dd>{copy.openFreeMapBody}</dd>
-						<dt>
-							<a href={osmCopyrightUrl}>OpenStreetMap</a>
-						</dt>
-						<dd>{copy.openStreetMapBody}</dd>
-					</dl>
 					<p>
-						{copy.osmLicenseBody} <a href={odblUrl}>(ODbL)</a>.
+						{vi
+							? "Khi đã cấu hình, bản đồ Huế ưu tiên WeMap. Nếu không tải được, MapLibre hiển thị dữ liệu có sẵn của Huế."
+							: "The Huế map uses WeMap when configured. If it cannot load, MapLibre displays the local Huế data."}
 					</p>
-
-					<h2>{copy.boundaryHeading}</h2>
-					<p>{dataset ? copy.boundaryIntro : copy.bundledBoundaryIntro}</p>
+					<ul>
+						{sources.map(({ href, label }) => (
+							<li key={href}>
+								<a href={href}>{label}</a>
+							</li>
+						))}
+					</ul>
+					<p>
+						{copy.osmLicenseBody} <a href={odblUrl}>ODbL 1.0</a>.
+					</p>
 					<dl className={styles.provenance}>
-						<dt>{copy.sourceLabel}</dt>
+						<dt>{vi ? "Dữ liệu" : "Data"}</dt>
 						<dd>
-							{boundary.sourceUrl ? (
-								<a href={boundary.sourceUrl}>{boundary.publisher}</a>
-							) : (
-								boundary.publisher
-							)}
+							<a href="/hue/OSM.md">
+								{vi
+									? "Nguồn, cách xử lý và giới hạn"
+									: "Sources, processing and limitations (Vietnamese)"}
+							</a>
 						</dd>
-						<dt>{copy.datasetLabel}</dt>
-						<dd>{boundary.title}</dd>
-						<dt>{copy.versionLabel}</dt>
-						<dd>{boundary.version}</dd>
-						<dt>{copy.dataAsOfLabel}</dt>
-						<dd>{formatDate(boundary.dataAsOf, { timeZone: "UTC" })}</dd>
-						<dt>{copy.licenseLabel}</dt>
+						<dt>{vi ? "Ảnh" : "Photos"}</dt>
 						<dd>
-							{boundary.licenseUrl ? (
-								<a href={boundary.licenseUrl}>{boundary.license}</a>
-							) : (
-								boundary.license
-							)}
+							<a href="/hue/sights/credits.json">
+								{vi ? "Điểm đến" : "Sights"}
+							</a>{" "}
+							·{" "}
+							<a href="/hue/media/credits.json">
+								{vi ? "Di sản và đời sống" : "Heritage and daily life"}
+							</a>{" "}
+							·{" "}
+							<a href="/hue/business-media/credits.json">
+								{vi ? "Cơ sở kinh doanh" : "Businesses"}
+							</a>
 						</dd>
-						<dt>{copy.citationLabel}</dt>
-						<dd>{boundary.citation}</dd>
 					</dl>
-					<p>{copy.simplifiedBody}</p>
 				</div>
 			</article>
 		</main>

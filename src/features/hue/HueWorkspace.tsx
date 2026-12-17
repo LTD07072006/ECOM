@@ -1532,6 +1532,16 @@ export function HueWorkspace({
 				</summary>
 				<p className="hue-sources-lede">{copy.heroLede}</p>
 				<h2>{copy.sources.heading}</h2>
+				<p>
+					<a href="/credits">
+						{vi ? "Ghi nguồn và giấy phép" : "Credits and licences"}
+					</a>{" "}
+					· <a href="/privacy/inquiries">{vi ? "Quyền riêng tư" : "Privacy"}</a>{" "}
+					·{" "}
+					<a href="/inquiries/status">
+						{vi ? "Tra cứu yêu cầu" : "Inquiry status"}
+					</a>
+				</p>
 				<ul>
 					{copy.sources.items.map((item) => {
 						const parts = keyedFooterParts(item);

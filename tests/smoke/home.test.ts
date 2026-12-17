@@ -24,8 +24,11 @@ test("the public home is the Huế map, with no national screen behind it", () =
 		'id="main-content"',
 	);
 	// The brand is still localized copy in both dictionaries, not a hard-coded string.
-	expect(Object.hasOwn(en, "home.title")).toBe(true);
-	expect(Object.hasOwn(vi, "home.title")).toBe(true);
+	for (const messages of [vi, en]) {
+		expect(messages["home.title"]).toContain("Huế");
+		expect(messages["meta.appTitle"]).toBe(messages["home.title"]);
+		expect(messages["meta.appDescription"]).toContain("Huế");
+	}
 });
 
 test("the header offers exactly the six Huế tabs", () => {
@@ -67,6 +70,10 @@ test("national screens are retired while credits, privacy and inquiry status sta
 	// Support is the shell's inquiry dialog; inquiry status keeps its own route.
 	const header = readFileSync("src/components/SiteHeader.tsx", "utf8");
 	expect(header).toContain("InquiryDialog");
+	expect(header).toContain('pathname.startsWith("/admin")');
+	const credits = readFileSync("src/app/credits/page.tsx", "utf8");
+	expect(credits).toContain("hueMapCredits");
+	expect(credits).not.toContain("loadProvinceBoundaryDataset");
 	expect(header).toContain('t("nav.requestSupport")');
 });
 

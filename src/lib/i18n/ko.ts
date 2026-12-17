@@ -172,13 +172,13 @@ export const ko: Partial<Record<MessageKey, string>> = {
 	"common.places": "장소",
 	"common.quality": "품질",
 	"common.source": "출처",
-	"meta.appTitle": "베트남 시장 정보",
-	"meta.appDescription": "베트남을 탐험하는 투자자를 위한 지도 우선 정보.",
+	"meta.appTitle": "후에 지도",
+	"meta.appDescription":
+		"후에의 거리와 사업장, 문화유산을 지도에서 찾아보세요.",
 	"meta.releaseTitle": "릴리스 작업",
 	"meta.adminInquiriesTitle": "투자자문의",
-	"home.title": "베트남 시장 정보",
-	"home.lede":
-		"지도를 시작으로 베트남 전역의 검증된 상황, 장소, 투자 신호를 살펴보세요.",
+	"home.title": "후에 지도",
+	"home.lede": "후에의 거리와 사업장, 문화유산을 지도에서 찾아보세요.",
 	"home.decisionLink": "투자 시나리오",
 	"home.catalogEffective": "행정 카탈로그 시행일 {date}",
 	"home.trustNote": "모든 수치에 출처, 기간, 한계가 표시됩니다.",

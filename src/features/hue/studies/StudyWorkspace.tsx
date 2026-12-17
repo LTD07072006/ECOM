@@ -197,6 +197,12 @@ export function Study({
 						? "2.935 POI dùng để phân tích, 1.750 có tên. Mẫu gồm 968 điểm kinh doanh, 2 bản ghi khác chỉ để rà soát. Không cộng hai nguồn. Chưa có dữ liệu xác nhận ngập, giao thông trực tiếp, đỗ xe, chỗ trống cho thuê, vùng thời gian đi lại hay ranh pháp lý. Không sử dụng lớp GIS 191."
 						: "2,935 POIs for analysis, 1,750 named. 968 sample business sites, 2 further records for review only. Do not add the two sources. Flood, live traffic, parking, vacancies, travel-time areas and legal boundaries are unverified. GIS layer 191 is excluded."}
 				</p>
+				<p>
+					<a href="/credits">
+						{vi ? "Ghi nguồn và giấy phép" : "Credits and licences"}
+					</a>{" "}
+					· <a href="/privacy/inquiries">{vi ? "Quyền riêng tư" : "Privacy"}</a>
+				</p>
 				<Link href="/inquiries/status" prefetch={false}>
 					{vi ? "Tra cứu yêu cầu hỗ trợ" : "Track a support request"}
 				</Link>

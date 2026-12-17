@@ -196,15 +196,14 @@ export const vi: Record<MessageKey, string> = {
 	"common.quality": "Chất lượng",
 	"common.source": "Nguồn",
 
-	"meta.appTitle": "Vietnam Market Intelligence",
+	"meta.appTitle": "Bản đồ Huế",
 	"meta.appDescription":
-		"Bản đồ bối cảnh đầu tư cho nhà đầu tư tìm hiểu Việt Nam.",
+		"Tra cứu đường phố, địa điểm kinh doanh và di sản Huế.",
 	"meta.releaseTitle": "Vận hành phát hành dữ liệu",
 	"meta.adminInquiriesTitle": "Yêu cầu của nhà đầu tư",
 
-	"home.title": "Vietnam Market Intelligence",
-	"home.lede":
-		"Tra cứu bối cảnh đã kiểm chứng, địa bàn và tín hiệu đầu tư trên toàn Việt Nam — bắt đầu từ bản đồ.",
+	"home.title": "Bản đồ Huế",
+	"home.lede": "Tra cứu đường phố, địa điểm kinh doanh và di sản Huế.",
 	"home.decisionLink": "Kịch bản đầu tư",
 	"home.catalogEffective": "Danh mục hành chính hiệu lực từ {date}",
 	"home.trustNote": "Mỗi số liệu đều hiển thị nguồn, kỳ và giới hạn sử dụng.",
