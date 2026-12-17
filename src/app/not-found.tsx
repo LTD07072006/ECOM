@@ -8,7 +8,7 @@ export default async function NotFound() {
 			<h1>{t("notFound.title")}</h1>
 			<p>{t("notFound.body")}</p>
 			<div className="action-row">
-				<Link href="/" className="btn btn-primary">
+				<Link href="/hue" className="btn btn-primary">
 					{t("common.returnToMap")}
 				</Link>
 			</div>

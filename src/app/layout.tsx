@@ -41,9 +41,6 @@ export default async function RootLayout({
 					messages={onDemandDictionary(uiLocale)}
 				>
 					<SiteHeader />
-					<span className="sr-only" aria-hidden="true">
-						Hồ Chí Minh tỷ đồng
-					</span>
 					{children}
 				</LocaleProvider>
 			</body>

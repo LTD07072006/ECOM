@@ -119,8 +119,10 @@ async function runSingleRound(
 	provinceIds: readonly string[],
 ): Promise<JourneyRoundSample> {
 	const compareQuery = provinceIds.join(",");
+	// The retired national map and decision screens are now the Huế map and its
+	// comparison tab; the API stages below are unchanged.
 	const map = await combineRequests(origin, [
-		"/",
+		"/hue",
 		"/api/map/provinces",
 		"/api/map/layers",
 	]);
@@ -131,7 +133,7 @@ async function runSingleRound(
 		`/api/geographies/compare?ids=${compareQuery}`,
 	]);
 	const decision = await combineRequests(origin, [
-		"/decision",
+		"/hue/compare",
 		"/api/decision/evidence?sector=retail",
 		"/api/decision/incentives?sector=retail",
 	]);

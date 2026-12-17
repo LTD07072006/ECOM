@@ -14,6 +14,8 @@ import {
 } from "../heritage-calendar";
 import type { Selection } from "../model";
 import { type Coordinates, coordinatesOf } from "../points";
+import { MediaCredit } from "../discovery-media";
+import "../../../app/styles/hue-discovery.css";
 import { sightFeature, sights } from "../sights-data";
 import {
 	compareSurveyWindows,
@@ -146,9 +148,8 @@ const COPY = {
 			`Di tích không có điểm trong dữ liệu nên không đo được: ${names}.`,
 		contactHeading: "Liên hệ và yêu cầu hỗ trợ",
 		contactLede:
-			"Tra cứu yêu cầu đã gửi, hoặc mở luồng pháp lý đầy đủ của dự án. Trang này không tự gửi yêu cầu và không lưu dữ liệu cá nhân.",
+			"Tra cứu yêu cầu đã gửi. Trang này không tự gửi yêu cầu và không lưu dữ liệu cá nhân.",
 		contactInquiries: "Tra cứu yêu cầu theo mã theo dõi",
-		contactLegal: "Mở luồng pháp lý và hồ sơ",
 		contactConservation: "Trung tâm Bảo tồn Di tích Cố đô Huế",
 		contactUnesco: "UNESCO · Quần thể di tích Cố đô Huế",
 		contactFees: "Giá vé và thông tin tham quan",
@@ -279,9 +280,8 @@ const COPY = {
 			`Monuments with no point in the data, so unmeasurable: ${names}.`,
 		contactHeading: "Contacts and support",
 		contactLede:
-			"Look up a request already sent, or open the project's full legal flow. This page sends no request and stores no personal data.",
+			"Look up a request already sent. This page sends no request and stores no personal data.",
 		contactInquiries: "Look up a request by tracking code",
-		contactLegal: "Open the legal flow and dossier",
 		contactConservation: "Huế Monuments Conservation Centre",
 		contactUnesco: "UNESCO · Complex of Hué Monuments",
 		contactFees: "Visitor fees and information",
@@ -554,10 +554,26 @@ export function Heritage({
 						<ul>
 							{sights.map((sight) => (
 								<li key={sight.id}>
-									<button type="button" onClick={() => pickSight(sight.id)}>
+									<button
+										type="button"
+										aria-label={`${copy.pickSight}: ${sight.name[locale]}`}
+										onClick={() => pickSight(sight.id)}
+									>
 										{copy.pickSight}
 									</button>
-									<span>{sight.name[locale]}</span>
+									<div>
+										{/* biome-ignore lint/performance/noImgElement: optimized local WebP */}
+										<img
+											src={sight.photo.file}
+											width={sight.photo.width}
+											height={sight.photo.height}
+											loading="lazy"
+											decoding="async"
+											alt={sight.photo.subject[locale]}
+										/>
+										<strong>{sight.name[locale]}</strong>
+										<MediaCredit photo={sight.photo} />
+									</div>
 								</li>
 							))}
 							{heritageSites
@@ -977,9 +993,6 @@ export function Heritage({
 				<ul>
 					<li>
 						<a href="/inquiries/status">{copy.contactInquiries}</a>
-					</li>
-					<li>
-						<a href="/decision">{copy.contactLegal}</a>
 					</li>
 					<li>
 						<a href={heritageListing.agencyUrl}>{copy.contactConservation}</a>

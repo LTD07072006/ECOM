@@ -352,7 +352,7 @@ describe("hue route response mapping", () => {
 		const url = new URL(route.externalUrl);
 		expect(url.protocol).toBe("https:");
 		expect(url.searchParams.get("destination")).toBe(
-			`${ngoMon.lat.toFixed(6)},${ngoMon.lon.toFixed(6)}`,
+			`${ngoMon.lat},${ngoMon.lon}`,
 		);
 		expect(route.externalUrl).not.toContain("token");
 	});
@@ -536,10 +536,13 @@ describe("hue route client", () => {
 });
 
 describe("hue route external link", () => {
-	test("points at the destination with six decimals and no origin", () => {
-		const url = hueRouteExternalUrl([107.5790797, 16.4676837]);
-		expect(url).toBe(
-			"https://www.google.com/maps/dir/?api=1&destination=16.467684%2C107.579080",
+	test("keeps every published destination digit, at least six places", () => {
+		// Seven published digits are the record's own precision, not noise to round.
+		expect(hueRouteExternalUrl([107.5790797, 16.4676837])).toBe(
+			"https://www.google.com/maps/dir/?api=1&destination=16.4676837%2C107.5790797",
+		);
+		expect(hueRouteExternalUrl([107.59, 16.47])).toBe(
+			"https://www.google.com/maps/dir/?api=1&destination=16.470000%2C107.590000",
 		);
 	});
 });

@@ -153,6 +153,23 @@ export function formatGeoJson(lon: number, lat: number, minimum = 0): string {
 }
 
 /**
+ * One value at the source's own precision, padded to `minimum` places: a
+ * seven-digit published pair stays seven digits in a link or a study readout.
+ */
+export function formatDecimal(value: number, minimum = 0): string {
+	return printDecimal(value, minimum);
+}
+
+/** `16.4715175,107.6012051`: latitude first, no space, for a URL parameter. */
+export function formatCoordinatePair(
+	lon: number,
+	lat: number,
+	minimum = 0,
+): string {
+	return `${printDecimal(lat, minimum)},${printDecimal(lon, minimum)}`;
+}
+
+/**
  * One angle as DMS, seconds to a tenth. The carry is real: a latitude a hair
  * under a whole degree prints `17°00'00.0"N`, never `16°60'00.0"N`.
  */

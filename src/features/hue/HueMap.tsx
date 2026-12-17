@@ -425,8 +425,13 @@ export function HueMap({
 				observer.observe(element);
 				setReadyEngine(engine);
 				setStatus("ready");
-				// Map tools live in the parent; they take the instance from here.
-				onMapReadyRef.current?.(renderer_.map);
+				// The SDK measures the box when it is constructed, and the first layout
+				// after a route change can settle while it loads: one resize once the map
+				// is ready keeps the canvas the size the frame actually has.
+				renderer_.resize();
+				// Map tools live in the parent; they take the instance from here, and the
+				// engine that drew it, so a marker comes from the same library.
+				onMapReadyRef.current?.(renderer_.map, engine);
 			})
 			.catch((error: unknown) => {
 				if (cancelled) return;
@@ -651,6 +656,8 @@ export function HueMap({
 			onKeyDown={onKeyDown}
 			role="group"
 			aria-label={text.mapLabel}
+			data-map-engine={engine}
+			data-map-basemap={basemap}
 			style={{
 				position: "relative",
 				display: "flex",

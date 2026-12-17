@@ -121,11 +121,10 @@ const copy = {
 			"Chưa có tâm nên chưa có giả thuyết. Đặt hai tâm để so hai vòng cùng bán kính.",
 		questionsHeading: "Câu hỏi cho khách và chủ quán",
 		questionsNote:
-			"Đây là câu hỏi để hỏi người, không phải số liệu. Câu trả lời chỉ nhập ở luồng khảo sát hiện có.",
+			"Đây là câu hỏi để hỏi người, không phải số liệu. Câu trả lời chỉ nhập khi bạn gửi yêu cầu hỗ trợ.",
 		writeHeading: "Ghi khảo sát",
 		writeNote:
-			"Trang này không gửi dữ liệu và không có biểu mẫu riêng. Mở luồng khảo sát khách hàng hiện có để nhập câu trả lời.",
-		writeLink: "Mở luồng khảo sát khách hàng",
+			"Trang này không gửi dữ liệu và không có biểu mẫu riêng. Dùng nút Yêu cầu hỗ trợ ở đầu trang để gửi câu trả lời khảo sát.",
 		samplesHeading: "Tổng hợp khảo sát trên thiết bị",
 		samplesLoading: "Đang đọc dữ liệu khảo sát lưu trên thiết bị…",
 		samplesConsent:
@@ -219,11 +218,10 @@ const copy = {
 			"No centre yet, so no hypothesis. Set two centres to compare two circles at one radius.",
 		questionsHeading: "Questions for customers and owners",
 		questionsNote:
-			"These are questions to ask people, not figures. Answers are entered only in the existing survey flow.",
+			"These are questions to ask people, not figures. Answers are entered when you send a support request.",
 		writeHeading: "Write a survey",
 		writeNote:
-			"This page sends nothing and has no form of its own. Open the existing customer-research flow to enter answers.",
-		writeLink: "Open the customer-research flow",
+			"This page sends nothing and has no form of its own. Use the support request button in the header to send survey answers.",
 		samplesHeading: "On-device survey aggregate",
 		samplesLoading: "Reading the survey data stored on this device…",
 		samplesConsent:
@@ -272,6 +270,7 @@ function vnd(locale: "vi" | "en", value: number): string {
 export function Customers({
 	locale,
 	onlineBasemap,
+	loadRoads,
 	data,
 	scope,
 	update,
@@ -409,6 +408,11 @@ export function Customers({
 				/>
 				<section className="study-panel">
 					<h2>{c.panelHeading}</h2>
+					{!data.roads && (
+						<button type="button" onClick={loadRoads}>
+							{locale === "vi" ? "Tải lớp đường" : "Load the road layer"}
+						</button>
+					)}
 					{activeCentre ? (
 						<StudyPointReadout
 							locale={locale}
@@ -731,9 +735,6 @@ export function Customers({
 			<section className="study-section">
 				<h2>{c.writeHeading}</h2>
 				<p className="hue-customers-note">{c.writeNote}</p>
-				<div className="study-actions">
-					<a href="/customer-research">{c.writeLink}</a>
-				</div>
 			</section>
 
 			<section className="study-section">

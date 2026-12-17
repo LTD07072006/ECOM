@@ -176,14 +176,12 @@ export const ja: Partial<Record<MessageKey, string>> = {
 	"common.places": "場所",
 	"common.quality": "品質",
 	"common.source": "ソース",
-	"meta.appTitle": "ベトナム市場情報",
-	"meta.appDescription":
-		"ベトナムを探索する投資家向けのマップファーストのインテリジェンス。",
+	"meta.appTitle": "フエ地図",
+	"meta.appDescription": "フエの通り、店舗、文化遺産を地図で探せます。",
 	"meta.releaseTitle": "リリース操作",
 	"meta.adminInquiriesTitle": "投資家向けのお問い合わせ",
-	"home.title": "ベトナム市場情報",
-	"home.lede":
-		"地図から始めて、ベトナム全土の検証済みのコンテキスト、場所、投資シグナルを探索します。",
+	"home.title": "フエ地図",
+	"home.lede": "フエの通り、店舗、文化遺産を地図で探せます。",
 	"home.decisionLink": "投資シナリオ",
 	"home.catalogEffective": "行政カタログの有効日 {date}",
 	"home.trustNote": "すべての数値には出典・期間・制約が表示されます。",

@@ -214,6 +214,9 @@ describe("local context layers", () => {
 		const streets = layer(hueLocalContextLayerIds.streetLabel);
 		const alleys = layer(hueLocalContextLayerIds.alleyLabel);
 		expect(streets?.source).toBe("hue-roads");
+		expect(streets?.minzoom as number).toBeLessThanOrEqual(13);
+		expect(alleys?.minzoom as number).toBeLessThanOrEqual(14);
+		expect(alleys?.layout?.["text-size"]).toBe(12);
 		expect(streets?.minzoom).toBe(hueLocalContextZoom.streets);
 		expect(alleys?.minzoom).toBe(hueLocalContextZoom.alleys);
 		expect(alleys?.minzoom as number).toBeGreaterThan(

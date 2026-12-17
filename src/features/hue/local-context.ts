@@ -55,9 +55,9 @@ export const hueLocalContextZoom = {
 	water: hueLocalContextAssets.water.minzoom,
 	buildings: hueLocalContextAssets.buildings.minzoom,
 	/** Neighbourhood zoom: street names start here, below the study's z15. */
-	streets: 13.2,
+	streets: 13,
 	/** Kiệt, ngõ, ngách: only once the alleys are wider than their label. */
-	alleys: 15.4,
+	alleys: 14,
 } as const;
 
 /**
@@ -380,7 +380,7 @@ export function hueLocalContextLayers(
 				ink: paint.alley,
 				halo: paint.alleyHalo,
 				font: "Arial",
-				size: 11,
+				size: 12,
 				letterSpacing: 0.02,
 				sortKey: hueLocalContextAlleySortKey,
 			}),

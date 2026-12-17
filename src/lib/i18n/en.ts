@@ -192,15 +192,14 @@ export const en = {
 	"common.quality": "Quality",
 	"common.source": "Source",
 
-	"meta.appTitle": "Vietnam Market Intelligence",
+	"meta.appTitle": "Huế Map",
 	"meta.appDescription":
-		"Map-first intelligence for investors exploring Vietnam.",
+		"Explore streets, businesses and heritage sites in Huế.",
 	"meta.releaseTitle": "Release operations",
 	"meta.adminInquiriesTitle": "Investor inquiries",
 
-	"home.title": "Vietnam Market Intelligence",
-	"home.lede":
-		"Explore verified context, places, and investment signals across Vietnam — starting with the map.",
+	"home.title": "Huế Map",
+	"home.lede": "Explore streets, businesses and heritage sites in Huế.",
 	"home.decisionLink": "Investment scenarios",
 	"home.catalogEffective": "Administrative catalog effective {date}",
 	"home.trustNote": "Every figure shows its source, period, and limitations.",

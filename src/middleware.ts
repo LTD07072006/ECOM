@@ -11,6 +11,22 @@ import {
 	LOCALE_HEADER,
 } from "./lib/i18n/locale";
 
+/**
+ * Public national routes retired in favour of the Huế tabs. Exact paths only:
+ * API routes such as `/api/decision` are backend and stay reachable.
+ */
+const RETIRED_ROUTE_TARGETS: Readonly<Record<string, string>> = {
+	"/": "/hue",
+	"/customer-research": "/hue/customers",
+	"/decision": "/hue/compare",
+	"/investor-guide": "/hue/atlas",
+	"/site-visit": "/hue/fieldwork",
+};
+
+export function retiredRouteTarget(pathname: string): string | null {
+	return RETIRED_ROUTE_TARGETS[pathname] ?? null;
+}
+
 export function buildContentSecurityPolicy(
 	nonce: string,
 	frameAncestors = "frame-ancestors 'none'",
@@ -57,6 +73,15 @@ async function resolveFrameAncestors(request: NextRequest): Promise<string> {
 }
 
 export async function middleware(request: NextRequest) {
+	const retired = retiredRouteTarget(request.nextUrl.pathname);
+	if (retired) {
+		// Permanent, and rebuilt from pathname alone so client queries never ride along.
+		const url = request.nextUrl.clone();
+		url.pathname = retired;
+		url.search = "";
+		return NextResponse.redirect(url, 308);
+	}
+
 	const requested = request.nextUrl.searchParams.get("lang");
 	const cookie = request.cookies.get(LOCALE_COOKIE)?.value;
 	const locale = isUiLocale(requested)

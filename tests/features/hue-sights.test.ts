@@ -14,12 +14,14 @@ import { join } from "node:path";
 import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { resolveStops, stopIds } from "../../src/features/hue/fieldwork";
+import { featuredLandmarkIds } from "../../src/features/hue/map-icons";
 import { mediaPhoto } from "../../src/features/hue/media";
 import type { Data, Selection } from "../../src/features/hue/model";
 import { SightPhoto, Sights } from "../../src/features/hue/Sights";
 import {
 	allSightSelections,
 	directionsUrl,
+	extraSights,
 	isSightSelected,
 	poiAnchoredSights,
 	sightById,
@@ -28,6 +30,7 @@ import {
 	sights,
 	sightWardName,
 } from "../../src/features/hue/sights-data";
+import { heritageFacets } from "../../src/features/hue/studies/heritage-study";
 import type { Locale } from "../../src/lib/i18n/locale";
 import { LocaleProvider } from "../../src/lib/i18n/provider";
 
@@ -483,5 +486,107 @@ describe("hue sights · five bonus landmarks", () => {
 		expect(row.width).toBe(row.sourceWidth);
 		expect(row.license).toBe("CC0");
 		expect(sightById("doi-vong-canh")?.photo.file).toBe(row.file);
+	});
+});
+
+/*
+ * Four more Huế sites, added as discovery cards: the two Nguyễn tombs, the
+ * Nguyễn prince's palace and the Hòn Chén temple. Each one is anchored to an OSM
+ * object that the published POI snapshot does not hold, so nothing here moves a
+ * POI total or the heritage facet that counts the POI layer.
+ */
+describe("hue sights · four more Huế sites", () => {
+	const added = {
+		"lang-minh-mang": {
+			osm: "relation/18005955",
+			kind: "tomb",
+			author: "Chainwit.",
+			license: "CC BY 4.0",
+			commons: "File:Lăng Minh Mạng - Minh Lâu (2024) - img 02.jpg",
+		},
+		"cung-an-dinh": {
+			osm: "way/1172897446",
+			kind: "palace",
+			author: "Chainwit.",
+			license: "CC BY 4.0",
+			commons:
+				"File:An Dinh Palace - Cung An Định (2024) - front facade - img 04.jpg",
+		},
+		"dien-hon-chen": {
+			osm: "way/1075014568",
+			kind: "pagoda",
+			author: "Lưu Ly",
+			license: "Public domain (PD-self)",
+			commons: "File:Điện Hòn Chén1.jpg",
+		},
+		"lang-dong-khanh": {
+			osm: "relation/17953191",
+			kind: "tomb",
+			author: "Chainwit.",
+			license: "CC BY 4.0",
+			commons:
+				"File:Mausoleum of Emperor Dong Khanh (Hue) - Lăng Đồng Khánh (2024 July) - img 06.jpg",
+		},
+	} as const;
+
+	test("each added site keeps its own OSM object, outside the POI layer", () => {
+		for (const [id, expected] of Object.entries(added)) {
+			const sight = sightById(id);
+			if (!sight) throw new Error(`${id} is missing`);
+			expect(sight.anchor.osm).toBe(expected.osm);
+			expect(sight.anchor.inPois).toBe(false);
+			expect(poiById.has(expected.osm)).toBe(false);
+			expect(sight.kind).toBe(expected.kind as typeof sight.kind);
+			expect(sight.photo.file).toBe(`/hue/sights/${id}.webp`);
+		}
+	});
+
+	test("the credit records the author, licence and Commons file page", () => {
+		for (const [id, expected] of Object.entries(added)) {
+			const photo = sightById(id)?.photo;
+			if (!photo) throw new Error(`${id} has no photograph`);
+			expect(photo.author).toBe(expected.author);
+			expect(photo.license).toBe(expected.license);
+			expect(photo.commons).toBe(expected.commons);
+			expect(photo.page).toBe(
+				`https://commons.wikimedia.org/wiki/${expected.commons.replaceAll(" ", "_")}`,
+			);
+			// The card is drawn at 640 px wide, so no file is bigger than that.
+			expect(photo.width).toBe(640);
+			expect(photo.height).toBeGreaterThan(0);
+			expect(photo.bytes).toBeLessThan(200_000);
+		}
+	});
+
+	test("the map carries each one as a discovery-only label point", () => {
+		const labelIds = new Set(
+			extraSights.map((feature) => feature.properties?.id),
+		);
+		for (const id of Object.keys(added)) expect(labelIds.has(id)).toBe(true);
+	});
+
+	test("the heritage facet still counts the published POI layer, not the catalogue", () => {
+		// A discovery-only anchor is never a featured landmark, so the sights
+		// facet cannot grow when a photographed site is added.
+		for (const expected of Object.values(added))
+			expect(featuredLandmarkIds).not.toContain(expected.osm);
+		const facet = heritageFacets(data, null, 2).find(
+			(row) => row.id === "sights",
+		);
+		expect(facet?.total).toBe(featuredLandmarkIds.length);
+		expect(facet?.total).toBe(poiAnchoredSights.length);
+	});
+
+	test("both locales draw the four cards with their credit lines", () => {
+		for (const locale of ["vi", "en"] as const) {
+			const html = render(locale);
+			for (const [id, expected] of Object.entries(added)) {
+				const sight = sightById(id);
+				if (!sight) throw new Error(`${id} is missing`);
+				expect(html).toContain(sight.name[locale]);
+				expect(html).toContain(expected.author);
+				expect(html).toContain(expected.commons);
+			}
+		}
 	});
 });

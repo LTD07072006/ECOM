@@ -507,7 +507,9 @@ export function Atlas({
 						population: true,
 						pois: false,
 						companies: false,
-						roads: false,
+						// Once the density metric's button has loaded the network, the map
+						// draws it: a loaded layer nobody can see is not "on demand".
+						roads: Boolean(data.roads),
 					}}
 					label={placeDetail(
 						locale,

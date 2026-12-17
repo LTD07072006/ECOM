@@ -750,7 +750,7 @@ test("QA-04 · the radius press redraws the table and the radar, and sights deco
 			.click();
 		await expect(page.locator("#hue-fieldwork")).toBeVisible();
 		const photos = page.locator(".hue-sight img");
-		await expect(photos).toHaveCount(16, { timeout: 60_000 });
+		await expect(photos).toHaveCount(20, { timeout: 60_000 });
 		const loaded = await photos.evaluateAll((images) =>
 			images.slice(0, 8).map((element) => {
 				const image = element as HTMLImageElement;
@@ -1306,7 +1306,17 @@ test("QA-smoke · all six tabs open on a 390×844 English phone", async ({
 				`${route} does not scroll sideways`,
 			).toBeLessThanOrEqual(0);
 
-			// Every painted image is a decoded image.
+			// Exercise below-fold lazy images as well as those already painted.
+			await page.locator("img").evaluateAll(async (images) =>
+				Promise.all(
+					images.map(async (image) => {
+						if (!(image instanceof HTMLImageElement))
+							throw new Error("Expected an image");
+						image.loading = "eager";
+						await image.decode();
+					}),
+				),
+			);
 			const broken = await page.evaluate(() =>
 				[...document.querySelectorAll("img")]
 					.filter((image) => !image.complete || image.naturalWidth === 0)

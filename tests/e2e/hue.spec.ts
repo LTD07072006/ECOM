@@ -204,9 +204,7 @@ test("Huế replays a two-centre coffee survey in a fresh mobile context", async
 	}
 });
 
-test("Huế keeps one canvas and selection while switching a proxied vector style", async ({
-	page,
-}) => {
+async function mockVectorStyle(page: import("@playwright/test").Page) {
 	const proxy = "/api/site-visit/wemap";
 	let tileRequests = 0;
 	await page.route("**/api/site-visit/wemap/**", (route) => {
@@ -243,6 +241,46 @@ test("Huế keeps one canvas and selection while switching a proxied vector styl
 			body: Buffer.alloc(0),
 		});
 	});
+	return () => tileRequests;
+}
+
+test("Both comparison maps switch engines independently with the keyboard", async ({
+	page,
+}) => {
+	test.setTimeout(90000);
+	const tileCount = await mockVectorStyle(page);
+	await page
+		.context()
+		.addCookies([{ name: "ecom_locale", value: "vi", url: base }]);
+	await page.goto(`${base}/hue/compare`);
+	await page.getByRole("button", { name: "Nạp A/B mẫu" }).click();
+	const panes = page.locator(".study-map");
+	await expect(panes).toHaveCount(2);
+	const online = process.env.HUE_EXPECT_WEMAP === "1";
+	const initial = online ? /mapboxgl-canvas/ : /maplibregl-canvas/;
+	const switched = online ? /maplibregl-canvas/ : /mapboxgl-canvas/;
+	for (const i of [0, 1]) {
+		const pane = panes.nth(i);
+		const canvas = pane.locator("canvas");
+		const toggle = pane.getByRole("button", { name: "Đổi nền bản đồ" });
+		await expect(canvas).toHaveClass(initial, { timeout: 20000 });
+		for (const target of [switched, initial]) {
+			await expect(toggle).toBeEnabled({ timeout: 20000 });
+			await toggle.press("Enter");
+			await expect(canvas).toHaveClass(target, { timeout: 20000 });
+			await expect(panes.nth(1 - i).locator("canvas")).toHaveClass(initial);
+			await expect(
+				pane.locator(".mapboxgl-marker,.maplibregl-marker").first(),
+			).toBeVisible({ timeout: 20000 });
+		}
+	}
+	await expect.poll(tileCount).toBeGreaterThan(0);
+});
+
+test("Huế keeps one canvas and selection while switching a proxied vector style", async ({
+	page,
+}) => {
+	const tileCount = await mockVectorStyle(page);
 	await page
 		.context()
 		.addCookies([{ name: "ecom_locale", value: "vi", url: base }]);
@@ -257,13 +295,13 @@ test("Huế keeps one canvas and selection while switching a proxied vector styl
 	const toggle = page.getByRole("button", { name: "Đổi nền bản đồ" });
 	if (process.env.HUE_EXPECT_WEMAP === "1") {
 		await expect(canvas).toHaveClass(/mapboxgl-canvas/);
-		await expect.poll(() => tileRequests).toBeGreaterThan(0);
+		await expect.poll(tileCount).toBeGreaterThan(0);
 		await toggle.click();
 	} else {
-		expect(tileRequests).toBe(0);
+		expect(tileCount()).toBe(0);
 	}
 	await expect(canvas).toHaveClass(/maplibregl-canvas/);
-	const beforeSwitch = tileRequests;
+	const beforeSwitch = tileCount();
 	const search = page.locator("#hue-search");
 	await search.fill("19753");
 	await page
@@ -277,7 +315,7 @@ test("Huế keeps one canvas and selection while switching a proxied vector styl
 	const readout = page.locator(".hue-readout-value");
 	const center = await readout.innerText();
 	await toggle.click();
-	await expect.poll(() => tileRequests).toBeGreaterThan(beforeSwitch);
+	await expect.poll(tileCount).toBeGreaterThan(beforeSwitch);
 	const credit = page.getByRole("link", { name: /Nền: WeMap/ });
 	await expect(credit).toBeVisible();
 	await expect(canvas).toHaveCount(1);

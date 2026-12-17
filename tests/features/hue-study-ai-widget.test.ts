@@ -205,7 +205,7 @@ describe("study ai links", () => {
 		expect(studyAiMapHref({ ...scope, radiusKm: 90 })).toContain("radius=50");
 	});
 
-	test("offers explain, sources, the map, a comparison and the survey flow", () => {
+	test("offers explain, sources, the map and a comparison, never a retired survey link", () => {
 		const actions = buildStudyAiActions("atlas", "vi", scope);
 		expect(actions.map((action) => action.id)).toEqual([
 			"explain",
@@ -214,9 +214,14 @@ describe("study ai links", () => {
 			"compare",
 			"survey",
 		]);
+		expect(actions.find((action) => action.id === "survey")?.href).toBe(
+			"/hue/customers",
+		);
 		expect(actions.find((action) => action.id === "map")?.href).toContain(
 			"/hue?survey=",
 		);
+		for (const action of actions)
+			expect(action.href ?? "").not.toContain("/customer-research");
 		expect(
 			buildStudyAiActions("compare", "en", scope).map((action) => action.id),
 		).not.toContain("compare");

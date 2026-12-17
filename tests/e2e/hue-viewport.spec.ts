@@ -294,7 +294,7 @@ test.describe("Huế language default", () => {
 	});
 
 	test("other routes keep their own default", async ({ page }) => {
-		await page.goto(base);
+		await page.goto(`${base}/credits`);
 		await expect(page.locator("html")).toHaveAttribute("lang", "en");
 	});
 });

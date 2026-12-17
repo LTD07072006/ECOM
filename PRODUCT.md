@@ -23,7 +23,7 @@ Provenance-first decision support. Every figure shows citation, definition, lice
 
 ## Operating Context
 
-- Public routes: `/` map workspace (search, province profile, layers and filters, comparison, shortlist, saved regions, inquiry dialog), `/decision` (retail scenario and legal readiness checklist), `/investor-guide`, `/inquiries/status`, `/privacy/inquiries`.
+- Public routes: the six Huế tabs — `/hue` (map workspace: wards and communes, points, layers, share state and the inquiry dialog), `/hue/atlas`, `/hue/customers`, `/hue/compare`, `/hue/fieldwork`, `/hue/heritage` — plus `/inquiries/status`, `/privacy/inquiries` and `/credits`. The retired national routes (`/`, `/decision`, `/customer-research`, `/investor-guide`, `/site-visit`) permanently redirect to their Huế tab and drop the incoming query string.
 - Internal routes: `/internal/inquiries` (inquiry dashboard, filters, detail drawer, reporting workspace, snapshot history and compare, erasure requests) and `/internal/releases` (dataset release review, approval and publication with four-eyes control).
 - Data: 34 provincial-level units under the 2025 administrative catalog, served from PostGIS as published releases; CSV exports (UTF-8 with BOM) carry their sources; URL state makes views shareable.
 - Desktop first; every route must also work at phone width (390px) and with reduced motion.

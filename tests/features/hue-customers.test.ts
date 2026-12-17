@@ -491,13 +491,14 @@ describe("customers page", () => {
 		);
 	}
 
-	test("renders the tools, the write link and the honesty note in both locales", () => {
+	test("renders the tools and the honesty note without a retired survey link", () => {
 		const vi = render("vi");
-		expect(vi).toContain("/customer-research");
+		// The national customer-research studio is retired; this tab ships no form.
+		expect(vi).not.toContain("/customer-research");
 		expect(vi).toContain("Tâm A");
 		expect(vi).toContain("Tâm B");
 		const en = render("en");
-		expect(en).toContain("/customer-research");
+		expect(en).not.toContain("/customer-research");
 		expect(en).not.toMatch(/lượt khách/);
 	});
 

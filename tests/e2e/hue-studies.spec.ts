@@ -67,7 +67,7 @@ for (const [width, height, locale] of [
 			await expect(page.locator(".chat-launcher")).toHaveCount(0);
 			await expect(page.locator("#study-ai")).toBeVisible();
 			await expect(
-				page.locator(".study-map canvas.mapboxgl-canvas").first(),
+				page.locator(".study-map canvas.maplibregl-canvas").first(),
 			).toBeVisible({
 				timeout: 20000,
 			});
@@ -85,7 +85,29 @@ for (const [width, height, locale] of [
 				),
 				name,
 			).toBeLessThanOrEqual(0);
+			if (name === "heritage") {
+				for (const id of [
+					"lang-minh-mang",
+					"cung-an-dinh",
+					"dien-hon-chen",
+					"lang-dong-khanh",
+				]) {
+					const photo = page.locator(
+						`.heritage-picker img[src="/hue/sights/${id}.webp"]`,
+					);
+					await photo.scrollIntoViewIfNeeded();
+					await expect(photo).toHaveAttribute("alt", /.+/);
+					await photo.evaluate((img: HTMLImageElement) => img.decode());
+				}
+			}
 			if (name === "customers") {
+				const roads = page.waitForResponse((r) =>
+					r.url().includes("/hue/roads.geojson"),
+				);
+				await page
+					.getByRole("button", { name: /Tải lớp đường|Load the road layer/ })
+					.click();
+				expect((await roads).ok()).toBe(true);
 				await page
 					.getByRole("button", {
 						name: /Tải hai tâm ví dụ công khai|Load the two public example centres/,
@@ -137,15 +159,27 @@ for (const [width, height, locale] of [
 		expect(studyRequests).toBe(1);
 		expect(errors).toEqual([]);
 		expect(requests).toEqual([]);
-		const menu = width < 1000 ? ".site-nav-disclosure" : ".site-secondary";
-		await page.locator(`${menu} summary`).click();
+		const menu = width < 1000 ? ".site-nav-disclosure" : ".site-nav--bar";
+		if (width < 1000) await page.locator(`${menu} summary`).click();
+		// Six Huế tabs stay reachable; the retired national screens are unlinked.
+		for (const [href, vi, en] of [
+			["/hue/atlas", "Địa bàn", "Areas"],
+			["/hue", "Bản đồ Huế", "Huế map"],
+			["/hue/customers", "Khách hàng", "Customers"],
+			["/hue/compare", "Mặt bằng", "Sites"],
+			["/hue/fieldwork", "Thực địa", "Fieldwork"],
+			["/hue/heritage", "Bản sắc Huế", "Huế heritage"],
+		] as const) {
+			const link = page.locator(`header ${menu} a[href="${href}"]`);
+			await expect(link).toHaveCount(1);
+			await expect(link).toContainText(locale === "vi" ? vi : en);
+		}
 		for (const href of [
-			"/",
 			"/customer-research",
 			"/decision",
 			"/site-visit",
 			"/investor-guide",
 		])
-			await expect(page.locator(`${menu} a[href="${href}"]`)).toBeVisible();
+			await expect(page.locator(`header a[href="${href}"]`)).toHaveCount(0);
 	});
 }

@@ -14,36 +14,6 @@ import { LocaleSwitcher } from "../lib/i18n/switcher";
 
 type NavItem = { href: string; label: string; current: boolean };
 
-function legacyItems(
-	pathname: string,
-	t: ReturnType<typeof useI18n>["t"],
-): NavItem[] {
-	return [
-		{ href: "/", label: t("nav.map"), current: pathname === "/" },
-
-		{
-			href: "/customer-research",
-			label: t("nav.customerResearch"),
-			current: pathname.startsWith("/customer-research"),
-		},
-		{
-			href: "/decision",
-			label: t("home.decisionLink"),
-			current: pathname.startsWith("/decision"),
-		},
-		{
-			href: "/site-visit",
-			label: t("nav.siteVisit"),
-			current: pathname.startsWith("/site-visit"),
-		},
-		{
-			href: "/investor-guide",
-			label: t("nav.investorGuide"),
-			current: pathname.startsWith("/investor-guide"),
-		},
-	];
-}
-
 function NavPending() {
 	const { pending } = useLinkStatus();
 	const { t } = useI18n();
@@ -172,8 +142,6 @@ export function SiteHeader() {
 		label: locale === "vi" ? vi : en,
 		current: pathname === href,
 	}));
-	const legacy = legacyItems(pathname, t);
-	const nationwide = locale === "vi" ? "Toàn quốc" : "Nationwide";
 	// The map-first route pays less chrome: the frame below it is the product.
 	const compact = pathname === "/hue";
 	const handleNavigateStart = (href: string) => {
@@ -199,17 +167,10 @@ export function SiteHeader() {
 
 	return (
 		<>
-			<a
-				href={
-					pathname === "/"
-						? "#map-workspace"
-						: pathname === "/site-visit"
-							? "#site-visit-main"
-							: "#main-content"
-				}
-				className="skip-link"
-				onClick={focusMain}
-			>
+			{/* A skip link stays an anchor, not a button: it is browser fragment
+			    navigation that AT expects, and focusMain only adds the focus ring. */}
+			{/* biome-ignore lint/a11y/useValidAnchor: skip link is fragment navigation */}
+			<a href="#main-content" className="skip-link" onClick={focusMain}>
 				{t("common.skipToMain")}
 			</a>
 			<header
@@ -218,34 +179,26 @@ export function SiteHeader() {
 			>
 				<div className="site-header-inner">
 					<div className="site-header-top">
-						{pathname === "/" ? (
-							<h1 className="site-brand-heading">
-								<Link href="/hue/atlas" className="site-brand" prefetch={false}>
-									{t("home.title")}
-								</Link>
-							</h1>
-						) : (
-							<Link
-								href="/hue/atlas"
-								className="site-brand"
-								prefetch={false}
-								onPointerDown={(event) => {
-									if (
-										event.button === 0 &&
-										!event.metaKey &&
-										!event.ctrlKey &&
-										!event.shiftKey &&
-										!event.altKey &&
-										!prefetchNetwork()?.saveData
-									) {
-										router.prefetch("/hue/atlas");
-									}
-								}}
-								onClick={() => handleNavigateStart("/hue/atlas")}
-							>
-								{t("home.title")}
-							</Link>
-						)}
+						<Link
+							href="/hue"
+							className="site-brand"
+							prefetch={false}
+							onPointerDown={(event) => {
+								if (
+									event.button === 0 &&
+									!event.metaKey &&
+									!event.ctrlKey &&
+									!event.shiftKey &&
+									!event.altKey &&
+									!prefetchNetwork()?.saveData
+								) {
+									router.prefetch("/hue");
+								}
+							}}
+							onClick={() => handleNavigateStart("/hue")}
+						>
+							{t("home.title")}
+						</Link>
 						{/* Keyed by route so a navigation remounts the disclosure
 						    closed instead of leaving the sheet over the new page. */}
 						<details
@@ -283,34 +236,6 @@ export function SiteHeader() {
 									pendingHref={pendingHref}
 									onNavigateStart={handleNavigateStart}
 								/>
-								<strong>{nationwide}</strong>
-								<NavLinks
-									items={legacy}
-									currentLabel={t("nav.current")}
-									pendingHref={pendingHref}
-									onNavigateStart={handleNavigateStart}
-								/>
-							</nav>
-						</details>
-						<details
-							key={`secondary${pathname}`}
-							className="site-secondary"
-							onKeyDown={closeOnEscape}
-							onBlur={(event) => {
-								if (!event.currentTarget.contains(event.relatedTarget))
-									event.currentTarget.open = false;
-							}}
-						>
-							<summary>{nationwide}</summary>
-							<nav
-								className="site-nav site-nav--sheet site-legacy"
-								aria-label={nationwide}
-							>
-								<NavLinks
-									items={legacy}
-									pendingHref={pendingHref}
-									onNavigateStart={handleNavigateStart}
-								/>
 							</nav>
 						</details>
 						<div className="site-header-actions">
@@ -320,9 +245,7 @@ export function SiteHeader() {
 								trigger={t("nav.requestSupport")}
 								triggerClassName="btn btn-cta"
 							/>
-							{pathname !== "/hue" && !pathname.startsWith("/hue/") && (
-								<InvestorChatWidget />
-							)}
+							{pathname.startsWith("/admin") && <InvestorChatWidget />}
 						</div>
 					</div>
 					<nav
