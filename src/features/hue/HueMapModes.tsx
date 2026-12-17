@@ -14,6 +14,7 @@ export type HueBasemapStatus = "idle" | "loading" | "failed" | "unsupported";
 export type HueMapModesProps = {
 	mode: HueMapMode;
 	local?: boolean;
+	localBuildings?: boolean;
 	footerCredit?: boolean;
 	onModeChange: (mode: HueMapMode) => void;
 	/**
@@ -74,6 +75,7 @@ export function HueMapModes({
 	onModeChange,
 	basemapStatus = "idle",
 	local = false,
+	localBuildings = false,
 	footerCredit = false,
 }: HueMapModesProps) {
 	const locale = useLocale();
@@ -90,7 +92,15 @@ export function HueMapModes({
 					? copy.unsupported
 					: null;
 	const note =
-		mode === "3d" ? (degraded ? copy.threeDOffline : copy.threeD) : null;
+		mode !== "3d"
+			? null
+			: localBuildings
+				? locale === "vi"
+					? "Khối phường theo mật độ dân số. Từ z15: nhà có số tầng OSM ở trung tâm Huế, ước tính 3,2 m/tầng."
+					: "Ward blocks show population density. From z15: central Huế buildings with OSM levels, estimated at 3.2 m per floor."
+				: degraded
+					? copy.threeDOffline
+					: copy.threeD;
 	return (
 		<div
 			className="hue-map-modes"

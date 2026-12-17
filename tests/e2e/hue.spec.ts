@@ -130,6 +130,10 @@ test("Huế replays a two-centre coffee survey in a fresh mobile context", async
 	const requests: URL[] = [];
 	page.on("request", (request) => {
 		const url = new URL(request.url());
+		if (/^\/hue\/local\/(water|buildings)\.geojson$/.test(url.pathname)) {
+			expect(url.origin).toBe(new URL(base).origin);
+			return;
+		}
 		if (url.pathname.endsWith(".geojson")) requests.push(url);
 	});
 	await page.goto(`${base}/hue`);
@@ -244,7 +248,8 @@ test("Huế keeps one canvas and selection while switching a proxied vector styl
 	await expect(page.locator("[data-map-status]")).toHaveCount(0, {
 		timeout: 30000,
 	});
-	await canvas.evaluate((el) => el.setAttribute("data-original", "yes"));
+	await expect(canvas).toHaveClass(/maplibregl-canvas/);
+	expect(tileRequests).toBe(0);
 	const search = page.locator("#hue-search");
 	await search.fill("19753");
 	await page
@@ -253,13 +258,24 @@ test("Huế keeps one canvas and selection while switching a proxied vector styl
 		.first()
 		.click();
 	const toggle = page.getByRole("button", { name: "Đổi nền bản đồ" });
+	await canvas.focus();
+	await page.keyboard.press("ArrowRight");
+	await page.waitForTimeout(600);
+	const readout = page.locator(".hue-readout-value");
+	const center = await readout.innerText();
 	await toggle.click();
 	await expect.poll(() => tileRequests).toBeGreaterThan(0);
 	const credit = page.getByRole("link", { name: /Nền: WeMap/ });
 	await expect(credit).toBeVisible();
+	await expect(canvas).toHaveCount(1);
+	await expect(canvas).toHaveClass(/mapboxgl-canvas/);
+	await expect(readout).toHaveText(center);
 	await toggle.click();
 	await expect(credit).toHaveCount(0);
-	await expect(canvas).toHaveAttribute("data-original", "yes");
+	await expect(canvas).toHaveCount(1);
+	await expect(canvas).toHaveClass(/maplibregl-canvas/);
+	await expect(page.locator("[data-map-status]")).toHaveCount(0);
+	await expect(readout).toHaveText(center);
 	await expect(page.locator(".hue-detail")).toContainText("Phú Xuân");
 });
 

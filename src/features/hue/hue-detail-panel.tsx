@@ -14,8 +14,9 @@ import {
 	type WorkspaceCopy,
 	workspaceCopy,
 } from "./hue-workspace-copy";
-import { PointMedia } from "./IndustryArt";
+import { creditedPhoto, PointMedia } from "./IndustryArt";
 import { formatDistance } from "./map-tools";
+import { companyPhotoSearch } from "./media";
 import type { Data, Layer, Selection } from "./model";
 import { PointDetail } from "./PointControls";
 import {
@@ -24,6 +25,7 @@ import {
 	dropSurveyPoint,
 	isSaved,
 	kindLabel,
+	mapHref,
 	mergeSurveyPoint,
 	parseSurveyPoints,
 	pointProperties,
@@ -456,6 +458,9 @@ export function HueDetailPanel({
 				) : (
 					<>
 						{card ? <PlaceCardMedia selection={shown} locale={locale} /> : null}
+						{card ? (
+							<PlaceCardLookup selection={shown} locale={locale} />
+						) : null}
 						{actions}
 						{card ? (
 							<PlaceCardCircle
@@ -716,6 +721,78 @@ function PlaceCardMedia({
 	return (
 		<div className="hue-place-cover">
 			<PointMedia feature={selection.feature} locale={locale} />
+		</div>
+	);
+}
+
+const lookupCopy = {
+	vi: {
+		label: "Tra cứu bên ngoài",
+		map: "Xem trên bản đồ",
+		directions: "Chỉ đường bằng Google Maps",
+		photo: "Tìm ảnh trên Wikimedia Commons",
+		hint: "Ảnh tìm được có thể không đúng địa điểm.",
+	},
+	en: {
+		label: "External lookup",
+		map: "Open the place on a map",
+		directions: "Directions in Google Maps",
+		photo: "Search photos on Wikimedia Commons",
+		hint: "Search results may show a different place.",
+	},
+} as const;
+
+// Never embed remote search results or present them as a verified match.
+function PlaceCardLookup({
+	selection,
+	locale,
+}: {
+	selection: Selection;
+	locale: Locale;
+}) {
+	const text = lookupCopy[locale];
+	if (selection.dataset !== "pois" && selection.dataset !== "companies")
+		return null;
+	const map = mapHref(selection.feature);
+	const at = coordinatesOf(selection.feature);
+	if (!map || !at) return null;
+	const { id, name, sample } = pointProperties(selection.feature);
+	if (selection.dataset === "companies" && !sample) return null;
+	const photographed = Boolean(
+		(id && sightById(id)) || creditedPhoto(selection.feature),
+	);
+	const photo = photographed ? null : companyPhotoSearch(name);
+	return (
+		<div className="hue-place-lookup" role="group" aria-label={text.label}>
+			{selection.dataset === "companies" ? (
+				<a
+					className="hue-place-lookup-link"
+					href={hueRouteExternalUrl([at.lon, at.lat])}
+					target="_blank"
+					rel="noopener noreferrer"
+				>
+					{text.directions} ↗
+				</a>
+			) : null}
+			<a
+				className="hue-place-lookup-link"
+				href={map}
+				target="_blank"
+				rel="noopener noreferrer"
+			>
+				{text.map} ↗
+			</a>
+			{photo ? (
+				<a
+					className="hue-place-lookup-link"
+					href={photo}
+					target="_blank"
+					rel="noopener noreferrer"
+				>
+					{text.photo} ↗
+				</a>
+			) : null}
+			{photo ? <p className="hue-place-lookup-hint">{text.hint}</p> : null}
 		</div>
 	);
 }

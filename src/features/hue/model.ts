@@ -15,6 +15,13 @@ export type Selection = { dataset: Dataset; feature: GeoJSON.Feature };
 /** The server sends only a flag; all street tiles stay behind its proxy. */
 export type Basemap = "local" | "wemap";
 /**
+ * Which library draws the canvas. `maplibre` is the installed MapLibre GL, used
+ * for the general map with local data only; `wemap` is the genuine WeMap SDK,
+ * kept for the study tabs and for the proxied basemap tile. A renderer of one
+ * kind is always torn down before the other one mounts.
+ */
+export type MapEngine = "maplibre" | "wemap";
+/**
  * How point data is drawn: one dot per point, the SDK's counted clusters, or
  * nothing at all so the parent can paint a heat layer over the same source.
  */
@@ -22,6 +29,12 @@ export type PointMode = "points" | "clusters" | "heat";
 
 export type MapProps = {
 	onlineBasemap?: boolean;
+	/**
+	 * Draw the general map with MapLibre GL by default, even when a WeMap token
+	 * exists. The basemap toggle still mounts the actual WeMap SDK for its tiles;
+	 * omitting this keeps the whole map on the SDK (every study tab).
+	 */
+	hybrid?: boolean;
 	data: Data;
 	visible: Record<Layer, boolean>;
 	selection: Selection | null;

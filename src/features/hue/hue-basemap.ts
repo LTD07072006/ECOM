@@ -5,6 +5,7 @@
  */
 import type { StyleSpecification } from "maplibre-gl";
 import { loadWemapStyle } from "../map/wemap-basemap";
+import type { MapEngine } from "./model";
 
 /**
  * The proxy rejects vector tiles above z14, so every source stops there:
@@ -17,6 +18,85 @@ export const hueBasemapAttribution = {
 	vi: "Nền: WeMap · © OpenStreetMap contributors",
 	en: "Basemap: WeMap · © OpenStreetMap contributors",
 } as const;
+
+/** Everything the map page footer has to credit, with where it can be read. */
+export type HueMapCredit = { label: string; href: string };
+
+export type HueMapCreditsOptions = {
+	locale: "vi" | "en";
+	/** Which renderer drew the canvas: MapLibre or the WeMap SDK. */
+	engine: MapEngine;
+	/** True only while the proxied WeMap basemap tiles are actually drawn. */
+	wemapBasemap?: boolean;
+};
+
+/**
+ * The credit these two extracts require, ODbL 1.0. Wire it beside the basemap
+ * credit so the local layers are attributed wherever they are drawn.
+ */
+export const hueLocalContextAttribution = {
+	href: "https://www.openstreetmap.org/copyright",
+	vi: "Nền địa phương: © OpenStreetMap contributors · ODbL 1.0",
+	en: "Local context: © OpenStreetMap contributors · ODbL 1.0",
+} as const;
+
+const hueCreditHrefs = {
+	overture: "/hue/CDLA-Permissive-2.0.txt",
+	osm: "https://www.openstreetmap.org/copyright",
+	boundaries: "https://data.humdata.org/dataset/cod-ab-vnm",
+	population: "https://sapnhap.bando.com.vn/",
+	maplibre: "https://maplibre.org/",
+} as const;
+
+/**
+ * The footer credit list. Sources are always named; a renderer is named only
+ * when it actually drew something, so a plain local basemap never credits a
+ * vendor whose tiles are absent.
+ */
+export function hueMapCredits({
+	locale,
+	engine,
+	wemapBasemap = false,
+}: HueMapCreditsOptions): HueMapCredit[] {
+	const credits: HueMapCredit[] = [
+		{
+			label:
+				engine === "maplibre"
+					? hueLocalContextAttribution[locale]
+					: "© OpenStreetMap contributors · ODbL 1.0",
+			href: hueCreditHrefs.osm,
+		},
+		{
+			label: "Overture Places · CDLA-Permissive-2.0",
+			href: hueCreditHrefs.overture,
+		},
+		{
+			label:
+				locale === "vi"
+					? "Ranh giới: OCHA HDX · CC BY 3.0 IGO"
+					: "Boundaries: OCHA HDX · CC BY 3.0 IGO",
+			href: hueCreditHrefs.boundaries,
+		},
+		{
+			label:
+				locale === "vi"
+					? "Dân số: hồ sơ sắp xếp 2025"
+					: "Population: 2025 arrangement profiles",
+			href: hueCreditHrefs.population,
+		},
+	];
+	if (engine === "maplibre")
+		credits.push({
+			label: "MapLibre GL · BSD 3-Clause",
+			href: hueCreditHrefs.maplibre,
+		});
+	if (wemapBasemap)
+		credits.push({
+			label: hueBasemapAttribution[locale],
+			href: hueBasemapAttribution.href,
+		});
+	return credits;
+}
 
 type StyleLayer = StyleSpecification["layers"][number];
 type StyleSource = Record<string, unknown>;

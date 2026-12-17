@@ -146,13 +146,15 @@
 	.hue-map-modes {
 		padding: 0.25rem 0.3rem;
 		font-size: 0.65rem;
-		/* The tools summary moves to the top edge on a phone frame. */
+		/* The tools summary moves to the top edge on a phone frame, so the strip is
+		   free to sit at the bottom, where --hue-map-modes-lift places it. */
 		inset-block-end: var(--hue-map-modes-lift, 0.5rem);
 	}
 
+	/* 36 px thumbnails are a mouse target; a thumb is a 44 px one. */
 	.hue-map-mode-thumb {
-		inline-size: 2.25rem;
-		block-size: 2.25rem;
+		inline-size: 2.75rem;
+		block-size: 2.75rem;
 	}
 
 	.hue-map-modes-status,

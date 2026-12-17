@@ -185,11 +185,16 @@ const tools = read("hue-tools.css");
 const workspaceSource = source("features/hue/HueWorkspace.tsx");
 
 describe("FIX-02 · a map canvas a reader can work in", () => {
-	test("the desktop row is measured from the viewport with a 32.5rem floor", () => {
+	test("the desktop row is measured from the viewport with a 31.25rem floor", () => {
 		const desktop = block(workspace, "@media (min-width: 64rem) {");
-		expect(desktop).toContain(
-			"grid-template-rows: clamp(32.5rem, calc(100dvh - 10.5rem), 54rem)",
-		);
+		const stage = block(desktop, ".hue-stage {");
+		// Measured from the frame's own top: the 10.5rem guess left 47 px of the
+		// 600 px row below the fold at 1366×768.
+		expect(stage).toContain("grid-template-rows: clamp(");
+		expect(stage).toContain("calc(100dvh - var(--hue-stage-top, 13.5rem)");
+		expect(stage).not.toContain("calc(100dvh - 10.5rem)");
+		// The floor is the 500 px the canvas review measures.
+		expect(stage).toContain("31.25rem");
 		// The old pair left the canvas at 406.4 px on the reviewed viewport.
 		expect(workspace).not.toContain(
 			"clamp(30rem, calc(100dvh - 16rem), 52rem)",

@@ -307,14 +307,21 @@
 		inset-inline-start: 0.5rem;
 		inline-size: calc(100% - 1rem);
 	}
-	/* FIX-02: the phone keeps every chip whole; wrapping costs a row, never a
-	   truncated label. */
+	/* FIX-02 asked for whole labels at desktop widths. A 390 px frame cannot do
+	   that in one column: three wrapped rows of chips covered the basemap strip,
+	   so the row scrolls inside itself and every chip stays 44 px tall. */
 	.hue-search-chips {
+		flex-wrap: nowrap;
 		gap: 0.1875rem;
+		overflow-x: auto;
+		overscroll-behavior-x: contain;
+		scrollbar-width: thin;
+		padding-block-end: 0.25rem;
 	}
 	.hue-search-chips button {
+		min-block-size: 2.75rem;
 		font-size: 0.75rem;
-		padding-inline: 0.5rem;
+		padding-inline: 0.625rem;
 	}
 	.hue-search-sheet {
 		max-block-size: min(18rem, 46dvh);

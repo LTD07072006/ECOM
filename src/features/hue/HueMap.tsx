@@ -6,7 +6,7 @@ import "../../app/styles/hue-map-icons.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocale } from "../../lib/i18n/provider";
 import { HueMapModes } from "./HueMapModes";
-import { type HueMapMode, hueBasemapAttribution } from "./hue-basemap";
+import { type HueMapMode, hueMapCredits } from "./hue-basemap";
 import {
 	marketCategories,
 	marketCategoryCounts,
@@ -23,6 +23,8 @@ import { kindLabel, siteTypeCounts, siteTypeLabel } from "./points";
 import { wardNames } from "./roads";
 import {
 	createWemapRenderer,
+	hueMapEngine,
+	type WemapCamera,
 	type WemapHit,
 	type WemapRenderer,
 	WemapUnsupportedError,
@@ -37,6 +39,7 @@ const copy = {
 	vi: {
 		mapLabel: "Bản đồ toàn thành phố Huế",
 		sdk: "WeMap SDK · Phím + / − / 0",
+		maplibre: "MapLibre GL · Phím + / − / 0",
 		zoomIn: "Phóng to",
 		zoomOut: "Thu nhỏ",
 		reset: "Toàn thành phố",
@@ -48,6 +51,8 @@ const copy = {
 		labelsOff: "Nhãn: tắt",
 		basemapToggle: "Đổi nền bản đồ",
 		basemapLocal: "Nền: tối giản",
+		switchToWemap: "Dùng WeMap",
+		switchToLocal: "Dùng MapLibre",
 		basemapWemap: "Nền: WeMap",
 		basemapLoading: "Đang tải nền WeMap…",
 		basemapFailed: "Không tải được nền WeMap. Bản đồ vẫn dùng nền tối giản.",
@@ -65,8 +70,6 @@ const copy = {
 		people: "người",
 		km2: "km²",
 		densityUnit: "người/km²",
-		boundaries: "Ranh giới: OCHA HDX · CC BY 3.0 IGO",
-		populationSource: "Dân số: hồ sơ sắp xếp 2025",
 		unnamedPoint: "Địa điểm chưa có tên trên OSM",
 		overlapTitle: "Chọn đối tượng tại vị trí này",
 		overlapHint: "Nhiều điểm cùng tọa độ. Mỗi điểm vẫn giữ vị trí gốc.",
@@ -77,6 +80,7 @@ const copy = {
 	en: {
 		mapLabel: "Huế city map",
 		sdk: "WeMap SDK · Keys + / − / 0",
+		maplibre: "MapLibre GL · Keys + / − / 0",
 		zoomIn: "Zoom in",
 		zoomOut: "Zoom out",
 		reset: "Whole city",
@@ -88,6 +92,8 @@ const copy = {
 		labelsOff: "Labels: off",
 		basemapToggle: "Change the basemap",
 		basemapLocal: "Basemap: plain",
+		switchToWemap: "Use WeMap",
+		switchToLocal: "Use MapLibre",
 		basemapWemap: "Basemap: WeMap",
 		basemapLoading: "Loading the WeMap basemap…",
 		basemapFailed:
@@ -106,8 +112,6 @@ const copy = {
 		people: "people",
 		km2: "km²",
 		densityUnit: "people/km²",
-		boundaries: "Boundaries: OCHA HDX · CC BY 3.0 IGO",
-		populationSource: "Population: 2025 arrangement profiles",
 		unnamedPoint: "Place without a name in OSM",
 		overlapTitle: "Choose the object at this place",
 		overlapHint:
@@ -116,12 +120,6 @@ const copy = {
 		pointDataset: "Service point",
 		companyDataset: "Sample business site",
 	},
-} as const;
-
-const attributionHrefs = {
-	osm: "https://www.openstreetmap.org/copyright",
-	boundaries: "https://data.humdata.org/dataset/cod-ab-vnm",
-	population: "https://sapnhap.bando.com.vn/",
 } as const;
 
 export function MarketLegend({
@@ -223,6 +221,7 @@ export function HueMap({
 	opacity,
 	selectedCodes,
 	onlineBasemap = false,
+	hybrid = false,
 	pointMode = "points",
 	hiddenCategories = [],
 	onMapReady,
@@ -234,6 +233,11 @@ export function HueMap({
 	const text = copy[locale];
 	const surface = useRef<HTMLDivElement>(null);
 	const renderer = useRef<WemapRenderer | null>(null);
+	/**
+	 * The camera the live map is showing. It survives the one remount a hybrid
+	 * map makes when the basemap toggle hands the canvas to the other engine.
+	 */
+	const camera = useRef<WemapCamera | null>(null);
 	const onMapReadyRef = useRef(onMapReady);
 	const textRef = useRef(text);
 	const localeRef = useRef(locale);
@@ -243,11 +247,17 @@ export function HueMap({
 	const [status, setStatus] = useState<Status>("loading");
 	const [labels, setLabels] = useState(true);
 	const [basemap, setBasemap] = useState<Basemap>(
-		onlineBasemap ? "wemap" : "local",
+		onlineBasemap && !hybrid ? "wemap" : "local",
 	);
 	const [basemapStatus, setBasemapStatus] = useState<BasemapStatus>(
-		onlineBasemap ? "loading" : "idle",
+		onlineBasemap && !hybrid ? "loading" : "idle",
 	);
+	/**
+	 * Which library draws this canvas. A study tab, and the general page at the
+	 * WeMap basemap, keep the genuine SDK; the hybrid general page draws its local
+	 * basemap on MapLibre, even when a WeMap token would allow the tiles.
+	 */
+	const engine = hueMapEngine(hybrid, basemap);
 	/**
 	 * The mode switcher of §2.3: uncontrolled by default, so the map works on its
 	 * own, and driven by a parent (a tour, a shared link) when it passes `mapMode`.
@@ -312,9 +322,24 @@ export function HueMap({
 		let cancelled = false;
 		let observer: ResizeObserver | undefined;
 		let instance: WemapRenderer | null = null;
+		// A remount rebuilds the canvas on the other engine: the parent's state is
+		// pushed again once the new map is ready, and the camera is handed over.
 		setStatus("loading");
+		const remember = () => {
+			const live = instance?.map;
+			if (!live) return;
+			const { lng, lat } = live.getCenter();
+			camera.current = {
+				center: [lng, lat],
+				zoom: live.getZoom(),
+				pitch: live.getPitch(),
+				bearing: live.getBearing(),
+			};
+		};
 
 		void createWemapRenderer(element, {
+			engine,
+			initialCamera: camera.current ?? undefined,
 			cancelled: () => cancelled,
 			getData: () => dataRef.current,
 			visible: visibleRef.current,
@@ -341,6 +366,7 @@ export function HueMap({
 				}
 				instance = renderer_;
 				renderer.current = renderer_;
+				renderer_.map.on("moveend", remember);
 				renderer_.setData(dataRef.current);
 				renderer_.setVisible(visibleRef.current);
 				observer = new ResizeObserver(() => renderer_.resize());
@@ -357,6 +383,8 @@ export function HueMap({
 			});
 
 		return () => {
+			// The next engine resumes this camera, so read it before the map goes.
+			remember();
 			cancelled = true;
 			observer?.disconnect();
 			instance?.dispose();
@@ -365,7 +393,7 @@ export function HueMap({
 			setHover(null);
 			setOverlap(null);
 		};
-	}, [hit, hovered]);
+	}, [engine, hit, hovered]);
 
 	useEffect(() => {
 		renderer.current?.setData(data);
@@ -376,12 +404,19 @@ export function HueMap({
 	}, [visible]);
 
 	const wasTouring = useRef(false);
+	const previousRenderer = useRef<WemapRenderer | null>(null);
 	useEffect(() => {
-		if (status === "ready")
-			renderer.current?.setSelection(
+		if (status === "ready" && renderer.current) {
+			// A provider change restores the user's last pan, not the selection's bounds.
+			const resumed =
+				previousRenderer.current !== null &&
+				previousRenderer.current !== renderer.current;
+			renderer.current.setSelection(
 				selection,
-				!touring && !wasTouring.current,
+				!resumed && !touring && !wasTouring.current,
 			);
+			previousRenderer.current = renderer.current;
+		}
 		wasTouring.current = touring;
 	}, [selection, status, touring]);
 
@@ -424,9 +459,9 @@ export function HueMap({
 		setBasemapStatus((current) => (current === "idle" ? current : "loading"));
 		try {
 			await instance.setBasemap("wemap", mode);
-			setBasemapStatus("idle");
+			if (renderer.current === instance) setBasemapStatus("idle");
 		} catch {
-			setBasemapStatus("failed");
+			if (renderer.current === instance) setBasemapStatus("failed");
 		}
 	}, []);
 
@@ -505,24 +540,12 @@ export function HueMap({
 	const showFallback = fallbackText !== null;
 	/** The mode strip needs a live SDK map; the switch and the retry stay below. */
 	const showModes = status === "ready";
-	const attribution: { label: string; href: string }[] = [
-		{
-			label: "© OpenStreetMap contributors · ODbL 1.0",
-			href: attributionHrefs.osm,
-		},
-		{
-			label: "Overture Places · CDLA 2.0",
-			href: "/hue/CDLA-Permissive-2.0.txt",
-		},
-		{ label: text.boundaries, href: attributionHrefs.boundaries },
-		{ label: text.populationSource, href: attributionHrefs.population },
-	];
-	// The footer remains visible even when a sheet or toolbox hides the mode strip.
-	if (basemap === "wemap" && basemapStatus === "idle")
-		attribution.push({
-			label: hueBasemapAttribution[locale],
-			href: hueBasemapAttribution.href,
-		});
+	const attribution = hueMapCredits({
+		locale,
+		engine,
+		// The footer stays visible even when a sheet or toolbox hides the mode strip.
+		wemapBasemap: basemap === "wemap" && basemapStatus === "idle",
+	});
 
 	return (
 		<div
@@ -539,7 +562,7 @@ export function HueMap({
 			}}
 		>
 			<div className="hue-tools">
-				<span>{text.sdk}</span>
+				<span>{engine === "maplibre" ? text.maplibre : text.sdk}</span>
 				<button
 					type="button"
 					aria-label={text.zoomIn}
@@ -575,11 +598,19 @@ export function HueMap({
 					type="button"
 					aria-pressed={basemap === "wemap" && basemapStatus !== "failed"}
 					aria-label={text.basemapToggle}
-					onClick={() => setBasemap(basemap === "wemap" ? "local" : "wemap")}
+					disabled={status === "loading"}
+					onClick={() => {
+						setBasemapStatus(basemap === "wemap" ? "idle" : "loading");
+						setBasemap(basemap === "wemap" ? "local" : "wemap");
+					}}
 				>
-					{basemap === "wemap" && basemapStatus !== "failed"
-						? text.basemapWemap
-						: text.basemapLocal}
+					{hybrid
+						? engine === "maplibre"
+							? text.switchToWemap
+							: text.switchToLocal
+						: basemap === "wemap" && basemapStatus !== "failed"
+							? text.basemapWemap
+							: text.basemapLocal}
 				</button>
 			</div>
 			<div style={{ position: "relative", flex: 1, minBlockSize: "14rem" }}>
@@ -600,6 +631,7 @@ export function HueMap({
 						mode={mapMode}
 						onModeChange={changeMapMode}
 						local={basemap === "local" || basemapStatus !== "idle"}
+						localBuildings={engine === "maplibre"}
 						basemapStatus={
 							// Only 3D has something to explain when the vector is missing, so
 							// the strip stays compact in the other modes.
@@ -778,7 +810,7 @@ export function HueMap({
 					{fallbackText}
 				</p>
 			)}
-			{basemapStatus === "failed" || basemapStatus === "loading" ? (
+			{basemap === "wemap" && basemapStatus !== "idle" ? (
 				<p
 					role="status"
 					data-basemap-status={basemapStatus}

@@ -1006,7 +1006,7 @@ export function namedMapPoints(data: Data): Data {
 		: { ...data, pois: { ...pois, features } };
 }
 
-/** Keep business coordinates at source precision, latitude first. */
+/** All published company rows carry siteType; preserve their source digits. */
 export function coordinatesText(feature: GeoJSON.Feature): string | null {
 	const coordinates = coordinatesOf(feature);
 	if (!coordinates) return null;
@@ -1015,7 +1015,10 @@ export function coordinatesText(feature: GeoJSON.Feature): string | null {
 		: `${coordinates.lat.toFixed(5)}, ${coordinates.lon.toFixed(5)}`;
 }
 
-/** Opens the coordinate in a map application; no proxy, no key. */
+/**
+ * Opens the one published point in a map application; no proxy, no key and no
+ * origin, so the link never states where the reader started from.
+ */
 export function mapHref(feature: GeoJSON.Feature): string | null {
 	const coordinates = coordinatesOf(feature);
 	return coordinates === null

@@ -165,3 +165,20 @@ export function companyMediaCredit(
 		? `Ảnh địa điểm công khai · ${media.author} · ${media.license} · Wikimedia Commons`
 		: `Public photo of the place · ${media.author} · ${media.license} · Wikimedia Commons`;
 }
+
+/**
+ * The explicit way out for a place with no credited photograph: a Commons
+ * image search for its own name. This is a lookup page the visitor opens, not
+ * an image this app embeds — a thumbnail or a `File:` page would claim one
+ * particular photograph of premises nobody has verified. Null for a blank name,
+ * where any query would be invented.
+ */
+export function companyPhotoSearch(name: string): string | null {
+	const query = name.trim();
+	if (!query) return null;
+	const url = new URL("https://commons.wikimedia.org/w/index.php");
+	url.searchParams.set("search", query);
+	url.searchParams.set("title", "Special:MediaSearch");
+	url.searchParams.set("type", "image");
+	return url.toString();
+}

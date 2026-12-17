@@ -76,6 +76,46 @@
 	max-block-size: 3rem;
 }
 
+/* The explicit way out of a card with no photograph: two links, no image. They
+   sit under the cover, so they never push the pinned actions out of the head. */
+.hue-place-lookup {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.3rem;
+	margin-block: 0.25rem;
+}
+
+.hue-place-lookup-link {
+	display: inline-flex;
+	align-items: center;
+	min-height: var(--control-minor);
+	padding: 0 0.5rem;
+	color: var(--lane-teal-deep);
+	font-size: 0.75rem;
+	font-weight: 600;
+	text-decoration: none;
+	background: var(--lane-card);
+	border: 1px solid var(--lane-rule-strong);
+	border-radius: 999px;
+}
+
+.hue-place-lookup-link:hover {
+	background: var(--lane-teal-tint);
+}
+
+.hue-place-lookup-link:focus-visible {
+	outline: 2px solid var(--focus-ring);
+	outline-offset: 1px;
+}
+
+.hue-place-lookup-hint {
+	flex: 1 1 100%;
+	margin: 0;
+	color: var(--lane-ink-3);
+	font-size: 0.6875rem;
+	line-height: 1.35;
+}
+
 .hue-place-actions {
 	display: flex;
 	flex-wrap: wrap;

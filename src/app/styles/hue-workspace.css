@@ -9,7 +9,8 @@
 	--hue-rule: var(--lane-rule);
 	--hue-rule-strong: var(--lane-rule-strong);
 	min-height: calc(100vh - 64px);
-	padding: clamp(0.875rem, 2vw, 1.5rem) clamp(1rem, 3.4vw, 2.75rem) 3.5rem;
+	/* The map owns the first viewport: the page pays one 12 px gutter, not 24. */
+	padding: 0.75rem clamp(1rem, 3.4vw, 2.75rem) 3.5rem;
 	background: var(--lane-paper);
 	color: var(--lane-ink);
 }
@@ -126,27 +127,28 @@
 }
 .hue-hero {
 	max-width: 108rem;
-	margin: 0 auto clamp(0.75rem, 1.6vw, 1.25rem);
-	padding-bottom: 0.75rem;
+	margin: 0 auto 0.75rem;
+	padding-bottom: 0.5rem;
+	align-items: start;
 	border-bottom: 1px solid var(--hue-rule-strong);
 }
 
 .hue-hero h1 {
 	max-width: 40ch;
 	margin: 0;
-	font-size: clamp(1.25rem, 2.1vw, 1.5rem);
+	font-size: clamp(1.125rem, 2vw, 1.375rem);
 	font-weight: 700;
 	letter-spacing: -0.02em;
-	line-height: 1.25;
+	line-height: 1.2;
 	text-wrap: balance;
 }
 
 .hue-lede {
-	max-width: 68ch;
-	margin: 0.5rem 0 0;
+	max-width: 74ch;
+	margin: 0.375rem 0 0;
 	color: var(--lane-ink-2);
-	font-size: 0.9063rem;
-	line-height: 1.5;
+	font-size: 0.8438rem;
+	line-height: 1.42;
 }
 
 /* The search pill lives inside the map. Keep the supporting rail below it. */
@@ -167,6 +169,39 @@
 	grid-area: rail;
 }
 
+/* The rail's own disclosure. A native button carries the state, the label says
+   what the next press does, and folding never removes the switch itself. */
+.hue-rail-fold {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.375rem;
+	min-block-size: 2rem;
+	min-inline-size: 2.75rem;
+	padding: 0 0.625rem;
+	color: var(--lane-ink-2);
+	font: inherit;
+	font-size: 0.75rem;
+	font-weight: 600;
+	background: var(--lane-card);
+	border: 1px solid var(--lane-rule-strong);
+	border-radius: 8px;
+	cursor: pointer;
+}
+
+.hue-layout[data-rail="folded"] .hue-rail > :not(.hue-rail-fold) {
+	display: none;
+}
+
+.hue-rail-fold:hover {
+	background: var(--lane-teal-tint);
+}
+
+.hue-rail-fold-glyph {
+	font-size: 0.875rem;
+	line-height: 1;
+}
+
 .hue-stage {
 	display: grid;
 	gap: 0.75rem;
@@ -175,6 +210,8 @@
 	/* FIX-02: the basemap strip clears the map-tools button, which in turn clears
 	   the basemap logo in the bottom-left corner. */
 	--hue-map-modes-lift: 7.5rem;
+	/* The corner tools start above the coordinate pill, not behind its 2 px rim. */
+	--hue-route-bottom: 3.5rem;
 }
 
 /* FIX-02: the one overlay corner the route tools and the story tour own. */
@@ -540,6 +577,61 @@
 	border-radius: var(--lane-radius);
 }
 
+/* Live coordinates: the map centre, or the pointer while it rests on the canvas.
+   It owns the frame's bottom-right corner — the modes strip is lifted above the
+   tools button on the left, and the credits sit outside this box. */
+.hue-readout {
+	position: absolute;
+	z-index: 3;
+	inset-inline-end: 0.5rem;
+	inset-block-end: 0.5rem;
+	display: flex;
+	align-items: center;
+	gap: 0.375rem;
+	max-inline-size: calc(100% - 1rem);
+	padding: 0.1875rem 0.25rem 0.1875rem 0.5rem;
+	color: var(--lane-ink);
+	background: var(--lane-card);
+	border: 1px solid var(--lane-rule-strong);
+	border-radius: 999px;
+	box-shadow: 0 2px 8px rgb(20 45 67 / 14%);
+	font-size: 0.75rem;
+	line-height: 1.3;
+}
+
+.hue-readout-source {
+	color: var(--lane-ink-3);
+	font-size: 0.6875rem;
+	white-space: nowrap;
+}
+
+.hue-readout-value {
+	font-variant-numeric: tabular-nums;
+	/* One selectable run: the pair still copies when the clipboard API is gone. */
+	user-select: all;
+	white-space: nowrap;
+}
+
+.hue-readout-copy {
+	min-block-size: var(--control-minor);
+	min-inline-size: var(--control-minor);
+	padding: 0 0.5rem;
+	color: var(--accent-primary);
+	font: inherit;
+	font-size: 0.6875rem;
+	font-weight: 600;
+	background: var(--bg-card);
+	border: 1px solid var(--border-control);
+	border-radius: 999px;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.hue-readout-copy:disabled {
+	opacity: 0.55;
+	cursor: default;
+}
+
 .hue-map .hue-point-name {
 	color: #142d43;
 	font: 700 14px / 1.4 var(--font-sans, sans-serif);
@@ -805,12 +897,36 @@
 }
 
 @media (min-width: 64rem) {
+	/* The map-first frame takes the gutter the rest of the page keeps. */
+	.hue-page {
+		padding-inline: 1rem;
+	}
+
+	/* Title and lede share one line, so the hero is one block of text above the
+	   frame instead of two stacked rows. */
+	.hue-hero > :first-child {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 0 0.75rem;
+	}
+
+	.hue-hero h1 {
+		flex: 0 0 auto;
+	}
+
+	.hue-hero .hue-lede {
+		flex: 1 1 18rem;
+		margin: 0;
+	}
+
 	.hue-rail {
 		display: grid;
 		position: sticky;
-		top: 6.5rem;
+		/* Measured sticky header, so both columns start where the header ends. */
+		top: calc(var(--hue-header-offset, 5rem) + 0.75rem);
 		align-self: start;
-		max-block-size: calc(100dvh - 8.5rem);
+		max-block-size: calc(100dvh - var(--hue-header-offset, 5rem) - 2rem);
 		overflow-y: auto;
 		overflow-x: hidden;
 		overscroll-behavior: contain;
@@ -825,17 +941,43 @@
 		align-items: start;
 	}
 
+	/* A folded rail is a 44 px strip that keeps its own switch: the map takes the
+	   21.25rem the panels were holding, and nothing becomes unreachable. */
+	.hue-layout[data-rail="folded"] {
+		grid-template-columns: 2.75rem minmax(0, 1fr);
+	}
+
+	.hue-layout[data-rail="folded"] .hue-rail {
+		padding: 0;
+		overflow: visible;
+	}
+
+	/* Vertical text flows down the 44 px strip: inline is the tall axis. */
+	.hue-layout[data-rail="folded"] .hue-rail-fold {
+		writing-mode: vertical-rl;
+		block-size: 2.75rem;
+		inline-size: 9rem;
+		padding: 0.5rem 0;
+	}
+
 	/* The map is the page: one full-bleed column, and the selection card floats
 	   over its left edge under the search rail. FIX-02: the row is measured from
 	   the viewport with a 32.5rem floor, so the canvas is 500–560 px at
 	   1366×768 instead of the 406 px the 30rem/16rem pair produced. */
 	.hue-stage {
 		position: sticky;
-		top: 6.5rem;
+		top: calc(var(--hue-header-offset, 5rem) + 0.75rem);
 		align-self: start;
 		grid-template-columns: minmax(0, 1fr);
 		grid-template-areas: "map";
-		grid-template-rows: clamp(32.5rem, calc(100dvh - 10.5rem), 54rem);
+		/* Measured from the frame's own top, so the whole canvas lands inside the
+		   first viewport: the 600 px guess left 47 px of it below the fold at
+		   1366×768, in the strip that holds the basemap strip and the credits. */
+		grid-template-rows: clamp(
+				31.25rem,
+				calc(100dvh - var(--hue-stage-top, 13.5rem) - 0.75rem),
+				56rem
+			);
 	}
 
 	.hue-map {
@@ -1002,6 +1144,34 @@
 	.hue-detail[data-sheet="full"] {
 		block-size: min(88dvh, calc(100dvh - 4rem), var(--hue-sheet-ceiling));
 	}
+
+	/* Tablet and phone: the frame takes what is left of the first viewport
+	   instead of a 58 vh guess — 404 px of map was the figure at 862×698. */
+	.hue-map {
+		min-block-size: clamp(
+			20rem,
+			calc(100dvh - var(--hue-stage-top, 13rem) - 0.5rem),
+			48rem
+		);
+	}
+
+	/* Title and lede hold a shrinkable column, so the mode buttons stay on the
+	   same row instead of wrapping a second row under the title at 862 px. */
+	.hue-hero > :first-child {
+		flex: 1 1 18rem;
+		min-inline-size: 0;
+	}
+
+	/* Two lines of lede on a tablet keep the map in the first screen; the phone
+	   folds it away outright below 37.5rem. */
+	.hue-lede {
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		line-clamp: 2;
+		-webkit-line-clamp: 2;
+		overflow: hidden;
+		font-size: 0.8125rem;
+	}
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1013,10 +1183,10 @@
 
 @media (max-width: 37.5rem) {
 	.hue-lede,
-	.hue-rail > :first-child > .hue-field > span,
+	.hue-rail > div:first-of-type > .hue-field > span,
 	#hue-search-heading,
 	.hue-rail
-		> :first-child:has(input:placeholder-shown):not(:has(.hue-clear))
+		> div:first-of-type:has(input:placeholder-shown):not(:has(.hue-clear))
 		#hue-search-status {
 		position: absolute;
 		width: 1px;
@@ -1044,7 +1214,37 @@
 		max-height: 11rem;
 	}
 
-	.hue-map {
-		min-height: 62vh;
+	/* A phone frame stacks its three overlays: the chip row keeps one row at the
+	   top, the basemap strip sits above the coordinate pill, and the pill holds
+	   the bottom-right corner. Every one of them is a 44 px target. */
+	.hue-stage {
+		--hue-map-modes-lift: 3.5rem;
+	}
+
+	.hue-rail-fold {
+		min-block-size: 2.75rem;
+	}
+
+	.hue-stage .hue-tools span {
+		display: none;
+	}
+	.hue-stage .hue-tools button {
+		min-height: 2.75rem;
+		min-width: 2.75rem;
+		padding-inline: 0.25rem;
+	}
+	.hue-readout {
+		padding: 0.0625rem 0.0625rem 0.0625rem 0.5rem;
+		font-size: 0.6875rem;
+	}
+
+	.hue-readout-source {
+		font-size: 0.625rem;
+	}
+
+	.hue-readout-copy {
+		min-block-size: 2.75rem;
+		min-inline-size: 2.75rem;
+		padding: 0;
 	}
 }
