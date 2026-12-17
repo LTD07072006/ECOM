@@ -5,8 +5,17 @@ import "../../app/styles/hue-market.css";
 import "../../app/styles/hue-map-icons.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocale } from "../../lib/i18n/provider";
+import { HueGoogleBasemap } from "./HueGoogleBasemap";
 import { HueMapModes } from "./HueMapModes";
+import { HueMapProviders, type GoogleMapsStatus } from "./HueMapProviders";
 import { type HueMapMode, hueMapCredits } from "./hue-basemap";
+import {
+	type GoogleMapsCamera,
+	type GoogleMapType,
+	googleBasemapFor,
+	readGoogleMapsConsent,
+	writeGoogleMapsConsent,
+} from "./google-maps";
 import {
 	marketCategories,
 	marketCategoryCounts,
@@ -243,6 +252,7 @@ export function HueMap({
 	hybrid = false,
 	pointMode = "points",
 	hiddenCategories = [],
+	googleMaps,
 	onMapReady,
 	mapMode: controlledMode,
 	onMapModeChange,
@@ -319,6 +329,41 @@ export function HueMap({
 	);
 	const [hover, setHover] = useState<WemapHit | null>(null);
 	/**
+	 * The opt-in Google basemap. `googleOn` starts false on the server *and* on the
+	 * first client render, so nothing Google-hosted exists in the HTML; the stored
+	 * consent is read after mount and re-checked against the operator's key.
+	 */
+	const googleKey = googleMaps?.available ? googleMaps.apiKey : null;
+	const [googleOn, setGoogleOn] = useState(false);
+	const [googleType, setGoogleType] = useState<GoogleMapType>("roadmap");
+	const [googleStatus, setGoogleStatus] = useState<GoogleMapsStatus>("idle");
+	/** Moves the Google canvas when the data canvas pans; set once it is ready. */
+	const googleFollow = useRef<((camera: GoogleMapsCamera) => void) | null>(
+		null,
+	);
+	useEffect(() => {
+		if (!googleKey) return;
+		setGoogleOn(readGoogleMapsConsent());
+	}, [googleKey]);
+	/**
+	 * Turning it on hands the basemap to Google: the WeMap tiles stop being
+	 * requested and the local backdrop turns transparent so Google's canvas shows
+	 * through. Turning it off restores the basemap the page opened with.
+	 */
+	const changeGoogle = useCallback(
+		(enabled: boolean) => {
+			if (!googleKey) return;
+			setGoogleOn(enabled);
+			setGoogleStatus(enabled ? "loading" : "idle");
+			writeGoogleMapsConsent(undefined, enabled);
+			setBasemapStatus("idle");
+			setBasemap(googleBasemapFor(enabled, onlineBasemap));
+		},
+		[googleKey, onlineBasemap],
+	);
+	/** Google draws only while it is on and has not failed. */
+	const googleActive = googleOn && googleStatus !== "failed";
+	/**
 	 * The frame the corner cluster's fullscreen button hands to the API: the map
 	 * box, so the canvas keeps its overlays (search, chips, readout, tour).
 	 */
@@ -386,6 +431,11 @@ export function HueMap({
 				bearing: live.getBearing(),
 			};
 		};
+		/** The opt-in Google canvas follows this one; it never leads it. */
+		const followGoogle = () => {
+			remember();
+			if (camera.current) googleFollow.current?.(camera.current);
+		};
 
 		void createWemapRenderer(element, {
 			engine,
@@ -421,6 +471,7 @@ export function HueMap({
 				instance = renderer_;
 				renderer.current = renderer_;
 				renderer_.map.on("moveend", remember);
+				renderer_.map.on("move", followGoogle);
 				renderer_.setData(dataRef.current);
 				renderer_.setVisible(visibleRef.current);
 				observer = new ResizeObserver(() => renderer_.resize());
@@ -500,6 +551,12 @@ export function HueMap({
 	useEffect(() => {
 		if (status === "ready") renderer.current?.setPointMode(pointMode);
 	}, [pointMode, status]);
+
+	// The opt-in Google canvas draws beneath this one, so its own fill goes away.
+	useEffect(() => {
+		if (status !== "ready") return;
+		renderer.current?.setBackdrop(googleActive);
+	}, [googleActive, status]);
 
 	// The SDK popup and the hover card are drawn outside React, so a locale switch
 	// has to reach them both.
@@ -650,6 +707,7 @@ export function HueMap({
 		engine,
 		// The footer stays visible even when a sheet or toolbox hides the mode strip.
 		wemapBasemap: basemap === "wemap" && basemapStatus === "idle",
+		googleMaps: googleActive,
 	});
 
 	return (
@@ -660,6 +718,7 @@ export function HueMap({
 			aria-label={text.mapLabel}
 			data-map-engine={engine}
 			data-map-basemap={basemap}
+			data-map-provider={googleActive ? "google" : basemap}
 			style={{
 				position: "relative",
 				display: "flex",
@@ -737,17 +796,40 @@ export function HueMap({
 				</button>
 			</div>
 			<div style={{ position: "relative", flex: 1, minBlockSize: "14rem" }}>
+				{/* The opt-in Google canvas, under the data canvas and only while on. */}
+				{googleKey && googleOn ? (
+					<HueGoogleBasemap
+						apiKey={googleKey}
+						mapType={googleType}
+						camera={camera.current}
+						onReady={(handle) => {
+							googleFollow.current = handle?.follow ?? null;
+							setGoogleStatus(handle ? "ready" : "idle");
+						}}
+						onError={() => setGoogleStatus("failed")}
+					/>
+				) : null}
 				<div
 					ref={surface}
 					aria-hidden={showFallback}
 					style={{
 						position: "absolute",
 						inset: 0,
-						background: "var(--lane-paper)",
+						// Google draws the basemap beneath, so this canvas keeps only its data.
+						background: googleActive ? "transparent" : "var(--lane-paper)",
 						opacity: showFallback ? 0 : 1,
 					}}
 				/>
 				{children}
+				{googleKey && showModes ? (
+					<HueMapProviders
+						enabled={googleOn}
+						mapType={googleType}
+						status={googleStatus}
+						onEnabledChange={changeGoogle}
+						onMapTypeChange={setGoogleType}
+					/>
+				) : null}
 				{showModes ? (
 					<HueMapModes
 						footerCredit

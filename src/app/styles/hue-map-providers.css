@@ -1,0 +1,136 @@
+/* Opt-in Google Maps provider: one checkbox, one three-way type choice and the
+   privacy note, in a compact card above the basemap mode strip. The card only
+   mounts when the operator configured a key, so a deployment without one never
+   shows a control that would do nothing. */
+.hue-map-providers {
+	position: absolute;
+	inset-block-end: calc(var(--hue-map-providers-lift, 9.5rem));
+	inset-inline-start: 0.5rem;
+	z-index: 3;
+	display: grid;
+	gap: 0.25rem;
+	max-inline-size: min(20rem, calc(100% - 1rem));
+	padding: 0.35rem 0.45rem;
+	color: var(--lane-ink);
+	background: var(--lane-card);
+	border: 1px solid var(--lane-rule-strong);
+	border-radius: 10px;
+	box-shadow: 0 4px 14px rgb(20 45 67 / 16%);
+	font-size: 0.7rem;
+	line-height: 1.35;
+}
+
+/* The Google canvas sits under the data canvas and never receives an event:
+   every gesture and click belongs to the data layers above it. */
+.hue-google-basemap {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+}
+
+.hue-map-provider-enable {
+	display: flex;
+	align-items: center;
+	gap: 0.35rem;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.hue-map-provider-enable input {
+	inline-size: 0.95rem;
+	block-size: 0.95rem;
+	margin: 0;
+	accent-color: var(--lane-ink);
+}
+
+.hue-map-provider-types {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.3rem;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+/* The group keeps its name for a screen reader without spending a row. */
+.hue-map-providers-legend {
+	position: absolute;
+	inline-size: 1px;
+	block-size: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+.hue-map-provider-type {
+	display: flex;
+	align-items: center;
+	gap: 0.2rem;
+	padding: 0.1rem 0.3rem;
+	border: 1px solid var(--lane-rule-strong);
+	border-radius: 6px;
+	cursor: pointer;
+}
+
+.hue-map-provider-type input {
+	margin: 0;
+	accent-color: var(--lane-ink);
+}
+
+.hue-map-provider-types:disabled .hue-map-provider-type {
+	opacity: 0.55;
+	cursor: default;
+}
+
+.hue-map-provider-type:has(input:checked) {
+	border-color: var(--lane-ink);
+	box-shadow: 0 0 0 1px var(--lane-ink);
+}
+
+.hue-map-provider-enable input:focus-visible,
+.hue-map-provider-type input:focus-visible {
+	outline: 2px solid var(--focus-ring);
+	outline-offset: 2px;
+	box-shadow: 0 0 0 4px var(--focus-ring-halo);
+}
+
+.hue-map-providers-status,
+.hue-map-providers-note {
+	margin: 0;
+	max-inline-size: 18rem;
+	font-size: 0.66rem;
+}
+
+.hue-map-providers-status {
+	font-weight: 600;
+}
+
+.hue-map-providers-note {
+	opacity: 0.85;
+}
+
+.hue-map-providers-note a {
+	color: inherit;
+}
+
+/* The open tools panel fills this corner: the card steps aside like the strip. */
+.hue-map:has(.hue-toolbox[open]) .hue-map-providers {
+	display: none;
+}
+
+@media (max-width: 640px) {
+	.hue-map-providers {
+		inset-block-end: calc(var(--hue-map-modes-lift, 0.5rem) + 4rem);
+	}
+
+	/* A phone frame keeps the control and drops the long notes. */
+	.hue-map-providers-note {
+		display: none;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.hue-map-provider-type {
+		transition: none;
+	}
+}

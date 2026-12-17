@@ -6,6 +6,7 @@ import {
 	type StudyPage as StudyId,
 } from "@/features/hue/studies/study";
 import { Study } from "@/features/hue/studies/StudyWorkspace";
+import { googleMapsConfig } from "@/features/hue/google-maps";
 import { wemapMapToken } from "@/features/site-visit/wemap-config";
 import { getLocale } from "@/lib/i18n/server";
 type Props = { params: Promise<{ study: string }> };
@@ -22,12 +23,19 @@ export async function generateMetadata(props: Props) {
 }
 export default async function StudyPage(props: Props) {
 	const page = await studyId(props);
+	const google = googleMapsConfig();
 	return (
 		<Study
 			key={page}
 			page={page}
 			version={await layerVersion()}
 			onlineBasemap={Boolean(wemapMapToken())}
+			// The provider exists on the compare map only, and never without consent.
+			googleMaps={
+				page === "compare" && google.available
+					? { available: true, apiKey: google.apiKey }
+					: undefined
+			}
 		/>
 	);
 }

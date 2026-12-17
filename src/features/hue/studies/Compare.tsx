@@ -770,6 +770,7 @@ function linkPanes(
 export function Compare({
 	locale,
 	onlineBasemap,
+	googleMaps,
 	data,
 	scope,
 	update,
@@ -1104,6 +1105,7 @@ export function Compare({
 									<StudyMap
 										data={mapData}
 										onlineBasemap={onlineBasemap}
+										googleMaps={googleMaps}
 										centers={paneCenters[index]}
 										radiusKm={scope.radiusKm}
 										focus={center}

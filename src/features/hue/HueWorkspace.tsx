@@ -56,7 +56,13 @@ import {
 import { LegalSubset } from "./LegalSubset";
 import { MarketAnalysis } from "./MarketAnalysis";
 import { type Coordinates, drawSurvey } from "./map-tools";
-import { colors, type Data, type Layer, type Selection } from "./model";
+import {
+	colors,
+	type Data,
+	type Layer,
+	type MapProps,
+	type Selection,
+} from "./model";
 import { PointControls } from "./PointControls";
 import {
 	coordinatesOf,
@@ -230,9 +236,12 @@ function Fold({
 export function HueWorkspace({
 	version,
 	onlineBasemap,
+	googleMaps,
 }: {
 	version: string;
 	onlineBasemap: boolean;
+	/** Present only when the operator configured the opt-in Google basemap. */
+	googleMaps?: MapProps["googleMaps"];
 }) {
 	const locale = useLocale();
 	const copy = workspaceCopy[locale];
@@ -1236,6 +1245,7 @@ export function HueWorkspace({
 							<HueMap
 								hybrid
 								onlineBasemap={onlineBasemap}
+								googleMaps={googleMaps}
 								mapMode={mapMode}
 								onMapModeChange={setMapMode}
 								// A chip is a map-mode view; fieldwork keeps every painted point.

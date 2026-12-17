@@ -1,5 +1,10 @@
 import { type NextRequest, NextResponse } from "next/server";
 import {
+	googleMapsAllowedPath,
+	googleMapsConfig,
+	googleMapsCsp,
+} from "./features/hue/google-maps";
+import {
 	buildEmbedFrameAncestors,
 	parseAllowedOriginsEnv,
 	verifyEmbedToken,
@@ -27,26 +32,48 @@ export function retiredRouteTarget(pathname: string): string | null {
 	return RETIRED_ROUTE_TARGETS[pathname] ?? null;
 }
 
+/**
+ * The Google Maps directives a policy may name, each one spelled out. A list is
+ * empty unless the operator configured the provider on an offered route.
+ */
+const googleMapsSources = (enabled: boolean) => ({
+	script: enabled ? googleMapsCsp.script.join(" ") : "",
+	style: enabled ? googleMapsCsp.style.join(" ") : "",
+	font: enabled ? googleMapsCsp.font.join(" ") : "",
+	image: enabled ? googleMapsCsp.image.join(" ") : "",
+	connect: enabled ? googleMapsCsp.connect.join(" ") : "",
+});
+
+/**
+ * `googleMaps` names the hosts and the `'unsafe-eval'` the Maps JavaScript API
+ * documents, and is passed only where the provider is configured *and* offered.
+ * It costs script permissions, so it is never the default.
+ */
 export function buildContentSecurityPolicy(
 	nonce: string,
 	frameAncestors = "frame-ancestors 'none'",
+	{ googleMaps = false }: { googleMaps?: boolean } = {},
 ) {
 	// No 'strict-dynamic': it makes browsers ignore 'self', and Next.js emits
 	// <link rel="preload" as="script"> for lazy chunks without a nonce, so those
 	// same-origin chunks were blocked. 'self' plus the nonce still forbids
 	// third-party and un-nonced inline script.
+	const google = googleMapsSources(googleMaps);
 	const scriptSources = [
 		"'self'",
 		`'nonce-${nonce}'`,
 		...(process.env.NODE_ENV === "development" ? ["'unsafe-eval'"] : []),
-	].join(" ");
+		...(googleMaps ? ["blob:", "'unsafe-eval'", google.script] : []),
+	]
+		.filter(Boolean)
+		.join(" ");
 	return [
 		"default-src 'self'",
 		`script-src ${scriptSources}`,
-		"style-src 'self' 'unsafe-inline'",
-		"img-src 'self' data: blob: https://tiles.openfreemap.org https://tile.openstreetmap.org https://apis.wemap.asia https://alpha-api.wemap.asia",
-		"font-src 'self' data: https://tiles.openfreemap.org https://apis.wemap.asia https://alpha-api.wemap.asia",
-		"connect-src 'self' https://tiles.openfreemap.org https://tile.openstreetmap.org https://apis.wemap.asia https://alpha-api.wemap.asia",
+		`style-src 'self' 'unsafe-inline' ${google.style}`.trim(),
+		`img-src 'self' data: blob: https://tiles.openfreemap.org https://tile.openstreetmap.org https://apis.wemap.asia https://alpha-api.wemap.asia ${google.image}`.trim(),
+		`font-src 'self' data: https://tiles.openfreemap.org https://apis.wemap.asia https://alpha-api.wemap.asia ${google.font}`.trim(),
+		`connect-src 'self' https://tiles.openfreemap.org https://tile.openstreetmap.org https://apis.wemap.asia https://alpha-api.wemap.asia ${google.connect}`.trim(),
 		"worker-src 'self' blob:",
 		"object-src 'none'",
 		"base-uri 'self'",
@@ -92,7 +119,11 @@ export async function middleware(request: NextRequest) {
 
 	const nonce = btoa(crypto.randomUUID());
 	const frameAncestors = await resolveFrameAncestors(request);
-	const csp = buildContentSecurityPolicy(nonce, frameAncestors);
+	// Only the two map routes, and only while the operator has the provider on.
+	const googleMaps =
+		googleMapsAllowedPath(request.nextUrl.pathname) &&
+		googleMapsConfig().available;
+	const csp = buildContentSecurityPolicy(nonce, frameAncestors, { googleMaps });
 
 	const headers = new Headers(request.headers);
 	headers.set(LOCALE_HEADER, locale);

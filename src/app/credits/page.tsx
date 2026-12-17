@@ -1,6 +1,7 @@
 import "../styles/read.css";
 import Link from "next/link";
 import { hueMapCredits } from "../../features/hue/hue-basemap";
+import { googleMapsAttribution } from "../../features/hue/google-maps";
 import { creditsStrings, odblUrl } from "../../features/map/map-attribution";
 import { getI18n } from "../../lib/i18n/server";
 import styles from "./credits.module.css";
@@ -31,6 +32,12 @@ export default async function CreditsPage() {
 						<li>
 							<a href="https://docs.wemap.asia/web-sdk">WeMap</a> ·{" "}
 							{vi ? "nền tùy chọn" : "optional basemap"}
+						</li>
+						<li>
+							<a href={googleMapsAttribution.href}>Google Maps</a> ·{" "}
+							{vi
+								? "nền tùy chọn thứ hai, chỉ tải khi người đọc bật và khi đơn vị vận hành đã cấu hình khóa"
+								: "second optional basemap, loaded only when a reader turns it on and the operator configured a key"}
 						</li>
 						{sources.map(({ href, label }) => (
 							<li key={href}>

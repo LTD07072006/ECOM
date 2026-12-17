@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import "../styles/hue-workspace.css";
 import { datasetPreloadUrls } from "@/features/hue/dataset-loading";
 import { layerVersion } from "@/features/hue/dataset-version";
+import { googleMapsConfig } from "@/features/hue/google-maps";
 import { wemapMapToken } from "@/features/site-visit/wemap-config";
 import { HueWorkspace } from "../../features/hue/HueWorkspace";
 import { getLocale } from "../../lib/i18n/server";
@@ -23,6 +24,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function HuePage() {
 	const [version, request] = await Promise.all([layerVersion(), headers()]);
+	const google = googleMapsConfig();
 	// Client transitions already have a shared layer cache; hints would bypass it.
 	const preload =
 		request.get("sec-fetch-dest") === "document"
@@ -43,6 +45,12 @@ export default async function HuePage() {
 			<HueWorkspace
 				version={version}
 				onlineBasemap={Boolean(wemapMapToken())}
+				// Off by default: the reader still opts in before any Google request.
+				googleMaps={
+					google.available
+						? { available: true, apiKey: google.apiKey }
+						: undefined
+				}
 			/>
 		</>
 	);

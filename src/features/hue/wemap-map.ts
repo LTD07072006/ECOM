@@ -346,6 +346,19 @@ export function hueBasemapPlan(
 	return { layers, extrusions, camera: hueModeCamera(mode) };
 }
 
+/**
+ * The canvas fill. Transparent only while another basemap (the opt-in Google
+ * canvas) is mounted behind this one, so its tiles show through the data layers
+ * instead of being covered by the mode's own colour.
+ */
+export function hueBackdropColor(
+	mode: HueMapMode,
+	transparent = false,
+): string {
+	if (transparent) return "rgba(0,0,0,0)";
+	return hueBasemapPalettes[mode].background ?? wemapBackground;
+}
+
 /** First zoom at which each dataset is worth naming. */
 export const wemapLabelZoom = {
 	wards: 8,
@@ -1930,6 +1943,11 @@ export type WemapRenderer = {
 	setLocale(locale: Locale): void;
 	/** Resolves once the basemap is drawn; rejects when it cannot be loaded. */
 	setBasemap(kind: Basemap, mode?: HueMapMode): Promise<void>;
+	/**
+	 * Draws the data layers over whatever is behind the canvas instead of the
+	 * mode's own fill. The opt-in Google canvas is that backdrop.
+	 */
+	setBackdrop(transparent: boolean): void;
 	fitCity(): void;
 	zoomBy(delta: number): void;
 	resize(): void;
@@ -2360,6 +2378,8 @@ export async function createWemapRenderer(
 	let basemapStyle: HueBasemapStyle | null = null;
 	let basemapKind: Basemap = "local";
 	let basemapMode: HueMapMode = "light";
+	/** True while another basemap canvas is mounted behind this one. */
+	let transparentBackdrop = false;
 	/** The opacity the page last asked for; the mode decides how much is painted. */
 	let requestedOpacity: number | undefined;
 	/**
@@ -2468,7 +2488,7 @@ export async function createWemapRenderer(
 			"background-color",
 			options.heritageTheme && engine === "maplibre" && basemapMode === "light"
 				? "#f6ecd6"
-				: (hueBasemapPalettes[basemapMode].background ?? wemapBackground),
+				: hueBackdropColor(basemapMode, transparentBackdrop),
 		);
 		applyWardPaint();
 		if (
@@ -2714,6 +2734,15 @@ export async function createWemapRenderer(
 				basemapStyle = null;
 				throw error;
 			}
+		},
+		setBackdrop(transparent: boolean) {
+			if (disposed || transparent === transparentBackdrop) return;
+			transparentBackdrop = transparent;
+			map.setPaintProperty(
+				"hue-background",
+				"background-color",
+				hueBackdropColor(basemapMode, transparent),
+			);
 		},
 		fitCity() {
 			if (!disposed) fit(current);
