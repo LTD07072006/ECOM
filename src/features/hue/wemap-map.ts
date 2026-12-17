@@ -1758,6 +1758,8 @@ async function loadSdk(engine: MapEngine): Promise<WemapModule> {
 		import("maplibre-gl"),
 		import("./hue-maplibre-css"),
 	]);
+	// Let wards render while a different worker indexes the 30k-road layer.
+	if (navigator.hardwareConcurrency >= 6) sdk.setWorkerCount(3);
 	// Webpack must see the literal URL and import.meta.url together to emit the worker.
 	sdk.setWorkerUrl(
 		new URL(
