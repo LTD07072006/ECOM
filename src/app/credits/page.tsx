@@ -38,6 +38,13 @@ export default async function CreditsPage() {
 						{copy.osmLicenseBody} <a href={odblUrl}>ODbL 1.0</a>.
 					</p>
 					<dl className={styles.provenance}>
+						<dt>{vi ? "Địa giới" : "Boundaries"}</dt>
+						<dd>
+							OCHA COD-AB v01 · 18/02/2026 ·{" "}
+							<a href="https://creativecommons.org/licenses/by/3.0/igo/">
+								CC BY 3.0 IGO
+							</a>
+						</dd>
 						<dt>{vi ? "Dữ liệu" : "Data"}</dt>
 						<dd>
 							<a href="/hue/OSM.md">

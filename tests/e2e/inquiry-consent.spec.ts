@@ -11,13 +11,12 @@ test("consent gates the support inquiry and returns a reference code", async ({
 	const errors: string[] = [];
 	const posts: Array<Record<string, unknown>> = [];
 	page.on("pageerror", (error) => errors.push(error.message));
-	await page.route("**/api/inquiries", async (route) => {
-		if (route.request().method() !== "POST") return route.continue();
-		posts.push(route.request().postDataJSON() as Record<string, unknown>);
-		await route.fulfill({
-			status: 201,
-			json: { referenceCode: "INQ-2026-1A2B3C4D" },
-		});
+	page.on("request", (request) => {
+		if (
+			new URL(request.url()).pathname === "/api/inquiries" &&
+			request.method() === "POST"
+		)
+			posts.push(request.postDataJSON());
 	});
 
 	await page.goto(`${base}/hue/atlas`);
@@ -57,9 +56,18 @@ test("consent gates the support inquiry and returns a reference code", async ({
 	expect(posts).toEqual([]);
 
 	await consent.check();
+	const result = page.waitForResponse(
+		(r) =>
+			new URL(r.url()).pathname === "/api/inquiries" &&
+			r.request().method() === "POST",
+	);
 	await dialog.getByRole("button", { name: "Send inquiry" }).click();
+	const response = await result;
+	expect(response.status()).toBe(201);
+	const { referenceCode } = await response.json();
+	expect(referenceCode).toMatch(/^INQ-\d{4}-[A-F0-9]{8}$/);
 	const receipt = dialog.getByRole("status");
-	await expect(receipt).toContainText("INQ-2026-1A2B3C4D");
+	await expect(receipt).toContainText(referenceCode);
 	await expect(
 		dialog.getByRole("button", { name: "Send inquiry" }),
 	).toHaveCount(0);
@@ -73,7 +81,7 @@ test("consent gates the support inquiry and returns a reference code", async ({
 	});
 	await expect(
 		dialog.getByRole("link", { name: "Check your inquiry progress" }),
-	).toHaveAttribute("href", "/inquiries/status?ref=INQ-2026-1A2B3C4D");
+	).toHaveAttribute("href", `/inquiries/status?ref=${referenceCode}`);
 	expect(errors).toEqual([]);
 });
 

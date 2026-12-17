@@ -16,21 +16,18 @@ test("credits page records the boundary release and licence", async ({
 	await expect(
 		page.getByRole("heading", { level: 1, name: "Map credits and licences" }),
 	).toBeVisible();
-	await expect(page.locator(".read-column")).toContainText(
-		"Cục Thống kê / OCHA HDX",
-	);
-	await expect(page.locator(".read-column")).toContainText("COD-AB v02");
-	await expect(
-		page.getByRole("link", { name: "CC BY 3.0 IGO" }),
-	).toHaveAttribute("href", "https://creativecommons.org/licenses/by/3.0/igo/");
-	await expect(page.getByRole("link", { name: "WeMap" })).toHaveAttribute(
-		"href",
-		"https://wemap.vn",
-	);
-	await expect(page.getByRole("link", { name: "OpenFreeMap" })).toHaveAttribute(
-		"href",
-		"https://openfreemap.org",
-	);
+	for (const [name, href] of [
+		["Boundaries: OCHA HDX", "https://data.humdata.org/dataset/cod-ab-vnm"],
+		["CC BY 3.0 IGO", "https://creativecommons.org/licenses/by/3.0/igo/"],
+		["WeMap", "https://docs.wemap.asia/web-sdk"],
+		["MapLibre GL", "https://maplibre.org/"],
+		["Overture Places", "/hue/CDLA-Permissive-2.0.txt"],
+		["Sights", "/hue/sights/credits.json"],
+	] as const)
+		await expect(
+			page.getByRole("link", { name, exact: name === "CC BY 3.0 IGO" }),
+		).toHaveAttribute("href", href);
+	await expect(page.locator(".read-column")).toContainText("COD-AB v01");
 	// The way back leads to the public map, whether it is spelled "/" or "/hue".
 	await expect(
 		page.getByRole("link", { name: "Return to map" }),
