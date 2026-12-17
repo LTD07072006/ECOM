@@ -394,15 +394,15 @@ test("f. an on-demand catalogue keeps server rendering and switching back withou
 	await page.goto(`${baseUrl}/credits`);
 
 	await expect(page.locator("html")).toHaveAttribute("lang", "ja");
-	await expect(page.locator(".site-brand")).toHaveText("ベトナム市場情報");
-	await expect(page).toHaveTitle("ベトナム市場情報");
+	await expect(page.locator(".site-brand")).toHaveText("フエ地図");
+	await expect(page).toHaveTitle("フエ地図");
 
 	await page.evaluate(() => {
 		(window as Window & { stayedLoaded?: boolean }).stayedLoaded = true;
 	});
 	await page.locator("header .locale-switcher select").selectOption("vi");
 	await expect(page.locator("html")).toHaveAttribute("lang", "vi");
-	await expect(page).toHaveTitle("Vietnam Market Intelligence");
+	await expect(page).toHaveTitle("Bản đồ Huế");
 	await expect(
 		page.locator(".site-nav--bar .site-nav-link").first(),
 	).toHaveText("Địa bàn");
@@ -417,7 +417,7 @@ test("f. an on-demand catalogue keeps server rendering and switching back withou
 	// The on-demand catalogue also loads into a page that started in another
 	// language, so the switcher never needs a reload either way.
 	await page.locator("header .locale-switcher select").selectOption("ja");
-	await expect(page.locator(".site-brand")).toHaveText("ベトナム市場情報");
+	await expect(page.locator(".site-brand")).toHaveText("フエ地図");
 	expect(errors).toEqual([]);
 
 	await ctx.close();

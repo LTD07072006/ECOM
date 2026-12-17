@@ -315,8 +315,8 @@ export async function runInvestorChat(input: {
 	if (context.intents.includes("flood")) {
 		dataGaps.push(
 			input.locale === "vi"
-				? "Dữ liệu ngập lụt chi tiết theo lô cần đối chiếu bản đồ ngập đã cấp quyền tại /site-visit."
-				: "Parcel-level flood depth requires screening against licensed flood layers on /site-visit.",
+				? "Dữ liệu ngập lụt chi tiết theo lô cần đối chiếu bản đồ ngập đã cấp quyền ở thẻ Thực địa của Huế."
+				: "Parcel-level flood depth requires screening against licensed flood layers in the Huế fieldwork tab.",
 		);
 	}
 

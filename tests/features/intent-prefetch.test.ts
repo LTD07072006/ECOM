@@ -1,44 +1,48 @@
 import { describe, expect, test } from "bun:test";
+import { studyRoutes } from "../../src/features/hue/studies/study";
 import {
 	isIntentPrefetchRoute,
 	shouldIntentPrefetch,
 } from "../../src/features/navigation/intent-prefetch";
 
 describe("intent prefetch policy", () => {
-	test("allows shell prefetch for public destinations other than the map", () => {
-		for (const href of [
-			"/customer-research",
-			"/decision",
-			"/site-visit",
-			"/investor-guide",
-		]) {
+	test("allows shell prefetch for every Huế study tab", () => {
+		for (const route of studyRoutes) {
+			const href = `/hue/${route}`;
 			expect(isIntentPrefetchRoute(href)).toBe(true);
 			expect(shouldIntentPrefetch(href, undefined)).toBe(true);
 		}
 	});
 
-	test("skips the heavy map and unknown destinations", () => {
-		expect(isIntentPrefetchRoute("/")).toBe(false);
-		expect(isIntentPrefetchRoute("/customer-research?x=1")).toBe(false);
+	test("skips the heavy map, query variants and retired national routes", () => {
+		expect(isIntentPrefetchRoute("/hue")).toBe(false);
+		expect(isIntentPrefetchRoute("/hue/atlas?ward=19789")).toBe(false);
+		expect(isIntentPrefetchRoute("/huex")).toBe(false);
 		expect(isIntentPrefetchRoute("/unknown")).toBe(false);
+		for (const retired of [
+			"/",
+			"/decision",
+			"/customer-research",
+			"/investor-guide",
+			"/site-visit",
+		])
+			expect(isIntentPrefetchRoute(retired)).toBe(false);
 	});
 
 	test("honours data saver and metered connection types", () => {
-		expect(shouldIntentPrefetch("/investor-guide", { saveData: true })).toBe(
+		expect(shouldIntentPrefetch("/hue/atlas", { saveData: true })).toBe(false);
+		expect(
+			shouldIntentPrefetch("/hue/atlas", { effectiveType: "slow-2g" }),
+		).toBe(false);
+		expect(shouldIntentPrefetch("/hue/atlas", { effectiveType: "2g" })).toBe(
 			false,
 		);
-		expect(
-			shouldIntentPrefetch("/investor-guide", { effectiveType: "slow-2g" }),
-		).toBe(false);
-		expect(
-			shouldIntentPrefetch("/investor-guide", { effectiveType: "2g" }),
-		).toBe(false);
-		expect(
-			shouldIntentPrefetch("/investor-guide", { effectiveType: "3g" }),
-		).toBe(true);
-		expect(
-			shouldIntentPrefetch("/investor-guide", { effectiveType: "4g" }),
-		).toBe(true);
-		expect(shouldIntentPrefetch("/investor-guide", null)).toBe(true);
+		expect(shouldIntentPrefetch("/hue/atlas", { effectiveType: "3g" })).toBe(
+			true,
+		);
+		expect(shouldIntentPrefetch("/hue/atlas", { effectiveType: "4g" })).toBe(
+			true,
+		);
+		expect(shouldIntentPrefetch("/hue/atlas", null)).toBe(true);
 	});
 });

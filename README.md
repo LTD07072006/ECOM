@@ -21,15 +21,17 @@ Hệ thống có chín trang công khai. Trang quản trị AI nằm ngoài danh
 
 | Trang | Nội dung |
 | --- | --- |
-| `/` | Bản đồ, tìm kiếm, hồ sơ địa bàn, shortlist, so sánh và export |
-| `/hue` | Thị trường Huế (tiếng Việt): địa giới, 40 xã/phường, đường và kiệt, POI, dân số hồ sơ 2025 và mẫu địa điểm công ty. [Nguồn, giấy phép và giới hạn](docs/research/hue-market-research.md). |
-| `/decision` | Đánh giá kịch bản ngành và bằng chứng khảo sát |
-| `/customer-research` | Nghiên cứu nhu cầu khách hàng |
-| `/site-visit` | Bản đồ khảo sát địa điểm, tuyến và vùng tiếp cận |
+| `/hue` | Bản đồ Huế (tiếng Việt): địa giới, 40 xã/phường, đường và kiệt, POI, dân số hồ sơ 2025 và mẫu địa điểm công ty. [Nguồn, giấy phép và giới hạn](docs/research/hue-market-research.md). |
+| `/hue/atlas` | Địa bàn: chọn phường, xã và đọc hồ sơ địa bàn Huế |
+| `/hue/customers` | Khách hàng và cạnh tranh trên hai tâm khảo sát |
+| `/hue/compare` | So sánh mặt bằng và chi phí |
+| `/hue/fieldwork` | Đường tiếp cận, điểm dừng và tuyến thực địa |
+| `/hue/heritage` | Bản sắc Huế, mùa vụ và thủ tục |
 | `/inquiries/status` | Tra cứu trạng thái yêu cầu hỗ trợ |
 | `/privacy/inquiries` | Thông báo quyền riêng tư cho yêu cầu hỗ trợ |
-| `/investor-guide` | Hướng dẫn dành cho nhà đầu tư |
 | `/credits` | Nguồn và giấy phép dữ liệu bản đồ |
+
+Năm đường dẫn của giao diện toàn quốc đã ngừng và chuyển vĩnh viễn, bỏ query string: `/` → `/hue`, `/customer-research` → `/hue/customers`, `/decision` → `/hue/compare`, `/investor-guide` → `/hue/atlas`, `/site-visit` → `/hue/fieldwork`.
 
 API công khai nằm dưới `/api/`: `health`, `geographies`, `decision`, `customer-research/surveys`, `inquiries`, `inquiries/status`, `map`, `site-visit`, `flood`, `fx`, `ai`, `opportunities` và `observability/journey`. Danh sách route hiện hành là các tệp `route.ts` trong `src/app/api/`.
 
@@ -154,7 +156,7 @@ Sau khi import bằng `--stage`, dùng `bun run db:release list` để kiểm tr
 4. API ghi bản ghi ở dạng `is_demo = true` và công bố ngay, nên chúng hiển thị là giả lập trên giao diện. Bộ khảo sát demo cục bộ nạp bằng `bun run db:seed:surveys`.
 5. Khảo sát thực địa cần được đối chiếu hồ sơ nguồn trước khi công bố production. Bản phát hành này chưa có giao diện xác minh, nên bước đó chạy ngoài ứng dụng.
 
-Khi thiếu bằng chứng nhu cầu đủ điều kiện, `/decision` có thể trả kết quả sàng lọc nếu các chỉ tiêu vĩ mô đủ điều kiện. Dữ liệu phát hành đi kèm hiện chưa có khảo sát nhu cầu đã xác minh theo tỉnh.
+Khi thiếu bằng chứng nhu cầu đủ điều kiện, `GET /api/decision/evidence` trả trạng thái thiếu bằng chứng thay vì chấm điểm. Giao diện so sánh kịch bản toàn quốc (`/decision`) đã ngừng; API và dữ liệu khảo sát vẫn giữ nguyên. Dữ liệu phát hành đi kèm hiện chưa có khảo sát nhu cầu đã xác minh theo tỉnh.
 
 ## Ngôn ngữ giao diện
 
@@ -171,33 +173,23 @@ Chuỗi giao diện nằm trong [`src/lib/i18n/en.ts`](src/lib/i18n/en.ts) và [
 
 ## Thử các luồng trên giao diện
 
-### 1. Tìm, so sánh và export địa bàn
+### 1. Sáu thẻ Huế
 
-1. Vào trang chính và tìm **Hà Nội** theo tên hoặc mã hành chính.
-2. Mở hồ sơ. Kiểm tra chỉ tiêu, kỳ số liệu, tên nguồn và mục **Source and limitations**.
-3. Dùng bộ điều khiển lớp bản đồ để xem chỉ tiêu cấp tỉnh và lớp sân bay.
-4. Lưu thêm một hoặc hai địa bàn cùng cấp. Bấm **Compare** trong danh sách **Saved places**.
-5. Chọn **Download JSON** hoặc **Download CSV** để tải dữ liệu kèm nguồn. So sánh cần 2–3 địa bàn tương thích về địa giới, kỳ, đơn vị và phạm vi chỉ tiêu. Giá trị thiếu được biểu diễn bằng `null` hoặc **Unavailable**.
+1. Mở `/hue` để xem bản đồ Huế: địa giới 40 phường, xã, dân số hồ sơ 2025, đường và kiệt OpenStreetMap, điểm dịch vụ và mẫu điểm công ty.
+2. Bấm một phường, xã để mở thẻ địa bàn; mỗi số liệu đi kèm kỳ, nguồn và giới hạn.
+3. Chuyển giữa sáu thẻ: **Bản đồ Huế** (`/hue`), **Địa bàn** (`/hue/atlas`), **Khách hàng** (`/hue/customers`), **Mặt bằng** (`/hue/compare`), **Thực địa** (`/hue/fieldwork`), **Bản sắc Huế** (`/hue/heritage`).
+4. Mỗi thẻ giữ phạm vi địa bàn đã chọn và có liên kết mở lại đúng phạm vi đó trên bản đồ. Trạng thái chia sẻ của bản đồ nằm trong query string của `/hue`.
+5. Thẻ **Khách hàng** so hai tâm khảo sát, thẻ **Mặt bằng** so mặt bằng và chi phí, thẻ **Thực địa** xếp điểm dừng và tuyến, thẻ **Bản sắc Huế** tổng hợp mùa vụ và thủ tục.
 
-Danh sách địa bàn, ranh giới và chỉ tiêu là dữ liệu bối cảnh. Đọc kỳ, nguồn và phương pháp trước khi diễn giải. [Nguồn hành chính và ranh giới](docs/sprint1-data-foundation.md) · [Chỉ tiêu Wave 2](docs/sprint3-wave2.md)
+Giao diện toàn quốc đã ngừng: `/` chuyển vĩnh viễn về `/hue`, `/customer-research` về `/hue/customers`, `/decision` về `/hue/compare`, `/investor-guide` về `/hue/atlas`, `/site-visit` về `/hue/fieldwork`. Mỗi chuyển hướng bỏ toàn bộ query string cũ. API, dữ liệu, phân quyền và công cụ vận hành của các phân hệ đó vẫn giữ nguyên.
 
-### Khảo sát ngành bán lẻ
+### Bản đồ nền và tuyến thực địa
 
-Chọn **Explore a retail scenario** trên trang chính, chọn ngành **Retail**, rồi nhập ngưỡng doanh thu bán lẻ hoặc lực lượng lao động nếu cần. Chọn hai hoặc ba tỉnh để xem số liệu, kỳ, chất lượng và nguồn. Phần đánh giá cho nhập trọng số tổng 100% và nêu các điều kiện còn thiếu. Dữ liệu hiện tại chưa có khảo sát nhu cầu khách hàng theo phân khúc và địa bàn, đồng thời các chỉ tiêu hiện tại chưa được phê duyệt cho scoring, nên hệ thống chưa trả điểm. Checklist giúp theo dõi các việc cần xác minh với cơ quan có thẩm quyền và chuyên gia.
+Đặt `WEMAP_MAP_TOKEN` trong `.env` để máy chủ lấy bản đồ nền WeMap cho bản đồ Huế. Trình duyệt tải dữ liệu qua API của ECOM, không nhận token này. Nếu biến này để trống, hệ thống dùng `NEXT_PUBLIC_WEMAP_TOKEN`. Chỉ cấu hình `NEXT_PUBLIC_WEMAP_TOKEN` với key được phép dùng trên trình duyệt cho tìm kiếm địa chỉ. Có thể cấp `WEMAP_SERVER_TOKEN` riêng cho tính tuyến từ máy chủ.
 
-Với từng chỉ tiêu và cấp địa bàn, hồ sơ chọn một tập số liệu công bố theo kỳ kết thúc mới nhất, tiếp theo là độ phủ và thời điểm công bố. Bản đồ mặc định dùng cùng thứ tự. Nếu tập được chọn thiếu một địa bàn, địa bàn đó hiển thị thiếu dữ liệu. Bộ điều khiển bản đồ cho phép chọn rõ một nguồn khác và xem chất lượng, kỳ, phương pháp và giấy phép của giá trị tại tỉnh đã chọn. So sánh giữ các chỉ tiêu tương thích và giải thích lý do từng chỉ tiêu còn lại không so sánh được.
+Mở `/hue/fieldwork` để xem điểm hạ tầng, hành lang cầu và tuyến thực địa.
 
-### Bản đồ nền và khảo sát địa điểm
-
-Đặt `WEMAP_MAP_TOKEN` trong `.env` để máy chủ lấy bản đồ nền WeMap cho bản đồ tỉnh, khảo sát, lô đất và bản đồ ứng viên. Trình duyệt tải dữ liệu qua API của ECOM, không nhận token này. Nếu biến này để trống, hệ thống dùng `NEXT_PUBLIC_WEMAP_TOKEN`. Chỉ cấu hình `NEXT_PUBLIC_WEMAP_TOKEN` với key được phép dùng trên trình duyệt cho tìm kiếm địa chỉ. Có thể cấp `WEMAP_SERVER_TOKEN` riêng cho tính tuyến từ máy chủ.
-
-Mở `/site-visit` để xem điểm hạ tầng và tuyến khảo sát.
-
-Để dùng **Vùng tiếp cận theo thời gian**, đặt `ECOM_VALHALLA_URL` trong `.env` thành URL gốc của dịch vụ Valhalla có dữ liệu đường Việt Nam. Nếu cổng định tuyến yêu cầu bearer token, đặt thêm `ECOM_VALHALLA_TOKEN` trên máy chủ. Khi phát triển cục bộ, có thể đặt `ECOM_VALHALLA_URL=https://valhalla1.openstreetmap.de` để gửi vài lượt thử tới [dịch vụ demo Valhalla](https://valhalla.github.io/valhalla/start/introduction/#public-demo-server). Production dùng dịch vụ có quyền vận hành riêng. Khởi động lại ứng dụng sau khi đổi cấu hình.
-
-1. Chọn ứng viên trên bản đồ khảo sát, hoặc mở **Phân tích vùng tiếp cận** từ ứng viên đã lưu trong hồ sơ dự án.
-2. Bấm **Tính vùng tiếp cận**. Máy chủ chỉ gửi hai tọa độ tới Valhalla. Bản đồ vẽ các vùng 10, 20 và 30 phút đi ô tô dựa trên mạng đường, theo vận tốc mô hình và chưa tính giao thông trực tiếp.
-3. Đọc số điểm cộng dồn ở từng mốc. Điểm bán lấy từ bộ bán lẻ thí điểm. Điểm bán đánh dấu là đối thủ vẫn nằm trong tổng điểm bán. Hạ tầng dùng bản công bố mới nhất cho từng nhóm hoặc điểm danh mục tham chiếu ở nhóm thiếu bản công bố. Các số đếm phản ánh độ phủ của danh mục hiện có.
+Để dùng **Vùng tiếp cận theo thời gian** qua `GET /api/site-visit/drive-time`, đặt `ECOM_VALHALLA_URL` trong `.env` thành URL gốc của dịch vụ Valhalla có dữ liệu đường Việt Nam. Nếu cổng định tuyến yêu cầu bearer token, đặt thêm `ECOM_VALHALLA_TOKEN` trên máy chủ. Khi phát triển cục bộ, có thể đặt `ECOM_VALHALLA_URL=https://valhalla1.openstreetmap.de` để gửi vài lượt thử tới [dịch vụ demo Valhalla](https://valhalla.github.io/valhalla/start/introduction/#public-demo-server). Production dùng dịch vụ có quyền vận hành riêng. `bun run ops:readiness` và `bun run ops:staging:preflight` đọc cùng cấu hình này. Khởi động lại ứng dụng sau khi đổi cấu hình.
 
 Khởi động lại ứng dụng sau khi đổi key. Docker Compose truyền các biến vào container khi chạy. Khi không tải được cấu hình bản đồ nền WeMap, bản đồ tỉnh thử OpenFreeMap rồi chuyển sang bản đồ ranh giới tích hợp nếu cần. Các bản đồ đường phố còn lại dùng nền OpenStreetMap dự phòng.
 
@@ -296,7 +288,7 @@ Khi phát triển một thay đổi schema mới, cập nhật [`src/db/schema.t
 ### Giới hạn đã biết (Known Limitations)
 
 - Bộ ranh giới 34 tỉnh hiện tại còn 57 cặp tỉnh chồng lấn nhỏ (~8,92 km²), đã kiểm toán và ghi nhận trong [docs/boundary-overlap-audit.md](docs/boundary-overlap-audit.md) để chờ chủ nguồn rà soát.
-- Phân hệ khảo sát nhu cầu khách hàng (`survey_studies` / `survey_aggregates`) đã sẵn sàng ở DB, API và UI nhưng chưa nạp khảo sát thực địa thật nên màn hình `/decision` hiển thị rõ trạng thái chưa có bằng chứng và từ chối chấm điểm chính thức.
+- Phân hệ khảo sát nhu cầu khách hàng (`survey_studies` / `survey_aggregates`) đã sẵn sàng ở DB và API nhưng chưa nạp khảo sát thực địa thật, và giao diện nhập khảo sát toàn quốc đã ngừng nên chưa có màn hình nào chấm điểm chính thức từ bằng chứng nhu cầu.
 - Checklist pháp lý theo ngành chỉ mang tính chất tham khảo chuẩn bị hồ sơ, không thay thế tư vấn pháp lý hoặc quyết định chấp thuận của cơ quan có thẩm quyền.
 
 ### Validate, stage và duyệt theo vai trò

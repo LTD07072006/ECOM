@@ -45,12 +45,16 @@ async function measure(path: string) {
 		duration: performance.now() - started,
 		bytes: Buffer.byteLength(body),
 		body,
+		url: response.url,
 	};
 }
 
 const navigation = await measure("/");
-if (!navigation.body.includes("Vietnam Market Intelligence"))
-	throw new Error("Market workspace did not render.");
+// `/` is a permanent redirect now: assert where it lands, not just its bytes.
+if (new URL(navigation.url).pathname !== "/hue")
+	throw new Error("The retired home route does not resolve to /hue.");
+if (!navigation.body.includes('class="hue-page hue-map-first"'))
+	throw new Error("Huế map workspace did not render.");
 const boundaries = await measure("/api/map/provinces");
 const provinceIds: string[] = JSON.parse(boundaries.body).data.features.map(
 	(feature: { id: string }) => feature.id,
@@ -142,7 +146,7 @@ if (navigation.duration > 5000) {
 	console.error(
 		JSON.stringify({
 			event: "performance_budget_exceeded",
-			endpoints: ["home"],
+			endpoints: ["hue"],
 		}),
 	);
 	process.exitCode = 1;

@@ -57,10 +57,10 @@ bun run bench:journey --origin=https://staging.example.vn --rounds=5 --strict --
 ```
 
 Ngưỡng ngân sách mặc định (`JOURNEY_BUDGETS` trong `src/features/observability/journey-budget.ts`):
-- `map` (`/` + `/api/map/provinces` + `/api/map/layers`): `p95 <= 4500 ms`, tổng payload `<= 2,500,000 bytes`
+- `map` (`/hue` + `/api/map/provinces` + `/api/map/layers`): `p95 <= 4500 ms`, tổng payload `<= 2,500,000 bytes`
 - `profile` (`/api/geographies/:geoId`): `p95 <= 2000 ms`, payload `<= 128 KiB`
 - `compare` (`/api/geographies/compare` 3 tỉnh): `p95 <= 2500 ms`, payload `<= 192 KiB`
-- `decision` (`/decision` + `/api/decision/evidence` + `/api/decision/incentives`): `p95 <= 3000 ms`, tổng payload `<= 768 KiB`
+- `decision` (`/hue/compare` + `/api/decision/evidence` + `/api/decision/incentives`): `p95 <= 3000 ms`, tổng payload `<= 768 KiB`
 - `export` (`/api/geographies/export` JSON 3 tỉnh): `p95 <= 3000 ms`, payload `<= 512 KiB`
 - **Tổng hành trình 5 chặng:** `p95 <= 12,000 ms`
 

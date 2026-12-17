@@ -33,6 +33,6 @@ Check `429` counts and `Retry-After`. Confirm client/global quota configuration,
 
 1. Back up the database and apply the observability migration.
 2. Deploy the tagged application build with production secrets from the secret manager.
-3. Verify `/api/health`, `/site-visit`, context, live route, fallback route and the internal dashboard.
+3. Verify `/api/health`, `/hue/fieldwork`, context, live route, fallback route and the internal dashboard.
 4. Run the release checklist and record p50/p95, 5xx/429, provider and quota evidence.
 5. On regression, switch traffic to the previous compatible build. Preserve the telemetry and application logs needed for incident review.
