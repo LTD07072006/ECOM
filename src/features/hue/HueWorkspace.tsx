@@ -28,6 +28,7 @@ import { HueStoryTour } from "./HueStoryTour";
 import { HueTools } from "./HueTools";
 import type { HueMapMode } from "./hue-basemap";
 import { HueDetailPanel } from "./hue-detail-panel";
+import { drawJumpPin } from "./hue-jump-pin";
 import {
 	drawHueRoute,
 	type HueRouteLine,
@@ -260,6 +261,8 @@ export function HueWorkspace({
 	const [selection, setSelection] = useState<Selection | null>(null);
 	const [namedAlleyOnly, setNamedAlleyOnly] = useState(false);
 	const [map, setMap] = useState<WemapMap | null>(null);
+	// §4.4: the point a pasted coordinate landed on. Never stored, never shared.
+	const [jumpPoint, setJumpPoint] = useState<Coordinates | null>(null);
 	// The frame is sized from the chrome that actually sits above it: a measured
 	// top beats a rem guess, so no part of the canvas hangs below the fold.
 	const stage = useRef<HTMLDivElement>(null);
@@ -332,6 +335,10 @@ export function HueWorkspace({
 		drawHueRoute(map, routeLine);
 	}, [map, routeLine]);
 	useEffect(() => () => removeHueRoute(map), [map]);
+	// One temporary pin for the last pasted coordinate; the next paste replaces it.
+	useEffect(() => {
+		drawJumpPin(map, jumpPoint);
+	}, [map, jumpPoint]);
 	// The renderer fits the city as soon as its boundaries land, so the circle is
 	// only framed once they are here; otherwise that later fit would win.
 	const territoryReady = Boolean(collections.city || collections.wards);
@@ -614,6 +621,23 @@ export function HueWorkspace({
 			document.querySelector(".hue-stage")?.scrollIntoView({ block: "center" });
 		},
 		[selectFeature],
+	);
+	/**
+	 * §4.4: a pasted coordinate flies the camera to the point and drops the
+	 * temporary pin there. The search box already named the ward and the nearest
+	 * points, so this only moves the camera and paints the pin.
+	 */
+	const jumpTo = useCallback(
+		(point: Coordinates) => {
+			setJumpPoint(point);
+			if (map)
+				map.jumpTo({
+					center: [point.lon, point.lat],
+					zoom: Math.max(map.getZoom(), 15),
+				} as never);
+			document.querySelector(".hue-stage")?.scrollIntoView({ block: "center" });
+		},
+		[map],
 	);
 	/**
 	 * "Quét bán kính": the selected place becomes the centre of a circle of `km`
@@ -1094,6 +1118,7 @@ export function HueWorkspace({
 									data={displayed}
 									visible={shown}
 									onSelect={selectFeature}
+									onJump={jumpTo}
 									filter={field ? undefined : chips.filter}
 									onFilter={field ? undefined : chips.select}
 									showChips={!field}
