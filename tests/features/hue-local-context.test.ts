@@ -217,6 +217,10 @@ describe("local context layers", () => {
 		expect(streets?.minzoom as number).toBeLessThanOrEqual(13);
 		expect(alleys?.minzoom as number).toBeLessThanOrEqual(14);
 		expect(alleys?.layout?.["text-size"]).toBe(12);
+		for (const name of [streets, alleys])
+			expect(Number(name?.paint?.["text-halo-width"])).toBeGreaterThanOrEqual(
+				2,
+			);
 		expect(streets?.minzoom).toBe(hueLocalContextZoom.streets);
 		expect(alleys?.minzoom).toBe(hueLocalContextZoom.alleys);
 		expect(alleys?.minzoom as number).toBeGreaterThan(

@@ -124,7 +124,7 @@ export function hueLocalContextPaint(mode: HueMapMode): HueLocalContextPaint {
 			buildingEdge: palette.buildingOutline ?? "#e2e3dd",
 			street: "#6b6b63",
 			streetHalo: "#fbfbf9",
-			alley: "#9b6a80",
+			alley: "#814d64",
 			alleyHalo: "#fbfbf9",
 		};
 	// 3D is a camera mode, so it wears the bright basemap's tones.
@@ -253,7 +253,7 @@ function hueLocalContextLabel(
 		paint: {
 			"text-color": options.ink,
 			"text-halo-color": options.halo,
-			"text-halo-width": 1.6,
+			"text-halo-width": id === hueLocalContextLayerIds.waterLabel ? 1.6 : 2,
 		},
 	};
 }
