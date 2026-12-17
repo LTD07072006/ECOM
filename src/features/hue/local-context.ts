@@ -354,7 +354,7 @@ const emptyCollection: GeoJSON.FeatureCollection = {
 };
 
 type LocalContextState = {
-	mode: HueMapMode;
+	abort: AbortController;
 	/** Assets already asked for, whether the answer arrived or not. */
 	requested: Set<HueLocalContextAsset>;
 };
@@ -397,23 +397,25 @@ function hueLocalContextLoad(
 	state: LocalContextState,
 	key: HueLocalContextAsset,
 ) {
-	if (state.requested.has(key)) return;
+	const { signal } = state.abort;
+	if (signal.aborted || state.requested.has(key)) return;
 	state.requested.add(key);
 	if (typeof fetch !== "function") return;
-	if (!hueLocalContextAssets[key].url.startsWith(hueLocalContextAssetPrefix))
-		return;
+
 	const sourceId = hueLocalContextSourceIds[key];
 	globalThis.setTimeout(() => {
+		if (signal.aborted) return;
 		const request =
 			key === "water"
-				? fetch("/hue/local/water.geojson")
-				: fetch("/hue/local/buildings.geojson");
+				? fetch("/hue/local/water.geojson", { signal })
+				: fetch("/hue/local/buildings.geojson", { signal });
 		void request
 			.then((response) => {
 				if (!response.ok) throw new Error(`HTTP ${response.status}`);
 				return response.json() as Promise<GeoJSON.FeatureCollection>;
 			})
 			.then((body) => {
+				if (signal.aborted) return;
 				if (body?.type !== "FeatureCollection" || !Array.isArray(body.features))
 					throw new Error("not a FeatureCollection");
 				const source = map.getSource(sourceId) as
@@ -485,14 +487,16 @@ export function installLocalContext(map: WemapMap, mode: HueMapMode): void {
 	// A style reload drops every layer; the sentinel turns the next call back into
 	// an install instead of a repaint of nothing.
 	if (existing && map.getLayer(hueLocalContextLayerIds.water)) {
-		existing.mode = mode;
 		hueLocalContextApply(map, mode);
 		hueLocalContextMaybeLoad(map, existing);
 		return;
 	}
-	if (existing) installed.delete(map);
-
-	const state: LocalContextState = { mode, requested: new Set() };
+	existing?.abort.abort();
+	const state: LocalContextState = {
+		abort: new AbortController(),
+		requested: new Set(),
+	};
+	map.on("remove", () => state.abort.abort());
 	installed.set(map, state);
 
 	for (const id of Object.values(hueLocalContextSourceIds)) {

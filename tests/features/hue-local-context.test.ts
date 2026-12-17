@@ -325,6 +325,26 @@ describe("installLocalContext", () => {
 		expect(adds(map, "addLayer").length).toBe(added);
 	});
 
+	test("removing a map cancels deferred detail", async () => {
+		const map = withRoads(fakeMap(16));
+		const original = globalThis.fetch;
+		let calls = 0;
+		globalThis.fetch = Object.assign(
+			async () => {
+				calls++;
+				return new Response(null, { status: 404 });
+			},
+			{ preconnect: original.preconnect },
+		);
+		try {
+			installLocalContext(map, "light");
+			map.fire("remove");
+			await Bun.sleep(10);
+			expect(calls).toBe(0);
+		} finally {
+			globalThis.fetch = original;
+		}
+	});
 	test("a mode change repaints without rebuilding anything", () => {
 		const map = withRoads(fakeMap());
 		installLocalContext(map, "light");

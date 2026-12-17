@@ -67,7 +67,7 @@ export function hueMapCredits({
 			href: hueCreditHrefs.osm,
 		},
 		{
-			label: "Overture Places · CDLA 2.0",
+			label: "Overture Places · CDLA-Permissive-2.0",
 			href: hueCreditHrefs.overture,
 		},
 		{
