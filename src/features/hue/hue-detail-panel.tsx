@@ -728,29 +728,21 @@ function PlaceCardMedia({
 const lookupCopy = {
 	vi: {
 		label: "Tra cứu bên ngoài",
-		map: "Mở địa điểm trên bản đồ",
+		map: "Xem trên bản đồ",
+		directions: "Chỉ đường bằng Google Maps",
 		photo: "Tìm ảnh trên Wikimedia Commons",
-		hint: "Liên kết ngoài, chỉ mở khi bạn bấm. Ảnh, nếu có, nằm ở trang của chính nó.",
+		hint: "Ảnh tìm được có thể không đúng địa điểm.",
 	},
 	en: {
 		label: "External lookup",
 		map: "Open the place on a map",
+		directions: "Directions in Google Maps",
 		photo: "Search photos on Wikimedia Commons",
-		hint: "External links, opened only when you press them. Any photo stays on its own page.",
+		hint: "Search results may show a different place.",
 	},
 } as const;
 
-/**
- * The explicit way out for a place this card cannot show. Most company rows have
- * no credited photograph and never will have one here, so the card names the two
- * public places a reader can look instead of leaving a dead end: the point on a
- * map application (the published coordinate, no origin) and a Commons image
- * search for the place's own name.
- *
- * Both are links, not requests: nothing leaves the page until the visitor
- * presses one, no remote image is embedded, and a place that already ships a
- * credited photograph never gets a competing photo search beside it.
- */
+// Never embed remote search results or present them as a verified match.
 function PlaceCardLookup({
 	selection,
 	locale,
@@ -762,14 +754,26 @@ function PlaceCardLookup({
 	if (selection.dataset !== "pois" && selection.dataset !== "companies")
 		return null;
 	const map = mapHref(selection.feature);
-	if (!map) return null;
-	const { id, name } = pointProperties(selection.feature);
+	const at = coordinatesOf(selection.feature);
+	if (!map || !at) return null;
+	const { id, name, sample } = pointProperties(selection.feature);
+	if (selection.dataset === "companies" && !sample) return null;
 	const photographed = Boolean(
 		(id && sightById(id)) || creditedPhoto(selection.feature),
 	);
 	const photo = photographed ? null : companyPhotoSearch(name);
 	return (
 		<div className="hue-place-lookup" role="group" aria-label={text.label}>
+			{selection.dataset === "companies" ? (
+				<a
+					className="hue-place-lookup-link"
+					href={hueRouteExternalUrl([at.lon, at.lat])}
+					target="_blank"
+					rel="noopener noreferrer"
+				>
+					{text.directions} ↗
+				</a>
+			) : null}
 			<a
 				className="hue-place-lookup-link"
 				href={map}

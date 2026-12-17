@@ -252,6 +252,8 @@ describe("public place and photo lookup", () => {
 		expect(card).toContain("commons.wikimedia.org");
 		expect(card).toContain("Special%3AMediaSearch");
 		expect(card).toContain("Tìm ảnh");
+		expect(card).toContain("Chỉ đường bằng Google Maps");
+		expect(card).toContain("destination=16.471517%2C107.601205");
 		// Nothing is fetched or embedded from another site.
 		expect(card).not.toContain('<img src="https://');
 		expect(card).not.toContain("<img src='https://");
@@ -265,6 +267,7 @@ describe("public place and photo lookup", () => {
 			feature: photographed,
 		} as Selection);
 		expect(card).toContain("/hue/business-media/vincom-plaza-hue.webp");
+		expect(card).toContain("Xem ảnh gốc");
 		expect(card).not.toContain("Special%3AMediaSearch");
 		// The place itself is still one press away.
 		expect(card).toContain("hue-place-lookup");

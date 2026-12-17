@@ -306,6 +306,7 @@ export function CompanyPhoto({
 			/>
 			<figcaption>
 				<a href={media.source} target="_blank" rel="noopener noreferrer">
+					{locale === "vi" ? "Xem ảnh gốc" : "View original"} ↗ ·{" "}
 					{companyMediaCredit(media, locale)}
 				</a>{" "}
 				·{" "}
