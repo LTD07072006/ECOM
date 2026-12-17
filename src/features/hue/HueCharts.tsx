@@ -41,7 +41,7 @@ const copy = {
 		competition: "Cạnh tranh",
 		access: "Tiếp cận",
 		unknown: "Chưa đủ dữ liệu tham chiếu",
-		rawCount: (count: string) => `${count} đối thủ cùng ngành`,
+		rawCount: (count: string) => `${count} điểm Ăn uống`,
 		noCentre: "Chưa có tâm khảo sát để đếm cơ cấu trong vòng.",
 		noPois: "Chưa tải lớp POI nên chưa đếm được ngành nào.",
 		breakdownHint:
@@ -69,7 +69,7 @@ const copy = {
 		competition: "Competition",
 		access: "Access",
 		unknown: "Not enough reference data",
-		rawCount: (count: string) => `${count} same-sector competitors`,
+		rawCount: (count: string) => `${count} food and drink points`,
 		noCentre: "No survey centre yet, so there is no circle to break down.",
 		noPois: "No POI layer is loaded, so no category can be counted.",
 		breakdownHint:

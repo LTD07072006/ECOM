@@ -38,14 +38,17 @@ import {
 	sourceLabels,
 } from "./customers-analysis";
 import "./customers.css";
+import { placeDetail } from "./point-readout";
 // `./study` (props, demo centres) and `./StudyMap` (the shared map wrapper) are
 // supplied by the page shell; this page owns neither file.
 import { StudyMap } from "./StudyMap";
+import { StudyPointReadout } from "./StudyPointReadout";
 import { demoCenters, type StudyProps } from "./study";
 
 const copy = {
 	vi: {
 		panelHeading: "Tâm, ngành và lớp điểm",
+		mapLabel: "Bản đồ hai tâm khảo sát và điểm cùng ngành",
 		industryLabel: "Ngành đối thủ",
 		industryNote:
 			"Đối thủ nhận diện bằng mã loại OSM (cafe, restaurant, hotel, school) hoặc nhóm du lịch; tên điểm không được dùng để suy đoán.",
@@ -142,6 +145,7 @@ const copy = {
 	},
 	en: {
 		panelHeading: "Centres, industry and point layers",
+		mapLabel: "Map of the two survey centres and the same-industry points",
 		industryLabel: "Competitor industry",
 		industryNote:
 			"Competitors are recognised by OSM kind code, or by the tourism category; a point's name is never used to guess.",
@@ -293,6 +297,7 @@ export function Customers({
 	const centers = useMemo(() => scope.centers.slice(0, 2), [scope.centers]);
 	const extraCenters = scope.centers.length - centers.length;
 	const activeIndex = Math.min(active, Math.max(0, centers.length - 1));
+	const activeCentre = centers[activeIndex] ?? null;
 
 	const mapData = useMemo(
 		() =>
@@ -393,9 +398,26 @@ export function Customers({
 						)
 					}
 					onPick={armed ? placeCenter : undefined}
+					label={placeDetail(
+						locale,
+						activeCentre
+							? `${c.mapLabel} · ${c.centerLabel(activeIndex)}`
+							: c.mapLabel,
+						activeCentre,
+						data,
+					)}
 				/>
 				<section className="study-panel">
 					<h2>{c.panelHeading}</h2>
+					{activeCentre ? (
+						<StudyPointReadout
+							locale={locale}
+							point={activeCentre}
+							data={data}
+							pin={centerName(activeIndex)}
+							place={c.centerLabel(activeIndex)}
+						/>
+					) : null}
 
 					<div className="hue-customers-field">
 						<label htmlFor={`${ids}-industry`}>{c.industryLabel}</label>

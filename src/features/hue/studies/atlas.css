@@ -236,6 +236,9 @@
 	background: transparent;
 	color: inherit;
 	font-size: 0.75rem;
+	/* The narrow pick column broke “Chọn” into “Chọ / n”; one word stays one
+	   line and the cell, not the label, absorbs the width. */
+	white-space: nowrap;
 	cursor: pointer;
 }
 

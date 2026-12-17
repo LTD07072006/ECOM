@@ -11,38 +11,65 @@
  * before a model sees it.
  */
 import type { Locale } from "../../../lib/i18n/locale";
-import type { Industry } from "../competition";
-import { type Coordinates, coordinatesOf, pointProperties } from "../points";
-import type { Data } from "../model";
-import { demoCenters } from "./study";
 import { redactPii } from "../../ai/investor-chat-intent";
+import type { Industry } from "../competition";
+import type { Data } from "../model";
+import { type Coordinates, coordinatesOf, pointProperties } from "../points";
+import { sights } from "../sights-data";
+import { demoCenters } from "./study";
+
+/** The catalogue record at one point: a POI, a sample company, or a sight. */
+function publishedAt(
+	center: Coordinates,
+	data?: Data,
+): { id: string; sendable: boolean } | null {
+	const demo = demoCenters.findIndex(
+		(p) => p.lon === center.lon && p.lat === center.lat,
+	);
+	if (demo >= 0)
+		return {
+			id: ["node/13764151602", "node/9852477504"][demo],
+			sendable: true,
+		};
+	const match = (f: GeoJSON.Feature) => {
+		const p = coordinatesOf(f);
+		return (
+			p?.lon === center.lon && p.lat === center.lat && !!pointProperties(f).name
+		);
+	};
+	const f =
+		data?.pois?.features.find(match) ??
+		data?.companies?.features.find(
+			(p) => match(p) && pointProperties(p).sample,
+		);
+	if (f) return { id: pointProperties(f).id, sendable: true };
+	/*
+	 * The published sight catalogue is public even when its anchor is not a POI
+	 * (Kỳ Đài, Lăng Tự Đức, Ga Huế, Đồi Vọng Cảnh). Its record id says the point
+	 * is public; it is not a POI id, so it is never sent as a centre.
+	 */
+	const sight = sights.find(
+		(entry) => entry.lon === center.lon && entry.lat === center.lat,
+	);
+	return sight ? { id: sight.id, sendable: false } : null;
+}
+
 export function publicIds(centers: Coordinates[], data?: Data) {
 	const ids: string[] = [];
 	for (const center of centers) {
-		const demo = demoCenters.findIndex(
-			(p) => p.lon === center.lon && p.lat === center.lat,
-		);
-		if (demo >= 0) {
-			ids.push(["node/13764151602", "node/9852477504"][demo]);
-			continue;
-		}
-		const match = (f: GeoJSON.Feature) => {
-			const p = coordinatesOf(f);
-			return (
-				p?.lon === center.lon &&
-				p.lat === center.lat &&
-				!!pointProperties(f).name
-			);
-		};
-		const f =
-			data?.pois?.features.find(match) ??
-			data?.companies?.features.find(
-				(p) => match(p) && pointProperties(p).sample,
-			);
-		if (!f) return [];
-		ids.push(pointProperties(f).id);
+		const published = publishedAt(center, data);
+		if (published?.sendable) ids.push(published.id);
 	}
 	return ids;
+}
+
+/**
+ * Whether a centre is a published point at all. The widget's “a centre is
+ * private” note must stay off for a public monument, even when that monument's
+ * anchor is a catalogue record the centre list cannot send.
+ */
+export function publicCentre(center: Coordinates, data?: Data): boolean {
+	return publishedAt(center, data) !== null;
 }
 export function safeQuestion(text: string) {
 	return redactPii(text)

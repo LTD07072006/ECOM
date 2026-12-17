@@ -4,6 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import "./fieldwork.css";
 import { formatNumber } from "../../../lib/i18n";
 import type { Locale } from "../../../lib/i18n/locale";
+import { drawHueRoute, hueRouteLineOf } from "../hue-route-overlay";
 import {
 	createHueRouteClient,
 	formatHueRouteSummary,
@@ -13,7 +14,9 @@ import { formatDistance } from "../map-tools";
 import type { Selection } from "../model";
 import { pointProperties } from "../points";
 import { formatMeters, roadKindLabel, surfaceLabel } from "../roads";
+import type { WemapMap } from "../wemap-map";
 import {
+	corridorCentres,
 	corridorNamed,
 	corridorsMissing,
 	type FieldCorridor,
@@ -24,11 +27,12 @@ import {
 import {
 	addFieldStop,
 	canStop,
-	fieldPlanKey,
-	fieldPlanSummary,
 	type FieldPlanRow,
 	type FieldRouteOutcome,
 	type FieldStop,
+	fieldPlanKey,
+	fieldPlanSummary,
+	fieldRouteOffline,
 	missingFieldTasks,
 	moveFieldStop,
 	readFieldPlan,
@@ -38,9 +42,9 @@ import {
 	setFieldStop,
 	writeFieldPlan,
 } from "./fieldwork-plan";
-import { drawHueRoute, hueRouteLineOf } from "../hue-route-overlay";
-import type { WemapMap } from "../wemap-map";
+import { placeDetail } from "./point-readout";
 import { StudyMap } from "./StudyMap";
+import { StudyPointReadout } from "./StudyPointReadout";
 import { demoCenters, type StudyProps } from "./study";
 
 const copy = {
@@ -117,6 +121,8 @@ const copy = {
 			"Tôi đồng ý gửi điểm xuất phát và mã điểm đến tới dịch vụ tính tuyến của WeMap.",
 		consentOff: "Chưa đồng ý thì chỉ xem được khoảng cách thẳng, không gửi gì.",
 		consentFirst: "Đồng ý gửi điểm xuất phát trước khi tính tuyến.",
+		routeOffline:
+			"Chưa bật nền WeMap trực tuyến: nút Tuyến vẽ ngay đường chim bay trên máy, không gửi gì nên không cần đồng ý.",
 		routeTarget: "Điểm đến",
 		routeTargetNone: "Chọn một điểm dừng để tính tuyến.",
 		routeAsk: "Tính tuyến",
@@ -241,6 +247,8 @@ const copy = {
 		consentOff:
 			"Without consent you only read a straight distance, and nothing is sent.",
 		consentFirst: "Agree to send the starting point before asking for a route.",
+		routeOffline:
+			"The WeMap basemap is offline: the Route button draws the straight line on this device, sends nothing, and needs no consent.",
 		routeTarget: "Destination",
 		routeTargetNone: "Choose a stop to route to.",
 		routeAsk: "Get the route",
@@ -449,12 +457,10 @@ export function Fieldwork({
 	const chooseBridge = (next: FieldCorridor) => {
 		setBridgeName(next.name);
 		setCopied("idle");
-		// The two 250 m ends are the survey centres of this page, so the shared
-		// scope draws exactly the rings that were counted.
-		update({
-			centers: [next.north.coordinates, next.south.coordinates],
-			radiusKm: fieldworkScanKm,
-		});
+		// Only the two ends are this page's survey centres. The 250 m scan radius
+		// stays on this page: writing it into the shared scope would silently
+		// shrink the radius Customers, Sites and the map were working in.
+		update({ centers: corridorCentres(next) });
 	};
 
 	const loadExamples = () => {
@@ -474,17 +480,27 @@ export function Fieldwork({
 		const row = plan.rows.find((candidate) => candidate.id === stopId);
 		if (!row) return;
 		setTarget(stopId);
-		setBusy(true);
-		clientRef.current ??= createHueRouteClient();
-		const result = await requestFieldRoute(clientRef.current, {
+		const input = {
 			destination: { id: row.id, coordinates: row.coordinates },
 			origin: origin
 				? origin.kind === "preset"
-					? { kind: "preset", id: origin.id }
-					: { kind: "point", coordinates: { lon: origin.lon, lat: origin.lat } }
+					? { kind: "preset" as const, id: origin.id }
+					: {
+							kind: "point" as const,
+							coordinates: { lon: origin.lon, lat: origin.lat },
+						}
 				: null,
 			consent,
-		});
+		};
+		// Offline there is no routing service and nothing leaves the device, so the
+		// straight line is drawn without the consent gate.
+		if (!onlineBasemap) {
+			setOutcome({ stopId, result: fieldRouteOffline(input) });
+			return;
+		}
+		setBusy(true);
+		clientRef.current ??= createHueRouteClient();
+		const result = await requestFieldRoute(clientRef.current, input);
 		setBusy(false);
 		setOutcome({ stopId, result });
 	};
@@ -503,6 +519,18 @@ export function Fieldwork({
 	const routeRow = routeFor
 		? (plan.rows.find((row) => row.id === target) ?? null)
 		: null;
+	/*
+	 * The rings on this page are the 250 m the bridge ends were counted in, so a
+	 * chosen corridor draws its own radius and leaves the shared one untouched.
+	 */
+	const mapRadiusKm = corridor ? fieldworkScanKm : scope.radiusKm;
+	const focusPoint = (corridor ? corridor.midpoint : scope.centers[0]) ?? null;
+	/*
+	 * Without the WeMap basemap there is no routing service to ask, so the route
+	 * button draws the straight line here and needs nobody's consent.
+	 */
+	const offline = !onlineBasemap;
+	const canAskRoute = consent || offline;
 
 	return (
 		<div className="fieldwork">
@@ -524,10 +552,15 @@ export function Fieldwork({
 						population: false,
 					}}
 					centers={scope.centers}
-					radiusKm={scope.radiusKm}
+					radiusKm={mapRadiusKm}
 					focus={corridor ? corridor.midpoint : scope.centers[0]}
 					zoom={corridor ? 15 : 13}
-					label={t.mapLabel}
+					label={placeDetail(
+						locale,
+						corridor ? `${t.mapLabel} · ${corridor.name}` : t.mapLabel,
+						focusPoint,
+						data,
+					)}
 				/>
 				<section
 					className="study-panel fieldwork-panel"
@@ -535,6 +568,14 @@ export function Fieldwork({
 				>
 					<h2 id={headingId}>{t.corridorHeading}</h2>
 					<p className="fieldwork-note">{t.corridorLede}</p>
+					{focusPoint ? (
+						<StudyPointReadout
+							locale={locale}
+							point={focusPoint}
+							data={data}
+							place={corridor?.name}
+						/>
+					) : null}
 
 					{!roadsLoaded ? (
 						<div className="fieldwork-gate">
@@ -602,6 +643,12 @@ export function Fieldwork({
 												{index === 0 ? t.endNorth : t.endSouth} ·{" "}
 												{letters[index]}
 											</h3>
+											<StudyPointReadout
+												locale={locale}
+												point={end.coordinates}
+												data={data}
+												pin={letters[index]}
+											/>
 											{data.pois?.features?.length ? (
 												<p>
 													{t.poiTotal}:{" "}
@@ -732,8 +779,8 @@ export function Fieldwork({
 										<button
 											type="button"
 											aria-pressed={row.id === target}
-											disabled={!consent || busy}
-											title={consent ? undefined : t.consentFirst}
+											disabled={!canAskRoute || busy}
+											title={canAskRoute ? undefined : t.consentFirst}
 											onClick={() => void askRoute(row.id)}
 										>
 											{t.route}
@@ -819,6 +866,11 @@ export function Fieldwork({
 					{t.consent}
 				</label>
 				{!consent && <p className="fieldwork-hint">{t.consentOff}</p>}
+				{offline && (
+					<p className="fieldwork-hint" role="status">
+						{t.routeOffline}
+					</p>
+				)}
 				<p className="fieldwork-hint">
 					{t.routeTarget}:{" "}
 					{routeRow

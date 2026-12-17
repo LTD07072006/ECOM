@@ -14,10 +14,10 @@ import { join } from "node:path";
 import { type ComponentProps, createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
-	radiusBreakdown,
-	radarPercentiles,
 	RadiusBreakdownChart,
 	RiverCompareChart,
+	radarPercentiles,
+	radiusBreakdown,
 	SiteRadarChart,
 } from "../../src/features/hue/HueCharts";
 import { MarketAnalysis } from "../../src/features/hue/MarketAnalysis";
@@ -145,9 +145,10 @@ describe("SiteRadarChart", () => {
 		expect(html).toContain("Tiếp cận");
 		expect(html).toContain("A · Mọt");
 		expect(html).toContain("B · Highlands Coffee");
-		// Raw counts stay readable beside the percentiles.
-		expect(html).toContain("12 đối thủ cùng ngành");
-		expect(html).toContain("26 đối thủ cùng ngành");
+		// Raw counts stay readable beside the percentiles, named as the sector the
+		// radar actually counts (§5.4a).
+		expect(html).toContain("12 điểm Ăn uống");
+		expect(html).toContain("26 điểm Ăn uống");
 	});
 
 	test("a site without percentiles gets no polygon, and says why", () => {
@@ -163,7 +164,7 @@ describe("SiteRadarChart", () => {
 		expect(html.match(/class="hue-chart-poly/g) ?? []).toHaveLength(1);
 		expect(html).toContain("B · Mr. Rado");
 		expect(html).toContain("Chưa đủ dữ liệu tham chiếu");
-		expect(html).toContain("4 đối thủ cùng ngành");
+		expect(html).toContain("4 điểm Ăn uống");
 	});
 
 	test("switches to English, and with nothing scored it draws no polygon", () => {
@@ -174,7 +175,7 @@ describe("SiteRadarChart", () => {
 			}),
 		);
 		expect(html).toContain("Three-axis radar chart");
-		expect(html).toContain("same-sector competitors");
+		expect(html).toContain("food and drink points");
 		expect(html).not.toContain("Nhu cầu");
 		expect(html.match(/class="hue-chart-poly/g) ?? []).toHaveLength(0);
 		expect(html).toContain("Not enough reference data");

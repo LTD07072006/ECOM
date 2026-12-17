@@ -63,7 +63,9 @@ import {
 } from "../site-score";
 import type { WemapMap } from "../wemap-map";
 import "./compare.css";
+import { placeDetail } from "./point-readout";
 import { StudyMap } from "./StudyMap";
+import { StudyPointReadout } from "./StudyPointReadout";
 import { demoCenters, type StudyProps } from "./study";
 
 const letters = ["A", "B", "C"] as const;
@@ -895,6 +897,14 @@ export function Compare({
 									{km(scope.radiusKm)}
 								</span>
 							</div>
+							{center ? (
+								<StudyPointReadout
+									locale={locale}
+									point={center}
+									data={data}
+									pin={letters[index]}
+								/>
+							) : null}
 							{center || index === 0 ? (
 								<div className="study-compare-map">
 									<StudyMap
@@ -912,7 +922,12 @@ export function Compare({
 										onMapReady={index === 0 ? readyA : readyB}
 										onMovePin={center ? pinMovers[index] : undefined}
 										onPick={picking ? addSite : undefined}
-										label={`${text.site} ${letters[index]} · ${index === 0 ? text.paneA : text.paneB}`}
+										label={placeDetail(
+											locale,
+											`${text.site} ${letters[index]} · ${index === 0 ? text.paneA : text.paneB}`,
+											center ?? null,
+											data,
+										)}
 									/>
 								</div>
 							) : (

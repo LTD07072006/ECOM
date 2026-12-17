@@ -6,7 +6,7 @@ import type { StudyProps } from "./study";
 import "./study-ai.css";
 import {
 	askStudyAi,
-	publicIds,
+	publicCentre,
 	readStudyAiRequest,
 	type StudyAiAction,
 	type StudyAiAnswer,
@@ -156,8 +156,14 @@ export function StudyAI({
 	const [error, setError] = useState<string | null>(null);
 	const [panel, setPanel] = useState<"explain" | "sources" | null>(null);
 	const format = nf(locale);
-	const privateScope =
-		publicIds(scope.centers, data).length !== scope.centers.length;
+	/*
+	 * A centre is private only when no published layer or catalogue holds it. A
+	 * public monument is not “a private centre” just because its catalogue record
+	 * is not a POI id the payload can send.
+	 */
+	const privateScope = scope.centers.some(
+		(center) => !publicCentre(center, data),
+	);
 
 	async function submit(event: React.FormEvent<HTMLFormElement>) {
 		event.preventDefault();

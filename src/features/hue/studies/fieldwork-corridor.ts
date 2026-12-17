@@ -16,17 +16,17 @@ import {
 	pointProperties,
 } from "../points";
 import {
-	pointToRoadMetres,
-	type RoadProperties,
-	roadProperties,
-} from "../roads";
-import {
 	bridgeBearings,
 	bridgeheadPois,
 	bridgeScanRadiusKm,
 	bridgeSpans,
 	missingBridges,
 } from "../river";
+import {
+	pointToRoadMetres,
+	type RoadProperties,
+	roadProperties,
+} from "../roads";
 
 /** The published scan radius at each bridge end, in kilometres. */
 export const fieldworkScanKm = bridgeScanRadiusKm;
@@ -255,6 +255,15 @@ export function corridorNamed(
 ): FieldCorridor | null {
 	if (!name) return null;
 	return corridors.find((corridor) => corridor.name === name) ?? null;
+}
+
+/**
+ * The two bridge ends as the page's survey centres, north first. Only the
+ * centres: the 250 m scan radius belongs to this page and never travels into the
+ * shared scope, where Customers, Sites and the map keep their own radius.
+ */
+export function corridorCentres(corridor: FieldCorridor): Coordinates[] {
+	return [corridor.north.coordinates, corridor.south.coordinates];
 }
 
 /** Bridges the road layer does not carry, so the screen can say so. */
