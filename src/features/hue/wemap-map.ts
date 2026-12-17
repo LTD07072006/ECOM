@@ -457,6 +457,46 @@ export function hueMapEngine(
 	return "maplibre";
 }
 
+/**
+ * §5.1: the basemap a map opens on. A server token means the genuine WeMap SDK
+ * draws the first frame of every page, the general one included; without one the
+ * general page opens on its local MapLibre basemap and a study tab on the SDK's
+ * plain background.
+ */
+export function hueInitialBasemap(online: boolean): Basemap {
+	return online ? "wemap" : "local";
+}
+
+/**
+ * §5.1: where the canvas goes when the WeMap SDK cannot draw — an import or load
+ * failure, a missing token, a dead proxy. The general page hands it to the local
+ * MapLibre engine, which needs no token, style or foreign host. A study tab keeps
+ * the genuine SDK and reports the error, and a browser without WebGL gains
+ * nothing from a second WebGL engine, so neither falls back.
+ */
+export function hueEngineFallback(options: {
+	hybrid: boolean | undefined;
+	engine: MapEngine;
+	unsupported?: boolean;
+}): Basemap | null {
+	if (options.hybrid !== true || options.unsupported) return null;
+	return options.engine === "wemap" ? "local" : null;
+}
+
+/**
+ * §5.1: which detailed place names draw, on either engine. The local context's
+ * street and alley names start earlier and cover the kiệt/ngõ, so they replace
+ * the single `hue-roads-label` instead of doubling it — the SDK basemap drops
+ * the vendor's own symbol layers, so these are its geography too.
+ */
+export function hueRoadLabelVisibility(
+	visible: Record<Layer, boolean>,
+	labelsOn: boolean,
+): { roadLabel: boolean; street: boolean; alley: boolean } {
+	const shown = visible.roads && labelsOn;
+	return { roadLabel: false, street: shown, alley: shown };
+}
+
 /** MapLibre never loads the proxied WeMap style or its tiles. */
 export function wemapBasemapKind(engine: MapEngine, kind: Basemap): Basemap {
 	return engine === "maplibre" ? "local" : kind;
@@ -2178,32 +2218,25 @@ export async function createWemapRenderer(
 	});
 
 	const applyRoadLabels = (visible: Record<Layer, boolean>) => {
-		if (engine !== "maplibre") return;
-		for (const id of [
-			hueLocalContextLayerIds.waterLabel,
-			hueLocalContextLayerIds.streetLabel,
-			hueLocalContextLayerIds.alleyLabel,
-		]) {
+		const names = hueRoadLabelVisibility(visible, labelsOn);
+		for (const [id, shown] of [
+			["hue-roads-label", names.roadLabel],
+			[hueLocalContextLayerIds.waterLabel, labelsOn],
+			[hueLocalContextLayerIds.streetLabel, names.street],
+			[hueLocalContextLayerIds.alleyLabel, names.alley],
+		] as const) {
 			if (map.getLayer(id))
-				map.setLayoutProperty(
-					id,
-					"visibility",
-					visible.roads && labelsOn ? "visible" : "none",
-				);
+				map.setLayoutProperty(id, "visibility", shown ? "visible" : "none");
 		}
 	};
 	const applyVisible = (visible: Record<Layer, boolean>) => {
-		applyRoadLabels(visible);
 		for (const [id, shown] of Object.entries(
 			wemapLayerVisibility(visible, labelsOn, currentPointMode),
 		)) {
-			const duplicate = engine === "maplibre" && id === "hue-roads-label";
-			map.setLayoutProperty(
-				id,
-				"visibility",
-				shown && !duplicate ? "visible" : "none",
-			);
+			map.setLayoutProperty(id, "visibility", shown ? "visible" : "none");
 		}
+		// Last, so the detailed street names own the road label's slot on either engine.
+		applyRoadLabels(visible);
 	};
 
 	/** Only the cluster mode needs a copy of the points; heat reads the other. */
@@ -2423,10 +2456,11 @@ export async function createWemapRenderer(
 		// Dependent layers first: a building block reads a basemap source.
 		dropLayers(extrusionLayers);
 		dropLayers(basemapLayers);
-		if (engine === "maplibre") {
-			installLocalContext(map, basemapMode);
-			applyRoadLabels(currentVisible);
-		}
+		// The city's own cartography draws under MapLibre, which has no basemap of
+		// its own; the WeMap basemap brings its water and blocks and needs only the
+		// detailed names its dropped symbol layers cannot draw.
+		installLocalContext(map, basemapMode, { geometry: engine === "maplibre" });
+		applyRoadLabels(currentVisible);
 		const plan = hueBasemapPlan(basemapKind, basemapMode, basemapStyle);
 		map.setPaintProperty(
 			"hue-background",

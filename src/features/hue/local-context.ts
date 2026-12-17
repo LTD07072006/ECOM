@@ -522,15 +522,30 @@ function hueLocalContextApply(map: WemapMap, mode: HueMapMode) {
 		);
 }
 
+/** The geometry layers, i.e. everything the names do not need. */
+const hueLocalContextGeometryLayers = new Set<string>([
+	hueLocalContextLayerIds.waterLabel,
+	hueLocalContextLayerIds.water,
+	hueLocalContextLayerIds.waterway,
+	hueLocalContextLayerIds.building,
+	hueLocalContextLayerIds.buildingExtrusion,
+]);
+
 /**
  * Adds (once) and repaints (every call) the local context on a drawn map.
  *
  * Idempotent per map: the first call creates two sources and seven layers, a later
  * call — a mode switch, a re-render — only repaints. Call it after the study
  * layers are installed, so the anchors find them, and again whenever the mode
- * changes.
+ * changes. `geometry: false` installs the street and alley names alone: a WeMap
+ * basemap already draws its own water and blocks, so it needs no fill and no
+ * extract, only the geography its dropped symbol layers cannot name.
  */
-export function installLocalContext(map: WemapMap, mode: HueMapMode): void {
+export function installLocalContext(
+	map: WemapMap,
+	mode: HueMapMode,
+	{ geometry = true }: { geometry?: boolean } = {},
+): void {
 	const existing = installed.get(map);
 	// A style reload drops every layer; the sentinel turns the next call back into
 	// an install instead of a repaint of nothing.
@@ -548,7 +563,7 @@ export function installLocalContext(map: WemapMap, mode: HueMapMode): void {
 	installed.set(map, state);
 
 	for (const id of Object.values(hueLocalContextSourceIds)) {
-		if (map.getSource(id)) continue;
+		if (!geometry || map.getSource(id)) continue;
 		// SAFETY: a GeoJSON source is exactly what the SDK's addSource takes.
 		map.addSource(
 			id as never,
@@ -565,7 +580,9 @@ export function installLocalContext(map: WemapMap, mode: HueMapMode): void {
 	const labelAnchor =
 		hueLocalContextAnchor(map, hueLocalContextAnchors.labels) ?? undefined;
 	const roadsSource = map.getSource("hue-roads") ? "hue-roads" : undefined;
-	const specs = hueLocalContextLayers(mode, { roadsSource });
+	const specs = hueLocalContextLayers(mode, { roadsSource }).filter(
+		(spec) => geometry || !hueLocalContextGeometryLayers.has(spec.id as string),
+	);
 	for (const spec of specs) {
 		if (map.getLayer(spec.id as string)) continue;
 		const isLabel = spec.type === "symbol";
@@ -573,6 +590,7 @@ export function installLocalContext(map: WemapMap, mode: HueMapMode): void {
 	}
 
 	hueLocalContextApply(map, mode);
+	if (!geometry) return;
 	hueLocalContextMaybeLoad(map, state);
 	// A camera change is the only thing that can make a deferred extract due.
 	map.on("moveend", () => hueLocalContextMaybeLoad(map, state));

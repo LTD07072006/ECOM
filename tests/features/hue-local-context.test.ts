@@ -444,4 +444,17 @@ describe("installLocalContext", () => {
 		installLocalContext(map, "light");
 		expect(adds(map, "addLayer").length).toBe(5);
 	});
+
+	test("names alone install no geometry and fetch no extract", () => {
+		const map = withRoads(fakeMap(17));
+		// §5.1: a WeMap basemap draws its own water and blocks, so only its names
+		// are installed; nothing new is fetched for a canvas that needs no fill.
+		installLocalContext(map, "light", { geometry: false });
+		expect(adds(map, "addSource")).toEqual([]);
+		expect(adds(map, "addLayer").map((call) => call.id)).toEqual([
+			hueLocalContextLayerIds.streetLabel,
+			hueLocalContextLayerIds.alleyLabel,
+		]);
+		expect(map.listeners.get("moveend")).toBeUndefined();
+	});
 });

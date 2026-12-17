@@ -23,6 +23,8 @@ import { kindLabel, siteTypeCounts, siteTypeLabel } from "./points";
 import { wardNames } from "./roads";
 import {
 	createWemapRenderer,
+	hueEngineFallback,
+	hueInitialBasemap,
 	hueMapEngine,
 	type WemapCamera,
 	type WemapHit,
@@ -57,6 +59,9 @@ const copy = {
 		basemapLoading: "Đang tải nền WeMap…",
 		basemapFailed: "Không tải được nền WeMap. Bản đồ vẫn dùng nền tối giản.",
 		retry: "Thử lại",
+		retryWemap: "Thử WeMap",
+		basemapFallback:
+			"Chưa tải được WeMap. Bản đồ đang dùng MapLibre nội bộ, đủ đường, phường và tên phố.",
 		loading: "Đang dựng bản đồ…",
 		unsupported: "Trình duyệt này không hỗ trợ bản đồ WebGL.",
 		error: "Không dựng được bản đồ. Bạn vẫn có thể tìm kiếm và xem chi tiết.",
@@ -99,6 +104,9 @@ const copy = {
 		basemapFailed:
 			"The WeMap basemap did not load. The map keeps the plain background.",
 		retry: "Retry",
+		retryWemap: "Retry WeMap",
+		basemapFallback:
+			"WeMap did not load. The map is using the built-in MapLibre engine, with its roads, wards and street names.",
 		loading: "Building the map…",
 		unsupported: "This browser cannot draw WebGL maps.",
 		error: "The map could not start. Search and the detail panel still work.",
@@ -246,18 +254,38 @@ export function HueMap({
 	localeRef.current = locale;
 	const [status, setStatus] = useState<Status>("loading");
 	const [labels, setLabels] = useState(true);
+	// §5.1: a server token opens every page on the real WeMap SDK, the general
+	// one included; without one the general page opens on local MapLibre.
 	const [basemap, setBasemap] = useState<Basemap>(
-		onlineBasemap && !hybrid ? "wemap" : "local",
+		hueInitialBasemap(onlineBasemap),
 	);
 	const [basemapStatus, setBasemapStatus] = useState<BasemapStatus>(
-		onlineBasemap && !hybrid ? "loading" : "idle",
+		onlineBasemap ? "loading" : "idle",
 	);
+	/** Set once WeMap failed and the canvas moved to the local MapLibre engine. */
+	const [fellBack, setFellBack] = useState(false);
 	/**
 	 * Which library draws this canvas. A study tab, and the general page at the
-	 * WeMap basemap, keep the genuine SDK; the hybrid general page draws its local
-	 * basemap on MapLibre, even when a WeMap token would allow the tiles.
+	 * WeMap basemap, keep the genuine SDK; the general page draws its local basemap
+	 * on MapLibre, even when a WeMap token would allow the tiles.
 	 */
 	const engine = hueMapEngine(hybrid, basemap);
+	/**
+	 * §5.1: a WeMap token or network failure hands the general page's canvas to the
+	 * local MapLibre engine instead of an error, keeping its camera and selection.
+	 * A study tab and a WebGL-less browser return false and report as before.
+	 */
+	const fallBackToLocal = useCallback(() => {
+		if (hueEngineFallback({ hybrid, engine }) === null) return false;
+		setFellBack(true);
+		setBasemap("local");
+		return true;
+	}, [engine, hybrid]);
+	const retryWemap = useCallback(() => {
+		setFellBack(false);
+		setBasemapStatus("loading");
+		setBasemap("wemap");
+	}, []);
 	/**
 	 * The mode switcher of §2.3: uncontrolled by default, so the map works on its
 	 * own, and driven by a parent (a tour, a shared link) when it passes `mapMode`.
@@ -353,7 +381,10 @@ export function HueMap({
 				if (!cancelled) setOverlap({ scope: scopeRef.current, hits });
 			},
 			onBasemapError: () => {
-				if (!cancelled) setBasemapStatus("failed");
+				if (cancelled) return;
+				// A dead proxy or an expired token hands the general page to MapLibre.
+				if (fallBackToLocal()) return;
+				setBasemapStatus("failed");
 			},
 			onHover: (event) => {
 				if (!cancelled) hovered(event);
@@ -377,9 +408,13 @@ export function HueMap({
 			})
 			.catch((error: unknown) => {
 				if (cancelled) return;
-				setStatus(
-					error instanceof WemapUnsupportedError ? "unsupported" : "error",
-				);
+				if (error instanceof WemapUnsupportedError) {
+					setStatus("unsupported");
+					return;
+				}
+				// An SDK that cannot start (no token, dead chunk) is no dead page.
+				if (fallBackToLocal()) return;
+				setStatus("error");
 			});
 
 		return () => {
@@ -393,7 +428,7 @@ export function HueMap({
 			setHover(null);
 			setOverlap(null);
 		};
-	}, [engine, hit, hovered]);
+	}, [engine, fallBackToLocal, hit, hovered]);
 
 	useEffect(() => {
 		renderer.current?.setData(data);
@@ -446,24 +481,30 @@ export function HueMap({
 		}
 	}, [text.unnamedPoint, locale, status]);
 
-	const applyBasemap = useCallback(async (kind: Basemap, mode: HueMapMode) => {
-		const instance = renderer.current;
-		if (!instance) return;
-		if (kind === "local") {
-			setBasemapStatus("idle");
-			await instance.setBasemap("local", mode);
-			return;
-		}
-		// A mode switch repaints layers the renderer already fetched, so it is not
-		// a load; only a basemap that is still missing says so.
-		setBasemapStatus((current) => (current === "idle" ? current : "loading"));
-		try {
-			await instance.setBasemap("wemap", mode);
-			if (renderer.current === instance) setBasemapStatus("idle");
-		} catch {
-			if (renderer.current === instance) setBasemapStatus("failed");
-		}
-	}, []);
+	const applyBasemap = useCallback(
+		async (kind: Basemap, mode: HueMapMode) => {
+			const instance = renderer.current;
+			if (!instance) return;
+			if (kind === "local") {
+				setBasemapStatus("idle");
+				await instance.setBasemap("local", mode);
+				return;
+			}
+			// A mode switch repaints layers the renderer already fetched, so it is not
+			// a load; only a basemap that is still missing says so.
+			setBasemapStatus((current) => (current === "idle" ? current : "loading"));
+			try {
+				await instance.setBasemap("wemap", mode);
+				if (renderer.current === instance) setBasemapStatus("idle");
+			} catch {
+				if (renderer.current !== instance) return;
+				// The style never arrived: keep the general page's canvas on MapLibre.
+				if (fallBackToLocal()) return;
+				setBasemapStatus("failed");
+			}
+		},
+		[fallBackToLocal],
+	);
 
 	useEffect(() => {
 		if (status !== "ready") return;
@@ -600,8 +641,13 @@ export function HueMap({
 					aria-label={text.basemapToggle}
 					disabled={status === "loading"}
 					onClick={() => {
-						setBasemapStatus(basemap === "wemap" ? "idle" : "loading");
-						setBasemap(basemap === "wemap" ? "local" : "wemap");
+						if (basemap === "wemap") {
+							setFellBack(false);
+							setBasemapStatus("idle");
+							setBasemap("local");
+							return;
+						}
+						retryWemap();
 					}}
 				>
 					{hybrid
@@ -836,6 +882,26 @@ export function HueMap({
 							{text.retry}
 						</button>
 					) : null}
+				</p>
+			) : null}
+			{fellBack ? (
+				<p
+					role="status"
+					data-basemap-status="failed"
+					style={{
+						display: "flex",
+						alignItems: "center",
+						gap: "0.5rem",
+						margin: 0,
+						padding: "0.25rem 0.5rem",
+						fontSize: "0.75rem",
+						color: "var(--lane-ink-2)",
+					}}
+				>
+					<span>{text.basemapFallback}</span>
+					<button type="button" className="hue-retry" onClick={retryWemap}>
+						{text.retryWemap}
+					</button>
 				</p>
 			) : null}
 			<p

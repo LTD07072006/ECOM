@@ -16,9 +16,10 @@ export type Selection = { dataset: Dataset; feature: GeoJSON.Feature };
 export type Basemap = "local" | "wemap";
 /**
  * Which library draws the canvas. `maplibre` is the installed MapLibre GL, used
- * for the general map with local data only; `wemap` is the genuine WeMap SDK,
- * kept for the study tabs and for the proxied basemap tile. A renderer of one
- * kind is always torn down before the other one mounts.
+ * for the general map's built-in basemap and for the engine it falls back to
+ * when WeMap cannot draw; `wemap` is the genuine WeMap SDK, kept for the study
+ * tabs and for the proxied basemap tile. A renderer of one kind is always torn
+ * down before the other one mounts.
  */
 export type MapEngine = "maplibre" | "wemap";
 /**
@@ -30,9 +31,10 @@ export type PointMode = "points" | "clusters" | "heat";
 export type MapProps = {
 	onlineBasemap?: boolean;
 	/**
-	 * Draw the general map with MapLibre GL by default, even when a WeMap token
-	 * exists. The basemap toggle still mounts the actual WeMap SDK for its tiles;
-	 * omitting this keeps the whole map on the SDK (every study tab).
+	 * The general map page. It opens on the real WeMap SDK when the server has a
+	 * token, draws its built-in basemap with MapLibre GL once the toggle asks for
+	 * it, and falls back to MapLibre instead of an error when WeMap cannot draw.
+	 * Omitting this keeps the whole map on the SDK (every study tab).
 	 */
 	hybrid?: boolean;
 	data: Data;

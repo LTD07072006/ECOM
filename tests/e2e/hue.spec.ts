@@ -248,6 +248,10 @@ test("Huế keeps one canvas and selection while switching a proxied vector styl
 	await expect(page.locator("[data-map-status]")).toHaveCount(0, {
 		timeout: 30000,
 	});
+	// §5.1: a server token opens the page on the WeMap SDK. This test is about
+	// the local engine, so the toggle takes the canvas there when it has not.
+	const toggle = page.getByRole("button", { name: "Đổi nền bản đồ" });
+	if (await page.locator(".mapboxgl-canvas").count()) await toggle.click();
 	await expect(canvas).toHaveClass(/maplibregl-canvas/);
 	expect(tileRequests).toBe(0);
 	const search = page.locator("#hue-search");
@@ -257,7 +261,6 @@ test("Huế keeps one canvas and selection while switching a proxied vector styl
 		.filter({ hasText: "Phú Xuân" })
 		.first()
 		.click();
-	const toggle = page.getByRole("button", { name: "Đổi nền bản đồ" });
 	await canvas.focus();
 	await page.keyboard.press("ArrowRight");
 	await page.waitForTimeout(600);
@@ -279,7 +282,7 @@ test("Huế keeps one canvas and selection while switching a proxied vector styl
 	await expect(page.locator(".hue-detail")).toContainText("Phú Xuân");
 });
 
-test("Huế retries a failed basemap without replacing the map or losing local layers", async ({
+test("Huế falls back to MapLibre when the WeMap basemap fails, and retries it in place", async ({
 	page,
 }) => {
 	let requests = 0;
@@ -291,19 +294,24 @@ test("Huế retries a failed basemap without replacing the map or losing local l
 		.context()
 		.addCookies([{ name: "ecom_locale", value: "vi", url: base }]);
 	await page.goto(`${base}/hue`);
-	await expect(page.locator(".hue-map canvas")).toBeVisible({ timeout: 30000 });
+	const canvas = page.locator(".hue-map canvas");
+	await expect(canvas).toBeVisible({ timeout: 30000 });
 	await expect(page.locator("[data-map-status]")).toHaveCount(0, {
 		timeout: 30000,
 	});
-	const toggle = page.getByRole("button", { name: "Đổi nền bản đồ" });
-	await toggle.click();
 	const failed = page.locator("[data-basemap-status=failed]");
+	// With a token the page opens on WeMap and falls back by itself; without one
+	// the toggle asks for the failing basemap. Both end on the same notice.
+	if (!(await failed.count()))
+		await page.getByRole("button", { name: "Đổi nền bản đồ" }).click();
 	await expect(failed).toBeVisible();
+	// §5.1: a failed SDK keeps the canvas by handing it to local MapLibre.
+	await expect(canvas).toHaveClass(/maplibregl-canvas/);
+	await expect(page.locator(".hue-map canvas")).toHaveCount(1);
+	const before = requests;
 	await failed.getByRole("button").click();
-	await expect.poll(() => requests, { timeout: 3500 }).toBe(2);
+	await expect.poll(() => requests, { timeout: 5000 }).toBe(before + 1);
 	await expect(failed).toBeVisible();
-	await toggle.click();
-	await expect(failed).toHaveCount(0);
 	await expect(page.locator(".hue-map canvas")).toHaveCount(1);
 	await page.locator("#hue-search").fill("19753");
 	await expect(
