@@ -158,6 +158,7 @@ test("Huế replays a two-centre coffee survey in a fresh mobile context", async
 			`Đang vẽ ${total} điểm`,
 		);
 	}
+	await page.locator(".hue-rail-fold").click();
 	const tools = page.locator(".hue-toolbox");
 	await tools.locator("summary").click();
 	await tools.getByRole("button", { name: "Bán kính" }).click();
@@ -174,6 +175,7 @@ test("Huế replays a two-centre coffee survey in a fresh mobile context", async
 	await expect(page).not.toHaveURL(/survey=/);
 	const counts = ".hue-market-center dl:first-of-type > div:first-child dd";
 	await expect(page.locator(counts)).toHaveText(["56", "96"]);
+	await page.locator(".hue-rail-fold").click();
 	await page.getByRole("button", { name: "Chia sẻ trạng thái bản đồ" }).click();
 	await expect(page).toHaveURL(/survey=/);
 	const link = page.url();
