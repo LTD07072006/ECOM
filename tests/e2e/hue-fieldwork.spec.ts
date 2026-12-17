@@ -252,7 +252,7 @@ test("Huế discovery works on a narrow English viewport; passport is local and 
 	const click = (name: string | RegExp) =>
 		page.getByRole("button", { name, exact: true }).click();
 	await click("Discover Huế");
-	await expect(page.locator(".hue-sight")).toHaveCount(16);
+	await expect(page.locator(".hue-sight")).toHaveCount(20);
 	for (const slug of ["ngo-mon", "ky-dai"]) {
 		const article = page.locator(`[data-sight="${slug}"]`);
 		await article.getByRole("button", { name: "Show on the map" }).click();

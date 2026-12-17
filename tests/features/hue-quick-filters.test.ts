@@ -213,13 +213,18 @@ describe("quickFilterEntries", () => {
 		const extras = rows.filter(
 			(entry) => entry.feature.properties?.discoveryOnly,
 		);
-		// One published sight sits in the fixture; the catalogue adds the four anchors
-		// the POI layer cannot hold, so the list is catalogue-sized, not layer-sized.
+		// One published sight sits in the fixture; the catalogue adds the eight
+		// anchors the POI layer cannot hold, so the list is catalogue-sized, not
+		// layer-sized.
 		expect(published.map((entry) => entry.name)).toEqual(["Ngọ Môn"]);
 		expect(extras.map((entry) => entry.feature.properties?.id).sort()).toEqual([
+			"cung-an-dinh",
+			"dien-hon-chen",
 			"doi-vong-canh",
 			"ga-hue",
 			"ky-dai",
+			"lang-dong-khanh",
+			"lang-minh-mang",
 			"lang-tu-duc",
 		]);
 		expect(rows).toHaveLength(

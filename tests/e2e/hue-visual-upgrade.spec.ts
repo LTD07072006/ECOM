@@ -414,7 +414,7 @@ test("The sights gallery leads with the photograph and the six discovery tabs ke
 	await page.getByRole("button", { name: "Khám phá Huế", exact: true }).click();
 
 	const cards = page.locator(".hue-sight");
-	await expect(cards, "every published sight keeps a card").toHaveCount(16);
+	await expect(cards, "every published sight keeps a card").toHaveCount(20);
 
 	// Only the lazy photographs already on screen have decoded, so each card is
 	// scrolled to before its image is judged.
@@ -595,7 +595,7 @@ test("Each one-tap chip narrows the drawn points to its own set", async ({
 	const sights = page.locator('.hue-search-chips button[data-chip="sights"]');
 	await sights.click();
 	await expect(sights).toHaveAttribute("aria-pressed", "true");
-	await expect(sights).toContainText("(16)");
+	await expect(sights).toContainText("(20)");
 	const sightText = (await drawn.textContent()) ?? "";
 	const sightCount = Number(sightText.replace(/[^\d]/g, ""));
 	expect(

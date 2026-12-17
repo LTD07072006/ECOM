@@ -6,12 +6,13 @@
  * whose subject was checked by opening the downloaded file. Coordinates are
  * the OSM object's point, not a surveyed entrance: the marker is a label.
  *
- * Sixteen records: eleven whose photograph ships in `public/hue/sights/` and
+ * Twenty records: fifteen whose photograph ships in `public/hue/sights/` and
  * five bonus landmarks whose photograph ships in `public/hue/media/` (their id
  * is that shelf's key). Twelve are anchored in the published `pois.geojson`
- * snapshot (03/12/2026). Kỳ Đài, Lăng Tự Đức, Ga Huế and Đồi Vọng Cảnh have no
- * POI in that snapshot, so their OSM coordinates live here and are marked
- * `inPois: false` rather than being mixed into the analysis layers.
+ * snapshot (03/12/2026). Kỳ Đài, Lăng Tự Đức, Lăng Minh Mạng, Cung An Định,
+ * Điện Hòn Chén, Lăng Đồng Khánh, Ga Huế and Đồi Vọng Cảnh have no POI in that
+ * snapshot, so their OSM coordinates live here and are marked `inPois: false`
+ * rather than being mixed into the analysis layers.
  */
 
 import type { Locale } from "../../lib/i18n/locale";
@@ -171,6 +172,81 @@ const phuCamPhoto = landmarkPhoto("phu-cam");
 const gaHuePhoto = landmarkPhoto("ga-hue");
 const doiVongCanhPhoto = landmarkPhoto("doi-vong-canh");
 const phaTamGiangPhoto = landmarkPhoto("pha-tam-giang");
+
+/** Four destination cards added later; each ships on the `/hue/sights` shelf. */
+const minhMangPhoto: SightPhoto = {
+	file: "/hue/sights/lang-minh-mang.webp",
+	commons: "File:Lăng Minh Mạng - Minh Lâu (2024) - img 02.jpg",
+	page: "https://commons.wikimedia.org/wiki/File:Lăng_Minh_Mạng_-_Minh_Lâu_(2024)_-_img_02.jpg",
+	author: "Chainwit.",
+	license: "CC BY 4.0",
+	licenseUrl: "https://creativecommons.org/licenses/by/4.0/",
+	width: 640,
+	height: 480,
+	bytes: 61974,
+	sha256: "6c5b9bc4f4b0ce52d9dc85a1a049b5f2e3c31f9317c24e4ea65c9ae87151c90e",
+	subject: {
+		vi: "Minh Lâu trong khu lăng Minh Mạng, nhìn qua hồ và cầu đá dẫn tới lầu.",
+		en: "Minh Lâu in the Minh Mạng tomb grounds, seen across the pond and the stone bridge that leads to the pavilion.",
+	},
+	change: DOWNSCALED,
+};
+
+const anDinhPhoto: SightPhoto = {
+	file: "/hue/sights/cung-an-dinh.webp",
+	commons:
+		"File:An Dinh Palace - Cung An Định (2024) - front facade - img 04.jpg",
+	page: "https://commons.wikimedia.org/wiki/File:An_Dinh_Palace_-_Cung_An_Định_(2024)_-_front_facade_-_img_04.jpg",
+	author: "Chainwit.",
+	license: "CC BY 4.0",
+	licenseUrl: "https://creativecommons.org/licenses/by/4.0/",
+	width: 640,
+	height: 480,
+	bytes: 65754,
+	sha256: "cc509c46c85c30b303b5651f789a5530b991ac48f9a3f971a306352a7f5a5000",
+	subject: {
+		vi: "Mặt tiền cung An Định nhìn từ sân, mặt dựng màu vàng kiểu Pháp thuộc địa.",
+		en: "Front facade of An Định Palace from the courtyard, its yellow French-colonial elevation.",
+	},
+	change: DOWNSCALED,
+};
+
+const honChenPhoto: SightPhoto = {
+	file: "/hue/sights/dien-hon-chen.webp",
+	commons: "File:Điện Hòn Chén1.jpg",
+	page: "https://commons.wikimedia.org/wiki/File:Điện_Hòn_Chén1.jpg",
+	author: "Lưu Ly",
+	license: "Public domain (PD-self)",
+	licenseUrl: "https://commons.wikimedia.org/wiki/Template:PD-self",
+	width: 640,
+	height: 426,
+	bytes: 53208,
+	sha256: "a057cc0192650cc2c92b2839cca5a356d9b964729b0f7a87a822b28f44b67661",
+	subject: {
+		vi: "Chính điện Hòn Chén với hai chậu cảnh trước cửa, nhìn từ sân.",
+		en: "The main hall at Hòn Chén with two potted plants by the doors, seen from the courtyard.",
+	},
+	change: DOWNSCALED,
+};
+
+const dongKhanhPhoto: SightPhoto = {
+	file: "/hue/sights/lang-dong-khanh.webp",
+	commons:
+		"File:Mausoleum of Emperor Dong Khanh (Hue) - Lăng Đồng Khánh (2024 July) - img 06.jpg",
+	page: "https://commons.wikimedia.org/wiki/File:Mausoleum_of_Emperor_Dong_Khanh_(Hue)_-_Lăng_Đồng_Khánh_(2024_July)_-_img_06.jpg",
+	author: "Chainwit.",
+	license: "CC BY 4.0",
+	licenseUrl: "https://creativecommons.org/licenses/by/4.0/",
+	width: 640,
+	height: 480,
+	bytes: 45156,
+	sha256: "d8301a859f4adf1dae5aff4b25b7527326245d14e6a4f9becfb6ec827d447549",
+	subject: {
+		vi: "Sân trước và toà nhà chính trong khu lăng Đồng Khánh, lư hương đồng ở giữa sân.",
+		en: "The forecourt and main building of the Đồng Khánh tomb grounds, with a bronze incense burner in the middle.",
+	},
+	change: DOWNSCALED,
+};
 
 export const sights: readonly Sight[] = [
 	{
@@ -844,6 +920,123 @@ export const sights: readonly Sight[] = [
 			osm("node/6181892185"),
 			commonsSource(phaTamGiangPhoto),
 		],
+	},
+	{
+		id: "lang-minh-mang",
+		name: { vi: "Lăng Minh Mạng", en: "Minh Mạng tomb" },
+		kind: "tomb",
+		ward: "19774",
+		lon: 107.5678268,
+		lat: 16.3877909,
+		anchor: { osm: "relation/18005955", inPois: false },
+		photo: minhMangPhoto,
+		facts: [
+			{
+				vi: "Lớp POI đã phát hành không có điểm nào cho lăng này; toạ độ là tâm vùng của đối tượng OSM relation/18005955, ghi historic=tomb và tomb=mausoleum.",
+				en: "The published POI layer holds no point for this tomb; the coordinates are the centre of the OSM area relation/18005955, tagged historic=tomb and tomb=mausoleum.",
+				source: 0,
+			},
+			{
+				vi: "OSM còn ghi alt_name=Hiếu Lăng, name:zh=孝陵 và name:en “Tomb of Minh Mang”; thẻ này dùng tên tiếng Việt và để tên gốc ở đây.",
+				en: "OSM also records alt_name=Hiếu Lăng, name:zh=孝陵 and name:en “Tomb of Minh Mang”; this card uses the Vietnamese name and keeps the source names here.",
+				source: 0,
+			},
+			{
+				vi: "Ảnh chụp Minh Lâu nhìn qua hồ và cầu đá; trang tệp ghi “Minh Lâu Pavilion, Mausoleum of Minh Mang”, tác giả Chainwit., giấy phép CC BY 4.0, chụp 31/07/2024.",
+				en: "The photograph shows Minh Lâu across the pond and stone bridge; the file page reads “Minh Lâu Pavilion, Mausoleum of Minh Mang”, Chainwit., CC BY 4.0, taken 31/07/2024.",
+				source: 1,
+			},
+		],
+		sources: [osm("relation/18005955"), commonsSource(minhMangPhoto)],
+	},
+	{
+		id: "cung-an-dinh",
+		name: { vi: "Cung An Định", en: "An Định Palace" },
+		kind: "palace",
+		ward: "19789",
+		lon: 107.5983094,
+		lat: 16.4566343,
+		anchor: { osm: "way/1172897446", inPois: false },
+		photo: anDinhPhoto,
+		facts: [
+			{
+				vi: "Lớp POI đã phát hành không có cung này; toạ độ là tâm toà nhà way/1172897446, OSM ghi historic=castle, castle_type=palace và building:architecture=french_colonial.",
+				en: "The published POI layer holds no row for this palace; the coordinates are the centre of the building way/1172897446, tagged historic=castle, castle_type=palace and building:architecture=french_colonial.",
+				source: 0,
+			},
+			{
+				vi: "OSM ghi địa chỉ 179 Phan Đình Phùng và liên kết wikidata Q10751137, wikipedia vi:Cung An Định.",
+				en: "OSM records the address 179 Phan Đình Phùng and links wikidata Q10751137, wikipedia vi:Cung An Định.",
+				source: 0,
+			},
+			{
+				vi: "Một đối tượng trùng tên way/1172894104 là khuôn viên có area=yes và charge=50000; mục này chỉ neo vào toà nhà way/1172897446.",
+				en: "A same-named object way/1172894104 is the grounds with area=yes and charge=50000; this record anchors on the building way/1172897446 only.",
+				source: 0,
+			},
+			{
+				vi: "Ảnh chụp mặt tiền cung từ sân; tác giả Chainwit., giấy phép CC BY 4.0, chụp 31/07/2024.",
+				en: "The photograph shows the palace's front facade from the courtyard; Chainwit., CC BY 4.0, taken 31/07/2024.",
+				source: 1,
+			},
+		],
+		sources: [osm("way/1172897446"), commonsSource(anDinhPhoto)],
+	},
+	{
+		id: "dien-hon-chen",
+		name: { vi: "Điện Hòn Chén", en: "Hòn Chén temple" },
+		kind: "pagoda",
+		ward: "19774",
+		lon: 107.5629208,
+		lat: 16.4219646,
+		anchor: { osm: "way/1075014568", inPois: false },
+		photo: honChenPhoto,
+		facts: [
+			{
+				vi: "Lớp POI đã phát hành không có điện này; toạ độ là tâm toà nhà way/1075014568, OSM chỉ ghi building=temple cùng tên Điện Hòn Chén, không có thẻ historic.",
+				en: "The published POI layer holds no row for this temple; the coordinates are the centre of the building way/1075014568, which OSM tags only with building=temple and the name Điện Hòn Chén, no historic tag.",
+				source: 0,
+			},
+			{
+				vi: "Điểm neo là toà nhà, không phải bến thuyền hay khu lễ hội; bến và lễ hội không có toạ độ trong dữ liệu này.",
+				en: "The anchor is the building, not the landing or the festival grounds; neither has a coordinate in this dataset.",
+				source: 0,
+			},
+			{
+				vi: "Ảnh chụp chính điện, mô tả trên trang tệp là “Chính điện Hòn Chén”; tác giả Lưu Ly, giấy phép PD-self, ngày trên trang tệp 10/06/2008 là lúc tải lên.",
+				en: "The photograph shows the main hall, described on the file page as “Chính điện Hòn Chén”; Lưu Ly, PD-self, and the 10/06/2008 date on the page is the upload time.",
+				source: 1,
+			},
+		],
+		sources: [osm("way/1075014568"), commonsSource(honChenPhoto)],
+	},
+	{
+		id: "lang-dong-khanh",
+		name: { vi: "Lăng Đồng Khánh", en: "Đồng Khánh tomb" },
+		kind: "tomb",
+		ward: "19813",
+		lon: 107.5691683,
+		lat: 16.4300647,
+		anchor: { osm: "relation/17953191", inPois: false },
+		photo: dongKhanhPhoto,
+		facts: [
+			{
+				vi: "Lớp POI đã phát hành không có điểm nào cho lăng này; toạ độ là tâm vùng của đối tượng OSM relation/17953191, ghi historic=tomb và tomb=mausoleum.",
+				en: "The published POI layer holds no point for this tomb; the coordinates are the centre of the OSM area relation/17953191, tagged historic=tomb and tomb=mausoleum.",
+				source: 0,
+			},
+			{
+				vi: "OSM còn ghi alt_name=Tư Lăng, name:zh=思陵 và fee=yes; đây là thẻ dữ liệu OSM, không phải mức phí đã xác minh.",
+				en: "OSM also records alt_name=Tư Lăng, name:zh=思陵 and fee=yes; that is the OSM data tag, not a verified charge.",
+				source: 0,
+			},
+			{
+				vi: "Ảnh chụp sân trước và toà nhà chính trong khu lăng; tác giả Chainwit., giấy phép CC BY 4.0, chụp 31/07/2024.",
+				en: "The photograph shows the forecourt and main building inside the tomb grounds; Chainwit., CC BY 4.0, taken 31/07/2024.",
+				source: 1,
+			},
+		],
+		sources: [osm("relation/17953191"), commonsSource(dongKhanhPhoto)],
 	},
 ];
 
