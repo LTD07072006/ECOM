@@ -251,9 +251,15 @@ test("Huế keeps one canvas and selection while switching a proxied vector styl
 	// §5.1: a server token opens the page on the WeMap SDK. This test is about
 	// the local engine, so the toggle takes the canvas there when it has not.
 	const toggle = page.getByRole("button", { name: "Đổi nền bản đồ" });
-	if (await page.locator(".mapboxgl-canvas").count()) await toggle.click();
+	if (process.env.HUE_EXPECT_WEMAP === "1") {
+		await expect(canvas).toHaveClass(/mapboxgl-canvas/);
+		await expect.poll(() => tileRequests).toBeGreaterThan(0);
+		await toggle.click();
+	} else {
+		expect(tileRequests).toBe(0);
+	}
 	await expect(canvas).toHaveClass(/maplibregl-canvas/);
-	expect(tileRequests).toBe(0);
+	const beforeSwitch = tileRequests;
 	const search = page.locator("#hue-search");
 	await search.fill("19753");
 	await page
@@ -267,7 +273,7 @@ test("Huế keeps one canvas and selection while switching a proxied vector styl
 	const readout = page.locator(".hue-readout-value");
 	const center = await readout.innerText();
 	await toggle.click();
-	await expect.poll(() => tileRequests).toBeGreaterThan(0);
+	await expect.poll(() => tileRequests).toBeGreaterThan(beforeSwitch);
 	const credit = page.getByRole("link", { name: /Nền: WeMap/ });
 	await expect(credit).toBeVisible();
 	await expect(canvas).toHaveCount(1);
@@ -302,7 +308,7 @@ test("Huế falls back to MapLibre when the WeMap basemap fails, and retries it 
 	const failed = page.locator("[data-basemap-status=failed]");
 	// With a token the page opens on WeMap and falls back by itself; without one
 	// the toggle asks for the failing basemap. Both end on the same notice.
-	if (!(await failed.count()))
+	if (process.env.HUE_EXPECT_WEMAP !== "1")
 		await page.getByRole("button", { name: "Đổi nền bản đồ" }).click();
 	await expect(failed).toBeVisible();
 	// §5.1: a failed SDK keeps the canvas by handing it to local MapLibre.

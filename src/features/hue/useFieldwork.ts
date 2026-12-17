@@ -92,7 +92,8 @@ export function useFieldwork(data: Data, map: WemapMap | null) {
 		return () => observer.disconnect();
 	}, [map]);
 	useEffect(() => {
-		if (mode === "sites" && !inView) return;
+		// A provider handoff detaches the old canvas before the parent gets the new map.
+		if (!map?.getCanvas()?.isConnected || (mode === "sites" && !inView)) return;
 		drawField(map, geometry);
 		if (mode === "sites" && needsFit.current && map) {
 			fitField(map, geometry);

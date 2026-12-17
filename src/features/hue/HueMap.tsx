@@ -15,6 +15,7 @@ import {
 import {
 	type Basemap,
 	colors,
+	type MapEngine,
 	type MapProps,
 	type PointMode,
 	type Selection,
@@ -252,7 +253,10 @@ export function HueMap({
 	onMapReadyRef.current = onMapReady;
 	textRef.current = text;
 	localeRef.current = locale;
-	const [status, setStatus] = useState<Status>("loading");
+	// A cached SDK can resolve in the same React batch as teardown. Readiness
+	// belongs to an engine, so the new renderer still receives every effect.
+	const [readyEngine, setReadyEngine] = useState<MapEngine | null>(null);
+	const [loadStatus, setStatus] = useState<Status>("loading");
 	const [labels, setLabels] = useState(true);
 	// §5.1: a server token opens every page on the real WeMap SDK, the general
 	// one included; without one the general page opens on local MapLibre.
@@ -270,6 +274,8 @@ export function HueMap({
 	 * on MapLibre, even when a WeMap token would allow the tiles.
 	 */
 	const engine = hueMapEngine(hybrid, basemap);
+	const status =
+		loadStatus === "ready" && readyEngine !== engine ? "loading" : loadStatus;
 	/**
 	 * §5.1: a WeMap token or network failure hands the general page's canvas to the
 	 * local MapLibre engine instead of an error, keeping its camera and selection.
@@ -402,6 +408,7 @@ export function HueMap({
 				renderer_.setVisible(visibleRef.current);
 				observer = new ResizeObserver(() => renderer_.resize());
 				observer.observe(element);
+				setReadyEngine(engine);
 				setStatus("ready");
 				// Map tools live in the parent; they take the instance from here.
 				onMapReadyRef.current?.(renderer_.map);
