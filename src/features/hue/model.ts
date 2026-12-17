@@ -30,6 +30,7 @@ export type PointMode = "points" | "clusters" | "heat";
 
 export type MapProps = {
 	onlineBasemap?: boolean;
+	heritageTheme?: boolean;
 	/**
 	 * The general map page. It opens on the real WeMap SDK when the server has a
 	 * token, draws its built-in basemap with MapLibre GL once the toggle asks for

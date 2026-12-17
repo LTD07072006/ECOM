@@ -32,6 +32,7 @@ import {
 	defaultHeritageRadiusKm,
 	heritageDenominators,
 	heritageFacets,
+	heritageStops,
 	heritageGates,
 	heritageGroups,
 	heritageMapData,
@@ -169,6 +170,20 @@ describe("heritage denominators keep both samples", () => {
 /* ------------------------------------------------------------------ facets */
 
 describe("heritage facet counts", () => {
+	test("journey separates travel sites from nearby named POIs and missing layers", () => {
+		const center = { lon: 107.5983449, lat: 16.4695754 };
+		expect(heritageStops({}, center, 1).travel).toBeNull();
+		const stops = heritageStops(published, center, 1);
+		expect(stops.travel).toBeGreaterThan(0);
+		expect(stops.places.map((s) => s.group)).toEqual([
+			"tourism",
+			"foods",
+			"lodging",
+		]);
+		expect(stops.places.every((s) => s.km > 0 && s.km <= 1 && s.name)).toBe(
+			true,
+		);
+	});
 	test("counts the six note facets on the published layer", () => {
 		const rows = heritageFacets(published, null, 2);
 		const byId = new Map(rows.map((row) => [row.id, row]));

@@ -239,6 +239,7 @@ export function HueMap({
 	opacity,
 	selectedCodes,
 	onlineBasemap = false,
+	heritageTheme = false,
 	hybrid = false,
 	pointMode = "points",
 	hiddenCategories = [],
@@ -389,6 +390,7 @@ export function HueMap({
 		void createWemapRenderer(element, {
 			engine,
 			initialCamera: camera.current ?? undefined,
+			heritageTheme,
 			cancelled: () => cancelled,
 			getData: () => dataRef.current,
 			visible: visibleRef.current,
@@ -455,7 +457,7 @@ export function HueMap({
 			setHover(null);
 			setOverlap(null);
 		};
-	}, [engine, fallBackToLocal, hit, hovered]);
+	}, [engine, fallBackToLocal, hit, hovered, heritageTheme]);
 
 	useEffect(() => {
 		renderer.current?.setData(data);

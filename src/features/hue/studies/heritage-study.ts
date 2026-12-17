@@ -192,6 +192,40 @@ function matchesFacet(feature: GeoJSON.Feature, id: HeritageGroupId): boolean {
 }
 
 /** Published POI ids within the bridgehead scan radius of a named bridge end. */
+export function heritageStops(
+	data: Data,
+	center: Coordinates,
+	radiusKm: number,
+) {
+	const travel =
+		data.companies?.features.filter((feature) => {
+			const p = pointProperties(feature),
+				point = coordinatesOf(feature);
+			return (
+				p.sample &&
+				p.kind === "travel_service" &&
+				point &&
+				distanceKm(center, point) <= radiusKm
+			);
+		}).length ?? null;
+	const places = (["tourism", "foods", "lodging"] as const).flatMap((group) => {
+		const nearest = (data.pois?.features ?? [])
+			.flatMap((feature) => {
+				if (!matchesFacet(feature, group)) return [];
+				const point = coordinatesOf(feature),
+					name = pointProperties(feature).name;
+				if (!point || !name) return [];
+				const km = distanceKm(center, point);
+				return km > 0 && km <= radiusKm
+					? [{ group, name, km, point, feature }]
+					: [];
+			})
+			.sort((a, b) => a.km - b.km)[0];
+		return nearest ? [nearest] : [];
+	});
+	return { travel, places };
+}
+
 function riverPointIds(data: Data): ReadonlySet<string> | null {
 	if (!data.roads) return null;
 	const ends = bridgeSpans(data).flatMap((span) => span.ends);

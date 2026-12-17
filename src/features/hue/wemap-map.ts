@@ -1975,6 +1975,7 @@ export async function createWemapRenderer(
 		engine?: MapEngine;
 		/** Resume a camera the previous engine was showing, instead of fitting. */
 		initialCamera?: WemapCamera;
+		heritageTheme?: boolean;
 	},
 ): Promise<WemapRenderer> {
 	const engine = options.engine ?? "wemap";
@@ -2465,9 +2466,22 @@ export async function createWemapRenderer(
 		map.setPaintProperty(
 			"hue-background",
 			"background-color",
-			hueBasemapPalettes[basemapMode].background ?? wemapBackground,
+			options.heritageTheme && engine === "maplibre" && basemapMode === "light"
+				? "#f6ecd6"
+				: (hueBasemapPalettes[basemapMode].background ?? wemapBackground),
 		);
 		applyWardPaint();
+		if (
+			options.heritageTheme &&
+			engine === "maplibre" &&
+			basemapMode === "light" &&
+			map.getLayer(hueLocalContextLayerIds.water)
+		)
+			map.setPaintProperty(
+				hueLocalContextLayerIds.water,
+				"fill-color",
+				"#78b7b1",
+			);
 		for (const layer of plan.layers) {
 			// SAFETY: geometry-only layers of the proxied document are exactly the
 			// SDK's layer schema; the SDK keeps its types private.

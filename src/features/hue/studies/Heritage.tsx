@@ -24,6 +24,7 @@ import {
 	type HeritageGroupId,
 	heritageDenominators,
 	heritageFacets,
+	heritageStops,
 	heritageGates,
 	heritageGroups,
 	heritageMapData,
@@ -325,7 +326,6 @@ type Centre = {
 
 export function Heritage({
 	locale,
-	onlineBasemap,
 	data,
 	scope,
 	update,
@@ -381,6 +381,10 @@ export function Heritage({
 	);
 	const counts = procedureCounts(heritageProcedures);
 
+	const stops = useMemo(
+		() => (centre ? heritageStops(data, centre.point, radiusKm) : null),
+		[data, centre, radiusKm],
+	);
 	const visible = { population: false, companies: false } as const;
 
 	function toggleGroup(id: HeritageGroupId) {
@@ -420,7 +424,8 @@ export function Heritage({
 			<div className="study-grid">
 				<StudyMap
 					data={mapData}
-					onlineBasemap={onlineBasemap}
+					onlineBasemap={false}
+					heritageTheme
 					selection={selection}
 					onSelect={(next) => {
 						setSelection(next);
@@ -450,7 +455,54 @@ export function Heritage({
 					)}
 				/>
 				<section className="study-panel" aria-labelledby="heritage-panel">
-					<h2 id="heritage-panel">{copy.panelHeading}</h2>
+					<h2 id="heritage-panel">
+						{locale === "vi" ? "Cố đô Huế" : "Huế Imperial City"} ·{" "}
+						{copy.panelHeading}
+					</h2>
+					{stops && (
+						<section className="heritage-centre">
+							<h3>
+								{locale === "vi"
+									? "Hành trình quanh tâm"
+									: "Explore near the centre"}
+							</h3>
+							<p>
+								{locale === "vi"
+									? "Cơ sở dịch vụ du lịch mẫu"
+									: "Sample travel services"}{" "}
+								· {radiusKm} km: {stops.travel ?? "—"}
+							</p>
+							<p className="heritage-hint">
+								{locale === "vi"
+									? "Điểm có tên gần nhất từng nhóm, theo đường thẳng. Chọn để đổi tâm. Không phải lộ trình hay số khách."
+									: "Nearest named point per category by straight-line distance. Select to recenter. Not a route or visitor count."}
+							</p>
+							{stops.places.map((stop) => (
+								<button
+									key={stop.group}
+									type="button"
+									onClick={() => {
+										setGroups((g) =>
+											g.includes(stop.group) ? g : [...g, stop.group],
+										);
+										setSelection({ dataset: "pois", feature: stop.feature });
+										setCentre({
+											point: stop.point,
+											label: stop.name,
+											kind: "pick",
+										});
+									}}
+								>
+									{
+										heritageGroups.find((g) => g.id === stop.group)?.label[
+											locale
+										]
+									}{" "}
+									· {stop.name} · {Math.round(stop.km * 1000)} m
+								</button>
+							))}
+						</section>
+					)}
 					<p className="heritage-hint">{copy.lede}</p>
 
 					{denominators.missingLayers.length > 0 && (

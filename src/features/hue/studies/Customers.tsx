@@ -269,7 +269,6 @@ function vnd(locale: "vi" | "en", value: number): string {
  */
 export function Customers({
 	locale,
-	onlineBasemap,
 	loadRoads,
 	data,
 	scope,
@@ -382,7 +381,7 @@ export function Customers({
 				<StudyMap
 					data={mapData}
 					visible={{ companies: false }}
-					onlineBasemap={onlineBasemap}
+					onlineBasemap={false}
 					centers={centers}
 					radiusKm={scope.radiusKm}
 					selectedCodes={scope.wards}
