@@ -13,11 +13,12 @@ function headerValues(
 }
 
 for (const routePath of [
-	"/",
-	"/decision",
+	"/hue",
+	"/hue/atlas",
+	"/hue/customers",
 	"/privacy/inquiries",
-	"/customer-research",
-	"/site-visit",
+	"/credits",
+	"/inquiries/status",
 ]) {
 	test(`security headers and CSP nonce are enforced on ${routePath}`, async ({
 		page,
@@ -60,11 +61,9 @@ for (const routePath of [
 		]);
 		expect(headerValues(headers, "x-powered-by")).toHaveLength(0);
 
-		if (routePath === "/") {
-			await expect(page.locator(".province-map")).toHaveAttribute(
-				"data-map-status",
-				"ready",
-			);
+		if (routePath === "/hue") {
+			await expect(page.locator(".hue-page")).toBeVisible();
+			await expect(page.locator("main h1")).toHaveText(/Thị trường TP\. Huế/);
 		}
 
 		expect(cspViolations).toEqual([]);
@@ -73,8 +72,8 @@ for (const routePath of [
 }
 
 test("CSP generates a distinct nonce per request", async ({ request }) => {
-	const first = await request.get(new URL("/", baseUrl).href);
-	const second = await request.get(new URL("/", baseUrl).href);
+	const first = await request.get(`${baseUrl}/hue`);
+	const second = await request.get(`${baseUrl}/hue`);
 	const firstNonce = headerValues(
 		first.headersArray(),
 		"content-security-policy",
@@ -91,7 +90,7 @@ test("CSP generates a distinct nonce per request", async ({ request }) => {
 test("/api/health emits single X-Frame-Options and X-Content-Type-Options values without X-Powered-By", async ({
 	request,
 }) => {
-	const response = await request.get(new URL("/api/health", baseUrl).href);
+	const response = await request.get(`${baseUrl}/api/health`);
 	expect(response.status()).toBe(200);
 	const headers = response.headersArray();
 	expect(headerValues(headers, "x-frame-options")).toEqual(["DENY"]);
@@ -100,7 +99,7 @@ test("/api/health emits single X-Frame-Options and X-Content-Type-Options values
 });
 
 test("/robots.txt disallows internal and api paths", async ({ request }) => {
-	const response = await request.get(new URL("/robots.txt", baseUrl).href);
+	const response = await request.get(`${baseUrl}/robots.txt`);
 	expect(response.status()).toBe(200);
 	const body = await response.text();
 	expect(body).toContain("Disallow: /internal/");

@@ -279,9 +279,9 @@ test("c. the disclosure closes on Escape, returns focus, and closes when a desti
 	await toggle.click();
 	await page
 		.locator("header")
-		.getByRole("link", { name: /Investor Guide/ })
+		.getByRole("link", { name: /Huế heritage/ })
 		.click();
-	await expect(page).toHaveURL(/investor-guide$/);
+	await expect(page).toHaveURL(/\/hue\/heritage$/);
 	await expect(details).not.toHaveAttribute("open", "");
 
 	await ctx.close();
@@ -390,7 +390,8 @@ test("f. an on-demand catalogue keeps server rendering and switching back withou
 	page.on("console", (message) => {
 		if (message.type() === "error") errors.push(message.text());
 	});
-	await page.goto(baseUrl);
+	// A retained page, so the shell metadata and not a Huế tab title is compared.
+	await page.goto(`${baseUrl}/credits`);
 
 	await expect(page.locator("html")).toHaveAttribute("lang", "ja");
 	await expect(page.locator(".site-brand")).toHaveText("ベトナム市場情報");
@@ -427,34 +428,38 @@ test("g. desktop Back clears the pending tab and VI/EN refreshes cached page hea
 }) => {
 	const { context: ctx, page } = await context(browser, "vi", 1366, 768);
 	try {
-		await page.goto(`${baseUrl}/investor-guide`);
-		const guide = page.locator('[data-testid="fdi-licensing-roadmap"]');
-		const bar = page.locator(".site-legacy");
-		await expect(guide).toHaveAttribute("aria-busy", "false");
-		await page.locator(".site-secondary summary").click();
-		await bar.locator('a[href="/decision"]').click();
-		await expect(page.locator(".decision-page-intro h1")).toHaveText(
-			"Kịch bản đầu tư",
-		);
+		await page.goto(`${baseUrl}/hue/atlas`);
+		const bar = page.locator(".site-nav--bar");
+		await expect(page.locator("main h1")).toHaveText("Chọn địa bàn", {
+			timeout: 30000,
+		});
+		await bar.locator('a[href="/hue/compare"]').click();
+		await expect(page.locator("main h1")).toHaveText("So sánh mặt bằng", {
+			timeout: 30000,
+		});
 		await page.goBack();
-		await expect(guide).toHaveAttribute("aria-busy", "false");
+		await expect(page.locator("main h1")).toHaveText("Chọn địa bàn", {
+			timeout: 30000,
+		});
 		await expect(page.locator(".site-nav-loading-bar")).toHaveCount(0);
 		await expect(bar.locator("[data-optimistic]")).toHaveCount(0);
-		for (const [locale, guideTitle, decisionTitle] of [
-			["en", "Starting an investment in Vietnam", "Investment scenarios"],
-			["vi", "Chuẩn bị đầu tư tại Việt Nam", "Kịch bản đầu tư"],
+		for (const [locale, atlasTitle, compareTitle] of [
+			["en", "Choose an area", "Compare sites"],
+			["vi", "Chọn địa bàn", "So sánh mặt bằng"],
 		] as const) {
 			await page.locator("header .locale-switcher select").selectOption(locale);
 			await expect(page.locator("html")).toHaveAttribute("lang", locale);
-			await expect(page.locator(".read-column h1")).toHaveText(guideTitle);
-			await page.locator(".site-secondary summary").click();
-			await bar.locator('a[href="/decision"]').click();
-			await expect(page.locator(".decision-page-intro h1")).toHaveText(
-				decisionTitle,
-			);
-			await page.locator(".site-secondary summary").click();
-			await bar.locator('a[href="/investor-guide"]').click();
-			await expect(page.locator(".read-column h1")).toHaveText(guideTitle);
+			await expect(page.locator("main h1")).toHaveText(atlasTitle, {
+				timeout: 30000,
+			});
+			await bar.locator('a[href="/hue/compare"]').click();
+			await expect(page.locator("main h1")).toHaveText(compareTitle, {
+				timeout: 30000,
+			});
+			await bar.locator('a[href="/hue/atlas"]').click();
+			await expect(page.locator("main h1")).toHaveText(atlasTitle, {
+				timeout: 30000,
+			});
 		}
 	} finally {
 		await ctx.close();

@@ -137,15 +137,27 @@ for (const [width, height, locale] of [
 		expect(studyRequests).toBe(1);
 		expect(errors).toEqual([]);
 		expect(requests).toEqual([]);
-		const menu = width < 1000 ? ".site-nav-disclosure" : ".site-secondary";
-		await page.locator(`${menu} summary`).click();
+		const menu = width < 1000 ? ".site-nav-disclosure" : ".site-nav--bar";
+		if (width < 1000) await page.locator(`${menu} summary`).click();
+		// Six Huế tabs stay reachable; the retired national screens are unlinked.
+		for (const [href, vi, en] of [
+			["/hue/atlas", "Địa bàn", "Areas"],
+			["/hue", "Bản đồ Huế", "Huế map"],
+			["/hue/customers", "Khách hàng", "Customers"],
+			["/hue/compare", "Mặt bằng", "Sites"],
+			["/hue/fieldwork", "Thực địa", "Fieldwork"],
+			["/hue/heritage", "Bản sắc Huế", "Huế heritage"],
+		] as const) {
+			const link = page.locator(`header ${menu} a[href="${href}"]`);
+			await expect(link).toHaveCount(1);
+			await expect(link).toContainText(locale === "vi" ? vi : en);
+		}
 		for (const href of [
-			"/",
 			"/customer-research",
 			"/decision",
 			"/site-visit",
 			"/investor-guide",
 		])
-			await expect(page.locator(`${menu} a[href="${href}"]`)).toBeVisible();
+			await expect(page.locator(`header a[href="${href}"]`)).toHaveCount(0);
 	});
 }
