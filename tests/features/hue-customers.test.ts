@@ -449,6 +449,28 @@ describe("scoped survey samples", () => {
 		expect(result.eligible).toBe(4);
 	});
 
+	test("the aggregate carries the observation window, never a demand figure", () => {
+		const result = scopedSurveySamples({
+			observations: [
+				observation({ placeId: "cafe-1", observedOn: "2026-12-10" }),
+				observation({ placeId: "cafe-1", observedOn: "2026-12-01" }),
+				observation({ placeId: "cafe-1", observedOn: "2026-12-14" }),
+				observation({ placeId: "cafe-1", observedOn: "2026-12-03" }),
+				observation({ placeId: "cafe-1", observedOn: "2026-12-09" }),
+			],
+			consent: true,
+			data,
+			wards: [],
+			centers: [A],
+			radiusKm: 0.5,
+		});
+		expect(result.observedFrom).toBe("2026-12-01");
+		expect(result.observedTo).toBe("2026-12-14");
+		expect(result.eligible).toBe(5);
+		// The window is a date range, not a per-observation trace.
+		expect(JSON.stringify(result)).not.toContain("2026-12-09");
+	});
+
 	test("the aggregate keeps no place name and no observation id", () => {
 		const result = scopedSurveySamples({
 			observations: enough,
@@ -515,7 +537,12 @@ describe("customers page", () => {
 		const vi = render("vi");
 		expect(vi).toContain("Trường học (mã OSM)");
 		expect(vi).toContain("chỉ là mã OSM school");
+		// The count table always counts all four sources; the map follows the switches.
+		expect(vi).toContain("Bảng này đếm cả bốn nguồn");
+		expect(vi).toContain("phân loại thị trường với du lịch");
 		const en = render("en");
+		expect(en).toContain("counts all four sources above");
+		expect(en).toContain("tourism market category");
 		expect(en).toContain("Schools (OSM kind)");
 		expect(en).toContain("is the OSM school kind only");
 	});

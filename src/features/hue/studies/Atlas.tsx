@@ -91,12 +91,14 @@ const COPY = {
 		roadsMissing:
 			"Chỉ tiêu này đọc lớp đường, mà lớp đó chưa tải. Bấm để tải đúng lớp đường, không tải cả bộ dữ liệu.",
 		scopeHeading: (count: number, limit: number) =>
-			`Địa bàn đang chọn trên bản đồ (${count}/${limit})`,
+			`Phạm vi bản đồ (${count}/${limit} địa bàn)`,
+		scopeNote:
+			"Phạm vi bản đồ quyết định địa bàn nào được tô màu và đọc số. Danh sách 2–3 nơi bên dưới là danh sách quyết định, có lý do, tách khỏi phạm vi này.",
 		scopeEmpty: "Chưa chọn địa bàn nào. Bấm một phường, xã trên bản đồ.",
 		scopeFull:
 			"Đã đủ ba địa bàn trong phạm vi — bỏ bớt một địa bàn trước khi thêm.",
 		removeWardLabel: (name: string) => `Bỏ ${name} khỏi phạm vi`,
-		clearScope: "Bỏ chọn tất cả",
+		clearScope: "Bỏ chọn cả phạm vi",
 		bankHeading: "Hai bờ sông Hương",
 		bankNote:
 			"Nhóm bờ là quy ước nghiên cứu hai phường mỗi bờ, không phải ranh giới công bố và không phải cách gán bờ cho từng điểm. Phường có thể nằm vắt qua sông hoặc kênh.",
@@ -117,7 +119,7 @@ const COPY = {
 		columnGaps: "Nhóm còn thiếu",
 		columnSector: "Nhóm trội",
 		columnAdd: "Chọn",
-		addLabel: (name: string) => `Thêm ${name} vào danh sách chọn`,
+		addLabel: (name: string) => `Thêm ${name} vào danh sách chọn có lý do`,
 		shortlistHeading: "Danh sách chọn 2–3 nơi",
 		shortlistHint:
 			"Thêm tối đa ba nơi và ghi lý do cho từng nơi. Danh sách được giữ trong trình duyệt này để mở lại vẫn còn.",
@@ -195,12 +197,14 @@ const COPY = {
 		roadsMissing:
 			"This metric reads the road layer, which is not loaded. Load only that layer, not the whole dataset.",
 		scopeHeading: (count: number, limit: number) =>
-			`Units selected on the map (${count}/${limit})`,
+			`Map scope (${count}/${limit} units)`,
+		scopeNote:
+			"The map scope decides which units are coloured and read. The list of 2–3 places below is the decision shortlist, with a reason each, and is separate from this scope.",
 		scopeEmpty: "No unit selected yet. Click a ward or commune on the map.",
 		scopeFull:
 			"Three units already in scope — remove one before adding another.",
 		removeWardLabel: (name: string) => `Remove ${name} from the scope`,
-		clearScope: "Clear the selection",
+		clearScope: "Clear the map scope",
 		bankHeading: "The two banks of the Hương",
 		bankNote:
 			"The bank grouping is a research proxy of two wards per bank, not a published boundary and not a per-point bank assignment. A ward polygon can straddle the river or a canal.",
@@ -221,7 +225,7 @@ const COPY = {
 		columnGaps: "Missing groups",
 		columnSector: "Leading group",
 		columnAdd: "Pick",
-		addLabel: (name: string) => `Add ${name} to the shortlist`,
+		addLabel: (name: string) => `Add ${name} to the shortlist of reasons`,
 		shortlistHeading: "Shortlist of 2–3 places",
 		shortlistHint:
 			"Add up to three places and write a reason for each. The list is kept in this browser, so reopening the page keeps it.",
@@ -718,6 +722,7 @@ export function Atlas({
 				<h2 id="hue-atlas-scope">
 					{copy.scopeHeading(scope.wards.length, scopeLimit)}
 				</h2>
+				<p className="hue-hint">{copy.scopeNote}</p>
 				{scope.wards.length ? (
 					<ul className="hue-atlas-chips">
 						{scope.wards.map((code) => {

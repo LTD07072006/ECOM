@@ -19,7 +19,22 @@ import {
 	filterPoints,
 	initialPoints,
 	poiGroup,
+	pointProperties,
 } from "../../src/features/hue/points";
+import {
+	matrixLayerOf,
+	matrixMetricCountOf,
+	matrixMetricIds,
+	matrixMetrics,
+	matrixRows,
+	sharedDefinitions,
+} from "../../src/features/hue/market-metrics";
+import {
+	competitorsWithin,
+	industries,
+} from "../../src/features/hue/competition";
+import { matchesMarketCategory } from "../../src/features/hue/market-categories";
+import { coordinatesOf, distanceKm } from "../../src/features/hue/points";
 import { LocaleProvider } from "../../src/lib/i18n/provider";
 
 const dir = join(import.meta.dir, "../../public/hue");
@@ -264,5 +279,185 @@ describe("map category legend", () => {
 		});
 		expect(html).toContain("Nhóm thị trường");
 		expect(html).toContain("(0)");
+	});
+});
+
+/* ------------------------------------------------- shared market metrics */
+
+/** The two layers the matrix totals need beside the point files above. */
+const boundaries = load("wards.geojson");
+const streets = load("roads.geojson");
+
+/** The POI rows one ward publishes, whichever layer the test reads. */
+function inWard(data: Data, code: string): GeoJSON.Feature[] {
+	return (data.pois?.features ?? []).filter(
+		(feature) => pointProperties(feature).ward === code,
+	);
+}
+
+describe("the four matrix metrics", () => {
+	test("poi, sample, sector competitors and support services, in that order", () => {
+		expect(matrixMetricIds).toEqual(["poi", "sample", "sector", "support"]);
+		expect(matrixMetrics.map((metric) => metric.id)).toEqual([
+			...matrixMetricIds,
+		]);
+		for (const metric of matrixMetrics) {
+			expect(metric.label.vi.trim()).not.toBe("");
+			expect(metric.label.en.trim()).not.toBe("");
+			expect(metric.axis.vi).toContain("10.000 dân");
+			expect(metric.axis.en).toContain("10,000");
+			expect(metric.definition.vi).not.toBe(metric.definition.en);
+		}
+	});
+
+	test("each metric names the layer it reads, so a missing layer stays missing", () => {
+		expect(matrixLayerOf("poi")).toBe("pois");
+		expect(matrixLayerOf("sector")).toBe("pois");
+		expect(matrixLayerOf("support")).toBe("pois");
+		expect(matrixLayerOf("sample")).toBe("companies");
+		expect(matrixRows({ pois: published.pois }, "sample")).toBeNull();
+	});
+
+	test("sector means the four market categories, support the three service groups", () => {
+		const sector = matrixRows(published, "sector") ?? [];
+		const support = matrixRows(published, "support") ?? [];
+		expect(
+			sector.every((feature) =>
+				matchesMarketCategory(pointProperties(feature).kind, [
+					"cafe",
+					"restaurant",
+					"hotel",
+					"tourism",
+				]),
+			),
+		).toBe(true);
+		expect(
+			support.every((feature) =>
+				["education", "lodging", "tourism"].includes(
+					poiGroup(pointProperties(feature).kind),
+				),
+			),
+		).toBe(true);
+		// 318 cafés, 407 restaurants, 151 hotels and 262 tourism rows city-wide.
+		expect(sector).toHaveLength(1138);
+		// Education, lodging and tourism groups: 635 rows.
+		expect(support).toHaveLength(635);
+	});
+
+	test("the published files keep the audited totals", () => {
+		expect(matrixRows(published, "poi")).toHaveLength(2935);
+		expect(
+			(matrixRows(published, "poi") ?? []).filter(
+				(feature) => pointProperties(feature).name !== "",
+			),
+		).toHaveLength(1750);
+		expect(matrixRows(published, "sample")).toHaveLength(968);
+		expect(boundaries.features).toHaveLength(40);
+		expect(streets.features).toHaveLength(30444);
+		const sites = matrixRows(published, "sample") ?? [];
+		expect(
+			sites.filter(
+				(feature) => feature.properties?.siteType === "overture-place",
+			),
+		).toHaveLength(951);
+		expect(
+			sites.filter((feature) => feature.properties?.siteType === "osm-company"),
+		).toHaveLength(17);
+		// 970 rows minus the two OSM rows flagged for review.
+		expect(
+			published.companies?.features.filter(
+				(feature) => pointProperties(feature).sample === false,
+			),
+		).toHaveLength(2);
+	});
+
+	test("a review row is never a business site and no row is a legal entity", () => {
+		const sites = published.companies?.features ?? [];
+		const review = sites.filter(
+			(feature) => pointProperties(feature).sample === false,
+		);
+		for (const feature of review)
+			expect(matrixMetricCountOf("sample", feature)).toBe(false);
+		expect(sharedDefinitions.vi.legalEntity).toContain("pháp nhân");
+		expect(sharedDefinitions.en.legalEntity).toContain("legal entity");
+	});
+
+	test("Thuận Hóa: 977 POI rows, 636 named, 235 sample sites", () => {
+		const rows = inWard(published, "19789");
+		expect(rows).toHaveLength(977);
+		expect(
+			rows.filter((feature) => pointProperties(feature).name !== ""),
+		).toHaveLength(636);
+		expect(
+			(published.companies?.features ?? []).filter(
+				(feature) =>
+					pointProperties(feature).ward === "19789" &&
+					pointProperties(feature).sample !== false,
+			),
+		).toHaveLength(235);
+	});
+});
+
+describe("tourism: one rule, two taxonomies", () => {
+	test("the market category adds museums and landmarks to the tourism group", () => {
+		const points = published.pois?.features ?? [];
+		const category = points.filter((feature) =>
+			matchesMarketCategory(pointProperties(feature).kind, ["tourism"]),
+		);
+		const group = points.filter(
+			(feature) => poiGroup(pointProperties(feature).kind) === "tourism",
+		);
+		expect(category).toHaveLength(262);
+		expect(group).toHaveLength(236);
+	});
+
+	test("Mọt's 1 km circle: 21 category points, 20 group points, one museum row", () => {
+		const centre = { lon: 107.5983449, lat: 16.4695754 };
+		const radiusKm = 1;
+		// The competitor rule every table and the AI use: the market category.
+		const counted = competitorsWithin(published, "tourism", centre, radiusKm);
+		expect(counted).toHaveLength(21);
+		const group = (published.pois?.features ?? []).filter((feature) => {
+			if (poiGroup(pointProperties(feature).kind) !== "tourism") return false;
+			const coordinates = coordinatesOf(feature);
+			return (
+				coordinates !== null && distanceKm(centre, coordinates) <= radiusKm
+			);
+		});
+		expect(group).toHaveLength(20);
+		const extra = counted.filter(
+			(feature) => !group.some((row) => pointProperties(row).id === feature.id),
+		);
+		expect(extra.map((feature) => feature.id)).toEqual(["way/118540998"]);
+		expect(extra[0].kind).toBe("museum");
+		// 979.49 m: inside the circle, so not a rounding bound either way.
+		expect(extra[0].distanceKm).toBeCloseTo(0.97949, 4);
+	});
+
+	test("a museum is a sector competitor, never a support service", () => {
+		const museum = {
+			type: "Feature",
+			properties: { id: "way/1", name: "", kind: "museum", ward: "19789" },
+			geometry: { type: "Point", coordinates: [107.5, 16.4] },
+		} as GeoJSON.Feature;
+		expect(matrixMetricCountOf("sector", museum)).toBe(true);
+		expect(matrixMetricCountOf("support", museum)).toBe(false);
+		// The industry list keeps the tourism category this module counts.
+		expect(industries).toContain("tourism");
+	});
+});
+
+describe("shared definitions", () => {
+	test("both locales state the count rules and the population split", () => {
+		const vi = sharedDefinitions.vi;
+		const en = sharedDefinitions.en;
+		expect(vi.coverage).toContain("không phải độ tin cậy");
+		expect(en.coverage).toContain("not confidence");
+		expect(vi.population).toContain("niên giám");
+		expect(vi.population).toContain("hồ sơ sắp xếp");
+		expect(en.population).toContain("Yearbook");
+		expect(en.population).toContain("reorganisation");
+		expect(vi.screening).toContain("sàng lọc");
+		expect(en.screening).toContain("neutral screen");
 	});
 });

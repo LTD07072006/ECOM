@@ -30,6 +30,12 @@ import {
 	topCompanyKinds,
 	topWards,
 } from "./hue-analytics";
+import {
+	type MatrixMetricId,
+	matrixMetric,
+	matrixMetrics,
+	sharedDefinitions,
+} from "./market-metrics";
 import type { Data } from "./model";
 import type { Coordinates } from "./points";
 import { bankComparison } from "./river";
@@ -62,10 +68,9 @@ const copy = {
 		companyFilter: "lọc bản đồ theo nhóm ngành này",
 		scatterTitle: "Ma trận cơ hội 40 phường, xã",
 		scatterNote:
-			"Hai đường trung vị chia bốn góc: đông dân mà ít điểm bán là cửa mở, đông dân và nhiều điểm là lõi bão hòa. Bờ Bắc, Bờ Nam là bốn phường của nghiên cứu hai bờ, không phải ranh giới sông.",
+			"Hai đường trung vị chia bốn góc: đông dân mà ít điểm theo chỉ tiêu đang chọn là cửa mở, đông dân và nhiều điểm là lõi bão hòa. Bờ Bắc, Bờ Nam là bốn phường của nghiên cứu hai bờ, không phải ranh giới sông.",
+		matrixGroup: "Chỉ tiêu trục dọc",
 		axisDensity: "Mật độ dân số (người/km²)",
-		axisPer10k: "Điểm bán trên 10.000 dân",
-		per10kUnit: "điểm/10.000 dân",
 		bubbleSize: "Dân số phường",
 		regionNorth: "Bờ Bắc",
 		regionSouth: "Bờ Nam",
@@ -107,10 +112,9 @@ const copy = {
 		companyFilter: "filter the map to this sector",
 		scatterTitle: "Ward and commune opportunity matrix",
 		scatterNote:
-			"Two medians split four corners: many residents and few places is the opening, many of both is the saturated core. North and South bank are the four wards of the two-bank study, not a river boundary.",
+			"Two medians split four corners: many residents and few points on the selected metric is the opening, many of both is the saturated core. North and South bank are the four wards of the two-bank study, not a river boundary.",
+		matrixGroup: "Vertical axis metric",
 		axisDensity: "Population density (people/km²)",
-		axisPer10k: "Places per 10,000 residents",
-		per10kUnit: "places per 10,000 residents",
 		bubbleSize: "Ward population",
 		regionNorth: "North bank",
 		regionSouth: "South bank",
@@ -170,6 +174,8 @@ export function HueAnalyticsDeck({
 	const text = copy[locale];
 	const titleId = useId();
 	const [metric, setMetric] = useState<DeckMetricKey>("population");
+	/** The vertical axis of the matrix: one recorded metric at a time. */
+	const [matrixMode, setMatrixMode] = useState<MatrixMetricId>("poi");
 	/** The ward the reader is pointing at, so both ward charts agree. */
 	const [hovered, setHovered] = useState<string | null>(null);
 
@@ -183,7 +189,11 @@ export function HueAnalyticsDeck({
 	const structure = useMemo(() => poiStructure(raw), [raw]);
 	const sectors = useMemo(() => companyKindCounts(raw), [raw]);
 	const topSectors = useMemo(() => topCompanyKinds(raw, 10), [raw]);
-	const grid = useMemo(() => opportunityPoints(raw), [raw]);
+	const grid = useMemo(
+		() => opportunityPoints(raw, matrixMode),
+		[raw, matrixMode],
+	);
+	const matrixActive = matrixMetric(matrixMode);
 	const banks = useMemo(() => bankComparison(raw), [raw]);
 	const activeMetric = deckMetric(metric);
 
@@ -456,6 +466,23 @@ export function HueAnalyticsDeck({
 
 				<section className="hue-deck-card hue-deck-scatter">
 					<h3>{text.scatterTitle}</h3>
+					<div
+						className="hue-deck-metrics"
+						role="group"
+						aria-label={text.matrixGroup}
+					>
+						{matrixMetrics.map((entry) => (
+							<button
+								key={entry.id}
+								type="button"
+								aria-pressed={entry.id === matrixMode}
+								title={entry.definition[locale]}
+								onClick={() => setMatrixMode(entry.id)}
+							>
+								{entry.label[locale]}
+							</button>
+						))}
+					</div>
 					{measured.length &&
 					medianDensity !== null &&
 					medianPer10k !== null ? (
@@ -542,7 +569,7 @@ export function HueAnalyticsDeck({
 									y={12}
 									textAnchor="start"
 								>
-									{text.axisPer10k}
+									{matrixActive.axis[locale]}
 								</text>
 								<text
 									className="hue-deck-quadrant"
@@ -585,7 +612,7 @@ export function HueAnalyticsDeck({
 										medianDensity,
 										medianPer10k,
 									);
-									const label = `${point.name}: ${number(density)} /km², ${number(per10k, 1)} ${text.per10kUnit}, ${quadrantLabel[quadrant]} — ${text.pickWard}`;
+									const label = `${point.name}: ${number(density)} /km², ${number(per10k, 1)} ${matrixActive.axis[locale]}, ${quadrantLabel[quadrant]} — ${text.pickWard}`;
 									return (
 										<g
 											key={point.code}
@@ -609,7 +636,7 @@ export function HueAnalyticsDeck({
 								})}
 							</svg>
 							<p className="hue-deck-note">
-								{`${text.bubbleSize} · ${text.scatterNote}`}
+								{`${text.bubbleSize} · ${matrixActive.definition[locale]} ${sharedDefinitions[locale].screening} ${sharedDefinitions[locale].coverage}`}
 							</p>
 						</>
 					) : (

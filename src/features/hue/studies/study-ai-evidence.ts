@@ -51,6 +51,7 @@ const nf = (locale: Locale) =>
 	});
 
 import { matchesIndustry } from "../competition";
+import { sharedDefinitions } from "../market-metrics";
 const labels = ["A", "B", "C"];
 
 /* ------------------------------------------------------------------ centres */
@@ -367,10 +368,16 @@ function citationsFor(page: StudyAiPage, locale: Locale): StudyAiCitation[] {
 
 function limitsFor(locale: Locale, totals: StudyAiTotals): string[] {
 	const n = nf(locale);
+	const shared = sharedDefinitions[locale];
 	return locale === "vi"
 		? [
 				`Phép đếm dùng ảnh chụp công bố: ${n.format(totals.pois)} POI (${n.format(totals.namedPois)} có tên); ${n.format(totals.companySample)} dòng công ty đã duyệt, ${n.format(totals.companyReview)} dòng chờ rà soát không tính; ${n.format(totals.wards)} đơn vị hành chính.`,
-				"Mỗi POI là một vị trí nguồn, không phải doanh nghiệp đăng ký hay pháp nhân.",
+				shared.poi,
+				shared.sample,
+				shared.legalEntity,
+				shared.tourism,
+				shared.coverage,
+				shared.population,
 				"Vòng tròn là bán kính đo trên mặt đất, không phải thời gian đi đường và không phải ranh giới phường.",
 				"Số trong vòng tròn tính cả mốc; không cộng hai vòng chồng nhau.",
 				"Dân số và diện tích chỉ có theo đơn vị hành chính, không suy ra cho vòng tròn.",
@@ -378,7 +385,12 @@ function limitsFor(locale: Locale, totals: StudyAiTotals): string[] {
 			]
 		: [
 				`Counts use the published snapshot: ${n.format(totals.pois)} POIs (${n.format(totals.namedPois)} named); ${n.format(totals.companySample)} approved company rows, ${n.format(totals.companyReview)} rows under review excluded; ${n.format(totals.wards)} administrative units.`,
-				"A POI is one source position, never a registered business or a legal entity.",
+				shared.poi,
+				shared.sample,
+				shared.legalEntity,
+				shared.tourism,
+				shared.coverage,
+				shared.population,
 				"A circle is a measured ground radius, not a drive time and not a ward boundary.",
 				"Circle counts include the anchor point; overlapping circles are never added together.",
 				"Population and area exist only per administrative unit and are never scaled onto a circle.",

@@ -51,7 +51,7 @@ const copy = {
 		mapLabel: "Bản đồ hai tâm khảo sát và điểm cùng ngành",
 		industryLabel: "Ngành đối thủ",
 		industryNote:
-			"Đối thủ nhận diện bằng mã loại OSM (cafe, restaurant, hotel, school) hoặc nhóm du lịch; tên điểm không được dùng để suy đoán.",
+			"Bộ lọc đang áp: ngành đối thủ nhận diện bằng mã loại OSM, hoặc bằng phân loại thị trường với du lịch (gồm bảo tàng, di tích). Tên điểm không được đọc.",
 		radiusLegend: "Bán kính phân tích",
 		radiusNote:
 			"Bốn mức đề xuất cho một cụm phố: 500 m, 1 km, 2 km, 5 km. Mọi bảng dưới tính đúng bán kính đang chọn.",
@@ -98,6 +98,8 @@ const copy = {
 		noFootfall:
 			"Chưa có số khách, lưu lượng qua lại hay doanh thu. Mọi con số dưới đây là điểm ghi nhận trong một vòng tròn.",
 		countsHeading: "Đếm điểm trong vòng bán kính theo từng tâm",
+		countsNote:
+			"Bảng này đếm cả bốn nguồn ở trên, không phụ thuộc công tắc. Bản đồ chỉ vẽ các nguồn đang bật, nên số trên bản đồ có thể nhỏ hơn tổng trong bảng.",
 		thCenter: "Tâm",
 		thRadius: "Bán kính",
 		thArea: "Diện tích",
@@ -109,7 +111,7 @@ const copy = {
 		gapsNote:
 			"0 nghĩa là không có điểm nào của ngành đó được ghi trong vòng — không chứng minh ngành vắng trên thực địa. Ô trống là thiếu lớp POI.",
 		gapsCriterion:
-			"Mỗi hàng ở bảng này đếm theo quy tắc đối thủ chung: mã loại OSM, hoặc nhóm du lịch. Vì vậy “Trường học” ở đây chỉ là mã OSM school, còn cột “Trường học” ở bảng đếm phía trên tính cả nhóm POI giáo dục (đại học, cao đẳng, mẫu giáo, thư viện…). Hai số khác nhau là do hai cách lọc, không phải mâu thuẫn.",
+			"Mỗi hàng ở bảng này đếm theo quy tắc đối thủ chung: mã loại OSM, hoặc phân loại thị trường du lịch. Vì vậy “Trường học” ở đây chỉ là mã OSM school, còn cột “Trường học” ở bảng đếm phía trên tính cả nhóm POI giáo dục (đại học, cao đẳng, mẫu giáo, thư viện…). Hai số khác nhau là do hai cách lọc, không phải mâu thuẫn.",
 		gapMissing: "Thiếu lớp",
 		gapZero: "0 ghi nhận",
 		thIndustry: "Ngành",
@@ -141,13 +143,17 @@ const copy = {
 		samplesNote:
 			"Chỉ quan sát đã xác minh, đã đồng ý lưu cục bộ, đúng phường và đúng vòng bán kính. Không có tên người trả lời, không có tên quán, không định vị ai. Mẫu tự chọn không đại diện cho khách Huế.",
 		samplesEligible: (n: number) => `${n} quan sát hợp lệ trong phạm vi này.`,
+		samplesWindow: (from: string, to: string) =>
+			`Quan sát từ ${from} đến ${to}. Cỡ mẫu và thời điểm quan sát không phải nhu cầu thị trường, cũng không phải tần suất bán.`,
+		samplesWindowSingle: (day: string) =>
+			`Quan sát ngày ${day}. Cỡ mẫu và thời điểm quan sát không phải nhu cầu thị trường, cũng không phải tần suất bán.`,
 	},
 	en: {
 		panelHeading: "Centres, industry and point layers",
 		mapLabel: "Map of the two survey centres and the same-industry points",
 		industryLabel: "Competitor industry",
 		industryNote:
-			"Competitors are recognised by OSM kind code, or by the tourism category; a point's name is never used to guess.",
+			"The active filter: a competitor is recognised by OSM kind code, or by the tourism market category (museums and landmarks included). A point's name is never read.",
 		radiusLegend: "Analysis radius",
 		radiusNote:
 			"Four radii for a street cluster: 500 m, 1 km, 2 km, 5 km. Every table below uses the radius you pick.",
@@ -195,6 +201,8 @@ const copy = {
 		noFootfall:
 			"No visitor count, passing traffic or revenue. Every figure below is a recorded point inside one circle.",
 		countsHeading: "Points inside the radius, per centre",
+		countsNote:
+			"This table counts all four sources above, whatever the switches say. The map draws only the sources switched on, so its figure can be smaller than the table's total.",
 		thCenter: "Centre",
 		thRadius: "Radius",
 		thArea: "Area",
@@ -206,7 +214,7 @@ const copy = {
 		gapsNote:
 			"A zero means no point of that industry is recorded in the circle — it does not prove the industry is absent on the ground. An empty cell is a missing POI layer.",
 		gapsCriterion:
-			"Every row here follows the shared competitor rule: an OSM kind code, or the tourism category. So “Schools” here is the OSM school kind only, while the “Schools” column in the count table above counts the whole education POI group (universities, colleges, kindergartens, libraries…). The two figures differ by filter, not by contradiction.",
+			"Every row here follows the shared competitor rule: an OSM kind code, or the tourism market category. So “Schools” here is the OSM school kind only, while the “Schools” column in the count table above counts the whole education POI group (universities, colleges, kindergartens, libraries…). The two figures differ by filter, not by contradiction.",
 		gapMissing: "Missing layer",
 		gapZero: "0 recorded",
 		thIndustry: "Industry",
@@ -238,6 +246,10 @@ const copy = {
 		samplesNote:
 			"Only verified observations, kept with local consent, matching both the ward and the circle. No respondent name, no venue name, nobody located. A self-selected sample does not represent Huế's customers.",
 		samplesEligible: (n: number) => `${n} eligible observations in this scope.`,
+		samplesWindow: (from: string, to: string) =>
+			`Observed from ${from} to ${to}. Sample size and observation dates are not market demand, nor a sales frequency.`,
+		samplesWindowSingle: (day: string) =>
+			`Observed on ${day}. Sample size and observation date are not market demand, nor a sales frequency.`,
 	},
 } as const;
 
@@ -611,6 +623,7 @@ export function Customers({
 
 			<section className="study-section">
 				<h2>{c.countsHeading}</h2>
+				<p className="hue-customers-note">{c.countsNote}</p>
 				<div className="study-table">
 					<table className="hue-customers-table">
 						<thead>
@@ -779,6 +792,13 @@ function SampleBlock({
 		<>
 			<p className="hue-customers-note">
 				{c.samplesEligible(samples.eligible)}
+			</p>
+			<p className="hue-customers-note">
+				{samples.observedFrom === null || samples.observedTo === null
+					? null
+					: samples.observedFrom === samples.observedTo
+						? c.samplesWindowSingle(samples.observedFrom)
+						: c.samplesWindow(samples.observedFrom, samples.observedTo)}
 			</p>
 			<div className="study-table">
 				<table className="hue-customers-table">
