@@ -13,6 +13,7 @@ import {
 	legalWorkflowIssue,
 	noLicence,
 	populationProvenance,
+	publishedQuality,
 } from "../../src/features/hue/legal-subset";
 import type { Data } from "../../src/features/hue/model";
 import type { Locale } from "../../src/lib/i18n/locale";
@@ -283,6 +284,36 @@ describe("population provenance", () => {
 });
 
 describe("published files", () => {
+	test("quality covers published points, not only the empty legal subset", () => {
+		const layer = (key: string) =>
+			JSON.parse(readFileSync(join(root, `public/hue/${key}.geojson`), "utf8"));
+		const data = {
+			wards: layer("wards"),
+			pois: layer("pois"),
+			companies: layer("companies"),
+		};
+		expect(publishedQuality({})).toBeNull();
+		const q = publishedQuality(data);
+		if (!q) throw Error("Missing published snapshot");
+		expect(q.rows).toHaveLength(40);
+		expect(q.total).toEqual([2935, 968, 2344, 951, 7, 0, 2]);
+		expect(q.rows.filter((row) => row.values[1] > 0)).toHaveLength(35);
+		expect(q.csv.split("\r\n")).toHaveLength(41);
+	});
+	test("reject malformed grants, coordinates and identifiers", () => {
+		const data = { companies: collection([legalRow]) };
+		expect(
+			legalSubset(data, { ...grantedLicence, workflow: "other" }).rows,
+		).toHaveLength(0);
+		for (const bad of [
+			point({ ...legalRow.properties, name: "" }),
+			point({ ...legalRow.properties }, 190),
+			point({ ...legalRow.properties, accuracyM: -1 }),
+		])
+			expect(
+				legalSubset({ companies: collection([bad]) }, grantedLicence).rows,
+			).toHaveLength(0);
+	});
 	test("no verified legal entity ships today", () => {
 		const companies = JSON.parse(
 			readFileSync(join(root, "public/hue/companies.geojson"), "utf8"),

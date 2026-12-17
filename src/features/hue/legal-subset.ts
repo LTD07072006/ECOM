@@ -87,8 +87,6 @@ export const noLicence: LegalLicence = {
 export type LegalVerification = "verified" | "review" | "unverified";
 
 export type LegalRow = {
-	/** The feature the row came from, so a click can select that exact point. */
-	feature: GeoJSON.Feature;
 	id: string;
 	name: string;
 	/** Null unless the grant permits publishing it. */
@@ -165,6 +163,7 @@ function coordinatesOf(
 	const [lon, lat] = feature.geometry.coordinates;
 	if (typeof lon !== "number" || typeof lat !== "number") return null;
 	if (!Number.isFinite(lon) || !Number.isFinite(lat)) return null;
+	if (Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
 	return { lat, lon };
 }
 
@@ -184,7 +183,13 @@ export function legalSubset(
 	const rows: LegalRow[] = [];
 	const excluded = emptyExclusions();
 	for (const feature of data.companies?.features ?? []) {
-		if (!licence.redistribution) {
+		if (
+			!licence.redistribution ||
+			licence.accessRight !== "public" ||
+			licence.workflow !== legalImportWorkflow ||
+			!isoDateOf(licence.grantedOn) ||
+			!licence.sourceUrl?.startsWith("https://")
+		) {
 			excluded.licence += 1;
 			continue;
 		}
@@ -208,8 +213,22 @@ export function legalSubset(
 			continue;
 		}
 		const props = pointProperties(feature);
+		const accuracyM = numberOrNull(raw.accuracyM) ?? numberOrNull(raw.accuracy);
+		if (
+			!text(raw.id) ||
+			!text(raw.name) ||
+			!text(raw.industry) ||
+			!text(raw.source) ||
+			!/^\d{5}$/.test(props.ward) ||
+			(data.wards &&
+				!data.wards.features.some((w) => w.properties?.code === props.ward)) ||
+			accuracyM === null ||
+			accuracyM < 0
+		) {
+			excluded.workflow++;
+			continue;
+		}
 		rows.push({
-			feature,
 			id: props.id,
 			name: props.name,
 			taxCode: licence.taxPermitted ? text(raw.taxCode) || null : null,
@@ -218,7 +237,7 @@ export function legalSubset(
 			ward: props.ward,
 			lat: point.lat,
 			lon: point.lon,
-			accuracyM: numberOrNull(raw.accuracyM) ?? numberOrNull(raw.accuracy),
+			accuracyM,
 			source: props.source ?? "",
 			verifiedDate,
 			verification: "verified",
@@ -254,7 +273,7 @@ export type LegalAudit = {
 };
 
 /** Five decimals is ~1.1 m; below that two rows are the same pin, not two sites. */
-function coordinateKey(row: LegalRow): string {
+function coordinateKey(row: { lat: number; lon: number }): string {
 	return `${row.lat.toFixed(5)},${row.lon.toFixed(5)}`;
 }
 
@@ -307,6 +326,48 @@ export function legalAudit(subset: LegalSubset, data: Data): LegalAudit {
 }
 
 /** The fields the CSV writes, in order; a gated field is simply absent. */
+export function publishedQuality(data: Data) {
+	if (!data.wards || !data.pois || !data.companies) return null;
+	const rows = data.wards.features.map((w) => {
+		const { code, name } = featureProperties(w);
+		return {
+			code: code ?? "",
+			name: name ?? "",
+			values: [0, 0, 0, 0, 0, 0, 0],
+		};
+	});
+	const byCode = new Map(rows.map((row) => [row.code, row.values]));
+	for (const [layer, collection] of [data.pois, data.companies].entries()) {
+		const seen = new Set<string>();
+		for (const feature of collection.features) {
+			const p = pointProperties(feature),
+				counts = byCode.get(p.ward);
+			if (!counts) continue;
+			if (!p.sample) {
+				counts[6]++;
+				continue;
+			}
+			counts[layer]++;
+			if (!p.address?.trim()) counts[layer + 2]++;
+			const point = coordinatesOf(feature);
+			if (!point) continue;
+			const key = coordinateKey(point);
+			if (seen.has(key)) counts[layer + 4]++;
+			seen.add(key);
+		}
+	}
+	const total = Array.from({ length: 7 }, (_, i) =>
+		rows.reduce((sum, r) => sum + r.values[i], 0),
+	);
+	const csv = [
+		"code,ward,poi,sites,poi_missing_address,sites_missing_address,poi_repeat_5dp,sites_repeat_5dp,review",
+		...rows.map((r) =>
+			[csvCell(r.code), csvCell(r.name), ...r.values].join(","),
+		),
+	].join("\r\n");
+	return { rows, total, csv };
+}
+
 export function legalCsvFields(taxPermitted: boolean): string[] {
 	const fields: string[] = ["id", "name"];
 	if (taxPermitted) fields.push("tax_code");
@@ -334,6 +395,7 @@ export function legalSubsetCsv(
 	subset: LegalSubset,
 	{ taxPermitted }: { taxPermitted: boolean },
 ): string {
+	taxPermitted = taxPermitted && subset.licence.taxPermitted;
 	const lines = subset.rows.map((row) => {
 		const cells: string[] = [csvCell(row.id), csvCell(row.name)];
 		if (taxPermitted) cells.push(csvCell(row.taxCode ?? ""));

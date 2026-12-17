@@ -15,6 +15,7 @@ import {
 	legalSubsetCsv,
 	noLicence,
 	populationProvenance,
+	publishedQuality,
 } from "./legal-subset";
 import type { Data } from "./model";
 
@@ -264,6 +265,27 @@ export function LegalSubset({
 	);
 	const subset = useMemo(() => legalSubset(data, licence), [data, licence]);
 	const audit = useMemo(() => legalAudit(subset, data), [subset, data]);
+	const quality = useMemo(() => publishedQuality(data), [data]);
+	const vi = locale === "vi";
+	const columns = vi
+		? [
+				"POI",
+				"Cơ sở mẫu",
+				"POI thiếu địa chỉ",
+				"Cơ sở thiếu địa chỉ",
+				"POI trùng vị trí",
+				"Cơ sở trùng vị trí",
+				"Chờ rà soát",
+			]
+		: [
+				"POIs",
+				"Sample sites",
+				"POIs without address",
+				"Sites without address",
+				"Repeat POI pins",
+				"Repeat site pins",
+				"In review",
+			];
 	const taxPermitted = licence.taxPermitted;
 	const coverage = audit.wardsTotal
 		? formatPercent(locale, audit.wardsCovered / audit.wardsTotal)
@@ -287,273 +309,348 @@ export function LegalSubset({
 	}, [subset, taxPermitted]);
 
 	return (
-		<section className="hue-legal" aria-labelledby="hue-legal-heading">
-			<div className="hue-legal-head">
-				<h2 id="hue-legal-heading">{text.heading}</h2>
-				<p className="hue-hint">{text.lede}</p>
-			</div>
+		<details className="hue-legal">
+			<summary>
+				{vi
+					? "Chất lượng dữ liệu và pháp nhân đã xác minh"
+					: "Data quality and verified legal entities"}
+			</summary>
+			{quality ? (
+				<>
+					<p>
+						© OpenStreetMap contributors · ODbL 1.0 · 2026-12-03 / Overture Maps
+						Foundation · CDLA Permissive 2.0 · 2026-11-18
+					</p>
+					<p>
+						{vi
+							? "Toàn thành phố, không theo bộ lọc. Đếm bản ghi sau cùng vị trí trong từng lớp (5 chữ số thập phân), không tự gộp."
+							: "Citywide, before filters. Repeat pins count subsequent records per layer (5 decimal places), without merging."}
+					</p>
+					<div className="hue-legal-scroll">
+						<table className="hue-legal-wards">
+							<caption>
+								{vi ? "Số phường/xã có dữ liệu" : "Wards with records"}: POI{" "}
+								{quality.rows.filter((r) => r.values[0] > 0).length}/
+								{quality.rows.length} · {columns[1]}{" "}
+								{quality.rows.filter((r) => r.values[1] > 0).length}/
+								{quality.rows.length}
+							</caption>
+							<thead>
+								<tr>
+									<th scope="col">{text.colWard}</th>
+									{columns.map((label) => (
+										<th key={label} scope="col">
+											{label}
+										</th>
+									))}
+								</tr>
+							</thead>
+							<tbody>
+								{[
+									{
+										code: "total",
+										name: vi ? "Tổng" : "Total",
+										values: quality.total,
+									},
+									...quality.rows,
+								].map((row) => (
+									<tr key={row.code}>
+										<th scope="row">{row.name}</th>
+										{row.values.map((value, i) => (
+											<td key={columns[i]}>{number(value)}</td>
+										))}
+									</tr>
+								))}
+							</tbody>
+						</table>
+					</div>
+					<a
+						download="hue-quality.csv"
+						href={`data:text/csv;charset=utf-8,${encodeURIComponent(quality.csv)}`}
+					>
+						{vi ? "Tải bảng chất lượng CSV" : "Download quality CSV"}
+					</a>
+				</>
+			) : (
+				<p>
+					{vi ? "Chưa đủ lớp để đối chiếu." : "Not all layers are available."}
+				</p>
+			)}
+			<details>
+				<summary>{text.heading}</summary>
+				<div className="hue-legal-head">
+					<h2 id="hue-legal-heading">{text.heading}</h2>
+					<p className="hue-hint">{text.lede}</p>
+				</div>
 
-			<p
-				className="hue-legal-status"
-				role="status"
-				data-empty={audit.rows === 0}
-			>
-				{licence.redistribution && licence.grantedOn
-					? text.statusGranted(dateLabel(licence.grantedOn))
-					: text.statusEmpty}
-			</p>
+				<p
+					className="hue-legal-status"
+					role="status"
+					data-empty={audit.rows === 0}
+				>
+					{licence.redistribution && licence.grantedOn
+						? text.statusGranted(dateLabel(licence.grantedOn))
+						: text.statusEmpty}
+				</p>
 
-			<div className="hue-legal-split">
-				<section aria-labelledby="hue-legal-licence-heading">
-					<h3 id="hue-legal-licence-heading">{text.licenceHeading}</h3>
-					<dl className="hue-legal-facts">
-						<div>
-							<dt>{text.workflow}</dt>
-							<dd>
-								<code>{legalImportWorkflow}</code>
-							</dd>
-						</div>
-						<div>
-							<dt>{text.accessRight}</dt>
-							<dd>{text.accessRights[licence.accessRight]}</dd>
-						</div>
-						<div>
-							<dt>{text.redistribution}</dt>
-							<dd>{licence.redistribution ? text.granted : text.notGranted}</dd>
-						</div>
-						<div>
-							<dt>{text.taxPermission}</dt>
-							<dd>{licence.taxPermitted ? text.granted : text.notGranted}</dd>
-						</div>
-						<div>
-							<dt>{text.source}</dt>
-							<dd>
-								{licence.sourceUrl ? (
-									<a href={licence.sourceUrl}>{licence.sourceUrl}</a>
-								) : (
-									text.none
-								)}
-							</dd>
-						</div>
-					</dl>
-				</section>
+				<div className="hue-legal-split">
+					<section aria-labelledby="hue-legal-licence-heading">
+						<h3 id="hue-legal-licence-heading">{text.licenceHeading}</h3>
+						<dl className="hue-legal-facts">
+							<div>
+								<dt>{text.workflow}</dt>
+								<dd>
+									<code>{legalImportWorkflow}</code>
+								</dd>
+							</div>
+							<div>
+								<dt>{text.accessRight}</dt>
+								<dd>{text.accessRights[licence.accessRight]}</dd>
+							</div>
+							<div>
+								<dt>{text.redistribution}</dt>
+								<dd>
+									{licence.redistribution ? text.granted : text.notGranted}
+								</dd>
+							</div>
+							<div>
+								<dt>{text.taxPermission}</dt>
+								<dd>{licence.taxPermitted ? text.granted : text.notGranted}</dd>
+							</div>
+							<div>
+								<dt>{text.source}</dt>
+								<dd>
+									{licence.sourceUrl ? (
+										<a href={licence.sourceUrl}>{licence.sourceUrl}</a>
+									) : (
+										text.none
+									)}
+								</dd>
+							</div>
+						</dl>
+					</section>
 
-				<section aria-labelledby="hue-legal-quality-heading">
-					<h3 id="hue-legal-quality-heading">{text.qualityHeading}</h3>
-					<dl className="hue-legal-facts">
-						<div>
-							<dt>{text.rows}</dt>
-							<dd>{number(audit.rows)}</dd>
-						</div>
-						<div>
-							<dt>{text.coverage}</dt>
-							<dd>
+					<section aria-labelledby="hue-legal-quality-heading">
+						<h3 id="hue-legal-quality-heading">{text.qualityHeading}</h3>
+						<dl className="hue-legal-facts">
+							<div>
+								<dt>{text.rows}</dt>
+								<dd>{number(audit.rows)}</dd>
+							</div>
+							<div>
+								<dt>{text.coverage}</dt>
+								<dd>
+									{text.wardsCaption(
+										number(audit.wardsCovered),
+										number(audit.wardsTotal),
+										coverage,
+									)}
+								</dd>
+							</div>
+							<div>
+								<dt>{text.missingAddress}</dt>
+								<dd>{number(audit.missingAddress)}</dd>
+							</div>
+							<div>
+								<dt>{text.duplicates}</dt>
+								<dd>
+									{number(audit.duplicateGroups)}
+									{audit.duplicateRows > 0
+										? ` · ${text.duplicateRows(number(audit.duplicateRows))}`
+										: ""}
+								</dd>
+							</div>
+							<div>
+								<dt>{text.review}</dt>
+								<dd>
+									{number(audit.reviewCandidates)}
+									<span className="hue-legal-hint">
+										{text.reviewNote(number(audit.reviewCandidates))}
+									</span>
+								</dd>
+							</div>
+							<div>
+								<dt>{text.verifiedRange}</dt>
+								<dd>
+									{audit.verifiedFrom && audit.verifiedTo
+										? `${dateLabel(audit.verifiedFrom)} – ${dateLabel(audit.verifiedTo)}`
+										: text.none}
+								</dd>
+							</div>
+							<div>
+								<dt>{text.sources}</dt>
+								<dd>{audit.sources.join(", ") || text.none}</dd>
+							</div>
+						</dl>
+					</section>
+				</div>
+
+				<div className="hue-legal-split">
+					<section aria-labelledby="hue-legal-excluded-heading">
+						<h3 id="hue-legal-excluded-heading">{text.excludedHeading}</h3>
+						<ul className="hue-legal-excluded">
+							{(
+								Object.keys(subset.excluded) as Array<
+									keyof LegalSubsetRows["excluded"]
+								>
+							).map((reason) => (
+								<li key={reason}>
+									<span>{text.excluded[reason]}</span>
+									<span>{number(subset.excluded[reason])}</span>
+								</li>
+							))}
+						</ul>
+					</section>
+
+					<section aria-labelledby="hue-legal-fields-heading">
+						<h3 id="hue-legal-fields-heading">{text.fieldsHeading}</h3>
+						<p className="hue-hint">{text.fieldNote}</p>
+						<ul className="hue-legal-fields">
+							{legalEntityFields.map((field) => (
+								<li key={field} data-gated={gatedFields.has(field)}>
+									<code>{field}</code>
+									{gatedFields.has(field) ? (
+										<span className="hue-legal-hint">
+											{licence.taxPermitted ? text.granted : text.notGranted}
+										</span>
+									) : null}
+								</li>
+							))}
+						</ul>
+						<p className="hue-hint">{text.taxGated}</p>
+					</section>
+				</div>
+
+				<section aria-labelledby="hue-legal-wards-heading">
+					<h3 id="hue-legal-wards-heading">{text.wardsHeading}</h3>
+					<div className="hue-legal-scroll">
+						<table className="hue-legal-wards">
+							<caption>
 								{text.wardsCaption(
 									number(audit.wardsCovered),
 									number(audit.wardsTotal),
 									coverage,
 								)}
-							</dd>
-						</div>
+							</caption>
+							<thead>
+								<tr>
+									<th scope="col">{text.colWard}</th>
+									<th scope="col">{text.colRows}</th>
+								</tr>
+							</thead>
+							<tbody>
+								{audit.wards.map((ward) => (
+									<tr key={ward.code} data-empty={ward.rows === 0}>
+										<th scope="row">
+											{ward.name} <code>{ward.code}</code>
+										</th>
+										<td>
+											{ward.rows > 0 ? number(ward.rows) : text.wardEmpty}
+										</td>
+									</tr>
+								))}
+							</tbody>
+						</table>
+					</div>
+				</section>
+
+				<section aria-labelledby="hue-legal-rows-heading">
+					<div className="hue-legal-rows-head">
+						<h3 id="hue-legal-rows-heading">{text.qualityHeading}</h3>
+						<button
+							type="button"
+							className="hue-legal-csv"
+							onClick={exportCsv}
+							disabled={subset.rows.length === 0}
+						>
+							{text.exportCsv} · {number(subset.rows.length)}
+						</button>
+					</div>
+					<p className="hue-hint">{text.exportHint}</p>
+					<div className="hue-legal-scroll">
+						<table className="hue-legal-rows">
+							<caption>{text.tableCaption(number(subset.rows.length))}</caption>
+							<thead>
+								<tr>
+									<th scope="col">{text.colCompany}</th>
+									{taxPermitted ? <th scope="col">{text.colTax}</th> : null}
+									<th scope="col">{text.colIndustry}</th>
+									<th scope="col">{text.colAddress}</th>
+									<th scope="col">{text.colCoordinates}</th>
+									<th scope="col">{text.colAccuracy}</th>
+									<th scope="col">{text.colVerified}</th>
+								</tr>
+							</thead>
+							<tbody>
+								{subset.rows.length === 0 ? (
+									<tr>
+										<td colSpan={taxPermitted ? 7 : 6}>{text.empty}</td>
+									</tr>
+								) : (
+									subset.rows.map((row) => (
+										<tr key={row.id}>
+											<th scope="row">{row.name || row.id}</th>
+											{taxPermitted ? (
+												<td>{row.taxCode ?? text.none}</td>
+											) : null}
+											<td>{row.industry || text.none}</td>
+											<td>{row.address || text.none}</td>
+											<td>{coordinatesLabel(row)}</td>
+											<td>
+												{row.accuracyM === null
+													? text.none
+													: `${number(row.accuracyM)} m`}
+											</td>
+											<td>{dateLabel(row.verifiedDate)}</td>
+										</tr>
+									))
+								)}
+							</tbody>
+						</table>
+					</div>
+				</section>
+
+				<section aria-labelledby="hue-legal-population-heading">
+					<h3 id="hue-legal-population-heading">{text.provenanceHeading}</h3>
+					<p className="hue-hint">{text.provenanceNote}</p>
+					<dl className="hue-legal-facts">
 						<div>
-							<dt>{text.missingAddress}</dt>
-							<dd>{number(audit.missingAddress)}</dd>
-						</div>
-						<div>
-							<dt>{text.duplicates}</dt>
+							<dt>{text.yearbook}</dt>
 							<dd>
-								{number(audit.duplicateGroups)}
-								{audit.duplicateRows > 0
-									? ` · ${text.duplicateRows(number(audit.duplicateRows))}`
-									: ""}
-							</dd>
-						</div>
-						<div>
-							<dt>{text.review}</dt>
-							<dd>
-								{number(audit.reviewCandidates)}
+								{number(populationProvenance.yearbook.people)} {text.people} ·{" "}
+								{number(populationProvenance.yearbook.areaKm2)} {text.area} ·{" "}
+								{number(populationProvenance.yearbook.density)} {text.density}
 								<span className="hue-legal-hint">
-									{text.reviewNote(number(audit.reviewCandidates))}
+									{populationProvenance.yearbook.source}
 								</span>
 							</dd>
 						</div>
 						<div>
-							<dt>{text.verifiedRange}</dt>
+							<dt>{text.arrangement}</dt>
 							<dd>
-								{audit.verifiedFrom && audit.verifiedTo
-									? `${dateLabel(audit.verifiedFrom)} – ${dateLabel(audit.verifiedTo)}`
-									: text.none}
+								{number(populationProvenance.arrangement.people)} {text.people}{" "}
+								· {number(populationProvenance.arrangement.areaKm2)} {text.area}
+								<span className="hue-legal-hint">
+									{populationProvenance.arrangement.source}
+								</span>
 							</dd>
 						</div>
 						<div>
-							<dt>{text.sources}</dt>
-							<dd>{audit.sources.join(", ") || text.none}</dd>
+							<dt>{text.noConversion}</dt>
+							<dd>{text.provenanceNote}</dd>
 						</div>
 					</dl>
 				</section>
-			</div>
 
-			<div className="hue-legal-split">
-				<section aria-labelledby="hue-legal-excluded-heading">
-					<h3 id="hue-legal-excluded-heading">{text.excludedHeading}</h3>
-					<ul className="hue-legal-excluded">
-						{(
-							Object.keys(subset.excluded) as Array<
-								keyof LegalSubsetRows["excluded"]
-							>
-						).map((reason) => (
-							<li key={reason}>
-								<span>{text.excluded[reason]}</span>
-								<span>{number(subset.excluded[reason])}</span>
-							</li>
+				<section aria-labelledby="hue-legal-limits-heading">
+					<h3 id="hue-legal-limits-heading">{text.limitsHeading}</h3>
+					<ul className="hue-legal-limits">
+						{text.limits.map((limit) => (
+							<li key={limit}>{limit}</li>
 						))}
 					</ul>
 				</section>
-
-				<section aria-labelledby="hue-legal-fields-heading">
-					<h3 id="hue-legal-fields-heading">{text.fieldsHeading}</h3>
-					<p className="hue-hint">{text.fieldNote}</p>
-					<ul className="hue-legal-fields">
-						{legalEntityFields.map((field) => (
-							<li key={field} data-gated={gatedFields.has(field)}>
-								<code>{field}</code>
-								{gatedFields.has(field) ? (
-									<span className="hue-legal-hint">
-										{licence.taxPermitted ? text.granted : text.notGranted}
-									</span>
-								) : null}
-							</li>
-						))}
-					</ul>
-					<p className="hue-hint">{text.taxGated}</p>
-				</section>
-			</div>
-
-			<section aria-labelledby="hue-legal-wards-heading">
-				<h3 id="hue-legal-wards-heading">{text.wardsHeading}</h3>
-				<div className="hue-legal-scroll">
-					<table className="hue-legal-wards">
-						<caption>
-							{text.wardsCaption(
-								number(audit.wardsCovered),
-								number(audit.wardsTotal),
-								coverage,
-							)}
-						</caption>
-						<thead>
-							<tr>
-								<th scope="col">{text.colWard}</th>
-								<th scope="col">{text.colRows}</th>
-							</tr>
-						</thead>
-						<tbody>
-							{audit.wards.map((ward) => (
-								<tr key={ward.code} data-empty={ward.rows === 0}>
-									<th scope="row">
-										{ward.name} <code>{ward.code}</code>
-									</th>
-									<td>{ward.rows > 0 ? number(ward.rows) : text.wardEmpty}</td>
-								</tr>
-							))}
-						</tbody>
-					</table>
-				</div>
-			</section>
-
-			<section aria-labelledby="hue-legal-rows-heading">
-				<div className="hue-legal-rows-head">
-					<h3 id="hue-legal-rows-heading">{text.qualityHeading}</h3>
-					<button
-						type="button"
-						className="hue-legal-csv"
-						onClick={exportCsv}
-						disabled={subset.rows.length === 0}
-					>
-						{text.exportCsv} · {number(subset.rows.length)}
-					</button>
-				</div>
-				<p className="hue-hint">{text.exportHint}</p>
-				<div className="hue-legal-scroll">
-					<table className="hue-legal-rows">
-						<caption>{text.tableCaption(number(subset.rows.length))}</caption>
-						<thead>
-							<tr>
-								<th scope="col">{text.colCompany}</th>
-								{taxPermitted ? <th scope="col">{text.colTax}</th> : null}
-								<th scope="col">{text.colIndustry}</th>
-								<th scope="col">{text.colAddress}</th>
-								<th scope="col">{text.colCoordinates}</th>
-								<th scope="col">{text.colAccuracy}</th>
-								<th scope="col">{text.colVerified}</th>
-							</tr>
-						</thead>
-						<tbody>
-							{subset.rows.length === 0 ? (
-								<tr>
-									<td colSpan={taxPermitted ? 7 : 6}>{text.empty}</td>
-								</tr>
-							) : (
-								subset.rows.map((row) => (
-									<tr key={row.id}>
-										<th scope="row">{row.name || row.id}</th>
-										{taxPermitted ? <td>{row.taxCode ?? text.none}</td> : null}
-										<td>{row.industry || text.none}</td>
-										<td>{row.address || text.none}</td>
-										<td>{coordinatesLabel(row)}</td>
-										<td>
-											{row.accuracyM === null
-												? text.none
-												: `${number(row.accuracyM)} m`}
-										</td>
-										<td>{dateLabel(row.verifiedDate)}</td>
-									</tr>
-								))
-							)}
-						</tbody>
-					</table>
-				</div>
-			</section>
-
-			<section aria-labelledby="hue-legal-population-heading">
-				<h3 id="hue-legal-population-heading">{text.provenanceHeading}</h3>
-				<p className="hue-hint">{text.provenanceNote}</p>
-				<dl className="hue-legal-facts">
-					<div>
-						<dt>{text.yearbook}</dt>
-						<dd>
-							{number(populationProvenance.yearbook.people)} {text.people} ·{" "}
-							{number(populationProvenance.yearbook.areaKm2)} {text.area} ·{" "}
-							{number(populationProvenance.yearbook.density)} {text.density}
-							<span className="hue-legal-hint">
-								{populationProvenance.yearbook.source}
-							</span>
-						</dd>
-					</div>
-					<div>
-						<dt>{text.arrangement}</dt>
-						<dd>
-							{number(populationProvenance.arrangement.people)} {text.people} ·{" "}
-							{number(populationProvenance.arrangement.areaKm2)} {text.area}
-							<span className="hue-legal-hint">
-								{populationProvenance.arrangement.source}
-							</span>
-						</dd>
-					</div>
-					<div>
-						<dt>{text.noConversion}</dt>
-						<dd>{text.provenanceNote}</dd>
-					</div>
-				</dl>
-			</section>
-
-			<section aria-labelledby="hue-legal-limits-heading">
-				<h3 id="hue-legal-limits-heading">{text.limitsHeading}</h3>
-				<ul className="hue-legal-limits">
-					{text.limits.map((limit) => (
-						<li key={limit}>{limit}</li>
-					))}
-				</ul>
-			</section>
-		</section>
+			</details>
+		</details>
 	);
 }
