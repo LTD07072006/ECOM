@@ -244,7 +244,8 @@ test("Huế keeps one canvas and selection while switching a proxied vector styl
 	await expect(page.locator("[data-map-status]")).toHaveCount(0, {
 		timeout: 30000,
 	});
-	await canvas.evaluate((el) => el.setAttribute("data-original", "yes"));
+	await expect(canvas).toHaveClass(/maplibregl-canvas/);
+	expect(tileRequests).toBe(0);
 	const search = page.locator("#hue-search");
 	await search.fill("19753");
 	await page
@@ -257,9 +258,13 @@ test("Huế keeps one canvas and selection while switching a proxied vector styl
 	await expect.poll(() => tileRequests).toBeGreaterThan(0);
 	const credit = page.getByRole("link", { name: /Nền: WeMap/ });
 	await expect(credit).toBeVisible();
+	await expect(canvas).toHaveCount(1);
+	await expect(canvas).toHaveClass(/mapboxgl-canvas/);
 	await toggle.click();
 	await expect(credit).toHaveCount(0);
-	await expect(canvas).toHaveAttribute("data-original", "yes");
+	await expect(canvas).toHaveCount(1);
+	await expect(canvas).toHaveClass(/maplibregl-canvas/);
+	await expect(page.locator("[data-map-status]")).toHaveCount(0);
 	await expect(page.locator(".hue-detail")).toContainText("Phú Xuân");
 });
 

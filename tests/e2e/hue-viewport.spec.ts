@@ -149,7 +149,7 @@ test.describe("Huế desktop 1366x768", () => {
 	}) => {
 		await openHue(page);
 		await expect(
-			page.locator(".hue-map .mapboxgl-ctrl-logo").first(),
+			page.locator(".hue-map .maplibregl-ctrl-logo").first(),
 		).toBeVisible({
 			timeout: 20_000,
 		});
@@ -219,7 +219,7 @@ test.describe("Huế mobile 390x844", () => {
 		page,
 	}) => {
 		await openHue(page);
-		await expect(page.locator(".hue-map .mapboxgl-ctrl-logo")).toBeVisible({
+		await expect(page.locator(".hue-map .maplibregl-ctrl-logo")).toBeVisible({
 			timeout: 20000,
 		});
 		const summary = page.locator(".hue-toolbox > summary");

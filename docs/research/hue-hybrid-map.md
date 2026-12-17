@@ -28,25 +28,18 @@ Trang tài liệu WeMap không có trang điều khoản/ghi công nào để đ
 | Cơ sở | `companies.geojson` | 970 (951 Overture + 19 OSM, 2 chờ duyệt) | ODbL 1.0 + CDLA-Permissive-2.0 |
 | Địa giới | `wards.geojson` (OCHA COD-AB, hiệu lực 18/02/2026) | 40 đa giác | CC BY 3.0 IGO |
 | Đường bao thành phố | `city.geojson` | 1 polygon (đường bao, **không phải mặt nước**) | như trên |
-| Nhà | **không có tệp cục bộ**; chỉ `building` của ô vector WeMap z13–14 | một ô z14 từng giải mã được 2.113 đối tượng kèm `render_height` | ODbL của WeMap/OSM, chưa có văn bản riêng |
+| Nhà | **không có tệp cục bộ**; chỉ `building` của ô vector WeMap z13–14 | một ô z14 từng giải mã được 2.113 đối tượng kèm `render_height` | chưa xác minh quyền tái sử dụng ô WeMap |
 | Nước (sông Hương) | **không có tệp cục bộ**; chỉ lớp `water` của style WeMap | — | như trên |
 
 Quy tắc nguồn và biến đổi đã ghi ở [public/hue/OSM.md](../../public/hue/OSM.md); [CDLA-Permissive-2.0.txt](../../public/hue/CDLA-Permissive-2.0.txt) có trong kho. Độ chi tiết thật của dữ liệu cục bộ: `kind` nhiều nhất là `residential` 18.636, `service` 4.779, `track` 1.766, `footway` 1.178; `surface` trống 27.382/30.444, `asphalt` 1.381, `unpaved` 1.163. Kiệt chỉ nhận diện được qua trường `alley` do bộ nhập gán từ tên/loại — không bao gồm lối không tên.
 
 Giới hạn phía ô: proxy chặn z>14 ([route.ts](../../src/app/api/site-visit/wemap/%5B...asset%5D/route.ts), `hueBasemapMaxZoom = 14` ở [hue-basemap.ts:13](../../src/features/hue/hue-basemap.ts)), trong khi [tài liệu ô vector v2](https://docs.wemap.asia/api-docs/maps/v2/vector-tiles) ghi z0–18. Trên z14 bản đồ phóng đại ô cũ, nên nhà/đường không thêm chi tiết khi zoom sâu.
 
-## 3. Cải thiện nhẹ khả thi
+## 3. Hai bộ dựng bản đồ, không dùng chung ô nền
 
-Sáu style vector v2 ([danh sách chính thức](https://docs.wemap.asia/api-docs/maps/v2/vector-styles)): `osm-bright`, `carto`, `mapbox-bright`, `tomtom`, `tomtom-night`, `osm-liberty`. **Không có style ảnh vệ tinh.** Endpoint raster duy nhất là [v1 `raster-tiles/{z}/{x}/{y}.png`](https://docs.wemap.asia/api-docs/maps/v1/raster-tiles), và tài liệu không nói đó là ảnh gì, không có dòng ghi công nào.
+Dùng MapLibre trực tiếp trên /hue với dữ liệu cục bộ có giấy phép. Chỉ tải WeMap khi người dùng chuyển nền hoặc mở năm trang nghiên cứu. Giữ nguyên proxy, logo và ghi công của WeMap; chưa xác minh quyền đưa ô của họ vào SDK khác. Không cần ảnh vệ tinh hay tải ô công cộng từ [máy chủ OSM](https://operations.osmfoundation.org/policies/tiles/). Tránh gửi lịch sử xem bản đồ cho dịch vụ khác.
 
-Vì vậy, theo thứ tự rẻ nhất:
-
-1. **Hybrid-nhẹ không cần nguồn mới**: giữ nguyên nền vector đã proxy, bật lại lớp `symbol` (nhãn) và ghi công theo sprite/glyph sẵn có. Proxy **đã** phục vụ sprite (`sprite.json`/`sprite.png` lấy từ `openmaptiles.github.io`, không cần khoá) ở [route.ts:159](../../src/app/api/site-visit/wemap/%5B...asset%5D/route.ts), còn glyph đi qua WeMap. Hiện [hueBasemapLayers](../../src/features/hue/hue-basemap.ts) cố ý bỏ mọi lớp `symbol` để tránh nhãn trùng; bật lại là thay đổi một bộ lọc, không thêm byte dữ liệu.
-2. **Đọc đường tốt hơn bằng dữ liệu đã có**: dùng `alley` (259) và `surface` (`unpaved` 1.163) để vẽ nét đứt/khác màu; `oneway` 1.065 đoạn. Không cần tải gì thêm.
-3. **Nếu buộc phải có ảnh**: cần mở proxy cho raster (hiện allowlist chỉ nhận `data/(vietnam|natural-earth)/…pbf`, font, style, sprite) **và** có văn bản quyền cho ảnh. Chưa có nguồn ảnh nào vừa miễn phí vừa cho phép thương mại ở độ phân giải đường phố: Sentinel-2 cloudless chỉ bản 2016 là CC BY 4.0, các bản 2018–2025 là CC BY-NC-SA ([EOX](https://cloudless.eox.at/documentation/license), [FAQ](https://cloudless.eox.at/documentation/faq)) — không dùng cho sản phẩm thương mại; World Imagery của Esri cần đăng ký/điều khoản riêng ([cite](https://support.esri.com/en-us/knowledge-base/what-is-the-correct-way-to-cite-an-arcgis-online-basema-000012040)).
-4. **Không** dùng ô `tile.openstreetmap.org` làm nền hybrid: [Tile Usage Policy](https://operations.osmfoundation.org/policies/tiles/) cấm tải hàng loạt, yêu cầu cache ≥7 ngày và **cấm đặt Referrer-Policy chặn Referer** — xem khuyết điểm D2.
-
-Kết luận thực dụng: "hybrid" theo nghĩa ảnh vệ tinh + nhãn **không làm được** trong lượt này mà không thêm nguồn ảnh có giấy phép và mở proxy; "hybrid-nhẹ" (nền vector + nhãn + kiệt/mặt đường rõ hơn) làm được bằng dữ liệu hiện có.
+Đếm [roads.geojson](../../public/hue/roads.geojson): 1.065 đoạn có `yes`, 120 có `no`, 1 có `-1`, **29.258 thiếu** `oneway`; không đủ thông tin về quyền đi lại, nút giao và hạn chế rẽ để hướng dẫn từng chặng. Dùng tên và loại đường để đọc bản đồ, không dùng để hứa tuyến đi được hay ETA.
 
 ## 4. Ảnh đúng cơ sở so với chỉ POI
 
@@ -55,7 +48,7 @@ Kết luận thực dụng: "hybrid" theo nghĩa ảnh vệ tinh + nhãn **khôn
 - Không có ảnh cho phần còn lại: 970 cơ sở [companies.geojson](../../public/hue/companies.geojson) và 2.935 POI không có trường ảnh; Overture Places không kèm ảnh. Ảnh hiển thị kèm dòng "Ảnh: tác giả · giấy phép" và liên kết giấy phép ([discovery-media.tsx:79](../../src/features/hue/discovery-media.tsx)).
 - Trong mã **không có** lời gọi dịch vụ ảnh bên thứ ba nào (không Places Photos, không Street View, không Mapillary). Ảnh chỉ đến từ Commons, tải sẵn thành WebP cục bộ.
 
-Nghĩa là: ảnh đúng cơ sở đã có cho 10 địa điểm; phần còn lại chỉ có POI/toạ độ, và không có đường hợp pháp nào để lấy ảnh tự động trong lát cắt này.
+[Đối chiếu ID](hue-six-tabs-qa.md): cả 10 ảnh thuộc lớp POI (1.750 có tên trong 2.935 điểm phân tích), **không ảnh nào thuộc lớp công ty**. Giữ nguyên 968 điểm mẫu, 2 điểm chỉ rà soát. Không gán ảnh theo khoảng cách. Có thể mở tìm kiếm địa điểm theo yêu cầu, không đảm bảo kết quả có ảnh hay đúng cơ sở.
 
 ## 5. Maps URLs: chỉ đường và quyền riêng tư khi tra ảnh
 
@@ -73,23 +66,4 @@ Quyền riêng tư: toạ độ chỉ vào URL khi người dùng bấm, không 
 
 [wemap-config.ts](../../src/features/site-visit/wemap-config.ts) tách ba quyền: `NEXT_PUBLIC_WEMAP_TOKEN` (trình duyệt), `WEMAP_MAP_TOKEN ?? NEXT_PUBLIC_WEMAP_TOKEN` (style/ô phía máy chủ), `WEMAP_SERVER_TOKEN ?? NEXT_PUBLIC_WEMAP_TOKEN` (định tuyến). Với production chỉ có `WEMAP_MAP_TOKEN`, `wemapRoutingToken()` trả `undefined`, [requestWemapRoute](../../src/features/site-visit/wemap-route-provider.ts) ném lỗi **trước** mọi lời gọi HTTP, và [hue-route-server.ts](../../src/features/hue/hue-route-server.ts) trả ước lượng đường chim bay có nhãn `estimate` — đúng thiết kế, không tiêu hạn mức, nhưng không có tuyến thật. Muốn có tuyến thật phải cấp `WEMAP_SERVER_TOKEN` có quyền routing; dùng khoá bản đồ cho routing là vượt phạm vi giấy phép.
 
-Điểm lệch cần sửa trước khi bật khoá: mã gửi `profile: "driving"` ([wemap-route-provider.ts:12](../../src/features/site-visit/wemap-route-provider.ts)), còn [Routing API v2](https://docs.wemap.asia/api-docs/routing/v2/routing) chỉ nhận `car`, `motorbike`, `motorcycle`, `foot`, `bike`. Tài liệu cũng ghi điểm theo cặp `latitude,longitude`, trong khi mã truyền mảng `[lon, lat]` cho plugin SDK — chưa kiểm chứng được plugin có tự đảo hay không khi không có khoá.
-
-## Khuyết điểm đã chứng minh
-
-- **D1.** `wemap-gl-js` 0.0.4 thiếu `LICENSE.txt` dù `package.json` trỏ tới nó; README chỉ tuyên bố "Bản quyền thuộc về WeMap". Không có văn bản cấp phép ⇒ không chứng minh được quyền phát hành lại/ghi công của SDK đang vẽ /hue.
-- **D2.** `Referrer-Policy: no-referrer` toàn cục ([next.config.ts:43](../../next.config.ts)) trong khi [ProvinceMap.tsx:511](../../src/features/map/ProvinceMap.tsx) và [SiteVisitMap.tsx:52](../../src/features/site-visit/SiteVisitMap.tsx) tải trực tiếp `tile.openstreetmap.org`; [Tile Usage Policy](https://operations.osmfoundation.org/policies/tiles/) yêu cầu Referer hợp lệ từ trang web và cấm chặn nó.
-- **D3.** Hồ sơ định tuyến `"driving"` không nằm trong danh sách profile của Routing API v2 (mục 6).
-- **D4.** Proxy không phục vụ được raster: allowlist chỉ nhận `data/(vietnam|natural-earth)/…pbf`, font, style, sprite; [hueBasemapSources](../../src/features/hue/hue-basemap.ts) còn lọc `type === "vector"`. Muốn có nền ảnh phải sửa cả hai, và chưa có nguồn ảnh có giấy phép.
-- **D5.** Không có trang điều khoản/ghi công nào của WeMap để đối chiếu; dòng ghi công WeMap trên /hue trỏ trang hướng dẫn SDK, nên điều kiện ghi công của nhà cung cấp ô vẫn chưa được xác nhận.
-
-## Khoảng trống
-
-- Không có `WEMAP_MAP_TOKEN` trong phiên này nên **chưa** kiểm tra trực tiếp nội dung endpoint `raster-tiles` v1 (ảnh gì, ghi công nào) và chưa xác nhận hành vi overscale z15+ trên trình duyệt.
-- Chưa xem được điều khoản hợp đồng/khoá WeMap (chỉ có tài liệu công khai); quyền dùng ảnh vệ tinh của WeMap, nếu có, phải hỏi nhà cung cấp.
-- Chưa kiểm chứng plugin `weRoutingProvider` có tự đảo thứ tự `[lon, lat]` hay tự map `driving → car`.
-- Chưa có ảnh Commons cho 970 cơ sở; muốn phủ ảnh phải xin phép chủ cơ sở hoặc trả tiền dịch vụ ảnh.
-
-## Kết luận
-
-**ISSUES** — hybrid theo nghĩa ảnh vệ tinh + nhãn chưa làm được bằng nguồn hiện có (D4, D5, mục 3). Làm được ngay, không thêm quyền: bật nhãn qua sprite/glyph đã proxy, làm rõ kiệt/mặt đường bằng `alley`/`surface` đã có, thêm `utm_*` cho liên kết Maps URLs. Ba lỗi cần sửa độc lập: D1 (giấy phép SDK), D2 (Referer so với chính sách ô OSM), D3 (profile định tuyến).
+Đối chiếu mã SDK đã cài [wemap-gl-js 0.0.4, dist/wemap-gl-dev.js](https://unpkg.com/wemap-gl-js@0.0.4/dist/wemap-gl-dev.js), dòng 110949–110977: `weRoutingProvider` chuyển `driving` thành `car` và `[lng, lat]` thành `point=lat,lng` đúng [Routing API v2](https://docs.wemap.asia/api-docs/routing/v2/routing). Không thay đổi plugin, không gọi thử dịch vụ tính phí. Chưa xác minh trực tiếp hợp đồng, ô hay tuyến có khoá. Dùng Maps URLs chỉ khi người dùng chủ động mở, không thêm mã theo dõi hoặc truyền điểm đi.

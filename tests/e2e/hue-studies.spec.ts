@@ -62,7 +62,9 @@ for (const [width, height, locale] of [
 			await expect(page.locator("main h1")).toHaveCount(1);
 			await expect(page.locator(".chat-launcher")).toHaveCount(0);
 			await expect(page.locator("#study-ai")).toBeVisible();
-			await expect(page.locator(".study-map canvas").first()).toBeVisible({
+			await expect(
+				page.locator(".study-map canvas.mapboxgl-canvas").first(),
+			).toBeVisible({
 				timeout: 20000,
 			});
 			await expect
