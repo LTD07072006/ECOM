@@ -270,6 +270,7 @@ function vnd(locale: "vi" | "en", value: number): string {
 export function Customers({
 	locale,
 	onlineBasemap,
+	loadRoads,
 	data,
 	scope,
 	update,
@@ -407,6 +408,11 @@ export function Customers({
 				/>
 				<section className="study-panel">
 					<h2>{c.panelHeading}</h2>
+					{!data.roads && (
+						<button type="button" onClick={loadRoads}>
+							{locale === "vi" ? "Tải lớp đường" : "Load the road layer"}
+						</button>
+					)}
 					{activeCentre ? (
 						<StudyPointReadout
 							locale={locale}

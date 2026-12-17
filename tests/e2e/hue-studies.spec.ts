@@ -101,6 +101,13 @@ for (const [width, height, locale] of [
 				}
 			}
 			if (name === "customers") {
+				const roads = page.waitForResponse((r) =>
+					r.url().includes("/hue/roads.geojson"),
+				);
+				await page
+					.getByRole("button", { name: /Tải lớp đường|Load the road layer/ })
+					.click();
+				expect((await roads).ok()).toBe(true);
 				await page
 					.getByRole("button", {
 						name: /Tải hai tâm ví dụ công khai|Load the two public example centres/,
