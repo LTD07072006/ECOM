@@ -131,7 +131,7 @@ describe("pointRows", () => {
 	});
 
 	test("a radius keeps the points inside it, nearest first, with the distance", () => {
-		const rows = pointRows(data, { center, radiusKm: 0.2 });
+		const rows = pointRows(data, { centers: [center], radiusKm: 0.2 });
 		expect(rows.map((row) => row.id)).toEqual(["node/cafe", "overture/bank"]);
 		const [cafe, bank] = rows;
 		expect(cafe?.distanceKm).not.toBeNull();
@@ -140,8 +140,20 @@ describe("pointRows", () => {
 		expect(rows.some((row) => row.id === "node/far")).toBe(false);
 	});
 
+	test("overlapping scans count each row once at its nearest distance", () => {
+		const rows = pointRows(data, {
+			centers: [center, center, { lon: 107.61, lat: 16.41 }],
+			radiusKm: 0.2,
+		});
+		expect(rows.map((r) => r.id)).toEqual([
+			"node/far",
+			"node/cafe",
+			"overture/bank",
+		]);
+		expect(rows[0]?.distanceKm).toBe(0);
+	});
 	test("no radius means no distance and no filtering", () => {
-		const rows = pointRows(data, { center, radiusKm: null });
+		const rows = pointRows(data, { centers: [center], radiusKm: null });
 		expect(rows).toHaveLength(3);
 		expect(rows.every((row) => row.distanceKm === null)).toBe(true);
 	});
@@ -150,7 +162,7 @@ describe("pointRows", () => {
 describe("pointCoordinatesCsv", () => {
 	test("writes the documented fields, in order, once per point", () => {
 		const csv = pointCoordinatesCsv(pointRows(data));
-		const lines = csv.split("\n");
+		const lines = csv.split("\r\n");
 		expect(lines[0]).toBe(
 			"id,name,dataset,category,ward_code,ward_name,address,latitude,longitude,source,source_date,confidence",
 		);
@@ -163,7 +175,7 @@ describe("pointCoordinatesCsv", () => {
 	});
 
 	test("keeps original precision and leaves confidence empty when the source states none", () => {
-		const lines = pointCoordinatesCsv(pointRows(data)).split("\n");
+		const lines = pointCoordinatesCsv(pointRows(data)).split("\r\n");
 		const cafe = lines.find((line) => line.startsWith('"node/cafe"'));
 		expect(cafe).toBe(
 			'"node/cafe","Quán Cà Phê","pois","cafe","19753","Phường Phú Xuân","",16.4641901,107.5752501,"osm","2026-12-03",',

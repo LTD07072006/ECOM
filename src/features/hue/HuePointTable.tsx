@@ -185,14 +185,13 @@ export function HuePointTable({
 		name: string;
 	} | null>(null);
 
-	const center = centers[0] ?? null;
 	const allRows = useMemo(() => pointRows(data, { dataset }), [data, dataset]);
 	const radiusRows = useMemo(
 		() =>
-			hasRadius && center && radiusKm
-				? pointRows(data, { dataset, center, radiusKm })
+			hasRadius && radiusKm
+				? pointRows(data, { dataset, centers, radiusKm })
 				: [],
-		[data, dataset, hasRadius, center, radiusKm],
+		[data, dataset, hasRadius, centers, radiusKm],
 	);
 	const view = scope === "radius" && hasRadius ? "radius" : "all";
 	const rows = view === "radius" ? radiusRows : allRows;

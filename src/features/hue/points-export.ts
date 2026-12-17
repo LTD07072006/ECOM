@@ -34,7 +34,7 @@ export type PointDataset = "pois" | "companies";
 
 /** What the reader is looking at: one dataset, and a radius when one is drawn. */
 export type PointScope = {
-	center?: Coordinates | null;
+	centers?: readonly Coordinates[];
 	radiusKm?: number | null;
 	dataset?: PointDataset | "all";
 };
@@ -91,8 +91,8 @@ export function pointRows(data: Data, scope: PointScope = {}): PointRow[] {
 			? [scope.dataset]
 			: ["pois", "companies"];
 	const scan =
-		scope.center && scope.radiusKm
-			? { center: scope.center, radiusKm: scope.radiusKm }
+		scope.centers?.length && scope.radiusKm
+			? { centers: scope.centers, radiusKm: scope.radiusKm }
 			: null;
 	const names = wardNames(data);
 	const rows: PointRow[] = [];
@@ -101,7 +101,9 @@ export function pointRows(data: Data, scope: PointScope = {}): PointRow[] {
 			const coordinates = coordinatesOf(feature);
 			if (!coordinates) continue;
 			const distanceKmFromScan = scan
-				? distanceKm(scan.center, coordinates)
+				? Math.min(
+						...scan.centers.map((center) => distanceKm(center, coordinates)),
+					)
 				: null;
 			if (
 				scan &&
@@ -164,5 +166,5 @@ export function pointCoordinatesCsv(rows: readonly PointRow[]): string {
 			csvNumber(row.confidence),
 		].join(","),
 	);
-	return [pointCsvFields.join(","), ...lines].join("\n");
+	return [pointCsvFields.join(","), ...lines].join("\r\n");
 }
