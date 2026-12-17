@@ -4,6 +4,7 @@ import {
 	type ReactNode,
 	useCallback,
 	useEffect,
+	useLayoutEffect,
 	useMemo,
 	useRef,
 	useState,
@@ -287,7 +288,11 @@ export function HueWorkspace({
 	// The frame is sized from the chrome that actually sits above it: a measured
 	// top beats a rem guess, so no part of the canvas hangs below the fold.
 	const stage = useRef<HTMLDivElement>(null);
-	useEffect(() => {
+	// A layout effect, not a passive one: the frame keeps its stylesheet guess
+	// until this runs, so a later run resized a map that was already drawn into
+	// it. Here the measured chrome lands in the same commit as the frame, before
+	// the paint and before the map's own creation effect measures its container.
+	useLayoutEffect(() => {
 		const element = stage.current;
 		if (!element) return;
 		const measure = () => {

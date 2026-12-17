@@ -4,6 +4,7 @@ import "wemap-gl-js/wemap-gl.css";
 import "../../app/styles/hue-market.css";
 import "../../app/styles/hue-map-icons.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { Locale } from "../../lib/i18n/locale";
 import { useLocale } from "../../lib/i18n/provider";
 import { HueGoogleBasemap } from "./HueGoogleBasemap";
 import { HueMapModes } from "./HueMapModes";
@@ -22,6 +23,7 @@ import {
 import {
 	type Basemap,
 	colors,
+	type Data,
 	type MapEngine,
 	type MapProps,
 	type PointMode,
@@ -85,6 +87,14 @@ const copy = {
 		error: "Không dựng được bản đồ. Bạn vẫn có thể tìm kiếm và xem chi tiết.",
 		errorHint:
 			"Bảng điểm bên dưới vẫn đọc dữ liệu đã tải; chỗ thiếu hiện trống, không phải 0.",
+		fallbackTitle: "Trình duyệt này không vẽ được bản đồ WebGL",
+		fallbackErrorTitle: "Bản đồ không khởi động được",
+		fallbackFigures: "Dữ liệu bản đồ đang dùng:",
+		wards: "Phường, xã",
+		roads: "Đoạn đường",
+		fallbackHint:
+			"Tìm kiếm, danh sách điểm và sáu tab nghiên cứu vẫn dùng được; chỉ phần vẽ bản đồ bị tắt.",
+		fallbackLink: "Danh sách điểm & tọa độ",
 		hoverHint: "Rê chuột lên phường, xã để xem nhanh số liệu.",
 		population: "Dân số hồ sơ",
 		area: "Diện tích",
@@ -136,6 +146,14 @@ const copy = {
 		error: "The map could not start. Search and the detail panel still work.",
 		errorHint:
 			"The point table below still reads the loaded layers; a missing value stays blank, never 0.",
+		fallbackTitle: "This browser cannot draw the WebGL map",
+		fallbackErrorTitle: "The map did not start",
+		fallbackFigures: "The data this map is using:",
+		wards: "Wards and communes",
+		roads: "Road segments",
+		fallbackHint:
+			"Search, the point list and the six study tabs still work; only the drawn map is off.",
+		fallbackLink: "Points & coordinates",
 		hoverHint: "Hover a ward to see quick figures.",
 		population: "Profile population",
 		area: "Area",
@@ -240,6 +258,76 @@ export function MarketLegend({
 					))}
 			</div>
 		</fieldset>
+	);
+}
+
+/**
+ * §2.1: a canvas that never starts leaves the frame to the reader anyway. A
+ * WebGL-less browser (or a dead engine) still gets the figures the loaded files
+ * answer, and the two surfaces that never needed the canvas: search and the
+ * point list. Counts are the served layers, so no figure is guessed or copied
+ * from a publication.
+ */
+export function HueMapFallback({
+	data,
+	locale,
+	reason,
+	retry,
+}: {
+	retry?: () => void;
+	data: Data;
+	locale: Locale;
+	reason: "unsupported" | "error";
+}) {
+	const text = copy[locale];
+	const format = new Intl.NumberFormat(locale === "vi" ? "vi-VN" : "en-US")
+		.format;
+	// A layer that is not loaded gets no row: an absent file is not a zero.
+	const rows: { label: string; count: number }[] = [];
+	if (data.wards)
+		rows.push({ label: text.wards, count: data.wards.features.length });
+	if (data.roads)
+		rows.push({ label: text.roads, count: data.roads.features.length });
+	if (data.pois)
+		rows.push({ label: text.pois, count: data.pois.features.length });
+	if (data.companies)
+		rows.push({ label: text.companies, count: data.companies.features.length });
+	return (
+		<div
+			className="hue-map-fallback"
+			role="status"
+			aria-live="polite"
+			data-map-status={reason}
+		>
+			<h2>
+				{reason === "unsupported"
+					? text.fallbackTitle
+					: text.fallbackErrorTitle}
+			</h2>
+			<p>{reason === "unsupported" ? text.unsupportedHint : text.errorHint}</p>
+			{retry && (
+				<button type="button" className="hue-retry" onClick={retry}>
+					{text.retry}
+				</button>
+			)}
+			{rows.length > 0 ? (
+				<>
+					<p className="hue-map-fallback-lede">{text.fallbackFigures}</p>
+					<dl>
+						{rows.map((row) => (
+							<div key={row.label}>
+								<dt>{row.label}</dt>
+								<dd>{format(row.count)}</dd>
+							</div>
+						))}
+					</dl>
+				</>
+			) : null}
+			<p>
+				{text.fallbackHint}{" "}
+				<a href="#hue-point-table-heading">{text.fallbackLink}</a>
+			</p>
+		</div>
 	);
 }
 
@@ -501,10 +589,9 @@ export function HueMap({
 				observer.observe(element);
 				setReadyEngine(engine);
 				setStatus("ready");
-				// The SDK measures the box when it is constructed, and the first layout
-				// after a route change can settle while it loads: one resize once the map
-				// is ready keeps the canvas the size the frame actually has.
-				renderer_.resize();
+				// No resize here: the SDK measured this box when it was constructed, and
+				// the box is final because the chrome above it was measured before the
+				// paint. A later size change reaches the canvas through the observer.
 				// Map tools live in the parent; they take the instance from here, and the
 				// engine that drew it, so a marker comes from the same library.
 				onMapReadyRef.current?.(renderer_.map, engine);
@@ -723,18 +810,13 @@ export function HueMap({
 
 	const notice = hueMapNotice({ status, basemap, basemapStatus, fellBack });
 	const fallbackText = notice.canvas === null ? null : text[notice.canvas];
-	const fallbackHint =
-		notice.canvas === "unsupported"
-			? text.unsupportedHint
-			: notice.canvas === "error"
-				? text.errorHint
-				: null;
-	/** One label per basemap notice; a notice never renders without its line. */
 	const basemapText = {
 		loading: text.basemapLoading,
 		failed: text.basemapFailed,
 		fallback: text.basemapFallback,
 	} as const;
+	const fallbackReason =
+		status === "unsupported" || status === "error" ? status : null;
 	/** The mode strip needs a live SDK map; the switch and the retry stay below. */
 	const showModes = status === "ready";
 	const attribution = hueMapCredits({
@@ -1021,8 +1103,8 @@ export function HueMap({
 					</ul>
 				</div>
 			) : null}
-			{fallbackText !== null && (
-				<div
+			{status === "loading" ? (
+				<p
 					role="status"
 					aria-live="polite"
 					style={{
@@ -1037,19 +1119,17 @@ export function HueMap({
 					}}
 					data-map-status={status}
 				>
-					<p style={{ margin: 0 }}>{fallbackText}</p>
-					{fallbackHint !== null ? (
-						<p style={{ margin: "0.35rem 0 0", fontSize: "0.8rem" }}>
-							{fallbackHint}
-						</p>
-					) : null}
-					{notice.retry ? (
-						<button type="button" className="hue-retry" onClick={retryMap}>
-							{text.retry}
-						</button>
-					) : null}
-				</div>
-			)}
+					{fallbackText}
+				</p>
+			) : null}
+			{fallbackReason ? (
+				<HueMapFallback
+					data={data}
+					locale={locale}
+					reason={fallbackReason}
+					retry={retryMap}
+				/>
+			) : null}
 			{notice.basemap !== null && (
 				<p
 					role="status"
