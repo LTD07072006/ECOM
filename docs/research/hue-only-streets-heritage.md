@@ -1,4 +1,13 @@
-# Huế-only: route quốc gia bị rút, dữ liệu đường/địa lý và bảy địa danh mới
+# Bản đồ Huế: đường phố, địa giới và nguồn ảnh
+
+## Bốn ảnh đã đưa vào bản đồ và Bản sắc Huế
+
+Các ảnh dưới đây khác với bảy ứng viên khảo sát ở phần sau. [Hồ sơ ảnh](../../public/hue/sights/credits.json) ghi kích thước, tác giả, thay đổi và SHA-256; [danh mục](../../src/features/hue/sights-data.ts) ghi địa điểm và nguồn hình học. Các điểm này dùng để khám phá, không bổ sung vào số POI phân tích hoặc gắn với công ty.
+
+- Chainwit., 31/07/2024, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): [Minh Lâu, lăng Minh Mạng](<https://commons.wikimedia.org/wiki/File:Lăng_Minh_Mạng_-_Minh_Lâu_(2024)_-_img_02.jpg>), [Cung An Định](<https://commons.wikimedia.org/wiki/File:An_Dinh_Palace_-_Cung_An_Định_(2024)_-_front_facade_-_img_04.jpg>), [Lăng Đồng Khánh](<https://commons.wikimedia.org/wiki/File:Mausoleum_of_Emperor_Dong_Khanh_(Hue)_-_Lăng_Đồng_Khánh_(2024_July)_-_img_06.jpg>).
+- Lưu Ly, [Điện Hòn Chén](https://commons.wikimedia.org/wiki/File:Điện_Hòn_Chén1.jpg), [PD-self](https://commons.wikimedia.org/wiki/Template:PD-self). 10/06/2008 là ngày tải lên, không khẳng định ngày chụp.
+
+## Khảo sát trước khi thay đổi (đường dẫn mã nguồn theo mốc dưới đây)
 
 Mốc đối chiếu: `22add4659cae17ff16f774df882a750a5f775c78`. Tài liệu này chỉ trả lời ba câu hỏi: (1) rút các route Next.js quốc gia thì cái gì gãy và cái gì phải giữ; (2) dữ liệu địa lý/đường, WeMap và MapLibre đứng trên giấy phép nào; (3) bảy địa danh Huế còn thiếu ảnh, kèm tệp/thư viện/tác giả/giấy phép/ngày trên Wikimedia Commons. Không có mã nào được sửa. Mọi con số dưới đây đếm từ tệp trong kho tại mốc trên, không phải số kết quả tìm kiếm.
 

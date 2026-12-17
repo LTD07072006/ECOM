@@ -67,7 +67,7 @@ for (const [width, height, locale] of [
 			await expect(page.locator(".chat-launcher")).toHaveCount(0);
 			await expect(page.locator("#study-ai")).toBeVisible();
 			await expect(
-				page.locator(".study-map canvas.mapboxgl-canvas").first(),
+				page.locator(".study-map canvas.maplibregl-canvas").first(),
 			).toBeVisible({
 				timeout: 20000,
 			});
@@ -85,6 +85,21 @@ for (const [width, height, locale] of [
 				),
 				name,
 			).toBeLessThanOrEqual(0);
+			if (name === "heritage") {
+				for (const id of [
+					"lang-minh-mang",
+					"cung-an-dinh",
+					"dien-hon-chen",
+					"lang-dong-khanh",
+				]) {
+					const photo = page.locator(
+						`.heritage-picker img[src="/hue/sights/${id}.webp"]`,
+					);
+					await photo.scrollIntoViewIfNeeded();
+					await expect(photo).toHaveAttribute("alt", /.+/);
+					await photo.evaluate((img: HTMLImageElement) => img.decode());
+				}
+			}
 			if (name === "customers") {
 				await page
 					.getByRole("button", {

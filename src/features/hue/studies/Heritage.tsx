@@ -14,6 +14,8 @@ import {
 } from "../heritage-calendar";
 import type { Selection } from "../model";
 import { type Coordinates, coordinatesOf } from "../points";
+import { MediaCredit } from "../discovery-media";
+import "../../../app/styles/hue-discovery.css";
 import { sightFeature, sights } from "../sights-data";
 import {
 	compareSurveyWindows,
@@ -555,7 +557,19 @@ export function Heritage({
 									<button type="button" onClick={() => pickSight(sight.id)}>
 										{copy.pickSight}
 									</button>
-									<span>{sight.name[locale]}</span>
+									<div>
+										{/* biome-ignore lint/performance/noImgElement: optimized local WebP */}
+										<img
+											src={sight.photo.file}
+											width={sight.photo.width}
+											height={sight.photo.height}
+											loading="lazy"
+											decoding="async"
+											alt={sight.photo.subject[locale]}
+										/>
+										<strong>{sight.name[locale]}</strong>
+										<MediaCredit photo={sight.photo} />
+									</div>
 								</li>
 							))}
 							{heritageSites
