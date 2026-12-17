@@ -1,15 +1,14 @@
 import { describe, expect, test } from "bun:test";
+import {
+	type HueMapCreditsOptions,
+	hueMapCredits,
+} from "../../src/features/hue/hue-basemap";
 import type { MapEngine, MapProps } from "../../src/features/hue/model";
 import {
-	hueMapCredits,
-	type HueMapCreditsOptions,
-} from "../../src/features/hue/hue-basemap";
-import {
 	hueMapEngine,
-	maplibreWorkerUrl,
+	type WemapClusterSource,
 	wemapBasemapKind,
 	wemapClusterExpansionZoom,
-	type WemapClusterSource,
 	wemapMapOptions,
 	wemapStyle,
 } from "../../src/features/hue/wemap-map";
@@ -72,15 +71,6 @@ describe("map options per engine", () => {
 	test("neither engine carries a style URL, token or tile host", () => {
 		for (const options of [maplibre, wemap])
 			expect(JSON.stringify(options)).not.toContain("http");
-	});
-
-	test("MapLibre's worker chunk is named where the bundle can find it", () => {
-		// Without it the worker fails and every GeoJSON source stays unparsed.
-		expect(
-			maplibreWorkerUrl("http://localhost:3000/_next/static/chunks/app.js"),
-		).toBe(
-			"http://localhost:3000/_next/static/chunks/maplibre-gl/dist/maplibre-gl-worker.mjs",
-		);
 	});
 });
 

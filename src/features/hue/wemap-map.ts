@@ -1752,28 +1752,20 @@ export type WemapCamera = {
 	bearing?: number;
 };
 
-/**
- * Where MapLibre's worker chunk lives. The worker parses every GeoJSON source,
- * clusters it and places symbols, so a bundle that emits it apart from the main
- * chunk has to say where; the same URL `ProvinceMap` uses.
- */
-export function maplibreWorkerUrl(base: string | URL): string {
-	return new URL("maplibre-gl/dist/maplibre-gl-worker.mjs", base).toString();
-}
-
-/**
- * The same renderer over either library. WeMap's SDK is a MapLibre fork with the
- * same constructor, style and control surface, so one import name is all an
- * engine choice costs; the option and cluster differences are handled below.
- */
 async function loadSdk(engine: MapEngine): Promise<WemapModule> {
 	if (engine === "wemap") return import("wemap-gl-js/esm");
-	// The popup and the logo mark are placed by MapLibre's own stylesheet.
-	await import("./hue-maplibre-css");
-	const sdk = await import("maplibre-gl");
-	sdk.setWorkerUrl(maplibreWorkerUrl(import.meta.url));
-	// SAFETY: MapLibre GL's Map/Popup are the API the WeMap SDK forked, and every
-	// call the renderer makes on them is one both libraries document.
+	const [sdk] = await Promise.all([
+		import("maplibre-gl"),
+		import("./hue-maplibre-css"),
+	]);
+	// Webpack must see the literal URL and import.meta.url together to emit the worker.
+	sdk.setWorkerUrl(
+		new URL(
+			"maplibre-gl/dist/maplibre-gl-worker.mjs",
+			import.meta.url,
+		).toString(),
+	);
+	// SAFETY: the shared GL surface is adapted for engine-specific options and cluster APIs.
 	return sdk as unknown as WemapModule;
 }
 

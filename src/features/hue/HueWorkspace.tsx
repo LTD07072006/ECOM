@@ -1030,6 +1030,7 @@ export function HueWorkspace({
 							<p className="hue-map-empty">{copy.files.emptyMap}</p>
 						) : (
 							<HueMap
+								hybrid
 								onlineBasemap={onlineBasemap}
 								mapMode={mapMode}
 								onMapModeChange={setMapMode}
