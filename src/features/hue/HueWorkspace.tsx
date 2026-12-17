@@ -22,6 +22,7 @@ import { FieldPanel } from "./FieldPanel";
 import { HueDirections } from "./HueDirections";
 import { HueMap, MarketLegend } from "./HueMap";
 import { HueMapReadout } from "./HueMapReadout";
+import { HuePointTable } from "./HuePointTable";
 import { HueSearch } from "./HueSearch";
 import { HueStoryTour } from "./HueStoryTour";
 import { HueTools } from "./HueTools";
@@ -1308,6 +1309,14 @@ export function HueWorkspace({
 					}
 					codes={compare}
 					onCodes={setCompare}
+					onSelect={locate}
+				/>
+				{/* Spec §4.3: every point on screen, with its coordinates and the CSV. */}
+				<HuePointTable
+					data={mapData}
+					centers={effectiveCenters}
+					radiusKm={radius}
+					locale={locale}
 					onSelect={locate}
 				/>
 				<CoffeeScore data={territory} onSelect={locate} />
