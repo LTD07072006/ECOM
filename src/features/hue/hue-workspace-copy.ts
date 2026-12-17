@@ -92,10 +92,10 @@ const vi: WorkspaceCopy = {
 	heroLede:
 		"Khảo sát 40 phường, xã theo dân số hồ sơ năm 2025, mạng đường, điểm dịch vụ và 968 điểm kinh doanh mẫu (17 điểm công ty OSM, 951 cơ sở Overture Places).",
 	heroCounts: {
-		units: "{count} xã",
-		roads: "{count} đường",
+		units: "{count} phường/xã",
+		roads: "{count} đoạn đường",
 		pois: "{count} POI",
-		companies: "{count} DN",
+		companies: "{count} cơ sở kinh doanh mẫu",
 	},
 	layersButton: "Lớp ({on}/{total})",
 	jumpAnalytics: "Biểu đồ & số liệu",
@@ -243,10 +243,10 @@ const en: WorkspaceCopy = {
 	heroLede:
 		"A study of 40 wards and communes: 2025 profile population, the road network, service points and 968 sample sites (17 OSM company points, 951 Overture establishments).",
 	heroCounts: {
-		units: "{count} communes",
-		roads: "{count} roads",
+		units: "{count} wards/communes",
+		roads: "{count} road segments",
 		pois: "{count} POI",
-		companies: "{count} businesses",
+		companies: "{count} sample sites",
 	},
 	layersButton: "Layers ({on}/{total})",
 	jumpAnalytics: "Charts and figures",
