@@ -30,6 +30,7 @@ test("Huế reconciles the industry heat layer, comparison, survey and coffee we
 		["Xuất bảng so sánh (CSV)", 2],
 		["Xuất bảng CSV", 40],
 	] as const) {
+		if (rows === 40) await page.locator(".hue-rail-fold").click();
 		if (rows === 40)
 			await page
 				.locator("[aria-labelledby=hue-ward-fold-heading] summary")
@@ -145,6 +146,7 @@ test("Huế replays a two-centre coffee survey in a fresh mobile context", async
 	await page.getByRole("listbox").getByRole("option").first().click();
 	await expect(page.locator(".hue-focus")).toContainText("Kiệt 2 Lê Thánh Tôn");
 	await page.locator(".hue-detail-bar button").click();
+	await page.locator(".hue-rail-fold").click();
 	await page.locator("#hue-mode").selectOption("heat");
 	for (const [key, total] of [
 		["school", "83"],
@@ -469,6 +471,7 @@ test("Huế measures without selecting a ward and hides private survey coordinat
 	await tools.getByRole("button", { name: "Bán kính" }).click();
 	await canvas.click({ position: { x: 480, y: 156 }, timeout: 4000 });
 	await expect(tools).toContainText("Tâm:");
+	await page.locator(".hue-rail-fold").click();
 	await expect(page).not.toHaveURL(/survey=/);
 	await page.getByRole("button", { name: "Chia sẻ trạng thái bản đồ" }).click();
 	await expect(page).toHaveURL(/survey=/);
@@ -494,6 +497,7 @@ test("Huế expands a real cluster to its source points", async ({ page }) => {
 			timeout: 1600,
 		});
 	}).toPass({ timeout: 16000 });
+	await page.locator(".hue-rail-fold").click();
 	await share.click();
 	await expect
 		.poll(() => Number(new URL(page.url()).searchParams.get("zoom")))
@@ -554,10 +558,12 @@ test("Huế draws data received during SDK startup and supports keyboard drill-d
 	await expect(
 		page.locator("[aria-labelledby=hue-layers-heading] fieldset input"),
 	).toHaveCount(6);
+	await page.locator(".hue-rail-fold").click();
 	await expect(
 		page.getByRole("checkbox", { name: /Chỉ giữ kiệt/ }),
 	).toBeEnabled();
 	await expect(page.getByText("Thử lại", { exact: true })).toHaveCount(0);
+	await page.locator(".hue-rail-fold").click();
 	// A canvas can exist even if the SDK missed the first setData call.
 	await expect(async () => {
 		await canvas.click();
@@ -624,6 +630,7 @@ test("Huế draws data received during SDK startup and supports keyboard drill-d
 		"data-sheet",
 		"collapsed",
 	);
+	await page.locator(".hue-rail-fold").click();
 	await page
 		.getByRole("checkbox", { name: /Công ty và cơ sở/ })
 		.uncheck({ timeout: 4500 });

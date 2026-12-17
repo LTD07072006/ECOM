@@ -1144,13 +1144,25 @@
 
 @media (min-width: 64rem) {
 	/* Map-first: the map pays one 8 px gutter, everything else stays flush. */
-	.hue-map-first {
+
+	.hue-map-first .hue-readout {
+		block-size: 1.75rem;
+		padding-block: 1px;
+	}
+	.hue-readout .hue-readout-copy,
+	.hue-readout .hue-readout-mode {
+		min-block-size: 1.5rem;
+	}
+	.hue-page.hue-map-first {
+		padding-block-start: 0;
 		padding-inline: 0.5rem;
 	}
 
 	/* One 40 px row above the canvas: short title, four figures, three modes and
 	   the jump. The lede moved down to the sources it explains. */
 	.hue-hero {
+		margin-block-end: 0;
+		padding-block-end: 0;
 		flex-wrap: nowrap;
 		min-block-size: 2.5rem;
 		gap: 0.25rem 0.5rem;
@@ -1228,6 +1240,13 @@
 			);
 	}
 
+	.hue-layout[data-field="false"] .hue-stage {
+		grid-template-rows: max(
+				33.5rem,
+				calc(100dvh - var(--hue-stage-top, 5.5rem) + 1.375rem)
+			);
+	}
+
 	.hue-map {
 		/* A floor in pixels: on a short laptop the canvas never drops under the
 		   512 px the map-first layout is judged at. */
@@ -1300,7 +1319,7 @@
 	.hue-stage .hue-map .hue-toolbox[open] > summary {
 		z-index: 23;
 	}
-	.hue-map .hue-tools span {
+	.hue-map .hue-tools > span {
 		display: none;
 	}
 	.hue-map .hue-tools {
@@ -1333,10 +1352,6 @@
 @media (min-width: 64rem) and (max-height: 51rem) {
 	.hue-page {
 		padding-block-start: 0.75rem;
-	}
-
-	.hue-hero {
-		margin-block-end: 0.625rem;
 	}
 
 	.hue-fold > .hue-fold-summary {
@@ -1466,12 +1481,21 @@
 	.hue-stage {
 		--hue-map-modes-lift: 3.5rem;
 	}
+	.hue-map-first .hue-story-tour-start {
+		min-block-size: 2.75rem;
+	}
+	.hue-stage .hue-readout {
+		gap: 0.1875rem;
+	}
+	.hue-stage .hue-readout:has([aria-pressed="true"]) .hue-readout-source {
+		display: none;
+	}
 
 	.hue-rail-fold {
 		min-block-size: 2.75rem;
 	}
 
-	.hue-stage .hue-tools span {
+	.hue-stage .hue-tools > span {
 		display: none;
 	}
 	.hue-stage .hue-tools button {

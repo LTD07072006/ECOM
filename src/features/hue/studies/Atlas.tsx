@@ -549,7 +549,7 @@ export function Atlas({
 							locale={locale}
 							point={reportedPoint}
 							data={data}
-							place={names.get(reportedCode ?? "") ?? reportedCode ?? undefined}
+							place={`${locale === "vi" ? "Tâm khung bao" : "Bounding-box centre"} · ${names.get(reportedCode ?? "") ?? reportedCode}`}
 						/>
 					) : null}
 

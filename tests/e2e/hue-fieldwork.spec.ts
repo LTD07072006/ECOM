@@ -38,7 +38,7 @@ test("Huế puts the map before statistics and locates company and café sources
 				"Mọt",
 				"13 Kiệt 64 Nguyễn Công Trứ",
 				"Thuận Hóa",
-				"16.46958, 107.59834",
+				"16.4695754, 107.5983449",
 				"9852477504",
 			],
 		]) {

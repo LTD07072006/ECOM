@@ -580,6 +580,9 @@ async function sampleBand(page: Page): Promise<Band> {
 
 /** The camera the link asked for, echoed back by the page's own share button. */
 async function cameraZoom(page: Page, wanted: number) {
+	const tray = page.locator(".hue-rail-fold");
+	if ((await tray.getAttribute("aria-expanded")) === "false")
+		await tray.click();
 	await page
 		.getByRole("button", { name: "Chia sẻ trạng thái bản đồ" })
 		.click({ timeout: 30_000 });
@@ -588,6 +591,7 @@ async function cameraZoom(page: Page, wanted: number) {
 			timeout: 30_000,
 		})
 		.toBeCloseTo(wanted, 1);
+	await tray.click();
 }
 
 test("QA-03 · the dark city basemap keeps the ward boundaries readable", async ({

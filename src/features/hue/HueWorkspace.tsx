@@ -610,6 +610,7 @@ export function HueWorkspace({
 						: { ...current, [next.dataset]: true },
 				);
 			setSelection(next);
+			setJumpPoint(null);
 			if (active?.id === "hue-search")
 				requestAnimationFrame(() =>
 					document
@@ -651,6 +652,10 @@ export function HueWorkspace({
 	}
 
 	function resetScope() {
+		setDeckFilter({ group: null, kind: null });
+		chips.clear();
+		setJumpPoint(null);
+		setPrivateCamera(false);
 		setSelection(null);
 		setWardFilters(initialWards);
 		setRoadFilters(initialRoads);
@@ -715,9 +720,12 @@ export function HueWorkspace({
 					// A torn-down map still scrolls: the selection is already set.
 				}
 			}
-			document
-				.querySelector(".hue-stage")
-				?.scrollIntoView({ block: "center", behavior: "smooth" });
+			document.querySelector(".hue-stage")?.scrollIntoView({
+				block: "center",
+				behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+					? "instant"
+					: "smooth",
+			});
 		},
 		[collections, map, selectFeature],
 	);
@@ -896,9 +904,11 @@ export function HueWorkspace({
 				</div>
 				{/* A native anchor: it works before hydration, keeps the URL hash and
 				    lands on the chart deck the other section builds at #hue-analytics. */}
-				<a className="hue-analytics-jump" href="#hue-analytics">
-					<span aria-hidden="true">↓</span> {copy.jumpAnalytics}
-				</a>
+				{!field && (
+					<a className="hue-analytics-jump" href="#hue-analytics">
+						<span aria-hidden="true">↓</span> {copy.jumpAnalytics}
+					</a>
+				)}
 			</header>
 
 			<div
@@ -914,6 +924,9 @@ export function HueWorkspace({
 						// Escape closes the popover; the map keeps its own Escape handling.
 						if (event.key !== "Escape" || railFolded) return;
 						event.stopPropagation();
+						event.currentTarget
+							.querySelector<HTMLButtonElement>(".hue-rail-fold")
+							?.focus();
 						setRailFolded(true);
 					}}
 				>

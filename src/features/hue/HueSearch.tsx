@@ -84,7 +84,8 @@ const vi = {
 	jumpOutsideDetail:
 		"Tọa độ nằm ngoài vùng 15,9–16,8°N và 107,0–108,3°E, nên bản đồ không bay tới.",
 	jumpNearest: "5 địa điểm và 5 cơ sở gần nhất, cách bao nhiêu mét:",
-	jumpReady: "Đã nhận tọa độ · Enter để bay tới, hoặc chọn một điểm gần nhất.",
+	jumpReady:
+		"Đã ghim tọa độ. Nhấn Enter để trở lại ghim hoặc chọn một điểm gần đó.",
 };
 
 const en: typeof vi = {
@@ -136,7 +137,7 @@ const en: typeof vi = {
 		"The coordinate falls outside 15.9–16.8°N and 107.0–108.3°E, so the map stays where it is.",
 	jumpNearest: "The five nearest places and business sites, in metres:",
 	jumpReady:
-		"Coordinate accepted · press Enter to fly there, or pick one of the nearest points.",
+		"Coordinate pinned. Press Enter to return to the pin or choose a nearby place.",
 };
 
 const copy: Record<"vi" | "en", typeof vi> = { vi, en };

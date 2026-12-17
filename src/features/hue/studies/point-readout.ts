@@ -14,6 +14,7 @@
 
 import { formatNumber } from "../../../lib/i18n";
 import type { Locale } from "../../../lib/i18n/locale";
+import { formatDms } from "../coordinates";
 import type { Data } from "../model";
 import type { Coordinates } from "../points";
 import { wardCodesAt } from "../radius-focus";
@@ -54,20 +55,8 @@ export function formatPointDD(point: Coordinates, digits = 6): string {
 	return `${lat}° ${point.lat >= 0 ? "N" : "S"}, ${lon}° ${point.lon >= 0 ? "E" : "W"}`;
 }
 
-/**
- * Degrees, minutes and seconds, rounded to a tenth of a second. The seconds are
- * counted in tenths first, so 59.96″ becomes 60.0″ on the next whole second
- * instead of printing an impossible 60″ field.
- */
 export function formatPointDMS(point: Coordinates): string {
-	const text = (value: number, positive: string, negative: string) => {
-		const tenths = Math.round(Math.abs(value) * 36_000);
-		const degrees = Math.floor(tenths / 36_000);
-		const minutes = Math.floor((tenths % 36_000) / 600);
-		const seconds = (tenths % 600) / 10;
-		return `${degrees}°${minutes}'${seconds.toFixed(1)}"${value >= 0 ? positive : negative}`;
-	};
-	return `${text(point.lat, "N", "S")} ${text(point.lon, "E", "W")}`;
+	return formatDms(point.lon, point.lat).replace(", ", " ");
 }
 
 /** The published ward holding the point, with its own figures. */

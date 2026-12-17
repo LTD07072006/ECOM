@@ -58,7 +58,9 @@ export function publicIds(centers: Coordinates[], data?: Data) {
 	const ids: string[] = [];
 	for (const center of centers) {
 		const published = publishedAt(center, data);
-		if (published?.sendable) ids.push(published.id);
+		// The server labels by index: never move B into A’s slot.
+		if (!published?.sendable) return [];
+		ids.push(published.id);
 	}
 	return ids;
 }

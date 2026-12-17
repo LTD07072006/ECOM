@@ -305,10 +305,10 @@ describe("§5.4c a published monument is not a private centre", () => {
 		expect(publicIds([namedAt], data)).toEqual([pointProperties(namedPoi).id]);
 	});
 
-	test("one unknown centre no longer hides the other published ones", () => {
-		expect(publicIds([namedAt, privatePoint], data)).toEqual([
-			pointProperties(namedPoi).id,
-		]);
+	test("never relabel B as A when a centre is not sendable", () => {
+		expect(publicIds([namedAt, privatePoint], data)).toEqual([]);
+		expect(publicIds([privatePoint, namedAt], data)).toEqual([]);
+		expect(publicIds([gaHuePoint, namedAt], data)).toEqual([]);
 	});
 
 	test("an unheard-of point is still private", () => {

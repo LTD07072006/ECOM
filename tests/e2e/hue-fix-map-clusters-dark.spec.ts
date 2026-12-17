@@ -125,6 +125,9 @@ async function openMap(page: Page, zoom: number, background = false) {
  * the URL. A camera that never applied would otherwise be sampled silently.
  */
 async function cameraZoom(page: Page, wanted: number) {
+	const tray = page.locator(".hue-rail-fold");
+	if ((await tray.getAttribute("aria-expanded")) === "false")
+		await tray.click();
 	await page
 		.getByRole("button", { name: "Chia sẻ trạng thái bản đồ" })
 		.click({ timeout: 20_000 });
@@ -133,6 +136,7 @@ async function cameraZoom(page: Page, wanted: number) {
 			timeout: 20_000,
 		})
 		.toBeCloseTo(wanted, 1);
+	await tray.click();
 }
 
 test("Huế waits for the linked camera before allowing a share", async ({
@@ -159,6 +163,7 @@ test("Huế waits for the linked camera before allowing a share", async ({
 	try {
 		await openMap(page, 16);
 		await expect.poll(() => held.size).toBe(2);
+		await page.locator(".hue-rail-fold").click();
 		const share = page.getByRole("button", {
 			name: "Chia sẻ trạng thái bản đồ",
 		});

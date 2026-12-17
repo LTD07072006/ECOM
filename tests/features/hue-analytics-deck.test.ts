@@ -224,6 +224,19 @@ describe("top-12 ward figures", () => {
 		expect(pois.reduce((sum, row) => sum + (row.value ?? 0), 0)).toBe(poiRows);
 		// 970 rows are published; two are flagged for review and stay out.
 		expect(companyKindCounts(published).total).toBe(968);
+		expect(
+			deckWardFigures(published, "companies").reduce(
+				(sum, row) => sum + (row.value ?? 0),
+				0,
+			),
+		).toBe(968);
+		expect(
+			opportunityPoints(published).reduce(
+				(sum, row) =>
+					sum + Math.round(((row.per10k ?? 0) * (row.population ?? 0)) / 10000),
+				0,
+			),
+		).toBe(2935 + 968);
 	});
 });
 

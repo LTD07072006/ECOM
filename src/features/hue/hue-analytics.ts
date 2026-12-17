@@ -131,11 +131,27 @@ export type DeckWardFigure = {
  * POI and business totals are the ward record's; the three hospitality metrics
  * count the points of that market category inside the ward.
  */
+function sampleRecords(data: Data) {
+	const companies = data.companies;
+	return wardRecords(
+		companies
+			? {
+					...data,
+					companies: {
+						...companies,
+						features: companies.features.filter(
+							(f) => f.properties?.sample !== false,
+						),
+					},
+				}
+			: data,
+	);
+}
 export function deckWardFigures(
 	data: Data,
 	key: DeckMetricKey,
 ): DeckWardFigure[] {
-	const records = wardRecords(data);
+	const records = sampleRecords(data);
 	const hospitality = deckMetrics.some(
 		(metric) =>
 			metric.key === key && marketCategoryById(key as MarketCategoryId),
@@ -332,7 +348,7 @@ function ratio(
  * it "points per resident".
  */
 export function opportunityPoints(data: Data): OpportunityPoint[] {
-	return wardRecords(data).map((record) => ({
+	return sampleRecords(data).map((record) => ({
 		code: record.code,
 		name: record.name,
 		density: wardValue(record, "density"),

@@ -463,7 +463,7 @@
 @media (max-width: 40rem) {
 	.hue-search {
 		/* Clear the map tools summary, which sits top-left on a phone. */
-		inset-block-start: 3.25rem;
+		inset-block-start: 4rem;
 		inset-inline-start: 0.5rem;
 		inline-size: calc(100% - 1rem);
 	}

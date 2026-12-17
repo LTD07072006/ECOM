@@ -50,7 +50,7 @@ const copy = {
 		poiTotal: (total: string, named: string, groups: string) =>
 			`${total} điểm · ${named} điểm có tên · ${groups} nhóm`,
 		poiNote:
-			"Đếm toàn bộ ảnh chụp OSM, không lọc theo bán kính. Một nhóm không có điểm là số 0 đã đo, không phải dữ liệu thiếu.",
+			"Đếm trong địa bàn đang chọn, không lọc theo bán kính. Nhóm khác gồm tài chính, giao thông, hành chính, văn hóa, giải trí, công nghiệp và các loại còn lại.",
 		poiFilter: "lọc bản đồ theo nhóm này",
 		placesUnit: "điểm",
 		sitesUnit: "cơ sở",
@@ -95,7 +95,7 @@ const copy = {
 		poiTotal: (total: string, named: string, groups: string) =>
 			`${total} places · ${named} named · ${groups} groups`,
 		poiNote:
-			"Counted over the whole OSM snapshot, never by radius. A group with no point is a measured zero, not missing data.",
+			"Counts use the selected area, not the radius. Other includes finance, transport, civic, culture, leisure, industry and remaining types.",
 		poiFilter: "filter the map to this group",
 		placesUnit: "places",
 		sitesUnit: "sites",
@@ -475,7 +475,7 @@ export function HueAnalyticsDeck({
 							<svg
 								className="hue-deck-svg"
 								viewBox={`0 0 ${width} ${height}`}
-								role="img"
+								role="group"
 								aria-label={`${text.scatterTitle}: ${measured.length}. ${text.scatterNote}`}
 							>
 								<title>{`${text.scatterTitle}: ${measured.length}`}</title>

@@ -81,6 +81,8 @@
 
 .fieldwork-end .study-table {
 	overflow-x: auto;
+	overflow-y: auto;
+	max-block-size: 13rem;
 }
 
 /* Vietnamese words are short but a 140 px column still split them per syllable. */

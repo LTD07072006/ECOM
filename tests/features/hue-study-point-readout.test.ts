@@ -166,7 +166,7 @@ describe("a point has two spellings and both name the hemisphere", () => {
 		// 0.99999° is 59.9964″ — a naive round would write 60.0″.
 		const text = formatPointDMS({ lon: 107.57525, lat: 16.99999 });
 		expect(text).not.toContain("60.0");
-		expect(text.startsWith("17°0'0.0\"N")).toBe(true);
+		expect(text.startsWith("17°00'00.0\"N")).toBe(true);
 	});
 });
 
