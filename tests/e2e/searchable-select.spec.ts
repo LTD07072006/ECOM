@@ -14,7 +14,7 @@ async function openRoadFilters(page: Page) {
 	await page.goto(`${base}/hue`, { waitUntil: "domcontentloaded" });
 	await page.locator(".hue-rail-fold").click();
 	const fold = page.locator("details.hue-fold").filter({
-		has: page.getByRole("heading", { name: "Streets, lanes and alleys" }),
+		has: page.getByRole("heading", { name: "Roads and alleys" }),
 	});
 	await fold.locator("summary").click();
 	await expect(
@@ -177,7 +177,7 @@ test("the committed filter survives a reload through the URL", async ({
 	await page.reload({ waitUntil: "domcontentloaded" });
 	await page.locator(".hue-rail-fold").click();
 	const fold = page.locator("details.hue-fold").filter({
-		has: page.getByRole("heading", { name: "Streets, lanes and alleys" }),
+		has: page.getByRole("heading", { name: "Roads and alleys" }),
 	});
 	await fold.locator("summary").click();
 	await expect(

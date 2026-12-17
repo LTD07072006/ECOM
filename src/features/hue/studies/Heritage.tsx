@@ -554,7 +554,11 @@ export function Heritage({
 						<ul>
 							{sights.map((sight) => (
 								<li key={sight.id}>
-									<button type="button" onClick={() => pickSight(sight.id)}>
+									<button
+										type="button"
+										aria-label={`${copy.pickSight}: ${sight.name[locale]}`}
+										onClick={() => pickSight(sight.id)}
+									>
 										{copy.pickSight}
 									</button>
 									<div>

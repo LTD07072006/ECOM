@@ -9,6 +9,8 @@ Các ảnh dưới đây khác với bảy ứng viên khảo sát ở phần sa
 
 ## Khảo sát trước khi thay đổi (đường dẫn mã nguồn theo mốc dưới đây)
 
+**Sau tích hợp:** [pilot](../../scripts/sprint4-smoke.ts) kiểm tra đích /hue và lớp hue-map-first thay vì tiêu đề cũ; [kiểm thử chuyển hướng](../../tests/e2e/retired-national-redirects.spec.ts) thay hành trình giao diện toàn quốc. Các số đếm kiểm thử và đường dẫn cũ phía dưới chỉ mô tả bản gốc.
+
 Mốc đối chiếu: `22add4659cae17ff16f774df882a750a5f775c78`. Tài liệu này chỉ trả lời ba câu hỏi: (1) rút các route Next.js quốc gia thì cái gì gãy và cái gì phải giữ; (2) dữ liệu địa lý/đường, WeMap và MapLibre đứng trên giấy phép nào; (3) bảy địa danh Huế còn thiếu ảnh, kèm tệp/thư viện/tác giả/giấy phép/ngày trên Wikimedia Commons. Không có mã nào được sửa. Mọi con số dưới đây đếm từ tệp trong kho tại mốc trên, không phải số kết quả tìm kiếm.
 
 ## Phương pháp

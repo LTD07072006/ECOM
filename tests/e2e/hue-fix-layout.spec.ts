@@ -509,7 +509,7 @@ test("FIX-06 · the first screenful of sight photographs is already fetched", as
 	await expect(page.locator("#hue-fieldwork")).toBeVisible();
 
 	const photos = page.locator(".hue-sight img");
-	await expect(photos).toHaveCount(16);
+	await expect(photos).toHaveCount(20);
 	const loading = await photos.evaluateAll((images) =>
 		images.map((image) => image.getAttribute("loading")),
 	);

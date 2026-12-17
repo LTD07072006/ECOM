@@ -8,18 +8,18 @@ const base = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000";
  * wrong tab fails here.
  */
 const retired = [
-	{ from: "/", to: "/hue", heading: "Huế city market" },
+	{ from: "/", to: "/hue", heading: "Thị trường TP. Huế" },
 	{
 		from: "/customer-research",
 		to: "/hue/customers",
-		heading: "Customers and competition",
+		heading: "Khách hàng và cạnh tranh",
 	},
-	{ from: "/decision", to: "/hue/compare", heading: "Compare sites" },
-	{ from: "/investor-guide", to: "/hue/atlas", heading: "Choose an area" },
+	{ from: "/decision", to: "/hue/compare", heading: "So sánh mặt bằng" },
+	{ from: "/investor-guide", to: "/hue/atlas", heading: "Chọn địa bàn" },
 	{
 		from: "/site-visit",
 		to: "/hue/fieldwork",
-		heading: "Access and fieldwork",
+		heading: "Đường tiếp cận và thực địa",
 	},
 ] as const;
 
@@ -101,7 +101,6 @@ test("the browser lands on the named Huế screen with its own heading", async (
 	page,
 }) => {
 	test.setTimeout(120000);
-	await englishLocale(page);
 	for (const { from, to, heading } of retired) {
 		await page.goto(new URL(from, base).href);
 		await expect(page).toHaveURL((url) => url.pathname === to);

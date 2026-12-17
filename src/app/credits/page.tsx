@@ -12,7 +12,7 @@ export default async function CreditsPage() {
 	const sources = hueMapCredits({
 		locale,
 		engine: "maplibre",
-		wemapBasemap: true,
+		wemapBasemap: false,
 	});
 	return (
 		<main id="main-content" className="read-page" tabIndex={-1}>
@@ -28,6 +28,10 @@ export default async function CreditsPage() {
 							: "The Huế map uses WeMap when configured. If it cannot load, MapLibre displays the local Huế data."}
 					</p>
 					<ul>
+						<li>
+							<a href="https://docs.wemap.asia/web-sdk">WeMap</a> ·{" "}
+							{vi ? "nền tùy chọn" : "optional basemap"}
+						</li>
 						{sources.map(({ href, label }) => (
 							<li key={href}>
 								<a href={href}>{label}</a>

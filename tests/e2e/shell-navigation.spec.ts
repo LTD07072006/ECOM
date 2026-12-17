@@ -86,7 +86,7 @@ test("a. desktop bar exposes every public destination on the ink frame without c
 			expected.length,
 		);
 		for (const destination of expected) {
-			const link = page.locator("header").getByRole("link", {
+			const link = page.locator("header.site-header nav").getByRole("link", {
 				name: destination.label,
 				exact: true,
 			});
@@ -216,7 +216,7 @@ for (const [locale, width, height] of [
 			"",
 		);
 		for (const destination of expected) {
-			const link = page.locator("header").getByRole("link", {
+			const link = page.locator("header.site-header nav").getByRole("link", {
 				name: new RegExp(`^${destination.label}`),
 			});
 			await expect(

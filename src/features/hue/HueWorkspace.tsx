@@ -923,7 +923,8 @@ export function HueWorkspace({
 					onSubmit={(event) => event.preventDefault()}
 					onKeyDown={(event) => {
 						// Escape closes the popover; the map keeps its own Escape handling.
-						if (event.key !== "Escape" || railFolded) return;
+						if (event.defaultPrevented || event.key !== "Escape" || railFolded)
+							return;
 						event.stopPropagation();
 						event.currentTarget
 							.querySelector<HTMLButtonElement>(".hue-rail-fold")

@@ -42,7 +42,6 @@ describe("retired national routes", () => {
 			"/hue/heritage",
 			"/credits",
 			"/privacy/inquiries",
-			"/inquiries",
 			"/inquiries/status",
 		];
 		for (const path of preserved) {

@@ -420,7 +420,7 @@ test("The sights gallery leads with the photograph and the six discovery tabs ke
 	// scrolled to before its image is judged.
 	const photos = page.locator(".hue-sight img");
 	const count = await photos.count();
-	expect(count).toBe(16);
+	expect(count).toBe(20);
 	for (let index = 0; index < count; index += 1) {
 		const photo = photos.nth(index);
 		await photo.scrollIntoViewIfNeeded();
