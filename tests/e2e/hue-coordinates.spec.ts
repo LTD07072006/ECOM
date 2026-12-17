@@ -35,6 +35,8 @@ for (const [width, height] of [
 		}
 		const hud = page.locator(".hue-readout");
 		await expect(hud).toContainText(/\d+\.\d{5}/);
+		// The first boundary fit clears the cursor. Wait for ward data before hovering.
+		await expect(page.locator(".hue-deck-bar").first()).toBeVisible();
 		await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
 		await expect(hud).toHaveAttribute("data-source", "cursor");
 		await page.mouse.move(1, 1);
