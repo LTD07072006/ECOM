@@ -404,12 +404,19 @@ export function HueMap({
 	}, [visible]);
 
 	const wasTouring = useRef(false);
+	const previousRenderer = useRef<WemapRenderer | null>(null);
 	useEffect(() => {
-		if (status === "ready")
-			renderer.current?.setSelection(
+		if (status === "ready" && renderer.current) {
+			// A provider change restores the user's last pan, not the selection's bounds.
+			const resumed =
+				previousRenderer.current !== null &&
+				previousRenderer.current !== renderer.current;
+			renderer.current.setSelection(
 				selection,
-				!touring && !wasTouring.current,
+				!resumed && !touring && !wasTouring.current,
 			);
+			previousRenderer.current = renderer.current;
+		}
 		wasTouring.current = touring;
 	}, [selection, status, touring]);
 

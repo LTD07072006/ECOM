@@ -258,17 +258,24 @@ test("Huế keeps one canvas and selection while switching a proxied vector styl
 		.first()
 		.click();
 	const toggle = page.getByRole("button", { name: "Đổi nền bản đồ" });
+	await canvas.focus();
+	await page.keyboard.press("ArrowRight");
+	await page.waitForTimeout(600);
+	const readout = page.locator(".hue-readout-value");
+	const center = await readout.innerText();
 	await toggle.click();
 	await expect.poll(() => tileRequests).toBeGreaterThan(0);
 	const credit = page.getByRole("link", { name: /Nền: WeMap/ });
 	await expect(credit).toBeVisible();
 	await expect(canvas).toHaveCount(1);
 	await expect(canvas).toHaveClass(/mapboxgl-canvas/);
+	await expect(readout).toHaveText(center);
 	await toggle.click();
 	await expect(credit).toHaveCount(0);
 	await expect(canvas).toHaveCount(1);
 	await expect(canvas).toHaveClass(/maplibregl-canvas/);
 	await expect(page.locator("[data-map-status]")).toHaveCount(0);
+	await expect(readout).toHaveText(center);
 	await expect(page.locator(".hue-detail")).toContainText("Phú Xuân");
 });
 
