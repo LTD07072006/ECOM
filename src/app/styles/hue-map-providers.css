@@ -4,7 +4,7 @@
    shows a control that would do nothing. */
 .hue-map-providers {
 	position: absolute;
-	inset-block-end: calc(var(--hue-map-providers-lift, 9.5rem));
+	inset-block-end: calc(var(--hue-map-providers-lift, 11.5rem));
 	inset-inline-start: 0.5rem;
 	z-index: 3;
 	display: grid;
@@ -123,10 +123,7 @@
 		inset-block-end: calc(var(--hue-map-modes-lift, 0.5rem) + 4rem);
 	}
 
-	/* A phone frame keeps the control and drops the long notes. */
-	.hue-map-providers-note {
-		display: none;
-	}
+	 .hue-map-providers {max-block-size:45%;overflow:auto;}
 }
 
 @media (prefers-reduced-motion: reduce) {

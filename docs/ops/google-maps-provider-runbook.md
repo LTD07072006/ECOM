@@ -59,6 +59,8 @@ Sau khi xử lý xong: đặt lại hạn mức, kiểm tra mục 6, rồi mới
 - Khi bật, Google nhận: origin của trang (referrer), địa chỉ IP, và **vùng bản đồ đang xem** — kể cả khi người đọc đã chọn A/B một mặt bằng. Không gửi vị trí thiết bị: `Permissions-Policy` của repo đặt `geolocation=()`. Nội dung này được nói ngay trên nút bật, bằng cả VI và EN.
 - Không có analytics, không log toạ độ, không lưu gì từ Google vào kho dữ liệu.
 
+Khi có cấu hình, CSP mở các miền Google cho cả hai trang ngay từ phản hồi HTML, trước khi đồng ý. Chỉ tải SDK sau khi chọn. Bật lại có thể tính thêm một lượt Dynamic Maps. Không dùng 3D khi bật Google; xoay hoặc nghiêng sẽ trở lại bản đồ cục bộ.
+
 ## 6. CSP
 
 CSP chỉ đổi trên `/hue` và `/hue/compare`, và chỉ khi khoá đã cấu hình:
@@ -93,5 +95,5 @@ Lưu ý triển khai: middleware đọc `GOOGLE_MAPS_BROWSER_KEY` và `GOOGLE_MA
 
 - Nhánh này **chưa thử với khoá thật**; mọi kiểm chứng là seam thuần (URL, tuỳ chọn bản đồ, đồng ý, CSP, tải một lần) cộng kiểm tra thủ công ở mục 7.
 - MapLibre dùng thế giới 512 px ở z0, Google 256 px: cộng 1 mức và bật zoom lẻ. Thử đối chiếu ở nhiều mức; nếu thiết bị không hỗ trợ, tắt nền Google.
-- Nền Google không xoay/nghiêng theo chế độ 3D: khối phường và toà nhà vẫn dựng trên canvas dữ liệu, phía trên nền phẳng.
+- Trở lại MapLibre hoặc WeMap trước khi bật 3D.
 - Hai tuyến duy nhất có nút. Muốn mở thêm tuyến phải sửa `googleMapsAllowedPath` **và** CSP trong cùng một thay đổi.

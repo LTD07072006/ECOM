@@ -456,6 +456,7 @@ export function HueMap({
 			if (enabled) {
 				const map = renderer.current?.map;
 				if (map) {
+					map.jumpTo({ pitch: 0, bearing: 0 });
 					const { lng, lat } = map.getCenter();
 					camera.current = {
 						center: [lng, lat],
@@ -472,6 +473,9 @@ export function HueMap({
 	);
 	/** Google draws only while it is on and has not failed. */
 	const googleActive = googleOn && googleStatus === "ready";
+	useEffect(() => {
+		if (googleOn && mapMode === "3d") changeGoogle(false);
+	}, [googleOn, mapMode, changeGoogle]);
 	/**
 	 * The frame the corner cluster's fullscreen button hands to the API: the map
 	 * box, so the canvas keeps its overlays (search, chips, readout, tour).
@@ -545,7 +549,13 @@ export function HueMap({
 		/** The opt-in Google canvas follows this one; it never leads it. */
 		const followGoogle = () => {
 			remember();
-			if (camera.current) googleFollow.current?.(camera.current);
+			if (camera.current && googleFollow.current) {
+				if (camera.current.pitch || camera.current.bearing) {
+					setGoogleOn(false);
+					return;
+				}
+				googleFollow.current(camera.current);
+			}
 		};
 
 		void createWemapRenderer(element, {
@@ -941,7 +951,7 @@ export function HueMap({
 					}}
 				/>
 				{children}
-				{googleKey && showModes ? (
+				{googleKey && showModes && mapMode !== "3d" ? (
 					<HueMapProviders
 						enabled={googleOn}
 						mapType={googleType}
@@ -950,7 +960,7 @@ export function HueMap({
 						onMapTypeChange={setGoogleType}
 					/>
 				) : null}
-				{showModes ? (
+				{showModes && !googleOn ? (
 					<HueMapModes
 						footerCredit
 						mode={mapMode}

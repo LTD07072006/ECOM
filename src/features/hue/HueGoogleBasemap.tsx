@@ -58,16 +58,21 @@ export function HueGoogleBasemap({
 		if (!element) return;
 		const publish = (map: GoogleMapInstance) => {
 			latest.current.onReady?.({
-				follow: (next) =>
-					map.setOptions(googleMapsMapOptions(latest.current.mapType, next)),
+				follow: (next) => {
+					lastCamera = next;
+					map.setOptions(googleMapsMapOptions(latest.current.mapType, next));
+				},
 			});
 		};
-		// A dev remount keeps the canvas the API already put in this element.
-		if (instance.current) {
-			publish(instance.current);
-			return;
-		}
 		let closed = false;
+		let lastCamera = latest.current.camera;
+		const resize = new ResizeObserver(() => {
+			if (instance.current && lastCamera)
+				instance.current.setOptions(
+					googleMapsMapOptions(latest.current.mapType, lastCamera),
+				);
+		});
+		resize.observe(element);
 		const fail = () => {
 			if (!closed) {
 				closed = true;
@@ -112,6 +117,9 @@ export function HueGoogleBasemap({
 			closed = true;
 			window.clearTimeout(timer);
 			window.removeEventListener("hue-google-auth-failed", fail);
+			resize.disconnect();
+			instance.current = null;
+			element.replaceChildren();
 			latest.current.onReady?.(null);
 		};
 	}, [apiKey]);

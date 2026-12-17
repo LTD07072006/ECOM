@@ -6,21 +6,15 @@ import {
 	type GoogleMapsApi,
 	type GoogleMapsLoader,
 	type GoogleMapsScriptElement,
-	type GoogleMapsStorage,
 	googleMapTypes,
 	googleMapsAllowedPath,
 	googleMapsConfig,
-	googleMapsConsent,
-	googleMapsConsentKey,
-	googleMapsConsentValue,
 	googleMapsCredits,
 	googleMapsCspHosts,
 	googleMapsDefaultCamera,
 	googleMapsMapOptions,
 	googleMapsScriptUrl,
 	loadGoogleMaps,
-	readGoogleMapsConsent,
-	writeGoogleMapsConsent,
 } from "../../src/features/hue/google-maps";
 import { buildContentSecurityPolicy } from "../../src/middleware";
 import { hueBackdropColor } from "../../src/features/hue/wemap-map";
@@ -45,20 +39,6 @@ function fakeLoader(maps: GoogleMapsApi | undefined) {
 		readMaps: () => maps,
 	};
 	return { created, appended, loader };
-}
-
-function memoryStorage(initial: Record<string, string> = {}) {
-	const values = new Map(Object.entries(initial));
-	const storage: GoogleMapsStorage = {
-		getItem: (key) => values.get(key) ?? null,
-		setItem: (key, value) => {
-			values.set(key, value);
-		},
-		removeItem: (key) => {
-			values.delete(key);
-		},
-	};
-	return { values, storage };
 }
 
 /* ------------------------------------------------------------------ config */
@@ -224,51 +204,6 @@ describe("the Dynamic Map options", () => {
 		])
 			expect(options[control]).toBe(false);
 		expect(JSON.stringify(options)).not.toContain("test-key");
-	});
-});
-
-/* ----------------------------------------------------------------- consent */
-
-describe("consent", () => {
-	test("nothing stored means off", () => {
-		expect(googleMapsConsent(null)).toBe(false);
-		expect(googleMapsConsent(undefined)).toBe(false);
-		expect(googleMapsConsent("")).toBe(false);
-		expect(googleMapsConsent("0")).toBe(false);
-		expect(googleMapsConsent("yes")).toBe(false);
-	});
-
-	test("one stored value records the opt-in, and clearing removes it", () => {
-		expect(googleMapsConsent(googleMapsConsentValue(true))).toBe(true);
-		expect(googleMapsConsentValue(false)).toBeNull();
-	});
-
-	test("reads and writes through the browser store", () => {
-		const { values, storage } = memoryStorage();
-		expect(readGoogleMapsConsent(storage)).toBe(false);
-		writeGoogleMapsConsent(storage, true);
-		expect(values.get(googleMapsConsentKey)).toBe("1");
-		expect(readGoogleMapsConsent(storage)).toBe(true);
-		writeGoogleMapsConsent(storage, false);
-		expect(values.has(googleMapsConsentKey)).toBe(false);
-		expect(readGoogleMapsConsent(storage)).toBe(false);
-	});
-
-	test("a store that throws is off, never an error page", () => {
-		const broken: GoogleMapsStorage = {
-			getItem: () => {
-				throw new Error("blocked");
-			},
-			setItem: () => {
-				throw new Error("blocked");
-			},
-			removeItem: () => {
-				throw new Error("blocked");
-			},
-		};
-		expect(readGoogleMapsConsent(broken)).toBe(false);
-		expect(() => writeGoogleMapsConsent(broken, true)).not.toThrow();
-		expect(readGoogleMapsConsent(null)).toBe(false);
 	});
 });
 

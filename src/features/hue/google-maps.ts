@@ -1,5 +1,5 @@
 /**
- * Opt-in Google Maps basemap: the operator configuration, the consent record,
+ * Opt-in Google Maps basemap: the operator configuration,
  * the one request it makes, the Dynamic Map options and its credit.
  *
  * Nothing here touches Google. A deployment without
@@ -162,61 +162,6 @@ export function googleMapsMapOptions(
 		rotateControl: false,
 		backgroundColor: "#edf3f6",
 	};
-}
-
-/* ----------------------------------------------------------------- consent */
-
-export const googleMapsConsentKey = "hue.google-maps.consent.v1";
-
-export type GoogleMapsStorage = {
-	getItem(key: string): string | null;
-	setItem(key: string, value: string): void;
-	removeItem(key: string): void;
-};
-
-/** One stored value records the opt-in; clearing the item is the opt-out. */
-export function googleMapsConsent(stored: string | null | undefined): boolean {
-	return stored === "1";
-}
-
-export function googleMapsConsentValue(enabled: boolean): "1" | null {
-	return enabled ? "1" : null;
-}
-
-function browserStorage(): GoogleMapsStorage | null {
-	try {
-		return globalThis.localStorage ?? null;
-	} catch {
-		// A browser that blocks storage (private mode, a sandboxed frame) is off.
-		return null;
-	}
-}
-
-export function readGoogleMapsConsent(
-	storage?: GoogleMapsStorage | null,
-): boolean {
-	const store = storage ?? browserStorage();
-	if (!store) return false;
-	try {
-		return googleMapsConsent(store.getItem(googleMapsConsentKey));
-	} catch {
-		return false;
-	}
-}
-
-export function writeGoogleMapsConsent(
-	storage: GoogleMapsStorage | null | undefined,
-	enabled: boolean,
-): void {
-	const store = storage ?? browserStorage();
-	if (!store) return;
-	try {
-		const value = googleMapsConsentValue(enabled);
-		if (value === null) store.removeItem(googleMapsConsentKey);
-		else store.setItem(googleMapsConsentKey, value);
-	} catch {
-		// Recording the choice is best effort; this turn still honours it.
-	}
 }
 
 /* ------------------------------------------------------------------ loader */
