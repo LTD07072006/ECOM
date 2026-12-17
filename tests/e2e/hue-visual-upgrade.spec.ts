@@ -557,7 +557,9 @@ test("Each one-tap chip narrows the drawn points to its own set", async ({
 
 	// The heat legend states the number of points the canvas is drawing, which is
 	// the chip's own subset — the point of the chip is that it repaints the map.
+	await page.locator(".hue-rail-fold").click();
 	await page.locator("#hue-mode").selectOption("heat");
+	await page.locator(".hue-rail-fold").click();
 	const drawn = page.locator(".hue-market-panel [role=status]").first();
 	await expect(drawn).toContainText("Đang vẽ 1.750 điểm");
 
@@ -621,6 +623,7 @@ test("Each one-tap chip narrows the drawn points to its own set", async ({
 	).toHaveCount(1);
 	await companies.click();
 
+	await page.locator(".hue-rail-fold").click();
 	// §6.3 — no chip may disturb the six layers: they are views, not filters.
 	for (const layer of layers)
 		await expect(
@@ -663,6 +666,7 @@ test("The basemap switcher offers four modes and switching them keeps the six la
 			mode,
 		);
 		await expect(page.locator(".hue-map canvas")).toHaveCount(1);
+		await page.locator(".hue-rail-fold").click();
 		for (const layer of layers)
 			await expect(
 				page
@@ -670,6 +674,7 @@ test("The basemap switcher offers four modes and switching them keeps the six la
 					.first()
 					.getByRole("checkbox", { name: layer, exact: true }),
 			).toBeChecked();
+		await page.locator(".hue-rail-fold").click();
 	}
 	await switcher.locator('input[name="hue-map-mode"][value="light"]').check();
 
@@ -770,6 +775,7 @@ test("The story tour walks all four stops", async ({ browser }) => {
 	}
 	expect(seen).toHaveLength(4);
 	expect(new Set(seen).size, "four distinct frames").toBe(4);
+	await page.locator(".hue-rail-fold").click();
 	// Every frame flies the real board: the canvas and the six layers survive it.
 	await expect(page.locator(".hue-map canvas")).toHaveCount(1);
 	for (const layer of layers)

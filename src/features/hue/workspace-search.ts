@@ -185,6 +185,20 @@ export function reconcileAlleyFilter(
 
 /* ----------------------------------------- grouped and paged search (HUE-09/10) */
 
+/**
+ * The six map layers, in the order the rail lists them. One list feeds the
+ * switches, their folded count and the `population` exception, so a seventh
+ * layer cannot appear in one place and disappear in another.
+ */
+export const layerKeys: readonly Layer[] = [
+	"city",
+	"wards",
+	"roads",
+	"pois",
+	"population",
+	"companies",
+];
+
 /** One page of grouped results; the map keeps the same rows in its own list. */
 export const huePageSize = 30;
 

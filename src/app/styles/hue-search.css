@@ -38,13 +38,14 @@
 
 /* ------------------------------------------------------------------- pill */
 
+/* Spec §2.4: the pill is a compact 260 × 34 px tool, not a hero search bar. */
 .hue-search-pill {
-	max-inline-size: 30rem;
+	max-inline-size: 16.25rem;
 	display: flex;
 	align-items: center;
 	gap: 0.375rem;
-	min-block-size: var(--control-major, 44px);
-	padding-inline: 0.625rem 0.375rem;
+	min-block-size: 2.125rem;
+	padding-inline: 0.5rem 0.25rem;
 	background: var(--lane-card);
 	border: 1px solid var(--lane-rule-strong);
 	border-radius: 999px;
@@ -64,13 +65,14 @@
 
 .hue-search-field input {
 	inline-size: 100%;
-	/* 1rem keeps iOS from zooming the page when the box takes focus. */
+	/* 16 px is what keeps iOS from zooming the page: the phone block below
+	   restores it, while the laptop pill reads at 12.5 px. */
 	font: inherit;
-	font-size: 1rem;
+	font-size: 0.78125rem;
 	color: var(--lane-ink);
 	background: transparent;
 	border: 0;
-	padding: 0.5rem 0;
+	padding: 0.25rem 0;
 }
 
 .hue-search-field input:focus-visible {
@@ -124,10 +126,11 @@
 	display: inline-flex;
 	align-items: center;
 	gap: 0.3rem;
-	min-block-size: var(--control-minor, 36px);
-	padding-inline: 0.375rem;
+	/* Spec §2.4: 26 px chips; 24 px is the WCAG 2.5.8 floor. */
+	min-block-size: 1.625rem;
+	padding-inline: 0.5rem;
 	font: inherit;
-	font-size: 0.8125rem;
+	font-size: 0.71875rem;
 	font-weight: 600;
 	white-space: nowrap;
 	color: var(--lane-ink);
@@ -186,6 +189,117 @@
 	overflow-wrap: anywhere;
 }
 
+/* --------------------------------------------------------- jump to a pair (§4.4) */
+
+/* A pasted coordinate answers before the name rows: the pair, the ward that
+   holds it, and what is nearest. Nothing here is stored or shared. */
+.hue-jump {
+	display: grid;
+	gap: 0.375rem;
+	padding: 0.5rem;
+	background: var(--lane-surface);
+	border: 1px solid var(--lane-rule);
+	border-inline-start: 3px solid var(--lane-teal);
+	border-radius: 8px;
+}
+
+.hue-jump[data-inside="false"] {
+	border-inline-start-color: var(--lane-alley, #b4451f);
+}
+
+.hue-jump-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 0.125rem 0.5rem;
+	margin: 0;
+}
+
+.hue-jump-title {
+	color: var(--lane-ink);
+	font-size: 0.75rem;
+	font-weight: 700;
+}
+
+.hue-jump-point {
+	color: var(--lane-ink-2);
+	font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+	font-size: 0.75rem;
+	font-variant-numeric: tabular-nums;
+}
+
+.hue-jump-ward,
+.hue-jump-lead,
+.hue-jump-outside {
+	margin: 0;
+	color: var(--lane-ink-2);
+	font-size: 0.75rem;
+	line-height: 1.4;
+}
+
+.hue-jump-outside {
+	color: var(--lane-alley, #b4451f);
+}
+
+.hue-jump-go {
+	justify-self: start;
+	min-block-size: 2rem;
+	padding-inline: 0.625rem;
+	font: inherit;
+	font-size: 0.75rem;
+	font-weight: 600;
+	color: #ffffff;
+	background: var(--lane-teal);
+	border: 1px solid var(--lane-teal-deep);
+	border-radius: 6px;
+	cursor: pointer;
+}
+
+.hue-jump-go:disabled {
+	opacity: 0.55;
+	cursor: not-allowed;
+}
+
+.hue-jump-list {
+	display: grid;
+	gap: 0.125rem;
+}
+
+.hue-jump-place {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	align-items: center;
+	gap: 0.5rem;
+	min-block-size: var(--control-minor, 36px);
+	padding: 0.25rem 0.375rem;
+	text-align: start;
+	font: inherit;
+	font-size: 0.75rem;
+	color: var(--lane-ink);
+	background: var(--lane-card);
+	border: 1px solid var(--lane-rule);
+	border-radius: 6px;
+	cursor: pointer;
+}
+
+.hue-jump-place:hover,
+.hue-jump-place:focus-visible {
+	border-color: var(--lane-teal);
+}
+
+.hue-jump-name {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.hue-jump-distance {
+	color: var(--lane-ink-3);
+	font-variant-numeric: tabular-nums;
+	font-size: 0.6875rem;
+	white-space: nowrap;
+}
+
 .hue-search-results {
 	display: grid;
 	gap: 0.125rem;
@@ -206,7 +320,7 @@
 	grid-template-columns: 2.25rem minmax(0, 1fr);
 	grid-template-areas:
 		"icon name"
-		"icon detail";
+		"icon meta";
 	column-gap: 0.5rem;
 	align-items: center;
 	min-block-size: var(--control-minor, 36px);
@@ -251,12 +365,62 @@
 	white-space: nowrap;
 }
 
+.hue-result-meta {
+	grid-area: meta;
+	display: flex;
+	align-items: baseline;
+	gap: 0.125rem 0.5rem;
+	min-inline-size: 0;
+}
+
 .hue-result-detail {
-	grid-area: detail;
+	flex: 1;
+	min-inline-size: 0;
 	color: var(--lane-ink-3);
 	font-size: 0.75rem;
 	line-height: 1.4;
 	overflow-wrap: anywhere;
+}
+
+/* §4.3 — the source pair as its own right-hand column, always readable back. */
+.hue-result-coords {
+	flex: none;
+	display: inline-flex;
+	align-items: center;
+	gap: 0.25rem;
+	margin-inline-start: auto;
+	color: var(--lane-ink-2);
+	font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+	font-size: 0.6875rem;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.hue-search-copy {
+	display: inline-grid;
+	place-items: center;
+	inline-size: 1.5rem;
+	block-size: 1.5rem;
+	flex: none;
+	border: 1px solid var(--lane-rule);
+	border-radius: 6px;
+	color: var(--lane-ink-2);
+	background: var(--lane-card);
+	font-size: 0.75rem;
+	line-height: 1;
+	cursor: pointer;
+}
+
+.hue-search-copy:hover,
+.hue-search-copy:focus-visible {
+	border-color: var(--lane-teal);
+	color: var(--lane-ink);
+}
+
+.hue-search-copy[data-copied="true"] {
+	border-color: var(--lane-teal-deep);
+	color: #ffffff;
+	background: var(--lane-teal);
 }
 
 .hue-search-pager {
@@ -299,9 +463,20 @@
 @media (max-width: 40rem) {
 	.hue-search {
 		/* Clear the map tools summary, which sits top-left on a phone. */
-		inset-block-start: 3.25rem;
+		inset-block-start: 4rem;
 		inset-inline-start: 0.5rem;
 		inline-size: calc(100% - 1rem);
+	}
+	/* A phone keeps the comfortable pill: 44 px tall and full width, and a 16 px
+	   field so iOS never zooms the page on focus. */
+	.hue-search-pill {
+		max-inline-size: none;
+		min-block-size: 2.75rem;
+		padding-inline: 0.625rem 0.375rem;
+	}
+	.hue-search-field input {
+		font-size: 1rem;
+		padding: 0.5rem 0;
 	}
 	.hue-map:has(.hue-toolbox[open]) .hue-search {
 		inset-inline-start: 0.5rem;
@@ -325,6 +500,15 @@
 	}
 	.hue-search-sheet {
 		max-block-size: min(18rem, 46dvh);
+	}
+	/* A 390 px row cannot hold a pair and a copy chip beside the detail line. */
+	.hue-result-meta {
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 0.125rem;
+	}
+	.hue-result-coords {
+		margin-inline-start: 0;
 	}
 	.hue-result-name {
 		white-space: normal;

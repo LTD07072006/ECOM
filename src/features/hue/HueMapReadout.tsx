@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import "../../app/styles/hue-coordinates.css";
 import type { Locale } from "../../lib/i18n/locale";
+import { formatDms } from "./coordinates";
 import { fill, workspaceCopy } from "./hue-workspace-copy";
 import type { WemapMap } from "./wemap-map";
 
@@ -9,6 +11,17 @@ import type { WemapMap } from "./wemap-map";
 export type HueMapPoint = { lng: number; lat: number };
 
 const places = 5;
+
+/** The two forms the HUD prints and copies. */
+export type HueReadoutFormat = "dd" | "dms";
+
+/** `DD` prints `16.46419, 107.57525`; the DMS pill prints the same angle. */
+const formatLabels: Record<HueReadoutFormat, string> = { dd: "DD", dms: "DMS" };
+
+const toggleTarget: Record<HueReadoutFormat, HueReadoutFormat> = {
+	dd: "dms",
+	dms: "dd",
+};
 
 /**
  * The pair a reader pastes into another map: latitude first, five places, a dot
@@ -35,11 +48,31 @@ export function hueMapPointOf(
 	return { lng: point.lng, lat: point.lat };
 }
 
+/** The live point in the chosen form; the copied text is the printed text. */
+export function hueReadoutText(
+	point: HueMapPoint | null,
+	format: HueReadoutFormat,
+): string | null {
+	if (format === "dms") {
+		const dd = formatHuePoint(point);
+		return dd && point ? formatDms(point.lng, point.lat) : null;
+	}
+	return formatHuePoint(point);
+}
+
+/** The camera's scale to a tenth, or null when the map cannot state it. */
+export function hueZoomLabel(zoom: number | null): string | null {
+	return zoom !== null && Number.isFinite(zoom) ? `z${zoom.toFixed(1)}` : null;
+}
+
 /**
  * Live geographic readout: the map centre, or the pointer while it rests on the
  * canvas. The pair is one selectable run and one copy button, so it is equally
- * usable with a pointer, a keyboard or a clipboard API that is missing.
- * Nothing here writes to the map, so the hybrid engine switch cannot affect it.
+ * usable with a pointer, a keyboard or a clipboard API that is missing. A
+ * one-tap switch prints the same angle as degrees–minutes–seconds, and the
+ * camera's own scale sits beside the pair rather than inside it, so the copied
+ * text stays a coordinate another tool reads. Nothing here writes to the map,
+ * so the hybrid engine switch cannot affect it.
  */
 export function HueMapReadout({
 	map,
@@ -49,31 +82,45 @@ export function HueMapReadout({
 	locale: Locale;
 }) {
 	const text = workspaceCopy[locale].readout;
-	// Formatted text, not a point: an unchanged reading never re-renders the pill.
-	const [center, setCenter] = useState<string | null>(null);
-	const [cursor, setCursor] = useState<string | null>(null);
+	const [center, setCenter] = useState<HueMapPoint | null>(null);
+	const [cursor, setCursor] = useState<HueMapPoint | null>(null);
+	const [zoom, setZoom] = useState<number | null>(null);
+	const [format, setFormat] = useState<HueReadoutFormat>("dd");
 	const [copied, setCopied] = useState(false);
 
 	useEffect(() => {
 		setCursor(null);
 		setCenter(null);
+		setZoom(null);
 		if (!map) return;
 		const canvas = map.getCanvas();
 		let frame = 0;
 		const read = () => {
 			frame = 0;
-			setCenter(formatHuePoint(hueMapPointOf(map.getCenter())));
+			const next = hueMapPointOf(map.getCenter());
+			// The same pair must not re-render the pill on every camera frame.
+			setCenter((previous) =>
+				previous?.lng === next?.lng && previous?.lat === next?.lat
+					? previous
+					: next,
+			);
+			const level = map.getZoom();
+			setZoom((previous) => (previous === level ? previous : level));
 		};
 		const onMove = () => {
 			setCursor(null);
 			if (!frame) frame = requestAnimationFrame(read);
 		};
-		const onPointer = (event: unknown) =>
-			setCursor(
-				formatHuePoint(
-					hueMapPointOf(event as { lngLat: { lng: number; lat: number } }),
-				),
+		const onPointer = (event: unknown) => {
+			const next = hueMapPointOf(
+				event as { lngLat: { lng: number; lat: number } },
 			);
+			setCursor((previous) =>
+				previous?.lng === next?.lng && previous?.lat === next?.lat
+					? previous
+					: next,
+			);
+		};
 		const onLeave = () => setCursor(null);
 		read();
 		map.on("move", onMove);
@@ -93,11 +140,14 @@ export function HueMapReadout({
 		return () => clearTimeout(timer);
 	}, [copied]);
 
-	const shown = cursor ?? center;
+	const point = cursor ?? center;
+	const shown = hueReadoutText(point, format);
+	const zoomText = hueZoomLabel(zoom);
 	const label = fill(text.axis, {
-		lat: shown?.split(", ")[0] ?? "—",
-		lon: shown?.split(", ")[1] ?? "—",
+		lat: point ? point.lat.toFixed(places) : "—",
+		lon: point ? point.lng.toFixed(places) : "—",
 	});
+	const target = toggleTarget[format];
 	const copy = useCallback(() => {
 		// A refused or missing clipboard leaves the pair selectable, not emptied.
 		const clipboard = navigator.clipboard;
@@ -121,6 +171,24 @@ export function HueMapReadout({
 			>
 				{shown ?? "—"}
 			</output>
+			{zoomText ? (
+				<span
+					className="hue-readout-zoom"
+					title={fill(text.zoom, { zoom: zoomText.slice(1) })}
+				>
+					{zoomText}
+				</span>
+			) : null}
+			<button
+				type="button"
+				className="hue-readout-mode"
+				aria-pressed={format === "dms"}
+				aria-label={fill(text.format, { mode: formatLabels[target] })}
+				title={fill(text.format, { mode: formatLabels[target] })}
+				onClick={() => setFormat(target)}
+			>
+				{formatLabels[target]}
+			</button>
 			<button
 				type="button"
 				className="hue-readout-copy"

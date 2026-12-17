@@ -431,6 +431,13 @@
 	}
 }
 
+/* Leave room for all six tabs beside the header actions at laptop widths. */
+@media (min-width: 75rem) and (max-width: 84rem) {
+	.site-header[data-compact] .site-nav--bar .site-nav-link {
+		padding-inline: 0.375rem;
+	}
+}
+
 /* Wide screens spend one row on the whole header: brand, actions, then the six
    destinations. The map-first page pays 42 px of shell, not 99. */
 @media (min-width: 75rem) {

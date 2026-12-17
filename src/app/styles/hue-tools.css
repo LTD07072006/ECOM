@@ -157,10 +157,36 @@
 	background: var(--lane-paper);
 }
 
+/* Spec §2.4: on the map-first route `Đo và vẽ` is a 30 px chip in the
+   bottom-left corner and its panel opens upward from there, so the top-left
+   corner belongs to the layer trigger alone. */
+@media (min-width: 40.0625rem) {
+	.hue-map-first .hue-toolbox > summary {
+		min-block-size: 1.875rem;
+		padding: 0 0.5rem;
+		font-size: 0.71875rem;
+	}
+
+	.hue-map-first .hue-toolbox[open] > summary {
+		inset-block-start: auto;
+		inset-block-end: 4.5rem;
+	}
+
+	.hue-map-first .hue-tools-panel {
+		inset-block-end: 7.75rem;
+		max-block-size: min(55%, calc(100% - 11rem));
+	}
+}
+
 @media (max-width: 40rem) {
-	.hue-toolbox:not([open]) > summary {
-		inset-block-end: auto;
-		inset-block-start: 0.5rem;
+	.hue-map .hue-toolbox > summary {
+		inset-block-end: 8.5rem;
+		inset-block-start: auto;
+		min-block-size: 2.75rem;
+		z-index: 6;
+	}
+	.hue-map .hue-toolbox[open] > summary {
+		inset-block-end: 3.5rem;
 	}
 	.hue-tools-panel {
 		inset-inline: 0.5rem;

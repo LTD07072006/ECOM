@@ -73,6 +73,31 @@
 	   strip keeps 8 px clear of them instead of sitting inside that zone. */
 	--hue-map-modes-lift: 3.25rem;
 }
+/*
+ * The study frames keep the four basemap modes on ONE horizontal row, as the
+ * /hue stage does. Wrapped into a column the strip grew taller than a short
+ * mobile canvas and rode up over the `+` / `−` / `Toàn thành phố` row; a row of
+ * 28 px thumbnails cannot grow that way, and the labels stay one line each.
+ */
+.study-map .hue-map-modes-list {
+	flex-wrap: nowrap;
+	max-inline-size: 100%;
+	overflow-x: auto;
+}
+.study-map .hue-map-mode-thumb {
+	inline-size: 1.75rem;
+	block-size: 1.75rem;
+}
+.study-map .hue-map-mode {
+	flex: 0 0 auto;
+}
+.study-map .hue-map-mode-name {
+	max-inline-size: 5.5rem;
+	font-size: 0.5938rem;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
 .study-map .hue-tools span {
 	display: none;
 }
@@ -92,6 +117,42 @@
 	border: 2px solid white;
 	box-shadow: 0 2px 6px #142d4359;
 	font-weight: 700;
+}
+/* The selected point of a study screen: the pin letter, the ward it falls in,
+   and both coordinate spellings. A row wraps instead of shrinking on a phone. */
+.study-point {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.25rem 0.5rem;
+	margin: 0 0 0.5rem;
+	font-size: 0.75rem;
+	line-height: 1.35;
+	color: var(--lane-ink-2);
+}
+.study-point-pin {
+	display: grid;
+	place-items: center;
+	inline-size: 1.375rem;
+	block-size: 1.375rem;
+	border-radius: 50%;
+	background: var(--shell-ink);
+	color: white;
+	font-size: 0.6875rem;
+	font-weight: 700;
+}
+.study-point-geo {
+	flex: 1 1 12rem;
+	min-inline-size: 0;
+}
+.study-point-dd,
+.study-point-dms {
+	font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+.study-point-dms {
+	color: var(--lane-ink-3);
 }
 .study-section,
 .study-panel {

@@ -386,7 +386,8 @@ describe("place card keeps the sheet contract", () => {
 	test("keeps WGS84 coordinates readable and copyable in the facts", () => {
 		const card = renderCard("vi");
 		expect(card).toContain("WGS84");
-		expect(card).toContain("16.46768, 107.57908");
+		// §4.2: the card prints the digits the file published, not five places.
+		expect(card).toContain("16.4676837, 107.5790797");
 		expect(card).toContain("Sao chép tọa độ");
 	});
 });

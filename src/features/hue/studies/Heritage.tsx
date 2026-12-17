@@ -19,6 +19,7 @@ import {
 	compareSurveyWindows,
 	craftPlaceHasPoint,
 	dateText,
+	type HeritageGroupId,
 	heritageDenominators,
 	heritageFacets,
 	heritageGates,
@@ -29,10 +30,11 @@ import {
 	heritageRadius,
 	heritageTimeline,
 	procedureCounts,
-	type HeritageGroupId,
 } from "./heritage-study";
 import "./heritage.css";
+import { placeDetail } from "./point-readout";
 import { StudyMap } from "./StudyMap";
+import { StudyPointReadout } from "./StudyPointReadout";
 import type { StudyProps } from "./study";
 
 /* -------------------------------------------------------------------- copy */
@@ -434,7 +436,14 @@ export function Heritage({
 					radiusKm={centre ? radiusKm : undefined}
 					focus={centre?.point}
 					zoom={centre ? 14 : 12}
-					label={copy.mapLabel}
+					label={placeDetail(
+						locale,
+						centre
+							? `${copy.mapLabel} · ${centre.label || copy.centreKind[centre.kind]}`
+							: copy.mapLabel,
+						centre?.point ?? null,
+						data,
+					)}
 				/>
 				<section className="study-panel" aria-labelledby="heritage-panel">
 					<h2 id="heritage-panel">{copy.panelHeading}</h2>
@@ -494,12 +503,33 @@ export function Heritage({
 									{" · "}
 									{copy.centreKind[centre.kind]}
 								</p>
+								<StudyPointReadout
+									locale={locale}
+									point={centre.point}
+									data={data}
+								/>
 								<button type="button" onClick={clearCentre}>
 									{copy.clearCentre}
 								</button>
 							</>
 						) : (
-							<p className="heritage-hint">{copy.pickHint}</p>
+							<>
+								<p className="heritage-hint">{copy.pickHint}</p>
+								{/*
+								 * The shared survey centre is a published point this page can report,
+								 * so its coordinate is stated before anything is counted in a ring.
+								 * No ring and no facet follows from it: `centre` is still null.
+								 */}
+								{scope.centers[0] ? (
+									<StudyPointReadout
+										locale={locale}
+										point={scope.centers[0]}
+										data={data}
+										pin="A"
+										place={copy.centreKind.survey}
+									/>
+								) : null}
+							</>
 						)}
 						<p className="heritage-gate">{copy.centreNotes}</p>
 						{scope.centers[0] && (

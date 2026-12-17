@@ -31,6 +31,7 @@ export const hueLocalContextLayerIds = {
 	waterway: "hue-local-waterway-line",
 	building: "hue-local-building-fill",
 	buildingExtrusion: "hue-local-building-extrusion",
+	waterLabel: "hue-local-water-name",
 	streetLabel: "hue-local-street-name",
 	alleyLabel: "hue-local-alley-name",
 } as const;
@@ -211,7 +212,30 @@ function hueLocalContextLabel(
 		minzoom: options.minzoom,
 		filter: options.filter,
 		layout: {
-			"text-field": ["get", "name"],
+			"text-field":
+				id === hueLocalContextLayerIds.waterLabel
+					? [
+							"match",
+							["get", "name"],
+							"Song Huong",
+							"Sông Hương",
+							"Song An Cuu",
+							"Sông An Cựu",
+							"Song Nhu Y",
+							"Sông Như Ý",
+							"Song Dong Ba",
+							"Sông Đông Ba",
+							"Song Bach Yen",
+							"Sông Bạch Yến",
+							"Song Ke Van",
+							"Sông Kẻ Vạn",
+							"Song Loi Nong",
+							"Sông Lợi Nông",
+							"Bo River",
+							"Sông Bồ",
+							["get", "name"],
+						]
+					: ["get", "name"],
 			"text-font": [options.font],
 			"text-size": options.size,
 			"text-max-width": 7,
@@ -235,7 +259,7 @@ function hueLocalContextLabel(
 }
 
 /**
- * The six layers this module owns, in draw order. Pure: the installer adds
+ * The seven layers this module owns, in draw order. Pure: the installer adds
  * exactly these, and the tests pin the order, the filters and the zoom gates.
  */
 export function hueLocalContextLayers(
@@ -307,6 +331,24 @@ export function hueLocalContextLayers(
 				"fill-extrusion-opacity": 0.9,
 			},
 		},
+		hueLocalContextLabel(
+			hueLocalContextLayerIds.waterLabel,
+			hueLocalContextSourceIds.water,
+			{
+				minzoom: 11,
+				filter: [
+					"all",
+					hueLocalContextFormFilter("waterway"),
+					hueLocalContextNameFilter,
+				],
+				ink: mode === "dark" ? "#99dcff" : "#125779",
+				halo: paint.water,
+				font: "Arial",
+				size: 12,
+				letterSpacing: 0.08,
+				sortKey: ["case", ["==", ["get", "name"], "Song Huong"], 0, 1],
+			},
+		),
 	];
 	const roads = options.roadsSource;
 	if (roads) {
@@ -462,6 +504,12 @@ function hueLocalContextApply(map: WemapMap, mode: HueMapMode) {
 		18,
 		paint.building,
 	]);
+	set(
+		hueLocalContextLayerIds.waterLabel,
+		"text-color",
+		mode === "dark" ? "#99dcff" : "#125779",
+	);
+	set(hueLocalContextLayerIds.waterLabel, "text-halo-color", paint.water);
 	set(hueLocalContextLayerIds.streetLabel, "text-color", paint.street);
 	set(hueLocalContextLayerIds.streetLabel, "text-halo-color", paint.streetHalo);
 	set(hueLocalContextLayerIds.alleyLabel, "text-color", paint.alley);
@@ -474,15 +522,30 @@ function hueLocalContextApply(map: WemapMap, mode: HueMapMode) {
 		);
 }
 
+/** The geometry layers, i.e. everything the names do not need. */
+const hueLocalContextGeometryLayers = new Set<string>([
+	hueLocalContextLayerIds.waterLabel,
+	hueLocalContextLayerIds.water,
+	hueLocalContextLayerIds.waterway,
+	hueLocalContextLayerIds.building,
+	hueLocalContextLayerIds.buildingExtrusion,
+]);
+
 /**
  * Adds (once) and repaints (every call) the local context on a drawn map.
  *
- * Idempotent per map: the first call creates two sources and six layers, a later
+ * Idempotent per map: the first call creates two sources and seven layers, a later
  * call — a mode switch, a re-render — only repaints. Call it after the study
  * layers are installed, so the anchors find them, and again whenever the mode
- * changes.
+ * changes. `geometry: false` installs the street and alley names alone: a WeMap
+ * basemap already draws its own water and blocks, so it needs no fill and no
+ * extract, only the geography its dropped symbol layers cannot name.
  */
-export function installLocalContext(map: WemapMap, mode: HueMapMode): void {
+export function installLocalContext(
+	map: WemapMap,
+	mode: HueMapMode,
+	{ geometry = true }: { geometry?: boolean } = {},
+): void {
 	const existing = installed.get(map);
 	// A style reload drops every layer; the sentinel turns the next call back into
 	// an install instead of a repaint of nothing.
@@ -500,7 +563,7 @@ export function installLocalContext(map: WemapMap, mode: HueMapMode): void {
 	installed.set(map, state);
 
 	for (const id of Object.values(hueLocalContextSourceIds)) {
-		if (map.getSource(id)) continue;
+		if (!geometry || map.getSource(id)) continue;
 		// SAFETY: a GeoJSON source is exactly what the SDK's addSource takes.
 		map.addSource(
 			id as never,
@@ -517,16 +580,17 @@ export function installLocalContext(map: WemapMap, mode: HueMapMode): void {
 	const labelAnchor =
 		hueLocalContextAnchor(map, hueLocalContextAnchors.labels) ?? undefined;
 	const roadsSource = map.getSource("hue-roads") ? "hue-roads" : undefined;
-	const specs = hueLocalContextLayers(mode, { roadsSource });
+	const specs = hueLocalContextLayers(mode, { roadsSource }).filter(
+		(spec) => geometry || !hueLocalContextGeometryLayers.has(spec.id as string),
+	);
 	for (const spec of specs) {
 		if (map.getLayer(spec.id as string)) continue;
-		const isLabel =
-			spec.id === hueLocalContextLayerIds.streetLabel ||
-			spec.id === hueLocalContextLayerIds.alleyLabel;
+		const isLabel = spec.type === "symbol";
 		hueLocalContextAdd(map, spec, isLabel ? labelAnchor : geometryAnchor);
 	}
 
 	hueLocalContextApply(map, mode);
+	if (!geometry) return;
 	hueLocalContextMaybeLoad(map, state);
 	// A camera change is the only thing that can make a deferred extract due.
 	map.on("moveend", () => hueLocalContextMaybeLoad(map, state));

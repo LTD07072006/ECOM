@@ -30,6 +30,7 @@ test("Huế reconciles the industry heat layer, comparison, survey and coffee we
 		["Xuất bảng so sánh (CSV)", 2],
 		["Xuất bảng CSV", 40],
 	] as const) {
+		if (rows === 40) await page.locator(".hue-rail-fold").click();
 		if (rows === 40)
 			await page
 				.locator("[aria-labelledby=hue-ward-fold-heading] summary")
@@ -145,6 +146,7 @@ test("Huế replays a two-centre coffee survey in a fresh mobile context", async
 	await page.getByRole("listbox").getByRole("option").first().click();
 	await expect(page.locator(".hue-focus")).toContainText("Kiệt 2 Lê Thánh Tôn");
 	await page.locator(".hue-detail-bar button").click();
+	await page.locator(".hue-rail-fold").click();
 	await page.locator("#hue-mode").selectOption("heat");
 	for (const [key, total] of [
 		["school", "83"],
@@ -156,6 +158,7 @@ test("Huế replays a two-centre coffee survey in a fresh mobile context", async
 			`Đang vẽ ${total} điểm`,
 		);
 	}
+	await page.locator(".hue-rail-fold").click();
 	const tools = page.locator(".hue-toolbox");
 	await tools.locator("summary").click();
 	await tools.getByRole("button", { name: "Bán kính" }).click();
@@ -172,6 +175,7 @@ test("Huế replays a two-centre coffee survey in a fresh mobile context", async
 	await expect(page).not.toHaveURL(/survey=/);
 	const counts = ".hue-market-center dl:first-of-type > div:first-child dd";
 	await expect(page.locator(counts)).toHaveText(["56", "96"]);
+	await page.locator(".hue-rail-fold").click();
 	await page.getByRole("button", { name: "Chia sẻ trạng thái bản đồ" }).click();
 	await expect(page).toHaveURL(/survey=/);
 	const link = page.url();
@@ -248,8 +252,18 @@ test("Huế keeps one canvas and selection while switching a proxied vector styl
 	await expect(page.locator("[data-map-status]")).toHaveCount(0, {
 		timeout: 30000,
 	});
+	// §5.1: a server token opens the page on the WeMap SDK. This test is about
+	// the local engine, so the toggle takes the canvas there when it has not.
+	const toggle = page.getByRole("button", { name: "Đổi nền bản đồ" });
+	if (process.env.HUE_EXPECT_WEMAP === "1") {
+		await expect(canvas).toHaveClass(/mapboxgl-canvas/);
+		await expect.poll(() => tileRequests).toBeGreaterThan(0);
+		await toggle.click();
+	} else {
+		expect(tileRequests).toBe(0);
+	}
 	await expect(canvas).toHaveClass(/maplibregl-canvas/);
-	expect(tileRequests).toBe(0);
+	const beforeSwitch = tileRequests;
 	const search = page.locator("#hue-search");
 	await search.fill("19753");
 	await page
@@ -257,14 +271,13 @@ test("Huế keeps one canvas and selection while switching a proxied vector styl
 		.filter({ hasText: "Phú Xuân" })
 		.first()
 		.click();
-	const toggle = page.getByRole("button", { name: "Đổi nền bản đồ" });
 	await canvas.focus();
 	await page.keyboard.press("ArrowRight");
 	await page.waitForTimeout(600);
 	const readout = page.locator(".hue-readout-value");
 	const center = await readout.innerText();
 	await toggle.click();
-	await expect.poll(() => tileRequests).toBeGreaterThan(0);
+	await expect.poll(() => tileRequests).toBeGreaterThan(beforeSwitch);
 	const credit = page.getByRole("link", { name: /Nền: WeMap/ });
 	await expect(credit).toBeVisible();
 	await expect(canvas).toHaveCount(1);
@@ -279,7 +292,7 @@ test("Huế keeps one canvas and selection while switching a proxied vector styl
 	await expect(page.locator(".hue-detail")).toContainText("Phú Xuân");
 });
 
-test("Huế retries a failed basemap without replacing the map or losing local layers", async ({
+test("Huế falls back to MapLibre when the WeMap basemap fails, and retries it in place", async ({
 	page,
 }) => {
 	let requests = 0;
@@ -291,19 +304,24 @@ test("Huế retries a failed basemap without replacing the map or losing local l
 		.context()
 		.addCookies([{ name: "ecom_locale", value: "vi", url: base }]);
 	await page.goto(`${base}/hue`);
-	await expect(page.locator(".hue-map canvas")).toBeVisible({ timeout: 30000 });
+	const canvas = page.locator(".hue-map canvas");
+	await expect(canvas).toBeVisible({ timeout: 30000 });
 	await expect(page.locator("[data-map-status]")).toHaveCount(0, {
 		timeout: 30000,
 	});
-	const toggle = page.getByRole("button", { name: "Đổi nền bản đồ" });
-	await toggle.click();
 	const failed = page.locator("[data-basemap-status=failed]");
+	// With a token the page opens on WeMap and falls back by itself; without one
+	// the toggle asks for the failing basemap. Both end on the same notice.
+	if (process.env.HUE_EXPECT_WEMAP !== "1")
+		await page.getByRole("button", { name: "Đổi nền bản đồ" }).click();
 	await expect(failed).toBeVisible();
+	// §5.1: a failed SDK keeps the canvas by handing it to local MapLibre.
+	await expect(canvas).toHaveClass(/maplibregl-canvas/);
+	await expect(page.locator(".hue-map canvas")).toHaveCount(1);
+	const before = requests;
 	await failed.getByRole("button").click();
-	await expect.poll(() => requests, { timeout: 3500 }).toBe(2);
+	await expect.poll(() => requests, { timeout: 5000 }).toBe(before + 1);
 	await expect(failed).toBeVisible();
-	await toggle.click();
-	await expect(failed).toHaveCount(0);
 	await expect(page.locator(".hue-map canvas")).toHaveCount(1);
 	await page.locator("#hue-search").fill("19753");
 	await expect(
@@ -455,6 +473,7 @@ test("Huế measures without selecting a ward and hides private survey coordinat
 	await tools.getByRole("button", { name: "Bán kính" }).click();
 	await canvas.click({ position: { x: 480, y: 156 }, timeout: 4000 });
 	await expect(tools).toContainText("Tâm:");
+	await page.locator(".hue-rail-fold").click();
 	await expect(page).not.toHaveURL(/survey=/);
 	await page.getByRole("button", { name: "Chia sẻ trạng thái bản đồ" }).click();
 	await expect(page).toHaveURL(/survey=/);
@@ -480,6 +499,7 @@ test("Huế expands a real cluster to its source points", async ({ page }) => {
 			timeout: 1600,
 		});
 	}).toPass({ timeout: 16000 });
+	await page.locator(".hue-rail-fold").click();
 	await share.click();
 	await expect
 		.poll(() => Number(new URL(page.url()).searchParams.get("zoom")))
@@ -540,10 +560,12 @@ test("Huế draws data received during SDK startup and supports keyboard drill-d
 	await expect(
 		page.locator("[aria-labelledby=hue-layers-heading] fieldset input"),
 	).toHaveCount(6);
+	await page.locator(".hue-rail-fold").click();
 	await expect(
 		page.getByRole("checkbox", { name: /Chỉ giữ kiệt/ }),
 	).toBeEnabled();
 	await expect(page.getByText("Thử lại", { exact: true })).toHaveCount(0);
+	await page.locator(".hue-rail-fold").click();
 	// A canvas can exist even if the SDK missed the first setData call.
 	await expect(async () => {
 		await canvas.click();
@@ -610,6 +632,7 @@ test("Huế draws data received during SDK startup and supports keyboard drill-d
 		"data-sheet",
 		"collapsed",
 	);
+	await page.locator(".hue-rail-fold").click();
 	await page
 		.getByRole("checkbox", { name: /Công ty và cơ sở/ })
 		.uncheck({ timeout: 4500 });

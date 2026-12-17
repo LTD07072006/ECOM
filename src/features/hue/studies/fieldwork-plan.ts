@@ -16,6 +16,9 @@ import {
 	type HueRouteBody,
 	type HueRouteClientResult,
 	hueRouteInsideCity,
+	hueRoutePresets,
+	hueRouteStraightLine,
+	toHueRoute,
 } from "../hue-routing";
 import type { Data, Selection } from "../model";
 import {
@@ -364,4 +367,48 @@ export async function requestFieldRoute(
 		return { status: "ready", route: result.route };
 	if (result.status === "aborted") return { status: "aborted" };
 	return { status: "error" };
+}
+
+/**
+ * The straight line this device can draw with no routing service at all. The
+ * endpoint is skipped instead of called, so no coordinate is sent and the
+ * consent gate does not apply: the button stays usable and the answer is still
+ * labelled an estimate, never a street route.
+ */
+export function fieldRouteOffline(input: FieldRouteInput): FieldRouteOutcome {
+	if (!input.destination?.id)
+		return { status: "blocked", reason: "destination" };
+	const rawOrigin = input.origin;
+	if (!rawOrigin) return { status: "blocked", reason: "origin" };
+	const preset =
+		rawOrigin.kind === "preset"
+			? hueRoutePresets.find((candidate) => candidate.id === rawOrigin.id)
+			: undefined;
+	const origin: [number, number] | null =
+		rawOrigin.kind === "preset"
+			? (preset?.coordinates ?? null)
+			: [rawOrigin.coordinates.lon, rawOrigin.coordinates.lat];
+	if (!origin || !hueRouteInsideCity(origin))
+		return { status: "blocked", reason: "origin" };
+	if (!input.destination) return { status: "blocked", reason: "destination" };
+	const destination: [number, number] = [
+		input.destination.coordinates.lon,
+		input.destination.coordinates.lat,
+	];
+	if (!hueRouteInsideCity(destination))
+		return { status: "blocked", reason: "destination" };
+	const route: HueRoute = toHueRoute({
+		assessment: {
+			mode: "unavailable",
+			distanceMeters: 0,
+			durationSeconds: 0,
+			geometry: hueRouteStraightLine(origin, destination),
+			provider: "straight-line",
+		},
+		destinationId: input.destination.id,
+		originId: rawOrigin.kind === "preset" ? rawOrigin.id : null,
+		origin,
+		destination,
+	});
+	return { status: "ready", route };
 }

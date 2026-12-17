@@ -3,8 +3,8 @@
 import { useEffect, useId, useMemo, useState } from "react";
 import { formatNumber } from "../../lib/i18n";
 import { useLocale } from "../../lib/i18n/provider";
+import { CoordinateBadge } from "./CoordinateBadge";
 import { PointMedia } from "./IndustryArt";
-import { coordinateLabel } from "./map-tools";
 import type { Data, Selection } from "./model";
 import {
 	businessCounts,
@@ -535,10 +535,6 @@ const detailCopy = {
 		industrialInside: "Trong khu công nghiệp",
 		industrialOutside: "Ngoài khu công nghiệp",
 		industrialUnknown: "Chưa có thông tin",
-		coordinates: "Tọa độ WGS84 (vĩ độ, kinh độ)",
-		copy: "Sao chép tọa độ",
-		copied: "Đã sao chép tọa độ.",
-		copyFailed: "Trình duyệt không cho sao chép. Chọn và sao chép tay.",
 		map: "Mở bằng ứng dụng bản đồ",
 		source: "Nguồn và ngày",
 		sourceOsm: "OpenStreetMap",
@@ -578,10 +574,6 @@ const detailCopy = {
 		industrialInside: "Inside an industrial park",
 		industrialOutside: "Outside an industrial park",
 		industrialUnknown: "No information",
-		coordinates: "WGS84 coordinates (latitude, longitude)",
-		copy: "Copy coordinates",
-		copied: "Coordinates copied.",
-		copyFailed: "The browser blocked copying. Select the values manually.",
 		map: "Open in a map application",
 		source: "Source and date",
 		sourceOsm: "OpenStreetMap",
@@ -604,7 +596,7 @@ const detailCopy = {
 	},
 } as const;
 
-type DetailStatus = "idle" | "copied" | "copyFailed" | "saved" | "removed";
+type DetailStatus = "idle" | "saved" | "removed";
 
 export function PointDetail({
 	selection,
@@ -664,21 +656,6 @@ export function PointDetail({
 	const group = poiGroupById(poiGroup(props.kind));
 	const isSavedPoint = isSaved(saved, props.id);
 
-	async function copyCoordinates() {
-		const point = selection && coordinatesOf(selection.feature);
-		if (!point) return;
-		try {
-			await navigator.clipboard.writeText(
-				selection.dataset === "companies" && coordinates
-					? coordinates
-					: coordinateLabel(point, locale),
-			);
-			setStatus("copied");
-		} catch {
-			setStatus("copyFailed");
-		}
-	}
-
 	function toggleSurvey() {
 		const entry = surveyPointFrom(
 			selection?.feature as GeoJSON.Feature,
@@ -698,18 +675,19 @@ export function PointDetail({
 	}
 
 	const statusText =
-		status === "copied"
-			? copy.copied
-			: status === "copyFailed"
-				? copy.copyFailed
-				: status === "saved"
-					? copy.savedStatus
-					: status === "removed"
-						? copy.removedStatus
-						: "";
+		status === "saved"
+			? copy.savedStatus
+			: status === "removed"
+				? copy.removedStatus
+				: "";
 
 	return (
 		<div>
+			{/* §4.2: the coordinate block opens the card, right under its cover. */}
+			<CoordinateBadge
+				feature={selection.feature}
+				wardName={wardName ?? null}
+			/>
 			{!props.name && <p className="hue-hint">{copy.unnamed}</p>}
 			{embedded ? null : (
 				<PointMedia feature={selection.feature} locale={locale} />
@@ -740,21 +718,6 @@ export function PointDetail({
 				<div>
 					<dt>{copy.address}</dt>
 					<dd>{props.address ?? copy.missing}</dd>
-				</div>
-				<div>
-					<dt>{copy.coordinates}</dt>
-					<dd>
-						{coordinates ?? copy.missing}
-						{embedded && coordinates ? (
-							<button
-								type="button"
-								className="hue-place-copy"
-								onClick={() => void copyCoordinates()}
-							>
-								{copy.copy}
-							</button>
-						) : null}
-					</dd>
 				</div>
 				<div>
 					<dt>{copy.verification}</dt>
@@ -866,11 +829,6 @@ export function PointDetail({
 
 			{embedded ? null : (
 				<div className="hue-tools">
-					{coordinates ? (
-						<button type="button" onClick={() => void copyCoordinates()}>
-							{copy.copy}
-						</button>
-					) : null}
 					{map ? (
 						<a
 							className="hue-retry"

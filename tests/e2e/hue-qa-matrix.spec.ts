@@ -580,6 +580,9 @@ async function sampleBand(page: Page): Promise<Band> {
 
 /** The camera the link asked for, echoed back by the page's own share button. */
 async function cameraZoom(page: Page, wanted: number) {
+	const tray = page.locator(".hue-rail-fold");
+	if ((await tray.getAttribute("aria-expanded")) === "false")
+		await tray.click();
 	await page
 		.getByRole("button", { name: "Chia sẻ trạng thái bản đồ" })
 		.click({ timeout: 30_000 });
@@ -588,6 +591,7 @@ async function cameraZoom(page: Page, wanted: number) {
 			timeout: 30_000,
 		})
 		.toBeCloseTo(wanted, 1);
+	await tray.click();
 }
 
 test("QA-03 · the dark city basemap keeps the ward boundaries readable", async ({
@@ -629,16 +633,22 @@ test("QA-03 · the dark city basemap keeps the ward boundaries readable", async 
 		// gate sits between the two, and the contrast ratio is the same test put
 		// the other way round for a fix that reaches the same legibility by
 		// another colour.
-		const band = await sampleBand(page);
-		const ratio = band.canvas > 0 ? band.ink / band.canvas : 0;
-		expect(
-			band.ink >= 85 || ratio >= 3.4,
-			`dark z10 ward ink ${band.ink.toFixed(1)} over canvas ${band.canvas.toFixed(1)} (ratio ${ratio.toFixed(2)}); the sheet's #64748b reads ~96`,
-		).toBe(true);
-		expect(
-			band.inkShare,
-			`ink covers ${(band.inkShare * 100).toFixed(2)}% of the band`,
-		).toBeGreaterThan(0.004);
+		// The mode attribute changes before WebGL finishes repainting the tiles.
+		// Require two readable frames so a transient flash cannot pass the gate.
+		await expect(async () => {
+			for (let frame = 0; frame < 2; frame++) {
+				const band = await sampleBand(page);
+				const ratio = band.canvas > 0 ? band.ink / band.canvas : 0;
+				expect(
+					band.ink >= 85 || ratio >= 3.4,
+					`dark z10 ward ink ${band.ink.toFixed(1)} over canvas ${band.canvas.toFixed(1)} (ratio ${ratio.toFixed(2)}); the sheet's #64748b reads ~96`,
+				).toBe(true);
+				expect(
+					band.inkShare,
+					`ink covers ${(band.inkShare * 100).toFixed(2)}% of the band`,
+				).toBeGreaterThan(0.004);
+			}
+		}).toPass({ timeout: 10_000 });
 
 		// The straight-line fallback stays labelled as one, so the QA-03 route
 		// work cannot quietly turn an estimate into a claimed street route.

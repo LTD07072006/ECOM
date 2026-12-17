@@ -443,7 +443,11 @@ export function RoadDetail({
 			<div>
 				<dt>{t.facts.radius}</dt>
 				<dd>
-					<span className="hue-tools" role="group" aria-label={t.facts.radius}>
+					<span
+						className="hue-road-radii"
+						role="group"
+						aria-label={t.facts.radius}
+					>
 						{nearbyRadii.map((value) => (
 							<button
 								key={value}

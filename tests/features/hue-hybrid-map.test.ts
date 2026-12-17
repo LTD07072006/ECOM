@@ -3,9 +3,12 @@ import {
 	type HueMapCreditsOptions,
 	hueMapCredits,
 } from "../../src/features/hue/hue-basemap";
-import type { MapEngine, MapProps } from "../../src/features/hue/model";
+import type { Layer, MapEngine, MapProps } from "../../src/features/hue/model";
 import {
+	hueEngineFallback,
+	hueInitialBasemap,
 	hueMapEngine,
+	hueRoadLabelVisibility,
 	type WemapClusterSource,
 	wemapBasemapKind,
 	wemapClusterExpansionZoom,
@@ -28,6 +31,105 @@ describe("hybrid engine choice", () => {
 
 	test("the WeMap basemap toggle still mounts the real SDK", () => {
 		expect(hueMapEngine(true, "wemap")).toBe("wemap");
+	});
+});
+
+/**
+ * §5.1. The general page opens on the genuine WeMap SDK whenever the server has
+ * a token, hands its canvas to the local MapLibre engine for the manual switch
+ * or for a failed SDK, and keeps the same detailed street names on both.
+ */
+describe("§5.1 the general page opens on the real SDK", () => {
+	test("a token puts the main page on the WeMap SDK at once", () => {
+		const basemap = hueInitialBasemap(true);
+		expect(basemap).toBe("wemap");
+		expect(hueMapEngine(true, basemap)).toBe("wemap");
+	});
+
+	test("no token opens the same page on the local MapLibre engine", () => {
+		const basemap = hueInitialBasemap(false);
+		expect(basemap).toBe("local");
+		expect(hueMapEngine(true, basemap)).toBe("maplibre");
+	});
+
+	test("a study tab keeps the genuine SDK without a token", () => {
+		expect(hueInitialBasemap(true)).toBe("wemap");
+		expect(hueMapEngine(undefined, hueInitialBasemap(true))).toBe("wemap");
+		// No token: the tab still draws with the SDK, on its plain local basemap.
+		expect(hueMapEngine(undefined, "local")).toBe("wemap");
+	});
+});
+
+describe("§5.1 a failed SDK hands the main page to MapLibre", () => {
+	test("an SDK that cannot start falls back to the local engine", () => {
+		expect(hueEngineFallback({ hybrid: true, engine: "wemap" })).toBe("local");
+		// The fallback really changes the engine the next mount uses.
+		expect(hueMapEngine(true, "local")).toBe("maplibre");
+	});
+
+	test("a browser without WebGL keeps its message, not a second dead engine", () => {
+		expect(
+			hueEngineFallback({ hybrid: true, engine: "wemap", unsupported: true }),
+		).toBeNull();
+	});
+
+	test("a study tab reports the error instead of swapping its engine", () => {
+		expect(
+			hueEngineFallback({ hybrid: undefined, engine: "wemap" }),
+		).toBeNull();
+		expect(hueEngineFallback({ hybrid: false, engine: "wemap" })).toBeNull();
+	});
+
+	test("a local engine has nowhere left to fall back to", () => {
+		expect(hueEngineFallback({ hybrid: true, engine: "maplibre" })).toBeNull();
+	});
+
+	test("the fallback credits MapLibre and stops crediting WeMap tiles", () => {
+		const labels = (engine: MapEngine) =>
+			hueMapCredits({ locale: "vi", engine, wemapBasemap: false })
+				.map(({ label }) => label)
+				.join(" · ");
+		expect(labels("maplibre")).toContain("MapLibre GL");
+		expect(labels("maplibre")).not.toContain("WeMap");
+		// Switching back to the SDK credits its tiles again.
+		expect(
+			hueMapCredits({ locale: "vi", engine: "wemap", wemapBasemap: true })
+				.map(({ label }) => label)
+				.join(" · "),
+		).toContain("WeMap");
+	});
+});
+
+const allVisible: Record<Layer, boolean> = {
+	city: true,
+	wards: true,
+	roads: true,
+	pois: true,
+	population: true,
+	companies: true,
+};
+
+describe("§5.1 detailed street names are shared by both engines", () => {
+	test("the local street and alley names replace the single road label", () => {
+		expect(hueRoadLabelVisibility(allVisible, true)).toEqual({
+			roadLabel: false,
+			street: true,
+			alley: true,
+		});
+	});
+
+	test("the label switch takes the street names with it", () => {
+		expect(hueRoadLabelVisibility(allVisible, false)).toEqual({
+			roadLabel: false,
+			street: false,
+			alley: false,
+		});
+	});
+
+	test("the roads layer owns its own names", () => {
+		expect(
+			hueRoadLabelVisibility({ ...allVisible, roads: false }, true),
+		).toEqual({ roadLabel: false, street: false, alley: false });
 	});
 });
 

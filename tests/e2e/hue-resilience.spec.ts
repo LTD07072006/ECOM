@@ -54,6 +54,7 @@ test("Huế keeps map tools and a restore control when every layer is off, and c
 	await expect(layers(page).locator("fieldset input")).toHaveCount(6);
 	await expect(roadsScope(page)).toHaveText(["30.444 / 30.444 đoạn đường"]);
 
+	await page.locator(".hue-rail-fold").click();
 	// EC-03: population fill is the only thing a population toggle owns.
 	await page.locator("[aria-labelledby=hue-ward-fold-heading] summary").click();
 	const legend = page.locator("#hue-ward-legend-heading");
@@ -268,6 +269,7 @@ test("Huế isolates a failed GeoJSON, offers one retry, and holds a slow one wi
 		return route.continue();
 	});
 	await openHue(failed, { width: 1280, height: 900 });
+	await failed.locator(".hue-rail-fold").click();
 	await failed.locator("[aria-labelledby=hue-load-heading] summary").click();
 	const rows = failed.locator(".hue-statuses li");
 	const poisRow = rows.filter({ hasText: "Địa điểm, dịch vụ" });
@@ -320,6 +322,7 @@ test("Huế isolates a failed GeoJSON, offers one retry, and holds a slow one wi
 		return route.continue();
 	});
 	await openHue(pending, { width: 1280, height: 900 });
+	await pending.locator(".hue-rail-fold").click();
 	await pending.locator("[aria-labelledby=hue-load-heading] summary").click();
 	await expect.poll(() => held, { timeout: 20000 }).toBeGreaterThan(0);
 	const pendingRow = pending.locator(".hue-statuses li").filter({
@@ -401,6 +404,7 @@ test("Huế offers the map fallback and keeps keyboard search and lists usable w
 	await expect(search).toBeFocused();
 	await expect(focus).toHaveCount(0);
 
+	await page.locator(".hue-rail-fold").click();
 	// The tabular alternatives keep reporting the same source counts.
 	await expect(page.locator(".hue-scope-stats")).toContainText("1.432.986");
 	await expect(page.locator(".hue-scope-stats")).toContainText("30.444");

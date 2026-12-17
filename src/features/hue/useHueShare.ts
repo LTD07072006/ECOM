@@ -56,6 +56,7 @@ export type HueShareOptions = {
 	apply: HueShareApply;
 	/** The map instance once it exists; null until the SDK is ready. */
 	map: ShareMapView | null;
+	privateCamera?: boolean;
 	/** Published collections, used to resolve a selection id after its file loads. */
 	data: Data;
 	/** A link that names a place and a radius asks for that circle to come into view. */
@@ -111,6 +112,7 @@ export function useHueShare({
 	state,
 	apply,
 	map,
+	privateCamera = false,
 	data,
 	onRadiusFocus,
 }: HueShareOptions): HueShare {
@@ -305,7 +307,10 @@ export function useHueShare({
 
 	const share = useCallback(async (): Promise<ShareStatus> => {
 		// Never replace the linked view with the temporary city overview during startup.
-		const captured = pendingCamera ?? cameraFromMap(map) ?? camera;
+		// A temporary pin can leave its coordinates in the camera even after clearing.
+		const captured = privateCamera
+			? null
+			: (pendingCamera ?? cameraFromMap(map) ?? camera);
 		setCamera(captured);
 		setConsent(
 			centersKey(
@@ -330,7 +335,7 @@ export function useHueShare({
 			setStatus("failed");
 			return "failed";
 		}
-	}, [camera, map, pendingCamera]);
+	}, [camera, map, pendingCamera, privateCamera]);
 
 	const notices = [
 		invalidParams ? copy.invalidParams : null,

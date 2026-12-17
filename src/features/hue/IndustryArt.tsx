@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useState } from "react";
+import { type CSSProperties, type ReactNode, useState } from "react";
 import {
 	type CompanyMedia,
 	companyMediaById,
@@ -43,6 +43,16 @@ const sectorLabels: Record<IndustrySector, Record<Locale, string>> = {
 	agriculture: { vi: "Nông nghiệp", en: "Agriculture" },
 	trade: { vi: "Thương mại", en: "Trade" },
 	general: { vi: "Chưa rõ nhóm ngành", en: "Unclassified sector" },
+};
+
+/**
+ * §5.5: two Overture sectors read cold grey next to the warm `OSM · Thương mại`
+ * plate, so their own hue warms until the whole shelf has one saturation. Kept
+ * here rather than in the stylesheet: the hue belongs to the drawing it tints.
+ */
+export const warmSectorHue: Partial<Record<IndustrySector, string>> = {
+	technology: "#8a5a12",
+	professional: "#8a4526",
 };
 
 const horizon = <path d="M14 59h92" opacity="0.4" />;
@@ -330,8 +340,13 @@ export function IndustryIllustration({
 	origin?: string | null;
 }) {
 	const sector = industrySector(kind);
+	const warm = warmSectorHue[sector];
 	return (
-		<figure className="hue-art" data-sector={sector}>
+		<figure
+			className="hue-art"
+			data-sector={sector}
+			style={warm ? ({ "--hue-art-hue": warm } as CSSProperties) : undefined}
+		>
 			<span className="hue-art-pill hue-art-sector">
 				{sectorLabels[sector][locale]}
 			</span>

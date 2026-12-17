@@ -43,7 +43,9 @@ import {
 	shortlistStorageKey,
 } from "./atlas-data";
 import "./atlas.css";
+import { boundsCenter, placeDetail } from "./point-readout";
 import { StudyMap } from "./StudyMap";
+import { StudyPointReadout } from "./StudyPointReadout";
 import type { StudyProps } from "./study";
 
 const COPY = {
@@ -399,6 +401,22 @@ export function Atlas({
 
 	const names = new Map(rows.map((row) => [row.code, row.name]));
 
+	/*
+	 * A ward has no pin, so the frame is labelled and the panel reports the
+	 * centre of the ward's boundary box — the point the map frames, not a
+	 * population-weighted centroid the page never computed. Before any press, the
+	 * one ward already in scope is the selection this page is reporting.
+	 */
+	const reportedCode =
+		picked ?? (scope.wards.length === 1 ? scope.wards[0] : null);
+	const reportedFeature =
+		reportedCode && data.wards
+			? (data.wards.features.find(
+					(entry) => wardCode(entry) === reportedCode,
+				) ?? null)
+			: null;
+	const reportedPoint = reportedFeature ? boundsCenter(reportedFeature) : null;
+
 	const toggleScope = (code: string) => {
 		if (scope.wards.includes(code)) {
 			update({ wards: scope.wards.filter((entry) => entry !== code) });
@@ -491,7 +509,14 @@ export function Atlas({
 						companies: false,
 						roads: false,
 					}}
-					label={copy.mapLabel}
+					label={placeDetail(
+						locale,
+						reportedCode
+							? `${copy.mapLabel} · ${names.get(reportedCode) ?? reportedCode}`
+							: copy.mapLabel,
+						reportedPoint,
+						data,
+					)}
 				/>
 
 				<section className="study-panel" aria-labelledby="hue-atlas-metric">
@@ -518,6 +543,15 @@ export function Atlas({
 					<p className="hue-hint" role="status">
 						{active.unit[locale]} · {active.period[locale]}
 					</p>
+
+					{reportedPoint ? (
+						<StudyPointReadout
+							locale={locale}
+							point={reportedPoint}
+							data={data}
+							place={`${locale === "vi" ? "Tâm khung bao" : "Bounding-box centre"} · ${names.get(reportedCode ?? "") ?? reportedCode}`}
+						/>
+					) : null}
 
 					{needsRoads ? (
 						<div className="study-actions">

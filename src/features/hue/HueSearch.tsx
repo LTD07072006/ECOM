@@ -3,6 +3,12 @@
 import "../../app/styles/hue-search.css";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocale } from "../../lib/i18n/provider";
+import { formatLatLng } from "./coordinates";
+import {
+	coordinateJump,
+	formatJumpDistance,
+	type JumpNeighbour,
+} from "./hue-coordinate-jump";
 import {
 	type QuickFilterId,
 	quickFilterCounts,
@@ -12,7 +18,13 @@ import {
 	searchRowGlyph,
 } from "./hue-quick-filters";
 import type { Data, Layer, Selection } from "./model";
-import { coordinatesText, kindLabel, siteTypeLabel } from "./points";
+import {
+	type Coordinates,
+	coordinatesText,
+	kindLabel,
+	pointProperties,
+	siteTypeLabel,
+} from "./points";
 import { roadKindLabel, wardNames } from "./roads";
 import {
 	buildHueIndex,
@@ -60,6 +72,20 @@ const vi = {
 	unnamed: "Chưa đặt tên",
 	idle: "Gõ để tìm, dùng phím mũi tên, Enter để chọn, PageUp/PageDown để sang trang.",
 	segmentHint: "Tuyến gom các đoạn liên thông cùng tên.",
+	coordsColumn: "Tọa độ (Lat, Lng)",
+	copyCoords: (coords: string) => `Sao chép tọa độ ${coords}`,
+	copied: "Đã sao chép tọa độ.",
+	jumpTitle: "Nhảy tới tọa độ",
+	jumpGo: "Bay tới điểm này",
+	jumpWard: (name: string, code: string) =>
+		code ? `${name} · mã ${code}` : name,
+	jumpNoWard: "Không thuộc phường, xã nào trong dữ liệu.",
+	jumpOutside: "Ngoài TP. Huế",
+	jumpOutsideDetail:
+		"Tọa độ nằm ngoài vùng 15,9–16,8°N và 107,0–108,3°E, nên bản đồ không bay tới.",
+	jumpNearest: "5 địa điểm và 5 cơ sở gần nhất, cách bao nhiêu mét:",
+	jumpReady:
+		"Đã ghim tọa độ. Nhấn Enter để trở lại ghim hoặc chọn một điểm gần đó.",
 };
 
 const en: typeof vi = {
@@ -98,6 +124,20 @@ const en: typeof vi = {
 	unnamed: "Unnamed",
 	idle: "Type to search. Arrow keys move, Enter selects, PageUp/PageDown change page.",
 	segmentHint: "A route joins connected segments that share a name.",
+	coordsColumn: "Coordinate (Lat, Lng)",
+	copyCoords: (coords: string) => `Copy coordinate ${coords}`,
+	copied: "Coordinate copied.",
+	jumpTitle: "Jump to a coordinate",
+	jumpGo: "Fly to this point",
+	jumpWard: (name: string, code: string) =>
+		code ? `${name} · code ${code}` : name,
+	jumpNoWard: "No published ward holds this point.",
+	jumpOutside: "Outside Huế city",
+	jumpOutsideDetail:
+		"The coordinate falls outside 15.9–16.8°N and 107.0–108.3°E, so the map stays where it is.",
+	jumpNearest: "The five nearest places and business sites, in metres:",
+	jumpReady:
+		"Coordinate pinned. Press Enter to return to the pin or choose a nearby place.",
 };
 
 const copy: Record<"vi" | "en", typeof vi> = { vi, en };
@@ -116,6 +156,13 @@ export type HueSearchProps = {
 	onFilter?: (filter: QuickFilterId | null) => void;
 	/** Hide the chips where another view already owns wayfinding. */
 	showChips?: boolean;
+	/**
+	 * A pasted coordinate the reader asked to jump to (spec §4.4). The box only
+	 * parses and offers the point; the page owns the camera, the temporary pin
+	 * and the ward it lands in.
+	 */
+	onJump?: (point: Coordinates | null) => void;
+	jumpData?: Data;
 };
 
 /**
@@ -136,6 +183,8 @@ export function HueSearch({
 	filter,
 	onFilter,
 	showChips = true,
+	onJump,
+	jumpData = data,
 }: HueSearchProps) {
 	const locale = useLocale();
 	const t = copy[locale];
@@ -163,6 +212,36 @@ export function HueSearch({
 	const counts = useMemo(() => quickFilterCounts(data), [data]);
 	const opened = Boolean(query.trim() || scope || chip);
 	const [expanded, setExpanded] = useState(Boolean(initialQuery));
+	/** A pasted coordinate, and the ward the published boundary puts it in. */
+	const jump = useMemo(
+		() => (opened ? coordinateJump(jumpData, query) : null),
+		[jumpData, opened, query],
+	);
+
+	const jumpLon = jump?.inside ? jump.point.lon : null;
+	const jumpLat = jump?.inside ? jump.point.lat : null;
+	useEffect(() => {
+		onJump?.(
+			jumpLon !== null && jumpLat !== null
+				? { lon: jumpLon, lat: jumpLat }
+				: null,
+		);
+	}, [onJump, jumpLon, jumpLat]);
+	const [copied, setCopied] = useState<string | null>(null);
+	useEffect(() => {
+		if (!copied) return;
+		const timer = setTimeout(() => setCopied(null), 1600);
+		return () => clearTimeout(timer);
+	}, [copied]);
+	// A missing or refused clipboard leaves the pair selectable, never emptied.
+	const copyCoords = useCallback((coords: string) => {
+		const clipboard = navigator.clipboard;
+		if (!clipboard) return;
+		void clipboard.writeText(coords).then(
+			() => setCopied(coords),
+			() => undefined,
+		);
+	}, []);
 
 	// A chip only ever searches points, so the 30 444-road index stays unbuilt
 	// while one is pressed.
@@ -253,14 +332,7 @@ export function HueSearch({
 				parts.push(t.segments(number.format(entry.segments)));
 				if (where) parts.push(where);
 			} else if (entry.role === "pois" || entry.role === "companies") {
-				// The source coordinate, so a row is checkable against the file.
-				const coords = coordinatesText(entry.feature);
-				if (coords)
-					parts.push(
-						locale === "vi"
-							? `Vĩ độ, kinh độ: ${coords}`
-							: `Latitude, longitude: ${coords}`,
-					);
+				// The source pair has its own monospace column and copy button.
 				if (entry.kind) parts.push(kindLabel(entry.kind, locale));
 				const props = entry.feature.properties;
 				if (entry.role === "companies" && props?.siteType)
@@ -291,6 +363,27 @@ export function HueSearch({
 		[onSelect],
 	);
 
+	/** A nearest point keeps the pasted coordinate in the box, so the list stays. */
+	const chooseNeighbour = useCallback(
+		(neighbour: JumpNeighbour) => {
+			setExpanded(false);
+			onSelect({ dataset: neighbour.dataset, feature: neighbour.feature });
+			setScope(undefined);
+			setPage(1);
+			setActive(-1);
+		},
+		[onSelect],
+	);
+
+	/** The source pair a point row can be checked and copied against. */
+	const rowCoordinates = useCallback(
+		(entry: HueEntry): string | null =>
+			entry.role === "pois" || entry.role === "companies"
+				? coordinatesText(entry.feature)
+				: null,
+		[],
+	);
+
 	const clear = useCallback(() => {
 		setScope(undefined);
 		setQuery("");
@@ -319,6 +412,19 @@ export function HueSearch({
 	const handleKeyDown = useCallback(
 		(event: React.KeyboardEvent<HTMLInputElement>) => {
 			const rows = result.rows;
+			if (
+				(event.ctrlKey || event.metaKey) &&
+				event.key.toLowerCase() === "c" &&
+				rows[active] &&
+				event.currentTarget.selectionStart === event.currentTarget.selectionEnd
+			) {
+				const coords = rowCoordinates(rows[active].entry);
+				if (coords) {
+					event.preventDefault();
+					copyCoords(coords);
+					return;
+				}
+			}
 			if (event.key === "ArrowDown" || event.key === "ArrowUp") {
 				if (!rows.length) return;
 				event.preventDefault();
@@ -336,9 +442,16 @@ export function HueSearch({
 			}
 			if (event.key === "Enter") {
 				const picked = rows[active];
-				if (!picked) return;
-				event.preventDefault();
-				pick(picked.entry);
+				if (picked) {
+					event.preventDefault();
+					pick(picked.entry);
+					return;
+				}
+				// A pasted coordinate with no name rows under it is the jump itself.
+				if (jump?.inside && onJump) {
+					event.preventDefault();
+					onJump(jump.point);
+				}
 				return;
 			}
 			if (event.key === "Escape") {
@@ -348,7 +461,21 @@ export function HueSearch({
 				else if (chip) pressChip(chip);
 			}
 		},
-		[active, chip, clear, goTo, pick, pressChip, query, result, scope],
+		[
+			active,
+			copyCoords,
+			rowCoordinates,
+			chip,
+			clear,
+			goTo,
+			jump,
+			onJump,
+			pick,
+			pressChip,
+			query,
+			result,
+			scope,
+		],
 	);
 
 	return (
@@ -378,7 +505,7 @@ export function HueSearch({
 						type="search"
 						autoComplete="off"
 						role="combobox"
-						aria-expanded={expanded && result.rows.length > 0}
+						aria-expanded={expanded && Boolean(result.rows.length || jump)}
 						onFocus={(event) =>
 							setExpanded(!event.currentTarget.dataset.returningFocus)
 						}
@@ -456,6 +583,67 @@ export function HueSearch({
 				</span>
 			)}
 			<div className="hue-search-sheet" data-open={expanded ? "true" : "false"}>
+				{jump ? (
+					<div
+						className="hue-jump"
+						data-inside={jump.inside ? "true" : "false"}
+					>
+						<p className="hue-jump-head">
+							<span className="hue-jump-title">{t.jumpTitle}</span>
+							<span className="hue-jump-point">
+								{formatLatLng(jump.point.lon, jump.point.lat)}
+							</span>
+						</p>
+						{jump.inside ? (
+							<>
+								<p className="hue-jump-ward">
+									{jump.wardName
+										? t.jumpWard(jump.wardName, jump.wardCode)
+										: t.jumpNoWard}
+								</p>
+								<button
+									type="button"
+									className="hue-jump-go"
+									disabled={!onJump}
+									onClick={() => onJump?.(jump.point)}
+								>
+									{t.jumpGo}
+								</button>
+								{jump.neighbours.length ? (
+									<>
+										<p className="hue-jump-lead">{t.jumpNearest}</p>
+										<div className="hue-jump-list">
+											{jump.neighbours.map((neighbour) => {
+												const props = pointProperties(neighbour.feature);
+												const name =
+													props.name ||
+													(props.kind
+														? kindLabel(props.kind, locale)
+														: t.unnamed);
+												return (
+													<button
+														key={`${neighbour.dataset}:${props.id}`}
+														type="button"
+														className="hue-jump-place"
+														data-dataset={neighbour.dataset}
+														onClick={() => chooseNeighbour(neighbour)}
+													>
+														<span className="hue-jump-name">{name}</span>
+														<span className="hue-jump-distance">
+															{formatJumpDistance(neighbour.distanceKm, locale)}
+														</span>
+													</button>
+												);
+											})}
+										</div>
+									</>
+								) : null}
+							</>
+						) : (
+							<p className="hue-jump-outside">{t.jumpOutsideDetail}</p>
+						)}
+					</div>
+				) : null}
 				<p className="hue-search-status" id="hue-search-status" role="status">
 					{result.total > 0
 						? t.total(
@@ -464,9 +652,17 @@ export function HueSearch({
 								number.format(result.page),
 								number.format(result.pages),
 							)
-						: opened
-							? t.noResults
-							: t.idle}
+						: jump
+							? jump.inside
+								? t.jumpReady
+								: t.jumpOutside
+							: /^\s*[+-]?\d+[.°].*[,°]/.test(query)
+								? locale === "vi"
+									? "Tọa độ không hợp lệ. Nhập vĩ độ, kinh độ hoặc DMS."
+									: "Invalid coordinates. Enter latitude, longitude or DMS."
+								: opened
+									? t.noResults
+									: t.idle}
 				</p>
 				{chip ? null : (
 					<div
@@ -527,6 +723,7 @@ export function HueSearch({
 								{group.rows.map((row) => {
 									const position = result.rows.indexOf(row);
 									const sight = searchResultSight(row.entry);
+									const coords = rowCoordinates(row.entry);
 									return (
 										<button
 											key={row.entry.key}
@@ -557,7 +754,43 @@ export function HueSearch({
 											<span className="hue-result-name">
 												{label(row.entry)}
 											</span>
-											<span className="hue-result-detail">{detail(row)}</span>
+											<span className="hue-result-meta">
+												<span className="hue-result-detail">{detail(row)}</span>
+												{coords ? (
+													<span
+														className="hue-result-coords"
+														title={t.coordsColumn}
+													>
+														{coords}
+														{/* One row is one option: a nested <button> would be invalid inside this
+														    button, so the copy hit-area is a labelled span. Keyboard readers
+														    select the row and copy the same pair from the place card. */}
+														<span
+															className="hue-search-copy"
+															role="button"
+															tabIndex={-1}
+															aria-label={t.copyCoords(coords)}
+															data-copied={
+																copied === coords ? "true" : undefined
+															}
+															onClick={(event) => {
+																event.preventDefault();
+																event.stopPropagation();
+																copyCoords(coords);
+															}}
+															onKeyDown={(event) => {
+																if (event.key !== "Enter" && event.key !== " ")
+																	return;
+																event.preventDefault();
+																event.stopPropagation();
+																copyCoords(coords);
+															}}
+														>
+															<span aria-hidden="true">⧉</span>
+														</span>
+													</span>
+												) : null}
+											</span>
 										</button>
 									);
 								})}

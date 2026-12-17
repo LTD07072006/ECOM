@@ -68,6 +68,8 @@ function rule(css: string, selector: string, first: string): string {
 }
 
 const workspace = read("hue-workspace.css");
+/** The desktop block: the map-first frame only exists above 64rem. */
+const desktop = block(workspace, "@media (min-width: 64rem) {");
 const shell = read("shell.css");
 const search = read("hue-search.css");
 const modes = read("hue-map-modes.css");
@@ -101,22 +103,17 @@ describe("compact chrome on the map-first route", () => {
 			12.01,
 		);
 		const hero = block(workspace, ".hue-hero {");
-		expect(hero).toContain("align-items: start");
-		// 22 px of gutter and a 94.5 px hero sat above the frame at 1366×768.
+		// One 40 px row: the old hero stacked a 94.5 px title-and-lede block above
+		// the frame, and the lede now sits with the sources it explains.
+		expect(hero).toContain("align-items: center");
 		expect(pixels(hero, "margin")[0]).toBeLessThanOrEqual(12);
-		const lede = block(workspace, ".hue-lede {");
-		expect(pixels(lede, "font-size")[0]).toBeLessThanOrEqual(14);
-	});
-
-	test("a tablet clamps the lede to two lines instead of three", () => {
-		const phone = rule(
-			workspace,
-			"@media (max-width: 63.999rem)",
-			"-webkit-line-clamp: 2",
+		const row = block(desktop, ".hue-hero {");
+		expect(row).toContain("flex-wrap: nowrap");
+		expect(pixels(row, "min-block-size")[0]).toBeLessThanOrEqual(40);
+		// The four published figures sit on that row instead of a paragraph.
+		expect(block(workspace, ".hue-hero-counts {")).toContain(
+			"font-size: 0.75rem",
 		);
-		const lede = block(phone, ".hue-lede {");
-		expect(lede).toContain("line-clamp: 2");
-		expect(lede).toContain("overflow: hidden");
 	});
 });
 
@@ -131,15 +128,15 @@ describe("the map fills the first viewport instead of running past it", () => {
 		expect(stage).toContain("100dvh - var(--hue-stage-top, 13.5rem)");
 	});
 
-	test("the 500 px canvas floor the layout review measures is untouched", () => {
-		// FIX-02 in tests/e2e/hue-fix-layout.spec.ts asserts >= 500 px.
-		expect(workspace).toContain("min-block-size: 31.25rem");
+	test("the 512 px canvas floor the map-first layout measures holds", () => {
+		// 32rem = 512 px, stricter than the 500 px FIX-02 measured.
+		expect(workspace).toContain("min-block-size: 32rem");
 		expect(
 			pixels(
 				rule(workspace, ".hue-stage", "grid-template-rows: clamp("),
 				"grid-template-rows",
 			),
-		).toContain(500);
+		).toContain(512);
 	});
 
 	test("the sticky columns offset from the measured header", () => {
@@ -165,12 +162,17 @@ describe("the control rail folds away without hiding its own switch", () => {
 		expect(workspaceSource).toContain("hue-rail-fold");
 	});
 
-	test("a folded rail is a narrow strip, and the map takes the rest", () => {
-		const folded = block(workspace, '.hue-layout[data-rail="folded"] {');
-		expect(folded).toContain("grid-template-columns: 2.75rem minmax(0, 1fr)");
-		// The panels leave, the switch that reopens them stays.
-		expect(workspace).toContain(
-			'.hue-layout[data-rail="folded"] .hue-rail > :not(.hue-rail-fold)',
+	test("a folded rail leaves the canvas alone and keeps its own switch", () => {
+		// Spec §2.2: the six switches are a popover, not a 300 px column, so the
+		// stage is the whole row whether the rail is folded or open.
+		const layout = block(desktop, '.hue-layout[data-field="false"] {');
+		expect(layout).toContain('grid-template-areas: "stage";');
+		const rail = block(desktop, '.hue-layout[data-field="false"] .hue-rail {');
+		expect(rail).toContain("position: absolute;");
+		// The panel leaves the document flow; the switch that reopens it stays.
+		expect(workspaceSource).toContain("hidden={railFolded}");
+		expect(block(workspace, ".hue-rail-body[hidden] {")).toContain(
+			"display: none;",
 		);
 	});
 
@@ -178,7 +180,6 @@ describe("the control rail folds away without hiding its own switch", () => {
 		const fold = block(workspace, ".hue-rail-fold {");
 		expect(pixels(fold, "min-block-size")[0]).toBeGreaterThanOrEqual(32);
 		expect(pixels(fold, "min-inline-size")[0]).toBeGreaterThanOrEqual(44);
-		expect(workspace).toContain("writing-mode: vertical-rl");
 		// A thumb, not a mouse: the phone gets the 44 px target.
 		const phone = rule(workspace, "@media (max-width: 37.5rem)", "hue-readout");
 		expect(

@@ -102,29 +102,36 @@ test("mobile filter disclosure hides and restores its panels", async ({
 	await page.setViewportSize({ width: 390, height: 844 });
 	await openHue(page);
 	const toggle = page.locator(".hue-rail-fold");
-	await toggle.click();
+	// Spec §2.2: the six switches start folded behind one button, on a phone too.
 	await expect(toggle).toHaveAttribute("aria-expanded", "false");
 	await expect(layerRows(page).first()).toBeHidden();
 	await toggle.click();
+	await expect(toggle).toHaveAttribute("aria-expanded", "true");
 	await expect(layerRows(page).first()).toBeVisible();
+	await toggle.click();
+	await expect(layerRows(page).first()).toBeHidden();
 });
 
 test.describe("Huế desktop 1366x768", () => {
 	test.use({ viewport: desktop });
 
-	test("all six layer switches sit above the fold without scrolling", async ({
+	test("one 32 px switch opens the six layers above the fold", async ({
 		page,
 	}) => {
 		await openHue(page);
+		// Folded by default: the canvas owns the first screen.
+		const toggle = page.locator(".hue-rail-fold");
+		await expect(toggle).toHaveAttribute("aria-expanded", "false");
+		await toggle.click();
 		for (const layer of layerOrder) {
 			const row = layerRows(page).nth(layerOrder.indexOf(layer));
 			await expect(row).toBeInViewport({ ratio: 1 });
 			await expect(row.locator('input[type="checkbox"]')).toBeVisible();
 		}
-		// The rail is a scroll container: the switches must be in view even at
-		// scrollTop 0, which is what "above the fold" means here.
-		const rail = page.locator(".hue-rail");
-		expect(await rail.evaluate((el) => el.scrollTop)).toBe(0);
+		// The popover is the scroll container: the switches must be in view even
+		// at scrollTop 0, which is what "above the fold" means here.
+		const body = page.locator(".hue-rail-body");
+		expect(await body.evaluate((el) => el.scrollTop)).toBe(0);
 		const lastRow = await layerRows(page)
 			.nth(layerOrder.length - 1)
 			.boundingBox();

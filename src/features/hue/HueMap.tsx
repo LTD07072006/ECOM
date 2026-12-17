@@ -15,6 +15,7 @@ import {
 import {
 	type Basemap,
 	colors,
+	type MapEngine,
 	type MapProps,
 	type PointMode,
 	type Selection,
@@ -23,6 +24,8 @@ import { kindLabel, siteTypeCounts, siteTypeLabel } from "./points";
 import { wardNames } from "./roads";
 import {
 	createWemapRenderer,
+	hueEngineFallback,
+	hueInitialBasemap,
 	hueMapEngine,
 	type WemapCamera,
 	type WemapHit,
@@ -35,6 +38,11 @@ import { wardDetail } from "./workspace-data";
 type Status = "loading" | "ready" | "unsupported" | "error";
 type BasemapStatus = "idle" | "loading" | "failed";
 
+/** The map box a fullscreen switch acts on, from any element inside the frame. */
+function mapFrameOf(element: HTMLElement | null | undefined) {
+	return element?.closest<HTMLElement>(".hue-map") ?? element ?? null;
+}
+
 const copy = {
 	vi: {
 		mapLabel: "Bản đồ toàn thành phố Huế",
@@ -42,21 +50,26 @@ const copy = {
 		maplibre: "MapLibre GL · Phím + / − / 0",
 		zoomIn: "Phóng to",
 		zoomOut: "Thu nhỏ",
-		reset: "Toàn thành phố",
+		reset: "Toàn cảnh",
 		labelsToggle: "Bật, tắt nhãn địa danh",
 		categories: "Nhóm thị trường",
 		categoryHint:
 			"Chỉ hiện địa điểm có tên. Phân tích vẫn tính cả điểm chưa có tên. Biểu tượng theo ngành từ mức 12; điểm kinh doanh mẫu gộp thành cụm từ mức 13 và hiện riêng từ mức 14,5, tên hiện từ mức 15,5.",
 		labelsOn: "Nhãn: bật",
 		labelsOff: "Nhãn: tắt",
+		fullscreen: "Toàn màn hình",
+		exitFullscreen: "Thoát toàn màn hình",
 		basemapToggle: "Đổi nền bản đồ",
 		basemapLocal: "Nền: tối giản",
-		switchToWemap: "Dùng WeMap",
-		switchToLocal: "Dùng MapLibre",
+		switchToWemap: "WeMap",
+		switchToLocal: "MapLibre",
 		basemapWemap: "Nền: WeMap",
 		basemapLoading: "Đang tải nền WeMap…",
 		basemapFailed: "Không tải được nền WeMap. Bản đồ vẫn dùng nền tối giản.",
 		retry: "Thử lại",
+		retryWemap: "Thử WeMap",
+		basemapFallback:
+			"Chưa tải được WeMap. Bản đồ đang dùng MapLibre nội bộ, đủ đường, phường và tên phố.",
 		loading: "Đang dựng bản đồ…",
 		unsupported: "Trình duyệt này không hỗ trợ bản đồ WebGL.",
 		error: "Không dựng được bản đồ. Bạn vẫn có thể tìm kiếm và xem chi tiết.",
@@ -90,6 +103,8 @@ const copy = {
 			"Only named places are shown. Analyses still count unnamed places. Industry pins appear from zoom 12; sample business sites cluster from 13, stand alone from 14.5 and are named from 15.5.",
 		labelsOn: "Labels: on",
 		labelsOff: "Labels: off",
+		fullscreen: "Fullscreen",
+		exitFullscreen: "Exit fullscreen",
 		basemapToggle: "Change the basemap",
 		basemapLocal: "Basemap: plain",
 		switchToWemap: "Use WeMap",
@@ -99,6 +114,9 @@ const copy = {
 		basemapFailed:
 			"The WeMap basemap did not load. The map keeps the plain background.",
 		retry: "Retry",
+		retryWemap: "Retry WeMap",
+		basemapFallback:
+			"WeMap did not load. The map is using the built-in MapLibre engine, with its roads, wards and street names.",
 		loading: "Building the map…",
 		unsupported: "This browser cannot draw WebGL maps.",
 		error: "The map could not start. Search and the detail panel still work.",
@@ -244,20 +262,45 @@ export function HueMap({
 	onMapReadyRef.current = onMapReady;
 	textRef.current = text;
 	localeRef.current = locale;
-	const [status, setStatus] = useState<Status>("loading");
+	// A cached SDK can resolve in the same React batch as teardown. Readiness
+	// belongs to an engine, so the new renderer still receives every effect.
+	const [readyEngine, setReadyEngine] = useState<MapEngine | null>(null);
+	const [loadStatus, setStatus] = useState<Status>("loading");
 	const [labels, setLabels] = useState(true);
+	// §5.1: a server token opens every page on the real WeMap SDK, the general
+	// one included; without one the general page opens on local MapLibre.
 	const [basemap, setBasemap] = useState<Basemap>(
-		onlineBasemap && !hybrid ? "wemap" : "local",
+		hueInitialBasemap(onlineBasemap),
 	);
 	const [basemapStatus, setBasemapStatus] = useState<BasemapStatus>(
-		onlineBasemap && !hybrid ? "loading" : "idle",
+		onlineBasemap ? "loading" : "idle",
 	);
+	/** Set once WeMap failed and the canvas moved to the local MapLibre engine. */
+	const [fellBack, setFellBack] = useState(false);
 	/**
 	 * Which library draws this canvas. A study tab, and the general page at the
-	 * WeMap basemap, keep the genuine SDK; the hybrid general page draws its local
-	 * basemap on MapLibre, even when a WeMap token would allow the tiles.
+	 * WeMap basemap, keep the genuine SDK; the general page draws its local basemap
+	 * on MapLibre, even when a WeMap token would allow the tiles.
 	 */
 	const engine = hueMapEngine(hybrid, basemap);
+	const status =
+		loadStatus === "ready" && readyEngine !== engine ? "loading" : loadStatus;
+	/**
+	 * §5.1: a WeMap token or network failure hands the general page's canvas to the
+	 * local MapLibre engine instead of an error, keeping its camera and selection.
+	 * A study tab and a WebGL-less browser return false and report as before.
+	 */
+	const fallBackToLocal = useCallback(() => {
+		if (hueEngineFallback({ hybrid, engine }) === null) return false;
+		setFellBack(true);
+		setBasemap("local");
+		return true;
+	}, [engine, hybrid]);
+	const retryWemap = useCallback(() => {
+		setFellBack(false);
+		setBasemapStatus("loading");
+		setBasemap("wemap");
+	}, []);
 	/**
 	 * The mode switcher of §2.3: uncontrolled by default, so the map works on its
 	 * own, and driven by a parent (a tour, a shared link) when it passes `mapMode`.
@@ -274,6 +317,12 @@ export function HueMap({
 		[controlledMode],
 	);
 	const [hover, setHover] = useState<WemapHit | null>(null);
+	/**
+	 * The frame the corner cluster's fullscreen button hands to the API: the map
+	 * box, so the canvas keeps its overlays (search, chips, readout, tour).
+	 */
+	const frame = useRef<HTMLDivElement>(null);
+	const [fullscreen, setFullscreen] = useState(false);
 	/**
 	 * A chooser only describes the layers and selection it was opened over, so it
 	 * carries that scope: a stale list is never rendered instead of being cleared.
@@ -353,7 +402,10 @@ export function HueMap({
 				if (!cancelled) setOverlap({ scope: scopeRef.current, hits });
 			},
 			onBasemapError: () => {
-				if (!cancelled) setBasemapStatus("failed");
+				if (cancelled) return;
+				// A dead proxy or an expired token hands the general page to MapLibre.
+				if (fallBackToLocal()) return;
+				setBasemapStatus("failed");
 			},
 			onHover: (event) => {
 				if (!cancelled) hovered(event);
@@ -371,15 +423,20 @@ export function HueMap({
 				renderer_.setVisible(visibleRef.current);
 				observer = new ResizeObserver(() => renderer_.resize());
 				observer.observe(element);
+				setReadyEngine(engine);
 				setStatus("ready");
 				// Map tools live in the parent; they take the instance from here.
 				onMapReadyRef.current?.(renderer_.map);
 			})
 			.catch((error: unknown) => {
 				if (cancelled) return;
-				setStatus(
-					error instanceof WemapUnsupportedError ? "unsupported" : "error",
-				);
+				if (error instanceof WemapUnsupportedError) {
+					setStatus("unsupported");
+					return;
+				}
+				// An SDK that cannot start (no token, dead chunk) is no dead page.
+				if (fallBackToLocal()) return;
+				setStatus("error");
 			});
 
 		return () => {
@@ -393,7 +450,7 @@ export function HueMap({
 			setHover(null);
 			setOverlap(null);
 		};
-	}, [engine, hit, hovered]);
+	}, [engine, fallBackToLocal, hit, hovered]);
 
 	useEffect(() => {
 		renderer.current?.setData(data);
@@ -446,24 +503,59 @@ export function HueMap({
 		}
 	}, [text.unnamedPoint, locale, status]);
 
-	const applyBasemap = useCallback(async (kind: Basemap, mode: HueMapMode) => {
-		const instance = renderer.current;
-		if (!instance) return;
-		if (kind === "local") {
-			setBasemapStatus("idle");
-			await instance.setBasemap("local", mode);
+	useEffect(() => {
+		const refresh = () => setFullscreen(Boolean(document.fullscreenElement));
+		document.addEventListener("fullscreenchange", refresh);
+		return () => document.removeEventListener("fullscreenchange", refresh);
+	}, []);
+
+	/**
+	 * The map box goes fullscreen, canvas and overlays together. A browser that
+	 * refuses the API (or an embedded frame) expands the same box in place with
+	 * the class HueTools also uses for its own fallback, so Escape still exits.
+	 */
+	const toggleFullscreen = useCallback(async () => {
+		const element = mapFrameOf(frame.current);
+		if (!element) return;
+		if (document.fullscreenElement) {
+			await document.exitFullscreen?.().catch(() => undefined);
 			return;
 		}
-		// A mode switch repaints layers the renderer already fetched, so it is not
-		// a load; only a basemap that is still missing says so.
-		setBasemapStatus((current) => (current === "idle" ? current : "loading"));
 		try {
-			await instance.setBasemap("wemap", mode);
-			if (renderer.current === instance) setBasemapStatus("idle");
+			if (typeof element.requestFullscreen !== "function")
+				throw new Error("unsupported");
+			await element.requestFullscreen();
 		} catch {
-			if (renderer.current === instance) setBasemapStatus("failed");
+			const next = !element.classList.contains("is-hue-tools-fullscreen");
+			element.classList.toggle("is-hue-tools-fullscreen", next);
+			setFullscreen(next);
 		}
 	}, []);
+
+	const applyBasemap = useCallback(
+		async (kind: Basemap, mode: HueMapMode) => {
+			const instance = renderer.current;
+			if (!instance) return;
+			if (kind === "local") {
+				setBasemapStatus("idle");
+				await instance.setBasemap("local", mode);
+				return;
+			}
+			// A mode switch repaints layers the renderer already fetched, so it is not
+			// a load; only a basemap that is still missing says so.
+			setBasemapStatus((current) => (current === "idle" ? current : "loading"));
+			try {
+				await instance.setBasemap("wemap", mode);
+				if (renderer.current === instance) setBasemapStatus("idle");
+			} catch {
+				if (renderer.current !== instance) return;
+				// The style never arrived: keep the general page's canvas on MapLibre.
+				if (fallBackToLocal()) return;
+				setBasemapStatus("failed");
+			}
+		},
+		[fallBackToLocal],
+	);
 
 	useEffect(() => {
 		if (status !== "ready") return;
@@ -528,6 +620,12 @@ export function HueMap({
 			onSelectRef.current(null);
 			renderer.current?.fitCity();
 		} else if (event.key === "Escape") {
+			if (fullscreen && !document.fullscreenElement) {
+				// The API was refused: escape the expanded box, not the selection.
+				mapFrameOf(frame.current)?.classList.remove("is-hue-tools-fullscreen");
+				setFullscreen(false);
+				return;
+			}
 			if (choices) {
 				setOverlap(null);
 				return;
@@ -549,6 +647,7 @@ export function HueMap({
 
 	return (
 		<div
+			ref={frame}
 			onKeyDown={onKeyDown}
 			role="group"
 			aria-label={text.mapLabel}
@@ -600,8 +699,13 @@ export function HueMap({
 					aria-label={text.basemapToggle}
 					disabled={status === "loading"}
 					onClick={() => {
-						setBasemapStatus(basemap === "wemap" ? "idle" : "loading");
-						setBasemap(basemap === "wemap" ? "local" : "wemap");
+						if (basemap === "wemap") {
+							setFellBack(false);
+							setBasemapStatus("idle");
+							setBasemap("local");
+							return;
+						}
+						retryWemap();
 					}}
 				>
 					{hybrid
@@ -611,6 +715,16 @@ export function HueMap({
 						: basemap === "wemap" && basemapStatus !== "failed"
 							? text.basemapWemap
 							: text.basemapLocal}
+				</button>
+				{/* Spec §2.3: the browser's own fullscreen, in the corner cluster. */}
+				<button
+					type="button"
+					aria-pressed={fullscreen}
+					aria-label={fullscreen ? text.exitFullscreen : text.fullscreen}
+					title={fullscreen ? text.exitFullscreen : text.fullscreen}
+					onClick={() => void toggleFullscreen()}
+				>
+					<span aria-hidden="true">⛶</span>
 				</button>
 			</div>
 			<div style={{ position: "relative", flex: 1, minBlockSize: "14rem" }}>
@@ -645,21 +759,8 @@ export function HueMap({
 			{facts && status === "ready" ? (
 				<div
 					aria-hidden="true"
+					className="hue-map-hover"
 					data-map-hover={facts.code || undefined}
-					style={{
-						position: "absolute",
-						insetBlockStart: "3rem",
-						insetInlineEnd: "0.5rem",
-						maxInlineSize: "min(15rem, 60vw)",
-						padding: "0.5rem 0.625rem",
-						borderRadius: "0.5rem",
-						background: "var(--lane-card)",
-						color: "var(--lane-ink)",
-						fontSize: "0.78rem",
-						lineHeight: 1.45,
-						pointerEvents: "none",
-						boxShadow: "0 2px 8px rgb(20 45 67 / 18%)",
-					}}
 				>
 					<strong style={{ display: "block" }}>
 						{facts.name || facts.code || text.noPoints}
@@ -838,29 +939,33 @@ export function HueMap({
 					) : null}
 				</p>
 			) : null}
-			<p
-				style={{
-					display: "flex",
-					flexWrap: "wrap",
-					gap: "0.15rem 0.75rem",
-					margin: 0,
-					padding: "0.25rem 0.5rem",
-					fontSize: "0.7rem",
-					color: "var(--lane-ink-2)",
-				}}
-			>
+			{fellBack ? (
+				<p
+					role="status"
+					data-basemap-status="failed"
+					style={{
+						display: "flex",
+						alignItems: "center",
+						gap: "0.5rem",
+						margin: 0,
+						padding: "0.25rem 0.5rem",
+						fontSize: "0.75rem",
+						color: "var(--lane-ink-2)",
+					}}
+				>
+					<span>{text.basemapFallback}</span>
+					<button type="button" className="hue-retry" onClick={retryWemap}>
+						{text.retryWemap}
+					</button>
+				</p>
+			) : null}
+			<p className="hue-map-credits">
 				{attribution.map((link) => (
-					<a
-						key={link.href}
-						href={link.href}
-						target="_blank"
-						rel="noreferrer"
-						style={{ color: "inherit" }}
-					>
+					<a key={link.href} href={link.href} target="_blank" rel="noreferrer">
 						{link.label}
 					</a>
 				))}
-				<span>{text.hoverHint}</span>
+				<span className="hue-map-credit-hint">{text.hoverHint}</span>
 			</p>
 		</div>
 	);
