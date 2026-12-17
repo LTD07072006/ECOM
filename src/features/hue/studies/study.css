@@ -104,7 +104,13 @@
 .study-map .hue-tools {
 	position: static;
 	display: flex;
-	flex-wrap: wrap;
+	/* One row, always: wrapped, this strip grew a second line on the narrow
+	   compare panes at 1366/1280 and took that height off the canvas below it. */
+	flex-wrap: nowrap;
+	overflow-x: auto;
+}
+.study-map .hue-tools button {
+	flex: 0 0 auto;
 }
 .study-pin {
 	display: grid;

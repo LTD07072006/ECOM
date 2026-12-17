@@ -624,6 +624,11 @@ export function Compare({
 	const [showAmenities, setShowAmenities] = useState(true);
 	const [showCompanies, setShowCompanies] = useState(true);
 	const [showRoads, setShowRoads] = useState(false);
+	// The gate's button loads the 30k-segment file; the switch above it was still
+	// off afterwards, so the layer the reader paid for never reached the canvas.
+	useEffect(() => {
+		if (data.roads) setShowRoads(true);
+	}, [data.roads]);
 	const [heat, setHeat] = useState(false);
 	const [mapMode, setMapMode] = useState<HueMapMode>("light");
 	const [zoom, setZoom] = useState(15);

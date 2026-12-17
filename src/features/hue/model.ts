@@ -51,9 +51,11 @@ export type MapProps = {
 	hiddenCategories?: readonly string[];
 	/**
 	 * The live SDK map once it is drawn, and null when it is torn down. Map tools
-	 * live outside this component, so they take the instance from here.
+	 * live outside this component, so they take the instance from here. The
+	 * second argument names the library that drew it: a marker or a popup has to
+	 * come from the same one as the canvas it is added to.
 	 */
-	onMapReady?: (map: WemapMap | null) => void;
+	onMapReady?: (map: WemapMap | null, engine?: MapEngine) => void;
 	/**
 	 * Basemap mode (§2.3). Omit it to keep the mode inside the map, which starts on
 	 * the bright WeMap basemap; pass it to let a parent (a tour, a shared link)
