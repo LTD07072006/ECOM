@@ -127,17 +127,53 @@ export function financeReadout(input: CompareFinance): FinanceReadout {
 	};
 }
 
-/** Indices of the usable readouts, most rent headroom first; ties keep order. */
-export function rankFinance(readouts: readonly FinanceReadout[]): number[] {
-	return readouts
+/**
+ * A ranking over the complete readouts, or nothing when fewer than two are
+ * complete: one site alone has no order to be first in. Equal rent headroom
+ * shares a rank, and the next rank skips the places the tie used (1, 1, 3).
+ */
+export type FinanceRanking = {
+	/** Readout indices, best rent headroom first; ties keep input order. */
+	order: number[];
+	/** Standard competition rank per input index; null when not ranked. */
+	rank: (number | null)[];
+	/** Every index sharing rank 1; empty unless two readouts can be compared. */
+	leaders: number[];
+	/** Readouts with complete inputs, whatever the ranking decided. */
+	complete: number;
+};
+
+export function rankFinance(
+	readouts: readonly FinanceReadout[],
+): FinanceRanking {
+	const rank: (number | null)[] = readouts.map(() => null);
+	const usable = readouts
 		.map((readout, index) => ({ readout, index }))
-		.filter(({ readout }) => readout.usable)
-		.sort(
-			(a, b) =>
-				(b.readout.rentHeadroom ?? 0) - (a.readout.rentHeadroom ?? 0) ||
-				a.index - b.index,
-		)
-		.map(({ index }) => index);
+		.filter(({ readout }) => readout.usable);
+	if (usable.length < 2)
+		return { order: [], rank, leaders: [], complete: usable.length };
+
+	usable.sort(
+		(a, b) =>
+			(b.readout.rentHeadroom ?? 0) - (a.readout.rentHeadroom ?? 0) ||
+			a.index - b.index,
+	);
+	let previousHeadroom: number | null = null;
+	let previousRank = 0;
+	usable.forEach(({ readout, index }, position) => {
+		const headroom = readout.rentHeadroom ?? 0;
+		const place = headroom === previousHeadroom ? previousRank : position + 1;
+		rank[index] = place;
+		previousHeadroom = headroom;
+		previousRank = place;
+	});
+	const order = usable.map(({ index }) => index);
+	return {
+		order,
+		rank,
+		leaders: order.filter((index) => rank[index] === 1),
+		complete: order.length,
+	};
 }
 
 export type Reversal = {

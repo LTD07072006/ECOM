@@ -46,6 +46,12 @@ import {
 } from "../competition";
 import { SiteRadarChart } from "../HueCharts";
 import type { HueMapMode } from "../hue-basemap";
+import {
+	geometryDeficit,
+	profileTotals,
+	publishedGeometryKm2,
+	yearbookFigures,
+} from "../market-report";
 import type { Data, Layer, PointMode } from "../model";
 import {
 	type Coordinates,
@@ -55,6 +61,12 @@ import {
 	poiGroupLabel,
 	pointProperties,
 } from "../points";
+import {
+	sensitivityLabel,
+	sensitivityWeights,
+	type SensitivityRow,
+	weightSensitivity,
+} from "../site-sensitivity";
 import {
 	type Pillars,
 	type Sector,
@@ -84,6 +96,49 @@ const modeChoices = ["light", "dark", "3d"] as const;
 /** Rent shocks the sensitivity grid draws, in percent. */
 const rentShocks = [0, 10, 20, 30] as const;
 const amenityGroups = ["education", "lodging", "tourism"] as const;
+
+/**
+ * The published sources and licences the printable report cites. Labels are
+ * proper names, so both locales print the same line; the licence is what
+ * decides whether the layer may be republished at all.
+ */
+const reportSources = [
+	{
+		label: "NQ 1675/NQ-UBTVQH15 — 40 units at ward level",
+		url: "https://xaydungchinhsach.chinhphu.vn/toan-van-nghi-quyet-so-1675-nq-ubtvqh15-sap-xep-cac-dvhc-cap-xa-cua-thanh-pho-hue-nam-2025-119250616195617897.htm",
+		license: "public document",
+	},
+	{
+		label: "Huế city portal — 2025 yearbook figures",
+		url: "https://hue.gov.vn/",
+		license: "portal figures",
+	},
+	{
+		label: "GSO PX-Web — PL.V02.01, PL.V05.01, PL.V08.01",
+		url: "https://www.nso.gov.vn/px-web-2/?pxid=PLV0201",
+		license: "statistics office tables",
+	},
+	{
+		label: "OCHA COD-AB Việt Nam — published boundaries",
+		url: "https://data.humdata.org/dataset/cod-ab-vnm",
+		license: "CC BY 3.0 IGO",
+	},
+	{
+		label: "Overture Maps — places theme",
+		url: "https://docs.overturemaps.org/guides/places/",
+		license: "CDLA-Permissive-2.0 / Apache-2.0",
+	},
+	{
+		label: "OpenStreetMap",
+		url: "https://www.openstreetmap.org/copyright",
+		license: "ODbL",
+	},
+	{
+		label: "GIS Huế layer 191 metadata — not released",
+		url: "https://gishue.hue.gov.vn/server/rest/services/BanDoNenHC_2026/BanDoNenHanhChinh_TPHue_2026_Final/MapServer/191?f=json",
+		license: "no redistribution licence found",
+	},
+] as const;
 
 const unusableReadout = financeReadout(blankFinance);
 
@@ -223,6 +278,9 @@ const copy = {
 		rentHeadroom: "Khoản dư thuê mỗi tháng",
 		paybackMonths: "Số tháng trả lại fit-out",
 		leader: "Đứng đầu theo khoản dư thuê",
+		leaderNeedTwo:
+			"Cần ít nhất hai điểm đủ đầu vào để xếp hạng; một điểm không phải người dẫn.",
+		leaderTie: "Đồng hạng theo khoản dư thuê",
 		problems: {
 			finite: "Có ô không phải số.",
 			negative: "Có ô âm.",
@@ -259,6 +317,57 @@ const copy = {
 		print: "In bản bằng chứng",
 		reportScope: "Phạm vi đã dùng",
 		reportInputs: "Đầu vào tài chính đã nhập",
+		reportGeometry: "Hình học được phép công bố",
+		reportNoGeometry:
+			"Chưa tải lớp ranh giới nên chưa đo được hình học đã công bố.",
+		reportGeometryValue:
+			"{geometry} km² đo trên ranh giới OCHA COD-AB (CC BY 3.0 IGO), thiếu {deficit} km² ({percent}%) so với {yearbook} km² của niên giám. Đây là chỉ dấu trên hình đã lược điểm, không phải diện tích địa chính. Lớp GIS Huế 191 không được phát hành: chưa tìm thấy giấy phép tái phân phối và chưa xác minh đơn vị nào.",
+		reportPopulation: "Dân số — hai nguồn, không quy đổi",
+		reportNoPopulation:
+			"Chưa tải hồ sơ phường, xã nên chưa cộng được số dân cư.",
+		reportPopulationValue:
+			"Niên giám 2025 dẫn trên cổng thành phố: {yearbook} người. Hồ sơ sắp xếp 2025 cộng {wards} đơn vị: {population} người, {area} km². Hai số đo hai khái niệm khác nhau; bản in không cộng, không đổi và không chia tỉ lệ giữa chúng.",
+		reportCompetition: "Cạnh tranh đã ghi nhận",
+		reportCompetitionValue:
+			"Đối thủ cùng ngành, POI trong vòng và điểm kinh doanh mẫu nằm ở bảng so sánh phía trên. Đó là số điểm trong ảnh chụp, không phải pháp nhân, không phải số cơ sở đang mở và không phải doanh thu.",
+		reportFinance: "Tài chính",
+		reportFinanceAssumption:
+			"Mọi số tài chính là giả định người xem tự nhập, không phải bằng chứng thị trường.",
+		reportSensitivity: "Độ nhạy thứ hạng theo trọng số",
+		reportSensitivityHint:
+			"Chấm lại cùng dữ liệu và bán kính dưới năm bộ trọng số cố định. Hạng chỉ so trong từng bộ; điểm không chấm được ghi thiếu chứ không xếp cuối; điểm bằng nhau chia cùng hạng.",
+		reportWins: "Số bộ dẫn đầu",
+		reportRange: "Khoảng hạng",
+		reportStable: "Ổn định",
+		reportTies: "Bộ đồng hạng",
+		reportMissing: "Bộ thiếu điểm",
+		reportCell: "{score} · hạng {rank}",
+		reportRankRange: "{best}–{worst}",
+		reportYes: "Có",
+		reportNo: "Không",
+		reportNoCompare:
+			"Chưa đủ dữ liệu tham chiếu cùng bán kính và cùng ngành để so hạng.",
+		scoreNote: "Hai thang điểm khác nhau, không so trực tiếp",
+		scoreNoteValue:
+			"Điểm địa bàn dùng sáu tiêu chí mật độ, chuẩn hóa Min–Max trên các địa bàn được xếp thành 0–100. Điểm mặt bằng trên trang này dùng ba trục bách phân vị so với các phường tham chiếu cùng bán kính, cùng ngành. Cả hai chỉ xếp hạng tương đối từ dữ liệu đã công bố, không phải dự báo doanh thu.",
+		reportFormulas: "Công thức đã dùng",
+		formulas: [
+			"Điểm ba trục = (bách phân vị nhu cầu × w₁ + bách phân vị cạnh tranh × w₂ + bách phân vị tiếp cận × w₃) ÷ 100; bách phân vị là hạng giữa của bộ phường tham chiếu cùng bán kính và cùng ngành.",
+			"Điểm sáu tiêu chí = Σ (giá trị chuẩn hóa Min–Max 0–100 × trọng số) ÷ 100, chỉ trên các địa bàn được xếp.",
+			"Đơn hòa vốn mỗi ngày = làm tròn lên [chi phí cố định ÷ (giá − chi phí biến đổi) ÷ ngày mở].",
+			"Thuê tối đa = đơn/ngày × ngày mở × biên − (lương + điện nước + vận hành); số tháng trả fit-out = fit-out ÷ thặng dư tháng, chỉ khi thặng dư dương.",
+		],
+		reportField: "Việc phải kiểm tại thực địa",
+		fieldChecks: [
+			"Hợp đồng thuê: giá, thời hạn, tăng giá, tiền cọc, phí quản lý và điều kiện trả mặt bằng.",
+			"Mặt bằng thật: diện tích sử dụng, mặt tiền, chỗ đậu xe, bốc xếp và giới hạn giờ mở cửa.",
+			"Lưu lượng khách đếm tại chỗ theo giờ, không suy từ số điểm dữ liệu.",
+			"Đối thủ gần nhất: giờ mở, thực đơn, giá và khuyến mãi đang áp dụng.",
+			"Tư cách pháp lý bên thuê và giấy phép kinh doanh: kiểm qua hồ sơ đăng ký, không qua điểm dữ liệu.",
+		],
+		reportSources: "Nguồn và giấy phép",
+		reportNoBasemap:
+			"Bản in không chứa bản đồ nền: khung bản đồ bị ẩn khi in, chỉ còn số, nguồn và giới hạn.",
 		reportLimits: "Giới hạn phải đọc kèm",
 		reportDataset: "Phiên bản dữ liệu",
 		reportSnapshot:
@@ -282,6 +391,8 @@ const copy = {
 			"Điểm đại diện chưa xác minh; phần giao nhau không phải vùng khách chung.",
 		limitPrice:
 			"Giá thuê, giá bán và số đơn là giả định của bạn, không phải giá thị trường do trang cung cấp.",
+		limitRoads:
+			"Trục tiếp cận chỉ đếm đoạn đường đã công bố trong vòng; không phải thời gian đi lại và không xét một chiều, cấm rẽ hay cầu.",
 		noPois:
 			"Chưa tải được lớp POI, nên bảng chỉ báo thiếu dữ liệu thay vì đếm 0.",
 		money: "₫",
@@ -412,6 +523,9 @@ const copy = {
 		rentHeadroom: "Rent headroom a month",
 		paybackMonths: "Months to repay the fit-out",
 		leader: "Leads on rent headroom",
+		leaderNeedTwo:
+			"At least two sites with complete inputs are needed to rank; one site alone is not a leader.",
+		leaderTie: "Tied on rent headroom",
 		problems: {
 			finite: "A box is not a number.",
 			negative: "A box is negative.",
@@ -448,6 +562,57 @@ const copy = {
 		print: "Print the evidence report",
 		reportScope: "Scope used",
 		reportInputs: "Financial inputs entered",
+		reportGeometry: "Geometry that may be published",
+		reportNoGeometry:
+			"The boundary layer did not load, so the published geometry could not be measured.",
+		reportGeometryValue:
+			"{geometry} km² measured on the OCHA COD-AB rings (CC BY 3.0 IGO), {deficit} km² ({percent}%) short of the yearbook's {yearbook} km². That is an indicator on simplified geometry, not a cadastral measurement. Huế GIS layer 191 is not released: no redistribution licence was found and no entity is verified.",
+		reportPopulation: "Population — two sources, no conversion",
+		reportNoPopulation:
+			"The ward profiles did not load, so the population could not be summed.",
+		reportPopulationValue:
+			"The 2025 yearbook cited by the city portal: {yearbook} people. The 2025 reorganisation profiles over {wards} units: {population} people and {area} km². The two count different things; this report never adds, converts or ratio-links them.",
+		reportCompetition: "Recorded competition",
+		reportCompetitionValue:
+			"Same-industry competitors, POIs in the circle and sample business sites sit in the comparison table above. They are points in the snapshot, not legal entities, not the number of open businesses and not revenue.",
+		reportFinance: "Finance",
+		reportFinanceAssumption:
+			"Every financial figure is the reader's own assumption, not market evidence.",
+		reportSensitivity: "Rank sensitivity to the weights",
+		reportSensitivityHint:
+			"The same data and radius are re-scored under five fixed weight sets. Ranks compare inside one set only; an unplaced site reads as missing rather than last, and equal scores share a rank.",
+		reportWins: "Sets led",
+		reportRange: "Rank range",
+		reportStable: "Stable",
+		reportTies: "Sets tied",
+		reportMissing: "Sets missing",
+		reportCell: "{score} · rank {rank}",
+		reportRankRange: "{best}–{worst}",
+		reportYes: "Yes",
+		reportNo: "No",
+		reportNoCompare:
+			"No reference at this radius and sector, so no ranks can be compared.",
+		scoreNote: "Two different scales, never compared directly",
+		scoreNoteValue:
+			"The area score uses six density criteria normalised Min–Max across ranked areas to 0–100. The site score on this page uses three percentile axes against reference wards at the same radius and the same sector. Both rank published data relatively and neither forecasts revenue.",
+		reportFormulas: "Formulas used",
+		formulas: [
+			"Score = (demand percentile × w₁ + competition percentile × w₂ + access percentile × w₃) ÷ 100; a percentile is the midrank within the reference wards at the same radius and sector.",
+			"The six-criterion area score = Σ (Min–Max normalised value 0–100 × weight) ÷ 100, over ranked areas only.",
+			"Break-even orders a day = ceil [fixed cost ÷ (price − variable cost) ÷ open days].",
+			"Maximum rent = orders a day × open days × contribution − (payroll + utilities + operations); payback months = fit-out ÷ monthly surplus, only while the surplus is positive.",
+		],
+		reportField: "What fieldwork must check",
+		fieldChecks: [
+			"Lease contract: rent, term, escalations, deposit, management fees and hand-back terms.",
+			"The premises themselves: usable area, frontage, parking, loading and permitted opening hours.",
+			"Footfall counted on site by hour; never inferred from the number of data points.",
+			"Nearest competitors: opening hours, menu, prices and promotions actually running.",
+			"The tenant's legal identity and business registration: check the registry, not a data point.",
+		],
+		reportSources: "Sources and licences",
+		reportNoBasemap:
+			"The printout carries no basemap: the map frames are hidden when printing, leaving only figures, sources and limits.",
 		reportLimits: "Limits to read alongside",
 		reportDataset: "Dataset version",
 		reportSnapshot:
@@ -471,6 +636,8 @@ const copy = {
 			"Representative points are unverified, and an overlap is not a shared catchment.",
 		limitPrice:
 			"Rent, price and orders are your assumptions, not market prices supplied by the page.",
+		limitRoads:
+			"The access axis only counts published road segments inside the circle; it is not travel time and does not model one-way streets, turn bans or bridges.",
 		noPois:
 			"The POI layer did not load, so the table reports missing data instead of counting zero.",
 		money: "₫",
@@ -751,6 +918,28 @@ export function Compare({
 		() => (scored?.some((result) => result.percentiles) ? scored : null),
 		[scored],
 	);
+
+	/**
+	 * The same sites re-scored under the five fixed weight sets, so the report
+	 * prints a rank per set and whether the order survives. Null when the page has
+	 * no percentile reference to score against at all.
+	 */
+	const sensitivity = useMemo(() => {
+		if (!scoreable || !sector) return null;
+		const pins = sites.map((center, index) => ({
+			lon: center.lon,
+			lat: center.lat,
+			name: `${text.site} ${letters[index] ?? "?"}`,
+		}));
+		return weightSensitivity(
+			sensitivityWeights.map((weights) => ({
+				weights,
+				scores: scoreSites(data, pins, sector, scope.radiusKm, weights).map(
+					(result) => result.score,
+				),
+			})),
+		);
+	}, [scoreable, sector, data, sites, scope.radiusKm, text.site]);
 
 	/* ------------------------------------------------------------------ maps */
 
@@ -1460,6 +1649,7 @@ export function Compare({
 				number={number}
 				km={km}
 				fill={fill}
+				sensitivityRows={sensitivity}
 			/>
 
 			<section className="study-section" aria-labelledby="hue-compare-limits">
@@ -1473,6 +1663,7 @@ export function Compare({
 					<li>{text.limitForecast}</li>
 					<li>{text.limitUnverified}</li>
 					<li>{text.limitPrice}</li>
+					<li>{text.limitRoads}</li>
 				</ul>
 			</section>
 		</div>
@@ -1490,6 +1681,7 @@ function CompareFinanceForm({
 	number,
 	km,
 	fill,
+	sensitivityRows,
 }: Pick<StudyProps, "locale" | "data" | "scope" | "update"> & {
 	sites: Coordinates[];
 	pairs: { from: number; to: number }[];
@@ -1497,6 +1689,8 @@ function CompareFinanceForm({
 	number: (value: number | null, digits?: number) => string;
 	km: (value: number | null, digits?: number) => string;
 	fill: (template: string, values: Record<string, string>) => string;
+	/** Per-site ranks under the fixed weight sets; null without a reference. */
+	sensitivityRows: SensitivityRow[] | null;
 }) {
 	const text = copy[locale];
 	const updateRef = useRef(update);
@@ -1564,7 +1758,6 @@ function CompareFinanceForm({
 		() => rankFinance(readouts.map((readout) => readout ?? unusableReadout)),
 		[readouts],
 	);
-	const leader = ranking[0] ?? null;
 
 	const scenarioTable = useMemo(
 		() =>
@@ -1629,6 +1822,15 @@ function CompareFinanceForm({
 	);
 	const money = (value: number | null) =>
 		value === null ? "—" : `${number(value)} ${text.money}`;
+	/* The report's two evidence figures: the drawn boundary area and the profile
+	   totals. Both are memoised so a finance keystroke never re-walks a polygon. */
+	const geometry = useMemo(() => {
+		const measured = publishedGeometryKm2(data);
+		return measured === null
+			? null
+			: { measured, ...geometryDeficit(measured) };
+	}, [data]);
+	const totals = useMemo(() => profileTotals(data), [data]);
 	const problemText = (readout: FinanceReadout) =>
 		readout.problems
 			.map((problem) => text.problems[problem] ?? problem)
@@ -1748,11 +1950,13 @@ function CompareFinanceForm({
 				</div>
 
 				<h3>{text.derivedTitle}</h3>
-				{leader !== null && (
-					<p className="hue-hint">
-						{text.leader}: {letters[leader]}
-					</p>
-				)}
+				<p className="hue-hint">
+					{ranking.complete < 2
+						? text.leaderNeedTwo
+						: ranking.leaders.length > 1
+							? `${text.leaderTie}: ${ranking.leaders.map((index) => letters[index]).join(", ")}`
+							: `${text.leader}: ${letters[ranking.leaders[0]]}`}
+				</p>
 				<div className="study-table">
 					<table>
 						<thead>
@@ -1987,6 +2191,41 @@ function CompareFinanceForm({
 						{text.reportWards.replace("{count}", number(scope.wards.length))}
 					</dt>
 					<dd>{scope.wards.join(", ") || "—"}</dd>
+					<dt>{text.reportGeometry}</dt>
+					<dd>
+						{geometry === null
+							? text.reportNoGeometry
+							: fill(text.reportGeometryValue, {
+									geometry: number(geometry.measured, 1),
+									yearbook: number(yearbookFigures.areaKm2, 2),
+									deficit: number(Math.abs(geometry.km2), 1),
+									percent: number(Math.abs(geometry.percent), 2),
+								})}
+					</dd>
+					<dt>{text.reportPopulation}</dt>
+					<dd>
+						{totals === null
+							? text.reportNoPopulation
+							: fill(text.reportPopulationValue, {
+									yearbook: number(yearbookFigures.population),
+									wards: number(totals.wards),
+									population: number(totals.population),
+									area: number(totals.areaKm2, 2),
+								})}
+					</dd>
+					<dt>{text.reportCompetition}</dt>
+					<dd>{text.reportCompetitionValue}</dd>
+					<dt>{text.reportFinance}</dt>
+					<dd>
+						{ranking.complete < 2
+							? text.leaderNeedTwo
+							: ranking.leaders.length > 1
+								? `${text.leaderTie}: ${ranking.leaders
+										.map((index) => letters[index])
+										.join(", ")}`
+								: `${text.leader}: ${letters[ranking.leaders[0]]}`}{" "}
+						· {text.reportFinanceAssumption}
+					</dd>
 				</dl>
 				<h3>{text.reportInputs}</h3>
 				{readouts.some(Boolean) ? (
@@ -2026,6 +2265,98 @@ function CompareFinanceForm({
 				) : (
 					<p className="hue-hint">{text.reversalGap}</p>
 				)}
+
+				<h3>{text.reportSensitivity}</h3>
+				<p className="hue-hint">{text.reportSensitivityHint}</p>
+				{sensitivityRows?.length ? (
+					<div className="study-table">
+						<table>
+							<thead>
+								<tr>
+									<th scope="col">{text.tableColumn}</th>
+									{sensitivityWeights.map((weights) => (
+										<th scope="col" key={sensitivityLabel(weights)}>
+											{sensitivityLabel(weights)}
+										</th>
+									))}
+									<th scope="col">{text.reportWins}</th>
+									<th scope="col">{text.reportRange}</th>
+									<th scope="col">{text.reportStable}</th>
+									<th scope="col">{text.reportTies}</th>
+									<th scope="col">{text.reportMissing}</th>
+								</tr>
+							</thead>
+							<tbody>
+								{sensitivityRows.map((row) => (
+									<tr key={`sensitivity-${row.index}`}>
+										<th scope="row">{letters[row.index] ?? "?"}</th>
+										{row.scores.map((score, at) => (
+											<td
+												key={`sensitivity-${row.index}-${sensitivityLabel(
+													sensitivityWeights[at],
+												)}`}
+											>
+												{score === null || row.ranks[at] === null
+													? "—"
+													: fill(text.reportCell, {
+															score: number(score, 1),
+															rank: number(row.ranks[at]),
+														})}
+											</td>
+										))}
+										<td>{number(row.wins)}</td>
+										<td>
+											{row.range === null
+												? "—"
+												: row.best === row.worst
+													? number(row.best)
+													: fill(text.reportRankRange, {
+															best: number(row.best),
+															worst: number(row.worst),
+														})}
+										</td>
+										<td>{row.stable ? text.reportYes : text.reportNo}</td>
+										<td>{number(row.ties)}</td>
+										<td>{number(row.missing)}</td>
+									</tr>
+								))}
+							</tbody>
+						</table>
+					</div>
+				) : (
+					<p className="hue-hint">{text.reportNoCompare}</p>
+				)}
+
+				<h3>{text.scoreNote}</h3>
+				<p className="hue-hint">{text.scoreNoteValue}</p>
+
+				<h3>{text.reportFormulas}</h3>
+				<ul className="hue-compare-limits">
+					{text.formulas.map((formula) => (
+						<li key={formula}>{formula}</li>
+					))}
+				</ul>
+
+				<h3>{text.reportField}</h3>
+				<ul className="hue-compare-limits">
+					{text.fieldChecks.map((check) => (
+						<li key={check}>{check}</li>
+					))}
+				</ul>
+
+				<h3>{text.reportSources}</h3>
+				<ul className="hue-compare-limits">
+					{reportSources.map((source) => (
+						<li key={source.url}>
+							<a href={source.url} target="_blank" rel="noopener noreferrer">
+								{source.label}
+							</a>
+							{" — "}
+							{source.license}
+						</li>
+					))}
+				</ul>
+				<p className="hue-hint">{text.reportNoBasemap}</p>
 			</section>
 		</>
 	);
