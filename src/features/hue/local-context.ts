@@ -1,0 +1,556 @@
+/**
+ * HUE-48 local context — the city's own cartography, drawn beside the study.
+ *
+ * Three things a Huế map needs before any analysis reads: the real water, the
+ * building footprints of the core, and street names down to the kiệt/ngõ. They
+ * live on their own sources and layers, so switching a study layer off (wards,
+ * roads, POIs, companies) never takes the geography with it, and the local
+ * basemap has water and blocks at all.
+ *
+ * Data: HOT Raw Data API OSM layers, snapshot 03/12/2026, ODbL 1.0, ©
+ * OpenStreetMap contributors — see `public/hue/local/SOURCES.md`. Two clipped,
+ * simplified extracts ship in `public/hue/local/`; nothing is requested from a
+ * third-party host and no geometry or height is synthesised here.
+ *
+ * Cost: the extracts are fetched only once the camera reaches their zoom, then
+ * applied once per map. A repeated install for the same map is a repaint.
+ */
+import { type HueMapMode, hueBasemapPalettes } from "./hue-basemap";
+import type { WemapMap } from "./wemap-map";
+
+/** Own sources: the study layers keep their five published files untouched. */
+export const hueLocalContextSourceIds = {
+	/** Water polygons and waterway lines, one source, two layers. */
+	water: "hue-local-water",
+	/** Core building footprints, one source, flat fill plus 3D blocks. */
+	buildings: "hue-local-buildings",
+} as const;
+
+export const hueLocalContextLayerIds = {
+	water: "hue-local-water-fill",
+	waterway: "hue-local-waterway-line",
+	building: "hue-local-building-fill",
+	buildingExtrusion: "hue-local-building-extrusion",
+	streetLabel: "hue-local-street-name",
+	alleyLabel: "hue-local-alley-name",
+} as const;
+
+/**
+ * Where each extract lives and when it is worth its bytes. Water reads from the
+ * city overview on, footprints only once a block is wider than a pixel.
+ */
+export const hueLocalContextAssets = {
+	water: { url: "/hue/local/water.geojson", minzoom: 10.5 },
+	buildings: { url: "/hue/local/buildings.geojson", minzoom: 15 },
+} as const;
+
+export type HueLocalContextAsset = keyof typeof hueLocalContextAssets;
+
+/**
+ * One zoom per drawing, all above the analytical layers' own thresholds so the
+ * context never arrives as a surprise at the wrong scale.
+ */
+export const hueLocalContextZoom = {
+	water: hueLocalContextAssets.water.minzoom,
+	buildings: hueLocalContextAssets.buildings.minzoom,
+	/** Neighbourhood zoom: street names start here, below the study's z15. */
+	streets: 13.2,
+	/** Kiệt, ngõ, ngách: only once the alleys are wider than their label. */
+	alleys: 15.4,
+} as const;
+
+/**
+ * The source's `building_levels` is a floor count, not a height. One storey is
+ * taken at 3.2 m — the usual Vietnamese townhouse floor-to-floor — so the only
+ * footprints drawn in 3D are the 59 the snapshot actually measured. A footprint
+ * without the tag stays flat: a guessed height would be invented data.
+ */
+export const hueLocalContextFloorMetres = 3.2;
+
+/**
+ * The credit these two extracts require, ODbL 1.0. Wire it beside the basemap
+ * credit so the local layers are attributed wherever they are drawn.
+ */
+export const hueLocalContextAttribution = {
+	href: "https://www.openstreetmap.org/copyright",
+	vi: "Nền địa phương: © OpenStreetMap contributors · ODbL 1.0",
+	en: "Local context: © OpenStreetMap contributors · ODbL 1.0",
+} as const;
+
+/** Only a named feature gets a name label; the extract keeps unnamed ways. */
+export const hueLocalContextNameFilter = [
+	"all",
+	["has", "name"],
+	["!=", ["get", "name"], ""],
+] as const;
+
+/**
+ * Waterways the snapshot marks as a line are drawn as a stroke, everything else
+ * as a fill: the extract stores the form, so no geometry is re-derived here.
+ */
+export function hueLocalContextFormFilter(
+	form: "water" | "waterway",
+): unknown[] {
+	return ["==", ["get", "form"], form];
+}
+
+export type HueLocalContextPaint = {
+	water: string;
+	waterway: string;
+	building: string;
+	buildingEdge: string;
+	street: string;
+	streetHalo: string;
+	alley: string;
+	alleyHalo: string;
+};
+
+/**
+ * Mode tones, taken from the basemap palette where it names the role and kept
+ * literal where it does not, so a local layer never sits on a vendor colour
+ * from the other mode.
+ */
+export function hueLocalContextPaint(mode: HueMapMode): HueLocalContextPaint {
+	const palette = hueBasemapPalettes[mode];
+	if (mode === "dark")
+		return {
+			water: palette.water ?? "#1e293b",
+			waterway: "#3b5a75",
+			building: palette.building ?? "#293445",
+			buildingEdge: palette.buildingOutline ?? "#3b4a61",
+			street: "#cbd5e1",
+			streetHalo: "#0b1220",
+			alley: "#f0a7c4",
+			alleyHalo: "#0b1220",
+		};
+	if (mode === "minimal")
+		return {
+			water: palette.water ?? "#e8eef3",
+			waterway: "#cdd9e3",
+			building: palette.building ?? "#f0f0ec",
+			buildingEdge: palette.buildingOutline ?? "#e2e3dd",
+			street: "#6b6b63",
+			streetHalo: "#fbfbf9",
+			alley: "#9b6a80",
+			alleyHalo: "#fbfbf9",
+		};
+	// 3D is a camera mode, so it wears the bright basemap's tones.
+	return {
+		water: palette.water ?? "#9ecae1",
+		waterway: "#6fa8c7",
+		building: palette.building ?? "#e6e2da",
+		buildingEdge: palette.buildingOutline ?? "#cfc9bd",
+		street: "#4a3728",
+		streetHalo: "#ffffff",
+		alley: "#8a2f5b",
+		alleyHalo: "#ffffff",
+	};
+}
+
+/**
+ * Anchor candidates, top to bottom: our geometry goes under the study's roads
+ * and our names under its pins, so a mode switch or a relayout keeps one order.
+ */
+export const hueLocalContextAnchors = {
+	/** First of these wins; the blocks stand under the road network. */
+	geometry: [
+		"hue-roads-casing",
+		"hue-roads-thoroughfare",
+		"hue-roads-street",
+		"hue-roads-alley",
+		"hue-roads-label",
+	],
+	/** Names sit over roads, under the pins and the ward labels. */
+	labels: [
+		"hue-companies-pin",
+		"hue-pois-pin",
+		"hue-companies-cluster",
+		"hue-pois-cluster",
+	],
+} as const;
+
+/** Road classes that are not a street name anyone reads at z13. */
+const hueLocalContextUnnamedClasses = [
+	"service",
+	"footway",
+	"path",
+	"steps",
+	"track",
+	"cycleway",
+	"construction",
+	"proposed",
+] as const;
+
+/**
+ * Declutter order: a trunk's name outranks a residential way's, and among
+ * equals the shorter name wins, so "Lê Lợi" keeps its slot before a long
+ * commune road. Collision stays MapLibre's, across every layer.
+ */
+export const hueLocalContextStreetSortKey = [
+	"match",
+	["get", "kind"],
+	["trunk", "trunk_link", "primary", "primary_link"],
+	0,
+	["secondary", "secondary_link", "tertiary", "tertiary_link"],
+	1,
+	2,
+] as const;
+
+export const hueLocalContextAlleySortKey = ["length", ["get", "name"]] as const;
+
+function hueLocalContextLabel(
+	id: string,
+	source: string,
+	options: {
+		minzoom: number;
+		filter: unknown;
+		ink: string;
+		halo: string;
+		font: string;
+		size: number;
+		sortKey: unknown;
+		letterSpacing?: number;
+	},
+): Record<string, unknown> {
+	return {
+		id,
+		type: "symbol",
+		source,
+		minzoom: options.minzoom,
+		filter: options.filter,
+		layout: {
+			"text-field": ["get", "name"],
+			"text-font": [options.font],
+			"text-size": options.size,
+			"text-max-width": 7,
+			"text-letter-spacing": options.letterSpacing ?? 0,
+			// A name that does not fit is dropped, never overprinted: the study's
+			// labels already share this collision field, so a duplicate loses.
+			"text-allow-overlap": false,
+			"text-ignore-placement": false,
+			"text-padding": 3,
+			"text-optional": true,
+			"symbol-placement": "line",
+			"text-max-angle": 35,
+			"text-rotation-alignment": "map",
+			"symbol-sort-key": options.sortKey,
+		},
+		paint: {
+			"text-color": options.ink,
+			"text-halo-color": options.halo,
+			"text-halo-width": 1.6,
+		},
+	};
+}
+
+/**
+ * The six layers this module owns, in draw order. Pure: the installer adds
+ * exactly these, and the tests pin the order, the filters and the zoom gates.
+ */
+export function hueLocalContextLayers(
+	mode: HueMapMode,
+	options: { roadsSource?: string } = { roadsSource: "hue-roads" },
+): Record<string, unknown>[] {
+	const paint = hueLocalContextPaint(mode);
+	const visible = mode === "3d" ? "visible" : "none";
+	const specs: Record<string, unknown>[] = [
+		{
+			id: hueLocalContextLayerIds.water,
+			type: "fill",
+			source: hueLocalContextSourceIds.water,
+			minzoom: hueLocalContextZoom.water,
+			filter: hueLocalContextFormFilter("water"),
+			paint: { "fill-color": paint.water, "fill-opacity": 1 },
+		},
+		{
+			id: hueLocalContextLayerIds.waterway,
+			type: "line",
+			source: hueLocalContextSourceIds.water,
+			minzoom: hueLocalContextZoom.water,
+			filter: hueLocalContextFormFilter("waterway"),
+			layout: { "line-cap": "round", "line-join": "round" },
+			paint: {
+				"line-color": paint.waterway,
+				"line-width": ["interpolate", ["linear"], ["zoom"], 10.5, 0.8, 16, 3],
+			},
+		},
+		{
+			id: hueLocalContextLayerIds.building,
+			type: "fill",
+			source: hueLocalContextSourceIds.buildings,
+			minzoom: hueLocalContextZoom.buildings,
+			paint: {
+				"fill-color": paint.building,
+				"fill-outline-color": paint.buildingEdge,
+				"fill-opacity": ["interpolate", ["linear"], ["zoom"], 15, 0.5, 16.5, 1],
+			},
+		},
+		{
+			id: hueLocalContextLayerIds.buildingExtrusion,
+			type: "fill-extrusion",
+			source: hueLocalContextSourceIds.buildings,
+			minzoom: hueLocalContextZoom.buildings,
+			// Only a footprint the snapshot measured is extruded.
+			filter: [
+				"all",
+				["has", "levels"],
+				[">", ["to-number", ["get", "levels"]], 0],
+			],
+			layout: { visibility: visible },
+			paint: {
+				"fill-extrusion-color": [
+					"interpolate",
+					["linear"],
+					["zoom"],
+					15,
+					paint.buildingEdge,
+					18,
+					paint.building,
+				],
+				"fill-extrusion-height": [
+					"*",
+					["to-number", ["get", "levels"]],
+					hueLocalContextFloorMetres,
+				],
+				"fill-extrusion-base": 0,
+				"fill-extrusion-opacity": 0.9,
+			},
+		},
+	];
+	const roads = options.roadsSource;
+	if (roads) {
+		specs.push(
+			hueLocalContextLabel(hueLocalContextLayerIds.streetLabel, roads, {
+				minzoom: hueLocalContextZoom.streets,
+				filter: [
+					"all",
+					hueLocalContextNameFilter,
+					["!=", ["get", "alley"], true],
+					[
+						"!",
+						["in", ["get", "kind"], ["literal", hueLocalContextUnnamedClasses]],
+					],
+				],
+				ink: paint.street,
+				halo: paint.streetHalo,
+				font: "Arial",
+				size: 11,
+				sortKey: hueLocalContextStreetSortKey,
+			}),
+			hueLocalContextLabel(hueLocalContextLayerIds.alleyLabel, roads, {
+				minzoom: hueLocalContextZoom.alleys,
+				filter: [
+					"all",
+					hueLocalContextNameFilter,
+					["==", ["get", "alley"], true],
+				],
+				ink: paint.alley,
+				halo: paint.alleyHalo,
+				font: "Arial",
+				size: 10,
+				letterSpacing: 0.02,
+				sortKey: hueLocalContextAlleySortKey,
+			}),
+		);
+	}
+	return specs;
+}
+
+/** An empty collection: a source exists before its extract arrives. */
+const emptyCollection: GeoJSON.FeatureCollection = {
+	type: "FeatureCollection",
+	features: [],
+};
+
+type LocalContextState = {
+	mode: HueMapMode;
+	/** Assets already asked for, whether the answer arrived or not. */
+	requested: Set<HueLocalContextAsset>;
+};
+
+const installed = new WeakMap<WemapMap, LocalContextState>();
+
+/** The id of the first candidate layer that exists, so an insert can anchor to it. */
+function hueLocalContextAnchor(
+	map: WemapMap,
+	candidates: readonly string[],
+): string | undefined {
+	for (const id of candidates) if (map.getLayer(id)) return id;
+	return undefined;
+}
+
+/** The bottom-most drawn layer, so local water still sits under the basemap. */
+function hueLocalContextBottomAnchor(map: WemapMap): string | undefined {
+	const style = map.getStyle() as { layers?: { id: string }[] } | undefined;
+	for (const layer of style?.layers ?? [])
+		if (layer.id !== "hue-background") return layer.id;
+	return undefined;
+}
+
+function hueLocalContextAdd(
+	map: WemapMap,
+	spec: Record<string, unknown>,
+	before: string | undefined,
+) {
+	// SAFETY: these specs are the documented style schema; the SDK keeps its
+	// layer types private inside its bundled declaration file.
+	map.addLayer(spec as never, before as never);
+}
+
+/** Every extract is served from this origin; a URL outside it is never fetched. */
+export const hueLocalContextAssetPrefix = "/hue/local/";
+
+/**
+ * One literal request per extract. `hueLocalContextAssets` above is the same
+ * path, and the unit test pins the two together, so the browser only ever sees
+ * a same-origin static file named right here — never a URL from data.
+ */
+const hueLocalContextRequests: Record<
+	HueLocalContextAsset,
+	() => Promise<Response>
+> = {
+	water: () => fetch("/hue/local/water.geojson"),
+	buildings: () => fetch("/hue/local/buildings.geojson"),
+};
+
+/**
+ * A yielded turn, not an idle callback: the fetch has to start in a test process
+ * and in a tab that never reports idle, while still leaving the first frame to
+ * the basemap.
+ */
+const hueLocalContextDefer = (task: () => void) =>
+	globalThis.setTimeout(task, 0);
+
+/** Reads one extract once per map, then hands it to its own source. */
+function hueLocalContextLoad(
+	map: WemapMap,
+	state: LocalContextState,
+	key: HueLocalContextAsset,
+) {
+	if (state.requested.has(key)) return;
+	state.requested.add(key);
+	if (typeof fetch !== "function") return;
+	if (!hueLocalContextAssets[key].url.startsWith(hueLocalContextAssetPrefix))
+		return;
+	const sourceId = hueLocalContextSourceIds[key];
+	hueLocalContextDefer(() => {
+		void hueLocalContextRequests[key]()
+			.then((response) => {
+				if (!response.ok) throw new Error(`HTTP ${response.status}`);
+				return response.json() as Promise<GeoJSON.FeatureCollection>;
+			})
+			.then((body) => {
+				if (body?.type !== "FeatureCollection" || !Array.isArray(body.features))
+					throw new Error("not a FeatureCollection");
+				const source = map.getSource(sourceId) as
+					| { setData?: (data: GeoJSON.FeatureCollection) => void }
+					| undefined;
+				source?.setData?.(body);
+			})
+			.catch(() => {
+				// A missing local file leaves the basemap's own water and blocks in
+				// place; the next mount asks again and nothing throws on the map.
+			});
+	});
+}
+
+function hueLocalContextMaybeLoad(map: WemapMap, state: LocalContextState) {
+	const zoom = map.getZoom();
+	for (const key of Object.keys(
+		hueLocalContextAssets,
+	) as HueLocalContextAsset[])
+		if (zoom >= hueLocalContextAssets[key].minzoom)
+			hueLocalContextLoad(map, state, key);
+}
+
+function hueLocalContextApply(map: WemapMap, mode: HueMapMode) {
+	const paint = hueLocalContextPaint(mode);
+	// The SDK's own paint-property union, so a renamed key fails the typecheck.
+	type PaintKey = Parameters<WemapMap["setPaintProperty"]>[1];
+	const set = (id: string, property: PaintKey, value: unknown) => {
+		if (map.getLayer(id)) map.setPaintProperty(id, property, value as never);
+	};
+	set(hueLocalContextLayerIds.water, "fill-color", paint.water);
+	set(hueLocalContextLayerIds.waterway, "line-color", paint.waterway);
+	set(hueLocalContextLayerIds.building, "fill-color", paint.building);
+	set(
+		hueLocalContextLayerIds.building,
+		"fill-outline-color",
+		paint.buildingEdge,
+	);
+	set(hueLocalContextLayerIds.buildingExtrusion, "fill-extrusion-color", [
+		"interpolate",
+		["linear"],
+		["zoom"],
+		15,
+		paint.buildingEdge,
+		18,
+		paint.building,
+	]);
+	set(hueLocalContextLayerIds.streetLabel, "text-color", paint.street);
+	set(hueLocalContextLayerIds.streetLabel, "text-halo-color", paint.streetHalo);
+	set(hueLocalContextLayerIds.alleyLabel, "text-color", paint.alley);
+	set(hueLocalContextLayerIds.alleyLabel, "text-halo-color", paint.alleyHalo);
+	if (map.getLayer(hueLocalContextLayerIds.buildingExtrusion))
+		map.setLayoutProperty(
+			hueLocalContextLayerIds.buildingExtrusion,
+			"visibility",
+			mode === "3d" ? "visible" : "none",
+		);
+}
+
+/**
+ * Adds (once) and repaints (every call) the local context on a drawn map.
+ *
+ * Idempotent per map: the first call creates two sources and six layers, a later
+ * call — a mode switch, a re-render — only repaints. Call it after the study
+ * layers are installed, so the anchors find them, and again whenever the mode
+ * changes.
+ */
+export function installLocalContext(map: WemapMap, mode: HueMapMode): void {
+	const existing = installed.get(map);
+	// A style reload drops every layer; the sentinel turns the next call back into
+	// an install instead of a repaint of nothing.
+	if (existing && map.getLayer(hueLocalContextLayerIds.water)) {
+		existing.mode = mode;
+		hueLocalContextApply(map, mode);
+		hueLocalContextMaybeLoad(map, existing);
+		return;
+	}
+	if (existing) installed.delete(map);
+
+	const state: LocalContextState = { mode, requested: new Set() };
+	installed.set(map, state);
+
+	for (const id of Object.values(hueLocalContextSourceIds)) {
+		if (map.getSource(id)) continue;
+		// SAFETY: a GeoJSON source is exactly what the SDK's addSource takes.
+		map.addSource(
+			id as never,
+			{
+				type: "geojson",
+				data: emptyCollection,
+			} as never,
+		);
+	}
+
+	const geometryAnchor =
+		hueLocalContextAnchor(map, hueLocalContextAnchors.geometry) ??
+		hueLocalContextBottomAnchor(map);
+	const labelAnchor =
+		hueLocalContextAnchor(map, hueLocalContextAnchors.labels) ?? undefined;
+	const roadsSource = map.getSource("hue-roads") ? "hue-roads" : undefined;
+	const specs = hueLocalContextLayers(mode, { roadsSource });
+	for (const spec of specs) {
+		if (map.getLayer(spec.id as string)) continue;
+		const isLabel =
+			spec.id === hueLocalContextLayerIds.streetLabel ||
+			spec.id === hueLocalContextLayerIds.alleyLabel;
+		hueLocalContextAdd(map, spec, isLabel ? labelAnchor : geometryAnchor);
+	}
+
+	hueLocalContextApply(map, mode);
+	hueLocalContextMaybeLoad(map, state);
+	// A camera change is the only thing that can make a deferred extract due.
+	map.on("moveend", () => hueLocalContextMaybeLoad(map, state));
+}
