@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Huế · Chấm vị trí, so sánh ba quán mẫu và khoảng trống thị trường</title>
-<meta name="description" content="Bộ slide demo offline cho luồng chấm vị trí trên bản đồ Huế: dữ liệu công khai, cách tính phân vị, ba quán mẫu và giới hạn bằng chứng." />
+<title>Huế · 500 triệu, một quán cà phê: sáu trang, bảy phút</title>
+<meta name="description" content="Bộ slide demo offline cho buổi bảo vệ Huế: sáu trang trong bảy phút với bài toán 500 triệu đồng, dân số hai nguồn, phạm vi đếm, mười hai câu chất vấn và dự phòng WebGL." />
 <style>
   :root {
     --ink: #1b2430;
@@ -169,15 +169,15 @@
 
   <section class="slide">
     <span class="eyebrow">Demo offline · dữ liệu công khai</span>
-    <h1>Huế: chấm vị trí, so sánh ba quán mẫu, đọc khoảng trống thị trường</h1>
-    <p class="lead">Bộ slide tự chứa cho buổi bảo vệ: mở <code>/hue</code>, chấm ba điểm quán cà phê đã có trong nguồn, so sánh phân vị nhu cầu – cạnh tranh – tiếp cận, rồi chuyển sang lớp khoảng trống theo phường, xã. Mọi con số dưới đây đến từ ảnh chụp công khai ngày 03/12/2026, lớp cơ sở kinh doanh Overture ngày 18/11/2026 và hồ sơ sắp xếp 2025; không có điểm số tự đặt.</p>
+    <h1>500 triệu đồng, một quán cà phê: sáu trang, bảy phút</h1>
+    <p class="lead">Kịch bản bảo vệ chạy xuyên sáu trang Huế của <code>/hue</code> bằng một bài toán duy nhất: một nhà đầu tư có 500 triệu đồng muốn mở quán cà phê, cần biết <em>đi khảo sát điểm nào trước</em>. Mỗi trang trả lời một câu, và mọi con số trên slide đọc lại được từ ảnh chụp công khai ngày 03/12/2026, lớp cơ sở kinh doanh Overture ngày 18/11/2026 và hồ sơ sắp xếp 2025; không có điểm số tự đặt.</p>
     <ul class="meta">
       <li>Ảnh chụp OSM/HOT 03/12/2026</li>
       <li>Overture Places 18/11/2026</li>
       <li>Hồ sơ sắp xếp đơn vị hành chính 2025</li>
+      <li>Niên giám thống kê Huế 2025</li>
       <li>Địa giới OCHA COD-AB 18/02/2026</li>
-      <li>Bán kính demo 1 km · ngành Ăn uống</li>
-      <li>Không doanh thu, không dự báo, không tư vấn pháp lý</li>
+      <li>Bảy phút · sáu trang · không doanh thu, không dự báo</li>
     </ul>
     <p class="small" style="margin-top:16px">Trang demo: <code>/hue</code>. Tệp này chạy offline, không tải tài nguyên ngoài; in được ở khổ A4. Bản đồ và số liệu sống nằm trên trang, slide chỉ chụp lại cách đọc.</p>
   </section>
@@ -200,7 +200,7 @@
     <div class="grid2" style="margin-top:18px">
       <div class="panel">
         <h3>Đọc đúng kỳ dữ liệu</h3>
-        <p class="small" style="margin:0">Dân số và diện tích là <strong>hồ sơ dùng khi sắp xếp năm 2025</strong> của 40 đơn vị. Con số này khác dãy dân số cấp tỉnh và khác tổng diện tích suy ra từ địa giới OCHA khoảng 125 km² (riêng A Lưới lệch khoảng 94 km²). Vì vậy mật độ trong slide luôn là <em>dân số hồ sơ chia diện tích hồ sơ</em>, không trộn hai nguồn.</p>
+        <p class="small" style="margin:0">Dân số và diện tích là <strong>hồ sơ dùng khi sắp xếp năm 2025</strong> của 40 đơn vị, khác dãy dân số cấp tỉnh: niên giám 2025 ghi <strong>1.190.336 người</strong>, hồ sơ cộng lại <strong>1.432.986 người</strong> (+20,39%). Cộng diện tích hình học OCHA được <strong>4.838,3 km²</strong>, hụt <strong>108,8 km² (−2,20%)</strong> so với 4.947,11 km² của niên giám; đây là chỉ dấu trên hình đã lược điểm, không phải kết luận địa chính. Vì vậy mật độ trong slide luôn là <em>dân số hồ sơ chia diện tích hồ sơ</em>, không trộn hai nguồn.</p>
       </div>
       <div class="panel">
         <h3>Lớp kinh doanh: 951 Overture + 17 node OSM</h3>
@@ -210,40 +210,105 @@
   </section>
 
   <section class="slide">
-    <span class="eyebrow">Luồng demo</span>
-    <h2>Ba bước trên cùng một vùng đang xem</h2>
-    <ol class="flow">
-      <li>
-        <strong>Chấm vị trí</strong>
-        <span>Chọn ngành và bán kính, đặt điểm trên bản đồ hoặc thêm từ tìm kiếm. Mỗi điểm trả về phường, dân số ước tính trong vòng, số điểm kinh doanh mẫu, số POI cùng ngành, số đoạn đường chính và đường nhỏ.</span>
-      </li>
-      <li>
-        <strong>So sánh 3 quán mẫu</strong>
-        <span>Ba quán đã có trong nguồn, đại diện ba phường: Mọt (Thuận Hóa), Highlands Coffee (An Cựu), Mr. Rado (Vỹ Dạ). Bảng xếp ba điểm theo phân vị trong mẫu 38 phường, xã, không theo cảm tính.</span>
-      </li>
-      <li>
-        <strong>Khám phá Huế</strong>
-        <span>Mở bộ 11 ảnh có ghi công, chọn Ngọ Môn rồi Kỳ Đài trên WeMap. Chín mốc dùng POI hiện có; Kỳ Đài và lăng Tự Đức chỉ đánh dấu trong Khám phá, không thêm vào cạnh tranh.</span>
-      </li>
-    </ol>
-    <p class="small" style="margin-top:14px">Kịch bản nói 5 phút ở slide sau. Nếu WebGL hoặc mạng lỗi, dùng bảng số liệu trong slide này và nói rõ đó là ảnh chụp dữ liệu.</p>
+    <span class="eyebrow">Nguồn dân số · câu hỏi P0</span>
+    <h2>Hai con số dân số, hai khái niệm, không quy đổi</h2>
+    <div class="stats">
+      <div class="stat"><b>1.432.986</b><span>người — tổng quy mô dân số trong <strong>hồ sơ sắp xếp đơn vị hành chính 2025</strong>. Đây là số trang dùng theo từng phường, xã.</span></div>
+      <div class="stat" style="border-left-color: var(--teal-mid)"><b>1.190.336</b><span>người — <strong>Niên giám thống kê thành phố Huế 2025</strong> (cổng TTĐT Huế). Đây là số dùng khi nói quy mô thành phố.</span></div>
+      <div class="stat" style="border-left-color: var(--amber)"><b>242.650</b><span>người chênh lệch, tức <strong>+20,39%</strong>. Không cộng, không quy đổi, không trộn hai nguồn trong một phép chia.</span></div>
+    </div>
+    <div class="grid2" style="margin-top:16px">
+      <div class="panel">
+        <h3>Vì sao chênh</h3>
+        <p class="small" style="margin:0">Hai nguồn trả lời hai câu hỏi khác nhau. Hồ sơ sắp xếp ghi <em>quy mô dân số tại thời điểm lập đề án</em> để xét tiêu chí thành lập đơn vị; niên giám ghi dân số trung bình năm 2025. Diện tích thì gần như trùng: <strong>4.947,14 km²</strong> (hồ sơ) và <strong>4.947,11 km²</strong> (niên giám), lệch 0,03 km² — trùng diện tích không chứng minh trùng phương pháp. Nếu trộn, mật độ thành phố ra <strong>289,66 người/km²</strong> trong khi số công bố là <strong>240,6</strong>, sai đúng bằng 20,4%. Vì vậy mọi mật độ trên trang là <em>dân số hồ sơ chia diện tích hồ sơ</em>.</p>
+      </div>
+      <div class="panel">
+        <h3>Phần phải nhận là thiếu</h3>
+        <p class="small" style="margin:0">Bản in niên giám 2025 không mở toàn văn trên cổng thành phố, nên <strong>chưa xác nhận được phương pháp</strong> và <strong>chưa xác nhận niên giám có bảng dân số từng phường, xã</strong>. Đề án 401/ĐA-CP cũng không công bố toàn văn: số 1.432.986 hiện chỉ đọc được qua bản đồ sáp nhập và trang tra cứu. Cộng diện tích hình học OCHA được <strong>4.838,3 km²</strong>, hụt <strong>108,8 km² (−2,20%)</strong> so với niên giám, nên mật độ tính trên hình học cao hơn thực tế khoảng 2,2% và chưa biết chênh phân bố theo xã nào.</p>
+      </div>
+    </div>
+    <p class="small" style="margin-top:14px">Hệ quả cần nói khi bảo vệ: đổi nguồn có thể <strong>đảo thứ hạng mật độ</strong> giữa Thuận Hóa (98.923 / 7,57 km² → 13.068) và Phú Xuân (130.247 / 10,38 km² → 12.548). Bảng dân số cấp phường của niên giám chưa xác nhận được, nên trang không đổi nguồn và không vẽ kịch bản đó như số liệu.</p>
   </section>
 
   <section class="slide">
-    <span class="eyebrow">Kịch bản 5 phút</span>
-    <h2>Nói gì, bấm gì</h2>
+    <span class="eyebrow">Luồng demo</span>
+    <h2>Sáu trang, một quyết định: đi khảo sát điểm nào trước</h2>
+    <ol class="flow">
+      <li>
+        <strong>1 · Địa bàn</strong>
+        <span>Lọc 40 phường, xã theo mật độ dân số và mật độ kiệt, ngõ. Kết quả: Thuận Hóa dày nhất về kiệt (1,50 km/km²) nhưng là địa bàn đông thứ hai (98.923 người); Phú Xuân đông nhất (130.247) mà mật độ thấp hơn (12.548 so với 13.068).</span>
+      </li>
+      <li>
+        <strong>2 · Bản đồ</strong>
+        <span>Kiểm tra sáu lớp trên cùng một khung: 30.444 đoạn đường, 2.935 POI, 968 điểm kinh doanh mẫu, 40 địa giới. Bật lớp Quán cà phê: 235 điểm có tên hiện trên bản đồ, 318 điểm được tính trong phân tích.</span>
+      </li>
+      <li>
+        <strong>3 · Khách hàng</strong>
+        <span>Hai tâm khảo sát mẫu, bán kính 1 km. Bảng đếm cộng cả bốn nguồn: Chân Cầu 11 điểm (2 quán + 8 lưu trú + 1 di tích), Mọt 262 điểm (81 + 147 + 13 + 21). Bản đồ chỉ vẽ nguồn đang bật, mặc định 81 ghim quanh Mọt.</span>
+      </li>
+      <li>
+        <strong>4 · Mặt bằng</strong>
+        <span>Ba quán đã có trong nguồn: Mọt 64,21 · Highlands 64,61 · Mr. Rado 63,95, chênh dưới 1 điểm. Nhập giả định 500 triệu: 56 đơn/ngày là hòa vốn, 90 đơn/ngày dư 27,9 triệu/tháng, hoàn vốn fit-out sau khoảng 10,75 tháng.</span>
+      </li>
+      <li>
+        <strong>5 · Thực địa</strong>
+        <span>Kiểm tra tiếp cận thay cho bán kính: cầu Trường Tiền dài 521 m, hai đầu cầu trong 250 m có 24 điểm (17 có tên) phía bắc và 48 điểm (27) phía nam. Năm cầu có tên; Cầu Bạch Hổ chưa có hình học.</span>
+      </li>
+      <li>
+        <strong>6 · Bản sắc Huế</strong>
+        <span>Đọc mùa vụ quanh Ngọ Môn trong 2 km: 6 di tích, 108 điểm du lịch, 156 điểm lưu trú, 528 điểm ăn uống, 1 làng nghề. Đây là lớp giải thích vì sao mùa khách quan trọng hơn một ngày đẹp trời.</span>
+      </li>
+    </ol>
+    <p class="small" style="margin-top:14px">Bảy phút nói ở slide sau. Không trang nào dự báo doanh thu hay kết luận thuê mặt bằng: đầu ra là danh sách điểm cần khảo sát thực địa, kèm lý do và con số.</p>
+  </section>
+
+  <section class="slide">
+    <span class="eyebrow">Kịch bản 7 phút</span>
+    <h2>Nói gì, bấm gì, đọc số nào</h2>
     <div class="table-wrap">
       <table>
         <thead>
-          <tr><th style="width:86px">Phút</th><th style="width:34%">Thao tác</th><th>Điều cần chỉ ra</th></tr>
+          <tr><th style="width:78px">Phút</th><th style="width:26%">Trang · thao tác</th><th>Điều cần chỉ ra và con số đọc được</th></tr>
         </thead>
         <tbody>
-          <tr><td>0:00–0:40</td><td>Mở <code>/hue</code>, đợi hàng thống kê hiện đủ.</td><td>30.444 đoạn, 2.935 POI, 968 điểm kinh doanh, 40 đơn vị, 1.432.986 người theo hồ sơ 2025. Ghi nguồn ở cuối trang.</td></tr>
-          <tr><td>0:40–1:40</td><td>Mở <strong>Chấm vị trí</strong>, chọn ngành Ăn uống, bán kính 1 km, thêm ba quán mẫu.</td><td>Điểm chấm là <em>quán đã có trong nguồn</em>, dùng làm tâm khảo sát — không phải mặt bằng cho thuê.</td></tr>
-          <tr><td>1:40–2:40</td><td>Đọc bảng so sánh ba quán, chỉ vào cột phân vị.</td><td>Mọt có nhu cầu phân vị 97,37 nhưng cạnh tranh 2,63: vòng 1 km chứa 301 POI ăn uống đã ghi nhận và 137 điểm kinh doanh mẫu. Highlands và Mr. Rado ít POI hơn nhưng vẫn nằm nhóm cạnh tranh cao của mẫu (7,89).</td></tr>
-          <tr><td>2:40–3:40</td><td>Mở lớp <strong>Khoảng trống thị trường</strong>, chọn Ăn uống.</td><td>29/40 địa bàn có số đo; 9 địa bàn tô hổ phách vì ghi nhận POI khác nhưng chưa có POI ăn uống; 2 địa bàn xám vì chưa có POI nào. Không đọc “0 ghi nhận” thành “không có quán”.</td></tr>
-          <tr><td>3:40–4:30</td><td>Chuyển <strong>Khám phá Huế</strong>, mở một địa danh có nguồn rồi quay lại bảng.</td><td>Lớp khám phá chỉ hiện địa điểm có nguồn công khai; bộ lọc và vùng xem giữ nguyên khi quay lại.</td></tr>
-          <tr><td>4:30–5:00</td><td>Nêu giới hạn.</td><td>Cỡ mẫu 38, POI là điểm ghi nhận chứ không phải lượt khách; chưa có doanh thu, giá thuê hay kết luận pháp lý.</td></tr>
+          <tr><td>0:00–0:40</td><td>Mở <code>/hue</code>, đợi hàng thống kê hiện đủ. Chỉ nguồn ở cuối trang.</td><td>30.444 đoạn đường, 2.935 POI, 968 điểm kinh doanh mẫu, 40 đơn vị. Nói rõ 968 = 951 cơ sở Overture + 17 node OSM, <em>không phải</em> danh bạ doanh nghiệp.</td></tr>
+          <tr><td>0:40–1:50</td><td><strong>Địa bàn</strong>: đổi chỉ tiêu sang mật độ dân số, rồi sang mật độ kiệt, ngõ. Thêm Thuận Hóa và Phú Xuân vào bảng so sánh.</td><td>Phú Xuân đông hơn (130.247 so với 98.923) nhưng mật độ thấp hơn (12.548 so với 13.068 người/km²). Thuận Hóa dày kiệt nhất trong ba phường mẫu: 1,50 km/km², so với 0,43 của Phú Xuân. Nói rõ mật độ kiệt là chiều dài đoạn kiệt chia diện tích, không phải số kiệt.</td></tr>
+          <tr><td>1:50–2:50</td><td><strong>Bản đồ</strong>: bật tắt sáu lớp. Chuyển lớp điểm sang Bản đồ nhiệt, chọn Quán cà phê.</td><td>235 điểm có tên hiện trên bản đồ; phân tích tính 318. Nhà hàng 293 / 407, khách sạn 127 / 151. Lý do: 1.185 trong 2.935 POI không có tên trong nguồn, bản đồ không vẽ chấm vô danh. Đây là hai con số của hai phạm vi, không phải mâu thuẫn.</td></tr>
+          <tr><td>2:50–4:00</td><td><strong>Khách hàng</strong>: mở hai tâm mẫu (Chân Cầu, Mọt), bán kính 1 km. Đọc bảng đếm, rồi bật dần bốn nguồn trên bản đồ.</td><td>Bảng luôn cộng bốn nguồn: Chân Cầu <strong>2 + 8 + 0 + 1 = 11</strong>; Mọt <strong>81 + 147 + 13 + 21 = 262</strong>. Bản đồ chỉ vẽ nguồn đang bật: mặc định <strong>81</strong> ghim quanh Mọt. Không cộng hai vòng, không đọc bảng thành số khách.</td></tr>
+          <tr><td>4:00–5:20</td><td><strong>Mặt bằng</strong>: So sánh 3 quán mẫu · Ăn uống · 1 km. Rồi nhập giả định tài chính và đổi 90 → 60 → 120 đơn/ngày.</td><td>Ba điểm 64,21 / 64,61 / 63,95, chênh dưới 1 điểm: kết luận là “ba tâm tương đương trong mẫu”. Giả định 500 triệu: thuê 15 triệu, lương 20, điện nước 5, vận hành 5, fit-out 300 triệu, giá 45.000 đ, biến phí 18.000 đ → cố định 45 triệu/tháng, lãi gộp 27.000 đ/đơn, <strong>hòa vốn 56 đơn/ngày</strong>; 90 đơn/ngày dư <strong>27,9 triệu/tháng</strong>, hoàn vốn sau <strong>10,75 tháng</strong>; giá thuê tối đa còn chịu được là <strong>42,9 triệu/tháng</strong>.</td></tr>
+          <tr><td>5:20–6:20</td><td><strong>Thực địa</strong>: chọn cầu Trường Tiền, đọc hai đầu cầu và bán kính 250 m. Mở danh sách điểm dừng.</td><td>Cầu dài <strong>521 m</strong>; phía bắc <strong>24</strong> điểm (17 có tên), phía nam <strong>48</strong> (27). Năm cầu có tên trong lớp đường; Cầu Bạch Hổ chưa có hình học. Đây là chỗ trả lời câu “sông Hương thì sao”: bán kính không biết cầu, trang này biết.</td></tr>
+          <tr><td>6:20–7:00</td><td><strong>Bản sắc Huế</strong>: chọn Ngọ Môn, bán kính 2 km, đọc sáu nhóm. Kết bằng danh sách khảo sát thực địa.</td><td>Trong 2 km quanh Ngọ Môn: <strong>6</strong> di tích, <strong>108</strong> điểm du lịch, <strong>156</strong> điểm lưu trú, <strong>528</strong> điểm ăn uống, <strong>1</strong> làng nghề. Mùa vụ và giờ mở cửa quyết định doanh thu hơn một ngày đẹp trời. Đầu ra: đi khảo sát điểm nào trước, hỏi gì — không phải kết luận thuê.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="slide">
+    <span class="eyebrow">Bảng số lặp lại</span>
+    <h2>Sáu trang, mỗi trang một con số phải đọc đúng</h2>
+    <div class="table-wrap">
+      <table>
+        <caption>Kiểm bằng <code>bun run scripts/check-hue-demo.ts</code>: script tính lại từ <code>public/hue/</code> và so từng con số dưới đây. Số tài chính là giả định người dùng nhập, không phải dữ liệu nguồn.</caption>
+        <thead>
+          <tr><th style="width:92px">Trang</th><th>Chỉ tiêu</th><th style="width:38%">Giá trị</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Địa bàn</td><td>Đơn vị cấp xã</td><td>40 (21 phường, 19 xã)</td></tr>
+          <tr><td>Địa bàn</td><td>Thuận Hóa: dân số · diện tích · mật độ</td><td>98.923 · 7,57 km² · 13.068 người/km²</td></tr>
+          <tr><td>Địa bàn</td><td>Thuận Hóa: mật độ kiệt, ngõ</td><td>1,50 km/km²</td></tr>
+          <tr><td>Địa bàn</td><td>Phú Xuân: dân số · mật độ</td><td>130.247 · 12.548 người/km²</td></tr>
+          <tr><td>Bản đồ</td><td>Đoạn đường · có tên · kiệt có tên</td><td>30.444 · 3.053 · 259</td></tr>
+          <tr><td>Bản đồ</td><td>POI · có tên · không tên</td><td>2.935 · 1.750 · 1.185</td></tr>
+          <tr><td>Bản đồ</td><td>Quán cà phê hiện · được tính</td><td>235 · 318</td></tr>
+          <tr><td>Bản đồ</td><td>Nhà hàng hiện · tính — Khách sạn hiện · tính</td><td>293 · 407 — 127 · 151</td></tr>
+          <tr><td>Khách hàng</td><td>Chân Cầu 1 km, bốn nguồn</td><td>2 + 8 + 0 + 1 = 11</td></tr>
+          <tr><td>Khách hàng</td><td>Mọt 1 km, bốn nguồn</td><td>81 + 147 + 13 + 21 = 262</td></tr>
+          <tr><td>Khách hàng</td><td>Mọt 1 km, nguồn đang bật mặc định</td><td>81 ghim</td></tr>
+          <tr><td>Mặt bằng</td><td>Mọt · Highlands · Mr. Rado</td><td>64,21 · 64,61 · 63,95</td></tr>
+          <tr><td>Mặt bằng</td><td>Hòa vốn với giả định đã nhập</td><td>56 đơn/ngày (45 triệu cố định, 27.000 đ/đơn)</td></tr>
+          <tr><td>Mặt bằng</td><td>90 đơn/ngày: dư · hoàn vốn</td><td>27,9 triệu/tháng · 10,75 tháng</td></tr>
+          <tr><td>Thực địa</td><td>Cầu Trường Tiền: dài · bắc · nam</td><td>521 m · 24 (17 tên) · 48 (27 tên)</td></tr>
+          <tr><td>Bản sắc</td><td>Ngọ Môn 2 km: di tích · du lịch · lưu trú · ăn uống · làng nghề</td><td>6 · 108 · 156 · 528 · 1</td></tr>
         </tbody>
       </table>
     </div>
@@ -357,6 +422,25 @@
   </section>
 
   <section class="slide">
+    <span class="eyebrow">Phạm vi đếm · câu hỏi P0</span>
+    <h2>21 so với 20 không phải lỗi: hai phép đếm khác predicate</h2>
+    <div class="grid2">
+      <div class="panel">
+        <h3>Trong 1 km quanh Mọt</h3>
+        <p class="small" style="margin:0">Trang <strong>Khách hàng</strong> đếm <strong>21</strong> điểm “Di tích, tham quan” theo <strong>danh mục thị trường du lịch</strong> — gồm cả bảo tàng, cổng nghi môn, gallery. Trang <strong>Mặt bằng</strong> cũng đếm 21; trước đây đếm <strong>20</strong> theo <strong>nhóm POI</strong> du lịch, không gồm nhóm văn hoá. Hiệu đúng một điểm: <code>way/118540998</code>, Trung tâm Nghệ thuật Điềm Phùng Thị, <em>museum</em>, cách tâm <strong>979,49 m</strong>. Không phải lỗi làm tròn, không phải điểm bị mất.</p>
+      </div>
+      <div class="panel">
+        <h3>Toàn thành phố: 262 so với 236</h3>
+        <p class="small" style="margin:0">Danh mục du lịch <strong>262</strong> điểm; nhóm du lịch <strong>236</strong>. Chênh <strong>26</strong>: 16 museum, 5 ceremonial_gate, 3 gallery, 1 obelisk, 1 stupa. Bộ lọc bản đồ dùng <strong>danh mục</strong>; biểu đồ cơ cấu và Atlas dùng <strong>nhóm</strong>; trang Bản sắc tách riêng lưu trú.</p>
+      </div>
+    </div>
+    <div class="warn" style="margin-top:16px">
+      <h3 style="margin-bottom:4px">Bảng và bản đồ trên trang Khách hàng không cùng phạm vi</h3>
+      <p class="small" style="margin:0">Bảng “Đếm điểm trong vòng bán kính” <strong>luôn cộng bốn nguồn</strong> (cùng ngành, lưu trú, trường học, di tích). Bản đồ và câu gợi ý đi theo <strong>nguồn đang bật</strong>; mặc định chỉ bật “cùng ngành”. Vì vậy quanh Mọt 1 km: bảng <strong>262</strong>, bản đồ <strong>81</strong>. Cả hai đều đúng, và phải nói rõ phạm vi trước khi đọc số. Chưa có nhãn riêng cho hai phạm vi này trên bảng — đó là việc còn lại, không phải số liệu sai.</p>
+    </div>
+  </section>
+
+  <section class="slide">
     <span class="eyebrow">Khoảng trống thị trường</span>
     <h2>40 phường, xã: chỗ nào có số, chỗ nào chỉ là thiếu dữ liệu</h2>
     <div class="stats">
@@ -374,7 +458,7 @@
     </ul>
     <div class="warn" style="margin-top:16px">
       <h3 style="margin-bottom:4px">“0 ghi nhận” không phải “không có quán”</h3>
-      <p class="small" style="margin:0">Màu hổ phách nghĩa là trong ảnh chụp 03/12/2026 không có POI ăn uống nào được ghi vào địa bàn đó, dù địa bàn có POI khác. Đó là dấu hiệu cần khảo sát thực địa, không phải kết luận thị trường trống. Chín địa bàn đang ở trạng thái này, trong đó có nhóm A Lưới và các xã ven đầm phá. Hai địa bàn xám thì chưa có POI nào, nên không thể nói gì.</p>
+      <p class="small" style="margin:0">Màu hổ phách nghĩa là trong ảnh chụp 03/12/2026 không có POI ăn uống nào được ghi vào địa bàn đó, dù địa bàn có POI khác. Đó là dấu hiệu cần khảo sát thực địa, không phải kết luận thị trường trống. Cụ thể với ăn uống: <strong>29/40 địa bàn có số đo</strong>, <strong>9 địa bàn tô hổ phách</strong> vì có POI khác nhưng chưa ghi nhận POI ăn uống (trong đó có nhóm A Lưới và các xã ven đầm phá), và <strong>2 địa bàn xám</strong> vì chưa có POI nào, nên không thể nói gì.</p>
     </div>
     <p class="small" style="margin-top:14px">Tỷ lệ = dân số hồ sơ 2025 / số POI ăn uống. 1.185/2.935 POI không có tên trong nguồn, vẫn được tính theo loại OSM, nên tỷ lệ phản ánh <em>số người trên mỗi điểm ghi nhận</em> chứ không phải mật độ cơ sở thật.</p>
   </section>
@@ -389,7 +473,9 @@
           <li>Ảnh chụp OSM/HOT 03/12/2026, độ phủ không đều: 1.185 POI không tên, hai xã chưa có POI, nhiều lối đi không tên không được đánh nhãn kiệt.</li>
           <li>POI là điểm ghi nhận, không xác nhận cơ sở còn mở, giá bán hay giờ bán món.</li>
           <li>968 điểm kinh doanh là điểm ghi nhận theo nguồn (951 Overture 18/11/2026, 17 node OSM 03/12/2026), không phải danh bạ doanh nghiệp: không mã số thuế, không xác nhận trụ sở hay hoạt động, ngành theo nguồn có thể sai.</li>
-          <li>Dân số và diện tích là hồ sơ sắp xếp 2025, không phải điều tra dân số hiện tại.</li>
+          <li>Dân số và diện tích là hồ sơ sắp xếp 2025, không phải điều tra dân số hiện tại; niên giám 2025 ghi 1.190.336 người cho thành phố và không được cộng hay quy đổi với số hồ sơ.</li>
+          <li>Không phát hành lớp GIS Huế 191: metadata không có <code>copyrightText</code>, không <code>accessInformation</code>, không nằm trong Công bố mở nào. Số pháp nhân đã xác minh được phát hành là <strong>0</strong>.</li>
+          <li>Bộ kiểm thử không có WebGL: chưa xác nhận dịch vụ WeMap thật, hiệu năng zoom hay render nền; đây là giới hạn môi trường, không phải lỗi bản đồ.</li>
         </ul>
       </div>
       <div class="panel">
@@ -424,25 +510,82 @@
   </section>
 
   <section class="slide">
+    <span class="eyebrow">Mười hai câu chất vấn</span>
+    <h2>Chuẩn bị sẵn, trả lời bằng số có thể tra lại</h2>
+    <div class="grid2">
+      <div class="panel">
+        <ul class="tight small">
+          <li><strong>1 · Vì sao Huế?</strong> Đủ sáu lớp cho một thành phố, 40 đơn vị cấp xã, sông và cầu tạo câu hỏi tiếp cận thật.</li>
+          <li><strong>2 · 40 phường, xã từ đâu?</strong> OCHA COD-AB 18/02/2026, tên và mã đối chiếu danh mục NSO, khớp NQ 1675 (21 phường, 19 xã).</li>
+          <li><strong>3 · Vì sao khác niên giám?</strong> Hồ sơ sắp xếp 1.432.986 người; niên giám 2025 1.190.336; chênh 20,39%; không quy đổi, không trộn.</li>
+          <li><strong>4 · Gán POI vào phường thế nào?</strong> Point-in-polygon trên địa giới, 2.935 POI phủ 38/40 đơn vị, không nội suy.</li>
+          <li><strong>5 · Đường qua nhiều phường?</strong> Cắt theo địa giới, 30.444 đoạn, mỗi đoạn một lần trong vòng bán kính.</li>
+          <li><strong>6 · 968 có phải công ty?</strong> Không: 951 cơ sở Overture + 17 node OSM; 0 pháp nhân đã xác minh vì lớp 191 chưa có quyền phát hành.</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <ul class="tight small">
+          <li><strong>7 · Trùng OSM và Overture?</strong> Bỏ 15 điểm ≤ ~50 m và trùng tên, rồi 26 tên sai ngành; cùng tên là dấu hiệu, không phải định danh.</li>
+          <li><strong>8 · 2.935 POI mà chỉ 1.750 hiện?</strong> 1.185 điểm không tên; bản đồ vẽ điểm có tên, phân tích đếm tất cả: 235/318 quán, 293/407 nhà hàng.</li>
+          <li><strong>9 · Vì sao trọng số đó?</strong> Hai mô hình công khai: sáu tiêu chí 25/20/20/15/10/10; ba trụ 40/35/25. Chỉnh được, chưa kiểm định doanh thu.</li>
+          <li><strong>10 · Bán kính với sông?</strong> Bán kính là vùng so sánh, không phải vùng tiếp cận; trang Thực địa đo cầu và hai đầu cầu thay cho isochrone.</li>
+          <li><strong>11 · WeMap SDK ở đâu?</strong> <code>wemap-gl-js</code> 0.0.4 trong <code>src/features/hue/wemap-map.ts</code>, sáu lớp và sự kiện; không token thì MapLibre nội bộ với đúng sáu lớp.</li>
+          <li><strong>12 · Ra quyết định nào?</strong> Đi khảo sát điểm nào trước — quyết định một bước, không dự báo doanh thu.</li>
+        </ul>
+      </div>
+    </div>
+    <p class="small" style="margin-top:12px">Bản đầy đủ, kèm chỗ tra ngược và phần phải nhận là thiếu: <code>docs/qa/hue-defense-qa.md</code>.</p>
+  </section>
+
+  <section class="slide">
+    <span class="eyebrow">Dự phòng · WebGL và mạng</span>
+    <h2>Khi máy trình diễn không dựng được bản đồ</h2>
+    <div class="grid2">
+      <div class="panel">
+        <h3>Trang sống</h3>
+        <ul class="tight small">
+          <li>Canvas chỉ hiện <strong>một</strong> thông báo: “Trình duyệt này không hỗ trợ bản đồ WebGL.” Dòng “Đang tải nền WeMap…” không hiện cùng lúc nữa.</li>
+          <li>Có hướng dẫn bật tăng tốc phần cứng và nút <strong>Thử lại</strong> dựng lại canvas tại chỗ, không cần tải lại trang.</li>
+          <li>Bảng điểm dưới canvas vẫn đọc dữ liệu đã tải: chọn phường, xã, chọn điểm, đọc tọa độ, xuất CSV. Chỗ thiếu hiện trống, không hiện 0.</li>
+          <li>Tệp dữ liệu lỗi thì mở <strong>Tệp dữ liệu → Thử lại</strong>; không đọc số thiếu thành 0.</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h3>Bộ slide offline</h3>
+        <ul class="tight small">
+          <li>Tệp này không có script, không ảnh, không CSS hay phông tải từ mạng: mở bằng <code>file://</code> là đủ, in được khổ A4.</li>
+          <li>Đóng gói: <code>bun run scripts/hue-demo-package.ts</code> → <code>dist/hue-demo/index.html</code>; lệnh từ chối đóng gói nếu ai đó thêm script hay tài nguyên ngoài.</li>
+          <li>Không cần mạng, không cần token WeMap, không cần cơ sở dữ liệu. Nếu máy không dựng được trang: dùng slide này và nói rõ đây là ảnh chụp dữ liệu tại một mốc mã nguồn.</li>
+          <li>Hành vi một thông báo được kiểm bằng <code>tests/features/hue-map-notice.test.ts</code>.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="slide">
     <span class="eyebrow">Nguồn</span>
     <h2>Liên kết gốc, giấy phép và nơi tra ngược</h2>
     <ul class="sources">
       <li><a href="https://data.humdata.org/dataset/cod-ab-vnm">OCHA COD-AB Việt Nam (HDX)</a> — địa giới bản 18/02/2026, CC BY 3.0 IGO. Dùng để gán điểm vào phường, xã; không phải ranh giới pháp lý.</li>
       <li><a href="https://danhmuchanhchinh.nso.gov.vn/Doi_Chieu_Moi.aspx">Cục Thống kê — danh mục hành chính</a> — 40/40 đơn vị của mã cha 46, dùng để ghép tên và mã.</li>
       <li><a href="https://sapnhap.bando.com.vn/">Bản đồ sắp xếp đơn vị hành chính 2025</a> — nguồn dân số và diện tích hồ sơ của 40 đơn vị.</li>
+      <li><a href="https://xaydungchinhsach.chinhphu.vn/toan-van-nghi-quyet-so-1675-nq-ubtvqh15-sap-xep-cac-dvhc-cap-xa-cua-thanh-pho-hue-nam-2025-119250616195617897.htm">NQ 1675/NQ-UBTVQH15, 16/6/2025</a> — 40 đơn vị cấp xã của Huế: 21 phường, 19 xã.</li>
+      <li><a href="https://hue.gov.vn/">Cổng TTĐT thành phố Huế</a>, khối “Thông tin tổng hợp” dẫn <strong>Niên giám thống kê Huế 2025</strong>: 4.947,11 km², 1.190.336 người, mật độ 240,6 người/km². Bản in đầy đủ không mở toàn văn, nên chưa đối chiếu được phương pháp.</li>
+      <li><a href="https://gishue.hue.gov.vn/server/rest/services/BanDoNenHC_2026/BanDoNenHanhChinh_TPHue_2026_Final/MapServer/191?f=json">GIS Huế — lớp 191 “Trụ sở doanh nghiệp”</a> — đọc được nhưng <strong>chưa có quyền tái phân phối</strong>: không <code>copyrightText</code>, không <code>accessInformation</code>, không Công bố mở. Không đưa lớp vào tệp phát hành.</li>
       <li><a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> và <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a> — POI, đường, điểm công ty; giữ ghi công và chia sẻ lại theo giấy phép.</li>
       <li><a href="https://docs.overturemaps.org/guides/places/">Overture Maps — Places</a> và <a href="https://github.com/OvertureMaps/data/blob/main/README.md">giấy phép CDLA-Permissive-2.0</a> — bản phát hành 18/11/2026, 951 điểm đã lọc theo confidence và địa bàn. Bản trích độc lập <code>data/hue/places.json</code> theo CDLA; tệp kết hợp vẫn theo ODbL cho phần OSM.</li>
       <li><a href="https://production-raw-data-api.s3.amazonaws.com/ISO3/VNM/_layers/osm/roads.parquet">HOT Raw Data API — đường</a> và <a href="https://production-raw-data-api.s3.amazonaws.com/ISO3/VNM/_layers/osm/points_of_interest.parquet">POI</a> — ảnh chụp 03/12/2026, tọa độ CRS84.</li>
       <li><a href="https://docs.wemap.asia/web-sdk">WeMap Web SDK</a> — nền và lớp hiển thị; bản demo chạy được không cần token với style nội tuyến.</li>
       <li><a href="https://www.openstreetmap.org/node/9852477504">Mọt</a>, <a href="https://www.openstreetmap.org/node/13408519702">Highlands Coffee</a>, <a href="https://www.openstreetmap.org/node/6328612948">Mr. Rado</a> — ba quán mẫu, tra ngược từng node.</li>
       <li><code>public/hue/OSM.md</code>, <code>docs/research/hue-defense.md</code>, <code>docs/research/hue-market-research.md</code> — quy tắc xử lý dữ liệu, giới hạn tái sử dụng và số liệu đã đối chiếu trong kho mã.</li>
-      <li><code>docs/qa/hue-acceptance.md</code>, <code>docs/qa/hue-coffee-demo.md</code> — biên bản đối chiếu giao diện và kịch bản tám phút đã có.</li>
+      <li><code>docs/qa/hue-acceptance.md</code>, <code>docs/qa/hue-coffee-demo.md</code> — biên bản đối chiếu giao diện và kịch bản bảy phút sáu trang.</li>
+      <li><code>docs/qa/hue-defense-qa.md</code> — mười hai câu chất vấn, câu trả lời, chỗ tra ngược và phần phải nhận là thiếu; <code>docs/research/hue-market-evidence.md</code> — dân số niên giám, giấy phép Overture và quyền lớp 191.</li>
     </ul>
     <p class="small" style="margin-top:16px">Không có ảnh, nhạc, video hay bản đồ lịch sử nào được sao chép vào tệp này. Mọi liên kết mở ra ngoài; slide tự chứa và chạy được khi không có mạng.</p>
   </section>
 
   <footer class="slide slide--plain">
-    <p class="small">Tệp: <code>docs/qa/hue-demo.html</code> · dữ liệu: ảnh chụp OSM/HOT 03/12/2026, Overture 18/11/2026 và hồ sơ sắp xếp 2025 · tính toán: <code>src/features/hue/site-score.ts</code> · kiểm tra: <code>bun run scripts/check-hue-demo.ts</code>. In bằng Ctrl/Cmd + P, khổ A4, mỗi slide một trang.</p>
+    <p class="small">Tệp: <code>docs/qa/hue-demo.html</code> · lịch sử: bảy phút, sáu trang, 500 triệu đồng · dữ liệu: OSM/HOT 03/12/2026, Overture 18/11/2026, hồ sơ sắp xếp 2025, Niên giám Huế 2025 · tính toán: <code>src/features/hue/site-score.ts</code>, <code>compare-finance.ts</code>, <code>studies/*</code> · kiểm tra: <code>bun run scripts/check-hue-demo.ts</code>. In bằng Ctrl/Cmd + P, khổ A4, mỗi slide một trang.</p>
   </footer>
 
 </main>

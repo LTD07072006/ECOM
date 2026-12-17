@@ -10,6 +10,7 @@ import {
 	readStoredStudy,
 	retryStudyLayers,
 	type StudyPage,
+	type StudyProps,
 	type StudyScope,
 	storeStudyScope,
 	studyHeadings,
@@ -30,10 +31,13 @@ export function Study({
 	page,
 	version,
 	onlineBasemap,
+	googleMaps,
 }: {
 	page: StudyPage;
 	version: string;
 	onlineBasemap: boolean;
+	/** Only /hue/compare offers the opt-in Google basemap. */
+	googleMaps?: StudyProps["googleMaps"];
 }) {
 	const locale = useLocale(),
 		vi = locale === "vi";
@@ -107,7 +111,7 @@ export function Study({
 	const Screen = screens[page],
 		next = studyRoutes[(studyRoutes.indexOf(page) + 1) % studyRoutes.length];
 	const props = scope
-		? { scope, data, locale, loadRoads, onlineBasemap, update }
+		? { scope, data, locale, loadRoads, onlineBasemap, googleMaps, update }
 		: null;
 	return (
 		<main className="hue-page hue-study" id="main-content">

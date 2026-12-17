@@ -1,5 +1,5 @@
 import { type Industry, isIndustry } from "../competition";
-import type { Data, Dataset } from "../model";
+import type { Data, Dataset, MapProps } from "../model";
 import { type Coordinates, coordinatesOf } from "../points";
 import {
 	autoSurveyCenter,
@@ -64,6 +64,8 @@ export type StudyScope = {
 export type StudyProps = {
 	locale: "vi" | "en";
 	onlineBasemap: boolean;
+	/** Present on /hue/compare only, and only when an operator configured it. */
+	googleMaps?: MapProps["googleMaps"];
 	data: Data;
 	scope: StudyScope;
 	update: (patch: Partial<StudyScope>) => void;

@@ -4,6 +4,7 @@
  * browser. Only geometry layers are kept; see `hueBasemapLayers`.
  */
 import type { StyleSpecification } from "maplibre-gl";
+import { googleMapsCredits } from "./google-maps";
 import { loadWemapStyle } from "../map/wemap-basemap";
 import type { MapEngine } from "./model";
 
@@ -28,6 +29,8 @@ export type HueMapCreditsOptions = {
 	engine: MapEngine;
 	/** True only while the proxied WeMap basemap tiles are actually drawn. */
 	wemapBasemap?: boolean;
+	/** True only while the opt-in Google canvas draws beneath the data layers. */
+	googleMaps?: boolean;
 };
 
 /**
@@ -57,6 +60,7 @@ export function hueMapCredits({
 	locale,
 	engine,
 	wemapBasemap = false,
+	googleMaps = false,
 }: HueMapCreditsOptions): HueMapCredit[] {
 	const credits: HueMapCredit[] = [
 		{
@@ -95,6 +99,8 @@ export function hueMapCredits({
 			label: hueBasemapAttribution[locale],
 			href: hueBasemapAttribution.href,
 		});
+	// The API draws Google's own logo inside its canvas; this is the page's credit.
+	if (googleMaps) credits.push(googleMapsCredits(locale));
 	return credits;
 }
 

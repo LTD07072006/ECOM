@@ -198,6 +198,7 @@ export const StudyMap = memo(function StudyMap({
 			<HueMap
 				{...props}
 				hybrid={hybrid}
+				study
 				data={display}
 				visible={layers}
 				selection={selection}

@@ -1075,9 +1075,9 @@ test("QA-07 · a ward name in Bảng đơn vị joins the selected scope", async
 	try {
 		await openStudy(page, "/hue/atlas");
 		const scope = page.locator('section[aria-labelledby="hue-atlas-scope"]');
-		await expect(scope).toContainText("(0/3)", { timeout: 60_000 });
+		await expect(scope).toContainText("(0/3 địa bàn)", { timeout: 60_000 });
 		await expect(
-			scope.getByRole("button", { name: "Bỏ chọn tất cả" }),
+			scope.getByRole("button", { name: "Bỏ chọn cả phạm vi" }),
 		).toBeDisabled();
 
 		const wards = page.locator('section[aria-labelledby="hue-atlas-wards"]');
@@ -1090,9 +1090,9 @@ test("QA-07 · a ward name in Bảng đơn vị joins the selected scope", async
 			.first()
 			.click();
 
-		await expect(scope).toContainText("(1/3)", { timeout: 30_000 });
+		await expect(scope).toContainText("(1/3 địa bàn)", { timeout: 30_000 });
 		await expect(
-			scope.getByRole("button", { name: "Bỏ chọn tất cả" }),
+			scope.getByRole("button", { name: "Bỏ chọn cả phạm vi" }),
 			"clearing the scope becomes possible once a ward is in it",
 		).toBeEnabled();
 		await expect(scope.locator(".hue-atlas-chips")).toContainText(

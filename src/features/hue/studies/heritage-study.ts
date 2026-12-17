@@ -29,6 +29,7 @@ import {
 	sourceCheckedOn,
 } from "../heritage-calendar";
 import { featuredLandmarkIds } from "../map-icons";
+import { matchesMarketCategory } from "../market-categories";
 import type { Data } from "../model";
 import {
 	type Coordinates,
@@ -70,6 +71,7 @@ export function referenceCircle(
 export type HeritageGroupId =
 	| "sights"
 	| "tourism"
+	| "lodging"
 	| "foods"
 	| "crafts"
 	| "river";
@@ -82,9 +84,14 @@ export type HeritageGroup = {
 };
 
 /**
- * The five mapped facets. Each one is a documented predicate over the published
+ * The six mapped facets. Each one is a documented predicate over the published
  * layers, not a guess from a similar name; `crafts` is the exception explained
  * in its own definition.
+ *
+ * `tourism` and `lodging` are two taxonomies, kept apart on purpose: the first
+ * reads the market category the map filter and the market block read, the second
+ * the POI group, which is wider than the market hotel category. One chip, one
+ * rule, so neither figure is read as the other.
  */
 export const heritageGroups: readonly HeritageGroup[] = [
 	{
@@ -97,10 +104,18 @@ export const heritageGroups: readonly HeritageGroup[] = [
 	},
 	{
 		id: "tourism",
-		label: { vi: "Du lịch, lưu trú", en: "Tourism & lodging" },
+		label: { vi: "Du lịch, tham quan", en: "Tourism & attractions" },
 		definition: {
-			vi: "Nhóm du lịch và lưu trú trong lớp POI: điểm tham quan, bảo tàng, khách sạn, nhà nghỉ.",
-			en: "The tourism and lodging groups of the POI layer: attractions, museums, hotels, guest houses.",
+			vi: "Danh mục thị trường du lịch trong lớp POI: điểm tham quan, bảo tàng, phòng tranh, cổng nghi lễ và các mốc đã xếp vào nhóm văn hoá. Cùng vị từ với bộ lọc bản đồ và khối thị trường, nên số ở đây khớp số du lịch của hai chỗ đó.",
+			en: "The market tourism category of the POI layer: attractions, museums, galleries, ceremonial gates and the landmarks grouped as culture. The same predicate the map filter and the market block use, so this figure matches theirs.",
+		},
+	},
+	{
+		id: "lodging",
+		label: { vi: "Lưu trú", en: "Lodging" },
+		definition: {
+			vi: "Nhóm lưu trú trong lớp POI: khách sạn, nhà nghỉ, hostel, căn hộ, khu cắm trại. Rộng hơn danh mục thị trường “Khách sạn” (chỉ mã khách sạn), nên không cộng hai số này với nhau.",
+			en: 'The POI lodging group: hotels, guest houses, hostels, apartments, camp sites. Wider than the market "Hotels" category, which counts the hotel code only, so the two figures are never added.',
 		},
 	},
 	{
@@ -169,11 +184,46 @@ export function craftPlaceHasPoint(
 function matchesFacet(feature: GeoJSON.Feature, id: HeritageGroupId): boolean {
 	const props = pointProperties(feature);
 	if (id === "sights") return sightIds.has(props.id);
-	const group = poiGroup(props.kind);
-	if (id === "tourism") return group === "tourism" || group === "lodging";
-	if (id === "foods") return group === "food";
+	if (id === "tourism") return matchesMarketCategory(props.kind, ["tourism"]);
+	if (id === "lodging") return poiGroup(props.kind) === "lodging";
+	if (id === "foods") return poiGroup(props.kind) === "food";
 	if (id === "crafts") return craftPointIds.has(props.id);
 	return false;
+}
+
+/** Nearest named stops and the separate travel-service sample. */
+export function heritageStops(
+	data: Data,
+	center: Coordinates,
+	radiusKm: number,
+) {
+	const travel =
+		data.companies?.features.filter((feature) => {
+			const p = pointProperties(feature),
+				point = coordinatesOf(feature);
+			return (
+				p.sample &&
+				p.kind === "travel_service" &&
+				point &&
+				distanceKm(center, point) <= radiusKm
+			);
+		}).length ?? null;
+	const places = (["tourism", "foods", "lodging"] as const).flatMap((group) => {
+		const nearest = (data.pois?.features ?? [])
+			.flatMap((feature) => {
+				if (!matchesFacet(feature, group)) return [];
+				const point = coordinatesOf(feature),
+					name = pointProperties(feature).name;
+				if (!point || !name) return [];
+				const km = distanceKm(center, point);
+				return km > 0 && km <= radiusKm
+					? [{ group, name, km, point, feature }]
+					: [];
+			})
+			.sort((a, b) => a.km - b.km)[0];
+		return nearest ? [nearest] : [];
+	});
+	return { travel, places };
 }
 
 /** Published POI ids within the bridgehead scan radius of a named bridge end. */
@@ -207,7 +257,7 @@ function countInside(
 }
 
 /**
- * The five facets over the source layers, with the reference circle when one is
+ * The six facets over the source layers, with the reference circle when one is
  * drawn. A missing layer is reported as unavailable instead of being counted as
  * zero, so an empty page never reads as "no monuments here".
  */

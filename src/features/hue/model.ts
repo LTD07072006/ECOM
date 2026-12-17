@@ -1,6 +1,5 @@
 import type { HueMapMode } from "./hue-basemap";
 import type { WemapMap } from "./wemap-map";
-
 export type Dataset = "city" | "wards" | "roads" | "pois" | "companies";
 export type Layer = Dataset | "population";
 export type Data = Partial<Record<Dataset, GeoJSON.FeatureCollection>> & {
@@ -30,6 +29,14 @@ export type PointMode = "points" | "clusters" | "heat";
 
 export type MapProps = {
 	onlineBasemap?: boolean;
+	heritageTheme?: boolean;
+	study?: boolean;
+	/**
+	 * The opt-in Google Maps basemap. Present only on the two routes that offer
+	 * it, and only when the server holds a key; the reader still has to tick the
+	 * consent box before a single Google request leaves the page.
+	 */
+	googleMaps?: { available: boolean; apiKey: string };
 	/**
 	 * The general map page. It opens on the real WeMap SDK when the server has a
 	 * token, draws its built-in basemap with MapLibre GL once the toggle asks for

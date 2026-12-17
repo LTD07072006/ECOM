@@ -123,12 +123,10 @@ describe("QA-07 · a ward name press adds the unit to the scope", () => {
 	});
 
 	test("the counter and the clear button follow the scope", () => {
-		expect(render(Atlas, atlasProps)).toContain(
-			"Địa bàn đang chọn trên bản đồ (0/3)",
-		);
+		expect(render(Atlas, atlasProps)).toContain("Phạm vi bản đồ (0/3 địa bàn)");
 		const one = render(Atlas, atlasProps, ["19753"]);
-		expect(one).toContain("Địa bàn đang chọn trên bản đồ (1/3)");
-		expect(one).toContain("Bỏ chọn tất cả</button>");
+		expect(one).toContain("Phạm vi bản đồ (1/3 địa bàn)");
+		expect(one).toContain("Bỏ chọn cả phạm vi</button>");
 	});
 
 	test("the name press locates the unit and adds it, in one handler", () => {

@@ -204,7 +204,10 @@ export function supportWithin(
 		const coordinates = coordinatesOf(feature);
 		if (!coordinates) continue;
 		if (!(distanceKm(center, coordinates) <= radius)) continue;
-		const group = poiGroup(pointProperties(feature).kind);
+		const kind = pointProperties(feature).kind;
+		const group = matchesMarketCategory(kind, ["tourism"])
+			? "tourism"
+			: poiGroup(kind);
 		if ((supportGroups as readonly string[]).includes(group))
 			counts[group as keyof SupportCounts] += 1;
 	}

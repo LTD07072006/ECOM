@@ -13,8 +13,10 @@ import type { Locale } from "../../lib/i18n/locale";
 import {
 	type MarketCategoryId,
 	marketCategoryById,
-	marketCategoryIds,
+	marketCategoryOf,
 } from "./market-categories";
+import type { Industry } from "./competition";
+import { type MatrixMetricId, matrixRows } from "./market-metrics";
 import type { Data } from "./model";
 import {
 	kindLabel,
@@ -93,15 +95,6 @@ export function deckMetric(key: string): DeckMetric {
 	return deckMetrics.find((metric) => metric.key === key) ?? deckMetrics[0];
 }
 
-/** The market category an OSM kind belongs to, from the shared taxonomy. */
-function marketCategoryForKind(kind: string): MarketCategoryId | null {
-	const code = kind.trim();
-	for (const id of marketCategoryIds) {
-		if (marketCategoryById(id)?.kinds.includes(code)) return id;
-	}
-	return null;
-}
-
 /** Points per ward per market category, counted by OSM kind only. */
 function categoryCounts(
 	pois: GeoJSON.FeatureCollection | undefined,
@@ -111,7 +104,7 @@ function categoryCounts(
 	for (const feature of pois.features) {
 		const props = pointProperties(feature);
 		if (!props.ward || !props.kind) continue;
-		const category = marketCategoryForKind(props.kind);
+		const category = marketCategoryOf(props.kind);
 		if (!category) continue;
 		const key = `${props.ward}:${category}`;
 		counts.set(key, (counts.get(key) ?? 0) + 1);
@@ -326,7 +319,9 @@ export type OpportunityPoint = {
 	name: string;
 	/** Residents per km² of the published ward area. */
 	density: number | null;
-	/** POI and business points per 10,000 residents. */
+	/** Rows recorded for the active matrix metric; null when its layer is absent. */
+	count: number | null;
+	/** Rows per 10,000 residents of that metric; null when either side is absent. */
 	per10k: number | null;
 	population: number | null;
 	region: DeckRegion;
@@ -342,23 +337,47 @@ function ratio(
 	return numerator / denominator;
 }
 
+/** Rows of one matrix metric per ward; null when the layer never loaded. */
+function matrixCountsByWard(
+	data: Data,
+	metric: MatrixMetricId,
+	industry: Industry,
+): Map<string, number> | null {
+	const rows = matrixRows(data, metric, industry);
+	if (!rows) return null;
+	const counts = new Map<string, number>();
+	for (const feature of rows) {
+		const ward = pointProperties(feature).ward;
+		if (!ward) continue;
+		counts.set(ward, (counts.get(ward) ?? 0) + 1);
+	}
+	return counts;
+}
+
 /**
- * One row per published ward. The vertical axis needs both point layers, so a
- * missing company layer leaves it empty instead of drawing POI only and calling
- * it "points per resident".
+ * One row per published ward for the matrix metric the reader switched on. The
+ * vertical axis reads that metric alone — never POI plus sample together — and a
+ * ward whose layer never loaded carries no figure instead of a zero the reader
+ * would read as a measured absence.
  */
-export function opportunityPoints(data: Data): OpportunityPoint[] {
-	return sampleRecords(data).map((record) => ({
-		code: record.code,
-		name: record.name,
-		density: wardValue(record, "density"),
-		per10k:
-			record.pois === null || record.companies === null
-				? null
-				: ratio((record.pois + record.companies) * 10000, record.population),
-		population: record.population,
-		region: deckRegion(record.code),
-	}));
+export function opportunityPoints(
+	data: Data,
+	metric: MatrixMetricId = "poi",
+	industry: Industry = "cafe",
+): OpportunityPoint[] {
+	const counts = matrixCountsByWard(data, metric, industry);
+	return wardRecords(data).map((record) => {
+		const count = counts ? (counts.get(record.code) ?? 0) : null;
+		return {
+			code: record.code,
+			name: record.name,
+			density: wardValue(record, "density"),
+			count,
+			per10k: count === null ? null : ratio(count * 10000, record.population),
+			population: record.population,
+			region: deckRegion(record.code),
+		};
+	});
 }
 
 /** Middle value of one measured axis; an empty axis has no median at all. */

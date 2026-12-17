@@ -255,6 +255,44 @@ describe("the 03/12/2026 snapshot", () => {
 	});
 });
 
+describe("Bạch Hổ geometry review", () => {
+	const real: Data = { roads: snapshot("roads"), pois: snapshot("pois") };
+	const road = (name: string): GeoJSON.Feature => ({
+		type: "Feature",
+		properties: { id: `way/${name}`, name },
+		geometry: {
+			type: "LineString",
+			coordinates: [
+				[107.58, 16.47],
+				[107.581, 16.471],
+			],
+		},
+	});
+
+	test("a similarly named road never becomes the missing bridge", () => {
+		// The snapshot carries Bạch Đằng, Cầu Bạch Yến and Trần Bạch Đằng. A
+		// substring match would invent a Bạch Hổ span; exact names must not.
+		const roadsOnly: Data = {
+			roads: {
+				type: "FeatureCollection",
+				features: [
+					road("Bạch Đằng"),
+					road("Cầu Bạch Yến"),
+					road("Đường Trần Bạch Đằng"),
+				],
+			},
+		};
+		expect(bridgeSpans(roadsOnly, ["Cầu Bạch Hổ"])).toEqual([]);
+		expect(missingBridges(roadsOnly, ["Cầu Bạch Hổ"])).toEqual(["Cầu Bạch Hổ"]);
+	});
+
+	test("the snapshot still reports Bạch Hổ as unmeasured, with no span", () => {
+		const names = bridgeSpans(real).map((span) => span.name);
+		expect(names).not.toContain("Cầu Bạch Hổ");
+		expect(missingBridges(real)).toContain("Cầu Bạch Hổ");
+	});
+});
+
 /* ------------------------------------------------------------------ render */
 
 const render = (

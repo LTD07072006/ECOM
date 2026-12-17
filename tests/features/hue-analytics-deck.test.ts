@@ -29,6 +29,10 @@ import {
 	topCompanyKinds,
 	topWards,
 } from "../../src/features/hue/hue-analytics";
+import {
+	matrixMetric,
+	matrixMetricIds,
+} from "../../src/features/hue/market-metrics";
 import type { Data } from "../../src/features/hue/model";
 import { bankComparison } from "../../src/features/hue/river";
 import { LocaleProvider } from "../../src/lib/i18n/provider";
@@ -230,13 +234,15 @@ describe("top-12 ward figures", () => {
 				0,
 			),
 		).toBe(968);
-		expect(
-			opportunityPoints(published).reduce(
+		// The matrix never adds the two layers: each switch reconstructs its own total.
+		const matrixTotal = (metric: "poi" | "sample") =>
+			opportunityPoints(published, metric).reduce(
 				(sum, row) =>
 					sum + Math.round(((row.per10k ?? 0) * (row.population ?? 0)) / 10000),
 				0,
-			),
-		).toBe(2935 + 968);
+			);
+		expect(matrixTotal("poi")).toBe(2935);
+		expect(matrixTotal("sample")).toBe(968);
 	});
 });
 
@@ -300,47 +306,53 @@ describe("company sample kinds", () => {
 /* -------------------------------------------------------- opportunity grid */
 
 describe("opportunity matrix", () => {
-	test("POI and business points are per 10,000 residents, density per km²", () => {
+	const ward = {
+		type: "Feature" as const,
+		properties: {
+			code: "19753",
+			name: "Phường Phú Xuân",
+			population: 10000,
+			areaKm2: 4,
+		},
+		geometry: { type: "Polygon" as const, coordinates: [] },
+	};
+
+	test("the vertical axis reads one metric at a time, never POI plus sample", () => {
 		const data: Data = {
-			wards: collection([
-				{
-					type: "Feature",
-					properties: {
-						code: "19753",
-						name: "Phường Phú Xuân",
-						population: 10000,
-						areaKm2: 4,
-					},
-					geometry: { type: "Polygon", coordinates: [] },
-				},
+			wards: collection([ward]),
+			pois: collection([
+				poi("19753", "cafe"),
+				poi("19753", "cafe"),
+				poi("19753", "school"),
 			]),
-			pois: collection([poi("19753", "cafe"), poi("19753", "cafe")]),
 			companies: collection([company("electronics_store")]),
 		};
-		const [point] = opportunityPoints(data);
-		expect(point.density).toBe(2500);
-		expect(point.per10k).toBe(3);
-		expect(point.population).toBe(10000);
-		expect(point.region).toBe("north");
+		// POI is the default: every row of the POI file.
+		const [poiPoint] = opportunityPoints(data);
+		expect(poiPoint.density).toBe(2500);
+		expect(poiPoint.count).toBe(3);
+		expect(poiPoint.per10k).toBe(3);
+		expect(poiPoint.population).toBe(10000);
+		expect(poiPoint.region).toBe("north");
+		// The approved sample is its own switch, not an addition to POI.
+		expect(opportunityPoints(data, "sample")[0].per10k).toBe(1);
+		// Sector competitors are the two cafés; a school is a support service.
+		expect(opportunityPoints(data, "sector")[0].count).toBe(2);
+		expect(opportunityPoints(data, "support")[0].count).toBe(1);
 	});
 
-	test("a ward without one of the two layers has no ratio, not a ratio of zero", () => {
+	test("a missing layer has no ratio, not a ratio of zero", () => {
 		const data: Data = {
-			wards: collection([
-				{
-					type: "Feature",
-					properties: {
-						code: "19753",
-						name: "Phường Phú Xuân",
-						population: 10000,
-						areaKm2: 4,
-					},
-					geometry: { type: "Polygon", coordinates: [] },
-				},
-			]),
+			wards: collection([ward]),
 			pois: collection([poi("19753", "cafe")]),
 		};
-		expect(opportunityPoints(data)[0].per10k).toBeNull();
+		const [samplePoint] = opportunityPoints(data, "sample");
+		expect(samplePoint.per10k).toBeNull();
+		expect(samplePoint.count).toBeNull();
+		// The layer that did load still has its measured figure.
+		expect(opportunityPoints(data, "poi")[0].per10k).toBe(1);
+		// A loaded layer with no matching row is a measured zero.
+		expect(opportunityPoints(data, "support")[0].count).toBe(0);
 	});
 
 	test("the two published banks and the rest of the city are told apart", () => {
@@ -352,6 +364,12 @@ describe("opportunity matrix", () => {
 		expect(grid.filter((point) => point.region === "north")).toHaveLength(2);
 		expect(grid.filter((point) => point.region === "south")).toHaveLength(2);
 		expect(grid.filter((point) => point.per10k !== null).length).toBe(40);
+		// Every switch keeps its own denominator: 40 wards, one layer each.
+		for (const metric of matrixMetricIds) {
+			const switched = opportunityPoints(published, metric);
+			expect(switched).toHaveLength(40);
+			expect(switched.every((point) => point.per10k !== null)).toBe(true);
+		}
 	});
 
 	test("medians split the grid into the four quadrants", () => {
@@ -468,13 +486,31 @@ describe("deck markup", () => {
 		expect(html.match(/tabindex="0"/g) ?? []).toHaveLength(40);
 		// The two medians are drawn and the four quadrants are named.
 		expect(html.match(/class="hue-deck-median"/g) ?? []).toHaveLength(2);
-		expect(html).toContain("Đông dân – ít điểm bán");
-		expect(html).toContain("Lõi bão hòa");
+		expect(html).toContain("Mật độ cao – ít điểm");
+		expect(html).toContain("Mật độ cao – nhiều điểm");
+		expect(html).not.toContain("Lõi bão hòa");
+	});
+
+	test("the matrix switches its own axis and says what it does not claim", () => {
+		const html = renderDeck("vi");
+		// Four metric controls, POI pressed first, each with its own axis label.
+		for (const metric of matrixMetricIds)
+			expect(html).toContain(`>${matrixMetric(metric).label.vi}</button>`);
+		expect(html.match(/aria-pressed="true"/g) ?? []).toHaveLength(2);
+		expect(html).toContain("POI trên 10.000 dân");
+		expect(html).toContain("sàng lọc trung tính");
+		expect(html).toContain("không phải độ tin cậy");
+		expect(html).not.toContain("Điểm bán trên 10.000 dân");
+		const en = renderDeck("en");
+		expect(en).toContain("POI per 10,000 residents");
+		expect(en).toContain("Sample sites");
+		expect(en).toContain("neutral screen");
+		expect(en).toContain("not confidence");
 	});
 
 	test("the deck speaks both locales", () => {
 		const html = renderDeck("en");
-		expect(html).toContain("Ward and commune opportunity matrix");
+		expect(html).toContain("Ward and commune screening matrix");
 		expect(html).toContain("Back to the map");
 		expect(html).not.toContain("Ma trận cơ hội");
 	});

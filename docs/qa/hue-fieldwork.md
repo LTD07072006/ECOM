@@ -60,7 +60,7 @@ Khoảng trống = dân số hồ sơ / POI cùng ngành. Theo thứ tự có t�
 
 ## Kiểm lại bản tích hợp
 
-Bản dựng production `d239c5e9ff7f5aeebae260d9d0e848528e78ba95`, không DB, cổng 3431: [đối chiếu năm lượt mỗi bản](hue-defense-baseline.md). Cả 20 lần tương tác kiểm ba điểm đúng và hiện trên màn hình trong 37,7–152,3 ms. Chỉ vẽ lại vòng khi bản đồ đủ hiện (từ 25% canvas); khi trở lên, đọc các vòng A/B/C theo bán kính hiện tại. Không coi số đo trên một máy là cam kết cho thiết bị khác. [Kịch bản và bản dự phòng](hue-coffee-demo.md); trình đối chiếu slide kiểm 29 số liệu, không kiểm tự động mọi câu.
+Bản dựng production `d239c5e9ff7f5aeebae260d9d0e848528e78ba95`, không DB, cổng 3431: [đối chiếu năm lượt mỗi bản](hue-defense-baseline.md). Cả 20 lần tương tác kiểm ba điểm đúng và hiện trên màn hình trong 37,7–152,3 ms. Chỉ vẽ lại vòng khi bản đồ đủ hiện (từ 25% canvas); khi trở lên, đọc các vòng A/B/C theo bán kính hiện tại. Không coi số đo trên một máy là cam kết cho thiết bị khác. [Kịch bản và bản dự phòng](hue-coffee-demo.md); trình đối chiếu slide kiểm 141 phép so (mỗi phép một khẳng định), không kiểm tự động mọi câu văn.
 
 ## Số đo lịch sử của `cee80b7` (không dùng video và số đo cũ cho bản bảo vệ mới)
 

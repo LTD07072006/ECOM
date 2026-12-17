@@ -4,6 +4,7 @@ import {
 	type ReactNode,
 	useCallback,
 	useEffect,
+	useLayoutEffect,
 	useMemo,
 	useRef,
 	useState,
@@ -53,9 +54,16 @@ import {
 	type SheetSize,
 	workspaceCopy,
 } from "./hue-workspace-copy";
+import { LegalSubset } from "./LegalSubset";
 import { MarketAnalysis } from "./MarketAnalysis";
 import { type Coordinates, drawSurvey } from "./map-tools";
-import { colors, type Data, type Layer, type Selection } from "./model";
+import {
+	colors,
+	type Data,
+	type Layer,
+	type MapProps,
+	type Selection,
+} from "./model";
 import { PointControls } from "./PointControls";
 import {
 	coordinatesOf,
@@ -229,9 +237,12 @@ function Fold({
 export function HueWorkspace({
 	version,
 	onlineBasemap,
+	googleMaps,
 }: {
 	version: string;
 	onlineBasemap: boolean;
+	/** Present only when the operator configured the opt-in Google basemap. */
+	googleMaps?: MapProps["googleMaps"];
 }) {
 	const locale = useLocale();
 	const copy = workspaceCopy[locale];
@@ -277,7 +288,11 @@ export function HueWorkspace({
 	// The frame is sized from the chrome that actually sits above it: a measured
 	// top beats a rem guess, so no part of the canvas hangs below the fold.
 	const stage = useRef<HTMLDivElement>(null);
-	useEffect(() => {
+	// A layout effect, not a passive one: the frame keeps its stylesheet guess
+	// until this runs, so a later run resized a map that was already drawn into
+	// it. Here the measured chrome lands in the same commit as the frame, before
+	// the paint and before the map's own creation effect measures its container.
+	useLayoutEffect(() => {
 		const element = stage.current;
 		if (!element) return;
 		const measure = () => {
@@ -1235,6 +1250,7 @@ export function HueWorkspace({
 							<HueMap
 								hybrid
 								onlineBasemap={onlineBasemap}
+								googleMaps={googleMaps}
 								mapMode={mapMode}
 								onMapModeChange={setMapMode}
 								// A chip is a map-mode view; fieldwork keeps every painted point.
@@ -1523,6 +1539,8 @@ export function HueWorkspace({
 					locale={locale}
 					onSelect={locate}
 				/>
+				{/* #37: a separate verified legal subset, never a seventh layer. */}
+				<LegalSubset data={collections} />
 				<CoffeeScore data={territory} onSelect={locate} />
 			</div>
 			{/* Folded: the licence wall cost the first screen its bottom edge. It is

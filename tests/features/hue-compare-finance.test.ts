@@ -114,18 +114,55 @@ describe("hòa vốn trên đầu vào người dùng nhập", () => {
 
 describe("xếp hạng và điều kiện đảo", () => {
 	test("A đứng trước B theo khoản dư thuê", () => {
-		expect(rankFinance([financeReadout(siteA), financeReadout(siteB)])).toEqual(
-			[0, 1],
-		);
-		expect(rankFinance([financeReadout(siteB), financeReadout(siteA)])).toEqual(
-			[1, 0],
-		);
+		const ranking = rankFinance([financeReadout(siteA), financeReadout(siteB)]);
+		expect(ranking.order).toEqual([0, 1]);
+		expect(ranking.rank).toEqual([1, 2]);
+		expect(ranking.leaders).toEqual([0]);
+		expect(ranking.complete).toBe(2);
+		expect(
+			rankFinance([financeReadout(siteB), financeReadout(siteA)]).order,
+		).toEqual([1, 0]);
+	});
+
+	test("một điểm đủ đầu vào thì chưa có bảng xếp hạng", () => {
+		// One site is not a comparison: no order, no rank and no leader.
+		expect(rankFinance([financeReadout(siteA)])).toEqual({
+			order: [],
+			rank: [null],
+			leaders: [],
+			complete: 1,
+		});
+		expect(rankFinance([])).toEqual({
+			order: [],
+			rank: [],
+			leaders: [],
+			complete: 0,
+		});
 	});
 
 	test("bỏ điểm không dùng được khỏi bảng xếp hạng", () => {
 		const broken = financeReadout({ ...siteB, days: 0 });
-		expect(rankFinance([broken, financeReadout(siteA)])).toEqual([1]);
-		expect(rankFinance([broken])).toEqual([]);
+		const ranking = rankFinance([broken, financeReadout(siteA)]);
+		expect(ranking.order).toEqual([]);
+		expect(ranking.rank).toEqual([null, null]);
+		expect(ranking.leaders).toEqual([]);
+		expect(ranking.complete).toBe(1);
+	});
+
+	test("khoản dư thuê bằng nhau chia cùng hạng, hạng sau nhảy cóc", () => {
+		const first = financeReadout(siteA);
+		// Rent +1.000.000 and payroll −1.000.000 leave the same rent headroom.
+		const tied = financeReadout({
+			...siteA,
+			rent: siteA.rent + 1_000_000,
+			payroll: siteA.payroll - 1_000_000,
+		});
+		const behind = financeReadout({ ...siteA, rent: siteA.rent + 5_000_000 });
+		const ranking = rankFinance([first, tied, behind]);
+		expect(ranking.order).toEqual([0, 1, 2]);
+		expect(ranking.rank).toEqual([1, 1, 3]);
+		expect(ranking.leaders).toEqual([0, 1]);
+		expect(ranking.complete).toBe(3);
 	});
 
 	test("đảo theo mức thuê và theo số đơn mỗi ngày", () => {

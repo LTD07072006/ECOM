@@ -419,8 +419,12 @@ describe("§2 copy stays bilingual and content-addressed", () => {
 			for (const key of ["units", "roads", "pois", "companies"] as const)
 				expect(badge[key]).toContain("{count}");
 		}
+		expect(workspaceCopy.vi.heroCounts.roads).toContain("đoạn đường");
+		expect(workspaceCopy.vi.heroCounts.companies).toContain(
+			"cơ sở kinh doanh mẫu",
+		);
 		expect(fill(workspaceCopy.vi.heroCounts.units, { count: 40 })).toBe(
-			"40 xã",
+			"40 phường/xã",
 		);
 	});
 });

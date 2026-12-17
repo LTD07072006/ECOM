@@ -4,9 +4,17 @@ import "wemap-gl-js/wemap-gl.css";
 import "../../app/styles/hue-market.css";
 import "../../app/styles/hue-map-icons.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { Locale } from "../../lib/i18n/locale";
 import { useLocale } from "../../lib/i18n/provider";
+import { HueGoogleBasemap } from "./HueGoogleBasemap";
 import { HueMapModes } from "./HueMapModes";
+import { HueMapProviders, type GoogleMapsStatus } from "./HueMapProviders";
 import { type HueMapMode, hueMapCredits } from "./hue-basemap";
+import {
+	type GoogleMapsCamera,
+	type GoogleMapType,
+	googleBasemapFor,
+} from "./google-maps";
 import {
 	marketCategories,
 	marketCategoryCounts,
@@ -15,18 +23,25 @@ import {
 import {
 	type Basemap,
 	colors,
+	type Data,
 	type MapEngine,
 	type MapProps,
 	type PointMode,
 	type Selection,
 } from "./model";
-import { kindLabel, siteTypeCounts, siteTypeLabel } from "./points";
+import {
+	kindLabel,
+	pointProperties,
+	siteTypeCounts,
+	siteTypeLabel,
+} from "./points";
 import { wardNames } from "./roads";
 import {
 	createWemapRenderer,
 	hueEngineFallback,
 	hueInitialBasemap,
 	hueMapEngine,
+	hueMapNotice,
 	type WemapCamera,
 	type WemapHit,
 	type WemapRenderer,
@@ -72,7 +87,19 @@ const copy = {
 			"Chưa tải được WeMap. Bản đồ đang dùng MapLibre nội bộ, đủ đường, phường và tên phố.",
 		loading: "Đang dựng bản đồ…",
 		unsupported: "Trình duyệt này không hỗ trợ bản đồ WebGL.",
+		unsupportedHint:
+			"Bật tăng tốc phần cứng trong cài đặt trình duyệt rồi thử lại. Bảng điểm bên dưới vẫn đọc dữ liệu đã tải.",
 		error: "Không dựng được bản đồ. Bạn vẫn có thể tìm kiếm và xem chi tiết.",
+		errorHint:
+			"Bảng điểm bên dưới vẫn đọc dữ liệu đã tải; chỗ thiếu hiện trống, không phải 0.",
+		fallbackTitle: "Trình duyệt này không vẽ được bản đồ WebGL",
+		fallbackErrorTitle: "Bản đồ không khởi động được",
+		fallbackFigures: "Dữ liệu bản đồ đang dùng:",
+		wards: "Phường, xã",
+		roads: "Đoạn đường",
+		fallbackHint:
+			"Tìm kiếm, danh sách điểm và sáu tab nghiên cứu vẫn dùng được; chỉ phần vẽ bản đồ bị tắt.",
+		fallbackLink: "Danh sách điểm & tọa độ",
 		hoverHint: "Rê chuột lên phường, xã để xem nhanh số liệu.",
 		population: "Dân số hồ sơ",
 		area: "Diện tích",
@@ -119,7 +146,19 @@ const copy = {
 			"WeMap did not load. The map is using the built-in MapLibre engine, with its roads, wards and street names.",
 		loading: "Building the map…",
 		unsupported: "This browser cannot draw WebGL maps.",
+		unsupportedHint:
+			"Turn on hardware acceleration in the browser settings, then retry. The point table below still reads the loaded layers.",
 		error: "The map could not start. Search and the detail panel still work.",
+		errorHint:
+			"The point table below still reads the loaded layers; a missing value stays blank, never 0.",
+		fallbackTitle: "This browser cannot draw the WebGL map",
+		fallbackErrorTitle: "The map did not start",
+		fallbackFigures: "The data this map is using:",
+		wards: "Wards and communes",
+		roads: "Road segments",
+		fallbackHint:
+			"Search, the point list and the six study tabs still work; only the drawn map is off.",
+		fallbackLink: "Points & coordinates",
 		hoverHint: "Hover a ward to see quick figures.",
 		population: "Profile population",
 		area: "Area",
@@ -228,6 +267,92 @@ export function MarketLegend({
 }
 
 /**
+ * §2.1: a canvas that never starts leaves the frame to the reader anyway. A
+ * WebGL-less browser (or a dead engine) still gets the figures the loaded files
+ * answer, and the two surfaces that never needed the canvas: search and the
+ * point list. Counts are the served layers, so no figure is guessed or copied
+ * from a publication.
+ */
+export function HueMapFallback({
+	data,
+	locale,
+	reason,
+	retry,
+	study = false,
+}: {
+	retry?: () => void;
+	study?: boolean;
+	data: Data;
+	locale: Locale;
+	reason: "unsupported" | "error";
+}) {
+	const text = copy[locale];
+	const format = new Intl.NumberFormat(locale === "vi" ? "vi-VN" : "en-US")
+		.format;
+	// A layer that is not loaded gets no row: an absent file is not a zero.
+	const rows: { label: string; count: number }[] = [];
+	if (data.wards)
+		rows.push({ label: text.wards, count: data.wards.features.length });
+	if (data.roads)
+		rows.push({ label: text.roads, count: data.roads.features.length });
+	if (data.pois)
+		rows.push({ label: text.pois, count: data.pois.features.length });
+	if (data.companies)
+		rows.push({
+			label: text.companies,
+			count: data.companies.features.filter((f) => pointProperties(f).sample)
+				.length,
+		});
+	return (
+		<div
+			className="hue-map-fallback"
+			role="status"
+			aria-live="polite"
+			data-map-status={reason}
+		>
+			<h2>
+				{reason === "unsupported"
+					? text.fallbackTitle
+					: text.fallbackErrorTitle}
+			</h2>
+			<p>
+				{study
+					? locale === "vi"
+						? "Các bảng nghiên cứu bên dưới vẫn dùng được."
+						: "The study tables below are still available."
+					: reason === "unsupported"
+						? text.unsupportedHint
+						: text.errorHint}
+			</p>
+			{retry && (
+				<button type="button" className="hue-retry" onClick={retry}>
+					{text.retry}
+				</button>
+			)}
+			{rows.length > 0 ? (
+				<>
+					<p className="hue-map-fallback-lede">{text.fallbackFigures}</p>
+					<dl>
+						{rows.map((row) => (
+							<div key={row.label}>
+								<dt>{row.label}</dt>
+								<dd>{format(row.count)}</dd>
+							</div>
+						))}
+					</dl>
+				</>
+			) : null}
+			{!study && (
+				<p>
+					{text.fallbackHint}{" "}
+					<a href="#hue-point-table-heading">{text.fallbackLink}</a>
+				</p>
+			)}
+		</div>
+	);
+}
+
+/**
  * Local GeoJSON stays selectable even when the proxied street style fails.
  */
 export function HueMap({
@@ -239,9 +364,12 @@ export function HueMap({
 	opacity,
 	selectedCodes,
 	onlineBasemap = false,
+	heritageTheme = false,
+	study = false,
 	hybrid = false,
 	pointMode = "points",
 	hiddenCategories = [],
+	googleMaps,
 	onMapReady,
 	mapMode: controlledMode,
 	onMapModeChange,
@@ -266,6 +394,8 @@ export function HueMap({
 	// belongs to an engine, so the new renderer still receives every effect.
 	const [readyEngine, setReadyEngine] = useState<MapEngine | null>(null);
 	const [loadStatus, setStatus] = useState<Status>("loading");
+	/** A retry re-runs the mount instead of leaving a spinner that never ends. */
+	const [attempt, setAttempt] = useState(0);
 	const [labels, setLabels] = useState(true);
 	// §5.1: a server token opens every page on the real WeMap SDK, the general
 	// one included; without one the general page opens on local MapLibre.
@@ -301,6 +431,11 @@ export function HueMap({
 		setBasemapStatus("loading");
 		setBasemap("wemap");
 	}, []);
+	/** Critique 4.4: the same canvas, mounted again, after the browser or host changed. */
+	const retryMap = useCallback(() => {
+		setStatus("loading");
+		setAttempt((count) => count + 1);
+	}, []);
 	/**
 	 * The mode switcher of §2.3: uncontrolled by default, so the map works on its
 	 * own, and driven by a parent (a tour, a shared link) when it passes `mapMode`.
@@ -317,6 +452,52 @@ export function HueMap({
 		[controlledMode],
 	);
 	const [hover, setHover] = useState<WemapHit | null>(null);
+	/**
+	 * The opt-in Google basemap. `googleOn` starts false on the server *and* on the
+	 * first client render. Consent applies only to this mounted map.
+	 */
+	const googleKey = googleMaps?.available ? googleMaps.apiKey : null;
+	const [googleOn, setGoogleOn] = useState(false);
+	const [googleType, setGoogleType] = useState<GoogleMapType>("roadmap");
+	const [googleStatus, setGoogleStatus] = useState<GoogleMapsStatus>("idle");
+	/** Moves the Google canvas when the data canvas pans; set once it is ready. */
+	const googleFollow = useRef<((camera: GoogleMapsCamera) => void) | null>(
+		null,
+	);
+
+	/**
+	 * Turning it on hands the basemap to Google: the WeMap tiles stop being
+	 * requested and the local backdrop turns transparent so Google's canvas shows
+	 * through. Turning it off restores the basemap the page opened with.
+	 */
+	const changeGoogle = useCallback(
+		(enabled: boolean) => {
+			if (!googleKey) return;
+			setGoogleOn(enabled);
+			setGoogleStatus(enabled ? "loading" : "idle");
+			if (enabled) {
+				const map = renderer.current?.map;
+				if (map) {
+					map.jumpTo({ pitch: 0, bearing: 0 });
+					const { lng, lat } = map.getCenter();
+					camera.current = {
+						center: [lng, lat],
+						zoom: map.getZoom(),
+						pitch: map.getPitch(),
+						bearing: map.getBearing(),
+					};
+				}
+			}
+			setBasemapStatus("idle");
+			setBasemap(googleBasemapFor(enabled, onlineBasemap));
+		},
+		[googleKey, onlineBasemap],
+	);
+	/** Google draws only while it is on and has not failed. */
+	const googleActive = googleOn && googleStatus === "ready";
+	useEffect(() => {
+		if (googleOn && mapMode === "3d") changeGoogle(false);
+	}, [googleOn, mapMode, changeGoogle]);
 	/**
 	 * The frame the corner cluster's fullscreen button hands to the API: the map
 	 * box, so the canvas keeps its overlays (search, chips, readout, tour).
@@ -368,6 +549,8 @@ export function HueMap({
 	useEffect(() => {
 		const element = surface.current;
 		if (!element) return;
+		// A retry mounts the same engine again: the nonce is read so this effect re-runs.
+		void attempt;
 		let cancelled = false;
 		let observer: ResizeObserver | undefined;
 		let instance: WemapRenderer | null = null;
@@ -385,10 +568,22 @@ export function HueMap({
 				bearing: live.getBearing(),
 			};
 		};
+		/** The opt-in Google canvas follows this one; it never leads it. */
+		const followGoogle = () => {
+			remember();
+			if (camera.current && googleFollow.current) {
+				if (camera.current.pitch || camera.current.bearing) {
+					setGoogleOn(false);
+					return;
+				}
+				googleFollow.current(camera.current);
+			}
+		};
 
 		void createWemapRenderer(element, {
 			engine,
 			initialCamera: camera.current ?? undefined,
+			heritageTheme,
 			cancelled: () => cancelled,
 			getData: () => dataRef.current,
 			visible: visibleRef.current,
@@ -419,16 +614,16 @@ export function HueMap({
 				instance = renderer_;
 				renderer.current = renderer_;
 				renderer_.map.on("moveend", remember);
+				renderer_.map.on("move", followGoogle);
 				renderer_.setData(dataRef.current);
 				renderer_.setVisible(visibleRef.current);
 				observer = new ResizeObserver(() => renderer_.resize());
 				observer.observe(element);
 				setReadyEngine(engine);
 				setStatus("ready");
-				// The SDK measures the box when it is constructed, and the first layout
-				// after a route change can settle while it loads: one resize once the map
-				// is ready keeps the canvas the size the frame actually has.
-				renderer_.resize();
+				// No resize here: the SDK measured this box when it was constructed, and
+				// the box is final because the chrome above it was measured before the
+				// paint. A later size change reaches the canvas through the observer.
 				// Map tools live in the parent; they take the instance from here, and the
 				// engine that drew it, so a marker comes from the same library.
 				onMapReadyRef.current?.(renderer_.map, engine);
@@ -455,7 +650,7 @@ export function HueMap({
 			setHover(null);
 			setOverlap(null);
 		};
-	}, [engine, fallBackToLocal, hit, hovered]);
+	}, [attempt, engine, fallBackToLocal, hit, hovered, heritageTheme]);
 
 	useEffect(() => {
 		renderer.current?.setData(data);
@@ -498,6 +693,12 @@ export function HueMap({
 	useEffect(() => {
 		if (status === "ready") renderer.current?.setPointMode(pointMode);
 	}, [pointMode, status]);
+
+	// The opt-in Google canvas draws beneath this one, so its own fill goes away.
+	useEffect(() => {
+		if (status !== "ready") return;
+		renderer.current?.setBackdrop(googleActive);
+	}, [googleActive, status]);
 
 	// The SDK popup and the hover card are drawn outside React, so a locale switch
 	// has to reach them both.
@@ -639,8 +840,15 @@ export function HueMap({
 		}
 	};
 
-	const fallbackText = status === "ready" ? null : text[status];
-	const showFallback = fallbackText !== null;
+	const notice = hueMapNotice({ status, basemap, basemapStatus, fellBack });
+	const fallbackText = notice.canvas === null ? null : text[notice.canvas];
+	const basemapText = {
+		loading: text.basemapLoading,
+		failed: text.basemapFailed,
+		fallback: text.basemapFallback,
+	} as const;
+	const fallbackReason =
+		status === "unsupported" || status === "error" ? status : null;
 	/** The mode strip needs a live SDK map; the switch and the retry stay below. */
 	const showModes = status === "ready";
 	const attribution = hueMapCredits({
@@ -648,6 +856,7 @@ export function HueMap({
 		engine,
 		// The footer stays visible even when a sheet or toolbox hides the mode strip.
 		wemapBasemap: basemap === "wemap" && basemapStatus === "idle",
+		googleMaps: googleActive,
 	});
 
 	return (
@@ -658,6 +867,7 @@ export function HueMap({
 			aria-label={text.mapLabel}
 			data-map-engine={engine}
 			data-map-basemap={basemap}
+			data-map-provider={googleActive ? "google" : basemap}
 			style={{
 				position: "relative",
 				display: "flex",
@@ -704,7 +914,7 @@ export function HueMap({
 					type="button"
 					aria-pressed={basemap === "wemap" && basemapStatus !== "failed"}
 					aria-label={text.basemapToggle}
-					disabled={status === "loading"}
+					disabled={status === "loading" || googleOn}
 					onClick={() => {
 						if (basemap === "wemap") {
 							setFellBack(false);
@@ -735,18 +945,44 @@ export function HueMap({
 				</button>
 			</div>
 			<div style={{ position: "relative", flex: 1, minBlockSize: "14rem" }}>
+				{/* The opt-in Google canvas, under the data canvas and only while on. */}
+				{googleKey && googleOn ? (
+					<HueGoogleBasemap
+						apiKey={googleKey}
+						mapType={googleType}
+						camera={camera.current}
+						onReady={(handle) => {
+							googleFollow.current = handle?.follow ?? null;
+							if (handle && camera.current) handle.follow(camera.current);
+							setGoogleStatus(handle ? "ready" : "idle");
+						}}
+						onError={() => {
+							googleFollow.current = null;
+							setGoogleStatus("failed");
+						}}
+					/>
+				) : null}
 				<div
 					ref={surface}
-					aria-hidden={showFallback}
+					aria-hidden={notice.canvas !== null}
 					style={{
 						position: "absolute",
 						inset: 0,
-						background: "var(--lane-paper)",
-						opacity: showFallback ? 0 : 1,
+						background: googleActive ? "transparent" : "var(--lane-paper)",
+						opacity: notice.canvas === null ? 1 : 0,
 					}}
 				/>
 				{children}
-				{showModes ? (
+				{googleKey && showModes && mapMode !== "3d" ? (
+					<HueMapProviders
+						enabled={googleOn}
+						mapType={googleType}
+						status={googleStatus}
+						onEnabledChange={changeGoogle}
+						onMapTypeChange={setGoogleType}
+					/>
+				) : null}
+				{showModes && !googleOn ? (
 					<HueMapModes
 						footerCredit
 						mode={mapMode}
@@ -899,7 +1135,7 @@ export function HueMap({
 					</ul>
 				</div>
 			) : null}
-			{showFallback && (
+			{status === "loading" ? (
 				<p
 					role="status"
 					aria-live="polite"
@@ -917,11 +1153,20 @@ export function HueMap({
 				>
 					{fallbackText}
 				</p>
-			)}
-			{basemap === "wemap" && basemapStatus !== "idle" ? (
+			) : null}
+			{fallbackReason ? (
+				<HueMapFallback
+					data={data}
+					locale={locale}
+					reason={fallbackReason}
+					retry={retryMap}
+					study={study}
+				/>
+			) : null}
+			{notice.basemap !== null && (
 				<p
 					role="status"
-					data-basemap-status={basemapStatus}
+					data-basemap-status={notice.basemap}
 					style={{
 						display: "flex",
 						alignItems: "center",
@@ -932,10 +1177,12 @@ export function HueMap({
 						color: "var(--lane-ink-2)",
 					}}
 				>
-					{basemapStatus === "failed"
-						? text.basemapFailed
-						: text.basemapLoading}
-					{basemapStatus === "failed" ? (
+					<span>{basemapText[notice.basemap]}</span>
+					{notice.basemap === "fallback" ? (
+						<button type="button" className="hue-retry" onClick={retryWemap}>
+							{text.retryWemap}
+						</button>
+					) : (
 						<button
 							type="button"
 							className="hue-retry"
@@ -943,29 +1190,9 @@ export function HueMap({
 						>
 							{text.retry}
 						</button>
-					) : null}
+					)}
 				</p>
-			) : null}
-			{fellBack ? (
-				<p
-					role="status"
-					data-basemap-status="failed"
-					style={{
-						display: "flex",
-						alignItems: "center",
-						gap: "0.5rem",
-						margin: 0,
-						padding: "0.25rem 0.5rem",
-						fontSize: "0.75rem",
-						color: "var(--lane-ink-2)",
-					}}
-				>
-					<span>{text.basemapFallback}</span>
-					<button type="button" className="hue-retry" onClick={retryWemap}>
-						{text.retryWemap}
-					</button>
-				</p>
-			) : null}
+			)}
 			<p className="hue-map-credits">
 				{attribution.map((link) => (
 					<a key={link.href} href={link.href} target="_blank" rel="noreferrer">

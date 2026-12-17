@@ -24,6 +24,7 @@ import {
 	type HeritageGroupId,
 	heritageDenominators,
 	heritageFacets,
+	heritageStops,
 	heritageGates,
 	heritageGroups,
 	heritageMapData,
@@ -49,6 +50,8 @@ const COPY = {
 		facetsHeading: "Lớp điểm đang vẽ",
 		facetsHint:
 			"Bật tắt để đổi điểm hiển thị trên bản đồ. Số bên cạnh đọc từ toàn bộ lớp dữ liệu, không phải từ phần đang vẽ.",
+		taxonomyNote:
+			"“Du lịch” đọc danh mục thị trường du lịch, cùng vị từ với bộ lọc bản đồ và khối thị trường. “Lưu trú” đọc nhóm lưu trú của lớp POI, rộng hơn danh mục “Khách sạn” (chỉ mã khách sạn), nên hai số không cộng với nhau.",
 		radiusHeading: "Bán kính vòng tham chiếu",
 		radiusOption: (km: string) => `${km} km`,
 		centreHeading: "Tâm vòng",
@@ -183,6 +186,8 @@ const COPY = {
 		facetsHeading: "Layers being drawn",
 		facetsHint:
 			"Toggle to change which points the map draws. The count beside each one reads the whole layer, not the drawn subset.",
+		taxonomyNote:
+			'"Tourism" reads the market tourism category, the same predicate as the map filter and the market block. "Lodging" reads the POI lodging group, wider than the "Hotels" category (the hotel code only), so the two figures are never added.',
 		radiusHeading: "Reference ring radius",
 		radiusOption: (km: string) => `${km} km`,
 		centreHeading: "Ring centre",
@@ -321,7 +326,6 @@ type Centre = {
 
 export function Heritage({
 	locale,
-	onlineBasemap,
 	data,
 	scope,
 	update,
@@ -377,6 +381,10 @@ export function Heritage({
 	);
 	const counts = procedureCounts(heritageProcedures);
 
+	const stops = useMemo(
+		() => (centre ? heritageStops(data, centre.point, radiusKm) : null),
+		[data, centre, radiusKm],
+	);
 	const visible = { population: false, companies: false } as const;
 
 	function toggleGroup(id: HeritageGroupId) {
@@ -416,7 +424,8 @@ export function Heritage({
 			<div className="study-grid">
 				<StudyMap
 					data={mapData}
-					onlineBasemap={onlineBasemap}
+					onlineBasemap={false}
+					heritageTheme
 					selection={selection}
 					onSelect={(next) => {
 						setSelection(next);
@@ -446,7 +455,54 @@ export function Heritage({
 					)}
 				/>
 				<section className="study-panel" aria-labelledby="heritage-panel">
-					<h2 id="heritage-panel">{copy.panelHeading}</h2>
+					<h2 id="heritage-panel">
+						{locale === "vi" ? "Cố đô Huế" : "Huế Imperial City"} ·{" "}
+						{copy.panelHeading}
+					</h2>
+					{stops && (
+						<section className="heritage-centre">
+							<h3>
+								{locale === "vi"
+									? "Hành trình quanh tâm"
+									: "Explore near the centre"}
+							</h3>
+							<p>
+								{locale === "vi"
+									? "Cơ sở dịch vụ du lịch mẫu"
+									: "Sample travel services"}{" "}
+								· {radiusKm} km: {stops.travel ?? "—"}
+							</p>
+							<p className="heritage-hint">
+								{locale === "vi"
+									? "Dịch vụ theo nhãn travel_service chưa kiểm chứng. Điểm có tên gần nhất cho du lịch, ăn uống và lưu trú, theo đường thẳng. Chọn để đổi tâm. Không phải lộ trình hay số khách."
+									: "Services use the unverified travel_service tag. Nearest named tourism, food and lodging points by straight-line distance. Select to recenter. Not a route or visitor count."}
+							</p>
+							{stops.places.map((stop) => (
+								<button
+									key={stop.group}
+									type="button"
+									onClick={() => {
+										setGroups((g) =>
+											g.includes(stop.group) ? g : [...g, stop.group],
+										);
+										setSelection({ dataset: "pois", feature: stop.feature });
+										setCentre({
+											point: stop.point,
+											label: stop.name,
+											kind: "pick",
+										});
+									}}
+								>
+									{
+										heritageGroups.find((g) => g.id === stop.group)?.label[
+											locale
+										]
+									}{" "}
+									· {stop.name} · {Math.round(stop.km * 1000)} m
+								</button>
+							))}
+						</section>
+					)}
 					<p className="heritage-hint">{copy.lede}</p>
 
 					{denominators.missingLayers.length > 0 && (
@@ -476,6 +532,7 @@ export function Heritage({
 								</label>
 							);
 						})}
+						<p className="heritage-hint">{copy.taxonomyNote}</p>
 					</fieldset>
 
 					<fieldset className="heritage-radius">

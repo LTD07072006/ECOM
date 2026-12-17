@@ -1,10 +1,16 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import {
 	createHueRouteClient,
 	formatHueRouteSummary,
 	type HueRoute,
 } from "../../src/features/hue/hue-routing";
 import type { Data } from "../../src/features/hue/model";
+import {
+	acceptFieldPhoto,
+	fieldPhotoLimit,
+	fieldPhotoMaxBytes,
+} from "../../src/features/hue/studies/field-photo";
 import {
 	corridorsMissing,
 	fieldCorridors,
@@ -14,15 +20,18 @@ import {
 import {
 	addFieldStop,
 	canStop,
+	type FieldStop,
 	fieldPlanSummary,
 	fieldRouteBody,
+	frontageLimitMetres,
 	missingFieldTasks,
 	moveFieldStop,
 	readFieldPlan,
+	readFootfallCount,
+	readFrontageMetres,
 	removeFieldStop,
 	requestFieldRoute,
 	resolveFieldPlan,
-	type FieldStop,
 	setFieldStop,
 	writeFieldPlan,
 } from "../../src/features/hue/studies/fieldwork-plan";
@@ -206,17 +215,31 @@ describe("fieldwork corridor", () => {
 	});
 });
 
+/** A sheet row with every local field at its empty value. */
+const fieldStop = (id: string, patch: Partial<FieldStop> = {}): FieldStop => ({
+	dataset: "pois",
+	id,
+	access: false,
+	parking: false,
+	delivery: "",
+	rent: "",
+	frontage: null,
+	footfall: { morning: null, midday: null, evening: null },
+	notes: "",
+	...patch,
+});
+
 describe("fieldwork plan", () => {
 	test("stores published references and on-site fields, nothing else", () => {
 		const stops: FieldStop[] = [
-			{
-				dataset: "pois",
-				id: "node/1",
+			fieldStop("node/1", {
 				access: true,
-				parking: false,
 				delivery: "7–9h",
+				rent: "12 triệu/tháng",
+				frontage: 4.5,
+				footfall: { morning: 12, midday: 30, evening: null },
 				notes: "Cổng bên hông",
-			},
+			}),
 		];
 		expect(readFieldPlan(writeFieldPlan(stops))).toEqual(stops);
 		expect(readFieldPlan(null)).toEqual([]);
@@ -228,32 +251,53 @@ describe("fieldwork plan", () => {
 		).toEqual([]);
 	});
 
+	test("reads a sheet written before rent, frontage and footfall existed", () => {
+		const [old] = readFieldPlan(
+			'[{"dataset":"pois","id":"node/1","access":true,"parking":false,"delivery":"7h","notes":"a"}]',
+		);
+		expect(old?.access).toBe(true);
+		expect(old?.delivery).toBe("7h");
+		expect(old?.rent).toBe("");
+		expect(old?.frontage).toBeNull();
+		expect(old?.footfall).toEqual({
+			morning: null,
+			midday: null,
+			evening: null,
+		});
+	});
+
+	test("keeps a count or a frontage only when it is a real on-site reading", () => {
+		expect(readFootfallCount(" 12 ")).toBe(12);
+		expect(readFootfallCount("0")).toBe(0);
+		expect(readFootfallCount("")).toBeNull();
+		expect(readFootfallCount("-3")).toBeNull();
+		expect(readFootfallCount("12.5")).toBeNull();
+		expect(readFootfallCount("99999")).toBeNull();
+		expect(readFrontageMetres("4,5")).toBe(4.5);
+		expect(readFrontageMetres("4.5")).toBe(4.5);
+		expect(readFrontageMetres("4.5 m")).toBeNull();
+		expect(readFrontageMetres("0")).toBeNull();
+		expect(readFrontageMetres(String(frontageLimitMetres + 1))).toBeNull();
+		expect(readFrontageMetres("")).toBeNull();
+	});
+
 	test("caps the sheet and clamps free text instead of keeping it whole", () => {
-		const rows = Array.from({ length: 9 }, (_, index) => ({
-			dataset: "pois",
-			id: `node/${index}`,
-			access: false,
-			parking: false,
-			delivery: "x".repeat(200),
-			notes: "y".repeat(900),
-		}));
+		const rows = Array.from({ length: 9 }, (_, index) =>
+			fieldStop(`node/${index}`, {
+				delivery: "x".repeat(200),
+				rent: "z".repeat(200),
+				notes: "y".repeat(900),
+			}),
+		);
 		const parsed = readFieldPlan(JSON.stringify(rows));
 		expect(parsed).toHaveLength(6);
 		expect(parsed[0]?.delivery).toHaveLength(80);
+		expect(parsed[0]?.rent).toHaveLength(80);
 		expect(parsed[0]?.notes).toHaveLength(600);
 	});
 
 	test("reorders, removes and edits by published id", () => {
-		const base = ["node/1", "node/2", "node/3"].map(
-			(id): FieldStop => ({
-				dataset: "pois",
-				id,
-				access: false,
-				parking: false,
-				delivery: "",
-				notes: "",
-			}),
-		);
+		const base = ["node/1", "node/2", "node/3"].map((id) => fieldStop(id));
 		expect(moveFieldStop(base, "node/3", -1).map((stop) => stop.id)).toEqual([
 			"node/1",
 			"node/3",
@@ -271,33 +315,49 @@ describe("fieldwork plan", () => {
 		const [edited] = setFieldStop(base, "node/1", {
 			access: true,
 			delivery: " 7–9h ",
+			rent: " 12 triệu/tháng ",
+			frontage: 4.5,
+			footfall: { morning: 12 },
+			notes: "bậc thềm",
 		});
 		expect(edited?.access).toBe(true);
 		expect(edited?.delivery).toBe("7–9h");
-		expect(missingFieldTasks(edited as FieldStop)).toEqual([
+		expect(edited?.rent).toBe("12 triệu/tháng");
+		expect(edited?.frontage).toBe(4.5);
+		expect(edited?.footfall).toEqual({
+			morning: 12,
+			midday: null,
+			evening: null,
+		});
+		expect(missingFieldTasks(edited as FieldStop)).toEqual(["parking"]);
+		expect(missingFieldTasks(fieldStop("node/9", { access: true }))).toEqual([
 			"parking",
+			"delivery",
+			"frontage",
+			"footfall",
 			"notes",
 		]);
+		const [cleared] = setFieldStop([edited as FieldStop], "node/1", {
+			frontage: null,
+			footfall: { morning: null },
+		});
+		expect(cleared?.frontage).toBeNull();
+		expect(cleared?.footfall).toEqual({
+			morning: null,
+			midday: null,
+			evening: null,
+		});
 	});
 
 	test("resolves names from the loaded layer and reports an id it cannot", () => {
 		const stops: FieldStop[] = [
-			{
-				dataset: "pois",
-				id: "node/1",
+			fieldStop("node/1", {
 				access: true,
 				parking: true,
 				delivery: "7h",
 				notes: "a",
-			},
-			{
-				dataset: "pois",
-				id: "node/gone",
-				access: false,
-				parking: false,
-				delivery: "",
-				notes: "",
-			},
+			}),
+			fieldStop("node/gone"),
 		];
 		const plan = resolveFieldPlan(data, stops);
 		expect(plan.rows).toHaveLength(1);
@@ -314,7 +374,7 @@ describe("fieldwork plan", () => {
 		const unnamed = { dataset: "pois" as const, feature: unnamedFeature };
 		expect(canStop(unnamed)).toBe(false);
 		const once = addFieldStop([], selection);
-		expect(once.map((stop) => stop.id)).toEqual(["node/1"]);
+		expect(once).toEqual([fieldStop("node/1")]);
 		expect(addFieldStop(once, selection)).toHaveLength(1);
 		expect(addFieldStop([], null)).toEqual([]);
 	});
@@ -427,19 +487,23 @@ describe("fieldwork consent gate and route realism", () => {
 describe("fieldwork summary", () => {
 	test("states that it is local and unsent, and lists what is still open", () => {
 		const stops: FieldStop[] = [
-			{
-				dataset: "pois",
-				id: "node/1",
+			fieldStop("node/1", {
 				access: true,
-				parking: false,
 				delivery: "7–9h",
-				notes: "",
-			},
+				rent: "12 triệu/tháng",
+				frontage: 4.5,
+				footfall: { morning: 12, midday: 30, evening: null },
+			}),
 		];
 		const { rows } = resolveFieldPlan(data, stops);
 		const vi = fieldPlanSummary(
 			rows,
-			{ bridge: "Cầu Trường Tiền", spanKm: 0.222, route: "712 m" },
+			{
+				bridge: "Cầu Trường Tiền",
+				spanKm: 0.222,
+				route: "712 m",
+				photos: { "node/1": 2 },
+			},
 			"vi",
 		);
 		expect(vi).toContain("bản nháp");
@@ -447,6 +511,10 @@ describe("fieldwork summary", () => {
 		expect(vi).toContain("Quán A");
 		expect(vi).toContain("Cầu Trường Tiền");
 		expect(vi).toContain("chưa ghi");
+		expect(vi).toContain("4,5 m");
+		expect(vi).toContain("12 triệu/tháng");
+		expect(vi).toContain("sáng 12");
+		expect(vi).toContain("Ảnh cục bộ: 2");
 		expect(vi).toContain("Còn thiếu 2 mục");
 		const en = fieldPlanSummary(
 			rows,
@@ -458,5 +526,89 @@ describe("fieldwork summary", () => {
 		expect(
 			fieldPlanSummary([], { bridge: null, spanKm: null, route: null }, "vi"),
 		).toBe("");
+	});
+
+	test("carries no link and no photo data into the copied record", () => {
+		const stops: FieldStop[] = [
+			fieldStop("node/1", {
+				rent: "12 triệu/tháng",
+				frontage: 4.5,
+				footfall: { morning: 12, midday: null, evening: null },
+			}),
+		];
+		const { rows } = resolveFieldPlan(data, stops);
+		const text = fieldPlanSummary(
+			rows,
+			{ bridge: null, spanKm: null, route: null, photos: { "node/1": 3 } },
+			"en",
+		);
+		for (const forbidden of ["http", "blob:", "data:", "file:", "www."])
+			expect(text).not.toContain(forbidden);
+	});
+});
+
+describe("local fieldwork photos", () => {
+	test("accepts an image of bounded size up to a fixed count", () => {
+		expect(acceptFieldPhoto({ type: "image/jpeg", size: 1024 }, 0)).toEqual({
+			ok: true,
+		});
+		expect(
+			acceptFieldPhoto({ type: "application/pdf", size: 1024 }, 0),
+		).toEqual({ ok: false, reason: "type" });
+		expect(acceptFieldPhoto({ type: "image/png", size: 0 }, 0)).toEqual({
+			ok: false,
+			reason: "size",
+		});
+		expect(
+			acceptFieldPhoto({ type: "image/png", size: fieldPhotoMaxBytes + 1 }, 0),
+		).toEqual({ ok: false, reason: "size" });
+		expect(
+			acceptFieldPhoto({ type: "image/png", size: 1024 }, fieldPhotoLimit),
+		).toEqual({ ok: false, reason: "limit" });
+	});
+});
+
+describe("fieldwork privacy regression", () => {
+	test("a route request carries published ids only, never a private reading", () => {
+		const built = fieldRouteBody({
+			destination: {
+				id: "node/1",
+				coordinates: { lon: 107.58005, lat: 16.47005 },
+			},
+			origin: { kind: "preset", id: "truong-tien" },
+			consent: true,
+		});
+		if (!("body" in built)) throw new Error("fixture changed");
+		expect(Object.keys(built.body).sort()).toEqual([
+			"destinationId",
+			"originId",
+		]);
+		const wire = JSON.stringify(built.body);
+		for (const forbidden of ["rent", "frontage", "footfall", "12 triệu"])
+			expect(wire).not.toContain(forbidden);
+	});
+
+	test("the stored sheet holds no image bytes and no link", () => {
+		const stored = writeFieldPlan([
+			fieldStop("node/1", { rent: "12 triệu/tháng", frontage: 4.5 }),
+		]);
+		for (const forbidden of ["blob:", "data:", "http"])
+			expect(stored).not.toContain(forbidden);
+	});
+
+	test("the AI evidence builder cannot read the local sheet", () => {
+		for (const file of ["study-ai-evidence", "study-ai-server"]) {
+			const source = readFileSync(
+				new URL(`../../src/features/hue/studies/${file}.ts`, import.meta.url),
+				"utf8",
+			);
+			for (const name of [
+				"fieldwork-plan",
+				"field-photo",
+				"FieldStop",
+				"localStorage",
+			])
+				expect(source).not.toContain(name);
+		}
 	});
 });

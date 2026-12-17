@@ -372,6 +372,9 @@ export type ScopedSamples = {
 	status: SampleStatus;
 	/** Observations that passed every scope test, before the group minimum. */
 	eligible: number;
+	/** First and last day observed among the eligible rows; null without rows. */
+	observedFrom: string | null;
+	observedTo: string | null;
 	rows: ScopedSampleRow[];
 };
 
@@ -400,11 +403,24 @@ export function scopedSurveySamples(input: {
 	centers: readonly Coordinates[];
 	radiusKm: number;
 }): ScopedSamples {
-	if (!input.consent) return { status: "consent", eligible: 0, rows: [] };
+	if (!input.consent)
+		return {
+			status: "consent",
+			eligible: 0,
+			observedFrom: null,
+			observedTo: null,
+			rows: [],
+		};
 	const wards = new Set(input.wards);
 	const radius = positiveKm(input.radiusKm);
 	if (wards.size === 0 && input.centers.length === 0)
-		return { status: "scope", eligible: 0, rows: [] };
+		return {
+			status: "scope",
+			eligible: 0,
+			observedFrom: null,
+			observedTo: null,
+			rows: [],
+		};
 
 	const places = new Map<string, Coordinates>();
 	for (const feature of input.data.pois?.features ?? []) {
@@ -416,6 +432,8 @@ export function scopedSurveySamples(input: {
 
 	const groups = new Map<string, number[]>();
 	let eligible = 0;
+	let observedFrom: string | null = null;
+	let observedTo: string | null = null;
 	for (const observation of input.observations) {
 		if (observation.evidence === null) continue;
 		if (!Number.isFinite(observation.priceVnd) || observation.priceVnd <= 0)
@@ -430,6 +448,12 @@ export function scopedSurveySamples(input: {
 			if (!inside) continue;
 		}
 		eligible += 1;
+		// The window the sample was taken in, never a measure of demand.
+		const day = observation.observedOn.trim();
+		if (/^\d{4}-\d{2}-\d{2}$/.test(day)) {
+			if (observedFrom === null || day < observedFrom) observedFrom = day;
+			if (observedTo === null || day > observedTo) observedTo = day;
+		}
 		const key = `${observation.dishId}|${observation.portion}|${observation.unit}`;
 		groups.set(key, [...(groups.get(key) ?? []), observation.priceVnd]);
 	}
@@ -447,6 +471,13 @@ export function scopedSurveySamples(input: {
 		});
 	}
 	rows.sort((a, b) => b.n - a.n || a.dishId.localeCompare(b.dishId));
-	if (rows.length === 0) return { status: "insufficient", eligible, rows: [] };
-	return { status: "ok", eligible, rows };
+	if (rows.length === 0)
+		return {
+			status: "insufficient",
+			eligible,
+			observedFrom,
+			observedTo,
+			rows: [],
+		};
+	return { status: "ok", eligible, observedFrom, observedTo, rows };
 }

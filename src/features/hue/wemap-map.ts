@@ -346,6 +346,19 @@ export function hueBasemapPlan(
 	return { layers, extrusions, camera: hueModeCamera(mode) };
 }
 
+/**
+ * The canvas fill. Transparent only while another basemap (the opt-in Google
+ * canvas) is mounted behind this one, so its tiles show through the data layers
+ * instead of being covered by the mode's own colour.
+ */
+export function hueBackdropColor(
+	mode: HueMapMode,
+	transparent = false,
+): string {
+	if (transparent) return "rgba(0,0,0,0)";
+	return hueBasemapPalettes[mode].background ?? wemapBackground;
+}
+
 /** First zoom at which each dataset is worth naming. */
 export const wemapLabelZoom = {
 	wards: 8,
@@ -481,6 +494,53 @@ export function hueEngineFallback(options: {
 }): Basemap | null {
 	if (options.hybrid !== true || options.unsupported) return null;
 	return options.engine === "wemap" ? "local" : null;
+}
+
+/**
+ * Critique 4.4: the one state line a degraded canvas shows. A canvas that never
+ * drew cannot also be loading a basemap, so the WeMap line waits until the map
+ * is drawing; the WebGL and failure lines carry a retry and point at the point
+ * table, which reads the same layers without WebGL.
+ */
+export type HueCanvasStatus = "loading" | "ready" | "unsupported" | "error";
+export type HueBasemapStatus = "idle" | "loading" | "failed";
+
+export function hueMapNotice(options: {
+	status: HueCanvasStatus;
+	basemap: Basemap;
+	basemapStatus: HueBasemapStatus;
+	fellBack: boolean;
+}): {
+	canvas: Exclude<HueCanvasStatus, "ready"> | null;
+	basemap: "loading" | "failed" | "fallback" | null;
+	/** A mount that can be re-run without leaving the page. */
+	retry: boolean;
+	/** The point table below the canvas still reads the loaded layers. */
+	table: boolean;
+} {
+	const quiet = {
+		canvas: null,
+		basemap: null,
+		retry: false,
+		table: false,
+	} as const;
+	if (options.status !== "ready")
+		return {
+			canvas: options.status,
+			basemap: null,
+			retry: options.status !== "loading",
+			table: options.status !== "loading",
+		};
+	if (options.fellBack) return { ...quiet, basemap: "fallback" as const };
+	if (options.basemap !== "wemap" || options.basemapStatus === "idle")
+		return quiet;
+	return {
+		...quiet,
+		basemap:
+			options.basemapStatus === "failed"
+				? ("failed" as const)
+				: ("loading" as const),
+	};
 }
 
 /**
@@ -1930,6 +1990,11 @@ export type WemapRenderer = {
 	setLocale(locale: Locale): void;
 	/** Resolves once the basemap is drawn; rejects when it cannot be loaded. */
 	setBasemap(kind: Basemap, mode?: HueMapMode): Promise<void>;
+	/**
+	 * Draws the data layers over whatever is behind the canvas instead of the
+	 * mode's own fill. The opt-in Google canvas is that backdrop.
+	 */
+	setBackdrop(transparent: boolean): void;
 	fitCity(): void;
 	zoomBy(delta: number): void;
 	resize(): void;
@@ -1975,6 +2040,7 @@ export async function createWemapRenderer(
 		engine?: MapEngine;
 		/** Resume a camera the previous engine was showing, instead of fitting. */
 		initialCamera?: WemapCamera;
+		heritageTheme?: boolean;
 	},
 ): Promise<WemapRenderer> {
 	const engine = options.engine ?? "wemap";
@@ -2359,6 +2425,8 @@ export async function createWemapRenderer(
 	let basemapStyle: HueBasemapStyle | null = null;
 	let basemapKind: Basemap = "local";
 	let basemapMode: HueMapMode = "light";
+	/** True while another basemap canvas is mounted behind this one. */
+	let transparentBackdrop = false;
 	/** The opacity the page last asked for; the mode decides how much is painted. */
 	let requestedOpacity: number | undefined;
 	/**
@@ -2465,9 +2533,22 @@ export async function createWemapRenderer(
 		map.setPaintProperty(
 			"hue-background",
 			"background-color",
-			hueBasemapPalettes[basemapMode].background ?? wemapBackground,
+			options.heritageTheme && engine === "maplibre" && basemapMode === "light"
+				? "#f6ecd6"
+				: hueBackdropColor(basemapMode, transparentBackdrop),
 		);
 		applyWardPaint();
+		if (
+			options.heritageTheme &&
+			engine === "maplibre" &&
+			basemapMode === "light" &&
+			map.getLayer(hueLocalContextLayerIds.water)
+		)
+			map.setPaintProperty(
+				hueLocalContextLayerIds.water,
+				"fill-color",
+				"#78b7b1",
+			);
 		for (const layer of plan.layers) {
 			// SAFETY: geometry-only layers of the proxied document are exactly the
 			// SDK's layer schema; the SDK keeps its types private.
@@ -2700,6 +2781,15 @@ export async function createWemapRenderer(
 				basemapStyle = null;
 				throw error;
 			}
+		},
+		setBackdrop(transparent: boolean) {
+			if (disposed || transparent === transparentBackdrop) return;
+			transparentBackdrop = transparent;
+			map.setPaintProperty(
+				"hue-background",
+				"background-color",
+				hueBackdropColor(basemapMode, transparent),
+			);
 		},
 		fitCity() {
 			if (!disposed) fit(current);

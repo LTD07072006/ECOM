@@ -290,6 +290,32 @@ describe("study ai evidence", () => {
 		expect(evidence.limits.join(" ")).toContain("5 POI");
 		expect(evidence.dataGaps.join(" ")).toContain("ranh bảo vệ");
 	});
+
+	test("grounds the model on the shared metric definitions, in both locales", () => {
+		const vi = buildStudyEvidence({
+			page: "customers",
+			locale: "vi",
+			data: fixture,
+			scope,
+		});
+		const viLimits = vi.limits.join(" ");
+		// The tourism category, the sample's provenance, coverage, population split.
+		expect(viLimits).toContain("phân loại thị trường");
+		expect(viLimits).toContain("pháp nhân");
+		expect(viLimits).toContain("không phải độ tin cậy");
+		expect(viLimits).toContain("hồ sơ sắp xếp");
+		const en = buildStudyEvidence({
+			page: "customers",
+			locale: "en",
+			data: fixture,
+			scope,
+		});
+		const enLimits = en.limits.join(" ");
+		expect(enLimits).toContain("market category");
+		expect(enLimits).toContain("legal entity");
+		expect(enLimits).toContain("not confidence");
+		expect(enLimits).toContain("reorganisation");
+	});
 });
 
 /* ---------------------------------------------------------------- finance */
