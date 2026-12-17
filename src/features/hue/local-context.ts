@@ -67,15 +67,7 @@ export const hueLocalContextZoom = {
  */
 export const hueLocalContextFloorMetres = 3.2;
 
-/**
- * The credit these two extracts require, ODbL 1.0. Wire it beside the basemap
- * credit so the local layers are attributed wherever they are drawn.
- */
-export const hueLocalContextAttribution = {
-	href: "https://www.openstreetmap.org/copyright",
-	vi: "Nền địa phương: © OpenStreetMap contributors · ODbL 1.0",
-	en: "Local context: © OpenStreetMap contributors · ODbL 1.0",
-} as const;
+export { hueLocalContextAttribution } from "./hue-basemap";
 
 /** Only a named feature gets a name label; the extract keeps unnamed ways. */
 export const hueLocalContextNameFilter = [

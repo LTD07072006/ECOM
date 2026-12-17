@@ -30,6 +30,16 @@ export type HueMapCreditsOptions = {
 	wemapBasemap?: boolean;
 };
 
+/**
+ * The credit these two extracts require, ODbL 1.0. Wire it beside the basemap
+ * credit so the local layers are attributed wherever they are drawn.
+ */
+export const hueLocalContextAttribution = {
+	href: "https://www.openstreetmap.org/copyright",
+	vi: "Nền địa phương: © OpenStreetMap contributors · ODbL 1.0",
+	en: "Local context: © OpenStreetMap contributors · ODbL 1.0",
+} as const;
+
 const hueCreditHrefs = {
 	overture: "/hue/CDLA-Permissive-2.0.txt",
 	osm: "https://www.openstreetmap.org/copyright",
@@ -50,7 +60,10 @@ export function hueMapCredits({
 }: HueMapCreditsOptions): HueMapCredit[] {
 	const credits: HueMapCredit[] = [
 		{
-			label: "© OpenStreetMap contributors · ODbL 1.0",
+			label:
+				engine === "maplibre"
+					? hueLocalContextAttribution[locale]
+					: "© OpenStreetMap contributors · ODbL 1.0",
 			href: hueCreditHrefs.osm,
 		},
 		{

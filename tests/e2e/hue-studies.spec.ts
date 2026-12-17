@@ -7,7 +7,11 @@ test("Huế atlas to map retains the ward and reuses all four healthy layers", a
 	const files: string[] = [];
 	page.on("request", (request) => {
 		const path = new URL(request.url()).pathname;
-		if (path.endsWith(".geojson")) files.push(path);
+		if (
+			!/^\/hue\/local\/(water|buildings)\.geojson$/.test(path) &&
+			path.endsWith(".geojson")
+		)
+			files.push(path);
 	});
 	await page.goto(`${url}/hue/atlas?sel=wards:19815`);
 	await page.locator('.study-actions a[href^="/hue?"]').click();
