@@ -189,6 +189,10 @@
 	cursor: pointer;
 }
 
+.hue-layout[data-rail="folded"] .hue-rail > :not(.hue-rail-fold) {
+	display: none;
+}
+
 .hue-rail-fold:hover {
 	background: var(--lane-teal-tint);
 }
@@ -941,10 +945,6 @@
 	   21.25rem the panels were holding, and nothing becomes unreachable. */
 	.hue-layout[data-rail="folded"] {
 		grid-template-columns: 2.75rem minmax(0, 1fr);
-	}
-
-	.hue-layout[data-rail="folded"] .hue-rail > :not(.hue-rail-fold) {
-		display: none;
 	}
 
 	.hue-layout[data-rail="folded"] .hue-rail {

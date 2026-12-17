@@ -88,8 +88,26 @@ async function creditBoxes(page: Page) {
 		if (await logo.isVisible())
 			boxes.push({ label: "logo", box: await logo.boundingBox() });
 	}
+	for (const selector of [".hue-readout", ".hue-route-tools"]) {
+		const control = await page.locator(selector).boundingBox();
+		for (const { label, box } of boxes)
+			expect(overlaps(control, box), `${selector} covers ${label}`).toBe(false);
+	}
 	return boxes;
 }
+
+test("mobile filter disclosure hides and restores its panels", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await openHue(page);
+	const toggle = page.locator(".hue-rail-fold");
+	await toggle.click();
+	await expect(toggle).toHaveAttribute("aria-expanded", "false");
+	await expect(layerRows(page).first()).toBeHidden();
+	await toggle.click();
+	await expect(layerRows(page).first()).toBeVisible();
+});
 
 test.describe("Huế desktop 1366x768", () => {
 	test.use({ viewport: desktop });
