@@ -39,6 +39,12 @@ import {
 	type Verification,
 	verificationCounts,
 } from "./points";
+import { formatMeters, roadKindLabel, roadProperties } from "./roads";
+import {
+	type NearestRoad,
+	nearestRoadMaxMeters,
+	nearestRoadWithin,
+} from "./site-score";
 import { osmHref } from "./workspace-data";
 
 const verificationLabels: Record<Verification, Record<Locale, string>> = {
@@ -515,6 +521,23 @@ function nearestPointLabel(
 	})} km`;
 }
 
+function nearestRoadText(
+	street: NearestRoad,
+	locale: Locale,
+	copy: (typeof detailCopy)[Locale],
+): string {
+	const props = roadProperties(street.feature);
+	const name = props.name || copy.nearestRoadUnnamed;
+	// `formatMeters` prints a dash for zero; a centre line underfoot is real.
+	const distance =
+		street.meters < 1
+			? locale === "vi"
+				? "dưới 1 m"
+				: "under 1 m"
+			: formatMeters(street.meters, locale);
+	return `${name} · ${roadKindLabel(props.kind, locale)} · ${distance}`;
+}
+
 const detailCopy = {
 	vi: {
 		heading: "Chi tiết điểm",
@@ -535,6 +558,13 @@ const detailCopy = {
 		industrialInside: "Trong khu công nghiệp",
 		industrialOutside: "Ngoài khu công nghiệp",
 		industrialUnknown: "Chưa có thông tin",
+		nearestRoad: "Đường công bố gần nhất",
+		nearestRoadUnnamed: "Đường không tên",
+		nearestRoadWaiting: "Chưa tải lớp đường",
+		nearestRoadNone: (distance: string) =>
+			`Không có đường công bố nào trong ${distance}`,
+		nearestRoadNote:
+			"Khoảng cách đo tới tim đường đã công bố, không phải số nhà, cổng hay lối vào.",
 		map: "Mở bằng ứng dụng bản đồ",
 		source: "Nguồn và ngày",
 		sourceOsm: "OpenStreetMap",
@@ -574,6 +604,13 @@ const detailCopy = {
 		industrialInside: "Inside an industrial park",
 		industrialOutside: "Outside an industrial park",
 		industrialUnknown: "No information",
+		nearestRoad: "Nearest published street",
+		nearestRoadUnnamed: "Unnamed street",
+		nearestRoadWaiting: "The road layer is not loaded",
+		nearestRoadNone: (distance: string) =>
+			`No published road within ${distance}`,
+		nearestRoadNote:
+			"Measured to the published road centre line, not a house number, gate or entrance.",
 		map: "Open in a map application",
 		source: "Source and date",
 		sourceOsm: "OpenStreetMap",
@@ -596,6 +633,38 @@ const detailCopy = {
 	},
 } as const;
 
+/**
+ * The company's street context: one published centre line, or the honest
+ * absence of one. A point without coordinates never borrows a row.
+ */
+function NearestRoadRow({
+	coordinates,
+	loaded,
+	street,
+	locale,
+	copy,
+}: {
+	coordinates: string | null;
+	loaded: boolean;
+	street: NearestRoad | null;
+	locale: Locale;
+	copy: (typeof detailCopy)[Locale];
+}) {
+	if (!coordinates) return null;
+	return (
+		<div>
+			<dt>{copy.nearestRoad}</dt>
+			<dd>
+				{!loaded
+					? copy.nearestRoadWaiting
+					: street
+						? nearestRoadText(street, locale, copy)
+						: copy.nearestRoadNone(formatMeters(nearestRoadMaxMeters, locale))}
+			</dd>
+		</div>
+	);
+}
+
 type DetailStatus = "idle" | "saved" | "removed";
 
 export function PointDetail({
@@ -616,6 +685,13 @@ export function PointDetail({
 	const copy = detailCopy[locale];
 	const [saved, setSaved] = useState<SurveyPoint[]>([]);
 	const [status, setStatus] = useState<DetailStatus>("idle");
+	// The company's honest street context: one published centre line, measured
+	// from the same verified road geometry the analysis uses.
+	const street = useMemo(() => {
+		if (selection?.dataset !== "companies" || !data.roads) return null;
+		const at = coordinatesOf(selection.feature);
+		return at ? nearestRoadWithin(data, at) : null;
+	}, [selection, data]);
 
 	useEffect(() => {
 		try {
@@ -819,9 +895,18 @@ export function PointDetail({
 										: copy.industrialOutside}
 							</dd>
 						</div>
+						<NearestRoadRow
+							coordinates={coordinates}
+							loaded={Boolean(data.roads)}
+							street={street}
+							locale={locale}
+							copy={copy}
+						/>
 					</>
 				) : null}
 			</dl>
+
+			{street ? <p className="hue-hint">{copy.nearestRoadNote}</p> : null}
 
 			{props.representative ? (
 				<p className="hue-hint">{copy.representative}</p>

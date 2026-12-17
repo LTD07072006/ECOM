@@ -14,7 +14,7 @@
 
 import { formatNumber } from "../../../lib/i18n";
 import type { Locale } from "../../../lib/i18n/locale";
-import { formatDms } from "../coordinates";
+import { formatDecimal, formatDms } from "../coordinates";
 import type { Data } from "../model";
 import type { Coordinates } from "../points";
 import { wardCodesAt } from "../radius-focus";
@@ -50,8 +50,10 @@ function bankOf(code: string): Bank | null {
 
 /** Decimal degrees, latitude first, with the hemisphere written out. */
 export function formatPointDD(point: Coordinates, digits = 6): string {
-	const lat = Math.abs(point.lat).toFixed(digits);
-	const lon = Math.abs(point.lon).toFixed(digits);
+	// The point's own digits, padded to `digits`: a seven-digit published company
+	// point still reads seven digits on a study tab.
+	const lat = formatDecimal(Math.abs(point.lat), digits);
+	const lon = formatDecimal(Math.abs(point.lon), digits);
 	return `${lat}° ${point.lat >= 0 ? "N" : "S"}, ${lon}° ${point.lon >= 0 ? "E" : "W"}`;
 }
 

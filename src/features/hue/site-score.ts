@@ -304,6 +304,45 @@ function roadsInRadius(
 	return roadsFromGrid(gridOf(data.roads), point, radiusKm);
 }
 
+/** The radius the place card states as its nearest-street context. */
+export const nearestRoadMaxMeters = 500;
+
+export type NearestRoad = { feature: GeoJSON.Feature; meters: number };
+
+/**
+ * The closest published road centre line within `maxMeters`, or null when the
+ * layer is absent or holds no road that close. Both tolerances are real: the
+ * box index only skips roads that cannot be inside the circle, and every
+ * candidate is measured exactly, so a coincident pair of points reads the same
+ * street and a point exactly on a centre line reads zero metres.
+ */
+export function nearestRoadWithin(
+	data: Data,
+	point: Coordinates,
+	maxMeters: number = nearestRoadMaxMeters,
+): NearestRoad | null {
+	if (!Number.isFinite(point.lon) || !Number.isFinite(point.lat)) return null;
+	if (!Number.isFinite(maxMeters) || maxMeters <= 0) return null;
+	const position: [number, number] = [point.lon, point.lat];
+	let best: NearestRoad | null = null;
+	let bestId = "";
+	for (const feature of roadsInRadius(data, point, maxMeters / 1000)) {
+		const meters = pointToRoadMetres(position, feature);
+		if (!Number.isFinite(meters) || meters > maxMeters) continue;
+		const id = roadProperties(feature).id;
+		// Equal distances fall back to the published id, so the same place always
+		// names the same street.
+		if (
+			best &&
+			(meters > best.meters || (meters === best.meters && id >= bestId))
+		)
+			continue;
+		best = { feature, meters };
+		bestId = id;
+	}
+	return best;
+}
+
 type WardCell = {
 	code: string;
 	name: string;

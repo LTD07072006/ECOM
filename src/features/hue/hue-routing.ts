@@ -15,6 +15,7 @@
  */
 
 import type { Locale } from "../../lib/i18n/locale";
+import { formatCoordinatePair } from "./coordinates";
 import { formatDistance } from "./map-tools";
 import { distanceKm } from "./points";
 import { sightById } from "./sights-data";
@@ -151,7 +152,11 @@ export function hueRouteStraightLine(
 
 /** Only send the published destination, never a picked origin. */
 export function hueRouteExternalUrl(destination: HueRouteCoordinates): string {
-	const pair = `${destination[1].toFixed(6)}%2C${destination[0].toFixed(6)}`;
+	// The published digits, at least six places: a seven-digit company point is
+	// never rounded on the way to the map application.
+	const pair = encodeURIComponent(
+		formatCoordinatePair(destination[0], destination[1], 6),
+	);
 	return `https://www.google.com/maps/dir/?api=1&destination=${pair}`;
 }
 
