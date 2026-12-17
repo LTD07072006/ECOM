@@ -29,7 +29,12 @@ import {
 	type PointMode,
 	type Selection,
 } from "./model";
-import { kindLabel, siteTypeCounts, siteTypeLabel } from "./points";
+import {
+	kindLabel,
+	pointProperties,
+	siteTypeCounts,
+	siteTypeLabel,
+} from "./points";
 import { wardNames } from "./roads";
 import {
 	createWemapRenderer,
@@ -273,8 +278,10 @@ export function HueMapFallback({
 	locale,
 	reason,
 	retry,
+	study = false,
 }: {
 	retry?: () => void;
+	study?: boolean;
 	data: Data;
 	locale: Locale;
 	reason: "unsupported" | "error";
@@ -291,7 +298,11 @@ export function HueMapFallback({
 	if (data.pois)
 		rows.push({ label: text.pois, count: data.pois.features.length });
 	if (data.companies)
-		rows.push({ label: text.companies, count: data.companies.features.length });
+		rows.push({
+			label: text.companies,
+			count: data.companies.features.filter((f) => pointProperties(f).sample)
+				.length,
+		});
 	return (
 		<div
 			className="hue-map-fallback"
@@ -304,7 +315,15 @@ export function HueMapFallback({
 					? text.fallbackTitle
 					: text.fallbackErrorTitle}
 			</h2>
-			<p>{reason === "unsupported" ? text.unsupportedHint : text.errorHint}</p>
+			<p>
+				{study
+					? locale === "vi"
+						? "Các bảng nghiên cứu bên dưới vẫn dùng được."
+						: "The study tables below are still available."
+					: reason === "unsupported"
+						? text.unsupportedHint
+						: text.errorHint}
+			</p>
 			{retry && (
 				<button type="button" className="hue-retry" onClick={retry}>
 					{text.retry}
@@ -323,10 +342,12 @@ export function HueMapFallback({
 					</dl>
 				</>
 			) : null}
-			<p>
-				{text.fallbackHint}{" "}
-				<a href="#hue-point-table-heading">{text.fallbackLink}</a>
-			</p>
+			{!study && (
+				<p>
+					{text.fallbackHint}{" "}
+					<a href="#hue-point-table-heading">{text.fallbackLink}</a>
+				</p>
+			)}
 		</div>
 	);
 }
@@ -344,6 +365,7 @@ export function HueMap({
 	selectedCodes,
 	onlineBasemap = false,
 	heritageTheme = false,
+	study = false,
 	hybrid = false,
 	pointMode = "points",
 	hiddenCategories = [],
@@ -1138,6 +1160,7 @@ export function HueMap({
 					locale={locale}
 					reason={fallbackReason}
 					retry={retryMap}
+					study={study}
 				/>
 			) : null}
 			{notice.basemap !== null && (

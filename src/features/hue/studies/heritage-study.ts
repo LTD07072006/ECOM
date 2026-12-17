@@ -191,7 +191,7 @@ function matchesFacet(feature: GeoJSON.Feature, id: HeritageGroupId): boolean {
 	return false;
 }
 
-/** Published POI ids within the bridgehead scan radius of a named bridge end. */
+/** Nearest named stops and the separate travel-service sample. */
 export function heritageStops(
 	data: Data,
 	center: Coordinates,
@@ -226,6 +226,7 @@ export function heritageStops(
 	return { travel, places };
 }
 
+/** Published POI ids within the bridgehead scan radius of a named bridge end. */
 function riverPointIds(data: Data): ReadonlySet<string> | null {
 	if (!data.roads) return null;
 	const ends = bridgeSpans(data).flatMap((span) => span.ends);
@@ -256,7 +257,7 @@ function countInside(
 }
 
 /**
- * The five facets over the source layers, with the reference circle when one is
+ * The six facets over the source layers, with the reference circle when one is
  * drawn. A missing layer is reported as unavailable instead of being counted as
  * zero, so an empty page never reads as "no monuments here".
  */

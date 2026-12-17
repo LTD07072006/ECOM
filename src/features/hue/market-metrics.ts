@@ -18,6 +18,7 @@
  *
  * Pure module: no React, no DOM, no network, safe to unit test.
  */
+import { populationProvenance } from "./legal-subset";
 import type { Locale } from "../../lib/i18n/locale";
 import { type Industry, matchesIndustry } from "./competition";
 import { marketCategoryOf } from "./market-categories";
@@ -165,8 +166,7 @@ export const sharedDefinitions: Record<Locale, SharedDefinitions> = {
 			"Du lịch đếm theo phân loại thị trường — nhóm POI du lịch cộng bảo tàng và di tích — nên số lớn hơn nhóm POI du lịch thuần; đối thủ dùng phân loại này, biểu đồ cơ cấu dùng nhóm thuần.",
 		coverage:
 			"Độ phủ dữ liệu không phải độ tin cậy: một nhóm không có điểm là lỗ hổng của ảnh chụp, không phải bằng chứng nơi đó không có dịch vụ.",
-		population:
-			"Dân số niên giám 2025 (1.190.336 người) và quy mô dân số hồ sơ sắp xếp 2025 (1.432.986 người) là hai khái niệm khác nhau; không quy đổi, không trộn hai số trong cùng một phép chia.",
+		population: `Dân số niên giám 2025 (${populationProvenance.yearbook.people.toLocaleString("vi-VN")} người) và quy mô dân số hồ sơ sắp xếp 2025 (${populationProvenance.arrangement.people.toLocaleString("vi-VN")} người) khác khái niệm; không quy đổi, không trộn hai số trong cùng một phép chia.`,
 		screening:
 			"Ma trận là sàng lọc trung tính theo số điểm ghi nhận trên 10.000 dân, không phải dự báo nhu cầu hay lợi nhuận; đơn vị thiếu lớp dữ liệu không được vẽ thay cho số 0.",
 	},
@@ -180,8 +180,7 @@ export const sharedDefinitions: Record<Locale, SharedDefinitions> = {
 			"Tourism counts through the market category — the tourism POI group plus museums and landmarks — so it is larger than the plain tourism group; competitors use this category, the structure chart uses the group.",
 		coverage:
 			"Data coverage is not confidence: a group with no point is a gap in the snapshot, not proof the place has no such service.",
-		population:
-			"Yearbook population 2025 (1,190,336 people) and the 2025 reorganisation population size (1,432,986 people) are different concepts; never convert one into the other or mix them in one division.",
+		population: `Yearbook population 2025 (${populationProvenance.yearbook.people.toLocaleString("en-US")} people) and the 2025 reorganisation population size (${populationProvenance.arrangement.people.toLocaleString("en-US")} people) are different concepts; never convert one into the other or mix them in one division.`,
 		screening:
 			"The matrix is a neutral screen on recorded points per 10,000 residents, not a demand or profit forecast; a unit whose layer is missing is not drawn as a zero.",
 	},

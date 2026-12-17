@@ -115,6 +115,7 @@ const copy: Record<Locale, Copy> = {
 		excluded: {
 			licence: "Không có quyền tái phân phối",
 			workflow: "Sai hoặc thiếu quy trình nhập",
+			fields: "Thiếu hoặc sai trường bắt buộc",
 			unverified: "Chưa xác minh",
 			undated: "Không có ngày xác minh hợp lệ",
 			nogeometry: "Không có tọa độ điểm",
@@ -196,6 +197,7 @@ const copy: Record<Locale, Copy> = {
 		excluded: {
 			licence: "No redistribution right",
 			workflow: "Wrong or missing import workflow",
+			fields: "Missing or invalid required fields",
 			unverified: "Not verified",
 			undated: "No valid verified date",
 			nogeometry: "No point coordinate",

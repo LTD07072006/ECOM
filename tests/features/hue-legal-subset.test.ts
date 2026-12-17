@@ -116,6 +116,7 @@ describe("verified legal subset", () => {
 		expect(subset.excluded).toEqual({
 			licence: 0,
 			workflow: 1,
+			fields: 0,
 			unverified: 1,
 			undated: 1,
 			nogeometry: 0,
@@ -302,6 +303,16 @@ describe("published files", () => {
 	});
 	test("reject malformed grants, coordinates and identifiers", () => {
 		const data = { companies: collection([legalRow]) };
+		expect(
+			legalSubset(
+				{
+					companies: collection([
+						point({ ...legalRow.properties, accuracyM: null }),
+					]),
+				},
+				grantedLicence,
+			).excluded.fields,
+		).toBe(1);
 		expect(
 			legalSubset(data, { ...grantedLicence, workflow: "other" }).rows,
 		).toHaveLength(0);

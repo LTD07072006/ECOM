@@ -108,6 +108,7 @@ export type LegalRow = {
 export type LegalExclusions = {
 	licence: number;
 	workflow: number;
+	fields: number;
 	unverified: number;
 	undated: number;
 	nogeometry: number;
@@ -168,7 +169,14 @@ function coordinatesOf(
 }
 
 function emptyExclusions(): LegalExclusions {
-	return { licence: 0, workflow: 0, unverified: 0, undated: 0, nogeometry: 0 };
+	return {
+		licence: 0,
+		workflow: 0,
+		fields: 0,
+		unverified: 0,
+		undated: 0,
+		nogeometry: 0,
+	};
 }
 
 /**
@@ -225,7 +233,7 @@ export function legalSubset(
 			accuracyM === null ||
 			accuracyM < 0
 		) {
-			excluded.workflow++;
+			excluded.fields++;
 			continue;
 		}
 		rows.push({

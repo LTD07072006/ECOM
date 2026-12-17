@@ -7,12 +7,13 @@
  * converts one into the other: the two sources count different things.
  */
 
+import { populationProvenance } from "./legal-subset";
 import type { Data } from "./model";
 import { wardRecords } from "./wards";
 
 /** City portal figures for the 2025 yearbook, quoted as published. */
 export const yearbookFigures = {
-	population: 1_190_336,
+	population: populationProvenance.yearbook.people,
 	areaKm2: 4_947.11,
 	density: 240.6,
 } as const;

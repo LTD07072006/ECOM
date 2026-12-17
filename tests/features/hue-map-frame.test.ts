@@ -141,9 +141,9 @@ describe("#37 · a browser without WebGL still gets the data", () => {
 		},
 		companies: {
 			type: "FeatureCollection",
-			features: Array.from({ length: 970 }, () => ({
+			features: Array.from({ length: 970 }, (_, i) => ({
 				type: "Feature" as const,
-				properties: {},
+				properties: { sample: i < 968 },
 				geometry: { type: "Point" as const, coordinates: [107.6, 16.46] },
 			})),
 		},
@@ -159,12 +159,22 @@ describe("#37 · a browser without WebGL still gets the data", () => {
 		// The counts are the loaded files, not a copy of the yearbook.
 		expect(vi).toContain("40");
 		expect(vi).toContain("2.935");
-		expect(vi).toContain("970");
+		expect(vi).toContain("968");
+		expect(vi).not.toContain("970");
 		expect(vi).toContain("Phường, xã");
 		expect(vi).toContain("Điểm dịch vụ");
 	});
 
 	test("it points at the surfaces that never needed the canvas", () => {
+		const study = renderToStaticMarkup(
+			createElement(HueMapFallback, {
+				data,
+				locale: "en",
+				reason: "unsupported",
+				study: true,
+			}),
+		);
+		expect(study).not.toContain("#hue-point-table-heading");
 		const en = render("en");
 		expect(en).toContain('href="#hue-point-table-heading"');
 		expect(en).toMatch(/search/i);

@@ -321,7 +321,7 @@ const copy = {
 		reportNoGeometry:
 			"Chưa tải lớp ranh giới nên chưa đo được hình học đã công bố.",
 		reportGeometryValue:
-			"{geometry} km² đo trên ranh giới OCHA COD-AB (CC BY 3.0 IGO), thiếu {deficit} km² ({percent}%) so với {yearbook} km² của niên giám. Đây là chỉ dấu trên hình đã lược điểm, không phải diện tích địa chính. Lớp GIS Huế 191 không được phát hành: chưa tìm thấy giấy phép tái phân phối và chưa xác minh đơn vị nào.",
+			"{geometry} km² đo trên ranh giới OCHA COD-AB (CC BY 3.0 IGO), niên giám ({yearbook} km²) trừ diện tích đo: {deficit} km² ({percent}%). Đây là chỉ dấu trên hình đã lược điểm, không phải diện tích địa chính. Lớp GIS Huế 191 không được phát hành: chưa tìm thấy giấy phép tái phân phối và chưa xác minh đơn vị nào.",
 		reportPopulation: "Dân số — hai nguồn, không quy đổi",
 		reportNoPopulation:
 			"Chưa tải hồ sơ phường, xã nên chưa cộng được số dân cư.",
@@ -566,7 +566,7 @@ const copy = {
 		reportNoGeometry:
 			"The boundary layer did not load, so the published geometry could not be measured.",
 		reportGeometryValue:
-			"{geometry} km² measured on the OCHA COD-AB rings (CC BY 3.0 IGO), {deficit} km² ({percent}%) short of the yearbook's {yearbook} km². That is an indicator on simplified geometry, not a cadastral measurement. Huế GIS layer 191 is not released: no redistribution licence was found and no entity is verified.",
+			"{geometry} km² measured on the OCHA COD-AB rings (CC BY 3.0 IGO), yearbook ({yearbook} km²) minus measured area: {deficit} km² ({percent}%). That is an indicator on simplified geometry, not a cadastral measurement. Huế GIS layer 191 is not released: no redistribution licence was found and no entity is verified.",
 		reportPopulation: "Population — two sources, no conversion",
 		reportNoPopulation:
 			"The ward profiles did not load, so the population could not be summed.",
@@ -926,7 +926,7 @@ export function Compare({
 	 * no percentile reference to score against at all.
 	 */
 	const sensitivity = useMemo(() => {
-		if (!scoreable || !sector) return null;
+		if (sites.length < 2 || !scoreable || !sector) return null;
 		const pins = sites.map((center, index) => ({
 			lon: center.lon,
 			lat: center.lat,
@@ -2200,8 +2200,8 @@ function CompareFinanceForm({
 							: fill(text.reportGeometryValue, {
 									geometry: number(geometry.measured, 1),
 									yearbook: number(yearbookFigures.areaKm2, 2),
-									deficit: number(Math.abs(geometry.km2), 1),
-									percent: number(Math.abs(geometry.percent), 2),
+									deficit: number(geometry.km2, 1),
+									percent: number(geometry.percent, 2),
 								})}
 					</dd>
 					<dt>{text.reportPopulation}</dt>

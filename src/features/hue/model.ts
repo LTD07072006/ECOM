@@ -30,6 +30,7 @@ export type PointMode = "points" | "clusters" | "heat";
 export type MapProps = {
 	onlineBasemap?: boolean;
 	heritageTheme?: boolean;
+	study?: boolean;
 	/**
 	 * The opt-in Google Maps basemap. Present only on the two routes that offer
 	 * it, and only when the server holds a key; the reader still has to tick the

@@ -474,8 +474,8 @@ export function Heritage({
 							</p>
 							<p className="heritage-hint">
 								{locale === "vi"
-									? "Điểm có tên gần nhất từng nhóm, theo đường thẳng. Chọn để đổi tâm. Không phải lộ trình hay số khách."
-									: "Nearest named point per category by straight-line distance. Select to recenter. Not a route or visitor count."}
+									? "Dịch vụ theo nhãn travel_service chưa kiểm chứng. Điểm có tên gần nhất cho du lịch, ăn uống và lưu trú, theo đường thẳng. Chọn để đổi tâm. Không phải lộ trình hay số khách."
+									: "Services use the unverified travel_service tag. Nearest named tourism, food and lodging points by straight-line distance. Select to recenter. Not a route or visitor count."}
 							</p>
 							{stops.places.map((stop) => (
 								<button
