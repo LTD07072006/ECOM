@@ -51,6 +51,8 @@ const copy = {
 		labelsOff: "Nhãn: tắt",
 		basemapToggle: "Đổi nền bản đồ",
 		basemapLocal: "Nền: tối giản",
+		switchToWemap: "Dùng WeMap",
+		switchToLocal: "Dùng MapLibre",
 		basemapWemap: "Nền: WeMap",
 		basemapLoading: "Đang tải nền WeMap…",
 		basemapFailed: "Không tải được nền WeMap. Bản đồ vẫn dùng nền tối giản.",
@@ -90,6 +92,8 @@ const copy = {
 		labelsOff: "Labels: off",
 		basemapToggle: "Change the basemap",
 		basemapLocal: "Basemap: plain",
+		switchToWemap: "Use WeMap",
+		switchToLocal: "Use MapLibre",
 		basemapWemap: "Basemap: WeMap",
 		basemapLoading: "Loading the WeMap basemap…",
 		basemapFailed:
@@ -587,11 +591,19 @@ export function HueMap({
 					type="button"
 					aria-pressed={basemap === "wemap" && basemapStatus !== "failed"}
 					aria-label={text.basemapToggle}
-					onClick={() => setBasemap(basemap === "wemap" ? "local" : "wemap")}
+					disabled={status === "loading"}
+					onClick={() => {
+						setBasemapStatus(basemap === "wemap" ? "idle" : "loading");
+						setBasemap(basemap === "wemap" ? "local" : "wemap");
+					}}
 				>
-					{basemap === "wemap" && basemapStatus !== "failed"
-						? text.basemapWemap
-						: text.basemapLocal}
+					{hybrid
+						? engine === "maplibre"
+							? text.switchToWemap
+							: text.switchToLocal
+						: basemap === "wemap" && basemapStatus !== "failed"
+							? text.basemapWemap
+							: text.basemapLocal}
 				</button>
 			</div>
 			<div style={{ position: "relative", flex: 1, minBlockSize: "14rem" }}>
