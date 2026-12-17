@@ -504,8 +504,8 @@ export function wemapMapOptions(engine: MapEngine): Record<string, unknown> {
 		...(engine === "maplibre"
 			? {
 					maplibreLogo: true,
-					// The §2.3 mode strip owns the lower-left corner of this canvas.
-					logoPosition: "bottom-right",
+					// The coordinate readout occupies the lower right.
+					logoPosition: "bottom-left",
 					localIdeographFontFamily: "Arial, sans-serif",
 				}
 			: { localFontFamily: "Arial, sans-serif" }),

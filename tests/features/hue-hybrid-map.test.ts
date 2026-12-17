@@ -54,7 +54,7 @@ describe("map options per engine", () => {
 		expect(maplibre.localIdeographFontFamily).toBe("Arial, sans-serif");
 		expect(maplibre.maplibreLogo).toBe(true);
 		// The mode strip already owns the lower-left corner of the canvas.
-		expect(maplibre.logoPosition).toBe("bottom-right");
+		expect(maplibre.logoPosition).toBe("bottom-left");
 		expect(maplibre.localFontFamily).toBeUndefined();
 		// The page renders its own attribution list, so the control stays off.
 		expect(maplibre.attributionControl).toBe(false);

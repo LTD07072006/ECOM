@@ -79,7 +79,9 @@ const readoutSource = source("features/hue/HueMapReadout.tsx");
 
 describe("compact chrome on the map-first route", () => {
 	test("the shell header and its tab rows shrink on `/hue` only", () => {
-		expect(headerSource).toContain('data-compact={compact ? "true" : undefined}');
+		expect(headerSource).toContain(
+			'data-compact={compact ? "true" : undefined}',
+		);
 		expect(headerSource).toMatch(/const compact = pathname === "\/hue"/);
 
 		const brand = block(shell, ".site-header[data-compact] .site-brand {");
@@ -179,8 +181,9 @@ describe("the control rail folds away without hiding its own switch", () => {
 		expect(workspace).toContain("writing-mode: vertical-rl");
 		// A thumb, not a mouse: the phone gets the 44 px target.
 		const phone = rule(workspace, "@media (max-width: 37.5rem)", "hue-readout");
-		expect(pixels(block(phone, ".hue-rail-fold {"), "min-block-size")[0])
-			.toBeGreaterThanOrEqual(44);
+		expect(
+			pixels(block(phone, ".hue-rail-fold {"), "min-block-size")[0],
+		).toBeGreaterThanOrEqual(44);
 	});
 });
 

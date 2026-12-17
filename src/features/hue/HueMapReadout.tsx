@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import type { Locale } from "../../lib/i18n/locale";
 import { fill, workspaceCopy } from "./hue-workspace-copy";
-import { type Locale } from "../../lib/i18n/locale";
 import type { WemapMap } from "./wemap-map";
 
 /** A geographic point, in the order MapLibre hands it over. */
@@ -30,9 +30,7 @@ export function hueMapPointOf(
 ): HueMapPoint | null {
 	if (!value) return null;
 	const point =
-		"lngLat" in value && value.lngLat
-			? value.lngLat
-			: (value as HueMapPoint);
+		"lngLat" in value && value.lngLat ? value.lngLat : (value as HueMapPoint);
 	if (!Number.isFinite(point?.lng) || !Number.isFinite(point?.lat)) return null;
 	return { lng: point.lng, lat: point.lat };
 }
@@ -57,6 +55,8 @@ export function HueMapReadout({
 	const [copied, setCopied] = useState(false);
 
 	useEffect(() => {
+		setCursor(null);
+		setCenter(null);
 		if (!map) return;
 		const canvas = map.getCanvas();
 		let frame = 0;
@@ -65,6 +65,7 @@ export function HueMapReadout({
 			setCenter(formatHuePoint(hueMapPointOf(map.getCenter())));
 		};
 		const onMove = () => {
+			setCursor(null);
 			if (!frame) frame = requestAnimationFrame(read);
 		};
 		const onPointer = (event: unknown) =>
@@ -112,7 +113,12 @@ export function HueMapReadout({
 			<span className="hue-readout-source">
 				{cursor ? text.cursor : text.center}
 			</span>
-			<output className="hue-readout-value" title={label} aria-label={label}>
+			<output
+				aria-live="off"
+				className="hue-readout-value"
+				title={label}
+				aria-label={label}
+			>
 				{shown ?? "—"}
 			</output>
 			<button

@@ -198,7 +198,6 @@
 	line-height: 1;
 }
 
-
 .hue-stage {
 	display: grid;
 	gap: 0.75rem;
@@ -975,10 +974,10 @@
 		   first viewport: the 600 px guess left 47 px of it below the fold at
 		   1366×768, in the strip that holds the basemap strip and the credits. */
 		grid-template-rows: clamp(
-			31.25rem,
-			calc(100dvh - var(--hue-stage-top, 13.5rem) - 0.75rem),
-			56rem
-		);
+				31.25rem,
+				calc(100dvh - var(--hue-stage-top, 13.5rem) - 0.75rem),
+				56rem
+			);
 	}
 
 	.hue-map {

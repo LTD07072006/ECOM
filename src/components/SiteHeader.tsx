@@ -212,7 +212,10 @@ export function SiteHeader() {
 			>
 				{t("common.skipToMain")}
 			</a>
-			<header className="site-header site-header--public" data-compact={compact ? "true" : undefined}>
+			<header
+				className="site-header site-header--public"
+				data-compact={compact ? "true" : undefined}
+			>
 				<div className="site-header-inner">
 					<div className="site-header-top">
 						{pathname === "/" ? (
