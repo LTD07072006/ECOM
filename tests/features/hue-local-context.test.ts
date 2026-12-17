@@ -233,12 +233,20 @@ describe("local context layers", () => {
 		expect(JSON.stringify(alleys?.filter)).toContain('"alley"');
 	});
 
-	test("no name layer is built without the published road source", () => {
+	test("named waterways remain legible before the road source loads", () => {
+		const rivers = layer(hueLocalContextLayerIds.waterLabel);
+		expect(rivers?.source).toBe(hueLocalContextSourceIds.water);
+		expect(rivers?.layout?.["symbol-placement"]).toBe("line");
+		expect(rivers?.layout?.["text-allow-overlap"]).toBe(false);
+		expect(JSON.stringify(rivers?.layout?.["text-field"])).toContain(
+			"Sông Hương",
+		);
+		expect(JSON.stringify(rivers?.filter)).toContain('"waterway"');
 		const without = hueLocalContextLayers("light", {}) as LayerSpec[];
 		expect(without.map((spec) => spec.id)).not.toContain(
 			hueLocalContextLayerIds.streetLabel,
 		);
-		expect(without.length).toBe(4);
+		expect(without.length).toBe(5);
 	});
 
 	test("no layer asks a third-party host and no asset leaves this origin", () => {
@@ -317,8 +325,8 @@ describe("installLocalContext", () => {
 		const sources = adds(map, "addSource").length;
 		const added = adds(map, "addLayer").length;
 		expect(sources).toBe(2);
-		// Water, waterway, blocks, blocks extrusion, street names, alley names.
-		expect(added).toBe(6);
+		// Water, waterway, blocks, extrusion, river, street and alley names.
+		expect(added).toBe(7);
 		installLocalContext(map, "light");
 		installLocalContext(map, "light");
 		expect(adds(map, "addSource").length).toBe(sources);
@@ -358,7 +366,7 @@ describe("installLocalContext", () => {
 			),
 		).toBe(true);
 		expect(after.length).toBeGreaterThan(0);
-		expect(adds(map, "addLayer").length).toBe(6);
+		expect(adds(map, "addLayer").length).toBe(7);
 		expect(adds(map, "addSource").length).toBe(2);
 	});
 
@@ -431,9 +439,9 @@ describe("installLocalContext", () => {
 		expect(adds(map, "addSource").length).toBe(2);
 	});
 
-	test("labels are only installed when the published road source is present", () => {
+	test("street labels are only installed when the published road source is present", () => {
 		const map = fakeMap();
 		installLocalContext(map, "light");
-		expect(adds(map, "addLayer").length).toBe(4);
+		expect(adds(map, "addLayer").length).toBe(5);
 	});
 });

@@ -2180,6 +2180,7 @@ export async function createWemapRenderer(
 	const applyRoadLabels = (visible: Record<Layer, boolean>) => {
 		if (engine !== "maplibre") return;
 		for (const id of [
+			hueLocalContextLayerIds.waterLabel,
 			hueLocalContextLayerIds.streetLabel,
 			hueLocalContextLayerIds.alleyLabel,
 		]) {
