@@ -452,9 +452,9 @@ export function HueMap({
 		setBasemapStatus((current) => (current === "idle" ? current : "loading"));
 		try {
 			await instance.setBasemap("wemap", mode);
-			setBasemapStatus("idle");
+			if (renderer.current === instance) setBasemapStatus("idle");
 		} catch {
-			setBasemapStatus("failed");
+			if (renderer.current === instance) setBasemapStatus("failed");
 		}
 	}, []);
 
@@ -802,7 +802,7 @@ export function HueMap({
 					{fallbackText}
 				</p>
 			)}
-			{basemapStatus === "failed" || basemapStatus === "loading" ? (
+			{basemap === "wemap" && basemapStatus !== "idle" ? (
 				<p
 					role="status"
 					data-basemap-status={basemapStatus}
