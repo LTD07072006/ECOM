@@ -1,6 +1,6 @@
 # Huế · 12 câu chất vấn khi bảo vệ, câu trả lời dùng được
 
-Kiểm tra ngày **17/12/2026** trên mốc `fa5fd25ba8262364e75f45a9500a83c7e049e5f1`. Tài liệu này chỉ trả lời câu hỏi và chỉ ra chỗ tra ngược; mọi con số đọc từ `public/hue/` và các hàm trong `src/features/hue` tại mốc đó, trừ hai số cấp thành phố đọc từ công bố của Huế (ghi rõ nguồn ngay cạnh). Không gọi dịch vụ sống, không dùng mô hình AI, không dùng khóa bí mật.
+Kiểm tra ngày **17/12/2026** trên mốc `12a57c6beda3003c68b24df755a6885395b1d4ba`. Tài liệu này chỉ trả lời câu hỏi và chỉ ra chỗ tra ngược; mọi con số đọc từ `public/hue/` và các hàm trong `src/features/hue` tại mốc đó, trừ hai số cấp thành phố đọc từ công bố của Huế (ghi rõ nguồn ngay cạnh). Không gọi dịch vụ sống, không dùng mô hình AI, không dùng khóa bí mật.
 
 **Ai đọc gì trước:** kịch bản nói 7 phút ở [`hue-coffee-demo.md`](hue-coffee-demo.md); slide offline ở [`hue-demo.html`](hue-demo.html); nguồn, giấy phép và khoảng trống ở [`../research/hue-market-evidence.md`](../research/hue-market-evidence.md).
 

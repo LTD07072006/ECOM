@@ -1,6 +1,6 @@
 # /hue · WeMap SDK: phiên bản, khởi tạo, lớp, sự kiện, mạng và bản demo lỗi
 
-Mốc kiểm tra: `fa5fd25ba8262364e75f45a9500a83c7e049e5f1`. Mục đích: mỗi khẳng định về SDK trên `/hue` có một lệnh đọc lại được, và ba tình huống lỗi (không WebGL, chết gói SDK, chết proxy ô nền) có kết quả quan sát được thay vì suy đoán. Không gọi dịch vụ WeMap thật, không dùng khoá, không tải ô của họ: máy kiểm tra không có `NEXT_PUBLIC_WEMAP_TOKEN`, nên mọi lượt chạy đều là đường nội bộ.
+Mốc kiểm tra: `12a57c6beda3003c68b24df755a6885395b1d4ba`. Mục đích: mỗi khẳng định về SDK trên `/hue` có một lệnh đọc lại được, và ba tình huống lỗi (không WebGL, chết gói SDK, chết proxy ô nền) có kết quả quan sát được thay vì suy đoán. Không gọi dịch vụ WeMap thật, không dùng khoá, không tải ô của họ: máy kiểm tra không có `NEXT_PUBLIC_WEMAP_TOKEN`, nên mọi lượt chạy đều là đường nội bộ.
 
 ## 0. Cách chạy
 
