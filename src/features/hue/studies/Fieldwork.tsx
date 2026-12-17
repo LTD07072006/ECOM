@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import "./fieldwork.css";
+import { usePrintDetails } from "../../../components/usePrintDetails";
 import { formatNumber } from "../../../lib/i18n";
 import type { Locale } from "../../../lib/i18n/locale";
 import { drawHueRoute, hueRouteLineOf } from "../hue-route-overlay";
@@ -15,6 +16,7 @@ import type { Selection } from "../model";
 import { pointProperties } from "../points";
 import { formatMeters, roadKindLabel, surfaceLabel } from "../roads";
 import type { WemapMap } from "../wemap-map";
+import { acceptFieldPhoto, type FieldPhotoRefusal } from "./field-photo";
 import {
 	corridorCentres,
 	corridorNamed,
@@ -30,12 +32,17 @@ import {
 	type FieldPlanRow,
 	type FieldRouteOutcome,
 	type FieldStop,
+	type FieldStopPatch,
 	fieldPlanKey,
 	fieldPlanSummary,
 	fieldRouteOffline,
+	footfallBuckets,
+	footfallLabels,
 	missingFieldTasks,
 	moveFieldStop,
 	readFieldPlan,
+	readFootfallCount,
+	readFrontageMetres,
 	removeFieldStop,
 	requestFieldRoute,
 	resolveFieldPlan,
@@ -108,6 +115,18 @@ const copy = {
 		deliveryPlaceholder: "Ví dụ: 7–9h các ngày thường",
 		notes: "Ghi chú tại chỗ",
 		notesPlaceholder: "Biển hiệu, bậc thềm, chỗ đỗ, người liên hệ…",
+		rent: "Giá thuê ghi tại chỗ",
+		rentPlaceholder: "Chỉ khi chủ nhà cho biết: ví dụ 12 triệu/tháng",
+		frontage: "Mặt tiền đo tại chỗ (m)",
+		frontagePlaceholder: "Ví dụ: 4,5",
+		footfall: "Lưu lượng người qua, đếm tại chỗ",
+		photosAdd: "Thêm ảnh tại chỗ",
+		photosNote:
+			"Ảnh chỉ nằm trong phiên này trên thiết bị. Không tải lên, không vào bản sao chép, không in kèm.",
+		photoRemove: "Bỏ ảnh",
+		photoRefusalType: "Chỉ nhận tệp ảnh.",
+		photoRefusalSize: "Ảnh quá lớn để giữ trên thiết bị này.",
+		photoRefusalLimit: "Điểm này đã đủ ảnh.",
 		left: (count: string) => `còn thiếu ${count} mục`,
 		complete: "đủ mục",
 		routeHeading: "Tuyến thực tế hay đường thẳng",
@@ -148,6 +167,7 @@ const copy = {
 		summaryCopied: "Đã sao chép.",
 		summaryCopyFailed:
 			"Trình duyệt chặn sao chép. Chọn toàn bộ văn bản để chép tay.",
+		printRecord: "In phiếu thực địa",
 		storageBlocked:
 			"Bộ nhớ thiết bị không dùng được. Thay đổi chỉ có trong phiên này.",
 		supportHeading: "Đầu mối hỗ trợ",
@@ -158,7 +178,8 @@ const copy = {
 		privacyPoints: [
 			"POI phân tích có tên và không tên; chỉ điểm có tên thành điểm dừng và điểm đến của tuyến.",
 			"Đếm công ty theo bản ghi mẫu đã công bố; dòng chỉ để rà soát không hiển thị và không dùng làm mẫu số.",
-			"Ghi chú, giờ giao hàng và danh sách điểm nằm trong bộ nhớ thiết bị, không gửi lên máy chủ.",
+			"Ghi chú, giờ giao hàng, giá thuê, mặt tiền và lưu lượng nằm trong bộ nhớ thiết bị, không gửi lên máy chủ.",
+			"Ảnh tại chỗ chỉ ở trong phiên này; không tải lên, không vào bản sao chép hay tuyến, không in kèm.",
 			"Không có định vị thiết bị, không có vùng thời gian đi, không suy tải trọng từ nhãn kiệt.",
 		],
 		poiDenominator: (total: string, named: string) =>
@@ -230,6 +251,18 @@ const copy = {
 		deliveryPlaceholder: "For example: 7–9h on weekdays",
 		notes: "On-site note",
 		notesPlaceholder: "Signage, kerb, parking, contact person…",
+		rent: "Rent as stated on site",
+		rentPlaceholder: "Only if the landlord states it, e.g. VND 12m/month",
+		frontage: "Frontage measured on site (m)",
+		frontagePlaceholder: "For example: 4.5",
+		footfall: "Footfall counted on site",
+		photosAdd: "Add on-site photos",
+		photosNote:
+			"Photos stay in this session on this device. Not uploaded, not copied into the draft, not printed.",
+		photoRemove: "Remove photo",
+		photoRefusalType: "Only image files are accepted.",
+		photoRefusalSize: "That photo is too large to keep on this device.",
+		photoRefusalLimit: "This stop already has the maximum number of photos.",
 		left: (count: string) => `${count} checks open`,
 		complete: "complete",
 		routeHeading: "A real route or a straight line",
@@ -271,6 +304,7 @@ const copy = {
 		summaryCopied: "Copied.",
 		summaryCopyFailed:
 			"The browser blocked copying. Select the text to copy by hand.",
+		printRecord: "Print the field record",
 		storageBlocked:
 			"Device storage is unavailable. Changes last for this session only.",
 		supportHeading: "Support contacts",
@@ -281,7 +315,8 @@ const copy = {
 		privacyPoints: [
 			"The analysis point layer holds named and unnamed points; only a named point becomes a stop or a route destination.",
 			"Company counts use published sample records; review-only rows stay hidden and are never a denominator.",
-			"Notes, delivery windows and the stop list live in device storage and are not uploaded.",
+			"Notes, delivery windows, rent, frontage and footfall live in device memory and are not uploaded.",
+			"On-site photos stay in this session; they are not uploaded, copied into the draft or route, or printed.",
 			"No device geolocation, no travel-time area, and no load-capacity guess from an alley label.",
 		],
 		poiDenominator: (total: string, named: string) =>
@@ -291,6 +326,9 @@ const copy = {
 		companyLoading: "The company layer is not loaded.",
 	},
 } as const;
+
+/** A photo held for this tab only: a local object URL and its file name. */
+type LocalPhoto = { id: string; url: string; name: string };
 
 /** Letters the parent draws for the shared scan centres, in order. */
 const letters = ["A", "B", "C"] as const;
@@ -325,8 +363,25 @@ export function Fieldwork({
 	const [copied, setCopied] = useState<"idle" | "done" | "failed">("idle");
 	const [loaded, setLoaded] = useState(false);
 	const [map, setMap] = useState<WemapMap | null>(null);
+	const recordRef = useRef<HTMLDivElement>(null);
+	const printRecord = usePrintDetails(recordRef);
+	const [photos, setPhotos] = useState<Record<string, LocalPhoto[]>>({});
+	const [photoRefusal, setPhotoRefusal] = useState<{
+		stop: string;
+		reason: FieldPhotoRefusal;
+	} | null>(null);
+	/** Object URLs this tab holds; they are revoked individually and on unmount. */
+	const photoUrls = useRef<string[]>([]);
 	const clientRef = useRef<ReturnType<typeof createHueRouteClient> | null>(
 		null,
+	);
+
+	useEffect(
+		() => () => {
+			for (const url of photoUrls.current) URL.revokeObjectURL(url);
+			photoUrls.current = [];
+		},
+		[],
 	);
 
 	const corridors = useMemo(() => fieldCorridors(data), [data]);
@@ -434,6 +489,12 @@ export function Fieldwork({
 			return null;
 		return formatHueRouteSummary(outcome.result.route, locale);
 	}, [outcome, target, locale]);
+	const photoCounts = useMemo(() => {
+		const counts: Record<string, number> = {};
+		for (const [id, list] of Object.entries(photos))
+			if (list.length) counts[id] = list.length;
+		return counts;
+	}, [photos]);
 	const summary = useMemo(
 		() =>
 			fieldPlanSummary(
@@ -442,10 +503,11 @@ export function Fieldwork({
 					bridge: corridor?.name ?? null,
 					spanKm: corridor?.spanKm ?? null,
 					route: routeSummary,
+					photos: photoCounts,
 				},
 				locale,
 			),
-		[plan.rows, corridor, routeSummary, locale],
+		[plan.rows, corridor, routeSummary, locale, photoCounts],
 	);
 
 	const chooseBridge = (next: FieldCorridor) => {
@@ -499,6 +561,38 @@ export function Fieldwork({
 		setOutcome({ stopId, result });
 	};
 
+	const addPhotos = (stop: string, files: FileList | null) => {
+		if (!files?.length) return;
+		const next = [...(photos[stop] ?? [])];
+		let refusal: FieldPhotoRefusal | null = null;
+		for (const file of Array.from(files)) {
+			const accepted = acceptFieldPhoto(file, next.length);
+			if (!accepted.ok) {
+				refusal ??= accepted.reason;
+				continue;
+			}
+			const url = URL.createObjectURL(file);
+			photoUrls.current.push(url);
+			next.push({ id: url, url, name: file.name.slice(0, 80) });
+		}
+		setPhotos((all) => ({ ...all, [stop]: next }));
+		setPhotoRefusal(refusal ? { stop, reason: refusal } : null);
+	};
+
+	const removePhoto = (stop: string, id: string) => {
+		const list = photos[stop] ?? [];
+		const photo = list.find((entry) => entry.id === id);
+		if (photo) {
+			URL.revokeObjectURL(photo.url);
+			photoUrls.current = photoUrls.current.filter((url) => url !== photo.url);
+		}
+		setPhotos((all) => ({
+			...all,
+			[stop]: list.filter((entry) => entry.id !== id),
+		}));
+		setPhotoRefusal(null);
+	};
+
 	const copySummary = async () => {
 		if (!summary) return;
 		try {
@@ -527,7 +621,7 @@ export function Fieldwork({
 	const canAskRoute = consent || offline;
 
 	return (
-		<div className="fieldwork">
+		<div className="fieldwork" ref={recordRef}>
 			<div className="study-grid">
 				<StudyMap
 					data={data}
@@ -782,6 +876,17 @@ export function Fieldwork({
 										<button
 											type="button"
 											onClick={() => {
+												for (const photo of photos[row.id] ?? []) {
+													URL.revokeObjectURL(photo.url);
+													photoUrls.current = photoUrls.current.filter(
+														(url) => url !== photo.url,
+													);
+												}
+												setPhotos((all) => {
+													const next = { ...all };
+													delete next[row.id];
+													return next;
+												});
 												setStops((c) => removeFieldStop(c, row.id));
 												if (target === row.id) setTarget(null);
 											}}
@@ -822,6 +927,12 @@ export function Fieldwork({
 								row={row}
 								index={index}
 								locale={locale}
+								photos={photos[row.id] ?? []}
+								photoNotice={
+									photoRefusal?.stop === row.id ? photoRefusal.reason : null
+								}
+								onPhotos={(files) => addPhotos(row.id, files)}
+								onRemovePhoto={(photoId) => removePhoto(row.id, photoId)}
 								onChange={(patch) =>
 									setStops((current) => setFieldStop(current, row.id, patch))
 								}
@@ -940,6 +1051,9 @@ export function Fieldwork({
 							<button type="button" onClick={() => void copySummary()}>
 								{t.summaryCopy}
 							</button>
+							<button type="button" onClick={printRecord}>
+								{t.printRecord}
+							</button>
 							<span className="fieldwork-hint" role="status" aria-live="polite">
 								{copied === "done"
 									? t.summaryCopied
@@ -990,20 +1104,37 @@ function FieldStopCard({
 	row,
 	index,
 	locale,
+	photos,
+	photoNotice,
+	onPhotos,
+	onRemovePhoto,
 	onChange,
 }: {
 	row: FieldPlanRow;
 	index: number;
 	locale: Locale;
-	onChange: (
-		patch: Partial<
-			Pick<FieldStop, "access" | "parking" | "delivery" | "notes">
-		>,
-	) => void;
+	photos: LocalPhoto[];
+	photoNotice: FieldPhotoRefusal | null;
+	onPhotos: (files: FileList | null) => void;
+	onRemovePhoto: (id: string) => void;
+	onChange: (patch: FieldStopPatch) => void;
 }) {
 	const id = useId();
 	const missing = missingFieldTasks(row);
 	const t = copy[locale];
+	/*
+	 * The metres box keeps its own text: "4." is half-typed, not a reading, and a
+	 * controlled input fed from the parsed number would drop digits while typing.
+	 */
+	const [frontageText, setFrontageText] = useState(
+		row.frontage === null ? "" : String(row.frontage),
+	);
+	const refusalCopy: Record<FieldPhotoRefusal, string> = {
+		type: t.photoRefusalType,
+		size: t.photoRefusalSize,
+		limit: t.photoRefusalLimit,
+	};
+	const refusal = photoNotice === null ? null : refusalCopy[photoNotice];
 	return (
 		<li className="fieldwork-stop">
 			<fieldset>
@@ -1045,6 +1176,58 @@ function FieldStopCard({
 							onChange={(event) => onChange({ delivery: event.target.value })}
 						/>
 					</label>
+					<label htmlFor={`${id}-rent`}>
+						{t.rent}
+						<input
+							id={`${id}-rent`}
+							type="text"
+							maxLength={80}
+							value={row.rent}
+							placeholder={t.rentPlaceholder}
+							onChange={(event) => onChange({ rent: event.target.value })}
+						/>
+					</label>
+					<label htmlFor={`${id}-frontage`}>
+						{t.frontage}
+						<input
+							id={`${id}-frontage`}
+							type="text"
+							inputMode="decimal"
+							maxLength={6}
+							value={frontageText}
+							placeholder={t.frontagePlaceholder}
+							onChange={(event) => {
+								setFrontageText(event.target.value);
+								onChange({ frontage: readFrontageMetres(event.target.value) });
+							}}
+						/>
+					</label>
+					<fieldset className="fieldwork-footfall">
+						<legend>{t.footfall}</legend>
+						{footfallBuckets.map((bucket) => (
+							<label key={bucket} htmlFor={`${id}-${bucket}`}>
+								{footfallLabels[bucket][locale]}
+								<input
+									id={`${id}-${bucket}`}
+									type="text"
+									inputMode="numeric"
+									maxLength={5}
+									value={
+										row.footfall[bucket] === null
+											? ""
+											: String(row.footfall[bucket])
+									}
+									onChange={(event) =>
+										onChange({
+											footfall: {
+												[bucket]: readFootfallCount(event.target.value),
+											},
+										})
+									}
+								/>
+							</label>
+						))}
+					</fieldset>
 					<label htmlFor={`${id}-notes`}>
 						{t.notes}
 						<textarea
@@ -1056,6 +1239,40 @@ function FieldStopCard({
 							onChange={(event) => onChange({ notes: event.target.value })}
 						/>
 					</label>
+				</div>
+				<div className="fieldwork-photos">
+					<label htmlFor={`${id}-photos`}>
+						{t.photosAdd}
+						<input
+							id={`${id}-photos`}
+							type="file"
+							accept="image/*"
+							multiple
+							onChange={(event) => {
+								onPhotos(event.target.files);
+								event.target.value = "";
+							}}
+						/>
+					</label>
+					{photos.length > 0 && (
+						<ul className="fieldwork-photo-list">
+							{photos.map((photo) => (
+								<li key={photo.id}>
+									{/* biome-ignore lint/performance/noImgElement: a local object URL held for this session, no remote loader */}
+									<img src={photo.url} alt={photo.name} height={72} />
+									<button type="button" onClick={() => onRemovePhoto(photo.id)}>
+										{t.photoRemove}
+									</button>
+								</li>
+							))}
+						</ul>
+					)}
+					<p className="fieldwork-hint">{t.photosNote}</p>
+					{refusal && (
+						<p className="fieldwork-hint" role="status">
+							{refusal}
+						</p>
+					)}
 				</div>
 			</fieldset>
 		</li>

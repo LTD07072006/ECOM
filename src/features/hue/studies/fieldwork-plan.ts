@@ -36,11 +36,30 @@ export const fieldStopLimit = 6;
 
 const maxIdLength = 64;
 const deliveryLimit = 80;
+const rentLimit = 80;
 const notesLimit = 600;
+
+/** A person cannot count more than this at one doorway in one part of a day. */
+export const footfallLimit = 10_000;
+
+/** Frontage beyond this is a compound, not a shop front. */
+export const frontageLimitMetres = 1_000;
+
+/** The parts of the day a visitor can actually stand and count. */
+export const footfallBuckets = ["morning", "midday", "evening"] as const;
+export type FootfallBucket = (typeof footfallBuckets)[number];
+export type FootfallCounts = Record<FootfallBucket, number | null>;
+
+export const emptyFootfall = (): FootfallCounts => ({
+	morning: null,
+	midday: null,
+	evening: null,
+});
 
 /**
  * One stop as stored: a published POI id, and only what the visitor writes on
- * site. `access` and `parking` mean somebody stood there and looked.
+ * site. `access` and `parking` mean somebody stood there and looked; the rent,
+ * the frontage and the counts are readings taken there, not estimates.
  */
 export type FieldStop = {
 	dataset: "pois";
@@ -49,6 +68,12 @@ export type FieldStop = {
 	parking: boolean;
 	/** Delivery window as written on site, e.g. "7–9h" — never derived. */
 	delivery: string;
+	/** Rent as the site states it, e.g. "12 triệu/tháng"; blank when not known. */
+	rent: string;
+	/** Frontage in metres written on site; null until measured. */
+	frontage: number | null;
+	/** Visitors counted in each part of the day; null means not counted. */
+	footfall: FootfallCounts;
 	/** Local note. Stays on the device; it is never sent anywhere. */
 	notes: string;
 };
@@ -61,11 +86,65 @@ export type FieldPlanRow = FieldStop & {
 	coordinates: Coordinates;
 };
 
-export const fieldTasks = ["access", "parking", "delivery", "notes"] as const;
+export const fieldTasks = [
+	"access",
+	"parking",
+	"delivery",
+	"frontage",
+	"footfall",
+	"notes",
+] as const;
 export type FieldTaskKey = (typeof fieldTasks)[number];
+/** Rent is written down only when the site states it, so it is never "missing". */
+export type FieldLabelKey = FieldTaskKey | "rent";
 
 const trimmed = (value: unknown, limit: number): string =>
 	typeof value === "string" ? value.trim().slice(0, limit) : "";
+
+/** A count typed on site: a whole number inside the observed range, or null. */
+export function readFootfallCount(raw: string): number | null {
+	const text = raw.trim();
+	if (!/^\d{1,5}$/.test(text)) return null;
+	const value = Number(text);
+	return value > footfallLimit ? null : value;
+}
+
+/** A frontage typed on site: positive metres, one decimal, never a guess. */
+export function readFrontageMetres(raw: string): number | null {
+	const text = raw.trim();
+	if (!/^\d{1,4}(?:[.,]\d)?$/.test(text)) return null;
+	const value = Number(text.replace(",", "."));
+	if (!Number.isFinite(value) || value <= 0 || value > frontageLimitMetres)
+		return null;
+	return Math.round(value * 10) / 10;
+}
+
+function storedCount(value: unknown): number | null {
+	return typeof value === "number" &&
+		Number.isInteger(value) &&
+		value >= 0 &&
+		value <= footfallLimit
+		? value
+		: null;
+}
+
+function storedFrontage(value: unknown): number | null {
+	return typeof value === "number" &&
+		Number.isFinite(value) &&
+		value > 0 &&
+		value <= frontageLimitMetres
+		? Math.round(value * 10) / 10
+		: null;
+}
+
+function storedFootfall(value: unknown): FootfallCounts {
+	const counts = emptyFootfall();
+	if (!value || typeof value !== "object") return counts;
+	const row = value as Record<string, unknown>;
+	for (const bucket of footfallBuckets)
+		counts[bucket] = storedCount(row[bucket]);
+	return counts;
+}
 
 /** Accepts the wrapped shape this module writes and a bare array. */
 function storedRows(parsed: unknown): unknown[] {
@@ -98,6 +177,9 @@ export function readFieldPlan(raw: string | null): FieldStop[] {
 			access: value.access === true,
 			parking: value.parking === true,
 			delivery: trimmed(value.delivery, deliveryLimit),
+			rent: trimmed(value.rent, rentLimit),
+			frontage: storedFrontage(value.frontage),
+			footfall: storedFootfall(value.footfall),
 			notes: trimmed(value.notes, notesLimit),
 		});
 		if (stops.length >= fieldStopLimit) break;
@@ -168,6 +250,9 @@ export function addFieldStop(
 			access: false,
 			parking: false,
 			delivery: "",
+			rent: "",
+			frontage: null,
+			footfall: emptyFootfall(),
 			notes: "",
 		},
 	];
@@ -196,13 +281,27 @@ export function moveFieldStop(
 	return next;
 }
 
+export type FieldStopPatch = Partial<
+	Pick<FieldStop, "access" | "parking" | "delivery" | "rent" | "notes">
+> & {
+	frontage?: number | null;
+	/** Only the buckets given change; the rest keep their reading. */
+	footfall?: Partial<FootfallCounts>;
+};
+
 export function setFieldStop(
 	stops: readonly FieldStop[],
 	id: string,
-	patch: Partial<Pick<FieldStop, "access" | "parking" | "delivery" | "notes">>,
+	patch: FieldStopPatch,
 ): FieldStop[] {
 	return stops.map((stop) => {
 		if (stop.id !== id) return stop;
+		const footfall = emptyFootfall();
+		for (const bucket of footfallBuckets)
+			footfall[bucket] =
+				patch.footfall?.[bucket] === undefined
+					? stop.footfall[bucket]
+					: storedCount(patch.footfall[bucket]);
 		return {
 			...stop,
 			access: patch.access ?? stop.access,
@@ -211,6 +310,13 @@ export function setFieldStop(
 				patch.delivery === undefined
 					? stop.delivery
 					: trimmed(patch.delivery, deliveryLimit),
+			rent:
+				patch.rent === undefined ? stop.rent : trimmed(patch.rent, rentLimit),
+			frontage:
+				patch.frontage === undefined
+					? stop.frontage
+					: storedFrontage(patch.frontage),
+			footfall,
 			notes:
 				patch.notes === undefined
 					? stop.notes
@@ -219,18 +325,31 @@ export function setFieldStop(
 	});
 }
 
-export const fieldTaskLabels: Record<FieldTaskKey, Record<Locale, string>> = {
+export const fieldTaskLabels: Record<FieldLabelKey, Record<Locale, string>> = {
 	access: { vi: "Lối vào", en: "Entrance" },
 	parking: { vi: "Chỗ dừng xe", en: "Parking" },
 	delivery: { vi: "Khung giờ giao hàng", en: "Delivery window" },
+	frontage: { vi: "Mặt tiền đo tại chỗ", en: "Frontage on site" },
+	footfall: { vi: "Lưu lượng đếm tại chỗ", en: "Footfall counted" },
+	rent: { vi: "Giá thuê ghi tại chỗ", en: "Rent as stated" },
 	notes: { vi: "Ghi chú tại chỗ", en: "On-site note" },
+};
+
+export const footfallLabels: Record<FootfallBucket, Record<Locale, string>> = {
+	morning: { vi: "sáng", en: "morning" },
+	midday: { vi: "trưa", en: "midday" },
+	evening: { vi: "chiều", en: "evening" },
 };
 
 /** The checks still empty on a sheet: what is left after the trip. */
 export function missingFieldTasks(stop: FieldStop): FieldTaskKey[] {
-	return fieldTasks.filter((task) =>
-		task === "access" || task === "parking" ? !stop[task] : !stop[task].length,
-	);
+	return fieldTasks.filter((task) => {
+		if (task === "access" || task === "parking") return !stop[task];
+		if (task === "frontage") return stop.frontage === null;
+		if (task === "footfall")
+			return footfallBuckets.every((bucket) => stop.footfall[bucket] === null);
+		return !stop[task].length;
+	});
 }
 
 export type FieldSummaryOptions = {
@@ -238,11 +357,30 @@ export type FieldSummaryOptions = {
 	spanKm: number | null;
 	/** The route line already formatted, or null when none was asked for. */
 	route: string | null;
+	/** Local photos held this session, per stop id; never printed as data. */
+	photos?: Readonly<Record<string, number>>;
 };
 
 function yesNo(done: boolean, locale: Locale): string {
 	if (done) return locale === "vi" ? "đã xác minh" : "verified";
 	return locale === "vi" ? "còn thiếu" : "missing";
+}
+
+function metresText(value: number, locale: Locale): string {
+	const text = String(value);
+	return `${locale === "vi" ? text.replace(".", ",") : text} m`;
+}
+
+function footfallText(counts: FootfallCounts, locale: Locale): string {
+	const notCounted = locale === "vi" ? "chưa đếm" : "not counted";
+	return footfallBuckets
+		.map((bucket) => {
+			const count = counts[bucket];
+			return `${footfallLabels[bucket][locale]} ${
+				count === null ? notCounted : String(count)
+			}`;
+		})
+		.join(" · ");
 }
 
 /**
@@ -288,11 +426,35 @@ export function fieldPlanSummary(
 				row.delivery || (vi ? "chưa ghi" : "not recorded")
 			}`,
 		);
+		const frontageText =
+			row.frontage === null
+				? vi
+					? "chưa đo"
+					: "not measured"
+				: metresText(row.frontage, locale);
+		lines.push(`   ${fieldTaskLabels.frontage[locale]}: ${frontageText}`);
+		lines.push(
+			`   ${fieldTaskLabels.footfall[locale]}: ${footfallText(row.footfall, locale)}`,
+		);
+		lines.push(
+			`   ${fieldTaskLabels.rent[locale]}: ${
+				row.rent || (vi ? "chưa ghi" : "not recorded")
+			}`,
+		);
 		lines.push(
 			`   ${fieldTaskLabels.notes[locale]}: ${
 				row.notes || (vi ? "chưa ghi" : "not recorded")
 			}`,
 		);
+		const photos = options.photos?.[row.id] ?? 0;
+		if (photos > 0)
+			lines.push(
+				`   ${
+					vi
+						? `Ảnh cục bộ: ${photos} ảnh (chỉ trong phiên này trên thiết bị, không in kèm)`
+						: `Local photos: ${photos} (this session on this device only, not printed)`
+				}`,
+			);
 	}
 	if (options.route)
 		lines.push("", `${vi ? "Tuyến" : "Route"}: ${options.route}`);
