@@ -246,7 +246,7 @@ const copy = {
 		radarHint:
 			"Trọng số chỉ đổi điểm tổng hợp; radar vẽ bách phân vị của từng trục trong bộ tham chiếu cùng bán kính và cùng ngành.",
 		weights: "Trọng số nhu cầu / cạnh tranh / tiếp cận",
-		demand: "Nhu cầu",
+		demand: "Chỉ báo nhu cầu",
 		competitionShort: "Cạnh tranh",
 		access: "Tiếp cận",
 		weightsSum: "Tổng trọng số phải đúng 100%.",
@@ -491,7 +491,7 @@ const copy = {
 		radarHint:
 			"Only the combined score changes with the weights; the radar draws each axis percentile against the reference set at the same radius and industry.",
 		weights: "Demand / competition / access weights",
-		demand: "Demand",
+		demand: "Demand proxy",
 		competitionShort: "Competition",
 		access: "Access",
 		weightsSum: "The weights must add up to exactly 100%.",

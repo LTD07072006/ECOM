@@ -9,6 +9,12 @@
  * paired with the map, so a keyboard reaches exactly what a mouse does.
  */
 "use client";
+import {
+	industries,
+	industryLabel,
+	isIndustry,
+	type Industry,
+} from "./competition";
 
 import { useId, useMemo, useState } from "react";
 import "../../app/styles/hue-analytics-deck.css";
@@ -66,19 +72,19 @@ const copy = {
 		companyNote:
 			"Mẫu phân tích đã bỏ các dòng cần duyệt. Hai chi nhánh cùng tên vẫn là hai điểm; không đọc mã doanh nghiệp.",
 		companyFilter: "lọc bản đồ theo nhóm ngành này",
-		scatterTitle: "Ma trận cơ hội 40 phường, xã",
+		scatterTitle: "Ma trận sàng lọc phường, xã",
 		scatterNote:
-			"Hai đường trung vị chia bốn góc: đông dân mà ít điểm theo chỉ tiêu đang chọn là cửa mở, đông dân và nhiều điểm là lõi bão hòa. Bờ Bắc, Bờ Nam là bốn phường của nghiên cứu hai bờ, không phải ranh giới sông.",
+			"Hai đường trung vị so sánh mật độ dân số và số điểm trên 10.000 dân. Bờ Bắc, Bờ Nam là bốn phường của nghiên cứu hai bờ, không phải ranh giới sông.",
 		matrixGroup: "Chỉ tiêu trục dọc",
 		axisDensity: "Mật độ dân số (người/km²)",
 		bubbleSize: "Dân số phường",
 		regionNorth: "Bờ Bắc",
 		regionSouth: "Bờ Nam",
 		regionOutside: "Ngoài bốn phường nghiên cứu",
-		quadrantOpportunity: "Đông dân – ít điểm bán",
-		quadrantSaturated: "Lõi bão hòa",
-		quadrantOversupplied: "Ít dân – nhiều điểm bán",
-		quadrantSparse: "Thưa dân – ít điểm bán",
+		quadrantOpportunity: "Mật độ cao – ít điểm",
+		quadrantSaturated: "Mật độ cao – nhiều điểm",
+		quadrantOversupplied: "Mật độ thấp – nhiều điểm",
+		quadrantSparse: "Mật độ thấp – ít điểm",
 		noGrid: "Chưa tải lớp phường, xã nên chưa dựng được ma trận.",
 		splitTitle: "Hai bờ Sông Hương & phân bố theo bán kính",
 		splitNote: (radius: string) =>
@@ -110,19 +116,19 @@ const copy = {
 		companyNote:
 			"The sample leaves out rows flagged for review. Two branches sharing a name stay two points; no enterprise code is read.",
 		companyFilter: "filter the map to this sector",
-		scatterTitle: "Ward and commune opportunity matrix",
+		scatterTitle: "Ward and commune screening matrix",
 		scatterNote:
-			"Two medians split four corners: many residents and few points on the selected metric is the opening, many of both is the saturated core. North and South bank are the four wards of the two-bank study, not a river boundary.",
+			"Medians compare population density and points per 10,000 residents. North and South bank are the four wards of the two-bank study, not a river boundary.",
 		matrixGroup: "Vertical axis metric",
 		axisDensity: "Population density (people/km²)",
 		bubbleSize: "Ward population",
 		regionNorth: "North bank",
 		regionSouth: "South bank",
 		regionOutside: "Outside the four study wards",
-		quadrantOpportunity: "Many residents – few places",
-		quadrantSaturated: "Saturated core",
-		quadrantOversupplied: "Few residents – many places",
-		quadrantSparse: "Sparse residents – few places",
+		quadrantOpportunity: "High density – few places",
+		quadrantSaturated: "High density – many places",
+		quadrantOversupplied: "Low density – many places",
+		quadrantSparse: "Low density – few places",
 		noGrid: "The ward layer is not loaded, so no matrix can be drawn.",
 		splitTitle: "Two banks of the Hương & the radius breakdown",
 		splitNote: (radius: string) =>
@@ -175,6 +181,7 @@ export function HueAnalyticsDeck({
 	const titleId = useId();
 	const [metric, setMetric] = useState<DeckMetricKey>("population");
 	/** The vertical axis of the matrix: one recorded metric at a time. */
+	const [sector, setSector] = useState<Industry>("cafe");
 	const [matrixMode, setMatrixMode] = useState<MatrixMetricId>("poi");
 	/** The ward the reader is pointing at, so both ward charts agree. */
 	const [hovered, setHovered] = useState<string | null>(null);
@@ -190,8 +197,8 @@ export function HueAnalyticsDeck({
 	const sectors = useMemo(() => companyKindCounts(raw), [raw]);
 	const topSectors = useMemo(() => topCompanyKinds(raw, 10), [raw]);
 	const grid = useMemo(
-		() => opportunityPoints(raw, matrixMode),
-		[raw, matrixMode],
+		() => opportunityPoints(raw, matrixMode, sector),
+		[raw, matrixMode, sector],
 	);
 	const matrixActive = matrixMetric(matrixMode);
 	const banks = useMemo(() => bankComparison(raw), [raw]);
@@ -483,6 +490,23 @@ export function HueAnalyticsDeck({
 							</button>
 						))}
 					</div>
+					{(matrixMode === "sector" || matrixMode === "support") && (
+						<label>
+							{locale === "vi" ? "Ngành so sánh" : "Comparison sector"}{" "}
+							<select
+								value={sector}
+								onChange={(e) => {
+									if (isIndustry(e.target.value)) setSector(e.target.value);
+								}}
+							>
+								{industries.map((key) => (
+									<option key={key} value={key}>
+										{industryLabel(key, locale)}
+									</option>
+								))}
+							</select>
+						</label>
+					)}
 					{measured.length &&
 					medianDensity !== null &&
 					medianPer10k !== null ? (

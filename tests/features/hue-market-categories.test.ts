@@ -31,6 +31,7 @@ import {
 } from "../../src/features/hue/market-metrics";
 import {
 	competitorsWithin,
+	supportWithin,
 	industries,
 } from "../../src/features/hue/competition";
 import { matchesMarketCategory } from "../../src/features/hue/market-categories";
@@ -318,30 +319,21 @@ describe("the four matrix metrics", () => {
 		expect(matrixRows({ pois: published.pois }, "sample")).toBeNull();
 	});
 
-	test("sector means the four market categories, support the three service groups", () => {
-		const sector = matrixRows(published, "sector") ?? [];
-		const support = matrixRows(published, "support") ?? [];
-		expect(
-			sector.every((feature) =>
-				matchesMarketCategory(pointProperties(feature).kind, [
-					"cafe",
-					"restaurant",
-					"hotel",
-					"tourism",
-				]),
-			),
-		).toBe(true);
-		expect(
-			support.every((feature) =>
-				["education", "lodging", "tourism"].includes(
-					poiGroup(pointProperties(feature).kind),
-				),
-			),
-		).toBe(true);
-		// 318 cafés, 407 restaurants, 151 hotels and 262 tourism rows city-wide.
-		expect(sector).toHaveLength(1138);
-		// Education, lodging and tourism groups: 635 rows.
-		expect(support).toHaveLength(635);
+	test("industry competitors and complementary services never overlap", () => {
+		for (const [industry, n] of [
+			["cafe", 318],
+			["restaurant", 407],
+			["hotel", 151],
+			["tourism", 262],
+		] as const) {
+			const sector = matrixRows(published, "sector", industry) ?? [];
+			const support = matrixRows(published, "support", industry) ?? [];
+			expect(sector).toHaveLength(n);
+			expect(support.every((f) => !sector.includes(f))).toBe(true);
+			expect(support).toHaveLength(
+				661 - (industry === "tourism" ? 262 : industry === "hotel" ? 151 : 0),
+			);
+		}
 	});
 
 	test("the published files keep the audited totals", () => {
@@ -417,6 +409,7 @@ describe("tourism: one rule, two taxonomies", () => {
 		// The competitor rule every table and the AI use: the market category.
 		const counted = competitorsWithin(published, "tourism", centre, radiusKm);
 		expect(counted).toHaveLength(21);
+		expect(supportWithin(published, centre, radiusKm).tourism).toBe(21);
 		const group = (published.pois?.features ?? []).filter((feature) => {
 			if (poiGroup(pointProperties(feature).kind) !== "tourism") return false;
 			const coordinates = coordinatesOf(feature);
@@ -434,14 +427,15 @@ describe("tourism: one rule, two taxonomies", () => {
 		expect(extra[0].distanceKm).toBeCloseTo(0.97949, 4);
 	});
 
-	test("a museum is a sector competitor, never a support service", () => {
+	test("a museum competes for tourism but complements a café", () => {
 		const museum = {
 			type: "Feature",
 			properties: { id: "way/1", name: "", kind: "museum", ward: "19789" },
 			geometry: { type: "Point", coordinates: [107.5, 16.4] },
 		} as GeoJSON.Feature;
-		expect(matrixMetricCountOf("sector", museum)).toBe(true);
-		expect(matrixMetricCountOf("support", museum)).toBe(false);
+		expect(matrixMetricCountOf("sector", museum, "tourism")).toBe(true);
+		expect(matrixMetricCountOf("support", museum, "tourism")).toBe(false);
+		expect(matrixMetricCountOf("support", museum, "cafe")).toBe(true);
 		// The industry list keeps the tourism category this module counts.
 		expect(industries).toContain("tourism");
 	});

@@ -486,8 +486,9 @@ describe("deck markup", () => {
 		expect(html.match(/tabindex="0"/g) ?? []).toHaveLength(40);
 		// The two medians are drawn and the four quadrants are named.
 		expect(html.match(/class="hue-deck-median"/g) ?? []).toHaveLength(2);
-		expect(html).toContain("Đông dân – ít điểm bán");
-		expect(html).toContain("Lõi bão hòa");
+		expect(html).toContain("Mật độ cao – ít điểm");
+		expect(html).toContain("Mật độ cao – nhiều điểm");
+		expect(html).not.toContain("Lõi bão hòa");
 	});
 
 	test("the matrix switches its own axis and says what it does not claim", () => {
@@ -509,7 +510,7 @@ describe("deck markup", () => {
 
 	test("the deck speaks both locales", () => {
 		const html = renderDeck("en");
-		expect(html).toContain("Ward and commune opportunity matrix");
+		expect(html).toContain("Ward and commune screening matrix");
 		expect(html).toContain("Back to the map");
 		expect(html).not.toContain("Ma trận cơ hội");
 	});

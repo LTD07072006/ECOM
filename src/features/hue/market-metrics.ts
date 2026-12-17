@@ -19,6 +19,7 @@
  * Pure module: no React, no DOM, no network, safe to unit test.
  */
 import type { Locale } from "../../lib/i18n/locale";
+import { type Industry, matchesIndustry } from "./competition";
 import { marketCategoryOf } from "./market-categories";
 import type { Data } from "./model";
 import { poiGroup, pointProperties } from "./points";
@@ -41,9 +42,6 @@ export type MatrixMetric = {
 	/** What one recorded row is; the same sentence the AI receives. */
 	definition: Record<Locale, string>;
 };
-
-/** The three groups a support service may fall in; a museum is not one. */
-const supportGroups: readonly string[] = ["education", "lodging", "tourism"];
 
 export const matrixMetrics: readonly MatrixMetric[] = [
 	{
@@ -75,8 +73,8 @@ export const matrixMetrics: readonly MatrixMetric[] = [
 			en: "Sector competitors per 10,000 residents",
 		},
 		definition: {
-			vi: "Điểm thuộc bốn nhóm ngành cạnh tranh của phân loại thị trường — quán cà phê, nhà hàng, khách sạn, du lịch — nên bảo tàng và di tích nằm trong du lịch.",
-			en: "Points in the four competitor market categories — cafés, restaurants, hotels, tourism — so museums and landmarks sit inside tourism.",
+			vi: "POI cùng ngành đã chọn, gồm cả điểm không tên.",
+			en: "All POIs in the selected sector, including unnamed points.",
 		},
 	},
 	{
@@ -87,8 +85,8 @@ export const matrixMetrics: readonly MatrixMetric[] = [
 			en: "Support services per 10,000 residents",
 		},
 		definition: {
-			vi: "Điểm thuộc ba nhóm dịch vụ bổ trợ — giáo dục, lưu trú, tham quan — tức nguồn hút khách giả định, không phải đối thủ.",
-			en: "Points in the three complementary groups — education, lodging, tourism — assumed attraction sources, not competitors.",
+			vi: "Giáo dục, lưu trú và du lịch (kể cả bảo tàng), loại điểm cùng ngành.",
+			en: "Education, lodging and tourism (including museums), excluding sector competitors.",
 		},
 	},
 ];
@@ -106,15 +104,20 @@ export function matrixLayerOf(id: MatrixMetricId): "pois" | "companies" {
 export function matrixMetricCountOf(
 	id: MatrixMetricId,
 	feature: GeoJSON.Feature,
+	industry: Industry = "cafe",
 ): boolean {
 	const props = pointProperties(feature);
 	switch (id) {
 		case "sample":
 			return props.sample !== false;
 		case "sector":
-			return marketCategoryOf(props.kind) !== null;
+			return matchesIndustry(feature, industry);
 		case "support":
-			return supportGroups.includes(poiGroup(props.kind));
+			return (
+				!matchesIndustry(feature, industry) &&
+				(marketCategoryOf(props.kind) === "tourism" ||
+					["education", "lodging"].includes(poiGroup(props.kind)))
+			);
 		case "poi":
 			return true;
 	}
@@ -127,12 +130,13 @@ export function matrixMetricCountOf(
 export function matrixRows(
 	data: Data,
 	id: MatrixMetricId,
+	industry: Industry = "cafe",
 ): GeoJSON.Feature[] | null {
 	const collection =
 		matrixLayerOf(id) === "companies" ? data.companies : data.pois;
 	if (!collection) return null;
 	return collection.features.filter((feature) =>
-		matrixMetricCountOf(id, feature),
+		matrixMetricCountOf(id, feature, industry),
 	);
 }
 

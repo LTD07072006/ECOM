@@ -15,6 +15,7 @@ import {
 	marketCategoryById,
 	marketCategoryOf,
 } from "./market-categories";
+import type { Industry } from "./competition";
 import { type MatrixMetricId, matrixRows } from "./market-metrics";
 import type { Data } from "./model";
 import {
@@ -340,8 +341,9 @@ function ratio(
 function matrixCountsByWard(
 	data: Data,
 	metric: MatrixMetricId,
+	industry: Industry,
 ): Map<string, number> | null {
-	const rows = matrixRows(data, metric);
+	const rows = matrixRows(data, metric, industry);
 	if (!rows) return null;
 	const counts = new Map<string, number>();
 	for (const feature of rows) {
@@ -361,8 +363,9 @@ function matrixCountsByWard(
 export function opportunityPoints(
 	data: Data,
 	metric: MatrixMetricId = "poi",
+	industry: Industry = "cafe",
 ): OpportunityPoint[] {
-	const counts = matrixCountsByWard(data, metric);
+	const counts = matrixCountsByWard(data, metric, industry);
 	return wardRecords(data).map((record) => {
 		const count = counts ? (counts.get(record.code) ?? 0) : null;
 		return {
