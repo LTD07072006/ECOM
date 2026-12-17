@@ -1,5 +1,5 @@
 /**
- * HUE-48 local context — the city's own cartography, drawn beside the study.
+ * Local context — the city's own cartography, drawn beside the study.
  *
  * Three things a Huế map needs before any analysis reads: the real water, the
  * building footprints of the core, and street names down to the kiệt/ngõ. They
@@ -221,7 +221,6 @@ function hueLocalContextLabel(
 			"text-allow-overlap": false,
 			"text-ignore-placement": false,
 			"text-padding": 3,
-			"text-optional": true,
 			"symbol-placement": "line",
 			"text-max-angle": 35,
 			"text-rotation-alignment": "map",
@@ -326,7 +325,7 @@ export function hueLocalContextLayers(
 				ink: paint.street,
 				halo: paint.streetHalo,
 				font: "Arial",
-				size: 11,
+				size: 12,
 				sortKey: hueLocalContextStreetSortKey,
 			}),
 			hueLocalContextLabel(hueLocalContextLayerIds.alleyLabel, roads, {
@@ -339,7 +338,7 @@ export function hueLocalContextLayers(
 				ink: paint.alley,
 				halo: paint.alleyHalo,
 				font: "Arial",
-				size: 10,
+				size: 11,
 				letterSpacing: 0.02,
 				sortKey: hueLocalContextAlleySortKey,
 			}),
@@ -392,27 +391,6 @@ function hueLocalContextAdd(
 /** Every extract is served from this origin; a URL outside it is never fetched. */
 export const hueLocalContextAssetPrefix = "/hue/local/";
 
-/**
- * One literal request per extract. `hueLocalContextAssets` above is the same
- * path, and the unit test pins the two together, so the browser only ever sees
- * a same-origin static file named right here — never a URL from data.
- */
-const hueLocalContextRequests: Record<
-	HueLocalContextAsset,
-	() => Promise<Response>
-> = {
-	water: () => fetch("/hue/local/water.geojson"),
-	buildings: () => fetch("/hue/local/buildings.geojson"),
-};
-
-/**
- * A yielded turn, not an idle callback: the fetch has to start in a test process
- * and in a tab that never reports idle, while still leaving the first frame to
- * the basemap.
- */
-const hueLocalContextDefer = (task: () => void) =>
-	globalThis.setTimeout(task, 0);
-
 /** Reads one extract once per map, then hands it to its own source. */
 function hueLocalContextLoad(
 	map: WemapMap,
@@ -425,8 +403,12 @@ function hueLocalContextLoad(
 	if (!hueLocalContextAssets[key].url.startsWith(hueLocalContextAssetPrefix))
 		return;
 	const sourceId = hueLocalContextSourceIds[key];
-	hueLocalContextDefer(() => {
-		void hueLocalContextRequests[key]()
+	globalThis.setTimeout(() => {
+		const request =
+			key === "water"
+				? fetch("/hue/local/water.geojson")
+				: fetch("/hue/local/buildings.geojson");
+		void request
 			.then((response) => {
 				if (!response.ok) throw new Error(`HTTP ${response.status}`);
 				return response.json() as Promise<GeoJSON.FeatureCollection>;
@@ -437,11 +419,10 @@ function hueLocalContextLoad(
 				const source = map.getSource(sourceId) as
 					| { setData?: (data: GeoJSON.FeatureCollection) => void }
 					| undefined;
-				source?.setData?.(body);
+				return source?.setData?.(body);
 			})
 			.catch(() => {
-				// A missing local file leaves the basemap's own water and blocks in
-				// place; the next mount asks again and nothing throws on the map.
+				// Optional detail must not block the analytical layers.
 			});
 	});
 }
