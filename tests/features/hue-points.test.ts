@@ -714,7 +714,8 @@ describe("PointControls and PointDetail markup", () => {
 			createElement(PointDetail, { selection: selected, data }),
 		);
 		expect(html).toContain("Cần duyệt");
-		expect(html).toContain("16.50000, 107.60000");
+		// §4.2: the pair keeps the source precision instead of padding to five.
+		expect(html).toContain("16.5, 107.6");
 		expect(html).toContain("node/11");
 		expect(html).toContain("Ngoài mẫu, cần duyệt trước khi dùng");
 		expect(html).toContain("Lưu điểm cần khảo sát");

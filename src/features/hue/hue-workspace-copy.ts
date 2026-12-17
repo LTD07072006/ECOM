@@ -69,6 +69,10 @@ export type WorkspaceCopy = {
 		axis: string;
 		copy: string;
 		copied: string;
+		/** The one-tap switch's accessible name, filled with the format it shows. */
+		format: string;
+		/** The camera's scale, filled with the zoom level. */
+		zoom: string;
 	};
 	sources: {
 		heading: string;
@@ -148,6 +152,8 @@ const vi: WorkspaceCopy = {
 		axis: "Vĩ độ {lat}, kinh độ {lon}",
 		copy: "Sao chép",
 		copied: "Đã chép tọa độ",
+		format: "Đổi sang định dạng {mode}",
+		zoom: "Mức thu phóng {zoom}",
 	},
 	sources: {
 		heading: "Nguồn, giấy phép và giới hạn",
@@ -288,6 +294,8 @@ const en: WorkspaceCopy = {
 		axis: "Latitude {lat}, longitude {lon}",
 		copy: "Copy",
 		copied: "Coordinates copied",
+		format: "Switch to {mode}",
+		zoom: "Zoom level {zoom}",
 	},
 	sources: {
 		heading: "Sources, licences and limits",

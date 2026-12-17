@@ -1,0 +1,160 @@
+/* HUE §4.1/§4.2 — where a place is: the card's coordinate block and the live
+   HUD's one-tap format switch. It sits in its own stylesheet because it is read
+   on the map, on the place card and in the survey panels; none of the three own
+   the layout it lives in. */
+
+.hue-coord {
+	display: grid;
+	gap: 0.25rem;
+	margin: 0.5rem 0;
+	padding: 0.5rem 0.5rem 0.375rem;
+	background: var(--lane-surface);
+	border: 1px solid var(--hue-rule);
+	border-radius: 8px;
+}
+
+.hue-coord-heading {
+	margin: 0;
+	color: var(--lane-ink);
+	font-size: 0.75rem;
+	font-weight: 600;
+	line-height: 1.4;
+}
+
+.hue-coord-rows {
+	display: grid;
+	gap: 0.1875rem;
+	margin: 0;
+}
+
+/* One form per line: the label, then the digits and the button that copies the
+   very same run. The value keeps its own width so two lines line up. */
+.hue-coord-row {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	align-items: center;
+	gap: 0.25rem 0.375rem;
+}
+
+.hue-coord-row dt {
+	color: var(--lane-ink-3);
+	font-size: 0.6875rem;
+	line-height: 1.35;
+}
+
+.hue-coord-row dd {
+	display: flex;
+	align-items: center;
+	gap: 0.25rem;
+	margin: 0;
+}
+
+.hue-coord-value {
+	min-inline-size: 0;
+	overflow-wrap: anywhere;
+	color: var(--lane-ink);
+	font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+	font-size: 0.6875rem;
+	font-variant-numeric: tabular-nums;
+	/* One selectable run: the pair still copies where the API is gone. */
+	user-select: all;
+}
+
+.hue-coord-copy {
+	flex: none;
+	min-block-size: 1.5rem;
+	padding: 0 0.4375rem;
+	color: var(--accent-primary);
+	font: inherit;
+	font-size: 0.6875rem;
+	font-weight: 600;
+	background: var(--lane-card);
+	border: 1px solid var(--lane-rule-strong);
+	border-radius: 999px;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.hue-coord-copy:hover {
+	background: var(--lane-teal-tint);
+}
+
+.hue-coord-copy:focus-visible {
+	outline: 2px solid var(--focus-ring);
+	outline-offset: 1px;
+}
+
+.hue-coord-note,
+.hue-coord-where,
+.hue-coord-source,
+.hue-coord-status {
+	margin: 0;
+	font-size: 0.6875rem;
+	line-height: 1.4;
+}
+
+.hue-coord-note {
+	color: var(--lane-ink-3);
+}
+
+.hue-coord-where {
+	color: var(--lane-ink);
+}
+
+.hue-coord-source {
+	color: var(--lane-ink-3);
+}
+
+.hue-coord-status {
+	color: var(--lane-ink-3);
+}
+
+.hue-coord-status:empty {
+	display: none;
+}
+
+/* The live HUD: the format switch sits inside the pill, between the pair and
+   the copy button, so one tap changes what the next tap copies. */
+.hue-readout-mode {
+	min-block-size: 1.375rem;
+	padding: 0 0.3125rem;
+	color: var(--lane-ink);
+	font: inherit;
+	font-size: 0.625rem;
+	font-weight: 700;
+	font-variant-numeric: tabular-nums;
+	letter-spacing: 0.02em;
+	background: var(--lane-card);
+	border: 1px solid var(--lane-rule-strong);
+	border-radius: 999px;
+	cursor: pointer;
+}
+
+.hue-readout-mode[aria-pressed="true"] {
+	color: var(--lane-paper);
+	background: var(--lane-teal);
+	border-color: var(--lane-teal);
+}
+
+.hue-readout-mode:focus-visible {
+	outline: 2px solid var(--focus-ring);
+	outline-offset: 1px;
+}
+
+/* The camera's own scale, stated beside the pair rather than inside it: the
+   copied text stays a coordinate another map can read. */
+.hue-readout-zoom {
+	color: var(--lane-ink-3);
+	font-size: 0.625rem;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+/* A thumb, not a mouse: the phone keeps every control at 44 px. */
+@media (max-width: 63.999rem) {
+	.hue-coord-copy,
+	.hue-readout-mode {
+		min-block-size: 2.75rem;
+		min-inline-size: 2.75rem;
+	}
+}
