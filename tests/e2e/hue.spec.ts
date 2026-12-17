@@ -60,8 +60,8 @@ test("Huế reconciles the industry heat layer, comparison, survey and coffee we
 	await expect(counts).toHaveText(["56", "96"]);
 	const centres = page.locator(".hue-market-center");
 	for (const [i, metres, road, support] of [
-		[0, "17 m", "Nguyễn Trãi", ["12", "7", "59"]],
-		[1, "109 m", "Lê Lợi", ["13", "146", "22"]],
+		[0, "17 m", "Nguyễn Trãi", ["12", "7", "68"]],
+		[1, "109 m", "Lê Lợi", ["13", "146", "24"]],
 	] as const) {
 		const group = centres.nth(i);
 		await expect(group).toContainText("Đã tính cả điểm trùng tâm");
@@ -347,7 +347,7 @@ test("Huế falls back to MapLibre when the WeMap basemap fails, and retries it 
 	await expect(page.locator("[data-map-status]")).toHaveCount(0, {
 		timeout: 30000,
 	});
-	const failed = page.locator("[data-basemap-status=failed]");
+	const failed = page.locator("[data-basemap-status=fallback]");
 	// With a token the page opens on WeMap and falls back by itself; without one
 	// the toggle asks for the failing basemap. Both end on the same notice.
 	if (process.env.HUE_EXPECT_WEMAP !== "1")

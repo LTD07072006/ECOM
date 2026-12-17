@@ -380,9 +380,11 @@ test("Huế offers the map fallback and keeps keyboard search and lists usable w
 	await page.goto(`${base}/hue`);
 	const fallback = page.locator("[data-map-status=unsupported]");
 	await expect(fallback).toBeVisible({ timeout: 30000 });
-	await expect(fallback).toHaveText(
-		"Trình duyệt này không hỗ trợ bản đồ WebGL.",
+	await expect(fallback.locator("h2")).toHaveText(
+		"Trình duyệt này không vẽ được bản đồ WebGL",
 	);
+	await expect(fallback).toContainText("968");
+	await expect(fallback.getByRole("button", { name: "Thử lại" })).toBeVisible();
 
 	const search = page.locator("#hue-search");
 	const options = page.getByRole("listbox").getByRole("option");

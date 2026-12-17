@@ -1518,6 +1518,12 @@
 		overflow: hidden;
 		clip-path: inset(50%);
 	}
+	/* Reserve the second line before the four dataset counts arrive. */
+	.hue-hero-counts {
+		inline-size: 100%;
+		min-block-size: calc(2lh + 0.125rem);
+		align-content: start;
+	}
 	.hue-hero .hue-field-nav {
 		width: 100%;
 		gap: 0.25rem;
