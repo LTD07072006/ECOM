@@ -624,6 +624,7 @@ export function HueMap({
 						mode={mapMode}
 						onModeChange={changeMapMode}
 						local={basemap === "local" || basemapStatus !== "idle"}
+						localBuildings={engine === "maplibre"}
 						basemapStatus={
 							// Only 3D has something to explain when the vector is missing, so
 							// the strip stays compact in the other modes.

@@ -14,6 +14,7 @@ import {
 	loadHueBasemap,
 } from "./hue-basemap";
 import { hueWardExtrusionFeatures } from "./hue-map-modes";
+import { hueLocalContextLayerIds, installLocalContext } from "./local-context";
 import {
 	featuredLandmarkIds,
 	mapCompanyIconExpression,
@@ -2176,11 +2177,31 @@ export async function createWemapRenderer(
 		clearHover();
 	});
 
+	const applyRoadLabels = (visible: Record<Layer, boolean>) => {
+		if (engine !== "maplibre") return;
+		for (const id of [
+			hueLocalContextLayerIds.streetLabel,
+			hueLocalContextLayerIds.alleyLabel,
+		]) {
+			if (map.getLayer(id))
+				map.setLayoutProperty(
+					id,
+					"visibility",
+					visible.roads && labelsOn ? "visible" : "none",
+				);
+		}
+	};
 	const applyVisible = (visible: Record<Layer, boolean>) => {
+		applyRoadLabels(visible);
 		for (const [id, shown] of Object.entries(
 			wemapLayerVisibility(visible, labelsOn, currentPointMode),
 		)) {
-			map.setLayoutProperty(id, "visibility", shown ? "visible" : "none");
+			const duplicate = engine === "maplibre" && id === "hue-roads-label";
+			map.setLayoutProperty(
+				id,
+				"visibility",
+				shown && !duplicate ? "visible" : "none",
+			);
 		}
 	};
 
@@ -2401,6 +2422,10 @@ export async function createWemapRenderer(
 		// Dependent layers first: a building block reads a basemap source.
 		dropLayers(extrusionLayers);
 		dropLayers(basemapLayers);
+		if (engine === "maplibre") {
+			installLocalContext(map, basemapMode);
+			applyRoadLabels(currentVisible);
+		}
 		const plan = hueBasemapPlan(basemapKind, basemapMode, basemapStyle);
 		map.setPaintProperty(
 			"hue-background",

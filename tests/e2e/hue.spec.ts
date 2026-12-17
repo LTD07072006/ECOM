@@ -130,6 +130,10 @@ test("Huế replays a two-centre coffee survey in a fresh mobile context", async
 	const requests: URL[] = [];
 	page.on("request", (request) => {
 		const url = new URL(request.url());
+		if (/^\/hue\/local\/(water|buildings)\.geojson$/.test(url.pathname)) {
+			expect(url.origin).toBe(new URL(base).origin);
+			return;
+		}
 		if (url.pathname.endsWith(".geojson")) requests.push(url);
 	});
 	await page.goto(`${base}/hue`);
