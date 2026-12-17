@@ -557,7 +557,9 @@ test("Each one-tap chip narrows the drawn points to its own set", async ({
 
 	// The heat legend states the number of points the canvas is drawing, which is
 	// the chip's own subset — the point of the chip is that it repaints the map.
+	await page.locator(".hue-rail-fold").click();
 	await page.locator("#hue-mode").selectOption("heat");
+	await page.locator(".hue-rail-fold").click();
 	const drawn = page.locator(".hue-market-panel [role=status]").first();
 	await expect(drawn).toContainText("Đang vẽ 1.750 điểm");
 

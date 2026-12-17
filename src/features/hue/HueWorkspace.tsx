@@ -655,7 +655,6 @@ export function HueWorkspace({
 		setDeckFilter({ group: null, kind: null });
 		chips.clear();
 		setJumpPoint(null);
-		setPrivateCamera(false);
 		setSelection(null);
 		setWardFilters(initialWards);
 		setRoadFilters(initialRoads);
@@ -668,11 +667,13 @@ export function HueWorkspace({
 		setRadiusKm(null);
 		setFitRequest(null);
 		const bounds = wemapCityBounds(collections);
-		if (map && bounds)
+		if (map && bounds) {
 			map.fitBounds(wemapFitOptions(bounds).bounds as never, {
 				duration: 0,
 				padding: 24,
 			});
+			setPrivateCamera(false);
+		}
 	}
 	const locate = useCallback(
 		(next: Selection) => {

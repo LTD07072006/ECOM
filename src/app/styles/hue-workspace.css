@@ -754,6 +754,7 @@
 	text-align: center;
 }
 
+.hue-road-radii,
 .hue-tools {
 	display: flex;
 	flex-wrap: wrap;
@@ -763,9 +764,10 @@
 	color: var(--lane-ink-2);
 	font-size: 0.75rem;
 }
-.hue-tools span {
+.hue-tools > span {
 	margin-inline-end: auto;
 }
+.hue-road-radii button,
 .hue-tools button {
 	min-height: var(--control-minor);
 	min-width: var(--control-minor);
@@ -776,6 +778,7 @@
 	background: var(--lane-card);
 	cursor: pointer;
 }
+.hue-road-radii button:hover,
 .hue-tools button:hover {
 	background: var(--lane-teal-tint);
 }
