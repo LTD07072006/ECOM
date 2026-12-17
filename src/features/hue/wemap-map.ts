@@ -497,6 +497,53 @@ export function hueEngineFallback(options: {
 }
 
 /**
+ * Critique 4.4: the one state line a degraded canvas shows. A canvas that never
+ * drew cannot also be loading a basemap, so the WeMap line waits until the map
+ * is drawing; the WebGL and failure lines carry a retry and point at the point
+ * table, which reads the same layers without WebGL.
+ */
+export type HueCanvasStatus = "loading" | "ready" | "unsupported" | "error";
+export type HueBasemapStatus = "idle" | "loading" | "failed";
+
+export function hueMapNotice(options: {
+	status: HueCanvasStatus;
+	basemap: Basemap;
+	basemapStatus: HueBasemapStatus;
+	fellBack: boolean;
+}): {
+	canvas: Exclude<HueCanvasStatus, "ready"> | null;
+	basemap: "loading" | "failed" | "fallback" | null;
+	/** A mount that can be re-run without leaving the page. */
+	retry: boolean;
+	/** The point table below the canvas still reads the loaded layers. */
+	table: boolean;
+} {
+	const quiet = {
+		canvas: null,
+		basemap: null,
+		retry: false,
+		table: false,
+	} as const;
+	if (options.status !== "ready")
+		return {
+			canvas: options.status,
+			basemap: null,
+			retry: options.status !== "loading",
+			table: options.status !== "loading",
+		};
+	if (options.fellBack) return { ...quiet, basemap: "fallback" as const };
+	if (options.basemap !== "wemap" || options.basemapStatus === "idle")
+		return quiet;
+	return {
+		...quiet,
+		basemap:
+			options.basemapStatus === "failed"
+				? ("failed" as const)
+				: ("loading" as const),
+	};
+}
+
+/**
  * §5.1: which detailed place names draw, on either engine. The local context's
  * street and alley names start earlier and cover the kiệt/ngõ, so they replace
  * the single `hue-roads-label` instead of doubling it — the SDK basemap drops

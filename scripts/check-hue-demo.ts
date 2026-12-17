@@ -11,19 +11,33 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { financeReadout } from "../src/features/hue/compare-finance";
+import { industryCounts } from "../src/features/hue/competition";
+import { matchesMarketCategory } from "../src/features/hue/market-categories";
 import type { Data } from "../src/features/hue/model";
+import { poiGroup, pointProperties } from "../src/features/hue/points";
 import {
 	marketGaps,
 	type Sector,
 	type SitePin,
 	scoreSites,
 } from "../src/features/hue/site-score";
+import { atlasRows, atlasValue } from "../src/features/hue/studies/atlas-data";
+import {
+	allSources,
+	centerCensus,
+	defaultSources,
+} from "../src/features/hue/studies/customers-analysis";
+import { fieldCorridors } from "../src/features/hue/studies/fieldwork-corridor";
+import { heritageFacets } from "../src/features/hue/studies/heritage-study";
 
 const root = join(import.meta.dir, "..");
 const deckPath = join(root, "docs/qa/hue-demo.html");
 
 const failures: string[] = [];
+let compared = 0;
 function check(ok: boolean, message: string): void {
+	compared += 1;
 	if (ok) console.log(`  ok   ${message}`);
 	else {
 		failures.push(message);
@@ -307,10 +321,302 @@ check(
 	"a zero row is amber, not grey and not a tint",
 );
 
+/* ------------------------------------------------- the six-page defence route */
+
+/*
+ * The 7-minute journey quotes one figure per page. Every one of them is
+ * recomputed here from `public/hue/`, so a slide cannot drift from the layers
+ * even though the prose is written by hand.
+ */
+console.log("\nsix-page route");
+
+const routePoi = data.pois?.features ?? [];
+
+const byKindCount = (categories: readonly string[]) =>
+	routePoi.filter((feature) =>
+		matchesMarketCategory(pointProperties(feature).kind, categories),
+	);
+const namedPoints = (features: readonly GeoJSON.Feature[]) =>
+	features.filter(
+		(feature) => String(pointProperties(feature).name ?? "") !== "",
+	);
+
+const cafe = byKindCount(["cafe"]);
+const restaurant = byKindCount(["restaurant"]);
+const hotel = byKindCount(["hotel"]);
+const tourismCategory = byKindCount(["tourism"]);
+const tourismGroup = routePoi.filter(
+	(feature) => poiGroup(pointProperties(feature).kind) === "tourism",
+);
+for (const [key, features] of [
+	["cafe", cafe],
+	["restaurant", restaurant],
+	["hotel", hotel],
+	["tourism", tourismCategory],
+] as const) {
+	const row = industryCounts(data).find((entry) => entry.key === key);
+	check(
+		row?.count === features.length,
+		`${key}: industryCounts equals the category filter (${features.length})`,
+	);
+}
+check(
+	namedPoints(cafe).length === 235 && cafe.length === 318,
+	"the map shows 235 named cafés of 318 counted",
+);
+check(
+	namedPoints(restaurant).length === 293 && restaurant.length === 407,
+	"the map shows 293 named restaurants of 407 counted",
+);
+check(
+	namedPoints(hotel).length === 127 && hotel.length === 151,
+	"the map shows 127 named hotels of 151 counted",
+);
+check(
+	namedPoints(tourismCategory).length === 109 && tourismCategory.length === 262,
+	"the map shows 109 named tourism points of 262 counted",
+);
+
+/* 21 versus 20 is a predicate difference, not a rounding error */
+const mot = { lon: 107.5983449, lat: 16.4695754 };
+const chanCau = { lon: 107.5616013, lat: 16.4539007 };
+const censusAt = (
+	center: { lon: number; lat: number },
+	sources: typeof allSources,
+) => centerCensus(data, "cafe", center, 1, sources);
+const motAll = censusAt(mot, allSources);
+const chanAll = censusAt(chanCau, allSources);
+const motDefault = censusAt(mot, defaultSources);
+const sum = (counts: Record<string, number>) =>
+	Object.values(counts).reduce((total, value) => total + value, 0);
+check(
+	chanAll.counts.industry === 2 &&
+		chanAll.counts.lodging === 8 &&
+		chanAll.counts.education === 0 &&
+		chanAll.counts.heritage === 1 &&
+		sum(chanAll.counts) === 11,
+	"Chân Cầu counts 2 + 8 + 0 + 1 = 11 with all four sources",
+);
+check(
+	motAll.counts.industry === 81 &&
+		motAll.counts.lodging === 147 &&
+		motAll.counts.education === 13 &&
+		motAll.counts.heritage === 21 &&
+		sum(motAll.counts) === 262 &&
+		motAll.named === 205,
+	"Mọt counts 81 + 147 + 13 + 21 = 262 with all four sources, 205 named",
+);
+check(
+	motDefault.counts.industry === 81 && sum(motDefault.counts) === 81,
+	"the toggled map draws 81 pins around Mọt by default",
+);
+check(
+	html.includes("2 + 8 + 0 + 1 = 11") &&
+		html.includes("81 + 147 + 13 + 21 = 262"),
+	"the deck prints both census equations",
+);
+
+const tourismInMot = tourismCategory.filter((feature) => {
+	const coordinates =
+		feature.geometry?.type === "Point" ? feature.geometry.coordinates : null;
+	if (!coordinates) return false;
+	const lat = Number(coordinates[1]);
+	const lon = Number(coordinates[0]);
+	return Math.hypot((lat - mot.lat) * 111.32, (lon - mot.lon) * 106.6) <= 1;
+});
+check(
+	tourismInMot.length === 21,
+	`Mọt 1 km holds 21 market-category tourism points (actual ${tourismInMot.length})`,
+);
+const onlyDifference = tourismInMot.filter(
+	(feature) => poiGroup(pointProperties(feature).kind) !== "tourism",
+);
+check(
+	onlyDifference.length === 1 &&
+		pointProperties(onlyDifference[0]).id === "way/118540998" &&
+		pointProperties(onlyDifference[0]).kind === "museum",
+	"the single difference is way/118540998, a museum",
+);
+check(
+	tourismCategory.length - tourismGroup.length === 26,
+	`category and group tourism differ by 26 points (actual ${tourismCategory.length - tourismGroup.length})`,
+);
+
+/* two population sources, no conversion */
+const profilePopulation = 1432986;
+const profileArea = 4947.14;
+const yearbookPopulation = 1190336;
+const yearbookArea = 4947.11;
+const gap = profilePopulation - yearbookPopulation;
+const gapPercent = (gap / yearbookPopulation) * 100;
+const mixedDensity = profilePopulation / profileArea;
+check(
+	gap === 242650 &&
+		Math.abs(gapPercent - 20.39) < 0.005 &&
+		Math.abs(mixedDensity - 289.66) < 0.005,
+	"the population gap is 242.650 people, +20,39%, mixed density 289,66",
+);
+check(
+	Math.abs(yearbookPopulation / yearbookArea - 240.6) < 0.05,
+	"the yearbook density is 240,6 people per km²",
+);
+const R = 6371.0088;
+const ringArea = (ring: number[][]) => {
+	let total = 0;
+	for (let index = 0; index < ring.length - 1; index += 1) {
+		const [lon1, lat1] = ring[index];
+		const [lon2, lat2] = ring[index + 1];
+		total +=
+			((((lon2 - lon1) * Math.PI) / 180) *
+				(Math.sin((lat1 * Math.PI) / 180) + Math.sin((lat2 * Math.PI) / 180))) /
+			2;
+	}
+	return Math.abs(total) * R * R;
+};
+const geometryArea = (geometry: GeoJSON.Geometry | null): number => {
+	if (geometry === null) return 0;
+	if (geometry.type === "Polygon")
+		return ringArea((geometry.coordinates[0] ?? []) as number[][]);
+	if (geometry.type === "MultiPolygon")
+		return geometry.coordinates.reduce(
+			(total, polygon) => total + ringArea((polygon[0] ?? []) as number[][]),
+			0,
+		);
+	return 0;
+};
+const wardArea = (data.wards?.features ?? []).reduce(
+	(total, feature) => total + geometryArea(feature.geometry),
+	0,
+);
+check(
+	Math.abs(wardArea - 4838.3) < 0.5 &&
+		Math.abs(yearbookArea - wardArea - 108.8) < 0.5 &&
+		Math.abs((1 - wardArea / yearbookArea) * 100 - 2.2) < 0.05,
+	"the OCHA geometry covers 4.838,3 km², 108,8 km² below the yearbook (-2,20%)",
+);
+
+/* the atlas row the deck quotes */
+const atlas = atlasRows(data);
+const thuanHoa = atlas.find((row) => row.code === "19789");
+const phuXuan = atlas.find((row) => row.code === "19753");
+const density = (row: typeof thuanHoa) =>
+	row?.areaKm2 ? Math.round((row.population ?? 0) / row.areaKm2) : 0;
+const alley = (row: typeof thuanHoa) =>
+	atlasValue(row as never, "alleyDensity");
+const fixed2 = (value: number | null | undefined) =>
+	value === null || value === undefined
+		? ""
+		: value.toFixed(2).replace(".", ",");
+check(
+	thuanHoa?.population === 98923 &&
+		thuanHoa.areaKm2 === 7.57 &&
+		density(thuanHoa) === 13068 &&
+		fixed2(alley(thuanHoa)) === "1,50" &&
+		thuanHoa.companies === 235 &&
+		thuanHoa.pois === 977,
+	"Thuận Hóa: 98.923 · 7,57 km² · 13.068 · 1,50 · 235 · 977",
+);
+check(
+	phuXuan?.population === 130247 &&
+		density(phuXuan) === 12548 &&
+		fixed2(alley(phuXuan)) === "0,43",
+	"Phú Xuân: 130.247 · 12.548 · 0,43",
+);
+for (const value of ["98.923", "13.068", "1,50", "130.247", "12.548", "0,43"])
+	check(html.includes(value), `the deck shows ${value}`);
+
+/* the 500-million inputs, typed exactly as the deck prints them */
+const demoFinance = {
+	rent: 15_000_000,
+	fitOut: 300_000_000,
+	payroll: 20_000_000,
+	utilities: 5_000_000,
+	operations: 5_000_000,
+	price: 45_000,
+	variableCost: 18_000,
+	days: 30,
+	orders: 90,
+};
+const base = financeReadout(demoFinance);
+const scenario = (orders: number) => financeReadout({ ...demoFinance, orders });
+check(
+	base.usable &&
+		base.monthlyFixed === 45_000_000 &&
+		base.contribution === 27_000 &&
+		base.breakEvenPerDay === 56,
+	"the typed assumptions break even at 56 orders a day",
+);
+check(
+	base.surplusMonth === 27_900_000 &&
+		base.maxRent === 42_900_000 &&
+		Math.abs((base.paybackMonths ?? 0) - 10.75) < 0.005,
+	"90 orders a day leaves 27,9 triệu and pays the fit-out back in 10,75 months",
+);
+check(
+	scenario(60).surplusMonth === 3_600_000 &&
+		scenario(120).surplusMonth === 52_200_000,
+	"60 and 120 orders a day move the surplus, not the method",
+);
+for (const value of [
+	"45 triệu",
+	"56 đơn/ngày",
+	"27,9 triệu",
+	"42,9 triệu",
+	"10,75",
+])
+	check(html.includes(value), `the deck shows ${value}`);
+
+/* fieldwork and heritage */
+const corridors = fieldCorridors(data);
+const truongTien = corridors.find((corridor) =>
+	(corridor.name ?? "").includes("Trường Tiền"),
+);
+check(
+	corridors.length === 5 &&
+		Math.round((truongTien?.spanKm ?? 0) * 1000) === 521 &&
+		truongTien?.north?.poiTotal === 24 &&
+		truongTien?.north?.poiNamed === 17 &&
+		truongTien?.south?.poiTotal === 48 &&
+		truongTien?.south?.poiNamed === 27,
+	"Cầu Trường Tiền spans 521 m with 24 (17 named) and 48 (27 named) points",
+);
+for (const value of ["521 m", "24 (17 tên)", "48 (27 tên)"])
+	check(html.includes(value), `the deck shows ${value}`);
+
+const ngoMon = routePoi.find(
+	(feature) => pointProperties(feature).id === "way/172657562",
+);
+const ngoCoordinates =
+	ngoMon?.geometry?.type === "Point" ? ngoMon.geometry.coordinates : null;
+if (!ngoCoordinates)
+	throw new Error("Ngọ Môn way/172657562 is missing from pois.geojson");
+const facets = heritageFacets(
+	data,
+	{ lon: Number(ngoCoordinates[0]), lat: Number(ngoCoordinates[1]) },
+	2,
+);
+const inside = (id: string) => facets.find((facet) => facet.id === id)?.inside;
+check(
+	inside("sights") === 6 &&
+		inside("tourism") === 246 &&
+		inside("foods") === 528 &&
+		inside("crafts") === 1,
+	"Ngọ Môn 2 km: 6 sights, 246 tourism and lodging, 528 food, 1 craft",
+);
+for (const value of ["6 · 246 · 528 · 1", "246", "528"])
+	check(html.includes(value), `the deck shows ${value}`);
+
+/* the deck title carries the route, not the old three-café demo */
+check(
+	/<h1>500 triệu đồng, một quán cà phê: sáu trang, bảy phút<\/h1>/.test(html),
+	"the title names the 500-million six-page route",
+);
+check(html.includes("Kịch bản 7 phút"), "the script slide is seven minutes");
+
 /* ------------------------------------------------------------------ report */
 
 console.log(
-	`\n${failures.length ? "FAILED" : "PASS"}: ${failures.length} failure(s), ${expected.length + statStrings.length + gapFigures.length} figures compared`,
+	`\n${failures.length ? "FAILED" : "PASS"}: ${failures.length} failure(s), ${compared} checks compared`,
 );
 if (failures.length) {
 	for (const failure of failures) console.log(`  - ${failure}`);

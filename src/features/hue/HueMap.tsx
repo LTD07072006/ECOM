@@ -36,6 +36,7 @@ import {
 	hueEngineFallback,
 	hueInitialBasemap,
 	hueMapEngine,
+	hueMapNotice,
 	type WemapCamera,
 	type WemapHit,
 	type WemapRenderer,
@@ -81,7 +82,11 @@ const copy = {
 			"Chưa tải được WeMap. Bản đồ đang dùng MapLibre nội bộ, đủ đường, phường và tên phố.",
 		loading: "Đang dựng bản đồ…",
 		unsupported: "Trình duyệt này không hỗ trợ bản đồ WebGL.",
+		unsupportedHint:
+			"Bật tăng tốc phần cứng trong cài đặt trình duyệt rồi thử lại. Bảng điểm bên dưới vẫn đọc dữ liệu đã tải.",
 		error: "Không dựng được bản đồ. Bạn vẫn có thể tìm kiếm và xem chi tiết.",
+		errorHint:
+			"Bảng điểm bên dưới vẫn đọc dữ liệu đã tải; chỗ thiếu hiện trống, không phải 0.",
 		hoverHint: "Rê chuột lên phường, xã để xem nhanh số liệu.",
 		population: "Dân số hồ sơ",
 		area: "Diện tích",
@@ -128,7 +133,11 @@ const copy = {
 			"WeMap did not load. The map is using the built-in MapLibre engine, with its roads, wards and street names.",
 		loading: "Building the map…",
 		unsupported: "This browser cannot draw WebGL maps.",
+		unsupportedHint:
+			"Turn on hardware acceleration in the browser settings, then retry. The point table below still reads the loaded layers.",
 		error: "The map could not start. Search and the detail panel still work.",
+		errorHint:
+			"The point table below still reads the loaded layers; a missing value stays blank, never 0.",
 		hoverHint: "Hover a ward to see quick figures.",
 		population: "Profile population",
 		area: "Area",
@@ -277,6 +286,8 @@ export function HueMap({
 	// belongs to an engine, so the new renderer still receives every effect.
 	const [readyEngine, setReadyEngine] = useState<MapEngine | null>(null);
 	const [loadStatus, setStatus] = useState<Status>("loading");
+	/** A retry re-runs the mount instead of leaving a spinner that never ends. */
+	const [attempt, setAttempt] = useState(0);
 	const [labels, setLabels] = useState(true);
 	// §5.1: a server token opens every page on the real WeMap SDK, the general
 	// one included; without one the general page opens on local MapLibre.
@@ -311,6 +322,11 @@ export function HueMap({
 		setFellBack(false);
 		setBasemapStatus("loading");
 		setBasemap("wemap");
+	}, []);
+	/** Critique 4.4: the same canvas, mounted again, after the browser or host changed. */
+	const retryMap = useCallback(() => {
+		setStatus("loading");
+		setAttempt((count) => count + 1);
 	}, []);
 	/**
 	 * The mode switcher of §2.3: uncontrolled by default, so the map works on its
@@ -414,6 +430,8 @@ export function HueMap({
 	useEffect(() => {
 		const element = surface.current;
 		if (!element) return;
+		// A retry mounts the same engine again: the nonce is read so this effect re-runs.
+		void attempt;
 		let cancelled = false;
 		let observer: ResizeObserver | undefined;
 		let instance: WemapRenderer | null = null;
@@ -508,7 +526,7 @@ export function HueMap({
 			setHover(null);
 			setOverlap(null);
 		};
-	}, [engine, fallBackToLocal, hit, hovered, heritageTheme]);
+	}, [attempt, engine, fallBackToLocal, hit, hovered, heritageTheme]);
 
 	useEffect(() => {
 		renderer.current?.setData(data);
@@ -698,8 +716,20 @@ export function HueMap({
 		}
 	};
 
-	const fallbackText = status === "ready" ? null : text[status];
-	const showFallback = fallbackText !== null;
+	const notice = hueMapNotice({ status, basemap, basemapStatus, fellBack });
+	const fallbackText = notice.canvas === null ? null : text[notice.canvas];
+	const fallbackHint =
+		notice.canvas === "unsupported"
+			? text.unsupportedHint
+			: notice.canvas === "error"
+				? text.errorHint
+				: null;
+	/** One label per basemap notice; a notice never renders without its line. */
+	const basemapText = {
+		loading: text.basemapLoading,
+		failed: text.basemapFailed,
+		fallback: text.basemapFallback,
+	} as const;
 	/** The mode strip needs a live SDK map; the switch and the retry stay below. */
 	const showModes = status === "ready";
 	const attribution = hueMapCredits({
@@ -811,13 +841,12 @@ export function HueMap({
 				) : null}
 				<div
 					ref={surface}
-					aria-hidden={showFallback}
+					aria-hidden={notice.canvas !== null}
 					style={{
 						position: "absolute",
 						inset: 0,
-						// Google draws the basemap beneath, so this canvas keeps only its data.
 						background: googleActive ? "transparent" : "var(--lane-paper)",
-						opacity: showFallback ? 0 : 1,
+						opacity: notice.canvas === null ? 1 : 0,
 					}}
 				/>
 				{children}
@@ -983,8 +1012,8 @@ export function HueMap({
 					</ul>
 				</div>
 			) : null}
-			{showFallback && (
-				<p
+			{fallbackText !== null && (
+				<div
 					role="status"
 					aria-live="polite"
 					style={{
@@ -999,13 +1028,23 @@ export function HueMap({
 					}}
 					data-map-status={status}
 				>
-					{fallbackText}
-				</p>
+					<p style={{ margin: 0 }}>{fallbackText}</p>
+					{fallbackHint !== null ? (
+						<p style={{ margin: "0.35rem 0 0", fontSize: "0.8rem" }}>
+							{fallbackHint}
+						</p>
+					) : null}
+					{notice.retry ? (
+						<button type="button" className="hue-retry" onClick={retryMap}>
+							{text.retry}
+						</button>
+					) : null}
+				</div>
 			)}
-			{basemap === "wemap" && basemapStatus !== "idle" ? (
+			{notice.basemap !== null && (
 				<p
 					role="status"
-					data-basemap-status={basemapStatus}
+					data-basemap-status={notice.basemap}
 					style={{
 						display: "flex",
 						alignItems: "center",
@@ -1016,10 +1055,12 @@ export function HueMap({
 						color: "var(--lane-ink-2)",
 					}}
 				>
-					{basemapStatus === "failed"
-						? text.basemapFailed
-						: text.basemapLoading}
-					{basemapStatus === "failed" ? (
+					<span>{basemapText[notice.basemap]}</span>
+					{notice.basemap === "fallback" ? (
+						<button type="button" className="hue-retry" onClick={retryWemap}>
+							{text.retryWemap}
+						</button>
+					) : (
 						<button
 							type="button"
 							className="hue-retry"
@@ -1027,29 +1068,9 @@ export function HueMap({
 						>
 							{text.retry}
 						</button>
-					) : null}
+					)}
 				</p>
-			) : null}
-			{fellBack ? (
-				<p
-					role="status"
-					data-basemap-status="failed"
-					style={{
-						display: "flex",
-						alignItems: "center",
-						gap: "0.5rem",
-						margin: 0,
-						padding: "0.25rem 0.5rem",
-						fontSize: "0.75rem",
-						color: "var(--lane-ink-2)",
-					}}
-				>
-					<span>{text.basemapFallback}</span>
-					<button type="button" className="hue-retry" onClick={retryWemap}>
-						{text.retryWemap}
-					</button>
-				</p>
-			) : null}
+			)}
 			<p className="hue-map-credits">
 				{attribution.map((link) => (
 					<a key={link.href} href={link.href} target="_blank" rel="noreferrer">
