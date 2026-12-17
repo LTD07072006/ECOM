@@ -63,6 +63,13 @@ export type WorkspaceCopy = {
 		handle: string;
 		sizes: Record<SheetSize, string>;
 	};
+	readout: {
+		center: string;
+		cursor: string;
+		axis: string;
+		copy: string;
+		copied: string;
+	};
 	sources: {
 		heading: string;
 		items: FooterItem[];
@@ -133,6 +140,14 @@ const vi: WorkspaceCopy = {
 			half: "Một nửa",
 			full: "Toàn màn hình",
 		},
+	},
+	// The readout is pasted into other maps, so the axes are named outright.
+	readout: {
+		center: "Tâm bản đồ",
+		cursor: "Con trỏ",
+		axis: "Vĩ độ {lat}, kinh độ {lon}",
+		copy: "Sao chép",
+		copied: "Đã chép tọa độ",
 	},
 	sources: {
 		heading: "Nguồn, giấy phép và giới hạn",
@@ -266,6 +281,13 @@ const en: WorkspaceCopy = {
 			half: "Half height",
 			full: "Full height",
 		},
+	},
+	readout: {
+		center: "Map centre",
+		cursor: "Cursor",
+		axis: "Latitude {lat}, longitude {lon}",
+		copy: "Copy",
+		copied: "Coordinates copied",
 	},
 	sources: {
 		heading: "Sources, licences and limits",

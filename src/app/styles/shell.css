@@ -54,6 +54,50 @@
 	border-top: 3px solid var(--accent-teal);
 }
 
+/* Map-first routes (`/hue`) pay less chrome: the frame under the header is the
+   product, and the tab row still names every destination. Desktop only — a
+   phone keeps its full-height disclosure and 44 px actions. */
+@media (min-width: 64rem) {
+	.site-header[data-compact] .site-header-top {
+		padding-block: 0.2rem;
+	}
+
+	.site-header[data-compact] .site-brand {
+		min-height: 30px;
+		font-size: 0.875rem;
+	}
+
+	.site-header[data-compact] .site-nav .site-nav-link {
+		min-height: 32px;
+	}
+
+	.site-header[data-compact] .site-header-actions > .btn-cta,
+	.site-header[data-compact] .locale-switcher select {
+		min-height: 34px;
+	}
+}
+
+/* Wide screens spend one row on the whole header: brand, actions, then the six
+   destinations. The map-first page pays 42 px of shell, not 99. */
+@media (min-width: 75rem) {
+	.site-header[data-compact] .site-header-inner {
+		display: flex;
+		align-items: center;
+		gap: var(--space-4);
+	}
+
+	.site-header[data-compact] .site-header-top {
+		flex: 0 1 auto;
+		padding-block: 0;
+	}
+
+	.site-header[data-compact] .site-nav--bar {
+		flex: 1 1 auto;
+		justify-content: flex-end;
+		border-top: 0;
+	}
+}
+
 .site-header-inner {
 	width: min(100%, var(--shell-width));
 	margin-inline: auto;

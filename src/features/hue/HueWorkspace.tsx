@@ -21,6 +21,7 @@ import {
 import { FieldPanel } from "./FieldPanel";
 import { HueDirections } from "./HueDirections";
 import { HueMap, MarketLegend } from "./HueMap";
+import { HueMapReadout } from "./HueMapReadout";
 import { HueSearch } from "./HueSearch";
 import { HueStoryTour } from "./HueStoryTour";
 import { HueTools } from "./HueTools";
@@ -258,6 +259,26 @@ export function HueWorkspace({
 	const [selection, setSelection] = useState<Selection | null>(null);
 	const [namedAlleyOnly, setNamedAlleyOnly] = useState(false);
 	const [map, setMap] = useState<WemapMap | null>(null);
+	// The frame is sized from the chrome that actually sits above it: a measured
+	// top beats a rem guess, so no part of the canvas hangs below the fold.
+	const stage = useRef<HTMLDivElement>(null);
+	useEffect(() => {
+		const element = stage.current;
+		if (!element) return;
+		const measure = () => {
+			const top = element.getBoundingClientRect().top + window.scrollY;
+			element.style.setProperty("--hue-stage-top", `${Math.round(top)}px`);
+		};
+		measure();
+		const observer = new ResizeObserver(measure);
+		const hero = document.querySelector(".hue-hero");
+		if (hero) observer.observe(hero);
+		window.addEventListener("resize", measure);
+		return () => {
+			observer.disconnect();
+			window.removeEventListener("resize", measure);
+		};
+	}, []);
 
 	// HUE §4.2 — the tour and the directions panel own the map mode and the one
 	// line the page draws. A running tour paints its frames into `tourView`, a
@@ -329,6 +350,8 @@ export function HueWorkspace({
 	);
 	// Phone sheet size; ignored above 60rem, where the detail is a side column.
 	const [sheet, setSheet] = useState<SheetSize>("half");
+	// The rail folds to a 44 px strip on request, so the map can take the column.
+	const [railFolded, setRailFolded] = useState(false);
 
 	const [pointFilters, setPointFilters] = useState(initialPoints);
 	const [wardFilters, setWardFilters] = useState(initialWards);
@@ -756,8 +779,26 @@ export function HueWorkspace({
 				className="hue-layout"
 				data-field={field}
 				data-placing={work.placing}
+				data-rail={railFolded ? "folded" : "open"}
 			>
 				<form className="hue-rail" onSubmit={(event) => event.preventDefault()}>
+					<button
+						type="button"
+						className="hue-rail-fold"
+						aria-expanded={!railFolded}
+						onClick={() => setRailFolded(!railFolded)}
+					>
+						<span aria-hidden="true" className="hue-rail-fold-glyph">
+							{railFolded ? "»" : "«"}
+						</span>
+						{railFolded
+							? vi
+								? "Mở bảng lọc"
+								: "Show filters"
+							: vi
+								? "Thu gọn bảng lọc"
+								: "Fold filters"}
+					</button>
 					{field && (
 						<div className="hue-panel hue-field-controls">
 							<p className="hue-hint">
@@ -1024,7 +1065,7 @@ export function HueWorkspace({
 					</div>
 				</form>
 
-				<div className="hue-stage" data-map-mode={mapMode}>
+				<div className="hue-stage" data-map-mode={mapMode} ref={stage}>
 					<div className="hue-map">
 						{datasetOrder.every((key) => loads[key]?.status === "failed") ? (
 							<p className="hue-map-empty">{copy.files.emptyMap}</p>
@@ -1074,6 +1115,7 @@ export function HueWorkspace({
 										/>
 									</details>
 								)}
+								<HueMapReadout map={map} locale={locale} />
 								{cornerTools && (
 									<div className="hue-route-tools">
 										{field ? (
