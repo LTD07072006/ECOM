@@ -113,7 +113,8 @@ try {
 	});
 	const firstSlide = await page.locator("section.slide h1").first().innerText();
 	check(
-		firstSlide.includes("Huế"),
+		(await page.title()).includes("Huế") &&
+			firstSlide === "500 triệu đồng, một quán cà phê: sáu trang, bảy phút",
 		`the deck renders its title (${firstSlide})`,
 	);
 	await page.screenshot({
