@@ -27,8 +27,8 @@ import { HuePointTable } from "./HuePointTable";
 import { HueSearch } from "./HueSearch";
 import { HueStoryTour } from "./HueStoryTour";
 import { HueTools } from "./HueTools";
-import type { HueMapMode } from "./hue-basemap";
 import { filterCompanyKind, filterPoiGroup } from "./hue-analytics";
+import type { HueMapMode } from "./hue-basemap";
 import { HueDetailPanel } from "./hue-detail-panel";
 import { drawJumpPin } from "./hue-jump-pin";
 import {
@@ -78,8 +78,8 @@ import { type FieldMode, useFieldwork } from "./useFieldwork";
 import { useHueQuickFilters } from "./useHueQuickFilters";
 import { useHueShare } from "./useHueShare";
 import { WardAnalysis } from "./WardAnalysis";
-import { wardSelection } from "./ward-analysis";
 import { WardControls } from "./WardControls";
+import { wardSelection } from "./ward-analysis";
 import { initialWards, wardView } from "./wards";
 import {
 	type WemapMap,
@@ -271,6 +271,7 @@ export function HueWorkspace({
 	const [map, setMap] = useState<WemapMap | null>(null);
 	// §4.4: the point a pasted coordinate landed on. Never stored, never shared.
 	const [jumpPoint, setJumpPoint] = useState<Coordinates | null>(null);
+	const [privateCamera, setPrivateCamera] = useState(false);
 	// The frame is sized from the chrome that actually sits above it: a measured
 	// top beats a rem guess, so no part of the canvas hangs below the fold.
 	const stage = useRef<HTMLDivElement>(null);
@@ -352,6 +353,14 @@ export function HueWorkspace({
 	// One temporary pin for the last pasted coordinate; the next paste replaces it.
 	useEffect(() => {
 		drawJumpPin(map, jumpPoint);
+		if (map && jumpPoint)
+			map.flyTo({
+				center: [jumpPoint.lon, jumpPoint.lat],
+				zoom: Math.max(map.getZoom(), 15),
+				duration: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+					? 0
+					: 650,
+			});
 	}, [map, jumpPoint]);
 	// The renderer fits the city as soon as its boundaries land, so the circle is
 	// only framed once they are here; otherwise that later fit would win.
@@ -494,6 +503,7 @@ export function HueWorkspace({
 	);
 	const share = useHueShare({
 		map,
+		privateCamera,
 		data: namedCollections,
 		state: {
 			visible,
@@ -649,18 +659,13 @@ export function HueWorkspace({
 	 * temporary pin there. The search box already named the ward and the nearest
 	 * points, so this only moves the camera and paints the pin.
 	 */
-	const jumpTo = useCallback(
-		(point: Coordinates) => {
-			setJumpPoint(point);
-			if (map)
-				map.jumpTo({
-					center: [point.lon, point.lat],
-					zoom: Math.max(map.getZoom(), 15),
-				} as never);
-			document.querySelector(".hue-stage")?.scrollIntoView({ block: "center" });
-		},
-		[map],
-	);
+	const jumpTo = useCallback((point: Coordinates | null) => {
+		setJumpPoint(point);
+		if (!point) return;
+		setPrivateCamera(true);
+		setSelection(null);
+		document.querySelector(".hue-stage")?.scrollIntoView({ block: "center" });
+	}, []);
 	/**
 	 * A ward picked in the analytics deck: its polygon becomes the selection, the
 	 * camera frames it and the page scrolls back up to the map. Nothing else is
@@ -1175,8 +1180,16 @@ export function HueWorkspace({
 									visible={shown}
 									onSelect={selectFeature}
 									onJump={jumpTo}
+									jumpData={collections}
 									filter={field ? undefined : chips.filter}
-									onFilter={field ? undefined : chips.select}
+									onFilter={
+										field
+											? undefined
+											: (next) => {
+													setDeckFilter({ group: null, kind: null });
+													chips.select(next);
+												}
+									}
 									showChips={!field}
 								/>
 								{!field && (
@@ -1339,14 +1352,29 @@ export function HueWorkspace({
 					circle={collections}
 					center={effectiveCenters[effectiveCenters.length - 1] ?? null}
 					radiusKm={radius}
+					selectedWard={
+						selection?.dataset === "wards"
+							? selection.feature.properties?.code
+							: selection?.feature.properties?.ward
+					}
 					poiGroup={deckFilter.group}
-					onPoiGroup={(group) =>
-						setDeckFilter((current) => ({ ...current, group }))
-					}
+					onPoiGroup={(group) => {
+						setDeckFilter({ group, kind: null });
+						if (group) {
+							chips.clear();
+							setVisible((current) => ({ ...current, pois: true }));
+							scrollMap();
+						}
+					}}
 					companyKind={deckFilter.kind}
-					onCompanyKind={(kind) =>
-						setDeckFilter((current) => ({ ...current, kind }))
-					}
+					onCompanyKind={(kind) => {
+						setDeckFilter({ kind, group: null });
+						if (kind) {
+							chips.clear();
+							setVisible((current) => ({ ...current, companies: true }));
+							scrollMap();
+						}
+					}}
 					onWard={focusWard}
 					onMap={scrollMap}
 				/>

@@ -209,9 +209,9 @@ describe("§4.2 · the place card states its coordinates in full", () => {
 	test("prints lat/lng, DMS and the GeoJSON pair, each with its own copy", () => {
 		const vi = text(card("vi"));
 		expect(vi).toContain("Tọa độ WGS84 (vĩ độ, kinh độ)");
-		expect(vi).toContain("16.46419, 107.57525");
+		expect(vi).toContain("16.464190, 107.575250");
 		expect(vi).toContain(`16°27'51.1"N, 107°34'30.9"E`);
-		expect(vi).toContain("[107.57525, 16.46419]");
+		expect(vi).toContain("[107.575250, 16.464190]");
 		expect(vi).toContain("Sao chép tọa độ");
 		expect(vi).toContain("Sao chép [Lng, Lat]");
 		// The axis order is spelled out, so the pair cannot be read backwards.
@@ -228,7 +228,7 @@ describe("§4.2 · the place card states its coordinates in full", () => {
 		const vi = card("vi");
 		expect(vi).toContain("Phường Phú Xuân (mã 19753)");
 		expect(vi).toContain("Cầu Trường Tiền");
-		expect(vi).toMatch(/\d+,\d+ km/);
+		expect(vi).toContain("1,54 km");
 		expect(vi).toContain("Overture Maps Places");
 		expect(vi).toContain("76%");
 		expect(vi).toContain("18/11/2026");

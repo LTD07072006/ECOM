@@ -14,11 +14,12 @@ import { useId, useMemo, useState } from "react";
 import "../../app/styles/hue-analytics-deck.css";
 import { formatNumber } from "../../lib/i18n";
 import { useLocale } from "../../lib/i18n/provider";
+import { RadiusBreakdownChart, RiverCompareChart } from "./HueCharts";
 import {
 	companyKindCounts,
+	type DeckMetricKey,
 	deckKindLabel,
 	deckMetric,
-	type DeckMetricKey,
 	deckMetrics,
 	deckPoiLabel,
 	deckWardFigures,
@@ -29,7 +30,6 @@ import {
 	topCompanyKinds,
 	topWards,
 } from "./hue-analytics";
-import { RadiusBreakdownChart, RiverCompareChart } from "./HueCharts";
 import type { Data } from "./model";
 import type { Coordinates } from "./points";
 import { bankComparison } from "./river";
@@ -135,6 +135,7 @@ const regionColors = {
 export type HueAnalyticsDeckProps = {
 	/** The territory the figures read: published layers, ward scope applied. */
 	raw: Data;
+	selectedWard?: string;
 	/** Unfiltered layers: the survey circle is never cut by a ward filter. */
 	circle: Data;
 	/** The survey centre the radius chart counts from, if the reader set one. */
@@ -154,6 +155,7 @@ export type HueAnalyticsDeckProps = {
 
 export function HueAnalyticsDeck({
 	raw,
+	selectedWard,
 	circle,
 	center,
 	radiusKm,
@@ -192,7 +194,7 @@ export function HueAnalyticsDeck({
 	const share =
 		(peak: number) =>
 		(value: number): number =>
-			Math.max(2, (value / Math.max(1, peak)) * 100);
+			(value / Math.max(1, peak)) * 100;
 	const wardShare = share(Math.max(...figures.map((row) => row.value ?? 0)));
 	const groupShare = share(Math.max(...structure.rows.map((row) => row.count)));
 	const kindShare = share(Math.max(...topSectors.map((row) => row.count)));
@@ -310,19 +312,26 @@ export function HueAnalyticsDeck({
 									<button
 										type="button"
 										className="hue-deck-bar"
-										data-active={row.code === hovered}
+										data-active={row.code === (hovered ?? selectedWard)}
 										aria-label={`${index + 1}. ${row.name}: ${number(row.value ?? 0, activeMetric.decimals)} ${activeMetric.unit[locale]} — ${text.pickWard}`}
 										onClick={() => onWard(row.code)}
 										{...hoverProps(row.code)}
 									>
 										<span className="hue-deck-bar-rank">{index + 1}</span>
 										<span className="hue-deck-bar-name">{row.name}</span>
-										<span className="hue-deck-bar-track">
-											<span
+										<svg
+											aria-hidden="true"
+											className="hue-deck-bar-track"
+											width="100%"
+											height="10"
+										>
+											<rect
 												className="hue-deck-bar-fill"
-												style={{ inlineSize: `${wardShare(row.value ?? 0)}%` }}
+												width={`${wardShare(row.value ?? 0)}%`}
+												height="100%"
+												fill={"var(--lane-teal, #1f7a75)"}
 											/>
-										</span>
+										</svg>
 										<span className="hue-deck-bar-value">
 											{number(row.value ?? 0, activeMetric.decimals)}
 										</span>
@@ -345,57 +354,66 @@ export function HueAnalyticsDeck({
 					<div className="hue-deck-column">
 						<h3>{text.poiTitle}</h3>
 						<p className="hue-deck-total">
-							{text.poiTotal(
-								number(structure.total),
-								number(structure.named),
-								number(structure.rows.length),
-							)}
+							{structure.loaded
+								? text.poiTotal(
+										number(structure.total),
+										number(structure.named),
+										number(structure.rows.length),
+									)
+								: text.noMetric}
 						</p>
 						<ul className="hue-deck-bars">
-							{structure.rows.map((row) => (
-								<li key={row.id}>
-									<button
-										type="button"
-										className="hue-deck-row"
-										aria-pressed={poiGroup === row.id}
-										aria-label={`${deckPoiLabel(row.id, locale)}: ${number(row.count)} ${text.placesUnit} — ${text.poiFilter}`}
-										onClick={() =>
-											onPoiGroup(poiGroup === row.id ? null : row.id)
-										}
-									>
-										<span className="hue-deck-row-label">
-											<span
-												className="hue-deck-swatch"
+							{structure.loaded &&
+								structure.rows.map((row) => (
+									<li key={row.id}>
+										<button
+											type="button"
+											className="hue-deck-row"
+											aria-pressed={poiGroup === row.id}
+											aria-label={`${deckPoiLabel(row.id, locale)}: ${number(row.count)} ${text.placesUnit} — ${text.poiFilter}`}
+											onClick={() =>
+												onPoiGroup(poiGroup === row.id ? null : row.id)
+											}
+										>
+											<span className="hue-deck-row-label">
+												<span
+													className="hue-deck-swatch"
+													aria-hidden="true"
+													style={{ background: row.color }}
+												/>
+												{deckPoiLabel(row.id, locale)}
+											</span>
+											<svg
 												aria-hidden="true"
-												style={{ background: row.color }}
-											/>
-											{deckPoiLabel(row.id, locale)}
-										</span>
-										<span className="hue-deck-row-track">
-											<span
-												className="hue-deck-row-fill"
-												style={{
-													inlineSize: `${groupShare(row.count)}%`,
-													background: row.color,
-												}}
-											/>
-										</span>
-										<span className="hue-deck-row-value">
-											{number(row.count)}
-										</span>
-									</button>
-								</li>
-							))}
+												className="hue-deck-row-track"
+												width="100%"
+												height="10"
+											>
+												<rect
+													className="hue-deck-row-fill"
+													width={`${groupShare(row.count)}%`}
+													height="100%"
+													fill={row.color}
+												/>
+											</svg>
+											<span className="hue-deck-row-value">
+												{number(row.count)}
+											</span>
+										</button>
+									</li>
+								))}
 						</ul>
 						<p className="hue-deck-note">{text.poiNote}</p>
 					</div>
 					<div className="hue-deck-column">
 						<h3>{text.companyTitle}</h3>
 						<p className="hue-deck-total">
-							{text.companyTotal(
-								number(sectors.total),
-								number(sectors.rows.length),
-							)}
+							{sectors.loaded
+								? text.companyTotal(
+										number(sectors.total),
+										number(sectors.rows.length),
+									)
+								: text.noMetric}
 						</p>
 						<ul className="hue-deck-bars">
 							{topSectors.map((row) => (
@@ -412,15 +430,19 @@ export function HueAnalyticsDeck({
 										<span className="hue-deck-row-label">
 											{deckKindLabel(row.kind, locale)}
 										</span>
-										<span className="hue-deck-row-track">
-											<span
+										<svg
+											aria-hidden="true"
+											className="hue-deck-row-track"
+											width="100%"
+											height="10"
+										>
+											<rect
 												className="hue-deck-row-fill"
-												style={{
-													inlineSize: `${kindShare(row.count)}%`,
-													background: regionColors.north,
-												}}
+												width={`${kindShare(row.count)}%`}
+												height="100%"
+												fill={regionColors.north}
 											/>
-										</span>
+										</svg>
 										<span className="hue-deck-row-value">
 											{number(row.count)}
 										</span>
@@ -567,7 +589,7 @@ export function HueAnalyticsDeck({
 									return (
 										<g
 											key={point.code}
-											className={`hue-deck-bubble${hovered === point.code ? " is-active" : ""}`}
+											className={`hue-deck-bubble${(hovered ?? selectedWard) === point.code ? " is-active" : ""}`}
 											role="button"
 											tabIndex={0}
 											aria-label={label}

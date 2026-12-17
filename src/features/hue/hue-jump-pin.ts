@@ -82,6 +82,7 @@ export function drawJumpPin(
 		const existing = map.getSource(jumpPinSourceId) as
 			| { setData?: (data: GeoJSON.FeatureCollection) => void }
 			| undefined;
+		if (!point && !existing) return;
 		if (existing) {
 			existing.setData?.(collection);
 			return;

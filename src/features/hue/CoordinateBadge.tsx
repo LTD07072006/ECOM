@@ -46,7 +46,7 @@ const badgeCopy: Record<Locale, BadgeCopy> = {
 	vi: {
 		heading: "Tọa độ & định vị chi tiết",
 		coordinates: "Tọa độ WGS84 (vĩ độ, kinh độ)",
-		copy: "Sao chép tọa độ",
+		copy: "Sao chép tọa độ Lat, Lng",
 		dms: "Độ–phút–giây (DMS)",
 		geojson: "GeoJSON [Lng, Lat]",
 		copyGeojson: "Sao chép [Lng, Lat]",
@@ -60,7 +60,7 @@ const badgeCopy: Record<Locale, BadgeCopy> = {
 	en: {
 		heading: "Coordinates & precise location",
 		coordinates: "WGS84 coordinates (latitude, longitude)",
-		copy: "Copy coordinates",
+		copy: "Copy coordinates Lat, Lng",
 		dms: "Degrees–minutes–seconds (DMS)",
 		geojson: "GeoJSON [Lng, Lat]",
 		copyGeojson: "Copy [Lng, Lat]",
@@ -129,9 +129,9 @@ export function CoordinateBadge({
 	const at = coordinatesOf(feature);
 	if (!at) return null;
 	const props = pointProperties(feature);
-	const latLng = formatLatLng(at.lon, at.lat);
+	const latLng = formatLatLng(at.lon, at.lat, 6);
 	const dms = formatDms(at.lon, at.lat);
-	const geojson = formatGeoJson(at.lon, at.lat);
+	const geojson = formatGeoJson(at.lon, at.lat, 6);
 	const where = props.ward ? text.where(wardName, props.ward) : null;
 	const bridge = bridgeDistance(at, locale);
 	const source = coordinateSource(feature);

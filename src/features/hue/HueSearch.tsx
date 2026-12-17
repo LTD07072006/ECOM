@@ -160,7 +160,8 @@ export type HueSearchProps = {
 	 * parses and offers the point; the page owns the camera, the temporary pin
 	 * and the ward it lands in.
 	 */
-	onJump?: (point: Coordinates) => void;
+	onJump?: (point: Coordinates | null) => void;
+	jumpData?: Data;
 };
 
 /**
@@ -182,6 +183,7 @@ export function HueSearch({
 	onFilter,
 	showChips = true,
 	onJump,
+	jumpData = data,
 }: HueSearchProps) {
 	const locale = useLocale();
 	const t = copy[locale];
@@ -211,10 +213,19 @@ export function HueSearch({
 	const [expanded, setExpanded] = useState(Boolean(initialQuery));
 	/** A pasted coordinate, and the ward the published boundary puts it in. */
 	const jump = useMemo(
-		() => (opened ? coordinateJump(data, query) : null),
-		[data, opened, query],
+		() => (opened ? coordinateJump(jumpData, query) : null),
+		[jumpData, opened, query],
 	);
 
+	const jumpLon = jump?.inside ? jump.point.lon : null;
+	const jumpLat = jump?.inside ? jump.point.lat : null;
+	useEffect(() => {
+		onJump?.(
+			jumpLon !== null && jumpLat !== null
+				? { lon: jumpLon, lat: jumpLat }
+				: null,
+		);
+	}, [onJump, jumpLon, jumpLat]);
 	const [copied, setCopied] = useState<string | null>(null);
 	useEffect(() => {
 		if (!copied) return;
@@ -400,6 +411,19 @@ export function HueSearch({
 	const handleKeyDown = useCallback(
 		(event: React.KeyboardEvent<HTMLInputElement>) => {
 			const rows = result.rows;
+			if (
+				(event.ctrlKey || event.metaKey) &&
+				event.key.toLowerCase() === "c" &&
+				rows[active] &&
+				event.currentTarget.selectionStart === event.currentTarget.selectionEnd
+			) {
+				const coords = rowCoordinates(rows[active].entry);
+				if (coords) {
+					event.preventDefault();
+					copyCoords(coords);
+					return;
+				}
+			}
 			if (event.key === "ArrowDown" || event.key === "ArrowUp") {
 				if (!rows.length) return;
 				event.preventDefault();
@@ -438,6 +462,8 @@ export function HueSearch({
 		},
 		[
 			active,
+			copyCoords,
+			rowCoordinates,
 			chip,
 			clear,
 			goTo,
@@ -629,9 +655,13 @@ export function HueSearch({
 							? jump.inside
 								? t.jumpReady
 								: t.jumpOutside
-							: opened
-								? t.noResults
-								: t.idle}
+							: /^\s*[+-]?\d+[.°].*[,°]/.test(query)
+								? locale === "vi"
+									? "Tọa độ không hợp lệ. Nhập vĩ độ, kinh độ hoặc DMS."
+									: "Invalid coordinates. Enter latitude, longitude or DMS."
+								: opened
+									? t.noResults
+									: t.idle}
 				</p>
 				{chip ? null : (
 					<div

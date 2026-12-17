@@ -284,12 +284,12 @@
 
 @media (min-width: 72rem) {
 	.hue-deck-grid {
-		grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+		grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
 		align-items: start;
 	}
 
 	.hue-deck-dual {
-		grid-template-columns: minmax(0, 1fr);
+		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
 
 	.hue-deck-scatter,
@@ -298,8 +298,7 @@
 	}
 }
 
-@media (min-width: 96rem) {
-	.hue-deck-dual {
-		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-	}
+.hue-deck-bar-track,
+.hue-deck-row-track {
+	min-inline-size: 0;
 }

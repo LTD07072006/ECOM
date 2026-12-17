@@ -11,19 +11,19 @@
  */
 import type { Locale } from "../../lib/i18n/locale";
 import {
+	type MarketCategoryId,
 	marketCategoryById,
 	marketCategoryIds,
-	type MarketCategoryId,
 } from "./market-categories";
 import type { Data } from "./model";
 import {
 	kindLabel,
-	pointProperties,
 	poiGroup,
 	poiGroupLabel,
 	poiGroups,
+	pointProperties,
 } from "./points";
-import { bankWardCodes, type Bank } from "./river";
+import { type Bank, bankWardCodes } from "./river";
 import {
 	type WardMetricKey,
 	wardMetric,
@@ -203,13 +203,26 @@ export type PoiStructure = {
  * the deck can say 2,935 rows of which 1,750 are named. Groups are never
  * dropped: a group with no point is a measured zero and stays in the chart.
  */
+const deckGroups = new Set([
+	"food",
+	"shopping",
+	"education",
+	"health",
+	"tourism",
+	"lodging",
+	"other",
+]);
+function deckGroup(kind: string) {
+	const group = poiGroup(kind);
+	return deckGroups.has(group) ? group : "other";
+}
 export function poiStructure(data: Data): PoiStructure {
 	const counts = new Map<string, { count: number; named: number }>();
 	let total = 0;
 	let named = 0;
 	for (const feature of data.pois?.features ?? []) {
 		const props = pointProperties(feature);
-		const group = poiGroup(props.kind);
+		const group = deckGroup(props.kind);
 		const entry = counts.get(group) ?? { count: 0, named: 0 };
 		entry.count += 1;
 		if (props.name) entry.named += 1;
@@ -221,16 +234,18 @@ export function poiStructure(data: Data): PoiStructure {
 		loaded: Boolean(data.pois),
 		total,
 		named,
-		rows: poiGroups.map((group) => {
-			const entry = counts.get(group.id) ?? { count: 0, named: 0 };
-			return {
-				id: group.id,
-				label: group.label,
-				color: group.color,
-				count: entry.count,
-				named: entry.named,
-			};
-		}),
+		rows: poiGroups
+			.filter((group) => deckGroups.has(group.id))
+			.map((group) => {
+				const entry = counts.get(group.id) ?? { count: 0, named: 0 };
+				return {
+					id: group.id,
+					label: group.label,
+					color: group.color,
+					count: entry.count,
+					named: entry.named,
+				};
+			}),
 	};
 }
 
@@ -370,7 +385,7 @@ export function filterPoiGroup(data: Data, group: string | null): Data {
 	const id = group?.trim();
 	if (!id || !data.pois) return data;
 	const features = data.pois.features.filter(
-		(feature) => poiGroup(pointProperties(feature).kind) === id,
+		(feature) => deckGroup(pointProperties(feature).kind) === id,
 	);
 	if (features.length === data.pois.features.length) return data;
 	return { ...data, pois: { ...data.pois, features } };

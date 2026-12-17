@@ -235,7 +235,7 @@ describe("POI structure", () => {
 		expect(structure.loaded).toBe(true);
 		expect(structure.total).toBe(2935);
 		expect(structure.named).toBe(1750);
-		expect(structure.rows.length).toBe(13);
+		expect(structure.rows.length).toBe(7);
 		expect(structure.rows.reduce((sum, row) => sum + row.count, 0)).toBe(
 			structure.total,
 		);
@@ -431,8 +431,9 @@ describe("deck markup", () => {
 		expect(html).toContain("1.750");
 		expect(html).toContain("968");
 		const groups = html.match(/class="hue-deck-row"/g) ?? [];
-		// 13 POI groups plus the top 10 of the 29 company kinds.
-		expect(groups).toHaveLength(23);
+		// 7 combined POI groups plus the top 10 of the 29 company kinds.
+		expect(groups).toHaveLength(17);
+		expect(html.match(/<rect /g)?.length).toBeGreaterThanOrEqual(29);
 		expect(html).toContain("Cửa hàng điện tử");
 		expect(html).toContain("Ăn uống");
 	});

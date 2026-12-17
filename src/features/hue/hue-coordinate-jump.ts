@@ -70,6 +70,7 @@ export function jumpNeighbours(
 	for (const dataset of ["pois", "companies"] as const) {
 		const nearest: JumpNeighbour[] = [];
 		for (const feature of data[dataset]?.features ?? []) {
+			if (dataset === "companies" && !pointProperties(feature).sample) continue;
 			const at = coordinatesOf(feature);
 			if (!at) continue;
 			nearest.push({

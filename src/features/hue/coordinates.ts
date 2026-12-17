@@ -38,9 +38,9 @@ function decimalPlaces(value: number): number {
 }
 
 /** The value exactly as the source stated it; `—` when it is not a number. */
-function printDecimal(value: number): string {
+function printDecimal(value: number, minimum: number): string {
 	if (!Number.isFinite(value)) return "—";
-	return value.toFixed(decimalPlaces(value));
+	return value.toFixed(Math.max(minimum, decimalPlaces(value)));
 }
 
 function validLatitude(value: number): boolean {
@@ -143,13 +143,13 @@ export function parseCoordinates(text: string): [number, number] | null {
 }
 
 /** `16.46419, 107.57525`: latitude first, keeping the source precision. */
-export function formatLatLng(lon: number, lat: number): string {
-	return `${printDecimal(lat)}, ${printDecimal(lon)}`;
+export function formatLatLng(lon: number, lat: number, minimum = 0): string {
+	return `${printDecimal(lat, minimum)}, ${printDecimal(lon, minimum)}`;
 }
 
 /** `[107.57525, 16.46419]`: GeoJSON order, longitude first. */
-export function formatGeoJson(lon: number, lat: number): string {
-	return `[${printDecimal(lon)}, ${printDecimal(lat)}]`;
+export function formatGeoJson(lon: number, lat: number, minimum = 0): string {
+	return `[${printDecimal(lon, minimum)}, ${printDecimal(lat, minimum)}]`;
 }
 
 /**
