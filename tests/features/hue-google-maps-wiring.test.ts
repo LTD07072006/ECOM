@@ -148,16 +148,15 @@ describe("no Google request happens before consent", () => {
 		// Mounted by the map only while the reader has consented.
 		const map = source("src/features/hue/HueMap.tsx");
 		expect(map).toContain("googleKey && googleOn ?");
-		expect(map).toContain("readGoogleMapsConsent()");
-		expect(map).toContain("writeGoogleMapsConsent(undefined, enabled)");
+		expect(map).not.toContain("readGoogleMapsConsent()");
+		expect(map).not.toContain("writeGoogleMapsConsent(");
 		expect(map).toContain("setBackdrop(googleActive)");
 	});
 
 	test("the consent default is off on the server and the first client render", () => {
 		const map = source("src/features/hue/HueMap.tsx");
 		expect(map).toContain("useState(false)");
-		// The stored choice is read after mount, never during render.
-		expect(map).toContain("useEffect(() => {\n\t\tif (!googleKey) return;");
+		expect(map).not.toContain("setGoogleOn(true)");
 	});
 });
 

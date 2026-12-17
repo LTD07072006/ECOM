@@ -13,8 +13,6 @@ import {
 	type GoogleMapsCamera,
 	type GoogleMapType,
 	googleBasemapFor,
-	readGoogleMapsConsent,
-	writeGoogleMapsConsent,
 } from "./google-maps";
 import {
 	marketCategories,
@@ -346,8 +344,7 @@ export function HueMap({
 	const [hover, setHover] = useState<WemapHit | null>(null);
 	/**
 	 * The opt-in Google basemap. `googleOn` starts false on the server *and* on the
-	 * first client render, so nothing Google-hosted exists in the HTML; the stored
-	 * consent is read after mount and re-checked against the operator's key.
+	 * first client render. Consent applies only to this mounted map.
 	 */
 	const googleKey = googleMaps?.available ? googleMaps.apiKey : null;
 	const [googleOn, setGoogleOn] = useState(false);
@@ -357,10 +354,7 @@ export function HueMap({
 	const googleFollow = useRef<((camera: GoogleMapsCamera) => void) | null>(
 		null,
 	);
-	useEffect(() => {
-		if (!googleKey) return;
-		setGoogleOn(readGoogleMapsConsent());
-	}, [googleKey]);
+
 	/**
 	 * Turning it on hands the basemap to Google: the WeMap tiles stop being
 	 * requested and the local backdrop turns transparent so Google's canvas shows
@@ -371,14 +365,25 @@ export function HueMap({
 			if (!googleKey) return;
 			setGoogleOn(enabled);
 			setGoogleStatus(enabled ? "loading" : "idle");
-			writeGoogleMapsConsent(undefined, enabled);
+			if (enabled) {
+				const map = renderer.current?.map;
+				if (map) {
+					const { lng, lat } = map.getCenter();
+					camera.current = {
+						center: [lng, lat],
+						zoom: map.getZoom(),
+						pitch: map.getPitch(),
+						bearing: map.getBearing(),
+					};
+				}
+			}
 			setBasemapStatus("idle");
 			setBasemap(googleBasemapFor(enabled, onlineBasemap));
 		},
 		[googleKey, onlineBasemap],
 	);
 	/** Google draws only while it is on and has not failed. */
-	const googleActive = googleOn && googleStatus !== "failed";
+	const googleActive = googleOn && googleStatus === "ready";
 	/**
 	 * The frame the corner cluster's fullscreen button hands to the API: the map
 	 * box, so the canvas keeps its overlays (search, chips, readout, tour).
@@ -795,7 +800,7 @@ export function HueMap({
 					type="button"
 					aria-pressed={basemap === "wemap" && basemapStatus !== "failed"}
 					aria-label={text.basemapToggle}
-					disabled={status === "loading"}
+					disabled={status === "loading" || googleOn}
 					onClick={() => {
 						if (basemap === "wemap") {
 							setFellBack(false);
@@ -834,9 +839,13 @@ export function HueMap({
 						camera={camera.current}
 						onReady={(handle) => {
 							googleFollow.current = handle?.follow ?? null;
+							if (handle && camera.current) handle.follow(camera.current);
 							setGoogleStatus(handle ? "ready" : "idle");
 						}}
-						onError={() => setGoogleStatus("failed")}
+						onError={() => {
+							googleFollow.current = null;
+							setGoogleStatus("failed");
+						}}
 					/>
 				) : null}
 				<div

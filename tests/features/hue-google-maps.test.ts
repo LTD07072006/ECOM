@@ -192,7 +192,8 @@ describe("the Dynamic Map options", () => {
 			zoom: 14.5,
 		});
 		expect(options.center).toEqual({ lat: 16.47, lng: 107.6 });
-		expect(options.zoom).toBe(14.5);
+		expect(options.zoom).toBe(15.5);
+		expect(options.isFractionalZoomEnabled).toBe(true);
 	});
 
 	test("a non-finite camera never reaches the API", () => {
@@ -204,7 +205,7 @@ describe("the Dynamic Map options", () => {
 			lat: googleMapsDefaultCamera.center[1],
 			lng: googleMapsDefaultCamera.center[0],
 		});
-		expect(options.zoom).toBe(googleMapsDefaultCamera.zoom as unknown);
+		expect(options.zoom).toBe(googleMapsDefaultCamera.zoom + 1);
 	});
 
 	test("carries no Places card, no Street View, no control and no key", () => {

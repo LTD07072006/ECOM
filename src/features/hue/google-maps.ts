@@ -142,7 +142,10 @@ export function googleMapsMapOptions(
 	const [defaultLng, defaultLat] = googleMapsDefaultCamera.center;
 	return {
 		center: usable ? { lat, lng } : { lat: defaultLat, lng: defaultLng },
-		zoom: clampZoom(finiteOr(camera.zoom, googleMapsDefaultCamera.zoom)),
+		// MapLibre uses a 512px world at z0; Google uses 256px.
+		zoom: clampZoom(finiteOr(camera.zoom, googleMapsDefaultCamera.zoom) + 1),
+		isFractionalZoomEnabled: true,
+		tilt: 0,
 		mapTypeId: googleMapTypes.includes(mapType) ? mapType : "roadmap",
 		disableDefaultUI: true,
 		disableDoubleClickZoom: true,
@@ -265,7 +268,7 @@ export function loadGoogleMaps(
 	loader: GoogleMapsLoader,
 ): Promise<GoogleMapsApi> {
 	const loaded = loader.readMaps();
-	if (loaded?.Map) return Promise.resolve(loaded);
+	if (loaded?.Map || loaded?.importLibrary) return Promise.resolve(loaded);
 	const url = googleMapsScriptUrl(apiKey);
 	const pending = googleMapsLoads.get(url);
 	if (pending) return pending;
@@ -275,7 +278,7 @@ export function loadGoogleMaps(
 		script.async = true;
 		script.onload = () => {
 			const maps = loader.readMaps();
-			if (maps?.Map) resolve(maps);
+			if (maps?.Map || maps?.importLibrary) resolve(maps);
 			else reject(new Error("google-maps-empty"));
 		};
 		script.onerror = () => reject(new Error("google-maps-blocked"));

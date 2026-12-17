@@ -68,8 +68,19 @@ export function HueGoogleBasemap({
 			return;
 		}
 		let closed = false;
+		const fail = () => {
+			if (!closed) {
+				closed = true;
+				latest.current.onError?.();
+			}
+		};
+		const timer = window.setTimeout(fail, 15000);
+		window.addEventListener("hue-google-auth-failed", fail);
+		const global = window as Window & { gm_authFailure?: () => void };
+		global.gm_authFailure ??= () =>
+			window.dispatchEvent(new Event("hue-google-auth-failed"));
 		// The namespace the API attaches to the window; absent until it loads.
-		const page = window as unknown as { google?: { maps?: GoogleMapsApi } };
+		const page: Window & { google?: { maps?: GoogleMapsApi } } = window;
 		void loadGoogleMaps(apiKey, browserGoogleMapsLoader(document, page))
 			.then(async (maps: GoogleMapsApi) => {
 				if (closed) return;
@@ -89,6 +100,8 @@ export function HueGoogleBasemap({
 						latest.current.camera ?? googleMapsDefaultCamera,
 					),
 				);
+				window.clearTimeout(timer);
+				if (closed) return;
 				instance.current = map;
 				publish(map);
 			})
@@ -97,6 +110,8 @@ export function HueGoogleBasemap({
 			});
 		return () => {
 			closed = true;
+			window.clearTimeout(timer);
+			window.removeEventListener("hue-google-auth-failed", fail);
 			latest.current.onReady?.(null);
 		};
 	}, [apiKey]);

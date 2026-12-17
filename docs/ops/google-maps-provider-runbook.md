@@ -55,7 +55,7 @@ Sau khi xử lý xong: đặt lại hạn mức, kiểm tra mục 6, rồi mới
 ## 5. Quyền riêng tư và sự đồng ý
 
 - Mặc định: `googleMapsConfig()` không có khoá ⇒ không có gì để tải; có khoá nhưng chưa tick ⇒ component Google không được mount, `loadGoogleMaps` không được gọi.
-- Lựa chọn lưu ở `localStorage` khoá `hue.google-maps.consent.v1`, giá trị `"1"`. Bỏ tick ⇒ xoá khoá và quay lại nền mở đầu trang (WeMap khi có token, MapLibre khi không).
+- Chỉ bật trên khung bản đồ vừa chọn, không ghi nhớ qua lần tải lại hoặc tự bật ở tâm so sánh khác. Bỏ chọn để trở lại nền mặc định.
 - Khi bật, Google nhận: origin của trang (referrer), địa chỉ IP, và **vùng bản đồ đang xem** — kể cả khi người đọc đã chọn A/B một mặt bằng. Không gửi vị trí thiết bị: `Permissions-Policy` của repo đặt `geolocation=()`. Nội dung này được nói ngay trên nút bật, bằng cả VI và EN.
 - Không có analytics, không log toạ độ, không lưu gì từ Google vào kho dữ liệu.
 
@@ -92,6 +92,6 @@ Lưu ý triển khai: middleware đọc `GOOGLE_MAPS_BROWSER_KEY` và `GOOGLE_MA
 ## 8. Giới hạn đã biết
 
 - Nhánh này **chưa thử với khoá thật**; mọi kiểm chứng là seam thuần (URL, tuỳ chọn bản đồ, đồng ý, CSP, tải một lần) cộng kiểm tra thủ công ở mục 7.
-- Zoom lẻ của canvas dữ liệu (ví dụ 14,5) được Google vẽ bằng chế độ fractional mặc định; nếu một trình duyệt làm tròn, nền có thể lệch dưới một mức zoom — chấp nhận được vì ranh giới, nhãn và ghim vẫn do canvas dữ liệu vẽ.
+- MapLibre dùng thế giới 512 px ở z0, Google 256 px: cộng 1 mức và bật zoom lẻ. Thử đối chiếu ở nhiều mức; nếu thiết bị không hỗ trợ, tắt nền Google.
 - Nền Google không xoay/nghiêng theo chế độ 3D: khối phường và toà nhà vẫn dựng trên canvas dữ liệu, phía trên nền phẳng.
 - Hai tuyến duy nhất có nút. Muốn mở thêm tuyến phải sửa `googleMapsAllowedPath` **và** CSP trong cùng một thay đổi.
