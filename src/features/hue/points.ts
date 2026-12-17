@@ -1006,7 +1006,21 @@ export function namedMapPoints(data: Data): Data {
 		: { ...data, pois: { ...pois, features } };
 }
 
-/** Keep business coordinates at source precision, latitude first. */
+/**
+ * The coordinate line of a point, latitude first.
+ *
+ * A company row is printed with the digits its own file carries, because the
+ * card must not round a coordinate the source did not round; a service point
+ * keeps five decimals, which is as fine as a café's door needs to be.
+ *
+ * Known coupling, kept as it is because `PointDetail`'s review-row display is
+ * pinned by `hue-points.test.ts`: the discriminator is the optional `siteType`
+ * label, not the layer. Every published company row carries it today (970/970),
+ * so no published pin loses a digit; a company row that omitted it would fall
+ * back to five decimals. Keying on the layer instead is the fix, and it changes
+ * the pinned rendering of a review-only row, so it is a decision for the owner
+ * of that contract rather than a silent edit here.
+ */
 export function coordinatesText(feature: GeoJSON.Feature): string | null {
 	const coordinates = coordinatesOf(feature);
 	if (!coordinates) return null;
@@ -1015,7 +1029,10 @@ export function coordinatesText(feature: GeoJSON.Feature): string | null {
 		: `${coordinates.lat.toFixed(5)}, ${coordinates.lon.toFixed(5)}`;
 }
 
-/** Opens the coordinate in a map application; no proxy, no key. */
+/**
+ * Opens the one published point in a map application; no proxy, no key and no
+ * origin, so the link never states where the reader started from.
+ */
 export function mapHref(feature: GeoJSON.Feature): string | null {
 	const coordinates = coordinatesOf(feature);
 	return coordinates === null

@@ -25,6 +25,7 @@ import {
 	hueRouteDistanceKm,
 	hueRouteExternalUrl,
 	hueRouteMaxOriginKm,
+	hueRouteNote,
 	hueRouteOpenBody,
 	hueRoutePresets,
 } from "./hue-routing";
@@ -45,9 +46,6 @@ const copy = {
 		loading: "Đang tính tuyến đường…",
 		clear: "Xoá tuyến",
 		external: "Mở bản đồ ngoài",
-		live: "Tuyến đường thực tế từ WeMap Routing, chỉ để tham khảo.",
-		estimate:
-			"Ước lượng theo đường chim bay (nét đứt) — không phải tuyến đường thực tế.",
 		error:
 			"Không tính được tuyến đường. Thử lại, hoặc mở bản đồ ngoài để xem chỉ dẫn.",
 		close: "Đóng bảng chỉ đường",
@@ -67,8 +65,6 @@ const copy = {
 		loading: "Calculating the route…",
 		clear: "Clear route",
 		external: "Open in external map",
-		live: "A live WeMap Routing route, for orientation only.",
-		estimate: "Straight-line estimate (dashed) — not an actual street route.",
 		error:
 			"No route could be calculated. Try again, or open an external map for directions.",
 		close: "Close the directions panel",
@@ -285,9 +281,7 @@ export function HueDirections({
 						<span className="hue-directions-swatch" aria-hidden="true" />
 						{formatHueRouteSummary(route, locale)}
 					</p>
-					<p className="hue-directions-note">
-						{route.estimate ? text.estimate : text.live}
-					</p>
+					<p className="hue-directions-note">{hueRouteNote(route, locale)}</p>
 					<a
 						className="hue-directions-external"
 						href={route.externalUrl}

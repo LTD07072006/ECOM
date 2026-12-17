@@ -14,8 +14,9 @@ import {
 	type WorkspaceCopy,
 	workspaceCopy,
 } from "./hue-workspace-copy";
-import { PointMedia } from "./IndustryArt";
+import { creditedPhoto, PointMedia } from "./IndustryArt";
 import { formatDistance } from "./map-tools";
+import { companyPhotoSearch } from "./media";
 import type { Data, Layer, Selection } from "./model";
 import { PointDetail } from "./PointControls";
 import {
@@ -24,6 +25,7 @@ import {
 	dropSurveyPoint,
 	isSaved,
 	kindLabel,
+	mapHref,
 	mergeSurveyPoint,
 	parseSurveyPoints,
 	pointProperties,
@@ -456,6 +458,9 @@ export function HueDetailPanel({
 				) : (
 					<>
 						{card ? <PlaceCardMedia selection={shown} locale={locale} /> : null}
+						{card ? (
+							<PlaceCardLookup selection={shown} locale={locale} />
+						) : null}
 						{actions}
 						{card ? (
 							<PlaceCardCircle
@@ -716,6 +721,74 @@ function PlaceCardMedia({
 	return (
 		<div className="hue-place-cover">
 			<PointMedia feature={selection.feature} locale={locale} />
+		</div>
+	);
+}
+
+const lookupCopy = {
+	vi: {
+		label: "Tra cứu bên ngoài",
+		map: "Mở địa điểm trên bản đồ",
+		photo: "Tìm ảnh trên Wikimedia Commons",
+		hint: "Liên kết ngoài, chỉ mở khi bạn bấm. Ảnh, nếu có, nằm ở trang của chính nó.",
+	},
+	en: {
+		label: "External lookup",
+		map: "Open the place on a map",
+		photo: "Search photos on Wikimedia Commons",
+		hint: "External links, opened only when you press them. Any photo stays on its own page.",
+	},
+} as const;
+
+/**
+ * The explicit way out for a place this card cannot show. Most company rows have
+ * no credited photograph and never will have one here, so the card names the two
+ * public places a reader can look instead of leaving a dead end: the point on a
+ * map application (the published coordinate, no origin) and a Commons image
+ * search for the place's own name.
+ *
+ * Both are links, not requests: nothing leaves the page until the visitor
+ * presses one, no remote image is embedded, and a place that already ships a
+ * credited photograph never gets a competing photo search beside it.
+ */
+function PlaceCardLookup({
+	selection,
+	locale,
+}: {
+	selection: Selection;
+	locale: Locale;
+}) {
+	const text = lookupCopy[locale];
+	if (selection.dataset !== "pois" && selection.dataset !== "companies")
+		return null;
+	const map = mapHref(selection.feature);
+	if (!map) return null;
+	const { id, name } = pointProperties(selection.feature);
+	const photographed = Boolean(
+		(id && sightById(id)) || creditedPhoto(selection.feature),
+	);
+	const photo = photographed ? null : companyPhotoSearch(name);
+	return (
+		<div className="hue-place-lookup" role="group" aria-label={text.label}>
+			<a
+				className="hue-place-lookup-link"
+				href={map}
+				target="_blank"
+				rel="noopener noreferrer"
+			>
+				{text.map} ↗
+			</a>
+			{photo ? (
+				<a
+					className="hue-place-lookup-link"
+					href={photo}
+					target="_blank"
+					rel="noopener noreferrer"
+				>
+					{text.photo} ↗
+				</a>
+			) : null}
+			{photo ? <p className="hue-place-lookup-hint">{text.hint}</p> : null}
 		</div>
 	);
 }

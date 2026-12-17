@@ -149,7 +149,18 @@ export function hueRouteStraightLine(
 	return { type: "LineString", coordinates: [origin, destination] };
 }
 
-/** The fallback map: the destination only, so no origin point leaves the app. */
+/**
+ * The last resort when no route can be drawn: the destination only, so a link
+ * names a chosen public place and nothing about the reader.
+ *
+ * The handoff contract, as the tests hold it: `https://www.google.com/maps/dir/`
+ * with exactly two parameters, `api=1` and `destination=lat,lng` (six decimals,
+ * ≈11 cm). No `origin`, no `waypoints`, no `travelmode`, no `dir_action`, no
+ * key — the visitor chooses their own start inside Google Maps, and nothing is
+ * requested from any server before they press the link. That is also why the
+ * panel can offer it while a picked origin is still on this device: the picked
+ * point is never part of a URL.
+ */
 export function hueRouteExternalUrl(destination: HueRouteCoordinates): string {
 	const pair = `${destination[1].toFixed(6)}%2C${destination[0].toFixed(6)}`;
 	return `https://www.google.com/maps/dir/?api=1&destination=${pair}`;
@@ -343,6 +354,26 @@ export function formatHueRouteSummary(route: HueRoute, locale: Locale): string {
 	return locale === "vi"
 		? `${distance} · ~${duration} · xe máy/ô tô`
 		: `${distance} · ~${duration} · motorbike/car`;
+}
+
+/**
+ * The note under a result, and the only place that explains a fallback.
+ *
+ * A straight line is what the server returns when no routing credential is
+ * configured for the deployment, or when the provider answers nothing usable.
+ * The panel cannot tell those two apart, so it says both and sends the reader to
+ * the external map for real directions, instead of implying a street route
+ * exists and the retry was merely unlucky. A live route says only that it is a
+ * provider route for orientation.
+ */
+export function hueRouteNote(route: HueRoute, locale: Locale): string {
+	if (!route.estimate)
+		return locale === "vi"
+			? "Tuyến đường thực tế từ WeMap Routing, chỉ để tham khảo."
+			: "A live WeMap Routing route, for orientation only.";
+	return locale === "vi"
+		? "Chưa có tuyến đường thực tế: máy chủ chưa cấu hình định tuyến, hoặc nhà cung cấp không trả tuyến. Con số trên là khoảng cách đường chim bay — mở bản đồ ngoài để xem chỉ dẫn."
+		: "No live route came back: routing is not configured on the server, or the provider returned none. The figure above is the straight-line distance — open the external map for directions.";
 }
 
 export type HueRouteClientResult =
