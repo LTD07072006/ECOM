@@ -1,0 +1,305 @@
+/* HUE §3 — the wide analytics deck under the map. The deck takes the width the
+   map takes and never squeezes a chart under its label: a laptop gets two
+   columns, a phone gets one, and a 480 px chart stays 480 px or goes full row. */
+.hue-deck {
+	--hue-deck-width: 108rem;
+	display: grid;
+	gap: 0.75rem;
+	min-inline-size: 0;
+	max-inline-size: var(--hue-deck-width);
+	margin-block-start: 1.5rem;
+	margin-inline: auto;
+	scroll-margin-top: calc(var(--hue-header-offset, 4.5rem) + 0.5rem);
+}
+
+.hue-deck-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	justify-content: space-between;
+	gap: 0.5rem 1rem;
+}
+
+.hue-deck-head h2 {
+	margin: 0;
+	font-size: 1rem;
+}
+
+.hue-deck-lede {
+	margin: 0.1875rem 0 0;
+	max-inline-size: 76ch;
+	color: var(--lane-ink-3);
+	font-size: 0.75rem;
+	line-height: 1.5;
+}
+
+.hue-deck-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.375rem;
+}
+
+.hue-deck-grid {
+	display: grid;
+	gap: 0.75rem;
+	min-inline-size: 0;
+	grid-template-columns: minmax(0, 1fr);
+}
+
+.hue-deck-card {
+	display: grid;
+	gap: 0.5rem;
+	min-inline-size: 0;
+	padding: 0.75rem;
+	border: 1px solid var(--lane-rule);
+	border-radius: 10px;
+	background: var(--lane-card);
+}
+
+.hue-deck-card h3 {
+	margin: 0;
+	font-size: 0.8125rem;
+	font-weight: 700;
+	color: var(--lane-ink-2);
+}
+
+.hue-deck-total {
+	margin: 0;
+	color: var(--lane-ink);
+	font-size: 0.75rem;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+}
+
+.hue-deck-metrics {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.25rem;
+}
+
+.hue-deck-metrics button {
+	min-height: 1.75rem;
+	padding: 0 0.5rem;
+	border: 1px solid var(--lane-rule-strong);
+	border-radius: 999px;
+	background: var(--lane-surface);
+	color: var(--lane-ink);
+	font: inherit;
+	font-size: 0.7188rem;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.hue-deck-metrics button[aria-pressed="true"] {
+	background: var(--lane-ink);
+	border-color: var(--lane-ink);
+	color: var(--lane-card);
+}
+
+.hue-deck-bars {
+	display: grid;
+	gap: 0.125rem;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	min-inline-size: 0;
+}
+
+/* A whole bar row is the control: name, track and the exact figure. */
+.hue-deck-bar,
+.hue-deck-row {
+	display: grid;
+	align-items: center;
+	gap: 0.375rem;
+	inline-size: 100%;
+	padding: 0.1875rem 0.25rem;
+	border: 0;
+	border-radius: 6px;
+	background: none;
+	color: var(--lane-ink);
+	font: inherit;
+	font-size: 0.75rem;
+	text-align: start;
+	cursor: pointer;
+}
+
+.hue-deck-bar {
+	grid-template-columns: 1.25rem minmax(4rem, 9rem) minmax(0, 1fr) auto;
+}
+
+.hue-deck-row {
+	grid-template-columns: minmax(0, 1fr) minmax(3rem, 40%) auto;
+}
+
+.hue-deck-bar:hover,
+.hue-deck-bar[data-active="true"],
+.hue-deck-row:hover,
+.hue-deck-row[aria-pressed="true"] {
+	background: var(--lane-teal-tint);
+}
+
+.hue-deck-bar-rank {
+	color: var(--lane-ink-3);
+	font-variant-numeric: tabular-nums;
+	font-size: 0.6875rem;
+}
+
+.hue-deck-bar-name,
+.hue-deck-row-label {
+	display: flex;
+	align-items: center;
+	gap: 0.25rem;
+	min-inline-size: 0;
+	overflow-wrap: anywhere;
+}
+
+.hue-deck-bar-track,
+.hue-deck-row-track {
+	display: block;
+	block-size: 0.5625rem;
+	border: 0.5px solid var(--lane-rule);
+	border-radius: 2px;
+	background: var(--lane-surface);
+	overflow: hidden;
+}
+
+.hue-deck-bar-fill,
+.hue-deck-row-fill {
+	display: block;
+	block-size: 100%;
+	border-radius: 1px;
+	background: var(--lane-teal, #1f7a75);
+}
+
+.hue-deck-bar-value,
+.hue-deck-row-value {
+	font-weight: 700;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.hue-deck-swatch {
+	flex: none;
+	inline-size: 0.5625rem;
+	block-size: 0.5625rem;
+	border-radius: 2px;
+}
+
+.hue-deck-dual {
+	grid-template-columns: minmax(0, 1fr);
+	gap: 1rem;
+}
+
+.hue-deck-column {
+	display: grid;
+	gap: 0.375rem;
+	min-inline-size: 0;
+}
+
+.hue-deck-legend {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.25rem 0.75rem;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	color: var(--lane-ink-3);
+	font-size: 0.7188rem;
+}
+
+.hue-deck-legend li {
+	display: flex;
+	align-items: center;
+	gap: 0.25rem;
+}
+
+.hue-deck-svg {
+	display: block;
+	inline-size: 100%;
+	block-size: auto;
+	min-inline-size: 0;
+	overflow: visible;
+}
+
+.hue-deck-bubble {
+	cursor: pointer;
+}
+
+.hue-deck-bubble circle {
+	fill-opacity: 0.72;
+	stroke: var(--lane-card);
+	stroke-width: 1;
+}
+
+.hue-deck-bubble.is-active circle,
+.hue-deck-bubble:hover circle {
+	fill-opacity: 1;
+	stroke: var(--lane-ink);
+}
+
+.hue-deck-bubble:focus-visible {
+	outline: 2px solid var(--focus-ring);
+	outline-offset: 2px;
+}
+
+/* The outline alone is easy to miss on a dense scatter; the ring widens too. */
+.hue-deck-bubble:focus-visible circle {
+	stroke: var(--lane-ink);
+	stroke-width: 2;
+}
+
+.hue-deck-median {
+	stroke: var(--lane-rule-strong);
+	stroke-width: 1;
+	stroke-dasharray: 4 3;
+}
+
+.hue-deck-quadrant {
+	fill: var(--lane-ink-3);
+	font-family: var(--font-body);
+	font-size: 9.5px;
+	font-weight: 600;
+}
+
+.hue-deck-split {
+	display: grid;
+	gap: 0.75rem;
+	min-inline-size: 0;
+	grid-template-columns: repeat(auto-fit, minmax(min(30rem, 100%), 1fr));
+}
+
+/* The two reused charts fill their own half instead of capping at 22–24 rem. */
+.hue-deck-split .hue-chart-svg {
+	max-inline-size: none;
+	inline-size: 100%;
+}
+
+.hue-deck-note {
+	margin: 0;
+	max-inline-size: 82ch;
+	color: var(--lane-ink-3);
+	font-size: 0.7188rem;
+	line-height: 1.45;
+}
+
+@media (min-width: 72rem) {
+	.hue-deck-grid {
+		grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+		align-items: start;
+	}
+
+	.hue-deck-dual {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.hue-deck-scatter,
+	.hue-deck-split-card {
+		grid-column: 1 / -1;
+	}
+}
+
+@media (min-width: 96rem) {
+	.hue-deck-dual {
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	}
+}

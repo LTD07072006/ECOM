@@ -19,6 +19,7 @@ import {
 	subscribeDataset,
 } from "./dataset-loading";
 import { FieldPanel } from "./FieldPanel";
+import { HueAnalyticsDeck } from "./HueAnalyticsDeck";
 import { HueDirections } from "./HueDirections";
 import { HueMap, MarketLegend } from "./HueMap";
 import { HueMapReadout } from "./HueMapReadout";
@@ -27,6 +28,7 @@ import { HueSearch } from "./HueSearch";
 import { HueStoryTour } from "./HueStoryTour";
 import { HueTools } from "./HueTools";
 import type { HueMapMode } from "./hue-basemap";
+import { filterCompanyKind, filterPoiGroup } from "./hue-analytics";
 import { HueDetailPanel } from "./hue-detail-panel";
 import { drawJumpPin } from "./hue-jump-pin";
 import {
@@ -76,9 +78,15 @@ import { type FieldMode, useFieldwork } from "./useFieldwork";
 import { useHueQuickFilters } from "./useHueQuickFilters";
 import { useHueShare } from "./useHueShare";
 import { WardAnalysis } from "./WardAnalysis";
+import { wardSelection } from "./ward-analysis";
 import { WardControls } from "./WardControls";
 import { initialWards, wardView } from "./wards";
-import { type WemapMap, wemapCityBounds, wemapFitOptions } from "./wemap-map";
+import {
+	type WemapMap,
+	wemapBounds,
+	wemapCityBounds,
+	wemapFitOptions,
+} from "./wemap-map";
 import {
 	collectionsFromLoad,
 	type DatasetKey,
@@ -308,6 +316,12 @@ export function HueWorkspace({
 	const cornerTools = field ? Boolean(directions.target) : !directions.target;
 	const [poiMode, setPoiMode] = useState<PoiMode>("points");
 	const [industryKind, setIndustryKind] = useState("");
+	// A deck filter narrows only what the canvas draws: every analysis below keeps
+	// reading the layers it already counted, so no denominator moves.
+	const [deckFilter, setDeckFilter] = useState<{
+		group: string | null;
+		kind: string | null;
+	}>({ group: null, kind: null });
 	const [compare, setCompare] = useState<string[]>([]);
 
 	const [surveyCenters, setSurveyCenters] = useState<Coordinates[]>([]);
@@ -440,6 +454,14 @@ export function HueWorkspace({
 		selection,
 		onDeselect: () => setSelection(null),
 	});
+	const deckView = useMemo(
+		() =>
+			filterCompanyKind(
+				filterPoiGroup(chips.mapData, deckFilter.group),
+				deckFilter.kind,
+			),
+		[chips.mapData, deckFilter],
+	);
 	const shown = field ? defaultVisible : visible;
 	const pointScope = useMemo(() => {
 		if (
@@ -638,6 +660,39 @@ export function HueWorkspace({
 			document.querySelector(".hue-stage")?.scrollIntoView({ block: "center" });
 		},
 		[map],
+	);
+	/**
+	 * A ward picked in the analytics deck: its polygon becomes the selection, the
+	 * camera frames it and the page scrolls back up to the map. Nothing else is
+	 * written, so a press on a chart never rewrites a filter or a figure.
+	 */
+	const focusWard = useCallback(
+		(code: string) => {
+			const next = wardSelection(collections, code);
+			if (next) selectFeature(next);
+			const bounds = next
+				? wemapBounds({ type: "FeatureCollection", features: [next.feature] })
+				: null;
+			if (map && bounds) {
+				const fit = wemapFitOptions(bounds, 48);
+				try {
+					map.fitBounds(
+						fit.bounds as never,
+						{
+							padding: fit.padding,
+							maxZoom: fit.maxZoom,
+							duration: 0,
+						} as never,
+					);
+				} catch {
+					// A torn-down map still scrolls: the selection is already set.
+				}
+			}
+			document
+				.querySelector(".hue-stage")
+				?.scrollIntoView({ block: "center", behavior: "smooth" });
+		},
+		[collections, map, selectFeature],
 	);
 	/**
 	 * "Quét bán kính": the selected place becomes the centre of a circle of `km`
@@ -1101,7 +1156,8 @@ export function HueWorkspace({
 								mapMode={mapMode}
 								onMapModeChange={setMapMode}
 								// A chip is a map-mode view; fieldwork keeps every painted point.
-								data={field ? displayed : chips.mapData}
+								// A chart filter rides on top of it and only changes the drawing.
+								data={field ? displayed : deckView}
 								visible={shown}
 								opacity={
 									field ? (work.gapActive ? 0.82 : 0.25) : wardFilters.opacity
@@ -1194,7 +1250,7 @@ export function HueWorkspace({
 					</div>
 					{!field && (
 						<MarketLegend
-							data={chips.mapData}
+							data={deckView}
 							visible={shown}
 							hiddenCategories={pointFilters.hiddenCategories}
 							onCategories={(hiddenCategories) =>
@@ -1277,6 +1333,24 @@ export function HueWorkspace({
 				</div>
 			</div>
 
+			{!field && (
+				<HueAnalyticsDeck
+					raw={territory}
+					circle={collections}
+					center={effectiveCenters[effectiveCenters.length - 1] ?? null}
+					radiusKm={radius}
+					poiGroup={deckFilter.group}
+					onPoiGroup={(group) =>
+						setDeckFilter((current) => ({ ...current, group }))
+					}
+					companyKind={deckFilter.kind}
+					onCompanyKind={(kind) =>
+						setDeckFilter((current) => ({ ...current, kind }))
+					}
+					onWard={focusWard}
+					onMap={scrollMap}
+				/>
+			)}
 			{!field && (
 				<ScopeStats
 					raw={collections}
