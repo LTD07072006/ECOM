@@ -28,6 +28,7 @@ import {
 	type Data,
 	type Dataset,
 	type Layer,
+	type MapEngine,
 	type PointMode,
 	type Selection,
 } from "./model";
@@ -444,12 +445,35 @@ export const wemapClusterRadius = 48;
 /** The SDK stops clustering at the zoom that names points, so nothing hides. */
 export const wemapClusterMaxZoom = wemapLabelZoom.points;
 
-/** Inline style: light solid background and nothing that leaves the page. */
-export function wemapStyle(): Record<string, unknown> {
+/** Which library draws the map: the general page's MapLibre, or the SDK. */
+export function hueMapEngine(
+	hybrid: boolean | undefined,
+	basemap: Basemap,
+): MapEngine {
+	// The WeMap basemap is the SDK's own tile: only the SDK may draw it, so the
+	// existing toggle hands the canvas over instead of feeding tiles to MapLibre.
+	if (hybrid !== true || basemap === "wemap") return "wemap";
+	return "maplibre";
+}
+
+/** MapLibre never loads the proxied WeMap style or its tiles. */
+export function wemapBasemapKind(engine: MapEngine, kind: Basemap): Basemap {
+	return engine === "maplibre" ? "local" : kind;
+}
+
+/**
+ * Inline style: light solid background and nothing that leaves the page. The
+ * WeMap SDK refuses a style without a glyphs template even when every glyph is
+ * drawn locally, while MapLibre 6 draws them all itself once none is declared.
+ */
+export function wemapStyle({
+	glyphs = true,
+}: {
+	glyphs?: boolean;
+} = {}): Record<string, unknown> {
 	return {
 		version: 8,
-		// SDK validation requires a template even when localFontFamily draws every glyph.
-		glyphs: "/hue/fonts/{fontstack}/{range}.pbf",
+		...(glyphs ? { glyphs: "/hue/fonts/{fontstack}/{range}.pbf" } : {}),
 		sources: {},
 		layers: [
 			{
@@ -458,6 +482,32 @@ export function wemapStyle(): Record<string, unknown> {
 				paint: { "background-color": wemapBackground },
 			},
 		],
+	};
+}
+
+/**
+ * Constructor options for one engine, without the container. MapLibre draws
+ * every glyph from the local font family and shows its own mark, which is what
+ * makes its canvas attributable without a glyph or style host; the SDK keeps
+ * `localFontFamily` for the same job under its own option name.
+ */
+export function wemapMapOptions(engine: MapEngine): Record<string, unknown> {
+	return {
+		style: wemapStyle({ glyphs: engine === "wemap" }),
+		center: wemapDefaultCenter,
+		zoom: 10,
+		attributionControl: false,
+		dragRotate: false,
+		pitchWithRotate: false,
+		renderWorldCopies: false,
+		...(engine === "maplibre"
+			? {
+					maplibreLogo: true,
+					// The §2.3 mode strip owns the lower-left corner of this canvas.
+					logoPosition: "bottom-right",
+					localIdeographFontFamily: "Arial, sans-serif",
+				}
+			: { localFontFamily: "Arial, sans-serif" }),
 	};
 }
 
@@ -1690,6 +1740,79 @@ export type WemapMap = InstanceType<WemapModule["Map"]>;
 type WemapMapOptions = ConstructorParameters<WemapModule["Map"]>[0];
 type WemapLayerSpec = Parameters<WemapMap["addLayer"]>[0];
 type WemapSourceSpec = Parameters<WemapMap["addSource"]>[1];
+
+/**
+ * The camera a remount has to resume from, so handing the canvas to the other
+ * engine never moves the map the user was reading.
+ */
+export type WemapCamera = {
+	center: [number, number];
+	zoom: number;
+	pitch?: number;
+	bearing?: number;
+};
+
+/**
+ * Where MapLibre's worker chunk lives. The worker parses every GeoJSON source,
+ * clusters it and places symbols, so a bundle that emits it apart from the main
+ * chunk has to say where; the same URL `ProvinceMap` uses.
+ */
+export function maplibreWorkerUrl(base: string | URL): string {
+	return new URL("maplibre-gl/dist/maplibre-gl-worker.mjs", base).toString();
+}
+
+/**
+ * The same renderer over either library. WeMap's SDK is a MapLibre fork with the
+ * same constructor, style and control surface, so one import name is all an
+ * engine choice costs; the option and cluster differences are handled below.
+ */
+async function loadSdk(engine: MapEngine): Promise<WemapModule> {
+	if (engine === "wemap") return import("wemap-gl-js/esm");
+	// The popup and the logo mark are placed by MapLibre's own stylesheet.
+	await import("./hue-maplibre-css");
+	const sdk = await import("maplibre-gl");
+	sdk.setWorkerUrl(maplibreWorkerUrl(import.meta.url));
+	// SAFETY: MapLibre GL's Map/Popup are the API the WeMap SDK forked, and every
+	// call the renderer makes on them is one both libraries document.
+	return sdk as unknown as WemapModule;
+}
+
+/** The callback shape both libraries use for a cluster answer. */
+type WemapClusterCallback = (error: Error | null, zoom?: number) => void;
+
+/** One clustered GeoJSON source, as either library exposes it. */
+export type WemapClusterSource = {
+	getClusterExpansionZoom(
+		clusterId: number,
+		callback?: WemapClusterCallback,
+	): Promise<number> | WemapClusterSource;
+};
+
+/**
+ * The expansion zoom of a cluster. MapLibre 6 returns a promise and no longer
+ * calls a callback, the WeMap SDK calls back and returns the source, so asking
+ * the wrong shape silently does nothing. Null means no expansion could be read.
+ */
+export async function wemapClusterExpansionZoom(
+	engine: MapEngine,
+	source: WemapClusterSource,
+	clusterId: number,
+): Promise<number | null> {
+	const read = (zoom: unknown): number | null =>
+		typeof zoom === "number" && Number.isFinite(zoom) ? zoom : null;
+	if (engine === "maplibre") {
+		try {
+			return read(await source.getClusterExpansionZoom(clusterId));
+		} catch {
+			return null;
+		}
+	}
+	return new Promise<number | null>((resolve) => {
+		source.getClusterExpansionZoom(clusterId, (error, zoom) =>
+			resolve(error ? null : read(zoom)),
+		);
+	});
+}
 export class WemapUnsupportedError extends Error {
 	constructor() {
 		super("This browser cannot draw WebGL maps");
@@ -1813,22 +1936,20 @@ export async function createWemapRenderer(
 		locale?: Locale;
 		onHover?: (hit: WemapHit | null) => void;
 		onBasemapError?: () => void;
+		/** Which library draws this canvas; defaults to the WeMap SDK. */
+		engine?: MapEngine;
+		/** Resume a camera the previous engine was showing, instead of fitting. */
+		initialCamera?: WemapCamera;
 	},
 ): Promise<WemapRenderer> {
+	const engine = options.engine ?? "wemap";
 	// SAFETY: the SDK's style/option types are structural overloads of the plain
 	// literals below; the values themselves are checked by the SDK at runtime.
 	const mapOptions = {
 		container,
-		style: wemapStyle(),
-		localFontFamily: "Arial, sans-serif",
-		center: wemapDefaultCenter,
-		zoom: 10,
-		attributionControl: false,
-		dragRotate: false,
-		pitchWithRotate: false,
-		renderWorldCopies: false,
+		...wemapMapOptions(engine),
 	} as unknown as WemapMapOptions;
-	const sdk = await import("wemap-gl-js/esm");
+	const sdk = await loadSdk(engine);
 	if (options.cancelled()) throw new Error("Map unmounted");
 	let map: WemapMap;
 	try {
@@ -1904,14 +2025,7 @@ export async function createWemapRenderer(
 	const layerDatasets = wemapLayerDatasets();
 
 	const expandCluster = (feature: Feature, sourceId: string) => {
-		const source = map.getSource(sourceId) as
-			| {
-					getClusterExpansionZoom?: (
-						id: number,
-						callback: (error: unknown, zoom: number) => void,
-					) => void;
-			  }
-			| undefined;
+		const source = map.getSource(sourceId) as WemapClusterSource | undefined;
 		const clusterId = Number(feature.properties?.cluster_id);
 		if (!source?.getClusterExpansionZoom || !Number.isFinite(clusterId)) return;
 		const geometry = feature.geometry;
@@ -1919,14 +2033,11 @@ export async function createWemapRenderer(
 			geometry?.type === "Point"
 				? (geometry.coordinates as [number, number])
 				: null;
-		source.getClusterExpansionZoom(clusterId, (error, zoom) => {
-			if (disposed || error) return;
+		void wemapClusterExpansionZoom(engine, source, clusterId).then((zoom) => {
+			if (disposed || zoom === null) return;
 			// The cluster's own expansion zoom is what separates its points; a
 			// degenerate answer still moves one step closer instead of doing nothing.
-			const next =
-				Number.isFinite(zoom) && zoom > map.getZoom()
-					? zoom
-					: map.getZoom() + 2;
+			const next = zoom > map.getZoom() ? zoom : map.getZoom() + 2;
 			map.easeTo({
 				...(center ? { center } : {}),
 				zoom: next,
@@ -2190,7 +2301,9 @@ export async function createWemapRenderer(
 	applyVisible(options.visible);
 	// A map that starts in cluster mode needs its clustered source filled.
 	applyClusters();
-	fit(current);
+	// A remounted canvas resumes the camera it was handed; the first mount fits.
+	if (options.initialCamera) map.jumpTo(options.initialCamera as never);
+	else fit(current);
 
 	let disposed = false;
 	/** The proxied style as fetched; a mode switch reuses it and its tiles. */
@@ -2480,8 +2593,10 @@ export async function createWemapRenderer(
 			// The card keeps text from the old language until the cursor moves again.
 			hideCard();
 		},
-		async setBasemap(kind: Basemap, mode = basemapMode) {
+		async setBasemap(requested: Basemap, mode = basemapMode) {
 			if (disposed) return;
+			// MapLibre draws data only: a WeMap tile request never reaches it.
+			const kind = wemapBasemapKind(engine, requested);
 			basemapKind = kind;
 			// A late style response must not interrupt a tour flight.
 			if (mode !== basemapMode) map.jumpTo(hueModeCamera(mode) as never);
