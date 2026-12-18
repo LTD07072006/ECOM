@@ -211,12 +211,12 @@ describe("detail panel markup", () => {
 		expect(half).toContain('class="hue-sheet-handle"');
 		expect(half).toContain('aria-controls="hue-detail-body"');
 		expect(half).toContain('aria-expanded="true"');
-		expect(half).toContain("Một nửa");
+		expect(half).toContain("Thu gọn");
 		// The handle is a button, so pointer drag and keyboard share one target.
 		expect(half).toMatch(/<button[^>]*class="hue-sheet-handle"/);
 		const collapsed = render("en", selection, "collapsed");
 		expect(collapsed).toContain('aria-expanded="false"');
-		expect(collapsed).toContain("Collapsed");
+		expect(collapsed).toContain("Expand");
 	});
 
 	test("keeps the close control in front of the scrollable body", () => {

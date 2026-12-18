@@ -307,7 +307,7 @@ describe("HueDetailPanel", () => {
 		expect(html).toContain('id="hue-detail-heading">Chi tiết lựa chọn');
 		expect(html).toContain(">Bỏ lựa chọn<");
 		expect(html).toContain("người");
-		expect(html).toContain("Chưa có điểm trong mẫu");
+		expect(html).toContain("Chưa ghi nhận công ty hay cơ sở");
 		expect(html).toContain("10,38 km²");
 		expect(html).toContain("Phường Phú Xuân");
 		// The close button sits in the pinned head, before the scrolling body.
@@ -351,7 +351,7 @@ describe("HueDetailPanel", () => {
 		expect(html).toContain("hue-sheet-handle");
 		expect(html).toContain('aria-controls="hue-detail-body"');
 		expect(html).toContain('aria-expanded="true"');
-		expect(html).toContain("Toàn màn hình");
+		expect(html).toContain("Thu gọn");
 		const collapsed = renderPanel("vi", shone(), "collapsed");
 		expect(collapsed).toContain('aria-expanded="false"');
 	});

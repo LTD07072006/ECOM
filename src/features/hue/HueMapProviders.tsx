@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useId, useRef, useState } from "react";
 import "../../app/styles/hue-map-providers.css";
 import { useLocale } from "../../lib/i18n/provider";
 import {
@@ -7,6 +8,12 @@ import {
 	googleMapsAttribution,
 	googleMapTypes,
 } from "./google-maps";
+import {
+	type BasemapSource,
+	VIETMAP_PURPOSES,
+	type VietmapPurpose,
+} from "./hue-display-policy";
+import { workspaceCopy } from "./hue-workspace-copy";
 
 export type GoogleMapsStatus = "idle" | "loading" | "ready" | "failed";
 
@@ -129,3 +136,343 @@ export function HueMapProviders({
 		</div>
 	);
 }
+
+const SOURCE_BADGES: Record<BasemapSource, string> = {
+	vietmap: "VM",
+	wemap: "WM",
+	local: "LB",
+};
+
+export type UnifiedBasemapMenuProps = {
+	/** Whether the WeMap online basemap token is available. */
+	online?: boolean;
+	/** Whether the server-side VIETMAP tilemap proxy is available. */
+	vietmapAvailable?: boolean;
+	/** Whether the built-in local MapLibre basemap is usable (default true). */
+	localAvailable?: boolean;
+	/** Currently requested basemap source. */
+	basemap: BasemapSource;
+	/** Called when the reader picks a basemap source from the menu. */
+	onChange: (basemap: BasemapSource) => void;
+	/** Actual rendering basemap source (may differ from `basemap` during fallback). */
+	activeSource?: BasemapSource;
+	/** True while the active basemap is loading. */
+	loading?: boolean;
+	/** Optional fallback explanation shown in the menu and trigger status. */
+	fallbackReason?: string | null;
+	/** Active VIETMAP display purpose when `basemap === "vietmap"`. */
+	vietmapPurpose?: VietmapPurpose;
+	/** Called when the reader switches VIETMAP purpose (`original` | `explore` | `analysis`). */
+	onVietmapPurposeChange?: (purpose: VietmapPurpose) => void;
+	/** Resets mode/layer overrides back to the defaults. */
+	onResetDefaults?: () => void;
+	/** True when custom overlays are turned on while in Original mode. */
+	customInOriginal?: boolean;
+	/** True when Original mode temporarily forced Light over another style. */
+	temporaryLightOverride?: boolean;
+	/** Optional retry callback when a basemap fell back. */
+	onRetry?: () => void;
+	/** Disables the source menu while another exclusive canvas (e.g. Google) is active. */
+	disabled?: boolean;
+	/** Optional initial open state for deterministic rendering/testing. */
+	defaultOpen?: boolean;
+};
+
+export type HueBasemapMenuProps = UnifiedBasemapMenuProps;
+
+/**
+ * Unified Basemap Source Menu (§4.3) + Three VIETMAP Modes segmented control (§2.2).
+ * Replaces separate WeMap / VIETMAP toggle buttons with a single accessible
+ * disclosure menu listing only currently usable sources, plus a compact
+ * Original / Explore / Analysis pill when VIETMAP is active.
+ */
+export function UnifiedBasemapMenu({
+	online = false,
+	vietmapAvailable = false,
+	localAvailable = true,
+	basemap,
+	onChange,
+	activeSource,
+	loading = false,
+	fallbackReason = null,
+	vietmapPurpose = "explore",
+	onVietmapPurposeChange,
+	onResetDefaults,
+	customInOriginal = false,
+	temporaryLightOverride = false,
+	onRetry,
+	disabled = false,
+	defaultOpen = false,
+}: UnifiedBasemapMenuProps) {
+	const locale = useLocale();
+	const copy = workspaceCopy[locale];
+	const menuCopy = copy.basemapMenu;
+	const purposeCopy = copy.vietmapModes;
+	const [open, setOpen] = useState(defaultOpen);
+	const containerRef = useRef<HTMLDivElement>(null);
+	const triggerRef = useRef<HTMLButtonElement>(null);
+	const menuId = useId();
+
+	const usableSources: BasemapSource[] = [];
+	if (vietmapAvailable) usableSources.push("vietmap");
+	if (online) usableSources.push("wemap");
+	if (localAvailable) usableSources.push("local");
+
+	const effectiveSource: BasemapSource = activeSource ?? basemap;
+	const isFallback =
+		Boolean(fallbackReason) ||
+		(activeSource !== undefined && activeSource !== basemap);
+	const activeInfo = menuCopy.sources[effectiveSource];
+	const statusState = loading ? "loading" : isFallback ? "fallback" : "ready";
+
+	useEffect(() => {
+		if (!open) return;
+		const onPointerDown = (event: PointerEvent) => {
+			if (!containerRef.current?.contains(event.target as Node)) {
+				setOpen(false);
+			}
+		};
+		const onKeyDown = (event: KeyboardEvent) => {
+			if (event.key === "Escape") {
+				event.stopPropagation();
+				setOpen(false);
+				triggerRef.current?.focus();
+			}
+		};
+		document.addEventListener("pointerdown", onPointerDown);
+		document.addEventListener("keydown", onKeyDown);
+		return () => {
+			document.removeEventListener("pointerdown", onPointerDown);
+			document.removeEventListener("keydown", onKeyDown);
+		};
+	}, [open]);
+
+	const handleMenuKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+		if (event.key === "Escape") {
+			event.stopPropagation();
+			setOpen(false);
+			triggerRef.current?.focus();
+			return;
+		}
+		if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+		const items = Array.from(
+			event.currentTarget.querySelectorAll<HTMLButtonElement>(
+				'[role="menuitemradio"]:not(:disabled)',
+			),
+		);
+		if (!items.length) return;
+		event.preventDefault();
+		const currentIndex = items.indexOf(
+			document.activeElement as HTMLButtonElement,
+		);
+		const delta = event.key === "ArrowDown" ? 1 : -1;
+		const nextIndex =
+			currentIndex === -1
+				? 0
+				: (currentIndex + delta + items.length) % items.length;
+		items[nextIndex]?.focus();
+	};
+
+	const showVietmapModes =
+		basemap === "vietmap" && typeof onVietmapPurposeChange === "function";
+
+	return (
+		<div
+			className="hue-basemap-control"
+			ref={containerRef}
+			data-basemap-source={effectiveSource}
+			data-basemap-status={statusState}
+		>
+			<div className="hue-basemap-menu-wrap">
+				<button
+					ref={triggerRef}
+					type="button"
+					className="hue-basemap-menu-trigger"
+					aria-haspopup="menu"
+					aria-expanded={open}
+					aria-controls={menuId}
+					aria-label={`${menuCopy.label}: ${activeInfo.name}`}
+					disabled={disabled}
+					onClick={() => setOpen((prev) => !prev)}
+				>
+					<span
+						className="hue-basemap-status-dot"
+						data-state={statusState}
+						aria-hidden="true"
+					/>
+					<span className="hue-basemap-menu-label">{activeInfo.name}</span>
+					<span className="hue-basemap-chevron" aria-hidden="true">
+						{open ? "▴" : "▾"}
+					</span>
+				</button>
+
+				<div
+					id={menuId}
+					role="menu"
+					aria-label={menuCopy.label}
+					className="hue-basemap-menu-popover"
+					hidden={!open}
+					onKeyDown={handleMenuKeyDown}
+				>
+					{usableSources.map((source) => {
+						const info = menuCopy.sources[source];
+						const isActive = source === effectiveSource;
+						const showLoading =
+							loading && (source === basemap || source === effectiveSource);
+						const showItemFallback = isFallback && source === effectiveSource;
+						return (
+							<button
+								key={source}
+								type="button"
+								role="menuitemradio"
+								aria-checked={isActive}
+								data-source={source}
+								className="hue-basemap-menu-item"
+								onClick={() => {
+									onChange(source);
+									setOpen(false);
+								}}
+							>
+								<span className="hue-basemap-menu-check" aria-hidden="true">
+									{isActive ? "✓" : ""}
+								</span>
+								<span
+									className="hue-basemap-menu-badge"
+									data-source={source}
+									aria-hidden="true"
+								>
+									{SOURCE_BADGES[source]}
+								</span>
+								<span className="hue-basemap-menu-body">
+									<span className="hue-basemap-menu-title">{info.name}</span>
+									<span className="hue-basemap-menu-desc">
+										{info.description}
+									</span>
+									{showLoading ? (
+										<span className="hue-basemap-menu-status">
+											{menuCopy.loading}
+										</span>
+									) : null}
+									{showItemFallback ? (
+										<span className="hue-basemap-menu-status is-fallback">
+											{menuCopy.fallback}
+											{fallbackReason ? ` · ${fallbackReason}` : ""}
+										</span>
+									) : null}
+								</span>
+							</button>
+						);
+					})}
+
+					{isFallback ? (
+						<div className="hue-basemap-menu-fallback" role="status">
+							<span>
+								{menuCopy.fallback}
+								{fallbackReason ? `: ${fallbackReason}` : ""}
+							</span>
+							{onRetry ? (
+								<button
+									type="button"
+									className="hue-basemap-menu-retry"
+									onClick={() => {
+										onRetry();
+										setOpen(false);
+									}}
+								>
+									{menuCopy.retry}
+								</button>
+							) : null}
+						</div>
+					) : null}
+
+					{basemap === "vietmap" &&
+					(customInOriginal || temporaryLightOverride || onResetDefaults) ? (
+						<div className="hue-basemap-menu-footer">
+							{customInOriginal ? (
+								<span className="hue-basemap-menu-hint">
+									{menuCopy.customInOriginal}
+								</span>
+							) : null}
+							{temporaryLightOverride ? (
+								<span className="hue-basemap-menu-hint">
+									{menuCopy.temporaryLightOverride}
+								</span>
+							) : null}
+							{onResetDefaults ? (
+								<button
+									type="button"
+									className="hue-basemap-menu-reset"
+									onClick={() => {
+										onResetDefaults();
+										setOpen(false);
+									}}
+								>
+									{menuCopy.resetDefaults}
+								</button>
+							) : null}
+						</div>
+					) : null}
+				</div>
+			</div>
+
+			{showVietmapModes ? (
+				<div
+					className="hue-vietmap-purpose-pill"
+					role="radiogroup"
+					aria-label={purposeCopy.groupLabel}
+				>
+					{VIETMAP_PURPOSES.map((purpose) => {
+						const item = purposeCopy.items[purpose];
+						const selected = vietmapPurpose === purpose;
+						return (
+							<button
+								key={purpose}
+								type="button"
+								role="radio"
+								aria-checked={selected}
+								data-purpose={purpose}
+								className="hue-vietmap-purpose-btn"
+								title={item.description}
+								onClick={() => onVietmapPurposeChange(purpose)}
+							>
+								{item.label}
+							</button>
+						);
+					})}
+					{customInOriginal ? (
+						<span
+							role="status"
+							className="hue-vietmap-mode-indicator"
+							title={menuCopy.customInOriginal}
+							aria-label={menuCopy.customInOriginal}
+						>
+							•
+						</span>
+					) : null}
+					{temporaryLightOverride ? (
+						<span
+							role="status"
+							className="hue-vietmap-mode-indicator is-override"
+							title={menuCopy.temporaryLightOverride}
+							aria-label={menuCopy.temporaryLightOverride}
+						>
+							{locale === "vi" ? "Sáng" : "Light"}
+						</span>
+					) : null}
+					{onResetDefaults && (customInOriginal || temporaryLightOverride) ? (
+						<button
+							type="button"
+							className="hue-vietmap-purpose-reset"
+							onClick={onResetDefaults}
+							title={menuCopy.resetDefaults}
+						>
+							{menuCopy.resetDefaults}
+						</button>
+					) : null}
+				</div>
+			) : null}
+		</div>
+	);
+}
+
+export const HueBasemapMenu = UnifiedBasemapMenu;

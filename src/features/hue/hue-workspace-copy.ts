@@ -4,6 +4,11 @@
  * Geographic names, codes and figures never pass through here.
  */
 import type { Locale } from "../../lib/i18n/locale";
+import type {
+	BasemapSource,
+	HiddenLayerReason,
+	VietmapPurpose,
+} from "./hue-display-policy";
 import type { Layer } from "./model";
 
 /** Detail sheet heights: collapsed, half and full. */
@@ -96,6 +101,32 @@ export type WorkspaceCopy = {
 	sources: {
 		heading: string;
 		items: FooterItem[];
+	};
+	labels: {
+		on: string;
+		off: string;
+		toggleAria: string;
+		overlayNote: string;
+	};
+	basemapMenu: {
+		label: string;
+		loading: string;
+		fallback: string;
+		retry: string;
+		resetDefaults: string;
+		customInOriginal: string;
+		temporaryLightOverride: string;
+		sources: Record<BasemapSource, { name: string; description: string }>;
+	};
+	vietmapModes: {
+		groupLabel: string;
+		items: Record<VietmapPurpose, { label: string; description: string }>;
+	};
+	hiddenReasons: Record<HiddenLayerReason, string>;
+	overlapPicker: {
+		title: string;
+		hint: string;
+		close: string;
 	};
 };
 
@@ -262,6 +293,65 @@ const vi: WorkspaceCopy = {
 			],
 		],
 	},
+	labels: {
+		on: "Nhãn bổ sung: bật",
+		off: "Nhãn bổ sung: tắt",
+		toggleAria: "Bật hoặc tắt nhãn lớp dữ liệu bổ sung",
+		overlayNote:
+			"Chỉ bật/tắt nhãn đường và số nhà của lớp ECOM; không ảnh hưởng chữ vẽ sẵn trong nền raster VIETMAP.",
+	},
+	basemapMenu: {
+		label: "Nguồn nền",
+		loading: "Đang tải…",
+		fallback: "Đang dùng dự phòng",
+		retry: "Thử lại",
+		resetDefaults: "Khôi phục mặc định",
+		customInOriginal: "Đang tuỳ chỉnh lớp trên nền Nguyên bản",
+		temporaryLightOverride: "Chế độ Nguyên bản tạm dùng nền sáng trung tính",
+		sources: {
+			vietmap: {
+				name: "VIETMAP",
+				description: "Bản đồ đường phố và địa danh Việt Nam",
+			},
+			wemap: {
+				name: "WeMap",
+				description: "Bản đồ vector WeMap trực tuyến",
+			},
+			local: {
+				name: "Nền nội bộ",
+				description: "Ranh giới phường, xã và đường nội bộ (MapLibre)",
+			},
+		},
+	},
+	vietmapModes: {
+		groupLabel: "Chế độ hiển thị VIETMAP",
+		items: {
+			original: {
+				label: "Nguyên bản",
+				description: "Chỉ hiển thị nền VIETMAP nguyên gốc, ẩn lớp phủ ECOM.",
+			},
+			explore: {
+				label: "Khám phá",
+				description: "Cân bằng giữa nền VIETMAP rõ nét và địa điểm, ranh giới.",
+			},
+			analysis: {
+				label: "Phân tích",
+				description: "Ưu tiên lớp tô màu dân số, vùng và đầy đủ điểm dữ liệu.",
+			},
+		},
+	},
+	hiddenReasons: {
+		"mode-original": "Ẩn ở chế độ Nguyên bản",
+		"vietmap-explore-default": "Mặc định tắt trên VIETMAP Khám phá",
+		"user-off": "Đang tắt",
+		"zoom-threshold": "Ẩn theo mức zoom",
+		"data-loading": "Đang tải dữ liệu",
+	},
+	overlapPicker: {
+		title: "Chọn cơ sở tại vị trí này",
+		hint: "Nhiều điểm cùng tọa độ. Mỗi điểm vẫn giữ vị trí gốc.",
+		close: "Đóng danh sách chọn",
+	},
 };
 
 const en: WorkspaceCopy = {
@@ -425,6 +515,67 @@ const en: WorkspaceCopy = {
 				"A representative point is not an entrance. Businesses and sites are points the sources record, not a business registry: neither premises, scale nor trading status is confirmed, and the points are not counted as legal entities. The source-assigned industry can be wrong; few points may mean thin data, not missing services.",
 			],
 		],
+	},
+	labels: {
+		on: "Extra labels: on",
+		off: "Extra labels: off",
+		toggleAria: "Turn ECOM overlay labels on or off",
+		overlayNote:
+			"Toggles ECOM overlay road and house labels only; text baked into VIETMAP raster tiles stays unchanged.",
+	},
+	basemapMenu: {
+		label: "Basemap source",
+		loading: "Loading…",
+		fallback: "Using fallback",
+		retry: "Retry",
+		resetDefaults: "Reset defaults",
+		customInOriginal: "Custom overlays active in Original mode",
+		temporaryLightOverride:
+			"Original mode temporarily uses neutral light style",
+		sources: {
+			vietmap: {
+				name: "VIETMAP",
+				description: "Vietnam street and place map tiles",
+			},
+			wemap: {
+				name: "WeMap",
+				description: "Online WeMap vector basemap",
+			},
+			local: {
+				name: "Local basemap",
+				description: "Built-in wards and street geometry (MapLibre)",
+			},
+		},
+	},
+	vietmapModes: {
+		groupLabel: "VIETMAP display mode",
+		items: {
+			original: {
+				label: "Original",
+				description: "Clean VIETMAP basemap with ECOM overlays hidden.",
+			},
+			explore: {
+				label: "Explore",
+				description: "Balanced VIETMAP clarity with boundaries and key places.",
+			},
+			analysis: {
+				label: "Analysis",
+				description:
+					"Emphasizes ward choropleth, boundaries, and full data layers.",
+			},
+		},
+	},
+	hiddenReasons: {
+		"mode-original": "Hidden in Original mode",
+		"vietmap-explore-default": "Off by default in VIETMAP Explore",
+		"user-off": "Turned off",
+		"zoom-threshold": "Hidden at this zoom level",
+		"data-loading": "Loading data",
+	},
+	overlapPicker: {
+		title: "Select establishment at this location",
+		hint: "Several points share these coordinates. Each one keeps its source position.",
+		close: "Close chooser",
 	},
 };
 

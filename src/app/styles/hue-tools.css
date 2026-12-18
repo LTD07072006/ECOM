@@ -191,11 +191,17 @@
 	.hue-tools-panel {
 		inset-inline: 0.5rem;
 		max-inline-size: none;
+		box-sizing: border-box;
+		min-inline-size: 0;
 		/* FIX-02: an open panel stops under the search pill and its chips, so the
 		   two overlays no longer share the ~24 px the 60% cap used to eat. */
 		max-block-size: min(56%, calc(100% - 13rem));
 	}
+	.hue-tools-row {
+		min-inline-size: 0;
+	}
 	.hue-tools-inputs input {
 		inline-size: 5rem;
+		max-inline-size: 100%;
 	}
 }

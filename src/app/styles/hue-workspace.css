@@ -1187,6 +1187,8 @@
 	align-items: center;
 	gap: 0 0.75rem;
 	block-size: 1.375rem;
+	max-inline-size: 100%;
+	min-inline-size: 0;
 	margin: 0;
 	padding: 0 0.5rem;
 	overflow-x: auto;
@@ -1585,5 +1587,294 @@
 		min-block-size: 2.75rem;
 		min-inline-size: 2.75rem;
 		padding: 0;
+	}
+
+	.hue-stage .hue-readout {
+		max-inline-size: calc(100% - 1rem);
+		overflow-x: auto;
+		scrollbar-width: none;
+	}
+
+	.hue-readout-copy-geojson {
+		padding-inline: 0.4375rem;
+	}
+}
+
+/* §4.3 Unified Basemap Source Menu + detail panel disclosures + overlap picker */
+.hue-basemap-control {
+	position: relative;
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.25rem;
+	max-inline-size: 100%;
+	min-inline-size: 0;
+}
+
+.hue-basemap-menu-wrap {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+}
+
+.hue-basemap-menu-trigger {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.3125rem;
+}
+
+.hue-basemap-status-dot {
+	inline-size: 0.4375rem;
+	block-size: 0.4375rem;
+	border-radius: 999px;
+	flex: none;
+	background: #16a34a;
+}
+
+.hue-basemap-status-dot[data-state="loading"] {
+	background: #d97706;
+}
+
+.hue-basemap-status-dot[data-state="fallback"] {
+	background: #dc2626;
+}
+
+.hue-basemap-chevron {
+	font-size: 0.625rem;
+	opacity: 0.75;
+}
+
+.hue-basemap-menu-popover {
+	position: absolute;
+	inset-block-start: calc(100% + 0.375rem);
+	inset-inline-end: 0;
+	z-index: 30;
+	display: grid;
+	gap: 0.25rem;
+	inline-size: min(19rem, calc(100vw - 1.5rem));
+	max-block-size: min(24rem, 70dvh);
+	overflow-y: auto;
+	padding: 0.375rem;
+	color: var(--lane-ink);
+	background: var(--lane-card);
+	border: 1px solid var(--lane-rule-strong);
+	border-radius: 10px;
+	box-shadow: 0 10px 28px rgb(20 45 67 / 22%);
+	font-size: 0.75rem;
+}
+
+.hue-basemap-menu-popover[hidden] {
+	display: none;
+}
+
+.hue-map-first .hue-tools .hue-basemap-menu-item {
+	display: grid;
+	grid-template-columns: 1rem auto minmax(0, 1fr);
+	align-items: start;
+	justify-content: flex-start;
+	gap: 0.125rem 0.4375rem;
+	inline-size: 100%;
+	block-size: auto;
+	min-block-size: 2.375rem;
+	padding: 0.375rem 0.5rem;
+	text-align: start;
+	white-space: normal;
+	font-weight: 500;
+	background: var(--lane-card);
+	border: 1px solid transparent;
+	border-radius: 8px;
+}
+
+.hue-map-first .hue-tools .hue-basemap-menu-item:hover:not(:disabled) {
+	background: var(--lane-teal-tint);
+}
+
+.hue-map-first .hue-tools .hue-basemap-menu-item[aria-checked="true"] {
+	background: var(--lane-teal-tint);
+	border-color: var(--lane-teal-deep);
+}
+
+.hue-basemap-menu-check {
+	font-weight: 700;
+	color: var(--lane-teal-deep);
+	line-height: 1.3;
+}
+
+.hue-basemap-menu-badge {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-inline-size: 1.5rem;
+	padding: 0.0625rem 0.25rem;
+	border-radius: 5px;
+	font-size: 0.625rem;
+	font-weight: 700;
+	letter-spacing: 0.02em;
+	color: var(--lane-ink);
+	background: var(--lane-surface);
+	border: 1px solid var(--lane-rule-strong);
+}
+
+.hue-basemap-menu-badge[data-source="vietmap"] {
+	color: #0f766e;
+	background: #ccfbf1;
+	border-color: #99f6e4;
+}
+
+.hue-basemap-menu-badge[data-source="wemap"] {
+	color: #1d4ed8;
+	background: #dbeafe;
+	border-color: #bfdbfe;
+}
+
+.hue-basemap-menu-body {
+	display: grid;
+	gap: 0.125rem;
+	min-inline-size: 0;
+}
+
+.hue-basemap-menu-title {
+	font-weight: 600;
+	line-height: 1.25;
+}
+
+.hue-basemap-menu-desc {
+	color: var(--lane-ink-3);
+	font-size: 0.6875rem;
+	line-height: 1.3;
+}
+
+.hue-basemap-menu-status {
+	color: #b45309;
+	font-size: 0.6875rem;
+	font-weight: 600;
+}
+
+.hue-basemap-menu-status.is-fallback {
+	color: var(--status-error-fg, #9d2440);
+}
+
+.hue-basemap-menu-fallback,
+.hue-basemap-menu-footer {
+	display: grid;
+	gap: 0.25rem;
+	padding: 0.375rem 0.5rem;
+	border-top: 1px solid var(--hue-rule);
+	font-size: 0.6875rem;
+	color: var(--lane-ink-2);
+}
+
+.hue-map-first .hue-tools .hue-basemap-menu-retry,
+.hue-map-first .hue-tools .hue-basemap-menu-reset,
+.hue-map-first .hue-tools .hue-vietmap-purpose-reset {
+	block-size: auto;
+	min-block-size: 1.625rem;
+	padding: 0.1875rem 0.5rem;
+	font-size: 0.6875rem;
+	justify-self: start;
+}
+
+/* Ward auto/manual opacity readout + compact reset */
+.hue-ward-opacity-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.375rem;
+}
+
+.hue-ward-opacity-badge {
+	display: inline-flex;
+	align-items: center;
+	padding: 0.0625rem 0.375rem;
+	font-size: 0.6875rem;
+	font-weight: 600;
+	color: var(--lane-teal-deep);
+	background: var(--lane-teal-tint);
+	border: 1px solid var(--lane-rule-strong);
+	border-radius: 999px;
+}
+
+.hue-ward-opacity-reset {
+	min-block-size: 1.5rem;
+	padding: 0 0.4375rem;
+	font: inherit;
+	font-size: 0.6875rem;
+	font-weight: 600;
+	color: var(--accent-primary);
+	background: var(--bg-card);
+	border: 1px solid var(--border-control);
+	border-radius: 999px;
+	cursor: pointer;
+}
+
+.hue-ward-opacity-reset:hover {
+	background: var(--lane-teal-tint);
+}
+
+/* GeoJSON copy button & unpin inside readout */
+.hue-readout-copy-geojson {
+	font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+	letter-spacing: -0.01em;
+}
+
+/* Collapsible <details class="hue-about"> in detail panel */
+.hue-detail .hue-about {
+	margin-block-start: 0.625rem;
+	padding-block-start: 0.4375rem;
+	border-top: 1px solid var(--hue-rule);
+}
+
+.hue-detail .hue-about > summary {
+	display: flex;
+	align-items: center;
+	gap: 0.25rem;
+	min-block-size: 1.5rem;
+	font-weight: 600;
+	color: var(--lane-ink-2);
+}
+
+.hue-detail .hue-about .hue-facts {
+	margin-block-start: 0.375rem;
+}
+
+/* Co-located establishment picker */
+.hue-map [data-map-overlap],
+.hue-overlap-picker {
+	position: absolute;
+	z-index: 21;
+	max-inline-size: min(22rem, calc(100% - 1rem));
+	overflow-wrap: anywhere;
+	background: var(--lane-card);
+	color: var(--lane-ink);
+	border: 1px solid var(--lane-rule-strong);
+	border-radius: 10px;
+	box-shadow: 0 6px 20px rgb(20 45 67 / 20%);
+}
+
+.hue-overlap-picker-list button,
+.hue-map [data-map-overlap] ul button {
+	display: grid;
+	gap: 0.125rem;
+	inline-size: 100%;
+	min-block-size: 2.25rem;
+	padding: 0.375rem 0.5rem;
+	text-align: start;
+	color: var(--lane-ink);
+	background: var(--lane-surface);
+	border: 1px solid var(--hue-rule);
+	border-radius: 6px;
+	cursor: pointer;
+}
+
+.hue-overlap-picker-list button:hover:not(:disabled),
+.hue-map [data-map-overlap] ul button:hover:not(:disabled) {
+	background: var(--lane-teal-tint);
+	border-color: var(--lane-rule-strong);
+}
+
+@media (max-width: 48rem) {
+	.hue-map-first .hue-tools {
+		flex-wrap: wrap;
+		max-inline-size: calc(100% - 1rem);
 	}
 }
