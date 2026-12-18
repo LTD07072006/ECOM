@@ -926,13 +926,19 @@ test("QA-06 · the compare page reconciles its competitor figures and offers the
 		expect(figures.length, "the competitor row is drawn per site").toBe(2);
 		expect(figures.every((value) => Number.isFinite(value))).toBe(true);
 
-		// §5.2: the pair of figures is either reconciled or both are explained
-		// with their own scope, and a reader has to reach the radar through one
-		// press of the roads step.
+		// §5.2 & P0.1: the table and radar are unified on the exact selected
+		// industry, with the broad reference group noted separately, and a reader
+		// reaches the radar through one press of the roads step.
 		const tableHints = await sectionHints(page, "Bảng so sánh song song");
-		const radarHints = await sectionHints(page, "Trọng số và radar ba trục");
 		expect(tableHints).toMatch(/đếm đúng ngành Nhà hàng trong vòng 1 km/i);
-		expect(radarHints).toMatch(/đếm cả nhóm .+ trong cùng bán kính 1 km/i);
+		expect(tableHints).toMatch(
+			/điểm tổng hợp và radar dùng riêng ngành Nhà hàng/i,
+		);
+
+		await page.locator("#compare-tab-market").click();
+		await expect(radar).toBeVisible({ timeout: 30_000 });
+		const radarHints = await sectionHints(page, "Trọng số và radar ba trục");
+		expect(radarHints).toMatch(/theo đúng ngành đang chọn/i);
 
 		const cta = radar.getByRole("button", { name: /đường/i });
 		await expect(
@@ -941,7 +947,10 @@ test("QA-06 · the compare page reconciles its competitor figures and offers the
 		).toHaveCount(1);
 		await cta.click();
 		await expect(radar.locator("svg").first()).toBeVisible();
+
+		await page.locator("#compare-tab-finance").click();
 		const rentA = page.getByLabel("A Thuê mặt bằng mỗi tháng", { exact: true });
+		await expect(rentA).toBeVisible({ timeout: 30_000 });
 		await rentA.fill("1200000");
 		await page
 			.getByLabel("B Thuê mặt bằng mỗi tháng", { exact: true })

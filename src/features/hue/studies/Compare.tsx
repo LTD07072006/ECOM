@@ -1204,6 +1204,7 @@ export type CompareProps = StudyProps & {
 export function Compare({
 	locale,
 	onlineBasemap,
+	onlineWalking,
 	googleMaps,
 	data,
 	scope,
@@ -1325,9 +1326,20 @@ export function Compare({
 
 	/* ------------------------------------------- P1.4 walking isochrone */
 
+	const resolvedInitialIsochrone: WalkingIsochroneAvailability | undefined =
+		initialIsochroneAvailability ??
+		(onlineWalking !== undefined
+			? {
+					configured: onlineWalking,
+					provider: onlineWalking ? "valhalla" : "none",
+					source: onlineWalking ? "valhalla" : "none",
+					reachable: onlineWalking,
+				}
+			: undefined);
+
 	const [isochroneAvailability, setIsochroneAvailability] =
 		useState<WalkingIsochroneAvailability | null>(
-			initialIsochroneAvailability ?? null,
+			resolvedInitialIsochrone ?? null,
 		);
 	const [catchmentMode, setCatchmentMode] = useState<"radius" | "walking">(
 		"radius",
@@ -1349,7 +1361,7 @@ export function Compare({
 	]);
 
 	useEffect(() => {
-		if (initialIsochroneAvailability !== undefined) return;
+		if (resolvedInitialIsochrone !== undefined) return;
 		const controller = new AbortController();
 		let mounted = true;
 		checkWalkingIsochroneAvailability({ signal: controller.signal }).then(
@@ -1361,7 +1373,7 @@ export function Compare({
 			mounted = false;
 			controller.abort();
 		};
-	}, [initialIsochroneAvailability]);
+	}, [resolvedInitialIsochrone]);
 
 	const walkingConfigured = isochroneAvailability?.configured === true;
 
@@ -2196,7 +2208,7 @@ export function Compare({
 
 			{/* ====================== 2. COMPACT TOOLBAR ====================== */}
 			<section
-				className="study-compare-toolbar study-compare-noprint"
+				className="study-panel study-compare-toolbar study-compare-noprint"
 				aria-label={text.toolbarTitle}
 			>
 				<div className="study-compare-toolbar-row">

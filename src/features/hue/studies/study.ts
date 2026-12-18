@@ -66,6 +66,8 @@ export type StudyProps = {
 	onlineBasemap: boolean;
 	/** True when server-side WeMap or VIETMAP routing credentials are active. */
 	onlineRouting?: boolean;
+	/** True when a server-side Valhalla walking isochrone service is configured. */
+	onlineWalking?: boolean;
 	/** Present on /hue/compare only, and only when an operator configured it. */
 	googleMaps?: MapProps["googleMaps"];
 	data: Data;

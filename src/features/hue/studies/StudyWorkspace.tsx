@@ -32,12 +32,14 @@ export function Study({
 	version,
 	onlineBasemap,
 	onlineRouting,
+	onlineWalking,
 	googleMaps,
 }: {
 	page: StudyPage;
 	version: string;
 	onlineBasemap: boolean;
 	onlineRouting?: boolean;
+	onlineWalking?: boolean;
 	/** Only /hue/compare offers the opt-in Google basemap. */
 	googleMaps?: StudyProps["googleMaps"];
 }) {
@@ -120,6 +122,7 @@ export function Study({
 				loadRoads,
 				onlineBasemap,
 				onlineRouting: onlineRouting ?? onlineBasemap,
+				onlineWalking,
 				googleMaps,
 				update,
 			}

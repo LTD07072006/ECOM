@@ -110,6 +110,11 @@
 }
 
 /* =================================================== P1.2 Compact Toolbar */
+.study-compare .study-panel.study-compare-toolbar {
+	max-block-size: none;
+	overflow: visible;
+}
+
 .study-compare-toolbar {
 	display: grid;
 	gap: 0.65rem;
