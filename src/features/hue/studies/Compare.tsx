@@ -54,6 +54,7 @@ import {
 	type ScenarioEvaluationCell,
 } from "../compare-finance";
 import { circleOverlap, sharedPoints } from "../compare-geometry";
+import { formatDdHemisphere } from "../coordinates";
 import {
 	checkWalkingIsochroneAvailability,
 	computeIsochroneOverlap,
@@ -1253,10 +1254,12 @@ export function Compare({
 
 	const weights: Pillars = useMemo(() => {
 		if (weightsDraft) {
+			const parseWeight = (raw: string) =>
+				raw.trim() === "" ? Number.NaN : Number(raw);
 			return {
-				demand: Number(weightsDraft.demand),
-				competition: Number(weightsDraft.competition),
-				access: Number(weightsDraft.access),
+				demand: parseWeight(weightsDraft.demand),
+				competition: parseWeight(weightsDraft.competition),
+				access: parseWeight(weightsDraft.access),
 			};
 		}
 		return defaultSiteWeights(scope.industry);
@@ -1754,6 +1757,31 @@ export function Compare({
 			),
 		[sites, moveSite],
 	);
+	const otherCentersBySite = useMemo(
+		() =>
+			sites.map((_, siteIndex) =>
+				sites
+					.map((site, idx) =>
+						idx === siteIndex
+							? null
+							: {
+									label: (letters[idx] ?? "A") as "A" | "B" | "C",
+									lat: site.lat,
+									lon: site.lon,
+								},
+					)
+					.filter(
+						(
+							item,
+						): item is {
+							label: "A" | "B" | "C";
+							lat: number;
+							lon: number;
+						} => item !== null,
+					),
+			),
+		[sites],
+	);
 
 	/* ------------------------------------ apply matrix / rank-reversal config */
 
@@ -1924,15 +1952,31 @@ export function Compare({
 		const engine = paneEngines[paneSlot];
 		const walkingRes =
 			catchmentMode === "walking" ? walkingState[siteIndex]?.result : null;
+		const walkingGeoJson: GeoJSON.FeatureCollection | null =
+			catchmentMode === "walking" && walkingRes?.ok
+				? {
+						type: "FeatureCollection",
+						features: [
+							{
+								type: "Feature",
+								properties: { contour: walkingMinutes, mode: "pedestrian" },
+								geometry: walkingRes.geometry,
+							},
+						],
+					}
+				: null;
 		const paneRadiusLabel =
 			catchmentMode === "walking"
-				? fill(text.walkingMinuteOption, { min: String(walkingMinutes) })
+				? walkingRes?.ok
+					? fill(text.walkingMinuteOption, { min: String(walkingMinutes) })
+					: "—"
 				: km(effectiveRadiusKm);
+		const mapRadiusKm = catchmentMode === "walking" ? 0 : effectiveRadiusKm;
 
 		return (
 			<div
 				className="study-compare-pane"
-				key={isMobile ? `mobile-pane-${letter}` : `pane-${paneSlot}`}
+				key={isMobile ? "mobile-pane" : `pane-${paneSlot}`}
 			>
 				<div className="study-compare-pane-head">
 					<span className="study-compare-pane-label">
@@ -1960,26 +2004,29 @@ export function Compare({
 					</div>
 				</div>
 				{center ? (
-					// TODO(wave2-merge): wire S4 optional prop `compact` on StudyPointReadout
 					<StudyPointReadout
 						locale={locale}
 						point={center}
 						data={data}
 						pin={letter}
+						place={analysis.sites[siteIndex]?.name}
+						compact
 					/>
 				) : null}
 				{center || paneSlot === 0 ? (
 					<div className="study-compare-map">
 						{engine === "openlayers" ? (
-							// TODO(wave2-merge): wire S4 optional props (`isochroneGeometry={walkingRes?.ok ? walkingRes.geometry : null}`, `siteLabel={letter}`, `otherCenters`) on OpenLayersCompareMap
 							<OpenLayersCompareMap
 								locale={locale}
 								data={mapData}
 								centers={centersProp}
-								radiusKm={effectiveRadiusKm}
+								radiusKm={mapRadiusKm}
 								focus={center}
 								zoom={zoom}
 								pinOffset={siteIndex}
+								siteLabel={letter as "A" | "B" | "C"}
+								otherCenters={otherCentersBySite[siteIndex]}
+								isochroneGeometry={walkingRes?.ok ? walkingRes.geometry : null}
 								pointMode={pointMode}
 								visible={visible}
 								onCameraReady={paneSlot === 0 ? readyCameraA : readyCameraB}
@@ -1998,7 +2045,8 @@ export function Compare({
 								onlineBasemap={onlineBasemap}
 								googleMaps={googleMaps}
 								centers={centersProp}
-								radiusKm={effectiveRadiusKm}
+								radiusKm={mapRadiusKm}
+								isochroneGeoJson={walkingGeoJson}
 								focus={center}
 								zoom={zoom}
 								mapMode={mapMode}
@@ -2409,13 +2457,7 @@ export function Compare({
 											<div className="study-compare-site-head">
 												<strong>
 													{letters[index]} ·{" "}
-													{formatNumber(locale, site.lat, {
-														maximumFractionDigits: 5,
-													})}
-													,{" "}
-													{formatNumber(locale, site.lon, {
-														maximumFractionDigits: 5,
-													})}
+													{formatDdHemisphere(site.lat, site.lon, 5)}
 												</strong>
 												<button
 													type="button"
@@ -3199,18 +3241,29 @@ export function Compare({
 											min={0}
 											max={100}
 											step={5}
-											value={weights[pillar]}
+											value={
+												weightsDraft
+													? weightsDraft[pillar]
+													: String(weights[pillar])
+											}
 											onChange={(event) => {
 												const val = event.target.value;
 												setWeightsDraft({
 													demand:
-														pillar === "demand" ? val : String(weights.demand),
+														pillar === "demand"
+															? val
+															: (weightsDraft?.demand ??
+																String(weights.demand)),
 													competition:
 														pillar === "competition"
 															? val
-															: String(weights.competition),
+															: (weightsDraft?.competition ??
+																String(weights.competition)),
 													access:
-														pillar === "access" ? val : String(weights.access),
+														pillar === "access"
+															? val
+															: (weightsDraft?.access ??
+																String(weights.access)),
 												});
 											}}
 										/>
@@ -3856,14 +3909,16 @@ function CompareFinanceAndReport({
 					<h2 id="study-compare-finance">{text.financeTitle}</h2>
 					<p className="hue-hint">{text.financeHint}</p>
 					<p className="hue-hint">{SURPLUS_BASIS_NOTE[locale]}</p>
-					<p className="hue-hint">
-						{fill(text.budgetNote, {
-							share: `${number(
-								((readouts[0]?.input.fitOut ?? 0) / demoBudgetVnd) * 100,
-								1,
-							)}%`,
-						})}
-					</p>
+					{isDemoCenterPair(sites) && readouts[0]?.input.fitOut != null ? (
+						<p className="hue-hint">
+							{fill(text.budgetNote, {
+								share: `${number(
+									(readouts[0].input.fitOut / demoBudgetVnd) * 100,
+									1,
+								)}%`,
+							})}
+						</p>
+					) : null}
 
 					<div className="study-table study-compare-noprint">
 						<table>
@@ -4345,11 +4400,7 @@ function CompareFinanceAndReport({
 							{sites
 								.map(
 									(site, index) =>
-										`${letters[index]} ${formatNumber(locale, site.lat, {
-											maximumFractionDigits: 5,
-										})}, ${formatNumber(locale, site.lon, {
-											maximumFractionDigits: 5,
-										})}`,
+										`${letters[index]} ${formatDdHemisphere(site.lat, site.lon, 5)}`,
 								)
 								.join(" · ") || "—"}
 						</dd>
@@ -4381,7 +4432,8 @@ function CompareFinanceAndReport({
 						</dd>
 						<dt>{text.reportCompetition}</dt>
 						<dd>
-							{text.reportCompetitionValue} {text.verdictDemoCaveat}
+							{text.reportCompetitionValue}
+							{isDemoCenterPair(sites) ? ` ${text.verdictDemoCaveat}` : ""}
 						</dd>
 						<dt>{text.reportFinance}</dt>
 						<dd>

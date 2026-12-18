@@ -1899,7 +1899,7 @@ function prepareSite(
 	const axisStates: Record<PillarKey, AxisState> = {
 		demand:
 			!data.wards || !data.companies
-				? "missing"
+				? "unloaded"
 				: raw.demand === null
 					? "missing"
 					: "ok",

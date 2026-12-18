@@ -1276,6 +1276,47 @@ function buildVerdict(params: {
  * Report. All numbers derive from the exact same `scoreSites` engine and
  * reuse cached raw pillars across weight presets.
  */
+type CachedSurveyAnalysis = ReturnType<typeof analyzeSurveyCenter>;
+const surveyCache = new WeakMap<Data, Map<string, CachedSurveyAnalysis>>();
+
+function cachedAnalyzeSurveyCenter(
+	data: Data,
+	industry: Industry,
+	center: Coordinates,
+	radiusKm: number,
+	anchorIds: readonly string[] | undefined,
+	excludeReason: string | undefined,
+): CachedSurveyAnalysis {
+	let byKey = surveyCache.get(data);
+	if (!byKey) {
+		byKey = new Map();
+		surveyCache.set(data, byKey);
+	}
+	const key = [
+		data.version ?? "",
+		industry,
+		center.lon.toFixed(6),
+		center.lat.toFixed(6),
+		radiusKm,
+		data.roads ? data.roads.features.length : -1,
+		anchorIds?.join(",") ?? "",
+		excludeReason ?? "",
+	].join("|");
+	const cached = byKey.get(key);
+	if (cached) return cached;
+	const computed = analyzeSurveyCenter(
+		data,
+		industry,
+		center,
+		radiusKm,
+		data,
+		anchorIds ? { excludeAnchorIds: anchorIds, excludeReason } : undefined,
+	);
+	if (byKey.size > 128) byKey.clear();
+	byKey.set(key, computed);
+	return computed;
+}
+
 export function buildCompareAnalysis(
 	input: CompareAnalysisInput,
 ): CompareAnalysis {
@@ -1349,13 +1390,13 @@ export function buildCompareAnalysis(
 	const siteAnalyses: CompareSiteAnalysis[] = sitesInput.map((site, index) => {
 		const scoreResult = activeScores[index];
 		const anchorIds = site.anchorId ? [site.anchorId] : undefined;
-		const survey = analyzeSurveyCenter(
+		const survey = cachedAnalyzeSurveyCenter(
 			data,
 			industry,
 			{ lon: site.lon, lat: site.lat },
 			radiusKm,
-			data,
-			anchorIds ? { excludeAnchorIds: anchorIds, excludeReason } : undefined,
+			anchorIds,
+			excludeReason,
 		);
 		const rank = rankByIndex.get(index) ?? null;
 		const isLeader = rank === 1 && activeScored.length >= 2 && rank1Count === 1;

@@ -682,7 +682,7 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 		}
 	}, []);
 
-	// If parent explicitly toggles external picking on, enter pin mode cleanly
+	// If parent explicitly toggles external picking on/off, sync pin/pan mode cleanly
 	// without interrupting an active measurement.
 	useEffect(() => {
 		const hasPick = Boolean(onPick);
@@ -692,6 +692,12 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 			activeModeRef.current === "pan"
 		) {
 			updateActiveMode("pin");
+		} else if (
+			!hasPick &&
+			prevHasOnPickRef.current &&
+			activeModeRef.current === "pin"
+		) {
+			updateActiveMode("pan");
 		}
 		prevHasOnPickRef.current = hasPick;
 	}, [onPick, updateActiveMode]);
@@ -1854,7 +1860,7 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 			const letter = resolveSiteLabel(siteLabel, index, pinOffset);
 			const palette = SITE_MARKER_STYLES[letter];
 
-			if (!isochroneGeometry) {
+			if (!isochroneGeometry && radiusKm > 0) {
 				const ring = radiusCircle(center, radiusKm);
 				if (ring) {
 					rt.radiusSource.addFeatures(
