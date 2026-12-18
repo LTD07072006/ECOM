@@ -14,6 +14,7 @@
 import type { Feature, FeatureCollection, Point } from "geojson";
 import { Protocol } from "pmtiles";
 import type { HueMapMode } from "./hue-basemap";
+import type { HueDisplayPolicyResult } from "./hue-display-policy";
 import { hueLocalContextPaint } from "./local-context";
 import type { MapEngine } from "./model";
 import type { WemapMap } from "./wemap-map";
@@ -152,6 +153,115 @@ export function resolveHueBuildingsConfig(options: {
 	};
 }
 
+export type PmtilesPolicyMapTarget = {
+	getLayer?(id: string): unknown;
+	setLayoutProperty(layerId: string, name: string, value: unknown): void;
+	setPaintProperty(layerId: string, name: string, value: unknown): void;
+};
+
+type PmtilesPolicyRecord = {
+	policy: HueDisplayPolicyResult;
+	labelsOn: boolean;
+	surfaceFillsVisible: boolean;
+};
+
+const pmtilesPolicyByMap = new WeakMap<object, PmtilesPolicyRecord>();
+
+/**
+ * Applies the active Hue display policy to PMTiles building layers and
+ * house-number labels, remembering it per map so late-loading PMTiles layers
+ * never pop back visible over VIETMAP and cleanly restore on Local/WeMap.
+ */
+export function applyPmtilesDisplayPolicy(
+	map: PmtilesPolicyMapTarget,
+	policy: HueDisplayPolicyResult,
+	options: { labelsOn?: boolean; surfaceFillsVisible?: boolean } = {},
+): void {
+	const labelsOn = options.labelsOn ?? true;
+	const surfaceFillsVisible = policy.policyActive
+		? false
+		: (options.surfaceFillsVisible ?? policy.activeBasemap === "local");
+	pmtilesPolicyByMap.set(map, { policy, labelsOn, surfaceFillsVisible });
+
+	const hasLayer = (id: string) =>
+		typeof map.getLayer === "function" ? Boolean(map.getLayer(id)) : true;
+	const setVis = (id: string, visible: boolean) => {
+		if (hasLayer(id)) {
+			map.setLayoutProperty(id, "visibility", visible ? "visible" : "none");
+		}
+	};
+	const setPaint = (id: string, prop: string, value: unknown) => {
+		if (hasLayer(id)) map.setPaintProperty(id, prop, value);
+	};
+
+	const mode = policy.effectiveStyle;
+	const paint = hueLocalContextPaint(mode);
+
+	if (hasLayer(hueDetailLayerIds.pmtilesBuildingFill)) {
+		setVis(hueDetailLayerIds.pmtilesBuildingFill, surfaceFillsVisible);
+		setPaint(
+			hueDetailLayerIds.pmtilesBuildingFill,
+			"fill-color",
+			paint.building,
+		);
+		setPaint(
+			hueDetailLayerIds.pmtilesBuildingFill,
+			"fill-outline-color",
+			paint.buildingEdge,
+		);
+	}
+	if (hasLayer(hueDetailLayerIds.pmtilesBuildingExtrusion)) {
+		setVis(hueDetailLayerIds.pmtilesBuildingExtrusion, mode === "3d");
+		setPaint(
+			hueDetailLayerIds.pmtilesBuildingExtrusion,
+			"fill-extrusion-color",
+			[
+				"interpolate",
+				["linear"],
+				["zoom"],
+				15,
+				paint.buildingEdge,
+				18,
+				paint.building,
+			],
+		);
+	}
+	if (hasLayer(hueDetailLayerIds.houseNumbers)) {
+		if (policy.policyActive) {
+			setVis(hueDetailLayerIds.houseNumbers, policy.showHouseNumbers);
+			const isDark = mode === "dark";
+			setPaint(
+				hueDetailLayerIds.houseNumbers,
+				"text-color",
+				isDark ? "#e2e8f0" : "#334155",
+			);
+			setPaint(
+				hueDetailLayerIds.houseNumbers,
+				"text-halo-color",
+				isDark ? "#0f172a" : "#ffffff",
+			);
+			setPaint(hueDetailLayerIds.houseNumbers, "text-halo-width", 1.2);
+		} else {
+			setVis(
+				hueDetailLayerIds.houseNumbers,
+				policy.effectiveVisible.roads && labelsOn,
+			);
+			const housePaint = hueHouseNumberPaint(mode);
+			setPaint(
+				hueDetailLayerIds.houseNumbers,
+				"text-color",
+				housePaint["text-color"],
+			);
+			setPaint(
+				hueDetailLayerIds.houseNumbers,
+				"text-halo-color",
+				housePaint["text-halo-color"],
+			);
+			setPaint(hueDetailLayerIds.houseNumbers, "text-halo-width", 1.6);
+		}
+	}
+}
+
 /**
  * MapLibre layer specs for the optional Microsoft Buildings PMTiles archive:
  * flat footprints from z15 and 3D extrusions (only when height/levels exist) in 3D mode.
@@ -159,8 +269,16 @@ export function resolveHueBuildingsConfig(options: {
 export function huePmtilesBuildingLayers(
 	mode: HueMapMode,
 	sourceLayer = "buildings",
+	options: {
+		displayPolicy?: HueDisplayPolicyResult | null;
+		surfaceFillsVisible?: boolean;
+	} = {},
 ): Record<string, unknown>[] {
-	const paint = hueLocalContextPaint(mode);
+	const policy = options.displayPolicy ?? null;
+	const effectiveMode = policy ? policy.effectiveStyle : mode;
+	const paint = hueLocalContextPaint(effectiveMode);
+	const fillHidden =
+		options.surfaceFillsVisible === false || policy?.policyActive === true;
 	return [
 		{
 			id: hueDetailLayerIds.pmtilesBuildingFill,
@@ -168,6 +286,7 @@ export function huePmtilesBuildingLayers(
 			source: huePmtilesSourceId,
 			"source-layer": sourceLayer,
 			minzoom: 15,
+			...(fillHidden ? { layout: { visibility: "none" } } : {}),
 			paint: {
 				"fill-color": paint.building,
 				"fill-outline-color": paint.buildingEdge,
@@ -193,7 +312,7 @@ export function huePmtilesBuildingLayers(
 				[">", ["to-number", ["coalesce", ["get", "height"], 0]], 0],
 				[">", ["to-number", ["coalesce", ["get", "levels"], 0]], 0],
 			],
-			layout: { visibility: mode === "3d" ? "visible" : "none" },
+			layout: { visibility: effectiveMode === "3d" ? "visible" : "none" },
 			paint: {
 				"fill-extrusion-color": [
 					"interpolate",
@@ -226,7 +345,13 @@ export function installPmtilesBuildings(
 	map: WemapMap,
 	engine: MapEngine,
 	mode: HueMapMode,
-	options: { pmtilesUrl?: string; localPmtilesAvailable?: boolean } = {},
+	options: {
+		pmtilesUrl?: string;
+		localPmtilesAvailable?: boolean;
+		displayPolicy?: HueDisplayPolicyResult | null;
+		labelsOn?: boolean;
+		surfaceFillsVisible?: boolean;
+	} = {},
 ): boolean {
 	const config = resolveHueBuildingsConfig({
 		engine,
@@ -234,6 +359,15 @@ export function installPmtilesBuildings(
 		localPmtilesAvailable: options.localPmtilesAvailable,
 	});
 	if (config.kind !== "pmtiles") return false;
+
+	const recorded = pmtilesPolicyByMap.get(map);
+	const activePolicy =
+		options.displayPolicy !== undefined
+			? options.displayPolicy
+			: (recorded?.policy ?? null);
+	const effectiveLabelsOn = options.labelsOn ?? recorded?.labelsOn ?? true;
+	const effectiveSurfaceFills =
+		options.surfaceFillsVisible ?? recorded?.surfaceFillsVisible;
 
 	if (!map.getSource(huePmtilesSourceId)) {
 		map.addSource(
@@ -248,11 +382,25 @@ export function installPmtilesBuildings(
 		["hue-roads-casing", "hue-roads-thoroughfare", "hue-roads-street"].find(
 			(id) => map.getLayer(id),
 		) ?? undefined;
-	for (const spec of huePmtilesBuildingLayers(mode, config.sourceLayer)) {
+	for (const spec of huePmtilesBuildingLayers(mode, config.sourceLayer, {
+		displayPolicy: activePolicy,
+		surfaceFillsVisible: effectiveSurfaceFills,
+	})) {
 		const id = spec.id as string;
 		if (!map.getLayer(id)) {
 			map.addLayer(spec as never, anchor as never);
 		}
+	}
+	if (activePolicy) {
+		applyPmtilesDisplayPolicy(
+			map as unknown as PmtilesPolicyMapTarget,
+			activePolicy,
+			{
+				labelsOn: effectiveLabelsOn,
+				surfaceFillsVisible: effectiveSurfaceFills,
+			},
+		);
+		return true;
 	}
 	const paint = hueLocalContextPaint(mode);
 	if (map.getLayer(hueDetailLayerIds.pmtilesBuildingFill)) {
@@ -389,15 +537,24 @@ export function hueHouseNumberPaint(mode: HueMapMode): {
 export function hueHouseNumberLayerSpec(
 	mode: HueMapMode,
 	visible = true,
+	displayPolicy?: HueDisplayPolicyResult | null,
 ): Record<string, unknown> {
-	const paint = hueHouseNumberPaint(mode);
+	const activePolicy =
+		displayPolicy?.policyActive === true ? displayPolicy : null;
+	const effectiveMode = activePolicy ? activePolicy.effectiveStyle : mode;
+	const isVisible = activePolicy ? activePolicy.showHouseNumbers : visible;
+	const paint = activePolicy
+		? effectiveMode === "dark"
+			? { "text-color": "#e2e8f0", "text-halo-color": "#0f172a" }
+			: { "text-color": "#334155", "text-halo-color": "#ffffff" }
+		: hueHouseNumberPaint(effectiveMode);
 	return {
 		id: hueDetailLayerIds.houseNumbers,
 		type: "symbol",
 		source: hueHouseNumberSourceId,
 		minzoom: hueHouseNumberMinZoom,
 		layout: {
-			visibility: visible ? "visible" : "none",
+			visibility: isVisible ? "visible" : "none",
 			"text-field": ["get", "houseNumber"],
 			"text-font": ["Arial"],
 			"text-size": ["interpolate", ["linear"], ["zoom"], 16, 10, 18, 12],
@@ -409,7 +566,7 @@ export function hueHouseNumberLayerSpec(
 		paint: {
 			"text-color": paint["text-color"],
 			"text-halo-color": paint["text-halo-color"],
-			"text-halo-width": 1.6,
+			"text-halo-width": activePolicy ? 1.2 : 1.6,
 		},
 	};
 }
