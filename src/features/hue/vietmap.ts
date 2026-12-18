@@ -111,6 +111,9 @@ export type ResolvedVietmapAsset =
 	  };
 
 const VIETMAP_TILESET_RE = /^[a-z0-9][a-z0-9._-]{0,47}$/i;
+export const VIETMAP_RASTER_VARIANTS = ["tm", "lm", "dm"] as const;
+export type VietmapRasterVariant = (typeof VIETMAP_RASTER_VARIANTS)[number];
+const allowedRasterVariants = new Set<string>(VIETMAP_RASTER_VARIANTS);
 
 function isSafeSegment(part: string): boolean {
 	if (!part || part.length > 64) return false;
@@ -120,6 +123,64 @@ function isSafeSegment(part: string): boolean {
 
 function isSafeTileset(part: string): boolean {
 	return isSafeSegment(part) && VIETMAP_TILESET_RE.test(part);
+}
+
+function isSafeRasterVariant(part: string): part is VietmapRasterVariant {
+	return isSafeSegment(part) && allowedRasterVariants.has(part);
+}
+
+function extractVietmapRasterVariant(
+	tiles: unknown,
+): VietmapRasterVariant | null {
+	if (!Array.isArray(tiles)) return null;
+	for (const candidate of tiles) {
+		if (typeof candidate !== "string") continue;
+		try {
+			const parsed = new URL(candidate);
+			if (parsed.origin !== VIETMAP_UPSTREAM_ORIGIN) continue;
+			const match = parsed.pathname.match(
+				/^\/maps\/tiles\/(tm|lm|dm)\/(?:\{z\}|%7Bz%7D)\/(?:\{x\}|%7Bx%7D)\/(?:\{y\}|%7By%7D)(?:@2x)?\.png$/i,
+			);
+			const variant = match?.[1]?.toLowerCase();
+			if (variant && isSafeRasterVariant(variant)) {
+				return variant;
+			}
+		} catch {
+			// Ignore malformed upstream tile templates and fall back safely.
+		}
+	}
+	return null;
+}
+
+function parseValidBounds(
+	raw: unknown,
+): [number, number, number, number] | null {
+	if (!Array.isArray(raw) || raw.length !== 4) return null;
+	const [west, south, east, north] = raw;
+	if (
+		typeof west !== "number" ||
+		typeof south !== "number" ||
+		typeof east !== "number" ||
+		typeof north !== "number"
+	)
+		return null;
+	if (
+		!Number.isFinite(west) ||
+		!Number.isFinite(south) ||
+		!Number.isFinite(east) ||
+		!Number.isFinite(north)
+	)
+		return null;
+	if (
+		west < -180 ||
+		east > 180 ||
+		west >= east ||
+		south < -90 ||
+		north > 90 ||
+		south >= north
+	)
+		return null;
+	return [west, south, east, north];
 }
 
 function extractVietmapVectorTileset(
@@ -168,10 +229,11 @@ function parseTileCoord(
 /**
  * Strict allowlist validator for `/api/hue/vietmap/[...asset]`.
  * Allows only:
- * - `style.json`
+ * - `style.json` (maps to VIETMAP's MapLibre-compatible raster TileJSON `/maps/styles/tm/tiles.json`)
  * - `tiles/{z}/{x}/{y}.pbf` (z in 0..18)
  * - `tiles/{tileset}/{z}/{x}/{y}.pbf` (versioned VIETMAP tilesets such as `vlc-20261217`, z in 0..18)
- * - `raster/{z}/{x}/{y}.png` (z in 0..18)
+ * - `raster/{z}/{x}/{y}.png` (defaults to `tm`, z in 0..18)
+ * - `raster/{tm|lm|dm}/{z}/{x}/{y}.png` (z in 0..18)
  */
 export function resolveVietmapAsset(
 	parts: readonly string[],
@@ -184,7 +246,7 @@ export function resolveVietmapAsset(
 	if (parts.length === 1 && parts[0] === "style.json") {
 		return {
 			kind: "style",
-			upstreamPath: "/maps/styles/tm/style.json",
+			upstreamPath: "/maps/styles/tm/tiles.json",
 			contentType: "application/json",
 		};
 	}
@@ -217,7 +279,22 @@ export function resolveVietmapAsset(
 		return {
 			kind: "raster-tile",
 			...coords,
-			upstreamPath: `/maps/tm/${coords.z}/${coords.x}/${coords.y}@2x.png`,
+			upstreamPath: `/maps/tiles/tm/${coords.z}/${coords.x}/${coords.y}@2x.png`,
+			contentType: "image/png",
+		};
+	}
+
+	if (
+		parts.length === 5 &&
+		parts[0] === "raster" &&
+		isSafeRasterVariant(parts[1])
+	) {
+		const coords = parseTileCoord(parts[2], parts[3], parts[4], ".png");
+		if (!coords) return null;
+		return {
+			kind: "raster-tile",
+			...coords,
+			upstreamPath: `/maps/tiles/${parts[1]}/${coords.z}/${coords.x}/${coords.y}@2x.png`,
 			contentType: "image/png",
 		};
 	}
@@ -241,19 +318,72 @@ export function vietmapUpstreamUrl(
 }
 
 /**
- * Rewrites a fetched VIETMAP Mapbox/MapLibre style so every tile source stays
- * strictly on our same-origin proxy with zero upstream URLs, keys, sprites, or
- * third-party glyph templates.
+ * Rewrites a fetched VIETMAP TileJSON (`/maps/styles/tm/tiles.json`) or
+ * Mapbox/MapLibre style so every tile source stays strictly on our same-origin
+ * proxy with zero upstream URLs, keys, sprites, or third-party glyph templates.
  */
 export function rewriteVietmapStyle(
 	style: Record<string, unknown>,
 	publicPrefix = VIETMAP_PUBLIC_PREFIX,
 ): Record<string, unknown> {
-	if (
-		style.version !== 8 ||
-		!Array.isArray(style.layers) ||
-		style.layers.length === 0
-	) {
+	// VIETMAP's MapLibre-compatible raster endpoint returns a TileJSON document.
+	// Convert it to a clean MapLibre v8 raster style backed by our same-origin proxy.
+	if (style.version !== 8) {
+		const rawTiles = style.tiles;
+		const hasValidTile =
+			Array.isArray(rawTiles) &&
+			rawTiles.some(
+				(tile) => typeof tile === "string" && tile.trim().length > 0,
+			);
+		if (!hasValidTile) {
+			throw new Error("Invalid VIETMAP style");
+		}
+		const minzoom =
+			typeof style.minzoom === "number" && Number.isFinite(style.minzoom)
+				? Math.min(VIETMAP_MAX_ZOOM, Math.max(0, style.minzoom))
+				: 0;
+		const maxzoom =
+			typeof style.maxzoom === "number" && Number.isFinite(style.maxzoom)
+				? Math.min(VIETMAP_MAX_ZOOM, Math.max(minzoom, style.maxzoom))
+				: VIETMAP_MAX_ZOOM;
+		const tileSize =
+			typeof style.tileSize === "number" &&
+			Number.isFinite(style.tileSize) &&
+			style.tileSize > 0
+				? style.tileSize
+				: 256;
+		const variant = extractVietmapRasterVariant(rawTiles);
+		const bounds = parseValidBounds(style.bounds);
+		const tileTemplate =
+			variant && variant !== "tm"
+				? `${publicPrefix}/raster/${variant}/{z}/{x}/{y}.png`
+				: `${publicPrefix}/raster/{z}/{x}/{y}.png`;
+		return {
+			version: 8,
+			sources: {
+				"vietmap-raster": {
+					type: "raster",
+					tiles: [tileTemplate],
+					tileSize,
+					minzoom,
+					maxzoom,
+					...(bounds ? { bounds } : {}),
+				},
+			},
+			layers: [
+				{
+					id: "vietmap-raster",
+					type: "raster",
+					source: "vietmap-raster",
+					paint: {
+						"raster-opacity": 1,
+					},
+				},
+			],
+		};
+	}
+
+	if (!Array.isArray(style.layers) || style.layers.length === 0) {
 		throw new Error("Invalid VIETMAP style");
 	}
 	const rawSources =
@@ -285,10 +415,20 @@ export function rewriteVietmapStyle(
 				maxzoom,
 			};
 		} else if (type === "raster") {
+			const variant = extractVietmapRasterVariant(source.tiles);
 			sources[id] = {
 				type: "raster",
-				tiles: [`${publicPrefix}/raster/{z}/{x}/{y}.png`],
-				tileSize: typeof source.tileSize === "number" ? source.tileSize : 256,
+				tiles: [
+					variant && variant !== "tm"
+						? `${publicPrefix}/raster/${variant}/{z}/{x}/{y}.png`
+						: `${publicPrefix}/raster/{z}/{x}/{y}.png`,
+				],
+				tileSize:
+					typeof source.tileSize === "number" &&
+					Number.isFinite(source.tileSize) &&
+					source.tileSize > 0
+						? source.tileSize
+						: 256,
 				minzoom,
 				maxzoom,
 			};

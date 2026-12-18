@@ -586,6 +586,86 @@ export function wemapBasemapKind(
 }
 
 /**
+ * Consecutive non-fatal tile failures required before tearing down an active
+ * basemap and falling back. Single transient tile errors must not nuke a live
+ * basemap.
+ */
+export const hueBasemapMaxConsecutiveTileErrors = 3;
+
+export type HueBasemapErrorState = {
+	tilesLoaded: boolean;
+	consecutiveTileErrors: number;
+};
+
+export type HueBasemapErrorInfo = {
+	message?: string;
+	name?: string;
+	url?: string;
+	status?: number;
+};
+
+/**
+ * Fatal style, protobuf/tile-parse, or auth errors warrant immediate fallback
+ * instead of tolerating repeated broken tiles.
+ */
+export function isFatalBasemapError(error?: HueBasemapErrorInfo): boolean {
+	if (!error) return false;
+	if (error.status === 401 || error.status === 403) return true;
+	const message = error.message ?? "";
+	if (
+		/unable to parse|unimplemented type|invalid style|parse error|syntaxerror|corrupt|not a valid|failed to parse|style\.json/i.test(
+			message,
+		)
+	) {
+		return true;
+	}
+	if (error.url && /\/style\.json(?:\?|$)/i.test(error.url)) {
+		return true;
+	}
+	return false;
+}
+
+/**
+ * Evaluates a basemap `error` event and decides whether the active basemap
+ * should be torn down (`tearDown: true`).
+ * - Fatal style/parse/auth errors tear down immediately.
+ * - Non-fatal tile errors require >= 3 consecutive failures before teardown;
+ *   any tile finishing cleanly resets `consecutiveTileErrors` to 0.
+ */
+export function evaluateBasemapError(
+	state: HueBasemapErrorState,
+	error?: HueBasemapErrorInfo,
+): { nextState: HueBasemapErrorState; tearDown: boolean } {
+	if (isFatalBasemapError(error)) {
+		return {
+			nextState: { tilesLoaded: false, consecutiveTileErrors: 0 },
+			tearDown: true,
+		};
+	}
+	const consecutiveTileErrors = state.consecutiveTileErrors + 1;
+	const tearDown = consecutiveTileErrors >= hueBasemapMaxConsecutiveTileErrors;
+	return {
+		nextState: tearDown
+			? { tilesLoaded: false, consecutiveTileErrors: 0 }
+			: { tilesLoaded: state.tilesLoaded, consecutiveTileErrors },
+		tearDown,
+	};
+}
+
+/**
+ * Flat local water/building fills supply cartography for the offline MapLibre
+ * canvas; when VIETMAP's rendered raster basemap is active, hiding only those
+ * flat fills avoids overdrawing VIETMAP tiles while keeping street/alley labels
+ * and 3D ward/building extrusions working.
+ */
+export function hueLocalSurfaceFillsVisible(
+	kind: HueBasemapKind,
+	hasBasemapStyle: boolean,
+): boolean {
+	return !(kind === "vietmap" && hasBasemapStyle);
+}
+
+/**
  * Inline style: light solid background and nothing that leaves the page. The
  * WeMap SDK refuses a style without a glyphs template even when every glyph is
  * drawn locally, while MapLibre 6 draws them all itself once none is declared.
@@ -2321,11 +2401,20 @@ export async function createWemapRenderer(
 		clearHover();
 	});
 
+	/** The proxied style as fetched; a mode switch reuses it and its tiles. */
+	let basemapStyle: HueBasemapStyle | null = null;
+	let basemapStyleKind: "wemap" | "vietmap" | null = null;
+	let basemapKind: HueBasemapKind = "local";
+	let basemapMode: HueMapMode = "light";
+
 	const applyRoadLabels = (visible: Record<Layer, boolean>) => {
 		const names = hueRoadLabelVisibility(visible, labelsOn);
+		const showLocalWaterLabel =
+			labelsOn &&
+			hueLocalSurfaceFillsVisible(basemapKind, basemapStyle !== null);
 		for (const [id, shown] of [
 			["hue-roads-label", names.roadLabel],
-			[hueLocalContextLayerIds.waterLabel, labelsOn],
+			[hueLocalContextLayerIds.waterLabel, showLocalWaterLabel],
 			[hueLocalContextLayerIds.streetLabel, names.street],
 			[hueLocalContextLayerIds.alleyLabel, names.alley],
 			[hueDetailLayerIds.houseNumbers, names.street],
@@ -2460,11 +2549,6 @@ export async function createWemapRenderer(
 	else fit(current);
 
 	let disposed = false;
-	/** The proxied style as fetched; a mode switch reuses it and its tiles. */
-	let basemapStyle: HueBasemapStyle | null = null;
-	let basemapStyleKind: "wemap" | "vietmap" | null = null;
-	let basemapKind: HueBasemapKind = "local";
-	let basemapMode: HueMapMode = "light";
 	/** True once an optional PMTiles archive fails so local OSM GeoJSON takes over cleanly. */
 	let pmtilesFailed = false;
 	/** True while another basemap canvas is mounted behind this one. */
@@ -2593,6 +2677,24 @@ export async function createWemapRenderer(
 				options.onPmtilesStatus?.("fallback");
 			}
 		}
+		const showLocalSurfaceFills = hueLocalSurfaceFillsVisible(
+			basemapKind,
+			basemapStyle !== null,
+		);
+		for (const id of [
+			hueLocalContextLayerIds.water,
+			hueLocalContextLayerIds.waterway,
+			hueLocalContextLayerIds.building,
+			hueDetailLayerIds.pmtilesBuildingFill,
+		]) {
+			if (map.getLayer(id)) {
+				map.setLayoutProperty(
+					id,
+					"visibility",
+					showLocalSurfaceFills ? "visible" : "none",
+				);
+			}
+		}
 		applyRoadLabels(currentVisible);
 		const plan = hueBasemapPlan(basemapKind, basemapMode, basemapStyle);
 		map.setPaintProperty(
@@ -2653,11 +2755,33 @@ export async function createWemapRenderer(
 			);
 		}
 	};
+	let basemapErrorState: HueBasemapErrorState = {
+		tilesLoaded: false,
+		consecutiveTileErrors: 0,
+	};
+	const resetBasemapErrorState = () => {
+		basemapErrorState = { tilesLoaded: false, consecutiveTileErrors: 0 };
+	};
+	const onSourceData = (event: unknown) => {
+		if (disposed || !basemapSources.length) return;
+		const data = event as {
+			sourceId?: string;
+			tile?: { state?: string };
+		};
+		if (!basemapSources.includes(data.sourceId ?? "")) return;
+		if (data.tile?.state === "loaded") {
+			basemapErrorState = {
+				tilesLoaded: true,
+				consecutiveTileErrors: 0,
+			};
+		}
+	};
+	map.on("sourcedata", onSourceData as never);
 	map.on("error", (event) => {
 		if (disposed) return;
 		const { sourceId, error } = event as {
 			sourceId?: string;
-			error?: { message?: string; name?: string; url?: string };
+			error?: HueBasemapErrorInfo;
 		};
 		if (error?.name === "AbortError") return;
 		if (
@@ -2680,7 +2804,14 @@ export async function createWemapRenderer(
 			)
 		)
 			return;
-		// A failed tile keeps the local ward blocks and lets a retry refetch.
+		const { nextState, tearDown } = evaluateBasemapError(
+			basemapErrorState,
+			error,
+		);
+		basemapErrorState = nextState;
+		if (!tearDown) return;
+		// A fatal style/parse error or sustained tile failures drop the basemap,
+		// keep the local ward blocks, and let a retry refetch.
 		dropLayers(extrusionLayers);
 		dropLayers(basemapLayers);
 		dropSources(basemapSources);
@@ -2826,6 +2957,7 @@ export async function createWemapRenderer(
 			if (kind === "local") {
 				basemapAbort?.abort();
 				basemapRequest++;
+				resetBasemapErrorState();
 				dropLayers(extrusionLayers);
 				dropLayers(basemapLayers);
 				dropSources(basemapSources);
@@ -2843,6 +2975,7 @@ export async function createWemapRenderer(
 			const request = ++basemapRequest;
 			basemapAbort?.abort();
 			basemapAbort = new AbortController();
+			resetBasemapErrorState();
 			dropLayers(extrusionLayers);
 			dropLayers(basemapLayers);
 			dropSources(basemapSources);
@@ -2904,6 +3037,7 @@ export async function createWemapRenderer(
 			basemapAbort?.abort();
 			map.off("moveend", fitLabel);
 			map.off("idle", fitLabel);
+			map.off("sourcedata", onSourceData as never);
 			hoverCard.dispose();
 			popup.remove();
 			map.remove();
