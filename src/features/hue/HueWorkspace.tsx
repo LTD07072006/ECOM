@@ -1725,7 +1725,7 @@ export function HueWorkspace({
 						) : (
 							<HueMap
 								hybrid
-								unifiedBasemapMenu
+								unifiedBasemapMenu={onlineBasemap || vietmapAvailable}
 								onlineBasemap={onlineBasemap}
 								vietmapAvailable={vietmapAvailable}
 								googleMaps={googleMaps}

@@ -1111,7 +1111,12 @@ export function HueMap({
 	useEffect(() => {
 		if (!choices) return;
 		const onPointerDown = (event: PointerEvent) => {
-			if (!overlapRef.current?.contains(event.target as Node)) {
+			const target = event.target as Node | null;
+			if (
+				target &&
+				frame.current?.contains(target) &&
+				!overlapRef.current?.contains(target)
+			) {
 				setOverlap(null);
 			}
 		};

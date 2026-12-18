@@ -1878,7 +1878,10 @@
 
 @media (max-width: 48rem) {
 	.hue-map-first .hue-tools {
-		flex-wrap: wrap;
 		max-inline-size: calc(100% - 1rem);
+	}
+
+	.hue-map-first .hue-tools:has(.hue-vietmap-purpose) {
+		flex-wrap: wrap;
 	}
 }
