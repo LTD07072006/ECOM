@@ -13,6 +13,18 @@ import { useId, useMemo } from "react";
 import "../../app/styles/hue-charts.css";
 import { formatNumber } from "../../lib/i18n";
 import { useLocale } from "../../lib/i18n/provider";
+import type { MultiRadiusSeries } from "./compare-analysis";
+import {
+	type CashFlowHorizon,
+	type CumulativeCashFlowSchedule,
+	SURPLUS_BASIS_NOTE,
+} from "./compare-finance";
+import {
+	type Industry,
+	industryLabel,
+	isIndustry,
+	type Locale,
+} from "./competition";
 import { formatDistance } from "./map-tools";
 import {
 	type MarketCategoryId,
@@ -26,22 +38,29 @@ import {
 	type Coordinates,
 	coordinatesOf,
 	distanceKm,
+	poiGroupLabel,
 	pointProperties,
 } from "./points";
 import type { BankGroup } from "./river";
-import type { Pillars, SiteResult } from "./site-score";
+import type { Pillars, ScoreTarget, SiteResult } from "./site-score";
 
 const copy = {
 	vi: {
 		radarTitle: "Biểu đồ radar ba trục",
 		radarHint:
-			"Bách phân vị trong bộ tham chiếu của cùng bán kính và cùng ngành; cạnh tranh đã đảo nên cao hơn là ít đối thủ hơn. Điểm thiếu dữ liệu không được vẽ thành 0.",
+			"Bách phân vị trong bộ tham chiếu cùng bán kính và đúng ngành đang chọn; cạnh tranh đã đảo nên cao hơn là ít điểm cùng ngành hơn. Điểm thiếu dữ liệu không được vẽ thành 0.",
 		radarEmpty: "Chưa điểm nào đủ dữ liệu tham chiếu để vẽ radar.",
 		demand: "Nhu cầu",
 		competition: "Cạnh tranh",
 		access: "Tiếp cận",
 		unknown: "Chưa đủ dữ liệu tham chiếu",
-		rawCount: (count: string) => `${count} điểm Ăn uống`,
+		legacyFoodCount: (count: string) => `${count} điểm Ăn uống`,
+		sameCategoryCount: (count: string, industry: string) =>
+			`${count} điểm cùng loại (${industry})`,
+		broadGroupRef: (group: string, count: string) =>
+			`nhóm rộng ${group}: ${count}`,
+		anchorExcludedRef: (matched: string, excluded: string) =>
+			`ghi nhận ${matched}, loại ${excluded} mốc`,
 		noCentre: "Chưa có tâm khảo sát để đếm cơ cấu trong vòng.",
 		noPois: "Chưa tải lớp POI nên chưa đếm được ngành nào.",
 		breakdownHint:
@@ -59,17 +78,55 @@ const copy = {
 		riverNote:
 			"So sánh bốn phường, mỗi bờ hai phường, không theo ranh giới sông chính thức. Chỉ so chiều dài cột trong cùng một hàng. Dân số, diện tích theo hồ sơ sắp xếp 2025; POI theo ảnh chụp OSM 03/12/2026 nên chỉ đọc cùng kỳ trong từng nhóm.",
 		riverEmpty: "Chưa đủ dữ liệu cho cả hai bờ.",
+		multiRadiusTitle: "Diễn biến điểm sàng lọc theo bốn bán kính",
+		multiRadiusEmpty:
+			"Chưa có điểm tổng hợp ở các bán kính (cần tải lớp đường và chọn điểm hợp lệ). Bảng số thô bên dưới vẫn hiển thị đầy đủ.",
+		multiRadiusRadius: "Bán kính",
+		multiRadiusRefWards: "Phường tham chiếu",
+		multiRadiusScore: "Điểm",
+		multiRadiusRawCount: "Điểm cùng ngành",
+		multiRadiusTotalPois: "Tổng POI",
+		multiRadiusDemand: "Proxy nhu cầu",
+		multiRadiusRoad: "Đường chính gần nhất",
+		multiRadiusTableCaption:
+			"Bảng số liệu theo bán kính (điểm bách phân vị và số thô)",
+		cashFlowTitle: (months: number) =>
+			`Dòng tiền tích lũy ${months} tháng (theo chi phí đã nhập)`,
+		cashFlowEmpty:
+			"Nhập đầy đủ đầu vào tài chính hợp lệ cho ít nhất một điểm để xem biểu đồ dòng tiền tích lũy.",
+		cashFlowMonthAxis: "Tháng",
+		cashFlowMillion: "tr ₫",
+		cashFlowZeroLine: "Mốc 0 ₫ (hòa vốn tích lũy)",
+		cashFlowFitOut: "Thiết lập (Tháng 0)",
+		cashFlowDeposit: "Tiền cọc giữ riêng",
+		cashFlowDepositRefund: (month: number | null) =>
+			month === null ? "chưa hoàn trong kỳ" : `hoàn tháng ${month}`,
+		cashFlowSurplus: "Thặng dư/tháng",
+		cashFlowPayback: "Tháng hoàn vốn",
+		cashFlowNoPayback: "Chưa hoàn vốn",
+		cashFlowEndOperating: (months: number) => `Tích lũy vận hành T${months}`,
+		cashFlowEndNet: (months: number) => `Vị thế tiền ròng T${months}`,
+		cashFlowTableCaption: "Bảng tổng hợp dòng tiền tích lũy",
+		cashFlowSite: "Điểm",
+		money: "₫",
+		monthsUnit: "tháng",
 	},
 	en: {
 		radarTitle: "Three-axis radar chart",
 		radarHint:
-			"Percentiles within the reference set at the same radius and sector; competition is already inverted, so higher means fewer competitors. A missing score is never drawn as zero.",
+			"Percentiles within the reference set at the same radius and selected industry; competition is already inverted, so higher means fewer recorded places. A missing score is never drawn as zero.",
 		radarEmpty: "No site has enough reference data to draw a radar yet.",
 		demand: "Demand",
 		competition: "Competition",
 		access: "Access",
 		unknown: "Not enough reference data",
-		rawCount: (count: string) => `${count} food and drink points`,
+		legacyFoodCount: (count: string) => `${count} food and drink points`,
+		sameCategoryCount: (count: string, industry: string) =>
+			`${count} same-category places (${industry})`,
+		broadGroupRef: (group: string, count: string) =>
+			`broad group ${group}: ${count}`,
+		anchorExcludedRef: (matched: string, excluded: string) =>
+			`${matched} matched, ${excluded} anchor excluded`,
 		noCentre: "No survey centre yet, so there is no circle to break down.",
 		noPois: "No POI layer is loaded, so no category can be counted.",
 		breakdownHint:
@@ -87,6 +144,38 @@ const copy = {
 		riverNote:
 			"Four wards in total, two per bank, not an official river boundary. Compare bar lengths only within a row. Population and area are the 2025 administrative record; POIs are the 03/12/2026 OSM snapshot, so read each block within its own period. A ward the layer misses reads as no data for its bank.",
 		riverEmpty: "Not enough data for both banks.",
+		multiRadiusTitle: "Screening score across four radii",
+		multiRadiusEmpty:
+			"No composite scores yet across radii (load the road layer and select valid sites). Raw counts remain available below.",
+		multiRadiusRadius: "Radius",
+		multiRadiusRefWards: "Ref. wards",
+		multiRadiusScore: "Score",
+		multiRadiusRawCount: "Same-industry POIs",
+		multiRadiusTotalPois: "Total POIs",
+		multiRadiusDemand: "Demand proxy",
+		multiRadiusRoad: "Nearest main road",
+		multiRadiusTableCaption:
+			"Multi-radius data table (percentile scores and raw counts)",
+		cashFlowTitle: (months: number) =>
+			`${months}-month cumulative cash flow (entered-cost basis)`,
+		cashFlowEmpty:
+			"Enter complete valid financial inputs for at least one site to plot cumulative cash flow.",
+		cashFlowMonthAxis: "Month",
+		cashFlowMillion: "M ₫",
+		cashFlowZeroLine: "0 ₫ break-even line",
+		cashFlowFitOut: "Fit-out (Month 0)",
+		cashFlowDeposit: "Refundable deposit (held)",
+		cashFlowDepositRefund: (month: number | null) =>
+			month === null ? "held through horizon" : `refunded M${month}`,
+		cashFlowSurplus: "Monthly surplus",
+		cashFlowPayback: "Payback month",
+		cashFlowNoPayback: "No payback",
+		cashFlowEndOperating: (months: number) => `Operating cum. M${months}`,
+		cashFlowEndNet: (months: number) => `Net cash position M${months}`,
+		cashFlowTableCaption: "Cumulative cash flow summary table",
+		cashFlowSite: "Site",
+		money: "₫",
+		monthsUnit: "mo",
 	},
 } as const;
 
@@ -141,9 +230,79 @@ const unitPillars: Pillars = { demand: 100, competition: 100, access: 100 };
 export type SiteRadarChartProps = {
 	/** One result per compared site, in the table's column order. */
 	results: readonly SiteResult[];
+	/** Optional industry override when not attached to `result.target`. */
+	industry?: Industry;
 };
 
-export function SiteRadarChart({ results }: SiteRadarChartProps) {
+/**
+ * Formats the raw POI count label beside each site in the radar legend.
+ * - Uses the exact selected industry (`cafe`, `restaurant`, `hotel`, `school`,
+ *   `tourism`) whenever `result.target` or `fallbackIndustry` is an Industry.
+ * - Uses "điểm cùng loại" / "same-category places" for `school` and `tourism`.
+ * - Appends an explicit labeled broad-group reference note when available.
+ * - Preserves legacy `food` sector wording only for legacy callers whose mock
+ *   `SiteResult` omits `target` or explicitly passes `target: "food"`.
+ */
+function formatRadarRawCount(
+	result: SiteResult,
+	locale: Locale,
+	number: (value: number | null, digits?: number) => string,
+	fallbackIndustry?: Industry,
+): string {
+	const text = copy[locale];
+	const target: ScoreTarget | undefined = result.target ?? fallbackIndustry;
+	const counted = result.countedCompetitorCount ?? result.competitors;
+	const countText = number(counted);
+
+	let primary: string;
+	if (target && isIndustry(target)) {
+		const label = industryLabel(target, locale);
+		if (target === "school" || target === "tourism") {
+			primary = text.sameCategoryCount(countText, label);
+		} else {
+			primary = `${countText} ${label}`;
+		}
+	} else if (target === "shopping" || target === "lodging") {
+		const sectorLabel = poiGroupLabel(target, locale);
+		primary =
+			locale === "vi"
+				? `${countText} điểm ${sectorLabel}`
+				: `${countText} ${sectorLabel.toLowerCase()} points`;
+	} else {
+		primary = text.legacyFoodCount(countText);
+	}
+
+	const extras: string[] = [];
+	if (
+		result.excludedAnchorIds &&
+		result.excludedAnchorIds.length > 0 &&
+		typeof result.matchedPoiCount === "number"
+	) {
+		extras.push(
+			text.anchorExcludedRef(
+				number(result.matchedPoiCount),
+				number(result.excludedAnchorIds.length),
+			),
+		);
+	}
+	if (
+		result.broadGroupLabel &&
+		typeof result.broadGroupCount === "number" &&
+		result.broadGroupId &&
+		result.broadGroupId !== target
+	) {
+		extras.push(
+			text.broadGroupRef(
+				result.broadGroupLabel[locale],
+				number(result.broadGroupCount),
+			),
+		);
+	}
+
+	return extras.length ? `${primary} · ${extras.join(" · ")}` : primary;
+}
+
+export function SiteRadarChart({ results, industry }: SiteRadarChartProps) {
 	const locale = useLocale();
 	const text = copy[locale];
 	const titleId = useId();
@@ -257,7 +416,7 @@ export function SiteRadarChart({ results }: SiteRadarChartProps) {
 								: text.unknown}
 						</span>
 						<span className="hue-chart-key-raw">
-							{text.rawCount(number(result.competitors))}
+							{formatRadarRawCount(result, locale, number, industry)}
 						</span>
 					</li>
 				))}
@@ -559,5 +718,519 @@ export function RiverCompareChart({ banks }: RiverCompareChartProps) {
 			</svg>
 			<p className="hue-chart-note">{text.riverNote}</p>
 		</div>
+	);
+}
+
+/* ----------------------------------------------------- multi-radius chart */
+
+const SERIES_COLORS = ["#174b68", "#b0511b", "#2d7a3f"] as const;
+const SERIES_DASHES = [undefined, "5 3", "2 2"] as const;
+
+export type SiteMultiRadiusChartProps = {
+	series: MultiRadiusSeries;
+	activeRadiusKm?: number;
+	competitorLabel?: string;
+};
+
+function formatRadiusTick(radiusKm: number, locale: Locale): string {
+	const meters = Math.round(radiusKm * 1000);
+	if (meters < 1000) return `${meters} m`;
+	const text = formatNumber(locale, radiusKm, { maximumFractionDigits: 2 });
+	return `${text} km`;
+}
+
+/** Splits plotted points into contiguous non-null runs so missing scores leave gaps. */
+function contiguousRuns<T extends { y: number | null }>(
+	points: readonly T[],
+): T[][] {
+	const runs: T[][] = [];
+	let current: T[] = [];
+	for (const pt of points) {
+		if (pt.y === null) {
+			if (current.length) {
+				runs.push(current);
+				current = [];
+			}
+		} else {
+			current.push(pt);
+		}
+	}
+	if (current.length) runs.push(current);
+	return runs;
+}
+
+export function SiteMultiRadiusChart({
+	series: dataSeries,
+	activeRadiusKm,
+	competitorLabel,
+}: SiteMultiRadiusChartProps) {
+	const locale = useLocale();
+	const text = copy[locale];
+	const titleId = useId();
+	const number = (value: number | null, digits = 0) =>
+		value === null || !Number.isFinite(value)
+			? "—"
+			: formatNumber(locale, value, { maximumFractionDigits: digits });
+
+	const radii = dataSeries.radii;
+	const hasAnyScore = dataSeries.sites.some((site) =>
+		site.points.some((pt) => pt.score !== null),
+	);
+
+	const width = 420;
+	const height = 200;
+	const padLeft = 36;
+	const padRight = 18;
+	const padTop = 18;
+	const padBottom = 30;
+	const plotW = width - padLeft - padRight;
+	const plotH = height - padTop - padBottom;
+
+	const xAt = (index: number) =>
+		radii.length <= 1
+			? padLeft + plotW / 2
+			: padLeft + (index / (radii.length - 1)) * plotW;
+	const yAt = (score: number) =>
+		padTop + ((100 - Math.min(100, Math.max(0, score))) / 100) * plotH;
+
+	const summary = dataSeries.sites
+		.map((site) => {
+			const values = site.points
+				.map(
+					(pt) =>
+						`${formatRadiusTick(pt.radiusKm, locale)}: ${pt.score === null ? text.missing : number(pt.score, 1)}`,
+				)
+				.join(", ");
+			return `${site.letter} (${values})`;
+		})
+		.join("; ");
+
+	return (
+		<section
+			className="hue-chart hue-chart-multiradius"
+			aria-labelledby={titleId}
+		>
+			<h4 id={titleId} className="hue-chart-title">
+				{text.multiRadiusTitle}
+			</h4>
+			{hasAnyScore ? (
+				<svg
+					className="hue-chart-svg hue-chart-svg-wide"
+					viewBox={`0 0 ${width} ${height}`}
+					role="img"
+					aria-label={`${text.multiRadiusTitle}. ${summary}`}
+				>
+					<title>{`${text.multiRadiusTitle}. ${summary}`}</title>
+					{[0, 25, 50, 75, 100].map((tick) => {
+						const y = yAt(tick);
+						return (
+							<g key={tick}>
+								<line
+									className="hue-chart-grid"
+									x1={padLeft}
+									y1={y}
+									x2={width - padRight}
+									y2={y}
+								/>
+								<text
+									className="hue-chart-axis-label"
+									x={padLeft - 6}
+									y={y + 3}
+									textAnchor="end"
+								>
+									{tick}
+								</text>
+							</g>
+						);
+					})}
+					{radii.map((radiusKm, index) => {
+						const x = xAt(index);
+						const isActive =
+							activeRadiusKm !== undefined &&
+							Math.abs(radiusKm - activeRadiusKm) < 1e-9;
+						return (
+							<g key={radiusKm}>
+								<line
+									className={isActive ? "hue-chart-axis" : "hue-chart-grid"}
+									strokeDasharray={isActive ? "3 2" : undefined}
+									x1={x}
+									y1={padTop}
+									x2={x}
+									y2={height - padBottom}
+								/>
+								<text
+									className="hue-chart-axis-label"
+									x={x}
+									y={height - 10}
+									textAnchor="middle"
+									fontWeight={isActive ? 700 : 600}
+								>
+									{formatRadiusTick(radiusKm, locale)}
+								</text>
+							</g>
+						);
+					})}
+					{dataSeries.sites.map((site, siteIndex) => {
+						const color = SERIES_COLORS[siteIndex] ?? SERIES_COLORS[0];
+						const dash = SERIES_DASHES[siteIndex];
+						const mapped = site.points.map((pt, idx) => ({
+							x: xAt(idx),
+							y: pt.score === null ? null : yAt(pt.score),
+							score: pt.score,
+							radiusKm: pt.radiusKm,
+						}));
+						const runs = contiguousRuns(mapped);
+						return (
+							<g
+								key={site.letter}
+								className={`hue-chart-series is-${series(siteIndex)}`}
+							>
+								{runs.map((run) =>
+									run.length >= 2 ? (
+										<polyline
+											key={`${site.letter}-${run[0].radiusKm}`}
+											fill="none"
+											stroke={color}
+											strokeWidth={2.2}
+											strokeDasharray={dash}
+											points={run.map((pt) => `${pt.x},${pt.y ?? 0}`).join(" ")}
+										/>
+									) : null,
+								)}
+								{mapped.map((pt) =>
+									pt.y !== null ? (
+										<circle
+											key={`${site.letter}-dot-${pt.radiusKm}`}
+											cx={pt.x}
+											cy={pt.y}
+											r={3.5}
+											fill={color}
+											stroke="#fff"
+											strokeWidth={1}
+										/>
+									) : null,
+								)}
+							</g>
+						);
+					})}
+				</svg>
+			) : (
+				<p className="hue-hint">{text.multiRadiusEmpty}</p>
+			)}
+
+			<ul className="hue-chart-keys">
+				{dataSeries.sites.map((site, siteIndex) => (
+					<li key={`mr-key-${site.letter}`}>
+						<span
+							className={`hue-chart-key is-${series(siteIndex)}`}
+							aria-hidden="true"
+						/>
+						<span className="hue-chart-key-name">
+							{site.letter} · {site.name}
+						</span>
+					</li>
+				))}
+			</ul>
+
+			<p className="hue-chart-note">{dataSeries.referenceNote[locale]}</p>
+
+			{dataSeries.sites.length > 0 && radii.length > 0 ? (
+				<div className="study-table">
+					<table>
+						<caption className="sr-only">
+							{text.multiRadiusTableCaption}
+						</caption>
+						<thead>
+							<tr>
+								<th scope="col">{text.multiRadiusRadius}</th>
+								<th scope="col">{text.multiRadiusRefWards}</th>
+								<th scope="col">{text.cashFlowSite}</th>
+								<th scope="col">{text.multiRadiusScore}</th>
+								<th scope="col">
+									{competitorLabel || text.multiRadiusRawCount}
+								</th>
+								<th scope="col">{text.multiRadiusTotalPois}</th>
+								<th scope="col">{text.multiRadiusDemand}</th>
+								<th scope="col">{text.multiRadiusRoad}</th>
+							</tr>
+						</thead>
+						<tbody>
+							{radii.flatMap((radiusKm, radiusIndex) =>
+								dataSeries.sites.map((site) => {
+									const pt = site.points[radiusIndex];
+									const roadLabel =
+										pt?.majorRoadDistanceMeters !== null &&
+										pt?.majorRoadDistanceMeters !== undefined
+											? `${pt.majorRoadName ? `${pt.majorRoadName} · ` : ""}${number(pt.majorRoadDistanceMeters)} m`
+											: "—";
+									return (
+										<tr key={`mr-${radiusKm}-${site.letter}`}>
+											<td>{formatRadiusTick(radiusKm, locale)}</td>
+											<td>{number(pt?.referenceSize ?? 0)}</td>
+											<th scope="row">{site.letter}</th>
+											<td>{number(pt?.score ?? null, 1)}</td>
+											<td>{number(pt?.countedCompetitorCount ?? null)}</td>
+											<td>{number(pt?.totalPoiCount ?? null)}</td>
+											<td>{number(pt?.demandProxy ?? null, 0)}</td>
+											<td>{roadLabel}</td>
+										</tr>
+									);
+								}),
+							)}
+						</tbody>
+					</table>
+				</div>
+			) : null}
+		</section>
+	);
+}
+
+/* ------------------------------------------------ cumulative cash-flow */
+
+export type CumulativeCashFlowSiteSeries = {
+	letter: "A" | "B" | "C";
+	name: string;
+	schedule: CumulativeCashFlowSchedule;
+};
+
+export type CumulativeCashFlowChartProps = {
+	sites: readonly CumulativeCashFlowSiteSeries[];
+	horizon: CashFlowHorizon;
+};
+
+export function CumulativeCashFlowChart({
+	sites,
+	horizon,
+}: CumulativeCashFlowChartProps) {
+	const locale = useLocale();
+	const text = copy[locale];
+	const titleId = useId();
+	const number = (value: number | null, digits = 0) =>
+		value === null || !Number.isFinite(value)
+			? "—"
+			: formatNumber(locale, value, { maximumFractionDigits: digits });
+	const money = (value: number | null) =>
+		value === null || !Number.isFinite(value)
+			? "—"
+			: `${number(value)} ${text.money}`;
+
+	const usableSites = sites.filter(
+		(entry) => entry.schedule.usable && entry.schedule.points.length > 0,
+	);
+	const hasDeposit = usableSites.some((entry) => entry.schedule.deposit > 0);
+
+	const width = 440;
+	const height = 220;
+	const padLeft = 56;
+	const padRight = 18;
+	const padTop = 18;
+	const padBottom = 32;
+	const plotW = width - padLeft - padRight;
+	const plotH = height - padTop - padBottom;
+
+	let minVal = 0;
+	let maxVal = 0;
+	for (const entry of usableSites) {
+		for (const pt of entry.schedule.points) {
+			minVal = Math.min(minVal, pt.cumulativeCashFlow, pt.cumulativeNetCash);
+			maxVal = Math.max(maxVal, pt.cumulativeCashFlow, pt.cumulativeNetCash);
+		}
+	}
+	if (minVal === maxVal) {
+		minVal = -1_000_000;
+		maxVal = 1_000_000;
+	}
+	const span = maxVal - minVal;
+	const yMin = minVal - span * 0.08;
+	const yMax = maxVal + span * 0.08;
+
+	const xAt = (month: number) => padLeft + (month / horizon) * plotW;
+	const yAt = (val: number) => padTop + ((yMax - val) / (yMax - yMin)) * plotH;
+
+	const xTicks =
+		horizon === 12
+			? [0, 3, 6, 9, 12]
+			: horizon === 24
+				? [0, 6, 12, 18, 24]
+				: [0, 6, 12, 18, 24, 30, 36];
+
+	const yTicks = [yMin, 0, yMax];
+	const formatAxisMoney = (value: number): string => {
+		if (Math.abs(value) < 1) return "0";
+		const millions = value / 1_000_000;
+		return `${formatNumber(locale, millions, { maximumFractionDigits: 1 })} ${text.cashFlowMillion}`;
+	};
+
+	const summary = usableSites
+		.map(
+			(entry) =>
+				`${entry.letter}: ${text.cashFlowEndOperating(horizon)} ${money(entry.schedule.endCumulativeCashFlow)}, ${text.cashFlowPayback} ${entry.schedule.paybackMonth !== null ? `${entry.schedule.paybackMonth} ${text.monthsUnit}` : text.cashFlowNoPayback}`,
+		)
+		.join(". ");
+
+	return (
+		<section className="hue-chart hue-chart-cashflow" aria-labelledby={titleId}>
+			<h4 id={titleId} className="hue-chart-title">
+				{text.cashFlowTitle(horizon)}
+			</h4>
+			{usableSites.length > 0 ? (
+				<svg
+					className="hue-chart-svg hue-chart-svg-wide"
+					viewBox={`0 0 ${width} ${height}`}
+					role="img"
+					aria-label={`${text.cashFlowTitle(horizon)}. ${summary}`}
+				>
+					<title>{`${text.cashFlowTitle(horizon)}. ${summary}`}</title>
+					{yTicks.map((val, idx) => {
+						const y = yAt(val);
+						const isZero = val === 0;
+						return (
+							<g key={`y-${idx}-${val}`}>
+								<line
+									className={isZero ? "hue-chart-zero-line" : "hue-chart-grid"}
+									strokeDasharray={isZero ? "4 3" : undefined}
+									x1={padLeft}
+									y1={y}
+									x2={width - padRight}
+									y2={y}
+								/>
+								<text
+									className="hue-chart-axis-label"
+									x={padLeft - 6}
+									y={y + 3}
+									textAnchor="end"
+								>
+									{formatAxisMoney(val)}
+								</text>
+							</g>
+						);
+					})}
+					{xTicks.map((month) => {
+						const x = xAt(month);
+						return (
+							<g key={`m-${month}`}>
+								<line
+									className="hue-chart-grid"
+									x1={x}
+									y1={padTop}
+									x2={x}
+									y2={height - padBottom}
+								/>
+								<text
+									className="hue-chart-axis-label"
+									x={x}
+									y={height - 10}
+									textAnchor="middle"
+								>
+									{`${text.cashFlowMonthAxis} ${month}`}
+								</text>
+							</g>
+						);
+					})}
+					{usableSites.map((entry, idx) => {
+						const color = SERIES_COLORS[idx] ?? SERIES_COLORS[0];
+						const pointsStr = entry.schedule.points
+							.map((pt) => `${xAt(pt.month)},${yAt(pt.cumulativeCashFlow)}`)
+							.join(" ");
+						const payback = entry.schedule.paybackMonth;
+						const paybackPt =
+							payback !== null
+								? entry.schedule.points.find((pt) => pt.month === payback)
+								: null;
+						return (
+							<g
+								key={`cf-${entry.letter}`}
+								className={`hue-chart-series is-${series(idx)}`}
+							>
+								<polyline
+									fill="none"
+									stroke={color}
+									strokeWidth={2.2}
+									points={pointsStr}
+								/>
+								{entry.schedule.deposit > 0 ? (
+									<polyline
+										fill="none"
+										stroke={color}
+										strokeWidth={1.3}
+										strokeDasharray="4 3"
+										opacity={0.65}
+										points={entry.schedule.points
+											.map(
+												(pt) => `${xAt(pt.month)},${yAt(pt.cumulativeNetCash)}`,
+											)
+											.join(" ")}
+									/>
+								) : null}
+								{paybackPt ? (
+									<circle
+										cx={xAt(paybackPt.month)}
+										cy={yAt(paybackPt.cumulativeCashFlow)}
+										r={4}
+										fill={color}
+										stroke="#fff"
+										strokeWidth={1.2}
+									/>
+								) : null}
+							</g>
+						);
+					})}
+				</svg>
+			) : (
+				<p className="hue-hint">{text.cashFlowEmpty}</p>
+			)}
+
+			{usableSites.length > 0 ? (
+				<div className="study-table">
+					<table>
+						<caption className="sr-only">{text.cashFlowTableCaption}</caption>
+						<thead>
+							<tr>
+								<th scope="col">{text.cashFlowSite}</th>
+								<th scope="col">{text.cashFlowFitOut}</th>
+								{hasDeposit ? (
+									<th scope="col">{text.cashFlowDeposit}</th>
+								) : null}
+								<th scope="col">{text.cashFlowSurplus}</th>
+								<th scope="col">{text.cashFlowPayback}</th>
+								<th scope="col">{text.cashFlowEndOperating(horizon)}</th>
+								{hasDeposit ? (
+									<th scope="col">{text.cashFlowEndNet(horizon)}</th>
+								) : null}
+							</tr>
+						</thead>
+						<tbody>
+							{usableSites.map((entry) => (
+								<tr key={`cf-row-${entry.letter}`}>
+									<th scope="row">
+										{entry.letter} · {entry.name}
+									</th>
+									<td>{money(entry.schedule.fitOut)}</td>
+									{hasDeposit ? (
+										<td>
+											{entry.schedule.deposit > 0
+												? `${money(entry.schedule.deposit)} (${text.cashFlowDepositRefund(entry.schedule.depositRefundMonth)})`
+												: "—"}
+										</td>
+									) : null}
+									<td>{money(entry.schedule.surplusMonth)}</td>
+									<td>
+										{entry.schedule.paybackMonth !== null
+											? `${number(entry.schedule.paybackMonth)} ${text.monthsUnit}`
+											: text.cashFlowNoPayback}
+									</td>
+									<td>{money(entry.schedule.endCumulativeCashFlow)}</td>
+									{hasDeposit ? (
+										<td>{money(entry.schedule.endCumulativeNetCash)}</td>
+									) : null}
+								</tr>
+							))}
+						</tbody>
+					</table>
+				</div>
+			) : null}
+
+			<p className="hue-chart-note">{SURPLUS_BASIS_NOTE[locale]}</p>
+		</section>
 	);
 }

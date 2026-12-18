@@ -1,18 +1,20 @@
 /**
- * So sánh mặt bằng — hai khung bản đồ đồng tỷ lệ, bảng tối đa ba điểm, phần
- * giao của hai vòng, và phép tính hòa vốn trên đúng những con số người xem nhập.
+ * So sánh mặt bằng — một mô hình phân tích thống nhất cho kết luận đầu trang
+ * (P0.4), ma trận 4×5 & biểu đồ đa bán kính (P1.1), bố cục gọn với tab theo
+ * nhóm, chọn cặp A/B/C và chuyển khung mobile (P1.2), ngưỡng tài chính & dòng
+ * tiền tích lũy 12/24/36 tháng (P1.3), cùng vùng đi bộ 5/10/15 phút nghiêm ngặt
+ * và chuyển Thực địa không lộ chi phí (P1.4).
  *
  * Every number on this page is either counted from the published layers or typed
  * by the reader. The page never supplies a rent, a price, an order count or a
  * revenue forecast, and it never turns a missing input into a zero: a gap reads
- * as a named gap. The two map panes share one zoom and one pan offset, so the
- * same circle is the same size in both, and a circle is only a counting frame —
- * not a travel time, a catchment or a boundary.
+ * as a named gap.
  */
 
 "use client";
 
 import {
+	type KeyboardEvent,
 	useCallback,
 	useEffect,
 	useImperativeHandle,
@@ -23,23 +25,49 @@ import {
 
 import { formatNumber } from "../../../lib/i18n";
 import {
+	buildCompareAnalysis,
+	type CompareAnalysis,
+	type CompareSiteFinanceSummary,
+	type CompareSiteInput,
+	type MatrixCell,
+	type SiteLetter,
+} from "../compare-analysis";
+import {
 	blankFinance,
+	buildCumulativeCashFlow,
+	type CashFlowHorizon,
 	type CompareFinance,
+	cashFlowHorizons,
 	draftGaps,
+	evaluateOrderScenarios,
 	type FinanceDraft,
 	type FinanceField,
 	type FinanceReadout,
 	financeFields,
 	financeReadout,
 	maxDaysPerMonth,
+	ordersToMatchOrBeat,
 	parseFinanceDraft,
 	rankFinance,
 	reversalBetween,
+	SURPLUS_BASIS_NOTE,
+	type ScenarioEvaluationCell,
 } from "../compare-finance";
 import { circleOverlap, sharedPoints } from "../compare-geometry";
 import {
-	analyzeSurveyCenter,
-	filterIndustry,
+	checkWalkingIsochroneAvailability,
+	computeIsochroneOverlap,
+	countFeaturesInIsochrone,
+	createWalkingIsochroneSession,
+	type IsochroneFeatureCounts,
+	WALKING_ISOCHRONE_MINUTES,
+	WALKING_SCORING_NOTE,
+	type WalkingIsochroneAvailability,
+	type WalkingIsochroneFetchResult,
+	type WalkingIsochroneMinutes,
+} from "../compare-isochrone";
+import {
+	type Industry,
 	industries,
 	industryLabel,
 	matchesIndustry,
@@ -50,7 +78,12 @@ import {
 	OpenLayersCompareMap,
 	projectToUtm48N,
 } from "../engines/OpenLayersCompareMap";
-import { SiteRadarChart } from "../HueCharts";
+import {
+	CumulativeCashFlowChart,
+	type CumulativeCashFlowSiteSeries,
+	SiteMultiRadiusChart,
+	SiteRadarChart,
+} from "../HueCharts";
 import type { HueMapMode } from "../hue-basemap";
 import {
 	geometryDeficit,
@@ -64,37 +97,38 @@ import {
 	coordinatesOf,
 	distanceKm,
 	poiGroup,
-	poiGroupLabel,
 	pointProperties,
 } from "../points";
 import {
-	sensitivityLabel,
-	sensitivityWeights,
-	type SensitivityRow,
-	weightSensitivity,
-} from "../site-sensitivity";
-import {
+	compareSiteRadii,
+	defaultSiteWeights,
+	type PillarKey,
 	type Pillars,
-	type Sector,
-	scoreSites,
-	siteWeights,
+	ROAD_DISTANCE_NOTE,
+	SITE_REFERENCE_UNIT_DESCRIPTION,
+	UNIFORM_DISTRIBUTION_NOTE,
+	WATER_OVERLAP_NOTE,
 } from "../site-score";
+import { sensitivityLabel, sensitivityWeights } from "../site-sensitivity";
 import type { WemapMap } from "../wemap-map";
 import "./compare.css";
+import {
+	buildFieldworkHandoffHref,
+	defaultSiteChecklist,
+	saveFieldworkHandoff,
+} from "./fieldwork-plan";
 import { placeDetail } from "./point-readout";
 import { StudyMap } from "./StudyMap";
 import { StudyPointReadout } from "./StudyPointReadout";
 import { demoCenters, type StudyProps } from "./study";
 
-const letters = ["A", "B", "C"] as const;
+const letters: readonly SiteLetter[] = ["A", "B", "C"];
 const maxSites = 3;
 /** One shared empty circle list, so an empty pane keeps one prop identity. */
 const noCenter: Coordinates[] = [];
-/** The two frames the panes draw, in kilometres; 250–1,000 m per the note. */
-const radiusOptions = [0.25, 0.5, 0.75, 1] as const;
-/** Radii the published scoring reference covers; anything else is unscored. */
-const scoredRadii = [0.5, 1, 2] as const;
-/** The demo journey's one-time budget, in đồng. */
+/** The four comparison radii in km: 250 / 500 / 750 / 1,000 m. */
+const radiusOptions = compareSiteRadii;
+/** The demo journey's one-time budget, in đồng (demo framing only). */
 const demoBudgetVnd = 500_000_000;
 /** Step sizes in metres for fine N/S/E/W site nudging. */
 const nudgeMeterOptions = [5, 20, 50, 100] as const;
@@ -103,6 +137,36 @@ const modeChoices = ["light", "dark", "3d"] as const;
 /** Rent shocks the sensitivity grid draws, in percent. */
 const rentShocks = [0, 10, 20, 30] as const;
 const amenityGroups = ["education", "lodging", "tourism"] as const;
+const pairOptions: readonly (readonly [number, number])[] = [
+	[0, 1],
+	[0, 2],
+	[1, 2],
+];
+
+type CompareTabId =
+	| "overview"
+	| "market"
+	| "access"
+	| "finance"
+	| "risks"
+	| "report";
+
+const compareTabIds: readonly CompareTabId[] = [
+	"overview",
+	"market",
+	"access",
+	"finance",
+	"risks",
+	"report",
+];
+
+type AppliedConfigBackup = {
+	localRadiusOverride: number | null;
+	weightsDraft: Record<keyof Pillars, string> | null;
+	appliedRadiusKm: number;
+	appliedWeightsLabel: string;
+	source: "reversal" | "matrix";
+};
 
 /**
  * The published sources and licences the printable report cites. Labels are
@@ -164,6 +228,116 @@ const fieldRows: readonly FieldRow[] = [
 
 const copy = {
 	vi: {
+		/* P0.4 verdict */
+		verdictKicker: "Kết luận sàng lọc nhanh",
+		verdictBadge: {
+			empty: "Chưa chọn điểm",
+			single: "Một điểm",
+			"roads-unloaded": "Cần tải lớp đường",
+			"invalid-weights": "Trọng số chưa hợp lệ",
+			uncomparable: "Chưa đủ dữ liệu so hạng",
+			tie: "Đồng hạng",
+			lead: "Gợi ý khảo sát trước",
+		},
+		verdictDemoCaveat:
+			"Lưu ý mốc mẫu: A (Cà phê Chân Cầu) và B (Mọt) là điểm công cộng tham chiếu, chưa có bằng chứng đang cho thuê.",
+		verdictGeneralCaveat:
+			"Các điểm trên bản đồ là vị trí sàng lọc tham chiếu, không phải xác nhận mặt bằng đang cho thuê hay giá thuê thực tế.",
+		verdictWhyBtn: "Xem nguyên nhân",
+		verdictTryReversalBtn: "Thử cấu hình đảo hạng",
+		verdictFieldworkBtn: "Chuyển sang Thực địa",
+		verdictLoadRoadsBtn: "Tải lớp đường",
+		verdictNextSlotAdd: "Ghim tiếp theo sẽ thêm điểm {slot}.",
+		verdictNextSlotReplaceC:
+			"Đã đủ 3 điểm A/B/C — ghim mới sẽ thay điểm C (có thể hoàn tác).",
+		verdictUndoReplaceC: "Hoàn tác thay điểm C",
+		verdictUndoConfigBar:
+			"Đang thử cấu hình {radius} · trọng số {weights} (chưa ghi đè bán kính dùng chung và giữ nguyên số tài chính).",
+		verdictUndoBtn: "Hoàn tác",
+		verdictRestorePrevBtn: "Khôi phục thiết lập trước",
+
+		/* P1.2 tabs & layout */
+		tabsAria: "Nhóm phân tích so sánh mặt bằng",
+		tabs: {
+			overview: "Tổng quan",
+			market: "Thị trường",
+			access: "Tiếp cận",
+			finance: "Tài chính",
+			risks: "Rủi ro",
+			report: "Báo cáo",
+		} as Record<CompareTabId, string>,
+		pairSelectorLabel: "Cặp khung hiển thị trên bản đồ đôi",
+		mobilePaneLabel: "Chọn khung điểm hiển thị",
+		mobileSummaryTitle: "Tóm tắt chênh lệch nhanh",
+		toolbarTitle: "Ngành, vùng đếm và điểm so sánh",
+		layersAndSitesToggle: "Lớp bản đồ & chỉnh tọa độ A/B/C",
+
+		/* P0.1 / P0.2 explainability */
+		whyTitle: "Vì sao có điểm này?",
+		whyHint:
+			"Mọi điểm số đều truy được về giá trị gốc, đơn vị, phạm vi không gian, công thức, cỡ mẫu, phiên bản tham chiếu và đóng góp theo trọng số.",
+		whyAxis: "Trục",
+		whyRaw: "Giá trị gốc & đơn vị",
+		whyScope: "Phạm vi & công thức",
+		whySample: "Cỡ mẫu & tham chiếu",
+		whyPercentile: "Bách phân vị (trước / sau làm tròn)",
+		whyContribution: "Đóng góp vào tổng",
+		whyInvertedNote:
+			"Trục Cạnh tranh đã đảo chiều: ít điểm cùng ngành hơn → điểm cao hơn.",
+		whyWardComparisonTitle:
+			"Phân bổ theo phường (phần dùng chung vs. phần khác nhau)",
+		whySharedWards: "Phường dùng chung giữa các điểm",
+		whySharedWardsNone: "Không có phường giao chung giữa các vòng đang so.",
+		whySharedWardsHint:
+			"Các điểm chung một phường chia sẻ cùng mật độ dân cư cấp phường; chênh lệch thực tế đến từ phần giao phường khác (nếu có), cơ sở kinh doanh mẫu, đối thủ và hạ tầng đường trong vòng.",
+		whyWardShareLine:
+			"{name} ({code}): {share}% diện tích vòng · mật độ {density}/km²",
+		whyOutsideShare: "Ngoài ranh phường công bố: {share}% (không cộng dân cư)",
+		whyAnchorToggle: "Loại mốc “{name}” ({id}) khỏi số đối thủ tính điểm",
+		whyAnchorExcludedStatus:
+			"Đã loại {excluded} mốc khỏi số tính điểm: ghi nhận {matched}, đưa vào tính {counted} (lý do: thay thế cơ sở hiện hữu).",
+		whyBroadGroupRef: "Nhóm rộng tham khảo ({group}): {count}",
+		whyReferenceMeta:
+			"Phiên bản dữ liệu: {dataVersion} · Công thức: {formulaVersion} · Đơn vị tham chiếu: {unit} ({refSize} phường).",
+
+		/* P1.1 4x5 matrix */
+		matrixTitle: "Ma trận độ nhạy 4 bán kính × 5 bộ trọng số",
+		matrixHint:
+			"Bấm một ô hợp lệ để áp dụng ngay bán kính và trọng số lên bản đồ, bảng, radar, kết luận và bản in mà không đổi ngành hay mất số tài chính. Chỉ xem ma trận không ghi đè bán kính dùng chung.",
+		matrixRadiusCol: "Bán kính (phường chuẩn)",
+		matrixSummaryWins: "{letter} dẫn riêng: {wins}",
+		matrixSummaryTies: "Đồng hạng: {ties}",
+		matrixSummaryValid: "Cấu hình hợp lệ: {valid}/{total}",
+		matrixTie: "Hòa ({letters})",
+		matrixMissing: "Thiếu",
+		matrixUncomparable: "Không so",
+		matrixCellLead: "{letter} +{margin}",
+		matrixCellAria:
+			"Áp dụng bán kính {radius} với trọng số {weights}: {outcome}",
+
+		/* P1.4 walking isochrone */
+		catchmentModeLabel: "Chế độ vùng đếm",
+		catchmentRadius: "Bán kính (m/km)",
+		catchmentWalking: "Đi bộ 5/10/15 phút",
+		walkingMinutesLabel: "Thời gian đi bộ",
+		walkingMinuteOption: "{min} phút",
+		walkingUnconfiguredNote:
+			"Vùng đi bộ 5/10/15 phút chưa khả dụng (chưa cấu hình dịch vụ định tuyến Valhalla trên máy chủ). Chế độ bán kính vẫn hoạt động đầy đủ; không vẽ vòng tròn thay thế.",
+		walkingSectionTitle: "Vùng đi bộ theo mạng đường (5 / 10 / 15 phút)",
+		walkingLoading: "Đang tải vùng đi bộ {min} phút từ Valhalla…",
+		walkingArea: "Diện tích vùng đi bộ",
+		walkingOverlapTitle: "Phần giao diện tích vùng đi bộ",
+		walkingOverlapShareA: "Tỉ lệ trên vùng {a}",
+		walkingOverlapShareB: "Tỉ lệ trên vùng {b}",
+		walkingSwitchBack: "Quay lại chế độ bán kính",
+		walkingRetry: "Thử tải lại vùng đi bộ",
+		walkingStatusOk: "Đa giác thực từ Valhalla (đi bộ)",
+		walkingStatusUnconfigured: "Chưa cấu hình Valhalla",
+		walkingFieldworkTitle: "Khảo sát thực địa từ kết quả so sánh",
+		walkingFieldworkHint:
+			"Mang các điểm A/B/C kèm tọa độ, ngành, bán kính và danh mục kiểm chứng mặt tiền sang Thực địa. Mọi số liệu tài chính riêng tư KHÔNG bao giờ được gửi qua URL hay bộ nhớ chuyển tiếp.",
+
+		/* Controls & map */
 		controls: "Điều khiển so sánh",
 		loadDemo: "Nạp A/B mẫu",
 		demoNote:
@@ -171,22 +345,20 @@ const copy = {
 		startPick: "Bấm bản đồ để thêm điểm",
 		stopPick: "Đang chọn điểm: bấm để tắt",
 		pickNote:
-			"Khi bật, mỗi lần bấm trên khung bản đồ thêm điểm C; đủ ba điểm thì thay điểm C.",
+			"Khi bật, mỗi lần bấm trên khung bản đồ thêm điểm tiếp theo (A → B → C); đủ ba điểm thì thay điểm C.",
 		frame: "Căn lại A/B",
 		frameHint:
 			"Hai khung giữ cùng mức phóng và cùng bán kính, còn khung nhìn dịch theo nhau.",
 		zoomIn: "Phóng to",
 		zoomOut: "Thu nhỏ",
-		radius: "Bán kính vòng (km)",
+		radius: "Bán kính vòng",
 		radiusShared:
-			"Bán kính dùng chung với các trang nghiên cứu khác trong cùng phiên.",
-		radiusScored:
-			"Chỉ số sàng lọc chỉ tính ở 0,5 / 1 / 2 km. Bảng đếm vẫn đúng ở mọi bán kính.",
+			"Chọn bán kính ở thanh này sẽ đồng bộ với các trang nghiên cứu khác trong cùng phiên.",
 		industry: "Ngành so sánh",
 		tableScope:
-			"Cột “Đối thủ cùng ngành trong vòng” đếm đúng ngành {industry} trong vòng {radius}.",
-		radarScope:
-			"Radar và số thô ở chú giải đếm cả nhóm {sector} trong cùng bán kính {radius}; {industry} chỉ là một phần của nhóm đó, nên số thô có thể lớn hơn số trong bảng.",
+			"Dòng “{term} trong vòng” đếm đúng ngành {industry} trong vòng {radius}.",
+		broadScopeNote:
+			"Nhóm rộng tham khảo đếm cả nhóm {sector} trong cùng bán kính {radius}; điểm tổng hợp và radar dùng riêng ngành {industry} (không dùng thay thế).",
 		roadsGate:
 			"Cần nạp mạng đường phố Huế (1 lần) để chấm điểm Tiếp cận và vẽ Biểu đồ Radar 3 trục.",
 		roadsGateAction: "Tải lớp đường ngay",
@@ -194,11 +366,13 @@ const copy = {
 		competition: "Cùng ngành (đối thủ)",
 		amenities: "Tiện ích: trường, lưu trú, tham quan",
 		companies: "Cơ sở kinh doanh mẫu",
-		roads: "Đường phố",
+		roads: "Đường phố (hiển thị nét đường)",
 		loadRoads: "Tải lớp đường",
 		roadsNote: "Lớp đường gồm 30.444 đoạn, chỉ tải khi cần để trang mở nhanh.",
+		roadsHiddenKeepScore:
+			"Ẩn nét đường sau khi đã tải chỉ thay đổi hiển thị bản đồ, không làm mất điểm đã tính.",
 		heat: "Nền nhiệt mật độ",
-		mode: "Nền và góc nhìn",
+		mode: "Nền và góc nhìn (MapLibre)",
 		light: "Sáng",
 		dark: "Tối",
 		"3d": "3D",
@@ -213,20 +387,23 @@ const copy = {
 		nudgeDown: "Dịch xuống nam",
 		nudgeLeft: "Dịch sang tây",
 		nudgeRight: "Dịch sang đông",
-		paneA: "Khung A",
-		paneB: "Khung B",
+		panePrefix: "Khung",
 		engineToggle: "Động cơ bản đồ",
 		engineOpenLayers: "OpenLayers Vệ tinh",
 		engineMapLibre: "MapLibre / WeMap",
-		linkPanes: "Đồng bộ A/B",
+		linkPanes: "Đồng bộ hai khung",
 		nudgeMeters: "Bước dịch",
 		utm48n: "UTM 48N",
 		modeHint: "Áp dụng cho khung MapLibre / WeMap.",
+
+		/* Table */
 		tableTitle: "Bảng so sánh song song",
 		tableHint:
 			"Mỗi cột là một điểm, cùng bán kính và cùng ngành. Số đếm lấy từ các lớp đã công bố; dấu — là thiếu dữ liệu, khác với số 0.",
 		tableColumn: "Chỉ tiêu",
-		competitors: "Đối thủ cùng ngành trong vòng",
+		competitorsRow: "Đối thủ cùng ngành trong vòng",
+		sameCategoryRow: "Điểm cùng loại trong vòng",
+		broadGroupRow: "Nhóm rộng tham khảo ({group})",
 		density: "Điểm ghi nhận mỗi km²",
 		poiSample: "POI trong vòng (mọi nhóm)",
 		companySample: "Cơ sở kinh doanh mẫu trong vòng",
@@ -235,6 +412,8 @@ const copy = {
 		supportLodging: "Lưu trú",
 		supportTourism: "Tham quan",
 		majorRoad: "Đường chính gần nhất",
+		roadSegments: "Đoạn đường chính / nội bộ",
+		wardShareRow: "Phường giao vòng",
 		clearance: "Cách biên thành phố",
 		beyond: "Vòng vượt ra ngoài ranh thành phố",
 		score: "Chỉ số sàng lọc",
@@ -244,9 +423,10 @@ const copy = {
 		gapSparse: "Mẫu tham chiếu quá mỏng",
 		gapRadius: "Bán kính chưa có bộ tham chiếu",
 		gapWeights: "Trọng số chưa đủ 100%",
-		gapSector: "Ngành này chưa có bộ tham chiếu ba trục",
 		sparseNote:
-			"Dưới 10 đối thủ ghi nhận: đọc là mẫu mỏng, không phải thị trường trống.",
+			"Dưới 10 điểm cùng ngành ghi nhận: đọc là mẫu mỏng, không phải thị trường trống.",
+
+		/* Overlap & radar */
 		intersectionTitle: "Phần giao của hai vòng",
 		intersectionHint:
 			"Diện tích giao tính trên cùng bán kính. Điểm chung là số điểm nằm trong cả hai vòng, mỗi điểm đếm một lần; đây là hình học, không phải vùng khách chung.",
@@ -258,17 +438,24 @@ const copy = {
 		intersectionNone: "Chưa đủ hai điểm để tính phần giao.",
 		radarTitle: "Trọng số và radar ba trục",
 		radarHint:
-			"Trọng số chỉ đổi điểm tổng hợp; radar vẽ bách phân vị của từng trục trong bộ tham chiếu cùng bán kính và cùng ngành.",
+			"Đổi trọng số tận dụng số thô hiện có (không tải lại đường hay dựng lại bản đồ). Radar vẽ bách phân vị theo đúng ngành đang chọn.",
 		weights: "Trọng số nhu cầu / cạnh tranh / tiếp cận",
 		demand: "Chỉ báo nhu cầu",
 		competitionShort: "Cạnh tranh",
 		access: "Tiếp cận",
-		weightsSum: "Tổng trọng số phải đúng 100%.",
+		weightsSum: "Tổng trọng số phải đúng 100% (hệ thống không tự chia lại).",
+		weightsInvalidWarning:
+			"Trọng số hiện tại không hợp lệ — cần ba số không âm có tổng đúng 100%.",
+		accessTitle: "Hạ tầng đường và tiếp cận",
+		accessHint:
+			"Tách biệt khoảng cách hình học tới tim đường chính gần nhất với số đoạn đường công bố trong vòng.",
+
+		/* P1.3 Finance */
 		financeTitle: "Hòa vốn trên số bạn nhập",
 		financeHint:
 			"Chi phí cố định tháng gồm thuê, lương, điện nước và vận hành khác. Fit-out là khoản một lần nên không cộng vào chi phí tháng. Đơn hòa vốn mỗi ngày làm tròn lên; thiếu đầu vào thì dừng, không đoán số.",
 		budgetNote:
-			"Hành trình demo: mở quán cà phê với 500.000.000 ₫ một lần. Fit-out bạn nhập chiếm {share} ngân sách tham chiếu đó; trang không tự điền giá thuê hay giá bán.",
+			"Chế độ minh họa ngân sách 500.000.000 ₫ (chỉ dùng tham khảo, không tự điền vào dữ liệu thật): fit-out A chiếm {share}.",
 		fieldLabels: {
 			rent: "Thuê mặt bằng mỗi tháng",
 			fitOut: "Fit-out một lần",
@@ -280,14 +467,16 @@ const copy = {
 			days: "Ngày mở mỗi tháng",
 			orders: "Đơn mỗi ngày",
 		} as Record<FinanceField, string>,
-		scenarioLow: "Đơn mỗi ngày — kịch bản thấp (để trống = bằng cơ sở)",
-		scenarioHigh: "Đơn mỗi ngày — kịch bản cao (để trống = bằng cơ sở)",
+		depositLabel: "Tiền cọc thuê (hoàn lại — tách khỏi vận hành)",
+		depositRefundToggle: "Giả định hoàn cọc ở tháng cuối kỳ",
+		scenarioLow: "Đơn mỗi ngày — kịch bản thấp (bỏ trống = chưa nhập)",
+		scenarioHigh: "Đơn mỗi ngày — kịch bản cao (bỏ trống = chưa nhập)",
 		derivedTitle: "Kết quả tính từ đầu vào trên",
 		monthlyFixed: "Chi phí cố định mỗi tháng",
 		contribution: "Biên đóng góp mỗi đơn",
 		breakEvenPerDay: "Đơn hòa vốn mỗi ngày",
 		breakEvenMonth: "Đơn hòa vốn mỗi tháng",
-		surplusMonth: "Thặng dư mỗi tháng",
+		surplusMonth: "Thặng dư mỗi tháng (theo chi phí đã nhập)",
 		maxRent: "Thuê tối đa còn hòa vốn",
 		rentHeadroom: "Khoản dư thuê mỗi tháng",
 		paybackMonths: "Số tháng trả lại fit-out",
@@ -304,33 +493,66 @@ const copy = {
 			days: "Ngày mở mỗi tháng phải là số nguyên từ 1 đến 31.",
 		} as Record<string, string>,
 		gaps: "Còn thiếu ô: {fields}",
+		thresholdTitle:
+			"Ngưỡng đơn đối chiếu: B phải bán bao nhiêu đơn/ngày để vượt A nếu A giữ nguyên?",
+		thresholdHint:
+			"Giữ nguyên thặng dư tháng của điểm mốc (A) và tìm số đơn/ngày tối thiểu của điểm đối chiếu (B). Phép tính này khác với thay đổi đồng thời cả hai điểm.",
+		thresholdPairHeading:
+			"{target} so với mốc {baseline} (giữ nguyên {baseline})",
+		thresholdExactMatch:
+			"Đạt {orders} đơn/ngày để bằng chính xác {baseline} (thặng dư tháng: {surplus}).",
+		thresholdFractionalMatch:
+			"Đạt {orders} đơn/ngày để không thấp hơn {baseline} (ngưỡng chính xác {exact} là số phân số nên không đồng hạng; thặng dư: {surplus}).",
+		thresholdBeat:
+			"Đạt {orders} đơn/ngày để vượt hẳn {baseline} (thặng dư tháng: {surplus}; chênh {delta} đơn/ngày so với mức hiện nhập).",
+		thresholdBothLosing:
+			"Cảnh báo: cả {baseline} và {target} đều đang lỗ ở ngưỡng này — vượt điểm mốc KHÔNG có nghĩa là có lãi.",
+		thresholdTargetLosingBeat:
+			"Lưu ý: ngay tại mức vượt {baseline}, thặng dư tháng của {target} vẫn âm ({surplus}).",
+		cashFlowSectionTitle: "Dòng tiền tích lũy 12 / 24 / 36 tháng",
+		cashFlowHorizonLabel: "Kỳ theo dõi dòng tiền",
+		cashFlowHorizonOption: "{months} tháng",
+		cashFlowUnmodeledNote:
+			"Các khoản chưa mô hình hóa trừ khi tự cộng vào chi phí vận hành: thuế (GTGT/TNDN/khoán), khấu hao tài sản, lãi vay, hao hụt nguyên liệu, biến động mùa vụ.",
 		scenarioTitle: "Ba kịch bản số đơn mỗi ngày",
 		scenarioHint:
-			"Kịch bản thấp và cao lấy đúng số bạn nhập cho từng điểm; để trống thì dùng số cơ sở. Không có mức nào do trang tự đặt.",
+			"Kịch bản thấp và cao chỉ tính khi bạn nhập số hợp lệ; ô bỏ trống hiển thị “Chưa nhập”, tuyệt đối không tự coi là 0.",
 		scenarioRow: { low: "Thấp", base: "Cơ sở", high: "Cao" },
 		scenarioPass: "Đạt hòa vốn",
 		scenarioFail: "Thiếu {orders} đơn/ngày",
+		scenarioBlank: "Chưa nhập",
+		scenarioInvalid: "Số không hợp lệ",
 		sensitivityTitle: "Độ nhạy theo mức thuê",
 		sensitivityHint:
-			"Mỗi dòng áp cùng một mức tăng thuê cho cả ba điểm, giữ nguyên mọi đầu vào khác. Ô in đậm là điểm cần ít đơn hòa vốn nhất ở dòng đó.",
+			"Mỗi dòng áp cùng một mức tăng thuê cho các điểm, giữ nguyên mọi đầu vào khác. Ô in đậm là điểm cần ít đơn hòa vốn nhất ở dòng đó.",
 		sensitivityCell: "{orders} đơn/ngày",
 		rentShocks: "Mức thuê",
 		problemLabel: "Đầu vào",
 		inputsOk: "Đủ đầu vào",
-		reversalTitle: "Điều kiện đảo thứ hạng",
+		reversalTitle: "Điều kiện đảo thứ hạng (biến động đồng thời)",
 		reversalHint:
-			"Tính từ chính các ô đã nhập: mức thuê chung, hoặc số đơn mỗi ngày chung, tại đó hai điểm bằng nhau.",
+			"Tính từ chính các ô đã nhập: mức tăng/giảm thuê chung, hoặc mức đơn mỗi ngày chung, tại đó hai điểm bằng nhau.",
 		reversalRent: "Đảo khi thuê {value}",
 		reversalRentNone: "Không đảo trong khoảng thuê ≥ 0",
 		reversalOrders: "Đảo khi cả hai cùng bán {value} đơn/ngày",
 		reversalOrdersNone: "Không đảo theo số đơn: biên mỗi ngày bằng nhau",
 		reversalGap: "Chưa đủ đầu vào cho cả hai điểm.",
+
+		/* Risks */
+		risksTitle: "Cảnh báo phiên hiện tại theo từng điểm",
+		risksNone:
+			"Không có cảnh báo chặn nào ngoài các giới hạn phương pháp bên dưới.",
+
+		/* Report */
 		reportTitle: "Bản in bằng chứng",
 		reportHint:
-			"In trang này làm bản ghi: phạm vi, kỳ dữ liệu, đầu vào, kết quả và giới hạn. Nguồn và giấy phép từng lớp nằm ở phần ghi công của trang.",
+			"In trang này làm bản ghi: kết luận, phạm vi, kỳ dữ liệu, đầu vào tài chính, ma trận độ nhạy, kết quả và giới hạn.",
 		print: "In bản bằng chứng",
+		reportVerdict: "Kết luận đầu trang (đồng bộ)",
 		reportScope: "Phạm vi đã dùng",
+		reportVersions: "Phiên bản mô hình & đơn vị tham chiếu",
 		reportInputs: "Đầu vào tài chính đã nhập",
+		reportCashFlowHorizon: "Kỳ dòng tiền & các khoản chưa tính",
 		reportGeometry: "Hình học được phép công bố",
 		reportNoGeometry:
 			"Chưa tải lớp ranh giới nên chưa đo được hình học đã công bố.",
@@ -343,7 +565,7 @@ const copy = {
 			"Niên giám 2025 dẫn trên cổng thành phố: {yearbook} người. Hồ sơ sắp xếp 2025 cộng {wards} đơn vị: {population} người, {area} km². Hai số đo hai khái niệm khác nhau; bản in không cộng, không đổi và không chia tỉ lệ giữa chúng.",
 		reportCompetition: "Cạnh tranh đã ghi nhận",
 		reportCompetitionValue:
-			"Đối thủ cùng ngành, POI trong vòng và điểm kinh doanh mẫu nằm ở bảng so sánh phía trên. Đó là số điểm trong ảnh chụp, không phải pháp nhân, không phải số cơ sở đang mở và không phải doanh thu.",
+			"Số điểm cùng ngành, POI trong vòng và cơ sở kinh doanh mẫu nằm ở bảng so sánh phía trên. Đó là số điểm trong ảnh chụp, không phải pháp nhân, không phải số cơ sở đang mở và không phải doanh thu.",
 		reportFinance: "Tài chính",
 		reportFinanceAssumption:
 			"Mọi số tài chính là giả định người xem tự nhập, không phải bằng chứng thị trường.",
@@ -366,18 +588,19 @@ const copy = {
 			"Điểm địa bàn dùng sáu tiêu chí mật độ, chuẩn hóa Min–Max trên các địa bàn được xếp thành 0–100. Điểm mặt bằng trên trang này dùng ba trục bách phân vị so với các phường tham chiếu cùng bán kính, cùng ngành. Cả hai chỉ xếp hạng tương đối từ dữ liệu đã công bố, không phải dự báo doanh thu.",
 		reportFormulas: "Công thức đã dùng",
 		formulas: [
-			"Điểm ba trục = (bách phân vị nhu cầu × w₁ + bách phân vị cạnh tranh × w₂ + bách phân vị tiếp cận × w₃) ÷ 100; bách phân vị là hạng giữa của bộ phường tham chiếu cùng bán kính và cùng ngành.",
+			"Điểm ba trục = (bách phân vị nhu cầu × w₁ + bách phân vị cạnh tranh × w₂ + bách phân vị tiếp cận × w₃) ÷ 100; bách phân vị là hạng giữa của bộ phường tham chiếu cùng bán kính và đúng ngành đang chọn.",
 			"Điểm sáu tiêu chí = Σ (giá trị chuẩn hóa Min–Max 0–100 × trọng số) ÷ 100, chỉ trên các địa bàn được xếp.",
 			"Đơn hòa vốn mỗi ngày = làm tròn lên [chi phí cố định ÷ (giá − chi phí biến đổi) ÷ ngày mở].",
-			"Thuê tối đa = đơn/ngày × ngày mở × biên − (lương + điện nước + vận hành); số tháng trả fit-out = fit-out ÷ thặng dư tháng, chỉ khi thặng dư dương.",
+			"Ngưỡng vượt A: don_B_de_khong_thap_hon_A = max(0, ceil((du_A + coDinh_B) ÷ (ngayMo_B × bien_B))); don_B_de_vuot_A = max(0, floor(nguong_B) + 1).",
+			"Dòng tiền tích lũy: Tháng 0 = −fit-out; Tháng t = −fit-out + t × thặng dư tháng; tiền cọc theo dõi tách riêng.",
 		],
 		reportField: "Việc phải kiểm tại thực địa",
 		fieldChecks: [
 			"Hợp đồng thuê: giá, thời hạn, tăng giá, tiền cọc, phí quản lý và điều kiện trả mặt bằng.",
-			"Mặt bằng thật: diện tích sử dụng, mặt tiền, chỗ đậu xe, bốc xếp và giới hạn giờ mở cửa.",
+			"Mặt bằng thật: diện tích sử dụng, mặt tiền, chỗ đậu xe, hướng tiếp cận, lối vào và giới hạn giờ mở cửa.",
 			"Lưu lượng khách đếm tại chỗ theo giờ, không suy từ số điểm dữ liệu.",
 			"Đối thủ gần nhất: giờ mở, thực đơn, giá và khuyến mãi đang áp dụng.",
-			"Tư cách pháp lý bên thuê và giấy phép kinh doanh: kiểm qua hồ sơ đăng ký, không qua điểm dữ liệu.",
+			"Tình trạng ngập mưa lớn / lũ, tư cách pháp lý bên thuê và giấy phép kinh doanh.",
 		],
 		reportSources: "Nguồn và giấy phép",
 		reportNoBasemap:
@@ -406,7 +629,7 @@ const copy = {
 		limitPrice:
 			"Giá thuê, giá bán và số đơn là giả định của bạn, không phải giá thị trường do trang cung cấp.",
 		limitRoads:
-			"Trục tiếp cận chỉ đếm đoạn đường đã công bố trong vòng; không phải thời gian đi lại và không xét một chiều, cấm rẽ hay cầu.",
+			"Trục tiếp cận chỉ đếm đoạn đường đã công bố trong vòng; khoảng cách đo tới tim đường hoặc cầu, không phải thời gian đi bộ hay lối vào.",
 		noPois:
 			"Chưa tải được lớp POI, nên bảng chỉ báo thiếu dữ liệu thay vì đếm 0.",
 		money: "₫",
@@ -416,6 +639,116 @@ const copy = {
 		openDays: "ngày",
 	},
 	en: {
+		/* P0.4 verdict */
+		verdictKicker: "Executive screening summary",
+		verdictBadge: {
+			empty: "No sites selected",
+			single: "Single site",
+			"roads-unloaded": "Road layer required",
+			"invalid-weights": "Invalid weights",
+			uncomparable: "Not comparable yet",
+			tie: "Tie",
+			lead: "Prioritize site survey",
+		},
+		verdictDemoCaveat:
+			"Demo benchmark note: A (Chân Cầu café) and B (Mọt) are public reference landmarks, not confirmed rental listings.",
+		verdictGeneralCaveat:
+			"Pinned locations are screening coordinates only, not confirmed rental listings or market lease quotes.",
+		verdictWhyBtn: "Why this score",
+		verdictTryReversalBtn: "Try rank-reversal setup",
+		verdictFieldworkBtn: "Send to Fieldwork",
+		verdictLoadRoadsBtn: "Load road layer",
+		verdictNextSlotAdd: "Next pin will fill site {slot}.",
+		verdictNextSlotReplaceC:
+			"Three sites (A/B/C) active — adding a pin replaces site C (undo available).",
+		verdictUndoReplaceC: "Undo replacing C",
+		verdictUndoConfigBar:
+			"Previewing {radius} · weights {weights} (shared session radius unchanged; financial inputs preserved).",
+		verdictUndoBtn: "Undo",
+		verdictRestorePrevBtn: "Restore previous setup",
+
+		/* P1.2 tabs & layout */
+		tabsAria: "Site comparison analysis tabs",
+		tabs: {
+			overview: "Overview",
+			market: "Market",
+			access: "Access",
+			finance: "Finance",
+			risks: "Risks & Limits",
+			report: "Print Report",
+		} as Record<CompareTabId, string>,
+		pairSelectorLabel: "Site pair shown on dual map",
+		mobilePaneLabel: "Select active map pane",
+		mobileSummaryTitle: "Quick site differences",
+		toolbarTitle: "Industry, catchment & sites",
+		layersAndSitesToggle: "Map layers & A/B/C coordinates",
+
+		/* P0.1 / P0.2 explainability */
+		whyTitle: "Why this score?",
+		whyHint:
+			"Every score traces back to its raw value, unit, spatial scope, formula, sample size, reference version, unrounded rank, and weighted contribution.",
+		whyAxis: "Axis",
+		whyRaw: "Raw value & unit",
+		whyScope: "Scope & formula",
+		whySample: "Sample & reference",
+		whyPercentile: "Percentile (unrounded / display)",
+		whyContribution: "Weighted contribution",
+		whyInvertedNote:
+			"Competition axis is inverted: fewer recorded same-industry places → higher percentile.",
+		whyWardComparisonTitle: "Ward coverage (shared vs. differing components)",
+		whySharedWards: "Wards shared by compared sites",
+		whySharedWardsNone:
+			"No intersecting ward is shared across compared circles.",
+		whySharedWardsHint:
+			"Sites inside the same ward inherit the same ward-level resident density; actual differences come from other intersecting wards, sampled businesses, local competitors, and road access.",
+		whyWardShareLine:
+			"{name} ({code}): {share}% of circle area · density {density}/km²",
+		whyOutsideShare:
+			"Outside published ward boundaries: {share}% (clamped to 0 residents)",
+		whyAnchorToggle: "Exclude anchor “{name}” ({id}) from counted competitors",
+		whyAnchorExcludedStatus:
+			"Excluded {excluded} explicit anchor from counted competitors: {matched} matched, {counted} counted (reason: evaluating replacing existing place).",
+		whyBroadGroupRef: "Broad-group reference ({group}): {count}",
+		whyReferenceMeta:
+			"Data version: {dataVersion} · Formula: {formulaVersion} · Reference unit: {unit} ({refSize} wards).",
+
+		/* P1.1 4x5 matrix */
+		matrixTitle: "4-radius × 5-weight sensitivity matrix",
+		matrixHint:
+			"Click any valid cell to apply that radius and weight preset to the map, table, radar, verdict, and print report without changing industry or losing financial inputs. Viewing the matrix never overwrites the shared session radius.",
+		matrixRadiusCol: "Radius (ref. wards)",
+		matrixSummaryWins: "{letter} solo wins: {wins}",
+		matrixSummaryTies: "Ties: {ties}",
+		matrixSummaryValid: "Valid configs: {valid}/{total}",
+		matrixTie: "Tie ({letters})",
+		matrixMissing: "Missing",
+		matrixUncomparable: "N/A",
+		matrixCellLead: "{letter} +{margin}",
+		matrixCellAria: "Apply radius {radius} with weights {weights}: {outcome}",
+
+		/* P1.4 walking isochrone */
+		catchmentModeLabel: "Catchment mode",
+		catchmentRadius: "Radius (m/km)",
+		catchmentWalking: "Walking 5/10/15 min",
+		walkingMinutesLabel: "Walking time",
+		walkingMinuteOption: "{min} min",
+		walkingUnconfiguredNote:
+			"5/10/15-min walking catchment unavailable (server Valhalla routing is not configured). Radius mode remains fully active; no substitute circles are drawn.",
+		walkingSectionTitle: "Street-network walking catchment (5 / 10 / 15 min)",
+		walkingLoading: "Loading {min}-min walking polygon from Valhalla…",
+		walkingArea: "Walking catchment area",
+		walkingOverlapTitle: "Walking polygon area overlap",
+		walkingOverlapShareA: "Share of {a}",
+		walkingOverlapShareB: "Share of {b}",
+		walkingSwitchBack: "Back to radius mode",
+		walkingRetry: "Retry walking isochrone",
+		walkingStatusOk: "Real Valhalla pedestrian polygon",
+		walkingStatusUnconfigured: "Valhalla unconfigured",
+		walkingFieldworkTitle: "Fieldwork handoff from Compare",
+		walkingFieldworkHint:
+			"Carry A/B/C coordinates, industry, radius, and site-verification checklist to Fieldwork. Private financial inputs are NEVER placed in the URL or handoff storage.",
+
+		/* Controls & map */
 		controls: "Comparison controls",
 		loadDemo: "Load sample A/B",
 		demoNote:
@@ -423,21 +756,19 @@ const copy = {
 		startPick: "Click the map to add a site",
 		stopPick: "Picking a site: click to stop",
 		pickNote:
-			"While on, each click on a map frame adds site C; once three exist it replaces site C.",
+			"While on, each click on a map frame adds the next slot (A → B → C); once three exist it replaces site C.",
 		frame: "Reframe A/B",
 		frameHint: "Both frames keep one zoom and one radius, and pan together.",
 		zoomIn: "Zoom in",
 		zoomOut: "Zoom out",
-		radius: "Circle radius (km)",
+		radius: "Circle radius",
 		radiusShared:
-			"The radius is shared with the other study pages in this session.",
-		radiusScored:
-			"The screening score is computed at 0.5 / 1 / 2 km only. The counts hold at every radius.",
+			"Changing the radius here updates the shared study radius for this session.",
 		industry: "Industry compared",
 		tableScope:
-			"The “same-industry competitors in the circle” row counts exactly {industry} within {radius}.",
-		radarScope:
-			"The radar and its raw key count the whole {sector} sector at the same {radius}; {industry} is only part of that sector, so the raw figure can exceed the table count.",
+			"The “{term} in the circle” row counts exactly {industry} within {radius}.",
+		broadScopeNote:
+			"The broad-group reference counts the whole {sector} sector at the same {radius}; composite scores and radar use {industry} only (never substituted).",
 		roadsGate:
 			"The Huế street network has to load once before the access pillar can score and the three-axis radar can draw.",
 		roadsGateAction: "Load the road layer now",
@@ -445,12 +776,14 @@ const copy = {
 		competition: "Same industry (competitors)",
 		amenities: "Amenities: schools, lodging, sights",
 		companies: "Sample business sites",
-		roads: "Streets",
+		roads: "Streets (map stroke visibility)",
 		loadRoads: "Load the road layer",
 		roadsNote:
 			"The road layer holds 30,444 segments; it loads only when asked so the page opens fast.",
+		roadsHiddenKeepScore:
+			"Hiding road strokes after loading only toggles map visibility; computed scores stay intact.",
 		heat: "Density heat layer",
-		mode: "Basemap and camera",
+		mode: "Basemap and camera (MapLibre)",
 		light: "Light",
 		dark: "Dark",
 		"3d": "3D",
@@ -465,20 +798,23 @@ const copy = {
 		nudgeDown: "Nudge south",
 		nudgeLeft: "Nudge west",
 		nudgeRight: "Nudge east",
-		paneA: "Frame A",
-		paneB: "Frame B",
+		panePrefix: "Frame",
 		engineToggle: "Map engine",
 		engineOpenLayers: "OpenLayers Satellite",
 		engineMapLibre: "MapLibre / WeMap",
-		linkPanes: "Sync A/B",
+		linkPanes: "Sync panes",
 		nudgeMeters: "Nudge step",
 		utm48n: "UTM 48N",
 		modeHint: "Applies to MapLibre / WeMap panes.",
+
+		/* Table */
 		tableTitle: "Side-by-side comparison",
 		tableHint:
 			"Each column is one site at the same radius and industry. Counts come from the published layers; a dash is missing data, not zero.",
 		tableColumn: "Metric",
-		competitors: "Same-industry competitors in the circle",
+		competitorsRow: "Same-industry competitors in the circle",
+		sameCategoryRow: "Same-category places in the circle",
+		broadGroupRow: "Broad-group reference ({group})",
 		density: "Recorded points per km²",
 		poiSample: "POIs in the circle (all groups)",
 		companySample: "Sample business sites in the circle",
@@ -487,6 +823,8 @@ const copy = {
 		supportLodging: "Lodging",
 		supportTourism: "Sights",
 		majorRoad: "Nearest main road",
+		roadSegments: "Main / local road segments",
+		wardShareRow: "Intersecting wards",
 		clearance: "Distance to the city edge",
 		beyond: "Circle extends beyond the city boundary",
 		score: "Screening score",
@@ -496,9 +834,10 @@ const copy = {
 		gapSparse: "Reference sample too thin",
 		gapRadius: "No reference set at this radius",
 		gapWeights: "Weights do not add up to 100%",
-		gapSector: "This industry has no three-axis reference",
 		sparseNote:
-			"Fewer than 10 recorded competitors: a thin sample, not an empty market.",
+			"Fewer than 10 recorded same-industry places: read as a thin sample, not an empty market.",
+
+		/* Overlap & radar */
 		intersectionTitle: "Where the two circles meet",
 		intersectionHint:
 			"The overlap is geometry at one radius. A shared point sits inside both circles and is counted once; it is not a shared catchment.",
@@ -510,17 +849,25 @@ const copy = {
 		intersectionNone: "Two sites are needed to measure an overlap.",
 		radarTitle: "Weights and the three-axis radar",
 		radarHint:
-			"Only the combined score changes with the weights; the radar draws each axis percentile against the reference set at the same radius and industry.",
+			"Changing weights reuses cached raw pillars without reloading roads or recreating maps. The radar plots percentiles for the exact selected industry.",
 		weights: "Demand / competition / access weights",
 		demand: "Demand proxy",
 		competitionShort: "Competition",
 		access: "Access",
-		weightsSum: "The weights must add up to exactly 100%.",
+		weightsSum:
+			"The weights must add up to exactly 100% (never silently renormalized).",
+		weightsInvalidWarning:
+			"Current weights are invalid — enter three non-negative numbers summing to 100%.",
+		accessTitle: "Road access and connectivity",
+		accessHint:
+			"Separates geometric distance to the nearest major road centerline from published road segment counts inside the circle.",
+
+		/* P1.3 Finance */
 		financeTitle: "Break-even on your own numbers",
 		financeHint:
 			"Monthly fixed costs are rent, payroll, utilities and other operations. Fit-out is one-time, so it stays out of the month. Break-even orders a day are rounded up; a missing input stops the arithmetic instead of guessing.",
 		budgetNote:
-			"Demo journey: opening a café with 500,000,000 ₫ up front. The fit-out you enter is {share} of that reference budget; the page never fills a rent or a price for you.",
+			"Illustrative 500,000,000 ₫ demo budget only (never auto-filled into real inputs): site A fit-out is {share} of that reference.",
 		fieldLabels: {
 			rent: "Rent a month",
 			fitOut: "One-time fit-out",
@@ -532,14 +879,16 @@ const copy = {
 			days: "Open days a month",
 			orders: "Orders a day",
 		} as Record<FinanceField, string>,
-		scenarioLow: "Orders a day — low scenario (blank = base)",
-		scenarioHigh: "Orders a day — high scenario (blank = base)",
+		depositLabel: "Refundable deposit (held separately from ops)",
+		depositRefundToggle: "Assume deposit refunded at horizon end",
+		scenarioLow: "Orders a day — low scenario (blank = not entered)",
+		scenarioHigh: "Orders a day — high scenario (blank = not entered)",
 		derivedTitle: "What the inputs above produce",
 		monthlyFixed: "Fixed cost a month",
 		contribution: "Contribution an order",
 		breakEvenPerDay: "Break-even orders a day",
 		breakEvenMonth: "Break-even orders a month",
-		surplusMonth: "Monthly surplus",
+		surplusMonth: "Monthly surplus (entered-cost basis)",
 		maxRent: "Maximum rent that still breaks even",
 		rentHeadroom: "Rent headroom a month",
 		paybackMonths: "Months to repay the fit-out",
@@ -556,33 +905,65 @@ const copy = {
 			days: "Open days a month must be a whole number from 1 to 31.",
 		} as Record<string, string>,
 		gaps: "Still missing: {fields}",
+		thresholdTitle:
+			"Order threshold: how many orders/day must B sell to beat A if A stays unchanged?",
+		thresholdHint:
+			"Holds the baseline site's (A) monthly surplus fixed and computes the minimum daily orders required for the target site (B). Distinct from moving both sites' orders together.",
+		thresholdPairHeading:
+			"{target} vs. baseline {baseline} (holding {baseline} fixed)",
+		thresholdExactMatch:
+			"Needs {orders} orders/day for an exact tie with {baseline} (monthly surplus: {surplus}).",
+		thresholdFractionalMatch:
+			"Needs {orders} orders/day not to fall below {baseline} (exact threshold {exact} is fractional, so not an exact tie; surplus: {surplus}).",
+		thresholdBeat:
+			"Needs {orders} orders/day to strictly beat {baseline} (monthly surplus: {surplus}; {delta} orders/day vs. current input).",
+		thresholdBothLosing:
+			"Warning: both {baseline} and {target} are still losing money here — beating the baseline does NOT mean profitable.",
+		thresholdTargetLosingBeat:
+			"Note: even at the orders needed to beat {baseline}, {target}'s monthly surplus remains negative ({surplus}).",
+		cashFlowSectionTitle: "12 / 24 / 36-month cumulative cash flow",
+		cashFlowHorizonLabel: "Cash flow horizon",
+		cashFlowHorizonOption: "{months} months",
+		cashFlowUnmodeledNote:
+			"Unmodeled items unless entered under operations: taxes (VAT/CIT/flat tax), depreciation, loan interest, shrinkage, and seasonality.",
 		scenarioTitle: "Three order scenarios",
 		scenarioHint:
-			"Low and high use exactly the number you typed for that site; blank falls back to the base. The page never adds a level of its own.",
+			"Low and high scenarios evaluate only when you enter a valid number; blank cells read as “Not entered” and are never treated as 0.",
 		scenarioRow: { low: "Low", base: "Base", high: "High" },
 		scenarioPass: "Breaks even",
 		scenarioFail: "{orders} orders/day short",
+		scenarioBlank: "Not entered",
+		scenarioInvalid: "Invalid number",
 		sensitivityTitle: "Sensitivity to rent",
 		sensitivityHint:
-			"Each row applies one rent increase to all three sites and keeps every other input. The bold cell needs the fewest break-even orders on that row.",
+			"Each row applies one rent increase to all sites and keeps every other input. The bold cell needs the fewest break-even orders on that row.",
 		sensitivityCell: "{orders} orders/day",
 		rentShocks: "Rent level",
 		problemLabel: "Inputs",
 		inputsOk: "Inputs complete",
-		reversalTitle: "When the order flips",
+		reversalTitle: "When the order flips (simultaneous change)",
 		reversalHint:
-			"Computed from the boxes you filled: the rent change, or the shared order level, at which two sites tie.",
+			"Computed from the boxes you filled: the shared rent change, or the shared order level, at which two sites tie.",
 		reversalRent: "Flips when rent changes {value}",
 		reversalRentNone: "No flip while rent stays at or above zero",
 		reversalOrders: "Flips when both sell {value} orders/day",
 		reversalOrdersNone: "No flip on orders: the daily contribution is equal",
 		reversalGap: "Both sites need complete inputs.",
+
+		/* Risks */
+		risksTitle: "Active session warnings per site",
+		risksNone: "No blocking warnings beyond the methodological limits below.",
+
+		/* Report */
 		reportTitle: "Printable evidence report",
 		reportHint:
-			"Print this page as the record: scope, data period, inputs, results and limits. Source and licence for each layer sit in the page's attribution block.",
+			"Print this page as the record: verdict, scope, data period, financial inputs, sensitivity matrix, results and limits.",
 		print: "Print the evidence report",
+		reportVerdict: "Executive summary (synced)",
 		reportScope: "Scope used",
+		reportVersions: "Model version & reference unit",
 		reportInputs: "Financial inputs entered",
+		reportCashFlowHorizon: "Cash flow horizon & unmodeled costs",
 		reportGeometry: "Geometry that may be published",
 		reportNoGeometry:
 			"The boundary layer did not load, so the published geometry could not be measured.",
@@ -595,7 +976,7 @@ const copy = {
 			"The 2025 yearbook cited by the city portal: {yearbook} people. The 2025 reorganisation profiles over {wards} units: {population} people and {area} km². The two count different things; this report never adds, converts or ratio-links them.",
 		reportCompetition: "Recorded competition",
 		reportCompetitionValue:
-			"Same-industry competitors, POIs in the circle and sample business sites sit in the comparison table above. They are points in the snapshot, not legal entities, not the number of open businesses and not revenue.",
+			"Same-industry places, POIs in the circle and sample business sites sit in the comparison table above. They are points in the snapshot, not legal entities, not the number of open businesses and not revenue.",
 		reportFinance: "Finance",
 		reportFinanceAssumption:
 			"Every financial figure is the reader's own assumption, not market evidence.",
@@ -612,24 +993,25 @@ const copy = {
 		reportYes: "Yes",
 		reportNo: "No",
 		reportNoCompare:
-			"No reference at this radius and sector, so no ranks can be compared.",
+			"No reference at this radius and industry, so no ranks can be compared.",
 		scoreNote: "Two different scales, never compared directly",
 		scoreNoteValue:
-			"The area score uses six density criteria normalised Min–Max across ranked areas to 0–100. The site score on this page uses three percentile axes against reference wards at the same radius and the same sector. Both rank published data relatively and neither forecasts revenue.",
+			"The area score uses six density criteria normalised Min–Max across ranked areas to 0–100. The site score on this page uses three percentile axes against reference wards at the same radius and the same industry. Both rank published data relatively and neither forecasts revenue.",
 		reportFormulas: "Formulas used",
 		formulas: [
-			"Score = (demand percentile × w₁ + competition percentile × w₂ + access percentile × w₃) ÷ 100; a percentile is the midrank within the reference wards at the same radius and sector.",
+			"Score = (demand percentile × w₁ + competition percentile × w₂ + access percentile × w₃) ÷ 100; a percentile is the midrank within the reference wards at the same radius and selected industry.",
 			"The six-criterion area score = Σ (Min–Max normalised value 0–100 × weight) ÷ 100, over ranked areas only.",
 			"Break-even orders a day = ceil [fixed cost ÷ (price − variable cost) ÷ open days].",
-			"Maximum rent = orders a day × open days × contribution − (payroll + utilities + operations); payback months = fit-out ÷ monthly surplus, only while the surplus is positive.",
+			"Pairwise beat threshold: ordersToMatch = max(0, ceil((surplus_A + fixed_B) ÷ (days_B × margin_B))); ordersToBeat = max(0, floor(threshold_B) + 1).",
+			"Cumulative cash flow: Month 0 = −fit-out; Month t = −fit-out + t × monthly surplus; refundable deposit tracked separately.",
 		],
 		reportField: "What fieldwork must check",
 		fieldChecks: [
 			"Lease contract: rent, term, escalations, deposit, management fees and hand-back terms.",
-			"The premises themselves: usable area, frontage, parking, loading and permitted opening hours.",
+			"The premises themselves: usable area, frontage, parking, approach direction, entrance visibility and opening hours.",
 			"Footfall counted on site by hour; never inferred from the number of data points.",
 			"Nearest competitors: opening hours, menu, prices and promotions actually running.",
-			"The tenant's legal identity and business registration: check the registry, not a data point.",
+			"Localized/seasonal flood history, tenant legal identity and business registration.",
 		],
 		reportSources: "Sources and licences",
 		reportNoBasemap:
@@ -658,7 +1040,7 @@ const copy = {
 		limitPrice:
 			"Rent, price and orders are your assumptions, not market prices supplied by the page.",
 		limitRoads:
-			"The access axis only counts published road segments inside the circle; it is not travel time and does not model one-way streets, turn bans or bridges.",
+			"The access axis only counts published road segments inside the circle; distance is measured to the road centerline or bridge, not walking time or entrance distance.",
 		noPois:
 			"The POI layer did not load, so the table reports missing data instead of counting zero.",
 		money: "₫",
@@ -699,20 +1081,6 @@ function resize<T>(rows: readonly T[], count: number, blank: T): T[] {
 	return next;
 }
 
-/** Point counts per company verification level inside the circle. */
-function companyCounts(data: Data, center: Coordinates, radiusKm: number) {
-	let sample = 0;
-	let review = 0;
-	for (const feature of data.companies?.features ?? []) {
-		const point = coordinatesOf(feature);
-		if (!point || !(distanceKm(center, point) <= radiusKm)) continue;
-		const props = pointProperties(feature);
-		if (props.verification === "review") review += 1;
-		else if (props.sample) sample += 1;
-	}
-	return { sample, review };
-}
-
 function finitePoint(point: Coordinates): boolean {
 	return (
 		Number.isFinite(point.lon) &&
@@ -723,14 +1091,37 @@ function finitePoint(point: Coordinates): boolean {
 }
 
 /**
- * The published reference sectors, and only those. Cafés and restaurants are the
- * food sector, hotels lodging; schools and tourism have no three-axis reference,
- * so they read as unscored instead of borrowing another sector's percentiles.
+ * Matches a site coordinate to an explicit known same-industry POI ONLY when
+ * sitting directly on it (≤ 5 m). Free pins away from a POI return null and
+ * NEVER auto-exclude the nearest competitor.
  */
-function sectorOf(industry: string): Sector | null {
-	if (industry === "cafe" || industry === "restaurant") return "food";
-	if (industry === "hotel") return "lodging";
-	return null;
+function findExactAnchorPoi(
+	data: Data,
+	center: Coordinates,
+	industry: Industry,
+): { id: string; name: string } | null {
+	let best: { id: string; name: string; dist: number } | null = null;
+	for (const feature of data.pois?.features ?? []) {
+		if (!matchesIndustry(feature, industry)) continue;
+		const coords = coordinatesOf(feature);
+		if (!coords) continue;
+		const dist = distanceKm(center, coords);
+		if (dist > 0.005) continue;
+		const props = pointProperties(feature);
+		if (!props.id) continue;
+		if (!best || dist < best.dist) {
+			best = { id: props.id, name: props.name || props.id, dist };
+		}
+	}
+	return best ? { id: best.id, name: best.name } : null;
+}
+
+function isDemoCenterPair(sites: readonly Coordinates[]): boolean {
+	if (sites.length < 2) return false;
+	return (
+		distanceKm(sites[0], demoCenters[0]) < 0.01 &&
+		distanceKm(sites[1], demoCenters[1]) < 0.01
+	);
 }
 
 function wrapWemapCamera(map: WemapMap): ComparePaneCamera {
@@ -804,6 +1195,11 @@ function linkPanes(
 	};
 }
 
+export type CompareProps = StudyProps & {
+	/** Optional initial availability override for deterministic tests. */
+	initialIsochroneAvailability?: WalkingIsochroneAvailability;
+};
+
 export function Compare({
 	locale,
 	onlineBasemap,
@@ -812,25 +1208,98 @@ export function Compare({
 	scope,
 	update,
 	loadRoads,
-}: StudyProps) {
+	initialIsochroneAvailability,
+}: CompareProps) {
 	const text = copy[locale];
 	const sites = useMemo(
 		() => scope.centers.slice(0, maxSites),
 		[scope.centers],
 	);
-	const sector = sectorOf(scope.industry);
 
 	const financeRef = useRef<{ remove: (index: number) => void }>(null);
+	const [financeSummaries, setFinanceSummaries] = useState<
+		(CompareSiteFinanceSummary | null)[]
+	>(() =>
+		scope.centers.slice(0, maxSites).map((_, idx) => {
+			const input = scope.finance?.[idx];
+			if (!input) return null;
+			const ro = financeReadout(input);
+			return {
+				usable: ro.usable,
+				surplusMonth: ro.surplusMonth,
+				rentHeadroom: ro.rentHeadroom,
+			};
+		}),
+	);
+
+	/* ------------------------------------------- local config & undo state */
+
+	const [localRadiusOverride, setLocalRadiusOverride] = useState<number | null>(
+		null,
+	);
 	const [weightsDraft, setWeightsDraft] = useState<Record<
 		keyof Pillars,
 		string
 	> | null>(null);
+	const [configBackup, setConfigBackup] = useState<AppliedConfigBackup | null>(
+		null,
+	);
+	const [previousSiteC, setPreviousSiteC] = useState<Coordinates | null>(null);
+	const [excludedAnchors, setExcludedAnchors] = useState<
+		Record<number, boolean>
+	>({});
+
+	const effectiveRadiusKm = localRadiusOverride ?? scope.radiusKm;
+
+	const weights: Pillars = useMemo(() => {
+		if (weightsDraft) {
+			return {
+				demand: Number(weightsDraft.demand),
+				competition: Number(weightsDraft.competition),
+				access: Number(weightsDraft.access),
+			};
+		}
+		return defaultSiteWeights(scope.industry);
+	}, [weightsDraft, scope.industry]);
+
+	/* ------------------------------------------- tabs, layout & mobile */
+
+	const [activeTab, setActiveTab] = useState<CompareTabId>("overview");
+	const [whyExpanded, setWhyExpanded] = useState(true);
+	const [desktopPair, setDesktopPair] = useState<readonly [number, number]>([
+		0, 1,
+	]);
+	const [mobileSiteIndex, setMobileSiteIndex] = useState(0);
+	const [isMobile, setIsMobile] = useState(false);
+
+	useEffect(() => {
+		if (typeof window === "undefined" || !window.matchMedia) return;
+		const mq = window.matchMedia("(max-width: 55.99rem)");
+		const sync = () => setIsMobile(mq.matches);
+		sync();
+		mq.addEventListener("change", sync);
+		return () => mq.removeEventListener("change", sync);
+	}, []);
+
+	// Keep desktopPair and mobileSiteIndex within current site bounds.
+	const activeDesktopPair: readonly [number, number] = useMemo(() => {
+		if (sites.length < 3) return [0, 1];
+		const [left, right] = desktopPair;
+		if (left < sites.length && right < sites.length && left !== right) {
+			return [left, right];
+		}
+		return [0, 1];
+	}, [sites.length, desktopPair]);
+
+	const activeMobileIndex =
+		mobileSiteIndex < sites.length ? mobileSiteIndex : 0;
+
+	/* ------------------------------------------- map controls & engines */
+
 	const [showCompetition, setShowCompetition] = useState(true);
 	const [showAmenities, setShowAmenities] = useState(true);
 	const [showCompanies, setShowCompanies] = useState(true);
 	const [showRoads, setShowRoads] = useState(false);
-	// The gate's button loads the 30k-segment file; the switch above it was still
-	// off afterwards, so the layer the reader paid for never reached the canvas.
 	useEffect(() => {
 		if (data.roads) setShowRoads(true);
 	}, [data.roads]);
@@ -851,50 +1320,152 @@ export function Compare({
 	const updateRef = useRef(update);
 	updateRef.current = update;
 
-	/* ------------------------------------------------------------- geometry */
+	/* ------------------------------------------- P1.4 walking isochrone */
 
-	const hasPois = Boolean(data.pois);
+	const [isochroneAvailability, setIsochroneAvailability] =
+		useState<WalkingIsochroneAvailability | null>(
+			initialIsochroneAvailability ?? null,
+		);
+	const [catchmentMode, setCatchmentMode] = useState<"radius" | "walking">(
+		"radius",
+	);
+	const [walkingMinutes, setWalkingMinutes] =
+		useState<WalkingIsochroneMinutes>(10);
+	const [walkingReloadNonce, setWalkingReloadNonce] = useState(0);
+	const [walkingState, setWalkingState] = useState<
+		Record<
+			number,
+			{ loading: boolean; result: WalkingIsochroneFetchResult | null }
+		>
+	>({});
+
+	const isochroneSessionsRef = useRef([
+		createWalkingIsochroneSession(),
+		createWalkingIsochroneSession(),
+		createWalkingIsochroneSession(),
+	]);
+
+	useEffect(() => {
+		if (initialIsochroneAvailability !== undefined) return;
+		const controller = new AbortController();
+		let mounted = true;
+		checkWalkingIsochroneAvailability({ signal: controller.signal }).then(
+			(availability) => {
+				if (mounted) setIsochroneAvailability(availability);
+			},
+		);
+		return () => {
+			mounted = false;
+			controller.abort();
+		};
+	}, [initialIsochroneAvailability]);
+
+	const walkingConfigured = isochroneAvailability?.configured === true;
+
+	useEffect(() => {
+		const sessions = isochroneSessionsRef.current;
+		if (
+			walkingReloadNonce < 0 ||
+			catchmentMode !== "walking" ||
+			!walkingConfigured ||
+			sites.length === 0
+		) {
+			for (const session of sessions) {
+				session.switchToRadiusMode(effectiveRadiusKm);
+			}
+			setWalkingState({});
+			return;
+		}
+
+		let cancelled = false;
+		const nextLoading: Record<
+			number,
+			{ loading: boolean; result: WalkingIsochroneFetchResult | null }
+		> = {};
+		sites.forEach((_, idx) => {
+			nextLoading[idx] = { loading: true, result: null };
+		});
+		setWalkingState(nextLoading);
+
+		sites.forEach((site, idx) => {
+			const session = sessions[idx];
+			if (!session) return;
+			session.fetchWalking(site, walkingMinutes).then((outcome) => {
+				if (cancelled || outcome.stale) return;
+				setWalkingState((prev) => ({
+					...prev,
+					[idx]: { loading: false, result: outcome.result },
+				}));
+			});
+		});
+
+		return () => {
+			cancelled = true;
+			for (const session of sessions) session.cancel();
+		};
+	}, [
+		catchmentMode,
+		walkingConfigured,
+		walkingMinutes,
+		sites,
+		effectiveRadiusKm,
+		walkingReloadNonce,
+	]);
+
+	/* ---------------------------------------- anchor POI & unified analysis */
+
+	const matchedAnchors = useMemo(
+		() => sites.map((site) => findExactAnchorPoi(data, site, scope.industry)),
+		[data, sites, scope.industry],
+	);
+
+	const siteInputs: CompareSiteInput[] = useMemo(
+		() =>
+			sites.map((center, index) => {
+				const letter = letters[index] ?? "A";
+				const anchor = matchedAnchors[index];
+				const excludeActive = Boolean(anchor && excludedAnchors[index]);
+				return {
+					letter,
+					name: anchor?.name || `${text.site} ${letter}`,
+					lon: center.lon,
+					lat: center.lat,
+					anchorId: excludeActive && anchor ? anchor.id : undefined,
+					finance: financeSummaries[index] ?? null,
+				};
+			}),
+		[sites, matchedAnchors, excludedAnchors, financeSummaries, text.site],
+	);
+
+	/**
+	 * ONE unified analysis model driving verdict, table, radar, 4×5 matrix,
+	 * multi-radius chart, explainability breakdown, warnings, and print report.
+	 */
+	const analysis: CompareAnalysis = useMemo(
+		() =>
+			buildCompareAnalysis({
+				data,
+				sites: siteInputs,
+				industry: scope.industry,
+				radiusKm: effectiveRadiusKm,
+				weights,
+				excludeReason: "user-selected-anchor-replacement",
+			}),
+		[data, siteInputs, scope.industry, effectiveRadiusKm, weights],
+	);
+
+	const radarResults = useMemo(() => {
+		const list = analysis.sites.map((site) => site.scoreResult);
+		return list.some((result) => result.percentiles !== null) ? list : null;
+	}, [analysis.sites]);
+
+	const hasPois = analysis.poisLoaded;
 	const poiPoints = useMemo(
 		() =>
 			(data.pois?.features ?? [])
 				.map(coordinatesOf)
 				.filter((point): point is Coordinates => point !== null),
 		[data.pois],
-	);
-
-	const filtered = useMemo(
-		() => filterIndustry(data, scope.industry),
-		[data, scope.industry],
-	);
-
-	const analyses = useMemo(
-		() =>
-			sites.map((center) =>
-				analyzeSurveyCenter(
-					data,
-					scope.industry,
-					center,
-					scope.radiusKm,
-					filtered,
-				),
-			),
-		[data, sites, scope.industry, scope.radiusKm, filtered],
-	);
-
-	const companyRows = useMemo(
-		() => sites.map((center) => companyCounts(data, center, scope.radiusKm)),
-		[data, sites, scope.radiusKm],
-	);
-
-	const poiCounts = useMemo(
-		() =>
-			sites.map(
-				(center) =>
-					poiPoints.filter(
-						(point) => distanceKm(center, point) <= scope.radiusKm,
-					).length,
-			),
-		[sites, poiPoints, scope.radiusKm],
 	);
 
 	const pairs = useMemo(() => {
@@ -908,7 +1479,11 @@ export function Compare({
 		}[] = [];
 		for (let from = 0; from < sites.length; from += 1) {
 			for (let to = from + 1; to < sites.length; to += 1) {
-				const overlap = circleOverlap(sites[from], sites[to], scope.radiusKm);
+				const overlap = circleOverlap(
+					sites[from],
+					sites[to],
+					effectiveRadiusKm,
+				);
 				rows.push({
 					from,
 					to,
@@ -918,71 +1493,94 @@ export function Compare({
 					shared: sharedPoints(
 						sites[from],
 						sites[to],
-						scope.radiusKm,
+						effectiveRadiusKm,
 						poiPoints,
 					),
 				});
 			}
 		}
 		return rows;
-	}, [sites, scope.radiusKm, poiPoints]);
+	}, [sites, effectiveRadiusKm, poiPoints]);
 
-	/* --------------------------------------------------------------- scoring */
-
-	const scoreable =
-		sector !== null &&
-		(scoredRadii as readonly number[]).includes(scope.radiusKm);
-	const weights: Pillars = weightsDraft
-		? {
-				demand: Number(weightsDraft.demand),
-				competition: Number(weightsDraft.competition),
-				access: Number(weightsDraft.access),
+	/** Shared wards appearing in ≥ 2 compared circles (P0.2 explainability). */
+	const sharedWards = useMemo(() => {
+		const counts = new Map<
+			string,
+			{ code: string; name: string; sites: SiteLetter[] }
+		>();
+		for (const site of analysis.sites) {
+			for (const ws of site.scoreResult.wardShares) {
+				const existing = counts.get(ws.code);
+				if (existing) {
+					if (!existing.sites.includes(site.letter)) {
+						existing.sites.push(site.letter);
+					}
+				} else {
+					counts.set(ws.code, {
+						code: ws.code,
+						name: ws.name,
+						sites: [site.letter],
+					});
+				}
 			}
-		: sector
-			? siteWeights[sector]
-			: { demand: 40, competition: 35, access: 25 };
-	const scored = useMemo(() => {
-		if (!scoreable || !sector) return null;
-		return scoreSites(
-			data,
-			sites.map((center, index) => ({
-				lon: center.lon,
-				lat: center.lat,
-				name: `${text.site} ${letters[index] ?? "?"}`,
-			})),
-			sector,
-			scope.radiusKm,
-			weights,
-		);
-	}, [scoreable, sector, sites, data, scope.radiusKm, weights, text.site]);
+		}
+		return [...counts.values()].filter((entry) => entry.sites.length >= 2);
+	}, [analysis.sites]);
 
-	/** The radar only draws when at least one site carries percentiles. */
-	const radarResults = useMemo(
-		() => (scored?.some((result) => result.percentiles) ? scored : null),
-		[scored],
-	);
+	/** Walking isochrone raw counts & pairwise overlaps (P1.4). */
+	const walkingCountsBySite = useMemo(() => {
+		const map: Record<number, IsochroneFeatureCounts | null> = {};
+		sites.forEach((_, idx) => {
+			const result = walkingState[idx]?.result;
+			if (!result || !result.ok) {
+				map[idx] = null;
+				return;
+			}
+			const anchor = matchedAnchors[idx];
+			const excludeIds =
+				anchor && excludedAnchors[idx] ? [anchor.id] : undefined;
+			map[idx] = countFeaturesInIsochrone(
+				{
+					pois: data.pois,
+					companies: data.companies,
+					industry: scope.industry,
+					excludeIds,
+				},
+				result.geometry,
+			);
+		});
+		return map;
+	}, [
+		sites,
+		walkingState,
+		data.pois,
+		data.companies,
+		scope.industry,
+		matchedAnchors,
+		excludedAnchors,
+	]);
 
-	/**
-	 * The same sites re-scored under the five fixed weight sets, so the report
-	 * prints a rank per set and whether the order survives. Null when the page has
-	 * no percentile reference to score against at all.
-	 */
-	const sensitivity = useMemo(() => {
-		if (sites.length < 2 || !scoreable || !sector) return null;
-		const pins = sites.map((center, index) => ({
-			lon: center.lon,
-			lat: center.lat,
-			name: `${text.site} ${letters[index] ?? "?"}`,
-		}));
-		return weightSensitivity(
-			sensitivityWeights.map((weights) => ({
-				weights,
-				scores: scoreSites(data, pins, sector, scope.radiusKm, weights).map(
-					(result) => result.score,
-				),
-			})),
-		);
-	}, [scoreable, sector, data, sites, scope.radiusKm, text.site]);
+	const walkingOverlaps = useMemo(() => {
+		const rows: Array<{
+			from: number;
+			to: number;
+			result: ReturnType<typeof computeIsochroneOverlap>;
+		}> = [];
+		for (let from = 0; from < sites.length; from += 1) {
+			for (let to = from + 1; to < sites.length; to += 1) {
+				const resA = walkingState[from]?.result;
+				const resB = walkingState[to]?.result;
+				if (resA?.ok && resB?.ok) {
+					rows.push({
+						from,
+						to,
+						result: computeIsochroneOverlap(resA.geometry, resB.geometry),
+					});
+				}
+			}
+		}
+		return rows;
+	}, [sites, walkingState]);
 
 	/* ------------------------------------------------------------------ maps */
 
@@ -1048,11 +1646,17 @@ export function Compare({
 		);
 	}, []);
 
+	const leftSiteIndex = activeDesktopPair[0];
+	const rightSiteIndex = activeDesktopPair[1];
+
 	useEffect(() => {
+		if (isMobile) return;
 		const [a, b] = cameras;
-		if (!linked || !a || !b || sites.length < 2) return;
-		return linkPanes(a, b, sites[0], sites[1], setZoom);
-	}, [linked, cameras, sites]);
+		const leftCenter = sites[leftSiteIndex];
+		const rightCenter = sites[rightSiteIndex];
+		if (!linked || !a || !b || !leftCenter || !rightCenter) return;
+		return linkPanes(a, b, leftCenter, rightCenter, setZoom);
+	}, [isMobile, linked, cameras, sites, leftSiteIndex, rightSiteIndex]);
 
 	const jumpBoth = useCallback(
 		(patch: { zoom?: number }) => {
@@ -1062,14 +1666,25 @@ export function Compare({
 	);
 
 	const reframe = useCallback(() => {
-		for (let index = 0; index < 2; index += 1) {
-			const camera = cameras[index];
-			const center = sites[index];
+		const targetIndices = isMobile
+			? [activeMobileIndex]
+			: [leftSiteIndex, rightSiteIndex];
+		targetIndices.forEach((siteIdx, paneIdx) => {
+			const camera = cameras[paneIdx];
+			const center = sites[siteIdx];
 			if (camera && center) {
 				camera.jumpTo({ center: [center.lon, center.lat], zoom });
 			}
-		}
-	}, [cameras, sites, zoom]);
+		});
+	}, [
+		cameras,
+		sites,
+		zoom,
+		isMobile,
+		activeMobileIndex,
+		leftSiteIndex,
+		rightSiteIndex,
+	]);
 
 	/* ----------------------------------------------------------- site edits */
 
@@ -1085,18 +1700,30 @@ export function Compare({
 	const addSite = useCallback(
 		(point: Coordinates) => {
 			if (!finitePoint(point)) return;
-			const next =
-				sites.length >= maxSites
-					? [...sites.slice(0, maxSites - 1), point]
-					: [...sites, point];
-			updateRef.current({ centers: next });
+			if (sites.length >= maxSites) {
+				setPreviousSiteC(sites[maxSites - 1] ?? null);
+				const next = [...sites.slice(0, maxSites - 1), point];
+				updateRef.current({ centers: next });
+			} else {
+				setPreviousSiteC(null);
+				updateRef.current({ centers: [...sites, point] });
+			}
 		},
 		[sites],
 	);
 
+	const undoReplaceC = useCallback(() => {
+		if (!previousSiteC || sites.length < maxSites) return;
+		const next = [...sites.slice(0, maxSites - 1), previousSiteC];
+		setPreviousSiteC(null);
+		updateRef.current({ centers: next });
+	}, [previousSiteC, sites]);
+
 	const removeSite = useCallback(
 		(index: number) => {
 			financeRef.current?.remove(index);
+			setPreviousSiteC(null);
+			setExcludedAnchors({});
 			updateRef.current({
 				centers: sites.filter((_, at) => at !== index),
 			});
@@ -1105,12 +1732,19 @@ export function Compare({
 	);
 
 	/**
-	 * One array and one mover per frame, held across renders so a finance
-	 * keystroke leaves both memoised map panes exactly as they were.
+	 * Stable memoized props for both frames so finance keystrokes never rebuild
+	 * map arrays or recreate map instances (QA-09b).
 	 */
 	const paneCenters = useMemo(
-		() => [sites[0] ? [sites[0]] : noCenter, sites[1] ? [sites[1]] : noCenter],
-		[sites],
+		() => [
+			sites[leftSiteIndex] ? [sites[leftSiteIndex]] : noCenter,
+			sites[rightSiteIndex] ? [sites[rightSiteIndex]] : noCenter,
+		],
+		[sites, leftSiteIndex, rightSiteIndex],
+	);
+	const mobilePaneCenters = useMemo(
+		() => (sites[activeMobileIndex] ? [sites[activeMobileIndex]] : noCenter),
+		[sites, activeMobileIndex],
 	);
 	const pinMovers = useMemo(
 		() =>
@@ -1121,136 +1755,504 @@ export function Compare({
 		[sites, moveSite],
 	);
 
+	/* ------------------------------------ apply matrix / rank-reversal config */
+
+	const applyConfigTemporarily = useCallback(
+		(
+			targetRadiusKm: number,
+			targetWeights: Pillars,
+			source: "reversal" | "matrix",
+		) => {
+			setConfigBackup((existing) => ({
+				localRadiusOverride: existing
+					? existing.localRadiusOverride
+					: localRadiusOverride,
+				weightsDraft: existing ? existing.weightsDraft : weightsDraft,
+				appliedRadiusKm: targetRadiusKm,
+				appliedWeightsLabel: sensitivityLabel(targetWeights),
+				source,
+			}));
+			setLocalRadiusOverride(targetRadiusKm);
+			setWeightsDraft({
+				demand: String(targetWeights.demand),
+				competition: String(targetWeights.competition),
+				access: String(targetWeights.access),
+			});
+			setCatchmentMode("radius");
+		},
+		[localRadiusOverride, weightsDraft],
+	);
+
+	const restorePreviousConfig = useCallback(() => {
+		if (!configBackup) return;
+		setLocalRadiusOverride(configBackup.localRadiusOverride);
+		setWeightsDraft(configBackup.weightsDraft);
+		setConfigBackup(null);
+	}, [configBackup]);
+
+	/* ------------------------------------------ Compare -> Fieldwork handoff */
+
+	const fieldworkPayload = useMemo(() => {
+		const checklist = defaultSiteChecklist(locale);
+		return {
+			industry: scope.industry,
+			radiusKm: effectiveRadiusKm,
+			wards: scope.wards,
+			sites: analysis.sites.map((site) => ({
+				slot: site.letter,
+				poiId: matchedAnchors[site.index]?.id ?? null,
+				name: site.name,
+				coordinates: site.coords,
+				ward: site.scoreResult.ward || undefined,
+				wardName: site.scoreResult.wardName || undefined,
+				checklist,
+			})),
+		};
+	}, [
+		locale,
+		scope.industry,
+		effectiveRadiusKm,
+		scope.wards,
+		analysis.sites,
+		matchedAnchors,
+	]);
+
+	const fieldworkHref = useMemo(
+		() => buildFieldworkHandoffHref(fieldworkPayload),
+		[fieldworkPayload],
+	);
+
+	const handleSendToFieldwork = useCallback(() => {
+		saveFieldworkHandoff(fieldworkPayload);
+	}, [fieldworkPayload]);
+
+	/* -------------------------------------------------------- tab navigation */
+
+	const handleTabKeyDown = useCallback(
+		(event: KeyboardEvent<HTMLButtonElement>, currentIdx: number) => {
+			let nextIdx: number | null = null;
+			if (event.key === "ArrowRight") {
+				nextIdx = (currentIdx + 1) % compareTabIds.length;
+			} else if (event.key === "ArrowLeft") {
+				nextIdx =
+					(currentIdx - 1 + compareTabIds.length) % compareTabIds.length;
+			} else if (event.key === "Home") {
+				nextIdx = 0;
+			} else if (event.key === "End") {
+				nextIdx = compareTabIds.length - 1;
+			}
+			if (nextIdx === null) return;
+			event.preventDefault();
+			const nextId = compareTabIds[nextIdx];
+			setActiveTab(nextId);
+			if (typeof document !== "undefined") {
+				document.getElementById(`compare-tab-${nextId}`)?.focus();
+			}
+		},
+		[],
+	);
+
+	const handleJumpToWhy = useCallback(() => {
+		setActiveTab("overview");
+		setWhyExpanded(true);
+		if (typeof document !== "undefined") {
+			requestAnimationFrame(() => {
+				document
+					.getElementById("compare-why-score")
+					?.scrollIntoView({ behavior: "smooth", block: "start" });
+			});
+		}
+	}, []);
+
 	/* ------------------------------------------------------------ formatting */
 
-	/** A count with no POI layer is missing data, never a zero. */
-	const count = (value: number | null, digits = 0) =>
-		hasPois ? number(value, digits) : "—";
-	const number = (value: number | null, digits = 0) =>
-		value === null
-			? "—"
-			: formatNumber(locale, value, { maximumFractionDigits: digits });
-
-	const km = (value: number | null, digits = 2) =>
-		value === null ? "—" : `${number(value, digits)} ${text.km}`;
-	const fill = (template: string, values: Record<string, string>) =>
-		template.replace(/\{(\w+)\}/g, (_, key: string) => values[key] ?? "");
+	const number = useCallback(
+		(value: number | null, digits = 0) =>
+			value === null || !Number.isFinite(value)
+				? "—"
+				: formatNumber(locale, value, { maximumFractionDigits: digits }),
+		[locale],
+	);
+	const count = useCallback(
+		(value: number | null, digits = 0) =>
+			hasPois ? number(value, digits) : "—",
+		[hasPois, number],
+	);
+	const km = useCallback(
+		(value: number | null, digits = 2) =>
+			value === null ? "—" : `${number(value, digits)} ${text.km}`,
+		[number, text.km],
+	);
+	const formatRadius = useCallback(
+		(radiusKm: number) => {
+			const meters = Math.round(radiusKm * 1000);
+			if (meters < 1000) return `${meters} m`;
+			return km(radiusKm);
+		},
+		[km],
+	);
+	const fill = useCallback(
+		(template: string, values: Record<string, string>) =>
+			template.replace(/\{(\w+)\}/g, (_, key: string) => values[key] ?? ""),
+		[],
+	);
 
 	const radiusChoices = useMemo(() => {
 		const choices: number[] = [...radiusOptions];
-		if (!choices.includes(scope.radiusKm)) choices.push(scope.radiusKm);
+		if (!choices.includes(effectiveRadiusKm)) choices.push(effectiveRadiusKm);
 		return choices.sort((left, right) => left - right);
-	}, [scope.radiusKm]);
+	}, [effectiveRadiusKm]);
 
-	const panes = [sites[0], sites[1]] as const;
+	const handleFinanceSummaryChange = useCallback(
+		(summaries: (CompareSiteFinanceSummary | null)[]) => {
+			setFinanceSummaries(summaries);
+		},
+		[],
+	);
+
+	/* ---------------------------------------------------- desktop map panes */
+
+	const desktopPaneIndices = [leftSiteIndex, rightSiteIndex] as const;
+
+	const renderMapPane = (
+		siteIndex: number,
+		paneSlot: 0 | 1,
+		centersProp: Coordinates[],
+	) => {
+		const center = sites[siteIndex];
+		const letter = letters[siteIndex] ?? "A";
+		const engine = paneEngines[paneSlot];
+		const walkingRes =
+			catchmentMode === "walking" ? walkingState[siteIndex]?.result : null;
+		const paneRadiusLabel =
+			catchmentMode === "walking"
+				? fill(text.walkingMinuteOption, { min: String(walkingMinutes) })
+				: km(effectiveRadiusKm);
+
+		return (
+			<div
+				className="study-compare-pane"
+				key={isMobile ? `mobile-pane-${letter}` : `pane-${paneSlot}`}
+			>
+				<div className="study-compare-pane-head">
+					<span className="study-compare-pane-label">
+						{text.panePrefix} {letter} · {letter} · {paneRadiusLabel}
+					</span>
+					<div
+						className="study-compare-engine-toggle"
+						role="group"
+						aria-label={`${text.engineToggle} ${letter}`}
+					>
+						<button
+							type="button"
+							aria-pressed={engine === "openlayers"}
+							onClick={() => setPaneEngine(paneSlot, "openlayers")}
+						>
+							{text.engineOpenLayers}
+						</button>
+						<button
+							type="button"
+							aria-pressed={engine === "maplibre"}
+							onClick={() => setPaneEngine(paneSlot, "maplibre")}
+						>
+							{text.engineMapLibre}
+						</button>
+					</div>
+				</div>
+				{center ? (
+					// TODO(wave2-merge): wire S4 optional prop `compact` on StudyPointReadout
+					<StudyPointReadout
+						locale={locale}
+						point={center}
+						data={data}
+						pin={letter}
+					/>
+				) : null}
+				{center || paneSlot === 0 ? (
+					<div className="study-compare-map">
+						{engine === "openlayers" ? (
+							// TODO(wave2-merge): wire S4 optional props (`isochroneGeometry={walkingRes?.ok ? walkingRes.geometry : null}`, `siteLabel={letter}`, `otherCenters`) on OpenLayersCompareMap
+							<OpenLayersCompareMap
+								locale={locale}
+								data={mapData}
+								centers={centersProp}
+								radiusKm={effectiveRadiusKm}
+								focus={center}
+								zoom={zoom}
+								pinOffset={siteIndex}
+								pointMode={pointMode}
+								visible={visible}
+								onCameraReady={paneSlot === 0 ? readyCameraA : readyCameraB}
+								onMovePin={center ? pinMovers[siteIndex] : undefined}
+								onPick={picking ? addSite : undefined}
+								label={placeDetail(
+									locale,
+									`${text.site} ${letter} · ${text.panePrefix} ${letter}`,
+									center ?? null,
+									data,
+								)}
+							/>
+						) : (
+							<StudyMap
+								data={mapData}
+								onlineBasemap={onlineBasemap}
+								googleMaps={googleMaps}
+								centers={centersProp}
+								radiusKm={effectiveRadiusKm}
+								focus={center}
+								zoom={zoom}
+								mapMode={mapMode}
+								onMapModeChange={setMapMode}
+								pinOffset={siteIndex}
+								pointMode={pointMode}
+								visible={visible}
+								onMapReady={paneSlot === 0 ? readyWemapA : readyWemapB}
+								onMovePin={center ? pinMovers[siteIndex] : undefined}
+								onPick={picking ? addSite : undefined}
+								label={placeDetail(
+									locale,
+									`${text.site} ${letter} · ${text.panePrefix} ${letter}`,
+									center ?? null,
+									data,
+								)}
+							/>
+						)}
+						{catchmentMode === "walking" && walkingRes?.ok ? (
+							<p className="study-compare-map-badge" role="status">
+								{text.walkingStatusOk} · {number(walkingRes.areaKm2, 2)}{" "}
+								{text.km2}
+							</p>
+						) : null}
+					</div>
+				) : (
+					<p className="study-compare-placeholder">{text.addSecond}</p>
+				)}
+			</div>
+		);
+	};
+
+	const competitorRowLabel =
+		analysis.competitorTerm === "sameCategory"
+			? text.sameCategoryRow
+			: text.competitorsRow;
 
 	/* --------------------------------------------------------------- render */
 
 	return (
 		<div className="study-compare">
-			<div className="study-grid">
-				<div className="study-compare-maps study-compare-noprint">
-					{panes.map((center, index) => (
-						<div
-							className="study-compare-pane"
-							key={index === 0 ? "pane-a" : "pane-b"}
-						>
-							<div className="study-compare-pane-head">
-								<span className="study-compare-pane-label">
-									{index === 0 ? text.paneA : text.paneB} · {letters[index]} ·{" "}
-									{km(scope.radiusKm)}
-								</span>
-								<div
-									className="study-compare-engine-toggle"
-									role="group"
-									aria-label={`${text.engineToggle} ${letters[index]}`}
-								>
-									<button
-										type="button"
-										aria-pressed={paneEngines[index] === "openlayers"}
-										onClick={() => setPaneEngine(index, "openlayers")}
-									>
-										{text.engineOpenLayers}
-									</button>
-									<button
-										type="button"
-										aria-pressed={paneEngines[index] === "maplibre"}
-										onClick={() => setPaneEngine(index, "maplibre")}
-									>
-										{text.engineMapLibre}
-									</button>
-								</div>
-							</div>
-							{center ? (
-								<StudyPointReadout
-									locale={locale}
-									point={center}
-									data={data}
-									pin={letters[index]}
-								/>
-							) : null}
-							{center || index === 0 ? (
-								<div className="study-compare-map">
-									{paneEngines[index] === "openlayers" ? (
-										<OpenLayersCompareMap
-											locale={locale}
-											data={mapData}
-											centers={paneCenters[index]}
-											radiusKm={scope.radiusKm}
-											focus={center}
-											zoom={zoom}
-											pinOffset={index}
-											pointMode={pointMode}
-											visible={visible}
-											onCameraReady={index === 0 ? readyCameraA : readyCameraB}
-											onMovePin={center ? pinMovers[index] : undefined}
-											onPick={picking ? addSite : undefined}
-											label={placeDetail(
-												locale,
-												`${text.site} ${letters[index]} · ${index === 0 ? text.paneA : text.paneB}`,
-												center ?? null,
-												data,
-											)}
-										/>
-									) : (
-										<StudyMap
-											data={mapData}
-											onlineBasemap={onlineBasemap}
-											googleMaps={googleMaps}
-											centers={paneCenters[index]}
-											radiusKm={scope.radiusKm}
-											focus={center}
-											zoom={zoom}
-											mapMode={mapMode}
-											onMapModeChange={setMapMode}
-											pinOffset={index}
-											pointMode={pointMode}
-											visible={visible}
-											onMapReady={index === 0 ? readyWemapA : readyWemapB}
-											onMovePin={center ? pinMovers[index] : undefined}
-											onPick={picking ? addSite : undefined}
-											label={placeDetail(
-												locale,
-												`${text.site} ${letters[index]} · ${index === 0 ? text.paneA : text.paneB}`,
-												center ?? null,
-												data,
-											)}
-										/>
-									)}
-								</div>
-							) : (
-								<p className="study-compare-placeholder">{text.addSecond}</p>
-							)}
-						</div>
-					))}
+			{/* ====================== 1. P0.4 TOP-OF-PAGE VERDICT SUMMARY ====================== */}
+			<section
+				className="study-compare-verdict"
+				aria-labelledby="compare-verdict-title"
+				data-verdict-state={analysis.verdict.state}
+			>
+				<div className="study-compare-verdict-head">
+					<span className="study-compare-verdict-badge">
+						{text.verdictBadge[analysis.verdict.state]}
+					</span>
+					<span className="study-compare-verdict-meta">
+						{analysis.industryLabel[locale]} · {formatRadius(effectiveRadiusKm)}{" "}
+						· {analysis.weightsLabel}
+						{analysis.verdict.comparedScope
+							? ` · ${analysis.verdict.comparedScope}`
+							: ""}
+					</span>
 				</div>
 
-				<section className="study-panel study-compare-noprint">
-					<h2 className="study-compare-panel-title">{text.controls}</h2>
+				<h2 id="compare-verdict-title" className="study-compare-verdict-title">
+					{analysis.verdict.headline[locale]}
+				</h2>
+
+				<ul className="study-compare-verdict-bullets">
+					{analysis.verdict.bullets[locale].map((bullet) => (
+						<li key={bullet}>{bullet}</li>
+					))}
+				</ul>
+
+				<p className="hue-hint study-compare-verdict-caveat">
+					{isDemoCenterPair(sites)
+						? text.verdictDemoCaveat
+						: text.verdictGeneralCaveat}
+				</p>
+
+				<p className="hue-hint study-compare-verdict-slot">
+					{analysis.verdict.willReplaceC
+						? text.verdictNextSlotReplaceC
+						: fill(text.verdictNextSlotAdd, {
+								slot: analysis.verdict.nextSiteSlot,
+							})}
+				</p>
+
+				<div className="study-actions study-compare-noprint">
+					<button type="button" onClick={handleJumpToWhy}>
+						{text.verdictWhyBtn}
+					</button>
+
+					{analysis.verdict.rankReversal ? (
+						<button
+							type="button"
+							onClick={() => {
+								const rev = analysis.verdict.rankReversal;
+								if (!rev) return;
+								applyConfigTemporarily(rev.radiusKm, rev.weights, "reversal");
+							}}
+						>
+							{text.verdictTryReversalBtn} (
+							{formatRadius(analysis.verdict.rankReversal.radiusKm)} ·{" "}
+							{analysis.verdict.rankReversal.weightsLabel})
+						</button>
+					) : null}
+
+					{sites.length > 0 ? (
+						<a
+							className="study-compare-cta-link"
+							href={fieldworkHref}
+							onClick={handleSendToFieldwork}
+						>
+							{text.verdictFieldworkBtn}
+						</a>
+					) : null}
+
+					{analysis.verdict.needsRoadsLoad ? (
+						<button type="button" onClick={loadRoads}>
+							{text.verdictLoadRoadsBtn}
+						</button>
+					) : null}
+
+					{previousSiteC ? (
+						<button type="button" onClick={undoReplaceC}>
+							{text.verdictUndoReplaceC}
+						</button>
+					) : null}
+				</div>
+
+				{configBackup ? (
+					<div
+						className="study-compare-undo-bar study-compare-noprint"
+						role="status"
+					>
+						<span>
+							{fill(text.verdictUndoConfigBar, {
+								radius: formatRadius(configBackup.appliedRadiusKm),
+								weights: configBackup.appliedWeightsLabel,
+							})}
+						</span>
+						<button type="button" onClick={restorePreviousConfig}>
+							{configBackup.source === "matrix"
+								? text.verdictRestorePrevBtn
+								: text.verdictUndoBtn}
+						</button>
+					</div>
+				) : null}
+			</section>
+
+			{/* ====================== 2. COMPACT TOOLBAR ====================== */}
+			<section
+				className="study-compare-toolbar study-compare-noprint"
+				aria-label={text.toolbarTitle}
+			>
+				<div className="study-compare-toolbar-row">
+					<label className="study-compare-inline-field">
+						<span>{text.industry}</span>
+						<select
+							value={scope.industry}
+							onChange={(event) => {
+								setExcludedAnchors({});
+								updateRef.current({
+									industry: event.target.value as (typeof industries)[number],
+								});
+							}}
+						>
+							{industries.map((industry) => (
+								<option key={industry} value={industry}>
+									{industryLabel(industry, locale)}
+								</option>
+							))}
+						</select>
+					</label>
+
+					<div
+						className="study-compare-segmented"
+						role="group"
+						aria-label={text.catchmentModeLabel}
+					>
+						<button
+							type="button"
+							aria-pressed={catchmentMode === "radius"}
+							onClick={() => setCatchmentMode("radius")}
+						>
+							{text.catchmentRadius}
+						</button>
+						{walkingConfigured ? (
+							<button
+								type="button"
+								aria-pressed={catchmentMode === "walking"}
+								onClick={() => setCatchmentMode("walking")}
+							>
+								{text.catchmentWalking}
+							</button>
+						) : (
+							<button
+								type="button"
+								disabled
+								aria-disabled="true"
+								title={text.walkingUnconfiguredNote}
+							>
+								{text.catchmentWalking} ({text.walkingStatusUnconfigured})
+							</button>
+						)}
+					</div>
+
+					{catchmentMode === "radius" ? (
+						<div
+							className="study-actions"
+							role="group"
+							aria-label={text.radius}
+						>
+							{radiusChoices.map((choice) => (
+								<button
+									type="button"
+									key={choice}
+									aria-pressed={Math.abs(choice - effectiveRadiusKm) < 1e-9}
+									onClick={() => {
+										setLocalRadiusOverride(null);
+										setConfigBackup(null);
+										updateRef.current({ radiusKm: choice });
+									}}
+								>
+									{formatRadius(choice)}
+								</button>
+							))}
+						</div>
+					) : (
+						<div
+							className="study-actions"
+							role="group"
+							aria-label={text.walkingMinutesLabel}
+						>
+							{WALKING_ISOCHRONE_MINUTES.map((min) => (
+								<button
+									type="button"
+									key={min}
+									aria-pressed={walkingMinutes === min}
+									onClick={() => setWalkingMinutes(min)}
+								>
+									{fill(text.walkingMinuteOption, { min: String(min) })}
+								</button>
+							))}
+						</div>
+					)}
+				</div>
+
+				<div className="study-compare-toolbar-row">
 					<div className="study-actions">
 						<button
 							type="button"
-							onClick={() => updateRef.current({ centers: demoCenters })}
+							onClick={() => {
+								setPreviousSiteC(null);
+								setExcludedAnchors({});
+								updateRef.current({ centers: demoCenters });
+							}}
 						>
 							{text.loadDemo}
 						</button>
@@ -1268,13 +2270,15 @@ export function Compare({
 						>
 							{text.frame}
 						</button>
-						<button
-							type="button"
-							aria-pressed={linked}
-							onClick={() => setLinked((on) => !on)}
-						>
-							{text.linkPanes}
-						</button>
+						{!isMobile ? (
+							<button
+								type="button"
+								aria-pressed={linked}
+								onClick={() => setLinked((on) => !on)}
+							>
+								{text.linkPanes}
+							</button>
+						) : null}
 						<button
 							type="button"
 							onClick={() => jumpBoth({ zoom: Math.min(20, zoom + 1) })}
@@ -1289,342 +2293,474 @@ export function Compare({
 						>
 							−
 						</button>
-					</div>
-					<p className="hue-hint">{text.demoNote}</p>
-					<p className="hue-hint">{text.pickNote}</p>
-					<p className="hue-hint">{text.frameHint}</p>
-
-					<fieldset className="study-compare-fieldset">
-						<legend>{text.radius}</legend>
-						<div className="study-actions">
-							{radiusChoices.map((choice) => (
-								<button
-									type="button"
-									key={choice}
-									aria-pressed={choice === scope.radiusKm}
-									onClick={() => updateRef.current({ radiusKm: choice })}
-								>
-									{km(choice)}
-								</button>
-							))}
-						</div>
-						<p className="hue-hint">{text.radiusShared}</p>
-						{!scoreable && <p className="hue-hint">{text.radiusScored}</p>}
-					</fieldset>
-
-					<fieldset className="study-compare-fieldset">
-						<legend>{text.industry}</legend>
-						<label className="study-compare-field">
-							<span>{text.industry}</span>
-							<select
-								value={scope.industry}
-								onChange={(event) =>
-									updateRef.current({
-										industry: event.target.value as (typeof industries)[number],
-									})
-								}
-							>
-								{industries.map((industry) => (
-									<option key={industry} value={industry}>
-										{industryLabel(industry, locale)}
-									</option>
-								))}
-							</select>
-						</label>
-					</fieldset>
-
-					<fieldset className="study-compare-fieldset">
-						<legend>{text.layers}</legend>
-						<label className="study-compare-check">
-							<input
-								type="checkbox"
-								checked={showCompetition}
-								onChange={(event) => setShowCompetition(event.target.checked)}
-							/>
-							<span>{text.competition}</span>
-						</label>
-						<label className="study-compare-check">
-							<input
-								type="checkbox"
-								checked={showAmenities}
-								onChange={(event) => setShowAmenities(event.target.checked)}
-							/>
-							<span>{text.amenities}</span>
-						</label>
-						<label className="study-compare-check">
-							<input
-								type="checkbox"
-								checked={showCompanies}
-								onChange={(event) => setShowCompanies(event.target.checked)}
-							/>
-							<span>{text.companies}</span>
-						</label>
-						<label className="study-compare-check">
-							<input
-								type="checkbox"
-								checked={showRoads && Boolean(data.roads)}
-								disabled={!data.roads}
-								onChange={(event) => setShowRoads(event.target.checked)}
-							/>
-							<span>{text.roads}</span>
-						</label>
-						{!data.roads && (
+						{!data.roads ? (
 							<button type="button" onClick={loadRoads}>
 								{text.loadRoads}
 							</button>
-						)}
-						{!data.roads && <p className="hue-hint">{text.roadsNote}</p>}
-						<label className="study-compare-check">
-							<input
-								type="checkbox"
-								checked={heat}
-								onChange={(event) => setHeat(event.target.checked)}
-							/>
-							<span>{text.heat}</span>
-						</label>
-					</fieldset>
+						) : null}
+					</div>
+				</div>
 
-					<fieldset className="study-compare-fieldset">
-						<legend>{text.mode}</legend>
-						<div className="study-actions">
-							{modeChoices.map((mode) => (
+				{!walkingConfigured ? (
+					<p className="hue-hint study-compare-walking-note">
+						{text.walkingUnconfiguredNote}
+					</p>
+				) : catchmentMode === "walking" ? (
+					<p className="hue-hint study-compare-walking-note">
+						{WALKING_SCORING_NOTE[locale]}
+					</p>
+				) : null}
+
+				<details className="study-compare-drawer" open={sites.length > 0}>
+					<summary>{text.layersAndSitesToggle}</summary>
+					<div className="study-compare-drawer-grid">
+						<fieldset className="study-compare-fieldset">
+							<legend>{text.layers}</legend>
+							<label className="study-compare-check">
+								<input
+									type="checkbox"
+									checked={showCompetition}
+									onChange={(event) => setShowCompetition(event.target.checked)}
+								/>
+								<span>{text.competition}</span>
+							</label>
+							<label className="study-compare-check">
+								<input
+									type="checkbox"
+									checked={showAmenities}
+									onChange={(event) => setShowAmenities(event.target.checked)}
+								/>
+								<span>{text.amenities}</span>
+							</label>
+							<label className="study-compare-check">
+								<input
+									type="checkbox"
+									checked={showCompanies}
+									onChange={(event) => setShowCompanies(event.target.checked)}
+								/>
+								<span>{text.companies}</span>
+							</label>
+							<label className="study-compare-check">
+								<input
+									type="checkbox"
+									checked={showRoads && Boolean(data.roads)}
+									disabled={!data.roads}
+									onChange={(event) => setShowRoads(event.target.checked)}
+								/>
+								<span>{text.roads}</span>
+							</label>
+							{data.roads ? (
+								<p className="hue-hint">{text.roadsHiddenKeepScore}</p>
+							) : (
+								<p className="hue-hint">{text.roadsNote}</p>
+							)}
+							<label className="study-compare-check">
+								<input
+									type="checkbox"
+									checked={heat}
+									onChange={(event) => setHeat(event.target.checked)}
+								/>
+								<span>{text.heat}</span>
+							</label>
+							<div className="study-actions">
+								<span className="hue-hint">{text.mode}:</span>
+								{modeChoices.map((mode) => (
+									<button
+										type="button"
+										key={mode}
+										aria-pressed={mapMode === mode}
+										onClick={() => setMapMode(mode)}
+									>
+										{text[mode]}
+									</button>
+								))}
+							</div>
+						</fieldset>
+
+						<fieldset className="study-compare-fieldset">
+							<legend>{text.sites}</legend>
+							{sites.length === 0 ? (
+								<p className="hue-hint">{text.addSecond}</p>
+							) : null}
+							{sites.length > 0 ? (
+								<div className="study-compare-nudge-step">
+									<span>{text.nudgeMeters}</span>
+									<div className="study-actions study-compare-nudge">
+										{nudgeMeterOptions.map((step) => (
+											<button
+												type="button"
+												key={step}
+												aria-pressed={nudgeMeters === step}
+												onClick={() => setNudgeMeters(step)}
+											>
+												{step} m
+											</button>
+										))}
+									</div>
+								</div>
+							) : null}
+							<ol className="study-compare-sites">
+								{sites.map((site, index) => {
+									const utm = projectToUtm48N(site.lon, site.lat);
+									const anchor = matchedAnchors[index];
+									const siteAnalysis = analysis.sites[index];
+									return (
+										<li key={letters[index] ?? index}>
+											<div className="study-compare-site-head">
+												<strong>
+													{letters[index]} ·{" "}
+													{formatNumber(locale, site.lat, {
+														maximumFractionDigits: 5,
+													})}
+													,{" "}
+													{formatNumber(locale, site.lon, {
+														maximumFractionDigits: 5,
+													})}
+												</strong>
+												<button
+													type="button"
+													onClick={() => removeSite(index)}
+													aria-label={`${text.remove} ${letters[index]}`}
+												>
+													{text.remove}
+												</button>
+											</div>
+											{utm ? (
+												<p className="study-compare-site-utm">
+													{text.utm48n}: {utm.formatted}
+												</p>
+											) : null}
+											{anchor ? (
+												<label className="study-compare-check study-compare-anchor-check">
+													<input
+														type="checkbox"
+														checked={Boolean(excludedAnchors[index])}
+														onChange={(event) =>
+															setExcludedAnchors((prev) => ({
+																...prev,
+																[index]: event.target.checked,
+															}))
+														}
+													/>
+													<span>
+														{fill(text.whyAnchorToggle, {
+															name: anchor.name,
+															id: anchor.id,
+														})}
+													</span>
+												</label>
+											) : null}
+											{siteAnalysis &&
+											siteAnalysis.scoreResult.excludedAnchorIds.length > 0 ? (
+												<p className="hue-hint">
+													{fill(text.whyAnchorExcludedStatus, {
+														excluded: number(
+															siteAnalysis.scoreResult.excludedAnchorIds.length,
+														),
+														matched: number(
+															siteAnalysis.scoreResult.matchedPoiCount,
+														),
+														counted: number(
+															siteAnalysis.scoreResult.countedCompetitorCount,
+														),
+													})}
+												</p>
+											) : null}
+											<div className="study-compare-site-grid">
+												<label className="study-compare-field">
+													<span>{text.lat}</span>
+													<input
+														type="number"
+														step={0.0001}
+														value={site.lat}
+														onChange={(event) =>
+															moveSite(index, {
+																...site,
+																lat: Number(event.target.value),
+															})
+														}
+													/>
+												</label>
+												<label className="study-compare-field">
+													<span>{text.lon}</span>
+													<input
+														type="number"
+														step={0.0001}
+														value={site.lon}
+														onChange={(event) =>
+															moveSite(index, {
+																...site,
+																lon: Number(event.target.value),
+															})
+														}
+													/>
+												</label>
+											</div>
+											<div className="study-actions study-compare-nudge">
+												<button
+													type="button"
+													aria-label={`${text.nudgeUp} ${letters[index]}`}
+													onClick={() =>
+														moveSite(index, nudgeByMeters(site, 0, nudgeMeters))
+													}
+												>
+													↑
+												</button>
+												<button
+													type="button"
+													aria-label={`${text.nudgeDown} ${letters[index]}`}
+													onClick={() =>
+														moveSite(
+															index,
+															nudgeByMeters(site, 0, -nudgeMeters),
+														)
+													}
+												>
+													↓
+												</button>
+												<button
+													type="button"
+													aria-label={`${text.nudgeLeft} ${letters[index]}`}
+													onClick={() =>
+														moveSite(
+															index,
+															nudgeByMeters(site, -nudgeMeters, 0),
+														)
+													}
+												>
+													←
+												</button>
+												<button
+													type="button"
+													aria-label={`${text.nudgeRight} ${letters[index]}`}
+													onClick={() =>
+														moveSite(index, nudgeByMeters(site, nudgeMeters, 0))
+													}
+												>
+													→
+												</button>
+												<span className="study-compare-nudge-badge">
+													±{nudgeMeters} m
+												</span>
+											</div>
+										</li>
+									);
+								})}
+							</ol>
+						</fieldset>
+					</div>
+				</details>
+			</section>
+
+			{/* ====================== 3. MAP STAGE (DESKTOP PAIR / MOBILE SINGLE-PANE) ====================== */}
+			<section className="study-compare-stage study-compare-noprint">
+				{!isMobile && sites.length >= 3 ? (
+					<div
+						className="study-compare-pair-bar"
+						role="group"
+						aria-label={text.pairSelectorLabel}
+					>
+						<span>{text.pairSelectorLabel}:</span>
+						{pairOptions.map(([l, r]) => {
+							const active =
+								activeDesktopPair[0] === l && activeDesktopPair[1] === r;
+							return (
 								<button
 									type="button"
-									key={mode}
-									aria-pressed={mapMode === mode}
-									onClick={() => setMapMode(mode)}
+									key={`${l}-${r}`}
+									aria-pressed={active}
+									onClick={() => setDesktopPair([l, r])}
 								>
-									{text[mode]}
+									{letters[l]} / {letters[r]}
 								</button>
-							))}
-						</div>
-						<p className="hue-hint">{text.modeHint}</p>
-					</fieldset>
+							);
+						})}
+					</div>
+				) : null}
 
-					<fieldset className="study-compare-fieldset">
-						<legend>{text.sites}</legend>
-						{sites.length === 0 && <p className="hue-hint">{text.addSecond}</p>}
-						{sites.length > 0 && (
-							<div className="study-compare-nudge-step">
-								<span>{text.nudgeMeters}</span>
-								<div className="study-actions study-compare-nudge">
-									{nudgeMeterOptions.map((step) => (
-										<button
-											type="button"
-											key={step}
-											aria-pressed={nudgeMeters === step}
-											onClick={() => setNudgeMeters(step)}
-										>
-											{step} m
-										</button>
-									))}
-								</div>
+				{isMobile ? (
+					<div className="study-compare-mobile-stage">
+						{sites.length > 1 ? (
+							<div
+								className="study-compare-mobile-switcher"
+								role="group"
+								aria-label={text.mobilePaneLabel}
+							>
+								{sites.map((_, idx) => (
+									<button
+										type="button"
+										key={`mob-${letters[idx]}`}
+										aria-pressed={activeMobileIndex === idx}
+										onClick={() => setMobileSiteIndex(idx)}
+									>
+										{text.site} {letters[idx]}
+									</button>
+								))}
 							</div>
+						) : null}
+						<div className="study-compare-maps is-mobile-single">
+							{renderMapPane(activeMobileIndex, 0, mobilePaneCenters)}
+						</div>
+						{analysis.sites.length > 0 ? (
+							<section
+								className="study-compare-mobile-diff"
+								aria-label={text.mobileSummaryTitle}
+							>
+								{analysis.sites.map((site) => (
+									<div
+										key={`mob-diff-${site.letter}`}
+										className={`study-compare-mobile-chip ${site.isLeader ? "is-leader" : ""}`}
+									>
+										<strong>{site.letter}</strong>
+										<span>
+											{text.score}: {number(site.scoreResult.score, 1)}
+										</span>
+										<span>
+											{analysis.industryLabel[locale]}:{" "}
+											{count(site.scoreResult.countedCompetitorCount)}
+										</span>
+									</div>
+								))}
+							</section>
+						) : null}
+					</div>
+				) : (
+					<div className="study-compare-maps">
+						{desktopPaneIndices.map((siteIndex, slot) =>
+							renderMapPane(
+								siteIndex,
+								slot as 0 | 1,
+								paneCenters[slot] ?? noCenter,
+							),
 						)}
-						<ol className="study-compare-sites">
-							{sites.map((site, index) => {
-								const utm = projectToUtm48N(site.lon, site.lat);
-								return (
-									<li key={letters[index] ?? index}>
-										<div className="study-compare-site-head">
-											<strong>
-												{letters[index]} ·{" "}
-												{formatNumber(locale, site.lat, {
-													maximumFractionDigits: 5,
-												})}
-												,{" "}
-												{formatNumber(locale, site.lon, {
-													maximumFractionDigits: 5,
-												})}
-											</strong>
-											<button
-												type="button"
-												onClick={() => removeSite(index)}
-												aria-label={`${text.remove} ${letters[index]}`}
-											>
-												{text.remove}
-											</button>
-										</div>
-										{utm ? (
-											<p className="study-compare-site-utm">
-												{text.utm48n}: {utm.formatted}
-											</p>
-										) : null}
-										<div className="study-compare-site-grid">
-											<label className="study-compare-field">
-												<span>{text.lat}</span>
-												<input
-													type="number"
-													step={0.0001}
-													value={site.lat}
-													onChange={(event) =>
-														moveSite(index, {
-															...site,
-															lat: Number(event.target.value),
-														})
-													}
-												/>
-											</label>
-											<label className="study-compare-field">
-												<span>{text.lon}</span>
-												<input
-													type="number"
-													step={0.0001}
-													value={site.lon}
-													onChange={(event) =>
-														moveSite(index, {
-															...site,
-															lon: Number(event.target.value),
-														})
-													}
-												/>
-											</label>
-										</div>
-										<div className="study-actions study-compare-nudge">
-											<button
-												type="button"
-												aria-label={`${text.nudgeUp} ${letters[index]}`}
-												onClick={() =>
-													moveSite(index, nudgeByMeters(site, 0, nudgeMeters))
-												}
-											>
-												↑
-											</button>
-											<button
-												type="button"
-												aria-label={`${text.nudgeDown} ${letters[index]}`}
-												onClick={() =>
-													moveSite(index, nudgeByMeters(site, 0, -nudgeMeters))
-												}
-											>
-												↓
-											</button>
-											<button
-												type="button"
-												aria-label={`${text.nudgeLeft} ${letters[index]}`}
-												onClick={() =>
-													moveSite(index, nudgeByMeters(site, -nudgeMeters, 0))
-												}
-											>
-												←
-											</button>
-											<button
-												type="button"
-												aria-label={`${text.nudgeRight} ${letters[index]}`}
-												onClick={() =>
-													moveSite(index, nudgeByMeters(site, nudgeMeters, 0))
-												}
-											>
-												→
-											</button>
-											<span className="study-compare-nudge-badge">
-												±{nudgeMeters} m
-											</span>
-										</div>
-									</li>
-								);
-							})}
-						</ol>
-					</fieldset>
-				</section>
-			</div>
+					</div>
+				)}
+			</section>
 
+			{/* ====================== 4. COMPACT DIFFERENCE TABLE ====================== */}
 			<section className="study-section" aria-labelledby="study-compare-table">
 				<h2 id="study-compare-table">{text.tableTitle}</h2>
 				<p className="hue-hint">{text.tableHint}</p>
 				<p className="hue-hint">
 					{fill(text.tableScope, {
-						industry: industryLabel(scope.industry, locale),
-						radius: km(scope.radiusKm),
+						term: competitorRowLabel,
+						industry: analysis.industryLabel[locale],
+						radius: km(effectiveRadiusKm),
+					})}{" "}
+					{fill(text.broadScopeNote, {
+						sector: analysis.broadGroupLabel[locale],
+						radius: km(effectiveRadiusKm),
+						industry: analysis.industryLabel[locale],
 					})}
 				</p>
-				{!data.pois && <p className="hue-hint">{text.noPois}</p>}
+				{!hasPois ? <p className="hue-hint">{text.noPois}</p> : null}
 				<div className="study-table">
 					<table>
 						<thead>
 							<tr>
 								<th scope="col">{text.tableColumn}</th>
-								{sites.map((site, index) => (
-									<th scope="col" key={`${site.lon}-${site.lat}-head`}>
-										{letters[index] ?? "?"}
+								{analysis.sites.map((site) => (
+									<th scope="col" key={`${site.letter}-head`}>
+										{site.letter}
+										{site.isLeader ? " ★" : ""}
 									</th>
 								))}
 							</tr>
 						</thead>
 						<tbody>
 							<tr>
-								<th scope="row">{text.competitors}</th>
-								{sites.map((site, index) => {
-									const analysis = analyses[index];
+								<th scope="row">{competitorRowLabel}</th>
+								{analysis.sites.map((site) => {
+									const matched = site.scoreResult.matchedPoiCount;
+									const counted = site.scoreResult.countedCompetitorCount;
+									const excludedCount =
+										site.scoreResult.excludedAnchorIds.length;
 									return (
-										<td key={`${site.lon}-${site.lat}-competitors`}>
-											{count(analysis?.competitors.length ?? null)}
+										<td key={`${site.letter}-competitors`}>
+											{count(counted)}
+											{excludedCount > 0 && matched !== null
+												? ` (${number(matched)} − ${number(excludedCount)})`
+												: ""}
 										</td>
 									);
 								})}
 							</tr>
 							<tr>
+								<th scope="row">
+									{fill(text.broadGroupRow, {
+										group: analysis.broadGroupLabel[locale],
+									})}
+								</th>
+								{analysis.sites.map((site) => (
+									<td key={`${site.letter}-broad`}>
+										{count(site.scoreResult.broadGroupCount)}
+									</td>
+								))}
+							</tr>
+							<tr>
 								<th scope="row">{text.density}</th>
-								{sites.map((site, index) => (
-									<td key={`${site.lon}-${site.lat}-density`}>
-										{number(analyses[index]?.densityPerKm2 ?? null, 1)}
+								{analysis.sites.map((site) => (
+									<td key={`${site.letter}-density`}>
+										{number(site.survey.densityPerKm2, 1)}
 									</td>
 								))}
 							</tr>
 							<tr>
 								<th scope="row">{text.poiSample}</th>
-								{sites.map((site, index) => (
-									<td key={`${site.lon}-${site.lat}-pois`}>
-										{count(poiCounts[index] ?? null)}
+								{analysis.sites.map((site) => (
+									<td key={`${site.letter}-pois`}>
+										{count(site.scoreResult.sampleSize)}
 									</td>
 								))}
 							</tr>
 							<tr>
 								<th scope="row">{text.companySample}</th>
-								{sites.map((site, index) => (
-									<td key={`${site.lon}-${site.lat}-companies`}>
-										{count(companyRows[index]?.sample ?? null)}
+								{analysis.sites.map((site) => (
+									<td key={`${site.letter}-companies`}>
+										{number(site.scoreResult.companies)}
 									</td>
 								))}
 							</tr>
 							<tr>
 								<th scope="row">{text.companyReview}</th>
-								{sites.map((site, index) => (
-									<td key={`${site.lon}-${site.lat}-review`}>
-										{count(companyRows[index]?.review ?? null)}
+								{analysis.sites.map((site) => (
+									<td key={`${site.letter}-review`}>
+										{number(
+											site.scoreResult.activityAttractors.reviewCompanies,
+										)}
 									</td>
 								))}
 							</tr>
 							<tr>
 								<th scope="row">{text.supportEducation}</th>
-								{sites.map((site, index) => (
-									<td key={`${site.lon}-${site.lat}-education`}>
-										{count(analyses[index]?.support.education ?? null)}
+								{analysis.sites.map((site) => (
+									<td key={`${site.letter}-education`}>
+										{count(site.survey.support.education)}
 									</td>
 								))}
 							</tr>
 							<tr>
 								<th scope="row">{text.supportLodging}</th>
-								{sites.map((site, index) => (
-									<td key={`${site.lon}-${site.lat}-lodging`}>
-										{count(analyses[index]?.support.lodging ?? null)}
+								{analysis.sites.map((site) => (
+									<td key={`${site.letter}-lodging`}>
+										{count(site.survey.support.lodging)}
 									</td>
 								))}
 							</tr>
 							<tr>
 								<th scope="row">{text.supportTourism}</th>
-								{sites.map((site, index) => (
-									<td key={`${site.lon}-${site.lat}-tourism`}>
-										{count(analyses[index]?.support.tourism ?? null)}
+								{analysis.sites.map((site) => (
+									<td key={`${site.letter}-tourism`}>
+										{count(site.survey.support.tourism)}
 									</td>
 								))}
 							</tr>
 							<tr>
 								<th scope="row">{text.majorRoad}</th>
-								{sites.map((site, index) => {
-									const road = analyses[index]?.roads[0];
+								{analysis.sites.map((site) => {
+									const road = site.scoreResult.nearestMajorRoad;
 									return (
-										<td key={`${site.lon}-${site.lat}-road`}>
+										<td key={`${site.letter}-road`}>
 											{road
 												? `${road.name || road.kind} · ${number(road.meters)} m`
 												: data.roads
@@ -1635,37 +2771,56 @@ export function Compare({
 								})}
 							</tr>
 							<tr>
-								<th scope="row">{text.clearance}</th>
-								{sites.map((site, index) => {
-									const analysis = analyses[index];
+								<th scope="row">{text.wardShareRow}</th>
+								{analysis.sites.map((site) => {
+									const shares = site.scoreResult.wardShares;
 									return (
-										<td key={`${site.lon}-${site.lat}-clearance`}>
-											{analysis?.insideTerritory === false
-												? text.gapOutside
-												: km(analysis?.clearanceKm ?? null)}
-											{analysis?.extendsBeyondTerritory
-												? ` · ${text.beyond}`
-												: ""}
+										<td key={`${site.letter}-wards`}>
+											{shares.length
+												? shares
+														.slice(0, 2)
+														.map(
+															(ws) =>
+																`${ws.name} (${number(ws.share * 100, 0)}%)`,
+														)
+														.join(", ")
+												: site.scoreResult.wardName || "—"}
 										</td>
 									);
 								})}
 							</tr>
 							<tr>
+								<th scope="row">{text.clearance}</th>
+								{analysis.sites.map((site) => (
+									<td key={`${site.letter}-clearance`}>
+										{site.survey.insideTerritory === false
+											? text.gapOutside
+											: km(site.survey.clearanceKm)}
+										{site.survey.extendsBeyondTerritory
+											? ` · ${text.beyond}`
+											: ""}
+									</td>
+								))}
+							</tr>
+							<tr>
 								<th scope="row">{text.score}</th>
-								{sites.map((site, index) => {
-									const result = scored?.[index];
-									if (!result)
-										return (
-											<td key={`${site.lon}-${site.lat}-score`}>
-												{sector ? text.gapRadius : text.gapSector}
-											</td>
-										);
+								{analysis.sites.map((site) => {
+									const result = site.scoreResult;
 									const label =
 										result.score === null
 											? (result.reason && gapReason(result.reason, text)) ||
 												text.notScored
 											: number(result.score, 1);
-									return <td key={`${site.lon}-${site.lat}-score`}>{label}</td>;
+									return (
+										<td
+											key={`${site.letter}-score`}
+											className={
+												site.isLeader ? "study-compare-best" : undefined
+											}
+										>
+											{label}
+										</td>
+									);
 								})}
 							</tr>
 						</tbody>
@@ -1674,177 +2829,782 @@ export function Compare({
 				<p className="hue-hint">{text.sparseNote}</p>
 			</section>
 
-			<section
-				className="study-section"
-				aria-labelledby="study-compare-overlap"
-			>
-				<h2 id="study-compare-overlap">{text.intersectionTitle}</h2>
-				<p className="hue-hint">{text.intersectionHint}</p>
-				{pairs.length ? (
-					<div className="study-table">
-						<table>
-							<thead>
-								<tr>
-									<th scope="col">{text.intersectionPair}</th>
-									<th scope="col">{text.intersectionDistance}</th>
-									<th scope="col">{text.intersectionArea}</th>
-									<th scope="col">{text.intersectionShare}</th>
-									<th scope="col">{text.intersectionPoints}</th>
-								</tr>
-							</thead>
-							<tbody>
-								{pairs.map((pair) => (
-									<tr key={`${pair.from}-${pair.to}`}>
-										<th scope="row">
-											{letters[pair.from]} – {letters[pair.to]}
-										</th>
-										<td>{km(pair.distanceKm)}</td>
-										<td>
-											{number(pair.overlapKm2, 3)} {text.km2}
-										</td>
-										<td>{number(pair.share * 100, 1)}%</td>
-										<td>{count(pair.shared)}</td>
-									</tr>
-								))}
-							</tbody>
-						</table>
-					</div>
-				) : (
-					<p className="hue-hint">{text.intersectionNone}</p>
-				)}
-			</section>
+			{/* ====================== 5. GROUPED LOWER TABS ====================== */}
+			<div className="study-compare-tabs-shell">
+				<div
+					className="study-compare-tabs study-compare-noprint"
+					role="tablist"
+					aria-label={text.tabsAria}
+				>
+					{compareTabIds.map((tabId, tabIdx) => {
+						const selected = activeTab === tabId;
+						return (
+							<button
+								key={tabId}
+								id={`compare-tab-${tabId}`}
+								type="button"
+								role="tab"
+								aria-selected={selected}
+								aria-controls={`compare-panel-${tabId}`}
+								tabIndex={selected ? 0 : -1}
+								onClick={() => setActiveTab(tabId)}
+								onKeyDown={(event) => handleTabKeyDown(event, tabIdx)}
+							>
+								{text.tabs[tabId]}
+							</button>
+						);
+					})}
+				</div>
 
-			<section
-				className="study-section study-compare-noprint"
-				aria-labelledby="study-compare-radar"
-			>
-				<h2 id="study-compare-radar">{text.radarTitle}</h2>
-				<p className="hue-hint">{text.radarHint}</p>
-				{sector && (
-					<p className="hue-hint">
-						{fill(text.radarScope, {
-							industry: industryLabel(scope.industry, locale),
-							sector: poiGroupLabel(sector, locale),
-							radius: km(scope.radiusKm),
-						})}
-					</p>
-				)}
-				{sector ? (
-					<fieldset className="study-compare-fieldset">
-						<legend>{text.weights}</legend>
-						<div className="study-compare-weights">
-							{(
-								[
-									["demand", text.demand],
-									["competition", text.competitionShort],
-									["access", text.access],
-								] as const
-							).map(([pillar, label]) => (
-								<label className="study-compare-field" key={pillar}>
-									<span>{label}</span>
-									<input
-										type="number"
-										min={0}
-										max={100}
-										step={5}
-										value={weights[pillar]}
-										onChange={(event) =>
-											setWeightsDraft({
-												demand: String(
-													pillar === "demand"
-														? Number(event.target.value)
-														: weights.demand,
-												),
-												competition: String(
-													pillar === "competition"
-														? Number(event.target.value)
-														: weights.competition,
-												),
-												access: String(
-													pillar === "access"
-														? Number(event.target.value)
-														: weights.access,
-												),
-											})
-										}
-									/>
-								</label>
-							))}
+				{/* -------- TAB 1: OVERVIEW (Explainability + 4x5 Matrix + Multi-Radius) -------- */}
+				<div
+					id="compare-panel-overview"
+					role="tabpanel"
+					aria-labelledby="compare-tab-overview"
+					hidden={activeTab !== "overview"}
+					className="study-compare-tabpanel"
+				>
+					{/* P0.1 / P0.2 Explainability ("Vì sao có điểm này?") */}
+					<section
+						id="compare-why-score"
+						className="study-section"
+						aria-labelledby="compare-why-heading"
+					>
+						<div className="study-compare-section-head">
+							<h2 id="compare-why-heading">{text.whyTitle}</h2>
+							<button
+								type="button"
+								className="study-compare-noprint"
+								aria-expanded={whyExpanded}
+								onClick={() => setWhyExpanded((open) => !open)}
+							>
+								{whyExpanded ? "−" : "+"}
+							</button>
 						</div>
-						<p className="hue-hint">{text.weightsSum}</p>
-					</fieldset>
-				) : (
-					<p className="hue-hint">{text.gapSector}</p>
-				)}
-				{!data.roads ? (
-					<div className="study-compare-gate">
-						<p>{text.roadsGate}</p>
-						<button type="button" onClick={loadRoads}>
-							{text.roadsGateAction}
-						</button>
-					</div>
-				) : (
-					radarResults && <SiteRadarChart results={radarResults} />
-				)}
-			</section>
+						<p className="hue-hint">{text.whyHint}</p>
+						<p className="hue-hint">
+							{fill(text.whyReferenceMeta, {
+								dataVersion: analysis.dataVersion,
+								formulaVersion: analysis.formulaVersion,
+								unit: analysis.referenceUnit,
+								refSize: number(analysis.referenceSize),
+							})}
+						</p>
+						<p className="hue-hint">
+							{SITE_REFERENCE_UNIT_DESCRIPTION[locale]}
+						</p>
 
-			<CompareFinanceForm
-				ref={financeRef}
-				locale={locale}
-				data={data}
-				scope={scope}
-				update={update}
-				sites={sites}
-				pairs={pairs}
-				number={number}
-				km={km}
-				fill={fill}
-				sensitivityRows={sensitivity}
-			/>
+						{whyExpanded ? (
+							<div className="study-compare-why-body">
+								{analysis.sites.length > 0 ? (
+									<div className="study-table">
+										<table>
+											<thead>
+												<tr>
+													<th scope="col">{text.site}</th>
+													<th scope="col">{text.whyAxis}</th>
+													<th scope="col">{text.whyRaw}</th>
+													<th scope="col">{text.whyScope}</th>
+													<th scope="col">{text.whySample}</th>
+													<th scope="col">{text.whyPercentile}</th>
+													<th scope="col">{text.whyContribution}</th>
+												</tr>
+											</thead>
+											<tbody>
+												{analysis.sites.flatMap((site) =>
+													(["demand", "competition", "access"] as const).map(
+														(axis: PillarKey) => {
+															const ex = site.scoreResult.pillarExplain[axis];
+															return (
+																<tr key={`why-${site.letter}-${axis}`}>
+																	<th scope="row">
+																		{site.letter} · {site.name}
+																	</th>
+																	<td>{ex.label[locale]}</td>
+																	<td>
+																		{ex.rawValue !== null
+																			? `${number(ex.rawValue, 1)} (${ex.unit})`
+																			: `${ex.status} (${ex.statusReason ?? "—"})`}
+																	</td>
+																	<td>
+																		{ex.spatialScope}
+																		<br />
+																		<small>{ex.formula}</small>
+																	</td>
+																	<td>
+																		n={number(ex.sampleSize)} · ref=
+																		{number(ex.referenceSize)} (
+																		{ex.referenceVersion})
+																	</td>
+																	<td>
+																		{ex.percentileRaw !== null
+																			? `${number(ex.percentileRaw, 2)} / ${number(ex.percentileDisplay, 1)}`
+																			: "—"}
+																	</td>
+																	<td>
+																		{ex.weightedContributionRaw !== null
+																			? `${number(ex.weightedContributionRaw, 2)} (${number(ex.weight)}%)`
+																			: `— (${number(ex.weight)}%)`}
+																	</td>
+																</tr>
+															);
+														},
+													),
+												)}
+											</tbody>
+										</table>
+									</div>
+								) : (
+									<p className="hue-hint">{text.addSecond}</p>
+								)}
 
-			<section className="study-section" aria-labelledby="hue-compare-limits">
-				<h2 id="hue-compare-limits">{text.reportLimits}</h2>
-				<ul className="hue-compare-limits">
-					<li>{text.limitPoi}</li>
-					<li>{text.limitNamed}</li>
-					<li>{text.limitSample}</li>
-					<li>{text.limitCircle}</li>
-					<li>{text.limitFitOut}</li>
-					<li>{text.limitForecast}</li>
-					<li>{text.limitUnverified}</li>
-					<li>{text.limitPrice}</li>
-					<li>{text.limitRoads}</li>
-				</ul>
-			</section>
+								<p className="hue-hint">{text.whyInvertedNote}</p>
+
+								{/* Shared vs differing ward shares */}
+								<div className="study-compare-ward-box">
+									<h3>{text.whyWardComparisonTitle}</h3>
+									<p className="hue-hint">{text.whySharedWardsHint}</p>
+									<p className="study-compare-shared-wards">
+										<strong>{text.whySharedWards}:</strong>{" "}
+										{sharedWards.length > 0
+											? sharedWards
+													.map(
+														(w) =>
+															`${w.name} (${w.code}) [${w.sites.join("/")}]`,
+													)
+													.join(" · ")
+											: text.whySharedWardsNone}
+									</p>
+									<ul className="study-compare-ward-list">
+										{analysis.sites.map((site) => (
+											<li key={`ward-shares-${site.letter}`}>
+												<strong>
+													{site.letter} · {site.name}
+												</strong>{" "}
+												<span className="hue-hint">
+													({competitorRowLabel}:{" "}
+													{count(site.scoreResult.countedCompetitorCount)} /{" "}
+													{fill(text.whyBroadGroupRef, {
+														group: analysis.broadGroupLabel[locale],
+														count: count(site.scoreResult.broadGroupCount),
+													})}
+													{site.scoreResult.excludedAnchorIds.length > 0
+														? ` · ${fill(text.whyAnchorExcludedStatus, {
+																excluded: number(
+																	site.scoreResult.excludedAnchorIds.length,
+																),
+																matched: number(
+																	site.scoreResult.matchedPoiCount,
+																),
+																counted: number(
+																	site.scoreResult.countedCompetitorCount,
+																),
+															})}`
+														: ""}
+													)
+												</span>
+												{site.scoreResult.wardShares.length > 0 ? (
+													<ul>
+														{site.scoreResult.wardShares.map((ws) => (
+															<li key={`${site.letter}-${ws.code}`}>
+																{fill(text.whyWardShareLine, {
+																	name: ws.name,
+																	code: ws.code,
+																	share: number(ws.share * 100, 1),
+																	density: number(ws.densityPerKm2, 0),
+																})}
+															</li>
+														))}
+														{site.scoreResult.outsideShare > 0 ? (
+															<li>
+																{fill(text.whyOutsideShare, {
+																	share: number(
+																		site.scoreResult.outsideShare * 100,
+																		1,
+																	),
+																})}
+															</li>
+														) : null}
+													</ul>
+												) : (
+													<span> — {site.scoreResult.wardName || "—"}</span>
+												)}
+											</li>
+										))}
+									</ul>
+									<p className="hue-hint">
+										{UNIFORM_DISTRIBUTION_NOTE[locale]}{" "}
+										{WATER_OVERLAP_NOTE[locale]} {ROAD_DISTANCE_NOTE[locale]}
+									</p>
+								</div>
+							</div>
+						) : null}
+					</section>
+
+					{/* P1.1 4x5 Sensitivity Matrix */}
+					<section
+						id="compare-matrix"
+						className="study-section"
+						aria-labelledby="compare-matrix-title"
+					>
+						<h2 id="compare-matrix-title">{text.matrixTitle}</h2>
+						<p className="hue-hint">{text.matrixHint}</p>
+
+						<div className="study-compare-matrix-summary">
+							{analysis.matrix.winsBySite.map((entry) => (
+								<span
+									key={`win-${entry.letter}`}
+									className="study-compare-chip"
+								>
+									{fill(text.matrixSummaryWins, {
+										letter: entry.letter,
+										wins: number(entry.wins),
+									})}
+								</span>
+							))}
+							<span className="study-compare-chip">
+								{fill(text.matrixSummaryTies, {
+									ties: number(analysis.matrix.ties),
+								})}
+							</span>
+							<span className="study-compare-chip">
+								{fill(text.matrixSummaryValid, {
+									valid: number(analysis.matrix.validConfigs),
+									total: number(analysis.matrix.totalConfigs),
+								})}
+							</span>
+						</div>
+						<p className="hue-hint">
+							{analysis.matrix.interpretationNote[locale]}
+						</p>
+
+						<div className="study-table">
+							<table className="study-compare-matrix">
+								<thead>
+									<tr>
+										<th scope="col">{text.matrixRadiusCol}</th>
+										{analysis.matrix.weightPresets.map((preset) => (
+											<th scope="col" key={sensitivityLabel(preset)}>
+												{sensitivityLabel(preset)}
+											</th>
+										))}
+									</tr>
+								</thead>
+								<tbody>
+									{analysis.matrix.rows.map((row) => (
+										<tr key={`mrow-${row.radiusKm}`}>
+											<th scope="row">
+												{formatRadius(row.radiusKm)} (n=
+												{number(row.referenceSize)})
+											</th>
+											{row.cells.map((cell: MatrixCell) => {
+												const clickable =
+													cell.status === "lead" || cell.status === "tie";
+												const outcomeLabel =
+													cell.status === "lead" && cell.leader
+														? fill(text.matrixCellLead, {
+																letter: cell.leader.letter,
+																margin: number(cell.margin, 1),
+															})
+														: cell.status === "tie"
+															? fill(text.matrixTie, {
+																	letters: cell.tiedLeaders
+																		.map((entry) => entry.letter)
+																		.join("/"),
+																})
+															: cell.status === "missing"
+																? text.matrixMissing
+																: text.matrixUncomparable;
+												return (
+													<td
+														key={`mcell-${row.radiusKm}-${cell.weightsLabel}`}
+													>
+														<button
+															type="button"
+															disabled={!clickable}
+															aria-pressed={cell.isActive}
+															className={`study-compare-matrix-cell is-${cell.status}${cell.isActive ? " is-active" : ""}`}
+															aria-label={fill(text.matrixCellAria, {
+																radius: formatRadius(cell.radiusKm),
+																weights: cell.weightsLabel,
+																outcome: outcomeLabel,
+															})}
+															onClick={() => {
+																if (!clickable) return;
+																applyConfigTemporarily(
+																	cell.radiusKm,
+																	cell.weights,
+																	"matrix",
+																);
+															}}
+														>
+															{outcomeLabel}
+														</button>
+													</td>
+												);
+											})}
+										</tr>
+									))}
+								</tbody>
+							</table>
+						</div>
+
+						{configBackup ? (
+							<div className="study-actions study-compare-noprint">
+								<button type="button" onClick={restorePreviousConfig}>
+									{text.verdictRestorePrevBtn}
+								</button>
+							</div>
+						) : null}
+					</section>
+
+					{/* P1.1 Multi-radius chart */}
+					<section className="study-section">
+						<SiteMultiRadiusChart
+							series={analysis.multiRadiusSeries}
+							activeRadiusKm={effectiveRadiusKm}
+							competitorLabel={competitorRowLabel}
+						/>
+					</section>
+				</div>
+
+				{/* -------- TAB 2: MARKET (Weights + Radar + Circle Overlap) -------- */}
+				<div
+					id="compare-panel-market"
+					role="tabpanel"
+					aria-labelledby="compare-tab-market"
+					hidden={activeTab !== "market"}
+					className="study-compare-tabpanel"
+				>
+					<section
+						className="study-section study-compare-noprint"
+						aria-labelledby="study-compare-radar"
+					>
+						<h2 id="study-compare-radar">{text.radarTitle}</h2>
+						<p className="hue-hint">{text.radarHint}</p>
+						<fieldset className="study-compare-fieldset">
+							<legend>{text.weights}</legend>
+							<div className="study-compare-weights">
+								{(
+									[
+										["demand", text.demand],
+										["competition", text.competitionShort],
+										["access", text.access],
+									] as const
+								).map(([pillar, label]) => (
+									<label className="study-compare-field" key={pillar}>
+										<span>{label}</span>
+										<input
+											type="number"
+											min={0}
+											max={100}
+											step={5}
+											value={weights[pillar]}
+											onChange={(event) => {
+												const val = event.target.value;
+												setWeightsDraft({
+													demand:
+														pillar === "demand" ? val : String(weights.demand),
+													competition:
+														pillar === "competition"
+															? val
+															: String(weights.competition),
+													access:
+														pillar === "access" ? val : String(weights.access),
+												});
+											}}
+										/>
+									</label>
+								))}
+							</div>
+							<p className="hue-hint">
+								{analysis.weightsValid
+									? text.weightsSum
+									: text.weightsInvalidWarning}
+							</p>
+						</fieldset>
+
+						{!data.roads ? (
+							<div className="study-compare-gate">
+								<p>{text.roadsGate}</p>
+								<button type="button" onClick={loadRoads}>
+									{text.roadsGateAction}
+								</button>
+							</div>
+						) : radarResults ? (
+							<SiteRadarChart
+								results={radarResults}
+								industry={scope.industry}
+							/>
+						) : null}
+					</section>
+
+					<section
+						className="study-section"
+						aria-labelledby="study-compare-overlap"
+					>
+						<h2 id="study-compare-overlap">{text.intersectionTitle}</h2>
+						<p className="hue-hint">{text.intersectionHint}</p>
+						{pairs.length ? (
+							<div className="study-table">
+								<table>
+									<thead>
+										<tr>
+											<th scope="col">{text.intersectionPair}</th>
+											<th scope="col">{text.intersectionDistance}</th>
+											<th scope="col">{text.intersectionArea}</th>
+											<th scope="col">{text.intersectionShare}</th>
+											<th scope="col">{text.intersectionPoints}</th>
+										</tr>
+									</thead>
+									<tbody>
+										{pairs.map((pair) => (
+											<tr key={`${pair.from}-${pair.to}`}>
+												<th scope="row">
+													{letters[pair.from]} – {letters[pair.to]}
+												</th>
+												<td>{km(pair.distanceKm)}</td>
+												<td>
+													{number(pair.overlapKm2, 3)} {text.km2}
+												</td>
+												<td>{number(pair.share * 100, 1)}%</td>
+												<td>{count(pair.shared)}</td>
+											</tr>
+										))}
+									</tbody>
+								</table>
+							</div>
+						) : (
+							<p className="hue-hint">{text.intersectionNone}</p>
+						)}
+					</section>
+				</div>
+
+				{/* -------- TAB 3: ACCESS (Roads + P1.4 Walking Isochrone + Fieldwork Handoff) -------- */}
+				<div
+					id="compare-panel-access"
+					role="tabpanel"
+					aria-labelledby="compare-tab-access"
+					hidden={activeTab !== "access"}
+					className="study-compare-tabpanel"
+				>
+					<section className="study-section">
+						<h2>{text.accessTitle}</h2>
+						<p className="hue-hint">{text.accessHint}</p>
+						<p className="hue-hint">{ROAD_DISTANCE_NOTE[locale]}</p>
+						{!data.roads ? (
+							<div className="study-compare-gate study-compare-noprint">
+								<p>{text.roadsGate}</p>
+								<button type="button" onClick={loadRoads}>
+									{text.roadsGateAction}
+								</button>
+							</div>
+						) : (
+							<div className="study-table">
+								<table>
+									<thead>
+										<tr>
+											<th scope="col">{text.site}</th>
+											<th scope="col">{text.majorRoad}</th>
+											<th scope="col">{text.roadSegments}</th>
+											<th scope="col">{text.clearance}</th>
+										</tr>
+									</thead>
+									<tbody>
+										{analysis.sites.map((site) => {
+											const road = site.scoreResult.nearestMajorRoad;
+											return (
+												<tr key={`acc-${site.letter}`}>
+													<th scope="row">
+														{site.letter} · {site.name}
+													</th>
+													<td>
+														{road
+															? `${road.name || road.kind} · ${number(road.meters)} m`
+															: "—"}
+													</td>
+													<td>
+														{number(site.scoreResult.main)} /{" "}
+														{number(site.scoreResult.local)}
+													</td>
+													<td>{km(site.survey.clearanceKm)}</td>
+												</tr>
+											);
+										})}
+									</tbody>
+								</table>
+							</div>
+						)}
+					</section>
+
+					<section
+						className="study-section study-compare-isochrone"
+						aria-labelledby="compare-walking-heading"
+					>
+						<h2 id="compare-walking-heading">{text.walkingSectionTitle}</h2>
+						{!walkingConfigured ? (
+							<p className="hue-hint">{text.walkingUnconfiguredNote}</p>
+						) : (
+							<>
+								<p className="hue-hint">{WALKING_SCORING_NOTE[locale]}</p>
+								<div className="study-actions study-compare-noprint">
+									{WALKING_ISOCHRONE_MINUTES.map((min) => (
+										<button
+											type="button"
+											key={`acc-walk-${min}`}
+											aria-pressed={
+												catchmentMode === "walking" && walkingMinutes === min
+											}
+											onClick={() => {
+												setCatchmentMode("walking");
+												setWalkingMinutes(min);
+											}}
+										>
+											{fill(text.walkingMinuteOption, { min: String(min) })}
+										</button>
+									))}
+									{catchmentMode === "walking" ? (
+										<>
+											<button
+												type="button"
+												onClick={() => setWalkingReloadNonce((n) => n + 1)}
+											>
+												{text.walkingRetry}
+											</button>
+											<button
+												type="button"
+												onClick={() => setCatchmentMode("radius")}
+											>
+												{text.walkingSwitchBack}
+											</button>
+										</>
+									) : null}
+								</div>
+
+								{catchmentMode === "walking" ? (
+									<>
+										<div className="study-table">
+											<table>
+												<thead>
+													<tr>
+														<th scope="col">{text.site}</th>
+														<th scope="col">{text.walkingArea}</th>
+														<th scope="col">{competitorRowLabel}</th>
+														<th scope="col">{text.poiSample}</th>
+														<th scope="col">{text.companySample}</th>
+														<th scope="col">{text.score}</th>
+													</tr>
+												</thead>
+												<tbody>
+													{analysis.sites.map((site) => {
+														const entry = walkingState[site.index];
+														const counts = walkingCountsBySite[site.index];
+														return (
+															<tr key={`walk-row-${site.letter}`}>
+																<th scope="row">
+																	{site.letter} · {site.name}
+																</th>
+																<td>
+																	{entry?.loading
+																		? fill(text.walkingLoading, {
+																				min: String(walkingMinutes),
+																			})
+																		: entry?.result?.ok
+																			? `${number(entry.result.areaKm2, 3)} ${text.km2}`
+																			: entry?.result && !entry.result.ok
+																				? entry.result.message[locale]
+																				: "—"}
+																</td>
+																<td>
+																	{counts ? number(counts.competitors) : "—"}
+																</td>
+																<td>{counts ? number(counts.pois) : "—"}</td>
+																<td>
+																	{counts ? number(counts.companies) : "—"}
+																</td>
+																<td>—</td>
+															</tr>
+														);
+													})}
+												</tbody>
+											</table>
+										</div>
+
+										{walkingOverlaps.length > 0 ? (
+											<div className="study-table">
+												<h3>{text.walkingOverlapTitle}</h3>
+												<table>
+													<thead>
+														<tr>
+															<th scope="col">{text.intersectionPair}</th>
+															<th scope="col">{text.intersectionArea}</th>
+															<th scope="col">
+																{fill(text.walkingOverlapShareA, { a: "1" })}
+															</th>
+															<th scope="col">
+																{fill(text.walkingOverlapShareB, { b: "2" })}
+															</th>
+														</tr>
+													</thead>
+													<tbody>
+														{walkingOverlaps.map(({ from, to, result }) => (
+															<tr key={`wov-${from}-${to}`}>
+																<th scope="row">
+																	{letters[from]} – {letters[to]}
+																</th>
+																<td>
+																	{number(result.overlapAreaKm2, 3)} {text.km2}
+																</td>
+																<td>{number(result.percentOfA, 1)}%</td>
+																<td>{number(result.percentOfB, 1)}%</td>
+															</tr>
+														))}
+													</tbody>
+												</table>
+											</div>
+										) : null}
+									</>
+								) : null}
+							</>
+						)}
+					</section>
+
+					<section className="study-section">
+						<h2>{text.walkingFieldworkTitle}</h2>
+						<p className="hue-hint">{text.walkingFieldworkHint}</p>
+						<ul className="hue-compare-limits">
+							{defaultSiteChecklist(locale).map((item) => (
+								<li key={item}>{item}</li>
+							))}
+						</ul>
+						{sites.length > 0 ? (
+							<div className="study-actions study-compare-noprint">
+								<a
+									className="study-compare-cta-link"
+									href={fieldworkHref}
+									onClick={handleSendToFieldwork}
+								>
+									{text.verdictFieldworkBtn}
+								</a>
+							</div>
+						) : null}
+					</section>
+				</div>
+
+				{/* -------- TAB 4: FINANCE (P1.3) & TAB 6: REPORT (always mounted for print/state) -------- */}
+				<CompareFinanceAndReport
+					ref={financeRef}
+					locale={locale}
+					data={data}
+					scope={scope}
+					effectiveRadiusKm={effectiveRadiusKm}
+					update={update}
+					sites={sites}
+					pairs={pairs}
+					analysis={analysis}
+					activeTab={activeTab}
+					number={number}
+					formatRadius={formatRadius}
+					fill={fill}
+					onFinanceSummaryChange={handleFinanceSummaryChange}
+				/>
+
+				{/* -------- TAB 5: RISKS & LIMITS -------- */}
+				<div
+					id="compare-panel-risks"
+					role="tabpanel"
+					aria-labelledby="compare-tab-risks"
+					hidden={activeTab !== "risks"}
+					className="study-compare-tabpanel"
+				>
+					<section className="study-section">
+						<h2>{text.risksTitle}</h2>
+						{analysis.sites.some((site) => site.warnings.length > 0) ? (
+							<div className="study-compare-risk-grid">
+								{analysis.sites.map((site) => (
+									<article
+										key={`risks-${site.letter}`}
+										className="study-compare-risk-card"
+									>
+										<h3>
+											{site.letter} · {site.name}
+										</h3>
+										<ul className="hue-compare-limits">
+											{site.warnings.map((warning) => (
+												<li
+													key={`${site.letter}-${warning.code}`}
+													data-severity={warning.severity}
+												>
+													{warning.message[locale]}
+												</li>
+											))}
+										</ul>
+									</article>
+								))}
+							</div>
+						) : (
+							<p className="hue-hint">{text.risksNone}</p>
+						)}
+					</section>
+
+					<section
+						className="study-section"
+						aria-labelledby="hue-compare-limits"
+					>
+						<h2 id="hue-compare-limits">{text.reportLimits}</h2>
+						<ul className="hue-compare-limits">
+							<li>{text.limitPoi}</li>
+							<li>{text.limitNamed}</li>
+							<li>{text.limitSample}</li>
+							<li>{text.limitCircle}</li>
+							<li>{text.limitFitOut}</li>
+							<li>{text.limitForecast}</li>
+							<li>{text.limitUnverified}</li>
+							<li>{text.limitPrice}</li>
+							<li>{text.limitRoads}</li>
+						</ul>
+					</section>
+				</div>
+			</div>
 		</div>
 	);
 }
 
-function CompareFinanceForm({
+/* ====================================================== Finance & Print Report */
+
+function CompareFinanceAndReport({
 	locale,
 	data,
 	scope,
+	effectiveRadiusKm,
 	update,
 	sites,
 	pairs,
+	analysis,
+	activeTab,
 	ref,
 	number,
-	km,
+	formatRadius,
 	fill,
-	sensitivityRows,
+	onFinanceSummaryChange,
 }: Pick<StudyProps, "locale" | "data" | "scope" | "update"> & {
+	effectiveRadiusKm: number;
 	sites: Coordinates[];
 	pairs: { from: number; to: number }[];
+	analysis: CompareAnalysis;
+	activeTab: CompareTabId;
 	ref: React.Ref<{ remove: (index: number) => void }>;
 	number: (value: number | null, digits?: number) => string;
-	km: (value: number | null, digits?: number) => string;
+	formatRadius: (radiusKm: number) => string;
 	fill: (template: string, values: Record<string, string>) => string;
-	/** Per-site ranks under the fixed weight sets; null without a reference. */
-	sensitivityRows: SensitivityRow[] | null;
+	onFinanceSummaryChange: (
+		summaries: (CompareSiteFinanceSummary | null)[],
+	) => void;
 }) {
 	const text = copy[locale];
 	const updateRef = useRef(update);
 	updateRef.current = update;
+
 	const [drafts, setDrafts] = useState<FinanceDraft[]>(() =>
 		draftRows(scope.finance, Math.min(scope.centers.length, maxSites)),
 	);
@@ -1854,16 +3614,24 @@ function CompareFinanceForm({
 			high: "",
 		})),
 	);
+	const [deposits, setDeposits] = useState<string[]>(() =>
+		Array.from({ length: Math.min(scope.centers.length, maxSites) }, () => ""),
+	);
+	const [refundDepositAtEnd, setRefundDepositAtEnd] = useState(true);
+	const [cashFlowHorizon, setCashFlowHorizon] = useState<CashFlowHorizon>(12);
+
 	useImperativeHandle(
 		ref,
 		() => ({
 			remove(index) {
 				setDrafts((rows) => rows.filter((_, at) => at !== index));
 				setScenarios((rows) => rows.filter((_, at) => at !== index));
+				setDeposits((rows) => rows.filter((_, at) => at !== index));
 			},
 		}),
 		[],
 	);
+
 	useEffect(() => {
 		setDrafts((rows) =>
 			rows.length === sites.length
@@ -1875,26 +3643,32 @@ function CompareFinanceForm({
 				? rows
 				: resize(rows, sites.length, { low: "", high: "" }),
 		);
+		setDeposits((rows) =>
+			rows.length === sites.length ? rows : resize(rows, sites.length, ""),
+		);
 	}, [sites.length]);
+
 	/* --------------------------------------------------------------- finance */
 
-	const readouts = useMemo(
+	const parsedInputs = useMemo(
 		() =>
-			sites.map((_, index) => {
-				const parsed = drafts[index] ? parseFinanceDraft(drafts[index]) : null;
-				return parsed ? financeReadout(parsed) : null;
-			}),
+			sites.map((_, index) =>
+				drafts[index] ? parseFinanceDraft(drafts[index]) : null,
+			),
 		[drafts, sites],
 	);
 
+	const readouts = useMemo(
+		() =>
+			parsedInputs.map((parsed) => (parsed ? financeReadout(parsed) : null)),
+		[parsedInputs],
+	);
+
 	const published = useMemo(() => {
-		const inputs = sites.map((_, index) =>
-			drafts[index] ? parseFinanceDraft(drafts[index]) : null,
-		);
-		return inputs.every((input) => input !== null)
-			? (inputs as CompareFinance[])
+		return parsedInputs.every((input) => input !== null)
+			? (parsedInputs as CompareFinance[])
 			: undefined;
-	}, [drafts, sites]);
+	}, [parsedInputs]);
 	const publishedKey = published ? JSON.stringify(published) : "";
 	useEffect(() => {
 		updateRef.current({
@@ -1904,31 +3678,96 @@ function CompareFinanceForm({
 		});
 	}, [publishedKey]);
 
+	const summaryKey = useMemo(
+		() =>
+			JSON.stringify(
+				readouts.map((ro) =>
+					ro
+						? {
+								usable: ro.usable,
+								surplusMonth: ro.surplusMonth,
+								rentHeadroom: ro.rentHeadroom,
+							}
+						: null,
+				),
+			),
+		[readouts],
+	);
+
+	useEffect(() => {
+		onFinanceSummaryChange(
+			JSON.parse(summaryKey) as (CompareSiteFinanceSummary | null)[],
+		);
+	}, [summaryKey, onFinanceSummaryChange]);
+
 	const ranking = useMemo(
 		() => rankFinance(readouts.map((readout) => readout ?? unusableReadout)),
 		[readouts],
 	);
 
-	const scenarioTable = useMemo(
+	/** P1.3 strict 3-scenario evaluation (blank low/high NEVER become 0 or NaN). */
+	const scenarioEvaluations = useMemo(
 		() =>
-			readouts.map((readout, index) => {
-				if (!readout) return null;
-				const base = readout.input.orders;
-				const at = (orders: number) =>
-					financeReadout({ ...readout.input, orders });
-				const typed = (value: string | undefined) => {
-					const digits = (value ?? "").trim();
-					if (!digits) return null;
-					const orders = Number(digits);
-					return Number.isFinite(orders) && orders >= 0 ? orders : null;
-				};
+			parsedInputs.map((input, index) =>
+				evaluateOrderScenarios(input, scenarios[index]),
+			),
+		[parsedInputs, scenarios],
+	);
+
+	/** P1.3 pairwise "how many orders/day must target sell to beat baseline?" */
+	const pairwiseThresholds = useMemo(
+		() =>
+			pairs.map((pair) => ({
+				baselineIndex: pair.from,
+				targetIndex: pair.to,
+				result: ordersToMatchOrBeat(
+					parsedInputs[pair.to],
+					parsedInputs[pair.from],
+				),
+			})),
+		[pairs, parsedInputs],
+	);
+
+	/** P1.3 12 / 24 / 36-month cumulative cash-flow schedules. */
+	const cashFlowSeries: CumulativeCashFlowSiteSeries[] = useMemo(
+		() =>
+			sites.map((_, index) => {
+				const rawDeposit = (deposits[index] ?? "").trim();
+				const parsedDeposit = rawDeposit === "" ? 0 : Number(rawDeposit);
+				const validDeposit =
+					Number.isFinite(parsedDeposit) && parsedDeposit >= 0
+						? parsedDeposit
+						: 0;
+				const letter = letters[index] ?? "A";
+				const siteName =
+					analysis.sites[index]?.name ?? `${text.site} ${letter}`;
 				return {
-					low: at(typed(scenarios[index]?.low) ?? base),
-					base: readout,
-					high: at(typed(scenarios[index]?.high) ?? base),
+					letter,
+					name: siteName,
+					schedule: buildCumulativeCashFlow(
+						parsedInputs[index],
+						cashFlowHorizon,
+						{
+							deposit: validDeposit,
+							depositRefundMonth:
+								validDeposit > 0
+									? refundDepositAtEnd
+										? cashFlowHorizon
+										: null
+									: null,
+						},
+					),
 				};
 			}),
-		[readouts, scenarios],
+		[
+			sites,
+			deposits,
+			parsedInputs,
+			cashFlowHorizon,
+			refundDepositAtEnd,
+			analysis.sites,
+			text.site,
+		],
 	);
 
 	const sensitivity = useMemo(
@@ -1970,10 +3809,12 @@ function CompareFinanceForm({
 			}),
 		[pairs, readouts],
 	);
+
 	const money = (value: number | null) =>
-		value === null ? "—" : `${number(value)} ${text.money}`;
-	/* The report's two evidence figures: the drawn boundary area and the profile
-	   totals. Both are memoised so a finance keystroke never re-walks a polygon. */
+		value === null || !Number.isFinite(value)
+			? "—"
+			: `${number(value)} ${text.money}`;
+
 	const geometry = useMemo(() => {
 		const measured = publishedGeometryKm2(data);
 		return measured === null
@@ -1981,6 +3822,7 @@ function CompareFinanceForm({
 			: { measured, ...geometryDeficit(measured) };
 	}, [data]);
 	const totals = useMemo(() => profileTotals(data), [data]);
+
 	const problemText = (readout: FinanceReadout) =>
 		readout.problems
 			.map((problem) => text.problems[problem] ?? problem)
@@ -1994,523 +3836,722 @@ function CompareFinanceForm({
 				})
 			: null;
 	};
+
+	const sensitivityRows = analysis.matrix.activeRadiusSensitivity;
+
 	return (
 		<>
-			<section
-				className="study-section"
-				aria-labelledby="study-compare-finance"
+			{/* -------- TAB 4: FINANCE -------- */}
+			<div
+				id="compare-panel-finance"
+				role="tabpanel"
+				aria-labelledby="compare-tab-finance"
+				hidden={activeTab !== "finance"}
+				className="study-compare-tabpanel"
 			>
-				<h2 id="study-compare-finance">{text.financeTitle}</h2>
-				<p className="hue-hint">{text.financeHint}</p>
-				<p className="hue-hint">
-					{fill(text.budgetNote, {
-						share: `${number(
-							((readouts[0]?.input.fitOut ?? 0) / demoBudgetVnd) * 100,
-							1,
-						)}%`,
-					})}
-				</p>
-				<div className="study-table study-compare-noprint">
-					<table>
-						<thead>
-							<tr>
-								<th scope="col">{text.tableColumn}</th>
-								{sites.map((site, index) => (
-									<th scope="col" key={`${site.lon}-${site.lat}-input-head`}>
-										{letters[index] ?? "?"}
-									</th>
-								))}
-							</tr>
-						</thead>
-						<tbody>
-							{fieldRows.map(({ field, kind, max }) => (
-								<tr key={field}>
-									<th scope="row">{text.fieldLabels[field]}</th>
-									{sites.map((site, index) => (
-										<td key={`${site.lon}-${site.lat}-${field}`}>
-											<input
-												type="number"
-												min={0}
-												max={max}
-												step={kind === "money" ? 1000 : 1}
-												inputMode="numeric"
-												value={drafts[index]?.[field] ?? ""}
-												onChange={(event) => {
-													const value = event.target.value;
-													setDrafts((rows) =>
-														rows.map((row, at) =>
-															at === index ? { ...row, [field]: value } : row,
-														),
-													);
-												}}
-												aria-label={`${letters[index]} ${text.fieldLabels[field]}`}
-											/>
-										</td>
-									))}
-								</tr>
-							))}
-							<tr>
-								<th scope="row">{text.scenarioLow}</th>
-								{sites.map((site, index) => (
-									<td key={`${site.lon}-${site.lat}-low`}>
-										<input
-											type="number"
-											min={0}
-											step={1}
-											inputMode="numeric"
-											value={scenarios[index]?.low ?? ""}
-											onChange={(event) => {
-												const value = event.target.value;
-												setScenarios((rows) =>
-													rows.map((row, at) =>
-														at === index ? { ...row, low: value } : row,
-													),
-												);
-											}}
-											aria-label={`${letters[index]} ${text.scenarioLow}`}
-										/>
-									</td>
-								))}
-							</tr>
-							<tr>
-								<th scope="row">{text.scenarioHigh}</th>
-								{sites.map((site, index) => (
-									<td key={`${site.lon}-${site.lat}-high`}>
-										<input
-											type="number"
-											min={0}
-											step={1}
-											inputMode="numeric"
-											value={scenarios[index]?.high ?? ""}
-											onChange={(event) => {
-												const value = event.target.value;
-												setScenarios((rows) =>
-													rows.map((row, at) =>
-														at === index ? { ...row, high: value } : row,
-													),
-												);
-											}}
-											aria-label={`${letters[index]} ${text.scenarioHigh}`}
-										/>
-									</td>
-								))}
-							</tr>
-						</tbody>
-					</table>
-				</div>
-
-				<h3>{text.derivedTitle}</h3>
-				<p className="hue-hint">
-					{ranking.complete < 2
-						? text.leaderNeedTwo
-						: ranking.leaders.length > 1
-							? `${text.leaderTie}: ${ranking.leaders.map((index) => letters[index]).join(", ")}`
-							: `${text.leader}: ${letters[ranking.leaders[0]]}`}
-				</p>
-				<div className="study-table">
-					<table>
-						<thead>
-							<tr>
-								<th scope="col">{text.tableColumn}</th>
-								{sites.map((site, index) => (
-									<th scope="col" key={`${site.lon}-${site.lat}-derived`}>
-										{letters[index] ?? "?"}
-									</th>
-								))}
-							</tr>
-						</thead>
-						<tbody>
-							{(
-								[
-									[
-										"monthlyFixed",
-										(readout: FinanceReadout) => money(readout.monthlyFixed),
-									],
-									[
-										"contribution",
-										(readout: FinanceReadout) => money(readout.contribution),
-									],
-									[
-										"breakEvenPerDay",
-										(readout: FinanceReadout) =>
-											number(readout.breakEvenPerDay),
-									],
-									[
-										"breakEvenMonth",
-										(readout: FinanceReadout) =>
-											number(readout.breakEvenMonth, 1),
-									],
-									[
-										"surplusMonth",
-										(readout: FinanceReadout) => money(readout.surplusMonth),
-									],
-									[
-										"maxRent",
-										(readout: FinanceReadout) => money(readout.maxRent),
-									],
-									[
-										"rentHeadroom",
-										(readout: FinanceReadout) => money(readout.rentHeadroom),
-									],
-									[
-										"paybackMonths",
-										(readout: FinanceReadout) =>
-											readout.paybackMonths === null
-												? "—"
-												: `${number(readout.paybackMonths, 1)} ${text.months}`,
-									],
-								] as const
-							).map(([key, format]) => (
-								<tr key={key}>
-									<th scope="row">{text[key]}</th>
-									{readouts.map((readout, index) => (
-										<td key={`${key}-${letters[index]}`}>
-											{readout ? format(readout) : "—"}
-										</td>
-									))}
-								</tr>
-							))}
-							<tr>
-								<th scope="row">{text.problemLabel}</th>
-								{readouts.map((readout, index) => (
-									<td key={`problem-${letters[index]}`}>
-										{readout
-											? readout.usable
-												? text.inputsOk
-												: problemText(readout)
-											: draftHint(drafts[index] ?? blankDraft())}
-									</td>
-								))}
-							</tr>
-						</tbody>
-					</table>
-				</div>
-
-				<h3>{text.scenarioTitle}</h3>
-				<p className="hue-hint">{text.scenarioHint}</p>
-				<div className="study-table">
-					<table>
-						<thead>
-							<tr>
-								<th scope="col">{text.tableColumn}</th>
-								{sites.map((site, index) => (
-									<th scope="col" key={`${site.lon}-${site.lat}-scenario`}>
-										{letters[index] ?? "?"}
-									</th>
-								))}
-							</tr>
-						</thead>
-						<tbody>
-							{(["low", "base", "high"] as const).map((row) => (
-								<tr key={row}>
-									<th scope="row">{text.scenarioRow[row]}</th>
-									{scenarioTable.map((entry, index) => (
-										<td key={`${row}-${letters[index]}`}>
-											{entry
-												? scenarioCell(
-														entry[row],
-														text.scenarioPass,
-														(orders) =>
-															fill(text.scenarioFail, {
-																orders: number(orders),
-															}),
-													)
-												: "—"}
-										</td>
-									))}
-								</tr>
-							))}
-						</tbody>
-					</table>
-				</div>
-			</section>
-
-			<section
-				className="study-section"
-				aria-labelledby="hue-compare-sensitivity"
-			>
-				<h2 id="hue-compare-sensitivity">{text.sensitivityTitle}</h2>
-				<p className="hue-hint">{text.sensitivityHint}</p>
-				<div className="study-table">
-					<table>
-						<thead>
-							<tr>
-								<th scope="col">{text.rentShocks}</th>
-								{sites.map((site, index) => (
-									<th scope="col" key={`${site.lon}-${site.lat}-shock`}>
-										{letters[index] ?? "?"}
-									</th>
-								))}
-							</tr>
-						</thead>
-						<tbody>
-							{sensitivity.map((row) => (
-								<tr key={row.shock}>
-									<th scope="row">+{number(row.shock)}%</th>
-									{row.cells.map((cell, index) => (
-										<td key={`shock-${row.shock}-${letters[index]}`}>
-											{cell?.breakEvenPerDay === null || !cell ? (
-												"—"
-											) : (
-												<span
-													className={
-														row.best === index ? "hue-compare-best" : undefined
-													}
-												>
-													{fill(text.sensitivityCell, {
-														orders: number(cell.breakEvenPerDay),
-													})}
-												</span>
-											)}
-										</td>
-									))}
-								</tr>
-							))}
-						</tbody>
-					</table>
-				</div>
-
-				<h3>{text.reversalTitle}</h3>
-				<p className="hue-hint">{text.reversalHint}</p>
-				{pairs.length ? (
-					<ul className="hue-compare-reversals">
-						{pairs.map((pair) => {
-							const entry = reversals.find(
-								(candidate) =>
-									candidate.from === pair.from && candidate.to === pair.to,
-							);
-							return (
-								<li key={`reversal-${pair.from}-${pair.to}`}>
-									<strong>
-										{letters[pair.from]} – {letters[pair.to]}
-									</strong>
-									{entry?.value === null || !entry ? (
-										<span className="hue-hint"> · {text.reversalGap}</span>
-									) : (
-										<>
-											<span>
-												{" · "}
-												{reversalRent(entry.value.rentPercent, text, number)}
-											</span>
-											<span>
-												{" · "}
-												{reversalOrders(entry.value.ordersPerDay, text, number)}
-											</span>
-										</>
-									)}
-								</li>
-							);
+				<section
+					className="study-section"
+					aria-labelledby="study-compare-finance"
+				>
+					<h2 id="study-compare-finance">{text.financeTitle}</h2>
+					<p className="hue-hint">{text.financeHint}</p>
+					<p className="hue-hint">{SURPLUS_BASIS_NOTE[locale]}</p>
+					<p className="hue-hint">
+						{fill(text.budgetNote, {
+							share: `${number(
+								((readouts[0]?.input.fitOut ?? 0) / demoBudgetVnd) * 100,
+								1,
+							)}%`,
 						})}
-					</ul>
-				) : (
-					<p className="hue-hint">{text.intersectionNone}</p>
-				)}
-			</section>
+					</p>
 
-			<section
-				className="study-section hue-compare-report"
-				aria-labelledby="hue-compare-report"
-			>
-				<h2 id="hue-compare-report">{text.reportTitle}</h2>
-				<p className="hue-hint">{text.reportHint}</p>
-				<div className="study-actions hue-compare-noprint">
-					<button type="button" onClick={() => window.print()}>
-						{text.print}
-					</button>
-				</div>
-				<dl className="hue-compare-report-list">
-					<dt>{text.reportDataset}</dt>
-					<dd>{data.version || "—"}</dd>
-					<dt>{text.reportSnapshot}</dt>
-					<dd>{text.reportCounts}</dd>
-					<dt>{text.reportScope}</dt>
-					<dd>
-						{industryLabel(scope.industry, locale)} · {km(scope.radiusKm)} ·{" "}
-						{sites
-							.map(
-								(site, index) =>
-									`${letters[index]} ${formatNumber(locale, site.lat, {
-										maximumFractionDigits: 5,
-									})}, ${formatNumber(locale, site.lon, {
-										maximumFractionDigits: 5,
-									})}`,
-							)
-							.join(" · ") || "—"}
-					</dd>
-					<dt>
-						{text.reportWards.replace("{count}", number(scope.wards.length))}
-					</dt>
-					<dd>{scope.wards.join(", ") || "—"}</dd>
-					<dt>{text.reportGeometry}</dt>
-					<dd>
-						{geometry === null
-							? text.reportNoGeometry
-							: fill(text.reportGeometryValue, {
-									geometry: number(geometry.measured, 1),
-									yearbook: number(yearbookFigures.areaKm2, 2),
-									deficit: number(geometry.km2, 1),
-									percent: number(geometry.percent, 2),
-								})}
-					</dd>
-					<dt>{text.reportPopulation}</dt>
-					<dd>
-						{totals === null
-							? text.reportNoPopulation
-							: fill(text.reportPopulationValue, {
-									yearbook: number(yearbookFigures.population),
-									wards: number(totals.wards),
-									population: number(totals.population),
-									area: number(totals.areaKm2, 2),
-								})}
-					</dd>
-					<dt>{text.reportCompetition}</dt>
-					<dd>{text.reportCompetitionValue}</dd>
-					<dt>{text.reportFinance}</dt>
-					<dd>
-						{ranking.complete < 2
-							? text.leaderNeedTwo
-							: ranking.leaders.length > 1
-								? `${text.leaderTie}: ${ranking.leaders
-										.map((index) => letters[index])
-										.join(", ")}`
-								: `${text.leader}: ${letters[ranking.leaders[0]]}`}{" "}
-						· {text.reportFinanceAssumption}
-					</dd>
-				</dl>
-				<h3>{text.reportInputs}</h3>
-				{readouts.some(Boolean) ? (
-					<div className="study-table">
+					<div className="study-table study-compare-noprint">
 						<table>
 							<thead>
 								<tr>
 									<th scope="col">{text.tableColumn}</th>
 									{sites.map((site, index) => (
-										<th scope="col" key={`${site.lon}-${site.lat}-report`}>
+										<th scope="col" key={`${site.lon}-${site.lat}-input-head`}>
 											{letters[index] ?? "?"}
 										</th>
 									))}
 								</tr>
 							</thead>
 							<tbody>
-								{financeFields.map((field) => (
-									<tr key={`report-${field}`}>
+								{fieldRows.map(({ field, kind, max }) => (
+									<tr key={field}>
 										<th scope="row">{text.fieldLabels[field]}</th>
-										{readouts.map((readout, index) => (
-											<td key={`report-${field}-${letters[index]}`}>
-												{readout
-													? reportValue(
-															field,
-															readout.input[field],
-															text,
-															number,
-														)
-													: "—"}
+										{sites.map((site, index) => (
+											<td key={`${site.lon}-${site.lat}-${field}`}>
+												<input
+													type="number"
+													min={0}
+													max={max}
+													step={kind === "money" ? 1000 : 1}
+													inputMode="numeric"
+													value={drafts[index]?.[field] ?? ""}
+													onChange={(event) => {
+														const value = event.target.value;
+														setDrafts((rows) =>
+															rows.map((row, at) =>
+																at === index ? { ...row, [field]: value } : row,
+															),
+														);
+													}}
+													aria-label={`${letters[index]} ${text.fieldLabels[field]}`}
+												/>
 											</td>
 										))}
 									</tr>
 								))}
+								<tr>
+									<th scope="row">{text.depositLabel}</th>
+									{sites.map((site, index) => (
+										<td key={`${site.lon}-${site.lat}-deposit`}>
+											<input
+												type="number"
+												min={0}
+												step={1000000}
+												inputMode="numeric"
+												value={deposits[index] ?? ""}
+												onChange={(event) => {
+													const value = event.target.value;
+													setDeposits((rows) =>
+														rows.map((row, at) => (at === index ? value : row)),
+													);
+												}}
+												aria-label={`${letters[index]} ${text.depositLabel}`}
+											/>
+										</td>
+									))}
+								</tr>
+								<tr>
+									<th scope="row">{text.scenarioLow}</th>
+									{sites.map((site, index) => (
+										<td key={`${site.lon}-${site.lat}-low`}>
+											<input
+												type="number"
+												min={0}
+												step={1}
+												inputMode="numeric"
+												value={scenarios[index]?.low ?? ""}
+												onChange={(event) => {
+													const value = event.target.value;
+													setScenarios((rows) =>
+														rows.map((row, at) =>
+															at === index ? { ...row, low: value } : row,
+														),
+													);
+												}}
+												aria-label={`${letters[index]} ${text.scenarioLow}`}
+											/>
+										</td>
+									))}
+								</tr>
+								<tr>
+									<th scope="row">{text.scenarioHigh}</th>
+									{sites.map((site, index) => (
+										<td key={`${site.lon}-${site.lat}-high`}>
+											<input
+												type="number"
+												min={0}
+												step={1}
+												inputMode="numeric"
+												value={scenarios[index]?.high ?? ""}
+												onChange={(event) => {
+													const value = event.target.value;
+													setScenarios((rows) =>
+														rows.map((row, at) =>
+															at === index ? { ...row, high: value } : row,
+														),
+													);
+												}}
+												aria-label={`${letters[index]} ${text.scenarioHigh}`}
+											/>
+										</td>
+									))}
+								</tr>
 							</tbody>
 						</table>
 					</div>
-				) : (
-					<p className="hue-hint">{text.reversalGap}</p>
-				)}
 
-				<h3>{text.reportSensitivity}</h3>
-				<p className="hue-hint">{text.reportSensitivityHint}</p>
-				{sensitivityRows?.length ? (
+					<h3>{text.derivedTitle}</h3>
+					<p className="hue-hint">
+						{ranking.complete < 2
+							? text.leaderNeedTwo
+							: ranking.leaders.length > 1
+								? `${text.leaderTie}: ${ranking.leaders.map((index) => letters[index]).join(", ")}`
+								: `${text.leader}: ${letters[ranking.leaders[0]]}`}
+					</p>
 					<div className="study-table">
 						<table>
 							<thead>
 								<tr>
 									<th scope="col">{text.tableColumn}</th>
-									{sensitivityWeights.map((weights) => (
-										<th scope="col" key={sensitivityLabel(weights)}>
-											{sensitivityLabel(weights)}
+									{sites.map((site, index) => (
+										<th scope="col" key={`${site.lon}-${site.lat}-derived`}>
+											{letters[index] ?? "?"}
 										</th>
 									))}
-									<th scope="col">{text.reportWins}</th>
-									<th scope="col">{text.reportRange}</th>
-									<th scope="col">{text.reportStable}</th>
-									<th scope="col">{text.reportTies}</th>
-									<th scope="col">{text.reportMissing}</th>
 								</tr>
 							</thead>
 							<tbody>
-								{sensitivityRows.map((row) => (
-									<tr key={`sensitivity-${row.index}`}>
-										<th scope="row">{letters[row.index] ?? "?"}</th>
-										{row.scores.map((score, at) => (
-											<td
-												key={`sensitivity-${row.index}-${sensitivityLabel(
-													sensitivityWeights[at],
-												)}`}
-											>
-												{score === null || row.ranks[at] === null
+								{(
+									[
+										[
+											"monthlyFixed",
+											(readout: FinanceReadout) => money(readout.monthlyFixed),
+										],
+										[
+											"contribution",
+											(readout: FinanceReadout) => money(readout.contribution),
+										],
+										[
+											"breakEvenPerDay",
+											(readout: FinanceReadout) =>
+												number(readout.breakEvenPerDay),
+										],
+										[
+											"breakEvenMonth",
+											(readout: FinanceReadout) =>
+												number(readout.breakEvenMonth, 1),
+										],
+										[
+											"surplusMonth",
+											(readout: FinanceReadout) => money(readout.surplusMonth),
+										],
+										[
+											"maxRent",
+											(readout: FinanceReadout) => money(readout.maxRent),
+										],
+										[
+											"rentHeadroom",
+											(readout: FinanceReadout) => money(readout.rentHeadroom),
+										],
+										[
+											"paybackMonths",
+											(readout: FinanceReadout) =>
+												readout.paybackMonths === null
 													? "—"
-													: fill(text.reportCell, {
-															score: number(score, 1),
-															rank: number(row.ranks[at]),
-														})}
+													: `${number(readout.paybackMonths, 1)} ${text.months}`,
+										],
+									] as const
+								).map(([key, format]) => (
+									<tr key={key}>
+										<th scope="row">{text[key]}</th>
+										{readouts.map((readout, index) => (
+											<td key={`${key}-${letters[index]}`}>
+												{readout ? format(readout) : "—"}
 											</td>
 										))}
-										<td>{number(row.wins)}</td>
-										<td>
-											{row.range === null
-												? "—"
-												: row.best === row.worst
-													? number(row.best)
-													: fill(text.reportRankRange, {
-															best: number(row.best),
-															worst: number(row.worst),
-														})}
+									</tr>
+								))}
+								<tr>
+									<th scope="row">{text.problemLabel}</th>
+									{readouts.map((readout, index) => (
+										<td key={`problem-${letters[index]}`}>
+											{readout
+												? readout.usable
+													? text.inputsOk
+													: problemText(readout)
+												: draftHint(drafts[index] ?? blankDraft())}
 										</td>
-										<td>{row.stable ? text.reportYes : text.reportNo}</td>
-										<td>{number(row.ties)}</td>
-										<td>{number(row.missing)}</td>
+									))}
+								</tr>
+							</tbody>
+						</table>
+					</div>
+
+					{/* P1.3 Pairwise Threshold Card */}
+					<section
+						className="study-compare-threshold"
+						aria-labelledby="compare-threshold-heading"
+					>
+						<h3 id="compare-threshold-heading">{text.thresholdTitle}</h3>
+						<p className="hue-hint">{text.thresholdHint}</p>
+						{pairwiseThresholds.length > 0 ? (
+							<div className="study-compare-threshold-list">
+								{pairwiseThresholds.map(
+									({ baselineIndex, targetIndex, result }) => {
+										const baseLetter = letters[baselineIndex] ?? "A";
+										const targetLetter = letters[targetIndex] ?? "B";
+										return (
+											<article
+												key={`th-${baseLetter}-${targetLetter}`}
+												className="study-compare-threshold-card"
+											>
+												<h4>
+													{fill(text.thresholdPairHeading, {
+														target: targetLetter,
+														baseline: baseLetter,
+													})}
+												</h4>
+												{!result.usable ? (
+													<p className="hue-hint">
+														{result.explanation?.[locale] ?? text.reversalGap}
+													</p>
+												) : (
+													<ul className="study-compare-threshold-bullets">
+														<li>
+															{result.isExactTieAtMatch
+																? fill(text.thresholdExactMatch, {
+																		orders: number(result.ordersToMatch),
+																		baseline: baseLetter,
+																		surplus: money(result.targetSurplusAtMatch),
+																	})
+																: fill(text.thresholdFractionalMatch, {
+																		orders: number(result.ordersToMatch),
+																		baseline: baseLetter,
+																		exact: number(result.exactThreshold, 2),
+																		surplus: money(result.targetSurplusAtMatch),
+																	})}
+														</li>
+														<li>
+															{fill(text.thresholdBeat, {
+																orders: number(result.ordersToBeat),
+																baseline: baseLetter,
+																surplus: money(result.targetSurplusAtBeat),
+																delta:
+																	result.deltaFromCurrentToBeat !== null
+																		? `${result.deltaFromCurrentToBeat >= 0 ? "+" : ""}${number(result.deltaFromCurrentToBeat)}`
+																		: "—",
+															})}
+														</li>
+														{result.bothLosingAtMatch ? (
+															<li className="study-compare-warning-line">
+																{fill(text.thresholdBothLosing, {
+																	baseline: baseLetter,
+																	target: targetLetter,
+																})}
+															</li>
+														) : null}
+														{result.targetLosingAtBeat ? (
+															<li className="study-compare-warning-line">
+																{fill(text.thresholdTargetLosingBeat, {
+																	baseline: baseLetter,
+																	target: targetLetter,
+																	surplus: money(result.targetSurplusAtBeat),
+																})}
+															</li>
+														) : null}
+													</ul>
+												)}
+											</article>
+										);
+									},
+								)}
+							</div>
+						) : (
+							<p className="hue-hint">{text.intersectionNone}</p>
+						)}
+					</section>
+
+					{/* P1.3 12 / 24 / 36-month Cumulative Cash Flow */}
+					<section
+						className="study-compare-cashflow"
+						aria-labelledby="compare-cashflow-heading"
+					>
+						<h3 id="compare-cashflow-heading">{text.cashFlowSectionTitle}</h3>
+						<div className="study-actions study-compare-noprint">
+							<span className="hue-hint">{text.cashFlowHorizonLabel}:</span>
+							{cashFlowHorizons.map((horizon) => (
+								<button
+									type="button"
+									key={`cf-h-${horizon}`}
+									aria-pressed={cashFlowHorizon === horizon}
+									onClick={() => setCashFlowHorizon(horizon)}
+								>
+									{fill(text.cashFlowHorizonOption, {
+										months: String(horizon),
+									})}
+								</button>
+							))}
+							<label className="study-compare-check">
+								<input
+									type="checkbox"
+									checked={refundDepositAtEnd}
+									onChange={(event) =>
+										setRefundDepositAtEnd(event.target.checked)
+									}
+								/>
+								<span>{text.depositRefundToggle}</span>
+							</label>
+						</div>
+						<CumulativeCashFlowChart
+							sites={cashFlowSeries}
+							horizon={cashFlowHorizon}
+						/>
+						<p className="hue-hint">{text.cashFlowUnmodeledNote}</p>
+					</section>
+
+					{/* P1.3 Three-scenario table (blank low/high never become 0 or NaN) */}
+					<h3>{text.scenarioTitle}</h3>
+					<p className="hue-hint">{text.scenarioHint}</p>
+					<div className="study-table">
+						<table>
+							<thead>
+								<tr>
+									<th scope="col">{text.tableColumn}</th>
+									{sites.map((site, index) => (
+										<th scope="col" key={`${site.lon}-${site.lat}-scenario`}>
+											{letters[index] ?? "?"}
+										</th>
+									))}
+								</tr>
+							</thead>
+							<tbody>
+								{(["low", "base", "high"] as const).map((row) => (
+									<tr key={row}>
+										<th scope="row">{text.scenarioRow[row]}</th>
+										{scenarioEvaluations.map((entry, index) => (
+											<td key={`${row}-${letters[index]}`}>
+												{formatScenarioCell(entry[row], text, number, fill)}
+											</td>
+										))}
 									</tr>
 								))}
 							</tbody>
 						</table>
 					</div>
-				) : (
-					<p className="hue-hint">{text.reportNoCompare}</p>
-				)}
+				</section>
 
-				<h3>{text.scoreNote}</h3>
-				<p className="hue-hint">{text.scoreNoteValue}</p>
+				<section
+					className="study-section"
+					aria-labelledby="hue-compare-sensitivity"
+				>
+					<h2 id="hue-compare-sensitivity">{text.sensitivityTitle}</h2>
+					<p className="hue-hint">{text.sensitivityHint}</p>
+					<div className="study-table">
+						<table>
+							<thead>
+								<tr>
+									<th scope="col">{text.rentShocks}</th>
+									{sites.map((site, index) => (
+										<th scope="col" key={`${site.lon}-${site.lat}-shock`}>
+											{letters[index] ?? "?"}
+										</th>
+									))}
+								</tr>
+							</thead>
+							<tbody>
+								{sensitivity.map((row) => (
+									<tr key={row.shock}>
+										<th scope="row">+{number(row.shock)}%</th>
+										{row.cells.map((cell, index) => (
+											<td key={`shock-${row.shock}-${letters[index]}`}>
+												{cell?.breakEvenPerDay === null || !cell ? (
+													"—"
+												) : (
+													<span
+														className={
+															row.best === index
+																? "study-compare-best"
+																: undefined
+														}
+													>
+														{fill(text.sensitivityCell, {
+															orders: number(cell.breakEvenPerDay),
+														})}
+													</span>
+												)}
+											</td>
+										))}
+									</tr>
+								))}
+							</tbody>
+						</table>
+					</div>
 
-				<h3>{text.reportFormulas}</h3>
-				<ul className="hue-compare-limits">
-					{text.formulas.map((formula) => (
-						<li key={formula}>{formula}</li>
-					))}
-				</ul>
+					<h3>{text.reversalTitle}</h3>
+					<p className="hue-hint">{text.reversalHint}</p>
+					{pairs.length ? (
+						<ul className="study-compare-reversals">
+							{pairs.map((pair) => {
+								const entry = reversals.find(
+									(candidate) =>
+										candidate.from === pair.from && candidate.to === pair.to,
+								);
+								return (
+									<li key={`reversal-${pair.from}-${pair.to}`}>
+										<strong>
+											{letters[pair.from]} – {letters[pair.to]}
+										</strong>
+										{entry?.value === null || !entry ? (
+											<span className="hue-hint"> · {text.reversalGap}</span>
+										) : (
+											<>
+												<span>
+													{" · "}
+													{reversalRent(entry.value.rentPercent, text, number)}
+												</span>
+												<span>
+													{" · "}
+													{reversalOrders(
+														entry.value.ordersPerDay,
+														text,
+														number,
+													)}
+												</span>
+											</>
+										)}
+									</li>
+								);
+							})}
+						</ul>
+					) : (
+						<p className="hue-hint">{text.intersectionNone}</p>
+					)}
+				</section>
+			</div>
 
-				<h3>{text.reportField}</h3>
-				<ul className="hue-compare-limits">
-					{text.fieldChecks.map((check) => (
-						<li key={check}>{check}</li>
-					))}
-				</ul>
+			{/* -------- TAB 6: PRINT REPORT (always in DOM, forced visible @media print) -------- */}
+			<div
+				id="compare-panel-report"
+				role="tabpanel"
+				aria-labelledby="compare-tab-report"
+				hidden={activeTab !== "report"}
+				className="study-compare-tabpanel hue-compare-report-panel"
+			>
+				<section
+					className="study-section hue-compare-report"
+					aria-labelledby="hue-compare-report"
+				>
+					<h2 id="hue-compare-report">{text.reportTitle}</h2>
+					<p className="hue-hint">{text.reportHint}</p>
+					<div className="study-actions hue-compare-noprint">
+						<button type="button" onClick={() => window.print()}>
+							{text.print}
+						</button>
+					</div>
+					<dl className="study-compare-report-list">
+						<dt>{text.reportVerdict}</dt>
+						<dd>
+							<strong>{analysis.verdict.headline[locale]}</strong> —{" "}
+							{analysis.verdict.bullets[locale].join(" ")}
+						</dd>
+						<dt>{text.reportDataset}</dt>
+						<dd>{analysis.dataVersion || "—"}</dd>
+						<dt>{text.reportVersions}</dt>
+						<dd>
+							{analysis.formulaVersion} · {analysis.referenceUnit} (n=
+							{number(analysis.referenceSize)}) · {analysis.weightsLabel}
+						</dd>
+						<dt>{text.reportSnapshot}</dt>
+						<dd>{text.reportCounts}</dd>
+						<dt>{text.reportScope}</dt>
+						<dd>
+							{analysis.industryLabel[locale]} ·{" "}
+							{formatRadius(effectiveRadiusKm)} ·{" "}
+							{sites
+								.map(
+									(site, index) =>
+										`${letters[index]} ${formatNumber(locale, site.lat, {
+											maximumFractionDigits: 5,
+										})}, ${formatNumber(locale, site.lon, {
+											maximumFractionDigits: 5,
+										})}`,
+								)
+								.join(" · ") || "—"}
+						</dd>
+						<dt>
+							{text.reportWards.replace("{count}", number(scope.wards.length))}
+						</dt>
+						<dd>{scope.wards.join(", ") || "—"}</dd>
+						<dt>{text.reportGeometry}</dt>
+						<dd>
+							{geometry === null
+								? text.reportNoGeometry
+								: fill(text.reportGeometryValue, {
+										geometry: number(geometry.measured, 1),
+										yearbook: number(yearbookFigures.areaKm2, 2),
+										deficit: number(geometry.km2, 1),
+										percent: number(geometry.percent, 2),
+									})}
+						</dd>
+						<dt>{text.reportPopulation}</dt>
+						<dd>
+							{totals === null
+								? text.reportNoPopulation
+								: fill(text.reportPopulationValue, {
+										yearbook: number(yearbookFigures.population),
+										wards: number(totals.wards),
+										population: number(totals.population),
+										area: number(totals.areaKm2, 2),
+									})}
+						</dd>
+						<dt>{text.reportCompetition}</dt>
+						<dd>
+							{text.reportCompetitionValue} {text.verdictDemoCaveat}
+						</dd>
+						<dt>{text.reportFinance}</dt>
+						<dd>
+							{ranking.complete < 2
+								? text.leaderNeedTwo
+								: ranking.leaders.length > 1
+									? `${text.leaderTie}: ${ranking.leaders
+											.map((index) => letters[index])
+											.join(", ")}`
+									: `${text.leader}: ${letters[ranking.leaders[0]]}`}{" "}
+							· {SURPLUS_BASIS_NOTE[locale]} · {text.reportFinanceAssumption}
+						</dd>
+						<dt>{text.reportCashFlowHorizon}</dt>
+						<dd>
+							{fill(text.cashFlowHorizonOption, {
+								months: String(cashFlowHorizon),
+							})}{" "}
+							· {text.cashFlowUnmodeledNote}
+						</dd>
+					</dl>
 
-				<h3>{text.reportSources}</h3>
-				<ul className="hue-compare-limits">
-					{reportSources.map((source) => (
-						<li key={source.url}>
-							<a href={source.url} target="_blank" rel="noopener noreferrer">
-								{source.label}
-							</a>
-							{" — "}
-							{source.license}
-						</li>
-					))}
-				</ul>
-				<p className="hue-hint">{text.reportNoBasemap}</p>
-			</section>
+					<h3>{text.reportInputs}</h3>
+					{readouts.some(Boolean) ? (
+						<div className="study-table">
+							<table>
+								<thead>
+									<tr>
+										<th scope="col">{text.tableColumn}</th>
+										{sites.map((site, index) => (
+											<th scope="col" key={`${site.lon}-${site.lat}-report`}>
+												{letters[index] ?? "?"}
+											</th>
+										))}
+									</tr>
+								</thead>
+								<tbody>
+									{financeFields.map((field) => (
+										<tr key={`report-${field}`}>
+											<th scope="row">{text.fieldLabels[field]}</th>
+											{readouts.map((readout, index) => (
+												<td key={`report-${field}-${letters[index]}`}>
+													{readout
+														? reportValue(
+																field,
+																readout.input[field],
+																text,
+																number,
+															)
+														: "—"}
+												</td>
+											))}
+										</tr>
+									))}
+									<tr>
+										<th scope="row">{text.depositLabel}</th>
+										{cashFlowSeries.map((entry) => (
+											<td key={`report-deposit-${entry.letter}`}>
+												{entry.schedule.deposit > 0
+													? money(entry.schedule.deposit)
+													: "—"}
+											</td>
+										))}
+									</tr>
+								</tbody>
+							</table>
+						</div>
+					) : (
+						<p className="hue-hint">{text.reversalGap}</p>
+					)}
+
+					<h3>{text.reportSensitivity}</h3>
+					<p className="hue-hint">{text.reportSensitivityHint}</p>
+					<p className="hue-hint">
+						{analysis.matrix.interpretationNote[locale]}
+					</p>
+					{sensitivityRows.length > 0 ? (
+						<div className="study-table">
+							<table>
+								<thead>
+									<tr>
+										<th scope="col">{text.tableColumn}</th>
+										{sensitivityWeights.map((preset) => (
+											<th scope="col" key={sensitivityLabel(preset)}>
+												{sensitivityLabel(preset)}
+											</th>
+										))}
+										<th scope="col">{text.reportWins}</th>
+										<th scope="col">{text.reportRange}</th>
+										<th scope="col">{text.reportStable}</th>
+										<th scope="col">{text.reportTies}</th>
+										<th scope="col">{text.reportMissing}</th>
+									</tr>
+								</thead>
+								<tbody>
+									{sensitivityRows.map((row) => (
+										<tr key={`sensitivity-${row.index}`}>
+											<th scope="row">{letters[row.index] ?? "?"}</th>
+											{row.scores.map((score, at) => (
+												<td
+													key={`sensitivity-${row.index}-${sensitivityLabel(
+														sensitivityWeights[at],
+													)}`}
+												>
+													{score === null || row.ranks[at] === null
+														? "—"
+														: fill(text.reportCell, {
+																score: number(score, 1),
+																rank: number(row.ranks[at]),
+															})}
+												</td>
+											))}
+											<td>{number(row.wins)}</td>
+											<td>
+												{row.range === null
+													? "—"
+													: row.best === row.worst
+														? number(row.best)
+														: fill(text.reportRankRange, {
+																best: number(row.best),
+																worst: number(row.worst),
+															})}
+											</td>
+											<td>{row.stable ? text.reportYes : text.reportNo}</td>
+											<td>{number(row.ties)}</td>
+											<td>{number(row.missing)}</td>
+										</tr>
+									))}
+								</tbody>
+							</table>
+						</div>
+					) : (
+						<p className="hue-hint">{text.reportNoCompare}</p>
+					)}
+
+					<h3>{text.scoreNote}</h3>
+					<p className="hue-hint">{text.scoreNoteValue}</p>
+
+					<h3>{text.reportFormulas}</h3>
+					<ul className="study-compare-limits">
+						{text.formulas.map((formula) => (
+							<li key={formula}>{formula}</li>
+						))}
+					</ul>
+
+					<h3>{text.reportField}</h3>
+					<ul className="study-compare-limits">
+						{text.fieldChecks.map((check) => (
+							<li key={check}>{check}</li>
+						))}
+					</ul>
+
+					<h3>{text.reportSources}</h3>
+					<ul className="study-compare-limits">
+						{reportSources.map((source) => (
+							<li key={source.url}>
+								<a href={source.url} target="_blank" rel="noopener noreferrer">
+									{source.label}
+								</a>
+								{" — "}
+								{source.license}
+							</li>
+						))}
+					</ul>
+					<p className="hue-hint">{text.reportNoBasemap}</p>
+				</section>
+			</div>
 		</>
 	);
 }
+
 /* ------------------------------------------------------------------ helpers */
 
 type Copy = (typeof copy)[keyof typeof copy];
@@ -2524,14 +4565,17 @@ function gapReason(reason: string, text: Copy): string | null {
 	return null;
 }
 
-function scenarioCell(
-	readout: FinanceReadout,
-	pass: string,
-	fail: (orders: number) => string,
+function formatScenarioCell(
+	cell: ScenarioEvaluationCell,
+	text: Copy,
+	number: (value: number | null, digits?: number) => string,
+	fill: (template: string, values: Record<string, string>) => string,
 ): string {
-	if (readout.breakEvenPerDay === null) return "—";
-	const surplusOrders = readout.input.orders - readout.breakEvenPerDay;
-	return surplusOrders >= 0 ? pass : fail(-surplusOrders);
+	if (cell.status === "blank") return text.scenarioBlank;
+	if (cell.status === "invalid") return text.scenarioInvalid;
+	if (cell.status !== "ready" || cell.breaksEven === null) return "—";
+	if (cell.breaksEven) return text.scenarioPass;
+	return fill(text.scenarioFail, { orders: number(cell.shortfallPerDay) });
 }
 
 function reversalRent(

@@ -4,8 +4,241 @@
 
 .study-compare {
 	display: grid;
-	gap: 1.25rem;
+	gap: 1.125rem;
 	min-inline-size: 0;
+	max-inline-size: 100%;
+}
+
+/* ======================================================== P0.4 Verdict Card */
+.study-compare-verdict {
+	display: grid;
+	gap: 0.55rem;
+	padding: 0.9rem 1rem;
+	border: 1px solid var(--lane-rule-strong);
+	border-inline-start: 4px solid var(--accent-teal-deep, #174b68);
+	border-radius: 0.625rem;
+	background: var(--lane-card, #fff);
+	min-inline-size: 0;
+}
+
+.study-compare-verdict[data-verdict-state="roads-unloaded"],
+.study-compare-verdict[data-verdict-state="invalid-weights"] {
+	border-inline-start-color: #b45309;
+}
+
+.study-compare-verdict[data-verdict-state="tie"] {
+	border-inline-start-color: #6b7280;
+}
+
+.study-compare-verdict-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.375rem 0.75rem;
+}
+
+.study-compare-verdict-badge {
+	display: inline-flex;
+	align-items: center;
+	padding: 0.15rem 0.55rem;
+	border-radius: 999px;
+	background: #e6f0f5;
+	color: #123c54;
+	font-size: 0.75rem;
+	font-weight: 700;
+}
+
+.study-compare-verdict-meta {
+	color: var(--lane-ink-2);
+	font-size: 0.78rem;
+	font-variant-numeric: tabular-nums;
+}
+
+.study-compare-verdict-title {
+	margin: 0;
+	font-size: clamp(1.05rem, 1.4vw, 1.25rem);
+	line-height: 1.3;
+}
+
+.study-compare-verdict-bullets {
+	display: grid;
+	gap: 0.25rem;
+	margin: 0;
+	padding-inline-start: 1.15rem;
+	font-size: 0.875rem;
+	line-height: 1.45;
+}
+
+.study-compare-verdict-caveat,
+.study-compare-verdict-slot {
+	margin: 0;
+}
+
+.hue-study a.study-compare-cta-link,
+.study-compare-cta-link {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-block-size: 2.1rem;
+	padding: 0.35rem 0.75rem;
+	border: 1px solid var(--accent-teal-deep, #174b68);
+	border-radius: 0.45rem;
+	background: var(--accent-teal-deep, #174b68);
+	color: #fff;
+	font-size: 0.8125rem;
+	font-weight: 600;
+	text-decoration: none;
+}
+
+.study-compare-cta-link:hover {
+	filter: brightness(1.08);
+}
+
+.study-compare-undo-bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem;
+	padding: 0.5rem 0.75rem;
+	border: 1px solid #f59e0b;
+	border-radius: 0.45rem;
+	background: #fffbeb;
+	color: #78350f;
+	font-size: 0.8125rem;
+}
+
+/* =================================================== P1.2 Compact Toolbar */
+.study-compare-toolbar {
+	display: grid;
+	gap: 0.65rem;
+	padding: 0.75rem 0.9rem;
+	border: 1px solid var(--lane-rule);
+	border-radius: 0.625rem;
+	background: var(--lane-card, #fff);
+	min-inline-size: 0;
+}
+
+.study-compare-toolbar-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem 0.85rem;
+	min-inline-size: 0;
+}
+
+.study-compare-inline-field {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.4rem;
+	font-size: 0.8125rem;
+	font-weight: 600;
+	min-inline-size: 0;
+}
+
+.study-compare-inline-field > select {
+	padding: 0.3rem 0.5rem;
+	max-inline-size: 100%;
+}
+
+.study-compare-segmented {
+	display: inline-flex;
+	flex-wrap: wrap;
+	gap: 0.25rem;
+	min-inline-size: 0;
+}
+
+.study-compare-walking-note {
+	margin: 0;
+}
+
+.study-compare-drawer {
+	border-block-start: 1px solid var(--lane-rule);
+	padding-block-start: 0.5rem;
+	min-inline-size: 0;
+}
+
+.study-compare-drawer > summary {
+	cursor: pointer;
+	color: var(--lane-ink-2);
+	font-size: 0.8125rem;
+	font-weight: 700;
+}
+
+.study-compare-drawer-grid {
+	display: grid;
+	gap: 0.85rem;
+	grid-template-columns: minmax(0, 1fr);
+	margin-block-start: 0.5rem;
+}
+
+@media (min-width: 56rem) {
+	.study-compare-drawer-grid {
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+	}
+}
+
+.study-compare-anchor-check {
+	padding: 0.25rem 0.4rem;
+	border-radius: 0.35rem;
+	background: #f0f9ff;
+	color: #0c4a6e;
+}
+
+/* =============================================== Map Stage & Mobile Switcher */
+.study-compare-stage {
+	display: grid;
+	gap: 0.55rem;
+	min-inline-size: 0;
+}
+
+.study-compare-pair-bar,
+.study-compare-mobile-switcher {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.375rem 0.5rem;
+	font-size: 0.8125rem;
+	font-weight: 600;
+	color: var(--lane-ink-2);
+}
+
+.study-compare-mobile-stage {
+	display: grid;
+	gap: 0.65rem;
+	min-inline-size: 0;
+}
+
+.study-compare-mobile-diff {
+	display: grid;
+	gap: 0.4rem;
+	grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+}
+
+.study-compare-mobile-chip {
+	display: grid;
+	gap: 0.1rem;
+	padding: 0.45rem 0.6rem;
+	border: 1px solid var(--lane-rule);
+	border-radius: 0.45rem;
+	background: var(--lane-card, #fff);
+	font-size: 0.78rem;
+}
+
+.study-compare-mobile-chip.is-leader {
+	border-color: var(--accent-teal-deep, #174b68);
+	background: #f0f7fa;
+}
+
+.study-compare-map-badge {
+	margin: 0;
+	padding: 0.3rem 0.55rem;
+	border-block-start: 1px solid var(--lane-rule);
+	background: #f0f9ff;
+	color: #0c4a6e;
+	font-size: 0.75rem;
 }
 
 /* Two frames of the same size keep one circle the same size on screen. */
@@ -20,6 +253,224 @@
 	.study-compare-maps {
 		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 	}
+	.study-compare-maps.is-mobile-single {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+/* =================================================== P1.2 Grouped Tabs */
+.study-compare-tabs-shell {
+	display: grid;
+	gap: 0.75rem;
+	min-inline-size: 0;
+}
+
+.study-compare-tabs {
+	display: flex;
+	flex-wrap: nowrap;
+	gap: 0.35rem;
+	overflow-x: auto;
+	padding-block-end: 0.35rem;
+	border-block-end: 1px solid var(--lane-rule-strong);
+	max-inline-size: 100%;
+	scrollbar-width: thin;
+}
+
+.study-compare-tabs > button[role="tab"] {
+	flex: 0 0 auto;
+	white-space: nowrap;
+	padding: 0.45rem 0.85rem;
+	border: 1px solid var(--lane-rule);
+	border-radius: 0.45rem 0.45rem 0 0;
+	background: var(--lane-surface, #f7f5ef);
+	color: var(--lane-ink-2);
+	font-size: 0.84rem;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.study-compare-tabs > button[role="tab"][aria-selected="true"] {
+	border-color: var(--accent-teal-deep, #174b68);
+	background: var(--accent-teal-deep, #174b68);
+	color: #fff;
+}
+
+.study-compare-tabs > button[role="tab"]:focus-visible {
+	outline: 2px solid var(--accent-teal-deep, #174b68);
+	outline-offset: 2px;
+}
+
+.study-compare-tabpanel {
+	display: grid;
+	gap: 1rem;
+	min-inline-size: 0;
+}
+
+.study-compare-tabpanel[hidden] {
+	display: none;
+}
+
+/* =========================================== P0.2 Explainability & P1.1 Matrix */
+.study-compare-section-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem;
+}
+
+.study-compare-why-body {
+	display: grid;
+	gap: 0.75rem;
+	min-inline-size: 0;
+}
+
+.study-compare-ward-box {
+	display: grid;
+	gap: 0.45rem;
+	padding: 0.75rem 0.85rem;
+	border: 1px solid var(--lane-rule);
+	border-radius: 0.5rem;
+	background: var(--lane-surface, #f7f5ef);
+}
+
+.study-compare-shared-wards {
+	margin: 0;
+	font-size: 0.84rem;
+}
+
+.study-compare-ward-list {
+	display: grid;
+	gap: 0.4rem;
+	margin: 0;
+	padding-inline-start: 1.1rem;
+	font-size: 0.8125rem;
+}
+
+.study-compare-matrix-summary {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.4rem;
+	margin-block-end: 0.4rem;
+}
+
+.study-compare-chip {
+	display: inline-flex;
+	align-items: center;
+	padding: 0.2rem 0.55rem;
+	border: 1px solid var(--lane-rule);
+	border-radius: 999px;
+	background: var(--lane-surface, #f7f5ef);
+	font-size: 0.78rem;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+}
+
+.study-compare-matrix td {
+	padding: 0.25rem;
+}
+
+.study-compare-matrix-cell {
+	inline-size: 100%;
+	min-inline-size: 5.5rem;
+	padding: 0.35rem 0.45rem;
+	border: 1px solid var(--lane-rule);
+	border-radius: 0.35rem;
+	background: var(--lane-card, #fff);
+	color: var(--lane-ink);
+	font-size: 0.78rem;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	text-align: center;
+	cursor: pointer;
+}
+
+.study-compare-matrix-cell.is-lead {
+	background: #f0f7fa;
+	border-color: #93c5d8;
+}
+
+.study-compare-matrix-cell.is-tie {
+	background: #f3f4f6;
+	border-color: #cbd5e1;
+}
+
+.study-compare-matrix-cell.is-missing,
+.study-compare-matrix-cell.is-uncomparable {
+	background: #f8fafc;
+	color: var(--lane-ink-3);
+	cursor: not-allowed;
+}
+
+.study-compare-matrix-cell.is-active {
+	border-color: var(--accent-teal-deep, #174b68);
+	box-shadow: inset 0 0 0 2px var(--accent-teal-deep, #174b68);
+	font-weight: 700;
+}
+
+/* ======================================= P1.3 Thresholds, Cash Flow & Risks */
+.study-compare-threshold,
+.study-compare-cashflow {
+	display: grid;
+	gap: 0.55rem;
+	margin-block-start: 1rem;
+	padding: 0.85rem;
+	border: 1px solid var(--lane-rule);
+	border-radius: 0.5rem;
+	background: var(--lane-surface, #f7f5ef);
+	min-inline-size: 0;
+}
+
+.study-compare-threshold-list,
+.study-compare-risk-grid {
+	display: grid;
+	gap: 0.65rem;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+}
+
+.study-compare-threshold-card,
+.study-compare-risk-card {
+	display: grid;
+	gap: 0.35rem;
+	padding: 0.65rem 0.75rem;
+	border: 1px solid var(--lane-rule);
+	border-radius: 0.45rem;
+	background: var(--lane-card, #fff);
+}
+
+.study-compare-threshold-card h4,
+.study-compare-risk-card h3 {
+	margin: 0;
+	font-size: 0.875rem;
+}
+
+.study-compare-threshold-bullets {
+	display: grid;
+	gap: 0.25rem;
+	margin: 0;
+	padding-inline-start: 1.1rem;
+	font-size: 0.8125rem;
+}
+
+.study-compare-warning-line {
+	color: #9a3412;
+	font-weight: 600;
+}
+
+.hue-chart-zero-line {
+	stroke: #64748b;
+	stroke-width: 1.25;
+}
+
+.sr-only {
+	position: absolute;
+	inline-size: 1px;
+	block-size: 1px;
+	padding: 0;
+	margin: -1px;
+	overflow: hidden;
+	clip: rect(0, 0, 0, 0);
+	white-space: nowrap;
+	border: 0;
 }
 
 .study-compare-pane {
@@ -400,16 +851,24 @@
 @media (max-width: 64rem) {
 	.hue-study .study-compare-engine-toggle > button,
 	.hue-study .ol-compare-toolbar button,
-	.hue-study .ol-compare-status button {
-		min-block-size: 2.75rem;
+	.hue-study .ol-compare-status button,
+	.hue-study .study-compare-tabs > button[role="tab"] {
+		min-block-size: 2.5rem;
 		padding: 0.35rem 0.65rem;
 	}
 }
 
 @media print {
 	.study-compare .study-compare-noprint,
-	.study-compare .hue-compare-noprint {
+	.study-compare .hue-compare-noprint,
+	.study-compare .study-compare-tabs,
+	.study-compare .study-compare-toolbar,
+	.study-compare .study-compare-stage {
 		display: none;
+	}
+
+	.study-compare .study-compare-tabpanel.hue-compare-report-panel[hidden] {
+		display: grid;
 	}
 
 	.study-compare {
