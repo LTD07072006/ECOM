@@ -14,7 +14,12 @@
 
 import { formatNumber } from "../../../lib/i18n";
 import type { Locale } from "../../../lib/i18n/locale";
-import { formatDecimal, formatDms } from "../coordinates";
+import {
+	formatDecimal,
+	formatDms,
+	formatUtm,
+	formatWgs84,
+} from "../coordinates";
 import type { Data } from "../model";
 import type { Coordinates } from "../points";
 import { wardCodesAt } from "../radius-focus";
@@ -59,6 +64,16 @@ export function formatPointDD(point: Coordinates, digits = 6): string {
 
 export function formatPointDMS(point: Coordinates): string {
 	return formatDms(point.lon, point.lat).replace(", ", " ");
+}
+
+/** Projected UTM Zone 48N (EPSG:32648) metres, or `—` when outside zone bounds. */
+export function formatPointUTM(point: Coordinates): string {
+	return formatUtm(point.lon, point.lat);
+}
+
+/** Explicit WGS84 decimal degrees with hemisphere letters, preserving source precision. */
+export function formatPointWGS84(point: Coordinates, digits = 6): string {
+	return formatWgs84(point.lon, point.lat, digits);
 }
 
 /** The published ward holding the point, with its own figures. */

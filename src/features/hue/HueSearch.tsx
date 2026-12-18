@@ -1,9 +1,16 @@
 "use client";
 
+import "../../app/styles/hue-coordinates.css";
 import "../../app/styles/hue-search.css";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocale } from "../../lib/i18n/provider";
-import { formatLatLng } from "./coordinates";
+import {
+	formatDms,
+	formatLatLng,
+	formatUtm,
+	formatWgs84,
+	nudgeCoordinates,
+} from "./coordinates";
 import {
 	coordinateJump,
 	formatJumpDistance,
@@ -40,7 +47,7 @@ const vi = {
 	label: "Tìm không phân biệt dấu và hoa thường",
 	// Short enough to fit the pill at 1366 px in either language.
 	placeholder: "Phú Xuân, 19753, cà phê",
-	hint: "Tìm theo tên, mã hành chính, loại hình, địa chỉ hoặc tọa độ.",
+	hint: "Tìm theo tên, mã hành chính, loại hình, địa chỉ hoặc tọa độ (DD, DMS, UTM 48N, WGS84).",
 	chipsLabel: "Lọc nhanh trên bản đồ",
 	resultsLabel: "Kết quả tìm kiếm",
 	total: (shown: string, total: string, page: string, pages: string) =>
@@ -86,13 +93,23 @@ const vi = {
 	jumpNearest: "5 địa điểm và 5 cơ sở gần nhất, cách bao nhiêu mét:",
 	jumpReady:
 		"Đã ghim tọa độ. Nhấn Enter để trở lại ghim hoặc chọn một điểm gần đó.",
+	jumpCopyFormat: (label: string) => `Sao chép ${label}`,
+	jumpFinetune: "Tinh chỉnh vị trí ghim",
+	jumpStepGroup: "Bước dịch ghim (mét)",
+	jumpStepLabel: (meters: number) => `Bước ${meters} mét`,
+	jumpNudgeNorth: (meters: number) => `Dịch ghim lên Bắc ${meters} m`,
+	jumpNudgeSouth: (meters: number) => `Dịch ghim xuống Nam ${meters} m`,
+	jumpNudgeWest: (meters: number) => `Dịch ghim sang Tây ${meters} m`,
+	jumpNudgeEast: (meters: number) => `Dịch ghim sang Đông ${meters} m`,
+	invalidCoordinate:
+		"Tọa độ không hợp lệ. Nhập DD (vĩ độ, kinh độ), DMS, UTM 48N hoặc WGS84.",
 };
 
 const en: typeof vi = {
 	title: "Find a ward, street or place",
 	label: "Search ignores accents and letter case",
 	placeholder: "Phú Xuân, 19753, coffee",
-	hint: "Search by name, administrative code, class, address or coordinate.",
+	hint: "Search by name, administrative code, class, address or coordinate (DD, DMS, UTM 48N, WGS84).",
 	chipsLabel: "Quick filters on the map",
 	resultsLabel: "Search results",
 	total: (shown: string, total: string, page: string, pages: string) =>
@@ -138,6 +155,16 @@ const en: typeof vi = {
 	jumpNearest: "The five nearest places and business sites, in metres:",
 	jumpReady:
 		"Coordinate pinned. Press Enter to return to the pin or choose a nearby place.",
+	jumpCopyFormat: (label: string) => `Copy ${label}`,
+	jumpFinetune: "Fine-tune pinned coordinate",
+	jumpStepGroup: "Pin nudge step (metres)",
+	jumpStepLabel: (meters: number) => `${meters} metre step`,
+	jumpNudgeNorth: (meters: number) => `Nudge pin north ${meters} m`,
+	jumpNudgeSouth: (meters: number) => `Nudge pin south ${meters} m`,
+	jumpNudgeWest: (meters: number) => `Nudge pin west ${meters} m`,
+	jumpNudgeEast: (meters: number) => `Nudge pin east ${meters} m`,
+	invalidCoordinate:
+		"Invalid coordinates. Enter DD (lat, lng), DMS, UTM 48N or WGS84.",
 };
 
 const copy: Record<"vi" | "en", typeof vi> = { vi, en };
@@ -162,6 +189,8 @@ export type HueSearchProps = {
 	 * and the ward it lands in.
 	 */
 	onJump?: (point: Coordinates | null) => void;
+	/** Optional callback emitting `[lng, lat]` when the user nudges a jumped pin. */
+	onJumpAdjust?: (next: [number, number]) => void;
 	jumpData?: Data;
 };
 
@@ -184,6 +213,7 @@ export function HueSearch({
 	onFilter,
 	showChips = true,
 	onJump,
+	onJumpAdjust,
 	jumpData = data,
 }: HueSearchProps) {
 	const locale = useLocale();
@@ -228,6 +258,7 @@ export function HueSearch({
 		);
 	}, [onJump, jumpLon, jumpLat]);
 	const [copied, setCopied] = useState<string | null>(null);
+	const [jumpStep, setJumpStep] = useState<5 | 20 | 100>(20);
 	useEffect(() => {
 		if (!copied) return;
 		const timer = setTimeout(() => setCopied(null), 1600);
@@ -242,6 +273,26 @@ export function HueSearch({
 			() => undefined,
 		);
 	}, []);
+
+	const nudgeJump = useCallback(
+		(northMeters: number, eastMeters: number) => {
+			if (!jump) return;
+			const [nextLon, nextLat] = nudgeCoordinates(
+				jump.point.lon,
+				jump.point.lat,
+				northMeters,
+				eastMeters,
+			);
+			const nextQuery = formatLatLng(nextLon, nextLat, 6);
+			setQuery(nextQuery);
+			setPage(1);
+			setActive(-1);
+			const recomputed = coordinateJump(jumpData, nextQuery);
+			onJumpAdjust?.([nextLon, nextLat]);
+			if (recomputed?.inside) onJump?.(recomputed.point);
+		},
+		[jump, jumpData, onJump, onJumpAdjust],
+	);
 
 	// A chip only ever searches points, so the 30 444-road index stays unbuilt
 	// while one is pressed.
@@ -594,6 +645,45 @@ export function HueSearch({
 								{formatLatLng(jump.point.lon, jump.point.lat)}
 							</span>
 						</p>
+						<dl className="hue-jump-formats">
+							{(
+								[
+									{
+										label: "DD",
+										value: formatLatLng(jump.point.lon, jump.point.lat, 6),
+									},
+									{
+										label: "DMS",
+										value: formatDms(jump.point.lon, jump.point.lat),
+									},
+									{
+										label: "UTM 48N",
+										value: formatUtm(jump.point.lon, jump.point.lat),
+									},
+									{
+										label: "WGS84",
+										value: formatWgs84(jump.point.lon, jump.point.lat, 6),
+									},
+								] as const
+							).map((item) => (
+								<div className="hue-jump-format-row" key={item.label}>
+									<dt className="hue-jump-format-label">{item.label}</dt>
+									<dd className="hue-jump-format-dd">
+										<code className="hue-jump-format-value">{item.value}</code>
+										<button
+											type="button"
+											className="hue-jump-copy"
+											disabled={item.value === "—"}
+											data-copied={copied === item.value ? "true" : undefined}
+											aria-label={t.jumpCopyFormat(item.label)}
+											onClick={() => copyCoords(item.value)}
+										>
+											{item.label}
+										</button>
+									</dd>
+								</div>
+							))}
+						</dl>
 						{jump.inside ? (
 							<>
 								<p className="hue-jump-ward">
@@ -601,14 +691,76 @@ export function HueSearch({
 										? t.jumpWard(jump.wardName, jump.wardCode)
 										: t.jumpNoWard}
 								</p>
-								<button
-									type="button"
-									className="hue-jump-go"
-									disabled={!onJump}
-									onClick={() => onJump?.(jump.point)}
-								>
-									{t.jumpGo}
-								</button>
+								<div className="hue-jump-actions">
+									<button
+										type="button"
+										className="hue-jump-go"
+										disabled={!onJump}
+										onClick={() => onJump?.(jump.point)}
+									>
+										{t.jumpGo}
+									</button>
+								</div>
+								{onJumpAdjust || onJump ? (
+									<div
+										className="hue-jump-finetune"
+										role="group"
+										aria-label={t.jumpFinetune}
+									>
+										<div
+											className="hue-jump-steps"
+											role="group"
+											aria-label={t.jumpStepGroup}
+										>
+											{([5, 20, 100] as const).map((meters) => (
+												<button
+													key={meters}
+													type="button"
+													className="hue-jump-step"
+													aria-pressed={jumpStep === meters}
+													aria-label={t.jumpStepLabel(meters)}
+													onClick={() => setJumpStep(meters)}
+												>
+													{meters}m
+												</button>
+											))}
+										</div>
+										<div className="hue-jump-nudges">
+											<button
+												type="button"
+												className="hue-jump-nudge"
+												aria-label={t.jumpNudgeNorth(jumpStep)}
+												onClick={() => nudgeJump(jumpStep, 0)}
+											>
+												N
+											</button>
+											<button
+												type="button"
+												className="hue-jump-nudge"
+												aria-label={t.jumpNudgeSouth(jumpStep)}
+												onClick={() => nudgeJump(-jumpStep, 0)}
+											>
+												S
+											</button>
+											<button
+												type="button"
+												className="hue-jump-nudge"
+												aria-label={t.jumpNudgeWest(jumpStep)}
+												onClick={() => nudgeJump(0, -jumpStep)}
+											>
+												W
+											</button>
+											<button
+												type="button"
+												className="hue-jump-nudge"
+												aria-label={t.jumpNudgeEast(jumpStep)}
+												onClick={() => nudgeJump(0, jumpStep)}
+											>
+												E
+											</button>
+										</div>
+									</div>
+								) : null}
 								{jump.neighbours.length ? (
 									<>
 										<p className="hue-jump-lead">{t.jumpNearest}</p>
@@ -642,6 +794,9 @@ export function HueSearch({
 						) : (
 							<p className="hue-jump-outside">{t.jumpOutsideDetail}</p>
 						)}
+						<span className="hue-search-sr" role="status">
+							{copied ? t.copied : ""}
+						</span>
 					</div>
 				) : null}
 				<p className="hue-search-status" id="hue-search-status" role="status">
@@ -656,10 +811,10 @@ export function HueSearch({
 							? jump.inside
 								? t.jumpReady
 								: t.jumpOutside
-							: /^\s*[+-]?\d+[.°].*[,°]/.test(query)
-								? locale === "vi"
-									? "Tọa độ không hợp lệ. Nhập vĩ độ, kinh độ hoặc DMS."
-									: "Invalid coordinates. Enter latitude, longitude or DMS."
+							: /^\s*(?:[+-]?\d+[.°].*[,°]|(?:utm\s+|48\s*[npq]\b|wgs\s*-?\s*84\b|epsg\s*:))/i.test(
+										query,
+									)
+								? t.invalidCoordinate
 								: opened
 									? t.noResults
 									: t.idle}

@@ -10,9 +10,38 @@
  * - every output here is plain ASCII digits and a dot, because the text is
  *   pasted into another map.
  */
+import proj4 from "proj4";
+
 export type CoordinateAxis = "lat" | "lon";
+
+export type UtmCoordinate = {
+	zone: 48;
+	hemisphere: "N";
+	easting: number;
+	northing: number;
+	epsg: "EPSG:32648";
+};
+
 /** One component of a typed pair, before the two are put in their places. */
 type Component = { value: number; axis?: CoordinateAxis };
+
+const UTM_48N_EPSG = "EPSG:32648" as const;
+const UTM_48N_DEF = "+proj=utm +zone=48 +datum=WGS84 +units=m +no_defs";
+const WGS84_EPSG = "EPSG:4326" as const;
+
+proj4.defs(UTM_48N_EPSG, UTM_48N_DEF);
+const wgs84ToUtm48N = proj4(WGS84_EPSG, UTM_48N_EPSG);
+
+/** Reasonable UTM Zone 48N meter bounds covering Central Vietnam and adjacent longitudes. */
+const utmMinEasting = 100_000;
+const utmMaxEasting = 900_000;
+const utmMinNorthing = 0;
+const utmMaxNorthing = 10_000_000;
+
+/** WGS84 ellipsoid parameters for accurate geodesic meter offsets. */
+const wgs84SemiMajorM = 6_378_137.0;
+const wgs84Flattening = 1 / 298.257223563;
+const wgs84EccentricitySq = 2 * wgs84Flattening - wgs84Flattening ** 2;
 
 /** Anything too long to be a coordinate pair is rejected before any parsing. */
 const maxLength = 96;
@@ -28,6 +57,22 @@ const ddToken = new RegExp(
 const dmsComponent = new RegExp(
 	String.raw`(${decimal})\s*°\s*(?:(${decimal})\s*'\s*)?(?:(${decimal})\s*"\s*)?([NSEWnsew])`,
 	"g",
+);
+
+/** Optional datum prefix before a WGS84 decimal or DMS pair. */
+const wgs84Prefix = /^(?:WGS\s*-?\s*84|EPSG\s*:\s*4326)\s*[:;,]?\s+/i;
+
+/**
+ * UTM Zone 48N / 48P / 48Q (EPSG:32648) meter pairs, e.g.:
+ * - `48N 775000 1822000`
+ * - `48P 775000 1822000`
+ * - `48N 775000 E, 1822000 N`
+ * - `UTM 48N 775000, 1822000`
+ * - `EPSG:32648 775000, 1822000`
+ */
+const utmZone48Pattern = new RegExp(
+	String.raw`^(?:(?:UTM\s+)?48\s*[NPQ]|EPSG\s*:\s*32648)\s*[:;,]?\s*(?:([EN])\s*)?(${decimal})\s*(?:m\s*)?([EN])?\s*(?:[,;/·]\s*|\s+)(?:([EN])\s*)?(${decimal})\s*(?:m\s*)?([EN])?$`,
+	"i",
 );
 
 /** The decimal places a value already carries, capped so float noise stays out. */
@@ -126,9 +171,95 @@ function readDd(text: string): [number, number] | null {
 }
 
 /**
+ * Projects a WGS84 longitude/latitude pair into UTM Zone 48N (EPSG:32648)
+ * metres. Returns null when the input is non-finite, outside WGS84 Northern
+ * Hemisphere UTM bounds, or projects outside reasonable Zone 48N easting/northing.
+ */
+export function toUtm48N(lon: number, lat: number): UtmCoordinate | null {
+	if (!validLongitude(lon) || !validLatitude(lat)) return null;
+	if (lat < 0 || lat > 84) return null;
+	try {
+		const [easting, northing] = wgs84ToUtm48N.forward([lon, lat]);
+		if (
+			!Number.isFinite(easting) ||
+			!Number.isFinite(northing) ||
+			easting < utmMinEasting ||
+			easting > utmMaxEasting ||
+			northing < utmMinNorthing ||
+			northing > utmMaxNorthing
+		)
+			return null;
+		return {
+			zone: 48,
+			hemisphere: "N",
+			easting,
+			northing,
+			epsg: UTM_48N_EPSG,
+		};
+	} catch {
+		return null;
+	}
+}
+
+/**
+ * Inverse-projects UTM Zone 48N (EPSG:32648) metres back to WGS84 `[lon, lat]`.
+ * Validates easting in `100000..900000` and northing in `0..10000000`.
+ */
+export function fromUtm48N(
+	easting: number,
+	northing: number,
+): [number, number] | null {
+	if (
+		!Number.isFinite(easting) ||
+		!Number.isFinite(northing) ||
+		easting < utmMinEasting ||
+		easting > utmMaxEasting ||
+		northing < utmMinNorthing ||
+		northing > utmMaxNorthing
+	)
+		return null;
+	try {
+		const [lon, lat] = wgs84ToUtm48N.inverse([easting, northing]);
+		if (!validLongitude(lon) || !validLatitude(lat)) return null;
+		return [lon, lat];
+	} catch {
+		return null;
+	}
+}
+
+function readUtm(text: string): [number, number] | null {
+	const match = utmZone48Pattern.exec(text);
+	if (!match) return null;
+	const [, leadA, rawA, trailA, leadB, rawB, trailB] = match;
+	if ((leadA && trailA) || (leadB && trailB)) return null;
+	const tagA = (leadA ?? trailA)?.toUpperCase();
+	const tagB = (leadB ?? trailB)?.toUpperCase();
+	const a = Number(rawA);
+	const b = Number(rawB);
+	if (!Number.isFinite(a) || !Number.isFinite(b)) return null;
+	let easting: number;
+	let northing: number;
+	if (!tagA && !tagB) {
+		easting = a;
+		northing = b;
+	} else if (tagA === "E" && tagB === "N") {
+		easting = a;
+		northing = b;
+	} else if (tagA === "N" && tagB === "E") {
+		easting = b;
+		northing = a;
+	} else {
+		return null;
+	}
+	return fromUtm48N(easting, northing);
+}
+
+/**
  * Reads one pasted pair and returns it in GeoJSON order, `[lng, lat]`, or null.
- * Accepts decimal degrees (`16.46419, 107.57525`) and degrees–minutes–seconds
- * (`16°27'51.1"N 107°34'30.9"E`) anywhere on Earth, with either prime style.
+ * Accepts decimal degrees (`16.46419, 107.57525`), degrees–minutes–seconds
+ * (`16°27'51.1"N 107°34'30.9"E`), WGS84-prefixed pairs
+ * (`WGS84 16.4637°N, 107.5909°E`), and UTM Zone 48N/48P pairs
+ * (`48N 775000 E, 1822000 N`) with either prime style.
  */
 export function parseCoordinates(text: string): [number, number] | null {
 	const clean = text
@@ -139,7 +270,11 @@ export function parseCoordinates(text: string): [number, number] | null {
 		.replace(/''/g, '"')
 		.trim();
 	if (!clean || clean.length > maxLength) return null;
-	return readDms(clean) ?? readDd(clean);
+	const utm = readUtm(clean);
+	if (utm) return utm;
+	const stripped = clean.replace(wgs84Prefix, "").trim();
+	if (!stripped) return null;
+	return readDms(stripped) ?? readDd(stripped);
 }
 
 /** `16.46419, 107.57525`: latitude first, keeping the source precision. */
@@ -195,4 +330,72 @@ function dmsComponentText(value: number, axis: CoordinateAxis): string {
 /** `16°27'51.1"N, 107°34'30.9"E`: the form other tools paste back in. */
 export function formatDms(lon: number, lat: number): string {
 	return `${dmsComponentText(lat, "lat")}, ${dmsComponentText(lon, "lon")}`;
+}
+
+/**
+ * `48N 776636 E, 1822002 N`: UTM Zone 48N (EPSG:32648) in plain ASCII digits,
+ * rounded to nearest metre by default (or `decimals` decimal places), clear and
+ * copyable back into `parseCoordinates`.
+ */
+export function formatUtm(lon: number, lat: number, decimals = 0): string {
+	const utm = toUtm48N(lon, lat);
+	if (!utm) return "—";
+	const places = Math.max(0, Math.min(3, Math.floor(decimals)));
+	const easting =
+		places === 0
+			? String(Math.round(utm.easting))
+			: utm.easting.toFixed(places);
+	const northing =
+		places === 0
+			? String(Math.round(utm.northing))
+			: utm.northing.toFixed(places);
+	return `${utm.zone}${utm.hemisphere} ${easting} E, ${northing} N`;
+}
+
+/**
+ * `WGS84 16.463700°N, 107.590900°E`: explicit WGS84 datum label with plain
+ * ASCII digits, keeping the source's full published precision.
+ */
+export function formatWgs84(lon: number, lat: number, minimum = 6): string {
+	if (!validLongitude(lon) || !validLatitude(lat)) return "—";
+	const latPole = lat < 0 ? "S" : "N";
+	const lonPole = lon < 0 ? "W" : "E";
+	return `WGS84 ${printDecimal(Math.abs(lat), minimum)}°${latPole}, ${printDecimal(Math.abs(lon), minimum)}°${lonPole}`;
+}
+
+/**
+ * Offsets a WGS84 coordinate by `northMeters` and `eastMeters` along the WGS84
+ * ellipsoid (using meridional and prime-vertical radii of curvature), returning
+ * `[newLon, newLat]` rounded cleanly to 7 decimal places.
+ */
+export function nudgeCoordinates(
+	lon: number,
+	lat: number,
+	northMeters: number,
+	eastMeters: number,
+): [number, number] {
+	if (
+		!validLongitude(lon) ||
+		!validLatitude(lat) ||
+		!Number.isFinite(northMeters) ||
+		!Number.isFinite(eastMeters)
+	)
+		return [lon, lat];
+	const latRad = (lat * Math.PI) / 180;
+	const sinLat = Math.sin(latRad);
+	const cosLat = Math.cos(latRad);
+	const denom = 1 - wgs84EccentricitySq * sinLat * sinLat;
+	const meridionalRadius =
+		(wgs84SemiMajorM * (1 - wgs84EccentricitySq)) / (denom * Math.sqrt(denom));
+	const primeVerticalRadius = wgs84SemiMajorM / Math.sqrt(denom);
+	const deltaLat = (northMeters / meridionalRadius) * (180 / Math.PI);
+	const deltaLon =
+		Math.abs(cosLat) > 1e-12
+			? (eastMeters / (primeVerticalRadius * cosLat)) * (180 / Math.PI)
+			: 0;
+	const nextLat = Math.max(-90, Math.min(90, lat + deltaLat));
+	const rawLon = lon + deltaLon;
+	const nextLon =
+		rawLon > 180 ? rawLon - 360 : rawLon < -180 ? rawLon + 360 : rawLon;
+	return [Number(nextLon.toFixed(7)) || 0, Number(nextLat.toFixed(7)) || 0];
 }
