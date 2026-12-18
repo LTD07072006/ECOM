@@ -191,6 +191,8 @@ export type HueSearchProps = {
 	onJump?: (point: Coordinates | null) => void;
 	/** Optional callback emitting `[lng, lat]` when the user nudges a jumped pin. */
 	onJumpAdjust?: (next: [number, number]) => void;
+	/** Optional externally updated jump point (e.g. from dragging the map marker). */
+	externalJumpPoint?: Coordinates | null;
 	jumpData?: Data;
 };
 
@@ -214,6 +216,7 @@ export function HueSearch({
 	showChips = true,
 	onJump,
 	onJumpAdjust,
+	externalJumpPoint,
 	jumpData = data,
 }: HueSearchProps) {
 	const locale = useLocale();
@@ -250,6 +253,24 @@ export function HueSearch({
 
 	const jumpLon = jump?.inside ? jump.point.lon : null;
 	const jumpLat = jump?.inside ? jump.point.lat : null;
+	useEffect(() => {
+		if (!externalJumpPoint) return;
+		const nextText = formatLatLng(
+			externalJumpPoint.lon,
+			externalJumpPoint.lat,
+			6,
+		);
+		setQuery((current) => {
+			const parsed = coordinateJump(jumpData, current);
+			if (
+				parsed?.inside &&
+				Math.abs(parsed.point.lon - externalJumpPoint.lon) < 1e-7 &&
+				Math.abs(parsed.point.lat - externalJumpPoint.lat) < 1e-7
+			)
+				return current;
+			return nextText;
+		});
+	}, [externalJumpPoint, jumpData]);
 	useEffect(() => {
 		onJump?.(
 			jumpLon !== null && jumpLat !== null

@@ -31,7 +31,12 @@ import { HueTools } from "./HueTools";
 import { filterCompanyKind, filterPoiGroup } from "./hue-analytics";
 import type { HueMapMode } from "./hue-basemap";
 import { HueDetailPanel } from "./hue-detail-panel";
-import { drawJumpPin } from "./hue-jump-pin";
+import {
+	createDraggableJumpPin,
+	type DraggableJumpPinHandle,
+	drawJumpPin,
+	type JumpPinMarkerSdk,
+} from "./hue-jump-pin";
 import {
 	drawHueRoute,
 	type HueRouteLine,
@@ -287,6 +292,12 @@ export function HueWorkspace({
 	const [map, setMap] = useState<WemapMap | null>(null);
 	// §4.4: the point a pasted coordinate landed on. Never stored, never shared.
 	const [jumpPoint, setJumpPoint] = useState<Coordinates | null>(null);
+	const [draggedJumpPoint, setDraggedJumpPoint] = useState<Coordinates | null>(
+		null,
+	);
+	const skipJumpFly = useRef(false);
+	const jumpPinHandle = useRef<DraggableJumpPinHandle | null>(null);
+	const jumpPinMap = useRef<WemapMap | null>(null);
 	const [privateCamera, setPrivateCamera] = useState(false);
 	// The frame is sized from the chrome that actually sits above it: a measured
 	// top beats a rem guess, so no part of the canvas hangs below the fold.
@@ -370,10 +381,24 @@ export function HueWorkspace({
 		drawHueRoute(map, routeLine);
 	}, [map, routeLine]);
 	useEffect(() => () => removeHueRoute(map), [map]);
-	// One temporary pin for the last pasted coordinate; the next paste replaces it.
+	// One temporary draggable pin for the last pasted coordinate; dragging it
+	// updates the live coordinate readout, ward and nearby POIs without re-flying.
 	useEffect(() => {
 		drawJumpPin(map, jumpPoint);
-		if (map && jumpPoint)
+		if (!map || !jumpPoint) {
+			jumpPinHandle.current?.remove();
+			jumpPinHandle.current = null;
+			jumpPinMap.current = null;
+			return;
+		}
+		if (jumpPinMap.current && jumpPinMap.current !== map) {
+			jumpPinHandle.current?.remove();
+			jumpPinHandle.current = null;
+			jumpPinMap.current = null;
+		}
+		if (skipJumpFly.current) {
+			skipJumpFly.current = false;
+		} else {
 			map.flyTo({
 				center: [jumpPoint.lon, jumpPoint.lat],
 				zoom: Math.max(map.getZoom(), 15),
@@ -381,7 +406,46 @@ export function HueWorkspace({
 					? 0
 					: 650,
 			});
+		}
+		if (jumpPinHandle.current && jumpPinMap.current === map) {
+			jumpPinHandle.current.setPoint(jumpPoint);
+			return;
+		}
+		let cancelled = false;
+		const isMapLibre = map
+			.getCanvas?.()
+			?.classList.contains("maplibregl-canvas");
+		const loadSdk = isMapLibre ? import("maplibre-gl") : import("wemap-gl-js");
+		void loadSdk
+			.then((mod) => {
+				if (cancelled) return;
+				const sdk = mod as unknown as JumpPinMarkerSdk;
+				jumpPinMap.current = map;
+				jumpPinHandle.current = createDraggableJumpPin(
+					sdk,
+					map,
+					jumpPoint,
+					([lon, lat]) => {
+						skipJumpFly.current = true;
+						const next = { lon, lat };
+						setJumpPoint(next);
+						setDraggedJumpPoint(next);
+					},
+				);
+			})
+			.catch(() => undefined);
+		return () => {
+			cancelled = true;
+		};
 	}, [map, jumpPoint]);
+	useEffect(
+		() => () => {
+			jumpPinHandle.current?.remove();
+			jumpPinHandle.current = null;
+			jumpPinMap.current = null;
+		},
+		[],
+	);
 	// The renderer fits the city as soon as its boundaries land, so the circle is
 	// only framed once they are here; otherwise that later fit would win.
 	const territoryReady = Boolean(collections.city || collections.wards);
@@ -1277,6 +1341,7 @@ export function HueWorkspace({
 									visible={shown}
 									onSelect={selectFeature}
 									onJump={jumpTo}
+									externalJumpPoint={draggedJumpPoint}
 									jumpData={collections}
 									filter={field ? undefined : chips.filter}
 									onFilter={
