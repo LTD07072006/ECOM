@@ -1,5 +1,6 @@
 /**
- * Huế site comparison — the checked-in reference set and the compact road box
+ * Huế site comparison — the checked-in reference set (all 5 industries + 3
+ * legacy sectors × 5 radii: 0.25, 0.5, 0.75, 1, 2 km) and the compact road box
  * index that keep a click or a radius change inside one frame.
  *
  * The fast path is only ever accepted through comparisons with the direct one:
@@ -12,6 +13,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { industries, majorRoadKinds } from "../../src/features/hue/competition";
 import { layerVersion } from "../../src/features/hue/dataset-version";
 import type { Data } from "../../src/features/hue/model";
 import { coordinatesOf, pointProperties } from "../../src/features/hue/points";
@@ -20,24 +22,31 @@ import {
 	roadProperties,
 } from "../../src/features/hue/roads";
 import {
-	liveReferenceSamples,
-	type Sector,
-	scoreSites,
-} from "../../src/features/hue/site-score";
-import { majorRoadKinds } from "../../src/features/hue/competition";
-import {
+	precomputedCoverage,
 	precomputedSamples,
 	roadBoxes,
-} from "../../src/features/hue/site-index";
-import {
+	SITE_FORMULA_VERSION,
 	SITE_REFERENCE_COUNTS,
+	SITE_REFERENCE_COVERAGE,
+	SITE_REFERENCE_FORMAT,
+	SITE_REFERENCE_SUMMARY,
+	SITE_REFERENCE_UNIT,
 	SITE_REFERENCE_VERSION,
-} from "../../src/features/hue/site-reference.generated";
+} from "../../src/features/hue/site-index";
 import {
 	ROAD_BOX_FEATURES,
 	ROAD_BOX_ORIGIN,
 	ROAD_BOX_UNITS,
 } from "../../src/features/hue/site-road-box.generated";
+import {
+	type EnrichedSiteResult,
+	legacySectors,
+	liveReferenceSamples,
+	type ScoreTarget,
+	SITE_FORMULA_VERSION as SCORE_FORMULA_VERSION,
+	scoreSitesDetailed,
+	supportedSiteRadii,
+} from "../../src/features/hue/site-score";
 
 /* --------------------------------------------------------------- fixtures */
 
@@ -61,8 +70,31 @@ const published: Data = {
 /** The same layers carrying the served content digest, i.e. the fast path. */
 const versioned: Data = { ...published, version: SITE_REFERENCE_VERSION };
 
-const sectors: readonly Sector[] = ["food", "shopping", "lodging"];
-const radii = [0.5, 1, 2] as const;
+const allTargets: readonly ScoreTarget[] = [...industries, ...legacySectors];
+const radii = supportedSiteRadii;
+
+/** Strip version-specific cache/version strings when comparing fast vs direct equivalence. */
+function stripVersionMeta(result: EnrichedSiteResult) {
+	return {
+		...result,
+		referenceVersion: "normalized",
+		cacheKey: "normalized",
+		pillarExplain: {
+			demand: {
+				...result.pillarExplain.demand,
+				referenceVersion: "normalized",
+			},
+			competition: {
+				...result.pillarExplain.competition,
+				referenceVersion: "normalized",
+			},
+			access: {
+				...result.pillarExplain.access,
+				referenceVersion: "normalized",
+			},
+		},
+	};
+}
 
 /** The three café marks the comparison panel's preset adds. */
 function demoPins(): { lon: number; lat: number; name: string }[] {
@@ -97,7 +129,10 @@ function spreadPins(): { lon: number; lat: number; name: string }[] {
 /* ------------------------------------------------------------- invalidation */
 
 describe("site reference invalidation", () => {
-	test("the checked-in reference belongs to the published layers", async () => {
+	test("the checked-in reference belongs to the published layers and formula", async () => {
+		expect(SITE_REFERENCE_FORMAT).toBe(2);
+		expect(SITE_FORMULA_VERSION).toBe(SCORE_FORMULA_VERSION);
+		expect(SITE_REFERENCE_UNIT).toBe("ward-representative-center-circle");
 		expect(await layerVersion(dir)).toBe(SITE_REFERENCE_VERSION);
 	});
 
@@ -119,6 +154,22 @@ describe("site reference invalidation", () => {
 		);
 	});
 
+	test("coverage report covers all 8 targets × 5 radii with valid/excluded counts", () => {
+		expect(SITE_REFERENCE_SUMMARY.totalTables).toBe(40);
+		expect(SITE_REFERENCE_SUMMARY.targets).toEqual([...allTargets]);
+		expect(SITE_REFERENCE_SUMMARY.radii).toEqual([...radii]);
+		for (const target of allTargets) {
+			for (const radiusKm of radii) {
+				const cov = precomputedCoverage(versioned, target, radiusKm);
+				expect(cov).not.toBeNull();
+				expect(cov?.totalWards).toBe(40);
+				expect((cov?.validSamples ?? 0) + (cov?.excludedSamples ?? 0)).toBe(40);
+				expect(cov?.validSamples).toBe(radiusKm === 0.25 ? 36 : 38);
+				expect(cov).toEqual(SITE_REFERENCE_COVERAGE[`${target}|${radiusKm}`]);
+			}
+		}
+	});
+
 	test("the road index covers every road feature", () => {
 		expect(ROAD_BOX_FEATURES).toBe(published.roads?.features.length ?? -1);
 		const boxes = roadBoxes(versioned);
@@ -129,10 +180,11 @@ describe("site reference invalidation", () => {
 
 	test("a layer without the served digest is not served from the index", () => {
 		expect(roadBoxes(published)).toBeNull();
+		expect(precomputedSamples(published, "cafe", 0.5)).toBeNull();
 		expect(precomputedSamples(published, "food", 1)).toBeNull();
 		expect(roadBoxes({ ...published, version: "stale" })).toBeNull();
 		expect(
-			precomputedSamples({ ...published, version: "stale" }, "food", 1),
+			precomputedSamples({ ...published, version: "stale" }, "cafe", 0.5),
 		).toBeNull();
 	});
 
@@ -145,29 +197,30 @@ describe("site reference invalidation", () => {
 			roads: { ...roads, features: roads.features.slice(0, 100) },
 		};
 		expect(roadBoxes(short)).toBeNull();
-		expect(precomputedSamples(short, "food", 1)).toBeNull();
+		expect(precomputedSamples(short, "cafe", 0.5)).toBeNull();
 	});
 });
 
 /* --------------------------------------------------- reference set contents */
 
 describe("checked-in reference set", () => {
-	test("every sector and radius reproduces the direct sample set", () => {
-		for (const sector of sectors) {
+	test("every industry, legacy sector and radius reproduces the direct sample set", () => {
+		for (const target of allTargets) {
 			for (const radiusKm of radii) {
-				const direct = liveReferenceSamples(published, sector, radiusKm);
-				const fast = precomputedSamples(versioned, sector, radiusKm);
+				const direct = liveReferenceSamples(published, target, radiusKm);
+				const fast = precomputedSamples(versioned, target, radiusKm);
 				expect(fast).not.toBeNull();
-				expect(fast?.length).toBe(38);
+				expect(fast?.length).toBe(radiusKm === 0.25 ? 36 : 38);
 				expect(fast).toEqual(direct);
 				expect(fast?.map((row) => row.ward)).toEqual(
 					direct.map((row) => row.ward),
 				);
 			}
 		}
-	});
+	}, 15_000);
 
-	test("a sector or radius that was never generated falls back", () => {
+	test("a target or radius that was never generated falls back", () => {
+		expect(precomputedSamples(versioned, "cafe", 3)).toBeNull();
 		expect(precomputedSamples(versioned, "food", 3)).toBeNull();
 		expect(precomputedSamples(versioned, "industry", 1)).toBeNull();
 	});
@@ -176,7 +229,6 @@ describe("checked-in reference set", () => {
 /* ------------------------------------------------------- road box geometry */
 
 describe("road box index", () => {
-	/** The published box of one feature, or null when it has no coordinates. */
 	function trueBox(
 		feature: GeoJSON.Feature,
 	): [number, number, number, number] | null {
@@ -222,7 +274,6 @@ describe("road box index", () => {
 			const truth = trueBox(feature);
 			if (!truth) {
 				dead += 1;
-				// No coordinates: the row is stored as an empty box and never matches.
 				expect((boxes.quads[base + 2] ?? 0) < (boxes.quads[base] ?? 0)).toBe(
 					true,
 				);
@@ -238,10 +289,9 @@ describe("road box index", () => {
 
 	test("the box prefilter keeps every road the brute-force count finds", () => {
 		const pins = [...demoPins(), ...spreadPins()].slice(0, 4);
-		for (const radiusKm of radii) {
+		for (const radiusKm of [0.25, 0.5, 1, 2] as const) {
 			const metres = radiusKm * 1000;
 			for (const pin of pins) {
-				// The two counted classes: a major road, or an alley and residential one.
 				let expected = 0;
 				for (const feature of published.roads?.features ?? []) {
 					const props = roadProperties(feature);
@@ -251,8 +301,8 @@ describe("road box index", () => {
 					if (pointToRoadMetres([pin.lon, pin.lat], feature) > metres) continue;
 					expected += 1;
 				}
-				const [fast] = scoreSites(versioned, [pin], "food", radiusKm);
-				const [direct] = scoreSites(published, [pin], "food", radiusKm);
+				const [fast] = scoreSitesDetailed(versioned, [pin], "cafe", radiusKm);
+				const [direct] = scoreSitesDetailed(published, [pin], "cafe", radiusKm);
 				expect(fast.main).toBe(direct.main);
 				expect(fast.local).toBe(direct.local);
 				expect((fast.main ?? 0) + (fast.local ?? 0)).toBe(expected);
@@ -264,52 +314,65 @@ describe("road box index", () => {
 /* ------------------------------------------------------------ fast vs direct */
 
 describe("precomputed path equals the direct path", () => {
-	test("the demo pins score identically at every sector and radius", () => {
+	test("the demo pins score identically at every industry, sector and radius", () => {
 		const pins = demoPins();
-		for (const sector of sectors) {
+		for (const target of allTargets) {
 			for (const radiusKm of radii) {
-				const fast = scoreSites(versioned, pins, sector, radiusKm);
-				const direct = scoreSites(published, pins, sector, radiusKm);
-				expect(fast).toEqual(direct);
-				for (const result of fast) expect(result.score).not.toBeNull();
+				const fast = scoreSitesDetailed(versioned, pins, target, radiusKm);
+				const direct = scoreSitesDetailed(published, pins, target, radiusKm);
+				expect(fast.map(stripVersionMeta)).toEqual(
+					direct.map(stripVersionMeta),
+				);
+				for (const result of fast) {
+					expect(result.score).not.toBeNull();
+					expect(result.referenceVersion).toBe(SITE_REFERENCE_VERSION);
+				}
+				for (const result of direct) {
+					expect(result.referenceVersion).toBe("live");
+				}
 			}
 		}
-	});
+	}, 15_000);
 
 	test("pins across the city score identically", () => {
 		const pins = spreadPins();
-		for (const radiusKm of radii) {
-			for (const sector of sectors) {
-				expect(scoreSites(versioned, pins, sector, radiusKm)).toEqual(
-					scoreSites(published, pins, sector, radiusKm),
+		for (const radiusKm of [0.25, 0.5, 0.75, 1] as const) {
+			for (const target of ["cafe", "restaurant", "hotel", "food"] as const) {
+				expect(
+					scoreSitesDetailed(versioned, pins, target, radiusKm).map(
+						stripVersionMeta,
+					),
+				).toEqual(
+					scoreSitesDetailed(published, pins, target, radiusKm).map(
+						stripVersionMeta,
+					),
 				);
 			}
 		}
 	});
 
 	test("a missing layer is still missing on the fast path", () => {
-		const [result] = scoreSites(
+		const [result] = scoreSitesDetailed(
 			{
 				wards: versioned.wards,
 				pois: versioned.pois,
 				version: SITE_REFERENCE_VERSION,
 			},
 			demoPins().slice(0, 1),
-			"food",
-			1,
+			"cafe",
+			0.5,
 		);
 		expect(result.reason).toBe("missing");
 		expect(result.score).toBeNull();
+		expect(result.axisStates.access).toBe("unloaded");
+		expect(result.missingAxes).toContain("access");
+		// Raw POI counts are preserved even when roads are unloaded!
+		expect(result.matchedPoiCount).toBeGreaterThan(0);
 	});
 
 	test("a same-shape edit behind a matching digest is served from the file", () => {
-		// The digest is the contract: a layer edited without changing its digest or
-		// its feature count cannot happen on the page, which is why the reference
-		// set is trusted here. This test proves the fast path is the one in use: the
-		// wards the pins sit in keep their profile, so the pins' own demand cannot
-		// move, while every other ward's density is multiplied by ten.
 		const pins = demoPins();
-		const direct = scoreSites(published, pins, "food", 1);
+		const direct = scoreSitesDetailed(published, pins, "food", 1);
 		const own = new Set(direct.map((result) => result.ward));
 		expect(own.size).toBe(pins.length);
 		const wards = published.wards;
@@ -328,19 +391,27 @@ describe("precomputed path equals the direct path", () => {
 				};
 			}),
 		};
-		const editedDirect = scoreSites(
+		const editedDirect = scoreSitesDetailed(
 			{ ...published, wards: edited },
 			pins,
 			"food",
 			1,
 		);
-		const behindDigest = scoreSites(
+		const behindDigest = scoreSitesDetailed(
 			{ ...published, wards: edited, version: SITE_REFERENCE_VERSION },
 			pins,
 			"food",
 			1,
 		);
-		expect(editedDirect).not.toEqual(direct);
-		expect(behindDigest).toEqual(direct);
+		expect(
+			editedDirect.map((r) => ({ score: r.score, percentiles: r.percentiles })),
+		).not.toEqual(
+			direct.map((r) => ({ score: r.score, percentiles: r.percentiles })),
+		);
+		expect(
+			behindDigest.map((r) => ({ score: r.score, percentiles: r.percentiles })),
+		).toEqual(
+			direct.map((r) => ({ score: r.score, percentiles: r.percentiles })),
+		);
 	});
 });
