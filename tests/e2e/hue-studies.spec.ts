@@ -66,9 +66,13 @@ for (const [width, height, locale] of [
 			await expect(page.locator("main h1")).toHaveCount(1);
 			await expect(page.locator(".chat-launcher")).toHaveCount(0);
 			await expect(page.locator("#study-ai")).toBeVisible();
-			await expect(
-				page.locator(".study-map canvas.maplibregl-canvas").first(),
-			).toBeVisible({
+			const canvasSelector =
+				name === "compare"
+					? '.study-map[data-map-engine="openlayers"] canvas'
+					: name === "fieldwork"
+						? '.study-map[data-map-engine="leaflet"] canvas'
+						: ".study-map canvas.maplibregl-canvas";
+			await expect(page.locator(canvasSelector).first()).toBeVisible({
 				timeout: 20000,
 			});
 			await expect
