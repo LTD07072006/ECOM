@@ -137,8 +137,7 @@ test.describe("Huế multi-engine & coordinate precision E2E", () => {
 		const readoutToggle = page.locator(".hue-readout-mode").first();
 		const readoutValue = page.locator(".hue-readout-value").first();
 		await expect(readoutValue).toBeVisible({ timeout: 20_000 });
-		const ddText = await readoutValue.textContent();
-		expect(ddText).toMatch(/\d+\.\d+/);
+		await expect(readoutValue).toHaveText(/\d+\.\d+/, { timeout: 20_000 });
 
 		await readoutToggle.click();
 		await expect(readoutValue).toContainText("°"); // DMS

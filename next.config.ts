@@ -18,13 +18,30 @@ const nextConfig: NextConfig = {
             value: "strict-origin-when-cross-origin",
           },
           {
+            key: "Strict-Transport-Security",
+            value: "max-age=31536000; includeSubDomains",
+          },
+        ],
+      },
+      {
+        // Keep geolocation denied globally except on /hue/fieldwork where
+        // user-initiated field GPS capture is explicitly enabled.
+        source: "/((?!hue/fieldwork(?:/|$)).*)",
+        headers: [
+          {
+            key: "Permissions-Policy",
+            value:
+              "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+          },
+        ],
+      },
+      {
+        source: "/hue/fieldwork",
+        headers: [
+          {
             key: "Permissions-Policy",
             value:
               "camera=(), microphone=(), geolocation=(self), payment=(), usb=()",
-          },
-          {
-            key: "Strict-Transport-Security",
-            value: "max-age=31536000; includeSubDomains",
           },
         ],
       },

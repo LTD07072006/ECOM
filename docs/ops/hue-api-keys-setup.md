@@ -169,12 +169,16 @@ Endpoint `POST /api/hue/route` yêu cầu **same-origin** (`Origin` khớp với
 
 ### 4.1. `Permissions-Policy` trong [`next.config.ts`](../../next.config.ts)
 
-Header toàn cục áp dụng cho `/:path*`:
+Header áp dụng chặt theo từng tuyến (nguyên tắc đặc quyền tối thiểu):
 ```text
+# Mặc định trên toàn bộ các tuyến khác (/hue, /hue/atlas, /hue/customers, /credits, ...):
+Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+
+# Riêng tuyến khảo sát thực địa (/hue/fieldwork):
 Permissions-Policy: camera=(), microphone=(), geolocation=(self), payment=(), usb=()
 ```
-- `geolocation=(self)` cho phép **chỉ chính origin của ứng dụng** gọi `navigator.geolocation` phục vụ tính năng bắt tọa độ GPS thực địa trên `/hue/fieldwork` khi người dùng chủ động bấm nút lấy vị trí.
-- Mọi iframe bên thứ ba vẫn bị chặn quyền định vị; `camera`, `microphone`, `payment`, `usb` bị khóa hoàn toàn (`()`).
+- Chỉ riêng `/hue/fieldwork` bật `geolocation=(self)` để phục vụ tính năng bắt tọa độ GPS thực địa khi người dùng chủ động bấm nút lấy vị trí.
+- Mọi tuyến khác và mọi iframe bên thứ ba đều bị chặn hoàn toàn `geolocation=()`, cùng `camera=()`, `microphone=()`, `payment=()`, `usb=()`.
 - Bảng Chỉ đường chung trên `/hue` vẫn tuân thủ nguyên tắc không tự đọc vị trí thiết bị.
 
 ### 4.2. Content Security Policy (CSP) trong [`src/middleware.ts`](../../src/middleware.ts)

@@ -287,7 +287,7 @@ export function LeafletFieldworkMap({
 	const leafletRef = useRef<typeof LeafletNS | null>(null);
 	const mapRef = useRef<LeafletNS.Map | null>(null);
 	const canvasRendererRef = useRef<LeafletNS.Canvas | null>(null);
-	const tileLayerRef = useRef<LeafletNS.TileLayer | null>(null);
+	const tileLayerRef = useRef<LeafletNS.GridLayer | null>(null);
 	const baseGroupRef = useRef<LeafletNS.LayerGroup | null>(null);
 	const poiGroupRef = useRef<LeafletNS.LayerGroup | null>(null);
 	const corridorGroupRef = useRef<LeafletNS.LayerGroup | null>(null);
@@ -487,9 +487,56 @@ export function LeafletFieldworkMap({
 		let steppedDown = false;
 		setBasemapStatus("loading");
 
-		const layer = L.tileLayer(url, {
+		// Render remote raster tiles onto off-DOM-decoded `<canvas>` tiles via
+		// Leaflet GridLayer so blocked/offline tiles never leave undecodable
+		// `<img>` nodes in the DOM while still emitting Leaflet tileload/tileerror.
+		const inflight = new Map<HTMLElement, HTMLImageElement>();
+		const CanvasTileLayer = L.GridLayer.extend({
+			createTile(
+				this: LeafletNS.GridLayer,
+				coords: LeafletNS.Coords,
+				done: LeafletNS.DoneCallback,
+			) {
+				const tile = document.createElement("canvas");
+				const size = this.getTileSize();
+				tile.width = size.x;
+				tile.height = size.y;
+				const img = new Image();
+				img.crossOrigin = "anonymous";
+				inflight.set(tile, img);
+				img.onload = () => {
+					inflight.delete(tile);
+					const ctx = tile.getContext("2d");
+					if (ctx) ctx.drawImage(img, 0, 0, size.x, size.y);
+					done(undefined, tile);
+				};
+				img.onerror = () => {
+					inflight.delete(tile);
+					done(new Error("leaflet-tile-error"), tile);
+				};
+				img.src = L.Util.template(url, {
+					x: coords.x,
+					y: coords.y,
+					z: coords.z,
+				});
+				return tile;
+			},
+		}) as unknown as new (
+			options?: LeafletNS.GridLayerOptions,
+		) => LeafletNS.GridLayer;
+
+		const layer = new CanvasTileLayer({
 			maxZoom: 19,
-			crossOrigin: true,
+		});
+
+		layer.on("tileunload", (event: LeafletNS.TileEvent) => {
+			const pending = inflight.get(event.tile);
+			if (pending) {
+				pending.onload = null;
+				pending.onerror = null;
+				pending.src = "";
+				inflight.delete(event.tile);
+			}
 		});
 
 		layer.on("tileload", () => {
@@ -513,6 +560,13 @@ export function LeafletFieldworkMap({
 		tileLayerRef.current = layer;
 
 		return () => {
+			for (const img of inflight.values()) {
+				img.onload = null;
+				img.onerror = null;
+				img.src = "";
+			}
+			inflight.clear();
+			layer.off("tileunload");
 			layer.off("tileload");
 			layer.off("tileerror");
 			try {
