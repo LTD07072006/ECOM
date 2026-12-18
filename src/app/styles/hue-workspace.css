@@ -1866,7 +1866,10 @@
 	cursor: pointer;
 }
 
-.hue-overlap-picker-list button:hover:not(:disabled),
+.hue-map
+	.hue-overlap-picker
+	.hue-overlap-picker-list
+	button:hover:not(:disabled),
 .hue-map [data-map-overlap] ul button:hover:not(:disabled) {
 	background: var(--lane-teal-tint);
 	border-color: var(--lane-rule-strong);
@@ -1876,5 +1879,13 @@
 	.hue-map-first .hue-tools {
 		flex-wrap: wrap;
 		max-inline-size: calc(100% - 1rem);
+	}
+}
+
+@media (max-width: 40rem) {
+	.hue-readout {
+		flex-wrap: wrap;
+		max-inline-size: calc(100% - 1rem);
+		gap: 0.25rem 0.35rem;
 	}
 }

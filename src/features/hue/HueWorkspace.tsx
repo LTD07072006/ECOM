@@ -748,21 +748,42 @@ export function HueWorkspace({
 		}
 		if (currentPointKey) setUnpinnedPointKey(currentPointKey);
 	}, [currentPointKey, jumpPoint]);
+	const basemapWardOpacityRef = useRef<
+		Partial<Record<BasemapSource, { opacity: number; opacityManual: boolean }>>
+	>({});
+	const activeBasemapRef = useRef<BasemapSource>(activeBasemap);
+	activeBasemapRef.current = activeBasemap;
+	const wardFiltersRef = useRef(wardFilters);
+	wardFiltersRef.current = wardFilters;
 	const handleActiveBasemapChange = useCallback((next: BasemapSource) => {
+		const prevBasemap = activeBasemapRef.current;
+		if (prevBasemap !== next) {
+			basemapWardOpacityRef.current[prevBasemap] = {
+				opacity: wardFiltersRef.current.opacity,
+				opacityManual: isWardOpacityManual(wardFiltersRef.current),
+			};
+		}
 		setActiveBasemap(next);
 		if (next === "vietmap") {
 			const saved = vietmapModeStateRef.current;
-			if (saved.wardOpacityManual) {
-				setWardFilters((prev) =>
-					isWardOpacityManual(prev)
-						? prev
-						: {
-								...prev,
-								opacity: saved.wardOpacity,
-								opacityManual: true,
-							},
-				);
+			setWardFilters((prev) => ({
+				...prev,
+				opacity: saved.wardOpacityManual
+					? saved.wardOpacity
+					: initialWards.opacity,
+				opacityManual: saved.wardOpacityManual,
+			}));
+			if (saved.purpose !== "original") {
+				setMapMode(saved.style);
 			}
+			setOverlayLabels(saved.extraLabelsEnabled);
+		} else {
+			const restored = basemapWardOpacityRef.current[next];
+			setWardFilters((prev) => ({
+				...prev,
+				opacity: restored ? restored.opacity : initialWards.opacity,
+				opacityManual: restored ? restored.opacityManual : false,
+			}));
 		}
 	}, []);
 	const handleMapModeChange = useCallback(
@@ -811,6 +832,7 @@ export function HueWorkspace({
 			if (nextPurpose !== "original") {
 				setMapMode(transitioned.style);
 			}
+			setOverlayLabels(transitioned.extraLabelsEnabled);
 		},
 		[activeBasemap, mapMode, overlayLabels, persistVietmapPrefs, wardFilters],
 	);
@@ -1739,7 +1761,7 @@ export function HueWorkspace({
 							>
 								<HueSearch
 									data={displayed}
-									visible={shown}
+									visible={defaultVisible}
 									onSelect={selectFeature}
 									onJump={jumpTo}
 									onJumpAdjust={handleJumpAdjust}
@@ -1874,7 +1896,14 @@ export function HueWorkspace({
 					) : (
 						<HueDetailPanel
 							selection={selection}
-							visible={shown}
+							visible={
+								displayPolicy.policyActive
+									? {
+											...displayPolicy.effectiveVisible,
+											...(selection ? { [selection.dataset]: true } : {}),
+										}
+									: shown
+							}
 							collections={displayed}
 							raw={collections}
 							centers={effectiveCenters}

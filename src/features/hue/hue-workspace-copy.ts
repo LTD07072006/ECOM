@@ -298,7 +298,7 @@ const vi: WorkspaceCopy = {
 		off: "Nhãn bổ sung: tắt",
 		toggleAria: "Bật hoặc tắt nhãn lớp dữ liệu bổ sung",
 		overlayNote:
-			"Chỉ bật/tắt nhãn đường và số nhà của lớp ECOM; không ảnh hưởng chữ vẽ sẵn trong nền raster VIETMAP.",
+			"Chỉ bật/tắt nhãn bổ sung của các lớp dữ liệu ECOM (phường/xã, POI, doanh nghiệp, đường, số nhà); không ảnh hưởng chữ vẽ sẵn trong nền raster VIETMAP.",
 	},
 	basemapMenu: {
 		label: "Nguồn nền",
@@ -521,7 +521,7 @@ const en: WorkspaceCopy = {
 		off: "Extra labels: off",
 		toggleAria: "Turn ECOM overlay labels on or off",
 		overlayNote:
-			"Toggles ECOM overlay road and house labels only; text baked into VIETMAP raster tiles stays unchanged.",
+			"Toggles ECOM vector overlay labels (wards, POIs, companies, roads, house numbers) only; text baked into VIETMAP raster tiles stays unchanged.",
 	},
 	basemapMenu: {
 		label: "Basemap source",

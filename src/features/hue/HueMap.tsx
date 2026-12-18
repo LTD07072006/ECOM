@@ -884,6 +884,8 @@ export function HueMap({
 
 	const wasTouring = useRef(false);
 	const previousRenderer = useRef<WemapRenderer | null>(null);
+	const detailPanelOpenRef = useRef(Boolean(detailPanelOpen));
+	detailPanelOpenRef.current = Boolean(detailPanelOpen);
 	useEffect(() => {
 		if (status === "ready" && renderer.current) {
 			// A provider change restores the user's last pan, not the selection's bounds.
@@ -895,7 +897,7 @@ export function HueMap({
 				(typeof window !== "undefined" ? window.innerWidth : 1280);
 			const focusPadding = computeFocusPadding(
 				containerWidth,
-				Boolean(detailPanelOpen),
+				detailPanelOpenRef.current,
 			);
 			renderer.current.setSelection(
 				selection,
@@ -905,7 +907,7 @@ export function HueMap({
 			previousRenderer.current = renderer.current;
 		}
 		wasTouring.current = touring;
-	}, [detailPanelOpen, selection, status, touring]);
+	}, [selection, status, touring]);
 
 	// Apply resolved display policy in-place without ever recreating the map.
 	useEffect(() => {
@@ -1161,6 +1163,10 @@ export function HueMap({
 				setOverlap(null);
 				return;
 			}
+			if (hover) {
+				setHover(null);
+				return;
+			}
 			onSelectRef.current(null);
 		}
 	};
@@ -1293,7 +1299,13 @@ export function HueMap({
 						onResetDefaults={onResetDisplayDefaults}
 						customInOriginal={displayPolicy?.customInOriginal}
 						temporaryLightOverride={displayPolicy?.temporaryLightOverride}
-						disabled={status === "loading" || googleOn}
+						disabled={
+							status === "loading" ||
+							status === "unsupported" ||
+							status === "error" ||
+							googleOn
+						}
+						mapError={status === "unsupported" || status === "error"}
 					/>
 				) : (
 					<>

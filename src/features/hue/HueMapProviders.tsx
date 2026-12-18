@@ -174,6 +174,8 @@ export type UnifiedBasemapMenuProps = {
 	onRetry?: () => void;
 	/** Disables the source menu while another exclusive canvas (e.g. Google) is active. */
 	disabled?: boolean;
+	/** True when the map renderer failed or lacks WebGL (never show green ready dot). */
+	mapError?: boolean;
 	/** Optional initial open state for deterministic rendering/testing. */
 	defaultOpen?: boolean;
 };
@@ -202,6 +204,7 @@ export function UnifiedBasemapMenu({
 	temporaryLightOverride = false,
 	onRetry,
 	disabled = false,
+	mapError = false,
 	defaultOpen = false,
 }: UnifiedBasemapMenuProps) {
 	const locale = useLocale();
@@ -223,7 +226,13 @@ export function UnifiedBasemapMenu({
 		Boolean(fallbackReason) ||
 		(activeSource !== undefined && activeSource !== basemap);
 	const activeInfo = menuCopy.sources[effectiveSource];
-	const statusState = loading ? "loading" : isFallback ? "fallback" : "ready";
+	const statusState = mapError
+		? "error"
+		: loading
+			? "loading"
+			: isFallback
+				? "fallback"
+				: "ready";
 
 	useEffect(() => {
 		if (!open) return;
@@ -294,6 +303,12 @@ export function UnifiedBasemapMenu({
 					aria-label={`${menuCopy.label}: ${activeInfo.name}`}
 					disabled={disabled}
 					onClick={() => setOpen((prev) => !prev)}
+					onKeyDown={(event) => {
+						if (open && event.key === "Escape") {
+							event.stopPropagation();
+							setOpen(false);
+						}
+					}}
 				>
 					<span
 						className="hue-basemap-status-dot"

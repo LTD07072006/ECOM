@@ -622,7 +622,7 @@ export function createInitialVietmapModeState(
 		userLayerOverrides: { ...(partial.userLayerOverrides ?? {}) },
 		wardOpacity: clampUnitOpacity(partial.wardOpacity ?? 0.82, 0.82),
 		wardOpacityManual: Boolean(partial.wardOpacityManual),
-		extraLabelsEnabled: Boolean(partial.extraLabelsEnabled),
+		extraLabelsEnabled: partial.extraLabelsEnabled ?? true,
 		returnFromOriginal: partial.returnFromOriginal
 			? {
 					purpose: partial.returnFromOriginal.purpose,
@@ -731,7 +731,7 @@ export function transitionVietmapPurpose(
 				? VIETMAP_ANALYSIS_DEFAULT_POPULATION_OPACITY
 				: 0.82,
 		wardOpacityManual: false,
-		extraLabelsEnabled: false,
+		extraLabelsEnabled: true,
 		returnFromOriginal: null,
 		purposeSnapshots: nextSnapshots,
 	};
