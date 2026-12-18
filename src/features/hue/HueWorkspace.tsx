@@ -23,7 +23,11 @@ import { FieldPanel } from "./FieldPanel";
 import { HueAnalyticsDeck } from "./HueAnalyticsDeck";
 import { HueDirections } from "./HueDirections";
 import { HueMap, MarketLegend } from "./HueMap";
-import { HueMapReadout } from "./HueMapReadout";
+import {
+	HueMapReadout,
+	type HueSelectedPoint,
+	selectedPointFromSelection,
+} from "./HueMapReadout";
 import { HuePointTable } from "./HuePointTable";
 import { HueSearch } from "./HueSearch";
 import { HueStoryTour } from "./HueStoryTour";
@@ -31,6 +35,18 @@ import { HueTools } from "./HueTools";
 import { filterCompanyKind, filterPoiGroup } from "./hue-analytics";
 import type { HueMapMode } from "./hue-basemap";
 import { HueDetailPanel } from "./hue-detail-panel";
+import {
+	type BasemapSource,
+	createInitialVietmapModeState,
+	loadVietmapSessionPrefs,
+	resetVietmapSessionPrefs,
+	resolveHueDisplayPolicy,
+	saveVietmapSessionPrefs,
+	transitionVietmapPurpose,
+	updateBasemapSessionPrefs,
+	type VietmapModeState,
+	type VietmapPurpose,
+} from "./hue-display-policy";
 import {
 	createDraggableJumpPin,
 	type DraggableJumpPinHandle,
@@ -94,8 +110,15 @@ import { useHueShare } from "./useHueShare";
 import { WardAnalysis } from "./WardAnalysis";
 import { WardControls } from "./WardControls";
 import { wardSelection } from "./ward-analysis";
-import { initialWards, wardView } from "./wards";
 import {
+	initialWards,
+	isWardOpacityManual,
+	type WardFilters,
+	wardView,
+} from "./wards";
+import {
+	computeFocusPadding,
+	hueInitialBasemap,
 	type WemapMap,
 	wemapBounds,
 	wemapCityBounds,
@@ -291,6 +314,47 @@ export function HueWorkspace({
 	const [namedAlleyOnly, setNamedAlleyOnly] = useState(false);
 	const [map, setMap] = useState<WemapMap | null>(null);
 	const [mapEngine, setMapEngine] = useState<"wemap" | "maplibre">("maplibre");
+	const [activeBasemap, setActiveBasemap] = useState<BasemapSource>(() =>
+		hueInitialBasemap(onlineBasemap),
+	);
+	const [mapZoom, setMapZoom] = useState<number>(13.5);
+	const [overlayLabels, setOverlayLabels] = useState<boolean>(true);
+	const [vietmapModeState, setVietmapModeState] = useState<VietmapModeState>(
+		() => createInitialVietmapModeState(),
+	);
+	const vietmapModeStateRef = useRef<VietmapModeState>(vietmapModeState);
+	vietmapModeStateRef.current = vietmapModeState;
+	const [unpinnedPointKey, setUnpinnedPointKey] = useState<string | null>(null);
+	// Hydrate saved per-basemap VIETMAP session preferences after mount (SSR-safe).
+	useEffect(() => {
+		const saved = loadVietmapSessionPrefs().byBasemap.vietmap;
+		if (!saved) return;
+		const purpose: VietmapPurpose = saved.purpose ?? "explore";
+		const activeSnap = saved.byPurpose?.[purpose];
+		setVietmapModeState(
+			createInitialVietmapModeState({
+				purpose,
+				style: activeSnap?.style ?? saved.style ?? "light",
+				userLayerOverrides: activeSnap?.userLayerOverrides ?? {},
+				wardOpacity: activeSnap?.wardOpacity ?? initialWards.opacity,
+				wardOpacityManual: activeSnap?.wardOpacityManual ?? false,
+				extraLabelsEnabled: activeSnap?.extraLabelsEnabled ?? false,
+				purposeSnapshots: saved.byPurpose,
+			}),
+		);
+	}, []);
+	const persistVietmapPrefs = useCallback(
+		(basemap: BasemapSource, state: VietmapModeState) => {
+			if (basemap !== "vietmap") return;
+			const nextPrefs = updateBasemapSessionPrefs(
+				loadVietmapSessionPrefs(),
+				"vietmap",
+				state,
+			);
+			saveVietmapSessionPrefs(nextPrefs);
+		},
+		[],
+	);
 	// §4.4: the point a pasted coordinate landed on. Never stored, never shared.
 	const [jumpPoint, setJumpPoint] = useState<Coordinates | null>(null);
 	const [draggedJumpPoint, setDraggedJumpPoint] = useState<Coordinates | null>(
@@ -346,6 +410,7 @@ export function HueWorkspace({
 	const preTour = useRef<{
 		mapMode: HueMapMode;
 		camera: StoryCameraView | null;
+		vietmapModeState: VietmapModeState;
 	} | null>(null);
 	const work = useFieldwork(collections, map);
 	const field = work.mode !== "map";
@@ -586,6 +651,220 @@ export function HueWorkspace({
 		[chips.mapData, deckFilter],
 	);
 	const shown = field ? defaultVisible : visible;
+	const activeSelection = tourView ? tourView.selection : selection;
+	const hasActiveIndustryFilter = Boolean(
+		industryKind ||
+			pointFilters.groups.length > 0 ||
+			pointFilters.kinds.length > 0 ||
+			pointFilters.siteTypes.length > 0 ||
+			pointFilters.hiddenCategories.length > 0 ||
+			chips.filter !== null ||
+			deckFilter.group !== null ||
+			deckFilter.kind !== null,
+	);
+	const hasActiveSearchQuery = Boolean(roadFilters.query.trim());
+	const displayPolicy = useMemo(
+		() =>
+			resolveHueDisplayPolicy({
+				activeBasemap,
+				renderer: mapEngine === "wemap" ? "wemap-sdk" : "maplibre",
+				style: mapMode,
+				purpose: vietmapModeState.purpose,
+				zoom: mapZoom,
+				userVisible: shown,
+				userLayerOverrides: vietmapModeState.userLayerOverrides,
+				wardOpacity: field
+					? work.gapActive
+						? 0.82
+						: 0.25
+					: wardFilters.opacity,
+				wardOpacityManual: field
+					? work.gapActive
+					: isWardOpacityManual(wardFilters),
+				extraLabelsEnabled: overlayLabels,
+				hasSelectedFeature: Boolean(activeSelection),
+				selectedDataset: activeSelection?.dataset ?? null,
+				hasActiveIndustryFilter,
+				hasActiveSearchQuery,
+				isStudyTab: false,
+				fieldMode: work.mode,
+				gapActive: work.gapActive,
+				dataReady: {
+					city: city.status !== "loading",
+					wards: wards.status !== "loading",
+					roads: roads.status !== "loading",
+					pois: pois.status !== "loading",
+					population: wards.status !== "loading",
+					companies: companies.status !== "loading",
+				},
+			}),
+		[
+			activeBasemap,
+			activeSelection,
+			city.status,
+			companies.status,
+			field,
+			hasActiveIndustryFilter,
+			hasActiveSearchQuery,
+			mapEngine,
+			mapMode,
+			mapZoom,
+			overlayLabels,
+			pois.status,
+			roads.status,
+			shown,
+			vietmapModeState.purpose,
+			vietmapModeState.userLayerOverrides,
+			wardFilters,
+			wards.status,
+			work.gapActive,
+			work.mode,
+		],
+	);
+	const rawSelectedPoint = useMemo<HueSelectedPoint | null>(() => {
+		if (jumpPoint) return { lat: jumpPoint.lat, lon: jumpPoint.lon };
+		return selectedPointFromSelection(activeSelection);
+	}, [activeSelection, jumpPoint]);
+	const currentPointKey = useMemo<string | null>(() => {
+		if (jumpPoint) return `jump:${jumpPoint.lat}:${jumpPoint.lon}`;
+		if (
+			activeSelection &&
+			(activeSelection.dataset === "pois" ||
+				activeSelection.dataset === "companies")
+		) {
+			return `${activeSelection.dataset}:${String(activeSelection.feature.properties?.id ?? "")}`;
+		}
+		return null;
+	}, [activeSelection, jumpPoint]);
+	const resolvedSelectedPoint =
+		currentPointKey && unpinnedPointKey === currentPointKey
+			? null
+			: rawSelectedPoint;
+	const handleUnpinPoint = useCallback(() => {
+		if (jumpPoint) {
+			setJumpPoint(null);
+			setDraggedJumpPoint(null);
+			return;
+		}
+		if (currentPointKey) setUnpinnedPointKey(currentPointKey);
+	}, [currentPointKey, jumpPoint]);
+	const handleActiveBasemapChange = useCallback((next: BasemapSource) => {
+		setActiveBasemap(next);
+		if (next === "vietmap") {
+			const saved = vietmapModeStateRef.current;
+			if (saved.wardOpacityManual) {
+				setWardFilters((prev) =>
+					isWardOpacityManual(prev)
+						? prev
+						: {
+								...prev,
+								opacity: saved.wardOpacity,
+								opacityManual: true,
+							},
+				);
+			}
+		}
+	}, []);
+	const handleMapModeChange = useCallback(
+		(nextMode: HueMapMode) => {
+			setMapMode(nextMode);
+			if (activeBasemap !== "vietmap") return;
+			const current = vietmapModeStateRef.current;
+			const updated: VietmapModeState =
+				current.purpose === "original" && current.returnFromOriginal
+					? {
+							...current,
+							returnFromOriginal: {
+								...current.returnFromOriginal,
+								snapshot: {
+									...current.returnFromOriginal.snapshot,
+									style: nextMode,
+								},
+							},
+						}
+					: { ...current, style: nextMode };
+			setVietmapModeState(updated);
+			persistVietmapPrefs(activeBasemap, updated);
+		},
+		[activeBasemap, persistVietmapPrefs],
+	);
+	const handlePurposeChange = useCallback(
+		(nextPurpose: VietmapPurpose) => {
+			const current = vietmapModeStateRef.current;
+			const synced: VietmapModeState = {
+				...current,
+				style: current.purpose === "original" ? current.style : mapMode,
+				wardOpacity: wardFilters.opacity,
+				wardOpacityManual: isWardOpacityManual(wardFilters),
+				extraLabelsEnabled: overlayLabels,
+			};
+			const transitioned = transitionVietmapPurpose(synced, nextPurpose);
+			setVietmapModeState(transitioned);
+			persistVietmapPrefs(activeBasemap, transitioned);
+			setWardFilters((prev) => ({
+				...prev,
+				opacity: transitioned.wardOpacityManual
+					? transitioned.wardOpacity
+					: initialWards.opacity,
+				opacityManual: transitioned.wardOpacityManual,
+			}));
+			if (nextPurpose !== "original") {
+				setMapMode(transitioned.style);
+			}
+		},
+		[activeBasemap, mapMode, overlayLabels, persistVietmapPrefs, wardFilters],
+	);
+	const handleResetDisplayDefaults = useCallback(() => {
+		resetVietmapSessionPrefs({ basemap: "vietmap" });
+		const fresh = createInitialVietmapModeState({ style: mapMode });
+		setVietmapModeState(fresh);
+		setWardFilters((prev) => ({
+			...prev,
+			opacity: initialWards.opacity,
+			opacityManual: false,
+		}));
+		setOverlayLabels(true);
+	}, [mapMode]);
+	const handleWardFiltersChange = useCallback(
+		(next: WardFilters) => {
+			setWardFilters(next);
+			if (activeBasemap !== "vietmap") return;
+			const current = vietmapModeStateRef.current;
+			const updated: VietmapModeState = {
+				...current,
+				wardOpacity: next.opacity,
+				wardOpacityManual: isWardOpacityManual(next),
+			};
+			setVietmapModeState(updated);
+			persistVietmapPrefs(activeBasemap, updated);
+		},
+		[activeBasemap, persistVietmapPrefs],
+	);
+	const handleResetOpacityAuto = useCallback(() => {
+		setWardFilters((prev) => ({ ...prev, opacityManual: false }));
+		if (activeBasemap !== "vietmap") return;
+		const current = vietmapModeStateRef.current;
+		const updated: VietmapModeState = {
+			...current,
+			wardOpacityManual: false,
+		};
+		setVietmapModeState(updated);
+		persistVietmapPrefs(activeBasemap, updated);
+	}, [activeBasemap, persistVietmapPrefs]);
+	const handleExtraLabelsChange = useCallback(
+		(enabled: boolean) => {
+			setOverlayLabels(enabled);
+			if (activeBasemap !== "vietmap") return;
+			const current = vietmapModeStateRef.current;
+			const updated: VietmapModeState = {
+				...current,
+				extraLabelsEnabled: enabled,
+			};
+			setVietmapModeState(updated);
+			persistVietmapPrefs(activeBasemap, updated);
+		},
+		[activeBasemap, persistVietmapPrefs],
+	);
 	const pointScope = useMemo(() => {
 		if (
 			!collections.wards ||
@@ -702,6 +981,7 @@ export function HueWorkspace({
 						: { ...current, [next.dataset]: true },
 				);
 			setSelection(next);
+			setUnpinnedPointKey(null);
 			setJumpPoint(null);
 			setDraggedJumpPoint(null);
 			if (active?.id === "hue-search")
@@ -733,6 +1013,28 @@ export function HueWorkspace({
 	);
 
 	function handleToggle(layer: Layer) {
+		if (displayPolicy.policyActive) {
+			const nextValue = !displayPolicy.effectiveVisible[layer];
+			const current = vietmapModeStateRef.current;
+			const updated: VietmapModeState = {
+				...current,
+				userLayerOverrides: {
+					...current.userLayerOverrides,
+					[layer]: nextValue,
+				},
+			};
+			setVietmapModeState(updated);
+			persistVietmapPrefs(activeBasemap, updated);
+			if (layer === "roads" && !nextValue) setNamedAlleyOnly(false);
+			if (!nextValue) {
+				const nextEffective: Record<Layer, boolean> = {
+					...displayPolicy.effectiveVisible,
+					[layer]: false,
+				};
+				setSelection(reconcileSelection(selection, nextEffective));
+			}
+			return;
+		}
 		const next = toggleLayer(visible, layer);
 		setVisible(next);
 		if (!next.roads) setNamedAlleyOnly(false);
@@ -819,11 +1121,15 @@ export function HueWorkspace({
 				: null;
 			if (map && bounds) {
 				const fit = wemapFitOptions(bounds, 48);
+				const containerWidth =
+					map.getCanvas?.()?.clientWidth ||
+					(typeof window !== "undefined" ? window.innerWidth : 1280);
+				const focusPadding = computeFocusPadding(containerWidth, true);
 				try {
 					map.fitBounds(
 						fit.bounds as never,
 						{
-							padding: fit.padding,
+							padding: focusPadding,
 							maxZoom: fit.maxZoom,
 							duration: 0,
 						} as never,
@@ -906,7 +1212,13 @@ export function HueWorkspace({
 		(index: number) => {
 			const state = tourPlan.stops[index]?.state;
 			if (!state) return;
-			preTour.current ??= { mapMode, camera: storyCameraOf(map) };
+			preTour.current ??= {
+				mapMode,
+				camera: storyCameraOf(map),
+				vietmapModeState: createInitialVietmapModeState(
+					vietmapModeStateRef.current,
+				),
+			};
 			const view = applyStoryFrame(collections, state, {
 				centers: surveyCenters,
 				radiusKm,
@@ -931,6 +1243,7 @@ export function HueWorkspace({
 		setRouteLine(null);
 		if (!saved) return;
 		setMapMode(saved.mapMode);
+		setVietmapModeState(saved.vietmapModeState);
 		restoreStoryCamera(map, saved.camera);
 	}, [map]);
 	const retry = (key: DatasetKey) =>
@@ -1055,8 +1368,12 @@ export function HueWorkspace({
 								? "Bảng điều khiển"
 								: "Controls"
 							: fill(copy.layersButton, {
-									on: layersOn,
-									total: layerKeys.length,
+									on: displayPolicy.policyActive
+										? displayPolicy.effectiveLayersCount.on
+										: layersOn,
+									total: displayPolicy.policyActive
+										? displayPolicy.effectiveLayersCount.total
+										: layerKeys.length,
 								})}
 						<span aria-hidden="true" className="hue-rail-fold-glyph">
 							{railFolded ? "▾" : "▴"}
@@ -1137,34 +1454,50 @@ export function HueWorkspace({
 									<legend className="hue-hint">
 										{vi ? "Sáu lớp, bật hoặc tắt" : "Six layers, on or off"}
 									</legend>
-									{layerKeys.map((layer) => (
-										<label key={layer} className="hue-toggle">
-											<input
-												type="checkbox"
-												checked={visible[layer]}
-												onChange={() => handleToggle(layer)}
-											/>
-											{layer === "population" ? null : (
-												<span
-													aria-hidden="true"
-													className="hue-swatch"
-													style={{ background: layerSwatch[layer] }}
+									{layerKeys.map((layer) => {
+										const checked = displayPolicy.effectiveVisible[layer];
+										const reason = displayPolicy.hiddenReasons[layer];
+										const showReason =
+											Boolean(reason) &&
+											reason !== "user-off" &&
+											(displayPolicy.policyActive || reason === "data-loading");
+										return (
+											<label key={layer} className="hue-toggle">
+												<input
+													type="checkbox"
+													checked={checked}
+													onChange={() => handleToggle(layer)}
 												/>
-											)}
-											<span>{copy.layerLabels[layer]}</span>
-										</label>
-									))}
+												{layer === "population" ? null : (
+													<span
+														aria-hidden="true"
+														className="hue-swatch"
+														style={{ background: layerSwatch[layer] }}
+													/>
+												)}
+												<span>
+													{copy.layerLabels[layer]}
+													{showReason && reason ? (
+														<span className="hue-result-detail">
+															{" "}
+															· {copy.hiddenReasons[reason]}
+														</span>
+													) : null}
+												</span>
+											</label>
+										);
+									})}
 								</fieldset>
 								<label className="hue-toggle">
 									<input
 										type="checkbox"
-										disabled={!visible.roads}
+										disabled={!displayPolicy.effectiveVisible.roads}
 										checked={namedAlleyOnly}
 										onChange={handleNamedAlleyToggle}
 									/>
 									<span>{copy.alleyLabel}</span>
 								</label>
-								{visible.roads && collections.roads && (
+								{displayPolicy.effectiveVisible.roads && collections.roads && (
 									<p className="hue-hint" role="status">
 										{fill(copy.roadsScope, {
 											shown: number(roadsForMap.features.length),
@@ -1223,7 +1556,19 @@ export function HueWorkspace({
 								<button
 									type="button"
 									className="hue-clear"
-									onClick={() => setVisible(defaultVisible)}
+									onClick={() => {
+										if (displayPolicy.policyActive) {
+											const current = vietmapModeStateRef.current;
+											const updated: VietmapModeState = {
+												...current,
+												userLayerOverrides: { ...defaultVisible },
+											};
+											setVietmapModeState(updated);
+											persistVietmapPrefs(activeBasemap, updated);
+											return;
+										}
+										setVisible(defaultVisible);
+									}}
 								>
 									{locale === "vi" ? "Bật lại tất cả lớp" : "Show all layers"}
 								</button>
@@ -1258,12 +1603,21 @@ export function HueWorkspace({
 							<Fold id="hue-ward-fold-heading" title={copy.panels.wards}>
 								<WardControls
 									filterLabel={filterLabel}
-									showLegend={visible.population}
+									showLegend={
+										displayPolicy.effectiveVisible.population &&
+										displayPolicy.wardFillOpacity > 0
+									}
 									data={points}
 									filters={wardFilters}
-									onChange={setWardFilters}
+									onChange={handleWardFiltersChange}
 									selection={selection}
 									onSelect={selectFeature}
+									vietmapAutoOpacity={
+										displayPolicy.policyActive &&
+										!isWardOpacityManual(wardFilters)
+									}
+									effectiveOpacity={displayPolicy.wardFillOpacity}
+									onResetOpacityAuto={handleResetOpacityAuto}
 								/>
 							</Fold>
 							<Fold id="hue-road-fold-heading" title={copy.panels.roads}>
@@ -1271,7 +1625,7 @@ export function HueWorkspace({
 									data={mapData}
 									filters={roadFilters}
 									onChange={setRoadFilters}
-									visible={visible.roads}
+									visible={displayPolicy.effectiveVisible.roads}
 									onSelect={selectFeature}
 								/>
 							</Fold>
@@ -1338,18 +1692,36 @@ export function HueWorkspace({
 					</div>
 				</form>
 
-				<div className="hue-stage" data-map-mode={mapMode} ref={stage}>
+				<div
+					className="hue-stage"
+					data-map-mode={displayPolicy.effectiveStyle}
+					ref={stage}
+				>
 					<div className="hue-map">
 						{datasetOrder.every((key) => loads[key]?.status === "failed") ? (
 							<p className="hue-map-empty">{copy.files.emptyMap}</p>
 						) : (
 							<HueMap
 								hybrid
+								unifiedBasemapMenu
 								onlineBasemap={onlineBasemap}
 								vietmapAvailable={vietmapAvailable}
 								googleMaps={googleMaps}
 								mapMode={mapMode}
-								onMapModeChange={setMapMode}
+								onMapModeChange={handleMapModeChange}
+								displayPolicy={displayPolicy}
+								vietmapPurpose={vietmapModeState.purpose}
+								onVietmapPurposeChange={handlePurposeChange}
+								onResetDisplayDefaults={handleResetDisplayDefaults}
+								onActiveBasemapChange={handleActiveBasemapChange}
+								onZoomChange={setMapZoom}
+								detailPanelOpen={Boolean(selection) && !dockedDirections}
+								selectedPoint={resolvedSelectedPoint}
+								onUnpinPoint={handleUnpinPoint}
+								extraLabelsEnabled={overlayLabels}
+								onExtraLabelsChange={handleExtraLabelsChange}
+								hasActiveIndustryFilter={hasActiveIndustryFilter}
+								hasActiveSearchQuery={hasActiveSearchQuery}
 								// A chip is a map-mode view; fieldwork keeps every painted point.
 								// A chart filter rides on top of it and only changes the drawing.
 								data={field ? displayed : deckView}
@@ -1359,7 +1731,7 @@ export function HueWorkspace({
 								}
 								selectedCodes={field ? undefined : outlines}
 								touring={!!tourView}
-								selection={tourView ? tourView.selection : selection}
+								selection={activeSelection}
 								onSelect={handleMapSelect}
 								hiddenCategories={pointFilters.hiddenCategories}
 								onMapReady={handleMapReady}
@@ -1402,7 +1774,12 @@ export function HueWorkspace({
 										/>
 									</details>
 								)}
-								<HueMapReadout map={map} locale={locale} />
+								<HueMapReadout
+									map={map}
+									locale={locale}
+									selectedPoint={resolvedSelectedPoint}
+									onUnpin={handleUnpinPoint}
+								/>
 								{cornerTools && (
 									<div className="hue-route-tools">
 										{field ? (
@@ -1456,7 +1833,7 @@ export function HueWorkspace({
 					{!field && (
 						<MarketLegend
 							data={deckView}
-							visible={shown}
+							visible={displayPolicy.effectiveVisible}
 							hiddenCategories={pointFilters.hiddenCategories}
 							onCategories={(hiddenCategories) =>
 								setPointFilters({ ...pointFilters, hiddenCategories })
@@ -1554,7 +1931,20 @@ export function HueWorkspace({
 						setDeckFilter({ group, kind: null });
 						if (group) {
 							chips.clear();
-							setVisible((current) => ({ ...current, pois: true }));
+							if (displayPolicy.policyActive) {
+								const current = vietmapModeStateRef.current;
+								const updated: VietmapModeState = {
+									...current,
+									userLayerOverrides: {
+										...current.userLayerOverrides,
+										pois: true,
+									},
+								};
+								setVietmapModeState(updated);
+								persistVietmapPrefs(activeBasemap, updated);
+							} else {
+								setVisible((current) => ({ ...current, pois: true }));
+							}
 							scrollMap();
 						}
 					}}
@@ -1563,7 +1953,20 @@ export function HueWorkspace({
 						setDeckFilter({ kind, group: null });
 						if (kind) {
 							chips.clear();
-							setVisible((current) => ({ ...current, companies: true }));
+							if (displayPolicy.policyActive) {
+								const current = vietmapModeStateRef.current;
+								const updated: VietmapModeState = {
+									...current,
+									userLayerOverrides: {
+										...current.userLayerOverrides,
+										companies: true,
+									},
+								};
+								setVietmapModeState(updated);
+								persistVietmapPrefs(activeBasemap, updated);
+							} else {
+								setVisible((current) => ({ ...current, companies: true }));
+							}
 							scrollMap();
 						}
 					}}

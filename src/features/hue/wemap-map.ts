@@ -652,6 +652,10 @@ export function evaluateBasemapError(
 	state: HueBasemapErrorState,
 	error?: HueBasemapErrorInfo,
 ): { nextState: HueBasemapErrorState; tearDown: boolean } {
+	// HTTP 204 No Content is a normal empty tile outside coverage, never a failure.
+	if (error?.status === 204) {
+		return { nextState: state, tearDown: false };
+	}
 	if (isFatalBasemapError(error)) {
 		return {
 			nextState: { tilesLoaded: false, consecutiveTileErrors: 0 },
@@ -1879,6 +1883,10 @@ export type ApplyHueDisplayPolicyOptions = {
 	selectedId?: string | null;
 	/** Dataset of the currently selected feature. */
 	selectedDataset?: Dataset | null;
+	/** Currently selected road ID (highlighted even when OSM roads layer is off). */
+	selectedRoadId?: string | null;
+	/** Convenience flag when dark style is active (overridden by `basemapMode`). */
+	dark?: boolean;
 	/** Feature IDs matching an active search query (priority tier 2). */
 	searchMatchIds?: readonly string[];
 	/** OSM kinds matching an active industry filter (priority tier 4). */
@@ -2046,7 +2054,9 @@ export function applyHueDisplayPolicy(
 ): void {
 	const pointMode = options.pointMode ?? "points";
 	const labelsOn = options.labelsOn ?? true;
-	const mode = options.basemapMode ?? policy.effectiveStyle;
+	const mode =
+		options.basemapMode ??
+		(options.dark === true ? "dark" : policy.effectiveStyle);
 	const selectedId = (options.selectedId ?? "").trim();
 	const selectedDataset = options.selectedDataset ?? null;
 	const hasSelection = Boolean(selectedId) || selectedDataset !== null;
@@ -2213,6 +2223,7 @@ export function applyHueDisplayPolicy(
 		const showSelectedRoadLine =
 			policy.highlightSelectedRoad ||
 			selectedDataset === "roads" ||
+			Boolean(options.selectedRoadId) ||
 			policy.purpose !== "original";
 		setPaint("hue-selected-line", "line-color", policy.selectionOutlineColor);
 		setPaint("hue-selected-line", "line-width", wemapSelectedLineWidth);
@@ -3196,7 +3207,11 @@ export type WemapRenderer = {
 	setLabels(labelsOn: boolean): void;
 	setOpacity(opacity?: number): void;
 	setSelectedCodes(codes?: string[]): void;
-	setSelection(selection: Selection | null, fitCamera?: boolean): void;
+	setSelection(
+		selection: Selection | null,
+		fitCamera?: boolean,
+		focusPadding?: HueFocusPadding,
+	): void;
 	setPointMode(mode: PointMode): void;
 	/** Text for a point whose source has no name, e.g. after a locale switch. */
 	setUnnamedPoint(text: string): void;
@@ -3307,8 +3322,10 @@ export async function createWemapRenderer(
 	registerMapIcons(map);
 	// Also register §4.2 standardized circular SVG icons (idempotent, DOM-guarded).
 	void registerHueMapIconsSafe(map as unknown as HueSvgImageTarget);
+	let reapplyPolicyOnStyleLoad: (() => void) | null = null;
 	const onStyleLoad = () => {
 		void registerHueMapIconsSafe(map as unknown as HueSvgImageTarget);
+		reapplyPolicyOnStyleLoad?.();
 	};
 	const onStyleImageMissing = (event: unknown) => {
 		const id = (event as { id?: string } | null)?.id;
@@ -3563,8 +3580,18 @@ export async function createWemapRenderer(
 			options.onHover?.(id ? { dataset: "wards", id } : null);
 		}
 		const point = pointAt(x, y);
-		if (point) hoverCard.show(point, x, y);
-		else hideCard();
+		const hoveredPointId = point ? String(point.properties?.id ?? "") : "";
+		const selectedPointId =
+			currentSelection &&
+			(currentSelection.dataset === "pois" ||
+				currentSelection.dataset === "companies")
+				? String(currentSelection.feature.properties?.id ?? "")
+				: "";
+		if (point && (!selectedPointId || hoveredPointId !== selectedPointId)) {
+			hoverCard.show(point, x, y);
+		} else {
+			hideCard();
+		}
 		// A pin is clickable too, so the cursor has to say so.
 		const cursor = id || point ? "pointer" : "";
 		if (map.getCanvas().style.cursor !== cursor)
@@ -3853,6 +3880,10 @@ export async function createWemapRenderer(
 					? String(currentSelection.feature.properties?.id ?? "")
 					: null,
 				selectedDataset: currentSelection?.dataset ?? null,
+				selectedRoadId:
+					currentSelection?.dataset === "roads"
+						? String(currentSelection.feature.properties?.id ?? "")
+						: null,
 				poiKinds: mapPoiKinds(current),
 				basemapMode,
 				hasBasemapStyle: basemapStyle !== null,
@@ -3862,6 +3893,7 @@ export async function createWemapRenderer(
 			},
 		);
 	};
+	reapplyPolicyOnStyleLoad = syncDisplayPolicy;
 	const dropLayers = (ids: string[]) => {
 		for (const id of [...ids].reverse()) {
 			if (map.getLayer(id)) map.removeLayer(id);
@@ -4025,7 +4057,7 @@ export async function createWemapRenderer(
 			sourceId?: string;
 			error?: HueBasemapErrorInfo;
 		};
-		if (error?.name === "AbortError") return;
+		if (error?.name === "AbortError" || error?.status === 204) return;
 		if (
 			sourceId === huePmtilesSourceId ||
 			error?.url?.includes(".pmtiles") ||
@@ -4033,6 +4065,7 @@ export async function createWemapRenderer(
 		) {
 			pmtilesFailed = true;
 			removePmtilesBuildings(map);
+			if (currentDisplayPolicy) syncDisplayPolicy();
 			options.onPmtilesStatus?.("fallback");
 			return;
 		}
@@ -4138,7 +4171,11 @@ export async function createWemapRenderer(
 				wemapMultiSelectFilter(codes ?? []),
 			);
 		},
-		setSelection(selection: Selection | null, fitCamera = true) {
+		setSelection(
+			selection: Selection | null,
+			fitCamera = true,
+			focusPadding?: HueFocusPadding,
+		) {
 			if (disposed) return;
 			applySelection(selection);
 			if (!fitCamera) return;
@@ -4158,9 +4195,26 @@ export async function createWemapRenderer(
 			// fit would still be travelling when the zoom is corrected. The same call
 			// frames the unoccluded canvas, so a place card or a sheet never hides it.
 			const framing = wemapFraming(map);
-			if (framing)
-				wemapFitVisible(map, bounds, framing, {
-					padding: 48,
+			if (framing) {
+				const adjustedFraming = focusPadding
+					? {
+							frame: framing.frame,
+							insets: {
+								top: Math.max(
+									framing.insets.top,
+									Math.max(0, focusPadding.top - focusPadding.bottom),
+								),
+								right: framing.insets.right,
+								bottom: framing.insets.bottom,
+								left: Math.max(
+									framing.insets.left,
+									Math.max(0, focusPadding.left - focusPadding.right),
+								),
+							},
+						}
+					: framing;
+				wemapFitVisible(map, bounds, adjustedFraming, {
+					padding: focusPadding?.right ?? 48,
 					minZoom,
 					maxZoom: 16.5,
 					labelRoom:
@@ -4168,6 +4222,7 @@ export async function createWemapRenderer(
 							? wemapLabelRoom(map)
 							: 0,
 				});
+			}
 		},
 		setPointMode(mode: PointMode) {
 			if (disposed || mode === currentPointMode) return;
