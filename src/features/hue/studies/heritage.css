@@ -12,6 +12,9 @@
 	--heritage-ink: var(--lane-ink, #16283d);
 	--heritage-soft: var(--lane-ink-muted, #5a6b80);
 	--heritage-teal: var(--lane-teal, #086b60);
+	--heritage-parchment: #faf4e6;
+	--heritage-vermilion: #9e2a2b;
+	--heritage-gold: #b58938;
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
 	gap: 1.25rem;
@@ -272,6 +275,77 @@
 
 .heritage-procedures td > a {
 	display: block;
+}
+
+.heritage-imperial-toggle {
+	background: var(--heritage-parchment);
+	border-color: var(--heritage-gold);
+}
+
+.heritage-imperial-toggle legend {
+	color: var(--heritage-vermilion);
+}
+
+.heritage-showcase-filters {
+	margin-block: 0.5rem 0.75rem;
+}
+
+.heritage-showcase-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+	gap: 0.75rem;
+	min-inline-size: 0;
+}
+
+.heritage-showcase-card {
+	display: grid;
+	grid-template-rows: auto 1fr;
+	border: 1px solid var(--heritage-rule);
+	border-radius: 0.5rem;
+	background: var(--heritage-card);
+	overflow: hidden;
+	min-inline-size: 0;
+}
+
+.heritage-showcase-card img {
+	display: block;
+	inline-size: 100%;
+	block-size: 10rem;
+	object-fit: cover;
+}
+
+.heritage-showcase-body {
+	display: grid;
+	align-content: start;
+	gap: 0.35rem;
+	padding: 0.65rem 0.75rem;
+	min-inline-size: 0;
+}
+
+.heritage-commons-meta {
+	margin: 0;
+	font-size: 0.75rem;
+	line-height: 1.4;
+	color: var(--heritage-soft);
+	overflow-wrap: anywhere;
+}
+
+.heritage-photo-fallback {
+	display: grid;
+	align-content: center;
+	gap: 0.25rem;
+	min-block-size: 7rem;
+	padding: 0.75rem;
+	background: var(--heritage-parchment);
+	border-block-end: 1px solid var(--heritage-gold);
+	color: var(--heritage-ink);
+	font-size: 0.78rem;
+	line-height: 1.4;
+	overflow-wrap: anywhere;
+}
+
+.heritage-photo-fallback p {
+	margin: 0;
 }
 
 @media (max-width: 48rem) {

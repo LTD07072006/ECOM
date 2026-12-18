@@ -9,6 +9,15 @@ import {
 	isIndustry,
 } from "../competition";
 import {
+	buildFallbackIsochrones,
+	countPointsInIsochrones,
+	HUE_DEFAULT_CONTOURS,
+	HUE_ISOCHRONE_COSTINGS,
+	type HueIsochroneCosting,
+	type HueIsochroneResult,
+	isHueCoordinate,
+} from "../engines/valhalla-hue";
+import {
 	dish,
 	type FoodSurveyStore,
 	foodSurveyStorageKey,
@@ -41,7 +50,7 @@ import "./customers.css";
 import { placeDetail } from "./point-readout";
 // `./study` (props, demo centres) and `./StudyMap` (the shared map wrapper) are
 // supplied by the page shell; this page owns neither file.
-import { StudyMap } from "./StudyMap";
+import { StudyMap, type StudyStyleStatus } from "./StudyMap";
 import { StudyPointReadout } from "./StudyPointReadout";
 import { demoCenters, type StudyProps } from "./study";
 
@@ -147,6 +156,35 @@ const copy = {
 			`Quan sát từ ${from} đến ${to}. Cỡ mẫu và thời điểm quan sát không phải nhu cầu thị trường, cũng không phải tần suất bán.`,
 		samplesWindowSingle: (day: string) =>
 			`Quan sát ngày ${day}. Cỡ mẫu và thời điểm quan sát không phải nhu cầu thị trường, cũng không phải tần suất bán.`,
+		engineBadge: {
+			loading: "MapLibre GL · Đang nối OpenFreeMap…",
+			openfreemap: "MapLibre GL · Nền vector OpenFreeMap",
+			fallback: "MapLibre GL · Nền Huế cục bộ (không cần khóa)",
+		},
+		isochroneLegend: "Vùng tiếp cận Valhalla (5 · 10 · 15 phút từ tâm A)",
+		isochroneToggleOn: "Đang bật vùng tiếp cận",
+		isochroneToggleOff: "Bật vùng tiếp cận 5–10–15 phút",
+		isochroneCosting: {
+			auto: "Ô tô",
+			bicycle: "Xe đạp",
+			pedestrian: "Đi bộ",
+		},
+		isochroneProvider: {
+			valhalla: "Valhalla mạng đường thực",
+			fallback: "Mô hình vùng cục bộ (không cần khóa)",
+		},
+		isochroneLoading: "Đang tính vùng tiếp cận…",
+		isochroneNoCenter:
+			"Đặt tâm A để vẽ 3 vòng thời gian đi lại (5, 10, 15 phút) và đếm điểm dịch vụ cùng cơ sở mẫu.",
+		isochroneOutOfBounds:
+			"Tâm A nằm ngoài khung tọa độ Huế (15,9–16,8°N; 107,0–108,3°E) nên không vẽ vùng tiếp cận.",
+		isochroneThBand: "Vòng",
+		isochroneThPois: "POI",
+		isochroneThNamed: "Có tên",
+		isochroneThCompanies: "Cơ sở mẫu",
+		isochroneMin: (min: number) => `${min} phút`,
+		isochroneSeparateNote:
+			"POI và cơ sở kinh doanh mẫu được đếm ở hai cột riêng, không cộng dồn; đây là phạm vi địa lý từ tâm A, không phải số lượt ghé quán.",
 	},
 	en: {
 		panelHeading: "Centres, industry and point layers",
@@ -250,6 +288,35 @@ const copy = {
 			`Observed from ${from} to ${to}. Sample size and observation dates are not market demand, nor a sales frequency.`,
 		samplesWindowSingle: (day: string) =>
 			`Observed on ${day}. Sample size and observation date are not market demand, nor a sales frequency.`,
+		engineBadge: {
+			loading: "MapLibre GL · Connecting OpenFreeMap…",
+			openfreemap: "MapLibre GL · OpenFreeMap vector tiles",
+			fallback: "MapLibre GL · Local Huế fallback (key-free)",
+		},
+		isochroneLegend: "Valhalla travel-time catchment (5 · 10 · 15 min from A)",
+		isochroneToggleOn: "Catchment rings on",
+		isochroneToggleOff: "Show 5–10–15 min catchment rings",
+		isochroneCosting: {
+			auto: "Car",
+			bicycle: "Bicycle",
+			pedestrian: "Walk",
+		},
+		isochroneProvider: {
+			valhalla: "Live Valhalla road network",
+			fallback: "Key-free local catchment model",
+		},
+		isochroneLoading: "Calculating catchment rings…",
+		isochroneNoCenter:
+			"Place Centre A to draw 5, 10 and 15-minute reach rings and count real POIs and sample businesses inside each band.",
+		isochroneOutOfBounds:
+			"Centre A sits outside the Huế bounds (15.9–16.8°N, 107.0–108.3°E), so no catchment is drawn.",
+		isochroneThBand: "Band",
+		isochroneThPois: "POIs",
+		isochroneThNamed: "Named",
+		isochroneThCompanies: "Sample businesses",
+		isochroneMin: (min: number) => `${min} min`,
+		isochroneSeparateNote:
+			"POIs and sample business sites stay in separate columns and are never summed; rings show geographic reach from A, not visitor counts.",
 	},
 } as const;
 
@@ -289,10 +356,17 @@ export function Customers({
 	const c = copy[locale];
 	const ids = useId();
 	const [sources, setSources] = useState<SourceToggles>(defaultSources);
-	const [mode, setMode] = useState<PointMode>("clusters");
+	const [mode, setMode] = useState<PointMode>("heat");
 	const [active, setActive] = useState(0);
 	const [armed, setArmed] = useState(false);
 	const [store, setStore] = useState<FoodSurveyStore | null>(null);
+	const [basemapStatus, setBasemapStatus] =
+		useState<StudyStyleStatus>("loading");
+	const [isochroneEnabled, setIsochroneEnabled] = useState(true);
+	const [costing, setCosting] = useState<HueIsochroneCosting>("auto");
+	const [remoteIsochrone, setRemoteIsochrone] =
+		useState<HueIsochroneResult | null>(null);
+	const [isochroneLoading, setIsochroneLoading] = useState(false);
 
 	useEffect(() => {
 		try {
@@ -308,6 +382,82 @@ export function Customers({
 	const extraCenters = scope.centers.length - centers.length;
 	const activeIndex = Math.min(active, Math.max(0, centers.length - 1));
 	const activeCentre = centers[activeIndex] ?? null;
+	const pointA = centers[0] ?? null;
+	const pointAInHue =
+		pointA !== null && isHueCoordinate(pointA.lon, pointA.lat);
+
+	const fallbackIsochrone = useMemo(() => {
+		if (!isochroneEnabled || !pointA || !pointAInHue) return null;
+		return buildFallbackIsochrones({
+			origin: pointA,
+			costing,
+			contours: [...HUE_DEFAULT_CONTOURS],
+		});
+	}, [costing, isochroneEnabled, pointA, pointAInHue]);
+
+	useEffect(() => {
+		if (!isochroneEnabled || !pointA || !pointAInHue) {
+			setRemoteIsochrone(null);
+			setIsochroneLoading(false);
+			return;
+		}
+		const abort = new AbortController();
+		setIsochroneLoading(true);
+		const params = new URLSearchParams({
+			lon: String(pointA.lon),
+			lat: String(pointA.lat),
+			costing,
+			contours: HUE_DEFAULT_CONTOURS.join(","),
+		});
+		void fetch(`/api/hue/isochrone?${params.toString()}`, {
+			signal: abort.signal,
+			headers: { Accept: "application/json" },
+		})
+			.then((response) => {
+				if (!response.ok) throw new Error(`HTTP ${response.status}`);
+				return response.json() as Promise<HueIsochroneResult>;
+			})
+			.then((payload) => {
+				if (abort.signal.aborted) return;
+				if (
+					payload &&
+					(payload.provider === "valhalla" ||
+						payload.provider === "fallback") &&
+					payload.geojson?.type === "FeatureCollection"
+				) {
+					setRemoteIsochrone(payload);
+				} else {
+					setRemoteIsochrone(null);
+				}
+			})
+			.catch(() => {
+				if (!abort.signal.aborted) setRemoteIsochrone(null);
+			})
+			.finally(() => {
+				if (!abort.signal.aborted) setIsochroneLoading(false);
+			});
+		return () => {
+			abort.abort();
+		};
+	}, [costing, isochroneEnabled, pointA, pointAInHue]);
+
+	const activeIsochrone =
+		isochroneEnabled && pointA && pointAInHue
+			? (remoteIsochrone ?? fallbackIsochrone)
+			: null;
+
+	const isochroneCounts = useMemo(
+		() => countPointsInIsochrones(activeIsochrone, data.pois, data.companies),
+		[activeIsochrone, data.companies, data.pois],
+	);
+
+	const isochroneSwatches = useMemo(() => {
+		const map = new Map<number, string>();
+		for (const feature of activeIsochrone?.geojson.features ?? []) {
+			map.set(feature.properties.minutes, feature.properties.color);
+		}
+		return map;
+	}, [activeIsochrone]);
 
 	const mapData = useMemo(
 		() =>
@@ -394,6 +544,10 @@ export function Customers({
 					data={mapData}
 					visible={{ companies: false }}
 					onlineBasemap={false}
+					stylePreset="openfreemap"
+					onStyleStatusChange={setBasemapStatus}
+					engineBadge={c.engineBadge[basemapStatus]}
+					isochroneGeoJson={activeIsochrone?.geojson ?? null}
 					centers={centers}
 					radiusKm={scope.radiusKm}
 					selectedCodes={scope.wards}
@@ -419,6 +573,14 @@ export function Customers({
 				/>
 				<section className="study-panel">
 					<h2>{c.panelHeading}</h2>
+					<p
+						className="hue-customers-engine-badge"
+						role="status"
+						data-basemap-preset="openfreemap"
+						data-basemap-state={basemapStatus}
+					>
+						{c.engineBadge[basemapStatus]}
+					</p>
 					{!data.roads && (
 						<button type="button" onClick={loadRoads}>
 							{locale === "vi" ? "Tải lớp đường" : "Load the road layer"}
@@ -494,6 +656,87 @@ export function Customers({
 							))}
 						</div>
 						<p className="hue-customers-note">{c.modeNote}</p>
+					</fieldset>
+
+					<fieldset className="hue-customers-field hue-isochrone-panel">
+						<legend>{c.isochroneLegend}</legend>
+						<div className="study-actions">
+							<button
+								type="button"
+								aria-pressed={isochroneEnabled}
+								onClick={() => setIsochroneEnabled((value) => !value)}
+							>
+								{isochroneEnabled ? c.isochroneToggleOn : c.isochroneToggleOff}
+							</button>
+							{HUE_ISOCHRONE_COSTINGS.map((option) => (
+								<button
+									key={option}
+									type="button"
+									aria-pressed={costing === option}
+									disabled={!isochroneEnabled}
+									onClick={() => setCosting(option)}
+								>
+									{c.isochroneCosting[option]}
+								</button>
+							))}
+						</div>
+						{!pointA ? (
+							<p className="hue-customers-note" role="status">
+								{c.isochroneNoCenter}
+							</p>
+						) : !pointAInHue ? (
+							<p className="hue-customers-note" role="status">
+								{c.isochroneOutOfBounds}
+							</p>
+						) : isochroneEnabled && activeIsochrone ? (
+							<>
+								<p
+									className="hue-isochrone-badge"
+									role="status"
+									data-isochrone-provider={activeIsochrone.provider}
+								>
+									{c.isochroneProvider[activeIsochrone.provider]}
+									{isochroneLoading ? ` · ${c.isochroneLoading}` : ""}
+								</p>
+								<div className="study-table">
+									<table className="hue-customers-table hue-isochrone-table">
+										<thead>
+											<tr>
+												<th scope="col">{c.isochroneThBand}</th>
+												<th scope="col">{c.isochroneThPois}</th>
+												<th scope="col">{c.isochroneThNamed}</th>
+												<th scope="col">{c.isochroneThCompanies}</th>
+											</tr>
+										</thead>
+										<tbody>
+											{isochroneCounts.map((band) => (
+												<tr key={band.minutes}>
+													<th scope="row">
+														<span
+															aria-hidden="true"
+															className="hue-isochrone-swatch"
+															style={{
+																background:
+																	isochroneSwatches.get(band.minutes) ??
+																	"#0f766e",
+															}}
+														/>
+														{c.isochroneMin(band.minutes)}
+													</th>
+													<td>{formatNumber(locale, band.pois)}</td>
+													<td>{formatNumber(locale, band.namedPois)}</td>
+													<td>{formatNumber(locale, band.companies)}</td>
+												</tr>
+											))}
+										</tbody>
+									</table>
+								</div>
+								<p className="hue-customers-note">
+									{activeIsochrone.note[locale]}
+								</p>
+								<p className="hue-customers-note">{c.isochroneSeparateNote}</p>
+							</>
+						) : null}
 					</fieldset>
 
 					<fieldset className="hue-customers-field">
