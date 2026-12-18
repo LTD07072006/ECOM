@@ -237,10 +237,13 @@ function Fold({
 export function HueWorkspace({
 	version,
 	onlineBasemap,
+	vietmapAvailable = false,
 	googleMaps,
 }: {
 	version: string;
 	onlineBasemap: boolean;
+	/** True only when the server-side VIETMAP tilemap proxy is enabled and keyed. */
+	vietmapAvailable?: boolean;
 	/** Present only when the operator configured the opt-in Google basemap. */
 	googleMaps?: MapProps["googleMaps"];
 }) {
@@ -1250,6 +1253,7 @@ export function HueWorkspace({
 							<HueMap
 								hybrid
 								onlineBasemap={onlineBasemap}
+								vietmapAvailable={vietmapAvailable}
 								googleMaps={googleMaps}
 								mapMode={mapMode}
 								onMapModeChange={setMapMode}

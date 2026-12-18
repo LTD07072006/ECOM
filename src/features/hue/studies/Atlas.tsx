@@ -1,14 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { hueModeCamera } from "../hue-basemap";
 import {
 	hueExtrusionMaxHeight,
 	hueExtrusionMinHeight,
 	hueWardExtrusionHeight,
 } from "../hue-map-modes";
-import type { Selection } from "../model";
+import type { MapEngine, Selection } from "../model";
 import { poiGroupLabel } from "../points";
 import { wardMissingColor } from "../wards";
+import type { WemapMap } from "../wemap-map";
 import {
 	type AtlasExclusions,
 	type AtlasMetricKey,
@@ -68,7 +70,18 @@ const COPY = {
 		excludedBadge: "Bị loại",
 		threeD: "Cột 3D tương đối",
 		threeDNote:
-			"Chiều cao cột so với đơn vị cao nhất trong chỉ tiêu đang chọn, không phải cao độ thật và không phải số tầng.",
+			"Chiều cao cột so với đơn vị cao nhất trong chỉ tiêu đang chọn, không phải cao độ thật và không phải số tầng. Từ mức phóng z15 hiện thêm khối toà nhà OSM/WeMap.",
+		viewModeGroup: "Góc nhìn 2D / 3D",
+		viewMode2d: "2D · Phẳng",
+		viewMode3d: "3D · Khối phường & toà nhà",
+		pitchLabel: "Góc nghiêng 3D (pitch)",
+		bearingLabel: "Góc xoay 3D (bearing)",
+		reset3dCamera: "Đặt lại góc 3D",
+		engineLabel: "Động cơ bản đồ",
+		engineWemap:
+			"WeMap SDK (chính) · bản đồ tô màu GeoJSON 40 phường/xã & khối 3D",
+		engineFallback:
+			"MapLibre GL (dự phòng tự động · thiếu token WeMap hoặc ngoại tuyến) · GeoJSON 40 phường/xã & khối nhà OSM nội bộ",
 		exclusionsHeading: "Điều kiện loại trừ",
 		exclusionsHint:
 			"Ngưỡng chỉ loại đơn vị có số liệu thấp hơn mức đặt. Đơn vị chưa có số liệu chỉ bị loại khi bật yêu cầu có số liệu, nên một lớp hỏng không bị đọc thành đơn vị yếu nhất.",
@@ -174,7 +187,18 @@ const COPY = {
 		excludedBadge: "Dropped",
 		threeD: "Relative 3D columns",
 		threeDNote:
-			"Column height is relative to the tallest unit on the active metric; it is not an elevation and not a storey count.",
+			"Column height is relative to the tallest unit on the active metric; it is not an elevation and not a storey count. From zoom z15, OSM/WeMap building extrusions appear.",
+		viewModeGroup: "2D / 3D view",
+		viewMode2d: "2D · Flat",
+		viewMode3d: "3D · Extruded wards & buildings",
+		pitchLabel: "3D pitch",
+		bearingLabel: "3D bearing",
+		reset3dCamera: "Reset 3D angle",
+		engineLabel: "Map engine",
+		engineWemap:
+			"WeMap SDK (primary) · 40-ward GeoJSON choropleth & 3D extrusions",
+		engineFallback:
+			"MapLibre GL (automatic fallback · WeMap token absent or offline) · 40-ward GeoJSON choropleth & local OSM buildings",
 		exclusionsHeading: "Exclusion conditions",
 		exclusionsHint:
 			"A threshold only drops a unit whose measured figure sits below it. A unit with no figure falls only when the missing-figure rule is on, so a broken layer is never read as the weakest unit.",
@@ -308,11 +332,80 @@ export function Atlas({
 	const [metric, setMetric] = useState<AtlasMetricKey>("density");
 	const [mode, setMode] =
 		useState<import("../hue-basemap").HueMapMode>("light");
+	const default3d = hueModeCamera("3d");
+	const [pitch, setPitch] = useState(default3d.pitch);
+	const [bearing, setBearing] = useState(default3d.bearing);
+	const [activeEngine, setActiveEngine] = useState<MapEngine>(
+		onlineBasemap ? "wemap" : "maplibre",
+	);
+	const mapRef = useRef<WemapMap | null>(null);
+	const cameraRef = useRef({ mode, pitch, bearing });
+	cameraRef.current = { mode, pitch, bearing };
 	const [rules, setRules] = useState<AtlasExclusions>(noExclusions);
 	const [picked, setPicked] = useState<string | null>(null);
 	const [limitHit, setLimitHit] = useState(false);
 	const [shortlist, setShortlist] = useState<ShortlistEntry[]>([]);
 	const [restored, setRestored] = useState(false);
+
+	const applyCameraAngle = useCallback(
+		(nextPitch: number, nextBearing: number) => {
+			const live = mapRef.current;
+			if (!live) return;
+			try {
+				const reduced =
+					typeof window !== "undefined" &&
+					window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+				if (reduced) {
+					live.jumpTo({ pitch: nextPitch, bearing: nextBearing } as never);
+				} else {
+					live.easeTo({
+						pitch: nextPitch,
+						bearing: nextBearing,
+						duration: 200,
+					} as never);
+				}
+			} catch {
+				// Ignore camera updates during an engine switch.
+			}
+		},
+		[],
+	);
+
+	const handleMapReady = useCallback(
+		(live: WemapMap | null) => {
+			mapRef.current = live;
+			if (!live) return;
+			try {
+				const raw = live
+					.getContainer()
+					.closest("[data-map-engine]")
+					?.getAttribute("data-map-engine");
+				if (raw === "wemap" || raw === "maplibre") setActiveEngine(raw);
+			} catch {
+				// Keep the known initial engine when the container cannot be queried.
+			}
+			const currentCamera = cameraRef.current;
+			if (currentCamera.mode === "3d") {
+				applyCameraAngle(currentCamera.pitch, currentCamera.bearing);
+			}
+		},
+		[applyCameraAngle],
+	);
+
+	const switchDimension = useCallback(
+		(target: "2d" | "3d") => {
+			if (target === "3d") {
+				setMode("3d");
+				setPitch(default3d.pitch);
+				setBearing(default3d.bearing);
+				applyCameraAngle(default3d.pitch, default3d.bearing);
+			} else {
+				setMode("light");
+				applyCameraAngle(0, 0);
+			}
+		},
+		[applyCameraAngle, default3d.bearing, default3d.pitch],
+	);
 
 	useEffect(() => {
 		setShortlist(readShortlist());
@@ -504,6 +597,7 @@ export function Atlas({
 					onlineBasemap={onlineBasemap}
 					selection={selection}
 					onSelect={handleSelect}
+					onMapReady={handleMapReady}
 					selectedCodes={scope.wards}
 					mapMode={mode}
 					onMapModeChange={setMode}
@@ -568,16 +662,95 @@ export function Atlas({
 						</div>
 					) : null}
 
+					<p
+						className="hue-hint"
+						role="status"
+						data-atlas-engine={activeEngine}
+					>
+						<strong>{copy.engineLabel}:</strong>{" "}
+						{activeEngine === "wemap" ? copy.engineWemap : copy.engineFallback}
+					</p>
+
+					<div
+						className="hue-atlas-metrics hue-atlas-3d"
+						role="group"
+						aria-label={copy.viewModeGroup}
+					>
+						<button
+							type="button"
+							aria-pressed={mode !== "3d"}
+							onClick={() => switchDimension("2d")}
+						>
+							{copy.viewMode2d}
+						</button>
+						<button
+							type="button"
+							aria-pressed={mode === "3d"}
+							onClick={() => switchDimension("3d")}
+						>
+							{copy.viewMode3d}
+						</button>
+					</div>
 					<label className="hue-toggle hue-atlas-3d">
 						<input
 							type="checkbox"
 							checked={mode === "3d"}
 							onChange={(event) =>
-								setMode(event.target.checked ? "3d" : "light")
+								switchDimension(event.target.checked ? "3d" : "2d")
 							}
 						/>
 						<span>{copy.threeD}</span>
 					</label>
+					{mode === "3d" ? (
+						<div className="hue-atlas-rules" data-atlas-3d-controls="true">
+							<label className="hue-field">
+								<span>
+									{copy.pitchLabel}: {pitch}°
+								</span>
+								<input
+									type="range"
+									min={0}
+									max={60}
+									step={2}
+									value={pitch}
+									onChange={(event) => {
+										const next = Number(event.target.value);
+										setPitch(next);
+										applyCameraAngle(next, bearing);
+									}}
+								/>
+							</label>
+							<label className="hue-field">
+								<span>
+									{copy.bearingLabel}: {bearing}°
+								</span>
+								<input
+									type="range"
+									min={-180}
+									max={180}
+									step={6}
+									value={bearing}
+									onChange={(event) => {
+										const next = Number(event.target.value);
+										setBearing(next);
+										applyCameraAngle(pitch, next);
+									}}
+								/>
+							</label>
+							<div className="study-actions">
+								<button
+									type="button"
+									onClick={() => {
+										setPitch(default3d.pitch);
+										setBearing(default3d.bearing);
+										applyCameraAngle(default3d.pitch, default3d.bearing);
+									}}
+								>
+									{copy.reset3dCamera}
+								</button>
+							</div>
+						</div>
+					) : null}
 					<p className="hue-hint">{copy.threeDNote}</p>
 
 					<h3>{copy.legendHeading}</h3>

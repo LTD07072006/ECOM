@@ -15,9 +15,11 @@ export const dynamic = "force-dynamic";
 
 /**
  * Directions for one Huế destination. POST only, same-origin, bounded body and
- * a destination id the current published records carry; the quota is the
- * shared routing scope the site-visit itinerary endpoint already pays from, so
- * both consume one province-wide routing budget.
+ * a destination id the current published records carry; uses WeMap Routing
+ * first when configured, optional server-only VIETMAP Routing when enabled, and
+ * falls back cleanly to a straight-line estimate. The quota is the shared
+ * routing scope the site-visit itinerary endpoint already pays from, so both
+ * consume one province-wide routing budget.
  */
 export function POST(request: Request) {
 	return observeApi("site_visit_routes", request, () => directions(request));
