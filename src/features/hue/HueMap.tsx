@@ -371,6 +371,8 @@ export function HueMapFallback({
 export type HueMapProps = MapProps & {
 	/** True only when server-side VIETMAP tilemap proxy is enabled and keyed. */
 	vietmapAvailable?: boolean;
+	/** Additional attribution links (e.g. OpenFreeMap when active on a study tab). */
+	extraCredits?: readonly { label: string; href: string }[];
 };
 
 /**
@@ -386,6 +388,7 @@ export function HueMap({
 	selectedCodes,
 	onlineBasemap = false,
 	vietmapAvailable = false,
+	extraCredits,
 	heritageTheme = false,
 	study = false,
 	hybrid = false,
@@ -432,6 +435,9 @@ export function HueMap({
 	const [fallbackFrom, setFallbackFrom] = useState<"wemap" | "vietmap" | null>(
 		null,
 	);
+	const [pmtilesStatus, setPmtilesStatus] = useState<
+		"idle" | "pmtiles" | "fallback"
+	>("idle");
 	/**
 	 * Which library draws this canvas. A study tab, and the general page at the
 	 * WeMap basemap, keep the genuine SDK; the general page draws its local or
@@ -652,6 +658,9 @@ export function HueMap({
 				const source = basemapRef.current === "vietmap" ? "vietmap" : "wemap";
 				if (fallBackToLocal(source)) return;
 				setBasemapStatus("failed");
+			},
+			onPmtilesStatus: (nextStatus) => {
+				if (!cancelled) setPmtilesStatus(nextStatus);
 			},
 			onHover: (event) => {
 				if (!cancelled) hovered(event);
@@ -907,14 +916,18 @@ export function HueMap({
 		status === "unsupported" || status === "error" ? status : null;
 	/** The mode strip needs a live SDK map; the switch and the retry stay below. */
 	const showModes = status === "ready";
-	const attribution = hueMapCredits({
-		locale,
-		engine,
-		// The footer stays visible even when a sheet or toolbox hides the mode strip.
-		wemapBasemap: basemap === "wemap" && basemapStatus === "idle",
-		vietmapBasemap: basemap === "vietmap" && basemapStatus === "idle",
-		googleMaps: googleActive,
-	});
+	const attribution = [
+		...hueMapCredits({
+			locale,
+			engine,
+			// The footer stays visible even when a sheet or toolbox hides the mode strip.
+			wemapBasemap: basemap === "wemap" && basemapStatus === "idle",
+			vietmapBasemap: basemap === "vietmap" && basemapStatus === "idle",
+			pmtilesBuildings: pmtilesStatus === "pmtiles",
+			googleMaps: googleActive,
+		}),
+		...(extraCredits ?? []),
+	];
 
 	return (
 		<div
@@ -1284,6 +1297,22 @@ export function HueMap({
 					)}
 				</p>
 			)}
+			{pmtilesStatus === "fallback" ? (
+				<p
+					role="status"
+					data-pmtiles-status="fallback"
+					style={{
+						margin: 0,
+						padding: "0.2rem 0.5rem",
+						fontSize: "0.75rem",
+						color: "var(--lane-ink-2)",
+					}}
+				>
+					{locale === "vi"
+						? "Lớp công trình PMTiles không phản hồi — đang dùng 6.037 công trình OSM nội bộ."
+						: "PMTiles buildings unavailable — using local 6,037 OSM building footprints."}
+				</p>
+			) : null}
 			<p className="hue-map-credits">
 				{attribution.map((link) => (
 					<a key={link.href} href={link.href} target="_blank" rel="noreferrer">

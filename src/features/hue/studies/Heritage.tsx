@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { formatNumber } from "../../../lib/i18n";
 import type { Locale } from "../../../lib/i18n/locale";
 import { places as craftPlaces } from "../craft-atlas";
@@ -413,6 +413,14 @@ function HeritagePhoto({
 	sourceLinkLabel: string;
 }) {
 	const [failed, setFailed] = useState(false);
+	const imgRef = useRef<HTMLImageElement>(null);
+
+	useEffect(() => {
+		const el = imgRef.current;
+		if (el?.complete && el.naturalWidth === 0) {
+			setFailed(true);
+		}
+	}, []);
 
 	if (failed) {
 		return (
@@ -430,6 +438,7 @@ function HeritagePhoto({
 	return (
 		// biome-ignore lint/performance/noImgElement: verified static local WebP from Wikimedia Commons manifest
 		<img
+			ref={imgRef}
 			src={photo.file}
 			width={photo.width}
 			height={photo.height}

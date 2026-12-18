@@ -394,6 +394,7 @@ function routeProviderLabel(
 export function Fieldwork({
 	locale,
 	onlineBasemap,
+	onlineRouting = onlineBasemap,
 	data,
 	scope,
 	update,
@@ -631,7 +632,7 @@ export function Fieldwork({
 		};
 		// Offline there is no routing service and nothing leaves the device, so the
 		// straight line is drawn without the consent gate.
-		if (!onlineBasemap) {
+		if (!onlineRouting) {
 			setOutcome({ stopId, result: fieldRouteOffline(input) });
 			return;
 		}
@@ -644,11 +645,21 @@ export function Fieldwork({
 
 	const handleUseGpsAsOrigin = (coords: Coordinates) => {
 		const destinationId = target ?? plan.rows[0]?.id ?? null;
-		const canRouteNow = Boolean(destinationId && (consent || !onlineBasemap));
-		if (canRouteNow) skipNextOriginResetRef.current = true;
+		const canRouteNow = Boolean(destinationId && (consent || !onlineRouting));
+		if (canRouteNow && activeOriginKey !== "gps:live") {
+			skipNextOriginResetRef.current = true;
+		}
 		setOriginKey("gps:live");
 		if (destinationId && canRouteNow) {
 			void askRoute(destinationId, { kind: "point", coordinates: coords });
+		}
+	};
+
+	const handleFieldPinChange = (next: Coordinates) => {
+		setFieldPin(next);
+		if (activeOriginKey === "pin:field") {
+			clientRef.current?.clear();
+			setOutcome(null);
 		}
 	};
 
@@ -705,10 +716,10 @@ export function Fieldwork({
 	const mapRadiusKm = corridor ? fieldworkScanKm : scope.radiusKm;
 	const focusPoint = (corridor ? corridor.midpoint : scope.centers[0]) ?? null;
 	/*
-	 * Without the WeMap basemap there is no routing service to ask, so the route
-	 * button draws the straight line here and needs nobody's consent.
+	 * Without a configured server routing credential (WeMap or VIETMAP), the
+	 * route button draws the straight-line estimate locally with no consent gate.
 	 */
-	const offline = !onlineBasemap;
+	const offline = !onlineRouting;
 	const canAskRoute = consent || offline;
 	const activeGpsOrigin: [number, number] | null =
 		gps.status === "active" && gps.coords ? gps.coords : null;
@@ -737,7 +748,7 @@ export function Fieldwork({
 					onSelect={setSelection}
 					route={activeRoute}
 					fieldPin={fieldPin}
-					onFieldPinChange={setFieldPin}
+					onFieldPinChange={handleFieldPinChange}
 					gps={gps}
 					onGpsChange={setGps}
 					onUseGpsAsOrigin={handleUseGpsAsOrigin}
@@ -799,7 +810,9 @@ export function Fieldwork({
 								<button
 									type="button"
 									onClick={() =>
-										setFieldPin((p) => nudgeCoordinates(p, nudgeStep, 0))
+										handleFieldPinChange(
+											nudgeCoordinates(fieldPin, nudgeStep, 0),
+										)
 									}
 								>
 									{t.pinNorth(nudgeStep)}
@@ -807,7 +820,9 @@ export function Fieldwork({
 								<button
 									type="button"
 									onClick={() =>
-										setFieldPin((p) => nudgeCoordinates(p, -nudgeStep, 0))
+										handleFieldPinChange(
+											nudgeCoordinates(fieldPin, -nudgeStep, 0),
+										)
 									}
 								>
 									{t.pinSouth(nudgeStep)}
@@ -815,7 +830,9 @@ export function Fieldwork({
 								<button
 									type="button"
 									onClick={() =>
-										setFieldPin((p) => nudgeCoordinates(p, 0, -nudgeStep))
+										handleFieldPinChange(
+											nudgeCoordinates(fieldPin, 0, -nudgeStep),
+										)
 									}
 								>
 									{t.pinWest(nudgeStep)}
@@ -823,7 +840,9 @@ export function Fieldwork({
 								<button
 									type="button"
 									onClick={() =>
-										setFieldPin((p) => nudgeCoordinates(p, 0, nudgeStep))
+										handleFieldPinChange(
+											nudgeCoordinates(fieldPin, 0, nudgeStep),
+										)
 									}
 								>
 									{t.pinEast(nudgeStep)}

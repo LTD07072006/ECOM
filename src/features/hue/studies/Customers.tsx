@@ -402,6 +402,7 @@ export function Customers({
 			return;
 		}
 		const abort = new AbortController();
+		setRemoteIsochrone(null);
 		setIsochroneLoading(true);
 		const params = new URLSearchParams({
 			lon: String(pointA.lon),
@@ -699,7 +700,7 @@ export function Customers({
 									{isochroneLoading ? ` · ${c.isochroneLoading}` : ""}
 								</p>
 								<div className="study-table">
-									<table className="hue-customers-table hue-isochrone-table">
+									<table className="hue-isochrone-table">
 										<thead>
 											<tr>
 												<th scope="col">{c.isochroneThBand}</th>

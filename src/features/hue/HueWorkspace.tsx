@@ -290,14 +290,24 @@ export function HueWorkspace({
 	const [selection, setSelection] = useState<Selection | null>(null);
 	const [namedAlleyOnly, setNamedAlleyOnly] = useState(false);
 	const [map, setMap] = useState<WemapMap | null>(null);
+	const [mapEngine, setMapEngine] = useState<"wemap" | "maplibre">("maplibre");
 	// §4.4: the point a pasted coordinate landed on. Never stored, never shared.
 	const [jumpPoint, setJumpPoint] = useState<Coordinates | null>(null);
 	const [draggedJumpPoint, setDraggedJumpPoint] = useState<Coordinates | null>(
 		null,
 	);
+	const jumpPointRef = useRef<Coordinates | null>(null);
+	jumpPointRef.current = jumpPoint;
 	const skipJumpFly = useRef(false);
 	const jumpPinHandle = useRef<DraggableJumpPinHandle | null>(null);
 	const jumpPinMap = useRef<WemapMap | null>(null);
+	const handleMapReady = useCallback(
+		(nextMap: WemapMap | null, nextEngine?: "wemap" | "maplibre") => {
+			setMap(nextMap);
+			if (nextEngine) setMapEngine(nextEngine);
+		},
+		[],
+	);
 	const [privateCamera, setPrivateCamera] = useState(false);
 	// The frame is sized from the chrome that actually sits above it: a measured
 	// top beats a rem guess, so no part of the canvas hangs below the fold.
@@ -412,10 +422,10 @@ export function HueWorkspace({
 			return;
 		}
 		let cancelled = false;
-		const isMapLibre = map
-			.getCanvas?.()
-			?.classList.contains("maplibregl-canvas");
-		const loadSdk = isMapLibre ? import("maplibre-gl") : import("wemap-gl-js");
+		const loadSdk =
+			mapEngine === "maplibre"
+				? import("maplibre-gl")
+				: import("wemap-gl-js/esm");
 		void loadSdk
 			.then((mod) => {
 				if (cancelled) return;
@@ -437,7 +447,7 @@ export function HueWorkspace({
 		return () => {
 			cancelled = true;
 		};
-	}, [map, jumpPoint]);
+	}, [map, mapEngine, jumpPoint]);
 	useEffect(
 		() => () => {
 			jumpPinHandle.current?.remove();
@@ -693,6 +703,7 @@ export function HueWorkspace({
 				);
 			setSelection(next);
 			setJumpPoint(null);
+			setDraggedJumpPoint(null);
 			if (active?.id === "hue-search")
 				requestAnimationFrame(() =>
 					document
@@ -737,6 +748,7 @@ export function HueWorkspace({
 		setDeckFilter({ group: null, kind: null });
 		chips.clear();
 		setJumpPoint(null);
+		setDraggedJumpPoint(null);
 		setSelection(null);
 		setWardFilters(initialWards);
 		setRoadFilters(initialRoads);
@@ -770,11 +782,28 @@ export function HueWorkspace({
 	 * points, so this only moves the camera and paints the pin.
 	 */
 	const jumpTo = useCallback((point: Coordinates | null) => {
+		if (!point) {
+			setJumpPoint(null);
+			setDraggedJumpPoint(null);
+			return;
+		}
+		const prev = jumpPointRef.current;
+		if (
+			prev &&
+			Math.abs(prev.lon - point.lon) < 1e-6 &&
+			Math.abs(prev.lat - point.lat) < 1e-6
+		) {
+			return;
+		}
 		setJumpPoint(point);
-		if (!point) return;
 		setPrivateCamera(true);
 		setSelection(null);
 		document.querySelector(".hue-stage")?.scrollIntoView({ block: "center" });
+	}, []);
+	const handleJumpAdjust = useCallback(([lon, lat]: [number, number]) => {
+		skipJumpFly.current = true;
+		setJumpPoint({ lon, lat });
+		setPrivateCamera(true);
 	}, []);
 	/**
 	 * A ward picked in the analytics deck: its polygon becomes the selection, the
@@ -1333,7 +1362,7 @@ export function HueWorkspace({
 								selection={tourView ? tourView.selection : selection}
 								onSelect={handleMapSelect}
 								hiddenCategories={pointFilters.hiddenCategories}
-								onMapReady={setMap}
+								onMapReady={handleMapReady}
 								pointMode={field ? "points" : poiMode}
 							>
 								<HueSearch
@@ -1341,6 +1370,7 @@ export function HueWorkspace({
 									visible={shown}
 									onSelect={selectFeature}
 									onJump={jumpTo}
+									onJumpAdjust={handleJumpAdjust}
 									externalJumpPoint={draggedJumpPoint}
 									jumpData={collections}
 									filter={field ? undefined : chips.filter}

@@ -64,6 +64,8 @@ export type StudyScope = {
 export type StudyProps = {
 	locale: "vi" | "en";
 	onlineBasemap: boolean;
+	/** True when server-side WeMap or VIETMAP routing credentials are active. */
+	onlineRouting?: boolean;
 	/** Present on /hue/compare only, and only when an operator configured it. */
 	googleMaps?: MapProps["googleMaps"];
 	data: Data;

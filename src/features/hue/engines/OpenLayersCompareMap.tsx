@@ -637,7 +637,7 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 				center: ol.fromLonLat([initialCenter.lon, initialCenter.lat]),
 				zoom: initialViewRef.current.zoom,
 				minZoom: 8,
-				maxZoom: 19,
+				maxZoom: 20,
 			});
 
 			const map = new ol.OlMap({
@@ -697,9 +697,14 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 				if (!geom || !(geom instanceof ol.Point)) return;
 				const [lon, lat] = ol.toLonLat(geom.getCoordinates());
 				const pinIndex = Number(feature.get("pinIndex") ?? 0);
+				const nextLon = Number(lon.toFixed(7));
+				const nextLat = Number(lat.toFixed(7));
+				// Prevent the focus sync effect from snapping the viewport onto the
+				// freshly dragged pin.
+				lastFocusRef.current = `${nextLon},${nextLat}`;
 				handlersRef.current.onMovePin?.(pinIndex, {
-					lon: Number(lon.toFixed(7)),
-					lat: Number(lat.toFixed(7)),
+					lon: nextLon,
+					lat: nextLat,
 				});
 			});
 

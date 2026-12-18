@@ -60,7 +60,7 @@ const dmsComponent = new RegExp(
 );
 
 /** Optional datum prefix before a WGS84 decimal or DMS pair. */
-const wgs84Prefix = /^(?:WGS\s*-?\s*84|EPSG\s*:\s*4326)\s*[:;,]?\s+/i;
+const wgs84Prefix = /^(?:WGS\s*-?\s*84|EPSG\s*:\s*4326)\s*(?:[:;,]\s*|\s+)/i;
 
 /**
  * UTM Zone 48N / 48P / 48Q (EPSG:32648) meter pairs, e.g.:
@@ -162,7 +162,15 @@ function readDms(text: string): [number, number] | null {
 }
 
 function readDd(text: string): [number, number] | null {
-	const tokens = text.split(/[,;]|\s+/).filter((token) => token !== "");
+	const rawTokens = text.split(/[,;]|\s+/).filter((token) => token !== "");
+	const tokens: string[] = [];
+	for (const token of rawTokens) {
+		if (/^[NSEWnsew]$/.test(token) && tokens.length > 0) {
+			tokens[tokens.length - 1] = `${tokens[tokens.length - 1]}${token}`;
+		} else {
+			tokens.push(token);
+		}
+	}
 	if (tokens.length !== 2) return null;
 	const first = readDdToken(tokens[0]);
 	const second = readDdToken(tokens[1]);
@@ -173,11 +181,11 @@ function readDd(text: string): [number, number] | null {
 /**
  * Projects a WGS84 longitude/latitude pair into UTM Zone 48N (EPSG:32648)
  * metres. Returns null when the input is non-finite, outside WGS84 Northern
- * Hemisphere UTM bounds, or projects outside reasonable Zone 48N easting/northing.
+ * Hemisphere UTM bounds, or far outside Zone 48N (102°E–108°E with ±6° edge margin).
  */
 export function toUtm48N(lon: number, lat: number): UtmCoordinate | null {
 	if (!validLongitude(lon) || !validLatitude(lat)) return null;
-	if (lat < 0 || lat > 84) return null;
+	if (lat < 0 || lat > 84 || lon < 96 || lon > 114) return null;
 	try {
 		const [easting, northing] = wgs84ToUtm48N.forward([lon, lat]);
 		if (

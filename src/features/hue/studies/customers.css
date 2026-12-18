@@ -83,14 +83,17 @@
 	font-size: 0.88rem;
 }
 
-.hue-customers-table {
+.hue-customers-table,
+.hue-isochrone-table {
 	inline-size: 100%;
 	border-collapse: collapse;
 	font-size: 0.85rem;
 }
 
 .hue-customers-table th,
-.hue-customers-table td {
+.hue-customers-table td,
+.hue-isochrone-table th,
+.hue-isochrone-table td {
 	padding: 0.35rem 0.45rem;
 	text-align: start;
 	vertical-align: top;

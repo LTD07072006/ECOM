@@ -31,11 +31,13 @@ export function Study({
 	page,
 	version,
 	onlineBasemap,
+	onlineRouting,
 	googleMaps,
 }: {
 	page: StudyPage;
 	version: string;
 	onlineBasemap: boolean;
+	onlineRouting?: boolean;
 	/** Only /hue/compare offers the opt-in Google basemap. */
 	googleMaps?: StudyProps["googleMaps"];
 }) {
@@ -111,7 +113,16 @@ export function Study({
 	const Screen = screens[page],
 		next = studyRoutes[(studyRoutes.indexOf(page) + 1) % studyRoutes.length];
 	const props = scope
-		? { scope, data, locale, loadRoads, onlineBasemap, googleMaps, update }
+		? {
+				scope,
+				data,
+				locale,
+				loadRoads,
+				onlineBasemap,
+				onlineRouting: onlineRouting ?? onlineBasemap,
+				googleMaps,
+				update,
+			}
 		: null;
 	return (
 		<main className="hue-page hue-study" id="main-content">

@@ -117,9 +117,10 @@ export function buildImperialLandmarksCollection(): GeoJSON.FeatureCollection<Ge
 
 /**
  * 3D building extrusion layer over `/hue/local/buildings.geojson`.
- * Measured buildings (`levels > 0`) extrude at `levels * 3.2 m` and tint from
- * royal gold toward citadel vermilion; footprints without a floor tag render as
- * a subtle low-rise historic plinth (`4.8 m`) in warm limestone.
+ * Only footprints with a measured `levels > 0` or `height > 0` tag are
+ * extruded in 3D (`levels * 3.2 m` or measured `height`), preserving the
+ * academic honesty invariant: unmeasured footprints remain flat 2D polygons
+ * and are never given a fabricated height.
  */
 export function imperialBuildingExtrusionLayer(
 	sourceId: string = IMPERIAL_SOURCE_IDS.buildings,
@@ -130,29 +131,33 @@ export function imperialBuildingExtrusionLayer(
 		type: "fill-extrusion",
 		source: sourceId,
 		minzoom: 13,
+		filter: [
+			"any",
+			[">", ["coalesce", ["to-number", ["get", "levels"], 0], 0], 0],
+			[">", ["coalesce", ["to-number", ["get", "height"], 0], 0], 0],
+		],
 		layout: { visibility: visible ? "visible" : "none" },
 		paint: {
 			"fill-extrusion-color": [
-				"case",
-				["all", ["has", "levels"], [">", ["to-number", ["get", "levels"]], 0]],
-				[
-					"interpolate",
-					["linear"],
-					["to-number", ["get", "levels"]],
-					1,
-					IMPERIAL_HUE_PALETTE.buildingExtrusionBase,
-					4,
-					IMPERIAL_HUE_PALETTE.royalGold,
-					8,
-					IMPERIAL_HUE_PALETTE.citadelVermilion,
-				],
-				IMPERIAL_HUE_PALETTE.buildingFill,
+				"interpolate",
+				["linear"],
+				["coalesce", ["to-number", ["get", "levels"], 1], 1],
+				1,
+				IMPERIAL_HUE_PALETTE.buildingExtrusionBase,
+				4,
+				IMPERIAL_HUE_PALETTE.royalGold,
+				8,
+				IMPERIAL_HUE_PALETTE.citadelVermilion,
 			],
 			"fill-extrusion-height": [
 				"case",
-				["all", ["has", "levels"], [">", ["to-number", ["get", "levels"]], 0]],
-				["*", ["to-number", ["get", "levels"]], hueLocalContextFloorMetres],
-				4.8,
+				[">", ["coalesce", ["to-number", ["get", "height"], 0], 0], 0],
+				["to-number", ["get", "height"], 0],
+				[
+					"*",
+					["coalesce", ["to-number", ["get", "levels"], 0], 0],
+					hueLocalContextFloorMetres,
+				],
 			],
 			"fill-extrusion-base": 0,
 			"fill-extrusion-opacity": 0.86,
@@ -491,17 +496,22 @@ export function applyImperialHueStyle(
 				// Ignore disposed map.
 			}
 		} else {
+			buildingsLoadedForMap.add(map);
 			void fetch(IMPERIAL_BUILDINGS_ASSET_URL, { signal: abort.signal })
 				.then((response) => {
 					if (!response.ok) throw new Error(`HTTP ${response.status}`);
 					return response.json() as Promise<GeoJSON.FeatureCollection>;
 				})
 				.then((collection) => {
-					if (abort.signal.aborted) return;
+					if (abort.signal.aborted) {
+						buildingsLoadedForMap.delete(map);
+						return;
+					}
 					if (
 						collection?.type !== "FeatureCollection" ||
 						!Array.isArray(collection.features)
 					) {
+						buildingsLoadedForMap.delete(map);
 						return;
 					}
 					cachedBuildings = collection;
@@ -509,9 +519,9 @@ export function applyImperialHueStyle(
 						| { setData?: (data: GeoJSON.FeatureCollection) => void }
 						| undefined;
 					source?.setData?.(collection);
-					buildingsLoadedForMap.add(map);
 				})
 				.catch(() => {
+					buildingsLoadedForMap.delete(map);
 					// Optional local building detail never blocks the heritage map.
 				});
 		}

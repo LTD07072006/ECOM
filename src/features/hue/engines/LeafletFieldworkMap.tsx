@@ -1,10 +1,9 @@
 "use client";
 
 import type * as LeafletNS from "leaflet";
-import proj4 from "proj4";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Locale } from "../../../lib/i18n/locale";
-import { formatDecimal } from "../coordinates";
+import { formatDecimal, toUtm48N } from "../coordinates";
 import type { HueRoute } from "../hue-routing";
 import { colors, type Data, type Selection } from "../model";
 import {
@@ -37,7 +36,15 @@ const DEFAULT_CENTER: [number, number] = [16.469, 107.5886];
 const OSM_TILE_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 const ESRI_SATELLITE_URL =
 	"https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
-const UTM_48N_PROJ = "+proj=utm +zone=48 +datum=WGS84 +units=m +no_defs";
+
+function escapeHtml(text: string): string {
+	return text
+		.replace(/&/g, "&amp;")
+		.replace(/</g, "&lt;")
+		.replace(/>/g, "&gt;")
+		.replace(/"/g, "&quot;")
+		.replace(/'/g, "&#39;");
+}
 const METRES_PER_DEGREE_LAT = 111_320;
 const MAJOR_ROAD_KINDS = new Set([
 	"motorway",
@@ -192,14 +199,9 @@ export function nextLeafletBasemap(
 
 /** Projects WGS84 `[lon, lat]` to UTM Zone 48N (EPSG:32648) for Huế fieldwork. */
 export function formatUtm48N(lon: number, lat: number): string {
-	if (!Number.isFinite(lon) || !Number.isFinite(lat)) return "—";
-	try {
-		const [easting, northing] = proj4("EPSG:4326", UTM_48N_PROJ, [lon, lat]);
-		if (!Number.isFinite(easting) || !Number.isFinite(northing)) return "—";
-		return `48N ${Math.round(easting)}E ${Math.round(northing)}N`;
-	} catch {
-		return "—";
-	}
+	const utm = toUtm48N(lon, lat);
+	if (!utm) return "—";
+	return `48N ${Math.round(utm.easting)}E ${Math.round(utm.northing)}N`;
 }
 
 /** Nudges a WGS84 point by exact north/east meter offsets for on-site fine-tuning. */
@@ -372,6 +374,7 @@ export function LeafletFieldworkMap({
 				zoomControl: false,
 				attributionControl: false,
 				preferCanvas: true,
+				renderer,
 			});
 
 			baseGroupRef.current = L.layerGroup().addTo(map);
@@ -389,6 +392,18 @@ export function LeafletFieldworkMap({
 
 			mapRef.current = map;
 			setMapReady(true);
+
+			if (typeof ResizeObserver !== "undefined" && containerRef.current) {
+				const resizeObserver = new ResizeObserver(() => {
+					try {
+						map.invalidateSize({ animate: false, pan: false });
+					} catch {
+						/* ignore disposed map */
+					}
+				});
+				resizeObserver.observe(containerRef.current);
+				map.once("unload", () => resizeObserver.disconnect());
+			}
 
 			if (typeof navigator !== "undefined" && navigator.onLine === false) {
 				setBasemap("local");
@@ -559,7 +574,10 @@ export function LeafletFieldworkMap({
 				onEachFeature: (feature, layer) => {
 					const props = (feature.properties ?? {}) as Record<string, unknown>;
 					if (typeof props.name === "string" && props.name) {
-						layer.bindTooltip(props.name, { sticky: true, direction: "top" });
+						layer.bindTooltip(escapeHtml(props.name), {
+							sticky: true,
+							direction: "top",
+						});
 					}
 				},
 			}).addTo(group);
@@ -624,7 +642,10 @@ export function LeafletFieldworkMap({
 				fillColor: isSelected ? "#ffffff" : colors.pois,
 				fillOpacity: isSelected ? 1 : 0.85,
 			});
-			marker.bindTooltip(props.name, { direction: "top", offset: [0, -6] });
+			marker.bindTooltip(escapeHtml(props.name), {
+				direction: "top",
+				offset: [0, -6],
+			});
 			marker.on("click", (event: LeafletNS.LeafletMouseEvent) => {
 				L.DomEvent.stopPropagation(event);
 				callbacksRef.current.onSelect({ dataset: "pois", feature });
@@ -665,6 +686,7 @@ export function LeafletFieldworkMap({
 		centers.forEach((center, index) => {
 			if (scanMeters > 0) {
 				L.circle([center.lat, center.lon], {
+					renderer,
 					radius: scanMeters,
 					color: "#0f766e",
 					weight: 1.8,
@@ -698,7 +720,7 @@ export function LeafletFieldworkMap({
 					iconAnchor: [14, 14],
 				}),
 			});
-			marker.bindTooltip(`${index + 1}. ${row.name}`, {
+			marker.bindTooltip(escapeHtml(`${index + 1}. ${row.name}`), {
 				direction: "top",
 				offset: [0, -14],
 			});
@@ -734,9 +756,11 @@ export function LeafletFieldworkMap({
 			([lon, lat]) => [lat, lon],
 		);
 
+		const renderer = canvasRendererRef.current ?? undefined;
 		let primaryLine: LeafletNS.Polyline;
 		if (route.estimate) {
 			primaryLine = L.polyline(latLngs, {
+				renderer,
 				color: "#5f6b7a",
 				weight: 3.5,
 				opacity: 0.95,
@@ -745,6 +769,7 @@ export function LeafletFieldworkMap({
 			}).addTo(group);
 		} else {
 			L.polyline(latLngs, {
+				renderer,
 				color: "#0d47a1",
 				weight: 8,
 				opacity: 0.85,
@@ -752,6 +777,7 @@ export function LeafletFieldworkMap({
 				lineJoin: "round",
 			}).addTo(group);
 			primaryLine = L.polyline(latLngs, {
+				renderer,
 				color: "#1a73e8",
 				weight: 5,
 				opacity: 1,
@@ -823,9 +849,11 @@ export function LeafletFieldworkMap({
 		group.clearLayers();
 		if (gps.status !== "active" || !gps.coords) return;
 
+		const renderer = canvasRendererRef.current ?? undefined;
 		const [lat, lon] = gps.coords;
 		const radius = Math.max(5, Math.min(2000, gps.accuracyMeters ?? 15));
 		L.circle([lat, lon], {
+			renderer,
 			radius,
 			color: "#1a73e8",
 			weight: 1.5,
@@ -835,6 +863,7 @@ export function LeafletFieldworkMap({
 		}).addTo(group);
 
 		const pulse = L.circleMarker([lat, lon], {
+			renderer,
 			radius: 8,
 			color: "#ffffff",
 			weight: 2.5,
@@ -886,6 +915,7 @@ export function LeafletFieldworkMap({
 			onGpsChange({ status: "unavailable", message: t.gpsUnsupported });
 			return;
 		}
+		stopGpsWatch();
 		gpsPannedRef.current = false;
 		onGpsChange({ status: "locating", message: t.gpsWaiting });
 		try {
@@ -905,7 +935,7 @@ export function LeafletFieldworkMap({
 				},
 				(err) => {
 					const mapped = mapGeolocationError(err.code, locale);
-					if (mapped.status === "denied") stopGpsWatch();
+					stopGpsWatch();
 					callbacksRef.current.onGpsChange(mapped);
 				},
 				{

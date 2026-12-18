@@ -65,8 +65,9 @@ describe("GET /api/hue/isochrone + valhalla-hue engine", () => {
 			);
 			const res1 = await getIsochrone(req1);
 			expect(res1.status).toBe(200);
-			expect(res1.headers.get("X-Api-Provider")).toBe("fallback");
-			expect(res1.headers.get("X-Api-Fallback")).toBe("true");
+			expect(res1.headers.get("X-Content-Type-Options")).toBe("nosniff");
+			expect(res1.headers.get("X-Api-Provider")).toBeNull();
+			expect(res1.headers.get("X-Api-Fallback")).toBeNull();
 			const body1 = await res1.json();
 
 			const req2 = new Request(

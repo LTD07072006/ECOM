@@ -397,8 +397,18 @@
 	line-height: 1.2;
 }
 
+@media (max-width: 64rem) {
+	.hue-study .study-compare-engine-toggle > button,
+	.hue-study .ol-compare-toolbar button,
+	.hue-study .ol-compare-status button {
+		min-block-size: 2.75rem;
+		padding: 0.35rem 0.65rem;
+	}
+}
+
 @media print {
-	.study-compare .study-compare-noprint {
+	.study-compare .study-compare-noprint,
+	.study-compare .hue-compare-noprint {
 		display: none;
 	}
 

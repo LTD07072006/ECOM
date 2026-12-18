@@ -210,6 +210,9 @@ export type ResolvedValhallaConfig = {
  * `ISOCHRONE_URL`. Allows HTTPS URLs and loopback/compose HTTP URLs only,
  * rejecting embedded credentials, queries, or fragments.
  */
+const PUBLIC_DEMO_VALHALLA_HOSTS = new Set(["valhalla1.openstreetmap.de"]);
+const MAX_VALHALLA_RESPONSE_BYTES = 1_048_576;
+
 export function resolveValhallaConfig(
 	env: Record<string, string | undefined> = process.env,
 ): ResolvedValhallaConfig | null {
@@ -224,20 +227,27 @@ export function resolveValhallaConfig(
 	if (parsed.username || parsed.password || parsed.search || parsed.hash) {
 		return null;
 	}
+	const host = parsed.hostname.toLowerCase();
+	const isDemoHost = PUBLIC_DEMO_VALHALLA_HOSTS.has(host);
+	if (isDemoHost && env.NODE_ENV === "production") {
+		return null;
+	}
 	const isLocalHttp =
 		parsed.protocol === "http:" &&
-		(parsed.hostname === "localhost" ||
-			parsed.hostname === "127.0.0.1" ||
-			parsed.hostname === "::1" ||
-			parsed.hostname === "[::1]" ||
-			parsed.hostname === "valhalla");
+		(host === "localhost" ||
+			host === "127.0.0.1" ||
+			host === "::1" ||
+			host === "[::1]" ||
+			host === "valhalla");
 	if (parsed.protocol !== "https:" && !isLocalHttp) return null;
 
 	const cleanPath = parsed.pathname.replace(/\/+$/, "");
 	const endpoint = cleanPath.endsWith("/isochrone")
 		? `${parsed.origin}${cleanPath}`
 		: `${parsed.origin}${cleanPath}/isochrone`;
-	const token = env.ECOM_VALHALLA_TOKEN?.trim() || undefined;
+	const token = isDemoHost
+		? undefined
+		: env.ECOM_VALHALLA_TOKEN?.trim() || undefined;
 	return { endpoint, token };
 }
 
@@ -487,12 +497,55 @@ export function parseValhallaHueResponse(
  * Fetches Huế isochrones from Valhalla when configured, automatically falling
  * back to deterministic geodesic catchments on missing config, timeout, or error.
  */
+async function readBoundedJsonResponse(
+	response: Response,
+	maxBytes: number,
+): Promise<unknown> {
+	const declared = Number(response.headers.get("content-length"));
+	if (Number.isFinite(declared) && declared > maxBytes) {
+		throw new Error("valhalla-response-too-large");
+	}
+	if (!response.body) {
+		const text = await response.text();
+		if (new TextEncoder().encode(text).byteLength > maxBytes) {
+			throw new Error("valhalla-response-too-large");
+		}
+		return JSON.parse(text);
+	}
+	const reader = response.body.getReader();
+	const chunks: Uint8Array[] = [];
+	let total = 0;
+	try {
+		while (true) {
+			const { done, value } = await reader.read();
+			if (done) break;
+			if (!value) continue;
+			total += value.byteLength;
+			if (total > maxBytes) {
+				await reader.cancel();
+				throw new Error("valhalla-response-too-large");
+			}
+			chunks.push(value);
+		}
+	} finally {
+		reader.releaseLock();
+	}
+	const merged = new Uint8Array(total);
+	let offset = 0;
+	for (const chunk of chunks) {
+		merged.set(chunk, offset);
+		offset += chunk.byteLength;
+	}
+	return JSON.parse(new TextDecoder().decode(merged));
+}
+
 export async function fetchHueIsochrones(
 	request: HueIsochroneRequest,
 	options: {
 		env?: Record<string, string | undefined>;
 		fetchImpl?: typeof fetch;
 		timeoutMs?: number;
+		signal?: AbortSignal;
 	} = {},
 ): Promise<HueIsochroneResult> {
 	const config = resolveValhallaConfig(options.env);
@@ -501,13 +554,16 @@ export async function fetchHueIsochrones(
 	const fetchFn = options.fetchImpl ?? fetch;
 	const timeoutMs = options.timeoutMs ?? HUE_VALHALLA_TIMEOUT_MS;
 	const sortedAsc = [...request.contours].sort((a, b) => a - b);
+	const signal = options.signal
+		? AbortSignal.any([options.signal, AbortSignal.timeout(timeoutMs)])
+		: AbortSignal.timeout(timeoutMs);
 
 	try {
 		const response = await fetchFn(config.endpoint, {
 			method: "POST",
 			cache: "no-store",
 			redirect: "error",
-			signal: AbortSignal.timeout(timeoutMs),
+			signal,
 			headers: {
 				"Content-Type": "application/json",
 				...(config.token ? { Authorization: `Bearer ${config.token}` } : {}),
@@ -522,7 +578,11 @@ export async function fetchHueIsochrones(
 			}),
 		});
 		if (!response.ok) return buildFallbackIsochrones(request);
-		const parsed = parseValhallaHueResponse(await response.json(), request);
+		const raw = await readBoundedJsonResponse(
+			response,
+			MAX_VALHALLA_RESPONSE_BYTES,
+		);
+		const parsed = parseValhallaHueResponse(raw, request);
 		return parsed ?? buildFallbackIsochrones(request);
 	} catch {
 		return buildFallbackIsochrones(request);

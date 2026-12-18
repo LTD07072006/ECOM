@@ -2061,6 +2061,7 @@ export async function createWemapRenderer(
 		locale?: Locale;
 		onHover?: (hit: WemapHit | null) => void;
 		onBasemapError?: () => void;
+		onPmtilesStatus?: (status: "pmtiles" | "fallback") => void;
 		/** Which library draws this canvas; defaults to the WeMap SDK. */
 		engine?: MapEngine;
 		/** Resume a camera the previous engine was showing, instead of fitting. */
@@ -2584,10 +2585,12 @@ export async function createWemapRenderer(
 		installLocalContext(map, basemapMode, { geometry: engine === "maplibre" });
 		if (engine === "maplibre" && !pmtilesFailed) {
 			try {
-				installPmtilesBuildings(map, engine, basemapMode);
+				const active = installPmtilesBuildings(map, engine, basemapMode);
+				if (active) options.onPmtilesStatus?.("pmtiles");
 			} catch {
 				pmtilesFailed = true;
 				removePmtilesBuildings(map);
+				options.onPmtilesStatus?.("fallback");
 			}
 		}
 		applyRoadLabels(currentVisible);
@@ -2664,6 +2667,7 @@ export async function createWemapRenderer(
 		) {
 			pmtilesFailed = true;
 			removePmtilesBuildings(map);
+			options.onPmtilesStatus?.("fallback");
 			return;
 		}
 		if (!basemapSources.length) return;

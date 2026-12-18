@@ -1,5 +1,6 @@
 "use client";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { useLocale } from "../../../lib/i18n/provider";
 import {
 	applyMarketHeat,
 	heatDefaults,
@@ -10,6 +11,7 @@ import { applyImperialHueStyle } from "../engines/imperial-hue-style";
 import {
 	installOpenFreeMapBasemap,
 	loadOpenFreeMapStyle,
+	OPENFREEMAP_ATTRIBUTION,
 } from "../engines/openfreemap-style";
 import { syncIsochroneLayers } from "../engines/valhalla-hue";
 import { HueMap } from "../HueMap";
@@ -111,9 +113,11 @@ export const StudyMap = memo(function StudyMap({
 	hybrid = true,
 	...props
 }: Props) {
+	const locale = useLocale();
 	const [map, setMap] = useState<WemapMap | null>(null);
 	/** Which library drew the canvas, for the markers it has to carry. */
 	const [engine, setEngine] = useState<MapEngine>("wemap");
+	const [openFreeMapActive, setOpenFreeMapActive] = useState(false);
 	const handlers = useRef({ onPick, onMovePin, onStyleStatusChange });
 	handlers.current = { onPick, onMovePin, onStyleStatusChange };
 	const draggable = !!onMovePin;
@@ -145,7 +149,10 @@ export const StudyMap = memo(function StudyMap({
 		syncIsochroneLayers(map, isochroneGeoJson);
 	}, [map, isochroneGeoJson]);
 	useEffect(() => {
-		if (!map || engine !== "maplibre" || stylePreset !== "openfreemap") return;
+		if (!map || engine !== "maplibre" || stylePreset !== "openfreemap") {
+			setOpenFreeMapActive(false);
+			return;
+		}
 		let active = true;
 		let teardown: (() => void) | null = null;
 		const abort = new AbortController();
@@ -154,10 +161,15 @@ export const StudyMap = memo(function StudyMap({
 			if (!active) return;
 			if (loaded.status === "openfreemap") {
 				teardown = installOpenFreeMapBasemap(map, loaded, () => {
-					if (active) handlers.current.onStyleStatusChange?.("fallback");
+					if (active) {
+						setOpenFreeMapActive(false);
+						handlers.current.onStyleStatusChange?.("fallback");
+					}
 				});
+				setOpenFreeMapActive(true);
 				handlers.current.onStyleStatusChange?.("openfreemap");
 			} else {
+				setOpenFreeMapActive(false);
 				handlers.current.onStyleStatusChange?.("fallback");
 			}
 		});
@@ -170,15 +182,15 @@ export const StudyMap = memo(function StudyMap({
 	useEffect(() => {
 		if (!map || engine !== "maplibre" || stylePreset !== "imperial") return;
 		const is3d = props.mapMode === "3d";
-		const cleanup = applyImperialHueStyle(map, { is3d, moveCamera: true });
+		let latestCleanup = applyImperialHueStyle(map, { is3d, moveCamera: true });
 		// HueMap updates basemap paints asynchronously on mapMode changes; re-apply
-		// once on the next tick so Imperial parchment, jade water and 3D pitch stay active.
+		// once on the next tick and track its cleanup so nothing leaks on unmount.
 		const timer = globalThis.setTimeout(() => {
-			applyImperialHueStyle(map, { is3d, moveCamera: true });
+			latestCleanup = applyImperialHueStyle(map, { is3d, moveCamera: true });
 		}, 90);
 		return () => {
 			globalThis.clearTimeout(timer);
-			cleanup();
+			latestCleanup();
 		};
 	}, [map, engine, stylePreset, props.mapMode]);
 	const layers = useMemo(
@@ -270,6 +282,16 @@ export const StudyMap = memo(function StudyMap({
 				{...props}
 				hybrid={hybrid}
 				study
+				extraCredits={
+					openFreeMapActive
+						? [
+								{
+									label: OPENFREEMAP_ATTRIBUTION[locale],
+									href: OPENFREEMAP_ATTRIBUTION.href,
+								},
+							]
+						: undefined
+				}
 				data={display}
 				visible={layers}
 				selection={selection}

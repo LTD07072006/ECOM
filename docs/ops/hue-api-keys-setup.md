@@ -25,7 +25,7 @@ Khi chưa cấu hình bất kỳ key nào (hoặc khi dịch vụ tile/routing t
 | `/hue` | Bản đồ Huế (`Ward & commune map`) | MapLibre GL / WeMap GL hybrid | PMTiles (`pmtiles`), VIETMAP proxy tùy chọn (`/api/hue/vietmap/style.json`), `proj4` / coordinate tools, Google Maps opt-in (tắt mặc định) | Đủ 5 lớp GeoJSON Huế, chế độ Sáng/Tối/3D/Tối giản, tìm kiếm, nhảy tọa độ, tính tuyến đường thẳng fallback. | VIETMAP proxy trả `503` hoặc WeMap lỗi → tự động dùng MapLibre + OpenFreeMap/OSM hoặc GeoJSON nội bộ; `POST /api/hue/route` trả tuyến thẳng nét đứt (`estimate: true`). |
 | `/hue/customers` | Khách hàng (`Customers`) | MapLibre GL / WeMap GL / Leaflet multi-engine | `proj4` (chuẩn hóa/đo tọa độ), heatmap & cluster POI/doanh nghiệp | Phân tích 2 tâm khảo sát theo bán kính (500 m, 1 km, 2 km, 5 km), heatmap cạnh tranh, bảng khoảng trống dịch vụ. | Lỗi tile từ xa → giữ nguyên toàn bộ lớp điểm GeoJSON, heatmap và bảng phân tích trên nền MapLibre/OSM nội bộ. |
 | `/hue/compare` | Mặt bằng (`Compare sites`) | OpenLayers (`ol`) dual-pane / MapLibre / WeMap hybrid | `proj4` đồng bộ hệ quy chiếu, hình học phần giao vòng bán kính, Google Maps opt-in (tắt mặc định) | Hai khung bản đồ đồng tỷ lệ pan/zoom, tính phần giao POI/dịch vụ, bảng hòa vốn tài chính chạy 100% ở trình duyệt. | Tile thương mại hoặc provider key vắng mặt → tự động dùng OSM / OpenFreeMap / MapLibre nội bộ; khung số liệu và biểu đồ không gián đoạn. |
-| `/hue/fieldwork` | Thực địa (`Fieldwork`) | Leaflet (`leaflet`) | OpenStreetMap / ESRI Satellite, `navigator.geolocation` (GPS tự chọn), `POST /api/hue/route`, Google Maps URL deep links | Khảo sát cầu & hành lang từ `roads.geojson`, bắt GPS hiện tại trên thiết bị (`geolocation=(self)`), phiếu thực địa (`localStorage`), link mở Google Maps không cần API key. | Lỗi tile vệ tinh/OSM/WeMap → chuyển nền cục bộ; thiếu `VIETMAP_SERVICES_KEY` & `WEMAP_SERVER_TOKEN` → `POST /api/hue/route` trả tuyến thẳng nét đứt (`X-Api-Fallback: true`). |
+| `/hue/fieldwork` | Thực địa (`Fieldwork`) | Leaflet (`leaflet`) | OpenStreetMap / ESRI Satellite, `navigator.geolocation` (GPS tự chọn), `POST /api/hue/route`, Google Maps URL deep links | Khảo sát cầu & hành lang từ `roads.geojson`, bắt GPS hiện tại trên thiết bị (`geolocation=(self)`), phiếu thực địa (`localStorage`), link mở Google Maps không cần API key. | Lỗi tile vệ tinh/OSM/WeMap → chuyển nền cục bộ; thiếu `VIETMAP_SERVICES_KEY` & `WEMAP_SERVER_TOKEN` → `POST /api/hue/route` trả tuyến thẳng nét đứt (`data.estimate: true`). |
 | `/hue/heritage` | Bản sắc Huế (`Huế heritage`) | MapLibre GL / Leaflet / WeMap hybrid | Danh mục di tích & làng nghề (`craft-atlas.ts`), lịch lễ hội, ảnh Wikimedia (`upload.wikimedia.org`) | Bản đồ di tích + vòng tham chiếu (1–3 km), lịch sự kiện theo mùa, bảng thủ tục xin phép. | Tile nền hoặc ảnh ngoài lỗi → bản đồ giữ nền MapLibre/GeoJSON nội bộ và toàn bộ bảng dữ liệu văn bản. |
 
 ---
@@ -140,11 +140,9 @@ Endpoint `POST /api/hue/route` yêu cầu **same-origin** (`Origin` khớp với
      -d '{"originId":"truong-tien","destinationId":"cho-dong-ba"}'
    ```
    - **Khi chưa cấu hình** (`VIETMAP_SERVICES_KEY` trống và không có token WeMap):
-     - HTTP `200`, header `X-Api-Fallback: true`
-     - JSON trả về `data.estimate: true` và `data.geometry.coordinates` chỉ gồm **2 điểm** (đường thẳng nối trực tiếp, vẽ nét đứt).
+     - HTTP `200`, JSON trả về `data.estimate: true` và `data.geometry.coordinates` chỉ gồm **2 điểm** (đường thẳng nối trực tiếp, vẽ nét đứt). *(Lưu ý: `observeApi()` chủ động xóa header nội bộ `X-Api-Fallback`/`X-Api-Provider` khỏi response HTTP nên luôn kiểm tra trực tiếp trường JSON `data.estimate` và `data.provider`.)*
    - **Khi đã cấu hình** (`VIETMAP_SERVICES_KEY` hợp lệ & `VIETMAP_ROUTING_ENABLED=true`):
-     - HTTP `200`, header `X-Api-Fallback: false` (và `X-Api-Provider` ghi nhận provider tuyến thực tế)
-     - JSON trả về `data.estimate: false`, khoảng cách/thời gian thực tế và `data.geometry.coordinates` có **nhiều đỉnh bám theo đường bộ** (`length > 2`).
+     - HTTP `200`, JSON trả về `data.estimate: false`, `data.provider: "vietmap"` (hoặc `"wemap"` nếu WeMap token ưu tiên), khoảng cách/thời gian thực tế và `data.geometry.coordinates` có **nhiều đỉnh bám theo đường bộ** (`length > 2`).
 
 2. **Kiểm tra trên trình duyệt (`/hue` & `/hue/fieldwork`):**
    - Trên **`/hue`**: chọn một điểm trên bản đồ → mở bảng **Chỉ đường** → DevTools → Network thấy `POST /api/hue/route` trả về tuyến đường màu xanh liền nét bám theo phố/cầu.

@@ -308,11 +308,9 @@ export function HueSearch({
 			setQuery(nextQuery);
 			setPage(1);
 			setActive(-1);
-			const recomputed = coordinateJump(jumpData, nextQuery);
 			onJumpAdjust?.([nextLon, nextLat]);
-			if (recomputed?.inside) onJump?.(recomputed.point);
 		},
-		[jump, jumpData, onJump, onJumpAdjust],
+		[jump, onJumpAdjust],
 	);
 
 	// A chip only ever searches points, so the 30 444-road index stays unbuilt
