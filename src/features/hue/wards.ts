@@ -42,6 +42,11 @@ export type WardFilters = {
 	bins: number[];
 	/** Ward fill opacity, 0–1. */
 	opacity: number;
+	/**
+	 * True once the reader explicitly dragged the ward opacity slider.
+	 * Distinguishes an untouched default from an explicit manual value (including 0).
+	 */
+	opacityManual?: boolean;
 };
 
 export const initialWards: WardFilters = {
@@ -53,7 +58,15 @@ export const initialWards: WardFilters = {
 	isolate: false,
 	bins: [],
 	opacity: 0.82,
+	opacityManual: undefined,
 };
+
+/** True only when the reader explicitly adjusted ward opacity. */
+export function isWardOpacityManual(
+	filters: Pick<WardFilters, "opacityManual">,
+): boolean {
+	return filters.opacityManual === true;
+}
 
 export type WardMetric = {
 	key: WardMetricKey;
