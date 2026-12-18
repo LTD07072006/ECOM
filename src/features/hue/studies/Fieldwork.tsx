@@ -5,7 +5,14 @@ import "./fieldwork.css";
 import { usePrintDetails } from "../../../components/usePrintDetails";
 import { formatNumber } from "../../../lib/i18n";
 import type { Locale } from "../../../lib/i18n/locale";
-import { drawHueRoute, hueRouteLineOf } from "../hue-route-overlay";
+import {
+	buildGoogleMapsDirectionsUrl,
+	buildGoogleMapsPlaceUrl,
+	formatUtm48N,
+	type GpsState,
+	LeafletFieldworkMap,
+	nudgeCoordinates,
+} from "../engines/LeafletFieldworkMap";
 import {
 	createHueRouteClient,
 	formatHueRouteSummary,
@@ -13,9 +20,8 @@ import {
 } from "../hue-routing";
 import { formatDistance } from "../map-tools";
 import type { Selection } from "../model";
-import { pointProperties } from "../points";
+import { type Coordinates, pointProperties } from "../points";
 import { formatMeters, roadKindLabel, surfaceLabel } from "../roads";
-import type { WemapMap } from "../wemap-map";
 import { acceptFieldPhoto, type FieldPhotoRefusal } from "./field-photo";
 import {
 	corridorCentres,
@@ -29,6 +35,7 @@ import {
 import {
 	addFieldStop,
 	canStop,
+	type FieldOrigin,
 	type FieldPlanRow,
 	type FieldRouteOutcome,
 	type FieldStop,
@@ -49,8 +56,7 @@ import {
 	setFieldStop,
 	writeFieldPlan,
 } from "./fieldwork-plan";
-import { placeDetail } from "./point-readout";
-import { StudyMap } from "./StudyMap";
+import { formatPointDD, formatPointDMS, placeDetail } from "./point-readout";
 import { StudyPointReadout } from "./StudyPointReadout";
 import { demoCenters, type StudyProps } from "./study";
 
@@ -131,34 +137,51 @@ const copy = {
 		complete: "đủ mục",
 		routeHeading: "Tuyến thực tế hay đường thẳng",
 		routeLede:
-			"Điểm đến là một điểm đã công bố, không phải toạ độ tự do. Điểm xuất phát chỉ được gửi khi bạn đồng ý; không có định vị thiết bị.",
+			"Điểm đến là một điểm đã công bố, không phải toạ độ tự do. Điểm xuất phát (kể cả GPS trực tiếp khi bạn bật) chỉ được gửi tới dịch vụ định tuyến khi bạn đồng ý.",
 		origin: "Điểm xuất phát",
+		originGps: (accuracy: string) => `GPS trực tiếp (${accuracy})`,
+		originPin: "Ghim thực địa hiện tại",
 		originPreset: "Mốc công khai",
 		originCentre: "đầu cầu",
 		originScan: "điểm quét",
 		consent:
-			"Tôi đồng ý gửi điểm xuất phát và mã điểm đến tới dịch vụ tính tuyến của WeMap.",
+			"Tôi đồng ý gửi điểm xuất phát và mã điểm đến tới dịch vụ tính tuyến (WeMap / VIETMAP).",
 		consentOff: "Chưa đồng ý thì chỉ xem được khoảng cách thẳng, không gửi gì.",
 		consentFirst: "Đồng ý gửi điểm xuất phát trước khi tính tuyến.",
 		routeOffline:
-			"Chưa bật nền WeMap trực tuyến: nút Tuyến vẽ ngay đường chim bay trên máy, không gửi gì nên không cần đồng ý.",
+			"Chưa bật dịch vụ định tuyến trực tuyến: nút Tuyến vẽ ngay đường chim bay trên máy, không gửi gì nên không cần đồng ý.",
 		routeTarget: "Điểm đến",
 		routeTargetNone: "Chọn một điểm dừng để tính tuyến.",
 		routeAsk: "Tính tuyến",
 		routeBusy: "Đang hỏi dịch vụ tính tuyến…",
 		routeLive: "Tuyến thực tế",
 		routeEstimate: "Đường thẳng, chưa có tuyến thực tế",
+		routeProvider: "Nguồn tuyến",
+		routeProviderEstimate: "Ước lượng đường chim bay (không cần khóa)",
 		routeEstimateNote:
 			"Đây là đường chim bay nét đứt, không phải lộ trình đường phố. Không có vùng 15 phút và không suy thời gian đi.",
 		routeError:
-			"Dịch vụ tính tuyến không trả lời. Vẫn xem được khoảng cách thẳng và mở bản đồ ngoài.",
+			"Dịch vụ tính tuyến không trả lời. Vẫn xem được khoảng cách thẳng và mở chỉ đường Google Maps.",
 		routeBlockedConsent: "Chưa đồng ý nên không gửi.",
 		routeBlockedOrigin: "Điểm xuất phát nằm ngoài phạm vi thành phố Huế.",
 		routeBlockedDestination: "Điểm đến chưa có mã công bố.",
 		routeAgain: "Thử lại",
-		routeExternal: "Mở bản đồ ngoài",
+		routeExternal: "Chỉ đường Google Maps (ô tô/xe máy)",
+		routeExternalWalk: "Đi bộ Google Maps",
+		routeExternalPlace: "Xem điểm trên Google Maps",
 		routeNoConsentLine:
 			"Chưa tính tuyến: bảng dưới chỉ là khoảng cách thẳng giữa hai điểm.",
+		pinHeading: "Ghim thực địa & tinh chỉnh tọa độ",
+		pinHint:
+			"Kéo ghim ⌖ trên bản đồ Leaflet hoặc bấm bước mét để căn chính xác vị trí khảo sát thực tế.",
+		pinStep: "Bước dịch chuyển",
+		pinNorth: (m: number) => `↑ Bắc +${m} m`,
+		pinSouth: (m: number) => `↓ Nam −${m} m`,
+		pinWest: (m: number) => `← Tây −${m} m`,
+		pinEast: (m: number) => `→ Đông +${m} m`,
+		pinOpenMaps: "Mở Google Maps",
+		pinDirections: "Chỉ đường Google Maps",
+		pinWalk: "Đi bộ Google Maps",
 		summaryHeading: "Tổng hợp cục bộ và hỗ trợ",
 		summaryLede:
 			"Bản nháp chỉ nằm trên thiết bị này. Sao chép để dán vào biên bản hoặc gửi cho người phụ trách; trang không tự nộp khảo sát hay yêu cầu.",
@@ -180,7 +203,7 @@ const copy = {
 			"Đếm công ty theo bản ghi mẫu đã công bố; dòng chỉ để rà soát không hiển thị và không dùng làm mẫu số.",
 			"Ghi chú, giờ giao hàng, giá thuê, mặt tiền và lưu lượng nằm trong bộ nhớ thiết bị, không gửi lên máy chủ.",
 			"Ảnh tại chỗ chỉ ở trong phiên này; không tải lên, không vào bản sao chép hay tuyến, không in kèm.",
-			"Không có định vị thiết bị, không có vùng thời gian đi, không suy tải trọng từ nhãn kiệt.",
+			"GPS trình duyệt chỉ bật khi bạn bấm Định vị GPS và ở lại trên thiết bị trừ khi bạn chọn làm điểm xuất phát và đồng ý; liên kết Google Maps hoàn toàn không dùng khóa API.",
 		],
 		poiDenominator: (total: string, named: string) =>
 			`Lớp điểm phân tích: ${total} điểm, ${named} điểm có tên.`,
@@ -267,35 +290,52 @@ const copy = {
 		complete: "complete",
 		routeHeading: "A real route or a straight line",
 		routeLede:
-			"The destination is a published point, never a free coordinate. The starting point leaves only when you agree; there is no device geolocation.",
+			"The destination is a published point, never a free coordinate. The starting point (including live GPS when enabled) leaves this device only when you agree.",
 		origin: "Starting point",
+		originGps: (accuracy: string) => `Live GPS (${accuracy})`,
+		originPin: "Current fieldwork pin",
 		originPreset: "Public landmark",
 		originCentre: "bridge end",
 		originScan: "scan point",
 		consent:
-			"I agree to send the starting point and the destination id to the WeMap routing service.",
+			"I agree to send the starting point and the destination id to the routing service (WeMap / VIETMAP).",
 		consentOff:
 			"Without consent you only read a straight distance, and nothing is sent.",
 		consentFirst: "Agree to send the starting point before asking for a route.",
 		routeOffline:
-			"The WeMap basemap is offline: the Route button draws the straight line on this device, sends nothing, and needs no consent.",
+			"Online routing is off: the Route button draws the straight line on this device, sends nothing, and needs no consent.",
 		routeTarget: "Destination",
 		routeTargetNone: "Choose a stop to route to.",
 		routeAsk: "Get the route",
 		routeBusy: "Asking the routing service…",
 		routeLive: "Live route",
 		routeEstimate: "Straight line, no live route",
+		routeProvider: "Route provider",
+		routeProviderEstimate: "Straight-line estimate (key-free)",
 		routeEstimateNote:
 			"This is a dashed straight line, not a street itinerary. No 15-minute area is drawn and no duration is inferred.",
 		routeError:
-			"The routing service did not answer. The straight distance and the external map still work.",
+			"The routing service did not answer. The straight distance and Google Maps deep links still work.",
 		routeBlockedConsent: "No consent, so nothing was sent.",
 		routeBlockedOrigin: "The starting point is outside the city of Huế.",
 		routeBlockedDestination: "The destination has no published id.",
 		routeAgain: "Try again",
-		routeExternal: "Open in an external map",
+		routeExternal: "Google Maps Directions (driving)",
+		routeExternalWalk: "Google Maps Walking",
+		routeExternalPlace: "View stop in Google Maps",
 		routeNoConsentLine:
 			"No route was requested: the table below is only the straight distance between two points.",
+		pinHeading: "Fieldwork pin & coordinate fine-tune",
+		pinHint:
+			"Drag the ⌖ pin on the Leaflet map or nudge by metres to lock in the exact survey spot.",
+		pinStep: "Nudge step",
+		pinNorth: (m: number) => `↑ N +${m} m`,
+		pinSouth: (m: number) => `↓ S −${m} m`,
+		pinWest: (m: number) => `← W −${m} m`,
+		pinEast: (m: number) => `→ E +${m} m`,
+		pinOpenMaps: "Open in Google Maps",
+		pinDirections: "Google Maps Directions",
+		pinWalk: "Walking Directions",
 		summaryHeading: "Local summary and support",
 		summaryLede:
 			"The draft lives on this device only. Copy it into a report or send it to the person in charge; the page never submits a survey or a request by itself.",
@@ -317,7 +357,7 @@ const copy = {
 			"Company counts use published sample records; review-only rows stay hidden and are never a denominator.",
 			"Notes, delivery windows, rent, frontage and footfall live in device memory and are not uploaded.",
 			"On-site photos stay in this session; they are not uploaded, copied into the draft or route, or printed.",
-			"No device geolocation, no travel-time area, and no load-capacity guess from an alley label.",
+			"Browser GPS activates only when you click Live GPS and stays on-device unless selected as a consented route origin; Google Maps links are key-free URLs only.",
 		],
 		poiDenominator: (total: string, named: string) =>
 			`Analysis point layer — total ${total}, named ${named}.`,
@@ -332,10 +372,24 @@ type LocalPhoto = { id: string; url: string; name: string };
 
 /** Letters the parent draws for the shared scan centres, in order. */
 const letters = ["A", "B", "C"] as const;
+const nudgeSteps = [5, 10, 25] as const;
+const defaultFieldPin: Coordinates = { lon: 107.5886, lat: 16.469 };
 
 type OriginOption =
 	| { key: string; label: string; kind: "preset"; id: string }
 	| { key: string; label: string; kind: "point"; lon: number; lat: number };
+
+function routeProviderLabel(
+	provider: string,
+	estimate: boolean,
+	estimateLabel: string,
+): string {
+	if (estimate || provider === "straight-line") return estimateLabel;
+	const lower = provider.toLowerCase();
+	if (lower.includes("vietmap")) return "VIETMAP";
+	if (lower.includes("wemap")) return "WeMap";
+	return provider;
+}
 
 export function Fieldwork({
 	locale,
@@ -362,7 +416,12 @@ export function Fieldwork({
 	const [busy, setBusy] = useState(false);
 	const [copied, setCopied] = useState<"idle" | "done" | "failed">("idle");
 	const [loaded, setLoaded] = useState(false);
-	const [map, setMap] = useState<WemapMap | null>(null);
+	const [gps, setGps] = useState<GpsState>({ status: "idle" });
+	const [fieldPin, setFieldPin] = useState<Coordinates>(
+		() => scope.centers[0] ?? defaultFieldPin,
+	);
+	const [nudgeStep, setNudgeStep] = useState<(typeof nudgeSteps)[number]>(10);
+	const skipNextOriginResetRef = useRef(false);
 	const recordRef = useRef<HTMLDivElement>(null);
 	const printRecord = usePrintDetails(recordRef);
 	const [photos, setPhotos] = useState<Record<string, LocalPhoto[]>>({});
@@ -443,6 +502,25 @@ export function Fieldwork({
 	useEffect(() => () => clientRef.current?.clear(), []);
 
 	const origins = useMemo<OriginOption[]>(() => {
+		const liveGps: OriginOption[] =
+			gps.status === "active" && gps.coords
+				? [
+						{
+							key: "gps:live",
+							label: t.originGps(`±${Math.round(gps.accuracyMeters ?? 0)} m`),
+							kind: "point",
+							lon: gps.coords[1],
+							lat: gps.coords[0],
+						},
+					]
+				: [];
+		const pinOption: OriginOption = {
+			key: "pin:field",
+			label: t.originPin,
+			kind: "point",
+			lon: fieldPin.lon,
+			lat: fieldPin.lat,
+		};
 		const presets: OriginOption[] = hueRoutePresets.map((preset) => ({
 			key: `preset:${preset.id}`,
 			label: `${t.originPreset} · ${preset.name[locale]}`,
@@ -460,35 +538,33 @@ export function Fieldwork({
 				lon: center.lon,
 				lat: center.lat,
 			}));
-		return [...presets, ...centres];
-	}, [locale, scope.centers, corridor, t]);
+		return [...liveGps, pinOption, ...presets, ...centres];
+	}, [locale, scope.centers, corridor, t, gps, fieldPin]);
 
 	const origin =
-		origins.find((option) => option.key === originKey) ?? origins[0];
+		origins.find((option) => option.key === originKey) ??
+		origins.find((option) => option.key === "preset:truong-tien") ??
+		origins[0];
+	const activeOriginKey = origin?.key ?? null;
 	useEffect(() => {
-		if (origin) setOriginKey(origin.key);
+		if (activeOriginKey) setOriginKey(activeOriginKey);
+		if (skipNextOriginResetRef.current) {
+			skipNextOriginResetRef.current = false;
+			return;
+		}
 		clientRef.current?.clear();
 		setConsent(false);
 		setOutcome(null);
 		setTarget(null);
-	}, [origin]);
-	useEffect(() => {
-		drawHueRoute(
-			map,
-			outcome?.stopId === target && outcome.result.status === "ready"
-				? hueRouteLineOf(outcome.result.route)
-				: null,
-		);
-	}, [map, outcome, target]);
+	}, [activeOriginKey]);
+	const activeRoute =
+		outcome?.stopId === target && outcome.result.status === "ready"
+			? outcome.result.route
+			: null;
 	const routeSummary = useMemo(() => {
-		if (
-			!outcome ||
-			outcome.stopId !== target ||
-			outcome.result.status !== "ready"
-		)
-			return null;
-		return formatHueRouteSummary(outcome.result.route, locale);
-	}, [outcome, target, locale]);
+		if (!activeRoute) return null;
+		return formatHueRouteSummary(activeRoute, locale);
+	}, [activeRoute, locale]);
 	const photoCounts = useMemo(() => {
 		const counts: Record<string, number> = {};
 		for (const [id, list] of Object.entries(photos))
@@ -513,6 +589,7 @@ export function Fieldwork({
 	const chooseBridge = (next: FieldCorridor) => {
 		setBridgeName(next.name);
 		setCopied("idle");
+		setFieldPin(next.midpoint);
 		// Only the two ends are this page's survey centres. The 250 m scan radius
 		// stays on this page: writing it into the shared scope would silently
 		// shrink the radius Customers, Sites and the map were working in.
@@ -521,6 +598,7 @@ export function Fieldwork({
 
 	const loadExamples = () => {
 		setBridgeName(null);
+		setFieldPin(demoCenters[0]);
 		update({ centers: demoCenters, radiusKm: 0.5 });
 	};
 
@@ -532,20 +610,23 @@ export function Fieldwork({
 		setSelection(null);
 	};
 
-	const askRoute = async (stopId: string) => {
+	const askRoute = async (stopId: string, originOverride?: FieldOrigin) => {
 		const row = plan.rows.find((candidate) => candidate.id === stopId);
 		if (!row) return;
 		setTarget(stopId);
-		const input = {
-			destination: { id: row.id, coordinates: row.coordinates },
-			origin: origin
+		const resolvedOrigin: FieldOrigin | null =
+			originOverride ??
+			(origin
 				? origin.kind === "preset"
 					? { kind: "preset" as const, id: origin.id }
 					: {
 							kind: "point" as const,
 							coordinates: { lon: origin.lon, lat: origin.lat },
 						}
-				: null,
+				: null);
+		const input = {
+			destination: { id: row.id, coordinates: row.coordinates },
+			origin: resolvedOrigin,
 			consent,
 		};
 		// Offline there is no routing service and nothing leaves the device, so the
@@ -559,6 +640,16 @@ export function Fieldwork({
 		const result = await requestFieldRoute(clientRef.current, input);
 		setBusy(false);
 		setOutcome({ stopId, result });
+	};
+
+	const handleUseGpsAsOrigin = (coords: Coordinates) => {
+		const destinationId = target ?? plan.rows[0]?.id ?? null;
+		const canRouteNow = Boolean(destinationId && (consent || !onlineBasemap));
+		if (canRouteNow) skipNextOriginResetRef.current = true;
+		setOriginKey("gps:live");
+		if (destinationId && canRouteNow) {
+			void askRoute(destinationId, { kind: "point", coordinates: coords });
+		}
 	};
 
 	const addPhotos = (stop: string, files: FileList | null) => {
@@ -619,30 +710,37 @@ export function Fieldwork({
 	 */
 	const offline = !onlineBasemap;
 	const canAskRoute = consent || offline;
+	const activeGpsOrigin: [number, number] | null =
+		gps.status === "active" && gps.coords ? gps.coords : null;
+	const selectedOriginLatLon: [number, number] | null = (() => {
+		if (!origin) return activeGpsOrigin;
+		if (origin.kind === "point") return [origin.lat, origin.lon];
+		const preset = hueRoutePresets.find((entry) => entry.id === origin.id);
+		return preset ? [preset.coordinates[1], preset.coordinates[0]] : null;
+	})();
 
 	return (
 		<div className="fieldwork" ref={recordRef}>
 			<div className="study-grid">
-				<StudyMap
+				<LeafletFieldworkMap
+					locale={locale}
 					data={data}
-					onlineBasemap={onlineBasemap}
-					selection={selection}
-					onSelect={setSelection}
-					onMapReady={setMap}
 					selectedCodes={scope.wards}
-					pointMode="points"
-					visible={{
-						city: true,
-						wards: true,
-						roads: true,
-						pois: true,
-						companies: false,
-						population: false,
-					}}
+					corridor={corridor}
 					centers={scope.centers}
 					radiusKm={mapRadiusKm}
 					focus={corridor ? corridor.midpoint : scope.centers[0]}
 					zoom={corridor ? 15 : 13}
+					stops={plan.rows}
+					targetStopId={target}
+					selection={selection}
+					onSelect={setSelection}
+					route={activeRoute}
+					fieldPin={fieldPin}
+					onFieldPinChange={setFieldPin}
+					gps={gps}
+					onGpsChange={setGps}
+					onUseGpsAsOrigin={handleUseGpsAsOrigin}
 					label={placeDetail(
 						locale,
 						corridor ? `${t.mapLabel} · ${corridor.name}` : t.mapLabel,
@@ -664,6 +762,113 @@ export function Fieldwork({
 							place={corridor?.name}
 						/>
 					) : null}
+
+					<div className="fieldwork-pin-card">
+						<h3>{t.pinHeading}</h3>
+						<p className="fieldwork-hint">{t.pinHint}</p>
+						<div className="fieldwork-pin-coords">
+							<span>
+								<strong>DD:</strong> <code>{formatPointDD(fieldPin)}</code>
+							</span>
+							<span>
+								<strong>DMS:</strong> <code>{formatPointDMS(fieldPin)}</code>
+							</span>
+							<span>
+								<strong>UTM 48N:</strong>{" "}
+								<code>{formatUtm48N(fieldPin.lon, fieldPin.lat)}</code>
+							</span>
+						</div>
+						<div className="fieldwork-nudge-controls">
+							<div
+								className="fieldwork-nudge-steps"
+								role="group"
+								aria-label={t.pinStep}
+							>
+								{nudgeSteps.map((step) => (
+									<button
+										key={step}
+										type="button"
+										aria-pressed={nudgeStep === step}
+										onClick={() => setNudgeStep(step)}
+									>
+										{step} m
+									</button>
+								))}
+							</div>
+							<div className="fieldwork-nudge-grid">
+								<button
+									type="button"
+									onClick={() =>
+										setFieldPin((p) => nudgeCoordinates(p, nudgeStep, 0))
+									}
+								>
+									{t.pinNorth(nudgeStep)}
+								</button>
+								<button
+									type="button"
+									onClick={() =>
+										setFieldPin((p) => nudgeCoordinates(p, -nudgeStep, 0))
+									}
+								>
+									{t.pinSouth(nudgeStep)}
+								</button>
+								<button
+									type="button"
+									onClick={() =>
+										setFieldPin((p) => nudgeCoordinates(p, 0, -nudgeStep))
+									}
+								>
+									{t.pinWest(nudgeStep)}
+								</button>
+								<button
+									type="button"
+									onClick={() =>
+										setFieldPin((p) => nudgeCoordinates(p, 0, nudgeStep))
+									}
+								>
+									{t.pinEast(nudgeStep)}
+								</button>
+							</div>
+						</div>
+						<div className="fieldwork-ext-links">
+							<a
+								className="fieldwork-maps-link"
+								href={buildGoogleMapsPlaceUrl(
+									fieldPin.lat,
+									fieldPin.lon,
+									corridor?.name,
+								)}
+								target="_blank"
+								rel="noreferrer"
+							>
+								{t.pinOpenMaps} ↗
+							</a>
+							<a
+								className="fieldwork-maps-link"
+								href={buildGoogleMapsDirectionsUrl(
+									[fieldPin.lat, fieldPin.lon],
+									activeGpsOrigin,
+									"driving",
+								)}
+								target="_blank"
+								rel="noreferrer"
+							>
+								{t.pinDirections} ↗
+							</a>
+							<a
+								className="fieldwork-maps-link"
+								href={buildGoogleMapsDirectionsUrl(
+									[fieldPin.lat, fieldPin.lon],
+									activeGpsOrigin,
+									"walking",
+								)}
+								target="_blank"
+								rel="noreferrer"
+							>
+								{t.pinWalk} ↗
+							</a>
+						</div>
+					</div>
 
 					{!roadsLoaded ? (
 						<div className="fieldwork-gate">
@@ -998,18 +1203,63 @@ export function Fieldwork({
 									</strong>{" "}
 									· {formatHueRouteSummary(routeFor.route, locale)}
 								</p>
+								<p className="fieldwork-hint">
+									{t.routeProvider}:{" "}
+									<strong>
+										{routeProviderLabel(
+											routeFor.route.provider,
+											routeFor.route.estimate,
+											t.routeProviderEstimate,
+										)}
+									</strong>
+								</p>
 								{routeFor.route.estimate && (
 									<p className="fieldwork-hint">{t.routeEstimateNote}</p>
 								)}
-								<p>
+								<div className="fieldwork-ext-links">
 									<a
-										href={routeFor.route.externalUrl}
+										className="fieldwork-maps-link"
+										href={buildGoogleMapsDirectionsUrl(
+											[
+												routeFor.route.destination[1],
+												routeFor.route.destination[0],
+											],
+											selectedOriginLatLon,
+											"driving",
+										)}
 										target="_blank"
 										rel="noreferrer"
 									>
 										{t.routeExternal} ↗
 									</a>
-								</p>
+									<a
+										className="fieldwork-maps-link"
+										href={buildGoogleMapsDirectionsUrl(
+											[
+												routeFor.route.destination[1],
+												routeFor.route.destination[0],
+											],
+											selectedOriginLatLon,
+											"walking",
+										)}
+										target="_blank"
+										rel="noreferrer"
+									>
+										{t.routeExternalWalk} ↗
+									</a>
+									<a
+										className="fieldwork-maps-link"
+										href={buildGoogleMapsPlaceUrl(
+											routeFor.route.destination[1],
+											routeFor.route.destination[0],
+											routeRow?.name,
+										)}
+										target="_blank"
+										rel="noreferrer"
+									>
+										{t.routeExternalPlace} ↗
+									</a>
+								</div>
 							</>
 						) : null}
 						{routeFor.status === "blocked" && (
