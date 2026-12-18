@@ -31,7 +31,12 @@ import { HueTools } from "./HueTools";
 import { filterCompanyKind, filterPoiGroup } from "./hue-analytics";
 import type { HueMapMode } from "./hue-basemap";
 import { HueDetailPanel } from "./hue-detail-panel";
-import { drawJumpPin } from "./hue-jump-pin";
+import {
+	createDraggableJumpPin,
+	type DraggableJumpPinHandle,
+	drawJumpPin,
+	type JumpPinMarkerSdk,
+} from "./hue-jump-pin";
 import {
 	drawHueRoute,
 	type HueRouteLine,
@@ -237,10 +242,13 @@ function Fold({
 export function HueWorkspace({
 	version,
 	onlineBasemap,
+	vietmapAvailable = false,
 	googleMaps,
 }: {
 	version: string;
 	onlineBasemap: boolean;
+	/** True only when the server-side VIETMAP tilemap proxy is enabled and keyed. */
+	vietmapAvailable?: boolean;
 	/** Present only when the operator configured the opt-in Google basemap. */
 	googleMaps?: MapProps["googleMaps"];
 }) {
@@ -282,8 +290,24 @@ export function HueWorkspace({
 	const [selection, setSelection] = useState<Selection | null>(null);
 	const [namedAlleyOnly, setNamedAlleyOnly] = useState(false);
 	const [map, setMap] = useState<WemapMap | null>(null);
+	const [mapEngine, setMapEngine] = useState<"wemap" | "maplibre">("maplibre");
 	// §4.4: the point a pasted coordinate landed on. Never stored, never shared.
 	const [jumpPoint, setJumpPoint] = useState<Coordinates | null>(null);
+	const [draggedJumpPoint, setDraggedJumpPoint] = useState<Coordinates | null>(
+		null,
+	);
+	const jumpPointRef = useRef<Coordinates | null>(null);
+	jumpPointRef.current = jumpPoint;
+	const skipJumpFly = useRef(false);
+	const jumpPinHandle = useRef<DraggableJumpPinHandle | null>(null);
+	const jumpPinMap = useRef<WemapMap | null>(null);
+	const handleMapReady = useCallback(
+		(nextMap: WemapMap | null, nextEngine?: "wemap" | "maplibre") => {
+			setMap(nextMap);
+			if (nextEngine) setMapEngine(nextEngine);
+		},
+		[],
+	);
 	const [privateCamera, setPrivateCamera] = useState(false);
 	// The frame is sized from the chrome that actually sits above it: a measured
 	// top beats a rem guess, so no part of the canvas hangs below the fold.
@@ -367,10 +391,24 @@ export function HueWorkspace({
 		drawHueRoute(map, routeLine);
 	}, [map, routeLine]);
 	useEffect(() => () => removeHueRoute(map), [map]);
-	// One temporary pin for the last pasted coordinate; the next paste replaces it.
+	// One temporary draggable pin for the last pasted coordinate; dragging it
+	// updates the live coordinate readout, ward and nearby POIs without re-flying.
 	useEffect(() => {
 		drawJumpPin(map, jumpPoint);
-		if (map && jumpPoint)
+		if (!map || !jumpPoint) {
+			jumpPinHandle.current?.remove();
+			jumpPinHandle.current = null;
+			jumpPinMap.current = null;
+			return;
+		}
+		if (jumpPinMap.current && jumpPinMap.current !== map) {
+			jumpPinHandle.current?.remove();
+			jumpPinHandle.current = null;
+			jumpPinMap.current = null;
+		}
+		if (skipJumpFly.current) {
+			skipJumpFly.current = false;
+		} else {
 			map.flyTo({
 				center: [jumpPoint.lon, jumpPoint.lat],
 				zoom: Math.max(map.getZoom(), 15),
@@ -378,7 +416,46 @@ export function HueWorkspace({
 					? 0
 					: 650,
 			});
-	}, [map, jumpPoint]);
+		}
+		if (jumpPinHandle.current && jumpPinMap.current === map) {
+			jumpPinHandle.current.setPoint(jumpPoint);
+			return;
+		}
+		let cancelled = false;
+		const loadSdk =
+			mapEngine === "maplibre"
+				? import("maplibre-gl")
+				: import("wemap-gl-js/esm");
+		void loadSdk
+			.then((mod) => {
+				if (cancelled) return;
+				const sdk = mod as unknown as JumpPinMarkerSdk;
+				jumpPinMap.current = map;
+				jumpPinHandle.current = createDraggableJumpPin(
+					sdk,
+					map,
+					jumpPoint,
+					([lon, lat]) => {
+						skipJumpFly.current = true;
+						const next = { lon, lat };
+						setJumpPoint(next);
+						setDraggedJumpPoint(next);
+					},
+				);
+			})
+			.catch(() => undefined);
+		return () => {
+			cancelled = true;
+		};
+	}, [map, mapEngine, jumpPoint]);
+	useEffect(
+		() => () => {
+			jumpPinHandle.current?.remove();
+			jumpPinHandle.current = null;
+			jumpPinMap.current = null;
+		},
+		[],
+	);
 	// The renderer fits the city as soon as its boundaries land, so the circle is
 	// only framed once they are here; otherwise that later fit would win.
 	const territoryReady = Boolean(collections.city || collections.wards);
@@ -626,6 +703,7 @@ export function HueWorkspace({
 				);
 			setSelection(next);
 			setJumpPoint(null);
+			setDraggedJumpPoint(null);
 			if (active?.id === "hue-search")
 				requestAnimationFrame(() =>
 					document
@@ -670,6 +748,7 @@ export function HueWorkspace({
 		setDeckFilter({ group: null, kind: null });
 		chips.clear();
 		setJumpPoint(null);
+		setDraggedJumpPoint(null);
 		setSelection(null);
 		setWardFilters(initialWards);
 		setRoadFilters(initialRoads);
@@ -703,11 +782,28 @@ export function HueWorkspace({
 	 * points, so this only moves the camera and paints the pin.
 	 */
 	const jumpTo = useCallback((point: Coordinates | null) => {
+		if (!point) {
+			setJumpPoint(null);
+			setDraggedJumpPoint(null);
+			return;
+		}
+		const prev = jumpPointRef.current;
+		if (
+			prev &&
+			Math.abs(prev.lon - point.lon) < 1e-6 &&
+			Math.abs(prev.lat - point.lat) < 1e-6
+		) {
+			return;
+		}
 		setJumpPoint(point);
-		if (!point) return;
 		setPrivateCamera(true);
 		setSelection(null);
 		document.querySelector(".hue-stage")?.scrollIntoView({ block: "center" });
+	}, []);
+	const handleJumpAdjust = useCallback(([lon, lat]: [number, number]) => {
+		skipJumpFly.current = true;
+		setJumpPoint({ lon, lat });
+		setPrivateCamera(true);
 	}, []);
 	/**
 	 * A ward picked in the analytics deck: its polygon becomes the selection, the
@@ -1250,6 +1346,7 @@ export function HueWorkspace({
 							<HueMap
 								hybrid
 								onlineBasemap={onlineBasemap}
+								vietmapAvailable={vietmapAvailable}
 								googleMaps={googleMaps}
 								mapMode={mapMode}
 								onMapModeChange={setMapMode}
@@ -1265,7 +1362,7 @@ export function HueWorkspace({
 								selection={tourView ? tourView.selection : selection}
 								onSelect={handleMapSelect}
 								hiddenCategories={pointFilters.hiddenCategories}
-								onMapReady={setMap}
+								onMapReady={handleMapReady}
 								pointMode={field ? "points" : poiMode}
 							>
 								<HueSearch
@@ -1273,6 +1370,8 @@ export function HueWorkspace({
 									visible={shown}
 									onSelect={selectFeature}
 									onJump={jumpTo}
+									onJumpAdjust={handleJumpAdjust}
+									externalJumpPoint={draggedJumpPoint}
 									jumpData={collections}
 									filter={field ? undefined : chips.filter}
 									onFilter={

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import "../../app/styles/hue-coordinates.css";
 import type { Locale } from "../../lib/i18n/locale";
-import { formatDms } from "./coordinates";
+import { formatDms, formatUtm, formatWgs84 } from "./coordinates";
 import { fill, workspaceCopy } from "./hue-workspace-copy";
 import type { WemapMap } from "./wemap-map";
 
@@ -12,15 +12,29 @@ export type HueMapPoint = { lng: number; lat: number };
 
 const places = 5;
 
-/** The two forms the HUD prints and copies. */
-export type HueReadoutFormat = "dd" | "dms";
+/** The four forms the HUD prints and copies: DD, DMS, UTM 48N, and WGS84. */
+export type HueReadoutFormat = "dd" | "dms" | "utm" | "wgs84";
 
-/** `DD` prints `16.46419, 107.57525`; the DMS pill prints the same angle. */
-const formatLabels: Record<HueReadoutFormat, string> = { dd: "DD", dms: "DMS" };
+export const hueReadoutFormats: readonly HueReadoutFormat[] = [
+	"dd",
+	"dms",
+	"utm",
+	"wgs84",
+];
+
+/** `DD` prints `16.46419, 107.57525`; cycling visits DMS, UTM 48N, and WGS84. */
+const formatLabels: Record<HueReadoutFormat, string> = {
+	dd: "DD",
+	dms: "DMS",
+	utm: "UTM",
+	wgs84: "WGS84",
+};
 
 const toggleTarget: Record<HueReadoutFormat, HueReadoutFormat> = {
 	dd: "dms",
-	dms: "dd",
+	dms: "utm",
+	utm: "wgs84",
+	wgs84: "dd",
 };
 
 /**
@@ -53,11 +67,15 @@ export function hueReadoutText(
 	point: HueMapPoint | null,
 	format: HueReadoutFormat,
 ): string | null {
-	if (format === "dms") {
-		const dd = formatHuePoint(point);
-		return dd && point ? formatDms(point.lng, point.lat) : null;
+	const dd = formatHuePoint(point);
+	if (!dd || !point) return null;
+	if (format === "dms") return formatDms(point.lng, point.lat);
+	if (format === "utm") {
+		const utm = formatUtm(point.lng, point.lat);
+		return utm === "—" ? null : utm;
 	}
-	return formatHuePoint(point);
+	if (format === "wgs84") return formatWgs84(point.lng, point.lat, 6);
+	return dd;
 }
 
 /** The camera's scale to a tenth, or null when the map cannot state it. */
@@ -159,7 +177,11 @@ export function HueMapReadout({
 	}, [shown]);
 
 	return (
-		<div className="hue-readout" data-source={cursor ? "cursor" : "center"}>
+		<div
+			className="hue-readout"
+			data-source={cursor ? "cursor" : "center"}
+			data-format={format}
+		>
 			<span className="hue-readout-source">
 				{cursor ? text.cursor : text.center}
 			</span>
@@ -182,7 +204,8 @@ export function HueMapReadout({
 			<button
 				type="button"
 				className="hue-readout-mode"
-				aria-pressed={format === "dms"}
+				data-format={format}
+				aria-pressed={format !== "dd"}
 				aria-label={fill(text.format, { mode: formatLabels[target] })}
 				title={fill(text.format, { mode: formatLabels[target] })}
 				onClick={() => setFormat(target)}

@@ -4,9 +4,10 @@
  * browser. Only geometry layers are kept; see `hueBasemapLayers`.
  */
 import type { StyleSpecification } from "maplibre-gl";
-import { googleMapsCredits } from "./google-maps";
 import { loadWemapStyle } from "../map/wemap-basemap";
+import { googleMapsCredits } from "./google-maps";
 import type { MapEngine } from "./model";
+import { hueBuildingsAttribution } from "./pmtiles-buildings";
 
 /**
  * The proxy rejects vector tiles above z14, so every source stops there:
@@ -20,6 +21,12 @@ export const hueBasemapAttribution = {
 	en: "Basemap: WeMap · © OpenStreetMap contributors",
 } as const;
 
+export const vietmapBasemapAttribution = {
+	href: "https://maps.vietmap.vn/",
+	vi: "Nền: VIETMAP · dữ liệu bản đồ Việt Nam",
+	en: "Basemap: VIETMAP · Vietnam map data",
+} as const;
+
 /** Everything the map page footer has to credit, with where it can be read. */
 export type HueMapCredit = { label: string; href: string };
 
@@ -29,6 +36,10 @@ export type HueMapCreditsOptions = {
 	engine: MapEngine;
 	/** True only while the proxied WeMap basemap tiles are actually drawn. */
 	wemapBasemap?: boolean;
+	/** True only while the proxied VIETMAP basemap tiles are actually drawn. */
+	vietmapBasemap?: boolean;
+	/** True only while an optional Microsoft Buildings PMTiles layer is mounted. */
+	pmtilesBuildings?: boolean;
 	/** True only while the opt-in Google canvas draws beneath the data layers. */
 	googleMaps?: boolean;
 };
@@ -60,6 +71,8 @@ export function hueMapCredits({
 	locale,
 	engine,
 	wemapBasemap = false,
+	vietmapBasemap = false,
+	pmtilesBuildings = false,
 	googleMaps = false,
 }: HueMapCreditsOptions): HueMapCredit[] {
 	const credits: HueMapCredit[] = [
@@ -98,6 +111,16 @@ export function hueMapCredits({
 		credits.push({
 			label: hueBasemapAttribution[locale],
 			href: hueBasemapAttribution.href,
+		});
+	if (vietmapBasemap)
+		credits.push({
+			label: vietmapBasemapAttribution[locale],
+			href: vietmapBasemapAttribution.href,
+		});
+	if (pmtilesBuildings)
+		credits.push({
+			label: hueBuildingsAttribution[locale],
+			href: hueBuildingsAttribution.href,
 		});
 	// The API draws Google's own logo inside its canvas; this is the page's credit.
 	if (googleMaps) credits.push(googleMapsCredits(locale));
@@ -524,5 +547,66 @@ export async function loadHueBasemap(
 			Object.hasOwn(sources, layer.source),
 	);
 	if (!layers.length) throw new Error("No proxied basemap layers");
+	return { sources, layers };
+}
+
+/** Validated same-origin VIETMAP vector/raster sources only (maxzoom <= 18). */
+export function vietmapBasemapSources(
+	style: StyleSpecification,
+): Record<string, StyleSource> {
+	const sources: Record<string, StyleSource> = {};
+	const origin = typeof window === "undefined" ? "" : window.location.origin;
+	for (const [id, source] of Object.entries(
+		style.sources as Record<string, StyleSource>,
+	)) {
+		if (
+			(source.type !== "vector" && source.type !== "raster") ||
+			source.url ||
+			!Array.isArray(source.tiles) ||
+			!source.tiles.length
+		)
+			continue;
+		const validTiles = source.tiles.every((tile: unknown) => {
+			if (typeof tile !== "string") return false;
+			const path =
+				origin && tile.startsWith(origin) ? tile.slice(origin.length) : tile;
+			if (path.includes("..")) return false;
+			return /^\/api\/hue\/vietmap\/(?:tiles\/(?:[a-z0-9][a-z0-9._-]{0,47}\/)?\{z\}\/\{x\}\/\{y\}\.pbf|raster\/\{z\}\/\{x\}\/\{y\}\.png)$/i.test(
+				path,
+			);
+		});
+		if (!validTiles) continue;
+		const maxzoom = typeof source.maxzoom === "number" ? source.maxzoom : 18;
+		sources[id] = {
+			...Object.fromEntries(
+				Object.entries(source).filter(([, value]) => value !== undefined),
+			),
+			maxzoom: Math.min(18, Math.max(0, maxzoom)),
+		};
+	}
+	return sources;
+}
+
+/**
+ * Loads the proxied VIETMAP style through `/api/hue/vietmap/style.json` so no
+ * VIETMAP key or third-party host ever reaches the browser.
+ */
+export async function loadVietmapBasemap(
+	signal?: AbortSignal,
+): Promise<HueBasemapStyle> {
+	const response = await fetch("/api/hue/vietmap/style.json", {
+		signal: signal ?? AbortSignal.timeout(10_000),
+		cache: "no-store",
+	});
+	if (!response.ok) throw new Error(`VIETMAP basemap HTTP ${response.status}`);
+	const style = (await response.json()) as StyleSpecification;
+	const sources = vietmapBasemapSources(style);
+	const layers = hueBasemapLayers(style).filter(
+		(layer) =>
+			"source" in layer &&
+			typeof layer.source === "string" &&
+			Object.hasOwn(sources, layer.source),
+	);
+	if (!layers.length) throw new Error("No proxied VIETMAP basemap layers");
 	return { sources, layers };
 }

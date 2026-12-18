@@ -15,6 +15,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { resolveRouteAssessment } from "../site-visit/route-assessment";
+import { wemapRoutingToken } from "../site-visit/wemap-config";
 import { requestWemapRoute } from "../site-visit/wemap-route-provider";
 import {
 	coordinatePair,
@@ -28,6 +29,7 @@ import {
 	toHueRoute,
 } from "./hue-routing";
 import { sights } from "./sights-data";
+import { requestVietmapRoute, vietmapRoutingConfig } from "./vietmap";
 
 const datasetDir = join(process.cwd(), "public", "hue");
 
@@ -106,6 +108,33 @@ export async function resolveHueRouteRequest(
 }
 
 /**
+ * Server-side routing chain: WeMap Routing first when configured, optional
+ * VIETMAP Routing when `VIETMAP_ROUTING_ENABLED` + `VIETMAP_SERVICES_KEY` are
+ * configured (either as primary when WeMap token is absent, or fallback when
+ * WeMap fails), and `resolveRouteAssessment` falls back cleanly to a dashed
+ * straight-line estimate if neither succeeds.
+ */
+async function requestDefaultHueRoute(
+	origin: [number, number],
+	destination: [number, number],
+) {
+	const hasWemap = Boolean(wemapRoutingToken());
+	const hasVietmap = vietmapRoutingConfig().available;
+	if (hasWemap) {
+		try {
+			return await requestWemapRoute(origin, destination);
+		} catch (error) {
+			if (!hasVietmap) throw error;
+			return requestVietmapRoute(origin, destination, "car");
+		}
+	}
+	if (hasVietmap) {
+		return requestVietmapRoute(origin, destination, "car");
+	}
+	throw new Error("No routing provider configured");
+}
+
+/**
  * A live route when the provider answers, otherwise the dashed straight-line
  * estimate `toHueRoute` builds from the same two points. `requestRoute` is the
  * one seam a test may replace: the route endpoint never passes it, so a caller
@@ -131,7 +160,7 @@ export async function resolveHueRoute(
 			observedOn: new Date().toISOString().slice(0, 10),
 			sourceUrl: "https://www.openstreetmap.org/",
 		},
-		requestRoute: options.requestRoute ?? requestWemapRoute,
+		requestRoute: options.requestRoute ?? requestDefaultHueRoute,
 	});
 	return toHueRoute({
 		assessment,

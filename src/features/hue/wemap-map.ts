@@ -12,6 +12,7 @@ import {
 	hueWardExtrusionMaxZoom,
 	hueWardExtrusionMinZoom,
 	loadHueBasemap,
+	loadVietmapBasemap,
 } from "./hue-basemap";
 import { hueWardExtrusionFeatures } from "./hue-map-modes";
 import { hueLocalContextLayerIds, installLocalContext } from "./local-context";
@@ -33,6 +34,17 @@ import {
 	type PointMode,
 	type Selection,
 } from "./model";
+import {
+	extractHouseNumberFeatureCollection,
+	hueDetailLayerIds,
+	hueHouseNumberLayerSpec,
+	hueHouseNumberPaint,
+	hueHouseNumberSourceId,
+	huePmtilesSourceId,
+	installPmtilesBuildings,
+	registerPmtilesProtocol,
+	removePmtilesBuildings,
+} from "./pmtiles-buildings";
 import { kindLabel, type Locale, siteTypeLabel } from "./points";
 import {
 	alleyZoom,
@@ -316,6 +328,9 @@ export function hueBuildingSourceId(
 	return undefined;
 }
 
+/** Basemap choices rendered on the Huế map: local, proxied WeMap, or optional proxied VIETMAP. */
+export type HueBasemapKind = Basemap | "vietmap";
+
 export type HueBasemapPlan = {
 	/** Basemap layers, drawn in order under every data layer. */
 	layers: HueBasemapStyle["layers"];
@@ -329,17 +344,17 @@ export type HueBasemapPlan = {
  * style and the offline local basemap are all one plan, in one layer order.
  */
 export function hueBasemapPlan(
-	kind: Basemap,
+	kind: HueBasemapKind,
 	mode: HueMapMode,
 	style: HueBasemapStyle | null,
 ): HueBasemapPlan {
-	const layers =
-		kind === "wemap" && style ? hueModeStyle(style, mode).layers : [];
+	const online = kind === "wemap" || kind === "vietmap";
+	const layers = online && style ? hueModeStyle(style, mode).layers : [];
 	const extrusions: HueBasemapStyle["layers"] = [];
 	if (mode === "3d") {
 		extrusions.push(hueWardExtrusionLayer(hueWardExtrusionSourceId));
 		const buildings = hueBuildingExtrusionLayer(
-			kind === "wemap" ? hueBuildingSourceId(style) : undefined,
+			online ? hueBuildingSourceId(style) : undefined,
 		);
 		if (buildings) extrusions.push(buildings);
 	}
@@ -462,10 +477,11 @@ export const wemapClusterMaxZoom = wemapLabelZoom.points;
 /** Which library draws the map: the general page's MapLibre, or the SDK. */
 export function hueMapEngine(
 	hybrid: boolean | undefined,
-	basemap: Basemap,
+	basemap: HueBasemapKind,
 ): MapEngine {
 	// The WeMap basemap is the SDK's own tile: only the SDK may draw it, so the
 	// existing toggle hands the canvas over instead of feeding tiles to MapLibre.
+	// Optional proxied VIETMAP tiles and local basemaps render on MapLibre GL.
 	if (hybrid !== true || basemap === "wemap") return "wemap";
 	return "maplibre";
 }
@@ -507,7 +523,7 @@ export type HueBasemapStatus = "idle" | "loading" | "failed";
 
 export function hueMapNotice(options: {
 	status: HueCanvasStatus;
-	basemap: Basemap;
+	basemap: HueBasemapKind;
 	basemapStatus: HueBasemapStatus;
 	fellBack: boolean;
 }): {
@@ -532,7 +548,10 @@ export function hueMapNotice(options: {
 			table: options.status !== "loading",
 		};
 	if (options.fellBack) return { ...quiet, basemap: "fallback" as const };
-	if (options.basemap !== "wemap" || options.basemapStatus === "idle")
+	if (
+		(options.basemap !== "wemap" && options.basemap !== "vietmap") ||
+		options.basemapStatus === "idle"
+	)
 		return quiet;
 	return {
 		...quiet,
@@ -557,9 +576,13 @@ export function hueRoadLabelVisibility(
 	return { roadLabel: false, street: shown, alley: shown };
 }
 
-/** MapLibre never loads the proxied WeMap style or its tiles. */
-export function wemapBasemapKind(engine: MapEngine, kind: Basemap): Basemap {
-	return engine === "maplibre" ? "local" : kind;
+/** MapLibre never loads the proxied WeMap style or its tiles; WeMap never loads VIETMAP. */
+export function wemapBasemapKind(
+	engine: MapEngine,
+	kind: HueBasemapKind,
+): HueBasemapKind {
+	if (engine === "maplibre") return kind === "vietmap" ? "vietmap" : "local";
+	return kind === "vietmap" ? "local" : kind;
 }
 
 /**
@@ -1859,6 +1882,8 @@ async function loadSdk(engine: MapEngine): Promise<WemapModule> {
 		import("maplibre-gl"),
 		import("./hue-maplibre-css"),
 	]);
+	// Idempotently register `pmtiles://` on MapLibre GL (`wemap-gl-js` lacks `addProtocol`).
+	registerPmtilesProtocol(sdk);
 	// Let wards render while a different worker indexes the 30k-road layer.
 	if (navigator.hardwareConcurrency >= 6) sdk.setWorkerCount(3);
 	// Webpack must see the literal URL and import.meta.url together to emit the worker.
@@ -1989,7 +2014,7 @@ export type WemapRenderer = {
 	/** Language of the hover card, so a locale switch reaches the canvas. */
 	setLocale(locale: Locale): void;
 	/** Resolves once the basemap is drawn; rejects when it cannot be loaded. */
-	setBasemap(kind: Basemap, mode?: HueMapMode): Promise<void>;
+	setBasemap(kind: HueBasemapKind, mode?: HueMapMode): Promise<void>;
 	/**
 	 * Draws the data layers over whatever is behind the canvas instead of the
 	 * mode's own fill. The opt-in Google canvas is that backdrop.
@@ -2036,6 +2061,7 @@ export async function createWemapRenderer(
 		locale?: Locale;
 		onHover?: (hit: WemapHit | null) => void;
 		onBasemapError?: () => void;
+		onPmtilesStatus?: (status: "pmtiles" | "fallback") => void;
 		/** Which library draws this canvas; defaults to the WeMap SDK. */
 		engine?: MapEngine;
 		/** Resume a camera the previous engine was showing, instead of fitting. */
@@ -2117,11 +2143,23 @@ export async function createWemapRenderer(
 		type: "geojson",
 		data: emptyCollection,
 	} as unknown as WemapSourceSpec);
+	// SAFETY: real house numbers extracted only from existing POI/company addresses (z16+).
+	map.addSource(hueHouseNumberSourceId, {
+		type: "geojson",
+		data: extractHouseNumberFeatureCollection(current.pois, current.companies),
+	} as unknown as WemapSourceSpec);
 	for (const layer of wemapLayers({ kinds: mapPoiKinds(current) })) {
 		// SAFETY: each spec follows the documented layer schema; the SDK keeps the
 		// matching types private inside its bundled declaration file.
 		map.addLayer(layer as unknown as WemapLayerSpec);
 	}
+	map.addLayer(
+		hueHouseNumberLayerSpec(
+			"light",
+			options.visible.roads && labelsOn,
+		) as unknown as WemapLayerSpec,
+		"hue-pois-pin",
+	);
 
 	const layerDatasets = wemapLayerDatasets();
 
@@ -2290,6 +2328,7 @@ export async function createWemapRenderer(
 			[hueLocalContextLayerIds.waterLabel, labelsOn],
 			[hueLocalContextLayerIds.streetLabel, names.street],
 			[hueLocalContextLayerIds.alleyLabel, names.alley],
+			[hueDetailLayerIds.houseNumbers, names.street],
 		] as const) {
 			if (map.getLayer(id))
 				map.setLayoutProperty(id, "visibility", shown ? "visible" : "none");
@@ -2423,8 +2462,11 @@ export async function createWemapRenderer(
 	let disposed = false;
 	/** The proxied style as fetched; a mode switch reuses it and its tiles. */
 	let basemapStyle: HueBasemapStyle | null = null;
-	let basemapKind: Basemap = "local";
+	let basemapStyleKind: "wemap" | "vietmap" | null = null;
+	let basemapKind: HueBasemapKind = "local";
 	let basemapMode: HueMapMode = "light";
+	/** True once an optional PMTiles archive fails so local OSM GeoJSON takes over cleanly. */
+	let pmtilesFailed = false;
 	/** True while another basemap canvas is mounted behind this one. */
 	let transparentBackdrop = false;
 	/** The opacity the page last asked for; the mode decides how much is painted. */
@@ -2485,6 +2527,19 @@ export async function createWemapRenderer(
 			"text-halo-color",
 			label["text-halo-color"],
 		);
+		if (map.getLayer(hueDetailLayerIds.houseNumbers)) {
+			const housePaint = hueHouseNumberPaint(basemapMode);
+			map.setPaintProperty(
+				hueDetailLayerIds.houseNumbers,
+				"text-color",
+				housePaint["text-color"],
+			);
+			map.setPaintProperty(
+				hueDetailLayerIds.houseNumbers,
+				"text-halo-color",
+				housePaint["text-halo-color"],
+			);
+		}
 	};
 	const basemapLayers: string[] = [];
 	const basemapSources: string[] = [];
@@ -2528,6 +2583,16 @@ export async function createWemapRenderer(
 		// its own; the WeMap basemap brings its water and blocks and needs only the
 		// detailed names its dropped symbol layers cannot draw.
 		installLocalContext(map, basemapMode, { geometry: engine === "maplibre" });
+		if (engine === "maplibre" && !pmtilesFailed) {
+			try {
+				const active = installPmtilesBuildings(map, engine, basemapMode);
+				if (active) options.onPmtilesStatus?.("pmtiles");
+			} catch {
+				pmtilesFailed = true;
+				removePmtilesBuildings(map);
+				options.onPmtilesStatus?.("fallback");
+			}
+		}
 		applyRoadLabels(currentVisible);
 		const plan = hueBasemapPlan(basemapKind, basemapMode, basemapStyle);
 		map.setPaintProperty(
@@ -2589,16 +2654,29 @@ export async function createWemapRenderer(
 		}
 	};
 	map.on("error", (event) => {
-		if (disposed || !basemapSources.length) return;
+		if (disposed) return;
 		const { sourceId, error } = event as {
 			sourceId?: string;
 			error?: { message?: string; name?: string; url?: string };
 		};
 		if (error?.name === "AbortError") return;
 		if (
+			sourceId === huePmtilesSourceId ||
+			error?.url?.includes(".pmtiles") ||
+			error?.message?.includes("pmtiles")
+		) {
+			pmtilesFailed = true;
+			removePmtilesBuildings(map);
+			options.onPmtilesStatus?.("fallback");
+			return;
+		}
+		if (!basemapSources.length) return;
+		if (
 			!basemapSources.includes(sourceId ?? "") &&
-			![error?.message, error?.url].some((value) =>
-				value?.includes("/api/site-visit/wemap/"),
+			![error?.message, error?.url].some(
+				(value) =>
+					value?.includes("/api/site-visit/wemap/") ||
+					value?.includes("/api/hue/vietmap/"),
 			)
 		)
 			return;
@@ -2607,6 +2685,7 @@ export async function createWemapRenderer(
 		dropLayers(basemapLayers);
 		dropSources(basemapSources);
 		basemapStyle = null;
+		basemapStyleKind = null;
 		drawBasemap();
 		options.onBasemapError?.();
 	});
@@ -2646,6 +2725,14 @@ export async function createWemapRenderer(
 			if (roadsChanged) routes = null;
 			if (pointsChanged) applyClusters();
 			if (companiesChanged) applyCompanyClusters();
+			if (pointsChanged || companiesChanged) {
+				const houseSource = map.getSource(hueHouseNumberSourceId) as
+					| { setData?: (data: FeatureCollection) => void }
+					| undefined;
+				houseSource?.setData?.(
+					extractHouseNumberFeatureCollection(data.pois, data.companies),
+				);
+			}
 			if (needsFit) fit(current);
 			// A hovered ward that left the scope must not keep an outline.
 			if (hovered && !wemapFindFeature(current, "wards", hovered)) clearHover();
@@ -2728,9 +2815,9 @@ export async function createWemapRenderer(
 			// The card keeps text from the old language until the cursor moves again.
 			hideCard();
 		},
-		async setBasemap(requested: Basemap, mode = basemapMode) {
+		async setBasemap(requested: HueBasemapKind, mode = basemapMode) {
 			if (disposed) return;
-			// MapLibre draws data only: a WeMap tile request never reaches it.
+			// MapLibre draws local or proxied VIETMAP; WeMap draws local or proxied WeMap.
 			const kind = wemapBasemapKind(engine, requested);
 			basemapKind = kind;
 			// A late style response must not interrupt a tour flight.
@@ -2743,35 +2830,44 @@ export async function createWemapRenderer(
 				dropLayers(basemapLayers);
 				dropSources(basemapSources);
 				basemapStyle = null;
+				basemapStyleKind = null;
 				drawBasemap();
 				return;
 			}
-			// A loaded style is reused as fetched: switching a mode only repaints its
-			// layers, so no vector tile is requested twice.
-			if (basemapStyle) {
+			// A loaded style of the same provider is reused as fetched: switching a
+			// mode only repaints its layers, so no vector tile is requested twice.
+			if (basemapStyle && basemapStyleKind === kind) {
 				drawBasemap();
 				return;
 			}
 			const request = ++basemapRequest;
 			basemapAbort?.abort();
 			basemapAbort = new AbortController();
-			const style = await loadHueBasemap(basemapAbort.signal).catch((error) => {
+			dropLayers(extrusionLayers);
+			dropLayers(basemapLayers);
+			dropSources(basemapSources);
+			basemapStyle = null;
+			basemapStyleKind = null;
+			const loader = kind === "vietmap" ? loadVietmapBasemap : loadHueBasemap;
+			const style = await loader(basemapAbort.signal).catch((error) => {
 				if (disposed || request !== basemapRequest) throw error;
 				// No street style: still draw what needs no tile, so a 3D switch tilts
 				// the camera over the local ward blocks instead of doing nothing.
 				basemapStyle = null;
+				basemapStyleKind = null;
 				drawBasemap();
 				throw error;
 			});
 			if (!style || disposed || request !== basemapRequest) return;
 			try {
 				for (const [id, source] of Object.entries(style.sources)) {
-					// SAFETY: the proxy's style loader hands back resolved vector sources, the
-					// same shape the SDK's addSource takes; the SDK keeps its types private.
+					// SAFETY: the proxy's style loader hands back resolved vector/raster
+					// sources, the same shape the SDK's addSource takes.
 					map.addSource(id, source as unknown as WemapSourceSpec);
 					basemapSources.push(id);
 				}
 				basemapStyle = style;
+				basemapStyleKind = kind;
 				drawBasemap();
 			} catch (error) {
 				// A style that cannot be added is never cached, so the retry refetches.
@@ -2779,6 +2875,7 @@ export async function createWemapRenderer(
 				dropLayers(basemapLayers);
 				dropSources(basemapSources);
 				basemapStyle = null;
+				basemapStyleKind = null;
 				throw error;
 			}
 		},

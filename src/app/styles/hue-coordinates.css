@@ -6,6 +6,8 @@
 .hue-coord {
 	display: grid;
 	gap: 0.25rem;
+	min-inline-size: 0;
+	max-inline-size: 100%;
 	margin: 0.5rem 0;
 	padding: 0.5rem 0.5rem 0.375rem;
 	background: var(--lane-surface);
@@ -31,12 +33,15 @@
    very same run. The value keeps its own width so two lines line up. */
 .hue-coord-row {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) auto;
+	grid-template-columns: minmax(0, 1fr) minmax(0, auto);
 	align-items: center;
 	gap: 0.25rem 0.375rem;
+	min-inline-size: 0;
 }
 
 .hue-coord-row dt {
+	min-inline-size: 0;
+	overflow-wrap: anywhere;
 	color: var(--lane-ink-3);
 	font-size: 0.6875rem;
 	line-height: 1.35;
@@ -44,8 +49,11 @@
 
 .hue-coord-row dd {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
+	justify-content: flex-end;
 	gap: 0.25rem;
+	min-inline-size: 0;
 	margin: 0;
 }
 
@@ -77,6 +85,11 @@
 
 .hue-coord-copy:hover {
 	background: var(--lane-teal-tint);
+}
+
+.hue-coord-copy:disabled {
+	opacity: 0.5;
+	cursor: not-allowed;
 }
 
 .hue-coord-copy:focus-visible {
@@ -150,11 +163,268 @@
 	white-space: nowrap;
 }
 
+/* Study point readout extensions: UTM 48N, WGS84, 1-click copies and fine-tune bar. */
+.study-point-utm,
+.study-point-wgs84 {
+	min-inline-size: 0;
+	overflow-wrap: anywhere;
+	font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+	font-variant-numeric: tabular-nums;
+	color: var(--lane-ink-3);
+}
+
+.study-point-copies {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.25rem;
+	flex: 1 1 100%;
+	min-inline-size: 0;
+}
+
+.study-point .study-point-copy,
+.study-point .study-point-step,
+.study-point .study-point-nudge,
+.study-point .study-point-apply {
+	min-block-size: 1.625rem;
+	padding: 0.125rem 0.4375rem;
+	font: inherit;
+	font-size: 0.6875rem;
+	font-weight: 600;
+	line-height: 1.25;
+	color: var(--accent-primary);
+	background: var(--lane-card);
+	border: 1px solid var(--lane-rule-strong);
+	border-radius: 999px;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.study-point .study-point-copy:hover:not(:disabled),
+.study-point .study-point-step:hover:not(:disabled),
+.study-point .study-point-nudge:hover:not(:disabled),
+.study-point .study-point-apply:hover:not(:disabled) {
+	background: var(--lane-teal-tint);
+}
+
+.study-point .study-point-step[aria-pressed="true"] {
+	color: #ffffff;
+	background: var(--lane-teal);
+	border-color: var(--lane-teal-deep);
+}
+
+.study-point .study-point-nudge {
+	min-inline-size: 1.75rem;
+	color: var(--lane-ink);
+	border-radius: 6px;
+}
+
+.study-point .study-point-apply {
+	color: #ffffff;
+	background: var(--lane-teal);
+	border-color: var(--lane-teal-deep);
+	border-radius: 6px;
+}
+
+.study-point-finetune {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.375rem;
+	flex: 1 1 100%;
+	min-inline-size: 0;
+	padding: 0.375rem 0.5rem;
+	background: var(--lane-surface);
+	border: 1px solid var(--lane-rule);
+	border-radius: 8px;
+}
+
+.study-point-steps,
+.study-point-nudges {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.25rem;
+	min-inline-size: 0;
+}
+
+.study-point-input-form {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.25rem;
+	flex: 1 1 13rem;
+	min-inline-size: 0;
+}
+
+.study-point .study-point-input {
+	flex: 1 1 10rem;
+	min-inline-size: 0;
+	min-block-size: 1.75rem;
+	padding: 0.1875rem 0.5rem;
+	font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+	font-size: 0.6875rem;
+	color: var(--lane-ink);
+	background: var(--lane-card);
+	border: 1px solid var(--lane-rule-strong);
+	border-radius: 6px;
+}
+
+.study-point-error {
+	flex: 1 1 100%;
+	color: var(--lane-alley, #b4451f);
+	font-size: 0.6875rem;
+	overflow-wrap: anywhere;
+}
+
+.study-point-status {
+	flex: 1 1 100%;
+	color: var(--lane-ink-3);
+	font-size: 0.6875rem;
+	overflow-wrap: anywhere;
+}
+
+.study-point-status:empty {
+	display: none;
+}
+
+/* Coordinate jump panel extensions: 4 formats, 1-click copy, and meter nudges. */
+.hue-jump-formats {
+	display: grid;
+	gap: 0.1875rem;
+	min-inline-size: 0;
+	margin: 0;
+}
+
+.hue-jump-format-row {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	align-items: center;
+	gap: 0.25rem 0.375rem;
+	min-inline-size: 0;
+}
+
+.hue-jump-format-label {
+	color: var(--lane-ink-3);
+	font-size: 0.6875rem;
+	font-weight: 600;
+	white-space: nowrap;
+}
+
+.hue-jump-format-dd {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 0.25rem;
+	min-inline-size: 0;
+	margin: 0;
+}
+
+.hue-jump-format-value {
+	min-inline-size: 0;
+	overflow-wrap: anywhere;
+	color: var(--lane-ink);
+	font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+	font-size: 0.6875rem;
+	font-variant-numeric: tabular-nums;
+	user-select: all;
+}
+
+.hue-jump-copy,
+.hue-jump-step,
+.hue-jump-nudge {
+	flex: none;
+	min-block-size: 1.5rem;
+	padding: 0 0.4375rem;
+	color: var(--accent-primary);
+	font: inherit;
+	font-size: 0.6875rem;
+	font-weight: 600;
+	background: var(--lane-card);
+	border: 1px solid var(--lane-rule-strong);
+	border-radius: 999px;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.hue-jump-nudge {
+	min-inline-size: 1.75rem;
+	color: var(--lane-ink);
+	border-radius: 6px;
+}
+
+.hue-jump-copy:hover:not(:disabled),
+.hue-jump-step:hover:not(:disabled),
+.hue-jump-nudge:hover:not(:disabled) {
+	background: var(--lane-teal-tint);
+}
+
+.hue-jump-copy[data-copied="true"],
+.hue-jump-step[aria-pressed="true"] {
+	color: #ffffff;
+	background: var(--lane-teal);
+	border-color: var(--lane-teal-deep);
+}
+
+.hue-jump-copy:disabled {
+	opacity: 0.5;
+	cursor: not-allowed;
+}
+
+.hue-jump-copy:focus-visible,
+.hue-jump-step:focus-visible,
+.hue-jump-nudge:focus-visible,
+.study-point-copy:focus-visible,
+.study-point-step:focus-visible,
+.study-point-nudge:focus-visible,
+.study-point-apply:focus-visible,
+.study-point-input:focus-visible {
+	outline: 2px solid var(--focus-ring);
+	outline-offset: 1px;
+}
+
+.hue-jump-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.375rem;
+	min-inline-size: 0;
+}
+
+.hue-jump-finetune {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.25rem 0.5rem;
+	min-inline-size: 0;
+}
+
+.hue-jump-steps,
+.hue-jump-nudges {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.25rem;
+	min-inline-size: 0;
+}
+
 /* A thumb, not a mouse: the phone keeps every control at 44 px. */
 @media (max-width: 63.999rem) {
 	.hue-coord-copy,
-	.hue-readout-mode {
+	.hue-readout-mode,
+	.hue-jump-copy,
+	.hue-jump-step,
+	.hue-jump-nudge,
+	.study-point .study-point-copy,
+	.study-point .study-point-step,
+	.study-point .study-point-nudge,
+	.study-point .study-point-apply {
 		min-block-size: 2.75rem;
 		min-inline-size: 2.75rem;
+	}
+	.study-point .study-point-input {
+		min-block-size: 2.75rem;
+		font-size: 1rem;
 	}
 }

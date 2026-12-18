@@ -21,7 +21,6 @@ import {
 	marketCategoryLabel,
 } from "./market-categories";
 import {
-	type Basemap,
 	colors,
 	type Data,
 	type MapEngine,
@@ -38,6 +37,7 @@ import {
 import { wardNames } from "./roads";
 import {
 	createWemapRenderer,
+	type HueBasemapKind,
 	hueEngineFallback,
 	hueInitialBasemap,
 	hueMapEngine,
@@ -75,16 +75,24 @@ const copy = {
 		fullscreen: "Toàn màn hình",
 		exitFullscreen: "Thoát toàn màn hình",
 		basemapToggle: "Đổi nền bản đồ",
+		vietmapToggle: "Bật hoặc tắt nền VIETMAP",
 		basemapLocal: "Nền: tối giản",
 		switchToWemap: "WeMap",
 		switchToLocal: "MapLibre",
+		switchToVietmap: "VIETMAP",
 		basemapWemap: "Nền: WeMap",
 		basemapLoading: "Đang tải nền WeMap…",
+		vietmapLoading: "Đang tải nền VIETMAP…",
 		basemapFailed: "Không tải được nền WeMap. Bản đồ vẫn dùng nền tối giản.",
 		retry: "Thử lại",
 		retryWemap: "Thử WeMap",
+		retryVietmap: "Thử VIETMAP",
 		basemapFallback:
 			"Chưa tải được WeMap. Bản đồ đang dùng MapLibre nội bộ, đủ đường, phường và tên phố.",
+		vietmapFallbackWemap:
+			"Chưa tải được VIETMAP. Bản đồ đã tự chuyển sang nền WeMap.",
+		vietmapFallbackLocal:
+			"Chưa tải được VIETMAP. Bản đồ đang dùng MapLibre nội bộ, đủ đường, phường và tên phố.",
 		loading: "Đang dựng bản đồ…",
 		unsupported: "Trình duyệt này không hỗ trợ bản đồ WebGL.",
 		unsupportedHint:
@@ -133,17 +141,25 @@ const copy = {
 		fullscreen: "Fullscreen",
 		exitFullscreen: "Exit fullscreen",
 		basemapToggle: "Change the basemap",
+		vietmapToggle: "Toggle VIETMAP basemap",
 		basemapLocal: "Basemap: plain",
 		switchToWemap: "Use WeMap",
 		switchToLocal: "Use MapLibre",
+		switchToVietmap: "VIETMAP",
 		basemapWemap: "Basemap: WeMap",
 		basemapLoading: "Loading the WeMap basemap…",
+		vietmapLoading: "Loading the VIETMAP basemap…",
 		basemapFailed:
 			"The WeMap basemap did not load. The map keeps the plain background.",
 		retry: "Retry",
 		retryWemap: "Retry WeMap",
+		retryVietmap: "Retry VIETMAP",
 		basemapFallback:
 			"WeMap did not load. The map is using the built-in MapLibre engine, with its roads, wards and street names.",
+		vietmapFallbackWemap:
+			"VIETMAP did not load. The map switched to the WeMap basemap.",
+		vietmapFallbackLocal:
+			"VIETMAP did not load. The map is using the built-in MapLibre engine, with its roads, wards and street names.",
 		loading: "Building the map…",
 		unsupported: "This browser cannot draw WebGL maps.",
 		unsupportedHint:
@@ -352,6 +368,13 @@ export function HueMapFallback({
 	);
 }
 
+export type HueMapProps = MapProps & {
+	/** True only when server-side VIETMAP tilemap proxy is enabled and keyed. */
+	vietmapAvailable?: boolean;
+	/** Additional attribution links (e.g. OpenFreeMap when active on a study tab). */
+	extraCredits?: readonly { label: string; href: string }[];
+};
+
 /**
  * Local GeoJSON stays selectable even when the proxied street style fails.
  */
@@ -364,6 +387,8 @@ export function HueMap({
 	opacity,
 	selectedCodes,
 	onlineBasemap = false,
+	vietmapAvailable = false,
+	extraCredits,
 	heritageTheme = false,
 	study = false,
 	hybrid = false,
@@ -374,7 +399,7 @@ export function HueMap({
 	mapMode: controlledMode,
 	onMapModeChange,
 	children,
-}: React.PropsWithChildren<MapProps>) {
+}: React.PropsWithChildren<HueMapProps>) {
 	const locale = useLocale();
 	const text = copy[locale];
 	const surface = useRef<HTMLDivElement>(null);
@@ -399,37 +424,66 @@ export function HueMap({
 	const [labels, setLabels] = useState(true);
 	// §5.1: a server token opens every page on the real WeMap SDK, the general
 	// one included; without one the general page opens on local MapLibre.
-	const [basemap, setBasemap] = useState<Basemap>(
+	const [basemap, setBasemap] = useState<HueBasemapKind>(
 		hueInitialBasemap(onlineBasemap),
 	);
 	const [basemapStatus, setBasemapStatus] = useState<BasemapStatus>(
 		onlineBasemap ? "loading" : "idle",
 	);
-	/** Set once WeMap failed and the canvas moved to the local MapLibre engine. */
+	/** Set once an online basemap failed and fell back (VIETMAP → WeMap/MapLibre, WeMap → MapLibre). */
 	const [fellBack, setFellBack] = useState(false);
+	const [fallbackFrom, setFallbackFrom] = useState<"wemap" | "vietmap" | null>(
+		null,
+	);
+	const [pmtilesStatus, setPmtilesStatus] = useState<
+		"idle" | "pmtiles" | "fallback"
+	>("idle");
 	/**
 	 * Which library draws this canvas. A study tab, and the general page at the
-	 * WeMap basemap, keep the genuine SDK; the general page draws its local basemap
-	 * on MapLibre, even when a WeMap token would allow the tiles.
+	 * WeMap basemap, keep the genuine SDK; the general page draws its local or
+	 * proxied VIETMAP basemap on MapLibre, even when a WeMap token exists.
 	 */
 	const engine = hueMapEngine(hybrid, basemap);
 	const status =
 		loadStatus === "ready" && readyEngine !== engine ? "loading" : loadStatus;
 	/**
-	 * §5.1: a WeMap token or network failure hands the general page's canvas to the
-	 * local MapLibre engine instead of an error, keeping its camera and selection.
-	 * A study tab and a WebGL-less browser return false and report as before.
+	 * §5.1: a WeMap or VIETMAP network failure hands the canvas down the fallback
+	 * chain (`vietmap` → `wemap` → `local` MapLibre) instead of an error, keeping
+	 * camera and selection. A study tab and a WebGL-less browser report as before.
 	 */
-	const fallBackToLocal = useCallback(() => {
-		if (hueEngineFallback({ hybrid, engine }) === null) return false;
-		setFellBack(true);
-		setBasemap("local");
-		return true;
-	}, [engine, hybrid]);
+	const fallBackToLocal = useCallback(
+		(source: "wemap" | "vietmap" = "wemap") => {
+			if (source === "vietmap") {
+				setFellBack(true);
+				setFallbackFrom("vietmap");
+				if (onlineBasemap) {
+					setBasemapStatus("loading");
+					setBasemap("wemap");
+				} else {
+					setBasemapStatus("idle");
+					setBasemap("local");
+				}
+				return true;
+			}
+			if (hueEngineFallback({ hybrid, engine }) === null) return false;
+			setFellBack(true);
+			setFallbackFrom("wemap");
+			setBasemap("local");
+			return true;
+		},
+		[engine, hybrid, onlineBasemap],
+	);
 	const retryWemap = useCallback(() => {
 		setFellBack(false);
+		setFallbackFrom(null);
 		setBasemapStatus("loading");
 		setBasemap("wemap");
+	}, []);
+	const retryVietmap = useCallback(() => {
+		setFellBack(false);
+		setFallbackFrom(null);
+		setBasemapStatus("loading");
+		setBasemap("vietmap");
 	}, []);
 	/** Critique 4.4: the same canvas, mounted again, after the browser or host changed. */
 	const retryMap = useCallback(() => {
@@ -527,10 +581,12 @@ export function HueMap({
 	const visibleRef = useRef(visible);
 	const onSelectRef = useRef(onSelect);
 	const pointModeRef = useRef<PointMode>(pointMode);
+	const basemapRef = useRef<HueBasemapKind>(basemap);
 	dataRef.current = data;
 	visibleRef.current = visible;
 	onSelectRef.current = onSelect;
 	pointModeRef.current = pointMode;
+	basemapRef.current = basemap;
 
 	const hit = useCallback(({ dataset, id }: WemapHit) => {
 		if (!id) {
@@ -598,9 +654,13 @@ export function HueMap({
 			},
 			onBasemapError: () => {
 				if (cancelled) return;
-				// A dead proxy or an expired token hands the general page to MapLibre.
-				if (fallBackToLocal()) return;
+				// A dead proxy or expired token falls back cleanly (VIETMAP → WeMap/MapLibre, WeMap → MapLibre).
+				const source = basemapRef.current === "vietmap" ? "vietmap" : "wemap";
+				if (fallBackToLocal(source)) return;
 				setBasemapStatus("failed");
+			},
+			onPmtilesStatus: (nextStatus) => {
+				if (!cancelled) setPmtilesStatus(nextStatus);
 			},
 			onHover: (event) => {
 				if (!cancelled) hovered(event);
@@ -739,7 +799,7 @@ export function HueMap({
 	}, []);
 
 	const applyBasemap = useCallback(
-		async (kind: Basemap, mode: HueMapMode) => {
+		async (kind: HueBasemapKind, mode: HueMapMode) => {
 			const instance = renderer.current;
 			if (!instance) return;
 			if (kind === "local") {
@@ -751,12 +811,12 @@ export function HueMap({
 			// a load; only a basemap that is still missing says so.
 			setBasemapStatus((current) => (current === "idle" ? current : "loading"));
 			try {
-				await instance.setBasemap("wemap", mode);
+				await instance.setBasemap(kind, mode);
 				if (renderer.current === instance) setBasemapStatus("idle");
 			} catch {
 				if (renderer.current !== instance) return;
-				// The style never arrived: keep the general page's canvas on MapLibre.
-				if (fallBackToLocal()) return;
+				// The style never arrived: fall down the basemap chain without erroring.
+				if (fallBackToLocal(kind)) return;
 				setBasemapStatus("failed");
 			}
 		},
@@ -843,21 +903,31 @@ export function HueMap({
 	const notice = hueMapNotice({ status, basemap, basemapStatus, fellBack });
 	const fallbackText = notice.canvas === null ? null : text[notice.canvas];
 	const basemapText = {
-		loading: text.basemapLoading,
+		loading: basemap === "vietmap" ? text.vietmapLoading : text.basemapLoading,
 		failed: text.basemapFailed,
-		fallback: text.basemapFallback,
+		fallback:
+			fallbackFrom === "vietmap"
+				? basemap === "wemap"
+					? text.vietmapFallbackWemap
+					: text.vietmapFallbackLocal
+				: text.basemapFallback,
 	} as const;
 	const fallbackReason =
 		status === "unsupported" || status === "error" ? status : null;
 	/** The mode strip needs a live SDK map; the switch and the retry stay below. */
 	const showModes = status === "ready";
-	const attribution = hueMapCredits({
-		locale,
-		engine,
-		// The footer stays visible even when a sheet or toolbox hides the mode strip.
-		wemapBasemap: basemap === "wemap" && basemapStatus === "idle",
-		googleMaps: googleActive,
-	});
+	const attribution = [
+		...hueMapCredits({
+			locale,
+			engine,
+			// The footer stays visible even when a sheet or toolbox hides the mode strip.
+			wemapBasemap: basemap === "wemap" && basemapStatus === "idle",
+			vietmapBasemap: basemap === "vietmap" && basemapStatus === "idle",
+			pmtilesBuildings: pmtilesStatus === "pmtiles",
+			googleMaps: googleActive,
+		}),
+		...(extraCredits ?? []),
+	];
 
 	return (
 		<div
@@ -918,6 +988,7 @@ export function HueMap({
 					onClick={() => {
 						if (basemap === "wemap") {
 							setFellBack(false);
+							setFallbackFrom(null);
 							setBasemapStatus("idle");
 							setBasemap("local");
 							return;
@@ -933,6 +1004,30 @@ export function HueMap({
 							? text.basemapWemap
 							: text.basemapLocal}
 				</button>
+				{vietmapAvailable && hybrid ? (
+					<button
+						type="button"
+						aria-pressed={basemap === "vietmap" && basemapStatus !== "failed"}
+						aria-label={text.vietmapToggle}
+						disabled={status === "loading" || googleOn}
+						onClick={() => {
+							if (basemap === "vietmap") {
+								setFellBack(false);
+								setFallbackFrom(null);
+								if (onlineBasemap) {
+									retryWemap();
+								} else {
+									setBasemapStatus("idle");
+									setBasemap("local");
+								}
+								return;
+							}
+							retryVietmap();
+						}}
+					>
+						{text.switchToVietmap}
+					</button>
+				) : null}
 				{/* Spec §2.3: the browser's own fullscreen, in the corner cluster. */}
 				<button
 					type="button"
@@ -1179,20 +1274,45 @@ export function HueMap({
 				>
 					<span>{basemapText[notice.basemap]}</span>
 					{notice.basemap === "fallback" ? (
-						<button type="button" className="hue-retry" onClick={retryWemap}>
-							{text.retryWemap}
+						<button
+							type="button"
+							className="hue-retry"
+							onClick={fallbackFrom === "vietmap" ? retryVietmap : retryWemap}
+						>
+							{fallbackFrom === "vietmap" ? text.retryVietmap : text.retryWemap}
 						</button>
 					) : (
 						<button
 							type="button"
 							className="hue-retry"
-							onClick={() => void applyBasemap("wemap", mapMode)}
+							onClick={() =>
+								void applyBasemap(
+									basemap === "vietmap" ? "vietmap" : "wemap",
+									mapMode,
+								)
+							}
 						>
 							{text.retry}
 						</button>
 					)}
 				</p>
 			)}
+			{pmtilesStatus === "fallback" ? (
+				<p
+					role="status"
+					data-pmtiles-status="fallback"
+					style={{
+						margin: 0,
+						padding: "0.2rem 0.5rem",
+						fontSize: "0.75rem",
+						color: "var(--lane-ink-2)",
+					}}
+				>
+					{locale === "vi"
+						? "Lớp công trình PMTiles không phản hồi — đang dùng 6.037 công trình OSM nội bộ."
+						: "PMTiles buildings unavailable — using local 6,037 OSM building footprints."}
+				</p>
+			) : null}
 			<p className="hue-map-credits">
 				{attribution.map((link) => (
 					<a key={link.href} href={link.href} target="_blank" rel="noreferrer">

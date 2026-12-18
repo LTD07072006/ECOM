@@ -31,14 +31,142 @@
 .study-compare-pane-head {
 	display: flex;
 	flex-wrap: wrap;
-	align-items: baseline;
-	gap: 0.5rem;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.375rem 0.5rem;
 }
 
 .study-compare-pane-label {
 	color: var(--lane-ink-2);
 	font-size: 0.8125rem;
 	font-weight: 700;
+}
+
+.study-compare-engine-toggle {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.25rem;
+	min-inline-size: 0;
+}
+
+/* OpenLayers primary compare pane: 2D HTML5 canvas + measurement toolbar + UTM 48N */
+.study-map.ol-compare-map {
+	display: flex;
+	flex-direction: column;
+	min-inline-size: 0;
+}
+
+.ol-compare-toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.375rem;
+	padding: 0.375rem 0.5rem;
+	border-block-end: 1px solid var(--lane-rule);
+	background: var(--lane-card, #fff);
+	min-inline-size: 0;
+}
+
+.ol-compare-toolgroup {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.25rem;
+	min-inline-size: 0;
+}
+
+.ol-compare-status {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.375rem 0.5rem;
+	padding: 0.35rem 0.5rem;
+	border-block-end: 1px solid #f59e0b;
+	background: #fef3c7;
+	color: #78350f;
+	font-size: 0.75rem;
+	line-height: 1.35;
+}
+
+.ol-compare-viewport {
+	position: relative;
+	flex: 1 1 auto;
+	min-block-size: 0;
+	inline-size: 100%;
+	overflow: hidden;
+	background: #e8e4da;
+}
+
+.ol-compare-canvas {
+	position: absolute;
+	inset: 0;
+	inline-size: 100%;
+	block-size: 100%;
+}
+
+.ol-compare-loading {
+	position: absolute;
+	inset: 0;
+	display: grid;
+	place-items: center;
+	background: rgb(244 241 234 / 72%);
+	color: var(--lane-ink-2);
+	font-size: 0.8125rem;
+	pointer-events: none;
+}
+
+.ol-compare-measure-badge {
+	position: absolute;
+	inset-block-start: 0.5rem;
+	inset-inline-start: 0.5rem;
+	z-index: 3;
+	max-inline-size: calc(100% - 1rem);
+	padding: 0.3rem 0.6rem;
+	border-radius: 0.375rem;
+	background: rgb(20 45 67 / 90%);
+	color: #fff;
+	font-size: 0.75rem;
+	line-height: 1.35;
+	font-variant-numeric: tabular-nums;
+	pointer-events: none;
+	box-shadow: 0 2px 8px rgb(20 45 67 / 24%);
+}
+
+.ol-compare-measure-hint {
+	color: #cbd5e1;
+	font-size: 0.6875rem;
+}
+
+.ol-compare-coords-bar {
+	position: absolute;
+	inset-block-end: 0.45rem;
+	inset-inline-start: 0.45rem;
+	inset-inline-end: 0.45rem;
+	z-index: 3;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.2rem 0.75rem;
+	padding: 0.25rem 0.5rem;
+	border-radius: 0.35rem;
+	background: rgb(20 45 67 / 82%);
+	color: #f8fafc;
+	font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+	font-size: 0.6875rem;
+	line-height: 1.35;
+	font-variant-numeric: tabular-nums;
+	pointer-events: none;
+}
+
+.ol-compare-coord-item {
+	min-inline-size: 0;
+	overflow-wrap: anywhere;
+}
+
+.ol-compare-coord-utm {
+	color: #bae6fd;
 }
 
 /* Both frames take the same box, so the same zoom means the same scale. */
@@ -169,6 +297,25 @@
 	}
 }
 
+.study-compare-nudge-step {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.375rem;
+	font-size: 0.75rem;
+	color: var(--lane-ink-2);
+}
+
+.study-compare-site-utm {
+	margin: 0;
+	color: var(--lane-ink-2);
+	font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+	font-size: 0.72rem;
+	font-variant-numeric: tabular-nums;
+	overflow-wrap: anywhere;
+}
+
 .study-compare-nudge {
 	gap: 0.25rem;
 }
@@ -176,6 +323,13 @@
 .study-compare-nudge > button {
 	min-inline-size: 2.25rem;
 	padding: 0.125rem 0.375rem;
+}
+
+.study-compare-nudge-badge {
+	color: var(--lane-ink-2);
+	font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+	font-size: 0.72rem;
+	font-variant-numeric: tabular-nums;
 }
 
 .study-compare-weights {
@@ -221,8 +375,40 @@
 	font-size: 0.8125rem;
 }
 
+/* Compact button heights inside the OpenLayers toolbar and pane switcher. */
+.hue-study .study-compare-engine-toggle > button {
+	min-block-size: 1.85rem;
+	padding: 0.2rem 0.5rem;
+	font-size: 0.75rem;
+	line-height: 1.2;
+}
+
+.hue-study .ol-compare-toolbar button {
+	min-block-size: 1.9rem;
+	padding: 0.2rem 0.5rem;
+	font-size: 0.75rem;
+	line-height: 1.2;
+}
+
+.hue-study .ol-compare-status button {
+	min-block-size: 1.75rem;
+	padding: 0.15rem 0.5rem;
+	font-size: 0.75rem;
+	line-height: 1.2;
+}
+
+@media (max-width: 64rem) {
+	.hue-study .study-compare-engine-toggle > button,
+	.hue-study .ol-compare-toolbar button,
+	.hue-study .ol-compare-status button {
+		min-block-size: 2.75rem;
+		padding: 0.35rem 0.65rem;
+	}
+}
+
 @media print {
-	.study-compare .study-compare-noprint {
+	.study-compare .study-compare-noprint,
+	.study-compare .hue-compare-noprint {
 		display: none;
 	}
 

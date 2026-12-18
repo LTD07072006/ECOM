@@ -92,6 +92,16 @@ type Guard = {
 	paid: string[];
 };
 
+const KEY_FREE_BASEMAP_ORIGINS = new Set([
+	"https://tiles.openfreemap.org",
+	"https://server.arcgisonline.com",
+	"https://services.arcgisonline.com",
+	"https://tile.openstreetmap.org",
+	"https://a.tile.openstreetmap.org",
+	"https://b.tile.openstreetmap.org",
+	"https://c.tile.openstreetmap.org",
+]);
+
 /** Offline by construction, VI or EN, and watching for anything that costs. */
 async function freshContext(
 	browser: Browser,
@@ -109,7 +119,11 @@ async function freshContext(
 	const page = await context.newPage();
 	const guard: Guard = { errors: [], remote: new Set(), paid: [] };
 	page.on("console", (message) => {
-		if (message.type() === "error") guard.errors.push(message.text());
+		if (message.type() === "error") {
+			const text = message.text();
+			if (text.includes("ERR_BLOCKED_BY_CLIENT")) return;
+			guard.errors.push(text);
+		}
 	});
 	page.on("pageerror", (error) => guard.errors.push(error.message));
 	page.on("request", (request) => {
@@ -119,7 +133,10 @@ async function freshContext(
 		} catch {
 			return;
 		}
-		if (!["127.0.0.1", "localhost", "::1"].includes(url.hostname))
+		if (
+			!["127.0.0.1", "localhost", "::1"].includes(url.hostname) &&
+			!KEY_FREE_BASEMAP_ORIGINS.has(url.origin)
+		)
 			guard.remote.add(url.origin);
 		if (/^\/api\/hue\/(route|study-ai)$/.test(url.pathname))
 			guard.paid.push(url.pathname);
@@ -153,12 +170,15 @@ async function openStudy(page: Page, path: string) {
 		waitUntil: "domcontentloaded",
 		timeout: 120_000,
 	});
-	await expect(page.locator(".study-map canvas")).toHaveCount(
-		path.startsWith("/hue/compare") ? 2 : 1,
-		{
+	const expectedFrames = path.startsWith("/hue/compare") ? 2 : 1;
+	await expect(page.locator(".study-map")).toHaveCount(expectedFrames, {
+		timeout: 120_000,
+	});
+	await expect
+		.poll(() => page.locator(".study-map canvas").count(), {
 			timeout: 120_000,
-		},
-	);
+		})
+		.toBeGreaterThanOrEqual(expectedFrames);
 	await expect(page.locator(".study-panel").first()).toBeVisible({
 		timeout: 120_000,
 	});
@@ -1202,6 +1222,18 @@ test("QA-09 · no stray diacritics, a readable date field and the strip clear of
 			["/hue/heritage", "heritage"],
 		] as const) {
 			await openStudy(page, path);
+			if (label === "compare") {
+				const switches = page.getByRole("button", {
+					name: "MapLibre / WeMap",
+				});
+				const switchCount = await switches.count();
+				for (let idx = 0; idx < switchCount; idx += 1) {
+					await switches.nth(idx).click();
+				}
+				await expect(page.locator(".study-map .hue-map-modes")).toHaveCount(2, {
+					timeout: 30_000,
+				});
+			}
 			const strips = await stripGeometry(page);
 			expect(
 				strips.length,

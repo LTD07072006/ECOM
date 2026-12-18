@@ -1,0 +1,1157 @@
+"use client";
+
+import type * as LeafletNS from "leaflet";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { Locale } from "../../../lib/i18n/locale";
+import { formatDecimal, toUtm48N } from "../coordinates";
+import type { HueRoute } from "../hue-routing";
+import { colors, type Data, type Selection } from "../model";
+import {
+	type Coordinates,
+	coordinatesOf,
+	distanceKm,
+	pointProperties,
+} from "../points";
+import { roadProperties } from "../roads";
+import type { FieldCorridor } from "../studies/fieldwork-corridor";
+import type { FieldPlanRow } from "../studies/fieldwork-plan";
+import { formatPointDD, formatPointDMS } from "../studies/point-readout";
+
+export type LeafletBasemap = "osm" | "satellite" | "local";
+export type LeafletBasemapStatus = "loading" | "ready" | "fallback";
+
+export type GpsState = {
+	status: "idle" | "locating" | "active" | "denied" | "unavailable" | "error";
+	/** `[lat, lon]` WGS84 coordinates from browser geolocation. */
+	coords?: [number, number];
+	accuracyMeters?: number;
+	updatedAt?: number;
+	message?: string;
+};
+
+/** Tile error threshold before automatically stepping down to the next basemap. */
+export const LEAFLET_TILE_ERROR_THRESHOLD = 3;
+
+const DEFAULT_CENTER: [number, number] = [16.469, 107.5886];
+const OSM_TILE_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+const ESRI_SATELLITE_URL =
+	"https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
+
+function escapeHtml(text: string): string {
+	return text
+		.replace(/&/g, "&amp;")
+		.replace(/</g, "&lt;")
+		.replace(/>/g, "&gt;")
+		.replace(/"/g, "&quot;")
+		.replace(/'/g, "&#39;");
+}
+const METRES_PER_DEGREE_LAT = 111_320;
+const MAJOR_ROAD_KINDS = new Set([
+	"motorway",
+	"motorway_link",
+	"trunk",
+	"trunk_link",
+	"primary",
+	"primary_link",
+	"secondary",
+	"secondary_link",
+	"tertiary",
+	"tertiary_link",
+]);
+const PIN_LETTERS = ["A", "B", "C"] as const;
+
+const copy = {
+	vi: {
+		osm: "OSM",
+		satellite: "Vệ tinh",
+		local: "Nền cục bộ",
+		basemapGroup: "Chọn nền bản đồ Leaflet",
+		zoomIn: "Phóng to",
+		zoomOut: "Thu nhỏ",
+		fitView: "Khớp vùng",
+		gpsStart: "Định vị GPS",
+		gpsStop: "Dừng GPS",
+		gpsLocating: "Đang định vị…",
+		gpsWaiting: "Đang chờ tín hiệu GPS từ trình duyệt…",
+		gpsUnsupported:
+			"Trình duyệt này không hỗ trợ định vị GPS. Bạn vẫn có thể kéo ghim thực địa thủ công.",
+		gpsDenied:
+			"Trình duyệt đã từ chối quyền định vị GPS. Hãy bật quyền vị trí hoặc kéo ghim thực địa thủ công.",
+		gpsUnavailable:
+			"Không lấy được tín hiệu GPS hiện tại. Kiểm tra định vị thiết bị hoặc kéo ghim thực địa thủ công.",
+		gpsTimeout:
+			"Hết thời gian chờ tín hiệu GPS. Thử lại hoặc kéo ghim thực địa thủ công.",
+		gpsUnknown:
+			"Không đọc được vị trí GPS từ thiết bị. Bạn vẫn có thể kéo ghim thực địa thủ công.",
+		gpsUseOrigin: "Dùng vị trí GPS làm điểm xuất phát",
+		gpsAccuracy: (m: number) => `±${m} m`,
+		fallbackBadge:
+			"Nền bản đồ trực tuyến không tải được — đang hiển thị nền vector cục bộ Huế.",
+		retryTiles: "Thử lại",
+		pinTooltip: "Ghim thực địa — kéo hoặc bấm trên bản đồ để chỉnh tọa độ",
+		gpsTooltip: "Vị trí GPS trực tiếp",
+		credits: "Leaflet · OpenStreetMap · Esri · GPS · Google Maps URL",
+	},
+	en: {
+		osm: "OSM",
+		satellite: "Satellite",
+		local: "Local vector",
+		basemapGroup: "Choose Leaflet basemap",
+		zoomIn: "Zoom in",
+		zoomOut: "Zoom out",
+		fitView: "Fit view",
+		gpsStart: "Live GPS",
+		gpsStop: "Stop GPS",
+		gpsLocating: "Locating…",
+		gpsWaiting: "Waiting for browser GPS fix…",
+		gpsUnsupported:
+			"Browser GPS geolocation is unavailable on this device. You can still drag the fieldwork pin manually.",
+		gpsDenied:
+			"Location permission was denied. Enable GPS access in browser settings or drag the fieldwork pin manually.",
+		gpsUnavailable:
+			"Current GPS position is unavailable. Check device location services or drag the fieldwork pin manually.",
+		gpsTimeout:
+			"GPS location request timed out. Try again or drag the fieldwork pin manually.",
+		gpsUnknown:
+			"Could not read GPS coordinates from this device. You can still drag the fieldwork pin manually.",
+		gpsUseOrigin: "Use GPS as route origin",
+		gpsAccuracy: (m: number) => `±${m} m`,
+		fallbackBadge:
+			"Online map tiles unavailable — showing local Huế vector fallback.",
+		retryTiles: "Retry",
+		pinTooltip: "Fieldwork pin — drag or click map to fine-tune coordinates",
+		gpsTooltip: "Live GPS location",
+		credits: "Leaflet · OpenStreetMap · Esri · GPS · Google Maps URL",
+	},
+} as const;
+
+/** Maps standard W3C GeolocationPositionError codes into calm VI/EN statuses. */
+export function mapGeolocationError(
+	code: number,
+	locale: "vi" | "en",
+): { status: "denied" | "unavailable" | "error"; message: string } {
+	const t = copy[locale];
+	if (code === 1) return { status: "denied", message: t.gpsDenied };
+	if (code === 2) return { status: "unavailable", message: t.gpsUnavailable };
+	if (code === 3) return { status: "error", message: t.gpsTimeout };
+	return { status: "error", message: t.gpsUnknown };
+}
+
+/**
+ * Normalizes a coordinate pair into `[lat, lon]`. Accepts `[lat, lon]`
+ * canonically and also swaps GeoJSON `[lon, lat]` pairs when `|first| > 90`.
+ */
+function toLatLonPair(pair: [number, number]): [number, number] {
+	const [first, second] = pair;
+	if (Math.abs(first) > 90 && Math.abs(second) <= 90) {
+		return [second, first];
+	}
+	return [first, second];
+}
+
+/** Key-free Google Maps Search deep link (zero API key, zero billing). */
+export function buildGoogleMapsPlaceUrl(
+	lat: number,
+	lon: number,
+	label?: string,
+): string {
+	const pair = `${formatDecimal(lat, 6)},${formatDecimal(lon, 6)}`;
+	const cleanLabel = label?.trim();
+	const query = cleanLabel ? `${pair} (${cleanLabel})` : pair;
+	const params = new URLSearchParams({ api: "1", query });
+	return `https://www.google.com/maps/search/?${params.toString()}`;
+}
+
+/**
+ * Key-free Google Maps Directions deep link (zero API key, zero billing).
+ * `dest` and `origin` follow `[lat, lon]` order (Huế GeoJSON `[lon, lat]` pairs
+ * with `|first| > 90` are automatically normalized).
+ */
+export function buildGoogleMapsDirectionsUrl(
+	dest: [number, number],
+	origin?: [number, number] | null,
+	mode: "driving" | "walking" = "driving",
+): string {
+	const [destLat, destLon] = toLatLonPair(dest);
+	const params = new URLSearchParams({ api: "1" });
+	if (origin && Number.isFinite(origin[0]) && Number.isFinite(origin[1])) {
+		const [origLat, origLon] = toLatLonPair(origin);
+		params.set(
+			"origin",
+			`${formatDecimal(origLat, 6)},${formatDecimal(origLon, 6)}`,
+		);
+	}
+	params.set(
+		"destination",
+		`${formatDecimal(destLat, 6)},${formatDecimal(destLon, 6)}`,
+	);
+	params.set("travelmode", mode);
+	return `https://www.google.com/maps/dir/?${params.toString()}`;
+}
+
+/** Steps down to the next Leaflet basemap when tiles fail to load. */
+export function nextLeafletBasemap(
+	current: "osm" | "satellite" | "local",
+): "satellite" | "local" {
+	if (current === "osm") return "satellite";
+	return "local";
+}
+
+/** Projects WGS84 `[lon, lat]` to UTM Zone 48N (EPSG:32648) for Huế fieldwork. */
+export function formatUtm48N(lon: number, lat: number): string {
+	const utm = toUtm48N(lon, lat);
+	if (!utm) return "—";
+	return `48N ${Math.round(utm.easting)}E ${Math.round(utm.northing)}N`;
+}
+
+/** Nudges a WGS84 point by exact north/east meter offsets for on-site fine-tuning. */
+export function nudgeCoordinates(
+	point: Coordinates,
+	northMeters: number,
+	eastMeters: number,
+): Coordinates {
+	const dLat = northMeters / METRES_PER_DEGREE_LAT;
+	const cosLat = Math.max(0.2, Math.cos((point.lat * Math.PI) / 180));
+	const dLon = eastMeters / (METRES_PER_DEGREE_LAT * cosLat);
+	const lat = Math.max(-89.999999, Math.min(89.999999, point.lat + dLat));
+	const lon = Math.max(-180, Math.min(180, point.lon + dLon));
+	return {
+		lat: Number(lat.toFixed(7)),
+		lon: Number(lon.toFixed(7)),
+	};
+}
+
+function firstCoord(feature: GeoJSON.Feature): [number, number] | null {
+	const geom = feature.geometry;
+	if (!geom) return null;
+	if (geom.type === "LineString" && geom.coordinates.length) {
+		const c = geom.coordinates[0];
+		return typeof c?.[0] === "number" && typeof c?.[1] === "number"
+			? [c[0], c[1]]
+			: null;
+	}
+	if (geom.type === "MultiLineString" && geom.coordinates[0]?.length) {
+		const c = geom.coordinates[0][0];
+		return typeof c?.[0] === "number" && typeof c?.[1] === "number"
+			? [c[0], c[1]]
+			: null;
+	}
+	return null;
+}
+
+export type LeafletFieldworkMapProps = {
+	locale: Locale;
+	data: Data;
+	selectedCodes?: string[];
+	corridor?: FieldCorridor | null;
+	centers?: Coordinates[];
+	radiusKm?: number;
+	focus?: Coordinates | null;
+	zoom?: number;
+	stops?: readonly FieldPlanRow[];
+	targetStopId?: string | null;
+	selection: Selection | null;
+	onSelect: (selection: Selection | null) => void;
+	route?: HueRoute | null;
+	fieldPin: Coordinates;
+	onFieldPinChange: (point: Coordinates) => void;
+	gps: GpsState;
+	onGpsChange: (next: GpsState) => void;
+	onUseGpsAsOrigin?: (coords: Coordinates) => void;
+	label: string;
+};
+
+export function LeafletFieldworkMap({
+	locale,
+	data,
+	selectedCodes = [],
+	corridor = null,
+	centers = [],
+	radiusKm,
+	focus = null,
+	zoom = 14,
+	stops = [],
+	targetStopId = null,
+	selection,
+	onSelect,
+	route = null,
+	fieldPin,
+	onFieldPinChange,
+	gps,
+	onGpsChange,
+	onUseGpsAsOrigin,
+	label,
+}: LeafletFieldworkMapProps) {
+	const t = copy[locale];
+	const containerRef = useRef<HTMLDivElement>(null);
+	const leafletRef = useRef<typeof LeafletNS | null>(null);
+	const mapRef = useRef<LeafletNS.Map | null>(null);
+	const canvasRendererRef = useRef<LeafletNS.Canvas | null>(null);
+	const tileLayerRef = useRef<LeafletNS.GridLayer | null>(null);
+	const baseGroupRef = useRef<LeafletNS.LayerGroup | null>(null);
+	const poiGroupRef = useRef<LeafletNS.LayerGroup | null>(null);
+	const corridorGroupRef = useRef<LeafletNS.LayerGroup | null>(null);
+	const routeGroupRef = useRef<LeafletNS.LayerGroup | null>(null);
+	const gpsGroupRef = useRef<LeafletNS.LayerGroup | null>(null);
+	const pinMarkerRef = useRef<LeafletNS.Marker | null>(null);
+	const watchIdRef = useRef<number | null>(null);
+	const gpsPannedRef = useRef(false);
+
+	const [mapReady, setMapReady] = useState(false);
+	const [basemap, setBasemap] = useState<LeafletBasemap>("osm");
+	const [basemapStatus, setBasemapStatus] =
+		useState<LeafletBasemapStatus>("loading");
+	const [retryNonce, setRetryNonce] = useState(0);
+
+	const initialViewRef = useRef<{ center: [number, number]; zoom: number }>({
+		center: focus ? [focus.lat, focus.lon] : DEFAULT_CENTER,
+		zoom,
+	});
+	const callbacksRef = useRef({ onSelect, onFieldPinChange, onGpsChange });
+	callbacksRef.current = { onSelect, onFieldPinChange, onGpsChange };
+
+	// Pre-filter roads into corridor highlight segments + local/major network for fast Canvas rendering.
+	const roadSlices = useMemo(() => {
+		const features = data.roads?.features ?? [];
+		if (!features.length) {
+			return {
+				corridorFeatures: [] as GeoJSON.Feature[],
+				networkFeatures: [] as GeoJSON.Feature[],
+			};
+		}
+		const anchor = corridor?.midpoint ?? focus ?? fieldPin;
+		const corridorFeatures: GeoJSON.Feature[] = [];
+		const networkFeatures: GeoJSON.Feature[] = [];
+		for (const feature of features) {
+			const props = roadProperties(feature);
+			if (corridor && props.name === corridor.name) {
+				corridorFeatures.push(feature);
+			}
+			if (MAJOR_ROAD_KINDS.has(props.kind)) {
+				networkFeatures.push(feature);
+				continue;
+			}
+			const sample = firstCoord(feature);
+			if (
+				sample &&
+				distanceKm(anchor, { lon: sample[0], lat: sample[1] }) <= 1.2
+			) {
+				networkFeatures.push(feature);
+			}
+		}
+		return { corridorFeatures, networkFeatures };
+	}, [data.roads, corridor, focus, fieldPin]);
+
+	const namedPois = useMemo(() => {
+		return (data.pois?.features ?? []).filter((feature) =>
+			Boolean(pointProperties(feature).name && coordinatesOf(feature)),
+		);
+	}, [data.pois]);
+
+	// Initialize Leaflet map strictly on the client with dynamic import.
+	useEffect(() => {
+		if (typeof window === "undefined") return;
+		const element = containerRef.current;
+		if (!element) return;
+		let disposed = false;
+
+		const init = async () => {
+			const [leafletModule] = await Promise.all([
+				import("leaflet"),
+				// @ts-expect-error -- Leaflet CSS side-effect chunk resolved by Next.js bundler
+				import("leaflet/dist/leaflet.css"),
+			]);
+			if (disposed || !containerRef.current) return;
+			const L = (leafletModule.default ?? leafletModule) as typeof LeafletNS;
+			leafletRef.current = L;
+
+			const renderer = L.canvas({ padding: 0.5 });
+			canvasRendererRef.current = renderer;
+
+			const map = L.map(containerRef.current, {
+				center: initialViewRef.current.center,
+				zoom: initialViewRef.current.zoom,
+				zoomControl: false,
+				attributionControl: false,
+				preferCanvas: true,
+				renderer,
+			});
+
+			baseGroupRef.current = L.layerGroup().addTo(map);
+			poiGroupRef.current = L.layerGroup().addTo(map);
+			corridorGroupRef.current = L.layerGroup().addTo(map);
+			routeGroupRef.current = L.layerGroup().addTo(map);
+			gpsGroupRef.current = L.layerGroup().addTo(map);
+
+			map.on("click", (event: LeafletNS.LeafletMouseEvent) => {
+				callbacksRef.current.onFieldPinChange({
+					lat: Number(event.latlng.lat.toFixed(7)),
+					lon: Number(event.latlng.lng.toFixed(7)),
+				});
+			});
+
+			mapRef.current = map;
+			setMapReady(true);
+
+			if (typeof ResizeObserver !== "undefined" && containerRef.current) {
+				const resizeObserver = new ResizeObserver(() => {
+					try {
+						map.invalidateSize({ animate: false, pan: false });
+					} catch {
+						/* ignore disposed map */
+					}
+				});
+				resizeObserver.observe(containerRef.current);
+				map.once("unload", () => resizeObserver.disconnect());
+			}
+
+			if (typeof navigator !== "undefined" && navigator.onLine === false) {
+				setBasemap("local");
+				setBasemapStatus("fallback");
+			}
+		};
+
+		void init().catch(() => {
+			if (!disposed) {
+				setBasemap("local");
+				setBasemapStatus("fallback");
+			}
+		});
+
+		const onOffline = () => {
+			setBasemap((current) => {
+				if (current === "local") return current;
+				setBasemapStatus("fallback");
+				return "local";
+			});
+		};
+		window.addEventListener("offline", onOffline);
+
+		return () => {
+			disposed = true;
+			window.removeEventListener("offline", onOffline);
+			if (
+				watchIdRef.current !== null &&
+				typeof navigator !== "undefined" &&
+				navigator.geolocation
+			) {
+				navigator.geolocation.clearWatch(watchIdRef.current);
+				watchIdRef.current = null;
+			}
+			try {
+				pinMarkerRef.current?.remove();
+				pinMarkerRef.current = null;
+				mapRef.current?.remove();
+			} catch {
+				/* ignore teardown races */
+			}
+			mapRef.current = null;
+			tileLayerRef.current = null;
+			baseGroupRef.current = null;
+			poiGroupRef.current = null;
+			corridorGroupRef.current = null;
+			routeGroupRef.current = null;
+			gpsGroupRef.current = null;
+			setMapReady(false);
+		};
+	}, []);
+
+	// Sync tile basemap and automatic fallback on tileerror >= 3 or offline.
+	useEffect(() => {
+		const L = leafletRef.current;
+		const map = mapRef.current;
+		if (!mapReady || !L || !map || retryNonce < 0) return;
+
+		if (tileLayerRef.current) {
+			try {
+				map.removeLayer(tileLayerRef.current);
+			} catch {
+				/* ignore */
+			}
+			tileLayerRef.current = null;
+		}
+
+		if (basemap === "local") {
+			setBasemapStatus((prev) => (prev === "fallback" ? "fallback" : "ready"));
+			return;
+		}
+
+		if (typeof navigator !== "undefined" && navigator.onLine === false) {
+			setBasemap("local");
+			setBasemapStatus("fallback");
+			return;
+		}
+
+		const url = basemap === "satellite" ? ESRI_SATELLITE_URL : OSM_TILE_URL;
+		let tileErrors = 0;
+		let steppedDown = false;
+		setBasemapStatus("loading");
+
+		// Render remote raster tiles onto off-DOM-decoded `<canvas>` tiles via
+		// Leaflet GridLayer so blocked/offline tiles never leave undecodable
+		// `<img>` nodes in the DOM while still emitting Leaflet tileload/tileerror.
+		const inflight = new Map<HTMLElement, HTMLImageElement>();
+		const CanvasTileLayer = L.GridLayer.extend({
+			createTile(
+				this: LeafletNS.GridLayer,
+				coords: LeafletNS.Coords,
+				done: LeafletNS.DoneCallback,
+			) {
+				const tile = document.createElement("canvas");
+				const size = this.getTileSize();
+				tile.width = size.x;
+				tile.height = size.y;
+				const img = new Image();
+				img.crossOrigin = "anonymous";
+				inflight.set(tile, img);
+				img.onload = () => {
+					inflight.delete(tile);
+					const ctx = tile.getContext("2d");
+					if (ctx) ctx.drawImage(img, 0, 0, size.x, size.y);
+					done(undefined, tile);
+				};
+				img.onerror = () => {
+					inflight.delete(tile);
+					done(new Error("leaflet-tile-error"), tile);
+				};
+				img.src = L.Util.template(url, {
+					x: coords.x,
+					y: coords.y,
+					z: coords.z,
+				});
+				return tile;
+			},
+		}) as unknown as new (
+			options?: LeafletNS.GridLayerOptions,
+		) => LeafletNS.GridLayer;
+
+		const layer = new CanvasTileLayer({
+			maxZoom: 19,
+		});
+
+		layer.on("tileunload", (event: LeafletNS.TileEvent) => {
+			const pending = inflight.get(event.tile);
+			if (pending) {
+				pending.onload = null;
+				pending.onerror = null;
+				pending.src = "";
+				inflight.delete(event.tile);
+			}
+		});
+
+		layer.on("tileload", () => {
+			tileErrors = 0;
+			setBasemapStatus("ready");
+		});
+
+		layer.on("tileerror", () => {
+			if (steppedDown) return;
+			tileErrors += 1;
+			if (tileErrors >= LEAFLET_TILE_ERROR_THRESHOLD) {
+				steppedDown = true;
+				const next = nextLeafletBasemap(basemap);
+				setBasemap(next);
+				setBasemapStatus(next === "local" ? "fallback" : "loading");
+			}
+		});
+
+		layer.addTo(map);
+		layer.bringToBack();
+		tileLayerRef.current = layer;
+
+		return () => {
+			for (const img of inflight.values()) {
+				img.onload = null;
+				img.onerror = null;
+				img.src = "";
+			}
+			inflight.clear();
+			layer.off("tileunload");
+			layer.off("tileload");
+			layer.off("tileerror");
+			try {
+				map.removeLayer(layer);
+			} catch {
+				/* ignore */
+			}
+			if (tileLayerRef.current === layer) tileLayerRef.current = null;
+		};
+	}, [mapReady, basemap, retryNonce]);
+
+	// Sync base vector layers: city boundary, wards, and road network.
+	useEffect(() => {
+		const L = leafletRef.current;
+		const group = baseGroupRef.current;
+		const renderer = canvasRendererRef.current;
+		if (!mapReady || !L || !group || !renderer) return;
+
+		group.clearLayers();
+		const selectedSet = new Set(selectedCodes);
+		const isLocal = basemap === "local";
+		const isSatellite = basemap === "satellite";
+
+		if (data.city?.features?.length) {
+			L.geoJSON(data.city, {
+				interactive: false,
+				style: {
+					renderer,
+					color: isSatellite ? "#f8fafc" : colors.city,
+					weight: isLocal ? 2 : 1.5,
+					opacity: 0.75,
+					fillOpacity: isLocal ? 0.25 : 0,
+					fillColor: "#f7f2e8",
+				},
+			}).addTo(group);
+		}
+
+		if (data.wards?.features?.length) {
+			L.geoJSON(data.wards, {
+				style: (feature) => {
+					const props = (feature?.properties ?? {}) as Record<string, unknown>;
+					const code = String(props.code ?? props.id ?? "");
+					const active = selectedSet.has(code);
+					return {
+						renderer,
+						color: active
+							? "#0f766e"
+							: isSatellite
+								? "#cbd5e1"
+								: isLocal
+									? "#8f816a"
+									: colors.wards,
+						weight: active ? 2.4 : isLocal ? 1.15 : 0.9,
+						opacity: active ? 0.95 : isLocal ? 0.85 : 0.55,
+						fillColor: active ? "#0f766e" : "#efe7d8",
+						fillOpacity: active ? 0.18 : isLocal ? 0.72 : 0.02,
+					};
+				},
+				onEachFeature: (feature, layer) => {
+					const props = (feature.properties ?? {}) as Record<string, unknown>;
+					if (typeof props.name === "string" && props.name) {
+						layer.bindTooltip(escapeHtml(props.name), {
+							sticky: true,
+							direction: "top",
+						});
+					}
+				},
+			}).addTo(group);
+		}
+
+		if (roadSlices.networkFeatures.length) {
+			const networkCollection: GeoJSON.FeatureCollection = {
+				type: "FeatureCollection",
+				features: roadSlices.networkFeatures,
+			};
+			L.geoJSON(networkCollection, {
+				interactive: false,
+				style: (feature) => {
+					const props = feature ? roadProperties(feature) : null;
+					const major = props ? MAJOR_ROAD_KINDS.has(props.kind) : false;
+					if (isLocal) {
+						return {
+							renderer,
+							color: props?.alley
+								? colors.alley
+								: major
+									? colors.roads
+									: "#b8ab96",
+							weight: major ? 2.1 : 1.15,
+							opacity: major ? 0.85 : 0.65,
+						};
+					}
+					return {
+						renderer,
+						color: props?.alley ? colors.alley : colors.roads,
+						weight: major ? 1.4 : 1,
+						opacity: props?.alley ? 0.5 : 0.25,
+					};
+				},
+			}).addTo(group);
+		}
+	}, [mapReady, data.city, data.wards, roadSlices, selectedCodes, basemap]);
+
+	// Sync named POI markers.
+	useEffect(() => {
+		const L = leafletRef.current;
+		const group = poiGroupRef.current;
+		const renderer = canvasRendererRef.current;
+		if (!mapReady || !L || !group || !renderer) return;
+
+		group.clearLayers();
+		const selectedId =
+			selection?.dataset === "pois"
+				? pointProperties(selection.feature).id
+				: null;
+
+		for (const feature of namedPois) {
+			const at = coordinatesOf(feature);
+			if (!at) continue;
+			const props = pointProperties(feature);
+			const isSelected = selectedId !== null && props.id === selectedId;
+			const marker = L.circleMarker([at.lat, at.lon], {
+				renderer,
+				radius: isSelected ? 7.5 : 4.5,
+				color: isSelected ? "#c22e62" : "#ffffff",
+				weight: isSelected ? 2.5 : 1.2,
+				fillColor: isSelected ? "#ffffff" : colors.pois,
+				fillOpacity: isSelected ? 1 : 0.85,
+			});
+			marker.bindTooltip(escapeHtml(props.name), {
+				direction: "top",
+				offset: [0, -6],
+			});
+			marker.on("click", (event: LeafletNS.LeafletMouseEvent) => {
+				L.DomEvent.stopPropagation(event);
+				callbacksRef.current.onSelect({ dataset: "pois", feature });
+			});
+			marker.addTo(group);
+		}
+	}, [mapReady, namedPois, selection]);
+
+	// Sync corridor geometry, bridge end circles/pins, and numbered fieldwork stops.
+	useEffect(() => {
+		const L = leafletRef.current;
+		const group = corridorGroupRef.current;
+		const renderer = canvasRendererRef.current;
+		if (!mapReady || !L || !group || !renderer) return;
+
+		group.clearLayers();
+
+		if (roadSlices.corridorFeatures.length) {
+			L.geoJSON(
+				{
+					type: "FeatureCollection",
+					features: roadSlices.corridorFeatures,
+				} as GeoJSON.FeatureCollection,
+				{
+					interactive: false,
+					style: {
+						renderer,
+						color: "#0f766e",
+						weight: 6,
+						opacity: 0.9,
+						lineCap: "round",
+					},
+				},
+			).addTo(group);
+		}
+
+		const scanMeters = Math.max(0, (radiusKm ?? 0) * 1000);
+		centers.forEach((center, index) => {
+			if (scanMeters > 0) {
+				L.circle([center.lat, center.lon], {
+					renderer,
+					radius: scanMeters,
+					color: "#0f766e",
+					weight: 1.8,
+					dashArray: "6 6",
+					fillColor: "#0f766e",
+					fillOpacity: 0.08,
+					interactive: false,
+				}).addTo(group);
+			}
+			const letter = PIN_LETTERS[index] ?? String(index + 1);
+			L.marker([center.lat, center.lon], {
+				interactive: false,
+				zIndexOffset: 400,
+				icon: L.divIcon({
+					className: "fieldwork-leaflet-pin-wrap",
+					html: `<span class="study-pin">${letter}</span>`,
+					iconSize: [32, 32],
+					iconAnchor: [16, 16],
+				}),
+			}).addTo(group);
+		});
+
+		stops.forEach((row, index) => {
+			const isTarget = row.id === targetStopId;
+			const marker = L.marker([row.coordinates.lat, row.coordinates.lon], {
+				zIndexOffset: isTarget ? 750 : 650,
+				icon: L.divIcon({
+					className: "fieldwork-stop-pin-wrap",
+					html: `<span class="fieldwork-stop-pin${isTarget ? " is-target" : ""}">${index + 1}</span>`,
+					iconSize: [28, 28],
+					iconAnchor: [14, 14],
+				}),
+			});
+			marker.bindTooltip(escapeHtml(`${index + 1}. ${row.name}`), {
+				direction: "top",
+				offset: [0, -14],
+			});
+			marker.on("click", (event: LeafletNS.LeafletMouseEvent) => {
+				L.DomEvent.stopPropagation(event);
+				callbacksRef.current.onFieldPinChange({
+					lat: row.coordinates.lat,
+					lon: row.coordinates.lon,
+				});
+			});
+			marker.addTo(group);
+		});
+	}, [
+		mapReady,
+		roadSlices.corridorFeatures,
+		centers,
+		radiusKm,
+		stops,
+		targetStopId,
+	]);
+
+	// Sync active route polyline: solid road line vs dashed straight-line fallback.
+	useEffect(() => {
+		const L = leafletRef.current;
+		const map = mapRef.current;
+		const group = routeGroupRef.current;
+		if (!mapReady || !L || !map || !group) return;
+
+		group.clearLayers();
+		if (!route || route.geometry.coordinates.length < 2) return;
+
+		const latLngs: [number, number][] = route.geometry.coordinates.map(
+			([lon, lat]) => [lat, lon],
+		);
+
+		const renderer = canvasRendererRef.current ?? undefined;
+		let primaryLine: LeafletNS.Polyline;
+		if (route.estimate) {
+			primaryLine = L.polyline(latLngs, {
+				renderer,
+				color: "#5f6b7a",
+				weight: 3.5,
+				opacity: 0.95,
+				dashArray: "8 8",
+				lineCap: "round",
+			}).addTo(group);
+		} else {
+			L.polyline(latLngs, {
+				renderer,
+				color: "#0d47a1",
+				weight: 8,
+				opacity: 0.85,
+				lineCap: "round",
+				lineJoin: "round",
+			}).addTo(group);
+			primaryLine = L.polyline(latLngs, {
+				renderer,
+				color: "#1a73e8",
+				weight: 5,
+				opacity: 1,
+				lineCap: "round",
+				lineJoin: "round",
+			}).addTo(group);
+		}
+
+		try {
+			const bounds = primaryLine.getBounds();
+			if (bounds.isValid()) {
+				map.fitBounds(bounds, { padding: [44, 44], maxZoom: 16 });
+			}
+		} catch {
+			/* ignore fitBounds errors on zero-area routes */
+		}
+	}, [mapReady, route]);
+
+	// Sync draggable fieldwork pin.
+	useEffect(() => {
+		const L = leafletRef.current;
+		const map = mapRef.current;
+		if (!mapReady || !L || !map) return;
+
+		if (!pinMarkerRef.current) {
+			const marker = L.marker([fieldPin.lat, fieldPin.lon], {
+				draggable: true,
+				autoPan: true,
+				zIndexOffset: 900,
+				icon: L.divIcon({
+					className: "fieldwork-drag-pin-wrap",
+					html: '<span class="fieldwork-drag-pin" aria-hidden="true">⌖</span>',
+					iconSize: [34, 34],
+					iconAnchor: [17, 17],
+				}),
+			});
+			marker.bindTooltip(t.pinTooltip, {
+				direction: "top",
+				offset: [0, -18],
+			});
+			marker.on("dragend", () => {
+				const pos = marker.getLatLng();
+				callbacksRef.current.onFieldPinChange({
+					lat: Number(pos.lat.toFixed(7)),
+					lon: Number(pos.lng.toFixed(7)),
+				});
+			});
+			marker.addTo(map);
+			pinMarkerRef.current = marker;
+		} else {
+			const current = pinMarkerRef.current.getLatLng();
+			if (
+				Math.abs(current.lat - fieldPin.lat) > 1e-7 ||
+				Math.abs(current.lng - fieldPin.lon) > 1e-7
+			) {
+				pinMarkerRef.current.setLatLng([fieldPin.lat, fieldPin.lon]);
+			}
+			pinMarkerRef.current.setTooltipContent(t.pinTooltip);
+		}
+	}, [mapReady, fieldPin.lat, fieldPin.lon, t.pinTooltip]);
+
+	// Sync live GPS marker & accuracy circle.
+	useEffect(() => {
+		const L = leafletRef.current;
+		const map = mapRef.current;
+		const group = gpsGroupRef.current;
+		if (!mapReady || !L || !map || !group) return;
+
+		group.clearLayers();
+		if (gps.status !== "active" || !gps.coords) return;
+
+		const renderer = canvasRendererRef.current ?? undefined;
+		const [lat, lon] = gps.coords;
+		const radius = Math.max(5, Math.min(2000, gps.accuracyMeters ?? 15));
+		L.circle([lat, lon], {
+			renderer,
+			radius,
+			color: "#1a73e8",
+			weight: 1.5,
+			fillColor: "#1a73e8",
+			fillOpacity: 0.14,
+			interactive: false,
+		}).addTo(group);
+
+		const pulse = L.circleMarker([lat, lon], {
+			renderer,
+			radius: 8,
+			color: "#ffffff",
+			weight: 2.5,
+			fillColor: "#1a73e8",
+			fillOpacity: 1,
+			className: "fieldwork-gps-pulse",
+		}).addTo(group);
+		pulse.bindTooltip(t.gpsTooltip, { direction: "top", offset: [0, -10] });
+
+		if (!gpsPannedRef.current) {
+			gpsPannedRef.current = true;
+			map.setView([lat, lon], Math.max(map.getZoom(), 15));
+		}
+	}, [mapReady, gps, t.gpsTooltip]);
+
+	// Re-center map when corridor / focus changes explicitly.
+	const focusLat = focus?.lat;
+	const focusLon = focus?.lon;
+	useEffect(() => {
+		const map = mapRef.current;
+		if (!mapReady || !map || focusLat === undefined || focusLon === undefined)
+			return;
+		map.setView([focusLat, focusLon], zoom);
+	}, [mapReady, focusLat, focusLon, zoom]);
+
+	const stopGpsWatch = useCallback(() => {
+		if (
+			watchIdRef.current !== null &&
+			typeof navigator !== "undefined" &&
+			navigator.geolocation
+		) {
+			navigator.geolocation.clearWatch(watchIdRef.current);
+			watchIdRef.current = null;
+		}
+		gpsPannedRef.current = false;
+	}, []);
+
+	const toggleGps = () => {
+		if (gps.status === "active" || gps.status === "locating") {
+			stopGpsWatch();
+			onGpsChange({ status: "idle" });
+			return;
+		}
+		if (
+			typeof navigator === "undefined" ||
+			!("geolocation" in navigator) ||
+			!navigator.geolocation
+		) {
+			onGpsChange({ status: "unavailable", message: t.gpsUnsupported });
+			return;
+		}
+		stopGpsWatch();
+		gpsPannedRef.current = false;
+		onGpsChange({ status: "locating", message: t.gpsWaiting });
+		try {
+			watchIdRef.current = navigator.geolocation.watchPosition(
+				(position) => {
+					const lat = Number(position.coords.latitude.toFixed(7));
+					const lon = Number(position.coords.longitude.toFixed(7));
+					const accuracyMeters = Number.isFinite(position.coords.accuracy)
+						? Math.round(position.coords.accuracy)
+						: undefined;
+					callbacksRef.current.onGpsChange({
+						status: "active",
+						coords: [lat, lon],
+						accuracyMeters,
+						updatedAt: position.timestamp || Date.now(),
+					});
+				},
+				(err) => {
+					const mapped = mapGeolocationError(err.code, locale);
+					stopGpsWatch();
+					callbacksRef.current.onGpsChange(mapped);
+				},
+				{
+					enableHighAccuracy: true,
+					timeout: 12_000,
+					maximumAge: 5_000,
+				},
+			);
+		} catch {
+			onGpsChange({ status: "error", message: t.gpsUnknown });
+		}
+	};
+
+	const fitMapView = () => {
+		const L = leafletRef.current;
+		const map = mapRef.current;
+		if (!L || !map) return;
+		const points: [number, number][] = [];
+		for (const center of centers) points.push([center.lat, center.lon]);
+		for (const stop of stops)
+			points.push([stop.coordinates.lat, stop.coordinates.lon]);
+		points.push([fieldPin.lat, fieldPin.lon]);
+		if (gps.status === "active" && gps.coords) points.push(gps.coords);
+		if (points.length >= 2) {
+			map.fitBounds(L.latLngBounds(points), {
+				padding: [40, 40],
+				maxZoom: 16,
+			});
+		} else if (focus) {
+			map.setView([focus.lat, focus.lon], zoom);
+		} else {
+			map.setView(DEFAULT_CENTER, 13);
+		}
+	};
+
+	const selectBasemap = (next: LeafletBasemap) => {
+		setBasemap(next);
+		setBasemapStatus(next === "local" ? "ready" : "loading");
+	};
+
+	const retryOnlineTiles = () => {
+		setBasemap("osm");
+		setBasemapStatus("loading");
+		setRetryNonce((n) => n + 1);
+	};
+
+	const gpsActiveCoords: Coordinates | null =
+		gps.status === "active" && gps.coords
+			? { lat: gps.coords[0], lon: gps.coords[1] }
+			: null;
+
+	return (
+		<div
+			className="study-map fieldwork-leaflet-frame"
+			role="group"
+			aria-label={label}
+			data-map-engine="leaflet"
+			data-map-basemap={basemap}
+			data-basemap-status={basemapStatus}
+		>
+			<div className="fieldwork-leaflet-toolbar">
+				<div
+					className="fieldwork-leaflet-group"
+					role="group"
+					aria-label={t.basemapGroup}
+				>
+					<button
+						type="button"
+						aria-pressed={basemap === "osm"}
+						onClick={() => selectBasemap("osm")}
+					>
+						{t.osm}
+					</button>
+					<button
+						type="button"
+						aria-pressed={basemap === "satellite"}
+						onClick={() => selectBasemap("satellite")}
+					>
+						{t.satellite}
+					</button>
+					<button
+						type="button"
+						aria-pressed={basemap === "local"}
+						onClick={() => selectBasemap("local")}
+					>
+						{t.local}
+					</button>
+				</div>
+				<div className="fieldwork-leaflet-group">
+					<button
+						type="button"
+						aria-pressed={gps.status === "active" || gps.status === "locating"}
+						onClick={toggleGps}
+					>
+						{gps.status === "active"
+							? t.gpsStop
+							: gps.status === "locating"
+								? t.gpsLocating
+								: t.gpsStart}
+					</button>
+					<button
+						type="button"
+						aria-label={t.zoomIn}
+						onClick={() => mapRef.current?.zoomIn()}
+					>
+						+
+					</button>
+					<button
+						type="button"
+						aria-label={t.zoomOut}
+						onClick={() => mapRef.current?.zoomOut()}
+					>
+						−
+					</button>
+					<button type="button" onClick={fitMapView}>
+						{t.fitView}
+					</button>
+				</div>
+			</div>
+
+			{basemapStatus === "fallback" && (
+				<div className="fieldwork-leaflet-banner" role="status">
+					<span>{t.fallbackBadge}</span>
+					<button type="button" onClick={retryOnlineTiles}>
+						{t.retryTiles}
+					</button>
+				</div>
+			)}
+
+			{gps.status !== "idle" && (
+				<div className="fieldwork-gps-bar" role="status" aria-live="polite">
+					{gpsActiveCoords ? (
+						<>
+							<span className="fieldwork-gps-coords">
+								<strong>GPS</strong>{" "}
+								<code>{formatPointDD(gpsActiveCoords)}</code> ·{" "}
+								<code>{formatPointDMS(gpsActiveCoords)}</code> ·{" "}
+								<code>
+									{formatUtm48N(gpsActiveCoords.lon, gpsActiveCoords.lat)}
+								</code>
+								{gps.accuracyMeters !== undefined
+									? ` · ${t.gpsAccuracy(gps.accuracyMeters)}`
+									: ""}
+							</span>
+							{onUseGpsAsOrigin && (
+								<button
+									type="button"
+									onClick={() => onUseGpsAsOrigin(gpsActiveCoords)}
+								>
+									{t.gpsUseOrigin}
+								</button>
+							)}
+						</>
+					) : (
+						<span>{gps.message ?? t.gpsWaiting}</span>
+					)}
+				</div>
+			)}
+
+			<div ref={containerRef} className="fieldwork-leaflet-canvas" />
+
+			<p className="hue-map-credits">{t.credits}</p>
+		</div>
+	);
+}

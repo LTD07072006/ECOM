@@ -3209,6 +3209,34 @@ paths:
         '413': {description: Request body exceeds 2048 bytes.}
         '415': {description: A JSON body is required.}
         '429': {$ref: '#/components/responses/TooManyRequests'}
+  /api/hue/vietmap/{asset}:
+    get:
+      summary: Proxy an allowlisted VIETMAP style or tile asset when server keys are enabled
+      description: Server-side proxy using VIETMAP_TILEMAP_KEY when VIETMAP_ENABLED is truthy. Never exposes API keys to the browser; returns 503 when unconfigured or upstream is unavailable so the map automatically falls back to WeMap/MapLibre.
+      parameters:
+        - {name: asset, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: Proxied VIETMAP map asset.}
+        '404': {description: Asset path is not allowlisted.}
+        '503': {description: VIETMAP tilemap key is unconfigured or upstream unavailable.}
+  /api/hue/isochrone:
+    get:
+      summary: Compute Huế 5–10–15 minute catchment isochrones via Valhalla with offline fallback
+      description: Validates coordinates inside Huế bounds and an allowlisted travel costing. Queries a configured Valhalla service when available, otherwise returns deterministic geodesic catchment polygons without database dependency.
+      parameters:
+        - {name: lon, in: query, required: true, schema: {type: number}}
+        - {name: lat, in: query, required: true, schema: {type: number}}
+        - name: costing
+          in: query
+          schema: {type: string, enum: [auto, bicycle, pedestrian], default: auto}
+        - {name: contours, in: query, schema: {type: string, default: '5,10,15'}}
+      responses:
+        '200':
+          description: GeoJSON FeatureCollection of catchment rings with provider metadata (valhalla or fallback).
+          content:
+            application/json:
+              schema: {type: object}
+        '400': {$ref: '#/components/responses/BadRequest'}
   /api/internal/observability:
     get:
       summary: Query recent API observability metrics for an authenticated

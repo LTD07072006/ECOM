@@ -352,10 +352,13 @@ export function formatHueRouteSummary(route: HueRoute, locale: Locale): string {
 
 // The client cannot distinguish missing credentials from a provider failure.
 export function hueRouteNote(route: HueRoute, locale: Locale): string {
-	if (!route.estimate)
+	if (!route.estimate) {
+		const providerLabel =
+			route.provider === "vietmap" ? "VIETMAP Routing" : "WeMap Routing";
 		return locale === "vi"
-			? "Tuyến đường thực tế từ WeMap Routing, chỉ để tham khảo."
-			: "A live WeMap Routing route, for orientation only.";
+			? `Tuyến đường thực tế từ ${providerLabel}, chỉ để tham khảo.`
+			: `A live ${providerLabel} route, for orientation only.`;
+	}
 	return locale === "vi"
 		? "Chưa có tuyến đường thực tế: máy chủ chưa cấu hình định tuyến, hoặc nhà cung cấp không trả tuyến. Con số trên là khoảng cách đường chim bay — mở bản đồ ngoài để xem chỉ dẫn."
 		: "No live route came back: routing is not configured on the server, or the provider returned none. The figure above is the straight-line distance — open the external map for directions.";

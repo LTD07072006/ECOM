@@ -83,14 +83,17 @@
 	font-size: 0.88rem;
 }
 
-.hue-customers-table {
+.hue-customers-table,
+.hue-isochrone-table {
 	inline-size: 100%;
 	border-collapse: collapse;
 	font-size: 0.85rem;
 }
 
 .hue-customers-table th,
-.hue-customers-table td {
+.hue-customers-table td,
+.hue-isochrone-table th,
+.hue-isochrone-table td {
 	padding: 0.35rem 0.45rem;
 	text-align: start;
 	vertical-align: top;
@@ -101,6 +104,53 @@
 	font-size: 0.82rem;
 	text-align: start;
 	opacity: 0.85;
+}
+
+.hue-customers-engine-badge,
+.hue-isochrone-badge {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.35rem;
+	margin: 0 0 0.6rem;
+	padding: 0.2rem 0.55rem;
+	border: 1px solid var(--lane-rule-strong);
+	border-radius: 999px;
+	background: var(--lane-paper);
+	color: var(--lane-ink);
+	font-size: 0.76rem;
+	font-weight: 600;
+	line-height: 1.35;
+	max-inline-size: 100%;
+	overflow-wrap: anywhere;
+}
+
+.hue-isochrone-panel {
+	padding: 0.65rem 0.75rem;
+	border: 1px solid var(--lane-rule);
+	border-radius: 0.5rem;
+	background: var(--lane-paper);
+}
+
+.hue-isochrone-panel > legend {
+	padding-inline: 0.25rem;
+}
+
+.hue-isochrone-badge {
+	margin: 0.45rem 0 0.35rem;
+	background: var(--lane-card);
+}
+
+.hue-isochrone-swatch {
+	display: inline-block;
+	inline-size: 0.65rem;
+	block-size: 0.65rem;
+	margin-inline-end: 0.35rem;
+	border-radius: 2px;
+	vertical-align: middle;
+}
+
+.hue-isochrone-table th {
+	white-space: nowrap;
 }
 
 @media (max-width: 40rem) {

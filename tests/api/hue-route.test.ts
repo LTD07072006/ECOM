@@ -58,12 +58,16 @@ function featureById(features: Collection["features"], id: string) {
 const original = {
 	token: process.env.WEMAP_SERVER_TOKEN,
 	browser: process.env.NEXT_PUBLIC_WEMAP_TOKEN,
+	vietmapServices: process.env.VIETMAP_SERVICES_KEY,
+	vietmapRoutingEnabled: process.env.VIETMAP_ROUTING_ENABLED,
 };
 
 beforeEach(() => {
 	// No routing credential: the endpoint must answer with a dashed estimate.
 	delete process.env.WEMAP_SERVER_TOKEN;
 	delete process.env.NEXT_PUBLIC_WEMAP_TOKEN;
+	delete process.env.VIETMAP_SERVICES_KEY;
+	delete process.env.VIETMAP_ROUTING_ENABLED;
 });
 
 afterEach(() => {
@@ -72,6 +76,12 @@ afterEach(() => {
 	if (original.browser === undefined)
 		delete process.env.NEXT_PUBLIC_WEMAP_TOKEN;
 	else process.env.NEXT_PUBLIC_WEMAP_TOKEN = original.browser;
+	if (original.vietmapServices === undefined)
+		delete process.env.VIETMAP_SERVICES_KEY;
+	else process.env.VIETMAP_SERVICES_KEY = original.vietmapServices;
+	if (original.vietmapRoutingEnabled === undefined)
+		delete process.env.VIETMAP_ROUTING_ENABLED;
+	else process.env.VIETMAP_ROUTING_ENABLED = original.vietmapRoutingEnabled;
 });
 
 function post(

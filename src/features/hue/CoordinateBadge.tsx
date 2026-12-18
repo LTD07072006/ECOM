@@ -4,7 +4,13 @@ import { useId, useState } from "react";
 import "../../app/styles/hue-coordinates.css";
 import type { Locale } from "../../lib/i18n/locale";
 import { useLocale } from "../../lib/i18n/provider";
-import { formatDms, formatGeoJson, formatLatLng } from "./coordinates";
+import {
+	formatDms,
+	formatGeoJson,
+	formatLatLng,
+	formatUtm,
+	formatWgs84,
+} from "./coordinates";
 import { formatDistance, geojsonOrderNote } from "./map-tools";
 import {
 	type Coordinates,
@@ -33,12 +39,17 @@ type BadgeCopy = {
 	coordinates: string;
 	copy: string;
 	dms: string;
+	copyDms: string;
+	utm: string;
+	copyUtm: string;
+	wgs84: string;
+	copyWgs84: string;
 	geojson: string;
 	copyGeojson: string;
 	where: (ward: string | null, code: string) => string;
 	bridge: (place: string, distance: string) => string;
 	source: (source: string) => string;
-	copied: string;
+	copied: (label?: string) => string;
 	copyFailed: string;
 };
 
@@ -48,13 +59,19 @@ const badgeCopy: Record<Locale, BadgeCopy> = {
 		coordinates: "Tọa độ WGS84 (vĩ độ, kinh độ)",
 		copy: "Sao chép tọa độ Lat, Lng",
 		dms: "Độ–phút–giây (DMS)",
+		copyDms: "Sao chép DMS",
+		utm: "UTM (Múi 48N · EPSG:32648)",
+		copyUtm: "Sao chép UTM",
+		wgs84: "WGS84 (EPSG:4326)",
+		copyWgs84: "Sao chép WGS84",
 		geojson: "GeoJSON [Lng, Lat]",
 		copyGeojson: "Sao chép [Lng, Lat]",
 		where: (ward, code) =>
 			ward ? `${ward} (mã ${code})` : `Mã phường, xã ${code}`,
 		bridge: (place, distance) => `Cách ${place}: ${distance}`,
 		source: (value) => `Nguồn tọa độ: ${value}`,
-		copied: "Đã sao chép tọa độ.",
+		copied: (label) =>
+			label ? `Đã sao chép tọa độ (${label}).` : "Đã sao chép tọa độ.",
 		copyFailed: "Trình duyệt không cho sao chép. Chọn và sao chép tay.",
 	},
 	en: {
@@ -62,13 +79,19 @@ const badgeCopy: Record<Locale, BadgeCopy> = {
 		coordinates: "WGS84 coordinates (latitude, longitude)",
 		copy: "Copy coordinates Lat, Lng",
 		dms: "Degrees–minutes–seconds (DMS)",
+		copyDms: "Copy DMS",
+		utm: "UTM (Zone 48N · EPSG:32648)",
+		copyUtm: "Copy UTM",
+		wgs84: "WGS84 (EPSG:4326)",
+		copyWgs84: "Copy WGS84",
 		geojson: "GeoJSON [Lng, Lat]",
 		copyGeojson: "Copy [Lng, Lat]",
 		where: (ward, code) =>
 			ward ? `${ward} (code ${code})` : `Ward code ${code}`,
 		bridge: (place, distance) => `${distance} from ${place}`,
 		source: (value) => `Coordinate source: ${value}`,
-		copied: "Coordinates copied.",
+		copied: (label) =>
+			label ? `Coordinates copied (${label}).` : "Coordinates copied.",
 		copyFailed: "The browser blocked copying. Select the values manually.",
 	},
 };
@@ -124,30 +147,35 @@ export function CoordinateBadge({
 	const locale = useLocale();
 	const text = badgeCopy[locale];
 	const uid = useId();
-	const [status, setStatus] = useState<"copied" | "failed" | null>(null);
+	const [status, setStatus] = useState<{
+		kind: "copied" | "failed";
+		label?: string;
+	} | null>(null);
 
 	const at = coordinatesOf(feature);
 	if (!at) return null;
 	const props = pointProperties(feature);
 	const latLng = formatLatLng(at.lon, at.lat, 6);
 	const dms = formatDms(at.lon, at.lat);
+	const utm = formatUtm(at.lon, at.lat);
+	const wgs84 = formatWgs84(at.lon, at.lat, 6);
 	const geojson = formatGeoJson(at.lon, at.lat, 6);
 	const where = props.ward ? text.where(wardName, props.ward) : null;
 	const bridge = bridgeDistance(at, locale);
 	const source = coordinateSource(feature);
 
 	// A refused or missing clipboard leaves the pair selectable, not emptied.
-	async function copy(value: string) {
+	async function copy(value: string, label: string) {
 		const clipboard = navigator.clipboard;
 		if (!clipboard?.writeText) {
-			setStatus("failed");
+			setStatus({ kind: "failed" });
 			return;
 		}
 		try {
 			await clipboard.writeText(value);
-			setStatus("copied");
+			setStatus({ kind: "copied", label });
 		} catch {
-			setStatus("failed");
+			setStatus({ kind: "failed" });
 		}
 	}
 
@@ -164,7 +192,7 @@ export function CoordinateBadge({
 						<button
 							type="button"
 							className="hue-coord-copy"
-							onClick={() => void copy(latLng)}
+							onClick={() => void copy(latLng, "DD")}
 						>
 							{text.copy}
 						</button>
@@ -174,6 +202,40 @@ export function CoordinateBadge({
 					<dt>{text.dms}</dt>
 					<dd>
 						<code className="hue-coord-value">{dms}</code>
+						<button
+							type="button"
+							className="hue-coord-copy"
+							onClick={() => void copy(dms, "DMS")}
+						>
+							{text.copyDms}
+						</button>
+					</dd>
+				</div>
+				<div className="hue-coord-row">
+					<dt>{text.utm}</dt>
+					<dd>
+						<code className="hue-coord-value">{utm}</code>
+						<button
+							type="button"
+							className="hue-coord-copy"
+							disabled={utm === "—"}
+							onClick={() => void copy(utm, "UTM")}
+						>
+							{text.copyUtm}
+						</button>
+					</dd>
+				</div>
+				<div className="hue-coord-row">
+					<dt>{text.wgs84}</dt>
+					<dd>
+						<code className="hue-coord-value">{wgs84}</code>
+						<button
+							type="button"
+							className="hue-coord-copy"
+							onClick={() => void copy(wgs84, "WGS84")}
+						>
+							{text.copyWgs84}
+						</button>
 					</dd>
 				</div>
 				<div className="hue-coord-row">
@@ -183,7 +245,7 @@ export function CoordinateBadge({
 						<button
 							type="button"
 							className="hue-coord-copy"
-							onClick={() => void copy(geojson)}
+							onClick={() => void copy(geojson, "GeoJSON")}
 						>
 							{text.copyGeojson}
 						</button>
@@ -204,9 +266,9 @@ export function CoordinateBadge({
 				<p className="hue-coord-source">{text.source(source)}</p>
 			) : null}
 			<p className="hue-coord-status" role="status">
-				{status === "copied"
-					? text.copied
-					: status === "failed"
+				{status?.kind === "copied"
+					? text.copied(status.label)
+					: status?.kind === "failed"
 						? text.copyFailed
 						: ""}
 			</p>

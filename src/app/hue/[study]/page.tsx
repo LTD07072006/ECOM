@@ -7,7 +7,11 @@ import {
 } from "@/features/hue/studies/study";
 import { Study } from "@/features/hue/studies/StudyWorkspace";
 import { googleMapsConfig } from "@/features/hue/google-maps";
-import { wemapMapToken } from "@/features/site-visit/wemap-config";
+import { vietmapRoutingConfig } from "@/features/hue/vietmap";
+import {
+	wemapMapToken,
+	wemapRoutingToken,
+} from "@/features/site-visit/wemap-config";
 import { getLocale } from "@/lib/i18n/server";
 type Props = { params: Promise<{ study: string }> };
 async function studyId({ params }: Props) {
@@ -24,12 +28,17 @@ export async function generateMetadata(props: Props) {
 export default async function StudyPage(props: Props) {
 	const page = await studyId(props);
 	const google = googleMapsConfig();
+	const onlineBasemap = Boolean(wemapMapToken());
+	const onlineRouting = Boolean(
+		wemapRoutingToken() || vietmapRoutingConfig().available,
+	);
 	return (
 		<Study
 			key={page}
 			page={page}
 			version={await layerVersion()}
-			onlineBasemap={Boolean(wemapMapToken())}
+			onlineBasemap={onlineBasemap}
+			onlineRouting={onlineRouting}
 			// The provider exists on the compare map only, and never without consent.
 			googleMaps={
 				page === "compare" && google.available

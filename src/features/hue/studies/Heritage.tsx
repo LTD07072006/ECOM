@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { formatNumber } from "../../../lib/i18n";
 import type { Locale } from "../../../lib/i18n/locale";
 import { places as craftPlaces } from "../craft-atlas";
@@ -14,7 +14,8 @@ import {
 } from "../heritage-calendar";
 import type { Selection } from "../model";
 import { type Coordinates, coordinatesOf } from "../points";
-import { MediaCredit } from "../discovery-media";
+import { type CreditedPhoto, MediaCredit } from "../discovery-media";
+import { mediaCredits } from "../media";
 import "../../../app/styles/hue-discovery.css";
 import { sightFeature, sights } from "../sights-data";
 import {
@@ -177,6 +178,25 @@ const COPY = {
 		craftPoint: "Điểm bản đồ",
 		craftHasPoint: "Có điểm",
 		craftNoPoint: "Không có điểm",
+		imperialModeHeading: "Bản đồ Cố đô Huế · MapLibre GL",
+		imperialMode2d: "2D Phẳng",
+		imperialMode3d: "3D Cố đô",
+		imperialModeNote:
+			"Bảng màu Cố đô (nền giấy sắc phong, Sông Hương ngọc bích, son kinh thành & vàng hoàng kim) cùng khối kiến trúc 3D cục bộ. Chạy hoàn toàn không cần khóa API.",
+		engineBadge3d: "MapLibre GL · Cố đô Huế 3D (khối công trình & di sản)",
+		engineBadge2d: "MapLibre GL · Bản đồ Cố đô Huế 2D",
+		showcaseHeading: "Kho ảnh di sản Huế · Wikimedia Commons",
+		showcaseLede:
+			"Mọi ảnh dưới đây là tệp WebP cục bộ đối chiếu trực tiếp từ danh mục tín nhiệm Wikimedia Commons (tác giả, giấy phép và liên kết trang nguồn gốc). Không tạo ảnh hay nguồn giả.",
+		showcaseFilterAll: "Tất cả",
+		showcaseFilterSights: "Di tích & Địa danh",
+		showcaseFilterArchive: "Lễ hội, Sông Hương & Làng nghề",
+		showcaseAuthor: "Tác giả",
+		showcaseLicense: "Giấy phép",
+		showcaseSourceLink: "Xem trang gốc Wikimedia Commons",
+		showcaseFallbackNote:
+			"Tệp ảnh cục bộ tạm không hiển thị; xem trực tiếp trang nguồn Wikimedia Commons bên dưới.",
+		showcaseFocusMap: "Xem trên bản đồ Cố đô",
 	},
 	en: {
 		panelHeading: "Pick a monument cluster to verify",
@@ -311,6 +331,25 @@ const COPY = {
 		craftPoint: "Map point",
 		craftHasPoint: "Has a point",
 		craftNoPoint: "No point",
+		imperialModeHeading: "Imperial Huế Map · MapLibre GL",
+		imperialMode2d: "2D Flat",
+		imperialMode3d: "3D Imperial",
+		imperialModeNote:
+			"Custom Imperial Huế cartography (warm parchment, Hương River jade, citadel vermilion & royal gold) with local 3D extruded buildings. Runs 100% key-free.",
+		engineBadge3d: "MapLibre GL · Imperial Huế 3D (buildings & heritage)",
+		engineBadge2d: "MapLibre GL · Imperial Huế 2D custom style",
+		showcaseHeading: "Huế heritage gallery · Wikimedia Commons",
+		showcaseLede:
+			"Every photograph below is a verified local WebP matched to the shipped Wikimedia Commons credits manifests (real author, licence, and source page link). Zero fabricated media or credits.",
+		showcaseFilterAll: "All",
+		showcaseFilterSights: "Monuments & landmarks",
+		showcaseFilterArchive: "Festival, river & craft villages",
+		showcaseAuthor: "Author",
+		showcaseLicense: "Licence",
+		showcaseSourceLink: "Open Wikimedia Commons source page",
+		showcaseFallbackNote:
+			"Local preview unavailable; open the verified Wikimedia Commons source page below.",
+		showcaseFocusMap: "Focus on Imperial map",
 	},
 } as const;
 
@@ -321,6 +360,95 @@ type Centre = {
 	label: string;
 	kind: "sight" | "pick" | "survey";
 };
+
+type ImperialMapMode = "light" | "3d";
+type ShowcaseFilter = "all" | "sights" | "archive";
+
+type HeritageShowcaseItem = {
+	id: string;
+	category: "sights" | "archive";
+	title: Record<Locale, string>;
+	photo: CreditedPhoto;
+	point?: Coordinates;
+	sightId?: string;
+};
+
+/** Verified heritage & cultural archive items from `sights-data.ts` and `media/credits.json`. */
+const archiveMediaGroups = new Set(["festival", "craft", "river"]);
+
+export const heritageShowcaseItems: readonly HeritageShowcaseItem[] = [
+	...sights.map(
+		(sight): HeritageShowcaseItem => ({
+			id: `sight-${sight.id}`,
+			category: "sights",
+			title: sight.name,
+			photo: sight.photo,
+			point: { lon: sight.lon, lat: sight.lat },
+			sightId: sight.id,
+		}),
+	),
+	...mediaCredits
+		.filter((item) => archiveMediaGroups.has(item.group))
+		.map(
+			(item): HeritageShowcaseItem => ({
+				id: `media-${item.file}`,
+				category: "archive",
+				title: item.location,
+				photo: item,
+			}),
+		),
+];
+
+function HeritagePhoto({
+	photo,
+	title,
+	locale,
+	fallbackNote,
+	sourceLinkLabel,
+}: {
+	photo: CreditedPhoto;
+	title: string;
+	locale: Locale;
+	fallbackNote: string;
+	sourceLinkLabel: string;
+}) {
+	const [failed, setFailed] = useState(false);
+	const imgRef = useRef<HTMLImageElement>(null);
+
+	useEffect(() => {
+		const el = imgRef.current;
+		if (el?.complete && el.naturalWidth === 0) {
+			setFailed(true);
+		}
+	}, []);
+
+	if (failed) {
+		return (
+			<div className="heritage-photo-fallback" role="img" aria-label={title}>
+				<strong>{title}</strong>
+				<p>{photo.subject[locale]}</p>
+				<small>{fallbackNote}</small>
+				<a href={photo.page} target="_blank" rel="noopener noreferrer">
+					{sourceLinkLabel}
+				</a>
+			</div>
+		);
+	}
+
+	return (
+		// biome-ignore lint/performance/noImgElement: verified static local WebP from Wikimedia Commons manifest
+		<img
+			ref={imgRef}
+			src={photo.file}
+			width={photo.width}
+			height={photo.height}
+			loading="lazy"
+			decoding="async"
+			alt={photo.subject[locale]}
+			onError={() => setFailed(true)}
+		/>
+	);
+}
 
 /* --------------------------------------------------------------- component */
 
@@ -344,6 +472,8 @@ export function Heritage({
 		() => festivalEvents[0]?.id ?? "",
 	);
 	const [surveyDate, setSurveyDate] = useState("");
+	const [imperialMode, setImperialMode] = useState<ImperialMapMode>("3d");
+	const [showcaseFilter, setShowcaseFilter] = useState<ShowcaseFilter>("all");
 
 	const today = useMemo(() => vnToday(new Date()), []);
 	const denominators = useMemo(() => heritageDenominators(data), [data]);
@@ -405,8 +535,10 @@ export function Heritage({
 		const sight = sights.find((row) => row.id === id);
 		if (!sight) return;
 		const feature = sightFeature(sight, data);
-		const coordinates = feature ? coordinatesOf(feature) : null;
-		if (!coordinates) return;
+		const coordinates = (feature ? coordinatesOf(feature) : null) ?? {
+			lon: sight.lon,
+			lat: sight.lat,
+		};
 		setCentre({
 			point: coordinates,
 			label: sight.name[locale],
@@ -414,6 +546,16 @@ export function Heritage({
 		});
 		setSelection(feature ? { dataset: "pois", feature } : null);
 	}
+
+	const filteredShowcase = useMemo(
+		() =>
+			showcaseFilter === "all"
+				? heritageShowcaseItems
+				: heritageShowcaseItems.filter(
+						(item) => item.category === showcaseFilter,
+					),
+		[showcaseFilter],
+	);
 
 	function clearCentre() {
 		setCentre(null);
@@ -426,6 +568,14 @@ export function Heritage({
 					data={mapData}
 					onlineBasemap={false}
 					heritageTheme
+					stylePreset="imperial"
+					mapMode={imperialMode}
+					onMapModeChange={(next) =>
+						setImperialMode(next === "3d" ? "3d" : "light")
+					}
+					engineBadge={
+						imperialMode === "3d" ? copy.engineBadge3d : copy.engineBadge2d
+					}
 					selection={selection}
 					onSelect={(next) => {
 						setSelection(next);
@@ -459,6 +609,29 @@ export function Heritage({
 						{locale === "vi" ? "Cố đô Huế" : "Huế Imperial City"} ·{" "}
 						{copy.panelHeading}
 					</h2>
+					<fieldset
+						className="heritage-imperial-toggle"
+						data-imperial-mode={imperialMode}
+					>
+						<legend>{copy.imperialModeHeading}</legend>
+						<div className="study-actions">
+							<button
+								type="button"
+								aria-pressed={imperialMode === "light"}
+								onClick={() => setImperialMode("light")}
+							>
+								{copy.imperialMode2d}
+							</button>
+							<button
+								type="button"
+								aria-pressed={imperialMode === "3d"}
+								onClick={() => setImperialMode("3d")}
+							>
+								{copy.imperialMode3d}
+							</button>
+						</div>
+						<p className="heritage-hint">{copy.imperialModeNote}</p>
+					</fieldset>
 					{stops && (
 						<section className="heritage-centre">
 							<h3>
@@ -619,14 +792,12 @@ export function Heritage({
 										{copy.pickSight}
 									</button>
 									<div>
-										{/* biome-ignore lint/performance/noImgElement: optimized local WebP */}
-										<img
-											src={sight.photo.file}
-											width={sight.photo.width}
-											height={sight.photo.height}
-											loading="lazy"
-											decoding="async"
-											alt={sight.photo.subject[locale]}
+										<HeritagePhoto
+											photo={sight.photo}
+											title={sight.name[locale]}
+											locale={locale as Locale}
+											fallbackNote={copy.showcaseFallbackNote}
+											sourceLinkLabel={copy.showcaseSourceLink}
 										/>
 										<strong>{sight.name[locale]}</strong>
 										<MediaCredit photo={sight.photo} />
@@ -655,6 +826,83 @@ export function Heritage({
 					)}
 				</section>
 			</div>
+
+			<section
+				className="study-section heritage-showcase"
+				aria-labelledby="heritage-showcase"
+			>
+				<h2 id="heritage-showcase">{copy.showcaseHeading}</h2>
+				<p className="heritage-hint">{copy.showcaseLede}</p>
+				<div className="study-actions heritage-showcase-filters">
+					{(
+						[
+							["all", copy.showcaseFilterAll],
+							["sights", copy.showcaseFilterSights],
+							["archive", copy.showcaseFilterArchive],
+						] as const
+					).map(([value, label]) => (
+						<button
+							key={value}
+							type="button"
+							aria-pressed={showcaseFilter === value}
+							onClick={() => setShowcaseFilter(value)}
+						>
+							{label}
+						</button>
+					))}
+				</div>
+				<div className="heritage-showcase-grid">
+					{filteredShowcase.map((item) => (
+						<article key={item.id} className="heritage-showcase-card">
+							<HeritagePhoto
+								photo={item.photo}
+								title={item.title[locale as Locale]}
+								locale={locale as Locale}
+								fallbackNote={copy.showcaseFallbackNote}
+								sourceLinkLabel={copy.showcaseSourceLink}
+							/>
+							<div className="heritage-showcase-body">
+								<h3>{item.title[locale as Locale]}</h3>
+								<p className="heritage-hint">
+									{item.photo.subject[locale as Locale]}
+								</p>
+								<p className="heritage-commons-meta">
+									<span>
+										{copy.showcaseAuthor}: <strong>{item.photo.author}</strong>
+									</span>
+									{" · "}
+									<a
+										href={item.photo.licenseUrl}
+										target="_blank"
+										rel="noopener noreferrer"
+									>
+										{copy.showcaseLicense}: {item.photo.license}
+									</a>
+								</p>
+								<p className="heritage-commons-meta">
+									<a
+										href={item.photo.page}
+										target="_blank"
+										rel="noopener noreferrer"
+									>
+										{copy.showcaseSourceLink} ({item.photo.commons})
+									</a>
+								</p>
+								{item.sightId ? (
+									<button
+										type="button"
+										onClick={() => {
+											if (item.sightId) pickSight(item.sightId);
+										}}
+									>
+										{copy.showcaseFocusMap}
+									</button>
+								) : null}
+							</div>
+						</article>
+					))}
+				</div>
+			</section>
 
 			<section className="study-section" aria-labelledby="heritage-counts">
 				<h2 id="heritage-counts">{copy.countsHeading}</h2>

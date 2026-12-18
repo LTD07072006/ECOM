@@ -1,16 +1,28 @@
 "use client";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { useLocale } from "../../../lib/i18n/provider";
 import {
 	applyMarketHeat,
 	heatDefaults,
 	removeMarketHeat,
+	setMarketHeatVisible,
 } from "../competition";
+import { applyImperialHueStyle } from "../engines/imperial-hue-style";
+import {
+	installOpenFreeMapBasemap,
+	loadOpenFreeMapStyle,
+	OPENFREEMAP_ATTRIBUTION,
+} from "../engines/openfreemap-style";
+import { syncIsochroneLayers } from "../engines/valhalla-hue";
 import { HueMap } from "../HueMap";
 import { radiusCircle, setToolCollection } from "../map-tools";
 import type { Data, Layer, MapEngine, MapProps } from "../model";
 import { type Coordinates, namedMapPoints, pointProperties } from "../points";
 import { streetZoom } from "../roads";
 import type { WemapMap } from "../wemap-map";
+
+export type StudyStylePreset = "default" | "openfreemap" | "imperial";
+export type StudyStyleStatus = "loading" | "openfreemap" | "fallback";
 
 type Props = Partial<Omit<MapProps, "visible">> & {
 	data: Data;
@@ -23,6 +35,14 @@ type Props = Partial<Omit<MapProps, "visible">> & {
 	onPick?: (point: Coordinates) => void;
 	label?: string;
 	pinOffset?: number;
+	/** Optional MapLibre style preset; defaults to "default" for backwards compatibility. */
+	stylePreset?: StudyStylePreset;
+	/** Optional Valhalla or fallback isochrone GeoJSON collection drawn over the canvas. */
+	isochroneGeoJson?: GeoJSON.FeatureCollection | null;
+	/** Optional compact status badge rendered inside the canvas frame. */
+	engineBadge?: string;
+	/** Reports OpenFreeMap style load or automatic local fallback transitions. */
+	onStyleStatusChange?: (status: StudyStyleStatus) => void;
 };
 
 /**
@@ -80,6 +100,10 @@ export const StudyMap = memo(function StudyMap({
 	onPick,
 	label,
 	pinOffset = 0,
+	stylePreset = "default",
+	isochroneGeoJson = null,
+	engineBadge,
+	onStyleStatusChange,
 	/**
 	 * A study page keeps the real WeMap SDK when the server has a token and
 	 * hands its canvas to the local MapLibre engine for the basemap switch or a
@@ -89,11 +113,13 @@ export const StudyMap = memo(function StudyMap({
 	hybrid = true,
 	...props
 }: Props) {
+	const locale = useLocale();
 	const [map, setMap] = useState<WemapMap | null>(null);
 	/** Which library drew the canvas, for the markers it has to carry. */
 	const [engine, setEngine] = useState<MapEngine>("wemap");
-	const handlers = useRef({ onPick, onMovePin });
-	handlers.current = { onPick, onMovePin };
+	const [openFreeMapActive, setOpenFreeMapActive] = useState(false);
+	const handlers = useRef({ onPick, onMovePin, onStyleStatusChange });
+	handlers.current = { onPick, onMovePin, onStyleStatusChange };
 	const draggable = !!onMovePin;
 	const lon = focus?.lon,
 		lat = focus?.lat;
@@ -112,9 +138,61 @@ export const StudyMap = memo(function StudyMap({
 	}, [map]);
 	useEffect(() => {
 		if (!map) return;
-		if (pointMode === "heat") applyMarketHeat(map, heatDefaults);
-		else removeMarketHeat(map);
+		if (pointMode === "heat") {
+			if (applyMarketHeat(map, heatDefaults)) setMarketHeatVisible(map, true);
+		} else {
+			removeMarketHeat(map);
+		}
 	}, [map, pointMode]);
+	useEffect(() => {
+		if (!map) return;
+		syncIsochroneLayers(map, isochroneGeoJson);
+	}, [map, isochroneGeoJson]);
+	useEffect(() => {
+		if (!map || engine !== "maplibre" || stylePreset !== "openfreemap") {
+			setOpenFreeMapActive(false);
+			return;
+		}
+		let active = true;
+		let teardown: (() => void) | null = null;
+		const abort = new AbortController();
+		handlers.current.onStyleStatusChange?.("loading");
+		void loadOpenFreeMapStyle({ signal: abort.signal }).then((loaded) => {
+			if (!active) return;
+			if (loaded.status === "openfreemap") {
+				teardown = installOpenFreeMapBasemap(map, loaded, () => {
+					if (active) {
+						setOpenFreeMapActive(false);
+						handlers.current.onStyleStatusChange?.("fallback");
+					}
+				});
+				setOpenFreeMapActive(true);
+				handlers.current.onStyleStatusChange?.("openfreemap");
+			} else {
+				setOpenFreeMapActive(false);
+				handlers.current.onStyleStatusChange?.("fallback");
+			}
+		});
+		return () => {
+			active = false;
+			abort.abort();
+			teardown?.();
+		};
+	}, [map, engine, stylePreset]);
+	useEffect(() => {
+		if (!map || engine !== "maplibre" || stylePreset !== "imperial") return;
+		const is3d = props.mapMode === "3d";
+		let latestCleanup = applyImperialHueStyle(map, { is3d, moveCamera: true });
+		// HueMap updates basemap paints asynchronously on mapMode changes; re-apply
+		// once on the next tick and track its cleanup so nothing leaks on unmount.
+		const timer = globalThis.setTimeout(() => {
+			latestCleanup = applyImperialHueStyle(map, { is3d, moveCamera: true });
+		}, 90);
+		return () => {
+			globalThis.clearTimeout(timer);
+			latestCleanup();
+		};
+	}, [map, engine, stylePreset, props.mapMode]);
 	const layers = useMemo(
 		(): Record<Layer, boolean> => ({
 			city: true,
@@ -194,11 +272,26 @@ export const StudyMap = memo(function StudyMap({
 			: result;
 	}, [data, pointMode]);
 	return (
-		<div className="study-map" role="group" aria-label={label}>
+		<div
+			className="study-map"
+			role="group"
+			aria-label={label}
+			data-style-preset={stylePreset !== "default" ? stylePreset : undefined}
+		>
 			<HueMap
 				{...props}
 				hybrid={hybrid}
 				study
+				extraCredits={
+					openFreeMapActive
+						? [
+								{
+									label: OPENFREEMAP_ATTRIBUTION[locale],
+									href: OPENFREEMAP_ATTRIBUTION.href,
+								},
+							]
+						: undefined
+				}
 				data={display}
 				visible={layers}
 				selection={selection}
@@ -209,7 +302,36 @@ export const StudyMap = memo(function StudyMap({
 					onMapReady?.(m);
 				}}
 				pointMode={pointMode}
-			/>
+			>
+				{engineBadge ? (
+					<div
+						className="study-engine-badge"
+						role="status"
+						aria-live="polite"
+						style={{
+							position: "absolute",
+							insetBlockEnd: "0.5rem",
+							insetInlineEnd: "0.5rem",
+							zIndex: 3,
+							pointerEvents: "none",
+							maxInlineSize: "calc(100% - 1rem)",
+							padding: "0.2rem 0.55rem",
+							borderRadius: "999px",
+							background: "rgba(20, 45, 67, 0.86)",
+							color: "#ffffff",
+							fontSize: "0.72rem",
+							fontWeight: 600,
+							lineHeight: 1.3,
+							whiteSpace: "nowrap",
+							overflow: "hidden",
+							textOverflow: "ellipsis",
+							boxShadow: "0 1px 4px rgba(15, 23, 42, 0.25)",
+						}}
+					>
+						{engineBadge}
+					</div>
+				) : null}
+			</HueMap>
 		</div>
 	);
 });

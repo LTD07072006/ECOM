@@ -256,6 +256,22 @@ test("Both comparison maps switch engines independently with the keyboard", asyn
 	await page.getByRole("button", { name: "Nạp A/B mẫu" }).click();
 	const panes = page.locator(".study-map");
 	await expect(panes).toHaveCount(2);
+	// Both panes open on OpenLayers satellite by default and can switch
+	// independently to MapLibre / WeMap.
+	await expect(panes.nth(0)).toHaveAttribute("data-map-engine", "openlayers", {
+		timeout: 20000,
+	});
+	await expect(panes.nth(1)).toHaveAttribute("data-map-engine", "openlayers", {
+		timeout: 20000,
+	});
+	const maplibreSwitches = page.getByRole("button", {
+		name: "MapLibre / WeMap",
+	});
+	await expect(maplibreSwitches).toHaveCount(2);
+	await maplibreSwitches.nth(0).click();
+	await expect(panes.nth(1)).toHaveAttribute("data-map-engine", "openlayers");
+	await maplibreSwitches.nth(1).click();
+
 	const online = process.env.HUE_EXPECT_WEMAP === "1";
 	const initial = online ? /mapboxgl-canvas/ : /maplibregl-canvas/;
 	const switched = online ? /maplibregl-canvas/ : /mapboxgl-canvas/;

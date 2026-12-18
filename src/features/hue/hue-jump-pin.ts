@@ -104,3 +104,123 @@ export function drawJumpPin(
 export function clearJumpPin(map: WemapMap | null): void {
 	drawJumpPin(map, null);
 }
+
+/** Structural marker shape shared by MapLibre GL and WeMap GL JS. */
+export type JumpPinMarker = {
+	setLngLat(lngLat: [number, number]): JumpPinMarker;
+	addTo(map: WemapMap): JumpPinMarker;
+	getLngLat(): { lng: number; lat: number };
+	on(event: "drag" | "dragend", listener: () => void): JumpPinMarker;
+	off?(event: "drag" | "dragend", listener: () => void): JumpPinMarker;
+	remove(): void;
+};
+
+/** Structural SDK slice exposing the `Marker` constructor (MapLibre or WeMap). */
+export type JumpPinMarkerSdk = {
+	Marker: new (options?: {
+		draggable?: boolean;
+		color?: string;
+		element?: HTMLElement;
+	}) => JumpPinMarker;
+};
+
+export type DraggableJumpPinHandle = {
+	marker: JumpPinMarker;
+	setPoint: (next: Coordinates) => void;
+	remove: () => void;
+};
+
+function isValidCoordinates(point: Coordinates | null): point is Coordinates {
+	return Boolean(
+		point &&
+			Number.isFinite(point.lon) &&
+			Number.isFinite(point.lat) &&
+			Math.abs(point.lat) <= 90 &&
+			Math.abs(point.lon) <= 180,
+	);
+}
+
+function cleanLngLat(raw: {
+	lng: number;
+	lat: number;
+}): [number, number] | null {
+	if (
+		!Number.isFinite(raw.lng) ||
+		!Number.isFinite(raw.lat) ||
+		Math.abs(raw.lat) > 90 ||
+		Math.abs(raw.lng) > 180
+	)
+		return null;
+	return [Number(raw.lng.toFixed(7)) || 0, Number(raw.lat.toFixed(7)) || 0];
+}
+
+/**
+ * Drops a draggable marker for the pasted coordinate on a MapLibre or WeMap
+ * canvas, syncing the jump-pin halo and emitting `[lng, lat]` updates on drag
+ * end (and optionally during live drag). Returns null when the SDK, map or
+ * point is unusable.
+ */
+export function createDraggableJumpPin(
+	sdk: JumpPinMarkerSdk | null,
+	map: WemapMap | null,
+	point: Coordinates | null,
+	onDragEnd: (coords: [number, number]) => void,
+	onDrag?: (coords: [number, number]) => void,
+): DraggableJumpPinHandle | null {
+	if (!sdk?.Marker || !map || !isValidCoordinates(point)) return null;
+	try {
+		const marker = new sdk.Marker({ draggable: true, color: pinColor })
+			.setLngLat([point.lon, point.lat])
+			.addTo(map);
+		drawJumpPin(map, point);
+
+		const handleDrag = () => {
+			try {
+				const coords = cleanLngLat(marker.getLngLat());
+				if (!coords) return;
+				drawJumpPin(map, { lon: coords[0], lat: coords[1] });
+				onDrag?.(coords);
+			} catch {
+				return;
+			}
+		};
+
+		const handleDragEnd = () => {
+			try {
+				const coords = cleanLngLat(marker.getLngLat());
+				if (!coords) return;
+				drawJumpPin(map, { lon: coords[0], lat: coords[1] });
+				onDragEnd(coords);
+			} catch {
+				return;
+			}
+		};
+
+		marker.on("drag", handleDrag);
+		marker.on("dragend", handleDragEnd);
+
+		return {
+			marker,
+			setPoint: (next: Coordinates) => {
+				if (!isValidCoordinates(next)) return;
+				try {
+					marker.setLngLat([next.lon, next.lat]);
+					drawJumpPin(map, next);
+				} catch {
+					return;
+				}
+			},
+			remove: () => {
+				try {
+					marker.off?.("drag", handleDrag);
+					marker.off?.("dragend", handleDragEnd);
+					marker.remove();
+				} catch {
+					return;
+				}
+			},
+		};
+	} catch {
+		return null;
+	}
+}
