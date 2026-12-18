@@ -44,6 +44,12 @@ import {
 	industryLabel,
 	matchesIndustry,
 } from "../competition";
+import {
+	type ComparePaneCamera,
+	nudgeByMeters,
+	OpenLayersCompareMap,
+	projectToUtm48N,
+} from "../engines/OpenLayersCompareMap";
 import { SiteRadarChart } from "../HueCharts";
 import type { HueMapMode } from "../hue-basemap";
 import {
@@ -90,8 +96,9 @@ const radiusOptions = [0.25, 0.5, 0.75, 1] as const;
 const scoredRadii = [0.5, 1, 2] as const;
 /** The demo journey's one-time budget, in đồng. */
 const demoBudgetVnd = 500_000_000;
-/** A keyboard nudge is about 22 m of latitude. */
-const nudgeStep = 0.0002;
+/** Step sizes in metres for fine N/S/E/W site nudging. */
+const nudgeMeterOptions = [5, 20, 50, 100] as const;
+type PaneEngine = "openlayers" | "maplibre";
 const modeChoices = ["light", "dark", "3d"] as const;
 /** Rent shocks the sensitivity grid draws, in percent. */
 const rentShocks = [0, 10, 20, 30] as const;
@@ -208,6 +215,13 @@ const copy = {
 		nudgeRight: "Dịch sang đông",
 		paneA: "Khung A",
 		paneB: "Khung B",
+		engineToggle: "Động cơ bản đồ",
+		engineOpenLayers: "OpenLayers Vệ tinh",
+		engineMapLibre: "MapLibre / WeMap",
+		linkPanes: "Đồng bộ A/B",
+		nudgeMeters: "Bước dịch",
+		utm48n: "UTM 48N",
+		modeHint: "Áp dụng cho khung MapLibre / WeMap.",
 		tableTitle: "Bảng so sánh song song",
 		tableHint:
 			"Mỗi cột là một điểm, cùng bán kính và cùng ngành. Số đếm lấy từ các lớp đã công bố; dấu — là thiếu dữ liệu, khác với số 0.",
@@ -453,6 +467,13 @@ const copy = {
 		nudgeRight: "Nudge east",
 		paneA: "Frame A",
 		paneB: "Frame B",
+		engineToggle: "Map engine",
+		engineOpenLayers: "OpenLayers Satellite",
+		engineMapLibre: "MapLibre / WeMap",
+		linkPanes: "Sync A/B",
+		nudgeMeters: "Nudge step",
+		utm48n: "UTM 48N",
+		modeHint: "Applies to MapLibre / WeMap panes.",
 		tableTitle: "Side-by-side comparison",
 		tableHint:
 			"Each column is one site at the same radius and industry. Counts come from the published layers; a dash is missing data, not zero.",
@@ -712,14 +733,30 @@ function sectorOf(industry: string): Sector | null {
 	return null;
 }
 
+function wrapWemapCamera(map: WemapMap): ComparePaneCamera {
+	return {
+		getCenter: () => map.getCenter(),
+		getZoom: () => map.getZoom(),
+		jumpTo: (options) => map.jumpTo(options),
+		onMove: (listener) => {
+			map.on("move", listener);
+			return () => map.off("move", listener);
+		},
+		onMoveEnd: (listener) => {
+			map.on("moveend", listener);
+			return () => map.off("moveend", listener);
+		},
+	};
+}
+
 /**
  * Linked panes: one zoom, one pan offset. Each frame keeps its own site centred,
  * so the same circle is the same size in both and a drag on one moves the other
  * by the same offset instead of showing the same view twice.
  */
 function linkPanes(
-	a: WemapMap,
-	b: WemapMap,
+	a: ComparePaneCamera,
+	b: ComparePaneCamera,
 	baseA: Coordinates,
 	baseB: Coordinates,
 	onSettle: (zoom: number) => void,
@@ -727,9 +764,9 @@ function linkPanes(
 	let busy = false;
 	const same = (left: number, right: number) => Math.abs(left - right) < 1e-9;
 	const follower = (
-		from: WemapMap,
+		from: ComparePaneCamera,
 		fromBase: Coordinates,
-		to: WemapMap,
+		to: ComparePaneCamera,
 		toBase: Coordinates,
 	) => {
 		return () => {
@@ -755,15 +792,15 @@ function linkPanes(
 	const followA = follower(a, baseA, b, baseB);
 	const followB = follower(b, baseB, a, baseA);
 	const settle = () => onSettle(a.getZoom());
-	a.on("move", followA);
-	b.on("move", followB);
-	a.on("moveend", settle);
-	b.on("moveend", settle);
+	const offMoveA = a.onMove(followA);
+	const offMoveB = b.onMove(followB);
+	const offEndA = a.onMoveEnd(settle);
+	const offEndB = b.onMoveEnd(settle);
 	return () => {
-		a.off("move", followA);
-		b.off("move", followB);
-		a.off("moveend", settle);
-		b.off("moveend", settle);
+		offMoveA();
+		offMoveB();
+		offEndA();
+		offEndB();
 	};
 }
 
@@ -799,12 +836,17 @@ export function Compare({
 	}, [data.roads]);
 	const [heat, setHeat] = useState(false);
 	const [mapMode, setMapMode] = useState<HueMapMode>("light");
+	const [paneEngines, setPaneEngines] = useState<[PaneEngine, PaneEngine]>([
+		"openlayers",
+		"openlayers",
+	]);
+	const [linked, setLinked] = useState(true);
+	const [nudgeMeters, setNudgeMeters] = useState<number>(20);
 	const [zoom, setZoom] = useState(15);
 	const [picking, setPicking] = useState(false);
-	const [maps, setMaps] = useState<[WemapMap | null, WemapMap | null]>([
-		null,
-		null,
-	]);
+	const [cameras, setCameras] = useState<
+		[ComparePaneCamera | null, ComparePaneCamera | null]
+	>([null, null]);
 
 	const updateRef = useRef(update);
 	updateRef.current = update;
@@ -974,33 +1016,60 @@ export function Compare({
 	);
 	const pointMode: PointMode = heat ? "heat" : "points";
 
-	const readyA = useCallback((map: WemapMap | null) => {
-		setMaps((current) => (current[0] === map ? current : [map, current[1]]));
+	const readyCameraA = useCallback((camera: ComparePaneCamera | null) => {
+		setCameras((current) =>
+			current[0] === camera ? current : [camera, current[1]],
+		);
 	}, []);
-	const readyB = useCallback((map: WemapMap | null) => {
-		setMaps((current) => (current[1] === map ? current : [current[0], map]));
+	const readyCameraB = useCallback((camera: ComparePaneCamera | null) => {
+		setCameras((current) =>
+			current[1] === camera ? current : [current[0], camera],
+		);
+	}, []);
+	const readyWemapA = useCallback(
+		(map: WemapMap | null) => {
+			readyCameraA(map ? wrapWemapCamera(map) : null);
+		},
+		[readyCameraA],
+	);
+	const readyWemapB = useCallback(
+		(map: WemapMap | null) => {
+			readyCameraB(map ? wrapWemapCamera(map) : null);
+		},
+		[readyCameraB],
+	);
+	const setPaneEngine = useCallback((index: number, next: PaneEngine) => {
+		setPaneEngines((current) => {
+			if (current[index] === next) return current;
+			return index === 0 ? [next, current[1]] : [current[0], next];
+		});
+		setCameras((current) =>
+			index === 0 ? [null, current[1]] : [current[0], null],
+		);
 	}, []);
 
 	useEffect(() => {
-		const [a, b] = maps;
-		if (!a || !b || sites.length < 2) return;
+		const [a, b] = cameras;
+		if (!linked || !a || !b || sites.length < 2) return;
 		return linkPanes(a, b, sites[0], sites[1], setZoom);
-	}, [maps, sites]);
+	}, [linked, cameras, sites]);
 
 	const jumpBoth = useCallback(
 		(patch: { zoom?: number }) => {
-			for (const map of maps) map?.jumpTo(patch);
+			for (const camera of cameras) camera?.jumpTo(patch);
 		},
-		[maps],
+		[cameras],
 	);
 
 	const reframe = useCallback(() => {
 		for (let index = 0; index < 2; index += 1) {
-			const map = maps[index];
+			const camera = cameras[index];
 			const center = sites[index];
-			if (map && center) map.jumpTo({ center: [center.lon, center.lat], zoom });
+			if (camera && center) {
+				camera.jumpTo({ center: [center.lon, center.lat], zoom });
+			}
 		}
-	}, [maps, sites, zoom]);
+	}, [cameras, sites, zoom]);
 
 	/* ----------------------------------------------------------- site edits */
 
@@ -1091,6 +1160,26 @@ export function Compare({
 									{index === 0 ? text.paneA : text.paneB} · {letters[index]} ·{" "}
 									{km(scope.radiusKm)}
 								</span>
+								<div
+									className="study-compare-engine-toggle"
+									role="group"
+									aria-label={`${text.engineToggle} ${letters[index]}`}
+								>
+									<button
+										type="button"
+										aria-pressed={paneEngines[index] === "openlayers"}
+										onClick={() => setPaneEngine(index, "openlayers")}
+									>
+										{text.engineOpenLayers}
+									</button>
+									<button
+										type="button"
+										aria-pressed={paneEngines[index] === "maplibre"}
+										onClick={() => setPaneEngine(index, "maplibre")}
+									>
+										{text.engineMapLibre}
+									</button>
+								</div>
 							</div>
 							{center ? (
 								<StudyPointReadout
@@ -1102,29 +1191,52 @@ export function Compare({
 							) : null}
 							{center || index === 0 ? (
 								<div className="study-compare-map">
-									<StudyMap
-										data={mapData}
-										onlineBasemap={onlineBasemap}
-										googleMaps={googleMaps}
-										centers={paneCenters[index]}
-										radiusKm={scope.radiusKm}
-										focus={center}
-										zoom={zoom}
-										mapMode={mapMode}
-										onMapModeChange={setMapMode}
-										pinOffset={index}
-										pointMode={pointMode}
-										visible={visible}
-										onMapReady={index === 0 ? readyA : readyB}
-										onMovePin={center ? pinMovers[index] : undefined}
-										onPick={picking ? addSite : undefined}
-										label={placeDetail(
-											locale,
-											`${text.site} ${letters[index]} · ${index === 0 ? text.paneA : text.paneB}`,
-											center ?? null,
-											data,
-										)}
-									/>
+									{paneEngines[index] === "openlayers" ? (
+										<OpenLayersCompareMap
+											locale={locale}
+											data={mapData}
+											centers={paneCenters[index]}
+											radiusKm={scope.radiusKm}
+											focus={center}
+											zoom={zoom}
+											pinOffset={index}
+											pointMode={pointMode}
+											visible={visible}
+											onCameraReady={index === 0 ? readyCameraA : readyCameraB}
+											onMovePin={center ? pinMovers[index] : undefined}
+											onPick={picking ? addSite : undefined}
+											label={placeDetail(
+												locale,
+												`${text.site} ${letters[index]} · ${index === 0 ? text.paneA : text.paneB}`,
+												center ?? null,
+												data,
+											)}
+										/>
+									) : (
+										<StudyMap
+											data={mapData}
+											onlineBasemap={onlineBasemap}
+											googleMaps={googleMaps}
+											centers={paneCenters[index]}
+											radiusKm={scope.radiusKm}
+											focus={center}
+											zoom={zoom}
+											mapMode={mapMode}
+											onMapModeChange={setMapMode}
+											pinOffset={index}
+											pointMode={pointMode}
+											visible={visible}
+											onMapReady={index === 0 ? readyWemapA : readyWemapB}
+											onMovePin={center ? pinMovers[index] : undefined}
+											onPick={picking ? addSite : undefined}
+											label={placeDetail(
+												locale,
+												`${text.site} ${letters[index]} · ${index === 0 ? text.paneA : text.paneB}`,
+												center ?? null,
+												data,
+											)}
+										/>
+									)}
 								</div>
 							) : (
 								<p className="study-compare-placeholder">{text.addSecond}</p>
@@ -1152,9 +1264,16 @@ export function Compare({
 						<button
 							type="button"
 							onClick={reframe}
-							disabled={sites.length < 1 || (!maps[0] && !maps[1])}
+							disabled={sites.length < 1 || (!cameras[0] && !cameras[1])}
 						>
 							{text.frame}
+						</button>
+						<button
+							type="button"
+							aria-pressed={linked}
+							onClick={() => setLinked((on) => !on)}
+						>
+							{text.linkPanes}
 						</button>
 						<button
 							type="button"
@@ -1279,103 +1398,132 @@ export function Compare({
 								</button>
 							))}
 						</div>
+						<p className="hue-hint">{text.modeHint}</p>
 					</fieldset>
 
 					<fieldset className="study-compare-fieldset">
 						<legend>{text.sites}</legend>
 						{sites.length === 0 && <p className="hue-hint">{text.addSecond}</p>}
+						{sites.length > 0 && (
+							<div className="study-compare-nudge-step">
+								<span>{text.nudgeMeters}</span>
+								<div className="study-actions study-compare-nudge">
+									{nudgeMeterOptions.map((step) => (
+										<button
+											type="button"
+											key={step}
+											aria-pressed={nudgeMeters === step}
+											onClick={() => setNudgeMeters(step)}
+										>
+											{step} m
+										</button>
+									))}
+								</div>
+							</div>
+						)}
 						<ol className="study-compare-sites">
-							{sites.map((site, index) => (
-								<li key={`${letters[index]}-${site.lon}-${site.lat}`}>
-									<div className="study-compare-site-head">
-										<strong>
-											{letters[index]} ·{" "}
-											{formatNumber(locale, site.lat, {
-												maximumFractionDigits: 5,
-											})}
-											,{" "}
-											{formatNumber(locale, site.lon, {
-												maximumFractionDigits: 5,
-											})}
-										</strong>
-										<button
-											type="button"
-											onClick={() => removeSite(index)}
-											aria-label={`${text.remove} ${letters[index]}`}
-										>
-											{text.remove}
-										</button>
-									</div>
-									<div className="study-compare-site-grid">
-										<label className="study-compare-field">
-											<span>{text.lat}</span>
-											<input
-												type="number"
-												step={0.0001}
-												value={site.lat}
-												onChange={(event) =>
-													moveSite(index, {
-														...site,
-														lat: Number(event.target.value),
-													})
+							{sites.map((site, index) => {
+								const utm = projectToUtm48N(site.lon, site.lat);
+								return (
+									<li key={letters[index] ?? index}>
+										<div className="study-compare-site-head">
+											<strong>
+												{letters[index]} ·{" "}
+												{formatNumber(locale, site.lat, {
+													maximumFractionDigits: 5,
+												})}
+												,{" "}
+												{formatNumber(locale, site.lon, {
+													maximumFractionDigits: 5,
+												})}
+											</strong>
+											<button
+												type="button"
+												onClick={() => removeSite(index)}
+												aria-label={`${text.remove} ${letters[index]}`}
+											>
+												{text.remove}
+											</button>
+										</div>
+										{utm ? (
+											<p className="study-compare-site-utm">
+												{text.utm48n}: {utm.formatted}
+											</p>
+										) : null}
+										<div className="study-compare-site-grid">
+											<label className="study-compare-field">
+												<span>{text.lat}</span>
+												<input
+													type="number"
+													step={0.0001}
+													value={site.lat}
+													onChange={(event) =>
+														moveSite(index, {
+															...site,
+															lat: Number(event.target.value),
+														})
+													}
+												/>
+											</label>
+											<label className="study-compare-field">
+												<span>{text.lon}</span>
+												<input
+													type="number"
+													step={0.0001}
+													value={site.lon}
+													onChange={(event) =>
+														moveSite(index, {
+															...site,
+															lon: Number(event.target.value),
+														})
+													}
+												/>
+											</label>
+										</div>
+										<div className="study-actions study-compare-nudge">
+											<button
+												type="button"
+												aria-label={`${text.nudgeUp} ${letters[index]}`}
+												onClick={() =>
+													moveSite(index, nudgeByMeters(site, 0, nudgeMeters))
 												}
-											/>
-										</label>
-										<label className="study-compare-field">
-											<span>{text.lon}</span>
-											<input
-												type="number"
-												step={0.0001}
-												value={site.lon}
-												onChange={(event) =>
-													moveSite(index, {
-														...site,
-														lon: Number(event.target.value),
-													})
+											>
+												↑
+											</button>
+											<button
+												type="button"
+												aria-label={`${text.nudgeDown} ${letters[index]}`}
+												onClick={() =>
+													moveSite(index, nudgeByMeters(site, 0, -nudgeMeters))
 												}
-											/>
-										</label>
-									</div>
-									<div className="study-actions study-compare-nudge">
-										<button
-											type="button"
-											aria-label={`${text.nudgeUp} ${letters[index]}`}
-											onClick={() =>
-												moveSite(index, { ...site, lat: site.lat + nudgeStep })
-											}
-										>
-											↑
-										</button>
-										<button
-											type="button"
-											aria-label={`${text.nudgeDown} ${letters[index]}`}
-											onClick={() =>
-												moveSite(index, { ...site, lat: site.lat - nudgeStep })
-											}
-										>
-											↓
-										</button>
-										<button
-											type="button"
-											aria-label={`${text.nudgeLeft} ${letters[index]}`}
-											onClick={() =>
-												moveSite(index, { ...site, lon: site.lon - nudgeStep })
-											}
-										>
-											←
-										</button>
-										<button
-											type="button"
-											aria-label={`${text.nudgeRight} ${letters[index]}`}
-											onClick={() =>
-												moveSite(index, { ...site, lon: site.lon + nudgeStep })
-											}
-										>
-											→
-										</button>
-									</div>
-								</li>
-							))}
+											>
+												↓
+											</button>
+											<button
+												type="button"
+												aria-label={`${text.nudgeLeft} ${letters[index]}`}
+												onClick={() =>
+													moveSite(index, nudgeByMeters(site, -nudgeMeters, 0))
+												}
+											>
+												←
+											</button>
+											<button
+												type="button"
+												aria-label={`${text.nudgeRight} ${letters[index]}`}
+												onClick={() =>
+													moveSite(index, nudgeByMeters(site, nudgeMeters, 0))
+												}
+											>
+												→
+											</button>
+											<span className="study-compare-nudge-badge">
+												±{nudgeMeters} m
+											</span>
+										</div>
+									</li>
+								);
+							})}
 						</ol>
 					</fieldset>
 				</section>
