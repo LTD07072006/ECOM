@@ -161,8 +161,22 @@ function readDms(text: string): [number, number] | null {
 	return pair(found[0], found[1]);
 }
 
+/** Strict GeoJSON `[lon, lat]` array pair, keeping longitude-first axis order. */
+const geoJsonPairPattern = new RegExp(
+	String.raw`^\[\s*([+-]?${decimal})\s*,\s*([+-]?${decimal})\s*\]$`,
+);
+
+function readGeoJsonPair(text: string): [number, number] | null {
+	const match = geoJsonPairPattern.exec(text);
+	if (!match) return null;
+	const lon = Number(match[1]);
+	const lat = Number(match[2]);
+	if (!validLongitude(lon) || !validLatitude(lat)) return null;
+	return [lon, lat];
+}
+
 function readDd(text: string): [number, number] | null {
-	const rawTokens = text.split(/[,;]|\s+/).filter((token) => token !== "");
+	const rawTokens = text.split(/[,;/·]|\s+/).filter((token) => token !== "");
 	const tokens: string[] = [];
 	for (const token of rawTokens) {
 		if (/^[NSEWnsew]$/.test(token) && tokens.length > 0) {
@@ -278,6 +292,8 @@ export function parseCoordinates(text: string): [number, number] | null {
 		.replace(/''/g, '"')
 		.trim();
 	if (!clean || clean.length > maxLength) return null;
+	const geoJson = readGeoJsonPair(clean);
+	if (geoJson) return geoJson;
 	const utm = readUtm(clean);
 	if (utm) return utm;
 	const stripped = clean.replace(wgs84Prefix, "").trim();
@@ -288,6 +304,32 @@ export function parseCoordinates(text: string): [number, number] | null {
 /** `16.46419, 107.57525`: latitude first, keeping the source precision. */
 export function formatLatLng(lon: number, lat: number, minimum = 0): string {
 	return `${printDecimal(lat, minimum)}, ${printDecimal(lon, minimum)}`;
+}
+
+/**
+ * `16.4539007, 107.5616013`: dot-decimal `lat, lon` keeping source precision,
+ * validated for WGS84 bounds so invalid inputs print `—` instead of broken text.
+ */
+export function formatLatLngDot(lon: number, lat: number, minimum = 0): string {
+	if (!validLongitude(lon) || !validLatitude(lat)) return "—";
+	return `${printDecimal(lat, minimum)}, ${printDecimal(lon, minimum)}`;
+}
+
+/**
+ * `16.45390° N · 107.56160° E`: clean decimal degrees with hemisphere letters
+ * and a middle-dot separator (never using a comma as both decimal and pair separator).
+ * For display only — callers must keep raw WGS84 numbers untouched.
+ */
+export function formatDdHemisphere(
+	lon: number,
+	lat: number,
+	decimals = 5,
+): string {
+	if (!validLongitude(lon) || !validLatitude(lat)) return "—";
+	const places = Math.max(0, Math.min(8, Math.floor(decimals)));
+	const latPole = lat < 0 ? "S" : "N";
+	const lonPole = lon < 0 ? "W" : "E";
+	return `${Math.abs(lat).toFixed(places)}° ${latPole} · ${Math.abs(lon).toFixed(places)}° ${lonPole}`;
 }
 
 /** `[107.57525, 16.46419]`: GeoJSON order, longitude first. */
@@ -358,6 +400,15 @@ export function formatUtm(lon: number, lat: number, decimals = 0): string {
 			? String(Math.round(utm.northing))
 			: utm.northing.toFixed(places);
 	return `${utm.zone}${utm.hemisphere} ${easting} E, ${northing} N`;
+}
+
+/**
+ * `UTM 48N 776636 E, 1822002 N`: UTM Zone 48N (WGS84 / EPSG:32648) with
+ * explicit zone label, directly round-trippable through `parseCoordinates`.
+ */
+export function formatUtm48N(lon: number, lat: number, decimals = 0): string {
+	const formatted = formatUtm(lon, lat, decimals);
+	return formatted === "—" ? "—" : `UTM ${formatted}`;
 }
 
 /**

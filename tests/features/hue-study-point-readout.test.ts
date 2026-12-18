@@ -24,7 +24,11 @@ import { Heritage } from "../../src/features/hue/studies/Heritage";
 import {
 	boundsCenter,
 	formatPointDD,
+	formatPointDDCompact,
 	formatPointDMS,
+	formatPointGeoJson,
+	formatPointLatLngDot,
+	formatPointUTM48N,
 	placeDetail,
 	pointGeography,
 	pointGeographyText,
@@ -273,6 +277,68 @@ describe("the readout prints a point and nothing else", () => {
 		);
 		expect(html).toContain('aria-hidden="true"');
 		expect(html).toContain("North bank");
+	});
+
+	test("compact mode renders site name, ward, one clean DD N/E line, direct dot-decimal copy, and collapsible copy menu", () => {
+		const siteA: Coordinates = { lon: 107.5616013, lat: 16.4539007 };
+		const siteB: Coordinates = { lon: 107.5983449, lat: 16.4695754 };
+
+		expect(formatPointDDCompact(siteA)).toBe("16.45390° N · 107.56160° E");
+		expect(formatPointDDCompact(siteB)).toBe("16.46958° N · 107.59834° E");
+		expect(formatPointLatLngDot(siteA)).toBe("16.4539007, 107.5616013");
+		expect(formatPointGeoJson(siteA)).toBe("[107.5616013, 16.4539007]");
+		expect(formatPointUTM48N(siteA)).toStartWith("UTM 48N ");
+
+		const viHtml = text(
+			renderToStaticMarkup(
+				createElement(StudyPointReadout, {
+					locale: "vi",
+					point: siteA,
+					data,
+					pin: "A",
+					place: "Cà phê Chân Cầu",
+					compact: true,
+					onChange: () => undefined,
+				}),
+			),
+		);
+		expect(viHtml).toContain('data-compact="true"');
+		expect(viHtml).toContain("Cà phê Chân Cầu");
+		expect(viHtml).toContain("16.45390° N · 107.56160° E");
+		expect(viHtml).toContain("Sao chép lat, lon");
+		expect(viHtml).toContain("Sao chép tọa độ");
+		expect(viHtml).toContain("study-point-copy-menu");
+		expect(viHtml).toContain("16.4539007, 107.5616013");
+		expect(viHtml).toContain("UTM 48N (WGS84)");
+		expect(viHtml).toContain("[107.5616013, 16.4539007]");
+		expect(viHtml).toContain("5m");
+		expect(viHtml).toContain("20m");
+		expect(viHtml).toContain("50m");
+		expect(viHtml).toContain("100m");
+		expect(viHtml).not.toContain("study-point-dms");
+		expect(viHtml).not.toContain("href");
+		expect(viHtml).not.toContain("lat=");
+
+		const enHtml = text(
+			renderToStaticMarkup(
+				createElement(StudyPointReadout, {
+					locale: "en",
+					point: siteB,
+					data,
+					pin: "B",
+					place: "Mọt",
+					compact: true,
+				}),
+			),
+		);
+		expect(enHtml).toContain("Mọt");
+		expect(enHtml).toContain("16.46958° N · 107.59834° E");
+		expect(enHtml).toContain("Copy lat, lon");
+		expect(enHtml).toContain("Copy coordinates");
+		expect(enHtml).toContain("16.4695754, 107.5983449");
+		expect(enHtml).toContain("[107.5983449, 16.4695754]");
+		expect(enHtml).not.toContain("href");
+		expect(enHtml).not.toContain("lat=");
 	});
 });
 

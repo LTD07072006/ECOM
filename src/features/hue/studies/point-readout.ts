@@ -15,9 +15,13 @@
 import { formatNumber } from "../../../lib/i18n";
 import type { Locale } from "../../../lib/i18n/locale";
 import {
+	formatDdHemisphere,
 	formatDecimal,
 	formatDms,
+	formatGeoJson,
+	formatLatLngDot,
 	formatUtm,
+	formatUtm48N,
 	formatWgs84,
 } from "../coordinates";
 import type { Data } from "../model";
@@ -62,6 +66,20 @@ export function formatPointDD(point: Coordinates, digits = 6): string {
 	return `${lat}° ${point.lat >= 0 ? "N" : "S"}, ${lon}° ${point.lon >= 0 ? "E" : "W"}`;
 }
 
+/**
+ * Clean single-line DD with hemisphere letters and middle-dot separator
+ * (`16.45390° N · 107.56160° E`), avoiding commas as both decimal and pair
+ * separators. Display-only: never overwrites raw unrounded WGS84 values.
+ */
+export function formatPointDDCompact(point: Coordinates, digits = 5): string {
+	return formatDdHemisphere(point.lon, point.lat, digits);
+}
+
+/** Dot-decimal `lat, lon` pair preserving full published precision. */
+export function formatPointLatLngDot(point: Coordinates, minimum = 0): string {
+	return formatLatLngDot(point.lon, point.lat, minimum);
+}
+
 export function formatPointDMS(point: Coordinates): string {
 	return formatDms(point.lon, point.lat).replace(", ", " ");
 }
@@ -69,6 +87,16 @@ export function formatPointDMS(point: Coordinates): string {
 /** Projected UTM Zone 48N (EPSG:32648) metres, or `—` when outside zone bounds. */
 export function formatPointUTM(point: Coordinates): string {
 	return formatUtm(point.lon, point.lat);
+}
+
+/** Projected UTM Zone 48N with explicit `UTM 48N` zone label. */
+export function formatPointUTM48N(point: Coordinates, decimals = 0): string {
+	return formatUtm48N(point.lon, point.lat, decimals);
+}
+
+/** GeoJSON `[lon, lat]` pair preserving published source precision. */
+export function formatPointGeoJson(point: Coordinates, minimum = 0): string {
+	return formatGeoJson(point.lon, point.lat, minimum);
 }
 
 /** Explicit WGS84 decimal degrees with hemisphere letters, preserving source precision. */

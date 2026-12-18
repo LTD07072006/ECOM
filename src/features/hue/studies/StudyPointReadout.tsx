@@ -14,17 +14,29 @@ import type { Data } from "../model";
 import type { Coordinates } from "../points";
 import {
 	formatPointDD,
+	formatPointDDCompact,
 	formatPointDMS,
+	formatPointGeoJson,
+	formatPointLatLngDot,
 	formatPointUTM,
+	formatPointUTM48N,
 	formatPointWGS84,
 	pointGeography,
 	pointGeographyText,
+	wardText,
 } from "./point-readout";
 
-const defaultSteps = [5, 20, 100] as const;
+const defaultSteps = [5, 20, 50, 100] as const;
 
 type ReadoutCopy = {
 	copyGroup: string;
+	copyMenuLabel: string;
+	copyLatLngDot: string;
+	copyLatLngDotShort: string;
+	copyAction: string;
+	ddDotLabel: string;
+	utmZoneLabel: string;
+	geoJsonLabel: string;
 	copyFormat: (label: string) => string;
 	copied: (label: string) => string;
 	copyFailed: string;
@@ -44,6 +56,13 @@ type ReadoutCopy = {
 const readoutCopy: Record<Locale, ReadoutCopy> = {
 	vi: {
 		copyGroup: "Sao chép tọa độ điểm",
+		copyMenuLabel: "Sao chép tọa độ",
+		copyLatLngDot: "Sao chép cặp vĩ độ, kinh độ dùng dấu chấm thập phân",
+		copyLatLngDotShort: "Sao chép lat, lon",
+		copyAction: "Sao chép",
+		ddDotLabel: "DD (chấm thập phân)",
+		utmZoneLabel: "UTM 48N (WGS84)",
+		geoJsonLabel: "GeoJSON [lon, lat]",
 		copyFormat: (label) => `Sao chép ${label}`,
 		copied: (label) => `Đã sao chép tọa độ (${label}).`,
 		copyFailed: "Trình duyệt không cho sao chép. Chọn và sao chép tay.",
@@ -61,6 +80,13 @@ const readoutCopy: Record<Locale, ReadoutCopy> = {
 	},
 	en: {
 		copyGroup: "Copy point coordinates",
+		copyMenuLabel: "Copy coordinates",
+		copyLatLngDot: "Copy dot-decimal latitude, longitude pair",
+		copyLatLngDotShort: "Copy lat, lon",
+		copyAction: "Copy",
+		ddDotLabel: "DD (dot-decimal)",
+		utmZoneLabel: "UTM 48N (WGS84)",
+		geoJsonLabel: "GeoJSON [lon, lat]",
 		copyFormat: (label) => `Copy ${label}`,
 		copied: (label) => `Coordinates copied (${label}).`,
 		copyFailed: "The browser blocked copying. Select the values manually.",
@@ -90,6 +116,13 @@ export type StudyPointReadoutProps = {
 	onChange?: (next: Coordinates) => void;
 	/** Initial meter step for the fine-tune nudges (defaults to 20 m). */
 	stepMeters?: number;
+	/**
+	 * Compact layout for dense map headers (e.g. `/hue/compare`):
+	 * shows site name, ward, one clean DD N/E line, a direct dot-decimal
+	 * `lat, lon` copy button, and a collapsible copy menu for DMS, UTM 48N,
+	 * GeoJSON `[lon, lat]`, and DD dot-decimal.
+	 */
+	compact?: boolean;
 };
 
 /**
@@ -106,6 +139,7 @@ export function StudyPointReadout({
 	place,
 	onChange,
 	stepMeters,
+	compact = false,
 }: StudyPointReadoutProps) {
 	const t = readoutCopy[locale];
 	const uid = useId();
@@ -125,18 +159,50 @@ export function StudyPointReadout({
 
 	const geography = pointGeography(data, point);
 	const ddText = formatPointDD(point);
+	const ddCompactText = formatPointDDCompact(point, 5);
+	const dotLatLngText = formatPointLatLngDot(point);
 	const dmsText = formatPointDMS(point);
+	const dmsCopyText = formatDms(point.lon, point.lat);
 	const utmText = formatPointUTM(point);
+	const utm48NText = formatPointUTM48N(point);
 	const wgs84Text = formatPointWGS84(point);
+	const geoJsonText = formatPointGeoJson(point);
 	const copyItems = [
 		{ label: "DD", value: formatLatLng(point.lon, point.lat, 6) },
-		{ label: "DMS", value: formatDms(point.lon, point.lat) },
+		{ label: "DMS", value: dmsCopyText },
 		{ label: "UTM", value: utmText, disabled: utmText === "—" },
 		{ label: "WGS84", value: wgs84Text },
 		{ label: "GeoJSON", value: formatGeoJson(point.lon, point.lat, 6) },
 	] as const;
 
-	const steps = defaultSteps.includes(initialStep as 5 | 20 | 100)
+	const compactCopyItems = [
+		{
+			id: "dd-dot",
+			label: t.ddDotLabel,
+			value: dotLatLngText,
+			disabled: dotLatLngText === "—",
+		},
+		{
+			id: "dms",
+			label: "DMS",
+			value: dmsCopyText,
+			disabled: dmsCopyText.includes("—"),
+		},
+		{
+			id: "utm48n",
+			label: t.utmZoneLabel,
+			value: utm48NText,
+			disabled: utm48NText === "—",
+		},
+		{
+			id: "geojson",
+			label: t.geoJsonLabel,
+			value: geoJsonText,
+			disabled: geoJsonText.includes("—"),
+		},
+	] as const;
+
+	const steps = defaultSteps.includes(initialStep as 5 | 20 | 50 | 100)
 		? [...defaultSteps]
 		: [...defaultSteps, initialStep].sort((a, b) => a - b);
 
@@ -180,7 +246,10 @@ export function StudyPointReadout({
 	}
 
 	return (
-		<div className="study-point">
+		<div
+			className={compact ? "study-point study-point--compact" : "study-point"}
+			data-compact={compact ? "true" : undefined}
+		>
 			{pin ? (
 				<span className="study-point-pin" aria-hidden="true">
 					{pin}
@@ -188,26 +257,142 @@ export function StudyPointReadout({
 			) : null}
 			<span className="study-point-geo">
 				{place ? `${place} · ` : ""}
-				{pointGeographyText(locale, geography)}
+				{compact
+					? wardText(locale, geography)
+					: pointGeographyText(locale, geography)}
 			</span>
-			<span className="study-point-dd">{ddText}</span>
-			<span className="study-point-dms">{dmsText}</span>
-			<span className="study-point-utm">{utmText}</span>
-			<span className="study-point-wgs84">{wgs84Text}</span>
-			<div className="study-point-copies" role="group" aria-label={t.copyGroup}>
-				{copyItems.map((item) => (
-					<button
-						key={item.label}
-						type="button"
-						className="study-point-copy"
-						disabled={"disabled" in item ? item.disabled : false}
-						aria-label={t.copyFormat(item.label)}
-						onClick={() => void copyValue(item.value, item.label)}
+			{compact ? (
+				<>
+					<span className="study-point-dd" title={dotLatLngText}>
+						{ddCompactText}
+					</span>
+					<div
+						className="study-point-compact-actions"
+						style={{
+							display: "flex",
+							flexWrap: "wrap",
+							alignItems: "center",
+							gap: "0.35rem",
+							minInlineSize: 0,
+						}}
 					>
-						{item.label}
-					</button>
-				))}
-			</div>
+						<button
+							type="button"
+							className="study-point-copy study-point-copy-direct"
+							disabled={dotLatLngText === "—"}
+							aria-label={t.copyLatLngDot}
+							data-copy-format="dd-dot"
+							onClick={() => void copyValue(dotLatLngText, t.ddDotLabel)}
+						>
+							{t.copyLatLngDotShort}
+						</button>
+						<details
+							className="study-point-copy-menu"
+							style={{ position: "relative", minInlineSize: 0 }}
+						>
+							<summary
+								className="study-point-copy study-point-copy-trigger"
+								style={{
+									listStyle: "none",
+									display: "inline-flex",
+									alignItems: "center",
+								}}
+							>
+								{t.copyMenuLabel}
+							</summary>
+							<div
+								className="study-point-copy-popover"
+								role="group"
+								aria-label={t.copyGroup}
+								style={{
+									marginBlockStart: "0.35rem",
+									padding: "0.45rem 0.55rem",
+									border: "1px solid var(--lane-rule-strong, #cbd5e1)",
+									borderRadius: "8px",
+									background: "var(--lane-card, #ffffff)",
+									display: "grid",
+									gap: "0.3rem",
+									minInlineSize: 0,
+									maxInlineSize: "100%",
+								}}
+							>
+								{compactCopyItems.map((item) => (
+									<div
+										key={item.id}
+										className="study-point-copy-row"
+										style={{
+											display: "flex",
+											flexWrap: "wrap",
+											alignItems: "center",
+											justifyContent: "space-between",
+											gap: "0.25rem 0.5rem",
+											minInlineSize: 0,
+										}}
+									>
+										<span
+											className="study-point-copy-label"
+											style={{
+												fontSize: "0.6875rem",
+												fontWeight: 600,
+												color: "var(--lane-ink-3, #475569)",
+											}}
+										>
+											{item.label}
+										</span>
+										<code
+											className="study-point-copy-value"
+											style={{
+												fontFamily:
+													"var(--font-mono, ui-monospace, SFMono-Regular, monospace)",
+												fontSize: "0.6875rem",
+												overflowWrap: "anywhere",
+												userSelect: "all",
+											}}
+										>
+											{item.value}
+										</code>
+										<button
+											type="button"
+											className="study-point-copy"
+											disabled={item.disabled}
+											data-copy-format={item.id}
+											aria-label={t.copyFormat(item.label)}
+											onClick={() => void copyValue(item.value, item.label)}
+										>
+											{t.copyAction}
+										</button>
+									</div>
+								))}
+							</div>
+						</details>
+					</div>
+				</>
+			) : (
+				<>
+					<span className="study-point-dd">{ddText}</span>
+					<span className="study-point-dms">{dmsText}</span>
+					<span className="study-point-utm">{utmText}</span>
+					<span className="study-point-wgs84">{wgs84Text}</span>
+					<div
+						className="study-point-copies"
+						role="group"
+						aria-label={t.copyGroup}
+					>
+						{copyItems.map((item) => (
+							<button
+								key={item.label}
+								type="button"
+								className="study-point-copy"
+								disabled={"disabled" in item ? item.disabled : false}
+								aria-label={t.copyFormat(item.label)}
+								onClick={() => void copyValue(item.value, item.label)}
+							>
+								{item.label}
+							</button>
+						))}
+					</div>
+				</>
+			)}
 			{onChange ? (
 				<div
 					className="study-point-finetune"

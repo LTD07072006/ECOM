@@ -5,11 +5,18 @@ import { type ComponentProps, createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { CoordinateBadge } from "../../src/features/hue/CoordinateBadge";
 import {
+	formatDdHemisphere,
 	formatDms,
 	formatGeoJson,
 	formatLatLng,
+	formatLatLngDot,
+	formatUtm48N,
+	fromUtm48N,
+	nudgeCoordinates,
 	parseCoordinates,
+	toUtm48N,
 } from "../../src/features/hue/coordinates";
+import { distanceKm } from "../../src/features/hue/points";
 import { HueMapReadout } from "../../src/features/hue/HueMapReadout";
 import {
 	IndustryIllustration,
@@ -190,6 +197,128 @@ describe("§4.2 · one printer keeps the digits the file published", () => {
 			];
 			expect(readLat).toBeCloseTo(lat, 4);
 			expect(readLng).toBeCloseTo(lng, 4);
+		}
+	});
+
+	test("round-trips sample sites A and B across DD N/E, dot-decimal, DMS, UTM 48N, and GeoJSON [lon, lat]", () => {
+		const sampleSites = [
+			{
+				label: "A · Cà phê Chân Cầu",
+				lat: 16.4539007,
+				lon: 107.5616013,
+				expectedDdNe: "16.45390° N · 107.56160° E",
+				expectedDot: "16.4539007, 107.5616013",
+				expectedGeoJson: "[107.5616013, 16.4539007]",
+			},
+			{
+				label: "B · Mọt",
+				lat: 16.4695754,
+				lon: 107.5983449,
+				expectedDdNe: "16.46958° N · 107.59834° E",
+				expectedDot: "16.4695754, 107.5983449",
+				expectedGeoJson: "[107.5983449, 16.4695754]",
+			},
+		] as const;
+
+		for (const site of sampleSites) {
+			// 1. Clean DD N/E display string avoids commas completely
+			const ddNe = formatDdHemisphere(site.lon, site.lat, 5);
+			expect(ddNe).toBe(site.expectedDdNe);
+			expect(ddNe).not.toContain(",");
+			const parsedDdNe = parseCoordinates(ddNe);
+			expect(parsedDdNe).not.toBeNull();
+			expect(parsedDdNe?.[0]).toBeCloseTo(site.lon, 4);
+			expect(parsedDdNe?.[1]).toBeCloseTo(site.lat, 4);
+
+			// 2. Dot-decimal lat, lon preserves full unrounded 7-decimal precision
+			const dot = formatLatLngDot(site.lon, site.lat);
+			expect(dot).toBe(site.expectedDot);
+			expect(parseCoordinates(dot)).toEqual([site.lon, site.lat]);
+
+			// 3. GeoJSON [lon, lat] preserves longitude-first order & exact precision
+			const geo = formatGeoJson(site.lon, site.lat);
+			expect(geo).toBe(site.expectedGeoJson);
+			expect(parseCoordinates(geo)).toEqual([site.lon, site.lat]);
+
+			// 4. DMS round-trips within ~10 m (0.1" rounding)
+			const dms = formatDms(site.lon, site.lat);
+			const parsedDms = parseCoordinates(dms);
+			expect(parsedDms).not.toBeNull();
+			if (parsedDms) {
+				const dmsErrM =
+					distanceKm(
+						{ lon: site.lon, lat: site.lat },
+						{ lon: parsedDms[0], lat: parsedDms[1] },
+					) * 1000;
+				expect(dmsErrM).toBeLessThan(10);
+			}
+
+			// 5. UTM 48N with explicit zone label round-trips within 1 m, and numeric WGS84 <-> UTM 48N < 0.01 m
+			const utmLabelled = formatUtm48N(site.lon, site.lat);
+			expect(utmLabelled).toStartWith("UTM 48N ");
+			const parsedUtm = parseCoordinates(utmLabelled);
+			expect(parsedUtm).not.toBeNull();
+			if (parsedUtm) {
+				const utmErrM =
+					distanceKm(
+						{ lon: site.lon, lat: site.lat },
+						{ lon: parsedUtm[0], lat: parsedUtm[1] },
+					) * 1000;
+				expect(utmErrM).toBeLessThan(1);
+			}
+
+			const utmObj = toUtm48N(site.lon, site.lat);
+			expect(utmObj).not.toBeNull();
+			if (utmObj) {
+				const back = fromUtm48N(utmObj.easting, utmObj.northing);
+				expect(back).not.toBeNull();
+				if (back) {
+					const numericErrM =
+						distanceKm(
+							{ lon: site.lon, lat: site.lat },
+							{ lon: back[0], lat: back[1] },
+						) * 1000;
+					expect(numericErrM).toBeLessThan(0.01);
+				}
+			}
+		}
+
+		// GeoJSON [lon, lat] keeps longitude-first even when |lon| <= 90
+		expect(parseCoordinates("[2.2945, 48.8584]")).toEqual([2.2945, 48.8584]);
+		expect(formatDdHemisphere(200, 16.45)).toBe("—");
+		expect(formatLatLngDot(107.56, 95)).toBe("—");
+		expect(formatUtm48N(Number.NaN, 16.45)).toBe("—");
+	});
+
+	test("ellipsoidal nudgeCoordinates supports 5, 20, 50, and 100 m steps cleanly on A and B", () => {
+		const sites = [
+			{ lon: 107.5616013, lat: 16.4539007 },
+			{ lon: 107.5983449, lat: 16.4695754 },
+		] as const;
+		const steps = [5, 20, 50, 100] as const;
+
+		for (const site of sites) {
+			for (const meters of steps) {
+				const [nLon, nLat] = nudgeCoordinates(site.lon, site.lat, meters, 0);
+				expect(distanceKm(site, { lon: nLon, lat: nLat }) * 1000).toBeCloseTo(
+					meters,
+					0,
+				);
+				const [backLon, backLat] = nudgeCoordinates(nLon, nLat, -meters, 0);
+				expect(
+					distanceKm(site, { lon: backLon, lat: backLat }) * 1000,
+				).toBeLessThan(0.05);
+
+				const [eLon, eLat] = nudgeCoordinates(site.lon, site.lat, 0, meters);
+				expect(distanceKm(site, { lon: eLon, lat: eLat }) * 1000).toBeCloseTo(
+					meters,
+					0,
+				);
+				const [wLon, wLat] = nudgeCoordinates(eLon, eLat, 0, -meters);
+				expect(distanceKm(site, { lon: wLon, lat: wLat }) * 1000).toBeLessThan(
+					0.05,
+				);
+			}
 		}
 	});
 });
