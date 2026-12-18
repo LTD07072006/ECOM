@@ -169,6 +169,16 @@ describe("VIETMAP SSRF-safe asset validator & proxy", () => {
 			resolveVietmapAsset(["tiles", "14", "13085", "7442.pbf"])?.kind,
 		).toBe("vector-tile");
 		expect(
+			resolveVietmapAsset(["tiles", "vlc-20261217", "14", "13088", "7457.pbf"]),
+		).toEqual({
+			kind: "vector-tile",
+			z: 14,
+			x: 13088,
+			y: 7457,
+			upstreamPath: "/maps/tiles/vlc-20261217/14/13088/7457.pbf",
+			contentType: "application/x-protobuf",
+		});
+		expect(
 			resolveVietmapAsset(["raster", "18", "209360", "119072.png"])?.kind,
 		).toBe("raster-tile");
 	});
@@ -186,6 +196,8 @@ describe("VIETMAP SSRF-safe asset validator & proxy", () => {
 			["raster", "14", "1", "1.pbf"],
 			["..", "etc", "passwd"],
 			["tiles", "..", "1", "1.pbf"],
+			["tiles", "a..b", "14", "13088", "7457.pbf"],
+			["tiles", "bad/slug", "14", "13088", "7457.pbf"],
 			["https://evil.test", "style.json"],
 			["evil.test@maps.vietmap.vn", "style.json"],
 			["style.json?apikey=injected"],
@@ -225,6 +237,34 @@ describe("VIETMAP SSRF-safe asset validator & proxy", () => {
 		expect(text).not.toContain("leaked");
 		expect(text).toContain("/api/hue/vietmap/tiles/{z}/{x}/{y}.pbf");
 		expect((rewritten.layers as unknown[]).length).toBe(1);
+
+		const versioned = rewriteVietmapStyle({
+			version: 8,
+			sources: {
+				openmaptiles: {
+					type: "vector",
+					tiles: [
+						"https://maps.vietmap.vn/maps/tiles/vlc-20261217/{z}/{x}/{y}.pbf?apikey=leaked",
+					],
+					minzoom: 0,
+					maxzoom: 15,
+				},
+			},
+			layers: [
+				{
+					id: "roads",
+					type: "line",
+					source: "openmaptiles",
+					"source-layer": "transportation",
+				},
+			],
+		});
+		const versionedText = JSON.stringify(versioned);
+		expect(versionedText).not.toContain("maps.vietmap.vn");
+		expect(versionedText).not.toContain("leaked");
+		expect(versionedText).toContain(
+			"/api/hue/vietmap/tiles/vlc-20261217/{z}/{x}/{y}.pbf",
+		);
 	});
 
 	test("GET /api/hue/vietmap/[...asset] returns clean 503 when unconfigured and 404 for invalid assets or query strings", async () => {

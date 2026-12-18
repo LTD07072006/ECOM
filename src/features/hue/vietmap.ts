@@ -110,10 +110,38 @@ export type ResolvedVietmapAsset =
 			contentType: "image/png";
 	  };
 
+const VIETMAP_TILESET_RE = /^[a-z0-9][a-z0-9._-]{0,47}$/i;
+
 function isSafeSegment(part: string): boolean {
 	if (!part || part.length > 64) return false;
 	if (part === "." || part === ".." || part.includes("..")) return false;
 	return !/[/\\?#@:\s%]/.test(part);
+}
+
+function isSafeTileset(part: string): boolean {
+	return isSafeSegment(part) && VIETMAP_TILESET_RE.test(part);
+}
+
+function extractVietmapVectorTileset(
+	source: Record<string, unknown>,
+): string | null {
+	if (!Array.isArray(source.tiles)) return null;
+	for (const candidate of source.tiles) {
+		if (typeof candidate !== "string") continue;
+		try {
+			const parsed = new URL(candidate);
+			if (parsed.origin !== VIETMAP_UPSTREAM_ORIGIN) continue;
+			const match = parsed.pathname.match(
+				/^\/maps\/tiles\/([^/]+)\/(?:\{z\}|%7Bz%7D)\/(?:\{x\}|%7Bx%7D)\/(?:\{y\}|%7By%7D)\.pbf$/i,
+			);
+			if (match?.[1] && isSafeTileset(match[1])) {
+				return match[1];
+			}
+		} catch {
+			// Ignore malformed upstream tile templates and fall back safely.
+		}
+	}
+	return null;
 }
 
 function parseTileCoord(
@@ -142,12 +170,13 @@ function parseTileCoord(
  * Allows only:
  * - `style.json`
  * - `tiles/{z}/{x}/{y}.pbf` (z in 0..18)
+ * - `tiles/{tileset}/{z}/{x}/{y}.pbf` (versioned VIETMAP tilesets such as `vlc-20261217`, z in 0..18)
  * - `raster/{z}/{x}/{y}.png` (z in 0..18)
  */
 export function resolveVietmapAsset(
 	parts: readonly string[],
 ): ResolvedVietmapAsset | null {
-	if (!Array.isArray(parts) || parts.length === 0 || parts.length > 4)
+	if (!Array.isArray(parts) || parts.length === 0 || parts.length > 5)
 		return null;
 	if (!parts.every((part) => typeof part === "string" && isSafeSegment(part)))
 		return null;
@@ -167,6 +196,17 @@ export function resolveVietmapAsset(
 			kind: "vector-tile",
 			...coords,
 			upstreamPath: `/maps/tiles/${coords.z}/${coords.x}/${coords.y}.pbf`,
+			contentType: "application/x-protobuf",
+		};
+	}
+
+	if (parts.length === 5 && parts[0] === "tiles" && isSafeTileset(parts[1])) {
+		const coords = parseTileCoord(parts[2], parts[3], parts[4], ".pbf");
+		if (!coords) return null;
+		return {
+			kind: "vector-tile",
+			...coords,
+			upstreamPath: `/maps/tiles/${parts[1]}/${coords.z}/${coords.x}/${coords.y}.pbf`,
 			contentType: "application/x-protobuf",
 		};
 	}
@@ -233,9 +273,14 @@ export function rewriteVietmapStyle(
 				? Math.max(0, source.minzoom)
 				: 0;
 		if (type === "vector") {
+			const tileset = extractVietmapVectorTileset(source);
 			sources[id] = {
 				type: "vector",
-				tiles: [`${publicPrefix}/tiles/{z}/{x}/{y}.pbf`],
+				tiles: [
+					tileset
+						? `${publicPrefix}/tiles/${tileset}/{z}/{x}/{y}.pbf`
+						: `${publicPrefix}/tiles/{z}/{x}/{y}.pbf`,
+				],
 				minzoom,
 				maxzoom,
 			};

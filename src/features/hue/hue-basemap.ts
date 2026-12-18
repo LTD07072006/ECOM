@@ -566,13 +566,15 @@ export function vietmapBasemapSources(
 			!source.tiles.length
 		)
 			continue;
-		const validTiles = source.tiles.every(
-			(tile: unknown) =>
-				typeof tile === "string" &&
-				/^\/api\/hue\/vietmap\/(tiles|raster)\/\{z\}\/\{x\}\/\{y\}\.(pbf|png)$/.test(
-					origin && tile.startsWith(origin) ? tile.slice(origin.length) : tile,
-				),
-		);
+		const validTiles = source.tiles.every((tile: unknown) => {
+			if (typeof tile !== "string") return false;
+			const path =
+				origin && tile.startsWith(origin) ? tile.slice(origin.length) : tile;
+			if (path.includes("..")) return false;
+			return /^\/api\/hue\/vietmap\/(?:tiles\/(?:[a-z0-9][a-z0-9._-]{0,47}\/)?\{z\}\/\{x\}\/\{y\}\.pbf|raster\/\{z\}\/\{x\}\/\{y\}\.png)$/i.test(
+				path,
+			);
+		});
 		if (!validTiles) continue;
 		const maxzoom = typeof source.maxzoom === "number" ? source.maxzoom : 18;
 		sources[id] = {
