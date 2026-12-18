@@ -4,6 +4,11 @@
  * Geographic names, codes and figures never pass through here.
  */
 import type { Locale } from "../../lib/i18n/locale";
+import type {
+	BasemapSource,
+	HiddenLayerReason,
+	VietmapPurpose,
+} from "./hue-display-policy";
 import type { Layer } from "./model";
 
 /** Detail sheet heights: collapsed, half and full. */
@@ -64,17 +69,30 @@ export type WorkspaceCopy = {
 		pcode: string;
 		cityScope: string;
 		cityScopeValue: string;
+		sourceAndAdminIds: string;
+		adminSource: string;
+		adminSourceValue: string;
+		featureId: string;
 	};
 	sheet: {
 		handle: string;
+		actions: {
+			collapse: string;
+			expand: string;
+		};
 		sizes: Record<SheetSize, string>;
 	};
 	readout: {
 		center: string;
 		cursor: string;
+		selected: string;
+		unpin: string;
 		axis: string;
 		copy: string;
 		copied: string;
+		copyGeoJson: string;
+		copyGeoJsonLabel: string;
+		copiedGeoJson: string;
 		/** The one-tap switch's accessible name, filled with the format it shows. */
 		format: string;
 		/** The camera's scale, filled with the zoom level. */
@@ -83,6 +101,32 @@ export type WorkspaceCopy = {
 	sources: {
 		heading: string;
 		items: FooterItem[];
+	};
+	labels: {
+		on: string;
+		off: string;
+		toggleAria: string;
+		overlayNote: string;
+	};
+	basemapMenu: {
+		label: string;
+		loading: string;
+		fallback: string;
+		retry: string;
+		resetDefaults: string;
+		customInOriginal: string;
+		temporaryLightOverride: string;
+		sources: Record<BasemapSource, { name: string; description: string }>;
+	};
+	vietmapModes: {
+		groupLabel: string;
+		items: Record<VietmapPurpose, { label: string; description: string }>;
+	};
+	hiddenReasons: Record<HiddenLayerReason, string>;
+	overlapPicker: {
+		title: string;
+		hint: string;
+		close: string;
 	};
 };
 
@@ -152,9 +196,17 @@ const vi: WorkspaceCopy = {
 		pcode: "Mã OCHA",
 		cityScope: "Phạm vi",
 		cityScopeValue: "Hợp 40 phường, xã, không dùng phân định pháp lý",
+		sourceAndAdminIds: "Nguồn & mã hành chính",
+		adminSource: "Nguồn địa giới & hồ sơ",
+		adminSourceValue: "OCHA COD-AB · Hồ sơ hành chính 2025",
+		featureId: "Mã đối tượng",
 	},
 	sheet: {
 		handle: "Đổi chiều cao bảng chi tiết",
+		actions: {
+			collapse: "Thu gọn",
+			expand: "Mở rộng",
+		},
 		sizes: {
 			collapsed: "Thu gọn",
 			half: "Một nửa",
@@ -165,9 +217,14 @@ const vi: WorkspaceCopy = {
 	readout: {
 		center: "Tâm bản đồ",
 		cursor: "Con trỏ",
+		selected: "Điểm đã chọn",
+		unpin: "Bỏ ghim điểm",
 		axis: "Vĩ độ {lat}, kinh độ {lon}",
 		copy: "Sao chép",
 		copied: "Đã chép tọa độ",
+		copyGeoJson: "GeoJSON",
+		copyGeoJsonLabel: "Sao chép GeoJSON [kinh độ, vĩ độ]",
+		copiedGeoJson: "Đã chép GeoJSON",
 		format: "Đổi sang định dạng {mode}",
 		zoom: "Mức thu phóng {zoom}",
 	},
@@ -235,6 +292,65 @@ const vi: WorkspaceCopy = {
 				"Điểm đại diện vùng không phải lối vào. Công ty và cơ sở là điểm nguồn ghi nhận, không phải danh bạ đăng ký kinh doanh: không xác nhận mặt bằng, quy mô hay tình trạng hoạt động và không tính thành pháp nhân. Ngành do nguồn gán và có thể sai; số điểm ít có thể do thiếu dữ liệu, không chứng minh thiếu dịch vụ.",
 			],
 		],
+	},
+	labels: {
+		on: "Nhãn bổ sung: bật",
+		off: "Nhãn bổ sung: tắt",
+		toggleAria: "Bật hoặc tắt nhãn lớp dữ liệu bổ sung",
+		overlayNote:
+			"Chỉ bật/tắt nhãn bổ sung của các lớp dữ liệu ECOM (phường/xã, POI, doanh nghiệp, đường, số nhà); không ảnh hưởng chữ vẽ sẵn trong nền raster VIETMAP.",
+	},
+	basemapMenu: {
+		label: "Nguồn nền",
+		loading: "Đang tải…",
+		fallback: "Đang dùng dự phòng",
+		retry: "Thử lại",
+		resetDefaults: "Khôi phục mặc định",
+		customInOriginal: "Đang tuỳ chỉnh lớp trên nền Nguyên bản",
+		temporaryLightOverride: "Chế độ Nguyên bản tạm dùng nền sáng trung tính",
+		sources: {
+			vietmap: {
+				name: "VIETMAP",
+				description: "Bản đồ đường phố và địa danh Việt Nam",
+			},
+			wemap: {
+				name: "WeMap",
+				description: "Bản đồ vector WeMap trực tuyến",
+			},
+			local: {
+				name: "Nền nội bộ",
+				description: "Ranh giới phường, xã và đường nội bộ (MapLibre)",
+			},
+		},
+	},
+	vietmapModes: {
+		groupLabel: "Chế độ hiển thị VIETMAP",
+		items: {
+			original: {
+				label: "Nguyên bản",
+				description: "Chỉ hiển thị nền VIETMAP nguyên gốc, ẩn lớp phủ ECOM.",
+			},
+			explore: {
+				label: "Khám phá",
+				description: "Cân bằng giữa nền VIETMAP rõ nét và địa điểm, ranh giới.",
+			},
+			analysis: {
+				label: "Phân tích",
+				description: "Ưu tiên lớp tô màu dân số, vùng và đầy đủ điểm dữ liệu.",
+			},
+		},
+	},
+	hiddenReasons: {
+		"mode-original": "Ẩn ở chế độ Nguyên bản",
+		"vietmap-explore-default": "Mặc định tắt trên VIETMAP Khám phá",
+		"user-off": "Đang tắt",
+		"zoom-threshold": "Ẩn theo mức zoom",
+		"data-loading": "Đang tải dữ liệu",
+	},
+	overlapPicker: {
+		title: "Chọn cơ sở tại vị trí này",
+		hint: "Nhiều điểm cùng tọa độ. Mỗi điểm vẫn giữ vị trí gốc.",
+		close: "Đóng danh sách chọn",
 	},
 };
 
@@ -304,9 +420,17 @@ const en: WorkspaceCopy = {
 		pcode: "OCHA code",
 		cityScope: "Scope",
 		cityScopeValue: "Union of 40 wards and communes, not a legal delimitation",
+		sourceAndAdminIds: "Source & admin IDs",
+		adminSource: "Boundary & profile source",
+		adminSourceValue: "OCHA COD-AB · 2025 administrative profile",
+		featureId: "Feature ID",
 	},
 	sheet: {
 		handle: "Resize the detail panel",
+		actions: {
+			collapse: "Collapse",
+			expand: "Expand",
+		},
 		sizes: {
 			collapsed: "Collapsed",
 			half: "Half height",
@@ -314,11 +438,16 @@ const en: WorkspaceCopy = {
 		},
 	},
 	readout: {
-		center: "Map centre",
+		center: "Map center",
 		cursor: "Cursor",
+		selected: "Selected point",
+		unpin: "Unpin point",
 		axis: "Latitude {lat}, longitude {lon}",
 		copy: "Copy",
 		copied: "Coordinates copied",
+		copyGeoJson: "GeoJSON",
+		copyGeoJsonLabel: "Copy GeoJSON [lon, lat]",
+		copiedGeoJson: "GeoJSON copied",
 		format: "Switch to {mode}",
 		zoom: "Zoom level {zoom}",
 	},
@@ -386,6 +515,67 @@ const en: WorkspaceCopy = {
 				"A representative point is not an entrance. Businesses and sites are points the sources record, not a business registry: neither premises, scale nor trading status is confirmed, and the points are not counted as legal entities. The source-assigned industry can be wrong; few points may mean thin data, not missing services.",
 			],
 		],
+	},
+	labels: {
+		on: "Extra labels: on",
+		off: "Extra labels: off",
+		toggleAria: "Turn ECOM overlay labels on or off",
+		overlayNote:
+			"Toggles ECOM vector overlay labels (wards, POIs, companies, roads, house numbers) only; text baked into VIETMAP raster tiles stays unchanged.",
+	},
+	basemapMenu: {
+		label: "Basemap source",
+		loading: "Loading…",
+		fallback: "Using fallback",
+		retry: "Retry",
+		resetDefaults: "Reset defaults",
+		customInOriginal: "Custom overlays active in Original mode",
+		temporaryLightOverride:
+			"Original mode temporarily uses neutral light style",
+		sources: {
+			vietmap: {
+				name: "VIETMAP",
+				description: "Vietnam street and place map tiles",
+			},
+			wemap: {
+				name: "WeMap",
+				description: "Online WeMap vector basemap",
+			},
+			local: {
+				name: "Local basemap",
+				description: "Built-in wards and street geometry (MapLibre)",
+			},
+		},
+	},
+	vietmapModes: {
+		groupLabel: "VIETMAP display mode",
+		items: {
+			original: {
+				label: "Original",
+				description: "Clean VIETMAP basemap with ECOM overlays hidden.",
+			},
+			explore: {
+				label: "Explore",
+				description: "Balanced VIETMAP clarity with boundaries and key places.",
+			},
+			analysis: {
+				label: "Analysis",
+				description:
+					"Emphasizes ward choropleth, boundaries, and full data layers.",
+			},
+		},
+	},
+	hiddenReasons: {
+		"mode-original": "Hidden in Original mode",
+		"vietmap-explore-default": "Off by default in VIETMAP Explore",
+		"user-off": "Turned off",
+		"zoom-threshold": "Hidden at this zoom level",
+		"data-loading": "Loading data",
+	},
+	overlapPicker: {
+		title: "Select establishment at this location",
+		hint: "Several points share these coordinates. Each one keeps its source position.",
+		close: "Close chooser",
 	},
 };
 

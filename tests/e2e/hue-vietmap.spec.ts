@@ -28,6 +28,28 @@ const MOCK_VIETMAP_STYLE = {
 	],
 };
 
+async function openBasemapMenu(page: Page) {
+	const trigger = page.locator(".hue-basemap-menu-trigger");
+	await expect(trigger).toBeVisible({ timeout: 15_000 });
+	await expect(trigger).toBeEnabled({ timeout: 15_000 });
+	if ((await trigger.getAttribute("aria-expanded")) !== "true") {
+		await trigger.click();
+	}
+	const menu = page.locator(".hue-basemap-menu-popover");
+	await expect(menu).toBeVisible({ timeout: 5_000 });
+	return { trigger, menu };
+}
+
+async function selectBasemapSource(
+	page: Page,
+	source: "vietmap" | "wemap" | "local",
+) {
+	const { menu } = await openBasemapMenu(page);
+	const item = menu.locator(`[role="menuitemradio"][data-source="${source}"]`);
+	await expect(item).toBeVisible({ timeout: 5_000 });
+	await item.click();
+}
+
 async function openHueWithViLocale(page: Page) {
 	await page
 		.context()
@@ -40,23 +62,32 @@ async function openHueWithViLocale(page: Page) {
 	await expect(page.locator("[data-map-status]")).toHaveCount(0, {
 		timeout: 30_000,
 	});
-	const vietmapButton = page.getByRole("button", {
-		name: "Bật hoặc tắt nền VIETMAP",
-	});
-	const configured = (await vietmapButton.count()) > 0;
-	if (configured) {
-		await expect(vietmapButton).toBeEnabled({ timeout: 15_000 });
-	}
-	return { canvas, vietmapButton, configured };
+
+	// Unified basemap menu replaces the old separate WeMap / VIETMAP buttons.
+	await expect(
+		page.getByRole("button", { name: "Bật hoặc tắt nền VIETMAP" }),
+	).toHaveCount(0);
+	const { trigger, menu } = await openBasemapMenu(page);
+	const vietmapItem = menu.locator(
+		'[role="menuitemradio"][data-source="vietmap"]',
+	);
+	const wemapItem = menu.locator('[role="menuitemradio"][data-source="wemap"]');
+	const configured = (await vietmapItem.count()) > 0;
+	const wemapAvailable = (await wemapItem.count()) > 0;
+	// Close menu so callers start from a clean closed toolbar state.
+	await trigger.click();
+	await expect(menu).toBeHidden();
+	return { canvas, trigger, configured, wemapAvailable };
 }
 
 test.describe("Huế VIETMAP raster basemap regression", () => {
-	test("loads mocked VIETMAP raster style and PNG tiles cleanly with mode switches and zero console/worker errors", async ({
+	test("loads mocked VIETMAP via unified basemap menu, switches 3 VIETMAP modes & styles cleanly with zero console/worker errors", async ({
 		page,
 	}) => {
 		const consoleErrors: string[] = [];
 		const pageErrors: string[] = [];
 		const externalVietmapCalls: string[] = [];
+		const browserVietmapRequests: string[] = [];
 		let styleRequests = 0;
 		let tileRequests = 0;
 
@@ -72,6 +103,9 @@ test.describe("Huế VIETMAP raster basemap regression", () => {
 			}
 			if (!["127.0.0.1", "localhost", "::1"].includes(url.hostname)) {
 				return route.abort("blockedbyclient");
+			}
+			if (url.pathname.startsWith("/api/hue/vietmap/")) {
+				browserVietmapRequests.push(url.pathname);
 			}
 			if (url.pathname === "/api/hue/vietmap/style.json") {
 				styleRequests++;
@@ -92,13 +126,14 @@ test.describe("Huế VIETMAP raster basemap regression", () => {
 			return route.continue();
 		});
 
-		const { vietmapButton, configured } = await openHueWithViLocale(page);
+		const { configured } = await openHueWithViLocale(page);
 		// Clear any pre-VIETMAP boot noise so assertions strictly cover the VIETMAP lifecycle.
 		consoleErrors.length = 0;
 		pageErrors.length = 0;
 
 		if (!configured) {
-			// Zero-key server contract: VIETMAP toggle stays hidden and proxy fails closed with 503.
+			// Zero-key server contract: VIETMAP omitted from unified menu, never requested, proxy fails closed with 503.
+			expect(browserVietmapRequests).toEqual([]);
 			const styleProbe = await page.request.get(
 				`${base}/api/hue/vietmap/style.json`,
 			);
@@ -110,7 +145,7 @@ test.describe("Huế VIETMAP raster basemap regression", () => {
 			return;
 		}
 
-		await vietmapButton.click();
+		await selectBasemapSource(page, "vietmap");
 
 		const mapGroup = page.locator('[data-map-basemap="vietmap"]');
 		await expect(mapGroup).toBeVisible({ timeout: 20_000 });
@@ -129,7 +164,62 @@ test.describe("Huế VIETMAP raster basemap regression", () => {
 			0,
 		);
 
-		// Mode switches: dark -> minimal -> 3d -> light all stay on VIETMAP cleanly.
+		// Default VIETMAP mode is "explore" with honest layer count (3/6, never fake 6/6)
+		// and overlay-only labels wording ("Nhãn bổ sung: bật").
+		const purposePill = page.locator(".hue-vietmap-purpose-pill");
+		await expect(purposePill).toBeVisible();
+		await expect(
+			purposePill.locator('[role="radio"][data-purpose="explore"]'),
+		).toHaveAttribute("aria-checked", "true");
+		await expect(page.locator(".hue-rail-fold")).toContainText("3/6");
+
+		const labelsButton = page.getByRole("button", {
+			name: "Bật hoặc tắt nhãn lớp dữ liệu bổ sung",
+		});
+		await expect(labelsButton).toContainText("Nhãn bổ sung: bật");
+		await labelsButton.click();
+		await expect(labelsButton).toContainText("Nhãn bổ sung: tắt");
+		await labelsButton.click();
+		await expect(labelsButton).toContainText("Nhãn bổ sung: bật");
+
+		// Switch to Dark style, then enter Original (forces temporary neutral Light override),
+		// then return to Explore (restores Dark style cleanly).
+		await page.locator('label.hue-map-mode[data-mode="dark"]').click();
+		await expect(
+			page.locator('.hue-map-modes[data-mode="dark"]'),
+		).toBeVisible();
+
+		await purposePill
+			.locator('[role="radio"][data-purpose="original"]')
+			.click();
+		await expect(
+			purposePill.locator('[role="radio"][data-purpose="original"]'),
+		).toHaveAttribute("aria-checked", "true");
+		await expect(page.locator(".hue-rail-fold")).toContainText("0/6");
+		await expect(
+			page.locator('.hue-map-modes[data-mode="light"]'),
+		).toBeVisible();
+		await expect(page.locator(".hue-map-modes-override")).toBeVisible();
+
+		// Switch to Analysis (5/6 layers), then back to Explore (restores Dark + 3/6).
+		await purposePill
+			.locator('[role="radio"][data-purpose="analysis"]')
+			.click();
+		await expect(
+			purposePill.locator('[role="radio"][data-purpose="analysis"]'),
+		).toHaveAttribute("aria-checked", "true");
+		await expect(page.locator(".hue-rail-fold")).toContainText("5/6");
+
+		await purposePill.locator('[role="radio"][data-purpose="explore"]').click();
+		await expect(
+			purposePill.locator('[role="radio"][data-purpose="explore"]'),
+		).toHaveAttribute("aria-checked", "true");
+		await expect(
+			page.locator('.hue-map-modes[data-mode="dark"]'),
+		).toBeVisible();
+		await expect(page.locator(".hue-rail-fold")).toContainText("3/6");
+
+		// Style switches: dark -> minimal -> 3d -> light all stay on VIETMAP cleanly.
 		for (const mode of ["dark", "minimal", "3d", "light"] as const) {
 			await page.locator(`label.hue-map-mode[data-mode="${mode}"]`).click();
 			await expect(
@@ -191,7 +281,7 @@ test.describe("Huế VIETMAP raster basemap regression", () => {
 			return route.continue();
 		});
 
-		const { vietmapButton, configured } = await openHueWithViLocale(page);
+		const { configured } = await openHueWithViLocale(page);
 		consoleErrors.length = 0;
 		pageErrors.length = 0;
 
@@ -214,7 +304,7 @@ test.describe("Huế VIETMAP raster basemap regression", () => {
 			return;
 		}
 
-		await vietmapButton.click();
+		await selectBasemapSource(page, "vietmap");
 
 		const mapGroup = page.locator('[data-map-basemap="vietmap"]');
 		await expect(mapGroup).toBeVisible({ timeout: 20_000 });
@@ -273,7 +363,7 @@ test.describe("Huế VIETMAP raster basemap regression", () => {
 			return route.continue();
 		});
 
-		const { vietmapButton, configured } = await openHueWithViLocale(page);
+		const { configured } = await openHueWithViLocale(page);
 		if (!configured) {
 			// Zero-key server contract: /hue stays on wemap/local with no VIETMAP fallback banner.
 			const activeBasemap = await page
@@ -286,11 +376,14 @@ test.describe("Huế VIETMAP raster basemap regression", () => {
 			expect(pageErrors).toEqual([]);
 			return;
 		}
-		await vietmapButton.click();
+		await selectBasemapSource(page, "vietmap");
 
-		const fallbackNotice = page.locator('[data-basemap-status="fallback"]');
+		const fallbackNotice = page.locator('p[data-basemap-status="fallback"]');
 		await expect(fallbackNotice).toBeVisible({ timeout: 20_000 });
 		await expect(fallbackNotice).toContainText("Chưa tải được VIETMAP");
+		await expect(
+			page.locator('.hue-basemap-control[data-basemap-status="fallback"]'),
+		).toBeVisible();
 		const mapGroup = page.locator("[data-map-basemap]");
 		const fallbackBasemap = await mapGroup.getAttribute("data-map-basemap");
 		expect(["wemap", "local"]).toContain(fallbackBasemap);
@@ -315,7 +408,81 @@ test.describe("Huế VIETMAP raster basemap regression", () => {
 		await expect(page.locator(".hue-map-credits")).toContainText(
 			"Nền: VIETMAP",
 		);
-		await expect(fallbackNotice).toHaveCount(0);
+		await expect(page.locator('[data-basemap-status="fallback"]')).toHaveCount(
+			0,
+		);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test("handles rapid VIETMAP → Local/WeMap → VIETMAP switches with last-write-wins and zero console errors", async ({
+		page,
+	}) => {
+		const consoleErrors: string[] = [];
+		const pageErrors: string[] = [];
+		let styleCall = 0;
+
+		page.on("console", (msg) => {
+			if (msg.type() === "error") consoleErrors.push(msg.text());
+		});
+		page.on("pageerror", (err) => pageErrors.push(err.message));
+
+		await page.route("**/*", async (route) => {
+			const url = new URL(route.request().url());
+			if (!["127.0.0.1", "localhost", "::1"].includes(url.hostname)) {
+				return route.abort("blockedbyclient");
+			}
+			if (url.pathname === "/api/hue/vietmap/style.json") {
+				styleCall++;
+				const currentCall = styleCall;
+				// Delay the first style request so rapid switching exercises out-of-order cancellation/sequencing.
+				if (currentCall === 1) {
+					await new Promise((resolve) => setTimeout(resolve, 450));
+				}
+				return route.fulfill({
+					status: 200,
+					contentType: "application/json; charset=utf-8",
+					body: JSON.stringify(MOCK_VIETMAP_STYLE),
+				});
+			}
+			if (url.pathname.startsWith("/api/hue/vietmap/raster/")) {
+				return route.fulfill({
+					status: 200,
+					contentType: "image/png",
+					body: VALID_PNG_BYTES,
+				});
+			}
+			return route.continue();
+		});
+
+		const { configured, wemapAvailable } = await openHueWithViLocale(page);
+		consoleErrors.length = 0;
+		pageErrors.length = 0;
+
+		if (!configured) {
+			expect(consoleErrors).toEqual([]);
+			expect(pageErrors).toEqual([]);
+			return;
+		}
+
+		// Rapid switch: VIETMAP -> Local (or WeMap) -> VIETMAP
+		await selectBasemapSource(page, "vietmap");
+		await selectBasemapSource(page, wemapAvailable ? "wemap" : "local");
+		await selectBasemapSource(page, "vietmap");
+
+		await expect(page.locator('[data-map-basemap="vietmap"]')).toBeVisible({
+			timeout: 20_000,
+		});
+		await expect(page.locator(".hue-map-credits")).toContainText(
+			"Nền: VIETMAP",
+			{ timeout: 15_000 },
+		);
+		await expect(page.locator('[data-basemap-status="fallback"]')).toHaveCount(
+			0,
+		);
+		await expect(
+			page.locator('.hue-basemap-control[data-basemap-source="vietmap"]'),
+		).toBeVisible();
+		expect(consoleErrors).toEqual([]);
 		expect(pageErrors).toEqual([]);
 	});
 });

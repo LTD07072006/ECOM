@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 const base = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000";
 
@@ -293,6 +293,36 @@ test("Both comparison maps switch engines independently with the keyboard", asyn
 	await expect.poll(tileCount).toBeGreaterThan(0);
 });
 
+async function inspectHueBasemapMenu(page: Page) {
+	const trigger = page.locator(".hue-basemap-menu-trigger");
+	await expect(trigger).toBeVisible({ timeout: 15_000 });
+	await expect(trigger).toBeEnabled({ timeout: 15_000 });
+	if ((await trigger.getAttribute("aria-expanded")) !== "true") {
+		await trigger.click();
+	}
+	const menu = page.locator(".hue-basemap-menu-popover");
+	await expect(menu).toBeVisible({ timeout: 5_000 });
+	const wemapAvailable =
+		(await menu
+			.locator('[role="menuitemradio"][data-source="wemap"]')
+			.count()) > 0;
+	await trigger.click();
+	await expect(menu).toBeHidden();
+	return { trigger, wemapAvailable };
+}
+
+async function selectHueBasemap(page: Page, source: "wemap" | "local") {
+	const trigger = page.locator(".hue-basemap-menu-trigger");
+	await expect(trigger).toBeVisible({ timeout: 15_000 });
+	await expect(trigger).toBeEnabled({ timeout: 15_000 });
+	if ((await trigger.getAttribute("aria-expanded")) !== "true") {
+		await trigger.click();
+	}
+	const menu = page.locator(".hue-basemap-menu-popover");
+	await expect(menu).toBeVisible({ timeout: 5_000 });
+	await menu.locator(`[role="menuitemradio"][data-source="${source}"]`).click();
+}
+
 test("Huế keeps one canvas and selection while switching a proxied vector style", async ({
 	page,
 }) => {
@@ -306,13 +336,12 @@ test("Huế keeps one canvas and selection while switching a proxied vector styl
 	await expect(page.locator("[data-map-status]")).toHaveCount(0, {
 		timeout: 30000,
 	});
-	// §5.1: a server token opens the page on the WeMap SDK. This test is about
-	// the local engine, so the toggle takes the canvas there when it has not.
-	const toggle = page.getByRole("button", { name: "Đổi nền bản đồ" });
-	if (process.env.HUE_EXPECT_WEMAP === "1") {
+	// §4.3: /hue exposes only configured basemap sources through the unified menu.
+	const { wemapAvailable } = await inspectHueBasemapMenu(page);
+	if (wemapAvailable) {
 		await expect(canvas).toHaveClass(/mapboxgl-canvas/);
 		await expect.poll(tileCount).toBeGreaterThan(0);
-		await toggle.click();
+		await selectHueBasemap(page, "local");
 	} else {
 		expect(tileCount()).toBe(0);
 	}
@@ -330,15 +359,17 @@ test("Huế keeps one canvas and selection while switching a proxied vector styl
 	await page.waitForTimeout(600);
 	const readout = page.locator(".hue-readout-value");
 	const center = await readout.innerText();
-	await toggle.click();
-	await expect.poll(tileCount).toBeGreaterThan(beforeSwitch);
-	const credit = page.getByRole("link", { name: /Nền: WeMap/ });
-	await expect(credit).toBeVisible();
-	await expect(canvas).toHaveCount(1);
-	await expect(canvas).toHaveClass(/mapboxgl-canvas/);
-	await expect(readout).toHaveText(center);
-	await toggle.click();
-	await expect(credit).toHaveCount(0);
+	if (wemapAvailable) {
+		await selectHueBasemap(page, "wemap");
+		await expect.poll(tileCount).toBeGreaterThan(beforeSwitch);
+		const credit = page.getByRole("link", { name: /Nền: WeMap/ });
+		await expect(credit).toBeVisible();
+		await expect(canvas).toHaveCount(1);
+		await expect(canvas).toHaveClass(/mapboxgl-canvas/);
+		await expect(readout).toHaveText(center);
+		await selectHueBasemap(page, "local");
+		await expect(credit).toHaveCount(0);
+	}
 	await expect(canvas).toHaveCount(1);
 	await expect(canvas).toHaveClass(/maplibregl-canvas/);
 	await expect(page.locator("[data-map-status]")).toHaveCount(0);
@@ -363,19 +394,26 @@ test("Huế falls back to MapLibre when the WeMap basemap fails, and retries it 
 	await expect(page.locator("[data-map-status]")).toHaveCount(0, {
 		timeout: 30000,
 	});
-	const failed = page.locator("[data-basemap-status=fallback]");
-	// With a token the page opens on WeMap and falls back by itself; without one
-	// the toggle asks for the failing basemap. Both end on the same notice.
-	if (process.env.HUE_EXPECT_WEMAP !== "1")
-		await page.getByRole("button", { name: "Đổi nền bản đồ" }).click();
-	await expect(failed).toBeVisible();
-	// §5.1: a failed SDK keeps the canvas by handing it to local MapLibre.
-	await expect(canvas).toHaveClass(/maplibregl-canvas/);
-	await expect(page.locator(".hue-map canvas")).toHaveCount(1);
-	const before = requests;
-	await failed.getByRole("button").click();
-	await expect.poll(() => requests, { timeout: 5000 }).toBe(before + 1);
-	await expect(failed).toBeVisible();
+	const failed = page.locator('p[data-basemap-status="fallback"]');
+	const { wemapAvailable } = await inspectHueBasemapMenu(page);
+	if (wemapAvailable) {
+		if ((await failed.count()) === 0) {
+			await selectHueBasemap(page, "wemap");
+		}
+		await expect(failed).toBeVisible();
+		// §5.1: a failed SDK keeps the canvas by handing it to local MapLibre.
+		await expect(canvas).toHaveClass(/maplibregl-canvas/);
+		await expect(page.locator(".hue-map canvas")).toHaveCount(1);
+		const before = requests;
+		await failed.getByRole("button").click();
+		await expect.poll(() => requests, { timeout: 5000 }).toBe(before + 1);
+		await expect(failed).toBeVisible();
+	} else {
+		// Keyless server omits WeMap from the unified menu and never triggers a failing fetch.
+		expect(requests).toBe(0);
+		await expect(failed).toHaveCount(0);
+		await expect(canvas).toHaveClass(/maplibregl-canvas/);
+	}
 	await expect(page.locator(".hue-map canvas")).toHaveCount(1);
 	await page.locator("#hue-search").fill("19753");
 	await expect(

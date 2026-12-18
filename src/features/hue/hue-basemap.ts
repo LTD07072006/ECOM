@@ -6,6 +6,7 @@
 import type { StyleSpecification } from "maplibre-gl";
 import { loadWemapStyle } from "../map/wemap-basemap";
 import { googleMapsCredits } from "./google-maps";
+import { NEUTRAL_RASTER_PAINT } from "./hue-display-policy";
 import type { MapEngine } from "./model";
 import { hueBuildingsAttribution } from "./pmtiles-buildings";
 
@@ -411,25 +412,50 @@ function hueDarkFallback(type: string, paintKey: string): string | null {
 	return null;
 }
 
+const RASTER_PAINT_OVERRIDE_KEYS = [
+	"raster-saturation",
+	"raster-contrast",
+	"raster-brightness-min",
+	"raster-brightness-max",
+	"raster-resampling",
+	"raster-fade-duration",
+] as const;
+
+function hasRasterPaintOverrides(
+	paint: Record<string, unknown> | undefined,
+): boolean {
+	if (!paint) return false;
+	if (
+		"raster-opacity" in paint &&
+		paint["raster-opacity"] !== NEUTRAL_RASTER_PAINT["raster-opacity"]
+	) {
+		return true;
+	}
+	return RASTER_PAINT_OVERRIDE_KEYS.some((key) => key in paint);
+}
+
 /**
  * Recolours the proxied basemap for a mode. Sources are handed back untouched:
  * a mode never adds a style URL, a token or a third-party host.
  */
 export function hueModeStyle(
 	base: HueBasemapStyle,
-	mode: HueMapMode,
+	mode: HueMapMode | "original",
+	options?: { explicitNeutralRaster?: boolean },
 ): HueBasemapStyle {
-	const palette = hueBasemapPalettes[mode];
+	const resolvedMode: HueMapMode = mode === "original" ? "light" : mode;
+	const palette = hueBasemapPalettes[resolvedMode];
 	return {
 		sources: base.sources,
 		layers: base.layers.map((layer) => {
 			if (layer.type === "raster") {
 				const paint = (layer as { paint?: Record<string, unknown> }).paint;
-				if (mode === "minimal") {
+				if (resolvedMode === "minimal") {
 					return {
 						...layer,
 						paint: {
 							...paint,
+							...NEUTRAL_RASTER_PAINT,
 							"raster-saturation": -0.75,
 							"raster-brightness-min": 0.12,
 							"raster-contrast": -0.15,
@@ -437,15 +463,29 @@ export function hueModeStyle(
 						},
 					} as StyleLayer;
 				}
-				if (mode === "dark") {
+				if (resolvedMode === "dark") {
 					return {
 						...layer,
 						paint: {
 							...paint,
+							...NEUTRAL_RASTER_PAINT,
 							"raster-saturation": -0.65,
 							"raster-brightness-max": 0.45,
 							"raster-contrast": 0.15,
 							"raster-opacity": 0.85,
+						},
+					} as StyleLayer;
+				}
+				if (
+					mode === "original" ||
+					options?.explicitNeutralRaster ||
+					hasRasterPaintOverrides(paint)
+				) {
+					return {
+						...layer,
+						paint: {
+							...paint,
+							...NEUTRAL_RASTER_PAINT,
 						},
 					} as StyleLayer;
 				}
@@ -459,7 +499,7 @@ export function hueModeStyle(
 				const role = hueLayerRole(layer, key);
 				const color = role
 					? palette[role]
-					: mode === "dark"
+					: resolvedMode === "dark"
 						? hueDarkFallback(layer.type, key)
 						: null;
 				if (!color) continue;
@@ -568,12 +608,24 @@ export async function loadHueBasemap(
 ): Promise<HueBasemapStyle> {
 	const style = await loadWemapStyle(signal ?? new AbortController().signal);
 	const sources = hueBasemapSources(style);
-	const layers = hueBasemapLayers(style).filter(
-		(layer) =>
-			"source" in layer &&
-			typeof layer.source === "string" &&
-			Object.hasOwn(sources, layer.source),
-	);
+	const layers = hueBasemapLayers(style)
+		.filter(
+			(layer) =>
+				"source" in layer &&
+				typeof layer.source === "string" &&
+				Object.hasOwn(sources, layer.source),
+		)
+		.map((layer) =>
+			layer.type === "raster"
+				? ({
+						...layer,
+						paint: {
+							...(layer as { paint?: Record<string, unknown> }).paint,
+							...NEUTRAL_RASTER_PAINT,
+						},
+					} as StyleLayer)
+				: layer,
+		);
 	if (!layers.length) throw new Error("No proxied basemap layers");
 	return { sources, layers };
 }
@@ -642,12 +694,24 @@ export async function loadVietmapBasemap(
 	if (!response.ok) throw new Error(`VIETMAP basemap HTTP ${response.status}`);
 	const style = (await response.json()) as StyleSpecification;
 	const sources = vietmapBasemapSources(style);
-	const layers = hueBasemapLayers(style).filter(
-		(layer) =>
-			"source" in layer &&
-			typeof layer.source === "string" &&
-			Object.hasOwn(sources, layer.source),
-	);
+	const layers = hueBasemapLayers(style)
+		.filter(
+			(layer) =>
+				"source" in layer &&
+				typeof layer.source === "string" &&
+				Object.hasOwn(sources, layer.source),
+		)
+		.map((layer) =>
+			layer.type === "raster"
+				? ({
+						...layer,
+						paint: {
+							...(layer as { paint?: Record<string, unknown> }).paint,
+							...NEUTRAL_RASTER_PAINT,
+						},
+					} as StyleLayer)
+				: layer,
+		);
 	if (!layers.length) throw new Error("No proxied VIETMAP basemap layers");
 	return { sources, layers };
 }

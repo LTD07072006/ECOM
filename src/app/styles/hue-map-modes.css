@@ -221,3 +221,64 @@
 		transition: none;
 	}
 }
+
+/* §2.2 Three VIETMAP Modes segmented pill + temporary override indicator */
+.hue-vietmap-purpose-pill {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 2px;
+	max-inline-size: 100%;
+	padding: 2px;
+	background: var(--lane-surface);
+	border: 1px solid var(--lane-rule-strong);
+	border-radius: 8px;
+}
+
+.hue-map-first .hue-tools .hue-vietmap-purpose-btn {
+	min-inline-size: 0;
+	block-size: 1.625rem;
+	min-block-size: 1.625rem;
+	padding: 0 0.4375rem;
+	color: var(--lane-ink);
+	font-size: 0.6875rem;
+	font-weight: 600;
+	background: transparent;
+	border: 0;
+	border-radius: 6px;
+}
+
+.hue-map-first .hue-tools .hue-vietmap-purpose-btn:hover:not(:disabled) {
+	background: var(--lane-teal-tint);
+}
+
+.hue-map-first .hue-tools .hue-vietmap-purpose-btn[aria-checked="true"] {
+	color: var(--lane-card);
+	background: var(--lane-ink);
+}
+
+.hue-vietmap-mode-indicator {
+	display: inline-flex;
+	align-items: center;
+	padding: 0 0.3125rem;
+	font-size: 0.6875rem;
+	font-weight: 700;
+	color: var(--lane-teal-deep);
+}
+
+.hue-map-modes-override {
+	color: var(--lane-teal-deep);
+	font-weight: 600;
+}
+
+@media (max-width: 640px) {
+	.hue-vietmap-purpose-pill {
+		max-inline-size: 100%;
+	}
+
+	.hue-map-first .hue-tools .hue-vietmap-purpose-btn {
+		min-block-size: 2.25rem;
+		block-size: auto;
+		padding: 0.25rem 0.5rem;
+	}
+}

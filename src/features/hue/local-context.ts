@@ -16,6 +16,7 @@
  * applied once per map. A repeated install for the same map is a repaint.
  */
 import { type HueMapMode, hueBasemapPalettes } from "./hue-basemap";
+import type { HueDisplayPolicyResult } from "./hue-display-policy";
 import type { WemapMap } from "./wemap-map";
 
 /** Own sources: the study layers keep their five published files untouched. */
@@ -264,10 +265,26 @@ function hueLocalContextLabel(
  */
 export function hueLocalContextLayers(
 	mode: HueMapMode,
-	options: { roadsSource?: string } = { roadsSource: "hue-roads" },
+	options: {
+		roadsSource?: string;
+		displayPolicy?: HueDisplayPolicyResult | null;
+		surfaceFillsVisible?: boolean;
+	} = { roadsSource: "hue-roads" },
 ): Record<string, unknown>[] {
-	const paint = hueLocalContextPaint(mode);
-	const visible = mode === "3d" ? "visible" : "none";
+	const policy = options.displayPolicy ?? null;
+	const effectiveMode = policy ? policy.effectiveStyle : mode;
+	const paint = hueLocalContextPaint(effectiveMode);
+	const visible = effectiveMode === "3d" ? "visible" : "none";
+	const surfaceVisibility =
+		options.surfaceFillsVisible === false || policy?.policyActive === true
+			? "none"
+			: undefined;
+	const streetLabelVisibility =
+		policy?.policyActive === true
+			? policy.showInternalRoadLabels
+				? "visible"
+				: "none"
+			: undefined;
 	const specs: Record<string, unknown>[] = [
 		{
 			id: hueLocalContextLayerIds.water,
@@ -275,6 +292,9 @@ export function hueLocalContextLayers(
 			source: hueLocalContextSourceIds.water,
 			minzoom: hueLocalContextZoom.water,
 			filter: hueLocalContextFormFilter("water"),
+			...(surfaceVisibility
+				? { layout: { visibility: surfaceVisibility } }
+				: {}),
 			paint: { "fill-color": paint.water, "fill-opacity": 1 },
 		},
 		{
@@ -283,7 +303,11 @@ export function hueLocalContextLayers(
 			source: hueLocalContextSourceIds.water,
 			minzoom: hueLocalContextZoom.water,
 			filter: hueLocalContextFormFilter("waterway"),
-			layout: { "line-cap": "round", "line-join": "round" },
+			layout: {
+				"line-cap": "round",
+				"line-join": "round",
+				...(surfaceVisibility ? { visibility: surfaceVisibility } : {}),
+			},
 			paint: {
 				"line-color": paint.waterway,
 				"line-width": ["interpolate", ["linear"], ["zoom"], 10.5, 0.8, 16, 3],
@@ -294,6 +318,9 @@ export function hueLocalContextLayers(
 			type: "fill",
 			source: hueLocalContextSourceIds.buildings,
 			minzoom: hueLocalContextZoom.buildings,
+			...(surfaceVisibility
+				? { layout: { visibility: surfaceVisibility } }
+				: {}),
 			paint: {
 				"fill-color": paint.building,
 				"fill-outline-color": paint.buildingEdge,
@@ -341,7 +368,7 @@ export function hueLocalContextLayers(
 					hueLocalContextFormFilter("waterway"),
 					hueLocalContextNameFilter,
 				],
-				ink: mode === "dark" ? "#99dcff" : "#125779",
+				ink: effectiveMode === "dark" ? "#99dcff" : "#125779",
 				halo: paint.water,
 				font: "Arial",
 				size: 12,
@@ -350,10 +377,17 @@ export function hueLocalContextLayers(
 			},
 		),
 	];
+	if (surfaceVisibility) {
+		const waterLabelSpec = specs[specs.length - 1];
+		(waterLabelSpec.layout as Record<string, unknown>).visibility =
+			surfaceVisibility;
+	}
 	const roads = options.roadsSource;
 	if (roads) {
-		specs.push(
-			hueLocalContextLabel(hueLocalContextLayerIds.streetLabel, roads, {
+		const streetSpec = hueLocalContextLabel(
+			hueLocalContextLayerIds.streetLabel,
+			roads,
+			{
 				minzoom: hueLocalContextZoom.streets,
 				filter: [
 					"all",
@@ -369,8 +403,12 @@ export function hueLocalContextLayers(
 				font: "Arial",
 				size: 12,
 				sortKey: hueLocalContextStreetSortKey,
-			}),
-			hueLocalContextLabel(hueLocalContextLayerIds.alleyLabel, roads, {
+			},
+		);
+		const alleySpec = hueLocalContextLabel(
+			hueLocalContextLayerIds.alleyLabel,
+			roads,
+			{
 				minzoom: hueLocalContextZoom.alleys,
 				filter: [
 					"all",
@@ -383,8 +421,15 @@ export function hueLocalContextLayers(
 				size: 12,
 				letterSpacing: 0.02,
 				sortKey: hueLocalContextAlleySortKey,
-			}),
+			},
 		);
+		if (streetLabelVisibility) {
+			(streetSpec.layout as Record<string, unknown>).visibility =
+				streetLabelVisibility;
+			(alleySpec.layout as Record<string, unknown>).visibility =
+				streetLabelVisibility;
+		}
+		specs.push(streetSpec, alleySpec);
 	}
 	return specs;
 }
@@ -402,6 +447,96 @@ type LocalContextState = {
 };
 
 const installed = new WeakMap<WemapMap, LocalContextState>();
+
+export type LocalContextPolicyMapTarget = {
+	getLayer?(id: string): unknown;
+	setLayoutProperty(layerId: string, name: string, value: unknown): void;
+	setPaintProperty(layerId: string, name: string, value: unknown): void;
+};
+
+type LocalContextPolicyRecord = {
+	policy: HueDisplayPolicyResult;
+	labelsOn: boolean;
+	surfaceFillsVisible: boolean;
+};
+
+const policyByMap = new WeakMap<object, LocalContextPolicyRecord>();
+
+/**
+ * Applies the active Hue display policy to all local-context layers (and
+ * remembers it for the map instance so late-loading local context layers never
+ * pop back visible on VIETMAP, and cleanly restore on Local/WeMap).
+ */
+export function applyLocalContextDisplayPolicy(
+	map: LocalContextPolicyMapTarget,
+	policy: HueDisplayPolicyResult,
+	options: { labelsOn?: boolean; surfaceFillsVisible?: boolean } = {},
+): void {
+	const labelsOn = options.labelsOn ?? true;
+	const surfaceFillsVisible = policy.policyActive
+		? false
+		: (options.surfaceFillsVisible ?? policy.activeBasemap === "local");
+	policyByMap.set(map, { policy, labelsOn, surfaceFillsVisible });
+
+	const hasLayer = (id: string) =>
+		typeof map.getLayer === "function" ? Boolean(map.getLayer(id)) : true;
+	const setVis = (id: string, visible: boolean) => {
+		if (hasLayer(id)) {
+			map.setLayoutProperty(id, "visibility", visible ? "visible" : "none");
+		}
+	};
+	const setPaint = (id: string, prop: string, value: unknown) => {
+		if (hasLayer(id)) map.setPaintProperty(id, prop, value);
+	};
+
+	const mode = policy.effectiveStyle;
+	const paint = hueLocalContextPaint(mode);
+
+	for (const id of [
+		hueLocalContextLayerIds.water,
+		hueLocalContextLayerIds.waterway,
+		hueLocalContextLayerIds.building,
+	]) {
+		setVis(id, surfaceFillsVisible);
+	}
+	setVis(hueLocalContextLayerIds.waterLabel, surfaceFillsVisible && labelsOn);
+	setVis(hueLocalContextLayerIds.buildingExtrusion, mode === "3d");
+
+	if (policy.policyActive) {
+		const showRoadsLabels = policy.showInternalRoadLabels;
+		setVis(hueLocalContextLayerIds.streetLabel, showRoadsLabels);
+		setVis(hueLocalContextLayerIds.alleyLabel, showRoadsLabels);
+		const isDark = mode === "dark";
+		const ink = isDark ? "#e2e8f0" : "#334155";
+		const halo = isDark ? "#0f172a" : "#ffffff";
+		for (const id of [
+			hueLocalContextLayerIds.streetLabel,
+			hueLocalContextLayerIds.alleyLabel,
+		]) {
+			setPaint(id, "text-color", ink);
+			setPaint(id, "text-halo-color", halo);
+			setPaint(id, "text-halo-width", 1.2);
+		}
+	} else {
+		const showRoadsLabels = policy.effectiveVisible.roads && labelsOn;
+		setVis(hueLocalContextLayerIds.streetLabel, showRoadsLabels);
+		setVis(hueLocalContextLayerIds.alleyLabel, showRoadsLabels);
+		setPaint(hueLocalContextLayerIds.streetLabel, "text-color", paint.street);
+		setPaint(
+			hueLocalContextLayerIds.streetLabel,
+			"text-halo-color",
+			paint.streetHalo,
+		);
+		setPaint(hueLocalContextLayerIds.streetLabel, "text-halo-width", 2);
+		setPaint(hueLocalContextLayerIds.alleyLabel, "text-color", paint.alley);
+		setPaint(
+			hueLocalContextLayerIds.alleyLabel,
+			"text-halo-color",
+			paint.alleyHalo,
+		);
+		setPaint(hueLocalContextLayerIds.alleyLabel, "text-halo-width", 2);
+	}
+}
 
 /** The id of the first candidate layer that exists, so an insert can anchor to it. */
 function hueLocalContextAnchor(
@@ -544,13 +679,39 @@ const hueLocalContextGeometryLayers = new Set<string>([
 export function installLocalContext(
 	map: WemapMap,
 	mode: HueMapMode,
-	{ geometry = true }: { geometry?: boolean } = {},
+	{
+		geometry = true,
+		displayPolicy,
+		labelsOn,
+		surfaceFillsVisible,
+	}: {
+		geometry?: boolean;
+		displayPolicy?: HueDisplayPolicyResult | null;
+		labelsOn?: boolean;
+		surfaceFillsVisible?: boolean;
+	} = {},
 ): void {
+	const recorded = policyByMap.get(map);
+	const activePolicy =
+		displayPolicy !== undefined ? displayPolicy : (recorded?.policy ?? null);
+	const effectiveLabelsOn = labelsOn ?? recorded?.labelsOn ?? true;
+	const effectiveSurfaceFills =
+		surfaceFillsVisible ?? recorded?.surfaceFillsVisible;
 	const existing = installed.get(map);
 	// A style reload drops every layer; the sentinel turns the next call back into
 	// an install instead of a repaint of nothing.
 	if (existing && map.getLayer(hueLocalContextLayerIds.water)) {
 		hueLocalContextApply(map, mode);
+		if (activePolicy) {
+			applyLocalContextDisplayPolicy(
+				map as unknown as LocalContextPolicyMapTarget,
+				activePolicy,
+				{
+					labelsOn: effectiveLabelsOn,
+					surfaceFillsVisible: effectiveSurfaceFills,
+				},
+			);
+		}
 		hueLocalContextMaybeLoad(map, existing);
 		return;
 	}
@@ -580,7 +741,11 @@ export function installLocalContext(
 	const labelAnchor =
 		hueLocalContextAnchor(map, hueLocalContextAnchors.labels) ?? undefined;
 	const roadsSource = map.getSource("hue-roads") ? "hue-roads" : undefined;
-	const specs = hueLocalContextLayers(mode, { roadsSource }).filter(
+	const specs = hueLocalContextLayers(mode, {
+		roadsSource,
+		displayPolicy: activePolicy,
+		surfaceFillsVisible: effectiveSurfaceFills,
+	}).filter(
 		(spec) => geometry || !hueLocalContextGeometryLayers.has(spec.id as string),
 	);
 	for (const spec of specs) {
@@ -590,6 +755,16 @@ export function installLocalContext(
 	}
 
 	hueLocalContextApply(map, mode);
+	if (activePolicy) {
+		applyLocalContextDisplayPolicy(
+			map as unknown as LocalContextPolicyMapTarget,
+			activePolicy,
+			{
+				labelsOn: effectiveLabelsOn,
+				surfaceFillsVisible: effectiveSurfaceFills,
+			},
+		);
+	}
 	if (!geometry) return;
 	hueLocalContextMaybeLoad(map, state);
 	// A camera change is the only thing that can make a deferred extract due.

@@ -5,10 +5,10 @@ import { useLocale } from "../../lib/i18n/provider";
 import type { Data, Selection } from "./model";
 import {
 	clampBinCount,
-	clampOpacity,
 	formatWardNumber,
 	formatWardValue,
 	initialWards,
+	isWardOpacityManual,
 	type WardAdminType,
 	type WardBinMode,
 	type WardBucket,
@@ -39,6 +39,8 @@ const COPY = {
 		isolateHint:
 			"Bỏ trống lựa chọn thì phạm vi trở lại toàn thành phố. Chọn một phường, xã cũng mở chi tiết của phường, xã đó.",
 		opacity: "Độ đục màu tô phường, xã",
+		opacityAuto: "Tự động",
+		opacityResetAria: "Khôi phục độ đục tự động theo mức zoom",
 		reset: "Về toàn thành phố",
 		noRows: "Không có phường, xã khớp bộ lọc.",
 		metricLabel: "Chỉ tiêu tô màu",
@@ -100,6 +102,8 @@ const COPY = {
 		isolateHint:
 			"With nothing selected the scope returns to the whole city. Selecting a unit also opens its detail.",
 		opacity: "Ward fill opacity",
+		opacityAuto: "Auto",
+		opacityResetAria: "Reset opacity to zoom-auto",
 		reset: "Back to the whole city",
 		noRows: "No ward matches these filters.",
 		metricLabel: "Fill metric",
@@ -181,7 +185,18 @@ export type WardControlsProps = {
 	onChange: (next: WardFilters) => void;
 	selection: Selection | null;
 	onSelect: (next: Selection | null) => void;
+	/** True when VIETMAP auto-interpolated opacity is active (unless manually overridden). */
+	vietmapAutoOpacity?: boolean;
+	/** Effective resolved opacity from display policy (used when `vietmapAutoOpacity` is active). */
+	effectiveOpacity?: number;
+	/** Optional handler to restore zoom-auto opacity mode. */
+	onResetOpacityAuto?: () => void;
 };
+
+function clampSliderOpacity(value: number): number {
+	if (!Number.isFinite(value)) return initialWards.opacity;
+	return Math.min(1, Math.max(0, value));
+}
 
 export function WardControls({
 	data,
@@ -191,6 +206,9 @@ export function WardControls({
 	onSelect,
 	showLegend = true,
 	filterLabel,
+	vietmapAutoOpacity = false,
+	effectiveOpacity,
+	onResetOpacityAuto,
 }: WardControlsProps) {
 	const locale = useLocale();
 	const copy = COPY[locale];
@@ -217,6 +235,15 @@ export function WardControls({
 	const focusedName = focusedCode
 		? (view.records.find((record) => record.code === focusedCode)?.name ?? null)
 		: null;
+
+	const opacityManual = isWardOpacityManual(filters);
+	const autoOpacityActive = Boolean(vietmapAutoOpacity) && !opacityManual;
+	const sliderOpacity =
+		autoOpacityActive &&
+		typeof effectiveOpacity === "number" &&
+		Number.isFinite(effectiveOpacity)
+			? clampSliderOpacity(effectiveOpacity)
+			: clampSliderOpacity(filters.opacity);
 
 	const bins = filters.bins;
 	const toggleCode = (code: string) => {
@@ -358,22 +385,44 @@ export function WardControls({
 					<input
 						id="hue-ward-opacity"
 						type="range"
-						min={0.1}
+						min={0}
 						max={1}
 						step={0.05}
-						value={clampOpacity(filters.opacity)}
+						value={sliderOpacity}
 						onChange={(event) =>
 							onChange({
 								...filters,
-								opacity: clampOpacity(Number(event.target.value)),
+								opacity: clampSliderOpacity(Number(event.target.value)),
+								opacityManual: true,
 							})
 						}
 					/>
 				</label>
-				<p className="hue-hint">
+				<p className="hue-hint hue-ward-opacity-row">
 					<output htmlFor="hue-ward-opacity">
-						{Math.round(clampOpacity(filters.opacity) * 100)}%
+						{Math.round(sliderOpacity * 100)}%
 					</output>
+					{autoOpacityActive ? (
+						<span className="hue-ward-opacity-badge">{copy.opacityAuto}</span>
+					) : null}
+					{opacityManual ? (
+						<button
+							type="button"
+							className="hue-ward-opacity-reset"
+							aria-label={copy.opacityResetAria}
+							onClick={() =>
+								onResetOpacityAuto
+									? onResetOpacityAuto()
+									: onChange({
+											...filters,
+											opacity: initialWards.opacity,
+											opacityManual: false,
+										})
+							}
+						>
+							{copy.opacityAuto}
+						</button>
+					) : null}
 					{focusedName ? ` · ${copy.focused(focusedName)}` : null}
 				</p>
 				<p className="hue-hint" role="status">

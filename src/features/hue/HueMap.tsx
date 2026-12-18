@@ -8,8 +8,19 @@ import type { Locale } from "../../lib/i18n/locale";
 import { useLocale } from "../../lib/i18n/provider";
 import { HueGoogleBasemap } from "./HueGoogleBasemap";
 import { HueMapModes } from "./HueMapModes";
-import { HueMapProviders, type GoogleMapsStatus } from "./HueMapProviders";
+import {
+	type GoogleMapsStatus,
+	HueMapProviders,
+	UnifiedBasemapMenu,
+} from "./HueMapProviders";
+import type { HueSelectedPoint } from "./HueMapReadout";
 import { type HueMapMode, hueMapCredits } from "./hue-basemap";
+import type {
+	BasemapSource,
+	HueDisplayPolicyResult,
+	VietmapPurpose,
+} from "./hue-display-policy";
+import { workspaceCopy } from "./hue-workspace-copy";
 import {
 	type GoogleMapsCamera,
 	type GoogleMapType,
@@ -36,6 +47,7 @@ import {
 } from "./points";
 import { wardNames } from "./roads";
 import {
+	computeFocusPadding,
 	createWemapRenderer,
 	type HueBasemapKind,
 	hueEngineFallback,
@@ -373,6 +385,34 @@ export type HueMapProps = MapProps & {
 	vietmapAvailable?: boolean;
 	/** Additional attribution links (e.g. OpenFreeMap when active on a study tab). */
 	extraCredits?: readonly { label: string; href: string }[];
+	/** Resolved display policy applied in-place without recreating the map. */
+	displayPolicy?: HueDisplayPolicyResult;
+	/** Active VIETMAP display purpose (`original` | `explore` | `analysis`). */
+	vietmapPurpose?: VietmapPurpose;
+	/** Called when the reader switches VIETMAP display purpose. */
+	onVietmapPurposeChange?: (purpose: VietmapPurpose) => void;
+	/** Resets VIETMAP mode and layer overrides back to defaults. */
+	onResetDisplayDefaults?: () => void;
+	/** Reports the actual active basemap source whenever it settles or falls back. */
+	onActiveBasemapChange?: (source: BasemapSource) => void;
+	/** Reports the camera zoom on `zoomend` / `moveend`. */
+	onZoomChange?: (zoom: number) => void;
+	/** True when the left detail panel is open over the canvas. */
+	detailPanelOpen?: boolean;
+	/** Explicitly pinned/selected coordinate for the coordinate HUD. */
+	selectedPoint?: HueSelectedPoint | null;
+	/** Unpins the active selected coordinate from the coordinate HUD. */
+	onUnpinPoint?: () => void;
+	/** Renders the unified basemap source menu + 3 VIETMAP modes pill (enabled on `/hue`). */
+	unifiedBasemapMenu?: boolean;
+	/** Controlled extra overlay labels toggle (defaults to uncontrolled internal state). */
+	extraLabelsEnabled?: boolean;
+	/** Called when the reader toggles the overlay labels button. */
+	onExtraLabelsChange?: (enabled: boolean) => void;
+	/** True when an industry/category filter is actively narrowed (for symbol priority). */
+	hasActiveIndustryFilter?: boolean;
+	/** True when a search query is actively filtering points (for symbol priority). */
+	hasActiveSearchQuery?: boolean;
 };
 
 /**
@@ -398,21 +438,41 @@ export function HueMap({
 	onMapReady,
 	mapMode: controlledMode,
 	onMapModeChange,
+	displayPolicy,
+	vietmapPurpose = "explore",
+	onVietmapPurposeChange,
+	onResetDisplayDefaults,
+	onActiveBasemapChange,
+	onZoomChange,
+	detailPanelOpen = false,
+	selectedPoint = null,
+	onUnpinPoint,
+	unifiedBasemapMenu = false,
+	extraLabelsEnabled,
+	onExtraLabelsChange,
+	hasActiveIndustryFilter = false,
+	hasActiveSearchQuery = false,
 	children,
 }: React.PropsWithChildren<HueMapProps>) {
 	const locale = useLocale();
 	const text = copy[locale];
+	const sharedCopy = workspaceCopy[locale];
 	const surface = useRef<HTMLDivElement>(null);
 	const renderer = useRef<WemapRenderer | null>(null);
+	const overlapRef = useRef<HTMLDivElement>(null);
 	/**
 	 * The camera the live map is showing. It survives the one remount a hybrid
 	 * map makes when the basemap toggle hands the canvas to the other engine.
 	 */
 	const camera = useRef<WemapCamera | null>(null);
 	const onMapReadyRef = useRef(onMapReady);
+	const onActiveBasemapChangeRef = useRef(onActiveBasemapChange);
+	const onZoomChangeRef = useRef(onZoomChange);
 	const textRef = useRef(text);
 	const localeRef = useRef(locale);
 	onMapReadyRef.current = onMapReady;
+	onActiveBasemapChangeRef.current = onActiveBasemapChange;
+	onZoomChangeRef.current = onZoomChange;
 	textRef.current = text;
 	localeRef.current = locale;
 	// A cached SDK can resolve in the same React batch as teardown. Readiness
@@ -421,15 +481,31 @@ export function HueMap({
 	const [loadStatus, setStatus] = useState<Status>("loading");
 	/** A retry re-runs the mount instead of leaving a spinner that never ends. */
 	const [attempt, setAttempt] = useState(0);
-	const [labels, setLabels] = useState(true);
+	const [ownLabels, setOwnLabels] = useState(true);
+	const labels = extraLabelsEnabled ?? ownLabels;
+	const onExtraLabelsChangeRef = useRef(onExtraLabelsChange);
+	onExtraLabelsChangeRef.current = onExtraLabelsChange;
+	const toggleLabels = useCallback(() => {
+		const next = !labels;
+		if (extraLabelsEnabled === undefined) setOwnLabels(next);
+		onExtraLabelsChangeRef.current?.(next);
+	}, [extraLabelsEnabled, labels]);
 	// §5.1: a server token opens every page on the real WeMap SDK, the general
 	// one included; without one the general page opens on local MapLibre.
 	const [basemap, setBasemap] = useState<HueBasemapKind>(
 		hueInitialBasemap(onlineBasemap),
 	);
+	const [activeBasemap, setActiveBasemap] = useState<BasemapSource>(
+		hueInitialBasemap(onlineBasemap),
+	);
+	const activeBasemapRef = useRef<BasemapSource>(activeBasemap);
+	activeBasemapRef.current = activeBasemap;
 	const [basemapStatus, setBasemapStatus] = useState<BasemapStatus>(
 		onlineBasemap ? "loading" : "idle",
 	);
+	const [basemapRetryCount, setBasemapRetryCount] = useState(0);
+	/** Monotonic sequence counter so rapid VIETMAP → WeMap → VIETMAP switches ignore stale responses. */
+	const basemapSeqRef = useRef(0);
 	/** Set once an online basemap failed and fell back (VIETMAP → WeMap/MapLibre, WeMap → MapLibre). */
 	const [fellBack, setFellBack] = useState(false);
 	const [fallbackFrom, setFallbackFrom] = useState<"wemap" | "vietmap" | null>(
@@ -438,6 +514,11 @@ export function HueMap({
 	const [pmtilesStatus, setPmtilesStatus] = useState<
 		"idle" | "pmtiles" | "fallback"
 	>("idle");
+	const reportActiveBasemap = useCallback((next: BasemapSource) => {
+		activeBasemapRef.current = next;
+		setActiveBasemap(next);
+		onActiveBasemapChangeRef.current?.(next);
+	}, []);
 	/**
 	 * Which library draws this canvas. A study tab, and the general page at the
 	 * WeMap basemap, keep the genuine SDK; the general page draws its local or
@@ -453,6 +534,7 @@ export function HueMap({
 	 */
 	const fallBackToLocal = useCallback(
 		(source: "wemap" | "vietmap" = "wemap") => {
+			basemapSeqRef.current += 1;
 			if (source === "vietmap") {
 				setFellBack(true);
 				setFallbackFrom("vietmap");
@@ -462,29 +544,55 @@ export function HueMap({
 				} else {
 					setBasemapStatus("idle");
 					setBasemap("local");
+					reportActiveBasemap("local");
 				}
 				return true;
 			}
 			if (hueEngineFallback({ hybrid, engine }) === null) return false;
 			setFellBack(true);
 			setFallbackFrom("wemap");
+			setBasemapStatus("idle");
 			setBasemap("local");
+			reportActiveBasemap("local");
 			return true;
 		},
-		[engine, hybrid, onlineBasemap],
+		[engine, hybrid, onlineBasemap, reportActiveBasemap],
 	);
 	const retryWemap = useCallback(() => {
+		basemapSeqRef.current += 1;
 		setFellBack(false);
 		setFallbackFrom(null);
 		setBasemapStatus("loading");
 		setBasemap("wemap");
+		setBasemapRetryCount((count) => count + 1);
 	}, []);
 	const retryVietmap = useCallback(() => {
+		if (!vietmapAvailable) return;
+		basemapSeqRef.current += 1;
 		setFellBack(false);
 		setFallbackFrom(null);
 		setBasemapStatus("loading");
 		setBasemap("vietmap");
-	}, []);
+		setBasemapRetryCount((count) => count + 1);
+	}, [vietmapAvailable]);
+	const selectBasemapSource = useCallback(
+		(next: BasemapSource) => {
+			if (next === "vietmap" && !vietmapAvailable) return;
+			basemapSeqRef.current += 1;
+			setFellBack(false);
+			setFallbackFrom(null);
+			if (next === "local") {
+				setBasemapStatus("idle");
+				setBasemap("local");
+				setBasemapRetryCount((count) => count + 1);
+				return;
+			}
+			setBasemapStatus("loading");
+			setBasemap(next);
+			setBasemapRetryCount((count) => count + 1);
+		},
+		[vietmapAvailable],
+	);
 	/** Critique 4.4: the same canvas, mounted again, after the browser or host changed. */
 	const retryMap = useCallback(() => {
 		setStatus("loading");
@@ -496,6 +604,7 @@ export function HueMap({
 	 */
 	const [ownMode, setOwnMode] = useState<HueMapMode>("light");
 	const mapMode = controlledMode ?? ownMode;
+	const effectiveMode: HueMapMode = displayPolicy?.effectiveStyle ?? mapMode;
 	const onMapModeChangeRef = useRef(onMapModeChange);
 	onMapModeChangeRef.current = onMapModeChange;
 	const changeMapMode = useCallback(
@@ -582,11 +691,27 @@ export function HueMap({
 	const onSelectRef = useRef(onSelect);
 	const pointModeRef = useRef<PointMode>(pointMode);
 	const basemapRef = useRef<HueBasemapKind>(basemap);
+	const displayPolicyRef = useRef<HueDisplayPolicyResult | undefined>(
+		displayPolicy,
+	);
+	const selectionRef = useRef<Selection | null>(selection);
+	const effectiveModeRef = useRef<HueMapMode>(effectiveMode);
+	const labelsRef = useRef(labels);
+	const opacityRef = useRef(opacity);
+	const hasActiveIndustryFilterRef = useRef(hasActiveIndustryFilter);
+	const hasActiveSearchQueryRef = useRef(hasActiveSearchQuery);
 	dataRef.current = data;
 	visibleRef.current = visible;
 	onSelectRef.current = onSelect;
 	pointModeRef.current = pointMode;
 	basemapRef.current = basemap;
+	displayPolicyRef.current = displayPolicy;
+	selectionRef.current = selection;
+	effectiveModeRef.current = effectiveMode;
+	labelsRef.current = labels;
+	opacityRef.current = opacity;
+	hasActiveIndustryFilterRef.current = hasActiveIndustryFilter;
+	hasActiveSearchQueryRef.current = hasActiveSearchQuery;
 
 	const hit = useCallback(({ dataset, id }: WemapHit) => {
 		if (!id) {
@@ -617,12 +742,20 @@ export function HueMap({
 			const live = instance?.map;
 			if (!live) return;
 			const { lng, lat } = live.getCenter();
+			const zoom = live.getZoom();
 			camera.current = {
 				center: [lng, lat],
-				zoom: live.getZoom(),
+				zoom,
 				pitch: live.getPitch(),
 				bearing: live.getBearing(),
 			};
+			if (Number.isFinite(zoom)) onZoomChangeRef.current?.(zoom);
+		};
+		const reportZoom = () => {
+			const live = instance?.map;
+			if (!live) return;
+			const zoom = live.getZoom();
+			if (Number.isFinite(zoom)) onZoomChangeRef.current?.(zoom);
 		};
 		/** The opt-in Google canvas follows this one; it never leads it. */
 		const followGoogle = () => {
@@ -653,11 +786,12 @@ export function HueMap({
 				if (!cancelled) setOverlap({ scope: scopeRef.current, hits });
 			},
 			onBasemapError: () => {
-				if (cancelled) return;
+				if (cancelled || basemapRef.current === "local") return;
 				// A dead proxy or expired token falls back cleanly (VIETMAP → WeMap/MapLibre, WeMap → MapLibre).
 				const source = basemapRef.current === "vietmap" ? "vietmap" : "wemap";
 				if (fallBackToLocal(source)) return;
 				setBasemapStatus("failed");
+				reportActiveBasemap("local");
 			},
 			onPmtilesStatus: (nextStatus) => {
 				if (!cancelled) setPmtilesStatus(nextStatus);
@@ -674,11 +808,30 @@ export function HueMap({
 				instance = renderer_;
 				renderer.current = renderer_;
 				renderer_.map.on("moveend", remember);
+				renderer_.map.on("zoomend", reportZoom);
 				renderer_.map.on("move", followGoogle);
 				renderer_.setData(dataRef.current);
 				renderer_.setVisible(visibleRef.current);
+				if (displayPolicyRef.current) {
+					const sel = selectionRef.current;
+					const selId = sel ? String(sel.feature.properties?.id ?? "") : null;
+					const selDataset = sel?.dataset ?? null;
+					renderer_.setDisplayPolicy(displayPolicyRef.current, {
+						pointMode: pointModeRef.current,
+						labelsOn: labelsRef.current,
+						selectedId: selId,
+						selectedDataset: selDataset,
+						selectedRoadId: selDataset === "roads" ? selId : null,
+						dark: effectiveModeRef.current === "dark",
+						basemapMode: effectiveModeRef.current,
+						hasActiveIndustryFilter: hasActiveIndustryFilterRef.current,
+						hasActiveSearchQuery: hasActiveSearchQueryRef.current,
+						legacyWardOpacity: opacityRef.current,
+					});
+				}
 				observer = new ResizeObserver(() => renderer_.resize());
 				observer.observe(element);
+				reportZoom();
 				setReadyEngine(engine);
 				setStatus("ready");
 				// No resize here: the SDK measured this box when it was constructed, and
@@ -704,13 +857,22 @@ export function HueMap({
 			remember();
 			cancelled = true;
 			observer?.disconnect();
+			instance?.map.off("zoomend", reportZoom);
 			instance?.dispose();
 			renderer.current = null;
 			onMapReadyRef.current?.(null);
 			setHover(null);
 			setOverlap(null);
 		};
-	}, [attempt, engine, fallBackToLocal, hit, hovered, heritageTheme]);
+	}, [
+		attempt,
+		engine,
+		fallBackToLocal,
+		hit,
+		hovered,
+		heritageTheme,
+		reportActiveBasemap,
+	]);
 
 	useEffect(() => {
 		renderer.current?.setData(data);
@@ -722,20 +884,61 @@ export function HueMap({
 
 	const wasTouring = useRef(false);
 	const previousRenderer = useRef<WemapRenderer | null>(null);
+	const detailPanelOpenRef = useRef(Boolean(detailPanelOpen));
+	detailPanelOpenRef.current = Boolean(detailPanelOpen);
 	useEffect(() => {
 		if (status === "ready" && renderer.current) {
 			// A provider change restores the user's last pan, not the selection's bounds.
 			const resumed =
 				previousRenderer.current !== null &&
 				previousRenderer.current !== renderer.current;
+			const containerWidth =
+				surface.current?.clientWidth ||
+				(typeof window !== "undefined" ? window.innerWidth : 1280);
+			const focusPadding = computeFocusPadding(
+				containerWidth,
+				detailPanelOpenRef.current,
+			);
 			renderer.current.setSelection(
 				selection,
 				!resumed && !touring && !wasTouring.current,
+				focusPadding,
 			);
 			previousRenderer.current = renderer.current;
 		}
 		wasTouring.current = touring;
 	}, [selection, status, touring]);
+
+	// Apply resolved display policy in-place without ever recreating the map.
+	useEffect(() => {
+		if (status !== "ready" || !renderer.current || !displayPolicy) return;
+		const selectedId = selection
+			? String(selection.feature.properties?.id ?? "")
+			: null;
+		const selectedDataset = selection?.dataset ?? null;
+		renderer.current.setDisplayPolicy(displayPolicy, {
+			pointMode,
+			labelsOn: labels,
+			selectedId,
+			selectedDataset,
+			selectedRoadId: selectedDataset === "roads" ? selectedId : null,
+			dark: effectiveMode === "dark",
+			basemapMode: effectiveMode,
+			hasActiveIndustryFilter,
+			hasActiveSearchQuery,
+			legacyWardOpacity: opacity,
+		});
+	}, [
+		displayPolicy,
+		effectiveMode,
+		hasActiveIndustryFilter,
+		hasActiveSearchQuery,
+		labels,
+		opacity,
+		pointMode,
+		selection,
+		status,
+	]);
 
 	useEffect(() => {
 		if (status !== "ready") return;
@@ -799,34 +1002,56 @@ export function HueMap({
 	}, []);
 
 	const applyBasemap = useCallback(
-		async (kind: HueBasemapKind, mode: HueMapMode) => {
+		async (requestedKind: HueBasemapKind, mode: HueMapMode) => {
 			const instance = renderer.current;
 			if (!instance) return;
+			// Never request `/api/hue/vietmap/...` when VIETMAP is unconfigured.
+			const kind: HueBasemapKind =
+				requestedKind === "vietmap" && !vietmapAvailable
+					? "local"
+					: requestedKind;
+			const seq = ++basemapSeqRef.current;
 			if (kind === "local") {
 				setBasemapStatus("idle");
 				await instance.setBasemap("local", mode);
+				if (seq !== basemapSeqRef.current || renderer.current !== instance) {
+					return;
+				}
+				reportActiveBasemap("local");
 				return;
 			}
 			// A mode switch repaints layers the renderer already fetched, so it is not
 			// a load; only a basemap that is still missing says so.
-			setBasemapStatus((current) => (current === "idle" ? current : "loading"));
+			setBasemapStatus((current) =>
+				current === "idle" && activeBasemapRef.current === kind
+					? current
+					: "loading",
+			);
 			try {
 				await instance.setBasemap(kind, mode);
-				if (renderer.current === instance) setBasemapStatus("idle");
+				if (seq !== basemapSeqRef.current || renderer.current !== instance) {
+					return;
+				}
+				setBasemapStatus("idle");
+				reportActiveBasemap(kind);
 			} catch {
-				if (renderer.current !== instance) return;
+				if (seq !== basemapSeqRef.current || renderer.current !== instance) {
+					return;
+				}
 				// The style never arrived: fall down the basemap chain without erroring.
 				if (fallBackToLocal(kind)) return;
 				setBasemapStatus("failed");
+				reportActiveBasemap("local");
 			}
 		},
-		[fallBackToLocal],
+		[fallBackToLocal, reportActiveBasemap, vietmapAvailable],
 	);
 
 	useEffect(() => {
 		if (status !== "ready") return;
-		void applyBasemap(basemap, mapMode);
-	}, [applyBasemap, basemap, mapMode, status]);
+		void basemapRetryCount;
+		void applyBasemap(basemap, effectiveMode);
+	}, [applyBasemap, basemap, basemapRetryCount, effectiveMode, status]);
 
 	const format = useMemo(() => {
 		const numbers = new Intl.NumberFormat(locale === "vi" ? "vi-VN" : "en-US", {
@@ -836,8 +1061,19 @@ export function HueMap({
 	}, [locale]);
 
 	// Quick facts come from the source features, not a second derived store.
+	// §3.2 Deduplicate hover tooltip when detail panel is open for the same object.
+	const hoverMatchesSelected = Boolean(
+		detailPanelOpen &&
+			selection &&
+			hover &&
+			selection.dataset === hover.dataset &&
+			hover.id !== "" &&
+			(String(selection.feature.properties?.id ?? "") === hover.id ||
+				(selection.dataset === "wards" &&
+					String(selection.feature.properties?.code ?? "") === hover.id)),
+	);
 	const facts = useMemo(() => {
-		if (!hover) return null;
+		if (!hover || hoverMatchesSelected) return null;
 		const feature = wemapFindFeature(data, "wards", hover.id);
 		if (!feature) return null;
 		const detail = wardDetail(feature, data);
@@ -848,7 +1084,17 @@ export function HueMap({
 				? detail.population / detail.areaKm2
 				: null;
 		return { ...detail, density };
-	}, [hover, data]);
+	}, [hover, hoverMatchesSelected, data]);
+
+	// Dismiss hover tooltip cleanly on Escape.
+	useEffect(() => {
+		if (!hover) return;
+		const onDocKeyDown = (event: KeyboardEvent) => {
+			if (event.key === "Escape") setHover(null);
+		};
+		document.addEventListener("keydown", onDocKeyDown);
+		return () => document.removeEventListener("keydown", onDocKeyDown);
+	}, [hover]);
 
 	// Each choice names its own source feature, so the list never invents a point.
 	const names = useMemo(() => wardNames(data), [data]);
@@ -860,6 +1106,32 @@ export function HueMap({
 		}));
 		return hits.every((choice) => choice.feature) ? hits : null;
 	}, [overlap, overlapScope, data]);
+
+	// Close co-located establishments picker on outside click or Escape.
+	useEffect(() => {
+		if (!choices) return;
+		const onPointerDown = (event: PointerEvent) => {
+			const target = event.target as Node | null;
+			if (
+				target &&
+				frame.current?.contains(target) &&
+				!overlapRef.current?.contains(target)
+			) {
+				setOverlap(null);
+			}
+		};
+		const onDocKeyDown = (event: KeyboardEvent) => {
+			if (event.key === "Escape") {
+				setOverlap(null);
+			}
+		};
+		document.addEventListener("pointerdown", onPointerDown);
+		document.addEventListener("keydown", onDocKeyDown);
+		return () => {
+			document.removeEventListener("pointerdown", onPointerDown);
+			document.removeEventListener("keydown", onDocKeyDown);
+		};
+	}, [choices]);
 
 	const choose = (choice: Selection) => {
 		setOverlap(null);
@@ -896,6 +1168,10 @@ export function HueMap({
 				setOverlap(null);
 				return;
 			}
+			if (hover) {
+				setHover(null);
+				return;
+			}
 			onSelectRef.current(null);
 		}
 	};
@@ -921,8 +1197,17 @@ export function HueMap({
 			locale,
 			engine,
 			// The footer stays visible even when a sheet or toolbox hides the mode strip.
-			wemapBasemap: basemap === "wemap" && basemapStatus === "idle",
-			vietmapBasemap: basemap === "vietmap" && basemapStatus === "idle",
+			// Never claim an online basemap succeeded if the canvas failed or fell back.
+			wemapBasemap:
+				status === "ready" &&
+				activeBasemap === "wemap" &&
+				basemap === "wemap" &&
+				basemapStatus === "idle",
+			vietmapBasemap:
+				status === "ready" &&
+				activeBasemap === "vietmap" &&
+				basemap === "vietmap" &&
+				basemapStatus === "idle",
 			pmtilesBuildings: pmtilesStatus === "pmtiles",
 			googleMaps: googleActive,
 		}),
@@ -938,6 +1223,8 @@ export function HueMap({
 			data-map-engine={engine}
 			data-map-basemap={basemap}
 			data-map-provider={googleActive ? "google" : basemap}
+			data-pinned-point={selectedPoint ? "true" : undefined}
+			data-unpin-ready={onUnpinPoint ? "true" : undefined}
 			style={{
 				position: "relative",
 				display: "flex",
@@ -975,59 +1262,112 @@ export function HueMap({
 				<button
 					type="button"
 					aria-pressed={labels}
-					aria-label={text.labelsToggle}
-					onClick={() => setLabels(!labels)}
+					aria-label={
+						activeBasemap === "vietmap"
+							? sharedCopy.labels.toggleAria
+							: text.labelsToggle
+					}
+					title={
+						activeBasemap === "vietmap"
+							? sharedCopy.labels.overlayNote
+							: undefined
+					}
+					onClick={toggleLabels}
 				>
-					{labels ? text.labelsOn : text.labelsOff}
+					{activeBasemap === "vietmap"
+						? labels
+							? sharedCopy.labels.on
+							: sharedCopy.labels.off
+						: labels
+							? text.labelsOn
+							: text.labelsOff}
 				</button>
-				<button
-					type="button"
-					aria-pressed={basemap === "wemap" && basemapStatus !== "failed"}
-					aria-label={text.basemapToggle}
-					disabled={status === "loading" || googleOn}
-					onClick={() => {
-						if (basemap === "wemap") {
-							setFellBack(false);
-							setFallbackFrom(null);
-							setBasemapStatus("idle");
-							setBasemap("local");
-							return;
+				{unifiedBasemapMenu ? (
+					<UnifiedBasemapMenu
+						online={onlineBasemap}
+						vietmapAvailable={vietmapAvailable}
+						localAvailable
+						basemap={basemap}
+						activeSource={basemapStatus === "loading" ? basemap : activeBasemap}
+						loading={status === "loading" || basemapStatus === "loading"}
+						fallbackReason={fellBack ? basemapText.fallback : null}
+						onChange={selectBasemapSource}
+						onRetry={
+							fellBack
+								? fallbackFrom === "vietmap"
+									? retryVietmap
+									: retryWemap
+								: undefined
 						}
-						retryWemap();
-					}}
-				>
-					{hybrid
-						? engine === "maplibre"
-							? text.switchToWemap
-							: text.switchToLocal
-						: basemap === "wemap" && basemapStatus !== "failed"
-							? text.basemapWemap
-							: text.basemapLocal}
-				</button>
-				{vietmapAvailable && hybrid ? (
-					<button
-						type="button"
-						aria-pressed={basemap === "vietmap" && basemapStatus !== "failed"}
-						aria-label={text.vietmapToggle}
-						disabled={status === "loading" || googleOn}
-						onClick={() => {
-							if (basemap === "vietmap") {
-								setFellBack(false);
-								setFallbackFrom(null);
-								if (onlineBasemap) {
-									retryWemap();
-								} else {
+						vietmapPurpose={vietmapPurpose}
+						onVietmapPurposeChange={onVietmapPurposeChange}
+						onResetDefaults={onResetDisplayDefaults}
+						customInOriginal={displayPolicy?.customInOriginal}
+						temporaryLightOverride={displayPolicy?.temporaryLightOverride}
+						disabled={
+							status === "loading" ||
+							status === "unsupported" ||
+							status === "error" ||
+							googleOn
+						}
+						mapError={status === "unsupported" || status === "error"}
+					/>
+				) : (
+					<>
+						<button
+							type="button"
+							aria-pressed={basemap === "wemap" && basemapStatus !== "failed"}
+							aria-label={text.basemapToggle}
+							disabled={status === "loading" || googleOn}
+							onClick={() => {
+								if (basemap === "wemap") {
+									basemapSeqRef.current += 1;
+									setFellBack(false);
+									setFallbackFrom(null);
 									setBasemapStatus("idle");
 									setBasemap("local");
+									return;
 								}
-								return;
-							}
-							retryVietmap();
-						}}
-					>
-						{text.switchToVietmap}
-					</button>
-				) : null}
+								retryWemap();
+							}}
+						>
+							{hybrid
+								? engine === "maplibre"
+									? text.switchToWemap
+									: text.switchToLocal
+								: basemap === "wemap" && basemapStatus !== "failed"
+									? text.basemapWemap
+									: text.basemapLocal}
+						</button>
+						{vietmapAvailable && hybrid ? (
+							<button
+								type="button"
+								aria-pressed={
+									basemap === "vietmap" && basemapStatus !== "failed"
+								}
+								aria-label={text.vietmapToggle}
+								disabled={status === "loading" || googleOn}
+								onClick={() => {
+									if (basemap === "vietmap") {
+										basemapSeqRef.current += 1;
+										setFellBack(false);
+										setFallbackFrom(null);
+										if (onlineBasemap) {
+											retryWemap();
+										} else {
+											setBasemapStatus("idle");
+											setBasemap("local");
+										}
+										return;
+									}
+									retryVietmap();
+								}}
+							>
+								{text.switchToVietmap}
+							</button>
+						) : null}
+					</>
+				)}
 				{/* Spec §2.3: the browser's own fullscreen, in the corner cluster. */}
 				<button
 					type="button"
@@ -1080,14 +1420,16 @@ export function HueMap({
 				{showModes && !googleOn ? (
 					<HueMapModes
 						footerCredit
-						mode={mapMode}
+						mode={effectiveMode}
+						basemap={activeBasemap}
+						temporaryLightOverride={displayPolicy?.temporaryLightOverride}
 						onModeChange={changeMapMode}
-						local={basemap === "local" || basemapStatus !== "idle"}
+						local={activeBasemap === "local" || basemapStatus !== "idle"}
 						localBuildings={engine === "maplibre"}
 						basemapStatus={
 							// Only 3D has something to explain when the vector is missing, so
 							// the strip stays compact in the other modes.
-							mapMode === "3d" && basemapStatus !== "idle"
+							effectiveMode === "3d" && basemapStatus !== "idle"
 								? basemapStatus
 								: undefined
 						}
@@ -1134,7 +1476,9 @@ export function HueMap({
 			) : null}
 			{choices && status === "ready" ? (
 				<div
+					ref={overlapRef}
 					role="group"
+					className="hue-overlap-picker"
 					aria-label={text.overlapTitle}
 					data-map-overlap={choices.length}
 					style={{
@@ -1162,6 +1506,7 @@ export function HueMap({
 						</button>
 					</div>
 					<ul
+						className="hue-overlap-picker-list"
 						style={{
 							listStyle: "none",
 							margin: "0.25rem 0 0",
@@ -1288,7 +1633,7 @@ export function HueMap({
 							onClick={() =>
 								void applyBasemap(
 									basemap === "vietmap" ? "vietmap" : "wemap",
-									mapMode,
+									effectiveMode,
 								)
 							}
 						>

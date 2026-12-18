@@ -14,8 +14,23 @@ import {
 	loadHueBasemap,
 	loadVietmapBasemap,
 } from "./hue-basemap";
+import {
+	type HueDisplayPolicyResult,
+	LEGACY_SELECTION_OUTLINE_COLOR,
+	LEGACY_SELECTION_OUTLINE_WIDTH,
+} from "./hue-display-policy";
+import {
+	HUE_ICON_SPECS,
+	type HueSvgImageTarget,
+	mapCategoryToIconKey,
+	registerHueMapIcons,
+} from "./hue-map-icons";
 import { hueWardExtrusionFeatures } from "./hue-map-modes";
-import { hueLocalContextLayerIds, installLocalContext } from "./local-context";
+import {
+	applyLocalContextDisplayPolicy,
+	hueLocalContextLayerIds,
+	installLocalContext,
+} from "./local-context";
 import {
 	featuredLandmarkIds,
 	mapCompanyIconExpression,
@@ -35,6 +50,7 @@ import {
 	type Selection,
 } from "./model";
 import {
+	applyPmtilesDisplayPolicy,
 	extractHouseNumberFeatureCollection,
 	hueDetailLayerIds,
 	hueHouseNumberLayerSpec,
@@ -636,6 +652,10 @@ export function evaluateBasemapError(
 	state: HueBasemapErrorState,
 	error?: HueBasemapErrorInfo,
 ): { nextState: HueBasemapErrorState; tearDown: boolean } {
+	// HTTP 204 No Content is a normal empty tile outside coverage, never a failure.
+	if (error?.status === 204) {
+		return { nextState: state, tearDown: false };
+	}
 	if (isFatalBasemapError(error)) {
 		return {
 			nextState: { tilesLoaded: false, consecutiveTileErrors: 0 },
@@ -1347,6 +1367,23 @@ export function wemapLayers(
 				"circle-stroke-width": 2,
 			},
 		},
+		// §4.2 standardized 38×38 selected teardrop pin for VIETMAP display policy;
+		// hidden by default so WeMap/Local/study tabs keep the legacy circle + halo.
+		{
+			id: "hue-selected-point-pin",
+			type: "symbol",
+			source: selectionSource,
+			filter: wemapGeometryFilter("Point"),
+			layout: {
+				visibility: "none",
+				"icon-image": HUE_ICON_SPECS["map-pin"].id,
+				"icon-size": 1,
+				"icon-anchor": "bottom",
+				"icon-allow-overlap": true,
+				"icon-ignore-placement": true,
+				"symbol-sort-key": 1,
+			},
+		},
 	];
 }
 
@@ -1559,6 +1596,1089 @@ export function wemapLayerVisibility(
 		"hue-companies-cluster-count": visible.companies && labelsOn,
 		"hue-companies-pin": visible.companies,
 		"hue-selected-wards-line": visible.wards,
+	};
+}
+
+/* ------------------------------------------- VIETMAP Display Policy (§2-4) */
+
+/** Regular font stack used on VIETMAP light/explore for clean Vietnamese diacritics. */
+export const HUE_VIETMAP_LABEL_FONT = ["Arial"] as const;
+/** Legacy bold font stack restored on WeMap / Local / study tabs. */
+export const HUE_LEGACY_LABEL_FONT = ["Arial Bold"] as const;
+
+export const HUE_VIETMAP_LABEL_HALO_WIDTH = 1.2;
+export const HUE_LEGACY_LABEL_HALO_WIDTH = 2.4;
+export const HUE_VIETMAP_LABEL_COLOR = "#334155";
+export const HUE_VIETMAP_DARK_LABEL_COLOR = "#e2e8f0";
+export const HUE_VIETMAP_DARK_HALO_COLOR = "#0f172a";
+export const HUE_VIETMAP_LABEL_MAX_WIDTH = 10;
+
+/**
+ * MapLibre GL `symbol-sort-key` ordering: LOWER values render FIRST and win
+ * collision detection over higher values.
+ */
+export const HUE_SYMBOL_SORT_PRIORITY = {
+	selected: 1,
+	searchMatch: 2,
+	featuredLandmark: 3,
+	matchingIndustry: 4,
+	otherPoi: 5,
+	sampleCompany: 6,
+} as const;
+
+/** Baseline OSM kinds mapped to §4.2 circular SVG category icons on VIETMAP. */
+const VIETMAP_BASE_ICON_KINDS: readonly string[] = [
+	// Coffee
+	"cafe",
+	"coffee",
+	"tea",
+	"coffee_shop",
+	"bubble_tea",
+	// Restaurant / Food
+	"restaurant",
+	"fast_food",
+	"food_court",
+	"bar",
+	"pub",
+	"biergarten",
+	"bakery",
+	"ice_cream",
+	"beverages",
+	"confectionery",
+	"pastry",
+	// Hotel / Lodging
+	"hotel",
+	"guest_house",
+	"hostel",
+	"motel",
+	"resort",
+	"apartment",
+	"chalet",
+	"homestay",
+	// Heritage / Tourism / Culture
+	"attraction",
+	"viewpoint",
+	"view",
+	"information",
+	"ticket",
+	"artwork",
+	"travel_agency",
+	"lighthouse",
+	"museum",
+	"gallery",
+	"theatre",
+	"arts_centre",
+	"memorial",
+	"monument",
+	"ceremonial_gate",
+	"obelisk",
+	"stupa",
+	"place_of_worship",
+	"monastery",
+	"grave_yard",
+	"shrine",
+	"temple",
+	"pagoda",
+	"palace",
+	"citadel",
+	"tomb",
+	"historic",
+	// Education
+	"school",
+	"university",
+	"college",
+	"kindergarten",
+	"library",
+	"language_school",
+	"driver_training",
+	"research_institute",
+	"academy",
+	// Health
+	"hospital",
+	"pharmacy",
+	"clinic",
+	"doctors",
+	"dentist",
+	"veterinary",
+	"herbalist",
+	"medical",
+];
+
+/**
+ * Safely registers all §4.2 standardized SVG map icons on a MapLibre/WeMap
+ * instance. Idempotent and guarded against missing/headless DOM in unit tests.
+ */
+export async function registerHueMapIconsSafe(
+	map: Partial<HueSvgImageTarget> | null | undefined,
+): Promise<number> {
+	if (!map || typeof map.addImage !== "function") return 0;
+	if (typeof Image === "undefined") return 0;
+	try {
+		return await registerHueMapIcons(map as HueSvgImageTarget);
+	} catch {
+		return 0;
+	}
+}
+
+/**
+ * MapLibre `icon-image` expression mapping OSM POI / company kinds to the 7
+ * standardized §4.2 circular 24×24 SVG icons (`hue-icon-*`), with
+ * `hue-icon-building-2` as the fallback.
+ */
+export function hueVietmapIconExpression(
+	kinds: readonly string[] = [],
+	dataset: "pois" | "companies" = "pois",
+): WemapExpression {
+	const fallback = HUE_ICON_SPECS["building-2"].id;
+	const pairs = new Map<string, string>();
+	for (const kind of VIETMAP_BASE_ICON_KINDS) {
+		const key = mapCategoryToIconKey(kind, dataset);
+		const iconId = HUE_ICON_SPECS[key].id;
+		if (iconId !== fallback) pairs.set(kind, iconId);
+	}
+	for (const raw of kinds) {
+		const kind = raw.trim();
+		if (!kind) continue;
+		const key = mapCategoryToIconKey(kind, dataset);
+		const iconId = HUE_ICON_SPECS[key].id;
+		if (iconId !== fallback) pairs.set(kind, iconId);
+	}
+	if (pairs.size === 0) return ["literal", fallback];
+	const expression: unknown[] = ["match", ["get", "kind"]];
+	for (const [kind, iconId] of pairs) expression.push(kind, iconId);
+	expression.push(fallback);
+	return expression;
+}
+
+/**
+ * MapLibre `symbol-sort-key` priority expression for VIETMAP (lower = higher
+ * priority):
+ * 1. Selected feature
+ * 2. Search match
+ * 3. Major landmark / featured
+ * 4. Matching industry filter
+ * 5. Other POI
+ * 6. Sample company
+ */
+export function hueVietmapSymbolSortKey(
+	dataset: "pois" | "companies",
+	options: {
+		selectedId?: string | null;
+		selectedDataset?: Dataset | null;
+		searchMatchIds?: readonly string[];
+		filteredIndustryKinds?: readonly string[];
+	} = {},
+): WemapExpression {
+	const branches: unknown[] = ["case"];
+	const selectedId = (options.selectedId ?? "").trim();
+	if (
+		selectedId &&
+		(!options.selectedDataset || options.selectedDataset === dataset)
+	) {
+		branches.push(
+			["==", ["get", "id"], selectedId],
+			HUE_SYMBOL_SORT_PRIORITY.selected,
+		);
+	}
+	const searchIds = (options.searchMatchIds ?? []).filter(Boolean);
+	if (searchIds.length > 0) {
+		branches.push(
+			["in", ["get", "id"], ["literal", searchIds]],
+			HUE_SYMBOL_SORT_PRIORITY.searchMatch,
+		);
+	}
+	if (dataset === "pois") {
+		branches.push(
+			["in", ["get", "id"], ["literal", [...featuredLandmarkIds]]],
+			HUE_SYMBOL_SORT_PRIORITY.featuredLandmark,
+		);
+		const industryKinds = (options.filteredIndustryKinds ?? []).filter(Boolean);
+		if (industryKinds.length > 0) {
+			branches.push(
+				["in", ["get", "kind"], ["literal", industryKinds]],
+				HUE_SYMBOL_SORT_PRIORITY.matchingIndustry,
+			);
+		}
+		branches.push(HUE_SYMBOL_SORT_PRIORITY.otherPoi);
+	} else {
+		const industryKinds = (options.filteredIndustryKinds ?? []).filter(Boolean);
+		if (industryKinds.length > 0) {
+			branches.push(
+				["in", ["get", "kind"], ["literal", industryKinds]],
+				HUE_SYMBOL_SORT_PRIORITY.matchingIndustry,
+			);
+		}
+		branches.push(HUE_SYMBOL_SORT_PRIORITY.sampleCompany);
+	}
+	// MapLibre rejects a `case` expression with zero condition pairs.
+	if (branches.length === 2) {
+		return ["literal", branches[1]];
+	}
+	return branches;
+}
+
+/** Excludes a currently selected POI ID from the base POI pin layer (zero duplicate marker). */
+export function wemapPinFilterWithExclude(
+	excludeId?: string | null,
+): WemapExpression {
+	const id = (excludeId ?? "").trim();
+	const base = wemapPinFilter();
+	if (!id) return base;
+	return [...base, ["!=", ["get", "id"], id]];
+}
+
+/** Excludes a currently selected POI ID from the featured landmark pin layer. */
+export function wemapFeaturedFilterWithExclude(
+	excludeId?: string | null,
+): WemapExpression {
+	const id = (excludeId ?? "").trim();
+	const base = wemapFeaturedFilter();
+	if (!id) return base;
+	return [...base, ["!=", ["get", "id"], id]];
+}
+
+/** Excludes a currently selected POI ID from the clustered POI leaf pin layer. */
+export function wemapClusterPinFilterWithExclude(
+	excludeId?: string | null,
+): WemapExpression {
+	return [
+		"all",
+		wemapClusterLeafFilter(),
+		wemapPinFilterWithExclude(excludeId),
+	];
+}
+
+/** Excludes a currently selected company ID from the company pin layer. */
+export function wemapCompanyPinFilterWithExclude(
+	excludeId?: string | null,
+): WemapExpression {
+	const id = (excludeId ?? "").trim();
+	const leaf = wemapClusterLeafFilter();
+	if (!id) return leaf;
+	return ["all", leaf, ["!=", ["get", "id"], id]];
+}
+
+/** Minimal MapLibre-compatible target for `applyHueDisplayPolicy` (works with real maps & mocks). */
+export type HueDisplayPolicyMapTarget = {
+	getLayer?(id: string): unknown;
+	getSource?(id: string): unknown;
+	getZoom?(): number;
+	hasImage?(id: string): boolean;
+	addImage?(
+		id: string,
+		image: HTMLImageElement,
+		options?: { pixelRatio?: number },
+	): void;
+	setLayoutProperty(layerId: string, name: string, value: unknown): void;
+	setPaintProperty(layerId: string, name: string, value: unknown): void;
+	setFilter(layerId: string, filter?: unknown): void;
+};
+
+export type ApplyHueDisplayPolicyOptions = {
+	/** Active point mode (`"points" | "clusters" | "heat"`). Defaults to `"points"`. */
+	pointMode?: PointMode;
+	/** Global labels toggle. Defaults to `true`. */
+	labelsOn?: boolean;
+	/** Currently selected feature ID (deduplicated from base pin/label layers). */
+	selectedId?: string | null;
+	/** Dataset of the currently selected feature. */
+	selectedDataset?: Dataset | null;
+	/** Currently selected road ID (highlighted even when OSM roads layer is off). */
+	selectedRoadId?: string | null;
+	/** Convenience flag when dark style is active (overridden by `basemapMode`). */
+	dark?: boolean;
+	/** Feature IDs matching an active search query (priority tier 2). */
+	searchMatchIds?: readonly string[];
+	/** OSM kinds matching an active industry filter (priority tier 4). */
+	filteredIndustryKinds?: readonly string[];
+	/** Loaded POI OSM kinds for `icon-image` match expressions. */
+	poiKinds?: readonly string[];
+	/** True when an industry/category filter is actively narrowed. */
+	hasActiveIndustryFilter?: boolean;
+	/** True when a search query is actively filtering points. */
+	hasActiveSearchQuery?: boolean;
+	/** Explicit basemap mode override when restoring legacy styles. */
+	basemapMode?: HueMapMode;
+	/** Whether an online basemap style (WeMap/VIETMAP) is currently mounted. */
+	hasBasemapStyle?: boolean;
+	/** Raster layer IDs to reset with `policy.rasterPaint` when neutral. */
+	rasterLayerIds?: readonly string[];
+	/** Requested ward opacity used when restoring non-VIETMAP legacy paint. */
+	legacyWardOpacity?: number;
+};
+
+/**
+ * Pure zoom-progressive layer visibility map for VIETMAP (§4.1), driven by
+ * `policy.poiZoomTier` without mutating any analytical counts in `data`.
+ */
+export function hueVietmapLayerVisibility(
+	policy: HueDisplayPolicyResult,
+	options: {
+		pointMode?: PointMode;
+		labelsOn?: boolean;
+		hasActiveSearchQuery?: boolean;
+		hasActiveIndustryFilter?: boolean;
+		selectedDataset?: Dataset | null;
+	} = {},
+): Record<string, boolean> {
+	const pointMode = options.pointMode ?? "points";
+	const labelsOn = options.labelsOn ?? true;
+	const prioritized =
+		Boolean(options.hasActiveSearchQuery) ||
+		Boolean(options.hasActiveIndustryFilter);
+	const tier = policy.poiZoomTier;
+
+	const dots = policy.showPois && pointMode !== "heat";
+	const clustered = dots && pointMode === "clusters";
+	const unclustered = dots && !clustered;
+	const showCompanies = policy.showCompanies;
+
+	// Zoom-progressive gates (§4.1):
+	// - overview (z8-10): only major landmarks / selected
+	// - clusters-landmarks (z11-12): clusters + major landmarks
+	// - filtered-clusters (z13-14): filtered clusters, prioritizing searched/filtered group
+	// - street-selective (z15-16): street clarity first, selective icons, suppress generic company labels
+	// - detail (z17-18): nearby/selected labels + verified details
+	const showSecondaryPoiPins =
+		unclustered &&
+		(tier === "filtered-clusters" ||
+			tier === "street-selective" ||
+			tier === "detail" ||
+			(tier === "clusters-landmarks" && prioritized));
+	const showPoiClusterBubbles = clustered && tier !== "overview";
+	const showPoiClusterLeaves =
+		clustered &&
+		(tier === "filtered-clusters" ||
+			tier === "street-selective" ||
+			tier === "detail");
+	const showFeaturedLabels =
+		dots &&
+		labelsOn &&
+		(tier === "filtered-clusters" ||
+			tier === "street-selective" ||
+			tier === "detail");
+	const showSecondaryLabels =
+		dots &&
+		labelsOn &&
+		(tier === "street-selective" ||
+			tier === "detail" ||
+			(tier === "filtered-clusters" && prioritized));
+
+	const showCompanyClusters =
+		showCompanies &&
+		(tier === "filtered-clusters" ||
+			tier === "street-selective" ||
+			tier === "detail");
+	const showCompanyPins =
+		showCompanies &&
+		(tier === "street-selective" ||
+			tier === "detail" ||
+			(tier === "filtered-clusters" && prioritized));
+	const showCompanyLabels =
+		showCompanies &&
+		labelsOn &&
+		(tier === "detail" ||
+			(tier === "street-selective" &&
+				(prioritized || options.selectedDataset === "companies")));
+
+	const showWardFill =
+		policy.effectiveVisible.population && policy.wardFillOpacity > 0;
+	const showWardLine = policy.effectiveVisible.wards;
+	const showWardLabel = policy.effectiveVisible.wards && labelsOn;
+
+	return {
+		"hue-wards-fill": showWardFill,
+		// Always stays interactive when wards data exists so clicking a ward works
+		// even when wardFillOpacity === 0 or in original mode.
+		"hue-wards-hit": policy.wardHitLayerInteractive,
+		"hue-wards-line": showWardLine,
+		"hue-wards-label": showWardLabel,
+		"hue-city-line": policy.effectiveVisible.city,
+		"hue-roads-casing": policy.showOsmRoads,
+		"hue-roads-thoroughfare": policy.showOsmRoads,
+		"hue-roads-street": policy.showOsmRoads,
+		"hue-roads-alley": policy.showOsmRoads,
+		"hue-roads-label": false,
+		"hue-pois-pin": showSecondaryPoiPins,
+		"hue-pois-pin-featured": dots,
+		"hue-pois-name": unclustered && showSecondaryLabels,
+		"hue-pois-featured-name": unclustered && showFeaturedLabels,
+		"hue-pois-cluster-circle": showPoiClusterBubbles,
+		"hue-pois-cluster-count": showPoiClusterBubbles,
+		"hue-pois-cluster-pin": showPoiClusterLeaves,
+		"hue-pois-cluster-name": clustered && showSecondaryLabels,
+		"hue-pois-featured-cluster-name": clustered && showFeaturedLabels,
+		"hue-companies-cluster-circle": showCompanyClusters,
+		"hue-companies-cluster-count": showCompanyClusters && labelsOn,
+		"hue-companies-pin": showCompanyPins,
+		"hue-companies-name": showCompanyLabels,
+		"hue-selected-wards-line": showWardLine,
+	};
+}
+
+/** Queryable hit layers aligned with the active display policy. */
+export function huePolicyHitLayers(
+	policy: HueDisplayPolicyResult,
+	pointMode: PointMode = "points",
+	labelsOn = true,
+	options: {
+		hasActiveSearchQuery?: boolean;
+		hasActiveIndustryFilter?: boolean;
+		selectedDataset?: Dataset | null;
+	} = {},
+): string[] {
+	const shown = policy.policyActive
+		? hueVietmapLayerVisibility(policy, {
+				pointMode,
+				labelsOn,
+				...options,
+			})
+		: wemapLayerVisibility(policy.effectiveVisible, labelsOn, pointMode);
+	return Object.keys(wemapLayerDatasets()).filter((id) => shown[id] === true);
+}
+
+/**
+ * Applies a resolved `HueDisplayPolicyResult` in-place to existing MapLibre
+ * layers using `setLayoutProperty`, `setPaintProperty`, and `setFilter` —
+ * NEVER recreating the map.
+ *
+ * Handles both `policy.policyActive === true` (VIETMAP on `/hue`) and
+ * `policy.policyActive === false` (WeMap / Local / study tabs, cleanly
+ * restoring all legacy colors, opacities, typography, sprites, roads, and
+ * labels with zero leftover VIETMAP overrides).
+ */
+export function applyHueDisplayPolicy(
+	map: HueDisplayPolicyMapTarget,
+	policy: HueDisplayPolicyResult,
+	options: ApplyHueDisplayPolicyOptions = {},
+): void {
+	const pointMode = options.pointMode ?? "points";
+	const labelsOn = options.labelsOn ?? true;
+	const mode =
+		options.basemapMode ??
+		(options.dark === true ? "dark" : policy.effectiveStyle);
+	const selectedId = (options.selectedId ?? "").trim();
+	const selectedDataset = options.selectedDataset ?? null;
+	const hasSelection = Boolean(selectedId) || selectedDataset !== null;
+	const poiKinds = options.poiKinds ?? [];
+	const excludePoiId = selectedDataset === "pois" ? selectedId : "";
+	const excludeCompanyId = selectedDataset === "companies" ? selectedId : "";
+	const hasActiveIndustryFilter =
+		options.hasActiveIndustryFilter ??
+		(options.filteredIndustryKinds?.length ?? 0) > 0;
+	const hasActiveSearchQuery =
+		options.hasActiveSearchQuery ?? (options.searchMatchIds?.length ?? 0) > 0;
+
+	const hasLayer = (id: string): boolean =>
+		typeof map.getLayer === "function" ? Boolean(map.getLayer(id)) : true;
+	const setLayout = (id: string, prop: string, value: unknown) => {
+		if (hasLayer(id)) map.setLayoutProperty(id, prop, value);
+	};
+	const setPaint = (id: string, prop: string, value: unknown) => {
+		if (hasLayer(id)) map.setPaintProperty(id, prop, value);
+	};
+	const setFilter = (id: string, filter: unknown) => {
+		if (hasLayer(id)) map.setFilter(id, filter);
+	};
+
+	// Always propagate policy to local context & PMTiles modules so late-loading
+	// layers never pop back visible on VIETMAP and cleanly restore on Local/WeMap.
+	const surfaceFillsVisible = policy.policyActive
+		? false
+		: hueLocalSurfaceFillsVisible(
+				policy.activeBasemap,
+				options.hasBasemapStyle ?? policy.activeBasemap !== "local",
+			);
+	applyLocalContextDisplayPolicy(map, policy, {
+		labelsOn,
+		surfaceFillsVisible,
+	});
+	applyPmtilesDisplayPolicy(map, policy, {
+		labelsOn,
+		surfaceFillsVisible,
+	});
+
+	// Apply explicit neutral raster paint when VIETMAP is in light/original/3d.
+	if (policy.policyActive && policy.rasterPaint && options.rasterLayerIds) {
+		for (const rasterId of options.rasterLayerIds) {
+			for (const [prop, val] of Object.entries(policy.rasterPaint)) {
+				setPaint(rasterId, prop, val);
+			}
+		}
+	}
+
+	// Ensure §4.2 SVG icons are registered when VIETMAP policy is active (guarded
+	// cleanly against headless/node runtimes where Image is unavailable).
+	if (policy.policyActive && !map.hasImage?.(HUE_ICON_SPECS["map-pin"].id)) {
+		void registerHueMapIconsSafe(map);
+	}
+
+	// Pin & label deduplication: selected POI/company ID is excluded from base
+	// pin and label layers so `hue-selected-point-pin` / popup never doubles it.
+	setFilter("hue-pois-pin", wemapPinFilterWithExclude(excludePoiId));
+	setFilter(
+		"hue-pois-pin-featured",
+		wemapFeaturedFilterWithExclude(excludePoiId),
+	);
+	setFilter(
+		"hue-pois-cluster-pin",
+		wemapClusterPinFilterWithExclude(excludePoiId),
+	);
+	setFilter(
+		"hue-companies-pin",
+		wemapCompanyPinFilterWithExclude(excludeCompanyId),
+	);
+	for (const id of [
+		"hue-pois-name",
+		"hue-pois-featured-name",
+		"hue-pois-cluster-name",
+		"hue-pois-featured-cluster-name",
+	]) {
+		setFilter(id, wemapSelectionLabelFilter(id, excludePoiId));
+	}
+	setFilter(
+		"hue-companies-name",
+		wemapSelectionLabelFilter("hue-companies-name", excludeCompanyId),
+	);
+
+	if (policy.policyActive) {
+		const isDark = mode === "dark";
+		const labelColor = isDark
+			? HUE_VIETMAP_DARK_LABEL_COLOR
+			: HUE_VIETMAP_LABEL_COLOR;
+		const haloColor = isDark ? HUE_VIETMAP_DARK_HALO_COLOR : "#ffffff";
+
+		const visibility = hueVietmapLayerVisibility(policy, {
+			pointMode,
+			labelsOn,
+			hasActiveSearchQuery,
+			hasActiveIndustryFilter,
+			selectedDataset,
+		});
+		for (const [id, shown] of Object.entries(visibility)) {
+			setLayout(id, "visibility", shown ? "visible" : "none");
+		}
+
+		// Ward fill & hit target (§2.3)
+		setPaint("hue-wards-fill", "fill-color", wemapFillColorExpression(mode));
+		setPaint("hue-wards-fill", "fill-opacity", policy.wardFillOpacity);
+		setPaint("hue-wards-hit", "fill-opacity", 0);
+
+		// Ward & city boundaries (§2.3)
+		const subtleWardOutline =
+			policy.purpose === "explore" || policy.purpose === "original";
+		setPaint("hue-wards-line", "line-color", wemapWardLineColor(mode));
+		setPaint("hue-wards-line", "line-opacity", subtleWardOutline ? 0.45 : 0.8);
+		setPaint(
+			"hue-wards-line",
+			"line-width",
+			subtleWardOutline ? 1 : wemapWardLineWidth(mode),
+		);
+		setPaint("hue-city-line", "line-color", wemapCityLineColor(mode));
+		setPaint("hue-city-line", "line-opacity", wemapCityLineOpacity(mode));
+
+		// Selection highlight (§2.2–2.3)
+		setPaint("hue-selected-fill", "fill-color", policy.selectionOutlineColor);
+		setPaint("hue-selected-fill", "fill-opacity", policy.selectionFillOpacity);
+		setLayout(
+			"hue-selected-fill",
+			"visibility",
+			policy.selectionFillOpacity > 0 ? "visible" : "none",
+		);
+		const showSelectionOutline = policy.purpose !== "original" || hasSelection;
+		setPaint(
+			"hue-selected-outline",
+			"line-color",
+			policy.selectionOutlineColor,
+		);
+		setPaint(
+			"hue-selected-outline",
+			"line-width",
+			policy.selectionOutlineWidth,
+		);
+		setLayout(
+			"hue-selected-outline",
+			"visibility",
+			showSelectionOutline ? "visible" : "none",
+		);
+		setPaint(
+			"hue-selected-wards-line",
+			"line-color",
+			policy.selectionOutlineColor,
+		);
+		setPaint(
+			"hue-selected-wards-line",
+			"line-width",
+			policy.selectionOutlineWidth,
+		);
+		setLayout(
+			"hue-selected-wards-line",
+			"visibility",
+			policy.effectiveVisible.wards ||
+				(policy.purpose === "original" && selectedDataset === "wards")
+				? "visible"
+				: "none",
+		);
+		// Selected road stays highlighted even when OSM road overlay is off!
+		const showSelectedRoadLine =
+			policy.highlightSelectedRoad ||
+			selectedDataset === "roads" ||
+			Boolean(options.selectedRoadId) ||
+			policy.purpose !== "original";
+		setPaint("hue-selected-line", "line-color", policy.selectionOutlineColor);
+		setPaint("hue-selected-line", "line-width", wemapSelectedLineWidth);
+		setLayout(
+			"hue-selected-line",
+			"visibility",
+			showSelectedRoadLine ? "visible" : "none",
+		);
+
+		// Standardized 38×38 `#0F766E` teardrop pin for selected point (§4.2)
+		setLayout(
+			"hue-selected-point-pin",
+			"visibility",
+			showSelectionOutline ? "visible" : "none",
+		);
+		setLayout(
+			"hue-selected-point-pin",
+			"icon-image",
+			HUE_ICON_SPECS["map-pin"].id,
+		);
+		setLayout("hue-selected-point-pin", "icon-anchor", "bottom");
+		setLayout("hue-selected-point-pin", "icon-size", 1);
+		setLayout(
+			"hue-selected-point-pin",
+			"symbol-sort-key",
+			HUE_SYMBOL_SORT_PRIORITY.selected,
+		);
+		setLayout("hue-selected-point", "visibility", "none");
+		setLayout("hue-selected-halo", "visibility", "none");
+		setPaint(
+			"hue-selected-point",
+			"circle-color",
+			policy.selectionOutlineColor,
+		);
+		setPaint(
+			"hue-selected-point",
+			"circle-stroke-color",
+			policy.selectionOutlineColor,
+		);
+		setPaint("hue-selected-halo", "circle-color", policy.selectionOutlineColor);
+		setPaint(
+			"hue-selected-halo",
+			"circle-stroke-color",
+			policy.selectionOutlineColor,
+		);
+
+		// Standardized §4.2 circular 24×24 SVG category icons on POI/company layers
+		const poiIconExpr = hueVietmapIconExpression(poiKinds, "pois");
+		const companyIconExpr = hueVietmapIconExpression(poiKinds, "companies");
+		const poiSortKey = hueVietmapSymbolSortKey("pois", {
+			selectedId,
+			selectedDataset,
+			searchMatchIds: options.searchMatchIds,
+			filteredIndustryKinds: options.filteredIndustryKinds,
+		});
+		const companySortKey = hueVietmapSymbolSortKey("companies", {
+			selectedId,
+			selectedDataset,
+			searchMatchIds: options.searchMatchIds,
+			filteredIndustryKinds: options.filteredIndustryKinds,
+		});
+		const poiIconPad = policy.poiZoomTier === "street-selective" ? 6 : 3;
+
+		setLayout("hue-pois-pin", "icon-image", poiIconExpr);
+		setLayout("hue-pois-pin", "icon-size", 1);
+		setLayout("hue-pois-pin", "icon-padding", poiIconPad);
+		setLayout("hue-pois-pin", "symbol-sort-key", poiSortKey);
+
+		setLayout(
+			"hue-pois-pin-featured",
+			"icon-image",
+			HUE_ICON_SPECS.landmark.id,
+		);
+		setLayout("hue-pois-pin-featured", "icon-size", 1.15);
+		setLayout("hue-pois-pin-featured", "symbol-sort-key", poiSortKey);
+
+		setLayout("hue-pois-cluster-pin", "icon-image", poiIconExpr);
+		setLayout("hue-pois-cluster-pin", "icon-size", 1);
+		setLayout("hue-pois-cluster-pin", "symbol-sort-key", poiSortKey);
+
+		setLayout("hue-companies-pin", "icon-image", companyIconExpr);
+		setLayout("hue-companies-pin", "icon-size", 0.9);
+		setLayout("hue-companies-pin", "icon-padding", 5);
+		setLayout("hue-companies-pin", "symbol-sort-key", companySortKey);
+
+		// Typography & label refinement on VIETMAP (§3.1)
+		const secondaryPadding =
+			policy.poiZoomTier === "street-selective" ? 14 : 12;
+		for (const id of ["hue-pois-name", "hue-pois-cluster-name"]) {
+			setLayout(id, "text-font", [...HUE_VIETMAP_LABEL_FONT]);
+			setLayout(id, "text-size", 11.5);
+			setLayout(id, "text-max-width", HUE_VIETMAP_LABEL_MAX_WIDTH);
+			setLayout(id, "text-allow-overlap", false);
+			setLayout(id, "text-padding", secondaryPadding);
+			setLayout(id, "text-variable-anchor", ["right", "left", "top", "bottom"]);
+			setLayout(id, "symbol-sort-key", poiSortKey);
+			setPaint(id, "text-color", labelColor);
+			setPaint(id, "text-halo-color", haloColor);
+			setPaint(id, "text-halo-width", HUE_VIETMAP_LABEL_HALO_WIDTH);
+		}
+		for (const id of [
+			"hue-pois-featured-name",
+			"hue-pois-featured-cluster-name",
+		]) {
+			setLayout(id, "text-font", [...HUE_VIETMAP_LABEL_FONT]);
+			setLayout(id, "text-size", 13.5);
+			setLayout(id, "text-max-width", HUE_VIETMAP_LABEL_MAX_WIDTH);
+			setLayout(id, "text-allow-overlap", false);
+			setLayout(id, "text-padding", 12);
+			setLayout(id, "text-variable-anchor", ["right", "left", "top", "bottom"]);
+			setLayout(id, "symbol-sort-key", poiSortKey);
+			setPaint(id, "text-color", labelColor);
+			setPaint(id, "text-halo-color", haloColor);
+			setPaint(id, "text-halo-width", HUE_VIETMAP_LABEL_HALO_WIDTH);
+		}
+		setLayout("hue-companies-name", "text-font", [...HUE_VIETMAP_LABEL_FONT]);
+		setLayout("hue-companies-name", "text-size", 11);
+		setLayout(
+			"hue-companies-name",
+			"text-max-width",
+			HUE_VIETMAP_LABEL_MAX_WIDTH,
+		);
+		setLayout("hue-companies-name", "text-allow-overlap", false);
+		setLayout("hue-companies-name", "text-padding", 10);
+		setLayout("hue-companies-name", "text-variable-anchor", [
+			"right",
+			"left",
+			"top",
+			"bottom",
+		]);
+		setLayout("hue-companies-name", "symbol-sort-key", companySortKey);
+		setPaint("hue-companies-name", "text-color", labelColor);
+		setPaint("hue-companies-name", "text-halo-color", haloColor);
+		setPaint(
+			"hue-companies-name",
+			"text-halo-width",
+			HUE_VIETMAP_LABEL_HALO_WIDTH,
+		);
+
+		setLayout("hue-wards-label", "text-font", [...HUE_VIETMAP_LABEL_FONT]);
+		setLayout("hue-wards-label", "text-size", [
+			"interpolate",
+			["linear"],
+			["zoom"],
+			8,
+			11,
+			12,
+			12.5,
+			15,
+			13.5,
+		]);
+		setLayout("hue-wards-label", "text-max-width", HUE_VIETMAP_LABEL_MAX_WIDTH);
+		setLayout("hue-wards-label", "text-allow-overlap", false);
+		setPaint("hue-wards-label", "text-color", labelColor);
+		setPaint("hue-wards-label", "text-halo-color", haloColor);
+		setPaint(
+			"hue-wards-label",
+			"text-halo-width",
+			HUE_VIETMAP_LABEL_HALO_WIDTH,
+		);
+
+		setLayout("hue-pois-cluster-count", "text-font", [
+			...HUE_VIETMAP_LABEL_FONT,
+		]);
+		setLayout("hue-companies-cluster-count", "text-font", [
+			...HUE_VIETMAP_LABEL_FONT,
+		]);
+		return;
+	}
+
+	/* ---- Legacy / Non-VIETMAP restoration (WeMap / Local / study tabs) ---- */
+	const legacyVis = wemapLayerVisibility(
+		policy.effectiveVisible,
+		labelsOn,
+		pointMode,
+	);
+	for (const [id, shown] of Object.entries(legacyVis)) {
+		setLayout(id, "visibility", shown ? "visible" : "none");
+	}
+	// Detailed street/alley names replace `hue-roads-label` in legacy mode too.
+	setLayout("hue-roads-label", "visibility", "none");
+
+	// Restore ward fill, hit, boundaries, city line, and road inks
+	setPaint("hue-wards-fill", "fill-color", wemapFillColorExpression(mode));
+	setPaint(
+		"hue-wards-fill",
+		"fill-opacity",
+		wemapWardFillOpacity(
+			options.legacyWardOpacity ?? policy.wardFillOpacity,
+			mode,
+		),
+	);
+	setPaint("hue-wards-hit", "fill-opacity", 0);
+	setPaint("hue-wards-line", "line-color", wemapWardLineColor(mode));
+	setPaint("hue-wards-line", "line-width", wemapWardLineWidth(mode));
+	setPaint("hue-wards-line", "line-opacity", 0.8);
+	setPaint("hue-city-line", "line-color", wemapCityLineColor(mode));
+	setPaint("hue-city-line", "line-opacity", wemapCityLineOpacity(mode));
+
+	const ink = wemapRoadInk(mode);
+	setPaint("hue-roads-casing", "line-color", ink.casing);
+	setPaint(
+		"hue-roads-thoroughfare",
+		"line-color",
+		wemapThoroughfareColor(mode),
+	);
+	setPaint("hue-roads-street", "line-color", ink.street);
+	setPaint("hue-roads-alley", "line-color", ink.alley);
+
+	// Restore legacy selection highlight (`#c22e62`, `0.16` fill, circle + halo)
+	setLayout("hue-selected-fill", "visibility", "visible");
+	setPaint("hue-selected-fill", "fill-color", LEGACY_SELECTION_OUTLINE_COLOR);
+	setPaint("hue-selected-fill", "fill-opacity", wemapSelectionFillOpacity);
+
+	setLayout("hue-selected-outline", "visibility", "visible");
+	setPaint(
+		"hue-selected-outline",
+		"line-color",
+		LEGACY_SELECTION_OUTLINE_COLOR,
+	);
+	setPaint(
+		"hue-selected-outline",
+		"line-width",
+		LEGACY_SELECTION_OUTLINE_WIDTH,
+	);
+
+	setPaint(
+		"hue-selected-wards-line",
+		"line-color",
+		LEGACY_SELECTION_OUTLINE_COLOR,
+	);
+	setPaint("hue-selected-wards-line", "line-width", wemapSelectedWardLineWidth);
+
+	setLayout("hue-selected-line", "visibility", "visible");
+	setPaint("hue-selected-line", "line-color", LEGACY_SELECTION_OUTLINE_COLOR);
+	setPaint("hue-selected-line", "line-width", wemapSelectedLineWidth);
+
+	setLayout("hue-selected-point-pin", "visibility", "none");
+	setLayout("hue-selected-point", "visibility", "visible");
+	setPaint(
+		"hue-selected-point",
+		"circle-color",
+		LEGACY_SELECTION_OUTLINE_COLOR,
+	);
+	setPaint(
+		"hue-selected-point",
+		"circle-stroke-color",
+		LEGACY_SELECTION_OUTLINE_COLOR,
+	);
+	setLayout("hue-selected-halo", "visibility", "visible");
+	setPaint("hue-selected-halo", "circle-color", LEGACY_SELECTION_OUTLINE_COLOR);
+	setPaint(
+		"hue-selected-halo",
+		"circle-stroke-color",
+		LEGACY_SELECTION_OUTLINE_COLOR,
+	);
+	setPaint("hue-selected-halo", "circle-opacity", 0.22);
+
+	// Restore legacy Canvas2D sprites & sort keys
+	const legacyPoiIcons = mapIconExpression(poiKinds);
+	setLayout("hue-pois-pin", "icon-image", legacyPoiIcons);
+	setLayout("hue-pois-pin", "icon-size", pinIconSize);
+	setLayout("hue-pois-pin", "icon-padding", 2);
+	setLayout("hue-pois-pin", "symbol-sort-key", wemapPinSortKey());
+
+	setLayout("hue-pois-pin-featured", "icon-image", "pin-landmark-featured");
+	setLayout("hue-pois-pin-featured", "icon-size", pinIconSize);
+
+	setLayout("hue-pois-cluster-pin", "icon-image", legacyPoiIcons);
+	setLayout("hue-pois-cluster-pin", "icon-size", pinIconSize);
+	setLayout("hue-pois-cluster-pin", "symbol-sort-key", wemapPinSortKey());
+
+	setLayout("hue-companies-pin", "icon-image", mapCompanyIconExpression());
+	setLayout("hue-companies-pin", "icon-size", pinIconSize);
+	setLayout("hue-companies-pin", "icon-padding", 4);
+
+	// Restore legacy typography (`Arial Bold`, `2.4px` halo, legacy colors/sizes)
+	for (const id of [
+		"hue-pois-name",
+		"hue-pois-featured-name",
+		"hue-pois-cluster-name",
+		"hue-pois-featured-cluster-name",
+	]) {
+		setLayout(id, "text-font", [...HUE_LEGACY_LABEL_FONT]);
+		setLayout(id, "text-size", 13);
+		setLayout(id, "text-max-width", 12);
+		setLayout(id, "text-allow-overlap", false);
+		setLayout(id, "text-padding", 12);
+		setLayout(id, "text-variable-anchor", ["right", "left", "top", "bottom"]);
+		setLayout(id, "symbol-sort-key", wemapLabelSortKey("pois"));
+		setPaint(id, "text-color", "#103663");
+		setPaint(id, "text-halo-color", "#fff");
+		setPaint(id, "text-halo-width", HUE_LEGACY_LABEL_HALO_WIDTH);
+	}
+	setLayout("hue-companies-name", "text-font", [...HUE_LEGACY_LABEL_FONT]);
+	setLayout("hue-companies-name", "text-size", [
+		"interpolate",
+		["linear"],
+		["zoom"],
+		wemapLabelZoom.companies,
+		12.5,
+		18,
+		14,
+	]);
+	setLayout("hue-companies-name", "text-max-width", 12);
+	setLayout("hue-companies-name", "text-allow-overlap", false);
+	setLayout("hue-companies-name", "text-padding", 10);
+	setLayout("hue-companies-name", "text-variable-anchor", [
+		"right",
+		"left",
+		"top",
+		"bottom",
+	]);
+	setLayout(
+		"hue-companies-name",
+		"symbol-sort-key",
+		wemapLabelSortKey("companies"),
+	);
+	setPaint("hue-companies-name", "text-color", "#571276");
+	setPaint("hue-companies-name", "text-halo-color", "#fff");
+	setPaint(
+		"hue-companies-name",
+		"text-halo-width",
+		HUE_LEGACY_LABEL_HALO_WIDTH,
+	);
+
+	const wardLabelInk = wemapWardLabelPaint(mode);
+	setLayout("hue-wards-label", "text-font", [...HUE_LEGACY_LABEL_FONT]);
+	setLayout("hue-wards-label", "text-size", [
+		"interpolate",
+		["linear"],
+		["zoom"],
+		8,
+		11,
+		11,
+		13,
+		14,
+		15,
+	]);
+	setLayout("hue-wards-label", "text-max-width", 9);
+	setLayout("hue-wards-label", "text-allow-overlap", false);
+	setPaint("hue-wards-label", "text-color", wardLabelInk["text-color"]);
+	setPaint(
+		"hue-wards-label",
+		"text-halo-color",
+		wardLabelInk["text-halo-color"],
+	);
+	setPaint("hue-wards-label", "text-halo-width", 1.8);
+
+	setLayout("hue-pois-cluster-count", "text-font", [...HUE_LEGACY_LABEL_FONT]);
+	setLayout("hue-companies-cluster-count", "text-font", [
+		...HUE_LEGACY_LABEL_FONT,
+	]);
+}
+
+/* ------------------------------- Co-located Click & Camera Padding (§3) */
+
+/** Screen-pixel radius around a click used to gather co-located establishments. */
+export const HUE_CLICK_TOLERANCE_PX = 6;
+
+export type QueryableRenderedFeature = {
+	layer?: { id?: string };
+	properties?: Record<string, unknown> | null;
+	geometry?: Geometry | null;
+	dataset?: Dataset;
+};
+
+export type ColocatedEstablishment = {
+	dataset: "pois" | "companies";
+	id: string;
+	name: string;
+	kind?: string;
+	layerId?: string;
+};
+
+/**
+ * Pure helper (§3.1) that takes rendered features queried within a small click
+ * tolerance (`~6px`), filters out clusters and non-establishment layers, and
+ * deduplicates by `(dataset, id)` so `HueMap.tsx` can offer a clean selection
+ * list whenever >1 distinct POI/company shares coordinates.
+ */
+export function collectColocatedFeatures(
+	features: readonly QueryableRenderedFeature[],
+): ColocatedEstablishment[] {
+	const layerDatasets = wemapLayerDatasets();
+	const seen = new Set<string>();
+	const result: ColocatedEstablishment[] = [];
+	for (const feature of features) {
+		const props = feature.properties ?? {};
+		if (props.cluster === true || props.point_count != null) continue;
+		const layerId = feature.layer?.id;
+		const rawDataset =
+			feature.dataset ??
+			(layerId ? layerDatasets[layerId] : undefined) ??
+			(typeof props.dataset === "string"
+				? (props.dataset as Dataset)
+				: undefined);
+		if (rawDataset !== "pois" && rawDataset !== "companies") continue;
+		const id = String(props.id ?? "").trim();
+		if (!id) continue;
+		const key = `${rawDataset}:${id}`;
+		if (seen.has(key)) continue;
+		seen.add(key);
+		const name = typeof props.name === "string" ? props.name.trim() : "";
+		const kind = typeof props.kind === "string" ? props.kind.trim() : undefined;
+		result.push({
+			dataset: rawDataset,
+			id,
+			name,
+			...(kind ? { kind } : {}),
+			...(layerId ? { layerId } : {}),
+		});
+	}
+	return result;
+}
+
+export const HUE_DESKTOP_BREAKPOINT_PX = 768;
+export const HUE_DESKTOP_PANEL_WIDTH_PX = 360;
+export const HUE_DEFAULT_TOOLBAR_TOP_PX = 72;
+export const HUE_FOCUS_BASE_PADDING_PX = 40;
+
+export type HueFocusPadding = {
+	top: number;
+	right: number;
+	bottom: number;
+	left: number;
+};
+
+/**
+ * Computes MapLibre camera padding (§3.2) so focusing on Phú Xuân or any
+ * POI/ward accounts for the open 360px left detail panel on desktop and the
+ * top toolbar without shifting any real GeoJSON coordinates.
+ */
+export function computeFocusPadding(
+	viewportWidth: number,
+	panelOpen: boolean,
+	toolbarTopPx = HUE_DEFAULT_TOOLBAR_TOP_PX,
+): HueFocusPadding {
+	const safeWidth =
+		Number.isFinite(viewportWidth) && viewportWidth > 0 ? viewportWidth : 1280;
+	const safeToolbar =
+		Number.isFinite(toolbarTopPx) && toolbarTopPx >= 0
+			? toolbarTopPx
+			: HUE_DEFAULT_TOOLBAR_TOP_PX;
+	const isDesktop = safeWidth >= HUE_DESKTOP_BREAKPOINT_PX;
+	const panelInset =
+		panelOpen && isDesktop
+			? Math.min(HUE_DESKTOP_PANEL_WIDTH_PX, Math.max(0, safeWidth - 240))
+			: 0;
+	const base = isDesktop ? HUE_FOCUS_BASE_PADDING_PX : 24;
+	return {
+		top: Math.round(safeToolbar + 16),
+		right: base,
+		bottom: base,
+		left: Math.round(panelInset + base),
 	};
 }
 
@@ -2087,7 +3207,11 @@ export type WemapRenderer = {
 	setLabels(labelsOn: boolean): void;
 	setOpacity(opacity?: number): void;
 	setSelectedCodes(codes?: string[]): void;
-	setSelection(selection: Selection | null, fitCamera?: boolean): void;
+	setSelection(
+		selection: Selection | null,
+		fitCamera?: boolean,
+		focusPadding?: HueFocusPadding,
+	): void;
 	setPointMode(mode: PointMode): void;
 	/** Text for a point whose source has no name, e.g. after a locale switch. */
 	setUnnamedPoint(text: string): void;
@@ -2100,6 +3224,11 @@ export type WemapRenderer = {
 	 * mode's own fill. The opt-in Google canvas is that backdrop.
 	 */
 	setBackdrop(transparent: boolean): void;
+	/** Applies a resolved VIETMAP/legacy display policy in-place without recreating the map. */
+	setDisplayPolicy(
+		policy: HueDisplayPolicyResult,
+		options?: ApplyHueDisplayPolicyOptions,
+	): void;
 	fitCity(): void;
 	zoomBy(delta: number): void;
 	resize(): void;
@@ -2178,6 +3307,8 @@ export async function createWemapRenderer(
 	/** Tools and hover text follow the page language without a remount. */
 	let tooltipLocale: Locale = options.locale ?? "vi";
 	let currentSelection: Selection | null = null;
+	let currentDisplayPolicy: HueDisplayPolicyResult | null = null;
+	let currentPolicyOptions: ApplyHueDisplayPolicyOptions = {};
 	/** Connected same-name segments, built once per road collection on demand. */
 	let routes: RoadRoute[] | null = null;
 	const routesFor = () => {
@@ -2189,6 +3320,21 @@ export async function createWemapRenderer(
 	// Sprites are generated locally before the first symbol layer is added, so the
 	// first frame already carries industry pins and nothing asks a server.
 	registerMapIcons(map);
+	// Also register §4.2 standardized circular SVG icons (idempotent, DOM-guarded).
+	void registerHueMapIconsSafe(map as unknown as HueSvgImageTarget);
+	let reapplyPolicyOnStyleLoad: (() => void) | null = null;
+	const onStyleLoad = () => {
+		void registerHueMapIconsSafe(map as unknown as HueSvgImageTarget);
+		reapplyPolicyOnStyleLoad?.();
+	};
+	const onStyleImageMissing = (event: unknown) => {
+		const id = (event as { id?: string } | null)?.id;
+		if (typeof id === "string" && id.startsWith("hue-icon-")) {
+			void registerHueMapIconsSafe(map as unknown as HueSvgImageTarget);
+		}
+	};
+	map.on("style.load", onStyleLoad as never);
+	map.on("styleimagemissing", onStyleImageMissing as never);
 	// SAFETY: GeoJSON sources and the layer spec literals below match the SDK
 	// schema; the SDK keeps its types private in the bundled d.ts.
 	for (const dataset of datasets) {
@@ -2266,16 +3412,37 @@ export async function createWemapRenderer(
 	};
 
 	const click = (x: number, y: number) => {
-		const queryable = wemapHitLayers(
-			currentVisible,
-			currentPointMode,
-			labelsOn,
-		);
+		const queryable = currentDisplayPolicy
+			? huePolicyHitLayers(currentDisplayPolicy, currentPointMode, labelsOn, {
+					hasActiveSearchQuery: currentPolicyOptions.hasActiveSearchQuery,
+					hasActiveIndustryFilter: currentPolicyOptions.hasActiveIndustryFilter,
+					selectedDataset: currentSelection?.dataset ?? null,
+				})
+			: wemapHitLayers(currentVisible, currentPointMode, labelsOn);
 		if (!queryable.length) {
 			options.onHit({ dataset: "wards", id: "" });
 			return;
 		}
-		const hits = map.queryRenderedFeatures([x, y], { layers: queryable });
+		const pointLayerSet = new Set(wemapPointHitLayers());
+		const pointLayers = queryable.filter(
+			(id) =>
+				pointLayerSet.has(id) || id.includes("-name") || id.includes("-count"),
+		);
+		const otherLayers = queryable.filter((id) => !pointLayers.includes(id));
+		const tol = HUE_CLICK_TOLERANCE_PX;
+		const pointHits = pointLayers.length
+			? map.queryRenderedFeatures(
+					[
+						[x - tol, y - tol],
+						[x + tol, y + tol],
+					] as never,
+					{ layers: pointLayers },
+				)
+			: [];
+		const otherHits = otherLayers.length
+			? map.queryRenderedFeatures([x, y], { layers: otherLayers })
+			: [];
+		const hits = [...pointHits, ...otherHits];
 		// A counted cluster is a zoom target, not a selectable feature. A company
 		// bubble always expands: a badge under the cursor still wins its own place.
 		const cluster = hits.find((hit) => hit.properties?.cluster === true);
@@ -2304,11 +3471,30 @@ export async function createWemapRenderer(
 			dataset: layerDatasets[layerId] ?? "wards",
 			id: String(feature?.properties?.id ?? ""),
 		};
-		// Co-located points land on one pixel; offer every choice rather than
-		// guessing, and leave the source coordinates untouched.
-		const choices = hit.id
-			? wemapCoincidentHits(current, currentVisible, hit)
+		// Co-located establishments within click tolerance (~6px) or exact same
+		// coordinates: deduplicate by (dataset, id) and offer a picker when >1.
+		const effectiveVisible =
+			currentDisplayPolicy?.effectiveVisible ?? currentVisible;
+		const colocated =
+			hit.dataset === "pois" || hit.dataset === "companies"
+				? collectColocatedFeatures(pointHits as QueryableRenderedFeature[])
+				: [];
+		const coincident = hit.id
+			? wemapCoincidentHits(current, effectiveVisible, hit)
 			: [hit];
+		const merged: WemapHit[] = [];
+		const seenKeys = new Set<string>();
+		const pushUnique = (entry: WemapHit) => {
+			if (!entry.id) return;
+			const key = `${entry.dataset}:${entry.id}`;
+			if (seenKeys.has(key)) return;
+			seenKeys.add(key);
+			merged.push({ dataset: entry.dataset, id: entry.id });
+		};
+		if (hit.id) pushUnique(hit);
+		for (const item of colocated) pushUnique(item);
+		for (const item of coincident) pushUnique(item);
+		const choices = merged.length > 0 ? merged : [hit];
 		if (choices.length > 1 && options.onOverlap) options.onOverlap(choices);
 		else options.onHit(hit);
 	};
@@ -2333,9 +3519,10 @@ export async function createWemapRenderer(
 	};
 	const wardAt = (x: number, y: number): string => {
 		// One fill layer, forty polygons: cheap enough to run on every pointer move.
-		const wardLayers = wemapHitLayers(currentVisible).filter(
-			(id) => layerDatasets[id] === "wards",
-		);
+		const hitLayers = currentDisplayPolicy
+			? huePolicyHitLayers(currentDisplayPolicy, currentPointMode, labelsOn)
+			: wemapHitLayers(currentVisible);
+		const wardLayers = hitLayers.filter((id) => layerDatasets[id] === "wards");
 		if (!wardLayers.length) return "";
 		const [hit] = map.queryRenderedFeatures([x, y], { layers: wardLayers });
 		return hit ? String(hit.properties?.id ?? "") : "";
@@ -2349,11 +3536,15 @@ export async function createWemapRenderer(
 		options.onHover?.(null);
 	};
 	const pointAt = (x: number, y: number): Feature | null => {
-		const shown = wemapLayerVisibility(
-			currentVisible,
-			labelsOn,
-			currentPointMode,
-		);
+		const shown = currentDisplayPolicy?.policyActive
+			? hueVietmapLayerVisibility(currentDisplayPolicy, {
+					pointMode: currentPointMode,
+					labelsOn,
+					hasActiveSearchQuery: currentPolicyOptions.hasActiveSearchQuery,
+					hasActiveIndustryFilter: currentPolicyOptions.hasActiveIndustryFilter,
+					selectedDataset: currentSelection?.dataset ?? null,
+				})
+			: wemapLayerVisibility(currentVisible, labelsOn, currentPointMode);
 		const marks = wemapPointHitLayers().filter((id) => shown[id] === true);
 		if (!marks.length) return null;
 		const hits = map.queryRenderedFeatures([x, y], { layers: marks });
@@ -2389,8 +3580,18 @@ export async function createWemapRenderer(
 			options.onHover?.(id ? { dataset: "wards", id } : null);
 		}
 		const point = pointAt(x, y);
-		if (point) hoverCard.show(point, x, y);
-		else hideCard();
+		const hoveredPointId = point ? String(point.properties?.id ?? "") : "";
+		const selectedPointId =
+			currentSelection &&
+			(currentSelection.dataset === "pois" ||
+				currentSelection.dataset === "companies")
+				? String(currentSelection.feature.properties?.id ?? "")
+				: "";
+		if (point && (!selectedPointId || hoveredPointId !== selectedPointId)) {
+			hoverCard.show(point, x, y);
+		} else {
+			hideCard();
+		}
 		// A pin is clickable too, so the cursor has to say so.
 		const cursor = id || point ? "pointer" : "";
 		if (map.getCanvas().style.cursor !== cursor)
@@ -2502,6 +3703,38 @@ export async function createWemapRenderer(
 			// The featured split is half of the filter, so clearing a selection keeps it.
 			map.setFilter(layer.id, wemapSelectionLabelFilter(layer.id, exclude));
 		}
+		const excludePoi =
+			selection?.dataset === "pois"
+				? String(selection.feature.properties?.id ?? "")
+				: "";
+		const excludeCompany =
+			selection?.dataset === "companies"
+				? String(selection.feature.properties?.id ?? "")
+				: "";
+		if (map.getLayer("hue-pois-pin")) {
+			map.setFilter(
+				"hue-pois-pin",
+				wemapPinFilterWithExclude(excludePoi) as never,
+			);
+		}
+		if (map.getLayer("hue-pois-pin-featured")) {
+			map.setFilter(
+				"hue-pois-pin-featured",
+				wemapFeaturedFilterWithExclude(excludePoi) as never,
+			);
+		}
+		if (map.getLayer("hue-pois-cluster-pin")) {
+			map.setFilter(
+				"hue-pois-cluster-pin",
+				wemapClusterPinFilterWithExclude(excludePoi) as never,
+			);
+		}
+		if (map.getLayer("hue-companies-pin")) {
+			map.setFilter(
+				"hue-companies-pin",
+				wemapCompanyPinFilterWithExclude(excludeCompany) as never,
+			);
+		}
 		if (selection?.feature.geometry.type === "Point") {
 			const { geometry, properties } = selection.feature;
 			const [lng, lat] = geometry.coordinates;
@@ -2529,6 +3762,7 @@ export async function createWemapRenderer(
 					}
 				: emptyCollection,
 		);
+		if (currentDisplayPolicy) syncDisplayPolicy();
 	};
 
 	const fit = (data: Data) => {
@@ -2630,6 +3864,36 @@ export async function createWemapRenderer(
 	const extrusionLayers: string[] = [];
 	let basemapRequest = 0;
 	let basemapAbort: AbortController | undefined;
+	const syncDisplayPolicy = () => {
+		if (!currentDisplayPolicy) return;
+		const rasterLayerIds = basemapLayers.filter((id) => {
+			const layer = map.getLayer(id) as { type?: string } | undefined;
+			return layer?.type === "raster";
+		});
+		applyHueDisplayPolicy(
+			map as unknown as HueDisplayPolicyMapTarget,
+			currentDisplayPolicy,
+			{
+				pointMode: currentPointMode,
+				labelsOn,
+				selectedId: currentSelection
+					? String(currentSelection.feature.properties?.id ?? "")
+					: null,
+				selectedDataset: currentSelection?.dataset ?? null,
+				selectedRoadId:
+					currentSelection?.dataset === "roads"
+						? String(currentSelection.feature.properties?.id ?? "")
+						: null,
+				poiKinds: mapPoiKinds(current),
+				basemapMode,
+				hasBasemapStyle: basemapStyle !== null,
+				rasterLayerIds,
+				legacyWardOpacity: requestedOpacity,
+				...currentPolicyOptions,
+			},
+		);
+	};
+	reapplyPolicyOnStyleLoad = syncDisplayPolicy;
 	const dropLayers = (ids: string[]) => {
 		for (const id of [...ids].reverse()) {
 			if (map.getLayer(id)) map.removeLayer(id);
@@ -2666,10 +3930,23 @@ export async function createWemapRenderer(
 		// The city's own cartography draws under MapLibre, which has no basemap of
 		// its own; the WeMap basemap brings its water and blocks and needs only the
 		// detailed names its dropped symbol layers cannot draw.
-		installLocalContext(map, basemapMode, { geometry: engine === "maplibre" });
+		const showLocalSurfaceFills = hueLocalSurfaceFillsVisible(
+			basemapKind,
+			basemapStyle !== null,
+		);
+		installLocalContext(map, basemapMode, {
+			geometry: engine === "maplibre",
+			displayPolicy: currentDisplayPolicy,
+			labelsOn,
+			surfaceFillsVisible: showLocalSurfaceFills,
+		});
 		if (engine === "maplibre" && !pmtilesFailed) {
 			try {
-				const active = installPmtilesBuildings(map, engine, basemapMode);
+				const active = installPmtilesBuildings(map, engine, basemapMode, {
+					displayPolicy: currentDisplayPolicy,
+					labelsOn,
+					surfaceFillsVisible: showLocalSurfaceFills,
+				});
 				if (active) options.onPmtilesStatus?.("pmtiles");
 			} catch {
 				pmtilesFailed = true;
@@ -2677,10 +3954,6 @@ export async function createWemapRenderer(
 				options.onPmtilesStatus?.("fallback");
 			}
 		}
-		const showLocalSurfaceFills = hueLocalSurfaceFillsVisible(
-			basemapKind,
-			basemapStyle !== null,
-		);
 		for (const id of [
 			hueLocalContextLayerIds.water,
 			hueLocalContextLayerIds.waterway,
@@ -2754,6 +4027,7 @@ export async function createWemapRenderer(
 				hueWardHeightExpression() as never,
 			);
 		}
+		if (currentDisplayPolicy) syncDisplayPolicy();
 	};
 	let basemapErrorState: HueBasemapErrorState = {
 		tilesLoaded: false,
@@ -2783,7 +4057,7 @@ export async function createWemapRenderer(
 			sourceId?: string;
 			error?: HueBasemapErrorInfo;
 		};
-		if (error?.name === "AbortError") return;
+		if (error?.name === "AbortError" || error?.status === 204) return;
 		if (
 			sourceId === huePmtilesSourceId ||
 			error?.url?.includes(".pmtiles") ||
@@ -2791,6 +4065,7 @@ export async function createWemapRenderer(
 		) {
 			pmtilesFailed = true;
 			removePmtilesBuildings(map);
+			if (currentDisplayPolicy) syncDisplayPolicy();
 			options.onPmtilesStatus?.("fallback");
 			return;
 		}
@@ -2871,7 +4146,8 @@ export async function createWemapRenderer(
 		setVisible(visible: Record<Layer, boolean>) {
 			if (disposed) return;
 			currentVisible = visible;
-			applyVisible(visible);
+			if (currentDisplayPolicy) syncDisplayPolicy();
+			else applyVisible(visible);
 			// A hovered outline must not outlive the layer it describes.
 			if (!visible.wards) clearHover();
 			if (!visible.pois) hideCard();
@@ -2879,12 +4155,14 @@ export async function createWemapRenderer(
 		setLabels(next: boolean) {
 			if (disposed) return;
 			labelsOn = next;
-			applyVisible(currentVisible);
+			if (currentDisplayPolicy) syncDisplayPolicy();
+			else applyVisible(currentVisible);
 		},
 		setOpacity(opacity?: number) {
 			if (disposed) return;
 			requestedOpacity = opacity;
-			applyWardPaint();
+			if (currentDisplayPolicy) syncDisplayPolicy();
+			else applyWardPaint();
 		},
 		setSelectedCodes(codes?: string[]) {
 			if (disposed) return;
@@ -2893,7 +4171,11 @@ export async function createWemapRenderer(
 				wemapMultiSelectFilter(codes ?? []),
 			);
 		},
-		setSelection(selection: Selection | null, fitCamera = true) {
+		setSelection(
+			selection: Selection | null,
+			fitCamera = true,
+			focusPadding?: HueFocusPadding,
+		) {
 			if (disposed) return;
 			applySelection(selection);
 			if (!fitCamera) return;
@@ -2913,9 +4195,26 @@ export async function createWemapRenderer(
 			// fit would still be travelling when the zoom is corrected. The same call
 			// frames the unoccluded canvas, so a place card or a sheet never hides it.
 			const framing = wemapFraming(map);
-			if (framing)
-				wemapFitVisible(map, bounds, framing, {
-					padding: 48,
+			if (framing) {
+				const adjustedFraming = focusPadding
+					? {
+							frame: framing.frame,
+							insets: {
+								top: Math.max(
+									framing.insets.top,
+									Math.max(0, focusPadding.top - focusPadding.bottom),
+								),
+								right: framing.insets.right,
+								bottom: framing.insets.bottom,
+								left: Math.max(
+									framing.insets.left,
+									Math.max(0, focusPadding.left - focusPadding.right),
+								),
+							},
+						}
+					: framing;
+				wemapFitVisible(map, bounds, adjustedFraming, {
+					padding: focusPadding?.right ?? 48,
 					minZoom,
 					maxZoom: 16.5,
 					labelRoom:
@@ -2923,11 +4222,13 @@ export async function createWemapRenderer(
 							? wemapLabelRoom(map)
 							: 0,
 				});
+			}
 		},
 		setPointMode(mode: PointMode) {
 			if (disposed || mode === currentPointMode) return;
 			currentPointMode = mode;
-			applyVisible(currentVisible);
+			if (currentDisplayPolicy) syncDisplayPolicy();
+			else applyVisible(currentVisible);
 			applyClusters();
 			clearHover();
 			hideCard();
@@ -3021,6 +4322,15 @@ export async function createWemapRenderer(
 				hueBackdropColor(basemapMode, transparent),
 			);
 		},
+		setDisplayPolicy(
+			policy: HueDisplayPolicyResult,
+			policyOptions: ApplyHueDisplayPolicyOptions = {},
+		) {
+			if (disposed) return;
+			currentDisplayPolicy = policy;
+			currentPolicyOptions = policyOptions;
+			syncDisplayPolicy();
+		},
 		fitCity() {
 			if (!disposed) fit(current);
 		},
@@ -3038,6 +4348,8 @@ export async function createWemapRenderer(
 			map.off("moveend", fitLabel);
 			map.off("idle", fitLabel);
 			map.off("sourcedata", onSourceData as never);
+			map.off("style.load", onStyleLoad as never);
+			map.off("styleimagemissing", onStyleImageMissing as never);
 			hoverCard.dispose();
 			popup.remove();
 			map.remove();
