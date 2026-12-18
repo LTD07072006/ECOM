@@ -1,0 +1,591 @@
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { type ComponentProps, createElement, type ReactElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import type { MultiRadiusSeries } from "../../src/features/hue/compare-analysis";
+import {
+	buildCumulativeCashFlow,
+	type CompareFinance,
+	SURPLUS_BASIS_NOTE,
+} from "../../src/features/hue/compare-finance";
+import { WALKING_SCORING_NOTE } from "../../src/features/hue/compare-isochrone";
+import {
+	CumulativeCashFlowChart,
+	SiteMultiRadiusChart,
+	SiteRadarChart,
+} from "../../src/features/hue/HueCharts";
+import type { Data } from "../../src/features/hue/model";
+import type { SiteResult } from "../../src/features/hue/site-score";
+import {
+	Compare,
+	type CompareProps,
+} from "../../src/features/hue/studies/Compare";
+import {
+	demoCenters,
+	type StudyScope,
+} from "../../src/features/hue/studies/study";
+import { LocaleProvider } from "../../src/lib/i18n/provider";
+
+const publishDir = join(import.meta.dir, "../../public/hue");
+
+function loadLayer(name: string): GeoJSON.FeatureCollection {
+	return JSON.parse(
+		readFileSync(join(publishDir, `${name}.geojson`), "utf8"),
+	) as GeoJSON.FeatureCollection;
+}
+
+const publishedData: Data = {
+	version: "hue-2026-test",
+	city: loadLayer("city"),
+	wards: loadLayer("wards"),
+	roads: loadLayer("roads"),
+	pois: loadLayer("pois"),
+	companies: loadLayer("companies"),
+};
+
+const dataWithoutRoads: Data = {
+	version: "hue-2026-test",
+	city: publishedData.city,
+	wards: publishedData.wards,
+	pois: publishedData.pois,
+	companies: publishedData.companies,
+};
+
+function renderWithLocale(locale: "vi" | "en", node: ReactElement): string {
+	return renderToStaticMarkup(
+		createElement(
+			LocaleProvider,
+			{ locale } as ComponentProps<typeof LocaleProvider>,
+			node,
+		),
+	);
+}
+
+function renderCompare(
+	locale: "vi" | "en",
+	overrides: Partial<CompareProps> = {},
+): string {
+	const defaultScope: StudyScope = {
+		wards: ["19789"],
+		centers: demoCenters,
+		industry: "cafe",
+		radiusKm: 0.5,
+	};
+	return renderWithLocale(
+		locale,
+		createElement(Compare, {
+			locale,
+			onlineBasemap: false,
+			data: publishedData,
+			scope: defaultScope,
+			update: () => {},
+			loadRoads: () => {},
+			...overrides,
+		}),
+	);
+}
+
+const specFinanceA: CompareFinance = {
+	rent: 10_000_000,
+	fitOut: 120_000_000,
+	payroll: 15_000_000,
+	utilities: 3_000_000,
+	operations: 2_000_000,
+	price: 35_000,
+	variableCost: 15_000,
+	days: 30,
+	orders: 70,
+};
+
+const specFinanceB: CompareFinance = {
+	rent: 16_000_000,
+	fitOut: 120_000_000,
+	payroll: 15_000_000,
+	utilities: 3_000_000,
+	operations: 2_000_000,
+	price: 35_000,
+	variableCost: 15_000,
+	days: 30,
+	orders: 80,
+};
+
+describe("P0.4 · top-of-page verdict summary & Fieldwork handoff", () => {
+	test("0 sites renders empty verdict guiding user to add site A first", () => {
+		const html = renderCompare("vi", {
+			scope: { wards: [], centers: [], industry: "cafe", radiusKm: 0.5 },
+		});
+		expect(html).toContain('data-verdict-state="empty"');
+		expect(html).toContain("Chưa chọn điểm so sánh");
+		expect(html).toContain("Ghim tiếp theo sẽ thêm điểm A.");
+		expect(html).not.toContain("/hue/fieldwork?from=compare");
+	});
+
+	test("1 site renders single-site verdict without declaring a winner", () => {
+		const html = renderCompare("vi", {
+			scope: {
+				wards: [],
+				centers: [demoCenters[0]],
+				industry: "cafe",
+				radiusKm: 0.5,
+			},
+		});
+		expect(html).toContain('data-verdict-state="single"');
+		expect(html).toContain("Ghim tiếp theo sẽ thêm điểm B.");
+		expect(html).toContain("không tuyên bố thắng thua");
+	});
+
+	test("2 sites without roads prompts inline Load road layer CTA", () => {
+		const html = renderCompare("vi", { data: dataWithoutRoads });
+		expect(html).toContain('data-verdict-state="roads-unloaded"');
+		expect(html).toContain("Cần tải lớp đường");
+		expect(html).toContain("Tải lớp đường");
+	});
+
+	test("demo A/B with roads loaded renders lead verdict, thin-sample caveat, explainability, and privacy-safe Fieldwork href", () => {
+		const html = renderCompare("vi", {
+			scope: {
+				wards: ["19789"],
+				centers: demoCenters,
+				industry: "cafe",
+				radiusKm: 0.5,
+				finance: [specFinanceA, specFinanceB],
+			},
+		});
+		expect(html).toContain('data-verdict-state="lead"');
+		expect(html).toContain("Xem nguyên nhân");
+		expect(html).toContain("Chuyển sang Thực địa");
+		expect(html).toContain("Cà phê Chân Cầu");
+		expect(html).toContain("chưa có bằng chứng đang cho thuê");
+		// Thin sample warning for site A (< 10 cafes)
+		expect(html).toContain("mẫu mỏng");
+		// Fieldwork link contains public spatial params only, ZERO private financial params
+		const hrefMatch = html.match(/href="(\/hue\/fieldwork\?[^"]+)"/);
+		expect(hrefMatch).not.toBeNull();
+		const fieldworkHref = hrefMatch?.[1] ?? "";
+		expect(fieldworkHref).toContain("from=compare");
+		expect(fieldworkHref).toContain("industry=cafe");
+		expect(fieldworkHref).not.toContain("rent");
+		expect(fieldworkHref).not.toContain("payroll");
+		expect(fieldworkHref).not.toContain("fitOut");
+		expect(fieldworkHref).not.toContain("10000000");
+		expect(fieldworkHref).not.toContain("120000000");
+	});
+
+	test("3 sites indicates replacing C and shows desktop pair selector A/B, A/C, B/C", () => {
+		const third = { lon: 107.5847, lat: 16.4637 };
+		const html = renderCompare("vi", {
+			scope: {
+				wards: [],
+				centers: [demoCenters[0], demoCenters[1], third],
+				industry: "cafe",
+				radiusKm: 0.5,
+			},
+		});
+		expect(html).toContain("ghim mới sẽ thay điểm C");
+		expect(html).toContain("A / B");
+		expect(html).toContain("A / C");
+		expect(html).toContain("B / C");
+	});
+
+	test("explainability section exposes raw value, unit, formula, version, and shared ward", () => {
+		const html = renderCompare("vi");
+		expect(html).toContain('id="compare-why-score"');
+		expect(html).toContain("Vì sao có điểm này?");
+		expect(html).toContain("hue-site-score.v2");
+		expect(html).toContain("Phường dùng chung giữa các điểm");
+		expect(html).toContain("Thuận Hóa");
+		expect(html).toContain("Loại mốc");
+	});
+});
+
+describe("P1.1 · 4×5 matrix, SiteMultiRadiusChart & industry-accurate SiteRadarChart", () => {
+	test("Compare renders 4 radii × 5 weight presets = 20 matrix cells plus non-probability note", () => {
+		const html = renderCompare("vi");
+		expect(html).toContain('id="compare-matrix"');
+		expect(html).toContain("Ma trận độ nhạy 4 bán kính × 5 bộ trọng số");
+		for (const preset of [
+			"40/35/25",
+			"60/20/20",
+			"25/55/20",
+			"25/25/50",
+			"34/33/33",
+		]) {
+			expect(html).toContain(preset);
+		}
+		const cellButtons = html.match(/class="study-compare-matrix-cell/g) ?? [];
+		expect(cellButtons).toHaveLength(20);
+		expect(html).toContain("KHÔNG phải xác suất kinh doanh thành công");
+	});
+
+	test("SiteMultiRadiusChart handles null gaps without plotting 0 and renders raw table", () => {
+		const series: MultiRadiusSeries = {
+			radii: [0.25, 0.5, 0.75, 1],
+			referenceSizes: { 0.25: 12, 0.5: 20, 0.75: 22, 1: 24 },
+			referenceNote: {
+				vi: "Mỗi bán kính dùng bộ tham chiếu riêng.",
+				en: "Each radius uses its own reference set.",
+			},
+			sites: [
+				{
+					index: 0,
+					letter: "A",
+					name: "Site A",
+					points: [
+						{
+							radiusKm: 0.25,
+							radiusMeters: 250,
+							score: 70.5,
+							scoreRaw: 70.5,
+							percentiles: { demand: 70, competition: 80, access: 60 },
+							percentilesRaw: { demand: 70, competition: 80, access: 60 },
+							matchedPoiCount: 1,
+							countedCompetitorCount: 1,
+							broadGroupCount: 2,
+							totalPoiCount: 4,
+							demandProxy: 900,
+							companiesCount: 2,
+							majorRoadDistanceMeters: 89,
+							majorRoadName: "Cầu Nguyễn Hoàng",
+							mainRoadCount: 4,
+							localRoadCount: 10,
+							referenceSize: 12,
+							thinSample: true,
+							reason: null,
+						},
+						{
+							radiusKm: 0.5,
+							radiusMeters: 500,
+							score: null,
+							scoreRaw: null,
+							percentiles: null,
+							percentilesRaw: null,
+							matchedPoiCount: 1,
+							countedCompetitorCount: 1,
+							broadGroupCount: 2,
+							totalPoiCount: 8,
+							demandProxy: 3500,
+							companiesCount: 3,
+							majorRoadDistanceMeters: 89,
+							majorRoadName: "Cầu Nguyễn Hoàng",
+							mainRoadCount: 5,
+							localRoadCount: 20,
+							referenceSize: 20,
+							thinSample: true,
+							reason: "sparse",
+						},
+						{
+							radiusKm: 0.75,
+							radiusMeters: 750,
+							score: 68.0,
+							scoreRaw: 68.0,
+							percentiles: { demand: 68, competition: 75, access: 58 },
+							percentilesRaw: { demand: 68, competition: 75, access: 58 },
+							matchedPoiCount: 2,
+							countedCompetitorCount: 2,
+							broadGroupCount: 5,
+							totalPoiCount: 18,
+							demandProxy: 7000,
+							companiesCount: 5,
+							majorRoadDistanceMeters: 89,
+							majorRoadName: "Cầu Nguyễn Hoàng",
+							mainRoadCount: 6,
+							localRoadCount: 30,
+							referenceSize: 22,
+							thinSample: true,
+							reason: null,
+						},
+						{
+							radiusKm: 1,
+							radiusMeters: 1000,
+							score: 65.7,
+							scoreRaw: 65.7,
+							percentiles: { demand: 65, competition: 72, access: 55 },
+							percentilesRaw: { demand: 65, competition: 72, access: 55 },
+							matchedPoiCount: 2,
+							countedCompetitorCount: 2,
+							broadGroupCount: 6,
+							totalPoiCount: 32,
+							demandProxy: 12000,
+							companiesCount: 8,
+							majorRoadDistanceMeters: 89,
+							majorRoadName: "Cầu Nguyễn Hoàng",
+							mainRoadCount: 8,
+							localRoadCount: 45,
+							referenceSize: 24,
+							thinSample: true,
+							reason: null,
+						},
+					],
+				},
+			],
+		};
+
+		const htmlVi = renderWithLocale(
+			"vi",
+			createElement(SiteMultiRadiusChart, { series, activeRadiusKm: 0.5 }),
+		);
+		// 3 non-null dots (never 4, because 500 m is null) and only 1 polyline segment (750->1000 m)
+		expect(htmlVi.match(/<circle /g) ?? []).toHaveLength(3);
+		expect(htmlVi.match(/<polyline /g) ?? []).toHaveLength(1);
+		expect(htmlVi).toContain("Cầu Nguyễn Hoàng · 89 m");
+		expect(htmlVi).toContain("Mỗi bán kính dùng bộ tham chiếu riêng.");
+		expect(htmlVi).toContain("250 m");
+		expect(htmlVi).toContain("750 m");
+	});
+
+	test("SiteRadarChart uses selected industry labels and same-category wording for school/tourism", () => {
+		const makeResult = (
+			target: "cafe" | "restaurant" | "school" | "tourism",
+			counted: number,
+		): SiteResult =>
+			({
+				pin: { name: "Mốc A", lon: 107.56, lat: 16.45 },
+				target,
+				percentiles: { demand: 70, competition: 80, access: 60 },
+				competitors: counted,
+				countedCompetitorCount: counted,
+				matchedPoiCount: counted,
+				broadGroupId:
+					target === "school"
+						? "education"
+						: target === "tourism"
+							? "tourism"
+							: "food",
+				broadGroupLabel:
+					target === "school"
+						? { vi: "Giáo dục", en: "Education" }
+						: target === "tourism"
+							? { vi: "Du lịch", en: "Tourism" }
+							: { vi: "Ăn uống", en: "Food & drink" },
+				broadGroupCount: 180,
+			}) as unknown as SiteResult;
+
+		const cafeVi = renderWithLocale(
+			"vi",
+			createElement(SiteRadarChart, { results: [makeResult("cafe", 41)] }),
+		);
+		expect(cafeVi).toContain("41 Quán cà phê");
+		expect(cafeVi).toContain("nhóm rộng Ăn uống: 180");
+		expect(cafeVi).not.toContain("41 điểm Ăn uống");
+
+		const schoolVi = renderWithLocale(
+			"vi",
+			createElement(SiteRadarChart, { results: [makeResult("school", 3)] }),
+		);
+		expect(schoolVi).toContain("3 điểm cùng loại (Trường học)");
+
+		const tourismEn = renderWithLocale(
+			"en",
+			createElement(SiteRadarChart, { results: [makeResult("tourism", 11)] }),
+		);
+		expect(tourismEn).toContain("11 same-category places (Tourism)");
+	});
+});
+
+describe("P1.2 · layout order and 6 non-empty accessible grouped tabs", () => {
+	test("renders verdict -> toolbar -> map stage -> difference table -> 6 non-empty tabs", () => {
+		const html = renderCompare("vi");
+		const verdictPos = html.indexOf('id="compare-verdict-title"');
+		const toolbarPos = html.indexOf('class="study-compare-toolbar');
+		const stagePos = html.indexOf('class="study-compare-stage');
+		const tablePos = html.indexOf('id="study-compare-table"');
+		const tabsPos = html.indexOf('role="tablist"');
+
+		expect(verdictPos).toBeGreaterThan(-1);
+		expect(toolbarPos).toBeGreaterThan(verdictPos);
+		expect(stagePos).toBeGreaterThan(toolbarPos);
+		expect(tablePos).toBeGreaterThan(stagePos);
+		expect(tabsPos).toBeGreaterThan(tablePos);
+
+		const tabs = html.match(/role="tab"/g) ?? [];
+		const panels = html.match(/role="tabpanel"/g) ?? [];
+		expect(tabs).toHaveLength(6);
+		expect(panels).toHaveLength(6);
+
+		for (const label of [
+			"Tổng quan",
+			"Thị trường",
+			"Tiếp cận",
+			"Tài chính",
+			"Rủi ro",
+			"Báo cáo",
+		]) {
+			expect(html).toContain(label);
+		}
+
+		// Verify no tabpanel is empty
+		for (const id of [
+			"overview",
+			"market",
+			"access",
+			"finance",
+			"risks",
+			"report",
+		]) {
+			const marker = `id="compare-panel-${id}"`;
+			const idx = html.indexOf(marker);
+			expect(idx).toBeGreaterThan(-1);
+			expect(html.slice(idx, idx + 400)).toContain("<section");
+		}
+	});
+});
+
+describe("P1.3 · financial thresholds, blank scenarios, 12/24/36m cash flow & synced print report", () => {
+	test("renders pairwise order threshold (80 match / 81 beat), blank scenarios as Chưa nhập, and synced print report", () => {
+		const html = renderCompare("vi", {
+			scope: {
+				wards: ["19789"],
+				centers: demoCenters,
+				industry: "cafe",
+				radiusKm: 0.5,
+				finance: [specFinanceA, specFinanceB],
+			},
+		});
+
+		expect(html).toContain(
+			"B phải bán bao nhiêu đơn/ngày để vượt A nếu A giữ nguyên?",
+		);
+		expect(html).toContain("Đạt 80 đơn/ngày để bằng chính xác A");
+		expect(html).toContain("Đạt 81 đơn/ngày để vượt hẳn A");
+		expect(html).toContain("12.600.000 ₫");
+		// Blank low/high scenario cells never render NaN or 0
+		expect(html).toContain("Chưa nhập");
+		expect(html).not.toContain("NaN");
+		expect(html).not.toContain("Infinity");
+		// Cash flow section & surplus framing note
+		expect(html).toContain("Dòng tiền tích lũy 12 / 24 / 36 tháng");
+		expect(html).toContain(SURPLUS_BASIS_NOTE.vi);
+		expect(html).toContain("10 tháng");
+
+		// Print report carries synced verdict, finance inputs, horizon & unmodeled costs
+		const reportIdx = html.indexOf('id="hue-compare-report"');
+		expect(reportIdx).toBeGreaterThan(-1);
+		const reportHtml = html.slice(reportIdx);
+		expect(reportHtml).toContain("Kết luận đầu trang (đồng bộ)");
+		expect(reportHtml).toContain("10.000.000 ₫");
+		expect(reportHtml).toContain("16.000.000 ₫");
+		expect(reportHtml).toContain("12 tháng");
+		expect(reportHtml).toContain("khấu hao");
+	});
+
+	test("renders losing-side warning when both sites are losing money", () => {
+		const losingA: CompareFinance = { ...specFinanceA, orders: 10 };
+		const losingB: CompareFinance = { ...specFinanceB, orders: 10 };
+		const html = renderCompare("vi", {
+			scope: {
+				wards: [],
+				centers: demoCenters,
+				industry: "cafe",
+				radiusKm: 0.5,
+				finance: [losingA, losingB],
+			},
+		});
+		expect(html).toContain("đều đang lỗ ở ngưỡng này");
+		expect(html).toContain("Chưa hoàn vốn");
+	});
+
+	test("CumulativeCashFlowChart hides payback when surplus <= 0 and separates refundable deposit", () => {
+		const profitable = buildCumulativeCashFlow(specFinanceA, 24, {
+			deposit: 30_000_000,
+			depositRefundMonth: 24,
+		});
+		const losing = buildCumulativeCashFlow({ ...specFinanceB, orders: 20 }, 24);
+
+		const htmlEn = renderWithLocale(
+			"en",
+			createElement(CumulativeCashFlowChart, {
+				horizon: 24,
+				sites: [
+					{ letter: "A", name: "Site A", schedule: profitable },
+					{ letter: "B", name: "Site B", schedule: losing },
+				],
+			}),
+		);
+		expect(htmlEn).toContain("24-month cumulative cash flow");
+		expect(htmlEn).toContain("10 mo");
+		expect(htmlEn).toContain("No payback");
+		expect(htmlEn).toContain("30,000,000 ₫");
+		expect(htmlEn).toContain("refunded M24");
+		expect(htmlEn).toContain(SURPLUS_BASIS_NOTE.en);
+		expect(htmlEn).not.toContain("NaN");
+	});
+});
+
+describe("P1.4 · walking isochrone unconfigured hiding & VI/EN parity", () => {
+	test("hides/disables live walking action with honest status note when unconfigured", () => {
+		const htmlVi = renderCompare("vi", {
+			initialIsochroneAvailability: {
+				configured: false,
+				provider: "none",
+				source: "none",
+				reachable: true,
+			},
+		});
+		expect(htmlVi).toContain("Chưa cấu hình Valhalla");
+		expect(htmlVi).toContain("không vẽ vòng tròn thay thế");
+		expect(htmlVi).toContain('aria-disabled="true"');
+
+		const htmlEn = renderCompare("en", {
+			initialIsochroneAvailability: {
+				configured: false,
+				provider: "none",
+				source: "none",
+				reachable: true,
+			},
+		});
+		expect(htmlEn).toContain("Valhalla unconfigured");
+		expect(htmlEn).toContain("no substitute circles are drawn");
+	});
+
+	test("enables walking catchment controls and renders WALKING_SCORING_NOTE when configured", () => {
+		const htmlEn = renderCompare("en", {
+			initialIsochroneAvailability: {
+				configured: true,
+				provider: "valhalla",
+				source: "valhalla",
+				reachable: true,
+			},
+		});
+		expect(htmlEn).toContain("Walking 5/10/15 min");
+		expect(htmlEn).toContain("5 min");
+		expect(htmlEn).toContain("10 min");
+		expect(htmlEn).toContain("15 min");
+		expect(htmlEn).toContain(WALKING_SCORING_NOTE.en);
+		expect(htmlEn).not.toContain("Valhalla unconfigured");
+	});
+
+	test("full English render has VI/EN parity across all new P0.4 / P1.1–P1.4 sections", () => {
+		const htmlEn = renderCompare("en", {
+			scope: {
+				wards: ["19789"],
+				centers: demoCenters,
+				industry: "cafe",
+				radiusKm: 0.5,
+				finance: [specFinanceA, specFinanceB],
+			},
+		});
+		for (const expected of [
+			"Prioritize site survey",
+			"Why this score",
+			"Send to Fieldwork",
+			"4-radius × 5-weight sensitivity matrix",
+			"NOT probability of business success",
+			"Overview",
+			"Market",
+			"Access",
+			"Finance",
+			"Risks &amp; Limits",
+			"Print Report",
+			"how many orders/day must B sell to beat A if A stays unchanged?",
+			"Needs 80 orders/day for an exact tie with A",
+			"Needs 81 orders/day to strictly beat A",
+			"12 / 24 / 36-month cumulative cash flow",
+			"Not entered",
+			"Executive summary (synced)",
+		]) {
+			expect(htmlEn).toContain(expected);
+		}
+		expect(htmlEn).not.toContain("NaN");
+	});
+});

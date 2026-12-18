@@ -1,15 +1,29 @@
 /**
  * Huế site comparison — the checked-in reference set and the compact road box
- * index. Both are pure data keyed to one content digest, so the comparison can
- * repaint in a frame without rebuilding either from 13 MB of roads.
+ * index. Both are pure data keyed to one content digest and formula version, so
+ * the comparison can repaint in a frame without rebuilding either from 13 MB of
+ * roads.
  *
  * The digest is the one the page already carries: `layerVersion` hashes the five
  * published files on the server and sends it with the markup. A reference set
- * generated from other bytes therefore never reaches a click — the guard fails
- * and `site-score.ts` falls back to the direct path on the same layers.
+ * generated from other bytes or another formula version therefore never reaches
+ * a click — the guard fails and `site-score.ts` falls back to the direct path
+ * on the same layers.
  */
 
 import type { Data } from "./model";
+import {
+	type GeneratedReferenceCoverage,
+	SITE_FORMULA_VERSION,
+	SITE_REFERENCE_COUNTS,
+	SITE_REFERENCE_COVERAGE,
+	SITE_REFERENCE_FORMAT,
+	SITE_REFERENCE_SAMPLES,
+	SITE_REFERENCE_SUMMARY,
+	SITE_REFERENCE_UNIT,
+	SITE_REFERENCE_UNIT_INFO,
+	SITE_REFERENCE_VERSION,
+} from "./site-reference.generated";
 import {
 	ROAD_BOX_DATA,
 	ROAD_BOX_FEATURES,
@@ -17,21 +31,28 @@ import {
 	ROAD_BOX_ORIGIN,
 	ROAD_BOX_UNITS,
 } from "./site-road-box.generated";
-import {
-	SITE_REFERENCE_COUNTS,
-	SITE_REFERENCE_FORMAT,
-	SITE_REFERENCE_SAMPLES,
-	SITE_REFERENCE_VERSION,
-} from "./site-reference.generated";
 import { datasetOrder } from "./workspace-data";
 
-/** One reference ward: a recorded point scored at the same sector and radius. */
+export {
+	SITE_FORMULA_VERSION,
+	SITE_REFERENCE_COUNTS,
+	SITE_REFERENCE_COVERAGE,
+	SITE_REFERENCE_FORMAT,
+	SITE_REFERENCE_SUMMARY,
+	SITE_REFERENCE_UNIT,
+	SITE_REFERENCE_UNIT_INFO,
+	SITE_REFERENCE_VERSION,
+};
+
+/** One reference ward: a recorded point scored at the same target and radius. */
 export type ReferenceSample = {
 	ward: string;
 	demand: number;
 	competition: number;
 	access: number;
 };
+
+export type ReferenceCoverage = GeneratedReferenceCoverage;
 
 /** A decoded road index: west/south/east/north int16 quads per road feature. */
 export type RoadBoxes = {
@@ -50,29 +71,43 @@ function littleEndian(): boolean {
 
 /**
  * True when the layers on this page are the files the index was generated from:
- * the served digest matches and every layer still carries the recorded count. A
- * filtered or hand-built collection keeps the layer's identity but not its size,
- * so it takes the direct path instead.
+ * the served digest matches, the format matches, and every layer still carries
+ * the recorded count. A filtered or hand-built collection keeps the layer's
+ * identity but not its size, so it takes the direct path instead.
  */
 function usable(data: Data): boolean {
 	if (data.version !== SITE_REFERENCE_VERSION) return false;
-	if (SITE_REFERENCE_FORMAT !== 1 || ROAD_BOX_FORMAT !== 1) return false;
+	if (SITE_REFERENCE_FORMAT !== 2 || ROAD_BOX_FORMAT !== 1) return false;
 	return datasetOrder.every(
 		(key) => (data[key]?.features.length ?? -1) === SITE_REFERENCE_COUNTS[key],
 	);
 }
 
 /**
- * The reference set for one sector and radius, or null to score it directly.
- * Only the three offered radii are generated; anything else is a direct read.
+ * The reference set for one industry/sector and radius, or null to score it
+ * directly. Covers all 5 exact industries + 3 legacy sectors × 5 radii
+ * (`0.25, 0.5, 0.75, 1, 2` km).
  */
 export function precomputedSamples(
 	data: Data,
-	sector: string,
+	target: string,
 	radiusKm: number,
 ): readonly ReferenceSample[] | null {
 	if (!usable(data)) return null;
-	return SITE_REFERENCE_SAMPLES[`${sector}|${radiusKm}`] ?? null;
+	return SITE_REFERENCE_SAMPLES[`${target}|${radiusKm}`] ?? null;
+}
+
+/**
+ * Coverage report entry for one industry/sector and radius when the checked-in
+ * reference is active, or null otherwise.
+ */
+export function precomputedCoverage(
+	data: Data,
+	target: string,
+	radiusKm: number,
+): ReferenceCoverage | null {
+	if (!usable(data)) return null;
+	return SITE_REFERENCE_COVERAGE[`${target}|${radiusKm}`] ?? null;
 }
 
 let decoded: RoadBoxes | null | undefined;

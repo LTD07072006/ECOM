@@ -6,6 +6,7 @@ import {
 	type StudyPage as StudyId,
 } from "@/features/hue/studies/study";
 import { Study } from "@/features/hue/studies/StudyWorkspace";
+import { resolveValhallaConfig } from "@/features/hue/engines/valhalla-hue";
 import { googleMapsConfig } from "@/features/hue/google-maps";
 import { vietmapRoutingConfig } from "@/features/hue/vietmap";
 import {
@@ -32,6 +33,7 @@ export default async function StudyPage(props: Props) {
 	const onlineRouting = Boolean(
 		wemapRoutingToken() || vietmapRoutingConfig().available,
 	);
+	const onlineWalking = resolveValhallaConfig() !== null;
 	return (
 		<Study
 			key={page}
@@ -39,6 +41,7 @@ export default async function StudyPage(props: Props) {
 			version={await layerVersion()}
 			onlineBasemap={onlineBasemap}
 			onlineRouting={onlineRouting}
+			onlineWalking={onlineWalking}
 			// The provider exists on the compare map only, and never without consent.
 			googleMaps={
 				page === "compare" && google.available

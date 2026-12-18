@@ -5,6 +5,7 @@ import "./fieldwork.css";
 import { usePrintDetails } from "../../../components/usePrintDetails";
 import { formatNumber } from "../../../lib/i18n";
 import type { Locale } from "../../../lib/i18n/locale";
+import { industryLabel } from "../competition";
 import {
 	buildGoogleMapsDirectionsUrl,
 	buildGoogleMapsPlaceUrl,
@@ -33,21 +34,29 @@ import {
 	stopCandidates,
 } from "./fieldwork-corridor";
 import {
+	addCustomFieldStop,
 	addFieldStop,
+	type CompareFieldworkHandoff,
 	canStop,
+	clearFieldworkHandoff,
 	type FieldOrigin,
 	type FieldPlanRow,
 	type FieldRouteOutcome,
 	type FieldStop,
 	type FieldStopPatch,
+	type FloodStatus,
 	fieldPlanKey,
 	fieldPlanSummary,
 	fieldRouteOffline,
+	floodStatuses,
+	floodStatusLabels,
 	footfallBuckets,
 	footfallLabels,
+	mergeCompareHandoffStops,
 	missingFieldTasks,
 	moveFieldStop,
 	readFieldPlan,
+	readFieldworkHandoff,
 	readFootfallCount,
 	readFrontageMetres,
 	removeFieldStop,
@@ -182,6 +191,24 @@ const copy = {
 		pinOpenMaps: "Mở Google Maps",
 		pinDirections: "Chỉ đường Google Maps",
 		pinWalk: "Đi bộ Google Maps",
+		pinAddStop: "Thêm ghim này vào phiếu thực địa",
+		handoffTitle: "Đã tiếp nhận từ So sánh mặt bằng",
+		handoffSummary: (count: string, industry: string, radius: string) =>
+			`${count} điểm so sánh · ngành ${industry} · bán kính ${radius}. Dữ liệu chi phí riêng tư không được chuyển qua URL.`,
+		handoffDismiss: "Ẩn thông báo",
+		mapSourceBadge: "Thuộc tính từ bản đồ",
+		fieldSourceBadge: "Quan sát tại hiện trường",
+		customPinTag: "Ghim tùy chỉnh (chưa có mã OSM)",
+		osmIdTag: (id: string) => `Mã OSM: ${id}`,
+		checklistHeading: "Danh sách cần kiểm chứng từ So sánh",
+		approachDirection: "Hướng tiếp cận & chiều giao thông",
+		approachPlaceholder: "Ví dụ: 1 chiều từ cầu Phú Xuân, dễ rẽ phải",
+		surveyedAt: "Ngày giờ khảo sát",
+		surveyedAtPlaceholder: "Ví dụ: 2026-12-18 09:30",
+		surveyedNow: "Ghi giờ hiện tại",
+		floodStatus: "Tình trạng ngập ghi nhận tại chỗ",
+		routeCustomNote:
+			"Ghim tùy chỉnh chưa có mã POI công bố nên chỉ vẽ đường thẳng trên máy và mở chỉ đường Google Maps.",
 		summaryHeading: "Tổng hợp cục bộ và hỗ trợ",
 		summaryLede:
 			"Bản nháp chỉ nằm trên thiết bị này. Sao chép để dán vào biên bản hoặc gửi cho người phụ trách; trang không tự nộp khảo sát hay yêu cầu.",
@@ -336,6 +363,25 @@ const copy = {
 		pinOpenMaps: "Open in Google Maps",
 		pinDirections: "Google Maps Directions",
 		pinWalk: "Walking Directions",
+		pinAddStop: "Add this pin to fieldwork sheet",
+		handoffTitle: "Received from Site Comparison",
+		handoffSummary: (count: string, industry: string, radius: string) =>
+			`${count} comparison sites · ${industry} · ${radius} radius. Private financial figures are never passed in the URL.`,
+		handoffDismiss: "Dismiss",
+		mapSourceBadge: "Map attributes",
+		fieldSourceBadge: "On-site field observations",
+		customPinTag: "Custom pin (no OSM ID)",
+		osmIdTag: (id: string) => `OSM ID: ${id}`,
+		checklistHeading: "Verification checklist from Compare",
+		approachDirection: "Approach direction & traffic flow",
+		approachPlaceholder:
+			"For example: one-way from Phú Xuân Bridge, easy right turn",
+		surveyedAt: "Survey date & time",
+		surveyedAtPlaceholder: "For example: 2026-12-18 09:30",
+		surveyedNow: "Stamp now",
+		floodStatus: "On-site flood status",
+		routeCustomNote:
+			"Custom pins have no published POI ID, so only the on-device straight line and Google Maps deep links are used.",
 		summaryHeading: "Local summary and support",
 		summaryLede:
 			"The draft lives on this device only. Copy it into a report or send it to the person in charge; the page never submits a survey or a request by itself.",
@@ -406,6 +452,8 @@ export function Fieldwork({
 	const [bridgeName, setBridgeName] = useState<string | null>(null);
 	const [selection, setSelection] = useState<Selection | null>(null);
 	const [stops, setStops] = useState<FieldStop[]>([]);
+	const [compareHandoff, setCompareHandoff] =
+		useState<CompareFieldworkHandoff | null>(null);
 	const [storageBlocked, setStorageBlocked] = useState(false);
 	const [originKey, setOriginKey] = useState("preset:truong-tien");
 	const [consent, setConsent] = useState(false);
@@ -478,15 +526,34 @@ export function Fieldwork({
 		[data, corridor],
 	);
 
+	const updateRef = useRef(update);
+	updateRef.current = update;
+
 	// Read once, then write only after the first read so an empty state cannot
-	// wipe a plan the visitor already has.
+	// wipe a plan the visitor already has. Also consume any Compare → Fieldwork
+	// handoff (A/B/C sites, industry, radius, checklist) without touching URL finance.
 	useEffect(() => {
+		let initialStops: FieldStop[] = [];
 		try {
-			setStops(readFieldPlan(localStorage.getItem(fieldPlanKey)));
+			initialStops = readFieldPlan(localStorage.getItem(fieldPlanKey));
 			setStorageBlocked(false);
 		} catch {
 			setStorageBlocked(true);
 		}
+		const pending = readFieldworkHandoff();
+		if (pending) {
+			initialStops = mergeCompareHandoffStops(initialStops, pending);
+			setCompareHandoff(pending);
+			const firstCoord = pending.sites[0]?.coordinates;
+			if (firstCoord) setFieldPin(firstCoord);
+			updateRef.current({
+				centers: pending.sites.map((site) => site.coordinates),
+				industry: pending.industry,
+				radiusKm: pending.radiusKm,
+			});
+			clearFieldworkHandoff();
+		}
+		setStops(initialStops);
 		setLoaded(true);
 	}, []);
 	useEffect(() => {
@@ -611,6 +678,27 @@ export function Fieldwork({
 		setSelection(null);
 	};
 
+	const addCurrentPinStop = () => {
+		const nextSlot =
+			compareHandoff?.sites.length && stops.length < 3
+				? letters[stops.length]
+				: undefined;
+		setStops((current) =>
+			addCustomFieldStop(
+				current,
+				{
+					slot: nextSlot ?? "A",
+					poiId: null,
+					name: vi
+						? `Ghim thực địa (${formatPointDD(fieldPin)})`
+						: `Field pin (${formatPointDD(fieldPin)})`,
+					coordinates: fieldPin,
+				},
+				{ industry: scope.industry, radiusKm: scope.radiusKm },
+			),
+		);
+	};
+
 	const askRoute = async (stopId: string, originOverride?: FieldOrigin) => {
 		const row = plan.rows.find((candidate) => candidate.id === stopId);
 		if (!row) return;
@@ -626,13 +714,17 @@ export function Fieldwork({
 						}
 				: null);
 		const input = {
-			destination: { id: row.id, coordinates: row.coordinates },
+			destination: {
+				id: row.id,
+				coordinates: row.coordinates,
+				isCustom: row.isCustom,
+			},
 			origin: resolvedOrigin,
 			consent,
 		};
-		// Offline there is no routing service and nothing leaves the device, so the
-		// straight line is drawn without the consent gate.
-		if (!onlineRouting) {
+		// Offline or custom/nudged pins without a published OSM POI ID draw the
+		// straight line locally on the device without sending coordinates to routing.
+		if (!onlineRouting || row.isCustom) {
 			setOutcome({ stopId, result: fieldRouteOffline(input) });
 			return;
 		}
@@ -732,6 +824,21 @@ export function Fieldwork({
 
 	return (
 		<div className="fieldwork" ref={recordRef}>
+			{compareHandoff && (
+				<div className="fieldwork-gate" role="status">
+					<p>
+						<strong>{t.handoffTitle}</strong> ·{" "}
+						{t.handoffSummary(
+							formatNumber(locale, compareHandoff.sites.length),
+							industryLabel(compareHandoff.industry, locale),
+							formatDistance(compareHandoff.radiusKm, locale),
+						)}
+					</p>
+					<button type="button" onClick={() => setCompareHandoff(null)}>
+						{t.handoffDismiss}
+					</button>
+				</div>
+			)}
 			<div className="study-grid">
 				<LeafletFieldworkMap
 					locale={locale}
@@ -850,6 +957,13 @@ export function Fieldwork({
 							</div>
 						</div>
 						<div className="fieldwork-ext-links">
+							<button
+								type="button"
+								disabled={stops.length >= 6}
+								onClick={addCurrentPinStop}
+							>
+								{t.pinAddStop}
+							</button>
 							<a
 								className="fieldwork-maps-link"
 								href={buildGoogleMapsPlaceUrl(
@@ -1067,7 +1181,10 @@ export function Fieldwork({
 							{plan.rows.map((row, index) => (
 								<li key={row.id} aria-current={row.id === target}>
 									<span>
-										{index + 1}. {row.name} · {row.wardName}
+										{index + 1}.{" "}
+										{row.mapSource.slot ? `[${row.mapSource.slot}] ` : ""}
+										{row.name}
+										{row.wardName ? ` · ${row.wardName}` : ""}
 									</span>
 									<span className="study-actions">
 										<button
@@ -1088,15 +1205,27 @@ export function Fieldwork({
 										>
 											{t.down}
 										</button>
-										<button
-											type="button"
-											aria-pressed={row.id === target}
-											disabled={!canAskRoute || busy}
-											title={canAskRoute ? undefined : t.consentFirst}
-											onClick={() => void askRoute(row.id)}
-										>
-											{t.route}
-										</button>
+										{row.isCustom ? (
+											<button
+												type="button"
+												aria-pressed={row.id === target}
+												disabled={busy}
+												title={t.routeCustomNote}
+												onClick={() => void askRoute(row.id)}
+											>
+												{t.route}
+											</button>
+										) : (
+											<button
+												type="button"
+												aria-pressed={row.id === target}
+												disabled={!canAskRoute || busy}
+												title={canAskRoute ? undefined : t.consentFirst}
+												onClick={() => void askRoute(row.id)}
+											>
+												{t.route}
+											</button>
+										)}
 										<button
 											type="button"
 											onClick={() => {
@@ -1404,18 +1533,47 @@ function FieldStopCard({
 		limit: t.photoRefusalLimit,
 	};
 	const refusal = photoNotice === null ? null : refusalCopy[photoNotice];
+	const stampNow = () => {
+		const now = new Date();
+		const pad = (n: number) => String(n).padStart(2, "0");
+		const value = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+		onChange({ surveyedAt: value });
+	};
 	return (
-		<li className="fieldwork-stop">
+		<li className="fieldwork-stop" data-stop-source={row.mapSource.source}>
 			<fieldset>
 				<legend>
-					{index + 1}. {row.name}
+					{index + 1}. {row.mapSource.slot ? `[${row.mapSource.slot}] ` : ""}
+					{row.name}
 					{row.wardName ? ` · ${row.wardName}` : ""}
 					<span className="fieldwork-hint">
 						{" "}
 						· {missing.length ? t.left(String(missing.length)) : t.complete}
 					</span>
 				</legend>
-				<div className="fieldwork-checks">
+				<div className="fieldwork-hint" data-attribute-source="map">
+					<strong>{t.mapSourceBadge}:</strong>{" "}
+					<code>{formatPointDD(row.coordinates)}</code> ·{" "}
+					{row.isCustom
+						? t.customPinTag
+						: t.osmIdTag(row.mapSource.poiId ?? row.id)}
+					{row.mapSource.industry
+						? ` · ${industryLabel(row.mapSource.industry, locale)}`
+						: ""}
+					{row.mapSource.radiusKm !== undefined
+						? ` · ${formatDistance(row.mapSource.radiusKm, locale)}`
+						: ""}
+				</div>
+				{row.mapSource.checklist?.length ? (
+					<div className="fieldwork-hint" data-attribute-source="map">
+						<strong>{t.checklistHeading}:</strong>{" "}
+						{row.mapSource.checklist.join(" · ")}
+					</div>
+				) : null}
+				<p className="fieldwork-hint" data-attribute-source="field">
+					<strong>{t.fieldSourceBadge}</strong>
+				</p>
+				<div className="fieldwork-checks" data-attribute-source="field">
 					<label htmlFor={`${id}-access`}>
 						<input
 							id={`${id}-access`}
@@ -1433,6 +1591,55 @@ function FieldStopCard({
 							onChange={(event) => onChange({ parking: event.target.checked })}
 						/>
 						{t.parking}
+					</label>
+					<label htmlFor={`${id}-approach`}>
+						{t.approachDirection}
+						<input
+							id={`${id}-approach`}
+							type="text"
+							maxLength={120}
+							value={row.fieldSource.approachDirection}
+							placeholder={t.approachPlaceholder}
+							onChange={(event) =>
+								onChange({ approachDirection: event.target.value })
+							}
+						/>
+					</label>
+					<label htmlFor={`${id}-surveyed`}>
+						{t.surveyedAt}
+						<span className="study-actions">
+							<input
+								id={`${id}-surveyed`}
+								type="text"
+								maxLength={40}
+								value={row.fieldSource.surveyedAt}
+								placeholder={t.surveyedAtPlaceholder}
+								onChange={(event) =>
+									onChange({ surveyedAt: event.target.value })
+								}
+							/>
+							<button type="button" onClick={stampNow}>
+								{t.surveyedNow}
+							</button>
+						</span>
+					</label>
+					<label htmlFor={`${id}-flood`}>
+						{t.floodStatus}
+						<select
+							id={`${id}-flood`}
+							value={row.fieldSource.floodStatus}
+							onChange={(event) =>
+								onChange({
+									floodStatus: event.target.value as FloodStatus,
+								})
+							}
+						>
+							{floodStatuses.map((status) => (
+								<option key={status || "empty"} value={status}>
+									{floodStatusLabels[status][locale]}
+								</option>
+							))}
+						</select>
 					</label>
 					<label htmlFor={`${id}-delivery`}>
 						{t.delivery}

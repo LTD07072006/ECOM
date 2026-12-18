@@ -5,16 +5,36 @@ import type OlFeature from "ol/Feature";
 import type OlGeometry from "ol/geom/Geometry";
 import type OlVectorSource from "ol/source/Vector";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { formatLatLng } from "../coordinates";
+import { formatDdHemisphere, nudgeCoordinates, toUtm48N } from "../coordinates";
 import { radiusCircle } from "../map-tools";
 import type { Data, Layer, PointMode } from "../model";
-import { type Coordinates, namedMapPoints, pointProperties } from "../points";
+import {
+	type Coordinates,
+	coordinatesOf,
+	distanceKm,
+	namedMapPoints,
+	pointProperties,
+} from "../points";
+import { pointInPolygon } from "../survey";
 
 /* ---------------------------------------------------------------- constants */
 
 export type OpenLayersBasemap = "satellite" | "osm" | "local";
 export type OpenLayersBasemapStatus = "ok" | "fallback";
 export type MeasureMode = "none" | "distance" | "area";
+export type MapInteractionMode =
+	| "pan"
+	| "pin"
+	| "measure-distance"
+	| "measure-area";
+export type SiteLabel = "A" | "B" | "C";
+
+export type OtherSiteCenter = {
+	label: SiteLabel;
+	lat: number;
+	lon: number;
+	name?: string;
+};
 
 export const ESRI_WORLD_IMAGERY_URL =
 	"https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
@@ -23,9 +43,53 @@ export const UTM_48N_CODE = "EPSG:32648";
 export const UTM_48N_PROJ4 =
 	"+proj=utm +zone=48 +datum=WGS84 +units=m +no_defs";
 export const TILE_ERROR_FALLBACK_THRESHOLD = 3;
+export const CLUSTER_ZOOM_THRESHOLD = 15.5;
+export const MEASURE_END_CLICK_GUARD_MS = 400;
 
 const DEFAULT_CENTER: Coordinates = { lon: 107.5847, lat: 16.4637 };
 const DEFAULT_ZOOM = 15;
+
+/** Distinct, colorblind-safe palette paired with A/B/C letter badges. */
+export const SITE_MARKER_STYLES: Record<
+	SiteLabel,
+	{
+		fill: string;
+		stroke: string;
+		haloFill: string;
+		ringStroke: string;
+		ringFill: string;
+		satelliteRingStroke: string;
+		satelliteRingFill: string;
+	}
+> = {
+	A: {
+		fill: "#1d4ed8",
+		stroke: "#ffffff",
+		haloFill: "rgba(29, 78, 216, 0.16)",
+		ringStroke: "#1d4ed8",
+		ringFill: "rgba(29, 78, 216, 0.14)",
+		satelliteRingStroke: "#38bdf8",
+		satelliteRingFill: "rgba(56, 189, 248, 0.18)",
+	},
+	B: {
+		fill: "#b45309",
+		stroke: "#ffffff",
+		haloFill: "rgba(180, 83, 9, 0.16)",
+		ringStroke: "#b45309",
+		ringFill: "rgba(217, 119, 6, 0.14)",
+		satelliteRingStroke: "#fbbf24",
+		satelliteRingFill: "rgba(251, 191, 36, 0.18)",
+	},
+	C: {
+		fill: "#0f766e",
+		stroke: "#ffffff",
+		haloFill: "rgba(15, 118, 110, 0.16)",
+		ringStroke: "#0f766e",
+		ringFill: "rgba(13, 148, 136, 0.15)",
+		satelliteRingStroke: "#2dd4bf",
+		satelliteRingFill: "rgba(45, 212, 191, 0.18)",
+	},
+};
 
 /**
  * Shared camera handle implemented by both the OpenLayers engine and the
@@ -44,6 +108,19 @@ export type Utm48NCoordinate = {
 	easting: number;
 	northing: number;
 	formatted: string;
+};
+
+type ClusterPopoverItem = {
+	id: string;
+	name: string;
+	kind: string;
+	layerKind: "poi" | "company";
+};
+
+type ClusterPopoverState = {
+	total: number;
+	items: ClusterPopoverItem[];
+	centerLonLat: [number, number];
 };
 
 /* ------------------------------------------------------------- pure helpers */
@@ -82,94 +159,20 @@ export function formatMeasureArea(
 }
 
 /**
- * Pure WGS84 Transverse Mercator projection to UTM Zone 48N (EPSG:32648,
- * central meridian 105°E, k0 = 0.9996, false easting 500,000 m). Matches
- * Proj4js to < 0.05 mm across Vietnam while working synchronously in SSR and
- * unit tests before the dynamic OpenLayers + Proj4js chunk loads.
- */
-function wgs84ToUtm48NMath(lon: number, lat: number): [number, number] {
-	const a = 6378137.0;
-	const f = 1 / 298.257223563;
-	const e2 = f * (2 - f);
-	const ep2 = e2 / (1 - e2);
-	const k0 = 0.9996;
-	const lon0 = (105 * Math.PI) / 180;
-	const phi = (lat * Math.PI) / 180;
-	const lam = (lon * Math.PI) / 180;
-
-	const sinPhi = Math.sin(phi);
-	const cosPhi = Math.cos(phi);
-	const tanPhi = Math.tan(phi);
-
-	const N = a / Math.sqrt(1 - e2 * sinPhi * sinPhi);
-	const T = tanPhi * tanPhi;
-	const C = ep2 * cosPhi * cosPhi;
-	const A = cosPhi * (lam - lon0);
-
-	const e4 = e2 * e2;
-	const e6 = e4 * e2;
-	const M =
-		a *
-		((1 - e2 / 4 - (3 * e4) / 64 - (5 * e6) / 256) * phi -
-			((3 * e2) / 8 + (3 * e4) / 32 + (45 * e6) / 1024) * Math.sin(2 * phi) +
-			((15 * e4) / 256 + (45 * e6) / 1024) * Math.sin(4 * phi) -
-			((35 * e6) / 3072) * Math.sin(6 * phi));
-
-	const A2 = A * A;
-	const A3 = A2 * A;
-	const A4 = A2 * A2;
-	const A5 = A4 * A;
-	const A6 = A4 * A2;
-
-	const easting =
-		500_000 +
-		k0 *
-			N *
-			(A +
-				((1 - T + C) * A3) / 6 +
-				((5 - 18 * T + T * T + 72 * C - 58 * ep2) * A5) / 120);
-	const northing =
-		k0 *
-		(M +
-			N *
-				tanPhi *
-				(A2 / 2 +
-					((5 - T + 9 * C + 4 * C * C) * A4) / 24 +
-					((61 - 58 * T + T * T + 600 * C - 330 * ep2) * A6) / 720));
-
-	return [easting, northing];
-}
-
-let cachedProj4:
-	| ((from: string, to: string, coords: [number, number]) => [number, number])
-	| null = null;
-
-/**
- * Projects a WGS84 `(lon, lat)` point to UTM Zone 48N (`EPSG:32648`).
- * Returns `null` for non-finite or out-of-range coordinates.
+ * Projects a WGS84 `(lon, lat)` point to UTM Zone 48N (`EPSG:32648`), reusing
+ * `toUtm48N` from `coordinates.ts` so OpenLayers and coordinate readouts match
+ * identically with zero projection drift.
  */
 export function projectToUtm48N(
 	lon: number,
 	lat: number,
 ): Utm48NCoordinate | null {
-	if (
-		!Number.isFinite(lon) ||
-		!Number.isFinite(lat) ||
-		lon < -180 ||
-		lon > 180 ||
-		lat < -80 ||
-		lat > 84
-	) {
-		return null;
-	}
-	const [easting, northing] = cachedProj4
-		? cachedProj4("EPSG:4326", UTM_48N_CODE, [lon, lat])
-		: wgs84ToUtm48NMath(lon, lat);
-	if (!Number.isFinite(easting) || !Number.isFinite(northing)) return null;
+	const utm = toUtm48N(lon, lat);
+	if (!utm) return null;
 	return {
-		easting,
-		northing,
-		formatted: `48N ${easting.toFixed(1)}E ${northing.toFixed(1)}N`,
+		easting: utm.easting,
+		northing: utm.northing,
+		formatted: `48N ${utm.easting.toFixed(1)}E ${utm.northing.toFixed(1)}N`,
 	};
 }
 
@@ -181,26 +184,144 @@ export function nextBasemapOnTileError(
 	return "local";
 }
 
-/** Nudges a WGS84 point by exact metre offsets along East (dx) and North (dy). */
+/**
+ * Nudges a WGS84 point by exact ellipsoidal metre offsets along East (`dxMeters`)
+ * and North (`dyMeters`), reusing `nudgeCoordinates` from `coordinates.ts`.
+ */
 export function nudgeByMeters(
 	point: Coordinates,
 	dxMeters: number,
 	dyMeters: number,
 ): Coordinates {
-	const metersPerDegLat = 111_320;
-	const cosLat = Math.max(0.01, Math.cos((point.lat * Math.PI) / 180));
-	const metersPerDegLon = metersPerDegLat * cosLat;
-	const nextLat = Math.max(
-		-89.99999,
-		Math.min(89.99999, point.lat + dyMeters / metersPerDegLat),
+	const [lon, lat] = nudgeCoordinates(point.lon, point.lat, dyMeters, dxMeters);
+	return { lon, lat };
+}
+
+/** Resolves the accessible A/B/C site label for a center at `index`. */
+export function resolveSiteLabel(
+	siteLabel: SiteLabel | undefined,
+	index: number,
+	pinOffset: number,
+): SiteLabel {
+	if (siteLabel && index === 0) return siteLabel;
+	const letters: readonly SiteLabel[] = ["A", "B", "C"];
+	const resolvedIndex = Math.max(0, Math.min(2, index + pinOffset));
+	return letters[resolvedIndex] ?? "A";
+}
+
+/** Returns the active OpenLayers measure draw kind for an interaction mode. */
+export function measureKindForMode(mode: MapInteractionMode): MeasureMode {
+	if (mode === "measure-distance") return "distance";
+	if (mode === "measure-area") return "area";
+	return "none";
+}
+
+/**
+ * Strict mode guard for map clicks: only `pin` mode may place or move a pin on
+ * click, and never while dragging or right after finishing a measurement.
+ */
+export function canPlacePinOnClick(
+	mode: MapInteractionMode,
+	isDraggingPin: boolean,
+	hasHandler: boolean,
+	msSinceMeasureEnd = Number.POSITIVE_INFINITY,
+): boolean {
+	if (mode !== "pin") return false;
+	if (isDraggingPin || !hasHandler) return false;
+	return msSinceMeasureEnd >= MEASURE_END_CLICK_GUARD_MS;
+}
+
+/** Strict mode guard for pin dragging: only active in `pin` mode. */
+export function canDragPin(
+	mode: MapInteractionMode,
+	hasMovePinHandler: boolean,
+): boolean {
+	return mode === "pin" && hasMovePinHandler;
+}
+
+/** Pure clustering threshold check: visual-only clustering below zoom 15.5. */
+export function shouldClusterAtZoom(
+	zoom: number,
+	pointMode: PointMode,
+): boolean {
+	return (
+		pointMode !== "heat" &&
+		Number.isFinite(zoom) &&
+		zoom < CLUSTER_ZOOM_THRESHOLD
 	);
-	const nextLon = Math.max(
-		-180,
-		Math.min(180, point.lon + dxMeters / metersPerDegLon),
-	);
+}
+
+/** Point-in-polygon check for GeoJSON Polygon or MultiPolygon including holes. */
+export function pointInIsochroneGeometry(
+	point: Coordinates,
+	geometry: GeoJSON.Polygon | GeoJSON.MultiPolygon,
+): boolean {
+	const toRing = (positions: GeoJSON.Position[]): Coordinates[] =>
+		positions.map(([lon, lat]) => ({ lon, lat }));
+
+	const polygons =
+		geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates;
+
+	for (const rings of polygons) {
+		const [outer, ...holes] = rings.map(toRing);
+		if (outer && pointInPolygon(point, outer, holes)) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/**
+ * Pure display-only filter for "In-radius POIs only" toggle.
+ * Never mutates source features or alters underlying scoring counts.
+ */
+export function filterFeaturesInActiveRegion(
+	features: readonly GeoJSON.Feature[],
+	options: {
+		centers: readonly Coordinates[];
+		radiusKm: number;
+		isochroneGeometry?: GeoJSON.Polygon | GeoJSON.MultiPolygon | null;
+	},
+): GeoJSON.Feature[] {
+	const { centers, radiusKm, isochroneGeometry } = options;
+	if (isochroneGeometry) {
+		return features.filter((feature) => {
+			const coords = coordinatesOf(feature);
+			return coords
+				? pointInIsochroneGeometry(coords, isochroneGeometry)
+				: false;
+		});
+	}
+	if (centers.length === 0) return [...features];
+	return features.filter((feature) => {
+		const coords = coordinatesOf(feature);
+		if (!coords) return false;
+		return centers.some((center) => distanceKm(center, coords) <= radiusKm);
+	});
+}
+
+/** Computes layer visibility flags for the "Basemap only" toggle. */
+export function computeOverlayVisibility(options: {
+	basemap: OpenLayersBasemap;
+	basemapOnly: boolean;
+	showWards: boolean;
+	showCity: boolean;
+	showRoads: boolean;
+	hasIsochrone: boolean;
+}) {
+	const { basemap, basemapOnly, showWards, showCity, showRoads, hasIsochrone } =
+		options;
+	const keepLocalBase = basemap === "local";
 	return {
-		lon: Number(nextLon.toFixed(7)),
-		lat: Number(nextLat.toFixed(7)),
+		wards: basemapOnly ? keepLocalBase && showWards : showWards,
+		city: basemapOnly ? keepLocalBase && showCity : showCity,
+		roads: basemapOnly ? false : showRoads,
+		radius: !basemapOnly,
+		isochrone: basemapOnly ? false : hasIsochrone,
+		points: !basemapOnly,
+		measure: !basemapOnly,
+		pins: !basemapOnly,
+		otherPins: !basemapOnly,
 	};
 }
 
@@ -214,6 +335,8 @@ async function importOpenLayersBundle() {
 		vectorLayerMod,
 		xyzSourceMod,
 		vectorSourceMod,
+		clusterSourceMod,
+		scaleLineMod,
 		geoJsonMod,
 		drawMod,
 		modifyMod,
@@ -238,6 +361,8 @@ async function importOpenLayersBundle() {
 		import("ol/layer/Vector"),
 		import("ol/source/XYZ"),
 		import("ol/source/Vector"),
+		import("ol/source/Cluster"),
+		import("ol/control/ScaleLine"),
 		import("ol/format/GeoJSON"),
 		import("ol/interaction/Draw"),
 		import("ol/interaction/Modify"),
@@ -262,7 +387,6 @@ async function importOpenLayersBundle() {
 	const proj4Fn = proj4Mod.default;
 	proj4Fn.defs(UTM_48N_CODE, UTM_48N_PROJ4);
 	proj4BridgeMod.register(proj4Fn);
-	cachedProj4 = (from, to, coords) => proj4Fn(from, to, coords);
 
 	return {
 		OlMap: olMapMod.default,
@@ -271,6 +395,8 @@ async function importOpenLayersBundle() {
 		VectorLayer: vectorLayerMod.default,
 		XYZ: xyzSourceMod.default,
 		VectorSource: vectorSourceMod.default,
+		Cluster: clusterSourceMod.default,
+		ScaleLine: scaleLineMod.default,
 		GeoJSONFormat: geoJsonMod.default,
 		Draw: drawMod.default,
 		Modify: modifyMod.default,
@@ -312,19 +438,36 @@ const copy = {
 		satellite: "Vệ tinh",
 		osm: "OSM",
 		local: "Nội bộ",
-		measureGroup: "Công cụ đo đạc",
+		modeGroup: "Chế độ thao tác bản đồ",
+		modePan: "Di chuyển",
+		modePin: "Đặt/Kéo ghim",
 		measureDistance: "Đo khoảng cách",
 		measureArea: "Đo diện tích",
 		clearMeasure: "Xóa đo",
+		readabilityGroup: "Tùy chọn hiển thị bản đồ",
+		basemapOnly: "Chỉ nền gốc",
+		inRadiusOnly: "Chỉ POI trong vùng",
+		crosshair: "Dấu tâm",
+		fullscreenEnter: "Toàn màn hình",
+		fullscreenExit: "Thu gọn",
 		retry: "Thử lại",
+		switchOsm: "Chuyển OSM",
+		switchLocal: "Chuyển nội bộ",
 		fallbackSatelliteToOsm: "Nền vệ tinh tạm gián đoạn — đã chuyển sang OSM.",
 		fallbackOsmToLocal:
 			"Nền ô lưới trực tuyến không tải được — đang hiển thị lớp vector nội bộ.",
 		fallbackOffline: "Đang ngoại tuyến — đang hiển thị lớp vector nội bộ Huế.",
-		sketchHint: "Nhấp đôi để kết thúc",
+		sketchHint: "Nhấp đôi để kết thúc · Esc để hủy",
 		distanceLabel: "Khoảng cách",
 		areaLabel: "Diện tích",
-		dragHint: "Kéo ghim trên bản đồ để đổi tọa độ",
+		hudPin: "Ghim",
+		hudCursor: "Con trỏ",
+		hudViewCenter: "Tâm nhìn",
+		clusterTitle: (count: number) => `Cụm ${count} điểm POI`,
+		clusterZoomIn: "Phóng to cụm",
+		clusterClose: "Đóng",
+		clusterMore: (remaining: number) => `… và ${remaining} điểm khác`,
+		clusterUnnamed: "Điểm không tên",
 		loading: "Đang tải OpenLayers…",
 		credits:
 			"OpenLayers · Esri World Imagery / OpenStreetMap · UTM 48N (Proj4js)",
@@ -334,19 +477,36 @@ const copy = {
 		satellite: "Satellite",
 		osm: "OSM",
 		local: "Local",
-		measureGroup: "Measurement tools",
+		modeGroup: "Map interaction mode",
+		modePan: "Pan",
+		modePin: "Place/Drag pin",
 		measureDistance: "Measure distance",
 		measureArea: "Measure area",
 		clearMeasure: "Clear",
+		readabilityGroup: "Map readability controls",
+		basemapOnly: "Basemap only",
+		inRadiusOnly: "In-radius POIs only",
+		crosshair: "Crosshair",
+		fullscreenEnter: "Fullscreen",
+		fullscreenExit: "Exit fullscreen",
 		retry: "Retry",
+		switchOsm: "Switch to OSM",
+		switchLocal: "Switch to local",
 		fallbackSatelliteToOsm: "Satellite tiles unavailable — switched to OSM.",
 		fallbackOsmToLocal:
 			"Online tiles unavailable — showing local Huế vector layers.",
 		fallbackOffline: "Offline — showing local Huế vector layers.",
-		sketchHint: "Double-click to finish",
+		sketchHint: "Double-click to finish · Esc to cancel",
 		distanceLabel: "Distance",
 		areaLabel: "Area",
-		dragHint: "Drag the site pin to reposition",
+		hudPin: "Pin",
+		hudCursor: "Cursor",
+		hudViewCenter: "View center",
+		clusterTitle: (count: number) => `Cluster of ${count} POIs`,
+		clusterZoomIn: "Zoom to expand",
+		clusterClose: "Close",
+		clusterMore: (remaining: number) => `… and ${remaining} more`,
+		clusterUnnamed: "Unnamed point",
 		loading: "Loading OpenLayers…",
 		credits:
 			"OpenLayers · Esri World Imagery / OpenStreetMap · UTM 48N (Proj4js)",
@@ -377,6 +537,14 @@ export type OpenLayersCompareMapProps = {
 	onCameraReady?: (camera: ComparePaneCamera | null) => void;
 	onMovePin?: (index: number, point: Coordinates) => void;
 	onPick?: (point: Coordinates) => void;
+	/** Optional walking isochrone Polygon/MultiPolygon (with holes) rendered instead of a radius circle. */
+	isochroneGeometry?: GeoJSON.Polygon | GeoJSON.MultiPolygon | null;
+	/** Explicit site letter badge (A/B/C) with distinct accessible color. */
+	siteLabel?: SiteLabel;
+	/** Secondary site markers for shared/paired panes, distinguished by letter and color. */
+	otherCenters?: OtherSiteCenter[];
+	/** Fires when the user switches between pan, pin, distance, or area mode. */
+	onActiveModeChange?: (mode: MapInteractionMode) => void;
 };
 
 type MapRuntime = {
@@ -389,24 +557,33 @@ type MapRuntime = {
 	osmSource: InstanceType<OpenLayersBundle["XYZ"]>;
 	wardsLayer: InstanceType<OpenLayersBundle["VectorLayer"]>;
 	wardsSource: InstanceType<OpenLayersBundle["VectorSource"]>;
+	cityLayer: InstanceType<OpenLayersBundle["VectorLayer"]>;
 	citySource: InstanceType<OpenLayersBundle["VectorSource"]>;
 	roadsLayer: InstanceType<OpenLayersBundle["VectorLayer"]>;
 	roadsSource: InstanceType<OpenLayersBundle["VectorSource"]>;
 	radiusLayer: InstanceType<OpenLayersBundle["VectorLayer"]>;
 	radiusSource: InstanceType<OpenLayersBundle["VectorSource"]>;
+	isochroneLayer: InstanceType<OpenLayersBundle["VectorLayer"]>;
+	isochroneSource: InstanceType<OpenLayersBundle["VectorSource"]>;
 	pointsLayer: InstanceType<OpenLayersBundle["VectorLayer"]>;
-	pointsSource: InstanceType<OpenLayersBundle["VectorSource"]>;
+	rawPointsSource: InstanceType<OpenLayersBundle["VectorSource"]>;
+	clusterSource: InstanceType<OpenLayersBundle["Cluster"]>;
 	measureLayer: InstanceType<OpenLayersBundle["VectorLayer"]>;
 	measureSource: OlVectorSource<OlFeature<OlGeometry>>;
+	otherPinsLayer: InstanceType<OpenLayersBundle["VectorLayer"]>;
+	otherPinsSource: OlVectorSource<OlFeature<OlGeometry>>;
 	pinLayer: InstanceType<OpenLayersBundle["VectorLayer"]>;
 	pinSource: OlVectorSource<OlFeature<OlGeometry>>;
 	translate: InstanceType<OpenLayersBundle["Translate"]>;
 	modify: InstanceType<OpenLayersBundle["Modify"]>;
 	draw: InstanceType<OpenLayersBundle["Draw"]> | null;
 	loadedRoadsRef: GeoJSON.FeatureCollection | null;
+	clusteredActive: boolean;
+	cleanup: () => void;
 };
 
 const emptyCenters: Coordinates[] = [];
+const emptyOtherCenters: OtherSiteCenter[] = [];
 
 export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 	locale,
@@ -422,9 +599,15 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 	onCameraReady,
 	onMovePin,
 	onPick,
+	isochroneGeometry = null,
+	siteLabel,
+	otherCenters = emptyOtherCenters,
+	onActiveModeChange,
 }: OpenLayersCompareMapProps) {
 	const text = copy[locale];
+	const rootRef = useRef<HTMLDivElement | null>(null);
 	const targetRef = useRef<HTMLDivElement | null>(null);
+	const scaleTargetRef = useRef<HTMLDivElement | null>(null);
 	const runtimeRef = useRef<MapRuntime | null>(null);
 
 	const [ready, setReady] = useState(false);
@@ -432,23 +615,53 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 	const [basemapStatus, setBasemapStatus] =
 		useState<OpenLayersBasemapStatus>("ok");
 	const [fallbackReason, setFallbackReason] = useState<FallbackReason>(null);
-	const [measureMode, setMeasureMode] = useState<MeasureMode>("none");
+	const [activeMode, setActiveMode] = useState<MapInteractionMode>("pan");
 	const [measurement, setMeasurement] = useState<MeasurementReading | null>(
 		null,
 	);
 	const [pointerCoords, setPointerCoords] = useState<Coordinates | null>(null);
+	const [viewCenter, setViewCenter] = useState<Coordinates>(
+		() => focus ?? centers[0] ?? DEFAULT_CENTER,
+	);
+	const [showCrosshair, setShowCrosshair] = useState(true);
+	const [basemapOnly, setBasemapOnly] = useState(false);
+	const [inRadiusOnly, setInRadiusOnly] = useState(false);
+	const [isFullscreen, setIsFullscreen] = useState(false);
+	const [cssFullscreen, setCssFullscreen] = useState(false);
+	const [clusterPopover, setClusterPopover] =
+		useState<ClusterPopoverState | null>(null);
+
+	const measureMode = measureKindForMode(activeMode);
+	const primaryLabel = resolveSiteLabel(siteLabel, 0, pinOffset);
 
 	const basemapRef = useRef<OpenLayersBasemap>(basemap);
 	basemapRef.current = basemap;
-	const measureModeRef = useRef<MeasureMode>(measureMode);
-	measureModeRef.current = measureMode;
+	const activeModeRef = useRef<MapInteractionMode>(activeMode);
+	activeModeRef.current = activeMode;
+	const pointModeRef = useRef<PointMode>(pointMode);
+	pointModeRef.current = pointMode;
+	const isochroneRef = useRef<GeoJSON.Polygon | GeoJSON.MultiPolygon | null>(
+		isochroneGeometry,
+	);
+	isochroneRef.current = isochroneGeometry;
 	const tileErrorCountsRef = useRef<{ satellite: number; osm: number }>({
 		satellite: 0,
 		osm: 0,
 	});
 	const draggingPinRef = useRef(false);
-	const handlersRef = useRef({ onCameraReady, onMovePin, onPick });
-	handlersRef.current = { onCameraReady, onMovePin, onPick };
+	const recentMeasureEndAtRef = useRef(0);
+	const handlersRef = useRef({
+		onCameraReady,
+		onMovePin,
+		onPick,
+		onActiveModeChange,
+	});
+	handlersRef.current = {
+		onCameraReady,
+		onMovePin,
+		onPick,
+		onActiveModeChange,
+	};
 	const radiusKmRef = useRef(radiusKm);
 	radiusKmRef.current = radiusKm;
 	const initialViewRef = useRef({
@@ -456,9 +669,41 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 		zoom,
 	});
 	const lastFocusRef = useRef<string>("");
+	const prevHasOnPickRef = useRef(Boolean(onPick));
 
-	const primaryCenter = centers[0] ?? focus ?? DEFAULT_CENTER;
-	const activeCoords = pointerCoords ?? primaryCenter;
+	const updateActiveMode = useCallback((next: MapInteractionMode) => {
+		setActiveMode((current) => {
+			if (current === next) return current;
+			handlersRef.current.onActiveModeChange?.(next);
+			return next;
+		});
+		if (next !== "pan") {
+			setClusterPopover(null);
+		}
+	}, []);
+
+	// If parent explicitly toggles external picking on/off, sync pin/pan mode cleanly
+	// without interrupting an active measurement.
+	useEffect(() => {
+		const hasPick = Boolean(onPick);
+		if (
+			hasPick &&
+			!prevHasOnPickRef.current &&
+			activeModeRef.current === "pan"
+		) {
+			updateActiveMode("pin");
+		} else if (
+			!hasPick &&
+			prevHasOnPickRef.current &&
+			activeModeRef.current === "pin"
+		) {
+			updateActiveMode("pan");
+		}
+		prevHasOnPickRef.current = hasPick;
+	}, [onPick, updateActiveMode]);
+
+	const pinCoords = centers[0] ?? null;
+	const activeCoords = pointerCoords ?? pinCoords ?? viewCenter;
 	const utmReadout = useMemo(
 		() => projectToUtm48N(activeCoords.lon, activeCoords.lat),
 		[activeCoords.lon, activeCoords.lat],
@@ -477,16 +722,39 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 		[data.roads, visible],
 	);
 
-	const selectBasemap = useCallback((next: OpenLayersBasemap) => {
-		tileErrorCountsRef.current = { satellite: 0, osm: 0 };
-		setBasemap(next);
-		setBasemapStatus("ok");
-		setFallbackReason(null);
+	const scheduleMapResize = useCallback(() => {
 		const rt = runtimeRef.current;
 		if (!rt) return;
-		if (next === "satellite") rt.satelliteSource.refresh();
-		if (next === "osm") rt.osmSource.refresh();
+		rt.map.updateSize();
+		if (typeof requestAnimationFrame === "function") {
+			requestAnimationFrame(() => {
+				runtimeRef.current?.map.updateSize();
+			});
+		}
 	}, []);
+
+	const selectBasemap = useCallback(
+		(next: OpenLayersBasemap) => {
+			tileErrorCountsRef.current = { satellite: 0, osm: 0 };
+			const rt = runtimeRef.current;
+			const savedCenter = rt?.view.getCenter();
+			const savedZoom = rt?.view.getZoom();
+
+			setBasemap(next);
+			setBasemapStatus("ok");
+			setFallbackReason(null);
+
+			if (!rt) return;
+			if (next === "satellite") rt.satelliteSource.refresh();
+			if (next === "osm") rt.osmSource.refresh();
+			if (savedCenter) rt.view.setCenter(savedCenter);
+			if (typeof savedZoom === "number" && Number.isFinite(savedZoom)) {
+				rt.view.setZoom(savedZoom);
+			}
+			scheduleMapResize();
+		},
+		[scheduleMapResize],
+	);
 
 	const retrySatellite = useCallback(() => {
 		selectBasemap("satellite");
@@ -495,13 +763,129 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 	const clearMeasurements = useCallback(() => {
 		const rt = runtimeRef.current;
 		rt?.measureSource.clear();
-		setMeasureMode("none");
+		recentMeasureEndAtRef.current = Date.now();
 		setMeasurement(null);
-	}, []);
+		if (
+			activeModeRef.current === "measure-distance" ||
+			activeModeRef.current === "measure-area"
+		) {
+			updateActiveMode("pan");
+		}
+	}, [updateActiveMode]);
 
-	const toggleMeasureMode = useCallback((mode: "distance" | "area") => {
-		setMeasureMode((current) => (current === mode ? "none" : mode));
-	}, []);
+	const toggleMeasureMode = useCallback(
+		(mode: "distance" | "area") => {
+			const targetMode: MapInteractionMode =
+				mode === "distance" ? "measure-distance" : "measure-area";
+			updateActiveMode(
+				activeModeRef.current === targetMode ? "pan" : targetMode,
+			);
+		},
+		[updateActiveMode],
+	);
+
+	const toggleFullscreen = useCallback(() => {
+		const root = rootRef.current;
+		if (!root) return;
+
+		if (
+			typeof document !== "undefined" &&
+			document.fullscreenElement === root
+		) {
+			void Promise.resolve(document.exitFullscreen?.())
+				.catch(() => {
+					setIsFullscreen(false);
+					setCssFullscreen(false);
+				})
+				.finally(() => scheduleMapResize());
+			return;
+		}
+
+		if (cssFullscreen) {
+			setCssFullscreen(false);
+			setIsFullscreen(false);
+			scheduleMapResize();
+			return;
+		}
+
+		if (typeof root.requestFullscreen === "function") {
+			void Promise.resolve(root.requestFullscreen())
+				.then(() => {
+					setIsFullscreen(true);
+					setCssFullscreen(false);
+					scheduleMapResize();
+				})
+				.catch(() => {
+					setCssFullscreen(true);
+					setIsFullscreen(true);
+					scheduleMapResize();
+				});
+			return;
+		}
+
+		setCssFullscreen(true);
+		setIsFullscreen(true);
+		scheduleMapResize();
+	}, [cssFullscreen, scheduleMapResize]);
+
+	const zoomToCluster = useCallback(() => {
+		const rt = runtimeRef.current;
+		if (!rt || !clusterPopover) return;
+		const currentZoom = rt.view.getZoom() ?? DEFAULT_ZOOM;
+		const nextZoom = Math.min(
+			19,
+			Math.max(currentZoom + 1.5, CLUSTER_ZOOM_THRESHOLD + 0.5),
+		);
+		rt.view.animate({
+			center: rt.ol.fromLonLat(clusterPopover.centerLonLat),
+			zoom: nextZoom,
+			duration: 220,
+		});
+		setClusterPopover(null);
+	}, [clusterPopover]);
+
+	/* ------------------------------------------- fullscreen & Escape listeners */
+
+	useEffect(() => {
+		if (typeof document === "undefined") return;
+		const handleFullscreenChange = () => {
+			const active = document.fullscreenElement === rootRef.current;
+			setIsFullscreen(active || cssFullscreen);
+			if (!active && !cssFullscreen) {
+				scheduleMapResize();
+			} else if (active) {
+				scheduleMapResize();
+			}
+		};
+		const handleKeyDown = (event: KeyboardEvent) => {
+			if (event.key !== "Escape") return;
+			const rt = runtimeRef.current;
+			if (
+				activeModeRef.current === "measure-distance" ||
+				activeModeRef.current === "measure-area"
+			) {
+				recentMeasureEndAtRef.current = Date.now();
+				rt?.draw?.abortDrawing();
+				updateActiveMode("pan");
+				return;
+			}
+			if (clusterPopover) {
+				setClusterPopover(null);
+				return;
+			}
+			if (cssFullscreen) {
+				setCssFullscreen(false);
+				setIsFullscreen(false);
+				scheduleMapResize();
+			}
+		};
+		document.addEventListener("fullscreenchange", handleFullscreenChange);
+		window.addEventListener("keydown", handleKeyDown);
+		return () => {
+			document.removeEventListener("fullscreenchange", handleFullscreenChange);
+			window.removeEventListener("keydown", handleKeyDown);
+		};
+	}, [clusterPopover, cssFullscreen, scheduleMapResize, updateActiveMode]);
 
 	/* -------------------------------------------------------- map bootstrap */
 
@@ -511,6 +895,8 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 		let disposed = false;
 		let resizeObserver: ResizeObserver | null = null;
 		let handleOffline: (() => void) | null = null;
+		let pointerRaf: number | null = null;
+		let viewRaf: number | null = null;
 
 		void loadOpenLayers().then((ol) => {
 			if (disposed || !targetRef.current) return;
@@ -537,10 +923,10 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 				zIndex: 0,
 			});
 
-			satelliteSource.on("tileloadend", () => {
+			const onSatLoadEnd = () => {
 				tileErrorCountsRef.current.satellite = 0;
-			});
-			satelliteSource.on("tileloaderror", () => {
+			};
+			const onSatLoadError = () => {
 				if (basemapRef.current !== "satellite") return;
 				tileErrorCountsRef.current.satellite += 1;
 				if (
@@ -551,13 +937,13 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 					setBasemap(next);
 					setBasemapStatus("fallback");
 					setFallbackReason("satellite");
+					map.updateSize();
 				}
-			});
-
-			osmSource.on("tileloadend", () => {
+			};
+			const onOsmLoadEnd = () => {
 				tileErrorCountsRef.current.osm = 0;
-			});
-			osmSource.on("tileloaderror", () => {
+			};
+			const onOsmLoadError = () => {
 				if (basemapRef.current !== "osm") return;
 				tileErrorCountsRef.current.osm += 1;
 				if (tileErrorCountsRef.current.osm >= TILE_ERROR_FALLBACK_THRESHOLD) {
@@ -566,8 +952,14 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 					setBasemap(next);
 					setBasemapStatus("fallback");
 					setFallbackReason("osm");
+					map.updateSize();
 				}
-			});
+			};
+
+			satelliteSource.on("tileloadend", onSatLoadEnd);
+			satelliteSource.on("tileloaderror", onSatLoadError);
+			osmSource.on("tileloadend", onOsmLoadEnd);
+			osmSource.on("tileloaderror", onOsmLoadError);
 
 			const wardsSource = new ol.VectorSource();
 			const citySource = new ol.VectorSource();
@@ -599,9 +991,25 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 				zIndex: 3,
 			});
 
-			const pointsSource = new ol.VectorSource();
+			const isochroneSource = new ol.VectorSource();
+			const isochroneLayer = new ol.VectorLayer({
+				source: isochroneSource,
+				visible: false,
+				zIndex: 3,
+			});
+
+			const rawPointsSource = new ol.VectorSource();
+			const clusterSource = new ol.Cluster({
+				distance: 38,
+				minDistance: 16,
+				source: rawPointsSource,
+			});
+			const initialClustered = shouldClusterAtZoom(
+				initialViewRef.current.zoom,
+				pointModeRef.current,
+			);
 			const pointsLayer = new ol.VectorLayer({
-				source: pointsSource,
+				source: initialClustered ? clusterSource : rawPointsSource,
 				zIndex: 4,
 			});
 
@@ -624,10 +1032,16 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 				}),
 			});
 
+			const otherPinsSource = new ol.VectorSource<OlFeature<OlGeometry>>();
+			const otherPinsLayer = new ol.VectorLayer({
+				source: otherPinsSource,
+				zIndex: 6,
+			});
+
 			const pinSource = new ol.VectorSource<OlFeature<OlGeometry>>();
 			const pinLayer = new ol.VectorLayer({
 				source: pinSource,
-				zIndex: 6,
+				zIndex: 7,
 			});
 
 			const initialCenter = initialViewRef.current.center;
@@ -640,9 +1054,14 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 				maxZoom: 20,
 			});
 
+			const scaleLine = new ol.ScaleLine({
+				units: "metric",
+				target: scaleTargetRef.current ?? undefined,
+			});
+
 			const map = new ol.OlMap({
 				target: container,
-				controls: [],
+				controls: [scaleLine],
 				layers: [
 					satelliteLayer,
 					osmLayer,
@@ -650,8 +1069,10 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 					cityLayer,
 					roadsLayer,
 					radiusLayer,
+					isochroneLayer,
 					pointsLayer,
 					measureLayer,
+					otherPinsLayer,
 					pinLayer,
 				],
 				view,
@@ -661,6 +1082,7 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 				layers: [pinLayer],
 				hitTolerance: 12,
 			});
+			translate.setActive(false);
 
 			translate.on("translatestart", () => {
 				draggingPinRef.current = true;
@@ -674,24 +1096,35 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 				const livePoint = { lon, lat };
 				setPointerCoords(livePoint);
 
-				// Keep the radius ring visually attached to the dragged pin.
-				const ring = radiusCircle(livePoint, radiusKmRef.current);
-				radiusSource.clear();
-				if (ring) {
-					const fmt = new ol.GeoJSONFormat();
-					const ringFeatures = fmt.readFeatures(
-						{ type: "FeatureCollection", features: [ring] },
-						{
-							dataProjection: "EPSG:4326",
-							featureProjection: "EPSG:3857",
-						},
-					);
-					radiusSource.addFeatures(ringFeatures);
+				// Keep the radius ring visually attached to the dragged pin when not in
+				// walking-isochrone mode (never replace an isochrone with a circle).
+				if (!isochroneRef.current) {
+					const ring = radiusCircle(livePoint, radiusKmRef.current);
+					radiusSource.clear();
+					if (ring) {
+						const fmt = new ol.GeoJSONFormat();
+						const ringFeatures = fmt.readFeatures(
+							{ type: "FeatureCollection", features: [ring] },
+							{
+								dataProjection: "EPSG:4326",
+								featureProjection: "EPSG:3857",
+							},
+						);
+						radiusSource.addFeatures(ringFeatures);
+					}
 				}
 			});
 
 			translate.on("translateend", (event) => {
 				draggingPinRef.current = false;
+				if (
+					!canDragPin(
+						activeModeRef.current,
+						Boolean(handlersRef.current.onMovePin),
+					)
+				) {
+					return;
+				}
 				const feature = event.features.item(0);
 				const geom = feature?.getGeometry();
 				if (!geom || !(geom instanceof ol.Point)) return;
@@ -731,37 +1164,182 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 			map.addInteraction(translate);
 			map.addInteraction(modify);
 
-			map.on("pointermove", (event) => {
+			const syncClusterSourceForZoom = () => {
+				const rt = runtimeRef.current;
+				if (!rt) return;
+				const z = rt.view.getZoom() ?? DEFAULT_ZOOM;
+				const nextClustered = shouldClusterAtZoom(z, pointModeRef.current);
+				if (nextClustered !== rt.clusteredActive) {
+					rt.clusteredActive = nextClustered;
+					rt.pointsLayer.setSource(
+						nextClustered ? rt.clusterSource : rt.rawPointsSource,
+					);
+					if (!nextClustered) setClusterPopover(null);
+				}
+			};
+
+			const scheduleViewCenterSync = () => {
+				if (viewRaf !== null) return;
+				const sync = () => {
+					viewRaf = null;
+					const centerCoord = view.getCenter();
+					if (!centerCoord) return;
+					const [lon, lat] = ol.toLonLat(centerCoord);
+					if (Number.isFinite(lon) && Number.isFinite(lat)) {
+						setViewCenter({ lon, lat });
+					}
+				};
+				if (typeof requestAnimationFrame === "function") {
+					viewRaf = requestAnimationFrame(sync);
+				} else {
+					sync();
+				}
+			};
+
+			const onResolutionChange = () => {
+				syncClusterSourceForZoom();
+			};
+			const onCenterChange = () => {
+				scheduleViewCenterSync();
+			};
+			const onMoveEnd = () => {
+				syncClusterSourceForZoom();
+				scheduleViewCenterSync();
+			};
+			view.on("change:resolution", onResolutionChange);
+			view.on("change:center", onCenterChange);
+			map.on("moveend", onMoveEnd);
+
+			let pendingPointer: Coordinates | null = null;
+			const onPointerMove = (event: {
+				dragging: boolean;
+				coordinate: number[];
+				pixel: number[];
+			}) => {
 				if (event.dragging && !draggingPinRef.current) return;
 				const [lon, lat] = ol.toLonLat(event.coordinate);
 				if (Number.isFinite(lon) && Number.isFinite(lat)) {
-					setPointerCoords({ lon, lat });
+					pendingPointer = { lon, lat };
+					if (pointerRaf === null) {
+						const flush = () => {
+							pointerRaf = null;
+							if (pendingPointer) {
+								setPointerCoords(pendingPointer);
+							}
+						};
+						if (typeof requestAnimationFrame === "function") {
+							pointerRaf = requestAnimationFrame(flush);
+						} else {
+							flush();
+						}
+					}
 				}
 				const targetEl = map.getTargetElement();
 				if (!targetEl) return;
-				if (measureModeRef.current !== "none" || handlersRef.current.onPick) {
+				const mode = activeModeRef.current;
+				if (mode === "measure-distance" || mode === "measure-area") {
 					targetEl.style.cursor = "crosshair";
-				} else {
+				} else if (mode === "pin") {
+					// Check only the tiny pinLayer (1-3 features), never scan all POIs.
 					const hitPin = map.hasFeatureAtPixel(event.pixel, {
 						layerFilter: (candidate) => candidate === pinLayer,
 						hitTolerance: 10,
 					});
-					targetEl.style.cursor = hitPin ? "grab" : "";
+					targetEl.style.cursor = hitPin ? "grab" : "crosshair";
+				} else {
+					targetEl.style.cursor = "";
 				}
-			});
+			};
+			map.on("pointermove", onPointerMove);
 
-			map.on("singleclick", (event) => {
-				if (measureModeRef.current !== "none" || draggingPinRef.current) return;
-				const onPickHandler = handlersRef.current.onPick;
-				if (!onPickHandler) return;
-				const [lon, lat] = ol.toLonLat(event.coordinate);
-				if (Number.isFinite(lon) && Number.isFinite(lat)) {
-					onPickHandler({
-						lon: Number(lon.toFixed(7)),
-						lat: Number(lat.toFixed(7)),
-					});
+			const onSingleClick = (event: {
+				coordinate: number[];
+				pixel: number[];
+			}) => {
+				const mode = activeModeRef.current;
+				const msSinceMeasureEnd = Date.now() - recentMeasureEndAtRef.current;
+
+				if (mode === "measure-distance" || mode === "measure-area") {
+					return;
 				}
-			});
+
+				if (mode === "pan") {
+					// In pan mode, clicking NEVER moves the pin. Check if user clicked a
+					// cluster marker to open the lightweight cluster POI list popover.
+					let clusterFeature: OlFeature<OlGeometry> | null = null;
+					map.forEachFeatureAtPixel(
+						event.pixel,
+						(candidate) => {
+							const members = candidate.get("features") as
+								| OlFeature<OlGeometry>[]
+								| undefined;
+							if (Array.isArray(members) && members.length > 1) {
+								clusterFeature = candidate as OlFeature<OlGeometry>;
+								return true;
+							}
+							return false;
+						},
+						{
+							layerFilter: (candidate) => candidate === pointsLayer,
+							hitTolerance: 8,
+						},
+					);
+					if (clusterFeature) {
+						const cf = clusterFeature as OlFeature<OlGeometry>;
+						const members = (cf.get("features") ??
+							[]) as OlFeature<OlGeometry>[];
+						const geom = cf.getGeometry();
+						const centerCoord =
+							geom instanceof ol.Point
+								? ol.toLonLat(geom.getCoordinates())
+								: ol.toLonLat(event.coordinate);
+						const items: ClusterPopoverItem[] = members
+							.slice(0, 25)
+							.map((member, idx) => ({
+								id: String(member.get("id") ?? `cluster-${idx}`),
+								name: String(member.get("name") ?? ""),
+								kind: String(member.get("kind") ?? ""),
+								layerKind:
+									member.get("__layerKind") === "company" ? "company" : "poi",
+							}));
+						setClusterPopover({
+							total: members.length,
+							items,
+							centerLonLat: [centerCoord[0], centerCoord[1]],
+						});
+					} else {
+						setClusterPopover(null);
+					}
+					return;
+				}
+
+				// Pin mode: strictly guarded against dragging or trailing measure clicks.
+				const onPickHandler = handlersRef.current.onPick;
+				const onMovePinHandler = handlersRef.current.onMovePin;
+				if (
+					!canPlacePinOnClick(
+						mode,
+						draggingPinRef.current,
+						Boolean(onPickHandler || onMovePinHandler),
+						msSinceMeasureEnd,
+					)
+				) {
+					return;
+				}
+				const [lon, lat] = ol.toLonLat(event.coordinate);
+				if (!Number.isFinite(lon) || !Number.isFinite(lat)) return;
+				const nextPoint: Coordinates = {
+					lon: Number(lon.toFixed(7)),
+					lat: Number(lat.toFixed(7)),
+				};
+				lastFocusRef.current = `${nextPoint.lon},${nextPoint.lat}`;
+				if (onPickHandler) {
+					onPickHandler(nextPoint);
+				} else if (onMovePinHandler) {
+					onMovePinHandler(0, nextPoint);
+				}
+			};
+			map.on("singleclick", onSingleClick);
 
 			const handlePointerLeave = () => {
 				if (!draggingPinRef.current) setPointerCoords(null);
@@ -779,6 +1357,7 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 					setBasemap("local");
 					setBasemapStatus("fallback");
 					setFallbackReason("offline");
+					map.updateSize();
 				}
 			};
 			window.addEventListener("offline", handleOffline);
@@ -840,6 +1419,29 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 				},
 			};
 
+			const cleanup = () => {
+				if (pointerRaf !== null && typeof cancelAnimationFrame === "function") {
+					cancelAnimationFrame(pointerRaf);
+					pointerRaf = null;
+				}
+				if (viewRaf !== null && typeof cancelAnimationFrame === "function") {
+					cancelAnimationFrame(viewRaf);
+					viewRaf = null;
+				}
+				satelliteSource.un("tileloadend", onSatLoadEnd);
+				satelliteSource.un("tileloaderror", onSatLoadError);
+				osmSource.un("tileloadend", onOsmLoadEnd);
+				osmSource.un("tileloaderror", onOsmLoadError);
+				view.un("change:resolution", onResolutionChange);
+				view.un("change:center", onCenterChange);
+				map.un("moveend", onMoveEnd);
+				map.un("pointermove", onPointerMove);
+				map.un("singleclick", onSingleClick);
+				container.removeEventListener("pointerleave", handlePointerLeave);
+				map.removeInteraction(translate);
+				map.removeInteraction(modify);
+			};
+
 			runtimeRef.current = {
 				ol,
 				map,
@@ -850,30 +1452,33 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 				osmSource,
 				wardsLayer,
 				wardsSource,
+				cityLayer,
 				citySource,
 				roadsLayer,
 				roadsSource,
 				radiusLayer,
 				radiusSource,
+				isochroneLayer,
+				isochroneSource,
 				pointsLayer,
-				pointsSource,
+				rawPointsSource,
+				clusterSource,
 				measureLayer,
 				measureSource,
+				otherPinsLayer,
+				otherPinsSource,
 				pinLayer,
 				pinSource,
 				translate,
 				modify,
 				draw: null,
 				loadedRoadsRef: null,
+				clusteredActive: initialClustered,
+				cleanup,
 			};
 
 			setReady(true);
 			handlersRef.current.onCameraReady?.(camera);
-
-			const cleanupLeave = () =>
-				container.removeEventListener("pointerleave", handlePointerLeave);
-			(map as unknown as { __cleanupLeave?: () => void }).__cleanupLeave =
-				cleanupLeave;
 		});
 
 		return () => {
@@ -885,17 +1490,18 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 			setReady(false);
 			handlersRef.current.onCameraReady?.(null);
 			if (rt) {
-				const leaveCleanup = (
-					rt.map as unknown as { __cleanupLeave?: () => void }
-				).__cleanupLeave;
-				leaveCleanup?.();
+				if (rt.draw) {
+					rt.map.removeInteraction(rt.draw);
+					rt.draw = null;
+				}
+				rt.cleanup();
 				rt.map.setTarget(undefined);
 				rt.map.dispose();
 			}
 		};
 	}, []);
 
-	/* ------------------------------------------------- basemap & styling sync */
+	/* ----------------------------------------- basemap, styling & visibility */
 
 	useEffect(() => {
 		const rt = runtimeRef.current;
@@ -904,6 +1510,8 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 
 		rt.satelliteLayer.setVisible(basemap === "satellite");
 		rt.osmLayer.setVisible(basemap === "osm");
+
+		const siteStyle = SITE_MARKER_STYLES[primaryLabel];
 
 		rt.wardsLayer.setStyle(
 			new ol.Style({
@@ -940,16 +1548,68 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 				fill: new ol.Fill({
 					color:
 						basemap === "satellite"
-							? "rgba(56, 189, 248, 0.16)"
-							: "rgba(23, 95, 193, 0.13)",
+							? siteStyle.satelliteRingFill
+							: siteStyle.ringFill,
 				}),
 				stroke: new ol.Stroke({
-					color: basemap === "satellite" ? "#38bdf8" : "#175fc1",
+					color:
+						basemap === "satellite"
+							? siteStyle.satelliteRingStroke
+							: siteStyle.ringStroke,
 					width: 2.25,
 				}),
 			}),
 		);
-	}, [ready, basemap]);
+
+		rt.isochroneLayer.setStyle(
+			new ol.Style({
+				fill: new ol.Fill({
+					color:
+						basemap === "satellite"
+							? siteStyle.satelliteRingFill
+							: siteStyle.ringFill,
+				}),
+				stroke: new ol.Stroke({
+					color:
+						basemap === "satellite"
+							? siteStyle.satelliteRingStroke
+							: siteStyle.ringStroke,
+					width: 2.5,
+				}),
+			}),
+		);
+
+		const overlayVis = computeOverlayVisibility({
+			basemap,
+			basemapOnly,
+			showWards: layers.wards,
+			showCity: layers.city,
+			showRoads: Boolean(layers.roads && data.roads),
+			hasIsochrone: Boolean(isochroneGeometry),
+		});
+
+		rt.wardsLayer.setVisible(overlayVis.wards);
+		rt.cityLayer.setVisible(overlayVis.city);
+		rt.roadsLayer.setVisible(overlayVis.roads);
+		rt.radiusLayer.setVisible(overlayVis.radius);
+		rt.isochroneLayer.setVisible(overlayVis.isochrone);
+		rt.pointsLayer.setVisible(overlayVis.points);
+		rt.measureLayer.setVisible(overlayVis.measure);
+		rt.pinLayer.setVisible(overlayVis.pins);
+		rt.otherPinsLayer.setVisible(overlayVis.otherPins);
+
+		rt.map.updateSize();
+	}, [
+		ready,
+		basemap,
+		basemapOnly,
+		primaryLabel,
+		layers.wards,
+		layers.city,
+		layers.roads,
+		data.roads,
+		isochroneGeometry,
+	]);
 
 	/* --------------------------------------------------------- focus syncing */
 
@@ -960,6 +1620,7 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 		if (key === lastFocusRef.current) return;
 		lastFocusRef.current = key;
 		rt.view.setCenter(rt.ol.fromLonLat([focus.lon, focus.lat]));
+		setViewCenter(focus);
 	}, [ready, focus]);
 
 	/* --------------------------------------------------------- vector layers */
@@ -994,7 +1655,7 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 		const rt = runtimeRef.current;
 		if (!rt || !ready) return;
 		const showRoads = Boolean(layers.roads && data.roads);
-		rt.roadsLayer.setVisible(showRoads);
+		rt.roadsLayer.setVisible(basemapOnly ? false : showRoads);
 		if (showRoads && data.roads && rt.loadedRoadsRef !== data.roads) {
 			const fmt = new rt.ol.GeoJSONFormat();
 			rt.roadsSource.clear();
@@ -1006,7 +1667,7 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 			);
 			rt.loadedRoadsRef = data.roads;
 		}
-	}, [ready, data.roads, layers.roads]);
+	}, [ready, data.roads, layers.roads, basemapOnly]);
 
 	const displayData = useMemo(() => {
 		const base = pointMode === "heat" ? data : namedMapPoints(data);
@@ -1030,25 +1691,56 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 		const { ol } = rt;
 		const fmt = new ol.GeoJSONFormat();
 
-		rt.pointsSource.clear();
+		rt.rawPointsSource.clear();
 
 		if (layers.pois && displayData.pois?.features.length) {
-			const features = fmt.readFeatures(displayData.pois, {
-				dataProjection: "EPSG:4326",
-				featureProjection: "EPSG:3857",
-			});
-			for (const feature of features) feature.set("__layerKind", "poi");
-			rt.pointsSource.addFeatures(features);
+			const filtered = inRadiusOnly
+				? filterFeaturesInActiveRegion(displayData.pois.features, {
+						centers,
+						radiusKm,
+						isochroneGeometry,
+					})
+				: displayData.pois.features;
+			if (filtered.length > 0) {
+				const features = fmt.readFeatures(
+					{ type: "FeatureCollection", features: filtered },
+					{
+						dataProjection: "EPSG:4326",
+						featureProjection: "EPSG:3857",
+					},
+				);
+				for (const feature of features) feature.set("__layerKind", "poi");
+				rt.rawPointsSource.addFeatures(features);
+			}
 		}
 
 		if (layers.companies && displayData.companies?.features.length) {
-			const features = fmt.readFeatures(displayData.companies, {
-				dataProjection: "EPSG:4326",
-				featureProjection: "EPSG:3857",
-			});
-			for (const feature of features) feature.set("__layerKind", "company");
-			rt.pointsSource.addFeatures(features);
+			const filtered = inRadiusOnly
+				? filterFeaturesInActiveRegion(displayData.companies.features, {
+						centers,
+						radiusKm,
+						isochroneGeometry,
+					})
+				: displayData.companies.features;
+			if (filtered.length > 0) {
+				const features = fmt.readFeatures(
+					{ type: "FeatureCollection", features: filtered },
+					{
+						dataProjection: "EPSG:4326",
+						featureProjection: "EPSG:3857",
+					},
+				);
+				for (const feature of features) feature.set("__layerKind", "company");
+				rt.rawPointsSource.addFeatures(features);
+			}
 		}
+
+		const currentZoom = rt.view.getZoom() ?? DEFAULT_ZOOM;
+		const useCluster = shouldClusterAtZoom(currentZoom, pointMode);
+		rt.clusteredActive = useCluster;
+		rt.pointsLayer.setSource(
+			useCluster ? rt.clusterSource : rt.rawPointsSource,
+		);
 
 		if (pointMode === "heat") {
 			// Pure 2D canvas heat glow — works cleanly even when WebGL is disabled.
@@ -1082,13 +1774,60 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 					stroke: new ol.Stroke({ color: "#ffffff", width: 1.5 }),
 				}),
 			});
-			rt.pointsLayer.setStyle((feature) =>
-				feature.get("__layerKind") === "company" ? companyStyle : poiStyle,
-			);
+			const clusterStyleCache = new Map<
+				number,
+				InstanceType<OpenLayersBundle["Style"]>
+			>();
+			rt.pointsLayer.setStyle((feature) => {
+				const members = feature.get("features") as
+					| OlFeature<OlGeometry>[]
+					| undefined;
+				if (Array.isArray(members)) {
+					if (members.length === 1) {
+						return members[0]?.get("__layerKind") === "company"
+							? companyStyle
+							: poiStyle;
+					}
+					const count = members.length;
+					let cached = clusterStyleCache.get(count);
+					if (!cached) {
+						const radius = count >= 50 ? 18 : count >= 15 ? 15 : 12;
+						cached = new ol.Style({
+							image: new ol.CircleStyle({
+								radius,
+								fill: new ol.Fill({ color: "rgba(30, 58, 138, 0.9)" }),
+								stroke: new ol.Stroke({ color: "#ffffff", width: 2 }),
+							}),
+							text: new ol.TextStyle({
+								text: String(count),
+								fill: new ol.Fill({ color: "#ffffff" }),
+								font: "700 11px system-ui, -apple-system, sans-serif",
+								textAlign: "center",
+								textBaseline: "middle",
+							}),
+						});
+						clusterStyleCache.set(count, cached);
+					}
+					return cached;
+				}
+				return feature.get("__layerKind") === "company"
+					? companyStyle
+					: poiStyle;
+			});
 		}
-	}, [ready, displayData, layers.pois, layers.companies, pointMode]);
+	}, [
+		ready,
+		displayData,
+		layers.pois,
+		layers.companies,
+		pointMode,
+		inRadiusOnly,
+		centers,
+		radiusKm,
+		isochroneGeometry,
+	]);
 
-	/* ------------------------------------------------ radius ring & site pin */
+	/* ----------------------------------- radius ring, isochrone & site pins */
 
 	useEffect(() => {
 		const rt = runtimeRef.current;
@@ -1097,20 +1836,43 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 		const fmt = new ol.GeoJSONFormat();
 
 		rt.radiusSource.clear();
+		rt.isochroneSource.clear();
 		rt.pinSource.clear();
+		rt.otherPinsSource.clear();
+
+		if (isochroneGeometry) {
+			const isoFeature: GeoJSON.Feature<
+				GeoJSON.Polygon | GeoJSON.MultiPolygon
+			> = {
+				type: "Feature",
+				geometry: isochroneGeometry,
+				properties: {},
+			};
+			rt.isochroneSource.addFeatures(
+				fmt.readFeatures(isoFeature, {
+					dataProjection: "EPSG:4326",
+					featureProjection: "EPSG:3857",
+				}),
+			);
+		}
 
 		centers.forEach((center, index) => {
-			const ring = radiusCircle(center, radiusKm);
-			if (ring) {
-				rt.radiusSource.addFeatures(
-					fmt.readFeatures(
-						{ type: "FeatureCollection", features: [ring] },
-						{
-							dataProjection: "EPSG:4326",
-							featureProjection: "EPSG:3857",
-						},
-					),
-				);
+			const letter = resolveSiteLabel(siteLabel, index, pinOffset);
+			const palette = SITE_MARKER_STYLES[letter];
+
+			if (!isochroneGeometry && radiusKm > 0) {
+				const ring = radiusCircle(center, radiusKm);
+				if (ring) {
+					rt.radiusSource.addFeatures(
+						fmt.readFeatures(
+							{ type: "FeatureCollection", features: [ring] },
+							{
+								dataProjection: "EPSG:4326",
+								featureProjection: "EPSG:3857",
+							},
+						),
+					);
+				}
 			}
 
 			const projected = ol.fromLonLat([center.lon, center.lat]);
@@ -1119,16 +1881,15 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 			});
 			halo.setStyle(
 				new ol.Style({
-					fill: new ol.Fill({ color: "rgba(20, 45, 67, 0.12)" }),
+					fill: new ol.Fill({ color: palette.haloFill }),
 					stroke: new ol.Stroke({
-						color: "rgba(255, 255, 255, 0.55)",
-						width: 1,
+						color: "rgba(255, 255, 255, 0.65)",
+						width: 1.25,
 					}),
 				}),
 			);
 			rt.radiusSource.addFeature(halo);
 
-			const letter = String.fromCharCode(65 + index + pinOffset);
 			const pinFeature = new ol.Feature({
 				geometry: new ol.Point(projected),
 				pinIndex: index,
@@ -1138,8 +1899,8 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 				new ol.Style({
 					image: new ol.CircleStyle({
 						radius: 14,
-						fill: new ol.Fill({ color: "#142d43" }),
-						stroke: new ol.Stroke({ color: "#ffffff", width: 2.5 }),
+						fill: new ol.Fill({ color: palette.fill }),
+						stroke: new ol.Stroke({ color: palette.stroke, width: 2.5 }),
 					}),
 					text: new ol.TextStyle({
 						text: letter,
@@ -1153,8 +1914,46 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 			rt.pinSource.addFeature(pinFeature);
 		});
 
-		rt.translate.setActive(Boolean(onMovePin) && measureMode === "none");
-	}, [ready, centers, radiusKm, pinOffset, onMovePin, measureMode]);
+		for (const other of otherCenters) {
+			if (!Number.isFinite(other.lon) || !Number.isFinite(other.lat)) continue;
+			const palette = SITE_MARKER_STYLES[other.label] ?? SITE_MARKER_STYLES.A;
+			const projected = ol.fromLonLat([other.lon, other.lat]);
+			const secondaryPin = new ol.Feature({
+				geometry: new ol.Point(projected),
+				letter: other.label,
+				name: other.name ?? "",
+			});
+			secondaryPin.setStyle(
+				new ol.Style({
+					image: new ol.CircleStyle({
+						radius: 11,
+						fill: new ol.Fill({ color: "#ffffff" }),
+						stroke: new ol.Stroke({ color: palette.fill, width: 3 }),
+					}),
+					text: new ol.TextStyle({
+						text: other.label,
+						fill: new ol.Fill({ color: palette.fill }),
+						font: "700 11px system-ui, -apple-system, sans-serif",
+						textAlign: "center",
+						textBaseline: "middle",
+					}),
+				}),
+			);
+			rt.otherPinsSource.addFeature(secondaryPin);
+		}
+
+		rt.translate.setActive(canDragPin(activeMode, Boolean(onMovePin)));
+	}, [
+		ready,
+		centers,
+		radiusKm,
+		pinOffset,
+		siteLabel,
+		otherCenters,
+		isochroneGeometry,
+		onMovePin,
+		activeMode,
+	]);
 
 	/* ------------------------------------------------- measurement draw tool */
 
@@ -1168,8 +1967,8 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 			rt.draw = null;
 		}
 
-		rt.translate.setActive(Boolean(onMovePin) && measureMode === "none");
-		rt.modify.setActive(measureMode === "none");
+		rt.translate.setActive(canDragPin(activeMode, Boolean(onMovePin)));
+		rt.modify.setActive(activeMode === "pan");
 
 		if (measureMode === "none") return;
 
@@ -1201,6 +2000,7 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 
 		draw.on("drawend", (event) => {
 			detachChange();
+			recentMeasureEndAtRef.current = Date.now();
 			const geom = event.feature.getGeometry();
 			if (geom) {
 				const value =
@@ -1211,6 +2011,7 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 
 		draw.on("drawabort", () => {
 			detachChange();
+			recentMeasureEndAtRef.current = Date.now();
 		});
 
 		rt.map.addInteraction(draw);
@@ -1221,7 +2022,7 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 			rt.map.removeInteraction(draw);
 			if (rt.draw === draw) rt.draw = null;
 		};
-	}, [ready, measureMode, onMovePin]);
+	}, [ready, activeMode, measureMode, onMovePin]);
 
 	/* ---------------------------------------------------------------- render */
 
@@ -1240,14 +2041,49 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 			: formatMeasureArea(measurement.value, locale)
 		: null;
 
+	const pinHudText = pinCoords
+		? formatDdHemisphere(pinCoords.lon, pinCoords.lat, 5)
+		: null;
+	const viewCenterHudText = formatDdHemisphere(
+		viewCenter.lon,
+		viewCenter.lat,
+		5,
+	);
+	const cursorHudText = pointerCoords
+		? formatDdHemisphere(pointerCoords.lon, pointerCoords.lat, 5)
+		: "—";
+
+	const rootStyle = cssFullscreen
+		? ({
+				position: "fixed",
+				inset: 0,
+				zIndex: 9999,
+				inlineSize: "100vw",
+				blockSize: "100dvh",
+				background: "var(--lane-card, #ffffff)",
+				borderRadius: 0,
+			} as const)
+		: undefined;
+
 	return (
 		<div
-			className="study-map ol-compare-map"
+			ref={rootRef}
+			className={
+				isFullscreen
+					? "study-map ol-compare-map ol-compare-map--fullscreen"
+					: "study-map ol-compare-map"
+			}
+			style={rootStyle}
 			role="group"
 			aria-label={label}
 			data-map-engine="openlayers"
 			data-map-basemap={basemap}
 			data-basemap-status={basemapStatus}
+			data-map-mode={activeMode}
+			data-site-label={primaryLabel}
+			data-basemap-only={basemapOnly ? "true" : "false"}
+			data-in-radius-only={inRadiusOnly ? "true" : "false"}
+			data-isochrone={isochroneGeometry ? "true" : "false"}
 		>
 			<div className="ol-compare-toolbar">
 				<div
@@ -1277,21 +2113,36 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 						{text.local}
 					</button>
 				</div>
+
 				<div
 					className="ol-compare-toolgroup"
 					role="group"
-					aria-label={text.measureGroup}
+					aria-label={text.modeGroup}
 				>
 					<button
 						type="button"
-						aria-pressed={measureMode === "distance"}
+						aria-pressed={activeMode === "pan"}
+						onClick={() => updateActiveMode("pan")}
+					>
+						{text.modePan}
+					</button>
+					<button
+						type="button"
+						aria-pressed={activeMode === "pin"}
+						onClick={() => updateActiveMode("pin")}
+					>
+						{text.modePin}
+					</button>
+					<button
+						type="button"
+						aria-pressed={activeMode === "measure-distance"}
 						onClick={() => toggleMeasureMode("distance")}
 					>
 						{text.measureDistance}
 					</button>
 					<button
 						type="button"
-						aria-pressed={measureMode === "area"}
+						aria-pressed={activeMode === "measure-area"}
 						onClick={() => toggleMeasureMode("area")}
 					>
 						{text.measureArea}
@@ -1304,6 +2155,41 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 						{text.clearMeasure}
 					</button>
 				</div>
+
+				<div
+					className="ol-compare-toolgroup"
+					role="group"
+					aria-label={text.readabilityGroup}
+				>
+					<button
+						type="button"
+						aria-pressed={basemapOnly}
+						onClick={() => setBasemapOnly((current) => !current)}
+					>
+						{text.basemapOnly}
+					</button>
+					<button
+						type="button"
+						aria-pressed={inRadiusOnly}
+						onClick={() => setInRadiusOnly((current) => !current)}
+					>
+						{text.inRadiusOnly}
+					</button>
+					<button
+						type="button"
+						aria-pressed={showCrosshair}
+						onClick={() => setShowCrosshair((current) => !current)}
+					>
+						{text.crosshair}
+					</button>
+					<button
+						type="button"
+						aria-pressed={isFullscreen}
+						onClick={toggleFullscreen}
+					>
+						{isFullscreen ? text.fullscreenExit : text.fullscreenEnter}
+					</button>
+				</div>
 			</div>
 
 			{basemapStatus === "fallback" && fallbackMessage ? (
@@ -1313,14 +2199,78 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 					data-basemap-status="fallback"
 				>
 					<span>{fallbackMessage}</span>
-					<button type="button" onClick={retrySatellite}>
-						{text.retry}
-					</button>
+					<div
+						className="ol-compare-toolgroup"
+						style={{ display: "flex", flexWrap: "wrap", gap: "0.25rem" }}
+					>
+						{basemap !== "osm" ? (
+							<button type="button" onClick={() => selectBasemap("osm")}>
+								{text.switchOsm}
+							</button>
+						) : null}
+						{basemap !== "local" ? (
+							<button type="button" onClick={() => selectBasemap("local")}>
+								{text.switchLocal}
+							</button>
+						) : null}
+						<button type="button" onClick={retrySatellite}>
+							{text.retry}
+						</button>
+					</div>
 				</div>
 			) : null}
 
 			<div className="ol-compare-viewport">
 				<div ref={targetRef} className="ol-compare-canvas" />
+
+				{showCrosshair ? (
+					<div
+						className="ol-compare-crosshair"
+						aria-hidden="true"
+						data-testid="ol-center-crosshair"
+						style={{
+							position: "absolute",
+							inset: 0,
+							display: "grid",
+							placeItems: "center",
+							pointerEvents: "none",
+							zIndex: 3,
+						}}
+					>
+						<svg
+							width="22"
+							height="22"
+							viewBox="0 0 22 22"
+							fill="none"
+							aria-hidden="true"
+						>
+							<path
+								d="M11 2V8M11 14V20M2 11H8M14 11H20"
+								stroke="rgba(255, 255, 255, 0.9)"
+								strokeWidth="3"
+								strokeLinecap="round"
+							/>
+							<path
+								d="M11 2V8M11 14V20M2 11H8M14 11H20"
+								stroke="#0f172a"
+								strokeWidth="1.5"
+								strokeLinecap="round"
+							/>
+						</svg>
+					</div>
+				) : null}
+
+				<div
+					ref={scaleTargetRef}
+					className="ol-compare-scaleline"
+					style={{
+						position: "absolute",
+						insetBlockStart: "0.45rem",
+						insetInlineEnd: "0.45rem",
+						zIndex: 3,
+						pointerEvents: "none",
+					}}
+				/>
 
 				{!ready ? (
 					<div className="ol-compare-loading" aria-live="polite">
@@ -1346,9 +2296,92 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 					</div>
 				) : null}
 
+				{clusterPopover ? (
+					<div
+						className="ol-compare-cluster-popover"
+						role="dialog"
+						aria-label={text.clusterTitle(clusterPopover.total)}
+						style={{
+							position: "absolute",
+							insetBlockStart: "0.5rem",
+							insetInlineStart: "0.5rem",
+							zIndex: 5,
+							maxInlineSize: "min(18rem, calc(100% - 1rem))",
+							maxBlockSize: "13rem",
+							display: "grid",
+							gridTemplateRows: "auto minmax(0, 1fr) auto",
+							gap: "0.35rem",
+							padding: "0.5rem 0.65rem",
+							borderRadius: "0.5rem",
+							border: "1px solid var(--lane-rule-strong, #cbd5e1)",
+							background: "rgba(255, 255, 255, 0.96)",
+							color: "#0f172a",
+							fontSize: "0.75rem",
+							boxShadow: "0 4px 16px rgba(15, 23, 42, 0.22)",
+						}}
+					>
+						<div
+							style={{
+								display: "flex",
+								alignItems: "center",
+								justifyContent: "space-between",
+								gap: "0.5rem",
+								fontWeight: 700,
+							}}
+						>
+							<span>{text.clusterTitle(clusterPopover.total)}</span>
+							<button
+								type="button"
+								onClick={() => setClusterPopover(null)}
+								aria-label={text.clusterClose}
+							>
+								×
+							</button>
+						</div>
+						<ul
+							style={{
+								margin: 0,
+								paddingInlineStart: "1rem",
+								overflowY: "auto",
+								display: "grid",
+								gap: "0.15rem",
+							}}
+						>
+							{clusterPopover.items.map((item) => (
+								<li key={item.id}>
+									<span>{item.name || text.clusterUnnamed}</span>
+									{item.kind ? (
+										<span style={{ color: "#475569" }}> ({item.kind})</span>
+									) : null}
+								</li>
+							))}
+							{clusterPopover.total > clusterPopover.items.length ? (
+								<li style={{ color: "#475569", listStyle: "none" }}>
+									{text.clusterMore(
+										clusterPopover.total - clusterPopover.items.length,
+									)}
+								</li>
+							) : null}
+						</ul>
+						<div style={{ display: "flex", gap: "0.35rem" }}>
+							<button type="button" onClick={zoomToCluster}>
+								{text.clusterZoomIn}
+							</button>
+						</div>
+					</div>
+				) : null}
+
 				<output className="ol-compare-coords-bar" aria-label="WGS84 & UTM 48N">
-					<span className="ol-compare-coord-item">
-						WGS84 {formatLatLng(activeCoords.lon, activeCoords.lat, 5)}
+					{pinHudText ? (
+						<span className="ol-compare-coord-item" data-coord-role="pin">
+							{text.hudPin} {primaryLabel}: {pinHudText}
+						</span>
+					) : null}
+					<span className="ol-compare-coord-item" data-coord-role="view-center">
+						{text.hudViewCenter}: {viewCenterHudText}
+					</span>
+					<span className="ol-compare-coord-item" data-coord-role="cursor">
+						{text.hudCursor}: {cursorHudText}
 					</span>
 					{utmReadout ? (
 						<span className="ol-compare-coord-item ol-compare-coord-utm">

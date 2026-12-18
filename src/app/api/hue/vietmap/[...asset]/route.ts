@@ -123,6 +123,16 @@ function toHttpResponse(entry: CachedVietmapAsset): Response {
 	});
 }
 
+function isValidPngPayload(bytes: Uint8Array): boolean {
+	return (
+		bytes.byteLength >= 4 &&
+		bytes[0] === 0x89 &&
+		bytes[1] === 0x50 &&
+		bytes[2] === 0x4e &&
+		bytes[3] === 0x47
+	);
+}
+
 function unavailableResponse() {
 	return Response.json(
 		{ error: "vietmap-unavailable" },
@@ -202,7 +212,10 @@ export async function GET(
 					signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
 				});
 
-				if (upstream.status === 204 && resolved.kind !== "style") {
+				if (
+					(upstream.status === 204 || upstream.status === 404) &&
+					resolved.kind !== "style"
+				) {
 					const entry: CachedVietmapAsset = {
 						status: 204,
 						contentType: resolved.contentType,
@@ -234,6 +247,10 @@ export async function GET(
 					};
 					writeCachedAsset(cacheKey, entry);
 					return entry;
+				}
+
+				if (resolved.kind === "raster-tile" && !isValidPngPayload(rawBytes)) {
+					return null;
 				}
 
 				const entry: CachedVietmapAsset = {

@@ -18,20 +18,29 @@ import {
 	stopCandidates,
 } from "../../src/features/hue/studies/fieldwork-corridor";
 import {
+	addCustomFieldStop,
 	addFieldStop,
+	buildFieldworkHandoffHref,
 	canStop,
+	clearFieldworkHandoff,
+	defaultSiteChecklist,
 	type FieldStop,
 	fieldPlanSummary,
 	fieldRouteBody,
+	fieldRouteOffline,
 	frontageLimitMetres,
+	mergeCompareHandoffStops,
 	missingFieldTasks,
+	missingSiteVerificationTasks,
 	moveFieldStop,
 	readFieldPlan,
+	readFieldworkHandoff,
 	readFootfallCount,
 	readFrontageMetres,
 	removeFieldStop,
 	requestFieldRoute,
 	resolveFieldPlan,
+	saveFieldworkHandoff,
 	setFieldStop,
 	writeFieldPlan,
 } from "../../src/features/hue/studies/fieldwork-plan";
@@ -610,5 +619,273 @@ describe("fieldwork privacy regression", () => {
 			])
 				expect(source).not.toContain(name);
 		}
+	});
+});
+
+describe("P1.4 · Compare → Fieldwork handoff & custom/nudged stops", () => {
+	function memoryStorage() {
+		const map = new Map<string, string>();
+		return {
+			getItem: (key: string) => map.get(key) ?? null,
+			setItem: (key: string, value: string) => {
+				map.set(key, value);
+			},
+			removeItem: (key: string) => {
+				map.delete(key);
+			},
+		};
+	}
+
+	test("buildFieldworkHandoffHref preserves spatial context and NEVER leaks private financial numbers", () => {
+		const dirtyInput = {
+			sites: [
+				{
+					slot: "A" as const,
+					poiId: "node/1",
+					name: "Cà phê Chân Cầu",
+					coordinates: { lon: 107.5616013, lat: 16.4539007 },
+					ward: "19789",
+					checklist: defaultSiteChecklist("vi"),
+				},
+				{
+					slot: "B" as const,
+					poiId: null,
+					name: "Ghim dịch 20 m",
+					coordinates: { lon: 107.5983449, lat: 16.4695754 },
+				},
+				{
+					slot: "C" as const,
+					poiId: null,
+					name: "Điểm C tùy chỉnh",
+					coordinates: { lon: 107.58005, lat: 16.47005 },
+				},
+			],
+			industry: "cafe" as const,
+			radiusKm: 0.5,
+			wards: ["19789"],
+			// Simulate accidental private finance fields attached to the object
+			rent: 12_000_000,
+			fitOut: 120_000_000,
+			payroll: 15_000_000,
+			orders: 80,
+			finance: [{ rent: 16_000_000, fitOut: 120_000_000 }],
+		};
+
+		const href = buildFieldworkHandoffHref(dirtyInput);
+		expect(href.startsWith("/hue/fieldwork?")).toBe(true);
+		expect(href).toContain("from=compare");
+		expect(href).toContain("industry=cafe");
+		expect(href).toContain("radius=0.5");
+		expect(href).toContain("ward=19789");
+		expect(href).toContain("survey=");
+
+		for (const forbidden of [
+			"rent",
+			"fitOut",
+			"payroll",
+			"utilities",
+			"operations",
+			"price",
+			"variableCost",
+			"orders",
+			"finance",
+			"12000000",
+			"120000000",
+			"16000000",
+		]) {
+			expect(href).not.toContain(forbidden);
+		}
+	});
+
+	test("saveFieldworkHandoff / readFieldworkHandoff round-trips A/B/C sites and strips private finance keys", () => {
+		const session = memoryStorage();
+		const local = memoryStorage();
+		const checklist = defaultSiteChecklist("vi");
+
+		const saved = saveFieldworkHandoff(
+			{
+				sites: [
+					{
+						slot: "A",
+						poiId: "node/1",
+						name: "Quán A",
+						coordinates: { lon: 107.58005, lat: 16.47005 },
+						ward: "19789",
+						checklist,
+					},
+					{
+						slot: "B",
+						poiId: null,
+						name: "Mặt bằng dịch ghim B",
+						coordinates: { lon: 107.5983449, lat: 16.4695754 },
+						ward: "19789",
+						checklist: ["Kiểm tra chỗ đậu xe", "Đo mặt tiền"],
+					},
+					{
+						slot: "C",
+						poiId: null,
+						name: "Điểm khảo sát C",
+						coordinates: { lon: 107.5616013, lat: 16.4539007 },
+					},
+				],
+				industry: "restaurant",
+				radiusKm: 0.75,
+				...({ rent: 15_000_000, fitOut: 200_000_000 } as Record<
+					string,
+					unknown
+				>),
+			},
+			{ session, local },
+		);
+		expect(saved).toBe(true);
+
+		const restored = readFieldworkHandoff({ session, local });
+		expect(restored).not.toBeNull();
+		expect(restored?.industry).toBe("restaurant");
+		expect(restored?.radiusKm).toBe(0.75);
+		expect(restored?.sites).toHaveLength(3);
+		expect(restored?.sites.map((s) => s.slot)).toEqual(["A", "B", "C"]);
+		expect(restored?.sites[0]?.poiId).toBe("node/1");
+		expect(restored?.sites[1]?.poiId).toBeNull();
+		expect(JSON.stringify(restored)).not.toContain("15000000");
+		expect(JSON.stringify(restored)).not.toContain("fitOut");
+
+		clearFieldworkHandoff({ session, local });
+		expect(readFieldworkHandoff({ session, local })).toBeNull();
+	});
+
+	test("custom/nudged Compare sites resolve with distinct source:map vs source:field and round-trip storage", () => {
+		const session = memoryStorage();
+		saveFieldworkHandoff(
+			{
+				sites: [
+					{
+						slot: "A",
+						poiId: "node/1",
+						name: "Quán A",
+						coordinates: { lon: 107.58005, lat: 16.47005 },
+						ward: "19789",
+						checklist: defaultSiteChecklist("vi"),
+					},
+					{
+						slot: "B",
+						poiId: null,
+						name: "Mặt bằng dịch 20 m",
+						coordinates: { lon: 107.582, lat: 16.468 },
+						ward: "19789",
+						checklist: ["Hỏi tình trạng ngập"],
+					},
+				],
+				industry: "cafe",
+				radiusKm: 0.5,
+			},
+			session,
+		);
+
+		const handoff = readFieldworkHandoff(session);
+		if (!handoff) throw new Error("handoff expected");
+
+		// Pre-existing field note on node/1 must be preserved during merge!
+		const existing: FieldStop[] = [
+			fieldStop("node/1", { notes: "Ghi chú cũ tại chỗ" }),
+		];
+		const merged = mergeCompareHandoffStops(existing, handoff);
+		expect(merged).toHaveLength(2);
+		expect(merged[0]?.notes).toBe("Ghi chú cũ tại chỗ");
+		expect(merged[1]?.dataset).toBe("custom");
+		expect(merged[1]?.mapAttributes?.source).toBe("map");
+		expect(merged[1]?.mapAttributes?.poiId).toBeNull();
+
+		// Record site-specific field observations on the custom stop
+		const customId = merged[1]?.id as string;
+		const updated = setFieldStop(merged, customId, {
+			access: true,
+			parking: true,
+			frontage: 5.2,
+			approachDirection: "1 chiều từ cầu Trường Tiền",
+			surveyedAt: "2026-12-18 09:30",
+			floodStatus: "localized",
+		});
+
+		expect(missingSiteVerificationTasks(updated[1] as FieldStop)).toEqual([]);
+		expect(missingSiteVerificationTasks(updated[0] as FieldStop)).toEqual([
+			"frontage",
+			"parking",
+			"approachDirection",
+			"access",
+			"surveyedAt",
+			"floodStatus",
+		]);
+
+		// Round-trip through localStorage serialization
+		const roundTripped = readFieldPlan(writeFieldPlan(updated));
+		expect(roundTripped).toHaveLength(2);
+		expect(roundTripped[1]?.dataset).toBe("custom");
+		expect(roundTripped[1]?.approachDirection).toBe(
+			"1 chiều từ cầu Trường Tiền",
+		);
+		expect(roundTripped[1]?.surveyedAt).toBe("2026-12-18 09:30");
+		expect(roundTripped[1]?.floodStatus).toBe("localized");
+		expect(roundTripped[1]?.mapAttributes?.source).toBe("map");
+
+		// Resolve plan: custom stop resolves without being dropped into `missing`
+		const resolved = resolveFieldPlan(data, roundTripped);
+		expect(resolved.missing).toEqual([]);
+		expect(resolved.rows).toHaveLength(2);
+		const customRow = resolved.rows[1];
+		expect(customRow?.isCustom).toBe(true);
+		expect(customRow?.mapSource.source).toBe("map");
+		expect(customRow?.mapSource.slot).toBe("B");
+		expect(customRow?.mapSource.poiId).toBeNull();
+		expect(customRow?.fieldSource.source).toBe("field");
+		expect(customRow?.fieldSource.approachDirection).toBe(
+			"1 chiều từ cầu Trường Tiền",
+		);
+		expect(customRow?.fieldSource.surveyedAt).toBe("2026-12-18 09:30");
+		expect(customRow?.fieldSource.floodStatus).toBe("localized");
+
+		// Custom stop is blocked from published-POI-only server route, but offline straight line works!
+		expect(
+			fieldRouteBody({
+				destination: {
+					id: customRow?.id as string,
+					coordinates: customRow?.coordinates as { lon: number; lat: number },
+					isCustom: true,
+				},
+				origin: { kind: "preset", id: "truong-tien" },
+				consent: true,
+			}),
+		).toEqual({ blocked: "destination" });
+		const offline = fieldRouteOffline({
+			destination: {
+				id: customRow?.id as string,
+				coordinates: customRow?.coordinates as { lon: number; lat: number },
+				isCustom: true,
+			},
+			origin: { kind: "preset", id: "truong-tien" },
+			consent: false,
+		});
+		expect(offline.status).toBe("ready");
+
+		// Summary distinguishes map attributes from field observations
+		const summaryVi = fieldPlanSummary(
+			resolved.rows,
+			{ bridge: null, spanKm: null, route: null },
+			"vi",
+		);
+		expect(summaryVi).toContain("[B] Mặt bằng dịch 20 m");
+		expect(summaryVi).toContain("[Bản đồ]");
+		expect(summaryVi).toContain("Hướng tiếp cận: 1 chiều từ cầu Trường Tiền");
+		expect(summaryVi).toContain("Ngày giờ khảo sát: 2026-12-18 09:30");
+		expect(summaryVi).toContain("Ngập cục bộ khi mưa lớn");
+
+		// Adding same custom stop again deduplicates
+		const dup = addCustomFieldStop(updated, {
+			slot: "B",
+			poiId: null,
+			name: "Mặt bằng dịch 20 m",
+			coordinates: { lon: 107.582, lat: 16.468 },
+		});
+		expect(dup).toHaveLength(2);
 	});
 });

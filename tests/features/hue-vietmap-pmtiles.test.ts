@@ -3,7 +3,12 @@ import type { FeatureCollection } from "geojson";
 import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { GET as getVietmapAsset } from "../../src/app/api/hue/vietmap/[...asset]/route";
-import { hueMapCredits } from "../../src/features/hue/hue-basemap";
+import {
+	type HueBasemapStyle,
+	hueMapCredits,
+	hueModeStyle,
+	vietmapBasemapSources,
+} from "../../src/features/hue/hue-basemap";
 import type { Data } from "../../src/features/hue/model";
 import {
 	extractHouseNumber,
@@ -26,7 +31,11 @@ import {
 	vietmapUpstreamUrl,
 } from "../../src/features/hue/vietmap";
 import {
+	evaluateBasemapError,
+	hueBasemapMaxConsecutiveTileErrors,
+	hueLocalSurfaceFillsVisible,
 	hueMapEngine,
+	isFatalBasemapError,
 	wemapBasemapKind,
 } from "../../src/features/hue/wemap-map";
 import type { Locale } from "../../src/lib/i18n/locale";
@@ -154,7 +163,7 @@ describe("VIETMAP SSRF-safe asset validator & proxy", () => {
 	test("accepts allowlisted style, vector tiles (z 0..18) and raster tiles (z 0..18)", () => {
 		expect(resolveVietmapAsset(["style.json"])).toEqual({
 			kind: "style",
-			upstreamPath: "/maps/styles/tm/style.json",
+			upstreamPath: "/maps/styles/tm/tiles.json",
 			contentType: "application/json",
 		});
 		expect(resolveVietmapAsset(["tiles", "0", "0", "0.pbf"])).toEqual({
@@ -179,8 +188,35 @@ describe("VIETMAP SSRF-safe asset validator & proxy", () => {
 			contentType: "application/x-protobuf",
 		});
 		expect(
-			resolveVietmapAsset(["raster", "18", "209360", "119072.png"])?.kind,
-		).toBe("raster-tile");
+			resolveVietmapAsset(["raster", "18", "209360", "119072.png"]),
+		).toEqual({
+			kind: "raster-tile",
+			z: 18,
+			x: 209360,
+			y: 119072,
+			upstreamPath: "/maps/tiles/tm/18/209360/119072@2x.png",
+			contentType: "image/png",
+		});
+		expect(
+			resolveVietmapAsset(["raster", "lm", "14", "13085", "7442.png"]),
+		).toEqual({
+			kind: "raster-tile",
+			z: 14,
+			x: 13085,
+			y: 7442,
+			upstreamPath: "/maps/tiles/lm/14/13085/7442@2x.png",
+			contentType: "image/png",
+		});
+		expect(
+			resolveVietmapAsset(["raster", "dm", "14", "13085", "7442.png"]),
+		).toEqual({
+			kind: "raster-tile",
+			z: 14,
+			x: 13085,
+			y: 7442,
+			upstreamPath: "/maps/tiles/dm/14/13085/7442@2x.png",
+			contentType: "image/png",
+		});
 	});
 
 	test("rejects out-of-bounds zoom/coords, traversal, external hostnames, and unknown paths", () => {
@@ -189,6 +225,8 @@ describe("VIETMAP SSRF-safe asset validator & proxy", () => {
 			["style.json", "extra"],
 			["tiles", "19", "0", "0.pbf"],
 			["raster", "19", "0", "0.png"],
+			["raster", "unknown", "14", "13085", "7442.png"],
+			["raster", "tm..dm", "14", "13085", "7442.png"],
 			["tiles", "-1", "0", "0.pbf"],
 			["tiles", "2", "4", "0.pbf"],
 			["tiles", "2", "0", "4.pbf"],
@@ -208,13 +246,63 @@ describe("VIETMAP SSRF-safe asset validator & proxy", () => {
 		}
 	});
 
-	test("upstream URL stays pinned to maps.vietmap.vn and style rewrite removes external hosts", () => {
+	test("upstream URL stays pinned to maps.vietmap.vn and style rewrite handles TileJSON and v8 styles without leaking hosts", () => {
 		const asset = resolveVietmapAsset(["style.json"]);
 		if (!asset) throw new Error("expected style asset");
 		const url = vietmapUpstreamUrl(asset, "vm-test-key");
 		expect(url.origin).toBe(VIETMAP_UPSTREAM_ORIGIN);
-		expect(url.pathname).toBe("/maps/styles/tm/style.json");
+		expect(url.pathname).toBe("/maps/styles/tm/tiles.json");
 		expect(url.searchParams.get("apikey")).toBe("vm-test-key");
+
+		const fromTileJson = rewriteVietmapStyle({
+			tilejson: "2.2.0",
+			name: "Vietmap TM",
+			tiles: [
+				"https://maps.vietmap.vn/maps/tiles/tm/{z}/{x}/{y}@2x.png?apikey=leaked",
+			],
+			minzoom: 0,
+			maxzoom: 20,
+			bounds: [102.1, 8.1, 109.5, 23.4],
+		});
+		const tileJsonText = JSON.stringify(fromTileJson);
+		expect(tileJsonText).not.toContain("maps.vietmap.vn");
+		expect(tileJsonText).not.toContain("leaked");
+		expect(fromTileJson).toEqual({
+			version: 8,
+			sources: {
+				"vietmap-raster": {
+					type: "raster",
+					tiles: ["/api/hue/vietmap/raster/{z}/{x}/{y}.png"],
+					tileSize: 256,
+					minzoom: 0,
+					maxzoom: 18,
+					bounds: [102.1, 8.1, 109.5, 23.4],
+				},
+			},
+			layers: [
+				{
+					id: "vietmap-raster",
+					type: "raster",
+					source: "vietmap-raster",
+					paint: {
+						"raster-opacity": 1,
+					},
+				},
+			],
+		});
+
+		const fromDarkTileJson = rewriteVietmapStyle({
+			tilejson: "2.2.0",
+			tiles: [
+				"https://maps.vietmap.vn/maps/tiles/dm/{z}/{x}/{y}@2x.png?apikey=leaked",
+			],
+		});
+		expect(JSON.stringify(fromDarkTileJson)).toContain(
+			"/api/hue/vietmap/raster/dm/{z}/{x}/{y}.png",
+		);
+		expect(() => rewriteVietmapStyle({ tiles: [] })).toThrow(
+			"Invalid VIETMAP style",
+		);
 
 		const rewritten = rewriteVietmapStyle({
 			version: 8,
@@ -286,6 +374,145 @@ describe("VIETMAP SSRF-safe asset validator & proxy", () => {
 			{ params: Promise.resolve({ asset: ["style.json"] }) },
 		);
 		expect(withQuery.status).toBe(404);
+	});
+
+	test("GET /api/hue/vietmap/[...asset] maps tile 404 to cached 204, validates PNG magic bytes, and keeps style/auth errors as 503", async () => {
+		process.env.VIETMAP_ENABLED = "true";
+		process.env.VIETMAP_TILEMAP_KEY = "vm-route-test-key";
+
+		const validPng = new Uint8Array([
+			0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d,
+		]);
+		const originalFetch = globalThis.fetch;
+		const calls: string[] = [];
+		let flakyAttempt = 0;
+
+		globalThis.fetch = (async (input: RequestInfo | URL) => {
+			const url = String(input);
+			calls.push(url);
+			if (url.includes("/maps/styles/tm/tiles.json")) {
+				if (flakyAttempt === 0) {
+					flakyAttempt++;
+					return new Response("Not Found", { status: 404 });
+				}
+				return Response.json({
+					tilejson: "2.2.0",
+					tiles: [
+						"https://maps.vietmap.vn/maps/tiles/tm/{z}/{x}/{y}@2x.png?apikey=vm-route-test-key",
+					],
+					minzoom: 0,
+					maxzoom: 20,
+				});
+			}
+			// Out-of-coverage ocean tile returns upstream 404 -> cached 204
+			if (url.includes("/maps/tiles/tm/10/1/1@2x.png")) {
+				return new Response("Not Found", { status: 404 });
+			}
+			// Auth error stays 503
+			if (url.includes("/maps/tiles/tm/10/1/2@2x.png")) {
+				return new Response("Forbidden", { status: 403 });
+			}
+			// HTML error with 200 is rejected (503) and NOT cached
+			if (url.includes("/maps/tiles/tm/10/1/3@2x.png")) {
+				if (calls.filter((u) => u.includes("/10/1/3@2x.png")).length === 1) {
+					return new Response("<html>error</html>", {
+						status: 200,
+						headers: { "Content-Type": "text/html" },
+					});
+				}
+				return new Response(validPng, {
+					status: 200,
+					headers: { "Content-Type": "image/png" },
+				});
+			}
+			// Valid PNG tile succeeds and caches
+			if (url.includes("/maps/tiles/tm/10/1/4@2x.png")) {
+				return new Response(validPng, {
+					status: 200,
+					headers: { "Content-Type": "image/png" },
+				});
+			}
+			return new Response("Server Error", { status: 500 });
+		}) as typeof fetch;
+
+		try {
+			// Upstream 404 on style.json MUST stay 503 (never 204)
+			const style404 = await getVietmapAsset(
+				new Request("http://localhost/api/hue/vietmap/style.json"),
+				{ params: Promise.resolve({ asset: ["style.json"] }) },
+			);
+			expect(style404.status).toBe(503);
+
+			// Subsequent valid style.json converts TileJSON to MapLibre raster style
+			const styleOk = await getVietmapAsset(
+				new Request("http://localhost/api/hue/vietmap/style.json"),
+				{ params: Promise.resolve({ asset: ["style.json"] }) },
+			);
+			expect(styleOk.status).toBe(200);
+			const styleJson = (await styleOk.json()) as {
+				version: number;
+				sources: Record<string, { type: string; tiles: string[] }>;
+				layers: Array<{ type: string; source: string }>;
+			};
+			expect(styleJson.version).toBe(8);
+			expect(styleJson.sources["vietmap-raster"]?.type).toBe("raster");
+			expect(styleJson.sources["vietmap-raster"]?.tiles).toEqual([
+				"/api/hue/vietmap/raster/{z}/{x}/{y}.png",
+			]);
+			expect(JSON.stringify(styleJson)).not.toContain("vm-route-test-key");
+
+			// Out-of-coverage tile 404 -> cached 204
+			const tile404First = await getVietmapAsset(
+				new Request("http://localhost/api/hue/vietmap/raster/10/1/1.png"),
+				{ params: Promise.resolve({ asset: ["raster", "10", "1", "1.png"] }) },
+			);
+			expect(tile404First.status).toBe(204);
+			const tile404Second = await getVietmapAsset(
+				new Request("http://localhost/api/hue/vietmap/raster/10/1/1.png"),
+				{ params: Promise.resolve({ asset: ["raster", "10", "1", "1.png"] }) },
+			);
+			expect(tile404Second.status).toBe(204);
+			expect(calls.filter((u) => u.includes("/10/1/1@2x.png"))).toHaveLength(1);
+
+			// 403 stays 503
+			const tile403 = await getVietmapAsset(
+				new Request("http://localhost/api/hue/vietmap/raster/10/1/2.png"),
+				{ params: Promise.resolve({ asset: ["raster", "10", "1", "2.png"] }) },
+			);
+			expect(tile403.status).toBe(503);
+
+			// 200 HTML page is rejected with 503 and NOT cached, so retry succeeds
+			const html200 = await getVietmapAsset(
+				new Request("http://localhost/api/hue/vietmap/raster/10/1/3.png"),
+				{ params: Promise.resolve({ asset: ["raster", "10", "1", "3.png"] }) },
+			);
+			expect(html200.status).toBe(503);
+			const retriedPng = await getVietmapAsset(
+				new Request("http://localhost/api/hue/vietmap/raster/10/1/3.png"),
+				{ params: Promise.resolve({ asset: ["raster", "10", "1", "3.png"] }) },
+			);
+			expect(retriedPng.status).toBe(200);
+			expect(retriedPng.headers.get("content-type")).toBe("image/png");
+
+			// Valid PNG tile returns 200 and caches
+			const pngFirst = await getVietmapAsset(
+				new Request("http://localhost/api/hue/vietmap/raster/10/1/4.png"),
+				{ params: Promise.resolve({ asset: ["raster", "10", "1", "4.png"] }) },
+			);
+			expect(pngFirst.status).toBe(200);
+			const pngBytes = new Uint8Array(await pngFirst.arrayBuffer());
+			expect(pngBytes.slice(0, 4)).toEqual(
+				new Uint8Array([0x89, 0x50, 0x4e, 0x47]),
+			);
+			const pngSecond = await getVietmapAsset(
+				new Request("http://localhost/api/hue/vietmap/raster/10/1/4.png"),
+				{ params: Promise.resolve({ asset: ["raster", "10", "1", "4.png"] }) },
+			);
+			expect(pngSecond.status).toBe(200);
+			expect(calls.filter((u) => u.includes("/10/1/4@2x.png"))).toHaveLength(1);
+		} finally {
+			globalThis.fetch = originalFetch;
+		}
 	});
 });
 
@@ -473,6 +700,143 @@ describe("VIETMAP basemap engine routing, credits and /hue/atlas UI", () => {
 			.join(" · ");
 		expect(vietmapCredits).toContain("Nền: VIETMAP");
 		expect(vietmapCredits).not.toContain("Nền: WeMap");
+	});
+
+	test("vietmapBasemapSources normalizes relative tile URLs to same-origin absolute URLs and hueModeStyle tunes raster modes", () => {
+		const prevWindow = (globalThis as { window?: unknown }).window;
+		(globalThis as { window?: unknown }).window = {
+			location: { origin: "http://127.0.0.1:3000" },
+		};
+		try {
+			const sources = vietmapBasemapSources({
+				version: 8,
+				sources: {
+					"vietmap-raster": {
+						type: "raster",
+						tiles: ["/api/hue/vietmap/raster/{z}/{x}/{y}.png"],
+						tileSize: 256,
+						maxzoom: 22,
+					},
+					"vietmap-dark": {
+						type: "raster",
+						tiles: ["/api/hue/vietmap/raster/dm/{z}/{x}/{y}.png"],
+						tileSize: 256,
+						maxzoom: 18,
+					},
+					evil: {
+						type: "raster",
+						tiles: ["https://evil.test/api/hue/vietmap/raster/{z}/{x}/{y}.png"],
+					},
+				},
+				layers: [],
+			} as never);
+			expect(Object.keys(sources).sort()).toEqual([
+				"vietmap-dark",
+				"vietmap-raster",
+			]);
+			expect(sources["vietmap-raster"]?.tiles).toEqual([
+				"http://127.0.0.1:3000/api/hue/vietmap/raster/{z}/{x}/{y}.png",
+			]);
+			expect(sources["vietmap-raster"]?.maxzoom).toBe(18);
+			expect(sources["vietmap-dark"]?.tiles).toEqual([
+				"http://127.0.0.1:3000/api/hue/vietmap/raster/dm/{z}/{x}/{y}.png",
+			]);
+		} finally {
+			if (prevWindow === undefined) {
+				delete (globalThis as { window?: unknown }).window;
+			} else {
+				(globalThis as { window?: unknown }).window = prevWindow;
+			}
+		}
+
+		const rasterBase: HueBasemapStyle = {
+			sources: {
+				"vietmap-raster": {
+					type: "raster",
+					tiles: ["/api/hue/vietmap/raster/{z}/{x}/{y}.png"],
+					tileSize: 256,
+				},
+			},
+			layers: [
+				{
+					id: "vietmap-raster",
+					type: "raster",
+					source: "vietmap-raster",
+					paint: { "raster-opacity": 1 },
+				},
+			],
+		};
+
+		const light = hueModeStyle(rasterBase, "light");
+		const threeD = hueModeStyle(rasterBase, "3d");
+		const minimal = hueModeStyle(rasterBase, "minimal");
+		const dark = hueModeStyle(rasterBase, "dark");
+
+		expect(light.layers).toEqual(rasterBase.layers);
+		expect(threeD.layers).toEqual(light.layers);
+		const minimalPaint = (
+			minimal.layers[0] as { paint?: Record<string, unknown> }
+		).paint;
+		const darkPaint = (dark.layers[0] as { paint?: Record<string, unknown> })
+			.paint;
+		expect(minimalPaint?.["raster-saturation"]).toBeLessThan(0);
+		expect(minimalPaint?.["raster-brightness-min"]).toBeGreaterThan(0);
+		expect(darkPaint?.["raster-saturation"]).toBeLessThan(0);
+		expect(darkPaint?.["raster-brightness-max"]).toBeLessThan(1);
+	});
+
+	test("basemap error evaluation tolerates transient tile failures and hides flat local fills only while VIETMAP raster is active", () => {
+		expect(hueBasemapMaxConsecutiveTileErrors).toBe(3);
+
+		// Fatal parse/auth/style errors tear down immediately
+		expect(
+			isFatalBasemapError({
+				message: "Unable to parse the tile, got error: Unimplemented type: 4",
+			}),
+		).toBe(true);
+		expect(isFatalBasemapError({ status: 403 })).toBe(true);
+		expect(
+			isFatalBasemapError({
+				url: "http://localhost/api/hue/vietmap/style.json",
+			}),
+		).toBe(true);
+		expect(
+			evaluateBasemapError(
+				{ tilesLoaded: true, consecutiveTileErrors: 0 },
+				{ message: "Unable to parse the tile" },
+			).tearDown,
+		).toBe(true);
+
+		// Transient tile errors once tiles have loaded require >= 3 consecutive failures
+		const err1 = evaluateBasemapError(
+			{ tilesLoaded: true, consecutiveTileErrors: 0 },
+			{
+				status: 503,
+				url: "http://localhost/api/hue/vietmap/raster/10/1/1.png",
+			},
+		);
+		expect(err1.tearDown).toBe(false);
+		expect(err1.nextState.consecutiveTileErrors).toBe(1);
+
+		const err2 = evaluateBasemapError(err1.nextState, {
+			status: 503,
+			url: "http://localhost/api/hue/vietmap/raster/10/1/2.png",
+		});
+		expect(err2.tearDown).toBe(false);
+		expect(err2.nextState.consecutiveTileErrors).toBe(2);
+
+		const err3 = evaluateBasemapError(err2.nextState, {
+			status: 503,
+			url: "http://localhost/api/hue/vietmap/raster/10/1/3.png",
+		});
+		expect(err3.tearDown).toBe(true);
+		expect(err3.nextState.consecutiveTileErrors).toBe(0);
+
+		// Flat local surface fills hide only while VIETMAP basemap style is active
+		expect(hueLocalSurfaceFillsVisible("vietmap", true)).toBe(false);
+		expect(hueLocalSurfaceFillsVisible("vietmap", false)).toBe(true);
+		expect(hueLocalSurfaceFillsVisible("local", false)).toBe(true);
+		expect(hueLocalSurfaceFillsVisible("wemap", true)).toBe(true);
 	});
 
 	test("/hue/atlas renders WeMap SDK primary / MapLibre fallback status and 2D/3D controls in VI & EN", () => {

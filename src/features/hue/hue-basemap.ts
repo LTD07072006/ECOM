@@ -423,6 +423,34 @@ export function hueModeStyle(
 	return {
 		sources: base.sources,
 		layers: base.layers.map((layer) => {
+			if (layer.type === "raster") {
+				const paint = (layer as { paint?: Record<string, unknown> }).paint;
+				if (mode === "minimal") {
+					return {
+						...layer,
+						paint: {
+							...paint,
+							"raster-saturation": -0.75,
+							"raster-brightness-min": 0.12,
+							"raster-contrast": -0.15,
+							"raster-opacity": 0.88,
+						},
+					} as StyleLayer;
+				}
+				if (mode === "dark") {
+					return {
+						...layer,
+						paint: {
+							...paint,
+							"raster-saturation": -0.65,
+							"raster-brightness-max": 0.45,
+							"raster-contrast": 0.15,
+							"raster-opacity": 0.85,
+						},
+					} as StyleLayer;
+				}
+				return layer;
+			}
 			const paint = (layer as { paint?: Record<string, unknown> }).paint;
 			if (!paint) return layer;
 			let recoloured: Record<string, unknown> | null = null;
@@ -550,12 +578,18 @@ export async function loadHueBasemap(
 	return { sources, layers };
 }
 
+const vietmapTilePathPattern =
+	/^\/api\/hue\/vietmap\/(?:tiles\/(?:[a-z0-9][a-z0-9._-]{0,47}\/)?\{z\}\/\{x\}\/\{y\}\.pbf|raster\/(?:(?:tm|lm|dm)\/)?\{z\}\/\{x\}\/\{y\}\.png)$/i;
+
 /** Validated same-origin VIETMAP vector/raster sources only (maxzoom <= 18). */
 export function vietmapBasemapSources(
 	style: StyleSpecification,
 ): Record<string, StyleSource> {
 	const sources: Record<string, StyleSource> = {};
-	const origin = typeof window === "undefined" ? "" : window.location.origin;
+	const origin =
+		typeof window === "undefined" || window.location.origin === "null"
+			? ""
+			: window.location.origin;
 	for (const [id, source] of Object.entries(
 		style.sources as Record<string, StyleSource>,
 	)) {
@@ -566,21 +600,28 @@ export function vietmapBasemapSources(
 			!source.tiles.length
 		)
 			continue;
-		const validTiles = source.tiles.every((tile: unknown) => {
-			if (typeof tile !== "string") return false;
+		const normalizedTiles: string[] = [];
+		let valid = true;
+		for (const tile of source.tiles) {
+			if (typeof tile !== "string") {
+				valid = false;
+				break;
+			}
 			const path =
 				origin && tile.startsWith(origin) ? tile.slice(origin.length) : tile;
-			if (path.includes("..")) return false;
-			return /^\/api\/hue\/vietmap\/(?:tiles\/(?:[a-z0-9][a-z0-9._-]{0,47}\/)?\{z\}\/\{x\}\/\{y\}\.pbf|raster\/\{z\}\/\{x\}\/\{y\}\.png)$/i.test(
-				path,
-			);
-		});
-		if (!validTiles) continue;
+			if (path.includes("..") || !vietmapTilePathPattern.test(path)) {
+				valid = false;
+				break;
+			}
+			normalizedTiles.push(origin ? `${origin}${path}` : path);
+		}
+		if (!valid) continue;
 		const maxzoom = typeof source.maxzoom === "number" ? source.maxzoom : 18;
 		sources[id] = {
 			...Object.fromEntries(
 				Object.entries(source).filter(([, value]) => value !== undefined),
 			),
+			tiles: normalizedTiles,
 			maxzoom: Math.min(18, Math.max(0, maxzoom)),
 		};
 	}

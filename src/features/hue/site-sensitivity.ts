@@ -21,6 +21,40 @@ export const sensitivityWeights: readonly Pillars[] = [
 	{ demand: 34, competition: 33, access: 33 },
 ];
 
+export type SensitivityPresetMeta = {
+	weights: Pillars;
+	label: string;
+	name: { vi: string; en: string };
+};
+
+export const sensitivityPresetMeta: readonly SensitivityPresetMeta[] = [
+	{
+		weights: sensitivityWeights[0],
+		label: "40/35/25",
+		name: { vi: "Cân bằng mặc định", en: "Default balanced" },
+	},
+	{
+		weights: sensitivityWeights[1],
+		label: "60/20/20",
+		name: { vi: "Ưu tiên nhu cầu", en: "Demand-first" },
+	},
+	{
+		weights: sensitivityWeights[2],
+		label: "25/55/20",
+		name: { vi: "Ưu tiên ít cạnh tranh", en: "Low-competition-first" },
+	},
+	{
+		weights: sensitivityWeights[3],
+		label: "25/25/50",
+		name: { vi: "Ưu tiên tiếp cận", en: "Access-first" },
+	},
+	{
+		weights: sensitivityWeights[4],
+		label: "34/33/33",
+		name: { vi: "Gần đều ba trục", en: "Near-equal split" },
+	},
+];
+
 /** `40/35/25` — the demand / competition / access split as printed. */
 export function sensitivityLabel(weights: Pillars): string {
 	return `${weights.demand}/${weights.competition}/${weights.access}`;

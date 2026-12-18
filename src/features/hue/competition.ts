@@ -15,6 +15,7 @@ import {
 	coordinatesOf,
 	distanceKm,
 	poiGroup,
+	poiGroupLabel,
 	pointProperties,
 } from "./points";
 import { pointToRoadMetres, roadProperties } from "./roads";
@@ -64,6 +65,81 @@ export function isIndustryKey(value: string): value is IndustryKey {
 /** A non-empty industry, i.e. one that can name a competitor set. */
 export function isIndustry(value: string): value is Industry {
 	return industries.includes(value as Industry);
+}
+
+/**
+ * Terminology used for matched places of an industry.
+ * Schools and tourism sites are labelled "same-category places" ("điểm cùng loại")
+ * rather than direct competitors unless domain evidence supports rivalry.
+ */
+export type CompetitorTerm = "competitor" | "sameCategory";
+
+export function industryCompetitorTerm(industry: IndustryKey): CompetitorTerm {
+	return industry === "school" || industry === "tourism"
+		? "sameCategory"
+		: "competitor";
+}
+
+export function competitorTermLabel(
+	industry: IndustryKey,
+	locale: Locale,
+): string {
+	const term = industryCompetitorTerm(industry);
+	if (term === "sameCategory")
+		return locale === "vi" ? "điểm cùng loại" : "same-category places";
+	return locale === "vi" ? "đối thủ cùng ngành" : "same-industry competitors";
+}
+
+export type BroadGroupInfo = {
+	id: string;
+	label: Record<Locale, string>;
+};
+
+/**
+ * Explicit broad POI group for reference display alongside a narrow industry.
+ * Never silently substituted for the narrow industry count or score.
+ */
+export function broadGroupOfIndustry(
+	industry: IndustryKey,
+): BroadGroupInfo | null {
+	if (industry === "") return null;
+	const id =
+		industry === "cafe" || industry === "restaurant"
+			? "food"
+			: industry === "hotel"
+				? "lodging"
+				: industry === "school"
+					? "education"
+					: "tourism";
+	return {
+		id,
+		label: {
+			vi: poiGroupLabel(id, "vi"),
+			en: poiGroupLabel(id, "en"),
+		},
+	};
+}
+
+/**
+ * Deterministic deduplication by stable non-empty `properties.id`.
+ * Two distinct shops at the exact same coordinates with different IDs are BOTH
+ * preserved; duplicate copies carrying the same ID are collapsed to the first.
+ * Features without an ID are preserved rather than merged by coordinates.
+ */
+export function dedupeFeaturesById(
+	features: readonly GeoJSON.Feature[],
+): GeoJSON.Feature[] {
+	const seen = new Set<string>();
+	const unique: GeoJSON.Feature[] = [];
+	for (const feature of features) {
+		const id = pointProperties(feature).id;
+		if (id) {
+			if (seen.has(id)) continue;
+			seen.add(id);
+		}
+		unique.push(feature);
+	}
+	return unique;
 }
 
 /**
@@ -152,35 +228,145 @@ export type Competitor = {
 	feature: GeoJSON.Feature;
 };
 
+export type CompetitorQueryOptions = {
+	/**
+	 * Optional explicit stable source IDs of anchor POIs to exclude from counted
+	 * competitors (e.g. when evaluating replacing an existing place).
+	 * For free pins without an explicit anchor ID, leave empty/undefined: the
+	 * nearest POI is NEVER auto-excluded.
+	 */
+	excludeAnchorIds?: readonly string[];
+	/** Explicit reason recorded when anchor POIs are excluded. */
+	excludeReason?: string;
+};
+
+export type CompetitorSurveyBreakdown = {
+	/** Deduplicated POIs of the selected industry inside the circle ("POI cùng ngành ghi nhận"). */
+	matched: Competitor[];
+	/** Matched POIs remaining after explicit anchor exclusion ("đối thủ đưa vào tính"). */
+	counted: Competitor[];
+	matchedPoiCount: number;
+	countedCompetitorCount: number;
+	/** Explicit anchor IDs that were actually matched inside the circle and excluded. */
+	excludedAnchorIds: string[];
+	excludedReason: string | null;
+	competitorTerm: CompetitorTerm;
+	/** Explicit broad sector/group reference count (never substituted for narrow industry). */
+	broadGroupId: string | null;
+	broadGroupLabel: Record<Locale, string> | null;
+	broadGroupCount: number;
+};
+
+function normalizeExcludeIds(ids?: readonly string[]): Set<string> {
+	const set = new Set<string>();
+	if (!ids) return set;
+	for (const raw of ids) {
+		const trimmed = raw.trim();
+		if (trimmed) set.add(trimmed);
+	}
+	return set;
+}
+
+/**
+ * Full breakdown of same-industry POIs vs counted competitors inside the circle
+ * (`distance <= radiusKm`), with deterministic ID deduplication, explicit
+ * anchor-ID exclusion only, and labeled broad-group reference count.
+ */
+export function inspectCompetitorsWithin(
+	data: Data,
+	industry: IndustryKey,
+	center: Coordinates,
+	radiusKm: number,
+	options?: CompetitorQueryOptions,
+): CompetitorSurveyBreakdown {
+	const radius = positiveKm(radiusKm);
+	const broad = broadGroupOfIndustry(industry);
+	const competitorTerm = industryCompetitorTerm(industry);
+	if (!radius) {
+		return {
+			matched: [],
+			counted: [],
+			matchedPoiCount: 0,
+			countedCompetitorCount: 0,
+			excludedAnchorIds: [],
+			excludedReason: null,
+			competitorTerm,
+			broadGroupId: broad?.id ?? null,
+			broadGroupLabel: broad?.label ?? null,
+			broadGroupCount: 0,
+		};
+	}
+
+	const excludedSet = normalizeExcludeIds(options?.excludeAnchorIds);
+	const uniquePois = dedupeFeaturesById(data.pois?.features ?? []);
+	const matched: Competitor[] = [];
+	let broadGroupCount = 0;
+
+	for (const feature of uniquePois) {
+		const coordinates = coordinatesOf(feature);
+		if (!coordinates) continue;
+		const dist = distanceKm(center, coordinates);
+		if (!(dist <= radius)) continue;
+		const props = pointProperties(feature);
+		if (broad) {
+			const group = matchesMarketCategory(props.kind, ["tourism"])
+				? "tourism"
+				: poiGroup(props.kind);
+			if (group === broad.id) broadGroupCount += 1;
+		}
+		if (!matchesIndustry(feature, industry)) continue;
+		matched.push({
+			id: props.id,
+			name: props.name,
+			kind: props.kind,
+			ward: props.ward,
+			distanceKm: dist,
+			feature,
+		});
+	}
+
+	matched.sort(
+		(a, b) => a.distanceKm - b.distanceKm || a.id.localeCompare(b.id),
+	);
+
+	const excludedAnchorIds: string[] = [];
+	const counted: Competitor[] = [];
+	for (const item of matched) {
+		if (item.id && excludedSet.has(item.id)) {
+			excludedAnchorIds.push(item.id);
+		} else {
+			counted.push(item);
+		}
+	}
+	excludedAnchorIds.sort((a, b) => a.localeCompare(b));
+
+	return {
+		matched,
+		counted,
+		matchedPoiCount: matched.length,
+		countedCompetitorCount: counted.length,
+		excludedAnchorIds,
+		excludedReason:
+			excludedAnchorIds.length > 0
+				? options?.excludeReason?.trim() || "explicit-anchor-exclusion"
+				: null,
+		competitorTerm,
+		broadGroupId: broad?.id ?? null,
+		broadGroupLabel: broad?.label ?? null,
+		broadGroupCount,
+	};
+}
+
 /** Competitors of one industry inside the circle, nearest first. */
 export function competitorsWithin(
 	data: Data,
 	industry: IndustryKey,
 	center: Coordinates,
 	radiusKm: number,
+	options?: CompetitorQueryOptions,
 ): Competitor[] {
-	const radius = positiveKm(radiusKm);
-	if (!radius) return [];
-	const found: Competitor[] = [];
-	for (const feature of data.pois?.features ?? []) {
-		if (!matchesIndustry(feature, industry)) continue;
-		const coordinates = coordinatesOf(feature);
-		if (!coordinates) continue;
-		const metres = distanceKm(center, coordinates);
-		if (!(metres <= radius)) continue;
-		const props = pointProperties(feature);
-		found.push({
-			id: props.id,
-			name: props.name,
-			kind: props.kind,
-			ward: props.ward,
-			distanceKm: metres,
-			feature,
-		});
-	}
-	return found.sort(
-		(a, b) => a.distanceKm - b.distanceKm || a.id.localeCompare(b.id),
-	);
+	return inspectCompetitorsWithin(data, industry, center, radiusKm, options)
+		.counted;
 }
 
 /** Supporting services read the POI groups, never a name or a guess. */
@@ -200,7 +386,7 @@ export function supportWithin(
 	const radius = positiveKm(radiusKm);
 	const counts: SupportCounts = { education: 0, lodging: 0, tourism: 0 };
 	if (!radius) return counts;
-	for (const feature of raw.pois?.features ?? []) {
+	for (const feature of dedupeFeaturesById(raw.pois?.features ?? [])) {
 		const coordinates = coordinatesOf(feature);
 		if (!coordinates) continue;
 		if (!(distanceKm(center, coordinates) <= radius)) continue;
@@ -309,7 +495,7 @@ export function territoryRings(data: Data): Position[][] {
 	return rings;
 }
 
-/** Ray casting on one outer ring; points on an edge may fall either way. */
+/** Ray casting on one ring; points on an edge may fall either way. */
 export function ringContains(ring: Position[], point: Coordinates): boolean {
 	let inside = false;
 	for (let index = 0, previous = ring.length - 1; index < ring.length; ) {
@@ -326,14 +512,58 @@ export function ringContains(ring: Position[], point: Coordinates): boolean {
 	return inside;
 }
 
+/**
+ * Point-in-polygon with hole support: inside the outer ring and outside every
+ * inner hole ring. Accepts both `[number, number][][]` and GeoJSON `Position[][]`.
+ */
+export function polygonContains(
+	polygon: readonly (readonly (readonly number[])[])[],
+	point: Coordinates,
+): boolean {
+	const [outerRaw, ...holesRaw] = polygon;
+	if (!outerRaw) return false;
+	const outer = positionsOf(outerRaw);
+	if (outer.length < 3) return false;
+	if (!ringContains(outer, point)) return false;
+	for (const holeRaw of holesRaw) {
+		const hole = positionsOf(holeRaw);
+		if (hole.length >= 3 && ringContains(hole, point)) return false;
+	}
+	return true;
+}
+
+/**
+ * Point-in-geometry for GeoJSON Polygon and MultiPolygon, honoring holes.
+ */
+export function geometryContains(
+	geometry: GeoJSON.Geometry | null | undefined,
+	point: Coordinates,
+): boolean {
+	if (!geometry) return false;
+	if (geometry.type === "Polygon") {
+		const rings = geometry.coordinates.map(positionsOf);
+		return polygonContains(rings, point);
+	}
+	if (geometry.type === "MultiPolygon") {
+		return geometry.coordinates.some((polygon) =>
+			polygonContains(polygon.map(positionsOf), point),
+		);
+	}
+	return false;
+}
+
 /** null means the page holds no city polygon, so nothing can be claimed. */
 export function insideTerritory(
 	data: Data,
 	point: Coordinates,
 ): boolean | null {
-	const rings = territoryRings(data);
-	if (!rings.length) return null;
-	return rings.some((ring) => ringContains(ring, point));
+	const polygons = (data.city?.features ?? []).filter(
+		(feature) =>
+			feature.geometry?.type === "Polygon" ||
+			feature.geometry?.type === "MultiPolygon",
+	);
+	if (!polygons.length) return null;
+	return polygons.some((feature) => geometryContains(feature.geometry, point));
 }
 
 /** Local equirectangular metres from a point to one segment. */
@@ -388,6 +618,18 @@ export type SurveyCenterAnalysis = {
 	radiusKm: number;
 	areaKm2: number;
 	competitors: Competitor[];
+	/** All deduplicated POIs matching the selected industry inside the circle. */
+	matchedPoiCount: number;
+	/** Competitors counted after optional explicit anchor-ID exclusion. */
+	countedCompetitorCount: number;
+	/** Anchor IDs explicitly excluded when matched inside the circle. */
+	excludedAnchorIds: string[];
+	excludedReason: string | null;
+	competitorTerm: CompetitorTerm;
+	/** Explicit broad sector/group reference (never substituted for narrow industry). */
+	broadGroupId: string | null;
+	broadGroupLabel: Record<Locale, string> | null;
+	broadGroupCount: number;
 	nearest: Competitor | null;
 	/** Recorded points per km² of the full circle, not a market estimate. */
 	densityPerKm2: number;
@@ -409,21 +651,41 @@ export function analyzeSurveyCenter(
 	center: Coordinates,
 	radiusKm: number,
 	filtered: Data = raw,
+	options?: CompetitorQueryOptions,
 ): SurveyCenterAnalysis {
 	const radius = positiveKm(radiusKm);
 	const areaKm2 = circleAreaKm2(radius);
-	const competitors = competitorsWithin(filtered, industry, center, radius);
+	const breakdown = inspectCompetitorsWithin(
+		filtered,
+		industry,
+		center,
+		radius,
+		options,
+	);
+	// Compute broad-group reference from `raw` so filtering `filtered` to one
+	// narrow industry does not under-report the broad group reference count.
+	const rawBroad = inspectCompetitorsWithin(raw, industry, center, radius, {
+		excludeAnchorIds: undefined,
+	});
 	const clearanceKm = territoryClearanceKm(raw, center);
 	return {
 		center,
 		radiusKm: radius,
 		areaKm2,
-		competitors,
-		nearest: competitors[0] ?? null,
-		densityPerKm2: areaKm2 > 0 ? competitors.length / areaKm2 : 0,
+		competitors: breakdown.counted,
+		matchedPoiCount: breakdown.matchedPoiCount,
+		countedCompetitorCount: breakdown.countedCompetitorCount,
+		excludedAnchorIds: breakdown.excludedAnchorIds,
+		excludedReason: breakdown.excludedReason,
+		competitorTerm: breakdown.competitorTerm,
+		broadGroupId: rawBroad.broadGroupId,
+		broadGroupLabel: rawBroad.broadGroupLabel,
+		broadGroupCount: rawBroad.broadGroupCount,
+		nearest: breakdown.counted[0] ?? null,
+		densityPerKm2: areaKm2 > 0 ? breakdown.counted.length / areaKm2 : 0,
 		support: supportWithin(raw, center, radius),
 		roads: majorRoadsWithin(raw, center, radius),
-		sparse: competitors.length < competitorSampleMinimum,
+		sparse: breakdown.counted.length < competitorSampleMinimum,
 		insideTerritory: insideTerritory(raw, center),
 		clearanceKm,
 		extendsBeyondTerritory: clearanceKm !== null && radius > clearanceKm,
