@@ -43,14 +43,11 @@ async function openHueWithViLocale(page: Page) {
 	const vietmapButton = page.getByRole("button", {
 		name: "Bật hoặc tắt nền VIETMAP",
 	});
-	if ((await vietmapButton.count()) === 0) {
-		test.skip(
-			true,
-			"VIETMAP toggle requires VIETMAP_ENABLED=true and VIETMAP_TILEMAP_KEY on the test server",
-		);
+	const configured = (await vietmapButton.count()) > 0;
+	if (configured) {
+		await expect(vietmapButton).toBeEnabled({ timeout: 15_000 });
 	}
-	await expect(vietmapButton).toBeEnabled({ timeout: 15_000 });
-	return { canvas, vietmapButton };
+	return { canvas, vietmapButton, configured };
 }
 
 test.describe("Huế VIETMAP raster basemap regression", () => {
@@ -95,10 +92,23 @@ test.describe("Huế VIETMAP raster basemap regression", () => {
 			return route.continue();
 		});
 
-		const { vietmapButton } = await openHueWithViLocale(page);
+		const { vietmapButton, configured } = await openHueWithViLocale(page);
 		// Clear any pre-VIETMAP boot noise so assertions strictly cover the VIETMAP lifecycle.
 		consoleErrors.length = 0;
 		pageErrors.length = 0;
+
+		if (!configured) {
+			// Zero-key server contract: VIETMAP toggle stays hidden and proxy fails closed with 503.
+			const styleProbe = await page.request.get(
+				`${base}/api/hue/vietmap/style.json`,
+			);
+			expect(styleProbe.status()).toBe(503);
+			expect(await styleProbe.json()).toEqual({ error: "vietmap-unavailable" });
+			expect(externalVietmapCalls).toEqual([]);
+			expect(consoleErrors).toEqual([]);
+			expect(pageErrors).toEqual([]);
+			return;
+		}
 
 		await vietmapButton.click();
 
@@ -181,9 +191,28 @@ test.describe("Huế VIETMAP raster basemap regression", () => {
 			return route.continue();
 		});
 
-		const { vietmapButton } = await openHueWithViLocale(page);
+		const { vietmapButton, configured } = await openHueWithViLocale(page);
 		consoleErrors.length = 0;
 		pageErrors.length = 0;
+
+		if (!configured) {
+			// Zero-key server contract: valid raster path returns 503 while invalid/query paths return 404.
+			const unconfiguredTile = await page.request.get(
+				`${base}/api/hue/vietmap/raster/14/13088/7457.png`,
+			);
+			expect(unconfiguredTile.status()).toBe(503);
+			const badZoom = await page.request.get(
+				`${base}/api/hue/vietmap/tiles/99/0/0.pbf`,
+			);
+			expect(badZoom.status()).toBe(404);
+			const withQuery = await page.request.get(
+				`${base}/api/hue/vietmap/style.json?host=evil.test`,
+			);
+			expect(withQuery.status()).toBe(404);
+			expect(consoleErrors).toEqual([]);
+			expect(pageErrors).toEqual([]);
+			return;
+		}
 
 		await vietmapButton.click();
 
@@ -244,7 +273,19 @@ test.describe("Huế VIETMAP raster basemap regression", () => {
 			return route.continue();
 		});
 
-		const { vietmapButton } = await openHueWithViLocale(page);
+		const { vietmapButton, configured } = await openHueWithViLocale(page);
+		if (!configured) {
+			// Zero-key server contract: /hue stays on wemap/local with no VIETMAP fallback banner.
+			const activeBasemap = await page
+				.locator("[data-map-basemap]")
+				.getAttribute("data-map-basemap");
+			expect(["wemap", "local"]).toContain(activeBasemap);
+			await expect(
+				page.locator('[data-basemap-status="fallback"]'),
+			).toHaveCount(0);
+			expect(pageErrors).toEqual([]);
+			return;
+		}
 		await vietmapButton.click();
 
 		const fallbackNotice = page.locator('[data-basemap-status="fallback"]');
