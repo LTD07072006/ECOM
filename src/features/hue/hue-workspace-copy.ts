@@ -64,17 +64,30 @@ export type WorkspaceCopy = {
 		pcode: string;
 		cityScope: string;
 		cityScopeValue: string;
+		sourceAndAdminIds: string;
+		adminSource: string;
+		adminSourceValue: string;
+		featureId: string;
 	};
 	sheet: {
 		handle: string;
+		actions: {
+			collapse: string;
+			expand: string;
+		};
 		sizes: Record<SheetSize, string>;
 	};
 	readout: {
 		center: string;
 		cursor: string;
+		selected: string;
+		unpin: string;
 		axis: string;
 		copy: string;
 		copied: string;
+		copyGeoJson: string;
+		copyGeoJsonLabel: string;
+		copiedGeoJson: string;
 		/** The one-tap switch's accessible name, filled with the format it shows. */
 		format: string;
 		/** The camera's scale, filled with the zoom level. */
@@ -152,9 +165,17 @@ const vi: WorkspaceCopy = {
 		pcode: "Mã OCHA",
 		cityScope: "Phạm vi",
 		cityScopeValue: "Hợp 40 phường, xã, không dùng phân định pháp lý",
+		sourceAndAdminIds: "Nguồn & mã hành chính",
+		adminSource: "Nguồn địa giới & hồ sơ",
+		adminSourceValue: "OCHA COD-AB · Hồ sơ hành chính 2025",
+		featureId: "Mã đối tượng",
 	},
 	sheet: {
 		handle: "Đổi chiều cao bảng chi tiết",
+		actions: {
+			collapse: "Thu gọn",
+			expand: "Mở rộng",
+		},
 		sizes: {
 			collapsed: "Thu gọn",
 			half: "Một nửa",
@@ -165,9 +186,14 @@ const vi: WorkspaceCopy = {
 	readout: {
 		center: "Tâm bản đồ",
 		cursor: "Con trỏ",
+		selected: "Điểm đã chọn",
+		unpin: "Bỏ ghim điểm",
 		axis: "Vĩ độ {lat}, kinh độ {lon}",
 		copy: "Sao chép",
 		copied: "Đã chép tọa độ",
+		copyGeoJson: "GeoJSON",
+		copyGeoJsonLabel: "Sao chép GeoJSON [kinh độ, vĩ độ]",
+		copiedGeoJson: "Đã chép GeoJSON",
 		format: "Đổi sang định dạng {mode}",
 		zoom: "Mức thu phóng {zoom}",
 	},
@@ -304,9 +330,17 @@ const en: WorkspaceCopy = {
 		pcode: "OCHA code",
 		cityScope: "Scope",
 		cityScopeValue: "Union of 40 wards and communes, not a legal delimitation",
+		sourceAndAdminIds: "Source & admin IDs",
+		adminSource: "Boundary & profile source",
+		adminSourceValue: "OCHA COD-AB · 2025 administrative profile",
+		featureId: "Feature ID",
 	},
 	sheet: {
 		handle: "Resize the detail panel",
+		actions: {
+			collapse: "Collapse",
+			expand: "Expand",
+		},
 		sizes: {
 			collapsed: "Collapsed",
 			half: "Half height",
@@ -314,11 +348,16 @@ const en: WorkspaceCopy = {
 		},
 	},
 	readout: {
-		center: "Map centre",
+		center: "Map center",
 		cursor: "Cursor",
+		selected: "Selected point",
+		unpin: "Unpin point",
 		axis: "Latitude {lat}, longitude {lon}",
 		copy: "Copy",
 		copied: "Coordinates copied",
+		copyGeoJson: "GeoJSON",
+		copyGeoJsonLabel: "Copy GeoJSON [lon, lat]",
+		copiedGeoJson: "GeoJSON copied",
 		format: "Switch to {mode}",
 		zoom: "Zoom level {zoom}",
 	},

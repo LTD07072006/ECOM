@@ -37,7 +37,6 @@ import { RoadDetail } from "./RoadControls";
 import { clippedLengthMeters, roadKindLabel } from "./roads";
 import { defaultShareState, shareDatasets, shareUrl } from "./share-state";
 import { sightById } from "./sights-data";
-import { WardDetailMetric } from "./WardControls";
 import type { WardFilters } from "./wards";
 import {
 	type Collections,
@@ -233,8 +232,6 @@ export function HueDetailPanel({
 	visible,
 	collections,
 	raw,
-	points,
-	wardFilters,
 	sheet,
 	onSheet,
 	onClear,
@@ -259,6 +256,10 @@ export function HueDetailPanel({
 	// card is the one place a place's quick actions live.
 	const card = actions == null;
 	const glance = shown ? detailGlance(shown, collections, locale, copy) : [];
+	const isCollapsed = sheet === "collapsed";
+	const sheetActionLabel = isCollapsed
+		? copy.sheet.actions.expand
+		: copy.sheet.actions.collapse;
 	const viewport = () => window.innerHeight;
 
 	// The sheet is sized from the header that is actually on screen: the static
@@ -365,14 +366,14 @@ export function HueDetailPanel({
 					type="button"
 					className="hue-sheet-handle"
 					aria-controls="hue-detail-body"
-					aria-expanded={sheet !== "collapsed"}
-					aria-label={`${copy.sheet.handle} · ${copy.sheet.sizes[sheet]}`}
+					aria-expanded={!isCollapsed}
+					aria-label={`${copy.sheet.handle} · ${sheetActionLabel}`}
 					onClick={() => {
 						if (moved.current) {
 							moved.current = false;
 							return;
 						}
-						onSheet(stepSheet(sheet, 1));
+						onSheet(isCollapsed ? "half" : "collapsed");
 					}}
 					onPointerDown={(event) => {
 						const element = section.current;
@@ -416,7 +417,7 @@ export function HueDetailPanel({
 					}}
 				>
 					<span className="hue-sheet-grip" aria-hidden="true" />
-					<span className="hue-sheet-size">{copy.sheet.sizes[sheet]}</span>
+					<span className="hue-sheet-size">{sheetActionLabel}</span>
 				</button>
 				<div className="hue-detail-bar">
 					<h2 id="hue-detail-heading">
@@ -434,7 +435,7 @@ export function HueDetailPanel({
 					</p>
 				) : null}
 				{shown && glance.length ? (
-					<p className="hue-detail-glance" aria-hidden="true">
+					<p className="hue-detail-glance">
 						{glance.map((figure) => (
 							<span key={figure}>{figure}</span>
 						))}
@@ -478,13 +479,6 @@ export function HueDetailPanel({
 							copy={copy}
 							locale={locale}
 						/>
-						{shown.dataset === "wards" ? (
-							<WardDetailMetric
-								data={points}
-								filters={wardFilters}
-								selection={shown}
-							/>
-						) : null}
 					</>
 				)}
 			</div>
@@ -512,53 +506,67 @@ function SelectionDetail({
 
 	if (selection.dataset === "wards") {
 		const detail = wardDetail(selection.feature, collections);
+		const featureId = featureProperties(selection.feature).id;
 		return (
-			<dl className="hue-facts">
-				<div>
-					<dt>{text.wardCode}</dt>
-					<dd>{detail.code || text.missing}</dd>
-				</div>
-				<div>
-					<dt>{text.population}</dt>
-					<dd>
-						{detail.population === null
-							? text.missing
-							: fill(text.numberUnit, { count: number(detail.population) })}
-					</dd>
-				</div>
-				<div>
-					<dt>{text.area}</dt>
-					<dd>
-						{detail.areaKm2 === null
-							? text.missing
-							: fill(text.areaUnit, { value: number(detail.areaKm2) })}
-					</dd>
-				</div>
-				<div>
-					<dt>{text.pois}</dt>
-					<dd>
-						{!collections.pois
-							? text.notLoaded
-							: detail.pois
-								? number(detail.pois)
-								: text.noPois}
-					</dd>
-				</div>
-				<div>
-					<dt>{text.companies}</dt>
-					<dd>
-						{!collections.companies
-							? text.notLoaded
-							: detail.companies
-								? number(detail.companies)
-								: text.noCompanies}
-					</dd>
-				</div>
-				<div>
-					<dt>{text.pcode}</dt>
-					<dd>{detail.pcode ?? text.missing}</dd>
-				</div>
-			</dl>
+			<>
+				<dl className="hue-facts">
+					<div>
+						<dt>{text.wardCode}</dt>
+						<dd>{detail.code || text.missing}</dd>
+					</div>
+					{detail.population === null ? (
+						<div>
+							<dt>{text.population}</dt>
+							<dd>{text.missing}</dd>
+						</div>
+					) : null}
+					{detail.areaKm2 === null ? (
+						<div>
+							<dt>{text.area}</dt>
+							<dd>{text.missing}</dd>
+						</div>
+					) : null}
+					<div>
+						<dt>{text.pois}</dt>
+						<dd>
+							{!collections.pois
+								? text.notLoaded
+								: detail.pois
+									? number(detail.pois)
+									: text.noPois}
+						</dd>
+					</div>
+					<div>
+						<dt>{text.companies}</dt>
+						<dd>
+							{!collections.companies
+								? text.notLoaded
+								: detail.companies
+									? number(detail.companies)
+									: text.noCompanies}
+						</dd>
+					</div>
+				</dl>
+				<details className="hue-about">
+					<summary>{text.sourceAndAdminIds}</summary>
+					<dl className="hue-facts">
+						<div>
+							<dt>{text.pcode}</dt>
+							<dd>{detail.pcode ?? text.missing}</dd>
+						</div>
+						{featureId ? (
+							<div>
+								<dt>{text.featureId}</dt>
+								<dd>{featureId}</dd>
+							</div>
+						) : null}
+						<div>
+							<dt>{text.adminSource}</dt>
+							<dd>{text.adminSourceValue}</dd>
+						</div>
+					</dl>
+				</details>
+			</>
 		);
 	}
 
