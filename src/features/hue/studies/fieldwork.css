@@ -545,6 +545,56 @@
 	color: var(--lane-ink);
 }
 
+.fieldwork-conflict-banner {
+	border-style: solid;
+	border-color: #b45309;
+	background: #fffbeb;
+	color: #451a03;
+}
+
+.fieldwork-context-diff {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.35rem 1rem;
+	margin: 0.25rem 0 0.4rem;
+	font-size: 0.78125rem;
+}
+
+.fieldwork-import-badge {
+	display: inline-block;
+	margin-inline-start: 0.25rem;
+	padding: 0.05rem 0.4rem;
+	border-radius: 999px;
+	font-size: 0.7rem;
+	font-weight: 600;
+	border: 1px solid var(--fieldwork-rule-strong);
+	background: var(--lane-card);
+	color: var(--lane-ink-2);
+}
+
+.fieldwork-import-badge.is-exact {
+	background: var(--lane-teal-tint);
+	color: #0f4c5c;
+	border-color: #0f766e;
+}
+
+.fieldwork-import-badge.is-upgradeable {
+	background: #eff6ff;
+	color: #1e3a8a;
+	border-color: #3b82f6;
+}
+
+.fieldwork-import-badge.is-conflict {
+	background: #fef3c7;
+	color: #78350f;
+	border-color: #d97706;
+}
+
+.fieldwork-import-badge.is-missing {
+	background: var(--lane-surface);
+	color: var(--lane-ink-2);
+}
+
 .fieldwork-drag-pin {
 	display: grid;
 	place-items: center;

@@ -1141,12 +1141,13 @@ export function findExactSitePoi(
 	data: Data,
 	center: Coordinates,
 ): { id: string; name: string; feature: GeoJSON.Feature } | null {
-	let best: {
+	const candidates: {
 		id: string;
 		name: string;
 		feature: GeoJSON.Feature;
+		coords: Coordinates;
 		dist: number;
-	} | null = null;
+	}[] = [];
 	for (const feature of data.pois?.features ?? []) {
 		const coords = coordinatesOf(feature);
 		if (!coords) continue;
@@ -1154,11 +1155,32 @@ export function findExactSitePoi(
 		if (dist > 0.005) continue;
 		const props = pointProperties(feature);
 		if (!props.id) continue;
-		if (!best || dist < best.dist) {
-			best = { id: props.id, name: props.name || props.id, feature, dist };
+		candidates.push({
+			id: props.id,
+			name: props.name || props.id,
+			feature,
+			coords,
+			dist,
+		});
+	}
+	if (!candidates.length) return null;
+	let best = candidates[0];
+	for (let i = 1; i < candidates.length; i += 1) {
+		if (candidates[i].dist < best.dist) best = candidates[i];
+	}
+	// If > 1 distinct POI IDs tie at the minimum distance (within 1e-6 deg / ~0.16 m),
+	// return null instead of silently picking the first array entry.
+	const tiedIds = new Set<string>();
+	for (const candidate of candidates) {
+		const withinDeg =
+			Math.abs(candidate.coords.lon - best.coords.lon) <= 1e-6 &&
+			Math.abs(candidate.coords.lat - best.coords.lat) <= 1e-6;
+		if (Math.abs(candidate.dist - best.dist) <= 0.00016 || withinDeg) {
+			tiedIds.add(candidate.id);
 		}
 	}
-	return best ? { id: best.id, name: best.name, feature: best.feature } : null;
+	if (tiedIds.size > 1) return null;
+	return { id: best.id, name: best.name, feature: best.feature };
 }
 
 /** Key for opt-in per-POI + industry anchor exclusion (never a numeric slot index). */
