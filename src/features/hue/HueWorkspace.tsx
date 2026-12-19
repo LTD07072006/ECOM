@@ -922,24 +922,20 @@ export function HueWorkspace({
 		[collections, pointScope, scope.data.wards],
 	);
 	const shareVisible = useMemo<Record<Layer, boolean>>(() => {
-		if (
-			!displayPolicy.policyActive ||
-			vietmapModeState.purpose === "original"
-		) {
+		if (!displayPolicy.policyActive) {
 			return visible;
 		}
 		const overrides = vietmapModeState.userLayerOverrides;
 		return {
-			city: overrides.city ?? visible.city,
-			wards: overrides.wards ?? visible.wards,
-			roads: overrides.roads ?? visible.roads,
-			pois: overrides.pois ?? visible.pois,
-			population: overrides.population ?? visible.population,
-			companies: overrides.companies ?? visible.companies,
+			city: overrides.city ?? initialHueVisible.city,
+			wards: overrides.wards ?? initialHueVisible.wards,
+			roads: overrides.roads ?? initialHueVisible.roads,
+			pois: overrides.pois ?? initialHueVisible.pois,
+			population: overrides.population ?? initialHueVisible.population,
+			companies: overrides.companies ?? initialHueVisible.companies,
 		};
 	}, [
 		displayPolicy.policyActive,
-		vietmapModeState.purpose,
 		vietmapModeState.userLayerOverrides,
 		visible,
 	]);
@@ -1043,12 +1039,25 @@ export function HueWorkspace({
 			// The map canvas is not focusable; keep the last real control instead.
 			if (active instanceof HTMLElement && active !== document.body)
 				returnTo.current = active;
-			if (!field)
+			if (!field) {
 				setVisible((current) =>
 					isSelectionVisible(next, current)
 						? current
 						: { ...current, [next.dataset]: true },
 				);
+				const currentVm = vietmapModeStateRef.current;
+				if (currentVm.userLayerOverrides[next.dataset] === false) {
+					const updatedVm: VietmapModeState = {
+						...currentVm,
+						userLayerOverrides: {
+							...currentVm.userLayerOverrides,
+							[next.dataset]: true,
+						},
+					};
+					setVietmapModeState(updatedVm);
+					persistVietmapPrefs(activeBasemap, updatedVm);
+				}
+			}
 			setSelection(next);
 			setUnpinnedPointKey(null);
 			setJumpPoint(null);
@@ -1068,7 +1077,7 @@ export function HueWorkspace({
 						: current,
 			);
 		},
-		[clearSelection, field],
+		[clearSelection, field, activeBasemap, persistVietmapPrefs],
 	);
 
 	// The map owns its keyboard shortcuts: clearing from there must not pull

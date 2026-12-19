@@ -131,12 +131,17 @@ export const StudyMap = memo(function StudyMap({
 	const [openFreeMapActive, setOpenFreeMapActive] = useState(false);
 	const handlers = useRef({ onPick, onMovePin, onStyleStatusChange });
 	handlers.current = { onPick, onMovePin, onStyleStatusChange };
-	const handleStatusChange = useCallback((next: HueMapStatus) => {
-		setMapStatus(next);
-		if (next === "unsupported" || next === "error") {
-			handlers.current.onStyleStatusChange?.("unavailable");
-		}
-	}, []);
+	const handleStatusChange = useCallback(
+		(next: HueMapStatus) => {
+			setMapStatus(next);
+			if (next === "unsupported" || next === "error") {
+				handlers.current.onStyleStatusChange?.("unavailable");
+			} else if (next === "loading" && stylePreset === "openfreemap") {
+				handlers.current.onStyleStatusChange?.("loading");
+			}
+		},
+		[stylePreset],
+	);
 	const showEngineBadge =
 		Boolean(engineBadge) &&
 		mapStatus !== "unsupported" &&

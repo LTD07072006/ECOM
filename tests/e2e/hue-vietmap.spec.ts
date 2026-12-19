@@ -201,14 +201,14 @@ test.describe("Huế VIETMAP raster basemap regression", () => {
 		).toBeVisible();
 		await expect(page.locator(".hue-map-modes-override")).toBeVisible();
 
-		// Switch to Analysis (5/6 layers), then back to Explore (restores Dark + 3/6).
+		// Switch to Analysis (4/6 layers, population off by default), then back to Explore (restores Dark + 3/6).
 		await purposePill
 			.locator('[role="radio"][data-purpose="analysis"]')
 			.click();
 		await expect(
 			purposePill.locator('[role="radio"][data-purpose="analysis"]'),
 		).toHaveAttribute("aria-checked", "true");
-		await expect(page.locator(".hue-rail-fold")).toContainText("5/6");
+		await expect(page.locator(".hue-rail-fold")).toContainText("4/6");
 
 		await purposePill.locator('[role="radio"][data-purpose="explore"]').click();
 		await expect(

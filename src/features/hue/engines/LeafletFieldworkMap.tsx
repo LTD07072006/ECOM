@@ -987,27 +987,47 @@ export function LeafletFieldworkMap({
 				});
 				marker.addTo(group);
 			} else {
+				const clusterLabel = t.poiClusterTooltip(item.count);
 				const pill = L.marker([item.coords.lat, item.coords.lon], {
 					pane: "poiPane",
 					zIndexOffset: 0,
+					keyboard: true,
 					icon: L.divIcon({
 						className: "fieldwork-poi-cluster-wrap",
-						html: `<span class="fieldwork-poi-cluster-pill" style="display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:24px;padding:0 6px;border-radius:999px;background:#0f766e;color:#ffffff;border:1.5px solid #ffffff;font-size:11px;font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,0.3);">${item.count}</span>`,
+						html: `<button type="button" class="fieldwork-poi-cluster-pill" aria-label="${escapeHtml(clusterLabel)}" style="display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:24px;padding:0 6px;border-radius:999px;background:#0f766e;color:#ffffff;border:1.5px solid #ffffff;font-size:11px;font-weight:700;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,0.3);">${item.count}</button>`,
 						iconSize: [28, 24],
 						iconAnchor: [14, 12],
 					}),
 				});
-				pill.bindTooltip(escapeHtml(t.poiClusterTooltip(item.count)), {
-					direction: "top",
-					offset: [0, -10],
-				});
-				pill.on("click", (event: LeafletNS.LeafletMouseEvent) => {
-					L.DomEvent.stopPropagation(event);
+				const zoomCluster = () => {
 					const nextZoom = Math.min(
 						map.getMaxZoom?.() ?? 19,
 						map.getZoom() + 2,
 					);
 					map.setView([item.coords.lat, item.coords.lon], nextZoom);
+				};
+				pill.bindTooltip(escapeHtml(clusterLabel), {
+					direction: "top",
+					offset: [0, -10],
+				});
+				pill.on("add", () => {
+					const el = pill.getElement();
+					if (!el) return;
+					L.DomEvent.disableClickPropagation(el);
+					const btn = el.querySelector("button");
+					if (btn) {
+						btn.addEventListener("keydown", (e: KeyboardEvent) => {
+							if (e.key === "Enter" || e.key === " ") {
+								e.preventDefault();
+								e.stopPropagation();
+								zoomCluster();
+							}
+						});
+					}
+				});
+				pill.on("click", (event: LeafletNS.LeafletMouseEvent) => {
+					L.DomEvent.stopPropagation(event);
+					zoomCluster();
 				});
 				pill.addTo(group);
 			}

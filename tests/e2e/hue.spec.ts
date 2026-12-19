@@ -740,6 +740,8 @@ test("Huế draws data received during SDK startup and supports keyboard drill-d
 	).toHaveAttribute("href", /openstreetmap.org\/way\/161714451$/);
 	await page.getByRole("button", { name: "Bỏ lựa chọn" }).click();
 	await page.locator("[aria-labelledby=hue-ward-fold-heading] summary").click();
+	await expect(page.locator("#hue-ward-legend-heading")).toBeHidden();
+	await page.getByRole("checkbox", { name: /Tô màu/ }).check();
 	await expect(page.locator("#hue-ward-legend-heading")).toBeVisible();
 	await page.getByRole("checkbox", { name: /Tô màu/ }).uncheck();
 	await expect(page.locator("#hue-ward-legend-heading")).toBeHidden();

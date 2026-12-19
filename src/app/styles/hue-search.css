@@ -468,7 +468,7 @@
 		inline-size: calc(100% - 1rem);
 	}
 	.hue-map:has(.hue-vietmap-purpose-pill) .hue-search {
-		inset-block-start: 7.5rem;
+		inset-block-start: 10.5rem;
 	}
 	/* A phone keeps the comfortable pill: 44 px tall and full width, and a 16 px
 	   field so iOS never zooms the page on focus. */
