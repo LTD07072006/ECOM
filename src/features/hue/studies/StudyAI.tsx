@@ -2,6 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Locale } from "../../../lib/i18n/locale";
+import type {
+	HueAiWardScopeMode,
+	ResolvedHueAiWardScope,
+} from "../hue-ai-scope";
 import type { StudyProps, StudyScope } from "./study";
 import "./study-ai.css";
 import {
@@ -49,6 +53,12 @@ type Copy = {
 	staleScope: string;
 	privateScope: string;
 	catalogueOnlyScope: string;
+	scopeHeading: string;
+	scopeSelected: string;
+	scopeCompare: string;
+	scopeEmpty: string;
+	scopeSwitchLabel: string;
+	scopeCapNotice: string;
 };
 
 const copy: Record<Locale, Copy> = {
@@ -89,6 +99,13 @@ const copy: Record<Locale, Copy> = {
 			"Có tâm riêng. Không gửi bất kỳ tâm nào để tránh nhầm A/B. AI chỉ nhận địa bàn và số liệu tài chính nếu đồng ý.",
 		catalogueOnlyScope:
 			"Có mốc công khai chưa gắn mã POI nên không gửi danh sách tâm để tránh nhầm nhãn A/B. Trợ lý chỉ nhận địa bàn đã chọn (và số liệu tài chính nếu đồng ý).",
+		scopeHeading: "Phạm vi phường gửi cho trợ lý",
+		scopeSelected: "Phường đang xem",
+		scopeCompare: "Nhóm so sánh",
+		scopeEmpty: "Toàn thành phố (chưa chọn phường cụ thể)",
+		scopeSwitchLabel: "Chọn phạm vi phường",
+		scopeCapNotice:
+			"Nhóm so sánh có hơn 3 phường: trợ lý chỉ nhận tối đa 3 phường đầu tiên (không cắt danh sách so sánh).",
 	},
 	en: {
 		assistant: "AI assistant",
@@ -127,6 +144,13 @@ const copy: Record<Locale, Copy> = {
 			"A center is private. All centers stay local to preserve A/B labels. AI can use wards and consented finance only.",
 		catalogueOnlyScope:
 			"A public landmark has no POI id, so centres stay local to preserve A/B labels. The assistant uses selected wards (and consented finance) only.",
+		scopeHeading: "Ward scope sent to the assistant",
+		scopeSelected: "Selected ward",
+		scopeCompare: "Compare group",
+		scopeEmpty: "Whole city (no specific ward selected)",
+		scopeSwitchLabel: "Choose ward scope",
+		scopeCapNotice:
+			"The compare group has more than 3 wards: the assistant receives at most the first 3 wards (your compare list is unchanged).",
 	},
 };
 
@@ -172,6 +196,8 @@ export type StudyAiProps = Omit<StudyProps, "update" | "loadRoads"> & {
 	defaultOpen?: boolean;
 	/** True when rendered inside HueAiDrawer so it avoids nested aside landmarks. */
 	embedded?: boolean;
+	wardScopeMeta?: ResolvedHueAiWardScope;
+	onWardScopeModeChange?: (mode: HueAiWardScopeMode) => void;
 	update?: StudyProps["update"];
 	loadRoads?: StudyProps["loadRoads"];
 };
@@ -183,6 +209,8 @@ export function StudyAI({
 	page,
 	defaultOpen = false,
 	embedded = false,
+	wardScopeMeta,
+	onWardScopeModeChange,
 }: StudyAiProps) {
 	// Narrowed here so a wider parent type can never index the copy table blindly.
 	const resolvedLocale: Locale = locale === "en" ? "en" : "vi";
@@ -203,7 +231,15 @@ export function StudyAI({
 	const pendingFocusRef = useRef(false);
 	const format = nf(resolvedLocale);
 	const currentScopeKey = scopeSignature(scope);
+	const prevScopeKeyRef = useRef(currentScopeKey);
 	const isOpen = embedded || open;
+
+	useEffect(() => {
+		if (prevScopeKeyRef.current !== currentScopeKey) {
+			prevScopeKeyRef.current = currentScopeKey;
+			setPanel(null);
+		}
+	}, [currentScopeKey]);
 
 	useEffect(() => {
 		unmountedRef.current = false;
@@ -325,8 +361,77 @@ export function StudyAI({
 		answeredScope !== null &&
 		answeredScope !== currentScopeKey;
 
+	const activeScopeMode: HueAiWardScopeMode =
+		wardScopeMeta?.mode ?? (scope.wards.length > 1 ? "compare" : "selected");
+	const activeWardOptions = wardScopeMeta
+		? wardScopeMeta.wardOptions
+		: scope.wards.slice(0, 3).map((code) => ({ code, name: code }));
+
 	const body = (
 		<div id="study-ai-body" hidden={!isOpen}>
+			<section
+				className="study-ai-scope"
+				aria-label={text.scopeHeading}
+				data-scope-mode={activeScopeMode}
+			>
+				<p className="study-ai-note">
+					<strong>{text.scopeHeading}:</strong>{" "}
+					{activeWardOptions.length > 0 ? (
+						<>
+							{activeScopeMode === "selected"
+								? text.scopeSelected
+								: text.scopeCompare}
+							{" · "}
+							{activeWardOptions
+								.map((option) =>
+									option.name && option.name !== option.code
+										? `${option.name} (${option.code})`
+										: option.code,
+								)
+								.join(", ")}
+						</>
+					) : (
+						text.scopeEmpty
+					)}
+				</p>
+				{wardScopeMeta?.canSwitch && onWardScopeModeChange ? (
+					<fieldset className="study-ai-scope-switch">
+						<legend>{text.scopeSwitchLabel}</legend>
+						<label>
+							<input
+								type="radio"
+								name="study-ai-ward-scope"
+								value="selected"
+								checked={activeScopeMode === "selected"}
+								onChange={() => onWardScopeModeChange("selected")}
+							/>
+							<span>
+								{text.scopeSelected}
+								{wardScopeMeta.selectedWardCode
+									? ` (${wardScopeMeta.selectedWardCode})`
+									: ""}
+							</span>
+						</label>
+						<label>
+							<input
+								type="radio"
+								name="study-ai-ward-scope"
+								value="compare"
+								checked={activeScopeMode === "compare"}
+								onChange={() => onWardScopeModeChange("compare")}
+							/>
+							<span>
+								{text.scopeCompare} ({wardScopeMeta.compareCodes.length})
+							</span>
+						</label>
+					</fieldset>
+				) : null}
+				{wardScopeMeta?.mode === "compare" && wardScopeMeta.compareTruncated ? (
+					<p className="study-ai-status" role="status">
+						{text.scopeCapNotice}
+					</p>
+				) : null}
+			</section>
 			<p className="study-ai-note">{text.note}</p>
 			{privateScope && (
 				<p className="study-ai-status" role="status">
@@ -502,7 +607,7 @@ export function StudyAI({
 											<Row
 												key={ward.code}
 												label={ward.name}
-												value={`${format.format(ward.pois)} POI · ${format.format(ward.namedPois)} ${resolvedLocale === "vi" ? "có tên" : "named"} · ${format.format(ward.companies)} ${resolvedLocale === "vi" ? "dòng công ty đã duyệt" : "company rows"}${ward.population === null ? "" : ` · ${format.format(ward.population)} ${resolvedLocale === "vi" ? "người" : "people"}`}`}
+												value={`${ward.population === null ? "" : `${format.format(ward.population)} ${resolvedLocale === "vi" ? "người" : "people"} · `}${format.format(ward.pois)} POI${resolvedLocale === "vi" ? `, trong đó ${format.format(ward.namedPois)} có tên` : `, ${format.format(ward.namedPois)} named`} · ${format.format(ward.companies)} ${resolvedLocale === "vi" ? "cơ sở thuộc mẫu (chưa xác minh)" : "sample establishments (unverified)"}`}
 											/>
 										))}
 									</dl>
@@ -517,7 +622,7 @@ export function StudyAI({
 											<Row
 												key={center.label}
 												label={`${center.label} · ${center.name ?? (resolvedLocale === "vi" ? "điểm tự chọn" : "taken point")} · ${format.format(center.radiusKm)} km`}
-												value={`${format.format(center.pois)} POI · ${format.format(center.industry)} ${evidence.industryLabel} · ${format.format(center.companies)} ${resolvedLocale === "vi" ? "dòng công ty" : "company rows"}`}
+												value={`${format.format(center.pois)} POI · ${format.format(center.industry)} ${evidence.industryLabel} · ${format.format(center.companies)} ${resolvedLocale === "vi" ? "cơ sở thuộc mẫu (chưa xác minh)" : "sample establishments (unverified)"}`}
 											/>
 										))}
 									</dl>

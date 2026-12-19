@@ -2,6 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Locale } from "../../lib/i18n/locale";
+import type {
+	HueAiWardScopeMode,
+	ResolvedHueAiWardScope,
+} from "./hue-ai-scope";
 import type { Data } from "./model";
 import { StudyAI } from "./studies/StudyAI";
 import type { StudyScope } from "./studies/study";
@@ -12,6 +16,8 @@ export type HueAiDrawerProps = {
 	data: Data;
 	scope: StudyScope;
 	onlineBasemap?: boolean;
+	wardScopeMeta?: ResolvedHueAiWardScope;
+	onWardScopeModeChange?: (mode: HueAiWardScopeMode) => void;
 };
 
 const drawerCopy: Record<
@@ -45,6 +51,8 @@ export function HueAiDrawer({
 	data,
 	scope,
 	onlineBasemap = false,
+	wardScopeMeta,
+	onWardScopeModeChange,
 }: HueAiDrawerProps) {
 	const resolvedLocale: Locale = locale === "en" ? "en" : "vi";
 	const text = drawerCopy[resolvedLocale];
@@ -179,6 +187,8 @@ export function HueAiDrawer({
 							onlineBasemap={onlineBasemap}
 							data={data}
 							scope={scope}
+							wardScopeMeta={wardScopeMeta}
+							onWardScopeModeChange={onWardScopeModeChange}
 							defaultOpen
 							embedded
 						/>

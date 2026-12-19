@@ -454,16 +454,17 @@ describe("wardScopeCsv", () => {
 		expect(rows[0]).toContain("2025");
 		expect(rows[0]).toContain("03/12/2026");
 		const headerCells = csvCells(header);
-		expect(headerCells).toHaveLength(15);
+		expect(headerCells).toHaveLength(16);
 		expect(headerCells[1]).toBe("Phường, xã");
 		expect(headerCells).toContain("Dân số hồ sơ (người)");
 		expect(headerCells).toContain("POI/km²");
 		expect(headerCells).toContain("Khoảng chú giải — Dân số hồ sơ");
 		expect(headerCells).toContain("Kỳ dữ liệu");
+		expect(headerCells[15]).toBe("named_pois");
 		expect(rows.join("\n")).toContain('"Xã Phong Điền"');
 		const valued = csvCells(rows[0]);
 		const missing = csvCells(rows[1]);
-		expect(valued).toHaveLength(15);
+		expect(valued).toHaveLength(16);
 		// Missing population stays empty instead of becoming 0, in the value and
 		// in the legend class column.
 		expect(missing[3]).toBe("");

@@ -297,6 +297,42 @@ export function atlasValue(row: AtlasRow, key: AtlasMetricKey): number | null {
 	}
 }
 
+export type AtlasCellStatus =
+	| "missing-layer"
+	| "not-recorded-in-sample"
+	| "recorded";
+
+/**
+ * Distinguishes an unloaded layer / invalid denominator (`missing-layer`) from
+ * a loaded layer that records zero observations in the ward sample
+ * (`not-recorded-in-sample`).
+ */
+export function atlasCellStatus(
+	row: AtlasRow,
+	key: AtlasMetricKey,
+): AtlasCellStatus {
+	if (key === "sector") {
+		if (row.groups === null) return "missing-layer";
+		return row.pois === 0 || !row.sector
+			? "not-recorded-in-sample"
+			: "recorded";
+	}
+	const value = atlasValue(row, key);
+	if (value === null || !Number.isFinite(value)) return "missing-layer";
+	if (key === "alleyDensity") {
+		return (row.alleySegments ?? 0) === 0 || (row.alleyKm ?? 0) === 0
+			? "not-recorded-in-sample"
+			: "recorded";
+	}
+	if (key === "companies") {
+		return row.companies === 0 ? "not-recorded-in-sample" : "recorded";
+	}
+	if (key === "poiDensity" || key === "coverage" || key === "gaps") {
+		return row.pois === 0 ? "not-recorded-in-sample" : "recorded";
+	}
+	return "recorded";
+}
+
 /* -------------------------------------------------------------- classification */
 
 export type AtlasBucket = {
@@ -319,6 +355,8 @@ export type AtlasClassification = {
 	fill: Map<string, string>;
 	/** Codes with no figure for this metric, kept apart from a measured zero. */
 	missing: string[];
+	/** Loaded-layer codes with zero recorded sample observations for this metric. */
+	notRecorded: string[];
 };
 
 export function sectorColor(id: string): string {
@@ -341,9 +379,17 @@ export function classifyAtlas(
 	const metric = atlasMetric(key);
 	const measured: { code: string; value: number }[] = [];
 	const missing: string[] = [];
+	const notRecorded: string[] = [];
 	for (const row of rows) {
+		const status = atlasCellStatus(row, key);
 		const value = atlasValue(row, key);
-		if (value === null || !Number.isFinite(value)) missing.push(row.code);
+		if (status === "not-recorded-in-sample") {
+			notRecorded.push(row.code);
+			if (value === null || !Number.isFinite(value)) missing.push(row.code);
+			continue;
+		}
+		if (status === "missing-layer" || value === null || !Number.isFinite(value))
+			missing.push(row.code);
 		else measured.push({ code: row.code, value });
 	}
 
@@ -351,7 +397,7 @@ export function classifyAtlas(
 	if (metric.categorical) {
 		const counts = new Map<string, number>();
 		for (const row of rows) {
-			if (!row.sector) continue;
+			if (!row.sector || atlasCellStatus(row, key) !== "recorded") continue;
 			fill.set(row.code, sectorColor(row.sector));
 			counts.set(row.sector, (counts.get(row.sector) ?? 0) + 1);
 		}
@@ -366,7 +412,7 @@ export function classifyAtlas(
 				(left, right) =>
 					right.count - left.count || left.id.localeCompare(right.id),
 			);
-		return { metric, buckets: [], sectors, fill, missing };
+		return { metric, buckets: [], sectors, fill, missing, notRecorded };
 	}
 
 	const count = Math.min(7, Math.max(3, Math.round(bins)));
@@ -398,7 +444,7 @@ export function classifyAtlas(
 			fill.set(entry.code, bucket.color);
 		}
 	}
-	return { metric, buckets, sectors: [], fill, missing };
+	return { metric, buckets, sectors: [], fill, missing, notRecorded };
 }
 
 /* ------------------------------------------------------------------- ranking */

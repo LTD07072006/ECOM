@@ -27,16 +27,35 @@ const copy = {
 		datasetAll: "Cả hai lớp",
 		pois: "POI",
 		companies: "Doanh nghiệp",
-		caption: (count: string) => `${count} điểm có tọa độ`,
-		radiusCaption: (count: string, km: string) =>
-			`${count} điểm trong bán kính ${km}`,
+		caption: (count: string, namedPois: string, totalPois: string) =>
+			`${count} điểm có tọa độ (${namedPois} POI có tên / ${totalPois} tổng POI)`,
+		radiusCaption: (
+			count: string,
+			km: string,
+			namedPois: string,
+			totalPois: string,
+		) =>
+			`${count} điểm trong bán kính ${km} (${namedPois} POI có tên / ${totalPois} tổng POI)`,
 		colName: "Điểm",
 		colDataset: "Lớp",
 		colKind: "Ngành",
 		colWard: "Phường, xã",
 		colAddress: "Địa chỉ",
+		colSource: "Nguồn",
+		colSiteType: "Loại nguồn",
+		colSample: "Mẫu",
+		colVerification: "Xác minh",
 		colCoordinates: "Tọa độ (Lat, Lng)",
 		colDistance: "Cách tâm",
+		sourceOverture: "Overture Places",
+		sourceOsm: "OpenStreetMap",
+		sampleYes: "Có",
+		sampleNo: "Không",
+		verificationLabels: {
+			unverified: "Chưa xác minh",
+			representative: "Đại diện",
+			review: "Cần duyệt",
+		},
 		datasetPoi: "POI",
 		datasetCompany: "DN",
 		copy: "Chép",
@@ -59,16 +78,35 @@ const copy = {
 		datasetAll: "Both layers",
 		pois: "POI",
 		companies: "Companies",
-		caption: (count: string) => `${count} points with coordinates`,
-		radiusCaption: (count: string, km: string) =>
-			`${count} points within ${km}`,
+		caption: (count: string, namedPois: string, totalPois: string) =>
+			`${count} points with coordinates (${namedPois} named POIs / ${totalPois} total POIs)`,
+		radiusCaption: (
+			count: string,
+			km: string,
+			namedPois: string,
+			totalPois: string,
+		) =>
+			`${count} points within ${km} (${namedPois} named POIs / ${totalPois} total POIs)`,
 		colName: "Point",
 		colDataset: "Layer",
 		colKind: "Category",
 		colWard: "Ward, commune",
 		colAddress: "Address",
+		colSource: "Source",
+		colSiteType: "Site type",
+		colSample: "Sample",
+		colVerification: "Verification",
 		colCoordinates: "Coordinates (Lat, Lng)",
 		colDistance: "From centre",
+		sourceOverture: "Overture Places",
+		sourceOsm: "OpenStreetMap",
+		sampleYes: "Yes",
+		sampleNo: "No",
+		verificationLabels: {
+			unverified: "Unverified",
+			representative: "Representative",
+			review: "Needs review",
+		},
 		datasetPoi: "POI",
 		datasetCompany: "Co.",
 		copy: "Copy",
@@ -91,6 +129,23 @@ function distanceLabel(km: number | null, locale: Locale): string {
 }
 
 type TableCopy = (typeof copy)[Locale];
+
+function sourceLabel(row: PointRow, text: TableCopy): string {
+	return row.source === "overture" || row.id.startsWith("overture/")
+		? text.sourceOverture
+		: text.sourceOsm;
+}
+
+function verificationLabel(row: PointRow, text: TableCopy): string {
+	if (row.dataset !== "companies" || !row.verification) return text.missing;
+	if (row.verification === "unverified")
+		return `${text.verificationLabels.unverified} (unverified)`;
+	if (row.verification === "review")
+		return `${text.verificationLabels.review} (review)`;
+	if (row.verification === "representative")
+		return `${text.verificationLabels.representative} (representative)`;
+	return row.verification;
+}
 
 /** One table row: the label, the facts, the coordinate pair and its copy button. */
 function PointTableRow({
@@ -133,6 +188,16 @@ function PointTableRow({
 			<td data-col="kind">{kindLabel(row.category, locale)}</td>
 			<td data-col="ward">{row.wardName || row.wardCode || text.missing}</td>
 			<td data-col="address">{row.address || text.missing}</td>
+			<td data-col="source">{sourceLabel(row, text)}</td>
+			<td data-col="site-type">{row.siteType || text.missing}</td>
+			<td data-col="sample">
+				{row.sample === null
+					? text.missing
+					: row.sample
+						? text.sampleYes
+						: text.sampleNo}
+			</td>
+			<td data-col="verification">{verificationLabel(row, text)}</td>
 			<td className="hue-point-table-coord">
 				<code>{row.coordinates}</code>{" "}
 				<button
@@ -196,6 +261,16 @@ export function HuePointTable({
 	const view = scope === "radius" && hasRadius ? "radius" : "all";
 	const rows = view === "radius" ? radiusRows : allRows;
 	const page = rows.slice(0, limit);
+	const poiSummary = useMemo(() => {
+		let total = 0;
+		let named = 0;
+		for (const row of rows) {
+			if (row.dataset !== "pois") continue;
+			total += 1;
+			if (row.name.trim() !== "") named += 1;
+		}
+		return { total, named };
+	}, [rows]);
 
 	// A new scope or layer starts the list again, so no page hides a filter change.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: the reset is the point.
@@ -312,8 +387,17 @@ export function HuePointTable({
 				<table>
 					<caption>
 						{view === "radius"
-							? text.radiusCaption(formatNumber(locale, rows.length), km)
-							: text.caption(formatNumber(locale, rows.length))}
+							? text.radiusCaption(
+									formatNumber(locale, rows.length),
+									km,
+									formatNumber(locale, poiSummary.named),
+									formatNumber(locale, poiSummary.total),
+								)
+							: text.caption(
+									formatNumber(locale, rows.length),
+									formatNumber(locale, poiSummary.named),
+									formatNumber(locale, poiSummary.total),
+								)}
 					</caption>
 					<thead>
 						<tr>
@@ -329,6 +413,18 @@ export function HuePointTable({
 							</th>
 							<th scope="col" data-col="address">
 								{text.colAddress}
+							</th>
+							<th scope="col" data-col="source">
+								{text.colSource}
+							</th>
+							<th scope="col" data-col="site-type">
+								{text.colSiteType}
+							</th>
+							<th scope="col" data-col="sample">
+								{text.colSample}
+							</th>
+							<th scope="col" data-col="verification">
+								{text.colVerification}
 							</th>
 							<th scope="col">{text.colCoordinates}</th>
 							{view === "radius" ? (

@@ -28,6 +28,9 @@ export const pointCsvFields = [
 	"source",
 	"source_date",
 	"confidence",
+	"site_type",
+	"sample",
+	"verification",
 ] as const;
 
 export type PointDataset = "pois" | "companies";
@@ -57,6 +60,9 @@ export type PointRow = {
 	source: string;
 	sourceDate: string;
 	confidence: number | null;
+	siteType: string;
+	sample: boolean | null;
+	verification: string;
 	/** Metres-free kilometres from the scan centre; null when nothing is drawn. */
 	distanceKm: number | null;
 };
@@ -130,6 +136,9 @@ export function pointRows(data: Data, scope: PointScope = {}): PointRow[] {
 				// OSM rows share the HOT snapshot date; Overture rows publish their own.
 				sourceDate: props.sourceDate ?? (overture ? "" : osmSnapshot),
 				confidence: props.confidence,
+				siteType: dataset === "companies" ? (props.siteType ?? "") : "",
+				sample: dataset === "companies" ? props.sample : null,
+				verification: dataset === "companies" ? props.verification : "",
 				distanceKm: scan ? distanceKmFromScan : null,
 			});
 		}
@@ -164,6 +173,9 @@ export function pointCoordinatesCsv(rows: readonly PointRow[]): string {
 			csvCell(row.source),
 			csvCell(row.sourceDate),
 			csvNumber(row.confidence),
+			csvCell(row.siteType),
+			csvCell(row.sample === null ? "" : row.sample ? "true" : "false"),
+			csvCell(row.verification),
 		].join(","),
 	);
 	return [pointCsvFields.join(","), ...lines].join("\r\n");

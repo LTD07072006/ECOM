@@ -403,11 +403,11 @@ const pageCopy: Record<
 		en: "Huế map",
 		ask: {
 			vi: [
-				"Phạm vi đang chọn có bao nhiêu POI và dòng công ty đã duyệt?",
+				"Phạm vi đang chọn có bao nhiêu POI và cơ sở thuộc mẫu (chưa xác minh)?",
 				"Cần kiểm tra gì tại chỗ cho địa bàn này?",
 			],
 			en: [
-				"How many POIs and approved company rows are in the selected scope?",
+				"How many POIs and sample establishments (unverified) are in the selected scope?",
 				"What should be verified on site for this area?",
 			],
 		},

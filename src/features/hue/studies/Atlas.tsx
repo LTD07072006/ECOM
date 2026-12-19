@@ -17,6 +17,7 @@ import {
 	applyExclusions,
 	atlasBanks,
 	atlasBankValue,
+	atlasCellStatus,
 	atlasExcludedColor,
 	atlasFigure,
 	atlasGroupCoverage,
@@ -63,6 +64,9 @@ const COPY = {
 		missingHeading: "Vùng thiếu dữ liệu",
 		missingNote: (count: number, names: string) =>
 			`${count} đơn vị chưa có số liệu cho chỉ tiêu này — không phải giá trị 0: ${names}.`,
+		notRecorded: "Chưa ghi nhận trong mẫu",
+		notRecordedNote: (count: number, names: string) =>
+			`${count} đơn vị chưa ghi nhận trong mẫu (không phải khẳng định không có trên thực địa): ${names}.`,
 		excludedHeading: "Bị loại bởi điều kiện",
 		excludedNote: (count: number) =>
 			`${count} đơn vị đang bị loại; lý do ghi bên cạnh từng đơn vị.`,
@@ -184,6 +188,9 @@ const COPY = {
 		missingHeading: "Units without a figure",
 		missingNote: (count: number, names: string) =>
 			`${count} ${count === 1 ? "unit has" : "units have"} no figure for this metric — not a measured zero: ${names}.`,
+		notRecorded: "Not recorded in sample",
+		notRecordedNote: (count: number, names: string) =>
+			`${count} ${count === 1 ? "unit is" : "units are"} not recorded in the sample (not proof of absence on site): ${names}.`,
 		excludedHeading: "Dropped by a condition",
 		excludedNote: (count: number) =>
 			`${count} ${count === 1 ? "unit is" : "units are"} dropped; the reason sits beside each one.`,
@@ -336,9 +343,10 @@ export function Atlas({
 	scope,
 	update,
 	loadRoads,
-}: StudyProps) {
+	initialMetric = "density",
+}: StudyProps & { initialMetric?: AtlasMetricKey }) {
 	const copy = COPY[locale];
-	const [metric, setMetric] = useState<AtlasMetricKey>("density");
+	const [metric, setMetric] = useState<AtlasMetricKey>(initialMetric);
 	const [mode, setMode] =
 		useState<import("../hue-basemap").HueMapMode>("light");
 	const default3d = hueModeCamera("3d");
@@ -446,7 +454,10 @@ export function Atlas({
 		() => new Set(excluded.map((entry) => entry.code)),
 		[excluded],
 	);
-	const missingCodes = new Set(classification.missing);
+	const notRecordedSet = new Set(classification.notRecorded);
+	const missingCodes = new Set(
+		classification.missing.filter((code) => !notRecordedSet.has(code)),
+	);
 	const needsRoads =
 		(metric === "streetDensity" || metric === "alleyDensity") && !data.roads;
 
@@ -796,10 +807,20 @@ export function Atlas({
 								style={{ background: wardMissingColor }}
 							/>
 							<span>{copy.noFigure}</span>
-							<span className="hue-atlas-count">
-								{classification.missing.length}
-							</span>
+							<span className="hue-atlas-count">{missingCodes.size}</span>
 						</li>
+						{classification.notRecorded.length ? (
+							<li>
+								<span
+									className="hue-atlas-swatch"
+									style={{ background: wardMissingColor }}
+								/>
+								<span>{copy.notRecorded}</span>
+								<span className="hue-atlas-count">
+									{classification.notRecorded.length}
+								</span>
+							</li>
+						) : null}
 						{excluded.length ? (
 							<li>
 								<span
@@ -819,6 +840,19 @@ export function Atlas({
 								{copy.missingNote(
 									missingCodes.size,
 									[...missingCodes]
+										.map((code) => names.get(code) ?? code)
+										.join(", "),
+								)}
+							</p>
+						</div>
+					) : null}
+					{classification.notRecorded.length ? (
+						<div>
+							<h3>{copy.notRecorded}</h3>
+							<p className="hue-hint">
+								{copy.notRecordedNote(
+									classification.notRecorded.length,
+									classification.notRecorded
 										.map((code) => names.get(code) ?? code)
 										.join(", "),
 								)}
@@ -1047,7 +1081,15 @@ export function Atlas({
 													? copy.bankSouth
 													: "—"}
 										</td>
-										<td>{atlasFigure(value, active, locale)}</td>
+										<td>
+											{(() => {
+												const status = atlasCellStatus(row, metric);
+												if (status === "not-recorded-in-sample")
+													return copy.notRecorded;
+												if (status === "missing-layer") return "—";
+												return atlasFigure(value, active, locale);
+											})()}
+										</td>
 										<td>{rank ?? "—"}</td>
 										<td>
 											{row.coverage === null

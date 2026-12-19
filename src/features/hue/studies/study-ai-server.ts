@@ -249,8 +249,8 @@ function systemPrompt(page: StudyAiPage, locale: "vi" | "en") {
 			en: "This page prepares questions for a competent office: each item names the office, source and review date, or is marked unverified.",
 		},
 		map: {
-			vi: "Trang này là bản đồ thị trường Huế: tóm tắt đúng số POI, dòng công ty đã duyệt và dân số hồ sơ trong phạm vi đang chọn; nêu rõ giới hạn nguồn và bước kiểm tra thực địa.",
-			en: "This page is the Huế market map: summarise only the POIs, approved company rows and population records in the selected scope; state source limits and the next field check.",
+			vi: "Trang này là bản đồ thị trường Huế: tóm tắt đúng số POI, cơ sở thuộc mẫu (chưa xác minh) và dân số hồ sơ trong phạm vi đang chọn; nêu rõ giới hạn nguồn và bước kiểm tra thực địa.",
+			en: "This page is the Huế market map: summarise only the POIs, sample establishments (unverified) and population records in the selected scope; state source limits and the next field check.",
 		},
 	};
 	return `${prompts[locale]}\n${focus[page][locale]}`;

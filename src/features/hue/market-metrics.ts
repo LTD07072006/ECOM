@@ -6,7 +6,7 @@
  * point" in one block cannot become a "competitor" in another:
  *
  * - `poi` is every row of the POI file, named or not, not a business count;
- * - `sample` is the approved business sample (951 Overture rows + 17 OSM rows of
+ * - `sample` is the unverified analytical sample (951 Overture rows + 17 OSM rows of
  *   18/11/2026 and 03/12/2026; the two OSM rows under review are left out);
  * - `sector` is a competitor of the four market categories in
  *   `market-categories.ts` — cafés, restaurants, hotels and tourism, where
@@ -62,8 +62,8 @@ export const matrixMetrics: readonly MatrixMetric[] = [
 			en: "Sample sites per 10,000 residents",
 		},
 		definition: {
-			vi: "Mẫu cơ sở kinh doanh đã duyệt (951 dòng Overture, 17 dòng OSM); hai dòng OSM chờ duyệt không tính và không dòng nào là pháp nhân.",
-			en: "The approved business sample (951 Overture rows, 17 OSM rows); the two OSM rows under review are excluded and no row is a legal entity.",
+			vi: "Cơ sở thuộc mẫu (chưa xác minh) gồm 951 dòng Overture và 17 dòng OSM; hai dòng OSM chờ rà soát không tính và không dòng nào là pháp nhân.",
+			en: "Sample establishments (unverified) covering 951 Overture rows and 17 OSM rows; the two OSM rows under review are excluded and no row is a legal entity.",
 		},
 	},
 	{
@@ -159,7 +159,7 @@ export const sharedDefinitions: Record<Locale, SharedDefinitions> = {
 	vi: {
 		poi: "POI là vị trí nguồn ghi nhận, không phải cơ sở đang kinh doanh: không suy ra quy mô, doanh thu hay lưu lượng.",
 		sample:
-			"Cơ sở kinh doanh là mẫu phân tích đã duyệt, gồm dòng Overture và dòng OSM; hai dòng OSM chờ duyệt bị loại.",
+			"Cơ sở kinh doanh là mẫu phân tích gồm cơ sở thuộc mẫu (chưa xác minh) từ Overture và OSM; hai dòng OSM chờ rà soát bị loại.",
 		legalEntity:
 			"Không điểm nào là pháp nhân: tệp không có mã số thuế, loại hình pháp lý hay ngày thành lập, nên không cộng thành số doanh nghiệp đăng ký.",
 		tourism:
@@ -173,7 +173,7 @@ export const sharedDefinitions: Record<Locale, SharedDefinitions> = {
 	en: {
 		poi: "A POI is a position the source records, not a business trading today: it implies no scale, revenue or footfall.",
 		sample:
-			"Business sites are the approved analytical sample, Overture rows and OSM rows together; the two OSM rows under review are excluded.",
+			"Business sites are sample establishments (unverified) from Overture and OSM; the two OSM rows under review are excluded.",
 		legalEntity:
 			"No point is a legal entity: the file carries no tax code, legal form or founding date, so the points are never added up into registered businesses.",
 		tourism:

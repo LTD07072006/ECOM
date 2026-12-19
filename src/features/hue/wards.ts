@@ -12,7 +12,11 @@ import type { Feature, FeatureCollection } from "geojson";
 import type { Locale } from "../../lib/i18n/locale";
 import type { Data } from "./model";
 import { wardRoadTotals } from "./scope-stats";
-import { countFeaturesByWard, featureProperties } from "./workspace-data";
+import {
+	countFeaturesByWard,
+	featureProperties,
+	wardPoiCounts,
+} from "./workspace-data";
 
 export type WardAdminType = "all" | "ward" | "commune";
 export type WardBinMode = "equal" | "quantile";
@@ -185,6 +189,7 @@ export type WardRecord = {
 	population: number | null;
 	areaKm2: number | null;
 	pois: number | null;
+	namedPois?: number | null;
 	companies: number | null;
 	/** Null when the road layer has not loaded or carries no clipped lengths. */
 	roadsKm: number | null;
@@ -257,6 +262,7 @@ export function wardRecords(data: Data): WardRecord[] {
 			population: props.population ?? null,
 			areaKm2: props.areaKm2 ?? null,
 			pois: data.pois ? (pois.get(code) ?? 0) : null,
+			namedPois: data.pois ? wardPoiCounts(code, data.pois).named : null,
 			companies: data.companies ? (companies.get(code) ?? 0) : null,
 			roadsKm: roadMetres ? (metres ?? 0) / 1000 : null,
 		});
@@ -647,6 +653,7 @@ export function wardScopeCsv(
 					`Khoảng chú giải — ${metric.label.vi}`,
 					"Kỳ dữ liệu",
 					"Phạm vi lọc",
+					"named_pois",
 				]
 			: [
 					"Code",
@@ -664,6 +671,7 @@ export function wardScopeCsv(
 					`Legend class — ${metric.label.en}`,
 					"Data period",
 					"Filter scope",
+					"named_pois",
 				];
 	const inScope = new Set(view.codes);
 	const rows: string[] = [];
@@ -694,6 +702,7 @@ export function wardScopeCsv(
 				csvCell(wardClassLabel(view, record.code)),
 				csvCell(wardExportPeriods(locale)),
 				csvCell(filterLabel),
+				csvNumber(record.namedPois ?? null),
 			].join(","),
 		);
 	}

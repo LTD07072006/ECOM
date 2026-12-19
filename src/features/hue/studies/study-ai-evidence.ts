@@ -65,7 +65,7 @@ function coordinatesOf(feature: GeoJSON.Feature): Coordinates | null {
 	return Number.isFinite(lon) && Number.isFinite(lat) ? { lon, lat } : null;
 }
 
-/** Named POIs and approved company rows: the only points a centre may become. */
+/** Named POIs and sample establishments (unverified): the only points a centre may become. */
 function publicPoints(data: PublishedStudyData): Anchored[] {
 	const points: Anchored[] = [];
 	for (const feature of data.pois.features) {
@@ -371,7 +371,7 @@ function limitsFor(locale: Locale, totals: StudyAiTotals): string[] {
 	const shared = sharedDefinitions[locale];
 	return locale === "vi"
 		? [
-				`Phép đếm dùng ảnh chụp công bố: ${n.format(totals.pois)} POI (${n.format(totals.namedPois)} có tên); ${n.format(totals.companySample)} dòng công ty đã duyệt, ${n.format(totals.companyReview)} dòng chờ rà soát không tính; ${n.format(totals.wards)} đơn vị hành chính.`,
+				`Phép đếm dùng ảnh chụp công bố: ${n.format(totals.pois)} POI (${n.format(totals.namedPois)} có tên); ${n.format(totals.companySample)} cơ sở thuộc mẫu (chưa xác minh), ${n.format(totals.companyReview)} dòng chờ rà soát không tính; ${n.format(totals.wards)} đơn vị hành chính.`,
 				shared.poi,
 				shared.sample,
 				shared.legalEntity,
@@ -384,7 +384,7 @@ function limitsFor(locale: Locale, totals: StudyAiTotals): string[] {
 				"Không có dữ liệu số khách, doanh thu, giá thuê, lưu lượng hay mức ngập.",
 			]
 		: [
-				`Counts use the published snapshot: ${n.format(totals.pois)} POIs (${n.format(totals.namedPois)} named); ${n.format(totals.companySample)} approved company rows, ${n.format(totals.companyReview)} rows under review excluded; ${n.format(totals.wards)} administrative units.`,
+				`Counts use the published snapshot: ${n.format(totals.pois)} POIs (${n.format(totals.namedPois)} named); ${n.format(totals.companySample)} sample establishments (unverified), ${n.format(totals.companyReview)} rows under review excluded; ${n.format(totals.wards)} administrative units.`,
 				shared.poi,
 				shared.sample,
 				shared.legalEntity,
@@ -654,8 +654,8 @@ export function composeStudyReply(
 	if (evidence.wards.length > 0) {
 		const wards = evidence.wards.map((ward) =>
 			vi
-				? `${ward.name} (${n.format(ward.pois)} POI, ${n.format(ward.namedPois)} có tên, ${n.format(ward.companies)} dòng công ty đã duyệt${ward.population === null ? ", chưa có hồ sơ dân số" : `, ${n.format(ward.population)} người`}${ward.areaKm2 === null ? "" : `, ${n.format(ward.areaKm2)} km²`})`
-				: `${ward.name} (${n.format(ward.pois)} POIs, ${n.format(ward.namedPois)} named, ${n.format(ward.companies)} approved company rows${ward.population === null ? ", no population record" : `, ${n.format(ward.population)} people`}${ward.areaKm2 === null ? "" : `, ${n.format(ward.areaKm2)} km²`})`,
+				? `${ward.name} (${ward.population === null ? "chưa có hồ sơ dân số" : `${n.format(ward.population)} người`} · ${n.format(ward.pois)} POI, trong đó ${n.format(ward.namedPois)} có tên · ${n.format(ward.companies)} cơ sở thuộc mẫu (chưa xác minh)${ward.areaKm2 === null ? "" : ` · ${n.format(ward.areaKm2)} km²`})`
+				: `${ward.name} (${ward.population === null ? "no population record" : `${n.format(ward.population)} people`} · ${n.format(ward.pois)} POIs, ${n.format(ward.namedPois)} named · ${n.format(ward.companies)} sample establishments (unverified)${ward.areaKm2 === null ? "" : ` · ${n.format(ward.areaKm2)} km²`})`,
 		);
 		parts.push(
 			vi
@@ -672,8 +672,8 @@ export function composeStudyReply(
 					? "điểm tự chọn"
 					: "a taken point";
 			return vi
-				? `Tâm ${center.label} (${where}), bán kính ${n.format(center.radiusKm)} km: ${n.format(center.pois)} POI tính cả mốc, ${n.format(center.industry)} ${evidence.industryLabel}, ${n.format(center.companies)} dòng công ty đã duyệt`
-				: `Centre ${center.label} (${where}), ${n.format(center.radiusKm)} km radius: ${n.format(center.pois)} POIs including the anchor, ${n.format(center.industry)} ${evidence.industryLabel}, ${n.format(center.companies)} approved company rows`;
+				? `Tâm ${center.label} (${where}), bán kính ${n.format(center.radiusKm)} km: ${n.format(center.pois)} POI tính cả mốc, ${n.format(center.industry)} ${evidence.industryLabel}, ${n.format(center.companies)} cơ sở thuộc mẫu (chưa xác minh)`
+				: `Centre ${center.label} (${where}), ${n.format(center.radiusKm)} km radius: ${n.format(center.pois)} POIs including the anchor, ${n.format(center.industry)} ${evidence.industryLabel}, ${n.format(center.companies)} sample establishments (unverified)`;
 		});
 		parts.push(`${centers.join(" · ")}.`);
 	} else parts.push(vi ? "Chưa có tâm bán kính." : "No radius centre yet.");
@@ -730,8 +730,8 @@ export function composeStudyReply(
 			en: "Next: record the office, source and review date for each item; leave unverified items blank with a reason.",
 		},
 		map: {
-			vi: "Bước tiếp: chọn một phường hoặc ghim tối đa hai tâm công khai để đối chiếu POI và dòng công ty đã duyệt, rồi kiểm tra thực địa.",
-			en: "Next: select a ward or pin up to two public centres to compare POIs and approved company rows, then verify on site.",
+			vi: "Bước tiếp: chọn một phường hoặc ghim tối đa hai tâm công khai để đối chiếu POI và cơ sở thuộc mẫu (chưa xác minh), rồi kiểm tra thực địa.",
+			en: "Next: select a ward or pin up to two public centres to compare POIs and sample establishments (unverified), then verify on site.",
 		},
 	};
 

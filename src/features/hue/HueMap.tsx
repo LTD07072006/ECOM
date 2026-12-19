@@ -60,7 +60,7 @@ import {
 	WemapUnsupportedError,
 	wemapFindFeature,
 } from "./wemap-map";
-import { wardDetail } from "./workspace-data";
+import { wardDetail, wardPoiCounts } from "./workspace-data";
 
 export type HueMapStatus = "loading" | "ready" | "unsupported" | "error";
 type Status = HueMapStatus;
@@ -388,6 +388,8 @@ function wardOutlinePaths(wards: GeoJSON.FeatureCollection | undefined): {
 
 export function HueMapFallback({
 	data,
+	rawPois,
+	totalPois,
 	locale,
 	reason,
 	retry,
@@ -400,6 +402,8 @@ export function HueMapFallback({
 	fallbackHref?: string;
 	fallbackLabel?: string;
 	data: Data;
+	rawPois?: GeoJSON.FeatureCollection;
+	totalPois?: number;
 	locale: Locale;
 	reason: "unsupported" | "error";
 }) {
@@ -407,18 +411,40 @@ export function HueMapFallback({
 	const format = new Intl.NumberFormat(locale === "vi" ? "vi-VN" : "en-US")
 		.format;
 	// A layer that is not loaded gets no row: an absent file is not a zero.
-	const rows: { label: string; count: number }[] = [];
+	const rows: { label: string; value: string }[] = [];
 	if (data.wards)
-		rows.push({ label: text.wards, count: data.wards.features.length });
+		rows.push({
+			label: text.wards,
+			value: format(data.wards.features.length),
+		});
 	if (data.roads)
-		rows.push({ label: text.roads, count: data.roads.features.length });
-	if (data.pois)
-		rows.push({ label: text.pois, count: data.pois.features.length });
+		rows.push({
+			label: text.roads,
+			value: format(data.roads.features.length),
+		});
+	const poiPool = rawPois ?? data.pois;
+	const resolvedTotalPois =
+		typeof totalPois === "number" ? totalPois : (poiPool?.features.length ?? 0);
+	if (poiPool || typeof totalPois === "number") {
+		const namedPois = (poiPool?.features ?? []).filter(
+			(f) => pointProperties(f).name.trim() !== "",
+		).length;
+		rows.push({
+			label: text.pois,
+			value:
+				resolvedTotalPois > 0
+					? locale === "vi"
+						? `${format(namedPois)} POI có tên / ${format(resolvedTotalPois)} tổng`
+						: `${format(namedPois)} named POIs / ${format(resolvedTotalPois)} total`
+					: format(0),
+		});
+	}
 	if (data.companies)
 		rows.push({
 			label: text.companies,
-			count: data.companies.features.filter((f) => pointProperties(f).sample)
-				.length,
+			value: format(
+				data.companies.features.filter((f) => pointProperties(f).sample).length,
+			),
 		});
 	const outline = useMemo(() => wardOutlinePaths(data.wards), [data.wards]);
 	const jumpHref =
@@ -511,7 +537,7 @@ export function HueMapFallback({
 						{rows.map((row) => (
 							<div key={row.label}>
 								<dt>{row.label}</dt>
-								<dd>{format(row.count)}</dd>
+								<dd>{row.value}</dd>
 							</div>
 						))}
 					</dl>
@@ -562,6 +588,10 @@ export type HueMapProps = MapProps & {
 	hasActiveSearchQuery?: boolean;
 	/** Reports map lifecycle status transitions (`loading` | `ready` | `unsupported` | `error`). */
 	onStatusChange?: (status: HueMapStatus) => void;
+	/** Optional unfiltered POI layer so hover tooltips and fallback preserve named/total counts. */
+	rawPois?: GeoJSON.FeatureCollection;
+	/** Optional total POI count when the displayed layer filters out unnamed POIs. */
+	totalPois?: number;
 	/** Optional anchor link shown in the WebGL fallback to jump straight to the data table. */
 	fallbackHref?: string;
 	/** Optional label for the WebGL fallback jump link. */
@@ -605,6 +635,8 @@ export function HueMap({
 	hasActiveIndustryFilter = false,
 	hasActiveSearchQuery = false,
 	onStatusChange,
+	rawPois,
+	totalPois,
 	fallbackHref,
 	fallbackLabel,
 	children,
@@ -1238,14 +1270,15 @@ export function HueMap({
 		const feature = wemapFindFeature(data, "wards", hover.id);
 		if (!feature) return null;
 		const detail = wardDetail(feature, data);
+		const poiCounts = wardPoiCounts(detail.code, rawPois, data.pois);
 		const density =
 			detail.population !== null &&
 			detail.areaKm2 !== null &&
 			detail.areaKm2 > 0
 				? detail.population / detail.areaKm2
 				: null;
-		return { ...detail, density };
-	}, [hover, hoverMatchesSelected, data]);
+		return { ...detail, density, poiCounts };
+	}, [hover, hoverMatchesSelected, data, rawPois]);
 
 	// Dismiss hover tooltip cleanly on Escape.
 	useEffect(() => {
@@ -1604,8 +1637,15 @@ export function HueMap({
 							: `${format(facts.density)} ${text.densityUnit}`}
 					</div>
 					<div>
-						{text.pois}: {data.pois ? format(facts.pois) : "—"} ·{" "}
-						{text.companies}:{" "}
+						{text.pois}:{" "}
+						{facts.poiCounts.hasLayer
+							? facts.poiCounts.total > 0
+								? locale === "vi"
+									? `${format(facts.poiCounts.named)} POI có tên / ${format(facts.poiCounts.total)} tổng`
+									: `${format(facts.poiCounts.named)} named POIs / ${format(facts.poiCounts.total)} total`
+								: format(0)
+							: "—"}{" "}
+						· {text.companies}:{" "}
 						{data.companies
 							? facts.companies
 								? format(facts.companies)
@@ -1737,6 +1777,8 @@ export function HueMap({
 			{fallbackReason ? (
 				<HueMapFallback
 					data={data}
+					rawPois={rawPois}
+					totalPois={totalPois}
 					locale={locale}
 					reason={fallbackReason}
 					retry={retryMap}

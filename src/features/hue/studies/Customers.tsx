@@ -119,7 +119,9 @@ const copy = {
 		thCenter: "Tâm",
 		thRadius: "Bán kính",
 		thArea: "Diện tích",
-		thTotal: "Tổng bốn nguồn",
+		thTotal: "Tổng điểm 4 nguồn (không phải số khách hàng)",
+		countsCaption:
+			"Bảng đếm điểm POI từ 4 nguồn trong vòng tròn (không phải số lượng khách hàng hay lượt ghé).",
 		thNamed: "Có tên",
 		sparse: (count: number) =>
 			`Dữ liệu thưa: dưới ${count} điểm cùng ngành trong vòng, chưa đủ để kết luận cạnh tranh thấp.`,
@@ -258,7 +260,9 @@ const copy = {
 		thCenter: "Centre",
 		thRadius: "Radius",
 		thArea: "Area",
-		thTotal: "All four sources",
+		thTotal: "4-source POI total (not customers)",
+		countsCaption:
+			"Counts recorded POI points from 4 sources inside each circle (not customer headcount or footfall).",
 		thNamed: "Named",
 		sparse: (count: number) =>
 			`Sparse data: fewer than ${count} same-industry points inside the circle, not enough to call competition low.`,
@@ -890,6 +894,9 @@ export function Customers({
 				<p className="hue-customers-note">{c.countsNote}</p>
 				<div className="study-table">
 					<table className="hue-customers-table">
+						<caption className="hue-customers-caption">
+							{c.countsCaption}
+						</caption>
 						<thead>
 							<tr>
 								<th scope="col">{c.thCenter}</th>
@@ -960,6 +967,9 @@ export function Customers({
 				{centers.length === 0 ? <p>{c.noCenters}</p> : null}
 				<div className="study-table" hidden={centers.length === 0}>
 					<table className="hue-customers-table">
+						<caption className="hue-customers-caption">
+							{c.countsCaption}
+						</caption>
 						<thead>
 							<tr>
 								<th scope="col">{c.thIndustry}</th>

@@ -42,6 +42,7 @@ import { formatDate } from "../../../lib/i18n";
 import type { Locale } from "../../../lib/i18n/locale";
 import { bridgeScanRadiusKm, bridgeSpans } from "../river";
 import { type SurveyCircle, pointInShape, surveyCircles } from "../survey";
+import { csvCell } from "../wards";
 
 /* ------------------------------------------------------------------ radius */
 
@@ -253,12 +254,14 @@ export type BridgePoiSummaryRow = {
 	segments: number;
 	spanKm: number;
 	pois: number;
+	namedPois: number;
 };
 
 export type BridgePoiSummary = {
 	bridges: BridgePoiSummaryRow[];
 	totalSegments: number;
 	totalPois: number;
+	totalNamedPois: number;
 };
 
 /**
@@ -269,8 +272,10 @@ export function bridgePoiSummary(data: Data): BridgePoiSummary | null {
 	if (!data.roads || !data.pois) return null;
 	const spans = bridgeSpans(data);
 	const allIds = new Set<string>();
+	const allNamedIds = new Set<string>();
 	const bridges = spans.map((span) => {
 		const ids = new Set<string>();
+		const namedIds = new Set<string>();
 		for (const feature of data.pois?.features ?? []) {
 			const coordinates = coordinatesOf(feature);
 			if (!coordinates) continue;
@@ -279,9 +284,13 @@ export function bridgePoiSummary(data: Data): BridgePoiSummary | null {
 					(end) => distanceKm(coordinates, end) <= bridgeScanRadiusKm,
 				)
 			) {
-				const id = pointProperties(feature).id;
-				ids.add(id);
-				allIds.add(id);
+				const props = pointProperties(feature);
+				ids.add(props.id);
+				allIds.add(props.id);
+				if (props.name.trim() !== "") {
+					namedIds.add(props.id);
+					allNamedIds.add(props.id);
+				}
 			}
 		}
 		return {
@@ -289,13 +298,37 @@ export function bridgePoiSummary(data: Data): BridgePoiSummary | null {
 			segments: span.segments,
 			spanKm: span.spanKm,
 			pois: ids.size,
+			namedPois: namedIds.size,
 		};
 	});
 	return {
 		bridges,
 		totalSegments: bridges.reduce((sum, row) => sum + row.segments, 0),
 		totalPois: allIds.size,
+		totalNamedPois: allNamedIds.size,
 	};
+}
+
+export function heritageBridgeSummaryCsv(
+	summary: BridgePoiSummary,
+	locale: Locale,
+): string {
+	const header =
+		"bridge_name,road_segments_count,unique_pois_250m_total,unique_pois_250m_named,unit_note";
+	const unitNote =
+		locale === "vi"
+			? "Số đoạn đường và POI duy nhất trong 250 m quanh đầu cầu; không phải số cầu."
+			: "Road segments and unique POIs within 250 m of bridgeheads; not a bridge count.";
+	const rows = summary.bridges.map((row) =>
+		[
+			csvCell(row.name),
+			String(row.segments),
+			String(row.pois),
+			String(row.namedPois),
+			csvCell(unitNote),
+		].join(","),
+	);
+	return [header, ...rows].join("\n");
 }
 
 function countInside(

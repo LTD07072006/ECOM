@@ -58,13 +58,13 @@ const copy: Record<Locale, Copy> = {
 		missing: "{count} đơn vị thiếu số liệu",
 		excluded: "Không tính {count} điểm đang rà soát",
 		labels: {
-			population: "Dân số hồ sơ",
+			population: "Dân số (tổng hồ sơ theo kỳ dữ liệu)",
 			units: "Đơn vị hành chính",
 			area: "Diện tích hồ sơ",
 			density: "Mật độ dân số",
 			roads: "Đoạn đường",
-			pois: "POI",
-			companies: "Cơ sở kinh doanh mẫu",
+			pois: "POI (có tên / tổng)",
+			companies: "Cơ sở kinh doanh mẫu (chưa xác minh)",
 		},
 		units: {
 			population: "người",
@@ -108,13 +108,13 @@ const copy: Record<Locale, Copy> = {
 		missing: "{count} units lack the figure",
 		excluded: "{count} review points left out",
 		labels: {
-			population: "Profile population",
+			population: "Population (record total by period)",
 			units: "Administrative units",
 			area: "Profile area",
 			density: "Population density",
 			roads: "Road segments",
-			pois: "POI",
-			companies: "Sample business sites",
+			pois: "POIs (named / total)",
+			companies: "Sample establishments (unverified)",
 		},
 		units: {
 			population: "people",
@@ -256,6 +256,21 @@ export function ScopeStats({
 	const scopeCode = ward
 		? String(ward.properties?.code ?? ward.properties?.id ?? "")
 		: "";
+	const poiDenominator = useMemo(() => {
+		const source = ward ? raw.pois : narrowed ? data.pois : raw.pois;
+		if (!source) return null;
+		let total = 0;
+		let named = 0;
+		for (const feature of source.features) {
+			const props = feature.properties ?? {};
+			if (scopeCode && props.ward !== scopeCode) continue;
+			total += 1;
+			if (typeof props.name === "string" && props.name.trim() !== "") {
+				named += 1;
+			}
+		}
+		return { total, named };
+	}, [ward, narrowed, raw.pois, data.pois, scopeCode]);
 
 	const viewportLine = bounds
 		? `${text.inView}: ${viewport
@@ -294,6 +309,16 @@ export function ScopeStats({
 					if (figure.missing > 0)
 						notes.push(
 							fill(text.missing, { count: number(figure.missing, 0) }),
+						);
+					if (
+						figure.key === "pois" &&
+						poiDenominator &&
+						poiDenominator.total > 0
+					)
+						notes.push(
+							locale === "vi"
+								? `${number(poiDenominator.named, 0)} có tên / ${number(poiDenominator.total, 0)} tổng`
+								: `${number(poiDenominator.named, 0)} named / ${number(poiDenominator.total, 0)} total`,
 						);
 					if (figure.excluded > 0)
 						notes.push(

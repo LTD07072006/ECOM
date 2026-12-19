@@ -74,6 +74,11 @@ import {
 	storyCameraOf,
 } from "./hue-tour-frames";
 import {
+	extractValidWardCode,
+	type HueAiWardScopeMode,
+	resolveHueAiWardScope,
+} from "./hue-ai-scope";
+import {
 	failureCodes,
 	failureText,
 	fill,
@@ -427,6 +432,31 @@ export function HueWorkspace({
 	}>({ group: null, kind: null });
 	const [sectionFilter, setSectionFilter] = useState<HueSectionFilter>("all");
 	const [compare, setCompare] = useState<string[]>([]);
+	const [aiWardMode, setAiWardMode] = useState<HueAiWardScopeMode>("selected");
+	const prevSelectedWardRef = useRef<string | null>(null);
+	const selectedWardCode = useMemo(
+		() => extractValidWardCode(selection, collections.wards),
+		[selection, collections.wards],
+	);
+	useEffect(() => {
+		if (
+			selectedWardCode !== null &&
+			selectedWardCode !== prevSelectedWardRef.current
+		) {
+			setAiWardMode("selected");
+		}
+		prevSelectedWardRef.current = selectedWardCode;
+	}, [selectedWardCode]);
+	const resolvedAiScope = useMemo(
+		() =>
+			resolveHueAiWardScope({
+				selection,
+				compare,
+				preferredMode: aiWardMode,
+				wards: collections.wards,
+			}),
+		[selection, compare, aiWardMode, collections.wards],
+	);
 
 	const [surveyCenters, setSurveyCenters] = useState<Coordinates[]>([]);
 	const [polygon, setPolygon] = useState<Coordinates[]>([]);
@@ -1862,6 +1892,8 @@ export function HueWorkspace({
 								// A chip is a map-mode view; fieldwork keeps every painted point.
 								// A chart filter rides on top of it and only changes the drawing.
 								data={field ? displayed : deckView}
+								rawPois={collections.pois}
+								totalPois={collections.pois?.features.length}
 								visible={shown}
 								opacity={opacity}
 								selectedCodes={field ? undefined : outlines}
@@ -2299,11 +2331,13 @@ export function HueWorkspace({
 				locale={locale}
 				data={collections}
 				scope={{
-					wards: compare,
+					wards: resolvedAiScope.wards,
 					centers: effectiveCenters,
 					industry: isIndustry(industryKind) ? industryKind : "cafe",
 					radiusKm: radius,
 				}}
+				wardScopeMeta={resolvedAiScope}
+				onWardScopeModeChange={setAiWardMode}
 				onlineBasemap={onlineBasemap}
 			/>
 		</main>
