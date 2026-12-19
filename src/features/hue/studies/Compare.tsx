@@ -100,6 +100,7 @@ import {
 	poiGroup,
 	pointProperties,
 } from "../points";
+import { precomputedSamples, SITE_REFERENCE_COVERAGE } from "../site-index";
 import {
 	compareSiteRadii,
 	defaultSiteWeights,
@@ -357,8 +358,7 @@ const copy = {
 		radiusShared:
 			"Chọn bán kính ở thanh này sẽ đồng bộ với các trang nghiên cứu khác trong cùng phiên.",
 		industry: "Ngành so sánh",
-		tableScope:
-			"Dòng “{term} trong vòng” đếm đúng ngành {industry} trong vòng {radius}.",
+		tableScope: "Dòng “{term}” đếm đúng ngành {industry} trong vòng {radius}.",
 		broadScopeNote:
 			"Nhóm rộng tham khảo đếm cả nhóm {sector} trong cùng bán kính {radius}; điểm tổng hợp và radar dùng riêng ngành {industry} (không dùng thay thế).",
 		roadsGate:
@@ -416,6 +416,11 @@ const copy = {
 		majorRoad: "Đường chính gần nhất",
 		roadSegments: "Đoạn đường chính / nội bộ",
 		wardShareRow: "Phường giao vòng",
+		wardOtherLabel: "Phường khác: {share}%",
+		wardMoreToggle: "Xem thêm (+{count} phường)",
+		wardRoundingResidual: "Sai số làm tròn: ±{share}%",
+		wardOutsideBoundary:
+			"Ngoài ranh phường công bố: {share}% (không cộng dân cư)",
 		clearance: "Cách biên thành phố",
 		beyond: "Vòng vượt ra ngoài ranh thành phố",
 		score: "Chỉ số sàng lọc",
@@ -441,6 +446,19 @@ const copy = {
 		radarTitle: "Trọng số và radar ba trục",
 		radarHint:
 			"Đổi trọng số tận dụng số thô hiện có (không tải lại đường hay dựng lại bản đồ). Radar vẽ bách phân vị theo đúng ngành đang chọn.",
+		percentileCaveat:
+			"Lưu ý: bách phân vị chỉ xếp hạng tương đối trong tập phường tham chiếu của ảnh chụp dữ liệu này — KHÔNG phải dự báo doanh thu, lưu lượng khách hay xác suất thành công.",
+		demandPopLabel: "Dân cư ước tính",
+		demandPopUnit: "người",
+		demandSitesLabel: "Cơ sở mẫu",
+		demandSitesUnit: "cơ sở mẫu",
+		demandReviewExcluded: "loại {count} cần duyệt",
+		demandMeta:
+			"Công thức {formula} · bách phân vị midrank trên n={refSize} phường tham chiếu · trọng số {weight}%",
+		matrixCoverageNote:
+			"Số phường tham chiếu theo bán kính: 500 m–2 km có {r500} phường ({total} phường công bố, loại {noPoiCount} phường không có POI: {noPoiNames}). Riêng 250 m còn {r250} phường (loại thêm {noRoadCount} phường không có đoạn đường trong vòng 250 m: {noRoadNames}).",
+		matrixCoverageFallback:
+			"Số phường tham chiếu theo bán kính: 500 m–2 km có {r500} phường ({total} phường công bố, loại {noPoiCount} phường do không có POI trong phường). Riêng 250 m còn {r250} phường (loại thêm {noRoadCount} phường do không có đoạn đường trong vòng 250 m).",
 		weights: "Trọng số nhu cầu / cạnh tranh / tiếp cận",
 		demand: "Chỉ báo nhu cầu",
 		competitionShort: "Cạnh tranh",
@@ -767,8 +785,7 @@ const copy = {
 		radiusShared:
 			"Changing the radius here updates the shared study radius for this session.",
 		industry: "Industry compared",
-		tableScope:
-			"The “{term} in the circle” row counts exactly {industry} within {radius}.",
+		tableScope: "The “{term}” row counts exactly {industry} within {radius}.",
 		broadScopeNote:
 			"The broad-group reference counts the whole {sector} sector at the same {radius}; composite scores and radar use {industry} only (never substituted).",
 		roadsGate:
@@ -827,6 +844,11 @@ const copy = {
 		majorRoad: "Nearest main road",
 		roadSegments: "Main / local road segments",
 		wardShareRow: "Intersecting wards",
+		wardOtherLabel: "Other wards: {share}%",
+		wardMoreToggle: "Show more (+{count} wards)",
+		wardRoundingResidual: "Rounding residual: ±{share}%",
+		wardOutsideBoundary:
+			"Outside published ward boundaries: {share}% (not assigned residents)",
 		clearance: "Distance to the city edge",
 		beyond: "Circle extends beyond the city boundary",
 		score: "Screening score",
@@ -852,6 +874,19 @@ const copy = {
 		radarTitle: "Weights and the three-axis radar",
 		radarHint:
 			"Changing weights reuses cached raw pillars without reloading roads or recreating maps. The radar plots percentiles for the exact selected industry.",
+		percentileCaveat:
+			"Caveat: percentiles are relative ranks within this snapshot's reference wards — NOT a revenue, footfall, or success-probability forecast.",
+		demandPopLabel: "Estimated residents",
+		demandPopUnit: "residents",
+		demandSitesLabel: "Sampled sites",
+		demandSitesUnit: "sampled sites",
+		demandReviewExcluded: "{count} review excluded",
+		demandMeta:
+			"Formula {formula} · midrank percentile vs n={refSize} reference wards · weight {weight}%",
+		matrixCoverageNote:
+			"Reference wards by radius: 500 m–2 km include {r500} wards ({total} published, excluding {noPoiCount} with no POI in ward: {noPoiNames}). At 250 m, {r250} wards remain (additionally excluding {noRoadCount} with no road segment inside the 250 m circle: {noRoadNames}).",
+		matrixCoverageFallback:
+			"Reference wards by radius: 500 m–2 km include {r500} wards ({total} published, excluding {noPoiCount} with no POI in ward). At 250 m, {r250} wards remain (additionally excluding {noRoadCount} with no road segment inside the 250 m circle).",
 		weights: "Demand / competition / access weights",
 		demand: "Demand proxy",
 		competitionShort: "Competition",
@@ -2888,17 +2923,74 @@ export function Compare({
 								<th scope="row">{text.wardShareRow}</th>
 								{analysis.sites.map((site) => {
 									const shares = site.scoreResult.wardShares;
+									const topWards = shares.slice(0, 2);
+									const remainingWards = shares.slice(2);
+									const otherPct = remainingWards.reduce(
+										(sum, ws) => sum + ws.share * 100,
+										0,
+									);
+									const outsideShare = site.scoreResult.outsideShare;
+									const roundedSum =
+										shares.reduce(
+											(sum, ws) => sum + Math.round(ws.share * 1000) / 10,
+											0,
+										) +
+										(outsideShare > 0
+											? Math.round(outsideShare * 1000) / 10
+											: 0);
+									const roundingResidual = 100 - roundedSum;
 									return (
 										<td key={`${site.letter}-wards`}>
-											{shares.length
-												? shares
-														.slice(0, 2)
-														.map(
-															(ws) =>
-																`${ws.name} (${number(ws.share * 100, 0)}%)`,
-														)
-														.join(", ")
-												: site.scoreResult.wardName || "—"}
+											{shares.length ? (
+												<>
+													<div>
+														{topWards
+															.map(
+																(ws) =>
+																	`${ws.name} (${number(ws.share * 100, 1)}%)`,
+															)
+															.join(", ")}
+													</div>
+													{remainingWards.length > 0 ? (
+														<div className="hue-hint">
+															{fill(text.wardOtherLabel, {
+																share: number(otherPct, 1),
+															})}
+															<details className="study-compare-wards-more">
+																<summary>
+																	{fill(text.wardMoreToggle, {
+																		count: number(remainingWards.length),
+																	})}
+																</summary>
+																<span>
+																	{remainingWards
+																		.map(
+																			(ws) =>
+																				`${ws.name} (${number(ws.share * 100, 1)}%)`,
+																		)
+																		.join(", ")}
+																</span>
+															</details>
+														</div>
+													) : null}
+													{outsideShare > 0 ? (
+														<div className="hue-hint">
+															{fill(text.wardOutsideBoundary, {
+																share: number(outsideShare * 100, 1),
+															})}
+														</div>
+													) : null}
+													{Math.abs(roundingResidual) >= 0.05 ? (
+														<div className="hue-hint">
+															{fill(text.wardRoundingResidual, {
+																share: number(Math.abs(roundingResidual), 1),
+															})}
+														</div>
+													) : null}
+												</>
+											) : (
+												site.scoreResult.wardName || "—"
+											)}
 										</td>
 									);
 								})}
@@ -2924,7 +3016,7 @@ export function Compare({
 										result.score === null
 											? (result.reason && gapReason(result.reason, text)) ||
 												text.notScored
-											: number(result.score, 1);
+											: number(result.scoreRaw ?? result.score, 1);
 									return (
 										<td
 											key={`${site.letter}-score`}
@@ -3036,9 +3128,65 @@ export function Compare({
 																	</th>
 																	<td>{ex.label[locale]}</td>
 																	<td>
-																		{ex.rawValue !== null
-																			? `${number(ex.rawValue, 1)} (${ex.unit})`
-																			: `${ex.status} (${ex.statusReason ?? "—"})`}
+																		{axis === "demand" ? (
+																			<>
+																				<div>
+																					{text.demandPopLabel}:{" "}
+																					{site.scoreResult.residentProxy
+																						.value !== null
+																						? `${number(site.scoreResult.residentProxy.value, 0)} ${text.demandPopUnit}`
+																						: "—"}
+																					{site.scoreResult.residentProxy
+																						.weightedDensityPerKm2 !== null
+																						? ` (${number(site.scoreResult.residentProxy.weightedDensityPerKm2, 0)}/km²)`
+																						: ""}
+																				</div>
+																				<div>
+																					{text.demandSitesLabel}:{" "}
+																					{site.scoreResult.activityAttractors
+																						.companies !== null
+																						? `${number(site.scoreResult.activityAttractors.companies, 0)} ${text.demandSitesUnit}`
+																						: "—"}
+																					{site.scoreResult.activityAttractors
+																						.companyPoints !== null &&
+																					site.scoreResult.activityAttractors
+																						.establishments !== null
+																						? ` (OSM ${number(site.scoreResult.activityAttractors.companyPoints, 0)} + Overture ${number(site.scoreResult.activityAttractors.establishments, 0)}${
+																								(
+																									site.scoreResult
+																										.activityAttractors
+																										.reviewCompanies ?? 0
+																								) > 0
+																									? `, ${fill(
+																											text.demandReviewExcluded,
+																											{
+																												count: number(
+																													site.scoreResult
+																														.activityAttractors
+																														.reviewCompanies,
+																												),
+																											},
+																										)}`
+																									: ""
+																							})`
+																						: ""}
+																				</div>
+																				<small>
+																					{ex.rawValue !== null
+																						? `${number(ex.rawValue, 1)} · `
+																						: ""}
+																					{fill(text.demandMeta, {
+																						formula: ex.formulaVersion,
+																						refSize: number(ex.referenceSize),
+																						weight: number(ex.weight),
+																					})}
+																				</small>
+																			</>
+																		) : ex.rawValue !== null ? (
+																			`${number(ex.rawValue, 1)} (${ex.unit})`
+																		) : (
+																			`${ex.status} (${ex.statusReason ?? "—"})`
+																		)}
 																	</td>
 																	<td>
 																		{ex.spatialScope}
@@ -3073,6 +3221,9 @@ export function Compare({
 								)}
 
 								<p className="hue-hint">{text.whyInvertedNote}</p>
+								<p className="hue-hint">
+									<strong>{text.percentileCaveat}</strong>
+								</p>
 
 								{/* Shared vs differing ward shares */}
 								<div className="study-compare-ward-box">
@@ -3191,6 +3342,60 @@ export function Compare({
 						<p className="hue-hint">
 							{analysis.matrix.interpretationNote[locale]}
 						</p>
+						{(() => {
+							const cov250 = SITE_REFERENCE_COVERAGE[`${scope.industry}|0.25`];
+							const cov500 = SITE_REFERENCE_COVERAGE[`${scope.industry}|0.5`];
+							if (!cov250 || !cov500) return null;
+							const wardsByCode = new Map(
+								(data.wards?.features ?? []).map((feature) => {
+									const props = (feature.properties ?? {}) as Record<
+										string,
+										unknown
+									>;
+									const code = String(props.code ?? props.id ?? "");
+									const name = String(props.name ?? code);
+									return [code, name];
+								}),
+							);
+							const samples250 = precomputedSamples(data, scope.industry, 0.25);
+							const samples500 = precomputedSamples(data, scope.industry, 0.5);
+							const set250 = samples250
+								? new Set(samples250.map((s) => s.ward))
+								: null;
+							const set500 = samples500
+								? new Set(samples500.map((s) => s.ward))
+								: null;
+							const noPoiNames = set500
+								? Array.from(wardsByCode.entries())
+										.filter(([code]) => !set500.has(code))
+										.map(([code, name]) => `${name} (${code})`)
+								: [];
+							const noRoadNames =
+								set250 && set500
+									? Array.from(wardsByCode.entries())
+											.filter(([code]) => set500.has(code) && !set250.has(code))
+											.map(([code, name]) => `${name} (${code})`)
+									: [];
+							const noPoiCount = cov500.excludedReasons.no_poi_in_ward ?? 0;
+							const noRoadCount = cov250.excludedReasons.no_road_in_circle ?? 0;
+							const template =
+								noPoiNames.length > 0 && noRoadNames.length > 0
+									? text.matrixCoverageNote
+									: text.matrixCoverageFallback;
+							return (
+								<p className="hue-hint">
+									{fill(template, {
+										total: number(cov500.totalWards),
+										r500: number(cov500.validSamples),
+										r250: number(cov250.validSamples),
+										noPoiCount: number(noPoiCount),
+										noRoadCount: number(noRoadCount),
+										noPoiNames: noPoiNames.join(", "),
+										noRoadNames: noRoadNames.join(", "),
+									})}
+								</p>
+							);
+						})()}
 
 						<div className="study-table">
 							<table className="study-compare-matrix">
@@ -3296,6 +3501,9 @@ export function Compare({
 					>
 						<h2 id="study-compare-radar">{text.radarTitle}</h2>
 						<p className="hue-hint">{text.radarHint}</p>
+						<p className="hue-hint">
+							<strong>{text.percentileCaveat}</strong>
+						</p>
 						<fieldset className="study-compare-fieldset">
 							<legend>{text.weights}</legend>
 							<div className="study-compare-weights">
@@ -4581,6 +4789,60 @@ function CompareFinanceAndReport({
 					<p className="hue-hint">
 						{analysis.matrix.interpretationNote[locale]}
 					</p>
+					{(() => {
+						const cov250 = SITE_REFERENCE_COVERAGE[`${scope.industry}|0.25`];
+						const cov500 = SITE_REFERENCE_COVERAGE[`${scope.industry}|0.5`];
+						if (!cov250 || !cov500) return null;
+						const wardsByCode = new Map(
+							(data.wards?.features ?? []).map((feature) => {
+								const props = (feature.properties ?? {}) as Record<
+									string,
+									unknown
+								>;
+								const code = String(props.code ?? props.id ?? "");
+								const name = String(props.name ?? code);
+								return [code, name];
+							}),
+						);
+						const samples250 = precomputedSamples(data, scope.industry, 0.25);
+						const samples500 = precomputedSamples(data, scope.industry, 0.5);
+						const set250 = samples250
+							? new Set(samples250.map((s) => s.ward))
+							: null;
+						const set500 = samples500
+							? new Set(samples500.map((s) => s.ward))
+							: null;
+						const noPoiNames = set500
+							? Array.from(wardsByCode.entries())
+									.filter(([code]) => !set500.has(code))
+									.map(([code, name]) => `${name} (${code})`)
+							: [];
+						const noRoadNames =
+							set250 && set500
+								? Array.from(wardsByCode.entries())
+										.filter(([code]) => set500.has(code) && !set250.has(code))
+										.map(([code, name]) => `${name} (${code})`)
+								: [];
+						const noPoiCount = cov500.excludedReasons.no_poi_in_ward ?? 0;
+						const noRoadCount = cov250.excludedReasons.no_road_in_circle ?? 0;
+						const template =
+							noPoiNames.length > 0 && noRoadNames.length > 0
+								? text.matrixCoverageNote
+								: text.matrixCoverageFallback;
+						return (
+							<p className="hue-hint">
+								{fill(template, {
+									total: number(cov500.totalWards),
+									r500: number(cov500.validSamples),
+									r250: number(cov250.validSamples),
+									noPoiCount: number(noPoiCount),
+									noRoadCount: number(noRoadCount),
+									noPoiNames: noPoiNames.join(", "),
+									noRoadNames: noRoadNames.join(", "),
+								})}
+							</p>
+						);
+					})()}
 					{sensitivityRows.length > 0 ? (
 						<div className="study-table">
 							<table>
