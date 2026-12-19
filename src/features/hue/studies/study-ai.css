@@ -365,7 +365,7 @@
 .hue-ai-launcher {
 	position: fixed;
 	inset-inline-end: 1rem;
-	inset-block-end: 4.5rem;
+	inset-block-end: 7.5rem;
 	z-index: 25;
 	display: inline-flex;
 	align-items: center;
@@ -502,7 +502,7 @@
 @media (max-width: 63.999rem) {
 	.hue-ai-launcher {
 		inset-inline-end: 0.75rem;
-		inset-block-end: max(4.75rem, calc(env(safe-area-inset-bottom) + 4.25rem));
+		inset-block-end: max(9rem, calc(env(safe-area-inset-bottom) + 8.75rem));
 		min-block-size: 2.75rem;
 		padding-inline: 0.875rem;
 	}

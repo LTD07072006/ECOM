@@ -137,7 +137,21 @@
 		max-inline-size: calc(100% - 3rem);
 	}
 
+	.hue-stage:has(.hue-map-attribution) {
+		--hue-map-modes-lift: 9.25rem;
+	}
+
 	.hue-stage:has(.hue-map-attribution) .hue-readout {
 		inset-block-end: 2.5rem;
+	}
+
+	.hue-stage:has(.hue-map-attribution) .hue-toolbox:not([open]) > summary {
+		inset-block-end: 14rem;
+	}
+
+	.hue-stage:has(.hue-map-attribution)
+		.hue-map
+		.hue-route-tools:has([data-tour-status="idle"]) {
+		--hue-route-bottom: 14rem;
 	}
 }
