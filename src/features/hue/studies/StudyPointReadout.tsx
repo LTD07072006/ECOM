@@ -465,7 +465,7 @@ export function StudyPointReadout({
 							applyDraft();
 						}}
 					>
-						<label className="hue-search-sr" htmlFor={`${uid}-coord-input`}>
+						<label className="sr-only" htmlFor={`${uid}-coord-input`}>
 							{t.inputLabel}
 						</label>
 						<input

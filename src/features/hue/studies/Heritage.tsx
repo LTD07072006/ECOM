@@ -126,6 +126,7 @@ const COPY = {
 		compareEvent: "Sự kiện để so",
 		compareBefore: "Trước sự kiện",
 		compareDuring: "Trong sự kiện",
+		compareMetricColumn: "Tiêu chí so sánh",
 		compareFrom: "Từ ngày",
 		compareTo: "Đến ngày",
 		compareDays: "Số ngày",
@@ -134,6 +135,8 @@ const COPY = {
 		compareInside: "Điểm trong vòng",
 		compareSame: "Giữ nguyên ở cả hai khoảng",
 		compareNone: "Không có",
+		compareMatch: (date: string) =>
+			`Ngày khảo sát ${date} nằm trong khoảng sự kiện đang đối chiếu.`,
 		surveyDate: "Ngày khảo sát dự kiến",
 		surveyDateNote:
 			"Ngày này chỉ để đối chiếu với khoảng sự kiện; trang không gửi và không lưu ở đâu khác.",
@@ -290,6 +293,7 @@ const COPY = {
 		compareEvent: "Event to compare",
 		compareBefore: "Before the event",
 		compareDuring: "During the event",
+		compareMetricColumn: "Comparison field",
 		compareFrom: "From",
 		compareTo: "To",
 		compareDays: "Days",
@@ -298,6 +302,8 @@ const COPY = {
 		compareInside: "Points in the ring",
 		compareSame: "Unchanged in both windows",
 		compareNone: "None",
+		compareMatch: (date: string) =>
+			`Survey date ${date} falls within the compared event window.`,
 		surveyDate: "Planned survey date",
 		surveyDateNote:
 			"This date is only matched against the event windows; the page sends it nowhere and stores it nowhere.",
@@ -1118,7 +1124,12 @@ export function Heritage({
 												<p className="heritage-sources">
 													{copy.sources}:{" "}
 													{entry.event.sources.map((source) => (
-														<a key={source.url} href={source.url}>
+														<a
+															key={source.url}
+															href={source.url}
+															target="_blank"
+															rel="noopener noreferrer"
+														>
 															{source.label[locale]}
 														</a>
 													))}
@@ -1185,7 +1196,9 @@ export function Heritage({
 						<table>
 							<thead>
 								<tr>
-									<th scope="col"> </th>
+									<th scope="col">
+										<span className="sr-only">{copy.compareMetricColumn}</span>
+									</th>
 									<th scope="col">{copy.compareBefore}</th>
 									<th scope="col">{copy.compareDuring}</th>
 								</tr>
@@ -1244,11 +1257,16 @@ export function Heritage({
 				{centre && comparison?.withHours === 0 && (
 					<p className="heritage-gate">{heritageGates.noHours[locale]}</p>
 				)}
-				{surveyDate && !matchesAnyWindow(surveyDate, comparison) && (
-					<p className="heritage-hint">
-						{copy.compareNone}: {dateText(locale, surveyDate)}
-					</p>
-				)}
+				{surveyDate &&
+					(matchesAnyWindow(surveyDate, comparison) ? (
+						<p className="heritage-match" role="status">
+							{copy.compareMatch(dateText(locale, surveyDate))}
+						</p>
+					) : (
+						<p className="heritage-hint" role="status">
+							{copy.compareNone}: {dateText(locale, surveyDate)}
+						</p>
+					))}
 			</section>
 
 			<section
@@ -1277,7 +1295,9 @@ export function Heritage({
 									<th scope="row">{row.topic[locale]}</th>
 									<td>{row.question[locale]}</td>
 									<td>
-										<a href={row.url}>{row.agency[locale]}</a>
+										<a href={row.url} target="_blank" rel="noopener noreferrer">
+											{row.agency[locale]}
+										</a>
 										<small className="heritage-badge">
 											{copy.procedureStatus[row.status]}
 										</small>
@@ -1377,13 +1397,31 @@ export function Heritage({
 						<a href="/inquiries/status">{copy.contactInquiries}</a>
 					</li>
 					<li>
-						<a href={heritageListing.agencyUrl}>{copy.contactConservation}</a>
+						<a
+							href={heritageListing.agencyUrl}
+							target="_blank"
+							rel="noopener noreferrer"
+						>
+							{copy.contactConservation}
+						</a>
 					</li>
 					<li>
-						<a href={heritageListing.url}>{copy.contactUnesco}</a>
+						<a
+							href={heritageListing.url}
+							target="_blank"
+							rel="noopener noreferrer"
+						>
+							{copy.contactUnesco}
+						</a>
 					</li>
 					<li>
-						<a href={heritageListing.feesUrl}>{copy.contactFees}</a>
+						<a
+							href={heritageListing.feesUrl}
+							target="_blank"
+							rel="noopener noreferrer"
+						>
+							{copy.contactFees}
+						</a>
 					</li>
 				</ul>
 			</section>

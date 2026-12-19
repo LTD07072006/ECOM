@@ -170,8 +170,7 @@ const copy = {
 			unavailable: "Bản đồ WebGL tạm tắt · dữ liệu bảng vẫn sẵn sàng",
 		},
 		isochroneLegend: "Vùng tiếp cận Valhalla (5 · 10 · 15 phút từ tâm A)",
-		isochroneToggleOn: "Đang bật vùng tiếp cận",
-		isochroneToggleOff: "Bật vùng tiếp cận 5–10–15 phút",
+		isochroneToggleLabel: "Vùng tiếp cận 5–10–15 phút",
 		isochroneCosting: {
 			auto: "Ô tô",
 			bicycle: "Xe đạp",
@@ -310,8 +309,7 @@ const copy = {
 			unavailable: "WebGL map unavailable · table data remains ready",
 		},
 		isochroneLegend: "Valhalla travel-time catchment (5 · 10 · 15 min from A)",
-		isochroneToggleOn: "Catchment rings on",
-		isochroneToggleOff: "Show 5–10–15 min catchment rings",
+		isochroneToggleLabel: "5–10–15 min catchment rings",
 		isochroneCosting: {
 			auto: "Car",
 			bicycle: "Bicycle",
@@ -376,6 +374,7 @@ export function Customers({
 	const [active, setActive] = useState(0);
 	const [armed, setArmed] = useState(false);
 	const [store, setStore] = useState<FoodSurveyStore | null>(null);
+	const [storeLoaded, setStoreLoaded] = useState(false);
 	const [basemapStatus, setBasemapStatus] =
 		useState<StudyStyleStatus>("loading");
 	const [isochroneEnabled, setIsochroneEnabled] = useState(true);
@@ -391,6 +390,8 @@ export function Customers({
 			);
 		} catch {
 			setStore(null);
+		} finally {
+			setStoreLoaded(true);
 		}
 	}, []);
 
@@ -684,7 +685,7 @@ export function Customers({
 								aria-pressed={isochroneEnabled}
 								onClick={() => setIsochroneEnabled((value) => !value)}
 							>
-								{isochroneEnabled ? c.isochroneToggleOn : c.isochroneToggleOff}
+								{c.isochroneToggleLabel}
 							</button>
 							{HUE_ISOCHRONE_COSTINGS.map((option) => (
 								<button
@@ -827,7 +828,7 @@ export function Customers({
 									aria-pressed={armed}
 									onClick={() => setArmed((value) => !value)}
 								>
-									{armed ? c.armPickCancel : c.armPick}
+									{c.armPick}
 								</button>
 							) : null}
 							{centers.length > 0 ? (
@@ -904,27 +905,32 @@ export function Customers({
 							</tr>
 						</thead>
 						<tbody>
-							{centers.map((center, index) => {
-								const census = censuses[index];
-								return (
-									<tr key={`${center.lon},${center.lat}`}>
-										<th scope="row">{c.centerLabel(index)}</th>
-										<td>{formatNumber(locale, census?.radiusKm ?? 0)} km</td>
-										<td>{formatArea(census?.areaKm2 ?? 0, locale)}</td>
-										{customerSources.map((key) => (
-											<td key={key}>
-												{formatNumber(locale, census?.counts[key] ?? 0)}
-											</td>
-										))}
-										<td>{formatNumber(locale, census?.total ?? 0)}</td>
-										<td>{formatNumber(locale, census?.named ?? 0)}</td>
-									</tr>
-								);
-							})}
+							{centers.length === 0 ? (
+								<tr className="hue-customers-empty">
+									<td colSpan={customerSources.length + 5}>{c.noCenters}</td>
+								</tr>
+							) : (
+								centers.map((center, index) => {
+									const census = censuses[index];
+									return (
+										<tr key={`${center.lon},${center.lat}`}>
+											<th scope="row">{c.centerLabel(index)}</th>
+											<td>{formatNumber(locale, census?.radiusKm ?? 0)} km</td>
+											<td>{formatArea(census?.areaKm2 ?? 0, locale)}</td>
+											{customerSources.map((key) => (
+												<td key={key}>
+													{formatNumber(locale, census?.counts[key] ?? 0)}
+												</td>
+											))}
+											<td>{formatNumber(locale, census?.total ?? 0)}</td>
+											<td>{formatNumber(locale, census?.named ?? 0)}</td>
+										</tr>
+									);
+								})
+							)}
 						</tbody>
 					</table>
 				</div>
-				{centers.length === 0 ? <p>{c.noCenters}</p> : null}
 				{scope.industry === "hotel" && censuses.length > 0 ? (
 					<div className="hue-customers-note" role="status">
 						{censuses.map((census, index) => (
@@ -1031,11 +1037,7 @@ export function Customers({
 
 			<section className="study-section">
 				<h2>{c.samplesHeading}</h2>
-				<SampleBlock
-					locale={locale}
-					samples={samples}
-					loading={store === null}
-				/>
+				<SampleBlock locale={locale} samples={samples} loading={!storeLoaded} />
 			</section>
 		</>
 	);
@@ -1073,13 +1075,13 @@ function SampleBlock({
 			<p className="hue-customers-note">
 				{c.samplesEligible(samples.eligible)}
 			</p>
-			<p className="hue-customers-note">
-				{samples.observedFrom === null || samples.observedTo === null
-					? null
-					: samples.observedFrom === samples.observedTo
+			{samples.observedFrom !== null && samples.observedTo !== null ? (
+				<p className="hue-customers-note">
+					{samples.observedFrom === samples.observedTo
 						? c.samplesWindowSingle(samples.observedFrom)
 						: c.samplesWindow(samples.observedFrom, samples.observedTo)}
-			</p>
+				</p>
+			) : null}
 			<div className="study-table">
 				<table className="hue-customers-table">
 					<caption className="hue-customers-caption">

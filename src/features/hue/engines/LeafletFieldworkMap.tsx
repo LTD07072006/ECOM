@@ -100,7 +100,6 @@ const copy = {
 		poiAll: "Tất cả",
 		poiHidden: "Ẩn POI",
 		poiClusterTooltip: (count: number) => `${count} POI — bấm để phóng to`,
-		credits: "Leaflet · OpenStreetMap · Esri · GPS · Google Maps URL",
 	},
 	en: {
 		osm: "OSM",
@@ -136,7 +135,6 @@ const copy = {
 		poiAll: "All",
 		poiHidden: "Hide POIs",
 		poiClusterTooltip: (count: number) => `${count} POIs — click to zoom in`,
-		credits: "Leaflet · OpenStreetMap · Esri · GPS · Google Maps URL",
 	},
 } as const;
 
@@ -1573,8 +1571,6 @@ export function LeafletFieldworkMap({
 			)}
 
 			<div ref={containerRef} className="fieldwork-leaflet-canvas" />
-
-			<p className="hue-map-credits">{t.credits}</p>
 		</div>
 	);
 }

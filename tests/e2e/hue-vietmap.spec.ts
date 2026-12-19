@@ -156,10 +156,13 @@ test.describe("Huế VIETMAP raster basemap regression", () => {
 		await expect
 			.poll(() => tileRequests, { timeout: 15_000 })
 			.toBeGreaterThan(0);
-		await expect(page.locator(".hue-map-credits")).toContainText(
-			"Nền: VIETMAP",
-			{ timeout: 15_000 },
-		);
+		await expect(page.locator(".hue-map-credits")).toHaveCount(0);
+		await expect(
+			page.locator('.hue-basemap-control[data-basemap-source="vietmap"]'),
+		).toBeVisible({ timeout: 15_000 });
+		await expect(
+			page.locator('[data-map-basemap="vietmap"][data-map-provider="vietmap"]'),
+		).toBeVisible({ timeout: 15_000 });
 		await expect(page.locator('[data-basemap-status="fallback"]')).toHaveCount(
 			0,
 		);
@@ -231,9 +234,10 @@ test.describe("Huế VIETMAP raster basemap regression", () => {
 			).toHaveCount(0);
 		}
 
-		await expect(page.locator(".hue-map-credits")).toContainText(
-			"Nền: VIETMAP",
-		);
+		await expect(page.locator(".hue-map-credits")).toHaveCount(0);
+		await expect(
+			page.locator('.hue-basemap-control[data-basemap-source="vietmap"]'),
+		).toBeVisible();
 		expect(externalVietmapCalls).toEqual([]);
 		expect(consoleErrors).toEqual([]);
 		expect(pageErrors).toEqual([]);
@@ -314,9 +318,10 @@ test.describe("Huế VIETMAP raster basemap regression", () => {
 		await expect
 			.poll(() => png200Count, { timeout: 15_000 })
 			.toBeGreaterThan(0);
-		await expect(page.locator(".hue-map-credits")).toContainText(
-			"Nền: VIETMAP",
-		);
+		await expect(page.locator(".hue-map-credits")).toHaveCount(0);
+		await expect(
+			page.locator('.hue-basemap-control[data-basemap-source="vietmap"]'),
+		).toBeVisible();
 		await expect(page.locator('[data-basemap-status="fallback"]')).toHaveCount(
 			0,
 		);
@@ -405,9 +410,10 @@ test.describe("Huế VIETMAP raster basemap regression", () => {
 		await expect(page.locator('[data-map-basemap="vietmap"]')).toBeVisible({
 			timeout: 20_000,
 		});
-		await expect(page.locator(".hue-map-credits")).toContainText(
-			"Nền: VIETMAP",
-		);
+		await expect(page.locator(".hue-map-credits")).toHaveCount(0);
+		await expect(
+			page.locator('.hue-basemap-control[data-basemap-source="vietmap"]'),
+		).toBeVisible();
 		await expect(page.locator('[data-basemap-status="fallback"]')).toHaveCount(
 			0,
 		);
@@ -472,16 +478,13 @@ test.describe("Huế VIETMAP raster basemap regression", () => {
 		await expect(page.locator('[data-map-basemap="vietmap"]')).toBeVisible({
 			timeout: 20_000,
 		});
-		await expect(page.locator(".hue-map-credits")).toContainText(
-			"Nền: VIETMAP",
-			{ timeout: 15_000 },
-		);
+		await expect(page.locator(".hue-map-credits")).toHaveCount(0);
 		await expect(page.locator('[data-basemap-status="fallback"]')).toHaveCount(
 			0,
 		);
 		await expect(
 			page.locator('.hue-basemap-control[data-basemap-source="vietmap"]'),
-		).toBeVisible();
+		).toBeVisible({ timeout: 15_000 });
 		expect(consoleErrors).toEqual([]);
 		expect(pageErrors).toEqual([]);
 	});

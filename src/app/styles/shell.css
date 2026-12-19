@@ -55,24 +55,20 @@
 }
 
 .site-header-inner {
-	width: min(100%, var(--shell-width));
-	margin-inline: auto;
-	padding-inline: var(--shell-gutter);
-}
-
-.site-header-top {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
-	gap: var(--space-2) var(--space-4);
-	/* Keep the ink frame tight so the map wins the first viewport. */
+	gap: var(--space-2) var(--space-3);
+	width: min(100%, var(--shell-width));
+	margin-inline: auto;
 	padding-block: 0.35rem;
-	min-height: 0;
+	padding-inline: var(--shell-gutter);
 }
 
 .site-header .site-brand {
 	display: inline-flex;
 	align-items: center;
+	flex: 0 0 auto;
 	min-height: 36px;
 	color: var(--shell-on-ink);
 	font-size: 0.9375rem;
@@ -87,7 +83,7 @@
 	color: var(--shell-on-ink-accent);
 }
 
-/* Bar navigation: >= 68rem, a rule-separated row under the brand row. */
+/* Unified bar navigation: >= 72rem, one cohesive 52-56 px row across routes. */
 .site-nav {
 	display: flex;
 	flex-wrap: wrap;
@@ -97,7 +93,10 @@
 }
 
 .site-nav--bar {
-	border-top: 1px solid var(--shell-ink-rule);
+	flex: 1 1 auto;
+	flex-wrap: nowrap;
+	justify-content: center;
+	border-top: 0;
 }
 
 .site-nav .site-nav-link {
@@ -197,7 +196,34 @@
 	align-items: center;
 	gap: var(--space-2);
 	flex-shrink: 0;
-	margin-left: auto;
+	margin-left: 0;
+}
+
+.site-header-actions > .site-ai-trigger {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.375rem;
+	min-height: var(--control-major);
+	padding-inline: 0.7rem;
+	border: 1px solid var(--shell-ink-rule);
+	border-radius: var(--radius-control);
+	background: transparent;
+	color: var(--shell-on-ink);
+	font-size: var(--text-sm);
+	font-weight: 500;
+	white-space: nowrap;
+	flex-shrink: 0;
+}
+
+.site-header-actions > .site-ai-trigger:hover:not(:disabled) {
+	background: var(--shell-ink-raised);
+	border-color: var(--shell-on-ink-accent);
+	color: #ffffff;
+}
+
+.site-ai-trigger-icon {
+	flex-shrink: 0;
+	color: var(--shell-on-ink-accent);
 }
 
 /* Scoped to the action row: a bare descendant selector also matched the
@@ -208,6 +234,7 @@
 	border-color: var(--bg-card);
 	color: var(--accent-primary);
 	font-weight: 600;
+	white-space: nowrap;
 }
 
 .site-header-actions > .btn-cta:hover:not(:disabled) {
@@ -337,7 +364,54 @@
 	gap: var(--space-4);
 }
 
-@media (max-width: 68rem) {
+@media (min-width: 72rem) {
+	.site-header-inner {
+		flex-wrap: nowrap;
+		align-items: stretch;
+		justify-content: space-between;
+		gap: var(--space-3);
+		min-height: 52px;
+		padding-block: 0;
+	}
+
+	.site-header .site-brand,
+	.site-header-actions {
+		align-self: center;
+	}
+
+	.site-header-actions > .site-ai-trigger {
+		min-height: 40px;
+	}
+
+	.site-nav--bar {
+		display: flex;
+		align-self: stretch;
+	}
+
+	.site-nav--bar .site-nav-link {
+		padding-inline: 0.7rem;
+	}
+}
+
+@media (min-width: 72rem) and (max-width: 82rem) {
+	.site-header-inner {
+		gap: var(--space-2);
+		padding-inline: clamp(0.875rem, 1.5vw, 1.5rem);
+	}
+
+	.site-nav--bar .site-nav-link {
+		padding-inline: 0.5rem;
+		font-size: 0.84375rem;
+	}
+
+	.site-header-actions > .btn-cta,
+	.site-header-actions > .site-ai-trigger {
+		padding-inline: 0.6rem;
+		font-size: 0.84375rem;
+	}
+}
+
+@media (max-width: 71.9375rem) {
 	.site-nav--bar {
 		display: none;
 	}
@@ -348,6 +422,7 @@
 
 	.site-header-actions {
 		width: 100%;
+		justify-content: flex-end;
 	}
 }
 
@@ -361,6 +436,18 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+	}
+
+	.site-header-actions {
+		gap: 0.375rem;
+		flex-wrap: nowrap;
+	}
+
+	.site-header-actions > .btn-cta,
+	.site-header-actions > .site-ai-trigger,
+	.site-header .locale-switcher select {
+		padding-inline: 0.5rem;
+		font-size: 0.8125rem;
 	}
 }
 
@@ -376,53 +463,134 @@
 	}
 }
 
-/* Map-first routes (`/hue`) pay less chrome: the frame under the header is the
-   product, and the tab row still names every destination. Desktop only — a
-   phone keeps its full-height disclosure and 44 px actions. */
-@media (min-width: 64rem) {
-	.site-header[data-compact] .site-header-top {
-		padding-block: 0.2rem;
-	}
-
-	.site-header[data-compact] .site-brand {
-		min-height: 30px;
-		font-size: 0.875rem;
-	}
-
-	.site-header[data-compact] .site-nav .site-nav-link {
-		min-height: 32px;
-	}
-
-	.site-header[data-compact] .site-header-actions > .btn-cta,
-	.site-header[data-compact] .locale-switcher select {
-		min-height: 34px;
-	}
+/* Shared editorial footer: calm cool-paper surface with hairline structure. */
+.site-footer {
+	margin-top: var(--space-6);
+	border-top: 1px solid var(--lane-rule-strong);
+	background: var(--lane-surface);
+	color: var(--lane-ink-2);
+	font-size: var(--text-sm);
+	line-height: 1.5;
 }
 
-/* Leave room for all six tabs beside the header actions at laptop widths. */
-@media (min-width: 75rem) and (max-width: 84rem) {
-	.site-header[data-compact] .site-nav--bar .site-nav-link {
-		padding-inline: 0.375rem;
-	}
+.site-footer-inner {
+	width: min(100%, var(--shell-width));
+	margin-inline: auto;
+	padding: var(--space-6) var(--shell-gutter) var(--space-5);
+	display: grid;
+	gap: var(--space-5);
 }
 
-/* Wide screens spend one row on the whole header: brand, actions, then the six
-   destinations. The map-first page pays 42 px of shell, not 99. */
-@media (min-width: 75rem) {
-	.site-header[data-compact] .site-header-inner {
-		display: flex;
-		align-items: center;
+.site-footer-grid {
+	display: grid;
+	grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr) minmax(0, 1fr);
+	gap: var(--space-5) var(--space-6);
+	align-items: start;
+}
+
+.site-footer-brand-col {
+	display: grid;
+	gap: var(--space-2);
+	max-width: 34ch;
+}
+
+.site-footer-brand {
+	display: inline-flex;
+	align-items: center;
+	width: fit-content;
+	color: var(--lane-ink);
+	font-size: var(--text-base);
+	font-weight: 700;
+	letter-spacing: -0.02em;
+	text-decoration: none;
+}
+
+.site-footer-brand:hover {
+	color: var(--lane-teal-deep);
+	text-decoration: underline;
+	text-underline-offset: 0.2em;
+}
+
+.site-footer-tagline {
+	margin: 0;
+	color: var(--lane-ink-2);
+	font-size: var(--text-sm);
+	line-height: 1.55;
+}
+
+.site-footer-col {
+	display: grid;
+	gap: var(--space-2);
+	min-width: 0;
+}
+
+.site-footer-heading {
+	margin: 0;
+	color: var(--lane-ink);
+	font-size: 0.8125rem;
+	font-weight: 600;
+	letter-spacing: -0.01em;
+}
+
+.site-footer-links {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+	gap: var(--space-1) var(--space-4);
+}
+
+.site-footer-links a {
+	display: inline-flex;
+	align-items: center;
+	min-height: 32px;
+	color: var(--lane-teal);
+	font-size: var(--text-sm);
+	font-weight: 500;
+	text-decoration: none;
+	text-underline-offset: 0.2em;
+}
+
+.site-footer-links a:hover {
+	color: var(--lane-teal-deep);
+	text-decoration: underline;
+}
+
+.site-footer-note {
+	padding-top: var(--space-4);
+	border-top: 1px solid var(--lane-rule);
+}
+
+.site-footer-note p {
+	margin: 0;
+	max-width: 72ch;
+	color: var(--lane-ink-3);
+	font-size: 0.8125rem;
+	line-height: 1.55;
+}
+
+@media (max-width: 48rem) {
+	.site-footer-inner {
+		padding-block: var(--space-5) var(--space-4);
+	}
+
+	.site-footer-grid {
+		grid-template-columns: minmax(0, 1fr);
 		gap: var(--space-4);
 	}
 
-	.site-header[data-compact] .site-header-top {
-		flex: 0 1 auto;
-		padding-block: 0;
+	.site-footer-links {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
 
-	.site-header[data-compact] .site-nav--bar {
-		flex: 1 1 auto;
-		justify-content: flex-end;
-		border-top: 0;
+	.site-footer-links a {
+		min-height: 44px;
+	}
+}
+
+@media print {
+	.site-footer {
+		display: none;
 	}
 }

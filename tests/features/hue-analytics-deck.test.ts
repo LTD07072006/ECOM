@@ -478,25 +478,53 @@ describe("deck markup", () => {
 		expect(pressed).toContain("Bỏ lọc biểu đồ");
 	});
 
-	test("all forty wards are drawn as keyboard-reachable bubbles", () => {
+	test("all forty wards are drawn as keyboard-reachable bubbles with external quadrant counts", () => {
 		const html = renderDeck("vi");
 		const bubbles = html.match(/class="hue-deck-bubble/g) ?? [];
 		expect(bubbles).toHaveLength(40);
 		expect(html.match(/role="button"/g) ?? []).toHaveLength(40);
 		expect(html.match(/tabindex="0"/g) ?? []).toHaveLength(40);
-		// The two medians are drawn and the four quadrants are named.
+		// ViewBox 680×380 with bounded bubble radii (4..11 px).
+		expect(html).toContain('viewBox="0 0 680 380"');
+		expect(html).toContain("hue-deck-scatter-svg");
+		const radii = [...html.matchAll(/<circle[^>]*r="([\d.]+)"/g)].map((m) =>
+			Number(m[1]),
+		);
+		expect(radii).toHaveLength(40);
+		for (const r of radii) {
+			expect(r).toBeGreaterThanOrEqual(4);
+			expect(r).toBeLessThanOrEqual(11);
+		}
+		// The two medians are drawn; quadrant labels live outside the SVG so text never overlaps bubbles.
 		expect(html.match(/class="hue-deck-median"/g) ?? []).toHaveLength(2);
-		expect(html).toContain("Mật độ cao – ít điểm");
-		expect(html).toContain("Mật độ cao – nhiều điểm");
+		expect(html).not.toContain('hue-deck-quadrant"');
+		const quadrants = html.match(
+			/<ul class="hue-scatter-quadrants"[\s\S]*?<\/ul>/,
+		)?.[0];
+		expect(quadrants).toBeDefined();
+		expect(quadrants).toContain("Mật độ cao – ít điểm");
+		expect(quadrants).toContain("Mật độ cao – nhiều điểm");
+		expect(quadrants).toContain("Mật độ thấp – nhiều điểm");
+		expect(quadrants).toContain("Mật độ thấp – ít điểm");
+		const counts = [...(quadrants ?? "").matchAll(/\((\d+)\)<\/span>/g)].map(
+			(m) => Number(m[1]),
+		);
+		expect(counts).toHaveLength(4);
+		expect(counts.reduce((sum, n) => sum + n, 0)).toBe(40);
 		expect(html).not.toContain("Lõi bão hòa");
 	});
 
-	test("the matrix switches its own axis and says what it does not claim", () => {
+	test("the matrix switches its own axis, defaults to sqrt scale, and says what it does not claim", () => {
 		const html = renderDeck("vi");
 		// Four metric controls, POI pressed first, each with its own axis label.
 		for (const metric of matrixMetricIds)
 			expect(html).toContain(`>${matrixMetric(metric).label.vi}</button>`);
-		expect(html.match(/aria-pressed="true"/g) ?? []).toHaveLength(2);
+		expect(html).toContain("Thang căn bậc hai");
+		expect(html).toContain("Thang tuyến tính");
+		expect(html).toMatch(/aria-pressed="true"[^>]*>Thang căn bậc hai</);
+		expect(html).toMatch(/aria-pressed="false"[^>]*>Thang tuyến tính</);
+		// Three pressed toggles by default: ranking metric, matrix metric, and sqrt scale.
+		expect(html.match(/aria-pressed="true"/g) ?? []).toHaveLength(3);
 		expect(html).toContain("POI trên 10.000 dân");
 		expect(html).toContain("sàng lọc trung tính");
 		expect(html).toContain("không phải độ tin cậy");
@@ -504,8 +532,41 @@ describe("deck markup", () => {
 		const en = renderDeck("en");
 		expect(en).toContain("POI per 10,000 residents");
 		expect(en).toContain("Sample sites");
+		expect(en).toContain("Sqrt scale");
+		expect(en).toContain("Linear scale");
 		expect(en).toContain("neutral screen");
 		expect(en).toContain("not confidence");
+	});
+
+	test("sectionFilter shows only matching deck cards and hides the deck for non-deck sections", () => {
+		const overview = renderDeck("vi", { sectionFilter: "overview" });
+		expect(overview).toContain('data-focused="true"');
+		expect(overview).toContain("hue-deck-top");
+		expect(overview).toContain("hue-deck-dual");
+		expect(overview).not.toContain("hue-deck-scatter");
+		expect(overview).not.toContain("hue-deck-split-card");
+
+		const screening = renderDeck("vi", { sectionFilter: "screening" });
+		expect(screening).toContain('data-focused="true"');
+		expect(screening).toContain("hue-deck-scatter");
+		expect(screening).not.toContain("hue-deck-top");
+		expect(screening).not.toContain("hue-deck-dual");
+		expect(screening).not.toContain("hue-deck-split-card");
+
+		const river = renderDeck("vi", { sectionFilter: "river-radius" });
+		expect(river).toContain('data-focused="true"');
+		expect(river).toContain("hue-deck-split-card");
+		expect(river).not.toContain("hue-deck-top");
+		expect(river).not.toContain("hue-deck-scatter");
+
+		for (const filter of [
+			"market-survey",
+			"ward-compare",
+			"point-table",
+			"coffee-legal",
+		] as const) {
+			expect(renderDeck("vi", { sectionFilter: filter })).toBe("");
+		}
 	});
 
 	test("the deck speaks both locales", () => {
@@ -571,12 +632,57 @@ describe("deck wiring", () => {
 		expect(workspace).toContain('scrollIntoView({ block: "center"');
 	});
 
-	test("the deck styles stay wide and never shrink below the laptop", () => {
+	test("the deck styles use a 12-column overview grid and cap chart widths", () => {
 		const css = source("app/styles/hue-analytics-deck.css");
 		expect(css).toContain("--hue-deck-width");
-		expect(css).toContain("108rem");
+		expect(css).toContain("100rem");
 		expect(css).toContain("min-inline-size: 0");
 		expect(css).toContain("tabular-nums");
+		expect(css).toContain("repeat(12, minmax(0, 1fr))");
+		expect(css).toContain("max-inline-size: 44rem");
+		expect(css).toContain("max-inline-size: 52rem");
+		expect(css).toContain("max-inline-size: 24rem");
+		expect(css).not.toContain("max-inline-size: none");
 		expect(css).not.toContain("300px");
+	});
+
+	test("workspace wraps below-map analytics with section filter and removes duplicate sources", () => {
+		expect(workspace).toContain('id="hue-section-filter"');
+		expect(workspace).toContain("hue-analytics-shell");
+		expect(workspace).toContain("hue-analytics-toolbar");
+		expect(workspace).toContain("hue-analytics-grid");
+		expect(workspace).toContain("sectionFilter={sectionFilter}");
+		expect(workspace).toContain("hue-share-input");
+		expect(workspace).not.toContain('<details className="hue-sources">');
+		for (const value of [
+			"all",
+			"overview",
+			"screening",
+			"river-radius",
+			"market-survey",
+			"ward-compare",
+			"point-table",
+			"coffee-legal",
+		]) {
+			expect(workspace).toContain(`value="${value}"`);
+		}
+	});
+
+	test("chart geometry and CSS prevent label clipping and uncapped growth", () => {
+		const charts = source("features/hue/HueCharts.tsx");
+		const chartsCss = source("app/styles/hue-charts.css");
+		expect(charts).toContain("const padLeft = 72;");
+		expect(charts).toContain("const width = 336;");
+		expect(charts).toContain("hue-chart-svg-cashflow");
+		expect(charts).toContain("hue-chart-svg-multiradius");
+		expect(chartsCss).toContain("max-inline-size: 28rem");
+		expect(chartsCss).toContain("max-inline-size: 30rem");
+		expect(source("app/styles/hue-point-table.css")).toContain(
+			"max-block-size: min(32rem, 60dvh)",
+		);
+		expect(source("app/styles/hue-score.css")).toContain(
+			"max-block-size: min(30rem, 58dvh)",
+		);
+		expect(source("app/styles/hue-score.css")).toContain("position: sticky");
 	});
 });

@@ -7,14 +7,14 @@
  */
 
 .heritage-page {
-	--heritage-rule: var(--lane-rule, #d6dde8);
-	--heritage-card: var(--lane-card, #ffffff);
-	--heritage-ink: var(--lane-ink, #16283d);
-	--heritage-soft: var(--lane-ink-muted, #5a6b80);
-	--heritage-teal: var(--lane-teal, #086b60);
-	--heritage-parchment: #faf4e6;
-	--heritage-vermilion: #9e2a2b;
-	--heritage-gold: #b58938;
+	--heritage-rule: var(--lane-rule);
+	--heritage-card: var(--lane-card);
+	--heritage-ink: var(--lane-ink);
+	--heritage-soft: var(--lane-ink-muted);
+	--heritage-teal: var(--lane-teal);
+	--heritage-accent-surface: #f0f5f8;
+	--heritage-accent-border: var(--lane-rule-strong);
+	--heritage-accent-ink: var(--accent-primary-deep);
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
 	gap: 1.25rem;
@@ -49,25 +49,46 @@
 
 /* A gate is a limit on the figure, so it reads as a rule, not as an error. */
 .heritage-page .heritage-gate {
-	padding-inline-start: 0.6rem;
-	border-inline-start: 2px solid var(--heritage-rule);
+	padding: 0.45rem 0.65rem;
+	border: 1px solid var(--heritage-rule);
+	border-radius: 6px;
+	background: var(--lane-surface);
 }
 
-.heritage-page fieldset {
-	display: grid;
-	gap: 0.4rem;
+.heritage-page .heritage-match {
 	margin: 0;
-	padding: 0.6rem 0.7rem;
-	border: 1px solid var(--heritage-rule);
+	padding: 0.45rem 0.65rem;
+	border: 1px solid var(--status-success-border);
+	border-radius: 6px;
+	background: var(--status-success-bg);
+	color: var(--status-success-fg);
+	font-size: 0.8125rem;
+	font-weight: 600;
+	line-height: 1.45;
+	max-inline-size: 76ch;
+}
+
+/* Scope fieldset/legend styles to panel controls so .hue-map-modes-list inside
+   .study-map keeps its compact horizontal strip layout. */
+.heritage-page .study-panel fieldset {
+	display: grid;
+	gap: 0.45rem;
+	margin: 0;
+	padding: 0.7rem 0.8rem;
+	border: 0;
 	border-radius: 0.5rem;
+	background: var(--lane-surface);
 	min-inline-size: 0;
 }
 
-.heritage-page legend {
-	padding-inline: 0.3rem;
+.heritage-page .study-panel fieldset > legend {
+	float: inline-start;
+	inline-size: 100%;
+	margin: 0;
+	padding: 0;
 	font-size: 0.75rem;
 	font-weight: 600;
-	letter-spacing: 0.04em;
+	letter-spacing: 0.03em;
 	text-transform: uppercase;
 	color: var(--heritage-soft);
 }
@@ -277,13 +298,13 @@
 	display: block;
 }
 
-.heritage-imperial-toggle {
-	background: var(--heritage-parchment);
-	border-color: var(--heritage-gold);
+.heritage-page .study-panel .heritage-imperial-toggle {
+	background: var(--heritage-accent-surface);
+	border: 1px solid var(--heritage-accent-border);
 }
 
-.heritage-imperial-toggle legend {
-	color: var(--heritage-vermilion);
+.heritage-page .study-panel .heritage-imperial-toggle > legend {
+	color: var(--heritage-accent-ink);
 }
 
 .heritage-showcase-filters {
@@ -336,8 +357,8 @@
 	gap: 0.25rem;
 	min-block-size: 7rem;
 	padding: 0.75rem;
-	background: var(--heritage-parchment);
-	border-block-end: 1px solid var(--heritage-gold);
+	background: var(--heritage-accent-surface);
+	border-block-end: 1px solid var(--heritage-accent-border);
 	color: var(--heritage-ink);
 	font-size: 0.78rem;
 	line-height: 1.4;

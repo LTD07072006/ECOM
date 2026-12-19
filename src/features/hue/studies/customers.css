@@ -41,7 +41,7 @@
 	margin: 0.35rem 0 0;
 	font-size: 0.82rem;
 	line-height: 1.45;
-	opacity: 0.85;
+	color: var(--lane-ink-2);
 }
 
 .hue-customers-toggles {
@@ -103,7 +103,12 @@
 	padding-block-end: 0.3rem;
 	font-size: 0.82rem;
 	text-align: start;
-	opacity: 0.85;
+	color: var(--lane-ink-2);
+}
+
+.hue-customers-empty td {
+	color: var(--lane-ink-2);
+	padding-block: 0.75rem;
 }
 
 .hue-customers-engine-badge,
@@ -125,14 +130,19 @@
 }
 
 .hue-isochrone-panel {
-	padding: 0.65rem 0.75rem;
-	border: 1px solid var(--lane-rule);
+	display: grid;
+	gap: 0.45rem;
+	padding: 0.7rem 0.8rem;
+	border: 0;
 	border-radius: 0.5rem;
-	background: var(--lane-paper);
+	background: var(--lane-surface);
 }
 
 .hue-isochrone-panel > legend {
-	padding-inline: 0.25rem;
+	float: inline-start;
+	inline-size: 100%;
+	padding: 0;
+	margin: 0;
 }
 
 .hue-isochrone-badge {

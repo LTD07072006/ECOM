@@ -52,8 +52,9 @@
 }
 
 .hue-atlas-metrics button[aria-pressed="true"] {
-	border-color: var(--lane-rule-strong);
-	background: var(--lane-rule);
+	border-color: var(--accent-teal-deep);
+	background: var(--accent-teal-deep);
+	color: #ffffff;
 	font-weight: 600;
 }
 
@@ -117,8 +118,10 @@
 }
 
 .hue-atlas-excluded li {
-	padding-left: 0.625rem;
-	border-left: 2px solid var(--atlas-rule);
+	padding: 0.35rem 0.6rem;
+	border: 1px solid var(--atlas-rule);
+	border-radius: 6px;
+	background: var(--lane-surface);
 	color: var(--atlas-ink-3);
 }
 
@@ -150,6 +153,16 @@
 	font: inherit;
 	text-align: left;
 	cursor: pointer;
+}
+
+.hue-atlas-chips .hue-clear,
+.hue-atlas-shortlist-head .hue-clear {
+	margin-top: 0;
+	min-block-size: 2rem;
+	min-inline-size: 2rem;
+	padding: 0;
+	line-height: 1;
+	flex: 0 0 auto;
 }
 
 .hue-atlas-shortlist {
@@ -200,6 +213,29 @@
 	vertical-align: top;
 }
 
+.hue-atlas-ward-table {
+	max-block-size: min(30rem, 58dvh);
+	overflow: auto;
+}
+
+.hue-atlas-ward-table thead th {
+	position: sticky;
+	inset-block-start: 0;
+	z-index: 1;
+	background: var(--lane-surface);
+	box-shadow: inset 0 -1px 0 var(--atlas-rule);
+}
+
+.hue-atlas-missing-details summary {
+	cursor: pointer;
+	font-weight: 500;
+}
+
+.hue-atlas-missing-details .hue-hint {
+	margin-top: 0.25rem;
+	max-inline-size: 44ch;
+}
+
 .hue-atlas thead th {
 	font-size: 0.75rem;
 	letter-spacing: 0.02em;
@@ -242,9 +278,11 @@
 	cursor: pointer;
 }
 
-.hue-atlas tbody td button[aria-pressed="true"] {
-	border-color: var(--lane-rule-strong);
-	background: var(--lane-rule);
+.hue-atlas tbody td button[aria-pressed="true"],
+.hue-atlas tbody td button[data-picked="true"] {
+	border-color: var(--accent-teal-deep);
+	background: var(--accent-teal-deep);
+	color: #ffffff;
 	font-weight: 600;
 }
 

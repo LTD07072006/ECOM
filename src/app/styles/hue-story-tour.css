@@ -92,7 +92,7 @@
 .hue-story-tour-note,
 .hue-story-tour-gap {
 	margin: 0;
-	color: var(--lane-ink-muted, var(--lane-ink));
+	color: var(--lane-ink-muted);
 	font-size: 0.7rem;
 }
 
@@ -135,7 +135,7 @@
 .hue-story-tour-inset-note,
 .hue-story-tour-route {
 	margin: 0;
-	color: var(--lane-ink-muted, var(--lane-ink));
+	color: var(--lane-ink-muted);
 	font-size: 0.68rem;
 	line-height: 1.35;
 }

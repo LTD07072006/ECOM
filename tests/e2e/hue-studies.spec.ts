@@ -132,7 +132,11 @@ for (const [width, height, locale] of [
 						String(n),
 					);
 				await expect(page.locator(".study-pin")).toHaveCount(2);
-				await page.locator(".study-ai-toggle").click();
+				await page.evaluate(() =>
+					window.dispatchEvent(new CustomEvent("hue:open-ai")),
+				);
+				await expect(page.locator("#study-ai-body")).toBeVisible();
+				await expect(page.locator("#study-ai-question")).toBeFocused();
 				await page
 					.locator("#study-ai-question")
 					.fill("B có bao nhiêu quán cà phê trong 500 m?");
@@ -149,7 +153,9 @@ for (const [width, height, locale] of [
 					"node/9852477504",
 				]);
 				expect((await result.json()).data.aiUsed).toBe(false);
-				await expect(page.locator(".study-ai-text")).toContainText("41");
+				await expect(
+					page.locator('.study-ai-live[aria-live="polite"] .study-ai-text'),
+				).toContainText("41");
 			}
 			if (name === "atlas")
 				expect(

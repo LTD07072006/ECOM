@@ -469,8 +469,6 @@ const copy = {
 		clusterMore: (remaining: number) => `… và ${remaining} điểm khác`,
 		clusterUnnamed: "Điểm không tên",
 		loading: "Đang tải OpenLayers…",
-		credits:
-			"OpenLayers · Esri World Imagery / OpenStreetMap · UTM 48N (Proj4js)",
 	},
 	en: {
 		basemapGroup: "OpenLayers basemap",
@@ -508,8 +506,6 @@ const copy = {
 		clusterMore: (remaining: number) => `… and ${remaining} more`,
 		clusterUnnamed: "Unnamed point",
 		loading: "Loading OpenLayers…",
-		credits:
-			"OpenLayers · Esri World Imagery / OpenStreetMap · UTM 48N (Proj4js)",
 	},
 } as const;
 
@@ -2390,8 +2386,6 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 					) : null}
 				</output>
 			</div>
-
-			<p className="hue-map-credits">{text.credits}</p>
 		</div>
 	);
 });

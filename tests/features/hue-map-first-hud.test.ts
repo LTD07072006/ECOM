@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { HueMap } from "../../src/features/hue/HueMap";
+import { hueMapCredits } from "../../src/features/hue/hue-basemap";
 import { fill, workspaceCopy } from "../../src/features/hue/hue-workspace-copy";
 import { colors, type Layer } from "../../src/features/hue/model";
 import { layerKeys } from "../../src/features/hue/workspace-search";
@@ -101,6 +102,7 @@ const modes = read("hue-map-modes.css");
 const tools = read("hue-tools.css");
 const workspaceSource = source("features/hue/HueWorkspace.tsx");
 const mapSource = source("features/hue/HueMap.tsx");
+const footerSource = source("components/SiteFooter.tsx");
 
 /** The map-first route only: study tabs keep their own frame. */
 const desktop = block(workspace, "@media (min-width: 64rem) {");
@@ -137,7 +139,7 @@ describe("§2.1 · the canvas takes the first viewport", () => {
 describe("§2.1 · the hero is one 40 px row", () => {
 	test("one line: title, counts, three modes and the analytics jump", () => {
 		const hero = block(desktop, ".hue-hero {");
-		expect(hero).toContain("flex-wrap: nowrap;");
+		expect(hero).toContain("flex-wrap: wrap;");
 		expect(pixels(hero, "min-block-size")[0]).toBeLessThanOrEqual(40);
 		expect(pixels(hero, "min-block-size")[0]).toBeGreaterThanOrEqual(32);
 		const title = block(desktop, ".hue-hero h1 {");
@@ -359,36 +361,30 @@ describe("§2.4 · pill, chips, hover card and the bottom strip shrink", () => {
 
 /* ------------------------------------------------------------- the sources */
 
-describe("§2.5 · the sources fold to one 22 px line", () => {
-	test("the credits under the canvas are one thin row", () => {
-		const credits = block(workspace, ".hue-map-credits {");
-		expect(pixels(credits, "block-size")[0]).toBe(22);
-		expect(pixels(credits, "font-size")[0]).toBe(11);
-		expect(credits).toContain("white-space: nowrap;");
-		expect(mapSource).toContain('className="hue-map-credits"');
+describe("§2.5 · inline map credits move to /credits via the shared footer", () => {
+	test("the map frame removes the cluttered inline credits strip and footer links to /credits", () => {
+		expect(mapSource).not.toContain('className="hue-map-credits"');
+		expect(footerSource).toContain('href="/credits"');
+		expect(footerSource).toContain('href="/privacy/inquiries"');
+		expect(footerSource).toContain('href="/inquiries/status"');
 	});
 
-	test("the footer is a disclosure, closed, with a 22 px summary", () => {
-		expect(workspaceSource).toContain('<details className="hue-sources">');
-		const summary = block(workspace, ".hue-sources > summary {");
-		expect(pixels(summary, "min-block-size")[0]).toBe(22);
-		expect(summary).toContain("cursor: pointer;");
-		// The heading and the licence list stay in the document, in both locales.
+	test("the old folded sources disclosure is replaced by the shared SiteFooter", () => {
+		expect(workspaceSource).not.toContain('<details className="hue-sources">');
+		expect(footerSource).toContain('href="/credits"');
+		// The heading and the licence list stay in the copy dictionary, in both locales.
 		expect(workspaceCopy.vi.sourcesToggle).not.toBe("");
 		expect(workspaceCopy.en.sourcesToggle).not.toBe(
 			workspaceCopy.vi.sourcesToggle,
 		);
 	});
 
-	test("the method paragraph moves under the fold it explains", () => {
-		// It narrated the denominators; it now sits with the sources, not above
-		// the map where it cost the first screen its top row.
+	test("the method paragraph does not inflate the compact map-first hero", () => {
+		// It narrated the denominators; it stays out of the top hero row
+		// so the first screen keeps its compact map-first budget.
 		expect(workspaceSource).toContain('<header className="hue-hero">');
 		expect(workspaceSource).not.toContain(
 			'<p className="hue-lede">{copy.heroLede}</p>',
-		);
-		expect(workspaceSource).toContain(
-			'<p className="hue-sources-lede">{copy.heroLede}</p>',
 		);
 	});
 });
@@ -467,12 +463,21 @@ describe("§2 the map frame renders its compact chrome", () => {
 		expect(markup).toContain("hue-tools");
 	});
 
-	test("the credits row names every licence it prints", () => {
+	test("inline credits stay off the map while hueMapCredits keeps every licence for /credits", () => {
 		const markup = renderMap();
-		expect(markup).toContain('class="hue-map-credits"');
-		expect(markup).toContain("openstreetmap.org/copyright");
-		expect(markup).toContain("hue-map-credit-hint");
-		expect(markup).toContain("© OpenStreetMap contributors");
+		expect(markup).not.toContain('class="hue-map-credits"');
+		expect(markup).not.toContain("hue-map-credit-hint");
+		const credits = hueMapCredits({
+			locale: "vi",
+			engine: "maplibre",
+			wemapBasemap: false,
+		});
+		const hrefs = credits.map((item) => item.href);
+		const labels = credits.map((item) => item.label).join(" ");
+		expect(hrefs).toContain("https://www.openstreetmap.org/copyright");
+		expect(hrefs).toContain("/hue/CDLA-Permissive-2.0.txt");
+		expect(hrefs).toContain("https://data.humdata.org/dataset/cod-ab-vnm");
+		expect(labels).toContain("© OpenStreetMap contributors");
 	});
 });
 

@@ -1,23 +1,52 @@
+.sourceList {
+	list-style: disc;
+	margin: 0 0 1.25rem;
+	padding-left: 1.25rem;
+	display: grid;
+	gap: 0.45rem;
+}
+
+.sourceList li {
+	color: var(--lane-ink-2);
+	font-size: 0.9375rem;
+	line-height: 1.6;
+}
+
+.sourceList a {
+	font-weight: 600;
+}
+
 .provenance {
 	display: grid;
-	grid-template-columns: minmax(6.5rem, 9rem) minmax(0, 1fr);
-	gap: 0.6rem 1.25rem;
-	margin: 0 0 1.25rem;
-	padding: 0.9rem 1.1rem;
+	grid-template-columns: minmax(8rem, 10.5rem) minmax(0, 1fr);
+	gap: 0 1.25rem;
+	margin: 0 0 1.5rem;
+	padding: 0 1.1rem;
 	background: var(--lane-card);
 	border: 1px solid var(--lane-rule);
 	border-radius: var(--lane-radius);
 }
 
+.provenance dt,
+.provenance dd {
+	margin: 0;
+	padding-block: 0.75rem;
+	border-bottom: 1px solid var(--lane-rule);
+}
+
+.provenance dt:last-of-type,
+.provenance dd:last-of-type {
+	border-bottom: 0;
+}
+
 .provenance dt {
-	color: var(--lane-ink-3);
+	color: var(--lane-ink);
 	font-size: 0.8125rem;
 	font-weight: 600;
 	line-height: 1.5;
 }
 
 .provenance dd {
-	margin: 0;
 	color: var(--lane-ink-2);
 	font-size: 0.9375rem;
 	line-height: 1.55;
@@ -33,14 +62,26 @@
 	color: var(--lane-teal-deep);
 }
 
+.caveat {
+	color: var(--lane-ink-2);
+	font-size: 0.9375rem;
+	line-height: 1.65;
+	font-variant-numeric: tabular-nums;
+}
+
 @media (max-width: 560px) {
 	.provenance {
 		grid-template-columns: minmax(0, 1fr);
-		gap: 0.1rem;
-		padding: 0.85rem 1rem;
+		padding-inline: 1rem;
+	}
+
+	.provenance dt {
+		padding-bottom: 0.15rem;
+		border-bottom: 0;
 	}
 
 	.provenance dd {
-		margin-bottom: 0.7rem;
+		padding-top: 0;
+		padding-bottom: 0.75rem;
 	}
 }

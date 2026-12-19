@@ -12,7 +12,12 @@ import {
 import { formatNumber } from "../../lib/i18n";
 import { useLocale } from "../../lib/i18n/provider";
 import { CoffeeScore } from "./CoffeeScore";
-import { filterIndustry, industries, industryLabel } from "./competition";
+import {
+	filterIndustry,
+	industries,
+	industryLabel,
+	isIndustry,
+} from "./competition";
 import {
 	datasetMayStart,
 	datasetPaths,
@@ -20,7 +25,8 @@ import {
 	subscribeDataset,
 } from "./dataset-loading";
 import { FieldPanel } from "./FieldPanel";
-import { HueAnalyticsDeck } from "./HueAnalyticsDeck";
+import { HueAiDrawer } from "./HueAiDrawer";
+import { HueAnalyticsDeck, type HueSectionFilter } from "./HueAnalyticsDeck";
 import { HueDirections } from "./HueDirections";
 import { HueMap, MarketLegend } from "./HueMap";
 import {
@@ -68,7 +74,6 @@ import {
 	storyCameraOf,
 } from "./hue-tour-frames";
 import {
-	type FooterPart,
 	failureCodes,
 	failureText,
 	fill,
@@ -139,20 +144,6 @@ import {
 	roadsForDisplay,
 	toggleLayer,
 } from "./workspace-search";
-
-/**
- * Footer keys are content-addressed: the same paragraph text and link hrefs read
- * in either locale, so a repeated ", " still gets a unique key.
- */
-function keyedFooterParts(item: FooterPart[]) {
-	const seen = new Map<string, number>();
-	return item.map((part) => {
-		const base = typeof part === "string" ? `t:${part}` : `a:${part.href}`;
-		const count = seen.get(base) ?? 0;
-		seen.set(base, count + 1);
-		return { key: `${base}#${count}`, part };
-	});
-}
 
 const layerSwatch: Record<Exclude<Layer, "population">, string> = {
 	city: colors.city,
@@ -434,6 +425,7 @@ export function HueWorkspace({
 		group: string | null;
 		kind: string | null;
 	}>({ group: null, kind: null });
+	const [sectionFilter, setSectionFilter] = useState<HueSectionFilter>("all");
 	const [compare, setCompare] = useState<string[]>([]);
 
 	const [surveyCenters, setSurveyCenters] = useState<Coordinates[]>([]);
@@ -1370,6 +1362,22 @@ export function HueWorkspace({
 		openMode("sites");
 	};
 
+	const showAllSections = sectionFilter === "all";
+	const showOverviewStats = showAllSections || sectionFilter === "overview";
+	const showDeckSection =
+		showAllSections ||
+		sectionFilter === "overview" ||
+		sectionFilter === "screening" ||
+		sectionFilter === "river-radius";
+	const showMarketSurveySection =
+		showAllSections || sectionFilter === "market-survey";
+	const showWardCompareSection =
+		showAllSections || sectionFilter === "ward-compare";
+	const showPointTableSection =
+		showAllSections || sectionFilter === "point-table";
+	const showCoffeeLegalSection =
+		showAllSections || sectionFilter === "coffee-legal";
+
 	return (
 		<main
 			id="main-content"
@@ -1412,7 +1420,20 @@ export function HueWorkspace({
 				    lands on the chart deck the other section builds at #hue-analytics. */}
 				{!field && (
 					<a className="hue-analytics-jump" href="#hue-analytics">
-						<span aria-hidden="true">↓</span> {copy.jumpAnalytics}
+						<svg
+							width="13"
+							height="13"
+							viewBox="0 0 16 16"
+							fill="none"
+							stroke="currentColor"
+							strokeWidth="1.75"
+							strokeLinecap="round"
+							strokeLinejoin="round"
+							aria-hidden="true"
+						>
+							<path d="M8 3v10M3.5 8.5 8 13l4.5-4.5" />
+						</svg>
+						<span>{copy.jumpAnalytics}</span>
 					</a>
 				)}
 			</header>
@@ -1457,7 +1478,23 @@ export function HueWorkspace({
 										: layerKeys.length,
 								})}
 						<span aria-hidden="true" className="hue-rail-fold-glyph">
-							{railFolded ? "▾" : "▴"}
+							<svg
+								width="12"
+								height="12"
+								viewBox="0 0 16 16"
+								fill="none"
+								stroke="currentColor"
+								strokeWidth="2"
+								strokeLinecap="round"
+								strokeLinejoin="round"
+								aria-hidden="true"
+								style={{
+									transform: railFolded ? "none" : "rotate(180deg)",
+									transition: "transform 150ms ease",
+								}}
+							>
+								<path d="M4 6l4 4 4-4" />
+							</svg>
 						</span>
 					</button>
 					<div className="hue-rail-body" id="hue-rail-body" hidden={railFolded}>
@@ -1586,11 +1623,26 @@ export function HueWorkspace({
 										})}
 									</p>
 								)}
-								{/* The four-line reading note lives behind ⓘ, so the popover stays
+								{/* The four-line reading note lives behind the info icon, so the popover stays
 							    short enough to open over the map. */}
 								<details className="hue-help">
 									<summary>
-										<span aria-hidden="true">ⓘ</span>{" "}
+										<span aria-hidden="true" className="hue-help-icon">
+											<svg
+												width="14"
+												height="14"
+												viewBox="0 0 16 16"
+												fill="none"
+												stroke="currentColor"
+												strokeWidth="1.6"
+												strokeLinecap="round"
+												strokeLinejoin="round"
+												aria-hidden="true"
+											>
+												<circle cx="8" cy="8" r="6.25" />
+												<path d="M8 7.25v3.5M8 4.9h.01" />
+											</svg>
+										</span>{" "}
 										{vi ? "Cách đọc lớp" : "How to read the layers"}
 									</summary>
 									<p className="hue-hint">{copy.layersHint}</p>
@@ -1677,6 +1729,7 @@ export function HueWorkspace({
 								</div>
 								{share.status !== "idle" && (
 									<input
+										className="control-input hue-share-input"
 										aria-label={share.label}
 										value={share.href}
 										readOnly
@@ -2004,81 +2057,6 @@ export function HueWorkspace({
 				</div>
 			</div>
 
-			{!field && (
-				<HueAnalyticsDeck
-					raw={territory}
-					circle={collections}
-					center={effectiveCenters[effectiveCenters.length - 1] ?? null}
-					radiusKm={radius}
-					selectedWard={
-						selection?.dataset === "wards"
-							? selection.feature.properties?.code
-							: selection?.feature.properties?.ward
-					}
-					poiGroup={deckFilter.group}
-					onPoiGroup={(group) => {
-						setDeckFilter({ group, kind: null });
-						if (group) {
-							chips.clear();
-							if (displayPolicy.policyActive) {
-								const current = vietmapModeStateRef.current;
-								const updated: VietmapModeState = {
-									...current,
-									userLayerOverrides: {
-										...current.userLayerOverrides,
-										pois: true,
-									},
-								};
-								setVietmapModeState(updated);
-								persistVietmapPrefs(activeBasemap, updated);
-								if (current.purpose !== "original") {
-									setVisible((prev) => ({ ...prev, pois: true }));
-								}
-							} else {
-								setVisible((current) => ({ ...current, pois: true }));
-							}
-							scrollMap();
-						}
-					}}
-					companyKind={deckFilter.kind}
-					onCompanyKind={(kind) => {
-						setDeckFilter({ kind, group: null });
-						if (kind) {
-							chips.clear();
-							if (displayPolicy.policyActive) {
-								const current = vietmapModeStateRef.current;
-								const updated: VietmapModeState = {
-									...current,
-									userLayerOverrides: {
-										...current.userLayerOverrides,
-										companies: true,
-									},
-								};
-								setVietmapModeState(updated);
-								persistVietmapPrefs(activeBasemap, updated);
-								if (current.purpose !== "original") {
-									setVisible((prev) => ({ ...prev, companies: true }));
-								}
-							} else {
-								setVisible((current) => ({ ...current, companies: true }));
-							}
-							scrollMap();
-						}
-					}}
-					onWard={focusWard}
-					onMap={scrollMap}
-				/>
-			)}
-			{!field && (
-				<ScopeStats
-					raw={collections}
-					data={mapData}
-					mapData={chips.mapData}
-					selection={selection}
-					map={map}
-					onReset={resetScope}
-				/>
-			)}
 			{field && (
 				<FieldPanel
 					onDirections={openDirections}
@@ -2089,101 +2067,245 @@ export function HueWorkspace({
 					onMap={scrollMap}
 				/>
 			)}
-			<div className="hue-default-rail" hidden={field}>
-				<MarketAnalysis
-					map={map}
-					raw={territory}
-					restricted={scope.excludedCodes.length > 0}
-					data={mapData}
-					drawn={chips.mapData.pois?.features.length ?? 0}
-					industry={industryKind}
-					onIndustry={setIndustryKind}
-					mode={poiMode}
-					onMode={setPoiMode}
-					centers={effectiveCenters}
-					radiusKm={radius}
-					visible={!field && displayPolicy.effectiveVisible.pois}
-					onSelect={locate}
-				/>
-				<SurveyAnalysis
-					data={mapData}
-					centers={effectiveCenters}
-					polygon={polygon}
-					radiusKm={radius}
-					onCenters={setSurveyCenters}
-					onPolygon={setPolygon}
-					onRadius={setRadiusKm}
-					selection={selection}
-					onSelect={locate}
-				/>
-				<WardAnalysis
-					filterLabel={filterLabel}
-					names={names}
-					data={mapData}
-					metric={wardFilters.metric}
-					onMetric={(metric) =>
-						setWardFilters({ ...wardFilters, metric, bins: [] })
-					}
-					codes={compare}
-					onCodes={setCompare}
-					onSelect={locate}
-				/>
-				{/* Spec §4.3: every point on screen, with its coordinates and the CSV. */}
-				<HuePointTable
-					data={mapData}
-					centers={effectiveCenters}
-					radiusKm={radius}
-					locale={locale}
-					onSelect={locate}
-				/>
-				{/* #37: a separate verified legal subset, never a seventh layer. */}
-				<LegalSubset data={collections} />
-				<CoffeeScore data={territory} onSelect={locate} />
-			</div>
-			{/* Folded: the licence wall cost the first screen its bottom edge. It is
-			    one 22 px line here and opens on request, method paragraph included. */}
-			<details className="hue-sources">
-				<summary>
-					<span aria-hidden="true">ⓘ</span> {copy.sourcesToggle}
-				</summary>
-				<p className="hue-sources-lede">{copy.heroLede}</p>
-				<h2>{copy.sources.heading}</h2>
-				<p>
-					<a href="/credits">
-						{vi ? "Ghi nguồn và giấy phép" : "Credits and licences"}
-					</a>{" "}
-					· <a href="/privacy/inquiries">{vi ? "Quyền riêng tư" : "Privacy"}</a>{" "}
-					·{" "}
-					<a href="/inquiries/status">
-						{vi ? "Tra cứu yêu cầu" : "Inquiry status"}
-					</a>
-				</p>
-				<ul>
-					{copy.sources.items.map((item) => {
-						const parts = keyedFooterParts(item);
-						return (
-							<li key={parts.map((entry) => entry.key).join("|")}>
-								{parts.map(({ key, part }) =>
-									typeof part === "string" ? (
-										<span key={key}>{part}</span>
-									) : (
-										<a
-											key={key}
-											href={
-												part.href.endsWith(".geojson")
-													? datasetUrl(part.href, version)
-													: part.href
+			{!field && (
+				<div
+					className="hue-analytics-shell"
+					id={showDeckSection ? "hue-analytics-section" : "hue-analytics"}
+					data-filter={sectionFilter}
+				>
+					<div className="hue-analytics-toolbar">
+						<h2 className="hue-analytics-toolbar-title">
+							{vi
+								? "Phân tích & Số liệu TP. Huế"
+								: "Huế Market Analytics & Data"}
+						</h2>
+						<div className="hue-analytics-filter-group">
+							<label
+								htmlFor="hue-section-filter"
+								className="hue-analytics-filter-label"
+							>
+								{vi ? "Hiển thị khu vực" : "Show section"}
+							</label>
+							<select
+								id="hue-section-filter"
+								className="hue-section-select"
+								value={sectionFilter}
+								onChange={(event) =>
+									setSectionFilter(event.target.value as HueSectionFilter)
+								}
+							>
+								<option value="all">
+									{vi
+										? "Tất cả khu vực (lưới tổng quan)"
+										: "All sections (overview grid)"}
+								</option>
+								<option value="overview">
+									{vi
+										? "Tổng quan & Xếp hạng (Top 12, POI, Doanh nghiệp)"
+										: "Overview & Rankings"}
+								</option>
+								<option value="screening">
+									{vi ? "Ma trận sàng lọc phường, xã" : "Ward screening matrix"}
+								</option>
+								<option value="river-radius">
+									{vi
+										? "Hai bờ sông Hương & Bán kính"
+										: "Two river banks & radius"}
+								</option>
+								<option value="market-survey">
+									{vi
+										? "Phân tích thị trường & Khảo sát"
+										: "Market & Survey analysis"}
+								</option>
+								<option value="ward-compare">
+									{vi
+										? "So sánh & Xếp hạng 40 phường, xã"
+										: "40-ward comparison & ranking"}
+								</option>
+								<option value="point-table">
+									{vi
+										? "Danh sách điểm & tọa độ"
+										: "Points & coordinates table"}
+								</option>
+								<option value="coffee-legal">
+									{vi
+										? "Đánh giá cà phê & Pháp nhân"
+										: "Coffee score & legal subset"}
+								</option>
+							</select>
+						</div>
+					</div>
+					<div className="hue-analytics-grid" data-view={sectionFilter}>
+						{showOverviewStats && (
+							<div className="hue-grid-full">
+								<ScopeStats
+									raw={collections}
+									data={mapData}
+									mapData={chips.mapData}
+									selection={selection}
+									map={map}
+									onReset={resetScope}
+								/>
+							</div>
+						)}
+						{showDeckSection && (
+							<div className="hue-grid-full">
+								<HueAnalyticsDeck
+									raw={territory}
+									circle={collections}
+									center={effectiveCenters[effectiveCenters.length - 1] ?? null}
+									radiusKm={radius}
+									selectedWard={
+										selection?.dataset === "wards"
+											? selection.feature.properties?.code
+											: selection?.feature.properties?.ward
+									}
+									poiGroup={deckFilter.group}
+									onPoiGroup={(group) => {
+										setDeckFilter({ group, kind: null });
+										if (group) {
+											chips.clear();
+											if (displayPolicy.policyActive) {
+												const current = vietmapModeStateRef.current;
+												const updated: VietmapModeState = {
+													...current,
+													userLayerOverrides: {
+														...current.userLayerOverrides,
+														pois: true,
+													},
+												};
+												setVietmapModeState(updated);
+												persistVietmapPrefs(activeBasemap, updated);
+												if (current.purpose !== "original") {
+													setVisible((prev) => ({ ...prev, pois: true }));
+												}
+											} else {
+												setVisible((current) => ({ ...current, pois: true }));
 											}
-										>
-											{part.label}
-										</a>
-									),
-								)}
-							</li>
-						);
-					})}
-				</ul>
-			</details>
+											scrollMap();
+										}
+									}}
+									companyKind={deckFilter.kind}
+									onCompanyKind={(kind) => {
+										setDeckFilter({ kind, group: null });
+										if (kind) {
+											chips.clear();
+											if (displayPolicy.policyActive) {
+												const current = vietmapModeStateRef.current;
+												const updated: VietmapModeState = {
+													...current,
+													userLayerOverrides: {
+														...current.userLayerOverrides,
+														companies: true,
+													},
+												};
+												setVietmapModeState(updated);
+												persistVietmapPrefs(activeBasemap, updated);
+												if (current.purpose !== "original") {
+													setVisible((prev) => ({ ...prev, companies: true }));
+												}
+											} else {
+												setVisible((current) => ({
+													...current,
+													companies: true,
+												}));
+											}
+											scrollMap();
+										}
+									}}
+									onWard={focusWard}
+									onMap={scrollMap}
+									sectionFilter={sectionFilter}
+								/>
+							</div>
+						)}
+						{showMarketSurveySection && (
+							<>
+								<div className="hue-grid-half">
+									<MarketAnalysis
+										map={map}
+										raw={territory}
+										restricted={scope.excludedCodes.length > 0}
+										data={mapData}
+										drawn={chips.mapData.pois?.features.length ?? 0}
+										industry={industryKind}
+										onIndustry={setIndustryKind}
+										mode={poiMode}
+										onMode={setPoiMode}
+										centers={effectiveCenters}
+										radiusKm={radius}
+										visible={!field && displayPolicy.effectiveVisible.pois}
+										onSelect={locate}
+									/>
+								</div>
+								<div className="hue-grid-half">
+									<SurveyAnalysis
+										data={mapData}
+										centers={effectiveCenters}
+										polygon={polygon}
+										radiusKm={radius}
+										onCenters={setSurveyCenters}
+										onPolygon={setPolygon}
+										onRadius={setRadiusKm}
+										selection={selection}
+										onSelect={locate}
+									/>
+								</div>
+							</>
+						)}
+						{showWardCompareSection && (
+							<div className="hue-grid-full">
+								<WardAnalysis
+									filterLabel={filterLabel}
+									names={names}
+									data={mapData}
+									metric={wardFilters.metric}
+									onMetric={(metric) =>
+										setWardFilters({ ...wardFilters, metric, bins: [] })
+									}
+									codes={compare}
+									onCodes={setCompare}
+									onSelect={locate}
+								/>
+							</div>
+						)}
+						{showPointTableSection && (
+							<div className="hue-grid-full">
+								{/* Spec §4.3: every point on screen, with its coordinates and the CSV. */}
+								<HuePointTable
+									data={mapData}
+									centers={effectiveCenters}
+									radiusKm={radius}
+									locale={locale}
+									onSelect={locate}
+								/>
+							</div>
+						)}
+						{showCoffeeLegalSection && (
+							<>
+								<div className="hue-grid-full">
+									<CoffeeScore data={territory} onSelect={locate} />
+								</div>
+								<div className="hue-grid-full">
+									{/* #37: a separate verified legal subset, never a seventh layer. */}
+									<LegalSubset data={collections} />
+								</div>
+							</>
+						)}
+					</div>
+				</div>
+			)}
+			<HueAiDrawer
+				locale={locale}
+				data={collections}
+				scope={{
+					wards: compare,
+					centers: effectiveCenters,
+					industry: isIndustry(industryKind) ? industryKind : "cafe",
+					radiusKm: radius,
+				}}
+				onlineBasemap={onlineBasemap}
+			/>
 		</main>
 	);
 }

@@ -238,13 +238,20 @@
 .hue-directions-swatch {
 	flex: none;
 	inline-size: 1.4rem;
-	block-size: 0;
-	border-block-start: 4px solid #1a73e8;
-	border-radius: 2px;
+	block-size: 0.3rem;
+	border: 1px solid #1558b0;
+	border-radius: 999px;
+	background: #1a73e8;
+	box-shadow: 0 1px 2px rgb(26 115 232 / 24%);
 }
 
 .hue-directions-result.is-estimate .hue-directions-swatch {
-	border-block-start: 3px dashed var(--lane-ink-3);
+	block-size: 0;
+	border: 0;
+	border-block-start: 2px dashed var(--lane-ink-3);
+	border-radius: 0;
+	background: transparent;
+	box-shadow: none;
 }
 
 .hue-directions-note {

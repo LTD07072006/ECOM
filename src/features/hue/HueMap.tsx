@@ -14,7 +14,7 @@ import {
 	UnifiedBasemapMenu,
 } from "./HueMapProviders";
 import type { HueSelectedPoint } from "./HueMapReadout";
-import { type HueMapMode, hueMapCredits } from "./hue-basemap";
+import type { HueMapMode } from "./hue-basemap";
 import type {
 	BasemapSource,
 	HueDisplayPolicyResult,
@@ -581,7 +581,6 @@ export function HueMap({
 	selectedCodes,
 	onlineBasemap = false,
 	vietmapAvailable = false,
-	extraCredits,
 	heritageTheme = false,
 	study = false,
 	hybrid = false,
@@ -1354,27 +1353,6 @@ export function HueMap({
 		status === "unsupported" || status === "error" ? status : null;
 	/** The mode strip needs a live SDK map; the switch and the retry stay below. */
 	const showModes = status === "ready";
-	const attribution = [
-		...hueMapCredits({
-			locale,
-			engine,
-			// The footer stays visible even when a sheet or toolbox hides the mode strip.
-			// Never claim an online basemap succeeded if the canvas failed or fell back.
-			wemapBasemap:
-				status === "ready" &&
-				activeBasemap === "wemap" &&
-				basemap === "wemap" &&
-				basemapStatus === "idle",
-			vietmapBasemap:
-				status === "ready" &&
-				activeBasemap === "vietmap" &&
-				basemap === "vietmap" &&
-				basemapStatus === "idle",
-			pmtilesBuildings: pmtilesStatus === "pmtiles",
-			googleMaps: googleActive,
-		}),
-		...(extraCredits ?? []),
-	];
 
 	return (
 		<div
@@ -1822,14 +1800,6 @@ export function HueMap({
 						: "PMTiles buildings unavailable — using local 6,037 OSM building footprints."}
 				</p>
 			) : null}
-			<p className="hue-map-credits">
-				{attribution.map((link) => (
-					<a key={link.href} href={link.href} target="_blank" rel="noreferrer">
-						{link.label}
-					</a>
-				))}
-				<span className="hue-map-credit-hint">{text.hoverHint}</span>
-			</p>
 		</div>
 	);
 }

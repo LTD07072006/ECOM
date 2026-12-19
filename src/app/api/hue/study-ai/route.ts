@@ -38,10 +38,17 @@ export function POST(request: Request) {
 					"Cần một câu hỏi hợp lệ (tối đa 500 ký tự) và phạm vi Huế hợp lệ.",
 					400,
 				);
-			const { identity, allowAi } = await chatPermissions(request);
+			const { identity, allowAi } = await chatPermissions(request).catch(
+				() => ({
+					identity: null,
+					allowAi: false,
+				}),
+			);
 			const access =
 				allowAi && parsed.data.consent
-					? await chatAccess(identity === null)
+					? await chatAccess(identity === null).catch(
+							() => "unavailable" as const,
+						)
 					: "unavailable";
 			const layers = await publishedStudyData().catch(() => null);
 			if (!layers) return error("Missing Huế layers.", 503);
@@ -57,8 +64,10 @@ export function POST(request: Request) {
 					return error("Unknown public point.", 400);
 				centers.push(p);
 			}
+			const { redactedKinds, ...studyRequest } = parsed.data;
 			const data = await answerStudyQuestion({
-				request: { ...parsed.data, scope: { ...parsed.data.scope, centers } },
+				request: { ...studyRequest, scope: { ...studyRequest.scope, centers } },
+				redactedKinds,
 				allowAi: access !== "unavailable",
 				anonymous: identity === null,
 				signal: request.signal,
@@ -74,6 +83,6 @@ export function POST(request: Request) {
 				},
 			);
 		},
-		true,
+		{ privateResponse: true, allowLocalQuotaFallback: true },
 	);
 }

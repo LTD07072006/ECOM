@@ -78,13 +78,13 @@ describe("#37 · the frame is final before the canvas is drawn", () => {
 	});
 
 	test("the first paint already holds the desktop size it settles on", () => {
-		// 2.1875rem header + 2.5rem hero = 4.6875rem of chrome at ≥64rem, so the
-		// stylesheet figure and the measured one are the same 75 px and the frame
-		// never moves: 768 − 75 + 22 = 715 px.
-		expect(stageRows()).toContain("100dvh - var(--hue-stage-top, 4.6875rem)");
-		expect(4.6875 * 16).toBe(75);
-		expect(768 - 75 + 1.375 * 16).toBe(715);
-		expect(720 - 75 + 1.375 * 16).toBe(667);
+		// 3.3125rem (53 px) unified header + 2.5rem (40 px) hero = 5.8125rem (93 px)
+		// of chrome at desktop, so the stylesheet figure and the measured one are the
+		// same 93 px and the frame never moves: 768 − 93 + 22 = 697 px.
+		expect(stageRows()).toContain("100dvh - var(--hue-stage-top, 5.8125rem)");
+		expect(5.8125 * 16).toBe(93);
+		expect(768 - 93 + 1.375 * 16).toBe(697);
+		expect(720 - 93 + 1.375 * 16).toBe(649);
 	});
 
 	test("tablet and phone keep their own measured floor", () => {

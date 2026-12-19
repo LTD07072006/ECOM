@@ -170,10 +170,7 @@ describe("SSR safety and zero Google billing wiring on /hue/fieldwork", () => {
 		expect(html).toContain('data-map-engine="leaflet"');
 		expect(html).toContain('data-map-basemap="osm"');
 		expect(html).toContain('data-basemap-status="loading"');
-		expect(html).toContain("hue-map-credits");
-		expect(html).toContain(
-			"Leaflet · OpenStreetMap · Esri · GPS · Google Maps URL",
-		);
+		expect(html).not.toContain("hue-map-credits");
 		expect(html).toContain("Định vị GPS");
 	});
 

@@ -300,8 +300,29 @@
 	background: var(--lane-teal-tint);
 }
 
+.hue-help-icon {
+	display: inline-flex;
+	align-items: center;
+	color: var(--lane-ink-3);
+}
+
+.hue-share-input {
+	inline-size: 100%;
+	min-block-size: 2rem;
+	margin-top: 0.375rem;
+	padding: 0.25rem 0.5rem;
+	font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+	font-size: 0.7188rem;
+	font-variant-numeric: tabular-nums;
+	color: var(--lane-ink-2);
+	background: var(--lane-surface);
+	border: 1px solid var(--lane-rule-strong);
+	border-radius: 6px;
+}
+
 .hue-rail-fold-glyph {
-	font-size: 0.875rem;
+	display: inline-flex;
+	align-items: center;
 	line-height: 1;
 }
 
@@ -364,14 +385,19 @@
 }
 
 .hue-fold > .hue-fold-summary::after {
-	content: "▾";
-	color: var(--lane-ink-3);
-	font-size: 0.75rem;
+	content: "";
+	flex: none;
+	inline-size: 0.4375rem;
+	block-size: 0.4375rem;
+	margin-inline-end: 0.125rem;
+	border-inline-end: 1.5px solid var(--lane-ink-3);
+	border-block-end: 1.5px solid var(--lane-ink-3);
+	transform: rotate(45deg);
 	transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 .hue-fold[open] > .hue-fold-summary::after {
-	transform: rotate(180deg);
+	transform: rotate(-135deg);
 }
 
 .hue-fold-body {
@@ -1220,15 +1246,18 @@
 		padding-inline: 0.5rem;
 	}
 
-	/* One 40 px row above the canvas: short title, four figures, three modes and
-	   the jump. The lede moved down to the sources it explains. */
+	/* One 40 px row above the canvas on wide desktops; wraps cleanly between
+	   1024px and 1200px so mode controls and jump link are never clipped. */
 	.hue-hero {
 		margin-block-end: 0;
-		padding-block-end: 0;
-		flex-wrap: nowrap;
+		padding-block: 0.25rem;
+		flex-wrap: wrap;
 		min-block-size: 2.5rem;
 		gap: 0.25rem 0.5rem;
-		overflow: hidden;
+	}
+
+	.hue-hero .hue-field-nav {
+		flex-wrap: wrap;
 	}
 
 	.hue-hero h1 {
@@ -1302,13 +1331,13 @@
 			);
 	}
 
-	/* The map-first row pays 35 px of compact header plus its 40 px hero row, so
+	/* The map-first row pays 53 px of unified header plus its 40 px hero row, so
 	   the stylesheet figure is the size the measurement settles on and the first
 	   paint never moves the frame under the canvas. */
 	.hue-layout[data-field="false"] .hue-stage {
 		grid-template-rows: max(
 				33.5rem,
-				calc(100dvh - var(--hue-stage-top, 4.6875rem) + 1.375rem)
+				calc(100dvh - var(--hue-stage-top, 5.8125rem) + 1.375rem)
 			);
 	}
 
@@ -1351,7 +1380,9 @@
 		max-inline-size: calc(100% - 17rem);
 	}
 	.hue-stage:has(.hue-detail[data-filled="true"]) .hue-map-mode-thumb {
-		block-size: 0.75rem;
+		block-size: 1rem;
+		min-block-size: 1rem;
+		flex-shrink: 0;
 	}
 	.hue-detail-head {
 		grid-template-columns: 3rem 1fr;
@@ -1547,16 +1578,23 @@
 	}
 
 	/* A phone frame stacks its three overlays: the chip row keeps one row at the
-	   top, the basemap strip sits above the coordinate pill, and the pill holds
-	   the bottom-right corner. Every one of them is a 44 px target. */
+	   top, the basemap strip sits above the wrapped coordinate pill, and every
+	   target stays comfortably tappable without clipping. */
 	.hue-stage {
-		--hue-map-modes-lift: 3.5rem;
+		--hue-map-modes-lift: 5.75rem;
 	}
 	.hue-map-first .hue-story-tour-start {
 		min-block-size: 2.75rem;
 	}
 	.hue-stage .hue-readout {
-		gap: 0.1875rem;
+		inset-inline: 3rem 0.5rem;
+		flex-wrap: wrap;
+		justify-content: flex-start;
+		gap: 0.25rem 0.375rem;
+		max-inline-size: calc(100% - 3.5rem);
+		overflow: visible;
+		padding: 0.25rem 0.375rem 0.25rem 0.5rem;
+		border-radius: 12px;
 	}
 	.hue-stage .hue-readout:has([aria-pressed="true"]) .hue-readout-source {
 		display: none;
@@ -1570,12 +1608,14 @@
 		display: none;
 	}
 	.hue-stage .hue-tools button {
-		min-height: 2.75rem;
-		min-width: 2.75rem;
-		padding-inline: 0.25rem;
+		min-height: 2.25rem;
+		min-width: 2.25rem;
+		block-size: auto;
+		padding: 0.25rem 0.4375rem;
+		font-size: 0.7188rem;
+		line-height: 1.2;
 	}
 	.hue-readout {
-		padding: 0.0625rem 0.0625rem 0.0625rem 0.5rem;
 		font-size: 0.6875rem;
 	}
 
@@ -1584,20 +1624,18 @@
 	}
 
 	.hue-readout-copy {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
 		min-block-size: 2.75rem;
 		min-inline-size: 2.75rem;
-		padding: 0;
-	}
-
-	.hue-stage .hue-readout {
-		flex-wrap: nowrap;
-		max-inline-size: calc(100% - 6.75rem);
-		overflow-x: auto;
-		scrollbar-width: none;
+		padding-inline: 0.5rem;
 	}
 
 	.hue-readout-copy-geojson {
-		display: none;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
 	}
 }
 
@@ -1878,10 +1916,136 @@
 
 @media (max-width: 48rem) {
 	.hue-map-first .hue-tools {
-		max-inline-size: calc(100% - 1rem);
+		inset-inline: 0.5rem;
+		flex-wrap: wrap;
+		justify-content: flex-start;
+		max-inline-size: none;
+		gap: 0.25rem;
 	}
 
 	.hue-map-first .hue-tools:has(.hue-vietmap-purpose-pill) {
 		flex-wrap: wrap;
+	}
+}
+
+/* Below-map analytics container, control bar and 12-column desktop grid. */
+.hue-analytics-shell {
+	max-inline-size: 100rem;
+	margin-inline: auto;
+	margin-block-start: 1rem;
+	padding-inline: clamp(0.75rem, 2vw, 1.5rem);
+	scroll-margin-block-start: calc(var(--hue-header-offset, 5rem) + 0.5rem);
+}
+
+.hue-analytics-toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.625rem 1rem;
+	padding: 0.75rem 1rem;
+	margin-block-end: 1.25rem;
+	background: var(--lane-card);
+	border: 1px solid var(--lane-rule);
+	border-radius: var(--lane-radius);
+}
+
+.hue-analytics-toolbar-title {
+	margin: 0;
+	font-size: clamp(1rem, 1.4vw, 1.125rem);
+	font-weight: 700;
+	letter-spacing: -0.015em;
+	color: var(--lane-ink);
+}
+
+.hue-analytics-filter-group {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.375rem 0.625rem;
+	min-inline-size: 0;
+	max-inline-size: 100%;
+}
+
+.hue-analytics-filter-label {
+	font-size: 0.7813rem;
+	font-weight: 600;
+	color: var(--lane-ink-2);
+	white-space: nowrap;
+}
+
+.hue-section-select {
+	min-block-size: 2.25rem;
+	inline-size: 100%;
+	min-inline-size: 0;
+	max-inline-size: min(26rem, 100%);
+	padding: 0.25rem 0.75rem;
+	border: 1px solid var(--lane-rule-strong);
+	border-radius: 8px;
+	background: var(--lane-surface);
+	color: var(--lane-ink);
+	font: inherit;
+	font-size: 0.8125rem;
+	font-weight: 500;
+	cursor: pointer;
+}
+
+.hue-section-select:hover {
+	border-color: var(--lane-teal);
+}
+
+.hue-analytics-grid {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 1.25rem;
+	min-inline-size: 0;
+}
+
+.hue-grid-full,
+.hue-grid-half {
+	min-inline-size: 0;
+}
+
+/* Normalize section outer margins and surface chrome inside the unified grid. */
+.hue-analytics-grid
+:is(
+	.hue-scope-stats,
+	.hue-deck,
+	.hue-survey,
+	.hue-compare,
+	.hue-point-table,
+	.hue-score,
+	.hue-legal
+) {
+	max-inline-size: 100%;
+	margin: 0;
+}
+
+.hue-analytics-grid .hue-market {
+	max-inline-size: 100%;
+	margin: 0;
+	padding: 0.875rem clamp(0.75rem, 1.6vw, 1.25rem) 1rem;
+	background: var(--lane-card);
+	border: 1px solid var(--hue-rule);
+	border-radius: var(--lane-radius);
+}
+
+.hue-analytics-grid .hue-market :is(.hue-market-group, .hue-market-panel) {
+	background: var(--lane-surface);
+	border-color: var(--hue-rule);
+}
+
+@media (min-width: 72rem) {
+	.hue-analytics-grid {
+		grid-template-columns: repeat(12, minmax(0, 1fr));
+		align-items: start;
+	}
+
+	.hue-grid-full {
+		grid-column: 1 / -1;
+	}
+
+	.hue-grid-half {
+		grid-column: span 6;
 	}
 }

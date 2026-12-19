@@ -277,6 +277,8 @@ const copy = {
 
 		/* P0.1 / P0.2 explainability */
 		whyTitle: "Vì sao có điểm này?",
+		whyExpand: "Mở giải thích điểm số",
+		whyCollapse: "Thu gọn giải thích điểm số",
 		whyHint:
 			"Mọi điểm số đều truy được về giá trị gốc, đơn vị, phạm vi không gian, công thức, cỡ mẫu, phiên bản tham chiếu và đóng góp theo trọng số.",
 		whyAxis: "Trục",
@@ -705,6 +707,8 @@ const copy = {
 
 		/* P0.1 / P0.2 explainability */
 		whyTitle: "Why this score?",
+		whyExpand: "Expand score explanation",
+		whyCollapse: "Collapse score explanation",
 		whyHint:
 			"Every score traces back to its raw value, unit, spatial scope, formula, sample size, reference version, unrounded rank, and weighted contribution.",
 		whyAxis: "Axis",
@@ -2408,7 +2412,7 @@ export function Compare({
 							aria-pressed={picking}
 							onClick={() => setPicking((on) => !on)}
 						>
-							{picking ? text.stopPick : text.startPick}
+							{text.startPick}
 						</button>
 						<button
 							type="button"
@@ -3082,6 +3086,8 @@ export function Compare({
 								type="button"
 								className="study-compare-noprint"
 								aria-expanded={whyExpanded}
+								aria-controls="compare-why-body"
+								aria-label={whyExpanded ? text.whyCollapse : text.whyExpand}
 								onClick={() => setWhyExpanded((open) => !open)}
 							>
 								{whyExpanded ? "−" : "+"}
@@ -3100,210 +3106,209 @@ export function Compare({
 							{SITE_REFERENCE_UNIT_DESCRIPTION[locale]}
 						</p>
 
-						{whyExpanded ? (
-							<div className="study-compare-why-body">
-								{analysis.sites.length > 0 ? (
-									<div className="study-table">
-										<table>
-											<thead>
-												<tr>
-													<th scope="col">{text.site}</th>
-													<th scope="col">{text.whyAxis}</th>
-													<th scope="col">{text.whyRaw}</th>
-													<th scope="col">{text.whyScope}</th>
-													<th scope="col">{text.whySample}</th>
-													<th scope="col">{text.whyPercentile}</th>
-													<th scope="col">{text.whyContribution}</th>
-												</tr>
-											</thead>
-											<tbody>
-												{analysis.sites.flatMap((site) =>
-													(["demand", "competition", "access"] as const).map(
-														(axis: PillarKey) => {
-															const ex = site.scoreResult.pillarExplain[axis];
-															return (
-																<tr key={`why-${site.letter}-${axis}`}>
-																	<th scope="row">
-																		{site.letter} · {site.name}
-																	</th>
-																	<td>{ex.label[locale]}</td>
-																	<td>
-																		{axis === "demand" ? (
-																			<>
-																				<div>
-																					{text.demandPopLabel}:{" "}
-																					{site.scoreResult.residentProxy
-																						.value !== null
-																						? `${number(site.scoreResult.residentProxy.value, 0)} ${text.demandPopUnit}`
-																						: "—"}
-																					{site.scoreResult.residentProxy
-																						.weightedDensityPerKm2 !== null
-																						? ` (${number(site.scoreResult.residentProxy.weightedDensityPerKm2, 0)}/km²)`
-																						: ""}
-																				</div>
-																				<div>
-																					{text.demandSitesLabel}:{" "}
-																					{site.scoreResult.activityAttractors
-																						.companies !== null
-																						? `${number(site.scoreResult.activityAttractors.companies, 0)} ${text.demandSitesUnit}`
-																						: "—"}
-																					{site.scoreResult.activityAttractors
-																						.companyPoints !== null &&
-																					site.scoreResult.activityAttractors
-																						.establishments !== null
-																						? ` (OSM ${number(site.scoreResult.activityAttractors.companyPoints, 0)} + Overture ${number(site.scoreResult.activityAttractors.establishments, 0)}${
-																								(
-																									site.scoreResult
-																										.activityAttractors
-																										.reviewCompanies ?? 0
-																								) > 0
-																									? `, ${fill(
-																											text.demandReviewExcluded,
-																											{
-																												count: number(
-																													site.scoreResult
-																														.activityAttractors
-																														.reviewCompanies,
-																												),
-																											},
-																										)}`
-																									: ""
-																							})`
-																						: ""}
-																				</div>
-																				<small>
-																					{ex.rawValue !== null
-																						? `${number(ex.rawValue, 1)} · `
-																						: ""}
-																					{fill(text.demandMeta, {
-																						formula: ex.formulaVersion,
-																						refSize: number(ex.referenceSize),
-																						weight: number(ex.weight),
-																					})}
-																				</small>
-																			</>
-																		) : ex.rawValue !== null ? (
-																			`${number(ex.rawValue, 1)} (${ex.unit})`
-																		) : (
-																			`${ex.status} (${ex.statusReason ?? "—"})`
-																		)}
-																	</td>
-																	<td>
-																		{ex.spatialScope}
-																		<br />
-																		<small>{ex.formula}</small>
-																	</td>
-																	<td>
-																		n={number(ex.sampleSize)} · ref=
-																		{number(ex.referenceSize)} (
-																		{ex.referenceVersion})
-																	</td>
-																	<td>
-																		{ex.percentileRaw !== null
-																			? `${number(ex.percentileRaw, 2)} / ${number(ex.percentileDisplay, 1)}`
-																			: "—"}
-																	</td>
-																	<td>
-																		{ex.weightedContributionRaw !== null
-																			? `${number(ex.weightedContributionRaw, 2)} (${number(ex.weight)}%)`
-																			: `— (${number(ex.weight)}%)`}
-																	</td>
-																</tr>
-															);
-														},
-													),
-												)}
-											</tbody>
-										</table>
-									</div>
-								) : (
-									<p className="hue-hint">{text.addSecond}</p>
-								)}
-
-								<p className="hue-hint">{text.whyInvertedNote}</p>
-								<p className="hue-hint">
-									<strong>{text.percentileCaveat}</strong>
-								</p>
-
-								{/* Shared vs differing ward shares */}
-								<div className="study-compare-ward-box">
-									<h3>{text.whyWardComparisonTitle}</h3>
-									<p className="hue-hint">{text.whySharedWardsHint}</p>
-									<p className="study-compare-shared-wards">
-										<strong>{text.whySharedWards}:</strong>{" "}
-										{sharedWards.length > 0
-											? sharedWards
-													.map(
-														(w) =>
-															`${w.name} (${w.code}) [${w.sites.join("/")}]`,
-													)
-													.join(" · ")
-											: text.whySharedWardsNone}
-									</p>
-									<ul className="study-compare-ward-list">
-										{analysis.sites.map((site) => (
-											<li key={`ward-shares-${site.letter}`}>
-												<strong>
-													{site.letter} · {site.name}
-												</strong>{" "}
-												<span className="hue-hint">
-													({competitorRowLabel}:{" "}
-													{count(site.scoreResult.countedCompetitorCount)} /{" "}
-													{fill(text.whyBroadGroupRef, {
-														group: analysis.broadGroupLabel[locale],
-														count: count(site.scoreResult.broadGroupCount),
-													})}
-													{site.scoreResult.excludedAnchorIds.length > 0
-														? ` · ${fill(text.whyAnchorExcludedStatus, {
-																excluded: number(
-																	site.scoreResult.excludedAnchorIds.length,
-																),
-																matched: number(
-																	site.scoreResult.matchedPoiCount,
-																),
-																counted: number(
-																	site.scoreResult.countedCompetitorCount,
-																),
-															})}`
-														: ""}
-													)
-												</span>
-												{site.scoreResult.wardShares.length > 0 ? (
-													<ul>
-														{site.scoreResult.wardShares.map((ws) => (
-															<li key={`${site.letter}-${ws.code}`}>
-																{fill(text.whyWardShareLine, {
-																	name: ws.name,
-																	code: ws.code,
-																	share: number(ws.share * 100, 1),
-																	density: number(ws.densityPerKm2, 0),
-																})}
-															</li>
-														))}
-														{site.scoreResult.outsideShare > 0 ? (
-															<li>
-																{fill(text.whyOutsideShare, {
-																	share: number(
-																		site.scoreResult.outsideShare * 100,
-																		1,
-																	),
-																})}
-															</li>
-														) : null}
-													</ul>
-												) : (
-													<span> — {site.scoreResult.wardName || "—"}</span>
-												)}
-											</li>
-										))}
-									</ul>
-									<p className="hue-hint">
-										{UNIFORM_DISTRIBUTION_NOTE[locale]}{" "}
-										{WATER_OVERLAP_NOTE[locale]} {ROAD_DISTANCE_NOTE[locale]}
-									</p>
+						<div
+							id="compare-why-body"
+							className="study-compare-why-body"
+							hidden={!whyExpanded}
+						>
+							{analysis.sites.length > 0 ? (
+								<div className="study-table">
+									<table>
+										<thead>
+											<tr>
+												<th scope="col">{text.site}</th>
+												<th scope="col">{text.whyAxis}</th>
+												<th scope="col">{text.whyRaw}</th>
+												<th scope="col">{text.whyScope}</th>
+												<th scope="col">{text.whySample}</th>
+												<th scope="col">{text.whyPercentile}</th>
+												<th scope="col">{text.whyContribution}</th>
+											</tr>
+										</thead>
+										<tbody>
+											{analysis.sites.flatMap((site) =>
+												(["demand", "competition", "access"] as const).map(
+													(axis: PillarKey) => {
+														const ex = site.scoreResult.pillarExplain[axis];
+														return (
+															<tr key={`why-${site.letter}-${axis}`}>
+																<th scope="row">
+																	{site.letter} · {site.name}
+																</th>
+																<td>{ex.label[locale]}</td>
+																<td>
+																	{axis === "demand" ? (
+																		<>
+																			<div>
+																				{text.demandPopLabel}:{" "}
+																				{site.scoreResult.residentProxy
+																					.value !== null
+																					? `${number(site.scoreResult.residentProxy.value, 0)} ${text.demandPopUnit}`
+																					: "—"}
+																				{site.scoreResult.residentProxy
+																					.weightedDensityPerKm2 !== null
+																					? ` (${number(site.scoreResult.residentProxy.weightedDensityPerKm2, 0)}/km²)`
+																					: ""}
+																			</div>
+																			<div>
+																				{text.demandSitesLabel}:{" "}
+																				{site.scoreResult.activityAttractors
+																					.companies !== null
+																					? `${number(site.scoreResult.activityAttractors.companies, 0)} ${text.demandSitesUnit}`
+																					: "—"}
+																				{site.scoreResult.activityAttractors
+																					.companyPoints !== null &&
+																				site.scoreResult.activityAttractors
+																					.establishments !== null
+																					? ` (OSM ${number(site.scoreResult.activityAttractors.companyPoints, 0)} + Overture ${number(site.scoreResult.activityAttractors.establishments, 0)}${
+																							(
+																								site.scoreResult
+																									.activityAttractors
+																									.reviewCompanies ?? 0
+																							) > 0
+																								? `, ${fill(
+																										text.demandReviewExcluded,
+																										{
+																											count: number(
+																												site.scoreResult
+																													.activityAttractors
+																													.reviewCompanies,
+																											),
+																										},
+																									)}`
+																								: ""
+																						})`
+																					: ""}
+																			</div>
+																			<small>
+																				{ex.rawValue !== null
+																					? `${number(ex.rawValue, 1)} · `
+																					: ""}
+																				{fill(text.demandMeta, {
+																					formula: ex.formulaVersion,
+																					refSize: number(ex.referenceSize),
+																					weight: number(ex.weight),
+																				})}
+																			</small>
+																		</>
+																	) : ex.rawValue !== null ? (
+																		`${number(ex.rawValue, 1)} (${ex.unit})`
+																	) : (
+																		`${ex.status} (${ex.statusReason ?? "—"})`
+																	)}
+																</td>
+																<td>
+																	{ex.spatialScope}
+																	<br />
+																	<small>{ex.formula}</small>
+																</td>
+																<td>
+																	n={number(ex.sampleSize)} · ref=
+																	{number(ex.referenceSize)} (
+																	{ex.referenceVersion})
+																</td>
+																<td>
+																	{ex.percentileRaw !== null
+																		? `${number(ex.percentileRaw, 2)} / ${number(ex.percentileDisplay, 1)}`
+																		: "—"}
+																</td>
+																<td>
+																	{ex.weightedContributionRaw !== null
+																		? `${number(ex.weightedContributionRaw, 2)} (${number(ex.weight)}%)`
+																		: `— (${number(ex.weight)}%)`}
+																</td>
+															</tr>
+														);
+													},
+												),
+											)}
+										</tbody>
+									</table>
 								</div>
+							) : (
+								<p className="hue-hint">{text.addSecond}</p>
+							)}
+
+							<p className="hue-hint">{text.whyInvertedNote}</p>
+							<p className="hue-hint">
+								<strong>{text.percentileCaveat}</strong>
+							</p>
+
+							{/* Shared vs differing ward shares */}
+							<div className="study-compare-ward-box">
+								<h3>{text.whyWardComparisonTitle}</h3>
+								<p className="hue-hint">{text.whySharedWardsHint}</p>
+								<p className="study-compare-shared-wards">
+									<strong>{text.whySharedWards}:</strong>{" "}
+									{sharedWards.length > 0
+										? sharedWards
+												.map(
+													(w) => `${w.name} (${w.code}) [${w.sites.join("/")}]`,
+												)
+												.join(" · ")
+										: text.whySharedWardsNone}
+								</p>
+								<ul className="study-compare-ward-list">
+									{analysis.sites.map((site) => (
+										<li key={`ward-shares-${site.letter}`}>
+											<strong>
+												{site.letter} · {site.name}
+											</strong>{" "}
+											<span className="hue-hint">
+												({competitorRowLabel}:{" "}
+												{count(site.scoreResult.countedCompetitorCount)} /{" "}
+												{fill(text.whyBroadGroupRef, {
+													group: analysis.broadGroupLabel[locale],
+													count: count(site.scoreResult.broadGroupCount),
+												})}
+												{site.scoreResult.excludedAnchorIds.length > 0
+													? ` · ${fill(text.whyAnchorExcludedStatus, {
+															excluded: number(
+																site.scoreResult.excludedAnchorIds.length,
+															),
+															matched: number(site.scoreResult.matchedPoiCount),
+															counted: number(
+																site.scoreResult.countedCompetitorCount,
+															),
+														})}`
+													: ""}
+												)
+											</span>
+											{site.scoreResult.wardShares.length > 0 ? (
+												<ul>
+													{site.scoreResult.wardShares.map((ws) => (
+														<li key={`${site.letter}-${ws.code}`}>
+															{fill(text.whyWardShareLine, {
+																name: ws.name,
+																code: ws.code,
+																share: number(ws.share * 100, 1),
+																density: number(ws.densityPerKm2, 0),
+															})}
+														</li>
+													))}
+													{site.scoreResult.outsideShare > 0 ? (
+														<li>
+															{fill(text.whyOutsideShare, {
+																share: number(
+																	site.scoreResult.outsideShare * 100,
+																	1,
+																),
+															})}
+														</li>
+													) : null}
+												</ul>
+											) : (
+												<span> — {site.scoreResult.wardName || "—"}</span>
+											)}
+										</li>
+									))}
+								</ul>
+								<p className="hue-hint">
+									{UNIFORM_DISTRIBUTION_NOTE[locale]}{" "}
+									{WATER_OVERLAP_NOTE[locale]} {ROAD_DISTANCE_NOTE[locale]}
+								</p>
 							</div>
-						) : null}
+						</div>
 					</section>
 
 					{/* P1.1 4x5 Sensitivity Matrix */}
@@ -3504,72 +3509,74 @@ export function Compare({
 						<p className="hue-hint">
 							<strong>{text.percentileCaveat}</strong>
 						</p>
-						<fieldset className="study-compare-fieldset">
-							<legend>{text.weights}</legend>
-							<div className="study-compare-weights">
-								{(
-									[
-										["demand", text.demand],
-										["competition", text.competitionShort],
-										["access", text.access],
-									] as const
-								).map(([pillar, label]) => (
-									<label className="study-compare-field" key={pillar}>
-										<span>{label}</span>
-										<input
-											type="number"
-											min={0}
-											max={100}
-											step={5}
-											value={
-												weightsDraft
-													? weightsDraft[pillar]
-													: String(weights[pillar])
-											}
-											onChange={(event) => {
-												const val = event.target.value;
-												setWeightsDraft({
-													demand:
-														pillar === "demand"
-															? val
-															: (weightsDraft?.demand ??
-																String(weights.demand)),
-													competition:
-														pillar === "competition"
-															? val
-															: (weightsDraft?.competition ??
-																String(weights.competition)),
-													access:
-														pillar === "access"
-															? val
-															: (weightsDraft?.access ??
-																String(weights.access)),
-												});
-											}}
-										/>
-									</label>
-								))}
-							</div>
-							<p className="hue-hint">
-								{analysis.weightsValid
-									? text.weightsSum
-									: text.weightsInvalidWarning}
-							</p>
-						</fieldset>
+						<div className="study-compare-market-grid">
+							<fieldset className="study-compare-fieldset">
+								<legend>{text.weights}</legend>
+								<div className="study-compare-weights">
+									{(
+										[
+											["demand", text.demand],
+											["competition", text.competitionShort],
+											["access", text.access],
+										] as const
+									).map(([pillar, label]) => (
+										<label className="study-compare-field" key={pillar}>
+											<span>{label}</span>
+											<input
+												type="number"
+												min={0}
+												max={100}
+												step={5}
+												value={
+													weightsDraft
+														? weightsDraft[pillar]
+														: String(weights[pillar])
+												}
+												onChange={(event) => {
+													const val = event.target.value;
+													setWeightsDraft({
+														demand:
+															pillar === "demand"
+																? val
+																: (weightsDraft?.demand ??
+																	String(weights.demand)),
+														competition:
+															pillar === "competition"
+																? val
+																: (weightsDraft?.competition ??
+																	String(weights.competition)),
+														access:
+															pillar === "access"
+																? val
+																: (weightsDraft?.access ??
+																	String(weights.access)),
+													});
+												}}
+											/>
+										</label>
+									))}
+								</div>
+								<p className="hue-hint">
+									{analysis.weightsValid
+										? text.weightsSum
+										: text.weightsInvalidWarning}
+								</p>
+							</fieldset>
 
-						{!data.roads ? (
-							<div className="study-compare-gate">
-								<p>{text.roadsGate}</p>
-								<button type="button" onClick={loadRoads}>
-									{text.roadsGateAction}
-								</button>
-							</div>
-						) : radarResults ? (
-							<SiteRadarChart
-								results={radarResults}
-								industry={scope.industry}
-							/>
-						) : null}
+							{!data.roads ? (
+								<div className="study-compare-gate">
+									<p>{text.roadsGate}</p>
+									<button type="button" onClick={loadRoads}>
+										{text.roadsGateAction}
+									</button>
+								</div>
+							) : radarResults ? (
+								<SiteRadarChart
+									results={radarResults}
+									industry={scope.industry}
+								/>
+							) : null}
+						</div>
 					</section>
 
 					<section

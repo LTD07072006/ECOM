@@ -143,6 +143,47 @@ test("Huế does not mount or call the chat assistant", async ({ page }) => {
 	expect(requests).toEqual([]);
 });
 
+test("Huế AI drawer opens from launcher or hue:open-ai and answers via grounded rules", async ({
+	page,
+}) => {
+	await page
+		.context()
+		.addCookies([{ name: "ecom_locale", value: "vi", url: base }]);
+	await page.goto(`${base}/hue`);
+	await expect(page.locator(".hue-scope-stats")).toContainText(/30[.,]444/, {
+		timeout: 30000,
+	});
+	const launcher = page.getByTestId("hue-ai-launcher");
+	await expect(launcher).toBeVisible();
+	await launcher.click();
+	const drawer = page.locator("#hue-ai-drawer");
+	await expect(drawer).toBeVisible();
+	await expect(drawer.locator("#study-ai-question")).toBeFocused();
+	await drawer
+		.locator("#study-ai-question")
+		.fill("Phạm vi đang chọn có bao nhiêu POI?");
+	const pending = page.waitForResponse((r) =>
+		r.url().endsWith("/api/hue/study-ai"),
+	);
+	await drawer.locator(".study-ai-form button").click();
+	const result = await pending;
+	expect(result.status()).toBe(200);
+	const payload = result.request().postDataJSON();
+	expect(payload.page).toBe("map");
+	expect(payload.consent).toBe(false);
+	expect((await result.json()).data.aiUsed).toBe(false);
+	await expect(
+		drawer.locator('.study-ai-live[aria-live="polite"] .study-ai-text'),
+	).toBeVisible();
+	await page.keyboard.press("Escape");
+	await expect(drawer).toBeHidden();
+	await expect(launcher).toBeVisible();
+	await page.evaluate(() =>
+		window.dispatchEvent(new CustomEvent("hue:open-ai")),
+	);
+	await expect(drawer).toBeVisible();
+});
+
 test("Huế compares three centres, sectors, gaps and a map pin offline", async ({
 	page,
 }) => {
