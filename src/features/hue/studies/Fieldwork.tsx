@@ -795,7 +795,8 @@ export function Fieldwork({
 				setMapFocus(firstSite.coordinates);
 				setNudgeHistory([]);
 			}
-		} else if (typeof window !== "undefined" && window.location.search) {
+		}
+		if (typeof window !== "undefined" && window.location.search) {
 			setUrlRecoverySearch(window.location.search);
 		}
 		setStops(initialStops);
@@ -1058,7 +1059,7 @@ export function Fieldwork({
 		const applied = applyFieldworkImport(stops, importPreview, mode, options);
 		if (mode === "new-session") {
 			if (applied.archivedStops?.length) {
-				archiveFieldworkSession(applied.archivedStops, importPreview.handoff);
+				archiveFieldworkSession(applied.archivedStops);
 			}
 			for (const url of photoUrls.current) URL.revokeObjectURL(url);
 			photoUrls.current = [];
@@ -1145,6 +1146,14 @@ export function Fieldwork({
 		if (!legacyDuplicateGroups.length) return;
 		const merged = mergeLegacyDuplicateStops(stops, legacyDuplicateGroups);
 		remapStopState(merged.idMap);
+		setCompareHandoff((current) => {
+			if (!current?.preferredSiteId) return current;
+			const nextPreferredId = merged.idMap[current.preferredSiteId];
+			if (!nextPreferredId || nextPreferredId === current.preferredSiteId) {
+				return current;
+			}
+			return { ...current, preferredSiteId: nextPreferredId };
+		});
 		commitStops(merged.stops);
 	};
 

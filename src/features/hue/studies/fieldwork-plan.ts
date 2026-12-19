@@ -2332,7 +2332,12 @@ export function archiveFieldworkSession(
 	const sampleAttrs = stops.find((stop) => stop.mapAttributes)?.mapAttributes;
 	const industry = sampleAttrs?.industry ?? context?.industry;
 	const radiusKm = sampleAttrs?.radiusKm ?? context?.radiusKm;
-	const wards = sanitizeWards(context?.wards);
+	const stopWards = sanitizeWards(
+		stops
+			.map((stop) => stop.mapAttributes?.ward)
+			.filter((ward): ward is string => typeof ward === "string"),
+	);
+	const wards = stopWards.length ? stopWards : sanitizeWards(context?.wards);
 	const entry: ArchivedFieldworkSession = {
 		id: `session-${Date.now()}-${existing.length + 1}`,
 		archivedAt,

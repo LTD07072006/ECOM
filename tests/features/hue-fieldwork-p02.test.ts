@@ -628,6 +628,9 @@ describe("P0.2 · unified stop identity, conflict handling & zero-write preview"
 		expect(archived).toBe(true);
 		const sessions = readArchivedFieldworkSessions(storage);
 		expect(sessions).toHaveLength(1);
+		expect(sessions[0]?.industry).toBe("restaurant");
+		expect(sessions[0]?.radiusKm).toBe(1);
+		expect(sessions[0]?.wards).toEqual(["19789"]);
 		expect(sessions[0]?.stops[0]?.notes).toBe("Khảo sát nhà hàng 1km");
 		expect(storage.getItem(fieldworkSessionsKey)).not.toBeNull();
 		expect(storage.getItem(fieldPlanKey)).toBeNull();

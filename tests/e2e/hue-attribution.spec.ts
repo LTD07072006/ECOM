@@ -22,6 +22,7 @@ async function assertAttributionVisible(
 ) {
 	await expect(page.locator(".hue-map-credits"), contextLabel).toHaveCount(0);
 	await expect(attribution, contextLabel).toBeVisible({ timeout: 25_000 });
+	await attribution.scrollIntoViewIfNeeded();
 
 	const insideDetails = await attribution.evaluate((el) =>
 		Boolean(el.closest("details")),
@@ -35,21 +36,42 @@ async function assertAttributionVisible(
 	expect(box?.width ?? 0, `${contextLabel}: width > 0`).toBeGreaterThan(20);
 	expect(box?.height ?? 0, `${contextLabel}: height > 0`).toBeGreaterThan(12);
 
-	const vp = page.viewportSize();
-	if (vp && box) {
-		expect(box.x, `${contextLabel}: left in viewport`).toBeGreaterThanOrEqual(
-			0,
+	const frameCheck = await attribution.evaluate((el) => {
+		const rect = el.getBoundingClientRect();
+		const host = el.closest(
+			".hue-map, .study-map, .fieldwork-leaflet-viewport, .ol-compare-viewport",
 		);
-		expect(box.y, `${contextLabel}: top in viewport`).toBeGreaterThanOrEqual(0);
-		expect(
-			box.x + box.width,
-			`${contextLabel}: right in viewport`,
-		).toBeLessThanOrEqual(vp.width + 1);
-		expect(
-			box.y + box.height,
-			`${contextLabel}: bottom in viewport`,
-		).toBeLessThanOrEqual(vp.height + 1);
-	}
+		const hostRect = host?.getBoundingClientRect();
+		return {
+			inViewport:
+				rect.left >= -1 &&
+				rect.top >= -1 &&
+				rect.right <= window.innerWidth + 1 &&
+				rect.bottom <= window.innerHeight + 1,
+			inHost: hostRect
+				? rect.left >= hostRect.left - 1 &&
+					rect.top >= hostRect.top - 1 &&
+					rect.right <= hostRect.right + 1 &&
+					rect.bottom <= hostRect.bottom + 1
+				: true,
+			rect: {
+				left: rect.left,
+				top: rect.top,
+				right: rect.right,
+				bottom: rect.bottom,
+			},
+			vw: window.innerWidth,
+			vh: window.innerHeight,
+		};
+	});
+	expect(
+		frameCheck.inViewport,
+		`${contextLabel}: inside viewport (${JSON.stringify(frameCheck)})`,
+	).toBe(true);
+	expect(
+		frameCheck.inHost,
+		`${contextLabel}: inside map frame (${JSON.stringify(frameCheck)})`,
+	).toBe(true);
 
 	const hrefs = await attribution
 		.locator("a[href]")
@@ -94,6 +116,7 @@ test.describe("P0.3 on-map compact basemap attribution E2E", () => {
 				) {
 					return route.fulfill({
 						status: 200,
+						headers: { "access-control-allow-origin": "*" },
 						contentType: "image/png",
 						body: ONE_BY_ONE_PNG,
 					});
@@ -169,26 +192,29 @@ test.describe("P0.3 on-map compact basemap attribution E2E", () => {
 						`${vp.name} /hue/compare fullscreen`,
 					);
 					await page
-						.getByRole("button", { name: /Thoát toàn màn hình|Exit/i })
+						.getByRole("button", {
+							name: /Thu gọn|Thoát toàn màn hình|Exit/i,
+						})
 						.first()
-						.click()
+						.click({ timeout: 5_000 })
 						.catch(() => {});
 				}
 			}
 
 			// Manual basemap switch to OSM & Satellite with stubbed 1x1 PNG tiles
 			failRemote = false;
-			await page.getByRole("button", { name: /^OSM$/ }).first().click();
+			await olFrame.getByRole("button", { name: /^OSM$/ }).click();
+			await expect(compareAttr).toHaveAttribute("data-basemap", "osm");
 			await assertAttributionVisible(
 				page,
 				compareAttr,
 				["https://www.openstreetmap.org/copyright"],
 				`${vp.name} /hue/compare osm`,
 			);
-			await page
-				.getByRole("button", { name: /Vệ tinh|Satellite/i })
-				.first()
+			await olFrame
+				.getByRole("button", { name: /^Vệ tinh$|^Satellite$/i })
 				.click();
+			await expect(compareAttr).toHaveAttribute("data-basemap", "satellite");
 			await assertAttributionVisible(
 				page,
 				compareAttr,
@@ -229,7 +255,80 @@ test.describe("P0.3 on-map compact basemap attribution E2E", () => {
 				`${vp.name} /hue/fieldwork local`,
 			);
 
+			// 4. /hue/customers and /hue/heritage (StudyMap with .study-engine-badge + .hue-map-modes)
+			for (const routePath of ["/hue/customers", "/hue/heritage"] as const) {
+				await page.goto(`${base}${routePath}`, {
+					waitUntil: "domcontentloaded",
+				});
+				await expect(page.locator(".study-map canvas").first()).toBeVisible({
+					timeout: 30_000,
+				});
+				const studyAttr = page.getByTestId("hue-map-attribution").first();
+				const studyBox = await assertAttributionVisible(
+					page,
+					studyAttr,
+					["https://www.openstreetmap.org/copyright"],
+					`${vp.name} ${routePath}`,
+				);
+				for (const selector of [".study-engine-badge", ".hue-map-modes"]) {
+					const target = page.locator(selector).first();
+					if (await target.isVisible().catch(() => false)) {
+						const targetBox = await target.boundingBox();
+						expect(
+							overlaps(studyBox, targetBox),
+							`${vp.name} ${routePath} attribution overlaps ${selector}`,
+						).toBe(false);
+					}
+				}
+			}
+
 			await context.close();
 		}
+
+		// 5. Narrow phone 320px at 125% root font scale on /hue
+		const narrowContext = await browser.newContext({
+			viewport: { width: 320, height: 640 },
+		});
+		await narrowContext.addCookies([
+			{ name: "ecom_locale", value: "vi", url: base },
+		]);
+		await narrowContext.route("**/*", (route) => {
+			const url = new URL(route.request().url());
+			if (["127.0.0.1", "localhost", "::1"].includes(url.hostname)) {
+				return route.continue();
+			}
+			return route.abort("failed");
+		});
+		const narrowPage = await narrowContext.newPage();
+		await narrowPage.goto(`${base}/hue`, { waitUntil: "domcontentloaded" });
+		await expect(narrowPage.locator(".hue-map canvas").first()).toBeVisible({
+			timeout: 30_000,
+		});
+		await narrowPage.evaluate(() => {
+			document.documentElement.style.fontSize = "125%";
+		});
+		const narrowAttr = narrowPage.getByTestId("hue-map-attribution").first();
+		const narrowBox = await assertAttributionVisible(
+			narrowPage,
+			narrowAttr,
+			["https://www.openstreetmap.org/copyright", "/credits"],
+			"mobile-320-125% /hue",
+		);
+		for (const selector of [
+			".hue-readout",
+			".hue-route-tools",
+			".hue-toolbox > summary",
+			".hue-map-modes",
+		]) {
+			const target = narrowPage.locator(selector).first();
+			if (await target.isVisible().catch(() => false)) {
+				const targetBox = await target.boundingBox();
+				expect(
+					overlaps(narrowBox, targetBox),
+					`mobile-320-125% /hue attribution overlaps ${selector}`,
+				).toBe(false);
+			}
+		}
+		await narrowContext.close();
 	});
 });

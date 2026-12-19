@@ -18,11 +18,12 @@
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
-	pointer-events: auto;
+	pointer-events: none;
 	box-shadow: 0 1px 4px rgb(16 31 43 / 12%);
 }
 
 .hue-map-attribution a {
+	pointer-events: auto;
 	color: #103b52;
 	text-decoration: underline;
 	text-underline-offset: 2px;
@@ -70,7 +71,7 @@
 	position: static;
 	inset: auto;
 	max-inline-size: 100%;
-	pointer-events: auto;
+	pointer-events: none;
 }
 
 .ol-compare-bottom-dock .ol-compare-coords-bar {
@@ -88,8 +89,17 @@
 	z-index: 4;
 }
 
-.study-map:has(.study-engine-badge) .hue-map-attribution {
-	inset-block-end: 2.35rem;
+.study-map:not(.fieldwork-leaflet-frame):not(.ol-compare-map):has(
+		.study-engine-badge
+	):has(.hue-map-attribution) {
+	--hue-map-modes-lift: 4.7rem;
+}
+
+.study-map:not(.fieldwork-leaflet-frame):not(.ol-compare-map):has(
+		.study-engine-badge
+	)
+	.hue-map-attribution {
+	inset-block-end: 2.55rem;
 	inset-inline-end: 0.5rem;
 	z-index: 4;
 }
@@ -117,11 +127,17 @@
 	}
 }
 
-/* Mobile phone: clear wrapped .hue-readout, .hue-map-modes, .hue-toolbox and idle tour button. */
+/* Mobile phone: anchor attribution at bottom-right clear of compact MapLibre logo
+ * and lift .hue-readout above it so attribution never overlaps readout, modes,
+ * toolbox, route tools, or active story tour cards even at 320px × 125% scale. */
 @media (max-width: 40rem) {
 	.hue-stage .hue-map .hue-map-attribution {
-		inset-block-end: 11.75rem;
+		inset-block-end: 0.25rem;
 		inset-inline-end: 0.5rem;
-		max-inline-size: calc(100% - 1rem);
+		max-inline-size: calc(100% - 3rem);
+	}
+
+	.hue-stage:has(.hue-map-attribution) .hue-readout {
+		inset-block-end: 2.5rem;
 	}
 }

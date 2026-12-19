@@ -203,10 +203,13 @@ describe("P1.1 · mobile VIETMAP HUD flex flow & breakpoint alignment", () => {
 		expect(block(phone, ".hue-search-chips {")).toContain("flex-wrap: nowrap;");
 	});
 
-	test("customers.css uses the shared in-flow study.css toolbar instead of position: absolute", () => {
-		expect(customers).not.toContain(
-			".hue-customers-grid .study-map .hue-tools",
+	test("customers.css preserves the QA-06 floating toolbar so the canvas reaches the top edge", () => {
+		const rule = block(
+			customers,
+			".hue-customers-grid .study-map .hue-tools {",
 		);
+		expect(rule).toContain("position: absolute;");
+		expect(rule).toContain("inset-block-start: 0.5rem;");
 	});
 
 	test("touched HUD surfaces unify 12px panel and 8px control radii", () => {

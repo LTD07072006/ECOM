@@ -1952,6 +1952,14 @@
 		z-index: 5;
 	}
 
+	.hue-map-first .hue-map {
+		min-block-size: clamp(
+			25rem,
+			calc(100dvh - var(--hue-stage-top, 13rem) + 3.5rem),
+			48rem
+		);
+	}
+
 	.hue-map-first .hue-tools:has(.hue-basemap-menu-popover:not([hidden])) {
 		z-index: 12;
 	}

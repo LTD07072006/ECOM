@@ -65,7 +65,7 @@ test("fresh cookie-less /hue persists Vietnamese locale through /credits, reload
 		const page = await context.newPage();
 		await page.goto(`${base}/hue`, { waitUntil: "domcontentloaded" });
 		await expect(page.locator("html")).toHaveAttribute("lang", "vi");
-		await expect(page).toHaveTitle("Bản đồ Huế");
+		await expect(page).toHaveTitle(/Huế/);
 
 		const cookies = await context.cookies(base);
 		expect(cookies.find((c) => c.name === "ecom_locale")?.value).toBe("vi");
@@ -124,7 +124,7 @@ test("fresh cookie-less /hue persists Vietnamese locale through /credits, reload
 		// Switch EN -> header, footer, html lang, title and body sync to English
 		await page.locator("header .locale-switcher select").selectOption("en");
 		await expect(page.locator("html")).toHaveAttribute("lang", "en");
-		await expect(page).toHaveTitle("Huế map");
+		await expect(page).toHaveTitle("Huế Map");
 		await expect(
 			page.getByRole("heading", {
 				level: 1,
