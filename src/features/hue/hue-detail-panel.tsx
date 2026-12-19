@@ -246,7 +246,11 @@ export function HueDetailPanel({
 	const copy = workspaceCopy[locale];
 	const text = copy.detail;
 	const section = useRef<HTMLElement>(null);
-	const drag = useRef<{ startY: number; startHeight: number } | null>(null);
+	const drag = useRef<{
+		startY: number;
+		startHeight: number;
+		currentHeight: number;
+	} | null>(null);
 	const moved = useRef(false);
 	const header = useRef(0);
 	const wasOffMap = useRef(unobstructed);
@@ -339,13 +343,15 @@ export function HueDetailPanel({
 	};
 
 	const endDrag = () => {
-		if (!drag.current) return;
+		const state = drag.current;
+		if (!state) return;
 		drag.current = null;
 		const element = section.current;
 		if (!element) return;
-		const height = element.getBoundingClientRect().height;
+		element.style.transition = "";
 		element.style.blockSize = "";
-		onSheet(nearestSheetSize(height, viewport(), header.current));
+		if (!moved.current) return;
+		onSheet(nearestSheetSize(state.currentHeight, viewport(), header.current));
 	};
 
 	return (
@@ -379,10 +385,13 @@ export function HueDetailPanel({
 						const element = section.current;
 						if (!element) return;
 						moved.current = false;
+						const startHeight = element.getBoundingClientRect().height;
 						drag.current = {
 							startY: event.clientY,
-							startHeight: element.getBoundingClientRect().height,
+							startHeight,
+							currentHeight: startHeight,
 						};
+						element.style.transition = "none";
 						event.currentTarget.setPointerCapture(event.pointerId);
 					}}
 					onPointerMove={(event) => {
@@ -390,12 +399,12 @@ export function HueDetailPanel({
 						if (!state) return;
 						const next = state.startHeight + (state.startY - event.clientY);
 						if (Math.abs(next - state.startHeight) > 8) moved.current = true;
-						resize(
-							Math.min(
-								Math.max(next, sheetHeight("collapsed", viewport()) * 0.7),
-								sheetHeight("full", viewport(), header.current),
-							),
+						const clamped = Math.min(
+							Math.max(next, sheetHeight("collapsed", viewport()) * 0.7),
+							sheetHeight("full", viewport(), header.current),
 						);
+						state.currentHeight = clamped;
+						resize(clamped);
 					}}
 					onPointerUp={endDrag}
 					onPointerCancel={endDrag}
