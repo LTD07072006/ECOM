@@ -100,6 +100,7 @@ import {
 	poiGroup,
 	pointProperties,
 } from "../points";
+import { precomputedSamples, SITE_REFERENCE_COVERAGE } from "../site-index";
 import {
 	compareSiteRadii,
 	defaultSiteWeights,
@@ -115,6 +116,7 @@ import type { WemapMap } from "../wemap-map";
 import "./compare.css";
 import {
 	buildFieldworkHandoffHref,
+	customStopId,
 	defaultSiteChecklist,
 	saveFieldworkHandoff,
 } from "./fieldwork-plan";
@@ -275,6 +277,8 @@ const copy = {
 
 		/* P0.1 / P0.2 explainability */
 		whyTitle: "Vì sao có điểm này?",
+		whyExpand: "Mở giải thích điểm số",
+		whyCollapse: "Thu gọn giải thích điểm số",
 		whyHint:
 			"Mọi điểm số đều truy được về giá trị gốc, đơn vị, phạm vi không gian, công thức, cỡ mẫu, phiên bản tham chiếu và đóng góp theo trọng số.",
 		whyAxis: "Trục",
@@ -356,8 +360,7 @@ const copy = {
 		radiusShared:
 			"Chọn bán kính ở thanh này sẽ đồng bộ với các trang nghiên cứu khác trong cùng phiên.",
 		industry: "Ngành so sánh",
-		tableScope:
-			"Dòng “{term} trong vòng” đếm đúng ngành {industry} trong vòng {radius}.",
+		tableScope: "Dòng “{term}” đếm đúng ngành {industry} trong vòng {radius}.",
 		broadScopeNote:
 			"Nhóm rộng tham khảo đếm cả nhóm {sector} trong cùng bán kính {radius}; điểm tổng hợp và radar dùng riêng ngành {industry} (không dùng thay thế).",
 		roadsGate:
@@ -415,6 +418,11 @@ const copy = {
 		majorRoad: "Đường chính gần nhất",
 		roadSegments: "Đoạn đường chính / nội bộ",
 		wardShareRow: "Phường giao vòng",
+		wardOtherLabel: "Phường khác: {share}%",
+		wardMoreToggle: "Xem thêm (+{count} phường)",
+		wardRoundingResidual: "Sai số làm tròn: ±{share}%",
+		wardOutsideBoundary:
+			"Ngoài ranh phường công bố: {share}% (không cộng dân cư)",
 		clearance: "Cách biên thành phố",
 		beyond: "Vòng vượt ra ngoài ranh thành phố",
 		score: "Chỉ số sàng lọc",
@@ -440,6 +448,19 @@ const copy = {
 		radarTitle: "Trọng số và radar ba trục",
 		radarHint:
 			"Đổi trọng số tận dụng số thô hiện có (không tải lại đường hay dựng lại bản đồ). Radar vẽ bách phân vị theo đúng ngành đang chọn.",
+		percentileCaveat:
+			"Lưu ý: bách phân vị chỉ xếp hạng tương đối trong tập phường tham chiếu của ảnh chụp dữ liệu này — KHÔNG phải dự báo doanh thu, lưu lượng khách hay xác suất thành công.",
+		demandPopLabel: "Dân cư ước tính",
+		demandPopUnit: "người",
+		demandSitesLabel: "Cơ sở mẫu",
+		demandSitesUnit: "cơ sở mẫu",
+		demandReviewExcluded: "loại {count} cần duyệt",
+		demandMeta:
+			"Công thức {formula} · bách phân vị midrank trên n={refSize} phường tham chiếu · trọng số {weight}%",
+		matrixCoverageNote:
+			"Số phường tham chiếu theo bán kính: 500 m–2 km có {r500} phường ({total} phường công bố, loại {noPoiCount} phường không có POI: {noPoiNames}). Riêng 250 m còn {r250} phường (loại thêm {noRoadCount} phường không có đoạn đường trong vòng 250 m: {noRoadNames}).",
+		matrixCoverageFallback:
+			"Số phường tham chiếu theo bán kính: 500 m–2 km có {r500} phường ({total} phường công bố, loại {noPoiCount} phường do không có POI trong phường). Riêng 250 m còn {r250} phường (loại thêm {noRoadCount} phường do không có đoạn đường trong vòng 250 m).",
 		weights: "Trọng số nhu cầu / cạnh tranh / tiếp cận",
 		demand: "Chỉ báo nhu cầu",
 		competitionShort: "Cạnh tranh",
@@ -686,6 +707,8 @@ const copy = {
 
 		/* P0.1 / P0.2 explainability */
 		whyTitle: "Why this score?",
+		whyExpand: "Expand score explanation",
+		whyCollapse: "Collapse score explanation",
 		whyHint:
 			"Every score traces back to its raw value, unit, spatial scope, formula, sample size, reference version, unrounded rank, and weighted contribution.",
 		whyAxis: "Axis",
@@ -766,8 +789,7 @@ const copy = {
 		radiusShared:
 			"Changing the radius here updates the shared study radius for this session.",
 		industry: "Industry compared",
-		tableScope:
-			"The “{term} in the circle” row counts exactly {industry} within {radius}.",
+		tableScope: "The “{term}” row counts exactly {industry} within {radius}.",
 		broadScopeNote:
 			"The broad-group reference counts the whole {sector} sector at the same {radius}; composite scores and radar use {industry} only (never substituted).",
 		roadsGate:
@@ -826,6 +848,11 @@ const copy = {
 		majorRoad: "Nearest main road",
 		roadSegments: "Main / local road segments",
 		wardShareRow: "Intersecting wards",
+		wardOtherLabel: "Other wards: {share}%",
+		wardMoreToggle: "Show more (+{count} wards)",
+		wardRoundingResidual: "Rounding residual: ±{share}%",
+		wardOutsideBoundary:
+			"Outside published ward boundaries: {share}% (not assigned residents)",
 		clearance: "Distance to the city edge",
 		beyond: "Circle extends beyond the city boundary",
 		score: "Screening score",
@@ -851,6 +878,19 @@ const copy = {
 		radarTitle: "Weights and the three-axis radar",
 		radarHint:
 			"Changing weights reuses cached raw pillars without reloading roads or recreating maps. The radar plots percentiles for the exact selected industry.",
+		percentileCaveat:
+			"Caveat: percentiles are relative ranks within this snapshot's reference wards — NOT a revenue, footfall, or success-probability forecast.",
+		demandPopLabel: "Estimated residents",
+		demandPopUnit: "residents",
+		demandSitesLabel: "Sampled sites",
+		demandSitesUnit: "sampled sites",
+		demandReviewExcluded: "{count} review excluded",
+		demandMeta:
+			"Formula {formula} · midrank percentile vs n={refSize} reference wards · weight {weight}%",
+		matrixCoverageNote:
+			"Reference wards by radius: 500 m–2 km include {r500} wards ({total} published, excluding {noPoiCount} with no POI in ward: {noPoiNames}). At 250 m, {r250} wards remain (additionally excluding {noRoadCount} with no road segment inside the 250 m circle: {noRoadNames}).",
+		matrixCoverageFallback:
+			"Reference wards by radius: 500 m–2 km include {r500} wards ({total} published, excluding {noPoiCount} with no POI in ward). At 250 m, {r250} wards remain (additionally excluding {noRoadCount} with no road segment inside the 250 m circle).",
 		weights: "Demand / competition / access weights",
 		demand: "Demand proxy",
 		competitionShort: "Competition",
@@ -1092,18 +1132,22 @@ function finitePoint(point: Coordinates): boolean {
 }
 
 /**
- * Matches a site coordinate to an explicit known same-industry POI ONLY when
- * sitting directly on it (≤ 5 m). Free pins away from a POI return null and
- * NEVER auto-exclude the nearest competitor.
+ * Matches a site coordinate to ANY published POI sitting directly on it (≤ 5 m),
+ * without filtering by `industry`. Switching Cafe -> Restaurant therefore keeps
+ * the real site name (e.g. "Cà phê Chân Cầu", "Mọt") instead of falling back to
+ * "Điểm A/B". Competitor-role checks use `matchesIndustry(source.feature, industry)`.
  */
-function findExactAnchorPoi(
+export function findExactSitePoi(
 	data: Data,
 	center: Coordinates,
-	industry: Industry,
-): { id: string; name: string } | null {
-	let best: { id: string; name: string; dist: number } | null = null;
+): { id: string; name: string; feature: GeoJSON.Feature } | null {
+	let best: {
+		id: string;
+		name: string;
+		feature: GeoJSON.Feature;
+		dist: number;
+	} | null = null;
 	for (const feature of data.pois?.features ?? []) {
-		if (!matchesIndustry(feature, industry)) continue;
 		const coords = coordinatesOf(feature);
 		if (!coords) continue;
 		const dist = distanceKm(center, coords);
@@ -1111,10 +1155,15 @@ function findExactAnchorPoi(
 		const props = pointProperties(feature);
 		if (!props.id) continue;
 		if (!best || dist < best.dist) {
-			best = { id: props.id, name: props.name || props.id, dist };
+			best = { id: props.id, name: props.name || props.id, feature, dist };
 		}
 	}
-	return best ? { id: best.id, name: best.name } : null;
+	return best ? { id: best.id, name: best.name, feature: best.feature } : null;
+}
+
+/** Key for opt-in per-POI + industry anchor exclusion (never a numeric slot index). */
+export function anchorExclusionKey(industry: Industry, poiId: string): string {
+	return `${industry}:${poiId}`;
 }
 
 function isDemoCenterPair(sites: readonly Coordinates[]): boolean {
@@ -1248,7 +1297,7 @@ export function Compare({
 	);
 	const [previousSiteC, setPreviousSiteC] = useState<Coordinates | null>(null);
 	const [excludedAnchors, setExcludedAnchors] = useState<
-		Record<number, boolean>
+		Record<string, boolean>
 	>({});
 
 	const effectiveRadiusKm = localRadiusOverride ?? scope.radiusKm;
@@ -1429,27 +1478,51 @@ export function Compare({
 
 	/* ---------------------------------------- anchor POI & unified analysis */
 
+	const sourcePois = useMemo(
+		() => sites.map((site) => findExactSitePoi(data, site)),
+		[data, sites],
+	);
+
 	const matchedAnchors = useMemo(
-		() => sites.map((site) => findExactAnchorPoi(data, site, scope.industry)),
-		[data, sites, scope.industry],
+		() =>
+			sourcePois.map((source) =>
+				source && matchesIndustry(source.feature, scope.industry)
+					? { id: source.id, name: source.name }
+					: null,
+			),
+		[sourcePois, scope.industry],
 	);
 
 	const siteInputs: CompareSiteInput[] = useMemo(
 		() =>
 			sites.map((center, index) => {
 				const letter = letters[index] ?? "A";
+				const sourcePoi = sourcePois[index];
 				const anchor = matchedAnchors[index];
-				const excludeActive = Boolean(anchor && excludedAnchors[index]);
+				const excludeKey = anchor
+					? anchorExclusionKey(scope.industry, anchor.id)
+					: null;
+				const excludeActive = Boolean(
+					excludeKey && excludedAnchors[excludeKey],
+				);
 				return {
 					letter,
-					name: anchor?.name || `${text.site} ${letter}`,
+					name: sourcePoi?.name || `${text.site} ${letter}`,
 					lon: center.lon,
 					lat: center.lat,
 					anchorId: excludeActive && anchor ? anchor.id : undefined,
 					finance: financeSummaries[index] ?? null,
 				};
 			}),
-		[sites, matchedAnchors, excludedAnchors, financeSummaries, text.site],
+		[
+			sites,
+			sourcePois,
+			matchedAnchors,
+			excludedAnchors,
+			scope.industry,
+			financeSummaries,
+			text.site,
+		],
 	);
 
 	/**
@@ -1552,8 +1625,13 @@ export function Compare({
 				return;
 			}
 			const anchor = matchedAnchors[idx];
+			const excludeKey = anchor
+				? anchorExclusionKey(scope.industry, anchor.id)
+				: null;
 			const excludeIds =
-				anchor && excludedAnchors[idx] ? [anchor.id] : undefined;
+				anchor && excludeKey && excludedAnchors[excludeKey]
+					? [anchor.id]
+					: undefined;
 			map[idx] = countFeaturesInIsochrone(
 				{
 					pois: data.pois,
@@ -1834,13 +1912,25 @@ export function Compare({
 
 	const fieldworkPayload = useMemo(() => {
 		const checklist = defaultSiteChecklist(locale);
+		const leader =
+			analysis.verdict.state === "lead" ? analysis.verdict.leader : null;
+		const leaderSite = leader
+			? analysis.sites.find((site) => site.index === leader.index)
+			: null;
+		const preferredSlot = leader?.letter;
+		const preferredSiteId = leaderSite
+			? (sourcePois[leaderSite.index]?.id ??
+				customStopId(leaderSite.letter, leaderSite.coords))
+			: undefined;
 		return {
 			industry: scope.industry,
 			radiusKm: effectiveRadiusKm,
 			wards: scope.wards,
+			...(preferredSlot ? { preferredSlot } : {}),
+			...(preferredSiteId ? { preferredSiteId } : {}),
 			sites: analysis.sites.map((site) => ({
 				slot: site.letter,
-				poiId: matchedAnchors[site.index]?.id ?? null,
+				poiId: sourcePois[site.index]?.id ?? null,
 				name: site.name,
 				coordinates: site.coords,
 				ward: site.scoreResult.ward || undefined,
@@ -1854,7 +1944,8 @@ export function Compare({
 		effectiveRadiusKm,
 		scope.wards,
 		analysis.sites,
-		matchedAnchors,
+		analysis.verdict,
+		sourcePois,
 	]);
 
 	const fieldworkHref = useMemo(
@@ -2321,7 +2412,7 @@ export function Compare({
 							aria-pressed={picking}
 							onClick={() => setPicking((on) => !on)}
 						>
-							{picking ? text.stopPick : text.startPick}
+							{text.startPick}
 						</button>
 						<button
 							type="button"
@@ -2488,13 +2579,21 @@ export function Compare({
 												<label className="study-compare-check study-compare-anchor-check">
 													<input
 														type="checkbox"
-														checked={Boolean(excludedAnchors[index])}
-														onChange={(event) =>
+														checked={Boolean(
+															excludedAnchors[
+																anchorExclusionKey(scope.industry, anchor.id)
+															],
+														)}
+														onChange={(event) => {
+															const key = anchorExclusionKey(
+																scope.industry,
+																anchor.id,
+															);
 															setExcludedAnchors((prev) => ({
 																...prev,
-																[index]: event.target.checked,
-															}))
-														}
+																[key]: event.target.checked,
+															}));
+														}}
 													/>
 													<span>
 														{fill(text.whyAnchorToggle, {
@@ -2828,17 +2927,74 @@ export function Compare({
 								<th scope="row">{text.wardShareRow}</th>
 								{analysis.sites.map((site) => {
 									const shares = site.scoreResult.wardShares;
+									const topWards = shares.slice(0, 2);
+									const remainingWards = shares.slice(2);
+									const otherPct = remainingWards.reduce(
+										(sum, ws) => sum + ws.share * 100,
+										0,
+									);
+									const outsideShare = site.scoreResult.outsideShare;
+									const roundedSum =
+										shares.reduce(
+											(sum, ws) => sum + Math.round(ws.share * 1000) / 10,
+											0,
+										) +
+										(outsideShare > 0
+											? Math.round(outsideShare * 1000) / 10
+											: 0);
+									const roundingResidual = 100 - roundedSum;
 									return (
 										<td key={`${site.letter}-wards`}>
-											{shares.length
-												? shares
-														.slice(0, 2)
-														.map(
-															(ws) =>
-																`${ws.name} (${number(ws.share * 100, 0)}%)`,
-														)
-														.join(", ")
-												: site.scoreResult.wardName || "—"}
+											{shares.length ? (
+												<>
+													<div>
+														{topWards
+															.map(
+																(ws) =>
+																	`${ws.name} (${number(ws.share * 100, 1)}%)`,
+															)
+															.join(", ")}
+													</div>
+													{remainingWards.length > 0 ? (
+														<div className="hue-hint">
+															{fill(text.wardOtherLabel, {
+																share: number(otherPct, 1),
+															})}
+															<details className="study-compare-wards-more">
+																<summary>
+																	{fill(text.wardMoreToggle, {
+																		count: number(remainingWards.length),
+																	})}
+																</summary>
+																<span>
+																	{remainingWards
+																		.map(
+																			(ws) =>
+																				`${ws.name} (${number(ws.share * 100, 1)}%)`,
+																		)
+																		.join(", ")}
+																</span>
+															</details>
+														</div>
+													) : null}
+													{outsideShare > 0 ? (
+														<div className="hue-hint">
+															{fill(text.wardOutsideBoundary, {
+																share: number(outsideShare * 100, 1),
+															})}
+														</div>
+													) : null}
+													{Math.abs(roundingResidual) >= 0.05 ? (
+														<div className="hue-hint">
+															{fill(text.wardRoundingResidual, {
+																share: number(Math.abs(roundingResidual), 1),
+															})}
+														</div>
+													) : null}
+												</>
+											) : (
+												site.scoreResult.wardName || "—"
+											)}
 										</td>
 									);
 								})}
@@ -2864,7 +3020,7 @@ export function Compare({
 										result.score === null
 											? (result.reason && gapReason(result.reason, text)) ||
 												text.notScored
-											: number(result.score, 1);
+											: number(result.scoreRaw ?? result.score, 1);
 									return (
 										<td
 											key={`${site.letter}-score`}
@@ -2930,6 +3086,8 @@ export function Compare({
 								type="button"
 								className="study-compare-noprint"
 								aria-expanded={whyExpanded}
+								aria-controls="compare-why-body"
+								aria-label={whyExpanded ? text.whyCollapse : text.whyExpand}
 								onClick={() => setWhyExpanded((open) => !open)}
 							>
 								{whyExpanded ? "−" : "+"}
@@ -2948,151 +3106,209 @@ export function Compare({
 							{SITE_REFERENCE_UNIT_DESCRIPTION[locale]}
 						</p>
 
-						{whyExpanded ? (
-							<div className="study-compare-why-body">
-								{analysis.sites.length > 0 ? (
-									<div className="study-table">
-										<table>
-											<thead>
-												<tr>
-													<th scope="col">{text.site}</th>
-													<th scope="col">{text.whyAxis}</th>
-													<th scope="col">{text.whyRaw}</th>
-													<th scope="col">{text.whyScope}</th>
-													<th scope="col">{text.whySample}</th>
-													<th scope="col">{text.whyPercentile}</th>
-													<th scope="col">{text.whyContribution}</th>
-												</tr>
-											</thead>
-											<tbody>
-												{analysis.sites.flatMap((site) =>
-													(["demand", "competition", "access"] as const).map(
-														(axis: PillarKey) => {
-															const ex = site.scoreResult.pillarExplain[axis];
-															return (
-																<tr key={`why-${site.letter}-${axis}`}>
-																	<th scope="row">
-																		{site.letter} · {site.name}
-																	</th>
-																	<td>{ex.label[locale]}</td>
-																	<td>
-																		{ex.rawValue !== null
-																			? `${number(ex.rawValue, 1)} (${ex.unit})`
-																			: `${ex.status} (${ex.statusReason ?? "—"})`}
-																	</td>
-																	<td>
-																		{ex.spatialScope}
-																		<br />
-																		<small>{ex.formula}</small>
-																	</td>
-																	<td>
-																		n={number(ex.sampleSize)} · ref=
-																		{number(ex.referenceSize)} (
-																		{ex.referenceVersion})
-																	</td>
-																	<td>
-																		{ex.percentileRaw !== null
-																			? `${number(ex.percentileRaw, 2)} / ${number(ex.percentileDisplay, 1)}`
-																			: "—"}
-																	</td>
-																	<td>
-																		{ex.weightedContributionRaw !== null
-																			? `${number(ex.weightedContributionRaw, 2)} (${number(ex.weight)}%)`
-																			: `— (${number(ex.weight)}%)`}
-																	</td>
-																</tr>
-															);
-														},
-													),
-												)}
-											</tbody>
-										</table>
-									</div>
-								) : (
-									<p className="hue-hint">{text.addSecond}</p>
-								)}
-
-								<p className="hue-hint">{text.whyInvertedNote}</p>
-
-								{/* Shared vs differing ward shares */}
-								<div className="study-compare-ward-box">
-									<h3>{text.whyWardComparisonTitle}</h3>
-									<p className="hue-hint">{text.whySharedWardsHint}</p>
-									<p className="study-compare-shared-wards">
-										<strong>{text.whySharedWards}:</strong>{" "}
-										{sharedWards.length > 0
-											? sharedWards
-													.map(
-														(w) =>
-															`${w.name} (${w.code}) [${w.sites.join("/")}]`,
-													)
-													.join(" · ")
-											: text.whySharedWardsNone}
-									</p>
-									<ul className="study-compare-ward-list">
-										{analysis.sites.map((site) => (
-											<li key={`ward-shares-${site.letter}`}>
-												<strong>
-													{site.letter} · {site.name}
-												</strong>{" "}
-												<span className="hue-hint">
-													({competitorRowLabel}:{" "}
-													{count(site.scoreResult.countedCompetitorCount)} /{" "}
-													{fill(text.whyBroadGroupRef, {
-														group: analysis.broadGroupLabel[locale],
-														count: count(site.scoreResult.broadGroupCount),
-													})}
-													{site.scoreResult.excludedAnchorIds.length > 0
-														? ` · ${fill(text.whyAnchorExcludedStatus, {
-																excluded: number(
-																	site.scoreResult.excludedAnchorIds.length,
-																),
-																matched: number(
-																	site.scoreResult.matchedPoiCount,
-																),
-																counted: number(
-																	site.scoreResult.countedCompetitorCount,
-																),
-															})}`
-														: ""}
-													)
-												</span>
-												{site.scoreResult.wardShares.length > 0 ? (
-													<ul>
-														{site.scoreResult.wardShares.map((ws) => (
-															<li key={`${site.letter}-${ws.code}`}>
-																{fill(text.whyWardShareLine, {
-																	name: ws.name,
-																	code: ws.code,
-																	share: number(ws.share * 100, 1),
-																	density: number(ws.densityPerKm2, 0),
-																})}
-															</li>
-														))}
-														{site.scoreResult.outsideShare > 0 ? (
-															<li>
-																{fill(text.whyOutsideShare, {
-																	share: number(
-																		site.scoreResult.outsideShare * 100,
-																		1,
-																	),
-																})}
-															</li>
-														) : null}
-													</ul>
-												) : (
-													<span> — {site.scoreResult.wardName || "—"}</span>
-												)}
-											</li>
-										))}
-									</ul>
-									<p className="hue-hint">
-										{UNIFORM_DISTRIBUTION_NOTE[locale]}{" "}
-										{WATER_OVERLAP_NOTE[locale]} {ROAD_DISTANCE_NOTE[locale]}
-									</p>
+						<div
+							id="compare-why-body"
+							className="study-compare-why-body"
+							hidden={!whyExpanded}
+						>
+							{analysis.sites.length > 0 ? (
+								<div className="study-table">
+									<table>
+										<thead>
+											<tr>
+												<th scope="col">{text.site}</th>
+												<th scope="col">{text.whyAxis}</th>
+												<th scope="col">{text.whyRaw}</th>
+												<th scope="col">{text.whyScope}</th>
+												<th scope="col">{text.whySample}</th>
+												<th scope="col">{text.whyPercentile}</th>
+												<th scope="col">{text.whyContribution}</th>
+											</tr>
+										</thead>
+										<tbody>
+											{analysis.sites.flatMap((site) =>
+												(["demand", "competition", "access"] as const).map(
+													(axis: PillarKey) => {
+														const ex = site.scoreResult.pillarExplain[axis];
+														return (
+															<tr key={`why-${site.letter}-${axis}`}>
+																<th scope="row">
+																	{site.letter} · {site.name}
+																</th>
+																<td>{ex.label[locale]}</td>
+																<td>
+																	{axis === "demand" ? (
+																		<>
+																			<div>
+																				{text.demandPopLabel}:{" "}
+																				{site.scoreResult.residentProxy
+																					.value !== null
+																					? `${number(site.scoreResult.residentProxy.value, 0)} ${text.demandPopUnit}`
+																					: "—"}
+																				{site.scoreResult.residentProxy
+																					.weightedDensityPerKm2 !== null
+																					? ` (${number(site.scoreResult.residentProxy.weightedDensityPerKm2, 0)}/km²)`
+																					: ""}
+																			</div>
+																			<div>
+																				{text.demandSitesLabel}:{" "}
+																				{site.scoreResult.activityAttractors
+																					.companies !== null
+																					? `${number(site.scoreResult.activityAttractors.companies, 0)} ${text.demandSitesUnit}`
+																					: "—"}
+																				{site.scoreResult.activityAttractors
+																					.companyPoints !== null &&
+																				site.scoreResult.activityAttractors
+																					.establishments !== null
+																					? ` (OSM ${number(site.scoreResult.activityAttractors.companyPoints, 0)} + Overture ${number(site.scoreResult.activityAttractors.establishments, 0)}${
+																							(
+																								site.scoreResult
+																									.activityAttractors
+																									.reviewCompanies ?? 0
+																							) > 0
+																								? `, ${fill(
+																										text.demandReviewExcluded,
+																										{
+																											count: number(
+																												site.scoreResult
+																													.activityAttractors
+																													.reviewCompanies,
+																											),
+																										},
+																									)}`
+																								: ""
+																						})`
+																					: ""}
+																			</div>
+																			<small>
+																				{ex.rawValue !== null
+																					? `${number(ex.rawValue, 1)} · `
+																					: ""}
+																				{fill(text.demandMeta, {
+																					formula: ex.formulaVersion,
+																					refSize: number(ex.referenceSize),
+																					weight: number(ex.weight),
+																				})}
+																			</small>
+																		</>
+																	) : ex.rawValue !== null ? (
+																		`${number(ex.rawValue, 1)} (${ex.unit})`
+																	) : (
+																		`${ex.status} (${ex.statusReason ?? "—"})`
+																	)}
+																</td>
+																<td>
+																	{ex.spatialScope}
+																	<br />
+																	<small>{ex.formula}</small>
+																</td>
+																<td>
+																	n={number(ex.sampleSize)} · ref=
+																	{number(ex.referenceSize)} (
+																	{ex.referenceVersion})
+																</td>
+																<td>
+																	{ex.percentileRaw !== null
+																		? `${number(ex.percentileRaw, 2)} / ${number(ex.percentileDisplay, 1)}`
+																		: "—"}
+																</td>
+																<td>
+																	{ex.weightedContributionRaw !== null
+																		? `${number(ex.weightedContributionRaw, 2)} (${number(ex.weight)}%)`
+																		: `— (${number(ex.weight)}%)`}
+																</td>
+															</tr>
+														);
+													},
+												),
+											)}
+										</tbody>
+									</table>
 								</div>
+							) : (
+								<p className="hue-hint">{text.addSecond}</p>
+							)}
+
+							<p className="hue-hint">{text.whyInvertedNote}</p>
+							<p className="hue-hint">
+								<strong>{text.percentileCaveat}</strong>
+							</p>
+
+							{/* Shared vs differing ward shares */}
+							<div className="study-compare-ward-box">
+								<h3>{text.whyWardComparisonTitle}</h3>
+								<p className="hue-hint">{text.whySharedWardsHint}</p>
+								<p className="study-compare-shared-wards">
+									<strong>{text.whySharedWards}:</strong>{" "}
+									{sharedWards.length > 0
+										? sharedWards
+												.map(
+													(w) => `${w.name} (${w.code}) [${w.sites.join("/")}]`,
+												)
+												.join(" · ")
+										: text.whySharedWardsNone}
+								</p>
+								<ul className="study-compare-ward-list">
+									{analysis.sites.map((site) => (
+										<li key={`ward-shares-${site.letter}`}>
+											<strong>
+												{site.letter} · {site.name}
+											</strong>{" "}
+											<span className="hue-hint">
+												({competitorRowLabel}:{" "}
+												{count(site.scoreResult.countedCompetitorCount)} /{" "}
+												{fill(text.whyBroadGroupRef, {
+													group: analysis.broadGroupLabel[locale],
+													count: count(site.scoreResult.broadGroupCount),
+												})}
+												{site.scoreResult.excludedAnchorIds.length > 0
+													? ` · ${fill(text.whyAnchorExcludedStatus, {
+															excluded: number(
+																site.scoreResult.excludedAnchorIds.length,
+															),
+															matched: number(site.scoreResult.matchedPoiCount),
+															counted: number(
+																site.scoreResult.countedCompetitorCount,
+															),
+														})}`
+													: ""}
+												)
+											</span>
+											{site.scoreResult.wardShares.length > 0 ? (
+												<ul>
+													{site.scoreResult.wardShares.map((ws) => (
+														<li key={`${site.letter}-${ws.code}`}>
+															{fill(text.whyWardShareLine, {
+																name: ws.name,
+																code: ws.code,
+																share: number(ws.share * 100, 1),
+																density: number(ws.densityPerKm2, 0),
+															})}
+														</li>
+													))}
+													{site.scoreResult.outsideShare > 0 ? (
+														<li>
+															{fill(text.whyOutsideShare, {
+																share: number(
+																	site.scoreResult.outsideShare * 100,
+																	1,
+																),
+															})}
+														</li>
+													) : null}
+												</ul>
+											) : (
+												<span> — {site.scoreResult.wardName || "—"}</span>
+											)}
+										</li>
+									))}
+								</ul>
+								<p className="hue-hint">
+									{UNIFORM_DISTRIBUTION_NOTE[locale]}{" "}
+									{WATER_OVERLAP_NOTE[locale]} {ROAD_DISTANCE_NOTE[locale]}
+								</p>
 							</div>
-						) : null}
+						</div>
 					</section>
 
 					{/* P1.1 4x5 Sensitivity Matrix */}
@@ -3131,6 +3347,60 @@ export function Compare({
 						<p className="hue-hint">
 							{analysis.matrix.interpretationNote[locale]}
 						</p>
+						{(() => {
+							const cov250 = SITE_REFERENCE_COVERAGE[`${scope.industry}|0.25`];
+							const cov500 = SITE_REFERENCE_COVERAGE[`${scope.industry}|0.5`];
+							if (!cov250 || !cov500) return null;
+							const wardsByCode = new Map(
+								(data.wards?.features ?? []).map((feature) => {
+									const props = (feature.properties ?? {}) as Record<
+										string,
+										unknown
+									>;
+									const code = String(props.code ?? props.id ?? "");
+									const name = String(props.name ?? code);
+									return [code, name];
+								}),
+							);
+							const samples250 = precomputedSamples(data, scope.industry, 0.25);
+							const samples500 = precomputedSamples(data, scope.industry, 0.5);
+							const set250 = samples250
+								? new Set(samples250.map((s) => s.ward))
+								: null;
+							const set500 = samples500
+								? new Set(samples500.map((s) => s.ward))
+								: null;
+							const noPoiNames = set500
+								? Array.from(wardsByCode.entries())
+										.filter(([code]) => !set500.has(code))
+										.map(([code, name]) => `${name} (${code})`)
+								: [];
+							const noRoadNames =
+								set250 && set500
+									? Array.from(wardsByCode.entries())
+											.filter(([code]) => set500.has(code) && !set250.has(code))
+											.map(([code, name]) => `${name} (${code})`)
+									: [];
+							const noPoiCount = cov500.excludedReasons.no_poi_in_ward ?? 0;
+							const noRoadCount = cov250.excludedReasons.no_road_in_circle ?? 0;
+							const template =
+								noPoiNames.length > 0 && noRoadNames.length > 0
+									? text.matrixCoverageNote
+									: text.matrixCoverageFallback;
+							return (
+								<p className="hue-hint">
+									{fill(template, {
+										total: number(cov500.totalWards),
+										r500: number(cov500.validSamples),
+										r250: number(cov250.validSamples),
+										noPoiCount: number(noPoiCount),
+										noRoadCount: number(noRoadCount),
+										noPoiNames: noPoiNames.join(", "),
+										noRoadNames: noRoadNames.join(", "),
+									})}
+								</p>
+							);
+						})()}
 
 						<div className="study-table">
 							<table className="study-compare-matrix">
@@ -3236,72 +3506,77 @@ export function Compare({
 					>
 						<h2 id="study-compare-radar">{text.radarTitle}</h2>
 						<p className="hue-hint">{text.radarHint}</p>
-						<fieldset className="study-compare-fieldset">
-							<legend>{text.weights}</legend>
-							<div className="study-compare-weights">
-								{(
-									[
-										["demand", text.demand],
-										["competition", text.competitionShort],
-										["access", text.access],
-									] as const
-								).map(([pillar, label]) => (
-									<label className="study-compare-field" key={pillar}>
-										<span>{label}</span>
-										<input
-											type="number"
-											min={0}
-											max={100}
-											step={5}
-											value={
-												weightsDraft
-													? weightsDraft[pillar]
-													: String(weights[pillar])
-											}
-											onChange={(event) => {
-												const val = event.target.value;
-												setWeightsDraft({
-													demand:
-														pillar === "demand"
-															? val
-															: (weightsDraft?.demand ??
-																String(weights.demand)),
-													competition:
-														pillar === "competition"
-															? val
-															: (weightsDraft?.competition ??
-																String(weights.competition)),
-													access:
-														pillar === "access"
-															? val
-															: (weightsDraft?.access ??
-																String(weights.access)),
-												});
-											}}
-										/>
-									</label>
-								))}
-							</div>
-							<p className="hue-hint">
-								{analysis.weightsValid
-									? text.weightsSum
-									: text.weightsInvalidWarning}
-							</p>
-						</fieldset>
+						<p className="hue-hint">
+							<strong>{text.percentileCaveat}</strong>
+						</p>
+						<div className="study-compare-market-grid">
+							<fieldset className="study-compare-fieldset">
+								<legend>{text.weights}</legend>
+								<div className="study-compare-weights">
+									{(
+										[
+											["demand", text.demand],
+											["competition", text.competitionShort],
+											["access", text.access],
+										] as const
+									).map(([pillar, label]) => (
+										<label className="study-compare-field" key={pillar}>
+											<span>{label}</span>
+											<input
+												type="number"
+												min={0}
+												max={100}
+												step={5}
+												value={
+													weightsDraft
+														? weightsDraft[pillar]
+														: String(weights[pillar])
+												}
+												onChange={(event) => {
+													const val = event.target.value;
+													setWeightsDraft({
+														demand:
+															pillar === "demand"
+																? val
+																: (weightsDraft?.demand ??
+																	String(weights.demand)),
+														competition:
+															pillar === "competition"
+																? val
+																: (weightsDraft?.competition ??
+																	String(weights.competition)),
+														access:
+															pillar === "access"
+																? val
+																: (weightsDraft?.access ??
+																	String(weights.access)),
+													});
+												}}
+											/>
+										</label>
+									))}
+								</div>
+								<p className="hue-hint">
+									{analysis.weightsValid
+										? text.weightsSum
+										: text.weightsInvalidWarning}
+								</p>
+							</fieldset>
 
-						{!data.roads ? (
-							<div className="study-compare-gate">
-								<p>{text.roadsGate}</p>
-								<button type="button" onClick={loadRoads}>
-									{text.roadsGateAction}
-								</button>
-							</div>
-						) : radarResults ? (
-							<SiteRadarChart
-								results={radarResults}
-								industry={scope.industry}
-							/>
-						) : null}
+							{!data.roads ? (
+								<div className="study-compare-gate">
+									<p>{text.roadsGate}</p>
+									<button type="button" onClick={loadRoads}>
+										{text.roadsGateAction}
+									</button>
+								</div>
+							) : radarResults ? (
+								<SiteRadarChart
+									results={radarResults}
+									industry={scope.industry}
+								/>
+							) : null}
+						</div>
 					</section>
 
 					<section
@@ -4521,6 +4796,60 @@ function CompareFinanceAndReport({
 					<p className="hue-hint">
 						{analysis.matrix.interpretationNote[locale]}
 					</p>
+					{(() => {
+						const cov250 = SITE_REFERENCE_COVERAGE[`${scope.industry}|0.25`];
+						const cov500 = SITE_REFERENCE_COVERAGE[`${scope.industry}|0.5`];
+						if (!cov250 || !cov500) return null;
+						const wardsByCode = new Map(
+							(data.wards?.features ?? []).map((feature) => {
+								const props = (feature.properties ?? {}) as Record<
+									string,
+									unknown
+								>;
+								const code = String(props.code ?? props.id ?? "");
+								const name = String(props.name ?? code);
+								return [code, name];
+							}),
+						);
+						const samples250 = precomputedSamples(data, scope.industry, 0.25);
+						const samples500 = precomputedSamples(data, scope.industry, 0.5);
+						const set250 = samples250
+							? new Set(samples250.map((s) => s.ward))
+							: null;
+						const set500 = samples500
+							? new Set(samples500.map((s) => s.ward))
+							: null;
+						const noPoiNames = set500
+							? Array.from(wardsByCode.entries())
+									.filter(([code]) => !set500.has(code))
+									.map(([code, name]) => `${name} (${code})`)
+							: [];
+						const noRoadNames =
+							set250 && set500
+								? Array.from(wardsByCode.entries())
+										.filter(([code]) => set500.has(code) && !set250.has(code))
+										.map(([code, name]) => `${name} (${code})`)
+								: [];
+						const noPoiCount = cov500.excludedReasons.no_poi_in_ward ?? 0;
+						const noRoadCount = cov250.excludedReasons.no_road_in_circle ?? 0;
+						const template =
+							noPoiNames.length > 0 && noRoadNames.length > 0
+								? text.matrixCoverageNote
+								: text.matrixCoverageFallback;
+						return (
+							<p className="hue-hint">
+								{fill(template, {
+									total: number(cov500.totalWards),
+									r500: number(cov500.validSamples),
+									r250: number(cov250.validSamples),
+									noPoiCount: number(noPoiCount),
+									noRoadCount: number(noRoadCount),
+									noPoiNames: noPoiNames.join(", "),
+									noRoadNames: noRoadNames.join(", "),
+								})}
+							</p>
+						);
+					})()}
 					{sensitivityRows.length > 0 ? (
 						<div className="study-table">
 							<table>

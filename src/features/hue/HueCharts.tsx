@@ -310,11 +310,11 @@ export function SiteRadarChart({ results, industry }: SiteRadarChartProps) {
 		value === null
 			? "—"
 			: formatNumber(locale, value, { maximumFractionDigits: digits });
-	const width = 280;
-	const height = 238;
-	const cx = 140;
-	const cy = 118;
-	const radius = 84;
+	const width = 336;
+	const height = 248;
+	const cx = 168;
+	const cy = 122;
+	const radius = 80;
 
 	const summary = results
 		.map((result, index) => {
@@ -360,17 +360,17 @@ export function SiteRadarChart({ results, industry }: SiteRadarChartProps) {
 					))}
 					{(
 						[
-							{ key: "demand", x: cx, y: cy - radius - 8, anchor: "middle" },
+							{ key: "demand", x: cx, y: cy - radius - 10, anchor: "middle" },
 							{
 								key: "competition",
-								x: cx + Math.cos(Math.PI / 6) * radius + 4,
-								y: cy + radius / 2 + 14,
+								x: cx + Math.cos(Math.PI / 6) * radius + 6,
+								y: cy + radius / 2 + 16,
 								anchor: "start",
 							},
 							{
 								key: "access",
-								x: cx - Math.cos(Math.PI / 6) * radius - 4,
-								y: cy + radius / 2 + 14,
+								x: cx - Math.cos(Math.PI / 6) * radius - 6,
+								y: cy + radius / 2 + 16,
 								anchor: "end",
 							},
 						] as const
@@ -815,7 +815,7 @@ export function SiteMultiRadiusChart({
 			</h4>
 			{hasAnyScore ? (
 				<svg
-					className="hue-chart-svg hue-chart-svg-wide"
+					className="hue-chart-svg hue-chart-svg-wide hue-chart-svg-multiradius"
 					viewBox={`0 0 ${width} ${height}`}
 					role="img"
 					aria-label={`${text.multiRadiusTitle}. ${summary}`}
@@ -1019,9 +1019,9 @@ export function CumulativeCashFlowChart({
 	);
 	const hasDeposit = usableSites.some((entry) => entry.schedule.deposit > 0);
 
-	const width = 440;
+	const width = 460;
 	const height = 220;
-	const padLeft = 56;
+	const padLeft = 72;
 	const padRight = 18;
 	const padTop = 18;
 	const padBottom = 32;
@@ -1075,7 +1075,7 @@ export function CumulativeCashFlowChart({
 			</h4>
 			{usableSites.length > 0 ? (
 				<svg
-					className="hue-chart-svg hue-chart-svg-wide"
+					className="hue-chart-svg hue-chart-svg-wide hue-chart-svg-cashflow"
 					viewBox={`0 0 ${width} ${height}`}
 					role="img"
 					aria-label={`${text.cashFlowTitle(horizon)}. ${summary}`}

@@ -50,7 +50,7 @@ const copy = {
 	vi: {
 		title: "Khu biểu đồ & số liệu",
 		lede: "Bốn biểu đồ đọc đúng các lớp đã công bố. Bấm một thanh hay một bóng để chọn phường đó trên bản đồ; bấm một nhóm để lọc điểm đang vẽ. Bộ lọc của biểu đồ không đổi mẫu số của phân tích.",
-		toMap: "↑ Lên bản đồ",
+		toMap: "Lên bản đồ",
 		clear: "Bỏ lọc biểu đồ",
 		metricGroup: "Chỉ tiêu xếp hạng",
 		topTitle: "Top 12 phường, xã theo chỉ tiêu",
@@ -76,6 +76,10 @@ const copy = {
 		scatterNote:
 			"Hai đường trung vị so sánh mật độ dân số và số điểm trên 10.000 dân. Bờ Bắc, Bờ Nam là bốn phường của nghiên cứu hai bờ, không phải ranh giới sông.",
 		matrixGroup: "Chỉ tiêu trục dọc",
+		scaleGroup: "Thang trục biểu đồ",
+		scaleSqrt: "Thang căn bậc hai",
+		scaleLinear: "Thang tuyến tính",
+		quadrantLegend: "Phân bổ theo bốn góc phần tư trung vị",
 		axisDensity: "Mật độ dân số (người/km²)",
 		bubbleSize: "Dân số phường",
 		regionNorth: "Bờ Bắc",
@@ -93,7 +97,7 @@ const copy = {
 	en: {
 		title: "Charts & figures",
 		lede: "Four charts read the same published layers. Press a bar or a bubble to pick that ward on the map; press a group to filter what the canvas draws. A chart filter never changes an analysis denominator.",
-		toMap: "↑ Back to the map",
+		toMap: "Back to the map",
 		clear: "Clear chart filter",
 		metricGroup: "Ranking metric",
 		topTitle: "Top 12 wards and communes by metric",
@@ -120,6 +124,10 @@ const copy = {
 		scatterNote:
 			"Medians compare population density and points per 10,000 residents. North and South bank are the four wards of the two-bank study, not a river boundary.",
 		matrixGroup: "Vertical axis metric",
+		scaleGroup: "Plot axis scale",
+		scaleSqrt: "Sqrt scale",
+		scaleLinear: "Linear scale",
+		quadrantLegend: "Distribution across median quadrants",
 		axisDensity: "Population density (people/km²)",
 		bubbleSize: "Ward population",
 		regionNorth: "North bank",
@@ -142,6 +150,20 @@ const regionColors = {
 	outside: "#6b7280",
 } as const;
 
+export type HueSectionFilter =
+	| "all"
+	| "overview"
+	| "screening"
+	| "river-radius"
+	| "market-survey"
+	| "ward-compare"
+	| "point-table"
+	| "coffee-legal";
+
+type ScatterScale = "sqrt" | "linear";
+
+const tickFractions = [0, 0.25, 0.5, 0.75, 1] as const;
+
 export type HueAnalyticsDeckProps = {
 	/** The territory the figures read: published layers, ward scope applied. */
 	raw: Data;
@@ -161,6 +183,8 @@ export type HueAnalyticsDeckProps = {
 	onWard: (code: string) => void;
 	/** Scrolls back to the map without moving the camera. */
 	onMap: () => void;
+	/** Active below-map section filter; defaults to showing the full deck grid. */
+	sectionFilter?: HueSectionFilter;
 };
 
 export function HueAnalyticsDeck({
@@ -175,6 +199,7 @@ export function HueAnalyticsDeck({
 	onCompanyKind,
 	onWard,
 	onMap,
+	sectionFilter = "all",
 }: HueAnalyticsDeckProps) {
 	const locale = useLocale();
 	const text = copy[locale];
@@ -183,8 +208,16 @@ export function HueAnalyticsDeck({
 	/** The vertical axis of the matrix: one recorded metric at a time. */
 	const [sector, setSector] = useState<Industry>("cafe");
 	const [matrixMode, setMatrixMode] = useState<MatrixMetricId>("poi");
+	const [scatterScale, setScatterScale] = useState<ScatterScale>("sqrt");
 	/** The ward the reader is pointing at, so both ward charts agree. */
 	const [hovered, setHovered] = useState<string | null>(null);
+
+	const showOverview = sectionFilter === "all" || sectionFilter === "overview";
+	const showScreening =
+		sectionFilter === "all" || sectionFilter === "screening";
+	const showRiverRadius =
+		sectionFilter === "all" || sectionFilter === "river-radius";
+	const isFocused = sectionFilter !== "all";
 
 	const number = (value: number, digits = 0) =>
 		formatNumber(locale, value, { maximumFractionDigits: digits });
@@ -249,19 +282,45 @@ export function HueAnalyticsDeck({
 		sparse: text.quadrantSparse,
 	};
 
-	const width = 760;
-	const height = 400;
-	const padLeft = 62;
-	const padRight = 18;
+	const width = 680;
+	const height = 380;
+	const padLeft = 58;
+	const padRight = 22;
 	const padTop = 26;
 	const padBottom = 46;
 	const plotWidth = width - padLeft - padRight;
 	const plotHeight = height - padTop - padBottom;
-	const spotX = (value: number) => padLeft + (value / maxDensity) * plotWidth;
+	const normalize = (value: number, max: number) =>
+		scatterScale === "sqrt"
+			? Math.sqrt(Math.max(0, value)) / Math.sqrt(Math.max(1, max))
+			: Math.max(0, value) / Math.max(1, max);
+	const spotX = (value: number) =>
+		padLeft + normalize(value, maxDensity) * plotWidth;
 	const spotY = (value: number) =>
-		padTop + plotHeight - (value / maxPer10k) * plotHeight;
+		padTop + plotHeight - normalize(value, maxPer10k) * plotHeight;
 	const radiusOf = (population: number | null) =>
-		3 + 9 * Math.sqrt((population ?? 0) / maxPopulation);
+		4 + 7 * Math.sqrt((population ?? 0) / maxPopulation);
+	const tickValue = (fraction: number, max: number) =>
+		scatterScale === "sqrt" ? max * fraction * fraction : max * fraction;
+	const quadrantCounts = {
+		oversupplied: 0,
+		saturated: 0,
+		sparse: 0,
+		opportunity: 0,
+	};
+	if (medianDensity !== null && medianPer10k !== null) {
+		for (const point of measured) {
+			const quadrant = quadrantOf(
+				point.density ?? 0,
+				point.per10k ?? 0,
+				medianDensity,
+				medianPer10k,
+			);
+			quadrantCounts[quadrant] += 1;
+		}
+	}
+	const medianX = medianDensity !== null ? spotX(medianDensity) : padLeft;
+	const medianY = medianPer10k !== null ? spotY(medianPer10k) : padTop;
 
 	const activeFilter = poiGroup !== null || companyKind !== null;
 	const clearFilters = () => {
@@ -284,8 +343,18 @@ export function HueAnalyticsDeck({
 		onBlur: () => setHovered(null),
 	});
 
+	if (!showOverview && !showScreening && !showRiverRadius) {
+		return null;
+	}
+
 	return (
-		<section className="hue-deck" id="hue-analytics" aria-labelledby={titleId}>
+		<section
+			className="hue-deck"
+			id="hue-analytics"
+			data-focused={isFocused ? "true" : undefined}
+			data-filter={sectionFilter}
+			aria-labelledby={titleId}
+		>
 			<header className="hue-deck-head">
 				<div>
 					<h2 id={titleId}>{text.title}</h2>
@@ -297,108 +366,177 @@ export function HueAnalyticsDeck({
 							{text.clear}
 						</button>
 					) : null}
-					<button type="button" className="hue-clear" onClick={onMap}>
-						{text.toMap}
+					<button
+						type="button"
+						className="hue-clear hue-deck-tomap"
+						onClick={onMap}
+					>
+						<svg
+							width="14"
+							height="14"
+							viewBox="0 0 16 16"
+							fill="none"
+							stroke="currentColor"
+							strokeWidth="1.75"
+							strokeLinecap="round"
+							strokeLinejoin="round"
+							aria-hidden="true"
+						>
+							<path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" />
+						</svg>
+						<span>{text.toMap}</span>
 					</button>
 				</div>
 			</header>
 
 			<div className="hue-deck-grid">
-				<section className="hue-deck-card hue-deck-top">
-					<h3>{text.topTitle}</h3>
-					<div
-						className="hue-deck-metrics"
-						role="group"
-						aria-label={text.metricGroup}
-					>
-						{deckMetrics.map((entry) => (
-							<button
-								key={entry.key}
-								type="button"
-								aria-pressed={entry.key === metric}
-								onClick={() => setMetric(entry.key)}
-							>
-								{entry.label[locale]}
-							</button>
-						))}
-					</div>
-					{figures.length ? (
-						<ol className="hue-deck-bars">
-							{figures.map((row, index) => (
-								<li key={row.code}>
-									<button
-										type="button"
-										className="hue-deck-bar"
-										data-active={row.code === (hovered ?? selectedWard)}
-										aria-label={`${index + 1}. ${row.name}: ${number(row.value ?? 0, activeMetric.decimals)} ${activeMetric.unit[locale]} — ${text.pickWard}`}
-										onClick={() => onWard(row.code)}
-										{...hoverProps(row.code)}
-									>
-										<span className="hue-deck-bar-rank">{index + 1}</span>
-										<span className="hue-deck-bar-name">{row.name}</span>
-										<svg
-											aria-hidden="true"
-											className="hue-deck-bar-track"
-											width="100%"
-											height="10"
-										>
-											<rect
-												className="hue-deck-bar-fill"
-												width={`${wardShare(row.value ?? 0)}%`}
-												height="100%"
-												fill={"var(--lane-teal, #1f7a75)"}
-											/>
-										</svg>
-										<span className="hue-deck-bar-value">
-											{number(row.value ?? 0, activeMetric.decimals)}
-										</span>
-									</button>
-								</li>
+				{showOverview && (
+					<section className="hue-deck-card hue-deck-top">
+						<h3>{text.topTitle}</h3>
+						<div
+							className="hue-deck-metrics"
+							role="group"
+							aria-label={text.metricGroup}
+						>
+							{deckMetrics.map((entry) => (
+								<button
+									key={entry.key}
+									type="button"
+									aria-pressed={entry.key === metric}
+									onClick={() => setMetric(entry.key)}
+								>
+									{entry.label[locale]}
+								</button>
 							))}
-						</ol>
-					) : (
-						<p className="hue-hint">{text.noMetric}</p>
-					)}
-					<p className="hue-deck-note">
-						{text.topNote(
-							activeMetric.unit[locale],
-							activeMetric.period[locale],
+						</div>
+						{figures.length ? (
+							<ol className="hue-deck-bars">
+								{figures.map((row, index) => (
+									<li key={row.code}>
+										<button
+											type="button"
+											className="hue-deck-bar"
+											data-active={row.code === (hovered ?? selectedWard)}
+											aria-label={`${index + 1}. ${row.name}: ${number(row.value ?? 0, activeMetric.decimals)} ${activeMetric.unit[locale]} — ${text.pickWard}`}
+											onClick={() => onWard(row.code)}
+											{...hoverProps(row.code)}
+										>
+											<span className="hue-deck-bar-rank">{index + 1}</span>
+											<span className="hue-deck-bar-name">{row.name}</span>
+											<svg
+												aria-hidden="true"
+												className="hue-deck-bar-track"
+												width="100%"
+												height="10"
+											>
+												<rect
+													className="hue-deck-bar-fill"
+													width={`${wardShare(row.value ?? 0)}%`}
+													height="100%"
+													fill={"var(--lane-teal, #1f7a75)"}
+												/>
+											</svg>
+											<span className="hue-deck-bar-value">
+												{number(row.value ?? 0, activeMetric.decimals)}
+											</span>
+										</button>
+									</li>
+								))}
+							</ol>
+						) : (
+							<p className="hue-hint">{text.noMetric}</p>
 						)}
-					</p>
-				</section>
-
-				<section className="hue-deck-card hue-deck-dual">
-					<div className="hue-deck-column">
-						<h3>{text.poiTitle}</h3>
-						<p className="hue-deck-total">
-							{structure.loaded
-								? text.poiTotal(
-										number(structure.total),
-										number(structure.named),
-										number(structure.rows.length),
-									)
-								: text.noMetric}
+						<p className="hue-deck-note">
+							{text.topNote(
+								activeMetric.unit[locale],
+								activeMetric.period[locale],
+							)}
 						</p>
-						<ul className="hue-deck-bars">
-							{structure.loaded &&
-								structure.rows.map((row) => (
-									<li key={row.id}>
+					</section>
+				)}
+
+				{showOverview && (
+					<section className="hue-deck-card hue-deck-dual">
+						<div className="hue-deck-column">
+							<h3>{text.poiTitle}</h3>
+							<p className="hue-deck-total">
+								{structure.loaded
+									? text.poiTotal(
+											number(structure.total),
+											number(structure.named),
+											number(structure.rows.length),
+										)
+									: text.noMetric}
+							</p>
+							<ul className="hue-deck-bars">
+								{structure.loaded &&
+									structure.rows.map((row) => (
+										<li key={row.id}>
+											<button
+												type="button"
+												className="hue-deck-row"
+												aria-pressed={poiGroup === row.id}
+												aria-label={`${deckPoiLabel(row.id, locale)}: ${number(row.count)} ${text.placesUnit} — ${text.poiFilter}`}
+												onClick={() =>
+													onPoiGroup(poiGroup === row.id ? null : row.id)
+												}
+											>
+												<span className="hue-deck-row-label">
+													<span
+														className="hue-deck-swatch"
+														aria-hidden="true"
+														style={{ background: row.color }}
+													/>
+													{deckPoiLabel(row.id, locale)}
+												</span>
+												<svg
+													aria-hidden="true"
+													className="hue-deck-row-track"
+													width="100%"
+													height="10"
+												>
+													<rect
+														className="hue-deck-row-fill"
+														width={`${groupShare(row.count)}%`}
+														height="100%"
+														fill={row.color}
+													/>
+												</svg>
+												<span className="hue-deck-row-value">
+													{number(row.count)}
+												</span>
+											</button>
+										</li>
+									))}
+							</ul>
+							<p className="hue-deck-note">{text.poiNote}</p>
+						</div>
+						<div className="hue-deck-column">
+							<h3>{text.companyTitle}</h3>
+							<p className="hue-deck-total">
+								{sectors.loaded
+									? text.companyTotal(
+											number(sectors.total),
+											number(sectors.rows.length),
+										)
+									: text.noMetric}
+							</p>
+							<ul className="hue-deck-bars">
+								{topSectors.map((row) => (
+									<li key={row.kind}>
 										<button
 											type="button"
 											className="hue-deck-row"
-											aria-pressed={poiGroup === row.id}
-											aria-label={`${deckPoiLabel(row.id, locale)}: ${number(row.count)} ${text.placesUnit} — ${text.poiFilter}`}
+											aria-pressed={companyKind === row.kind}
+											aria-label={`${deckKindLabel(row.kind, locale)}: ${number(row.count)} ${text.sitesUnit} — ${text.companyFilter}`}
 											onClick={() =>
-												onPoiGroup(poiGroup === row.id ? null : row.id)
+												onCompanyKind(
+													companyKind === row.kind ? null : row.kind,
+												)
 											}
 										>
 											<span className="hue-deck-row-label">
-												<span
-													className="hue-deck-swatch"
-													aria-hidden="true"
-													style={{ background: row.color }}
-												/>
-												{deckPoiLabel(row.id, locale)}
+												{deckKindLabel(row.kind, locale)}
 											</span>
 											<svg
 												aria-hidden="true"
@@ -408,9 +546,9 @@ export function HueAnalyticsDeck({
 											>
 												<rect
 													className="hue-deck-row-fill"
-													width={`${groupShare(row.count)}%`}
+													width={`${kindShare(row.count)}%`}
 													height="100%"
-													fill={row.color}
+													fill={regionColors.north}
 												/>
 											</svg>
 											<span className="hue-deck-row-value">
@@ -419,269 +557,270 @@ export function HueAnalyticsDeck({
 										</button>
 									</li>
 								))}
-						</ul>
-						<p className="hue-deck-note">{text.poiNote}</p>
-					</div>
-					<div className="hue-deck-column">
-						<h3>{text.companyTitle}</h3>
-						<p className="hue-deck-total">
-							{sectors.loaded
-								? text.companyTotal(
-										number(sectors.total),
-										number(sectors.rows.length),
-									)
-								: text.noMetric}
-						</p>
-						<ul className="hue-deck-bars">
-							{topSectors.map((row) => (
-								<li key={row.kind}>
-									<button
-										type="button"
-										className="hue-deck-row"
-										aria-pressed={companyKind === row.kind}
-										aria-label={`${deckKindLabel(row.kind, locale)}: ${number(row.count)} ${text.sitesUnit} — ${text.companyFilter}`}
-										onClick={() =>
-											onCompanyKind(companyKind === row.kind ? null : row.kind)
-										}
-									>
-										<span className="hue-deck-row-label">
-											{deckKindLabel(row.kind, locale)}
-										</span>
-										<svg
-											aria-hidden="true"
-											className="hue-deck-row-track"
-											width="100%"
-											height="10"
-										>
-											<rect
-												className="hue-deck-row-fill"
-												width={`${kindShare(row.count)}%`}
-												height="100%"
-												fill={regionColors.north}
-											/>
-										</svg>
-										<span className="hue-deck-row-value">
-											{number(row.count)}
-										</span>
-									</button>
-								</li>
-							))}
-						</ul>
-						<p className="hue-deck-note">{text.companyNote}</p>
-					</div>
-				</section>
-
-				<section className="hue-deck-card hue-deck-scatter">
-					<h3>{text.scatterTitle}</h3>
-					<div
-						className="hue-deck-metrics"
-						role="group"
-						aria-label={text.matrixGroup}
-					>
-						{matrixMetrics.map((entry) => (
-							<button
-								key={entry.id}
-								type="button"
-								aria-pressed={entry.id === matrixMode}
-								title={entry.definition[locale]}
-								onClick={() => setMatrixMode(entry.id)}
-							>
-								{entry.label[locale]}
-							</button>
-						))}
-					</div>
-					{(matrixMode === "sector" || matrixMode === "support") && (
-						<label>
-							{locale === "vi" ? "Ngành so sánh" : "Comparison sector"}{" "}
-							<select
-								value={sector}
-								onChange={(e) => {
-									if (isIndustry(e.target.value)) setSector(e.target.value);
-								}}
-							>
-								{industries.map((key) => (
-									<option key={key} value={key}>
-										{industryLabel(key, locale)}
-									</option>
-								))}
-							</select>
-						</label>
-					)}
-					{measured.length &&
-					medianDensity !== null &&
-					medianPer10k !== null ? (
-						<>
-							<ul className="hue-deck-legend">
-								{(["north", "south", "outside"] as const).map((region) => (
-									<li key={region}>
-										<span
-											className="hue-deck-swatch"
-											aria-hidden="true"
-											style={{ background: regionColors[region] }}
-										/>
-										{`${regionLabel[region]} · ${number(regionCounts[region])}`}
-									</li>
-								))}
 							</ul>
-							<svg
-								className="hue-deck-svg"
-								viewBox={`0 0 ${width} ${height}`}
-								role="group"
-								aria-label={`${text.scatterTitle}: ${measured.length}. ${text.scatterNote}`}
-							>
-								<title>{`${text.scatterTitle}: ${measured.length}`}</title>
-								{/* Axes and their two medians. */}
-								<line
-									className="hue-chart-axis"
-									x1={padLeft}
-									y1={padTop + plotHeight}
-									x2={width - padRight}
-									y2={padTop + plotHeight}
-								/>
-								<line
-									className="hue-chart-axis"
-									x1={padLeft}
-									y1={padTop}
-									x2={padLeft}
-									y2={padTop + plotHeight}
-								/>
-								<line
-									className="hue-deck-median"
-									x1={spotX(medianDensity)}
-									y1={padTop}
-									x2={spotX(medianDensity)}
-									y2={padTop + plotHeight}
-								/>
-								<line
-									className="hue-deck-median"
-									x1={padLeft}
-									y1={spotY(medianPer10k)}
-									x2={width - padRight}
-									y2={spotY(medianPer10k)}
-								/>
-								{[0, 0.5, 1].map((step) => (
-									<g key={`tick-${step}`}>
-										<text
-											className="hue-chart-axis-label"
-											x={spotX(maxDensity * step)}
-											y={padTop + plotHeight + 14}
-											textAnchor="middle"
-										>
-											{number(maxDensity * step)}
-										</text>
-										<text
-											className="hue-chart-axis-label"
-											x={padLeft - 6}
-											y={spotY(maxPer10k * step) + 3}
-											textAnchor="end"
-										>
-											{number(maxPer10k * step, 1)}
-										</text>
-									</g>
-								))}
-								<text
-									className="hue-chart-axis-label"
-									x={padLeft + plotWidth / 2}
-									y={height - 8}
-									textAnchor="middle"
-								>
-									{text.axisDensity}
-								</text>
-								<text
-									className="hue-chart-axis-label"
-									x={padLeft}
-									y={12}
-									textAnchor="start"
-								>
-									{matrixActive.axis[locale]}
-								</text>
-								<text
-									className="hue-deck-quadrant"
-									x={padLeft + 6}
-									y={padTop + 12}
-									textAnchor="start"
-								>
-									{quadrantLabel.oversupplied}
-								</text>
-								<text
-									className="hue-deck-quadrant"
-									x={width - padRight - 6}
-									y={padTop + 12}
-									textAnchor="end"
-								>
-									{quadrantLabel.saturated}
-								</text>
-								<text
-									className="hue-deck-quadrant"
-									x={width - padRight - 6}
-									y={padTop + plotHeight - 6}
-									textAnchor="end"
-								>
-									{quadrantLabel.opportunity}
-								</text>
-								<text
-									className="hue-deck-quadrant"
-									x={padLeft + 6}
-									y={padTop + plotHeight - 6}
-									textAnchor="start"
-								>
-									{quadrantLabel.sparse}
-								</text>
-								{measured.map((point) => {
-									const density = point.density ?? 0;
-									const per10k = point.per10k ?? 0;
-									const quadrant = quadrantOf(
-										density,
-										per10k,
-										medianDensity,
-										medianPer10k,
-									);
-									const label = `${point.name}: ${number(density)} /km², ${number(per10k, 1)} ${matrixActive.axis[locale]}, ${quadrantLabel[quadrant]} — ${text.pickWard}`;
-									return (
-										<g
-											key={point.code}
-											className={`hue-deck-bubble${(hovered ?? selectedWard) === point.code ? " is-active" : ""}`}
-											role="button"
-											tabIndex={0}
-											aria-label={label}
-											onClick={() => onWard(point.code)}
-											onKeyDown={activate(() => onWard(point.code))}
-											{...hoverProps(point.code)}
-										>
-											<title>{label}</title>
-											<circle
-												cx={spotX(density)}
-												cy={spotY(per10k)}
-												r={radiusOf(point.population)}
-												fill={regionColors[point.region]}
-											/>
-										</g>
-									);
-								})}
-							</svg>
-							<p className="hue-deck-note">
-								{`${text.bubbleSize} · ${matrixActive.definition[locale]} ${sharedDefinitions[locale].screening} ${sharedDefinitions[locale].coverage}`}
-							</p>
-						</>
-					) : (
-						<p className="hue-hint">{text.noGrid}</p>
-					)}
-				</section>
+							<p className="hue-deck-note">{text.companyNote}</p>
+						</div>
+					</section>
+				)}
 
-				<section className="hue-deck-card hue-deck-split-card">
-					<h3>{text.splitTitle}</h3>
-					<div className="hue-deck-split">
-						<RiverCompareChart banks={banks} />
-						<RadiusBreakdownChart
-							data={circle}
-							center={center}
-							radiusKm={radiusKm}
-						/>
-					</div>
-					<p className="hue-deck-note">
-						{text.splitNote(`${number(radiusKm, 1)} km`)}
-					</p>
-				</section>
+				{showScreening && (
+					<section className="hue-deck-card hue-deck-scatter">
+						<h3>{text.scatterTitle}</h3>
+						<div className="hue-deck-scatter-controls">
+							<div
+								className="hue-deck-metrics"
+								role="group"
+								aria-label={text.matrixGroup}
+							>
+								{matrixMetrics.map((entry) => (
+									<button
+										key={entry.id}
+										type="button"
+										aria-pressed={entry.id === matrixMode}
+										title={entry.definition[locale]}
+										onClick={() => setMatrixMode(entry.id)}
+									>
+										{entry.label[locale]}
+									</button>
+								))}
+							</div>
+							<div
+								className="hue-deck-metrics hue-deck-scale-toggle"
+								role="group"
+								aria-label={text.scaleGroup}
+							>
+								<button
+									type="button"
+									aria-pressed={scatterScale === "sqrt"}
+									onClick={() => setScatterScale("sqrt")}
+								>
+									{text.scaleSqrt}
+								</button>
+								<button
+									type="button"
+									aria-pressed={scatterScale === "linear"}
+									onClick={() => setScatterScale("linear")}
+								>
+									{text.scaleLinear}
+								</button>
+							</div>
+						</div>
+						{(matrixMode === "sector" || matrixMode === "support") && (
+							<label className="hue-deck-sector-field">
+								<span>
+									{locale === "vi" ? "Ngành so sánh" : "Comparison sector"}
+								</span>
+								<select
+									className="hue-deck-sector-select"
+									value={sector}
+									onChange={(e) => {
+										if (isIndustry(e.target.value)) setSector(e.target.value);
+									}}
+								>
+									{industries.map((key) => (
+										<option key={key} value={key}>
+											{industryLabel(key, locale)}
+										</option>
+									))}
+								</select>
+							</label>
+						)}
+						{measured.length &&
+						medianDensity !== null &&
+						medianPer10k !== null ? (
+							<>
+								<ul className="hue-deck-legend">
+									{(["north", "south", "outside"] as const).map((region) => (
+										<li key={region}>
+											<span
+												className="hue-deck-swatch"
+												aria-hidden="true"
+												style={{ background: regionColors[region] }}
+											/>
+											{`${regionLabel[region]} · ${number(regionCounts[region])}`}
+										</li>
+									))}
+								</ul>
+								<svg
+									className="hue-deck-svg hue-deck-scatter-svg"
+									viewBox={`0 0 ${width} ${height}`}
+									role="group"
+									aria-label={`${text.scatterTitle}: ${measured.length}. ${text.scatterNote}`}
+								>
+									<title>{`${text.scatterTitle}: ${measured.length}`}</title>
+									{/* Subtle tint on the high-density, low-count quadrant. */}
+									<rect
+										className="hue-deck-quadrant-tint"
+										x={medianX}
+										y={medianY}
+										width={Math.max(0, width - padRight - medianX)}
+										height={Math.max(0, padTop + plotHeight - medianY)}
+									/>
+									{/* Light grid lines at evenly spaced visual ticks. */}
+									{tickFractions.map((frac) => {
+										const x = padLeft + frac * plotWidth;
+										const y = padTop + plotHeight - frac * plotHeight;
+										return (
+											<g key={`grid-${frac}`}>
+												{frac > 0 && (
+													<>
+														<line
+															className="hue-chart-grid"
+															x1={x}
+															y1={padTop}
+															x2={x}
+															y2={padTop + plotHeight}
+														/>
+														<line
+															className="hue-chart-grid"
+															x1={padLeft}
+															y1={y}
+															x2={width - padRight}
+															y2={y}
+														/>
+													</>
+												)}
+												<text
+													className="hue-chart-axis-label"
+													x={x}
+													y={padTop + plotHeight + 16}
+													textAnchor="middle"
+												>
+													{number(tickValue(frac, maxDensity))}
+												</text>
+												<text
+													className="hue-chart-axis-label"
+													x={padLeft - 8}
+													y={y + 3}
+													textAnchor="end"
+												>
+													{number(tickValue(frac, maxPer10k), 1)}
+												</text>
+											</g>
+										);
+									})}
+									{/* Axes and their two medians. */}
+									<line
+										className="hue-chart-axis"
+										x1={padLeft}
+										y1={padTop + plotHeight}
+										x2={width - padRight}
+										y2={padTop + plotHeight}
+									/>
+									<line
+										className="hue-chart-axis"
+										x1={padLeft}
+										y1={padTop}
+										x2={padLeft}
+										y2={padTop + plotHeight}
+									/>
+									<line
+										className="hue-deck-median"
+										x1={medianX}
+										y1={padTop}
+										x2={medianX}
+										y2={padTop + plotHeight}
+									/>
+									<line
+										className="hue-deck-median"
+										x1={padLeft}
+										y1={medianY}
+										x2={width - padRight}
+										y2={medianY}
+									/>
+									<text
+										className="hue-chart-axis-label"
+										x={padLeft + plotWidth / 2}
+										y={height - 8}
+										textAnchor="middle"
+									>
+										{text.axisDensity}
+									</text>
+									<text
+										className="hue-chart-axis-label"
+										x={padLeft}
+										y={13}
+										textAnchor="start"
+									>
+										{matrixActive.axis[locale]}
+									</text>
+									{measured.map((point) => {
+										const density = point.density ?? 0;
+										const per10k = point.per10k ?? 0;
+										const quadrant = quadrantOf(
+											density,
+											per10k,
+											medianDensity,
+											medianPer10k,
+										);
+										const label = `${point.name}: ${number(density)} /km², ${number(per10k, 1)} ${matrixActive.axis[locale]}, ${quadrantLabel[quadrant]} — ${text.pickWard}`;
+										return (
+											<g
+												key={point.code}
+												className={`hue-deck-bubble${(hovered ?? selectedWard) === point.code ? " is-active" : ""}`}
+												role="button"
+												tabIndex={0}
+												aria-label={label}
+												onClick={() => onWard(point.code)}
+												onKeyDown={activate(() => onWard(point.code))}
+												{...hoverProps(point.code)}
+											>
+												<title>{label}</title>
+												<circle
+													cx={spotX(density)}
+													cy={spotY(per10k)}
+													r={radiusOf(point.population)}
+													fill={regionColors[point.region]}
+												/>
+											</g>
+										);
+									})}
+								</svg>
+								<ul
+									className="hue-scatter-quadrants"
+									aria-label={text.quadrantLegend}
+								>
+									{(
+										[
+											"oversupplied",
+											"saturated",
+											"sparse",
+											"opportunity",
+										] as const
+									).map((key) => (
+										<li key={key} data-quadrant={key}>
+											<span className="hue-scatter-quadrant-name">
+												{`${quadrantLabel[key]} (${number(quadrantCounts[key])})`}
+											</span>
+										</li>
+									))}
+								</ul>
+								<p className="hue-deck-note">
+									{`${text.bubbleSize} · ${matrixActive.definition[locale]} ${sharedDefinitions[locale].screening} ${sharedDefinitions[locale].coverage}`}
+								</p>
+							</>
+						) : (
+							<p className="hue-hint">{text.noGrid}</p>
+						)}
+					</section>
+				)}
+
+				{showRiverRadius && (
+					<section className="hue-deck-card hue-deck-split-card">
+						<h3>{text.splitTitle}</h3>
+						<div className="hue-deck-split">
+							<RiverCompareChart banks={banks} />
+							<RadiusBreakdownChart
+								data={circle}
+								center={center}
+								radiusKm={radiusKm}
+							/>
+						</div>
+						<p className="hue-deck-note">
+							{text.splitNote(`${number(radiusKm, 1)} km`)}
+						</p>
+					</section>
+				)}
 			</div>
 		</section>
 	);

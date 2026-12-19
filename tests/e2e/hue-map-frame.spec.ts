@@ -18,8 +18,8 @@ import { expect, type Page, test } from "@playwright/test";
 const base = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000";
 
 const desktops = [
-	{ width: 1366, height: 768, frame: 715, canvas: 691 },
-	{ width: 1280, height: 720, frame: 667, canvas: 643 },
+	{ width: 1366, height: 768, frame: 697, canvas: 695 },
+	{ width: 1280, height: 720, frame: 649, canvas: 647 },
 ];
 
 /** The frame and the canvas, read from the live page. */

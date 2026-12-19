@@ -983,10 +983,11 @@ test("QA-06 · customers count schools the same way twice, and the map fills its
 			const left = outer.left + Number.parseFloat(style.borderLeftWidth);
 			const top = outer.top + Number.parseFloat(style.borderTopWidth);
 			const right = outer.right - Number.parseFloat(style.borderRightWidth);
-			// The bottom attribution row is not unused canvas space.
-			const credits = map.querySelector("p:has(a[href*=openstreetmap])");
-			if (!credits) throw new Error("Missing attribution");
-			const bottom = credits.getBoundingClientRect().top;
+			// Inline credits moved to /credits via the shared footer, so the canvas
+			// fills right down to the frame's inner bottom border.
+			if (map.querySelector(".hue-map-credits"))
+				throw new Error("Unexpected inline .hue-map-credits inside map frame");
+			const bottom = outer.bottom - Number.parseFloat(style.borderBottomWidth);
 			return {
 				left: inner.left - left,
 				top: inner.top - top,

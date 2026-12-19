@@ -128,12 +128,30 @@ export function Study({
 			}
 		: null;
 	return (
-		<main className="hue-page hue-study" id="main-content">
+		<main className="hue-page hue-study" id="main-content" tabIndex={-1}>
 			<header className="study-heading">
 				<h1>{studyHeadings[page][vi ? 0 : 1]}</h1>
 				<div className="study-actions">
-					<a href="#study-ai">{vi ? "Hỏi AI" : "Ask AI"}</a>
-					<a href="#study-sources">{vi ? "Nguồn" : "Sources"}</a>
+					<button
+						type="button"
+						onClick={() => {
+							const openEvent = new CustomEvent("hue:open-ai", {
+								cancelable: true,
+							});
+							window.dispatchEvent(openEvent);
+							if (!openEvent.defaultPrevented) {
+								document.getElementById("study-ai")?.scrollIntoView({
+									behavior: "smooth",
+									block: "start",
+								});
+							}
+						}}
+					>
+						{vi ? "Hỏi AI" : "Ask AI"}
+					</button>
+					<Link href="/credits" prefetch={false}>
+						{vi ? "Nguồn" : "Sources"}
+					</Link>
 					<Link prefetch={false} href={`/hue/${next}`}>
 						{studyTitles[next][vi ? 0 : 1]} →
 					</Link>
@@ -159,11 +177,7 @@ export function Study({
 				<>
 					<Screen {...props} />
 					<section className="study-section" id="study-ai">
-						<StudyAI
-							key={JSON.stringify([locale, scope])}
-							page={page}
-							{...props}
-						/>
+						<StudyAI page={page} {...props} />
 					</section>
 					<div className="study-section study-actions">
 						{scope.centers.length > 0 && (
@@ -194,37 +208,6 @@ export function Study({
 					{vi ? "Đang tải dữ liệu Huế…" : "Loading Huế layers…"}
 				</p>
 			)}
-			<footer className="study-section" id="study-sources">
-				<h2>{vi ? "Nguồn và giới hạn" : "Sources and limitations"}</h2>
-				<p>
-					<a href="https://data.humdata.org/dataset/cod-ab-vnm">
-						OCHA/HDX · CC BY 3.0 IGO
-					</a>{" "}
-					· {vi ? "Hồ sơ dân số 2025" : "2025 population profiles"} ·{" "}
-					<a href="https://www.openstreetmap.org/copyright">
-						© OpenStreetMap · ODbL (2026-12-03)
-					</a>{" "}
-					·{" "}
-					<a href="/hue/CDLA-Permissive-2.0.txt">
-						Overture Places · CDLA-Permissive 2.0 (2026-11-18)
-					</a>{" "}
-					· {version}
-				</p>
-				<p>
-					{vi
-						? "2.935 POI dùng để phân tích, 1.750 có tên. Mẫu gồm 968 điểm kinh doanh, 2 bản ghi khác chỉ để rà soát. Không cộng hai nguồn. Chưa có dữ liệu xác nhận ngập, giao thông trực tiếp, đỗ xe, chỗ trống cho thuê, vùng thời gian đi lại hay ranh pháp lý. Không sử dụng lớp GIS 191."
-						: "2,935 POIs for analysis, 1,750 named. 968 sample business sites, 2 further records for review only. Do not add the two sources. Flood, live traffic, parking, vacancies, travel-time areas and legal boundaries are unverified. GIS layer 191 is excluded."}
-				</p>
-				<p>
-					<a href="/credits">
-						{vi ? "Ghi nguồn và giấy phép" : "Credits and licences"}
-					</a>{" "}
-					· <a href="/privacy/inquiries">{vi ? "Quyền riêng tư" : "Privacy"}</a>
-				</p>
-				<Link href="/inquiries/status" prefetch={false}>
-					{vi ? "Tra cứu yêu cầu hỗ trợ" : "Track a support request"}
-				</Link>
-			</footer>
 		</main>
 	);
 }

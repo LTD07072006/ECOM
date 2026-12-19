@@ -98,9 +98,6 @@
 	overflow: hidden;
 	text-overflow: ellipsis;
 }
-.study-map .hue-tools span {
-	display: none;
-}
 .study-map .hue-tools {
 	position: static;
 	display: flex;

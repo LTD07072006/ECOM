@@ -65,6 +65,21 @@ export function publicIds(centers: Coordinates[], data?: Data) {
 	return ids;
 }
 
+export type CenterSendability = "sendable" | "catalogue-only" | "private";
+
+/**
+ * Classifies one centre so the UI never silently drops a public monument
+ * anchor and never mislabels a published sight as a private point.
+ */
+export function centerSendability(
+	center: Coordinates,
+	data?: Data,
+): CenterSendability {
+	const published = publishedAt(center, data);
+	if (!published) return "private";
+	return published.sendable ? "sendable" : "catalogue-only";
+}
+
 /**
  * Whether a centre is a published point at all. The widget's “a centre is
  * private” note must stay off for a public monument, even when that monument's
@@ -73,13 +88,56 @@ export function publicIds(centers: Coordinates[], data?: Data) {
 export function publicCentre(center: Coordinates, data?: Data): boolean {
 	return publishedAt(center, data) !== null;
 }
+
+export type StudyAiRedactedKind = "email" | "phone" | "cccd" | "location";
+
+export type SafeQuestionResult = {
+	sanitized: string;
+	redactedKinds: StudyAiRedactedKind[];
+};
+
+const COORD_PAIR_RE =
+	/[-+]?\d{1,3}[.,]\d{3,}\s*[,;/ ]+\s*[-+]?\d{1,3}[.,]\d{3,}/g;
+const COORD_SINGLE_RE = /[-+]?\d{1,3}[.,]\d{4,}/g;
+
+export function sanitizeStudyQuestion(text: string): SafeQuestionResult {
+	const pii = redactPii(text);
+	const kinds = new Set<StudyAiRedactedKind>(pii.redactedKinds);
+	let sanitized = pii.sanitized.replace(COORD_PAIR_RE, () => {
+		kinds.add("location");
+		return "[location]";
+	});
+	sanitized = sanitized.replace(COORD_SINGLE_RE, () => {
+		kinds.add("location");
+		return "[location]";
+	});
+	return { sanitized, redactedKinds: [...kinds] };
+}
+
 export function safeQuestion(text: string) {
-	return redactPii(text)
-		.sanitized.replace(
-			/[-+]?\d{1,3}[.,]\d{3,}\s*[,;/ ]+\s*[-+]?\d{1,3}[.,]\d{3,}/g,
-			"[location]",
-		)
-		.replace(/[-+]?\d{1,3}[.,]\d{4,}/g, "[location]");
+	return sanitizeStudyQuestion(text).sanitized;
+}
+
+export function studyAiRedactionWarning(
+	redactedKinds: readonly StudyAiRedactedKind[],
+	locale: Locale,
+): string | null {
+	if (redactedKinds.length === 0) return null;
+	const hasPersonal = redactedKinds.some((kind) => kind !== "location");
+	const hasLocation = redactedKinds.includes("location");
+	if (hasPersonal && hasLocation) {
+		return locale === "vi"
+			? "Đã ẩn thông tin cá nhân và tọa độ trong câu hỏi trước khi xử lý."
+			: "Personal identifiers and coordinates in the question were masked before processing.";
+	}
+	if (hasLocation) {
+		return locale === "vi"
+			? "Đã ẩn tọa độ trong câu hỏi trước khi xử lý."
+			: "Coordinates in the question were masked before processing.";
+	}
+	return locale === "vi"
+		? "Đã ẩn thông tin cá nhân trong câu hỏi trước khi xử lý."
+		: "Personal identifiers in the question were masked before processing.";
 }
 
 /* ------------------------------------------------------------------- pages */
@@ -91,7 +149,19 @@ export const studyAiPages = [
 	"fieldwork",
 	"heritage",
 ] as const;
-export type StudyAiPage = (typeof studyAiPages)[number];
+/** Includes `"map"` for the `/hue` drawer while keeping `studyAiPages` aligned with `studyRoutes`. */
+export const studyAiAllPages = [...studyAiPages, "map"] as const;
+export type StudyAiPage = (typeof studyAiAllPages)[number];
+
+export const studyAiClientTimeoutMs = 20_000;
+
+export const studyAiFallbackReasons = [
+	"no-consent",
+	"unavailable",
+	"outage",
+	"invalid",
+] as const;
+export type StudyAiFallbackReason = (typeof studyAiFallbackReasons)[number];
 
 /** Same five keys `competition.ts` counts, repeated so a route never loads the SDK. */
 export const studyAiIndustries = [
@@ -245,6 +315,8 @@ export type StudyAiAnswer = {
 	/** Provider model name, or `grounded-rules` when nothing was sent. */
 	model: string;
 	aiUsed: boolean;
+	/** Present when `aiUsed` is false and the server answered via the rule table. */
+	reason?: StudyAiFallbackReason;
 	citations: StudyAiCitation[];
 	actions: StudyAiAction[];
 	evidence: StudyAiEvidence;
@@ -326,6 +398,20 @@ const pageCopy: Record<
 			],
 		},
 	},
+	map: {
+		vi: "Bản đồ Huế",
+		en: "Huế map",
+		ask: {
+			vi: [
+				"Phạm vi đang chọn có bao nhiêu POI và dòng công ty đã duyệt?",
+				"Cần kiểm tra gì tại chỗ cho địa bàn này?",
+			],
+			en: [
+				"How many POIs and approved company rows are in the selected scope?",
+				"What should be verified on site for this area?",
+			],
+		},
+	},
 };
 
 export function studyAiPageLabel(page: StudyAiPage, locale: Locale): string {
@@ -388,11 +474,13 @@ export function buildStudyAiActions(
 	const actions: StudyAiAction[] = [
 		{ id: "explain", label: vi ? "Xem phép tính" : "Show the calculation" },
 		{ id: "sources", label: vi ? "Nguồn và hạn chế" : "Sources and limits" },
-		{
+	];
+	if (page !== "map")
+		actions.push({
 			id: "map",
 			label: vi ? "Mở trong Thị trường Huế" : "Open in the Huế map",
-		},
-	];
+			href: studyAiMapHref(scope),
+		});
 	if (page !== "compare")
 		actions.push({
 			id: "compare",
@@ -404,8 +492,6 @@ export function buildStudyAiActions(
 		label: vi ? "Xem khảo sát khách hàng" : "See customer surveys",
 		href: "/hue/customers",
 	});
-	const map = actions.find((action) => action.id === "map");
-	if (map) map.href = studyAiMapHref(scope);
 	return actions;
 }
 
@@ -492,10 +578,16 @@ export function readStudyAiAnswer(value: unknown): StudyAiAnswer | null {
 		return null;
 	if (!Array.isArray(value.warnings) || !Array.isArray(value.dataGaps))
 		return null;
+	const reason =
+		typeof value.reason === "string" &&
+		studyAiFallbackReasons.includes(value.reason as StudyAiFallbackReason)
+			? (value.reason as StudyAiFallbackReason)
+			: undefined;
 	return {
 		answer: value.answer,
 		model: typeof value.model === "string" ? value.model : "grounded-rules",
 		aiUsed: value.aiUsed === true,
+		...(reason ? { reason } : {}),
 		citations: value.citations.map(readCitation).filter(present),
 		actions: value.actions.map(readAction).filter(present),
 		// SAFETY: the route serialises only its own `buildStudyEvidence` output, and
@@ -526,7 +618,7 @@ export const studyAiActionIds: readonly StudyAiActionId[] = [
 
 export type StudyAiReply =
 	| { ok: true; answer: StudyAiAnswer }
-	| { ok: false; message: string };
+	| { ok: false; message: string; timedOut?: boolean };
 
 /** Post one question. Every failure returns a message the widget can show. */
 export async function askStudyAi(
@@ -534,21 +626,45 @@ export async function askStudyAi(
 	fetchImpl: typeof fetch = fetch,
 	data?: Data,
 	signal?: AbortSignal,
+	timeoutMs = studyAiClientTimeoutMs,
 ): Promise<StudyAiReply> {
+	const safe = sanitizeStudyQuestion(request.question);
+	const sentCenters = publicIds(request.scope.centers, data);
+	const timeoutController = new AbortController();
+	const requestSignal = signal ?? timeoutController.signal;
+	let timedOut = false;
+	let timer: ReturnType<typeof setTimeout> | undefined;
 	try {
-		const response = await fetchImpl("/api/hue/study-ai", {
+		const fetchPromise = fetchImpl("/api/hue/study-ai", {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify({
 				...request,
-				question: safeQuestion(request.question),
+				question: safe.sanitized,
+				...(safe.redactedKinds.length > 0
+					? { redactedKinds: safe.redactedKinds }
+					: {}),
 				scope: {
 					...request.scope,
-					centers: publicIds(request.scope.centers, data),
+					centers: sentCenters,
 				},
 			}),
-			signal,
+			signal: requestSignal,
 		});
+		const timeoutPromise = new Promise<never>((_, reject) => {
+			if (timeoutMs <= 0) {
+				timedOut = true;
+				timeoutController.abort();
+				reject(new Error("timeout"));
+				return;
+			}
+			timer = setTimeout(() => {
+				timedOut = true;
+				timeoutController.abort();
+				reject(new Error("timeout"));
+			}, timeoutMs);
+		});
+		const response = await Promise.race([fetchPromise, timeoutPromise]);
 		if (!response.ok)
 			return {
 				ok: false,
@@ -559,13 +675,68 @@ export async function askStudyAi(
 			};
 		const body: unknown = await response.json();
 		const answer = readStudyAiAnswer(isRecord(body) ? body.data : null);
-		return answer
-			? { ok: true, answer }
-			: { ok: false, message: "Phản hồi không hợp lệ. / Invalid response." };
+		if (!answer)
+			return {
+				ok: false,
+				message: "Phản hồi không hợp lệ. / Invalid response.",
+			};
+		const warnings = [...answer.warnings];
+		const redactionNote = studyAiRedactionWarning(
+			safe.redactedKinds,
+			request.locale,
+		);
+		if (
+			redactionNote &&
+			!warnings.some(
+				(entry) =>
+					entry.includes("Đã ẩn") || entry.includes("masked before processing"),
+			)
+		) {
+			warnings.push(redactionNote);
+		}
+		if (request.scope.centers.length > 0 && sentCenters.length === 0) {
+			const statuses = request.scope.centers.map((center) =>
+				centerSendability(center, data),
+			);
+			const hasPrivate = statuses.includes("private");
+			const hasCatalogueOnly = statuses.includes("catalogue-only");
+			const omittedNote = hasPrivate
+				? request.locale === "vi"
+					? "Có tâm riêng nên danh sách tâm không được gửi; kết quả chỉ tính theo địa bàn đã chọn (và số liệu tài chính nếu đồng ý)."
+					: "A centre is private, so centres were kept local; the answer uses selected wards (and consented finance) only."
+				: hasCatalogueOnly
+					? request.locale === "vi"
+						? "Có mốc công khai chưa gắn mã POI nên danh sách tâm không được gửi để giữ đúng nhãn A/B; kết quả chỉ tính theo địa bàn đã chọn (và số liệu tài chính nếu đồng ý)."
+						: "A public landmark has no POI id, so centres were kept local to preserve A/B labels; the answer uses selected wards (and consented finance) only."
+					: null;
+			if (
+				omittedNote &&
+				!warnings.some(
+					(entry) =>
+						entry.includes("danh sách tâm không được gửi") ||
+						entry.includes("centres were kept local"),
+				)
+			) {
+				warnings.push(omittedNote);
+			}
+		}
+		return { ok: true, answer: { ...answer, warnings } };
 	} catch {
+		if (timedOut) {
+			return {
+				ok: false,
+				timedOut: true,
+				message:
+					request.locale === "vi"
+						? "Quá thời gian chờ (20 giây). Vui lòng thử lại."
+						: "Request timed out after 20 seconds. Please try again.",
+			};
+		}
 		return {
 			ok: false,
 			message: "Mất kết nối. / Connection lost.",
 		};
+	} finally {
+		if (timer !== undefined) clearTimeout(timer);
 	}
 }

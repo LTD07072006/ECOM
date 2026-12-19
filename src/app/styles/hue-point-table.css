@@ -1,6 +1,6 @@
 /* HUE-§4.3: the point table and its coordinate column, wide under the deck. */
 .hue-point-table {
-	max-width: 108rem;
+	max-width: 100rem;
 	margin: clamp(0.75rem, 1.6vw, 1.25rem) auto 0;
 	padding: clamp(0.75rem, 1.6vw, 1rem) clamp(0.75rem, 2vw, 1.25rem)
 		clamp(0.9rem, 2vw, 1.25rem);
@@ -75,8 +75,9 @@
 
 /* The wide table scrolls inside its own box, never the page. */
 .hue-point-table-scroll {
-	overflow-x: auto;
-	overscroll-behavior-x: contain;
+	max-block-size: min(32rem, 60dvh);
+	overflow: auto;
+	overscroll-behavior: contain;
 }
 
 .hue-point-table table {
@@ -105,6 +106,7 @@
 .hue-point-table thead th {
 	position: sticky;
 	inset-block-start: 0;
+	z-index: 1;
 	font-size: 0.6875rem;
 	font-weight: 700;
 	text-transform: uppercase;

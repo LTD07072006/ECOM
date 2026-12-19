@@ -462,13 +462,13 @@
 
 @media (max-width: 40rem) {
 	.hue-search {
-		/* Clear the map tools bar, which sits at the top edge on a phone. */
-		inset-block-start: 4rem;
+		/* Clear the wrapped map tools bar at the top edge on a phone. */
+		inset-block-start: 6rem;
 		inset-inline-start: 0.5rem;
 		inline-size: calc(100% - 1rem);
 	}
-	.hue-map:has(.hue-vietmap-purpose) .hue-search {
-		inset-block-start: 7.5rem;
+	.hue-map:has(.hue-vietmap-purpose-pill) .hue-search {
+		inset-block-start: 7.25rem;
 	}
 	/* A phone keeps the comfortable pill: 44 px tall and full width, and a 16 px
 	   field so iOS never zooms the page on focus. */

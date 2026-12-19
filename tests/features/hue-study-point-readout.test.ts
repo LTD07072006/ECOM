@@ -347,9 +347,28 @@ describe("the readout prints a point and nothing else", () => {
 describe("every secondary study page states its selected point", () => {
 	const expected = "16.464190° N, 107.575250° E";
 
-	test("atlas prints the picked ward and the centre of its boundary box", () => {
+	test("atlas prints the picked ward, city-wide rank, viewing-ward label, and compact bbox center", () => {
 		const html = blank(page(Atlas));
 		expect(html).toContain("Phường Phú Xuân (19753)");
+		expect(html).toContain("Hạng toàn thành phố");
+		expect(html).toContain("Đang xem 1 địa bàn");
+		const ddMatch = /class="study-point-dd"[^>]*>([^<]+)</.exec(html);
+		expect(ddMatch?.[1]).toBe("16.46419° N · 107.57525° E");
+		expect(html).toContain('title="16.46419, 107.57525"');
+	});
+
+	test("displayPrecision rounds only the visible DD text and keeps full precision in title", () => {
+		const siteB: Coordinates = { lon: 107.5983449, lat: 16.4695754 };
+		const html = renderToStaticMarkup(
+			createElement(StudyPointReadout, {
+				locale: "vi",
+				point: siteB,
+				data,
+				displayPrecision: 5,
+			}),
+		);
+		expect(html).toContain("16.46958° N · 107.59834° E");
+		expect(html).toContain('title="16.4695754, 107.5983449"');
 	});
 
 	test("customers, fieldwork and heritage print the point they draw", () => {

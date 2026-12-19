@@ -729,6 +729,10 @@ export function composeStudyReply(
 			vi: "Bước tiếp: ghi cơ quan, nguồn và ngày rà soát cho từng mục; mục chưa xác minh để trống có lý do.",
 			en: "Next: record the office, source and review date for each item; leave unverified items blank with a reason.",
 		},
+		map: {
+			vi: "Bước tiếp: chọn một phường hoặc ghim tối đa hai tâm công khai để đối chiếu POI và dòng công ty đã duyệt, rồi kiểm tra thực địa.",
+			en: "Next: select a ward or pin up to two public centres to compare POIs and approved company rows, then verify on site.",
+		},
 	};
 
 	parts.push(next[evidence.page][locale]);

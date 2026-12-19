@@ -2,9 +2,9 @@
    Figures are a definition list; the viewport line and the limits note sit under
    a hairline so neither ever reads as part of the primary figures. */
 .hue-scope-stats {
-	max-width: 108rem;
-	margin: 0 auto clamp(0.75rem, 1.6vw, 1.25rem);
-	padding: 0.625rem 0.875rem 0.75rem;
+	max-width: 100rem;
+	margin: clamp(0.75rem, 1.6vw, 1.25rem) auto;
+	padding: 0.75rem 1rem 0.875rem;
 	color: var(--lane-ink);
 	background: var(--lane-card);
 	border: 1px solid var(--hue-rule);

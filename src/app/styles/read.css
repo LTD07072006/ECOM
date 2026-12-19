@@ -192,16 +192,6 @@
 	line-height: 1.35;
 	color: var(--lane-ink-3);
 	background: var(--lane-surface);
-	transition:
-		background-color 150ms ease-out,
-		color 150ms ease-out,
-		border-color 150ms ease-out;
-}
-
-.status-stepper li:hover {
-	background: var(--lane-card);
-	border-color: var(--lane-rule-strong);
-	color: var(--lane-ink-2);
 }
 
 .status-stepper li[data-state="done"] {

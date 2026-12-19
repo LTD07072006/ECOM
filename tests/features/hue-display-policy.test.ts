@@ -24,7 +24,6 @@ import {
 	transitionVietmapPurpose,
 	updateBasemapSessionPrefs,
 	VIETMAP_ANALYSIS_DEFAULT_POPULATION_OPACITY,
-	VIETMAP_ANALYSIS_SELECTION_FILL_OPACITY,
 	VIETMAP_PURPOSES,
 	VIETMAP_SELECTION_OUTLINE_COLOR,
 	VIETMAP_SELECTION_OUTLINE_WIDTH,
@@ -177,8 +176,7 @@ describe("Phú Xuân z15.2 VIETMAP Explore clarity invariants", () => {
 			companies: false,
 		});
 		expect(policy.wardFillOpacity).toBe(0);
-		expect(policy.selectionFillOpacity).toBe(0.03);
-		expect(policy.selectionFillOpacity).toBeLessThanOrEqual(0.05);
+		expect(policy.selectionFillOpacity).toBe(0);
 		expect(policy.selectionOutlineColor).toBe(VIETMAP_SELECTION_OUTLINE_COLOR);
 		expect(policy.selectionOutlineWidth).toBe(VIETMAP_SELECTION_OUTLINE_WIDTH);
 		expect(policy.showOsmRoads).toBe(false);
@@ -353,17 +351,49 @@ describe("Real 0 opacity vs untouched default and manual persistence across zoom
 					wardOpacityManual: false,
 				}),
 			);
-			expect(analysis.effectiveVisible.population).toBe(true);
-			expect(analysis.wardFillOpacity).toBe(
-				VIETMAP_ANALYSIS_DEFAULT_POPULATION_OPACITY,
-			);
-			expect(analysis.selectionFillOpacity).toBe(
-				VIETMAP_ANALYSIS_SELECTION_FILL_OPACITY,
-			);
+			expect(analysis.effectiveVisible.population).toBe(false);
+			expect(analysis.wardFillOpacity).toBe(0);
+			expect(analysis.selectionFillOpacity).toBe(0);
 			expect(analysis.effectiveVisible.roads).toBe(false);
 			expect(analysis.effectiveVisible.companies).toBe(true);
-			expect(analysis.effectiveLayersCount).toEqual({ on: 5, total: 6 });
+			expect(analysis.effectiveLayersCount).toEqual({ on: 4, total: 6 });
+
+			const analysisWithPopulation = resolveHueDisplayPolicy(
+				makeInput({
+					purpose: "analysis",
+					zoom,
+					userLayerOverrides: { population: true },
+					wardOpacity: 0.82,
+					wardOpacityManual: false,
+				}),
+			);
+			expect(analysisWithPopulation.effectiveVisible.population).toBe(true);
+			expect(analysisWithPopulation.wardFillOpacity).toBe(
+				VIETMAP_ANALYSIS_DEFAULT_POPULATION_OPACITY,
+			);
+			expect(analysisWithPopulation.selectionFillOpacity).toBe(0);
+			expect(analysisWithPopulation.effectiveLayersCount).toEqual({
+				on: 5,
+				total: 6,
+			});
 		}
+
+		// Sites gap analysis enables population in Analysis mode even without override
+		const analysisSitesGap = resolveHueDisplayPolicy(
+			makeInput({
+				purpose: "analysis",
+				fieldMode: "sites",
+				gapActive: true,
+				zoom: 12,
+				wardOpacity: 0.82,
+				wardOpacityManual: false,
+			}),
+		);
+		expect(analysisSitesGap.effectiveVisible.population).toBe(true);
+		expect(analysisSitesGap.wardFillOpacity).toBe(
+			VIETMAP_ANALYSIS_DEFAULT_POPULATION_OPACITY,
+		);
+		expect(analysisSitesGap.selectionFillOpacity).toBe(0);
 	});
 
 	test("WardFilters opacityManual defaults to false via isWardOpacityManual without breaking initialWards", () => {
@@ -403,9 +433,7 @@ describe("Basemap × Purpose × Style × Zoom matrix and legacy/study preservati
 						expect(policy.effectiveVisible).toEqual(allLayersOn);
 						expect(policy.effectiveLayersCount).toEqual({ on: 6, total: 6 });
 						expect(policy.wardFillOpacity).toBe(0.82);
-						expect(policy.selectionFillOpacity).toBe(
-							LEGACY_SELECTION_FILL_OPACITY,
-						);
+						expect(policy.selectionFillOpacity).toBe(0);
 						expect(policy.selectionOutlineColor).toBe(
 							LEGACY_SELECTION_OUTLINE_COLOR,
 						);
@@ -424,25 +452,31 @@ describe("Basemap × Purpose × Style × Zoom matrix and legacy/study preservati
 		}
 	});
 
-	test("isStudyTab: true NEVER applies VIETMAP /hue overrides even when activeBasemap is vietmap", () => {
-		for (const purpose of VIETMAP_PURPOSES) {
-			const policy = resolveHueDisplayPolicy(
-				makeInput({
-					activeBasemap: "vietmap",
-					purpose,
-					style: "dark",
-					zoom: 15.2,
-					isStudyTab: true,
-				}),
-			);
-			expect(policy.policyActive).toBe(false);
-			expect(policy.effectiveStyle).toBe("dark");
-			expect(policy.temporaryLightOverride).toBe(false);
-			expect(policy.effectiveVisible).toEqual(allLayersOn);
-			expect(policy.wardFillOpacity).toBe(0.82);
-			expect(policy.selectionFillOpacity).toBe(LEGACY_SELECTION_FILL_OPACITY);
-			expect(policy.selectionOutlineColor).toBe(LEGACY_SELECTION_OUTLINE_COLOR);
-			expect(policy.selectionOutlineWidth).toBe(LEGACY_SELECTION_OUTLINE_WIDTH);
+	test("isStudyTab: true NEVER applies VIETMAP /hue overrides and preserves legacy 0.16 selection fill", () => {
+		for (const activeBasemap of BASEMAP_SOURCES) {
+			for (const purpose of VIETMAP_PURPOSES) {
+				const policy = resolveHueDisplayPolicy(
+					makeInput({
+						activeBasemap,
+						purpose,
+						style: "dark",
+						zoom: 15.2,
+						isStudyTab: true,
+					}),
+				);
+				expect(policy.policyActive).toBe(false);
+				expect(policy.effectiveStyle).toBe("dark");
+				expect(policy.temporaryLightOverride).toBe(false);
+				expect(policy.effectiveVisible).toEqual(allLayersOn);
+				expect(policy.wardFillOpacity).toBe(0.82);
+				expect(policy.selectionFillOpacity).toBe(LEGACY_SELECTION_FILL_OPACITY);
+				expect(policy.selectionOutlineColor).toBe(
+					LEGACY_SELECTION_OUTLINE_COLOR,
+				);
+				expect(policy.selectionOutlineWidth).toBe(
+					LEGACY_SELECTION_OUTLINE_WIDTH,
+				);
+			}
 		}
 	});
 

@@ -2,15 +2,17 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Locale } from "../../../lib/i18n/locale";
-import type { StudyProps } from "./study";
+import type { StudyProps, StudyScope } from "./study";
 import "./study-ai.css";
 import {
 	askStudyAi,
+	centerSendability,
 	publicCentre,
 	readStudyAiRequest,
 	type StudyAiAction,
 	type StudyAiAnswer,
 	type StudyAiPage,
+	studyAiClientTimeoutMs,
 	studyAiMaxQuestion,
 	studyAiPageLabel,
 	studyAiSuggestedQuestions,
@@ -44,6 +46,9 @@ type Copy = {
 	sources: string;
 	close: string;
 	disclaimer: string;
+	staleScope: string;
+	privateScope: string;
+	catalogueOnlyScope: string;
 };
 
 const copy: Record<Locale, Copy> = {
@@ -78,6 +83,12 @@ const copy: Record<Locale, Copy> = {
 		close: "Đóng",
 		disclaimer:
 			"Trợ lý không xác nhận cơ sở còn hoạt động, không thay khảo sát thực địa và không phải ý kiến pháp lý.",
+		staleScope:
+			"Câu trả lời này dựa trên phạm vi trước đó. Hỏi lại để cập nhật theo phạm vi đang chọn.",
+		privateScope:
+			"Có tâm riêng. Không gửi bất kỳ tâm nào để tránh nhầm A/B. AI chỉ nhận địa bàn và số liệu tài chính nếu đồng ý.",
+		catalogueOnlyScope:
+			"Có mốc công khai chưa gắn mã POI nên không gửi danh sách tâm để tránh nhầm nhãn A/B. Trợ lý chỉ nhận địa bàn đã chọn (và số liệu tài chính nếu đồng ý).",
 	},
 	en: {
 		assistant: "AI assistant",
@@ -110,6 +121,12 @@ const copy: Record<Locale, Copy> = {
 		close: "Close",
 		disclaimer:
 			"The assistant does not confirm a business is still open, does not replace a field visit and is not legal advice.",
+		staleScope:
+			"This answer reflects an earlier scope. Ask again to refresh for the current scope.",
+		privateScope:
+			"A center is private. All centers stay local to preserve A/B labels. AI can use wards and consented finance only.",
+		catalogueOnlyScope:
+			"A public landmark has no POI id, so centres stay local to preserve A/B labels. The assistant uses selected wards (and consented finance) only.",
 	},
 };
 
@@ -128,6 +145,18 @@ export function studyAiAskLabel(locale: Locale, consent: boolean): string {
 	return consent ? text.ask : text.askRules;
 }
 
+function scopeSignature(scope: StudyScope): string {
+	return JSON.stringify({
+		wards: scope.wards.slice(0, 3),
+		centers: scope.centers
+			.slice(0, 3)
+			.map((center) => [center.lon, center.lat]),
+		industry: scope.industry,
+		radiusKm: scope.radiusKm,
+		finance: scope.finance ?? null,
+	});
+}
+
 /** One entry in the "show the calculation" panel: a label and a value. */
 function Row({ label, value }: { label: string; value: string }) {
 	return (
@@ -138,32 +167,93 @@ function Row({ label, value }: { label: string; value: string }) {
 	);
 }
 
+export type StudyAiProps = Omit<StudyProps, "update" | "loadRoads"> & {
+	page: StudyAiPage;
+	defaultOpen?: boolean;
+	/** True when rendered inside HueAiDrawer so it avoids nested aside landmarks. */
+	embedded?: boolean;
+	update?: StudyProps["update"];
+	loadRoads?: StudyProps["loadRoads"];
+};
+
 export function StudyAI({
 	data,
 	locale,
 	scope,
 	page,
-}: StudyProps & { page: StudyAiPage }) {
+	defaultOpen = false,
+	embedded = false,
+}: StudyAiProps) {
 	// Narrowed here so a wider parent type can never index the copy table blindly.
-	const text = copy[locale === "en" ? "en" : "vi"];
-	const [open, setOpen] = useState(false);
+	const resolvedLocale: Locale = locale === "en" ? "en" : "vi";
+	const text = copy[resolvedLocale];
+	const [open, setOpen] = useState(defaultOpen || embedded);
 	const [question, setQuestion] = useState("");
 	const [consent, setConsent] = useState(false);
 	const [pending, setPending] = useState(false);
-	const inFlight = useRef<AbortController | null>(null);
-	useEffect(() => () => inFlight.current?.abort(), []);
 	const [answer, setAnswer] = useState<StudyAiAnswer | null>(null);
+	const [answeredScope, setAnsweredScope] = useState<string | null>(null);
 	const [error, setError] = useState<string | null>(null);
 	const [panel, setPanel] = useState<"explain" | "sources" | null>(null);
-	const format = nf(locale);
+	const inFlight = useRef<AbortController | null>(null);
+	const unmountedRef = useRef(false);
+	const rootRef = useRef<HTMLDivElement | null>(null);
+	const asideRef = useRef<HTMLElement | null>(null);
+	const inputRef = useRef<HTMLInputElement | null>(null);
+	const pendingFocusRef = useRef(false);
+	const format = nf(resolvedLocale);
+	const currentScopeKey = scopeSignature(scope);
+	const isOpen = embedded || open;
+
+	useEffect(() => {
+		unmountedRef.current = false;
+		return () => {
+			unmountedRef.current = true;
+			inFlight.current?.abort();
+		};
+	}, []);
+
+	useEffect(() => {
+		if (embedded) return;
+		const onOpenAi = (event: Event) => {
+			event.preventDefault();
+			pendingFocusRef.current = true;
+			setOpen(true);
+			const target = document.getElementById("study-ai") ?? asideRef.current;
+			const reducedMotion = window.matchMedia?.(
+				"(prefers-reduced-motion: reduce)",
+			).matches;
+			target?.scrollIntoView({
+				behavior: reducedMotion ? "auto" : "smooth",
+				block: "start",
+			});
+			requestAnimationFrame(() => {
+				inputRef.current?.focus({ preventScroll: true });
+			});
+		};
+		window.addEventListener("hue:open-ai", onOpenAi);
+		return () => window.removeEventListener("hue:open-ai", onOpenAi);
+	}, [embedded]);
+
+	useEffect(() => {
+		if (!isOpen || !pendingFocusRef.current) return;
+		pendingFocusRef.current = false;
+		inputRef.current?.focus({ preventScroll: true });
+	}, [isOpen]);
+
 	/*
 	 * A centre is private only when no published layer or catalogue holds it. A
 	 * public monument is not “a private centre” just because its catalogue record
-	 * is not a POI id the payload can send.
+	 * is not a POI id the payload can send — yet it still gets an honest notice.
 	 */
 	const privateScope = scope.centers.some(
 		(center) => !publicCentre(center, data),
 	);
+	const catalogueOnlyScope =
+		!privateScope &&
+		scope.centers.some(
+			(center) => centerSendability(center, data) === "catalogue-only",
+		);
 
 	async function submit(event: React.FormEvent<HTMLFormElement>) {
 		event.preventDefault();
@@ -172,7 +262,7 @@ export function StudyAI({
 		if (pending) return;
 		const payload = readStudyAiRequest(
 			page,
-			locale,
+			resolvedLocale,
 			question,
 			consent,
 			scope,
@@ -182,16 +272,46 @@ export function StudyAI({
 			setError(text.tooShort);
 			return;
 		}
+		const submittedScopeKey = currentScopeKey;
 		const controller = new AbortController();
 		inFlight.current = controller;
+		let timedOut = false;
+		const timeout = setTimeout(() => {
+			timedOut = true;
+			controller.abort();
+		}, studyAiClientTimeoutMs);
 		setPending(true);
 		setError(null);
-		const reply = await askStudyAi(payload, fetch, data, controller.signal);
-		// A navigation or a scope change unmounts this widget; its answer is stale.
-		if (controller.signal.aborted) return;
-		setPending(false);
-		if (reply.ok) setAnswer(reply.answer);
-		else setError(reply.message);
+		try {
+			const reply = await askStudyAi(
+				payload,
+				fetch,
+				data,
+				controller.signal,
+				studyAiClientTimeoutMs,
+			);
+			// Ignore responses settled after unmount (while still surfacing timeouts).
+			if (unmountedRef.current || (controller.signal.aborted && !timedOut)) {
+				return;
+			}
+			setPending(false);
+			if (reply.ok) {
+				setAnswer(reply.answer);
+				setAnsweredScope(submittedScopeKey);
+				setPanel(null);
+			} else if (timedOut) {
+				setError(
+					resolvedLocale === "vi"
+						? "Quá thời gian chờ (20 giây). Vui lòng thử lại."
+						: "Request timed out after 20 seconds. Please try again.",
+				);
+			} else {
+				setError(reply.message);
+			}
+		} finally {
+			clearTimeout(timeout);
+			if (inFlight.current === controller) inFlight.current = null;
+		}
 	}
 
 	function run(action: StudyAiAction) {
@@ -200,88 +320,99 @@ export function StudyAI({
 	}
 
 	const evidence = answer?.evidence;
+	const staleAnswer =
+		answer !== null &&
+		answeredScope !== null &&
+		answeredScope !== currentScopeKey;
 
-	return (
-		<aside className="study-ai" aria-label={text.assistant}>
-			<div className="study-ai-head">
-				<h2>
-					{text.assistant}
-					<span className="study-ai-page">
-						{studyAiPageLabel(page, locale)}
-					</span>
-				</h2>
-				<button
-					type="button"
-					className="study-ai-toggle"
-					aria-expanded={open}
-					aria-controls="study-ai-body"
-					onClick={() => setOpen(!open)}
-				>
-					{open ? text.hide : text.show}
-				</button>
+	const body = (
+		<div id="study-ai-body" hidden={!isOpen}>
+			<p className="study-ai-note">{text.note}</p>
+			{privateScope && (
+				<p className="study-ai-status" role="status">
+					{text.privateScope}
+				</p>
+			)}
+			{catalogueOnlyScope && (
+				<p className="study-ai-status" role="status">
+					{text.catalogueOnlyScope}
+				</p>
+			)}
+
+			<label className="study-ai-consent">
+				<input
+					type="checkbox"
+					checked={consent}
+					onChange={(event) => setConsent(event.target.checked)}
+				/>
+				<span>{text.consent}</span>
+			</label>
+
+			<form className="study-ai-form" onSubmit={submit}>
+				<label className="study-ai-label" htmlFor="study-ai-question">
+					{text.questionLabel}
+				</label>
+				<div className="study-rows">
+					<input
+						ref={inputRef}
+						id="study-ai-question"
+						value={question}
+						maxLength={studyAiMaxQuestion}
+						placeholder={text.placeholder}
+						autoComplete="off"
+						onChange={(event) => setQuestion(event.target.value)}
+					/>
+					<button
+						type="submit"
+						disabled={pending || !question.trim()}
+						aria-busy={pending || undefined}
+					>
+						{pending ? text.asking : studyAiAskLabel(resolvedLocale, consent)}
+					</button>
+				</div>
+				{!consent && question.trim() !== "" ? (
+					<p className="study-ai-note">{text.consentHint}</p>
+				) : null}
+			</form>
+
+			<div className="study-ai-suggest">
+				<p>{text.suggestions}</p>
+				<ul>
+					{studyAiSuggestedQuestions(page, resolvedLocale).map((suggestion) => (
+						<li key={suggestion}>
+							<button type="button" onClick={() => setQuestion(suggestion)}>
+								{suggestion}
+							</button>
+						</li>
+					))}
+				</ul>
 			</div>
 
-			<div id="study-ai-body" hidden={!open}>
-				<p className="study-ai-note">{text.note}</p>
-				{privateScope && (
-					<p role="status">
-						{locale === "vi"
-							? "Có tâm riêng. Không gửi bất kỳ tâm nào để tránh nhầm A/B. AI chỉ nhận địa bàn và số liệu tài chính nếu đồng ý."
-							: "A center is private. All centers stay local to preserve A/B labels. AI can use wards and consented finance only."}
-					</p>
-				)}
+			{error ? (
+				<p className="study-ai-error" role="alert">
+					{text.error}: {error}
+				</p>
+			) : null}
 
-				<label className="study-ai-consent">
-					<input
-						type="checkbox"
-						checked={consent}
-						onChange={(event) => setConsent(event.target.checked)}
-					/>
-					<span>{text.consent}</span>
-				</label>
-
-				<form className="study-ai-form" onSubmit={submit}>
-					<label className="study-ai-label" htmlFor="study-ai-question">
-						{text.questionLabel}
-					</label>
-					<div className="study-rows">
-						<input
-							id="study-ai-question"
-							value={question}
-							maxLength={studyAiMaxQuestion}
-							placeholder={text.placeholder}
-							onChange={(event) => setQuestion(event.target.value)}
-						/>
-						<button type="submit" disabled={pending || !question.trim()}>
-							{pending ? text.asking : studyAiAskLabel(locale, consent)}
-						</button>
-					</div>
-					{!consent && question.trim() !== "" ? (
-						<p className="study-ai-note">{text.consentHint}</p>
-					) : null}
-				</form>
-
-				<div className="study-ai-suggest">
-					<p>{text.suggestions}</p>
-					<ul>
-						{studyAiSuggestedQuestions(page, locale).map((suggestion) => (
-							<li key={suggestion}>
-								<button type="button" onClick={() => setQuestion(suggestion)}>
-									{suggestion}
-								</button>
-							</li>
-						))}
-					</ul>
-				</div>
-
-				{error ? (
-					<p className="study-ai-error" role="alert">
-						{text.error}: {error}
+			<div
+				className="study-ai-live"
+				aria-live="polite"
+				aria-atomic="false"
+				aria-busy={pending}
+			>
+				{pending ? (
+					<p className="study-ai-note" role="status">
+						{text.asking}
 					</p>
 				) : null}
 
 				{answer ? (
 					<div className="study-ai-answer">
+						{staleAnswer ? (
+							<p className="study-ai-stale" role="status">
+								{text.staleScope}
+							</p>
+						) : null}
 						<p className="study-ai-model">
 							{answer.aiUsed ? text.fromModel : text.fromRules}
 							{answer.aiUsed ? ` · ${answer.model}` : ""}
@@ -371,7 +502,7 @@ export function StudyAI({
 											<Row
 												key={ward.code}
 												label={ward.name}
-												value={`${format.format(ward.pois)} POI · ${format.format(ward.namedPois)} ${locale === "vi" ? "có tên" : "named"} · ${format.format(ward.companies)} ${locale === "vi" ? "dòng công ty đã duyệt" : "company rows"}${ward.population === null ? "" : ` · ${format.format(ward.population)} ${locale === "vi" ? "người" : "people"}`}`}
+												value={`${format.format(ward.pois)} POI · ${format.format(ward.namedPois)} ${resolvedLocale === "vi" ? "có tên" : "named"} · ${format.format(ward.companies)} ${resolvedLocale === "vi" ? "dòng công ty đã duyệt" : "company rows"}${ward.population === null ? "" : ` · ${format.format(ward.population)} ${resolvedLocale === "vi" ? "người" : "people"}`}`}
 											/>
 										))}
 									</dl>
@@ -385,8 +516,8 @@ export function StudyAI({
 										{evidence.centers.map((center) => (
 											<Row
 												key={center.label}
-												label={`${center.label} · ${center.name ?? (locale === "vi" ? "điểm tự chọn" : "taken point")} · ${format.format(center.radiusKm)} km`}
-												value={`${format.format(center.pois)} POI · ${format.format(center.industry)} ${evidence.industryLabel} · ${format.format(center.companies)} ${locale === "vi" ? "dòng công ty" : "company rows"}`}
+												label={`${center.label} · ${center.name ?? (resolvedLocale === "vi" ? "điểm tự chọn" : "taken point")} · ${format.format(center.radiusKm)} km`}
+												value={`${format.format(center.pois)} POI · ${format.format(center.industry)} ${evidence.industryLabel} · ${format.format(center.companies)} ${resolvedLocale === "vi" ? "dòng công ty" : "company rows"}`}
 											/>
 										))}
 									</dl>
@@ -404,10 +535,10 @@ export function StudyAI({
 													label={line.label}
 													value={
 														line.breakEvenOrdersPerDay === null
-															? locale === "vi"
+															? resolvedLocale === "vi"
 																? "dừng: thiếu đầu vào hoặc mẫu số không dương"
 																: "stopped: inputs missing or a denominator is not positive"
-															: `${format.format(line.breakEvenOrdersPerDay)} ${locale === "vi" ? "đơn/ngày" : "orders/day"} · ${locale === "vi" ? "thuê tối đa" : "rent ceiling"} ${format.format(line.rentCeiling ?? 0)}`
+															: `${format.format(line.breakEvenOrdersPerDay)} ${resolvedLocale === "vi" ? "đơn/ngày" : "orders/day"} · ${resolvedLocale === "vi" ? "thuê tối đa" : "rent ceiling"} ${format.format(line.rentCeiling ?? 0)}`
 													}
 												/>
 											))}
@@ -429,19 +560,56 @@ export function StudyAI({
 						) : null}
 
 						{answer.followUps.length > 0 ? (
-							<ul className="study-ai-suggest">
-								{answer.followUps.map((followUp) => (
-									<li key={followUp}>
-										<button type="button" onClick={() => setQuestion(followUp)}>
-											{followUp}
-										</button>
-									</li>
-								))}
-							</ul>
+							<div className="study-ai-suggest">
+								<ul className="study-ai-suggest-list">
+									{answer.followUps.map((followUp) => (
+										<li key={followUp}>
+											<button
+												type="button"
+												onClick={() => setQuestion(followUp)}
+											>
+												{followUp}
+											</button>
+										</li>
+									))}
+								</ul>
+							</div>
 						) : null}
 					</div>
 				) : null}
 			</div>
+		</div>
+	);
+
+	if (embedded) {
+		return (
+			<div ref={rootRef} className="study-ai study-ai--embedded">
+				{body}
+			</div>
+		);
+	}
+
+	return (
+		<aside ref={asideRef} className="study-ai" aria-label={text.assistant}>
+			<div className="study-ai-head">
+				<h2>
+					{text.assistant}
+					<span className="study-ai-page">
+						{studyAiPageLabel(page, resolvedLocale)}
+					</span>
+				</h2>
+				<button
+					type="button"
+					className="study-ai-toggle"
+					aria-expanded={open}
+					aria-controls="study-ai-body"
+					onClick={() => setOpen(!open)}
+				>
+					{open ? text.hide : text.show}
+				</button>
+			</div>
+
+			{body}
 		</aside>
 	);
 }

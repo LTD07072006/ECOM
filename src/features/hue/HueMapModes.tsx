@@ -2,12 +2,7 @@
 
 import "../../app/styles/hue-map-modes.css";
 import { useLocale } from "../../lib/i18n/provider";
-import {
-	type HueMapMode,
-	hueBasemapAttributionFor,
-	hueMapModes,
-	vietmapBasemapAttribution,
-} from "./hue-basemap";
+import { type HueMapMode, hueMapModes } from "./hue-basemap";
 import type { BasemapSource } from "./hue-display-policy";
 import { workspaceCopy } from "./hue-workspace-copy";
 
@@ -106,15 +101,11 @@ export function HueMapModes({
 	basemap,
 	temporaryLightOverride = false,
 	localBuildings = false,
-	footerCredit = false,
 }: HueMapModesProps) {
 	const locale = useLocale();
 	const copy = COPY[locale];
 	const isVietmap = basemap === "vietmap";
 	const isLocalOnly = !isVietmap && (local || basemap === "local");
-	const credit = isVietmap
-		? vietmapBasemapAttribution
-		: hueBasemapAttributionFor(mode);
 	const degraded =
 		isLocalOnly ||
 		basemapStatus === "failed" ||
@@ -191,16 +182,6 @@ export function HueMapModes({
 			) : null}
 			{status ? <p className="hue-map-modes-status">{status}</p> : null}
 			{note ? <p className="hue-map-modes-note">{note}</p> : null}
-			{!footerCredit && !degraded && basemapStatus === "idle" && (
-				<a
-					className="hue-map-modes-credit"
-					href={credit.href}
-					target="_blank"
-					rel="noreferrer noopener"
-				>
-					{credit[locale]}
-				</a>
-			)}
 		</div>
 	);
 }

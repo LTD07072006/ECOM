@@ -124,14 +124,18 @@ const COPY = {
 		wardHeading: "Bảng đơn vị",
 		wardHint:
 			"Bấm tên để định vị trên bản đồ và đưa đơn vị vào phạm vi đang chọn. Cột chỉ tiêu theo đúng chỉ tiêu đang tô màu.",
+		viewingWards: (count: number) => `Đang xem ${count} địa bàn`,
 		columnName: "Đơn vị",
 		columnBank: "Bờ",
 		columnValue: "Chỉ tiêu đang xem",
 		columnRank: "Hạng",
+		columnRankCityWide: "Hạng toàn thành phố",
+		columnRankFiltered: "Hạng (sau lọc)",
 		columnCoverage: "Độ phủ nhóm POI",
 		columnGaps: "Nhóm còn thiếu",
 		columnSector: "Nhóm trội",
 		columnAdd: "Chọn",
+		columnPicked: "Đã chọn",
 		addLabel: (name: string) => `Thêm ${name} vào danh sách chọn có lý do`,
 		shortlistHeading: "Danh sách chọn 2–3 nơi",
 		shortlistHint:
@@ -241,14 +245,19 @@ const COPY = {
 		wardHeading: "Units",
 		wardHint:
 			"Click a name to locate it on the map and add it to the active scope. The metric column follows the fill metric.",
+		viewingWards: (count: number) =>
+			`Viewing ${count} ${count === 1 ? "ward" : "wards"}`,
 		columnName: "Unit",
 		columnBank: "Bank",
 		columnValue: "Active metric",
 		columnRank: "Rank",
+		columnRankCityWide: "City-wide rank",
+		columnRankFiltered: "Rank (filtered)",
 		columnCoverage: "POI group coverage",
 		columnGaps: "Missing groups",
 		columnSector: "Leading group",
 		columnAdd: "Pick",
+		columnPicked: "Picked",
 		addLabel: (name: string) => `Add ${name} to the shortlist of reasons`,
 		shortlistHeading: "Shortlist of 2–3 places",
 		shortlistHint:
@@ -601,6 +610,7 @@ export function Atlas({
 					selectedCodes={scope.wards}
 					mapMode={mode}
 					onMapModeChange={setMode}
+					fallbackHref="#hue-atlas-wards"
 					visible={{
 						population: true,
 						pois: false,
@@ -649,6 +659,7 @@ export function Atlas({
 							locale={locale}
 							point={reportedPoint}
 							data={data}
+							displayPrecision={5}
 							place={`${locale === "vi" ? "Tâm khung bao" : "Bounding-box centre"} · ${names.get(reportedCode ?? "") ?? reportedCode}`}
 						/>
 					) : null}
@@ -691,16 +702,6 @@ export function Atlas({
 							{copy.viewMode3d}
 						</button>
 					</div>
-					<label className="hue-toggle hue-atlas-3d">
-						<input
-							type="checkbox"
-							checked={mode === "3d"}
-							onChange={(event) =>
-								switchDimension(event.target.checked ? "3d" : "2d")
-							}
-						/>
-						<span>{copy.threeD}</span>
-					</label>
 					{mode === "3d" ? (
 						<div className="hue-atlas-rules" data-atlas-3d-controls="true">
 							<label className="hue-field">
@@ -998,10 +999,14 @@ export function Atlas({
 			<section className="study-section" aria-labelledby="hue-atlas-wards">
 				<h2 id="hue-atlas-wards">{copy.wardHeading}</h2>
 				<p className="hue-hint">{copy.wardHint}</p>
-				<div className="study-table">
+				<div className="study-table hue-atlas-ward-table">
 					<table>
 						<caption>
-							{copy.wardHeading} · {active.label[locale]} ·{" "}
+							{copy.wardHeading} · {active.label[locale]}
+							{scope.wards.length > 0
+								? ` · ${copy.viewingWards(scope.wards.length)}`
+								: ""}
+							{" · "}
 							{copy.shortlistCount(shortlist.length)}
 						</caption>
 						<thead>
@@ -1009,7 +1014,11 @@ export function Atlas({
 								<th scope="col">{copy.columnName}</th>
 								<th scope="col">{copy.columnBank}</th>
 								<th scope="col">{copy.columnValue}</th>
-								<th scope="col">{copy.columnRank}</th>
+								<th scope="col">
+									{excluded.length > 0
+										? copy.columnRankFiltered
+										: copy.columnRankCityWide}
+								</th>
 								<th scope="col">{copy.columnCoverage}</th>
 								<th scope="col">{copy.columnGaps}</th>
 								<th scope="col">{copy.columnSector}</th>
@@ -1052,24 +1061,32 @@ export function Atlas({
 												: copy.noFigure}
 										</td>
 										<td>
-											<button
-												type="button"
-												aria-label={copy.addLabel(row.name)}
-												aria-pressed={shortlistHas(shortlist, row.code)}
-												disabled={
-													!shortlistHas(shortlist, row.code) &&
-													shortlist.length >= shortlistMax
-												}
-												onClick={() =>
-													setShortlist(
-														shortlistHas(shortlist, row.code)
-															? shortlistRemove(shortlist, row.code)
-															: shortlistAdd(shortlist, row.code),
-													)
-												}
-											>
-												{copy.columnAdd}
-											</button>
+											{(() => {
+												const picked = shortlistHas(shortlist, row.code);
+												return (
+													<button
+														type="button"
+														data-picked={picked ? "true" : "false"}
+														aria-label={
+															picked
+																? copy.removeShortlistLabel(row.name)
+																: copy.addLabel(row.name)
+														}
+														disabled={
+															!picked && shortlist.length >= shortlistMax
+														}
+														onClick={() =>
+															setShortlist(
+																picked
+																	? shortlistRemove(shortlist, row.code)
+																	: shortlistAdd(shortlist, row.code),
+															)
+														}
+													>
+														{picked ? copy.columnPicked : copy.columnAdd}
+													</button>
+												);
+											})()}
 										</td>
 									</tr>
 								);
@@ -1201,16 +1218,23 @@ export function Atlas({
 											{atlasNumber(group.units, 0, locale)}/
 											{atlasNumber(kept.length, 0, locale)}
 										</td>
-										<td
-											title={copy.groupMissingTitle(group.missing.join(", "))}
-										>
-											{group.missing.length}
-											{group.missing.length
-												? ` · ${group.missing.slice(0, 4).join(", ")}`
-												: ""}
-											{group.missing.length > 4
-												? ` +${group.missing.length - 4}`
-												: ""}
+										<td>
+											{group.missing.length > 4 ? (
+												<details className="hue-atlas-missing-details">
+													<summary>
+														{group.missing.length} ·{" "}
+														{group.missing.slice(0, 4).join(", ")} +
+														{group.missing.length - 4}
+													</summary>
+													<p className="hue-hint">
+														{copy.groupMissingTitle(group.missing.join(", "))}
+													</p>
+												</details>
+											) : group.missing.length ? (
+												`${group.missing.length} · ${group.missing.join(", ")}`
+											) : (
+												group.missing.length
+											)}
 										</td>
 									</tr>
 								))}

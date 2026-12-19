@@ -25,6 +25,7 @@ import {
 	pointProperties,
 } from "../../src/features/hue/points";
 import {
+	bridgePoiSummary,
 	compareSurveyWindows,
 	craftPlaceHasPoint,
 	dateText,
@@ -635,5 +636,30 @@ describe("bilingual gates and facets", () => {
 	test("heritage monuments keep the two the data cannot locate", () => {
 		const unmapped = heritageSites.filter((site) => site.osmRef === null);
 		expect(unmapped.length).toBeGreaterThan(0);
+	});
+
+	test("river facet label clarifies 250 m bridgehead POIs and bridgePoiSummary separates bridges, segments, and POIs", () => {
+		const riverGroup = heritageGroups.find((group) => group.id === "river");
+		expect(riverGroup?.label.vi).toBe("Điểm quanh đầu cầu sông Hương (250 m)");
+		expect(riverGroup?.label.en).toBe(
+			"Points within 250 m of Hương bridgeheads",
+		);
+		const roads = load("roads.geojson");
+		const summary = bridgePoiSummary({ ...published, roads });
+		expect(summary).not.toBeNull();
+		expect(summary?.bridges).toHaveLength(5);
+		expect(summary?.totalSegments).toBe(31);
+		expect(summary?.totalPois).toBe(172);
+		expect(
+			summary?.bridges.map((row) => [row.name, row.segments, row.pois]),
+		).toEqual([
+			["Cầu Trường Tiền", 3, 72],
+			["Cầu Phú Xuân", 3, 62],
+			["Cầu Dã Viên", 10, 14],
+			["Cầu Nguyễn Hoàng", 12, 6],
+			["Cầu Chợ Dinh", 3, 18],
+		]);
+		// Missing roads returns null instead of claiming zero bridges.
+		expect(bridgePoiSummary(published)).toBeNull();
 	});
 });

@@ -1066,19 +1066,41 @@ function pinLayer(
  * without the style inventing a kind the data does not carry.
  */
 export function wemapLayers(
-	options: { kinds?: readonly string[] } = {},
+	options: {
+		kinds?: readonly string[];
+		initialDisplayPolicy?: HueDisplayPolicyResult | null;
+	} = {},
 ): Record<string, unknown>[] {
 	const sources = wemapSourceIds();
 	const iconImage = mapIconExpression(options.kinds ?? []);
 	const ink = wemapRoadInk("light");
+	const initPolicy = options.initialDisplayPolicy ?? null;
+	const initialWardFillOpacity = initPolicy
+		? initPolicy.effectiveVisible.population
+			? initPolicy.wardFillOpacity
+			: 0
+		: wemapDefaultFillOpacity;
+	const initialWardFillVisible = initPolicy
+		? initPolicy.effectiveVisible.population && initPolicy.wardFillOpacity > 0
+		: true;
+	const initialSelectionFillOpacity = initPolicy
+		? initPolicy.selectionFillOpacity
+		: wemapSelectionFillOpacity;
 	return [
 		{
 			id: "hue-wards-fill",
 			type: "fill",
 			source: sources.wards,
+			...(initPolicy
+				? {
+						layout: {
+							visibility: initialWardFillVisible ? "visible" : "none",
+						},
+					}
+				: {}),
 			paint: {
 				"fill-color": wemapFillColorExpression(),
-				"fill-opacity": wemapDefaultFillOpacity,
+				"fill-opacity": initialWardFillOpacity,
 			},
 		},
 		// Transparent hit target: ward interiors stay selectable while the fill
@@ -1321,9 +1343,16 @@ export function wemapLayers(
 			type: "fill",
 			source: selectionSource,
 			filter: wemapGeometryFilter("Polygon"),
+			...(initPolicy
+				? {
+						layout: {
+							visibility: initialSelectionFillOpacity > 0 ? "visible" : "none",
+						},
+					}
+				: {}),
 			paint: {
 				"fill-color": wemapSelectionPaint,
-				"fill-opacity": wemapSelectionFillOpacity,
+				"fill-opacity": initialSelectionFillOpacity,
 			},
 		},
 		lineLayer("hue-selected-outline", selectionSource, {
@@ -2158,6 +2187,15 @@ export function applyHueDisplayPolicy(
 		for (const [id, shown] of Object.entries(visibility)) {
 			setLayout(id, "visibility", shown ? "visible" : "none");
 		}
+		const showWardExtrusion =
+			policy.effectiveVisible.population &&
+			policy.wardFillOpacity > 0 &&
+			policy.effectiveStyle === "3d";
+		setLayout(
+			"hue-wards-extrusion",
+			"visibility",
+			showWardExtrusion ? "visible" : "none",
+		);
 
 		// Ward fill & hit target (§2.3)
 		setPaint("hue-wards-fill", "fill-color", wemapFillColorExpression(mode));
@@ -2403,19 +2441,25 @@ export function applyHueDisplayPolicy(
 	for (const [id, shown] of Object.entries(legacyVis)) {
 		setLayout(id, "visibility", shown ? "visible" : "none");
 	}
+	const legacyWardFillOpacity = wemapWardFillOpacity(
+		options.legacyWardOpacity ?? policy.wardFillOpacity,
+		mode,
+	);
+	const showLegacyWardExtrusion =
+		policy.effectiveVisible.population &&
+		legacyWardFillOpacity > 0 &&
+		mode === "3d";
+	setLayout(
+		"hue-wards-extrusion",
+		"visibility",
+		showLegacyWardExtrusion ? "visible" : "none",
+	);
 	// Detailed street/alley names replace `hue-roads-label` in legacy mode too.
 	setLayout("hue-roads-label", "visibility", "none");
 
 	// Restore ward fill, hit, boundaries, city line, and road inks
 	setPaint("hue-wards-fill", "fill-color", wemapFillColorExpression(mode));
-	setPaint(
-		"hue-wards-fill",
-		"fill-opacity",
-		wemapWardFillOpacity(
-			options.legacyWardOpacity ?? policy.wardFillOpacity,
-			mode,
-		),
-	);
+	setPaint("hue-wards-fill", "fill-opacity", legacyWardFillOpacity);
 	setPaint("hue-wards-hit", "fill-opacity", 0);
 	setPaint("hue-wards-line", "line-color", wemapWardLineColor(mode));
 	setPaint("hue-wards-line", "line-width", wemapWardLineWidth(mode));
@@ -2433,10 +2477,14 @@ export function applyHueDisplayPolicy(
 	setPaint("hue-roads-street", "line-color", ink.street);
 	setPaint("hue-roads-alley", "line-color", ink.alley);
 
-	// Restore legacy selection highlight (`#c22e62`, `0.16` fill, circle + halo)
-	setLayout("hue-selected-fill", "visibility", "visible");
+	// Restore legacy selection highlight (`#c22e62`, policy fill opacity, circle + halo)
+	setLayout(
+		"hue-selected-fill",
+		"visibility",
+		policy.selectionFillOpacity > 0 ? "visible" : "none",
+	);
 	setPaint("hue-selected-fill", "fill-color", LEGACY_SELECTION_OUTLINE_COLOR);
-	setPaint("hue-selected-fill", "fill-opacity", wemapSelectionFillOpacity);
+	setPaint("hue-selected-fill", "fill-opacity", policy.selectionFillOpacity);
 
 	setLayout("hue-selected-outline", "visibility", "visible");
 	setPaint(
@@ -3275,6 +3323,7 @@ export async function createWemapRenderer(
 		engine?: MapEngine;
 		/** Resume a camera the previous engine was showing, instead of fitting. */
 		initialCamera?: WemapCamera;
+		initialDisplayPolicy?: HueDisplayPolicyResult;
 		heritageTheme?: boolean;
 	},
 ): Promise<WemapRenderer> {
@@ -3307,7 +3356,8 @@ export async function createWemapRenderer(
 	/** Tools and hover text follow the page language without a remount. */
 	let tooltipLocale: Locale = options.locale ?? "vi";
 	let currentSelection: Selection | null = null;
-	let currentDisplayPolicy: HueDisplayPolicyResult | null = null;
+	let currentDisplayPolicy: HueDisplayPolicyResult | null =
+		options.initialDisplayPolicy ?? null;
 	let currentPolicyOptions: ApplyHueDisplayPolicyOptions = {};
 	/** Connected same-name segments, built once per road collection on demand. */
 	let routes: RoadRoute[] | null = null;
@@ -3374,7 +3424,10 @@ export async function createWemapRenderer(
 		type: "geojson",
 		data: extractHouseNumberFeatureCollection(current.pois, current.companies),
 	} as unknown as WemapSourceSpec);
-	for (const layer of wemapLayers({ kinds: mapPoiKinds(current) })) {
+	for (const layer of wemapLayers({
+		kinds: mapPoiKinds(current),
+		initialDisplayPolicy: currentDisplayPolicy,
+	})) {
 		// SAFETY: each spec follows the documented layer schema; the SDK keeps the
 		// matching types private inside its bundled declaration file.
 		map.addLayer(layer as unknown as WemapLayerSpec);
@@ -3607,6 +3660,8 @@ export async function createWemapRenderer(
 	let basemapStyleKind: "wemap" | "vietmap" | null = null;
 	let basemapKind: HueBasemapKind = "local";
 	let basemapMode: HueMapMode = "light";
+	/** The opacity the page last asked for; the mode decides how much is painted. */
+	let requestedOpacity: number | undefined;
 
 	const applyRoadLabels = (visible: Record<Layer, boolean>) => {
 		const names = hueRoadLabelVisibility(visible, labelsOn);
@@ -3629,6 +3684,17 @@ export async function createWemapRenderer(
 			wemapLayerVisibility(visible, labelsOn, currentPointMode),
 		)) {
 			map.setLayoutProperty(id, "visibility", shown ? "visible" : "none");
+		}
+		if (map.getLayer("hue-wards-extrusion")) {
+			const showWardFill =
+				visible.population &&
+				wemapWardFillOpacity(requestedOpacity, basemapMode) > 0 &&
+				basemapMode === "3d";
+			map.setLayoutProperty(
+				"hue-wards-extrusion",
+				"visibility",
+				showWardFill ? "visible" : "none",
+			);
 		}
 		// Last, so the detailed street names own the road label's slot on either engine.
 		applyRoadLabels(visible);
@@ -3775,7 +3841,7 @@ export async function createWemapRenderer(
 		});
 	};
 
-	applyVisible(options.visible);
+	if (!currentDisplayPolicy) applyVisible(options.visible);
 	// A map that starts in cluster mode needs its clustered source filled.
 	applyClusters();
 	// A remounted canvas resumes the camera it was handed; the first mount fits.
@@ -3787,18 +3853,18 @@ export async function createWemapRenderer(
 	let pmtilesFailed = false;
 	/** True while another basemap canvas is mounted behind this one. */
 	let transparentBackdrop = false;
-	/** The opacity the page last asked for; the mode decides how much is painted. */
-	let requestedOpacity: number | undefined;
 	/**
 	 * The choropleth follows the mode: the dark basemap keeps the ward outline and
 	 * a faint wash, the bright one keeps the population bands as the page set them.
 	 */
 	const applyWardPaint = () => {
-		map.setPaintProperty(
-			"hue-wards-fill",
-			"fill-opacity",
-			wemapWardFillOpacity(requestedOpacity, basemapMode),
-		);
+		if (!currentDisplayPolicy) {
+			map.setPaintProperty(
+				"hue-wards-fill",
+				"fill-opacity",
+				wemapWardFillOpacity(requestedOpacity, basemapMode),
+			);
+		}
 		const ink = wemapRoadInk(basemapMode);
 		map.setPaintProperty(
 			"hue-wards-line",
@@ -3894,6 +3960,7 @@ export async function createWemapRenderer(
 		);
 	};
 	reapplyPolicyOnStyleLoad = syncDisplayPolicy;
+	if (currentDisplayPolicy) syncDisplayPolicy();
 	const dropLayers = (ids: string[]) => {
 		for (const id of [...ids].reverse()) {
 			if (map.getLayer(id)) map.removeLayer(id);
@@ -4025,6 +4092,18 @@ export async function createWemapRenderer(
 				"hue-wards-extrusion",
 				"fill-extrusion-height",
 				hueWardHeightExpression() as never,
+			);
+			const showWardFill = currentDisplayPolicy
+				? currentDisplayPolicy.effectiveVisible.population &&
+					currentDisplayPolicy.wardFillOpacity > 0 &&
+					basemapMode === "3d"
+				: currentVisible.population &&
+					wemapWardFillOpacity(requestedOpacity, basemapMode) > 0 &&
+					basemapMode === "3d";
+			map.setLayoutProperty(
+				"hue-wards-extrusion",
+				"visibility",
+				showWardFill ? "visible" : "none",
 			);
 		}
 		if (currentDisplayPolicy) syncDisplayPolicy();

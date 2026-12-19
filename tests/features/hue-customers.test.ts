@@ -8,10 +8,12 @@ import type { Data } from "../../src/features/hue/model";
 import type { Coordinates } from "../../src/features/hue/points";
 import { Customers } from "../../src/features/hue/studies/Customers";
 import {
+	allSources,
 	centerCensus,
 	centerName,
 	customerRadii,
 	customerReadout,
+	customerSourceLabel,
 	customersMapData,
 	defaultSources,
 	gapRowLabel,
@@ -21,6 +23,11 @@ import {
 	serviceGaps,
 	sourceBucket,
 } from "../../src/features/hue/studies/customers-analysis";
+import {
+	coordinatesOf,
+	distanceKm,
+	pointProperties,
+} from "../../src/features/hue/points";
 import type { StudyScope } from "../../src/features/hue/studies/study";
 
 /* --------------------------------------------------------------- fixtures */
@@ -561,5 +568,113 @@ describe("customers page", () => {
 		const frame = css.slice(start, css.indexOf("}", start));
 		expect(frame).toContain("background: var(--lane-paper)");
 		expect(frame).not.toContain("var(--lane-card)");
+	});
+
+	test("point B ID-set proof: hotel industry (61) + other lodging (36) = cafe lodging (97), disjoint", () => {
+		const publishedPois = JSON.parse(
+			readFileSync(
+				join(import.meta.dir, "../../public/hue/pois.geojson"),
+				"utf8",
+			),
+		) as GeoJSON.FeatureCollection;
+		const publishedData: Data = { pois: publishedPois, wards: collection([]) };
+		const pointB: Coordinates = { lat: 16.4695754, lon: 107.5983449 };
+		const radiusKm = 0.5;
+
+		const cafeCensus = centerCensus(
+			publishedData,
+			"cafe",
+			pointB,
+			radiusKm,
+			allSources,
+		);
+		const hotelCensus = centerCensus(
+			publishedData,
+			"hotel",
+			pointB,
+			radiusKm,
+			allSources,
+		);
+
+		expect(cafeCensus.counts.industry).toBe(41);
+		expect(cafeCensus.counts.lodging).toBe(97);
+		expect(hotelCensus.counts.industry).toBe(61);
+		expect(hotelCensus.counts.lodging).toBe(36);
+		expect(hotelCensus.counts.industry + hotelCensus.counts.lodging).toBe(
+			cafeCensus.counts.lodging,
+		);
+
+		const cafeLodgingIds = new Set<string>();
+		const hotelIndustryIds = new Set<string>();
+		const hotelLodgingIds = new Set<string>();
+		for (const feature of publishedPois.features) {
+			const coords = coordinatesOf(feature);
+			if (!coords || !(distanceKm(pointB, coords) <= radiusKm)) continue;
+			const id = pointProperties(feature).id;
+			if (sourceBucket(feature, "cafe", allSources) === "lodging")
+				cafeLodgingIds.add(id);
+			const hBucket = sourceBucket(feature, "hotel", allSources);
+			if (hBucket === "industry") hotelIndustryIds.add(id);
+			if (hBucket === "lodging") hotelLodgingIds.add(id);
+		}
+
+		expect(cafeLodgingIds.size).toBe(97);
+		expect(hotelIndustryIds.size).toBe(61);
+		expect(hotelLodgingIds.size).toBe(36);
+		for (const id of hotelIndustryIds) {
+			expect(hotelLodgingIds.has(id)).toBe(false);
+		}
+		const unionIds = new Set([...hotelIndustryIds, ...hotelLodgingIds]);
+		expect(unionIds.size).toBe(97);
+		expect(unionIds).toEqual(cafeLodgingIds);
+	});
+
+	test("hotel industry relabels lodging bucket and renders explicit dedup equation and counts anchor", () => {
+		expect(customerSourceLabel("lodging", "hotel", "vi")).toBe("Lưu trú khác");
+		expect(customerSourceLabel("lodging", "hotel", "en")).toBe("Other lodging");
+		expect(customerSourceLabel("lodging", "cafe", "vi")).toBe("Lưu trú");
+		expect(customerSourceLabel("lodging", "cafe", "en")).toBe("Lodging");
+
+		const publishedPois = JSON.parse(
+			readFileSync(
+				join(import.meta.dir, "../../public/hue/pois.geojson"),
+				"utf8",
+			),
+		) as GeoJSON.FeatureCollection;
+		const publishedData: Data = {
+			pois: publishedPois,
+			wards: collection([]),
+			city: collection([]),
+		};
+		const pointB: Coordinates = { lat: 16.4695754, lon: 107.5983449 };
+		const vi = renderToStaticMarkup(
+			createElement(Customers, {
+				locale: "vi",
+				onlineBasemap: false,
+				data: publishedData,
+				scope: { ...scope, centers: [pointB], industry: "hotel" },
+				update: () => {},
+				loadRoads: () => {},
+			}),
+		);
+		expect(vi).toContain('id="hue-customers-counts"');
+		expect(vi).toContain("Lưu trú khác");
+		expect(vi).toContain("61 + 36 = 97");
+		expect(vi).toContain("không trùng lặp");
+
+		const en = renderToStaticMarkup(
+			createElement(Customers, {
+				locale: "en",
+				onlineBasemap: false,
+				data: publishedData,
+				scope: { ...scope, centers: [pointB], industry: "hotel" },
+				update: () => {},
+				loadRoads: () => {},
+			}),
+		);
+		expect(en).toContain('id="hue-customers-counts"');
+		expect(en).toContain("Other lodging");
+		expect(en).toContain("61 + 36 = 97");
+		expect(en).toContain("disjoint buckets");
 	});
 });

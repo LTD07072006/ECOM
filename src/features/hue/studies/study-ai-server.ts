@@ -27,7 +27,6 @@ import {
 	type AiChatOutput,
 	type ChatMessage,
 	chatReplySchema,
-	redactPii,
 } from "../../ai/investor-chat-intent";
 import { runZaiChat } from "../../ai/zai-chat";
 import { layerVersion } from "../dataset-version";
@@ -40,17 +39,20 @@ import {
 } from "./study-ai-evidence";
 import {
 	type StudyAiAnswer,
+	type StudyAiFallbackReason,
 	type StudyAiPage,
+	type StudyAiRedactedKind,
 	type StudyAiRequest,
 	buildStudyAiActions,
+	sanitizeStudyQuestion,
+	studyAiAllPages,
 	studyAiIndustries,
 	studyAiMaxCenters,
 	studyAiMaxQuestion,
 	studyAiMaxRadiusKm,
 	studyAiMaxWards,
 	studyAiMinRadiusKm,
-	studyAiPages,
-	safeQuestion,
+	studyAiRedactionWarning,
 } from "./study-ai";
 
 /* ------------------------------------------------------------------- input */
@@ -72,10 +74,14 @@ const financeEntry = z.object({
  * `email` field posted alongside the question can never reach the provider.
  */
 export const studyAiBodySchema = z.object({
-	page: z.enum(studyAiPages),
+	page: z.enum(studyAiAllPages),
 	locale: z.enum(["vi", "en"]),
 	question: z.string().trim().min(1).max(studyAiMaxQuestion),
 	consent: z.boolean(),
+	redactedKinds: z
+		.array(z.enum(["email", "phone", "cccd", "location"]))
+		.max(4)
+		.optional(),
 	scope: z.object({
 		wards: z.array(z.string().regex(/^\d{5}$/)).max(studyAiMaxWards),
 		centers: z.array(z.string().min(1).max(120)).max(studyAiMaxCenters),
@@ -242,6 +248,10 @@ function systemPrompt(page: StudyAiPage, locale: "vi" | "en") {
 			vi: "Trang này chuẩn bị câu hỏi cho cơ quan có thẩm quyền: mỗi mục ghi cơ quan, nguồn và ngày rà soát hoặc ghi chưa xác minh.",
 			en: "This page prepares questions for a competent office: each item names the office, source and review date, or is marked unverified.",
 		},
+		map: {
+			vi: "Trang này là bản đồ thị trường Huế: tóm tắt đúng số POI, dòng công ty đã duyệt và dân số hồ sơ trong phạm vi đang chọn; nêu rõ giới hạn nguồn và bước kiểm tra thực địa.",
+			en: "This page is the Huế market map: summarise only the POIs, approved company rows and population records in the selected scope; state source limits and the next field check.",
+		},
 	};
 	return `${prompts[locale]}\n${focus[page][locale]}`;
 }
@@ -281,17 +291,20 @@ async function askProvider(input: {
 			: null;
 	}
 	if (plan.kind === "anthropic") {
-		const response = await anthropic().beta.messages.parse({
-			model: plan.models[0] ?? resolveAiModel("chat", plan.chatEnv),
-			max_tokens: 2048,
-			...REFUSAL_FALLBACK,
-			system: prompt,
-			output_config: {
-				effort: "low",
-				format: betaZodOutputFormat(chatReplySchema),
+		const response = await anthropic().beta.messages.parse(
+			{
+				model: plan.models[0] ?? resolveAiModel("chat", plan.chatEnv),
+				max_tokens: 2048,
+				...REFUSAL_FALLBACK,
+				system: prompt,
+				output_config: {
+					effort: "low",
+					format: betaZodOutputFormat(chatReplySchema),
+				},
+				messages,
 			},
-			messages,
-		});
+			{ signal },
+		);
 		if (response.stop_reason === "refusal" || !response.parsed_output)
 			return null;
 		return { output: response.parsed_output, model: response.model };
@@ -311,6 +324,8 @@ export type StudyAiDeps = {
 export type StudyAiInput = {
 	/** An already schema-checked body. */
 	request: StudyAiRequest;
+	/** Redaction kinds reported by the browser when it masked PII/coordinates pre-flight. */
+	redactedKinds?: readonly StudyAiRedactedKind[];
 	/** False when the deployment serves no model to this visitor. */
 	allowAi: boolean;
 	anonymous: boolean;
@@ -333,13 +348,15 @@ export async function answerStudyQuestion(
 	const settings = deps.settings ?? (() => chatSettings());
 	const warnings: string[] = [];
 
-	const redacted = redactPii(request.question);
-	if (redacted.redactedKinds.length > 0)
-		warnings.push(
-			locale === "vi"
-				? "Đã ẩn thông tin cá nhân trong câu hỏi trước khi xử lý."
-				: "Personal identifiers in the question were masked before processing.",
-		);
+	const redacted = sanitizeStudyQuestion(request.question);
+	const mergedRedactedKinds = [
+		...new Set<StudyAiRedactedKind>([
+			...(input.redactedKinds ?? []),
+			...redacted.redactedKinds,
+		]),
+	];
+	const redactionWarning = studyAiRedactionWarning(mergedRedactedKinds, locale);
+	if (redactionWarning) warnings.push(redactionWarning);
 
 	const data = await read();
 	// Money is user-typed, so the server reads it only on explicit consent.
@@ -356,12 +373,13 @@ export async function answerStudyQuestion(
 	const actions = buildStudyAiActions(request.page, locale, scope);
 
 	const fallback = (
-		reason: "no-consent" | "unavailable" | "outage" | "invalid",
+		reason: StudyAiFallbackReason,
 		model = "grounded-rules",
 	): StudyAiAnswer => ({
 		answer: composeStudyReply(evidence, locale, reason),
 		model,
 		aiUsed: false,
+		reason,
 		citations: evidence.citations,
 		actions,
 		evidence,
@@ -389,7 +407,7 @@ export async function answerStudyQuestion(
 			messages: [
 				{
 					role: "user",
-					content: `LOCALE: ${locale}\nPAGE: ${request.page}\nQUESTION: ${safeQuestion(redacted.sanitized)}\n\nEVIDENCE JSON:\n${JSON.stringify(evidence)}`,
+					content: `LOCALE: ${locale}\nPAGE: ${request.page}\nQUESTION: ${redacted.sanitized}\n\nEVIDENCE JSON:\n${JSON.stringify(evidence)}`,
 				},
 			],
 			anonymous: input.anonymous,

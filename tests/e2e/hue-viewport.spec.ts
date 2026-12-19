@@ -72,17 +72,13 @@ async function dragSheet(page: Page, dy: number) {
 	await page.waitForTimeout(400);
 }
 
-/** Every painted credit line and basemap logo inside the map box. */
+/** Vendor basemap logos inside the map box (inline credits moved to /credits). */
 async function creditBoxes(page: Page) {
-	const credits = page.locator(
-		'.hue-map p:has(> a[href*="openstreetmap" i]), .hue-map p:has(> a[href*="wemap" i])',
-	);
+	await expect(page.locator(".hue-map .hue-map-credits")).toHaveCount(0);
 	const logos = page.locator(
 		".hue-map .mapboxgl-ctrl-logo, .hue-map .maplibregl-ctrl-logo, .hue-map [class*='ctrl-logo']",
 	);
 	const boxes: { label: string; box: Rect | null }[] = [];
-	for (let i = 0; i < (await credits.count()); i++)
-		boxes.push({ label: "credits", box: await credits.nth(i).boundingBox() });
 	for (let i = 0; i < (await logos.count()); i++) {
 		const logo = logos.nth(i);
 		if (await logo.isVisible())
@@ -180,8 +176,11 @@ test.describe("Huế desktop 1366x768", () => {
 		});
 		const credits = await creditBoxes(page);
 		expect(
-			credits.filter((item) => item.label === "credits").length,
+			credits.filter((item) => item.label === "logo").length,
 		).toBeGreaterThan(0);
+		await expect(
+			page.locator('footer.site-footer a[href="/credits"]'),
+		).toBeAttached();
 		const summary = page.locator(".hue-toolbox > summary");
 		for (const { label, box } of credits)
 			expect(

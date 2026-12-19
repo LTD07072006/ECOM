@@ -320,7 +320,9 @@ export function resolveHueDisplayPolicy(
 			customInOriginal: false,
 			effectiveVisible,
 			wardFillOpacity: clampUnitOpacity(input.wardOpacity, 0.82),
-			selectionFillOpacity: LEGACY_SELECTION_FILL_OPACITY,
+			selectionFillOpacity: input.isStudyTab
+				? LEGACY_SELECTION_FILL_OPACITY
+				: 0,
 			selectionOutlineColor: LEGACY_SELECTION_OUTLINE_COLOR,
 			selectionOutlineWidth: LEGACY_SELECTION_OUTLINE_WIDTH,
 			showOsmRoads: effectiveVisible.roads,
@@ -350,6 +352,8 @@ export function resolveHueDisplayPolicy(
 			: null;
 
 	const hiddenReasons: Partial<Record<Layer, HiddenLayerReason>> = {};
+	const sitesGapRequiresPopulation =
+		input.fieldMode === "sites" && Boolean(input.gapActive);
 
 	if (input.purpose === "original") {
 		const effectiveVisible: Record<Layer, boolean> = {
@@ -422,7 +426,7 @@ export function resolveHueDisplayPolicy(
 		const effectiveVisible: Record<Layer, boolean> = {
 			city: overrides.city ?? true,
 			wards: overrides.wards ?? true,
-			population: overrides.population ?? true,
+			population: overrides.population ?? sitesGapRequiresPopulation,
 			roads: overrides.roads ?? false,
 			pois: overrides.pois ?? true,
 			companies: overrides.companies ?? true,
@@ -453,7 +457,7 @@ export function resolveHueDisplayPolicy(
 			customInOriginal: false,
 			effectiveVisible,
 			wardFillOpacity,
-			selectionFillOpacity: VIETMAP_ANALYSIS_SELECTION_FILL_OPACITY,
+			selectionFillOpacity: 0,
 			selectionOutlineColor: VIETMAP_SELECTION_OUTLINE_COLOR,
 			selectionOutlineWidth: VIETMAP_SELECTION_OUTLINE_WIDTH,
 			showOsmRoads: effectiveVisible.roads,
@@ -475,8 +479,6 @@ export function resolveHueDisplayPolicy(
 	}
 
 	// Default VIETMAP purpose: "explore"
-	const sitesGapRequiresPopulation =
-		input.fieldMode === "sites" && Boolean(input.gapActive);
 	const companiesContextualOn =
 		input.hasActiveIndustryFilter ||
 		input.hasActiveSearchQuery ||
@@ -534,7 +536,7 @@ export function resolveHueDisplayPolicy(
 		customInOriginal: false,
 		effectiveVisible,
 		wardFillOpacity,
-		selectionFillOpacity: interpolateVietmapSelectionFillOpacity(zoom),
+		selectionFillOpacity: 0,
 		selectionOutlineColor: VIETMAP_SELECTION_OUTLINE_COLOR,
 		selectionOutlineWidth: VIETMAP_SELECTION_OUTLINE_WIDTH,
 		showOsmRoads: effectiveVisible.roads,

@@ -5,6 +5,7 @@ import {
 	formatHueRouteSummary,
 	type HueRoute,
 } from "../../src/features/hue/hue-routing";
+import { nudgeCoordinates as nudgeWgs84 } from "../../src/features/hue/coordinates";
 import type { Data } from "../../src/features/hue/model";
 import {
 	acceptFieldPhoto,
@@ -20,9 +21,11 @@ import {
 import {
 	addCustomFieldStop,
 	addFieldStop,
+	areFallbackSitesInPlan,
 	buildFieldworkHandoffHref,
 	canStop,
 	clearFieldworkHandoff,
+	customStopId,
 	defaultSiteChecklist,
 	type FieldStop,
 	fieldPlanSummary,
@@ -33,6 +36,7 @@ import {
 	missingFieldTasks,
 	missingSiteVerificationTasks,
 	moveFieldStop,
+	parseCompareUrlFallback,
 	readFieldPlan,
 	readFieldworkHandoff,
 	readFootfallCount,
@@ -42,6 +46,7 @@ import {
 	resolveFieldPlan,
 	saveFieldworkHandoff,
 	setFieldStop,
+	urlFallbackToHandoff,
 	writeFieldPlan,
 } from "../../src/features/hue/studies/fieldwork-plan";
 
@@ -887,5 +892,159 @@ describe("P1.4 · Compare → Fieldwork handoff & custom/nudged stops", () => {
 			coordinates: { lon: 107.582, lat: 16.468 },
 		});
 		expect(dup).toHaveLength(2);
+	});
+});
+
+describe("P0.2 · preferred site handoff, clean-session URL recovery & WGS84 nudge", () => {
+	function localMemoryStorage() {
+		const map = new Map<string, string>();
+		return {
+			getItem: (key: string) => map.get(key) ?? null,
+			setItem: (key: string, value: string) => {
+				map.set(key, value);
+			},
+			removeItem: (key: string) => {
+				map.delete(key);
+			},
+		};
+	}
+
+	test("validates preferredSlot and preferredSiteId without reordering stops or marking visited", () => {
+		const session = localMemoryStorage();
+		const siteA = {
+			slot: "A" as const,
+			poiId: "node/1",
+			name: "Quán A",
+			coordinates: { lon: 107.58005, lat: 16.47005 },
+		};
+		const siteB = {
+			slot: "B" as const,
+			poiId: null,
+			name: "Ghim B",
+			coordinates: { lon: 107.582, lat: 16.468 },
+		};
+		const customIdB = customStopId("B", siteB.coordinates);
+
+		saveFieldworkHandoff(
+			{
+				sites: [siteA, siteB],
+				industry: "cafe",
+				radiusKm: 0.5,
+				preferredSlot: "B",
+				preferredSiteId: customIdB,
+			},
+			session,
+		);
+		const restored = readFieldworkHandoff(session);
+		if (!restored) throw new Error("expected restored handoff");
+		expect(restored.preferredSlot).toBe("B");
+		expect(restored.preferredSiteId).toBe(customIdB);
+		// Sites keep their original A, B order!
+		expect(restored.sites.map((s) => s.slot)).toEqual(["A", "B"]);
+
+		// Merging never reorders or marks visited
+		const merged = mergeCompareHandoffStops([], restored);
+		expect(merged.map((s) => s.id)).toEqual(["node/1", customIdB]);
+		expect(merged.every((s) => !s.access && !s.parking && !s.surveyedAt)).toBe(
+			true,
+		);
+
+		// Invalid preferredSlot / preferredSiteId are dropped
+		saveFieldworkHandoff(
+			{
+				sites: [siteA, siteB],
+				industry: "cafe",
+				radiusKm: 0.5,
+				preferredSlot: "C",
+				preferredSiteId: "node/does-not-exist",
+			},
+			session,
+		);
+		const stripped = readFieldworkHandoff(session);
+		expect(stripped?.preferredSlot).toBeUndefined();
+		expect(stripped?.preferredSiteId).toBeUndefined();
+
+		// buildFieldworkHandoffHref includes non-private prefer slot letter only when valid
+		const hrefValid = buildFieldworkHandoffHref({
+			sites: [siteA, siteB],
+			industry: "cafe",
+			radiusKm: 0.5,
+			preferredSlot: "B",
+		});
+		expect(hrefValid).toContain("prefer=B");
+		const hrefInvalid = buildFieldworkHandoffHref({
+			sites: [siteA, siteB],
+			industry: "cafe",
+			radiusKm: 0.5,
+			preferredSlot: "C",
+		});
+		expect(hrefInvalid).not.toContain("prefer=");
+	});
+
+	test("parseCompareUrlFallback allowlists public params, validates Huế bounds, deduplicates, and ignores private costs", () => {
+		expect(
+			parseCompareUrlFallback("?industry=cafe&survey=107.58,16.47"),
+		).toBeNull();
+
+		const query =
+			"?from=compare&industry=restaurant&radius=0.75&ward=19789&survey=107.58005,16.47005;107.5800504,16.4700504;105.8542,21.0285;bad-coord;107.582,16.468&prefer=B&rent=99999999&fitOut=500000000&score=88&orders=120";
+		const preview = parseCompareUrlFallback(query, data);
+		expect(preview).not.toBeNull();
+		expect(preview?.industry).toBe("restaurant");
+		expect(preview?.radiusKm).toBe(0.75);
+		expect(preview?.wards).toEqual(["19789"]);
+		// Deduplicated identical coord + rejected Hanoi & bad-coord
+		expect(preview?.sites).toHaveLength(2);
+		expect(preview?.rejectedCount).toBe(2);
+		expect(preview?.sites[0]?.slot).toBe("A");
+		expect(preview?.sites[0]?.poiId).toBe("node/1");
+		expect(preview?.sites[0]?.name).toBe("Quán A");
+		expect(preview?.sites[1]?.slot).toBe("B");
+		expect(preview?.preferredSlot).toBe("B");
+
+		const serialized = JSON.stringify(preview);
+		expect(serialized).not.toContain("99999999");
+		expect(serialized).not.toContain("500000000");
+		expect(serialized).not.toContain("rent");
+		expect(serialized).not.toContain("score");
+		expect(serialized).not.toContain("orders");
+		expect(serialized).not.toContain("fitOut");
+	});
+
+	test("URL recovery rejects non-[ABC] prefer, detects duplicates by ID or 1e-6 deg, and preserves drafts on merge", () => {
+		const preview = parseCompareUrlFallback(
+			"?from=compare&industry=cafe&radius=0.5&survey=107.58005,16.47005;107.582,16.468&prefer=Z",
+			data,
+		);
+		expect(preview?.preferredSlot).toBeUndefined();
+		if (!preview) throw new Error("expected preview");
+
+		// Pre-existing draft note on node/1 must be preserved when merging from recovery
+		const existing: FieldStop[] = [
+			fieldStop("node/1", { notes: "Giữ nguyên ghi chú thực địa" }),
+		];
+		const existingPlan = resolveFieldPlan(data, existing);
+		expect(areFallbackSitesInPlan(existing, existingPlan.rows, preview)).toBe(
+			false,
+		);
+
+		const handoff = urlFallbackToHandoff(preview, defaultSiteChecklist("vi"));
+		if (!handoff) throw new Error("expected handoff");
+		const merged = mergeCompareHandoffStops(existing, handoff);
+		expect(merged).toHaveLength(2);
+		expect(merged[0]?.notes).toBe("Giữ nguyên ghi chú thực địa");
+
+		// Once both stops exist (even within 1e-6 deg), duplicate prevention reports true
+		const mergedPlan = resolveFieldPlan(data, merged);
+		expect(areFallbackSitesInPlan(merged, mergedPlan.rows, preview)).toBe(true);
+	});
+
+	test("WGS84 ellipsoid nudgeCoordinates shifts north/east and returns cleanly when undone", () => {
+		const [eastLon, sameLat] = nudgeWgs84(107.5886, 16.469, 0, 10);
+		expect(eastLon).toBeGreaterThan(107.5886);
+		expect(sameLat).toBe(16.469);
+		const [backLon, backLat] = nudgeWgs84(eastLon, sameLat, 0, -10);
+		expect(Math.abs(backLon - 107.5886)).toBeLessThanOrEqual(1e-6);
+		expect(Math.abs(backLat - 16.469)).toBeLessThanOrEqual(1e-6);
 	});
 });

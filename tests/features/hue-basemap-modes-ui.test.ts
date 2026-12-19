@@ -9,7 +9,10 @@ import {
 	UnifiedBasemapMenu,
 	type UnifiedBasemapMenuProps,
 } from "../../src/features/hue/HueMapProviders";
-import { hueMapModes } from "../../src/features/hue/hue-basemap";
+import {
+	hueBasemapAttributionFor,
+	hueMapModes,
+} from "../../src/features/hue/hue-basemap";
 import { workspaceCopy } from "../../src/features/hue/hue-workspace-copy";
 import type { Data } from "../../src/features/hue/model";
 import {
@@ -96,12 +99,15 @@ describe("Huế basemap mode switcher", () => {
 		expect(html).not.toContain("Chế độ bản đồ");
 	});
 
-	test("keeps WeMap and OpenStreetMap attribution on every mode", () => {
+	test("omits inline credit anchors from the switcher while keeping attribution metadata", () => {
 		for (const mode of hueMapModes) {
 			const html = render("vi", { mode, onModeChange: noop });
-			expect(html).toContain('href="https://docs.wemap.asia/web-sdk"');
-			expect(html).toContain("WeMap");
-			expect(html).toContain("OpenStreetMap");
+			expect(html).not.toContain("hue-map-modes-credit");
+			expect(html).not.toContain('href="https://docs.wemap.asia/web-sdk"');
+			const credit = hueBasemapAttributionFor(mode);
+			expect(credit.href).toBe("https://docs.wemap.asia/web-sdk");
+			expect(credit.vi).toContain("WeMap");
+			expect(credit.vi).toContain("OpenStreetMap");
 		}
 	});
 

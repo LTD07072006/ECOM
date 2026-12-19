@@ -79,23 +79,23 @@ const readoutSource = source("features/hue/HueMapReadout.tsx");
 
 /* ------------------------------------------------------- chrome, not map */
 
-describe("compact chrome on the map-first route", () => {
-	test("the shell header and its tab rows shrink on `/hue` only", () => {
-		expect(headerSource).toContain(
-			'data-compact={compact ? "true" : undefined}',
-		);
-		expect(headerSource).toMatch(/const compact = pathname === "\/hue"/);
+describe("unified balanced chrome across routes", () => {
+	test("the shell header removes the /hue-only compact split and uses one unified bar", () => {
+		expect(headerSource).not.toContain("data-compact");
+		expect(headerSource).not.toContain("InvestorChatWidget");
+		expect(headerSource).toContain("site-ai-trigger");
+		expect(headerSource).toContain('new CustomEvent("hue:open-ai")');
+		expect(shell).not.toContain("[data-compact]");
 
-		const brand = block(shell, ".site-header[data-compact] .site-brand {");
-		expect(pixels(brand, "min-height")[0]).toBeLessThanOrEqual(32);
-		const navLink = block(
-			shell,
-			".site-header[data-compact] .site-nav .site-nav-link {",
-		);
-		expect(pixels(navLink, "min-height")[0]).toBeLessThanOrEqual(34);
-		// Every other route keeps the 40 px tab row this is measured against.
+		const desktopHeader = block(shell, "@media (min-width: 72rem) {");
+		const inner = block(desktopHeader, ".site-header-inner {");
+		expect(pixels(inner, "min-height")[0]).toBeGreaterThanOrEqual(52);
+		expect(pixels(inner, "min-height")[0]).toBeLessThanOrEqual(56);
+
 		const plain = rule(shell, ".site-nav .site-nav-link", "min-height: 40px");
 		expect(pixels(plain, "min-height")[0]).toBe(40);
+		expect(shell).toContain(".site-footer {");
+		expect(shell).toContain("@media (max-width: 71.9375rem)");
 	});
 
 	test("the hero gives the map its first screen back", () => {
@@ -108,7 +108,7 @@ describe("compact chrome on the map-first route", () => {
 		expect(hero).toContain("align-items: center");
 		expect(pixels(hero, "margin")[0]).toBeLessThanOrEqual(12);
 		const row = block(desktop, ".hue-hero {");
-		expect(row).toContain("flex-wrap: nowrap");
+		expect(row).toContain("flex-wrap: wrap");
 		expect(pixels(row, "min-block-size")[0]).toBeLessThanOrEqual(40);
 		// The four published figures sit on that row instead of a paragraph.
 		expect(block(workspace, ".hue-hero-counts {")).toContain(
@@ -204,7 +204,7 @@ describe("the phone frame stacks its overlays instead of piling them up", () => 
 		const phone = rule(workspace, "@media (max-width: 37.5rem)", "hue-readout");
 		const lift = pixels(block(phone, ".hue-stage {"), "--hue-map-modes-lift");
 		expect(lift[0]).toBeGreaterThan(0);
-		expect(lift[0]).toBeLessThanOrEqual(64);
+		expect(lift[0]).toBeLessThanOrEqual(96);
 	});
 
 	test("every phone map control is a 44 px target", () => {

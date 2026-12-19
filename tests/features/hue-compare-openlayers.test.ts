@@ -430,9 +430,7 @@ describe("OpenLayersCompareMap & Compare SSR integration and zero default Google
 		expect(htmlVi).toContain("Tâm nhìn: 16.45390° N · 107.56160° E");
 		expect(htmlVi).toContain("Con trỏ:");
 		expect(htmlVi).toContain("UTM 48N");
-		expect(htmlVi).toContain(
-			"OpenLayers · Esri World Imagery / OpenStreetMap · UTM 48N (Proj4js)",
-		);
+		expect(htmlVi).not.toContain("hue-map-credits");
 		expect(htmlVi).not.toContain("maps.googleapis.com");
 
 		const htmlEn = renderToStaticMarkup(
@@ -459,6 +457,7 @@ describe("OpenLayersCompareMap & Compare SSR integration and zero default Google
 		expect(htmlEn).toContain("Pin B: 16.46958° N · 107.59834° E");
 		expect(htmlEn).toContain("View center: 16.46958° N · 107.59834° E");
 		expect(htmlEn).toContain("Cursor:");
+		expect(htmlEn).not.toContain("hue-map-credits");
 		expect(htmlEn).not.toContain("maps.googleapis.com");
 	});
 

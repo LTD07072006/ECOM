@@ -465,3 +465,78 @@ test("g. desktop Back clears the pending tab and VI/EN refreshes cached page hea
 		await ctx.close();
 	}
 });
+
+test("h. header height stays unified across routes and the shared footer carries provenance links", async ({
+	browser,
+}) => {
+	const { context: desktopCtx, page: desktopPage } = await context(
+		browser,
+		"vi",
+		1280,
+		900,
+	);
+	try {
+		const heights: number[] = [];
+		for (const route of ["/hue", "/hue/atlas", "/credits"] as const) {
+			await desktopPage.goto(`${baseUrl}${route}`);
+			const header = desktopPage.locator("header.site-header");
+			await expect(header).toBeVisible();
+			const height = await header.evaluate(
+				(el) => el.getBoundingClientRect().height,
+			);
+			expect(height, `${route} desktop header height`).toBeGreaterThanOrEqual(
+				52,
+			);
+			expect(height, `${route} desktop header height`).toBeLessThanOrEqual(56);
+			heights.push(height);
+
+			const aiTrigger = desktopPage.locator(".site-ai-trigger");
+			if (route === "/credits") {
+				await expect(aiTrigger).toHaveCount(0);
+			} else {
+				await expect(aiTrigger).toBeVisible();
+			}
+
+			const footer = desktopPage.locator("footer.site-footer");
+			await expect(footer).toBeVisible();
+			await expect(footer.locator('a[href="/credits"]')).toBeVisible();
+			await expect(footer.locator('a[href="/inquiries/status"]')).toBeVisible();
+			await expect(
+				footer.locator('a[href="/privacy/inquiries"]'),
+			).toBeVisible();
+		}
+		expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(1);
+	} finally {
+		await desktopCtx.close();
+	}
+
+	const { context: mobileCtx, page: mobilePage } = await context(
+		browser,
+		"vi",
+		390,
+		844,
+	);
+	try {
+		const mobileHeights: number[] = [];
+		for (const route of ["/hue", "/hue/atlas", "/credits"] as const) {
+			await mobilePage.goto(`${baseUrl}${route}`);
+			const header = mobilePage.locator("header.site-header");
+			await expect(header).toBeVisible();
+			const height = await header.evaluate(
+				(el) => el.getBoundingClientRect().height,
+			);
+			mobileHeights.push(height);
+			expect(
+				await mobilePage.evaluate(
+					() => document.documentElement.scrollWidth - window.innerWidth,
+				),
+				`${route} mobile overflow`,
+			).toBeLessThanOrEqual(0);
+		}
+		expect(
+			Math.max(...mobileHeights) - Math.min(...mobileHeights),
+		).toBeLessThanOrEqual(1);
+	} finally {
+		await mobileCtx.close();
+	}
+});

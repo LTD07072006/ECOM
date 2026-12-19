@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { HueAiDrawer } from "../../src/features/hue/HueAiDrawer";
+import { sights } from "../../src/features/hue/sights-data";
 import {
 	StudyAI,
 	studyAiAskLabel,
@@ -12,6 +14,7 @@ import {
 	readStudyAiRequest,
 	type StudyAiAnswer,
 	type StudyAiScope,
+	sanitizeStudyQuestion,
 	studyAiMapHref,
 	studyAiPageLabel,
 	studyAiSuggestedQuestions,
@@ -91,17 +94,73 @@ describe("study ai widget", () => {
 		expect(vi).not.toContain("Hỏi Trợ lý AI");
 	});
 
-	test("labels every page in both locales", () => {
+	test("labels every page including map in both locales", () => {
 		for (const page of [
 			"atlas",
 			"compare",
 			"customers",
 			"fieldwork",
 			"heritage",
+			"map",
 		] as const) {
 			expect(studyAiPageLabel(page, "vi")).not.toBe("");
 			expect(studyAiPageLabel(page, "en")).not.toBe("");
+			expect(studyAiSuggestedQuestions(page, "vi").length).toBeGreaterThan(0);
+			expect(studyAiSuggestedQuestions(page, "en").length).toBeGreaterThan(0);
 		}
+	});
+
+	test("supports defaultOpen and embedded mode without nested aside landmarks", () => {
+		const openMarkup = renderToStaticMarkup(
+			createElement(StudyAI, {
+				...props,
+				page: "map" as const,
+				defaultOpen: true,
+			}),
+		);
+		expect(openMarkup).toContain('aria-expanded="true"');
+		expect(openMarkup).toContain('aria-live="polite"');
+		expect(openMarkup).not.toContain('id="study-ai-body" hidden=""');
+
+		const embeddedMarkup = renderToStaticMarkup(
+			createElement(StudyAI, {
+				...props,
+				page: "map" as const,
+				defaultOpen: true,
+				embedded: true,
+			}),
+		);
+		expect(embeddedMarkup).not.toContain("<aside");
+		expect(embeddedMarkup).toContain("study-ai--embedded");
+		expect(embeddedMarkup).not.toContain("study-ai-toggle");
+	});
+
+	test("explains when a public catalogue monument is not sendable without calling it private", () => {
+		const gaHue = sights.find((sight) => sight.id === "ga-hue");
+		if (!gaHue) throw new Error("missing ga-hue fixture");
+		const markup = renderToStaticMarkup(
+			createElement(StudyAI, {
+				...props,
+				page: "heritage" as const,
+				scope: { ...scope, centers: [{ lon: gaHue.lon, lat: gaHue.lat }] },
+			}),
+		);
+		expect(markup).not.toContain("Có tâm riêng");
+		expect(markup).toContain("chưa gắn mã POI");
+	});
+
+	test("HueAiDrawer renders a discoverable floating launcher in both locales", () => {
+		const vi = renderToStaticMarkup(
+			createElement(HueAiDrawer, { locale: "vi", data: {}, scope }),
+		);
+		expect(vi).toContain('data-testid="hue-ai-launcher"');
+		expect(vi).toContain("Trợ lý AI");
+		expect(vi).toContain("<svg");
+		const en = renderToStaticMarkup(
+			createElement(HueAiDrawer, { locale: "en", data: {}, scope }),
+		);
+		expect(en).toContain('data-testid="hue-ai-launcher"');
+		expect(en).toContain("AI Assistant");
 	});
 });
 
@@ -225,6 +284,9 @@ describe("study ai links", () => {
 		expect(
 			buildStudyAiActions("compare", "en", scope).map((action) => action.id),
 		).not.toContain("compare");
+		expect(
+			buildStudyAiActions("map", "vi", scope).map((action) => action.id),
+		).not.toContain("map");
 	});
 });
 
@@ -342,5 +404,52 @@ describe("study ai response", () => {
 				})) as unknown as typeof fetch,
 		);
 		expect(invalid).toMatchObject({ ok: false });
+	});
+
+	test("tracks redacted PII/coordinates and surfaces the warning plus timeout", async () => {
+		const safe = sanitizeStudyQuestion(
+			"Gọi 0905 123 456 tại 16.4695, 107.5983",
+		);
+		expect(safe.redactedKinds).toContain("phone");
+		expect(safe.redactedKinds).toContain("location");
+		expect(safe.sanitized).not.toContain("0905 123 456");
+		expect(safe.sanitized).not.toContain("16.4695");
+
+		const request = readStudyAiRequest(
+			"map",
+			"vi",
+			"Gọi 0905 123 456 tại 16.4695, 107.5983",
+			false,
+			{ ...scope, centers: [] },
+		);
+		if (!request) throw new Error("request must build");
+		let postedBody = "";
+		const reply = await askStudyAi(request, (async (
+			_url: string,
+			init: RequestInit,
+		) => {
+			postedBody = String(init.body);
+			return new Response(
+				JSON.stringify({ data: { ...answer, warnings: [] } }),
+				{ status: 200 },
+			);
+		}) as unknown as typeof fetch);
+		expect(postedBody).toContain('"redactedKinds"');
+		expect(postedBody).toContain('"phone"');
+		expect(postedBody).toContain('"location"');
+		expect(reply.ok).toBe(true);
+		if (reply.ok) {
+			expect(reply.answer.warnings.join(" ")).toContain("ẩn thông tin cá nhân");
+			expect(reply.answer.warnings.join(" ")).toContain("tọa độ");
+		}
+
+		const timedOut = await askStudyAi(
+			request,
+			(() => new Promise<Response>(() => {})) as unknown as typeof fetch,
+			{},
+			undefined,
+			15,
+		);
+		expect(timedOut).toMatchObject({ ok: false, timedOut: true });
 	});
 });

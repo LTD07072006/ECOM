@@ -8,6 +8,7 @@ import {
 	encodeShareState,
 	maxSurveyCenters,
 	type ShareState,
+	shareLayers,
 	shareUrl,
 } from "../../src/features/hue/share-state";
 
@@ -76,10 +77,41 @@ describe("share-state encoding", () => {
 		expect(state.ward.codes).toEqual(["19789"]);
 	});
 	test("a default visit leaves the URL alone", () => {
-		expect(encodeShareState(defaultShareState())).toBe("");
-		expect(
-			shareUrl("https://example.test/hue?utm=x#top", defaultShareState()),
-		).toBe("https://example.test/hue");
+		const base = defaultShareState();
+		expect(base.visible.population).toBe(false);
+		expect(encodeShareState(base)).toBe("");
+		expect(shareUrl("https://example.test/hue?utm=x#top", base)).toBe(
+			"https://example.test/hue",
+		);
+	});
+
+	test("all 64 layer combinations round-trip cleanly", () => {
+		const total = 1 << shareLayers.length;
+		expect(total).toBe(64);
+		const defaultMask = 0b101111; // city, wards, roads, pois, companies ON; population OFF
+		for (let mask = 0; mask < total; mask += 1) {
+			const state = defaultShareState();
+			const expectedLayers: string[] = [];
+			for (let bit = 0; bit < shareLayers.length; bit += 1) {
+				const layer = shareLayers[bit];
+				const on = (mask & (1 << bit)) !== 0;
+				state.visible[layer] = on;
+				if (on) expectedLayers.push(layer);
+			}
+			const query = encodeShareState(state);
+			if (mask === defaultMask) {
+				expect(query).toBe("");
+			} else if (mask === total - 1) {
+				expect(query).toBe("layers=city,wards,roads,pois,population,companies");
+			} else if (mask === 0) {
+				expect(query).toBe("layers=");
+			} else {
+				expect(query).toBe(`layers=${expectedLayers.join(",")}`);
+			}
+			const decoded = decodeShareState(query);
+			expect(decoded.issues).toEqual([]);
+			expect(decoded.state.visible).toEqual(state.visible);
+		}
 	});
 
 	test("no camera or coordinates appear without an explicit share", () => {

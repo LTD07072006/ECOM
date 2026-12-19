@@ -30,6 +30,7 @@ const COPY = {
 	vi: {
 		copyRef: "Sao chép mã",
 		copied: "Đã sao chép",
+		copyFailed: "Không thể sao chép tự động. Vui lòng sao chép mã thủ công.",
 		printReceipt: "In phiếu theo dõi",
 		progressLabel: "Tiến độ xử lý",
 		elapsedPrefix: "Đã tiếp nhận",
@@ -55,6 +56,7 @@ const COPY = {
 	en: {
 		copyRef: "Copy reference",
 		copied: "Copied",
+		copyFailed: "Could not copy automatically. Please copy the code manually.",
 		printReceipt: "Print tracking receipt",
 		progressLabel: "Processing progress",
 		elapsedPrefix: "Submitted",
@@ -90,7 +92,9 @@ export function InquiryStatusLookup({
 	const [pending, setPending] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [result, setResult] = useState<PublicInquiryStatus | null>(null);
-	const [copied, setCopied] = useState(false);
+	const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">(
+		"idle",
+	);
 
 	const abortRef = useRef<AbortController | null>(null);
 	const copyTimerRef = useRef<number | null>(null);
@@ -112,13 +116,16 @@ export function InquiryStatusLookup({
 	async function handleCopyReference(code: string) {
 		try {
 			await navigator.clipboard.writeText(code);
-			setCopied(true);
+			setCopyState("copied");
 			if (copyTimerRef.current !== null) {
 				window.clearTimeout(copyTimerRef.current);
 			}
-			copyTimerRef.current = window.setTimeout(() => setCopied(false), 2000);
+			copyTimerRef.current = window.setTimeout(
+				() => setCopyState("idle"),
+				2000,
+			);
 		} catch {
-			// Ignore clipboard permission errors in restricted contexts.
+			setCopyState("failed");
 		}
 	}
 
@@ -133,7 +140,7 @@ export function InquiryStatusLookup({
 		setReferenceCode(normalizedRef);
 		setError(null);
 		setResult(null);
-		setCopied(false);
+		setCopyState("idle");
 		setPending(true);
 		try {
 			const response = await fetch("/api/inquiries/status", {
@@ -239,7 +246,7 @@ export function InquiryStatusLookup({
 								className={styles.actionBtn}
 								onClick={() => void handleCopyReference(result.referenceCode)}
 							>
-								{copied ? text.copied : text.copyRef}
+								{copyState === "copied" ? text.copied : text.copyRef}
 							</button>
 							<button
 								type="button"
@@ -250,6 +257,15 @@ export function InquiryStatusLookup({
 							</button>
 						</div>
 					</div>
+					{copyState === "failed" ? (
+						<p className="muted" role="status">
+							{text.copyFailed}
+						</p>
+					) : copyState === "copied" ? (
+						<span className="sr-only" role="status">
+							{text.copied}
+						</span>
+					) : null}
 
 					<div className={styles.progressWrap}>
 						<div className={styles.progressMeta}>
@@ -266,6 +282,7 @@ export function InquiryStatusLookup({
 						<div
 							className={styles.progressTrack}
 							role="progressbar"
+							aria-label={text.progressLabel}
 							aria-valuemin={0}
 							aria-valuemax={100}
 							aria-valuenow={summary.progressPercent}

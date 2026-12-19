@@ -6,16 +6,21 @@ import type { Locale } from "../../../lib/i18n/locale";
 import { formatDecimal, toUtm48N } from "../coordinates";
 import type { HueRoute } from "../hue-routing";
 import { colors, type Data, type Selection } from "../model";
-import {
-	type Coordinates,
-	coordinatesOf,
-	distanceKm,
-	pointProperties,
-} from "../points";
+import { type Coordinates, distanceKm, pointProperties } from "../points";
 import { roadProperties } from "../roads";
 import type { FieldCorridor } from "../studies/fieldwork-corridor";
 import type { FieldPlanRow } from "../studies/fieldwork-plan";
 import { formatPointDD, formatPointDMS } from "../studies/point-readout";
+import {
+	clusterFieldworkPois,
+	DEFAULT_POI_CLUSTER_CELL_PX,
+	DEFAULT_POI_CORRIDOR_RADIUS_KM,
+	extractLineSegments,
+	filterFieldworkPois,
+	type PoiFilterMode,
+	routeCoordsToSegments,
+	toFieldworkPoiEntries,
+} from "./fieldwork-poi-cluster";
 
 export type LeafletBasemap = "osm" | "satellite" | "local";
 export type LeafletBasemapStatus = "loading" | "ready" | "fallback";
@@ -90,7 +95,11 @@ const copy = {
 		retryTiles: "Thử lại",
 		pinTooltip: "Ghim thực địa — kéo hoặc bấm trên bản đồ để chỉnh tọa độ",
 		gpsTooltip: "Vị trí GPS trực tiếp",
-		credits: "Leaflet · OpenStreetMap · Esri · GPS · Google Maps URL",
+		poiFilterGroup: "Lọc điểm POI hiển thị",
+		poiCorridor: "Quanh tuyến",
+		poiAll: "Tất cả",
+		poiHidden: "Ẩn POI",
+		poiClusterTooltip: (count: number) => `${count} POI — bấm để phóng to`,
 	},
 	en: {
 		osm: "OSM",
@@ -121,7 +130,11 @@ const copy = {
 		retryTiles: "Retry",
 		pinTooltip: "Fieldwork pin — drag or click map to fine-tune coordinates",
 		gpsTooltip: "Live GPS location",
-		credits: "Leaflet · OpenStreetMap · Esri · GPS · Google Maps URL",
+		poiFilterGroup: "Filter displayed POIs",
+		poiCorridor: "Near corridor",
+		poiAll: "All",
+		poiHidden: "Hide POIs",
+		poiClusterTooltip: (count: number) => `${count} POIs — click to zoom in`,
 	},
 } as const;
 
@@ -239,6 +252,196 @@ function firstCoord(feature: GeoJSON.Feature): [number, number] | null {
 	return null;
 }
 
+export type FieldAnchorSelection = {
+	kind: "center" | "stop" | "merged";
+	id: string;
+	slot?: string;
+	stopId?: string;
+	stopIndex?: number;
+	label: string;
+	coordinates: Coordinates;
+};
+
+export type FieldworkMarkerGroup = {
+	key: string;
+	kind: "center" | "stop" | "merged";
+	badge: string;
+	ariaLabel: string;
+	tooltip: string;
+	anchor: FieldAnchorSelection;
+	isTarget: boolean;
+	isActive: boolean;
+	centerIndices: number[];
+	stopIds: string[];
+};
+
+export const FIELDWORK_MARKER_MERGE_KM = 0.002;
+export const FIELDWORK_MARKER_STOP_EVENTS = [
+	"click",
+	"mousedown",
+	"dblclick",
+	"pointerdown",
+] as const;
+
+/**
+ * Groups colocated A/B/C centers and numbered fieldwork stops strictly by
+ * source coordinates (<= 2 m), never pixel positions.
+ */
+export function buildFieldworkMarkerGroups(params: {
+	centers: readonly Coordinates[];
+	stops: readonly FieldPlanRow[];
+	targetStopId?: string | null;
+	activeAnchorId?: string | null;
+	locale: Locale;
+}): FieldworkMarkerGroup[] {
+	const {
+		centers,
+		stops,
+		targetStopId = null,
+		activeAnchorId = null,
+		locale,
+	} = params;
+	const vi = locale === "vi";
+
+	type RawCluster = {
+		coordinates: Coordinates;
+		centers: Array<{ index: number; letter: string; coords: Coordinates }>;
+		stops: Array<{ index: number; row: FieldPlanRow }>;
+	};
+	const clusters: RawCluster[] = [];
+
+	const attachToCluster = (coords: Coordinates): RawCluster => {
+		const found = clusters.find(
+			(cluster) =>
+				distanceKm(cluster.coordinates, coords) <= FIELDWORK_MARKER_MERGE_KM,
+		);
+		if (found) return found;
+		const created: RawCluster = { coordinates: coords, centers: [], stops: [] };
+		clusters.push(created);
+		return created;
+	};
+
+	centers.forEach((coords, index) => {
+		const letter = PIN_LETTERS[index] ?? String(index + 1);
+		attachToCluster(coords).centers.push({ index, letter, coords });
+	});
+
+	stops.forEach((row, index) => {
+		const cluster = attachToCluster(row.coordinates);
+		if (cluster.stops.length === 0) {
+			// Prefer the exact stop source coordinate when merging a center and stop.
+			cluster.coordinates = row.coordinates;
+		}
+		cluster.stops.push({ index, row });
+	});
+
+	return clusters.map((cluster) => {
+		const hasCenters = cluster.centers.length > 0;
+		const hasStops = cluster.stops.length > 0;
+		const primaryStop = cluster.stops[0];
+		const primaryCenter = cluster.centers[0];
+		const coords = cluster.coordinates;
+		const coordLabel = formatPointDD(coords);
+
+		const centerBadges = cluster.centers.map((c) => c.letter);
+		const stopBadges = cluster.stops.map((s) => String(s.index + 1));
+		const badge = [...centerBadges, ...stopBadges].join("·");
+
+		const kind: "center" | "stop" | "merged" =
+			hasCenters && hasStops
+				? "merged"
+				: hasStops
+					? cluster.stops.length > 1
+						? "merged"
+						: "stop"
+					: cluster.centers.length > 1
+						? "merged"
+						: "center";
+
+		const stopIdList = cluster.stops.map((s) => s.row.id);
+		const centerIdList = cluster.centers.map((c) => `center:${c.index}`);
+		const isTarget = Boolean(targetStopId && stopIdList.includes(targetStopId));
+		const isActive = Boolean(
+			activeAnchorId &&
+				(stopIdList.includes(activeAnchorId) ||
+					centerIdList.includes(activeAnchorId)),
+		);
+
+		const primaryId = primaryStop
+			? primaryStop.row.id
+			: `center:${primaryCenter?.index ?? 0}`;
+		const primarySlot =
+			primaryStop?.row.mapSource.slot ?? primaryCenter?.letter;
+		const primaryLabel = primaryStop
+			? primaryStop.row.name
+			: vi
+				? `Điểm ${primaryCenter?.letter ?? ""}`
+				: `Site ${primaryCenter?.letter ?? ""}`;
+
+		const ariaParts: string[] = [];
+		if (hasCenters) {
+			ariaParts.push(
+				vi
+					? `Điểm ${centerBadges.join("/")}`
+					: `Site ${centerBadges.join("/")}`,
+			);
+		}
+		if (hasStops) {
+			ariaParts.push(
+				vi ? `Dừng ${stopBadges.join("/")}` : `Stop ${stopBadges.join("/")}`,
+			);
+		}
+		const nameText = cluster.stops.map((s) => s.row.name).join(" / ");
+		const ariaLabel = nameText
+			? `${ariaParts.join(" · ")}: ${nameText} · ${coordLabel}`
+			: `${ariaParts.join(" · ")} · ${coordLabel}`;
+		const tooltip = nameText
+			? `${badge} · ${nameText}`
+			: `${ariaParts.join(" · ")}`;
+
+		return {
+			key: [...centerIdList, ...stopIdList].join("|"),
+			kind,
+			badge,
+			ariaLabel,
+			tooltip,
+			anchor: {
+				kind,
+				id: primaryId,
+				...(primarySlot ? { slot: primarySlot } : {}),
+				...(primaryStop
+					? { stopId: primaryStop.row.id, stopIndex: primaryStop.index }
+					: {}),
+				label: primaryLabel,
+				coordinates: { lat: coords.lat, lon: coords.lon },
+			},
+			isTarget,
+			isActive,
+			centerIndices: cluster.centers.map((c) => c.index),
+			stopIds: stopIdList,
+		};
+	});
+}
+
+/** Accessible `<button type="button">` markup for A/B/C, stop, and merged pins. */
+export function renderFieldworkMarkerButtonHtml(
+	group: FieldworkMarkerGroup,
+): string {
+	const classes = [
+		"fieldwork-marker-btn",
+		group.kind === "center" ? "study-pin" : "fieldwork-stop-pin",
+		group.kind === "merged" ? "is-merged" : "",
+		group.isTarget ? "is-target" : "",
+		group.isActive ? "is-active" : "",
+	]
+		.filter(Boolean)
+		.join(" ");
+	const label = escapeHtml(group.ariaLabel);
+	const badge = escapeHtml(group.badge);
+	const pressed = group.isActive ? "true" : "false";
+	return `<button type="button" class="${classes}" aria-label="${label}" aria-pressed="${pressed}">${badge}</button>`;
+}
+
 export type LeafletFieldworkMapProps = {
 	locale: Locale;
 	data: Data;
@@ -250,8 +453,10 @@ export type LeafletFieldworkMapProps = {
 	zoom?: number;
 	stops?: readonly FieldPlanRow[];
 	targetStopId?: string | null;
+	activeAnchorId?: string | null;
 	selection: Selection | null;
 	onSelect: (selection: Selection | null) => void;
+	onSelectAnchor?: (anchor: FieldAnchorSelection) => void;
 	route?: HueRoute | null;
 	fieldPin: Coordinates;
 	onFieldPinChange: (point: Coordinates) => void;
@@ -272,8 +477,10 @@ export function LeafletFieldworkMap({
 	zoom = 14,
 	stops = [],
 	targetStopId = null,
+	activeAnchorId = null,
 	selection,
 	onSelect,
+	onSelectAnchor,
 	route = null,
 	fieldPin,
 	onFieldPinChange,
@@ -287,6 +494,10 @@ export function LeafletFieldworkMap({
 	const leafletRef = useRef<typeof LeafletNS | null>(null);
 	const mapRef = useRef<LeafletNS.Map | null>(null);
 	const canvasRendererRef = useRef<LeafletNS.Canvas | null>(null);
+	const baseRendererRef = useRef<LeafletNS.Canvas | null>(null);
+	const poiRendererRef = useRef<LeafletNS.Canvas | null>(null);
+	const routeRendererRef = useRef<LeafletNS.Canvas | null>(null);
+	const gpsRendererRef = useRef<LeafletNS.Canvas | null>(null);
 	const tileLayerRef = useRef<LeafletNS.GridLayer | null>(null);
 	const baseGroupRef = useRef<LeafletNS.LayerGroup | null>(null);
 	const poiGroupRef = useRef<LeafletNS.LayerGroup | null>(null);
@@ -302,13 +513,28 @@ export function LeafletFieldworkMap({
 	const [basemapStatus, setBasemapStatus] =
 		useState<LeafletBasemapStatus>("loading");
 	const [retryNonce, setRetryNonce] = useState(0);
+	const [viewportNonce, setViewportNonce] = useState(0);
+	const [poiFilterOverride, setPoiFilterOverride] =
+		useState<PoiFilterMode | null>(null);
+	const effectivePoiFilter: PoiFilterMode =
+		poiFilterOverride ?? (corridor || route ? "corridor" : "all");
 
 	const initialViewRef = useRef<{ center: [number, number]; zoom: number }>({
 		center: focus ? [focus.lat, focus.lon] : DEFAULT_CENTER,
 		zoom,
 	});
-	const callbacksRef = useRef({ onSelect, onFieldPinChange, onGpsChange });
-	callbacksRef.current = { onSelect, onFieldPinChange, onGpsChange };
+	const callbacksRef = useRef({
+		onSelect,
+		onSelectAnchor,
+		onFieldPinChange,
+		onGpsChange,
+	});
+	callbacksRef.current = {
+		onSelect,
+		onSelectAnchor,
+		onFieldPinChange,
+		onGpsChange,
+	};
 
 	// Pre-filter roads into corridor highlight segments + local/major network for fast Canvas rendering.
 	const roadSlices = useMemo(() => {
@@ -342,11 +568,16 @@ export function LeafletFieldworkMap({
 		return { corridorFeatures, networkFeatures };
 	}, [data.roads, corridor, focus, fieldPin]);
 
-	const namedPois = useMemo(() => {
-		return (data.pois?.features ?? []).filter((feature) =>
-			Boolean(pointProperties(feature).name && coordinatesOf(feature)),
-		);
+	const poiEntries = useMemo(() => {
+		return toFieldworkPoiEntries(data.pois?.features ?? []);
 	}, [data.pois]);
+
+	const activeCorridorSegments = useMemo(() => {
+		return [
+			...extractLineSegments(roadSlices.corridorFeatures),
+			...routeCoordsToSegments(route?.geometry.coordinates),
+		];
+	}, [roadSlices.corridorFeatures, route]);
 
 	// Initialize Leaflet map strictly on the client with dynamic import.
 	useEffect(() => {
@@ -377,11 +608,37 @@ export function LeafletFieldworkMap({
 				renderer,
 			});
 
+			// Dedicated z-order panes so stops & draggable pin (markerPane 600+)
+			// always sit cleanly above POIs, corridor lines, route, and GPS.
+			const basePane = map.createPane("basePane");
+			basePane.style.zIndex = "350";
+			const poiPane = map.createPane("poiPane");
+			poiPane.style.zIndex = "410";
+			const corridorPane = map.createPane("corridorPane");
+			corridorPane.style.zIndex = "430";
+			const routePane = map.createPane("routePane");
+			routePane.style.zIndex = "450";
+			const gpsPane = map.createPane("gpsPane");
+			gpsPane.style.zIndex = "470";
+
+			baseRendererRef.current = L.canvas({ padding: 0.5, pane: "basePane" });
+			poiRendererRef.current = L.canvas({ padding: 0.5, pane: "poiPane" });
+			canvasRendererRef.current = L.canvas({
+				padding: 0.5,
+				pane: "corridorPane",
+			});
+			routeRendererRef.current = L.canvas({ padding: 0.5, pane: "routePane" });
+			gpsRendererRef.current = L.canvas({ padding: 0.5, pane: "gpsPane" });
+
 			baseGroupRef.current = L.layerGroup().addTo(map);
 			poiGroupRef.current = L.layerGroup().addTo(map);
 			corridorGroupRef.current = L.layerGroup().addTo(map);
 			routeGroupRef.current = L.layerGroup().addTo(map);
 			gpsGroupRef.current = L.layerGroup().addTo(map);
+
+			map.on("moveend zoomend", () => {
+				setViewportNonce((n) => n + 1);
+			});
 
 			map.on("click", (event: LeafletNS.LeafletMouseEvent) => {
 				callbacksRef.current.onFieldPinChange({
@@ -582,7 +839,7 @@ export function LeafletFieldworkMap({
 	useEffect(() => {
 		const L = leafletRef.current;
 		const group = baseGroupRef.current;
-		const renderer = canvasRendererRef.current;
+		const renderer = baseRendererRef.current ?? canvasRendererRef.current;
 		if (!mapReady || !L || !group || !renderer) return;
 
 		group.clearLayers();
@@ -670,12 +927,14 @@ export function LeafletFieldworkMap({
 		}
 	}, [mapReady, data.city, data.wards, roadSlices, selectedCodes, basemap]);
 
-	// Sync named POI markers.
+	// Sync named POI markers with corridor filtering & screen-grid clustering.
 	useEffect(() => {
 		const L = leafletRef.current;
+		const map = mapRef.current;
 		const group = poiGroupRef.current;
-		const renderer = canvasRendererRef.current;
-		if (!mapReady || !L || !group || !renderer) return;
+		const renderer = poiRendererRef.current ?? canvasRendererRef.current;
+		if (!mapReady || !L || !map || !group || !renderer || viewportNonce < 0)
+			return;
 
 		group.clearLayers();
 		const selectedId =
@@ -683,30 +942,104 @@ export function LeafletFieldworkMap({
 				? pointProperties(selection.feature).id
 				: null;
 
-		for (const feature of namedPois) {
-			const at = coordinatesOf(feature);
-			if (!at) continue;
-			const props = pointProperties(feature);
-			const isSelected = selectedId !== null && props.id === selectedId;
-			const marker = L.circleMarker([at.lat, at.lon], {
-				renderer,
-				radius: isSelected ? 7.5 : 4.5,
-				color: isSelected ? "#c22e62" : "#ffffff",
-				weight: isSelected ? 2.5 : 1.2,
-				fillColor: isSelected ? "#ffffff" : colors.pois,
-				fillOpacity: isSelected ? 1 : 0.85,
-			});
-			marker.bindTooltip(escapeHtml(props.name), {
-				direction: "top",
-				offset: [0, -6],
-			});
-			marker.on("click", (event: LeafletNS.LeafletMouseEvent) => {
-				L.DomEvent.stopPropagation(event);
-				callbacksRef.current.onSelect({ dataset: "pois", feature });
-			});
-			marker.addTo(group);
+		const visibleEntries = filterFieldworkPois({
+			entries: poiEntries,
+			mode: effectivePoiFilter,
+			segments: activeCorridorSegments,
+			pin: fieldPin,
+			selectedId,
+			radiusKm: DEFAULT_POI_CORRIDOR_RADIUS_KM,
+		});
+		if (!visibleEntries.length) return;
+
+		const clustered = clusterFieldworkPois({
+			entries: visibleEntries,
+			project: (coords) => {
+				const pt = map.latLngToContainerPoint([coords.lat, coords.lon]);
+				return { x: pt.x, y: pt.y };
+			},
+			cellSizePx: DEFAULT_POI_CLUSTER_CELL_PX,
+			selectedId,
+		});
+
+		for (const item of clustered) {
+			if (item.kind === "single") {
+				const { feature, coords, id, name } = item.entry;
+				const isSelected = selectedId !== null && id === selectedId;
+				const marker = L.circleMarker([coords.lat, coords.lon], {
+					renderer,
+					pane: "poiPane",
+					radius: isSelected ? 7.5 : 4.5,
+					color: isSelected ? "#c22e62" : "#ffffff",
+					weight: isSelected ? 2.5 : 1.2,
+					fillColor: isSelected ? "#ffffff" : colors.pois,
+					fillOpacity: isSelected ? 1 : 0.85,
+				});
+				marker.bindTooltip(escapeHtml(name), {
+					direction: "top",
+					offset: [0, -6],
+				});
+				marker.on("click", (event: LeafletNS.LeafletMouseEvent) => {
+					L.DomEvent.stopPropagation(event);
+					callbacksRef.current.onSelect({ dataset: "pois", feature });
+				});
+				marker.addTo(group);
+			} else {
+				const clusterLabel = t.poiClusterTooltip(item.count);
+				const pill = L.marker([item.coords.lat, item.coords.lon], {
+					pane: "poiPane",
+					zIndexOffset: 0,
+					keyboard: true,
+					icon: L.divIcon({
+						className: "fieldwork-poi-cluster-wrap",
+						html: `<button type="button" class="fieldwork-poi-cluster-pill" aria-label="${escapeHtml(clusterLabel)}" style="display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:24px;padding:0 6px;border-radius:999px;background:#0f766e;color:#ffffff;border:1.5px solid #ffffff;font-size:11px;font-weight:700;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,0.3);">${item.count}</button>`,
+						iconSize: [28, 24],
+						iconAnchor: [14, 12],
+					}),
+				});
+				const zoomCluster = () => {
+					const nextZoom = Math.min(
+						map.getMaxZoom?.() ?? 19,
+						map.getZoom() + 2,
+					);
+					map.setView([item.coords.lat, item.coords.lon], nextZoom);
+				};
+				pill.bindTooltip(escapeHtml(clusterLabel), {
+					direction: "top",
+					offset: [0, -10],
+				});
+				pill.on("add", () => {
+					const el = pill.getElement();
+					if (!el) return;
+					L.DomEvent.disableClickPropagation(el);
+					const btn = el.querySelector("button");
+					if (btn) {
+						btn.addEventListener("keydown", (e: KeyboardEvent) => {
+							if (e.key === "Enter" || e.key === " ") {
+								e.preventDefault();
+								e.stopPropagation();
+								zoomCluster();
+							}
+						});
+					}
+				});
+				pill.on("click", (event: LeafletNS.LeafletMouseEvent) => {
+					L.DomEvent.stopPropagation(event);
+					zoomCluster();
+				});
+				pill.addTo(group);
+			}
 		}
-	}, [mapReady, namedPois, selection]);
+	}, [
+		mapReady,
+		poiEntries,
+		selection,
+		effectivePoiFilter,
+		activeCorridorSegments,
+		fieldPin,
+		viewportNonce,
+		t,
+	]);
 
 	// Sync corridor geometry, bridge end circles/pins, and numbered fieldwork stops.
 	useEffect(() => {
@@ -737,7 +1070,7 @@ export function LeafletFieldworkMap({
 		}
 
 		const scanMeters = Math.max(0, (radiusKm ?? 0) * 1000);
-		centers.forEach((center, index) => {
+		centers.forEach((center) => {
 			if (scanMeters > 0) {
 				L.circle([center.lat, center.lon], {
 					renderer,
@@ -750,42 +1083,99 @@ export function LeafletFieldworkMap({
 					interactive: false,
 				}).addTo(group);
 			}
-			const letter = PIN_LETTERS[index] ?? String(index + 1);
-			L.marker([center.lat, center.lon], {
-				interactive: false,
-				zIndexOffset: 400,
-				icon: L.divIcon({
-					className: "fieldwork-leaflet-pin-wrap",
-					html: `<span class="study-pin">${letter}</span>`,
-					iconSize: [32, 32],
-					iconAnchor: [16, 16],
-				}),
-			}).addTo(group);
 		});
 
-		stops.forEach((row, index) => {
-			const isTarget = row.id === targetStopId;
-			const marker = L.marker([row.coordinates.lat, row.coordinates.lon], {
-				zIndexOffset: isTarget ? 750 : 650,
-				icon: L.divIcon({
-					className: "fieldwork-stop-pin-wrap",
-					html: `<span class="fieldwork-stop-pin${isTarget ? " is-target" : ""}">${index + 1}</span>`,
-					iconSize: [28, 28],
-					iconAnchor: [14, 14],
-				}),
-			});
-			marker.bindTooltip(escapeHtml(`${index + 1}. ${row.name}`), {
+		const markerGroups = buildFieldworkMarkerGroups({
+			centers,
+			stops,
+			targetStopId,
+			activeAnchorId,
+			locale,
+		});
+
+		markerGroups.forEach((markerGroup) => {
+			const isMerged = markerGroup.kind === "merged";
+			const size: [number, number] = isMerged
+				? [Math.max(40, markerGroup.badge.length * 9 + 14), 32]
+				: markerGroup.kind === "center"
+					? [32, 32]
+					: [28, 28];
+			const zIndexOffset = markerGroup.isActive
+				? 820
+				: markerGroup.isTarget
+					? 760
+					: markerGroup.kind === "merged"
+						? 700
+						: markerGroup.kind === "stop"
+							? 650
+							: 420;
+			const marker = L.marker(
+				[
+					markerGroup.anchor.coordinates.lat,
+					markerGroup.anchor.coordinates.lon,
+				],
+				{
+					interactive: true,
+					keyboard: false,
+					zIndexOffset,
+					icon: L.divIcon({
+						className:
+							markerGroup.kind === "center"
+								? "fieldwork-leaflet-pin-wrap"
+								: "fieldwork-stop-pin-wrap",
+						html: renderFieldworkMarkerButtonHtml(markerGroup),
+						iconSize: size,
+						iconAnchor: [size[0] / 2, size[1] / 2],
+					}),
+				},
+			);
+			marker.bindTooltip(escapeHtml(markerGroup.tooltip), {
 				direction: "top",
-				offset: [0, -14],
+				offset: [0, -Math.round(size[1] / 2)],
 			});
-			marker.on("click", (event: LeafletNS.LeafletMouseEvent) => {
-				L.DomEvent.stopPropagation(event);
-				callbacksRef.current.onFieldPinChange({
-					lat: row.coordinates.lat,
-					lon: row.coordinates.lon,
+			const selectMarkerGroup = () => {
+				if (callbacksRef.current.onSelectAnchor) {
+					callbacksRef.current.onSelectAnchor(markerGroup.anchor);
+				} else {
+					callbacksRef.current.onFieldPinChange({
+						lat: markerGroup.anchor.coordinates.lat,
+						lon: markerGroup.anchor.coordinates.lon,
+					});
+				}
+			};
+			for (const eventName of FIELDWORK_MARKER_STOP_EVENTS) {
+				marker.on(eventName, (event: LeafletNS.LeafletEvent) => {
+					L.DomEvent.stopPropagation(event);
+					if (eventName === "click") selectMarkerGroup();
 				});
-			});
+			}
 			marker.addTo(group);
+			const element = marker.getElement();
+			if (element) {
+				L.DomEvent.disableClickPropagation(element);
+				for (const domEvent of FIELDWORK_MARKER_STOP_EVENTS) {
+					element.addEventListener(domEvent, (event) => {
+						event.stopPropagation();
+					});
+				}
+				const button = element.querySelector<HTMLButtonElement>(
+					"button.fieldwork-marker-btn",
+				);
+				if (button) {
+					button.addEventListener("click", (event) => {
+						event.preventDefault();
+						event.stopPropagation();
+						selectMarkerGroup();
+					});
+					button.addEventListener("keydown", (event) => {
+						if (event.key === "Enter" || event.key === " ") {
+							event.preventDefault();
+							event.stopPropagation();
+							selectMarkerGroup();
+						}
+					});
+				}
+			}
 		});
 	}, [
 		mapReady,
@@ -794,6 +1184,8 @@ export function LeafletFieldworkMap({
 		radiusKm,
 		stops,
 		targetStopId,
+		activeAnchorId,
+		locale,
 	]);
 
 	// Sync active route polyline: solid road line vs dashed straight-line fallback.
@@ -810,7 +1202,8 @@ export function LeafletFieldworkMap({
 			([lon, lat]) => [lat, lon],
 		);
 
-		const renderer = canvasRendererRef.current ?? undefined;
+		const renderer =
+			routeRendererRef.current ?? canvasRendererRef.current ?? undefined;
 		let primaryLine: LeafletNS.Polyline;
 		if (route.estimate) {
 			primaryLine = L.polyline(latLngs, {
@@ -903,7 +1296,8 @@ export function LeafletFieldworkMap({
 		group.clearLayers();
 		if (gps.status !== "active" || !gps.coords) return;
 
-		const renderer = canvasRendererRef.current ?? undefined;
+		const renderer =
+			gpsRendererRef.current ?? canvasRendererRef.current ?? undefined;
 		const [lat, lon] = gps.coords;
 		const radius = Math.max(5, Math.min(2000, gps.accuracyMeters ?? 15));
 		L.circle([lat, lon], {
@@ -1078,6 +1472,33 @@ export function LeafletFieldworkMap({
 						{t.local}
 					</button>
 				</div>
+				<div
+					className="fieldwork-leaflet-group"
+					role="group"
+					aria-label={t.poiFilterGroup}
+				>
+					<button
+						type="button"
+						aria-pressed={effectivePoiFilter === "corridor"}
+						onClick={() => setPoiFilterOverride("corridor")}
+					>
+						{t.poiCorridor}
+					</button>
+					<button
+						type="button"
+						aria-pressed={effectivePoiFilter === "all"}
+						onClick={() => setPoiFilterOverride("all")}
+					>
+						{t.poiAll}
+					</button>
+					<button
+						type="button"
+						aria-pressed={effectivePoiFilter === "hidden"}
+						onClick={() => setPoiFilterOverride("hidden")}
+					>
+						{t.poiHidden}
+					</button>
+				</div>
 				<div className="fieldwork-leaflet-group">
 					<button
 						type="button"
@@ -1150,8 +1571,6 @@ export function LeafletFieldworkMap({
 			)}
 
 			<div ref={containerRef} className="fieldwork-leaflet-canvas" />
-
-			<p className="hue-map-credits">{t.credits}</p>
 		</div>
 	);
 }

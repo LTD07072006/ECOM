@@ -69,6 +69,22 @@ export const sourceLabels = {
 	heritage: { vi: "Di tích, tham quan", en: "Heritage, attractions" },
 } satisfies Record<CustomerSource, Record<Locale, string>>;
 
+/**
+ * Bucket label aware of the active industry: when the competitor industry is
+ * `hotel`, hotels are already counted under `industry`, so `lodging` holds only
+ * the remaining lodging types (hostels, guest houses, apartments, etc.).
+ */
+export function customerSourceLabel(
+	source: CustomerSource,
+	industry: Industry,
+	locale: Locale,
+): string {
+	if (source === "lodging" && industry === "hotel") {
+		return locale === "en" ? "Other lodging" : "Lưu trú khác";
+	}
+	return sourceLabels[source][locale];
+}
+
 const heritageCategories = ["tourism"] as const;
 
 function positiveKm(radiusKm: number): number {
@@ -307,7 +323,7 @@ export function customerReadout(input: {
 		for (const source of customerSources) {
 			if (source === "industry" || !toggles[source]) continue;
 			if (census.counts[source] > 0) continue;
-			const proxy = sourceLabels[source][locale];
+			const proxy = customerSourceLabel(source, industry, locale);
 			const name = centerName(index);
 			hypotheses.push(
 				locale === "vi"

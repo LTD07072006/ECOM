@@ -68,6 +68,12 @@ const tokenPattern = /^[A-Za-z0-9_-]{43,128}$/;
 let localWindow = -1;
 let nextQuotaCleanup = 0;
 let warnedIngressUnconfigured = false;
+let warnedQuotaDbFallback = false;
+
+export type ObserveApiOptions = {
+	privateResponse?: boolean;
+	allowLocalQuotaFallback?: boolean;
+};
 
 export const uuidPattern =
 	/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -147,10 +153,41 @@ function trustedClient(request: Request, scope: string) {
 	);
 }
 
+function takeLocalQuota(
+	scope: string,
+	client: string,
+	limit: number,
+	ceiling: number,
+) {
+	const now = Date.now();
+	const window = Math.floor(now / minute);
+	if (localWindow !== window) {
+		localQuotas.clear();
+		localWindow = window;
+	}
+	const key = `${scope}:${client}`;
+	const count = (localQuotas.get(key) ?? 0) + 1;
+	const total = (localQuotas.get(scope) ?? 0) + 1;
+	const limited = count > limit || total > ceiling;
+	if (!limited) {
+		if (!localQuotas.has(key) && localQuotas.size >= 20_000) {
+			const oldest = localQuotas.keys().next().value;
+			if (oldest) localQuotas.delete(oldest);
+		}
+		localQuotas.set(key, count);
+		localQuotas.set(scope, total);
+	}
+	return {
+		untrusted: false,
+		wait: limited ? Math.ceil((minute - (now % minute)) / 1000) : 0,
+	};
+}
+
 async function takeQuota(
 	route: QuotaRoute,
 	request: Request,
 	budget?: DatabaseDeadline,
+	allowLocalQuotaFallback = false,
 ) {
 	budget?.signal?.throwIfAborted();
 	const limit = limits[route];
@@ -160,24 +197,28 @@ async function takeQuota(
 			? `internal:${(await verifyRequestOperatorSession(request))?.role ?? "anonymous"}`
 			: route;
 	const client = trustedClient(request, scope);
-	if (client === null) return { untrusted: true, wait: 0 };
+	if (client === null) {
+		if (!allowLocalQuotaFallback) return { untrusted: true, wait: 0 };
+		return takeLocalQuota(scope, "local-fallback", limit, ceiling);
+	}
 	if (process.env.NODE_ENV === "production") {
-		const sql = databasePool();
-		const now = Date.now();
-		// API traffic performs housekeeping; a bounded render only needs admission.
-		if (!budget && now >= nextQuotaCleanup) {
-			nextQuotaCleanup = now + minute;
-			const cleanup = sql`delete from market_entry.api_client_quotas
+		try {
+			const sql = databasePool();
+			const now = Date.now();
+			// API traffic performs housekeeping; a bounded render only needs admission.
+			if (!budget && now >= nextQuotaCleanup) {
+				nextQuotaCleanup = now + minute;
+				const cleanup = sql`delete from market_entry.api_client_quotas
         where (route, client_key) in (
           select route, client_key from market_entry.api_client_quotas
           where window_start < statement_timestamp() - interval '1 hour'
           order by window_start limit 5000
         ) and window_start < statement_timestamp() - interval '1 hour'`;
-			await cleanup;
-		}
-		const lookup = (tx: typeof sql | TransactionSql) => tx<
-			{ limited: boolean; retry_after: number }[]
-		>`
+				await cleanup;
+			}
+			const lookup = (tx: typeof sql | TransactionSql) => tx<
+				{ limited: boolean; retry_after: number }[]
+			>`
       with client_quota as (
         insert into market_entry.api_client_quotas (route, client_key, window_start, requests)
         select ${scope}, ${client}, date_trunc('minute', statement_timestamp()), 1
@@ -203,34 +244,30 @@ async function takeQuota(
         greatest(1, ceil(extract(epoch from (date_trunc('minute', statement_timestamp()) +
           interval '1 minute' - clock_timestamp()))))::int as retry_after
     `;
-		const [bucket] = budget
-			? await sql.begin((tx) => runBudgetedStatement(tx, lookup(tx), budget))
-			: await lookup(sql);
-		return { untrusted: false, wait: bucket.limited ? bucket.retry_after : 0 };
+			const [bucket] = budget
+				? await sql.begin((tx) => runBudgetedStatement(tx, lookup(tx), budget))
+				: await lookup(sql);
+			return {
+				untrusted: false,
+				wait: bucket.limited ? bucket.retry_after : 0,
+			};
+		} catch (cause) {
+			if (!allowLocalQuotaFallback) throw cause;
+			if (!warnedQuotaDbFallback) {
+				warnedQuotaDbFallback = true;
+				console.warn(
+					JSON.stringify({
+						event: "quota_db_fallback",
+						route,
+						code: errorCode(cause),
+					}),
+				);
+			}
+			return takeLocalQuota(scope, client, limit, ceiling);
+		}
 	}
 
-	const now = Date.now();
-	const window = Math.floor(now / minute);
-	if (localWindow !== window) {
-		localQuotas.clear();
-		localWindow = window;
-	}
-	const key = `${scope}:${client}`;
-	const count = (localQuotas.get(key) ?? 0) + 1;
-	const total = (localQuotas.get(scope) ?? 0) + 1;
-	const limited = count > limit || total > ceiling;
-	if (!limited) {
-		if (!localQuotas.has(key) && localQuotas.size >= 20_000) {
-			const oldest = localQuotas.keys().next().value;
-			if (oldest) localQuotas.delete(oldest);
-		}
-		localQuotas.set(key, count);
-		localQuotas.set(scope, total);
-	}
-	return {
-		untrusted: false,
-		wait: limited ? Math.ceil((minute - (now % minute)) / 1000) : 0,
-	};
+	return takeLocalQuota(scope, client, limit, ceiling);
 }
 
 /**
@@ -254,8 +291,17 @@ export async function observeApi(
 	route: Route,
 	request: Request,
 	handler: () => Promise<Response>,
-	privateResponse = false,
+	privateOrOptions: boolean | ObserveApiOptions = false,
 ) {
+	const options: ObserveApiOptions =
+		typeof privateOrOptions === "boolean"
+			? { privateResponse: privateOrOptions }
+			: privateOrOptions;
+	const privateResponse = options.privateResponse === true;
+	const allowLocalQuotaFallback =
+		options.allowLocalQuotaFallback === true &&
+		route !== "internal" &&
+		route !== "internal_auth";
 	const started = performance.now();
 	let response: Response;
 	try {
@@ -272,7 +318,12 @@ export async function observeApi(
 				: null;
 		const quota =
 			csrfFailure === null && quotaRoutes.has(route)
-				? await takeQuota(route as QuotaRoute, request)
+				? await takeQuota(
+						route as QuotaRoute,
+						request,
+						undefined,
+						allowLocalQuotaFallback,
+					)
 				: null;
 		if (csrfFailure) {
 			response = csrfFailure;

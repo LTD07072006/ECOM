@@ -362,13 +362,17 @@ test("Huế keeps one canvas and selection while switching a proxied vector styl
 	if (wemapAvailable) {
 		await selectHueBasemap(page, "wemap");
 		await expect.poll(tileCount).toBeGreaterThan(beforeSwitch);
-		const credit = page.getByRole("link", { name: /Nền: WeMap/ });
-		await expect(credit).toBeVisible();
+		await expect(page.locator(".hue-map-credits")).toHaveCount(0);
+		await expect(
+			page.locator('[data-map-basemap="wemap"][data-map-provider="wemap"]'),
+		).toBeVisible();
 		await expect(canvas).toHaveCount(1);
 		await expect(canvas).toHaveClass(/mapboxgl-canvas/);
 		await expect(readout).toHaveText(center);
 		await selectHueBasemap(page, "local");
-		await expect(credit).toHaveCount(0);
+		await expect(
+			page.locator('[data-map-basemap="local"][data-map-provider="local"]'),
+		).toBeVisible();
 	}
 	await expect(canvas).toHaveCount(1);
 	await expect(canvas).toHaveClass(/maplibregl-canvas/);
@@ -740,6 +744,8 @@ test("Huế draws data received during SDK startup and supports keyboard drill-d
 	).toHaveAttribute("href", /openstreetmap.org\/way\/161714451$/);
 	await page.getByRole("button", { name: "Bỏ lựa chọn" }).click();
 	await page.locator("[aria-labelledby=hue-ward-fold-heading] summary").click();
+	await expect(page.locator("#hue-ward-legend-heading")).toBeHidden();
+	await page.getByRole("checkbox", { name: /Tô màu/ }).check();
 	await expect(page.locator("#hue-ward-legend-heading")).toBeVisible();
 	await page.getByRole("checkbox", { name: /Tô màu/ }).uncheck();
 	await expect(page.locator("#hue-ward-legend-heading")).toBeHidden();

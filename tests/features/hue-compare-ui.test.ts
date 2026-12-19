@@ -18,8 +18,10 @@ import {
 import type { Data } from "../../src/features/hue/model";
 import type { SiteResult } from "../../src/features/hue/site-score";
 import {
+	anchorExclusionKey,
 	Compare,
 	type CompareProps,
+	findExactSitePoi,
 } from "../../src/features/hue/studies/Compare";
 import {
 	demoCenters,
@@ -587,5 +589,69 @@ describe("P1.4 · walking isochrone unconfigured hiding & VI/EN parity", () => {
 			expect(htmlEn).toContain(expected);
 		}
 		expect(htmlEn).not.toContain("NaN");
+	});
+});
+
+describe("P0.2 · decoupled site source names, opt-in per-POI exclusion & prefer handoff", () => {
+	test("findExactSitePoi ignores industry filter and refuses to snap > 5 m away", () => {
+		const exact = findExactSitePoi(publishedData, demoCenters[0]);
+		expect(exact).not.toBeNull();
+		expect(exact?.name).toContain("Cà phê Chân Cầu");
+
+		const farPoint = {
+			lon: demoCenters[0].lon + 0.0002,
+			lat: demoCenters[0].lat + 0.0002,
+		};
+		expect(findExactSitePoi(publishedData, farPoint)).toBeNull();
+	});
+
+	test("anchorExclusionKey is scoped by industry:poiId instead of numeric slot index", () => {
+		expect(anchorExclusionKey("cafe", "node/1")).toBe("cafe:node/1");
+		expect(anchorExclusionKey("restaurant", "node/1")).toBe(
+			"restaurant:node/1",
+		);
+		expect(anchorExclusionKey("cafe", "node/1")).not.toBe(
+			anchorExclusionKey("restaurant", "node/1"),
+		);
+	});
+
+	test("switching industry from cafe to restaurant preserves real cafe site names", () => {
+		const htmlRest = renderCompare("vi", {
+			scope: {
+				wards: ["19789"],
+				centers: demoCenters,
+				industry: "restaurant",
+				radiusKm: 0.5,
+			},
+		});
+		expect(htmlRest).toContain("Cà phê Chân Cầu");
+		expect(htmlRest).toContain("Mọt");
+		// Exclusion toggle is only shown when the source POI matches the selected industry
+		expect(htmlRest).not.toContain("study-compare-anchor-check");
+	});
+
+	test("emits prefer=<slot> in Fieldwork handoff URL when a leader exists and omits it on single/empty", () => {
+		const htmlLead = renderCompare("vi", {
+			scope: {
+				wards: ["19789"],
+				centers: demoCenters,
+				industry: "cafe",
+				radiusKm: 0.5,
+			},
+		});
+		expect(htmlLead).toContain('data-verdict-state="lead"');
+		const hrefMatch = htmlLead.match(/href="(\/hue\/fieldwork\?[^"]+)"/);
+		expect(hrefMatch).not.toBeNull();
+		expect(hrefMatch?.[1] ?? "").toMatch(/prefer=[ABC]/);
+
+		const htmlSingle = renderCompare("vi", {
+			scope: {
+				wards: [],
+				centers: [demoCenters[0]],
+				industry: "cafe",
+				radiusKm: 0.5,
+			},
+		});
+		expect(htmlSingle).not.toContain("prefer=");
 	});
 });

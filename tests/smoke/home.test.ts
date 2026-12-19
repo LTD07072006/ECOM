@@ -70,7 +70,20 @@ test("national screens are retired while credits, privacy and inquiry status sta
 	// Support is the shell's inquiry dialog; inquiry status keeps its own route.
 	const header = readFileSync("src/components/SiteHeader.tsx", "utf8");
 	expect(header).toContain("InquiryDialog");
-	expect(header).toContain('pathname.startsWith("/admin")');
+	expect(header).not.toContain("InvestorChatWidget");
+	expect(header).toContain("hue:open-ai");
+	const layout = readFileSync("src/app/layout.tsx", "utf8");
+	expect(layout).toContain("<SiteFooter />");
+	expect(layout).not.toContain("styles/chat.css");
+	const footer = readFileSync("src/components/SiteFooter.tsx", "utf8");
+	for (const href of [
+		...hueTabs,
+		"/credits",
+		"/inquiries/status",
+		"/privacy/inquiries",
+	]) {
+		expect(footer).toContain(`"${href}"`);
+	}
 	const credits = readFileSync("src/app/credits/page.tsx", "utf8");
 	expect(credits).toContain("hueMapCredits");
 	expect(credits).not.toContain("loadProvinceBoundaryDataset");

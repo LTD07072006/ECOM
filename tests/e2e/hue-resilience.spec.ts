@@ -55,12 +55,14 @@ test("Huế keeps map tools and a restore control when every layer is off, and c
 	await expect(roadsScope(page)).toHaveText(["30.444 / 30.444 đoạn đường"]);
 
 	await page.locator(".hue-rail-fold").click();
-	// EC-03: population fill is the only thing a population toggle owns.
+	// EC-03: population fill starts off by default; toggling it on shows the legend.
 	await page.locator("[aria-labelledby=hue-ward-fold-heading] summary").click();
 	const legend = page.locator("#hue-ward-legend-heading");
-	await expect(legend).toBeVisible();
+	await expect(legend).toBeHidden();
 	await choose(page, "19753");
 	await expect(focus).toHaveText("Phường Phú Xuân");
+	await toggle(page, "Tô màu theo dân số hồ sơ").check();
+	await expect(legend).toBeVisible();
 	await toggle(page, "Tô màu theo dân số hồ sơ").uncheck();
 	await expect(legend).toBeHidden();
 	await expect(toggle(page, "Phường, xã")).toBeChecked();
@@ -381,7 +383,7 @@ test("Huế offers the map fallback and keeps keyboard search and lists usable w
 	const fallback = page.locator("[data-map-status=unsupported]");
 	await expect(fallback).toBeVisible({ timeout: 30000 });
 	await expect(fallback.locator("h2")).toHaveText(
-		"Trình duyệt này không vẽ được bản đồ WebGL",
+		"Phiên trình duyệt này hiện không khởi tạo được bản đồ WebGL",
 	);
 	await expect(fallback).toContainText("968");
 	await expect(fallback.getByRole("button", { name: "Thử lại" })).toBeVisible();
@@ -411,6 +413,8 @@ test("Huế offers the map fallback and keeps keyboard search and lists usable w
 	await expect(page.locator(".hue-scope-stats")).toContainText("1.432.986");
 	await expect(page.locator(".hue-scope-stats")).toContainText("30.444");
 	await page.locator("[aria-labelledby=hue-ward-fold-heading] summary").click();
+	await expect(page.locator("#hue-ward-legend-heading")).toBeHidden();
+	await toggle(page, "Tô màu theo dân số hồ sơ").check();
 	await expect(page.locator("#hue-ward-legend-heading")).toBeVisible();
 	await choose(page, "19789");
 	await expect(focus).toHaveText("Phường Thuận Hóa");

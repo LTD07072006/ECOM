@@ -3,7 +3,6 @@
 import Link, { useLinkStatus } from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { InvestorChatWidget } from "../features/ai/InvestorChatWidget";
 import { InquiryDialog } from "../features/inquiries/InquiryDialog";
 import {
 	prefetchNetwork,
@@ -142,8 +141,7 @@ export function SiteHeader() {
 		label: locale === "vi" ? vi : en,
 		current: pathname === href,
 	}));
-	// The map-first route pays less chrome: the frame below it is the product.
-	const compact = pathname === "/hue";
+	const isHueRoute = pathname === "/hue" || pathname.startsWith("/hue/");
 	const handleNavigateStart = (href: string) => {
 		setPendingNav({ from: pathname, to: href });
 	};
@@ -173,81 +171,67 @@ export function SiteHeader() {
 			<a href="#main-content" className="skip-link" onClick={focusMain}>
 				{t("common.skipToMain")}
 			</a>
-			<header
-				className="site-header site-header--public"
-				data-compact={compact ? "true" : undefined}
-			>
+			<header className="site-header site-header--public">
 				<div className="site-header-inner">
-					<div className="site-header-top">
-						<Link
-							href="/hue"
-							className="site-brand"
-							prefetch={false}
-							onPointerDown={(event) => {
-								if (
-									event.button === 0 &&
-									!event.metaKey &&
-									!event.ctrlKey &&
-									!event.shiftKey &&
-									!event.altKey &&
-									!prefetchNetwork()?.saveData
-								) {
-									router.prefetch("/hue");
-								}
-							}}
-							onClick={() => handleNavigateStart("/hue")}
-						>
-							{t("home.title")}
-						</Link>
-						{/* Keyed by route so a navigation remounts the disclosure
-						    closed instead of leaving the sheet over the new page. */}
-						<details
-							key={pathname}
-							className="site-nav-disclosure"
-							onKeyDown={closeOnEscape}
-						>
-							<summary className="site-nav-toggle">
-								{t("nav.menu")}
-								<svg
-									className="site-nav-toggle-icon"
-									viewBox="0 0 16 16"
-									width="16"
-									height="16"
-									aria-hidden="true"
-									focusable="false"
-								>
-									<path
-										d="M3 6l5 5 5-5"
-										fill="none"
-										stroke="currentColor"
-										strokeWidth="1.5"
-										strokeLinecap="round"
-										strokeLinejoin="round"
-									/>
-								</svg>
-							</summary>
-							<nav
-								className="site-nav site-nav--sheet"
-								aria-label={t("nav.mainAria")}
+					<Link
+						href="/hue"
+						className="site-brand"
+						prefetch={false}
+						onPointerDown={(event) => {
+							if (
+								event.button === 0 &&
+								!event.metaKey &&
+								!event.ctrlKey &&
+								!event.shiftKey &&
+								!event.altKey &&
+								!prefetchNetwork()?.saveData
+							) {
+								router.prefetch("/hue");
+							}
+						}}
+						onClick={() => handleNavigateStart("/hue")}
+					>
+						{t("home.title")}
+					</Link>
+					{/* Keyed by route so a navigation remounts the disclosure
+					    closed instead of leaving the sheet over the new page. */}
+					<details
+						key={pathname}
+						className="site-nav-disclosure"
+						onKeyDown={closeOnEscape}
+					>
+						<summary className="site-nav-toggle">
+							{t("nav.menu")}
+							<svg
+								className="site-nav-toggle-icon"
+								viewBox="0 0 16 16"
+								width="16"
+								height="16"
+								aria-hidden="true"
+								focusable="false"
 							>
-								<NavLinks
-									items={items}
-									currentLabel={t("nav.current")}
-									pendingHref={pendingHref}
-									onNavigateStart={handleNavigateStart}
+								<path
+									d="M3 6l5 5 5-5"
+									fill="none"
+									stroke="currentColor"
+									strokeWidth="1.5"
+									strokeLinecap="round"
+									strokeLinejoin="round"
 								/>
-							</nav>
-						</details>
-						<div className="site-header-actions">
-							<LocaleSwitcher />
-							<InquiryDialog
-								geographyIds={[]}
-								trigger={t("nav.requestSupport")}
-								triggerClassName="btn btn-cta"
+							</svg>
+						</summary>
+						<nav
+							className="site-nav site-nav--sheet"
+							aria-label={t("nav.mainAria")}
+						>
+							<NavLinks
+								items={items}
+								currentLabel={t("nav.current")}
+								pendingHref={pendingHref}
+								onNavigateStart={handleNavigateStart}
 							/>
-							{pathname.startsWith("/admin") && <InvestorChatWidget />}
-						</div>
-					</div>
+						</nav>
+					</details>
 					<nav
 						className="site-nav site-nav--bar"
 						aria-label={t("nav.mainAria")}
@@ -258,6 +242,41 @@ export function SiteHeader() {
 							onNavigateStart={handleNavigateStart}
 						/>
 					</nav>
+					<div className="site-header-actions">
+						<LocaleSwitcher />
+						{isHueRoute && (
+							<button
+								type="button"
+								className="btn btn-quiet site-ai-trigger"
+								onClick={() =>
+									window.dispatchEvent(new CustomEvent("hue:open-ai"))
+								}
+							>
+								<svg
+									className="site-ai-trigger-icon"
+									viewBox="0 0 16 16"
+									width="15"
+									height="15"
+									aria-hidden="true"
+									focusable="false"
+								>
+									<path
+										d="M8 2l1.6 4.4L14 8l-4.4 1.6L8 14l-1.6-4.4L2 8l4.4-1.6L8 2z"
+										fill="none"
+										stroke="currentColor"
+										strokeWidth="1.4"
+										strokeLinejoin="round"
+									/>
+								</svg>
+								<span>{locale === "vi" ? "Trợ lý AI" : "AI Assistant"}</span>
+							</button>
+						)}
+						<InquiryDialog
+							geographyIds={[]}
+							trigger={t("nav.requestSupport")}
+							triggerClassName="btn btn-cta"
+						/>
+					</div>
 				</div>
 				{pendingHref && (
 					<div
