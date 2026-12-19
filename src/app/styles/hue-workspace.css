@@ -1182,6 +1182,10 @@
 	background: var(--lane-teal-tint);
 }
 
+.hue-map-first .hue-tools button:active:not(:disabled) {
+	background: var(--bg-muted);
+}
+
 .hue-map-first .hue-tools button:disabled {
 	color: var(--lane-ink-3);
 	cursor: not-allowed;
@@ -1697,7 +1701,7 @@
 	color: var(--lane-ink);
 	background: var(--lane-card);
 	border: 1px solid var(--lane-rule-strong);
-	border-radius: 10px;
+	border-radius: var(--lane-radius, 12px);
 	box-shadow: 0 10px 28px rgb(20 45 67 / 22%);
 	font-size: 0.75rem;
 }
@@ -1726,6 +1730,10 @@
 
 .hue-map-first .hue-tools .hue-basemap-menu-item:hover:not(:disabled) {
 	background: var(--lane-teal-tint);
+}
+
+.hue-map-first .hue-tools .hue-basemap-menu-item:active:not(:disabled) {
+	background: var(--bg-muted);
 }
 
 .hue-map-first .hue-tools .hue-basemap-menu-item[aria-checked="true"] {
@@ -1886,7 +1894,7 @@
 	background: var(--lane-card);
 	color: var(--lane-ink);
 	border: 1px solid var(--lane-rule-strong);
-	border-radius: 10px;
+	border-radius: var(--lane-radius, 12px);
 	box-shadow: 0 6px 20px rgb(20 45 67 / 20%);
 }
 
@@ -1901,7 +1909,7 @@
 	color: var(--lane-ink);
 	background: var(--lane-surface);
 	border: 1px solid var(--hue-rule);
-	border-radius: 6px;
+	border-radius: var(--radius-control, 8px);
 	cursor: pointer;
 }
 
@@ -1914,17 +1922,68 @@
 	border-color: var(--lane-rule-strong);
 }
 
+.hue-map
+	.hue-overlap-picker
+	.hue-overlap-picker-list
+	button:active:not(:disabled),
+.hue-map [data-map-overlap] ul button:active:not(:disabled) {
+	background: var(--bg-muted);
+}
+
 @media (max-width: 48rem) {
 	.hue-map-first .hue-tools {
-		inset-inline: 0.5rem;
+		position: relative;
+		inset: auto;
+		flex: none;
+		inline-size: 100%;
+		max-inline-size: 100%;
+		box-sizing: border-box;
 		flex-wrap: wrap;
 		justify-content: flex-start;
-		max-inline-size: none;
 		gap: 0.25rem;
+		padding: 0.375rem 0.5rem;
+		border-inline: 0;
+		border-block-start: 0;
+		border-block-end: 1px solid var(--lane-rule-strong);
+		border-radius: 0;
+		box-shadow: none;
+		backdrop-filter: none;
+		background: var(--lane-card);
+		z-index: 5;
+	}
+
+	.hue-map-first .hue-tools:has(.hue-basemap-menu-popover:not([hidden])) {
+		z-index: 12;
 	}
 
 	.hue-map-first .hue-tools:has(.hue-vietmap-purpose-pill) {
 		flex-wrap: wrap;
+	}
+
+	.hue-basemap-control {
+		position: static;
+	}
+
+	.hue-basemap-menu-wrap {
+		position: static;
+	}
+
+	.hue-basemap-menu-popover {
+		inset-inline-start: 0.5rem;
+		inset-inline-end: 0.5rem;
+		inline-size: auto;
+		max-inline-size: calc(100vw - 1.5rem);
+	}
+
+	.hue-map-hover {
+		display: none;
+	}
+
+	.hue-map-fallback {
+		position: relative;
+		inset: auto;
+		max-block-size: none;
+		margin: 0.5rem;
 	}
 }
 

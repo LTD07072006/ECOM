@@ -36,7 +36,7 @@
 	color: var(--lane-ink);
 	background: var(--lane-card);
 	border: 1px solid var(--lane-rule-strong);
-	border-radius: 10px;
+	border-radius: var(--lane-radius, 12px);
 	box-shadow: 0 4px 14px rgb(20 45 67 / 16%);
 	font-size: 0.75rem;
 	line-height: 1.4;
@@ -57,12 +57,16 @@
 	font-weight: 600;
 	background: var(--lane-surface);
 	border: 1px solid var(--lane-rule-strong);
-	border-radius: 6px;
+	border-radius: var(--radius-control, 8px);
 	cursor: pointer;
 }
 
 .hue-tools-panel button:hover:not(:disabled) {
 	background: var(--lane-teal-tint);
+}
+
+.hue-tools-panel button:active:not(:disabled) {
+	background: var(--bg-muted);
 }
 
 .hue-tools-panel button[aria-pressed="true"] {
@@ -126,7 +130,7 @@
 	font: inherit;
 	background: var(--lane-card);
 	border: 1px solid var(--lane-rule-strong);
-	border-radius: 6px;
+	border-radius: var(--radius-control, 8px);
 }
 
 .hue-tools-inputs .hue-tools-radius input {

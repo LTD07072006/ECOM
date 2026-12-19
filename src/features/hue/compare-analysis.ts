@@ -1206,6 +1206,15 @@ function buildVerdict(params: {
 		`${top.letter} scores ${formatEnDecimal(top.score)}, ahead of ${runnerUp.letter} by ${formatEnDecimal(margin)} points (${comparedScope}).`,
 	];
 
+	if (marginRaw < 1) {
+		bulletsVi.push(
+			`Chênh nhỏ dưới 1 điểm (${formatViDecimal(margin)} điểm) — nên khảo sát thực địa cả ${top.letter} và ${runnerUp.letter} trước khi chốt.`,
+		);
+		bulletsEn.push(
+			`Small margin under 1 point (${formatEnDecimal(margin)} pts) — field-survey both ${top.letter} and ${runnerUp.letter} before deciding.`,
+		);
+	}
+
 	if (hasThinSampleCaveat) {
 		const thinVi = thinSampleSites
 			.map((site) => `${site.letter} (${site.matchedPoiCount} ${industryVi})`)

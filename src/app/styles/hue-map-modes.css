@@ -14,7 +14,7 @@
 	color: var(--lane-ink);
 	background: var(--lane-card);
 	border: 1px solid var(--lane-rule-strong);
-	border-radius: 10px;
+	border-radius: var(--lane-radius, 12px);
 	box-shadow: 0 4px 14px rgb(20 45 67 / 16%);
 	font-size: 0.7rem;
 	line-height: 1.35;
@@ -259,6 +259,10 @@
 
 .hue-map-first .hue-tools .hue-vietmap-purpose-btn:hover:not(:disabled) {
 	background: var(--lane-teal-tint);
+}
+
+.hue-map-first .hue-tools .hue-vietmap-purpose-btn:active:not(:disabled) {
+	background: var(--bg-muted);
 }
 
 .hue-map-first .hue-tools .hue-vietmap-purpose-btn[aria-checked="true"] {

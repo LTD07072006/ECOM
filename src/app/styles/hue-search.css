@@ -460,16 +460,24 @@
 
 /* ------------------------------------------------------------- responsive */
 
-@media (max-width: 40rem) {
+@media (max-width: 48rem) {
+	/* The tools bar sits in normal flex flow above this wrapper at <= 48rem,
+	   so 0.5rem always clears it regardless of row wrapping or locale. */
 	.hue-search {
-		/* Clear the wrapped map tools bar at the top edge on a phone. */
-		inset-block-start: 6rem;
+		inset-block-start: 0.5rem;
 		inset-inline-start: 0.5rem;
 		inline-size: calc(100% - 1rem);
 	}
 	.hue-map:has(.hue-vietmap-purpose-pill) .hue-search {
-		inset-block-start: 7.25rem;
+		inset-block-start: 0.5rem;
 	}
+	.hue-map:has(.hue-toolbox[open]) .hue-search {
+		inset-inline-start: 0.5rem;
+		inline-size: calc(100% - 1rem);
+	}
+}
+
+@media (max-width: 40rem) {
 	/* A phone keeps the comfortable pill: 44 px tall and full width, and a 16 px
 	   field so iOS never zooms the page on focus. */
 	.hue-search-pill {
@@ -480,10 +488,6 @@
 	.hue-search-field input {
 		font-size: 1rem;
 		padding: 0.5rem 0;
-	}
-	.hue-map:has(.hue-toolbox[open]) .hue-search {
-		inset-inline-start: 0.5rem;
-		inline-size: calc(100% - 1rem);
 	}
 	/* FIX-02 asked for whole labels at desktop widths. A 390 px frame cannot do
 	   that in one column: three wrapped rows of chips covered the basemap strip,
