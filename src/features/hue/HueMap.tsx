@@ -6,6 +6,7 @@ import "../../app/styles/hue-map-icons.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Locale } from "../../lib/i18n/locale";
 import { useLocale } from "../../lib/i18n/provider";
+import { HueBasemapAttribution } from "./HueBasemapAttribution";
 import { HueGoogleBasemap } from "./HueGoogleBasemap";
 import { HueMapModes } from "./HueMapModes";
 import {
@@ -611,6 +612,7 @@ export function HueMap({
 	selectedCodes,
 	onlineBasemap = false,
 	vietmapAvailable = false,
+	extraCredits,
 	heritageTheme = false,
 	study = false,
 	hybrid = false,
@@ -1608,6 +1610,12 @@ export function HueMap({
 						}
 					/>
 				) : null}
+				<HueBasemapAttribution
+					provider={fallbackReason ? "local" : activeBasemap}
+					locale={locale}
+					googleActive={googleActive}
+					extraCredits={extraCredits}
+				/>
 			</div>
 			{facts && status === "ready" ? (
 				<div

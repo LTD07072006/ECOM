@@ -4,6 +4,7 @@ import type * as LeafletNS from "leaflet";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Locale } from "../../../lib/i18n/locale";
 import { formatDecimal, toUtm48N } from "../coordinates";
+import { HueBasemapAttribution } from "../HueBasemapAttribution";
 import type { HueRoute } from "../hue-routing";
 import { colors, type Data, type Selection } from "../model";
 import { type Coordinates, distanceKm, pointProperties } from "../points";
@@ -1570,7 +1571,10 @@ export function LeafletFieldworkMap({
 				</div>
 			)}
 
-			<div ref={containerRef} className="fieldwork-leaflet-canvas" />
+			<div className="fieldwork-leaflet-viewport">
+				<div ref={containerRef} className="fieldwork-leaflet-canvas" />
+				<HueBasemapAttribution provider={basemap} locale={locale} />
+			</div>
 		</div>
 	);
 }

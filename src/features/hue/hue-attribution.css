@@ -1,0 +1,127 @@
+/* Compact, always-visible legal basemap attribution overlay (P0.3).
+ * Kept in its own sheet so it stays independent from hue-workspace.css. */
+
+.hue-map-attribution {
+	position: absolute;
+	z-index: 5;
+	inset-block-end: 0.35rem;
+	inset-inline-end: 0.35rem;
+	display: block;
+	max-inline-size: calc(100% - 1rem);
+	padding: 0.2rem 0.5rem;
+	border: 1px solid #c2d2dd;
+	border-radius: 8px;
+	background: rgba(255, 255, 255, 0.94);
+	color: #101f2b;
+	font-size: 0.72rem;
+	line-height: 1.25;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	pointer-events: auto;
+	box-shadow: 0 1px 4px rgb(16 31 43 / 12%);
+}
+
+.hue-map-attribution a {
+	color: #103b52;
+	text-decoration: underline;
+	text-underline-offset: 2px;
+	white-space: nowrap;
+}
+
+.hue-map-attribution a:hover {
+	color: #0b2a3b;
+}
+
+.hue-map-attribution a:focus-visible {
+	outline: 2px solid #0f766e;
+	outline-offset: 1px;
+	border-radius: 2px;
+}
+
+.hue-map-attribution-sep {
+	color: #4f6473;
+}
+
+/* Leaflet fieldwork wrapper preserves exact canvas flex height without shrinking. */
+.fieldwork-leaflet-viewport {
+	position: relative;
+	flex: 1 1 auto;
+	display: flex;
+	flex-direction: column;
+	min-block-size: 16rem;
+	min-inline-size: 0;
+}
+
+/* OpenLayers compare bottom dock stacks attribution above wrapped coords bar. */
+.ol-compare-bottom-dock {
+	position: absolute;
+	inset-block-end: 0.45rem;
+	inset-inline: 0.45rem;
+	z-index: 3;
+	display: flex;
+	flex-direction: column;
+	align-items: flex-end;
+	gap: 0.35rem;
+	pointer-events: none;
+}
+
+.ol-compare-bottom-dock .hue-map-attribution {
+	position: static;
+	inset: auto;
+	max-inline-size: 100%;
+	pointer-events: auto;
+}
+
+.ol-compare-bottom-dock .ol-compare-coords-bar {
+	position: static;
+	inset: auto;
+	inline-size: 100%;
+	pointer-events: none;
+}
+
+/* StudyMap (MapLibre / WeMap) clears the bottom-right engine badge when present. */
+.study-map:not(.fieldwork-leaflet-frame):not(.ol-compare-map)
+.hue-map-attribution {
+	inset-block-end: 0.5rem;
+	inset-inline-end: 0.5rem;
+	z-index: 4;
+}
+
+.study-map:has(.study-engine-badge) .hue-map-attribution {
+	inset-block-end: 2.35rem;
+	inset-inline-end: 0.5rem;
+	z-index: 4;
+}
+
+/* /hue stage: clear .hue-readout below and lift .hue-route-tools above. */
+.hue-stage:has(.hue-map-attribution) {
+	--hue-route-bottom: 4.6rem;
+}
+
+.hue-stage .hue-map .hue-map-attribution {
+	inset-block-end: 2.55rem;
+	inset-inline-end: 0.5rem;
+	z-index: 4;
+}
+
+/* Tablet / touch width where .hue-readout buttons use 44 px minimum height. */
+@media (min-width: 40.0625rem) and (max-width: 63.999rem) {
+	.hue-stage:has(.hue-map-attribution) {
+		--hue-route-bottom: 6.35rem;
+	}
+
+	.hue-stage .hue-map .hue-map-attribution {
+		inset-block-end: 4.35rem;
+		inset-inline-end: 0.5rem;
+	}
+}
+
+/* Mobile phone: clear wrapped .hue-readout, .hue-map-modes, .hue-toolbox and idle tour button. */
+@media (max-width: 40rem) {
+	.hue-stage .hue-map .hue-map-attribution {
+		inset-block-end: 11.75rem;
+		inset-inline-end: 0.5rem;
+		max-inline-size: calc(100% - 1rem);
+	}
+}

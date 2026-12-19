@@ -14,6 +14,8 @@ import styles from "./credits.module.css";
 const NQ_1675_URL =
 	"https://xaydungchinhsach.chinhphu.vn/toan-van-nghi-quyet-so-1675-nq-ubtvqh15-sap-xep-cac-dvhc-cap-xa-cua-thanh-pho-hue-nam-2025-119250616195617897.htm";
 
+export const dynamic = "force-dynamic";
+
 export default async function CreditsPage() {
 	const { t, uiLocale, locale } = await getI18n();
 	const vi = locale === "vi";
@@ -90,7 +92,7 @@ export default async function CreditsPage() {
 
 					<h2>
 						{vi
-							? "Bản đồ nền, engine & định tuyến"
+							? "Bản đồ nền, công cụ dựng bản đồ & định tuyến"
 							: "Basemaps, engines & routing"}
 					</h2>
 					<ul className={styles.sourceList}>
@@ -132,20 +134,20 @@ export default async function CreditsPage() {
 							<li key={href}>
 								<a href={href}>{label}</a> ·{" "}
 								{vi
-									? "engine dựng bản đồ WebGL mặc định"
+									? "công cụ dựng bản đồ WebGL mặc định"
 									: "default WebGL map renderer"}
 							</li>
 						))}
 						<li>
 							<a href="https://leafletjs.com/">Leaflet</a> ·{" "}
 							{vi
-								? "engine bản đồ khảo sát trên trang Thực địa"
+								? "công cụ bản đồ khảo sát trên trang Thực địa"
 								: "fieldwork map engine on Fieldwork"}
 						</li>
 						<li>
 							<a href="https://openlayers.org/">OpenLayers</a> ·{" "}
 							{vi
-								? "engine bản đồ so sánh song song trên trang Mặt bằng"
+								? "công cụ bản đồ so sánh song song trên trang Mặt bằng"
 								: "dual-pane comparison engine on Compare"}
 						</li>
 						<li>
@@ -158,7 +160,7 @@ export default async function CreditsPage() {
 							<a href="https://valhalla.github.io/valhalla/">Valhalla</a> /{" "}
 							<a href="https://project-osrm.org/">OSRM</a> ·{" "}
 							{vi
-								? "dịch vụ định tuyến và vùng đồng thời gian; khi chưa cấu hình sẽ dùng ước tính đường thẳng hoặc vùng trắc địa"
+								? "dịch vụ định tuyến và vùng tiếp cận theo thời gian; khi chưa cấu hình sẽ dùng ước tính đường thẳng hoặc vùng trắc địa"
 								: "routing and isochrone services; falls back to straight-line or geodesic estimates when unconfigured"}
 						</li>
 					</ul>

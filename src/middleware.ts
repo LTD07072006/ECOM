@@ -10,6 +10,7 @@ import {
 	verifyEmbedToken,
 } from "./features/partner-api/origins";
 import {
+	DEFAULT_PUBLIC_LOCALE,
 	defaultLocaleForPath,
 	isUiLocale,
 	LOCALE_COOKIE,
@@ -111,11 +112,12 @@ export async function middleware(request: NextRequest) {
 
 	const requested = request.nextUrl.searchParams.get("lang");
 	const cookie = request.cookies.get(LOCALE_COOKIE)?.value;
+	const defaultLocale = defaultLocaleForPath(request.nextUrl.pathname);
 	const locale = isUiLocale(requested)
 		? requested
 		: isUiLocale(cookie)
 			? cookie
-			: defaultLocaleForPath(request.nextUrl.pathname);
+			: defaultLocale;
 
 	const nonce = btoa(crypto.randomUUID());
 	const frameAncestors = await resolveFrameAncestors(request);
@@ -132,12 +134,19 @@ export async function middleware(request: NextRequest) {
 	const response = NextResponse.next({ request: { headers } });
 	response.headers.set("Content-Security-Policy", csp);
 
-	if (isUiLocale(requested) && requested !== cookie) {
-		response.cookies.set(LOCALE_COOKIE, requested, {
+	const shouldPersistRequested = isUiLocale(requested) && requested !== cookie;
+	const shouldPersistRouteDefault =
+		!isUiLocale(cookie) && defaultLocale !== DEFAULT_PUBLIC_LOCALE;
+	if (shouldPersistRequested || shouldPersistRouteDefault) {
+		const isHttps =
+			request.nextUrl.protocol === "https:" ||
+			request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() ===
+				"https";
+		response.cookies.set(LOCALE_COOKIE, locale, {
 			path: "/",
 			maxAge: 60 * 60 * 24 * 365,
 			sameSite: "lax",
-			secure: process.env.NODE_ENV === "production",
+			secure: isHttps,
 		});
 	}
 	return response;

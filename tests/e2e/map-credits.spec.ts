@@ -54,3 +54,108 @@ test("credits page records the boundary release and licence", async ({
 		page.getByRole("link", { name: "Return to map" }),
 	).toHaveAttribute("href", /^\/(?:hue)?$/);
 });
+
+test("fresh cookie-less /hue persists Vietnamese locale through /credits, reload, new tab, and EN/VI switching", async ({
+	browser,
+}) => {
+	const context = await browser.newContext({
+		viewport: { width: 1366, height: 768 },
+	});
+	try {
+		const page = await context.newPage();
+		await page.goto(`${base}/hue`, { waitUntil: "domcontentloaded" });
+		await expect(page.locator("html")).toHaveAttribute("lang", "vi");
+		await expect(page).toHaveTitle("Bản đồ Huế");
+
+		const cookies = await context.cookies(base);
+		expect(cookies.find((c) => c.name === "ecom_locale")?.value).toBe("vi");
+
+		// Navigate via shared footer link to /credits
+		await page.locator('footer.site-footer a[href="/credits"]').click();
+		await page.waitForURL("**/credits");
+		await expect(page.locator("html")).toHaveAttribute("lang", "vi");
+		await expect(page).toHaveTitle("Bản đồ Huế");
+		await expect(
+			page.getByRole("heading", {
+				level: 1,
+				name: "Nguồn và giấy phép của bản đồ",
+			}),
+		).toBeVisible();
+		await expect(
+			page.locator(".site-nav--bar .site-nav-link").first(),
+		).toHaveText("Địa bàn");
+		await expect(page.locator("footer.site-footer")).toContainText(
+			"Nguồn dữ liệu & giấy phép",
+		);
+		for (const license of [
+			"ODbL 1.0",
+			"CC BY 3.0 IGO",
+			"CDLA-Permissive-2.0",
+			"OCHA COD-AB v01",
+			"NQ 1675/NQ-UBTVQH15",
+			"GSO PX-Web",
+		]) {
+			await expect(page.locator(".read-column")).toContainText(license);
+		}
+
+		// Reload preserves Vietnamese
+		await page.reload({ waitUntil: "domcontentloaded" });
+		await expect(page.locator("html")).toHaveAttribute("lang", "vi");
+		await expect(
+			page.getByRole("heading", {
+				level: 1,
+				name: "Nguồn và giấy phép của bản đồ",
+			}),
+		).toBeVisible();
+
+		// New tab directly to /credits inherits Vietnamese from cookie
+		const secondTab = await context.newPage();
+		await secondTab.goto(`${base}/credits`, { waitUntil: "domcontentloaded" });
+		await expect(secondTab.locator("html")).toHaveAttribute("lang", "vi");
+		await expect(secondTab).toHaveTitle("Bản đồ Huế");
+		await expect(
+			secondTab.getByRole("heading", {
+				level: 1,
+				name: "Nguồn và giấy phép của bản đồ",
+			}),
+		).toBeVisible();
+		await secondTab.close();
+
+		// Switch EN -> header, footer, html lang, title and body sync to English
+		await page.locator("header .locale-switcher select").selectOption("en");
+		await expect(page.locator("html")).toHaveAttribute("lang", "en");
+		await expect(page).toHaveTitle("Huế map");
+		await expect(
+			page.getByRole("heading", {
+				level: 1,
+				name: "Map credits and licences",
+			}),
+		).toBeVisible();
+		await expect(
+			page.locator(".site-nav--bar .site-nav-link").first(),
+		).toHaveText("Areas");
+		await expect(page.locator("footer.site-footer")).toContainText(
+			"Data credits & licences",
+		);
+		await expect(page.locator(".read-column")).toContainText("ODbL 1.0");
+
+		// Switch back to VI -> everything returns to Vietnamese cleanly
+		await page.locator("header .locale-switcher select").selectOption("vi");
+		await expect(page.locator("html")).toHaveAttribute("lang", "vi");
+		await expect(page).toHaveTitle("Bản đồ Huế");
+		await expect(
+			page.getByRole("heading", {
+				level: 1,
+				name: "Nguồn và giấy phép của bản đồ",
+			}),
+		).toBeVisible();
+		await expect(
+			page.locator(".site-nav--bar .site-nav-link").first(),
+		).toHaveText("Địa bàn");
+		await expect(page.locator("footer.site-footer")).toContainText(
+			"Nguồn dữ liệu & giấy phép",
+		);
+	} finally {
+		await context.close();
+	}
+});
