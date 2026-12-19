@@ -6,13 +6,14 @@ import { usePrintDetails } from "../../../components/usePrintDetails";
 import { formatNumber } from "../../../lib/i18n";
 import type { Locale } from "../../../lib/i18n/locale";
 import { industryLabel } from "../competition";
+import { formatGeoJson, nudgeCoordinates as nudgeWgs84 } from "../coordinates";
 import {
 	buildGoogleMapsDirectionsUrl,
 	buildGoogleMapsPlaceUrl,
+	type FieldAnchorSelection,
 	formatUtm48N,
 	type GpsState,
 	LeafletFieldworkMap,
-	nudgeCoordinates,
 } from "../engines/LeafletFieldworkMap";
 import {
 	createHueRouteClient,
@@ -21,7 +22,7 @@ import {
 } from "../hue-routing";
 import { formatDistance } from "../map-tools";
 import type { Selection } from "../model";
-import { type Coordinates, pointProperties } from "../points";
+import { type Coordinates, distanceKm, pointProperties } from "../points";
 import { formatMeters, roadKindLabel, surfaceLabel } from "../roads";
 import { acceptFieldPhoto, type FieldPhotoRefusal } from "./field-photo";
 import {
@@ -36,9 +37,12 @@ import {
 import {
 	addCustomFieldStop,
 	addFieldStop,
+	areFallbackSitesInPlan,
 	type CompareFieldworkHandoff,
 	canStop,
 	clearFieldworkHandoff,
+	customStopId,
+	defaultSiteChecklist,
 	type FieldOrigin,
 	type FieldPlanRow,
 	type FieldRouteOutcome,
@@ -55,6 +59,7 @@ import {
 	mergeCompareHandoffStops,
 	missingFieldTasks,
 	moveFieldStop,
+	parseCompareUrlFallback,
 	readFieldPlan,
 	readFieldworkHandoff,
 	readFootfallCount,
@@ -63,6 +68,7 @@ import {
 	requestFieldRoute,
 	resolveFieldPlan,
 	setFieldStop,
+	urlFallbackToHandoff,
 	writeFieldPlan,
 } from "./fieldwork-plan";
 import { formatPointDD, formatPointDMS, placeDetail } from "./point-readout";
@@ -188,6 +194,12 @@ const copy = {
 		pinSouth: (m: number) => `↓ Nam −${m} m`,
 		pinWest: (m: number) => `← Tây −${m} m`,
 		pinEast: (m: number) => `→ Đông +${m} m`,
+		pinUndo: "Hoàn tác dịch chuyển",
+		pinResetAnchor: "Về tọa độ gốc",
+		pinAnchorLabel: "Tọa độ gốc chưa đổi",
+		pinCopyAnchor: "Chép tọa độ gốc",
+		pinCopyDone: "Đã chép",
+		pinCopyFailed: "Không chép được",
 		pinOpenMaps: "Mở Google Maps",
 		pinDirections: "Chỉ đường Google Maps",
 		pinWalk: "Đi bộ Google Maps",
@@ -196,6 +208,16 @@ const copy = {
 		handoffSummary: (count: string, industry: string, radius: string) =>
 			`${count} điểm so sánh · ngành ${industry} · bán kính ${radius}. Dữ liệu chi phí riêng tư không được chuyển qua URL.`,
 		handoffDismiss: "Ẩn thông báo",
+		recommendSurveyFirst: (slot: string) => `Gợi ý khảo sát ${slot} trước`,
+		recommendSelectSite: (slot: string) => `Chọn điểm ${slot}`,
+		recoveryTitle: "Khôi phục danh sách điểm từ liên kết So sánh",
+		recoverySummary: (count: string, industry: string, radius: string) =>
+			`${count} điểm hợp lệ · ngành ${industry} · bán kính ${radius}. Chưa tự tạo phiếu cho đến khi bạn xác nhận.`,
+		recoveryRejected: (count: string) =>
+			`Đã bỏ qua ${count} tọa độ không hợp lệ hoặc ngoài phạm vi thành phố Huế.`,
+		recoveryCreate: (count: string) => `Tạo phiếu từ ${count} điểm`,
+		recoveryDuplicate: "Các điểm này đã có trong phiếu",
+		recoveryDismiss: "Bỏ qua",
 		mapSourceBadge: "Thuộc tính từ bản đồ",
 		fieldSourceBadge: "Quan sát tại hiện trường",
 		customPinTag: "Ghim tùy chỉnh (chưa có mã OSM)",
@@ -360,6 +382,12 @@ const copy = {
 		pinSouth: (m: number) => `↓ S −${m} m`,
 		pinWest: (m: number) => `← W −${m} m`,
 		pinEast: (m: number) => `→ E +${m} m`,
+		pinUndo: "Undo nudge",
+		pinResetAnchor: "Reset to anchor",
+		pinAnchorLabel: "Original anchor (unchanged)",
+		pinCopyAnchor: "Copy anchor",
+		pinCopyDone: "Copied",
+		pinCopyFailed: "Copy failed",
 		pinOpenMaps: "Open in Google Maps",
 		pinDirections: "Google Maps Directions",
 		pinWalk: "Walking Directions",
@@ -368,6 +396,16 @@ const copy = {
 		handoffSummary: (count: string, industry: string, radius: string) =>
 			`${count} comparison sites · ${industry} · ${radius} radius. Private financial figures are never passed in the URL.`,
 		handoffDismiss: "Dismiss",
+		recommendSurveyFirst: (slot: string) => `Suggested: survey ${slot} first`,
+		recommendSelectSite: (slot: string) => `Select site ${slot}`,
+		recoveryTitle: "Recover sites from Comparison link",
+		recoverySummary: (count: string, industry: string, radius: string) =>
+			`${count} valid sites · ${industry} · ${radius} radius. Nothing is added until you confirm.`,
+		recoveryRejected: (count: string) =>
+			`Skipped ${count} invalid or out-of-Huế coordinates.`,
+		recoveryCreate: (count: string) => `Create sheet from ${count} sites`,
+		recoveryDuplicate: "These sites are already in the sheet",
+		recoveryDismiss: "Dismiss",
 		mapSourceBadge: "Map attributes",
 		fieldSourceBadge: "On-site field observations",
 		customPinTag: "Custom pin (no OSM ID)",
@@ -421,6 +459,23 @@ const letters = ["A", "B", "C"] as const;
 const nudgeSteps = [5, 10, 25] as const;
 const defaultFieldPin: Coordinates = { lon: 107.5886, lat: 16.469 };
 
+type ActiveAnchor = {
+	kind: "center" | "stop" | "pin" | "corridor";
+	id: string;
+	slot?: string;
+	label: string;
+	coordinates: Coordinates;
+};
+
+function nudgePointWgs84(
+	point: Coordinates,
+	northMeters: number,
+	eastMeters: number,
+): Coordinates {
+	const [lon, lat] = nudgeWgs84(point.lon, point.lat, northMeters, eastMeters);
+	return { lon, lat };
+}
+
 type OriginOption =
 	| { key: string; label: string; kind: "preset"; id: string }
 	| { key: string; label: string; kind: "point"; lon: number; lat: number };
@@ -454,6 +509,9 @@ export function Fieldwork({
 	const [stops, setStops] = useState<FieldStop[]>([]);
 	const [compareHandoff, setCompareHandoff] =
 		useState<CompareFieldworkHandoff | null>(null);
+	const [urlRecoverySearch, setUrlRecoverySearch] = useState<string | null>(
+		null,
+	);
 	const [storageBlocked, setStorageBlocked] = useState(false);
 	const [originKey, setOriginKey] = useState("preset:truong-tien");
 	const [consent, setConsent] = useState(false);
@@ -464,10 +522,31 @@ export function Fieldwork({
 	} | null>(null);
 	const [busy, setBusy] = useState(false);
 	const [copied, setCopied] = useState<"idle" | "done" | "failed">("idle");
+	const [pinCopyStatus, setPinCopyStatus] = useState<string>("");
 	const [loaded, setLoaded] = useState(false);
 	const [gps, setGps] = useState<GpsState>({ status: "idle" });
-	const [fieldPin, setFieldPin] = useState<Coordinates>(
+	const [activeAnchor, setActiveAnchor] = useState<ActiveAnchor>(() => {
+		const initial = scope.centers[0] ?? defaultFieldPin;
+		return {
+			kind: "center",
+			id: "center:0",
+			slot: scope.centers[0] ? "A" : undefined,
+			label: scope.centers[0]
+				? locale === "vi"
+					? "Điểm A"
+					: "Site A"
+				: locale === "vi"
+					? "Ghim thực địa"
+					: "Field pin",
+			coordinates: initial,
+		};
+	});
+	const [workingPoint, setWorkingPoint] = useState<Coordinates>(
 		() => scope.centers[0] ?? defaultFieldPin,
+	);
+	const [nudgeHistory, setNudgeHistory] = useState<Coordinates[]>([]);
+	const [mapFocus, setMapFocus] = useState<Coordinates | null>(
+		() => scope.centers[0] ?? null,
 	);
 	const [nudgeStep, setNudgeStep] = useState<(typeof nudgeSteps)[number]>(10);
 	const skipNextOriginResetRef = useRef(false);
@@ -521,6 +600,20 @@ export function Fieldwork({
 		() => new Set(plan.rows.map((row) => row.id)),
 		[plan.rows],
 	);
+	const urlRecovery = useMemo(
+		() =>
+			urlRecoverySearch
+				? parseCompareUrlFallback(urlRecoverySearch, data)
+				: null,
+		[urlRecoverySearch, data],
+	);
+	const urlRecoveryAllExisting = useMemo(
+		() =>
+			urlRecovery
+				? areFallbackSitesInPlan(stops, plan.rows, urlRecovery)
+				: false,
+		[urlRecovery, stops, plan.rows],
+	);
 	const candidates = useMemo(
 		() => (corridor ? stopCandidates(data, corridor) : []),
 		[data, corridor],
@@ -528,6 +621,8 @@ export function Fieldwork({
 
 	const updateRef = useRef(update);
 	updateRef.current = update;
+	const localeRef = useRef(locale);
+	localeRef.current = locale;
 
 	// Read once, then write only after the first read so an empty state cannot
 	// wipe a plan the visitor already has. Also consume any Compare → Fieldwork
@@ -544,14 +639,35 @@ export function Fieldwork({
 		if (pending) {
 			initialStops = mergeCompareHandoffStops(initialStops, pending);
 			setCompareHandoff(pending);
-			const firstCoord = pending.sites[0]?.coordinates;
-			if (firstCoord) setFieldPin(firstCoord);
+			const firstSite = pending.sites[0];
+			if (firstSite) {
+				const firstId =
+					firstSite.poiId ||
+					customStopId(firstSite.slot, firstSite.coordinates);
+				const firstLabel =
+					firstSite.name ||
+					(localeRef.current === "vi"
+						? `Điểm ${firstSite.slot}`
+						: `Site ${firstSite.slot}`);
+				setActiveAnchor({
+					kind: "stop",
+					id: firstId,
+					slot: firstSite.slot,
+					label: firstLabel,
+					coordinates: firstSite.coordinates,
+				});
+				setWorkingPoint(firstSite.coordinates);
+				setMapFocus(firstSite.coordinates);
+				setNudgeHistory([]);
+			}
 			updateRef.current({
 				centers: pending.sites.map((site) => site.coordinates),
 				industry: pending.industry,
 				radiusKm: pending.radiusKm,
 			});
 			clearFieldworkHandoff();
+		} else if (typeof window !== "undefined" && window.location.search) {
+			setUrlRecoverySearch(window.location.search);
 		}
 		setStops(initialStops);
 		setLoaded(true);
@@ -586,8 +702,8 @@ export function Fieldwork({
 			key: "pin:field",
 			label: t.originPin,
 			kind: "point",
-			lon: fieldPin.lon,
-			lat: fieldPin.lat,
+			lon: workingPoint.lon,
+			lat: workingPoint.lat,
 		};
 		const presets: OriginOption[] = hueRoutePresets.map((preset) => ({
 			key: `preset:${preset.id}`,
@@ -607,7 +723,7 @@ export function Fieldwork({
 				lat: center.lat,
 			}));
 		return [...liveGps, pinOption, ...presets, ...centres];
-	}, [locale, scope.centers, corridor, t, gps, fieldPin]);
+	}, [locale, scope.centers, corridor, t, gps, workingPoint]);
 
 	const origin =
 		origins.find((option) => option.key === originKey) ??
@@ -654,10 +770,38 @@ export function Fieldwork({
 		[plan.rows, corridor, routeSummary, locale, photoCounts],
 	);
 
+	const selectAnchor = (
+		next: ActiveAnchor,
+		options?: { stopId?: string | null; pan?: boolean },
+	) => {
+		setActiveAnchor(next);
+		setWorkingPoint(next.coordinates);
+		setNudgeHistory([]);
+		setPinCopyStatus("");
+		if (options?.stopId !== undefined) {
+			setTarget(options.stopId);
+		}
+		if (options?.pan !== false) {
+			setMapFocus(next.coordinates);
+		}
+		if (activeOriginKey === "pin:field") {
+			clientRef.current?.clear();
+			setOutcome(null);
+		}
+	};
+
 	const chooseBridge = (next: FieldCorridor) => {
 		setBridgeName(next.name);
 		setCopied("idle");
-		setFieldPin(next.midpoint);
+		selectAnchor(
+			{
+				kind: "corridor",
+				id: `corridor:${next.name}`,
+				label: next.name,
+				coordinates: next.midpoint,
+			},
+			{ pan: true },
+		);
 		// Only the two ends are this page's survey centres. The 250 m scan radius
 		// stays on this page: writing it into the shared scope would silently
 		// shrink the radius Customers, Sites and the map were working in.
@@ -666,7 +810,16 @@ export function Fieldwork({
 
 	const loadExamples = () => {
 		setBridgeName(null);
-		setFieldPin(demoCenters[0]);
+		selectAnchor(
+			{
+				kind: "center",
+				id: "center:0",
+				slot: "A",
+				label: vi ? "Điểm A" : "Site A",
+				coordinates: demoCenters[0],
+			},
+			{ pan: true },
+		);
 		update({ centers: demoCenters, radiusKm: 0.5 });
 	};
 
@@ -690,13 +843,61 @@ export function Fieldwork({
 					slot: nextSlot ?? "A",
 					poiId: null,
 					name: vi
-						? `Ghim thực địa (${formatPointDD(fieldPin)})`
-						: `Field pin (${formatPointDD(fieldPin)})`,
-					coordinates: fieldPin,
+						? `Ghim thực địa (${formatPointDD(workingPoint)})`
+						: `Field pin (${formatPointDD(workingPoint)})`,
+					coordinates: workingPoint,
 				},
 				{ industry: scope.industry, radiusKm: scope.radiusKm },
 			),
 		);
+	};
+
+	const handleSelectMapAnchor = (anchor: FieldAnchorSelection) => {
+		selectAnchor(
+			{
+				kind: anchor.kind === "center" ? "center" : "stop",
+				id: anchor.id,
+				slot: anchor.slot,
+				label: anchor.label,
+				coordinates: anchor.coordinates,
+			},
+			{ stopId: anchor.stopId ?? null, pan: false },
+		);
+	};
+
+	const applyUrlRecovery = () => {
+		if (!urlRecovery || !urlRecovery.sites.length) return;
+		const handoff = urlFallbackToHandoff(
+			urlRecovery,
+			defaultSiteChecklist(locale),
+		);
+		if (!handoff) return;
+		setStops((current) => mergeCompareHandoffStops(current, handoff));
+		setCompareHandoff(handoff);
+		const firstSite = handoff.sites[0];
+		if (firstSite) {
+			const firstId =
+				firstSite.poiId || customStopId(firstSite.slot, firstSite.coordinates);
+			const firstLabel =
+				firstSite.name ||
+				(vi ? `Điểm ${firstSite.slot}` : `Site ${firstSite.slot}`);
+			selectAnchor(
+				{
+					kind: "stop",
+					id: firstId,
+					slot: firstSite.slot,
+					label: firstLabel,
+					coordinates: firstSite.coordinates,
+				},
+				{ pan: true },
+			);
+		}
+		update({
+			centers: handoff.sites.map((site) => site.coordinates),
+			industry: handoff.industry,
+			radiusKm: handoff.radiusKm,
+		});
+		setUrlRecoverySearch(null);
 	};
 
 	const askRoute = async (stopId: string, originOverride?: FieldOrigin) => {
@@ -747,11 +948,50 @@ export function Fieldwork({
 		}
 	};
 
-	const handleFieldPinChange = (next: Coordinates) => {
-		setFieldPin(next);
+	const handleWorkingPointChange = (next: Coordinates) => {
+		setNudgeHistory((history) => [...history, workingPoint]);
+		setWorkingPoint(next);
+		setPinCopyStatus("");
 		if (activeOriginKey === "pin:field") {
 			clientRef.current?.clear();
 			setOutcome(null);
+		}
+	};
+
+	const handleUndoNudge = () => {
+		setNudgeHistory((history) => {
+			if (!history.length) return history;
+			const previous = history[history.length - 1];
+			if (previous) setWorkingPoint(previous);
+			return history.slice(0, -1);
+		});
+		setPinCopyStatus("");
+		if (activeOriginKey === "pin:field") {
+			clientRef.current?.clear();
+			setOutcome(null);
+		}
+	};
+
+	const handleResetToAnchor = () => {
+		setWorkingPoint(activeAnchor.coordinates);
+		setNudgeHistory([]);
+		setPinCopyStatus("");
+		if (activeOriginKey === "pin:field") {
+			clientRef.current?.clear();
+			setOutcome(null);
+		}
+	};
+
+	const copyPinText = async (value: string, label: string) => {
+		if (!navigator.clipboard?.writeText) {
+			setPinCopyStatus(t.pinCopyFailed);
+			return;
+		}
+		try {
+			await navigator.clipboard.writeText(value);
+			setPinCopyStatus(`${t.pinCopyDone} (${label})`);
+		} catch {
+			setPinCopyStatus(t.pinCopyFailed);
 		}
 	};
 
@@ -806,7 +1046,70 @@ export function Fieldwork({
 	 * chosen corridor draws its own radius and leaves the shared one untouched.
 	 */
 	const mapRadiusKm = corridor ? fieldworkScanKm : scope.radiusKm;
-	const focusPoint = (corridor ? corridor.midpoint : scope.centers[0]) ?? null;
+	const isOffsetFromAnchor =
+		distanceKm(workingPoint, activeAnchor.coordinates) > 0.0005 ||
+		Math.abs(workingPoint.lat - activeAnchor.coordinates.lat) > 1e-6 ||
+		Math.abs(workingPoint.lon - activeAnchor.coordinates.lon) > 1e-6;
+	const recommendedSite = useMemo(() => {
+		if (
+			!compareHandoff ||
+			(!compareHandoff.preferredSlot && !compareHandoff.preferredSiteId)
+		) {
+			return null;
+		}
+		const matchedRow =
+			(compareHandoff.preferredSiteId
+				? plan.rows.find((row) => row.id === compareHandoff.preferredSiteId)
+				: undefined) ??
+			(compareHandoff.preferredSlot
+				? plan.rows.find(
+						(row) => row.mapSource.slot === compareHandoff.preferredSlot,
+					)
+				: undefined);
+		if (matchedRow) {
+			const slot =
+				matchedRow.mapSource.slot ?? compareHandoff.preferredSlot ?? "A";
+			return {
+				slot,
+				id: matchedRow.id,
+				stopId: matchedRow.id,
+				label: matchedRow.name,
+				coordinates: matchedRow.coordinates,
+			};
+		}
+		const matchedSite =
+			(compareHandoff.preferredSiteId
+				? compareHandoff.sites.find(
+						(site) =>
+							site.poiId === compareHandoff.preferredSiteId ||
+							customStopId(site.slot, site.coordinates) ===
+								compareHandoff.preferredSiteId,
+					)
+				: undefined) ??
+			(compareHandoff.preferredSlot
+				? compareHandoff.sites.find(
+						(site) => site.slot === compareHandoff.preferredSlot,
+					)
+				: undefined);
+		if (!matchedSite) return null;
+		const id =
+			matchedSite.poiId ||
+			customStopId(matchedSite.slot, matchedSite.coordinates);
+		return {
+			slot: matchedSite.slot,
+			id,
+			stopId: null,
+			label:
+				matchedSite.name ||
+				(vi ? `Điểm ${matchedSite.slot}` : `Site ${matchedSite.slot}`),
+			coordinates: matchedSite.coordinates,
+		};
+	}, [compareHandoff, plan.rows, vi]);
+	const mapLabelPrefix = activeAnchor.label
+		? `${t.mapLabel} · ${activeAnchor.label}`
+		: corridor
+			? `${t.mapLabel} · ${corridor.name}`
+			: t.mapLabel;
 	/*
 	 * Without a configured server routing credential (WeMap or VIETMAP), the
 	 * route button draws the straight-line estimate locally with no consent gate.
@@ -839,6 +1142,79 @@ export function Fieldwork({
 					</button>
 				</div>
 			)}
+			{recommendedSite && (
+				<div
+					className="fieldwork-gate"
+					role="status"
+					data-recommended-slot={recommendedSite.slot}
+				>
+					<p>
+						<strong>{t.recommendSurveyFirst(recommendedSite.slot)}</strong> ·{" "}
+						{recommendedSite.label}
+					</p>
+					<button
+						type="button"
+						onClick={() =>
+							selectAnchor(
+								{
+									kind: recommendedSite.stopId ? "stop" : "center",
+									id: recommendedSite.id,
+									slot: recommendedSite.slot,
+									label: recommendedSite.label,
+									coordinates: recommendedSite.coordinates,
+								},
+								{ stopId: recommendedSite.stopId, pan: true },
+							)
+						}
+					>
+						{t.recommendSelectSite(recommendedSite.slot)}
+					</button>
+				</div>
+			)}
+			{urlRecovery && urlRecovery.sites.length > 0 && (
+				<div className="fieldwork-gate" role="status" data-url-recovery="true">
+					<p>
+						<strong>{t.recoveryTitle}</strong> ·{" "}
+						{t.recoverySummary(
+							formatNumber(locale, urlRecovery.sites.length),
+							industryLabel(urlRecovery.industry, locale),
+							formatDistance(urlRecovery.radiusKm, locale),
+						)}
+					</p>
+					<ul className="fieldwork-recovery-list">
+						{urlRecovery.sites.map((site) => (
+							<li
+								key={`${site.slot}:${site.coordinates.lat},${site.coordinates.lon}`}
+							>
+								<strong>[{site.slot}]</strong>{" "}
+								{site.name ? `${site.name} · ` : ""}
+								<code>{formatPointDD(site.coordinates)}</code>
+							</li>
+						))}
+					</ul>
+					{urlRecovery.rejectedCount > 0 && (
+						<p className="fieldwork-hint">
+							{t.recoveryRejected(
+								formatNumber(locale, urlRecovery.rejectedCount),
+							)}
+						</p>
+					)}
+					<div className="study-actions">
+						{urlRecoveryAllExisting ? (
+							<span className="fieldwork-hint">{t.recoveryDuplicate}</span>
+						) : (
+							<button type="button" onClick={applyUrlRecovery}>
+								{t.recoveryCreate(
+									formatNumber(locale, urlRecovery.sites.length),
+								)}
+							</button>
+						)}
+						<button type="button" onClick={() => setUrlRecoverySearch(null)}>
+							{t.recoveryDismiss}
+						</button>
+					</div>
+				</div>
+			)}
 			<div className="study-grid">
 				<LeafletFieldworkMap
 					locale={locale}
@@ -847,24 +1223,21 @@ export function Fieldwork({
 					corridor={corridor}
 					centers={scope.centers}
 					radiusKm={mapRadiusKm}
-					focus={corridor ? corridor.midpoint : scope.centers[0]}
+					focus={mapFocus}
 					zoom={corridor ? 15 : 13}
 					stops={plan.rows}
 					targetStopId={target}
+					activeAnchorId={activeAnchor.id}
 					selection={selection}
 					onSelect={setSelection}
+					onSelectAnchor={handleSelectMapAnchor}
 					route={activeRoute}
-					fieldPin={fieldPin}
-					onFieldPinChange={handleFieldPinChange}
+					fieldPin={workingPoint}
+					onFieldPinChange={handleWorkingPointChange}
 					gps={gps}
 					onGpsChange={setGps}
 					onUseGpsAsOrigin={handleUseGpsAsOrigin}
-					label={placeDetail(
-						locale,
-						corridor ? `${t.mapLabel} · ${corridor.name}` : t.mapLabel,
-						focusPoint,
-						data,
-					)}
+					label={placeDetail(locale, mapLabelPrefix, workingPoint, data)}
 				/>
 				<section
 					className="study-panel fieldwork-panel"
@@ -872,30 +1245,100 @@ export function Fieldwork({
 				>
 					<h2 id={headingId}>{t.corridorHeading}</h2>
 					<p className="fieldwork-note">{t.corridorLede}</p>
-					{focusPoint ? (
-						<StudyPointReadout
-							locale={locale}
-							point={focusPoint}
-							data={data}
-							place={corridor?.name}
-						/>
-					) : null}
+					<StudyPointReadout
+						locale={locale}
+						point={workingPoint}
+						data={data}
+						pin={activeAnchor.slot}
+						place={activeAnchor.label}
+					/>
 
 					<div className="fieldwork-pin-card">
 						<h3>{t.pinHeading}</h3>
 						<p className="fieldwork-hint">{t.pinHint}</p>
 						<div className="fieldwork-pin-coords">
 							<span>
-								<strong>DD:</strong> <code>{formatPointDD(fieldPin)}</code>
+								<strong>DD:</strong> <code>{formatPointDD(workingPoint)}</code>
 							</span>
 							<span>
-								<strong>DMS:</strong> <code>{formatPointDMS(fieldPin)}</code>
+								<strong>DMS:</strong>{" "}
+								<code>{formatPointDMS(workingPoint)}</code>
 							</span>
 							<span>
 								<strong>UTM 48N:</strong>{" "}
-								<code>{formatUtm48N(fieldPin.lon, fieldPin.lat)}</code>
+								<code>{formatUtm48N(workingPoint.lon, workingPoint.lat)}</code>
+							</span>
+							<span>
+								<strong>GeoJSON:</strong>{" "}
+								<code>
+									{formatGeoJson(workingPoint.lon, workingPoint.lat, 6)}
+								</code>
 							</span>
 						</div>
+						<div className="fieldwork-copy-row">
+							<button
+								type="button"
+								onClick={() =>
+									void copyPinText(formatPointDD(workingPoint), "DD")
+								}
+							>
+								DD
+							</button>
+							<button
+								type="button"
+								onClick={() =>
+									void copyPinText(formatPointDMS(workingPoint), "DMS")
+								}
+							>
+								DMS
+							</button>
+							<button
+								type="button"
+								onClick={() =>
+									void copyPinText(
+										formatUtm48N(workingPoint.lon, workingPoint.lat),
+										"UTM 48N",
+									)
+								}
+							>
+								UTM 48N
+							</button>
+							<button
+								type="button"
+								onClick={() =>
+									void copyPinText(
+										formatGeoJson(workingPoint.lon, workingPoint.lat, 6),
+										"GeoJSON",
+									)
+								}
+							>
+								GeoJSON
+							</button>
+							{pinCopyStatus && (
+								<span className="fieldwork-hint" role="status">
+									{pinCopyStatus}
+								</span>
+							)}
+						</div>
+						{isOffsetFromAnchor && (
+							<div className="fieldwork-pin-anchor" role="status">
+								<span>
+									<strong>{t.pinAnchorLabel}:</strong>{" "}
+									<code>{formatPointDD(activeAnchor.coordinates)}</code>
+								</span>
+								<button
+									type="button"
+									onClick={() =>
+										void copyPinText(
+											formatPointDD(activeAnchor.coordinates),
+											t.pinAnchorLabel,
+										)
+									}
+								>
+									{t.pinCopyAnchor}
+								</button>
+							</div>
+						)}
 						<div className="fieldwork-nudge-controls">
 							<div
 								className="fieldwork-nudge-steps"
@@ -917,8 +1360,8 @@ export function Fieldwork({
 								<button
 									type="button"
 									onClick={() =>
-										handleFieldPinChange(
-											nudgeCoordinates(fieldPin, nudgeStep, 0),
+										handleWorkingPointChange(
+											nudgePointWgs84(workingPoint, nudgeStep, 0),
 										)
 									}
 								>
@@ -927,8 +1370,8 @@ export function Fieldwork({
 								<button
 									type="button"
 									onClick={() =>
-										handleFieldPinChange(
-											nudgeCoordinates(fieldPin, -nudgeStep, 0),
+										handleWorkingPointChange(
+											nudgePointWgs84(workingPoint, -nudgeStep, 0),
 										)
 									}
 								>
@@ -937,8 +1380,8 @@ export function Fieldwork({
 								<button
 									type="button"
 									onClick={() =>
-										handleFieldPinChange(
-											nudgeCoordinates(fieldPin, 0, -nudgeStep),
+										handleWorkingPointChange(
+											nudgePointWgs84(workingPoint, 0, -nudgeStep),
 										)
 									}
 								>
@@ -947,12 +1390,28 @@ export function Fieldwork({
 								<button
 									type="button"
 									onClick={() =>
-										handleFieldPinChange(
-											nudgeCoordinates(fieldPin, 0, nudgeStep),
+										handleWorkingPointChange(
+											nudgePointWgs84(workingPoint, 0, nudgeStep),
 										)
 									}
 								>
 									{t.pinEast(nudgeStep)}
+								</button>
+							</div>
+							<div className="study-actions">
+								<button
+									type="button"
+									disabled={nudgeHistory.length === 0}
+									onClick={handleUndoNudge}
+								>
+									{t.pinUndo}
+								</button>
+								<button
+									type="button"
+									disabled={!isOffsetFromAnchor}
+									onClick={handleResetToAnchor}
+								>
+									{t.pinResetAnchor}
 								</button>
 							</div>
 						</div>
@@ -967,9 +1426,9 @@ export function Fieldwork({
 							<a
 								className="fieldwork-maps-link"
 								href={buildGoogleMapsPlaceUrl(
-									fieldPin.lat,
-									fieldPin.lon,
-									corridor?.name,
+									workingPoint.lat,
+									workingPoint.lon,
+									activeAnchor.label,
 								)}
 								target="_blank"
 								rel="noreferrer"
@@ -979,7 +1438,7 @@ export function Fieldwork({
 							<a
 								className="fieldwork-maps-link"
 								href={buildGoogleMapsDirectionsUrl(
-									[fieldPin.lat, fieldPin.lon],
+									[workingPoint.lat, workingPoint.lon],
 									activeGpsOrigin,
 									"driving",
 								)}
@@ -991,7 +1450,7 @@ export function Fieldwork({
 							<a
 								className="fieldwork-maps-link"
 								href={buildGoogleMapsDirectionsUrl(
-									[fieldPin.lat, fieldPin.lon],
+									[workingPoint.lat, workingPoint.lon],
 									activeGpsOrigin,
 									"walking",
 								)}
@@ -1179,13 +1638,31 @@ export function Fieldwork({
 					{plan.rows.length ? (
 						<ol className="fieldwork-plan">
 							{plan.rows.map((row, index) => (
-								<li key={row.id} aria-current={row.id === target}>
-									<span>
+								<li
+									key={row.id}
+									aria-current={row.id === target || row.id === activeAnchor.id}
+								>
+									<button
+										type="button"
+										className="fieldwork-plan-select"
+										onClick={() =>
+											selectAnchor(
+												{
+													kind: "stop",
+													id: row.id,
+													slot: row.mapSource.slot,
+													label: row.name,
+													coordinates: row.coordinates,
+												},
+												{ stopId: row.id, pan: true },
+											)
+										}
+									>
 										{index + 1}.{" "}
 										{row.mapSource.slot ? `[${row.mapSource.slot}] ` : ""}
 										{row.name}
 										{row.wardName ? ` · ${row.wardName}` : ""}
-									</span>
+									</button>
 									<span className="study-actions">
 										<button
 											type="button"

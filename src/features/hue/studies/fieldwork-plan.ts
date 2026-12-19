@@ -12,6 +12,7 @@
 
 import type { Locale } from "../../../lib/i18n/locale";
 import { type Industry, isIndustry } from "../competition";
+import { parseCoordinates } from "../coordinates";
 import {
 	type HueRoute,
 	type HueRouteBody,
@@ -25,6 +26,7 @@ import type { Data, Selection } from "../model";
 import {
 	type Coordinates,
 	coordinatesOf,
+	distanceKm,
 	kindLabel,
 	pointProperties,
 } from "../points";
@@ -658,6 +660,10 @@ export type CompareFieldworkHandoff = {
 	industry: Industry;
 	radiusKm: number;
 	sites: CompareHandoffSite[];
+	/** Non-private recommended first stop slot from Compare when a clear leader exists. */
+	preferredSlot?: CompareSiteSlot;
+	/** Validated site id (`poiId` or `customStopId`) matching `sites`. */
+	preferredSiteId?: string;
 };
 
 export type FieldworkHandoffInput = {
@@ -666,6 +672,17 @@ export type FieldworkHandoffInput = {
 	radiusKm?: number;
 	wards?: readonly string[];
 	createdAt?: string;
+	preferredSlot?: CompareSiteSlot;
+	preferredSiteId?: string;
+};
+
+export type CompareUrlFallback = {
+	industry: Industry;
+	radiusKm: number;
+	wards: string[];
+	sites: CompareHandoffSite[];
+	rejectedCount: number;
+	preferredSlot?: CompareSiteSlot;
 };
 
 type StorageLike = {
@@ -765,13 +782,232 @@ export function sanitizeFieldworkHandoff(
 			: 0.5;
 	const createdAt = trimmed(raw.createdAt, 40) || new Date().toISOString();
 
+	const candidateSlot = storedSlot(raw.preferredSlot);
+	const preferredSlot =
+		candidateSlot && sites.some((site) => site.slot === candidateSlot)
+			? candidateSlot
+			: undefined;
+
+	const candidateSiteId = trimmed(raw.preferredSiteId, maxIdLength);
+	const validSiteIds = new Set<string>();
+	for (const site of sites) {
+		if (site.poiId) validSiteIds.add(site.poiId);
+		validSiteIds.add(customStopId(site.slot, site.coordinates));
+	}
+	const preferredSiteId =
+		candidateSiteId && validSiteIds.has(candidateSiteId)
+			? candidateSiteId
+			: undefined;
+
 	return {
 		version: 1,
 		createdAt,
 		industry,
 		radiusKm: radiusRaw,
 		sites,
+		...(preferredSlot ? { preferredSlot } : {}),
+		...(preferredSiteId ? { preferredSiteId } : {}),
 	};
+}
+
+const SAME_COORD_DEG = 1e-6;
+
+function coordsWithinTolerance(
+	a: Coordinates,
+	b: Coordinates,
+	deg = SAME_COORD_DEG,
+): boolean {
+	return Math.abs(a.lon - b.lon) <= deg && Math.abs(a.lat - b.lat) <= deg;
+}
+
+function findExactPoiMatch(
+	data: Data | undefined,
+	center: Coordinates,
+): { id: string; name: string; ward: string; wardName: string } | null {
+	if (!data?.pois?.features?.length) return null;
+	const names = wardNames(data);
+	let best: {
+		id: string;
+		name: string;
+		ward: string;
+		wardName: string;
+		dist: number;
+	} | null = null;
+	for (const feature of data.pois.features) {
+		const coords = coordinatesOf(feature);
+		if (!coords) continue;
+		const dist = distanceKm(center, coords);
+		if (dist > 0.005) continue;
+		const props = pointProperties(feature);
+		if (!props.id) continue;
+		if (!best || dist < best.dist) {
+			best = {
+				id: props.id,
+				name: props.name || props.id,
+				ward: props.ward,
+				wardName: names.get(props.ward) ?? props.ward,
+				dist,
+			};
+		}
+	}
+	return best
+		? { id: best.id, name: best.name, ward: best.ward, wardName: best.wardName }
+		: null;
+}
+
+const allowedCompareUrlParams = new Set([
+	"from",
+	"industry",
+	"radius",
+	"ward",
+	"survey",
+	"prefer",
+]);
+
+/**
+ * Parses clean-session Compare URL parameters into a read-only recovery preview
+ * when storage handoff is absent. Strictly allowlists public params (`from`,
+ * `industry`, `radius`, `ward`, `survey`, `prefer`) so private financial values
+ * can never enter via URL. Does NOT touch storage or auto-create stops.
+ */
+export function parseCompareUrlFallback(
+	search: string,
+	data?: Data,
+): CompareUrlFallback | null {
+	const rawParams = new URLSearchParams(
+		search.startsWith("?") ? search.slice(1) : search,
+	);
+	const params = new URLSearchParams();
+	for (const [key, value] of rawParams.entries()) {
+		if (allowedCompareUrlParams.has(key) && !params.has(key)) {
+			params.set(key, value);
+		}
+	}
+	if (params.get("from") !== "compare") return null;
+
+	const industryRaw = trimmed(params.get("industry"), 32);
+	const industry: Industry = isIndustry(industryRaw) ? industryRaw : "cafe";
+
+	const radiusStr = params.get("radius");
+	const radiusParsed = radiusStr !== null ? Number(radiusStr) : Number.NaN;
+	const radiusKm =
+		Number.isFinite(radiusParsed) && radiusParsed >= 0.05 && radiusParsed <= 50
+			? radiusParsed
+			: 0.5;
+
+	const wards = [
+		...new Set(
+			(params.get("ward") ?? "")
+				.split(",")
+				.map((code) => code.trim())
+				.filter((code) => /^\d{5}$/.test(code)),
+		),
+	].slice(0, 3);
+
+	const surveyRaw = params.get("survey") ?? "";
+	const tokens = surveyRaw
+		.split(";")
+		.map((part) => part.trim())
+		.filter(Boolean);
+
+	const sites: CompareHandoffSite[] = [];
+	let rejectedCount = 0;
+
+	for (const token of tokens) {
+		const parsed = parseCoordinates(token);
+		if (!parsed) {
+			rejectedCount += 1;
+			continue;
+		}
+		const [lon, lat] = parsed;
+		if (
+			!Number.isFinite(lon) ||
+			!Number.isFinite(lat) ||
+			!hueRouteInsideCity([lon, lat])
+		) {
+			rejectedCount += 1;
+			continue;
+		}
+		const coords: Coordinates = { lon, lat };
+		if (
+			sites.some((existing) =>
+				coordsWithinTolerance(existing.coordinates, coords),
+			)
+		) {
+			continue;
+		}
+		const slot = compareSiteSlots[sites.length];
+		if (!slot) break;
+		const exactPoi = findExactPoiMatch(data, coords);
+		sites.push({
+			slot,
+			poiId: exactPoi?.id ?? null,
+			...(exactPoi?.name ? { name: exactPoi.name } : {}),
+			coordinates: coords,
+			...(exactPoi?.ward ? { ward: exactPoi.ward } : {}),
+			...(exactPoi?.wardName ? { wardName: exactPoi.wardName } : {}),
+		});
+	}
+
+	if (!sites.length && rejectedCount === 0) return null;
+
+	const preferRaw = params.get("prefer")?.trim() ?? "";
+	const preferredSlot =
+		/^[ABC]$/.test(preferRaw) && sites.some((site) => site.slot === preferRaw)
+			? (preferRaw as CompareSiteSlot)
+			: undefined;
+
+	return {
+		industry,
+		radiusKm,
+		wards,
+		sites,
+		rejectedCount,
+		...(preferredSlot ? { preferredSlot } : {}),
+	};
+}
+
+/** Converts a clean-session URL recovery preview into a sanitized handoff object. */
+export function urlFallbackToHandoff(
+	fallback: CompareUrlFallback,
+	checklist?: string[],
+): CompareFieldworkHandoff | null {
+	if (!fallback.sites.length) return null;
+	const sites = checklist?.length
+		? fallback.sites.map((site) => ({ ...site, checklist }))
+		: fallback.sites;
+	return sanitizeFieldworkHandoff({
+		industry: fallback.industry,
+		radiusKm: fallback.radiusKm,
+		sites,
+		preferredSlot: fallback.preferredSlot,
+	});
+}
+
+/** True when every valid site in a URL fallback already exists in the stop list (by ID or ≤ 1e-6 deg). */
+export function areFallbackSitesInPlan(
+	stops: readonly FieldStop[],
+	rows: readonly FieldPlanRow[],
+	fallback: CompareUrlFallback,
+): boolean {
+	if (!fallback.sites.length) return true;
+	const existingIds = new Set(stops.map((stop) => stop.id));
+	const existingCoords: Coordinates[] = [];
+	for (const row of rows) existingCoords.push(row.coordinates);
+	for (const stop of stops) {
+		if (stop.mapAttributes?.coordinates) {
+			existingCoords.push(stop.mapAttributes.coordinates);
+		}
+	}
+	return fallback.sites.every((site) => {
+		const idMatch =
+			(site.poiId ? existingIds.has(site.poiId) : false) ||
+			existingIds.has(customStopId(site.slot, site.coordinates));
+		if (idMatch) return true;
+		return existingCoords.some((coord) =>
+			coordsWithinTolerance(coord, site.coordinates),
+		);
+	});
 }
 
 /**
@@ -901,9 +1137,10 @@ export function mergeCompareHandoffStops(
  * Builds the `/hue/fieldwork` handoff URL from Compare.
  *
  * STRICT PRIVACY: ONLY public spatial parameters (`from`, `industry`, `radius`,
- * `ward`, `survey`) are ever serialized to the query string. Private financial
- * numbers (`rent`, `fitOut`, `payroll`, `utilities`, `operations`, `price`,
- * `variableCost`, `days`, `orders`, etc.) are NEVER placed in the URL.
+ * `ward`, `survey`, optional `prefer` slot letter) are ever serialized to the
+ * query string. Private financial numbers (`rent`, `fitOut`, `payroll`,
+ * `utilities`, `operations`, `price`, `variableCost`, `days`, `orders`, etc.)
+ * and scores are NEVER placed in the URL.
  */
 export function buildFieldworkHandoffHref(
 	input: FieldworkHandoffInput,
@@ -949,6 +1186,18 @@ export function buildFieldworkHandoffHref(
 	}
 	if (surveyPairs.length) {
 		params.set("survey", surveyPairs.join(";"));
+	}
+
+	const preferredSlot = storedSlot(input.preferredSlot);
+	if (
+		preferredSlot &&
+		/^[ABC]$/.test(preferredSlot) &&
+		input.sites.some(
+			(site) =>
+				site.slot === preferredSlot && validCoordinates(site.coordinates),
+		)
+	) {
+		params.set("prefer", preferredSlot);
 	}
 
 	return `${path}?${params.toString()}`;

@@ -239,6 +239,196 @@ function firstCoord(feature: GeoJSON.Feature): [number, number] | null {
 	return null;
 }
 
+export type FieldAnchorSelection = {
+	kind: "center" | "stop" | "merged";
+	id: string;
+	slot?: string;
+	stopId?: string;
+	stopIndex?: number;
+	label: string;
+	coordinates: Coordinates;
+};
+
+export type FieldworkMarkerGroup = {
+	key: string;
+	kind: "center" | "stop" | "merged";
+	badge: string;
+	ariaLabel: string;
+	tooltip: string;
+	anchor: FieldAnchorSelection;
+	isTarget: boolean;
+	isActive: boolean;
+	centerIndices: number[];
+	stopIds: string[];
+};
+
+export const FIELDWORK_MARKER_MERGE_KM = 0.002;
+export const FIELDWORK_MARKER_STOP_EVENTS = [
+	"click",
+	"mousedown",
+	"dblclick",
+	"pointerdown",
+] as const;
+
+/**
+ * Groups colocated A/B/C centers and numbered fieldwork stops strictly by
+ * source coordinates (<= 2 m), never pixel positions.
+ */
+export function buildFieldworkMarkerGroups(params: {
+	centers: readonly Coordinates[];
+	stops: readonly FieldPlanRow[];
+	targetStopId?: string | null;
+	activeAnchorId?: string | null;
+	locale: Locale;
+}): FieldworkMarkerGroup[] {
+	const {
+		centers,
+		stops,
+		targetStopId = null,
+		activeAnchorId = null,
+		locale,
+	} = params;
+	const vi = locale === "vi";
+
+	type RawCluster = {
+		coordinates: Coordinates;
+		centers: Array<{ index: number; letter: string; coords: Coordinates }>;
+		stops: Array<{ index: number; row: FieldPlanRow }>;
+	};
+	const clusters: RawCluster[] = [];
+
+	const attachToCluster = (coords: Coordinates): RawCluster => {
+		const found = clusters.find(
+			(cluster) =>
+				distanceKm(cluster.coordinates, coords) <= FIELDWORK_MARKER_MERGE_KM,
+		);
+		if (found) return found;
+		const created: RawCluster = { coordinates: coords, centers: [], stops: [] };
+		clusters.push(created);
+		return created;
+	};
+
+	centers.forEach((coords, index) => {
+		const letter = PIN_LETTERS[index] ?? String(index + 1);
+		attachToCluster(coords).centers.push({ index, letter, coords });
+	});
+
+	stops.forEach((row, index) => {
+		const cluster = attachToCluster(row.coordinates);
+		if (cluster.stops.length === 0) {
+			// Prefer the exact stop source coordinate when merging a center and stop.
+			cluster.coordinates = row.coordinates;
+		}
+		cluster.stops.push({ index, row });
+	});
+
+	return clusters.map((cluster) => {
+		const hasCenters = cluster.centers.length > 0;
+		const hasStops = cluster.stops.length > 0;
+		const primaryStop = cluster.stops[0];
+		const primaryCenter = cluster.centers[0];
+		const coords = cluster.coordinates;
+		const coordLabel = formatPointDD(coords);
+
+		const centerBadges = cluster.centers.map((c) => c.letter);
+		const stopBadges = cluster.stops.map((s) => String(s.index + 1));
+		const badge = [...centerBadges, ...stopBadges].join("·");
+
+		const kind: "center" | "stop" | "merged" =
+			hasCenters && hasStops
+				? "merged"
+				: hasStops
+					? cluster.stops.length > 1
+						? "merged"
+						: "stop"
+					: cluster.centers.length > 1
+						? "merged"
+						: "center";
+
+		const stopIdList = cluster.stops.map((s) => s.row.id);
+		const centerIdList = cluster.centers.map((c) => `center:${c.index}`);
+		const isTarget = Boolean(targetStopId && stopIdList.includes(targetStopId));
+		const isActive = Boolean(
+			activeAnchorId &&
+				(stopIdList.includes(activeAnchorId) ||
+					centerIdList.includes(activeAnchorId)),
+		);
+
+		const primaryId = primaryStop
+			? primaryStop.row.id
+			: `center:${primaryCenter?.index ?? 0}`;
+		const primarySlot =
+			primaryStop?.row.mapSource.slot ?? primaryCenter?.letter;
+		const primaryLabel = primaryStop
+			? primaryStop.row.name
+			: vi
+				? `Điểm ${primaryCenter?.letter ?? ""}`
+				: `Site ${primaryCenter?.letter ?? ""}`;
+
+		const ariaParts: string[] = [];
+		if (hasCenters) {
+			ariaParts.push(
+				vi
+					? `Điểm ${centerBadges.join("/")}`
+					: `Site ${centerBadges.join("/")}`,
+			);
+		}
+		if (hasStops) {
+			ariaParts.push(
+				vi ? `Dừng ${stopBadges.join("/")}` : `Stop ${stopBadges.join("/")}`,
+			);
+		}
+		const nameText = cluster.stops.map((s) => s.row.name).join(" / ");
+		const ariaLabel = nameText
+			? `${ariaParts.join(" · ")}: ${nameText} · ${coordLabel}`
+			: `${ariaParts.join(" · ")} · ${coordLabel}`;
+		const tooltip = nameText
+			? `${badge} · ${nameText}`
+			: `${ariaParts.join(" · ")}`;
+
+		return {
+			key: [...centerIdList, ...stopIdList].join("|"),
+			kind,
+			badge,
+			ariaLabel,
+			tooltip,
+			anchor: {
+				kind,
+				id: primaryId,
+				...(primarySlot ? { slot: primarySlot } : {}),
+				...(primaryStop
+					? { stopId: primaryStop.row.id, stopIndex: primaryStop.index }
+					: {}),
+				label: primaryLabel,
+				coordinates: { lat: coords.lat, lon: coords.lon },
+			},
+			isTarget,
+			isActive,
+			centerIndices: cluster.centers.map((c) => c.index),
+			stopIds: stopIdList,
+		};
+	});
+}
+
+/** Accessible `<button type="button">` markup for A/B/C, stop, and merged pins. */
+export function renderFieldworkMarkerButtonHtml(
+	group: FieldworkMarkerGroup,
+): string {
+	const classes = [
+		"fieldwork-marker-btn",
+		group.kind === "center" ? "study-pin" : "fieldwork-stop-pin",
+		group.kind === "merged" ? "is-merged" : "",
+		group.isTarget ? "is-target" : "",
+		group.isActive ? "is-active" : "",
+	]
+		.filter(Boolean)
+		.join(" ");
+	const label = escapeHtml(group.ariaLabel);
+	const badge = escapeHtml(group.badge);
+	const pressed = group.isActive ? "true" : "false";
+	return `<button type="button" class="${classes}" aria-label="${label}" aria-pressed="${pressed}">${badge}</button>`;
+}
+
 export type LeafletFieldworkMapProps = {
 	locale: Locale;
 	data: Data;
@@ -250,8 +440,10 @@ export type LeafletFieldworkMapProps = {
 	zoom?: number;
 	stops?: readonly FieldPlanRow[];
 	targetStopId?: string | null;
+	activeAnchorId?: string | null;
 	selection: Selection | null;
 	onSelect: (selection: Selection | null) => void;
+	onSelectAnchor?: (anchor: FieldAnchorSelection) => void;
 	route?: HueRoute | null;
 	fieldPin: Coordinates;
 	onFieldPinChange: (point: Coordinates) => void;
@@ -272,8 +464,10 @@ export function LeafletFieldworkMap({
 	zoom = 14,
 	stops = [],
 	targetStopId = null,
+	activeAnchorId = null,
 	selection,
 	onSelect,
+	onSelectAnchor,
 	route = null,
 	fieldPin,
 	onFieldPinChange,
@@ -307,8 +501,18 @@ export function LeafletFieldworkMap({
 		center: focus ? [focus.lat, focus.lon] : DEFAULT_CENTER,
 		zoom,
 	});
-	const callbacksRef = useRef({ onSelect, onFieldPinChange, onGpsChange });
-	callbacksRef.current = { onSelect, onFieldPinChange, onGpsChange };
+	const callbacksRef = useRef({
+		onSelect,
+		onSelectAnchor,
+		onFieldPinChange,
+		onGpsChange,
+	});
+	callbacksRef.current = {
+		onSelect,
+		onSelectAnchor,
+		onFieldPinChange,
+		onGpsChange,
+	};
 
 	// Pre-filter roads into corridor highlight segments + local/major network for fast Canvas rendering.
 	const roadSlices = useMemo(() => {
@@ -737,7 +941,7 @@ export function LeafletFieldworkMap({
 		}
 
 		const scanMeters = Math.max(0, (radiusKm ?? 0) * 1000);
-		centers.forEach((center, index) => {
+		centers.forEach((center) => {
 			if (scanMeters > 0) {
 				L.circle([center.lat, center.lon], {
 					renderer,
@@ -750,42 +954,99 @@ export function LeafletFieldworkMap({
 					interactive: false,
 				}).addTo(group);
 			}
-			const letter = PIN_LETTERS[index] ?? String(index + 1);
-			L.marker([center.lat, center.lon], {
-				interactive: false,
-				zIndexOffset: 400,
-				icon: L.divIcon({
-					className: "fieldwork-leaflet-pin-wrap",
-					html: `<span class="study-pin">${letter}</span>`,
-					iconSize: [32, 32],
-					iconAnchor: [16, 16],
-				}),
-			}).addTo(group);
 		});
 
-		stops.forEach((row, index) => {
-			const isTarget = row.id === targetStopId;
-			const marker = L.marker([row.coordinates.lat, row.coordinates.lon], {
-				zIndexOffset: isTarget ? 750 : 650,
-				icon: L.divIcon({
-					className: "fieldwork-stop-pin-wrap",
-					html: `<span class="fieldwork-stop-pin${isTarget ? " is-target" : ""}">${index + 1}</span>`,
-					iconSize: [28, 28],
-					iconAnchor: [14, 14],
-				}),
-			});
-			marker.bindTooltip(escapeHtml(`${index + 1}. ${row.name}`), {
+		const markerGroups = buildFieldworkMarkerGroups({
+			centers,
+			stops,
+			targetStopId,
+			activeAnchorId,
+			locale,
+		});
+
+		markerGroups.forEach((markerGroup) => {
+			const isMerged = markerGroup.kind === "merged";
+			const size: [number, number] = isMerged
+				? [Math.max(40, markerGroup.badge.length * 9 + 14), 32]
+				: markerGroup.kind === "center"
+					? [32, 32]
+					: [28, 28];
+			const zIndexOffset = markerGroup.isActive
+				? 820
+				: markerGroup.isTarget
+					? 760
+					: markerGroup.kind === "merged"
+						? 700
+						: markerGroup.kind === "stop"
+							? 650
+							: 420;
+			const marker = L.marker(
+				[
+					markerGroup.anchor.coordinates.lat,
+					markerGroup.anchor.coordinates.lon,
+				],
+				{
+					interactive: true,
+					keyboard: false,
+					zIndexOffset,
+					icon: L.divIcon({
+						className:
+							markerGroup.kind === "center"
+								? "fieldwork-leaflet-pin-wrap"
+								: "fieldwork-stop-pin-wrap",
+						html: renderFieldworkMarkerButtonHtml(markerGroup),
+						iconSize: size,
+						iconAnchor: [size[0] / 2, size[1] / 2],
+					}),
+				},
+			);
+			marker.bindTooltip(escapeHtml(markerGroup.tooltip), {
 				direction: "top",
-				offset: [0, -14],
+				offset: [0, -Math.round(size[1] / 2)],
 			});
-			marker.on("click", (event: LeafletNS.LeafletMouseEvent) => {
-				L.DomEvent.stopPropagation(event);
-				callbacksRef.current.onFieldPinChange({
-					lat: row.coordinates.lat,
-					lon: row.coordinates.lon,
+			const selectMarkerGroup = () => {
+				if (callbacksRef.current.onSelectAnchor) {
+					callbacksRef.current.onSelectAnchor(markerGroup.anchor);
+				} else {
+					callbacksRef.current.onFieldPinChange({
+						lat: markerGroup.anchor.coordinates.lat,
+						lon: markerGroup.anchor.coordinates.lon,
+					});
+				}
+			};
+			for (const eventName of FIELDWORK_MARKER_STOP_EVENTS) {
+				marker.on(eventName, (event: LeafletNS.LeafletEvent) => {
+					L.DomEvent.stopPropagation(event);
+					if (eventName === "click") selectMarkerGroup();
 				});
-			});
+			}
 			marker.addTo(group);
+			const element = marker.getElement();
+			if (element) {
+				L.DomEvent.disableClickPropagation(element);
+				for (const domEvent of FIELDWORK_MARKER_STOP_EVENTS) {
+					element.addEventListener(domEvent, (event) => {
+						event.stopPropagation();
+					});
+				}
+				const button = element.querySelector<HTMLButtonElement>(
+					"button.fieldwork-marker-btn",
+				);
+				if (button) {
+					button.addEventListener("click", (event) => {
+						event.preventDefault();
+						event.stopPropagation();
+						selectMarkerGroup();
+					});
+					button.addEventListener("keydown", (event) => {
+						if (event.key === "Enter" || event.key === " ") {
+							event.preventDefault();
+							event.stopPropagation();
+							selectMarkerGroup();
+						}
+					});
+				}
+			}
 		});
 	}, [
 		mapReady,
@@ -794,6 +1055,8 @@ export function LeafletFieldworkMap({
 		radiusKm,
 		stops,
 		targetStopId,
+		activeAnchorId,
+		locale,
 	]);
 
 	// Sync active route polyline: solid road line vs dashed straight-line fallback.

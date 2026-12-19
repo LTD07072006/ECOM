@@ -4,16 +4,20 @@ import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
+	buildFieldworkMarkerGroups,
 	buildGoogleMapsDirectionsUrl,
 	buildGoogleMapsPlaceUrl,
+	FIELDWORK_MARKER_STOP_EVENTS,
 	formatUtm48N,
 	LEAFLET_TILE_ERROR_THRESHOLD,
 	LeafletFieldworkMap,
 	mapGeolocationError,
 	nextLeafletBasemap,
 	nudgeCoordinates,
+	renderFieldworkMarkerButtonHtml,
 } from "../../src/features/hue/engines/LeafletFieldworkMap";
 import type { Data } from "../../src/features/hue/model";
+import type { FieldPlanRow } from "../../src/features/hue/studies/fieldwork-plan";
 import { Fieldwork } from "../../src/features/hue/studies/Fieldwork";
 import type { StudyProps } from "../../src/features/hue/studies/study";
 
@@ -209,5 +213,141 @@ describe("SSR safety and zero Google billing wiring on /hue/fieldwork", () => {
 			expect(text).not.toContain("google-maps");
 			expect(text).not.toContain("maps.googleapis.com/maps/api/js");
 		}
+	});
+});
+
+describe("P0.2 · merged A/B + stop markers, keyboard accessibility, and propagation guards", () => {
+	const makeRow = (
+		id: string,
+		name: string,
+		slot: "A" | "B" | "C",
+		coordinates: { lat: number; lon: number },
+	): FieldPlanRow => ({
+		dataset: "pois",
+		id,
+		access: false,
+		parking: false,
+		delivery: "",
+		rent: "",
+		frontage: null,
+		footfall: { morning: null, midday: null, evening: null },
+		notes: "",
+		name,
+		kind: "cafe",
+		ward: "19789",
+		wardName: "Thuận Hóa",
+		coordinates,
+		isCustom: false,
+		mapSource: {
+			source: "map",
+			slot,
+			poiId: id,
+			name,
+			coordinates,
+		},
+		fieldSource: {
+			source: "field",
+			approachDirection: "",
+			surveyedAt: "",
+			floodStatus: "",
+		},
+	});
+
+	test("groups colocated centers and stops by source coordinates (<= 2 m) into A·1 and B·2 merged pins", () => {
+		const siteA = { lat: 16.46419, lon: 107.57525 };
+		const siteB = { lat: 16.4695754, lon: 107.5983449 };
+		const siteBFar = { lat: 16.46962, lon: 107.5983449 }; // ~5 m away -> separate
+
+		const groups = buildFieldworkMarkerGroups({
+			centers: [siteA, siteB],
+			stops: [
+				makeRow("node/a", "Cà phê Chân Cầu", "A", {
+					lat: 16.4641905,
+					lon: 107.5752502,
+				}),
+				makeRow("node/b", "Cà phê Mọt", "B", siteB),
+			],
+			targetStopId: "node/b",
+			activeAnchorId: "node/b",
+			locale: "vi",
+		});
+
+		expect(groups).toHaveLength(2);
+		expect(groups[0]?.kind).toBe("merged");
+		expect(groups[0]?.badge).toBe("A·1");
+		expect(groups[0]?.anchor.coordinates).toEqual({
+			lat: 16.4641905,
+			lon: 107.5752502,
+		});
+		expect(groups[0]?.ariaLabel).toContain("Điểm A");
+		expect(groups[0]?.ariaLabel).toContain("Dừng 1");
+		expect(groups[0]?.ariaLabel).toContain("Cà phê Chân Cầu");
+
+		expect(groups[1]?.kind).toBe("merged");
+		expect(groups[1]?.badge).toBe("B·2");
+		expect(groups[1]?.isTarget).toBe(true);
+		expect(groups[1]?.isActive).toBe(true);
+		expect(groups[1]?.anchor.coordinates).toEqual(siteB);
+
+		const groupB = groups[1];
+		if (!groupB) throw new Error("expected merged group B");
+		const html = renderFieldworkMarkerButtonHtml(groupB);
+		expect(html).toContain('<button type="button"');
+		expect(html).toContain("is-merged");
+		expect(html).toContain("is-target");
+		expect(html).toContain("is-active");
+		expect(html).toContain('aria-pressed="true"');
+		expect(html).toContain("B·2");
+
+		// Points > 2 m apart stay separate standalone markers
+		const separate = buildFieldworkMarkerGroups({
+			centers: [siteB],
+			stops: [makeRow("node/far", "Điểm xa hơn 2m", "A", siteBFar)],
+			locale: "en",
+		});
+		expect(separate).toHaveLength(2);
+		expect(separate[0]?.kind).toBe("center");
+		expect(separate[0]?.badge).toBe("A");
+		expect(separate[1]?.kind).toBe("stop");
+		expect(separate[1]?.badge).toBe("1");
+		const sepCenter = separate[0];
+		if (!sepCenter) throw new Error("expected separate center");
+		expect(renderFieldworkMarkerButtonHtml(sepCenter)).toContain(
+			'<button type="button"',
+		);
+	});
+
+	test("stops mouse and pointer propagation, wires keyboard handlers, styles .is-active, and uses WGS84 nudge in Fieldwork.tsx", () => {
+		expect(FIELDWORK_MARKER_STOP_EVENTS).toEqual([
+			"click",
+			"mousedown",
+			"dblclick",
+			"pointerdown",
+		]);
+		const leafletSource = readFileSync(
+			join(root, "src/features/hue/engines/LeafletFieldworkMap.tsx"),
+			"utf8",
+		);
+		expect(leafletSource).toContain("L.DomEvent.disableClickPropagation");
+		expect(leafletSource).toContain("L.DomEvent.stopPropagation");
+		expect(leafletSource).toContain(
+			'event.key === "Enter" || event.key === " "',
+		);
+
+		const cssSource = readFileSync(
+			join(root, "src/features/hue/studies/fieldwork.css"),
+			"utf8",
+		);
+		expect(cssSource).toContain(".is-active");
+
+		const fieldworkSource = readFileSync(
+			join(root, "src/features/hue/studies/Fieldwork.tsx"),
+			"utf8",
+		);
+		expect(fieldworkSource).toContain('from "../coordinates"');
+		expect(fieldworkSource).toContain("Hoàn tác dịch chuyển");
+		expect(fieldworkSource).toContain("Về tọa độ gốc");
+		expect(fieldworkSource).toContain("Gợi ý khảo sát");
+		expect(fieldworkSource).toContain("Các điểm này đã có trong phiếu");
 	});
 });

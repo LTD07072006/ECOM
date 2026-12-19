@@ -115,6 +115,7 @@ import type { WemapMap } from "../wemap-map";
 import "./compare.css";
 import {
 	buildFieldworkHandoffHref,
+	customStopId,
 	defaultSiteChecklist,
 	saveFieldworkHandoff,
 } from "./fieldwork-plan";
@@ -1092,18 +1093,22 @@ function finitePoint(point: Coordinates): boolean {
 }
 
 /**
- * Matches a site coordinate to an explicit known same-industry POI ONLY when
- * sitting directly on it (≤ 5 m). Free pins away from a POI return null and
- * NEVER auto-exclude the nearest competitor.
+ * Matches a site coordinate to ANY published POI sitting directly on it (≤ 5 m),
+ * without filtering by `industry`. Switching Cafe -> Restaurant therefore keeps
+ * the real site name (e.g. "Cà phê Chân Cầu", "Mọt") instead of falling back to
+ * "Điểm A/B". Competitor-role checks use `matchesIndustry(source.feature, industry)`.
  */
-function findExactAnchorPoi(
+export function findExactSitePoi(
 	data: Data,
 	center: Coordinates,
-	industry: Industry,
-): { id: string; name: string } | null {
-	let best: { id: string; name: string; dist: number } | null = null;
+): { id: string; name: string; feature: GeoJSON.Feature } | null {
+	let best: {
+		id: string;
+		name: string;
+		feature: GeoJSON.Feature;
+		dist: number;
+	} | null = null;
 	for (const feature of data.pois?.features ?? []) {
-		if (!matchesIndustry(feature, industry)) continue;
 		const coords = coordinatesOf(feature);
 		if (!coords) continue;
 		const dist = distanceKm(center, coords);
@@ -1111,10 +1116,15 @@ function findExactAnchorPoi(
 		const props = pointProperties(feature);
 		if (!props.id) continue;
 		if (!best || dist < best.dist) {
-			best = { id: props.id, name: props.name || props.id, dist };
+			best = { id: props.id, name: props.name || props.id, feature, dist };
 		}
 	}
-	return best ? { id: best.id, name: best.name } : null;
+	return best ? { id: best.id, name: best.name, feature: best.feature } : null;
+}
+
+/** Key for opt-in per-POI + industry anchor exclusion (never a numeric slot index). */
+export function anchorExclusionKey(industry: Industry, poiId: string): string {
+	return `${industry}:${poiId}`;
 }
 
 function isDemoCenterPair(sites: readonly Coordinates[]): boolean {
@@ -1248,7 +1258,7 @@ export function Compare({
 	);
 	const [previousSiteC, setPreviousSiteC] = useState<Coordinates | null>(null);
 	const [excludedAnchors, setExcludedAnchors] = useState<
-		Record<number, boolean>
+		Record<string, boolean>
 	>({});
 
 	const effectiveRadiusKm = localRadiusOverride ?? scope.radiusKm;
@@ -1429,27 +1439,51 @@ export function Compare({
 
 	/* ---------------------------------------- anchor POI & unified analysis */
 
+	const sourcePois = useMemo(
+		() => sites.map((site) => findExactSitePoi(data, site)),
+		[data, sites],
+	);
+
 	const matchedAnchors = useMemo(
-		() => sites.map((site) => findExactAnchorPoi(data, site, scope.industry)),
-		[data, sites, scope.industry],
+		() =>
+			sourcePois.map((source) =>
+				source && matchesIndustry(source.feature, scope.industry)
+					? { id: source.id, name: source.name }
+					: null,
+			),
+		[sourcePois, scope.industry],
 	);
 
 	const siteInputs: CompareSiteInput[] = useMemo(
 		() =>
 			sites.map((center, index) => {
 				const letter = letters[index] ?? "A";
+				const sourcePoi = sourcePois[index];
 				const anchor = matchedAnchors[index];
-				const excludeActive = Boolean(anchor && excludedAnchors[index]);
+				const excludeKey = anchor
+					? anchorExclusionKey(scope.industry, anchor.id)
+					: null;
+				const excludeActive = Boolean(
+					excludeKey && excludedAnchors[excludeKey],
+				);
 				return {
 					letter,
-					name: anchor?.name || `${text.site} ${letter}`,
+					name: sourcePoi?.name || `${text.site} ${letter}`,
 					lon: center.lon,
 					lat: center.lat,
 					anchorId: excludeActive && anchor ? anchor.id : undefined,
 					finance: financeSummaries[index] ?? null,
 				};
 			}),
-		[sites, matchedAnchors, excludedAnchors, financeSummaries, text.site],
+		[
+			sites,
+			sourcePois,
+			matchedAnchors,
+			excludedAnchors,
+			scope.industry,
+			financeSummaries,
+			text.site,
+		],
 	);
 
 	/**
@@ -1552,8 +1586,13 @@ export function Compare({
 				return;
 			}
 			const anchor = matchedAnchors[idx];
+			const excludeKey = anchor
+				? anchorExclusionKey(scope.industry, anchor.id)
+				: null;
 			const excludeIds =
-				anchor && excludedAnchors[idx] ? [anchor.id] : undefined;
+				anchor && excludeKey && excludedAnchors[excludeKey]
+					? [anchor.id]
+					: undefined;
 			map[idx] = countFeaturesInIsochrone(
 				{
 					pois: data.pois,
@@ -1834,13 +1873,25 @@ export function Compare({
 
 	const fieldworkPayload = useMemo(() => {
 		const checklist = defaultSiteChecklist(locale);
+		const leader =
+			analysis.verdict.state === "lead" ? analysis.verdict.leader : null;
+		const leaderSite = leader
+			? analysis.sites.find((site) => site.index === leader.index)
+			: null;
+		const preferredSlot = leader?.letter;
+		const preferredSiteId = leaderSite
+			? (sourcePois[leaderSite.index]?.id ??
+				customStopId(leaderSite.letter, leaderSite.coords))
+			: undefined;
 		return {
 			industry: scope.industry,
 			radiusKm: effectiveRadiusKm,
 			wards: scope.wards,
+			...(preferredSlot ? { preferredSlot } : {}),
+			...(preferredSiteId ? { preferredSiteId } : {}),
 			sites: analysis.sites.map((site) => ({
 				slot: site.letter,
-				poiId: matchedAnchors[site.index]?.id ?? null,
+				poiId: sourcePois[site.index]?.id ?? null,
 				name: site.name,
 				coordinates: site.coords,
 				ward: site.scoreResult.ward || undefined,
@@ -1854,7 +1905,8 @@ export function Compare({
 		effectiveRadiusKm,
 		scope.wards,
 		analysis.sites,
-		matchedAnchors,
+		analysis.verdict,
+		sourcePois,
 	]);
 
 	const fieldworkHref = useMemo(
@@ -2488,13 +2540,21 @@ export function Compare({
 												<label className="study-compare-check study-compare-anchor-check">
 													<input
 														type="checkbox"
-														checked={Boolean(excludedAnchors[index])}
-														onChange={(event) =>
+														checked={Boolean(
+															excludedAnchors[
+																anchorExclusionKey(scope.industry, anchor.id)
+															],
+														)}
+														onChange={(event) => {
+															const key = anchorExclusionKey(
+																scope.industry,
+																anchor.id,
+															);
 															setExcludedAnchors((prev) => ({
 																...prev,
-																[index]: event.target.checked,
-															}))
-														}
+																[key]: event.target.checked,
+															}));
+														}}
 													/>
 													<span>
 														{fill(text.whyAnchorToggle, {
