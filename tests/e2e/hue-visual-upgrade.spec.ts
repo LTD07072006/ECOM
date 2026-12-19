@@ -42,6 +42,25 @@ const layers = [
 	"Công ty và cơ sở",
 ] as const;
 
+const populationLayer = "Tô màu theo dân số hồ sơ";
+
+async function expectDefaultLayerSwitches(page: Page) {
+	const toggles = page
+		.locator("details:has(#hue-layers-heading) .hue-toggles")
+		.first();
+	for (const layer of layers) {
+		const checkbox = toggles.getByRole("checkbox", {
+			name: layer,
+			exact: true,
+		});
+		if (layer === populationLayer) {
+			await expect(checkbox).not.toBeChecked();
+		} else {
+			await expect(checkbox).toBeChecked();
+		}
+	}
+}
+
 /** The six tabs of the discovery workspace, in the order the page lists them. */
 const topics = [
 	"Di tích và danh thắng",
@@ -624,14 +643,8 @@ test("Each one-tap chip narrows the drawn points to its own set", async ({
 	await companies.click();
 
 	await page.locator(".hue-rail-fold").click();
-	// §6.3 — no chip may disturb the six layers: they are views, not filters.
-	for (const layer of layers)
-		await expect(
-			page
-				.locator("details:has(#hue-layers-heading) .hue-toggles")
-				.first()
-				.getByRole("checkbox", { name: layer, exact: true }),
-		).toBeChecked();
+	// §6.3 + P0.1 — no chip may disturb the six layer switches (population stays opt-in/off).
+	await expectDefaultLayerSwitches(page);
 
 	await expectClean(page, guard);
 	await context.close();
@@ -667,13 +680,7 @@ test("The basemap switcher offers four modes and switching them keeps the six la
 		);
 		await expect(page.locator(".hue-map canvas")).toHaveCount(1);
 		await page.locator(".hue-rail-fold").click();
-		for (const layer of layers)
-			await expect(
-				page
-					.locator("details:has(#hue-layers-heading) .hue-toggles")
-					.first()
-					.getByRole("checkbox", { name: layer, exact: true }),
-			).toBeChecked();
+		await expectDefaultLayerSwitches(page);
 		await page.locator(".hue-rail-fold").click();
 	}
 	await switcher.locator('input[name="hue-map-mode"][value="light"]').check();
@@ -776,15 +783,9 @@ test("The story tour walks all four stops", async ({ browser }) => {
 	expect(seen).toHaveLength(4);
 	expect(new Set(seen).size, "four distinct frames").toBe(4);
 	await page.locator(".hue-rail-fold").click();
-	// Every frame flies the real board: the canvas and the six layers survive it.
+	// Every frame flies the real board: the canvas and the six layer states survive it.
 	await expect(page.locator(".hue-map canvas")).toHaveCount(1);
-	for (const layer of layers)
-		await expect(
-			page
-				.locator("details:has(#hue-layers-heading) .hue-toggles")
-				.first()
-				.getByRole("checkbox", { name: layer, exact: true }),
-		).toBeChecked();
+	await expectDefaultLayerSwitches(page);
 
 	await page.locator(".hue-story-tour-stop").click();
 	await expect(tour).toHaveAttribute("data-tour-status", "idle");
