@@ -116,6 +116,8 @@ export type StudyPointReadoutProps = {
 	onChange?: (next: Coordinates) => void;
 	/** Initial meter step for the fine-tune nudges (defaults to 20 m). */
 	stepMeters?: number;
+	/** Optional display-only decimal precision for DD readout (copy stays full precision). */
+	displayPrecision?: number;
 	/**
 	 * Compact layout for dense map headers (e.g. `/hue/compare`):
 	 * shows site name, ward, one clean DD N/E line, a direct dot-decimal
@@ -139,6 +141,7 @@ export function StudyPointReadout({
 	place,
 	onChange,
 	stepMeters,
+	displayPrecision,
 	compact = false,
 }: StudyPointReadoutProps) {
 	const t = readoutCopy[locale];
@@ -159,7 +162,9 @@ export function StudyPointReadout({
 
 	const geography = pointGeography(data, point);
 	const ddText = formatPointDD(point);
-	const ddCompactText = formatPointDDCompact(point, 5);
+	const ddCompactText = formatPointDDCompact(point, displayPrecision ?? 5);
+	const ddDisplayText =
+		typeof displayPrecision === "number" ? ddCompactText : ddText;
 	const dotLatLngText = formatPointLatLngDot(point);
 	const dmsText = formatPointDMS(point);
 	const dmsCopyText = formatDms(point.lon, point.lat);
@@ -369,7 +374,9 @@ export function StudyPointReadout({
 				</>
 			) : (
 				<>
-					<span className="study-point-dd">{ddText}</span>
+					<span className="study-point-dd" title={dotLatLngText}>
+						{ddDisplayText}
+					</span>
 					<span className="study-point-dms">{dmsText}</span>
 					<span className="study-point-utm">{utmText}</span>
 					<span className="study-point-wgs84">{wgs84Text}</span>

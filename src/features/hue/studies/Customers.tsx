@@ -36,6 +36,7 @@ import {
 	customerReadout,
 	customerSampleMinimum,
 	customerSources,
+	customerSourceLabel,
 	customersMapData,
 	defaultSources,
 	gapRowLabel,
@@ -44,7 +45,6 @@ import {
 	type SourceToggles,
 	scopedSurveySamples,
 	serviceGaps,
-	sourceLabels,
 } from "./customers-analysis";
 import "./customers.css";
 import { placeDetail } from "./point-readout";
@@ -108,7 +108,14 @@ const copy = {
 			"Chưa có số khách, lưu lượng qua lại hay doanh thu. Mọi con số dưới đây là điểm ghi nhận trong một vòng tròn.",
 		countsHeading: "Đếm điểm trong vòng bán kính theo từng tâm",
 		countsNote:
-			"Bảng này đếm cả bốn nguồn ở trên, không phụ thuộc công tắc. Bản đồ chỉ vẽ các nguồn đang bật, nên số trên bản đồ có thể nhỏ hơn tổng trong bảng.",
+			"Bảng này đếm cả bốn nguồn ở trên, không phụ thuộc công tắc. Mỗi POI chỉ được tính một lần theo thứ tự ưu tiên: cùng ngành trước, rồi phần lưu trú, trường học và di tích/tham quan còn lại (không trùng lặp). Bản đồ chỉ vẽ các nguồn đang bật, nên số trên bản đồ có thể nhỏ hơn tổng trong bảng.",
+		hotelDedupNote: (
+			label: string,
+			industry: string,
+			lodging: string,
+			sum: string,
+		) =>
+			`${label} — kiểm tra khử trùng lưu trú: ${industry} + ${lodging} = ${sum} điểm lưu trú (không trùng ID).`,
 		thCenter: "Tâm",
 		thRadius: "Bán kính",
 		thArea: "Diện tích",
@@ -160,6 +167,7 @@ const copy = {
 			loading: "MapLibre GL · Đang nối OpenFreeMap…",
 			openfreemap: "MapLibre GL · Nền vector OpenFreeMap",
 			fallback: "MapLibre GL · Nền Huế cục bộ (không cần khóa)",
+			unavailable: "Bản đồ WebGL tạm tắt · dữ liệu bảng vẫn sẵn sàng",
 		},
 		isochroneLegend: "Vùng tiếp cận Valhalla (5 · 10 · 15 phút từ tâm A)",
 		isochroneToggleOn: "Đang bật vùng tiếp cận",
@@ -240,7 +248,14 @@ const copy = {
 			"No visitor count, passing traffic or revenue. Every figure below is a recorded point inside one circle.",
 		countsHeading: "Points inside the radius, per centre",
 		countsNote:
-			"This table counts all four sources above, whatever the switches say. The map draws only the sources switched on, so its figure can be smaller than the table's total.",
+			"This table counts all four sources above, whatever the switches say. Each POI is counted once in priority order: same industry first, then remaining lodging, schools, and heritage/attractions (disjoint buckets). The map draws only the sources switched on, so its figure can be smaller than the table's total.",
+		hotelDedupNote: (
+			label: string,
+			industry: string,
+			lodging: string,
+			sum: string,
+		) =>
+			`${label} — lodging deduplication check: ${industry} + ${lodging} = ${sum} lodging points (disjoint IDs).`,
 		thCenter: "Centre",
 		thRadius: "Radius",
 		thArea: "Area",
@@ -292,6 +307,7 @@ const copy = {
 			loading: "MapLibre GL · Connecting OpenFreeMap…",
 			openfreemap: "MapLibre GL · OpenFreeMap vector tiles",
 			fallback: "MapLibre GL · Local Huế fallback (key-free)",
+			unavailable: "WebGL map unavailable · table data remains ready",
 		},
 		isochroneLegend: "Valhalla travel-time catchment (5 · 10 · 15 min from A)",
 		isochroneToggleOn: "Catchment rings on",
@@ -548,6 +564,7 @@ export function Customers({
 					stylePreset="openfreemap"
 					onStyleStatusChange={setBasemapStatus}
 					engineBadge={c.engineBadge[basemapStatus]}
+					fallbackHref="#hue-customers-counts"
 					isochroneGeoJson={activeIsochrone?.geojson ?? null}
 					centers={centers}
 					radiusKm={scope.radiusKm}
@@ -750,7 +767,9 @@ export function Customers({
 										checked={sources[key]}
 										onChange={() => toggle(key)}
 									/>
-									<span>{sourceLabels[key][locale]}</span>
+									<span>
+										{customerSourceLabel(key, scope.industry, locale)}
+									</span>
 								</label>
 							))}
 						</div>
@@ -865,7 +884,7 @@ export function Customers({
 				</section>
 			) : null}
 
-			<section className="study-section">
+			<section id="hue-customers-counts" className="study-section">
 				<h2>{c.countsHeading}</h2>
 				<p className="hue-customers-note">{c.countsNote}</p>
 				<div className="study-table">
@@ -877,7 +896,7 @@ export function Customers({
 								<th scope="col">{c.thArea}</th>
 								{customerSources.map((key) => (
 									<th key={key} scope="col">
-										{sourceLabels[key][locale]}
+										{customerSourceLabel(key, scope.industry, locale)}
 									</th>
 								))}
 								<th scope="col">{c.thTotal}</th>
@@ -906,6 +925,23 @@ export function Customers({
 					</table>
 				</div>
 				{centers.length === 0 ? <p>{c.noCenters}</p> : null}
+				{scope.industry === "hotel" && censuses.length > 0 ? (
+					<div className="hue-customers-note" role="status">
+						{censuses.map((census, index) => (
+							<p key={`${census.center.lon},${census.center.lat}`}>
+								{c.hotelDedupNote(
+									c.centerLabel(index),
+									formatNumber(locale, census.counts.industry),
+									formatNumber(locale, census.counts.lodging),
+									formatNumber(
+										locale,
+										census.counts.industry + census.counts.lodging,
+									),
+								)}
+							</p>
+						))}
+					</div>
+				) : null}
 				{censuses.some((census) => census.sparse) ? (
 					<p className="hue-customers-note" role="status">
 						{c.sparse(competitorSampleMinimum)}

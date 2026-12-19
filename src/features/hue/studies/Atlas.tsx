@@ -124,10 +124,13 @@ const COPY = {
 		wardHeading: "Bảng đơn vị",
 		wardHint:
 			"Bấm tên để định vị trên bản đồ và đưa đơn vị vào phạm vi đang chọn. Cột chỉ tiêu theo đúng chỉ tiêu đang tô màu.",
+		viewingWards: (count: number) => `Đang xem ${count} địa bàn`,
 		columnName: "Đơn vị",
 		columnBank: "Bờ",
 		columnValue: "Chỉ tiêu đang xem",
 		columnRank: "Hạng",
+		columnRankCityWide: "Hạng toàn thành phố",
+		columnRankFiltered: "Hạng (sau lọc)",
 		columnCoverage: "Độ phủ nhóm POI",
 		columnGaps: "Nhóm còn thiếu",
 		columnSector: "Nhóm trội",
@@ -241,10 +244,14 @@ const COPY = {
 		wardHeading: "Units",
 		wardHint:
 			"Click a name to locate it on the map and add it to the active scope. The metric column follows the fill metric.",
+		viewingWards: (count: number) =>
+			`Viewing ${count} ${count === 1 ? "ward" : "wards"}`,
 		columnName: "Unit",
 		columnBank: "Bank",
 		columnValue: "Active metric",
 		columnRank: "Rank",
+		columnRankCityWide: "City-wide rank",
+		columnRankFiltered: "Rank (filtered)",
 		columnCoverage: "POI group coverage",
 		columnGaps: "Missing groups",
 		columnSector: "Leading group",
@@ -601,6 +608,7 @@ export function Atlas({
 					selectedCodes={scope.wards}
 					mapMode={mode}
 					onMapModeChange={setMode}
+					fallbackHref="#hue-atlas-wards"
 					visible={{
 						population: true,
 						pois: false,
@@ -649,6 +657,7 @@ export function Atlas({
 							locale={locale}
 							point={reportedPoint}
 							data={data}
+							displayPrecision={5}
 							place={`${locale === "vi" ? "Tâm khung bao" : "Bounding-box centre"} · ${names.get(reportedCode ?? "") ?? reportedCode}`}
 						/>
 					) : null}
@@ -1001,7 +1010,11 @@ export function Atlas({
 				<div className="study-table">
 					<table>
 						<caption>
-							{copy.wardHeading} · {active.label[locale]} ·{" "}
+							{copy.wardHeading} · {active.label[locale]}
+							{scope.wards.length > 0
+								? ` · ${copy.viewingWards(scope.wards.length)}`
+								: ""}
+							{" · "}
 							{copy.shortlistCount(shortlist.length)}
 						</caption>
 						<thead>
@@ -1009,7 +1022,11 @@ export function Atlas({
 								<th scope="col">{copy.columnName}</th>
 								<th scope="col">{copy.columnBank}</th>
 								<th scope="col">{copy.columnValue}</th>
-								<th scope="col">{copy.columnRank}</th>
+								<th scope="col">
+									{excluded.length > 0
+										? copy.columnRankFiltered
+										: copy.columnRankCityWide}
+								</th>
 								<th scope="col">{copy.columnCoverage}</th>
 								<th scope="col">{copy.columnGaps}</th>
 								<th scope="col">{copy.columnSector}</th>

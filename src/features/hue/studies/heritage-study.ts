@@ -136,10 +136,13 @@ export const heritageGroups: readonly HeritageGroup[] = [
 	},
 	{
 		id: "river",
-		label: { vi: "Qua sông Hương", en: "Across the Hương" },
+		label: {
+			vi: "Điểm quanh đầu cầu sông Hương (250 m)",
+			en: "Points within 250 m of Hương bridgeheads",
+		},
 		definition: {
-			vi: "Điểm nằm trong 250 m quanh một đầu cầu có tên trong lớp đường. Chỉ tính được sau khi tải lớp đường.",
-			en: "Points within 250 m of a named bridge end in the roads layer. Only measurable once the roads layer is loaded.",
+			vi: "Số POI nằm trong 250 m quanh đầu các cây cầu có tên trên sông Hương trong lớp đường (không phải số cây cầu hay số đoạn đường). Chỉ tính được sau khi tải lớp đường.",
+			en: "Count of POIs within 250 m of named Hương bridge ends in the roads layer (not the count of bridges or road segments). Only measurable once the roads layer is loaded.",
 		},
 	},
 ];
@@ -243,6 +246,56 @@ function riverPointIds(data: Data): ReadonlySet<string> | null {
 		}
 	}
 	return ids;
+}
+
+export type BridgePoiSummaryRow = {
+	name: string;
+	segments: number;
+	spanKm: number;
+	pois: number;
+};
+
+export type BridgePoiSummary = {
+	bridges: BridgePoiSummaryRow[];
+	totalSegments: number;
+	totalPois: number;
+};
+
+/**
+ * Per-bridge breakdown behind the `river` facet so bridges, road segments,
+ * and unique bridgehead POIs can never be mistaken for one another.
+ */
+export function bridgePoiSummary(data: Data): BridgePoiSummary | null {
+	if (!data.roads || !data.pois) return null;
+	const spans = bridgeSpans(data);
+	const allIds = new Set<string>();
+	const bridges = spans.map((span) => {
+		const ids = new Set<string>();
+		for (const feature of data.pois?.features ?? []) {
+			const coordinates = coordinatesOf(feature);
+			if (!coordinates) continue;
+			if (
+				span.ends.some(
+					(end) => distanceKm(coordinates, end) <= bridgeScanRadiusKm,
+				)
+			) {
+				const id = pointProperties(feature).id;
+				ids.add(id);
+				allIds.add(id);
+			}
+		}
+		return {
+			name: span.name,
+			segments: span.segments,
+			spanKm: span.spanKm,
+			pois: ids.size,
+		};
+	});
+	return {
+		bridges,
+		totalSegments: bridges.reduce((sum, row) => sum + row.segments, 0),
+		totalPois: allIds.size,
+	};
 }
 
 function countInside(

@@ -59,7 +59,9 @@ const COPY = {
 		noGroups: "Không có điểm nào trong các nhóm POI ở phạm vi này.",
 		rankHeading: "Xếp hạng địa bàn",
 		rankCaption: (count: number) => `Xếp hạng ${count} địa bàn`,
+		viewingWards: (count: number) => `Đang xem ${count} địa bàn`,
 		rankColumn: "Hạng",
+		rankColumnCityWide: "Hạng toàn thành phố",
 		nameColumn: "Địa bàn",
 		valueColumn: "Giá trị",
 		compareColumn2: "So sánh",
@@ -119,7 +121,10 @@ const COPY = {
 		rankHeading: "Unit ranking",
 		rankCaption: (count: number) =>
 			`Ranking ${count} ${count === 1 ? "unit" : "units"}`,
+		viewingWards: (count: number) =>
+			`Viewing ${count} ${count === 1 ? "ward" : "wards"}`,
 		rankColumn: "Rank",
+		rankColumnCityWide: "City-wide rank",
 		nameColumn: "Unit",
 		valueColumn: "Value",
 		compareColumn2: "Compare",
@@ -189,6 +194,7 @@ export function WardAnalysis({
 	);
 	const activeMetric = wardMetric(metric);
 	const missing = ranked.filter((entry) => entry.rank === null).length;
+	const isFiltered = Boolean(filterLabel?.trim()) || records.length === 1;
 
 	const tables: WardCompare[][] = [];
 	for (let index = 0; index < rows.length; index += comparePerTable)
@@ -578,12 +584,16 @@ export function WardAnalysis({
 					<div className="hue-compare-scroll">
 						<table className="hue-compare-table">
 							<caption>
-								{copy.rankCaption(ranked.length)} · {activeMetric.label[locale]}{" "}
-								({activeMetric.unit[locale]}) · {activeMetric.period[locale]}
+								{copy.rankCaption(ranked.length)}
+								{isFiltered ? ` · ${copy.viewingWards(records.length)}` : ""} ·{" "}
+								{activeMetric.label[locale]} ({activeMetric.unit[locale]}) ·{" "}
+								{activeMetric.period[locale]}
 							</caption>
 							<thead>
 								<tr>
-									<th scope="col">{copy.rankColumn}</th>
+									<th scope="col">
+										{isFiltered ? copy.rankColumn : copy.rankColumnCityWide}
+									</th>
 									<th scope="col">{copy.nameColumn}</th>
 									<th scope="col">{copy.valueColumn}</th>
 									<th scope="col">{copy.compareColumn2}</th>

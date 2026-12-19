@@ -19,6 +19,7 @@ import { mediaCredits } from "../media";
 import "../../../app/styles/hue-discovery.css";
 import { sightFeature, sights } from "../sights-data";
 import {
+	bridgePoiSummary,
 	compareSurveyWindows,
 	craftPlaceHasPoint,
 	dateText,
@@ -80,6 +81,14 @@ const COPY = {
 		columnInside: "Trong vòng",
 		columnTotal: "Toàn lớp",
 		columnNamed: "Có tên",
+		facetDefinitionsHeading: "Định nghĩa từng lớp",
+		bridgeSummaryHeading: (bridges: number, segments: number, pois: number) =>
+			`Phân rã theo cầu: ${bridges} cầu có tên · ${segments} đoạn đường · ${pois} POI duy nhất trong 250 m quanh đầu cầu`,
+		bridgeSummaryNote:
+			"Số cầu, số đoạn đường và số POI là ba đơn vị khác nhau; không gọi số POI là số cầu.",
+		bridgeColumnName: "Cầu",
+		bridgeColumnSegments: "Đoạn đường",
+		bridgeColumnPois: "POI (250 m)",
 		unavailable: {
 			layer: "Thiếu lớp POI",
 			roads: "Chưa tải lớp đường",
@@ -235,6 +244,14 @@ const COPY = {
 		columnInside: "Inside",
 		columnTotal: "Whole layer",
 		columnNamed: "Named",
+		facetDefinitionsHeading: "Layer definitions",
+		bridgeSummaryHeading: (bridges: number, segments: number, pois: number) =>
+			`Bridge breakdown: ${bridges} named bridges · ${segments} road segments · ${pois} unique POIs within 250 m of bridgeheads`,
+		bridgeSummaryNote:
+			"Bridges, road segments, and POIs are three separate units; never read the POI count as a bridge count.",
+		bridgeColumnName: "Bridge",
+		bridgeColumnSegments: "Road segments",
+		bridgeColumnPois: "POIs (250 m)",
 		unavailable: {
 			layer: "POI layer missing",
 			roads: "Roads layer not loaded",
@@ -481,6 +498,7 @@ export function Heritage({
 		() => heritageFacets(data, centre?.point ?? null, radiusKm),
 		[data, centre, radiusKm],
 	);
+	const riverSummary = useMemo(() => bridgePoiSummary(data), [data]);
 	const timeline = useMemo(
 		() => heritageTimeline(festivalEvents, data, today),
 		[data, today],
@@ -576,6 +594,7 @@ export function Heritage({
 					engineBadge={
 						imperialMode === "3d" ? copy.engineBadge3d : copy.engineBadge2d
 					}
+					fallbackHref="#heritage-counts"
 					selection={selection}
 					onSelect={(next) => {
 						setSelection(next);
@@ -924,7 +943,21 @@ export function Heritage({
 									);
 									return (
 										<tr key={facet.id}>
-											<th scope="row">{group?.label[locale]}</th>
+											<th scope="row">
+												<span>{group?.label[locale]}</span>
+												{group ? (
+													<small
+														className="heritage-hint"
+														style={{
+															display: "block",
+															fontWeight: 400,
+															marginBlockStart: "0.2rem",
+														}}
+													>
+														{group.definition[locale]}
+													</small>
+												) : null}
+											</th>
 											<td>
 												{facet.unavailable
 													? copy.unavailable[facet.unavailable]
@@ -947,8 +980,52 @@ export function Heritage({
 						</table>
 					</div>
 				) : (
-					<p className="heritage-gate">{copy.countsEmpty}</p>
+					<>
+						<p className="heritage-gate">{copy.countsEmpty}</p>
+						<dl className="heritage-facet-definitions">
+							{heritageGroups.map((group) => (
+								<div key={group.id}>
+									<dt>
+										<strong>{group.label[locale]}</strong>
+									</dt>
+									<dd className="heritage-hint">{group.definition[locale]}</dd>
+								</div>
+							))}
+						</dl>
+					</>
 				)}
+				{riverSummary && riverSummary.bridges.length > 0 ? (
+					<div className="heritage-bridge-summary">
+						<h3>
+							{copy.bridgeSummaryHeading(
+								riverSummary.bridges.length,
+								riverSummary.totalSegments,
+								riverSummary.totalPois,
+							)}
+						</h3>
+						<p className="heritage-hint">{copy.bridgeSummaryNote}</p>
+						<div className="study-table">
+							<table>
+								<thead>
+									<tr>
+										<th scope="col">{copy.bridgeColumnName}</th>
+										<th scope="col">{copy.bridgeColumnSegments}</th>
+										<th scope="col">{copy.bridgeColumnPois}</th>
+									</tr>
+								</thead>
+								<tbody>
+									{riverSummary.bridges.map((row) => (
+										<tr key={row.name}>
+											<th scope="row">{row.name}</th>
+											<td>{formatNumber(locale as Locale, row.segments)}</td>
+											<td>{formatNumber(locale as Locale, row.pois)}</td>
+										</tr>
+									))}
+								</tbody>
+							</table>
+						</div>
+					</div>
+				) : null}
 				<p className="heritage-gate">
 					{heritageGates.circleNotBoundary[locale]}
 				</p>

@@ -1,5 +1,5 @@
 "use client";
-import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocale } from "../../../lib/i18n/provider";
 import {
 	applyMarketHeat,
@@ -14,7 +14,7 @@ import {
 	OPENFREEMAP_ATTRIBUTION,
 } from "../engines/openfreemap-style";
 import { syncIsochroneLayers } from "../engines/valhalla-hue";
-import { HueMap } from "../HueMap";
+import { HueMap, type HueMapStatus } from "../HueMap";
 import { radiusCircle, setToolCollection } from "../map-tools";
 import type { Data, Layer, MapEngine, MapProps } from "../model";
 import { type Coordinates, namedMapPoints, pointProperties } from "../points";
@@ -22,7 +22,11 @@ import { streetZoom } from "../roads";
 import type { WemapMap } from "../wemap-map";
 
 export type StudyStylePreset = "default" | "openfreemap" | "imperial";
-export type StudyStyleStatus = "loading" | "openfreemap" | "fallback";
+export type StudyStyleStatus =
+	| "loading"
+	| "openfreemap"
+	| "fallback"
+	| "unavailable";
 
 type Props = Partial<Omit<MapProps, "visible">> & {
 	data: Data;
@@ -43,6 +47,10 @@ type Props = Partial<Omit<MapProps, "visible">> & {
 	engineBadge?: string;
 	/** Reports OpenFreeMap style load or automatic local fallback transitions. */
 	onStyleStatusChange?: (status: StudyStyleStatus) => void;
+	/** Optional anchor link passed to the WebGL fallback to jump straight to the data table. */
+	fallbackHref?: string;
+	/** Optional label for the WebGL fallback jump link. */
+	fallbackLabel?: string;
 };
 
 /**
@@ -104,6 +112,8 @@ export const StudyMap = memo(function StudyMap({
 	isochroneGeoJson = null,
 	engineBadge,
 	onStyleStatusChange,
+	fallbackHref,
+	fallbackLabel,
 	/**
 	 * A study page keeps the real WeMap SDK when the server has a token and
 	 * hands its canvas to the local MapLibre engine for the basemap switch or a
@@ -117,9 +127,20 @@ export const StudyMap = memo(function StudyMap({
 	const [map, setMap] = useState<WemapMap | null>(null);
 	/** Which library drew the canvas, for the markers it has to carry. */
 	const [engine, setEngine] = useState<MapEngine>("wemap");
+	const [mapStatus, setMapStatus] = useState<HueMapStatus>("loading");
 	const [openFreeMapActive, setOpenFreeMapActive] = useState(false);
 	const handlers = useRef({ onPick, onMovePin, onStyleStatusChange });
 	handlers.current = { onPick, onMovePin, onStyleStatusChange };
+	const handleStatusChange = useCallback((next: HueMapStatus) => {
+		setMapStatus(next);
+		if (next === "unsupported" || next === "error") {
+			handlers.current.onStyleStatusChange?.("unavailable");
+		}
+	}, []);
+	const showEngineBadge =
+		Boolean(engineBadge) &&
+		mapStatus !== "unsupported" &&
+		mapStatus !== "error";
 	const draggable = !!onMovePin;
 	const lon = focus?.lon,
 		lat = focus?.lat;
@@ -282,6 +303,9 @@ export const StudyMap = memo(function StudyMap({
 				{...props}
 				hybrid={hybrid}
 				study
+				onStatusChange={handleStatusChange}
+				fallbackHref={fallbackHref}
+				fallbackLabel={fallbackLabel}
 				extraCredits={
 					openFreeMapActive
 						? [
@@ -303,7 +327,7 @@ export const StudyMap = memo(function StudyMap({
 				}}
 				pointMode={pointMode}
 			>
-				{engineBadge ? (
+				{showEngineBadge ? (
 					<div
 						className="study-engine-badge"
 						role="status"

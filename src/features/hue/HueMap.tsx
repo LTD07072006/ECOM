@@ -62,7 +62,8 @@ import {
 } from "./wemap-map";
 import { wardDetail } from "./workspace-data";
 
-type Status = "loading" | "ready" | "unsupported" | "error";
+export type HueMapStatus = "loading" | "ready" | "unsupported" | "error";
+type Status = HueMapStatus;
 type BasemapStatus = "idle" | "loading" | "failed";
 
 /** The map box a fullscreen switch acts on, from any element inside the frame. */
@@ -106,14 +107,15 @@ const copy = {
 		vietmapFallbackLocal:
 			"Chưa tải được VIETMAP. Bản đồ đang dùng MapLibre nội bộ, đủ đường, phường và tên phố.",
 		loading: "Đang dựng bản đồ…",
-		unsupported: "Trình duyệt này không hỗ trợ bản đồ WebGL.",
+		unsupported: "Phiên trình duyệt này hiện không khởi tạo được bản đồ WebGL.",
 		unsupportedHint:
-			"Bật tăng tốc phần cứng trong cài đặt trình duyệt rồi thử lại. Bảng điểm bên dưới vẫn đọc dữ liệu đã tải.",
+			"Kiểm tra tăng tốc phần cứng hoặc thử lại ở phiên trình duyệt/thiết bị khác. Bảng điểm bên dưới vẫn đọc dữ liệu đã tải.",
 		error: "Không dựng được bản đồ. Bạn vẫn có thể tìm kiếm và xem chi tiết.",
 		errorHint:
 			"Bảng điểm bên dưới vẫn đọc dữ liệu đã tải; chỗ thiếu hiện trống, không phải 0.",
-		fallbackTitle: "Trình duyệt này không vẽ được bản đồ WebGL",
-		fallbackErrorTitle: "Bản đồ không khởi động được",
+		fallbackTitle:
+			"Phiên trình duyệt này hiện không khởi tạo được bản đồ WebGL",
+		fallbackErrorTitle: "Bản đồ không khởi động được ở phiên trình duyệt này",
 		fallbackFigures: "Dữ liệu bản đồ đang dùng:",
 		wards: "Phường, xã",
 		roads: "Đoạn đường",
@@ -173,14 +175,14 @@ const copy = {
 		vietmapFallbackLocal:
 			"VIETMAP did not load. The map is using the built-in MapLibre engine, with its roads, wards and street names.",
 		loading: "Building the map…",
-		unsupported: "This browser cannot draw WebGL maps.",
+		unsupported: "This browser session could not initialize the WebGL map.",
 		unsupportedHint:
-			"Turn on hardware acceleration in the browser settings, then retry. The point table below still reads the loaded layers.",
+			"Check hardware acceleration or retry in another browser session or device. The point table below still reads the loaded layers.",
 		error: "The map could not start. Search and the detail panel still work.",
 		errorHint:
 			"The point table below still reads the loaded layers; a missing value stays blank, never 0.",
-		fallbackTitle: "This browser cannot draw the WebGL map",
-		fallbackErrorTitle: "The map did not start",
+		fallbackTitle: "This browser session could not initialize the WebGL map",
+		fallbackErrorTitle: "The map could not start in this browser session",
 		fallbackFigures: "The data this map is using:",
 		wards: "Wards and communes",
 		roads: "Road segments",
@@ -301,15 +303,102 @@ export function MarketLegend({
  * point list. Counts are the served layers, so no figure is guessed or copied
  * from a publication.
  */
+function wardOutlinePaths(wards: GeoJSON.FeatureCollection | undefined): {
+	paths: { key: string; d: string; fill?: string }[];
+	viewBox: string;
+} | null {
+	if (!wards?.features.length) return null;
+	const ringsByFeature: { key: string; rings: number[][][]; fill?: string }[] =
+		[];
+	let minLon = Number.POSITIVE_INFINITY;
+	let maxLon = Number.NEGATIVE_INFINITY;
+	let minLat = Number.POSITIVE_INFINITY;
+	let maxLat = Number.NEGATIVE_INFINITY;
+	for (let idx = 0; idx < wards.features.length; idx += 1) {
+		const feature = wards.features[idx];
+		const geometry = feature.geometry;
+		if (!geometry) continue;
+		const rings: number[][][] =
+			geometry.type === "Polygon"
+				? geometry.coordinates
+				: geometry.type === "MultiPolygon"
+					? geometry.coordinates.flat()
+					: [];
+		if (!rings.length) continue;
+		for (const ring of rings) {
+			for (const coord of ring) {
+				const lon = coord[0];
+				const lat = coord[1];
+				if (!Number.isFinite(lon) || !Number.isFinite(lat)) continue;
+				if (lon < minLon) minLon = lon;
+				if (lon > maxLon) maxLon = lon;
+				if (lat < minLat) minLat = lat;
+				if (lat > maxLat) maxLat = lat;
+			}
+		}
+		const props = (feature.properties ?? {}) as Record<string, unknown>;
+		const key =
+			typeof props.code === "string"
+				? props.code
+				: typeof props.id === "string"
+					? props.id
+					: String(idx);
+		const fill =
+			typeof props.fillColor === "string" ? props.fillColor : undefined;
+		ringsByFeature.push({ key, rings, fill });
+	}
+	if (
+		!ringsByFeature.length ||
+		!Number.isFinite(minLon) ||
+		!Number.isFinite(minLat) ||
+		maxLon <= minLon ||
+		maxLat <= minLat
+	)
+		return null;
+	const width = 280;
+	const height = 140;
+	const pad = 8;
+	const midLatRad = (((minLat + maxLat) / 2) * Math.PI) / 180;
+	const cosLat = Math.max(0.2, Math.cos(midLatRad));
+	const dataW = (maxLon - minLon) * cosLat;
+	const dataH = maxLat - minLat;
+	const scale = Math.min((width - pad * 2) / dataW, (height - pad * 2) / dataH);
+	const offsetX = (width - dataW * scale) / 2;
+	const offsetY = (height - dataH * scale) / 2;
+	const projectX = (lon: number) => offsetX + (lon - minLon) * cosLat * scale;
+	const projectY = (lat: number) => offsetY + (maxLat - lat) * scale;
+	const paths: { key: string; d: string; fill?: string }[] = [];
+	for (const item of ringsByFeature) {
+		const segments: string[] = [];
+		for (const ring of item.rings) {
+			if (ring.length < 3) continue;
+			const cmd = ring
+				.map(
+					(coord, i) =>
+						`${i === 0 ? "M" : "L"}${projectX(coord[0]).toFixed(1)} ${projectY(coord[1]).toFixed(1)}`,
+				)
+				.join(" ");
+			segments.push(`${cmd} Z`);
+		}
+		if (segments.length)
+			paths.push({ key: item.key, d: segments.join(" "), fill: item.fill });
+	}
+	return paths.length ? { paths, viewBox: `0 0 ${width} ${height}` } : null;
+}
+
 export function HueMapFallback({
 	data,
 	locale,
 	reason,
 	retry,
 	study = false,
+	fallbackHref,
+	fallbackLabel,
 }: {
 	retry?: () => void;
 	study?: boolean;
+	fallbackHref?: string;
+	fallbackLabel?: string;
 	data: Data;
 	locale: Locale;
 	reason: "unsupported" | "error";
@@ -331,6 +420,16 @@ export function HueMapFallback({
 			count: data.companies.features.filter((f) => pointProperties(f).sample)
 				.length,
 		});
+	const outline = useMemo(() => wardOutlinePaths(data.wards), [data.wards]);
+	const jumpHref =
+		fallbackHref ?? (study ? undefined : "#hue-point-table-heading");
+	const jumpLabel =
+		fallbackLabel ??
+		(study
+			? locale === "vi"
+				? "Xem bảng dữ liệu bên dưới"
+				: "Jump to data table"
+			: text.fallbackLink);
 	return (
 		<div
 			className="hue-map-fallback"
@@ -346,17 +445,65 @@ export function HueMapFallback({
 			<p>
 				{study
 					? locale === "vi"
-						? "Các bảng nghiên cứu bên dưới vẫn dùng được."
-						: "The study tables below are still available."
+						? "Các bảng nghiên cứu và tìm kiếm vẫn dùng được; chỉ phần vẽ WebGL tạm tắt trong phiên này."
+						: "The study tables and search still work; only WebGL rendering is unavailable in this session."
 					: reason === "unsupported"
 						? text.unsupportedHint
 						: text.errorHint}
 			</p>
-			{retry && (
-				<button type="button" className="hue-retry" onClick={retry}>
-					{text.retry}
-				</button>
-			)}
+			<div
+				className="hue-map-fallback-actions"
+				style={{
+					display: "flex",
+					flexWrap: "wrap",
+					alignItems: "center",
+					gap: "0.5rem",
+				}}
+			>
+				{retry && (
+					<button type="button" className="hue-retry" onClick={retry}>
+						{text.retry}
+					</button>
+				)}
+				{jumpHref ? (
+					<a className="hue-fallback-jump" href={jumpHref}>
+						{jumpLabel}
+					</a>
+				) : null}
+			</div>
+			{outline ? (
+				<svg
+					className="hue-map-fallback-svg"
+					viewBox={outline.viewBox}
+					role="img"
+					aria-label={
+						locale === "vi"
+							? "Bản xem trước ranh giới phường/xã (2D SVG)"
+							: "Ward boundary outline preview (2D SVG)"
+					}
+					style={{
+						display: "block",
+						inlineSize: "100%",
+						maxInlineSize: "280px",
+						blockSize: "auto",
+						marginBlock: "0.5rem",
+						borderRadius: "0.375rem",
+						background: "var(--lane-paper, #f8f5ef)",
+						border: "1px solid var(--lane-rule-strong, #cbd5e1)",
+					}}
+				>
+					{outline.paths.map((item) => (
+						<path
+							key={item.key}
+							d={item.d}
+							fill={item.fill ?? "var(--lane-rule, #cbd5e1)"}
+							fillOpacity={item.fill ? 0.55 : 0.25}
+							stroke="var(--lane-ink-3, #475569)"
+							strokeWidth={0.6}
+						/>
+					))}
+				</svg>
+			) : null}
 			{rows.length > 0 ? (
 				<>
 					<p className="hue-map-fallback-lede">{text.fallbackFigures}</p>
@@ -413,6 +560,12 @@ export type HueMapProps = MapProps & {
 	hasActiveIndustryFilter?: boolean;
 	/** True when a search query is actively filtering points (for symbol priority). */
 	hasActiveSearchQuery?: boolean;
+	/** Reports map lifecycle status transitions (`loading` | `ready` | `unsupported` | `error`). */
+	onStatusChange?: (status: HueMapStatus) => void;
+	/** Optional anchor link shown in the WebGL fallback to jump straight to the data table. */
+	fallbackHref?: string;
+	/** Optional label for the WebGL fallback jump link. */
+	fallbackLabel?: string;
 };
 
 /**
@@ -452,6 +605,9 @@ export function HueMap({
 	onExtraLabelsChange,
 	hasActiveIndustryFilter = false,
 	hasActiveSearchQuery = false,
+	onStatusChange,
+	fallbackHref,
+	fallbackLabel,
 	children,
 }: React.PropsWithChildren<HueMapProps>) {
 	const locale = useLocale();
@@ -467,11 +623,13 @@ export function HueMap({
 	const camera = useRef<WemapCamera | null>(null);
 	const onMapReadyRef = useRef(onMapReady);
 	const onActiveBasemapChangeRef = useRef(onActiveBasemapChange);
+	const onStatusChangeRef = useRef(onStatusChange);
 	const onZoomChangeRef = useRef(onZoomChange);
 	const textRef = useRef(text);
 	const localeRef = useRef(locale);
 	onMapReadyRef.current = onMapReady;
 	onActiveBasemapChangeRef.current = onActiveBasemapChange;
+	onStatusChangeRef.current = onStatusChange;
 	onZoomChangeRef.current = onZoomChange;
 	textRef.current = text;
 	localeRef.current = locale;
@@ -527,6 +685,9 @@ export function HueMap({
 	const engine = hueMapEngine(hybrid, basemap);
 	const status =
 		loadStatus === "ready" && readyEngine !== engine ? "loading" : loadStatus;
+	useEffect(() => {
+		onStatusChangeRef.current?.(status);
+	}, [status]);
 	/**
 	 * §5.1: a WeMap or VIETMAP network failure hands the canvas down the fallback
 	 * chain (`vietmap` → `wemap` → `local` MapLibre) instead of an error, keeping
@@ -1602,6 +1763,8 @@ export function HueMap({
 					reason={fallbackReason}
 					retry={retryMap}
 					study={study}
+					fallbackHref={fallbackHref}
+					fallbackLabel={fallbackLabel}
 				/>
 			) : null}
 			{notice.basemap !== null && (
