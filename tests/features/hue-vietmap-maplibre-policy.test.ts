@@ -227,15 +227,12 @@ describe("applyHueDisplayPolicy — Phú Xuân z15.2 explore on VIETMAP", () => 
 		expect(hitLayers).not.toContain("hue-roads-street");
 		expect(hitLayers).not.toContain("hue-roads-alley");
 
-		// §2.2-2.3 Selection highlight: #0D9488 outline (2.5px) & fill opacity <= 0.05
+		// §2.2-2.3 Selection highlight: #0D9488 outline (2.5px) & zero automatic fill
 		expect(mock.paintOf("hue-selected-fill", "fill-color")).toBe(
 			VIETMAP_SELECTION_OUTLINE_COLOR,
 		);
-		const selFillOpacity = Number(
-			mock.paintOf("hue-selected-fill", "fill-opacity"),
-		);
-		expect(selFillOpacity).toBeGreaterThan(0);
-		expect(selFillOpacity).toBeLessThanOrEqual(0.05);
+		expect(mock.paintOf("hue-selected-fill", "fill-opacity")).toBe(0);
+		expect(mock.layoutOf("hue-selected-fill", "visibility")).toBe("none");
 		expect(mock.paintOf("hue-selected-outline", "line-color")).toBe(
 			VIETMAP_SELECTION_OUTLINE_COLOR,
 		);
@@ -651,13 +648,12 @@ describe("late-loading local context & PMTiles + clean non-VIETMAP restoration",
 			hasBasemapStyle: false,
 		});
 
-		// Legacy selection restored (#c22e62, 0.16, circle + halo)
+		// /hue Local selection restored (#c22e62 outline, zero automatic fill, circle + halo)
 		expect(mock.paintOf("hue-selected-fill", "fill-color")).toBe(
 			LEGACY_SELECTION_OUTLINE_COLOR,
 		);
-		expect(mock.paintOf("hue-selected-fill", "fill-opacity")).toBe(
-			LEGACY_SELECTION_FILL_OPACITY,
-		);
+		expect(mock.paintOf("hue-selected-fill", "fill-opacity")).toBe(0);
+		expect(mock.layoutOf("hue-selected-fill", "visibility")).toBe("none");
 		expect(mock.paintOf("hue-selected-outline", "line-color")).toBe(
 			LEGACY_SELECTION_OUTLINE_COLOR,
 		);
@@ -667,6 +663,39 @@ describe("late-loading local context & PMTiles + clean non-VIETMAP restoration",
 		expect(mock.layoutOf("hue-selected-point", "visibility")).toBe("visible");
 		expect(mock.layoutOf("hue-selected-halo", "visibility")).toBe("visible");
 		expect(mock.layoutOf("hue-selected-point-pin", "visibility")).toBe("none");
+
+		// Study tab preserves legacy 0.16 selection fill
+		const studyPolicy = resolveHueDisplayPolicy({
+			activeBasemap: "local",
+			style: "light",
+			purpose: "explore",
+			zoom: 15.2,
+			userVisible: allVisible,
+			wardOpacity: 0.82,
+			wardOpacityManual: false,
+			extraLabelsEnabled: true,
+			hasSelectedFeature: true,
+			selectedDataset: "wards",
+			hasActiveIndustryFilter: false,
+			hasActiveSearchQuery: false,
+			isStudyTab: true,
+		});
+		applyHueDisplayPolicy(mock.map, studyPolicy, {
+			pointMode: "points",
+			labelsOn: true,
+			hasBasemapStyle: false,
+		});
+		expect(mock.paintOf("hue-selected-fill", "fill-opacity")).toBe(
+			LEGACY_SELECTION_FILL_OPACITY,
+		);
+		expect(mock.layoutOf("hue-selected-fill", "visibility")).toBe("visible");
+
+		// Re-apply /hue local policy for remaining assertions
+		applyHueDisplayPolicy(mock.map, localPolicy, {
+			pointMode: "points",
+			labelsOn: true,
+			hasBasemapStyle: false,
+		});
 
 		// Legacy wards, roads, local fills, street/alley/house-number labels restored
 		expect(mock.layoutOf("hue-wards-fill", "visibility")).toBe("visible");
@@ -699,6 +728,103 @@ describe("late-loading local context & PMTiles + clean non-VIETMAP restoration",
 		expect(mock.layoutOf("hue-pois-pin-featured", "icon-image")).toBe(
 			"pin-landmark-featured",
 		);
+	});
+
+	test("3D hue-wards-extrusion is hidden when population is OFF and visible when population is ON", () => {
+		const mock = createMockMap(["hue-wards-extrusion"]);
+
+		const popOff3d = resolveHueDisplayPolicy({
+			activeBasemap: "vietmap",
+			style: "3d",
+			purpose: "explore",
+			zoom: 15.2,
+			userVisible: { ...allVisible, population: false },
+			wardOpacity: 0.82,
+			wardOpacityManual: false,
+			extraLabelsEnabled: false,
+			hasSelectedFeature: false,
+			hasActiveIndustryFilter: false,
+			hasActiveSearchQuery: false,
+		});
+		applyHueDisplayPolicy(mock.map, popOff3d, { basemapMode: "3d" });
+		expect(mock.layoutOf("hue-wards-extrusion", "visibility")).toBe("none");
+
+		const popOn3d = resolveHueDisplayPolicy({
+			activeBasemap: "vietmap",
+			style: "3d",
+			purpose: "explore",
+			zoom: 15.2,
+			userVisible: allVisible,
+			userLayerOverrides: { population: true },
+			wardOpacity: 0.5,
+			wardOpacityManual: true,
+			extraLabelsEnabled: false,
+			hasSelectedFeature: false,
+			hasActiveIndustryFilter: false,
+			hasActiveSearchQuery: false,
+		});
+		applyHueDisplayPolicy(mock.map, popOn3d, { basemapMode: "3d" });
+		expect(mock.layoutOf("hue-wards-extrusion", "visibility")).toBe("visible");
+
+		// Legacy/WeMap 3D also gates hue-wards-extrusion on population & opacity > 0
+		const legacyOff3d = resolveHueDisplayPolicy({
+			activeBasemap: "wemap",
+			style: "3d",
+			purpose: "explore",
+			zoom: 15.2,
+			userVisible: { ...allVisible, population: false },
+			wardOpacity: 0.82,
+			wardOpacityManual: false,
+			extraLabelsEnabled: true,
+			hasSelectedFeature: false,
+			hasActiveIndustryFilter: false,
+			hasActiveSearchQuery: false,
+		});
+		applyHueDisplayPolicy(mock.map, legacyOff3d, { basemapMode: "3d" });
+		expect(mock.layoutOf("hue-wards-extrusion", "visibility")).toBe("none");
+
+		const legacyOn3d = resolveHueDisplayPolicy({
+			activeBasemap: "wemap",
+			style: "3d",
+			purpose: "explore",
+			zoom: 15.2,
+			userVisible: allVisible,
+			wardOpacity: 0.6,
+			wardOpacityManual: true,
+			extraLabelsEnabled: true,
+			hasSelectedFeature: false,
+			hasActiveIndustryFilter: false,
+			hasActiveSearchQuery: false,
+		});
+		applyHueDisplayPolicy(mock.map, legacyOn3d, { basemapMode: "3d" });
+		expect(mock.layoutOf("hue-wards-extrusion", "visibility")).toBe("visible");
+	});
+
+	test("wemapLayers respects initialDisplayPolicy to prevent first-frame fill flash", () => {
+		const initialPolicy = resolveHueDisplayPolicy({
+			activeBasemap: "wemap",
+			style: "light",
+			purpose: "explore",
+			zoom: 13.5,
+			userVisible: { ...allVisible, population: false },
+			wardOpacity: 0.82,
+			wardOpacityManual: false,
+			extraLabelsEnabled: true,
+			hasSelectedFeature: false,
+			hasActiveIndustryFilter: false,
+			hasActiveSearchQuery: false,
+		});
+		const layers = wemapLayers({ initialDisplayPolicy: initialPolicy });
+		const wardFill = layers.find((l) => l.id === "hue-wards-fill") as
+			| { layout?: Record<string, unknown>; paint?: Record<string, unknown> }
+			| undefined;
+		const selFill = layers.find((l) => l.id === "hue-selected-fill") as
+			| { layout?: Record<string, unknown>; paint?: Record<string, unknown> }
+			| undefined;
+		expect(wardFill?.layout?.visibility).toBe("none");
+		expect(wardFill?.paint?.["fill-opacity"]).toBe(0);
+		expect(selFill?.layout?.visibility).toBe("none");
+		expect(selFill?.paint?.["fill-opacity"]).toBe(0);
 	});
 });
 

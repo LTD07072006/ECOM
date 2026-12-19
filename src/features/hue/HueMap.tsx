@@ -776,6 +776,7 @@ export function HueMap({
 			cancelled: () => cancelled,
 			getData: () => dataRef.current,
 			visible: visibleRef.current,
+			initialDisplayPolicy: displayPolicyRef.current,
 			pointMode: pointModeRef.current,
 			unnamedPoint: textRef.current.unnamedPoint,
 			locale: localeRef.current,

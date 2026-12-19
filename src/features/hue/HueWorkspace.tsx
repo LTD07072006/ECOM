@@ -162,13 +162,18 @@ const layerSwatch: Record<Exclude<Layer, "population">, string> = {
 	companies: colors.companies,
 };
 
-const defaultVisible: Record<Layer, boolean> = {
+const allLayersVisible: Record<Layer, boolean> = {
 	city: true,
 	wards: true,
 	roads: true,
 	pois: true,
 	population: true,
 	companies: true,
+};
+
+const initialHueVisible: Record<Layer, boolean> = {
+	...allLayersVisible,
+	population: false,
 };
 
 const defaultAttempts: Record<DatasetKey, number> = {
@@ -309,7 +314,7 @@ export function HueWorkspace({
 	);
 
 	const [visible, setVisible] =
-		useState<Record<Layer, boolean>>(defaultVisible);
+		useState<Record<Layer, boolean>>(initialHueVisible);
 	const [selection, setSelection] = useState<Selection | null>(null);
 	const [namedAlleyOnly, setNamedAlleyOnly] = useState(false);
 	const [map, setMap] = useState<WemapMap | null>(null);
@@ -650,7 +655,10 @@ export function HueWorkspace({
 			),
 		[chips.mapData, deckFilter],
 	);
-	const shown = field ? defaultVisible : visible;
+	const shown = field
+		? { ...allLayersVisible, population: work.gapActive }
+		: visible;
+	const opacity = field ? (work.gapActive ? 0.82 : 0) : wardFilters.opacity;
 	const activeSelection = tourView ? tourView.selection : selection;
 	const hasActiveIndustryFilter = Boolean(
 		industryKind ||
@@ -673,11 +681,7 @@ export function HueWorkspace({
 				zoom: mapZoom,
 				userVisible: shown,
 				userLayerOverrides: vietmapModeState.userLayerOverrides,
-				wardOpacity: field
-					? work.gapActive
-						? 0.82
-						: 0.25
-					: wardFilters.opacity,
+				wardOpacity: opacity,
 				wardOpacityManual: field
 					? work.gapActive
 					: isWardOpacityManual(wardFilters),
@@ -709,6 +713,7 @@ export function HueWorkspace({
 			mapEngine,
 			mapMode,
 			mapZoom,
+			opacity,
 			overlayLabels,
 			pois.status,
 			roads.status,
@@ -916,12 +921,54 @@ export function HueWorkspace({
 				: { ...pointScope, wards: scope.data.wards },
 		[collections, pointScope, scope.data.wards],
 	);
+	const shareVisible = useMemo<Record<Layer, boolean>>(() => {
+		if (
+			!displayPolicy.policyActive ||
+			vietmapModeState.purpose === "original"
+		) {
+			return visible;
+		}
+		const overrides = vietmapModeState.userLayerOverrides;
+		return {
+			city: overrides.city ?? visible.city,
+			wards: overrides.wards ?? visible.wards,
+			roads: overrides.roads ?? visible.roads,
+			pois: overrides.pois ?? visible.pois,
+			population: overrides.population ?? visible.population,
+			companies: overrides.companies ?? visible.companies,
+		};
+	}, [
+		displayPolicy.policyActive,
+		vietmapModeState.purpose,
+		vietmapModeState.userLayerOverrides,
+		visible,
+	]);
+	const handleShareSetVisible = useCallback(
+		(next: Record<Layer, boolean>) => {
+			setVisible(next);
+			const hasExplicitLayers =
+				typeof window !== "undefined" &&
+				new URLSearchParams(window.location.search).has("layers");
+			if (!hasExplicitLayers) return;
+			const current = vietmapModeStateRef.current;
+			const updated: VietmapModeState = {
+				...current,
+				userLayerOverrides: { ...next },
+			};
+			vietmapModeStateRef.current = updated;
+			setVietmapModeState(updated);
+			if (activeBasemapRef.current === "vietmap") {
+				persistVietmapPrefs("vietmap", updated);
+			}
+		},
+		[persistVietmapPrefs],
+	);
 	const share = useHueShare({
 		map,
 		privateCamera,
 		data: namedCollections,
 		state: {
-			visible,
+			visible: shareVisible,
 			namedAlleyOnly,
 			selection:
 				selection && !selection.feature.properties?.discoveryOnly
@@ -941,7 +988,7 @@ export function HueWorkspace({
 		onRadiusFocus: (focus) =>
 			setFitRequest({ centers: [focus.center], radiusKm: focus.radiusKm }),
 		apply: {
-			setVisible,
+			setVisible: handleShareSetVisible,
 			setSelection,
 			setNamedAlleyOnly,
 			setPointFilters,
@@ -1047,6 +1094,9 @@ export function HueWorkspace({
 			};
 			setVietmapModeState(updated);
 			persistVietmapPrefs(activeBasemap, updated);
+			if (current.purpose !== "original") {
+				setVisible((prev) => ({ ...prev, [layer]: nextValue }));
+			}
 			if (layer === "roads" && !nextValue) setNamedAlleyOnly(false);
 			if (!nextValue) {
 				const nextEffective: Record<Layer, boolean> = {
@@ -1583,13 +1633,16 @@ export function HueWorkspace({
 											const current = vietmapModeStateRef.current;
 											const updated: VietmapModeState = {
 												...current,
-												userLayerOverrides: { ...defaultVisible },
+												userLayerOverrides: { ...allLayersVisible },
 											};
 											setVietmapModeState(updated);
 											persistVietmapPrefs(activeBasemap, updated);
+											if (current.purpose !== "original") {
+												setVisible(allLayersVisible);
+											}
 											return;
 										}
-										setVisible(defaultVisible);
+										setVisible(allLayersVisible);
 									}}
 								>
 									{locale === "vi" ? "Bật lại tất cả lớp" : "Show all layers"}
@@ -1748,9 +1801,7 @@ export function HueWorkspace({
 								// A chart filter rides on top of it and only changes the drawing.
 								data={field ? displayed : deckView}
 								visible={shown}
-								opacity={
-									field ? (work.gapActive ? 0.82 : 0.25) : wardFilters.opacity
-								}
+								opacity={opacity}
 								selectedCodes={field ? undefined : outlines}
 								touring={!!tourView}
 								selection={activeSelection}
@@ -1761,7 +1812,7 @@ export function HueWorkspace({
 							>
 								<HueSearch
 									data={displayed}
-									visible={defaultVisible}
+									visible={allLayersVisible}
 									onSelect={selectFeature}
 									onJump={jumpTo}
 									onJumpAdjust={handleJumpAdjust}
@@ -1971,6 +2022,9 @@ export function HueWorkspace({
 								};
 								setVietmapModeState(updated);
 								persistVietmapPrefs(activeBasemap, updated);
+								if (current.purpose !== "original") {
+									setVisible((prev) => ({ ...prev, pois: true }));
+								}
 							} else {
 								setVisible((current) => ({ ...current, pois: true }));
 							}
@@ -1993,6 +2047,9 @@ export function HueWorkspace({
 								};
 								setVietmapModeState(updated);
 								persistVietmapPrefs(activeBasemap, updated);
+								if (current.purpose !== "original") {
+									setVisible((prev) => ({ ...prev, companies: true }));
+								}
 							} else {
 								setVisible((current) => ({ ...current, companies: true }));
 							}
@@ -2036,7 +2093,7 @@ export function HueWorkspace({
 					onMode={setPoiMode}
 					centers={effectiveCenters}
 					radiusKm={radius}
-					visible={!field && visible.pois}
+					visible={!field && displayPolicy.effectiveVisible.pois}
 					onSelect={locate}
 				/>
 				<SurveyAnalysis

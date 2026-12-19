@@ -1881,7 +1881,7 @@
 		max-inline-size: calc(100% - 1rem);
 	}
 
-	.hue-map-first .hue-tools:has(.hue-vietmap-purpose) {
+	.hue-map-first .hue-tools:has(.hue-vietmap-purpose-pill) {
 		flex-wrap: wrap;
 	}
 }

@@ -113,7 +113,7 @@ export function defaultShareState(): ShareState {
 			wards: true,
 			roads: true,
 			pois: true,
-			population: true,
+			population: false,
 			companies: true,
 		},
 		namedAlleyOnly: false,
@@ -312,7 +312,8 @@ export function encodeShareState(state: ShareState): string {
 	};
 
 	const shown = shareLayers.filter((layer) => state.visible[layer] === true);
-	if (shown.length !== shareLayers.length) put("layers", shown.join(","));
+	const baseShown = shareLayers.filter((layer) => base.visible[layer] === true);
+	if (!sameList(shown, baseShown)) put("layers", shown.join(","));
 
 	if (state.namedAlleyOnly) put("alley", "1");
 
