@@ -32,6 +32,7 @@ import {
 import {
 	openingSights,
 	searchSights,
+	sightGroups,
 } from "../../src/features/hue/studies/heritage-catalog";
 import {
 	bridgePoiSummary,
@@ -199,6 +200,9 @@ describe("heritage sight catalogue", () => {
 
 	test("all twenty catalogue ids are reachable, including the eight outside POIs", () => {
 		expect(sights).toHaveLength(20);
+		const menu = sightGroups.flatMap((group) => group.sights);
+		expect(menu).toHaveLength(20);
+		expect(new Set(menu)).toEqual(new Set(sights));
 		expect(new Set(sights.map((sight) => sight.id)).size).toBe(20);
 		expect(sights.filter((sight) => !sight.anchor.inPois)).toHaveLength(8);
 		for (const sight of sights) {
