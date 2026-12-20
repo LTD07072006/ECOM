@@ -182,6 +182,13 @@
 	}
 }
 
+/* Keep search usable above the open panel when filter chips would wrap. */
+@media (40rem < width < 64rem) {
+	.hue-map-first .hue-map:has(.hue-toolbox[open]) .hue-search-chips {
+		display: none;
+	}
+}
+
 @media (max-width: 40rem) {
 	.hue-map .hue-toolbox > summary {
 		inset-block-end: 8.5rem;

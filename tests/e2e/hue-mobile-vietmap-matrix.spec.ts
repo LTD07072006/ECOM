@@ -172,6 +172,21 @@ test.describe("P1.1 · mobile VIETMAP HUD overlap matrix", () => {
 		await page.setViewportSize({ width: 667, height: 375 });
 		await assertNoToolsSearchOverlap(page, "vi 667x375 landscape 125% font");
 
+		const toggle = page.locator(".hue-toolbox > summary");
+		await toggle.click();
+		for (const width of [667, 769, 1023]) {
+			await page.setViewportSize({ width, height: 375 });
+			const search = await page.locator(".hue-search").boundingBox();
+			const panel = await page.locator(".hue-tools-panel").boundingBox();
+			if (!search || !panel) throw new Error("Missing search or tools panel");
+			expect(panel.height).toBeGreaterThan(0);
+			expect(
+				panel.y - search.y - search.height,
+				`${width}px`,
+			).toBeGreaterThanOrEqual(0);
+		}
+		await toggle.click();
+
 		// Restore base font scale on 375px and exercise real click + open suggestions sheet
 		await page.evaluate(() => {
 			document.documentElement.style.fontSize = "";
