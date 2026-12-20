@@ -38,9 +38,14 @@ import { HuePointTable } from "./HuePointTable";
 import { HueSearch } from "./HueSearch";
 import { HueStoryTour } from "./HueStoryTour";
 import { HueTools } from "./HueTools";
+import {
+	extractValidWardCode,
+	type HueAiWardScopeMode,
+	resolveHueAiWardScope,
+} from "./hue-ai-scope";
 import { filterCompanyKind, filterPoiGroup } from "./hue-analytics";
 import type { HueMapMode } from "./hue-basemap";
-import { HueDetailPanel } from "./hue-detail-panel";
+import { HueDetailPanel, shareablePlace } from "./hue-detail-panel";
 import {
 	type BasemapSource,
 	createInitialVietmapModeState,
@@ -73,11 +78,6 @@ import {
 	type StoryView,
 	storyCameraOf,
 } from "./hue-tour-frames";
-import {
-	extractValidWardCode,
-	type HueAiWardScopeMode,
-	resolveHueAiWardScope,
-} from "./hue-ai-scope";
 import {
 	failureCodes,
 	failureText,
@@ -988,10 +988,12 @@ export function HueWorkspace({
 		state: {
 			visible: shareVisible,
 			namedAlleyOnly,
-			selection:
-				selection && !selection.feature.properties?.discoveryOnly
-					? { dataset: selection.dataset, id: selection.feature.properties?.id }
-					: null,
+			selection: shareablePlace(selection)
+				? {
+						dataset: selection.dataset,
+						id: String(selection.feature.properties?.id ?? "").trim(),
+					}
+				: null,
 			ward: wardFilters,
 			compare,
 			points: pointFilters,

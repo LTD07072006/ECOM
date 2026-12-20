@@ -456,6 +456,7 @@ export function HueDetailPanel({
 						selection={shown}
 						radiusKm={radiusKm}
 						centers={centers}
+						layers={raw ?? collections}
 						onDirections={onDirections}
 						onScan={onScan}
 					/>
@@ -628,7 +629,9 @@ function samePlace(a: Coordinates, b: Coordinates): boolean {
  * label has no row in any file, so it shares nothing rather than a link that
  * opens on an empty map.
  */
-export function shareablePlace(selection: Selection | null): boolean {
+export function shareablePlace(
+	selection: Selection | null,
+): selection is Selection {
 	if (!selection) return false;
 	const properties = selection.feature.properties ?? {};
 	if (properties.discoveryOnly === true) return false;
@@ -637,14 +640,13 @@ export function shareablePlace(selection: Selection | null): boolean {
 }
 
 /**
- * The public link for one place and the circle around it: the selection id and
- * the radius, never a centre and never a camera. A reader who opens it sees the
- * same place-centred circle without reading where anyone was looking.
+ * The public link for one place: the selection id only, never a radius, centre
+ * or camera. A clean tab therefore opens the place without inventing a scan
+ * circle; the analysis area link is the separate share action.
  */
 export function publicPlaceHref(
 	baseHref: string,
 	selection: Selection | null,
-	radiusKm: number | null = null,
 ): string | null {
 	if (!selection || !shareablePlace(selection)) return null;
 	const state = defaultShareState();
@@ -652,26 +654,68 @@ export function publicPlaceHref(
 		dataset: selection.dataset,
 		id: String(selection.feature.properties?.id ?? "").trim(),
 	};
-	state.radiusKm = radiusKm;
 	return shareUrl(baseHref, state);
+}
+
+/** The viewed place, and the centre(s) the analysis currently uses. */
+function placeName(selection: Selection, locale: Locale): string {
+	const props = pointProperties(selection.feature);
+	if (selection.dataset === "pois" && props.id) {
+		const sight = sightById(props.id);
+		if (sight) return sight.name[locale];
+	}
+	return (
+		props.name ||
+		String(featureProperties(selection.feature).name ?? "") ||
+		(locale === "vi" ? "địa điểm" : "place")
+	);
+}
+
+function centerName(
+	center: Coordinates,
+	layers: Data | undefined,
+	locale: Locale,
+): string {
+	for (const dataset of ["pois", "companies"] as const) {
+		const feature = layers?.[dataset]?.features.find((candidate) => {
+			const at = coordinatesOf(candidate);
+			return at !== null && samePlace(at, center);
+		});
+		if (!feature) continue;
+		const props = featureProperties(feature);
+		const id = typeof props.id === "string" ? props.id : "";
+		const sight = id ? sightById(id) : undefined;
+		if (sight) return sight.name[locale];
+		const name = pointProperties(feature).name || String(props.name ?? "");
+		if (name) return name;
+	}
+	return `${center.lat.toFixed(5)}, ${center.lon.toFixed(5)}`;
 }
 
 type CardStatus = "idle" | "saved" | "removed" | "shared" | "manual";
 
-const cardCopy = {
+export const cardCopy = {
 	vi: {
 		actions: "Thao tác nhanh cho địa điểm này",
 		directions: "Chỉ đường",
 		directionsExternal: "Chỉ đường ↗",
 		scan: "Quét bán kính",
 		scanPreset: (km: number) => `Quét ${km} km`,
+		scanAround: (name: string) => `Quét quanh ${name}`,
+		viewing: (name: string) => `Đang xem ${name}`,
+		analysing: (name: string, distance: string) =>
+			`Đang phân tích ${name} · ${distance}`,
+		analysingPair: (first: string, second: string, distance: string) =>
+			`Đang phân tích Tâm A: ${first} · Tâm B: ${second} · ${distance}`,
 		save: "Lưu",
 		saved: "Đã lưu",
 		savedStatus: "Đã lưu điểm cần khảo sát.",
 		removedStatus: "Đã bỏ điểm khỏi danh sách khảo sát.",
 		share: "Chia sẻ",
-		shared: "Đã sao chép liên kết của địa điểm và bán kính.",
-		manual: "Trình duyệt không cho sao chép. Liên kết ở ô bên dưới.",
+		shared:
+			"Đã sao chép liên kết địa điểm (không gồm bán kính hay tâm phân tích).",
+		manual:
+			"Trình duyệt không cho sao chép. Liên kết địa điểm ở ô bên dưới (không gồm bán kính hay tâm phân tích).",
 		circle: (distance: string) => `Xung quanh trong bán kính ${distance}`,
 	},
 	en: {
@@ -680,13 +724,21 @@ const cardCopy = {
 		directionsExternal: "Directions ↗",
 		scan: "Scan a radius",
 		scanPreset: (km: number) => `Scan ${km} km`,
+		scanAround: (name: string) => `Scan around ${name}`,
+		viewing: (name: string) => `Viewing ${name}`,
+		analysing: (name: string, distance: string) =>
+			`Analysing ${name} · ${distance}`,
+		analysingPair: (first: string, second: string, distance: string) =>
+			`Analysing Centre A: ${first} · Centre B: ${second} · ${distance}`,
 		save: "Save",
 		saved: "Saved",
 		savedStatus: "Saved as a survey point.",
 		removedStatus: "Removed from the survey list.",
 		share: "Share",
-		shared: "The link to the place and its radius was copied.",
-		manual: "The browser blocked the copy. The link is in the field below.",
+		shared:
+			"The place link was copied (no radius or analysis centre included).",
+		manual:
+			"The browser blocked the copy. The place link is in the field below (no radius or analysis centre included).",
 		circle: (distance: string) => `Around within ${distance}`,
 	},
 } as const;
@@ -701,12 +753,14 @@ function PlaceCardHead({
 	selection,
 	radiusKm,
 	centers,
+	layers,
 	onDirections,
 	onScan,
 }: {
 	selection: Selection;
 	radiusKm: number | null;
 	centers: readonly Coordinates[];
+	layers?: Data;
 	onDirections?: (selection: Selection) => void;
 	onScan?: (km: number) => void;
 }) {
@@ -720,6 +774,7 @@ function PlaceCardHead({
 					selection={selection}
 					radiusKm={radiusKm}
 					centers={centers}
+					layers={layers}
 					onDirections={onDirections}
 					onScan={onScan}
 				/>
@@ -864,12 +919,14 @@ function PlaceActions({
 	selection,
 	radiusKm,
 	centers,
+	layers,
 	onDirections,
 	onScan,
 }: {
 	selection: Selection;
 	radiusKm: number | null;
 	centers: readonly Coordinates[];
+	layers?: Data;
 	onDirections?: (selection: Selection) => void;
 	onScan?: (km: number) => void;
 }) {
@@ -903,6 +960,9 @@ function PlaceActions({
 	// QA-02: a preset is only pressed for the place whose circle is on the map.
 	// A radius left over from the last company must not light this one's button.
 	const scanned = centers.some((center) => samePlace(center, at));
+	const place = placeName(selection, locale);
+	const distance = formatDistance(radiusKm ?? 1, locale);
+	const [firstCenter, secondCenter] = centers;
 
 	function toggleSave() {
 		const entry = surveyPointFrom(
@@ -923,7 +983,7 @@ function PlaceActions({
 	}
 
 	async function sharePlace() {
-		const href = publicPlaceHref(window.location.href, selection, radiusKm);
+		const href = publicPlaceHref(window.location.href, selection);
 		if (!href) return;
 		const clipboard = navigator.clipboard;
 		if (!clipboard?.writeText) {
@@ -989,6 +1049,15 @@ function PlaceActions({
 						))}
 					</div>
 				) : null}
+				{onScan && !scanned && centers.length > 0 ? (
+					<button
+						type="button"
+						className="hue-place-action"
+						onClick={() => onScan(radiusKm ?? 1)}
+					>
+						{text.scanAround(place)}
+					</button>
+				) : null}
 				<button
 					type="button"
 					className="hue-place-action"
@@ -1007,6 +1076,23 @@ function PlaceActions({
 					</button>
 				) : null}
 			</div>
+			{centers.length ? (
+				<div className="hue-place-status" aria-live="polite">
+					<p>{text.viewing(place)}</p>
+					<p>
+						{secondCenter
+							? text.analysingPair(
+									centerName(firstCenter, layers, locale),
+									centerName(secondCenter, layers, locale),
+									distance,
+								)
+							: text.analysing(
+									centerName(firstCenter, layers, locale),
+									distance,
+								)}
+					</p>
+				</div>
+			) : null}
 			<p className="hue-place-status" role="status" id={`${uid}-status`}>
 				{message}
 			</p>

@@ -382,9 +382,11 @@ describe("share-state centre consent", () => {
 		const link = centersKey([], null);
 		const mirrored = consentedShareState(derived(), { shared: "", link });
 		const query = encodeShareState(mirrored);
-		expect(query).toContain("radius=5");
+		// Falling back to the safe place link also drops the radius, so a reload
+		// cannot turn the legacy sel+radius shape into a fresh circle.
 		expect(query).toContain("sel=pois:p1");
 		expect(query).not.toContain("survey=");
+		expect(query).not.toContain("radius=");
 	});
 
 	test("a centred link keeps its own centre; a shared centre stays after consent", () => {
@@ -403,6 +405,104 @@ describe("share-state centre consent", () => {
 				}),
 			),
 		).toContain(`survey=${pagoda.lon},${pagoda.lat}`);
+	});
+
+	test("two shared centres keep A/B order and survive a radius change", () => {
+		const [a, b] = [
+			{ lon: 107.5902634, lat: 16.4666195 },
+			{ lon: 107.5886452, lat: 16.4724473 },
+		];
+		const state = {
+			...decodeShareState("?sel=pois:way%2F161714451").state,
+			surveyCenters: [a, b],
+			radiusKm: 1,
+		};
+		const consent = { shared: centersKey([a, b], null), link: "" };
+		const first = encodeShareState(consentedShareState(state, consent));
+		expect(first).toContain(`survey=${a.lon},${a.lat};${b.lon},${b.lat}`);
+		expect(first).toContain("radius=1");
+		expect(first).toContain("sel=pois:way%2F161714451");
+		const changed = encodeShareState(
+			consentedShareState({ ...state, radiusKm: 2.5 }, consent),
+		);
+		expect(changed).toContain(`survey=${a.lon},${a.lat};${b.lon},${b.lat}`);
+		expect(changed).toContain("radius=2.5");
+		const decoded = decodeShareState(changed).state;
+		expect(decoded.surveyCenters).toEqual([a, b]);
+		expect(decoded.radiusKm).toBe(2.5);
+	});
+
+	test("removing the centre drops the radius instead of repeating the legacy link", () => {
+		const state = {
+			...decodeShareState("?sel=pois:way%2F161714451&radius=1").state,
+			surveyCenters: [],
+		};
+		const query = encodeShareState(
+			consentedShareState(state, {
+				shared: centersKey([], null),
+				link: centersKey([], null),
+			}),
+		);
+		expect(query).toBe("sel=pois:way%2F161714451");
+		expect(decodeShareState(query).state.radiusKm).toBeNull();
+	});
+
+	test("an explicit centre wins over a viewed selection and survives reload", () => {
+		const hotel = { lon: 107.5902634, lat: 16.4666195 };
+		const state = {
+			...decodeShareState("?sel=pois:way%2F161714451").state,
+			surveyCenters: [hotel],
+			radiusKm: 1,
+			industryKind: "cafe",
+		};
+		const query = encodeShareState(state);
+		const decoded = decodeShareState(query).state;
+		expect(decoded.selection?.id).toBe("way/161714451");
+		expect(decoded.surveyCenters).toEqual([hotel]);
+		expect(decoded.radiusKm).toBe(1);
+		expect(decoded.industryKind).toBe("cafe");
+		expect(
+			autoSurveyCenter({
+				radiusKm: decoded.radiusKm,
+				dataset: decoded.selection?.dataset ?? null,
+				explicitCenters: decoded.surveyCenters,
+				point: { lon: 107.5886452, lat: 16.4724473 },
+			}),
+		).toBeNull();
+	});
+
+	test("malformed legacy links drop bad values and never borrow a centre", () => {
+		const { state, issues } = decodeShareState(
+			"?sel=pois:way%2F161714451&radius=nonsense&survey=;bad",
+		);
+		expect(state.selection).toEqual({
+			dataset: "pois",
+			id: "way/161714451",
+		});
+		expect(state.radiusKm).toBeNull();
+		expect(state.surveyCenters).toEqual([]);
+		expect(issues.map((issue) => issue.key).sort()).toEqual([
+			"radius",
+			"survey",
+		]);
+		expect(
+			autoSurveyCenter({
+				radiusKm: 1,
+				dataset: "pois",
+				explicitCenters: [],
+				point: null,
+			}),
+		).toBeNull();
+	});
+
+	test("selection ids with encoded path characters round-trip", () => {
+		const state = defaultShareState();
+		state.selection = { dataset: "pois", id: "way/161714451?x&y#z" };
+		const query = encodeShareState(state);
+		expect(query).toContain("sel=pois:way%2F161714451%3Fx%26y%23z");
+		expect(decodeShareState(query).state.selection?.id).toBe(
+			"way/161714451?x&y#z",
+		);
 	});
 
 	test("an unshared point-filter centre is stripped with the survey centres", () => {

@@ -256,21 +256,36 @@ export type CenterConsent = {
 };
 
 /**
+ * A new link never emits the legacy `sel + radius` shape: a survey radius only
+ * travels with the public centres it was drawn around. Old links still decode
+ * through `autoSurveyCenter`.
+ */
+export function linkSafeShareState(state: ShareState): ShareState {
+	const hasCenter = state.surveyCenters.some(validCoordinates);
+	if (!hasCenter && state.radiusKm !== null)
+		return { ...state, radiusKm: null };
+	return state;
+}
+
+/**
  * The state a history entry may hold: centres reach the URL only after the
  * reader shares them, or when the link they opened already had them. A centre
- * derived from the link's own selection is never written back this way.
+ * derived from the link's own selection is never written back this way, and a
+ * radius never travels without the public centre it belongs to.
  */
 export function consentedShareState(
 	state: ShareState,
 	consent: CenterConsent,
 ): ShareState {
 	const key = centersKey(state.surveyCenters, state.points.center);
-	if (key === consent.shared || key === consent.link) return state;
-	return {
+	const allowed = key === consent.shared || key === consent.link;
+	if (allowed) return linkSafeShareState(state);
+	return linkSafeShareState({
 		...state,
 		surveyCenters: [],
 		points: { ...state.points, center: null },
-	};
+		radiusKm: null,
+	});
 }
 
 /* ------------------------------------------------------------------- encode */
@@ -620,33 +635,38 @@ export type ShareCopy = {
 	failed: string;
 	invalidParams: string;
 	missingSelection: string;
+	historyPlaceOnly: string;
 };
 
 export const shareCopy: Record<Locale, ShareCopy> = {
 	vi: {
 		button: "Chia sẻ trạng thái bản đồ",
-		hint: "Liên kết ghi lại lớp, bộ lọc, lựa chọn và vùng đang xem. Chỉ khi bạn bấm chia sẻ thì tọa độ camera mới được đưa vào liên kết.",
-		copied: "Đã sao chép liên kết có trạng thái bản đồ.",
+		hint: "Liên kết vùng phân tích ghi tâm công khai theo thứ tự A/B, bán kính, lựa chọn, lớp và bộ lọc ảnh hưởng kết quả. Không ghi vị trí GPS, ghi chú, ảnh, dữ liệu tài chính hay tâm riêng chưa được chia sẻ; tọa độ camera chỉ được thêm khi bạn bấm chia sẻ.",
+		copied: "Đã sao chép liên kết vùng phân tích.",
 		manual:
-			"Trình duyệt không cho sao chép tự động. Hãy sao chép liên kết ở ô bên dưới.",
+			"Trình duyệt không cho sao chép tự động. Hãy sao chép liên kết vùng phân tích ở ô bên dưới.",
 		failed:
-			"Không sao chép được liên kết. Bạn vẫn có thể chép tay từ ô chia sẻ.",
+			"Không sao chép được liên kết. Bạn vẫn có thể chép tay liên kết vùng phân tích từ ô chia sẻ.",
 		invalidParams:
 			"Một số tham số trong liên kết không hợp lệ nên đã bị bỏ qua. Các phần còn lại vẫn được áp dụng.",
 		missingSelection:
 			"Đối tượng trong liên kết không có trong dữ liệu đang tải, nên lựa chọn đã được bỏ.",
+		historyPlaceOnly:
+			"Thanh địa chỉ hiện không ghi tâm phân tích chưa được chia sẻ; nếu có lựa chọn thì liên kết chỉ mở địa điểm an toàn. Bấm chia sẻ để sao chép liên kết vùng phân tích.",
 	},
 	en: {
 		button: "Share the map state",
-		hint: "The link records layers, filters, selection and the area in view. The camera coordinates are added only after you press share.",
-		copied: "The link with the map state was copied.",
+		hint: "The analysis area link records public centres in A/B order, radius, selection, layers and filters that affect results. It never records GPS, notes, photos, financial data or unshared private centres; camera coordinates are added only after you press share.",
+		copied: "The analysis area link was copied.",
 		manual:
-			"The browser blocked the copy. Copy the link from the field below instead.",
+			"The browser blocked the copy. Copy the analysis area link from the field below instead.",
 		failed:
-			"The link could not be copied. You can copy it by hand from the share field.",
+			"The link could not be copied. You can copy the analysis area link by hand from the share field.",
 		invalidParams:
 			"Some link parameters were invalid and were ignored. The rest of the state still applied.",
 		missingSelection:
 			"The selected feature is not in the data that loaded, so the selection was cleared.",
+		historyPlaceOnly:
+			"The address bar omits the unshared analysis centre; if a place is selected, the link opens only that safe place. Press share to copy the analysis area link.",
 	},
 };
