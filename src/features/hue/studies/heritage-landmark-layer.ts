@@ -38,8 +38,8 @@ const FALLBACK_EXTENTS: Record<
 };
 
 const FOCUS_MAX_ZOOM: Record<HeritageLandmarkId, number> = {
-	"ngo-mon": 18.2,
-	"ky-dai": 18.2,
+	"ngo-mon": 19.4,
+	"ky-dai": 18.4,
 	"truong-tien": 17.4,
 };
 
@@ -267,8 +267,12 @@ export function heritageLandmarkFocus(
 	const availableHeight = Math.max(140, height - padding.top - padding.bottom);
 	const metresPerPixelAtZoom0 =
 		(EARTH_CIRCUMFERENCE_METRES * Math.cos((sight.lat * Math.PI) / 180)) / 512;
-	const horizontalSpan = Math.max(1, extents.width);
-	const verticalSpan = Math.max(extents.depth, extents.height * 1.15, 1);
+	const horizontalSpan =
+		id === "truong-tien" ? 403 : Math.max(1, extents.width);
+	const verticalSpan =
+		id === "truong-tien"
+			? 24
+			: Math.max(extents.depth, extents.height * 1.15, 1);
 	const zoom = (() => {
 		if (!(width > 0 && height > 0)) return FOCUS_FALLBACK_ZOOM[id];
 		const fitWidth = Math.log2(
@@ -277,11 +281,16 @@ export function heritageLandmarkFocus(
 		const fitHeight = Math.log2(
 			(availableHeight * metresPerPixelAtZoom0) / verticalSpan,
 		);
-		const fit = Math.min(fitWidth, fitHeight);
+		const fit =
+			Math.min(fitWidth, fitHeight) - (id === "ky-dai" && narrow ? 0.5 : 0);
 		if (!Number.isFinite(fit)) return FOCUS_FALLBACK_ZOOM[id];
 		return Math.min(FOCUS_MAX_ZOOM[id], Math.max(14.5, fit));
 	})();
-	return { center, zoom, bearing: HERITAGE_LANDMARK_FOCUS_BEARING };
+	return {
+		center,
+		zoom,
+		bearing: id === "truong-tien" ? 43.2 : HERITAGE_LANDMARK_FOCUS_BEARING,
+	};
 }
 
 /** Offset selected landmark marker above its model; leader line anchors it. */

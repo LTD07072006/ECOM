@@ -68,6 +68,7 @@ type HeritageMapView = {
 	on(event: string, listener: () => void): void;
 	off(event: string, listener: () => void): void;
 	setLayoutProperty(id: string, property: string, value: unknown): void;
+	setFilter(id: string, filter: unknown[]): void;
 	getLayer(id: string): object | undefined;
 	getSource(id: string): { setData(data: string): void } | undefined;
 	remove(): void;
@@ -516,10 +517,18 @@ function focusSightOnMap(
 					};
 		const target = {
 			...view,
-			pitch: cameraPitch(mode),
+			pitch:
+				mode === "3d" && isHeritageLandmarkId(sight.id)
+					? 58
+					: cameraPitch(mode),
 		};
-		if (duration <= 0) map.jumpTo(target);
-		else map.easeTo({ ...target, duration });
+		const offset =
+			mode === "3d" && isHeritageLandmarkId(sight.id)
+				? size.width < 640
+					? [0, sight.id === "ky-dai" ? 0 : -size.height * 0.09]
+					: [size.width * 0.095, sight.id === "ky-dai" ? size.height * 0.13 : 0]
+				: [0, 0];
+		map.easeTo({ ...target, offset, duration });
 	} catch {
 		// A map tearing down can reject a camera call.
 	}
@@ -852,8 +861,24 @@ function setBuildingExtrusion(
 			map.setLayoutProperty(
 				hueLocalContextLayerIds.buildingExtrusion,
 				"visibility",
-				mode === "3d" && !suppress ? "visible" : "none",
+				mode === "3d" ? "visible" : "none",
 			);
+			// Only Ngọ Môn has measured levels under a model in the local snapshot.
+			const filter: unknown[] = [
+				"all",
+				["has", "levels"],
+				[">", ["to-number", ["get", "levels"]], 0],
+			];
+			if (suppress)
+				filter.push([
+					">",
+					[
+						"distance",
+						{ type: "Point", coordinates: [107.5791654, 16.4677071] },
+					],
+					12,
+				]);
+			map.setFilter(hueLocalContextLayerIds.buildingExtrusion, filter);
 		}
 	} catch {
 		// A disposed map or style still loading is safe to ignore here.
@@ -898,7 +923,15 @@ function syncHeritageLandmarkLayer(
 	}
 	if (hasLayer()) remove();
 	try {
-		const layer = new HeritageLandmarkLayer();
+		const layer = new HeritageLandmarkLayer({
+			onError: () =>
+				queueMicrotask(() => {
+					if (layerRef.current === layer) {
+						remove();
+						setBuildingExtrusion(map, mode);
+					}
+				}),
+		});
 		map.addLayer(layer, HERITAGE_LANDMARK_BEFORE_LAYER_ID);
 		if (!layer.isUsable()) throw new Error("Landmark layer unavailable");
 		layerRef.current = layer;
@@ -1081,6 +1114,28 @@ export function HeritageMap({
 		);
 	}, []);
 
+	const rawLandmarkLift =
+		activeSource === "codoco" &&
+		mode === "3d" &&
+		status === "ready" &&
+		selected &&
+		isHeritageLandmarkId(selected.id)
+			? heritageLandmarkMarkerLift(selected.id, map?.getZoom() ?? 0)
+			: 0;
+	const hostHeight = mapHostRef.current?.clientHeight ?? 0;
+	const selectedLandmarkLift =
+		hostHeight > 0
+			? Math.min(
+					rawLandmarkLift + 30,
+					Math.round(
+						hostHeight *
+							(hostHeight > 600 && (mapHostRef.current?.clientWidth ?? 0) >= 640
+								? 0.5
+								: 0.3),
+					),
+				)
+			: rawLandmarkLift;
+
 	const labels = useMemo(() => {
 		const host = rootRef.current;
 		const width = host?.clientWidth ?? 0;
@@ -1093,7 +1148,12 @@ export function HeritageMap({
 				(item) => item.sights.length === 1 && item.sights[0]?.id === id,
 			);
 			const sight = group?.sights[0];
-			if (group && sight) candidates.push({ sight, x: group.x, y: group.y });
+			if (group && sight)
+				candidates.push({
+					sight,
+					x: group.x,
+					y: group.y - (selected?.id === id ? selectedLandmarkLift : 0),
+				});
 		};
 		addCandidate(selected?.id ?? null);
 		addCandidate(hoveredLabelId);
@@ -1111,7 +1171,14 @@ export function HeritageMap({
 			locale,
 			required,
 		);
-	}, [focusedLabelId, hoveredLabelId, layout, locale, selected]);
+	}, [
+		focusedLabelId,
+		hoveredLabelId,
+		layout,
+		locale,
+		selected,
+		selectedLandmarkLift,
+	]);
 
 	/* Create one canvas at a time; WeMap is a manual 2D source and loads lazily. */
 	useEffect(() => {
@@ -1288,8 +1355,8 @@ export function HeritageMap({
 					maxPitch: 60,
 					attributionControl: false,
 					maplibreLogo: false,
-					dragRotate: false,
-					pitchWithRotate: false,
+					dragRotate: true,
+					pitchWithRotate: true,
 					renderWorldCopies: false,
 					fadeDuration: 0,
 					reduceMotion: prefersReducedMotion(),
@@ -1374,6 +1441,16 @@ export function HeritageMap({
 					layer.setData(url);
 				}
 			};
+			const restoreModels = () => {
+				if (
+					source === "codoco" &&
+					!isStale() &&
+					live.getLayer(HERITAGE_LANDMARK_BEFORE_LAYER_ID)
+				)
+					syncHeritageLandmarkLayer(live, modeRef.current, landmarkLayerRef);
+			};
+			live.on("style.load", restoreModels);
+			live.on("webglcontextrestored", restoreModels);
 			live.on("click", onMapClick);
 			live.on("move", scheduleLayout);
 			live.on("resize", scheduleLayout);
@@ -1391,6 +1468,8 @@ export function HeritageMap({
 			removeMapListeners = () => {
 				try {
 					live.off("zoomend", loadDetail);
+					live.off("style.load", restoreModels);
+					live.off("webglcontextrestored", restoreModels);
 					live.off("click", onMapClick);
 					live.off("move", scheduleLayout);
 					live.off("resize", scheduleLayout);
@@ -1685,19 +1764,6 @@ export function HeritageMap({
 	const activeLabel =
 		activeSource === "wemap" ? copy.sourceWemap2d : copy.sourceCurrent;
 	const weMapReason = copy.sourceWemapNoConfig;
-	const rawLandmarkLift =
-		activeSource === "codoco" &&
-		mode === "3d" &&
-		status === "ready" &&
-		selected &&
-		isHeritageLandmarkId(selected.id)
-			? heritageLandmarkMarkerLift(selected.id, map?.getZoom() ?? 0)
-			: 0;
-	const hostHeight = mapHostRef.current?.clientHeight ?? 0;
-	const selectedLandmarkLift =
-		hostHeight > 0
-			? Math.min(rawLandmarkLift, Math.round(hostHeight * 0.38))
-			: rawLandmarkLift;
 
 	return (
 		<div

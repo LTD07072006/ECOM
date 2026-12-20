@@ -190,9 +190,11 @@ describe("heritage landmark geometry helpers", () => {
 			const north = (focus.center[1] - sight.lat) * metresPerDegree;
 			expect(east).toBeCloseTo(offset.east, 5);
 			expect(north).toBeCloseTo(offset.north, 5);
-			expect(focus.bearing).toBe(HERITAGE_LANDMARK_FOCUS_BEARING);
+			expect(focus.bearing).toBe(
+				id === "truong-tien" ? 43.2 : HERITAGE_LANDMARK_FOCUS_BEARING,
+			);
 			expect(focus.zoom).toBeGreaterThanOrEqual(14.5);
-			expect(focus.zoom).toBeLessThanOrEqual(18.2);
+			expect(focus.zoom).toBeLessThanOrEqual(19.4);
 		}
 		const bridgeDesktop = heritageLandmarkFocus("truong-tien", 1366, 768);
 		const bridgePhone = heritageLandmarkFocus("truong-tien", 390, 844);

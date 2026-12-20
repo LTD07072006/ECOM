@@ -627,6 +627,7 @@ test("Huế heritage keeps both controls clickable under an open popup at both d
 		).toBeVisible({ timeout: 30000 });
 		for (const source of ["codoco", "wemap"] as const) {
 			if (source === "wemap") {
+				await chooseSightFromSearch(page, "ngo mon", /Ngọ Môn/);
 				const available = await chooseHeritageSource(page, /WeMap/);
 				if (!available) {
 					test.info().annotations.push({
@@ -744,6 +745,9 @@ test("Huế heritage shows anchored collision-aware labels for selected, hovered
 			markerBox.y < labelBox.y + labelBox.height;
 		expect(overlaps).toBe(false);
 	}
+	// The model close-up is intentionally tighter than the six-sight frame.
+	await page.getByRole("button", { name: "Về trung tâm" }).click();
+	await expect(selectedMarker).toHaveAttribute("aria-pressed", "false");
 	await page.locator('[data-sight-id="ky-dai"]').focus();
 	const kyLabel = page.locator('[data-sight-label="ky-dai"]');
 	await expect(kyLabel).toBeVisible();
@@ -762,5 +766,5 @@ test("Huế heritage shows anchored collision-aware labels for selected, hovered
 	const hoverLabel = page.locator('[data-sight-label="dien-thai-hoa"]');
 	await expect(hoverLabel).toBeVisible();
 	await expect(selectedLabel).toBeVisible();
-	await expect(kyLabel).toBeHidden();
+	await expect(kyLabel).toBeVisible();
 });
