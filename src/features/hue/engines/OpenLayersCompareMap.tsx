@@ -542,6 +542,9 @@ export type OpenLayersCompareMapProps = {
 	otherCenters?: OtherSiteCenter[];
 	/** Fires when the user switches between pan, pin, distance, or area mode. */
 	onActiveModeChange?: (mode: MapInteractionMode) => void;
+	/** Preserves the pane's native OpenLayers sub-basemap across engine switches. */
+	initialBasemap?: OpenLayersBasemap;
+	onBasemapChange?: (basemap: OpenLayersBasemap) => void;
 };
 
 type MapRuntime = {
@@ -600,6 +603,8 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 	siteLabel,
 	otherCenters = emptyOtherCenters,
 	onActiveModeChange,
+	initialBasemap = "satellite",
+	onBasemapChange,
 }: OpenLayersCompareMapProps) {
 	const text = copy[locale];
 	const rootRef = useRef<HTMLDivElement | null>(null);
@@ -608,7 +613,7 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 	const runtimeRef = useRef<MapRuntime | null>(null);
 
 	const [ready, setReady] = useState(false);
-	const [basemap, setBasemap] = useState<OpenLayersBasemap>("satellite");
+	const [basemap, setBasemap] = useState<OpenLayersBasemap>(initialBasemap);
 	const [basemapStatus, setBasemapStatus] =
 		useState<OpenLayersBasemapStatus>("ok");
 	const [fallbackReason, setFallbackReason] = useState<FallbackReason>(null);
@@ -652,13 +657,19 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 		onMovePin,
 		onPick,
 		onActiveModeChange,
+		onBasemapChange,
 	});
 	handlersRef.current = {
 		onCameraReady,
 		onMovePin,
 		onPick,
 		onActiveModeChange,
+		onBasemapChange,
 	};
+
+	useEffect(() => {
+		handlersRef.current.onBasemapChange?.(basemap);
+	}, [basemap]);
 	const radiusKmRef = useRef(radiusKm);
 	radiusKmRef.current = radiusKm;
 	const initialViewRef = useRef({

@@ -14,11 +14,13 @@
 "use client";
 
 import {
+	type ComponentType,
 	type KeyboardEvent,
 	useCallback,
 	useEffect,
 	useImperativeHandle,
 	useMemo,
+	useReducer,
 	useRef,
 	useState,
 } from "react";
@@ -50,11 +52,10 @@ import {
 	parseFinanceDraft,
 	rankFinance,
 	reversalBetween,
-	SURPLUS_BASIS_NOTE,
 	type ScenarioEvaluationCell,
+	SURPLUS_BASIS_NOTE,
 } from "../compare-finance";
 import { circleOverlap, sharedPoints } from "../compare-geometry";
-import { formatDdHemisphere } from "../coordinates";
 import {
 	checkWalkingIsochroneAvailability,
 	computeIsochroneOverlap,
@@ -73,9 +74,11 @@ import {
 	industryLabel,
 	matchesIndustry,
 } from "../competition";
+import { formatDdHemisphere } from "../coordinates";
 import {
 	type ComparePaneCamera,
 	nudgeByMeters,
+	type OpenLayersBasemap,
 	OpenLayersCompareMap,
 	projectToUtm48N,
 } from "../engines/OpenLayersCompareMap";
@@ -92,7 +95,7 @@ import {
 	publishedGeometryKm2,
 	yearbookFigures,
 } from "../market-report";
-import type { Data, Layer, PointMode } from "../model";
+import type { Data, Layer, MapEngine, MapProps, PointMode } from "../model";
 import {
 	type Coordinates,
 	coordinatesOf,
@@ -127,7 +130,6 @@ import {
 	saveFieldworkHandoff,
 } from "./fieldwork-plan";
 import { placeDetail } from "./point-readout";
-import { StudyMap } from "./StudyMap";
 import { StudyPointReadout } from "./StudyPointReadout";
 import { demoCenters, type StudyProps } from "./study";
 
@@ -141,7 +143,7 @@ const radiusOptions = compareSiteRadii;
 const demoBudgetVnd = 500_000_000;
 /** Step sizes in metres for fine N/S/E/W site nudging. */
 const nudgeMeterOptions = [5, 20, 50, 100] as const;
-type PaneEngine = "openlayers" | "maplibre";
+export type PaneEngine = "openlayers" | "maplibre" | "wemap";
 const modeChoices = ["light", "dark", "3d"] as const;
 /** Rent shocks the sensitivity grid draws, in percent. */
 const rentShocks = [0, 10, 20, 30] as const;
@@ -405,7 +407,7 @@ const copy = {
 		roadsHiddenKeepScore:
 			"Ẩn nét đường sau khi đã tải chỉ thay đổi hiển thị bản đồ, không làm mất điểm đã tính.",
 		heat: "Nền nhiệt mật độ",
-		mode: "Nền và góc nhìn (MapLibre)",
+		mode: "Nền và góc nhìn (MapLibre, WeMap)",
 		light: "Sáng",
 		dark: "Tối",
 		"3d": "3D",
@@ -423,11 +425,17 @@ const copy = {
 		panePrefix: "Khung",
 		engineToggle: "Động cơ bản đồ",
 		engineOpenLayers: "OpenLayers Vệ tinh",
-		engineMapLibre: "MapLibre / WeMap",
+		engineOpenLayersName: "OpenLayers",
+		engineMapLibre: "MapLibre",
+		engineWeMap: "WeMap",
+		engineWemapUnavailable: "Thiếu cấu hình WeMap trên máy chủ.",
+		engineFailure: "Không tải được {engine}. Đã quay lại {fallback}.",
+		engineRetry: "Thử lại",
+		engineLoading: "Đang tải bản đồ…",
 		linkPanes: "Đồng bộ hai khung",
 		nudgeMeters: "Bước dịch",
 		utm48n: "UTM 48N",
-		modeHint: "Áp dụng cho khung MapLibre / WeMap.",
+		modeHint: "Áp dụng cho khung MapLibre và WeMap.",
 
 		/* Table */
 		tableTitle: "Bảng so sánh song song",
@@ -858,7 +866,7 @@ const copy = {
 		roadsHiddenKeepScore:
 			"Hiding road strokes after loading only toggles map visibility; computed scores stay intact.",
 		heat: "Density heat layer",
-		mode: "Basemap and camera (MapLibre)",
+		mode: "Basemap and camera (MapLibre, WeMap)",
 		light: "Light",
 		dark: "Dark",
 		"3d": "3D",
@@ -876,11 +884,17 @@ const copy = {
 		panePrefix: "Frame",
 		engineToggle: "Map engine",
 		engineOpenLayers: "OpenLayers Satellite",
-		engineMapLibre: "MapLibre / WeMap",
+		engineOpenLayersName: "OpenLayers",
+		engineMapLibre: "MapLibre",
+		engineWeMap: "WeMap",
+		engineWemapUnavailable: "WeMap is not configured on this server.",
+		engineFailure: "Could not load {engine}. Returned to {fallback}.",
+		engineRetry: "Retry",
+		engineLoading: "Loading map…",
 		linkPanes: "Sync panes",
 		nudgeMeters: "Nudge step",
 		utm48n: "UTM 48N",
-		modeHint: "Applies to MapLibre / WeMap panes.",
+		modeHint: "Applies to MapLibre and WeMap panes.",
 
 		/* Table */
 		tableTitle: "Side-by-side comparison",
@@ -1248,11 +1262,39 @@ function isDemoCenterPair(sites: readonly Coordinates[]): boolean {
 	);
 }
 
-function wrapWemapCamera(map: WemapMap): ComparePaneCamera {
+export const COMPARE_MIN_ZOOM = 8;
+export const COMPARE_MAX_ZOOM = 19;
+const DEFAULT_COMPARE_ZOOM = 15;
+
+/**
+ * OpenLayers uses 256px web-mercator zoom levels while MapLibre/WeMap use the
+ * 512px convention, one level lower for the same ground scale.
+ */
+export function compareZoomToMapZoom(zoom: number): number {
+	return zoom - 1;
+}
+
+export function mapZoomToCompareZoom(zoom: number): number {
+	return zoom + 1;
+}
+
+export function clampCompareZoom(zoom: number): number {
+	if (!Number.isFinite(zoom)) return DEFAULT_COMPARE_ZOOM;
+	return Math.max(COMPARE_MIN_ZOOM, Math.min(COMPARE_MAX_ZOOM, zoom));
+}
+
+export function wrapWemapCamera(map: WemapMap): ComparePaneCamera {
 	return {
 		getCenter: () => map.getCenter(),
-		getZoom: () => map.getZoom(),
-		jumpTo: (options) => map.jumpTo(options),
+		getZoom: () => mapZoomToCompareZoom(map.getZoom()),
+		jumpTo: (options) => {
+			const patch: { center?: [number, number]; zoom?: number } = {};
+			if (options.center) patch.center = options.center;
+			if (typeof options.zoom === "number" && Number.isFinite(options.zoom)) {
+				patch.zoom = compareZoomToMapZoom(clampCompareZoom(options.zoom));
+			}
+			map.jumpTo(patch);
+		},
 		onMove: (listener) => {
 			map.on("move", listener);
 			return () => map.off("move", listener);
@@ -1264,12 +1306,167 @@ function wrapWemapCamera(map: WemapMap): ComparePaneCamera {
 	};
 }
 
+export type ComparePaneView = {
+	center: Coordinates;
+	zoom: number;
+};
+
+export type CompareEngineFailure = {
+	engine: MapEngine;
+	fallback: PaneEngine;
+};
+
+export type CompareEngineState = {
+	engines: [PaneEngine, PaneEngine];
+	runs: [number, number];
+	lastGood: [PaneEngine, PaneEngine];
+	fallback: [PaneEngine, PaneEngine];
+	failures: [CompareEngineFailure | null, CompareEngineFailure | null];
+};
+
+export type CompareEngineAction =
+	| { type: "select"; slot: 0 | 1; engine: PaneEngine }
+	| { type: "fail"; slot: 0 | 1; run: number; engine: PaneEngine }
+	| { type: "ready"; slot: 0 | 1; run: number; engine: PaneEngine }
+	| { type: "retry"; slot: 0 | 1 };
+
+export function createInitialCompareEngineState(): CompareEngineState {
+	return {
+		engines: ["openlayers", "openlayers"],
+		runs: [0, 0],
+		lastGood: ["openlayers", "openlayers"],
+		fallback: ["openlayers", "openlayers"],
+		failures: [null, null],
+	};
+}
+
+function replaceSlot<T>(pair: readonly [T, T], slot: 0 | 1, value: T): [T, T] {
+	return slot === 0 ? [value, pair[1]] : [pair[0], value];
+}
+
+export function compareEngineReducer(
+	state: CompareEngineState,
+	action: CompareEngineAction,
+): CompareEngineState {
+	const { slot } = action;
+	if (action.type === "select") {
+		if (state.engines[slot] === action.engine) return state;
+		const current = state.engines[slot];
+		const nextFallback =
+			current === state.lastGood[slot] ? current : state.fallback[slot];
+		return {
+			...state,
+			engines: replaceSlot(state.engines, slot, action.engine),
+			runs: replaceSlot(state.runs, slot, state.runs[slot] + 1),
+			fallback: replaceSlot(state.fallback, slot, nextFallback),
+			failures: replaceSlot(state.failures, slot, null),
+		};
+	}
+	if (action.type === "ready") {
+		if (
+			state.runs[slot] !== action.run ||
+			state.engines[slot] !== action.engine
+		) {
+			return state;
+		}
+		const failure = state.failures[slot];
+		const nextFailure = failure?.engine === action.engine ? null : failure;
+		if (state.lastGood[slot] === action.engine && nextFailure === failure) {
+			return state;
+		}
+		return {
+			...state,
+			lastGood: replaceSlot(state.lastGood, slot, action.engine),
+			failures: replaceSlot(state.failures, slot, nextFailure),
+		};
+	}
+	if (action.type === "fail") {
+		if (action.engine === "openlayers") return state;
+		if (
+			state.runs[slot] !== action.run ||
+			state.engines[slot] !== action.engine
+		) {
+			return state;
+		}
+		const recorded = state.fallback[slot];
+		const fallback: PaneEngine =
+			recorded !== action.engine ? recorded : "openlayers";
+		return {
+			...state,
+			engines: replaceSlot(state.engines, slot, fallback),
+			runs: replaceSlot(state.runs, slot, state.runs[slot] + 1),
+			lastGood: replaceSlot(state.lastGood, slot, fallback),
+			fallback: replaceSlot(state.fallback, slot, fallback),
+			failures: replaceSlot(state.failures, slot, {
+				engine: action.engine,
+				fallback,
+			}),
+		};
+	}
+	const failure = state.failures[slot];
+	if (!failure) return state;
+	return {
+		...state,
+		engines: replaceSlot(state.engines, slot, failure.engine),
+		runs: replaceSlot(state.runs, slot, state.runs[slot] + 1),
+		failures: replaceSlot(state.failures, slot, null),
+	};
+}
+
+export function linkedPaneTarget(
+	fromCenter: { lng: number; lat: number },
+	fromBase: Coordinates,
+	toBase: Coordinates,
+): [number, number] {
+	return [
+		toBase.lon + fromCenter.lng - fromBase.lon,
+		toBase.lat + fromCenter.lat - fromBase.lat,
+	];
+}
+
+export function resolvePaneReadyView(options: {
+	linked: boolean;
+	other: {
+		center: { lng: number; lat: number };
+		zoom: number;
+		base: Coordinates;
+	} | null;
+	base: Coordinates | null;
+	restore: ComparePaneView | null;
+	fallbackZoom: number;
+}): { center: [number, number]; zoom: number } | null {
+	if (options.linked && options.other && options.base) {
+		return {
+			center: linkedPaneTarget(
+				options.other.center,
+				options.other.base,
+				options.base,
+			),
+			zoom: clampCompareZoom(options.other.zoom),
+		};
+	}
+	if (options.restore) {
+		return {
+			center: [options.restore.center.lon, options.restore.center.lat],
+			zoom: clampCompareZoom(options.restore.zoom),
+		};
+	}
+	if (options.base) {
+		return {
+			center: [options.base.lon, options.base.lat],
+			zoom: clampCompareZoom(options.fallbackZoom),
+		};
+	}
+	return null;
+}
+
 /**
  * Linked panes: one zoom, one pan offset. Each frame keeps its own site centred,
  * so the same circle is the same size in both and a drag on one moves the other
- * by the same offset instead of showing the same view twice.
+ * by the same offset instead of showing the same view twice. All camera handles
+ * speak canonical OpenLayers zoom levels, so mixed engines stay on one scale.
  */
-function linkPanes(
+export function linkPanes(
 	a: ComparePaneCamera,
 	b: ComparePaneCamera,
 	baseA: Coordinates,
@@ -1288,10 +1485,7 @@ function linkPanes(
 			if (busy) return;
 			const center = from.getCenter();
 			const zoom = from.getZoom();
-			const target: [number, number] = [
-				toBase.lon + center.lng - fromBase.lon,
-				toBase.lat + center.lat - fromBase.lat,
-			];
+			const target = linkedPaneTarget(center, fromBase, toBase);
 			const current = to.getCenter();
 			if (
 				same(current.lng, target[0]) &&
@@ -1317,6 +1511,85 @@ function linkPanes(
 		offEndA();
 		offEndB();
 	};
+}
+
+type CompareStudyMapProps = {
+	data: Data;
+	onlineBasemap: boolean;
+	googleMaps?: MapProps["googleMaps"];
+	centers: Coordinates[];
+	radiusKm: number;
+	isochroneGeoJson?: GeoJSON.FeatureCollection | null;
+	zoom?: number;
+	mapMode?: HueMapMode;
+	onMapModeChange?: (mode: HueMapMode) => void;
+	pinOffset: number;
+	pointMode: PointMode;
+	visible: Partial<Record<Layer, boolean>>;
+	label?: string;
+	onMapReady?: (map: WemapMap | null) => void;
+	onMovePin?: (index: number, point: Coordinates) => void;
+	onPick?: (point: Coordinates) => void;
+	requestedEngine: MapEngine;
+	onEngineFailure: () => void;
+};
+
+type StudyMapComponent = ComponentType<CompareStudyMapProps>;
+let studyMapComponentPromise: Promise<StudyMapComponent> | null = null;
+let studyMapLoadedComponent: StudyMapComponent | null = null;
+
+function loadStudyMapComponent(): Promise<StudyMapComponent> {
+	if (!studyMapComponentPromise) {
+		studyMapComponentPromise = import("./StudyMap")
+			.then((module) => module.StudyMap)
+			.then((component) => {
+				studyMapLoadedComponent = component;
+				return component;
+			})
+			.catch((error: unknown) => {
+				studyMapComponentPromise = null;
+				throw error;
+			});
+	}
+	return studyMapComponentPromise;
+}
+
+/**
+ * The StudyMap chunk (and the SDK CSS it owns) stays out of Compare until a
+ * pane actually asks for MapLibre or WeMap; OpenLayers is the default.
+ */
+function LazyStudyMap({
+	loadingLabel,
+	...props
+}: CompareStudyMapProps & { loadingLabel: string }) {
+	const [Component, setComponent] = useState<StudyMapComponent | null>(
+		() => studyMapLoadedComponent,
+	);
+	const failureRef = useRef(props.onEngineFailure);
+	failureRef.current = props.onEngineFailure;
+	useEffect(() => {
+		let active = true;
+		void loadStudyMapComponent().then(
+			(loaded) => {
+				if (active) setComponent(() => loaded);
+			},
+			() => {
+				if (active) failureRef.current();
+			},
+		);
+		return () => {
+			active = false;
+		};
+	}, []);
+	if (!Component) {
+		return (
+			<p className="study-compare-map-loading" role="status" aria-live="polite">
+				{loadingLabel}
+			</p>
+		);
+	}
+	const StudyMapComponent = Component;
+	return <StudyMapComponent {...props} />;
 }
 
 export type CompareProps = StudyProps & {
@@ -1435,17 +1708,47 @@ export function Compare({
 	}, [data.roads]);
 	const [heat, setHeat] = useState(false);
 	const [mapMode, setMapMode] = useState<HueMapMode>("light");
-	const [paneEngines, setPaneEngines] = useState<[PaneEngine, PaneEngine]>([
-		"openlayers",
-		"openlayers",
-	]);
+	const [engineState, dispatchEngine] = useReducer(
+		compareEngineReducer,
+		undefined,
+		createInitialCompareEngineState,
+	);
 	const [linked, setLinked] = useState(true);
 	const [nudgeMeters, setNudgeMeters] = useState<number>(20);
-	const [zoom, setZoom] = useState(15);
+	const [zoom, setZoomState] = useState(15);
+	const [olBasemaps, setOlBasemaps] = useState<
+		[OpenLayersBasemap, OpenLayersBasemap]
+	>(["satellite", "satellite"]);
 	const [picking, setPicking] = useState(false);
 	const [cameras, setCameras] = useState<
 		[ComparePaneCamera | null, ComparePaneCamera | null]
 	>([null, null]);
+
+	const engineStateRef = useRef(engineState);
+	engineStateRef.current = engineState;
+	const camerasRef = useRef<
+		[ComparePaneCamera | null, ComparePaneCamera | null]
+	>([null, null]);
+	const restoreViewsRef = useRef<
+		[ComparePaneView | null, ComparePaneView | null]
+	>([null, null]);
+	const zoomRef = useRef(15);
+	zoomRef.current = zoom;
+	const linkedRef = useRef(linked);
+	linkedRef.current = linked;
+	const isMobileRef = useRef(isMobile);
+	isMobileRef.current = isMobile;
+	const onlineBasemapRef = useRef(onlineBasemap);
+	onlineBasemapRef.current = onlineBasemap;
+	const paneBasesRef = useRef<[Coordinates | null, Coordinates | null]>([
+		null,
+		null,
+	]);
+	const paneSiteIndicesRef = useRef<[number | null, number | null]>([
+		null,
+		null,
+	]);
+	const lastPaneCenterKeysRef = useRef<[string, string]>(["", ""]);
 
 	const updateRef = useRef(update);
 	updateRef.current = update;
@@ -1808,40 +2111,210 @@ export function Compare({
 	);
 	const pointMode: PointMode = heat ? "heat" : "points";
 
-	const readyCameraA = useCallback((camera: ComparePaneCamera | null) => {
-		setCameras((current) =>
-			current[0] === camera ? current : [camera, current[1]],
-		);
-	}, []);
-	const readyCameraB = useCallback((camera: ComparePaneCamera | null) => {
-		setCameras((current) =>
-			current[1] === camera ? current : [current[0], camera],
-		);
-	}, []);
-	const readyWemapA = useCallback(
-		(map: WemapMap | null) => {
-			readyCameraA(map ? wrapWemapCamera(map) : null);
+	const capturePaneView = useCallback(
+		(slot: 0 | 1, override?: ComparePaneCamera | null) => {
+			const camera =
+				override === undefined ? camerasRef.current[slot] : override;
+			if (!camera) return;
+			const center = camera.getCenter();
+			const nextZoom = camera.getZoom();
+			if (
+				!Number.isFinite(center.lng) ||
+				!Number.isFinite(center.lat) ||
+				!Number.isFinite(nextZoom)
+			) {
+				return;
+			}
+			restoreViewsRef.current[slot] = {
+				center: { lon: center.lng, lat: center.lat },
+				zoom: clampCompareZoom(nextZoom),
+			};
 		},
-		[readyCameraA],
+		[],
 	);
-	const readyWemapB = useCallback(
-		(map: WemapMap | null) => {
-			readyCameraB(map ? wrapWemapCamera(map) : null);
+
+	const updateCamera = useCallback(
+		(slot: 0 | 1, camera: ComparePaneCamera | null) => {
+			const current = camerasRef.current;
+			if (current[slot] === camera) return;
+			const next: [ComparePaneCamera | null, ComparePaneCamera | null] =
+				slot === 0 ? [camera, current[1]] : [current[0], camera];
+			camerasRef.current = next;
+			setCameras(next);
 		},
-		[readyCameraB],
+		[],
 	);
-	const setPaneEngine = useCallback((index: number, next: PaneEngine) => {
-		setPaneEngines((current) => {
-			if (current[index] === next) return current;
-			return index === 0 ? [next, current[1]] : [current[0], next];
+
+	const setCanonicalZoom = useCallback((next: number) => {
+		const clamped = clampCompareZoom(next);
+		zoomRef.current = clamped;
+		setZoomState(clamped);
+	}, []);
+
+	const applyEngineAction = useCallback((action: CompareEngineAction) => {
+		const current = engineStateRef.current;
+		const next = compareEngineReducer(current, action);
+		if (next === current) return current;
+		engineStateRef.current = next;
+		dispatchEngine(action);
+		return next;
+	}, []);
+
+	const setOlBasemap = useCallback((slot: 0 | 1, next: OpenLayersBasemap) => {
+		setOlBasemaps((current) => {
+			if (current[slot] === next) return current;
+			return slot === 0 ? [next, current[1]] : [current[0], next];
 		});
-		setCameras((current) =>
-			index === 0 ? [null, current[1]] : [current[0], null],
-		);
 	}, []);
+
+	const selectPaneEngine = useCallback(
+		(slot: 0 | 1, next: PaneEngine) => {
+			const current = engineStateRef.current;
+			if (current.engines[slot] === next) return;
+			if (next === "wemap" && !onlineBasemapRef.current) return;
+			capturePaneView(slot);
+			updateCamera(slot, null);
+			applyEngineAction({ type: "select", slot, engine: next });
+		},
+		[applyEngineAction, capturePaneView, updateCamera],
+	);
+
+	const retryPaneEngine = useCallback(
+		(slot: 0 | 1) => {
+			const failure = engineStateRef.current.failures[slot];
+			if (!failure) return;
+			if (failure.engine === "wemap" && !onlineBasemapRef.current) return;
+			capturePaneView(slot);
+			updateCamera(slot, null);
+			applyEngineAction({ type: "retry", slot });
+		},
+		[applyEngineAction, capturePaneView, updateCamera],
+	);
+
+	const handleEngineFailure = useCallback(
+		(slot: 0 | 1, run: number, engine: MapEngine) => {
+			const state = engineStateRef.current;
+			if (state.runs[slot] !== run || state.engines[slot] !== engine) return;
+			capturePaneView(slot);
+			updateCamera(slot, null);
+			applyEngineAction({ type: "fail", slot, run, engine });
+		},
+		[applyEngineAction, capturePaneView, updateCamera],
+	);
+
+	const handleCameraReady = useCallback(
+		(
+			slot: 0 | 1,
+			run: number,
+			engine: PaneEngine,
+			camera: ComparePaneCamera | null,
+		) => {
+			const state = engineStateRef.current;
+			if (state.runs[slot] !== run || state.engines[slot] !== engine) return;
+			if (!camera) {
+				const existing = camerasRef.current[slot];
+				if (existing) capturePaneView(slot, existing);
+				updateCamera(slot, null);
+				return;
+			}
+			updateCamera(slot, camera);
+			applyEngineAction({ type: "ready", slot, run, engine });
+			const bases = paneBasesRef.current;
+			const base = bases[slot];
+			if (base) {
+				lastPaneCenterKeysRef.current[slot] = `${base.lon},${base.lat}`;
+			}
+			const otherSlot: 0 | 1 = slot === 0 ? 1 : 0;
+			const otherCamera = camerasRef.current[otherSlot];
+			const otherBase = bases[otherSlot];
+			const canLink = !isMobileRef.current && linkedRef.current;
+			const restore = restoreViewsRef.current[slot];
+			restoreViewsRef.current[slot] = null;
+			const view = resolvePaneReadyView({
+				linked: canLink,
+				other:
+					canLink && otherCamera && otherBase && base
+						? {
+								center: otherCamera.getCenter(),
+								zoom: otherCamera.getZoom(),
+								base: otherBase,
+							}
+						: null,
+				base,
+				restore,
+				fallbackZoom: zoomRef.current,
+			});
+			if (!view) return;
+			camera.jumpTo({ center: view.center, zoom: view.zoom });
+			setCanonicalZoom(view.zoom);
+		},
+		[applyEngineAction, capturePaneView, setCanonicalZoom, updateCamera],
+	);
+
+	const handleStudyMapReady = useCallback(
+		(slot: 0 | 1, run: number, engine: MapEngine, map: WemapMap | null) => {
+			handleCameraReady(slot, run, engine, map ? wrapWemapCamera(map) : null);
+		},
+		[handleCameraReady],
+	);
 
 	const leftSiteIndex = activeDesktopPair[0];
 	const rightSiteIndex = activeDesktopPair[1];
+	paneBasesRef.current = isMobile
+		? [sites[activeMobileIndex] ?? null, null]
+		: [sites[leftSiteIndex] ?? null, sites[rightSiteIndex] ?? null];
+	paneSiteIndicesRef.current = isMobile
+		? [activeMobileIndex, null]
+		: [leftSiteIndex, rightSiteIndex];
+
+	const engine0 = engineState.engines[0];
+	const run0 = engineState.runs[0];
+	const engine1 = engineState.engines[1];
+	const run1 = engineState.runs[1];
+	const olCameraReady0 = useCallback(
+		(camera: ComparePaneCamera | null) => {
+			if (engine0 !== "openlayers") return;
+			handleCameraReady(0, run0, "openlayers", camera);
+		},
+		[engine0, run0, handleCameraReady],
+	);
+	const olCameraReady1 = useCallback(
+		(camera: ComparePaneCamera | null) => {
+			if (engine1 !== "openlayers") return;
+			handleCameraReady(1, run1, "openlayers", camera);
+		},
+		[engine1, run1, handleCameraReady],
+	);
+	const studyFailure0 = useCallback(() => {
+		if (engine0 === "openlayers") return;
+		handleEngineFailure(0, run0, engine0);
+	}, [engine0, run0, handleEngineFailure]);
+	const studyFailure1 = useCallback(() => {
+		if (engine1 === "openlayers") return;
+		handleEngineFailure(1, run1, engine1);
+	}, [engine1, run1, handleEngineFailure]);
+	const studyReady0 = useCallback(
+		(map: WemapMap | null) => {
+			if (engine0 === "openlayers") return;
+			handleStudyMapReady(0, run0, engine0, map);
+		},
+		[engine0, run0, handleStudyMapReady],
+	);
+	const studyReady1 = useCallback(
+		(map: WemapMap | null) => {
+			if (engine1 === "openlayers") return;
+			handleStudyMapReady(1, run1, engine1, map);
+		},
+		[engine1, run1, handleStudyMapReady],
+	);
+	const olBasemapChange0 = useCallback(
+		(next: OpenLayersBasemap) => setOlBasemap(0, next),
+		[setOlBasemap],
+	);
+	const olBasemapChange1 = useCallback(
+		(next: OpenLayersBasemap) => setOlBasemap(1, next),
+		[setOlBasemap],
+	);
 
 	useEffect(() => {
 		if (isMobile) return;
@@ -1849,14 +2322,37 @@ export function Compare({
 		const leftCenter = sites[leftSiteIndex];
 		const rightCenter = sites[rightSiteIndex];
 		if (!linked || !a || !b || !leftCenter || !rightCenter) return;
-		return linkPanes(a, b, leftCenter, rightCenter, setZoom);
-	}, [isMobile, linked, cameras, sites, leftSiteIndex, rightSiteIndex]);
+		return linkPanes(a, b, leftCenter, rightCenter, setCanonicalZoom);
+	}, [
+		isMobile,
+		linked,
+		cameras,
+		sites,
+		leftSiteIndex,
+		rightSiteIndex,
+		setCanonicalZoom,
+	]);
 
-	const jumpBoth = useCallback(
-		(patch: { zoom?: number }) => {
-			for (const camera of cameras) camera?.jumpTo(patch);
+	const zoomBothBy = useCallback(
+		(delta: number) => {
+			const [left, right] = camerasRef.current;
+			if (!isMobileRef.current && linkedRef.current && left && right) {
+				const targetZoom = clampCompareZoom(left.getZoom() + delta);
+				left.jumpTo({ zoom: targetZoom });
+				right.jumpTo({ zoom: targetZoom });
+				setCanonicalZoom(targetZoom);
+				return;
+			}
+			let known: number | null = null;
+			for (const camera of camerasRef.current) {
+				if (!camera) continue;
+				const nextZoom = clampCompareZoom(camera.getZoom() + delta);
+				camera.jumpTo({ zoom: nextZoom });
+				known = nextZoom;
+			}
+			if (known !== null) setCanonicalZoom(known);
 		},
-		[cameras],
+		[setCanonicalZoom],
 	);
 
 	const reframe = useCallback(() => {
@@ -1864,27 +2360,55 @@ export function Compare({
 			? [activeMobileIndex]
 			: [leftSiteIndex, rightSiteIndex];
 		targetIndices.forEach((siteIdx, paneIdx) => {
-			const camera = cameras[paneIdx];
+			const camera = camerasRef.current[paneIdx];
 			const center = sites[siteIdx];
 			if (camera && center) {
-				camera.jumpTo({ center: [center.lon, center.lat], zoom });
+				const liveZoom = camera.getZoom();
+				const targetZoom = Number.isFinite(liveZoom)
+					? clampCompareZoom(liveZoom)
+					: clampCompareZoom(zoomRef.current);
+				camera.jumpTo({
+					center: [center.lon, center.lat],
+					zoom: targetZoom,
+				});
 			}
 		});
-	}, [
-		cameras,
-		sites,
-		zoom,
-		isMobile,
-		activeMobileIndex,
-		leftSiteIndex,
-		rightSiteIndex,
-	]);
+	}, [sites, isMobile, activeMobileIndex, leftSiteIndex, rightSiteIndex]);
+
+	useEffect(() => {
+		const targets: Array<[0 | 1, Coordinates | undefined]> = isMobile
+			? [[0, sites[activeMobileIndex]]]
+			: [
+					[0, sites[leftSiteIndex]],
+					[1, sites[rightSiteIndex]],
+				];
+		for (const [slot, center] of targets) {
+			const key = center ? `${center.lon},${center.lat}` : "";
+			if (lastPaneCenterKeysRef.current[slot] === key) continue;
+			lastPaneCenterKeysRef.current[slot] = key;
+			const camera = camerasRef.current[slot];
+			if (camera && center) {
+				camera.jumpTo({
+					center: [center.lon, center.lat],
+					zoom: clampCompareZoom(camera.getZoom()),
+				});
+			}
+		}
+	}, [isMobile, activeMobileIndex, leftSiteIndex, rightSiteIndex, sites]);
 
 	/* ----------------------------------------------------------- site edits */
 
 	const moveSite = useCallback(
-		(index: number, point: Coordinates) => {
+		(index: number, point: Coordinates, preserveCamera = false) => {
 			if (!finitePoint(point)) return;
+			if (preserveCamera) {
+				const key = `${point.lon},${point.lat}`;
+				for (const slot of [0, 1] as const) {
+					if (paneSiteIndicesRef.current[slot] === index) {
+						lastPaneCenterKeysRef.current[slot] = key;
+					}
+				}
+			}
 			const next = sites.map((site, at) => (at === index ? point : site));
 			updateRef.current({ centers: next });
 		},
@@ -1894,6 +2418,13 @@ export function Compare({
 	const addSite = useCallback(
 		(point: Coordinates) => {
 			if (!finitePoint(point)) return;
+			const targetIndex = Math.min(sites.length, maxSites - 1);
+			const key = `${point.lon},${point.lat}`;
+			for (const slot of [0, 1] as const) {
+				if (paneSiteIndicesRef.current[slot] === targetIndex) {
+					lastPaneCenterKeysRef.current[slot] = key;
+				}
+			}
 			if (sites.length >= maxSites) {
 				setPreviousSiteC(sites[maxSites - 1] ?? null);
 				const next = [...sites.slice(0, maxSites - 1), point];
@@ -1944,7 +2475,7 @@ export function Compare({
 		() =>
 			sites.map(
 				(_, index) => (_pin: number, point: Coordinates) =>
-					moveSite(index, point),
+					moveSite(index, point, true),
 			),
 		[sites, moveSite],
 	);
@@ -2153,7 +2684,9 @@ export function Compare({
 	) => {
 		const center = sites[siteIndex];
 		const letter = letters[siteIndex] ?? "A";
-		const engine = paneEngines[paneSlot];
+		const engine = engineState.engines[paneSlot];
+		const engineRun = engineState.runs[paneSlot];
+		const engineFailure = engineState.failures[paneSlot];
 		const walkingRes =
 			catchmentMode === "walking" ? walkingState[siteIndex]?.result : null;
 		const walkingGeoJson: GeoJSON.FeatureCollection | null =
@@ -2194,19 +2727,60 @@ export function Compare({
 						<button
 							type="button"
 							aria-pressed={engine === "openlayers"}
-							onClick={() => setPaneEngine(paneSlot, "openlayers")}
+							onClick={() => selectPaneEngine(paneSlot, "openlayers")}
 						>
 							{text.engineOpenLayers}
 						</button>
 						<button
 							type="button"
 							aria-pressed={engine === "maplibre"}
-							onClick={() => setPaneEngine(paneSlot, "maplibre")}
+							onClick={() => selectPaneEngine(paneSlot, "maplibre")}
 						>
 							{text.engineMapLibre}
 						</button>
+						<button
+							type="button"
+							aria-pressed={engine === "wemap"}
+							disabled={!onlineBasemap}
+							aria-disabled={!onlineBasemap ? "true" : undefined}
+							aria-label={
+								onlineBasemap
+									? undefined
+									: `${text.engineWeMap}: ${text.engineWemapUnavailable}`
+							}
+							title={onlineBasemap ? undefined : text.engineWemapUnavailable}
+							onClick={() => selectPaneEngine(paneSlot, "wemap")}
+						>
+							{text.engineWeMap}
+						</button>
 					</div>
+					{!onlineBasemap ? (
+						<span className="study-compare-engine-reason">
+							{text.engineWemapUnavailable}
+						</span>
+					) : null}
 				</div>
+				{engineFailure ? (
+					<div className="study-compare-engine-error" role="alert">
+						<span>
+							{fill(text.engineFailure, {
+								engine:
+									engineFailure.engine === "wemap"
+										? text.engineWeMap
+										: text.engineMapLibre,
+								fallback:
+									engineFailure.fallback === "openlayers"
+										? text.engineOpenLayersName
+										: engineFailure.fallback === "wemap"
+											? text.engineWeMap
+											: text.engineMapLibre,
+							})}
+						</span>
+						<button type="button" onClick={() => retryPaneEngine(paneSlot)}>
+							{text.engineRetry}
+						</button>
+					</div>
+				) : null}
 				{center ? (
 					<StudyPointReadout
 						locale={locale}
@@ -2225,7 +2799,6 @@ export function Compare({
 								data={mapData}
 								centers={centersProp}
 								radiusKm={mapRadiusKm}
-								focus={center}
 								zoom={zoom}
 								pinOffset={siteIndex}
 								siteLabel={letter as "A" | "B" | "C"}
@@ -2233,7 +2806,11 @@ export function Compare({
 								isochroneGeometry={walkingRes?.ok ? walkingRes.geometry : null}
 								pointMode={pointMode}
 								visible={visible}
-								onCameraReady={paneSlot === 0 ? readyCameraA : readyCameraB}
+								initialBasemap={olBasemaps[paneSlot]}
+								onBasemapChange={
+									paneSlot === 0 ? olBasemapChange0 : olBasemapChange1
+								}
+								onCameraReady={paneSlot === 0 ? olCameraReady0 : olCameraReady1}
 								onMovePin={center ? pinMovers[siteIndex] : undefined}
 								onPick={picking ? addSite : undefined}
 								label={placeDetail(
@@ -2244,21 +2821,22 @@ export function Compare({
 								)}
 							/>
 						) : (
-							<StudyMap
+							<LazyStudyMap
+								key={`${engine}-${engineRun}`}
+								loadingLabel={text.engineLoading}
 								data={mapData}
 								onlineBasemap={onlineBasemap}
 								googleMaps={googleMaps}
 								centers={centersProp}
 								radiusKm={mapRadiusKm}
 								isochroneGeoJson={walkingGeoJson}
-								focus={center}
-								zoom={zoom}
+								zoom={compareZoomToMapZoom(zoom)}
 								mapMode={mapMode}
 								onMapModeChange={setMapMode}
 								pinOffset={siteIndex}
 								pointMode={pointMode}
 								visible={visible}
-								onMapReady={paneSlot === 0 ? readyWemapA : readyWemapB}
+								onMapReady={paneSlot === 0 ? studyReady0 : studyReady1}
 								onMovePin={center ? pinMovers[siteIndex] : undefined}
 								onPick={picking ? addSite : undefined}
 								label={placeDetail(
@@ -2267,6 +2845,8 @@ export function Compare({
 									center ?? null,
 									data,
 								)}
+								requestedEngine={engine}
+								onEngineFailure={paneSlot === 0 ? studyFailure0 : studyFailure1}
 							/>
 						)}
 						{catchmentMode === "walking" && walkingRes?.ok ? (
@@ -2533,14 +3113,14 @@ export function Compare({
 						) : null}
 						<button
 							type="button"
-							onClick={() => jumpBoth({ zoom: Math.min(20, zoom + 1) })}
+							onClick={() => zoomBothBy(1)}
 							aria-label={text.zoomIn}
 						>
 							+
 						</button>
 						<button
 							type="button"
-							onClick={() => jumpBoth({ zoom: Math.max(8, zoom - 1) })}
+							onClick={() => zoomBothBy(-1)}
 							aria-label={text.zoomOut}
 						>
 							−

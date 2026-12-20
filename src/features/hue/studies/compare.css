@@ -627,6 +627,44 @@
 	min-inline-size: 0;
 }
 
+.study-compare-engine-reason {
+	flex: 1 1 100%;
+	color: var(--lane-ink-2);
+	font-size: 0.72rem;
+	line-height: 1.35;
+}
+
+.study-compare-engine-error {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.375rem 0.5rem;
+	padding: 0.375rem 0.5rem;
+	border: 1px solid #b45309;
+	border-radius: 0.375rem;
+	background: #fef3c7;
+	color: #78350f;
+	font-size: 0.78rem;
+	line-height: 1.35;
+}
+
+.study-compare-engine-error button {
+	min-block-size: 1.85rem;
+	padding: 0.2rem 0.55rem;
+	font-size: 0.75rem;
+	line-height: 1.2;
+}
+
+.study-compare-map-loading {
+	display: grid;
+	place-items: center;
+	min-block-size: clamp(17rem, 40dvh, 27rem);
+	margin: 0;
+	color: var(--lane-ink-2);
+	font-size: 0.8125rem;
+}
+
 /* OpenLayers primary compare pane: 2D HTML5 canvas + measurement toolbar + UTM 48N */
 .study-map.ol-compare-map {
 	display: flex;
@@ -987,6 +1025,7 @@
 
 @media (max-width: 64rem) {
 	.hue-study .study-compare-engine-toggle > button,
+	.hue-study .study-compare-engine-error button,
 	.hue-study .ol-compare-toolbar button,
 	.hue-study .ol-compare-status button,
 	.hue-study .study-compare-tabs > button[role="tab"] {

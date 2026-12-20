@@ -18,8 +18,8 @@ import {
 	measureKindForMode,
 	nextBasemapOnTileError,
 	nudgeByMeters,
-	OSM_TILE_URL,
 	OpenLayersCompareMap,
+	OSM_TILE_URL,
 	pointInIsochroneGeometry,
 	projectToUtm48N,
 	resolveSiteLabel,
@@ -493,7 +493,9 @@ describe("OpenLayersCompareMap & Compare SSR integration and zero default Google
 		const openLayersPanes = html.match(/data-map-engine="openlayers"/g) ?? [];
 		expect(openLayersPanes).toHaveLength(2);
 		expect(html).toContain("OpenLayers Vệ tinh");
-		expect(html).toContain("MapLibre / WeMap");
+		expect(html).toContain(">MapLibre<");
+		expect(html).toContain(">WeMap<");
+		expect(html).not.toContain("MapLibre / WeMap");
 		expect(html).toContain("UTM 48N:");
 		expect(html).toContain("20 m");
 		expect(html).not.toContain("maps.googleapis.com");
