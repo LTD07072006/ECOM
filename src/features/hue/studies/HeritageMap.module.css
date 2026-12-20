@@ -344,6 +344,35 @@
 	text-underline-offset: 2px;
 }
 
+.chooser,
+.moreCredits div {
+	color: #3a251c;
+	background: #fff8e8;
+	border: 1px solid #bca57c;
+	border-radius: 8px;
+	padding: 0.6rem;
+}
+.chooser {
+	margin: auto;
+	max-block-size: 75dvh;
+}
+.chooser button {
+	display: block;
+	min-block-size: 44px;
+	width: 100%;
+	color: inherit;
+}
+.moreCredits summary {
+	cursor: pointer;
+}
+.moreCredits div {
+	position: absolute;
+	inset-inline-end: 0;
+	bottom: 100%;
+	display: grid;
+	gap: 0.75rem;
+	font-size: 0.875rem;
+}
 .attribution a:hover {
 	color: #40160f;
 }

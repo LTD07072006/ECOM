@@ -447,6 +447,23 @@ test("Huế heritage discovery menu groups all five clusters and reaches a far s
 	await expect(page.getByRole("dialog")).toContainText("Hải Vân Quan");
 });
 
+test("Huế heritage is usable before optional roads arrive and offers a cluster by name", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.route("**/hue/roads.geojson", (route) => route.abort());
+	await page.goto(url + "/hue/heritage");
+	await expect(
+		page.locator('[data-map-engine="maplibre"][data-map-status="ready"]'),
+	).toBeVisible({ timeout: 25000 });
+	await page.locator("[data-cluster-count]").first().click();
+	await page
+		.getByRole("button", { name: "Ngọ Môn", exact: true })
+		.first()
+		.click();
+	await expect(page.getByRole("dialog")).toContainText("Ngọ Môn");
+});
+
 test("Huế heritage arrow keys pick the highlighted match", async ({ page }) => {
 	await page.goto(url + "/hue/heritage");
 	await waitForHeritageMap(page);

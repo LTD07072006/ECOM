@@ -2,13 +2,16 @@
 
 import type { BBox } from "geojson";
 import type { StyleSpecification } from "maplibre-gl";
+import Image from "next/image";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Locale } from "../../../lib/i18n/locale";
 import { hueCoDoPalette } from "../hue-map-palette";
 import {
+	hueLocalContextAttribution,
 	hueLocalContextLayerIds,
 	hueLocalContextLayers,
 	hueLocalContextSourceIds,
+	hueLocalContextZoom,
 } from "../local-context";
 import { alleyZoom, streetZoom } from "../roads";
 import { SightSeal } from "../SightSeal";
@@ -53,6 +56,7 @@ type HeritageMapView = {
 	off(event: string, listener: () => void): void;
 	setLayoutProperty(id: string, property: string, value: unknown): void;
 	getLayer(id: string): object | undefined;
+	getSource(id: string): { setData(data: string): void } | undefined;
 	remove(): void;
 	addControl(control: unknown, position?: string): void;
 };
@@ -72,7 +76,7 @@ const HUE_CENTER: [number, number] = [107.58359, 16.4694];
 const CITY_ASSET_URL = "/hue/city.geojson";
 const ROAD_SOURCE = "hue-roads";
 const CITY_SOURCE = "hue-city";
-const WARDS_SOURCE = "hue-wards";
+
 const MAP_LOAD_TIMEOUT_MS = 10_000;
 const CLUSTER_DISTANCE_PX = 52;
 
@@ -215,14 +219,6 @@ function heritageMapStyle(is3d: boolean): StyleSpecification {
 			]),
 			"line-opacity": 0.8,
 		}),
-		lineLayer("hue-wards-line", WARDS_SOURCE, {
-			"line-color": palette.wardLine,
-			"line-width": widthByZoom([
-				[9, 0.6],
-				[14, 1.8],
-			]),
-			"line-opacity": 0.42,
-		}),
 		...geometry,
 		lineLayer(
 			"hue-roads-casing",
@@ -300,13 +296,9 @@ function heritageMapStyle(is3d: boolean): StyleSpecification {
 		version: 8,
 		sources: {
 			[CITY_SOURCE]: { type: "geojson", data: CITY_ASSET_URL },
-			[WARDS_SOURCE]: {
-				type: "geojson",
-				data: "/hue/wards.geojson",
-			},
 			[ROAD_SOURCE]: {
 				type: "geojson",
-				data: "/hue/roads.geojson",
+				data: { type: "FeatureCollection", features: [] },
 			},
 			[hueLocalContextSourceIds.water]: {
 				type: "geojson",
@@ -314,7 +306,7 @@ function heritageMapStyle(is3d: boolean): StyleSpecification {
 			},
 			[hueLocalContextSourceIds.buildings]: {
 				type: "geojson",
-				data: "/hue/local/buildings.geojson",
+				data: { type: "FeatureCollection", features: [] },
 			},
 		},
 		layers: layers as StyleSpecification["layers"],
@@ -407,9 +399,9 @@ function prefersReducedMotion(): boolean {
 
 function fitPadding(width: number, height: number) {
 	const narrow = width < 640;
-	const left = narrow ? 16 : 48;
+	const left = narrow ? 34 : 48;
 	const right = Math.min(narrow ? 124 : 140, Math.max(48, width * 0.34));
-	const top = narrow ? Math.min(108, height * 0.24) : 92;
+	const top = narrow ? Math.min(138, height * 0.32) : 128;
 	const bottom = narrow ? Math.min(116, height * 0.24) : 96;
 	return {
 		top: Math.round(top),
@@ -768,8 +760,8 @@ function SightMarker({
 			}}
 		>
 			{photoFailed ? null : (
-				// biome-ignore lint/performance/noImgElement: verified static local WebP from the sight catalogue
-				<img
+				<Image
+					sizes="52px"
 					className={styles.markerPhoto}
 					src={sight.photo.file}
 					alt=""
@@ -824,6 +816,8 @@ export function HeritageMap({
 	const [weMapFailed, setWeMapFailed] = useState(false);
 	const [mode, setMode] = useState<MapMode>("3d");
 	const [menuOpen, setMenuOpen] = useState(false);
+	const [cluster, setCluster] = useState<readonly Sight[]>([]);
+	const chooser = useRef<HTMLDialogElement>(null);
 	const [layout, setLayout] = useState<MarkerCluster[]>([]);
 	const sourceRef = useRef<HTMLDivElement>(null);
 
@@ -1099,6 +1093,24 @@ export function HeritageMap({
 			const onMapClick = () => {
 				onSelectRef.current(null);
 			};
+			// Roads and footprints are optional detail, not prerequisites for a usable map.
+			const pending = new Map<string, [number, string]>([
+				[ROAD_SOURCE, [12, "/hue/roads.geojson"]],
+				[
+					hueLocalContextSourceIds.buildings,
+					[hueLocalContextZoom.buildings, "/hue/local/buildings.geojson"],
+				],
+			]);
+			const loadDetail = () => {
+				if (source !== "codoco" || isStale()) return;
+				for (const [id, [zoom, url]] of pending) {
+					if (live.getZoom() < zoom) continue;
+					const layer = live.getSource(id);
+					if (!layer) continue;
+					pending.delete(id);
+					layer.setData(url);
+				}
+			};
 			live.on("click", onMapClick);
 			live.on("move", scheduleLayout);
 			live.on("resize", scheduleLayout);
@@ -1115,6 +1127,7 @@ export function HeritageMap({
 			root.addEventListener("keydown", onRootKeyDown);
 			removeMapListeners = () => {
 				try {
+					live.off("zoomend", loadDetail);
 					live.off("click", onMapClick);
 					live.off("move", scheduleLayout);
 					live.off("resize", scheduleLayout);
@@ -1183,7 +1196,11 @@ export function HeritageMap({
 			setStatus("ready");
 			setActiveSource(source);
 			if (source === "wemap") setWeMapFailed(false);
-			if (source === "codoco") setBuildingExtrusion(live, modeRef.current);
+			if (source === "codoco") {
+				setBuildingExtrusion(live, modeRef.current);
+				live.on("zoomend", loadDetail);
+				loadDetail();
+			}
 			live.resize();
 			scheduleLayout();
 		};
@@ -1352,6 +1369,11 @@ export function HeritageMap({
 	function splitCluster(group: MarkerCluster) {
 		const live = mapRef.current;
 		if (!live || group.sights.length < 2) return;
+		if (live.getContainer().clientWidth < 640) {
+			setCluster(group.sights);
+			chooser.current?.showModal();
+			return;
+		}
 		const target = boundsOf(group.sights);
 		if (!target) return;
 		autoFrameRef.current = false;
@@ -1369,7 +1391,10 @@ export function HeritageMap({
 
 	const attribution = {
 		ariaLabel: copy.attributionLabel,
-		data: copy.attributionData,
+		data:
+			activeSource === "codoco"
+				? hueLocalContextAttribution[locale]
+				: copy.attributionData,
 		engine: copy.attributionEngine,
 		wemap: copy.attributionWemap,
 		credits: copy.attributionCredits,
@@ -1579,6 +1604,27 @@ export function HeritageMap({
 				)}
 			</div>
 
+			<dialog
+				ref={chooser}
+				className={styles.chooser}
+				aria-label={locale === "vi" ? "Chọn địa danh" : "Choose a sight"}
+			>
+				<button type="button" onClick={() => chooser.current?.close()}>
+					{locale === "vi" ? "Đóng" : "Close"}
+				</button>
+				{cluster.map((sight) => (
+					<button
+						type="button"
+						key={sight.id}
+						onClick={() => {
+							chooser.current?.close();
+							selectSight(sight);
+						}}
+					>
+						{sight.name[locale]}
+					</button>
+				))}
+			</dialog>
 			<aside
 				className={styles.attribution}
 				data-testid="hue-map-attribution"
@@ -1610,6 +1656,24 @@ export function HeritageMap({
 					</a>
 				)}
 				<a href="/credits">{attribution.credits}</a>
+				<details className={styles.moreCredits}>
+					<summary>{locale === "vi" ? "Thêm" : "More"}</summary>
+					<div>
+						{activeSource === "codoco" && mode === "3d" && (
+							<span>
+								{locale === "vi"
+									? "Chiều cao mô phỏng: 3,2 m mỗi tầng"
+									: "Estimated height: 3.2 m per floor"}
+							</span>
+						)}
+						<a href="/privacy/inquiries">
+							{locale === "vi" ? "Quyền riêng tư" : "Privacy"}
+						</a>
+						<a href="/inquiries/status">
+							{locale === "vi" ? "Tra cứu yêu cầu" : "Request status"}
+						</a>
+					</div>
+				</details>
 			</aside>
 		</div>
 	);
