@@ -284,6 +284,9 @@ test("Huế heritage opens as a sight-only map framed on the six central sights"
 	});
 	await page.route("**/api/site-visit/wemap/**", (route) => route.abort());
 	const response = await page.goto(`${url}/hue/heritage`);
+	await expect(page.locator('[data-sight-label="ngo-mon"]')).toBeVisible({
+		timeout: 20000,
+	});
 	expect(response?.status()).toBe(200);
 	await waitForHeritageMap(page);
 	await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);

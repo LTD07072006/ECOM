@@ -17,6 +17,7 @@ import { alleyZoom, streetZoom } from "../roads";
 import { SightSeal } from "../SightSeal";
 import { type Sight, sights } from "../sights-data";
 import styles from "./HeritageMap.module.css";
+import { openingSights } from "./heritage-catalog";
 
 export type HeritageFrame = {
 	sights: readonly Sight[];
@@ -629,6 +630,7 @@ function layoutSightLabels(
 	height: number,
 	markerHalf: number,
 	locale: Locale,
+	required: number,
 ): SightLabel[] {
 	const placed: SightLabel[] = [];
 	const maxWidth = Math.max(44, width - LABEL_MARGIN * 2);
@@ -687,6 +689,7 @@ function layoutSightLabels(
 			if (score < best.score) best = { x, y, score };
 			if (score === 0) break;
 		}
+		if (placed.length >= required && best.score > 0) continue;
 		placed.push({
 			id: candidate.sight.id,
 			text,
@@ -993,6 +996,8 @@ export function HeritageMap({
 		addCandidate(selected?.id ?? null);
 		addCandidate(hoveredLabelId);
 		addCandidate(focusedLabelId);
+		const required = candidates.length;
+		if (!selected) for (const sight of openingSights) addCandidate(sight.id);
 		if (!candidates.length) return [];
 		const markerHalf = width < 640 ? 22 : 26;
 		return layoutSightLabels(
@@ -1002,6 +1007,7 @@ export function HeritageMap({
 			height,
 			markerHalf,
 			locale,
+			required,
 		);
 	}, [focusedLabelId, hoveredLabelId, layout, locale, selected]);
 
