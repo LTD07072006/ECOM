@@ -389,3 +389,31 @@ test("Huế discovery works on a narrow English viewport; passport is local and 
 	).toBeLessThanOrEqual(0);
 	expect(errors).toEqual([]);
 });
+
+test("Huế fieldwork keeps Leaflet OSM and gates WeMap behind a manual option", async ({
+	page,
+}) => {
+	await page
+		.context()
+		.addCookies([{ name: "ecom_locale", value: "vi", url: base }]);
+	const errors: string[] = [];
+	page.on("pageerror", (err) => errors.push(err.message));
+	await page.goto(`${base}/hue/fieldwork`);
+	const frame = page.locator(".fieldwork-leaflet-frame");
+	await expect(frame).toBeVisible({ timeout: 30000 });
+	await expect(frame.locator("canvas").first()).toBeVisible({
+		timeout: 20000,
+	});
+	await expect(frame).toHaveAttribute("data-map-engine", "leaflet");
+	await expect(frame).toHaveAttribute("data-map-basemap", "osm");
+	const weMap = frame.getByRole("button", { name: "WeMap", exact: true });
+	await expect(weMap).toBeVisible();
+	if (await weMap.isDisabled()) {
+		await expect(frame.locator('[data-wemap-disabled="true"]')).toContainText(
+			"WeMap",
+		);
+	} else {
+		await expect(weMap).toBeEnabled();
+	}
+	expect(errors).toEqual([]);
+});

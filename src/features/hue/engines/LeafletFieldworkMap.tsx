@@ -1,7 +1,24 @@
 "use client";
 
 import type * as LeafletNS from "leaflet";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+	useCallback,
+	useEffect,
+	useId,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
+import WeMapFieldworkCanvas from "./WeMapFieldworkCanvas";
+import {
+	convertFieldworkZoom,
+	type FieldworkMapCamera,
+	type FieldworkMapControl,
+	type FieldworkMapEngine,
+	leafletBoundsOfCamera,
+	normalizeFieldworkCamera,
+	type WeMapFieldworkFailure,
+} from "./fieldwork-map-engine";
 import type { Locale } from "../../../lib/i18n/locale";
 import { formatDecimal, toUtm48N } from "../coordinates";
 import { HueBasemapAttribution } from "../HueBasemapAttribution";
@@ -72,6 +89,11 @@ const copy = {
 		satellite: "Vệ tinh",
 		local: "Nền cục bộ",
 		basemapGroup: "Chọn nền bản đồ Leaflet",
+		wemap: "WeMap",
+		wemapUnavailable: "WeMap chưa cấu hình: thiếu khóa bản đồ phía máy chủ.",
+		wemapLoading: "Đang tải WeMap SDK…",
+		wemapFailed: "Không tải được WeMap. Đã quay lại nền bản đồ đang dùng.",
+		retryWemap: "Thử lại WeMap",
 		zoomIn: "Phóng to",
 		zoomOut: "Thu nhỏ",
 		fitView: "Khớp vùng",
@@ -107,6 +129,12 @@ const copy = {
 		satellite: "Satellite",
 		local: "Local vector",
 		basemapGroup: "Choose Leaflet basemap",
+		wemap: "WeMap",
+		wemapUnavailable:
+			"WeMap is unavailable: the server map key is not configured.",
+		wemapLoading: "Loading the WeMap SDK…",
+		wemapFailed: "WeMap did not load. Restored the working basemap.",
+		retryWemap: "Retry WeMap",
 		zoomIn: "Zoom in",
 		zoomOut: "Zoom out",
 		fitView: "Fit view",
@@ -446,6 +474,8 @@ export function renderFieldworkMarkerButtonHtml(
 export type LeafletFieldworkMapProps = {
 	locale: Locale;
 	data: Data;
+	/** Server-side WeMap map token availability; never an automatic engine choice. */
+	wemapAvailable?: boolean;
 	selectedCodes?: string[];
 	corridor?: FieldCorridor | null;
 	centers?: Coordinates[];
@@ -470,6 +500,7 @@ export type LeafletFieldworkMapProps = {
 export function LeafletFieldworkMap({
 	locale,
 	data,
+	wemapAvailable = false,
 	selectedCodes = [],
 	corridor = null,
 	centers = [],
@@ -513,17 +544,60 @@ export function LeafletFieldworkMap({
 	const [basemap, setBasemap] = useState<LeafletBasemap>("osm");
 	const [basemapStatus, setBasemapStatus] =
 		useState<LeafletBasemapStatus>("loading");
+	const [engine, setEngine] = useState<FieldworkMapEngine>("leaflet");
+	const [wemapStatus, setWemapStatus] = useState<
+		"idle" | "loading" | "ready" | "error"
+	>("idle");
+	const [wemapError, setWemapError] = useState<WeMapFieldworkFailure | null>(
+		null,
+	);
 	const [retryNonce, setRetryNonce] = useState(0);
 	const [viewportNonce, setViewportNonce] = useState(0);
 	const [poiFilterOverride, setPoiFilterOverride] =
 		useState<PoiFilterMode | null>(null);
 	const effectivePoiFilter: PoiFilterMode =
 		poiFilterOverride ?? (corridor || route ? "corridor" : "all");
+	const cameraRef = useRef<FieldworkMapCamera | null>(null);
+	const weMapControlRef = useRef<FieldworkMapControl | null>(null);
+	const engineRef = useRef<FieldworkMapEngine>(engine);
+	engineRef.current = engine;
+	const wemapActiveRef = useRef(false);
+	const wemapReasonId = useId();
+	const focusKey = focus ? `${focus.lat},${focus.lon},${zoom}` : `none,${zoom}`;
+	const lastFocusKeyRef = useRef(focusKey);
+	const lastRouteRef = useRef<HueRoute | null>(route);
+	const initialFocusRef = useRef(focus);
+	initialFocusRef.current = focus;
+	const initialZoomRef = useRef(zoom);
+	initialZoomRef.current = zoom;
 
-	const initialViewRef = useRef<{ center: [number, number]; zoom: number }>({
-		center: focus ? [focus.lat, focus.lon] : DEFAULT_CENTER,
-		zoom,
-	});
+	const rememberLeafletCamera = useCallback((map: LeafletNS.Map) => {
+		const center = map.getCenter();
+		const bounds = map.getBounds();
+		const camera = normalizeFieldworkCamera({
+			source: "leaflet",
+			center: [center.lng, center.lat],
+			zoom: map.getZoom(),
+			bounds: {
+				west: bounds.getWest(),
+				south: bounds.getSouth(),
+				east: bounds.getEast(),
+				north: bounds.getNorth(),
+			},
+		});
+		if (camera) cameraRef.current = camera;
+	}, []);
+	const markerGroups = useMemo(
+		() =>
+			buildFieldworkMarkerGroups({
+				centers,
+				stops,
+				targetStopId,
+				activeAnchorId,
+				locale,
+			}),
+		[centers, stops, targetStopId, activeAnchorId, locale],
+	);
 	const callbacksRef = useRef({
 		onSelect,
 		onSelectAnchor,
@@ -582,10 +656,23 @@ export function LeafletFieldworkMap({
 
 	// Initialize Leaflet map strictly on the client with dynamic import.
 	useEffect(() => {
-		if (typeof window === "undefined") return;
+		if (engine !== "leaflet" || typeof window === "undefined") return;
 		const element = containerRef.current;
 		if (!element) return;
 		let disposed = false;
+		const savedCamera = cameraRef.current;
+		const initialFocus = initialFocusRef.current;
+		const initialCenter: [number, number] = savedCamera
+			? [savedCamera.center[1], savedCamera.center[0]]
+			: initialFocus
+				? [initialFocus.lat, initialFocus.lon]
+				: DEFAULT_CENTER;
+		const initialZoom = savedCamera
+			? convertFieldworkZoom(savedCamera.source, "leaflet", savedCamera.zoom)
+			: initialZoomRef.current;
+		lastFocusKeyRef.current = initialFocus
+			? `${initialFocus.lat},${initialFocus.lon},${initialZoomRef.current}`
+			: `none,${initialZoomRef.current}`;
 
 		const init = async () => {
 			const [leafletModule] = await Promise.all([
@@ -601,13 +688,23 @@ export function LeafletFieldworkMap({
 			canvasRendererRef.current = renderer;
 
 			const map = L.map(containerRef.current, {
-				center: initialViewRef.current.center,
-				zoom: initialViewRef.current.zoom,
+				center: initialCenter,
+				zoom: initialZoom,
 				zoomControl: false,
 				attributionControl: false,
 				preferCanvas: true,
 				renderer,
 			});
+			if (savedCamera) {
+				const bounds = leafletBoundsOfCamera(savedCamera);
+				if (bounds) {
+					try {
+						map.fitBounds(bounds, { animate: false });
+					} catch {
+						/* ignore fit errors on a zero-size container */
+					}
+				}
+			}
 
 			// Dedicated z-order panes so stops & draggable pin (markerPane 600+)
 			// always sit cleanly above POIs, corridor lines, route, and GPS.
@@ -638,6 +735,7 @@ export function LeafletFieldworkMap({
 			gpsGroupRef.current = L.layerGroup().addTo(map);
 
 			map.on("moveend zoomend", () => {
+				rememberLeafletCamera(map);
 				setViewportNonce((n) => n + 1);
 			});
 
@@ -688,15 +786,8 @@ export function LeafletFieldworkMap({
 		return () => {
 			disposed = true;
 			window.removeEventListener("offline", onOffline);
-			if (
-				watchIdRef.current !== null &&
-				typeof navigator !== "undefined" &&
-				navigator.geolocation
-			) {
-				navigator.geolocation.clearWatch(watchIdRef.current);
-				watchIdRef.current = null;
-			}
 			try {
+				if (mapRef.current) rememberLeafletCamera(mapRef.current);
 				pinMarkerRef.current?.remove();
 				pinMarkerRef.current = null;
 				mapRef.current?.remove();
@@ -704,6 +795,7 @@ export function LeafletFieldworkMap({
 				/* ignore teardown races */
 			}
 			mapRef.current = null;
+			leafletRef.current = null;
 			tileLayerRef.current = null;
 			baseGroupRef.current = null;
 			poiGroupRef.current = null;
@@ -712,7 +804,22 @@ export function LeafletFieldworkMap({
 			gpsGroupRef.current = null;
 			setMapReady(false);
 		};
-	}, []);
+	}, [engine, rememberLeafletCamera]);
+
+	// GPS watch stays alive across engine switches and only stops on unmount.
+	useEffect(
+		() => () => {
+			if (
+				watchIdRef.current !== null &&
+				typeof navigator !== "undefined" &&
+				navigator.geolocation
+			) {
+				navigator.geolocation.clearWatch(watchIdRef.current);
+				watchIdRef.current = null;
+			}
+		},
+		[],
+	);
 
 	// Sync tile basemap and automatic fallback on tileerror >= 3 or offline.
 	useEffect(() => {
@@ -1197,6 +1304,8 @@ export function LeafletFieldworkMap({
 		if (!mapReady || !L || !map || !group) return;
 
 		group.clearLayers();
+		const shouldFit = lastRouteRef.current !== route;
+		lastRouteRef.current = route;
 		if (!route || route.geometry.coordinates.length < 2) return;
 
 		const latLngs: [number, number][] = route.geometry.coordinates.map(
@@ -1234,13 +1343,15 @@ export function LeafletFieldworkMap({
 			}).addTo(group);
 		}
 
-		try {
-			const bounds = primaryLine.getBounds();
-			if (bounds.isValid()) {
-				map.fitBounds(bounds, { padding: [44, 44], maxZoom: 16 });
+		if (shouldFit) {
+			try {
+				const bounds = primaryLine.getBounds();
+				if (bounds.isValid()) {
+					map.fitBounds(bounds, { padding: [44, 44], maxZoom: 16 });
+				}
+			} catch {
+				/* ignore fitBounds errors on zero-area routes */
 			}
-		} catch {
-			/* ignore fitBounds errors on zero-area routes */
 		}
 	}, [mapReady, route]);
 
@@ -1328,15 +1439,17 @@ export function LeafletFieldworkMap({
 		}
 	}, [mapReady, gps, t.gpsTooltip]);
 
-	// Re-center map when corridor / focus changes explicitly.
+	// Re-center map only when focus changes explicitly, never on an engine switch.
 	const focusLat = focus?.lat;
 	const focusLon = focus?.lon;
 	useEffect(() => {
+		if (focusKey === lastFocusKeyRef.current) return;
+		lastFocusKeyRef.current = focusKey;
 		const map = mapRef.current;
 		if (!mapReady || !map || focusLat === undefined || focusLon === undefined)
 			return;
 		map.setView([focusLat, focusLon], zoom);
-	}, [mapReady, focusLat, focusLon, zoom]);
+	}, [mapReady, focusKey, focusLat, focusLon, zoom]);
 
 	const stopGpsWatch = useCallback(() => {
 		if (
@@ -1399,6 +1512,10 @@ export function LeafletFieldworkMap({
 	};
 
 	const fitMapView = () => {
+		if (engine === "wemap") {
+			weMapControlRef.current?.fitView();
+			return;
+		}
 		const L = leafletRef.current;
 		const map = mapRef.current;
 		if (!L || !map) return;
@@ -1421,9 +1538,34 @@ export function LeafletFieldworkMap({
 	};
 
 	const selectBasemap = (next: LeafletBasemap) => {
+		wemapActiveRef.current = false;
+		setEngine("leaflet");
 		setBasemap(next);
 		setBasemapStatus(next === "local" ? "ready" : "loading");
+		setWemapStatus("idle");
+		setWemapError(null);
 	};
+
+	const startWeMap = () => {
+		if (!wemapAvailable || engineRef.current === "wemap") return;
+		wemapActiveRef.current = true;
+		setWemapError(null);
+		setWemapStatus("loading");
+		setEngine("wemap");
+	};
+
+	const handleWeMapReady = useCallback(() => {
+		if (!wemapActiveRef.current || engineRef.current !== "wemap") return;
+		setWemapStatus("ready");
+	}, []);
+
+	const handleWeMapFailure = useCallback((reason: WeMapFieldworkFailure) => {
+		if (!wemapActiveRef.current || engineRef.current !== "wemap") return;
+		wemapActiveRef.current = false;
+		setWemapError(reason);
+		setWemapStatus("error");
+		setEngine("leaflet");
+	}, []);
 
 	const retryOnlineTiles = () => {
 		setBasemap("osm");
@@ -1441,9 +1583,18 @@ export function LeafletFieldworkMap({
 			className="study-map fieldwork-leaflet-frame"
 			role="group"
 			aria-label={label}
-			data-map-engine="leaflet"
-			data-map-basemap={basemap}
-			data-basemap-status={basemapStatus}
+			data-map-engine={engine}
+			data-map-basemap={engine === "wemap" ? "wemap" : basemap}
+			data-basemap-status={
+				engine === "wemap"
+					? wemapStatus === "ready"
+						? "ready"
+						: wemapStatus === "error"
+							? "fallback"
+							: "loading"
+					: basemapStatus
+			}
+			data-wemap-error={wemapError ?? undefined}
 		>
 			<div className="fieldwork-leaflet-toolbar">
 				<div
@@ -1453,24 +1604,34 @@ export function LeafletFieldworkMap({
 				>
 					<button
 						type="button"
-						aria-pressed={basemap === "osm"}
+						aria-pressed={engine === "leaflet" && basemap === "osm"}
 						onClick={() => selectBasemap("osm")}
 					>
 						{t.osm}
 					</button>
 					<button
 						type="button"
-						aria-pressed={basemap === "satellite"}
+						aria-pressed={engine === "leaflet" && basemap === "satellite"}
 						onClick={() => selectBasemap("satellite")}
 					>
 						{t.satellite}
 					</button>
 					<button
 						type="button"
-						aria-pressed={basemap === "local"}
+						aria-pressed={engine === "leaflet" && basemap === "local"}
 						onClick={() => selectBasemap("local")}
 					>
 						{t.local}
+					</button>
+					<button
+						type="button"
+						aria-pressed={engine === "wemap"}
+						disabled={!wemapAvailable}
+						title={!wemapAvailable ? t.wemapUnavailable : undefined}
+						aria-describedby={!wemapAvailable ? wemapReasonId : undefined}
+						onClick={startWeMap}
+					>
+						{t.wemap}
 					</button>
 				</div>
 				<div
@@ -1515,14 +1676,22 @@ export function LeafletFieldworkMap({
 					<button
 						type="button"
 						aria-label={t.zoomIn}
-						onClick={() => mapRef.current?.zoomIn()}
+						onClick={() =>
+							engine === "wemap"
+								? weMapControlRef.current?.zoomIn()
+								: mapRef.current?.zoomIn()
+						}
 					>
 						+
 					</button>
 					<button
 						type="button"
 						aria-label={t.zoomOut}
-						onClick={() => mapRef.current?.zoomOut()}
+						onClick={() =>
+							engine === "wemap"
+								? weMapControlRef.current?.zoomOut()
+								: mapRef.current?.zoomOut()
+						}
 					>
 						−
 					</button>
@@ -1532,7 +1701,40 @@ export function LeafletFieldworkMap({
 				</div>
 			</div>
 
-			{basemapStatus === "fallback" && (
+			{!wemapAvailable && (
+				<div
+					className="fieldwork-leaflet-banner"
+					role="status"
+					data-wemap-disabled="true"
+				>
+					<span id={wemapReasonId}>{t.wemapUnavailable}</span>
+				</div>
+			)}
+
+			{wemapError && engine === "leaflet" && (
+				<div
+					className="fieldwork-leaflet-banner"
+					role="status"
+					data-wemap-error="true"
+				>
+					<span>{t.wemapFailed}</span>
+					<button type="button" onClick={startWeMap}>
+						{t.retryWemap}
+					</button>
+				</div>
+			)}
+
+			{engine === "wemap" && wemapStatus !== "ready" && (
+				<div
+					className="fieldwork-leaflet-banner"
+					role="status"
+					data-wemap-loading="true"
+				>
+					<span>{t.wemapLoading}</span>
+				</div>
+			)}
+
+			{engine === "leaflet" && basemapStatus === "fallback" && (
 				<div className="fieldwork-leaflet-banner" role="status">
 					<span>{t.fallbackBadge}</span>
 					<button type="button" onClick={retryOnlineTiles}>
@@ -1572,8 +1774,46 @@ export function LeafletFieldworkMap({
 			)}
 
 			<div className="fieldwork-leaflet-viewport">
-				<div ref={containerRef} className="fieldwork-leaflet-canvas" />
-				<HueBasemapAttribution provider={basemap} locale={locale} />
+				{engine === "wemap" ? (
+					<WeMapFieldworkCanvas
+						locale={locale}
+						data={data}
+						selectedCodes={selectedCodes}
+						corridorFeatures={roadSlices.corridorFeatures}
+						centers={centers}
+						radiusKm={radiusKm}
+						focus={focus}
+						zoom={zoom}
+						stops={stops}
+						markerGroups={markerGroups}
+						selection={selection}
+						onSelect={onSelect}
+						onSelectAnchor={onSelectAnchor}
+						route={route}
+						fieldPin={fieldPin}
+						onFieldPinChange={onFieldPinChange}
+						gps={gps}
+						poiFilter={effectivePoiFilter}
+						cameraRef={cameraRef}
+						controlRef={weMapControlRef}
+						onReady={handleWeMapReady}
+						onFailure={handleWeMapFailure}
+						label={label}
+						pinTooltip={t.pinTooltip}
+					/>
+				) : (
+					<div ref={containerRef} className="fieldwork-leaflet-canvas" />
+				)}
+				<HueBasemapAttribution
+					provider={
+						engine === "wemap"
+							? wemapStatus === "ready"
+								? "wemap"
+								: "local"
+							: basemap
+					}
+					locale={locale}
+				/>
 			</div>
 		</div>
 	);
