@@ -326,6 +326,17 @@
 	filter: drop-shadow(0 0 6px rgb(158 42 43 / 55%));
 }
 
+.markerLeader {
+	position: absolute;
+	inset-block-start: 100%;
+	inset-inline-start: 50%;
+	inline-size: 2px;
+	transform: translateX(-50%);
+	border-radius: 1px;
+	background: rgb(158 42 43 / 65%);
+	pointer-events: none;
+}
+
 .cluster {
 	display: grid;
 	place-items: center;

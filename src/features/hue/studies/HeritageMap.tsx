@@ -16,6 +16,14 @@ import {
 import { alleyZoom, streetZoom } from "../roads";
 import { SightSeal } from "../SightSeal";
 import { type Sight, sights } from "../sights-data";
+import {
+	HERITAGE_LANDMARK_BEFORE_LAYER_ID,
+	HERITAGE_LANDMARK_LAYER_ID,
+	HeritageLandmarkLayer,
+	heritageLandmarkFocus,
+	heritageLandmarkMarkerLift,
+	isHeritageLandmarkId,
+} from "./heritage-landmark-layer";
 import styles from "./HeritageMap.module.css";
 import { openingSights } from "./heritage-catalog";
 
@@ -50,7 +58,11 @@ type HeritageMapView = {
 	easeTo(options: Record<string, unknown>): void;
 	zoomTo(zoom: number, options?: Record<string, unknown>): void;
 	getZoom(): number;
+	getBearing(): number;
 	getCenter(): { lng: number; lat: number };
+	addLayer(layer: unknown, beforeId?: string): void;
+	removeLayer(id: string): void;
+	triggerRepaint(): void;
 	resize(): void;
 	loaded(): boolean;
 	on(event: string, listener: () => void): void;
@@ -107,6 +119,10 @@ const COPY = {
 		mode3dLong: "Chế độ 3D",
 		zoomIn: "Phóng to",
 		zoomOut: "Thu nhỏ",
+		rotateLeft: "Xoay trái",
+		rotateRight: "Xoay phải",
+		landmarkApprox:
+			"Mô hình địa danh minh họa từ kích thước công bố, không phải bản sao 3D đo đạc.",
 		fallbackHeading: "Không vẽ được bản đồ",
 		fallbackWebgl:
 			"Trình duyệt này không vẽ được bản đồ WebGL. Bạn vẫn có thể chọn địa danh trong danh sách bên dưới hoặc thử lại.",
@@ -137,6 +153,10 @@ const COPY = {
 		mode3dLong: "3D mode",
 		zoomIn: "Zoom in",
 		zoomOut: "Zoom out",
+		rotateLeft: "Rotate left",
+		rotateRight: "Rotate right",
+		landmarkApprox:
+			"Landmark models are illustrative, built from published dimensions, not measured 3D scans.",
 		fallbackHeading: "Map could not be drawn",
 		fallbackWebgl:
 			"This browser cannot draw the WebGL map. You can still choose a sight from the list below or try again.",
@@ -485,14 +505,21 @@ function focusSightOnMap(
 	duration: number,
 ): void {
 	try {
-		const view = {
-			center: [sight.lon, sight.lat] as [number, number],
-			zoom: focusZoom(sight.kind),
+		const size = mapSize(map);
+		const view =
+			mode === "3d" && isHeritageLandmarkId(sight.id)
+				? heritageLandmarkFocus(sight.id, size.width, size.height)
+				: {
+						center: [sight.lon, sight.lat] as [number, number],
+						zoom: focusZoom(sight.kind),
+						bearing: 0,
+					};
+		const target = {
+			...view,
 			pitch: cameraPitch(mode),
-			bearing: 0,
 		};
-		if (duration <= 0) map.jumpTo(view);
-		else map.easeTo({ ...view, duration });
+		if (duration <= 0) map.jumpTo(target);
+		else map.easeTo({ ...target, duration });
 	} catch {
 		// A map tearing down can reject a camera call.
 	}
@@ -815,17 +842,78 @@ function styleScaleControl(host: HTMLElement, source: MapSource): void {
 	}
 }
 
-function setBuildingExtrusion(map: HeritageMapView, mode: MapMode): void {
+function setBuildingExtrusion(
+	map: HeritageMapView,
+	mode: MapMode,
+	suppress = false,
+): void {
 	try {
 		if (map.getLayer(hueLocalContextLayerIds.buildingExtrusion)) {
 			map.setLayoutProperty(
 				hueLocalContextLayerIds.buildingExtrusion,
 				"visibility",
-				mode === "3d" ? "visible" : "none",
+				mode === "3d" && !suppress ? "visible" : "none",
 			);
 		}
 	} catch {
 		// A disposed map or style still loading is safe to ignore here.
+	}
+}
+
+/**
+ * Adds the local Cố đô landmark layer only for MapLibre 3D and suppresses the
+ * generic local extrusions that overlap the modelled sights. A failed setup
+ * leaves the original 3D extrusion fallback intact; 2D and WeMap stay clean.
+ */
+function syncHeritageLandmarkLayer(
+	map: HeritageMapView,
+	mode: MapMode,
+	layerRef: { current: HeritageLandmarkLayer | null },
+): boolean {
+	const hasLayer = (): boolean => {
+		try {
+			return Boolean(map.getLayer(HERITAGE_LANDMARK_LAYER_ID));
+		} catch {
+			return false;
+		}
+	};
+	const remove = () => {
+		if (hasLayer()) {
+			try {
+				map.removeLayer(HERITAGE_LANDMARK_LAYER_ID);
+			} catch {
+				// A map tearing down may already have dropped the layer.
+			}
+		}
+		layerRef.current = null;
+	};
+	if (mode !== "3d") {
+		remove();
+		setBuildingExtrusion(map, mode, false);
+		return false;
+	}
+	if (hasLayer() && layerRef.current?.isUsable()) {
+		setBuildingExtrusion(map, mode, true);
+		return true;
+	}
+	if (hasLayer()) remove();
+	try {
+		const layer = new HeritageLandmarkLayer();
+		map.addLayer(layer, HERITAGE_LANDMARK_BEFORE_LAYER_ID);
+		if (!layer.isUsable()) throw new Error("Landmark layer unavailable");
+		layerRef.current = layer;
+		setBuildingExtrusion(map, mode, true);
+		try {
+			map.triggerRepaint();
+		} catch {
+			// Repaint is optional while styling settles.
+		}
+		return true;
+	} catch {
+		remove();
+		layerRef.current = null;
+		setBuildingExtrusion(map, mode, false);
+		return false;
 	}
 }
 
@@ -837,6 +925,7 @@ function SightMarker({
 	selected,
 	x,
 	y,
+	lift = 0,
 	onSelect,
 	onHover,
 	onFocusChange,
@@ -846,6 +935,7 @@ function SightMarker({
 	selected: boolean;
 	x: number;
 	y: number;
+	lift?: number;
 	onSelect: (sight: Sight) => void;
 	onHover: (id: string | null) => void;
 	onFocusChange: (id: string | null) => void;
@@ -864,7 +954,10 @@ function SightMarker({
 			aria-pressed={selected}
 			title={sight.name[locale]}
 			style={{
-				transform: `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%)`,
+				transform:
+					lift > 0
+						? `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%) translateY(-${lift}px)`
+						: `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%)`,
 			}}
 			onPointerEnter={() => onHover(sight.id)}
 			onPointerLeave={() => onHover(null)}
@@ -875,6 +968,14 @@ function SightMarker({
 				onSelect(sight);
 			}}
 		>
+			{lift > 0 ? (
+				<span
+					className={styles.markerLeader}
+					data-testid="heritage-marker-leader"
+					aria-hidden="true"
+					style={{ height: `${Math.max(0, lift - 26)}px` }}
+				/>
+			) : null}
 			{photoFailed ? null : (
 				<Image
 					sizes="52px"
@@ -910,6 +1011,7 @@ export function HeritageMap({
 	const mapHostRef = useRef<HTMLDivElement>(null);
 	const mapRef = useRef<HeritageMapView | null>(null);
 	const mapEngineRef = useRef<MapEngine>("maplibre");
+	const landmarkLayerRef = useRef<HeritageLandmarkLayer | null>(null);
 	const requestSeqRef = useRef(0);
 	const lastViewRef = useRef<SavedView | null>(null);
 	const onSelectRef = useRef(onSelect);
@@ -1039,6 +1141,16 @@ export function HeritageMap({
 
 		const clearLocal = () => {
 			if (!localMap) return;
+			try {
+				if (
+					landmarkLayerRef.current &&
+					localMap.getLayer(HERITAGE_LANDMARK_LAYER_ID)
+				)
+					localMap.removeLayer(HERITAGE_LANDMARK_LAYER_ID);
+			} catch {
+				// The style may already be gone during teardown.
+			}
+			landmarkLayerRef.current = null;
 			try {
 				localMap.remove();
 			} catch {
@@ -1351,6 +1463,7 @@ export function HeritageMap({
 				setBuildingExtrusion(live, modeRef.current);
 				live.on("zoomend", loadDetail);
 				loadDetail();
+				syncHeritageLandmarkLayer(live, modeRef.current, landmarkLayerRef);
 			}
 			live.resize();
 			scheduleLayout();
@@ -1488,6 +1601,7 @@ export function HeritageMap({
 		setMode(next);
 		if (!live) return;
 		setBuildingExtrusion(live, next);
+		syncHeritageLandmarkLayer(live, next, landmarkLayerRef);
 		try {
 			live.easeTo({
 				pitch: cameraPitch(next),
@@ -1506,6 +1620,23 @@ export function HeritageMap({
 		++cameraSeqRef.current;
 		try {
 			live.zoomTo(live.getZoom() + delta, {
+				duration: prefersReducedMotion() ? 0 : 220,
+			});
+		} catch {
+			// ignore
+		}
+	}
+
+	function rotateBy(delta: number) {
+		const live = mapRef.current;
+		if (!live || status !== "ready" || mapEngineRef.current === "wemap") return;
+		autoFrameRef.current = false;
+		++cameraSeqRef.current;
+		try {
+			const bearing =
+				typeof live.getBearing === "function" ? live.getBearing() : 0;
+			live.easeTo({
+				bearing: bearing + delta,
 				duration: prefersReducedMotion() ? 0 : 220,
 			});
 		} catch {
@@ -1554,6 +1685,19 @@ export function HeritageMap({
 	const activeLabel =
 		activeSource === "wemap" ? copy.sourceWemap2d : copy.sourceCurrent;
 	const weMapReason = copy.sourceWemapNoConfig;
+	const rawLandmarkLift =
+		activeSource === "codoco" &&
+		mode === "3d" &&
+		status === "ready" &&
+		selected &&
+		isHeritageLandmarkId(selected.id)
+			? heritageLandmarkMarkerLift(selected.id, map?.getZoom() ?? 0)
+			: 0;
+	const hostHeight = mapHostRef.current?.clientHeight ?? 0;
+	const selectedLandmarkLift =
+		hostHeight > 0
+			? Math.min(rawLandmarkLift, Math.round(hostHeight * 0.38))
+			: rawLandmarkLift;
 
 	return (
 		<div
@@ -1716,6 +1860,28 @@ export function HeritageMap({
 					>
 						<span aria-hidden="true">−</span>
 					</button>
+					{activeSource === "codoco" ? (
+						<>
+							<button
+								type="button"
+								className={styles.zoomButton}
+								aria-label={copy.rotateLeft}
+								disabled={status !== "ready"}
+								onClick={() => rotateBy(-15)}
+							>
+								<span aria-hidden="true">⟲</span>
+							</button>
+							<button
+								type="button"
+								className={styles.zoomButton}
+								aria-label={copy.rotateRight}
+								disabled={status !== "ready"}
+								onClick={() => rotateBy(15)}
+							>
+								<span aria-hidden="true">⟳</span>
+							</button>
+						</>
+					) : null}
 				</div>
 			) : null}
 
@@ -1729,6 +1895,9 @@ export function HeritageMap({
 							selected={selected?.id === group.sights[0].id}
 							x={group.x}
 							y={group.y}
+							lift={
+								selected?.id === group.sights[0].id ? selectedLandmarkLift : 0
+							}
 							onSelect={selectSight}
 							onHover={setHoveredLabelId}
 							onFocusChange={setFocusedLabelId}
@@ -1828,11 +1997,14 @@ export function HeritageMap({
 					<summary>{locale === "vi" ? "Thêm" : "More"}</summary>
 					<div>
 						{activeSource === "codoco" && mode === "3d" && (
-							<span>
-								{locale === "vi"
-									? "Chiều cao mô phỏng: 3,2 m mỗi tầng"
-									: "Estimated height: 3.2 m per floor"}
-							</span>
+							<>
+								<span>{copy.landmarkApprox}</span>
+								<span>
+									{locale === "vi"
+										? "Chiều cao mô phỏng: 3,2 m mỗi tầng"
+										: "Estimated height: 3.2 m per floor"}
+								</span>
+							</>
 						)}
 						<a href="/privacy/inquiries">
 							{locale === "vi" ? "Quyền riêng tư" : "Privacy"}
