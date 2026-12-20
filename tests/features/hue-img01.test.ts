@@ -254,9 +254,10 @@ describe("IMG-01 · Có ảnh filter changes only the displayed rows", () => {
 		expect(html).toContain(
 			"1 kết quả có ảnh trong 33 kết quả · Trang 1/1 · 1 dòng",
 		);
-		expect(renderSearch(true, "vi", { pois: collection(plain) })).not.toContain(
-			'role="listbox"',
-		);
+		const empty = renderSearch(true, "vi", { pois: collection(plain) });
+		expect(empty).not.toContain('role="listbox"');
+		expect(empty).toContain("0 kết quả có ảnh trong 32 kết quả");
+		expect(empty).not.toContain("Trang 1/0");
 	});
 	test("labels the filter and no-photo icon in English", () => {
 		const html = renderSearch(false, "en");
@@ -267,9 +268,7 @@ describe("IMG-01 · Có ảnh filter changes only the displayed rows", () => {
 		expect(filtered).toMatch(
 			/<button[^>]*aria-pressed="true"[^>]*>With photo</,
 		);
-		expect(filtered).toContain(
-			"1 of 2 results with photos · Page 1/1 · 1 row",
-		);
+		expect(filtered).toContain("1 of 2 results with photos · Page 1/1 · 1 row");
 		expect(filtered).not.toContain("2 results in total");
 	});
 

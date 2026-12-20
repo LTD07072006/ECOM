@@ -64,7 +64,8 @@ const vi = {
 		page: string,
 		pages: string,
 	) =>
-		`${filtered} kết quả có ảnh trong ${total} kết quả · Trang ${page}/${pages} · ${shown} dòng`,
+		`${filtered} kết quả có ảnh trong ${total} kết quả` +
+		(pages === "0" ? "" : ` · Trang ${page}/${pages} · ${shown} dòng`),
 	roles: {
 		wards: "Địa bàn",
 		roads: "Tuyến đường",
@@ -137,7 +138,10 @@ const en: typeof vi = {
 		page: string,
 		pages: string,
 	) =>
-		`${filtered} of ${total} results with photos · Page ${page}/${pages} · ${shown} ${shown === "1" ? "row" : "rows"}`,
+		`${filtered} of ${total} results with photos` +
+		(pages === "0"
+			? ""
+			: ` · Page ${page}/${pages} · ${shown} ${shown === "1" ? "row" : "rows"}`),
 	roles: {
 		wards: "Wards",
 		roads: "Routes",
@@ -881,7 +885,7 @@ export function HueSearch({
 					</div>
 				) : null}
 				<p className="hue-search-status" id="hue-search-status" role="status">
-					{visibleRows.length > 0
+					{visibleRows.length > 0 || (photoOnly && result.total > 0)
 						? photoOnly
 							? t.photoTotal(
 									number.format(result.rows.length),
