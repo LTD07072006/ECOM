@@ -4,10 +4,10 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Locale } from "../../../lib/i18n/locale";
 import { useLocale } from "../../../lib/i18n/provider";
-import { type Sight, kindLabels, sights } from "../sights-data";
-import { openingSights, searchSights, sightGroups } from "./heritage-catalog";
-import { HeritageMap } from "./HeritageMap";
+import { kindLabels, type Sight, sights } from "../sights-data";
 import styles from "./Heritage.module.css";
+import { HeritageMap } from "./HeritageMap";
+import { openingSights, searchSights, sightGroups } from "./heritage-catalog";
 
 /**
  * Bản sắc Huế is a sight map, not the old study workspace. Every figure it
@@ -145,96 +145,90 @@ function SightPopup({
 	}
 
 	return (
-		<>
-			<section
-				className={styles.popup}
-				role="dialog"
-				aria-modal="false"
-				aria-labelledby={titleId}
+		<section
+			className={styles.popup}
+			role="dialog"
+			aria-modal="false"
+			aria-labelledby={titleId}
+		>
+			<button
+				type="button"
+				className={styles.close}
+				onClick={onClose}
+				aria-label={copy.close}
 			>
-				<button
-					type="button"
-					className={styles.close}
-					onClick={onClose}
-					aria-label={copy.close}
-				>
-					<span aria-hidden="true">×</span>
-				</button>
-				<div className={styles.popupMedia}>
-					{imageFailed ? (
-						<div
-							className={styles.photoFallback}
-							role="img"
-							aria-label={sight.name[locale]}
-						>
-							<span className={styles.photoGlyph} aria-hidden="true">
-								◈
-							</span>
-							<span>{sight.name[locale]}</span>
-							<span>{copy.photoFallback}</span>
-						</div>
-					) : (
-						// biome-ignore lint/performance/noImgElement: verified local WebP from the sight catalogue
-						<img
-							src={photo.file}
-							width={photo.width}
-							height={photo.height}
-							alt={photo.subject[locale]}
-							decoding="async"
-							onError={() => setImageFailed(true)}
-						/>
-					)}
-				</div>
-				<div className={styles.popupBody}>
-					<h2 id={titleId}>{sight.name[locale]}</h2>
-					<p className={styles.description}>
-						{oneSentence(photo.subject[locale])}
-					</p>
-					<p className={styles.representative}>{copy.representative}</p>
-					<dl className={styles.coords}>
-						<div>
-							<dt>{copy.latitude}</dt>
-							<dd>{lat}</dd>
-						</div>
-						<div>
-							<dt>{copy.longitude}</dt>
-							<dd>{lon}</dd>
-						</div>
-					</dl>
-					<div className={styles.popupActions}>
-						<button type="button" onClick={() => void copyCoordinates()}>
-							{copy.copy}
-						</button>
-						{sight.anchor.inPois ? (
-							<Link
-								prefetch={false}
-								href={`/hue?sel=${encodeURIComponent(`pois:${sight.anchor.osm}`)}`}
-							>
-								{copy.openInMap}
-							</Link>
-						) : null}
+				<span aria-hidden="true">×</span>
+			</button>
+			<div className={styles.popupMedia}>
+				{imageFailed ? (
+					<div
+						className={styles.photoFallback}
+						role="img"
+						aria-label={sight.name[locale]}
+					>
+						<span className={styles.photoGlyph} aria-hidden="true">
+							◈
+						</span>
+						<span>{sight.name[locale]}</span>
+						<span>{copy.photoFallback}</span>
 					</div>
-					<p className={styles.copyStatus} role="status" aria-live="polite">
-						{copied ? copy.copied : ""}
-					</p>
-					<p className={styles.photoCredit}>
-						{copy.photoCredit} {photo.author}
-						{" · "}
-						<a
-							href={photo.licenseUrl}
-							target="_blank"
-							rel="noopener noreferrer"
+				) : (
+					// biome-ignore lint/performance/noImgElement: verified local WebP from the sight catalogue
+					<img
+						src={photo.file}
+						width={photo.width}
+						height={photo.height}
+						alt={photo.subject[locale]}
+						decoding="async"
+						onError={() => setImageFailed(true)}
+					/>
+				)}
+			</div>
+			<div className={styles.popupBody}>
+				<h2 id={titleId}>{sight.name[locale]}</h2>
+				<p className={styles.description}>
+					{oneSentence(photo.subject[locale])}
+				</p>
+				<p className={styles.representative}>{copy.representative}</p>
+				<dl className={styles.coords}>
+					<div>
+						<dt>{copy.latitude}</dt>
+						<dd>{lat}</dd>
+					</div>
+					<div>
+						<dt>{copy.longitude}</dt>
+						<dd>{lon}</dd>
+					</div>
+				</dl>
+				<div className={styles.popupActions}>
+					<button type="button" onClick={() => void copyCoordinates()}>
+						{copy.copy}
+					</button>
+					{sight.anchor.inPois ? (
+						<Link
+							prefetch={false}
+							href={`/hue?sel=${encodeURIComponent(`pois:${sight.anchor.osm}`)}`}
 						>
-							{photo.license}
-						</a>
-						{" · "}
-						<a href={photo.page} target="_blank" rel="noopener noreferrer">
-							{copy.photoSource}
-						</a>
-					</p>
+							{copy.openInMap}
+						</Link>
+					) : null}
 				</div>
-			</section>
-		</>
+				<p className={styles.copyStatus} role="status" aria-live="polite">
+					{copied ? copy.copied : ""}
+				</p>
+				<p className={styles.photoCredit}>
+					{copy.photoCredit} {photo.author}
+					{" · "}
+					<a href={photo.licenseUrl} target="_blank" rel="noopener noreferrer">
+						{photo.license}
+					</a>
+					{" · "}
+					<a href={photo.page} target="_blank" rel="noopener noreferrer">
+						{copy.photoSource}
+					</a>
+				</p>
+			</div>
+		</section>
 	);
 }
 

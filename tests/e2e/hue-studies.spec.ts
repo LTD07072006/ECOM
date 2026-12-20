@@ -452,7 +452,7 @@ test("Huế heritage is usable before optional roads arrive and offers a cluster
 }) => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.route("**/hue/roads.geojson", (route) => route.abort());
-	await page.goto(url + "/hue/heritage");
+	await page.goto(`${url}/hue/heritage`);
 	await expect(
 		page.locator('[data-map-engine="maplibre"][data-map-status="ready"]'),
 	).toBeVisible({ timeout: 25000 });
@@ -465,7 +465,7 @@ test("Huế heritage is usable before optional roads arrive and offers a cluster
 });
 
 test("Huế heritage arrow keys pick the highlighted match", async ({ page }) => {
-	await page.goto(url + "/hue/heritage");
+	await page.goto(`${url}/hue/heritage`);
 	await waitForHeritageMap(page);
 	const box = sightSearch(page);
 	await box.fill("lang");
@@ -476,7 +476,7 @@ test("Huế heritage arrow keys pick the highlighted match", async ({ page }) =>
 	const id = await option.getAttribute("id");
 	await box.press("Enter");
 	await expect(page).toHaveURL(
-		new RegExp("sight=" + id?.replace("sight-option-", "")),
+		new RegExp(`sight=${id?.replace("sight-option-", "")}`),
 	);
 });
 
