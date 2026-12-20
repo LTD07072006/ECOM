@@ -25,12 +25,20 @@ import {
 	pointProperties,
 } from "../../src/features/hue/points";
 import {
+	type Sight,
+	sightById,
+	sights,
+} from "../../src/features/hue/sights-data";
+import {
+	openingSights,
+	searchSights,
+} from "../../src/features/hue/studies/heritage-catalog";
+import {
 	bridgePoiSummary,
 	compareSurveyWindows,
 	craftPlaceHasPoint,
 	dateText,
 	daysBetween,
-	defaultHeritageRadiusKm,
 	heritageDenominators,
 	heritageFacets,
 	heritageStops,
@@ -38,8 +46,6 @@ import {
 	heritageGroups,
 	heritageMapData,
 	heritageProcedures,
-	heritageRadii,
-	heritageRadius,
 	heritageTimeline,
 	procedureCounts,
 	referenceCircle,
@@ -125,6 +131,89 @@ const scene: Data = {
 const noRoads: Data = {
 	pois: scene.pois,
 };
+
+/* --------------------------------------------------------------- catalogue */
+
+describe("heritage sight catalogue", () => {
+	const openingIds = [
+		"ngo-mon",
+		"dien-thai-hoa",
+		"ky-dai",
+		"bao-tang-co-vat",
+		"truong-tien",
+		"cho-dong-ba",
+	] as const;
+
+	test("opens on the six central sights in order from the real catalogue", () => {
+		const list: readonly Sight[] = openingSights;
+		expect(list.map((sight: Sight) => sight.id)).toEqual([...openingIds]);
+		expect(new Set(list.map((sight: Sight) => sight.id)).size).toBe(
+			openingIds.length,
+		);
+		for (const sight of list) {
+			const source = sightById(sight.id);
+			if (!source) throw new Error(`missing catalogue sight ${sight.id}`);
+			expect(sight).toEqual(source);
+			expect(sight.anchor.osm).toBe(source.anchor.osm);
+		}
+	});
+
+	test("frames the six opening sights from their real coordinates", () => {
+		const lngs = openingSights.map((sight: Sight) => sight.lon);
+		const lats = openingSights.map((sight: Sight) => sight.lat);
+		expect([Math.min(...lngs), Math.min(...lats)]).toEqual([
+			107.5783867, 16.466352,
+		]);
+		expect([Math.max(...lngs), Math.max(...lats)]).toEqual([
+			107.5887855, 16.4724473,
+		]);
+	});
+
+	test("search ignores case and Vietnamese diacritics", () => {
+		const pairs = [
+			["ngo mon", "ngo-mon"],
+			["Ngọ Môn", "ngo-mon"],
+			["ky dai", "ky-dai"],
+			["thien mu", "thien-mu"],
+			["hai van quan", "hai-van-quan"],
+		] as const;
+		for (const [query, id] of pairs)
+			expect(
+				searchSights(query).map((sight: Sight) => sight.id),
+				query,
+			).toContain(id);
+		expect(
+			searchSights("ngo mon")
+				.map((sight: Sight) => sight.id)
+				.sort(),
+		).toEqual(
+			searchSights("Ngọ Môn")
+				.map((sight: Sight) => sight.id)
+				.sort(),
+		);
+	});
+
+	test("a query with no match returns nothing instead of the whole scene", () => {
+		expect(searchSights("khong co dia danh nao ten nhu vay")).toEqual([]);
+	});
+
+	test("all twenty catalogue ids are reachable, including the eight outside POIs", () => {
+		expect(sights).toHaveLength(20);
+		expect(new Set(sights.map((sight) => sight.id)).size).toBe(20);
+		expect(sights.filter((sight) => !sight.anchor.inPois)).toHaveLength(8);
+		for (const sight of sights) {
+			const found = searchSights(sight.name.vi);
+			expect(
+				found.map((row: Sight) => row.id),
+				sight.id,
+			).toContain(sight.id);
+			for (const row of found as readonly Sight[]) {
+				expect(sightById(row.id)).toEqual(row);
+				expect(row.id).not.toBe(sight.anchor.osm);
+			}
+		}
+	});
+});
 
 /* ------------------------------------------------------------- denominators */
 
@@ -266,10 +355,6 @@ describe("heritage facet counts", () => {
 });
 
 describe("heritage map subset", () => {
-	test("an empty selection draws the layer unchanged", () => {
-		expect(heritageMapData(scene, [])).toBe(scene);
-	});
-
 	test("a craft row draws its anchored point and nothing else", () => {
 		const anchored = craftPlaces.find((place) => place.featureId);
 		if (!anchored) throw new Error("fixture craft place missing");
@@ -374,14 +459,6 @@ describe("heritage taxonomy", () => {
 /* ------------------------------------------------------------------ radius */
 
 describe("heritage ring", () => {
-	test("the four note radii are offered and an outside value falls back", () => {
-		expect([...heritageRadii]).toEqual([1, 1.5, 2, 3]);
-		expect(heritageRadius(1)).toBe(1);
-		expect(heritageRadius(3)).toBe(3);
-		expect(heritageRadius(0.5)).toBe(defaultHeritageRadiusKm);
-		expect(heritageRadius(2.5)).toBe(defaultHeritageRadiusKm);
-	});
-
 	test("no centre means no ring, never a geometric centroid", () => {
 		expect(referenceCircle(null, 2)).toBeNull();
 		const ring = referenceCircle(origin, 2);

@@ -1,6 +1,26 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 const url = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000";
+
+function sightSearch(page: Page) {
+	return page.getByRole("combobox").or(page.getByRole("searchbox")).first();
+}
+
+async function chooseSightFromSearch(page: Page, query: string, name: RegExp) {
+	const box = sightSearch(page);
+	await expect(box).toBeVisible();
+	await box.fill(query);
+	const option = page.getByRole("option", { name }).filter({ visible: true });
+	await expect(option.first()).toBeVisible();
+	await option.first().click();
+}
+
+async function waitForHeritageMap(page: Page) {
+	await expect(page.locator("canvas.maplibregl-canvas").first()).toBeVisible({
+		timeout: 20000,
+	});
+	await expect(sightSearch(page)).toBeVisible();
+}
 test("Huế atlas to map retains the ward and reuses all four healthy layers", async ({
 	page,
 }) => {
@@ -28,7 +48,7 @@ test("Huế atlas to map retains the ward and reuses all four healthy layers", a
 	);
 });
 
-const pages = ["atlas", "customers", "compare", "fieldwork", "heritage"];
+const pages = ["atlas", "customers", "compare", "fieldwork"];
 for (const [width, height, locale] of [
 	[1366, 768, "vi"],
 	[390, 844, "en"],
@@ -89,21 +109,6 @@ for (const [width, height, locale] of [
 				),
 				name,
 			).toBeLessThanOrEqual(0);
-			if (name === "heritage") {
-				for (const id of [
-					"lang-minh-mang",
-					"cung-an-dinh",
-					"dien-hon-chen",
-					"lang-dong-khanh",
-				]) {
-					const photo = page.locator(
-						`.heritage-picker img[src="/hue/sights/${id}.webp"]`,
-					);
-					await photo.scrollIntoViewIfNeeded();
-					await expect(photo).toHaveAttribute("alt", /.+/);
-					await photo.evaluate((img: HTMLImageElement) => img.decode());
-				}
-			}
 			if (name === "customers") {
 				const roads = page.waitForResponse((r) =>
 					r.url().includes("/hue/roads.geojson"),
@@ -193,3 +198,295 @@ for (const [width, height, locale] of [
 			await expect(page.locator(`header a[href="${href}"]`)).toHaveCount(0);
 	});
 }
+
+test("Huế heritage opens as a sight-only map framed on the six central sights", async ({
+	page,
+	context,
+}) => {
+	test.setTimeout(180000);
+	await context.addCookies([{ name: "ecom_locale", value: "vi", url }]);
+	await page.setViewportSize({ width: 1366, height: 768 });
+	const errors: string[] = [];
+	const requests: string[] = [];
+	page.on("pageerror", (error) => errors.push(error.message));
+	page.on("request", (request) => {
+		const target = new URL(request.url());
+		requests.push(`${target.pathname}${target.search}`);
+	});
+	await page.route("**/api/site-visit/wemap/**", (route) => route.abort());
+	const response = await page.goto(`${url}/hue/heritage`);
+	expect(response?.status()).toBe(200);
+	await waitForHeritageMap(page);
+	await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+	await expect(
+		page.getByRole("button", { name: /Khám phá/ }).first(),
+	).toBeVisible();
+	await expect(
+		page.getByRole("button", { name: /Cố đô/ }).first(),
+	).toBeVisible();
+	await expect(
+		page.getByRole("button", { name: /Về trung tâm/ }).first(),
+	).toBeVisible();
+	await expect(
+		page.getByRole("button", { name: /Toàn Huế/ }).first(),
+	).toBeVisible();
+	await expect(page.locator('a[href="/credits"]').first()).toBeVisible();
+	for (const name of [
+		"Ngọ Môn",
+		"Điện Thái Hòa",
+		"Kỳ Đài",
+		"Bảo tàng Cổ vật Cung đình Huế",
+		"Cầu Trường Tiền",
+		"Chợ Đông Ba",
+	]) {
+		const marker = page
+			.getByRole("button", { name: new RegExp(name) })
+			.filter({ visible: true })
+			.first();
+		await expect(marker, name).toBeVisible();
+		await expect(marker, name).toBeInViewport();
+	}
+	await expect(page.locator("#study-ai")).toHaveCount(0);
+	await expect(page.getByRole("button", { name: /Hỏi AI|Ask AI/ })).toHaveCount(
+		0,
+	);
+	await expect(page.getByText("Bán kính vòng tham chiếu")).toHaveCount(0);
+	await expect(page.getByText("Chọn cụm di tích để kiểm chứng")).toHaveCount(0);
+	await expect(page.getByText("Lịch 12 tháng có nguồn")).toHaveCount(0);
+	await expect(page.getByText("Kiểm tra thủ tục và đầu mối")).toHaveCount(0);
+	await expect(page.getByText("Làng nghề có bằng chứng")).toHaveCount(0);
+	await expect(page.getByText("Đếm trong vòng tham chiếu")).toHaveCount(0);
+	await expect(
+		page.getByRole("link", { name: /Mở trong Bản đồ Huế/ }),
+	).toHaveCount(0);
+	expect(
+		await page.evaluate(() => sessionStorage.getItem("hue.study.v1")),
+	).toBeNull();
+	const overflow = await page.evaluate(
+		() => document.documentElement.scrollHeight - innerHeight,
+	);
+	expect(overflow).toBeLessThanOrEqual(2);
+	expect(
+		requests.filter((path) => /^\/api\/(?:ai\/|hue\/study-ai)/.test(path)),
+	).toEqual([]);
+	expect(
+		requests.some((path) => path.startsWith("/hue/companies.geojson")),
+	).toBe(false);
+	expect(errors).toEqual([]);
+});
+
+test("Huế heritage ignores legacy survey params, writes no StudyScope and offers no radius controls", async ({
+	page,
+	context,
+}) => {
+	test.setTimeout(180000);
+	await context.addCookies([{ name: "ecom_locale", value: "vi", url }]);
+	await page.setViewportSize({ width: 1366, height: 768 });
+	await page.route("**/api/site-visit/wemap/**", (route) => route.abort());
+	const response = await page.goto(
+		`${url}/hue/heritage?radius=0.5&industry=cafe&sel=pois:way%2F161714451`,
+	);
+	expect(response?.status()).toBe(200);
+	await waitForHeritageMap(page);
+	await expect(page.getByRole("dialog")).toHaveCount(0);
+	await expect(page.getByText("Bán kính vòng tham chiếu")).toHaveCount(0);
+	await expect(page.getByRole("radio", { name: /km/i })).toHaveCount(0);
+	await expect(page.getByText("250 m", { exact: true })).toHaveCount(0);
+	await expect(page.getByText("500 m", { exact: true })).toHaveCount(0);
+	await expect(page.getByText(/Đang phân tích|Quét quanh|Đặt tâm/)).toHaveCount(
+		0,
+	);
+	expect(
+		await page.evaluate(() => sessionStorage.getItem("hue.study.v1")),
+	).toBeNull();
+	for (const name of ["Ngọ Môn", "Chợ Đông Ba"]) {
+		await expect(
+			page
+				.getByRole("button", { name: new RegExp(name) })
+				.filter({ visible: true })
+				.first(),
+		).toBeInViewport();
+	}
+});
+
+test("Huế heritage search opens a sight, writes ?sight, links only a validated POI and closes on Escape or close", async ({
+	page,
+	context,
+}) => {
+	test.setTimeout(180000);
+	await context.addCookies([{ name: "ecom_locale", value: "vi", url }]);
+	await page.setViewportSize({ width: 1366, height: 768 });
+	await page.route("**/api/site-visit/wemap/**", (route) => route.abort());
+	await page.goto(`${url}/hue/heritage`);
+	await waitForHeritageMap(page);
+	await chooseSightFromSearch(page, "ngo mon", /Ngọ Môn/);
+	await expect(page).toHaveURL(/[?&]sight=ngo-mon(?:&|$)/);
+	const dialog = page.getByRole("dialog");
+	await expect(dialog).toBeVisible();
+	await expect(dialog).toContainText("Ngọ Môn");
+	await expect(dialog.getByText(/vĩ độ/i)).toBeVisible();
+	await expect(dialog.getByText(/kinh độ/i)).toBeVisible();
+	await expect(dialog).toContainText("16.4676837");
+	await expect(dialog).toContainText("107.5790797");
+	await expect(
+		dialog.getByRole("link", { name: /Mở trên Bản đồ Huế/ }),
+	).toHaveAttribute("href", /^\/hue\?sel=pois(?:%3A|:)way(?:%2F|\/)172657562$/);
+	await page.keyboard.press("Escape");
+	await expect(dialog).toHaveCount(0);
+	await expect(page).not.toHaveURL(/[?&]sight=/);
+	await page.goto(`${url}/hue/heritage?sight=ngo-mon`);
+	await waitForHeritageMap(page);
+	await expect(page.getByRole("dialog")).toBeVisible();
+	await page.getByRole("dialog").getByRole("button", { name: /Đóng/ }).click();
+	await expect(page.getByRole("dialog")).toHaveCount(0);
+	await expect(page).not.toHaveURL(/[?&]sight=/);
+});
+
+test("Huế heritage handles Kỳ Đài, copies its exact coordinates, and clears a no-result search", async ({
+	page,
+	context,
+}) => {
+	test.setTimeout(180000);
+	await context.addCookies([{ name: "ecom_locale", value: "vi", url }]);
+	await context.grantPermissions(["clipboard-read", "clipboard-write"], {
+		origin: url,
+	});
+	await page.setViewportSize({ width: 1366, height: 768 });
+	await page.route("**/api/site-visit/wemap/**", (route) => route.abort());
+	const companies: string[] = [];
+	page.on("request", (request) => {
+		const target = new URL(request.url());
+		if (target.pathname.endsWith(".geojson")) companies.push(target.pathname);
+	});
+	await page.goto(`${url}/hue/heritage`);
+	await waitForHeritageMap(page);
+	await chooseSightFromSearch(page, "ky dai", /Kỳ Đài/);
+	await expect(page).toHaveURL(/[?&]sight=ky-dai(?:&|$)/);
+	const dialog = page.getByRole("dialog");
+	await expect(dialog).toBeVisible();
+	await expect(dialog).toContainText("Kỳ Đài");
+	await expect(dialog).toContainText("16.466352");
+	await expect(dialog).toContainText("107.580276");
+	await expect(
+		dialog.getByRole("link", { name: /Mở trên Bản đồ Huế/ }),
+	).toHaveCount(0);
+	await expect(
+		page.getByText(
+			/không thành tâm|Không có điểm trong dữ liệu|Chưa tải lớp đường/,
+		),
+	).toHaveCount(0);
+	await dialog.getByRole("button", { name: /Sao chép/ }).click();
+	await expect
+		.poll(() => page.evaluate(() => navigator.clipboard.readText()))
+		.toContain("107.580276");
+	expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(
+		"16.466352",
+	);
+	await page.keyboard.press("Escape");
+	await expect(dialog).toHaveCount(0);
+	await sightSearch(page).fill("khong co dia danh nao ca");
+	await expect(page.getByText("Không tìm thấy địa danh")).toBeVisible();
+	const clear = page
+		.getByRole("button", { name: /Xóa|Xoá|Clear/i })
+		.filter({ visible: true })
+		.first();
+	await expect(clear).toBeVisible();
+	await clear.click();
+	await expect(sightSearch(page)).toHaveValue("");
+	await chooseSightFromSearch(page, "hai van quan", /Hải Vân Quan/);
+	await expect(page).toHaveURL(/[?&]sight=hai-van-quan(?:&|$)/);
+	await expect(page.getByRole("dialog")).toContainText("Hải Vân Quan");
+	expect(companies.some((path) => path.endsWith("/pois.geojson"))).toBe(false);
+	expect(companies.some((path) => path.endsWith("/companies.geojson"))).toBe(
+		false,
+	);
+});
+
+test("Huế heritage discovery menu groups all five clusters and reaches a far sight", async ({
+	page,
+	context,
+}) => {
+	test.setTimeout(180000);
+	await context.addCookies([{ name: "ecom_locale", value: "vi", url }]);
+	await page.setViewportSize({ width: 1366, height: 768 });
+	await page.route("**/api/site-visit/wemap/**", (route) => route.abort());
+	await page.goto(`${url}/hue/heritage?sight=khong-ton-tai`);
+	await waitForHeritageMap(page);
+	await expect(page.getByRole("dialog")).toHaveCount(0);
+	await expect(
+		page
+			.getByRole("status")
+			.or(page.getByRole("alert"))
+			.filter({ hasText: /\S/ })
+			.first(),
+	).toBeVisible();
+	await page
+		.getByRole("button", { name: /Khám phá/ })
+		.first()
+		.click();
+	for (const group of [
+		"Kinh thành",
+		"Sông Hương và phố Huế",
+		"Chùa, đền và nhà thờ",
+		"Lăng tẩm",
+		"Cảnh quan",
+	]) {
+		await expect(
+			page.getByText(group, { exact: false }).filter({ visible: true }).first(),
+			group,
+		).toBeVisible();
+	}
+	await expect(
+		page
+			.getByText("Hải Vân Quan", { exact: true })
+			.filter({ visible: true })
+			.first(),
+	).toBeVisible();
+	await chooseSightFromSearch(page, "hai van quan", /Hải Vân Quan/);
+	await expect(page).toHaveURL(/[?&]sight=hai-van-quan(?:&|$)/);
+	await expect(page.getByRole("dialog")).toContainText("Hải Vân Quan");
+});
+
+test("Huế heritage stays usable on a narrow phone without overlap or horizontal scroll", async ({
+	page,
+	context,
+}) => {
+	test.setTimeout(180000);
+	await context.addCookies([{ name: "ecom_locale", value: "vi", url }]);
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.route("**/api/site-visit/wemap/**", (route) => route.abort());
+	await page.goto(`${url}/hue/heritage`);
+	await waitForHeritageMap(page);
+	const search = sightSearch(page);
+	const source = page.getByRole("button", { name: /Cố đô/ }).first();
+	await expect(search).toBeVisible();
+	await expect(source).toBeVisible();
+	const searchBox = await search.boundingBox();
+	const sourceBox = await source.boundingBox();
+	expect(searchBox && sourceBox).toBeTruthy();
+	if (searchBox && sourceBox) {
+		const overlap = !(
+			searchBox.x + searchBox.width <= sourceBox.x ||
+			sourceBox.x + sourceBox.width <= searchBox.x ||
+			searchBox.y + searchBox.height <= sourceBox.y ||
+			sourceBox.y + sourceBox.height <= searchBox.y
+		);
+		expect(overlap).toBe(false);
+	}
+	expect(
+		await page.evaluate(
+			() => document.documentElement.scrollWidth - innerWidth,
+		),
+	).toBeLessThanOrEqual(0);
+	await chooseSightFromSearch(page, "ngo mon", /Ngọ Môn/);
+	const dialog = page.getByRole("dialog");
+	await expect(dialog).toBeVisible();
+	await expect(dialog.getByRole("button", { name: /Đóng/ })).toBeVisible();
+	await dialog.getByRole("button", { name: /Đóng/ }).click();
+	await expect(dialog).toHaveCount(0);
+	expect(
+		await page.evaluate(
+			() => document.documentElement.scrollWidth - innerWidth,
+		),
+	).toBeLessThanOrEqual(0);
+});
