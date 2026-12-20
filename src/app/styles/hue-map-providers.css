@@ -14,7 +14,7 @@
 	color: var(--lane-ink);
 	background: var(--lane-card);
 	border: 1px solid var(--lane-rule-strong);
-	border-radius: 10px;
+	border-radius: var(--lane-radius, 12px);
 	box-shadow: 0 4px 14px rgb(20 45 67 / 16%);
 	font-size: 0.7rem;
 	line-height: 1.35;
@@ -68,8 +68,16 @@
 	gap: 0.2rem;
 	padding: 0.1rem 0.3rem;
 	border: 1px solid var(--lane-rule-strong);
-	border-radius: 6px;
+	border-radius: var(--radius-control, 8px);
 	cursor: pointer;
+}
+
+.hue-map-provider-type:hover {
+	background: var(--lane-teal-tint);
+}
+
+.hue-map-provider-type:active {
+	background: var(--bg-muted);
 }
 
 .hue-map-provider-type input {

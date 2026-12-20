@@ -193,6 +193,7 @@ export type WardCompare = {
 	/** Value of the metric the comparison bars follow. */
 	value: number | null;
 	pois: number | null;
+	namedPois?: number | null;
 	poiPer10k: number | null;
 	companies: number | null;
 	roadsKm: number | null;
@@ -274,6 +275,7 @@ export function compareWards(
 			record,
 			value: record ? wardValue(record, metricKey) : null,
 			pois: record?.pois ?? null,
+			namedPois: record?.namedPois ?? null,
 			poiPer10k: record ? wardValue(record, "poiPer10k") : null,
 			companies: record?.companies ?? null,
 			roadsKm: record?.roadsKm ?? null,
@@ -358,6 +360,7 @@ export function compareCsv(
 			`${group.label[locale]} (${locale === "vi" ? "điểm" : "places"})`,
 		);
 	headers.push(
+		"named_pois",
 		locale === "vi"
 			? `Kỳ dữ liệu — ${metric.label.vi}`
 			: `Data period — ${metric.label.en}`,
@@ -384,6 +387,7 @@ export function compareCsv(
 			...(row.groups ?? poiGroups.map(() => null)).map((group) =>
 				csvNumber(group?.count ?? null),
 			),
+			csvNumber(row.namedPois ?? row.record?.namedPois ?? null),
 			csvCell(wardExportPeriods(locale)),
 			csvCell(scope.filterLabel),
 		].join(","),

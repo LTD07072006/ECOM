@@ -88,7 +88,7 @@ test("Pasted coordinates fly locally, show ten neighbours and export only publis
 	await page.getByRole("button", { name: /Xuất CSV kèm tọa độ/ }).click();
 	const csv = await readFile(await (await download).path(), "utf8");
 	expect(csv.split("\r\n")[0]).toBe(
-		"id,name,dataset,category,ward_code,ward_name,address,latitude,longitude,source,source_date,confidence",
+		"id,name,dataset,category,ward_code,ward_name,address,latitude,longitude,source,source_date,confidence,site_type,sample,verification",
 	);
 	expect(csv).toContain(",16.46419,107.57525,");
 });

@@ -23,7 +23,7 @@ import {
 import { formatDistance } from "../map-tools";
 import type { Selection } from "../model";
 import { type Coordinates, distanceKm, pointProperties } from "../points";
-import { formatMeters, roadKindLabel, surfaceLabel } from "../roads";
+import { formatMeters, roadKindLabel, surfaceLabel, wardNames } from "../roads";
 import { acceptFieldPhoto, type FieldPhotoRefusal } from "./field-photo";
 import {
 	corridorCentres,
@@ -37,17 +37,24 @@ import {
 import {
 	addCustomFieldStop,
 	addFieldStop,
-	areFallbackSitesInPlan,
+	applyFieldworkImport,
+	archiveFieldworkSession,
 	type CompareFieldworkHandoff,
 	canStop,
 	clearFieldworkHandoff,
 	customStopId,
 	defaultSiteChecklist,
+	detectLegacyDuplicateStops,
+	exportFieldPlanCsv,
+	exportFieldPlanGeoJson,
 	type FieldOrigin,
 	type FieldPlanRow,
 	type FieldRouteOutcome,
 	type FieldStop,
 	type FieldStopPatch,
+	type FieldworkImportApplyOptions,
+	type FieldworkImportItem,
+	type FieldworkImportMode,
 	type FloodStatus,
 	fieldPlanKey,
 	fieldPlanSummary,
@@ -56,7 +63,7 @@ import {
 	floodStatusLabels,
 	footfallBuckets,
 	footfallLabels,
-	mergeCompareHandoffStops,
+	mergeLegacyDuplicateStops,
 	missingFieldTasks,
 	moveFieldStop,
 	parseCompareUrlFallback,
@@ -66,7 +73,9 @@ import {
 	readFrontageMetres,
 	removeFieldStop,
 	requestFieldRoute,
+	resolveExactPoiAtCoord,
 	resolveFieldPlan,
+	resolveFieldworkImportPreview,
 	setFieldStop,
 	urlFallbackToHandoff,
 	writeFieldPlan,
@@ -216,8 +225,34 @@ const copy = {
 		recoveryRejected: (count: string) =>
 			`Đã bỏ qua ${count} tọa độ không hợp lệ hoặc ngoài phạm vi thành phố Huế.`,
 		recoveryCreate: (count: string) => `Tạo phiếu từ ${count} điểm`,
+		recoveryAddMissing: (count: string) => `Thêm ${count} điểm còn thiếu`,
+		recoveryMergeUpgrade: "Hợp nhất / Nâng cấp",
+		recoveryKeepExisting: "Giữ phiếu cũ",
+		recoveryUpdateContext: "Cập nhật ngữ cảnh",
+		recoveryNewSession: "Tạo lượt khảo sát riêng",
 		recoveryDuplicate: "Các điểm này đã có trong phiếu",
 		recoveryDismiss: "Bỏ qua",
+		importFilterWard: "Địa bàn lọc",
+		importStopWard: "Vị trí điểm",
+		importWardMismatch: "Khác địa bàn lọc",
+		importSavedContext: "Phiếu đã lưu",
+		importIncomingContext: "Liên kết đang mở",
+		importAmbiguousNote:
+			"Có nhiều điểm công bố (POI) trùng tọa độ này nên hệ thống không tự hợp nhất hoặc nâng cấp.",
+		importStatusExact: "đã có",
+		importStatusUpgradePoi: "nâng cấp POI",
+		importStatusKeepPoi: "giữ mã POI",
+		importStatusMissing: "còn thiếu",
+		importStatusDistinctPoi: "POI khác mã",
+		importStatusConflict: "xung đột ngữ cảnh",
+		importStatusAmbiguous: "trùng nhiều POI",
+		legacyDupTitle: "Phát hiện bản ghi trùng cũ (ghim tùy chỉnh ↔ POI)",
+		legacyDupHint:
+			"Các cặp dưới đây trùng tọa độ ≤ 1e-6° nhưng khác mã. Hệ thống không tự gộp để bảo toàn ghi chú cũ.",
+		legacyDupConfirm: "Hợp nhất bản ghi trùng cũ",
+		legacyDupDismiss: "Để sau",
+		exportCsv: "Tải CSV",
+		exportGeoJson: "Tải GeoJSON",
 		mapSourceBadge: "Thuộc tính từ bản đồ",
 		fieldSourceBadge: "Quan sát tại hiện trường",
 		customPinTag: "Ghim tùy chỉnh (chưa có mã OSM)",
@@ -404,8 +439,34 @@ const copy = {
 		recoveryRejected: (count: string) =>
 			`Skipped ${count} invalid or out-of-Huế coordinates.`,
 		recoveryCreate: (count: string) => `Create sheet from ${count} sites`,
+		recoveryAddMissing: (count: string) => `Add ${count} missing`,
+		recoveryMergeUpgrade: "Merge / Upgrade",
+		recoveryKeepExisting: "Keep existing sheet",
+		recoveryUpdateContext: "Update context",
+		recoveryNewSession: "Start separate session",
 		recoveryDuplicate: "These sites are already in the sheet",
 		recoveryDismiss: "Dismiss",
+		importFilterWard: "Filter area",
+		importStopWard: "Stop location",
+		importWardMismatch: "Outside filter area",
+		importSavedContext: "Saved sheet",
+		importIncomingContext: "Incoming link",
+		importAmbiguousNote:
+			"Multiple published POIs share this coordinate, so nothing is auto-merged or upgraded.",
+		importStatusExact: "already saved",
+		importStatusUpgradePoi: "upgrade to POI",
+		importStatusKeepPoi: "keep POI ID",
+		importStatusMissing: "missing",
+		importStatusDistinctPoi: "distinct POI ID",
+		importStatusConflict: "context conflict",
+		importStatusAmbiguous: "ambiguous POIs",
+		legacyDupTitle: "Legacy duplicate stops detected (custom pin ↔ POI)",
+		legacyDupHint:
+			"These pairs sit within ≤ 1e-6° with different IDs. Nothing is auto-merged so saved notes stay intact.",
+		legacyDupConfirm: "Merge legacy duplicates",
+		legacyDupDismiss: "Later",
+		exportCsv: "Download CSV",
+		exportGeoJson: "Download GeoJSON",
 		mapSourceBadge: "Map attributes",
 		fieldSourceBadge: "On-site field observations",
 		customPinTag: "Custom pin (no OSM ID)",
@@ -492,6 +553,53 @@ function routeProviderLabel(
 	return provider;
 }
 
+function downloadTextFile(
+	filename: string,
+	content: string,
+	mimeType: string,
+): void {
+	if (typeof document === "undefined") return;
+	const blob = new Blob([content], { type: mimeType });
+	const url = URL.createObjectURL(blob);
+	const link = document.createElement("a");
+	link.href = url;
+	link.download = filename;
+	document.body.appendChild(link);
+	link.click();
+	document.body.removeChild(link);
+	URL.revokeObjectURL(url);
+}
+
+function formatWardList(
+	codes: readonly string[],
+	names: Map<string, string>,
+): string {
+	return codes
+		.map((code) => {
+			const label = names.get(code);
+			return label ? `${label} (${code})` : code;
+		})
+		.join(", ");
+}
+
+function importItemStatusText(
+	item: FieldworkImportItem,
+	t: (typeof copy)[Locale],
+): string {
+	if (item.reason === "ambiguous-coords") return t.importStatusAmbiguous;
+	if (item.reason === "distinct-poi-same-coords") {
+		return t.importStatusDistinctPoi;
+	}
+	if (item.status === "exact") return t.importStatusExact;
+	if (item.status === "upgradeable") {
+		return item.reason === "poi-to-custom"
+			? t.importStatusKeepPoi
+			: t.importStatusUpgradePoi;
+	}
+	if (item.status === "conflict") return t.importStatusConflict;
+	return t.importStatusMissing;
+}
+
 export function Fieldwork({
 	locale,
 	onlineBasemap,
@@ -509,9 +617,12 @@ export function Fieldwork({
 	const [stops, setStops] = useState<FieldStop[]>([]);
 	const [compareHandoff, setCompareHandoff] =
 		useState<CompareFieldworkHandoff | null>(null);
+	const [pendingHandoff, setPendingHandoff] =
+		useState<CompareFieldworkHandoff | null>(null);
 	const [urlRecoverySearch, setUrlRecoverySearch] = useState<string | null>(
 		null,
 	);
+	const [legacyBannerDismissed, setLegacyBannerDismissed] = useState(false);
 	const [storageBlocked, setStorageBlocked] = useState(false);
 	const [originKey, setOriginKey] = useState("preset:truong-tien");
 	const [consent, setConsent] = useState(false);
@@ -524,6 +635,13 @@ export function Fieldwork({
 	const [copied, setCopied] = useState<"idle" | "done" | "failed">("idle");
 	const [pinCopyStatus, setPinCopyStatus] = useState<string>("");
 	const [loaded, setLoaded] = useState(false);
+	const planDirtyRef = useRef(false);
+	const commitStops = (
+		updater: FieldStop[] | ((current: FieldStop[]) => FieldStop[]),
+	) => {
+		planDirtyRef.current = true;
+		setStops(updater);
+	};
 	const [gps, setGps] = useState<GpsState>({ status: "idle" });
 	const [activeAnchor, setActiveAnchor] = useState<ActiveAnchor>(() => {
 		const initial = scope.centers[0] ?? defaultFieldPin;
@@ -596,6 +714,7 @@ export function Fieldwork({
 	}, [data]);
 
 	const plan = useMemo(() => resolveFieldPlan(data, stops), [data, stops]);
+	const wardNameMap = useMemo(() => wardNames(data), [data]);
 	const planIds = useMemo(
 		() => new Set(plan.rows.map((row) => row.id)),
 		[plan.rows],
@@ -607,26 +726,43 @@ export function Fieldwork({
 				: null,
 		[urlRecoverySearch, data],
 	);
-	const urlRecoveryAllExisting = useMemo(
+	const activeImportSource: "handoff" | "url" | null = pendingHandoff
+		? "handoff"
+		: urlRecovery && urlRecovery.sites.length > 0
+			? "url"
+			: null;
+	const activeIncomingHandoff = useMemo<CompareFieldworkHandoff | null>(() => {
+		if (pendingHandoff) return pendingHandoff;
+		if (urlRecovery && urlRecovery.sites.length > 0) {
+			return urlFallbackToHandoff(urlRecovery, defaultSiteChecklist(locale));
+		}
+		return null;
+	}, [pendingHandoff, urlRecovery, locale]);
+	const importPreview = useMemo(
 		() =>
-			urlRecovery
-				? areFallbackSitesInPlan(stops, plan.rows, urlRecovery)
-				: false,
-		[urlRecovery, stops, plan.rows],
+			activeIncomingHandoff
+				? resolveFieldworkImportPreview(stops, activeIncomingHandoff, data)
+				: null,
+		[stops, activeIncomingHandoff, data],
+	);
+	const legacyDuplicateGroups = useMemo(
+		() =>
+			loaded && !legacyBannerDismissed
+				? detectLegacyDuplicateStops(stops, data)
+				: [],
+		[loaded, legacyBannerDismissed, stops, data],
 	);
 	const candidates = useMemo(
 		() => (corridor ? stopCandidates(data, corridor) : []),
 		[data, corridor],
 	);
 
-	const updateRef = useRef(update);
-	updateRef.current = update;
 	const localeRef = useRef(locale);
 	localeRef.current = locale;
 
-	// Read once, then write only after the first read so an empty state cannot
-	// wipe a plan the visitor already has. Also consume any Compare → Fieldwork
-	// handoff (A/B/C sites, industry, radius, checklist) without touching URL finance.
+	// Read once with zero localStorage mutations. Neither a URL preview nor a
+	// pending Compare handoff ever overwrites saved stops until the user
+	// explicitly confirms an action.
 	useEffect(() => {
 		let initialStops: FieldStop[] = [];
 		try {
@@ -637,8 +773,7 @@ export function Fieldwork({
 		}
 		const pending = readFieldworkHandoff();
 		if (pending) {
-			initialStops = mergeCompareHandoffStops(initialStops, pending);
-			setCompareHandoff(pending);
+			setPendingHandoff(pending);
 			const firstSite = pending.sites[0];
 			if (firstSite) {
 				const firstId =
@@ -660,20 +795,16 @@ export function Fieldwork({
 				setMapFocus(firstSite.coordinates);
 				setNudgeHistory([]);
 			}
-			updateRef.current({
-				centers: pending.sites.map((site) => site.coordinates),
-				industry: pending.industry,
-				radiusKm: pending.radiusKm,
-			});
-			clearFieldworkHandoff();
-		} else if (typeof window !== "undefined" && window.location.search) {
+		}
+		if (typeof window !== "undefined" && window.location.search) {
 			setUrlRecoverySearch(window.location.search);
 		}
 		setStops(initialStops);
 		setLoaded(true);
 	}, []);
 	useEffect(() => {
-		if (!loaded) return;
+		if (!loaded || !planDirtyRef.current) return;
+		planDirtyRef.current = false;
 		try {
 			if (stops.length)
 				localStorage.setItem(fieldPlanKey, writeFieldPlan(stops));
@@ -827,20 +958,40 @@ export function Fieldwork({
 		if (!selection) return;
 		const next = addFieldStop(stops, selection);
 		if (next.length === stops.length) return;
-		setStops(next);
+		commitStops(next);
 		setSelection(null);
 	};
 
 	const addCurrentPinStop = () => {
-		const nextSlot =
-			compareHandoff?.sites.length && stops.length < 3
-				? letters[stops.length]
-				: undefined;
-		setStops((current) =>
+		const isOffset =
+			distanceKm(workingPoint, activeAnchor.coordinates) > 0.0005 ||
+			Math.abs(workingPoint.lat - activeAnchor.coordinates.lat) > 1e-6 ||
+			Math.abs(workingPoint.lon - activeAnchor.coordinates.lon) > 1e-6;
+		if (!isOffset) {
+			const exactCheck = resolveExactPoiAtCoord(data, workingPoint);
+			if (exactCheck.match && !exactCheck.ambiguous) {
+				const feature = data.pois?.features?.find(
+					(candidate) => pointProperties(candidate).id === exactCheck.match?.id,
+				);
+				if (feature) {
+					commitStops((current) =>
+						addFieldStop(current, { dataset: "pois", feature }),
+					);
+					return;
+				}
+			}
+		}
+		const sourceHandoff = activeIncomingHandoff ?? compareHandoff;
+		const matchingSite = sourceHandoff?.sites.find(
+			(site) =>
+				Math.abs(site.coordinates.lon - workingPoint.lon) <= 1e-6 &&
+				Math.abs(site.coordinates.lat - workingPoint.lat) <= 1e-6,
+		);
+		commitStops((current) =>
 			addCustomFieldStop(
 				current,
 				{
-					slot: nextSlot ?? "A",
+					slot: matchingSite?.slot,
 					poiId: null,
 					name: vi
 						? `Ghim thực địa (${formatPointDD(workingPoint)})`
@@ -850,6 +1001,31 @@ export function Fieldwork({
 				{ industry: scope.industry, radiusKm: scope.radiusKm },
 			),
 		);
+	};
+
+	const remapStopState = (idMap: Record<string, string>) => {
+		if (!Object.keys(idMap).length) return;
+		setTarget((prev) => (prev && idMap[prev] ? idMap[prev] : prev));
+		setOutcome((prev) =>
+			prev && idMap[prev.stopId]
+				? { stopId: idMap[prev.stopId], result: prev.result }
+				: prev,
+		);
+		setActiveAnchor((prev) =>
+			idMap[prev.id] ? { ...prev, id: idMap[prev.id] } : prev,
+		);
+		setPhotos((prev) => {
+			let changed = false;
+			const next: Record<string, LocalPhoto[]> = {};
+			for (const [key, list] of Object.entries(prev)) {
+				const mappedKey = idMap[key] ?? key;
+				if (mappedKey !== key) changed = true;
+				next[mappedKey] = next[mappedKey]
+					? [...next[mappedKey], ...list]
+					: list;
+			}
+			return changed ? next : prev;
+		});
 	};
 
 	const handleSelectMapAnchor = (anchor: FieldAnchorSelection) => {
@@ -865,39 +1041,118 @@ export function Fieldwork({
 		);
 	};
 
-	const applyUrlRecovery = () => {
-		if (!urlRecovery || !urlRecovery.sites.length) return;
-		const handoff = urlFallbackToHandoff(
-			urlRecovery,
-			defaultSiteChecklist(locale),
-		);
-		if (!handoff) return;
-		setStops((current) => mergeCompareHandoffStops(current, handoff));
-		setCompareHandoff(handoff);
-		const firstSite = handoff.sites[0];
-		if (firstSite) {
-			const firstId =
-				firstSite.poiId || customStopId(firstSite.slot, firstSite.coordinates);
-			const firstLabel =
-				firstSite.name ||
-				(vi ? `Điểm ${firstSite.slot}` : `Site ${firstSite.slot}`);
-			selectAnchor(
-				{
-					kind: "stop",
-					id: firstId,
-					slot: firstSite.slot,
-					label: firstLabel,
-					coordinates: firstSite.coordinates,
-				},
-				{ pan: true },
-			);
+	const dismissImport = () => {
+		if (activeImportSource === "handoff") {
+			clearFieldworkHandoff();
+			setPendingHandoff(null);
 		}
-		update({
-			centers: handoff.sites.map((site) => site.coordinates),
-			industry: handoff.industry,
-			radiusKm: handoff.radiusKm,
-		});
 		setUrlRecoverySearch(null);
+	};
+
+	const applyImport = (
+		mode: FieldworkImportMode,
+		options?: FieldworkImportApplyOptions,
+	) => {
+		if (!importPreview) return;
+		const applied = applyFieldworkImport(stops, importPreview, mode, options);
+		if (mode === "new-session") {
+			if (applied.archivedStops?.length) {
+				archiveFieldworkSession(applied.archivedStops);
+			}
+			for (const url of photoUrls.current) URL.revokeObjectURL(url);
+			photoUrls.current = [];
+			setPhotos({});
+			setTarget(null);
+			setOutcome(null);
+		} else {
+			remapStopState(applied.idMap);
+		}
+		const didMutate =
+			mode !== "keep-existing" ||
+			(Boolean(options?.addMissing) && applied.addedCount > 0);
+		if (didMutate) {
+			commitStops(applied.stops);
+		}
+		const remappedHandoff: CompareFieldworkHandoff = {
+			...importPreview.handoff,
+			...(applied.preferredSiteId
+				? { preferredSiteId: applied.preferredSiteId }
+				: {}),
+			...(applied.preferredSlot
+				? { preferredSlot: applied.preferredSlot }
+				: {}),
+		};
+		if (mode !== "keep-existing" || options?.addMissing) {
+			setCompareHandoff(remappedHandoff);
+			const focusSite =
+				remappedHandoff.sites.find(
+					(site) => site.slot === remappedHandoff.preferredSlot,
+				) ?? remappedHandoff.sites[0];
+			if (focusSite) {
+				const rawFocusId =
+					focusSite.poiId ??
+					customStopId(focusSite.slot, focusSite.coordinates);
+				const focusId =
+					applied.idMap[rawFocusId] ??
+					(applied.preferredSlot === focusSite.slot
+						? applied.preferredSiteId
+						: undefined) ??
+					applied.stops.find(
+						(stop) =>
+							stop.id === rawFocusId ||
+							(stop.mapAttributes?.slot === focusSite.slot &&
+								Math.abs(
+									stop.mapAttributes.coordinates.lon -
+										focusSite.coordinates.lon,
+								) <= 1e-6 &&
+								Math.abs(
+									stop.mapAttributes.coordinates.lat -
+										focusSite.coordinates.lat,
+								) <= 1e-6),
+					)?.id ??
+					rawFocusId;
+				const focusLabel =
+					focusSite.name ||
+					(vi ? `Điểm ${focusSite.slot}` : `Site ${focusSite.slot}`);
+				selectAnchor(
+					{
+						kind: "stop",
+						id: focusId,
+						slot: focusSite.slot,
+						label: focusLabel,
+						coordinates: focusSite.coordinates,
+					},
+					{ pan: true },
+				);
+			}
+			if (
+				mode === "new-session" ||
+				mode === "update-context" ||
+				(stops.length === 0 && mode === "merge-and-upgrade")
+			) {
+				update({
+					centers: remappedHandoff.sites.map((site) => site.coordinates),
+					industry: remappedHandoff.industry,
+					radiusKm: remappedHandoff.radiusKm,
+				});
+			}
+		}
+		dismissImport();
+	};
+
+	const confirmMergeLegacyDuplicates = () => {
+		if (!legacyDuplicateGroups.length) return;
+		const merged = mergeLegacyDuplicateStops(stops, legacyDuplicateGroups);
+		remapStopState(merged.idMap);
+		setCompareHandoff((current) => {
+			if (!current?.preferredSiteId) return current;
+			const nextPreferredId = merged.idMap[current.preferredSiteId];
+			if (!nextPreferredId || nextPreferredId === current.preferredSiteId) {
+				return current;
+			}
+			return { ...current, preferredSiteId: nextPreferredId };
+		});
+		commitStops(merged.stops);
 	};
 
 	const askRoute = async (stopId: string, originOverride?: FieldOrigin) => {
@@ -1050,25 +1305,26 @@ export function Fieldwork({
 		distanceKm(workingPoint, activeAnchor.coordinates) > 0.0005 ||
 		Math.abs(workingPoint.lat - activeAnchor.coordinates.lat) > 1e-6 ||
 		Math.abs(workingPoint.lon - activeAnchor.coordinates.lon) > 1e-6;
+	const recommendedSource = importPreview?.handoff ?? compareHandoff;
 	const recommendedSite = useMemo(() => {
 		if (
-			!compareHandoff ||
-			(!compareHandoff.preferredSlot && !compareHandoff.preferredSiteId)
+			!recommendedSource ||
+			(!recommendedSource.preferredSlot && !recommendedSource.preferredSiteId)
 		) {
 			return null;
 		}
 		const matchedRow =
-			(compareHandoff.preferredSiteId
-				? plan.rows.find((row) => row.id === compareHandoff.preferredSiteId)
+			(recommendedSource.preferredSiteId
+				? plan.rows.find((row) => row.id === recommendedSource.preferredSiteId)
 				: undefined) ??
-			(compareHandoff.preferredSlot
+			(recommendedSource.preferredSlot
 				? plan.rows.find(
-						(row) => row.mapSource.slot === compareHandoff.preferredSlot,
+						(row) => row.mapSource.slot === recommendedSource.preferredSlot,
 					)
 				: undefined);
 		if (matchedRow) {
 			const slot =
-				matchedRow.mapSource.slot ?? compareHandoff.preferredSlot ?? "A";
+				matchedRow.mapSource.slot ?? recommendedSource.preferredSlot ?? "A";
 			return {
 				slot,
 				id: matchedRow.id,
@@ -1078,17 +1334,17 @@ export function Fieldwork({
 			};
 		}
 		const matchedSite =
-			(compareHandoff.preferredSiteId
-				? compareHandoff.sites.find(
+			(recommendedSource.preferredSiteId
+				? recommendedSource.sites.find(
 						(site) =>
-							site.poiId === compareHandoff.preferredSiteId ||
+							site.poiId === recommendedSource.preferredSiteId ||
 							customStopId(site.slot, site.coordinates) ===
-								compareHandoff.preferredSiteId,
+								recommendedSource.preferredSiteId,
 					)
 				: undefined) ??
-			(compareHandoff.preferredSlot
-				? compareHandoff.sites.find(
-						(site) => site.slot === compareHandoff.preferredSlot,
+			(recommendedSource.preferredSlot
+				? recommendedSource.sites.find(
+						(site) => site.slot === recommendedSource.preferredSlot,
 					)
 				: undefined);
 		if (!matchedSite) return null;
@@ -1104,7 +1360,17 @@ export function Fieldwork({
 				(vi ? `Điểm ${matchedSite.slot}` : `Site ${matchedSite.slot}`),
 			coordinates: matchedSite.coordinates,
 		};
-	}, [compareHandoff, plan.rows, vi]);
+	}, [recommendedSource, plan.rows, vi]);
+	const savedContextForConflict = useMemo(() => {
+		const ind = importPreview?.contextDiffs.find((d) => d.kind === "industry");
+		const rad = importPreview?.contextDiffs.find((d) => d.kind === "radiusKm");
+		if (!ind && !rad) return null;
+		const industry =
+			ind?.kind === "industry" ? ind.existing : importPreview?.handoff.industry;
+		const radiusKm =
+			rad?.kind === "radiusKm" ? rad.existing : importPreview?.handoff.radiusKm;
+		return { industry, radiusKm };
+	}, [importPreview]);
 	const mapLabelPrefix = activeAnchor.label
 		? `${t.mapLabel} · ${activeAnchor.label}`
 		: corridor
@@ -1127,7 +1393,7 @@ export function Fieldwork({
 
 	return (
 		<div className="fieldwork" ref={recordRef}>
-			{compareHandoff && (
+			{compareHandoff && !importPreview && (
 				<div className="fieldwork-gate" role="status">
 					<p>
 						<strong>{t.handoffTitle}</strong> ·{" "}
@@ -1171,47 +1437,186 @@ export function Fieldwork({
 					</button>
 				</div>
 			)}
-			{urlRecovery && urlRecovery.sites.length > 0 && (
-				<div className="fieldwork-gate" role="status" data-url-recovery="true">
+			{legacyDuplicateGroups.length > 0 && (
+				<div
+					className="fieldwork-gate fieldwork-conflict-banner"
+					role="status"
+					data-legacy-duplicates="true"
+				>
 					<p>
-						<strong>{t.recoveryTitle}</strong> ·{" "}
-						{t.recoverySummary(
-							formatNumber(locale, urlRecovery.sites.length),
-							industryLabel(urlRecovery.industry, locale),
-							formatDistance(urlRecovery.radiusKm, locale),
-						)}
+						<strong>{t.legacyDupTitle}</strong> · {t.legacyDupHint}
 					</p>
 					<ul className="fieldwork-recovery-list">
-						{urlRecovery.sites.map((site) => (
-							<li
-								key={`${site.slot}:${site.coordinates.lat},${site.coordinates.lon}`}
-							>
-								<strong>[{site.slot}]</strong>{" "}
-								{site.name ? `${site.name} · ` : ""}
-								<code>{formatPointDD(site.coordinates)}</code>
+						{legacyDuplicateGroups.map((group) => (
+							<li key={group.poiStopId}>
+								<code>{group.customStopIds.join(", ")}</code> ↔{" "}
+								<code>{group.poiStopId}</code>
 							</li>
 						))}
 					</ul>
-					{urlRecovery.rejectedCount > 0 && (
-						<p className="fieldwork-hint">
-							{t.recoveryRejected(
-								formatNumber(locale, urlRecovery.rejectedCount),
-							)}
-						</p>
-					)}
 					<div className="study-actions">
-						{urlRecoveryAllExisting ? (
-							<span className="fieldwork-hint">{t.recoveryDuplicate}</span>
-						) : (
-							<button type="button" onClick={applyUrlRecovery}>
-								{t.recoveryCreate(
-									formatNumber(locale, urlRecovery.sites.length),
-								)}
-							</button>
-						)}
-						<button type="button" onClick={() => setUrlRecoverySearch(null)}>
-							{t.recoveryDismiss}
+						<button type="button" onClick={confirmMergeLegacyDuplicates}>
+							{t.legacyDupConfirm}
 						</button>
+						<button
+							type="button"
+							onClick={() => setLegacyBannerDismissed(true)}
+						>
+							{t.legacyDupDismiss}
+						</button>
+					</div>
+				</div>
+			)}
+			{importPreview && importPreview.items.length > 0 && (
+				<div
+					className={`fieldwork-gate${
+						importPreview.hasContextConflict ||
+						importPreview.hasAmbiguousConflict
+							? " fieldwork-conflict-banner"
+							: ""
+					}`}
+					role="status"
+					data-url-recovery={activeImportSource === "url" ? "true" : undefined}
+					data-import-source={activeImportSource ?? undefined}
+				>
+					<p>
+						<strong>
+							{activeImportSource === "handoff"
+								? t.handoffTitle
+								: t.recoveryTitle}
+						</strong>{" "}
+						·{" "}
+						{t.recoverySummary(
+							formatNumber(locale, importPreview.items.length),
+							industryLabel(importPreview.handoff.industry, locale),
+							formatDistance(importPreview.handoff.radiusKm, locale),
+						)}
+					</p>
+					{importPreview.handoff.wards?.length ? (
+						<p className="fieldwork-hint">
+							<strong>{t.importFilterWard}:</strong>{" "}
+							{formatWardList(importPreview.handoff.wards, wardNameMap)}
+						</p>
+					) : null}
+					{importPreview.hasContextConflict && savedContextForConflict && (
+						<div className="fieldwork-context-diff">
+							<span>
+								<strong>{t.importSavedContext}:</strong>{" "}
+								{savedContextForConflict.industry
+									? industryLabel(savedContextForConflict.industry, locale)
+									: "—"}
+								{savedContextForConflict.radiusKm !== undefined
+									? ` · ${formatDistance(savedContextForConflict.radiusKm, locale)}`
+									: ""}
+							</span>
+							<span>
+								<strong>{t.importIncomingContext}:</strong>{" "}
+								{industryLabel(importPreview.handoff.industry, locale)} ·{" "}
+								{formatDistance(importPreview.handoff.radiusKm, locale)}
+							</span>
+						</div>
+					)}
+					<ul className="fieldwork-recovery-list">
+						{importPreview.items.map((item) => {
+							const stopWardText = item.actualWard
+								? formatWardList([item.actualWard], wardNameMap)
+								: "";
+							return (
+								<li
+									key={`${item.slot}:${item.site.coordinates.lat},${item.site.coordinates.lon}`}
+								>
+									<strong>[{item.slot}]</strong>{" "}
+									{item.site.name ? `${item.site.name} · ` : ""}
+									<code>{formatPointDD(item.site.coordinates)}</code>{" "}
+									<span className={`fieldwork-import-badge is-${item.status}`}>
+										{importItemStatusText(item, t)}
+									</span>
+									{stopWardText && (
+										<span className="fieldwork-hint">
+											{" "}
+											· {t.importStopWard}: {stopWardText}
+											{item.wardMismatch ? ` (${t.importWardMismatch})` : ""}
+										</span>
+									)}
+								</li>
+							);
+						})}
+					</ul>
+					{importPreview.hasAmbiguousConflict && (
+						<p className="fieldwork-hint">{t.importAmbiguousNote}</p>
+					)}
+					{activeImportSource === "url" &&
+						urlRecovery &&
+						urlRecovery.rejectedCount > 0 && (
+							<p className="fieldwork-hint">
+								{t.recoveryRejected(
+									formatNumber(locale, urlRecovery.rejectedCount),
+								)}
+							</p>
+						)}
+					<div className="study-actions">
+						{importPreview.hasContextConflict ? (
+							<>
+								<button type="button" onClick={dismissImport}>
+									{t.recoveryKeepExisting}
+								</button>
+								<button
+									type="button"
+									onClick={() => applyImport("update-context")}
+								>
+									{t.recoveryUpdateContext}
+								</button>
+								<button
+									type="button"
+									onClick={() => applyImport("new-session")}
+								>
+									{t.recoveryNewSession}
+								</button>
+							</>
+						) : importPreview.allExact ? (
+							<>
+								<span className="fieldwork-hint">{t.recoveryDuplicate}</span>
+								<button type="button" onClick={dismissImport}>
+									{t.recoveryDismiss}
+								</button>
+							</>
+						) : (
+							<>
+								{importPreview.hasUpgradeable && (
+									<button
+										type="button"
+										onClick={() => applyImport("merge-and-upgrade")}
+									>
+										{t.recoveryMergeUpgrade}
+									</button>
+								)}
+								{importPreview.hasMissing &&
+									(stops.length === 0 ? (
+										<button
+											type="button"
+											onClick={() => applyImport("merge-and-upgrade")}
+										>
+											{t.recoveryCreate(
+												formatNumber(locale, importPreview.counts.missing),
+											)}
+										</button>
+									) : (
+										<button
+											type="button"
+											onClick={() =>
+												applyImport("keep-existing", { addMissing: true })
+											}
+										>
+											{t.recoveryAddMissing(
+												formatNumber(locale, importPreview.counts.missing),
+											)}
+										</button>
+									))}
+								<button type="button" onClick={dismissImport}>
+									{t.recoveryDismiss}
+								</button>
+							</>
+						)}
 					</div>
 				</div>
 			)}
@@ -1600,7 +2005,7 @@ export function Fieldwork({
 											type="button"
 											disabled={added || stops.length >= 6}
 											onClick={() =>
-												setStops((current) =>
+												commitStops((current) =>
 													addFieldStop(current, {
 														dataset: "pois",
 														feature: candidate.feature,
@@ -1668,7 +2073,7 @@ export function Fieldwork({
 											type="button"
 											disabled={index === 0}
 											onClick={() =>
-												setStops((c) => moveFieldStop(c, row.id, -1))
+												commitStops((c) => moveFieldStop(c, row.id, -1))
 											}
 										>
 											{t.up}
@@ -1677,7 +2082,7 @@ export function Fieldwork({
 											type="button"
 											disabled={index === plan.rows.length - 1}
 											onClick={() =>
-												setStops((c) => moveFieldStop(c, row.id, 1))
+												commitStops((c) => moveFieldStop(c, row.id, 1))
 											}
 										>
 											{t.down}
@@ -1717,7 +2122,7 @@ export function Fieldwork({
 													delete next[row.id];
 													return next;
 												});
-												setStops((c) => removeFieldStop(c, row.id));
+												commitStops((c) => removeFieldStop(c, row.id));
 												if (target === row.id) setTarget(null);
 											}}
 										>
@@ -1764,7 +2169,7 @@ export function Fieldwork({
 								onPhotos={(files) => addPhotos(row.id, files)}
 								onRemovePhoto={(photoId) => removePhoto(row.id, photoId)}
 								onChange={(patch) =>
-									setStops((current) => setFieldStop(current, row.id, patch))
+									commitStops((current) => setFieldStop(current, row.id, patch))
 								}
 							/>
 						))}
@@ -1928,6 +2333,30 @@ export function Fieldwork({
 							</button>
 							<button type="button" onClick={printRecord}>
 								{t.printRecord}
+							</button>
+							<button
+								type="button"
+								onClick={() =>
+									downloadTextFile(
+										"hue-fieldwork-plan.csv",
+										exportFieldPlanCsv(plan.rows),
+										"text/csv;charset=utf-8",
+									)
+								}
+							>
+								{t.exportCsv}
+							</button>
+							<button
+								type="button"
+								onClick={() =>
+									downloadTextFile(
+										"hue-fieldwork-plan.geojson",
+										exportFieldPlanGeoJson(plan.rows),
+										"application/geo+json;charset=utf-8",
+									)
+								}
+							>
+								{t.exportGeoJson}
 							</button>
 							<span className="fieldwork-hint" role="status" aria-live="polite">
 								{copied === "done"

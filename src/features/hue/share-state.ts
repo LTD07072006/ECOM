@@ -13,7 +13,9 @@ import { industries } from "./competition";
 import { marketCategoryIds } from "./market-categories";
 import type { Dataset, Layer } from "./model";
 import {
+	type CompanyEvidenceTier,
 	type Coordinates,
+	companyEvidenceTiers,
 	type IndustrialFilter,
 	initialPoints,
 	type PointFilters,
@@ -124,6 +126,7 @@ export function defaultShareState(): ShareState {
 			groups: [],
 			kinds: [],
 			verification: [],
+			evidenceTiers: [],
 			siteTypes: [],
 			hiddenCategories: [],
 			center: null,
@@ -334,6 +337,11 @@ export function encodeShareState(state: ShareState): string {
 	putList("groups", state.points.groups, base.points.groups);
 	putList("kinds", state.points.kinds, base.points.kinds);
 	putList("verify", state.points.verification, base.points.verification);
+	putList(
+		"evidence",
+		state.points.evidenceTiers ?? [],
+		base.points.evidenceTiers ?? [],
+	);
 	putList("sites", state.points.siteTypes, base.points.siteTypes);
 	putList(
 		"hidepoi",
@@ -514,6 +522,10 @@ export function decodeShareState(search: string): ShareDecode {
 		"verify",
 		verifications,
 	) as Verification[];
+	state.points.evidenceTiers = readList(
+		"evidence",
+		companyEvidenceTiers,
+	) as CompanyEvidenceTier[];
 	state.points.siteTypes = readList("sites");
 	state.points.hiddenCategories = readList("hidepoi", marketCategoryIds);
 	state.points.industrial =

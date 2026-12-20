@@ -164,13 +164,13 @@ describe("pointCoordinatesCsv", () => {
 		const csv = pointCoordinatesCsv(pointRows(data));
 		const lines = csv.split("\r\n");
 		expect(lines[0]).toBe(
-			"id,name,dataset,category,ward_code,ward_name,address,latitude,longitude,source,source_date,confidence",
+			"id,name,dataset,category,ward_code,ward_name,address,latitude,longitude,source,source_date,confidence,site_type,sample,verification",
 		);
-		expect(pointCsvFields.length).toBe(12);
+		expect(pointCsvFields.length).toBe(15);
 		expect(lines).toHaveLength(4);
 		// Same field count on every line, so no comma inside a name breaks it.
 		for (const line of lines) {
-			expect(line.match(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/g)?.length ?? 0).toBe(11);
+			expect(line.match(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/g)?.length ?? 0).toBe(14);
 		}
 	});
 
@@ -178,11 +178,11 @@ describe("pointCoordinatesCsv", () => {
 		const lines = pointCoordinatesCsv(pointRows(data)).split("\r\n");
 		const cafe = lines.find((line) => line.startsWith('"node/cafe"'));
 		expect(cafe).toBe(
-			'"node/cafe","Quán Cà Phê","pois","cafe","19753","Phường Phú Xuân","",16.4641901,107.5752501,"osm","2026-12-03",',
+			'"node/cafe","Quán Cà Phê","pois","cafe","19753","Phường Phú Xuân","",16.4641901,107.5752501,"osm","2026-12-03",,"","",""',
 		);
 		const bank = lines.find((line) => line.startsWith('"overture/bank"'));
 		expect(bank).toBe(
-			'"overture/bank","Ngân hàng","companies","bank_or_credit_union","19753","Phường Phú Xuân","12 Lê Lợi, Phú Hội",16.4649,107.5759,"overture","2026-11-18",0.9994',
+			'"overture/bank","Ngân hàng","companies","bank_or_credit_union","19753","Phường Phú Xuân","12 Lê Lợi, Phú Hội",16.4649,107.5759,"overture","2026-11-18",0.9994,"overture-establishment","true","unverified"',
 		);
 	});
 

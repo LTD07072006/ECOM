@@ -42,6 +42,7 @@ import {
 	type Collections,
 	featureProperties,
 	wardDetail,
+	wardPoiCounts,
 } from "./workspace-data";
 import { isSelectionVisible } from "./workspace-search";
 
@@ -485,6 +486,7 @@ export function HueDetailPanel({
 							onSelect={onSelect}
 							selection={shown}
 							collections={collections}
+							raw={raw}
 							copy={copy}
 							locale={locale}
 						/>
@@ -499,6 +501,7 @@ function SelectionDetail({
 	selection,
 	onSelect,
 	collections,
+	raw,
 	copy,
 	locale,
 	embedded,
@@ -506,6 +509,7 @@ function SelectionDetail({
 	selection: Selection;
 	onSelect?: (selection: Selection) => void;
 	collections: Collections;
+	raw?: Data;
 	copy: WorkspaceCopy;
 	locale: "vi" | "en";
 	embedded?: boolean;
@@ -515,6 +519,7 @@ function SelectionDetail({
 
 	if (selection.dataset === "wards") {
 		const detail = wardDetail(selection.feature, collections);
+		const poiCounts = wardPoiCounts(detail.code, raw?.pois, collections.pois);
 		const featureId = featureProperties(selection.feature).id;
 		return (
 			<>
@@ -538,10 +543,12 @@ function SelectionDetail({
 					<div>
 						<dt>{text.pois}</dt>
 						<dd>
-							{!collections.pois
+							{!poiCounts.hasLayer
 								? text.notLoaded
-								: detail.pois
-									? number(detail.pois)
+								: poiCounts.total > 0
+									? locale === "vi"
+										? `${number(poiCounts.named)} POI có tên / ${number(poiCounts.total)} tổng`
+										: `${number(poiCounts.named)} named POIs / ${number(poiCounts.total)} total`
 									: text.noPois}
 						</dd>
 					</div>

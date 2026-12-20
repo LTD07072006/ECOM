@@ -60,7 +60,7 @@ const copy = {
 		pickWard: "chọn phường này trên bản đồ",
 		poiTitle: "Cơ cấu POI đã công bố",
 		poiTotal: (total: string, named: string, groups: string) =>
-			`${total} điểm · ${named} điểm có tên · ${groups} nhóm`,
+			`${named} POI có tên / ${total} tổng · ${groups} nhóm`,
 		poiNote:
 			"Đếm trong địa bàn đang chọn, không lọc theo bán kính. Nhóm khác gồm tài chính, giao thông, hành chính, văn hóa, giải trí, công nghiệp và các loại còn lại.",
 		poiFilter: "lọc bản đồ theo nhóm này",
@@ -68,7 +68,7 @@ const copy = {
 		sitesUnit: "cơ sở",
 		companyTitle: "Top 10 nhóm ngành cơ sở kinh doanh",
 		companyTotal: (total: string, groups: string) =>
-			`${total} cơ sở trong mẫu · ${groups} nhóm ngành`,
+			`${total} cơ sở thuộc mẫu (chưa xác minh) · ${groups} nhóm ngành`,
 		companyNote:
 			"Mẫu phân tích đã bỏ các dòng cần duyệt. Hai chi nhánh cùng tên vẫn là hai điểm; không đọc mã doanh nghiệp.",
 		companyFilter: "lọc bản đồ theo nhóm ngành này",
@@ -108,7 +108,7 @@ const copy = {
 		pickWard: "pick this ward on the map",
 		poiTitle: "Published POI structure",
 		poiTotal: (total: string, named: string, groups: string) =>
-			`${total} places · ${named} named · ${groups} groups`,
+			`${named} named POIs / ${total} total · ${groups} groups`,
 		poiNote:
 			"Counts use the selected area, not the radius. Other includes finance, transport, civic, culture, leisure, industry and remaining types.",
 		poiFilter: "filter the map to this group",
@@ -116,7 +116,7 @@ const copy = {
 		sitesUnit: "sites",
 		companyTitle: "Top 10 business-sector groups",
 		companyTotal: (total: string, groups: string) =>
-			`${total} sample sites · ${groups} sector groups`,
+			`${total} sample establishments (unverified) · ${groups} sector groups`,
 		companyNote:
 			"The sample leaves out rows flagged for review. Two branches sharing a name stay two points; no enterprise code is read.",
 		companyFilter: "filter the map to this sector",

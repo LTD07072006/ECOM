@@ -431,6 +431,14 @@ describe("OpenLayersCompareMap & Compare SSR integration and zero default Google
 		expect(htmlVi).toContain("Con trỏ:");
 		expect(htmlVi).toContain("UTM 48N");
 		expect(htmlVi).not.toContain("hue-map-credits");
+		expect(htmlVi).not.toContain("<details");
+		expect(htmlVi).toContain('class="ol-compare-bottom-dock"');
+		expect(htmlVi).toContain('data-testid="hue-map-attribution"');
+		expect(htmlVi).toContain('data-basemap="satellite"');
+		expect(htmlVi).toContain(
+			'href="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer"',
+		);
+		expect(htmlVi).toContain("Tiles © Esri · Maxar, Earthstar Geographics");
 		expect(htmlVi).not.toContain("maps.googleapis.com");
 
 		const htmlEn = renderToStaticMarkup(
@@ -458,6 +466,10 @@ describe("OpenLayersCompareMap & Compare SSR integration and zero default Google
 		expect(htmlEn).toContain("View center: 16.46958° N · 107.59834° E");
 		expect(htmlEn).toContain("Cursor:");
 		expect(htmlEn).not.toContain("hue-map-credits");
+		expect(htmlEn).not.toContain("<details");
+		expect(htmlEn).toContain('data-testid="hue-map-attribution"');
+		expect(htmlEn).toContain('data-basemap="satellite"');
+		expect(htmlEn).toContain("Tiles © Esri · Maxar, Earthstar Geographics");
 		expect(htmlEn).not.toContain("maps.googleapis.com");
 	});
 
@@ -505,6 +517,9 @@ describe("OpenLayersCompareMap & Compare SSR integration and zero default Google
 		expect(source).toContain('import("ol/proj/proj4")');
 		expect(source).toContain('import("ol/ol.css")');
 		expect(source).toContain('import("proj4")');
+		expect(source).toContain(
+			"Sources: Esri, Maxar, Earthstar Geographics, and the GIS User Community",
+		);
 		expect(source).not.toContain("maps.googleapis.com");
 	});
 });

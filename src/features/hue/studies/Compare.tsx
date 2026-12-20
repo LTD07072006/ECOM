@@ -100,6 +100,12 @@ import {
 	poiGroup,
 	pointProperties,
 } from "../points";
+import {
+	compareDemandNormalization,
+	DEMAND_NORM_FORMULA_VERSION,
+	DEMAND_SUB_WEIGHT_PRESETS,
+	type DemandSubWeights,
+} from "../site-demand-sensitivity";
 import { precomputedSamples, SITE_REFERENCE_COVERAGE } from "../site-index";
 import {
 	compareSiteRadii,
@@ -304,6 +310,29 @@ const copy = {
 		whyBroadGroupRef: "Nhóm rộng tham khảo ({group}): {count}",
 		whyReferenceMeta:
 			"Phiên bản dữ liệu: {dataVersion} · Công thức: {formulaVersion} · Đơn vị tham chiếu: {unit} ({refSize} phường).",
+		demandNormTitle: "So sánh chuẩn hóa độc lập nhu cầu (thử nghiệm)",
+		demandNormMeta:
+			"Công thức thử nghiệm: {formula} · n={refSize} phường tham chiếu · tỷ trọng dân cư / cơ sở mẫu.",
+		demandNormNote:
+			"Mô hình v2 (cộng thô dân cư + cơ sở mẫu) vẫn là mặc định. Chế độ thử nghiệm chuẩn hóa riêng bách phân vị dân cư (pPop) và cơ sở mẫu (pSites) trên cùng tập phường tham chiếu. Điểm chỉ phản ánh thứ hạng tương đối trong ảnh chụp dữ liệu đã công bố; không phải doanh thu hay lưu lượng người qua lại.",
+		demandNormPresetLabel: "Tỷ trọng dân cư / cơ sở mẫu",
+		demandNormColSite: "Điểm",
+		demandNormColPPop: "pPop",
+		demandNormColPSites: "pSites",
+		demandNormColDemandV2: "Nhu cầu v2",
+		demandNormColDemandNorm: "Nhu cầu độc lập",
+		demandNormColScoreV2: "Điểm v2 (mặc định)",
+		demandNormColScoreNorm: "Điểm chuẩn hóa",
+		demandNormColDelta: "Chênh Δ",
+		demandNormSummary:
+			"Mặc định v2: {v2Leader} ({v2Margin}) · Chuẩn hóa độc lập: {normLeader} ({normMargin})",
+		demandNormRankChanged: "Đảo hạng giữa v2 và chuẩn hóa độc lập",
+		demandNormRankSame: "Giữ nguyên thứ hạng",
+		demandNormSmallMargin:
+			"Chênh nhỏ dưới 1 điểm — nên khảo sát thực địa cả hai điểm đầu bảng trước khi chốt.",
+		demandNormNoLeader: "Đồng hạng / chưa đủ điểm",
+		demandNormInvalidWeights:
+			"Chỉnh ba trọng số chính về đúng tổng 100% để xem so sánh chuẩn hóa độc lập.",
 
 		/* P1.1 4x5 matrix */
 		matrixTitle: "Ma trận độ nhạy 4 bán kính × 5 bộ trọng số",
@@ -735,6 +764,29 @@ const copy = {
 		whyBroadGroupRef: "Broad-group reference ({group}): {count}",
 		whyReferenceMeta:
 			"Data version: {dataVersion} · Formula: {formulaVersion} · Reference unit: {unit} ({refSize} wards).",
+		demandNormTitle: "Independent demand normalization check (preview)",
+		demandNormMeta:
+			"Preview formula: {formula} · n={refSize} reference wards · resident proxy / sampled sites split.",
+		demandNormNote:
+			"Default v2 (raw-summed residents + sampled sites) remains unchanged. This preview ranks resident density proxy (pPop) and sampled sites (pSites) independently over the same reference wards. Scores reflect relative ranking within the published snapshot only; they never estimate revenue or foot traffic.",
+		demandNormPresetLabel: "Resident / sampled-sites split",
+		demandNormColSite: "Site",
+		demandNormColPPop: "pPop",
+		demandNormColPSites: "pSites",
+		demandNormColDemandV2: "Demand v2",
+		demandNormColDemandNorm: "Demand norm",
+		demandNormColScoreV2: "v2 score (default)",
+		demandNormColScoreNorm: "Normalized score",
+		demandNormColDelta: "Delta Δ",
+		demandNormSummary:
+			"Default v2: {v2Leader} ({v2Margin}) · Independent norm: {normLeader} ({normMargin})",
+		demandNormRankChanged: "Rank flips vs v2",
+		demandNormRankSame: "Rank unchanged",
+		demandNormSmallMargin:
+			"Small margin under 1 pt — field-survey both leading sites before deciding.",
+		demandNormNoLeader: "Tie / insufficient score",
+		demandNormInvalidWeights:
+			"Set the three primary weights to sum to exactly 100% to preview independent normalization.",
 
 		/* P1.1 4x5 matrix */
 		matrixTitle: "4-radius × 5-weight sensitivity matrix",
@@ -1141,12 +1193,13 @@ export function findExactSitePoi(
 	data: Data,
 	center: Coordinates,
 ): { id: string; name: string; feature: GeoJSON.Feature } | null {
-	let best: {
+	const candidates: {
 		id: string;
 		name: string;
 		feature: GeoJSON.Feature;
+		coords: Coordinates;
 		dist: number;
-	} | null = null;
+	}[] = [];
 	for (const feature of data.pois?.features ?? []) {
 		const coords = coordinatesOf(feature);
 		if (!coords) continue;
@@ -1154,11 +1207,32 @@ export function findExactSitePoi(
 		if (dist > 0.005) continue;
 		const props = pointProperties(feature);
 		if (!props.id) continue;
-		if (!best || dist < best.dist) {
-			best = { id: props.id, name: props.name || props.id, feature, dist };
+		candidates.push({
+			id: props.id,
+			name: props.name || props.id,
+			feature,
+			coords,
+			dist,
+		});
+	}
+	if (!candidates.length) return null;
+	let best = candidates[0];
+	for (let i = 1; i < candidates.length; i += 1) {
+		if (candidates[i].dist < best.dist) best = candidates[i];
+	}
+	// If > 1 distinct POI IDs tie at the minimum distance (within 1e-6 deg / ~0.16 m),
+	// return null instead of silently picking the first array entry.
+	const tiedIds = new Set<string>();
+	for (const candidate of candidates) {
+		const withinDeg =
+			Math.abs(candidate.coords.lon - best.coords.lon) <= 1e-6 &&
+			Math.abs(candidate.coords.lat - best.coords.lat) <= 1e-6;
+		if (Math.abs(candidate.dist - best.dist) <= 0.00016 || withinDeg) {
+			tiedIds.add(candidate.id);
 		}
 	}
-	return best ? { id: best.id, name: best.name, feature: best.feature } : null;
+	if (tiedIds.size > 1) return null;
+	return { id: best.id, name: best.name, feature: best.feature };
 }
 
 /** Key for opt-in per-POI + industry anchor exclusion (never a numeric slot index). */
@@ -1319,6 +1393,9 @@ export function Compare({
 
 	const [activeTab, setActiveTab] = useState<CompareTabId>("overview");
 	const [whyExpanded, setWhyExpanded] = useState(true);
+	const [demandSubWeights, setDemandSubWeights] = useState<DemandSubWeights>(
+		DEMAND_SUB_WEIGHT_PRESETS[1],
+	);
 	const [desktopPair, setDesktopPair] = useState<readonly [number, number]>([
 		0, 1,
 	]);
@@ -1546,6 +1623,30 @@ export function Compare({
 		const list = analysis.sites.map((site) => site.scoreResult);
 		return list.some((result) => result.percentiles !== null) ? list : null;
 	}, [analysis.sites]);
+
+	const demandNormComparison = useMemo(() => {
+		if (!analysis.weightsValid || analysis.sites.length === 0) return null;
+		return compareDemandNormalization({
+			data,
+			results: analysis.sites.map((site) => ({
+				...site.scoreResult,
+				siteId: site.letter,
+				label: `${site.letter} · ${site.name}`,
+			})),
+			target: scope.industry,
+			radiusKm: effectiveRadiusKm,
+			weights,
+			subWeights: demandSubWeights,
+		});
+	}, [
+		analysis.weightsValid,
+		analysis.sites,
+		data,
+		scope.industry,
+		effectiveRadiusKm,
+		weights,
+		demandSubWeights,
+	]);
 
 	const hasPois = analysis.poisLoaded;
 	const poiPoints = useMemo(
@@ -3233,6 +3334,151 @@ export function Compare({
 							<p className="hue-hint">
 								<strong>{text.percentileCaveat}</strong>
 							</p>
+
+							<details className="study-compare-demand-norm">
+								<summary>{text.demandNormTitle}</summary>
+								<div className="study-compare-demand-norm-body">
+									<div className="study-compare-demand-norm-head">
+										<p className="study-compare-demand-norm-meta">
+											{fill(text.demandNormMeta, {
+												formula: DEMAND_NORM_FORMULA_VERSION,
+												refSize: number(
+													demandNormComparison?.referenceCount ??
+														analysis.referenceSize,
+												),
+											})}
+										</p>
+										<div
+											className="study-compare-demand-norm-presets"
+											role="group"
+											aria-label={text.demandNormPresetLabel}
+										>
+											{DEMAND_SUB_WEIGHT_PRESETS.map((preset) => {
+												const presetLabel = `${preset.pop}/${preset.sites}`;
+												const active =
+													demandSubWeights.pop === preset.pop &&
+													demandSubWeights.sites === preset.sites;
+												return (
+													<button
+														key={presetLabel}
+														type="button"
+														aria-pressed={active}
+														onClick={() => setDemandSubWeights(preset)}
+													>
+														{presetLabel}
+													</button>
+												);
+											})}
+										</div>
+									</div>
+
+									{demandNormComparison ? (
+										<>
+											<div className="study-table">
+												<table className="study-compare-demand-norm-table">
+													<thead>
+														<tr>
+															<th scope="col">{text.demandNormColSite}</th>
+															<th scope="col">{text.demandNormColPPop}</th>
+															<th scope="col">{text.demandNormColPSites}</th>
+															<th scope="col">{text.demandNormColDemandV2}</th>
+															<th scope="col">
+																{text.demandNormColDemandNorm}
+															</th>
+															<th scope="col">{text.demandNormColScoreV2}</th>
+															<th scope="col">{text.demandNormColScoreNorm}</th>
+															<th scope="col">{text.demandNormColDelta}</th>
+														</tr>
+													</thead>
+													<tbody>
+														{demandNormComparison.rows.map((row) => (
+															<tr key={`demand-norm-${row.siteId}`}>
+																<th scope="row">{row.label}</th>
+																<td>
+																	{row.pPop !== null
+																		? number(row.pPop, 1)
+																		: "—"}
+																</td>
+																<td>
+																	{row.pSites !== null
+																		? number(row.pSites, 1)
+																		: "—"}
+																</td>
+																<td>
+																	{row.v2DemandPct !== null
+																		? number(row.v2DemandPct, 1)
+																		: "—"}
+																</td>
+																<td>
+																	{row.normDemandPct !== null
+																		? number(row.normDemandPct, 1)
+																		: "—"}
+																</td>
+																<td>
+																	{row.v2ScoreRaw !== null
+																		? number(row.v2ScoreRaw, 1)
+																		: "—"}
+																</td>
+																<td>
+																	{row.normScoreRaw !== null
+																		? number(row.normScoreRaw, 1)
+																		: "—"}
+																</td>
+																<td>
+																	{row.deltaScore !== null
+																		? `${row.deltaScore > 0 ? "+" : ""}${number(row.deltaScore, 1)}`
+																		: "—"}
+																</td>
+															</tr>
+														))}
+													</tbody>
+												</table>
+											</div>
+											<p className="study-compare-demand-norm-summary">
+												<span>
+													{fill(text.demandNormSummary, {
+														v2Leader:
+															demandNormComparison.v2Leader ??
+															text.demandNormNoLeader,
+														v2Margin:
+															demandNormComparison.v2MarginRaw !== null
+																? `+${number(demandNormComparison.v2MarginRaw, 1)}`
+																: "—",
+														normLeader:
+															demandNormComparison.normLeader ??
+															text.demandNormNoLeader,
+														normMargin:
+															demandNormComparison.normMarginRaw !== null
+																? `+${number(demandNormComparison.normMarginRaw, 1)}`
+																: "—",
+													})}
+												</span>
+												<span
+													className="study-compare-demand-norm-badge"
+													data-rank-changed={String(
+														demandNormComparison.rankChanged,
+													)}
+												>
+													{demandNormComparison.rankChanged
+														? text.demandNormRankChanged
+														: text.demandNormRankSame}
+												</span>
+											</p>
+											{demandNormComparison.v2SmallMargin ||
+											demandNormComparison.normSmallMargin ? (
+												<p className="hue-hint">{text.demandNormSmallMargin}</p>
+											) : null}
+										</>
+									) : (
+										<p className="hue-hint">
+											{analysis.weightsValid
+												? text.addSecond
+												: text.demandNormInvalidWeights}
+										</p>
+									)}
+									<p className="hue-hint">{text.demandNormNote}</p>
+								</div>
+							</details>
 
 							{/* Shared vs differing ward shares */}
 							<div className="study-compare-ward-box">

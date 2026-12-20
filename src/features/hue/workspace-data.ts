@@ -84,6 +84,62 @@ export function countFeaturesByWard(
 	return counts;
 }
 
+const wardPoiStatsCache = new WeakMap<
+	GeoJSON.FeatureCollection,
+	ReadonlyMap<string, { total: number; named: number }>
+>();
+
+function poiStatsByWard(
+	collection: GeoJSON.FeatureCollection | undefined,
+): ReadonlyMap<string, { total: number; named: number }> {
+	if (!collection) return new Map();
+	const cached = wardPoiStatsCache.get(collection);
+	if (cached) return cached;
+	const stats = new Map<string, { total: number; named: number }>();
+	for (const feature of collection.features) {
+		const { ward, name } = featureProperties(feature);
+		if (!ward) continue;
+		const entry = stats.get(ward) ?? { total: 0, named: 0 };
+		entry.total += 1;
+		if (name.trim() !== "") entry.named += 1;
+		stats.set(ward, entry);
+	}
+	wardPoiStatsCache.set(collection, stats);
+	return stats;
+}
+
+export type WardPoiCounts = {
+	total: number;
+	named: number;
+	displayed: number;
+	hasLayer: boolean;
+};
+
+/**
+ * Counts named vs total POIs in a ward using the unfiltered layer when supplied
+ * so map display filtering (unnamed POIs hidden) never shrinks the denominator.
+ */
+export function wardPoiCounts(
+	code: string,
+	rawPois?: GeoJSON.FeatureCollection,
+	displayedPois?: GeoJSON.FeatureCollection,
+): WardPoiCounts {
+	const hasLayer = Boolean(rawPois || displayedPois);
+	if (!hasLayer || !code) {
+		return { total: 0, named: 0, displayed: 0, hasLayer };
+	}
+	const sourceStats = poiStatsByWard(rawPois ?? displayedPois).get(code);
+	const displayedCount = displayedPois
+		? (countFeaturesByWard(displayedPois).get(code) ?? 0)
+		: (sourceStats?.total ?? 0);
+	return {
+		total: sourceStats?.total ?? 0,
+		named: sourceStats?.named ?? 0,
+		displayed: displayedCount,
+		hasLayer: true,
+	};
+}
+
 export type WardDetail = {
 	name: string;
 	code: string;

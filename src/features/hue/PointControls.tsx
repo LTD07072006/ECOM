@@ -8,6 +8,8 @@ import { PointMedia } from "./IndustryArt";
 import type { Data, Selection } from "./model";
 import {
 	businessCounts,
+	type CompanyEvidenceTier,
+	companyEvidenceCounts,
 	coordinatesOf,
 	coordinatesText,
 	dropSurveyPoint,
@@ -53,6 +55,24 @@ const verificationLabels: Record<Verification, Record<Locale, string>> = {
 	review: { vi: "Cần duyệt", en: "Needs review" },
 };
 
+const evidenceTierLabels: Record<
+	CompanyEvidenceTier,
+	Record<Locale, string>
+> = {
+	"verified-business": {
+		vi: "Có bằng chứng doanh nghiệp",
+		en: "With business evidence",
+	},
+	reference: {
+		vi: "Cơ sở kinh doanh tham khảo",
+		en: "Reference establishments",
+	},
+	review: {
+		vi: "Cần duyệt (ngoài mẫu)",
+		en: "Needs review (out of sample)",
+	},
+};
+
 const industrialLabels: Record<IndustrialFilter, Record<Locale, string>> = {
 	any: { vi: "Tất cả", en: "All" },
 	inside: { vi: "Trong khu công nghiệp", en: "Inside industrial park" },
@@ -75,6 +95,9 @@ const controlsCopy = {
 		kindsTruncated:
 			"Chỉ hiện các loại nhiều điểm nhất; chọn một nhóm để xem đủ.",
 		companies: "Công ty và cơ sở trong tệp",
+		evidence: "Phân loại bằng chứng doanh nghiệp",
+		evidenceEmpty:
+			"Chưa có cơ sở nào có bằng chứng doanh nghiệp được xác minh theo bộ lọc này (toàn bộ 17 dòng OSM và 951 dòng Overture trong mẫu đều chưa xác minh).",
 		verification: "Mức xác minh",
 		siteTypes: "Loại cơ sở",
 		industrial: "Khu công nghiệp",
@@ -115,6 +138,9 @@ const controlsCopy = {
 		kindsTruncated:
 			"Showing the largest kinds only; pick a group to see every kind.",
 		companies: "Businesses and sites in the file",
+		evidence: "Business evidence classification",
+		evidenceEmpty:
+			"No establishments have verified business evidence under this filter yet (all 17 OSM and 951 Overture rows in the sample are unverified).",
 		verification: "Verification",
 		siteTypes: "Site type",
 		industrial: "Industrial park",
@@ -170,6 +196,7 @@ export function PointControls({
 		[data.companies],
 	);
 	const verifications = useMemo(() => verificationCounts(data), [data]);
+	const evidenceCounts = useMemo(() => companyEvidenceCounts(data), [data]);
 	const siteTypes = useMemo(
 		() => siteTypeCounts(data, filters.includeReview),
 		[data, filters.includeReview],
@@ -214,6 +241,18 @@ export function PointControls({
 		onChange({
 			...filters,
 			verification: next,
+			includeReview: filters.includeReview || next.includes("review"),
+		});
+	}
+
+	function toggleEvidenceTier(tier: CompanyEvidenceTier) {
+		const current = filters.evidenceTiers ?? [];
+		const next = current.includes(tier)
+			? current.filter((entry) => entry !== tier)
+			: [...current, tier];
+		onChange({
+			...filters,
+			evidenceTiers: next,
 			includeReview: filters.includeReview || next.includes("review"),
 		});
 	}
@@ -360,6 +399,25 @@ export function PointControls({
 						? "Thêm vị trí ngoài mẫu cần duyệt"
 						: "Include additional locations for review"}
 				</label>
+				<p className="hue-hint">{copy.evidence}</p>
+				{evidenceCounts.map((entry) => (
+					<label key={entry.tier} className="hue-toggle">
+						<input
+							type="checkbox"
+							checked={(filters.evidenceTiers ?? []).includes(entry.tier)}
+							onChange={() => toggleEvidenceTier(entry.tier)}
+						/>
+						<span>
+							{evidenceTierLabels[entry.tier][locale]} ({number(entry.count)})
+						</span>
+					</label>
+				))}
+				{(filters.evidenceTiers?.length ?? 0) > 0 &&
+				(filtered.companies?.features.length ?? 0) === 0 ? (
+					<p className="hue-hint" role="status">
+						{copy.evidenceEmpty}
+					</p>
+				) : null}
 				<p className="hue-hint">{copy.verification}</p>
 				{verifications.map((entry) => (
 					<label key={entry.verification} className="hue-toggle">

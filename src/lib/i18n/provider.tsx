@@ -19,7 +19,14 @@ import {
 	type MessageKey,
 	type MessageParams,
 } from "./index";
-import { contentLocale, type Locale, type UiLocale } from "./locale";
+import {
+	contentLocale,
+	DEFAULT_PUBLIC_LOCALE,
+	defaultLocaleForPath,
+	LOCALE_COOKIE,
+	type Locale,
+	type UiLocale,
+} from "./locale";
 
 type LocaleContextValue = {
 	locale: UiLocale;
@@ -48,6 +55,21 @@ export function LocaleProvider({
 
 	useEffect(() => {
 		setCurrentLocale(locale);
+	}, [locale]);
+
+	useEffect(() => {
+		if (typeof document === "undefined") return;
+		const hasCookie = new RegExp(`(?:^|;\\s*)${LOCALE_COOKIE}=`).test(
+			document.cookie,
+		);
+		if (hasCookie) return;
+		if (
+			defaultLocaleForPath(window.location.pathname) === DEFAULT_PUBLIC_LOCALE
+		)
+			return;
+		const secure = window.location.protocol === "https:" ? "; Secure" : "";
+		// biome-ignore lint/suspicious/noDocumentCookie: non-sensitive UI locale cookie read by Next.js server rendering
+		document.cookie = `${LOCALE_COOKIE}=${locale}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`;
 	}, [locale]);
 
 	return (

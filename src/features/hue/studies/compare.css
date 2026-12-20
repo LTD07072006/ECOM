@@ -339,8 +339,93 @@
 	gap: 0.45rem;
 	padding: 0.75rem 0.85rem;
 	border: 0;
-	border-radius: 0.5rem;
+	border-radius: var(--radius-panel, 12px);
 	background: var(--lane-surface);
+}
+
+.study-compare-demand-norm {
+	display: grid;
+	gap: 0.55rem;
+	padding: 0.75rem 0.85rem;
+	border: 1px solid var(--lane-rule);
+	border-radius: var(--radius-panel, 12px);
+	background: var(--lane-surface);
+	min-inline-size: 0;
+}
+
+.study-compare-demand-norm > summary {
+	cursor: pointer;
+	font-size: 0.875rem;
+	font-weight: 700;
+	color: var(--lane-ink);
+}
+
+.study-compare-demand-norm > summary:focus-visible {
+	outline: 2px solid var(--focus-ring);
+	outline-offset: 2px;
+}
+
+.study-compare-demand-norm-body {
+	display: grid;
+	gap: 0.65rem;
+	margin-block-start: 0.35rem;
+	min-inline-size: 0;
+}
+
+.study-compare-demand-norm-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem 0.75rem;
+}
+
+.study-compare-demand-norm-meta {
+	margin: 0;
+	font-size: 0.78rem;
+	color: var(--lane-ink-2);
+	font-variant-numeric: tabular-nums;
+}
+
+.study-compare-demand-norm-presets {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.25rem;
+}
+
+.study-compare-demand-norm-table {
+	font-size: 0.8125rem;
+	font-variant-numeric: tabular-nums;
+}
+
+.study-compare-demand-norm-summary {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.35rem 0.75rem;
+	margin: 0;
+	font-size: 0.8125rem;
+	color: var(--lane-ink);
+	font-variant-numeric: tabular-nums;
+}
+
+.study-compare-demand-norm-badge {
+	display: inline-flex;
+	align-items: center;
+	padding: 0.15rem 0.55rem;
+	border: 1px solid var(--lane-rule-strong);
+	border-radius: 999px;
+	background: var(--lane-card);
+	color: var(--lane-ink);
+	font-size: 0.75rem;
+	font-weight: 600;
+}
+
+.study-compare-demand-norm-badge[data-rank-changed="true"] {
+	border-color: var(--status-warning-fg);
+	background: var(--status-warning-bg);
+	color: var(--status-warning-fg);
 }
 
 .study-compare-shared-wards {
@@ -870,6 +955,15 @@
 }
 
 /* Compact button heights inside the OpenLayers toolbar and pane switcher. */
+.hue-study .study-compare-demand-norm-presets > button {
+	min-block-size: 2rem;
+	padding: 0.2rem 0.6rem;
+	border-radius: var(--radius-control, 8px);
+	font-size: 0.78rem;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+}
+
 .hue-study .study-compare-engine-toggle > button {
 	min-block-size: 1.85rem;
 	padding: 0.2rem 0.5rem;

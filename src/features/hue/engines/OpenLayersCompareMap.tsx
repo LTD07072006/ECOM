@@ -6,6 +6,7 @@ import type OlGeometry from "ol/geom/Geometry";
 import type OlVectorSource from "ol/source/Vector";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { formatDdHemisphere, nudgeCoordinates, toUtm48N } from "../coordinates";
+import { HueBasemapAttribution } from "../HueBasemapAttribution";
 import { radiusCircle } from "../map-tools";
 import type { Data, Layer, PointMode } from "../model";
 import {
@@ -900,7 +901,8 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 			const satelliteSource = new ol.XYZ({
 				url: ESRI_WORLD_IMAGERY_URL,
 				maxZoom: 19,
-				attributions: "Tiles © Esri",
+				attributions:
+					"Sources: Esri, Maxar, Earthstar Geographics, and the GIS User Community",
 			});
 			const osmSource = new ol.XYZ({
 				url: OSM_TILE_URL,
@@ -2367,24 +2369,33 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 					</div>
 				) : null}
 
-				<output className="ol-compare-coords-bar" aria-label="WGS84 & UTM 48N">
-					{pinHudText ? (
-						<span className="ol-compare-coord-item" data-coord-role="pin">
-							{text.hudPin} {primaryLabel}: {pinHudText}
+				<div className="ol-compare-bottom-dock">
+					<HueBasemapAttribution provider={basemap} locale={locale} />
+					<output
+						className="ol-compare-coords-bar"
+						aria-label="WGS84 & UTM 48N"
+					>
+						{pinHudText ? (
+							<span className="ol-compare-coord-item" data-coord-role="pin">
+								{text.hudPin} {primaryLabel}: {pinHudText}
+							</span>
+						) : null}
+						<span
+							className="ol-compare-coord-item"
+							data-coord-role="view-center"
+						>
+							{text.hudViewCenter}: {viewCenterHudText}
 						</span>
-					) : null}
-					<span className="ol-compare-coord-item" data-coord-role="view-center">
-						{text.hudViewCenter}: {viewCenterHudText}
-					</span>
-					<span className="ol-compare-coord-item" data-coord-role="cursor">
-						{text.hudCursor}: {cursorHudText}
-					</span>
-					{utmReadout ? (
-						<span className="ol-compare-coord-item ol-compare-coord-utm">
-							UTM {utmReadout.formatted}
+						<span className="ol-compare-coord-item" data-coord-role="cursor">
+							{text.hudCursor}: {cursorHudText}
 						</span>
-					) : null}
-				</output>
+						{utmReadout ? (
+							<span className="ol-compare-coord-item ol-compare-coord-utm">
+								UTM {utmReadout.formatted}
+							</span>
+						) : null}
+					</output>
+				</div>
 			</div>
 		</div>
 	);

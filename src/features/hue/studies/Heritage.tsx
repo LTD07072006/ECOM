@@ -24,6 +24,7 @@ import {
 	craftPlaceHasPoint,
 	dateText,
 	type HeritageGroupId,
+	heritageBridgeSummaryCsv,
 	heritageDenominators,
 	heritageFacets,
 	heritageStops,
@@ -84,11 +85,15 @@ const COPY = {
 		facetDefinitionsHeading: "Định nghĩa từng lớp",
 		bridgeSummaryHeading: (bridges: number, segments: number, pois: number) =>
 			`Phân rã theo cầu: ${bridges} cầu có tên · ${segments} đoạn đường · ${pois} POI duy nhất trong 250 m quanh đầu cầu`,
+		bridgeSummaryNamed: (namedPois: number, pois: number) =>
+			`${namedPois} có tên / ${pois} POI duy nhất trong 250 m quanh đầu cầu.`,
 		bridgeSummaryNote:
 			"Số cầu, số đoạn đường và số POI là ba đơn vị khác nhau; không gọi số POI là số cầu.",
 		bridgeColumnName: "Cầu",
 		bridgeColumnSegments: "Đoạn đường",
 		bridgeColumnPois: "POI (250 m)",
+		bridgeColumnNamedPois: "POI có tên (250 m)",
+		exportBridgeCsv: "Xuất CSV phân rã đầu cầu",
 		unavailable: {
 			layer: "Thiếu lớp POI",
 			roads: "Chưa tải lớp đường",
@@ -250,11 +255,15 @@ const COPY = {
 		facetDefinitionsHeading: "Layer definitions",
 		bridgeSummaryHeading: (bridges: number, segments: number, pois: number) =>
 			`Bridge breakdown: ${bridges} named bridges · ${segments} road segments · ${pois} unique POIs within 250 m of bridgeheads`,
+		bridgeSummaryNamed: (namedPois: number, pois: number) =>
+			`${namedPois} named / ${pois} unique POIs within 250 m of bridgeheads.`,
 		bridgeSummaryNote:
 			"Bridges, road segments, and POIs are three separate units; never read the POI count as a bridge count.",
 		bridgeColumnName: "Bridge",
 		bridgeColumnSegments: "Road segments",
 		bridgeColumnPois: "POIs (250 m)",
+		bridgeColumnNamedPois: "Named POIs (250 m)",
+		exportBridgeCsv: "Export bridgehead CSV",
 		unavailable: {
 			layer: "POI layer missing",
 			roads: "Roads layer not loaded",
@@ -580,6 +589,19 @@ export function Heritage({
 					),
 		[showcaseFilter],
 	);
+
+	function exportBridgeSummary() {
+		if (!riverSummary) return;
+		const csv = heritageBridgeSummaryCsv(riverSummary, locale);
+		const url = URL.createObjectURL(
+			new Blob([csv], { type: "text/csv;charset=utf-8" }),
+		);
+		const link = document.createElement("a");
+		link.href = url;
+		link.download = "hue-heritage-bridgeheads.csv";
+		link.click();
+		window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+	}
 
 	function clearCentre() {
 		setCentre(null);
@@ -1009,7 +1031,18 @@ export function Heritage({
 								riverSummary.totalPois,
 							)}
 						</h3>
-						<p className="heritage-hint">{copy.bridgeSummaryNote}</p>
+						<p className="heritage-hint">
+							{copy.bridgeSummaryNamed(
+								riverSummary.totalNamedPois,
+								riverSummary.totalPois,
+							)}{" "}
+							{copy.bridgeSummaryNote}
+						</p>
+						<div className="study-actions">
+							<button type="button" onClick={exportBridgeSummary}>
+								{copy.exportBridgeCsv}
+							</button>
+						</div>
 						<div className="study-table">
 							<table>
 								<thead>
@@ -1017,6 +1050,7 @@ export function Heritage({
 										<th scope="col">{copy.bridgeColumnName}</th>
 										<th scope="col">{copy.bridgeColumnSegments}</th>
 										<th scope="col">{copy.bridgeColumnPois}</th>
+										<th scope="col">{copy.bridgeColumnNamedPois}</th>
 									</tr>
 								</thead>
 								<tbody>
@@ -1025,6 +1059,7 @@ export function Heritage({
 											<th scope="row">{row.name}</th>
 											<td>{formatNumber(locale as Locale, row.segments)}</td>
 											<td>{formatNumber(locale as Locale, row.pois)}</td>
+											<td>{formatNumber(locale as Locale, row.namedPois)}</td>
 										</tr>
 									))}
 								</tbody>

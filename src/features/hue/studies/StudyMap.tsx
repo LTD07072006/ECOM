@@ -322,6 +322,8 @@ export const StudyMap = memo(function StudyMap({
 						: undefined
 				}
 				data={display}
+				rawPois={data.pois}
+				totalPois={data.pois?.features.length}
 				visible={layers}
 				selection={selection}
 				onSelect={onSelect}

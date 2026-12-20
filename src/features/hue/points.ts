@@ -18,6 +18,36 @@ export const verifications: readonly Verification[] = [
 	"review",
 ];
 
+export type CompanyEvidenceTier = "verified-business" | "reference" | "review";
+
+export const companyEvidenceTiers: readonly CompanyEvidenceTier[] = [
+	"verified-business",
+	"reference",
+	"review",
+];
+
+/**
+ * Classifies one company row strictly by evidence.
+ * Never auto-verifies OSM or Overture sample rows: all 968 `sample: true` rows
+ * return `"reference"`, out-of-sample rows return `"review"`, and
+ * `"verified-business"` requires an explicit verified flag plus evidence string.
+ */
+export function companyEvidenceTier(
+	feature: GeoJSON.Feature,
+): CompanyEvidenceTier {
+	const props = pointProperties(feature);
+	if (!props.sample || props.verification === "review") return "review";
+	const raw = (feature.properties ?? {}) as Record<string, unknown>;
+	if (
+		raw.verifiedBusiness === true &&
+		typeof raw.evidence === "string" &&
+		raw.evidence.trim() !== ""
+	) {
+		return "verified-business";
+	}
+	return "reference";
+}
+
 export type PointProperties = {
 	id: string;
 	name: string;
@@ -647,6 +677,8 @@ export type PointFilters = {
 	kinds: string[];
 	/** Company verification levels; empty means every level. */
 	verification: Verification[];
+	/** Company evidence tiers; empty means every tier. */
+	evidenceTiers?: CompanyEvidenceTier[];
 	/** Company site types; empty means every type. */
 	siteTypes: string[];
 	hiddenCategories: string[];
@@ -663,6 +695,7 @@ export const initialPoints: PointFilters = {
 	groups: [],
 	kinds: [],
 	verification: [],
+	evidenceTiers: [],
 	siteTypes: [],
 	hiddenCategories: [],
 	industrial: "any",
@@ -719,6 +752,11 @@ function keepCompany(feature: GeoJSON.Feature, filters: PointFilters): boolean {
 	if (
 		filters.verification.length &&
 		!filters.verification.includes(props.verification)
+	)
+		return false;
+	if (
+		filters.evidenceTiers?.length &&
+		!filters.evidenceTiers.includes(companyEvidenceTier(feature))
 	)
 		return false;
 	if (
@@ -806,6 +844,20 @@ export function verificationCounts(
 	return verifications.map((verification) => ({
 		verification,
 		count: counts.get(verification) ?? 0,
+	}));
+}
+
+export function companyEvidenceCounts(
+	data: Data,
+): { tier: CompanyEvidenceTier; count: number }[] {
+	const counts = new Map<CompanyEvidenceTier, number>();
+	for (const feature of data.companies?.features ?? []) {
+		const tier = companyEvidenceTier(feature);
+		counts.set(tier, (counts.get(tier) ?? 0) + 1);
+	}
+	return companyEvidenceTiers.map((tier) => ({
+		tier,
+		count: counts.get(tier) ?? 0,
 	}));
 }
 

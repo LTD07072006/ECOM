@@ -1183,19 +1183,28 @@ export type ReferenceSampleReport = {
 	nonZeroIndustrySamples: number;
 };
 
+export type ReferenceDemandComponent = {
+	ward: string;
+	proxy: number;
+	companies: number;
+};
+
 /**
- * One reference point per covered ward: the recorded POI nearest the ward's
- * mean POI position, scored at the exact same radius (`<= radiusKm`), target
- * filter, and spatial demand mode. Returns both the samples and an explicit
- * coverage/exclusion audit report.
+ * Shared internal reference computation so `v2` reporting and opt-in
+ * independent demand-normalization previews always evaluate the exact same
+ * representative ward centers and exclusion rules.
  */
-export function liveReferenceSamplesWithReport(
+function computeReferenceSamplesInternal(
 	data: Data,
 	target: ScoreTarget,
 	radiusKm: number,
-	demandMode: DemandSpatialMode = defaultDemandMode(target),
-): ReferenceSampleReport {
+	demandMode: DemandSpatialMode,
+): {
+	report: ReferenceSampleReport;
+	demandComponents: ReferenceDemandComponent[];
+} {
 	const samples: Sample[] = [];
+	const demandComponents: ReferenceDemandComponent[] = [];
 	const cells = wardCells(data.wards);
 	const excludedReasons: Record<string, number> = {};
 	const bump = (reason: string) => {
@@ -1205,16 +1214,19 @@ export function liveReferenceSamplesWithReport(
 
 	if (!data.pois || !data.roads || !cells.length) {
 		return {
-			key: `${target}|${radiusKm}`,
-			target,
-			radiusKm,
-			demandMode,
-			samples: [],
-			totalWards: cells.length,
-			validSamples: 0,
-			excludedSamples: cells.length,
-			excludedReasons: cells.length ? { missing_layers: cells.length } : {},
-			nonZeroIndustrySamples: 0,
+			report: {
+				key: `${target}|${radiusKm}`,
+				target,
+				radiusKm,
+				demandMode,
+				samples: [],
+				totalWards: cells.length,
+				validSamples: 0,
+				excludedSamples: cells.length,
+				excludedReasons: cells.length ? { missing_layers: cells.length } : {},
+				nonZeroIndustrySamples: 0,
+			},
+			demandComponents: [],
 		};
 	}
 
@@ -1257,7 +1269,7 @@ export function liveReferenceSamplesWithReport(
 			radiusKm,
 			demandMode,
 		);
-		if (raw.demand === null) {
+		if (raw.demand === null || raw.proxy === null || raw.companies === null) {
 			bump("missing_demand_density");
 			continue;
 		}
@@ -1277,20 +1289,58 @@ export function liveReferenceSamplesWithReport(
 			competition,
 			access: raw.access,
 		});
+		demandComponents.push({
+			ward: cell.code,
+			proxy: raw.proxy,
+			companies: raw.companies,
+		});
 	}
 
 	return {
-		key: `${target}|${radiusKm}`,
-		target,
-		radiusKm,
-		demandMode,
-		samples,
-		totalWards: cells.length,
-		validSamples: samples.length,
-		excludedSamples: cells.length - samples.length,
-		excludedReasons,
-		nonZeroIndustrySamples,
+		report: {
+			key: `${target}|${radiusKm}`,
+			target,
+			radiusKm,
+			demandMode,
+			samples,
+			totalWards: cells.length,
+			validSamples: samples.length,
+			excludedSamples: cells.length - samples.length,
+			excludedReasons,
+			nonZeroIndustrySamples,
+		},
+		demandComponents,
 	};
+}
+
+/**
+ * One reference point per covered ward: the recorded POI nearest the ward's
+ * mean POI position, scored at the exact same radius (`<= radiusKm`), target
+ * filter, and spatial demand mode. Returns both the samples and an explicit
+ * coverage/exclusion audit report.
+ */
+export function liveReferenceSamplesWithReport(
+	data: Data,
+	target: ScoreTarget,
+	radiusKm: number,
+	demandMode: DemandSpatialMode = defaultDemandMode(target),
+): ReferenceSampleReport {
+	return computeReferenceSamplesInternal(data, target, radiusKm, demandMode)
+		.report;
+}
+
+/**
+ * Resident-density proxy and sampled-site count for the exact same valid
+ * reference wards returned by `liveReferenceSamplesWithReport`.
+ */
+export function liveReferenceDemandComponents(
+	data: Data,
+	target: ScoreTarget,
+	radiusKm: number,
+	demandMode: DemandSpatialMode = defaultDemandMode(target),
+): ReferenceDemandComponent[] {
+	return computeReferenceSamplesInternal(data, target, radiusKm, demandMode)
+		.demandComponents;
 }
 
 /**
