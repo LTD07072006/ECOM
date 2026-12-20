@@ -724,6 +724,19 @@ describe("P0.2 · unified stop identity, conflict handling & zero-write preview"
 		expect(fieldworkSource).toContain("Tạo lượt khảo sát riêng");
 		expect(fieldworkSource).toContain("Địa bàn lọc");
 		expect(fieldworkSource).toContain("Vị trí điểm");
+
+		// Resolving a Compare handoff must also clear any URL recovery preview so
+		// the same Compare link never re-prompts right after apply/dismiss.
+		const dismissStart = fieldworkSource.indexOf(
+			"const dismissImport = () => {",
+		);
+		const dismissEnd = fieldworkSource.indexOf("\n\t};", dismissStart);
+		expect(dismissStart).toBeGreaterThan(-1);
+		const dismissBlock = fieldworkSource.slice(dismissStart, dismissEnd);
+		expect(dismissBlock).toContain("setUrlRecoverySearch(null)");
+		expect(dismissBlock).not.toMatch(
+			/if\s*\(\s*activeImportSource\s*===\s*"url"\s*\)\s*\{\s*setUrlRecoverySearch\(null\)/,
+		);
 	});
 
 	test("10. Point B nudge round-trip, DMS/GeoJSON/CSV/URL sync, and strict privacy check", () => {

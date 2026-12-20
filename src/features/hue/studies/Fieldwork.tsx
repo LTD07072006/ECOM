@@ -1046,9 +1046,7 @@ export function Fieldwork({
 			clearFieldworkHandoff();
 			setPendingHandoff(null);
 		}
-		if (activeImportSource === "url") {
-			setUrlRecoverySearch(null);
-		}
+		setUrlRecoverySearch(null);
 	};
 
 	const applyImport = (
