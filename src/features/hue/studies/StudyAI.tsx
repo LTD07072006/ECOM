@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Locale } from "../../../lib/i18n/locale";
 import type {
 	HueAiWardScopeMode,
 	ResolvedHueAiWardScope,
 } from "../hue-ai-scope";
+import { featureProperties } from "../workspace-data";
 import type { StudyProps, StudyScope } from "./study";
 import "./study-ai.css";
 import {
@@ -363,9 +364,20 @@ export function StudyAI({
 
 	const activeScopeMode: HueAiWardScopeMode =
 		wardScopeMeta?.mode ?? (scope.wards.length > 1 ? "compare" : "selected");
+	const publishedWardNames = useMemo(() => {
+		const names = new Map<string, string>();
+		for (const feature of data.wards?.features ?? []) {
+			const props = featureProperties(feature);
+			const code = props.code ?? props.id;
+			if (code && props.name.trim() !== "") names.set(code, props.name);
+		}
+		return names;
+	}, [data.wards]);
 	const activeWardOptions = wardScopeMeta
 		? wardScopeMeta.wardOptions
-		: scope.wards.slice(0, 3).map((code) => ({ code, name: code }));
+		: scope.wards
+				.slice(0, 3)
+				.map((code) => ({ code, name: publishedWardNames.get(code) ?? code }));
 
 	const body = (
 		<div id="study-ai-body" hidden={!isOpen}>

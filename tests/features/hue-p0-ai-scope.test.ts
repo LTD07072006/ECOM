@@ -262,6 +262,47 @@ describe("P0.1 StudyAI / HueAiDrawer pre-ask scope and honest wording", () => {
 		expect(en).toContain('data-testid="hue-ai-launcher"');
 	});
 
+	test("study pages without wardScopeMeta still name the published ward before asking", () => {
+		const vi = renderToStaticMarkup(
+			createElement(StudyAI, {
+				page: "map",
+				locale: "vi",
+				onlineBasemap: false,
+				data: { wards, pois, companies },
+				scope: {
+					wards: ["19753"],
+					centers: [],
+					industry: "cafe",
+					radiusKm: 1,
+				},
+				defaultOpen: true,
+				embedded: true,
+			}),
+		);
+		expect(vi).toContain("Phường đang xem");
+		expect(vi).toContain("Phường Phú Xuân (19753)");
+
+		const en = renderToStaticMarkup(
+			createElement(StudyAI, {
+				page: "compare",
+				locale: "en",
+				onlineBasemap: false,
+				data: { wards, pois, companies },
+				scope: {
+					wards: ["19753", "19789"],
+					centers: [],
+					industry: "cafe",
+					radiusKm: 1,
+				},
+				defaultOpen: true,
+				embedded: true,
+			}),
+		);
+		expect(en).toContain("Compare group");
+		expect(en).toContain("Phường Phú Xuân (19753)");
+		expect(en).toContain("Phường Thuận Hóa (19789)");
+	});
+
 	test("replaces approved company row wording across StudyAI, study-ai, evidence, server, and market-metrics", () => {
 		const viSuggestions = studyAiSuggestedQuestions("map", "vi").join(" ");
 		const enSuggestions = studyAiSuggestedQuestions("map", "en").join(" ");
