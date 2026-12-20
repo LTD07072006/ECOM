@@ -828,20 +828,42 @@
    files already answer, then the two surfaces that never needed the canvas. It
    starts below the floating search row (0.5rem + pill + chips) and stays under
    it in the stack, so the search and its chips keep the pointer. */
-.hue-map-fallback {
+.hue-map-fallback,
+.hue-map-status,
+.hue-map-basemap-status {
 	position: absolute;
 	z-index: 2;
 	inset: 5.75rem 1rem auto;
 	max-block-size: calc(100% - 7rem);
 	overflow: auto;
-	display: grid;
-	gap: 0.5rem;
 	padding: 0.75rem 0.875rem;
 	color: var(--lane-ink);
 	background: var(--lane-card);
 	border: 1px solid var(--lane-rule-strong);
 	border-radius: var(--lane-radius);
 	font-size: 0.85rem;
+}
+
+.hue-map-fallback {
+	display: grid;
+	gap: 0.5rem;
+}
+
+/* Loading owns its own region below the search row so the chips never cover it. */
+.hue-map-status,
+.hue-map-basemap-status {
+	margin: 0;
+	line-height: 1.35;
+}
+
+.hue-map-basemap-status {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem;
+	padding: 0.35rem 0.5rem;
+	color: var(--lane-ink-2);
+	font-size: 0.75rem;
 }
 
 .hue-map-fallback h2 {
@@ -1343,11 +1365,12 @@
 
 	/* The map-first row pays 53 px of unified header plus its 40 px hero row, so
 	   the stylesheet figure is the size the measurement settles on and the first
-	   paint never moves the frame under the canvas. */
+	   paint never moves the frame under the canvas. The old +1.375rem credits
+	   allowance is gone: the attribution pill sits inside the map. */
 	.hue-layout[data-field="false"] .hue-stage {
 		grid-template-rows: max(
 				33.5rem,
-				calc(100dvh - var(--hue-stage-top, 5.8125rem) + 1.375rem)
+				calc(100dvh - var(--hue-stage-top, 5.8125rem))
 			);
 	}
 
@@ -1994,6 +2017,14 @@
 	}
 
 	.hue-map-fallback {
+		position: relative;
+		inset: auto;
+		max-block-size: none;
+		margin: 0.5rem;
+	}
+
+	.hue-map-status,
+	.hue-map-basemap-status {
 		position: relative;
 		inset: auto;
 		max-block-size: none;
