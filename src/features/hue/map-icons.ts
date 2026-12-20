@@ -13,6 +13,17 @@
 import { marketCategories } from "./market-categories";
 import type { Data } from "./model";
 import { poiGroup } from "./points";
+import {
+	paintSightSealGlyph,
+	SIGHT_SEAL_GLYPH_BOX,
+	SIGHT_SEAL_INNER_POINTS,
+	SIGHT_SEAL_INNER_STROKE,
+	SIGHT_SEAL_OUTER_POINTS,
+	SIGHT_SEAL_OUTER_STROKE,
+	SIGHT_SEAL_PALETTE,
+	SIGHT_SEAL_VIEWBOX,
+	sightSealGlyphs,
+} from "./sight-seal-art";
 import { poiAnchoredSights } from "./sights-data";
 
 export type MapIconId =
@@ -41,15 +52,16 @@ type MapIconGlyph =
 	| "basket"
 	| "disc"
 	| "building"
-	| "towers";
+	| "towers"
+	| "seal";
 
 export type MapIcon = {
 	id: MapIconId;
 	/** Body fill; a market category reuses its legend colour. */
 	fill: string;
 	glyph: MapIconGlyph;
-	/** A water-drop pin, or the round badge a sample company gets. */
-	shape: "pin" | "badge";
+	/** A water-drop pin, round badge, or the featured sight's traditional seal. */
+	shape: "pin" | "badge" | "seal";
 	/** CSS pixels; the raster is `mapIconPixelRatio` times this. */
 	width: number;
 	height: number;
@@ -117,15 +129,15 @@ export const mapIcons: readonly MapIcon[] = [
 		...pinSize,
 	},
 	{ id: "pin-place", fill: "#175fc1", glyph: "disc", shape: "pin", ...pinSize },
-	// The published sights with a real photo: larger and gilded, so the city
-	// overview reads as a heritage map before any name is drawn.
+	// The published sights with a real photo: one traditional vermilion/gold
+	// seal, so the city overview reads as a heritage map before any name is drawn.
 	{
 		id: "pin-landmark-featured",
-		fill: "#b45309",
-		glyph: "tier",
-		shape: "pin",
-		width: 30,
-		height: 33,
+		fill: SIGHT_SEAL_PALETTE.vermilion,
+		glyph: "seal",
+		shape: "seal",
+		width: 38,
+		height: 38,
 	},
 	{
 		id: "pin-company-osm",
@@ -353,6 +365,15 @@ export type MapIconBox = { x0: number; y0: number; x1: number; y1: number };
 
 /** Where the white glyph may draw, in the icon's design grid. */
 export function mapIconGlyphBox(icon: MapIcon): MapIconBox {
+	if (icon.shape === "seal") {
+		const scale = Math.min(icon.width, icon.height) / SIGHT_SEAL_VIEWBOX;
+		return {
+			x0: SIGHT_SEAL_GLYPH_BOX.x0 * scale,
+			y0: SIGHT_SEAL_GLYPH_BOX.y0 * scale,
+			x1: SIGHT_SEAL_GLYPH_BOX.x1 * scale,
+			y1: SIGHT_SEAL_GLYPH_BOX.y1 * scale,
+		};
+	}
 	const half =
 		icon.shape === "badge"
 			? (icon.width / 2 - 1.2) * 0.72
@@ -420,6 +441,12 @@ function disc(
 function paintGlyph(ctx: MapIconContext, icon: MapIcon, box: MapIconBox): void {
 	const strokeWidth = Math.max(1, icon.width * 0.07);
 	switch (icon.glyph) {
+		case "seal":
+			paintSightSealGlyph(ctx, sightSealGlyphs["ngo-mon"], box, {
+				ink: SIGHT_SEAL_PALETTE.glyph,
+				cut: icon.fill,
+			});
+			return;
 		case "cup":
 			poly(ctx, box, [
 				[-0.7, -0.55],
@@ -589,6 +616,35 @@ export function paintMapGlyph(ctx: MapIconContext, icon: MapIcon): void {
 	ctx.strokeStyle = "#ffffff";
 }
 
+/** The featured sight seal: vermilion field, chamfered outer rule, inner rule. */
+function paintSealBody(ctx: MapIconContext, icon: MapIcon): void {
+	const scale = Math.min(icon.width, icon.height) / SIGHT_SEAL_VIEWBOX;
+	const outline = (points: readonly (readonly [number, number])[]) => {
+		ctx.beginPath();
+		points.forEach(([x, y], index) => {
+			if (index === 0) ctx.moveTo(x * scale, y * scale);
+			else ctx.lineTo(x * scale, y * scale);
+		});
+		ctx.closePath();
+	};
+	ctx.fillStyle = icon.fill;
+	ctx.shadowColor = "rgba(16, 42, 67, 0.38)";
+	ctx.shadowBlur = 3;
+	ctx.shadowOffsetY = 1;
+	outline(SIGHT_SEAL_OUTER_POINTS);
+	ctx.fill();
+	ctx.shadowColor = "rgba(0, 0, 0, 0)";
+	ctx.shadowBlur = 0;
+	ctx.shadowOffsetY = 0;
+	ctx.strokeStyle = SIGHT_SEAL_PALETTE.gold;
+	ctx.lineWidth = SIGHT_SEAL_OUTER_STROKE * scale;
+	ctx.stroke();
+	outline(SIGHT_SEAL_INNER_POINTS);
+	ctx.strokeStyle = SIGHT_SEAL_PALETTE.goldSoft;
+	ctx.lineWidth = SIGHT_SEAL_INNER_STROKE * scale;
+	ctx.stroke();
+}
+
 /** A water-drop pin or a round badge, in the icon's own design grid. */
 function paintBody(ctx: MapIconContext, icon: MapIcon): void {
 	const { width, height } = icon;
@@ -627,7 +683,8 @@ function paintBody(ctx: MapIconContext, icon: MapIcon): void {
 
 /** One complete sprite: shadowed body, white rim, white industry mark. */
 export function paintMapIcon(ctx: MapIconContext, icon: MapIcon): void {
-	paintBody(ctx, icon);
+	if (icon.shape === "seal") paintSealBody(ctx, icon);
+	else paintBody(ctx, icon);
 	paintMapGlyph(ctx, icon);
 }
 
