@@ -363,6 +363,77 @@ test("Both comparison maps switch engines independently with the keyboard", asyn
 	}
 });
 
+for (const route of ["customers", "heritage", "fieldwork"] as const) {
+	test(`${route} keeps its native renderer until explicit WeMap opt-in and resets on reload`, async ({
+		page,
+	}) => {
+		test.setTimeout(90000);
+		const tiles = await mockVectorStyle(page);
+		const requests: string[] = [];
+		page.on("request", (request) => {
+			if (request.url().includes("/api/site-visit/wemap/"))
+				requests.push(request.url());
+		});
+		await page
+			.context()
+			.addCookies([{ name: "ecom_locale", value: "vi", url: base }]);
+		await page.goto(
+			`${base}/hue/${route}${route === "heritage" ? "?sight=ngo-mon" : ""}`,
+		);
+		const native = page
+			.locator(
+				route === "fieldwork"
+					? '[data-map-engine="leaflet"] canvas'
+					: '[data-map-engine="maplibre"] canvas',
+			)
+			.first();
+		await expect(native).toBeVisible({ timeout: 20000 });
+		const open = async () => {
+			if (route === "heritage")
+				await page.getByRole("button", { name: /Nguồn bản đồ:/ }).click();
+			if (route === "customers")
+				await page.locator(".hue-basemap-menu-trigger").click();
+		};
+		await open();
+		const option = page
+			.getByRole(route === "fieldwork" ? "button" : "menuitemradio", {
+				name: /WeMap/,
+			})
+			.first();
+		await expect(option).toBeVisible();
+		expect(requests).toEqual([]);
+		if (await option.isDisabled()) {
+			await expect(
+				page.getByText(/chưa cấu hình|chưa được cấu hình/i).first(),
+			).toBeVisible();
+			return;
+		}
+		await option.click();
+		await expect.poll(tiles, { timeout: 20000 }).toBeGreaterThan(0);
+		await expect(
+			page.locator('[data-map-engine="wemap"] canvas.mapboxgl-canvas'),
+		).toBeVisible();
+		await open();
+		if (route === "customers")
+			await page.locator('[role="menuitemradio"][data-source="local"]').click();
+		else if (route === "heritage")
+			await page.getByRole("menuitemradio", { name: /Cố đô/ }).click();
+		else
+			await page
+				.locator(".fieldwork-leaflet-toolbar")
+				.getByRole("button", { name: /OSM|OpenStreetMap/ })
+				.first()
+				.click();
+		await expect(native).toBeVisible({ timeout: 20000 });
+		await expect(page.locator("canvas.mapboxgl-canvas")).toHaveCount(0);
+		if (route === "heritage") await expect(page).toHaveURL(/sight=ngo-mon/);
+		const count = requests.length;
+		await page.reload();
+		await expect(native).toBeVisible({ timeout: 20000 });
+		expect(requests).toHaveLength(count);
+	});
+}
+
 async function inspectHueBasemapMenu(page: Page) {
 	const trigger = page.locator(".hue-basemap-menu-trigger");
 	await expect(trigger).toBeVisible({ timeout: 15_000 });
@@ -483,7 +554,7 @@ test("Huế falls back to MapLibre when the WeMap basemap fails, and retries it 
 		await expect.poll(() => requests, { timeout: 5000 }).toBe(before + 1);
 		await expect(failed).toBeVisible();
 	} else {
-		// Keyless server omits WeMap from the unified menu and never triggers a failing fetch.
+		// Keyless server disables WeMap from the unified menu and never triggers a failing fetch.
 		expect(requests).toBe(0);
 		await expect(failed).toHaveCount(0);
 		await expect(canvas).toHaveClass(/maplibregl-canvas/);
