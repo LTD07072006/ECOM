@@ -22,6 +22,7 @@ import {
 	SIGHT_SEAL_OUTER_STROKE,
 	SIGHT_SEAL_PALETTE,
 	SIGHT_SEAL_VIEWBOX,
+	sightSealGlyphKey,
 	sightSealGlyphs,
 } from "./sight-seal-art";
 import { poiAnchoredSights } from "./sights-data";
@@ -37,6 +38,7 @@ export type MapIconId =
 	| "pin-shop"
 	| "pin-place"
 	| "pin-landmark-featured"
+	| `pin-seal-${string}`
 	| "pin-company-osm"
 	| "pin-company-overture";
 
@@ -77,6 +79,19 @@ const pinSize = { width: 24, height: 26 } as const;
 const badgeSize = { width: 16, height: 16 } as const;
 
 /** Catalog order is registration order; each id is the SDK's `icon-image` name. */
+const seal = {
+	fill: SIGHT_SEAL_PALETTE.vermilion,
+	glyph: "seal",
+	shape: "seal",
+	width: 44,
+	height: 44,
+} as const;
+export const featuredSealExpression = [
+	"match",
+	["get", "id"],
+	...poiAnchoredSights.flatMap((s) => [s.anchor.osm, `pin-seal-${s.id}`]),
+	"pin-landmark-featured",
+];
 export const mapIcons: readonly MapIcon[] = [
 	{
 		id: "pin-cafe",
@@ -133,12 +148,11 @@ export const mapIcons: readonly MapIcon[] = [
 	// seal, so the city overview reads as a heritage map before any name is drawn.
 	{
 		id: "pin-landmark-featured",
-		fill: SIGHT_SEAL_PALETTE.vermilion,
-		glyph: "seal",
-		shape: "seal",
-		width: 38,
-		height: 38,
+		...seal,
 	},
+	...poiAnchoredSights.map(
+		(s): MapIcon => ({ ...seal, id: `pin-seal-${s.id}` }),
+	),
 	{
 		id: "pin-company-osm",
 		fill: "#862bab",
@@ -442,10 +456,15 @@ function paintGlyph(ctx: MapIconContext, icon: MapIcon, box: MapIconBox): void {
 	const strokeWidth = Math.max(1, icon.width * 0.07);
 	switch (icon.glyph) {
 		case "seal":
-			paintSightSealGlyph(ctx, sightSealGlyphs["ngo-mon"], box, {
-				ink: SIGHT_SEAL_PALETTE.glyph,
-				cut: icon.fill,
-			});
+			paintSightSealGlyph(
+				ctx,
+				sightSealGlyphs[sightSealGlyphKey(icon.id.replace(/^pin-seal-/, ""))],
+				box,
+				{
+					ink: SIGHT_SEAL_PALETTE.glyph,
+					cut: icon.fill,
+				},
+			);
 			return;
 		case "cup":
 			poly(ctx, box, [

@@ -39,6 +39,7 @@ import {
 } from "./local-context";
 import {
 	featuredLandmarkIds,
+	featuredSealExpression,
 	mapCompanyIconExpression,
 	mapIconExpression,
 	mapPoiKinds,
@@ -1210,7 +1211,7 @@ export function wemapLayers(
 		// The nine photographed sights keep one large pin over the whole city, so
 		// the overview already says which places carry a real photo.
 		pinLayer("hue-pois-pin-featured", sources.pois, {
-			iconImage: "pin-landmark-featured",
+			iconImage: featuredSealExpression,
 			filter: wemapFeaturedFilter(),
 			minzoom: wemapFeaturedPinZoom,
 			allowOverlap: true,
@@ -2559,7 +2560,7 @@ export function applyHueDisplayPolicy(
 	setLayout("hue-pois-pin", "icon-padding", 2);
 	setLayout("hue-pois-pin", "symbol-sort-key", wemapPinSortKey());
 
-	setLayout("hue-pois-pin-featured", "icon-image", "pin-landmark-featured");
+	setLayout("hue-pois-pin-featured", "icon-image", featuredSealExpression);
 	setLayout("hue-pois-pin-featured", "icon-size", pinIconSize);
 
 	setLayout("hue-pois-cluster-pin", "icon-image", legacyPoiIcons);

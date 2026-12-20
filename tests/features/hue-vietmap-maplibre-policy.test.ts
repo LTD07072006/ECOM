@@ -725,8 +725,8 @@ describe("late-loading local context & PMTiles + clean non-VIETMAP restoration",
 		);
 		expect(mock.paintOf("hue-pois-name", "text-color")).toBe("#103663");
 		expect(mock.paintOf("hue-companies-name", "text-color")).toBe("#571276");
-		expect(mock.layoutOf("hue-pois-pin-featured", "icon-image")).toBe(
-			"pin-landmark-featured",
+		expect(mock.layoutOf("hue-pois-pin-featured", "icon-image")).toContain(
+			"pin-seal-cho-dong-ba",
 		);
 	});
 
