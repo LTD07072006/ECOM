@@ -1,7 +1,7 @@
 "use client";
 
 import type { BBox } from "geojson";
-import type { Map as MapLibreMap, StyleSpecification } from "maplibre-gl";
+import type { StyleSpecification } from "maplibre-gl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Locale } from "../../../lib/i18n/locale";
 import { hueCoDoPalette } from "../hue-map-palette";
@@ -31,6 +31,42 @@ export type HeritageMapProps = {
 type MapMode = "2d" | "3d";
 type MapStatus = "loading" | "ready" | "error";
 type FallbackReason = "webgl" | "load";
+type MapSource = "codoco" | "wemap";
+type MapEngine = "maplibre" | "wemap";
+
+/** Both SDKs expose this same camera, projection and lifecycle surface. */
+type HeritageMapView = {
+	project(coordinates: [number, number]): { x: number; y: number };
+	getContainer(): HTMLElement;
+	fitBounds(
+		bounds: [[number, number], [number, number]],
+		options: Record<string, unknown>,
+	): void;
+	jumpTo(options: Record<string, unknown>): void;
+	easeTo(options: Record<string, unknown>): void;
+	zoomTo(zoom: number, options?: Record<string, unknown>): void;
+	getZoom(): number;
+	getCenter(): { lng: number; lat: number };
+	resize(): void;
+	loaded(): boolean;
+	on(event: string, listener: () => void): void;
+	off(event: string, listener: () => void): void;
+	setLayoutProperty(id: string, property: string, value: unknown): void;
+	getLayer(id: string): object | undefined;
+	remove(): void;
+	addControl(control: unknown, position?: string): void;
+};
+
+type HeritageSdk = {
+	Map: new (options: Record<string, unknown>) => HeritageMapView;
+	ScaleControl: new (options: { maxWidth: number; unit: "metric" }) => object;
+};
+
+type SavedView = {
+	center: [number, number];
+	zoom: number;
+	autoFrame: boolean;
+};
 
 const HUE_CENTER: [number, number] = [107.58359, 16.4694];
 const CITY_ASSET_URL = "/hue/city.geojson";
@@ -55,9 +91,10 @@ const COPY = {
 	vi: {
 		sourceLabel: "Nguồn bản đồ",
 		sourceCurrent: "Cố đô",
-		sourceWemap: "WeMap",
-		sourceWemapDisabled: "WeMap chưa bật cho trang này",
+		sourceWemap2d: "WeMap · 2D",
 		sourceWemapNoConfig: "Chưa cấu hình WeMap",
+		weMapFailed: "Không tải được WeMap",
+		weMapFailedDetail: "Đang dùng bản đồ Cố đô. Kiểm tra kết nối rồi thử lại.",
 		modeLabel: "Chế độ hiển thị",
 		mode2d: "2D",
 		mode3d: "3D",
@@ -77,14 +114,17 @@ const COPY = {
 		attributionLabel: "Ghi công nguồn bản đồ",
 		attributionData: "Dữ liệu: © OpenStreetMap contributors · ODbL 1.0",
 		attributionEngine: "MapLibre GL · BSD 3-Clause",
+		attributionWemap: "Nền: WeMap · © OpenStreetMap contributors",
 		attributionCredits: "Nguồn",
 	},
 	en: {
 		sourceLabel: "Map source",
 		sourceCurrent: "Cố đô",
-		sourceWemap: "WeMap",
-		sourceWemapDisabled: "WeMap is not enabled on this page",
+		sourceWemap2d: "WeMap · 2D",
 		sourceWemapNoConfig: "WeMap is not configured",
+		weMapFailed: "WeMap could not be loaded",
+		weMapFailedDetail:
+			"Showing the Cố đô map. Check the connection and try again.",
 		modeLabel: "Display mode",
 		mode2d: "2D",
 		mode3d: "3D",
@@ -104,6 +144,7 @@ const COPY = {
 		attributionLabel: "Map source attribution",
 		attributionData: "Data: © OpenStreetMap contributors · ODbL 1.0",
 		attributionEngine: "MapLibre GL · BSD 3-Clause",
+		attributionWemap: "Basemap: WeMap · © OpenStreetMap contributors",
 		attributionCredits: "Credits",
 	},
 } as const;
@@ -404,7 +445,11 @@ function cameraPitch(mode: MapMode): number {
 	return mode === "3d" ? 30 : 0;
 }
 
-function mapSize(map: MapLibreMap): { width: number; height: number } {
+function activeViewMode(engine: MapEngine, mode: MapMode): MapMode {
+	return engine === "wemap" ? "2d" : mode;
+}
+
+function mapSize(map: HeritageMapView): { width: number; height: number } {
 	const container = map.getContainer();
 	return {
 		width: container.clientWidth,
@@ -413,7 +458,7 @@ function mapSize(map: MapLibreMap): { width: number; height: number } {
 }
 
 function fitBoundsOnMap(
-	map: MapLibreMap,
+	map: HeritageMapView,
 	bounds: BBox,
 	mode: MapMode,
 	options: { duration?: number; maxZoom?: number } = {},
@@ -441,7 +486,7 @@ function fitBoundsOnMap(
 }
 
 function focusSightOnMap(
-	map: MapLibreMap,
+	map: HeritageMapView,
 	sight: Sight,
 	mode: MapMode,
 	duration: number,
@@ -608,8 +653,9 @@ function waitForPositiveSize(
 }
 
 function waitForMapLoad(
-	map: MapLibreMap,
+	map: HeritageMapView,
 	signal: AbortSignal,
+	options: { failOnError?: boolean } = {},
 ): Promise<boolean> {
 	if (signal.aborted) return Promise.resolve(false);
 	return new Promise<boolean>((resolve) => {
@@ -623,11 +669,19 @@ function waitForMapLoad(
 			} catch {
 				// The map may already be removed.
 			}
+			if (options.failOnError) {
+				try {
+					map.off("error", onError);
+				} catch {
+					// The map may already be removed.
+				}
+			}
 			signal.removeEventListener("abort", onAbort);
 			resolve(ok);
 		};
 		const onLoad = () => finish(true);
 		const onAbort = () => finish(false);
+		const onError = () => finish(false);
 		const timer = window.setTimeout(() => finish(false), MAP_LOAD_TIMEOUT_MS);
 		signal.addEventListener("abort", onAbort, { once: true });
 		try {
@@ -639,10 +693,29 @@ function waitForMapLoad(
 			// Fall through to the load listener.
 		}
 		map.on("load", onLoad);
+		if (options.failOnError) map.on("error", onError);
 	});
 }
 
-function setBuildingExtrusion(map: MapLibreMap, mode: MapMode): void {
+function styleScaleControl(host: HTMLElement, source: MapSource): void {
+	const prefix = source === "wemap" ? "mapboxgl" : "maplibregl";
+	const scaleDock = host.querySelector<HTMLElement>(
+		`.${prefix}-ctrl-bottom-right`,
+	);
+	if (scaleDock) {
+		scaleDock.style.bottom = "3.5rem";
+		scaleDock.style.right = "max(0.5rem, env(safe-area-inset-right))";
+	}
+	const scaleElement = host.querySelector<HTMLElement>(`.${prefix}-ctrl-scale`);
+	if (scaleElement) {
+		scaleElement.style.borderColor = "#8d7350";
+		scaleElement.style.background = "rgba(246, 236, 214, 0.92)";
+		scaleElement.style.color = "#3a251c";
+		scaleElement.style.fontSize = "0.68rem";
+	}
+}
+
+function setBuildingExtrusion(map: HeritageMapView, mode: MapMode): void {
 	try {
 		if (map.getLayer(hueLocalContextLayerIds.buildingExtrusion)) {
 			map.setLayoutProperty(
@@ -727,7 +800,10 @@ export function HeritageMap({
 	const copy = COPY[locale];
 	const rootRef = useRef<HTMLDivElement>(null);
 	const mapHostRef = useRef<HTMLDivElement>(null);
-	const mapRef = useRef<MapLibreMap | null>(null);
+	const mapRef = useRef<HeritageMapView | null>(null);
+	const mapEngineRef = useRef<MapEngine>("maplibre");
+	const requestSeqRef = useRef(0);
+	const lastViewRef = useRef<SavedView | null>(null);
 	const onSelectRef = useRef(onSelect);
 	onSelectRef.current = onSelect;
 	const frameRef = useRef(frame);
@@ -739,10 +815,13 @@ export function HeritageMap({
 	const lastSelectedIdRef = useRef<string | null>(null);
 	const autoFrameRef = useRef(true);
 	const cameraSeqRef = useRef(0);
-	const [map, setMap] = useState<MapLibreMap | null>(null);
+	const [map, setMap] = useState<HeritageMapView | null>(null);
 	const [status, setStatus] = useState<MapStatus>("loading");
 	const [fallbackReason, setFallbackReason] = useState<FallbackReason>("load");
 	const [attempt, setAttempt] = useState(0);
+	const [requestedSource, setRequestedSource] = useState<MapSource>("codoco");
+	const [activeSource, setActiveSource] = useState<MapSource>("codoco");
+	const [weMapFailed, setWeMapFailed] = useState(false);
 	const [mode, setMode] = useState<MapMode>("3d");
 	const [menuOpen, setMenuOpen] = useState(false);
 	const [layout, setLayout] = useState<MarkerCluster[]>([]);
@@ -788,21 +867,61 @@ export function HeritageMap({
 		);
 	}, []);
 
-	/* Create the one MapLibre canvas once the frame has a positive size. */
+	/* Create one canvas at a time; WeMap is a manual 2D source and loads lazily. */
 	useEffect(() => {
 		// The retry nonce is read so this effect mounts a fresh canvas.
 		void attempt;
+		const source = requestedSource;
 		const host = mapHostRef.current;
 		const root = rootRef.current;
 		if (!host || !root) return;
 		const abort = new AbortController();
-		let localMap: MapLibreMap | null = null;
+		const requestId = ++requestSeqRef.current;
+		let localMap: HeritageMapView | null = null;
 		let resizeObserver: ResizeObserver | null = null;
 		let layoutFrame = 0;
 		let removeMapListeners: () => void = () => {};
 		let disposed = false;
 		let lastWidth = root.clientWidth;
 		let lastHeight = root.clientHeight;
+
+		const isStale = () =>
+			disposed || abort.signal.aborted || requestSeqRef.current !== requestId;
+		const mapMode = (): MapMode =>
+			activeViewMode(
+				source === "wemap" ? "wemap" : "maplibre",
+				modeRef.current,
+			);
+
+		const clearLocal = () => {
+			if (!localMap) return;
+			try {
+				localMap.remove();
+			} catch {
+				// ignore
+			}
+			localMap = null;
+		};
+
+		const failWeMap = () => {
+			if (isStale()) return;
+			removeMapListeners();
+			resizeObserver?.disconnect();
+			resizeObserver = null;
+			clearLocal();
+			try {
+				host.replaceChildren();
+			} catch {
+				// ignore
+			}
+			mapRef.current = null;
+			setMap(null);
+			setLayout([]);
+			setStatus("loading");
+			setActiveSource("codoco");
+			setRequestedSource("codoco");
+			setWeMapFailed(true);
+		};
 
 		const markUserMove = () => {
 			autoFrameRef.current = false;
@@ -821,48 +940,93 @@ export function HeritageMap({
 			mapRef.current = null;
 			setLayout([]);
 			const positive = await waitForPositiveSize(root, abort.signal);
-			if (!positive || abort.signal.aborted) return;
-			let sdk: typeof import("maplibre-gl");
-			try {
-				const [loaded] = await Promise.all([
-					import("maplibre-gl"),
-					import("../hue-maplibre-css"),
-				]);
-				sdk = loaded;
-			} catch {
-				if (!abort.signal.aborted) {
-					setFallbackReason("load");
-					setStatus("error");
+			if (!positive || isStale()) return;
+			const saved = lastViewRef.current;
+			let sdk: HeritageSdk;
+			let mapOptions: Record<string, unknown>;
+			if (source === "wemap") {
+				if (!onlineBasemap) {
+					failWeMap();
+					return;
 				}
-				return;
-			}
-			if (abort.signal.aborted) return;
-			const stillPositive = await waitForPositiveSize(root, abort.signal);
-			if (!stillPositive || abort.signal.aborted) return;
-			try {
-				sdk.setWorkerUrl(
-					new URL(
-						"maplibre-gl/dist/maplibre-gl-worker.mjs",
-						import.meta.url,
-					).toString(),
-				);
-			} catch {
-				// A bundler with an external worker URL keeps its default.
-			}
-			const initialView = initialCamera(
-				frameRef.current,
-				selectedRef.current,
-				modeRef.current,
-			);
-			try {
-				// An earlier unsupported attempt may have left partial DOM behind.
-				host.replaceChildren();
-				localMap = new sdk.Map({
+				try {
+					const [wemapSdk, , style] = await Promise.all([
+						import("wemap-gl-js/esm"),
+						// @ts-expect-error - Next bundles the package stylesheet for this dynamic chunk.
+						import("wemap-gl-js/wemap-gl.css"),
+						import("../../map/wemap-basemap").then((module) =>
+							module.loadWemapStyle(abort.signal),
+						),
+					]);
+					if (isStale()) return;
+					// SAFETY: both SDKs share the camera, projection and lifecycle methods in HeritageMapView.
+					sdk = wemapSdk as unknown as HeritageSdk;
+					const initial = saved
+						? { center: saved.center, zoom: saved.zoom }
+						: initialCamera(frameRef.current, selectedRef.current, "2d");
+					mapOptions = {
+						container: host,
+						style,
+						center: initial.center,
+						zoom: initial.zoom,
+						pitch: 0,
+						bearing: 0,
+						maxPitch: 0,
+						dragRotate: false,
+						pitchWithRotate: false,
+						touchPitch: false,
+						renderWorldCopies: false,
+						attributionControl: false,
+						fadeDuration: 0,
+						localFontFamily: "Arial, sans-serif",
+						respectPrefersReducedMotion: prefersReducedMotion(),
+					};
+				} catch {
+					failWeMap();
+					return;
+				}
+			} else {
+				let maplibreSdk: typeof import("maplibre-gl");
+				try {
+					const [loaded] = await Promise.all([
+						import("maplibre-gl"),
+						import("../hue-maplibre-css"),
+					]);
+					maplibreSdk = loaded;
+				} catch {
+					if (!isStale()) {
+						setFallbackReason("load");
+						setStatus("error");
+					}
+					return;
+				}
+				if (isStale()) return;
+				try {
+					maplibreSdk.setWorkerUrl(
+						new URL(
+							"maplibre-gl/dist/maplibre-gl-worker.mjs",
+							import.meta.url,
+						).toString(),
+					);
+				} catch {
+					// A bundler with an external worker URL keeps its default.
+				}
+				// SAFETY: both SDKs share the camera, projection and lifecycle methods in HeritageMapView.
+				sdk = maplibreSdk as unknown as HeritageSdk;
+				const currentMode = modeRef.current;
+				const initial = saved
+					? {
+							center: saved.center,
+							zoom: saved.zoom,
+							pitch: cameraPitch(currentMode),
+						}
+					: initialCamera(frameRef.current, selectedRef.current, currentMode);
+				mapOptions = {
 					container: host,
-					style: heritageMapStyle(modeRef.current === "3d"),
-					center: initialView.center,
-					zoom: initialView.zoom,
-					pitch: initialView.pitch,
+					style: heritageMapStyle(currentMode === "3d"),
+					center: initial.center,
+					zoom: initial.zoom,
+					pitch: initial.pitch,
 					bearing: 0,
 					maxPitch: 60,
 					attributionControl: false,
@@ -873,24 +1037,38 @@ export function HeritageMap({
 					fadeDuration: 0,
 					reduceMotion: prefersReducedMotion(),
 					localIdeographFontFamily: "Arial, sans-serif",
-				});
+				};
+			}
+			const stillPositive = await waitForPositiveSize(root, abort.signal);
+			if (!stillPositive || isStale()) return;
+			try {
+				// An earlier unsupported attempt may have left partial DOM behind.
+				host.replaceChildren();
+				localMap = new sdk.Map(mapOptions);
 			} catch {
-				if (!abort.signal.aborted) {
-					setFallbackReason("webgl");
-					setStatus("error");
+				if (!isStale()) {
+					if (source === "wemap") {
+						failWeMap();
+					} else {
+						setFallbackReason("webgl");
+						setStatus("error");
+					}
 				}
 				return;
 			}
 			const live = localMap;
 			mapRef.current = live;
+			mapEngineRef.current = source === "wemap" ? "wemap" : "maplibre";
 
 			// One camera: deep-linked sight first, otherwise the six-sight frame.
 			lastFrameRef.current = frameRef.current;
 			lastSelectedIdRef.current = selectedRef.current?.id ?? null;
 			const initialSelected = selectedRef.current;
-			if (initialSelected) {
+			if (saved) {
+				autoFrameRef.current = saved.autoFrame;
+			} else if (initialSelected) {
 				autoFrameRef.current = false;
-				focusSightOnMap(live, initialSelected, modeRef.current, 0);
+				focusSightOnMap(live, initialSelected, mapMode(), 0);
 			} else {
 				autoFrameRef.current = true;
 				const currentFrame = frameRef.current;
@@ -900,38 +1078,20 @@ export function HeritageMap({
 						if (seq !== cameraSeqRef.current || mapRef.current !== live) return;
 						const target = bounds ?? boundsOf(sights);
 						if (target)
-							fitBoundsOnMap(live, target, modeRef.current, { duration: 0 });
+							fitBoundsOnMap(live, target, mapMode(), { duration: 0 });
 					});
 				} else {
 					const target = boundsOf(
 						currentFrame.sights.length ? currentFrame.sights : sights,
 					);
-					if (target)
-						fitBoundsOnMap(live, target, modeRef.current, { duration: 0 });
+					if (target) fitBoundsOnMap(live, target, mapMode(), { duration: 0 });
 				}
 			}
 
 			try {
 				const scale = new sdk.ScaleControl({ maxWidth: 96, unit: "metric" });
 				live.addControl(scale, "bottom-right");
-				// MapLibre creates its control shell imperatively; lift it above our
-				// attribution and tone it to the Cố đô paper without global CSS.
-				const scaleDock = host.querySelector<HTMLElement>(
-					".maplibregl-ctrl-bottom-right",
-				);
-				if (scaleDock) {
-					scaleDock.style.bottom = "3.5rem";
-					scaleDock.style.right = "max(0.5rem, env(safe-area-inset-right))";
-				}
-				const scaleElement = host.querySelector<HTMLElement>(
-					".maplibregl-ctrl-scale",
-				);
-				if (scaleElement) {
-					scaleElement.style.borderColor = "#8d7350";
-					scaleElement.style.background = "rgba(246, 236, 214, 0.92)";
-					scaleElement.style.color = "#3a251c";
-					scaleElement.style.fontSize = "0.68rem";
-				}
+				styleScaleControl(host, source);
 			} catch {
 				// Scale is informative; a failed control must not take the map down.
 			}
@@ -986,7 +1146,7 @@ export function HeritageMap({
 									return;
 								const target = bounds ?? boundsOf(sights);
 								if (target)
-									fitBoundsOnMap(active, target, modeRef.current, {
+									fitBoundsOnMap(active, target, mapMode(), {
 										duration: 0,
 									});
 							});
@@ -995,7 +1155,7 @@ export function HeritageMap({
 								currentFrame.sights.length ? currentFrame.sights : sights,
 							);
 							if (target)
-								fitBoundsOnMap(active, target, modeRef.current, {
+								fitBoundsOnMap(active, target, mapMode(), {
 									duration: 0,
 								});
 						}
@@ -1007,15 +1167,23 @@ export function HeritageMap({
 
 			setMap(live);
 			requestFrame();
-			const loaded = await waitForMapLoad(live, abort.signal);
-			if (abort.signal.aborted || disposed) return;
+			const loaded = await waitForMapLoad(live, abort.signal, {
+				failOnError: source === "wemap",
+			});
+			if (isStale()) return;
 			if (!loaded) {
-				setFallbackReason("load");
-				setStatus("error");
+				if (source === "wemap") {
+					failWeMap();
+				} else {
+					setFallbackReason("load");
+					setStatus("error");
+				}
 				return;
 			}
 			setStatus("ready");
-			setBuildingExtrusion(live, modeRef.current);
+			setActiveSource(source);
+			if (source === "wemap") setWeMapFailed(false);
+			if (source === "codoco") setBuildingExtrusion(live, modeRef.current);
 			live.resize();
 			scheduleLayout();
 		};
@@ -1030,16 +1198,33 @@ export function HeritageMap({
 			removeMapListeners();
 			if (localMap) {
 				try {
-					localMap.remove();
+					const center = localMap.getCenter();
+					const zoom = localMap.getZoom();
+					if (
+						Number.isFinite(center.lng) &&
+						Number.isFinite(center.lat) &&
+						Number.isFinite(zoom)
+					)
+						lastViewRef.current = {
+							center: [center.lng, center.lat],
+							zoom,
+							autoFrame: autoFrameRef.current,
+						};
 				} catch {
-					// ignore
+					// A map that failed before load may not expose a camera.
 				}
+				clearLocal();
+			}
+			try {
+				host.replaceChildren();
+			} catch {
+				// Container may already be gone during unmount.
 			}
 			mapRef.current = null;
 			setMap(null);
 			setLayout([]);
 		};
-	}, [attempt, requestFrame]);
+	}, [attempt, onlineBasemap, requestFrame, requestedSource]);
 
 	/* A frame identity change is the only automatic re-fit. */
 	useEffect(() => {
@@ -1049,21 +1234,27 @@ export function HeritageMap({
 		lastFrameRef.current = frame;
 		autoFrameRef.current = true;
 		const seq = ++cameraSeqRef.current;
+		const mode = activeViewMode(mapEngineRef.current, modeRef.current);
 		if (frame.all) {
 			void cityBounds().then((bounds) => {
 				if (seq !== cameraSeqRef.current || mapRef.current !== live) return;
 				const target = bounds ?? boundsOf(sights);
 				if (target)
-					fitBoundsOnMap(live, target, modeRef.current, {
-						duration: prefersReducedMotion() ? 0 : 420,
-						maxZoom: 14,
-					});
+					fitBoundsOnMap(
+						live,
+						target,
+						activeViewMode(mapEngineRef.current, modeRef.current),
+						{
+							duration: prefersReducedMotion() ? 0 : 420,
+							maxZoom: 14,
+						},
+					);
 			});
 			return;
 		}
 		const target = boundsOf(frame.sights.length ? frame.sights : sights);
 		if (target)
-			fitBoundsOnMap(live, target, modeRef.current, {
+			fitBoundsOnMap(live, target, mode, {
 				duration: prefersReducedMotion() ? 0 : 420,
 			});
 	}, [map, frame, status]);
@@ -1081,7 +1272,7 @@ export function HeritageMap({
 		focusSightOnMap(
 			live,
 			selected,
-			modeRef.current,
+			activeViewMode(mapEngineRef.current, modeRef.current),
 			prefersReducedMotion() ? 0 : 500,
 		);
 	}, [map, selected]);
@@ -1108,8 +1299,22 @@ export function HeritageMap({
 		};
 	}, [menuOpen]);
 
+	function chooseSource(next: MapSource) {
+		if (next === "wemap" && !onlineBasemap) return;
+		setMenuOpen(false);
+		setWeMapFailed(false);
+		if (next === requestedSource) return;
+		setRequestedSource(next);
+	}
+
+	function retryWeMap() {
+		setWeMapFailed(false);
+		setRequestedSource("wemap");
+		setAttempt((value) => value + 1);
+	}
+
 	function changeMode(next: MapMode) {
-		if (next === mode) return;
+		if (next === mode || mapEngineRef.current === "wemap") return;
 		const live = mapRef.current;
 		modeRef.current = next;
 		setMode(next);
@@ -1151,34 +1356,59 @@ export function HeritageMap({
 		if (!target) return;
 		autoFrameRef.current = false;
 		++cameraSeqRef.current;
-		fitBoundsOnMap(live, target, modeRef.current, {
-			duration: prefersReducedMotion() ? 0 : 420,
-			maxZoom: 17,
-		});
+		fitBoundsOnMap(
+			live,
+			target,
+			activeViewMode(mapEngineRef.current, modeRef.current),
+			{
+				duration: prefersReducedMotion() ? 0 : 420,
+				maxZoom: 17,
+			},
+		);
 	}
 
 	const attribution = {
 		ariaLabel: copy.attributionLabel,
 		data: copy.attributionData,
 		engine: copy.attributionEngine,
+		wemap: copy.attributionWemap,
 		credits: copy.attributionCredits,
 	};
 
-	const weMapReason = onlineBasemap
-		? copy.sourceWemapDisabled
-		: copy.sourceWemapNoConfig;
+	const activeLabel =
+		activeSource === "wemap" ? copy.sourceWemap2d : copy.sourceCurrent;
+	const weMapReason = copy.sourceWemapNoConfig;
 
 	return (
 		<div
 			ref={rootRef}
 			className={styles.root}
-			data-map-engine="maplibre"
-			data-map-source="codoco"
+			data-map-engine={activeSource === "wemap" ? "wemap" : "maplibre"}
+			data-map-source={activeSource === "wemap" ? "wemap" : "codoco"}
+			data-map-mode={activeSource === "wemap" ? "2d" : mode}
 			data-map-status={status}
 			role="region"
 			aria-label={locale === "vi" ? "Bản đồ địa danh Huế" : "Huế sight map"}
 		>
 			<div ref={mapHostRef} className={styles.mapHost} />
+
+			{weMapFailed ? (
+				<div
+					className={styles.sourceFailure}
+					data-testid="heritage-wemap-failure"
+					role="alert"
+				>
+					<strong>{copy.weMapFailed}</strong>
+					<p>{copy.weMapFailedDetail}</p>
+					<button
+						type="button"
+						className={styles.sourceFailureRetry}
+						onClick={retryWeMap}
+					>
+						{copy.retry}
+					</button>
+				</div>
+			) : null}
 
 			{status === "error" ? (
 				<div
@@ -1222,12 +1452,12 @@ export function HeritageMap({
 				<button
 					type="button"
 					className={styles.sourceTrigger}
-					aria-label={`${copy.sourceLabel}: ${copy.sourceCurrent}`}
+					aria-label={`${copy.sourceLabel}: ${activeLabel}`}
 					aria-haspopup="menu"
 					aria-expanded={menuOpen}
 					onClick={() => setMenuOpen((open) => !open)}
 				>
-					<span>{copy.sourceCurrent}</span>
+					<span>{activeLabel}</span>
 					<span aria-hidden="true">▾</span>
 				</button>
 				{menuOpen ? (
@@ -1235,27 +1465,30 @@ export function HeritageMap({
 						<button
 							type="button"
 							role="menuitemradio"
-							aria-checked="true"
+							aria-checked={activeSource === "codoco"}
 							className={styles.sourceOption}
-							onClick={() => setMenuOpen(false)}
+							onClick={() => chooseSource("codoco")}
 						>
 							{copy.sourceCurrent}
 						</button>
 						<button
 							type="button"
 							role="menuitemradio"
-							aria-checked="false"
-							aria-disabled="true"
-							disabled
+							aria-checked={activeSource === "wemap"}
+							aria-disabled={onlineBasemap ? undefined : "true"}
+							disabled={!onlineBasemap}
 							className={styles.sourceOption}
-							title={weMapReason}
+							title={onlineBasemap ? undefined : weMapReason}
+							onClick={() => chooseSource("wemap")}
 						>
-							{copy.sourceWemap}
+							{copy.sourceWemap2d}
 						</button>
-						<span className={styles.sourceDisabledReason}>{weMapReason}</span>
+						{onlineBasemap ? null : (
+							<span className={styles.sourceDisabledReason}>{weMapReason}</span>
+						)}
 					</div>
 				) : null}
-				{status === "ready" ? (
+				{status === "ready" && activeSource === "codoco" ? (
 					<div
 						className={styles.modeDock}
 						role="group"
@@ -1349,7 +1582,7 @@ export function HeritageMap({
 			<aside
 				className={styles.attribution}
 				data-testid="hue-map-attribution"
-				data-basemap="local"
+				data-basemap={activeSource === "wemap" ? "wemap" : "local"}
 				aria-label={attribution.ariaLabel}
 			>
 				<a
@@ -1359,13 +1592,23 @@ export function HeritageMap({
 				>
 					{attribution.data}
 				</a>
-				<a
-					href="https://maplibre.org/"
-					target="_blank"
-					rel="noopener noreferrer"
-				>
-					{attribution.engine}
-				</a>
+				{activeSource === "wemap" ? (
+					<a
+						href="https://docs.wemap.asia/web-sdk"
+						target="_blank"
+						rel="noopener noreferrer"
+					>
+						{attribution.wemap}
+					</a>
+				) : (
+					<a
+						href="https://maplibre.org/"
+						target="_blank"
+						rel="noopener noreferrer"
+					>
+						{attribution.engine}
+					</a>
+				)}
 				<a href="/credits">{attribution.credits}</a>
 			</aside>
 		</div>

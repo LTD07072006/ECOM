@@ -55,6 +55,7 @@
 .modeButton,
 .zoomButton,
 .fallback button,
+.sourceFailure button,
 .marker,
 .cluster {
 	font: inherit;
@@ -79,6 +80,17 @@
 	box-shadow: 0 1px 4px rgb(58 37 28 / 16%);
 }
 
+.sourceTrigger > span:first-child {
+	min-inline-size: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.sourceTrigger > span:last-child {
+	flex: 0 0 auto;
+}
+
 .sourceTrigger:hover {
 	background: #fbf3df;
 }
@@ -88,6 +100,7 @@
 .modeButton:focus-visible,
 .zoomButton:focus-visible,
 .fallback button:focus-visible,
+.sourceFailure button:focus-visible,
 .marker:focus-visible,
 .cluster:focus-visible,
 .attribution a:focus-visible {
@@ -333,6 +346,45 @@
 
 .attribution a:hover {
 	color: #40160f;
+}
+
+.sourceFailure {
+	position: absolute;
+	z-index: 7;
+	inset-block-start: max(4.4rem, calc(env(safe-area-inset-top) + 3.8rem));
+	inset-inline: 0.75rem;
+	margin-inline: auto;
+	max-inline-size: min(24rem, 100%);
+	display: grid;
+	gap: 0.5rem;
+	padding: 0.75rem 0.85rem;
+	border: 1px solid #a98a5d;
+	border-radius: 10px;
+	background: rgba(246, 236, 214, 0.97);
+	color: #3a251c;
+	font-size: 0.84rem;
+	box-shadow: 0 6px 18px rgb(58 37 28 / 18%);
+}
+
+.sourceFailure strong {
+	font-size: 0.95rem;
+}
+
+.sourceFailure p {
+	margin: 0;
+	line-height: 1.4;
+}
+
+.sourceFailure .sourceFailureRetry {
+	justify-self: start;
+	min-block-size: 44px;
+	padding: 0.35rem 0.7rem;
+	border: 1px solid #9e2a2b;
+	border-radius: 8px;
+	background: #9e2a2b;
+	color: #fff8e8;
+	font-size: 0.84rem;
+	font-weight: 600;
 }
 
 .fallback {
