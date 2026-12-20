@@ -204,6 +204,64 @@ test("Huế replays a two-centre coffee survey in a fresh mobile context", async
 	}
 });
 
+test("MAP-01: place links do not inherit the analysis and clean tabs replay 915 then 805", async ({
+	page,
+	browser,
+}) => {
+	test.setTimeout(120000);
+	await page
+		.context()
+		.addCookies([{ name: "ecom_locale", value: "vi", url: base }]);
+	await page.goto(`${base}/hue?sel=pois:way%2F239566031`);
+	await page.getByRole("button", { name: "Quét 1 km", exact: true }).click();
+	await page.locator("#hue-search").fill("Chợ Đông Ba");
+	await page
+		.getByRole("option")
+		.filter({ hasText: "Chợ Đông Ba" })
+		.first()
+		.click();
+	await expect(
+		page.getByText("Đang phân tích Hotel Saigon Morin · 1 km", { exact: true }),
+	).toBeVisible();
+	await expect(page).toHaveURL(`${base}/hue?sel=pois:way%2F161714451`);
+	const replay = async (link: string, count?: number) => {
+		const fresh = await browser.newPage();
+		try {
+			await fresh
+				.context()
+				.addCookies([{ name: "ecom_locale", value: "vi", url: base }]);
+			await fresh.goto(link);
+			await expect(fresh.locator(".hue-detail")).toContainText("Chợ Đông Ba");
+			if (count)
+				await expect(
+					fresh.getByText(`Trong bán kính 1 km · ${count}`, { exact: true }),
+				).toHaveCount(1, { timeout: 20000 });
+			else
+				await expect(
+					fresh.getByText(/Đang phân tích Hotel|Đang phân tích Chợ/),
+				).toHaveCount(0);
+		} finally {
+			await fresh.close();
+		}
+	};
+	await replay(page.url());
+	for (const count of [915, 805]) {
+		if (count === 805)
+			await page
+				.getByRole("button", { name: "Quét quanh Chợ Đông Ba" })
+				.click();
+		const share = page.getByRole("button", {
+			name: "Chia sẻ trạng thái bản đồ",
+		});
+		if (!(await share.isVisible()))
+			await page.locator(".hue-rail-fold").click();
+		await share.click();
+		await expect(page).toHaveURL(/survey=/);
+		await replay(await page.locator(".hue-share-input").inputValue(), count);
+		await page.locator(".hue-rail-fold").click();
+	}
+});
+
 async function mockVectorStyle(page: import("@playwright/test").Page) {
 	const proxy = "/api/site-visit/wemap";
 	let tileRequests = 0;
