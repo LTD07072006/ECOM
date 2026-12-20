@@ -499,6 +499,11 @@ body:has(.heritage-map-shell) {
 		width: 100%;
 		justify-content: flex-end;
 	}
+
+	body:has(.heritage-map-shell) .site-header-actions {
+		width: auto;
+		margin-inline-start: 0;
+	}
 }
 
 @media (max-width: 30rem) {
