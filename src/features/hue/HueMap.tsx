@@ -793,8 +793,11 @@ export function HueMap({
 				}
 				return true;
 			}
-			const fallback = hueEngineFallback({ hybrid, engine });
-			if (fallback === null && requestedBasemap === undefined) return false;
+			const fallback = hueEngineFallback({
+				hybrid: requestedBasemap !== undefined || hybrid,
+				engine,
+			});
+			if (fallback === null) return false;
 			onBasemapFailureRef.current?.("wemap");
 			setFellBack(true);
 			setFallbackFrom("wemap");

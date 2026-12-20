@@ -7,9 +7,9 @@ import { nudgeCoordinates as nudgeWgs84 } from "../../src/features/hue/coordinat
 import {
 	convertFieldworkZoom,
 	FIELDWORK_WEMAP_MOUNT_TIMEOUT_MS,
-	normalizeFieldworkMapCoordinates,
-	normalizeFieldworkCamera,
 	leafletBoundsOfCamera,
+	normalizeFieldworkCamera,
+	normalizeFieldworkMapCoordinates,
 	wemapBoundsOfCamera,
 } from "../../src/features/hue/engines/fieldwork-map-engine";
 import {
@@ -255,6 +255,8 @@ describe("FLD-01/02 · WeMap fieldwork engine, camera and overlays", () => {
 		expect(canvasSource).toContain('setBasemap("wemap")');
 		expect(FIELDWORK_WEMAP_MOUNT_TIMEOUT_MS).toBeGreaterThan(0);
 		expect(leafletSource).toContain("data-wemap-error");
+		expect(leafletSource).toContain("gpsPannedRef={gpsPannedRef}");
+		expect(canvasSource).not.toContain("const gpsPannedRef = useRef(false)");
 		expect(leafletSource).toContain("retryWemap");
 		expect(leafletSource).toContain("wemapUnavailable");
 		expect(leafletSource).toContain("wemapLoading");

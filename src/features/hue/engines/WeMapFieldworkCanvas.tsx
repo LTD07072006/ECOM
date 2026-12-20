@@ -8,10 +8,10 @@ import { type Coordinates, pointProperties } from "../points";
 import type { FieldPlanRow } from "../studies/fieldwork-plan";
 import type { WemapMap, WemapRenderer } from "../wemap-map";
 import {
-	type FieldworkMapCamera,
-	type FieldworkMapControl,
 	convertFieldworkZoom,
 	FIELDWORK_WEMAP_MOUNT_TIMEOUT_MS,
+	type FieldworkMapCamera,
+	type FieldworkMapControl,
 	normalizeFieldworkCamera,
 	normalizeFieldworkMapCoordinates,
 	type WeMapFieldworkFailure,
@@ -298,6 +298,7 @@ export type WeMapFieldworkCanvasProps = {
 	fieldPin: Coordinates;
 	onFieldPinChange: (point: Coordinates) => void;
 	gps: GpsState;
+	gpsPannedRef: { current: boolean };
 	poiFilter?: PoiFilterMode;
 	cameraRef: { current: FieldworkMapCamera | null };
 	controlRef?: { current: FieldworkMapControl | null };
@@ -326,6 +327,7 @@ export default function WeMapFieldworkCanvas(props: WeMapFieldworkCanvasProps) {
 		fieldPin,
 		onFieldPinChange,
 		gps,
+		gpsPannedRef,
 		poiFilter = "all",
 		cameraRef,
 		controlRef,
@@ -341,7 +343,6 @@ export default function WeMapFieldworkCanvas(props: WeMapFieldworkCanvasProps) {
 	const pinMarkerRef = useRef<SdkMarker | null>(null);
 	const hitFeatureThisClickRef = useRef(false);
 	const pointHitLayersRef = useRef<readonly string[]>([]);
-	const gpsPannedRef = useRef(false);
 	const [ready, setReady] = useState(false);
 
 	const mapData = useMemo(
@@ -707,7 +708,7 @@ export default function WeMapFieldworkCanvas(props: WeMapFieldworkCanvasProps) {
 			center: [lon, lat],
 			zoom: Math.max(mapRef.current.getZoom(), weMapFocusZoom(15)),
 		} as never);
-	}, [ready, gps]);
+	}, [ready, gps, gpsPannedRef]);
 
 	// Center/stop markers are created by the same WeMap SDK that owns the canvas.
 	useEffect(() => {

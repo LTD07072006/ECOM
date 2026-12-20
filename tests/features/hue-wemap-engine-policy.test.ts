@@ -272,6 +272,9 @@ describe("§3.2 StudyMap requestedEngine is an external contract for Compare", (
 		expect(studyMap).toContain("requestedEngine?: MapEngine");
 		expect(studyMap).toContain("onMapReady?.(m)");
 		expect(studyMap).toContain("onBasemapFailure");
+		expect(read("features/hue/HueMap.tsx")).toContain(
+			"if (fallback === null) return false;",
+		);
 	});
 });
 

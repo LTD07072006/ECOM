@@ -9,16 +9,6 @@ import {
 	useRef,
 	useState,
 } from "react";
-import WeMapFieldworkCanvas from "./WeMapFieldworkCanvas";
-import {
-	convertFieldworkZoom,
-	type FieldworkMapCamera,
-	type FieldworkMapControl,
-	type FieldworkMapEngine,
-	leafletBoundsOfCamera,
-	normalizeFieldworkCamera,
-	type WeMapFieldworkFailure,
-} from "./fieldwork-map-engine";
 import type { Locale } from "../../../lib/i18n/locale";
 import { formatDecimal, toUtm48N } from "../coordinates";
 import { HueBasemapAttribution } from "../HueBasemapAttribution";
@@ -30,6 +20,15 @@ import type { FieldCorridor } from "../studies/fieldwork-corridor";
 import type { FieldPlanRow } from "../studies/fieldwork-plan";
 import { formatPointDD, formatPointDMS } from "../studies/point-readout";
 import {
+	convertFieldworkZoom,
+	type FieldworkMapCamera,
+	type FieldworkMapControl,
+	type FieldworkMapEngine,
+	leafletBoundsOfCamera,
+	normalizeFieldworkCamera,
+	type WeMapFieldworkFailure,
+} from "./fieldwork-map-engine";
+import {
 	clusterFieldworkPois,
 	DEFAULT_POI_CLUSTER_CELL_PX,
 	DEFAULT_POI_CORRIDOR_RADIUS_KM,
@@ -39,6 +38,7 @@ import {
 	routeCoordsToSegments,
 	toFieldworkPoiEntries,
 } from "./fieldwork-poi-cluster";
+import WeMapFieldworkCanvas from "./WeMapFieldworkCanvas";
 
 export type LeafletBasemap = "osm" | "satellite" | "local";
 export type LeafletBasemapStatus = "loading" | "ready" | "fallback";
@@ -1793,6 +1793,7 @@ export function LeafletFieldworkMap({
 						fieldPin={fieldPin}
 						onFieldPinChange={onFieldPinChange}
 						gps={gps}
+						gpsPannedRef={gpsPannedRef}
 						poiFilter={effectivePoiFilter}
 						cameraRef={cameraRef}
 						controlRef={weMapControlRef}
