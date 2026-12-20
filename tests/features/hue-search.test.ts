@@ -282,6 +282,33 @@ describe("searchHue pages and groups", () => {
 		expect(clamped.rows).toHaveLength(15);
 	});
 
+	test("an include filter reports its own total and pages without losing the original total", () => {
+		const filtered = searchHue(cafeIndex, "ca phe", {
+			include: (entry) => {
+				const id = Number(
+					String(entry.feature.properties?.id ?? "").split("/")[1],
+				);
+				return id < 135;
+			},
+		});
+		expect(filtered.total).toBe(45);
+		expect(filtered.filteredTotal).toBe(35);
+		expect(filtered.pages).toBe(2);
+		expect(filtered.rows).toHaveLength(30);
+		const second = searchHue(cafeIndex, "ca phe", {
+			include: (entry) => {
+				const id = Number(
+					String(entry.feature.properties?.id ?? "").split("/")[1],
+				);
+				return id < 135;
+			},
+			page: 2,
+		});
+		expect(second.filteredTotal).toBe(35);
+		expect(second.page).toBe(2);
+		expect(second.rows).toHaveLength(5);
+	});
+
 	test("reports nothing for an empty query", () => {
 		const page = searchHue(index, "   ");
 		expect(page.total).toBe(0);

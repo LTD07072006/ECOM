@@ -795,6 +795,47 @@
 	background: var(--lane-surface);
 }
 
+/* Mixed OpenLayers/WeMap panes must draw into the same usable canvas box: float
+   both control strips over the frame and drop the inner HueMap border/tools row
+   from layout so neither engine loses height to its chrome. */
+.study-compare-map .study-map .hue-map {
+	border: 0;
+	border-radius: 0;
+	min-block-size: 0;
+}
+
+.study-compare-map .study-map .hue-tools {
+	position: absolute;
+	inset-block-start: 0.5rem;
+	inset-inline: 0.5rem;
+	z-index: 2;
+	max-inline-size: calc(100% - 1rem);
+	border: 1px solid var(--lane-rule);
+	border-radius: 0.4rem;
+	background: rgb(255 255 255 / 92%);
+}
+
+.study-compare-map .ol-compare-toolbar {
+	position: absolute;
+	inset-block-start: 0.5rem;
+	inset-inline: 0.5rem;
+	z-index: 2;
+	flex-wrap: nowrap;
+	overflow-x: auto;
+	border: 1px solid var(--lane-rule);
+	border-radius: 0.4rem;
+	background: rgb(255 255 255 / 94%);
+}
+
+.study-compare-map .ol-compare-status {
+	position: absolute;
+	inset-block-start: 3.35rem;
+	inset-inline: 0.5rem;
+	z-index: 3;
+	border: 1px solid #f59e0b;
+	border-radius: 0.4rem;
+}
+
 .study-compare-placeholder {
 	display: grid;
 	place-items: center;

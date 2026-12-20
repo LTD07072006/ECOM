@@ -258,6 +258,8 @@ export type HueGroup = { role: HueRole; rows: HueRow[] };
 export type HueSearchPage = {
 	query: string;
 	total: number;
+	/** Rows remaining after an optional display filter (e.g. photo-only). */
+	filteredTotal: number;
 	/** 1-based, clamped to the last page; 1 while nothing matches. */
 	page: number;
 	/** 0 while nothing matches, so a pager can hide itself. */
@@ -520,6 +522,7 @@ export function searchHue(
 	const displayed = options.include
 		? rows.filter(({ entry }) => options.include?.(entry))
 		: rows;
+	const filteredTotal = displayed.length;
 	const pages = Math.ceil(displayed.length / pageSize);
 	const page =
 		pages === 0
@@ -529,6 +532,7 @@ export function searchHue(
 	return {
 		query,
 		total,
+		filteredTotal,
 		page,
 		pages,
 		pageSize,

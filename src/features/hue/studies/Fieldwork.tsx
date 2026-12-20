@@ -197,7 +197,7 @@ const copy = {
 			"Chưa tính tuyến: bảng dưới chỉ là khoảng cách thẳng giữa hai điểm.",
 		pinHeading: "Ghim thực địa & tinh chỉnh tọa độ",
 		pinHint:
-			"Kéo ghim ⌖ trên bản đồ Leaflet hoặc bấm bước mét để căn chính xác vị trí khảo sát thực tế.",
+			"Kéo ghim trên bản đồ hoặc dùng nút dịch theo mét để căn chính xác vị trí khảo sát thực tế.",
 		pinStep: "Bước dịch chuyển",
 		pinNorth: (m: number) => `↑ Bắc +${m} m`,
 		pinSouth: (m: number) => `↓ Nam −${m} m`,
@@ -411,7 +411,7 @@ const copy = {
 			"No route was requested: the table below is only the straight distance between two points.",
 		pinHeading: "Fieldwork pin & coordinate fine-tune",
 		pinHint:
-			"Drag the ⌖ pin on the Leaflet map or nudge by metres to lock in the exact survey spot.",
+			"Drag the pin on the map or use the metre nudge controls to lock in the exact survey spot.",
 		pinStep: "Nudge step",
 		pinNorth: (m: number) => `↑ N +${m} m`,
 		pinSouth: (m: number) => `↓ S −${m} m`,

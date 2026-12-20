@@ -232,9 +232,11 @@ describe("IMG-01 · Có ảnh filter changes only the displayed rows", () => {
 		expect(html.match(/role="option"/g) ?? []).toHaveLength(1);
 		expect(html).toContain("Ngọ Môn");
 		expect(html).not.toContain("Beta");
-		// Display-only: the result total/pages and source fixture stay the same.
-		expect(html).toContain("Tổng 2 kết quả");
+		// Display-only: the source fixture stays the same while the label separates
+		// filtered rows from the unfiltered total.
+		expect(html).toContain("1 kết quả có ảnh trong 2 kết quả");
 		expect(html).toContain("Trang 1/1 · 1 dòng");
+		expect(html).not.toContain("Tổng 2 kết quả");
 		expect(fixture.pois?.features).toHaveLength(2);
 	});
 
@@ -249,7 +251,9 @@ describe("IMG-01 · Có ảnh filter changes only the displayed rows", () => {
 			]),
 		});
 		expect(html).toContain("Ngọ Môn");
-		expect(html).toContain("Tổng 33 kết quả · Trang 1/1 · 1 dòng");
+		expect(html).toContain(
+			"1 kết quả có ảnh trong 33 kết quả · Trang 1/1 · 1 dòng",
+		);
 		expect(renderSearch(true, "vi", { pois: collection(plain) })).not.toContain(
 			'role="listbox"',
 		);
@@ -263,6 +267,10 @@ describe("IMG-01 · Có ảnh filter changes only the displayed rows", () => {
 		expect(filtered).toMatch(
 			/<button[^>]*aria-pressed="true"[^>]*>With photo</,
 		);
+		expect(filtered).toContain(
+			"1 results with photo out of 2 results · Page 1/1 · 1 rows",
+		);
+		expect(filtered).not.toContain("2 results in total");
 	});
 
 	test("a failed photo resolution removes the image in favour of the named icon", () => {

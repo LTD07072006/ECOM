@@ -57,6 +57,14 @@ const vi = {
 	photoIconLabel: (name: string) => `Biểu tượng: ${name}`,
 	total: (shown: string, total: string, page: string, pages: string) =>
 		`Tổng ${total} kết quả · Trang ${page}/${pages} · ${shown} dòng`,
+	photoTotal: (
+		shown: string,
+		filtered: string,
+		total: string,
+		page: string,
+		pages: string,
+	) =>
+		`${filtered} kết quả có ảnh trong ${total} kết quả · Trang ${page}/${pages} · ${shown} dòng`,
 	roles: {
 		wards: "Địa bàn",
 		roads: "Tuyến đường",
@@ -122,6 +130,14 @@ const en: typeof vi = {
 	photoIconLabel: (name: string) => `Icon: ${name}`,
 	total: (shown: string, total: string, page: string, pages: string) =>
 		`${total} results in total · Page ${page}/${pages} · ${shown} rows`,
+	photoTotal: (
+		shown: string,
+		filtered: string,
+		total: string,
+		page: string,
+		pages: string,
+	) =>
+		`${filtered} results with photo out of ${total} results · Page ${page}/${pages} · ${shown} rows`,
 	roles: {
 		wards: "Wards",
 		roads: "Routes",
@@ -866,12 +882,20 @@ export function HueSearch({
 				) : null}
 				<p className="hue-search-status" id="hue-search-status" role="status">
 					{visibleRows.length > 0
-						? t.total(
-								number.format(result.rows.length),
-								number.format(result.total),
-								number.format(result.page),
-								number.format(result.pages),
-							)
+						? photoOnly
+							? t.photoTotal(
+									number.format(result.rows.length),
+									number.format(result.filteredTotal),
+									number.format(result.total),
+									number.format(result.page),
+									number.format(result.pages),
+								)
+							: t.total(
+									number.format(result.rows.length),
+									number.format(result.total),
+									number.format(result.page),
+									number.format(result.pages),
+								)
 						: jump
 							? jump.inside
 								? t.jumpReady

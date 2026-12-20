@@ -154,6 +154,29 @@ describe("GET /api/hue/isochrone + valhalla-hue engine", () => {
 		expect(walk10).toBeGreaterThan(0);
 	});
 
+	test("overlapping catchment fills stay light while edges remain distinct", () => {
+		const fallback = buildFallbackIsochrones({
+			origin: HUE_CENTER,
+			costing: "auto",
+			contours: [5, 10, 15],
+		});
+		const opacities = fallback.geojson.features.map(
+			(feature) => feature.properties.fillOpacity,
+		);
+		expect(opacities.every((value) => value > 0 && value <= 0.1)).toBe(true);
+		expect(
+			new Set(fallback.geojson.features.map((f) => f.properties.color)).size,
+		).toBe(3);
+		// Innermost composite stays below a third opacity instead of hiding lanes.
+		const stacked =
+			1 -
+			fallback.geojson.features.reduce(
+				(clear, feature) => clear * (1 - feature.properties.fillOpacity),
+				1,
+			);
+		expect(stacked).toBeLessThan(0.25);
+	});
+
 	test("falls back cleanly when configured Valhalla fails or times out", async () => {
 		const failingFetch = (async () => {
 			throw new Error("ECONNREFUSED");
