@@ -146,12 +146,6 @@ function SightPopup({
 
 	return (
 		<>
-			<div
-				className={styles.backdrop}
-				onClick={onClose}
-				role="presentation"
-				aria-hidden="true"
-			/>
 			<section
 				className={styles.popup}
 				role="dialog"

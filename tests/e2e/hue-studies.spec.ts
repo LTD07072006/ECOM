@@ -481,6 +481,18 @@ test("Huế heritage stays usable on a narrow phone without overlap or horizonta
 	await chooseSightFromSearch(page, "ngo mon", /Ngọ Môn/);
 	const dialog = page.getByRole("dialog");
 	await expect(dialog).toBeVisible();
+	const marker = page.locator('[data-sight-id="ngo-mon"][aria-pressed="true"]');
+	await expect(marker).toBeVisible();
+	await expect
+		.poll(async () => {
+			const pin = await marker.boundingBox();
+			const card = await dialog.boundingBox();
+			return Boolean(pin && card && pin.y + pin.height <= card.y);
+		})
+		.toBe(true);
+	await source.click();
+	await expect(dialog).toBeVisible();
+	await source.click();
 	await expect(dialog.getByRole("button", { name: /Đóng/ })).toBeVisible();
 	await dialog.getByRole("button", { name: /Đóng/ }).click();
 	await expect(dialog).toHaveCount(0);

@@ -308,7 +308,7 @@
 
 .controls {
 	position: absolute;
-	inset-block-end: calc(3rem + env(safe-area-inset-bottom));
+	inset-block-end: calc(4.5rem + env(safe-area-inset-bottom));
 	inset-inline-start: max(0.5rem, env(safe-area-inset-left));
 	z-index: 11;
 	display: flex;
@@ -317,21 +317,13 @@
 	max-inline-size: calc(100% - 1rem);
 }
 
-.backdrop {
-	position: absolute;
-	inset: 0;
-	z-index: 18;
-	background: transparent;
-}
-
 .popup {
 	position: absolute;
-	inset-inline-start: 50%;
-	inset-block-end: calc(0.75rem + env(safe-area-inset-bottom));
+	inset-inline-start: 0.75rem;
+	inset-block-end: calc(5.5rem + env(safe-area-inset-bottom));
 	z-index: 19;
-	transform: translateX(-50%);
-	inline-size: min(24rem, calc(100% - 1rem));
-	max-block-size: calc(100% - 4rem);
+	inline-size: min(24rem, 44%);
+	max-block-size: calc(100% - 10rem);
 	overflow-y: auto;
 	border: 1px solid var(--lane-rule-strong);
 	border-radius: var(--radius-panel);
@@ -523,7 +515,7 @@
 		transform: none;
 		inline-size: auto;
 		inset-block-end: calc(0.5rem + env(safe-area-inset-bottom));
-		max-block-size: calc(100% - 4.5rem);
+		max-block-size: calc(50% - 2.5rem);
 	}
 
 	.stage[data-popup="true"] .controls {
@@ -531,9 +523,22 @@
 	}
 }
 
-@media (max-width: 64rem) {
-	.stage[data-popup="true"] .controls {
+@media (max-width: 48rem) {
+	.popupMedia {
+		block-size: 4.25rem;
+	}
+	.popupBody {
+		gap: 0.3rem;
+		padding: 0.5rem;
+	}
+	.copyStatus:empty {
 		display: none;
+	}
+	.close {
+		position: sticky;
+		float: right;
+		margin-right: 0.4rem;
+		margin-bottom: calc(-1 * var(--control-major));
 	}
 }
 

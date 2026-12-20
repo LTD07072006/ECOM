@@ -272,11 +272,13 @@ export function SiteHeader() {
 								<span>{locale === "vi" ? "Trợ lý AI" : "AI Assistant"}</span>
 							</button>
 						)}
-						<InquiryDialog
-							geographyIds={[]}
-							trigger={t("nav.requestSupport")}
-							triggerClassName="btn btn-cta"
-						/>
+						{!isHeritage && (
+							<InquiryDialog
+								geographyIds={[]}
+								trigger={t("nav.requestSupport")}
+								triggerClassName="btn btn-cta"
+							/>
+						)}
 					</div>
 				</div>
 				{pendingHref && (
