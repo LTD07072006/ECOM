@@ -3,6 +3,7 @@
 import "../../app/styles/hue-coordinates.css";
 import "../../app/styles/hue-search.css";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import type { Locale } from "../../lib/i18n/locale";
 import { useLocale } from "../../lib/i18n/provider";
 import {
 	formatDms,
@@ -24,6 +25,7 @@ import {
 	searchResultSight,
 	searchRowGlyph,
 } from "./hue-quick-filters";
+import { placePhoto, placePhotoAlt, placePhotoSrc } from "./IndustryArt";
 import type { Data, Layer, Selection } from "./model";
 import {
 	type Coordinates,
@@ -50,6 +52,9 @@ const vi = {
 	hint: "Tìm theo tên, mã hành chính, loại hình, địa chỉ hoặc tọa độ (DD, DMS, UTM 48N, WGS84).",
 	chipsLabel: "Lọc nhanh trên bản đồ",
 	resultsLabel: "Kết quả tìm kiếm",
+	photoOnly: "Có ảnh",
+	photoFilterLabel: "Lọc kết quả theo ảnh",
+	photoIconLabel: (name: string) => `Biểu tượng: ${name}`,
 	total: (shown: string, total: string, page: string, pages: string) =>
 		`Tổng ${total} kết quả · Trang ${page}/${pages} · ${shown} dòng`,
 	roles: {
@@ -112,6 +117,9 @@ const en: typeof vi = {
 	hint: "Search by name, administrative code, class, address or coordinate (DD, DMS, UTM 48N, WGS84).",
 	chipsLabel: "Quick filters on the map",
 	resultsLabel: "Search results",
+	photoOnly: "With photo",
+	photoFilterLabel: "Filter results by photo",
+	photoIconLabel: (name: string) => `Icon: ${name}`,
 	total: (shown: string, total: string, page: string, pages: string) =>
 		`${total} results in total · Page ${page}/${pages} · ${shown} rows`,
 	roles: {
@@ -169,12 +177,33 @@ const en: typeof vi = {
 
 const copy: Record<"vi" | "en", typeof vi> = { vi, en };
 
+/** Exact-id photo for one result row, or null once it failed to load. */
+export function photoForResult(
+	entry: Pick<HueEntry, "key" | "feature">,
+	locale: Locale,
+	failed: ReadonlySet<string> = new Set(),
+): { src: string; alt: string } | null {
+	if (failed.has(entry.key)) return null;
+	const photo = placePhoto(entry.feature);
+	if (!photo) return null;
+	return {
+		src: placePhotoSrc(photo),
+		alt: placePhotoAlt(
+			photo,
+			String(entry.feature.properties?.name ?? ""),
+			locale,
+		),
+	};
+}
+
 export type HueSearchProps = {
 	data: Data;
 	visible: Record<Layer, boolean>;
 	onSelect: (selection: Selection) => void;
 	/** Seeds the box for a deep link, or for a test that renders one page. */
 	initialQuery?: string;
+	/** Seeds the display-only photo filter so one page can be rendered in tests. */
+	initialPhotoOnly?: boolean;
 	/**
 	 * The chip the page is filtering the map by. Pass `onFilter` to let the box
 	 * own the press; both are optional so a page without a map still searches.
@@ -211,6 +240,7 @@ export function HueSearch({
 	visible,
 	onSelect,
 	initialQuery,
+	initialPhotoOnly = false,
 	filter,
 	onFilter,
 	showChips = true,
@@ -229,6 +259,18 @@ export function HueSearch({
 	const [query, setQuery] = useState(initialQuery ?? "");
 	const [page, setPage] = useState(1);
 	const [active, setActive] = useState(-1);
+	const [photoOnly, setPhotoOnly] = useState(initialPhotoOnly);
+	const [failedPhotos, setFailedPhotos] = useState<ReadonlySet<string>>(
+		() => new Set(),
+	);
+	const markPhotoFailed = useCallback((key: string) => {
+		setFailedPhotos((current) => {
+			if (current.has(key)) return current;
+			const next = new Set(current);
+			next.add(key);
+			return next;
+		});
+	}, []);
 	/** Uncontrolled fallback, so a page that does not own the map still filters. */
 	const [ownChip, setOwnChip] = useState<QuickFilterId | null>(null);
 	const chip = onFilter ? (filter ?? null) : ownChip;
@@ -353,6 +395,29 @@ export function HueSearch({
 				scope: chip ? (chip === "companies" ? "companies" : "pois") : scope,
 			}),
 		[index, query, page, scope, chip],
+	);
+	const hasResultPhoto = useCallback(
+		(entry: HueEntry) => photoForResult(entry, locale, failedPhotos) !== null,
+		[failedPhotos, locale],
+	);
+	const visibleRows = useMemo(
+		() =>
+			photoOnly
+				? result.rows.filter((row) => hasResultPhoto(row.entry))
+				: result.rows,
+		[photoOnly, result.rows, hasResultPhoto],
+	);
+	const displayGroups = useMemo(
+		() =>
+			photoOnly
+				? result.groups
+						.map((group) => ({
+							...group,
+							rows: group.rows.filter((row) => hasResultPhoto(row.entry)),
+						}))
+						.filter((group) => group.rows.length > 0)
+				: result.groups,
+		[photoOnly, result.groups, hasResultPhoto],
 	);
 
 	useEffect(() => {
@@ -481,7 +546,7 @@ export function HueSearch({
 
 	const handleKeyDown = useCallback(
 		(event: React.KeyboardEvent<HTMLInputElement>) => {
-			const rows = result.rows;
+			const rows = visibleRows;
 			if (
 				(event.ctrlKey || event.metaKey) &&
 				event.key.toLowerCase() === "c" &&
@@ -545,6 +610,7 @@ export function HueSearch({
 			query,
 			result,
 			scope,
+			visibleRows,
 		],
 	);
 
@@ -575,18 +641,18 @@ export function HueSearch({
 						type="search"
 						autoComplete="off"
 						role="combobox"
-						aria-expanded={expanded && Boolean(result.rows.length || jump)}
+						aria-expanded={expanded && Boolean(visibleRows.length || jump)}
 						onFocus={(event) =>
 							setExpanded(!event.currentTarget.dataset.returningFocus)
 						}
 						onClick={() => setExpanded(true)}
 						aria-controls={
-							result.rows.length ? "hue-search-results" : undefined
+							visibleRows.length ? "hue-search-results" : undefined
 						}
 						aria-autocomplete="list"
 						aria-describedby="hue-search-status"
 						aria-activedescendant={
-							result.rows[active] ? `hue-result-${active}` : undefined
+							visibleRows[active] ? `hue-result-${active}` : undefined
 						}
 						placeholder={t.placeholder}
 						value={query}
@@ -838,6 +904,25 @@ export function HueSearch({
 									? t.noResults
 									: t.idle}
 				</p>
+				{result.total > 0 ? (
+					<div
+						className="hue-search-scope hue-search-photo-filter"
+						role="group"
+						data-photo-filter="true"
+						aria-label={t.photoFilterLabel}
+					>
+						<button
+							type="button"
+							aria-pressed={photoOnly}
+							onClick={() => {
+								setPhotoOnly((value) => !value);
+								setActive(-1);
+							}}
+						>
+							{t.photoOnly}
+						</button>
+					</div>
+				) : null}
 				{chip ? null : (
 					<div
 						className="hue-search-scope"
@@ -879,7 +964,7 @@ export function HueSearch({
 						role="listbox"
 						aria-label={t.resultsLabel}
 					>
-						{result.groups.map((group) => (
+						{displayGroups.map((group) => (
 							<div
 								key={group.rows[0].entry.key}
 								role="group"
@@ -895,8 +980,8 @@ export function HueSearch({
 									)}
 								</p>
 								{group.rows.map((row) => {
-									const position = result.rows.indexOf(row);
-									const sight = searchResultSight(row.entry);
+									const position = visibleRows.indexOf(row);
+									const photo = photoForResult(row.entry, locale, failedPhotos);
 									const coords = rowCoordinates(row.entry);
 									return (
 										<button
@@ -909,19 +994,24 @@ export function HueSearch({
 											className={position === active ? "is-active" : undefined}
 											onClick={() => pick(row.entry)}
 										>
-											{sight ? (
+											{photo ? (
 												/* biome-ignore lint/performance/noImgElement: static local WebP thumbnail, no remote loader */
 												<img
 													className="hue-search-thumb"
-													src={sight.photo.file}
-													alt=""
+													src={photo.src}
+													alt={photo.alt}
 													width={36}
 													height={36}
 													loading="lazy"
 													decoding="async"
+													onError={() => markPhotoFailed(row.entry.key)}
 												/>
 											) : (
-												<span className="hue-search-icon" aria-hidden="true">
+												<span
+													className="hue-search-icon"
+													role="img"
+													aria-label={t.photoIconLabel(label(row.entry))}
+												>
 													{searchRowGlyph(row.entry)}
 												</span>
 											)}
