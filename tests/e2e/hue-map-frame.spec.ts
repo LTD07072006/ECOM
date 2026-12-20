@@ -20,6 +20,7 @@ const base = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000";
 
 const desktops = [
 	{ width: 1366, height: 768, frame: 675, canvas: 673 },
+	{ width: 1440, height: 900, frame: 807, canvas: 805 },
 	{ width: 1280, height: 720, frame: 627, canvas: 625 },
 ];
 
@@ -277,9 +278,9 @@ for (const size of desktops) {
 		await assertReadoutUsable(page, size, `${label} after source switch`);
 
 		// Fullscreen and back: the corner buttons still sit above the fold.
-		const fullscreen = page
-			.locator('.hue-tools button:has(span[aria-hidden="true"])')
-			.first();
+		const fullscreen = page.getByRole("button", {
+			name: /toàn màn hình|fullscreen/i,
+		});
 		await expect(fullscreen).toBeVisible();
 		await fullscreen.click();
 		await expect
