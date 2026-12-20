@@ -9,11 +9,9 @@ import {
 	createImperialBaseStyle,
 	IMPERIAL_2D_CAMERA,
 	IMPERIAL_3D_CAMERA,
-	IMPERIAL_HERITAGE_WARD_CODES,
 	IMPERIAL_HUE_PALETTE,
 	IMPERIAL_LAYER_IDS,
 	imperialBuildingExtrusionLayer,
-	imperialHeritageWardExtrusionLayer,
 	imperialLandmarkHaloLayers,
 } from "../../src/features/hue/engines/imperial-hue-style";
 import {
@@ -367,7 +365,7 @@ describe("imperial-hue-style palette and 3D extrusion config", () => {
 		expect(JSON.stringify(style)).not.toContain("/hue/fonts/");
 	});
 
-	test("builds 3D building extrusion, heritage ward relief, and real landmark halos", () => {
+	test("builds measured 3D building extrusion and real landmark halos without invented ward relief", () => {
 		const buildings = imperialBuildingExtrusionLayer();
 		expect(buildings.id).toBe(IMPERIAL_LAYER_IDS.buildingExtrusion);
 		expect(buildings.type).toBe("fill-extrusion");
@@ -380,11 +378,6 @@ describe("imperial-hue-style palette and 3D extrusion config", () => {
 
 		const hidden = imperialBuildingExtrusionLayer(undefined, false);
 		expect((hidden.layout as { visibility: string }).visibility).toBe("none");
-
-		const wards = imperialHeritageWardExtrusionLayer();
-		expect(wards.id).toBe(IMPERIAL_LAYER_IDS.heritageWardsExtrusion);
-		expect(wards.type).toBe("fill-extrusion");
-		expect(IMPERIAL_HERITAGE_WARD_CODES).toContain("19753");
 
 		const halos = imperialLandmarkHaloLayers();
 		expect(halos.map((l) => l.id)).toEqual([

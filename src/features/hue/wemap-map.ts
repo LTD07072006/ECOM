@@ -27,9 +27,15 @@ import {
 } from "./hue-map-icons";
 import { hueWardExtrusionFeatures } from "./hue-map-modes";
 import {
+	hueAtlasInkPalette,
+	hueCoDoPalette,
+	hueHuongGiangPalette,
+} from "./hue-map-palette";
+import {
 	applyLocalContextDisplayPolicy,
 	hueLocalContextLayerIds,
 	installLocalContext,
+	type LocalContextPolicyMapTarget,
 } from "./local-context";
 import {
 	featuredLandmarkIds,
@@ -139,7 +145,9 @@ export function wemapFillColorExpression(
 	return [
 		"coalesce",
 		["get", "fillColor"],
-		mode === "dark" ? "#334155" : wemapPopulationExpression(),
+		mode === "dark"
+			? hueAtlasInkPalette.wardFallback
+			: wemapPopulationExpression(),
 	];
 }
 
@@ -171,9 +179,17 @@ export function wemapWardLabelPaint(mode: HueMapMode): {
 	"text-color": string;
 	"text-halo-color": string;
 } {
-	return mode === "dark"
-		? { "text-color": "#e2e8f0", "text-halo-color": "#0f172a" }
-		: { "text-color": "#0f2f45", "text-halo-color": "#ffffff" };
+	if (mode === "dark")
+		return {
+			"text-color": hueAtlasInkPalette.wardLabel,
+			"text-halo-color": hueAtlasInkPalette.wardLabelHalo,
+		};
+	if (mode === "minimal")
+		return { "text-color": "#0f2f45", "text-halo-color": "#ffffff" };
+	return {
+		"text-color": hueHuongGiangPalette.wardLabel,
+		"text-halo-color": hueHuongGiangPalette.wardLabelHalo,
+	};
 }
 
 /**
@@ -196,12 +212,12 @@ export type WemapRoadInk = {
 export function wemapRoadInk(mode: HueMapMode): WemapRoadInk {
 	return mode === "dark"
 		? {
-				thoroughfare: "#64748b",
-				// Not the ward rim (#475569) and not the ward wash (#334155): a street has
-				// to be its own class against both.
-				street: "#3f4c61",
-				alley: "#7c3a5b",
-				casing: "#0b1220",
+				thoroughfare: hueAtlasInkPalette.road,
+				// Not the ward rim and not the ward wash: a street has to be its own
+				// class against both on the ink ground.
+				street: hueAtlasInkPalette.street,
+				alley: hueAtlasInkPalette.alley,
+				casing: hueAtlasInkPalette.roadCasing,
 			}
 		: {
 				thoroughfare: colors.roads,
@@ -222,12 +238,12 @@ export const hueDarkOverviewZoom = { from: 8, to: 11.5, core: 13 } as const;
 /** The overview tones, pinned so one reading of the dark map matches another. */
 export const hueDarkOverviewPaint = {
 	/** Lighter than the core rim `hueBasemapPalettes.dark.boundary`. */
-	wardLine: "#64748b",
+	wardLine: hueAtlasInkPalette.overviewWardLine,
 	wardLineWidth: 1.25,
-	cityLine: "#38bdf8",
+	cityLine: hueAtlasInkPalette.overviewCityLine,
 	cityLineOpacity: 0.7,
 	/** Between the casing and the rim: a street still reads as its own class. */
-	thoroughfare: "#475569",
+	thoroughfare: hueAtlasInkPalette.overviewThoroughfare,
 } as const;
 
 /** The overview tone across the band, then the core tone from z13 on. */
@@ -282,7 +298,7 @@ export function wemapWardLineWidth(mode: HueMapMode): WemapExpression {
 /** The city outline keeps a cool blue over the overview and its ink at the core. */
 export function wemapCityLineColor(mode: HueMapMode): string | WemapExpression {
 	return mode === "dark"
-		? overviewLadder(colors.city, hueDarkOverviewPaint.cityLine)
+		? overviewLadder(hueAtlasInkPalette.cityLine, hueDarkOverviewPaint.cityLine)
 		: colors.city;
 }
 
@@ -1014,8 +1030,8 @@ function roadLabel(source: string) {
 			"text-allow-overlap": false,
 		},
 		paint: {
-			"text-color": "#5a3a1c",
-			"text-halo-color": "#ffffff",
+			"text-color": hueHuongGiangPalette.street,
+			"text-halo-color": hueHuongGiangPalette.streetHalo,
 			"text-halo-width": 2,
 		},
 	};
@@ -2118,10 +2134,16 @@ export function applyHueDisplayPolicy(
 				policy.activeBasemap,
 				options.hasBasemapStyle ?? policy.activeBasemap !== "local",
 			);
-	applyLocalContextDisplayPolicy(map, policy, {
-		labelsOn,
-		surfaceFillsVisible,
-	});
+	// SAFETY: the SDK map exposes the three paint/layout mutators this
+	// structural policy target names.
+	applyLocalContextDisplayPolicy(
+		map as unknown as LocalContextPolicyMapTarget,
+		policy,
+		{
+			labelsOn,
+			surfaceFillsVisible,
+		},
+	);
 	applyPmtilesDisplayPolicy(map, policy, {
 		labelsOn,
 		surfaceFillsVisible,
@@ -4001,11 +4023,14 @@ export async function createWemapRenderer(
 			basemapKind,
 			basemapStyle !== null,
 		);
+		const heritageTheme =
+			options.heritageTheme === true && engine === "maplibre";
 		installLocalContext(map, basemapMode, {
 			geometry: engine === "maplibre",
 			displayPolicy: currentDisplayPolicy,
 			labelsOn,
 			surfaceFillsVisible: showLocalSurfaceFills,
+			heritageTheme,
 		});
 		if (engine === "maplibre" && !pmtilesFailed) {
 			try {
@@ -4040,22 +4065,11 @@ export async function createWemapRenderer(
 		map.setPaintProperty(
 			"hue-background",
 			"background-color",
-			options.heritageTheme && engine === "maplibre" && basemapMode === "light"
-				? "#f6ecd6"
+			heritageTheme
+				? hueCoDoPalette.paper
 				: hueBackdropColor(basemapMode, transparentBackdrop),
 		);
 		applyWardPaint();
-		if (
-			options.heritageTheme &&
-			engine === "maplibre" &&
-			basemapMode === "light" &&
-			map.getLayer(hueLocalContextLayerIds.water)
-		)
-			map.setPaintProperty(
-				hueLocalContextLayerIds.water,
-				"fill-color",
-				"#78b7b1",
-			);
 		for (const layer of plan.layers) {
 			// SAFETY: geometry-only layers of the proxied document are exactly the
 			// SDK's layer schema; the SDK keeps its types private.
@@ -4063,10 +4077,12 @@ export async function createWemapRenderer(
 			basemapLayers.push(layer.id);
 		}
 		// The second polygon index is only needed in 3D. Build it from the latest scope.
+		// Heritage 3D never draws invented ward volumes: only real building
+		// footprints with measured heights are extruded there.
 		const blocks = map.getSource(hueWardExtrusionSourceId);
-		if (basemapMode !== "3d" && blocks)
-			map.removeSource(hueWardExtrusionSourceId);
-		if (basemapMode === "3d" && !blocks) {
+		const showWardBlocks = basemapMode === "3d" && !heritageTheme;
+		if (!showWardBlocks && blocks) map.removeSource(hueWardExtrusionSourceId);
+		if (showWardBlocks && !blocks) {
 			// SAFETY: a local FeatureCollection satisfies the SDK's private GeoJSON source spec.
 			map.addSource(hueWardExtrusionSourceId, {
 				type: "geojson",
@@ -4075,6 +4091,7 @@ export async function createWemapRenderer(
 		}
 		const anchor = extrusionAnchor() ?? basemapAnchor;
 		for (const layer of plan.extrusions) {
+			if (heritageTheme && layer.id === "hue-wards-extrusion") continue;
 			// SAFETY: same extrusion spec the SDK draws through its structural
 			// overload; the layer ids are fixed by the plan.
 			map.addLayer(layer as unknown as WemapLayerSpec, anchor);
