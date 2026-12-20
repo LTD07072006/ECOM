@@ -117,6 +117,7 @@ export type WorkspaceCopy = {
 		customInOriginal: string;
 		temporaryLightOverride: string;
 		sources: Record<BasemapSource, { name: string; description: string }>;
+		unavailable: Record<BasemapSource, string>;
 	};
 	vietmapModes: {
 		groupLabel: string;
@@ -321,6 +322,11 @@ const vi: WorkspaceCopy = {
 				name: "Nền nội bộ",
 				description: "Ranh giới phường, xã và đường nội bộ (MapLibre)",
 			},
+		},
+		unavailable: {
+			vietmap: "Chưa cấu hình VIETMAP",
+			wemap: "Chưa cấu hình WeMap",
+			local: "Nền nội bộ không khả dụng",
 		},
 	},
 	vietmapModes: {
@@ -545,6 +551,11 @@ const en: WorkspaceCopy = {
 				name: "Local basemap",
 				description: "Built-in wards and street geometry (MapLibre)",
 			},
+		},
+		unavailable: {
+			vietmap: "VIETMAP is not configured",
+			wemap: "WeMap is not configured",
+			local: "Local basemap unavailable",
 		},
 	},
 	vietmapModes: {

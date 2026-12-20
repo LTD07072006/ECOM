@@ -184,7 +184,7 @@ describe("Huế basemap mode switcher", () => {
 });
 
 describe("Unified basemap source menu and VIETMAP purpose modes", () => {
-	test("lists ONLY usable sources and marks the active source with a checkmark", () => {
+	test("keeps the unavailable WeMap item disabled with a reason and marks the active source", () => {
 		const localOnly = renderMenu("vi", {
 			online: false,
 			vietmapAvailable: false,
@@ -197,7 +197,12 @@ describe("Unified basemap source menu and VIETMAP purpose modes", () => {
 		expect(localOnly).toContain('role="menu"');
 		expect(localOnly).toContain("Nền nội bộ");
 		expect(localOnly).toContain("✓");
-		expect(localOnly).not.toContain('data-source="wemap"');
+		const wemapItem = [...localOnly.matchAll(/<button\b[^>]*>/g)]
+			.map((match) => match[0])
+			.find((tag) => tag.includes('data-source="wemap"'));
+		expect(wemapItem).toBeDefined();
+		expect(wemapItem).toContain("disabled");
+		expect(localOnly).toContain("Chưa cấu hình WeMap");
 		expect(localOnly).not.toContain('data-source="vietmap"');
 
 		const allThree = renderMenu("en", {

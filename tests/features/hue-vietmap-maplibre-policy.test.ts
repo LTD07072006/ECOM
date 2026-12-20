@@ -56,7 +56,7 @@ type RecordedCall = { layerId: string; name: string; value: unknown };
 
 function createMockMap(extraLayerIds: string[] = []) {
 	const layers = new Map<string, Record<string, unknown>>();
-	const sources = new Map<string, unknown>();
+	const sources = new Map<string, Record<string, unknown>>();
 	const layout = new Map<string, Map<string, unknown>>();
 	const paint = new Map<string, Map<string, unknown>>();
 	const filters = new Map<string, unknown>();
@@ -103,7 +103,7 @@ function createMockMap(extraLayerIds: string[] = []) {
 			registerLayer(spec);
 		},
 		addSource(id: string, spec: unknown) {
-			sources.set(id, spec);
+			sources.set(id, spec as Record<string, unknown>);
 		},
 		getStyle() {
 			return { layers: [...layers.keys()].map((id) => ({ id })) };

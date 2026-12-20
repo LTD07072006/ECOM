@@ -128,7 +128,7 @@ import {
 } from "./wards";
 import {
 	computeFocusPadding,
-	hueInitialBasemap,
+	hueDefaultBasemap,
 	type WemapMap,
 	wemapBounds,
 	wemapCityBounds,
@@ -316,7 +316,7 @@ export function HueWorkspace({
 	const [map, setMap] = useState<WemapMap | null>(null);
 	const [mapEngine, setMapEngine] = useState<"wemap" | "maplibre">("maplibre");
 	const [activeBasemap, setActiveBasemap] = useState<BasemapSource>(() =>
-		hueInitialBasemap(onlineBasemap),
+		hueDefaultBasemap("map", onlineBasemap),
 	);
 	const [mapZoom, setMapZoom] = useState<number>(13.5);
 	const [overlayLabels, setOverlayLabels] = useState<boolean>(true);
@@ -521,6 +521,7 @@ export function HueWorkspace({
 		void loadSdk
 			.then((mod) => {
 				if (cancelled) return;
+				// SAFETY: both installed map libraries export Marker with the same constructor shape.
 				const sdk = mod as unknown as JumpPinMarkerSdk;
 				jumpPinMap.current = map;
 				jumpPinHandle.current = createDraggableJumpPin(

@@ -529,6 +529,21 @@ export function hueInitialBasemap(online: boolean): Basemap {
 	return online ? "wemap" : "local";
 }
 
+export type HueDefaultPage = "map" | "atlas" | "customers";
+
+/**
+ * §3.1: the page's own starting source, kept apart from whether WeMap is
+ * available. Only the map and Atlas open on WeMap when the server has a token;
+ * Customers and the other optional pages always open on their original engine
+ * and treat WeMap as a deliberate in-page choice.
+ */
+export function hueDefaultBasemap(
+	page: HueDefaultPage,
+	online: boolean,
+): Basemap {
+	return (page === "map" || page === "atlas") && online ? "wemap" : "local";
+}
+
 /**
  * §5.1: where the canvas goes when the WeMap SDK cannot draw — an import or load
  * failure, a missing token, a dead proxy. The general page hands it to the local
@@ -1904,10 +1919,13 @@ export function wemapCompanyPinFilterWithExclude(
 	return ["all", leaf, ["!=", ["get", "id"], id]];
 }
 
+/** A style layer or source spec as the policy reads it: presence and named keys. */
+export type HueDisplayPolicyMapValue = Record<string, unknown>;
+
 /** Minimal MapLibre-compatible target for `applyHueDisplayPolicy` (works with real maps & mocks). */
 export type HueDisplayPolicyMapTarget = {
-	getLayer?(id: string): unknown;
-	getSource?(id: string): unknown;
+	getLayer?(id: string): HueDisplayPolicyMapValue | null | undefined;
+	getSource?(id: string): HueDisplayPolicyMapValue | null | undefined;
 	getZoom?(): number;
 	hasImage?(id: string): boolean;
 	addImage?(
@@ -3148,7 +3166,13 @@ export type WemapCamera = {
 };
 
 async function loadSdk(engine: MapEngine): Promise<WemapModule> {
-	if (engine === "wemap") return import("wemap-gl-js/esm");
+	if (engine === "wemap") {
+		const [sdk] = await Promise.all([
+			import("wemap-gl-js/esm"),
+			import("./hue-wemap-css"),
+		]);
+		return sdk;
+	}
 	const [sdk] = await Promise.all([
 		import("maplibre-gl"),
 		import("./hue-maplibre-css"),
@@ -3308,16 +3332,31 @@ export type WemapRenderer = {
 
 const loadTimeoutMs = 10_000;
 
-function waitForLoad(map: WemapMap): Promise<void> {
+function waitForLoad(
+	map: WemapMap,
+	options: { cancelled?: () => boolean; signal?: AbortSignal } = {},
+): Promise<void> {
 	return new Promise((resolve, reject) => {
+		const settle = (error?: Error) => {
+			clearTimeout(timer);
+			map.off("load", onLoad);
+			options.signal?.removeEventListener("abort", onAbort);
+			if (error) reject(error);
+			else resolve();
+		};
+		const onLoad = () =>
+			options.cancelled?.() ? settle(new Error("Map unmounted")) : settle();
+		const onAbort = () => settle(new Error("Map unmounted"));
 		const timer = setTimeout(
-			() => reject(new Error("The map took too long to start")),
+			() => settle(new Error("The map took too long to start")),
 			loadTimeoutMs,
 		);
-		map.on("load", () => {
-			clearTimeout(timer);
-			resolve();
-		});
+		map.on("load", onLoad);
+		if (options.signal?.aborted) {
+			settle(new Error("Map unmounted"));
+			return;
+		}
+		options.signal?.addEventListener("abort", onAbort, { once: true });
 	});
 }
 
@@ -3348,6 +3387,8 @@ export async function createWemapRenderer(
 		initialCamera?: WemapCamera;
 		initialDisplayPolicy?: HueDisplayPolicyResult;
 		heritageTheme?: boolean;
+		/** Aborts a slow chunk or load so a superseded renderer never mounts. */
+		signal?: AbortSignal;
 	},
 ): Promise<WemapRenderer> {
 	const engine = options.engine ?? "wemap";
@@ -3358,15 +3399,23 @@ export async function createWemapRenderer(
 		...wemapMapOptions(engine),
 	} as unknown as WemapMapOptions;
 	const sdk = await loadSdk(engine);
-	if (options.cancelled()) throw new Error("Map unmounted");
+	if (options.cancelled() || options.signal?.aborted)
+		throw new Error("Map unmounted");
 	let map: WemapMap;
 	try {
 		map = new sdk.Map(mapOptions);
 	} catch {
 		throw new WemapUnsupportedError();
 	}
+	if (options.cancelled() || options.signal?.aborted) {
+		map.remove();
+		throw new Error("Map unmounted");
+	}
 	try {
-		await waitForLoad(map);
+		await waitForLoad(map, {
+			cancelled: options.cancelled,
+			signal: options.signal,
+		});
 	} catch (error) {
 		map.remove();
 		throw error;
@@ -3394,15 +3443,18 @@ export async function createWemapRenderer(
 	// first frame already carries industry pins and nothing asks a server.
 	registerMapIcons(map);
 	// Also register §4.2 standardized circular SVG icons (idempotent, DOM-guarded).
+	// SAFETY: both engines implement the image target methods registerHueMapIconsSafe calls.
 	void registerHueMapIconsSafe(map as unknown as HueSvgImageTarget);
 	let reapplyPolicyOnStyleLoad: (() => void) | null = null;
 	const onStyleLoad = () => {
+		// SAFETY: same canvas instance as above; style.load only rebinds icon images.
 		void registerHueMapIconsSafe(map as unknown as HueSvgImageTarget);
 		reapplyPolicyOnStyleLoad?.();
 	};
 	const onStyleImageMissing = (event: unknown) => {
 		const id = (event as { id?: string } | null)?.id;
 		if (typeof id === "string" && id.startsWith("hue-icon-")) {
+			// SAFETY: same canvas instance as above; missing icon re-registration.
 			void registerHueMapIconsSafe(map as unknown as HueSvgImageTarget);
 		}
 	};
@@ -3455,6 +3507,7 @@ export async function createWemapRenderer(
 		// matching types private inside its bundled declaration file.
 		map.addLayer(layer as unknown as WemapLayerSpec);
 	}
+	// SAFETY: house-number spec follows the same layer schema as wemapLayers().
 	map.addLayer(
 		hueHouseNumberLayerSpec(
 			"light",
@@ -3959,6 +4012,7 @@ export async function createWemapRenderer(
 			const layer = map.getLayer(id) as { type?: string } | undefined;
 			return layer?.type === "raster";
 		});
+		// SAFETY: both engines expose the subset of map methods HueDisplayPolicyMapTarget names.
 		applyHueDisplayPolicy(
 			map as unknown as HueDisplayPolicyMapTarget,
 			currentDisplayPolicy,

@@ -216,10 +216,21 @@ export function UnifiedBasemapMenu({
 	const triggerRef = useRef<HTMLButtonElement>(null);
 	const menuId = useId();
 
-	const usableSources: BasemapSource[] = [];
-	if (vietmapAvailable) usableSources.push("vietmap");
-	if (online) usableSources.push("wemap");
-	if (localAvailable) usableSources.push("local");
+	const availableSources: Record<BasemapSource, boolean> = {
+		vietmap: vietmapAvailable,
+		wemap: online,
+		local: localAvailable,
+	};
+	/**
+	 * WeMap is offered everywhere as an explicit choice, so its item stays in
+	 * the menu when the server has no token and says why it is disabled. VIETMAP
+	 * is only listed where the route offers it; local is always the fallback.
+	 */
+	const menuSources: BasemapSource[] = [
+		...(vietmapAvailable ? (["vietmap"] as const) : []),
+		"wemap",
+		...(localAvailable ? (["local"] as const) : []),
+	];
 
 	const effectiveSource: BasemapSource = activeSource ?? basemap;
 	const isFallback =
@@ -329,21 +340,33 @@ export function UnifiedBasemapMenu({
 					hidden={!open}
 					onKeyDown={handleMenuKeyDown}
 				>
-					{usableSources.map((source) => {
+					{menuSources.map((source) => {
 						const info = menuCopy.sources[source];
-						const isActive = source === effectiveSource;
+						const available = availableSources[source];
+						const isActive = available && source === effectiveSource;
 						const showLoading =
-							loading && (source === basemap || source === effectiveSource);
-						const showItemFallback = isFallback && source === effectiveSource;
+							available &&
+							loading &&
+							(source === basemap || source === effectiveSource);
+						const showItemFallback =
+							available && isFallback && source === effectiveSource;
 						return (
 							<button
 								key={source}
 								type="button"
 								role="menuitemradio"
 								aria-checked={isActive}
+								aria-disabled={available ? undefined : true}
+								disabled={!available}
 								data-source={source}
-								className="hue-basemap-menu-item"
+								data-unavailable={available ? undefined : "true"}
+								className={
+									available
+										? "hue-basemap-menu-item"
+										: "hue-basemap-menu-item is-unavailable"
+								}
 								onClick={() => {
+									if (!available) return;
 									onChange(source);
 									setOpen(false);
 								}}
@@ -363,6 +386,11 @@ export function UnifiedBasemapMenu({
 									<span className="hue-basemap-menu-desc">
 										{info.description}
 									</span>
+									{!available ? (
+										<span className="hue-basemap-menu-status is-unavailable">
+											{menuCopy.unavailable[source]}
+										</span>
+									) : null}
 									{showLoading ? (
 										<span className="hue-basemap-menu-status">
 											{menuCopy.loading}

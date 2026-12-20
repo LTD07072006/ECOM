@@ -15,11 +15,12 @@ import {
 } from "../engines/openfreemap-style";
 import { syncIsochroneLayers } from "../engines/valhalla-hue";
 import { HueMap, type HueMapStatus } from "../HueMap";
+import type { BasemapSource } from "../hue-display-policy";
 import { radiusCircle, setToolCollection } from "../map-tools";
-import type { Data, Layer, MapEngine, MapProps } from "../model";
+import type { Basemap, Data, Layer, MapEngine, MapProps } from "../model";
 import { type Coordinates, namedMapPoints, pointProperties } from "../points";
 import { streetZoom } from "../roads";
-import type { WemapMap } from "../wemap-map";
+import type { HueBasemapKind, WemapMap } from "../wemap-map";
 
 export type StudyStylePreset = "default" | "openfreemap" | "imperial";
 export type StudyStyleStatus =
@@ -51,6 +52,19 @@ type Props = Partial<Omit<MapProps, "visible">> & {
 	fallbackHref?: string;
 	/** Optional label for the WebGL fallback jump link. */
 	fallbackLabel?: string;
+	/** Page default source when the caller owns the starting basemap. */
+	initialBasemap?: Basemap;
+	/**
+	 * Controlled engine for a pane that owns its own map-source switcher
+	 * (Compare). When omitted, StudyMap/HueMap keep their own source menu.
+	 */
+	requestedEngine?: MapEngine;
+	/** Reports that the controlled engine could not start or fell back. */
+	onEngineFailure?: () => void;
+	/** Uses the unified source menu instead of the legacy single toggle. */
+	unifiedBasemapMenu?: boolean;
+	/** Reports the basemap actually drawing, after fallback or a switch. */
+	onActiveBasemapChange?: (source: BasemapSource) => void;
 };
 
 /**
@@ -114,6 +128,12 @@ export const StudyMap = memo(function StudyMap({
 	onStyleStatusChange,
 	fallbackHref,
 	fallbackLabel,
+	onlineBasemap = false,
+	initialBasemap,
+	requestedEngine,
+	onEngineFailure,
+	unifiedBasemapMenu = false,
+	onActiveBasemapChange,
 	/**
 	 * A study page keeps the real WeMap SDK when the server has a token and
 	 * hands its canvas to the local MapLibre engine for the basemap switch or a
@@ -129,8 +149,69 @@ export const StudyMap = memo(function StudyMap({
 	const [engine, setEngine] = useState<MapEngine>("wemap");
 	const [mapStatus, setMapStatus] = useState<HueMapStatus>("loading");
 	const [openFreeMapActive, setOpenFreeMapActive] = useState(false);
-	const handlers = useRef({ onPick, onMovePin, onStyleStatusChange });
-	handlers.current = { onPick, onMovePin, onStyleStatusChange };
+	const openFreeMapSeq = useRef(0);
+	/** Synchronous live canvas/engine, so a slow style cannot install on a removed map. */
+	const liveMapRef = useRef<WemapMap | null>(null);
+	const liveEngineRef = useRef<MapEngine | null>(null);
+	const requestedEngineRef = useRef(requestedEngine);
+	const handlers = useRef({
+		onPick,
+		onMovePin,
+		onStyleStatusChange,
+		onEngineFailure,
+		onActiveBasemapChange,
+	});
+	handlers.current = {
+		onPick,
+		onMovePin,
+		onStyleStatusChange,
+		onEngineFailure,
+		onActiveBasemapChange,
+	};
+	requestedEngineRef.current = requestedEngine;
+	/**
+	 * A requested engine is availability-checked here: WeMap with no server
+	 * configuration never gets a child canvas and never loads the SDK. The
+	 * parent hears about it through onEngineFailure and keeps its own control.
+	 */
+	const controlledBasemap: HueBasemapKind | undefined =
+		requestedEngine === undefined
+			? undefined
+			: requestedEngine === "wemap" && onlineBasemap
+				? "wemap"
+				: "local";
+	const handleBasemapFailure = useCallback((source: "wemap" | "vietmap") => {
+		if (source === "wemap" && requestedEngineRef.current === "wemap") {
+			handlers.current.onEngineFailure?.();
+		}
+	}, []);
+	const handleActiveBasemap = useCallback((source: BasemapSource) => {
+		handlers.current.onActiveBasemapChange?.(source);
+	}, []);
+	const noTokenKey =
+		requestedEngine === "wemap" && !onlineBasemap ? "wemap:no-token" : null;
+	const noTokenNotified = useRef<string | null>(null);
+	useEffect(() => {
+		if (!noTokenKey) {
+			noTokenNotified.current = null;
+			return;
+		}
+		if (noTokenNotified.current === noTokenKey) return;
+		noTokenNotified.current = noTokenKey;
+		handlers.current.onEngineFailure?.();
+	}, [noTokenKey]);
+	const lastMapStatus = useRef<HueMapStatus>("loading");
+	useEffect(() => {
+		const previous = lastMapStatus.current;
+		lastMapStatus.current = mapStatus;
+		if (!requestedEngine) return;
+		if (
+			(mapStatus === "error" || mapStatus === "unsupported") &&
+			previous !== mapStatus
+		) {
+			handlers.current.onEngineFailure?.();
+		}
+	}, [mapStatus, requestedEngine]);
 	const handleStatusChange = useCallback(
 		(next: HueMapStatus) => {
 			setMapStatus(next);
@@ -175,23 +256,35 @@ export const StudyMap = memo(function StudyMap({
 		syncIsochroneLayers(map, isochroneGeoJson);
 	}, [map, isochroneGeoJson]);
 	useEffect(() => {
+		const seq = ++openFreeMapSeq.current;
 		if (!map || engine !== "maplibre" || stylePreset !== "openfreemap") {
 			setOpenFreeMapActive(false);
 			return;
 		}
 		let active = true;
 		let teardown: (() => void) | null = null;
+		let fellBack = false;
 		const abort = new AbortController();
 		handlers.current.onStyleStatusChange?.("loading");
+		const stillLive = () =>
+			active &&
+			seq === openFreeMapSeq.current &&
+			liveMapRef.current === map &&
+			liveEngineRef.current === "maplibre";
 		void loadOpenFreeMapStyle({ signal: abort.signal }).then((loaded) => {
-			if (!active) return;
+			if (!stillLive()) return;
 			if (loaded.status === "openfreemap") {
-				teardown = installOpenFreeMapBasemap(map, loaded, () => {
-					if (active) {
-						setOpenFreeMapActive(false);
-						handlers.current.onStyleStatusChange?.("fallback");
-					}
+				const cleanup = installOpenFreeMapBasemap(map, loaded, () => {
+					if (!stillLive()) return;
+					fellBack = true;
+					setOpenFreeMapActive(false);
+					handlers.current.onStyleStatusChange?.("fallback");
 				});
+				if (!stillLive() || fellBack) {
+					cleanup();
+					return;
+				}
+				teardown = cleanup;
 				setOpenFreeMapActive(true);
 				handlers.current.onStyleStatusChange?.("openfreemap");
 			} else {
@@ -200,6 +293,7 @@ export const StudyMap = memo(function StudyMap({
 			}
 		});
 		return () => {
+			openFreeMapSeq.current += 1;
 			active = false;
 			abort.abort();
 			teardown?.();
@@ -279,7 +373,13 @@ export const StudyMap = memo(function StudyMap({
 		});
 		return () => {
 			closed = true;
-			for (const pin of markers) pin.remove();
+			for (const pin of markers) {
+				try {
+					pin.remove();
+				} catch {
+					// The canvas may already be torn down during a rapid engine switch.
+				}
+			}
 		};
 	}, [map, engine, centers, radiusKm, draggable, pinOffset]);
 	const display = useMemo(() => {
@@ -306,8 +406,15 @@ export const StudyMap = memo(function StudyMap({
 		>
 			<HueMap
 				{...props}
+				onlineBasemap={onlineBasemap}
 				hybrid={hybrid}
 				study
+				initialBasemap={initialBasemap}
+				requestedBasemap={controlledBasemap}
+				hideBasemapControls={requestedEngine !== undefined}
+				unifiedBasemapMenu={unifiedBasemapMenu}
+				onBasemapFailure={handleBasemapFailure}
+				onActiveBasemapChange={handleActiveBasemap}
 				onStatusChange={handleStatusChange}
 				fallbackHref={fallbackHref}
 				fallbackLabel={fallbackLabel}
@@ -328,6 +435,8 @@ export const StudyMap = memo(function StudyMap({
 				selection={selection}
 				onSelect={onSelect}
 				onMapReady={(m, drew) => {
+					liveMapRef.current = m;
+					liveEngineRef.current = m ? (drew ?? null) : null;
 					if (drew) setEngine(drew);
 					setMap(m);
 					onMapReady?.(m);
