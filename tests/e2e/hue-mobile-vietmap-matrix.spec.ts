@@ -148,12 +148,20 @@ test.describe("P1.1 · mobile VIETMAP HUD overlap matrix", () => {
 					await expect(button).toHaveAttribute("aria-checked", "true");
 					const box = await search.boundingBox();
 					if (!box) throw new Error("Search hidden after VIETMAP mode change");
+					const boxes = [box];
 					for (const control of await page
 						.locator(".hue-vietmap-purpose-btn, .hue-basemap-menu-trigger")
 						.all()) {
 						const rect = await control.boundingBox();
 						if (!rect) throw new Error("VIETMAP control hidden");
-						expect(rect.y + rect.height).toBeLessThanOrEqual(box.y);
+						for (const other of boxes)
+							expect(
+								rect.x + rect.width <= other.x ||
+									other.x + other.width <= rect.x ||
+									rect.y + rect.height <= other.y ||
+									other.y + other.height <= rect.y,
+							).toBe(true);
+						boxes.push(rect);
 					}
 				}
 				await search.click();

@@ -393,33 +393,13 @@ export function HueSearch({
 			searchHue(index, query, {
 				page,
 				scope: chip ? (chip === "companies" ? "companies" : "pois") : scope,
+				include: photoOnly
+					? (entry) => photoForResult(entry, locale, failedPhotos) !== null
+					: undefined,
 			}),
-		[index, query, page, scope, chip],
+		[index, query, page, scope, chip, photoOnly, locale, failedPhotos],
 	);
-	const hasResultPhoto = useCallback(
-		(entry: HueEntry) => photoForResult(entry, locale, failedPhotos) !== null,
-		[failedPhotos, locale],
-	);
-	const visibleRows = useMemo(
-		() =>
-			photoOnly
-				? result.rows.filter((row) => hasResultPhoto(row.entry))
-				: result.rows,
-		[photoOnly, result.rows, hasResultPhoto],
-	);
-	const displayGroups = useMemo(
-		() =>
-			photoOnly
-				? result.groups
-						.map((group) => ({
-							...group,
-							rows: group.rows.filter((row) => hasResultPhoto(row.entry)),
-						}))
-						.filter((group) => group.rows.length > 0)
-				: result.groups,
-		[photoOnly, result.groups, hasResultPhoto],
-	);
-
+	const { rows: visibleRows, groups: displayGroups } = result;
 	useEffect(() => {
 		if (active >= 0)
 			document
@@ -885,7 +865,7 @@ export function HueSearch({
 					</div>
 				) : null}
 				<p className="hue-search-status" id="hue-search-status" role="status">
-					{result.total > 0
+					{visibleRows.length > 0
 						? t.total(
 								number.format(result.rows.length),
 								number.format(result.total),
@@ -916,6 +896,7 @@ export function HueSearch({
 							aria-pressed={photoOnly}
 							onClick={() => {
 								setPhotoOnly((value) => !value);
+								setPage(1);
 								setActive(-1);
 							}}
 						>

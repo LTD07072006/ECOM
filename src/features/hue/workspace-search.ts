@@ -486,6 +486,7 @@ export function searchHue(
 		page?: number;
 		pageSize?: number;
 		scope?: "pois" | "companies";
+		include?: ((entry: HueEntry) => boolean) | undefined;
 	} = {},
 ): HueSearchPage {
 	const pageSize = Math.max(1, Math.floor(options.pageSize ?? huePageSize));
@@ -516,12 +517,15 @@ export function searchHue(
 			a.entry.key.localeCompare(b.entry.key),
 	);
 	const total = rows.length;
-	const pages = total === 0 ? 0 : Math.ceil(total / pageSize);
+	const displayed = options.include
+		? rows.filter(({ entry }) => options.include?.(entry))
+		: rows;
+	const pages = Math.ceil(displayed.length / pageSize);
 	const page =
 		pages === 0
 			? 1
 			: Math.min(Math.max(1, Math.floor(options.page ?? 1)), pages);
-	const paged = rows.slice((page - 1) * pageSize, page * pageSize);
+	const paged = displayed.slice((page - 1) * pageSize, page * pageSize);
 	return {
 		query,
 		total,

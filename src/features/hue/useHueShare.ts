@@ -131,6 +131,7 @@ export function useHueShare({
 
 	const [camera, setCamera] = useState<ShareCamera | null>(null);
 	const [status, setStatus] = useState<ShareStatus>("idle");
+	const [sharedLink, setSharedLink] = useState("");
 	const [href, setHref] = useState<string | null>(null);
 	const [invalidParams, setInvalidParams] = useState(false);
 	const [missingSelection, setMissingSelection] = useState(false);
@@ -330,6 +331,7 @@ export function useHueShare({
 				camera: captured,
 			}),
 		);
+		setSharedLink(link);
 		const clipboard = navigator.clipboard;
 		if (!clipboard?.writeText) {
 			setStatus("manual");
@@ -353,10 +355,7 @@ export function useHueShare({
 
 	return {
 		restoringCamera: pendingCamera !== null,
-		href: shareUrl(
-			href ?? (typeof window === "undefined" ? "/hue" : window.location.href),
-			shared,
-		),
+		href: sharedLink,
 		status,
 		message: status === "idle" ? null : copy[status],
 		label: copy.button,

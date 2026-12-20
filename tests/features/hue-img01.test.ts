@@ -199,13 +199,17 @@ describe("IMG-01 · Có ảnh filter changes only the displayed rows", () => {
 		companies: collection([]),
 	};
 
-	const renderSearch = (initialPhotoOnly: boolean, locale: Locale = "vi") =>
+	const renderSearch = (
+		initialPhotoOnly: boolean,
+		locale: Locale = "vi",
+		data = fixture,
+	) =>
 		renderToStaticMarkup(
 			createElement(
 				Provider,
 				{ locale },
 				createElement(HueSearch, {
-					data: fixture,
+					data,
 					visible: allVisible,
 					onSelect: () => undefined,
 					initialQuery: "a",
@@ -230,10 +234,26 @@ describe("IMG-01 · Có ảnh filter changes only the displayed rows", () => {
 		expect(html).not.toContain("Beta");
 		// Display-only: the result total/pages and source fixture stay the same.
 		expect(html).toContain("Tổng 2 kết quả");
-		expect(html).toContain("Trang 1/1");
+		expect(html).toContain("Trang 1/1 · 1 dòng");
 		expect(fixture.pois?.features).toHaveLength(2);
 	});
 
+	test("photo matches survive pagination and empty lists are not announced", () => {
+		const plain = Array.from({ length: 32 }, (_, i) =>
+			point(`node/${i}`, "Aardvark", "cafe"),
+		);
+		const html = renderSearch(true, "vi", {
+			pois: collection([
+				...plain,
+				point("way/172657562", "Zebra", "attraction"),
+			]),
+		});
+		expect(html).toContain("Ngọ Môn");
+		expect(html).toContain("Tổng 33 kết quả · Trang 1/1 · 1 dòng");
+		expect(renderSearch(true, "vi", { pois: collection(plain) })).not.toContain(
+			'role="listbox"',
+		);
+	});
 	test("labels the filter and no-photo icon in English", () => {
 		const html = renderSearch(false, "en");
 		expect(html).toContain("With photo");
