@@ -137,7 +137,7 @@ const en: typeof vi = {
 		page: string,
 		pages: string,
 	) =>
-		`${filtered} of ${total} results with photos · Page ${page}/${pages} · ${shown} ${shown === 1 ? "row" : "rows"}`,
+		`${filtered} of ${total} results with photos · Page ${page}/${pages} · ${shown} ${shown === "1" ? "row" : "rows"}`,
 	roles: {
 		wards: "Wards",
 		roads: "Routes",
