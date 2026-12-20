@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { filterPoints, initialPoints } from "../../src/features/hue/points";
 import {
 	autoSurveyCenter,
 	centersKey,
@@ -11,6 +13,7 @@ import {
 	shareLayers,
 	shareUrl,
 } from "../../src/features/hue/share-state";
+import { surveyAnalysis } from "../../src/features/hue/survey";
 
 function richState(): ShareState {
 	const state = defaultShareState();
@@ -515,4 +518,82 @@ describe("share-state centre consent", () => {
 		expect(query).not.toContain("poicenter=");
 		expect(query).toContain("poiradius=1");
 	});
+});
+
+/* ------------------------------------------------- MAP-01 numeric centres */
+
+const morin = { lon: 107.5902634, lat: 16.4666195 };
+const dongBa = { lon: 107.5886452, lat: 16.4724473 };
+const published = (() => {
+	const load = (name: string) =>
+		JSON.parse(
+			readFileSync(
+				new URL(`../../public/hue/${name}.geojson`, import.meta.url),
+				"utf8",
+			),
+		) as GeoJSON.FeatureCollection;
+	return filterPoints(
+		{
+			pois: load("pois"),
+			companies: load("companies"),
+			roads: load("roads"),
+		},
+		initialPoints,
+	);
+})();
+
+function circleTotal(center: { lon: number; lat: number }) {
+	const shape = surveyAnalysis(published, {
+		centers: [center],
+		radiusKm: 1,
+		polygon: [],
+	}).shapes[0];
+	return {
+		pois: shape.poiTotal,
+		companies: shape.companyTotal,
+		total: shape.poiTotal + shape.companyTotal,
+		roadKm: Math.round(shape.roadKm * 100) / 100,
+	};
+}
+
+test("MAP-01 · the two 1 km centres keep their own totals", () => {
+	expect(circleTotal(morin)).toEqual({
+		pois: 784,
+		companies: 131,
+		total: 915,
+		roadKm: 75.56,
+	});
+	expect(circleTotal(dongBa)).toEqual({
+		pois: 699,
+		companies: 106,
+		total: 805,
+		roadKm: 68.45,
+	});
+});
+
+test("MAP-01 · sharing the analysis area replays 915 or 805 by its explicit centre", () => {
+	const link = (center: { lon: number; lat: number }) => {
+		const state = {
+			...decodeShareState("?sel=pois:way%2F161714451&industry=cafe").state,
+			surveyCenters: [center],
+			radiusKm: 1,
+		};
+		const decoded = decodeShareState(encodeShareState(state)).state;
+		expect(decoded.surveyCenters).toEqual([center]);
+		expect(decoded.selection?.id).toBe("way/161714451");
+		expect(decoded.radiusKm).toBe(1);
+		expect(decoded.industryKind).toBe("cafe");
+		// The explicit centre beats the viewed market, so a clean tab keeps A's 915.
+		expect(
+			autoSurveyCenter({
+				radiusKm: decoded.radiusKm,
+				dataset: decoded.selection?.dataset ?? null,
+				explicitCenters: decoded.surveyCenters,
+				point: dongBa,
+			}),
+		).toBeNull();
+		return decoded;
+	};
+	expect(circleTotal(link(morin).surveyCenters[0]).total).toBe(915);
+	expect(circleTotal(link(dongBa).surveyCenters[0]).total).toBe(805);
 });
