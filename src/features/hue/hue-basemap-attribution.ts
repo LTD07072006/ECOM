@@ -120,7 +120,7 @@ export function hueCompactBasemapAttribution({
 				{ label: "OpenFreeMap", href: openFreeMapUrl },
 				{ label: "© OpenMapTiles", href: openMapTilesUrl },
 				{
-					label: "© OpenStreetMap contributors",
+					label: "Data from OpenStreetMap",
 					href: osmCopyrightUrl,
 				},
 			];
