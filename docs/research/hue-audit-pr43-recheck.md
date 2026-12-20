@@ -1,6 +1,7 @@
 # Huế Audit PR #43 — Recheck độc lập (2f0cc49 vs 29e7acd)
 
-- **Kết luận:** `PASS` — 0 lỗi được chứng minh trên phạm vi acceptance đã đối chiếu.
+- **Kết luận tổng hợp:** Các kiểm tra ban đầu dưới đây chưa phát hiện 5 lỗi tại `2f0cc49`. Các nhóm kiểm tra chuyên sâu đã sửa thiếu tên phường trên trang nghiên cứu (`cf4f915`), sai dòng nguồn OpenFreeMap (`7ce7ae9`), lời nhắc nhập lặp lại (`d5c93f2`) và hai lỗi chồng điều khiển trên máy tính bảng và điện thoại (`8803f0e`).
+- **Kiểm tra sau tích hợp tại `8803f0e`:** `bun run test` đạt 2.794, bỏ qua 55 (gồm hạn mức PostgreSQL), không lỗi. Typecheck, lint, format, i18n và build đạt. Playwright chạy `tests/e2e/hue-attribution.spec.ts` và `tests/e2e/hue-mobile-vietmap-matrix.spec.ts` trên máy chủ cục bộ đạt 3/3. Ma trận dùng bản đồ mặc định nếu thiếu cấu hình VIETMAP; kết quả không xác nhận dịch vụ VIETMAP thật.
 - **HEAD xác minh:** `2f0cc49dec206ff7f36512528ff9d4e9714a57d2` (`2f0cc49`, làm việc sạch trước khi ghi tài liệu này).
 - **Base đối chiếu:** `29e7acdd2ea48d6141b0a600c23bdcc497c0cc85` (`29e7acd`).
 - **Phạm vi:** chỉ nguồn nội bộ repo (code, `public/hue/*.geojson`, `docs/research/hue-audit-pr43-findings.md`, `DESIGN.md`, skill `impeccable` `operate.md`/`craft-floor.md`); không đọc `.env`, không gọi dịch vụ/dữ liệu ngoài, không sửa file ngoài tài liệu này.
