@@ -192,14 +192,20 @@
 	.hue-map .hue-toolbox[open] > summary {
 		inset-block-end: 3.5rem;
 	}
+	/* The open panel sits above its summary; the lifted readout is hidden so
+	   the panel and summary never cover it on a phone. */
+	.hue-map:has(.hue-toolbox[open]) .hue-readout {
+		display: none;
+	}
 	.hue-tools-panel {
+		inset-block-end: 6.75rem;
 		inset-inline: 0.5rem;
 		max-inline-size: none;
 		box-sizing: border-box;
 		min-inline-size: 0;
 		/* FIX-02: an open panel stops under the search pill and its chips, so the
 		   two overlays no longer share the ~24 px the 60% cap used to eat. */
-		max-block-size: min(56%, calc(100% - 13rem));
+		max-block-size: min(56%, calc(100% - 15.25rem));
 	}
 	.hue-tools-row {
 		min-inline-size: 0;

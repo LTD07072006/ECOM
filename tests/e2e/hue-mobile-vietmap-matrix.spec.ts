@@ -28,7 +28,7 @@ const MOCK_VIETMAP_STYLE = {
 	],
 };
 
-const WIDTHS = [320, 360, 375, 390, 412, 430, 640, 768] as const;
+const WIDTHS = [320, 360, 375, 390, 412, 430, 640, 768, 769, 900] as const;
 const LOCALES = ["vi", "en"] as const;
 
 async function setupMockRoutes(page: Page) {
@@ -114,7 +114,7 @@ async function assertNoToolsSearchOverlap(page: Page, contextLabel: string) {
 }
 
 test.describe("P1.1 · mobile VIETMAP HUD overlap matrix", () => {
-	test("keeps search >= 8px below wrapped tools with zero horizontal overflow across 320–768px × VI/EN", async ({
+	test("keeps search >= 8px below wrapped tools with zero horizontal overflow across 320–900px × VI/EN", async ({
 		page,
 	}) => {
 		test.setTimeout(180_000);

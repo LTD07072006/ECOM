@@ -203,6 +203,32 @@ describe("P1.1 · mobile VIETMAP HUD flex flow & breakpoint alignment", () => {
 		expect(block(phone, ".hue-search-chips {")).toContain("flex-wrap: nowrap;");
 	});
 
+	test("tablet 769–1023px keeps .hue-tools in flow so the desktop nowrap overlay cannot cover search", () => {
+		const tablet = mediaBlocks(
+			workspace,
+			"(min-width: 48.0625rem) and (max-width: 63.999rem)",
+		).join("\n");
+		expect(tablet).not.toBe("");
+		const rule = block(tablet, ".hue-map-first .hue-tools {");
+		expect(rule).toContain("position: relative;");
+		expect(rule).toContain("inset: auto;");
+		expect(rule).toContain("flex: none;");
+		expect(rule).toContain("flex-wrap: wrap;");
+		expect(rule).toContain("inline-size: 100%;");
+		expect(rule).toContain("max-inline-size: 100%;");
+		expect(rule).toContain("box-sizing: border-box;");
+	});
+
+	test("phone open tools panel sits above its summary and hides the lifted readout", () => {
+		const phone = tools.slice(tools.lastIndexOf("@media (max-width: 40rem) {"));
+		const panel = block(phone, ".hue-tools-panel {");
+		expect(panel).toContain("inset-block-end: 6.75rem;");
+		expect(panel).toContain("max-block-size: min(56%, calc(100% - 15.25rem));");
+		expect(
+			block(phone, ".hue-map:has(.hue-toolbox[open]) .hue-readout {"),
+		).toContain("display: none;");
+	});
+
 	test("customers.css preserves the QA-06 floating toolbar so the canvas reaches the top edge", () => {
 		const rule = block(
 			customers,

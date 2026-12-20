@@ -273,7 +273,7 @@ describe("FIX-02 · the tools button and the basemap logo never meet", () => {
 
 	test("an open tools panel stops under the phone's search pill", () => {
 		const phone = tools.slice(tools.lastIndexOf("@media (max-width: 40rem) {"));
-		expect(phone).toContain("max-block-size: min(56%, calc(100% - 13rem))");
+		expect(phone).toContain("max-block-size: min(56%, calc(100% - 15.25rem))");
 	});
 });
 
