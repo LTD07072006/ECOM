@@ -298,6 +298,47 @@ describe("applyHueDisplayPolicy — Phú Xuân z15.2 explore on VIETMAP", () => 
 		expect(mock.layoutOf("hue-selected-point", "visibility")).toBe("none");
 	});
 
+	test("keeps the landmark seal above the cluster and hides the generic selected pin", () => {
+		const mock = createMockMap();
+		const policy = resolveHueDisplayPolicy({
+			activeBasemap: "vietmap",
+			style: "light",
+			purpose: "explore",
+			zoom: 13,
+			userVisible: allVisible,
+			wardOpacity: 0.82,
+			wardOpacityManual: false,
+			extraLabelsEnabled: false,
+			hasSelectedFeature: true,
+			selectedDataset: "pois",
+			hasActiveIndustryFilter: false,
+			hasActiveSearchQuery: false,
+		});
+
+		applyHueDisplayPolicy(mock.map, policy, {
+			selectedId: "way/172657562",
+			selectedDataset: "pois",
+			pointMode: "points",
+			labelsOn: true,
+		});
+
+		// Close-up seals stay vermilion seal sprites, not the generic landmark icon.
+		expect(mock.layoutOf("hue-pois-pin-featured", "icon-image")).toContain(
+			"pin-seal-ngo-mon",
+		);
+		expect(mock.layoutOf("hue-pois-pin-featured", "icon-size")).toBe(1);
+		// The selected sight wears its own seal above every layer; the generic pin stays hidden.
+		expect(mock.layoutOf("hue-selected-seal", "visibility")).toBe("visible");
+		expect(mock.layoutOf("hue-selected-point-pin", "visibility")).toBe("none");
+		// Seal clusters follow the points/clusters mode switch on VIETMAP too.
+		expect(mock.layoutOf("hue-featured-cluster-circle", "visibility")).toBe(
+			"visible",
+		);
+		expect(mock.layoutOf("hue-featured-cluster-count", "visibility")).toBe(
+			"visible",
+		);
+	});
+
 	test("preserves high-contrast light label text on VIETMAP dark style", () => {
 		const mock = createMockMap();
 		const policy = resolveHueDisplayPolicy({

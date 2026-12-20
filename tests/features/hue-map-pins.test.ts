@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
+import { resolveHueDisplayPolicy } from "../../src/features/hue/hue-display-policy";
 import {
 	featuredLandmarkIds,
+	featuredSealExpression,
 	mapIconById,
 	mapIconForKind,
 	mapIcons,
@@ -8,7 +10,12 @@ import {
 import type { Layer, PointMode } from "../../src/features/hue/model";
 import { poiAnchoredSights } from "../../src/features/hue/sights-data";
 import {
+	hueVietmapLayerVisibility,
+	wemapClusterSourceForLayer,
 	wemapCompanyPinZoom,
+	wemapFeaturedClusterMaxZoom,
+	wemapFeaturedClusterRadius,
+	wemapFeaturedCollection,
 	wemapFeaturedPinZoom,
 	wemapHoverCard,
 	wemapLabelZoom,
@@ -19,7 +26,9 @@ import {
 	wemapPinZoom,
 	wemapPointHitLayers,
 	wemapSelectedHaloRadius,
+	wemapSelectedSealFilter,
 	wemapSelectionPaint,
+	wemapSourceIds,
 } from "../../src/features/hue/wemap-map";
 
 const allVisible: Record<Layer, boolean> = {
@@ -76,13 +85,14 @@ describe("HUE-14 pinned industry sprites", () => {
 
 	test("pins collide like a map, names never sit on a pin", () => {
 		const pin = layer("hue-pois-pin");
-		// Collision is on for the crowd, off for the nine named sights.
+		// Collision is on: the featured seals cluster instead of stacking.
 		expect(pin?.layout?.["icon-allow-overlap"]).toBe(false);
 		expect(pin?.layout?.["icon-padding"]).toBeGreaterThan(0);
 		expect(pin?.layout?.["icon-ignore-placement"]).toBe(false);
 		expect(pin?.layout?.["symbol-sort-key"]).toBeDefined();
 		const featured = layer("hue-pois-pin-featured");
-		expect(featured?.layout?.["icon-allow-overlap"]).toBe(true);
+		expect(featured?.layout?.["icon-allow-overlap"]).toBe(false);
+		expect(featured?.layout?.["icon-padding"]).toBeGreaterThan(0);
 	});
 
 	test("pins appear one zoom before their names, and not at the overview", () => {
@@ -97,7 +107,10 @@ describe("HUE-14 pinned industry sprites", () => {
 
 	test("a featured sight is drawn once: large pin, never the small one", () => {
 		const featured = layer("hue-pois-pin-featured");
-		expect(featured).toMatchObject({ type: "symbol", source: "hue-pois" });
+		expect(featured).toMatchObject({
+			type: "symbol",
+			source: wemapSourceIds().featuredCluster,
+		});
 		const sprite = featured?.layout?.["icon-image"] as string[];
 		expect(sprite[0]).toBe("match");
 		expect(sprite[sprite.indexOf("way/161714451") + 1]).toBe(
@@ -217,6 +230,152 @@ describe("HUE-14 pinned industry sprites", () => {
 		const noNames = wemapLayerVisibility(allVisible, false);
 		expect(noNames["hue-pois-pin"]).toBe(true);
 		expect(noNames["hue-pois-name"]).toBe(false);
+	});
+});
+
+describe("MAP-03 landmark seals cluster by screen distance", () => {
+	const sightPois: GeoJSON.FeatureCollection = {
+		type: "FeatureCollection",
+		features: [
+			...poiAnchoredSights.map((sight) => ({
+				type: "Feature" as const,
+				properties: {
+					id: sight.anchor.osm,
+					name: sight.name.vi,
+					kind: "attraction",
+				},
+				geometry: {
+					type: "Point" as const,
+					coordinates: [sight.lon, sight.lat] as [number, number],
+				},
+			})),
+			{
+				type: "Feature" as const,
+				properties: { id: "node/not-featured", name: "Quán", kind: "cafe" },
+				geometry: {
+					type: "Point" as const,
+					coordinates: [107.59, 16.47] as [number, number],
+				},
+			},
+		],
+	};
+
+	test("nearby seals fold into a counted bubble and open into seals close up", () => {
+		const source = wemapSourceIds().featuredCluster;
+		// Screen radius clears the 44 px seal, and close-up leaves are clear by z15.
+		expect(wemapFeaturedClusterRadius).toBeGreaterThanOrEqual(44);
+		expect(wemapFeaturedClusterMaxZoom).toBeLessThan(wemapLabelZoom.streets);
+		expect(wemapFeaturedClusterMaxZoom).toBeGreaterThanOrEqual(13);
+		const circle = layer("hue-featured-cluster-circle");
+		expect(circle).toMatchObject({ type: "circle", source });
+		expect(circle?.minzoom).toBe(wemapFeaturedPinZoom);
+		expect(JSON.stringify(circle?.filter)).toContain("point_count");
+		const count = layer("hue-featured-cluster-count");
+		expect(count).toMatchObject({ type: "symbol", source });
+		expect(count?.minzoom).toBe(wemapFeaturedPinZoom);
+		expect(JSON.stringify(count?.layout?.["text-field"])).toContain(
+			"point_count_abbreviated",
+		);
+		const featured = layer("hue-pois-pin-featured");
+		expect(featured).toMatchObject({ type: "symbol", source });
+		expect(featured?.minzoom).toBe(wemapFeaturedPinZoom);
+		expect(JSON.stringify(featured?.filter)).toContain("point_count");
+	});
+
+	test("the derived seal collection keeps every published sight and moves no source", () => {
+		const collection = wemapFeaturedCollection(sightPois);
+		expect(collection.features).toHaveLength(featuredLandmarkIds.length);
+		expect(
+			collection.features.every((feature) =>
+				featuredLandmarkIds.includes(String(feature.properties?.id ?? "")),
+			),
+		).toBe(true);
+		expect(JSON.stringify(collection)).not.toContain("node/not-featured");
+		// Original collection is untouched.
+		expect(sightPois.features).toHaveLength(featuredLandmarkIds.length + 1);
+		const withoutNgoMon = wemapFeaturedCollection(sightPois, "way/172657562");
+		expect(withoutNgoMon.features).toHaveLength(featuredLandmarkIds.length - 1);
+		expect(JSON.stringify(withoutNgoMon)).not.toContain("way/172657562");
+	});
+
+	test("cluster layers resolve to their own source and pick as POIs", () => {
+		const sources = wemapSourceIds();
+		for (const id of [
+			"hue-featured-cluster-circle",
+			"hue-featured-cluster-count",
+		]) {
+			expect(wemapClusterSourceForLayer(id)).toBe(sources.featuredCluster);
+			expect(wemapLayerDatasets()[id]).toBe("pois");
+		}
+		expect(wemapClusterSourceForLayer("hue-companies-cluster-circle")).toBe(
+			sources.companiesCluster,
+		);
+		expect(wemapClusterSourceForLayer("hue-pois-cluster-circle")).toBe(
+			sources.poisCluster,
+		);
+		expect(wemapClusterSourceForLayer("hue-pois-pin-featured")).toBeNull();
+		expect(wemapPointHitLayers()).toContain("hue-featured-cluster-circle");
+		expect(wemapPointHitLayers()).toContain("hue-selected-seal");
+	});
+
+	test("a selected landmark wears its seal above every cluster and pin", () => {
+		const seal = layer("hue-selected-seal");
+		expect(seal).toMatchObject({ type: "symbol", source: "hue-selection" });
+		expect(seal?.filter).toEqual(wemapSelectedSealFilter());
+		expect(JSON.stringify(seal?.filter)).toContain("way/172657562");
+		expect(JSON.stringify(seal?.filter)).toContain("Point");
+		expect(seal?.layout?.["icon-image"]).toEqual(featuredSealExpression);
+		expect(seal?.layout?.["icon-allow-overlap"]).toBe(true);
+		expect(seal?.layout?.["symbol-sort-key"]).toBe(0);
+		const ids = layerIds();
+		for (const below of [
+			"hue-pois-pin-featured",
+			"hue-featured-cluster-circle",
+			"hue-featured-cluster-count",
+			"hue-selected-point",
+			"hue-selected-point-pin",
+		])
+			expect(ids.indexOf("hue-selected-seal")).toBeGreaterThan(
+				ids.indexOf(below),
+			);
+		expect(wemapLayerDatasets()["hue-selected-seal"]).toBe("pois");
+		// Selected wins even beside a company badge and another featured seal.
+		expect(
+			wemapPickHit([
+				"hue-companies-pin",
+				"hue-pois-pin-featured",
+				"hue-selected-seal",
+			]),
+		).toBe("hue-selected-seal");
+	});
+
+	test("VIETMAP policy draws seal clusters in points mode and hides them in clusters", () => {
+		const policy = resolveHueDisplayPolicy({
+			activeBasemap: "vietmap",
+			style: "light",
+			purpose: "explore",
+			zoom: 13,
+			userVisible: allVisible,
+			wardOpacity: 0.82,
+			wardOpacityManual: false,
+			extraLabelsEnabled: false,
+			hasSelectedFeature: false,
+			hasActiveIndustryFilter: false,
+			hasActiveSearchQuery: false,
+		});
+		const points = hueVietmapLayerVisibility(policy, {
+			pointMode: "points",
+			labelsOn: true,
+		});
+		expect(points["hue-featured-cluster-circle"]).toBe(true);
+		expect(points["hue-featured-cluster-count"]).toBe(true);
+		expect(points["hue-selected-seal"]).toBe(true);
+		const clustered = hueVietmapLayerVisibility(policy, {
+			pointMode: "clusters",
+			labelsOn: true,
+		});
+		expect(clustered["hue-featured-cluster-circle"]).toBe(false);
+		expect(clustered["hue-featured-cluster-count"]).toBe(false);
 	});
 });
 
