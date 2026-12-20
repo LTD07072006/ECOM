@@ -6,11 +6,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { HueAnalyticsDeck } from "../../src/features/hue/HueAnalyticsDeck";
 import { HueMapFallback } from "../../src/features/hue/HueMap";
 import { HuePointTable } from "../../src/features/hue/HuePointTable";
-import { PointControls } from "../../src/features/hue/PointControls";
-import { ScopeStats } from "../../src/features/hue/ScopeStats";
 import { HueDetailPanel } from "../../src/features/hue/hue-detail-panel";
 import { workspaceCopy } from "../../src/features/hue/hue-workspace-copy";
 import type { Data, Layer } from "../../src/features/hue/model";
+import { PointControls } from "../../src/features/hue/PointControls";
 import {
 	companyEvidenceTier,
 	filterPoints,
@@ -22,6 +21,7 @@ import {
 	pointCsvFields,
 	pointRows,
 } from "../../src/features/hue/points-export";
+import { ScopeStats } from "../../src/features/hue/ScopeStats";
 import {
 	decodeShareState,
 	defaultShareState,
@@ -39,7 +39,6 @@ import {
 	bridgePoiSummary,
 	heritageBridgeSummaryCsv,
 } from "../../src/features/hue/studies/heritage-study";
-import { wardPoiCounts } from "../../src/features/hue/workspace-data";
 import { compareCsv, compareWards } from "../../src/features/hue/ward-analysis";
 import {
 	initialWards,
@@ -48,6 +47,7 @@ import {
 	wardScopeCsv,
 	wardView,
 } from "../../src/features/hue/wards";
+import { wardPoiCounts } from "../../src/features/hue/workspace-data";
 import type { Locale } from "../../src/lib/i18n/locale";
 import { LocaleProvider } from "../../src/lib/i18n/provider";
 
@@ -503,17 +503,9 @@ describe("P1.2 Customers total label and Heritage bridgehead named POIs + CSV", 
 		expect(rows[0]).toContain(",3,72,44,");
 
 		const htmlVi = renderToStaticMarkup(
-			createElement(Heritage, {
-				locale: "vi",
-				onlineBasemap: false,
-				data: published,
-				scope: { wards: [], centers: [], industry: "cafe", radiusKm: 2 },
-				update: () => undefined,
-				loadRoads: () => undefined,
-			}),
+			createElement(Heritage, { locale: "vi", onlineBasemap: false }),
 		);
-		expect(htmlVi).toContain("5 cầu có tên · 31 đoạn đường");
-		expect(htmlVi).toContain("85 có tên / 172 POI duy nhất");
-		expect(htmlVi).toMatch(/xuất csv/i);
+		expect(htmlVi).not.toContain("85 có tên / 172 POI duy nhất");
+		expect(htmlVi).not.toMatch(/xuất csv/i);
 	});
 });

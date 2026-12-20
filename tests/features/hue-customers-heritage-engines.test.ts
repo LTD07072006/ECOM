@@ -33,10 +33,7 @@ import {
 import type { Data } from "../../src/features/hue/model";
 import { sights } from "../../src/features/hue/sights-data";
 import { Customers } from "../../src/features/hue/studies/Customers";
-import {
-	Heritage,
-	heritageShowcaseItems,
-} from "../../src/features/hue/studies/Heritage";
+import { Heritage } from "../../src/features/hue/studies/Heritage";
 import type { StudyScope } from "../../src/features/hue/studies/study";
 import type { Locale } from "../../src/lib/i18n/locale";
 import { LocaleProvider } from "../../src/lib/i18n/provider";
@@ -421,8 +418,8 @@ describe("Wikimedia Commons metadata integrity and page wiring", () => {
 	);
 
 	test("every displayed heritage photo matches a shipped file and verified Wikimedia Commons credit", () => {
-		expect(heritageShowcaseItems.length).toBeGreaterThanOrEqual(sights.length);
-		for (const item of heritageShowcaseItems) {
+		expect(sights).toHaveLength(20);
+		for (const item of sights) {
 			const credit = manifestByFile.get(item.photo.file);
 			expect(
 				credit,
@@ -478,38 +475,18 @@ describe("Wikimedia Commons metadata integrity and page wiring", () => {
 		expect(html).not.toContain("maps.googleapis.com");
 	});
 
-	test("/hue/heritage renders MapLibre + Imperial preset + 2D/3D toggle + Wikimedia Commons showcase without Google Maps", () => {
-		const data: Data = {
-			pois: { type: "FeatureCollection", features: [] },
-			wards: { type: "FeatureCollection", features: [] },
-			city: { type: "FeatureCollection", features: [] },
-		};
-		const scope: StudyScope = {
-			wards: [],
-			centers: [],
-			industry: "cafe",
-			radiusKm: 2,
-		};
+	test("/hue/heritage starts with map controls and no showcase or survey", () => {
 		const html = renderToStaticMarkup(
 			createElement(
 				Provider,
 				{ locale: "vi" },
-				createElement(Heritage, {
-					locale: "vi",
-					onlineBasemap: false,
-					data,
-					scope,
-					update: () => {},
-					loadRoads: () => {},
-				}),
+				createElement(Heritage, { locale: "vi", onlineBasemap: false }),
 			),
 		);
-		expect(html).toContain('data-map-engine="maplibre"');
-		expect(html).toContain('data-style-preset="imperial"');
-		expect(html).toContain("2D Phẳng");
-		expect(html).toContain("3D Cố đô");
-		expect(html).toContain("Wikimedia Commons");
-		expect(html).toContain("https://commons.wikimedia.org/wiki/File:");
+		expect(html).toContain("Tìm địa danh Huế");
+		expect(html).toContain("Khám phá");
+		expect(html).not.toContain("heritage-showcase");
+		expect(html).not.toContain("study-ai");
 		expect(html).not.toContain("HueGoogleBasemap");
 		expect(html).not.toContain("maps.googleapis.com");
 	});

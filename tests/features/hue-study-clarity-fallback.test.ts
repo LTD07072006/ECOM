@@ -6,7 +6,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { HueMapFallback } from "../../src/features/hue/HueMap";
 import type { Data } from "../../src/features/hue/model";
 import { Heritage } from "../../src/features/hue/studies/Heritage";
-import type { StudyScope } from "../../src/features/hue/studies/study";
 import { WardAnalysis } from "../../src/features/hue/WardAnalysis";
 import type { Locale } from "../../src/lib/i18n/locale";
 import { LocaleProvider } from "../../src/lib/i18n/provider";
@@ -123,7 +122,7 @@ describe("StudyMap WebGL error propagation wiring", () => {
 			join(import.meta.dir, "../../src/features/hue/studies/Heritage.tsx"),
 			"utf8",
 		);
-		expect(heritage).toContain('fallbackHref="#heritage-counts"');
+		expect(heritage).not.toContain("#heritage-counts");
 	});
 });
 
@@ -173,47 +172,17 @@ describe("WardAnalysis rank scope label", () => {
 	});
 });
 
-describe("Heritage counts section definitions and bridge summary", () => {
-	test("renders facet definitions and per-bridge breakdown when roads are loaded", () => {
-		const roads = JSON.parse(
-			readFileSync(
-				join(import.meta.dir, "../../public/hue/roads.geojson"),
-				"utf8",
-			),
-		) as GeoJSON.FeatureCollection;
-		const pois = JSON.parse(
-			readFileSync(
-				join(import.meta.dir, "../../public/hue/pois.geojson"),
-				"utf8",
-			),
-		) as GeoJSON.FeatureCollection;
-		const scope: StudyScope = {
-			wards: [],
-			centers: [],
-			industry: "cafe",
-			radiusKm: 2,
-		};
+describe("Heritage has no study summary", () => {
+	test("offers discovery in place of bridge and radius analysis", () => {
 		const html = renderToStaticMarkup(
 			createElement(
 				Provider,
 				{ locale: "vi" },
-				createElement(Heritage, {
-					locale: "vi",
-					onlineBasemap: false,
-					data: { ...sampleData, roads, pois },
-					scope,
-					update: () => {},
-					loadRoads: () => {},
-				}),
+				createElement(Heritage, { locale: "vi", onlineBasemap: false }),
 			),
 		);
-		expect(html).toContain("Điểm quanh đầu cầu sông Hương (250 m)");
-		expect(html).toContain("5 cầu có tên · 31 đoạn đường · 172 POI duy nhất");
-		expect(html).toContain("Cầu Trường Tiền");
-		expect(html).toContain("Cầu Phú Xuân");
-		expect(html).toContain("Cầu Dã Viên");
-		expect(html).toContain("Cầu Nguyễn Hoàng");
-		expect(html).toContain("Cầu Chợ Dinh");
-		expect(html).toContain("không gọi số POI là số cầu");
+		expect(html).toContain("Khám phá");
+		expect(html).not.toContain("Điểm quanh đầu cầu sông Hương (250 m)");
+		expect(html).not.toContain("heritage-counts");
 	});
 });

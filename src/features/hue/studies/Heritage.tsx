@@ -4,9 +4,6 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Locale } from "../../../lib/i18n/locale";
 import { useLocale } from "../../../lib/i18n/provider";
-import type { CreditedPhoto } from "../discovery-media";
-import { mediaCredits } from "../media";
-import type { Coordinates } from "../points";
 import { type Sight, kindLabels, sights } from "../sights-data";
 import { openingSights, searchSights, sightGroups } from "./heritage-catalog";
 import { HeritageMap } from "./HeritageMap";
@@ -31,48 +28,9 @@ const sightById = new Map<string, Sight>(
 	sights.map((sight) => [sight.id, sight]),
 );
 
-type HeritageShowcaseItem = {
-	id: string;
-	category: "sights" | "archive";
-	title: Record<Locale, string>;
-	photo: CreditedPhoto;
-	point?: Coordinates;
-	sightId?: string;
-};
-
-/** Verified heritage & cultural archive items from `sights-data.ts` and `media/credits.json`. */
-const archiveMediaGroups = new Set(["festival", "craft", "river"]);
-
-export const heritageShowcaseItems: readonly HeritageShowcaseItem[] = [
-	...sights.map(
-		(sight): HeritageShowcaseItem => ({
-			id: `sight-${sight.id}`,
-			category: "sights",
-			title: sight.name,
-			photo: sight.photo,
-			point: { lon: sight.lon, lat: sight.lat },
-			sightId: sight.id,
-		}),
-	),
-	...mediaCredits
-		.filter((item) => archiveMediaGroups.has(item.group))
-		.map(
-			(item): HeritageShowcaseItem => ({
-				id: `media-${item.file}`,
-				category: "archive",
-				title: item.location,
-				photo: item,
-			}),
-		),
-];
-
 type Frame = { sights: readonly Sight[]; all: boolean };
 
-type SightGroup = {
-	id: string;
-	name: Record<Locale, string>;
-	sights: readonly Sight[];
-};
+type SightGroup = (typeof sightGroups)[number];
 
 type Copy = {
 	pageTitle: string;
@@ -148,11 +106,6 @@ const COPY: Record<Locale, Copy> = {
 type HeritageProps = {
 	locale?: Locale;
 	onlineBasemap?: boolean;
-	/** Accepted from legacy study call sites; the sight map never reads them. */
-	data?: unknown;
-	scope?: unknown;
-	update?: unknown;
-	loadRoads?: unknown;
 };
 
 function oneSentence(text: string): string {
@@ -312,9 +265,9 @@ export function Heritage({
 
 	const results: readonly Sight[] = useMemo(() => {
 		const trimmed = query.trim();
-		return trimmed ? (searchSights(trimmed) as readonly Sight[]) : [];
+		return trimmed ? searchSights(trimmed) : [];
 	}, [query]);
-	const groups: readonly SightGroup[] = sightGroups;
+
 	const showResults = searchOpen && query.trim().length > 0;
 
 	const writeUrl = useCallback((sightId: string | null) => {
@@ -548,7 +501,7 @@ export function Heritage({
 							className={styles.discoverMenu}
 							aria-label={copy.discover}
 						>
-							{groups.map((group) => (
+							{sightGroups.map((group) => (
 								<section key={group.id} className={styles.discoverGroup}>
 									<button
 										type="button"

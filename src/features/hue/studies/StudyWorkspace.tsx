@@ -25,7 +25,6 @@ const screens = {
 	customers: dynamic(() => import("./Customers").then((m) => m.Customers)),
 	compare: dynamic(() => import("./Compare").then((m) => m.Compare)),
 	fieldwork: dynamic(() => import("./Fieldwork").then((m) => m.Fieldwork)),
-	heritage: dynamic(() => import("./Heritage").then((m) => m.Heritage)),
 };
 export function Study({
 	page,
@@ -35,7 +34,7 @@ export function Study({
 	onlineWalking,
 	googleMaps,
 }: {
-	page: StudyPage;
+	page: Exclude<StudyPage, "heritage">;
 	version: string;
 	onlineBasemap: boolean;
 	onlineRouting?: boolean;
