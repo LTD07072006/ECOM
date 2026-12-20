@@ -1242,7 +1242,8 @@ test("QA-09 · no stray diacritics, a readable date field and the strip clear of
 			await openStudy(page, path);
 			if (label === "compare") {
 				const switches = page.getByRole("button", {
-					name: "MapLibre / WeMap",
+					name: "MapLibre",
+					exact: true,
 				});
 				const switchCount = await switches.count();
 				for (let idx = 0; idx < switchCount; idx += 1) {

@@ -264,33 +264,45 @@ test("Both comparison maps switch engines independently with the keyboard", asyn
 	await expect(panes.nth(1)).toHaveAttribute("data-map-engine", "openlayers", {
 		timeout: 20000,
 	});
-	const maplibreSwitches = page.getByRole("button", {
-		name: "MapLibre / WeMap",
-	});
-	await expect(maplibreSwitches).toHaveCount(2);
-	await maplibreSwitches.nth(0).click();
-	await expect(panes.nth(1)).toHaveAttribute("data-map-engine", "openlayers");
-	await maplibreSwitches.nth(1).click();
-
-	const online = process.env.HUE_EXPECT_WEMAP === "1";
-	const initial = online ? /mapboxgl-canvas/ : /maplibregl-canvas/;
-	const switched = online ? /maplibregl-canvas/ : /mapboxgl-canvas/;
+	const slots = page.locator(".study-compare-pane");
+	const engines = slots.locator(".study-compare-engine-toggle");
+	await expect(engines).toHaveCount(2);
 	for (const i of [0, 1]) {
-		const pane = panes.nth(i);
-		const canvas = pane.locator("canvas");
-		const toggle = pane.getByRole("button", { name: "Đổi nền bản đồ" });
-		await expect(canvas).toHaveClass(initial, { timeout: 20000 });
-		for (const target of [switched, initial]) {
-			await expect(toggle).toBeEnabled({ timeout: 20000 });
-			await toggle.press("Enter");
-			await expect(canvas).toHaveClass(target, { timeout: 20000 });
-			await expect(panes.nth(1 - i).locator("canvas")).toHaveClass(initial);
+		const pane = slots.nth(i);
+		const other = slots.nth(1 - i);
+		const local = engines
+			.nth(i)
+			.getByRole("button", { name: "MapLibre", exact: true });
+		const wemap = engines.nth(i).getByRole("button", { name: /^WeMap/ });
+		await local.press("Enter");
+		await expect(pane.locator("canvas.maplibregl-canvas")).toBeVisible({
+			timeout: 20000,
+		});
+		await expect(pane.locator(".maplibregl-marker").first()).toBeVisible({
+			timeout: 20000,
+		});
+		await expect(other.locator('[data-map-engine="openlayers"]')).toBeVisible();
+		if (i === 0) expect(tileCount()).toBe(0);
+		if (await wemap.isEnabled()) {
+			await wemap.press("Enter");
+			await expect(pane.locator("canvas.mapboxgl-canvas")).toBeVisible({
+				timeout: 20000,
+			});
+			await expect(pane.locator(".mapboxgl-marker").first()).toBeVisible({
+				timeout: 20000,
+			});
+			await expect.poll(tileCount).toBeGreaterThan(0);
 			await expect(
-				pane.locator(".mapboxgl-marker,.maplibregl-marker").first(),
-			).toBeVisible({ timeout: 20000 });
-		}
+				other.locator('[data-map-engine="openlayers"]'),
+			).toBeVisible();
+		} else
+			await expect(pane.locator(".study-compare-engine-reason")).toBeVisible();
+		await engines
+			.nth(i)
+			.getByRole("button", { name: /OpenLayers/ })
+			.press("Enter");
+		await expect(pane.locator('[data-map-engine="openlayers"]')).toBeVisible();
 	}
-	await expect.poll(tileCount).toBeGreaterThan(0);
 });
 
 async function inspectHueBasemapMenu(page: Page) {
@@ -304,7 +316,7 @@ async function inspectHueBasemapMenu(page: Page) {
 	await expect(menu).toBeVisible({ timeout: 5_000 });
 	const wemapAvailable =
 		(await menu
-			.locator('[role="menuitemradio"][data-source="wemap"]')
+			.locator('[role="menuitemradio"][data-source="wemap"]:enabled')
 			.count()) > 0;
 	await trigger.click();
 	await expect(menu).toBeHidden();
