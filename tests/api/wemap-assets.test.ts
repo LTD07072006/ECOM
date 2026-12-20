@@ -30,7 +30,7 @@ test("WeMap style and tile metadata use same-origin URLs and keep the key server
 						},
 					});
 				}
-				if (url.pathname.includes("/sprite")) {
+				if (url.pathname === "/v2/styles/osm-bright/sprite.json") {
 					return Response.json({
 						wave: { width: 16, height: 8, x: 0, y: 0 },
 						historic_11: { width: 12, height: 12, x: 0, y: 0 },
@@ -52,11 +52,8 @@ test("WeMap style and tile metadata use same-origin URLs and keep the key server
 		expect(rewritten.sources.openmaptiles.url).toBe(
 			"/api/site-visit/wemap/data/vietnam.json",
 		);
-		expect(rewritten.sprite).toMatch(
-			/^\/api\/site-visit\/wemap\/sprite\/[\w-]+$/,
-		);
-		const spriteToken = rewritten.sprite.split("/").pop();
-		const sprite = await getAsset("sprite", `${spriteToken}.json`);
+		expect(rewritten.sprite).toBe("/api/site-visit/wemap/sprite");
+		const sprite = await getAsset("sprite.json");
 		expect(sprite.status).toBe(200);
 		expect(await sprite.json()).toMatchObject({
 			wave: expect.anything(),

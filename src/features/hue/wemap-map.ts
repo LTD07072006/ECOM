@@ -1107,7 +1107,7 @@ function roadLabel(source: string) {
 /**
  * One industry pin layer. The sprite carries the size and the colour, so the
  * layer only chooses which image each point gets; collision stays the SDK's.
- * A featured sight is allowed to overlap: nine large pins still read as a map.
+ * Featured leaves sit above labels so text cannot displace their seals.
  */
 function pinLayer(
 	id: string,
@@ -1298,13 +1298,6 @@ export function wemapLayers(
 				"circle-stroke-width": 2,
 			},
 		},
-		// The published sights keep their large seal sprite as individual leaves,
-		// drawn once the cluster has opened enough to separate them.
-		pinLayer("hue-pois-pin-featured", sources.featuredCluster, {
-			iconImage: featuredSealExpression,
-			filter: ["all", wemapClusterLeafFilter(), wemapFeaturedFilter()],
-			minzoom: wemapFeaturedPinZoom,
-		}),
 		// Clustering is the SDK's own: a counted bubble replaces the pins it
 		// folded, so no extra geometry is generated and no coordinate moves.
 		{
@@ -1444,6 +1437,13 @@ export function wemapLayers(
 			paint: { "text-color": "#ffffff" },
 		},
 
+		// The published sights keep their large seal sprite as individual leaves,
+		// drawn once the cluster has opened enough to separate them.
+		pinLayer("hue-pois-pin-featured", sources.featuredCluster, {
+			iconImage: featuredSealExpression,
+			filter: ["all", wemapClusterLeafFilter(), wemapFeaturedFilter()],
+			minzoom: wemapFeaturedPinZoom,
+		}),
 		lineLayer("hue-selected-wards-line", sources.wards, {
 			filter: wemapMultiSelectFilter([]),
 			lineColor: wemapSelectionPaint,

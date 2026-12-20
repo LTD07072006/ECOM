@@ -268,7 +268,7 @@ describe("IMG-01 · Có ảnh filter changes only the displayed rows", () => {
 			/<button[^>]*aria-pressed="true"[^>]*>With photo</,
 		);
 		expect(filtered).toContain(
-			"1 results with photo out of 2 results · Page 1/1 · 1 rows",
+			"1 of 2 results with photos · Page 1/1 · 1 row",
 		);
 		expect(filtered).not.toContain("2 results in total");
 	});
