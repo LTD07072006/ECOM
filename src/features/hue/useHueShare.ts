@@ -17,6 +17,7 @@ import {
 	consentedShareState,
 	decodeShareState,
 	encodeShareState,
+	linkSafeShareState,
 	type PoiMode,
 	type ShareCamera,
 	type ShareDecode,
@@ -130,9 +131,11 @@ export function useHueShare({
 
 	const [camera, setCamera] = useState<ShareCamera | null>(null);
 	const [status, setStatus] = useState<ShareStatus>("idle");
+	const [sharedLink, setSharedLink] = useState("");
 	const [href, setHref] = useState<string | null>(null);
 	const [invalidParams, setInvalidParams] = useState(false);
 	const [missingSelection, setMissingSelection] = useState(false);
+	const [historyPlaceOnly, setHistoryPlaceOnly] = useState(false);
 	const [pendingCamera, setPendingCamera] = useState<ShareCamera | null>(null);
 	const lastSelection = useRef<string | null>(null);
 	const restoredQuery = useRef("");
@@ -275,6 +278,9 @@ export function useHueShare({
 			shared: consent,
 			link: centersKey(restored.surveyCenters, restored.points.center),
 		});
+		setHistoryPlaceOnly(
+			shared.surveyCenters.length > 0 && mirrored.surveyCenters.length === 0,
+		);
 		// Keep an in-tab handoff, never append private centers to navigation URLs.
 		if (
 			shared.selection ||
@@ -318,10 +324,14 @@ export function useHueShare({
 				stateRef.current.points.center,
 			),
 		);
-		const link = shareUrl(window.location.href, {
-			...stateRef.current,
-			camera: captured,
-		});
+		const link = shareUrl(
+			window.location.href,
+			linkSafeShareState({
+				...stateRef.current,
+				camera: captured,
+			}),
+		);
+		setSharedLink(link);
 		const clipboard = navigator.clipboard;
 		if (!clipboard?.writeText) {
 			setStatus("manual");
@@ -340,14 +350,12 @@ export function useHueShare({
 	const notices = [
 		invalidParams ? copy.invalidParams : null,
 		missingSelection ? copy.missingSelection : null,
+		historyPlaceOnly ? copy.historyPlaceOnly : null,
 	].filter((entry): entry is string => Boolean(entry));
 
 	return {
 		restoringCamera: pendingCamera !== null,
-		href: shareUrl(
-			href ?? (typeof window === "undefined" ? "/hue" : window.location.href),
-			shared,
-		),
+		href: sharedLink,
 		status,
 		message: status === "idle" ? null : copy[status],
 		label: copy.button,

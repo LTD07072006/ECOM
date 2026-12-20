@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { filterPoints, initialPoints } from "../../src/features/hue/points";
 import {
 	autoSurveyCenter,
 	centersKey,
@@ -11,6 +13,7 @@ import {
 	shareLayers,
 	shareUrl,
 } from "../../src/features/hue/share-state";
+import { surveyAnalysis } from "../../src/features/hue/survey";
 
 function richState(): ShareState {
 	const state = defaultShareState();
@@ -382,9 +385,11 @@ describe("share-state centre consent", () => {
 		const link = centersKey([], null);
 		const mirrored = consentedShareState(derived(), { shared: "", link });
 		const query = encodeShareState(mirrored);
-		expect(query).toContain("radius=5");
+		// Falling back to the safe place link also drops the radius, so a reload
+		// cannot turn the legacy sel+radius shape into a fresh circle.
 		expect(query).toContain("sel=pois:p1");
 		expect(query).not.toContain("survey=");
+		expect(query).not.toContain("radius=");
 	});
 
 	test("a centred link keeps its own centre; a shared centre stays after consent", () => {
@@ -405,6 +410,104 @@ describe("share-state centre consent", () => {
 		).toContain(`survey=${pagoda.lon},${pagoda.lat}`);
 	});
 
+	test("two shared centres keep A/B order and survive a radius change", () => {
+		const [a, b] = [
+			{ lon: 107.5902634, lat: 16.4666195 },
+			{ lon: 107.5886452, lat: 16.4724473 },
+		];
+		const state = {
+			...decodeShareState("?sel=pois:way%2F161714451").state,
+			surveyCenters: [a, b],
+			radiusKm: 1,
+		};
+		const consent = { shared: centersKey([a, b], null), link: "" };
+		const first = encodeShareState(consentedShareState(state, consent));
+		expect(first).toContain(`survey=${a.lon},${a.lat};${b.lon},${b.lat}`);
+		expect(first).toContain("radius=1");
+		expect(first).toContain("sel=pois:way%2F161714451");
+		const changed = encodeShareState(
+			consentedShareState({ ...state, radiusKm: 2.5 }, consent),
+		);
+		expect(changed).toContain(`survey=${a.lon},${a.lat};${b.lon},${b.lat}`);
+		expect(changed).toContain("radius=2.5");
+		const decoded = decodeShareState(changed).state;
+		expect(decoded.surveyCenters).toEqual([a, b]);
+		expect(decoded.radiusKm).toBe(2.5);
+	});
+
+	test("removing the centre drops the radius instead of repeating the legacy link", () => {
+		const state = {
+			...decodeShareState("?sel=pois:way%2F161714451&radius=1").state,
+			surveyCenters: [],
+		};
+		const query = encodeShareState(
+			consentedShareState(state, {
+				shared: centersKey([], null),
+				link: centersKey([], null),
+			}),
+		);
+		expect(query).toBe("sel=pois:way%2F161714451");
+		expect(decodeShareState(query).state.radiusKm).toBeNull();
+	});
+
+	test("an explicit centre wins over a viewed selection and survives reload", () => {
+		const hotel = { lon: 107.5902634, lat: 16.4666195 };
+		const state = {
+			...decodeShareState("?sel=pois:way%2F161714451").state,
+			surveyCenters: [hotel],
+			radiusKm: 1,
+			industryKind: "cafe",
+		};
+		const query = encodeShareState(state);
+		const decoded = decodeShareState(query).state;
+		expect(decoded.selection?.id).toBe("way/161714451");
+		expect(decoded.surveyCenters).toEqual([hotel]);
+		expect(decoded.radiusKm).toBe(1);
+		expect(decoded.industryKind).toBe("cafe");
+		expect(
+			autoSurveyCenter({
+				radiusKm: decoded.radiusKm,
+				dataset: decoded.selection?.dataset ?? null,
+				explicitCenters: decoded.surveyCenters,
+				point: { lon: 107.5886452, lat: 16.4724473 },
+			}),
+		).toBeNull();
+	});
+
+	test("malformed legacy links drop bad values and never borrow a centre", () => {
+		const { state, issues } = decodeShareState(
+			"?sel=pois:way%2F161714451&radius=nonsense&survey=;bad",
+		);
+		expect(state.selection).toEqual({
+			dataset: "pois",
+			id: "way/161714451",
+		});
+		expect(state.radiusKm).toBeNull();
+		expect(state.surveyCenters).toEqual([]);
+		expect(issues.map((issue) => issue.key).sort()).toEqual([
+			"radius",
+			"survey",
+		]);
+		expect(
+			autoSurveyCenter({
+				radiusKm: 1,
+				dataset: "pois",
+				explicitCenters: [],
+				point: null,
+			}),
+		).toBeNull();
+	});
+
+	test("selection ids with encoded path characters round-trip", () => {
+		const state = defaultShareState();
+		state.selection = { dataset: "pois", id: "way/161714451?x&y#z" };
+		const query = encodeShareState(state);
+		expect(query).toContain("sel=pois:way%2F161714451%3Fx%26y%23z");
+		expect(decodeShareState(query).state.selection?.id).toBe(
+			"way/161714451?x&y#z",
+		);
+	});
+
 	test("an unshared point-filter centre is stripped with the survey centres", () => {
 		const state = decodeShareState("?poicenter=107.6,16.4&poiradius=1").state;
 		const mirrored = consentedShareState(state, {
@@ -415,4 +518,82 @@ describe("share-state centre consent", () => {
 		expect(query).not.toContain("poicenter=");
 		expect(query).toContain("poiradius=1");
 	});
+});
+
+/* ------------------------------------------------- MAP-01 numeric centres */
+
+const morin = { lon: 107.5902634, lat: 16.4666195 };
+const dongBa = { lon: 107.5886452, lat: 16.4724473 };
+const published = (() => {
+	const load = (name: string) =>
+		JSON.parse(
+			readFileSync(
+				new URL(`../../public/hue/${name}.geojson`, import.meta.url),
+				"utf8",
+			),
+		) as GeoJSON.FeatureCollection;
+	return filterPoints(
+		{
+			pois: load("pois"),
+			companies: load("companies"),
+			roads: load("roads"),
+		},
+		initialPoints,
+	);
+})();
+
+function circleTotal(center: { lon: number; lat: number }) {
+	const shape = surveyAnalysis(published, {
+		centers: [center],
+		radiusKm: 1,
+		polygon: [],
+	}).shapes[0];
+	return {
+		pois: shape.poiTotal,
+		companies: shape.companyTotal,
+		total: shape.poiTotal + shape.companyTotal,
+		roadKm: Math.round(shape.roadKm * 100) / 100,
+	};
+}
+
+test("MAP-01 · the two 1 km centres keep their own totals", () => {
+	expect(circleTotal(morin)).toEqual({
+		pois: 784,
+		companies: 131,
+		total: 915,
+		roadKm: 75.56,
+	});
+	expect(circleTotal(dongBa)).toEqual({
+		pois: 699,
+		companies: 106,
+		total: 805,
+		roadKm: 68.45,
+	});
+});
+
+test("MAP-01 · sharing the analysis area replays 915 or 805 by its explicit centre", () => {
+	const link = (center: { lon: number; lat: number }) => {
+		const state = {
+			...decodeShareState("?sel=pois:way%2F161714451&industry=cafe").state,
+			surveyCenters: [center],
+			radiusKm: 1,
+		};
+		const decoded = decodeShareState(encodeShareState(state)).state;
+		expect(decoded.surveyCenters).toEqual([center]);
+		expect(decoded.selection?.id).toBe("way/161714451");
+		expect(decoded.radiusKm).toBe(1);
+		expect(decoded.industryKind).toBe("cafe");
+		// The explicit centre beats the viewed market, so a clean tab keeps A's 915.
+		expect(
+			autoSurveyCenter({
+				radiusKm: decoded.radiusKm,
+				dataset: decoded.selection?.dataset ?? null,
+				explicitCenters: decoded.surveyCenters,
+				point: dongBa,
+			}),
+		).toBeNull();
+		return decoded;
+	};
+	expect(circleTotal(link(morin).surveyCenters[0]).total).toBe(915);
+	expect(circleTotal(link(dongBa).surveyCenters[0]).total).toBe(805);
 });

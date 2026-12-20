@@ -520,7 +520,12 @@ type MeasurementReading = {
 	sketching: boolean;
 };
 
+export type PaneMeasurement = {
+	feature: OlFeature<OlGeometry>;
+	reading: MeasurementReading;
+};
 export type OpenLayersCompareMapProps = {
+	measurementRef?: { current: PaneMeasurement | null };
 	locale: "vi" | "en";
 	data: Data;
 	visible?: Partial<Record<Layer, boolean>>;
@@ -542,6 +547,9 @@ export type OpenLayersCompareMapProps = {
 	otherCenters?: OtherSiteCenter[];
 	/** Fires when the user switches between pan, pin, distance, or area mode. */
 	onActiveModeChange?: (mode: MapInteractionMode) => void;
+	/** Preserves the pane's native OpenLayers sub-basemap across engine switches. */
+	initialBasemap?: OpenLayersBasemap;
+	onBasemapChange?: (basemap: OpenLayersBasemap) => void;
 };
 
 type MapRuntime = {
@@ -600,6 +608,9 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 	siteLabel,
 	otherCenters = emptyOtherCenters,
 	onActiveModeChange,
+	measurementRef,
+	initialBasemap = "satellite",
+	onBasemapChange,
 }: OpenLayersCompareMapProps) {
 	const text = copy[locale];
 	const rootRef = useRef<HTMLDivElement | null>(null);
@@ -608,13 +619,13 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 	const runtimeRef = useRef<MapRuntime | null>(null);
 
 	const [ready, setReady] = useState(false);
-	const [basemap, setBasemap] = useState<OpenLayersBasemap>("satellite");
+	const [basemap, setBasemap] = useState<OpenLayersBasemap>(initialBasemap);
 	const [basemapStatus, setBasemapStatus] =
 		useState<OpenLayersBasemapStatus>("ok");
 	const [fallbackReason, setFallbackReason] = useState<FallbackReason>(null);
 	const [activeMode, setActiveMode] = useState<MapInteractionMode>("pan");
 	const [measurement, setMeasurement] = useState<MeasurementReading | null>(
-		null,
+		measurementRef?.current?.reading ?? null,
 	);
 	const [pointerCoords, setPointerCoords] = useState<Coordinates | null>(null);
 	const [viewCenter, setViewCenter] = useState<Coordinates>(
@@ -652,13 +663,19 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 		onMovePin,
 		onPick,
 		onActiveModeChange,
+		onBasemapChange,
 	});
 	handlersRef.current = {
 		onCameraReady,
 		onMovePin,
 		onPick,
 		onActiveModeChange,
+		onBasemapChange,
 	};
+
+	useEffect(() => {
+		handlersRef.current.onBasemapChange?.(basemap);
+	}, [basemap]);
 	const radiusKmRef = useRef(radiusKm);
 	radiusKmRef.current = radiusKm;
 	const initialViewRef = useRef({
@@ -760,6 +777,7 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 	const clearMeasurements = useCallback(() => {
 		const rt = runtimeRef.current;
 		rt?.measureSource.clear();
+		if (measurementRef) measurementRef.current = null;
 		recentMeasureEndAtRef.current = Date.now();
 		setMeasurement(null);
 		if (
@@ -768,7 +786,7 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 		) {
 			updateActiveMode("pan");
 		}
-	}, [updateActiveMode]);
+	}, [updateActiveMode, measurementRef]);
 
 	const toggleMeasureMode = useCallback(
 		(mode: "distance" | "area") => {
@@ -1012,6 +1030,8 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 			});
 
 			const measureSource = new ol.VectorSource<OlFeature<OlGeometry>>();
+			if (measurementRef?.current)
+				measureSource.addFeature(measurementRef.current.feature.clone());
 			const measureLayer = new ol.VectorLayer({
 				source: measureSource,
 				zIndex: 5,
@@ -1144,19 +1164,15 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 				const feature = measureSource.getFeatures()[0];
 				const geom = feature?.getGeometry();
 				if (!geom) return;
-				if (geom instanceof ol.Polygon) {
-					setMeasurement({
-						kind: "area",
-						value: ol.getArea(geom),
-						sketching: false,
-					});
-				} else {
-					setMeasurement({
-						kind: "distance",
-						value: ol.getLength(geom),
-						sketching: false,
-					});
-				}
+				const area = geom instanceof ol.Polygon;
+				const reading: MeasurementReading = {
+					kind: area ? "area" : "distance",
+					value: area ? ol.getArea(geom) : ol.getLength(geom),
+					sketching: false,
+				};
+				setMeasurement(reading);
+				if (measurementRef)
+					measurementRef.current = { feature: feature.clone(), reading };
 			});
 
 			map.addInteraction(translate);
@@ -1497,7 +1513,7 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 				rt.map.dispose();
 			}
 		};
-	}, []);
+	}, [measurementRef]);
 
 	/* ----------------------------------------- basemap, styling & visibility */
 
@@ -2003,7 +2019,10 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 			if (geom) {
 				const value =
 					measureMode === "area" ? ol.getArea(geom) : ol.getLength(geom);
-				setMeasurement({ kind: measureMode, value, sketching: false });
+				const reading = { kind: measureMode, value, sketching: false };
+				setMeasurement(reading);
+				if (measurementRef)
+					measurementRef.current = { feature: event.feature.clone(), reading };
 			}
 		});
 
@@ -2020,7 +2039,7 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 			rt.map.removeInteraction(draw);
 			if (rt.draw === draw) rt.draw = null;
 		};
-	}, [ready, activeMode, measureMode, onMovePin]);
+	}, [ready, activeMode, measureMode, onMovePin, measurementRef]);
 
 	/* ---------------------------------------------------------------- render */
 

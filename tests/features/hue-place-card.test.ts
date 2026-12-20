@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { type ComponentProps, createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
+	cardCopy,
 	HueDetailPanel,
 	publicPlaceHref,
 	scanPresets,
@@ -14,6 +15,11 @@ import {
 	PointDetail,
 } from "../../src/features/hue/PointControls";
 import { initialPoints } from "../../src/features/hue/points";
+import {
+	autoSurveyCenter,
+	decodeShareState,
+	shareCopy,
+} from "../../src/features/hue/share-state";
 import type { Locale } from "../../src/lib/i18n/locale";
 import { LocaleProvider } from "../../src/lib/i18n/provider";
 
@@ -47,6 +53,28 @@ const sight = feature(
 		verification: "representative",
 	},
 	[107.5790797, 16.4676837],
+);
+
+/** Chợ Đông Ba: the place selected after scanning somewhere else (MAP-01). */
+const market = feature(
+	{
+		id: "way/161714451",
+		name: "Chợ Đông Ba",
+		kind: "marketplace",
+		ward: "19754",
+	},
+	[107.5886452, 16.4724473],
+);
+
+/** Hotel Saigon Morin: the place whose 1 km circle is still being analysed. */
+const hotel = feature(
+	{
+		id: "way/239566031",
+		name: "Hotel Saigon Morin",
+		kind: "hotel",
+		ward: "19753",
+	},
+	[107.5902634, 16.4666195],
 );
 
 /** A café 0.3 km from the sight, so the circle has something to count. */
@@ -143,22 +171,48 @@ function fold(html: string): string {
 }
 
 describe("public place link", () => {
-	test("names the place and the radius, and no coordinate at all", () => {
+	test("names only the place: no radius, centre, camera or coordinate", () => {
 		const href = publicPlaceHref(
-			"https://example.test/hue?survey=107.5,16.4&lon=107.5&lat=16.4&zoom=15",
-			{ dataset: "pois", feature: sight },
-			5,
+			"https://example.test/hue?survey=107.5,16.4&radius=5&lon=107.5&lat=16.4&zoom=15",
+			{ dataset: "pois", feature: market },
 		);
-		expect(href).toBe(
-			"https://example.test/hue?sel=pois:way%2F172657562&radius=5",
-		);
-		for (const leaked of ["survey=", "lon=", "lat=", "zoom=", "poicenter="])
+		expect(href).toBe("https://example.test/hue?sel=pois:way%2F161714451");
+		for (const leaked of [
+			"radius=",
+			"survey=",
+			"lon=",
+			"lat=",
+			"zoom=",
+			"poicenter=",
+		])
 			expect(href).not.toContain(leaked);
-		// The 5 km circle is rebuilt from the place, not from a shared centre.
-		expect(href?.split("?").slice(1).join("?")).not.toContain("107.57");
 	});
 
-	test("drops the radius when no circle is on", () => {
+	test("a clean tab opens the place without inventing a scan circle", () => {
+		const href = publicPlaceHref("https://example.test/hue", {
+			dataset: "pois",
+			feature: market,
+		});
+		const query = href?.split("?")[1] ?? "";
+		const { state, issues } = decodeShareState(query);
+		expect(issues).toEqual([]);
+		expect(state.selection).toEqual({
+			dataset: "pois",
+			id: "way/161714451",
+		});
+		expect(state.radiusKm).toBeNull();
+		expect(state.surveyCenters).toEqual([]);
+		expect(
+			autoSurveyCenter({
+				radiusKm: state.radiusKm,
+				dataset: state.selection?.dataset ?? null,
+				explicitCenters: state.surveyCenters,
+				point: { lon: 107.5886452, lat: 16.4724473 },
+			}),
+		).toBeNull();
+	});
+
+	test("names a company without a radius", () => {
 		expect(
 			publicPlaceHref("https://example.test/hue", {
 				dataset: "companies",
@@ -169,14 +223,10 @@ describe("public place link", () => {
 
 	test("refuses a label the published layers cannot address", () => {
 		expect(
-			publicPlaceHref(
-				"https://example.test/hue",
-				{
-					dataset: "pois",
-					feature: anchorOnly,
-				},
-				2,
-			),
+			publicPlaceHref("https://example.test/hue", {
+				dataset: "pois",
+				feature: anchorOnly,
+			}),
 		).toBeNull();
 		expect(
 			publicPlaceHref("https://example.test/hue", {
@@ -184,7 +234,7 @@ describe("public place link", () => {
 				feature: feature({ name: "Không mã" }, [107.5, 16.4]),
 			}),
 		).toBeNull();
-		expect(publicPlaceHref("https://example.test/hue", null, 5)).toBeNull();
+		expect(publicPlaceHref("https://example.test/hue", null)).toBeNull();
 	});
 });
 
@@ -226,6 +276,57 @@ describe("place card cover", () => {
 });
 
 describe("place card quick actions", () => {
+	test("shows what is viewed, what is analysed, and how to scan around this place", () => {
+		const card = renderCard("vi", {
+			selection: { dataset: "pois", feature: market },
+			raw: { ...raw, pois: collection([market, hotel]) },
+			onScan: () => undefined,
+			radiusKm: 1,
+			centers: [{ lon: 107.5902634, lat: 16.4666195 }],
+		});
+		expect(card).toContain("Đang xem Chợ Đông Ba");
+		expect(card).toContain("Đang phân tích Hotel Saigon Morin · 1 km");
+		expect(card).toContain("Quét quanh Chợ Đông Ba");
+	});
+
+	test("names both A/B centres in order and keeps the button to move the centre", () => {
+		const card = renderCard("en", {
+			selection: { dataset: "pois", feature: market },
+			raw: {
+				...raw,
+				pois: collection([market, hotel, sight]),
+			},
+			onScan: () => undefined,
+			radiusKm: 2,
+			centers: [
+				{ lon: 107.5902634, lat: 16.4666195 },
+				{ lon: 107.5790797, lat: 16.4676837 },
+			],
+		});
+		expect(card).toContain("Viewing Đông Ba market");
+		expect(card).toContain(
+			"Analysing Centre A: Hotel Saigon Morin · Centre B: Ngọ Môn gate · 2 km",
+		);
+		expect(card).toContain("Scan around Đông Ba market");
+	});
+
+	test("distinguishes a copied place link from a copied analysis area link", () => {
+		expect(cardCopy.vi.shared).not.toBe(shareCopy.vi.copied);
+		expect(cardCopy.vi.shared).toContain("địa điểm");
+		expect(cardCopy.vi.shared).not.toContain("vùng phân tích");
+		expect(shareCopy.vi.copied).toContain("vùng phân tích");
+		expect(cardCopy.en.shared).not.toBe(shareCopy.en.copied);
+		expect(cardCopy.en.shared).toContain("place");
+		expect(shareCopy.en.copied).toContain("analysis area");
+	});
+
+	test("states what an analysis link never shares", () => {
+		for (const term of ["GPS", "ghi chú", "ảnh", "tài chính"])
+			expect(shareCopy.vi.hint).toContain(term);
+		for (const term of ["GPS", "notes", "photos", "financial"])
+			expect(shareCopy.en.hint).toContain(term);
+	});
+
 	test("offers the four actions as one labelled group", () => {
 		const card = renderCard("vi", {
 			onScan: () => undefined,

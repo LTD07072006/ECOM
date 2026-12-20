@@ -16,6 +16,10 @@ import {
 	hueWardExtrusionMinZoom,
 } from "../../src/features/hue/hue-basemap";
 import {
+	hueAtlasInkPalette,
+	hueHuongGiangPalette,
+} from "../../src/features/hue/hue-map-palette";
+import {
 	hueWardExtrusionFeatures,
 	hueWardExtrusionHeight,
 	hueWardExtrusions,
@@ -223,13 +227,15 @@ describe("basemap modes", () => {
 	});
 
 	test("the dark palette uses the spec colours and stays darker than light", () => {
-		expect(hueBasemapPalettes.dark.background).toBe("#0f172a");
-		expect(hueBasemapPalettes.dark.water).toBe("#1e293b");
-		expect(hueBasemapPalettes.dark.road).toBe("#334155");
-		expect(hueBasemapPalettes.light.water).toBe("#9ecae1");
-		expect(hueBasemapPalettes.light.park).toBe("#d9ead3");
-		expect(hueBasemapPalettes.light.road).toBe("#ffffff");
-		expect(hueBasemapPalettes.light.roadCasing).toBe("#cbd5e1");
+		expect(hueBasemapPalettes.dark.background).toBe(hueAtlasInkPalette.paper);
+		expect(hueBasemapPalettes.dark.water).toBe(hueAtlasInkPalette.water);
+		expect(hueBasemapPalettes.dark.road).toBe(hueAtlasInkPalette.road);
+		expect(hueBasemapPalettes.light.water).toBe(hueHuongGiangPalette.water);
+		expect(hueBasemapPalettes.light.park).toBe(hueHuongGiangPalette.park);
+		expect(hueBasemapPalettes.light.road).toBe(hueHuongGiangPalette.road);
+		expect(hueBasemapPalettes.light.roadCasing).toBe(
+			hueHuongGiangPalette.roadCasing,
+		);
 		const luminance = (hex: string) =>
 			Number.parseInt(hex.slice(1, 3), 16) +
 			Number.parseInt(hex.slice(3, 5), 16) +
@@ -273,21 +279,25 @@ describe("basemap modes", () => {
 
 	test("light mode only lifts river, park and thoroughfare contrast", () => {
 		const style = hueModeStyle(basemap, "light");
-		expect(paintOf(style.layers, "water")?.["fill-color"]).toBe("#9ecae1");
+		expect(paintOf(style.layers, "water")?.["fill-color"]).toBe(
+			hueHuongGiangPalette.water,
+		);
 		expect(paintOf(style.layers, "landcover-grass-park")?.["fill-color"]).toBe(
-			"#d9ead3",
+			hueHuongGiangPalette.park,
 		);
 		expect(paintOf(style.layers, "highway-primary")?.["line-color"]).toBe(
-			"#ffffff",
+			hueHuongGiangPalette.road,
 		);
 		expect(
 			paintOf(style.layers, "highway-primary-casing")?.["line-color"],
-		).toBe("#cbd5e1");
+		).toBe(hueHuongGiangPalette.roadCasing);
 		// Layers the spec does not name keep the vendor's own paint.
 		expect(paintOf(style.layers, "landcover-sand")?.["fill-color"]).toBe(
 			"rgba(245, 238, 188, 1)",
 		);
-		expect(paintOf(style.layers, "ne-ocean")?.["fill-color"]).toBe("#9ecae1");
+		expect(paintOf(style.layers, "ne-ocean")?.["fill-color"]).toBe(
+			hueHuongGiangPalette.water,
+		);
 		expect(basemap.layers).not.toBe(style.layers);
 		expect(basemap.layers.length).toBe(style.layers.length);
 	});

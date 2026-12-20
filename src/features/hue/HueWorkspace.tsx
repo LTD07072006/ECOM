@@ -38,9 +38,14 @@ import { HuePointTable } from "./HuePointTable";
 import { HueSearch } from "./HueSearch";
 import { HueStoryTour } from "./HueStoryTour";
 import { HueTools } from "./HueTools";
+import {
+	extractValidWardCode,
+	type HueAiWardScopeMode,
+	resolveHueAiWardScope,
+} from "./hue-ai-scope";
 import { filterCompanyKind, filterPoiGroup } from "./hue-analytics";
 import type { HueMapMode } from "./hue-basemap";
-import { HueDetailPanel } from "./hue-detail-panel";
+import { HueDetailPanel, shareablePlace } from "./hue-detail-panel";
 import {
 	type BasemapSource,
 	createInitialVietmapModeState,
@@ -73,11 +78,6 @@ import {
 	type StoryView,
 	storyCameraOf,
 } from "./hue-tour-frames";
-import {
-	extractValidWardCode,
-	type HueAiWardScopeMode,
-	resolveHueAiWardScope,
-} from "./hue-ai-scope";
 import {
 	failureCodes,
 	failureText,
@@ -128,7 +128,7 @@ import {
 } from "./wards";
 import {
 	computeFocusPadding,
-	hueInitialBasemap,
+	hueDefaultBasemap,
 	type WemapMap,
 	wemapBounds,
 	wemapCityBounds,
@@ -316,7 +316,7 @@ export function HueWorkspace({
 	const [map, setMap] = useState<WemapMap | null>(null);
 	const [mapEngine, setMapEngine] = useState<"wemap" | "maplibre">("maplibre");
 	const [activeBasemap, setActiveBasemap] = useState<BasemapSource>(() =>
-		hueInitialBasemap(onlineBasemap),
+		hueDefaultBasemap("map", onlineBasemap),
 	);
 	const [mapZoom, setMapZoom] = useState<number>(13.5);
 	const [overlayLabels, setOverlayLabels] = useState<boolean>(true);
@@ -521,6 +521,7 @@ export function HueWorkspace({
 		void loadSdk
 			.then((mod) => {
 				if (cancelled) return;
+				// SAFETY: both installed map libraries export Marker with the same constructor shape.
 				const sdk = mod as unknown as JumpPinMarkerSdk;
 				jumpPinMap.current = map;
 				jumpPinHandle.current = createDraggableJumpPin(
@@ -988,10 +989,12 @@ export function HueWorkspace({
 		state: {
 			visible: shareVisible,
 			namedAlleyOnly,
-			selection:
-				selection && !selection.feature.properties?.discoveryOnly
-					? { dataset: selection.dataset, id: selection.feature.properties?.id }
-					: null,
+			selection: shareablePlace(selection)
+				? {
+						dataset: selection.dataset,
+						id: String(selection.feature.properties?.id ?? "").trim(),
+					}
+				: null,
 			ward: wardFilters,
 			compare,
 			points: pointFilters,

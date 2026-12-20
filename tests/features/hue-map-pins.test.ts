@@ -98,7 +98,14 @@ describe("HUE-14 pinned industry sprites", () => {
 	test("a featured sight is drawn once: large pin, never the small one", () => {
 		const featured = layer("hue-pois-pin-featured");
 		expect(featured).toMatchObject({ type: "symbol", source: "hue-pois" });
-		expect(featured?.layout?.["icon-image"]).toBe("pin-landmark-featured");
+		const sprite = featured?.layout?.["icon-image"] as string[];
+		expect(sprite[0]).toBe("match");
+		expect(sprite[sprite.indexOf("way/161714451") + 1]).toBe(
+			"pin-seal-cho-dong-ba",
+		);
+		expect(sprite[sprite.indexOf("way/172657562") + 1]).toBe(
+			"pin-seal-ngo-mon",
+		);
 		// Only the published sight anchors, by id, never a guess from a kind.
 		expect(JSON.stringify(featured?.filter)).toContain("way/172657562");
 		expect(featuredLandmarkIds).toContain("way/172657562");

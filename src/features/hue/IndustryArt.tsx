@@ -14,7 +14,7 @@ import {
 	pointProperties,
 } from "./points";
 import { SightPhoto } from "./Sights";
-import { sightById } from "./sights-data";
+import { type Sight, sightById } from "./sights-data";
 
 /**
  * One drawing per industry sector, drawn for this study and never traced from
@@ -24,6 +24,11 @@ import { sightById } from "./sights-data";
 const artNote: Record<Locale, string> = {
 	vi: "Minh họa nhóm ngành · chưa có ảnh mặt bằng công khai · không phải mặt bằng thực tế.",
 	en: "Sector illustration · no public photo of the premises · not the actual premises.",
+};
+
+const artIconLabel: Record<Locale, string> = {
+	vi: "Biểu tượng nhóm ngành",
+	en: "Sector icon",
 };
 
 /** The theme name on the card's top-left pill, one per drawing bucket. */
@@ -221,6 +226,42 @@ const art: Record<IndustrySector, ReactNode> = {
 };
 
 /**
+ * The one exact-id photo for a published point, from the business shelf first
+ * and then the sight catalogue. A nearby row's photo is never substituted.
+ */
+export type PlacePhoto =
+	| { kind: "company"; media: CompanyMedia }
+	| { kind: "sight"; sight: Sight };
+
+export function placePhoto(
+	feature: GeoJSON.Feature,
+	shelf: ReadonlyMap<string, CompanyMedia> = companyMediaById,
+): PlacePhoto | null {
+	const { id } = pointProperties(feature);
+	if (!id) return null;
+	const media = shelf.get(id);
+	if (media) return { kind: "company", media };
+	const sight = sightById(id);
+	return sight ? { kind: "sight", sight } : null;
+}
+
+export function placePhotoSrc(photo: PlacePhoto): string {
+	return photo.kind === "company"
+		? companyMediaSrc(photo.media)
+		: photo.sight.photo.file;
+}
+
+export function placePhotoAlt(
+	photo: PlacePhoto,
+	name: string,
+	locale: Locale,
+): string {
+	return photo.kind === "company"
+		? name
+		: `${photo.sight.name[locale]} — ${photo.sight.photo.subject[locale]}`;
+}
+
+/**
  * The media header of one place: its credited Wikimedia photograph when the id
  * is a published sight, the public photograph of these exact premises when the
  * business shelf credits one, otherwise the labelled sector card. A business
@@ -240,17 +281,19 @@ export function PointMedia({
 }) {
 	const { id, kind, name, source, confidence } = pointProperties(feature);
 	const [failed, setFailed] = useState<string>();
-	const photo = creditedPhoto(feature);
-	if (!photo && id && failed !== id && sightById(id))
-		return <SightPhoto id={id} eager onError={() => setFailed(id)} />;
-	if (photo && failed !== id)
+	const photo = failed === id ? null : placePhoto(feature);
+	if (photo?.kind === "company")
 		return (
 			<CompanyPhoto
-				media={photo}
+				media={photo.media}
 				name={name}
 				locale={locale}
 				onError={() => setFailed(id)}
 			/>
+		);
+	if (photo?.kind === "sight")
+		return (
+			<SightPhoto id={photo.sight.id} eager onError={() => setFailed(id)} />
 		);
 	return (
 		<IndustryIllustration
@@ -353,19 +396,25 @@ export function IndustryIllustration({
 			{origin ? (
 				<span className="hue-art-pill hue-art-origin">{origin}</span>
 			) : null}
-			<svg
-				aria-hidden="true"
-				focusable="false"
-				role="presentation"
-				stroke="currentColor"
-				fill="none"
-				strokeLinecap="round"
-				strokeLinejoin="round"
-				strokeWidth={1.6}
-				viewBox="0 0 120 72"
+			<span
+				className="hue-art-icon"
+				role="img"
+				aria-label={`${artIconLabel[locale]}: ${sectorLabels[sector][locale]}`}
 			>
-				{art[sector]}
-			</svg>
+				<svg
+					aria-hidden="true"
+					focusable="false"
+					role="presentation"
+					stroke="currentColor"
+					fill="none"
+					strokeLinecap="round"
+					strokeLinejoin="round"
+					strokeWidth={1.6}
+					viewBox="0 0 120 72"
+				>
+					{art[sector]}
+				</svg>
+			</span>
 			<figcaption>{artNote[locale]}</figcaption>
 		</figure>
 	);

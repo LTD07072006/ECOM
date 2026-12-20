@@ -75,7 +75,13 @@ test.describe("Huế multi-engine & coordinate precision E2E", () => {
 						).toBeGreaterThanOrEqual(0.85);
 					}
 				} else {
-					const canvas = page.locator(".study-map canvas").first();
+					const canvas = page
+						.locator(
+							tab.name === "heritage"
+								? "canvas.maplibregl-canvas"
+								: ".study-map canvas",
+						)
+						.first();
 					await expect(canvas).toBeVisible({ timeout: 30_000 });
 					const engine = await page
 						.locator("[data-map-engine]")
@@ -255,16 +261,14 @@ test.describe("Huế multi-engine & coordinate precision E2E", () => {
 		await expect(page.locator(".hue-isochrone-table tbody tr")).toHaveCount(3);
 
 		// 4. /hue/heritage: MapLibre Imperial Huế 3D + real Wikimedia Commons photos & credits
-		await page.goto(`${base}/hue/heritage`, { waitUntil: "domcontentloaded" });
-		await expect(
-			page.locator(".study-map canvas.maplibregl-canvas"),
-		).toBeVisible({
+		await page.goto(`${base}/hue/heritage?sight=ngo-mon`, {
+			waitUntil: "domcontentloaded",
+		});
+		await expect(page.locator("canvas.maplibregl-canvas")).toBeVisible({
 			timeout: 30_000,
 		});
 		await expect(
-			page
-				.locator('.heritage-showcase a[href*="commons.wikimedia.org"]')
-				.first(),
+			page.locator('[role="dialog"] a[href*="commons.wikimedia.org"]').first(),
 		).toBeVisible({
 			timeout: 20_000,
 		});

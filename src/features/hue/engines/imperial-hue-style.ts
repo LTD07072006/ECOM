@@ -9,6 +9,7 @@
  * Zero external requests, zero `/hue/fonts/` requests, zero fabricated data.
  */
 import type { StyleSpecification } from "maplibre-gl";
+import { hueCoDoPalette } from "../hue-map-palette";
 import {
 	hueLocalContextFloorMetres,
 	hueLocalContextLayerIds,
@@ -19,42 +20,23 @@ import type { WemapMap } from "../wemap-map";
 /* ---------------------------------------------------------------- palette */
 
 export const IMPERIAL_HUE_PALETTE = {
-	parchment: "#f6ecd6",
-	parchmentDeep: "#ebdcba",
-	riverJade: "#5ea49e",
-	riverJadeDeep: "#3d7f79",
-	citadelVermilion: "#9e2a2b",
-	royalGold: "#b58938",
-	royalGoldSoft: "#d8b467",
-	imperialInk: "#3a251c",
-	wardLine: "#9c7c4c",
-	cityLine: "#7a2324",
-	roadMain: "#8d5830",
-	roadCasing: "#f4e6c8",
-	roadAlley: "#9e2a2b",
-	buildingFill: "#e4d2ad",
-	buildingEdge: "#b8965d",
-	buildingExtrusionBase: "#d8be8a",
-	heritageWardExtrusion: "#b58938",
+	parchment: hueCoDoPalette.paper,
+	parchmentDeep: hueCoDoPalette.paperDeep,
+	riverJade: hueCoDoPalette.riverJade,
+	riverJadeDeep: hueCoDoPalette.riverJadeDeep,
+	citadelVermilion: hueCoDoPalette.son,
+	royalGold: hueCoDoPalette.gold,
+	royalGoldSoft: hueCoDoPalette.goldSoft,
+	imperialInk: hueCoDoPalette.ink,
+	wardLine: hueCoDoPalette.wardLine,
+	cityLine: hueCoDoPalette.cityLine,
+	roadMain: hueCoDoPalette.roadMain,
+	roadCasing: hueCoDoPalette.roadCasing,
+	roadAlley: hueCoDoPalette.roadAlley,
+	buildingFill: hueCoDoPalette.buildingFill,
+	buildingEdge: hueCoDoPalette.buildingEdge,
+	buildingExtrusionBase: hueCoDoPalette.buildingExtrusionBase,
 } as const;
-
-export const IMPERIAL_3D_CAMERA = {
-	pitch: 50,
-	bearing: -16,
-} as const;
-
-export const IMPERIAL_2D_CAMERA = {
-	pitch: 0,
-	bearing: 0,
-} as const;
-
-/** Heritage core wards: Phú Xuân (Citadel), Kim Long, Thủy Xuân, Thuận Hóa. */
-export const IMPERIAL_HERITAGE_WARD_CODES = [
-	"19753",
-	"19774",
-	"19813",
-	"19789",
-] as const;
 
 export const IMPERIAL_SOURCE_IDS = {
 	landmarks: "hue-imperial-landmarks",
@@ -62,7 +44,6 @@ export const IMPERIAL_SOURCE_IDS = {
 } as const;
 
 export const IMPERIAL_LAYER_IDS = {
-	heritageWardsExtrusion: "hue-imperial-wards-extrusion",
 	buildingExtrusion: "hue-imperial-building-extrusion",
 	landmarkHalo: "hue-imperial-landmark-halo",
 	landmarkCore: "hue-imperial-landmark-core",
@@ -166,51 +147,6 @@ export function imperialBuildingExtrusionLayer(
 }
 
 /**
- * Subtle 3D relief highlighting the Imperial Citadel ward (`19753`, vermilion)
- * and surrounding heritage wards (`19774`, `19813`, `19789`, royal gold) when
- * 3D mode is active.
- */
-export function imperialHeritageWardExtrusionLayer(
-	sourceId = "hue-wards",
-	visible = true,
-): Record<string, unknown> {
-	return {
-		id: IMPERIAL_LAYER_IDS.heritageWardsExtrusion,
-		type: "fill-extrusion",
-		source: sourceId,
-		minzoom: 8,
-		maxzoom: 14.5,
-		filter: [
-			"in",
-			["coalesce", ["get", "code"], ["get", "id"]],
-			["literal", [...IMPERIAL_HERITAGE_WARD_CODES]],
-		],
-		layout: { visibility: visible ? "visible" : "none" },
-		paint: {
-			"fill-extrusion-color": [
-				"case",
-				["==", ["coalesce", ["get", "code"], ["get", "id"]], "19753"],
-				IMPERIAL_HUE_PALETTE.citadelVermilion,
-				IMPERIAL_HUE_PALETTE.heritageWardExtrusion,
-			],
-			"fill-extrusion-height": [
-				"interpolate",
-				["linear"],
-				["zoom"],
-				8,
-				210,
-				12,
-				75,
-				14.5,
-				14,
-			],
-			"fill-extrusion-base": 0,
-			"fill-extrusion-opacity": 0.24,
-		},
-	};
-}
-
-/**
  * Royal gold halo + vermilion core markers for the published Huế heritage
  * landmarks.
  */
@@ -298,7 +234,6 @@ function setVisibilitySafe(map: WemapMap, layerId: string, visible: boolean) {
 
 export type ApplyImperialStyleOptions = {
 	is3d: boolean;
-	moveCamera?: boolean;
 };
 
 /**
@@ -337,7 +272,7 @@ export function applyImperialHueStyle(
 		map,
 		hueLocalContextLayerIds.waterLabel,
 		"text-color",
-		"#265955",
+		hueCoDoPalette.waterLabel,
 	);
 	setPaintSafe(
 		map,
@@ -429,7 +364,7 @@ export function applyImperialHueStyle(
 		// Ignore disposed map.
 	}
 
-	// 3. 3D heritage ward relief & building extrusion layers.
+	// 3. Real measured building footprints only; no invented ward volumes.
 	try {
 		const extrusionAnchor = firstExistingLayer(map, [
 			"hue-roads-casing",
@@ -437,15 +372,6 @@ export function applyImperialHueStyle(
 			IMPERIAL_LAYER_IDS.landmarkHalo,
 			"hue-pois-pin",
 		]);
-		if (
-			map.getSource("hue-wards") &&
-			!map.getLayer(IMPERIAL_LAYER_IDS.heritageWardsExtrusion)
-		) {
-			map.addLayer(
-				imperialHeritageWardExtrusionLayer("hue-wards", options.is3d) as never,
-				extrusionAnchor as never,
-			);
-		}
 		if (!map.getSource(IMPERIAL_SOURCE_IDS.buildings)) {
 			map.addSource(IMPERIAL_SOURCE_IDS.buildings, {
 				type: "geojson",
@@ -466,11 +392,6 @@ export function applyImperialHueStyle(
 		// Ignore disposed map.
 	}
 
-	setVisibilitySafe(
-		map,
-		IMPERIAL_LAYER_IDS.heritageWardsExtrusion,
-		options.is3d,
-	);
 	setVisibilitySafe(map, IMPERIAL_LAYER_IDS.buildingExtrusion, options.is3d);
 	// Hide generic population ward towers in Imperial 3D view so the citadel
 	// vermilion & royal gold heritage volumes read cleanly.
@@ -524,20 +445,6 @@ export function applyImperialHueStyle(
 					buildingsLoadedForMap.delete(map);
 					// Optional local building detail never blocks the heritage map.
 				});
-		}
-	}
-
-	// 5. Camera pitch/bearing for 2D / 3D Imperial view.
-	if (options.moveCamera !== false) {
-		try {
-			const target = options.is3d ? IMPERIAL_3D_CAMERA : IMPERIAL_2D_CAMERA;
-			map.easeTo({
-				pitch: target.pitch,
-				bearing: target.bearing,
-				duration: 420,
-			} as never);
-		} catch {
-			// Ignore disposed map.
 		}
 	}
 

@@ -300,6 +300,10 @@
 	white-space: nowrap;
 }
 
+.hue-search-photo-filter button {
+	flex: 0 0 auto;
+}
+
 .hue-search-results {
 	display: grid;
 	gap: 0.125rem;

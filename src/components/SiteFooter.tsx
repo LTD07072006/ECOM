@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useI18n } from "../lib/i18n/provider";
 
 const HUE_NAV_ITEMS = [
@@ -13,8 +14,12 @@ const HUE_NAV_ITEMS = [
 ] as const;
 
 export function SiteFooter() {
+	const pathname = usePathname();
 	const { t, locale } = useI18n();
 	const vi = locale === "vi";
+	// Heritage folds its footer links into the map attribution strip.
+	if (pathname === "/hue/heritage" || pathname === "/hue/heritage/")
+		return null;
 
 	return (
 		<footer className="site-footer">

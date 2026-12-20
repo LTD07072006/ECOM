@@ -25,6 +25,7 @@ import {
 	portions,
 	priceUnits,
 } from "../food-survey";
+import type { BasemapSource } from "../hue-display-policy";
 import { formatArea, formatDistance } from "../map-tools";
 import type { PointMode } from "../model";
 import type { Coordinates } from "../points";
@@ -35,8 +36,8 @@ import {
 	customerRadii,
 	customerReadout,
 	customerSampleMinimum,
-	customerSources,
 	customerSourceLabel,
+	customerSources,
 	customersMapData,
 	defaultSources,
 	gapRowLabel,
@@ -171,6 +172,7 @@ const copy = {
 			fallback: "MapLibre GL · Nền Huế cục bộ (không cần khóa)",
 			unavailable: "Bản đồ WebGL tạm tắt · dữ liệu bảng vẫn sẵn sàng",
 		},
+		engineWemap: "WeMap SDK · Nền WeMap",
 		isochroneLegend: "Vùng tiếp cận Valhalla (5 · 10 · 15 phút từ tâm A)",
 		isochroneToggleLabel: "Vùng tiếp cận 5–10–15 phút",
 		isochroneCosting: {
@@ -312,6 +314,7 @@ const copy = {
 			fallback: "MapLibre GL · Local Huế fallback (key-free)",
 			unavailable: "WebGL map unavailable · table data remains ready",
 		},
+		engineWemap: "WeMap SDK · WeMap basemap",
 		isochroneLegend: "Valhalla travel-time catchment (5 · 10 · 15 min from A)",
 		isochroneToggleLabel: "5–10–15 min catchment rings",
 		isochroneCosting: {
@@ -370,6 +373,7 @@ export function Customers({
 	data,
 	scope,
 	update,
+	onlineBasemap = false,
 }: StudyProps) {
 	const c = copy[locale];
 	const ids = useId();
@@ -381,6 +385,9 @@ export function Customers({
 	const [storeLoaded, setStoreLoaded] = useState(false);
 	const [basemapStatus, setBasemapStatus] =
 		useState<StudyStyleStatus>("loading");
+	const [activeBasemap, setActiveBasemap] = useState<BasemapSource>("local");
+	const engineLabel =
+		activeBasemap === "wemap" ? c.engineWemap : c.engineBadge[basemapStatus];
 	const [isochroneEnabled, setIsochroneEnabled] = useState(true);
 	const [costing, setCosting] = useState<HueIsochroneCosting>("auto");
 	const [remoteIsochrone, setRemoteIsochrone] =
@@ -565,10 +572,13 @@ export function Customers({
 				<StudyMap
 					data={mapData}
 					visible={{ companies: false }}
-					onlineBasemap={false}
+					onlineBasemap={onlineBasemap}
+					initialBasemap="local"
+					unifiedBasemapMenu
 					stylePreset="openfreemap"
 					onStyleStatusChange={setBasemapStatus}
-					engineBadge={c.engineBadge[basemapStatus]}
+					onActiveBasemapChange={setActiveBasemap}
+					engineBadge={engineLabel}
 					fallbackHref="#hue-customers-counts"
 					isochroneGeoJson={activeIsochrone?.geojson ?? null}
 					centers={centers}
@@ -601,8 +611,9 @@ export function Customers({
 						role="status"
 						data-basemap-preset="openfreemap"
 						data-basemap-state={basemapStatus}
+						data-map-source={activeBasemap}
 					>
-						{c.engineBadge[basemapStatus]}
+						{engineLabel}
 					</p>
 					{!data.roads && (
 						<button type="button" onClick={loadRoads}>

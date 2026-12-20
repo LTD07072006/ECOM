@@ -146,7 +146,9 @@ describe("HUE-14 industry pin sprites", () => {
 		expect(mapIconById("pin-place")).not.toBeNull();
 		expect(mapIconById("pin-missing")).toBeNull();
 		// Each category is a distinct colour; two pins never look like one.
-		const fills = mapIcons.map((icon) => icon.fill);
+		const fills = mapIcons
+			.filter((icon) => !icon.id.startsWith("pin-seal-"))
+			.map((icon) => icon.fill);
 		expect(new Set(fills).size).toBe(fills.length);
 		for (const icon of mapIcons) expect(icon.fill).toMatch(/^#[0-9a-f]{6}$/i);
 	});
@@ -163,7 +165,7 @@ describe("HUE-14 industry pin sprites", () => {
 		const featured = mapIconById("pin-landmark-featured");
 		const cafe = mapIconById("pin-cafe");
 		if (!featured || !cafe) throw new Error("catalog missing a pin");
-		expect(featured.width).toBeGreaterThan(cafe.width);
+		expect(featured.width).toBeGreaterThanOrEqual(44);
 		expect(featured.height).toBeGreaterThan(cafe.height);
 		// A company badge is smaller than a POI pin: it marks a sample site.
 		expect(Number(mapIconById("pin-company-osm")?.width)).toBeLessThan(

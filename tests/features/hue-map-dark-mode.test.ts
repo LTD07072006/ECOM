@@ -7,6 +7,10 @@ import {
 	hueModeStyle,
 } from "../../src/features/hue/hue-basemap";
 import {
+	hueAtlasInkPalette,
+	hueHuongGiangPalette,
+} from "../../src/features/hue/hue-map-palette";
+import {
 	wemapDarkFillOpacity,
 	wemapDefaultFillOpacity,
 	wemapFillColorExpression,
@@ -109,14 +113,14 @@ describe("FIX-04 an unnamed basemap layer turns dark too", () => {
 		);
 	});
 
-	test("the fallback is darkness, and the dark canvas stays #0f172a", () => {
+	test("the fallback is darkness, and the dark canvas stays the ink atlas ground", () => {
 		const luminance = (hex: string) =>
 			Number.parseInt(hex.slice(1, 3), 16) +
 			Number.parseInt(hex.slice(3, 5), 16) +
 			Number.parseInt(hex.slice(5, 7), 16);
 		for (const tone of [hueDarkFallbackPaint.fill, hueDarkFallbackPaint.line])
 			expect(luminance(tone)).toBeLessThan(300);
-		expect(hueBasemapPalettes.dark.background).toBe("#0f172a");
+		expect(hueBasemapPalettes.dark.background).toBe(hueAtlasInkPalette.paper);
 		expect(luminance(hueDarkFallbackPaint.fill)).toBeGreaterThan(
 			luminance(hueBasemapPalettes.dark.background),
 		);
@@ -161,26 +165,32 @@ describe("FIX-04 the choropleth yields to the dark canvas", () => {
 		expect(wemapFillColorExpression("dark")).toEqual([
 			"coalesce",
 			["get", "fillColor"],
-			"#334155",
+			hueAtlasInkPalette.wardFallback,
 		]);
 	});
 
 	test("ward names turn light on a dark basemap, dark on a bright one", () => {
 		expect(wemapWardLabelPaint("dark")).toEqual({
-			"text-color": "#e2e8f0",
-			"text-halo-color": "#0f172a",
+			"text-color": hueAtlasInkPalette.ink,
+			"text-halo-color": hueAtlasInkPalette.paper,
 		});
-		for (const mode of ["light", "3d", "minimal"] as const)
+		for (const mode of ["light", "3d"] as const)
 			expect(wemapWardLabelPaint(mode)).toEqual({
-				"text-color": "#0f2f45",
-				"text-halo-color": "#ffffff",
+				"text-color": hueHuongGiangPalette.wardLabel,
+				"text-halo-color": hueHuongGiangPalette.wardLabelHalo,
 			});
+		expect(wemapWardLabelPaint("minimal")).toEqual({
+			"text-color": "#0f2f45",
+			"text-halo-color": "#ffffff",
+		});
 	});
 
 	test("the layer itself ships the bright paint the mode overrides", () => {
 		const label = layerOf("hue-wards-label");
-		expect(label?.paint?.["text-color"]).toBe("#0f2f45");
-		expect(label?.paint?.["text-halo-color"]).toBe("#ffffff");
+		expect(label?.paint?.["text-color"]).toBe(hueHuongGiangPalette.wardLabel);
+		expect(label?.paint?.["text-halo-color"]).toBe(
+			hueHuongGiangPalette.wardLabelHalo,
+		);
 		// The halo width stays, so a light label keeps its outline in either mode.
 		expect(label?.paint?.["text-halo-width"]).toBe(1.8);
 		const fill = layerOf("hue-wards-fill");

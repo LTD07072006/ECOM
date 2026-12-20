@@ -603,7 +603,7 @@ function importItemStatusText(
 export function Fieldwork({
 	locale,
 	onlineBasemap,
-	onlineRouting = onlineBasemap,
+	onlineRouting = false,
 	data,
 	scope,
 	update,
@@ -1624,6 +1624,7 @@ export function Fieldwork({
 				<LeafletFieldworkMap
 					locale={locale}
 					data={data}
+					wemapAvailable={onlineBasemap}
 					selectedCodes={scope.wards}
 					corridor={corridor}
 					centers={scope.centers}

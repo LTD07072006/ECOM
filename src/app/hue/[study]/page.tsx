@@ -5,6 +5,7 @@ import {
 	studyTitles,
 	type StudyPage as StudyId,
 } from "@/features/hue/studies/study";
+import { Heritage } from "@/features/hue/studies/Heritage";
 import { Study } from "@/features/hue/studies/StudyWorkspace";
 import { resolveValhallaConfig } from "@/features/hue/engines/valhalla-hue";
 import { googleMapsConfig } from "@/features/hue/google-maps";
@@ -28,6 +29,10 @@ export async function generateMetadata(props: Props) {
 }
 export default async function StudyPage(props: Props) {
 	const page = await studyId(props);
+	// Heritage is a sight-only map: split before Study so no study hooks,
+	// datasets, AI widget or StudyScope storage ever mount on this route.
+	if (page === "heritage")
+		return <Heritage onlineBasemap={Boolean(wemapMapToken())} />;
 	const google = googleMapsConfig();
 	const onlineBasemap = Boolean(wemapMapToken());
 	const onlineRouting = Boolean(

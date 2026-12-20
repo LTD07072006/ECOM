@@ -260,7 +260,15 @@ test.describe("P0.3 on-map compact basemap attribution E2E", () => {
 				await page.goto(`${base}${routePath}`, {
 					waitUntil: "domcontentloaded",
 				});
-				await expect(page.locator(".study-map canvas").first()).toBeVisible({
+				await expect(
+					page
+						.locator(
+							routePath === "/hue/heritage"
+								? ".heritage-map-shell canvas"
+								: ".study-map canvas",
+						)
+						.first(),
+				).toBeVisible({
 					timeout: 30_000,
 				});
 				const studyAttr = page.getByTestId("hue-map-attribution").first();

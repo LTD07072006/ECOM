@@ -62,9 +62,10 @@ export async function loadWemapStyle(
 				throw new Error("Invalid WeMap tile metadata");
 			style.sources[id] = {
 				type: "vector",
-				bounds,
-				minzoom,
-				maxzoom,
+				// The SDK validates present keys even when TileJSON omitted their values.
+				...(bounds != null && { bounds }),
+				...(minzoom != null && { minzoom }),
+				...(maxzoom != null && { maxzoom }),
 				attribution: wemapAttribution,
 				tiles: tiles.map((path) => sameOrigin(String(path))),
 			} as never;

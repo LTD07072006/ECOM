@@ -7,13 +7,9 @@ import { GET as getIsochrone } from "../../src/app/api/hue/isochrone/route";
 import {
 	buildImperialLandmarksCollection,
 	createImperialBaseStyle,
-	IMPERIAL_2D_CAMERA,
-	IMPERIAL_3D_CAMERA,
-	IMPERIAL_HERITAGE_WARD_CODES,
 	IMPERIAL_HUE_PALETTE,
 	IMPERIAL_LAYER_IDS,
 	imperialBuildingExtrusionLayer,
-	imperialHeritageWardExtrusionLayer,
 	imperialLandmarkHaloLayers,
 } from "../../src/features/hue/engines/imperial-hue-style";
 import {
@@ -35,10 +31,7 @@ import {
 import type { Data } from "../../src/features/hue/model";
 import { sights } from "../../src/features/hue/sights-data";
 import { Customers } from "../../src/features/hue/studies/Customers";
-import {
-	Heritage,
-	heritageShowcaseItems,
-} from "../../src/features/hue/studies/Heritage";
+import { Heritage } from "../../src/features/hue/studies/Heritage";
 import type { StudyScope } from "../../src/features/hue/studies/study";
 import type { Locale } from "../../src/lib/i18n/locale";
 import { LocaleProvider } from "../../src/lib/i18n/provider";
@@ -351,13 +344,11 @@ describe("openfreemap-style loader and automatic local fallback", () => {
 /* ----------------------------------------------------- imperial-hue-style */
 
 describe("imperial-hue-style palette and 3D extrusion config", () => {
-	test("defines cohesive Imperial Huế palette and 3D camera angles", () => {
+	test("defines cohesive Imperial Huế palette", () => {
 		expect(IMPERIAL_HUE_PALETTE.parchment).toBe("#f6ecd6");
 		expect(IMPERIAL_HUE_PALETTE.riverJade).toBe("#5ea49e");
 		expect(IMPERIAL_HUE_PALETTE.citadelVermilion).toBe("#9e2a2b");
 		expect(IMPERIAL_HUE_PALETTE.royalGold).toBe("#b58938");
-		expect(IMPERIAL_3D_CAMERA).toEqual({ pitch: 50, bearing: -16 });
-		expect(IMPERIAL_2D_CAMERA).toEqual({ pitch: 0, bearing: 0 });
 	});
 
 	test("declares standalone base style with zero /hue/fonts/ requests", () => {
@@ -367,7 +358,7 @@ describe("imperial-hue-style palette and 3D extrusion config", () => {
 		expect(JSON.stringify(style)).not.toContain("/hue/fonts/");
 	});
 
-	test("builds 3D building extrusion, heritage ward relief, and real landmark halos", () => {
+	test("builds measured 3D building extrusion and real landmark halos without invented ward relief", () => {
 		const buildings = imperialBuildingExtrusionLayer();
 		expect(buildings.id).toBe(IMPERIAL_LAYER_IDS.buildingExtrusion);
 		expect(buildings.type).toBe("fill-extrusion");
@@ -380,11 +371,6 @@ describe("imperial-hue-style palette and 3D extrusion config", () => {
 
 		const hidden = imperialBuildingExtrusionLayer(undefined, false);
 		expect((hidden.layout as { visibility: string }).visibility).toBe("none");
-
-		const wards = imperialHeritageWardExtrusionLayer();
-		expect(wards.id).toBe(IMPERIAL_LAYER_IDS.heritageWardsExtrusion);
-		expect(wards.type).toBe("fill-extrusion");
-		expect(IMPERIAL_HERITAGE_WARD_CODES).toContain("19753");
 
 		const halos = imperialLandmarkHaloLayers();
 		expect(halos.map((l) => l.id)).toEqual([
@@ -428,8 +414,8 @@ describe("Wikimedia Commons metadata integrity and page wiring", () => {
 	);
 
 	test("every displayed heritage photo matches a shipped file and verified Wikimedia Commons credit", () => {
-		expect(heritageShowcaseItems.length).toBeGreaterThanOrEqual(sights.length);
-		for (const item of heritageShowcaseItems) {
+		expect(sights).toHaveLength(20);
+		for (const item of sights) {
 			const credit = manifestByFile.get(item.photo.file);
 			expect(
 				credit,
@@ -485,38 +471,18 @@ describe("Wikimedia Commons metadata integrity and page wiring", () => {
 		expect(html).not.toContain("maps.googleapis.com");
 	});
 
-	test("/hue/heritage renders MapLibre + Imperial preset + 2D/3D toggle + Wikimedia Commons showcase without Google Maps", () => {
-		const data: Data = {
-			pois: { type: "FeatureCollection", features: [] },
-			wards: { type: "FeatureCollection", features: [] },
-			city: { type: "FeatureCollection", features: [] },
-		};
-		const scope: StudyScope = {
-			wards: [],
-			centers: [],
-			industry: "cafe",
-			radiusKm: 2,
-		};
+	test("/hue/heritage starts with map controls and no showcase or survey", () => {
 		const html = renderToStaticMarkup(
 			createElement(
 				Provider,
 				{ locale: "vi" },
-				createElement(Heritage, {
-					locale: "vi",
-					onlineBasemap: false,
-					data,
-					scope,
-					update: () => {},
-					loadRoads: () => {},
-				}),
+				createElement(Heritage, { locale: "vi", onlineBasemap: false }),
 			),
 		);
-		expect(html).toContain('data-map-engine="maplibre"');
-		expect(html).toContain('data-style-preset="imperial"');
-		expect(html).toContain("2D Phẳng");
-		expect(html).toContain("3D Cố đô");
-		expect(html).toContain("Wikimedia Commons");
-		expect(html).toContain("https://commons.wikimedia.org/wiki/File:");
+		expect(html).toContain("Tìm địa danh Huế");
+		expect(html).toContain("Khám phá");
+		expect(html).not.toContain("heritage-showcase");
+		expect(html).not.toContain("study-ai");
 		expect(html).not.toContain("HueGoogleBasemap");
 		expect(html).not.toContain("maps.googleapis.com");
 	});

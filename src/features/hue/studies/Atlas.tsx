@@ -10,7 +10,7 @@ import {
 import type { MapEngine, Selection } from "../model";
 import { poiGroupLabel } from "../points";
 import { wardMissingColor } from "../wards";
-import type { WemapMap } from "../wemap-map";
+import { hueDefaultBasemap, type WemapMap } from "../wemap-map";
 import {
 	type AtlasExclusions,
 	type AtlasMetricKey,
@@ -353,7 +353,9 @@ export function Atlas({
 	const [pitch, setPitch] = useState(default3d.pitch);
 	const [bearing, setBearing] = useState(default3d.bearing);
 	const [activeEngine, setActiveEngine] = useState<MapEngine>(
-		onlineBasemap ? "wemap" : "maplibre",
+		hueDefaultBasemap("atlas", onlineBasemap) === "wemap"
+			? "wemap"
+			: "maplibre",
 	);
 	const mapRef = useRef<WemapMap | null>(null);
 	const cameraRef = useRef({ mode, pitch, bearing });
@@ -615,6 +617,8 @@ export function Atlas({
 				<StudyMap
 					data={mapData}
 					onlineBasemap={onlineBasemap}
+					initialBasemap={hueDefaultBasemap("atlas", onlineBasemap)}
+					unifiedBasemapMenu
 					selection={selection}
 					onSelect={handleSelect}
 					onMapReady={handleMapReady}

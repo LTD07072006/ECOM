@@ -18,7 +18,7 @@ import { expect, test } from "@playwright/test";
  * bands at 0.82 over the dark canvas. The mode is now dark at z11 and at z14, so
  * the same band is sampled in both modes at both zooms: the dark mean luminance
  * has to be a fraction of the bright one and most pixels have to be the canvas
- * colour `#0f172a` (plus the faint 0.14 ward wash).
+ * colour `#102632` (plus the faint 0.14 ward wash).
  *
  * Nothing leaves this machine: the basemap is the local one (the page only asks
  * the WeMap proxy when a token is configured, and the run has none), and every
@@ -38,7 +38,7 @@ const sizes = [
 const core = { lon: 107.603044, lat: 16.4601795 };
 
 /** The canvas colour a dark basemap paints. */
-const darkCanvas = { r: 15, g: 23, b: 42 };
+const darkCanvas = { r: 16, g: 38, b: 50 };
 
 /** The two company sprite fills (`pin-company-osm`, `pin-company-overture`). */
 const companyFills = [
@@ -309,10 +309,10 @@ for (const size of sizes) {
 					dark.mean / bright.mean,
 					`z${zoom}: dark ${dark.mean.toFixed(1)} must be well under bright ${bright.mean.toFixed(1)}`,
 				).toBeLessThan(0.4);
-				// #0f172a itself, plus the 0.14 ward wash over it.
+				// #102632 itself, plus the 0.14 ward wash over it.
 				expect(
 					dark.darkCanvas,
-					`z${zoom}: share of #0f172a pixels ${(dark.darkCanvas * 100).toFixed(1)}%`,
+					`z${zoom}: share of #102632 pixels ${(dark.darkCanvas * 100).toFixed(1)}%`,
 				).toBeGreaterThan(0.5);
 			}
 			await expectClean(guard);

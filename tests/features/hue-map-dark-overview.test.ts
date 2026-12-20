@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { hueAtlasInkPalette } from "../../src/features/hue/hue-map-palette";
 import { colors } from "../../src/features/hue/model";
 import {
 	hueDarkOverviewPaint,
@@ -95,10 +96,12 @@ describe("QA-03.2 the dark overview keeps every boundary readable", () => {
 		expect(colorAt(rim, hueDarkOverviewZoom.to)).toBe(
 			hueDarkOverviewPaint.wardLine,
 		);
-		expect(colorAt(rim, hueDarkOverviewZoom.core)).toBe("#475569");
+		expect(colorAt(rim, hueDarkOverviewZoom.core)).toBe(
+			hueAtlasInkPalette.boundary,
+		);
 		// 40 boundaries, not one black field: the overview rim is the lighter tone.
 		expect(luminance(hueDarkOverviewPaint.wardLine)).toBeGreaterThan(
-			luminance("#475569"),
+			luminance(hueAtlasInkPalette.boundary),
 		);
 	});
 
@@ -115,12 +118,12 @@ describe("QA-03.2 the dark overview keeps every boundary readable", () => {
 		expect(hueDarkOverviewPaint.wardLineWidth).toBeLessThan(2.5);
 	});
 
-	test("the city outline is its own blue over the overview", () => {
+	test("the city outline is its own tone over the overview", () => {
 		expect(colorAt(wemapCityLineColor("dark"), hueDarkOverviewZoom.from)).toBe(
 			hueDarkOverviewPaint.cityLine,
 		);
 		expect(colorAt(wemapCityLineColor("dark"), hueDarkOverviewZoom.core)).toBe(
-			colors.city,
+			hueAtlasInkPalette.cityLine,
 		);
 		expect(
 			numberAt(wemapCityLineOpacity("dark"), hueDarkOverviewZoom.from),
@@ -140,7 +143,7 @@ describe("QA-03.2 the dark overview keeps every boundary readable", () => {
 			wemapRoadInk("dark").thoroughfare,
 		);
 		const casing = luminance(wemapRoadInk("dark").casing);
-		const canvas = luminance("#0f172a");
+		const canvas = luminance(hueAtlasInkPalette.paper);
 		for (const tone of [
 			hueDarkOverviewPaint.thoroughfare,
 			hueDarkOverviewPaint.wardLine,

@@ -204,6 +204,64 @@ test("Huế replays a two-centre coffee survey in a fresh mobile context", async
 	}
 });
 
+test("MAP-01: place links do not inherit the analysis and clean tabs replay 915 then 805", async ({
+	page,
+	browser,
+}) => {
+	test.setTimeout(120000);
+	await page
+		.context()
+		.addCookies([{ name: "ecom_locale", value: "vi", url: base }]);
+	await page.goto(`${base}/hue?sel=pois:way%2F239566031`);
+	await page.getByRole("button", { name: "Quét 1 km", exact: true }).click();
+	await page.locator("#hue-search").fill("Chợ Đông Ba");
+	await page
+		.getByRole("option")
+		.filter({ hasText: "Chợ Đông Ba" })
+		.first()
+		.click();
+	await expect(
+		page.getByText("Đang phân tích Hotel Saigon Morin · 1 km", { exact: true }),
+	).toBeVisible();
+	await expect(page).toHaveURL(`${base}/hue?sel=pois:way%2F161714451`);
+	const replay = async (link: string, count?: number) => {
+		const fresh = await browser.newPage();
+		try {
+			await fresh
+				.context()
+				.addCookies([{ name: "ecom_locale", value: "vi", url: base }]);
+			await fresh.goto(link);
+			await expect(fresh.locator(".hue-detail")).toContainText("Chợ Đông Ba");
+			if (count)
+				await expect(
+					fresh.getByText(`Trong bán kính 1 km · ${count}`, { exact: true }),
+				).toHaveCount(1, { timeout: 20000 });
+			else
+				await expect(
+					fresh.getByText(/Đang phân tích Hotel|Đang phân tích Chợ/),
+				).toHaveCount(0);
+		} finally {
+			await fresh.close();
+		}
+	};
+	await replay(page.url());
+	for (const count of [915, 805]) {
+		if (count === 805)
+			await page
+				.getByRole("button", { name: "Quét quanh Chợ Đông Ba" })
+				.click();
+		const share = page.getByRole("button", {
+			name: "Chia sẻ trạng thái bản đồ",
+		});
+		if (!(await share.isVisible()))
+			await page.locator(".hue-rail-fold").click();
+		await share.click();
+		await expect(page).toHaveURL(/survey=/);
+		await replay(await page.locator(".hue-share-input").inputValue(), count);
+		await page.locator(".hue-rail-fold").click();
+	}
+});
+
 async function mockVectorStyle(page: import("@playwright/test").Page) {
 	const proxy = "/api/site-visit/wemap";
 	let tileRequests = 0;
@@ -264,34 +322,135 @@ test("Both comparison maps switch engines independently with the keyboard", asyn
 	await expect(panes.nth(1)).toHaveAttribute("data-map-engine", "openlayers", {
 		timeout: 20000,
 	});
-	const maplibreSwitches = page.getByRole("button", {
-		name: "MapLibre / WeMap",
-	});
-	await expect(maplibreSwitches).toHaveCount(2);
-	await maplibreSwitches.nth(0).click();
-	await expect(panes.nth(1)).toHaveAttribute("data-map-engine", "openlayers");
-	await maplibreSwitches.nth(1).click();
-
-	const online = process.env.HUE_EXPECT_WEMAP === "1";
-	const initial = online ? /mapboxgl-canvas/ : /maplibregl-canvas/;
-	const switched = online ? /maplibregl-canvas/ : /mapboxgl-canvas/;
+	const slots = page.locator(".study-compare-pane");
+	const engines = slots.locator(".study-compare-engine-toggle");
+	await expect(engines).toHaveCount(2);
+	const first = slots.first();
+	const drawing = first.locator(".ol-compare-canvas");
+	await expect(drawing.locator("canvas").first()).toBeVisible();
+	await first.getByRole("button", { name: "Đo khoảng cách" }).click();
+	await drawing.click({ position: { x: 100, y: 150 } });
+	await drawing.dblclick({ position: { x: 180, y: 165 } });
+	const reading = first.locator(".ol-compare-measure-badge span").first();
+	await expect(reading).toBeVisible();
+	const distance = await reading.innerText();
 	for (const i of [0, 1]) {
-		const pane = panes.nth(i);
-		const canvas = pane.locator("canvas");
-		const toggle = pane.getByRole("button", { name: "Đổi nền bản đồ" });
-		await expect(canvas).toHaveClass(initial, { timeout: 20000 });
-		for (const target of [switched, initial]) {
-			await expect(toggle).toBeEnabled({ timeout: 20000 });
-			await toggle.press("Enter");
-			await expect(canvas).toHaveClass(target, { timeout: 20000 });
-			await expect(panes.nth(1 - i).locator("canvas")).toHaveClass(initial);
+		const pane = slots.nth(i);
+		const other = slots.nth(1 - i);
+		const local = engines
+			.nth(i)
+			.getByRole("button", { name: "MapLibre", exact: true });
+		const wemap = engines.nth(i).getByRole("button", { name: /^WeMap/ });
+		await local.press("Enter");
+		await expect(pane.locator("canvas.maplibregl-canvas")).toBeVisible({
+			timeout: 20000,
+		});
+		await expect(pane.locator(".maplibregl-marker").first()).toBeVisible({
+			timeout: 20000,
+		});
+		await expect(other.locator('[data-map-engine="openlayers"]')).toBeVisible();
+		if (i === 0) expect(tileCount()).toBe(0);
+		if (await wemap.isEnabled()) {
+			await wemap.press("Enter");
+			await expect(pane.locator("canvas.mapboxgl-canvas")).toBeVisible({
+				timeout: 20000,
+			});
+			await expect(pane.locator(".mapboxgl-marker").first()).toBeVisible({
+				timeout: 20000,
+			});
+			await expect.poll(tileCount).toBeGreaterThan(0);
 			await expect(
-				pane.locator(".mapboxgl-marker,.maplibregl-marker").first(),
-			).toBeVisible({ timeout: 20000 });
-		}
+				other.locator('[data-map-engine="openlayers"]'),
+			).toBeVisible();
+		} else
+			await expect(
+				pane
+					.locator(".study-compare-engine-reason")
+					.filter({ hasText: /WeMap/ }),
+			).toBeVisible();
+		if (i === 0)
+			await expect(
+				first.getByText(/Về OpenLayers để sửa phép đo/),
+			).toContainText(distance);
+		await engines
+			.nth(i)
+			.getByRole("button", { name: /OpenLayers/ })
+			.press("Enter");
+		await expect(pane.locator('[data-map-engine="openlayers"]')).toBeVisible();
+		await expect(reading).toHaveText(distance);
 	}
-	await expect.poll(tileCount).toBeGreaterThan(0);
 });
+
+for (const route of ["customers", "heritage", "fieldwork"] as const) {
+	test(`${route} keeps its native renderer until explicit WeMap opt-in and resets on reload`, async ({
+		page,
+	}) => {
+		test.setTimeout(90000);
+		const tiles = await mockVectorStyle(page);
+		const requests: string[] = [];
+		page.on("request", (request) => {
+			if (request.url().includes("/api/site-visit/wemap/"))
+				requests.push(request.url());
+		});
+		await page
+			.context()
+			.addCookies([{ name: "ecom_locale", value: "vi", url: base }]);
+		await page.goto(
+			`${base}/hue/${route}${route === "heritage" ? "?sight=ngo-mon" : ""}`,
+		);
+		const native = page
+			.locator(
+				route === "fieldwork"
+					? '[data-map-engine="leaflet"] canvas'
+					: '[data-map-engine="maplibre"] canvas',
+			)
+			.first();
+		await expect(native).toBeVisible({ timeout: 20000 });
+		const open = async () => {
+			if (route === "heritage")
+				await page.getByRole("button", { name: /Nguồn bản đồ:/ }).click();
+			if (route === "customers")
+				await page.locator(".hue-basemap-menu-trigger").click();
+		};
+		await open();
+		const option = page
+			.getByRole(route === "fieldwork" ? "button" : "menuitemradio", {
+				name: /WeMap/,
+			})
+			.first();
+		await expect(option).toBeVisible();
+		expect(requests).toEqual([]);
+		if (await option.isDisabled()) {
+			await expect(
+				page.getByText(/chưa cấu hình|chưa được cấu hình/i).first(),
+			).toBeVisible();
+			return;
+		}
+		await option.click();
+		await expect.poll(tiles, { timeout: 20000 }).toBeGreaterThan(0);
+		await expect(
+			page.locator('[data-map-engine="wemap"] canvas.mapboxgl-canvas'),
+		).toBeVisible();
+		await open();
+		if (route === "customers")
+			await page.locator('[role="menuitemradio"][data-source="local"]').click();
+		else if (route === "heritage")
+			await page.getByRole("menuitemradio", { name: /Cố đô/ }).click();
+		else
+			await page
+				.locator(".fieldwork-leaflet-toolbar")
+				.getByRole("button", { name: /OSM|OpenStreetMap/ })
+				.first()
+				.click();
+		await expect(native).toBeVisible({ timeout: 20000 });
+		await expect(page.locator("canvas.mapboxgl-canvas")).toHaveCount(0);
+		if (route === "heritage") await expect(page).toHaveURL(/sight=ngo-mon/);
+		const count = requests.length;
+		await page.reload();
+		await expect(native).toBeVisible({ timeout: 20000 });
+		expect(requests).toHaveLength(count);
+	});
+}
 
 async function inspectHueBasemapMenu(page: Page) {
 	const trigger = page.locator(".hue-basemap-menu-trigger");
@@ -304,7 +463,7 @@ async function inspectHueBasemapMenu(page: Page) {
 	await expect(menu).toBeVisible({ timeout: 5_000 });
 	const wemapAvailable =
 		(await menu
-			.locator('[role="menuitemradio"][data-source="wemap"]')
+			.locator('[role="menuitemradio"][data-source="wemap"]:enabled')
 			.count()) > 0;
 	await trigger.click();
 	await expect(menu).toBeHidden();
@@ -413,7 +572,7 @@ test("Huế falls back to MapLibre when the WeMap basemap fails, and retries it 
 		await expect.poll(() => requests, { timeout: 5000 }).toBe(before + 1);
 		await expect(failed).toBeVisible();
 	} else {
-		// Keyless server omits WeMap from the unified menu and never triggers a failing fetch.
+		// Keyless server disables WeMap from the unified menu and never triggers a failing fetch.
 		expect(requests).toBe(0);
 		await expect(failed).toHaveCount(0);
 		await expect(canvas).toHaveClass(/maplibregl-canvas/);

@@ -371,9 +371,10 @@ describe("every secondary study page states its selected point", () => {
 		expect(html).toContain('title="16.4695754, 107.5983449"');
 	});
 
-	test("customers, fieldwork and heritage print the point they draw", () => {
-		for (const screen of [Customers, Fieldwork, Heritage])
+	test("survey maps print their points; Heritage ignores survey coordinates", () => {
+		for (const screen of [Customers, Fieldwork])
 			expect(blank(page(screen))).toContain(expected);
+		expect(blank(page(Heritage))).not.toContain(expected);
 	});
 
 	test("compare prints a coordinate under BOTH panes or says why it cannot", () => {

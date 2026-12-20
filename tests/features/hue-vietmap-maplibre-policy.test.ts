@@ -56,7 +56,7 @@ type RecordedCall = { layerId: string; name: string; value: unknown };
 
 function createMockMap(extraLayerIds: string[] = []) {
 	const layers = new Map<string, Record<string, unknown>>();
-	const sources = new Map<string, unknown>();
+	const sources = new Map<string, Record<string, unknown>>();
 	const layout = new Map<string, Map<string, unknown>>();
 	const paint = new Map<string, Map<string, unknown>>();
 	const filters = new Map<string, unknown>();
@@ -103,7 +103,7 @@ function createMockMap(extraLayerIds: string[] = []) {
 			registerLayer(spec);
 		},
 		addSource(id: string, spec: unknown) {
-			sources.set(id, spec);
+			sources.set(id, spec as Record<string, unknown>);
 		},
 		getStyle() {
 			return { layers: [...layers.keys()].map((id) => ({ id })) };
@@ -725,8 +725,8 @@ describe("late-loading local context & PMTiles + clean non-VIETMAP restoration",
 		);
 		expect(mock.paintOf("hue-pois-name", "text-color")).toBe("#103663");
 		expect(mock.paintOf("hue-companies-name", "text-color")).toBe("#571276");
-		expect(mock.layoutOf("hue-pois-pin-featured", "icon-image")).toBe(
-			"pin-landmark-featured",
+		expect(mock.layoutOf("hue-pois-pin-featured", "icon-image")).toContain(
+			"pin-seal-cho-dong-ba",
 		);
 	});
 

@@ -142,6 +142,7 @@ export function SiteHeader() {
 		current: pathname === href,
 	}));
 	const isHueRoute = pathname === "/hue" || pathname.startsWith("/hue/");
+	const isHeritage = pathname === "/hue/heritage";
 	const handleNavigateStart = (href: string) => {
 		setPendingNav({ from: pathname, to: href });
 	};
@@ -243,8 +244,8 @@ export function SiteHeader() {
 						/>
 					</nav>
 					<div className="site-header-actions">
-						<LocaleSwitcher />
-						{isHueRoute && (
+						<LocaleSwitcher variant={isHeritage ? "menu" : "select"} />
+						{isHueRoute && !isHeritage && (
 							<button
 								type="button"
 								className="btn btn-quiet site-ai-trigger"
@@ -271,11 +272,13 @@ export function SiteHeader() {
 								<span>{locale === "vi" ? "Trợ lý AI" : "AI Assistant"}</span>
 							</button>
 						)}
-						<InquiryDialog
-							geographyIds={[]}
-							trigger={t("nav.requestSupport")}
-							triggerClassName="btn btn-cta"
-						/>
+						{!isHeritage && (
+							<InquiryDialog
+								geographyIds={[]}
+								trigger={t("nav.requestSupport")}
+								triggerClassName="btn btn-cta"
+							/>
+						)}
 					</div>
 				</div>
 				{pendingHref && (

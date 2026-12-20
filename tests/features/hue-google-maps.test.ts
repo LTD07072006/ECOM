@@ -290,7 +290,7 @@ describe("the data canvas under an opt-in Google basemap", () => {
 	});
 
 	test("keeps its own fill otherwise", () => {
-		expect(hueBackdropColor("dark")).toBe("#0f172a");
+		expect(hueBackdropColor("dark")).toBe("#102632");
 		expect(hueBackdropColor("light")).not.toBe("rgba(0,0,0,0)");
 	});
 });

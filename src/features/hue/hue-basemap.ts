@@ -7,6 +7,7 @@ import type { StyleSpecification } from "maplibre-gl";
 import { loadWemapStyle } from "../map/wemap-basemap";
 import { googleMapsCredits } from "./google-maps";
 import { NEUTRAL_RASTER_PAINT } from "./hue-display-policy";
+import { hueAtlasInkPalette, hueHuongGiangPalette } from "./hue-map-palette";
 import type { MapEngine } from "./model";
 import { hueBuildingsAttribution } from "./pmtiles-buildings";
 
@@ -208,13 +209,13 @@ export type HueBasemapPalette = {
 	boundary: string | null;
 };
 
-/** §2.3.1: the bright basemap with a readable Hương river and fewer grey roads. */
+/** §2.3.1: Hương Giang light — jade water, quiet streets, provider land untouched. */
 const hueLightPalette: HueBasemapPalette = {
 	background: null,
-	water: "#9ecae1",
-	park: "#d9ead3",
-	road: "#ffffff",
-	roadCasing: "#cbd5e1",
+	water: hueHuongGiangPalette.water,
+	park: hueHuongGiangPalette.park,
+	road: hueHuongGiangPalette.road,
+	roadCasing: hueHuongGiangPalette.roadCasing,
 	building: null,
 	buildingOutline: null,
 	land: null,
@@ -225,17 +226,17 @@ export const hueBasemapPalettes = {
 	light: hueLightPalette,
 	// 3D is a camera mode: the same bright basemap gains extrusions above it.
 	"3d": hueLightPalette,
-	// §2.3.2: the dark Heatmap basemap, no extra style URL or token.
+	// §2.3.2: Huế Atlas ink — ink ground, pale ink, cyan river, no extra style URL.
 	dark: {
-		background: "#0f172a",
-		water: "#1e293b",
-		park: "#16302a",
-		road: "#334155",
-		roadCasing: "#1b2433",
-		building: "#293445",
-		buildingOutline: "#3b4a61",
-		land: "#111d2e",
-		boundary: "#475569",
+		background: hueAtlasInkPalette.paper,
+		water: hueAtlasInkPalette.water,
+		park: hueAtlasInkPalette.park,
+		road: hueAtlasInkPalette.road,
+		roadCasing: hueAtlasInkPalette.roadCasing,
+		building: hueAtlasInkPalette.building,
+		buildingOutline: hueAtlasInkPalette.buildingOutline,
+		land: hueAtlasInkPalette.land,
+		boundary: hueAtlasInkPalette.boundary,
 	},
 	// §2.3.4: the analysis basemap, desaturated so the 40-unit choropleth wins.
 	minimal: {
@@ -299,8 +300,8 @@ type HuePaintValue =
  * bright colour and left a pale patch on the dark canvas at mid zoom.
  */
 export const hueDarkFallbackPaint = {
-	fill: "#111d2e",
-	line: "#293548",
+	fill: hueAtlasInkPalette.fallbackFill,
+	line: hueAtlasInkPalette.fallbackLine,
 } as const;
 
 const hueWaterSourceLayers = new Set(["water", "waterway", "ocean", "lakes"]);

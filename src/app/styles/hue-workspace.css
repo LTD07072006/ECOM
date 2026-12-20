@@ -993,6 +993,12 @@
 	font-variant-numeric: tabular-nums;
 }
 
+.hue-art-icon {
+	display: grid;
+	justify-items: center;
+	width: 100%;
+}
+
 .hue-art svg {
 	position: relative;
 	width: min(100%, 13rem);

@@ -17,6 +17,11 @@
  */
 import { type HueMapMode, hueBasemapPalettes } from "./hue-basemap";
 import type { HueDisplayPolicyResult } from "./hue-display-policy";
+import {
+	hueAtlasInkPalette,
+	hueCoDoPalette,
+	hueHuongGiangPalette,
+} from "./hue-map-palette";
 import type { WemapMap } from "./wemap-map";
 
 /** Own sources: the study layers keep their five published files untouched. */
@@ -104,18 +109,33 @@ export type HueLocalContextPaint = {
  * literal where it does not, so a local layer never sits on a vendor colour
  * from the other mode.
  */
-export function hueLocalContextPaint(mode: HueMapMode): HueLocalContextPaint {
+export function hueLocalContextPaint(
+	mode: HueMapMode,
+	heritageTheme = false,
+): HueLocalContextPaint {
+	if (heritageTheme)
+		return {
+			water: hueCoDoPalette.riverJade,
+			waterway: hueCoDoPalette.riverJadeDeep,
+			building: hueCoDoPalette.buildingFill,
+			buildingEdge: hueCoDoPalette.buildingEdge,
+			street: hueCoDoPalette.ink,
+			streetHalo: hueCoDoPalette.paper,
+			alley: hueCoDoPalette.son,
+			alleyHalo: hueCoDoPalette.paper,
+		};
 	const palette = hueBasemapPalettes[mode];
 	if (mode === "dark")
 		return {
-			water: palette.water ?? "#1e293b",
-			waterway: "#3b5a75",
-			building: palette.building ?? "#293445",
-			buildingEdge: palette.buildingOutline ?? "#3b4a61",
-			street: "#cbd5e1",
-			streetHalo: "#0b1220",
-			alley: "#f0a7c4",
-			alleyHalo: "#0b1220",
+			water: palette.water ?? hueAtlasInkPalette.water,
+			waterway: hueAtlasInkPalette.waterway,
+			building: palette.building ?? hueAtlasInkPalette.building,
+			buildingEdge:
+				palette.buildingOutline ?? hueAtlasInkPalette.buildingOutline,
+			street: hueAtlasInkPalette.ink,
+			streetHalo: hueAtlasInkPalette.paper,
+			alley: hueAtlasInkPalette.alleyLabel,
+			alleyHalo: hueAtlasInkPalette.paper,
 		};
 	if (mode === "minimal")
 		return {
@@ -128,16 +148,16 @@ export function hueLocalContextPaint(mode: HueMapMode): HueLocalContextPaint {
 			alley: "#814d64",
 			alleyHalo: "#fbfbf9",
 		};
-	// 3D is a camera mode, so it wears the bright basemap's tones.
+	// 3D is a camera mode, so it wears the Hương Giang light tones.
 	return {
-		water: palette.water ?? "#9ecae1",
-		waterway: "#6fa8c7",
+		water: palette.water ?? hueHuongGiangPalette.water,
+		waterway: hueHuongGiangPalette.waterway,
 		building: palette.building ?? "#e6e2da",
 		buildingEdge: palette.buildingOutline ?? "#cfc9bd",
-		street: "#4a3728",
-		streetHalo: "#ffffff",
-		alley: "#8a2f5b",
-		alleyHalo: "#ffffff",
+		street: hueHuongGiangPalette.street,
+		streetHalo: hueHuongGiangPalette.streetHalo,
+		alley: hueHuongGiangPalette.alley,
+		alleyHalo: hueHuongGiangPalette.alleyHalo,
 	};
 }
 
@@ -269,11 +289,19 @@ export function hueLocalContextLayers(
 		roadsSource?: string;
 		displayPolicy?: HueDisplayPolicyResult | null;
 		surfaceFillsVisible?: boolean;
+		heritageTheme?: boolean;
 	} = { roadsSource: "hue-roads" },
 ): Record<string, unknown>[] {
 	const policy = options.displayPolicy ?? null;
 	const effectiveMode = policy ? policy.effectiveStyle : mode;
-	const paint = hueLocalContextPaint(effectiveMode);
+	const heritageTheme = options.heritageTheme === true;
+	const paint = hueLocalContextPaint(effectiveMode, heritageTheme);
+	const waterLabelInk = heritageTheme
+		? hueCoDoPalette.waterLabel
+		: effectiveMode === "dark"
+			? hueAtlasInkPalette.river
+			: hueHuongGiangPalette.waterLabel;
+	const waterLabelHalo = heritageTheme ? hueCoDoPalette.paper : paint.water;
 	const visible = effectiveMode === "3d" ? "visible" : "none";
 	const surfaceVisibility =
 		options.surfaceFillsVisible === false || policy?.policyActive === true
@@ -368,8 +396,8 @@ export function hueLocalContextLayers(
 					hueLocalContextFormFilter("waterway"),
 					hueLocalContextNameFilter,
 				],
-				ink: effectiveMode === "dark" ? "#99dcff" : "#125779",
-				halo: paint.water,
+				ink: waterLabelInk,
+				halo: waterLabelHalo,
 				font: "Arial",
 				size: 12,
 				letterSpacing: 0.08,
@@ -449,7 +477,7 @@ type LocalContextState = {
 const installed = new WeakMap<WemapMap, LocalContextState>();
 
 export type LocalContextPolicyMapTarget = {
-	getLayer?(id: string): unknown;
+	getLayer?(id: string): boolean;
 	setLayoutProperty(layerId: string, name: string, value: unknown): void;
 	setPaintProperty(layerId: string, name: string, value: unknown): void;
 };
@@ -458,6 +486,7 @@ type LocalContextPolicyRecord = {
 	policy: HueDisplayPolicyResult;
 	labelsOn: boolean;
 	surfaceFillsVisible: boolean;
+	heritageTheme: boolean;
 };
 
 const policyByMap = new WeakMap<object, LocalContextPolicyRecord>();
@@ -470,13 +499,23 @@ const policyByMap = new WeakMap<object, LocalContextPolicyRecord>();
 export function applyLocalContextDisplayPolicy(
 	map: LocalContextPolicyMapTarget,
 	policy: HueDisplayPolicyResult,
-	options: { labelsOn?: boolean; surfaceFillsVisible?: boolean } = {},
+	options: {
+		labelsOn?: boolean;
+		surfaceFillsVisible?: boolean;
+		heritageTheme?: boolean;
+	} = {},
 ): void {
 	const labelsOn = options.labelsOn ?? true;
+	const heritageTheme = options.heritageTheme ?? false;
 	const surfaceFillsVisible = policy.policyActive
 		? false
 		: (options.surfaceFillsVisible ?? policy.activeBasemap === "local");
-	policyByMap.set(map, { policy, labelsOn, surfaceFillsVisible });
+	policyByMap.set(map, {
+		policy,
+		labelsOn,
+		surfaceFillsVisible,
+		heritageTheme,
+	});
 
 	const hasLayer = (id: string) =>
 		typeof map.getLayer === "function" ? Boolean(map.getLayer(id)) : true;
@@ -490,7 +529,7 @@ export function applyLocalContextDisplayPolicy(
 	};
 
 	const mode = policy.effectiveStyle;
-	const paint = hueLocalContextPaint(mode);
+	const paint = hueLocalContextPaint(mode, heritageTheme);
 
 	for (const id of [
 		hueLocalContextLayerIds.water,
@@ -507,8 +546,16 @@ export function applyLocalContextDisplayPolicy(
 		setVis(hueLocalContextLayerIds.streetLabel, showRoadsLabels);
 		setVis(hueLocalContextLayerIds.alleyLabel, showRoadsLabels);
 		const isDark = mode === "dark";
-		const ink = isDark ? "#e2e8f0" : "#334155";
-		const halo = isDark ? "#0f172a" : "#ffffff";
+		const ink = heritageTheme
+			? hueCoDoPalette.ink
+			: isDark
+				? hueAtlasInkPalette.ink
+				: hueHuongGiangPalette.ink;
+		const halo = heritageTheme
+			? hueCoDoPalette.paper
+			: isDark
+				? hueAtlasInkPalette.paper
+				: hueHuongGiangPalette.paper;
 		for (const id of [
 			hueLocalContextLayerIds.streetLabel,
 			hueLocalContextLayerIds.alleyLabel,
@@ -615,8 +662,12 @@ function hueLocalContextMaybeLoad(map: WemapMap, state: LocalContextState) {
 			hueLocalContextLoad(map, state, key);
 }
 
-function hueLocalContextApply(map: WemapMap, mode: HueMapMode) {
-	const paint = hueLocalContextPaint(mode);
+function hueLocalContextApply(
+	map: WemapMap,
+	mode: HueMapMode,
+	heritageTheme = false,
+) {
+	const paint = hueLocalContextPaint(mode, heritageTheme);
 	// The SDK's own paint-property union, so a renamed key fails the typecheck.
 	type PaintKey = Parameters<WemapMap["setPaintProperty"]>[1];
 	const set = (id: string, property: PaintKey, value: unknown) => {
@@ -642,9 +693,17 @@ function hueLocalContextApply(map: WemapMap, mode: HueMapMode) {
 	set(
 		hueLocalContextLayerIds.waterLabel,
 		"text-color",
-		mode === "dark" ? "#99dcff" : "#125779",
+		heritageTheme
+			? hueCoDoPalette.waterLabel
+			: mode === "dark"
+				? hueAtlasInkPalette.river
+				: hueHuongGiangPalette.waterLabel,
 	);
-	set(hueLocalContextLayerIds.waterLabel, "text-halo-color", paint.water);
+	set(
+		hueLocalContextLayerIds.waterLabel,
+		"text-halo-color",
+		heritageTheme ? hueCoDoPalette.paper : paint.water,
+	);
 	set(hueLocalContextLayerIds.streetLabel, "text-color", paint.street);
 	set(hueLocalContextLayerIds.streetLabel, "text-halo-color", paint.streetHalo);
 	set(hueLocalContextLayerIds.alleyLabel, "text-color", paint.alley);
@@ -684,11 +743,13 @@ export function installLocalContext(
 		displayPolicy,
 		labelsOn,
 		surfaceFillsVisible,
+		heritageTheme = false,
 	}: {
 		geometry?: boolean;
 		displayPolicy?: HueDisplayPolicyResult | null;
 		labelsOn?: boolean;
 		surfaceFillsVisible?: boolean;
+		heritageTheme?: boolean;
 	} = {},
 ): void {
 	const recorded = policyByMap.get(map);
@@ -701,14 +762,17 @@ export function installLocalContext(
 	// A style reload drops every layer; the sentinel turns the next call back into
 	// an install instead of a repaint of nothing.
 	if (existing && map.getLayer(hueLocalContextLayerIds.water)) {
-		hueLocalContextApply(map, mode);
+		hueLocalContextApply(map, mode, heritageTheme);
 		if (activePolicy) {
+			// SAFETY: the SDK map exposes the three paint/layout mutators this
+			// structural policy target names.
 			applyLocalContextDisplayPolicy(
 				map as unknown as LocalContextPolicyMapTarget,
 				activePolicy,
 				{
 					labelsOn: effectiveLabelsOn,
 					surfaceFillsVisible: effectiveSurfaceFills,
+					heritageTheme,
 				},
 			);
 		}
@@ -745,6 +809,7 @@ export function installLocalContext(
 		roadsSource,
 		displayPolicy: activePolicy,
 		surfaceFillsVisible: effectiveSurfaceFills,
+		heritageTheme,
 	}).filter(
 		(spec) => geometry || !hueLocalContextGeometryLayers.has(spec.id as string),
 	);
@@ -754,14 +819,17 @@ export function installLocalContext(
 		hueLocalContextAdd(map, spec, isLabel ? labelAnchor : geometryAnchor);
 	}
 
-	hueLocalContextApply(map, mode);
+	hueLocalContextApply(map, mode, heritageTheme);
 	if (activePolicy) {
+		// SAFETY: the SDK map exposes the three paint/layout mutators this
+		// structural policy target names.
 		applyLocalContextDisplayPolicy(
 			map as unknown as LocalContextPolicyMapTarget,
 			activePolicy,
 			{
 				labelsOn: effectiveLabelsOn,
 				surfaceFillsVisible: effectiveSurfaceFills,
+				heritageTheme,
 			},
 		);
 	}

@@ -27,12 +27,19 @@ import {
 } from "./hue-map-icons";
 import { hueWardExtrusionFeatures } from "./hue-map-modes";
 import {
+	hueAtlasInkPalette,
+	hueCoDoPalette,
+	hueHuongGiangPalette,
+} from "./hue-map-palette";
+import {
 	applyLocalContextDisplayPolicy,
 	hueLocalContextLayerIds,
 	installLocalContext,
+	type LocalContextPolicyMapTarget,
 } from "./local-context";
 import {
 	featuredLandmarkIds,
+	featuredSealExpression,
 	mapCompanyIconExpression,
 	mapIconExpression,
 	mapPoiKinds,
@@ -139,7 +146,9 @@ export function wemapFillColorExpression(
 	return [
 		"coalesce",
 		["get", "fillColor"],
-		mode === "dark" ? "#334155" : wemapPopulationExpression(),
+		mode === "dark"
+			? hueAtlasInkPalette.wardFallback
+			: wemapPopulationExpression(),
 	];
 }
 
@@ -171,9 +180,17 @@ export function wemapWardLabelPaint(mode: HueMapMode): {
 	"text-color": string;
 	"text-halo-color": string;
 } {
-	return mode === "dark"
-		? { "text-color": "#e2e8f0", "text-halo-color": "#0f172a" }
-		: { "text-color": "#0f2f45", "text-halo-color": "#ffffff" };
+	if (mode === "dark")
+		return {
+			"text-color": hueAtlasInkPalette.wardLabel,
+			"text-halo-color": hueAtlasInkPalette.wardLabelHalo,
+		};
+	if (mode === "minimal")
+		return { "text-color": "#0f2f45", "text-halo-color": "#ffffff" };
+	return {
+		"text-color": hueHuongGiangPalette.wardLabel,
+		"text-halo-color": hueHuongGiangPalette.wardLabelHalo,
+	};
 }
 
 /**
@@ -196,12 +213,12 @@ export type WemapRoadInk = {
 export function wemapRoadInk(mode: HueMapMode): WemapRoadInk {
 	return mode === "dark"
 		? {
-				thoroughfare: "#64748b",
-				// Not the ward rim (#475569) and not the ward wash (#334155): a street has
-				// to be its own class against both.
-				street: "#3f4c61",
-				alley: "#7c3a5b",
-				casing: "#0b1220",
+				thoroughfare: hueAtlasInkPalette.road,
+				// Not the ward rim and not the ward wash: a street has to be its own
+				// class against both on the ink ground.
+				street: hueAtlasInkPalette.street,
+				alley: hueAtlasInkPalette.alley,
+				casing: hueAtlasInkPalette.roadCasing,
 			}
 		: {
 				thoroughfare: colors.roads,
@@ -222,12 +239,12 @@ export const hueDarkOverviewZoom = { from: 8, to: 11.5, core: 13 } as const;
 /** The overview tones, pinned so one reading of the dark map matches another. */
 export const hueDarkOverviewPaint = {
 	/** Lighter than the core rim `hueBasemapPalettes.dark.boundary`. */
-	wardLine: "#64748b",
+	wardLine: hueAtlasInkPalette.overviewWardLine,
 	wardLineWidth: 1.25,
-	cityLine: "#38bdf8",
+	cityLine: hueAtlasInkPalette.overviewCityLine,
 	cityLineOpacity: 0.7,
 	/** Between the casing and the rim: a street still reads as its own class. */
-	thoroughfare: "#475569",
+	thoroughfare: hueAtlasInkPalette.overviewThoroughfare,
 } as const;
 
 /** The overview tone across the band, then the core tone from z13 on. */
@@ -282,7 +299,7 @@ export function wemapWardLineWidth(mode: HueMapMode): WemapExpression {
 /** The city outline keeps a cool blue over the overview and its ink at the core. */
 export function wemapCityLineColor(mode: HueMapMode): string | WemapExpression {
 	return mode === "dark"
-		? overviewLadder(colors.city, hueDarkOverviewPaint.cityLine)
+		? overviewLadder(hueAtlasInkPalette.cityLine, hueDarkOverviewPaint.cityLine)
 		: colors.city;
 }
 
@@ -510,6 +527,21 @@ export function hueMapEngine(
  */
 export function hueInitialBasemap(online: boolean): Basemap {
 	return online ? "wemap" : "local";
+}
+
+export type HueDefaultPage = "map" | "atlas" | "customers";
+
+/**
+ * §3.1: the page's own starting source, kept apart from whether WeMap is
+ * available. Only the map and Atlas open on WeMap when the server has a token;
+ * Customers and the other optional pages always open on their original engine
+ * and treat WeMap as a deliberate in-page choice.
+ */
+export function hueDefaultBasemap(
+	page: HueDefaultPage,
+	online: boolean,
+): Basemap {
+	return (page === "map" || page === "atlas") && online ? "wemap" : "local";
 }
 
 /**
@@ -1014,8 +1046,8 @@ function roadLabel(source: string) {
 			"text-allow-overlap": false,
 		},
 		paint: {
-			"text-color": "#5a3a1c",
-			"text-halo-color": "#ffffff",
+			"text-color": hueHuongGiangPalette.street,
+			"text-halo-color": hueHuongGiangPalette.streetHalo,
 			"text-halo-width": 2,
 		},
 	};
@@ -1194,7 +1226,7 @@ export function wemapLayers(
 		// The nine photographed sights keep one large pin over the whole city, so
 		// the overview already says which places carry a real photo.
 		pinLayer("hue-pois-pin-featured", sources.pois, {
-			iconImage: "pin-landmark-featured",
+			iconImage: featuredSealExpression,
 			filter: wemapFeaturedFilter(),
 			minzoom: wemapFeaturedPinZoom,
 			allowOverlap: true,
@@ -1887,10 +1919,13 @@ export function wemapCompanyPinFilterWithExclude(
 	return ["all", leaf, ["!=", ["get", "id"], id]];
 }
 
+/** A style layer or source spec as the policy reads it: presence and named keys. */
+export type HueDisplayPolicyMapValue = Record<string, unknown>;
+
 /** Minimal MapLibre-compatible target for `applyHueDisplayPolicy` (works with real maps & mocks). */
 export type HueDisplayPolicyMapTarget = {
-	getLayer?(id: string): unknown;
-	getSource?(id: string): unknown;
+	getLayer?(id: string): HueDisplayPolicyMapValue | null | undefined;
+	getSource?(id: string): HueDisplayPolicyMapValue | null | undefined;
 	getZoom?(): number;
 	hasImage?(id: string): boolean;
 	addImage?(
@@ -2118,10 +2153,16 @@ export function applyHueDisplayPolicy(
 				policy.activeBasemap,
 				options.hasBasemapStyle ?? policy.activeBasemap !== "local",
 			);
-	applyLocalContextDisplayPolicy(map, policy, {
-		labelsOn,
-		surfaceFillsVisible,
-	});
+	// SAFETY: the SDK map exposes the three paint/layout mutators this
+	// structural policy target names.
+	applyLocalContextDisplayPolicy(
+		map as unknown as LocalContextPolicyMapTarget,
+		policy,
+		{
+			labelsOn,
+			surfaceFillsVisible,
+		},
+	);
 	applyPmtilesDisplayPolicy(map, policy, {
 		labelsOn,
 		surfaceFillsVisible,
@@ -2537,7 +2578,7 @@ export function applyHueDisplayPolicy(
 	setLayout("hue-pois-pin", "icon-padding", 2);
 	setLayout("hue-pois-pin", "symbol-sort-key", wemapPinSortKey());
 
-	setLayout("hue-pois-pin-featured", "icon-image", "pin-landmark-featured");
+	setLayout("hue-pois-pin-featured", "icon-image", featuredSealExpression);
 	setLayout("hue-pois-pin-featured", "icon-size", pinIconSize);
 
 	setLayout("hue-pois-cluster-pin", "icon-image", legacyPoiIcons);
@@ -3125,7 +3166,13 @@ export type WemapCamera = {
 };
 
 async function loadSdk(engine: MapEngine): Promise<WemapModule> {
-	if (engine === "wemap") return import("wemap-gl-js/esm");
+	if (engine === "wemap") {
+		const [sdk] = await Promise.all([
+			import("wemap-gl-js/esm"),
+			import("./hue-wemap-css"),
+		]);
+		return sdk;
+	}
 	const [sdk] = await Promise.all([
 		import("maplibre-gl"),
 		import("./hue-maplibre-css"),
@@ -3285,16 +3332,31 @@ export type WemapRenderer = {
 
 const loadTimeoutMs = 10_000;
 
-function waitForLoad(map: WemapMap): Promise<void> {
+function waitForLoad(
+	map: WemapMap,
+	options: { cancelled?: () => boolean; signal?: AbortSignal } = {},
+): Promise<void> {
 	return new Promise((resolve, reject) => {
+		const settle = (error?: Error) => {
+			clearTimeout(timer);
+			map.off("load", onLoad);
+			options.signal?.removeEventListener("abort", onAbort);
+			if (error) reject(error);
+			else resolve();
+		};
+		const onLoad = () =>
+			options.cancelled?.() ? settle(new Error("Map unmounted")) : settle();
+		const onAbort = () => settle(new Error("Map unmounted"));
 		const timer = setTimeout(
-			() => reject(new Error("The map took too long to start")),
+			() => settle(new Error("The map took too long to start")),
 			loadTimeoutMs,
 		);
-		map.on("load", () => {
-			clearTimeout(timer);
-			resolve();
-		});
+		map.on("load", onLoad);
+		if (options.signal?.aborted) {
+			settle(new Error("Map unmounted"));
+			return;
+		}
+		options.signal?.addEventListener("abort", onAbort, { once: true });
 	});
 }
 
@@ -3325,6 +3387,8 @@ export async function createWemapRenderer(
 		initialCamera?: WemapCamera;
 		initialDisplayPolicy?: HueDisplayPolicyResult;
 		heritageTheme?: boolean;
+		/** Aborts a slow chunk or load so a superseded renderer never mounts. */
+		signal?: AbortSignal;
 	},
 ): Promise<WemapRenderer> {
 	const engine = options.engine ?? "wemap";
@@ -3335,15 +3399,23 @@ export async function createWemapRenderer(
 		...wemapMapOptions(engine),
 	} as unknown as WemapMapOptions;
 	const sdk = await loadSdk(engine);
-	if (options.cancelled()) throw new Error("Map unmounted");
+	if (options.cancelled() || options.signal?.aborted)
+		throw new Error("Map unmounted");
 	let map: WemapMap;
 	try {
 		map = new sdk.Map(mapOptions);
 	} catch {
 		throw new WemapUnsupportedError();
 	}
+	if (options.cancelled() || options.signal?.aborted) {
+		map.remove();
+		throw new Error("Map unmounted");
+	}
 	try {
-		await waitForLoad(map);
+		await waitForLoad(map, {
+			cancelled: options.cancelled,
+			signal: options.signal,
+		});
 	} catch (error) {
 		map.remove();
 		throw error;
@@ -3371,15 +3443,18 @@ export async function createWemapRenderer(
 	// first frame already carries industry pins and nothing asks a server.
 	registerMapIcons(map);
 	// Also register §4.2 standardized circular SVG icons (idempotent, DOM-guarded).
+	// SAFETY: both engines implement the image target methods registerHueMapIconsSafe calls.
 	void registerHueMapIconsSafe(map as unknown as HueSvgImageTarget);
 	let reapplyPolicyOnStyleLoad: (() => void) | null = null;
 	const onStyleLoad = () => {
+		// SAFETY: same canvas instance as above; style.load only rebinds icon images.
 		void registerHueMapIconsSafe(map as unknown as HueSvgImageTarget);
 		reapplyPolicyOnStyleLoad?.();
 	};
 	const onStyleImageMissing = (event: unknown) => {
 		const id = (event as { id?: string } | null)?.id;
 		if (typeof id === "string" && id.startsWith("hue-icon-")) {
+			// SAFETY: same canvas instance as above; missing icon re-registration.
 			void registerHueMapIconsSafe(map as unknown as HueSvgImageTarget);
 		}
 	};
@@ -3432,6 +3507,7 @@ export async function createWemapRenderer(
 		// matching types private inside its bundled declaration file.
 		map.addLayer(layer as unknown as WemapLayerSpec);
 	}
+	// SAFETY: house-number spec follows the same layer schema as wemapLayers().
 	map.addLayer(
 		hueHouseNumberLayerSpec(
 			"light",
@@ -3936,6 +4012,7 @@ export async function createWemapRenderer(
 			const layer = map.getLayer(id) as { type?: string } | undefined;
 			return layer?.type === "raster";
 		});
+		// SAFETY: both engines expose the subset of map methods HueDisplayPolicyMapTarget names.
 		applyHueDisplayPolicy(
 			map as unknown as HueDisplayPolicyMapTarget,
 			currentDisplayPolicy,
@@ -4001,11 +4078,14 @@ export async function createWemapRenderer(
 			basemapKind,
 			basemapStyle !== null,
 		);
+		const heritageTheme =
+			options.heritageTheme === true && engine === "maplibre";
 		installLocalContext(map, basemapMode, {
 			geometry: engine === "maplibre",
 			displayPolicy: currentDisplayPolicy,
 			labelsOn,
 			surfaceFillsVisible: showLocalSurfaceFills,
+			heritageTheme,
 		});
 		if (engine === "maplibre" && !pmtilesFailed) {
 			try {
@@ -4040,22 +4120,11 @@ export async function createWemapRenderer(
 		map.setPaintProperty(
 			"hue-background",
 			"background-color",
-			options.heritageTheme && engine === "maplibre" && basemapMode === "light"
-				? "#f6ecd6"
+			heritageTheme
+				? hueCoDoPalette.paper
 				: hueBackdropColor(basemapMode, transparentBackdrop),
 		);
 		applyWardPaint();
-		if (
-			options.heritageTheme &&
-			engine === "maplibre" &&
-			basemapMode === "light" &&
-			map.getLayer(hueLocalContextLayerIds.water)
-		)
-			map.setPaintProperty(
-				hueLocalContextLayerIds.water,
-				"fill-color",
-				"#78b7b1",
-			);
 		for (const layer of plan.layers) {
 			// SAFETY: geometry-only layers of the proxied document are exactly the
 			// SDK's layer schema; the SDK keeps its types private.
@@ -4063,10 +4132,12 @@ export async function createWemapRenderer(
 			basemapLayers.push(layer.id);
 		}
 		// The second polygon index is only needed in 3D. Build it from the latest scope.
+		// Heritage 3D never draws invented ward volumes: only real building
+		// footprints with measured heights are extruded there.
 		const blocks = map.getSource(hueWardExtrusionSourceId);
-		if (basemapMode !== "3d" && blocks)
-			map.removeSource(hueWardExtrusionSourceId);
-		if (basemapMode === "3d" && !blocks) {
+		const showWardBlocks = basemapMode === "3d" && !heritageTheme;
+		if (!showWardBlocks && blocks) map.removeSource(hueWardExtrusionSourceId);
+		if (showWardBlocks && !blocks) {
 			// SAFETY: a local FeatureCollection satisfies the SDK's private GeoJSON source spec.
 			map.addSource(hueWardExtrusionSourceId, {
 				type: "geojson",
@@ -4075,6 +4146,7 @@ export async function createWemapRenderer(
 		}
 		const anchor = extrusionAnchor() ?? basemapAnchor;
 		for (const layer of plan.extrusions) {
+			if (heritageTheme && layer.id === "hue-wards-extrusion") continue;
 			// SAFETY: same extrusion spec the SDK draws through its structural
 			// overload; the layer ids are fixed by the plan.
 			map.addLayer(layer as unknown as WemapLayerSpec, anchor);

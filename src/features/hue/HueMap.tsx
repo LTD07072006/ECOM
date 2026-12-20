@@ -1,11 +1,15 @@
 "use client";
 
-import "wemap-gl-js/wemap-gl.css";
 import "../../app/styles/hue-market.css";
 import "../../app/styles/hue-map-icons.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Locale } from "../../lib/i18n/locale";
 import { useLocale } from "../../lib/i18n/provider";
+import {
+	type GoogleMapsCamera,
+	type GoogleMapType,
+	googleBasemapFor,
+} from "./google-maps";
 import { HueBasemapAttribution } from "./HueBasemapAttribution";
 import { HueGoogleBasemap } from "./HueGoogleBasemap";
 import { HueMapModes } from "./HueMapModes";
@@ -22,11 +26,6 @@ import type {
 	VietmapPurpose,
 } from "./hue-display-policy";
 import { workspaceCopy } from "./hue-workspace-copy";
-import {
-	type GoogleMapsCamera,
-	type GoogleMapType,
-	googleBasemapFor,
-} from "./google-maps";
 import {
 	marketCategories,
 	marketCategoryCounts,
@@ -95,6 +94,7 @@ const copy = {
 		switchToLocal: "MapLibre",
 		switchToVietmap: "VIETMAP",
 		basemapWemap: "Nền: WeMap",
+		wemapUnavailable: "Chưa cấu hình WeMap",
 		basemapLoading: "Đang tải nền WeMap…",
 		vietmapLoading: "Đang tải nền VIETMAP…",
 		basemapFailed: "Không tải được nền WeMap. Bản đồ vẫn dùng nền tối giản.",
@@ -102,7 +102,7 @@ const copy = {
 		retryWemap: "Thử WeMap",
 		retryVietmap: "Thử VIETMAP",
 		basemapFallback:
-			"Chưa tải được WeMap. Bản đồ đang dùng MapLibre nội bộ, đủ đường, phường và tên phố.",
+			"Không tải được WeMap. Bản đồ đang dùng MapLibre nội bộ, đủ đường, phường và tên phố.",
 		vietmapFallbackWemap:
 			"Chưa tải được VIETMAP. Bản đồ đã tự chuyển sang nền WeMap.",
 		vietmapFallbackLocal:
@@ -162,6 +162,7 @@ const copy = {
 		switchToLocal: "Use MapLibre",
 		switchToVietmap: "VIETMAP",
 		basemapWemap: "Basemap: WeMap",
+		wemapUnavailable: "WeMap is not configured",
 		basemapLoading: "Loading the WeMap basemap…",
 		vietmapLoading: "Loading the VIETMAP basemap…",
 		basemapFailed:
@@ -170,7 +171,7 @@ const copy = {
 		retryWemap: "Retry WeMap",
 		retryVietmap: "Retry VIETMAP",
 		basemapFallback:
-			"WeMap did not load. The map is using the built-in MapLibre engine, with its roads, wards and street names.",
+			"Could not load WeMap. The map is using the built-in MapLibre engine, with its roads, wards and street names.",
 		vietmapFallbackWemap:
 			"VIETMAP did not load. The map switched to the WeMap basemap.",
 		vietmapFallbackLocal:
@@ -597,6 +598,14 @@ export type HueMapProps = MapProps & {
 	fallbackHref?: string;
 	/** Optional label for the WebGL fallback jump link. */
 	fallbackLabel?: string;
+	/** Page default source when the parent owns the starting basemap choice. */
+	initialBasemap?: HueBasemapKind;
+	/** Controlled requested source, e.g. a Compare pane choosing MapLibre or WeMap. */
+	requestedBasemap?: HueBasemapKind;
+	/** Hide the built-in source menu/toggle when the parent owns the switch. */
+	hideBasemapControls?: boolean;
+	/** Reports the requested source failed and the canvas fell back. */
+	onBasemapFailure?: (source: "wemap" | "vietmap") => void;
 };
 
 /**
@@ -641,6 +650,10 @@ export function HueMap({
 	totalPois,
 	fallbackHref,
 	fallbackLabel,
+	initialBasemap,
+	requestedBasemap,
+	hideBasemapControls = false,
+	onBasemapFailure,
 	children,
 }: React.PropsWithChildren<HueMapProps>) {
 	const locale = useLocale();
@@ -658,12 +671,14 @@ export function HueMap({
 	const onActiveBasemapChangeRef = useRef(onActiveBasemapChange);
 	const onStatusChangeRef = useRef(onStatusChange);
 	const onZoomChangeRef = useRef(onZoomChange);
+	const onBasemapFailureRef = useRef(onBasemapFailure);
 	const textRef = useRef(text);
 	const localeRef = useRef(locale);
 	onMapReadyRef.current = onMapReady;
 	onActiveBasemapChangeRef.current = onActiveBasemapChange;
 	onStatusChangeRef.current = onStatusChange;
 	onZoomChangeRef.current = onZoomChange;
+	onBasemapFailureRef.current = onBasemapFailure;
 	textRef.current = text;
 	localeRef.current = locale;
 	// A cached SDK can resolve in the same React batch as teardown. Readiness
@@ -681,20 +696,52 @@ export function HueMap({
 		if (extraLabelsEnabled === undefined) setOwnLabels(next);
 		onExtraLabelsChangeRef.current?.(next);
 	}, [extraLabelsEnabled, labels]);
-	// §5.1: a server token opens every page on the real WeMap SDK, the general
-	// one included; without one the general page opens on local MapLibre.
-	const [basemap, setBasemap] = useState<HueBasemapKind>(
-		hueInitialBasemap(onlineBasemap),
+	// §3.1/§3.2: the page default, a parent's requested source and the source
+	// actually drawing stay distinct. A missing WeMap token only limits
+	// availability: it never silently turns a requested WeMap into the SDK.
+	const resolveBasemap = useCallback(
+		(candidate: HueBasemapKind): HueBasemapKind => {
+			if (candidate === "wemap" && !onlineBasemap) return "local";
+			if (candidate === "vietmap" && !vietmapAvailable) return "local";
+			return candidate;
+		},
+		[onlineBasemap, vietmapAvailable],
 	);
-	const [activeBasemap, setActiveBasemap] = useState<BasemapSource>(
-		hueInitialBasemap(onlineBasemap),
+	const controlledRequested =
+		requestedBasemap === undefined
+			? undefined
+			: resolveBasemap(requestedBasemap);
+	const startBasemap = resolveBasemap(
+		controlledRequested ?? initialBasemap ?? hueInitialBasemap(onlineBasemap),
 	);
+	const [basemap, setBasemap] = useState<HueBasemapKind>(startBasemap);
+	const [activeBasemap, setActiveBasemap] =
+		useState<BasemapSource>(startBasemap);
 	const activeBasemapRef = useRef<BasemapSource>(activeBasemap);
 	activeBasemapRef.current = activeBasemap;
 	const [basemapStatus, setBasemapStatus] = useState<BasemapStatus>(
-		onlineBasemap ? "loading" : "idle",
+		startBasemap === "local" ? "idle" : "loading",
 	);
 	const [basemapRetryCount, setBasemapRetryCount] = useState(0);
+	const lastRequestedRef = useRef<HueBasemapKind | undefined>(
+		controlledRequested,
+	);
+	useEffect(() => {
+		if (controlledRequested === undefined) return;
+		if (controlledRequested === lastRequestedRef.current) return;
+		lastRequestedRef.current = controlledRequested;
+		basemapSeqRef.current += 1;
+		setFellBack(false);
+		setFallbackFrom(null);
+		if (controlledRequested === "local") {
+			setBasemapStatus("idle");
+			setBasemap("local");
+			return;
+		}
+		setBasemapStatus("loading");
+		setBasemap(controlledRequested);
+		setBasemapRetryCount((count) => count + 1);
+	}, [controlledRequested]);
 	/** Monotonic sequence counter so rapid VIETMAP → WeMap → VIETMAP switches ignore stale responses. */
 	const basemapSeqRef = useRef(0);
 	/** Set once an online basemap failed and fell back (VIETMAP → WeMap/MapLibre, WeMap → MapLibre). */
@@ -715,7 +762,10 @@ export function HueMap({
 	 * WeMap basemap, keep the genuine SDK; the general page draws its local or
 	 * proxied VIETMAP basemap on MapLibre, even when a WeMap token exists.
 	 */
-	const engine = hueMapEngine(hybrid, basemap);
+	const engine =
+		requestedBasemap === undefined
+			? hueMapEngine(hybrid, basemap)
+			: hueMapEngine(true, basemap);
 	const status =
 		loadStatus === "ready" && readyEngine !== engine ? "loading" : loadStatus;
 	useEffect(() => {
@@ -730,6 +780,7 @@ export function HueMap({
 		(source: "wemap" | "vietmap" = "wemap") => {
 			basemapSeqRef.current += 1;
 			if (source === "vietmap") {
+				onBasemapFailureRef.current?.("vietmap");
 				setFellBack(true);
 				setFallbackFrom("vietmap");
 				if (onlineBasemap) {
@@ -742,7 +793,12 @@ export function HueMap({
 				}
 				return true;
 			}
-			if (hueEngineFallback({ hybrid, engine }) === null) return false;
+			const fallback = hueEngineFallback({
+				hybrid: requestedBasemap !== undefined || hybrid,
+				engine,
+			});
+			if (fallback === null) return false;
+			onBasemapFailureRef.current?.("wemap");
 			setFellBack(true);
 			setFallbackFrom("wemap");
 			setBasemapStatus("idle");
@@ -750,16 +806,20 @@ export function HueMap({
 			reportActiveBasemap("local");
 			return true;
 		},
-		[engine, hybrid, onlineBasemap, reportActiveBasemap],
+		[engine, hybrid, onlineBasemap, reportActiveBasemap, requestedBasemap],
 	);
 	const retryWemap = useCallback(() => {
+		if (!onlineBasemap) {
+			setBasemapStatus("idle");
+			return;
+		}
 		basemapSeqRef.current += 1;
 		setFellBack(false);
 		setFallbackFrom(null);
 		setBasemapStatus("loading");
 		setBasemap("wemap");
 		setBasemapRetryCount((count) => count + 1);
-	}, []);
+	}, [onlineBasemap]);
 	const retryVietmap = useCallback(() => {
 		if (!vietmapAvailable) return;
 		basemapSeqRef.current += 1;
@@ -772,6 +832,7 @@ export function HueMap({
 	const selectBasemapSource = useCallback(
 		(next: BasemapSource) => {
 			if (next === "vietmap" && !vietmapAvailable) return;
+			if (next === "wemap" && !onlineBasemap) return;
 			basemapSeqRef.current += 1;
 			setFellBack(false);
 			setFallbackFrom(null);
@@ -785,7 +846,7 @@ export function HueMap({
 			setBasemap(next);
 			setBasemapRetryCount((count) => count + 1);
 		},
-		[vietmapAvailable],
+		[onlineBasemap, vietmapAvailable],
 	);
 	/** Critique 4.4: the same canvas, mounted again, after the browser or host changed. */
 	const retryMap = useCallback(() => {
@@ -927,6 +988,7 @@ export function HueMap({
 		// A retry mounts the same engine again: the nonce is read so this effect re-runs.
 		void attempt;
 		let cancelled = false;
+		const abort = new AbortController();
 		let observer: ResizeObserver | undefined;
 		let instance: WemapRenderer | null = null;
 		// A remount rebuilds the canvas on the other engine: the parent's state is
@@ -967,6 +1029,7 @@ export function HueMap({
 			engine,
 			initialCamera: camera.current ?? undefined,
 			heritageTheme,
+			signal: abort.signal,
 			cancelled: () => cancelled,
 			getData: () => dataRef.current,
 			visible: visibleRef.current,
@@ -1051,8 +1114,11 @@ export function HueMap({
 			// The next engine resumes this camera, so read it before the map goes.
 			remember();
 			cancelled = true;
+			abort.abort();
 			observer?.disconnect();
+			instance?.map.off("moveend", remember);
 			instance?.map.off("zoomend", reportZoom);
+			instance?.map.off("move", followGoogle);
 			instance?.dispose();
 			renderer.current = null;
 			onMapReadyRef.current?.(null);
@@ -1457,7 +1523,7 @@ export function HueMap({
 							? text.labelsOn
 							: text.labelsOff}
 				</button>
-				{unifiedBasemapMenu ? (
+				{hideBasemapControls ? null : unifiedBasemapMenu ? (
 					<UnifiedBasemapMenu
 						online={onlineBasemap}
 						vietmapAvailable={vietmapAvailable}
@@ -1493,7 +1559,12 @@ export function HueMap({
 							type="button"
 							aria-pressed={basemap === "wemap" && basemapStatus !== "failed"}
 							aria-label={text.basemapToggle}
-							disabled={status === "loading" || googleOn}
+							title={!onlineBasemap ? text.wemapUnavailable : undefined}
+							disabled={
+								status === "loading" ||
+								googleOn ||
+								(!onlineBasemap && basemap !== "wemap")
+							}
 							onClick={() => {
 								if (basemap === "wemap") {
 									basemapSeqRef.current += 1;

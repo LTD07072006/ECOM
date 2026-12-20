@@ -134,6 +134,40 @@ test.describe("P1.1 · mobile VIETMAP HUD overlap matrix", () => {
 			});
 
 			const configured = await activateVietmapIfConfigured(page);
+			if (process.env.E2E_REQUIRE_VIETMAP === "1")
+				expect(configured).toBe(true);
+			if (configured) {
+				const search = page.locator("#hue-search");
+				const buttons = page.locator(".hue-vietmap-purpose-btn");
+				await expect(buttons).toHaveCount(3);
+				for (const purpose of ["analysis", "original", "explore"]) {
+					const button = page.locator(
+						`.hue-vietmap-purpose-btn[data-purpose="${purpose}"]`,
+					);
+					await button.click();
+					await expect(button).toHaveAttribute("aria-checked", "true");
+					const box = await search.boundingBox();
+					if (!box) throw new Error("Search hidden after VIETMAP mode change");
+					const boxes = [box];
+					for (const control of await page
+						.locator(".hue-vietmap-purpose-btn, .hue-basemap-menu-trigger")
+						.all()) {
+						const rect = await control.boundingBox();
+						if (!rect) throw new Error("VIETMAP control hidden");
+						for (const other of boxes)
+							expect(
+								rect.x + rect.width <= other.x ||
+									other.x + other.width <= rect.x ||
+									rect.y + rect.height <= other.y ||
+									other.y + other.height <= rect.y,
+							).toBe(true);
+						boxes.push(rect);
+					}
+				}
+				await search.click();
+				await expect(search).toBeFocused();
+				await page.keyboard.press("Escape");
+			}
 			for (const width of WIDTHS) {
 				await page.setViewportSize({ width, height: 844 });
 				await assertNoToolsSearchOverlap(
