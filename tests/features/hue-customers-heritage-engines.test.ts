@@ -7,8 +7,6 @@ import { GET as getIsochrone } from "../../src/app/api/hue/isochrone/route";
 import {
 	buildImperialLandmarksCollection,
 	createImperialBaseStyle,
-	IMPERIAL_2D_CAMERA,
-	IMPERIAL_3D_CAMERA,
 	IMPERIAL_HUE_PALETTE,
 	IMPERIAL_LAYER_IDS,
 	imperialBuildingExtrusionLayer,
@@ -346,13 +344,11 @@ describe("openfreemap-style loader and automatic local fallback", () => {
 /* ----------------------------------------------------- imperial-hue-style */
 
 describe("imperial-hue-style palette and 3D extrusion config", () => {
-	test("defines cohesive Imperial Huế palette and 3D camera angles", () => {
+	test("defines cohesive Imperial Huế palette", () => {
 		expect(IMPERIAL_HUE_PALETTE.parchment).toBe("#f6ecd6");
 		expect(IMPERIAL_HUE_PALETTE.riverJade).toBe("#5ea49e");
 		expect(IMPERIAL_HUE_PALETTE.citadelVermilion).toBe("#9e2a2b");
 		expect(IMPERIAL_HUE_PALETTE.royalGold).toBe("#b58938");
-		expect(IMPERIAL_3D_CAMERA).toEqual({ pitch: 50, bearing: -16 });
-		expect(IMPERIAL_2D_CAMERA).toEqual({ pitch: 0, bearing: 0 });
 	});
 
 	test("declares standalone base style with zero /hue/fonts/ requests", () => {

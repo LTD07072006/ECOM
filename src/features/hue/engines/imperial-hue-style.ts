@@ -38,16 +38,6 @@ export const IMPERIAL_HUE_PALETTE = {
 	buildingExtrusionBase: hueCoDoPalette.buildingExtrusionBase,
 } as const;
 
-export const IMPERIAL_3D_CAMERA = {
-	pitch: 50,
-	bearing: -16,
-} as const;
-
-export const IMPERIAL_2D_CAMERA = {
-	pitch: 0,
-	bearing: 0,
-} as const;
-
 export const IMPERIAL_SOURCE_IDS = {
 	landmarks: "hue-imperial-landmarks",
 	buildings: "hue-imperial-buildings",
@@ -244,7 +234,6 @@ function setVisibilitySafe(map: WemapMap, layerId: string, visible: boolean) {
 
 export type ApplyImperialStyleOptions = {
 	is3d: boolean;
-	moveCamera?: boolean;
 };
 
 /**
@@ -456,20 +445,6 @@ export function applyImperialHueStyle(
 					buildingsLoadedForMap.delete(map);
 					// Optional local building detail never blocks the heritage map.
 				});
-		}
-	}
-
-	// 5. Camera pitch/bearing for 2D / 3D Imperial view.
-	if (options.moveCamera !== false) {
-		try {
-			const target = options.is3d ? IMPERIAL_3D_CAMERA : IMPERIAL_2D_CAMERA;
-			map.easeTo({
-				pitch: target.pitch,
-				bearing: target.bearing,
-				duration: 420,
-			} as never);
-		} catch {
-			// Ignore disposed map.
 		}
 	}
 

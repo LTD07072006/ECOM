@@ -332,6 +332,7 @@ describe("Cố đô Heritage palette in 2D and 3D", () => {
 			)) as unknown as typeof fetch;
 		try {
 			const cleanup = applyImperialHueStyle(map, { is3d: true });
+			expect(map.easeCalls).toEqual([]);
 			await Bun.sleep(5);
 			cleanup();
 			const latest = (id: string, prop: string) =>

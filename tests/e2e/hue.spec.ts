@@ -325,6 +325,15 @@ test("Both comparison maps switch engines independently with the keyboard", asyn
 	const slots = page.locator(".study-compare-pane");
 	const engines = slots.locator(".study-compare-engine-toggle");
 	await expect(engines).toHaveCount(2);
+	const first = slots.first();
+	const drawing = first.locator(".ol-compare-canvas");
+	await expect(drawing.locator("canvas").first()).toBeVisible();
+	await first.getByRole("button", { name: "Đo khoảng cách" }).click();
+	await drawing.click({ position: { x: 100, y: 150 } });
+	await drawing.dblclick({ position: { x: 180, y: 165 } });
+	const reading = first.locator(".ol-compare-measure-badge span").first();
+	await expect(reading).toBeVisible();
+	const distance = await reading.innerText();
 	for (const i of [0, 1]) {
 		const pane = slots.nth(i);
 		const other = slots.nth(1 - i);
@@ -354,12 +363,21 @@ test("Both comparison maps switch engines independently with the keyboard", asyn
 				other.locator('[data-map-engine="openlayers"]'),
 			).toBeVisible();
 		} else
-			await expect(pane.locator(".study-compare-engine-reason")).toBeVisible();
+			await expect(
+				pane
+					.locator(".study-compare-engine-reason")
+					.filter({ hasText: /WeMap/ }),
+			).toBeVisible();
+		if (i === 0)
+			await expect(
+				first.getByText(/Về OpenLayers để sửa phép đo/),
+			).toContainText(distance);
 		await engines
 			.nth(i)
 			.getByRole("button", { name: /OpenLayers/ })
 			.press("Enter");
 		await expect(pane.locator('[data-map-engine="openlayers"]')).toBeVisible();
+		await expect(reading).toHaveText(distance);
 	}
 });
 

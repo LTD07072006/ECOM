@@ -228,10 +228,18 @@ export const StudyMap = memo(function StudyMap({
 		mapStatus !== "unsupported" &&
 		mapStatus !== "error";
 	const draggable = !!onMovePin;
+	const lastFocus = useRef<string | null>(null);
 	const lon = focus?.lon,
 		lat = focus?.lat;
 	useEffect(() => {
-		if (map && lon !== undefined && lat !== undefined)
+		if (!map) return;
+		const target =
+			lon === undefined || lat === undefined
+				? null
+				: [lon, lat, zoom ?? 14].join(":");
+		if (lastFocus.current === target) return;
+		lastFocus.current = target;
+		if (lon !== undefined && lat !== undefined)
 			map.jumpTo({ center: [lon, lat], zoom: zoom ?? 14 });
 	}, [map, lon, lat, zoom]);
 	useEffect(() => {
@@ -302,11 +310,12 @@ export const StudyMap = memo(function StudyMap({
 	useEffect(() => {
 		if (!map || engine !== "maplibre" || stylePreset !== "imperial") return;
 		const is3d = props.mapMode === "3d";
-		let latestCleanup = applyImperialHueStyle(map, { is3d, moveCamera: true });
+		let latestCleanup = applyImperialHueStyle(map, { is3d });
 		// HueMap updates basemap paints asynchronously on mapMode changes; re-apply
 		// once on the next tick and track its cleanup so nothing leaks on unmount.
 		const timer = globalThis.setTimeout(() => {
-			latestCleanup = applyImperialHueStyle(map, { is3d, moveCamera: true });
+			latestCleanup();
+			latestCleanup = applyImperialHueStyle(map, { is3d });
 		}, 90);
 		return () => {
 			globalThis.clearTimeout(timer);
@@ -326,17 +335,17 @@ export const StudyMap = memo(function StudyMap({
 		[data.roads, visible],
 	);
 	/**
-	 * Once per canvas: streets are off at a city fit, so raising the camera is
+	 * Once per study: streets are off at a city fit, so raising the camera is
 	 * what makes the layer the reader just loaded visible. A reader who zooms
-	 * back out is never pulled in again, because this runs once per map.
+	 * back out is never pulled in again, even when the renderer is replaced.
 	 */
-	const lifted = useRef<WemapMap | null>(null);
+	const lifted = useRef(false);
 	useEffect(() => {
-		if (!map || !layers.roads || lifted.current === map) return;
-		lifted.current = map;
+		if (!map || !layers.roads || lifted.current || requestedEngine) return;
+		lifted.current = true;
 		const lift = studyRoadLiftZoom(map.getZoom());
 		if (lift !== null) map.jumpTo({ center: map.getCenter(), zoom: lift });
-	}, [map, layers.roads]);
+	}, [map, layers.roads, requestedEngine]);
 	useEffect(() => {
 		if (!map) return;
 		setToolCollection(map, {

@@ -77,9 +77,12 @@ import {
 import { formatDdHemisphere } from "../coordinates";
 import {
 	type ComparePaneCamera,
+	formatMeasureArea,
+	formatMeasureDistance,
 	nudgeByMeters,
 	type OpenLayersBasemap,
 	OpenLayersCompareMap,
+	type PaneMeasurement,
 	projectToUtm48N,
 } from "../engines/OpenLayersCompareMap";
 import {
@@ -1708,6 +1711,8 @@ export function Compare({
 	}, [data.roads]);
 	const [heat, setHeat] = useState(false);
 	const [mapMode, setMapMode] = useState<HueMapMode>("light");
+	const measurementA = useRef<PaneMeasurement | null>(null);
+	const measurementB = useRef<PaneMeasurement | null>(null);
 	const [engineState, dispatchEngine] = useReducer(
 		compareEngineReducer,
 		undefined,
@@ -2687,6 +2692,9 @@ export function Compare({
 		const engine = engineState.engines[paneSlot];
 		const engineRun = engineState.runs[paneSlot];
 		const engineFailure = engineState.failures[paneSlot];
+		const measurementRef = paneSlot === 0 ? measurementA : measurementB;
+		const savedMeasurement =
+			engine === "openlayers" ? null : measurementRef.current?.reading;
 		const walkingRes =
 			catchmentMode === "walking" ? walkingState[siteIndex]?.result : null;
 		const walkingGeoJson: GeoJSON.FeatureCollection | null =
@@ -2760,6 +2768,17 @@ export function Compare({
 						</span>
 					) : null}
 				</div>
+				{savedMeasurement && (
+					<p className="study-compare-engine-reason">
+						{savedMeasurement.kind === "distance"
+							? formatMeasureDistance(savedMeasurement.value, locale)
+							: formatMeasureArea(savedMeasurement.value, locale)}{" "}
+						·{" "}
+						{locale === "vi"
+							? "Về OpenLayers để sửa phép đo"
+							: "Return to OpenLayers to edit this measurement"}
+					</p>
+				)}
 				{engineFailure ? (
 					<div className="study-compare-engine-error" role="alert">
 						<span>
@@ -2806,6 +2825,7 @@ export function Compare({
 								isochroneGeometry={walkingRes?.ok ? walkingRes.geometry : null}
 								pointMode={pointMode}
 								visible={visible}
+								measurementRef={measurementRef}
 								initialBasemap={olBasemaps[paneSlot]}
 								onBasemapChange={
 									paneSlot === 0 ? olBasemapChange0 : olBasemapChange1
