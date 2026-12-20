@@ -1094,14 +1094,15 @@ export function HeritageMap({
 					return;
 				}
 				try {
-					const [wemapSdk, , style] = await Promise.all([
+					const [wemapSdk, wemapCss, style] = await Promise.all([
 						import("wemap-gl-js/esm"),
-						// @ts-expect-error - Next bundles the package stylesheet for this dynamic chunk.
-						import("wemap-gl-js/wemap-gl.css"),
+						import("../hue-wemap-css"),
 						import("../../map/wemap-basemap").then((module) =>
 							module.loadWemapStyle(abort.signal),
 						),
 					]);
+					if (isStale()) return;
+					await wemapCss.waitForWemapCss();
 					if (isStale()) return;
 					// SAFETY: both SDKs share the camera, projection and lifecycle methods in HeritageMapView.
 					sdk = wemapSdk as unknown as HeritageSdk;

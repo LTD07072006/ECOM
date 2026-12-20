@@ -66,7 +66,7 @@ describe("WeMap is a lazy genuine 2D SDK source", () => {
 	test("loads the SDK, stylesheet and basemap only through dynamic imports", () => {
 		expect(source).toMatch(/import\(\s*["']wemap-gl-js\/esm["']\s*\)/);
 		expect(source).toMatch(
-			/import\(\s*(?:\/\*[\s\S]*?\*\/\s*)?["']wemap-gl-js\/wemap-gl\.css["']\s*\)/,
+			/import\(\s*(?:\/\*[\s\S]*?\*\/\s*)?["']\.\.\/hue-wemap-css["']\s*\)/,
 		);
 		expect(source).toMatch(
 			/import\(\s*["']\.\.\/\.\.\/map\/wemap-basemap["']\s*\)/,

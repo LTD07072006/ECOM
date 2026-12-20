@@ -173,6 +173,7 @@ const copy = {
 			unavailable: "Bản đồ WebGL tạm tắt · dữ liệu bảng vẫn sẵn sàng",
 		},
 		engineWemap: "WeMap SDK · Nền WeMap",
+		retryOpenFreeMap: "Thử lại nền OpenFreeMap",
 		isochroneLegend: "Vùng tiếp cận Valhalla (5 · 10 · 15 phút từ tâm A)",
 		isochroneToggleLabel: "Vùng tiếp cận 5–10–15 phút",
 		isochroneCosting: {
@@ -315,6 +316,7 @@ const copy = {
 			unavailable: "WebGL map unavailable · table data remains ready",
 		},
 		engineWemap: "WeMap SDK · WeMap basemap",
+		retryOpenFreeMap: "Retry OpenFreeMap",
 		isochroneLegend: "Valhalla travel-time catchment (5 · 10 · 15 min from A)",
 		isochroneToggleLabel: "5–10–15 min catchment rings",
 		isochroneCosting: {
@@ -385,6 +387,7 @@ export function Customers({
 	const [storeLoaded, setStoreLoaded] = useState(false);
 	const [basemapStatus, setBasemapStatus] =
 		useState<StudyStyleStatus>("loading");
+	const [styleRetry, setStyleRetry] = useState(0);
 	const [activeBasemap, setActiveBasemap] = useState<BasemapSource>("local");
 	const engineLabel =
 		activeBasemap === "wemap" ? c.engineWemap : c.engineBadge[basemapStatus];
@@ -576,6 +579,7 @@ export function Customers({
 					initialBasemap="local"
 					unifiedBasemapMenu
 					stylePreset="openfreemap"
+					styleRetryKey={styleRetry}
 					onStyleStatusChange={setBasemapStatus}
 					onActiveBasemapChange={setActiveBasemap}
 					engineBadge={engineLabel}
@@ -615,6 +619,14 @@ export function Customers({
 					>
 						{engineLabel}
 					</p>
+					{basemapStatus === "fallback" && activeBasemap !== "wemap" ? (
+						<button
+							type="button"
+							onClick={() => setStyleRetry((value) => value + 1)}
+						>
+							{c.retryOpenFreeMap}
+						</button>
+					) : null}
 					{!data.roads && (
 						<button type="button" onClick={loadRoads}>
 							{locale === "vi" ? "Tải lớp đường" : "Load the road layer"}

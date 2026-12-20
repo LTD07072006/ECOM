@@ -3295,10 +3295,11 @@ export type WemapCamera = {
 
 async function loadSdk(engine: MapEngine): Promise<WemapModule> {
 	if (engine === "wemap") {
-		const [sdk] = await Promise.all([
+		const [sdk, wemapCss] = await Promise.all([
 			import("wemap-gl-js/esm"),
 			import("./hue-wemap-css"),
 		]);
+		await wemapCss.waitForWemapCss();
 		return sdk;
 	}
 	const [sdk] = await Promise.all([

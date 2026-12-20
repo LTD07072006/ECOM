@@ -150,6 +150,7 @@ export function isValidOpenFreeMapStyle(
 	if (value.version !== 8) return false;
 	if (!isRecord(value.sources) || !Array.isArray(value.layers)) return false;
 	const { basemapSources, basemapLayers } = extractOpenFreeMapOverlay(
+		// SAFETY: the guard above checked the style is an object with sources and a layers array; the extractor reads fields defensively.
 		value as unknown as StyleSpecification,
 	);
 	return Object.keys(basemapSources).length > 0 && basemapLayers.length > 0;
@@ -217,13 +218,9 @@ export async function loadOpenFreeMapStyle(
 			basemapLayers,
 		};
 	} catch (err) {
-		const reason =
-			controller.signal.aborted && !options.signal?.aborted
-				? "timeout"
-				: err instanceof Error
-					? err.message
-					: "network_error";
-		return fallback(reason);
+		if (options.signal?.aborted) return fallback("aborted");
+		if (controller.signal.aborted) return fallback("timeout");
+		return fallback(err instanceof Error ? err.message : "network_error");
 	} finally {
 		globalThis.clearTimeout(timer);
 		options.signal?.removeEventListener("abort", onParentAbort);

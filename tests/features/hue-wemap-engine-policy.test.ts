@@ -304,6 +304,22 @@ describe("§3.3 WeMap SDK and its CSS load only on demand", () => {
 		);
 	});
 
+	test("waits for the WeMap stylesheet before constructing any SDK map", () => {
+		const css = read("features/hue/hue-wemap-css.ts");
+		expect(css).toContain("export async function waitForWemapCss");
+		expect(css).toContain('className = "mapboxgl-canary"');
+		expect(css).toContain("rgb(250, 128, 114)");
+		const renderer = read("features/hue/wemap-map.ts");
+		expect(renderer).toContain("waitForWemapCss");
+		expect(renderer).toMatch(/await\s+\w+\.waitForWemapCss\(\)/);
+		const heritage = readFileSync(
+			join(import.meta.dir, "../../src/features/hue/studies/HeritageMap.tsx"),
+			"utf8",
+		);
+		expect(heritage).toMatch(/import\(\s*["']\.\.\/hue-wemap-css["']\s*\)/);
+		expect(heritage).toMatch(/await\s+\w+\.waitForWemapCss\(\)/);
+	});
+
 	test("the OpenFreeMap loader guards against a stale install after switching to WeMap", () => {
 		const studyMap = read("features/hue/studies/StudyMap.tsx");
 		expect(studyMap).toContain("openFreeMapSeq");

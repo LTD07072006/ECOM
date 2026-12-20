@@ -18,22 +18,29 @@ test("WeMap style and tile metadata use same-origin URLs and keep the key server
 				expect(url.origin).toBe("https://apis.wemap.asia");
 				expect(url.searchParams.get("key")).toBe("fixture-map-key");
 				expect(url.searchParams.has("access_token")).toBe(false);
-				return Response.json(
-					url.pathname.endsWith("style.json")
-						? {
-								version: 8,
-								layers: [{ id: "land", type: "background" }],
-								sources: {
-									openmaptiles: {
-										url: "https://apis.wemap.asia/v2/data/vietnam.json?key=fixture-map-key",
-									},
-								},
-							}
-						: {
-								tiles: ["https://apis.wemap.asia/tile?key=fixture-map-key"],
-								maxzoom: 14,
+				if (url.pathname.endsWith("style.json")) {
+					return Response.json({
+						version: 8,
+						sprite: "https://apis.wemap.asia/v2/styles/osm-bright/sprite",
+						layers: [{ id: "land", type: "background" }],
+						sources: {
+							openmaptiles: {
+								url: "https://apis.wemap.asia/v2/data/vietnam.json?key=fixture-map-key",
 							},
-				);
+						},
+					});
+				}
+				if (url.pathname.includes("/sprite")) {
+					return Response.json({
+						wave: { width: 16, height: 8, x: 0, y: 0 },
+						historic_11: { width: 12, height: 12, x: 0, y: 0 },
+						tourism_11: { width: 12, height: 12, x: 0, y: 0 },
+					});
+				}
+				return Response.json({
+					tiles: ["https://apis.wemap.asia/tile?key=fixture-map-key"],
+					maxzoom: 14,
+				});
 			},
 			{ preconnect: oldFetch.preconnect },
 		);
@@ -41,9 +48,21 @@ test("WeMap style and tile metadata use same-origin URLs and keep the key server
 		expect(style.status).toBe(200);
 		const body = await style.text();
 		expect(body).not.toContain("fixture-map-key");
-		expect(JSON.parse(body).sources.openmaptiles.url).toBe(
+		const rewritten = JSON.parse(body);
+		expect(rewritten.sources.openmaptiles.url).toBe(
 			"/api/site-visit/wemap/data/vietnam.json",
 		);
+		expect(rewritten.sprite).toMatch(
+			/^\/api\/site-visit\/wemap\/sprite\/[\w-]+$/,
+		);
+		const spriteToken = rewritten.sprite.split("/").pop();
+		const sprite = await getAsset("sprite", `${spriteToken}.json`);
+		expect(sprite.status).toBe(200);
+		expect(await sprite.json()).toMatchObject({
+			wave: expect.anything(),
+			historic_11: expect.anything(),
+			tourism_11: expect.anything(),
+		});
 		const tilejson = await getAsset("data", "vietnam.json");
 		expect(await tilejson.json()).toMatchObject({
 			tiles: ["/api/site-visit/wemap/data/vietnam/{z}/{x}/{y}.pbf"],

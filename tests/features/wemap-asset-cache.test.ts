@@ -14,11 +14,13 @@ beforeEach(() => {
 test("wemapAssetCachePolicy assigns longer TTLs to fonts/sprites than tiles and styles", () => {
 	const font = wemapAssetCachePolicy("fonts/Noto Sans Regular/0-255.pbf");
 	const sprite = wemapAssetCachePolicy("sprite@2x.png");
+	const proxiedSprite = wemapAssetCachePolicy("sprite/L3YyL3N0eWxlcw@2x.json");
 	const tile = wemapAssetCachePolicy("data/vietnam/6/50/28.pbf");
 	const style = wemapAssetCachePolicy("style.json");
 
 	expect(font.ttlMs).toBeGreaterThan(tile.ttlMs);
 	expect(sprite.ttlMs).toBe(font.ttlMs);
+	expect(proxiedSprite.ttlMs).toBe(font.ttlMs);
 	expect(tile.ttlMs).toBeGreaterThan(style.ttlMs);
 	expect(font.cacheControl).toContain("max-age=86400");
 	expect(tile.cacheControl).toContain("max-age=1800");

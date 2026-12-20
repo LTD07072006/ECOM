@@ -42,6 +42,8 @@ type Props = Partial<Omit<MapProps, "visible">> & {
 	pinOffset?: number;
 	/** Optional MapLibre style preset; defaults to "default" for backwards compatibility. */
 	stylePreset?: StudyStylePreset;
+	/** Incrementing key retries the OpenFreeMap style request after a provider failure. */
+	styleRetryKey?: number;
 	/** Optional Valhalla or fallback isochrone GeoJSON collection drawn over the canvas. */
 	isochroneGeoJson?: GeoJSON.FeatureCollection | null;
 	/** Optional compact status badge rendered inside the canvas frame. */
@@ -123,6 +125,7 @@ export const StudyMap = memo(function StudyMap({
 	label,
 	pinOffset = 0,
 	stylePreset = "default",
+	styleRetryKey = 0,
 	isochroneGeoJson = null,
 	engineBadge,
 	onStyleStatusChange,
@@ -264,6 +267,7 @@ export const StudyMap = memo(function StudyMap({
 		syncIsochroneLayers(map, isochroneGeoJson);
 	}, [map, isochroneGeoJson]);
 	useEffect(() => {
+		void styleRetryKey;
 		const seq = ++openFreeMapSeq.current;
 		if (!map || engine !== "maplibre" || stylePreset !== "openfreemap") {
 			setOpenFreeMapActive(false);
@@ -306,7 +310,7 @@ export const StudyMap = memo(function StudyMap({
 			abort.abort();
 			teardown?.();
 		};
-	}, [map, engine, stylePreset]);
+	}, [map, engine, stylePreset, styleRetryKey]);
 	useEffect(() => {
 		if (!map || engine !== "maplibre" || stylePreset !== "imperial") return;
 		const is3d = props.mapMode === "3d";

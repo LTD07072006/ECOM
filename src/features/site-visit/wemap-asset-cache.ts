@@ -22,7 +22,7 @@ export function wemapAssetCachePolicy(path: string): {
 } {
 	if (
 		path.startsWith("fonts/") ||
-		/^sprite(?:@2x)?\.(?:json|png)$/.test(path)
+		/^sprite(?:\/[\w-]+)?(?:@2x)?\.(?:json|png)$/.test(path)
 	) {
 		return {
 			ttlMs: 24 * 60 * 60 * 1000,
