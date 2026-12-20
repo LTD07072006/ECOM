@@ -447,6 +447,22 @@ test("Huế heritage discovery menu groups all five clusters and reaches a far s
 	await expect(page.getByRole("dialog")).toContainText("Hải Vân Quan");
 });
 
+test("Huế heritage arrow keys pick the highlighted match", async ({ page }) => {
+	await page.goto(url + "/hue/heritage");
+	await waitForHeritageMap(page);
+	const box = sightSearch(page);
+	await box.fill("lang");
+	await box.press("ArrowDown");
+	await box.press("ArrowDown");
+	const option = page.getByRole("option").nth(1);
+	await expect(option).toHaveAttribute("aria-selected", "true");
+	const id = await option.getAttribute("id");
+	await box.press("Enter");
+	await expect(page).toHaveURL(
+		new RegExp("sight=" + id?.replace("sight-option-", "")),
+	);
+});
+
 test("Huế heritage stays usable on a narrow phone without overlap or horizontal scroll", async ({
 	page,
 	context,

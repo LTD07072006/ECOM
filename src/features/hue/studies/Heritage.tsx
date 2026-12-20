@@ -245,6 +245,7 @@ export function Heritage({
 	const hookLocale = useLocale();
 	const locale = localeProp ?? hookLocale;
 	const copy = COPY[locale];
+	const [active, setActive] = useState(-1);
 	const [query, setQuery] = useState("");
 	const [searchOpen, setSearchOpen] = useState(false);
 	const [menuOpen, setMenuOpen] = useState(false);
@@ -263,6 +264,16 @@ export function Heritage({
 	}, [query]);
 
 	const showResults = searchOpen && query.trim().length > 0;
+	const activeOption =
+		showResults && results[active]
+			? `sight-option-${results[active].id}`
+			: undefined;
+	useEffect(() => {
+		if (activeOption)
+			document
+				.getElementById(activeOption)
+				?.scrollIntoView({ block: "nearest" });
+	}, [activeOption]);
 
 	const writeUrl = useCallback((sightId: string | null) => {
 		if (typeof window === "undefined") return;
@@ -404,6 +415,7 @@ export function Heritage({
 								aria-label={copy.searchLabel}
 								aria-autocomplete="list"
 								aria-expanded={showResults}
+								aria-activedescendant={activeOption}
 								aria-controls="heritage-search-results"
 								placeholder={copy.searchPlaceholder}
 								value={query}
@@ -411,6 +423,7 @@ export function Heritage({
 								onChange={(event) => {
 									const next = event.target.value;
 									setQuery(next);
+									setActive(-1);
 									setSearchOpen(next.trim().length > 0);
 									if (next.trim().length > 0) setMenuOpen(false);
 								}}
@@ -421,9 +434,20 @@ export function Heritage({
 									}
 								}}
 								onKeyDown={(event) => {
-									if (event.key === "Enter" && results[0]) {
+									if (!results.length) return;
+									if (event.key === "ArrowDown" || event.key === "ArrowUp") {
 										event.preventDefault();
-										selectSight(results[0]);
+										setSearchOpen(true);
+										setActive(
+											event.key === "ArrowDown"
+												? (active + 1) % results.length
+												: active <= 0
+													? results.length - 1
+													: active - 1,
+										);
+									} else if (event.key === "Enter" && showResults) {
+										event.preventDefault();
+										selectSight(results[active] ?? results[0]);
 									}
 								}}
 							/>
@@ -460,12 +484,13 @@ export function Heritage({
 									role="listbox"
 									aria-label={copy.searchLabel}
 								>
-									{results.map((sight) => (
+									{results.map((sight, index) => (
 										<button
 											key={sight.id}
 											type="button"
 											role="option"
-											aria-selected={selectedId === sight.id}
+											id={`sight-option-${sight.id}`}
+											aria-selected={active === index}
 											className={styles.option}
 											onClick={() => selectSight(sight)}
 										>

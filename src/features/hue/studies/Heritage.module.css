@@ -231,7 +231,7 @@
 }
 
 .groupButton {
-	min-block-size: 2.5rem;
+	min-block-size: 2.75rem;
 	padding: 0.35rem 0.55rem;
 	border: 1px solid var(--lane-rule);
 	border-radius: 0.4rem;
@@ -262,7 +262,7 @@
 
 .sightButton {
 	inline-size: 100%;
-	min-block-size: 2.5rem;
+	min-block-size: 2.75rem;
 	padding: 0.35rem 0.55rem;
 	border: 0;
 	border-radius: 0.4rem;

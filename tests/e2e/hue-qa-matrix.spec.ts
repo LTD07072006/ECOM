@@ -1231,6 +1231,14 @@ test("QA-09 · no stray diacritics, a readable date field and the strip clear of
 			[compareLink, "compare"],
 			["/hue/heritage", "heritage"],
 		] as const) {
+			if (label === "heritage") {
+				await page.goto(base + path);
+				await expect(page.locator(".heritage-map-shell canvas")).toBeVisible();
+				await expect(
+					page.getByTestId("hue-map-attribution").locator('a[href="/credits"]'),
+				).toBeVisible();
+				continue;
+			}
 			await openStudy(page, path);
 			if (label === "compare") {
 				const switches = page.getByRole("button", {
@@ -1272,34 +1280,7 @@ test("QA-09 · no stray diacritics, a readable date field and the strip clear of
 			}
 		}
 
-		// `Ngày khảo sát dự kiến`: the input must not sit on its own label.
-		const dateLabel = page
-			.locator("label")
-			.filter({ hasText: "Ngày khảo sát dự kiến" })
-			.first();
-		await expect(dateLabel).toBeVisible({ timeout: 60_000 });
-		const spacing = await dateLabel.evaluate((label) => {
-			const input = label.querySelector("input[type=date]");
-			if (!input) return null;
-			const range = document.createRange();
-			for (const node of label.childNodes) {
-				if (node.nodeType === Node.TEXT_NODE && (node.textContent ?? "").trim())
-					range.selectNodeContents(node);
-			}
-			const text = range.getBoundingClientRect();
-			const box = input.getBoundingClientRect();
-			return {
-				vertical: box.top - text.bottom,
-				horizontal: box.left - text.right,
-			};
-		});
-		expect(spacing, "the planned-date field is present").not.toBeNull();
-		if (spacing)
-			expect(
-				Math.max(spacing.horizontal, spacing.vertical),
-				`the date input is ${spacing.horizontal.toFixed(1)} px beside and ${spacing.vertical.toFixed(1)} px below its label`,
-			).toBeGreaterThanOrEqual(6);
-
+		await expect(page.locator('input[type="date"]')).toHaveCount(0);
 		const heritage = await page.evaluate(() =>
 			(document.body.textContent ?? "").includes("Làng Hué"),
 		);
@@ -1338,7 +1319,7 @@ test("QA-smoke · all six tabs open on a 390×844 English phone", async ({
 			});
 			await expect(page.locator("h1")).not.toBeEmpty();
 
-			// Wait for the hydrated controls, including the heritage event picker.
+			// Wait for the hydrated controls, including the landmark map.
 			await expect(page.locator("canvas").first()).toBeVisible();
 			// No layer may push the phone's page sideways.
 			expect(
