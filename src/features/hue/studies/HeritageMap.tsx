@@ -3,7 +3,7 @@
 import type { BBox } from "geojson";
 import type { StyleSpecification } from "maplibre-gl";
 import Image from "next/image";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Locale } from "../../../lib/i18n/locale";
 import { hueCoDoPalette } from "../hue-map-palette";
 import {
@@ -594,6 +594,111 @@ function clusterProjectedSights(
 	}));
 }
 
+type SightLabel = {
+	id: string;
+	text: string;
+	x: number;
+	y: number;
+	width: number;
+	height: number;
+};
+
+const LABEL_HEIGHT = 24;
+const LABEL_GAP = 6;
+const LABEL_MARGIN = 8;
+
+function rectsOverlap(
+	a: { x: number; y: number; width: number; height: number },
+	b: { x: number; y: number; width: number; height: number },
+): number {
+	const overlapX = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
+	const overlapY =
+		Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
+	return overlapX > 0 && overlapY > 0 ? overlapX * overlapY : 0;
+}
+
+/**
+ * Labels for the selected, hovered or focused sight are anchored beside their
+ * marker and choose the side with the least collision against other markers,
+ * other labels and the map edges.
+ */
+function layoutSightLabels(
+	candidates: readonly { sight: Sight; x: number; y: number }[],
+	groups: readonly MarkerCluster[],
+	width: number,
+	height: number,
+	markerHalf: number,
+	locale: Locale,
+): SightLabel[] {
+	const placed: SightLabel[] = [];
+	const maxWidth = Math.max(44, width - LABEL_MARGIN * 2);
+	for (const candidate of candidates) {
+		const text = candidate.sight.name[locale];
+		const labelWidth = Math.min(
+			maxWidth,
+			Math.max(44, Math.ceil(text.length * 7.4 + 18)),
+		);
+		const markers = groups
+			.filter((group) => group.key !== candidate.sight.id)
+			.map((group) => ({
+				x: group.x - markerHalf - 2,
+				y: group.y - markerHalf - 2,
+				width: (markerHalf + 2) * 2,
+				height: (markerHalf + 2) * 2,
+			}));
+		const blockers = [
+			...markers,
+			...placed.map((label) => ({
+				x: label.x,
+				y: label.y,
+				width: label.width,
+				height: label.height,
+			})),
+		];
+		const positions = [
+			{
+				x: candidate.x - labelWidth / 2,
+				y: candidate.y + markerHalf + LABEL_GAP,
+			},
+			{
+				x: candidate.x - labelWidth / 2,
+				y: candidate.y - markerHalf - LABEL_GAP - LABEL_HEIGHT,
+			},
+			{
+				x: candidate.x + markerHalf + LABEL_GAP,
+				y: candidate.y - LABEL_HEIGHT / 2,
+			},
+			{
+				x: candidate.x - markerHalf - LABEL_GAP - labelWidth,
+				y: candidate.y - LABEL_HEIGHT / 2,
+			},
+		];
+		let best = { x: 0, y: 0, score: Number.POSITIVE_INFINITY };
+		for (const position of positions) {
+			const maxX = Math.max(LABEL_MARGIN, width - LABEL_MARGIN - labelWidth);
+			const maxY = Math.max(LABEL_MARGIN, height - LABEL_MARGIN - LABEL_HEIGHT);
+			const x = Math.min(Math.max(position.x, LABEL_MARGIN), maxX);
+			const y = Math.min(Math.max(position.y, LABEL_MARGIN), maxY);
+			const rect = { x, y, width: labelWidth, height: LABEL_HEIGHT };
+			const score = blockers.reduce(
+				(sum, blocker) => sum + rectsOverlap(rect, blocker),
+				Math.hypot(x - position.x, y - position.y) * 0.01,
+			);
+			if (score < best.score) best = { x, y, score };
+			if (score === 0) break;
+		}
+		placed.push({
+			id: candidate.sight.id,
+			text,
+			x: best.x,
+			y: best.y,
+			width: labelWidth,
+			height: LABEL_HEIGHT,
+		});
+	}
+	return placed;
+}
+
 /* ------------------------------------------------------------- map loader */
 
 function hasPositiveSize(element: HTMLElement): boolean {
@@ -730,6 +835,8 @@ function SightMarker({
 	x,
 	y,
 	onSelect,
+	onHover,
+	onFocusChange,
 }: {
 	sight: Sight;
 	locale: Locale;
@@ -737,6 +844,8 @@ function SightMarker({
 	x: number;
 	y: number;
 	onSelect: (sight: Sight) => void;
+	onHover: (id: string | null) => void;
+	onFocusChange: (id: string | null) => void;
 }) {
 	const [photoFailed, setPhotoFailed] = useState(false);
 	return (
@@ -754,6 +863,10 @@ function SightMarker({
 			style={{
 				transform: `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%)`,
 			}}
+			onPointerEnter={() => onHover(sight.id)}
+			onPointerLeave={() => onHover(null)}
+			onFocus={() => onFocusChange(sight.id)}
+			onBlur={() => onFocusChange(null)}
 			onClick={(event) => {
 				event.stopPropagation();
 				onSelect(sight);
@@ -819,6 +932,8 @@ export function HeritageMap({
 	const [cluster, setCluster] = useState<readonly Sight[]>([]);
 	const chooser = useRef<HTMLDialogElement>(null);
 	const [layout, setLayout] = useState<MarkerCluster[]>([]);
+	const [hoveredLabelId, setHoveredLabelId] = useState<string | null>(null);
+	const [focusedLabelId, setFocusedLabelId] = useState<string | null>(null);
 	const sourceRef = useRef<HTMLDivElement>(null);
 
 	const requestFrame = useCallback(() => {
@@ -860,6 +975,35 @@ export function HeritageMap({
 			clusterProjectedSights(projected, selectedId, priority, distance),
 		);
 	}, []);
+
+	const labels = useMemo(() => {
+		const host = rootRef.current;
+		const width = host?.clientWidth ?? 0;
+		const height = host?.clientHeight ?? 0;
+		if (!width || !height || !layout.length) return [];
+		const candidates: { sight: Sight; x: number; y: number }[] = [];
+		const addCandidate = (id: string | null) => {
+			if (!id || candidates.some((item) => item.sight.id === id)) return;
+			const group = layout.find(
+				(item) => item.sights.length === 1 && item.sights[0]?.id === id,
+			);
+			const sight = group?.sights[0];
+			if (group && sight) candidates.push({ sight, x: group.x, y: group.y });
+		};
+		addCandidate(selected?.id ?? null);
+		addCandidate(hoveredLabelId);
+		addCandidate(focusedLabelId);
+		if (!candidates.length) return [];
+		const markerHalf = width < 640 ? 22 : 26;
+		return layoutSightLabels(
+			candidates,
+			layout,
+			width,
+			height,
+			markerHalf,
+			locale,
+		);
+	}, [focusedLabelId, hoveredLabelId, layout, locale, selected]);
 
 	/* Create one canvas at a time; WeMap is a manual 2D source and loads lazily. */
 	useEffect(() => {
@@ -1579,6 +1723,8 @@ export function HeritageMap({
 							x={group.x}
 							y={group.y}
 							onSelect={selectSight}
+							onHover={setHoveredLabelId}
+							onFocusChange={setFocusedLabelId}
 						/>
 					) : (
 						<button
@@ -1602,6 +1748,21 @@ export function HeritageMap({
 						</button>
 					),
 				)}
+				{labels.map((label) => (
+					<span
+						key={label.id}
+						className={styles.markerLabel}
+						data-sight-label={label.id}
+						aria-hidden="true"
+						style={{
+							transform: `translate3d(${label.x}px, ${label.y}px, 0)`,
+							inlineSize: `${label.width}px`,
+							blockSize: `${label.height}px`,
+						}}
+					>
+						{label.text}
+					</span>
+				))}
 			</div>
 
 			<dialog

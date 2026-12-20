@@ -233,9 +233,33 @@
 	position: absolute;
 	inset-block-start: 0;
 	inset-inline-start: 0;
+	z-index: 2;
 	padding: 0;
 	border: 0;
 	pointer-events: auto;
+}
+
+.markerLabel {
+	position: absolute;
+	inset-block-start: 0;
+	inset-inline-start: 0;
+	z-index: 1;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 0 0.35rem;
+	border: 1px solid #bca57c;
+	border-radius: 6px;
+	background: rgba(246, 236, 214, 0.95);
+	color: #3a251c;
+	font-size: 0.7rem;
+	font-weight: 600;
+	line-height: 1;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	box-shadow: 0 1px 4px rgb(58 37 28 / 18%);
+	pointer-events: none;
 }
 
 .marker {
@@ -298,6 +322,7 @@
 }
 
 .marker[aria-pressed="true"] {
+	z-index: 3;
 	filter: drop-shadow(0 0 6px rgb(158 42 43 / 55%));
 }
 

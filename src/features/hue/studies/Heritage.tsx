@@ -551,32 +551,34 @@ export function Heritage({
 					</p>
 				) : null}
 
-				<div className={styles.controls}>
-					<button
-						type="button"
-						className={styles.controlButton}
-						onClick={frameCentre}
-					>
-						{copy.centre}
-					</button>
-					<button
-						type="button"
-						className={styles.controlButton}
-						onClick={frameAllHue}
-					>
-						{copy.allHue}
-					</button>
-				</div>
+				<div className={styles.bottomStack}>
+					{selected ? (
+						<SightPopup
+							key={selected.id}
+							sight={selected}
+							locale={locale}
+							copy={copy}
+							onClose={closeSight}
+						/>
+					) : null}
 
-				{selected ? (
-					<SightPopup
-						key={selected.id}
-						sight={selected}
-						locale={locale}
-						copy={copy}
-						onClose={closeSight}
-					/>
-				) : null}
+					<div className={styles.controls}>
+						<button
+							type="button"
+							className={styles.controlButton}
+							onClick={frameCentre}
+						>
+							{copy.centre}
+						</button>
+						<button
+							type="button"
+							className={styles.controlButton}
+							onClick={frameAllHue}
+						>
+							{copy.allHue}
+						</button>
+					</div>
+				</div>
 			</div>
 		</main>
 	);
