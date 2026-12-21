@@ -737,9 +737,9 @@ function paintBody(ctx: MapIconContext, icon: MapIcon): void {
 	ctx.stroke();
 	if (icon.shape === "company") {
 		ctx.beginPath();
-		ctx.arc(width / 2, height / 2, width * 0.19, 0, Math.PI * 2);
-		ctx.fillStyle = icon.fill;
-		ctx.fill();
+		ctx.arc(width / 2, height / 2, width * 0.235, 0, Math.PI * 2);
+		ctx.lineWidth = 1.75;
+		ctx.stroke();
 	}
 }
 
