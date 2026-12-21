@@ -1021,9 +1021,14 @@
 	background: rgb(255 255 255 / 94%);
 }
 
+.study-compare-map .ol-compare-toolbar .ol-compare-toolgroup {
+	flex: none;
+	flex-wrap: nowrap;
+	white-space: nowrap;
+}
 .study-compare-map .ol-compare-status {
 	position: absolute;
-	inset-block-start: 3.35rem;
+	inset-block-start: 4.25rem;
 	inset-inline: 0.5rem;
 	z-index: 3;
 	border: 1px solid #f59e0b;
