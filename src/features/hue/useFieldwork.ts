@@ -20,6 +20,10 @@ export type FieldMode = "map" | "sites" | "discover";
 
 export function useFieldwork(data: Data, map: WemapMap | null) {
 	const [mode, setMode] = useState<FieldMode>("map");
+	useEffect(() => {
+		if (["#discover-food", "#discover-craft"].includes(window.location.hash))
+			setMode("discover");
+	}, []);
 	const [pins, setPins] = useState<SitePin[]>([]);
 	const [sector, setSector] = useState<Sector>("food");
 	const [radius, setRadius] = useState(1);

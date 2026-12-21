@@ -1618,43 +1618,48 @@ export function Compare({
 		[scope.centers],
 	);
 	const mobileOpportunityPoints = useMemo(
-		() => opportunityPoints(data, "poi", scope.industry),
+		() => opportunityPoints(data, "sector", scope.industry),
 		[data, scope.industry],
 	);
+	const vi = locale === "vi";
 	const mobileLayerStats = useMemo(() => {
 		const population = mobileOpportunityPoints.reduce(
 			(total, ward) => total + (ward.population ?? 0),
 			0,
 		);
 		return [
-			["1 vùng", data.city ? 1 : null, "Địa giới TP. Huế"],
+			[
+				vi ? "1 vùng" : "1 area",
+				data.city ? 1 : null,
+				vi ? "Địa giới TP. Huế" : "Huế boundary",
+			],
 			[
 				formatNumber(locale, mobileOpportunityPoints.length),
 				data.wards ? mobileOpportunityPoints.length : null,
-				"Xã và phường",
+				vi ? "Xã và phường" : "Communes and wards",
 			],
 			[
 				formatNumber(locale, data.roads?.features.length ?? 0),
 				data.roads ? data.roads.features.length : null,
-				"Đường và kiệt, ngõ",
+				vi ? "Đường và kiệt, ngõ" : "Roads and alleys",
 			],
 			[
 				formatNumber(locale, data.pois?.features.length ?? 0),
 				data.pois ? data.pois.features.length : null,
-				"Điểm POI địa bàn",
+				vi ? "Điểm POI địa bàn" : "Local POIs",
 			],
 			[
 				formatNumber(locale, population),
 				data.wards ? population : null,
-				"Dân số hồ sơ 2025",
+				vi ? "Dân số hồ sơ 2025" : "2025 population",
 			],
 			[
 				formatNumber(locale, data.companies?.features.length ?? 0),
 				data.companies ? data.companies.features.length : null,
-				"Công ty có tọa độ",
+				vi ? "Công ty có tọa độ" : "Geocoded companies",
 			],
 		] as const;
-	}, [data, locale, mobileOpportunityPoints]);
+	}, [data, locale, mobileOpportunityPoints, vi]);
 
 	const financeRef = useRef<{ remove: (index: number) => void }>(null);
 	const [financeSummaries, setFinanceSummaries] = useState<
@@ -3543,7 +3548,9 @@ export function Compare({
 					</div>
 					<div className="study-compare-mobile-title">
 						<h2 id="compare-mobile-score-title">
-							So sánh {analysis.sites.length} mặt bằng{" "}
+							{vi
+								? `So sánh ${analysis.sites.length} mặt bằng`
+								: `Compare ${analysis.sites.length} sites`}{" "}
 							{analysis.industryLabel[locale].toLowerCase()}
 						</h2>
 						<p>
@@ -3581,7 +3588,9 @@ export function Compare({
 					className="study-compare-mobile-layer-card"
 					aria-labelledby="compare-mobile-layers-title"
 				>
-					<h2 id="compare-mobile-layers-title">6 lớp dữ liệu TP. Huế</h2>
+					<h2 id="compare-mobile-layers-title">
+						{vi ? "6 lớp dữ liệu TP. Huế" : "Six Huế data layers"}
+					</h2>
 					<div className="study-compare-mobile-layer-grid">
 						{mobileLayerStats.map(([display, value, label]) => (
 							<div key={label}>
@@ -3596,15 +3605,19 @@ export function Compare({
 					className="study-compare-mobile-culture"
 					aria-labelledby="compare-mobile-culture-title"
 				>
-					<h2 id="compare-mobile-culture-title">Văn hóa và thị trường</h2>
+					<h2 id="compare-mobile-culture-title">
+						{vi ? "Văn hóa và thị trường" : "Culture and markets"}
+					</h2>
 					<div>
-						<a href="/hue?mode=discover&topic=food">
+						<a href="/hue#discover-food">
 							<img src="/hue/media/ca-phe-muoi.webp" alt="" />
-							<strong>Cà phê muối</strong>
+							<strong>{vi ? "Cà phê muối" : "Salt coffee"}</strong>
 						</a>
-						<a href="/hue?mode=discover&topic=craft">
+						<a href="/hue#discover-craft">
 							<img src="/hue/media/lang-huong-thuy-xuan.webp" alt="" />
-							<strong>Làng hương Thủy Xuân</strong>
+							<strong>
+								{vi ? "Làng hương Thủy Xuân" : "Thủy Xuân incense village"}
+							</strong>
 						</a>
 					</div>
 				</section>
@@ -3615,16 +3628,21 @@ export function Compare({
 				aria-labelledby="compare-opportunity-title"
 			>
 				<div>
-					<h2 id="compare-opportunity-title">Ma trận cơ hội theo phường, xã</h2>
+					<h2 id="compare-opportunity-title">
+						{vi ? "Ma trận cơ hội theo phường, xã" : "Ward opportunity matrix"}
+					</h2>
 					<p>
-						Trục X: mật độ dân số · Trục Y: mật độ điểm POI ngành đã chọn trên
-						10.000 dân ·{" "}
+						{vi
+							? "X: mật độ dân số · Y: POI cùng ngành trên 10.000 dân"
+							: "X: population density · Y: same-sector POIs per 10,000 residents"}{" "}
+						·{" "}
 						{
 							mobileOpportunityPoints.filter(
 								(ward) => ward.density !== null && ward.per10k !== null,
 							).length
 						}
-						/{mobileOpportunityPoints.length} đơn vị có đủ dữ liệu.
+						/{mobileOpportunityPoints.length}{" "}
+						{vi ? "đơn vị có đủ dữ liệu." : "areas with complete data."}
 					</p>
 				</div>
 				{mobileOpportunityPoints.some(
@@ -3633,7 +3651,7 @@ export function Compare({
 					<div
 						className="study-compare-opportunity-plot"
 						role="img"
-						aria-label="Ma trận cơ hội phường, xã theo mật độ dân số và mật độ POI cùng ngành"
+						aria-labelledby="compare-opportunity-title"
 					>
 						{mobileOpportunityPoints.map((ward) => {
 							if (ward.density === null || ward.per10k === null) return null;
@@ -3648,7 +3666,7 @@ export function Compare({
 							return (
 								<span
 									key={ward.code}
-									title={`${ward.name}: ${number(ward.density, 0)} người/km²; ${number(ward.per10k, 1)} POI/10.000 dân`}
+									title={`${ward.name}: ${number(ward.density, 0)} ${vi ? "người" : "people"}/km²; ${number(ward.per10k, 1)} ${vi ? "POI/10.000 dân" : "POIs/10,000 residents"}`}
 									style={{
 										left: `${(ward.density / maxDensity) * 96}%`,
 										bottom: `${(ward.per10k / maxPer10k) * 96}%`,
@@ -3658,11 +3676,16 @@ export function Compare({
 						})}
 					</div>
 				) : (
-					<p className="hue-hint">Chưa có đủ lớp dữ liệu để vẽ ma trận.</p>
+					<p className="hue-hint">
+						{vi
+							? "Chưa có đủ lớp dữ liệu để vẽ ma trận."
+							: "Insufficient data for the matrix."}
+					</p>
 				)}
 				<p className="hue-hint">
-					Chỉ số sàng lọc từ dữ liệu đã công bố; không phải dự báo doanh thu
-					hoặc lưu lượng khách.
+					{vi
+						? "Chỉ số sàng lọc từ dữ liệu đã công bố; không phải dự báo doanh thu hoặc lưu lượng khách."
+						: "Published screening data, not a revenue or footfall forecast."}
 				</p>
 			</section>
 

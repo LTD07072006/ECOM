@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocale } from "../../lib/i18n/provider";
 import { CraftAtlas } from "./CraftAtlas";
 import { FoodSurvey } from "./FoodSurvey";
@@ -41,6 +41,14 @@ export function FieldPanel({
 	const { saved, onSave, onShow, onChange, privateSession } = work.discovery;
 	const common = { data, selection, onSelect, onSave, onShow };
 	const sites = work.mode === "sites";
+	useEffect(() => {
+		const hash = window.location.hash;
+		if (hash !== "#discover-food" && hash !== "#discover-craft") return;
+		setTopic(hash === "#discover-food" ? "food" : "craft");
+		const panel = document.getElementById("hue-fieldwork");
+		panel?.focus({ preventScroll: true });
+		panel?.scrollIntoView({ block: "start" });
+	}, []);
 	return (
 		<section
 			className="hue-fieldwork"

@@ -606,7 +606,7 @@ export function Heritage({
 							<button type="button" onClick={frameAllHue}>
 								{copy.allHue}
 							</button>
-							<Link href="/hue?mode=discover">{copy.foodCulture}</Link>
+							<Link href="/hue#discover-food">{copy.foodCulture}</Link>
 							<Link href="/hue/fieldwork">{copy.fieldwork}</Link>
 						</nav>
 					) : null}
