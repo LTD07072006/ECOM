@@ -351,8 +351,8 @@ export function compareCsv(
 					"POI per 10,000 people (places)",
 					"Business sites (sample)",
 					"Clipped road length (km)",
-					"Kiệt/ngõ segments",
-					"Kiệt/ngõ (km)",
+					"Alley segments",
+					"Alleys (km)",
 					"POI group coverage (%)",
 				];
 	for (const group of poiGroups)

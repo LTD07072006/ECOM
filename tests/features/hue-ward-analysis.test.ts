@@ -305,6 +305,14 @@ describe("compareCsv", () => {
 		expect(quoted[1]).toBe('Phường "A", B');
 	});
 
+	test("uses the same English alley labels in the export and comparison", () => {
+		const csv = compareCsv([], metric, "en", { filterLabel: "all" });
+		expect(csvCells(csv).slice(10, 12)).toEqual([
+			"Alley segments",
+			"Alleys (km)",
+		]);
+	});
+
 	test("marks a row that a filter dropped from the scope", () => {
 		const csv = compareCsv(
 			compareWards(data, ["99999"], "pois"),
