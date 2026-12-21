@@ -2619,6 +2619,22 @@ export function saveFieldworkHandoff(
 	return saved;
 }
 
+/**
+ * The one Compare → Fieldwork action, shared by the header next button and the
+ * two buttons in the conclusion block so they can never disagree about the
+ * link. Building it writes nothing: the handoff is saved only on `send`, the
+ * click that leads to Fieldwork's preview and confirmation.
+ */
+export function compareFieldworkAction(
+	input: FieldworkHandoffInput,
+	storage?: StorageLike | HandoffStoragePair,
+): { href: string; send: () => boolean } {
+	return {
+		href: buildFieldworkHandoffHref(input),
+		send: () => saveFieldworkHandoff(input, storage),
+	};
+}
+
 /** Reads and validates a pending Compare → Fieldwork handoff payload. */
 export function readFieldworkHandoff(
 	storage?: StorageLike | HandoffStoragePair,

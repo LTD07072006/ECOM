@@ -74,8 +74,31 @@ export type StudyProps = {
 	scope: StudyScope;
 	update: (patch: Partial<StudyScope>) => void;
 	loadRoads: () => void;
+	/**
+	 * The header's next button normally links to the next plain route. A page
+	 * that owns a richer handoff (Compare → Fieldwork) reports it here instead,
+	 * so the header and its own in-page buttons share one link. Never creates
+	 * anything: `onClick` only prepares the handoff for Fieldwork's preview.
+	 */
+	reportNextAction?: (
+		action: { href: string; onClick?: () => void } | null,
+	) => void;
 };
 export const studyKey = "hue.study.v1";
+
+/**
+ * Where the header's next button goes. A page may report a richer handoff for
+ * its next route (Compare → Fieldwork); every other move is the plain route.
+ */
+export function studyNextHref(
+	page: StudyPage,
+	handoff?: { href: string } | null,
+): string {
+	if (handoff) return handoff.href;
+	const next =
+		studyRoutes[(studyRoutes.indexOf(page) + 1) % studyRoutes.length];
+	return `/hue/${next}`;
+}
 
 export function retryStudyLayers(
 	attempts: Partial<Record<Dataset, number>>,

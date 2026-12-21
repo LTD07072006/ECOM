@@ -129,10 +129,9 @@ import { sensitivityLabel, sensitivityWeights } from "../site-sensitivity";
 import type { WemapMap } from "../wemap-map";
 import "./compare.css";
 import {
-	buildFieldworkHandoffHref,
+	compareFieldworkAction,
 	customStopId,
 	defaultSiteChecklist,
-	saveFieldworkHandoff,
 } from "./fieldwork-plan";
 import { placeDetail } from "./point-readout";
 import { StudyPointReadout } from "./StudyPointReadout";
@@ -1619,6 +1618,7 @@ export function Compare({
 	scope,
 	update,
 	loadRoads,
+	reportNextAction,
 	initialIsochroneAvailability,
 }: CompareProps) {
 	const text = copy[locale];
@@ -2653,14 +2653,28 @@ export function Compare({
 		sourcePois,
 	]);
 
-	const fieldworkHref = useMemo(
-		() => buildFieldworkHandoffHref(fieldworkPayload),
+	const fieldworkAction = useMemo(
+		() => compareFieldworkAction(fieldworkPayload),
 		[fieldworkPayload],
 	);
+	const fieldworkHref = fieldworkAction.href;
 
 	const handleSendToFieldwork = useCallback(() => {
-		saveFieldworkHandoff(fieldworkPayload);
-	}, [fieldworkPayload]);
+		fieldworkAction.send();
+	}, [fieldworkAction]);
+
+	// The header's next button used to link the bare route, so it lost the names,
+	// checklist and preferred slot this page already knows. Report the same
+	// handoff the conclusion buttons use; it only prepares a preview, nothing is
+	// created until the reader confirms it on Fieldwork.
+	useEffect(() => {
+		if (!reportNextAction) return;
+		reportNextAction({
+			href: fieldworkHref,
+			onClick: handleSendToFieldwork,
+		});
+		return () => reportNextAction(null);
+	}, [reportNextAction, fieldworkHref, handleSendToFieldwork]);
 
 	/* -------------------------------------------------------- tab navigation */
 
