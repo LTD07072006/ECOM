@@ -440,6 +440,31 @@ describe("desktop compare canvases share one usable box across engines", () => {
 			/\.study-compare-map \.ol-compare-status\s*\{[^}]*position:\s*absolute/,
 		);
 	});
+
+	/* BUG-07: the floating toolbar must wrap instead of scrolling sideways and
+	   clipping its last buttons inside the ~669 px compare panes. */
+	test("wraps the OpenLayers compare toolbar instead of scrolling it", () => {
+		const css = readFileSync(
+			join(import.meta.dir, "../../src/features/hue/studies/compare.css"),
+			"utf8",
+		);
+		const rule = (selector: string) => {
+			const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+			return [...css.matchAll(new RegExp(`${escaped}\\s*\\{([^}]*)\\}`, "g"))]
+				.map((match) => match[1])
+				.join("\n");
+		};
+		const toolbar = rule(".study-compare-map .ol-compare-toolbar");
+		const group = rule(
+			".study-compare-map .ol-compare-toolbar .ol-compare-toolgroup",
+		);
+		expect(toolbar).toContain("flex-wrap: wrap");
+		expect(toolbar).not.toContain("overflow-x: auto");
+		expect(toolbar).not.toContain("flex-wrap: nowrap");
+		expect(group).toContain("flex-wrap: wrap");
+		expect(group).toContain("white-space: normal");
+		expect(group).not.toContain("white-space: nowrap");
+	});
 });
 
 describe("P1.2 · layout order and 6 non-empty accessible grouped tabs", () => {
