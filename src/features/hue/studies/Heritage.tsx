@@ -4,16 +4,15 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Locale } from "../../../lib/i18n/locale";
 import { useLocale } from "../../../lib/i18n/provider";
+import { datasetPaths, datasetUrl, subscribeDataset } from "../dataset-loading";
+import type { Data } from "../model";
 import { kindLabels, type Sight, sights } from "../sights-data";
 import styles from "./Heritage.module.css";
 import { HeritageMap } from "./HeritageMap";
+import { HeritageTools } from "./HeritageTools";
 import { openingSights, searchSights, sightGroups } from "./heritage-catalog";
-
-/**
- * Bản sắc Huế is a sight map, not the old study workspace. Every figure it
- * shows comes from the sight catalogue or the selected sight's own record;
- * it never starts a survey, loads a dataset, or writes a StudyScope.
- */
+import type { HeritageToolSectionId } from "./heritage-tools";
+import { heritageToolSectionIds, sectionForHash } from "./heritage-tools";
 
 const LEGACY_QUERY_KEYS = [
 	"sel",
@@ -23,6 +22,9 @@ const LEGACY_QUERY_KEYS = [
 	"compare",
 	"survey",
 ] as const;
+
+const drawerLayers = ["pois", "wards", "companies"] as const;
+type DrawerDataset = (typeof drawerLayers)[number];
 
 const sightById = new Map<string, Sight>(
 	sights.map((sight) => [sight.id, sight]),
@@ -51,9 +53,6 @@ type Copy = {
 	discover: string;
 	allSights: string;
 	tools: string;
-	toolsLabel: string;
-	foodCulture: string;
-	fieldwork: string;
 	citadel: string;
 	river: string;
 	temples: string;
@@ -84,9 +83,6 @@ const COPY: Record<Locale, Copy> = {
 		discover: "Khám phá",
 		allSights: "Khám phá (20 mốc)",
 		tools: "Công cụ",
-		toolsLabel: "Công cụ bản đồ và khám phá",
-		foodCulture: "Ẩm thực và làng nghề",
-		fieldwork: "Thực địa",
 		citadel: "Kinh thành",
 		river: "Sông Hương",
 		temples: "Đền chùa",
@@ -116,9 +112,6 @@ const COPY: Record<Locale, Copy> = {
 		discover: "Explore",
 		allSights: "Explore (20 sights)",
 		tools: "Tools",
-		toolsLabel: "Map and discovery tools",
-		foodCulture: "Food and crafts",
-		fieldwork: "Fieldwork",
 		citadel: "Citadel",
 		river: "Perfume River",
 		temples: "Temples",
@@ -141,6 +134,7 @@ const COPY: Record<Locale, Copy> = {
 };
 
 type HeritageProps = {
+	version?: string;
 	locale?: Locale;
 	onlineBasemap?: boolean;
 };
@@ -271,6 +265,7 @@ function SightPopup({
 
 export function Heritage({
 	locale: localeProp,
+	version = "",
 	onlineBasemap = false,
 }: HeritageProps) {
 	const hookLocale = useLocale();
@@ -281,6 +276,12 @@ export function Heritage({
 	const [searchOpen, setSearchOpen] = useState(false);
 	const [menuOpen, setMenuOpen] = useState(false);
 	const [railMenu, setRailMenu] = useState<HeritageRailMenu>(null);
+	const [toolSection, setToolSection] = useState<HeritageToolSectionId | null>(
+		null,
+	);
+	const [drawerAttempt, setDrawerAttempt] = useState(0);
+	const [drawerData, setDrawerData] = useState<Data>({});
+	const [drawerMissing, setDrawerMissing] = useState<DrawerDataset[]>([]);
 	const [selectedId, setSelectedId] = useState<string | null>(null);
 	const [notice, setNotice] = useState<string | null>(null);
 	const [frame, setFrame] = useState<Frame>(() => ({
@@ -288,6 +289,8 @@ export function Heritage({
 		all: false,
 	}));
 	const searchRef = useRef<HTMLInputElement>(null);
+	const toolsTriggerRef = useRef<HTMLButtonElement>(null);
+	const [zoomSlot, setZoomSlot] = useState<HTMLElement | null>(null);
 	const selected = selectedId ? (sightById.get(selectedId) ?? null) : null;
 
 	const results: readonly Sight[] = useMemo(() => {
@@ -412,6 +415,73 @@ export function Heritage({
 		tombs: copy.tombs,
 	};
 
+	useEffect(() => {
+		if (railMenu !== "tools") return;
+		let live = true;
+		const files = drawerLayers.map((key) =>
+			subscribeDataset(
+				key,
+				datasetUrl(datasetPaths[key], version, drawerAttempt),
+			),
+		);
+		void Promise.allSettled(files.map((file) => file.result)).then(
+			(results) => {
+				if (!live) return;
+				const loaded: Data = { version };
+				const missing: DrawerDataset[] = [];
+				results.forEach((result, index) => {
+					const key = drawerLayers[index];
+					if (result.status === "fulfilled") loaded[key] = result.value;
+					else missing.push(key);
+				});
+				setDrawerData(loaded);
+				setDrawerMissing(missing);
+			},
+		);
+		return () => {
+			live = false;
+			for (const file of files) file.release();
+		};
+	}, [railMenu, version, drawerAttempt]);
+
+	const closeTools = useCallback(() => {
+		setRailMenu(null);
+		if (sectionForHash(location.hash))
+			window.history.replaceState(
+				window.history.state,
+				"",
+				location.pathname + location.search,
+			);
+		toolsTriggerRef.current?.focus({ preventScroll: true });
+	}, []);
+
+	const openToolSection = useCallback((section: HeritageToolSectionId) => {
+		setRailMenu("tools");
+		setToolSection(section);
+		// The map keeps its camera: only the sight frame ever re-fits it.
+		setMenuOpen(false);
+		setSearchOpen(false);
+	}, []);
+
+	/* Hash deep links and the header's AI event both open inside the drawer. */
+	useEffect(() => {
+		const fromHash = () => {
+			const section = sectionForHash(window.location.hash);
+			if (section) openToolSection(section);
+		};
+		const fromAi = (event: Event) => {
+			event.preventDefault();
+			openToolSection("heritage-ai");
+		};
+		fromHash();
+		window.addEventListener("hashchange", fromHash);
+		window.addEventListener("hue:open-ai", fromAi);
+		return () => {
+			window.removeEventListener("hashchange", fromHash);
+			window.removeEventListener("hue:open-ai", fromAi);
+		};
+	}, [openToolSection]);
+
 	function clearSearch() {
 		setQuery("");
 		setSearchOpen(false);
@@ -421,7 +491,9 @@ export function Heritage({
 	useEffect(() => {
 		const onKeyDown = (event: KeyboardEvent) => {
 			if (event.key !== "Escape") return;
-			if (selectedId) {
+			if (railMenu === "tools") {
+				closeTools();
+			} else if (selectedId) {
 				event.preventDefault();
 				closeSight();
 			} else if (menuOpen) {
@@ -434,7 +506,7 @@ export function Heritage({
 		};
 		window.addEventListener("keydown", onKeyDown);
 		return () => window.removeEventListener("keydown", onKeyDown);
-	}, [closeSight, searchOpen, selectedId, railMenu, menuOpen]);
+	}, [closeSight, closeTools, searchOpen, selectedId, railMenu, menuOpen]);
 
 	return (
 		<main
@@ -451,7 +523,11 @@ export function Heritage({
 					frame={frame}
 					onlineBasemap={onlineBasemap}
 					sourceMenuOpen={railMenu === "source"}
-					onSourceMenuOpenChange={(open) => setRailMenu(open ? "source" : null)}
+					onSourceMenuOpenChange={(open) => {
+						if (open && railMenu === "tools") closeTools();
+						setRailMenu(open ? "source" : null);
+					}}
+					zoomSlot={zoomSlot}
 				/>
 
 				<div className={styles.topLeft}>
@@ -645,36 +721,44 @@ export function Heritage({
 							{copy.allHue}
 						</button>
 					</div>
-					<button
-						type="button"
-						className={styles.toolsToggle}
-						aria-expanded={railMenu === "tools"}
-						aria-controls="heritage-tools"
-						onClick={() =>
-							setRailMenu((current) => toggleRailMenu(current, "tools"))
-						}
-					>
-						{copy.tools}
-					</button>
-					{railMenu === "tools" ? (
-						<nav
-							id="heritage-tools"
-							className={styles.toolsMenu}
-							aria-label={copy.toolsLabel}
+					{/* The map portals its zoom column here: one flow, no overlap. */}
+					<div ref={setZoomSlot} className={styles.zoomSlot} />
+					<div className={styles.toolsAnchor}>
+						<button
+							ref={toolsTriggerRef}
+							type="button"
+							className={styles.toolsToggle}
+							aria-expanded={railMenu === "tools"}
+							aria-controls="heritage-tools"
+							onClick={() =>
+								railMenu === "tools"
+									? closeTools()
+									: setRailMenu((current) => toggleRailMenu(current, "tools"))
+							}
 						>
-							<button
-								type="button"
-								onClick={() => {
-									setRailMenu(null);
-									frameDiscover();
-								}}
-							>
-								{copy.discover}
-							</button>
-							<Link href="/hue#discover-food">{copy.foodCulture}</Link>
-							<Link href="/hue/fieldwork">{copy.fieldwork}</Link>
-						</nav>
-					) : null}
+							{copy.tools}
+							<span aria-hidden="true">{heritageToolSectionIds.length}</span>
+						</button>
+						{railMenu === "tools" ? (
+							<div className={styles.toolsMenu} id="heritage-tools">
+								<HeritageTools
+									locale={locale}
+									section={toolSection}
+									onSection={setToolSection}
+									onClose={closeTools}
+									onDiscover={() => {
+										closeTools();
+										frameDiscover();
+									}}
+									selected={selected}
+									data={drawerData}
+									missing={drawerMissing}
+									retry={() => setDrawerAttempt((value) => value + 1)}
+									onlineBasemap={onlineBasemap}
+								/>
+							</div>
+						) : null}
+					</div>
 				</div>
 			</div>
 		</main>

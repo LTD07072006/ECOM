@@ -194,15 +194,20 @@
 	background: #fbf3df;
 }
 
-/* Zoom on the right edge, vertically centred and clear of source/attribution. */
+/* Keep zoom and rotation in pairs inside the shared rail. */
 .zoomDock {
-	position: absolute;
-	z-index: 4;
-	inset-inline-end: max(0.5rem, env(safe-area-inset-right));
-	inset-block-start: 50%;
-	transform: translateY(-50%);
+	position: relative;
 	display: grid;
+	grid-template-columns: repeat(2, 44px);
 	gap: 0.35rem;
+}
+
+@media (max-width: 48rem) {
+	.zoomDock {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: flex-end;
+	}
 }
 
 .zoomButton {
@@ -221,13 +226,6 @@
 	box-shadow: 0 1px 4px rgb(58 37 28 / 16%);
 }
 
-@media (max-width: 48rem) {
-	[data-popup="true"] .zoomDock {
-		grid-template-columns: repeat(2, 44px);
-		inset-block-start: 10.5rem;
-		transform: none;
-	}
-}
 .zoomButton:hover:not(:disabled) {
 	background: #fbf3df;
 }

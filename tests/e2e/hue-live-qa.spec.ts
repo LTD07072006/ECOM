@@ -49,6 +49,44 @@ test("Escape dismisses the Heritage source menu without clearing the sight", asy
 	await expect(sight).toBeVisible();
 });
 
+test("Heritage tools open in place, including counts deep links and the AI event", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 1280, height: 720 });
+	await page.goto(`${url}/hue/heritage?sight=ngo-mon#heritage-counts`);
+	const tools = page.locator('[aria-controls="heritage-tools"]');
+	const drawer = page.locator("#heritage-tools");
+	await expect(drawer).toBeVisible();
+	await expect(drawer.locator("#heritage-counts table")).toContainText(
+		"Lưu trú",
+	);
+	await expect(drawer).toBeInViewport({ ratio: 1 });
+	const tabs = drawer.locator("nav a");
+	await expect(tabs).toHaveCount(5);
+	for (const tab of await tabs.all()) {
+		await tab.click();
+		const hash = await tab.getAttribute("href");
+		if (!hash) throw new Error("Missing section anchor");
+		await expect(drawer.locator(hash)).toBeVisible();
+		await expect(drawer).toBeInViewport({ ratio: 1 });
+		expect(await drawer.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
+	}
+	await page.keyboard.press("Escape");
+	await expect(drawer).toBeHidden();
+	await expect(tools).toBeFocused();
+	await expect(page.getByRole("dialog")).toBeVisible();
+	await expect(page).toHaveURL(/heritage\?sight=ngo-mon$/);
+	await page.evaluate(() =>
+		window.dispatchEvent(new CustomEvent("hue:open-ai")),
+	);
+	await expect(drawer.locator("#study-ai-question")).toBeVisible();
+	await page.locator('main [aria-haspopup="menu"]').first().click();
+	await expect(drawer).toBeHidden();
+	await tools.click();
+	await expect(page.getByRole("menuitemradio")).toHaveCount(0);
+	await expect(drawer).toBeVisible();
+});
+
 test("Desktop tab navigation keeps each heading below the sticky header", async ({
 	page,
 }) => {

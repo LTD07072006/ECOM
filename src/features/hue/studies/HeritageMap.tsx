@@ -4,6 +4,7 @@ import type { BBox } from "geojson";
 import type { StyleSpecification } from "maplibre-gl";
 import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { Locale } from "../../../lib/i18n/locale";
 import { hueCoDoPalette } from "../hue-map-palette";
 import {
@@ -41,6 +42,12 @@ export type HeritageMapProps = {
 	/** Owned by the page so the source and tools menus are mutually exclusive. */
 	sourceMenuOpen: boolean;
 	onSourceMenuOpenChange: (open: boolean) => void;
+	/**
+	 * The page's slot inside its one right rail. Zoom renders into it so the
+	 * rail's buttons and the zoom buttons share a single flow and can never
+	 * overlap at any viewport; without a slot (server render) it stays in place.
+	 */
+	zoomSlot?: HTMLElement | null;
 };
 
 type MapMode = "2d" | "3d";
@@ -1043,6 +1050,7 @@ export function HeritageMap({
 	onlineBasemap,
 	sourceMenuOpen: menuOpen,
 	onSourceMenuOpenChange: setMenuOpen,
+	zoomSlot,
 }: HeritageMapProps) {
 	const copy = COPY[locale];
 	const rootRef = useRef<HTMLDivElement>(null);
@@ -1759,6 +1767,56 @@ export function HeritageMap({
 		);
 	}
 
+	const zoomDock =
+		map && status !== "error" ? (
+			<div
+				className={styles.zoomDock}
+				role="group"
+				aria-label={locale === "vi" ? "Thu phóng" : "Zoom"}
+			>
+				<button
+					type="button"
+					className={styles.zoomButton}
+					aria-label={copy.zoomIn}
+					disabled={status !== "ready"}
+					onClick={() => zoomBy(1)}
+				>
+					<span aria-hidden="true">+</span>
+				</button>
+				<button
+					type="button"
+					className={styles.zoomButton}
+					aria-label={copy.zoomOut}
+					disabled={status !== "ready"}
+					onClick={() => zoomBy(-1)}
+				>
+					<span aria-hidden="true">−</span>
+				</button>
+				{activeSource === "codoco" ? (
+					<>
+						<button
+							type="button"
+							className={styles.zoomButton}
+							aria-label={copy.rotateLeft}
+							disabled={status !== "ready"}
+							onClick={() => rotateBy(-15)}
+						>
+							<span aria-hidden="true">⟲</span>
+						</button>
+						<button
+							type="button"
+							className={styles.zoomButton}
+							aria-label={copy.rotateRight}
+							disabled={status !== "ready"}
+							onClick={() => rotateBy(15)}
+						>
+							<span aria-hidden="true">⟳</span>
+						</button>
+					</>
+				) : null}
+			</div>
+		) : null;
+
 	const attribution = {
 		ariaLabel: copy.attributionLabel,
 		data:
@@ -1913,54 +1971,7 @@ export function HeritageMap({
 				) : null}
 			</div>
 
-			{map && status !== "error" ? (
-				<div
-					className={styles.zoomDock}
-					role="group"
-					aria-label={locale === "vi" ? "Thu phóng" : "Zoom"}
-				>
-					<button
-						type="button"
-						className={styles.zoomButton}
-						aria-label={copy.zoomIn}
-						disabled={status !== "ready"}
-						onClick={() => zoomBy(1)}
-					>
-						<span aria-hidden="true">+</span>
-					</button>
-					<button
-						type="button"
-						className={styles.zoomButton}
-						aria-label={copy.zoomOut}
-						disabled={status !== "ready"}
-						onClick={() => zoomBy(-1)}
-					>
-						<span aria-hidden="true">−</span>
-					</button>
-					{activeSource === "codoco" ? (
-						<>
-							<button
-								type="button"
-								className={styles.zoomButton}
-								aria-label={copy.rotateLeft}
-								disabled={status !== "ready"}
-								onClick={() => rotateBy(-15)}
-							>
-								<span aria-hidden="true">⟲</span>
-							</button>
-							<button
-								type="button"
-								className={styles.zoomButton}
-								aria-label={copy.rotateRight}
-								disabled={status !== "ready"}
-								onClick={() => rotateBy(15)}
-							>
-								<span aria-hidden="true">⟳</span>
-							</button>
-						</>
-					) : null}
-				</div>
-			) : null}
+			{zoomSlot ? createPortal(zoomDock, zoomSlot) : zoomDock}
 
 			<div className={styles.markerLayer}>
 				{layout.map((group) =>

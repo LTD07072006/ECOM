@@ -1,20 +1,21 @@
 import "../../styles/hue-workspace.css";
 import { notFound } from "next/navigation";
 import { layerVersion } from "@/features/hue/dataset-version";
-import {
-	studyTitles,
-	type StudyPage as StudyId,
-} from "@/features/hue/studies/study";
-import { Heritage } from "@/features/hue/studies/Heritage";
-import { Study } from "@/features/hue/studies/StudyWorkspace";
 import { resolveValhallaConfig } from "@/features/hue/engines/valhalla-hue";
 import { googleMapsConfig } from "@/features/hue/google-maps";
+import { Heritage } from "@/features/hue/studies/Heritage";
+import { Study } from "@/features/hue/studies/StudyWorkspace";
+import {
+	type StudyPage as StudyId,
+	studyTitles,
+} from "@/features/hue/studies/study";
 import { vietmapRoutingConfig } from "@/features/hue/vietmap";
 import {
 	wemapMapToken,
 	wemapRoutingToken,
 } from "@/features/site-visit/wemap-config";
 import { getLocale } from "@/lib/i18n/server";
+
 type Props = { params: Promise<{ study: string }> };
 async function studyId({ params }: Props) {
 	const { study } = await params;
@@ -29,10 +30,14 @@ export async function generateMetadata(props: Props) {
 }
 export default async function StudyPage(props: Props) {
 	const page = await studyId(props);
-	// Heritage is a sight-only map: split before Study so no study hooks,
-	// datasets, AI widget or StudyScope storage ever mount on this route.
+	// Heritage loads research layers only when its tools drawer opens.
 	if (page === "heritage")
-		return <Heritage onlineBasemap={Boolean(wemapMapToken())} />;
+		return (
+			<Heritage
+				version={await layerVersion()}
+				onlineBasemap={Boolean(wemapMapToken())}
+			/>
+		);
 	const google = googleMapsConfig();
 	const onlineBasemap = Boolean(wemapMapToken());
 	const onlineRouting = Boolean(
