@@ -12,6 +12,7 @@ import {
 import {
 	buildFallbackIsochrones,
 	countPointsInIsochrones,
+	fallbackContourRadiusKm,
 	HUE_DEFAULT_CONTOURS,
 	HUE_ISOCHRONE_COSTINGS,
 	type HueIsochroneCosting,
@@ -176,8 +177,8 @@ const copy = {
 		},
 		engineWemap: "WeMap SDK · Nền WeMap",
 		retryOpenFreeMap: "Thử lại nền OpenFreeMap",
-		isochroneLegend: "Vùng tiếp cận Valhalla (5 · 10 · 15 phút từ tâm A)",
-		isochroneToggleLabel: "Vùng tiếp cận 5–10–15 phút",
+		isochroneLegend: "Vùng tiếp cận từ tâm A",
+		isochroneToggleLabel: "Hiện vùng tiếp cận",
 		isochroneCosting: {
 			auto: "Ô tô",
 			bicycle: "Xe đạp",
@@ -185,11 +186,12 @@ const copy = {
 		},
 		isochroneProvider: {
 			valhalla: "Valhalla mạng đường thực",
-			fallback: "Mô hình vùng cục bộ (không cần khóa)",
+			fallback:
+				"Ước tính cục bộ · khoảng cách tham khảo, không phải thời gian đi bộ theo mạng đường Valhalla.",
 		},
 		isochroneLoading: "Đang tính vùng tiếp cận…",
 		isochroneNoCenter:
-			"Đặt tâm A để vẽ 3 vòng thời gian đi lại (5, 10, 15 phút) và đếm điểm dịch vụ cùng cơ sở mẫu.",
+			"Đặt tâm A để xem ba vùng tiếp cận và đếm POI cùng cơ sở mẫu.",
 		isochroneOutOfBounds:
 			"Tâm A nằm ngoài khung tọa độ Huế (15,9–16,8°N; 107,0–108,3°E) nên không vẽ vùng tiếp cận.",
 		isochroneThBand: "Vòng",
@@ -320,8 +322,8 @@ const copy = {
 		},
 		engineWemap: "WeMap SDK · WeMap basemap",
 		retryOpenFreeMap: "Retry OpenFreeMap",
-		isochroneLegend: "Valhalla travel-time catchment (5 · 10 · 15 min from A)",
-		isochroneToggleLabel: "5–10–15 min catchment rings",
+		isochroneLegend: "Catchment from A",
+		isochroneToggleLabel: "Show catchment",
 		isochroneCosting: {
 			auto: "Car",
 			bicycle: "Bicycle",
@@ -329,11 +331,12 @@ const copy = {
 		},
 		isochroneProvider: {
 			valhalla: "Live Valhalla road network",
-			fallback: "Key-free local catchment model",
+			fallback:
+				"Local estimate · reference distances, not Valhalla street-network walking times.",
 		},
 		isochroneLoading: "Calculating catchment rings…",
 		isochroneNoCenter:
-			"Place Centre A to draw 5, 10 and 15-minute reach rings and count real POIs and sample businesses inside each band.",
+			"Place Centre A to see three catchment bands and count POIs and sample businesses.",
 		isochroneOutOfBounds:
 			"Centre A sits outside the Huế bounds (15.9–16.8°N, 107.0–108.3°E), so no catchment is drawn.",
 		isochroneThBand: "Band",
@@ -379,6 +382,7 @@ export function Customers({
 	scope,
 	update,
 	onlineBasemap = false,
+	onlineWalking = false,
 }: StudyProps) {
 	const c = copy[locale];
 	const ids = useId();
@@ -439,7 +443,7 @@ export function Customers({
 	}, [costing, isochroneEnabled, pointA, pointAInHue]);
 
 	useEffect(() => {
-		if (!isochroneEnabled || !pointA || !pointAInHue) {
+		if (!onlineWalking || !isochroneEnabled || !pointA || !pointAInHue) {
 			setRemoteIsochrone(null);
 			setIsochroneLoading(false);
 			return;
@@ -483,7 +487,7 @@ export function Customers({
 		return () => {
 			abort.abort();
 		};
-	}, [costing, isochroneEnabled, pointA, pointAInHue]);
+	}, [costing, isochroneEnabled, pointA, pointAInHue, onlineWalking]);
 
 	const activeIsochrone =
 		isochroneEnabled && pointA && pointAInHue
@@ -928,7 +932,15 @@ export function Customers({
 																	"#0f766e",
 															}}
 														/>
-														{c.isochroneMin(band.minutes)}
+														{activeIsochrone.provider === "fallback"
+															? formatDistance(
+																	fallbackContourRadiusKm(
+																		activeIsochrone.costing,
+																		band.minutes,
+																	),
+																	locale,
+																)
+															: c.isochroneMin(band.minutes)}
 													</th>
 													<td>{formatNumber(locale, band.pois)}</td>
 													<td>{formatNumber(locale, band.namedPois)}</td>

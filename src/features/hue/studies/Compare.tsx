@@ -366,7 +366,7 @@ const copy = {
 		walkingMinutesLabel: "Thời gian đi bộ",
 		walkingMinuteOption: "{min} phút",
 		walkingUnconfiguredNote:
-			"Vùng đi bộ 5/10/15 phút chưa khả dụng (chưa cấu hình dịch vụ định tuyến Valhalla trên máy chủ). Chế độ bán kính vẫn hoạt động đầy đủ; không vẽ vòng tròn thay thế.",
+			"Khách hàng chỉ ước tính khoảng cách cục bộ. Mặt bằng cần Valhalla để tính vùng đi bộ theo mạng đường. Bạn vẫn có thể so sánh theo bán kính; không vẽ vòng tròn thay thế.",
 		walkingSectionTitle: "Vùng đi bộ theo mạng đường (5 / 10 / 15 phút)",
 		walkingLoading: "Đang tải vùng đi bộ {min} phút từ Valhalla…",
 		walkingArea: "Diện tích vùng đi bộ",
@@ -829,7 +829,7 @@ const copy = {
 		walkingMinutesLabel: "Walking time",
 		walkingMinuteOption: "{min} min",
 		walkingUnconfiguredNote:
-			"5/10/15-min walking catchment unavailable (server Valhalla routing is not configured). Radius mode remains fully active; no substitute circles are drawn.",
+			"Customers shows local distance estimates only. Site comparison requires Valhalla for street-network walking times. Radius mode remains available; no substitute circles are drawn.",
 		walkingSectionTitle: "Street-network walking catchment (5 / 10 / 15 min)",
 		walkingLoading: "Loading {min}-min walking polygon from Valhalla…",
 		walkingArea: "Walking catchment area",
