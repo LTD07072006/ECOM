@@ -729,8 +729,8 @@ export function Customers({
 										</strong>
 										<span>
 											{locale === "vi"
-												? `điểm dịch vụ trong vùng (${formatNumber(locale, census?.named ?? 0)} có tên)`
-												: `service locations in the area (${formatNumber(locale, census?.named ?? 0)} named)`}
+												? `POI thuộc 4 nhóm theo dõi (${formatNumber(locale, census?.named ?? 0)} có tên)`
+												: `POIs in the 4 tracked groups (${formatNumber(locale, census?.named ?? 0)} named)`}
 										</span>
 									</p>
 									<div className="hue-customers-bars">

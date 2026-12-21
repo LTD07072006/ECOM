@@ -549,10 +549,14 @@ describe("customers page", () => {
 		const html = render("vi");
 		expect(html).toContain("POI thuộc 4 nhóm theo dõi");
 		expect(html).not.toContain("Tổng điểm 4 nguồn (không phải số khách hàng)");
-		expect(html).toContain("điểm dịch vụ trong vùng");
+		expect(html).toMatch(
+			/hue-customers-total[^<]*<strong>[^<]+<\/strong><span>POI thuộc 4 nhóm theo dõi/,
+		);
 		const en = render("en");
 		expect(en).toContain("POIs in the 4 tracked groups");
-		expect(en).toContain("service locations in the area");
+		expect(en).toMatch(
+			/hue-customers-total[^<]*<strong>[^<]+<\/strong><span>POIs in the 4 tracked groups/,
+		);
 	});
 
 	test("the published snapshot keeps the documented A/B counts (no arithmetic change)", () => {
