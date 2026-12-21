@@ -2839,6 +2839,16 @@ export type FieldOrigin =
 	| { kind: "preset"; id: string }
 	| { kind: "point"; coordinates: Coordinates };
 
+/** A local straight line needs a valid Huế destination, not a published name. */
+export function canRouteStop(
+	stop: Pick<FieldPlanRow, "id" | "coordinates">,
+): boolean {
+	return (
+		Boolean(stop.id) &&
+		hueRouteInsideCity([stop.coordinates.lon, stop.coordinates.lat])
+	);
+}
+
 export type FieldRouteInput = {
 	destination: {
 		id: string;
@@ -2913,7 +2923,7 @@ export async function requestFieldRoute(
  * labelled an estimate, never a street route.
  */
 export function fieldRouteOffline(input: FieldRouteInput): FieldRouteOutcome {
-	if (!input.destination?.id)
+	if (!input.destination || !canRouteStop(input.destination))
 		return { status: "blocked", reason: "destination" };
 	const rawOrigin = input.origin;
 	if (!rawOrigin) return { status: "blocked", reason: "origin" };
@@ -2927,13 +2937,10 @@ export function fieldRouteOffline(input: FieldRouteInput): FieldRouteOutcome {
 			: [rawOrigin.coordinates.lon, rawOrigin.coordinates.lat];
 	if (!origin || !hueRouteInsideCity(origin))
 		return { status: "blocked", reason: "origin" };
-	if (!input.destination) return { status: "blocked", reason: "destination" };
 	const destination: [number, number] = [
 		input.destination.coordinates.lon,
 		input.destination.coordinates.lat,
 	];
-	if (!hueRouteInsideCity(destination))
-		return { status: "blocked", reason: "destination" };
 	const route: HueRoute = toHueRoute({
 		assessment: {
 			mode: "unavailable",

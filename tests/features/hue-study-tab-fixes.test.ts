@@ -167,8 +167,11 @@ describe("§5.3 the bridge radius stays on the fieldwork page", () => {
 	});
 
 	test("offline the route button answers without a consent box", () => {
-		expect(fieldwork).toContain("const canAskRoute = consent || offline;");
-		expect(fieldwork).toContain("disabled={!canAskRoute || busy}");
+		expect(fieldwork).toContain("onlineRouting && consent && !row.isCustom");
+		expect(fieldwork).toContain("disabled={!canRouteStop(row) || busy}");
+		expect(fieldwork).toMatch(
+			/if \(!usesRoutingService\(row\)\) \{\s*setOutcome\(\{ stopId, result: fieldRouteOffline\(input\)/,
+		);
 	});
 
 	test("the offline route is a local straight line, sent nowhere", () => {

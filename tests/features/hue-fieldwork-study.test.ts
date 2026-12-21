@@ -23,6 +23,7 @@ import {
 	addFieldStop,
 	areFallbackSitesInPlan,
 	buildFieldworkHandoffHref,
+	canRouteStop,
 	canStop,
 	clearFieldworkHandoff,
 	customStopId,
@@ -395,6 +396,27 @@ describe("fieldwork plan", () => {
 });
 
 describe("fieldwork consent gate and route realism", () => {
+	test("published, labelled and unnamed pins can all be measured locally within Huế", () => {
+		const coordinates = { lon: 107.5616013, lat: 16.4539007 };
+		for (const stop of [
+			{
+				id: "node/13764151602",
+				name: "Cà phê Chân Cầu",
+				isCustom: false,
+				coordinates,
+			},
+			{ id: "custom:b", name: "Điểm khảo sát", isCustom: true, coordinates },
+			{ id: "custom:c", name: "", isCustom: true, coordinates },
+		]) {
+			expect(canRouteStop(stop)).toBe(true);
+			expect(
+				canRouteStop({ ...stop, coordinates: { lon: NaN, lat: 16.45 } }),
+			).toBe(false);
+			expect(canRouteStop({ ...stop, coordinates: { lon: 0, lat: 0 } })).toBe(
+				false,
+			);
+		}
+	});
 	const destination = {
 		id: "node/1",
 		coordinates: { lon: 107.58005, lat: 16.47005 },

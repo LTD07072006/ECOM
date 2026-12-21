@@ -44,6 +44,7 @@ import {
 	applyFieldworkImport,
 	archiveFieldworkSession,
 	type CompareFieldworkHandoff,
+	canRouteStop,
 	canStop,
 	clearFieldworkHandoff,
 	customStopId,
@@ -122,7 +123,7 @@ const copy = {
 		poiTotal: "Toàn bộ điểm",
 		poiNamed: "Trong đó có tên",
 		poiNote:
-			"Đếm trên lớp điểm phân tích, gồm cả điểm không tên; chỉ điểm có tên mới thành điểm dừng và điểm đến của tuyến.",
+			"Số đếm gồm cả POI không tên. Chỉ POI có tên được gợi ý làm điểm dừng.",
 		candidateHeading: "Gợi ý điểm dừng",
 		candidateAdd: "Thêm",
 		candidateAdded: "Đã thêm",
@@ -166,7 +167,7 @@ const copy = {
 		complete: "đủ mục",
 		routeHeading: "Tuyến thực tế hay đường thẳng",
 		routeLede:
-			"Điểm đến là một điểm đã công bố, không phải toạ độ tự do. Điểm xuất phát (kể cả GPS trực tiếp khi bạn bật) chỉ được gửi tới dịch vụ định tuyến khi bạn đồng ý.",
+			"Ghim tự đặt chỉ dùng để đo đường thẳng trên thiết bị. Điểm xuất phát (kể cả GPS trực tiếp khi bạn bật) chỉ được gửi tới dịch vụ định tuyến khi bạn đồng ý.",
 		origin: "Điểm xuất phát",
 		originGps: (accuracy: string) => `GPS trực tiếp (${accuracy})`,
 		originPin: "Ghim thực địa hiện tại",
@@ -176,9 +177,9 @@ const copy = {
 		consent:
 			"Tôi đồng ý gửi điểm xuất phát và mã điểm đến tới dịch vụ tính tuyến (WeMap / VIETMAP).",
 		consentOff: "Chưa đồng ý thì chỉ xem được khoảng cách thẳng, không gửi gì.",
-		consentFirst: "Đồng ý gửi điểm xuất phát trước khi tính tuyến.",
+		straightLine: "Đường thẳng",
 		routeOffline:
-			"Chưa bật dịch vụ định tuyến trực tuyến: nút Tuyến vẽ ngay đường chim bay trên máy, không gửi gì nên không cần đồng ý.",
+			"Chưa bật dịch vụ định tuyến trực tuyến. Khoảng cách đường thẳng được tính trên thiết bị, không gửi dữ liệu.",
 		routeTarget: "Điểm đến",
 		routeTargetNone: "Chọn một điểm dừng để tính tuyến.",
 		routeAsk: "Tính tuyến",
@@ -270,7 +271,7 @@ const copy = {
 		surveyedNow: "Ghi giờ hiện tại",
 		floodStatus: "Tình trạng ngập ghi nhận tại chỗ",
 		routeCustomNote:
-			"Ghim tùy chỉnh chưa có mã POI công bố nên chỉ vẽ đường thẳng trên máy và mở chỉ đường Google Maps.",
+			"Ghim tự đặt không có mã POI công bố. Nút này chỉ đo đường thẳng trên thiết bị.",
 		summaryHeading: "Tổng hợp cục bộ và hỗ trợ",
 		summaryLede:
 			"Bản nháp chỉ nằm trên thiết bị này. Sao chép để dán vào biên bản hoặc gửi cho người phụ trách; trang không tự nộp khảo sát hay yêu cầu.",
@@ -288,7 +289,7 @@ const copy = {
 			"Gửi câu hỏi về lối vào, tải trọng hoặc giấy tờ mặt bằng và theo dõi mã.",
 		privacyHeading: "Dữ liệu và giới hạn",
 		privacyPoints: [
-			"POI phân tích có tên và không tên; chỉ điểm có tên thành điểm dừng và điểm đến của tuyến.",
+			"Bạn có thể đo đường thẳng tới mọi điểm dừng. Dịch vụ tính tuyến chỉ nhận điểm có mã POI công bố.",
 			"Đếm công ty theo bản ghi mẫu đã công bố; dòng chỉ để rà soát không hiển thị và không dùng làm mẫu số.",
 			"Ghi chú, giờ giao hàng, giá thuê, mặt tiền và lưu lượng nằm trong bộ nhớ thiết bị, không gửi lên máy chủ.",
 			"Ảnh tại chỗ chỉ ở trong phiên này; không tải lên, không vào bản sao chép hay tuyến, không in kèm.",
@@ -334,7 +335,7 @@ const copy = {
 		poiTotal: "All points",
 		poiNamed: "Of which named",
 		poiNote:
-			"Counted on the analysis point layer, unnamed points included; only a named point can become a stop or a route destination.",
+			"Counts include unnamed POIs. Only named POIs are suggested as stops.",
 		candidateHeading: "Suggested stops",
 		candidateAdd: "Add",
 		candidateAdded: "Added",
@@ -379,7 +380,7 @@ const copy = {
 		complete: "complete",
 		routeHeading: "A real route or a straight line",
 		routeLede:
-			"The destination is a published point, never a free coordinate. The starting point (including live GPS when enabled) leaves this device only when you agree.",
+			"Custom pins only support on-device straight-line measurements. The starting point (including live GPS when enabled) leaves this device only when you agree.",
 		origin: "Starting point",
 		originGps: (accuracy: string) => `Live GPS (${accuracy})`,
 		originPin: "Current fieldwork pin",
@@ -390,9 +391,9 @@ const copy = {
 			"I agree to send the starting point and the destination id to the routing service (WeMap / VIETMAP).",
 		consentOff:
 			"Without consent you only read a straight distance, and nothing is sent.",
-		consentFirst: "Agree to send the starting point before asking for a route.",
+		straightLine: "Straight line",
 		routeOffline:
-			"Online routing is off: the Route button draws the straight line on this device, sends nothing, and needs no consent.",
+			"Online routing is off. Straight-line distances are calculated on this device. Nothing is sent.",
 		routeTarget: "Destination",
 		routeTargetNone: "Choose a stop to route to.",
 		routeAsk: "Get the route",
@@ -485,7 +486,7 @@ const copy = {
 		surveyedNow: "Stamp now",
 		floodStatus: "On-site flood status",
 		routeCustomNote:
-			"Custom pins have no published POI ID, so only the on-device straight line and Google Maps deep links are used.",
+			"Custom pins have no published POI ID. This button only measures a straight line on this device.",
 		summaryHeading: "Local summary and support",
 		summaryLede:
 			"The draft lives on this device only. Copy it into a report or send it to the person in charge; the page never submits a survey or a request by itself.",
@@ -503,7 +504,7 @@ const copy = {
 			"Ask about entrances, load capacity or premises paperwork, and follow the reference.",
 		privacyHeading: "Data and its limits",
 		privacyPoints: [
-			"The analysis point layer holds named and unnamed points; only a named point becomes a stop or a route destination.",
+			"You can measure a straight line to any stop. Online routes require a published POI ID.",
 			"Company counts use published sample records; review-only rows stay hidden and are never a denominator.",
 			"Notes, delivery windows, rent, frontage and footfall live in device memory and are not uploaded.",
 			"On-site photos stay in this session; they are not uploaded, copied into the draft or route, or printed.",
@@ -1160,9 +1161,11 @@ export function Fieldwork({
 		commitStops(merged.stops);
 	};
 
+	const usesRoutingService = (row: FieldPlanRow) =>
+		onlineRouting && consent && !row.isCustom;
 	const askRoute = async (stopId: string, originOverride?: FieldOrigin) => {
 		const row = plan.rows.find((candidate) => candidate.id === stopId);
-		if (!row) return;
+		if (!row || !canRouteStop(row)) return;
 		setTarget(stopId);
 		const resolvedOrigin: FieldOrigin | null =
 			originOverride ??
@@ -1183,9 +1186,7 @@ export function Fieldwork({
 			origin: resolvedOrigin,
 			consent,
 		};
-		// Offline or custom/nudged pins without a published OSM POI ID draw the
-		// straight line locally on the device without sending coordinates to routing.
-		if (!onlineRouting || row.isCustom) {
+		if (!usesRoutingService(row)) {
 			setOutcome({ stopId, result: fieldRouteOffline(input) });
 			return;
 		}
@@ -1386,7 +1387,6 @@ export function Fieldwork({
 	 * route button draws the straight-line estimate locally with no consent gate.
 	 */
 	const offline = !onlineRouting;
-	const canAskRoute = consent || offline;
 	const activeGpsOrigin: [number, number] | null =
 		gps.status === "active" && gps.coords ? gps.coords : null;
 	const selectedOriginLatLon: [number, number] | null = (() => {
@@ -2093,27 +2093,15 @@ export function Fieldwork({
 										>
 											{t.down}
 										</button>
-										{row.isCustom ? (
-											<button
-												type="button"
-												aria-pressed={row.id === target}
-												disabled={busy}
-												title={t.routeCustomNote}
-												onClick={() => void askRoute(row.id)}
-											>
-												{t.route}
-											</button>
-										) : (
-											<button
-												type="button"
-												aria-pressed={row.id === target}
-												disabled={!canAskRoute || busy}
-												title={canAskRoute ? undefined : t.consentFirst}
-												onClick={() => void askRoute(row.id)}
-											>
-												{t.route}
-											</button>
-										)}
+										<button
+											type="button"
+											aria-pressed={row.id === target}
+											disabled={!canRouteStop(row) || busy}
+											title={row.isCustom ? t.routeCustomNote : undefined}
+											onClick={() => void askRoute(row.id)}
+										>
+											{usesRoutingService(row) ? t.route : t.straightLine}
+										</button>
 										<button
 											type="button"
 											onClick={() => {
@@ -2203,15 +2191,19 @@ export function Fieldwork({
 						</label>
 					))}
 				</fieldset>
-				<label className="fieldwork-consent">
-					<input
-						type="checkbox"
-						checked={consent}
-						onChange={(event) => setConsent(event.target.checked)}
-					/>
-					{t.consent}
-				</label>
-				{!consent && <p className="fieldwork-hint">{t.consentOff}</p>}
+				{onlineRouting && (
+					<>
+						<label className="fieldwork-consent">
+							<input
+								type="checkbox"
+								checked={consent}
+								onChange={(event) => setConsent(event.target.checked)}
+							/>
+							{t.consent}
+						</label>
+						{!consent && <p className="fieldwork-hint">{t.consentOff}</p>}
+					</>
+				)}
 				{offline && (
 					<p className="fieldwork-hint" role="status">
 						{t.routeOffline}
