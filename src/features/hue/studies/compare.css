@@ -1384,6 +1384,10 @@
 	.study-compare-pane {
 		align-content: start;
 	}
+	.study-compare-pane-head .study-compare-engine-reason {
+		flex: 0 1 auto;
+		max-inline-size: 10rem;
+	}
 	.study-compare-map .study-map,
 	.study-compare-placeholder {
 		block-size: clamp(17rem, 36dvh, 25rem);
