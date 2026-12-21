@@ -377,21 +377,31 @@ export function HueWorkspace({
 	// The frame is sized from the chrome that actually sits above it: a measured
 	// top beats a rem guess, so no part of the canvas hangs below the fold.
 	const stage = useRef<HTMLDivElement>(null);
-	// P2 #5: the floating AI button would sit on the chart rows once the map is
-	// scrolled past. It steps aside there; the header trigger stays.
+	// Even a small desktop scroll moves the Tour and GeoJSON buttons under the fixed launcher.
 	const [mapPassed, setMapPassed] = useState(false);
 	useEffect(() => {
 		const element = stage.current;
 		if (!element || typeof IntersectionObserver === "undefined") return;
+		const desktop = window.matchMedia("(min-width: 64rem)");
+		let pastMap = false;
+		const sync = () =>
+			setMapPassed(desktop.matches ? window.scrollY > 0 : pastMap);
 		const observer = new IntersectionObserver(
-			([entry]) =>
-				setMapPassed(
-					entry.intersectionRatio < 0.5 && entry.boundingClientRect.top < 0,
-				),
+			([entry]) => {
+				pastMap =
+					entry.intersectionRatio < 0.5 && entry.boundingClientRect.top < 0;
+				sync();
+			},
 			{ threshold: 0.5 },
 		);
 		observer.observe(element);
-		return () => observer.disconnect();
+		window.addEventListener("scroll", sync, { passive: true });
+		desktop.addEventListener("change", sync);
+		return () => {
+			observer.disconnect();
+			window.removeEventListener("scroll", sync);
+			desktop.removeEventListener("change", sync);
+		};
 	}, []);
 	// A layout effect, not a passive one: the frame keeps its stylesheet guess
 	// until this runs, so a later run resized a map that was already drawn into
@@ -2366,7 +2376,7 @@ export function HueWorkspace({
 				}}
 				wardScopeMeta={resolvedAiScope}
 				onWardScopeModeChange={setAiWardMode}
-				launcherHidden={mapPassed}
+				launcherHidden={mapPassed || Boolean(tourView)}
 				onlineBasemap={onlineBasemap}
 			/>
 		</main>
