@@ -29,11 +29,10 @@
 	margin: 0;
 }
 
-/* One form per line: the label, then the digits and the button that copies the
-   very same run. The value keeps its own width so two lines line up. */
+/* Keep the label above the value and its copy button, even in a narrow card. */
 .hue-coord-row {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+	grid-template-columns: minmax(0, 1fr);
 	align-items: center;
 	gap: 0.25rem 0.375rem;
 	min-inline-size: 0;
@@ -41,7 +40,7 @@
 
 .hue-coord-row dt {
 	min-inline-size: 0;
-	overflow-wrap: anywhere;
+	overflow-wrap: normal;
 	color: var(--lane-ink-3);
 	font-size: 0.6875rem;
 	line-height: 1.35;
@@ -51,7 +50,7 @@
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
-	justify-content: flex-end;
+	justify-content: flex-start;
 	gap: 0.25rem;
 	min-inline-size: 0;
 	margin: 0;
