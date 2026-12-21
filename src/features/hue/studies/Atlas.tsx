@@ -14,7 +14,9 @@ import { wardMissingColor } from "../wards";
 import { hueDefaultBasemap, type WemapMap } from "../wemap-map";
 import {
 	type AtlasExclusions,
+	type AtlasMetric,
 	type AtlasMetricKey,
+	type AtlasRanked,
 	applyExclusions,
 	atlasBanks,
 	atlasBankValue,
@@ -82,6 +84,10 @@ const COPY = {
 		pitchLabel: "Góc nghiêng 3D (pitch)",
 		bearingLabel: "Góc xoay 3D (bearing)",
 		reset3dCamera: "Đặt lại góc 3D",
+		ledeLabel: "Cách đọc trang này",
+		metricDetailLabel: "Đơn vị, kỳ dữ liệu và chú giải cách chia lớp",
+		coordinatesLabel: "Tọa độ khung bao đơn vị đang xem",
+		moreRanks: (count: number) => `Xem tiếp ${count} hạng nữa`,
 		engineLabel: "Động cơ bản đồ",
 		engineWemap:
 			"WeMap SDK (chính) · bản đồ tô màu GeoJSON 40 phường/xã & khối 3D",
@@ -206,6 +212,10 @@ const COPY = {
 		pitchLabel: "3D pitch",
 		bearingLabel: "3D bearing",
 		reset3dCamera: "Reset 3D angle",
+		ledeLabel: "How to read this page",
+		metricDetailLabel: "Unit, data period and how the classes split",
+		coordinatesLabel: "Bounding-box coordinates of the unit in view",
+		moreRanks: (count: number) => `Show the next ${count} ranks`,
 		engineLabel: "Map engine",
 		engineWemap:
 			"WeMap SDK (primary) · 40-ward GeoJSON choropleth & 3D extrusions",
@@ -335,6 +345,55 @@ function writeShortlist(list: readonly ShortlistEntry[]): void {
 	} catch {
 		// A blocked storage keeps the list in memory for this visit only.
 	}
+}
+
+/** One ranking row: a name press that locates and a share-of-top track. */
+function RankRows({
+	leaders,
+	listClassName,
+	top,
+	active,
+	locale,
+	picked,
+	onSelect,
+}: {
+	leaders: readonly AtlasRanked[];
+	listClassName: string;
+	top: number;
+	active: AtlasMetric;
+	locale: "vi" | "en";
+	picked: string | null;
+	onSelect: (code: string) => void;
+}) {
+	return (
+		<ol className={listClassName}>
+			{leaders.map(({ row, value, rank }) => {
+				const width = value === null || top <= 0 ? 0 : (value / top) * 100;
+				const name = row.name.replace(/^(Phường|Xã) /, "");
+				return (
+					<li
+						key={row.code}
+						className={picked === row.code ? "is-selected" : undefined}
+					>
+						<button
+							type="button"
+							aria-label={rank === null ? name : `#${rank} · ${name}`}
+							onClick={() => onSelect(row.code)}
+							aria-pressed={picked === row.code}
+						>
+							{rank ?? "—"}. {name}
+						</button>
+						<span className="hue-atlas-rank-track" aria-hidden="true">
+							<span
+								style={{ width: `${Math.min(100, Math.max(0, width))}%` }}
+							/>
+						</span>
+						<strong>{atlasFigure(value, active, locale)}</strong>
+					</li>
+				);
+			})}
+		</ol>
+	);
 }
 
 export function Atlas({
@@ -643,6 +702,8 @@ export function Atlas({
 				: locale === "vi"
 					? "Chỉ nạp khi yêu cầu"
 					: "Loaded on request",
+			// A KPI that names the missing layer should be able to load it.
+			action: data.roads ? undefined : loadRoads,
 		},
 		{
 			label: locale === "vi" ? "Điểm POI dịch vụ" : "Service POIs",
@@ -686,7 +747,17 @@ export function Atlas({
 					<div className="hue-atlas-kpi" key={stat.label}>
 						<span>{stat.label}</span>
 						<strong>{stat.value}</strong>
-						<small>{stat.detail}</small>
+						{stat.action ? (
+							<button
+								type="button"
+								className="hue-atlas-kpi-action"
+								onClick={stat.action}
+							>
+								{copy.loadRoads}
+							</button>
+						) : (
+							<small>{stat.detail}</small>
+						)}
 					</div>
 				))}
 			</section>
@@ -723,7 +794,10 @@ export function Atlas({
 
 				<section className="study-panel" aria-labelledby="hue-atlas-metric">
 					<h2 id="hue-atlas-metric">{copy.metricGroup}</h2>
-					<p className="hue-hint">{copy.lede}</p>
+					<details className="hue-atlas-fold">
+						<summary>{copy.ledeLabel}</summary>
+						<p className="hue-hint">{copy.lede}</p>
+					</details>
 
 					<div
 						className="hue-atlas-metrics"
@@ -742,18 +816,26 @@ export function Atlas({
 						))}
 					</div>
 
-					<p className="hue-hint" role="status">
-						{active.unit[locale]} · {active.period[locale]}
-					</p>
+					<details className="hue-atlas-fold">
+						<summary>
+							{active.unit[locale]} · {active.period[locale]}
+						</summary>
+						<p className="hue-hint" role="status">
+							{active.unit[locale]} · {active.period[locale]}
+						</p>
+					</details>
 
 					{reportedPoint ? (
-						<StudyPointReadout
-							locale={locale}
-							point={reportedPoint}
-							data={data}
-							displayPrecision={5}
-							place={`${locale === "vi" ? "Tâm khung bao" : "Bounding-box centre"} · ${names.get(reportedCode ?? "") ?? reportedCode}`}
-						/>
+						<details className="hue-atlas-fold">
+							<summary>{copy.coordinatesLabel}</summary>
+							<StudyPointReadout
+								locale={locale}
+								point={reportedPoint}
+								data={data}
+								displayPrecision={5}
+								place={`${locale === "vi" ? "Tâm khung bao" : "Bounding-box centre"} · ${names.get(reportedCode ?? "") ?? reportedCode}`}
+							/>
+						</details>
 					) : null}
 
 					{needsRoads ? (
@@ -795,35 +877,29 @@ export function Atlas({
 								<span className="hue-atlas-rank-badge">#{pickedRank}</span>
 							) : null}
 						</div>
-						<ol className="hue-atlas-rank-list">
-							{leaders.map(({ row, value, rank }) => {
-								const top = atlasValue(ranked[0]?.row, metric) ?? 0;
-								const width =
-									value === null || top <= 0 ? 0 : (value / top) * 100;
-								return (
-									<li
-										key={row.code}
-										className={picked === row.code ? "is-selected" : undefined}
-									>
-										<button
-											type="button"
-											onClick={() => selectWard(row.code)}
-											aria-pressed={picked === row.code}
-										>
-											{rank ?? "—"}. {row.name.replace(/^(Phường|Xã) /, "")}
-										</button>
-										<span className="hue-atlas-rank-track" aria-hidden="true">
-											<span
-												style={{
-													width: `${Math.min(100, Math.max(0, width))}%`,
-												}}
-											/>
-										</span>
-										<strong>{atlasFigure(value, active, locale)}</strong>
-									</li>
-								);
-							})}
-						</ol>
+						<RankRows
+							leaders={leaders.slice(0, 3)}
+							listClassName="hue-atlas-rank-list"
+							top={atlasValue(ranked[0]?.row, metric) ?? 0}
+							active={active}
+							locale={locale}
+							picked={picked}
+							onSelect={selectWard}
+						/>
+						{leaders.length > 3 ? (
+							<details className="hue-atlas-more" open>
+								<summary>{copy.moreRanks(leaders.length - 3)}</summary>
+								<RankRows
+									leaders={leaders.slice(3)}
+									listClassName="hue-atlas-rank-list"
+									top={atlasValue(ranked[0]?.row, metric) ?? 0}
+									active={active}
+									locale={locale}
+									picked={picked}
+									onSelect={selectWard}
+								/>
+							</details>
+						) : null}
 						{shortlist.length >= shortlistMin ? (
 							<Link className="hue-atlas-compare-link" href="/hue/compare">
 								{locale === "vi"
@@ -832,6 +908,73 @@ export function Atlas({
 							</Link>
 						) : null}
 					</section>
+
+					<h3>{copy.legendHeading}</h3>
+					{active.categorical ? (
+						<ul className="hue-atlas-legend">
+							{classification.sectors.map((sector) => (
+								<li key={sector.id}>
+									<span
+										className="hue-atlas-swatch"
+										style={{ background: sector.color }}
+									/>
+									<span>
+										{poiGroupLabel(sector.id, locale)} · {sector.count}
+									</span>
+								</li>
+							))}
+						</ul>
+					) : (
+						<ul className="hue-atlas-legend">
+							{classification.buckets.map((bucket) => (
+								<li key={bucket.index}>
+									<span
+										className="hue-atlas-swatch"
+										style={{ background: bucket.color }}
+									/>
+									<span>
+										{bucket.from === null
+											? "—"
+											: `${atlasNumber(bucket.from, active.decimals, locale)}–${atlasNumber(bucket.to, active.decimals, locale)}`}
+									</span>
+									<span className="hue-atlas-count">{bucket.count}</span>
+								</li>
+							))}
+						</ul>
+					)}
+					<p className="hue-hint">{copy.rampNote}</p>
+					<ul className="hue-atlas-legend">
+						<li>
+							<span
+								className="hue-atlas-swatch"
+								style={{ background: wardMissingColor }}
+							/>
+							<span>{copy.noFigure}</span>
+							<span className="hue-atlas-count">{missingCodes.size}</span>
+						</li>
+						{classification.notRecorded.length ? (
+							<li>
+								<span
+									className="hue-atlas-swatch"
+									style={{ background: wardMissingColor }}
+								/>
+								<span>{copy.notRecorded}</span>
+								<span className="hue-atlas-count">
+									{classification.notRecorded.length}
+								</span>
+							</li>
+						) : null}
+						{excluded.length ? (
+							<li>
+								<span
+									className="hue-atlas-swatch"
+									style={{ background: atlasExcludedColor }}
+								/>
+								<span>{copy.excludedBadge}</span>
+								<span className="hue-atlas-count">{excluded.length}</span>
+							</li>
+						) : null}
+					</ul>
 
 					<div
 						className="hue-atlas-metrics hue-atlas-3d"
@@ -903,79 +1046,16 @@ export function Atlas({
 							</div>
 						</div>
 					) : null}
-					<p className="hue-hint">{copy.threeDNote}</p>
-
-					<h3>{copy.legendHeading}</h3>
-					{active.categorical ? (
-						<ul className="hue-atlas-legend">
-							{classification.sectors.map((sector) => (
-								<li key={sector.id}>
-									<span
-										className="hue-atlas-swatch"
-										style={{ background: sector.color }}
-									/>
-									<span>
-										{poiGroupLabel(sector.id, locale)} · {sector.count}
-									</span>
-								</li>
-							))}
-						</ul>
-					) : (
-						<ul className="hue-atlas-legend">
-							{classification.buckets.map((bucket) => (
-								<li key={bucket.index}>
-									<span
-										className="hue-atlas-swatch"
-										style={{ background: bucket.color }}
-									/>
-									<span>
-										{bucket.from === null
-											? "—"
-											: `${atlasNumber(bucket.from, active.decimals, locale)}–${atlasNumber(bucket.to, active.decimals, locale)}`}
-									</span>
-									<span className="hue-atlas-count">{bucket.count}</span>
-								</li>
-							))}
-						</ul>
-					)}
-					<p className="hue-hint">{copy.classNote}</p>
-					<p className="hue-hint">{copy.rampNote}</p>
-					<ul className="hue-atlas-legend">
-						<li>
-							<span
-								className="hue-atlas-swatch"
-								style={{ background: wardMissingColor }}
-							/>
-							<span>{copy.noFigure}</span>
-							<span className="hue-atlas-count">{missingCodes.size}</span>
-						</li>
-						{classification.notRecorded.length ? (
-							<li>
-								<span
-									className="hue-atlas-swatch"
-									style={{ background: wardMissingColor }}
-								/>
-								<span>{copy.notRecorded}</span>
-								<span className="hue-atlas-count">
-									{classification.notRecorded.length}
-								</span>
-							</li>
-						) : null}
-						{excluded.length ? (
-							<li>
-								<span
-									className="hue-atlas-swatch"
-									style={{ background: atlasExcludedColor }}
-								/>
-								<span>{copy.excludedBadge}</span>
-								<span className="hue-atlas-count">{excluded.length}</span>
-							</li>
-						) : null}
-					</ul>
+					<details className="hue-atlas-fold">
+						<summary>{copy.threeD}</summary>
+						<p className="hue-hint">{copy.threeDNote}</p>
+					</details>
 
 					{missingCodes.size ? (
-						<div>
-							<h3>{copy.missingHeading}</h3>
+						<details className="hue-atlas-fold">
+							<summary>
+								{copy.missingHeading} · {missingCodes.size}
+							</summary>
 							<p className="hue-hint">
 								{copy.missingNote(
 									missingCodes.size,
@@ -984,11 +1064,13 @@ export function Atlas({
 										.join(", "),
 								)}
 							</p>
-						</div>
+						</details>
 					) : null}
 					{classification.notRecorded.length ? (
-						<div>
-							<h3>{copy.notRecorded}</h3>
+						<details className="hue-atlas-fold">
+							<summary>
+								{copy.notRecorded} · {classification.notRecorded.length}
+							</summary>
 							<p className="hue-hint">
 								{copy.notRecordedNote(
 									classification.notRecorded.length,
@@ -997,7 +1079,7 @@ export function Atlas({
 										.join(", "),
 								)}
 							</p>
-						</div>
+						</details>
 					) : null}
 
 					<h3>{copy.exclusionsHeading}</h3>
