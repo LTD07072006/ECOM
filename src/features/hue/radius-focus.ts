@@ -16,7 +16,8 @@ import {
 	wemapBounds,
 	wemapFitVisible,
 	wemapFraming,
-	wemapVisibleFloor,
+	wemapFrameInsets,
+	type WemapFrame,
 	type WemapInsets,
 	type WemapMap,
 } from "./wemap-map";
@@ -102,59 +103,42 @@ export function focusRadius(
 	});
 }
 
-/**
- * Add the floating study toolbar to the top inset when it covers the canvas.
- * A toolbar in normal flow sits above the canvas and needs no inset.
- */
+/** Both floating control strips can hide the circles on short desktops. */
 export function studyToolbarInsets(
-	frame: { x: number; y: number; width: number; height: number },
+	frame: WemapFrame,
 	insets: WemapInsets,
 	toolbarBottom: number | null,
+	modesTop?: number,
 ): WemapInsets {
-	if (toolbarBottom === null || !Number.isFinite(toolbarBottom)) return insets;
-	const covered = toolbarBottom - frame.y;
-	if (covered <= 0) return insets;
-	const ceiling = Math.max(0, frame.height - insets.bottom - wemapVisibleFloor);
-	return { ...insets, top: Math.max(insets.top, Math.min(covered, ceiling)) };
+	const { top, bottom } = wemapFrameInsets(frame, {
+		headerBottom: Math.max(frame.y + insets.top, toolbarBottom ?? frame.y),
+		sheetTop: Math.min(
+			frame.y + frame.height - insets.bottom,
+			modesTop ?? Infinity,
+		),
+	});
+	return { ...insets, top, bottom };
 }
 
-function studyToolbarBottom(map: WemapMap): number | null {
-	try {
-		const tools = map
-			.getCanvas()
-			.closest(".study-map")
-			?.querySelector<HTMLElement>(".hue-tools");
-		return tools ? tools.getBoundingClientRect().bottom : null;
-	} catch {
-		return null;
-	}
-}
-
-/**
- * Frame both radius circles in the visible canvas, leaving room for the study
- * toolbar that floats over the top of the Customers map.
- */
 export function focusStudyRadius(
-	map: WemapMap | null,
+	map: WemapMap,
 	centers: readonly Coordinates[],
 	radiusKm: number,
 ): boolean {
-	if (!map) return false;
-	const bounds = radiusBounds(centers, radiusKm);
-	if (!bounds) return false;
 	const framing = wemapFraming(map);
-	if (!framing) return false;
-	return wemapFitVisible(
-		map,
-		bounds,
-		{
-			frame: framing.frame,
-			insets: studyToolbarInsets(
-				framing.frame,
-				framing.insets,
-				studyToolbarBottom(map),
-			),
-		},
-		{ padding: focusPadding, maxZoom: 16 },
+	const bounds = radiusBounds(centers, radiusKm);
+	if (!framing || !bounds) return false;
+	const study = map.getCanvas().closest(".study-map");
+	const tools = study?.querySelector(".hue-tools")?.getBoundingClientRect();
+	const modes = study?.querySelector(".hue-map-modes")?.getBoundingClientRect();
+	framing.insets = studyToolbarInsets(
+		framing.frame,
+		framing.insets,
+		tools?.bottom ?? null,
+		modes?.height ? modes.top : undefined,
 	);
+	return wemapFitVisible(map, bounds, framing, {
+		padding: focusPadding,
+		maxZoom: 16,
+	});
 }
