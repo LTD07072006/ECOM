@@ -47,6 +47,7 @@ import {
 } from "./points";
 import { wardNames } from "./roads";
 import {
+	basemapSwitchPending,
 	computeFocusPadding,
 	createWemapRenderer,
 	type HueBasemapKind,
@@ -1439,6 +1440,11 @@ export function HueMap({
 	};
 
 	const notice = hueMapNotice({ status, basemap, basemapStatus, fellBack });
+	// P2 #5: a WeMap ↔ VIETMAP switch keeps the picture already drawn (the
+	// camera, ward and zoom with it) until the new provider is ready, and says it
+	// is loading. Only a canvas that cannot draw hands its box to the background.
+	const switching = basemapSwitchPending({ basemap, activeBasemap, basemapStatus });
+	const canvasHidden = notice.canvas !== null && !switching;
 	const fallbackText = notice.canvas === null ? null : text[notice.canvas];
 	const basemapText = {
 		loading: basemap === "vietmap" ? text.vietmapLoading : text.basemapLoading,
@@ -1645,12 +1651,13 @@ export function HueMap({
 				) : null}
 				<div
 					ref={surface}
-					aria-hidden={notice.canvas !== null}
+					aria-hidden={canvasHidden}
 					style={{
 						position: "absolute",
 						inset: 0,
 						background: googleActive ? "transparent" : "var(--lane-paper)",
-						opacity: notice.canvas === null ? 1 : 0,
+						opacity: canvasHidden ? 0 : switching ? 0.4 : 1,
+						transition: "opacity 200ms var(--ease-out, ease-out)",
 					}}
 				/>
 				{children}

@@ -15,6 +15,7 @@ import {
 	loadVietmapBasemap,
 } from "./hue-basemap";
 import {
+	type BasemapSource,
 	type HueDisplayPolicyResult,
 	LEGACY_SELECTION_OUTLINE_COLOR,
 	LEGACY_SELECTION_OUTLINE_WIDTH,
@@ -637,6 +638,57 @@ export function hueMapNotice(options: {
 			options.basemapStatus === "failed"
 				? ("failed" as const)
 				: ("loading" as const),
+	};
+}
+
+/**
+ * P2 #5: a basemap switch keeps the canvas it already drew until the new
+ * provider is ready. The old picture is faded, never removed, so the frame is
+ * never blank; a failed basemap is gone and shows the plain background.
+ */
+export function basemapSurfaceOpacity(status: HueBasemapStatus): number {
+	if (status === "loading") return 0.4;
+	if (status === "failed") return 0;
+	return 1;
+}
+
+/**
+ * P2 #5: a basemap switch is pending until the picked provider is the one
+ * actually drawn. While pending, the canvas keeps its old picture and says it is
+ * loading instead of going blank; the plain background arrives at once.
+ */
+export function basemapSwitchPending(options: {
+	basemap: HueBasemapKind;
+	activeBasemap: BasemapSource;
+	basemapStatus: HueBasemapStatus;
+}): boolean {
+	const { basemap, activeBasemap, basemapStatus } = options;
+	// The plain background arrives at once, and a failed basemap has nothing to keep.
+	if (basemap === "local" || basemapStatus === "failed") return false;
+	// A repaint of the provider already drawn is no switch: its picture stays valid.
+	return basemap !== activeBasemap;
+}
+
+/**
+ * The camera a renderer hands to its replacement, read whole so a basemap or
+ * engine switch lands on the same ward, centre and zoom. A half-built map
+ * reports a non-finite zoom, which is no camera at all.
+ */
+export function readMapCamera(source: {
+	getCenter: () => { lng: number; lat: number };
+	getZoom: () => number;
+	getPitch: () => number;
+	getBearing: () => number;
+}): { center: [number, number]; zoom: number; pitch: number; bearing: number } | null {
+	const { lng, lat } = source.getCenter();
+	const zoom = source.getZoom();
+	if (!Number.isFinite(zoom) || !Number.isFinite(lng) || !Number.isFinite(lat))
+		return null;
+	return {
+		center: [lng, lat],
+		zoom,
+		pitch: source.getPitch(),
+		bearing: source.getBearing(),
 	};
 }
 

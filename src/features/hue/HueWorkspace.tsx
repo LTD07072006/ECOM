@@ -377,6 +377,20 @@ export function HueWorkspace({
 	// The frame is sized from the chrome that actually sits above it: a measured
 	// top beats a rem guess, so no part of the canvas hangs below the fold.
 	const stage = useRef<HTMLDivElement>(null);
+	// P2 #5: the floating AI button would sit on the chart rows once the map is
+	// scrolled past. It steps aside there; the header trigger stays.
+	const [mapPassed, setMapPassed] = useState(false);
+	useEffect(() => {
+		const element = stage.current;
+		if (!element || typeof IntersectionObserver === "undefined") return;
+		const observer = new IntersectionObserver(
+			([entry]) =>
+				setMapPassed(!entry.isIntersecting && entry.boundingClientRect.top < 0),
+			{ threshold: 0 },
+		);
+		observer.observe(element);
+		return () => observer.disconnect();
+	}, []);
 	// A layout effect, not a passive one: the frame keeps its stylesheet guess
 	// until this runs, so a later run resized a map that was already drawn into
 	// it. Here the measured chrome lands in the same commit as the frame, before
@@ -2350,6 +2364,7 @@ export function HueWorkspace({
 				}}
 				wardScopeMeta={resolvedAiScope}
 				onWardScopeModeChange={setAiWardMode}
+				launcherHidden={mapPassed}
 				onlineBasemap={onlineBasemap}
 			/>
 		</main>
