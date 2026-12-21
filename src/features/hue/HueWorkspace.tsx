@@ -385,8 +385,10 @@ export function HueWorkspace({
 		if (!element || typeof IntersectionObserver === "undefined") return;
 		const observer = new IntersectionObserver(
 			([entry]) =>
-				setMapPassed(!entry.isIntersecting && entry.boundingClientRect.top < 0),
-			{ threshold: 0 },
+				setMapPassed(
+					entry.intersectionRatio < 0.5 && entry.boundingClientRect.top < 0,
+				),
+			{ threshold: 0.5 },
 		);
 		observer.observe(element);
 		return () => observer.disconnect();

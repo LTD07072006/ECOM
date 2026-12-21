@@ -642,20 +642,7 @@ export function hueMapNotice(options: {
 }
 
 /**
- * P2 #5: a basemap switch keeps the canvas it already drew until the new
- * provider is ready. The old picture is faded, never removed, so the frame is
- * never blank; a failed basemap is gone and shows the plain background.
- */
-export function basemapSurfaceOpacity(status: HueBasemapStatus): number {
-	if (status === "loading") return 0.4;
-	if (status === "failed") return 0;
-	return 1;
-}
-
-/**
- * P2 #5: a basemap switch is pending until the picked provider is the one
- * actually drawn. While pending, the canvas keeps its old picture and says it is
- * loading instead of going blank; the plain background arrives at once.
+ * Repainting an already active provider does not need a switching notice.
  */
 export function basemapSwitchPending(options: {
 	basemap: HueBasemapKind;
@@ -679,7 +666,12 @@ export function readMapCamera(source: {
 	getZoom: () => number;
 	getPitch: () => number;
 	getBearing: () => number;
-}): { center: [number, number]; zoom: number; pitch: number; bearing: number } | null {
+}): {
+	center: [number, number];
+	zoom: number;
+	pitch: number;
+	bearing: number;
+} | null {
 	const { lng, lat } = source.getCenter();
 	const zoom = source.getZoom();
 	if (!Number.isFinite(zoom) || !Number.isFinite(lng) || !Number.isFinite(lat))
@@ -4680,6 +4672,19 @@ export async function createWemapRenderer(
 				basemapStyle = style;
 				basemapStyleKind = kind;
 				drawBasemap();
+				// The style is only metadata. Wait for a painted frame, not just addLayer.
+				const signal = basemapAbort.signal;
+				await new Promise<void>((resolve) => {
+					const done = () => {
+						clearTimeout(timer);
+						map.off("idle", done);
+						signal.removeEventListener("abort", done);
+						resolve();
+					};
+					const timer = setTimeout(done, 8000);
+					map.on("idle", done);
+					signal.addEventListener("abort", done, { once: true });
+				});
 			} catch (error) {
 				// A style that cannot be added is never cached, so the retry refetches.
 				dropLayers(extrusionLayers);
