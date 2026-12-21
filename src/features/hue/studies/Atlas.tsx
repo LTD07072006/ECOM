@@ -793,51 +793,30 @@ export function Atlas({
 				/>
 
 				<section className="study-panel" aria-labelledby="hue-atlas-metric">
-					<h2 id="hue-atlas-metric">{copy.metricGroup}</h2>
 					<details className="hue-atlas-fold">
-						<summary>{copy.ledeLabel}</summary>
-						<p className="hue-hint">{copy.lede}</p>
-					</details>
-
-					<div
-						className="hue-atlas-metrics"
-						role="group"
-						aria-label={copy.metricGroup}
-					>
-						{atlasMetrics.map((entry) => (
-							<button
-								key={entry.key}
-								type="button"
-								aria-pressed={entry.key === metric}
-								onClick={() => setMetric(entry.key)}
-							>
-								{entry.label[locale]}
-							</button>
-						))}
-					</div>
-
-					<details className="hue-atlas-fold">
-						<summary>
-							{active.unit[locale]} · {active.period[locale]}
+						<summary id="hue-atlas-metric">
+							{copy.metricGroup} · {active.label[locale]}
 						</summary>
-						<p className="hue-hint" role="status">
-							{active.unit[locale]} · {active.period[locale]}
-						</p>
+						<div
+							className="hue-atlas-metrics"
+							role="group"
+							aria-label={copy.metricGroup}
+						>
+							{atlasMetrics.map((entry) => (
+								<button
+									key={entry.key}
+									type="button"
+									aria-pressed={entry.key === metric}
+									onClick={() => setMetric(entry.key)}
+								>
+									{entry.label[locale]}
+								</button>
+							))}
+						</div>
 					</details>
-
-					{reportedPoint ? (
-						<details className="hue-atlas-fold">
-							<summary>{copy.coordinatesLabel}</summary>
-							<StudyPointReadout
-								locale={locale}
-								point={reportedPoint}
-								data={data}
-								displayPrecision={5}
-								place={`${locale === "vi" ? "Tâm khung bao" : "Bounding-box centre"} · ${names.get(reportedCode ?? "") ?? reportedCode}`}
-							/>
-						</details>
-					) : null}
-
+					<p className="hue-hint" role="status">
+						{active.unit[locale]} · {active.period[locale]}
+					</p>
 					{needsRoads ? (
 						<div className="study-actions">
 							<p className="hue-hint">{copy.roadsMissing}</p>
@@ -846,15 +825,6 @@ export function Atlas({
 							</button>
 						</div>
 					) : null}
-
-					<p
-						className="hue-hint"
-						role="status"
-						data-atlas-engine={activeEngine}
-					>
-						<strong>{copy.engineLabel}:</strong>{" "}
-						{activeEngine === "wemap" ? copy.engineWemap : copy.engineFallback}
-					</p>
 
 					<section
 						className="hue-atlas-ranking"
@@ -887,7 +857,7 @@ export function Atlas({
 							onSelect={selectWard}
 						/>
 						{leaders.length > 3 ? (
-							<details className="hue-atlas-more" open>
+							<details className="hue-atlas-more">
 								<summary>{copy.moreRanks(leaders.length - 3)}</summary>
 								<RankRows
 									leaders={leaders.slice(3)}
@@ -942,7 +912,7 @@ export function Atlas({
 							))}
 						</ul>
 					)}
-					<p className="hue-hint">{copy.rampNote}</p>
+
 					<ul className="hue-atlas-legend">
 						<li>
 							<span
@@ -975,6 +945,34 @@ export function Atlas({
 							</li>
 						) : null}
 					</ul>
+
+					<p className="hue-hint">{copy.rampNote}</p>
+					<details className="hue-atlas-fold">
+						<summary>{copy.ledeLabel}</summary>
+						<p className="hue-hint">{copy.lede}</p>
+					</details>
+
+					{reportedPoint ? (
+						<details className="hue-atlas-fold">
+							<summary>{copy.coordinatesLabel}</summary>
+							<StudyPointReadout
+								locale={locale}
+								point={reportedPoint}
+								data={data}
+								displayPrecision={5}
+								place={`${locale === "vi" ? "Tâm khung bao" : "Bounding-box centre"} · ${names.get(reportedCode ?? "") ?? reportedCode}`}
+							/>
+						</details>
+					) : null}
+
+					<p
+						className="hue-hint"
+						role="status"
+						data-atlas-engine={activeEngine}
+					>
+						<strong>{copy.engineLabel}:</strong>{" "}
+						{activeEngine === "wemap" ? copy.engineWemap : copy.engineFallback}
+					</p>
 
 					<div
 						className="hue-atlas-metrics hue-atlas-3d"

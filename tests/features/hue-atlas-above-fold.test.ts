@@ -144,9 +144,9 @@ describe("P2 #4 · ranking and legend come first in the panel", () => {
 			/<section class="hue-atlas-ranking"(.*?)<\/section>/.exec(html)?.[1] ??
 			"";
 		expect((section.match(/<li/g) ?? []).length).toBe(6);
-		// The three past the fold live in a permanently open disclosure, not a
-		// hidden remainder, so the reader can fold them away but nothing is lost.
-		expect(html).toContain('<details class="hue-atlas-more" open="">');
+		expect(html).toContain('<details class="hue-atlas-more">');
+		expect(html).not.toContain('<details class="hue-atlas-more" open');
+		expect(html).toContain("Chỉ tiêu tô màu · Mật độ dân số");
 	});
 
 	test("with fewer than four leaders there is no extra disclosure", () => {
