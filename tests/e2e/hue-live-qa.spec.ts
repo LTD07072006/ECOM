@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Locator, test } from "@playwright/test";
 
 const url = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000";
 
@@ -277,6 +277,9 @@ test("Fieldwork offers local distances for all three stops before consent", asyn
 		.locator("[data-import-source]")
 		.getByRole("button", { name: /Tạo phiếu từ 3 điểm/ })
 		.click();
+	const sheet = page.locator(".fieldwork-summary");
+	await expect(sheet).toContainText("Phường Thuận Hóa");
+	await expect(sheet).not.toContainText(/phường (phường|xã)/i);
 	const actions = page.locator(".fieldwork-plan button[aria-pressed]");
 	await expect(actions).toHaveText([
 		"Đường thẳng",
@@ -298,6 +301,154 @@ test("Fieldwork offers local distances for all three stops before consent", asyn
 		await consent.uncheck();
 	}
 	expect(sent).toEqual([]);
+});
+
+test("Study AI returns focus to whichever control opened it", async ({
+	page,
+}) => {
+	await page.goto(`${url}/hue/customers`);
+	await expect(page.locator(".hue-customers-intro")).toBeVisible();
+	for (const selector of [
+		".site-ai-trigger",
+		".study-heading button",
+		".study-ai-toggle",
+	]) {
+		const trigger = page.locator(selector);
+		await trigger.click();
+		await expect(page.locator("#study-ai-body")).toBeVisible();
+		if (selector !== ".study-ai-toggle")
+			await expect(page.locator("#study-ai-question")).toBeFocused();
+		await page.keyboard.press("Escape");
+		await expect(page.locator("#study-ai-body")).toBeHidden();
+		await expect(trigger).toBeFocused();
+	}
+});
+
+// Chromium reports the input's appearance even when the native × is hidden.
+async function expectNoNativeClear(input: Locator) {
+	const value = await input.inputValue();
+	expect(value.length).toBeGreaterThan(0);
+	const box = await input.boundingBox();
+	if (!box) throw new Error("Search field missing");
+	const padding = await input.evaluate((el) =>
+		parseFloat(getComputedStyle(el).paddingRight),
+	);
+	await input.click({
+		position: { x: box.width - padding - 8, y: box.height / 2 },
+	});
+	await expect(input).toHaveValue(value);
+}
+
+test("Heritage fits five category buttons and has a single search clear action", async ({
+	page,
+}) => {
+	await page.goto(`${url}/hue/heritage`);
+	const chips = page.locator(
+		"main nav:has([aria-controls=heritage-discover-menu])",
+	);
+	await expect(chips.getByRole("button")).toHaveCount(5);
+	await page.evaluate(() => document.fonts.ready);
+	expect(await chips.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+	const input = page.locator("main [role=search] input");
+	await input.fill("Ngọ");
+	const clear = page.locator("main [role=search] button");
+	await expect(clear).toHaveCount(1);
+	await expectNoNativeClear(input);
+	await clear.click();
+	await expect(input).toHaveValue("");
+	await expect(input).toBeFocused();
+});
+
+test("Hotel search shows an icon through image failure and keeps DMS horizontal", async ({
+	page,
+}) => {
+	let release!: () => void;
+	const pending = new Promise<void>((done) => {
+		release = done;
+	});
+	await page.route(/\.webp(\?|$)/, async (route) => {
+		await pending;
+		await route.abort();
+	});
+	await page.goto(`${url}/hue`, { waitUntil: "domcontentloaded" });
+	const input = page.locator("#hue-search");
+	await input.fill("Saigon Morin");
+	const option = page
+		.getByRole("option", { name: /Hotel Saigon Morin/ })
+		.first();
+	const icon = option.locator('.hue-search-icon svg[data-icon="bed-double"]');
+	try {
+		await expect(option.locator("img")).toHaveCount(1);
+		await expect(icon).toBeVisible();
+	} finally {
+		release();
+	}
+	await expect(option.locator("img")).toHaveCount(0);
+	await expect(icon).toBeVisible();
+	await expectNoNativeClear(input);
+	await page.locator(".hue-search-clear").click();
+	await expect(input).toHaveValue("");
+	await input.fill("Mọt");
+	await expect(
+		page
+			.locator(".hue-search-results [role=option]")
+			.first()
+			.locator('.hue-search-icon svg[data-icon="coffee"]'),
+	).toBeVisible();
+	await input.fill("Saigon Morin");
+	await option.click();
+	const labels = page.locator(".hue-coord-row dt");
+	await expect(labels.nth(1)).toBeVisible();
+	for (const label of await labels.all()) {
+		expect(
+			await label.evaluate(
+				(el) =>
+					el.clientWidth >= el.scrollWidth &&
+					el.getBoundingClientRect().height <=
+						Math.ceil(parseFloat(getComputedStyle(el).lineHeight)),
+			),
+		).toBe(true);
+	}
+});
+
+test("Compare names all pins and prints valid Hue coordinates before roads load", async ({
+	page,
+}) => {
+	await page.goto(`${url}/hue/compare`);
+	await page.getByRole("button", { name: "Nạp A/B mẫu" }).click();
+	await page.getByRole("button", { name: "Bấm bản đồ để thêm điểm" }).click();
+	await page
+		.locator(".ol-compare-canvas")
+		.first()
+		.click({ position: { x: 130, y: 160 } });
+	const names = page.locator(".study-compare-site-head strong");
+	await expect(names).toHaveCount(3);
+	await expect(names.nth(0)).toContainText("Cà phê Chân Cầu");
+	await expect(names.nth(1)).toContainText("Mọt");
+	await expect(names.nth(2)).toHaveText(/^C · [^—\s]/);
+	const axis = page.locator(".matrix-y");
+	await expect(axis).toBeVisible();
+	expect(
+		await axis.evaluate(
+			(el) =>
+				el.clientWidth > el.clientHeight && el.clientWidth >= el.scrollWidth,
+		),
+	).toBe(true);
+	await page.getByRole("tab", { name: /Báo cáo/ }).click();
+	const scope = page
+		.locator(".study-compare-report-list dt")
+		.filter({ hasText: "Phạm vi đã dùng" })
+		.locator("+ dd");
+	for (const media of ["screen", "print"] as const) {
+		await page.emulateMedia({ media });
+		await expect(scope).toBeVisible();
+		await expect(scope).toContainText("A · Cà phê Chân Cầu");
+		await expect(scope).toContainText("B · Mọt");
+		await expect(scope).toContainText(/C · [^—\s]/);
+		expect(
+			(await scope.innerText()).match(/16\.\d+° N · 107\.\d+° E/g),
+		).toHaveLength(3);
+	}
 });
 
 test("Compare shares all three sites without storage or a saved visit", async ({
