@@ -91,6 +91,7 @@ import {
 	SiteMultiRadiusChart,
 	SiteRadarChart,
 } from "../HueCharts";
+import { opportunityPoints } from "../hue-analytics";
 import type { HueMapMode } from "../hue-basemap";
 import {
 	geometryDeficit,
@@ -1616,6 +1617,44 @@ export function Compare({
 		() => scope.centers.slice(0, maxSites),
 		[scope.centers],
 	);
+	const mobileOpportunityPoints = useMemo(
+		() => opportunityPoints(data, "poi", scope.industry),
+		[data, scope.industry],
+	);
+	const mobileLayerStats = useMemo(() => {
+		const population = mobileOpportunityPoints.reduce(
+			(total, ward) => total + (ward.population ?? 0),
+			0,
+		);
+		return [
+			["1 vùng", data.city ? 1 : null, "Địa giới TP. Huế"],
+			[
+				formatNumber(locale, mobileOpportunityPoints.length),
+				data.wards ? mobileOpportunityPoints.length : null,
+				"Xã và phường",
+			],
+			[
+				formatNumber(locale, data.roads?.features.length ?? 0),
+				data.roads ? data.roads.features.length : null,
+				"Đường và kiệt, ngõ",
+			],
+			[
+				formatNumber(locale, data.pois?.features.length ?? 0),
+				data.pois ? data.pois.features.length : null,
+				"Điểm POI địa bàn",
+			],
+			[
+				formatNumber(locale, population),
+				data.wards ? population : null,
+				"Dân số hồ sơ 2025",
+			],
+			[
+				formatNumber(locale, data.companies?.features.length ?? 0),
+				data.companies ? data.companies.features.length : null,
+				"Công ty có tọa độ",
+			],
+		] as const;
+	}, [data, locale, mobileOpportunityPoints]);
 
 	const financeRef = useRef<{ remove: (index: number) => void }>(null);
 	const [financeSummaries, setFinanceSummaries] = useState<
@@ -3489,6 +3528,142 @@ export function Compare({
 						)}
 					</div>
 				)}
+			</section>
+
+			<section
+				className="study-compare-mobile-v5"
+				aria-label={text.mobileSummaryTitle}
+			>
+				<section
+					className="study-compare-mobile-score-card"
+					aria-labelledby="compare-mobile-score-title"
+				>
+					<div className="study-compare-mobile-photo">
+						<img src="/hue/sights/ngo-mon.webp" alt="Ngọ Môn Đại Nội Huế" />
+					</div>
+					<div className="study-compare-mobile-title">
+						<h2 id="compare-mobile-score-title">
+							So sánh {analysis.sites.length} mặt bằng{" "}
+							{analysis.industryLabel[locale].toLowerCase()}
+						</h2>
+						<p>
+							{formatRadius(effectiveRadiusKm)} · {analysis.weightsLabel}
+						</p>
+					</div>
+					<div className="study-compare-mobile-scores">
+						{analysis.sites.map((site) => (
+							<div
+								className={`study-compare-mobile-score ${site.isLeader ? "is-leader" : ""}`}
+								key={`mobile-score-${site.letter}`}
+							>
+								<div>
+									<span>
+										{site.name} — {site.scoreResult.ward || site.letter}
+									</span>
+									<strong>{number(site.scoreResult.score, 2)} / 100</strong>
+								</div>
+								<div className="study-compare-mobile-score-track">
+									<span
+										style={{
+											width: `${Math.max(0, Math.min(site.scoreResult.score ?? 0, 100))}%`,
+											backgroundColor: ["#7d2419", "#086b60", "#174b68"][
+												site.index
+											],
+										}}
+									/>
+								</div>
+							</div>
+						))}
+					</div>
+				</section>
+
+				<section
+					className="study-compare-mobile-layer-card"
+					aria-labelledby="compare-mobile-layers-title"
+				>
+					<h2 id="compare-mobile-layers-title">6 lớp dữ liệu TP. Huế</h2>
+					<div className="study-compare-mobile-layer-grid">
+						{mobileLayerStats.map(([display, value, label]) => (
+							<div key={label}>
+								<strong>{value === null ? "—" : display}</strong>
+								<span>{label}</span>
+							</div>
+						))}
+					</div>
+				</section>
+
+				<section
+					className="study-compare-mobile-culture"
+					aria-labelledby="compare-mobile-culture-title"
+				>
+					<h2 id="compare-mobile-culture-title">Văn hóa và thị trường</h2>
+					<div>
+						<a href="/hue?mode=discover&topic=food">
+							<img src="/hue/media/ca-phe-muoi.webp" alt="" />
+							<strong>Cà phê muối</strong>
+						</a>
+						<a href="/hue?mode=discover&topic=craft">
+							<img src="/hue/media/lang-huong-thuy-xuan.webp" alt="" />
+							<strong>Làng hương Thủy Xuân</strong>
+						</a>
+					</div>
+				</section>
+			</section>
+
+			<section
+				className="study-compare-opportunity"
+				aria-labelledby="compare-opportunity-title"
+			>
+				<div>
+					<h2 id="compare-opportunity-title">Ma trận cơ hội theo phường, xã</h2>
+					<p>
+						Trục X: mật độ dân số · Trục Y: mật độ điểm POI ngành đã chọn trên
+						10.000 dân ·{" "}
+						{
+							mobileOpportunityPoints.filter(
+								(ward) => ward.density !== null && ward.per10k !== null,
+							).length
+						}
+						/{mobileOpportunityPoints.length} đơn vị có đủ dữ liệu.
+					</p>
+				</div>
+				{mobileOpportunityPoints.some(
+					(ward) => ward.density !== null && ward.per10k !== null,
+				) ? (
+					<div
+						className="study-compare-opportunity-plot"
+						role="img"
+						aria-label="Ma trận cơ hội phường, xã theo mật độ dân số và mật độ POI cùng ngành"
+					>
+						{mobileOpportunityPoints.map((ward) => {
+							if (ward.density === null || ward.per10k === null) return null;
+							const maxDensity = Math.max(
+								...mobileOpportunityPoints.map((point) => point.density ?? 0),
+								1,
+							);
+							const maxPer10k = Math.max(
+								...mobileOpportunityPoints.map((point) => point.per10k ?? 0),
+								1,
+							);
+							return (
+								<span
+									key={ward.code}
+									title={`${ward.name}: ${number(ward.density, 0)} người/km²; ${number(ward.per10k, 1)} POI/10.000 dân`}
+									style={{
+										left: `${(ward.density / maxDensity) * 96}%`,
+										bottom: `${(ward.per10k / maxPer10k) * 96}%`,
+									}}
+								/>
+							);
+						})}
+					</div>
+				) : (
+					<p className="hue-hint">Chưa có đủ lớp dữ liệu để vẽ ma trận.</p>
+				)}
+				<p className="hue-hint">
+					Chỉ số sàng lọc từ dữ liệu đã công bố; không phải dự báo doanh thu
+					hoặc lưu lượng khách.
+				</p>
 			</section>
 
 			{/* ====================== 4. COMPACT DIFFERENCE TABLE ====================== */}

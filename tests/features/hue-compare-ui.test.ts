@@ -407,6 +407,15 @@ describe("desktop compare canvases share one usable box across engines", () => {
 });
 
 describe("P1.2 · layout order and 6 non-empty accessible grouped tabs", () => {
+	test("exposes real-score mobile cards and linked local culture cards", () => {
+		const html = renderCompare("vi");
+		expect(html).toContain("study-compare-mobile-v5");
+		expect(html).toContain("Cà phê Chân Cầu");
+		expect(html).toContain("/hue/media/ca-phe-muoi.webp");
+		expect(html).toContain("/hue/media/lang-huong-thuy-xuan.webp");
+		expect(html).toContain("1.432.986");
+	});
+
 	test("renders verdict -> toolbar -> map stage -> difference table -> 6 non-empty tabs", () => {
 		const html = renderCompare("vi");
 		const verdictPos = html.indexOf('id="compare-verdict-title"');
