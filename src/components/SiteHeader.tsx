@@ -235,7 +235,13 @@ export function SiteHeader() {
 							}
 						>
 							<span aria-hidden="true" className="site-source-dot" />
-							{locale === "vi" ? "Nguồn tùy chọn" : "Source varies"}
+							<span className="source-default">
+								{locale === "vi" ? "Bản đồ" : "Map"}
+							</span>
+							<span className="source-maplibre">MapLibre GL</span>
+							<span className="source-wemap">WeMap SDK</span>
+							<span className="source-leaflet">Leaflet</span>
+							<span className="source-openlayers">OpenLayers</span>
 						</span>
 					)}
 					{/* Keyed by route so a navigation remounts the disclosure
@@ -325,51 +331,6 @@ export function SiteHeader() {
 						)}
 					</div>
 				</div>
-				{isHueRoute && (
-					<nav
-						className="hue-mobile-nav"
-						aria-label={locale === "vi" ? "Điều hướng Huế" : "Huế navigation"}
-					>
-						{[1, 0, 3, 2, 5].map((index) => {
-							const item = items[index];
-							const label =
-								index === 2
-									? locale === "vi"
-										? "Công ty"
-										: "Business"
-									: index === 5
-										? locale === "vi"
-											? "Di sản"
-											: "Heritage"
-										: item.label;
-							return (
-								<Link
-									key={item.href}
-									href={item.href}
-									prefetch={false}
-									aria-current={item.current ? "page" : undefined}
-								>
-									<span aria-hidden="true">
-										{
-											["▦", "⌖", "▥", "▤", "⌂"][
-												index === 5
-													? 4
-													: index === 3
-														? 2
-														: index === 2
-															? 3
-															: index === 1
-																? 0
-																: 1
-											]
-										}
-									</span>
-									<span>{label}</span>
-								</Link>
-							);
-						})}
-					</nav>
-				)}
 				{pendingHref && (
 					<div
 						className="site-nav-loading-bar"
@@ -378,6 +339,46 @@ export function SiteHeader() {
 					/>
 				)}
 			</header>
+			{isHueRoute && (
+				<nav
+					className="hue-mobile-nav"
+					aria-label={locale === "vi" ? "Điều hướng Huế" : "Huế navigation"}
+				>
+					{(
+						[
+							[1, "M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16"],
+							[0, "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"],
+							[3, "M4 20V9h6v11zm10 0V4h6v16z"],
+							[2, "M3 20h18M6 20V5h12v15M10 9h4m-4 4h4"],
+							[5, "M2 9l10-6 10 6H2zm3 3v6m7-6v6m7-6v6M3 21h18"],
+						] as const
+					).map(([index, path]) => {
+						const item = items[index];
+						return (
+							<Link
+								key={item.href}
+								href={item.href}
+								prefetch={false}
+								aria-current={item.current ? "page" : undefined}
+							>
+								<svg
+									aria-hidden="true"
+									width="18"
+									height="18"
+									viewBox="0 0 24 24"
+									stroke="currentColor"
+									fill="none"
+									strokeWidth="1.75"
+									strokeLinejoin="round"
+								>
+									<path d={path} />
+								</svg>
+								<span>{item.label}</span>
+							</Link>
+						);
+					})}
+				</nav>
+			)}
 		</>
 	);
 }

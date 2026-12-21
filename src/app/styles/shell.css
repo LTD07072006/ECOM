@@ -59,6 +59,49 @@ body:has(.heritage-map-shell) {
 	--focus-ring-halo: rgba(169, 233, 221, 0.22);
 }
 
+.site-header--public {
+	--shell-ink: var(--surface);
+	--shell-ink-raised: var(--jade-soft);
+	--shell-on-ink: var(--ink);
+	--shell-on-ink-muted: var(--ink-2);
+	--shell-on-ink-accent: var(--jade);
+	--shell-ink-rule: var(--line);
+	--focus-ring: var(--jade);
+}
+.site-header--public .site-ai-trigger:hover:not(:disabled) {
+	color: var(--jade);
+}
+.site-header--public .site-nav--bar .site-nav-link[aria-current="page"] {
+	color: var(--jade);
+	border-radius: var(--r-ctl);
+}
+.site-source-indicator {
+	order: 1;
+}
+.site-header-actions {
+	order: 2;
+}
+.site-source-indicator > [class^="source-"] {
+	display: none;
+}
+body:not(:has(main [data-map-engine])) .source-default,
+body:has(main [data-map-engine="maplibre"])
+	.site-source-indicator
+	.source-maplibre,
+body:has(main [data-map-engine="wemap"]) .site-source-indicator .source-wemap,
+body:has(main [data-map-engine="leaflet"])
+	.site-source-indicator
+	.source-leaflet,
+body:has(main [data-map-engine="openlayers"])
+	.site-source-indicator
+	.source-openlayers {
+	display: inline;
+}
+@media (max-width: 82rem) {
+	.site-header .site-source-indicator {
+		display: none;
+	}
+}
 .site-header--internal {
 	border-top: 3px solid var(--accent-teal);
 }
@@ -559,7 +602,7 @@ body:has(.heritage-map-shell) {
 	}
 
 	.site-header--public .site-nav-toggle {
-		min-height: 32px;
+		min-height: 44px;
 	}
 
 	.site-header--public .site-nav-disclosure {
@@ -571,7 +614,32 @@ body:has(.heritage-map-shell) {
 	}
 
 	.site-header--public .site-header-actions {
-		display: none;
+		width: auto;
+		margin-inline-start: auto;
+		gap: 4px;
+	}
+	.site-header--public .site-header-inner {
+		padding: 0 8px;
+		gap: 4px;
+	}
+	.site-header--public .locale-switcher select {
+		width: 4rem;
+	}
+	.site-header--public .site-header-actions > button {
+		width: 44px;
+		height: 44px;
+		overflow: hidden;
+		font-size: 0;
+		padding: 0;
+		justify-content: center;
+	}
+	.site-header--public .site-header-actions > .btn-cta::before {
+		content: "?";
+		font-size: 1rem;
+	}
+	.site-header--public .site-ai-trigger span {
+		position: absolute;
+		clip-path: inset(50%);
 	}
 
 	.hue-mobile-nav {
@@ -602,9 +670,15 @@ body:has(.heritage-map-shell) {
 		text-decoration: none;
 	}
 
-	.hue-mobile-nav a > span:first-child {
-		font-size: 1rem;
-		line-height: 1;
+	body:has(.heritage-map-shell) .hue-mobile-nav {
+		position: static;
+	}
+	body:has(.heritage-map-shell):has(.hue-mobile-nav) {
+		padding-bottom: 0;
+		grid-template-rows: auto minmax(0, 1fr) auto;
+	}
+	body:has(.heritage-map-shell) .hue-mobile-nav {
+		grid-row: 3;
 	}
 
 	.hue-mobile-nav a[aria-current="page"] {
