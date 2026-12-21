@@ -251,6 +251,13 @@
 	.study-map {
 		block-size: clamp(25rem, 57dvh, 34rem);
 	}
+	.study-map .hue-tools > span {
+		display: none;
+	}
+	.study-map .hue-basemap-control {
+		flex-shrink: 0;
+		white-space: nowrap;
+	}
 	.study-map .hue-tools button {
 		font-size: 0.78rem;
 		padding-inline: 0.35rem;

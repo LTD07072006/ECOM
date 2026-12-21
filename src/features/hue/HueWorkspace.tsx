@@ -570,7 +570,7 @@ export function HueWorkspace({
 	const [sheet, setSheet] = useState<SheetSize>("half");
 	// Spec §2.2: the six switches start folded behind one 32 px button, so the
 	// map owns the first viewport instead of sharing it with a 300 px column.
-	const [railFolded, setRailFolded] = useState(false);
+	const [railFolded, setRailFolded] = useState(true);
 	const [pointFilters, setPointFilters] = useState(initialPoints);
 	const [wardFilters, setWardFilters] = useState(initialWards);
 	const [roadFilters, setRoadFilters] = useState(initialRoads);

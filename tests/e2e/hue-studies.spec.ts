@@ -649,9 +649,7 @@ test("Huế heritage keeps both controls clickable under an open popup at both d
 			const dialogBox = await dialog.boundingBox();
 			expect(dialogBox).toBeTruthy();
 			if (dialogBox)
-				expect(dialogBox.y + dialogBox.height).toBeLessThanOrEqual(
-					centre.box.y,
-				);
+				expect(dialogBox.x + dialogBox.width).toBeLessThanOrEqual(centre.box.x);
 			await page.mouse.click(centre.point.x, centre.point.y);
 			await expect(dialog).toHaveCount(0);
 			for (const name of SIX_CENTRAL_SIGHTS) {

@@ -177,9 +177,9 @@ describe("§2.1 · the hero is one 40 px row", () => {
 /* -------------------------------------------------------- folded six layers */
 
 describe("§2.2 · the six layer switches fold behind one button", () => {
-	test("the rail starts open as a compact V5 layer list", () => {
+	test("the V5 rail starts folded so basemap controls remain usable", () => {
 		expect(workspaceSource).toContain(
-			"const [railFolded, setRailFolded] = useState(false);",
+			"const [railFolded, setRailFolded] = useState(true);",
 		);
 		expect(workspaceSource).toContain(
 			'data-rail={railFolded ? "folded" : "open"}',
