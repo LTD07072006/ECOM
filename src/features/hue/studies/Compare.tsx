@@ -75,7 +75,6 @@ import {
 	industryLabel,
 	matchesIndustry,
 } from "../competition";
-import { formatDdHemisphere } from "../coordinates";
 import {
 	type ComparePaneCamera,
 	formatMeasureArea,
@@ -133,9 +132,13 @@ import {
 	customStopId,
 	defaultSiteChecklist,
 } from "./fieldwork-plan";
-import { placeDetail } from "./point-readout";
+import { formatPointDDCompact, placeDetail } from "./point-readout";
 import { StudyPointReadout } from "./StudyPointReadout";
 import { demoCenters, type StudyProps } from "./study";
+
+function siteHeading(site: CompareAnalysis["sites"][number]) {
+	return `${site.letter} · ${site.name} · ${formatPointDDCompact(site.coords)}`;
+}
 
 const letters: readonly SiteLetter[] = ["A", "B", "C"];
 const maxSites = 3;
@@ -3428,10 +3431,7 @@ export function Compare({
 									return (
 										<li key={letters[index] ?? index}>
 											<div className="study-compare-site-head">
-												<strong>
-													{letters[index]} ·{" "}
-													{formatDdHemisphere(site.lat, site.lon, 5)}
-												</strong>
+												<strong>{siteHeading(siteAnalysis)}</strong>
 												<button
 													type="button"
 													onClick={() => removeSite(index)}
@@ -5805,12 +5805,7 @@ function CompareFinanceAndReport({
 						<dd>
 							{analysis.industryLabel[locale]} ·{" "}
 							{formatRadius(effectiveRadiusKm)} ·{" "}
-							{sites
-								.map(
-									(site, index) =>
-										`${letters[index]} ${formatDdHemisphere(site.lat, site.lon, 5)}`,
-								)
-								.join(" · ") || "—"}
+							{analysis.sites.map(siteHeading).join(" · ") || "—"}
 						</dd>
 						<dt>
 							{text.reportWards.replace("{count}", number(scope.wards.length))}

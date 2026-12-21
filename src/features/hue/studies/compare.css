@@ -282,6 +282,9 @@
 .matrix-y {
 	right: calc(100% + 0.35rem);
 	top: 0;
+	min-inline-size: 3rem;
+	white-space: nowrap;
+	text-align: end;
 }
 .matrix-x {
 	right: 0;

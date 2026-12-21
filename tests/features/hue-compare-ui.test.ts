@@ -747,3 +747,77 @@ describe("P0.2 · decoupled site source names, opt-in per-POI exclusion & prefer
 		expect(htmlSingle).not.toContain("prefer=");
 	});
 });
+
+describe("BUG-13/14 · site names in coordinate edit headings and print report", () => {
+	const third = { lon: 107.5847, lat: 16.4637 };
+	const threeCenters = [demoCenters[0], demoCenters[1], third];
+	const reportScope = (html: string) => {
+		const reportIdx = html.indexOf('id="hue-compare-report"');
+		expect(reportIdx).toBeGreaterThan(-1);
+		const scopeIdx = html.indexOf("Phạm vi đã dùng", reportIdx);
+		expect(scopeIdx).toBeGreaterThan(-1);
+		const dd = html.indexOf("<dd>", scopeIdx);
+		return html.slice(dd, html.indexOf("</dd>", dd));
+	};
+
+	/* BUG-13: the edit heading swapped lat/lon into formatDdHemisphere so every
+	   site printed "A · —"; it must keep the A · <name> · <coordinates> heading. */
+	test("edit headings keep the site letter and print resolved names plus real coordinates", () => {
+		const html = renderCompare("vi", {
+			scope: {
+				wards: ["19789"],
+				centers: demoCenters,
+				industry: "cafe",
+				radiusKm: 0.5,
+			},
+		});
+		const heads = [
+			...html.matchAll(
+				/study-compare-site-head"><strong>([\s\S]*?)<\/strong>/g,
+			),
+		].map((match) => match[1]);
+		expect(heads).toHaveLength(2);
+		expect(heads[0]).toContain("A · Cà phê Chân Cầu · ");
+		expect(heads[1]).toContain("B · Mọt · ");
+		expect(heads[0]).toContain("16.45390° N · 107.56160° E");
+		expect(heads[1]).toContain("16.46958° N · 107.59834° E");
+		expect(heads.join("")).not.toContain("· —");
+	});
+
+	/* BUG-14: the report listed bare letters with coordinates; it must name
+	   every site A/B/C and still print the coordinates. */
+	test("print report scope names all three sites and keeps their coordinates", () => {
+		const html = renderCompare("vi", {
+			scope: {
+				wards: ["19789"],
+				centers: threeCenters,
+				industry: "cafe",
+				radiusKm: 0.5,
+			},
+		});
+		const scope = reportScope(html);
+		expect(scope).toContain("A · Cà phê Chân Cầu · ");
+		expect(scope).toContain("B · Mọt · ");
+		expect(scope).toContain("C · ");
+		expect(scope).toContain("16.45390° N · 107.56160° E");
+		expect(scope).toContain("16.46958° N · 107.59834° E");
+		expect(scope).toContain("16.46370° N · 107.58470° E");
+		expect(scope).not.toContain("A —");
+		expect(scope).not.toContain("B —");
+	});
+
+	/* BUG-13: the Y-axis label must never be squeezed into one character per
+	   line; the CSS gives it nowrap and a minimum width. */
+	test("opportunity matrix Y-axis label is never wrapped per character", () => {
+		const css = readFileSync(
+			join(import.meta.dir, "../../src/features/hue/studies/compare.css"),
+			"utf8",
+		);
+		const rule = [...css.matchAll(/\.matrix-y\s*\{([^}]*)\}/g)]
+			.map((match) => match[1])
+			.join("\n");
+		expect(rule).toContain("white-space: nowrap");
+		expect(rule).toContain("min-inline-size");
+		expect(rule).toContain("text-align: end");
+	});
+});
