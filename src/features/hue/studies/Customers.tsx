@@ -581,11 +581,6 @@ export function Customers({
 		<>
 			<header className="hue-customers-intro">
 				<div>
-					<h2>
-						{locale === "vi"
-							? "Khách hàng quanh hai tâm"
-							: "Customers around two centres"}
-					</h2>
 					<p>
 						{locale === "vi" ? (
 							<>

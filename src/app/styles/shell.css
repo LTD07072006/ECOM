@@ -603,6 +603,11 @@ body:has(main [data-map-engine="openlayers"])
 
 	.site-header--public .site-nav-toggle {
 		min-height: 44px;
+		min-width: 44px;
+		justify-content: center;
+		gap: 0;
+		padding-inline: 0;
+		font-size: 0;
 	}
 
 	.site-header--public .site-nav-disclosure {
@@ -687,7 +692,8 @@ body:has(main [data-map-engine="openlayers"])
 	}
 
 	body:has(.hue-mobile-nav) {
-		padding-bottom: calc(58px + env(safe-area-inset-bottom));
+		--hue-nav-space: calc(58px + env(safe-area-inset-bottom));
+		padding-bottom: var(--hue-nav-space);
 	}
 }
 

@@ -1518,11 +1518,15 @@
 	.hue-detail[data-filled="true"] {
 		position: fixed;
 		inset-inline: 0.5rem;
-		inset-block-end: max(0.5rem, env(safe-area-inset-bottom));
+		inset-block-end: calc(
+			0.5rem +
+			var(--hue-nav-space, env(safe-area-inset-bottom))
+		);
 		z-index: 30;
 		--hue-sheet-ceiling: calc(
 			100dvh -
 			var(--hue-header-offset, 6.75rem) -
+			var(--hue-nav-space, 0px) -
 			1rem
 		);
 		max-block-size: var(--hue-sheet-ceiling);
@@ -1988,7 +1992,12 @@
 	.hue-map-first .hue-map {
 		min-block-size: clamp(
 			25rem,
-			calc(100dvh - var(--hue-stage-top, 13rem) + 3.5rem),
+			calc(
+				100dvh -
+				var(--hue-stage-top, 13rem) +
+				3.5rem -
+				var(--hue-nav-space, 0px)
+			),
 			48rem
 		);
 	}
