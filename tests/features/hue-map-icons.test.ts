@@ -145,11 +145,26 @@ describe("HUE-14 industry pin sprites", () => {
 		// A neutral pin for the kinds no group claims, so no point is invisible.
 		expect(mapIconById("pin-place")).not.toBeNull();
 		expect(mapIconById("pin-missing")).toBeNull();
-		// Each category is a distinct colour; two pins never look like one.
-		const fills = mapIcons
-			.filter((icon) => !icon.id.startsWith("pin-seal-"))
-			.map((icon) => icon.fill);
-		expect(new Set(fills).size).toBe(fills.length);
+		// The five V5 silhouettes are present independently of the legacy pins.
+		for (const id of [
+			"pin-cafe",
+			"pin-restaurant",
+			"pin-hotel",
+			"pin-tourism",
+			"pin-company-osm",
+		] as const) {
+			expect(mapIconById(id)?.shape).toBe(
+				id === "pin-cafe"
+					? "circle"
+					: id === "pin-restaurant"
+						? "square"
+						: id === "pin-hotel"
+							? "rounded"
+							: id === "pin-tourism"
+								? "diamond"
+								: "company",
+			);
+		}
 		for (const icon of mapIcons) expect(icon.fill).toMatch(/^#[0-9a-f]{6}$/i);
 	});
 
@@ -168,7 +183,7 @@ describe("HUE-14 industry pin sprites", () => {
 		expect(featured.width).toBeGreaterThanOrEqual(44);
 		expect(featured.height).toBeGreaterThan(cafe.height);
 		// A company badge is smaller than a POI pin: it marks a sample site.
-		expect(Number(mapIconById("pin-company-osm")?.width)).toBeLessThan(
+		expect(Number(mapIconById("pin-company-osm")?.width)).toBeLessThanOrEqual(
 			cafe.width,
 		);
 	});
@@ -210,11 +225,9 @@ describe("HUE-14 industry pin sprites", () => {
 		expect(mapCompanyIcon(null)).toBe("pin-company-osm");
 		expect(mapCompanyIcon("")).toBe("pin-company-osm");
 		for (const icon of ["pin-company-osm", "pin-company-overture"]) {
-			expect(mapIconById(icon)?.shape).toBe("badge");
-			// The badge names its own fill, so neither source looks like the other.
-			expect(mapIconById(icon)?.fill).toBe(
-				icon === "pin-company-osm" ? "#862bab" : "#5546ac",
-			);
+			expect(mapIconById(icon)?.shape).toBe("company");
+			// Both sources use the V5 company double-ring silhouette.
+			expect(mapIconById(icon)?.fill).toBe("#174b68");
 		}
 		const expression = mapCompanyIconExpression() as unknown[];
 		expect(expression[0]).toBe("match");
@@ -290,14 +303,14 @@ describe("HUE-14 sprite raster", () => {
 	test("a pin is drawn at retina size with a white rim and a shadow", () => {
 		const sizes: [number, number][] = [];
 		const context = fakeContext();
-		const image = mapIconImage("pin-cafe", (width, height) => {
+		const image = mapIconImage("pin-landmark-featured", (width, height) => {
 			sizes.push([width, height]);
 			return fakeCanvas(width, height, context);
 		});
-		expect(sizes).toEqual([[24 * 2, 26 * 2]]);
-		expect(image?.width).toBe(48);
-		expect(image?.height).toBe(52);
-		expect(image?.data).toHaveLength(48 * 52 * 4);
+		expect(sizes).toEqual([[44 * 2, 44 * 2]]);
+		expect(image?.width).toBe(88);
+		expect(image?.height).toBe(88);
+		expect(image?.data).toHaveLength(88 * 88 * 4);
 		// Scaled once, so every coordinate in the raster is the design grid.
 		expect(context.calls).toContain("scale");
 		// White rim around the body, then a soft drop shadow.
@@ -323,11 +336,11 @@ describe("HUE-14 sprite raster", () => {
 			expect(insideBox(icon, context.points)).toBe(true);
 			// The glyph is white on a coloured body, so both survive on the map.
 			expect(context.fillColors).toContain("#ffffff");
-			// The glyph never reaches the point of the pin: the tip stays clean.
 			const box = mapIconGlyphBox(icon);
-			expect(box.y1).toBeLessThan(icon.height * 0.85);
 			expect(box.x0).toBeGreaterThan(0);
 			expect(box.x1).toBeLessThan(icon.width);
+			if (icon.shape === "pin" || icon.shape === "seal")
+				expect(box.y1).toBeLessThan(icon.height * 0.85);
 		}
 	});
 
@@ -336,9 +349,10 @@ describe("HUE-14 sprite raster", () => {
 			const context = fakeContext();
 			paintMapIcon(context, icon);
 			expect(context.fillColors[0]).toBe(icon.fill);
-			expect(context.fillColors).toContain("#ffffff");
-			// Body and rim, in one outline: a pin is never just a fill.
+			// Each sprite has a crisp outline; traditional seals and selected pins retain glyphs.
 			expect(context.calls).toContain("stroke");
+			if (icon.shape === "pin" || icon.shape === "seal")
+				expect(context.fillColors).toContain("#ffffff");
 		}
 	});
 

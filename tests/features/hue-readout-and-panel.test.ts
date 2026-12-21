@@ -111,52 +111,59 @@ function renderDetailPanel(
 	);
 }
 
-describe("§4.2 · standardized circular SVG map icons", () => {
+describe("V5 · industry-shaped SVG map icons", () => {
 	test("defines the exact §4.2 category palette hex codes and labels", () => {
-		expect(HUE_ICON_SPECS.coffee.color).toBe("#A16207");
+		expect(HUE_ICON_SPECS.coffee.color).toBe("#B0511B");
+		expect(HUE_ICON_SPECS.coffee.shape).toBe("circle");
 		expect(HUE_ICON_SPECS.coffee.label.vi).toBe("Cà phê");
 
-		expect(HUE_ICON_SPECS.utensils.color).toBe("#EA580C");
+		expect(HUE_ICON_SPECS.utensils.color).toBe("#9A4A2E");
+		expect(HUE_ICON_SPECS.utensils.shape).toBe("square");
 		expect(HUE_ICON_SPECS.utensils.label.vi).toBe("Nhà hàng");
 
-		expect(HUE_ICON_SPECS["bed-double"].color).toBe("#7C3AED");
+		expect(HUE_ICON_SPECS["bed-double"].color).toBe("#086B60");
+		expect(HUE_ICON_SPECS["bed-double"].shape).toBe("rounded");
 		expect(HUE_ICON_SPECS["bed-double"].label.vi).toBe("Khách sạn");
 
-		expect(HUE_ICON_SPECS.landmark.color).toBe("#BE123C");
+		expect(HUE_ICON_SPECS.landmark.color).toBe("#7D2419");
+		expect(HUE_ICON_SPECS.landmark.shape).toBe("diamond");
 		expect(HUE_ICON_SPECS.landmark.label.vi).toBe("Di tích");
 
-		expect(HUE_ICON_SPECS["building-2"].color).toBe("#2563EB");
+		expect(HUE_ICON_SPECS["building-2"].color).toBe("#174B68");
+		expect(HUE_ICON_SPECS["building-2"].shape).toBe("company");
 		expect(HUE_ICON_SPECS["building-2"].label.vi).toBe("Doanh nghiệp");
 
 		expect(HUE_ICON_SPECS["graduation-cap"].color).toBe("#0891B2");
+		expect(HUE_ICON_SPECS["graduation-cap"].shape).toBe("square");
 		expect(HUE_ICON_SPECS["graduation-cap"].label.vi).toBe("Giáo dục");
 
-		expect(HUE_ICON_SPECS.hospital.color).toBe("#DC2626");
+		expect(HUE_ICON_SPECS.hospital.color).toBe("#C62828");
+		expect(HUE_ICON_SPECS.hospital.shape).toBe("square");
 		expect(HUE_ICON_SPECS.hospital.label.vi).toBe("Y tế");
 
 		expect(HUE_ICON_SPECS["map-pin"].color).toBe("#0F766E");
 		expect(HUE_ICON_SPECS["map-pin"].label.vi).toBe("Đang chọn");
 	});
 
-	test("produces 22-26px circular SVGs with 1.75px white stroke and distinct inner glyphs", () => {
+	test("produces the five V5 silhouettes and preserves the separate selected pin", () => {
 		const glyphs = new Set<string>();
 		for (const key of HUE_CATEGORY_ICON_KEYS) {
 			const spec = HUE_ICON_SPECS[key];
-			expect(spec.size).toBeGreaterThanOrEqual(22);
-			expect(spec.size).toBeLessThanOrEqual(26);
-
+			expect(spec.shape).not.toBe("pin");
 			const svg = generateHueIconSvg(key);
 			expect(svg).toContain(`width="${spec.size}" height="${spec.size}"`);
-			expect(svg).toContain(
-				`<circle cx="12" cy="12" r="10.5" fill="${spec.color}" stroke="#FFFFFF" stroke-width="1.75"/>`,
-			);
-			const innerGlyph = svg
-				.replace(/<svg[^>]*><circle[^>]*\/>/, "")
-				.replace(/<\/svg>$/, "");
-			expect(innerGlyph.length).toBeGreaterThan(10);
-			glyphs.add(innerGlyph);
+			glyphs.add(spec.shape);
 		}
-		expect(glyphs.size).toBe(HUE_CATEGORY_ICON_KEYS.length);
+		expect(glyphs.size).toBe(5);
+		expect([...glyphs]).toEqual(
+			expect.arrayContaining([
+				"circle",
+				"square",
+				"rounded",
+				"diamond",
+				"company",
+			]),
+		);
 	});
 
 	test("produces 36-40px selected map-pin SVG with #0F766E fill, 2px white stroke, and bottom-center anchor", () => {

@@ -173,7 +173,7 @@ describe("HUE-14 pinned industry sprites", () => {
 		const expression = badge?.layout?.["icon-image"] as unknown[];
 		for (const id of ["pin-company-overture", "pin-company-osm"])
 			expect(expression).toContain(id);
-		expect(mapIconById("pin-company-osm")?.shape).toBe("badge");
+		expect(mapIconById("pin-company-osm")?.shape).toBe("company");
 		// FIX-03: 968 badges no longer overlap each other; the SDK folds them into
 		// bubbles above this zoom, and a placed badge keeps 4 px of room.
 		expect(badge?.layout?.["icon-allow-overlap"]).toBe(false);
