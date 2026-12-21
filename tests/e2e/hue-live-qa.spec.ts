@@ -133,6 +133,173 @@ test("Desktop tab navigation keeps each heading below the sticky header", async 
 	}
 });
 
+test("Compare keeps both sets of map tools reachable without horizontal scrolling", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 1280, height: 720 });
+	await page.goto(`${url}/hue/compare`);
+	await page.getByRole("button", { name: "Nạp A/B mẫu" }).click();
+	const bars = page.locator(".ol-compare-toolbar");
+	await expect(bars).toHaveCount(2);
+	for (const bar of await bars.all()) {
+		await bar.evaluate((el) => el.scrollIntoView({ block: "center" }));
+		await expect
+			.poll(() => bar.evaluate((el) => el.scrollWidth - el.clientWidth))
+			.toBe(0);
+		const buttons = bar.getByRole("button");
+		await expect(buttons).toHaveCount(12);
+		await expect
+			.poll(() =>
+				buttons.evaluateAll((items) =>
+					items
+						.filter((button) => {
+							const box = button.getBoundingClientRect();
+							return !button.contains(
+								document.elementFromPoint(
+									box.x + box.width / 2,
+									box.y + box.height / 2,
+								),
+							);
+						})
+						.map((button) => button.outerHTML),
+				),
+			)
+			.toEqual([]);
+		const crosshair = bar.getByRole("button", { name: "Dấu tâm" });
+		const before = await crosshair.getAttribute("aria-pressed");
+		await crosshair.click();
+		await expect(crosshair).toHaveAttribute(
+			"aria-pressed",
+			String(before !== "true"),
+		);
+	}
+});
+
+test("Customers distinguishes local distances from Compare street-network walking", async ({
+	page,
+	request,
+}) => {
+	const status = await request.get(`${url}/api/hue/isochrone?check=1`);
+	expect(status.ok()).toBe(true);
+	test.skip(
+		(await status.json()).configured,
+		"Local-only policy requires no Valhalla endpoint",
+	);
+	const calls: string[] = [];
+	page.on("request", (req) => {
+		if (req.url().includes("/api/hue/isochrone?lon=")) calls.push(req.url());
+	});
+	await page.goto(`${url}/hue/customers`);
+	await page.getByRole("button", { name: /Tải hai tâm/ }).click();
+	const panel = page.locator(".hue-isochrone-panel");
+	await panel.getByRole("button", { name: "Đi bộ" }).click();
+	await expect(
+		panel.locator("[data-isochrone-provider=fallback]"),
+	).toContainText("Ước tính cục bộ");
+	await expect(panel.locator("tbody th")).toHaveText([
+		"300 m",
+		"600 m",
+		"900 m",
+	]);
+	await expect(panel).toContainText("không phải thời gian đi bộ");
+	await page.goto(`${url}/hue/compare`);
+	await expect(page.locator(".study-compare-walking-note")).toContainText(
+		"Khách hàng",
+	);
+	await expect(
+		page.getByRole("button", { name: /Đi bộ 5\/10\/15/ }),
+	).toBeDisabled();
+	expect(calls).toEqual([]);
+});
+
+test("Fieldwork keeps OSM on DNS failure until the user switches providers", async ({
+	page,
+}) => {
+	let osm = 0;
+	const automatic: string[] = [];
+	page.on("request", (req) => {
+		if (/arcgisonline|wemap/i.test(req.url())) automatic.push(req.url());
+	});
+	await page.route("**/tile.openstreetmap.org/**", (route) => {
+		osm++;
+		return route.abort("namenotresolved");
+	});
+	await page.goto(`${url}/hue/fieldwork`);
+	const map = page.locator(".fieldwork-leaflet-frame");
+	const osmButton = map.getByRole("button", { name: "OSM", exact: true });
+	await expect(osmButton).toHaveAttribute("aria-pressed", "true");
+	const retry = map.getByRole("button", { name: "Thử lại", exact: true });
+	await expect(retry).toBeVisible();
+	await expect(osmButton).toHaveAttribute("aria-pressed", "true");
+	const initial = osm;
+	expect(initial).toBeGreaterThan(0);
+	await retry.click();
+	await expect.poll(() => osm).toBeGreaterThan(initial);
+	await expect(retry).toBeVisible();
+	expect(automatic).toEqual([]);
+	const toolbar = map.locator(".fieldwork-leaflet-toolbar");
+	await toolbar.getByRole("button", { name: "Vệ tinh", exact: true }).click();
+	await expect(retry).toBeVisible();
+	await expect(map).toHaveAttribute("data-map-basemap", "satellite");
+	const esri = automatic.length;
+	expect(esri).toBeGreaterThan(0);
+	await retry.click();
+	await expect.poll(() => automatic.length).toBeGreaterThan(esri);
+	await expect(map).toHaveAttribute("data-map-basemap", "satellite");
+	expect(automatic.every((request) => request.includes("arcgisonline"))).toBe(
+		true,
+	);
+	await toolbar.getByRole("button", { name: "Nền cục bộ" }).click();
+	await expect(map).toHaveAttribute("data-map-basemap", "local");
+	await page.context().setOffline(true);
+	await page.evaluate(() => window.dispatchEvent(new Event("offline")));
+	await expect(map).toHaveAttribute("data-basemap-status", "ready");
+	await expect(retry).toBeHidden();
+});
+
+test("Fieldwork offers local distances for all three stops before consent", async ({
+	page,
+}) => {
+	const sent: string[] = [];
+	page.on("request", (req) => {
+		if (req.url().includes("/api/hue/route")) sent.push(req.url());
+	});
+	await page.goto(`${url}/hue/compare`);
+	await page.getByRole("button", { name: "Nạp A/B mẫu" }).click();
+	await page.getByRole("button", { name: "Bấm bản đồ để thêm điểm" }).click();
+	await page
+		.locator(".ol-compare-canvas")
+		.first()
+		.click({ position: { x: 130, y: 160 } });
+	await expect(page.locator(".study-compare-sites > li")).toHaveCount(3);
+	await page.locator('.study-compare-verdict a[href*="fieldwork"]').click();
+	await page
+		.locator("[data-import-source]")
+		.getByRole("button", { name: /Tạo phiếu từ 3 điểm/ })
+		.click();
+	const actions = page.locator(".fieldwork-plan button[aria-pressed]");
+	await expect(actions).toHaveText([
+		"Đường thẳng",
+		"Đường thẳng",
+		"Đường thẳng",
+	]);
+	for (const action of await actions.all()) {
+		await action.click();
+		await expect(action).toHaveAttribute("aria-pressed", "true");
+		await expect(page.locator(".fieldwork-route")).toContainText(
+			"Đường thẳng, chưa có tuyến thực tế",
+		);
+	}
+	const consent = page.locator(".fieldwork-consent input");
+	if (await consent.isVisible()) {
+		await consent.check();
+		await expect(actions).toHaveText(["Tuyến", "Tuyến", "Đường thẳng"]);
+		await actions.last().click();
+		await consent.uncheck();
+	}
+	expect(sent).toEqual([]);
+});
+
 test("Compare shares all three sites without storage or a saved visit", async ({
 	page,
 	context,
