@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { hueModeCamera } from "../hue-basemap";
 import {
@@ -8,7 +9,7 @@ import {
 	hueWardExtrusionHeight,
 } from "../hue-map-modes";
 import type { MapEngine, Selection } from "../model";
-import { poiGroupLabel } from "../points";
+import { poiGroupLabel, pointProperties } from "../points";
 import { wardMissingColor } from "../wards";
 import { hueDefaultBasemap, type WemapMap } from "../wemap-map";
 import {
@@ -606,6 +607,66 @@ export function Atlas({
 	}
 
 	const ready = shortlistReady(shortlist);
+	const publishedPopulation = rows.every((row) => row.population !== null)
+		? rows.reduce((total, row) => total + (row.population ?? 0), 0)
+		: null;
+	const sampleBusinesses =
+		data.companies?.features.filter(
+			(feature) => pointProperties(feature).sample,
+		).length ?? null;
+	const cityStats = [
+		{
+			label: locale === "vi" ? "Đơn vị hành chính" : "Administrative units",
+			value: atlasNumber(rows.length, 0, locale),
+			detail:
+				locale === "vi" ? "Toàn TP · hồ sơ 2025" : "Citywide · 2025 profile",
+		},
+		{
+			label: locale === "vi" ? "Dân số hồ sơ 2025" : "2025 profile population",
+			value: atlasNumber(publishedPopulation, 0, locale),
+			detail:
+				locale === "vi"
+					? "Tổng hồ sơ đơn vị đã nạp"
+					: "Sum of loaded unit profiles",
+		},
+		{
+			label: locale === "vi" ? "Đường và kiệt, ngõ" : "Road and alley segments",
+			value: data.roads
+				? atlasNumber(data.roads.features.length, 0, locale)
+				: "—",
+			detail: data.roads
+				? locale === "vi"
+					? "Đã nạp lớp đường"
+					: "Road layer loaded"
+				: locale === "vi"
+					? "Chỉ nạp khi yêu cầu"
+					: "Loaded on request",
+		},
+		{
+			label: locale === "vi" ? "Điểm POI dịch vụ" : "Service POIs",
+			value: data.pois
+				? atlasNumber(data.pois.features.length, 0, locale)
+				: "—",
+			detail: data.pois
+				? locale === "vi"
+					? "Điểm trong lớp đã nạp"
+					: "Rows in loaded layer"
+				: locale === "vi"
+					? "Lớp chưa sẵn sàng"
+					: "Layer unavailable",
+		},
+		{
+			label: locale === "vi" ? "Cơ sở mẫu có tọa độ" : "Geocoded sample sites",
+			value:
+				sampleBusinesses === null
+					? "—"
+					: atlasNumber(sampleBusinesses, 0, locale),
+			detail:
+				locale === "vi"
+					? "Mẫu dữ liệu, chưa xác minh"
+					: "Sample data, unverified",
+		},
+	];
 	const shortlistRows = shortlist.map((entry) => ({
 		entry,
 		row: byCode.get(entry.code) ?? null,
@@ -613,6 +674,20 @@ export function Atlas({
 
 	return (
 		<div className="hue-atlas">
+			<section
+				className="hue-atlas-kpis"
+				aria-label={
+					locale === "vi" ? "Số liệu toàn thành phố" : "Citywide figures"
+				}
+			>
+				{cityStats.map((stat) => (
+					<div className="hue-atlas-kpi" key={stat.label}>
+						<span>{stat.label}</span>
+						<strong>{stat.value}</strong>
+						<small>{stat.detail}</small>
+					</div>
+				))}
+			</section>
 			<div className="study-grid">
 				<StudyMap
 					data={mapData}
@@ -696,6 +771,67 @@ export function Atlas({
 						<strong>{copy.engineLabel}:</strong>{" "}
 						{activeEngine === "wemap" ? copy.engineWemap : copy.engineFallback}
 					</p>
+
+					<section
+						className="hue-atlas-ranking"
+						aria-labelledby="hue-atlas-ranking-title"
+					>
+						<div className="hue-atlas-ranking-heading">
+							<div>
+								<h3 id="hue-atlas-ranking-title">
+									{locale === "vi"
+										? `Xếp hạng ${active.label.vi.toLowerCase()}`
+										: `Ranking · ${active.label.en.toLowerCase()}`}
+								</h3>
+								<p className="hue-hint">
+									{locale === "vi"
+										? `Top 6 / ${rows.length} đơn vị`
+										: `Top 6 / ${rows.length} units`}
+								</p>
+							</div>
+							{picked ? (
+								<span className="hue-atlas-rank-badge">
+									#{ranked.findIndex(({ row }) => row.code === picked) + 1}
+								</span>
+							) : null}
+						</div>
+						<ol className="hue-atlas-rank-list">
+							{ranked.slice(0, 6).map(({ row, value, rank }) => {
+								const top = atlasValue(ranked[0]?.row, metric) ?? 0;
+								const width =
+									value === null || top <= 0 ? 0 : (value / top) * 100;
+								return (
+									<li
+										key={row.code}
+										className={picked === row.code ? "is-selected" : undefined}
+									>
+										<button
+											type="button"
+											onClick={() => selectWard(row.code)}
+											aria-pressed={picked === row.code}
+										>
+											{rank ?? "—"}. {row.name.replace(/^(Phường|Xã) /, "")}
+										</button>
+										<span className="hue-atlas-rank-track" aria-hidden="true">
+											<span
+												style={{
+													width: `${Math.min(100, Math.max(0, width))}%`,
+												}}
+											/>
+										</span>
+										<strong>{atlasFigure(value, active, locale)}</strong>
+									</li>
+								);
+							})}
+						</ol>
+						{shortlist.length >= shortlistMin ? (
+							<Link className="hue-atlas-compare-link" href="/hue/compare">
+								{locale === "vi"
+									? `So sánh (${shortlist.length}) →`
+									: `Compare (${shortlist.length}) →`}
+							</Link>
+						) : null}
+					</section>
 
 					<div
 						className="hue-atlas-metrics hue-atlas-3d"
