@@ -177,13 +177,23 @@ describe("§2.1 · the hero is one 40 px row", () => {
 /* -------------------------------------------------------- folded six layers */
 
 describe("§2.2 · the six layer switches fold behind one button", () => {
-	test("the rail starts folded and the map takes the column", () => {
+	test("the rail starts open as a compact V5 layer list", () => {
 		expect(workspaceSource).toContain(
-			"const [railFolded, setRailFolded] = useState(true);",
+			"const [railFolded, setRailFolded] = useState(false);",
 		);
 		expect(workspaceSource).toContain(
 			'data-rail={railFolded ? "folded" : "open"}',
 		);
+	});
+
+	test("the V5 layer list sits on the right, clear of the search and place card", () => {
+		const rail = block(desktop, '.hue-layout[data-field="false"] .hue-rail {');
+		expect(rail).toContain("inset-inline-start: auto;");
+		expect(rail).toContain("inset-inline-end: 0.75rem;");
+		expect(rail).toContain("inset-block-start: 3.5rem;");
+		const detail = block(desktop, '.hue-detail[data-filled="true"] {');
+		expect(detail).toContain("inset-block-start: 8rem;");
+		expect(detail).toContain("inset-inline-start: 0.75rem;");
 	});
 
 	test("the trigger names the live count over the six switches", () => {
@@ -221,8 +231,8 @@ describe("§2.2 · the six layer switches fold behind one button", () => {
 	test("the popover is a floating 248 px panel over the canvas", () => {
 		const rail = block(desktop, '.hue-layout[data-field="false"] .hue-rail {');
 		expect(rail).toContain("position: absolute;");
-		expect(rail).toContain("inset-block-start: 0.5rem;");
-		expect(rail).toContain("inset-inline-start: 0.5rem;");
+		expect(rail).toContain("inset-block-start: 3.5rem;");
+		expect(rail).toContain("inset-inline-end: 0.75rem;");
 		// Above the search pill and the chips it covers while open.
 		expect(pixels(rail, "z-index")[0] ?? 0).toBe(0);
 		expect(rail).toContain("z-index: 26;");
@@ -245,9 +255,9 @@ describe("§2.2 · the six layer switches fold behind one button", () => {
 			workspace,
 			'.hue-layout[data-field="false"] .hue-map .hue-search {',
 		);
-		expect(pixels(shift, "inset-inline-start")[0]).toBe(128);
-		// 8rem of trigger plus the pill still lands inside the canvas.
-		expect(shift).toContain("inline-size: min(50rem, calc(100% - 8.5rem))");
+		expect(pixels(shift, "inset-inline-start")[0]).toBe(12);
+		// Search shares the left edge with the V5 place drawer.
+		expect(shift).toContain("inline-size: min(30rem, calc(100% - 2rem))");
 	});
 });
 

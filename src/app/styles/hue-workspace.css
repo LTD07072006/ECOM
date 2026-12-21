@@ -1303,7 +1303,7 @@
 		font-size: 0.75rem;
 	}
 
-	/* The rail is a popover over the canvas instead of a 300–340 px column. */
+	/* V5 puts the compact layer disclosure below the map toolbar on the right. */
 	.hue-layout[data-field="false"] {
 		grid-template-columns: minmax(0, 1fr);
 		grid-template-areas: "stage";
@@ -1314,8 +1314,9 @@
 	.hue-layout[data-field="false"] .hue-rail {
 		position: absolute;
 		z-index: 26;
-		inset-block-start: 0.5rem;
-		inset-inline-start: 0.5rem;
+		inset-block-start: 3.5rem;
+		inset-inline-start: auto;
+		inset-inline-end: 0.75rem;
 		display: grid;
 		gap: 0.25rem;
 		justify-items: start;
@@ -1324,11 +1325,14 @@
 		padding: 0;
 	}
 
-	/* The trigger keeps the top-left corner; the search pill starts after it. The
-	   8rem slot fits the longest label ("Layers (6/6)" at 12 px) with its arrow. */
+	/* Search and industry chips share the clear top-left corner. */
 	.hue-layout[data-field="false"] .hue-map .hue-search {
-		inset-inline-start: 8rem;
-		inline-size: min(50rem, calc(100% - 8.5rem));
+		inset-inline-start: 0.75rem;
+		inline-size: min(30rem, calc(100% - 2rem));
+	}
+
+	.hue-layout[data-field="false"] .hue-search-chips {
+		max-inline-size: calc(100vw - 3rem);
 	}
 
 	/* A field mode keeps the in-flow rail: its controls are not a map overlay. */
@@ -1387,7 +1391,7 @@
 	.hue-detail[data-filled="true"] {
 		position: absolute;
 		grid-area: map;
-		inset-block-start: 9.75rem;
+		inset-block-start: 8rem;
 		inset-inline-start: 0.75rem;
 		z-index: 20;
 		inline-size: min(22.5rem, 46%);
