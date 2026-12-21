@@ -946,7 +946,16 @@ export function Atlas({
 						) : null}
 					</ul>
 
-					<p className="hue-hint">{copy.rampNote}</p>
+					<details className="hue-atlas-fold">
+						<summary>{copy.metricDetailLabel}</summary>
+						<p className="hue-hint">
+							{active.unit[locale]} · {active.period[locale]}
+						</p>
+						{!active.categorical && (
+							<p className="hue-hint">{copy.classNote}</p>
+						)}
+						<p className="hue-hint">{copy.rampNote}</p>
+					</details>
 					<details className="hue-atlas-fold">
 						<summary>{copy.ledeLabel}</summary>
 						<p className="hue-hint">{copy.lede}</p>

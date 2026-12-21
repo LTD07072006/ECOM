@@ -531,6 +531,7 @@ describe("P1.3 · financial thresholds, blank scenarios, 12/24/36m cash flow & s
 		expect(reportIdx).toBeGreaterThan(-1);
 		const reportHtml = html.slice(reportIdx);
 		expect(reportHtml).toContain("Kết luận đầu trang (đồng bộ)");
+		expect(reportHtml).toContain("Cảnh báo mẫu mỏng");
 		expect(reportHtml).toContain("10.000.000 ₫");
 		expect(reportHtml).toContain("16.000.000 ₫");
 		expect(reportHtml).toContain("12 tháng");

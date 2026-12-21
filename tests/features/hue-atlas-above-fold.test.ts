@@ -162,6 +162,7 @@ describe("P2 #4 · secondary guidance is folded, not deleted", () => {
 		expect(html).not.toContain('<details class="hue-atlas-fold" open');
 		// Folded copy is still in the markup, so a reader can open it.
 		expect(html).toContain("Tô một chỉ tiêu mỗi lần");
+		expect(html).toContain("Năm lớp chia theo phân vị");
 		expect(html).toContain("Tâm khung bao");
 		// And the coordinate is still the compact readout, unchanged.
 		expect(html).toContain("study-point-dd");

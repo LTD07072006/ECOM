@@ -2965,6 +2965,26 @@ export function Compare({
 		);
 	};
 
+	const thinSampleWarning = analysis.verdict.hasThinSampleCaveat ? (
+		<p
+			className="study-compare-thin-sample"
+			role="status"
+			data-thin-sample-warning="true"
+		>
+			<strong>{text.thinSampleTitle}</strong>{" "}
+			{fill(text.thinSampleSites, {
+				sites: analysis.verdict.thinSampleSites
+					.map(
+						(site) =>
+							`${site.letter} (${number(site.matchedPoiCount)} ${analysis.industryLabel[locale].toLowerCase()})`,
+					)
+					.join(", "),
+				min: String(competitorSampleMinimum),
+			})}{" "}
+			{text.thinSampleHint}
+		</p>
+	) : null;
+
 	const competitorRowLabel =
 		analysis.competitorTerm === "sameCategory"
 			? text.sameCategoryRow
@@ -2997,25 +3017,7 @@ export function Compare({
 					{analysis.verdict.headline[locale]}
 				</h2>
 
-				{analysis.verdict.hasThinSampleCaveat ? (
-					<p
-						className="study-compare-thin-sample"
-						role="status"
-						data-thin-sample-warning="true"
-					>
-						<strong>{text.thinSampleTitle}</strong>{" "}
-						{fill(text.thinSampleSites, {
-							sites: analysis.verdict.thinSampleSites
-								.map(
-									(site) =>
-										`${site.letter} (${number(site.matchedPoiCount)} ${analysis.industryLabel[locale].toLowerCase()})`,
-								)
-								.join(", "),
-							min: String(competitorSampleMinimum),
-						})}{" "}
-						{text.thinSampleHint}
-					</p>
-				) : null}
+				{thinSampleWarning}
 
 				<p className="hue-hint study-compare-verdict-caveat">
 					{isDemoCenterPair(sites)
@@ -4948,6 +4950,7 @@ export function Compare({
 
 				{/* -------- TAB 4: FINANCE (P1.3) & TAB 6: REPORT (always mounted for print/state) -------- */}
 				<CompareFinanceAndReport
+					thinSampleWarning={thinSampleWarning}
 					ref={financeRef}
 					locale={locale}
 					data={data}
@@ -5028,6 +5031,7 @@ export function Compare({
 /* ====================================================== Finance & Print Report */
 
 function CompareFinanceAndReport({
+	thinSampleWarning,
 	locale,
 	data,
 	scope,
@@ -5043,6 +5047,7 @@ function CompareFinanceAndReport({
 	fill,
 	onFinanceSummaryChange,
 }: Pick<StudyProps, "locale" | "data" | "scope" | "update"> & {
+	thinSampleWarning: React.ReactNode;
 	effectiveRadiusKm: number;
 	sites: Coordinates[];
 	pairs: { from: number; to: number }[];
@@ -5785,6 +5790,7 @@ function CompareFinanceAndReport({
 						<dd>
 							<strong>{analysis.verdict.headline[locale]}</strong> —{" "}
 							{analysis.verdict.bullets[locale].join(" ")}
+							{thinSampleWarning}
 						</dd>
 						<dt>{text.reportDataset}</dt>
 						<dd>{analysis.dataVersion || "—"}</dd>

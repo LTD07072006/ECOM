@@ -107,17 +107,18 @@ function fakeMap(
 		};
 	};
 
-	const tools = options.toolbarRect
+	const { toolbarRect } = options;
+	const tools = toolbarRect
 		? {
 				getBoundingClientRect: () => ({
 					x: frameX,
-					y: options.toolbarRect!.top,
-					top: options.toolbarRect!.top,
-					bottom: options.toolbarRect!.bottom,
+					y: toolbarRect.top,
+					top: toolbarRect.top,
+					bottom: toolbarRect.bottom,
 					left: frameX,
 					right: frameX + width,
 					width,
-					height: options.toolbarRect!.bottom - options.toolbarRect!.top,
+					height: toolbarRect.bottom - toolbarRect.top,
 				}),
 			}
 		: null;
