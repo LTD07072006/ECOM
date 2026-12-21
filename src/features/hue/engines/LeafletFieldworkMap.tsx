@@ -52,7 +52,7 @@ export type GpsState = {
 	message?: string;
 };
 
-/** Tile error threshold before automatically stepping down to the next basemap. */
+/** Tile error threshold before surfacing a source error (never an automatic switch). */
 export const LEAFLET_TILE_ERROR_THRESHOLD = 3;
 
 const DEFAULT_CENTER: [number, number] = [16.469, 107.5886];
@@ -113,8 +113,7 @@ const copy = {
 			"Không đọc được vị trí GPS từ thiết bị. Bạn vẫn có thể kéo ghim thực địa thủ công.",
 		gpsUseOrigin: "Dùng vị trí GPS làm điểm xuất phát",
 		gpsAccuracy: (m: number) => `±${m} m`,
-		fallbackBadge:
-			"Nền bản đồ trực tuyến không tải được — đang hiển thị nền vector cục bộ Huế.",
+		sourceError: "Không tải được nền bản đồ. Thử lại hoặc chọn nền khác.",
 		retryTiles: "Thử lại",
 		pinTooltip: "Ghim thực địa — kéo hoặc bấm trên bản đồ để chỉnh tọa độ",
 		gpsTooltip: "Vị trí GPS trực tiếp",
@@ -154,8 +153,7 @@ const copy = {
 			"Could not read GPS coordinates from this device. You can still drag the fieldwork pin manually.",
 		gpsUseOrigin: "Use GPS as route origin",
 		gpsAccuracy: (m: number) => `±${m} m`,
-		fallbackBadge:
-			"Online map tiles unavailable — showing local Huế vector fallback.",
+		sourceError: "Could not load map tiles. Retry or choose another basemap.",
 		retryTiles: "Retry",
 		pinTooltip: "Fieldwork pin — drag or click map to fine-tune coordinates",
 		gpsTooltip: "Live GPS location",
@@ -231,7 +229,7 @@ export function buildGoogleMapsDirectionsUrl(
 	return `https://www.google.com/maps/dir/?${params.toString()}`;
 }
 
-/** Steps down to the next Leaflet basemap when tiles fail to load. */
+/** Fallback order for explicit basemap changes; tile errors never switch automatically. */
 export function nextLeafletBasemap(
 	current: "osm" | "satellite" | "local",
 ): "satellite" | "local" {
@@ -760,32 +758,16 @@ export function LeafletFieldworkMap({
 				resizeObserver.observe(containerRef.current);
 				map.once("unload", () => resizeObserver.disconnect());
 			}
-
-			if (typeof navigator !== "undefined" && navigator.onLine === false) {
-				setBasemap("local");
-				setBasemapStatus("fallback");
-			}
 		};
 
 		void init().catch(() => {
 			if (!disposed) {
-				setBasemap("local");
 				setBasemapStatus("fallback");
 			}
 		});
 
-		const onOffline = () => {
-			setBasemap((current) => {
-				if (current === "local") return current;
-				setBasemapStatus("fallback");
-				return "local";
-			});
-		};
-		window.addEventListener("offline", onOffline);
-
 		return () => {
 			disposed = true;
-			window.removeEventListener("offline", onOffline);
 			try {
 				if (mapRef.current) rememberLeafletCamera(mapRef.current);
 				pinMarkerRef.current?.remove();
@@ -821,7 +803,7 @@ export function LeafletFieldworkMap({
 		[],
 	);
 
-	// Sync tile basemap and automatic fallback on tileerror >= 3 or offline.
+	// Sync the selected tile basemap; tile errors surface an error instead of switching source.
 	useEffect(() => {
 		const L = leafletRef.current;
 		const map = mapRef.current;
@@ -837,25 +819,25 @@ export function LeafletFieldworkMap({
 		}
 
 		if (basemap === "local") {
-			setBasemapStatus((prev) => (prev === "fallback" ? "fallback" : "ready"));
+			setBasemapStatus("ready");
 			return;
 		}
 
 		if (typeof navigator !== "undefined" && navigator.onLine === false) {
-			setBasemap("local");
 			setBasemapStatus("fallback");
 			return;
 		}
 
 		const url = basemap === "satellite" ? ESRI_SATELLITE_URL : OSM_TILE_URL;
 		let tileErrors = 0;
-		let steppedDown = false;
+		const onOffline = () => setBasemapStatus("fallback");
 		setBasemapStatus("loading");
 
 		// Render remote raster tiles onto off-DOM-decoded `<canvas>` tiles via
 		// Leaflet GridLayer so blocked/offline tiles never leave undecodable
 		// `<img>` nodes in the DOM while still emitting Leaflet tileload/tileerror.
 		const inflight = new Map<HTMLElement, HTMLImageElement>();
+		// SAFETY: Leaflet extend preserves the GridLayer constructor; only createTile changes.
 		const CanvasTileLayer = L.GridLayer.extend({
 			createTile(
 				this: LeafletNS.GridLayer,
@@ -910,21 +892,19 @@ export function LeafletFieldworkMap({
 		});
 
 		layer.on("tileerror", () => {
-			if (steppedDown) return;
 			tileErrors += 1;
-			if (tileErrors >= LEAFLET_TILE_ERROR_THRESHOLD) {
-				steppedDown = true;
-				const next = nextLeafletBasemap(basemap);
-				setBasemap(next);
-				setBasemapStatus(next === "local" ? "fallback" : "loading");
+			if (tileErrors === LEAFLET_TILE_ERROR_THRESHOLD) {
+				setBasemapStatus("fallback");
 			}
 		});
 
 		layer.addTo(map);
 		layer.bringToBack();
 		tileLayerRef.current = layer;
+		window.addEventListener("offline", onOffline);
 
 		return () => {
+			window.removeEventListener("offline", onOffline);
 			for (const img of inflight.values()) {
 				img.onload = null;
 				img.onerror = null;
@@ -1542,6 +1522,7 @@ export function LeafletFieldworkMap({
 		setEngine("leaflet");
 		setBasemap(next);
 		setBasemapStatus(next === "local" ? "ready" : "loading");
+		setRetryNonce((n) => n + 1);
 		setWemapStatus("idle");
 		setWemapError(null);
 	};
@@ -1568,7 +1549,6 @@ export function LeafletFieldworkMap({
 	}, []);
 
 	const retryOnlineTiles = () => {
-		setBasemap("osm");
 		setBasemapStatus("loading");
 		setRetryNonce((n) => n + 1);
 	};
@@ -1735,8 +1715,19 @@ export function LeafletFieldworkMap({
 			)}
 
 			{engine === "leaflet" && basemapStatus === "fallback" && (
-				<div className="fieldwork-leaflet-banner" role="status">
-					<span>{t.fallbackBadge}</span>
+				<div
+					className="fieldwork-leaflet-banner"
+					role="status"
+					data-basemap-error="true"
+				>
+					<span>
+						{basemap === "osm"
+							? "OSM"
+							: basemap === "satellite"
+								? t.satellite
+								: t.local}
+						: {t.sourceError}
+					</span>
 					<button type="button" onClick={retryOnlineTiles}>
 						{t.retryTiles}
 					</button>
