@@ -24,7 +24,11 @@ import { formatDistance } from "../map-tools";
 import type { Selection } from "../model";
 import { type Coordinates, distanceKm, pointProperties } from "../points";
 import { formatMeters, roadKindLabel, surfaceLabel, wardNames } from "../roads";
-import { acceptFieldPhoto, type FieldPhotoRefusal } from "./field-photo";
+import {
+	acceptFieldPhoto,
+	type FieldPhotoRefusal,
+	fieldPhotoLimit,
+} from "./field-photo";
 import {
 	corridorCentres,
 	corridorNamed,
@@ -86,9 +90,10 @@ import { demoCenters, type StudyProps } from "./study";
 
 const copy = {
 	vi: {
-		panelLabel: "Đường tiếp cận và phiếu thực địa",
-		mapLabel: "Bản đồ hành lang qua cầu và các điểm dừng thực địa",
-		corridorHeading: "Chọn cầu và hai đầu cầu",
+		panelLabel: "Kế hoạch thực địa và danh sách điểm dừng",
+		mapLabel: "Bản đồ thực địa với các điểm dừng",
+		corridorHeading: "Thứ tự điểm dừng & khảo sát",
+
 		corridorLede:
 			"Hình học cầu lấy từ các đoạn đường cùng tên trong lớp đường, gồm cả đường dẫn lên cầu. Khoảng cách dưới đây là đường thẳng giữa hai đỉnh xa nhau nhất, không phải chiều dài công bố của công trình.",
 		roadsGate: "Chưa tải lớp đường nên chưa đọc được cầu, phố và kiệt.",
@@ -2625,7 +2630,10 @@ function FieldStopCard({
 				</div>
 				<div className="fieldwork-photos">
 					<label htmlFor={`${id}-photos`}>
-						{t.photosAdd}
+						<span className="fieldwork-photo-count">
+							{locale === "vi" ? "Ảnh thực địa" : "Field photos"} (
+							{photos.length}/{fieldPhotoLimit})
+						</span>
 						<input
 							id={`${id}-photos`}
 							type="file"
