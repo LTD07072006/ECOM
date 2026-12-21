@@ -16,6 +16,8 @@ import {
 import { alleyZoom, streetZoom } from "../roads";
 import { SightSeal } from "../SightSeal";
 import { type Sight, sights } from "../sights-data";
+import styles from "./HeritageMap.module.css";
+import { openingSights } from "./heritage-catalog";
 import {
 	HERITAGE_LANDMARK_BEFORE_LAYER_ID,
 	HERITAGE_LANDMARK_LAYER_ID,
@@ -24,8 +26,6 @@ import {
 	heritageLandmarkMarkerLift,
 	isHeritageLandmarkId,
 } from "./heritage-landmark-layer";
-import styles from "./HeritageMap.module.css";
-import { openingSights } from "./heritage-catalog";
 
 export type HeritageFrame = {
 	sights: readonly Sight[];
@@ -552,7 +552,7 @@ function initialCamera(
 	if (bounds) {
 		return {
 			center: [(bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2],
-			zoom: 14.5,
+			zoom: 14.8,
 			pitch: cameraPitch(mode),
 		};
 	}

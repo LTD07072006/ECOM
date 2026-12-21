@@ -563,3 +563,165 @@
 		scroll-behavior: auto;
 	}
 }
+
+/* V5 map-first controls: keep the map visible and the drawer independent. */
+.filters {
+	display: flex;
+	gap: 0.35rem;
+	max-inline-size: calc(100vw - 1rem);
+	overflow-x: auto;
+	padding-block: 0.1rem 0.2rem;
+	overscroll-behavior-inline: contain;
+	scrollbar-width: none;
+}
+
+.filters::-webkit-scrollbar {
+	display: none;
+}
+
+.filters button {
+	flex: 0 0 auto;
+	min-block-size: 2rem;
+	padding: 0 0.65rem;
+	border: 1px solid var(--lane-rule-strong);
+	border-radius: 999px;
+	background: rgba(255, 255, 255, 0.97);
+	color: var(--lane-ink);
+	font: inherit;
+	font-size: 0.75rem;
+	cursor: pointer;
+	box-shadow: 0 1px 5px rgba(20, 45, 67, 0.12);
+}
+
+.filters button[aria-pressed="true"] {
+	border-color: var(--accent-teal-deep);
+	background: var(--accent-teal-deep);
+	color: #fff;
+}
+
+.popup {
+	position: absolute;
+	z-index: 19;
+	inset-block-start: 7rem;
+	inset-inline-start: max(1.25rem, env(safe-area-inset-left));
+	inline-size: min(22.25rem, calc(100vw - 2.5rem));
+	max-block-size: calc(100% - 8.5rem);
+}
+
+.popupMedia {
+	block-size: 10.75rem;
+}
+
+.rightRail {
+	position: absolute;
+	z-index: 12;
+	inset-block-start: 7rem;
+	inset-inline-end: max(1.25rem, env(safe-area-inset-right));
+	display: grid;
+	justify-items: end;
+	gap: 0.45rem;
+	max-inline-size: 12rem;
+}
+
+.rightRail .controls {
+	display: grid;
+	justify-items: end;
+}
+
+.toolsToggle,
+.toolsMenu > :where(button, a) {
+	min-block-size: 2.75rem;
+	padding: 0 0.75rem;
+	border: 1px solid var(--lane-rule-strong);
+	border-radius: var(--radius-control);
+	background: rgba(255, 255, 255, 0.97);
+	color: var(--lane-ink);
+	font: inherit;
+	font-size: 0.8125rem;
+	font-weight: 600;
+	text-decoration: none;
+	white-space: nowrap;
+	cursor: pointer;
+	box-shadow: 0 1px 5px rgba(20, 45, 67, 0.14);
+}
+
+.toolsToggle span {
+	margin-inline-start: 0.25rem;
+	padding: 0.1rem 0.35rem;
+	border-radius: 999px;
+	background: var(--accent-primary-deep);
+	color: #fff;
+	font-size: 0.7rem;
+}
+
+.toolsToggle[aria-expanded="true"] {
+	border-color: var(--accent-teal-deep);
+	color: var(--accent-teal-deep);
+}
+
+.toolsMenu {
+	display: grid;
+	gap: 0.35rem;
+	padding: 0.4rem;
+	border: 1px solid var(--lane-rule-strong);
+	border-radius: var(--radius-panel);
+	background: var(--bg-card);
+	box-shadow: 0 18px 34px -22px rgba(16, 31, 43, 0.55);
+}
+
+.toolsMenu > :where(button, a) {
+	min-block-size: 2.5rem;
+	text-align: start;
+}
+
+@media (max-width: 48rem) {
+	.topLeft {
+		inset-block-start: max(0.5rem, env(safe-area-inset-top));
+		inset-inline: max(0.5rem, env(safe-area-inset-left))
+			max(4rem, env(safe-area-inset-right));
+		inline-size: auto;
+	}
+
+	.searchRow {
+		gap: 0;
+	}
+
+	.searchRow .discover {
+		position: absolute;
+		inset-inline-end: 0;
+		inset-block-start: 0;
+		max-inline-size: 3.25rem;
+		overflow: hidden;
+	}
+
+	.filters {
+		max-inline-size: 100%;
+	}
+
+	.popup {
+		inset-block-start: auto;
+		inset-block-end: max(0.5rem, env(safe-area-inset-bottom));
+		inset-inline: max(0.5rem, env(safe-area-inset-left))
+			max(0.5rem, env(safe-area-inset-right));
+		inline-size: auto;
+		max-block-size: min(56dvh, calc(100% - 8rem));
+	}
+
+	.popupMedia {
+		block-size: 7.25rem;
+	}
+
+	.rightRail {
+		inset-block-start: auto;
+		inset-block-end: max(0.75rem, env(safe-area-inset-bottom));
+		inset-inline-end: max(0.5rem, env(safe-area-inset-right));
+	}
+
+	.rightRail .controls {
+		display: none;
+	}
+
+	.stage[data-popup="true"] .rightRail {
+		inset-block-end: calc(min(56dvh, 28rem) + 1rem);
+	}
+}
