@@ -28,6 +28,7 @@
 }
 
 .fieldwork .fieldwork-panel {
+	container-type: inline-size;
 	max-block-size: clamp(34rem, calc(100dvh - 14rem), 48rem);
 	overflow: auto;
 	padding: 0.875rem;
@@ -83,10 +84,6 @@
 
 .fieldwork-gate p {
 	margin: 0 0 0.5rem;
-}
-
-.fieldwork .fieldwork-panel {
-	container-type: inline-size;
 }
 
 .fieldwork-ends {

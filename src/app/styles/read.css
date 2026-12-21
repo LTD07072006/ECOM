@@ -14,7 +14,7 @@
 }
 
 .read-sheet,
-.read-page > .read-column {
+:where(.read-page) > .read-column {
 	margin: auto;
 	padding: clamp(1rem, 3vw, 2.5rem);
 	background: var(--surface);
