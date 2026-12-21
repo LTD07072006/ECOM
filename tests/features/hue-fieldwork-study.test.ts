@@ -701,7 +701,10 @@ describe("P1.4 · Compare → Fieldwork handoff & custom/nudged stops", () => {
 		expect(href).toContain("industry=cafe");
 		expect(href).toContain("radius=0.5");
 		expect(href).toContain("ward=19789");
-		expect(href).toContain("survey=");
+		expect(href).not.toContain("%25");
+		expect(new URL(href, "http://localhost").searchParams.get("survey")).toBe(
+			"107.5616013,16.4539007;107.5983449,16.4695754;107.58005,16.47005",
+		);
 
 		for (const forbidden of [
 			"rent",
@@ -719,6 +722,48 @@ describe("P1.4 · Compare → Fieldwork handoff & custom/nudged stops", () => {
 		]) {
 			expect(href).not.toContain(forbidden);
 		}
+	});
+
+	test("buildFieldworkHandoffHref keeps A;B;C slot order, dedups coords, and skips invalid points", () => {
+		const href = buildFieldworkHandoffHref({
+			sites: [
+				{
+					slot: "C",
+					coordinates: { lon: 107.58005, lat: 16.47005 },
+				},
+				{
+					slot: "A",
+					coordinates: { lon: 107.5616013, lat: 16.4539007 },
+				},
+				{
+					slot: "B",
+					coordinates: { lon: 107.5616013, lat: 16.4539007 },
+				},
+			],
+			industry: "cafe",
+			radiusKm: 0.5,
+		});
+		expect(new URL(href, "http://localhost").searchParams.get("survey")).toBe(
+			"107.5616013,16.4539007;107.58005,16.47005",
+		);
+
+		const invalidHref = buildFieldworkHandoffHref({
+			sites: [
+				{
+					slot: "A",
+					coordinates: { lon: 107.5616013, lat: 16.4539007 },
+				},
+				{
+					slot: "B",
+					coordinates: { lon: Number.NaN, lat: 16.4695754 },
+				},
+			],
+			industry: "cafe",
+			radiusKm: 0.5,
+		});
+		expect(
+			new URL(invalidHref, "http://localhost").searchParams.get("survey"),
+		).toBe("107.5616013,16.4539007");
 	});
 
 	test("saveFieldworkHandoff / readFieldworkHandoff round-trips A/B/C sites and strips private finance keys", () => {

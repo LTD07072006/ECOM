@@ -2532,15 +2532,16 @@ export function buildFieldworkHandoffHref(
 		params.set("ward", validWards.join(","));
 	}
 
-	// `decodeShareState` supports up to 2 survey centers in URL; full A/B/C
-	// details (IDs, names, 3rd site, checklists) ride via `saveFieldworkHandoff`.
+	// All A/B/C coordinates ride in the URL so a clean Fieldwork tab can preview
+	// them without storage; the main map's share-state still caps at two pins.
 	const surveyPairs: string[] = [];
-	for (const site of input.sites) {
+	for (const slot of compareSiteSlots) {
+		const site = input.sites.find((candidate) => candidate.slot === slot);
+		if (!site) continue;
 		const coords = validCoordinates(site.coordinates);
 		if (!coords) continue;
 		const formatted = `${coords.lon},${coords.lat}`;
 		if (!surveyPairs.includes(formatted)) surveyPairs.push(formatted);
-		if (surveyPairs.length >= 2) break;
 	}
 	if (surveyPairs.length) {
 		params.set("survey", surveyPairs.join(";"));

@@ -3,10 +3,15 @@ import {
 	buildFieldworkHandoffHref,
 	compareFieldworkAction,
 	type FieldworkHandoffInput,
+	parseCompareUrlFallback,
 	readFieldworkHandoff,
 	resolveFieldworkImportPreview,
+	urlFallbackToHandoff,
 } from "../../src/features/hue/studies/fieldwork-plan";
-import { studyNextHref } from "../../src/features/hue/studies/study";
+import {
+	studyNextHref,
+	studyScope,
+} from "../../src/features/hue/studies/study";
 
 function memoryStorage() {
 	const map = new Map<string, string>();
@@ -83,6 +88,61 @@ describe("Compare → Fieldwork: one handoff for the header and conclusion butto
 		// The preview reads; only the confirmed import writes the field plan.
 		expect(session.map.has("hue.fieldwork.plan.v1")).toBe(false);
 		expect([...session.map.keys()]).toHaveLength(1);
+	});
+
+	test("A/B/C href keeps all three coordinates and preferred C into a clean-tab Fieldwork preview", () => {
+		const payloadWithC = {
+			...payload,
+			preferredSlot: "C" as const,
+			sites: [
+				...payload.sites,
+				{
+					slot: "C" as const,
+					poiId: null,
+					name: "Ghim C",
+					coordinates: { lon: 107.58005, lat: 16.47005 },
+				},
+			],
+			...({
+				rent: 12_000_000,
+				orders: 80,
+			} as Record<string, unknown>),
+		};
+		const href = compareFieldworkAction(payloadWithC).href;
+		expect(href).toBe(buildFieldworkHandoffHref(payloadWithC));
+		expect(href).not.toContain("%25");
+		const query = href.slice(href.indexOf("?"));
+		const survey = new URLSearchParams(query.slice(1)).get("survey");
+		expect(survey).toBe(
+			"107.5616013,16.4539007;107.5983449,16.4695754;107.58005,16.47005",
+		);
+		expect(new URLSearchParams(query.slice(1)).get("prefer")).toBe("C");
+		for (const forbidden of ["rent", "orders", "12000000"]) {
+			expect(href).not.toContain(forbidden);
+		}
+
+		// Fresh tab: no storage handoff, only the URL.
+		const fallback = parseCompareUrlFallback(query);
+		if (!fallback) throw new Error("expected URL fallback");
+		expect(fallback.sites.map((site) => site.slot)).toEqual(["A", "B", "C"]);
+		expect(fallback.sites.map((site) => site.coordinates)).toEqual([
+			{ lon: 107.5616013, lat: 16.4539007 },
+			{ lon: 107.5983449, lat: 16.4695754 },
+			{ lon: 107.58005, lat: 16.47005 },
+		]);
+		expect(fallback.preferredSlot).toBe("C");
+		const handoff = urlFallbackToHandoff(fallback);
+		if (!handoff) throw new Error("expected handoff");
+		const preview = resolveFieldworkImportPreview([], handoff);
+		expect(preview.items.map((item) => item.slot)).toEqual(["A", "B", "C"]);
+		expect(preview.counts.total).toBe(3);
+		expect(preview.preferredSlot).toBe("C");
+
+		// Main map keeps its two-pin contract while the preview holds A/B/C.
+		expect(studyScope(query).centers).toEqual([
+			{ lon: 107.5616013, lat: 16.4539007 },
+			{ lon: 107.5983449, lat: 16.4695754 },
+		]);
 	});
 
 	test("the header next button uses the reported handoff and falls back to the plain route", () => {
