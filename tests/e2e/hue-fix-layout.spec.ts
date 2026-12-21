@@ -309,8 +309,14 @@ test("FIX-02 · the phone's search pill, tools panel and chips keep their corner
 	const page = await context.newPage();
 	await openHue(page, reviewed);
 
-	const pill = await rectOf(page, ".hue-search-pill");
-	const summary = await rectOf(page, ".hue-toolbox > summary");
+	// Restoring the selected ward scrolls the stage. Compare both boxes in one frame.
+	const [pill, summary] = await page.evaluate(() =>
+		[".hue-search-pill", ".hue-toolbox > summary"].map(
+			(selector) =>
+				document.querySelector(selector)?.getBoundingClientRect().toJSON() ??
+				null,
+		),
+	);
 	expect(pill).not.toBeNull();
 	expect(summary).not.toBeNull();
 	if (pill && summary)
