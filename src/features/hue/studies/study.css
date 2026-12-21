@@ -264,6 +264,7 @@
 	}
 }
 @media print {
+	body:has(.hue-study) :is(.skip-link, .hue-mobile-nav),
 	.site-header,
 	.study-heading .study-actions,
 	.hue-study :where(button),

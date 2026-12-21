@@ -440,7 +440,13 @@ test("Compare names all pins and prints valid Hue coordinates before roads load"
 		.filter({ hasText: "Phạm vi đã dùng" })
 		.locator("+ dd");
 	for (const media of ["screen", "print"] as const) {
+		if (media === "print")
+			await page.setViewportSize({ width: 794, height: 1123 });
 		await page.emulateMedia({ media });
+		if (media === "print") {
+			await expect(page.locator(".skip-link")).toBeHidden();
+			await expect(page.locator(".hue-mobile-nav")).toBeHidden();
+		}
 		await expect(scope).toBeVisible();
 		await expect(scope).toContainText("A · Cà phê Chân Cầu");
 		await expect(scope).toContainText("B · Mọt");
