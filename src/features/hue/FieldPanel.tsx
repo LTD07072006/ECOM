@@ -42,12 +42,17 @@ export function FieldPanel({
 	const common = { data, selection, onSelect, onSave, onShow };
 	const sites = work.mode === "sites";
 	useEffect(() => {
-		const hash = window.location.hash;
-		if (hash !== "#discover-food" && hash !== "#discover-craft") return;
-		setTopic(hash === "#discover-food" ? "food" : "craft");
-		const panel = document.getElementById("hue-fieldwork");
-		panel?.focus({ preventScroll: true });
-		panel?.scrollIntoView({ block: "start" });
+		function openTopic() {
+			const hash = window.location.hash;
+			if (hash !== "#discover-food" && hash !== "#discover-craft") return;
+			setTopic(hash === "#discover-food" ? "food" : "craft");
+			const panel = document.getElementById("hue-fieldwork");
+			panel?.focus({ preventScroll: true });
+			panel?.scrollIntoView({ block: "start" });
+		}
+		openTopic();
+		window.addEventListener("hashchange", openTopic);
+		return () => window.removeEventListener("hashchange", openTopic);
 	}, []);
 	return (
 		<section

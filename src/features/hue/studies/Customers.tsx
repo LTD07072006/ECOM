@@ -622,7 +622,7 @@ export function Customers({
 							type="button"
 							onClick={() => setCenters(demoCenters.slice(0, 2))}
 						>
-							{locale === "vi" ? "Tải 2 tâm mẫu" : "Load 2 example centres"}
+							{c.loadExamples}
 						</button>
 					) : null}
 					<Link href="/hue/compare">
@@ -751,7 +751,6 @@ export function Customers({
 								</article>
 							);
 						})}
-						{centers.length === 0 ? <p>{c.noCenters}</p> : null}
 					</section>
 					<p
 						className="hue-customers-engine-badge"
@@ -984,14 +983,6 @@ export function Customers({
 							))}
 						</ul>
 						<div className="study-actions">
-							{centers.length === 0 ? (
-								<button
-									type="button"
-									onClick={() => setCenters(demoCenters.slice(0, 2))}
-								>
-									{c.loadExamples}
-								</button>
-							) : null}
 							{centers.length < 2 ? (
 								<button
 									type="button"

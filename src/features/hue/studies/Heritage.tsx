@@ -513,7 +513,11 @@ export function Heritage({
 							<button
 								key={group.id}
 								type="button"
-								aria-pressed={!frame.all && frame.sights === group.sights}
+								aria-pressed={
+									!frame.all &&
+									frame.sights ===
+										(group.id === "citadel" ? openingSights : group.sights)
+								}
 								onClick={() => frameGroup(group)}
 							>
 								{filterLabels[group.id] ?? group.name[locale]}

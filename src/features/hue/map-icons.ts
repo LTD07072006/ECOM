@@ -82,7 +82,8 @@ export const mapIconPixelRatio = 2;
 const categoryColor = (id: string, fallback: string): string =>
 	marketCategories.find((category) => category.id === id)?.color ?? fallback;
 
-const badgeSize = { width: 12, height: 12 } as const;
+const badgeSize = { width: 18, height: 18 } as const;
+const companySize = { width: 16, height: 16 } as const;
 
 /** Catalog order is registration order; each id is the SDK's `icon-image` name. */
 const seal = {
@@ -176,14 +177,14 @@ export const mapIcons: readonly MapIcon[] = [
 		fill: "#174b68",
 		glyph: "disc",
 		shape: "company",
-		...badgeSize,
+		...companySize,
 	},
 	{
 		id: "pin-company-overture",
-		fill: "#174b68",
+		fill: "#5546ac",
 		glyph: "disc",
 		shape: "company",
-		...badgeSize,
+		...companySize,
 	},
 ];
 

@@ -606,6 +606,8 @@ export function Atlas({
 		);
 	}
 
+	const pickedRank = ranked.find(({ row }) => row.code === picked)?.rank;
+	const leaders = ranked.filter(({ rank }) => rank !== null).slice(0, 6);
 	const ready = shortlistReady(shortlist);
 	const publishedPopulation = rows.every((row) => row.population !== null)
 		? rows.reduce((total, row) => total + (row.population ?? 0), 0)
@@ -785,18 +787,16 @@ export function Atlas({
 								</h3>
 								<p className="hue-hint">
 									{locale === "vi"
-										? `Top 6 / ${rows.length} đơn vị`
-										: `Top 6 / ${rows.length} units`}
+										? `Top ${leaders.length} / ${rows.length} đơn vị`
+										: `Top ${leaders.length} / ${rows.length} units`}
 								</p>
 							</div>
-							{picked ? (
-								<span className="hue-atlas-rank-badge">
-									#{ranked.findIndex(({ row }) => row.code === picked) + 1}
-								</span>
+							{pickedRank ? (
+								<span className="hue-atlas-rank-badge">#{pickedRank}</span>
 							) : null}
 						</div>
 						<ol className="hue-atlas-rank-list">
-							{ranked.slice(0, 6).map(({ row, value, rank }) => {
+							{leaders.map(({ row, value, rank }) => {
 								const top = atlasValue(ranked[0]?.row, metric) ?? 0;
 								const width =
 									value === null || top <= 0 ? 0 : (value / top) * 100;

@@ -1631,6 +1631,10 @@ export function Compare({
 		1,
 	);
 	const mobileLayerStats = useMemo(() => {
+		const sampleCount =
+			data.companies?.features.filter(
+				(feature) => pointProperties(feature).sample,
+			).length ?? null;
 		const population = mobileOpportunityPoints.reduce(
 			(total, ward) => total + (ward.population ?? 0),
 			0,
@@ -1658,13 +1662,16 @@ export function Compare({
 			],
 			[
 				formatNumber(locale, population),
-				data.wards ? population : null,
+				data.wards &&
+				mobileOpportunityPoints.every((ward) => ward.population !== null)
+					? population
+					: null,
 				vi ? "Dân số hồ sơ 2025" : "2025 population",
 			],
 			[
-				formatNumber(locale, data.companies?.features.length ?? 0),
-				data.companies ? data.companies.features.length : null,
-				vi ? "Công ty có tọa độ" : "Geocoded companies",
+				formatNumber(locale, sampleCount ?? 0),
+				sampleCount,
+				vi ? "Cơ sở mẫu có tọa độ" : "Geocoded sample sites",
 			],
 		] as const;
 	}, [data, locale, mobileOpportunityPoints, vi]);
@@ -3531,7 +3538,12 @@ export function Compare({
 					aria-labelledby="compare-mobile-score-title"
 				>
 					<div className="study-compare-mobile-photo">
-						<img src="/hue/sights/ngo-mon.webp" alt="Ngọ Môn Đại Nội Huế" />
+						<img
+							src="/hue/sights/ngo-mon.webp"
+							alt={
+								vi ? "Ngọ Môn Đại Nội Huế" : "Ngọ Môn Gate, Huế Imperial City"
+							}
+						/>
 					</div>
 					<div className="study-compare-mobile-title">
 						<h2 id="compare-mobile-score-title">
@@ -3664,6 +3676,39 @@ export function Compare({
 							: "Insufficient data for the matrix."}
 					</p>
 				)}
+				<details>
+					<summary>
+						{vi ? "Bảng số liệu từng phường, xã" : "Ward data table"}
+					</summary>
+					<div className="study-table">
+						<table>
+							<thead>
+								<tr>
+									<th>{vi ? "Địa bàn" : "Area"}</th>
+									<th>{vi ? "Người/km²" : "People/km²"}</th>
+									<th>
+										{vi
+											? "POI cùng ngành/10.000 dân"
+											: "Sector POIs/10,000 residents"}
+									</th>
+								</tr>
+							</thead>
+							<tbody>
+								{mobileOpportunityPoints.map((ward) => (
+									<tr key={ward.code}>
+										<th scope="row">{ward.name}</th>
+										<td>
+											{ward.density === null ? "—" : number(ward.density, 0)}
+										</td>
+										<td>
+											{ward.per10k === null ? "—" : number(ward.per10k, 1)}
+										</td>
+									</tr>
+								))}
+							</tbody>
+						</table>
+					</div>
+				</details>
 				<p className="hue-hint">
 					{vi
 						? "Chỉ số sàng lọc từ dữ liệu đã công bố; không phải dự báo doanh thu hoặc lưu lượng khách."

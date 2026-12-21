@@ -183,7 +183,7 @@ describe("HUE-14 industry pin sprites", () => {
 		expect(featured.width).toBeGreaterThanOrEqual(44);
 		expect(featured.height).toBeGreaterThan(cafe.height);
 		// A company badge is smaller than a POI pin: it marks a sample site.
-		expect(Number(mapIconById("pin-company-osm")?.width)).toBeLessThanOrEqual(
+		expect(Number(mapIconById("pin-company-osm")?.width)).toBeLessThan(
 			cafe.width,
 		);
 	});
@@ -227,7 +227,9 @@ describe("HUE-14 industry pin sprites", () => {
 		for (const icon of ["pin-company-osm", "pin-company-overture"]) {
 			expect(mapIconById(icon)?.shape).toBe("company");
 			// Both sources use the V5 company double-ring silhouette.
-			expect(mapIconById(icon)?.fill).toBe("#174b68");
+			expect(mapIconById(icon)?.fill).toBe(
+				icon === "pin-company-osm" ? "#174b68" : "#5546ac",
+			);
 		}
 		const expression = mapCompanyIconExpression() as unknown[];
 		expect(expression[0]).toBe("match");

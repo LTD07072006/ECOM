@@ -85,6 +85,8 @@ export function InquiryDialog({
 				ref={triggerRef}
 				type="button"
 				className={triggerClassName}
+				aria-label={trigger ?? t("profile.requestSupport")}
+				title={trigger ?? t("profile.requestSupport")}
 				onClick={() => setOpen(true)}
 			>
 				{trigger ?? t("profile.requestSupport")}
