@@ -16,6 +16,8 @@ import {
 	wemapBounds,
 	wemapFitVisible,
 	wemapFraming,
+	wemapVisibleFloor,
+	type WemapInsets,
 	type WemapMap,
 } from "./wemap-map";
 
@@ -98,4 +100,64 @@ export function focusRadius(
 		padding: focusPadding,
 		maxZoom: 16,
 	});
+}
+
+/**
+ * Add the floating study toolbar to the top inset when it covers the canvas.
+ * A toolbar in normal flow sits above the canvas and needs no inset.
+ */
+export function studyToolbarInsets(
+	frame: { x: number; y: number; width: number; height: number },
+	insets: WemapInsets,
+	toolbarBottom: number | null,
+): WemapInsets {
+	if (toolbarBottom === null || !Number.isFinite(toolbarBottom)) return insets;
+	const covered = toolbarBottom - frame.y;
+	if (covered <= 0) return insets;
+	const ceiling = Math.max(
+		0,
+		frame.height - insets.bottom - wemapVisibleFloor,
+	);
+	return { ...insets, top: Math.max(insets.top, Math.min(covered, ceiling)) };
+}
+
+function studyToolbarBottom(map: WemapMap): number | null {
+	try {
+		const tools = map
+			.getCanvas()
+			.closest(".study-map")
+			?.querySelector<HTMLElement>(".hue-tools");
+		return tools ? tools.getBoundingClientRect().bottom : null;
+	} catch {
+		return null;
+	}
+}
+
+/**
+ * Frame both radius circles in the visible canvas, leaving room for the study
+ * toolbar that floats over the top of the Customers map.
+ */
+export function focusStudyRadius(
+	map: WemapMap | null,
+	centers: readonly Coordinates[],
+	radiusKm: number,
+): boolean {
+	if (!map) return false;
+	const bounds = radiusBounds(centers, radiusKm);
+	if (!bounds) return false;
+	const framing = wemapFraming(map);
+	if (!framing) return false;
+	return wemapFitVisible(
+		map,
+		bounds,
+		{
+			frame: framing.frame,
+			insets: studyToolbarInsets(
+				framing.frame,
+				framing.insets,
+				studyToolbarBottom(map),
+			),
+		},
+		{ padding: focusPadding, maxZoom: 16 },
+	);
 }

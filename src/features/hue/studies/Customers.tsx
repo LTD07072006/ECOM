@@ -95,6 +95,7 @@ const copy = {
 		selectCenter: (index: number) => `Xem tâm ${centerName(index)} trên bản đồ`,
 		removeCenter: (index: number) => `Bỏ tâm ${centerName(index)}`,
 		clearCenters: "Xóa cả hai tâm",
+		viewBoth: "Xem cả hai",
 		centerSummary: (total: number, competitors: number) =>
 			`Đang vẽ ${total} · cùng ngành ${competitors}`,
 		extraCenters: (count: number) =>
@@ -238,6 +239,7 @@ const copy = {
 			`Show centre ${centerName(index)} on the map`,
 		removeCenter: (index: number) => `Remove centre ${centerName(index)}`,
 		clearCenters: "Clear both centres",
+		viewBoth: "View both",
 		centerSummary: (total: number, competitors: number) =>
 			`Drawn ${total} · same industry ${competitors}`,
 		extraCenters: (count: number) =>
@@ -383,6 +385,7 @@ export function Customers({
 	const [sources, setSources] = useState<SourceToggles>(defaultSources);
 	const [mode, setMode] = useState<PointMode>("heat");
 	const [active, setActive] = useState(0);
+	const [fitNonce, setFitNonce] = useState(0);
 	const [armed, setArmed] = useState(false);
 	const [store, setStore] = useState<FoodSurveyStore | null>(null);
 	const [storeLoaded, setStoreLoaded] = useState(false);
@@ -411,6 +414,14 @@ export function Customers({
 	}, []);
 
 	const centers = useMemo(() => scope.centers.slice(0, 2), [scope.centers]);
+	const fitRadius = useMemo(
+		() => ({
+			centers,
+			radiusKm: scope.radiusKm,
+			token: `${activeBasemap}:${fitNonce}`,
+		}),
+		[activeBasemap, centers, fitNonce, scope.radiusKm],
+	);
 	const extraCenters = scope.centers.length - centers.length;
 	const activeIndex = Math.min(active, Math.max(0, centers.length - 1));
 	const activeCentre = centers[activeIndex] ?? null;
@@ -624,7 +635,14 @@ export function Customers({
 						>
 							{c.loadExamples}
 						</button>
-					) : null}
+					) : (
+						<button
+							type="button"
+							onClick={() => setFitNonce((value) => value + 1)}
+						>
+							{c.viewBoth}
+						</button>
+					)}
 					<Link href="/hue/compare">
 						{locale === "vi"
 							? "Chuyển sang Mặt bằng →"
@@ -648,6 +666,7 @@ export function Customers({
 					isochroneGeoJson={activeIsochrone?.geojson ?? null}
 					centers={centers}
 					radiusKm={scope.radiusKm}
+					fitRadius={fitRadius}
 					selectedCodes={scope.wards}
 					pointMode={mode}
 					focus={centers[activeIndex]}
