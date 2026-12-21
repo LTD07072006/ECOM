@@ -76,6 +76,17 @@
 	margin: 0;
 }
 
+.study-compare-thin-sample {
+	margin: 0;
+	padding: 0.35rem 0.6rem;
+	border: 1px solid var(--status-warning-border);
+	border-radius: 0.45rem;
+	background: var(--status-warning-bg);
+	color: var(--status-warning-fg);
+	font-size: 0.8125rem;
+	line-height: 1.45;
+}
+
 .hue-study a.study-compare-cta-link,
 .study-compare-cta-link {
 	display: inline-flex;

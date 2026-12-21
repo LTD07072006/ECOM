@@ -174,6 +174,42 @@ describe("P0.4 · top-of-page verdict summary & Fieldwork handoff", () => {
 		expect(fieldworkHref).not.toContain("120000000");
 	});
 
+	test("thin-sample warning sits next to the survey-A recommendation, not in the settings list", () => {
+		// The review could not connect the thin-sample caveat to the verdict it
+		// qualifies: it was rendered as a bullet far below the maps.
+		const html = renderCompare("vi", {
+			scope: {
+				wards: ["19789"],
+				centers: demoCenters,
+				industry: "cafe",
+				radiusKm: 0.5,
+				finance: [specFinanceA, specFinanceB],
+			},
+		});
+		expect(html).toContain('data-verdict-state="lead"');
+		const badgePos = html.indexOf("Gợi ý khảo sát trước");
+		const warningPos = html.indexOf("data-thin-sample-warning");
+		const settingsPos = html.indexOf('class="study-compare-settings"');
+		expect(badgePos).toBeGreaterThan(-1);
+		expect(warningPos).toBeGreaterThan(badgePos);
+		expect(settingsPos).toBeGreaterThan(warningPos);
+		expect(html).toContain("Cảnh báo mẫu mỏng");
+		expect(html).toContain("A (1");
+		expect(html).not.toContain(
+			"Cảnh báo mẫu mỏng (< 10 điểm cùng ngành): A (1 quán cà phê) — cần kiểm tra thêm đối thủ tại chỗ.</li>",
+		);
+	});
+
+	test("POI totals say which group scope each page counts (Sites: all groups)", () => {
+		// Sites counts every group while Customers counts only the 4 tracked groups,
+		// so a POI that is neither is in this total but not that one (A 8 vs 4).
+		const html = renderCompare("vi");
+		expect(html).toContain("POI mọi nhóm");
+		expect(html).not.toContain("POI trong vòng (mọi nhóm)");
+		const en = renderCompare("en");
+		expect(en).toContain("POIs, all groups");
+	});
+
 	test("3 sites indicates replacing C and shows desktop pair selector A/B, A/C, B/C", () => {
 		const third = { lon: 107.5847, lat: 16.4637 };
 		const html = renderCompare("vi", {

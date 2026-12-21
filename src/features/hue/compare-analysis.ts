@@ -1215,20 +1215,8 @@ function buildVerdict(params: {
 		);
 	}
 
-	if (hasThinSampleCaveat) {
-		const thinVi = thinSampleSites
-			.map((site) => `${site.letter} (${site.matchedPoiCount} ${industryVi})`)
-			.join(", ");
-		const thinEn = thinSampleSites
-			.map((site) => `${site.letter} (${site.matchedPoiCount} ${industryEn})`)
-			.join(", ");
-		bulletsVi.push(
-			`Cảnh báo mẫu mỏng (< 10 điểm cùng ngành): ${thinVi} — cần kiểm tra thêm đối thủ tại chỗ.`,
-		);
-		bulletsEn.push(
-			`Thin-sample caveat (< 10 same-industry POIs): ${thinEn} — verify competitors on site.`,
-		);
-	}
+	// The thin-sample caveat is shown next to the verdict badge (Compare.tsx),
+	// not buried in the bullet list, so the reader sees it beside the recommendation.
 
 	if (rankReversal) {
 		const altRadiusVi = formatRadiusLabel(rankReversal.radiusKm, "vi");

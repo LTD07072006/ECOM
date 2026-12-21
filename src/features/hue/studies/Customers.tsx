@@ -122,7 +122,7 @@ const copy = {
 		thCenter: "Tâm",
 		thRadius: "Bán kính",
 		thArea: "Diện tích",
-		thTotal: "Tổng điểm 4 nguồn (không phải số khách hàng)",
+		thTotal: "POI thuộc 4 nhóm theo dõi (không phải số khách hàng)",
 		countsCaption:
 			"Bảng đếm điểm POI từ 4 nguồn trong vòng tròn (không phải số lượng khách hàng hay lượt ghé).",
 		thNamed: "Có tên",
@@ -266,7 +266,7 @@ const copy = {
 		thCenter: "Centre",
 		thRadius: "Radius",
 		thArea: "Area",
-		thTotal: "4-source POI total (not customers)",
+		thTotal: "POIs in the 4 tracked groups (not customers)",
 		countsCaption:
 			"Counts recorded POI points from 4 sources inside each circle (not customer headcount or footfall).",
 		thNamed: "Named",

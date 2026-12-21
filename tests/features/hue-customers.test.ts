@@ -542,6 +542,49 @@ describe("customers page", () => {
 		expect(html).toContain('data-center="B"');
 	});
 
+	test("the total states its counting scope: 4 tracked groups, not every group", () => {
+		// The review read the Customers total as "all POIs" because the label only
+		// said "4 sources". It counts the four tracked groups after dedup; the Sites
+		// page counts every group, so the two totals legitimately differ (A 4 vs 8).
+		const html = render("vi");
+		expect(html).toContain("POI thuộc 4 nhóm theo dõi");
+		expect(html).not.toContain("Tổng điểm 4 nguồn (không phải số khách hàng)");
+		expect(html).toContain("điểm dịch vụ trong vùng");
+		const en = render("en");
+		expect(en).toContain("POIs in the 4 tracked groups");
+		expect(en).toContain("service locations in the area");
+	});
+
+	test("the published snapshot keeps the documented A/B counts (no arithmetic change)", () => {
+		const publishedPois = JSON.parse(
+			readFileSync(
+				join(import.meta.dir, "../../public/hue/pois.geojson"),
+				"utf8",
+			),
+		) as GeoJSON.FeatureCollection;
+		const publishedData: Data = { pois: publishedPois, wards: collection([]) };
+		const pointA: Coordinates = { lat: 16.4539007, lon: 107.5616013 };
+		const pointB: Coordinates = { lat: 16.4695754, lon: 107.5983449 };
+		const censusA = centerCensus(
+			publishedData,
+			"cafe",
+			pointA,
+			0.5,
+			allSources,
+		);
+		const censusB = centerCensus(
+			publishedData,
+			"cafe",
+			pointB,
+			0.5,
+			allSources,
+		);
+		expect(censusA.total).toBe(4);
+		expect(censusB.total).toBe(152);
+		expect(censusA.counts.industry).toBe(1);
+		expect(censusB.counts.industry).toBe(41);
+	});
+
 	test("the empty state offers the public example centres instead of inventing one", () => {
 		const html = render("vi", []);
 		expect(html).toContain("Tải hai tâm ví dụ công khai");

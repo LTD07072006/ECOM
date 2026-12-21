@@ -69,6 +69,7 @@ import {
 	type WalkingIsochroneMinutes,
 } from "../compare-isochrone";
 import {
+	competitorSampleMinimum,
 	type Industry,
 	industries,
 	industryLabel,
@@ -262,6 +263,10 @@ const copy = {
 		verdictTryReversalBtn: "Thử cấu hình đảo hạng",
 		verdictFieldworkBtn: "Chuyển sang Thực địa",
 		verdictLoadRoadsBtn: "Tải lớp đường",
+		thinSampleTitle: "Cảnh báo mẫu mỏng:",
+		thinSampleSites:
+			"{sites} — dưới {min} điểm cùng ngành trong vòng, chưa đủ để kết luận cạnh tranh thấp.",
+		thinSampleHint: "Cần kiểm tra thêm đối thủ tại chỗ trước khi chốt.",
 		verdictNextSlotAdd: "Ghim tiếp theo sẽ thêm điểm {slot}.",
 		verdictNextSlotReplaceC:
 			"Đã đủ 3 điểm A/B/C — ghim mới sẽ thay điểm C (có thể hoàn tác).",
@@ -450,7 +455,7 @@ const copy = {
 		sameCategoryRow: "Điểm cùng loại trong vòng",
 		broadGroupRow: "Nhóm rộng tham khảo ({group})",
 		density: "Điểm ghi nhận mỗi km²",
-		poiSample: "POI trong vòng (mọi nhóm)",
+		poiSample: "POI mọi nhóm",
 		companySample: "Cơ sở kinh doanh mẫu trong vòng",
 		companyReview: "Cơ sở cần duyệt",
 		supportEducation: "Trường học",
@@ -721,6 +726,10 @@ const copy = {
 		verdictTryReversalBtn: "Try rank-reversal setup",
 		verdictFieldworkBtn: "Send to Fieldwork",
 		verdictLoadRoadsBtn: "Load road layer",
+		thinSampleTitle: "Thin-sample warning:",
+		thinSampleSites:
+			"{sites} — fewer than {min} same-industry points inside the circle, not enough to call competition low.",
+		thinSampleHint: "Verify competitors on site before deciding.",
 		verdictNextSlotAdd: "Next pin will fill site {slot}.",
 		verdictNextSlotReplaceC:
 			"Three sites (A/B/C) active — adding a pin replaces site C (undo available).",
@@ -909,7 +918,7 @@ const copy = {
 		sameCategoryRow: "Same-category places in the circle",
 		broadGroupRow: "Broad-group reference ({group})",
 		density: "Recorded points per km²",
-		poiSample: "POIs in the circle (all groups)",
+		poiSample: "POIs, all groups",
 		companySample: "Sample business sites in the circle",
 		companyReview: "Sites needing review",
 		supportEducation: "Schools",
@@ -2973,6 +2982,26 @@ export function Compare({
 				<h2 id="compare-verdict-title" className="study-compare-verdict-title">
 					{analysis.verdict.headline[locale]}
 				</h2>
+
+				{analysis.verdict.hasThinSampleCaveat ? (
+					<p
+						className="study-compare-thin-sample"
+						role="status"
+						data-thin-sample-warning="true"
+					>
+						<strong>{text.thinSampleTitle}</strong>{" "}
+						{fill(text.thinSampleSites, {
+							sites: analysis.verdict.thinSampleSites
+								.map(
+									(site) =>
+										`${site.letter} (${number(site.matchedPoiCount)} ${analysis.industryLabel[locale].toLowerCase()})`,
+								)
+								.join(", "),
+							min: String(competitorSampleMinimum),
+						})}{" "}
+						{text.thinSampleHint}
+					</p>
+				) : null}
 
 				<p className="hue-hint study-compare-verdict-caveat">
 					{isDemoCenterPair(sites)
