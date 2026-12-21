@@ -40,6 +40,15 @@ export function toggleRailMenu(
 	return current === requested ? null : requested;
 }
 
+function clearToolHash() {
+	if (sectionForHash(location.hash))
+		window.history.replaceState(
+			window.history.state,
+			"",
+			location.pathname + location.search,
+		);
+}
+
 type Frame = { sights: readonly Sight[]; all: boolean };
 
 type SightGroup = (typeof sightGroups)[number];
@@ -446,12 +455,7 @@ export function Heritage({
 
 	const closeTools = useCallback(() => {
 		setRailMenu(null);
-		if (sectionForHash(location.hash))
-			window.history.replaceState(
-				window.history.state,
-				"",
-				location.pathname + location.search,
-			);
+		clearToolHash();
 		toolsTriggerRef.current?.focus({ preventScroll: true });
 	}, []);
 
@@ -524,7 +528,7 @@ export function Heritage({
 					onlineBasemap={onlineBasemap}
 					sourceMenuOpen={railMenu === "source"}
 					onSourceMenuOpenChange={(open) => {
-						if (open && railMenu === "tools") closeTools();
+						if (open && railMenu === "tools") clearToolHash();
 						setRailMenu(open ? "source" : null);
 					}}
 					zoomSlot={zoomSlot}

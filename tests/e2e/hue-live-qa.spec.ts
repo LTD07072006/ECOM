@@ -80,7 +80,16 @@ test("Heritage tools open in place, including counts deep links and the AI event
 		window.dispatchEvent(new CustomEvent("hue:open-ai")),
 	);
 	await expect(drawer.locator("#study-ai-question")).toBeVisible();
-	await page.locator('main [aria-haspopup="menu"]').first().click();
+	const source = page.locator('main [aria-haspopup="menu"]').first();
+	await source.press("Enter");
+	await expect(drawer).toBeHidden();
+	await expect(source).toBeFocused();
+	await page.keyboard.press("Tab");
+	await expect(page.getByRole("menuitemradio").first()).toBeFocused();
+	await expect(page).toHaveURL(/heritage\?sight=ngo-mon$/);
+	await tools.click();
+	await expect(drawer).toBeVisible();
+	await source.click();
 	await expect(drawer).toBeHidden();
 	await tools.click();
 	await expect(page.getByRole("menuitemradio")).toHaveCount(0);
@@ -141,6 +150,20 @@ test("Compare keeps both sets of map tools reachable without horizontal scrollin
 	await page.getByRole("button", { name: "Nạp A/B mẫu" }).click();
 	const bars = page.locator(".ol-compare-toolbar");
 	await expect(bars).toHaveCount(2);
+	const scales = page.locator(".ol-compare-map-info .ol-scale-line");
+	await expect(scales).toHaveCount(2);
+	for (const scale of await scales.all()) {
+		await expect(scale).toBeVisible();
+		expect(
+			await scale.evaluate((el) => {
+				const info = el
+					.closest(".ol-compare-map-info")
+					?.getBoundingClientRect();
+				const box = el.getBoundingClientRect();
+				return info && box.top >= info.top && box.bottom <= info.bottom;
+			}),
+		).toBe(true);
+	}
 	for (const bar of await bars.all()) {
 		await bar.evaluate((el) => el.scrollIntoView({ block: "center" }));
 		await expect

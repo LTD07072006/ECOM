@@ -1067,8 +1067,8 @@
 	inline-size: 100%;
 	flex-wrap: wrap;
 }
-.ol-compare-scaleline {
-	font-size: 0.75rem;
+.ol-compare-scaleline .ol-scale-line {
+	position: static;
 	background: var(--lane-card, white);
 }
 .study-compare-map .ol-compare-measure-badge {
