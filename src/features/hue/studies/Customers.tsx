@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useId, useMemo, useState } from "react";
 import { formatNumber } from "../../../lib/i18n";
 import {
@@ -569,8 +570,73 @@ export function Customers({
 		setSources((current) => ({ ...current, [key]: !current[key] }));
 	}
 
+	const maxCount = Math.max(
+		1,
+		...censuses.flatMap((census) =>
+			customerSources.map((key) => census.counts[key]),
+		),
+	);
+
 	return (
 		<>
+			<header className="hue-customers-intro">
+				<div>
+					<h2>
+						{locale === "vi"
+							? "Khách hàng quanh hai tâm"
+							: "Customers around two centres"}
+					</h2>
+					<p>
+						{locale === "vi" ? (
+							<>
+								So sánh mật độ <strong>điểm dịch vụ trong vùng</strong> quanh
+								A/B (không diễn giải thành số khách thực). Ngành đang lọc:{" "}
+								<strong>
+									{industryLabel(scope.industry, locale)} ·{" "}
+									{scope.radiusKm < 1
+										? `${formatNumber(locale, scope.radiusKm * 1000)} m`
+										: `${formatNumber(locale, scope.radiusKm)} km`}
+								</strong>
+								.
+							</>
+						) : (
+							<>
+								Compare the density of{" "}
+								<strong>service locations in each area</strong> around A/B;
+								these are not customer counts. Filter:{" "}
+								<strong>
+									{industryLabel(scope.industry, locale)} ·{" "}
+									{scope.radiusKm < 1
+										? `${formatNumber(locale, scope.radiusKm * 1000)} m`
+										: `${formatNumber(locale, scope.radiusKm)} km`}
+								</strong>
+								.
+							</>
+						)}
+					</p>
+				</div>
+				<div className="hue-customers-intro-actions">
+					<span>{industryLabel(scope.industry, locale)}</span>
+					<span>
+						{scope.radiusKm < 1
+							? `${formatNumber(locale, scope.radiusKm * 1000)} m`
+							: `${formatNumber(locale, scope.radiusKm)} km`}
+					</span>
+					{centers.length === 0 ? (
+						<button
+							type="button"
+							onClick={() => setCenters(demoCenters.slice(0, 2))}
+						>
+							{locale === "vi" ? "Tải 2 tâm mẫu" : "Load 2 example centres"}
+						</button>
+					) : null}
+					<Link href="/hue/compare">
+						{locale === "vi"
+							? "Chuyển sang Mặt bằng →"
+							: "Continue to Site comparison →"}
+					</Link>
+				</div>
+			</header>
 			<div className="study-grid hue-customers-grid">
 				<StudyMap
 					data={mapData}
@@ -610,6 +676,88 @@ export function Customers({
 				/>
 				<section className="study-panel">
 					<h2>{c.panelHeading}</h2>
+					<section
+						className="hue-customers-summary"
+						aria-label={
+							locale === "vi" ? "So sánh hai tâm" : "Two-centre comparison"
+						}
+					>
+						{centers.map((center, index) => {
+							const census = censuses[index];
+							const marker = centerName(index);
+							const color = index === 0 ? "jade" : "brick";
+							return (
+								<article
+									className={`hue-customers-summary-card is-${color}`}
+									key={`${center.lon},${center.lat}`}
+									data-center={marker}
+								>
+									<header>
+										<h3>
+											{locale === "vi" ? `Tâm ${marker}` : `Centre ${marker}`} ·{" "}
+											{formatNumber(
+												locale,
+												scope.radiusKm < 1
+													? scope.radiusKm * 1000
+													: scope.radiusKm,
+											)}
+											{scope.radiusKm < 1 ? " m" : " km"}
+										</h3>
+										<span className="hue-customers-coordinate">
+											{center.lat.toFixed(4)}, {center.lon.toFixed(4)}
+										</span>
+									</header>
+									<p className="hue-customers-total">
+										<strong>
+											{data.pois
+												? formatNumber(locale, census?.total ?? 0)
+												: "—"}
+										</strong>
+										<span>
+											{locale === "vi"
+												? `điểm dịch vụ trong vùng (${formatNumber(locale, census?.named ?? 0)} có tên)`
+												: `service locations in the area (${formatNumber(locale, census?.named ?? 0)} named)`}
+										</span>
+									</p>
+									<div className="hue-customers-bars">
+										{customerSources.map((key) => (
+											<div className="hue-customers-bar-row" key={key}>
+												<span>
+													{customerSourceLabel(key, scope.industry, locale)}
+												</span>
+												<div
+													className="hue-customers-bar"
+													role="img"
+													aria-label={`${customerSourceLabel(key, scope.industry, locale)}: ${data.pois ? formatNumber(locale, census?.counts[key] ?? 0) : locale === "vi" ? "thiếu lớp" : "layer missing"}`}
+												>
+													<span
+														style={{
+															width: `${data.pois ? Math.max(census?.counts[key] ? 2 : 0, ((census?.counts[key] ?? 0) / maxCount) * 100) : 0}%`,
+														}}
+													/>
+												</div>
+												<strong>
+													{data.pois
+														? formatNumber(locale, census?.counts[key] ?? 0)
+														: "—"}
+												</strong>
+											</div>
+										))}
+									</div>
+									<p className="hue-customers-assumption">
+										{data.pois
+											? locale === "vi"
+												? "Điểm POI ghi nhận trong vòng tròn; độ phủ thấp cần kiểm chứng lưu lượng khách thực tế."
+												: "Recorded POIs inside the circle; low coverage requires checking actual visitor traffic."
+											: locale === "vi"
+												? "Thiếu lớp POI — chưa thể đếm."
+												: "POI layer missing — unable to count."}
+									</p>
+								</article>
+							);
+						})}
+						{centers.length === 0 ? <p>{c.noCenters}</p> : null}
+					</section>
 					<p
 						className="hue-customers-engine-badge"
 						role="status"
