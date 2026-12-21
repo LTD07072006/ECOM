@@ -938,13 +938,14 @@ const allowedCompareUrlParams = new Set([
 	"radius",
 	"ward",
 	"survey",
+	"slots",
 	"prefer",
 ]);
 
 /**
  * Parses clean-session Compare URL parameters into a read-only recovery preview
  * when storage handoff is absent. Strictly allowlists public params (`from`,
- * `industry`, `radius`, `ward`, `survey`, `prefer`) so private financial values
+ * `industry`, `radius`, `ward`, `survey`, `slots`, `prefer`) so private financial values
  * can never enter via URL. Does NOT touch storage or auto-create stops.
  */
 export function parseCompareUrlFallback(
@@ -990,7 +991,10 @@ export function parseCompareUrlFallback(
 	const sites: CompareHandoffSite[] = [];
 	let rejectedCount = 0;
 
-	for (const token of tokens) {
+	const slots = params.get("slots") ?? "";
+	const explicitSlots =
+		slots.length === tokens.length && /^A?B?C?$/.test(slots);
+	for (const [index, token] of tokens.entries()) {
 		const parsed = parseCoordinates(token);
 		if (!parsed) {
 			rejectedCount += 1;
@@ -1013,7 +1017,9 @@ export function parseCompareUrlFallback(
 		) {
 			continue;
 		}
-		const slot = compareSiteSlots[sites.length];
+		const slot = explicitSlots
+			? storedSlot(slots[index])
+			: compareSiteSlots[sites.length];
 		if (!slot) break;
 		const exactPoi = findExactPoiMatch(data, coords);
 		sites.push({
@@ -2495,7 +2501,7 @@ export function exportFieldPlanGeoJson(rows: readonly FieldPlanRow[]): string {
  * Builds the `/hue/fieldwork` handoff URL from Compare.
  *
  * STRICT PRIVACY: ONLY public spatial parameters (`from`, `industry`, `radius`,
- * `ward`, `survey`, optional `prefer` slot letter) are ever serialized to the
+ * `ward`, `survey`, optional `slots` and `prefer` letters) are ever serialized to the
  * query string. Private financial numbers (`rent`, `fitOut`, `payroll`,
  * `utilities`, `operations`, `price`, `variableCost`, `days`, `orders`, etc.)
  * and scores are NEVER placed in the URL.
@@ -2534,29 +2540,29 @@ export function buildFieldworkHandoffHref(
 
 	// All A/B/C coordinates ride in the URL so a clean Fieldwork tab can preview
 	// them without storage; the main map's share-state still caps at two pins.
-	const surveyPairs: string[] = [];
+	const points: Coordinates[] = [];
+	const slots: CompareSiteSlot[] = [];
 	for (const slot of compareSiteSlots) {
 		const site = input.sites.find((candidate) => candidate.slot === slot);
-		if (!site) continue;
-		const coords = validCoordinates(site.coordinates);
+		const coords = validCoordinates(site?.coordinates);
 		if (!coords) continue;
-		const formatted = `${coords.lon},${coords.lat}`;
-		if (!surveyPairs.includes(formatted)) surveyPairs.push(formatted);
+		let index = points.findIndex((point) =>
+			coordsWithinTolerance(point, coords),
+		);
+		if (index < 0) {
+			index = points.push(coords) - 1;
+			slots.push(slot);
+		}
+		if (slot === input.preferredSlot) params.set("prefer", slots[index]);
 	}
-	if (surveyPairs.length) {
-		params.set("survey", surveyPairs.join(";"));
-	}
-
-	const preferredSlot = storedSlot(input.preferredSlot);
-	if (
-		preferredSlot &&
-		/^[ABC]$/.test(preferredSlot) &&
-		input.sites.some(
-			(site) =>
-				site.slot === preferredSlot && validCoordinates(site.coordinates),
-		)
-	) {
-		params.set("prefer", preferredSlot);
+	if (points.length) {
+		params.set(
+			"survey",
+			points.map(({ lon, lat }) => `${lon},${lat}`).join(";"),
+		);
+		// Only sparse selections need slot metadata; older links are positional.
+		if (slots.some((slot, index) => slot !== compareSiteSlots[index]))
+			params.set("slots", slots.join(""));
 	}
 
 	return `${path}?${params.toString()}`;

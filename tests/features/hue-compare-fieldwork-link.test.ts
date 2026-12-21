@@ -145,6 +145,29 @@ describe("Compare → Fieldwork: one handoff for the header and conclusion butto
 		]);
 	});
 
+	test("a skipped B never renames C or points the preference at the wrong site", () => {
+		const [a, b] = payload.sites;
+		const c = { ...b, slot: "C" as const };
+		for (const lon of [
+			a.coordinates.lon,
+			a.coordinates.lon + 0.0000004,
+			Number.NaN,
+		]) {
+			const sites = [a, { ...b, coordinates: { ...a.coordinates, lon } }, c];
+			const href = buildFieldworkHandoffHref({
+				...payload,
+				sites,
+				preferredSlot: "C",
+			});
+			const result = parseCompareUrlFallback(
+				new URL(href, "http://localhost").search,
+			);
+			expect(result?.sites.map((site) => site.slot)).toEqual(["A", "C"]);
+			expect(result?.preferredSlot).toBe("C");
+			expect(result?.sites[1].coordinates).toEqual(c.coordinates);
+		}
+	});
+
 	test("the header next button uses the reported handoff and falls back to the plain route", () => {
 		const handoff = {
 			href: "/hue/fieldwork?from=compare&industry=cafe",
