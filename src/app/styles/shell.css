@@ -38,6 +38,17 @@
 	accent-color: var(--lane-teal);
 }
 
+@media (min-width: 64rem) {
+	/* Reserve the sticky bar when Next focuses a new Huế page or the skip link lands. */
+	#main-content:is(.hue-page, .heritage-map-shell) {
+		scroll-margin-block-start: var(--hue-header-offset, 3.5rem);
+	}
+
+	.heritage-map-shell h1.sr-only {
+		margin-block-start: 0;
+	}
+}
+
 /* Heritage fills one dynamic viewport under the measured header row. */
 body:has(.heritage-map-shell) {
 	display: grid;
