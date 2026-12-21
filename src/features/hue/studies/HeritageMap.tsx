@@ -1655,6 +1655,7 @@ export function HeritageMap({
 		};
 		const onKeyDown = (event: KeyboardEvent) => {
 			if (event.key !== "Escape") return;
+			event.stopPropagation(); // The page handles Escape on window to close the selected sight.
 			setMenuOpen(false);
 			sourceTriggerRef.current?.focus();
 		};
