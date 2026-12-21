@@ -25,6 +25,8 @@ function renderHeritageMap(onlineBasemap: boolean, locale: "vi" | "en" = "vi") {
 			onSelect: () => {},
 			frame: { sights: openingSights, all: false },
 			onlineBasemap,
+			sourceMenuOpen: false,
+			onSourceMenuOpenChange: () => {},
 		}),
 	);
 }

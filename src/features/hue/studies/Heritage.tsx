@@ -28,6 +28,16 @@ const sightById = new Map<string, Sight>(
 	sights.map((sight) => [sight.id, sight]),
 );
 
+export type HeritageRailMenu = "source" | "tools" | null;
+
+/** One menu at a time: opening a rail menu closes the other. */
+export function toggleRailMenu(
+	current: HeritageRailMenu,
+	requested: Exclude<HeritageRailMenu, null>,
+): HeritageRailMenu {
+	return current === requested ? null : requested;
+}
+
 type Frame = { sights: readonly Sight[]; all: boolean };
 
 type SightGroup = (typeof sightGroups)[number];
@@ -270,7 +280,7 @@ export function Heritage({
 	const [query, setQuery] = useState("");
 	const [searchOpen, setSearchOpen] = useState(false);
 	const [menuOpen, setMenuOpen] = useState(false);
-	const [toolsOpen, setToolsOpen] = useState(false);
+	const [railMenu, setRailMenu] = useState<HeritageRailMenu>(null);
 	const [selectedId, setSelectedId] = useState<string | null>(null);
 	const [notice, setNotice] = useState<string | null>(null);
 	const [frame, setFrame] = useState<Frame>(() => ({
@@ -416,15 +426,15 @@ export function Heritage({
 				closeSight();
 			} else if (menuOpen) {
 				setMenuOpen(false);
-			} else if (toolsOpen) {
-				setToolsOpen(false);
+			} else if (railMenu) {
+				setRailMenu(null);
 			} else if (searchOpen) {
 				setSearchOpen(false);
 			}
 		};
 		window.addEventListener("keydown", onKeyDown);
 		return () => window.removeEventListener("keydown", onKeyDown);
-	}, [closeSight, searchOpen, selectedId, toolsOpen, menuOpen]);
+	}, [closeSight, searchOpen, selectedId, railMenu, menuOpen]);
 
 	return (
 		<main
@@ -440,6 +450,8 @@ export function Heritage({
 					onSelect={handleMapSelect}
 					frame={frame}
 					onlineBasemap={onlineBasemap}
+					sourceMenuOpen={railMenu === "source"}
+					onSourceMenuOpenChange={(open) => setRailMenu(open ? "source" : null)}
 				/>
 
 				<div className={styles.topLeft}>
@@ -636,13 +648,15 @@ export function Heritage({
 					<button
 						type="button"
 						className={styles.toolsToggle}
-						aria-expanded={toolsOpen}
+						aria-expanded={railMenu === "tools"}
 						aria-controls="heritage-tools"
-						onClick={() => setToolsOpen((open) => !open)}
+						onClick={() =>
+							setRailMenu((current) => toggleRailMenu(current, "tools"))
+						}
 					>
 						{copy.tools}
 					</button>
-					{toolsOpen ? (
+					{railMenu === "tools" ? (
 						<nav
 							id="heritage-tools"
 							className={styles.toolsMenu}
@@ -651,7 +665,7 @@ export function Heritage({
 							<button
 								type="button"
 								onClick={() => {
-									setToolsOpen(false);
+									setRailMenu(null);
 									frameDiscover();
 								}}
 							>

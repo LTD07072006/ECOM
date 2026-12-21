@@ -38,6 +38,9 @@ export type HeritageMapProps = {
 	onSelect: (sight: Sight | null) => void;
 	frame: HeritageFrame;
 	onlineBasemap: boolean;
+	/** Owned by the page so the source and tools menus are mutually exclusive. */
+	sourceMenuOpen: boolean;
+	onSourceMenuOpenChange: (open: boolean) => void;
 };
 
 type MapMode = "2d" | "3d";
@@ -1038,6 +1041,8 @@ export function HeritageMap({
 	onSelect,
 	frame,
 	onlineBasemap,
+	sourceMenuOpen: menuOpen,
+	onSourceMenuOpenChange: setMenuOpen,
 }: HeritageMapProps) {
 	const copy = COPY[locale];
 	const rootRef = useRef<HTMLDivElement>(null);
@@ -1066,13 +1071,13 @@ export function HeritageMap({
 	const [activeSource, setActiveSource] = useState<MapSource>("codoco");
 	const [weMapFailed, setWeMapFailed] = useState(false);
 	const [mode, setMode] = useState<MapMode>("3d");
-	const [menuOpen, setMenuOpen] = useState(false);
 	const [cluster, setCluster] = useState<readonly Sight[]>([]);
 	const chooser = useRef<HTMLDialogElement>(null);
 	const [layout, setLayout] = useState<MarkerCluster[]>([]);
 	const [hoveredLabelId, setHoveredLabelId] = useState<string | null>(null);
 	const [focusedLabelId, setFocusedLabelId] = useState<string | null>(null);
 	const sourceRef = useRef<HTMLDivElement>(null);
+	const sourceTriggerRef = useRef<HTMLButtonElement>(null);
 
 	const requestFrame = useCallback(() => {
 		const live = mapRef.current;
@@ -1649,7 +1654,9 @@ export function HeritageMap({
 				setMenuOpen(false);
 		};
 		const onKeyDown = (event: KeyboardEvent) => {
-			if (event.key === "Escape") setMenuOpen(false);
+			if (event.key !== "Escape") return;
+			setMenuOpen(false);
+			sourceTriggerRef.current?.focus();
 		};
 		document.addEventListener("pointerdown", onPointerDown);
 		document.addEventListener("keydown", onKeyDown);
@@ -1657,7 +1664,7 @@ export function HeritageMap({
 			document.removeEventListener("pointerdown", onPointerDown);
 			document.removeEventListener("keydown", onKeyDown);
 		};
-	}, [menuOpen]);
+	}, [menuOpen, setMenuOpen]);
 
 	function chooseSource(next: MapSource) {
 		if (next === "wemap" && !onlineBasemap) return;
@@ -1773,6 +1780,7 @@ export function HeritageMap({
 			data-map-source={activeSource === "wemap" ? "wemap" : "codoco"}
 			data-map-mode={activeSource === "wemap" ? "2d" : mode}
 			data-map-status={status}
+			data-source-menu-open={menuOpen ? "true" : undefined}
 			role="region"
 			aria-label={locale === "vi" ? "Bản đồ địa danh Huế" : "Huế sight map"}
 		>
@@ -1836,12 +1844,13 @@ export function HeritageMap({
 
 			<div ref={sourceRef} className={styles.sourceDock}>
 				<button
+					ref={sourceTriggerRef}
 					type="button"
 					className={styles.sourceTrigger}
 					aria-label={`${copy.sourceLabel}: ${activeLabel}`}
 					aria-haspopup="menu"
 					aria-expanded={menuOpen}
-					onClick={() => setMenuOpen((open) => !open)}
+					onClick={() => setMenuOpen(!menuOpen)}
 				>
 					<span>{activeLabel}</span>
 					<span aria-hidden="true">▾</span>
