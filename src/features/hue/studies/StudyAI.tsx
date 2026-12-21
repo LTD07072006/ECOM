@@ -229,6 +229,8 @@ export function StudyAI({
 	const rootRef = useRef<HTMLDivElement | null>(null);
 	const asideRef = useRef<HTMLElement | null>(null);
 	const inputRef = useRef<HTMLInputElement | null>(null);
+	/** Whatever had focus when the panel opened; Escape gives it back. */
+	const triggerRef = useRef<HTMLElement | null>(null);
 	const pendingFocusRef = useRef(false);
 	const format = nf(resolvedLocale);
 	const currentScopeKey = scopeSignature(scope);
@@ -254,6 +256,11 @@ export function StudyAI({
 		if (embedded) return;
 		const onOpenAi = (event: Event) => {
 			event.preventDefault();
+			const active = document.activeElement;
+			triggerRef.current =
+				active instanceof HTMLElement && active !== document.body
+					? active
+					: null;
 			pendingFocusRef.current = true;
 			setOpen(true);
 			const target = document.getElementById("study-ai") ?? asideRef.current;
@@ -271,6 +278,20 @@ export function StudyAI({
 		window.addEventListener("hue:open-ai", onOpenAi);
 		return () => window.removeEventListener("hue:open-ai", onOpenAi);
 	}, [embedded]);
+
+	/* Escape collapses the inline panel; Heritage's drawer embeds this and
+	 * already closes itself on Escape, so it keeps ownership there. */
+	useEffect(() => {
+		if (embedded || !open) return;
+		const onKeyDown = (event: KeyboardEvent) => {
+			if (event.key !== "Escape" || event.defaultPrevented) return;
+			event.preventDefault();
+			setOpen(false);
+			triggerRef.current?.focus({ preventScroll: true });
+		};
+		window.addEventListener("keydown", onKeyDown);
+		return () => window.removeEventListener("keydown", onKeyDown);
+	}, [embedded, open]);
 
 	useEffect(() => {
 		if (!isOpen || !pendingFocusRef.current) return;
@@ -720,7 +741,10 @@ export function StudyAI({
 					className="study-ai-toggle"
 					aria-expanded={open}
 					aria-controls="study-ai-body"
-					onClick={() => setOpen(!open)}
+					onClick={(event) => {
+						if (!open) triggerRef.current = event.currentTarget;
+						setOpen(!open);
+					}}
 				>
 					{open ? text.hide : text.show}
 				</button>
