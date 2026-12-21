@@ -1325,6 +1325,13 @@
 		padding: 0;
 	}
 
+	.hue-layout[data-field="false"][data-rail="open"] .hue-route-tools {
+		inset-inline-end: 17rem;
+	}
+	.hue-layout[data-field="false"]:has(.hue-basemap-menu-popover:not([hidden]))
+		.hue-rail {
+		visibility: hidden;
+	}
 	/* Search and industry chips share the clear top-left corner. */
 	.hue-layout[data-field="false"] .hue-map .hue-search {
 		inset-inline-start: 0.75rem;
