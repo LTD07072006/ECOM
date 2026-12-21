@@ -1622,6 +1622,14 @@ export function Compare({
 		[data, scope.industry],
 	);
 	const vi = locale === "vi";
+	const maxDensity = Math.max(
+		...mobileOpportunityPoints.map((point) => point.density ?? 0),
+		1,
+	);
+	const maxPer10k = Math.max(
+		...mobileOpportunityPoints.map((point) => point.per10k ?? 0),
+		1,
+	);
 	const mobileLayerStats = useMemo(() => {
 		const population = mobileOpportunityPoints.reduce(
 			(total, ward) => total + (ward.population ?? 0),
@@ -3499,28 +3507,6 @@ export function Compare({
 						<div className="study-compare-maps is-mobile-single">
 							{renderMapPane(activeMobileIndex, 0, mobilePaneCenters)}
 						</div>
-						{analysis.sites.length > 0 ? (
-							<section
-								className="study-compare-mobile-diff"
-								aria-label={text.mobileSummaryTitle}
-							>
-								{analysis.sites.map((site) => (
-									<div
-										key={`mob-diff-${site.letter}`}
-										className={`study-compare-mobile-chip ${site.isLeader ? "is-leader" : ""}`}
-									>
-										<strong>{site.letter}</strong>
-										<span>
-											{text.score}: {number(site.scoreResult.score, 1)}
-										</span>
-										<span>
-											{analysis.industryLabel[locale]}:{" "}
-											{count(site.scoreResult.countedCompetitorCount)}
-										</span>
-									</div>
-								))}
-							</section>
-						) : null}
 					</div>
 				) : (
 					<div className="study-compare-maps">
@@ -3537,6 +3523,7 @@ export function Compare({
 
 			<section
 				className="study-compare-mobile-v5"
+				data-populated={analysis.sites.length > 0}
 				aria-label={text.mobileSummaryTitle}
 			>
 				<section
@@ -3653,16 +3640,11 @@ export function Compare({
 						role="img"
 						aria-labelledby="compare-opportunity-title"
 					>
+						<small className="matrix-y">{number(maxPer10k, 1)}</small>
+						<small className="matrix-x">{number(maxDensity, 0)} /km²</small>
+						<small className="matrix-origin">0</small>
 						{mobileOpportunityPoints.map((ward) => {
 							if (ward.density === null || ward.per10k === null) return null;
-							const maxDensity = Math.max(
-								...mobileOpportunityPoints.map((point) => point.density ?? 0),
-								1,
-							);
-							const maxPer10k = Math.max(
-								...mobileOpportunityPoints.map((point) => point.per10k ?? 0),
-								1,
-							);
 							return (
 								<span
 									key={ward.code}

@@ -217,27 +217,6 @@
 	min-inline-size: 0;
 }
 
-.study-compare-mobile-diff {
-	display: grid;
-	gap: 0.4rem;
-	grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
-}
-
-.study-compare-mobile-chip {
-	display: grid;
-	gap: 0.1rem;
-	padding: 0.45rem 0.6rem;
-	border: 1px solid var(--lane-rule);
-	border-radius: 0.45rem;
-	background: var(--lane-card, #fff);
-	font-size: 0.78rem;
-}
-
-.study-compare-mobile-chip.is-leader {
-	border-color: var(--accent-teal-deep, #174b68);
-	background: #f0f7fa;
-}
-
 .study-compare-map-badge {
 	margin: 0;
 	padding: 0.3rem 0.55rem;
@@ -284,7 +263,25 @@
 	font-size: 0.75rem;
 }
 
+.study-compare-opportunity-plot small {
+	position: absolute;
+	color: var(--ink-2);
+	font: 0.7rem var(--font-mono);
+}
+.matrix-y {
+	right: calc(100% + 0.35rem);
+	top: 0;
+}
+.matrix-x {
+	right: 0;
+	top: 100%;
+}
+.matrix-origin {
+	right: 100%;
+	top: 100%;
+}
 .study-compare-opportunity-plot {
+	margin: 0 0 1.25rem 3.75rem;
 	position: relative;
 	min-height: 13rem;
 	border: 1px solid var(--lane-rule);
@@ -448,6 +445,13 @@
 }
 
 @media (max-width: 55.99rem) {
+	.study-compare-mobile-v5[data-populated="true"] {
+		order: -1;
+	}
+	.study-compare-mobile-v5[data-populated="false"]
+		.study-compare-mobile-score-card {
+		display: none;
+	}
 	.study-compare-mobile-v5 {
 		display: grid;
 		gap: 0.65rem;

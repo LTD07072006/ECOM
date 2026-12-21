@@ -136,10 +136,18 @@ export function FieldPanel({
 							}}
 						/>
 					</div>
-					<div className="hue-field-panel" hidden={topic !== "food"}>
+					<div
+						id="discover-food"
+						className="hue-field-panel"
+						hidden={topic !== "food"}
+					>
 						<FoodSurvey {...common} />
 					</div>
-					<div className="hue-field-panel" hidden={topic !== "craft"}>
+					<div
+						id="discover-craft"
+						className="hue-field-panel"
+						hidden={topic !== "craft"}
+					>
 						<CraftAtlas {...common} />
 					</div>
 					<div className="hue-field-panel" hidden={topic !== "festival"}>
