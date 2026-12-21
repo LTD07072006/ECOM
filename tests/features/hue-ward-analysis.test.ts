@@ -491,3 +491,19 @@ describe("WardAnalysis block", () => {
 		expect(html).toContain("Đổi 99999 thành địa bàn khác");
 	});
 });
+
+describe("WardAnalysis English terminology", () => {
+	test("the filter hint keeps Vietnamese only for the word it cites", () => {
+		const en = renderAnalysis("en");
+		expect(en).toContain(
+			"POI, business sites and alleys (kiệt) follow the active filters",
+		);
+		expect(en).not.toContain("business sites and kiệt follow");
+		expect(en).toContain("Alley segments");
+		expect(en).toContain("Alleys (km)");
+		// Vietnamese copy is untouched.
+		expect(renderAnalysis("vi")).toContain(
+			"Số POI, cơ sở kinh doanh và kiệt đọc theo bộ lọc đang bật",
+		);
+	});
+});

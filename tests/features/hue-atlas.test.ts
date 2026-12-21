@@ -439,3 +439,17 @@ describe("atlas figures", () => {
 		expect(atlasFigure(null, atlasMetric("population"), "vi")).toBe("—");
 	});
 });
+
+describe("atlas English metric labels", () => {
+	test("spell kiệt/ngõ out in English instead of leaving a Vietnamese word", () => {
+		expect(atlasMetric("streetDensity").label.en).toBe(
+			"Street density (alleys excluded)",
+		);
+		expect(atlasMetric("alleyDensity").label.en).toBe("Alley density");
+		// Vietnamese labels stay as written.
+		expect(atlasMetric("streetDensity").label.vi).toBe(
+			"Mật độ đường phố (không gồm kiệt, ngõ)",
+		);
+		expect(atlasMetric("alleyDensity").label.vi).toBe("Mật độ kiệt, ngõ");
+	});
+});

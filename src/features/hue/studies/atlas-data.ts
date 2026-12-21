@@ -107,7 +107,7 @@ export const atlasMetrics: readonly AtlasMetric[] = [
 		key: "streetDensity",
 		label: {
 			vi: "Mật độ đường phố (không gồm kiệt, ngõ)",
-			en: "Street density (kiệt/ngõ excluded)",
+			en: "Street density (alleys excluded)",
 		},
 		unit: { vi: "km/km²", en: "km/km²" },
 		period: {
@@ -118,7 +118,7 @@ export const atlasMetrics: readonly AtlasMetric[] = [
 	},
 	{
 		key: "alleyDensity",
-		label: { vi: "Mật độ kiệt, ngõ", en: "Kiệt/ngõ density" },
+		label: { vi: "Mật độ kiệt, ngõ", en: "Alley density" },
 		unit: { vi: "km/km²", en: "km/km²" },
 		period: {
 			vi: "Đường 03/12/2026 · diện tích 2025",

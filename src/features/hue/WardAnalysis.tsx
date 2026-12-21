@@ -92,7 +92,7 @@ const COPY = {
 		scope: (count: number) =>
 			`${count} ${count === 1 ? "unit" : "units"} in the current filter scope`,
 		filterHint:
-			"POI, business sites and kiệt follow the active filters, so the comparison and the ranking share one scope. Sites come from OpenStreetMap and Overture Places, not a business register.",
+			"POI, business sites and alleys (kiệt) follow the active filters, so the comparison and the ranking share one scope. Sites come from OpenStreetMap and Overture Places, not a business register.",
 		compareHeading: "Compare units",
 		compareHint:
 			"Click a unit name to locate it on the map. At the five-unit limit each unit can still be removed or swapped, even after a filter dropped it from the scope.",
@@ -141,8 +141,8 @@ const COPY = {
 		rowPoiPer10k: "POI per 10,000 people",
 		rowCompanies: "Business sites (sample)",
 		rowRoads: "Clipped road length",
-		rowAlleySegments: "Kiệt/ngõ segments",
-		rowAlleyKm: "Kiệt/ngõ (km)",
+		rowAlleySegments: "Alley segments",
+		rowAlleyKm: "Alleys (km)",
 		rowCoverage: "POI group coverage",
 	},
 } as const;
