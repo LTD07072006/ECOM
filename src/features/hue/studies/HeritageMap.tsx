@@ -1670,6 +1670,7 @@ export function HeritageMap({
 	function chooseSource(next: MapSource) {
 		if (next === "wemap" && !onlineBasemap) return;
 		setMenuOpen(false);
+		sourceTriggerRef.current?.focus({ preventScroll: true });
 		setWeMapFailed(false);
 		if (next === requestedSource) return;
 		setRequestedSource(next);
