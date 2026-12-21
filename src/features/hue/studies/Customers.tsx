@@ -635,14 +635,14 @@ export function Customers({
 						>
 							{c.loadExamples}
 						</button>
-					) : (
+					) : centers.length === 2 ? (
 						<button
 							type="button"
 							onClick={() => setFitNonce((value) => value + 1)}
 						>
 							{c.viewBoth}
 						</button>
-					)}
+					) : null}
 					<Link href="/hue/compare">
 						{locale === "vi"
 							? "Chuyển sang Mặt bằng →"
@@ -666,7 +666,7 @@ export function Customers({
 					isochroneGeoJson={activeIsochrone?.geojson ?? null}
 					centers={centers}
 					radiusKm={scope.radiusKm}
-					fitRadius={fitRadius}
+					fitRadius={centers.length === 2 ? fitRadius : null}
 					selectedCodes={scope.wards}
 					pointMode={mode}
 					focus={centers[activeIndex]}

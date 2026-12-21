@@ -114,10 +114,7 @@ export function studyToolbarInsets(
 	if (toolbarBottom === null || !Number.isFinite(toolbarBottom)) return insets;
 	const covered = toolbarBottom - frame.y;
 	if (covered <= 0) return insets;
-	const ceiling = Math.max(
-		0,
-		frame.height - insets.bottom - wemapVisibleFloor,
-	);
+	const ceiling = Math.max(0, frame.height - insets.bottom - wemapVisibleFloor);
 	return { ...insets, top: Math.max(insets.top, Math.min(covered, ceiling)) };
 }
 

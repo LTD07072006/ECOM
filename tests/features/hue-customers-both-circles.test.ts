@@ -11,7 +11,10 @@ import {
 	studyToolbarInsets,
 } from "../../src/features/hue/radius-focus";
 import { Customers } from "../../src/features/hue/studies/Customers";
-import { demoCenters, type StudyScope } from "../../src/features/hue/studies/study";
+import {
+	demoCenters,
+	type StudyScope,
+} from "../../src/features/hue/studies/study";
 import type { WemapMap } from "../../src/features/hue/wemap-map";
 import type { Locale } from "../../src/lib/i18n/locale";
 import { LocaleProvider } from "../../src/lib/i18n/provider";
@@ -33,7 +36,7 @@ const scope: StudyScope = {
 	radiusKm: 0.5,
 };
 
-function renderCustomers(locale: "vi" | "en"): string {
+function renderCustomers(locale: "vi" | "en", centers = scope.centers): string {
 	return renderToStaticMarkup(
 		createElement(
 			Provider,
@@ -42,7 +45,7 @@ function renderCustomers(locale: "vi" | "en"): string {
 				locale,
 				onlineBasemap: false,
 				data,
-				scope,
+				scope: { ...scope, centers },
 				update: () => {},
 				loadRoads: () => {},
 			}),
@@ -53,13 +56,15 @@ function renderCustomers(locale: "vi" | "en"): string {
 type ToolbarRect = { top: number; bottom: number };
 
 /** Minimal map implementing the projection and framing calls a radius fit uses. */
-function fakeMap(options: {
-	width?: number;
-	height?: number;
-	frameX?: number;
-	frameY?: number;
-	toolbarRect?: ToolbarRect | null;
-} = {}) {
+function fakeMap(
+	options: {
+		width?: number;
+		height?: number;
+		frameX?: number;
+		frameY?: number;
+		toolbarRect?: ToolbarRect | null;
+	} = {},
+) {
 	const width = options.width ?? 760;
 	const height = options.height ?? 520;
 	const frameX = options.frameX ?? 40;
@@ -74,13 +79,12 @@ function fakeMap(options: {
 		const sin = Math.sin((latitude * Math.PI) / 180);
 		return {
 			x: size * ((lng + 180) / 360),
-			y:
-				size *
-				(0.5 -
-					Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)),
+			y: size * (0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)),
 		};
 	};
-	const project = (coordinates: [number, number] | { lng: number; lat: number }) => {
+	const project = (
+		coordinates: [number, number] | { lng: number; lat: number },
+	) => {
 		const [lng, latitude] = Array.isArray(coordinates)
 			? coordinates
 			: [coordinates.lng, coordinates.lat];
@@ -99,9 +103,7 @@ function fakeMap(options: {
 		const n = Math.PI - (2 * Math.PI * worldY) / size;
 		return {
 			lng: (worldX / size) * 360 - 180,
-			lat:
-				(180 / Math.PI) *
-				Math.atan(0.5 * (Math.exp(n) - Math.exp(-n))),
+			lat: (180 / Math.PI) * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n))),
 		};
 	};
 
@@ -161,6 +163,7 @@ function fakeMap(options: {
 
 describe("Customers · both circles stay in view", () => {
 	test("the map offers one Xem cả hai / View both button in each locale", () => {
+		expect(renderCustomers("vi", [demoCenters[0]])).not.toContain("Xem cả hai");
 		const vi = renderCustomers("vi");
 		expect(vi).toContain("Xem cả hai");
 		expect(vi.match(/Xem cả hai/g) ?? []).toHaveLength(1);
@@ -174,7 +177,9 @@ describe("Customers · both circles stay in view", () => {
 			join(import.meta.dir, "../../src/features/hue/studies/Customers.tsx"),
 			"utf8",
 		);
-		expect(source).toContain("fitRadius={fitRadius}");
+		expect(source).toContain(
+			"fitRadius={centers.length === 2 ? fitRadius : null}",
+		);
 		expect(source).toContain("setFitNonce((value) => value + 1)");
 		const memo = source.slice(
 			source.indexOf("const fitRadius = useMemo"),
@@ -196,7 +201,9 @@ describe("Customers · both circles stay in view", () => {
 			"focusStudyRadius(map, fitRadius.centers, fitRadius.radiusKm)",
 		);
 		expect(source).toContain("[map, engine, fitRadius]");
-		const focusEffect = source.indexOf("map.jumpTo({ center: [lon, lat], zoom: zoom ?? 14 })");
+		const focusEffect = source.indexOf(
+			"map.jumpTo({ center: [lon, lat], zoom: zoom ?? 14 })",
+		);
 		const fitEffect = source.indexOf("focusStudyRadius(map, fitRadius.centers");
 		expect(focusEffect).toBeGreaterThan(-1);
 		expect(fitEffect).toBeGreaterThan(focusEffect);
