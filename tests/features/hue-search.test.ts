@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { HueSearch } from "../../src/features/hue/HueSearch";
@@ -521,5 +523,57 @@ describe("HueSearch quick chips", () => {
 	test("shows the source coordinate of every point row", () => {
 		const html = renderSearch("vi", { initialQuery: "ca phe" });
 		expect(html).toContain("16.47960");
+	});
+});
+
+describe("HueSearch media and clear polish", () => {
+	const css = () =>
+		readFileSync(
+			join(import.meta.dir, "../../src/app/styles/hue-search.css"),
+			"utf8",
+		);
+
+	test("keeps a visible sector icon behind every local photo", () => {
+		const html = renderSearch("vi", { filter: "sights" });
+		const options = html.match(/role="option"/g) ?? [];
+		expect(options.length).toBeGreaterThan(0);
+		expect(html.match(/class="hue-search-icon"/g) ?? []).toHaveLength(
+			options.length,
+		);
+		expect(html).toMatch(
+			/class="hue-search-icon"[^>]*aria-hidden="true"[^>]*><svg[^>]*data-icon="landmark"[^>]*><path[^>]+><\/path><\/svg><\/span><img[^>]*class="hue-search-thumb"/,
+		);
+	});
+
+	test("keeps the labelled sector icon when a place has no local photo", () => {
+		const html = renderSearch("vi", { initialQuery: "ca phe" });
+		const options = html.match(/role="option"/g) ?? [];
+		expect(options.length).toBeGreaterThan(0);
+		expect(html.match(/class="hue-search-icon"/g) ?? []).toHaveLength(
+			options.length,
+		);
+		expect(html).toMatch(
+			/class="hue-search-icon"[^>]*role="img"[^>]*aria-label="Biểu tượng:/,
+		);
+		expect(html).toContain('data-icon="coffee"');
+		expect(html).not.toContain('class="hue-search-thumb"');
+	});
+
+	test("paints the pending thumbnail transparent over the V5 paper icon tile", () => {
+		const sheet = css();
+		expect(sheet).toContain("background: var(--lane-paper, #edf3f6);");
+		expect(sheet).toMatch(
+			/\.hue-search-thumb\s*\{[^}]*background:\s*transparent;/,
+		);
+	});
+
+	test("hides the native search cancel button so only the custom clear remains", () => {
+		const sheet = css();
+		expect(sheet).toMatch(
+			/\.hue-search-field input::-webkit-search-cancel-button[\s\S]*?display:\s*none/,
+		);
+		expect(sheet).toMatch(
+			/\.hue-search-field input::-webkit-search-decoration[\s\S]*?display:\s*none/,
+		);
 	});
 });
