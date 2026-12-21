@@ -1274,6 +1274,78 @@
 	}
 }
 
+@media screen and (min-width: 64.0625rem) {
+	.study-compare {
+		gap: 0.65rem;
+	}
+	.study-compare-verdict {
+		grid-template-columns: minmax(0, 1fr) auto;
+		gap: 0.2rem 1rem;
+		padding: 0.55rem 0.85rem;
+		background: var(--lane-card);
+		border-inline-start: 4px solid var(--accent-teal-deep);
+	}
+	.study-compare-verdict > * {
+		grid-column: 1;
+	}
+	.study-compare-verdict-head {
+		justify-content: start;
+	}
+	.study-compare-verdict-title {
+		font-size: 1rem;
+	}
+	.study-compare-verdict-bullets {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.15rem 1.5rem;
+		font-size: 0.78rem;
+	}
+	.study-compare-verdict > .study-actions {
+		grid-column: 2;
+		grid-row: 1 / 4;
+		align-self: center;
+		justify-content: end;
+		max-inline-size: 28rem;
+	}
+
+	.study-compare-verdict > .study-compare-undo-bar {
+		grid-column: 1 / -1;
+	}
+	.study-compare .study-panel.study-compare-toolbar {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 0.35rem 0.75rem;
+		padding: 0.45rem 0.7rem;
+	}
+	.study-compare-toolbar-row,
+	.study-compare-toolbar-row .study-actions {
+		gap: 0.35rem;
+	}
+	.hue-study .study-compare-toolbar :is(button, select),
+	.hue-study .study-compare-verdict button {
+		font-size: 0.78rem;
+		padding: 0.25rem 0.5rem;
+		min-block-size: 2rem;
+	}
+	.study-compare-pane {
+		align-content: start;
+	}
+	.study-compare-map .study-map,
+	.study-compare-placeholder {
+		block-size: clamp(17rem, 36dvh, 25rem);
+	}
+	.study-compare-settings {
+		display: flex;
+		flex-direction: column;
+		gap: 0.35rem;
+	}
+	.study-compare-drawer {
+		border: 0;
+		padding: 0;
+	}
+}
+
 @media print {
 	.study-compare .study-compare-noprint,
 	.study-compare .hue-compare-noprint,

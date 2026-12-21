@@ -2974,24 +2974,10 @@ export function Compare({
 					{analysis.verdict.headline[locale]}
 				</h2>
 
-				<ul className="study-compare-verdict-bullets">
-					{analysis.verdict.bullets[locale].map((bullet) => (
-						<li key={bullet}>{bullet}</li>
-					))}
-				</ul>
-
 				<p className="hue-hint study-compare-verdict-caveat">
 					{isDemoCenterPair(sites)
 						? text.verdictDemoCaveat
 						: text.verdictGeneralCaveat}
-				</p>
-
-				<p className="hue-hint study-compare-verdict-slot">
-					{analysis.verdict.willReplaceC
-						? text.verdictNextSlotReplaceC
-						: fill(text.verdictNextSlotAdd, {
-								slot: analysis.verdict.nextSiteSlot,
-							})}
 				</p>
 
 				<div className="study-actions study-compare-noprint">
@@ -3211,7 +3197,84 @@ export function Compare({
 						) : null}
 					</div>
 				</div>
+			</section>
 
+			{/* ====================== 3. MAP STAGE (DESKTOP PAIR / MOBILE SINGLE-PANE) ====================== */}
+			<section className="study-compare-stage study-compare-noprint">
+				{!isMobile && sites.length >= 3 ? (
+					<div
+						className="study-compare-pair-bar"
+						role="group"
+						aria-label={text.pairSelectorLabel}
+					>
+						<span>{text.pairSelectorLabel}:</span>
+						{pairOptions.map(([l, r]) => {
+							const active =
+								activeDesktopPair[0] === l && activeDesktopPair[1] === r;
+							return (
+								<button
+									type="button"
+									key={`${l}-${r}`}
+									aria-pressed={active}
+									onClick={() => setDesktopPair([l, r])}
+								>
+									{letters[l]} / {letters[r]}
+								</button>
+							);
+						})}
+					</div>
+				) : null}
+
+				{isMobile ? (
+					<div className="study-compare-mobile-stage">
+						{sites.length > 1 ? (
+							<div
+								className="study-compare-mobile-switcher"
+								role="group"
+								aria-label={text.mobilePaneLabel}
+							>
+								{sites.map((_, idx) => (
+									<button
+										type="button"
+										key={`mob-${letters[idx]}`}
+										aria-pressed={activeMobileIndex === idx}
+										onClick={() => setMobileSiteIndex(idx)}
+									>
+										{text.site} {letters[idx]}
+									</button>
+								))}
+							</div>
+						) : null}
+						<div className="study-compare-maps is-mobile-single">
+							{renderMapPane(activeMobileIndex, 0, mobilePaneCenters)}
+						</div>
+					</div>
+				) : (
+					<div className="study-compare-maps">
+						{desktopPaneIndices.map((siteIndex, slot) =>
+							renderMapPane(
+								siteIndex,
+								slot as 0 | 1,
+								paneCenters[slot] ?? noCenter,
+							),
+						)}
+					</div>
+				)}
+			</section>
+
+			<div className="study-compare-settings">
+				<ul className="study-compare-verdict-bullets">
+					{analysis.verdict.bullets[locale].map((bullet) => (
+						<li key={bullet}>{bullet}</li>
+					))}
+				</ul>
+				<p className="hue-hint study-compare-verdict-slot">
+					{analysis.verdict.willReplaceC
+						? text.verdictNextSlotReplaceC
+						: fill(text.verdictNextSlotAdd, {
+								slot: analysis.verdict.nextSiteSlot,
+							})}
+				</p>{" "}
 				{!walkingConfigured ? (
 					<p className="hue-hint study-compare-walking-note">
 						{text.walkingUnconfiguredNote}
@@ -3221,8 +3284,10 @@ export function Compare({
 						{WALKING_SCORING_NOTE[locale]}
 					</p>
 				) : null}
-
-				<details className="study-compare-drawer" open={sites.length > 0}>
+				<details
+					className="study-compare-drawer study-compare-noprint"
+					open={sites.length > 0}
+				>
 					<summary>{text.layersAndSitesToggle}</summary>
 					<div className="study-compare-drawer-grid">
 						<fieldset className="study-compare-fieldset">
@@ -3463,71 +3528,7 @@ export function Compare({
 						</fieldset>
 					</div>
 				</details>
-			</section>
-
-			{/* ====================== 3. MAP STAGE (DESKTOP PAIR / MOBILE SINGLE-PANE) ====================== */}
-			<section className="study-compare-stage study-compare-noprint">
-				{!isMobile && sites.length >= 3 ? (
-					<div
-						className="study-compare-pair-bar"
-						role="group"
-						aria-label={text.pairSelectorLabel}
-					>
-						<span>{text.pairSelectorLabel}:</span>
-						{pairOptions.map(([l, r]) => {
-							const active =
-								activeDesktopPair[0] === l && activeDesktopPair[1] === r;
-							return (
-								<button
-									type="button"
-									key={`${l}-${r}`}
-									aria-pressed={active}
-									onClick={() => setDesktopPair([l, r])}
-								>
-									{letters[l]} / {letters[r]}
-								</button>
-							);
-						})}
-					</div>
-				) : null}
-
-				{isMobile ? (
-					<div className="study-compare-mobile-stage">
-						{sites.length > 1 ? (
-							<div
-								className="study-compare-mobile-switcher"
-								role="group"
-								aria-label={text.mobilePaneLabel}
-							>
-								{sites.map((_, idx) => (
-									<button
-										type="button"
-										key={`mob-${letters[idx]}`}
-										aria-pressed={activeMobileIndex === idx}
-										onClick={() => setMobileSiteIndex(idx)}
-									>
-										{text.site} {letters[idx]}
-									</button>
-								))}
-							</div>
-						) : null}
-						<div className="study-compare-maps is-mobile-single">
-							{renderMapPane(activeMobileIndex, 0, mobilePaneCenters)}
-						</div>
-					</div>
-				) : (
-					<div className="study-compare-maps">
-						{desktopPaneIndices.map((siteIndex, slot) =>
-							renderMapPane(
-								siteIndex,
-								slot as 0 | 1,
-								paneCenters[slot] ?? noCenter,
-							),
-						)}
-					</div>
-				)}
-			</section>
-
+			</div>
 			<section
 				className="study-compare-mobile-v5"
 				data-populated={analysis.sites.length > 0}
