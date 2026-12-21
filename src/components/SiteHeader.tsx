@@ -192,8 +192,52 @@ export function SiteHeader() {
 						}}
 						onClick={() => handleNavigateStart("/hue")}
 					>
-						{t("home.title")}
+						<svg
+							className="site-brand-mark"
+							viewBox="0 0 24 24"
+							aria-hidden="true"
+							focusable="false"
+						>
+							<rect
+								x="1"
+								y="1"
+								width="22"
+								height="22"
+								rx="5"
+								fill="currentColor"
+							/>
+							<path
+								d="m5.5 16.5 3.2-6.3 3.1 3.6 3.7-6.3"
+								fill="none"
+								stroke="white"
+								strokeWidth="1.7"
+								strokeLinecap="round"
+								strokeLinejoin="round"
+							/>
+							<circle
+								cx="15.5"
+								cy="7.5"
+								r="1.7"
+								fill="#086b60"
+								stroke="white"
+								strokeWidth="1"
+							/>
+						</svg>
+						<span>{t("home.title")}</span>
 					</Link>
+					{isHueRoute && (
+						<span
+							className="site-source-indicator"
+							title={
+								locale === "vi"
+									? "Nền bản đồ thay đổi theo trang và lựa chọn của bạn"
+									: "Map source varies by page and your selection"
+							}
+						>
+							<span aria-hidden="true" className="site-source-dot" />
+							{locale === "vi" ? "Nguồn tùy chọn" : "Source varies"}
+						</span>
+					)}
 					{/* Keyed by route so a navigation remounts the disclosure
 					    closed instead of leaving the sheet over the new page. */}
 					<details
@@ -281,6 +325,51 @@ export function SiteHeader() {
 						)}
 					</div>
 				</div>
+				{isHueRoute && (
+					<nav
+						className="hue-mobile-nav"
+						aria-label={locale === "vi" ? "Điều hướng Huế" : "Huế navigation"}
+					>
+						{[1, 0, 3, 2, 5].map((index) => {
+							const item = items[index];
+							const label =
+								index === 2
+									? locale === "vi"
+										? "Công ty"
+										: "Business"
+									: index === 5
+										? locale === "vi"
+											? "Di sản"
+											: "Heritage"
+										: item.label;
+							return (
+								<Link
+									key={item.href}
+									href={item.href}
+									prefetch={false}
+									aria-current={item.current ? "page" : undefined}
+								>
+									<span aria-hidden="true">
+										{
+											["▦", "⌖", "▥", "▤", "⌂"][
+												index === 5
+													? 4
+													: index === 3
+														? 2
+														: index === 2
+															? 3
+															: index === 1
+																? 0
+																: 1
+											]
+										}
+									</span>
+									<span>{label}</span>
+								</Link>
+							);
+						})}
+					</nav>
+				)}
 				{pendingHref && (
 					<div
 						className="site-nav-loading-bar"

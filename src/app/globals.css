@@ -1,17 +1,36 @@
 :root {
-	--bg-ground: #edf3f6;
-	--bg-surface: #f5f8fa;
-	--bg-card: #ffffff;
+	/* Hue V5 reference tokens; legacy names below remain aliases for existing routes. */
+	--ground: #edf3f6;
+	--surface: #ffffff;
+	--subtle: #f5f8fa;
+	--recessed: #e2ebf0;
+	--line: #dde7ed;
+	--line-strong: #c2d2dd;
+	--ink: #101f2b;
+	--ink-2: #3f5666;
+	--ink-3: #55707f;
+	--jade: #086b60;
+	--jade-soft: #e0eeea;
+	--crimson: #7d2419;
+	--slate: #174b68;
+	--amber: #b0511b;
+	--sienna: #9a4a2e;
+	--r-ctl: 6px;
+	--r-panel: 10px;
+	--r-pill: 999px;
+	--bg-ground: var(--ground);
+	--bg-surface: var(--subtle);
+	--bg-card: var(--surface);
 	--bg-muted: #dfe9ef;
-	--text-primary: #101f2b;
+	--text-primary: var(--ink);
 	--text-secondary: #475569;
 	--text-placeholder: #64748b;
-	--border-strong: #c2d2dd;
-	--border-subtle: #dde7ed;
+	--border-strong: var(--line-strong);
+	--border-subtle: var(--line);
 	--border-control: #c2d2dd;
 	--accent-primary: #174b68;
 	--accent-primary-deep: #103b52;
-	--accent-cta: #086b60;
+	--accent-cta: var(--jade);
 	--accent-cta-deep: #05544b;
 	--accent-highlight: #0d8a7c;
 	--accent-teal: #086b60;
@@ -39,16 +58,16 @@
 	/* Shared lane palette. Route stylesheets used to scope an identical copy
 	   each; it is declared once here and a route overrides only the token that
 	   genuinely differs (site visit keeps its own warning colour). */
-	--lane-ink: #142d43;
-	--lane-ink-2: #3f5666;
-	--lane-ink-3: #55707f;
+	--lane-ink: #101f2b;
+	--lane-ink-2: var(--ink-2);
+	--lane-ink-3: var(--ink-3);
 	--lane-ink-muted: var(--lane-ink-3);
 	--lane-alley: #b4451f;
 	--lane-paper: #edf3f6;
 	--lane-surface: #f5f8fa;
 	--lane-card: #ffffff;
-	--lane-rule: #d5e0e6;
-	--lane-rule-strong: #b8c9d3;
+	--lane-rule: var(--line);
+	--lane-rule-strong: var(--line-strong);
 	--lane-teal: #086b60;
 	--lane-teal-deep: #05544b;
 	--lane-teal-tint: #e0eeea;
@@ -58,7 +77,7 @@
 	--lane-warning: #7a4f12;
 	--lane-warning-tint: #fbf1dd;
 	--lane-warning-rule: #e2cda3;
-	--lane-radius: 12px;
+	--lane-radius: var(--r-panel);
 	--control-major: 44px;
 	--control-minor: 36px;
 
@@ -81,9 +100,10 @@
 	--font-body:
 		var(--font-sans), "Be Vietnam Pro", system-ui, -apple-system,
 		BlinkMacSystemFont, "Segoe UI", sans-serif;
+	--font-display: var(--font-fraunces), Georgia, serif;
 	--font-mono:
-		ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
-		"Courier New", monospace;
+		var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, Monaco,
+		Consolas, "Liberation Mono", "Courier New", monospace;
 	--text-xs: 0.75rem;
 	--text-sm: 0.875rem;
 	--text-base: 1rem;
@@ -102,8 +122,8 @@
 
 	--shell-width: 96rem;
 	--shell-gutter: clamp(0.875rem, 3vw, 2.5rem);
-	--radius-control: 8px;
-	--radius-panel: 12px;
+	--radius-control: var(--r-ctl);
+	--radius-panel: var(--r-panel);
 	--border-hairline: 1px solid var(--border-subtle);
 	--border-frame: 1px solid var(--border-strong);
 

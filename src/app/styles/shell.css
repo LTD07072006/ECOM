@@ -86,6 +86,37 @@ body:has(.heritage-map-shell) {
 	line-height: 1.25;
 	text-decoration: none;
 	white-space: nowrap;
+	gap: 0.45rem;
+}
+
+.site-brand-mark {
+	width: 1.25rem;
+	height: 1.25rem;
+	flex: 0 0 auto;
+}
+
+.site-source-indicator {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.4rem;
+	padding: 0.25rem 0.625rem;
+	border: 1px solid var(--border-subtle);
+	border-radius: 999px;
+	background: var(--bg-ground);
+	color: var(--lane-ink-2);
+	font-size: 0.7rem;
+	white-space: nowrap;
+}
+
+.site-source-dot {
+	width: 0.45rem;
+	height: 0.45rem;
+	border-radius: 50%;
+	background: var(--lane-teal);
+}
+
+.hue-mobile-nav {
+	display: none;
 }
 
 .site-header .site-brand:hover {
@@ -503,6 +534,86 @@ body:has(.heritage-map-shell) {
 	body:has(.heritage-map-shell) .site-header-actions {
 		width: auto;
 		margin-inline-start: 0;
+	}
+}
+
+@media (max-width: 71.9375rem) {
+	.site-header--public {
+		background: #fff;
+		color: var(--lane-ink);
+		border-bottom-color: var(--lane-rule);
+		--focus-ring: var(--accent-teal);
+		--focus-ring-halo: rgba(8, 107, 96, 0.18);
+	}
+
+	.site-header--public .site-header-inner {
+		min-height: 44px;
+		flex-wrap: nowrap;
+		gap: 0.5rem;
+		padding-inline: 1rem;
+	}
+
+	.site-header--public .site-brand,
+	.site-header--public .site-nav-toggle {
+		color: var(--lane-ink);
+	}
+
+	.site-header--public .site-nav-toggle {
+		min-height: 32px;
+	}
+
+	.site-header--public .site-nav-disclosure {
+		margin-left: 0;
+	}
+
+	.site-header--public .site-source-indicator {
+		margin-left: auto;
+	}
+
+	.site-header--public .site-header-actions {
+		display: none;
+	}
+
+	.hue-mobile-nav {
+		position: fixed;
+		z-index: 55;
+		inset-inline: 0;
+		bottom: 0;
+		display: grid;
+		grid-template-columns: repeat(5, minmax(0, 1fr));
+		min-height: 58px;
+		padding-bottom: env(safe-area-inset-bottom);
+		border-top: 1px solid var(--lane-rule);
+		background: rgba(255, 255, 255, 0.98);
+		box-shadow: 0 -4px 14px rgba(16, 31, 43, 0.05);
+	}
+
+	.hue-mobile-nav a {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 0.1rem;
+		min-width: 0;
+		min-height: 58px;
+		color: var(--lane-ink-3);
+		font-size: 0.625rem;
+		line-height: 1.2;
+		text-decoration: none;
+	}
+
+	.hue-mobile-nav a > span:first-child {
+		font-size: 1rem;
+		line-height: 1;
+	}
+
+	.hue-mobile-nav a[aria-current="page"] {
+		color: var(--lane-teal);
+		font-weight: 700;
+	}
+
+	body:has(.hue-mobile-nav) {
+		padding-bottom: calc(58px + env(safe-area-inset-bottom));
 	}
 }
 
