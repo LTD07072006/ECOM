@@ -10,6 +10,33 @@
 	color: var(--lane-ink);
 }
 
+/* V5 fieldwork is a map-first split workspace; keep the long-form route and
+   evidence sections below it instead of squeezing them into the map viewport. */
+.hue-study:has(.fieldwork) .study-heading h1 {
+	font-family: var(--font-display, Georgia, serif);
+	font-size: clamp(1.4rem, 2vw, 1.8rem);
+}
+
+.fieldwork .study-grid {
+	grid-template-columns: minmax(0, 1.5fr) minmax(20rem, 0.9fr);
+	align-items: stretch;
+	gap: 0.75rem;
+}
+
+.fieldwork .study-map {
+	block-size: clamp(34rem, calc(100dvh - 14rem), 48rem);
+}
+
+.fieldwork .fieldwork-panel {
+	container-type: inline-size;
+	max-block-size: clamp(34rem, calc(100dvh - 14rem), 48rem);
+	overflow: auto;
+	padding: 0.875rem;
+	border: 1px solid var(--fieldwork-rule);
+	border-radius: var(--lane-radius);
+	background: var(--lane-card);
+}
+
 .fieldwork h2,
 .fieldwork h3,
 .fieldwork h4 {
@@ -57,10 +84,6 @@
 
 .fieldwork-gate p {
 	margin: 0 0 0.5rem;
-}
-
-.fieldwork-panel {
-	container-type: inline-size;
 }
 
 .fieldwork-ends {
@@ -212,6 +235,40 @@
 	gap: 0.375rem;
 	margin-top: 0.5rem;
 	font-size: 0.78125rem;
+}
+
+.fieldwork .fieldwork-stop {
+	padding: 0.75rem;
+	border: 1px solid var(--fieldwork-rule);
+	border-radius: var(--lane-radius);
+	background: var(--lane-card);
+}
+
+.fieldwork .fieldwork-stop legend {
+	padding-inline: 0.25rem;
+	font-weight: 650;
+}
+
+.fieldwork .fieldwork-stop input[type="text"],
+.fieldwork .fieldwork-stop textarea {
+	box-sizing: border-box;
+	width: 100%;
+	min-width: 0;
+	border: 1px solid var(--fieldwork-rule-strong);
+	border-radius: var(--radius-control, 0.375rem);
+	background: var(--lane-card);
+	color: var(--lane-ink);
+}
+
+.fieldwork .fieldwork-stop textarea {
+	min-height: 3rem;
+	resize: vertical;
+}
+
+.fieldwork-photo-count {
+	font-variant-numeric: tabular-nums;
+	font-weight: 600;
+	color: var(--lane-teal);
 }
 
 .fieldwork-photo-list {
@@ -696,6 +753,40 @@
 @media (min-width: 48rem) {
 	.fieldwork-checks {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+@media (max-width: 58rem) {
+	.fieldwork .study-grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.fieldwork .study-map {
+		block-size: clamp(26rem, 54dvh, 34rem);
+	}
+
+	.fieldwork .fieldwork-panel {
+		max-block-size: none;
+		overflow: visible;
+	}
+}
+
+@media (max-width: 40rem) {
+	.fieldwork .fieldwork-leaflet-toolbar {
+		align-items: stretch;
+	}
+
+	.fieldwork .fieldwork-leaflet-group {
+		max-inline-size: 100%;
+	}
+
+	.fieldwork .fieldwork-pin-card {
+		max-inline-size: min(100%, 22rem);
+	}
+
+	.fieldwork .fieldwork-checks,
+	.fieldwork .fieldwork-footfall {
+		grid-template-columns: minmax(0, 1fr);
 	}
 }
 

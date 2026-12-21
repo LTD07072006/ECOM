@@ -6,6 +6,151 @@
  * no selector leaves the page.
  */
 
+.hue-customers-intro {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1rem;
+	margin-block: 0 1rem;
+}
+
+.hue-customers-intro h2 {
+	font-family: var(--font-display, Georgia, serif);
+	font-size: clamp(1.4rem, 2vw, 1.8rem);
+	color: var(--lane-ink);
+}
+
+.hue-customers-intro p {
+	margin: 0;
+	max-inline-size: 54rem;
+	color: var(--lane-ink-2);
+	font-size: 0.88rem;
+}
+
+.hue-customers-intro-actions {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	align-items: center;
+	gap: 0.5rem;
+}
+
+.hue-customers-intro-actions > span {
+	padding: 0.35rem 0.65rem;
+	border: 1px solid var(--lane-rule-strong);
+	border-radius: var(--radius-control, 6px);
+	background: var(--lane-card);
+	font-size: 0.8rem;
+}
+
+.hue-customers-intro-actions > a {
+	padding: 0.45rem 0.7rem;
+	border-radius: var(--radius-control, 6px);
+	background: var(--accent-teal-deep);
+	color: white;
+	font-size: 0.82rem;
+	font-weight: 650;
+	text-decoration: none;
+}
+
+.hue-customers-summary {
+	display: grid;
+	gap: 0.65rem;
+	margin-block-end: 1rem;
+}
+
+.hue-customers-summary-card {
+	--summary-accent: var(--accent-teal-deep);
+	padding: 0.75rem 0.85rem;
+	border: 1px solid var(--lane-rule);
+	border-inline-start: 4px solid var(--summary-accent);
+	border-radius: var(--radius-panel, 10px);
+	background: var(--lane-card);
+}
+
+.hue-customers-summary-card.is-brick {
+	--summary-accent: #7d2419;
+}
+
+.hue-customers-summary-card header,
+.hue-customers-total {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 0.5rem;
+	margin: 0 0 0.4rem;
+}
+
+.hue-customers-summary-card h3 {
+	margin: 0;
+	color: var(--summary-accent);
+	font-size: 0.92rem;
+}
+
+.hue-customers-coordinate {
+	font-family: var(--font-mono, ui-monospace, monospace);
+	font-size: 0.72rem;
+	color: var(--lane-ink-2);
+	white-space: nowrap;
+}
+
+.hue-customers-total {
+	justify-content: flex-start;
+}
+
+.hue-customers-total strong {
+	font-family: var(--font-display, Georgia, serif);
+	font-size: 1.65rem;
+	line-height: 1;
+}
+
+.hue-customers-total span,
+.hue-customers-assumption {
+	font-size: 0.77rem;
+	color: var(--lane-ink-2);
+}
+
+.hue-customers-bars {
+	display: grid;
+	gap: 0.35rem;
+}
+
+.hue-customers-bar-row {
+	display: grid;
+	grid-template-columns: minmax(6rem, 8rem) minmax(2rem, 1fr) 1.8rem;
+	align-items: center;
+	gap: 0.45rem;
+	font-size: 0.72rem;
+}
+
+.hue-customers-bar-row > span {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.hue-customers-bar-row > strong {
+	text-align: end;
+}
+
+.hue-customers-bar {
+	height: 0.32rem;
+	overflow: hidden;
+	border-radius: 999px;
+	background: var(--lane-rule);
+}
+
+.hue-customers-bar > span {
+	display: block;
+	height: 100%;
+	border-radius: inherit;
+	background: var(--summary-accent);
+}
+
+.hue-customers-assumption {
+	margin: 0.45rem 0 0;
+}
+
 /* Float the toolbar over the map so the canvas reaches the top edge (QA-06). */
 .hue-customers-grid .study-map .hue-tools {
 	position: absolute;
@@ -163,8 +308,36 @@
 	white-space: nowrap;
 }
 
+@media (max-width: 64rem) {
+	.hue-customers-intro {
+		align-items: flex-start;
+		flex-direction: column;
+	}
+
+	.hue-customers-intro-actions {
+		justify-content: flex-start;
+	}
+
+	.hue-customers-summary {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
 @media (max-width: 40rem) {
 	.hue-customers-table {
 		font-size: 0.78rem;
+	}
+
+	.hue-customers-summary {
+		grid-template-columns: 1fr;
+	}
+
+	.hue-customers-summary-card header {
+		align-items: flex-start;
+		flex-direction: column;
+	}
+
+	.hue-customers-bar-row {
+		grid-template-columns: minmax(5.5rem, 7rem) minmax(2rem, 1fr) 1.7rem;
 	}
 }

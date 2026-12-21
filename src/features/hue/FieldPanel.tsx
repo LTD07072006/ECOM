@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocale } from "../../lib/i18n/provider";
 import { CraftAtlas } from "./CraftAtlas";
 import { FoodSurvey } from "./FoodSurvey";
@@ -41,6 +41,19 @@ export function FieldPanel({
 	const { saved, onSave, onShow, onChange, privateSession } = work.discovery;
 	const common = { data, selection, onSelect, onSave, onShow };
 	const sites = work.mode === "sites";
+	useEffect(() => {
+		function openTopic() {
+			const hash = window.location.hash;
+			if (hash !== "#discover-food" && hash !== "#discover-craft") return;
+			setTopic(hash === "#discover-food" ? "food" : "craft");
+			const panel = document.getElementById("hue-fieldwork");
+			panel?.focus({ preventScroll: true });
+			panel?.scrollIntoView({ block: "start" });
+		}
+		openTopic();
+		window.addEventListener("hashchange", openTopic);
+		return () => window.removeEventListener("hashchange", openTopic);
+	}, []);
 	return (
 		<section
 			className="hue-fieldwork"
@@ -128,10 +141,18 @@ export function FieldPanel({
 							}}
 						/>
 					</div>
-					<div className="hue-field-panel" hidden={topic !== "food"}>
+					<div
+						id="discover-food"
+						className="hue-field-panel"
+						hidden={topic !== "food"}
+					>
 						<FoodSurvey {...common} />
 					</div>
-					<div className="hue-field-panel" hidden={topic !== "craft"}>
+					<div
+						id="discover-craft"
+						className="hue-field-panel"
+						hidden={topic !== "craft"}
+					>
 						<CraftAtlas {...common} />
 					</div>
 					<div className="hue-field-panel" hidden={topic !== "festival"}>

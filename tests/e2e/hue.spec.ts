@@ -323,6 +323,28 @@ test("Both comparison maps switch engines independently with the keyboard", asyn
 		timeout: 20000,
 	});
 	const slots = page.locator(".study-compare-pane");
+	const frames = page.locator(".study-compare-map");
+	for (const width of [1366, 1440]) {
+		await page.setViewportSize({ width, height: width === 1366 ? 768 : 900 });
+		await expect(frames).toHaveCount(2);
+		await expect
+			.poll(() =>
+				frames.evaluateAll((nodes) => {
+					const [left, right] = nodes.map((node) =>
+						node.getBoundingClientRect(),
+					);
+					return (
+						left.top === right.top &&
+						left.height === right.height &&
+						left.height >= 270 &&
+						left.right <= right.left &&
+						left.bottom <= innerHeight &&
+						scrollY === 0
+					);
+				}),
+			)
+			.toBe(true);
+	}
 	const engines = slots.locator(".study-compare-engine-toggle");
 	await expect(engines).toHaveCount(2);
 	const first = slots.first();

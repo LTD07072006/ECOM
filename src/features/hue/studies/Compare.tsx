@@ -91,6 +91,7 @@ import {
 	SiteMultiRadiusChart,
 	SiteRadarChart,
 } from "../HueCharts";
+import { opportunityPoints } from "../hue-analytics";
 import type { HueMapMode } from "../hue-basemap";
 import {
 	geometryDeficit,
@@ -1616,6 +1617,64 @@ export function Compare({
 		() => scope.centers.slice(0, maxSites),
 		[scope.centers],
 	);
+	const mobileOpportunityPoints = useMemo(
+		() => opportunityPoints(data, "sector", scope.industry),
+		[data, scope.industry],
+	);
+	const vi = locale === "vi";
+	const maxDensity = Math.max(
+		...mobileOpportunityPoints.map((point) => point.density ?? 0),
+		1,
+	);
+	const maxPer10k = Math.max(
+		...mobileOpportunityPoints.map((point) => point.per10k ?? 0),
+		1,
+	);
+	const mobileLayerStats = useMemo(() => {
+		const sampleCount =
+			data.companies?.features.filter(
+				(feature) => pointProperties(feature).sample,
+			).length ?? null;
+		const population = mobileOpportunityPoints.reduce(
+			(total, ward) => total + (ward.population ?? 0),
+			0,
+		);
+		return [
+			[
+				vi ? "1 vùng" : "1 area",
+				data.city ? 1 : null,
+				vi ? "Địa giới TP. Huế" : "Huế boundary",
+			],
+			[
+				formatNumber(locale, mobileOpportunityPoints.length),
+				data.wards ? mobileOpportunityPoints.length : null,
+				vi ? "Xã và phường" : "Communes and wards",
+			],
+			[
+				formatNumber(locale, data.roads?.features.length ?? 0),
+				data.roads ? data.roads.features.length : null,
+				vi ? "Đường và kiệt, ngõ" : "Roads and alleys",
+			],
+			[
+				formatNumber(locale, data.pois?.features.length ?? 0),
+				data.pois ? data.pois.features.length : null,
+				vi ? "Điểm POI địa bàn" : "Local POIs",
+			],
+			[
+				formatNumber(locale, population),
+				data.wards &&
+				mobileOpportunityPoints.every((ward) => ward.population !== null)
+					? population
+					: null,
+				vi ? "Dân số hồ sơ 2025" : "2025 population",
+			],
+			[
+				formatNumber(locale, sampleCount ?? 0),
+				sampleCount,
+				vi ? "Cơ sở mẫu có tọa độ" : "Geocoded sample sites",
+			],
+		] as const;
+	}, [data, locale, mobileOpportunityPoints, vi]);
 
 	const financeRef = useRef<{ remove: (index: number) => void }>(null);
 	const [financeSummaries, setFinanceSummaries] = useState<
@@ -2915,24 +2974,10 @@ export function Compare({
 					{analysis.verdict.headline[locale]}
 				</h2>
 
-				<ul className="study-compare-verdict-bullets">
-					{analysis.verdict.bullets[locale].map((bullet) => (
-						<li key={bullet}>{bullet}</li>
-					))}
-				</ul>
-
 				<p className="hue-hint study-compare-verdict-caveat">
 					{isDemoCenterPair(sites)
 						? text.verdictDemoCaveat
 						: text.verdictGeneralCaveat}
-				</p>
-
-				<p className="hue-hint study-compare-verdict-slot">
-					{analysis.verdict.willReplaceC
-						? text.verdictNextSlotReplaceC
-						: fill(text.verdictNextSlotAdd, {
-								slot: analysis.verdict.nextSiteSlot,
-							})}
 				</p>
 
 				<div className="study-actions study-compare-noprint">
@@ -3152,7 +3197,84 @@ export function Compare({
 						) : null}
 					</div>
 				</div>
+			</section>
 
+			{/* ====================== 3. MAP STAGE (DESKTOP PAIR / MOBILE SINGLE-PANE) ====================== */}
+			<section className="study-compare-stage study-compare-noprint">
+				{!isMobile && sites.length >= 3 ? (
+					<div
+						className="study-compare-pair-bar"
+						role="group"
+						aria-label={text.pairSelectorLabel}
+					>
+						<span>{text.pairSelectorLabel}:</span>
+						{pairOptions.map(([l, r]) => {
+							const active =
+								activeDesktopPair[0] === l && activeDesktopPair[1] === r;
+							return (
+								<button
+									type="button"
+									key={`${l}-${r}`}
+									aria-pressed={active}
+									onClick={() => setDesktopPair([l, r])}
+								>
+									{letters[l]} / {letters[r]}
+								</button>
+							);
+						})}
+					</div>
+				) : null}
+
+				{isMobile ? (
+					<div className="study-compare-mobile-stage">
+						{sites.length > 1 ? (
+							<div
+								className="study-compare-mobile-switcher"
+								role="group"
+								aria-label={text.mobilePaneLabel}
+							>
+								{sites.map((_, idx) => (
+									<button
+										type="button"
+										key={`mob-${letters[idx]}`}
+										aria-pressed={activeMobileIndex === idx}
+										onClick={() => setMobileSiteIndex(idx)}
+									>
+										{text.site} {letters[idx]}
+									</button>
+								))}
+							</div>
+						) : null}
+						<div className="study-compare-maps is-mobile-single">
+							{renderMapPane(activeMobileIndex, 0, mobilePaneCenters)}
+						</div>
+					</div>
+				) : (
+					<div className="study-compare-maps">
+						{desktopPaneIndices.map((siteIndex, slot) =>
+							renderMapPane(
+								siteIndex,
+								slot as 0 | 1,
+								paneCenters[slot] ?? noCenter,
+							),
+						)}
+					</div>
+				)}
+			</section>
+
+			<div className="study-compare-settings">
+				<ul className="study-compare-verdict-bullets">
+					{analysis.verdict.bullets[locale].map((bullet) => (
+						<li key={bullet}>{bullet}</li>
+					))}
+				</ul>
+				<p className="hue-hint study-compare-verdict-slot">
+					{analysis.verdict.willReplaceC
+						? text.verdictNextSlotReplaceC
+						: fill(text.verdictNextSlotAdd, {
+								slot: analysis.verdict.nextSiteSlot,
+							})}
+				</p>{" "}
 				{!walkingConfigured ? (
 					<p className="hue-hint study-compare-walking-note">
 						{text.walkingUnconfiguredNote}
@@ -3162,8 +3284,10 @@ export function Compare({
 						{WALKING_SCORING_NOTE[locale]}
 					</p>
 				) : null}
-
-				<details className="study-compare-drawer" open={sites.length > 0}>
+				<details
+					className="study-compare-drawer study-compare-noprint"
+					open={sites.length > 0}
+				>
 					<summary>{text.layersAndSitesToggle}</summary>
 					<div className="study-compare-drawer-grid">
 						<fieldset className="study-compare-fieldset">
@@ -3404,91 +3528,193 @@ export function Compare({
 						</fieldset>
 					</div>
 				</details>
+			</div>
+			<section
+				className="study-compare-mobile-v5"
+				data-populated={analysis.sites.length > 0}
+				aria-label={text.mobileSummaryTitle}
+			>
+				<section
+					className="study-compare-mobile-score-card"
+					aria-labelledby="compare-mobile-score-title"
+				>
+					<div className="study-compare-mobile-photo">
+						<img
+							src="/hue/sights/ngo-mon.webp"
+							alt={
+								vi ? "Ngọ Môn Đại Nội Huế" : "Ngọ Môn Gate, Huế Imperial City"
+							}
+						/>
+					</div>
+					<div className="study-compare-mobile-title">
+						<h2 id="compare-mobile-score-title">
+							{vi
+								? `So sánh ${analysis.sites.length} mặt bằng`
+								: `Compare ${analysis.sites.length} sites`}{" "}
+							{analysis.industryLabel[locale].toLowerCase()}
+						</h2>
+						<p>
+							{formatRadius(effectiveRadiusKm)} · {analysis.weightsLabel}
+						</p>
+					</div>
+					<div className="study-compare-mobile-scores">
+						{analysis.sites.map((site) => (
+							<div
+								className={`study-compare-mobile-score ${site.isLeader ? "is-leader" : ""}`}
+								key={`mobile-score-${site.letter}`}
+							>
+								<div>
+									<span>
+										{site.name} — {site.scoreResult.ward || site.letter}
+									</span>
+									<strong>{number(site.scoreResult.score, 2)} / 100</strong>
+								</div>
+								<div className="study-compare-mobile-score-track">
+									<span
+										style={{
+											width: `${Math.max(0, Math.min(site.scoreResult.score ?? 0, 100))}%`,
+											backgroundColor: ["#7d2419", "#086b60", "#174b68"][
+												site.index
+											],
+										}}
+									/>
+								</div>
+							</div>
+						))}
+					</div>
+				</section>
+
+				<section
+					className="study-compare-mobile-layer-card"
+					aria-labelledby="compare-mobile-layers-title"
+				>
+					<h2 id="compare-mobile-layers-title">
+						{vi ? "6 lớp dữ liệu TP. Huế" : "Six Huế data layers"}
+					</h2>
+					<div className="study-compare-mobile-layer-grid">
+						{mobileLayerStats.map(([display, value, label]) => (
+							<div key={label}>
+								<strong>{value === null ? "—" : display}</strong>
+								<span>{label}</span>
+							</div>
+						))}
+					</div>
+				</section>
+
+				<section
+					className="study-compare-mobile-culture"
+					aria-labelledby="compare-mobile-culture-title"
+				>
+					<h2 id="compare-mobile-culture-title">
+						{vi ? "Văn hóa và thị trường" : "Culture and markets"}
+					</h2>
+					<div>
+						<a href="/hue#discover-food">
+							<img src="/hue/media/ca-phe-muoi.webp" alt="" />
+							<strong>{vi ? "Cà phê muối" : "Salt coffee"}</strong>
+						</a>
+						<a href="/hue#discover-craft">
+							<img src="/hue/media/lang-huong-thuy-xuan.webp" alt="" />
+							<strong>
+								{vi ? "Làng hương Thủy Xuân" : "Thủy Xuân incense village"}
+							</strong>
+						</a>
+					</div>
+				</section>
 			</section>
 
-			{/* ====================== 3. MAP STAGE (DESKTOP PAIR / MOBILE SINGLE-PANE) ====================== */}
-			<section className="study-compare-stage study-compare-noprint">
-				{!isMobile && sites.length >= 3 ? (
+			<section
+				className="study-compare-opportunity"
+				aria-labelledby="compare-opportunity-title"
+			>
+				<div>
+					<h2 id="compare-opportunity-title">
+						{vi ? "Ma trận cơ hội theo phường, xã" : "Ward opportunity matrix"}
+					</h2>
+					<p>
+						{vi
+							? "X: mật độ dân số · Y: POI cùng ngành trên 10.000 dân"
+							: "X: population density · Y: same-sector POIs per 10,000 residents"}{" "}
+						·{" "}
+						{
+							mobileOpportunityPoints.filter(
+								(ward) => ward.density !== null && ward.per10k !== null,
+							).length
+						}
+						/{mobileOpportunityPoints.length}{" "}
+						{vi ? "đơn vị có đủ dữ liệu." : "areas with complete data."}
+					</p>
+				</div>
+				{mobileOpportunityPoints.some(
+					(ward) => ward.density !== null && ward.per10k !== null,
+				) ? (
 					<div
-						className="study-compare-pair-bar"
-						role="group"
-						aria-label={text.pairSelectorLabel}
+						className="study-compare-opportunity-plot"
+						role="img"
+						aria-labelledby="compare-opportunity-title"
 					>
-						<span>{text.pairSelectorLabel}:</span>
-						{pairOptions.map(([l, r]) => {
-							const active =
-								activeDesktopPair[0] === l && activeDesktopPair[1] === r;
+						<small className="matrix-y">{number(maxPer10k, 1)}</small>
+						<small className="matrix-x">{number(maxDensity, 0)} /km²</small>
+						<small className="matrix-origin">0</small>
+						{mobileOpportunityPoints.map((ward) => {
+							if (ward.density === null || ward.per10k === null) return null;
 							return (
-								<button
-									type="button"
-									key={`${l}-${r}`}
-									aria-pressed={active}
-									onClick={() => setDesktopPair([l, r])}
-								>
-									{letters[l]} / {letters[r]}
-								</button>
+								<span
+									key={ward.code}
+									title={`${ward.name}: ${number(ward.density, 0)} ${vi ? "người" : "people"}/km²; ${number(ward.per10k, 1)} ${vi ? "POI/10.000 dân" : "POIs/10,000 residents"}`}
+									style={{
+										left: `${(ward.density / maxDensity) * 96}%`,
+										bottom: `${(ward.per10k / maxPer10k) * 96}%`,
+									}}
+								/>
 							);
 						})}
 					</div>
-				) : null}
-
-				{isMobile ? (
-					<div className="study-compare-mobile-stage">
-						{sites.length > 1 ? (
-							<div
-								className="study-compare-mobile-switcher"
-								role="group"
-								aria-label={text.mobilePaneLabel}
-							>
-								{sites.map((_, idx) => (
-									<button
-										type="button"
-										key={`mob-${letters[idx]}`}
-										aria-pressed={activeMobileIndex === idx}
-										onClick={() => setMobileSiteIndex(idx)}
-									>
-										{text.site} {letters[idx]}
-									</button>
-								))}
-							</div>
-						) : null}
-						<div className="study-compare-maps is-mobile-single">
-							{renderMapPane(activeMobileIndex, 0, mobilePaneCenters)}
-						</div>
-						{analysis.sites.length > 0 ? (
-							<section
-								className="study-compare-mobile-diff"
-								aria-label={text.mobileSummaryTitle}
-							>
-								{analysis.sites.map((site) => (
-									<div
-										key={`mob-diff-${site.letter}`}
-										className={`study-compare-mobile-chip ${site.isLeader ? "is-leader" : ""}`}
-									>
-										<strong>{site.letter}</strong>
-										<span>
-											{text.score}: {number(site.scoreResult.score, 1)}
-										</span>
-										<span>
-											{analysis.industryLabel[locale]}:{" "}
-											{count(site.scoreResult.countedCompetitorCount)}
-										</span>
-									</div>
-								))}
-							</section>
-						) : null}
-					</div>
 				) : (
-					<div className="study-compare-maps">
-						{desktopPaneIndices.map((siteIndex, slot) =>
-							renderMapPane(
-								siteIndex,
-								slot as 0 | 1,
-								paneCenters[slot] ?? noCenter,
-							),
-						)}
-					</div>
+					<p className="hue-hint">
+						{vi
+							? "Chưa có đủ lớp dữ liệu để vẽ ma trận."
+							: "Insufficient data for the matrix."}
+					</p>
 				)}
+				<details>
+					<summary>
+						{vi ? "Bảng số liệu từng phường, xã" : "Ward data table"}
+					</summary>
+					<div className="study-table">
+						<table>
+							<thead>
+								<tr>
+									<th>{vi ? "Địa bàn" : "Area"}</th>
+									<th>{vi ? "Người/km²" : "People/km²"}</th>
+									<th>
+										{vi
+											? "POI cùng ngành/10.000 dân"
+											: "Sector POIs/10,000 residents"}
+									</th>
+								</tr>
+							</thead>
+							<tbody>
+								{mobileOpportunityPoints.map((ward) => (
+									<tr key={ward.code}>
+										<th scope="row">{ward.name}</th>
+										<td>
+											{ward.density === null ? "—" : number(ward.density, 0)}
+										</td>
+										<td>
+											{ward.per10k === null ? "—" : number(ward.per10k, 1)}
+										</td>
+									</tr>
+								))}
+							</tbody>
+						</table>
+					</div>
+				</details>
+				<p className="hue-hint">
+					{vi
+						? "Chỉ số sàng lọc từ dữ liệu đã công bố; không phải dự báo doanh thu hoặc lưu lượng khách."
+						: "Published screening data, not a revenue or footfall forecast."}
+				</p>
 			</section>
 
 			{/* ====================== 4. COMPACT DIFFERENCE TABLE ====================== */}

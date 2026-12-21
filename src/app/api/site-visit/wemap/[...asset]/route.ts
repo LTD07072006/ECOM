@@ -8,6 +8,7 @@ import {
 import { wemapMapToken } from "../../../../../features/site-visit/wemap-config";
 
 const publicPath = "/api/site-visit/wemap";
+const WEMAP_UPSTREAM_ORIGIN = "https://apis.wemap.asia";
 const datasets = new Set(["vietnam", "natural-earth"]);
 const UPSTREAM_TIMEOUT_MS = 12_000;
 
@@ -40,6 +41,7 @@ function rewriteStyle(style: Record<string, unknown>) {
 		!style.layers.length
 	)
 		throw new Error("Invalid WeMap style");
+
 	return {
 		version: 8,
 		layers: style.layers,
@@ -156,9 +158,8 @@ export async function GET(
 	if (asset.some((part) => part.includes("/")))
 		return new Response(null, { status: 404 });
 	const path = asset.join("/");
-	const sprite = /^sprite(?:@2x)?\.(?:json|png)$/.test(path);
-	const upstreamPath = sprite
-		? `/osm-bright-gl-style/${path}`
+	const upstreamPath = /^sprite(@2x)?\.(json|png)$/.test(path)
+		? `/v2/styles/osm-bright/${path}`
 		: resolveAsset(asset);
 	if (!upstreamPath || new URL(request.url).search)
 		return new Response(null, { status: 404 });
@@ -176,11 +177,8 @@ export async function GET(
 		if (cached) return assetResponse(cached);
 	}
 
-	const url = new URL(
-		upstreamPath,
-		sprite ? "https://openmaptiles.github.io" : "https://apis.wemap.asia",
-	);
-	if (!sprite) url.searchParams.set("key", token);
+	const url = new URL(upstreamPath, WEMAP_UPSTREAM_ORIGIN);
+	url.searchParams.set("key", token);
 
 	try {
 		const entry = useCache

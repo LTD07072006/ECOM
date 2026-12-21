@@ -221,6 +221,48 @@ describe("FLD-01/02 · WeMap fieldwork engine, camera and overlays", () => {
 		).toBe(true);
 	});
 
+	test("fieldwork pin instruction is engine-neutral in both locales", () => {
+		const props: StudyProps = {
+			locale: "vi",
+			onlineBasemap: true,
+			onlineRouting: false,
+			data,
+			scope: {
+				wards: [],
+				centers: [siteA, siteB],
+				industry: "cafe",
+				radiusKm: 0.5,
+			},
+			update: () => {},
+			loadRoads: () => {},
+		};
+		const vi = renderToStaticMarkup(createElement(Fieldwork, props));
+		expect(vi).toContain("Kéo ghim trên bản đồ hoặc dùng nút dịch theo mét");
+		expect(vi).not.toContain("trên bản đồ Leaflet");
+		const en = renderToStaticMarkup(
+			createElement(Fieldwork, { ...props, locale: "en" }),
+		);
+		expect(en).toContain("Drag the pin on the map or use the metre nudge");
+		expect(en).not.toContain("on the Leaflet map");
+	});
+
+	test("line layers keep line-cap and line-join only in layout, never in paint", () => {
+		for (const layer of FIELDWORK_WEMAP_OVERLAY_LAYERS) {
+			expect(layer.paint).not.toHaveProperty("line-cap");
+			expect(layer.paint).not.toHaveProperty("line-join");
+			if (
+				[
+					"fieldwork-overlay-corridor-line",
+					"fieldwork-overlay-route-estimate",
+					"fieldwork-overlay-route-live",
+				].includes(layer.id)
+			) {
+				expect(layer.layout?.["line-cap"]).toBe("round");
+				expect(layer.layout?.["line-join"]).toBe("round");
+			}
+		}
+	});
+
 	test("WeMap SDK and CSS stay lazy and the canvas owns the real draggable SDK marker", () => {
 		const fieldworkSource = readFileSync(
 			join(root, "src/features/hue/studies/Fieldwork.tsx"),

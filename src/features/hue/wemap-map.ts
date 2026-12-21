@@ -76,6 +76,7 @@ import {
 	routeOf,
 	streetZoom,
 } from "./roads";
+import { SIGHT_SEAL_PALETTE } from "./sight-seal-art";
 import { sightById } from "./sights-data";
 
 // The whole renderer works from a local style: no WeMap style URL, no access
@@ -451,8 +452,17 @@ export const wemapCompanyClusterMaxZoom = 14;
  */
 export const wemapPinZoom = 12;
 
-/** The nine photographed sights are the only pins drawn over the whole city. */
+/** The published photographed sights are the only pins drawn over the whole city. */
 export const wemapFeaturedPinZoom = wemapLabelZoom.wards;
+
+/** Screen pixels within which nearby landmark seals fold into one counted bubble. */
+export const wemapFeaturedClusterRadius = 48;
+
+/**
+ * Above this zoom every seal stands alone. At z15 the nearest pair (Ngọ Môn and
+ * Điện Thái Hòa, ~61 px) is already clear of the 44 px seal and its padding.
+ */
+export const wemapFeaturedClusterMaxZoom = 14;
 
 /** A selected point wears a ring this wide: findable from the city overview. */
 export const wemapSelectedHaloRadius = 18;
@@ -483,6 +493,26 @@ export function wemapPinFilter(): WemapExpression {
 		wemapPinNamedFilter,
 		["!", ["in", ["get", "id"], ["literal", [...featuredLandmarkIds]]]],
 	];
+}
+
+/**
+ * The featured seals as a collection of their own, so the SDK can cluster them
+ * by screen distance without changing the published point source. The selected
+ * sight is left out: it is drawn on top of every cluster instead.
+ */
+export function wemapFeaturedCollection(
+	pois: FeatureCollection | undefined,
+	excludeId = "",
+): FeatureCollection {
+	const ids = new Set<string>(featuredLandmarkIds);
+	const exclude = excludeId.trim();
+	return {
+		type: "FeatureCollection",
+		features: (pois?.features ?? []).filter((feature) => {
+			const id = String(feature.properties?.id ?? "");
+			return id !== exclude && ids.has(id);
+		}),
+	};
 }
 
 /** Collision priority: heritage first, shops last, so the landmark wins. */
@@ -768,7 +798,11 @@ export function wemapMapOptions(engine: MapEngine): Record<string, unknown> {
 }
 
 export function wemapSourceIds(): Record<
-	Dataset | "selection" | "poisCluster" | "companiesCluster",
+	| Dataset
+	| "selection"
+	| "poisCluster"
+	| "companiesCluster"
+	| "featuredCluster",
 	string
 > {
 	return {
@@ -779,8 +813,25 @@ export function wemapSourceIds(): Record<
 		companies: "hue-companies",
 		poisCluster: "hue-pois-cluster",
 		companiesCluster: "hue-companies-cluster",
+		featuredCluster: "hue-featured-cluster",
 		selection: selectionSource,
 	};
+}
+
+/** The clustered source a rendered cluster layer belongs to, if any. */
+export function wemapClusterSourceForLayer(
+	layerId: string | undefined,
+	sourceIds = wemapSourceIds(),
+): string | null {
+	if (!layerId) return null;
+	for (const id of [
+		sourceIds.companiesCluster,
+		sourceIds.featuredCluster,
+		sourceIds.poisCluster,
+	]) {
+		if (layerId.startsWith(id)) return id;
+	}
+	return null;
 }
 
 /**
@@ -1056,7 +1107,7 @@ function roadLabel(source: string) {
 /**
  * One industry pin layer. The sprite carries the size and the colour, so the
  * layer only chooses which image each point gets; collision stays the SDK's.
- * A featured sight is allowed to overlap: nine large pins still read as a map.
+ * Featured leaves sit above labels so text cannot displace their seals.
  */
 function pinLayer(
 	id: string,
@@ -1223,14 +1274,30 @@ export function wemapLayers(
 			minzoom: wemapPinZoom,
 			sortKey: wemapPinSortKey(),
 		}),
-		// The nine photographed sights keep one large pin over the whole city, so
-		// the overview already says which places carry a real photo.
-		pinLayer("hue-pois-pin-featured", sources.pois, {
-			iconImage: featuredSealExpression,
-			filter: wemapFeaturedFilter(),
+		// Nearby seals fold into one vermilion bubble by screen distance; letting
+		// them overlap hid which landmark sat on top and made picking a guess.
+		{
+			id: "hue-featured-cluster-circle",
+			type: "circle",
+			source: sources.featuredCluster,
+			filter: wemapClusterCountFilter(),
 			minzoom: wemapFeaturedPinZoom,
-			allowOverlap: true,
-		}),
+			paint: {
+				"circle-color": SIGHT_SEAL_PALETTE.vermilion,
+				"circle-opacity": 0.95,
+				"circle-radius": [
+					"interpolate",
+					["linear"],
+					["zoom"],
+					wemapFeaturedPinZoom,
+					11,
+					wemapFeaturedClusterMaxZoom,
+					18,
+				],
+				"circle-stroke-color": SIGHT_SEAL_PALETTE.goldSoft,
+				"circle-stroke-width": 2,
+			},
+		},
 		// Clustering is the SDK's own: a counted bubble replaces the pins it
 		// folded, so no extra geometry is generated and no coordinate moves.
 		{
@@ -1326,6 +1393,21 @@ export function wemapLayers(
 		// WeMap places symbols in reverse layer order. Reserve the bubble radius
 		// before fitting nearby names, not just the width of its digits.
 		{
+			id: "hue-featured-cluster-count",
+			type: "symbol",
+			source: sources.featuredCluster,
+			filter: wemapClusterCountFilter(),
+			minzoom: wemapFeaturedPinZoom,
+			layout: {
+				"text-field": ["get", "point_count_abbreviated"],
+				"text-font": ["Arial Bold"],
+				"text-size": 12,
+				"text-allow-overlap": true,
+				"text-padding": 12,
+			},
+			paint: { "text-color": "#ffffff" },
+		},
+		{
 			id: "hue-pois-cluster-count",
 			type: "symbol",
 			source: sources.poisCluster,
@@ -1355,6 +1437,13 @@ export function wemapLayers(
 			paint: { "text-color": "#ffffff" },
 		},
 
+		// The published sights keep their large seal sprite as individual leaves,
+		// drawn once the cluster has opened enough to separate them.
+		pinLayer("hue-pois-pin-featured", sources.featuredCluster, {
+			iconImage: featuredSealExpression,
+			filter: ["all", wemapClusterLeafFilter(), wemapFeaturedFilter()],
+			minzoom: wemapFeaturedPinZoom,
+		}),
 		lineLayer("hue-selected-wards-line", sources.wards, {
 			filter: wemapMultiSelectFilter([]),
 			lineColor: wemapSelectionPaint,
@@ -1445,6 +1534,31 @@ export function wemapLayers(
 				"symbol-sort-key": 1,
 			},
 		},
+		// A selected landmark keeps its own seal above every cluster and pin, even
+		// when the rest of the citadel is still folded into one bubble.
+		{
+			id: "hue-selected-seal",
+			type: "symbol",
+			source: selectionSource,
+			filter: wemapSelectedSealFilter(),
+			layout: {
+				"icon-image": featuredSealExpression,
+				"icon-size": pinIconSize,
+				"icon-anchor": "center",
+				"icon-allow-overlap": true,
+				"icon-ignore-placement": true,
+				"symbol-sort-key": 0,
+			},
+		},
+	];
+}
+
+/** A selected landmark wears its own seal, not the generic selected point. */
+export function wemapSelectedSealFilter(): WemapExpression {
+	return [
+		"all",
+		wemapGeometryFilter("Point"),
+		["in", ["get", "id"], ["literal", [...featuredLandmarkIds]]],
 	];
 }
 
@@ -1463,6 +1577,9 @@ export function wemapLayerDatasets(): Record<string, Dataset> {
 		"hue-companies-pin": "companies",
 		"hue-pois-pin": "pois",
 		"hue-pois-pin-featured": "pois",
+		"hue-featured-cluster-circle": "pois",
+		"hue-featured-cluster-count": "pois",
+		"hue-selected-seal": "pois",
 		"hue-pois-name": "pois",
 		"hue-pois-featured-name": "pois",
 		"hue-pois-cluster-circle": "pois",
@@ -1485,7 +1602,10 @@ const pickRank: Record<Dataset, number> = {
 
 /** A featured sight is the one pin drawn above the city, so it owns its place. */
 const layerPickRank: Record<string, number> = {
+	"hue-selected-seal": -1,
 	"hue-pois-pin-featured": 1,
+	"hue-featured-cluster-circle": 1,
+	"hue-featured-cluster-count": 1,
 };
 
 /**
@@ -1512,8 +1632,10 @@ export function wemapPickHit(layerIds: (string | undefined)[]): string | null {
 /** Layers that carry a clickable point mark rather than a label or a fill. */
 export function wemapPointHitLayers(): string[] {
 	return [
+		"hue-selected-seal",
 		"hue-companies-pin",
 		"hue-pois-pin-featured",
+		"hue-featured-cluster-circle",
 		"hue-pois-pin",
 		"hue-pois-cluster-circle",
 		"hue-pois-cluster-pin",
@@ -1645,6 +1767,9 @@ export function wemapLayerVisibility(
 		"hue-roads-label": visible.roads && labelsOn,
 		"hue-pois-pin": dots && !clustered,
 		"hue-pois-pin-featured": dots,
+		"hue-featured-cluster-circle": dots && !clustered,
+		"hue-featured-cluster-count": dots && !clustered,
+		"hue-selected-seal": true,
 		"hue-pois-name": dots && !clustered && labelsOn,
 		"hue-pois-featured-name": dots && !clustered && labelsOn,
 		"hue-pois-cluster-circle": clustered,
@@ -1893,8 +2018,8 @@ export function wemapFeaturedFilterWithExclude(
 	excludeId?: string | null,
 ): WemapExpression {
 	const id = (excludeId ?? "").trim();
-	const base = wemapFeaturedFilter();
-	if (!id) return base;
+	const base = ["all", wemapClusterLeafFilter(), wemapFeaturedFilter()];
+	if (!id) return base as WemapExpression;
 	return [...base, ["!=", ["get", "id"], id]];
 }
 
@@ -2065,6 +2190,9 @@ export function hueVietmapLayerVisibility(
 		"hue-roads-label": false,
 		"hue-pois-pin": showSecondaryPoiPins,
 		"hue-pois-pin-featured": dots,
+		"hue-featured-cluster-circle": dots && !clustered,
+		"hue-featured-cluster-count": dots && !clustered,
+		"hue-selected-seal": true,
 		"hue-pois-name": unclustered && showSecondaryLabels,
 		"hue-pois-featured-name": unclustered && showFeaturedLabels,
 		"hue-pois-cluster-circle": showPoiClusterBubbles,
@@ -2312,11 +2440,14 @@ export function applyHueDisplayPolicy(
 			showSelectedRoadLine ? "visible" : "none",
 		);
 
-		// Standardized 38×38 `#0F766E` teardrop pin for selected point (§4.2)
+		// A selected landmark keeps its seal (rendered above); every other point
+		// wears the standardized 38×38 `#0F766E` teardrop pin (§4.2).
+		const selectedFeaturedSeal =
+			selectedDataset === "pois" && featuredLandmarkIds.includes(selectedId);
 		setLayout(
 			"hue-selected-point-pin",
 			"visibility",
-			showSelectionOutline ? "visible" : "none",
+			showSelectionOutline && !selectedFeaturedSeal ? "visible" : "none",
 		);
 		setLayout(
 			"hue-selected-point-pin",
@@ -2371,12 +2502,9 @@ export function applyHueDisplayPolicy(
 		setLayout("hue-pois-pin", "icon-padding", poiIconPad);
 		setLayout("hue-pois-pin", "symbol-sort-key", poiSortKey);
 
-		setLayout(
-			"hue-pois-pin-featured",
-			"icon-image",
-			HUE_ICON_SPECS.landmark.id,
-		);
-		setLayout("hue-pois-pin-featured", "icon-size", 1.15);
+		setLayout("hue-pois-pin-featured", "icon-image", featuredSealExpression);
+		setLayout("hue-pois-pin-featured", "icon-size", pinIconSize);
+		setLayout("hue-pois-pin-featured", "icon-padding", 2);
 		setLayout("hue-pois-pin-featured", "symbol-sort-key", poiSortKey);
 
 		setLayout("hue-pois-cluster-pin", "icon-image", poiIconExpr);
@@ -3167,10 +3295,11 @@ export type WemapCamera = {
 
 async function loadSdk(engine: MapEngine): Promise<WemapModule> {
 	if (engine === "wemap") {
-		const [sdk] = await Promise.all([
+		const [sdk, wemapCss] = await Promise.all([
 			import("wemap-gl-js/esm"),
 			import("./hue-wemap-css"),
 		]);
+		await wemapCss.waitForWemapCss();
 		return sdk;
 	}
 	const [sdk] = await Promise.all([
@@ -3480,6 +3609,15 @@ export async function createWemapRenderer(
 		sources.poisCluster,
 		wemapClusterSpec(emptyCollection) as unknown as WemapSourceSpec,
 	);
+	// Featured landmark seals cluster separately so screen-distance grouping
+	// never changes the published POI source or its counts.
+	map.addSource(
+		sources.featuredCluster,
+		wemapClusterSpec(wemapFeaturedCollection(current.pois), {
+			radius: wemapFeaturedClusterRadius,
+			maxZoom: wemapFeaturedClusterMaxZoom,
+		}) as unknown as WemapSourceSpec,
+	);
 	// SAFETY: the sample sites take a second clustered source with their own
 	// radius and range, so folding 968 badges never touches the POI source.
 	map.addSource(
@@ -3521,23 +3659,28 @@ export async function createWemapRenderer(
 	const expandCluster = (feature: Feature, sourceId: string) => {
 		const source = map.getSource(sourceId) as WemapClusterSource | undefined;
 		const clusterId = Number(feature.properties?.cluster_id);
-		if (!source?.getClusterExpansionZoom || !Number.isFinite(clusterId)) return;
 		const geometry = feature.geometry;
 		const center =
 			geometry?.type === "Point"
 				? (geometry.coordinates as [number, number])
 				: null;
-		void wemapClusterExpansionZoom(engine, source, clusterId).then((zoom) => {
-			if (disposed || zoom === null) return;
+		const moveTo = (zoom: number | null) => {
+			if (disposed) return;
 			// The cluster's own expansion zoom is what separates its points; a
 			// degenerate answer still moves one step closer instead of doing nothing.
-			const next = zoom > map.getZoom() ? zoom : map.getZoom() + 2;
+			const next =
+				zoom !== null && zoom > map.getZoom() ? zoom : map.getZoom() + 2;
 			map.easeTo({
 				...(center ? { center } : {}),
 				zoom: next,
 				duration: 450,
 			} as never);
-		});
+		};
+		if (!source?.getClusterExpansionZoom || !Number.isFinite(clusterId)) {
+			moveTo(null);
+			return;
+		}
+		void wemapClusterExpansionZoom(engine, source, clusterId).then(moveTo);
 	};
 
 	const click = (x: number, y: number) => {
@@ -3572,23 +3715,38 @@ export async function createWemapRenderer(
 			? map.queryRenderedFeatures([x, y], { layers: otherLayers })
 			: [];
 		const hits = [...pointHits, ...otherHits];
-		// A counted cluster is a zoom target, not a selectable feature. A company
-		// bubble always expands: a badge under the cursor still wins its own place.
-		const cluster = hits.find((hit) => hit.properties?.cluster === true);
-		const companyCluster =
-			cluster?.layer?.id?.startsWith(sources.companiesCluster) === true;
-		if (
-			cluster &&
-			(companyCluster ||
-				!hits.some(
-					(item) => layerDatasets[item.layer?.id ?? ""] === "companies",
-				))
-		) {
-			expandCluster(
-				cluster as Feature,
-				companyCluster ? sources.companiesCluster : sources.poisCluster,
+		// A counted cluster is a zoom target, not a selectable feature. Company and
+		// landmark bubbles always expand; a plain POI bubble yields to a company
+		// badge under the cursor, which keeps its own place.
+		const clusters = hits.filter(
+			(hit) =>
+				hit.properties?.cluster === true &&
+				wemapClusterSourceForLayer(hit.layer?.id, sources) !== null,
+		);
+		const clusterFor = (sourceId: string) =>
+			clusters.find(
+				(hit) =>
+					wemapClusterSourceForLayer(hit.layer?.id, sources) === sourceId,
 			);
-			return;
+		const companyCluster = clusterFor(sources.companiesCluster);
+		const featuredCluster = clusterFor(sources.featuredCluster);
+		const poiCluster = clusterFor(sources.poisCluster);
+		const companyLeaf = hits.some(
+			(item) => layerDatasets[item.layer?.id ?? ""] === "companies",
+		);
+		const chosenCluster =
+			companyCluster ??
+			featuredCluster ??
+			(companyLeaf ? undefined : poiCluster);
+		if (chosenCluster) {
+			const sourceId = wemapClusterSourceForLayer(
+				chosenCluster.layer?.id,
+				sources,
+			);
+			if (sourceId) {
+				expandCluster(chosenCluster as Feature, sourceId);
+				return;
+			}
 		}
 		const layerId = wemapPickHit(hits.map((hit) => hit.layer?.id));
 		if (!layerId) {
@@ -3788,6 +3946,18 @@ export async function createWemapRenderer(
 		);
 	};
 
+	/** Featured seals cluster from a derived copy; the selected sight stays out. */
+	const applyFeaturedCluster = () => {
+		const source = map.getSource(sources.featuredCluster) as
+			| { setData?: (data: FeatureCollection) => void }
+			| undefined;
+		const excludePoi =
+			currentSelection?.dataset === "pois"
+				? String(currentSelection.feature.properties?.id ?? "")
+				: "";
+		source?.setData?.(wemapFeaturedCollection(current.pois, excludePoi));
+	};
+
 	/** The sample sites own their clustered source, so no other layer is refilled. */
 	const applyCompanyClusters = () => {
 		const source = map.getSource(sources.companiesCluster) as
@@ -3837,6 +4007,7 @@ export async function createWemapRenderer(
 		popup.remove();
 		hideCard();
 		currentSelection = selection;
+		applyFeaturedCluster();
 		for (const layer of nameLayers) {
 			const exclude =
 				selection?.dataset === layer.dataset
@@ -4280,7 +4451,10 @@ export async function createWemapRenderer(
 			current = data;
 			// Routes and clusters belong to the collection they were built from.
 			if (roadsChanged) routes = null;
-			if (pointsChanged) applyClusters();
+			if (pointsChanged) {
+				applyClusters();
+				applyFeaturedCluster();
+			}
 			if (companiesChanged) applyCompanyClusters();
 			if (pointsChanged || companiesChanged) {
 				const houseSource = map.getSource(hueHouseNumberSourceId) as

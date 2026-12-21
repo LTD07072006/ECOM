@@ -6,6 +6,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type { FoodObservation } from "../../src/features/hue/food-survey";
 import type { Data } from "../../src/features/hue/model";
 import type { Coordinates } from "../../src/features/hue/points";
+import {
+	coordinatesOf,
+	distanceKm,
+	pointProperties,
+} from "../../src/features/hue/points";
 import { Customers } from "../../src/features/hue/studies/Customers";
 import {
 	allSources,
@@ -23,11 +28,6 @@ import {
 	serviceGaps,
 	sourceBucket,
 } from "../../src/features/hue/studies/customers-analysis";
-import {
-	coordinatesOf,
-	distanceKm,
-	pointProperties,
-} from "../../src/features/hue/points";
 import type { StudyScope } from "../../src/features/hue/studies/study";
 
 /* --------------------------------------------------------------- fixtures */
@@ -529,6 +529,17 @@ describe("customers page", () => {
 		const en = render("en");
 		expect(en).not.toContain("/customer-research");
 		expect(en).not.toMatch(/lượt khách/);
+	});
+
+	test("renders the A/B comparison with color-coded count bars and explicit assumptions", () => {
+		const html = render("vi");
+		expect(html).toContain("hue-customers-summary");
+		expect(html).toContain("Tâm A");
+		expect(html).toContain("Tâm B");
+		expect(html).toContain("điểm dịch vụ trong vùng");
+		expect(html).toContain("không diễn giải thành số khách thực");
+		expect(html).toContain('data-center="A"');
+		expect(html).toContain('data-center="B"');
 	});
 
 	test("the empty state offers the public example centres instead of inventing one", () => {

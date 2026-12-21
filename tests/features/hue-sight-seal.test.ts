@@ -8,8 +8,8 @@ import {
 	mapIconById,
 	mapIconGlyphBox,
 	mapIconImage,
-	mapIcons,
 	mapIconPixelRatio,
+	mapIcons,
 	paintMapGlyph,
 	paintMapIcon,
 } from "../../src/features/hue/map-icons";
@@ -242,9 +242,9 @@ describe("Huế sight seals", () => {
 		expect(featured.width).toBeGreaterThan(cafe.width);
 		expect(featured.height).toBeGreaterThan(cafe.height);
 		expect(mapIconGlyphBox(featured).y1).toBeLessThan(featured.height * 0.85);
-		// Other pins keep their existing shapes.
-		expect(cafe.shape).toBe("pin");
-		expect(mapIconById("pin-company-osm")?.shape).toBe("badge");
+		// The featured seal remains distinct from V5 café circles.
+		expect(cafe.shape).toBe("circle");
+		expect(mapIconById("pin-company-osm")?.shape).toBe("company");
 		expect(mapIcons).toContain(featured);
 	});
 

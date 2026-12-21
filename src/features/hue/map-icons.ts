@@ -62,8 +62,15 @@ export type MapIcon = {
 	/** Body fill; a market category reuses its legend colour. */
 	fill: string;
 	glyph: MapIconGlyph;
-	/** A water-drop pin, round badge, or the featured sight's traditional seal. */
-	shape: "pin" | "badge" | "seal";
+	/** V5 point silhouette; selected pins and heritage seals keep their own form. */
+	shape:
+		| "pin"
+		| "circle"
+		| "square"
+		| "rounded"
+		| "diamond"
+		| "company"
+		| "seal";
 	/** CSS pixels; the raster is `mapIconPixelRatio` times this. */
 	width: number;
 	height: number;
@@ -75,8 +82,8 @@ export const mapIconPixelRatio = 2;
 const categoryColor = (id: string, fallback: string): string =>
 	marketCategories.find((category) => category.id === id)?.color ?? fallback;
 
-const pinSize = { width: 24, height: 26 } as const;
-const badgeSize = { width: 16, height: 16 } as const;
+const badgeSize = { width: 18, height: 18 } as const;
+const companySize = { width: 16, height: 16 } as const;
 
 /** Catalog order is registration order; each id is the SDK's `icon-image` name. */
 const seal = {
@@ -97,53 +104,65 @@ export const mapIcons: readonly MapIcon[] = [
 		id: "pin-cafe",
 		fill: categoryColor("cafe", "#7a3f10"),
 		glyph: "cup",
-		shape: "pin",
-		...pinSize,
+		shape: "circle",
+		...badgeSize,
 	},
 	{
 		id: "pin-restaurant",
 		fill: categoryColor("restaurant", "#b02b4b"),
 		glyph: "cutlery",
-		shape: "pin",
-		...pinSize,
+		shape: "square",
+		...badgeSize,
 	},
 	{
 		id: "pin-hotel",
 		fill: categoryColor("hotel", "#0f6b7a"),
 		glyph: "bed",
-		shape: "pin",
-		...pinSize,
+		shape: "rounded",
+		...badgeSize,
 	},
 	{
 		id: "pin-tourism",
 		fill: categoryColor("tourism", "#2d7a3f"),
 		glyph: "star",
-		shape: "pin",
-		...pinSize,
+		shape: "diamond",
+		...badgeSize,
 	},
 	{
 		id: "pin-worship",
 		fill: "#9a6414",
 		glyph: "tier",
-		shape: "pin",
-		...pinSize,
+		shape: "diamond",
+		...badgeSize,
 	},
-	{ id: "pin-school", fill: "#21618c", glyph: "cap", shape: "pin", ...pinSize },
+	{
+		id: "pin-school",
+		fill: "#21618c",
+		glyph: "cap",
+		shape: "square",
+		...badgeSize,
+	},
 	{
 		id: "pin-health",
 		fill: "#c62828",
 		glyph: "cross",
-		shape: "pin",
-		...pinSize,
+		shape: "square",
+		...badgeSize,
 	},
 	{
 		id: "pin-shop",
 		fill: "#8a6d00",
 		glyph: "basket",
-		shape: "pin",
-		...pinSize,
+		shape: "square",
+		...badgeSize,
 	},
-	{ id: "pin-place", fill: "#175fc1", glyph: "disc", shape: "pin", ...pinSize },
+	{
+		id: "pin-place",
+		fill: "#175fc1",
+		glyph: "disc",
+		shape: "circle",
+		...badgeSize,
+	},
 	// The published sights with a real photo: one traditional vermilion/gold
 	// seal, so the city overview reads as a heritage map before any name is drawn.
 	{
@@ -155,17 +174,17 @@ export const mapIcons: readonly MapIcon[] = [
 	),
 	{
 		id: "pin-company-osm",
-		fill: "#862bab",
-		glyph: "building",
-		shape: "badge",
-		...badgeSize,
+		fill: "#174b68",
+		glyph: "disc",
+		shape: "company",
+		...companySize,
 	},
 	{
 		id: "pin-company-overture",
 		fill: "#5546ac",
-		glyph: "towers",
-		shape: "badge",
-		...badgeSize,
+		glyph: "disc",
+		shape: "company",
+		...companySize,
 	},
 ];
 
@@ -388,12 +407,9 @@ export function mapIconGlyphBox(icon: MapIcon): MapIconBox {
 			y1: SIGHT_SEAL_GLYPH_BOX.y1 * scale,
 		};
 	}
-	const half =
-		icon.shape === "badge"
-			? (icon.width / 2 - 1.2) * 0.72
-			: icon.width * 0.35 * 0.68;
+	const half = Math.max(1, icon.width / 2 - 2);
 	const cx = icon.width / 2;
-	const cy = icon.shape === "badge" ? icon.height / 2 : icon.width * 0.39;
+	const cy = icon.height / 2;
 	return { x0: cx - half, y0: cy - half, x1: cx + half, y1: cy + half };
 }
 
@@ -669,14 +685,13 @@ function paintBody(ctx: MapIconContext, icon: MapIcon): void {
 	const { width, height } = icon;
 	ctx.fillStyle = icon.fill;
 	ctx.strokeStyle = "#ffffff";
-	ctx.lineWidth = icon.shape === "badge" ? 1.4 : 1.8;
-	ctx.shadowColor = "rgba(16, 42, 67, 0.38)";
-	ctx.shadowBlur = icon.shape === "badge" ? 2 : 3;
+	ctx.lineWidth = icon.shape === "company" ? 1.4 : 1.2;
+	ctx.shadowColor = "rgba(16, 42, 67, 0.24)";
+	ctx.shadowBlur = 2;
 	ctx.shadowOffsetY = 1;
 	ctx.beginPath();
-	if (icon.shape === "badge") {
-		ctx.arc(width / 2, height / 2, width / 2 - 0.9, 0, Math.PI * 2);
-	} else {
+	const inset = 0.9;
+	if (icon.shape === "pin") {
 		const cx = width / 2;
 		const cy = width * 0.39;
 		const r = width * 0.35;
@@ -692,19 +707,48 @@ function paintBody(ctx: MapIconContext, icon: MapIcon): void {
 			height - 0.6,
 		);
 		ctx.closePath();
+	} else if (icon.shape === "circle" || icon.shape === "company") {
+		ctx.arc(width / 2, height / 2, width / 2 - inset, 0, Math.PI * 2);
+	} else if (icon.shape === "diamond") {
+		ctx.moveTo(width / 2, inset);
+		ctx.lineTo(width - inset, height / 2);
+		ctx.lineTo(width / 2, height - inset);
+		ctx.lineTo(inset, height / 2);
+		ctx.closePath();
+	} else {
+		const radius = icon.shape === "rounded" ? 3.5 : 1.5;
+		const left = inset,
+			top = inset,
+			right = width - inset,
+			bottom = height - inset;
+		ctx.moveTo(left + radius, top);
+		ctx.lineTo(right - radius, top);
+		ctx.lineTo(right, top + radius);
+		ctx.lineTo(right, bottom - radius);
+		ctx.lineTo(right - radius, bottom);
+		ctx.lineTo(left + radius, bottom);
+		ctx.lineTo(left, bottom - radius);
+		ctx.lineTo(left, top + radius);
+		ctx.closePath();
 	}
 	ctx.fill();
 	ctx.shadowColor = "rgba(0, 0, 0, 0)";
 	ctx.shadowBlur = 0;
 	ctx.shadowOffsetY = 0;
 	ctx.stroke();
+	if (icon.shape === "company") {
+		ctx.beginPath();
+		ctx.arc(width / 2, height / 2, width * 0.235, 0, Math.PI * 2);
+		ctx.lineWidth = 1.75;
+		ctx.stroke();
+	}
 }
 
 /** One complete sprite: shadowed body, white rim, white industry mark. */
 export function paintMapIcon(ctx: MapIconContext, icon: MapIcon): void {
 	if (icon.shape === "seal") paintSealBody(ctx, icon);
 	else paintBody(ctx, icon);
-	paintMapGlyph(ctx, icon);
+	if (icon.shape === "pin" || icon.shape === "seal") paintMapGlyph(ctx, icon);
 }
 
 /** A canvas at the raster size; null when the page cannot give one. */

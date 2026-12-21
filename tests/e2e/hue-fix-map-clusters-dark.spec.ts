@@ -40,8 +40,9 @@ const core = { lon: 107.603044, lat: 16.4601795 };
 /** The canvas colour a dark basemap paints. */
 const darkCanvas = { r: 16, g: 38, b: 50 };
 
-/** The two company sprite fills (`pin-company-osm`, `pin-company-overture`). */
+/** V5 company rings and the existing zoomed-out cluster colours. */
 const companyFills = [
+	{ r: 0x17, g: 0x4b, b: 0x68 },
 	{ r: 0x86, g: 0x2b, b: 0xab },
 	{ r: 0x55, g: 0x46, b: 0xac },
 ];
@@ -346,7 +347,7 @@ for (const size of sizes) {
 			}).toPass({ timeout: 10_000 });
 			expect(
 				core13.companies,
-				`z13.5: ${(core13.companies * 100).toFixed(1)}% of the core is company purple, so the 968 rings still blanket it`,
+				`z13.5: ${(core13.companies * 100).toFixed(1)}% of the core is company ink, so the 968 rings still blanket it`,
 			).toBeLessThan(0.25);
 			await expectClean(guard);
 		} finally {

@@ -196,6 +196,12 @@
 		min-block-size: 2.75rem;
 		z-index: 6;
 	}
+	.hue-stage:has(.hue-detail[data-filled="true"][data-sheet="half"])
+		.hue-toolbox:not([open])
+		> summary {
+		inset-block-start: 10rem;
+		inset-block-end: auto;
+	}
 	.hue-map .hue-toolbox[open] > summary {
 		inset-block-end: 3.5rem;
 	}

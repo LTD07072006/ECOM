@@ -1836,18 +1836,9 @@ export function HueMap({
 			) : null}
 			{status === "loading" ? (
 				<p
+					className="hue-map-status"
 					role="status"
 					aria-live="polite"
-					style={{
-						position: "absolute",
-						inset: "3rem 1rem auto",
-						margin: 0,
-						padding: "0.75rem",
-						borderRadius: "0.5rem",
-						background: "var(--lane-card)",
-						color: "var(--lane-ink)",
-						fontSize: "0.85rem",
-					}}
 					data-map-status={status}
 				>
 					{fallbackText}
@@ -1868,17 +1859,10 @@ export function HueMap({
 			) : null}
 			{notice.basemap !== null && (
 				<p
+					className="hue-map-basemap-status"
 					role="status"
+					aria-live="polite"
 					data-basemap-status={notice.basemap}
-					style={{
-						display: "flex",
-						alignItems: "center",
-						gap: "0.5rem",
-						margin: 0,
-						padding: "0.25rem 0.5rem",
-						fontSize: "0.75rem",
-						color: "var(--lane-ink-2)",
-					}}
 				>
 					<span>{basemapText[notice.basemap]}</span>
 					{notice.basemap === "fallback" ? (

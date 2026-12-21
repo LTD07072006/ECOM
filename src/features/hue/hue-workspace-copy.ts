@@ -338,7 +338,8 @@ const vi: WorkspaceCopy = {
 			},
 			explore: {
 				label: "Khám phá",
-				description: "Cân bằng giữa nền VIETMAP rõ nét và địa điểm, ranh giới.",
+				description:
+					"Mặc định ẩn đường OSM và vùng dân số. Cơ sở mẫu hiện khi tìm kiếm, lọc ngành hoặc chọn cơ sở.",
 			},
 			analysis: {
 				label: "Phân tích",
@@ -567,7 +568,8 @@ const en: WorkspaceCopy = {
 			},
 			explore: {
 				label: "Explore",
-				description: "Balanced VIETMAP clarity with boundaries and key places.",
+				description:
+					"OSM roads and population shading are off by default. Sample businesses appear on search, industry filter or business selection.",
 			},
 			analysis: {
 				label: "Analysis",

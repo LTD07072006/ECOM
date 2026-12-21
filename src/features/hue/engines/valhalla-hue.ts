@@ -50,9 +50,9 @@ export const HUE_ISOCHRONE_FILL_LAYER_ID = "hue-isochrone-fill";
 export const HUE_ISOCHRONE_LINE_LAYER_ID = "hue-isochrone-line";
 
 const RING_PALETTE = [
-	{ color: "#0f766e", fillOpacity: 0.24 }, // innermost (e.g. 5 min)
-	{ color: "#d97706", fillOpacity: 0.16 }, // middle (e.g. 10 min)
-	{ color: "#2563eb", fillOpacity: 0.11 }, // outermost (e.g. 15 min)
+	{ color: "#0f766e", fillOpacity: 0.1 }, // innermost (e.g. 5 min)
+	{ color: "#d97706", fillOpacity: 0.07 }, // middle (e.g. 10 min)
+	{ color: "#2563eb", fillOpacity: 0.05 }, // outermost (e.g. 15 min)
 ] as const;
 
 export type HueIsochroneRequest = {
@@ -754,7 +754,7 @@ export function syncIsochroneLayers(
 					source: HUE_ISOCHRONE_SOURCE_ID,
 					paint: {
 						"fill-color": ["coalesce", ["get", "color"], "#0f766e"],
-						"fill-opacity": ["coalesce", ["get", "fillOpacity"], 0.16],
+						"fill-opacity": ["coalesce", ["get", "fillOpacity"], 0.08],
 					},
 				} as never,
 				before as never,

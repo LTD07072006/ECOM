@@ -21,6 +21,75 @@ async function waitForHeritageMap(page: Page) {
 	});
 	await expect(sightSearch(page)).toBeVisible();
 }
+
+async function mockHeritageWemap(page: Page) {
+	await page.route("**/api/site-visit/wemap/**", (route) => {
+		const path = new URL(route.request().url()).pathname;
+		if (path.endsWith("/style.json"))
+			return route.fulfill({
+				json: {
+					version: 8,
+					sources: {},
+					layers: [
+						{
+							id: "heritage-background",
+							type: "background",
+							paint: { "background-color": "#f6ecd6" },
+						},
+					],
+				},
+			});
+		return route.fulfill({ status: 204 });
+	});
+}
+
+async function chooseHeritageSource(page: Page, name: RegExp) {
+	const trigger = page.locator('[aria-haspopup="menu"]').first();
+	await expect(trigger).toBeVisible({ timeout: 20000 });
+	await trigger.click();
+	const option = page.getByRole("menuitemradio", { name });
+	if (!(await option.isEnabled())) {
+		await page.keyboard.press("Escape");
+		return false;
+	}
+	await option.click();
+	return true;
+}
+
+async function hitControlCentre(page: Page, name: string) {
+	const button = page
+		.getByRole("button", { name, exact: true })
+		.filter({ visible: true })
+		.first();
+	await expect(button).toBeVisible();
+	await expect(button).toBeInViewport();
+	const box = await button.boundingBox();
+	expect(box, name).toBeTruthy();
+	if (!box) throw new Error(`missing control ${name}`);
+	const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+	await expect
+		.poll(() =>
+			page.evaluate(({ x, y }) => {
+				const top = document.elementFromPoint(x, y);
+				const target = top?.closest("button");
+				return {
+					text: target?.textContent?.trim() ?? null,
+					inDialog: Boolean(top?.closest('[role="dialog"]')),
+				};
+			}, point),
+		)
+		.toEqual({ text: name, inDialog: false });
+	return { button, box, point };
+}
+
+const SIX_CENTRAL_SIGHTS = [
+	"Ngọ Môn",
+	"Điện Thái Hòa",
+	"Kỳ Đài",
+	"Bảo tàng Cổ vật Cung đình Huế",
+	"Cầu Trường Tiền",
+	"Chợ Đông Ba",
+] as const;
 test("Huế atlas to map retains the ward and reuses all four healthy layers", async ({
 	page,
 }) => {
@@ -215,6 +284,9 @@ test("Huế heritage opens as a sight-only map framed on the six central sights"
 	});
 	await page.route("**/api/site-visit/wemap/**", (route) => route.abort());
 	const response = await page.goto(`${url}/hue/heritage`);
+	await expect(page.locator('[data-sight-label="ngo-mon"]')).toBeVisible({
+		timeout: 20000,
+	});
 	expect(response?.status()).toBe(200);
 	await waitForHeritageMap(page);
 	await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
@@ -534,4 +606,163 @@ test("Huế heritage stays usable on a narrow phone without overlap or horizonta
 			() => document.documentElement.scrollWidth - innerWidth,
 		),
 	).toBeLessThanOrEqual(0);
+});
+
+test("Huế heritage keeps both controls clickable under an open popup at both desktop sizes and sources", async ({
+	page,
+	context,
+}) => {
+	test.setTimeout(240000);
+	await context.addCookies([{ name: "ecom_locale", value: "vi", url }]);
+	await mockHeritageWemap(page);
+	for (const viewport of [
+		{ width: 1366, height: 768 },
+		{ width: 1440, height: 900 },
+	]) {
+		await page.setViewportSize(viewport);
+		await page.goto(`${url}/hue/heritage?sight=ngo-mon`);
+		await waitForHeritageMap(page);
+		await expect(
+			page.locator('[data-map-source="codoco"][data-map-status="ready"]'),
+		).toBeVisible({ timeout: 30000 });
+		for (const source of ["codoco", "wemap"] as const) {
+			if (source === "wemap") {
+				await chooseSightFromSearch(page, "ngo mon", /Ngọ Môn/);
+				const available = await chooseHeritageSource(page, /WeMap/);
+				if (!available) {
+					test.info().annotations.push({
+						type: "skip",
+						description: `WeMap disabled for ${viewport.width}×${viewport.height}`,
+					});
+					continue;
+				}
+				await expect(
+					page.locator('[data-map-source="wemap"][data-map-status="ready"]'),
+				).toBeVisible({ timeout: 30000 });
+			}
+			const dialog = page.getByRole("dialog");
+			await expect(dialog).toBeVisible();
+			await expect(page.locator('[data-sight-id="ngo-mon"]')).toBeVisible({
+				timeout: 20000,
+			});
+			const centre = await hitControlCentre(page, "Về trung tâm");
+			const dialogBox = await dialog.boundingBox();
+			expect(dialogBox).toBeTruthy();
+			if (dialogBox)
+				expect(dialogBox.x + dialogBox.width).toBeLessThanOrEqual(centre.box.x);
+			await page.mouse.click(centre.point.x, centre.point.y);
+			await expect(dialog).toHaveCount(0);
+			for (const name of SIX_CENTRAL_SIGHTS) {
+				await expect(
+					page
+						.getByRole("button", { name: new RegExp(name) })
+						.filter({ visible: true })
+						.first(),
+					name,
+				).toBeVisible();
+			}
+			await chooseSightFromSearch(page, "ngo mon", /Ngọ Môn/);
+			await expect(dialog).toBeVisible();
+			const allHue = await hitControlCentre(page, "Toàn Huế");
+			await page.mouse.click(allHue.point.x, allHue.point.y);
+			await expect(dialog).toHaveCount(0);
+			await expect(page.locator(`[data-map-source="${source}"]`)).toBeVisible();
+		}
+	}
+});
+
+test("Huế heritage keeps popup and controls separate on portrait and short viewports", async ({
+	page,
+	context,
+}) => {
+	test.setTimeout(180000);
+	await context.addCookies([{ name: "ecom_locale", value: "vi", url }]);
+	await page.route("**/api/site-visit/wemap/**", (route) => route.abort());
+	for (const viewport of [
+		{ width: 390, height: 844 },
+		{ width: 1366, height: 560 },
+	]) {
+		await page.setViewportSize(viewport);
+		await page.goto(`${url}/hue/heritage?sight=ngo-mon`);
+		await waitForHeritageMap(page);
+		await expect(
+			page.locator('[data-map-source="codoco"][data-map-status="ready"]'),
+		).toBeVisible({ timeout: 30000 });
+		const dialog = page.getByRole("dialog");
+		await expect(dialog).toBeVisible();
+		const dialogBox = await dialog.boundingBox();
+		expect(dialogBox).toBeTruthy();
+		if (dialogBox) {
+			expect(dialogBox.y).toBeGreaterThanOrEqual(0);
+			expect(dialogBox.y + dialogBox.height).toBeLessThanOrEqual(
+				viewport.height,
+			);
+		}
+		const centre = await hitControlCentre(page, "Về trung tâm");
+		await page.mouse.click(centre.point.x, centre.point.y);
+		await expect(dialog).toHaveCount(0);
+		await chooseSightFromSearch(page, "ngo mon", /Ngọ Môn/);
+		await expect(dialog).toBeVisible();
+		const allHue = await hitControlCentre(page, "Toàn Huế");
+		await page.mouse.click(allHue.point.x, allHue.point.y);
+		await expect(dialog).toHaveCount(0);
+	}
+});
+
+test("Huế heritage shows anchored collision-aware labels for selected, hovered and focused markers", async ({
+	page,
+	context,
+}) => {
+	test.setTimeout(180000);
+	await context.addCookies([{ name: "ecom_locale", value: "vi", url }]);
+	await page.setViewportSize({ width: 1366, height: 768 });
+	await page.route("**/api/site-visit/wemap/**", (route) => route.abort());
+	await page.goto(`${url}/hue/heritage?sight=ngo-mon`);
+	await waitForHeritageMap(page);
+	await expect(
+		page.locator('[data-map-source="codoco"][data-map-status="ready"]'),
+	).toBeVisible({ timeout: 30000 });
+	const selectedMarker = page.locator('[data-sight-id="ngo-mon"]');
+	const selectedLabel = page.locator('[data-sight-label="ngo-mon"]');
+	await expect(selectedMarker).toBeVisible({ timeout: 20000 });
+	await expect(selectedLabel).toBeVisible();
+	await expect(selectedLabel).toContainText("Ngọ Môn");
+	const markerBox = await selectedMarker.boundingBox();
+	const labelBox = await selectedLabel.boundingBox();
+	expect(markerBox && labelBox).toBeTruthy();
+	if (markerBox && labelBox) {
+		expect(
+			Math.abs(
+				labelBox.x + labelBox.width / 2 - (markerBox.x + markerBox.width / 2),
+			),
+		).toBeLessThanOrEqual(48);
+		const overlaps =
+			labelBox.x < markerBox.x + markerBox.width &&
+			markerBox.x < labelBox.x + labelBox.width &&
+			labelBox.y < markerBox.y + markerBox.height &&
+			markerBox.y < labelBox.y + labelBox.height;
+		expect(overlaps).toBe(false);
+	}
+	// The model close-up is intentionally tighter than the six-sight frame.
+	await page.getByRole("button", { name: "Về trung tâm" }).click();
+	await expect(selectedMarker).toHaveAttribute("aria-pressed", "false");
+	await page.locator('[data-sight-id="ky-dai"]').focus();
+	const kyLabel = page.locator('[data-sight-label="ky-dai"]');
+	await expect(kyLabel).toBeVisible();
+	await expect(selectedLabel).toBeVisible();
+	const kyBox = await kyLabel.boundingBox();
+	if (labelBox && kyBox) {
+		const overlaps =
+			labelBox.x < kyBox.x + kyBox.width &&
+			kyBox.x < labelBox.x + labelBox.width &&
+			labelBox.y < kyBox.y + kyBox.height &&
+			kyBox.y < labelBox.y + labelBox.height;
+		expect(overlaps).toBe(false);
+	}
+	await page.locator('[data-sight-id="ky-dai"]').blur();
+	await page.locator('[data-sight-id="dien-thai-hoa"]').hover();
+	const hoverLabel = page.locator('[data-sight-label="dien-thai-hoa"]');
+	await expect(hoverLabel).toBeVisible();
+	await expect(selectedLabel).toBeVisible();
+	await expect(kyLabel).toBeVisible();
 });

@@ -217,27 +217,6 @@
 	min-inline-size: 0;
 }
 
-.study-compare-mobile-diff {
-	display: grid;
-	gap: 0.4rem;
-	grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
-}
-
-.study-compare-mobile-chip {
-	display: grid;
-	gap: 0.1rem;
-	padding: 0.45rem 0.6rem;
-	border: 1px solid var(--lane-rule);
-	border-radius: 0.45rem;
-	background: var(--lane-card, #fff);
-	font-size: 0.78rem;
-}
-
-.study-compare-mobile-chip.is-leader {
-	border-color: var(--accent-teal-deep, #174b68);
-	background: #f0f7fa;
-}
-
 .study-compare-map-badge {
 	margin: 0;
 	padding: 0.3rem 0.55rem;
@@ -261,6 +240,221 @@
 	}
 	.study-compare-maps.is-mobile-single {
 		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+.study-compare-opportunity {
+	display: grid;
+	gap: 0.65rem;
+	padding: 0.9rem;
+	border: 1px solid var(--lane-rule);
+	border-radius: 0.625rem;
+	background: var(--lane-card, #fff);
+}
+
+.study-compare-opportunity h2 {
+	margin: 0;
+	font-size: 1rem;
+}
+
+.study-compare-opportunity p {
+	margin: 0.2rem 0 0;
+	color: var(--lane-ink-2);
+	font-size: 0.75rem;
+}
+
+.study-compare-opportunity-plot small {
+	position: absolute;
+	color: var(--ink-2);
+	font: 0.7rem var(--font-mono);
+}
+.matrix-y {
+	right: calc(100% + 0.35rem);
+	top: 0;
+}
+.matrix-x {
+	right: 0;
+	top: 100%;
+}
+.matrix-origin {
+	right: 100%;
+	top: 100%;
+}
+.study-compare-opportunity-plot {
+	margin: 0 0 1.25rem 3.75rem;
+	position: relative;
+	min-height: 13rem;
+	border: 1px solid var(--lane-rule);
+	background:
+		linear-gradient(
+			90deg,
+			transparent calc(50% - 1px),
+			var(--lane-rule-strong) 50%,
+			transparent calc(50% + 1px)
+		),
+		linear-gradient(
+			0deg,
+			transparent calc(50% - 1px),
+			var(--lane-rule-strong) 50%,
+			transparent calc(50% + 1px)
+		), #f5f8fa;
+}
+
+.study-compare-opportunity-plot > span {
+	position: absolute;
+	width: 0.45rem;
+	height: 0.45rem;
+	border: 1px solid #fff;
+	border-radius: 50%;
+	background: var(--accent-teal-deep, #086b60);
+	box-shadow: 0 0 0 1px #086b60;
+}
+
+/* V5 mobile comparison summary: keep the existing interactive workspace below. */
+.study-compare-mobile-v5 {
+	display: none;
+}
+
+.study-compare-mobile-score-card,
+.study-compare-mobile-layer-card,
+.study-compare-mobile-culture {
+	min-inline-size: 0;
+	padding: 0.75rem;
+	border: 1px solid var(--lane-rule);
+	border-radius: 0.625rem;
+	background: var(--lane-card, #fff);
+}
+
+.study-compare-mobile-score-card {
+	display: grid;
+	gap: 0.65rem;
+}
+
+.study-compare-mobile-photo {
+	height: 8.25rem;
+	overflow: hidden;
+	border-radius: 0.45rem;
+}
+
+.study-compare-mobile-photo img,
+.study-compare-mobile-culture img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	display: block;
+}
+
+.study-compare-mobile-title h2,
+.study-compare-mobile-layer-card h2,
+.study-compare-mobile-culture h2 {
+	margin: 0;
+	font-size: 1rem;
+}
+
+.study-compare-mobile-title p {
+	margin: 0.15rem 0 0;
+	color: var(--lane-ink-2);
+	font-size: 0.75rem;
+}
+
+.study-compare-mobile-scores {
+	display: grid;
+	gap: 0.55rem;
+}
+
+.study-compare-mobile-score > div:first-child {
+	display: flex;
+	justify-content: space-between;
+	gap: 0.5rem;
+	font-size: 0.75rem;
+}
+
+.study-compare-mobile-score > div:first-child > :first-child {
+	overflow-wrap: anywhere;
+}
+
+.study-compare-mobile-score > div:first-child strong {
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+}
+
+.study-compare-mobile-score.is-leader strong {
+	color: var(--accent-teal-deep, #086b60);
+}
+
+.study-compare-mobile-score-track {
+	height: 0.35rem;
+	margin-block-start: 0.25rem;
+	overflow: hidden;
+	border-radius: 999px;
+	background: #e1ebef;
+}
+
+.study-compare-mobile-score-track span {
+	display: block;
+	height: 100%;
+	border-radius: inherit;
+	background: var(--accent-teal-deep, #086b60);
+}
+
+.study-compare-mobile-layer-card,
+.study-compare-mobile-culture {
+	display: grid;
+	gap: 0.55rem;
+}
+
+.study-compare-mobile-layer-grid,
+.study-compare-mobile-culture > div {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 1px;
+	overflow: hidden;
+	border: 1px solid var(--lane-rule);
+	border-radius: 0.45rem;
+	background: var(--lane-rule);
+}
+
+.study-compare-mobile-layer-grid > div {
+	display: grid;
+	gap: 0.15rem;
+	min-inline-size: 0;
+	padding: 0.55rem;
+	background: var(--lane-card, #fff);
+}
+
+.study-compare-mobile-layer-grid strong {
+	font-variant-numeric: tabular-nums;
+}
+
+.study-compare-mobile-layer-grid span {
+	color: var(--lane-ink-2);
+	font-size: 0.7rem;
+}
+
+.study-compare-mobile-culture a {
+	min-inline-size: 0;
+	color: var(--lane-ink);
+	font-size: 0.75rem;
+	text-decoration: none;
+}
+
+.study-compare-mobile-culture img {
+	height: 5.25rem;
+	margin-block-end: 0.35rem;
+	border-radius: 0.35rem;
+}
+
+@media (max-width: 55.99rem) {
+	.study-compare-mobile-v5[data-populated="true"] {
+		order: -1;
+	}
+	.study-compare-mobile-v5[data-populated="false"]
+		.study-compare-mobile-score-card {
+		display: none;
+	}
+	.study-compare-mobile-v5 {
+		display: grid;
+		gap: 0.65rem;
 	}
 }
 
@@ -795,6 +989,52 @@
 	background: var(--lane-surface);
 }
 
+/* Mixed OpenLayers/WeMap panes must draw into the same usable canvas box: float
+   both control strips over the frame and drop the inner HueMap border/tools row
+   from layout so neither engine loses height to its chrome. */
+.study-compare-map .study-map .hue-map {
+	border: 0;
+	border-radius: 0;
+	min-block-size: 0;
+}
+
+.study-compare-map .study-map .hue-tools {
+	position: absolute;
+	inset-block-start: 0.5rem;
+	inset-inline: 0.5rem;
+	z-index: 2;
+	max-inline-size: calc(100% - 1rem);
+	border: 1px solid var(--lane-rule);
+	border-radius: 0.4rem;
+	background: rgb(255 255 255 / 92%);
+}
+
+.study-compare-map .ol-compare-toolbar {
+	position: absolute;
+	inset-block-start: 0.5rem;
+	inset-inline: 0.5rem;
+	z-index: 2;
+	flex-wrap: nowrap;
+	overflow-x: auto;
+	border: 1px solid var(--lane-rule);
+	border-radius: 0.4rem;
+	background: rgb(255 255 255 / 94%);
+}
+
+.study-compare-map .ol-compare-toolbar .ol-compare-toolgroup {
+	flex: none;
+	flex-wrap: nowrap;
+	white-space: nowrap;
+}
+.study-compare-map .ol-compare-status {
+	position: absolute;
+	inset-block-start: 4.25rem;
+	inset-inline: 0.5rem;
+	z-index: 3;
+	border: 1px solid #f59e0b;
+	border-radius: 0.4rem;
+}
+
 .study-compare-placeholder {
 	display: grid;
 	place-items: center;
@@ -1031,6 +1271,78 @@
 	.hue-study .study-compare-tabs > button[role="tab"] {
 		min-block-size: 2.5rem;
 		padding: 0.35rem 0.65rem;
+	}
+}
+
+@media screen and (min-width: 64.0625rem) {
+	.study-compare {
+		gap: 0.65rem;
+	}
+	.study-compare-verdict {
+		grid-template-columns: minmax(0, 1fr) auto;
+		gap: 0.2rem 1rem;
+		padding: 0.55rem 0.85rem;
+		background: var(--lane-card);
+		border-inline-start: 4px solid var(--accent-teal-deep);
+	}
+	.study-compare-verdict > * {
+		grid-column: 1;
+	}
+	.study-compare-verdict-head {
+		justify-content: start;
+	}
+	.study-compare-verdict-title {
+		font-size: 1rem;
+	}
+	.study-compare-verdict-bullets {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.15rem 1.5rem;
+		font-size: 0.78rem;
+	}
+	.study-compare-verdict > .study-actions {
+		grid-column: 2;
+		grid-row: 1 / 4;
+		align-self: center;
+		justify-content: end;
+		max-inline-size: 28rem;
+	}
+
+	.study-compare-verdict > .study-compare-undo-bar {
+		grid-column: 1 / -1;
+	}
+	.study-compare .study-panel.study-compare-toolbar {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 0.35rem 0.75rem;
+		padding: 0.45rem 0.7rem;
+	}
+	.study-compare-toolbar-row,
+	.study-compare-toolbar-row .study-actions {
+		gap: 0.35rem;
+	}
+	.hue-study .study-compare-toolbar :is(button, select),
+	.hue-study .study-compare-verdict button {
+		font-size: 0.78rem;
+		padding: 0.25rem 0.5rem;
+		min-block-size: 2rem;
+	}
+	.study-compare-pane {
+		align-content: start;
+	}
+	.study-compare-map .study-map,
+	.study-compare-placeholder {
+		block-size: clamp(17rem, 36dvh, 25rem);
+	}
+	.study-compare-settings {
+		display: flex;
+		flex-direction: column;
+		gap: 0.35rem;
+	}
+	.study-compare-drawer {
+		border: 0;
+		padding: 0;
 	}
 }
 

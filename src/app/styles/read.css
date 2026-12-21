@@ -13,12 +13,13 @@
 	color: var(--lane-ink);
 }
 
-.read-sheet {
-	margin: 0;
-	padding: 0;
-	background: transparent;
-	border: 0;
-	border-radius: 0;
+.read-sheet,
+:where(.read-page) > .read-column {
+	margin: auto;
+	padding: clamp(1rem, 3vw, 2.5rem);
+	background: var(--surface);
+	border: 1px solid var(--line);
+	border-radius: var(--r-panel);
 	box-shadow: none;
 }
 

@@ -24,7 +24,11 @@ import { formatDistance } from "../map-tools";
 import type { Selection } from "../model";
 import { type Coordinates, distanceKm, pointProperties } from "../points";
 import { formatMeters, roadKindLabel, surfaceLabel, wardNames } from "../roads";
-import { acceptFieldPhoto, type FieldPhotoRefusal } from "./field-photo";
+import {
+	acceptFieldPhoto,
+	type FieldPhotoRefusal,
+	fieldPhotoLimit,
+} from "./field-photo";
 import {
 	corridorCentres,
 	corridorNamed,
@@ -86,9 +90,10 @@ import { demoCenters, type StudyProps } from "./study";
 
 const copy = {
 	vi: {
-		panelLabel: "Đường tiếp cận và phiếu thực địa",
-		mapLabel: "Bản đồ hành lang qua cầu và các điểm dừng thực địa",
-		corridorHeading: "Chọn cầu và hai đầu cầu",
+		panelLabel: "Kế hoạch thực địa và danh sách điểm dừng",
+		mapLabel: "Bản đồ thực địa với các điểm dừng",
+		corridorHeading: "Thứ tự điểm dừng & khảo sát",
+
 		corridorLede:
 			"Hình học cầu lấy từ các đoạn đường cùng tên trong lớp đường, gồm cả đường dẫn lên cầu. Khoảng cách dưới đây là đường thẳng giữa hai đỉnh xa nhau nhất, không phải chiều dài công bố của công trình.",
 		roadsGate: "Chưa tải lớp đường nên chưa đọc được cầu, phố và kiệt.",
@@ -197,7 +202,7 @@ const copy = {
 			"Chưa tính tuyến: bảng dưới chỉ là khoảng cách thẳng giữa hai điểm.",
 		pinHeading: "Ghim thực địa & tinh chỉnh tọa độ",
 		pinHint:
-			"Kéo ghim ⌖ trên bản đồ Leaflet hoặc bấm bước mét để căn chính xác vị trí khảo sát thực tế.",
+			"Kéo ghim trên bản đồ hoặc dùng nút dịch theo mét để căn chính xác vị trí khảo sát thực tế.",
 		pinStep: "Bước dịch chuyển",
 		pinNorth: (m: number) => `↑ Bắc +${m} m`,
 		pinSouth: (m: number) => `↓ Nam −${m} m`,
@@ -411,7 +416,7 @@ const copy = {
 			"No route was requested: the table below is only the straight distance between two points.",
 		pinHeading: "Fieldwork pin & coordinate fine-tune",
 		pinHint:
-			"Drag the ⌖ pin on the Leaflet map or nudge by metres to lock in the exact survey spot.",
+			"Drag the pin on the map or use the metre nudge controls to lock in the exact survey spot.",
 		pinStep: "Nudge step",
 		pinNorth: (m: number) => `↑ N +${m} m`,
 		pinSouth: (m: number) => `↓ S −${m} m`,
@@ -2625,7 +2630,10 @@ function FieldStopCard({
 				</div>
 				<div className="fieldwork-photos">
 					<label htmlFor={`${id}-photos`}>
-						{t.photosAdd}
+						<span className="fieldwork-photo-count">
+							{locale === "vi" ? "Ảnh thực địa" : "Field photos"} (
+							{photos.length}/{fieldPhotoLimit})
+						</span>
 						<input
 							id={`${id}-photos`}
 							type="file"

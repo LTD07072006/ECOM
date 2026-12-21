@@ -37,6 +37,7 @@ import type { Locale } from "../../src/lib/i18n/locale";
 import { LocaleProvider } from "../../src/lib/i18n/provider";
 
 const HUE_CENTER = { lon: 107.5909, lat: 16.4637 } as const;
+const root = join(import.meta.dir, "../..");
 
 const Provider = LocaleProvider as unknown as (props: {
 	locale: Locale;
@@ -152,6 +153,29 @@ describe("GET /api/hue/isochrone + valhalla-hue engine", () => {
 		expect(auto10).toBeGreaterThan(bike10);
 		expect(bike10).toBeGreaterThan(walk10);
 		expect(walk10).toBeGreaterThan(0);
+	});
+
+	test("overlapping catchment fills stay light while edges remain distinct", () => {
+		const fallback = buildFallbackIsochrones({
+			origin: HUE_CENTER,
+			costing: "auto",
+			contours: [5, 10, 15],
+		});
+		const opacities = fallback.geojson.features.map(
+			(feature) => feature.properties.fillOpacity,
+		);
+		expect(opacities.every((value) => value > 0 && value <= 0.1)).toBe(true);
+		expect(
+			new Set(fallback.geojson.features.map((f) => f.properties.color)).size,
+		).toBe(3);
+		// Innermost composite stays below a third opacity instead of hiding lanes.
+		const stacked =
+			1 -
+			fallback.geojson.features.reduce(
+				(clear, feature) => clear * (1 - feature.properties.fillOpacity),
+				1,
+			);
+		expect(stacked).toBeLessThan(0.25);
 	});
 
 	test("falls back cleanly when configured Valhalla fails or times out", async () => {
@@ -276,6 +300,76 @@ describe("openfreemap-style loader and automatic local fallback", () => {
 		expect(result.status).toBe("fallback");
 		expect(result.reason).toBe("timeout");
 		expect("glyphs" in result.style).toBe(false);
+	});
+
+	test("reports caller cancellation distinctly from a timeout", async () => {
+		const parent = new AbortController();
+		const hangingFetch = ((_input: unknown, init?: RequestInit) =>
+			new Promise((_resolve, reject) => {
+				init?.signal?.addEventListener("abort", () => {
+					reject(new DOMException("Aborted", "AbortError"));
+				});
+			})) as unknown as typeof fetch;
+		const pending = loadOpenFreeMapStyle({
+			fetchImpl: hangingFetch,
+			signal: parent.signal,
+			timeoutMs: 1_000,
+		});
+		parent.abort(new Error("switch_source"));
+		const result = await pending;
+		expect(result.status).toBe("fallback");
+		expect(result.reason).toBe("aborted");
+		expect("glyphs" in result.style).toBe(false);
+	});
+
+	test("retries cleanly after a provider failure", async () => {
+		const validStyle = {
+			version: 8 as const,
+			sources: {
+				openmaptiles: {
+					type: "vector",
+					url: "https://tiles.openfreemap.org/planet",
+				},
+			},
+			layers: [
+				{
+					id: "water",
+					type: "fill",
+					source: "openmaptiles",
+					"source-layer": "water",
+				},
+			],
+		};
+		let calls = 0;
+		const flakyFetch = (async () => {
+			calls += 1;
+			if (calls === 1) throw new TypeError("fetch failed");
+			return new Response(JSON.stringify(validStyle), {
+				status: 200,
+				headers: { "Content-Type": "application/json" },
+			});
+		}) as unknown as typeof fetch;
+		const first = await loadOpenFreeMapStyle({ fetchImpl: flakyFetch });
+		expect(first.status).toBe("fallback");
+		const second = await loadOpenFreeMapStyle({ fetchImpl: flakyFetch });
+		expect(second.status).toBe("openfreemap");
+		expect(calls).toBe(2);
+	});
+
+	test("Customers exposes a manual OpenFreeMap retry without a page reload", () => {
+		const customers = readFileSync(
+			join(root, "src/features/hue/studies/Customers.tsx"),
+			"utf8",
+		);
+		const studyMap = readFileSync(
+			join(root, "src/features/hue/studies/StudyMap.tsx"),
+			"utf8",
+		);
+		expect(customers).toContain("styleRetryKey");
+		expect(customers).toContain("setStyleRetry");
+		expect(customers).toMatch(/onClick=\{\(\) => setStyleRetry/);
+		expect(studyMap).toContain("styleRetryKey?: number");
+		expect(studyMap).toMatch(/\[map, engine, stylePreset, styleRetryKey\]/);
 	});
 
 	test("extracts geometry-only OpenFreeMap overlay layers and strips symbol/pattern refs", async () => {
@@ -481,6 +575,9 @@ describe("Wikimedia Commons metadata integrity and page wiring", () => {
 		);
 		expect(html).toContain("Tìm địa danh Huế");
 		expect(html).toContain("Khám phá");
+		expect(html).toContain("Khám phá (20 mốc)");
+		expect(html).toContain("Kinh thành (6)");
+		expect(html).toContain("Công cụ");
 		expect(html).not.toContain("heritage-showcase");
 		expect(html).not.toContain("study-ai");
 		expect(html).not.toContain("HueGoogleBasemap");

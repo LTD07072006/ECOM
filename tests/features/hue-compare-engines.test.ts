@@ -150,6 +150,15 @@ describe("CMP-02 · camera scale conversion between OpenLayers and MapLibre/WeMa
 		expect(clampCompareZoom(Number.NaN)).toBe(15);
 	});
 
+	test("equal canvas boxes and zoom conversion keep the same ground scale", () => {
+		// OpenLayers 256px tiles at z15 and MapLibre/WeMap 512px tiles at z14 both
+		// span 8.39M world pixels, so one metre covers the same screen pixels.
+		const olWorldPx = 256 * 2 ** 15;
+		const mapWorldPx = 512 * 2 ** compareZoomToMapZoom(15);
+		expect(mapWorldPx).toBe(olWorldPx);
+		expect(mapZoomToCompareZoom(compareZoomToMapZoom(15))).toBe(15);
+	});
+
 	test("wrapWemapCamera reports canonical zoom and converts jumpTo zoom back", () => {
 		const map = {
 			center: { lng: 107.5, lat: 16.45 },

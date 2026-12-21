@@ -7,6 +7,46 @@
  * node with a class name instead of a styled component.
  */
 
+/* V5 map legend: the silhouette carries category meaning even without colour. */
+.hue-map .hue-market-category .hue-swatch {
+	box-sizing: border-box;
+	inline-size: 0.625rem;
+	block-size: 0.625rem;
+	flex: 0 0 0.625rem;
+	border: 1.5px solid #fff;
+	box-shadow: 0 0 0 1px currentColor;
+}
+
+.hue-map .hue-market-category[data-category="cafe"] .hue-swatch {
+	border-radius: 50%;
+	color: #b0511b;
+}
+
+.hue-map .hue-market-category[data-category="restaurant"] .hue-swatch {
+	border-radius: 1px;
+	color: #9a4a2e;
+}
+
+.hue-map .hue-market-category[data-category="hotel"] .hue-swatch {
+	border-radius: 3px;
+	color: #086b60;
+}
+
+.hue-map .hue-market-category[data-category="tourism"] .hue-swatch {
+	border-radius: 1px;
+	color: #7d2419;
+	transform: rotate(45deg) scale(0.82);
+}
+
+.hue-map .hue-market-site .hue-swatch {
+	border: 2px solid #174b68;
+	border-radius: 50%;
+	background: #fff;
+	box-shadow:
+		inset 0 0 0 2px #fff,
+		inset 0 0 0 3px #174b68;
+}
+
 /* The renderer positions the card with a transform, in canvas pixels. */
 .hue-map .hue-hover-card {
 	position: absolute;

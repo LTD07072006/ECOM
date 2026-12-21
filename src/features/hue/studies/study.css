@@ -45,7 +45,28 @@
 	max-inline-size: 100%;
 }
 .study-heading h1 {
+	font-family: var(--font-display);
+	font-weight: 600;
+	color: var(--ink);
 	margin: 0;
+}
+.study-heading .study-actions {
+	gap: 0.5rem;
+}
+.study-heading .study-actions a {
+	display: inline-flex;
+	align-items: center;
+	padding: 0.45rem 0.75rem;
+	border-radius: var(--r-ctl);
+	border: 1px solid var(--line-strong);
+	background: var(--surface);
+	text-decoration: none;
+	color: var(--ink-2);
+}
+.study-heading .study-actions a:last-child {
+	background: var(--jade);
+	color: var(--surface);
+	border-color: var(--jade);
 }
 .study-heading a {
 	font-weight: 600;
@@ -229,6 +250,13 @@
 	}
 	.study-map {
 		block-size: clamp(25rem, 57dvh, 34rem);
+	}
+	.study-map .hue-tools > span {
+		display: none;
+	}
+	.study-map .hue-basemap-control {
+		flex-shrink: 0;
+		white-space: nowrap;
 	}
 	.study-map .hue-tools button {
 		font-size: 0.78rem;

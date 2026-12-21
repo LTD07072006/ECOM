@@ -1,7 +1,7 @@
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
 
 const baseUrl = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000";
-const inkFrame = "rgb(20, 45, 67)";
+const inkFrame = "rgb(255, 255, 255)";
 
 const publicDestinations: Record<
 	"en" | "vi",

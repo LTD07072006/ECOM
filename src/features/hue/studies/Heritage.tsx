@@ -39,6 +39,15 @@ type Copy = {
 	searchPlaceholder: string;
 	clearSearch: string;
 	discover: string;
+	allSights: string;
+	tools: string;
+	toolsLabel: string;
+	foodCulture: string;
+	fieldwork: string;
+	citadel: string;
+	river: string;
+	temples: string;
+	tombs: string;
 	noResults: string;
 	centre: string;
 	allHue: string;
@@ -63,6 +72,15 @@ const COPY: Record<Locale, Copy> = {
 		searchPlaceholder: "Tìm địa danh Huế",
 		clearSearch: "Xóa tìm kiếm",
 		discover: "Khám phá",
+		allSights: "Khám phá (20 mốc)",
+		tools: "Công cụ",
+		toolsLabel: "Công cụ bản đồ và khám phá",
+		foodCulture: "Ẩm thực và làng nghề",
+		fieldwork: "Thực địa",
+		citadel: "Kinh thành",
+		river: "Sông Hương",
+		temples: "Đền chùa",
+		tombs: "Lăng tẩm",
 		noResults: "Không tìm thấy địa danh",
 		centre: "Về trung tâm",
 		allHue: "Toàn Huế",
@@ -86,6 +104,15 @@ const COPY: Record<Locale, Copy> = {
 		searchPlaceholder: "Search Huế sights",
 		clearSearch: "Clear search",
 		discover: "Explore",
+		allSights: "Explore (20 sights)",
+		tools: "Tools",
+		toolsLabel: "Map and discovery tools",
+		foodCulture: "Food and crafts",
+		fieldwork: "Fieldwork",
+		citadel: "Citadel",
+		river: "Perfume River",
+		temples: "Temples",
+		tombs: "Royal tombs",
 		noResults: "No matching sight found",
 		centre: "Back to centre",
 		allHue: "All Huế",
@@ -243,6 +270,7 @@ export function Heritage({
 	const [query, setQuery] = useState("");
 	const [searchOpen, setSearchOpen] = useState(false);
 	const [menuOpen, setMenuOpen] = useState(false);
+	const [toolsOpen, setToolsOpen] = useState(false);
 	const [selectedId, setSelectedId] = useState<string | null>(null);
 	const [notice, setNotice] = useState<string | null>(null);
 	const [frame, setFrame] = useState<Frame>(() => ({
@@ -312,10 +340,10 @@ export function Heritage({
 
 	const selectSight = useCallback(
 		(sight: Sight) => {
+			setMenuOpen(false);
 			setSelectedId(sight.id);
 			setNotice(null);
 			setSearchOpen(false);
-			setMenuOpen(false);
 			writeUrl(sight.id);
 		},
 		[writeUrl],
@@ -343,27 +371,40 @@ export function Heritage({
 	}, [writeUrl]);
 
 	function frameGroup(group: SightGroup) {
-		clearSelectionForFrame();
-		setFrame({ sights: group.sights, all: false });
 		setMenuOpen(false);
+		clearSelectionForFrame();
+		setFrame({
+			sights: group.id === "citadel" ? openingSights : group.sights,
+			all: false,
+		});
+	}
+
+	function frameDiscover() {
+		clearSelectionForFrame();
+		setFrame({ sights, all: true });
+		setMenuOpen(!menuOpen);
 	}
 
 	function frameCentre() {
 		clearSelectionForFrame();
 		setFrame({ sights: openingSights, all: false });
-		setMenuOpen(false);
 	}
 
 	function frameAllHue() {
 		clearSelectionForFrame();
 		setFrame({ sights: openingSights, all: true });
-		setMenuOpen(false);
 	}
+
+	const filterLabels: Record<string, string> = {
+		citadel: copy.citadel,
+		river: copy.river,
+		temples: copy.temples,
+		tombs: copy.tombs,
+	};
 
 	function clearSearch() {
 		setQuery("");
 		setSearchOpen(false);
-		setMenuOpen(false);
 		searchRef.current?.focus();
 	}
 
@@ -375,13 +416,15 @@ export function Heritage({
 				closeSight();
 			} else if (menuOpen) {
 				setMenuOpen(false);
+			} else if (toolsOpen) {
+				setToolsOpen(false);
 			} else if (searchOpen) {
 				setSearchOpen(false);
 			}
 		};
 		window.addEventListener("keydown", onKeyDown);
 		return () => window.removeEventListener("keydown", onKeyDown);
-	}, [closeSight, menuOpen, searchOpen, selectedId]);
+	}, [closeSight, searchOpen, selectedId, toolsOpen, menuOpen]);
 
 	return (
 		<main
@@ -418,13 +461,12 @@ export function Heritage({
 									const next = event.target.value;
 									setQuery(next);
 									setActive(-1);
+									setMenuOpen(false);
 									setSearchOpen(next.trim().length > 0);
-									if (next.trim().length > 0) setMenuOpen(false);
 								}}
 								onFocus={() => {
 									if (query.trim().length > 0) {
 										setSearchOpen(true);
-										setMenuOpen(false);
 									}
 								}}
 								onKeyDown={(event) => {
@@ -456,20 +498,69 @@ export function Heritage({
 								</button>
 							) : null}
 						</div>
+					</div>
+					<nav className={styles.filters} aria-label={copy.discover}>
 						<button
 							type="button"
-							className={styles.discover}
 							aria-expanded={menuOpen}
 							aria-controls="heritage-discover-menu"
-							onClick={() => {
-								setMenuOpen((open) => !open);
-								setSearchOpen(false);
-							}}
+							aria-pressed={frame.all}
+							onClick={frameDiscover}
 						>
-							{copy.discover}
+							{copy.allSights}
 						</button>
-					</div>
+						{sightGroups.slice(0, 4).map((group) => (
+							<button
+								key={group.id}
+								type="button"
+								aria-pressed={
+									!frame.all &&
+									frame.sights ===
+										(group.id === "citadel" ? openingSights : group.sights)
+								}
+								onClick={() => frameGroup(group)}
+							>
+								{filterLabels[group.id] ?? group.name[locale]}
+								{group.id === "citadel" ? ` (${openingSights.length})` : ""}
+							</button>
+						))}
+					</nav>
 
+					{menuOpen ? (
+						<nav
+							id="heritage-discover-menu"
+							className={styles.discoverMenu}
+							aria-label={copy.discover}
+						>
+							{sightGroups.map((group) => (
+								<section key={group.id} className={styles.discoverGroup}>
+									<button
+										type="button"
+										className={styles.groupButton}
+										onClick={() => frameGroup(group)}
+									>
+										{group.name[locale]}
+									</button>
+									<ul className={styles.groupList}>
+										{group.sights.map((sight) => (
+											<li key={sight.id}>
+												<button
+													type="button"
+													className={styles.sightButton}
+													aria-current={
+														selectedId === sight.id ? "true" : undefined
+													}
+													onClick={() => selectSight(sight)}
+												>
+													{sight.name[locale]}
+												</button>
+											</li>
+										))}
+									</ul>
+								</section>
+							))}
+						</nav>
+					) : null}
 					{showResults ? (
 						<div id="heritage-search-results" className={styles.resultsPanel}>
 							{results.length > 0 ? (
@@ -507,42 +598,6 @@ export function Heritage({
 							)}
 						</div>
 					) : null}
-
-					{menuOpen ? (
-						<nav
-							id="heritage-discover-menu"
-							className={styles.discoverMenu}
-							aria-label={copy.discover}
-						>
-							{sightGroups.map((group) => (
-								<section key={group.id} className={styles.discoverGroup}>
-									<button
-										type="button"
-										className={styles.groupButton}
-										onClick={() => frameGroup(group)}
-									>
-										{group.name[locale]}
-									</button>
-									<ul className={styles.groupList}>
-										{group.sights.map((sight) => (
-											<li key={sight.id}>
-												<button
-													type="button"
-													className={styles.sightButton}
-													aria-current={
-														selectedId === sight.id ? "true" : undefined
-													}
-													onClick={() => selectSight(sight)}
-												>
-													{sight.name[locale]}
-												</button>
-											</li>
-										))}
-									</ul>
-								</section>
-							))}
-						</nav>
-					) : null}
 				</div>
 
 				{notice ? (
@@ -550,23 +605,6 @@ export function Heritage({
 						{notice}
 					</p>
 				) : null}
-
-				<div className={styles.controls}>
-					<button
-						type="button"
-						className={styles.controlButton}
-						onClick={frameCentre}
-					>
-						{copy.centre}
-					</button>
-					<button
-						type="button"
-						className={styles.controlButton}
-						onClick={frameAllHue}
-					>
-						{copy.allHue}
-					</button>
-				</div>
 
 				{selected ? (
 					<SightPopup
@@ -577,6 +615,53 @@ export function Heritage({
 						onClose={closeSight}
 					/>
 				) : null}
+
+				<div className={styles.rightRail}>
+					<div className={styles.controls}>
+						<button
+							type="button"
+							className={styles.controlButton}
+							onClick={frameCentre}
+						>
+							{copy.centre}
+						</button>
+						<button
+							type="button"
+							className={styles.controlButton}
+							onClick={frameAllHue}
+						>
+							{copy.allHue}
+						</button>
+					</div>
+					<button
+						type="button"
+						className={styles.toolsToggle}
+						aria-expanded={toolsOpen}
+						aria-controls="heritage-tools"
+						onClick={() => setToolsOpen((open) => !open)}
+					>
+						{copy.tools}
+					</button>
+					{toolsOpen ? (
+						<nav
+							id="heritage-tools"
+							className={styles.toolsMenu}
+							aria-label={copy.toolsLabel}
+						>
+							<button
+								type="button"
+								onClick={() => {
+									setToolsOpen(false);
+									frameDiscover();
+								}}
+							>
+								{copy.discover}
+							</button>
+							<Link href="/hue#discover-food">{copy.foodCulture}</Link>
+							<Link href="/hue/fieldwork">{copy.fieldwork}</Link>
+						</nav>
+					) : null}
+				</div>
 			</div>
 		</main>
 	);

@@ -192,8 +192,58 @@ export function SiteHeader() {
 						}}
 						onClick={() => handleNavigateStart("/hue")}
 					>
-						{t("home.title")}
+						<svg
+							className="site-brand-mark"
+							viewBox="0 0 24 24"
+							aria-hidden="true"
+							focusable="false"
+						>
+							<rect
+								x="1"
+								y="1"
+								width="22"
+								height="22"
+								rx="5"
+								fill="currentColor"
+							/>
+							<path
+								d="m5.5 16.5 3.2-6.3 3.1 3.6 3.7-6.3"
+								fill="none"
+								stroke="white"
+								strokeWidth="1.7"
+								strokeLinecap="round"
+								strokeLinejoin="round"
+							/>
+							<circle
+								cx="15.5"
+								cy="7.5"
+								r="1.7"
+								fill="#086b60"
+								stroke="white"
+								strokeWidth="1"
+							/>
+						</svg>
+						<span>{t("home.title")}</span>
 					</Link>
+					{isHueRoute && (
+						<span
+							className="site-source-indicator"
+							title={
+								locale === "vi"
+									? "Nền bản đồ thay đổi theo trang và lựa chọn của bạn"
+									: "Map source varies by page and your selection"
+							}
+						>
+							<span aria-hidden="true" className="site-source-dot" />
+							<span className="source-default">
+								{locale === "vi" ? "Bản đồ" : "Map"}
+							</span>
+							<span className="source-maplibre">MapLibre GL</span>
+							<span className="source-wemap">WeMap SDK</span>
+							<span className="source-leaflet">Leaflet</span>
+							<span className="source-openlayers">OpenLayers</span>
+						</span>
+					)}
 					{/* Keyed by route so a navigation remounts the disclosure
 					    closed instead of leaving the sheet over the new page. */}
 					<details
@@ -289,6 +339,46 @@ export function SiteHeader() {
 					/>
 				)}
 			</header>
+			{isHueRoute && (
+				<nav
+					className="hue-mobile-nav"
+					aria-label={locale === "vi" ? "Điều hướng Huế" : "Huế navigation"}
+				>
+					{(
+						[
+							[1, "M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16"],
+							[0, "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"],
+							[3, "M4 20V9h6v11zm10 0V4h6v16z"],
+							[2, "M3 20h18M6 20V5h12v15M10 9h4m-4 4h4"],
+							[5, "M2 9l10-6 10 6H2zm3 3v6m7-6v6m7-6v6M3 21h18"],
+						] as const
+					).map(([index, path]) => {
+						const item = items[index];
+						return (
+							<Link
+								key={item.href}
+								href={item.href}
+								prefetch={false}
+								aria-current={item.current ? "page" : undefined}
+							>
+								<svg
+									aria-hidden="true"
+									width="18"
+									height="18"
+									viewBox="0 0 24 24"
+									stroke="currentColor"
+									fill="none"
+									strokeWidth="1.75"
+									strokeLinejoin="round"
+								>
+									<path d={path} />
+								</svg>
+								<span>{item.label}</span>
+							</Link>
+						);
+					})}
+				</nav>
+			)}
 		</>
 	);
 }

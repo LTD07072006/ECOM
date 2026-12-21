@@ -1,10 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { createElement } from "react";
+import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { HueMapFallback } from "../../src/features/hue/HueMap";
+import { HueMap, HueMapFallback } from "../../src/features/hue/HueMap";
 import type { Data } from "../../src/features/hue/model";
+import type { Locale } from "../../src/lib/i18n/locale";
+import { LocaleProvider } from "../../src/lib/i18n/provider";
 
 /**
  * #37 — the frame the canvas is drawn into is the size the reader gets, before
@@ -80,11 +82,13 @@ describe("#37 · the frame is final before the canvas is drawn", () => {
 	test("the first paint already holds the desktop size it settles on", () => {
 		// 3.3125rem (53 px) unified header + 2.5rem (40 px) hero = 5.8125rem (93 px)
 		// of chrome at desktop, so the stylesheet figure and the measured one are the
-		// same 93 px and the frame never moves: 768 − 93 + 22 = 697 px.
+		// same 93 px and the frame never moves. The old +1.375rem was a 22 px credits
+		// row that no longer exists: 768 − 93 = 675 px of frame, 627 px at 720.
 		expect(stageRows()).toContain("100dvh - var(--hue-stage-top, 5.8125rem)");
+		expect(stageRows()).not.toContain("1.375rem");
 		expect(5.8125 * 16).toBe(93);
-		expect(768 - 93 + 1.375 * 16).toBe(697);
-		expect(720 - 93 + 1.375 * 16).toBe(649);
+		expect(768 - 93).toBe(675);
+		expect(720 - 93).toBe(627);
 	});
 
 	test("tablet and phone keep their own measured floor", () => {
@@ -95,10 +99,9 @@ describe("#37 · the frame is final before the canvas is drawn", () => {
 	});
 
 	test("the canvas covers 85 % of the desktop viewport, not a 512 px guess", () => {
-		// Canvas = frame − the 24 px tools row. 691/768 = 90 %, 643/720 = 89 %.
-		const tools = 24;
-		expect((768 - 75 + 22 - tools) / 768).toBeGreaterThan(0.85);
-		expect((720 - 75 + 22 - tools) / 720).toBeGreaterThan(0.845);
+		// Canvas = frame − the 2 px border: 673/768 = 88 %, 625/720 = 87 %.
+		expect((768 - 93 - 2) / 768).toBeGreaterThan(0.85);
+		expect((720 - 93 - 2) / 720).toBeGreaterThan(0.845);
 	});
 
 	test("the ready handler never resizes a canvas it just created", () => {
@@ -187,6 +190,50 @@ describe("#37 · a browser without WebGL still gets the data", () => {
 		);
 		expect(dead).toContain("Bản đồ không khởi động được");
 		expect(dead).not.toContain("WebGL");
+	});
+
+	test("the loading state gets a dedicated status region below the chips", () => {
+		expect(styles).toContain(".hue-map-status,");
+		expect(mapSource).toContain('className="hue-map-status"');
+		expect(mapSource).not.toContain('inset: "3rem 1rem auto"');
+		const Provider = LocaleProvider as unknown as (props: {
+			locale: Locale;
+			children?: unknown;
+		}) => ReactElement;
+		const markup = renderToStaticMarkup(
+			createElement(
+				Provider,
+				{ locale: "vi" as Locale },
+				createElement(HueMap, {
+					data,
+					visible: {
+						city: true,
+						wards: true,
+						roads: true,
+						pois: true,
+						population: true,
+						companies: true,
+					},
+					selection: null,
+					onSelect: () => undefined,
+				}),
+			),
+		);
+		expect(markup).toContain('data-map-status="loading"');
+		expect(markup).toContain('aria-live="polite"');
+	});
+
+	test("the error fallback is live and always offers retry", () => {
+		const markup = renderToStaticMarkup(
+			createElement(HueMapFallback, {
+				data,
+				locale: "vi",
+				reason: "error",
+				retry: () => undefined,
+			}),
+		);
+		expect(markup).toContain('aria-live="polite"');
+		expect(markup).toContain("hue-retry");
 	});
 
 	test("a missing file drops its row instead of printing a zero", () => {

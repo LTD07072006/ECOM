@@ -1,11 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { nudgeCoordinates as nudgeWgs84 } from "../../src/features/hue/coordinates";
 import {
 	createHueRouteClient,
 	formatHueRouteSummary,
 	type HueRoute,
 } from "../../src/features/hue/hue-routing";
-import { nudgeCoordinates as nudgeWgs84 } from "../../src/features/hue/coordinates";
 import type { Data } from "../../src/features/hue/model";
 import {
 	acceptFieldPhoto,
@@ -558,6 +558,25 @@ describe("fieldwork summary", () => {
 		);
 		for (const forbidden of ["http", "blob:", "data:", "file:", "www."])
 			expect(text).not.toContain(forbidden);
+	});
+});
+
+describe("fieldwork V5 layout", () => {
+	test("keeps the map and stop/survey panel split on desktop and stacks on mobile", () => {
+		const css = readFileSync("src/features/hue/studies/fieldwork.css", "utf8");
+		expect(css).toContain(".fieldwork .study-grid");
+		expect(css).toContain("minmax(0, 1.5fr) minmax(20rem, 0.9fr)");
+		expect(css).toContain("@media (max-width: 58rem)");
+		expect(css).toContain("fieldwork-photo-count");
+	});
+
+	test("renders a truthful local photo count rather than promising six persisted files", () => {
+		const component = readFileSync(
+			"src/features/hue/studies/Fieldwork.tsx",
+			"utf8",
+		);
+		expect(component).toContain("{photos.length}/{fieldPhotoLimit}");
+		expect(component).toContain("fieldPhotoLimit");
 	});
 });
 

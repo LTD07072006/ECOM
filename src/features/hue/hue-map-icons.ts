@@ -26,6 +26,8 @@ export type HueMapIconSpec = {
 	size: number;
 	strokeWidth: number;
 	anchor: "center" | "bottom";
+	/** V5 silhouette; selected pins and featured seals retain their dedicated form. */
+	shape: "circle" | "square" | "rounded" | "diamond" | "company" | "pin";
 };
 
 /** Exact §4.2 standardized category palette and geometry specification. */
@@ -33,65 +35,72 @@ export const HUE_ICON_SPECS: Record<HueIconKey, HueMapIconSpec> = {
 	coffee: {
 		key: "coffee",
 		id: "hue-icon-coffee",
-		color: "#A16207",
+		color: "#B0511B",
 		label: { vi: "Cà phê", en: "Coffee" },
-		size: 24,
-		strokeWidth: 1.75,
+		size: 12,
+		strokeWidth: 1.5,
 		anchor: "center",
+		shape: "circle",
 	},
 	utensils: {
 		key: "utensils",
 		id: "hue-icon-utensils",
-		color: "#EA580C",
+		color: "#9A4A2E",
 		label: { vi: "Nhà hàng", en: "Restaurant" },
-		size: 24,
-		strokeWidth: 1.75,
+		size: 12,
+		strokeWidth: 1.5,
 		anchor: "center",
+		shape: "square",
 	},
 	"bed-double": {
 		key: "bed-double",
 		id: "hue-icon-bed-double",
-		color: "#7C3AED",
+		color: "#086B60",
 		label: { vi: "Khách sạn", en: "Hotel" },
-		size: 24,
-		strokeWidth: 1.75,
+		size: 12,
+		strokeWidth: 1.5,
 		anchor: "center",
+		shape: "rounded",
 	},
 	landmark: {
 		key: "landmark",
 		id: "hue-icon-landmark",
-		color: "#BE123C",
+		color: "#7D2419",
 		label: { vi: "Di tích", en: "Heritage" },
-		size: 24,
-		strokeWidth: 1.75,
+		size: 12,
+		strokeWidth: 1.5,
 		anchor: "center",
+		shape: "diamond",
 	},
 	"building-2": {
 		key: "building-2",
 		id: "hue-icon-building-2",
-		color: "#2563EB",
+		color: "#174B68",
 		label: { vi: "Doanh nghiệp", en: "Business" },
-		size: 24,
-		strokeWidth: 1.75,
+		size: 16,
+		strokeWidth: 2,
 		anchor: "center",
+		shape: "company",
 	},
 	"graduation-cap": {
 		key: "graduation-cap",
 		id: "hue-icon-graduation-cap",
 		color: "#0891B2",
 		label: { vi: "Giáo dục", en: "Education" },
-		size: 24,
-		strokeWidth: 1.75,
+		size: 12,
+		strokeWidth: 1.5,
 		anchor: "center",
+		shape: "square",
 	},
 	hospital: {
 		key: "hospital",
 		id: "hue-icon-hospital",
-		color: "#DC2626",
+		color: "#C62828",
 		label: { vi: "Y tế", en: "Health" },
-		size: 24,
-		strokeWidth: 1.75,
+		size: 12,
+		strokeWidth: 1.5,
 		anchor: "center",
+		shape: "square",
 	},
 	"map-pin": {
 		key: "map-pin",
@@ -101,6 +110,7 @@ export const HUE_ICON_SPECS: Record<HueIconKey, HueMapIconSpec> = {
 		size: 38,
 		strokeWidth: 2,
 		anchor: "bottom",
+		shape: "pin",
 	},
 };
 
@@ -118,40 +128,6 @@ export const HUE_ALL_ICON_KEYS: readonly HueIconKey[] = [
 	...HUE_CATEGORY_ICON_KEYS,
 	"map-pin",
 ];
-
-const CATEGORY_GLYPH_SVG: Record<HueCategoryIconKey, string> = {
-	coffee: [
-		'<path d="M7.5 10.5h6.5v3.5a3 3 0 0 1-3 3h-.5a3 3 0 0 1-3-3v-3.5Z" fill="#FFFFFF"/>',
-		'<path d="M14 11.2h1.2a1.4 1.4 0 0 1 0 2.8H14" fill="none" stroke="#FFFFFF" stroke-width="1.35" stroke-linecap="round"/>',
-		'<path d="M6.8 18h8.4" stroke="#FFFFFF" stroke-width="1.35" stroke-linecap="round"/>',
-		'<path d="M9.5 8.5c0-.9.7-1.1.7-2M12 8.5c0-.9.7-1.1.7-2" fill="none" stroke="#FFFFFF" stroke-width="1.15" stroke-linecap="round"/>',
-	].join(""),
-	utensils: [
-		'<path d="M8.5 6.8v3.3a1.5 1.5 0 0 0 3 0V6.8M10 6.8v10.4" fill="none" stroke="#FFFFFF" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>',
-		'<path d="M14.8 6.8c1.2.6 1.5 2.4 1.5 4.2h-1.5v6.2" fill="none" stroke="#FFFFFF" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>',
-	].join(""),
-	"bed-double": [
-		'<path d="M6.5 16.5v-5.8M17.5 16.5v-3.2a1.3 1.3 0 0 0-1.3-1.3H6.5M6.5 14.5h11" fill="none" stroke="#FFFFFF" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>',
-		'<rect x="7.8" y="9.4" width="3.2" height="2" rx="0.8" fill="#FFFFFF"/>',
-		'<rect x="12" y="9.4" width="3.2" height="2" rx="0.8" fill="#FFFFFF"/>',
-	].join(""),
-	landmark: [
-		'<path d="M6.5 10.2 12 6.8l5.5 3.4Z" fill="#FFFFFF"/>',
-		'<path d="M8.2 11.2v4.6M12 11.2v4.6M15.8 11.2v4.6" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round"/>',
-		'<path d="M6.5 17h11" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round"/>',
-	].join(""),
-	"building-2": [
-		'<path d="M7.2 17.2V7.8c0-.5.4-.9.9-.9h4.6c.5 0 .9.4.9.9v9.4M13.6 10.6h2.3c.5 0 .9.4.9.9v5.7M6.3 17.2h11.4" fill="none" stroke="#FFFFFF" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>',
-		'<path d="M9.6 9.5h1.6M9.6 12h1.6M9.6 14.5h1.6" stroke="#FFFFFF" stroke-width="1.3" stroke-linecap="round"/>',
-	].join(""),
-	"graduation-cap": [
-		'<path d="M5.8 11.2 12 8.2l6.2 3-6.2 3-6.2-3Z" fill="#FFFFFF"/>',
-		'<path d="M8.6 12.8v2.6c0 .9 1.5 1.7 3.4 1.7s3.4-.8 3.4-1.7v-2.6" fill="none" stroke="#FFFFFF" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>',
-		'<path d="M17.2 11.6v3.6" stroke="#FFFFFF" stroke-width="1.25" stroke-linecap="round"/>',
-	].join(""),
-	hospital:
-		'<path d="M10.4 7.4h3.2v3h3v3.2h-3v3h-3.2v-3h-3v-3.2h3v-3Z" fill="#FFFFFF"/>',
-};
 
 /**
  * Generates a crisp standalone SVG string for a standardized §4.2 map icon.
@@ -171,13 +147,17 @@ export function generateHueIconSvg(key: HueIconKey, size?: number): string {
 		].join("");
 	}
 
-	const glyph = CATEGORY_GLYPH_SVG[key];
-	return [
-		`<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" viewBox="0 0 24 24" fill="none">`,
-		`<circle cx="12" cy="12" r="10.5" fill="${spec.color}" stroke="#FFFFFF" stroke-width="${spec.strokeWidth}"/>`,
-		glyph,
-		"</svg>",
-	].join("");
+	const cx = px / 2;
+	const inset = px * 0.12;
+	const body =
+		spec.shape === "circle"
+			? `<circle cx="${cx}" cy="${cx}" r="${cx - inset}" fill="${spec.color}" stroke="#FFFFFF" stroke-width="${spec.strokeWidth}"/>`
+			: spec.shape === "diamond"
+				? `<path d="M${cx} ${inset} ${px - inset} ${cx} ${cx} ${px - inset} ${inset} ${cx}Z" fill="${spec.color}" stroke="#FFFFFF" stroke-width="${spec.strokeWidth}" stroke-linejoin="round"/>`
+				: spec.shape === "company"
+					? `<circle cx="${cx}" cy="${cx}" r="${cx - inset}" fill="#FFFFFF" stroke="${spec.color}" stroke-width="${px * 0.16}"/><circle cx="${cx}" cy="${cx}" r="${px * 0.18}" fill="${spec.color}"/>`
+					: `<rect x="${inset}" y="${inset}" width="${px - inset * 2}" height="${px - inset * 2}" rx="${spec.shape === "rounded" ? px * 0.28 : px * 0.12}" fill="${spec.color}" stroke="#FFFFFF" stroke-width="${spec.strokeWidth}"/>`;
+	return `<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" viewBox="0 0 ${px} ${px}" fill="none">${body}</svg>`;
 }
 
 /**

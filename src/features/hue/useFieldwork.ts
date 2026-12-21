@@ -20,6 +20,20 @@ export type FieldMode = "map" | "sites" | "discover";
 
 export function useFieldwork(data: Data, map: WemapMap | null) {
 	const [mode, setMode] = useState<FieldMode>("map");
+	useEffect(() => {
+		function openDiscovery() {
+			if (
+				["#discover-food", "#discover-craft"].includes(window.location.hash)
+			) {
+				setMode("discover");
+				setPlaces([]);
+				setPlacing(false);
+			}
+		}
+		openDiscovery();
+		window.addEventListener("hashchange", openDiscovery);
+		return () => window.removeEventListener("hashchange", openDiscovery);
+	}, []);
 	const [pins, setPins] = useState<SitePin[]>([]);
 	const [sector, setSector] = useState<Sector>("food");
 	const [radius, setRadius] = useState(1);

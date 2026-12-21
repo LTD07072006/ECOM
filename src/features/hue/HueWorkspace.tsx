@@ -1927,7 +1927,16 @@ export function HueWorkspace({
 									showChips={!field}
 								/>
 								{!field && (
-									<details className="hue-toolbox">
+									<details
+										className="hue-toolbox"
+										onToggle={(event) => {
+											if (
+												event.currentTarget.open &&
+												window.matchMedia("(max-width: 40rem)").matches
+											)
+												setSheet("collapsed");
+										}}
+									>
 										<summary>
 											{locale === "vi" ? "Đo và vẽ" : "Map tools"}
 										</summary>
