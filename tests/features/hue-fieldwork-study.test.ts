@@ -32,6 +32,7 @@ import {
 	fieldPlanSummary,
 	fieldRouteBody,
 	fieldRouteOffline,
+	fieldWardLabel,
 	frontageLimitMetres,
 	mergeCompareHandoffStops,
 	missingFieldTasks,
@@ -562,6 +563,44 @@ describe("fieldwork summary", () => {
 		expect(
 			fieldPlanSummary([], { bridge: null, spanKm: null, route: null }, "vi"),
 		).toBe("");
+	});
+
+	test("prints one ward prefix, never a doubled one", () => {
+		const stops: FieldStop[] = [
+			{
+				dataset: "custom",
+				id: customStopId("C", { lon: 107.58005, lat: 16.47005 }),
+				access: false,
+				parking: false,
+				delivery: "",
+				rent: "",
+				frontage: null,
+				footfall: { morning: null, midday: null, evening: null },
+				notes: "",
+				mapAttributes: {
+					source: "map",
+					slot: "C",
+					poiId: null,
+					name: "Ghim C",
+					coordinates: { lon: 107.58005, lat: 16.47005 },
+					ward: "19789",
+					wardName: "Phường Thuận Hóa",
+				},
+			},
+		];
+		const { rows } = resolveFieldPlan(data, stops);
+		expect(rows[0]?.wardName).toBe("Phường Thuận Hóa");
+		const options = { bridge: null, spanKm: null, route: null };
+		const vi = fieldPlanSummary(rows, options, "vi");
+		expect(vi).toContain("Phường Thuận Hóa");
+		expect(vi).not.toContain("phường Phường");
+		const en = fieldPlanSummary(rows, options, "en");
+		expect(en).toContain("Phường Thuận Hóa");
+		expect(en).not.toContain("ward Phường");
+		// A bare name still gets the generic tag, once.
+		expect(fieldWardLabel("Thuận Hóa", "vi")).toBe("phường Thuận Hóa");
+		expect(fieldWardLabel("Thuận Hóa", "en")).toBe("ward Thuận Hóa");
+		expect(fieldWardLabel("xã Hương Thủy", "vi")).toBe("xã Hương Thủy");
 	});
 
 	test("carries no link and no photo data into the copied record", () => {

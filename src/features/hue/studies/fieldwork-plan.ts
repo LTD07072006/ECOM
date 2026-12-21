@@ -2708,6 +2708,12 @@ function footfallText(counts: FootfallCounts, locale: Locale): string {
 		.join(" · ");
 }
 
+export function fieldWardLabel(wardName: string, locale: Locale): string {
+	const name = wardName.trim();
+	if (!name || /^(phường|xã)\s+/iu.test(name)) return name;
+	return `${locale === "vi" ? "phường" : "ward"} ${name}`;
+}
+
 /**
  * The draft a visitor can copy into a message. It states that it is local and
  * unsent, and it never claims a figure the sheet does not carry.
@@ -2742,7 +2748,7 @@ export function fieldPlanSummary(
 			: kindLabel(row.kind, locale) || (vi ? "Chưa rõ loại" : "Unknown class");
 		const slotTag = row.mapSource.slot ? `[${row.mapSource.slot}] ` : "";
 		lines.push(
-			`${index + 1}. ${slotTag}${row.name} — ${kind}${row.wardName ? `, ${vi ? "phường" : "ward"} ${row.wardName}` : ""}`,
+			`${index + 1}. ${slotTag}${row.name} — ${kind}${row.wardName ? `, ${fieldWardLabel(row.wardName, locale)}` : ""}`,
 		);
 		if (row.isCustom || row.mapSource.slot) {
 			const coordText = `${row.coordinates.lat.toFixed(6)}N, ${row.coordinates.lon.toFixed(6)}E`;
