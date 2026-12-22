@@ -23,6 +23,8 @@ import {
 import { formatDistance } from "../map-tools";
 import type { Selection } from "../model";
 import { type Coordinates, distanceKm, pointProperties } from "../points";
+import { type PrimaryObservation, PrimarySurveyPanel } from "../research-flow";
+import { buildScopeKey } from "../research-flow/brief";
 import { formatMeters, roadKindLabel, surfaceLabel, wardNames } from "../roads";
 import {
 	acceptFieldPhoto,
@@ -632,6 +634,18 @@ export function Fieldwork({
 	const [storageBlocked, setStorageBlocked] = useState(false);
 	const [originKey, setOriginKey] = useState("preset:truong-tien");
 	const [consent, setConsent] = useState(false);
+	const [researchObservations, setResearchObservations] = useState<
+		PrimaryObservation[]
+	>([]);
+	const researchScopeKey = buildScopeKey({
+		industry: scope.industry,
+		radiusKm: scope.radiusKm,
+		wardCodes: scope.wards,
+		centerIds: scope.centers.map(
+			(center) => `${center.lon.toFixed(6)},${center.lat.toFixed(6)}`,
+		),
+		datasetVersion: data.version ?? "unknown",
+	});
 	const [target, setTarget] = useState<string | null>(null);
 	const [outcome, setOutcome] = useState<{
 		stopId: string;
@@ -665,6 +679,7 @@ export function Fieldwork({
 			coordinates: initial,
 		};
 	});
+	const researchSiteId = `${activeAnchor.coordinates.lon.toFixed(6)},${activeAnchor.coordinates.lat.toFixed(6)}`;
 	const [workingPoint, setWorkingPoint] = useState<Coordinates>(
 		() => scope.centers[0] ?? defaultFieldPin,
 	);
@@ -1398,6 +1413,24 @@ export function Fieldwork({
 
 	return (
 		<div className="fieldwork" ref={recordRef}>
+			<PrimarySurveyPanel
+				locale={locale}
+				researchId={researchScopeKey}
+				siteId={researchSiteId}
+				siteName={activeAnchor.label ?? researchSiteId}
+				records={researchObservations.filter(
+					(record) => record.siteId === researchSiteId,
+				)}
+				minSample={5}
+				consent={consent}
+				onChange={(next) =>
+					setResearchObservations((current) => [
+						...current.filter((record) => record.siteId !== researchSiteId),
+						...next,
+					])
+				}
+				onConsentChange={setConsent}
+			/>
 			{compareHandoff && !importPreview && (
 				<div className="fieldwork-gate" role="status">
 					<p>

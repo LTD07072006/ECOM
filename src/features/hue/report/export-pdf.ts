@@ -1099,6 +1099,33 @@ function drawConclusion(
 		gapAfter: 6,
 	});
 
+	if (snapshot.researchAddon) {
+		layout.heading(
+			locale === "vi" ? "Phụ lục nghiên cứu A1–A6" : "A1–A6 research appendix",
+			2,
+		);
+		for (const [question, answer] of Object.entries(
+			snapshot.researchAddon.sixQuestions,
+		)) {
+			layout.paragraph(`${question}: ${answer}`, { size: 9.5, gapAfter: 2 });
+		}
+		layout.heading(locale === "vi" ? "Hạn chế chính" : "Key limitations", 3);
+		for (const limitation of snapshot.researchAddon.limitations) {
+			layout.paragraph(`• ${limitation}`, {
+				size: 9,
+				color: layout.palette.muted,
+				gapAfter: 2,
+			});
+		}
+		if (snapshot.researchAddon.historyDiff) {
+			const diff = snapshot.researchAddon.historyDiff;
+			layout.paragraph(
+				`${locale === "vi" ? "Khác biệt ảnh chụp" : "Snapshot diff"}: ${diff.changedSiteIds.join(", ") || (locale === "vi" ? "Không có" : "None")} · ${locale === "vi" ? "phạm vi thay đổi" : "scope changed"}: ${diff.scopeChanged ? (locale === "vi" ? "Có" : "Yes") : locale === "vi" ? "Không" : "No"}`,
+				{ size: 9, color: layout.palette.muted, gapAfter: 4 },
+			);
+		}
+	}
+
 	if (!snapshot.includeMethod) {
 		layout.paragraph(copy.fontCredit, {
 			size: 8.5,

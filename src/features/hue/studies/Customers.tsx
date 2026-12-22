@@ -50,6 +50,13 @@ import {
 	serviceGaps,
 } from "./customers-analysis";
 import "./customers.css";
+import {
+	buildEvidenceSummary,
+	EvidenceDrawer,
+	type PrimaryObservation,
+	PrimarySurveyPanel,
+} from "../research-flow";
+import { buildScopeKey } from "../research-flow/brief";
 import { placeDetail } from "./point-readout";
 // `./study` (props, demo centres) and `./StudyMap` (the shared map wrapper) are
 // supplied by the page shell; this page owns neither file.
@@ -404,6 +411,10 @@ export function Customers({
 	const [remoteIsochrone, setRemoteIsochrone] =
 		useState<HueIsochroneResult | null>(null);
 	const [isochroneLoading, setIsochroneLoading] = useState(false);
+	const [researchObservations, setResearchObservations] = useState<
+		PrimaryObservation[]
+	>([]);
+	const [researchConsent, setResearchConsent] = useState(false);
 
 	useEffect(() => {
 		try {
@@ -429,6 +440,51 @@ export function Customers({
 	const extraCenters = scope.centers.length - centers.length;
 	const activeIndex = Math.min(active, Math.max(0, centers.length - 1));
 	const activeCentre = centers[activeIndex] ?? null;
+	const researchScopeKey = buildScopeKey({
+		industry: scope.industry,
+		radiusKm: scope.radiusKm,
+		wardCodes: [...scope.wards],
+		centerIds: centers.map(
+			(center) => `${center.lon.toFixed(6)},${center.lat.toFixed(6)}`,
+		),
+		datasetVersion: data.version ?? "unknown",
+	});
+	const researchSiteId = activeCentre
+		? `${activeCentre.lon.toFixed(6)},${activeCentre.lat.toFixed(6)}`
+		: "customers-active";
+	const researchEvidence = useMemo(
+		() =>
+			buildEvidenceSummary({
+				locale,
+				scope: {
+					industry: scope.industry,
+					radiusKm: scope.radiusKm,
+					wardCodes: scope.wards,
+					datasetVersion: data.version ?? null,
+				},
+				sites: activeCentre
+					? [
+							{
+								siteId: researchSiteId,
+								name: `Tâm ${activeIndex + 1}`,
+								scopeKey: researchScopeKey,
+							},
+						]
+					: [],
+				activeSiteId: researchSiteId,
+			}),
+		[
+			activeCentre,
+			activeIndex,
+			data.version,
+			locale,
+			researchScopeKey,
+			researchSiteId,
+			scope.industry,
+			scope.radiusKm,
+			scope.wards,
+		],
+	);
 	const pointA = centers[0] ?? null;
 	const pointAInHue =
 		pointA !== null && isHueCoordinate(pointA.lon, pointA.lat);
@@ -594,6 +650,32 @@ export function Customers({
 
 	return (
 		<>
+			{activeCentre ? (
+				<div className="research-flow-study-tools">
+					<EvidenceDrawer
+						siteEvidence={researchEvidence.sites[researchSiteId] ?? null}
+						locale={locale}
+					/>
+					<PrimarySurveyPanel
+						locale={locale}
+						researchId={researchScopeKey}
+						siteId={researchSiteId}
+						siteName={`Tâm ${activeIndex + 1}`}
+						records={researchObservations.filter(
+							(record) => record.siteId === researchSiteId,
+						)}
+						minSample={customerSampleMinimum}
+						consent={researchConsent}
+						onChange={(next) =>
+							setResearchObservations((current) => [
+								...current.filter((record) => record.siteId !== researchSiteId),
+								...next,
+							])
+						}
+						onConsentChange={setResearchConsent}
+					/>
+				</div>
+			) : null}
 			<header className="hue-customers-intro">
 				<div>
 					<p>

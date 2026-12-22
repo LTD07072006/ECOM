@@ -22,6 +22,7 @@ import {
 	type Locale,
 } from "../competition";
 import type { Data } from "../model";
+import type { ResearchReportAddon } from "../research-flow/report-addon";
 import type { TopRun, TopSite } from "../site-ranking";
 import { type Pillars, validateSiteWeights } from "../site-score";
 import { sensitivityLabel } from "../site-sensitivity";
@@ -38,6 +39,7 @@ export type ReportSnapshot = {
 	includeComparison: boolean;
 	includeMethod: boolean;
 	includeFinance: boolean;
+	researchAddon?: ResearchReportAddon | null;
 };
 
 export type TopCompatibilityReason =
@@ -65,6 +67,7 @@ export type CompareReportSnapshotInput = {
 	includeMethod?: boolean;
 	/** Finance is opt-in only; omitted means excluded. */
 	includeFinance?: boolean;
+	researchAddon?: ResearchReportAddon | null;
 };
 
 const WEIGHT_EPSILON = 1e-9;
@@ -376,6 +379,7 @@ export function buildCompareReportSnapshot(
 		includeComparison,
 		includeMethod: input.includeMethod !== false,
 		includeFinance: keepFinance,
+		researchAddon: input.researchAddon ?? null,
 	};
 	return deepFreeze(snapshot);
 }

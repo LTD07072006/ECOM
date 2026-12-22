@@ -12,6 +12,10 @@ import {
 	topAnalysisCompatibility,
 } from "./compare-snapshot";
 import "./export-pdf.css";
+import {
+	buildResearchReportAddon,
+	type ResearchReportAddon,
+} from "../research-flow/report-addon";
 
 const copy = {
 	vi: {
@@ -146,6 +150,7 @@ export type ExportPdfProps = {
 	locale: "vi" | "en";
 	fromTop?: boolean;
 	openLabel?: string;
+	researchAddon?: ResearchReportAddon | null;
 };
 
 export function ExportPdf({
@@ -155,6 +160,7 @@ export function ExportPdf({
 	locale,
 	fromTop = false,
 	openLabel,
+	researchAddon,
 }: ExportPdfProps) {
 	const t = copy[locale] as Copy;
 	const dialogId = useId();
@@ -170,6 +176,7 @@ export function ExportPdf({
 	);
 	const [includeMethod, setIncludeMethod] = useState(true);
 	const [includeFinance, setIncludeFinance] = useState(false);
+	const [includeResearchAddon, setIncludeResearchAddon] = useState(true);
 	const [staleChoice, setStaleChoice] = useState<"top" | "comparison">(
 		fromTop ? "top" : "comparison",
 	);
@@ -275,6 +282,10 @@ export function ExportPdf({
 				includeMap: effectiveMap,
 				includeMethod,
 				includeFinance: effectiveFinance,
+				researchAddon: includeResearchAddon
+					? (researchAddon ??
+						buildResearchReportAddon({ includeFinance: false }))
+					: null,
 			});
 			const { downloadPdf } = await import("./export-pdf");
 			await downloadPdf(snapshot);
@@ -466,6 +477,17 @@ export function ExportPdf({
 									onChange={(event) => setIncludeFinance(event.target.checked)}
 								/>{" "}
 								{t.financeOption}
+							</label>
+							<label>
+								<input
+									type="checkbox"
+									checked={includeResearchAddon}
+									disabled={busy}
+									onChange={(event) =>
+										setIncludeResearchAddon(event.target.checked)
+									}
+								/>{" "}
+								Phụ lục A1–A6
 							</label>
 							{!financeAvailable ? (
 								<span className="hue-hint">{t.financeUnavailable}</span>

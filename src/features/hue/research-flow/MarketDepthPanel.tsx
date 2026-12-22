@@ -1,0 +1,527 @@
+"use client";
+
+import { useId, useState } from "react";
+import {
+	type CapacityFeasibility,
+	type CompetitorBreakdown,
+	type CompetitorBreakdownInput,
+	checkCapacityFeasibility,
+	computeTamSamSom,
+	type StabilityMatrix,
+	summarizeCompetitorBreakdown,
+	summarizeStabilityFromMatrix,
+	type TamSamSomField,
+	type TamSamSomInput,
+	type TamSamSomIssue,
+	tamSamSomFields,
+} from "./analysis-extension";
+import type { CustomerSurveySummary, PriceGroupSummary } from "./surveys";
+import type { Locale, ResearchBrief } from "./types";
+import "./research-flow.css";
+
+const copy = {
+	vi: {
+		title: "Phân tích thị trường và vận hành",
+		missing: "Chưa có dữ liệu",
+		customer: "Khách mục tiêu",
+		hypothesis: "Giả thuyết khách mục tiêu",
+		validResponses: "Phản hồi cá nhân hợp lệ",
+		surveyNotReady: "Chưa đủ phản hồi để tổng hợp khảo sát.",
+		customerNote:
+			"POI trường học chỉ cung cấp bối cảnh vị trí. Tuổi và thu nhập cần dữ liệu khảo sát riêng.",
+		competitors: "Đối thủ và giá",
+		fourGroups: "POI 4 nhóm (Khách hàng)",
+		allGroups: "POI mọi nhóm (So sánh)",
+		sameIndustry: "Đối thủ cùng ngành",
+		checked: "Số quán đã kiểm tra",
+		combined: "Tổng theo phạm vi",
+		dedup:
+			"Chưa gộp số liệu. Cần mã điểm thống nhất để khử trùng vùng giao nhau hoặc chưa rõ có giao nhau.",
+		invalidCounts: "Số liệu hoặc mã định danh theo vùng không hợp lệ.",
+		expectedPrice: "Giá dự kiến",
+		observedPrice: "Giá đã quan sát",
+		medianPrice: "Trung vị giá thường",
+		priceObservations: "lần ghi giá",
+		priceNote: "Đối chiếu giá theo cùng món, khẩu phần và kênh bán.",
+		stability: "Độ ổn định ma trận",
+		flips: "Cấu hình đảo hạng so với cấu hình đang áp dụng",
+		noBaseline:
+			"Cấu hình đang áp dụng chưa có một vị trí dẫn đầu duy nhất để đối chiếu đảo hạng.",
+		noFlips: "Không có cấu hình hợp lệ đảo vị trí dẫn đầu.",
+		operations: "Vận hành và trần công suất",
+		breakEven: "Ngưỡng hòa vốn",
+		capacity: "Trần công suất",
+		capacityStatus: {
+			incomplete: "Cần đủ dữ liệu hòa vốn và công suất.",
+			feasible: "Trần công suất đáp ứng ngưỡng hòa vốn.",
+			insufficient_capacity: "Trần công suất thấp hơn ngưỡng hòa vốn.",
+			nonpositive_contribution:
+				"Biên đóng góp mỗi đơn bằng 0 hoặc âm. Không tính ngưỡng hòa vốn.",
+			invalid_assumptions:
+				"Ngưỡng hòa vốn, trần công suất hoặc biên đóng góp không hợp lệ.",
+		},
+		ordersPerDay: "đơn/ngày",
+		scenario: "Kịch bản giả định",
+		marketTitle: "TAM / SAM / SOM theo kịch bản",
+		marketNote:
+			"Dùng cùng phân khúc khách mục tiêu và quy cách sản phẩm cho cả ba mức. SAM chỉ tính khách có thể phục vụ và đã khử trùng vùng giao nhau.",
+		incomplete: "Nhập các giả định còn thiếu để tính quy mô tháng.",
+		monthlyUnit: "đồng/tháng",
+		ratioNote: "Ba thanh dùng chung mẫu số TAM.",
+		zeroTam: "TAM bằng 0 nên không tính tỷ lệ so với TAM.",
+		capHit: "SOM bị giới hạn bởi trần công suất tháng.",
+		fields: {
+			totalTargetCustomers: "Tổng số khách mục tiêu (TAM)",
+			serviceableTargetCustomers: "Số khách mục tiêu có thể phục vụ (SAM)",
+			monthlyFrequency: "Số đơn mỗi khách mỗi tháng",
+			avgTicketVnd: "Giá trị trung bình mỗi đơn (đồng)",
+			expectedShareRatio: "Thị phần kỳ vọng (tỷ lệ từ 0 đến 1)",
+			maxOrdersPerDay: "Số đơn tối đa mỗi ngày",
+			openDaysPerMonth: "Số ngày mở cửa mỗi tháng",
+		},
+		errors: {
+			sam_exceeds_tam:
+				"SAM vượt TAM vì số khách có thể phục vụ lớn hơn tổng số khách mục tiêu.",
+			share_exceeds_one: "Thị phần kỳ vọng phải nằm trong khoảng 0 đến 1.",
+			nonnegative_finite_required: "Giá trị phải là số hữu hạn và không âm.",
+			invalid_order_capacity:
+				"Số đơn tối đa mỗi ngày phải là số nguyên không âm.",
+			invalid_open_days: "Số ngày mở cửa phải là số nguyên từ 0 đến 31.",
+			nonfinite_result: "Giả định tạo kết quả vượt phạm vi tính toán.",
+			market_order_violation: "Giả định làm SOM vượt SAM hoặc SAM vượt TAM.",
+		},
+	},
+	en: {
+		title: "Market and operating analysis",
+		missing: "No data yet",
+		customer: "Target customers",
+		hypothesis: "Target customer hypothesis",
+		validResponses: "Valid individual responses",
+		surveyNotReady: "More responses are needed to summarize the survey.",
+		customerNote:
+			"School POIs provide location context. Age and income require separate survey data.",
+		competitors: "Competitors and pricing",
+		fourGroups: "Four-group POIs (Customers)",
+		allGroups: "All-group POIs (Compare)",
+		sameIndustry: "Same-industry competitors",
+		checked: "Competitors checked",
+		combined: "Scope totals",
+		dedup:
+			"Totals are unavailable. Shared point IDs are needed to deduplicate overlapping areas or areas with unknown overlap.",
+		invalidCounts: "Area counts or identifiers are invalid.",
+		expectedPrice: "Expected price",
+		observedPrice: "Observed price",
+		medianPrice: "Median regular price",
+		priceObservations: "price observations",
+		priceNote:
+			"Compare prices for the same item, serving size, and sales channel.",
+		stability: "Matrix stability",
+		flips: "Rank reversals relative to the active configuration",
+		noBaseline:
+			"The active configuration needs a unique leader before reversals can be identified.",
+		noFlips: "No valid configuration changes the leader.",
+		operations: "Operations and capacity",
+		breakEven: "Break-even threshold",
+		capacity: "Capacity limit",
+		capacityStatus: {
+			incomplete: "Break-even and capacity data are needed.",
+			feasible: "Capacity meets the break-even threshold.",
+			insufficient_capacity: "Capacity is below the break-even threshold.",
+			nonpositive_contribution:
+				"Contribution per order is zero or negative. A break-even threshold cannot be calculated.",
+			invalid_assumptions:
+				"Break-even, capacity, or contribution data are invalid.",
+		},
+		ordersPerDay: "orders/day",
+		scenario: "Scenario assumption",
+		marketTitle: "TAM / SAM / SOM scenario",
+		marketNote:
+			"Use the same customer segment and product specification for all three estimates. SAM counts serviceable target customers after deduplicating overlapping areas.",
+		incomplete:
+			"Enter the missing assumptions to estimate monthly market size.",
+		monthlyUnit: "VND/month",
+		ratioNote: "All bars use TAM as the denominator.",
+		zeroTam: "TAM is zero, so shares of TAM are unavailable.",
+		capHit: "SOM is limited by monthly capacity.",
+		fields: {
+			totalTargetCustomers: "Total target customers (TAM)",
+			serviceableTargetCustomers: "Serviceable target customers (SAM)",
+			monthlyFrequency: "Orders per customer per month",
+			avgTicketVnd: "Average order value (VND)",
+			expectedShareRatio: "Expected market share (ratio from 0 to 1)",
+			maxOrdersPerDay: "Maximum orders per day",
+			openDaysPerMonth: "Opening days per month",
+		},
+		errors: {
+			sam_exceeds_tam:
+				"SAM exceeds TAM because serviceable target customers outnumber total target customers.",
+			share_exceeds_one: "Expected market share must be between 0 and 1.",
+			nonnegative_finite_required: "The value must be finite and non-negative.",
+			invalid_order_capacity:
+				"Maximum daily orders must be a non-negative integer.",
+			invalid_open_days: "Opening days must be a whole number from 0 to 31.",
+			nonfinite_result:
+				"The assumptions produce a result outside the calculation range.",
+			market_order_violation:
+				"The assumptions put SOM above SAM or SAM above TAM.",
+		},
+	},
+} satisfies Record<
+	Locale,
+	{
+		capacityStatus: Record<CapacityFeasibility["status"], string>;
+		fields: Record<TamSamSomField, string>;
+		errors: Record<TamSamSomIssue, string>;
+		[key: string]: unknown;
+	}
+>;
+
+type DepthLabels = (typeof copy)[Locale];
+type Formatter = Intl.NumberFormat;
+
+export type MarketDepthPanelProps = {
+	locale: Locale;
+	/** A1 scope key. Change it when the industry, dataset, radius or sites change. */
+	scopeKey: string;
+	brief?: ResearchBrief | null;
+	/** Pass only A3 observations filtered to this research run and scope. */
+	customerSurvey?: Pick<
+		CustomerSurveySummary,
+		"status" | "individualValidCount"
+	> | null;
+	priceGroup?: Pick<
+		PriceGroupSummary,
+		| "itemName"
+		| "servingSize"
+		| "channel"
+		| "observationCount"
+		| "medianRegularPriceVnd"
+	> | null;
+	competitors?: CompetitorBreakdownInput;
+	matrix?: StabilityMatrix;
+	capacity?: {
+		breakEvenOrdersPerDay: number | null;
+		maxOrdersPerDay: number | null;
+		contributionPerOrderVnd?: number | null;
+	};
+};
+
+function CompetitorCounts({
+	breakdown,
+	labels,
+	number,
+}: {
+	breakdown: CompetitorBreakdown;
+	labels: DepthLabels;
+	number: Formatter;
+}) {
+	const areas = breakdown.areas;
+	const rows = [
+		["customersFourGroupPoi", labels.fourGroups],
+		["compareAllGroupPoi", labels.allGroups],
+		["sameIndustry", labels.sameIndustry],
+		["checkedCompetitors", labels.checked],
+	] as const;
+	const showTotals = breakdown.status === "ok" && areas.length > 1;
+	const warning =
+		breakdown.status === "deduplication_required"
+			? labels.dedup
+			: breakdown.status === "invalid_counts"
+				? labels.invalidCounts
+				: null;
+	return (
+		<>
+			{warning && (
+				<p className="rf-depth-warning" role="status">
+					{warning}
+				</p>
+			)}
+			{areas.length === 0 ? (
+				<p className="rf-depth-note">{labels.missing}</p>
+			) : (
+				<div className="rf-depth-table-wrap">
+					<table className="rf-depth-table">
+						<caption>{labels.competitors}</caption>
+						<thead>
+							<tr>
+								<td />
+								{areas.map((area) => (
+									<th key={area.areaId} scope="col">
+										{area.areaId}
+									</th>
+								))}
+								{showTotals && <th scope="col">{labels.combined}</th>}
+							</tr>
+						</thead>
+						<tbody>
+							{rows.map(([key, label]) => (
+								<tr key={key}>
+									<th scope="row">{label}</th>
+									{areas.map((area) => (
+										<td key={area.areaId}>
+											{area[key] === null
+												? labels.missing
+												: number.format(area[key])}
+										</td>
+									))}
+									{showTotals && (
+										<td>
+											{breakdown.totals[key] === null
+												? labels.missing
+												: number.format(breakdown.totals[key])}
+										</td>
+									)}
+								</tr>
+							))}
+						</tbody>
+					</table>
+				</div>
+			)}
+		</>
+	);
+}
+
+function MarketScenario({
+	labels,
+	number,
+}: {
+	labels: DepthLabels;
+	number: Formatter;
+}) {
+	const id = useId();
+	const [draft, setDraft] = useState<Partial<Record<TamSamSomField, string>>>(
+		{},
+	);
+	const input: TamSamSomInput = {};
+	for (const field of tamSamSomFields) {
+		const value = draft[field];
+		input[field] =
+			value === undefined || value.trim() === "" ? null : Number(value);
+	}
+	const result = computeTamSamSom(input);
+	const measures =
+		result.status === "ok"
+			? [
+					{ label: "TAM", value: result.tamVnd, ratio: result.ratiosOfTam.tam },
+					{ label: "SAM", value: result.samVnd, ratio: result.ratiosOfTam.sam },
+					{ label: "SOM", value: result.somVnd, ratio: result.ratiosOfTam.som },
+				]
+			: [];
+	return (
+		<details className="rf-depth-scenario">
+			<summary className="rf-depth-summary">{labels.marketTitle}</summary>
+			<p className="rf-depth-note">{labels.marketNote}</p>
+			<div className="rf-depth-fields">
+				{tamSamSomFields.map((field) => {
+					const integer =
+						field === "openDaysPerMonth" || field === "maxOrdersPerDay";
+					const max =
+						field === "expectedShareRatio"
+							? 1
+							: field === "openDaysPerMonth"
+								? 31
+								: undefined;
+					const invalid =
+						result.status === "invalid_assumptions" && result.field === field;
+					return (
+						<label className="rf-depth-field" key={field}>
+							{labels.fields[field]}
+							<span className="rf-depth-assumption">{labels.scenario}</span>
+							<input
+								className="rf-depth-input"
+								type="number"
+								min={0}
+								max={max}
+								step={integer ? 1 : "any"}
+								value={draft[field] ?? ""}
+								aria-invalid={invalid || undefined}
+								aria-describedby={invalid ? id : undefined}
+								onChange={({ currentTarget }) => {
+									const value = currentTarget.value;
+									setDraft((current) => ({ ...current, [field]: value }));
+								}}
+							/>
+						</label>
+					);
+				})}
+			</div>
+			{result.status === "incomplete" && (
+				<p className="rf-depth-note">{labels.incomplete}</p>
+			)}
+			{result.status === "invalid_assumptions" && (
+				<p className="rf-depth-warning" role="alert" id={id}>
+					{result.field && <strong>{labels.fields[result.field]} · </strong>}
+					{labels.errors[result.reason]}
+				</p>
+			)}
+			{result.status === "ok" && (
+				<div className="rf-depth-results" aria-live="polite">
+					<p className="rf-depth-note">
+						{result.tamVnd === 0 ? labels.zeroTam : labels.ratioNote}
+					</p>
+					{measures.map(({ label, value, ratio }) => (
+						<div className="rf-depth-measure" key={label}>
+							<span>
+								<strong>{label}</strong> · {number.format(value)}{" "}
+								{labels.monthlyUnit}
+							</span>
+							{result.tamVnd > 0 && (
+								<meter
+									className="rf-depth-meter"
+									min={0}
+									max={1}
+									value={ratio}
+									aria-label={label}
+								/>
+							)}
+						</div>
+					))}
+					{result.capacityLimited && (
+						<p className="rf-depth-note">{labels.capHit}</p>
+					)}
+				</div>
+			)}
+		</details>
+	);
+}
+
+export function MarketDepthPanel({
+	locale,
+	scopeKey,
+	brief,
+	customerSurvey,
+	priceGroup,
+	competitors,
+	matrix,
+	capacity,
+}: MarketDepthPanelProps) {
+	const id = useId();
+	const labels = copy[locale];
+	const number = new Intl.NumberFormat(locale === "vi" ? "vi-VN" : "en-US", {
+		maximumFractionDigits: 2,
+	});
+	const money = (value: number | null | undefined) =>
+		value == null ? labels.missing : `${number.format(value)} ₫`;
+	const activeBrief = brief?.scopeKey === scopeKey ? brief : null;
+	const breakdown = competitors && summarizeCompetitorBreakdown(competitors);
+	const stability = matrix && summarizeStabilityFromMatrix(matrix);
+	const feasibility = checkCapacityFeasibility(
+		capacity?.breakEvenOrdersPerDay,
+		capacity?.maxOrdersPerDay,
+		capacity?.contributionPerOrderVnd,
+	);
+
+	return (
+		<section className="rf-depth-panel" aria-labelledby={id}>
+			<h2 className="rf-depth-heading" id={id}>
+				{labels.title}
+			</h2>
+			<section className="rf-depth-section">
+				<h3 className="rf-depth-subheading">{labels.customer}</h3>
+				<p className="rf-depth-text">
+					<strong>{labels.hypothesis}</strong> ·{" "}
+					{activeBrief?.targetCustomer.description.trim() || labels.missing}
+				</p>
+				{customerSurvey && (
+					<p className="rf-depth-text">
+						{labels.validResponses} ·{" "}
+						{number.format(customerSurvey.individualValidCount)}
+						{customerSurvey.status !== "ready" && ` · ${labels.surveyNotReady}`}
+					</p>
+				)}
+				<p className="rf-depth-note">{labels.customerNote}</p>
+			</section>
+			<section className="rf-depth-section">
+				<h3 className="rf-depth-subheading">{labels.competitors}</h3>
+				{breakdown ? (
+					<CompetitorCounts
+						breakdown={breakdown}
+						labels={labels}
+						number={number}
+					/>
+				) : (
+					<p className="rf-depth-note">{labels.missing}</p>
+				)}
+				<p className="rf-depth-text">
+					{labels.expectedPrice} ·{" "}
+					{money(activeBrief?.productSpec.expectedPriceVnd)}
+				</p>
+				<p className="rf-depth-text">
+					{labels.observedPrice} ·{" "}
+					{money(activeBrief?.productSpec.observedPriceVnd)}
+				</p>
+				{priceGroup && (
+					<p className="rf-depth-text">
+						{labels.medianPrice} · {money(priceGroup.medianRegularPriceVnd)} ·{" "}
+						{priceGroup.itemName} · {priceGroup.servingSize} ·{" "}
+						{priceGroup.channel === "app"
+							? locale === "vi"
+								? "Ứng dụng"
+								: "App"
+							: locale === "vi"
+								? "Tại quán"
+								: "In store"}{" "}
+						· {number.format(priceGroup.observationCount)}{" "}
+						{labels.priceObservations}
+					</p>
+				)}
+				<p className="rf-depth-note">{labels.priceNote}</p>
+			</section>
+			<section className="rf-depth-section">
+				<h3 className="rf-depth-subheading">{labels.stability}</h3>
+				{stability ? (
+					<>
+						<p className="rf-depth-text">{stability.text[locale]}</p>
+						<p className="rf-depth-note">{stability.note[locale]}</p>
+						{stability.flips.length > 0 ? (
+							<details className="rf-depth-flips">
+								<summary className="rf-depth-summary">{labels.flips}</summary>
+								<ul className="rf-depth-flip-list">
+									{stability.flips.map(
+										({ leader, radiusKm, weightsLabel, presetIndex }) => (
+											<li key={`${radiusKm}-${presetIndex}-${weightsLabel}`}>
+												{leader} · {number.format(radiusKm)} km · {weightsLabel}
+											</li>
+										),
+									)}
+								</ul>
+							</details>
+						) : (
+							<p className="rf-depth-note">
+								{stability.baselineLeader === null
+									? labels.noBaseline
+									: labels.noFlips}
+							</p>
+						)}
+					</>
+				) : (
+					<p className="rf-depth-note">{labels.missing}</p>
+				)}
+			</section>
+			<section className="rf-depth-section">
+				<h3 className="rf-depth-subheading">{labels.operations}</h3>
+				{"headroomOrdersPerDay" in feasibility && (
+					<p className="rf-depth-text">
+						{labels.breakEven} ·{" "}
+						{number.format(feasibility.breakEvenOrdersPerDay)}{" "}
+						{labels.ordersPerDay}
+						{" · "}
+						{labels.capacity} · {number.format(feasibility.maxOrdersPerDay)}{" "}
+						{labels.ordersPerDay}
+					</p>
+				)}
+				<p
+					className={
+						feasibility.status === "feasible" ||
+						feasibility.status === "incomplete"
+							? "rf-depth-note"
+							: "rf-depth-warning"
+					}
+				>
+					{labels.capacityStatus[feasibility.status]}
+				</p>
+			</section>
+			<MarketScenario key={scopeKey} labels={labels} number={number} />
+		</section>
+	);
+}

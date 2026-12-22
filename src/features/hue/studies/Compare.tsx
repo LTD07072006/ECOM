@@ -130,6 +130,30 @@ import type { WemapMap } from "../wemap-map";
 import "./compare.css";
 import { ExportPdf } from "../report/ExportPdf";
 import {
+	buildEvidenceSummary,
+	buildResearchReportAddon,
+	buildScopeKey,
+	createDefaultBrief,
+	DecisionHistoryPanel,
+	EvidenceDrawer,
+	evaluateCandidate,
+	filterObservationsByScope,
+	getSiteEvidence,
+	listDecisionSnapshots,
+	loadBriefFromStorage,
+	loadSurveysFromStorage,
+	MarketDepthPanel,
+	type ResearchBrief,
+	ResearchBriefCard,
+	type ResearchScope,
+	saveBriefToStorage,
+	summarizeCustomerSurvey,
+	summarizePriceObservations,
+	VerificationPanel,
+} from "../research-flow";
+import type { EvidenceSiteInput } from "../research-flow/evidence";
+import type { PrimaryObservation } from "../research-flow/surveys";
+import {
 	compareFieldworkAction,
 	customStopId,
 	defaultSiteChecklist,
@@ -1628,6 +1652,7 @@ export function Compare({
 	initialIsochroneAvailability,
 }: CompareProps) {
 	const text = copy[locale];
+	const vi = locale === "vi";
 	const sites = useMemo(
 		() => scope.centers.slice(0, maxSites),
 		[scope.centers],
@@ -1636,7 +1661,41 @@ export function Compare({
 		() => opportunityPoints(data, "sector", scope.industry),
 		[data, scope.industry],
 	);
-	const vi = locale === "vi";
+	const researchScope: ResearchScope = useMemo(
+		() => ({
+			industry: scope.industry,
+			radiusKm: scope.radiusKm,
+			wardCodes: scope.wards,
+			centerIds: scope.centers.map(
+				(center) => `${center.lon.toFixed(6)},${center.lat.toFixed(6)}`,
+			),
+			datasetVersion: data.version ?? "unknown",
+		}),
+		[data.version, scope.centers, scope.industry, scope.radiusKm, scope.wards],
+	);
+	const [researchBrief, setResearchBrief] = useState<ResearchBrief>(() => {
+		return createDefaultBrief(researchScope);
+	});
+	const [researchConsent, setResearchConsent] = useState(false);
+	const [researchObservations, setResearchObservations] = useState<
+		readonly PrimaryObservation[]
+	>(() => []);
+	useEffect(() => {
+		if (!researchConsent || typeof window === "undefined") return;
+		const stored = loadBriefFromStorage(() => window.localStorage, true);
+		if (stored && stored.scopeKey === buildScopeKey(researchScope))
+			setResearchBrief(stored);
+		setResearchObservations(
+			loadSurveysFromStorage(window.localStorage).records,
+		);
+	}, [researchConsent, researchScope]);
+	useEffect(() => {
+		if (researchConsent && typeof window !== "undefined")
+			saveBriefToStorage(() => window.localStorage, researchBrief, true);
+	}, [researchBrief, researchConsent]);
+	const [decisionSnapshots, setDecisionSnapshots] = useState(() =>
+		listDecisionSnapshots(researchBrief.researchId),
+	);
 	const maxDensity = Math.max(
 		...mobileOpportunityPoints.map((point) => point.density ?? 0),
 		1,
@@ -2005,6 +2064,91 @@ export function Compare({
 				excludeReason: "user-selected-anchor-replacement",
 			}),
 		[data, siteInputs, scope.industry, effectiveRadiusKm, weights],
+	);
+	const scopedObservations = useMemo(
+		() =>
+			filterObservationsByScope(researchObservations, {
+				researchId: researchBrief.researchId,
+			}),
+		[researchBrief.researchId, researchObservations],
+	);
+	const compareEvidenceSummary = useMemo(() => {
+		const evidenceSites: EvidenceSiteInput[] = analysis.sites.map((site) => {
+			const siteId = `${site.coords.lon.toFixed(6)},${site.coords.lat.toFixed(6)}`;
+			const observations = filterObservationsByScope(scopedObservations, {
+				siteId,
+			});
+			const customer = summarizeCustomerSurvey(observations, 5);
+			const price = summarizePriceObservations(observations)[0] ?? null;
+			const traffic = observations.find((row) => row.kind === "traffic");
+			return {
+				siteId,
+				slotLabel: site.letter,
+				name: site.name,
+				scopeKey: researchBrief.scopeKey,
+				territory: {
+					layersLoaded: {
+						pois: analysis.poisLoaded,
+						roads: analysis.roadsLoaded,
+						companies: true,
+					},
+				},
+				customer: {
+					observed: customer.status === "ready",
+					validResponses: customer.individualValidCount,
+					topPurpose: customer.topPurpose,
+				},
+				competitorPrice: {
+					customersFourGroupPoiCount: site.scoreResult.broadGroupCount,
+					compareAllGroupPoiCount: site.scoreResult.sampleSize,
+					sameIndustryCount: site.scoreResult.matchedPoiCount,
+					thinSample:
+						(site.scoreResult.matchedPoiCount ?? 0) < competitorSampleMinimum,
+					sampleBusinessesCount: 968,
+					verifiedLegalCount: 0,
+					observedPriceVnd: price?.medianRegularPriceVnd ?? null,
+				},
+				siteOperations: {
+					scoreRaw: site.scoreResult.scoreRaw,
+					trafficCount:
+						traffic?.kind === "traffic" ? traffic.peopleCount : null,
+					trafficDurationMinutes:
+						traffic?.kind === "traffic" ? traffic.durationMinutes : null,
+					matrixWins:
+						analysis.matrix.winsBySite.find(
+							(entry) => entry.letter === site.letter,
+						)?.wins ?? null,
+					matrixValidConfigs: analysis.matrix.validConfigs,
+					matrixTies: analysis.matrix.ties,
+				},
+			};
+		});
+		return buildEvidenceSummary({
+			locale,
+			scope: {
+				...researchScope,
+				wardCodes: [...researchScope.wardCodes],
+				researchId: researchBrief.researchId,
+			},
+			sites: evidenceSites,
+		});
+	}, [
+		analysis,
+		locale,
+		researchBrief.researchId,
+		researchBrief.scopeKey,
+		researchScope,
+		scopedObservations,
+	]);
+	const researchReportAddon = useMemo(
+		() =>
+			buildResearchReportAddon({
+				evidenceSummary: compareEvidenceSummary,
+				beforeSnapshot: decisionSnapshots.at(-2) ?? null,
+				afterSnapshot: decisionSnapshots.at(-1) ?? null,
+				includeFinance: false,
+			}),
+		[compareEvidenceSummary, decisionSnapshots],
 	);
 
 	const radarResults = useMemo(() => {
@@ -3023,6 +3167,24 @@ export function Compare({
 
 	return (
 		<div className="study-compare">
+			<ResearchBriefCard
+				scope={researchScope}
+				brief={researchBrief}
+				onChange={setResearchBrief}
+				consent={researchConsent}
+				locale={locale}
+				compact
+			/>
+			<label className="research-flow-consent">
+				<input
+					type="checkbox"
+					checked={researchConsent}
+					onChange={(event) => setResearchConsent(event.target.checked)}
+				/>{" "}
+				{vi
+					? "Cho phép lưu khảo sát và ảnh chụp quyết định trên thiết bị"
+					: "Allow survey observations and decision snapshots to be saved on this device"}
+			</label>
 			{/* ====================== 1. P0.4 TOP-OF-PAGE VERDICT SUMMARY ====================== */}
 			<section
 				className="study-compare-verdict"
@@ -3317,6 +3479,7 @@ export function Compare({
 						top={topRun}
 						locale={locale}
 						fromTop
+						researchAddon={researchReportAddon}
 					/>
 				)}
 				excludedIds={siteInputs.flatMap((site) =>
@@ -5046,12 +5209,121 @@ export function Compare({
 					analysis={analysis}
 					activeTab={activeTab}
 					topRun={topRun}
+					researchBrief={researchBrief}
+					researchConsent={researchConsent}
+					decisionSnapshots={decisionSnapshots}
+					setDecisionSnapshots={setDecisionSnapshots}
+					scopedObservations={scopedObservations}
+					compareEvidenceSummary={compareEvidenceSummary}
+					researchReportAddon={researchReportAddon}
 					number={number}
 					formatRadius={formatRadius}
 					fill={fill}
 					onFinanceSummaryChange={handleFinanceSummaryChange}
 					onDraftChange={setHasFinanceDraft}
 				/>
+				<section
+					className="study-section"
+					aria-labelledby="research-evidence-title"
+				>
+					<h2 id="research-evidence-title">
+						{locale === "vi"
+							? "Căn cứ và kiểm chứng"
+							: "Evidence and verification"}
+					</h2>
+					{analysis.sites.map((site) => {
+						const siteId = `${site.coords.lon.toFixed(6)},${site.coords.lat.toFixed(6)}`;
+						const observations = filterObservationsByScope(scopedObservations, {
+							siteId,
+						});
+						const traffic = observations.find((row) => row.kind === "traffic");
+						const candidate = evaluateCandidate({
+							siteId,
+							label: site.letter,
+							gisScoreRaw: site.scoreResult.scoreRaw,
+							activeScopeKey: researchBrief.scopeKey,
+							productPriceVnd:
+								researchBrief.productSpec.observedPriceVnd ??
+								researchBrief.productSpec.expectedPriceVnd,
+							variableCostPerOrderVnd:
+								researchBrief.constraints.variableCostPerOrderVnd,
+							fixedCostVnd: researchBrief.constraints.fixedCostVnd,
+							openDaysPerMonth: researchBrief.constraints.openDaysPerMonth,
+							maxOrdersPerDay: researchBrief.constraints.maxOrdersPerDay,
+							trafficPeoplePerWindow:
+								traffic?.kind === "traffic" ? traffic.peopleCount : null,
+							trafficDurationMinutes:
+								traffic?.kind === "traffic" ? traffic.durationMinutes : null,
+							surveyed: observations.some((row) => row.kind === "customer"),
+							evidence: {
+								thinSample:
+									(site.scoreResult.matchedPoiCount ?? 0) <
+									competitorSampleMinimum,
+							},
+						});
+						return (
+							<div key={siteId} className="study-actions">
+								<strong>
+									{site.letter} · {site.name}
+								</strong>
+								<EvidenceDrawer
+									siteEvidence={getSiteEvidence(compareEvidenceSummary, siteId)}
+									locale={locale}
+								/>
+								<VerificationPanel evaluation={candidate} />
+							</div>
+						);
+					})}
+					<DecisionHistoryPanel
+						researchId={researchBrief.researchId}
+						snapshots={decisionSnapshots}
+						consent={researchConsent}
+						onSave={(snapshot) =>
+							setDecisionSnapshots((current) => [...current, snapshot])
+						}
+						onDelete={(snapshotId) =>
+							setDecisionSnapshots((current) =>
+								current.filter(
+									(snapshot) => snapshot.snapshotId !== snapshotId,
+								),
+							)
+						}
+					/>
+					<MarketDepthPanel
+						locale={locale}
+						scopeKey={researchBrief.scopeKey}
+						brief={researchBrief}
+						customerSurvey={summarizeCustomerSurvey(scopedObservations, 5)}
+						priceGroup={
+							summarizePriceObservations(scopedObservations)[0] ?? null
+						}
+						competitors={{
+							areas: analysis.sites.map((site) => ({
+								areaId: site.letter,
+								customersFourGroupPoi: site.scoreResult.broadGroupCount,
+								compareAllGroupPoi: site.scoreResult.sampleSize,
+								sameIndustry: site.scoreResult.matchedPoiCount,
+								checkedCompetitors: site.scoreResult.countedCompetitorCount,
+							})),
+							overlap: "unknown",
+						}}
+						matrix={{
+							cells: analysis.matrix.cells.map((cell) => ({
+								status: cell.status,
+								radiusKm: cell.radiusKm,
+								weightsLabel: cell.weightsLabel,
+								presetIndex: cell.presetIndex,
+								leader: cell.leader ? { letter: cell.leader.letter } : null,
+								isActive: cell.isActive,
+							})),
+						}}
+						capacity={{
+							breakEvenOrdersPerDay: null,
+							maxOrdersPerDay: researchBrief.constraints.maxOrdersPerDay,
+							contributionPerOrderVnd: null,
+						}}
+					/>
+				</section>
 
 				{/* -------- TAB 5: RISKS & LIMITS -------- */}
 				<div
@@ -5128,6 +5400,13 @@ function CompareFinanceAndReport({
 	analysis,
 	activeTab,
 	topRun,
+	researchBrief,
+	researchConsent,
+	decisionSnapshots,
+	setDecisionSnapshots,
+	scopedObservations,
+	compareEvidenceSummary,
+	researchReportAddon,
 
 	ref,
 	number,
@@ -5143,6 +5422,15 @@ function CompareFinanceAndReport({
 	analysis: CompareAnalysis;
 	activeTab: CompareTabId;
 	topRun: TopRun | null;
+	researchBrief: ResearchBrief;
+	researchConsent: boolean;
+	decisionSnapshots: ReturnType<typeof listDecisionSnapshots>;
+	setDecisionSnapshots: React.Dispatch<
+		React.SetStateAction<ReturnType<typeof listDecisionSnapshots>>
+	>;
+	scopedObservations: readonly PrimaryObservation[];
+	compareEvidenceSummary: ReturnType<typeof buildEvidenceSummary>;
+	researchReportAddon: ReturnType<typeof buildResearchReportAddon>;
 
 	ref: React.Ref<{ remove: (index: number) => void }>;
 	number: (value: number | null, digits?: number) => string;
@@ -5154,6 +5442,7 @@ function CompareFinanceAndReport({
 	) => void;
 }) {
 	const text = copy[locale];
+	const vi = locale === "vi";
 	const updateRef = useRef(update);
 	updateRef.current = update;
 
@@ -5890,8 +6179,10 @@ function CompareFinanceAndReport({
 							analysis={analysis}
 							top={topRun}
 							locale={locale}
+							researchAddon={researchReportAddon}
 						/>
 					</div>
+
 					<dl className="study-compare-report-list">
 						<dt>{text.reportVerdict}</dt>
 						<dd>
