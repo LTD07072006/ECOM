@@ -142,6 +142,26 @@ export function storeStudyScope(
 		/* A disabled store is optional, not an error. */
 	}
 }
+/** Keep private pins in the tab. Only echo coordinates already present
+ * in the inbound handoff, so a shared A/B link also works without storage. */
+export function fieldworkReturnHref(scope: StudyScope, inbound: string | null) {
+	const linked = new URLSearchParams(inbound ?? "").get("survey");
+	const current = scope.centers
+		.map(({ lon, lat }) => `${lon},${lat}`)
+		.join(";");
+	if (!linked || current !== linked || scope.centers.length > 2) {
+		return "/hue/compare?returned=fieldwork";
+	}
+	const params = new URLSearchParams({
+		returned: "fieldwork",
+		industry: scope.industry,
+		radius: String(scope.radiusKm),
+		survey: current,
+	});
+	if (scope.wards.length) params.set("ward", scope.wards.join(","));
+	return `/hue/compare?${params.toString()}`;
+}
+
 export function studyScope(
 	query: string,
 	stored: unknown = null,

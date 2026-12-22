@@ -130,7 +130,7 @@ describe("research flow integration bridge", () => {
 		expect(normalized).toContain("saveResearchConsent");
 		expect(normalized).toContain("useResearchFlowState");
 		expect(normalized).toContain("samplePlan={samplePlan}");
-		expect(normalized).toContain("/hue/compare?returned=fieldwork&industry=");
+		expect(normalized).toContain("fieldworkReturnHref( scope,");
 		expect(normalized).toContain("rf-fieldwork-return-link");
 	});
 

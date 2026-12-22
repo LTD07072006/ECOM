@@ -259,6 +259,32 @@ export function ResearchBriefCard({
 							})
 						}
 					/>
+					<label>
+						{locale === "vi"
+							? "Giá áp dụng để tính hòa vốn"
+							: "Price used for break-even"}
+						<select
+							value={
+								draft.productSpec.scenarioPriceSource === "observed"
+									? "observed"
+									: "expected"
+							}
+							onChange={(event) =>
+								update({
+									productSpec: {
+										...draft.productSpec,
+										scenarioPriceSource:
+											event.target.value === "observed"
+												? "observed"
+												: "expected",
+									},
+								})
+							}
+						>
+							<option value="expected">{labels.expectedPrice}</option>
+							<option value="observed">{labels.observedPrice}</option>
+						</select>
+					</label>
 				</div>
 				<fieldset>
 					<legend>{labels.constraints}</legend>

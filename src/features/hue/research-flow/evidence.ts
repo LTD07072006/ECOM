@@ -9,6 +9,7 @@
  */
 
 import { populationProvenance } from "../legal-subset";
+import { buildScopeKey } from "./brief";
 import type { Locale } from "./types";
 
 /* ------------------------------------------------------------------- types */
@@ -76,6 +77,7 @@ export type EvidenceScope = {
 	industry: string;
 	radiusKm: number;
 	wardCodes: readonly string[];
+	centerIds?: readonly string[];
 	datasetVersion: string | null;
 	formulaVersion?: string | null;
 	researchId?: string | null;
@@ -287,19 +289,13 @@ function formatNumber(value: number, locale: Locale): string {
 
 /** Deterministic key used to detect stale observations when scope changes. */
 export function buildEvidenceScopeKey(scope: EvidenceScope): string {
-	const wards = [...scope.wardCodes]
-		.map((code) => code.trim())
-		.filter(Boolean)
-		.sort();
-	const radiusRounded = Number.isFinite(scope.radiusKm)
-		? scope.radiusKm.toFixed(4)
-		: "invalid";
-	return [
-		`ind:${scope.industry.trim().toLowerCase()}`,
-		`r:${radiusRounded}`,
-		`w:${wards.join(",") || "all"}`,
-		`v:${scope.datasetVersion?.trim() || "unknown"}`,
-	].join("|");
+	return buildScopeKey({
+		industry: scope.industry,
+		radiusKm: scope.radiusKm,
+		wardCodes: [...scope.wardCodes],
+		centerIds: [...(scope.centerIds ?? [])],
+		datasetVersion: scope.datasetVersion ?? "unknown",
+	});
 }
 
 function isMissingStatus(status: EvidenceStatus): boolean {

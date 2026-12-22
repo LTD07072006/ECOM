@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type {
 	DecisionSnapshot,
 	OutcomeRecord,
@@ -11,7 +11,7 @@ import type { ResearchBrief } from "./types";
 
 export const researchFlowConsentStorageKey = "hue.research.consent.v1";
 export const researchFlowStateStorageKey = "hue.research.flow.state";
-const researchFlowStateVersion = 1;
+const researchFlowStateVersion = 2;
 
 export type ResearchFlowState = {
 	researchId?: string;
@@ -39,19 +39,52 @@ function isState(value: unknown): value is ResearchFlowState {
 	);
 }
 
-function hasUnknownVersion(
-	storage: StateStorage | null | undefined,
-	key: string,
-): boolean {
-	if (!storage) return false;
-	try {
-		const existing = storage.getItem(key);
-		if (!existing) return false;
-		const parsed: unknown = JSON.parse(existing);
-		return isRecord(parsed) && parsed.version !== researchFlowStateVersion;
-	} catch {
-		return false;
-	}
+// Oldest first. A v1 store contained just one research session. Read it in
+// place and migrate only when an actual edit needs to be saved.
+function readArchive(storage: StateStorage): ResearchFlowState[] | null {
+	const raw = storage.getItem(researchFlowStateStorageKey);
+	if (!raw) return [];
+	const parsed: unknown = JSON.parse(raw);
+	if (!isRecord(parsed)) return null;
+	if (parsed.version === 1 && isState(parsed.state)) return [parsed.state];
+	if (
+		parsed.version === researchFlowStateVersion &&
+		Array.isArray(parsed.states) &&
+		parsed.states.every(isState)
+	)
+		return parsed.states;
+	// Refuse to replace corrupted or newer data.
+	return null;
+}
+
+function findSession(
+	states: readonly ResearchFlowState[],
+	scopeKey?: string,
+	researchId?: string,
+) {
+	return (
+		states.findLast(
+			(state) =>
+				(scopeKey === undefined || state.scopeKey === scopeKey) &&
+				(researchId === undefined ||
+					(state.researchId ?? state.brief?.researchId) === researchId),
+		) ?? null
+	);
+}
+
+function withSession(
+	states: readonly ResearchFlowState[],
+	state: ResearchFlowState,
+) {
+	const id = state.researchId ?? state.brief?.researchId;
+	return [
+		...states.filter(
+			(entry) =>
+				entry.scopeKey !== state.scopeKey ||
+				(entry.researchId ?? entry.brief?.researchId) !== id,
+		),
+		state,
+	];
 }
 
 export function loadResearchConsent(
@@ -99,19 +132,12 @@ export function clearResearchFlowState(
 export function loadResearchFlowState(
 	storage: StateStorage | null | undefined,
 	consent: boolean,
+	scopeKey?: string,
+	researchId?: string,
 ): ResearchFlowState | null {
 	if (!consent || !storage) return null;
 	try {
-		const raw = storage.getItem(researchFlowStateStorageKey);
-		if (!raw) return null;
-		const parsed: unknown = JSON.parse(raw);
-		if (
-			!isRecord(parsed) ||
-			parsed.version !== researchFlowStateVersion ||
-			!isState(parsed.state)
-		)
-			return null;
-		return parsed.state;
+		return findSession(readArchive(storage) ?? [], scopeKey, researchId);
 	} catch {
 		return null;
 	}
@@ -124,10 +150,14 @@ export function saveResearchFlowState(
 ): boolean {
 	if (!consent || !storage || !isState(state)) return false;
 	try {
-		if (hasUnknownVersion(storage, researchFlowStateStorageKey)) return false;
+		const states = readArchive(storage);
+		if (!states) return false;
 		storage.setItem(
 			researchFlowStateStorageKey,
-			JSON.stringify({ version: researchFlowStateVersion, state }),
+			JSON.stringify({
+				version: researchFlowStateVersion,
+				states: withSession(states, state),
+			}),
 		);
 		return true;
 	} catch {
@@ -167,102 +197,68 @@ function buildDefaultState(
 	};
 }
 
-export function useResearchFlowState(input: UseResearchFlowStateInput) {
-	const hydratedRef = useRef(false);
-	const unknownVersionRef = useRef(false);
-	const prevConsentRef = useRef(input.consent);
-	const prevStorageRef = useRef(input.storage);
-
-	const [state, setState] = useState<ResearchFlowState>(() => {
-		if (input.consent) {
-			if (hasUnknownVersion(input.storage, researchFlowStateStorageKey)) {
-				unknownVersionRef.current = true;
-				return buildDefaultState(input);
-			}
-			const loaded = loadResearchFlowState(input.storage, true);
-			if (loaded) {
-				hydratedRef.current = true;
-				return {
-					...buildDefaultState(input),
-					...loaded,
-					researchId: loaded.researchId ?? defaultResearchId(input),
-				};
-			}
-			hydratedRef.current = true;
-		}
-		return buildDefaultState(input);
-	});
-
-	const resolvedResearchId = defaultResearchId(input);
-
-	// Hydrate BEFORE any save runs whenever consent transitions false -> true or storage changes.
-	useEffect(() => {
-		const consentTurnedOn = !prevConsentRef.current && input.consent;
-		const storageChanged = prevStorageRef.current !== input.storage;
-		prevConsentRef.current = input.consent;
-		prevStorageRef.current = input.storage;
-
-		if (!input.consent) {
-			hydratedRef.current = false;
-			return;
-		}
-
-		if (consentTurnedOn || storageChanged || !hydratedRef.current) {
-			unknownVersionRef.current = hasUnknownVersion(
-				input.storage,
-				researchFlowStateStorageKey,
-			);
-			if (unknownVersionRef.current) {
-				hydratedRef.current = true;
-				return;
-			}
-			const loaded = loadResearchFlowState(input.storage, true);
-			hydratedRef.current = true;
-			if (loaded) {
-				setState((current) => ({
-					...current,
-					...loaded,
-					researchId:
-						loaded.researchId ?? current.researchId ?? resolvedResearchId,
-				}));
-			}
-		}
-	}, [input.consent, input.storage, resolvedResearchId]);
-
-	// Keep scopeKey synchronized when user switches scope.
-	useEffect(() => {
-		if (state.scopeKey === input.scopeKey) return;
-		setState((current) => ({
-			...current,
-			researchId: resolvedResearchId,
-			scopeKey: input.scopeKey,
-			brief: input.brief,
-			observations: [],
-			snapshots: [],
-			outcomes: [],
-			weightVersions: [],
-		}));
-	}, [input.brief, input.scopeKey, resolvedResearchId, state.scopeKey]);
-
-	// Persist ONLY after hydration, ONLY when consent === true, NEVER overwriting unknown versions.
-	useEffect(() => {
-		if (!input.consent) return;
-		if (!hydratedRef.current) return;
-		if (unknownVersionRef.current) return;
-		saveResearchFlowState(input.storage, state, true);
-	}, [input.consent, input.storage, state]);
-
-	const update = useCallback(
-		(patch: Partial<ResearchFlowState>) =>
-			setState((current) => ({ ...current, ...patch })),
-		[],
+function openSession(
+	input: UseResearchFlowStateInput,
+	memory: ResearchFlowState[],
+) {
+	// A fresh default brief carries a random ID on every mount. Only an
+	// explicit input.researchId requests a particular run within this scope.
+	const stored = loadResearchFlowState(
+		input.storage,
+		input.consent,
+		input.scopeKey,
+		input.researchId,
 	);
+	const current =
+		stored ?? findSession(memory, input.scopeKey, input.researchId);
+	return {
+		consent: input.consent,
+		storage: input.storage,
+		requestedId: input.researchId,
+		memory,
+		state: current ?? buildDefaultState(input),
+		dirty: false,
+	};
+}
+
+export function useResearchFlowState(input: UseResearchFlowStateInput) {
+	const [session, setSession] = useState(() => openSession(input, []));
+	const { state, storage, consent, dirty } = session;
+	// Resolve changes before rendering children: a stale card must never
+	// issue a reset callback against the scope we just restored.
+	if (
+		state.scopeKey !== input.scopeKey ||
+		session.requestedId !== input.researchId ||
+		storage !== input.storage ||
+		consent !== input.consent
+	) {
+		const memory =
+			storage === input.storage ? withSession(session.memory, state) : [];
+		const next = openSession(input, memory);
+		// Enabling storage also saves the current in-memory draft if no
+		// matching entry already exists. Never overwrite a restored session.
+		if (input.consent && !consent && next.state === state) next.dirty = true;
+		setSession(next);
+	}
+
+	useEffect(() => {
+		if (dirty && consent) saveResearchFlowState(storage, state, true);
+	}, [dirty, consent, storage, state]);
+
+	const update = useCallback((patch: Partial<ResearchFlowState>) => {
+		setSession((current) => ({
+			...current,
+			state: { ...current.state, ...patch },
+			dirty: true,
+		}));
+	}, []);
 
 	return {
 		state,
 		update,
-		consent: input.consent,
-		researchId: state.researchId ?? defaultResearchId(input),
+		consent,
+		researchId:
+			state.researchId ?? state.brief?.researchId ?? defaultResearchId(input),
 		scopeKey: state.scopeKey,
 	};
 }

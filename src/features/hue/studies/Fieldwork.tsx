@@ -96,7 +96,7 @@ import {
 } from "./fieldwork-plan";
 import { formatPointDD, formatPointDMS, placeDetail } from "./point-readout";
 import { StudyPointReadout } from "./StudyPointReadout";
-import { demoCenters, type StudyProps } from "./study";
+import { demoCenters, fieldworkReturnHref, type StudyProps } from "./study";
 
 const copy = {
 	vi: {
@@ -706,7 +706,10 @@ export function Fieldwork({
 		() => createDefaultSamplePlan([researchSiteId], 5),
 		[researchSiteId],
 	);
-	const returnToCompareHref = `/hue/compare?returned=fieldwork&industry=${encodeURIComponent(scope.industry)}&radius=${encodeURIComponent(String(scope.radiusKm))}`;
+	const returnToCompareHref = fieldworkReturnHref(
+		scope,
+		typeof window === "undefined" ? null : window.location.search,
+	);
 	const [workingPoint, setWorkingPoint] = useState<Coordinates>(
 		() => scope.centers[0] ?? defaultFieldPin,
 	);

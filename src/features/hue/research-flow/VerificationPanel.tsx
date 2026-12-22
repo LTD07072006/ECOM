@@ -1,10 +1,16 @@
 "use client";
 
-import type { EvaluationResult, VerificationStatus } from "./evaluation";
+import type {
+	EvaluationResult,
+	VerificationChecks,
+	VerificationStatus,
+} from "./evaluation";
 import "./research-flow.css";
 
 export type VerificationPanelProps = {
 	evaluation: EvaluationResult | null;
+	priceSource?: "expected" | "observed";
+	onCheck?: (key: keyof VerificationChecks, status: VerificationStatus) => void;
 	mapFacts?: readonly string[];
 	observedFacts?: readonly string[];
 	checks?: readonly string[];
@@ -16,12 +22,14 @@ const VERIFICATION_TYPE_LABELS = {
 		presence: "Hiện diện",
 		price: "Giá",
 		rent: "Giá thuê",
+		access: "Lối vào phù hợp",
 		legal: "Pháp lý",
 	},
 	en: {
 		presence: "Presence",
 		price: "Price",
 		rent: "Rent",
+		access: "Suitable access",
 		legal: "Legal",
 	},
 } as const;
@@ -84,6 +92,8 @@ const LIMIT_REASON_LABELS: Record<"vi" | "en", Record<string, string>> = {
 
 export function VerificationPanel({
 	evaluation,
+	onCheck,
+	priceSource = "expected",
 	mapFacts = [],
 	observedFacts = [],
 	checks = [],
@@ -99,7 +109,16 @@ export function VerificationPanel({
 		);
 	const isVi = locale === "vi";
 	const { gisScreening, evidenceQuality, feasibility } = evaluation.axes;
-	const checkKeys = ["presence", "price", "rent", "legal"] as const;
+	const checkKeys = ["presence", "price", "rent", "access", "legal"] as const;
+	const format = new Intl.NumberFormat(isVi ? "vi-VN" : "en-US", {
+		maximumFractionDigits: 2,
+	});
+	const score =
+		gisScreening.scoreRaw == null
+			? isVi
+				? "Chưa có dữ liệu"
+				: "No data yet"
+			: format.format(gisScreening.scoreRaw);
 
 	return (
 		<section className="rf-verify-panel" aria-labelledby="rf-verify-title">
@@ -129,10 +148,7 @@ export function VerificationPanel({
 				<div className="rf-verify-column">
 					<h3>{isVi ? "1. Sàng lọc GIS" : "1. GIS Screening"}</h3>
 					<p>
-						<strong>
-							{gisScreening.scoreRaw ??
-								(isVi ? "Chưa có dữ liệu" : "No data yet")}
-						</strong>
+						<strong>{score}</strong>
 					</p>
 					<p className="rf-verify-empty">{gisScreening.note}</p>
 				</div>
@@ -159,16 +175,35 @@ export function VerificationPanel({
 						<strong>{feasibility.statusLabel}</strong>
 					</p>
 					<ul>
+						<li>
+							{isVi ? "Nguồn giá tính hòa vốn" : "Break-even price source"}:{" "}
+							{priceSource === "observed"
+								? isVi
+									? "Giá đã quan sát"
+									: "Observed price"
+								: isVi
+									? "Giá dự kiến"
+									: "Expected price"}
+						</li>
+						{evaluation.contributionPerOrderVnd != null && (
+							<li>
+								{isVi
+									? "Biên đóng góp (tính toán)"
+									: "Contribution (calculated)"}
+								: {format.format(evaluation.contributionPerOrderVnd)}{" "}
+								{isVi ? "₫/đơn" : "VND/order"}
+							</li>
+						)}
 						{feasibility.breakEvenOrdersPerDay != null && (
 							<li>
-								{isVi ? "Hòa vốn" : "Break-even"}:{" "}
-								{feasibility.breakEvenOrdersPerDay}{" "}
+								{isVi ? "Hòa vốn (tính toán)" : "Break-even (calculated)"}:{" "}
+								{format.format(feasibility.breakEvenOrdersPerDay)}{" "}
 								{isVi ? "đơn/ngày" : "orders/day"}
 							</li>
 						)}
 						{feasibility.capacityOrdersPerDay != null && (
 							<li>
-								{isVi ? "Công suất" : "Capacity"}:{" "}
+								{isVi ? "Công suất (giả định)" : "Capacity (assumed)"}:{" "}
 								{feasibility.capacityOrdersPerDay}{" "}
 								{isVi ? "đơn/ngày" : "orders/day"}
 							</li>
@@ -192,7 +227,11 @@ export function VerificationPanel({
 
 			<section
 				className="rf-verify-checks"
-				aria-label={isVi ? "4 loại kiểm chứng" : "Four verification types"}
+				aria-label={
+					isVi
+						? "Kiểm chứng từng hạng mục tại địa điểm"
+						: "Independent site checks"
+				}
 			>
 				{checkKeys.map((key) => {
 					const status = evaluation.verificationChecks[key];
@@ -202,7 +241,25 @@ export function VerificationPanel({
 							className={`rf-verify-badge rf-verify-badge--${status}`}
 						>
 							{VERIFICATION_TYPE_LABELS[locale][key]}:{" "}
-							{VERIFICATION_STATUS_LABELS[locale][status]}
+							{onCheck ? (
+								<select
+									aria-label={`${evaluation.label ?? evaluation.siteId} · ${VERIFICATION_TYPE_LABELS[locale][key]}`}
+									value={status}
+									onChange={(event) =>
+										onCheck(key, event.target.value as VerificationStatus)
+									}
+								>
+									{Object.entries(VERIFICATION_STATUS_LABELS[locale]).map(
+										([value, label]) => (
+											<option key={value} value={value}>
+												{label}
+											</option>
+										),
+									)}
+								</select>
+							) : (
+								VERIFICATION_STATUS_LABELS[locale][status]
+							)}
 						</span>
 					);
 				})}
@@ -211,26 +268,11 @@ export function VerificationPanel({
 			<div className="rf-verify-columns">
 				<VerificationColumn
 					title={isVi ? "Bản đồ ghi nhận" : "Map record"}
-					items={[
-						`GIS score: ${evaluation.gisScoreRaw ?? (isVi ? "Chưa có dữ liệu" : "No data yet")}`,
-						...mapFacts,
-					]}
+					items={[`${isVi ? "Điểm GIS" : "GIS score"}: ${score}`, ...mapFacts]}
 				/>
 				<VerificationColumn
 					title={isVi ? "Đã quan sát" : "Observed"}
-					items={[
-						...(evaluation.capacityOrdersPerDay == null
-							? []
-							: [
-									`${isVi ? "Công suất" : "Capacity"}: ${evaluation.capacityOrdersPerDay} ${isVi ? "đơn/ngày" : "orders/day"}`,
-								]),
-						...(evaluation.contributionPerOrderVnd == null
-							? []
-							: [
-									`${isVi ? "Biên đóng góp" : "Contribution"}: ${evaluation.contributionPerOrderVnd.toLocaleString("vi-VN")}đ/${isVi ? "đơn" : "order"}`,
-								]),
-						...observedFacts,
-					]}
+					items={observedFacts}
 					empty={isVi ? "Chưa có dữ liệu" : "No data yet"}
 				/>
 				<VerificationColumn

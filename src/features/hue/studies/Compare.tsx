@@ -104,6 +104,7 @@ import {
 	type Coordinates,
 	coordinatesOf,
 	distanceKm,
+	osmSnapshot,
 	poiGroup,
 	pointProperties,
 } from "../points";
@@ -164,6 +165,7 @@ import {
 	type WeightVersionRecord,
 } from "../research-flow";
 import type { EvidenceSiteInput } from "../research-flow/evidence";
+import { scenarioPrice } from "../research-flow/scenario";
 import type { PrimaryObservation } from "../research-flow/surveys";
 import { allSources, sourceBucket } from "./customers-analysis";
 import {
@@ -1674,17 +1676,21 @@ export function Compare({
 		() => opportunityPoints(data, "sector", scope.industry),
 		[data, scope.industry],
 	);
+	const [localRadiusOverride, setLocalRadiusOverride] = useState<number | null>(
+		null,
+	);
+	const effectiveRadiusKm = localRadiusOverride ?? scope.radiusKm;
 	const researchScope: ResearchScope = useMemo(
 		() => ({
 			industry: scope.industry,
-			radiusKm: scope.radiusKm,
+			radiusKm: effectiveRadiusKm,
 			wardCodes: scope.wards,
 			centerIds: scope.centers.map(
 				(center) => `${center.lon.toFixed(6)},${center.lat.toFixed(6)}`,
 			),
 			datasetVersion: data.version ?? "unknown",
 		}),
-		[data.version, scope.centers, scope.industry, scope.radiusKm, scope.wards],
+		[data.version, scope.centers, scope.industry, effectiveRadiusKm, scope.wards],
 	);
 	const researchScopeKey = useMemo(
 		() => buildScopeKey(researchScope),
@@ -1828,9 +1834,6 @@ export function Compare({
 
 	/* ------------------------------------------- local config & undo state */
 
-	const [localRadiusOverride, setLocalRadiusOverride] = useState<number | null>(
-		null,
-	);
 	const [weightsDraft, setWeightsDraft] = useState<Record<
 		keyof Pillars,
 		string
@@ -1848,8 +1851,6 @@ export function Compare({
 	/** Bumped on every A/B/C replacement, so finance drafts remount empty. */
 	const [financeEpoch, setFinanceEpoch] = useState(0);
 	const [hasFinanceDraft, setHasFinanceDraft] = useState(false);
-
-	const effectiveRadiusKm = localRadiusOverride ?? scope.radiusKm;
 
 	const weights: Pillars = useMemo(() => {
 		if (weightsDraft) {
@@ -2196,9 +2197,7 @@ export function Compare({
 	]);
 	const sharedFinancials = useMemo(() => {
 		const c = researchBrief.constraints;
-		const effectivePriceVnd =
-			researchBrief.productSpec.observedPriceVnd ??
-			researchBrief.productSpec.expectedPriceVnd;
+		const effectivePriceVnd = scenarioPrice(researchBrief.productSpec);
 		const effectiveFixedCostVnd = resolveEffectiveFixedCostVnd(c);
 		const contributionPerOrderVnd =
 			effectivePriceVnd != null && c.variableCostPerOrderVnd != null
@@ -2250,6 +2249,7 @@ export function Compare({
 					recentSpendVnd: customer.medianSpendVnd,
 				},
 				competitorPrice: {
+					osmSnapshotDate: osmSnapshot,
 					customersFourGroupPoiCount:
 						compStats?.customersFourGroupPoiCount ?? null,
 					compareAllGroupPoiCount: site.scoreResult.sampleSize,
@@ -2345,14 +2345,13 @@ export function Compare({
 					traffic?.kind === "traffic" ? traffic.durationMinutes : null,
 				surveyed: customerRows.length > 0,
 				verificationChecks: {
-					presence: customerRows.length > 0 ? "verified" : "not_checked",
-					price: priceRows.length > 0 ? "verified" : "not_checked",
-					rent:
-						typeof researchBrief.constraints.rentVndMonth === "number"
-							? "not_checked"
-							: "not_checked",
-					legal: "not_checked",
+					price: priceRows.some((row) => !!row.verificationMethod)
+						? "verified"
+						: "not_checked",
+					...researchBrief.siteChecks?.[siteId],
 				},
+				sampleCount: summarizeCustomerSurvey(customerRows, 5)
+					.individualValidCount,
 				evidence: {
 					thinSample:
 						(site.scoreResult.matchedPoiCount ?? 0) < competitorSampleMinimum,
@@ -2365,6 +2364,7 @@ export function Compare({
 		analysis.sites,
 		compareEvidenceSummary.sites,
 		researchBrief.constraints,
+		researchBrief.siteChecks,
 		researchBrief.scopeKey,
 		scopedObservations,
 		sharedFinancials.effectiveFixedCostVnd,
@@ -2407,13 +2407,20 @@ export function Compare({
 			locale,
 			brief: researchBrief,
 			siteEvidence: primarySiteEvidence,
-			dataDate: analysis.dataVersion ?? null,
+			datasetVersion: analysis.dataVersion,
+			dataDate: analysis.poisLoaded ? osmSnapshot : null,
 		};
 		return {
 			summary: buildExecutiveSummary(input),
 			questions: buildSixQuestions(input),
 		};
-	}, [analysis.dataVersion, locale, primarySiteEvidence, researchBrief]);
+	}, [
+		analysis.dataVersion,
+		analysis.poisLoaded,
+		locale,
+		primarySiteEvidence,
+		researchBrief,
+	]);
 	const handleInspectEvidence = useCallback((ref: SummaryEvidenceRef) => {
 		setFocusedEvidenceDrawer({
 			siteId: ref.siteId,
@@ -2472,6 +2479,7 @@ export function Compare({
 			limitations: [executiveSummaryData.summary.biggestObstacle],
 			outcomes: researchOutcomes,
 			weightVersions,
+			dataDates: { OpenStreetMap: executiveSummaryData.summary.dataDate },
 			verificationSummary: {
 				verifiedCount,
 				pendingCount,
@@ -3880,7 +3888,8 @@ export function Compare({
 				locale={locale}
 				brief={researchBrief}
 				siteEvidence={primarySiteEvidence}
-				dataDate={analysis.dataVersion ?? null}
+				datasetVersion={analysis.dataVersion}
+				dataDate={analysis.poisLoaded ? osmSnapshot : null}
 				onInspectEvidence={handleInspectEvidence}
 				onNavigateTab={handleSummaryNavigateTab}
 			/>
@@ -5606,7 +5615,34 @@ export function Compare({
 										)
 									}
 								/>
-								<VerificationPanel evaluation={candidate} locale={locale} />
+								<VerificationPanel
+									evaluation={candidate}
+									locale={locale}
+									priceSource={
+										researchBrief.productSpec.scenarioPriceSource ?? "expected"
+									}
+									observedFacts={getSiteEvidence(compareEvidenceSummary, siteId)
+										?.rows.filter(
+											(row) =>
+												row.evidenceKind === "observed" && row.value != null,
+										)
+										.map((row) =>
+											[`${row.label}:`, row.value, row.unit].join(" "),
+										)}
+									onCheck={(key, status) =>
+										setResearchBrief({
+											...researchBrief,
+											updatedAt: new Date().toISOString(),
+											siteChecks: {
+												...researchBrief.siteChecks,
+												[siteId]: {
+													...researchBrief.siteChecks?.[siteId],
+													[key]: status,
+												},
+											},
+										})
+									}
+								/>
 							</div>
 						);
 					})}
