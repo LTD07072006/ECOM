@@ -9,6 +9,7 @@ import {
 	type SnapshotDiff,
 	type WeightVersionRecord,
 } from "./decision-log";
+import { deriveShortlistDecision } from "./decision-state";
 import type { EvidenceSummary } from "./evidence";
 import type { Locale } from "./types";
 
@@ -35,6 +36,7 @@ export type ReportFinanceInput = {
 };
 
 export type SiteReportFinance = ReportFinanceInput & {
+	priceVnd?: number | null;
 	label: string;
 	breakEvenOrdersPerMonth: number | null;
 	demand: number | null;
@@ -109,6 +111,8 @@ export type ResearchReportAddon = {
 };
 
 type ReportEvidenceRow = {
+	spatialScope?: string | null;
+	period?: string | null;
 	code?: string;
 	siteId: string;
 	group: string;
@@ -152,16 +156,14 @@ const QUESTIONS_EN_MAP: Readonly<Record<ReportQuestionKeyVi, string>> = {
 
 const DEFAULT_LIMITATIONS_VI = [
 	"Mẫu mỏng",
-	"968 cơ sở mẫu chưa xác minh",
-	"Chênh lệch dân số 1.432.986 vs 1.190.336",
+	"Cơ sở mẫu chưa xác minh",
 	"Cắt sông",
 	"Lưu cục bộ",
 ] as const;
 
 const DEFAULT_LIMITATIONS_EN = [
 	"Thin sample",
-	"968 sample businesses unverified",
-	"Population discrepancy 1,432,986 vs 1,190,336",
+	"Sample businesses are unverified",
 	"River crossing cut",
 	"Local-only storage",
 ] as const;
@@ -188,6 +190,47 @@ function resolveShortlistAction(candidate: {
 	return "defer";
 }
 
+export function publicEvidenceRow(row: { code?: string }) {
+	return (
+		row.code !== "price_assumed" &&
+		row.code !== "op_rent" &&
+		row.code !== "op_capacity"
+	);
+}
+
+// Question IDs are the canonical VI keys, never matched against formatted answers.
+export function publicAnswers(
+	answers: Readonly<Record<string, string>>,
+	locale: Locale,
+	rows: readonly ReportEvidenceRow[],
+) {
+	const safe = { ...answers };
+	for (const key of ["Mức giá nào?", "Rủi ro nào?"] as const) {
+		const label = locale === "en" ? QUESTIONS_EN_MAP[key] : key;
+		if (
+			safe[label] &&
+			safe[label] !== (locale === "en" ? "No data yet" : "Chưa có dữ liệu")
+		)
+			safe[label] =
+				key === "Mức giá nào?"
+					? locale === "en"
+						? "Verify comparable market prices separately."
+						: "Đối chiếu giá thị trường cùng quy cách."
+					: locale === "en"
+						? "Check coverage and field evidence before deciding."
+						: "Kiểm tra độ phủ và bằng chứng thực địa trước khi quyết định.";
+	}
+	const observed = rows.find(
+		(row) => row.code === "price_observed" && typeof row.value === "number",
+	);
+	if (observed && typeof observed.value === "number")
+		safe[locale === "en" ? QUESTIONS_EN_MAP["Mức giá nào?"] : "Mức giá nào?"] =
+			(locale === "en" ? "Observed price: " : "Giá quan sát: ") +
+			observed.value.toLocaleString(locale === "en" ? "en-US" : "vi-VN") +
+			" ₫";
+	return safe;
+}
+
 export function buildResearchReportAddon(
 	input: ReportAddonInput,
 ): ResearchReportAddon {
@@ -203,18 +246,25 @@ export function buildResearchReportAddon(
 		}),
 	);
 
+	const scopeRows = new Set<string>();
 	const evidenceTable = Object.values(
 		input.evidenceSummary?.sites ?? {},
 	).flatMap((site) =>
 		site.rows
-			.filter(
-				(row) =>
-					input.includeFinance ||
-					(row.code !== "op_capacity" && row.code !== "op_rent"),
-			)
+			.filter((row) => {
+				if (!input.includeFinance && !publicEvidenceRow(row)) return false;
+				if (row.siteId !== "scope") return true;
+				if (scopeRows.has(row.code)) return false;
+				scopeRows.add(row.code);
+				return true;
+			})
 			.map((row) => ({
 				code: row.code,
-				siteId: site.siteId,
+				siteId: row.siteId,
+				spatialScope: row.spatialScope
+					? sanitizePublicText(row.spatialScope)
+					: null,
+				period: row.period ? sanitizePublicText(row.period) : null,
 				group: row.group,
 				label: sanitizePublicText(row.label),
 				value:
@@ -223,7 +273,21 @@ export function buildResearchReportAddon(
 						: row.value,
 				unit: row.unit,
 				status: row.status,
-				source: sanitizePublicText(row.source),
+				source:
+					row.code === "pop_yearbook_2025"
+						? locale === "vi"
+							? "Niên giám thống kê Huế"
+							: "Huế statistical yearbook"
+						: row.code === "pop_arrangement_2025" ||
+								row.code === "pop_ward_profile"
+							? locale === "vi"
+								? "Hồ sơ sắp xếp đơn vị hành chính"
+								: "Administrative reorganisation profiles"
+							: row.code === "price_observed"
+								? locale === "vi"
+									? "Đối chiếu giá thực địa"
+									: "Field price check"
+								: sanitizePublicText(row.source),
 				sourceDate: row.sourceDate ?? null,
 				sampleSize: row.sampleSize ?? null,
 				caveat: row.caveat ? sanitizePublicText(row.caveat) : null,
@@ -245,21 +309,18 @@ export function buildResearchReportAddon(
 		}),
 	);
 
-	let keep = 0;
-	let defer = 0;
-	let reject = 0;
+	const {
+		counts: { keep, defer, reject },
+		phase,
+	} = deriveShortlistDecision(snapshotCandidates, locale);
 	const shortlistSites = snapshotCandidates.map((candidate) => {
 		const action = resolveShortlistAction(candidate);
-		if (action === "keep") keep += 1;
-		else if (action === "reject") reject += 1;
-		else defer += 1;
+
 		return Object.freeze({
 			siteId: candidate.siteId,
 			label: candidate.label ? sanitizePublicText(candidate.label) : null,
 			action,
-			reconsiderCondition: candidate.reconsiderCondition
-				? sanitizePublicText(candidate.reconsiderCondition)
-				: null,
+			reconsiderCondition: null,
 		});
 	});
 
@@ -267,10 +328,12 @@ export function buildResearchReportAddon(
 		keep,
 		defer,
 		reject,
-		deferAll: Boolean(
-			(!input.currentCandidates && input.afterSnapshot?.deferAll) ||
-				(snapshotCandidates.length > 0 && keep === 0),
-		),
+		deferAll:
+			snapshotCandidates.length >= 2 &&
+			Boolean(
+				(!input.currentCandidates && input.afterSnapshot?.deferAll) ||
+					(keep === 0 && phase === "defer_all"),
+			),
 		sites: Object.freeze(shortlistSites),
 	});
 
@@ -297,7 +360,9 @@ export function buildResearchReportAddon(
 			comparisons: input.includeFinance
 				? compared.comparisons
 				: compared.comparisons.filter((item) => item.metric === "orders"),
-			assumptionsToReview: compared.assumptionsToReview,
+			assumptionsToReview: input.includeFinance
+				? compared.assumptionsToReview
+				: [],
 		});
 	});
 	const hasOperating = outcomeItems.some((item) => item.status === "operating");
@@ -334,7 +399,11 @@ export function buildResearchReportAddon(
 
 	return Object.freeze({
 		locale,
-		sixQuestions: Object.freeze(questions),
+		sixQuestions: Object.freeze(
+			financeIncluded
+				? questions
+				: publicAnswers(questions, locale, evidenceTable),
+		),
 		evidenceTable: Object.freeze(evidenceTable),
 		candidateDecisions: Object.freeze(candidates),
 		limitations: Object.freeze([

@@ -170,7 +170,7 @@ test("Compare keeps both sets of map tools reachable without horizontal scrollin
 			.poll(() => bar.evaluate((el) => el.scrollWidth - el.clientWidth))
 			.toBe(0);
 		const buttons = bar.getByRole("button");
-		await expect(buttons).toHaveCount(12);
+		await expect(buttons).toHaveCount(9);
 		await expect
 			.poll(() =>
 				buttons.evaluateAll((items) =>
@@ -188,6 +188,23 @@ test("Compare keeps both sets of map tools reachable without horizontal scrollin
 				),
 			)
 			.toEqual([]);
+		const more = bar.getByRole("button", { name: "Thêm", exact: true });
+		await more.press("Enter");
+		await expect(buttons).toHaveCount(13);
+		const extra = bar.locator(".ol-compare-more").getByRole("button");
+		await expect(extra).toHaveCount(4);
+		await expect(bar.getByRole("button", { name: "Xóa đo" })).toBeDisabled();
+		for (const tool of await extra.all()) {
+			await expect(tool).toBeInViewport({ ratio: 1 });
+			expect(
+				await tool.evaluate((el) => {
+					const b = el.getBoundingClientRect();
+					return el.contains(
+						document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2),
+					);
+				}),
+			).toBe(true);
+		}
 		const crosshair = bar.getByRole("button", { name: "Dấu tâm" });
 		const before = await crosshair.getAttribute("aria-pressed");
 		await crosshair.click();
@@ -195,6 +212,8 @@ test("Compare keeps both sets of map tools reachable without horizontal scrollin
 			"aria-pressed",
 			String(before !== "true"),
 		);
+		await page.keyboard.press("Escape");
+		await expect(crosshair).toBeHidden();
 	}
 });
 
@@ -420,6 +439,7 @@ test("Hotel search shows an icon through image failure and keeps DMS horizontal"
 	).toBeVisible();
 	await input.fill("Saigon Morin");
 	await option.click();
+	await page.locator(".hue-detail .hue-coord-formats summary").click();
 	const labels = page.locator(".hue-coord-row dt");
 	await expect(labels.nth(1)).toBeVisible();
 	for (const label of await labels.all()) {

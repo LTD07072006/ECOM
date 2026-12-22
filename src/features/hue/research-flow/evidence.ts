@@ -146,6 +146,9 @@ export type EvidenceSiteOperationsInput = {
 	trafficCount?: number | null;
 	trafficDurationMinutes?: number | null;
 	trafficObservedDate?: string | null;
+	trafficWindow?: string | null;
+	trafficSessions?: number | null;
+	trafficPerHour?: number | null;
 	maxOrdersPerDay?: number | null;
 	capacityOrdersPerDay?: number | null;
 	breakEvenOrdersPerDay?: number | null;
@@ -985,6 +988,18 @@ function buildOperationsRows(
 	const frontage = isFiniteNumber(op?.frontageM) ? op.frontageM : null;
 	const accessChecked = Boolean(op?.accessChecked);
 	const accessNote = cleanText(op?.accessNote);
+	const windowLabel =
+		op?.trafficWindow &&
+		/^\d{1,2}:\d{2}\s*[-–—]\s*\d{1,2}:\d{2}$/.test(op.trafficWindow)
+			? " · " + op.trafficWindow
+			: "";
+	const rate = isFiniteNumber(op?.trafficPerHour)
+		? " · " +
+			op.trafficPerHour.toLocaleString(vi ? "vi-VN" : "en-US", {
+				maximumFractionDigits: 1,
+			}) +
+			(vi ? " lượt/giờ" : " people/hour")
+		: "";
 	const traffic = isFiniteNumber(op?.trafficCount) ? op.trafficCount : null;
 	const trafficMin =
 		isFiniteNumber(op?.trafficDurationMinutes) && op.trafficDurationMinutes > 0
@@ -1087,23 +1102,23 @@ function buildOperationsRows(
 			siteId: site.siteId,
 			label: trafficMin
 				? vi
-					? `Lưu lượng người qua (${trafficMin} phút)`
-					: `Footfall count (${trafficMin} min)`
+					? `Lưu lượng người qua (${trafficMin} phút)${windowLabel}`
+					: `Footfall count (${trafficMin} min)${windowLabel}`
 				: vi
 					? "Lưu lượng người qua đường"
 					: "Observed footfall",
 			value: traffic,
 			unit: trafficMin
 				? vi
-					? `lượt/${trafficMin} phút`
-					: `people/${trafficMin} min`
+					? `lượt/${trafficMin} phút${rate}`
+					: `people/${trafficMin} min${rate}`
 				: vi
 					? "lượt (chưa rõ phút)"
 					: "people (no duration)",
 			source: vi ? "Đếm thực địa" : "Field count",
 			sourceDate: traffic !== null ? cleanText(op?.trafficObservedDate) : null,
 			evidenceKind: "observed",
-			sampleSize: null,
+			sampleSize: op?.trafficSessions ?? null,
 			status:
 				traffic === null
 					? "not_collected"
@@ -1324,7 +1339,7 @@ function buildSiteHeadline(
 					? "Thiếu dữ liệu thực địa về giá thuê hoặc lưu lượng người qua lại."
 					: "Missing field evidence on rent or footfall."
 				: vi
-					? "968 cơ sở mẫu chưa xác minh pháp nhân; chỉ dùng để sàng lọc."
+					? "Các cơ sở mẫu chưa xác minh pháp nhân; chỉ dùng để sàng lọc."
 					: "Sample establishments are unverified legal entities; screening use only.";
 
 	return {

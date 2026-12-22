@@ -27,7 +27,8 @@ test("Survey rankings, PDF downloads and confirmed ordered handoff", async ({
 		await root.getByTestId("pdf-open").click();
 		await expect(dialog).toBeVisible();
 		await expect(dialog.getByTestId("pdf-finance")).not.toBeChecked();
-		if (name === "finance") await dialog.getByTestId("pdf-finance").check();
+		if (name === "finance" || name === "overrides")
+			await dialog.getByTestId("pdf-finance").check();
 		if (name === "top") await dialog.getByTestId("pdf-comparison").uncheck();
 		if (name === "combined")
 			await expect(dialog.getByTestId("pdf-comparison")).toBeChecked();
@@ -70,8 +71,23 @@ test("Survey rankings, PDF downloads and confirmed ordered handoff", async ({
 				expect(compact, name + " " + q).toContain(q.replace(/\s/g, ""));
 			expect(content).not.toContain("PRIVATE-ONLY-D08");
 			expect(compact.replace(/[.,]/g, "").includes("30123456")).toBe(
-				name === "finance",
+				name === "finance" || name === "overrides",
 			);
+			const numbers = compact.replace(/[.,]/g, "");
+			if (name !== "finance" && name !== "overrides")
+				expect(numbers).not.toMatch(
+					/35000|37891|41234|Côngsuấttốiđa40|ngưỡnghòavốn51/i,
+				);
+			expect(content).not.toContain("ward-representative-center-circle");
+			if (name === "top" || name === "combined") {
+				expect(compact).toContain("NguồnPOIOSM:2026-12-03");
+				expect(compact.match(/\d+POIthamchiếu/g)).toHaveLength(5);
+				expect(compact.match(/Hạng\d+–\d+\(\d\/4\)/g)).toHaveLength(5);
+			}
+			if (name === "overrides") {
+				expect(numbers).toContain("37891");
+				expect(numbers).toContain("41234");
+			}
 			if (name === "manual") {
 				expect(compact).toContain("CàphêChânCầu");
 				expect(compact).toContain("Mọt");
@@ -110,17 +126,54 @@ test("Survey rankings, PDF downloads and confirmed ordered handoff", async ({
 	await page.getByText("Báo cáo", { exact: true }).first().click();
 	await download(id("pdf-report-mount"), "manual");
 	await download(id("pdf-report-mount"), "finance");
+	for (const [label, price] of [
+		["A", "37891"],
+		["B", "41234"],
+	]) {
+		await page
+			.locator(".rf-depth-summary")
+			.filter({ hasText: label + " · TAM" })
+			.click();
+		await page.getByLabel(label + " · Giá áp dụng (đ/đơn)").fill(price);
+	}
+	await download(id("pdf-report-mount"), "overrides");
+	await download(id("pdf-report-mount"), "private-off");
+	const print = await page.pdf();
+	const printed = spawnSync("pdftotext", ["-", "-"], {
+		input: print,
+		encoding: "utf8",
+	});
+	if (printed.error?.message.includes("ENOENT")) {
+		test.info().annotations.push({
+			type: "blocked",
+			description: "pdftotext unavailable for browser print",
+		});
+	} else {
+		expect(printed.status).toBe(0);
+		const body = printed.stdout.replace(/[.,\s]/g, "");
+		expect(body).not.toMatch(/37891|41234|35000|30123456|PRIVATE-ONLY/);
+		expect(body).toContain("Mọt");
+	}
 	const rows = panel.locator(".top-row strong");
 	let names: string[] = [];
 	for (let n = 0; n < 2; n++) {
 		const start = Date.now();
 		await id("top-run").click();
+		await expect(id("top-run")).toHaveAttribute("aria-busy", "false", {
+			timeout: 60000,
+		});
 		await expect(rows).toHaveCount(5, { timeout: 60000 });
+		await expect(panel.locator(".study-top-map-pin")).toHaveCount(5);
+		const elapsed = Date.now() - start;
+		for (let position = 1; position <= 5; position++)
+			await expect(id(`top-coverage-${position}`)).toContainText(
+				"0 POI cùng ngành",
+			);
 		const current = await rows.allTextContents();
 		console.log(
 			"City cafe 500m",
 			n + 1,
-			Date.now() - start,
+			elapsed,
 			await id("top-results").locator("p").first().innerText(),
 			current,
 		);

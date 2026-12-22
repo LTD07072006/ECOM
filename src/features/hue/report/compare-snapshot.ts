@@ -24,6 +24,8 @@ import {
 import type { Data } from "../model";
 import {
 	buildResearchReportAddon,
+	publicAnswers,
+	publicEvidenceRow,
 	type ResearchReportAddon,
 } from "../research-flow/report-addon";
 import type { TopRun, TopSite } from "../site-ranking";
@@ -207,7 +209,7 @@ function scrubFinance(analysis: CompareAnalysis): void {
 	);
 }
 
-function scrubResearchAddonFinance(
+export function scrubResearchAddonFinance(
 	addon: ResearchReportAddon,
 	keepFinance: boolean,
 ): ResearchReportAddon {
@@ -216,13 +218,17 @@ function scrubResearchAddonFinance(
 		cloned.financeIncluded = false;
 		cloned.financeSummary = null;
 		delete cloned.siteFinance;
-		cloned.evidenceTable = cloned.evidenceTable.filter(
-			(r) => r.code !== "op_rent" && r.code !== "op_capacity",
+		cloned.evidenceTable = cloned.evidenceTable.filter(publicEvidenceRow);
+		cloned.sixQuestions = publicAnswers(
+			cloned.sixQuestions,
+			cloned.locale,
+			cloned.evidenceTable,
 		);
 		cloned.outcomeSummary = {
 			...cloned.outcomeSummary,
 			items: cloned.outcomeSummary.items.map((item) => ({
 				...item,
+				assumptionsToReview: [],
 				comparisons: item.comparisons.filter((m) => m.metric === "orders"),
 			})),
 		};
@@ -249,6 +255,7 @@ export function buildTopOnlyResearchAddon(
 	return buildResearchReportAddon({
 		locale,
 		includeFinance: false,
+		dataDates: top.poiSourceDate ? { OpenStreetMap: top.poiSourceDate } : {},
 		sixQuestions:
 			locale === "vi"
 				? {

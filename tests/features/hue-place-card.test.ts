@@ -257,19 +257,21 @@ describe("place card cover", () => {
 		);
 	});
 
-	test("labels a sector sketch for a point without a photograph", () => {
+	test("omits the cover and sketch when a point has no photograph", () => {
 		const poi = renderCard("vi", {
 			selection: { dataset: "pois", feature: cafe },
 		});
-		expect(poi).toContain("Minh họa nhóm ngành");
-		expect(poi).toContain("không phải mặt bằng thực tế");
+		expect(poi).not.toContain("hue-place-cover");
+		expect(poi).not.toContain("hue-art");
+		expect(poi).toContain("hue-coord");
 		expect(poi).not.toContain("hue-sight-photo");
 
 		const site = renderCard("en", {
 			selection: { dataset: "companies", feature: company },
 		});
-		expect(site).toContain("Sector illustration");
-		expect(site).toContain("not the actual premises");
+		expect(site).not.toContain("hue-art");
+		expect(site).not.toContain("hue-place-cover");
+		expect(site).toContain("hue-place-more");
 		expect(site).not.toContain("hue-sight-photo");
 		expect(site).not.toContain("Minh họa nhóm ngành");
 	});

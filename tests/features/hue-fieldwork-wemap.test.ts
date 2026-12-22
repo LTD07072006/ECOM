@@ -60,6 +60,8 @@ function renderLeaflet(
 describe("FLD-01/02 · WeMap fieldwork engine, camera and overlays", () => {
 	test("keeps Leaflet + OSM as the default even when a WeMap token is available", () => {
 		const withToken = renderLeaflet("vi", true);
+		expect(withToken).toContain('aria-pressed="true">Tập trung điểm</button>');
+		expect(withToken).toContain(">Tất cả</button>");
 		expect(withToken).toContain('data-map-engine="leaflet"');
 		expect(withToken).toContain('data-map-basemap="osm"');
 		expect(withToken).not.toContain('data-map-engine="wemap"');
@@ -77,6 +79,7 @@ describe("FLD-01/02 · WeMap fieldwork engine, camera and overlays", () => {
 		expect(vi).toMatch(/data-wemap-disabled="true"/);
 
 		const en = renderLeaflet("en", false);
+		expect(en).toContain(">Focus point</button>");
 		expect(en).toContain("WeMap");
 		expect(en.toLowerCase()).toContain("unavailable");
 		expect(en).toMatch(/data-wemap-disabled="true"/);

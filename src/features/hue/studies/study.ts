@@ -74,6 +74,7 @@ export type StudyProps = {
 	scope: StudyScope;
 	update: (patch: Partial<StudyScope>) => void;
 	loadRoads: () => void;
+	roadState?: "idle" | "loading" | "error";
 	/**
 	 * The header's next button normally links to the next plain route. A page
 	 * that owns a richer handoff (Compare → Fieldwork) reports it here instead,

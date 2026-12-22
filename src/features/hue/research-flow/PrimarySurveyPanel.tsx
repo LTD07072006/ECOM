@@ -8,7 +8,14 @@ import {
 	useRef,
 	useState,
 } from "react";
-import { todayVnIsoDate } from "./evidence-selector";
+import {
+	compareObservationOrder,
+	isValidHueObservedAt,
+	parseHueObservedAt,
+	parseHueTimeWindow,
+	toVnDateOnly,
+} from "./date-time";
+import { buildTrafficSummary, todayVnIsoDate } from "./evidence-selector";
 import {
 	applySurveysImport,
 	type CustomerSurveyRecord,
@@ -221,6 +228,18 @@ export function PrimarySurveyPanel({
 		[scopedRecords],
 	);
 
+	const trafficSummary = useMemo(
+		() => buildTrafficSummary(trafficRows),
+		[trafficRows],
+	);
+	const orderedTrafficRows = useMemo(
+		() => [...trafficRows].sort((a, b) => compareObservationOrder(b, a)),
+		[trafficRows],
+	);
+	const invalidDateRecords = useMemo(
+		() => scopedRecords.filter((row) => !isValidHueObservedAt(row.observedAt)),
+		[scopedRecords],
+	);
 	const customerSummary = useMemo(
 		() => summarizeCustomerSurvey(scopedRecords, minSample),
 		[scopedRecords, minSample],
@@ -278,8 +297,41 @@ export function PrimarySurveyPanel({
 		setError(null);
 	}, [researchId, siteId]);
 
+	function trafficWindowErrorMessage(
+		reason: string | null,
+		isVi: boolean,
+	): string {
+		if (reason === "cross_midnight_ambiguous") {
+			return isVi
+				? "Khung giờ qua nửa đêm cần ghi rõ ngày kết thúc (ví dụ 2026-12-22 22:00–2026-12-23 01:00) hoặc tách ca; giờ theo Asia/Ho_Chi_Minh."
+				: "An overnight time window needs an explicit end date (e.g. 2026-12-22 22:00–2026-12-23 01:00) or split into two sessions; times follow Asia/Ho_Chi_Minh.";
+		}
+		if (reason === "start_date_mismatch") {
+			return isVi
+				? "Ngày bắt đầu trong khung giờ phải trùng ngày quan sát tại Huế."
+				: "The time window start date must match the Hue observation date.";
+		}
+		if (reason === "zero_length_window" || reason === "end_before_start") {
+			return isVi
+				? "Khung giờ phải có độ dài dương (giờ kết thúc sau giờ bắt đầu)."
+				: "The time window must have a positive length (end after start).";
+		}
+		return isVi
+			? "Khung giờ không hợp lệ. Dùng HH:mm-HH:mm (cùng ngày, kết thúc sau bắt đầu) hoặc ghi rõ ngày kết thúc cho ca qua nửa đêm."
+			: "Invalid time window. Use HH:mm-HH:mm (same day, end after start) or explicit end dates for overnight sessions.";
+	}
+
 	function handleSaveCustomer(event: FormEvent) {
 		event.preventDefault();
+		const observedDate = custDate;
+		if (!parseHueObservedAt(observedDate)) {
+			setError(
+				isVi
+					? "Ngày quan sát không hợp lệ (cần ngày lịch YYYY-MM-DD)."
+					: "Invalid observation date (expected a valid YYYY-MM-DD calendar date).",
+			);
+			return;
+		}
 		const validCount = parseRequiredNumber(custValidCount);
 		const askedCount = parseRequiredNumber(custAskedCount);
 		const record: CustomerSurveyRecord = {
@@ -287,7 +339,7 @@ export function PrimarySurveyPanel({
 			id: editingId ?? makeObservationId("customer"),
 			researchId,
 			siteId,
-			observedAt: custDate || todayVnIsoDate(),
+			observedAt: observedDate,
 			sourceType: custSourceType,
 			consentSaved: consent,
 			purpose: custPurpose.trim(),
@@ -323,13 +375,22 @@ export function PrimarySurveyPanel({
 
 	function handleSavePrice(event: FormEvent) {
 		event.preventDefault();
+		const observedDate = priceDate;
+		if (!parseHueObservedAt(observedDate)) {
+			setError(
+				isVi
+					? "Ngày quan sát không hợp lệ (cần ngày lịch YYYY-MM-DD)."
+					: "Invalid observation date (expected a valid YYYY-MM-DD calendar date).",
+			);
+			return;
+		}
 		const regularPriceVnd = parseRequiredNumber(priceRegular);
 		const record: PriceObservationRecord = {
 			kind: "price",
 			id: editingId ?? makeObservationId("price"),
 			researchId,
 			siteId,
-			observedAt: priceDate || todayVnIsoDate(),
+			observedAt: observedDate,
 			sourceType: priceSourceType,
 			consentSaved: consent,
 			shopName: priceShop.trim(),
@@ -361,14 +422,73 @@ export function PrimarySurveyPanel({
 
 	function handleSaveTraffic(event: FormEvent) {
 		event.preventDefault();
+		const observedDate = trafficDate;
+		const observedParsed = parseHueObservedAt(observedDate);
+		if (!observedParsed) {
+			setError(
+				isVi
+					? "Ngày quan sát không hợp lệ (cần ngày lịch YYYY-MM-DD tại Huế)."
+					: "Invalid observation date (expected a valid YYYY-MM-DD Hue calendar date).",
+			);
+			return;
+		}
+		const rawWindow = trafficWindow.trim();
+		if (!rawWindow) {
+			setError(isVi ? "Thiếu khung giờ." : "Missing time window.");
+			return;
+		}
+		const parsedWindow = parseHueTimeWindow(rawWindow, observedParsed.date);
+		if (parsedWindow.kind === "invalid") {
+			setError(trafficWindowErrorMessage(parsedWindow.reason, isVi));
+			return;
+		}
+		if (parsedWindow.kind !== "range" || !parsedWindow.validRange) {
+			setError(
+				isVi
+					? "Khung giờ phải có dạng HH:mm-HH:mm (cùng ngày) hoặc ghi rõ ngày kết thúc cho ca qua nửa đêm."
+					: "Time window must be HH:mm-HH:mm (same day) or include an explicit end date for overnight sessions.",
+			);
+			return;
+		}
 		const durationMinutes = parseOptionalNumber(trafficDuration);
+		if (
+			durationMinutes === null ||
+			!Number.isFinite(durationMinutes) ||
+			durationMinutes <= 0
+		) {
+			setError(
+				isVi
+					? "Thời lượng phải lớn hơn 0 phút."
+					: "Duration must be greater than 0 minutes.",
+			);
+			return;
+		}
+		if (
+			parsedWindow.durationMinutes !== null &&
+			Math.abs(durationMinutes - parsedWindow.durationMinutes) > 0.001
+		) {
+			setError(
+				isVi
+					? `Thời lượng (${durationMinutes} phút) phải khớp độ dài khung giờ (${parsedWindow.durationMinutes} phút).`
+					: `Duration (${durationMinutes} min) must match the time window length (${parsedWindow.durationMinutes} min).`,
+			);
+			return;
+		}
 		const peopleCount = parseRequiredNumber(trafficPeople);
+		if (!Number.isFinite(peopleCount) || peopleCount < 0) {
+			setError(
+				isVi
+					? "Số người qua phải là số không âm (0 là giá trị đã đo)."
+					: "People counted must be a non-negative number (0 is a measured value).",
+			);
+			return;
+		}
 		const record: TrafficCountRecord = {
 			kind: "traffic",
 			id: editingId ?? makeObservationId("traffic"),
 			researchId,
 			siteId,
-			observedAt: trafficDate || todayVnIsoDate(),
+			observedAt: observedDate,
 			sourceType: "field",
 			consentSaved: consent,
 			timeWindow: trafficWindow.trim(),
@@ -411,7 +531,7 @@ export function PrimarySurveyPanel({
 		setCustAskedCount(String(row.askedCount));
 		setCustSourceType(row.sourceType);
 		setCustSampling(row.samplingMethod);
-		setCustDate(row.observedAt);
+		setCustDate(toVnDateOnly(row.observedAt) ?? "");
 		setCustDayType(row.dayType ?? "");
 		setCustTimeSlot(row.timeSlot ?? "");
 		setCustNote(row.interviewSummaryNote ?? "");
@@ -432,14 +552,14 @@ export function PrimarySurveyPanel({
 		setPriceSourceType(row.sourceType);
 		setPriceVerifyMethod(row.verificationMethod ?? "");
 		setPriceOutsideMap(Boolean(row.outsideMapList));
-		setPriceDate(row.observedAt);
+		setPriceDate(toVnDateOnly(row.observedAt) ?? "");
 		setError(null);
 	}
 
 	function handleEditTraffic(row: TrafficCountRecord) {
 		setActiveTab("traffic");
 		setEditingId(row.id);
-		setTrafficDate(row.observedAt);
+		setTrafficDate(toVnDateOnly(row.observedAt) ?? "");
 		setTrafficWindow(row.timeWindow);
 		setTrafficDuration(
 			row.durationMinutes === null ? "" : String(row.durationMinutes),
@@ -643,6 +763,13 @@ export function PrimarySurveyPanel({
 									? `Từ chối/chưa hợp lệ trong khảo sát: ${numberFmt.format(refusalCount)} lượt hỏi.`
 									: `Refusals/non-valid asks: ${numberFmt.format(refusalCount)}.`
 								: ""}
+						</p>
+					) : null}
+					{invalidDateRecords.length > 0 ? (
+						<p className="rf-survey-banner" data-tone="warning" role="status">
+							{isVi
+								? `Có ${numberFmt.format(invalidDateRecords.length)} bản ghi ngày/giờ quan sát không hợp lệ (${invalidDateRecords.map((row) => row.id).join(", ")}): giữ nguyên để sửa, loại khỏi chỉ số cho đến khi sửa đúng ngày lịch/giờ Huế.`
+								: `${numberFmt.format(invalidDateRecords.length)} observation(s) have an invalid observed date/time (${invalidDateRecords.map((row) => row.id).join(", ")}): kept for editing and excluded from metrics until corrected to a valid Hue date/time.`}
 						</p>
 					) : null}
 
@@ -992,7 +1119,7 @@ export function PrimarySurveyPanel({
 													{row.purpose || (isVi ? "Khảo sát" : "Survey")}
 												</strong>
 												<p className="rf-survey-item-meta">
-													{row.observedAt}
+													{toVnDateOnly(row.observedAt) ?? row.observedAt}
 													{row.dayType
 														? ` · ${dayTypeLabel(row.dayType, isVi)}`
 														: ""}
@@ -1252,7 +1379,8 @@ export function PrimarySurveyPanel({
 												</strong>
 												<p className="rf-survey-item-meta">
 													{numberFmt.format(row.regularPriceVnd)} đ ·{" "}
-													{row.channel} · {row.observedAt}
+													{row.channel} ·{" "}
+													{toVnDateOnly(row.observedAt) ?? row.observedAt}
 													{row.outsideMapList
 														? isVi
 															? " · Ngoài bản đồ"
@@ -1290,6 +1418,11 @@ export function PrimarySurveyPanel({
 									? "Lưu lượng người qua đường ≠ đơn hàng hoặc tổng cả ngày. Thời lượng đếm bắt buộc > 0 phút (phiếu cũ thiếu thời lượng giữ trống, không tự gán 15 phút)."
 									: "Passersby rate ≠ orders or daily total. Duration must be > 0 minutes (legacy entries missing duration stay blank, never defaulted to 15 min)."}
 							</p>
+							<p className="rf-survey-note">
+								{isVi
+									? "Giờ theo Asia/Ho_Chi_Minh (UTC+07:00). Khung giờ HH:mm-HH:mm cùng ngày; qua nửa đêm ghi rõ ngày kết thúc, ví dụ 2026-12-22 22:00–2026-12-23 01:00. Thời lượng (phút) phải khớp độ dài khung giờ."
+									: "Times follow Asia/Ho_Chi_Minh (UTC+07:00). Same-day windows use HH:mm-HH:mm; overnight windows need explicit end dates, e.g. 2026-12-22 22:00–2026-12-23 01:00. Duration (minutes) must match the window length."}
+							</p>
 
 							{trafficRows.length === 0 ? (
 								<p className="rf-survey-banner" data-tone="warning">
@@ -1297,7 +1430,66 @@ export function PrimarySurveyPanel({
 										? "Chưa có lượt đếm lưu lượng nào tại điểm này."
 										: "No traffic counts recorded yet for this site."}
 								</p>
-							) : null}
+							) : (
+								<div
+									className="rf-survey-banner"
+									data-tone="info"
+									data-testid="traffic-session-summary"
+									role="status"
+								>
+									<strong>
+										{trafficSummary.latestOrderingAmbiguous
+											? isVi
+												? "Ca tham khảo (thiếu giờ)"
+												: "Reference count (time missing)"
+											: isVi
+												? "Ca muộn nhất"
+												: "Latest session"}
+										: {trafficSummary.latestObservedAt ?? "—"} ·{" "}
+										{trafficSummary.latestTimeWindow ??
+											(isVi ? "chưa rõ khung giờ" : "unknown window")}{" "}
+										·{" "}
+										{trafficSummary.latestPeopleCount === null
+											? "—"
+											: numberFmt.format(trafficSummary.latestPeopleCount)}{" "}
+										{isVi ? "người" : "people"}
+										{trafficSummary.latestDurationMinutes !== null
+											? ` / ${numberFmt.format(
+													trafficSummary.latestDurationMinutes,
+												)} ${isVi ? "phút" : "min"}`
+											: ""}{" "}
+										·{" "}
+										{trafficSummary.latestRatePerHour === null
+											? isVi
+												? "chưa có tốc độ (thiếu thời lượng)"
+												: "rate unavailable (missing duration)"
+											: `${numberFmt.format(
+													Math.round(trafficSummary.latestRatePerHour),
+												)} ${isVi ? "người qua/giờ" : "passersby/hr"}`}
+									</strong>
+									<p className="rf-survey-item-meta">
+										{isVi
+											? `Số ca: ${trafficSummary.sessionCount} ca`
+											: `Sessions: ${trafficSummary.sessionCount}`}
+										{trafficSummary.combinedRatePerHour !== null
+											? isVi
+												? ` · Gộp ${trafficSummary.combinedSessionCount} ca tương thích: ${numberFmt.format(
+														Math.round(trafficSummary.combinedRatePerHour),
+													)} người qua/giờ (tổng người × 60 / tổng phút)`
+												: ` · Compatible ${trafficSummary.combinedSessionCount}-session combined: ${numberFmt.format(
+														Math.round(trafficSummary.combinedRatePerHour),
+													)} passersby/hr (total people × 60 / total minutes)`
+											: ""}
+									</p>
+									{trafficSummary.latestOrderingAmbiguous ? (
+										<p className="rf-survey-item-meta" role="note">
+											{isVi
+												? "Thiếu giờ hoặc khung giờ cũ dạng chữ: không thể xác định chắc chắn ca muộn nhất; chỉ xếp theo ngày và mã ổn định, không suy diễn 00:00 hay giờ nhập."
+												: "Missing or legacy text time window: the latest session is ambiguous; ordered only by date and stable ID, never inferred as 00:00 or entry time."}
+										</p>
+									) : null}
+								</div>
+							)}
 
 							<form className="rf-survey-form" onSubmit={handleSaveTraffic}>
 								<label>
@@ -1395,13 +1587,14 @@ export function PrimarySurveyPanel({
 
 							{trafficRows.length > 0 ? (
 								<ul className="rf-survey-list">
-									{trafficRows.map((row) => {
+									{orderedTrafficRows.map((row) => {
 										const rate = computeTrafficRatePerHour(row);
 										return (
 											<li key={row.id} className="rf-survey-item">
 												<div>
 													<strong>
-														{row.observedAt} · {row.timeWindow} ·{" "}
+														{toVnDateOnly(row.observedAt) ?? row.observedAt} ·{" "}
+														{row.timeWindow} ·{" "}
 														{numberFmt.format(row.peopleCount)}{" "}
 														{isVi ? "người" : "people"}
 													</strong>

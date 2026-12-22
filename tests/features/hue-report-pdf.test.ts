@@ -7,7 +7,11 @@ import type {
 	CompareAnalysis,
 	CompareSiteAnalysis,
 } from "../../src/features/hue/compare-analysis";
-import type { ReportSnapshot } from "../../src/features/hue/report/compare-snapshot";
+import {
+	buildCompareReportSnapshot,
+	buildTopOnlyResearchAddon,
+	type ReportSnapshot,
+} from "../../src/features/hue/report/compare-snapshot";
 import {
 	buildReportPdf,
 	type ReportPdfFonts,
@@ -17,6 +21,13 @@ import {
 	truncateText,
 	wrapText,
 } from "../../src/features/hue/report/pdf-layout";
+import {
+	buildExecutiveSummary,
+	buildSixQuestions,
+	deriveSummaryDecision,
+} from "../../src/features/hue/research-flow/ExecutiveSummaryCard";
+import { evaluateCandidate } from "../../src/features/hue/research-flow/evaluation";
+import { buildEvidenceSummary } from "../../src/features/hue/research-flow/evidence";
 import {
 	buildResearchReportAddon,
 	type ResearchReportAddon,
@@ -1015,6 +1026,189 @@ function sampleResearchAddon(
 }
 
 describe("B09 research appendix PDF parity", () => {
+	test("D15 city population is scoped once and retains its definition in the PDF", async () => {
+		const evidenceSummary = buildEvidenceSummary({
+			locale: "vi",
+			scope: {
+				industry: "cafe",
+				radiusKm: 0.5,
+				wardCodes: [],
+				datasetVersion: "test",
+				formulaVersion: "test",
+			},
+			sites: [
+				{ siteId: "A", name: "A" },
+				{ siteId: "B", name: "B" },
+			],
+		});
+		const researchAddon = buildResearchReportAddon({
+			locale: "vi",
+			includeFinance: false,
+			sixQuestions: {},
+			evidenceSummary,
+		});
+		expect(
+			researchAddon.evidenceTable
+				.filter((r) => r.siteId === "scope")
+				.map((r) => r.code),
+		).toEqual(["pop_arrangement_2025", "pop_yearbook_2025"]);
+		const bytes = await build(
+			fullSnapshot({ top: null, includeFinance: false, researchAddon }),
+		);
+		if (pdftotext)
+			withTempFile(bytes, (file) => {
+				const t = normalized(extractText(file)).replace(/\s/g, "");
+				expect(t).toContain("ToànTPHuế");
+				expect(t).toContain("242.650");
+				expect(t.match(/1\.190\.336/g)).toHaveLength(1);
+			});
+	});
+	for (const locale of ["vi", "en"] as const) {
+		test(
+			"D16 mixed verified decision is public in snapshots and PDF: " + locale,
+			async () => {
+				const base = {
+					gisScoreRaw: 70,
+					priceVnd: 37891,
+					variableCostPerOrderVnd: 15000,
+					fixedCostVndPerMonth: 30123456,
+					openDaysPerMonth: 30,
+					rentConfirmedByUser: true,
+					confirmedRentVndMonth: 18000000,
+					surveyed: true,
+				};
+				const a = evaluateCandidate({
+					...base,
+					siteId: "a",
+					label: "A",
+					maxOrdersPerDay: 40,
+				});
+				const b = evaluateCandidate({
+					...base,
+					siteId: "b",
+					label: "B",
+					maxOrdersPerDay: 80,
+					demandOrdersPerMonth: 3200,
+					sampleCount: 12,
+					verificationChecks: {
+						presence: "verified",
+						price: "verified",
+						rent: "verified",
+						access: "verified",
+						legal: "verified",
+					},
+				});
+				expect(a.breakEvenOrdersPerDay).toBe(44);
+				expect(b.feasibilityStatus).toBe("shortlisted");
+				const input = {
+					locale,
+					siteEvaluations: [a, b],
+					siteCount: 2,
+					publicReport: true,
+					siteEvidence: {
+						siteId: "a",
+						slotLabel: "A",
+						name: "A",
+						headline: "Capacity 40/44",
+						topLimitation: "Capacity 40, break-even 44, short by 4",
+						nextAction: "at least 44 orders/day capacity",
+						canDeclareLeader: true,
+						groups: [],
+						rows: [],
+					},
+				};
+				expect(deriveSummaryDecision(input).phase).toBe("verified_sufficient");
+				const q = buildSixQuestions(input);
+				const secret = /\b(?:40|44)\b|short by 4/;
+				expect(JSON.stringify(q)).not.toMatch(secret);
+				expect(JSON.stringify(buildExecutiveSummary(input))).not.toMatch(
+					secret,
+				);
+				for (const [includeFinance, exportFinance] of [
+					[false, false],
+					[true, false],
+					[true, true],
+				] as const) {
+					const researchAddon = buildResearchReportAddon({
+						locale,
+						includeFinance,
+						sixQuestions: {
+							"Khảo sát đâu trước?": q[0].answer,
+							"Cần xác minh gì?": q[5].answer,
+						},
+						financeSummary: { fixedCostVnd: 30123456 },
+					});
+					const snapshot = buildCompareReportSnapshot({
+						data: {},
+						analysis: fullAnalysis(),
+						locale,
+						top: null,
+						includeMap: false,
+						includeFinance: exportFinance,
+						researchAddon,
+					});
+					expect(JSON.stringify(snapshot.researchAddon)).not.toMatch(secret);
+					const bytes = await build(snapshot);
+					if (process.env.HUE_PROOF_DIR)
+						writeFileSync(
+							join(
+								process.env.HUE_PROOF_DIR,
+								`${locale}-mixed-addon-${includeFinance}-export-${exportFinance}.pdf`,
+							),
+							bytes,
+						);
+					if (pdftotext)
+						withTempFile(bytes, (file) => {
+							const t = normalized(extractText(file));
+							expect(t).toContain(
+								locale === "vi" ? "Đã kiểm chứng đủ" : "Verified under",
+							);
+							expect(t).not.toMatch(/short by 4|at least 44|Capacity 40/);
+							expect(/30[.,]123[.,]456/.test(t)).toBe(exportFinance);
+						});
+				}
+			},
+		);
+		test(
+			"D14 source date, reference counts and rank coverage: " + locale,
+			async () => {
+				const top = fullTop();
+				expect(
+					buildTopOnlyResearchAddon(top, locale).dataDates.OpenStreetMap,
+				).toBeUndefined();
+				Object.assign(top, { poiSourceDate: "2025-07-09" });
+				Object.assign(top.sites[0], {
+					stability: { best: 1, worst: 3, missing: 1, ranks: [1, 3, null, 2] },
+				});
+				expect(
+					buildTopOnlyResearchAddon(top, locale).dataDates.OpenStreetMap,
+				).toBe("2025-07-09");
+				for (const includeComparison of [false, true]) {
+					const bytes = await build(
+						fullSnapshot({
+							locale,
+							top,
+							includeComparison,
+							includeFinance: false,
+						}),
+					);
+					if (pdftotext)
+						withTempFile(bytes, (file) => {
+							const t = normalized(extractText(file)).replace(/\s/g, "");
+							expect(t).toContain("2025-07-09");
+							expect(t).toContain("1–3");
+							expect(t).toContain("3/4");
+							expect(
+								t.split(
+									locale === "vi" ? "120POIthamchiếu" : "120referencePOIs",
+								).length,
+							).toBe(6);
+						});
+				}
+			},
+		);
+	}
+
 	test("renders full appendix with includeFinance false and leaks zero finance strings", async () => {
 		const pollutedAddon: ResearchReportAddon = {
 			...sampleResearchAddon("vi", true),
@@ -1037,7 +1231,11 @@ describe("B09 research appendix PDF parity", () => {
 			expect(text).toContain("GSO 2025");
 			expect(text).toContain("3. Danh sách rút gọn & quyết định ứng viên");
 			expect(text).toContain("Ưu tiên khảo sát thực địa");
-			expect(text).toContain("verified_demand");
+			expect(text).toContain("Đã xác minh nhu cầu");
+			expect(text).not.toContain("verified_demand");
+			expect(text).toContain("Địa bàn và dân số");
+			expect(text).not.toContain("territory_population");
+			expect(text).not.toContain("capacity_below_break_even");
 			expect(text).toContain("4. Chất lượng xác minh, hạn chế & ngày dữ liệu");
 			expect(text).toContain("2026-10-01");
 			expect(text).toContain("5. So sánh trước/sau & theo dõi kết quả");

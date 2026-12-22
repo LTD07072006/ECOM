@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { type ComponentProps, createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { HueDetailPanel } from "../../src/features/hue/hue-detail-panel";
-import { creditedPhoto } from "../../src/features/hue/IndustryArt";
+import { creditedPhoto, PointMedia } from "../../src/features/hue/IndustryArt";
 import {
 	type CompanyMedia,
 	companyMediaById,
@@ -165,7 +165,15 @@ const credited: CompanyMedia = {
 
 describe("QA-01 · the place cover scrolls above the facts, actions stay pinned", () => {
 	test("the cover is the first thing in the scrolling body, not the head", () => {
-		const card = renderCard("vi");
+		const card = renderCard("vi", {
+			selection: {
+				dataset: "pois",
+				feature: feature(
+					{ id: "way/239566031", name: "Hotel Saigon Morin" },
+					[107.59, 16.46],
+				),
+			} as Selection,
+		});
 		const head = card.indexOf('class="hue-detail-head"');
 		const body = card.indexOf('id="hue-detail-body"');
 		const cover = card.indexOf("hue-place-cover");
@@ -331,7 +339,10 @@ describe("QA-01 · one shelf, both published layers, exact ids only", () => {
 
 describe("QA-01 · the sector card carries its own colours and labels", () => {
 	test("prints the sector, the source and the honest caption", () => {
-		const card = renderCard("vi");
+		const card = render(
+			"vi",
+			createElement(PointMedia, { feature: huongGiang, locale: "vi" }),
+		);
 		expect(card).toContain("hue-art");
 		expect(card).toContain('data-sector="professional"');
 		expect(card).toContain("Dịch vụ chuyên môn");
@@ -342,9 +353,10 @@ describe("QA-01 · the sector card carries its own colours and labels", () => {
 	});
 
 	test("an OSM point states OSM rather than inventing a confidence", () => {
-		const card = renderCard("en", {
-			selection: { dataset: "companies", feature: sysme } as Selection,
-		});
+		const card = render(
+			"en",
+			createElement(PointMedia, { feature: sysme, locale: "en" }),
+		);
 		expect(card).toContain(">OSM<");
 		expect(card).not.toContain("Overture ·");
 		expect(card).toContain("Sector illustration");

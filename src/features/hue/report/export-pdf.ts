@@ -10,7 +10,11 @@
 import type { PDFDocument as PdfDocumentType, RGB } from "pdf-lib";
 import type { CompareSiteAnalysis } from "../compare-analysis";
 
-import type { ReportSnapshot } from "./compare-snapshot";
+import { type TopSite, topSiteCoverage } from "../site-ranking";
+import {
+	type ReportSnapshot,
+	scrubResearchAddonFinance,
+} from "./compare-snapshot";
 import { REPORT_COPY, type ReportCopy } from "./pdf-copy";
 import {
 	A4_PAGE,
@@ -149,6 +153,14 @@ function siteColors(palette: ReportPalette): readonly RGB[] {
 }
 
 const REJECTED_REASON_LABELS: Record<string, [string, string]> = {
+	"candidate:unnamed": ["Không tên", "Unnamed"],
+	"candidate:duplicate-coordinate": ["Trùng tọa độ", "Duplicate coordinates"],
+	"missing:access": ["Thiếu dữ liệu tiếp cận", "Missing access data"],
+	"missing:demand": ["Thiếu dữ liệu nhu cầu", "Missing demand data"],
+	"missing:competition": [
+		"Thiếu dữ liệu cạnh tranh",
+		"Missing competition data",
+	],
 	unnamed: ["không tên", "unnamed"],
 	no_name: ["không tên", "unnamed"],
 	missing_name: ["không tên", "unnamed"],
@@ -169,7 +181,11 @@ const REJECTED_REASON_LABELS: Record<string, [string, string]> = {
 
 function rejectedReasonLabel(key: string, locale: "vi" | "en"): string {
 	const found = REJECTED_REASON_LABELS[key];
-	return found ? found[locale === "vi" ? 0 : 1] : key;
+	return found
+		? found[locale === "vi" ? 0 : 1]
+		: locale === "vi"
+			? "Cần rà soát"
+			: "Needs review";
 }
 
 function sortedTopSites(snapshot: ReportSnapshot) {
@@ -385,6 +401,13 @@ function drawCover(
 	});
 }
 
+function referenceLabel(unit: string, locale: "vi" | "en", fallback: string) {
+	return unit === "ward-representative-center-circle"
+		? locale === "vi"
+			? "Vùng tham chiếu theo tâm đại diện phường, xã"
+			: "Reference circles around representative ward centres"
+		: fallback;
+}
 function drawSummary(
 	layout: PdfLayout,
 	snapshot: ReportSnapshot,
@@ -394,12 +417,18 @@ function drawSummary(
 	radiusKm: number,
 ): void {
 	const { analysis, locale } = snapshot;
-	layout.heading(copy.summary, 2);
+	layout.heading(
+		analysis.roadsLoaded && analysis.poisLoaded
+			? copy.summary
+			: copy.summary +
+					(locale === "vi" ? " · Báo cáo sơ bộ" : " · Preliminary report"),
+		2,
+	);
 	const referenceText =
 		typeof analysis.referenceSize === "number" &&
 		Number.isFinite(analysis.referenceSize)
 			? fillTemplate(copy.referenceValue, {
-					unit: analysis.referenceUnit || copy.noData,
+					unit: referenceLabel(analysis.referenceUnit, locale, copy.noData),
 					size: fmtInteger(locale, analysis.referenceSize),
 				})
 			: copy.noData;
@@ -478,15 +507,47 @@ async function drawMapSection(
 }
 
 function siteCaveats(
-	site: { result: CompareSiteAnalysis["scoreResult"] },
+	site: TopSite,
 	copy: ReportCopy,
 	locale: "vi" | "en",
 ): string {
 	const result = site.result;
-	const parts: string[] = [];
+	const { referencePoiCount, recordedSameIndustry } = topSiteCoverage(site);
+	const vi = locale === "vi";
+	const same = recordedSameIndustry ?? "—";
+	const total = referencePoiCount ?? "—";
+	const parts: string[] = [
+		vi
+			? same + " cùng ngành / " + total + " POI tham chiếu"
+			: same + " same industry / " + total + " reference POIs",
+	];
+	const s = site.stability;
+	parts.push(
+		s && s.best !== null && s.worst !== null
+			? (vi ? "Hạng" : "Rank") +
+					" " +
+					s.best +
+					"–" +
+					s.worst +
+					" (" +
+					(s.ranks.length - s.missing) +
+					"/" +
+					s.ranks.length +
+					"): " +
+					s.ranks.map((r) => r ?? "—").join(" / ")
+			: vi
+				? "Chưa đánh giá độ ổn định"
+				: "Rank stability not assessed",
+	);
 	if (result.reason) {
-		parts.push(copy.reasonLabels[result.reason] ?? result.reason);
+		parts.push(copy.reasonLabels[result.reason] ?? copy.noData);
 	}
+	if (result.matchedPoiCount === 0)
+		parts.push(
+			locale === "vi"
+				? "Không ghi nhận không có nghĩa là không có đối thủ"
+				: "Zero recorded does not mean no competitors",
+		);
 	if (result.thinSample) {
 		parts.push(
 			fillTemplate(copy.thinSampleCaveat, {
@@ -540,6 +601,16 @@ function drawRecommendations(
 			: copy.topDiversityOff;
 	layout.paragraph(diversity, { size: 10, bold: true, gapAfter: 2 });
 	layout.paragraph(
+		(locale === "vi" ? "Nguồn POI OSM: " : "OSM POI snapshot: ") +
+			(top.poiSourceDate ?? copy.noData) +
+			(sites.some((site) => site.stability)
+				? (locale === "vi"
+						? " · Hạng trong nhóm cố định: "
+						: " · Fixed shortlist rank: ") + "500/750 m × 40/35/25, 60/20/20"
+				: ""),
+		{ size: 9, gapAfter: 3 },
+	);
+	layout.paragraph(
 		fillTemplate(copy.topCandidateScope, {
 			examined: fmtInteger(locale, top.examined),
 			valid: fmtInteger(locale, top.valid),
@@ -549,8 +620,21 @@ function drawRecommendations(
 		}),
 		{ size: 10, color: layout.palette.muted, gapAfter: 2 },
 	);
+	layout.paragraph(
+		locale === "vi"
+			? "Không có điểm: " +
+					fmtInteger(locale, top.valid - top.eligible) +
+					". Chẩn đoán có thể trùng; số bỏ qua do khoảng cách tính sau khi chấm."
+			: "Unscored: " +
+					fmtInteger(locale, top.valid - top.eligible) +
+					". Diagnostics can overlap; spacing exclusions follow scoring.",
+		{ size: 9 },
+	);
 	const rejections = Object.entries(top.rejected)
-		.filter(([, count]) => typeof count === "number" && count > 0)
+		.filter(
+			([key, count]) =>
+				!key.startsWith("reason:") && !key.startsWith("axis:") && count > 0,
+		)
 		.sort(([left], [right]) => left.localeCompare(right));
 	if (rejections.length > 0) {
 		layout.paragraph(
@@ -594,16 +678,18 @@ function drawRecommendations(
 		copy.colRank,
 		copy.colSite,
 		copy.colWard,
-		copy.colCoords,
+		locale === "vi"
+			? "Tọa độ (Vĩ độ, kinh độ)"
+			: "Coordinates (latitude, longitude)",
 		copy.colScore,
 		copy.colCaveat,
 	];
-	const widths = [38, 110, 75, 100, 50, 137];
+	const widths = [32, 102, 70, 114, 55, 137];
 	const rows = sites.map((site, index) => {
 		const result = site.result;
 		const coords =
 			Number.isFinite(site.lon) && Number.isFinite(site.lat)
-				? `${site.lat.toFixed(5)}, ${site.lon.toFixed(5)}`
+				? `${site.lat.toFixed(6)}, ${site.lon.toFixed(6)}`
 				: "—";
 		const scoreRaw = result.scoreRaw ?? result.score;
 		const score =
@@ -1102,7 +1188,71 @@ function formatEvidenceStatusLabel(
 			scenario: "Scenario",
 		},
 	};
-	return labels[locale][status] ?? (status || "—");
+	return (
+		labels[locale][status] ??
+		(status ? (locale === "vi" ? "Cần rà soát" : "Needs review") : "—")
+	);
+}
+
+function evidenceGroupLabel(group: string, locale: "vi" | "en"): string {
+	const labels = {
+		vi: {
+			territory_population: "Địa bàn và dân số",
+			demand: "Địa bàn và dân số",
+			competitor_price: "Đối thủ và giá",
+			site_operations: "Mặt bằng và vận hành",
+			customer: "Khách hàng",
+		},
+		en: {
+			territory_population: "Territory and population",
+			demand: "Territory and population",
+			competitor_price: "Competitors and prices",
+			site_operations: "Site and operations",
+			customer: "Customers",
+		},
+	};
+	return (
+		labels[locale][group as keyof (typeof labels)["vi"]] ??
+		(locale === "vi" ? "Khác" : "Other")
+	);
+}
+
+function reasonCodeLabel(code: string, locale: "vi" | "en"): string {
+	const labels = {
+		vi: {
+			verified_demand: "Đã xác minh nhu cầu",
+			capacity_below_break_even: "Công suất thấp hơn điểm hòa vốn",
+			missing_required_data: "Thiếu dữ liệu bắt buộc",
+			invalid_scenario: "Kịch bản không hợp lệ",
+			nonpositive_contribution: "Biên đóng góp không dương",
+			access_constraint: "Hạn chế tiếp cận",
+			missing_capacity_or_confirmed_rent:
+				"Thiếu công suất hoặc giá thuê đã xác nhận",
+			operational_evidence_missing: "Thiếu bằng chứng vận hành",
+			checks_passed: "Đã đạt các bước kiểm tra",
+			demand_below_break_even: "Nhu cầu thấp hơn điểm hòa vốn",
+			thin_sample: "Mẫu mỏng",
+			top5_candidate: "Mốc thuộc danh sách Top 5",
+		},
+		en: {
+			verified_demand: "Demand verified",
+			capacity_below_break_even: "Capacity below break-even",
+			missing_required_data: "Required data missing",
+			invalid_scenario: "Invalid scenario",
+			nonpositive_contribution: "Non-positive contribution margin",
+			access_constraint: "Access constraint",
+			missing_capacity_or_confirmed_rent: "Capacity or confirmed rent missing",
+			operational_evidence_missing: "Operational evidence missing",
+			checks_passed: "Checks passed",
+			demand_below_break_even: "Demand below break-even",
+			thin_sample: "Thin sample",
+			top5_candidate: "Top 5 candidate",
+		},
+	};
+	return (
+		labels[locale][code as keyof (typeof labels)["vi"]] ??
+		(locale === "vi" ? "Cần rà soát" : "Needs review")
+	);
 }
 
 function drawResearchAppendix(
@@ -1111,9 +1261,17 @@ function drawResearchAppendix(
 	copy: ReportCopy,
 	dateText: string,
 ): void {
-	const addon = snapshot.researchAddon;
-	if (!addon) return;
+	if (!snapshot.researchAddon) return;
+	const addon =
+		!snapshot.includeFinance && snapshot.researchAddon.financeIncluded
+			? scrubResearchAddonFinance(snapshot.researchAddon, false)
+			: snapshot.researchAddon;
 	const locale = snapshot.locale;
+	const siteRef = (id: string) =>
+		snapshot.analysis.sites.find(
+			({ coords }) =>
+				id === [coords.lon.toFixed(6), coords.lat.toFixed(6)].join(","),
+		)?.letter ?? id;
 	const yesNo = (flag: boolean) => (flag ? copy.yes : copy.no);
 	const shortlistLabel = (action: string | null | undefined) => {
 		if (!action) return "—";
@@ -1145,7 +1303,7 @@ function drawResearchAppendix(
 		});
 	} else {
 		const evidenceHeaders = [...copy.researchEvidenceCols];
-		const evidenceWidths = [74, 62, 118, 92, 64, 100];
+		const evidenceWidths = [32, 76, 110, 102, 75, 115];
 		const evidenceRows = addon.evidenceTable.map((row) => {
 			const formattedVal =
 				row.value === null || row.value === undefined
@@ -1154,17 +1312,28 @@ function drawResearchAppendix(
 						? `${fmtNumber(locale, row.value, 2)}${row.unit ? ` ${row.unit}` : ""}`
 						: `${row.value}${row.unit ? ` ${row.unit}` : ""}`;
 			return [
-				row.siteId || "—",
-				row.group || "—",
-				row.label || "—",
+				row.siteId === "scope"
+					? locale === "vi"
+						? "TP Huế"
+						: "City"
+					: siteRef(row.siteId) || "—",
+				evidenceGroupLabel(row.group, locale),
+				[
+					row.label,
+					row.spatialScope,
+					row.period === row.sourceDate ? null : row.period,
+				]
+					.filter(Boolean)
+					.join(" · ") || "—",
 				row.status === "thin_sample"
-					? formatEvidenceStatusLabel(row.status, locale) + " · " + formattedVal
+					? `${formatEvidenceStatusLabel(row.status, locale)} · ${formattedVal}`
 					: formattedVal,
 				formatEvidenceStatusLabel(row.status, locale),
 				[
 					row.source,
 					row.sourceDate,
-					row.sampleSize == null ? null : "n=" + row.sampleSize,
+					row.sampleSize == null ? null : `n=${row.sampleSize}`,
+					row.caveat,
 				]
 					.filter(Boolean)
 					.join(" · ") || "—",
@@ -1204,16 +1373,14 @@ function drawResearchAppendix(
 		const decisionHeaders = [...copy.researchDecisionCols];
 		const decisionWidths = [86, 44, 58, 172, 150];
 		const decisionRows = addon.candidateDecisions.map((candidate) => {
-			const siteDisplay = candidate.label
-				? `${candidate.siteId} · ${candidate.label}`
-				: candidate.siteId;
+			const siteDisplay = candidate.label ? candidate.label : candidate.siteId;
 			const rankDisplay =
 				candidate.geographicRank === null
 					? "—"
 					: `#${candidate.geographicRank}`;
 			const reasons =
 				candidate.reasonCodes.length > 0
-					? ` [${candidate.reasonCodes.join(", ")}]`
+					? ` [${candidate.reasonCodes.map((code) => reasonCodeLabel(code, locale)).join(", ")}]`
 					: "";
 			return [
 				siteDisplay,
@@ -1303,9 +1470,7 @@ function drawResearchAppendix(
 			const diffHeaders = [...copy.researchDiffCols];
 			const diffWidths = [86, 86, 98, 240];
 			const diffRows = diff.siteDiffs.map((item) => {
-				const siteLabel = item.label
-					? `${item.siteId} · ${item.label}`
-					: item.siteId;
+				const siteLabel = item.label ? item.label : item.siteId;
 				const gisPair = `${item.gisScoreBefore === null ? "—" : fmtNumber(locale, item.gisScoreBefore, 1)} -> ${item.gisScoreAfter === null ? "—" : fmtNumber(locale, item.gisScoreAfter, 1)}`;
 				const slPair = `${shortlistLabel(item.shortlistBefore)} -> ${shortlistLabel(item.shortlistAfter)}`;
 				const recPair = `${item.recommendationBefore ?? "—"} -> ${item.recommendationAfter ?? "—"}`;
@@ -1330,7 +1495,7 @@ function drawResearchAppendix(
 		const outcomeHeaders = [...copy.researchOutcomeCols];
 		const outcomeWidths = [110, 90, 68, 242];
 		const outcomeRows = outcome.items.map((item) => [
-			`${item.siteId} (${item.period})`,
+			`${siteRef(item.siteId)} (${item.period})`,
 			copy.researchOutcomeStatuses[item.status] ?? item.status,
 			yesNo(item.zeroOrderRecorded),
 			item.assumptionsToReview.length > 0
@@ -1353,6 +1518,10 @@ function drawResearchAppendix(
 			layout.ensure(80);
 			layout.paragraph(f.label, { size: 10, bold: true });
 			layout.definitionList([
+				[
+					locale === "vi" ? "Giá áp dụng (đ/đơn)" : "Applied price (VND/order)",
+					fmtVnd(locale, f.priceVnd),
+				],
 				[copy.researchFinanceRent, fmtVnd(locale, f.monthlyRentVnd)],
 				[copy.researchFinanceFixed, fmtVnd(locale, f.fixedCostVnd)],
 				[
@@ -1456,7 +1625,10 @@ function drawConclusion(
 		[copy.fieldWeights, weightsValue(snapshot, copy, locale)],
 		[copy.fieldDataset, analysis.dataVersion || copy.noData],
 		[copy.fieldFormula, analysis.formulaVersion || copy.noData],
-		[copy.fieldReference, analysis.referenceUnit || copy.noData],
+		[
+			copy.fieldReference,
+			referenceLabel(analysis.referenceUnit, locale, copy.noData),
+		],
 		[copy.fieldTerm, analysis.competitorTermLabel?.[locale] ?? copy.noData],
 	]);
 	layout.heading(copy.methodFormulaTitle, 3);
@@ -1476,7 +1648,7 @@ function drawConclusion(
 	layout.paragraph(
 		fillTemplate(copy.sampleNote, {
 			size: fmtInteger(locale, analysis.referenceSize),
-			unit: analysis.referenceUnit || copy.noData,
+			unit: referenceLabel(analysis.referenceUnit, locale, copy.noData),
 		}),
 		{ size: 10, color: layout.palette.muted, gapAfter: 2 },
 	);
@@ -1506,7 +1678,10 @@ function drawConclusion(
 			}),
 		);
 		const rejections = Object.entries(top.rejected)
-			.filter(([, count]) => typeof count === "number" && count > 0)
+			.filter(
+				([key, count]) =>
+					!key.startsWith("reason:") && !key.startsWith("axis:") && count > 0,
+			)
 			.sort(([left], [right]) => left.localeCompare(right));
 		if (rejections.length > 0) {
 			limitItems.push(

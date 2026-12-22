@@ -1,5 +1,10 @@
 "use client";
 
+import {
+	type DecisionDerivation,
+	type DecisionPhase,
+	deriveDecisionState,
+} from "./decision-state";
 import type { EvaluationResult } from "./evaluation";
 import type {
 	EvidenceGroupKey,
@@ -62,9 +67,21 @@ export type ExecutiveSummaryDeepLink = {
 	evidenceRef?: SummaryEvidenceRef;
 };
 
+export type ExecutiveDecisionStatus =
+	| "prioritize_survey"
+	| "defer_both"
+	| "defer_all"
+	| "blocked_missing_layer"
+	| "select_site"
+	| "single_site"
+	| "invalid_weights"
+	| "uncomparable"
+	| "tie"
+	| "verified_sufficient";
+
 export type ExecutiveSummary = {
 	primaryAction: string;
-	decisionStatus: "prioritize_survey" | "defer_both" | "blocked_missing_layer";
+	decisionStatus: ExecutiveDecisionStatus;
 	/** GIS alone never authorizes declaring a site ready to rent. */
 	canDeclareRentReady: false;
 	topReasons: ExecutiveSummaryReason[];
@@ -88,6 +105,16 @@ export type ExecutiveSummaryInput = {
 	brief?: ResearchBrief | null;
 	siteEvidence?: EvidenceSiteSummary | null;
 	siteEvaluations?: readonly EvaluationResult[];
+	/** Explicit count when evaluations are absent (0/1/2/3 states). */
+	siteCount?: number;
+	roadsLoaded?: boolean;
+	poisLoaded?: boolean;
+	loading?: boolean;
+	weightsValid?: boolean;
+	verdictState?: string | null;
+	missingAxes?: readonly string[];
+	industry?: string | null;
+	radiusKm?: number | null;
 	topLeaderName?: string | null;
 	comparisonIncluded?: boolean;
 	observedPriceRangeVnd?: {
@@ -109,6 +136,10 @@ export type ExecutiveSummaryCardProps = ExecutiveSummaryInput & {
 };
 
 /* ----------------------------------------------------------------- helpers */
+
+function withoutTrailingPeriod(value: string): string {
+	return value.replace(/\.+\s*$/, "");
+}
 
 function formatNumber(value: number, locale: Locale): string {
 	return new Intl.NumberFormat(locale === "vi" ? "vi-VN" : "en-US").format(
@@ -179,7 +210,13 @@ export function resolveDeferBothReason(
 	locale: Locale,
 	hideAmounts = false,
 ): { isDeferBoth: boolean; headline: string; detail: string } | null {
-	if (!siteEvaluations || siteEvaluations.length === 0) return null;
+	if (!siteEvaluations || siteEvaluations.length < 2) return null;
+	const derived = deriveDecisionState({
+		locale,
+		siteCount: siteEvaluations.length,
+		siteEvaluations,
+	});
+	if (derived.phase !== "defer_all") return null;
 	const allDeferred = siteEvaluations.every(
 		(ev) =>
 			ev.feasibilityStatus === "deferred_capacity" ||
@@ -260,11 +297,159 @@ export function resolveDeferBothReason(
 	};
 }
 
+export function deriveSummaryDecision(
+	input: ExecutiveSummaryInput,
+): DecisionDerivation {
+	const evaluations = input.siteEvaluations ?? [];
+	const siteCount =
+		input.siteCount ??
+		(evaluations.length > 0 ? evaluations.length : input.siteEvidence ? 1 : 0);
+	return deriveDecisionState({
+		locale: input.locale,
+		siteCount,
+		siteEvaluations: input.publicReport
+			? evaluations.map((evaluation) =>
+					evaluation.feasibilityStatus === "deferred_capacity"
+						? {
+								...evaluation,
+								capacityOrdersPerDay: null,
+								breakEvenOrdersPerDay: null,
+							}
+						: evaluation,
+				)
+			: evaluations,
+		roadsLoaded: input.roadsLoaded,
+		poisLoaded: input.poisLoaded,
+		loading: input.loading,
+		weightsValid: input.weightsValid,
+		verdictState: input.verdictState,
+		canDeclareLeader: input.siteEvidence?.canDeclareLeader,
+		hasSiteEvidence: Boolean(input.siteEvidence),
+		missingAxes: input.missingAxes,
+		scopeKey: input.datasetVersion ?? null,
+		industry: input.industry ?? null,
+		radiusKm: input.radiusKm ?? null,
+	});
+}
+
+function evaluationLabel(
+	evaluation: Pick<EvaluationResult, "siteId" | "label">,
+): string {
+	return (evaluation.label ?? evaluation.siteId).trim() || evaluation.siteId;
+}
+
+function verifiedDecisionParts(
+	input: ExecutiveSummaryInput,
+	decision: DecisionDerivation,
+): {
+	selected: string[];
+	rejected: string[];
+	risks: string;
+	assumptions: string;
+	nextStep: string;
+	reconsider: string;
+} {
+	const vi = input.locale === "vi";
+	const evaluations = input.siteEvaluations ?? [];
+	const labelById = new Map(
+		evaluations.map((evaluation) => [
+			evaluation.siteId,
+			evaluationLabel(evaluation),
+		]),
+	);
+	const conditionBySite = new Map(
+		decision.conditions.map((condition) => [
+			condition.siteId,
+			withoutTrailingPeriod(condition.condition),
+		]),
+	);
+	const selected = decision.selectedSiteIds.map(
+		(siteId) => labelById.get(siteId) ?? siteId,
+	);
+	const rejected = decision.rejectedSiteIds.map((siteId) => {
+		const label = labelById.get(siteId) ?? siteId;
+		const condition = conditionBySite.get(siteId);
+		return condition ? `${label} (${condition})` : label;
+	});
+	return {
+		selected,
+		rejected,
+		risks:
+			input.siteEvidence?.topLimitation ??
+			(vi
+				? "Mẫu mỏng hoặc dữ liệu chưa xác minh cần theo dõi thêm."
+				: "Thin sample or unverified data still needs monitoring."),
+		assumptions: vi
+			? "Theo kịch bản giá bán, giá thuê, chi phí và công suất đã nhập."
+			: "Entered price, rent, cost and capacity scenario.",
+		nextStep:
+			input.siteEvidence?.nextAction ??
+			(vi
+				? "Khảo sát thực địa và xác minh hợp đồng trước khi quyết định."
+				: "Field-survey and verify lease terms before deciding."),
+		reconsider: input.brief?.switchCondition.trim()
+			? input.brief.switchCondition.trim()
+			: vi
+				? "Đối thủ mới, giá thuê tăng hoặc kết quả khảo sát khác giả định."
+				: "New competitor, higher rent, or survey results differing from assumptions.",
+	};
+}
+
+function phaseDecisionStatus(
+	phase: DecisionPhase,
+	siteCount: number,
+): ExecutiveSummary["decisionStatus"] {
+	switch (phase) {
+		case "empty":
+			return "select_site";
+		case "single":
+			return "single_site";
+		case "missing_layers":
+			return "blocked_missing_layer";
+		case "invalid_weights":
+			return "invalid_weights";
+		case "uncomparable":
+			return "uncomparable";
+		case "tie":
+			return "tie";
+		case "prioritize_survey":
+			return "prioritize_survey";
+		case "defer_all":
+			return siteCount === 2 ? "defer_both" : "defer_all";
+		case "verified_sufficient":
+			return "verified_sufficient";
+	}
+}
+
 /* ----------------------------------------------------------- pure builders */
 
+// Evidence prose can contain private scenario values even without numeric rows.
+function summaryInput(input: ExecutiveSummaryInput): ExecutiveSummaryInput {
+	if (!input.publicReport) return input;
+	const { siteEvidence, brief } = input;
+	return {
+		...input,
+		brief: brief ? { ...brief, switchCondition: "" } : brief,
+		siteEvidence: siteEvidence
+			? {
+					...siteEvidence,
+					headline: "",
+					topLimitation:
+						input.locale === "vi"
+							? "Kiểm tra điều kiện vận hành tại chỗ."
+							: "Check operating constraints on site.",
+					nextAction:
+						input.locale === "vi"
+							? "Xác minh tại thực địa."
+							: "Verify on site.",
+				}
+			: siteEvidence,
+	};
+}
 export function buildSixQuestions(
-	input: ExecutiveSummaryInput,
+	source: ExecutiveSummaryInput,
 ): SixQuestionItem[] {
+	const input = summaryInput(source);
 	const {
 		locale,
 		brief,
@@ -278,103 +463,197 @@ export function buildSixQuestions(
 	const titles = questionTitles(locale);
 	const siteId = siteEvidence?.siteId ?? "";
 	const siteName = formatSiteName(siteEvidence);
-	const deferBoth = resolveDeferBothReason(
-		siteEvaluations,
-		locale,
-		input.publicReport,
-	);
-
-	const constrained = siteEvaluations?.find(
-		(e) =>
-			e.siteId === siteId &&
-			(e.feasibilityStatus === "deferred_capacity" ||
-				e.feasibilityStatus === "deferred_constraint"),
-	);
+	const decision = deriveSummaryDecision(input);
+	const deferBoth =
+		decision.phase === "defer_all"
+			? resolveDeferBothReason(siteEvaluations, locale, input.publicReport)
+			: null;
 	// 1. Where first & why (separates GIS rank from feasibility; never rent-ready from GIS alone)
 	const stabilityRow = findRow(siteEvidence, "op_matrix_stability");
-	const hasRequiredLayers = siteEvidence
-		? siteEvidence.canDeclareLeader
-		: false;
-	const q1: SixQuestionItem = deferBoth
-		? {
-				key: "where_first",
-				number: 1,
-				question: titles.where_first,
-				answer: deferBoth.headline,
-				detail: deferBoth.detail,
-				status: "blocked",
-				targetTab: "fieldwork",
-				evidenceRef: siteEvidence
-					? {
-							siteId,
-							group: "site_operations",
-							code: "op_capacity",
-						}
-					: undefined,
-			}
-		: constrained
-			? {
-					key: "where_first",
-					number: 1,
-					question: titles.where_first,
-					answer: vi
-						? `${siteName}: tạm hoãn theo kịch bản. Chỉ khảo sát để xác minh ràng buộc trước khi xem xét lại.`
-						: `${siteName}: defer under this scenario. Survey to verify constraints before reconsidering.`,
-					status: "blocked",
-					targetTab: "fieldwork",
-				}
-			: !siteEvidence
+	const evaluations = siteEvaluations ?? [];
+	const singleEvaluation = evaluations[0];
+	const singleLabel =
+		siteName || (singleEvaluation ? evaluationLabel(singleEvaluation) : "");
+	const missingLayersText = decision.missingLayers.join(", ");
+	const conditionSummary = decision.conditions
+		.map(
+			(condition) =>
+				`${condition.label}: ${withoutTrailingPeriod(condition.condition)}`,
+		)
+		.join(" · ");
+	const orderText = (
+		decision.surveyOrder.length > 0
+			? decision.surveyOrder
+			: siteName
+				? [siteName]
+				: []
+	).join(" → ");
+	const verifiedParts =
+		decision.phase === "verified_sufficient"
+			? verifiedDecisionParts(input, decision)
+			: null;
+
+	let q1: SixQuestionItem;
+	if (decision.phase === "empty") {
+		q1 = {
+			key: "where_first",
+			number: 1,
+			question: titles.where_first,
+			answer: vi
+				? "Chưa chọn điểm A hoặc B — hãy chọn điểm A hoặc nạp cặp A/B mẫu để bắt đầu so sánh."
+				: "No site A or B selected — choose site A or load the sample A/B pair to start comparing.",
+			detail:
+				comparisonIncluded === false && topLeaderName
+					? vi
+						? `Top 5 #1 (${topLeaderName}) chỉ là sàng lọc GIS, chưa đủ điều kiện chốt thuê mặt bằng.`
+						: `Top 5 #1 (${topLeaderName}) is GIS screening only, not ready to sign a lease.`
+					: vi
+						? "Chưa có kết luận nào khi chưa có điểm."
+						: "No conclusion is drawn without a selected site.",
+			status: "missing",
+			targetTab: "compare",
+		};
+	} else if (decision.phase === "single") {
+		const singleCondition = decision.conditions[0]
+			? withoutTrailingPeriod(decision.conditions[0].condition)
+			: null;
+		q1 = {
+			key: "where_first",
+			number: 1,
+			question: titles.where_first,
+			answer: vi
+				? `Đánh giá riêng điểm ${singleLabel || "A"}${singleCondition ? `: ${singleCondition}` : "."} Gợi ý thêm điểm B để so sánh — chưa tuyên bố thắng và chưa xếp hạng đôi.`
+				: `Evaluate site ${singleLabel || "A"} on its own${singleCondition ? `: ${singleCondition}` : "."} Add site B to compare — no winner is declared and no two-site ranking yet.`,
+			status: "partial",
+			targetTab:
+				singleEvaluation?.feasibilityStatus === "shortlisted"
+					? "compare"
+					: "fieldwork",
+			evidenceRef: siteEvidence
+				? { siteId, group: "site_operations", code: "op_matrix_stability" }
+				: undefined,
+		};
+	} else if (decision.phase === "defer_all" && deferBoth) {
+		q1 = {
+			key: "where_first",
+			number: 1,
+			question: titles.where_first,
+			answer: deferBoth.headline,
+			detail: deferBoth.detail,
+			status: "blocked",
+			targetTab: "fieldwork",
+			evidenceRef: siteEvidence
+				? { siteId, group: "site_operations", code: "op_capacity" }
+				: undefined,
+		};
+	} else if (decision.phase === "missing_layers") {
+		q1 = {
+			key: "where_first",
+			number: 1,
+			question: titles.where_first,
+			answer: vi
+				? `Thiếu lớp dữ liệu bắt buộc${missingLayersText ? ` (${missingLayersText})` : ""}. Tải hoặc thử lại lớp còn thiếu trước khi xếp hạng — không coi thiếu là 0.`
+				: `Missing required layers${missingLayersText ? ` (${missingLayersText})` : ""}. Load or retry missing layers before ranking — never treat missing as zero.`,
+			detail:
+				siteEvidence?.topLimitation ??
+				(vi
+					? "Lớp đường/POI chưa sẵn sàng nên chưa tính điểm tổng hợp."
+					: "Road/POI layers are not ready, so composite scores are withheld."),
+			status: "blocked",
+			targetTab: "compare",
+			evidenceRef: siteEvidence
 				? {
-						key: "where_first",
-						number: 1,
-						question: titles.where_first,
-						answer:
-							comparisonIncluded === false && topLeaderName
-								? vi
-									? `Top 5 #1 (${topLeaderName}) chỉ là sàng lọc GIS, chưa đủ điều kiện chốt thuê mặt bằng.`
-									: `Top 5 #1 (${topLeaderName}) is GIS screening only, not ready to sign a lease.`
-								: vi
-									? "Chưa chọn điểm đặt mốc để ưu tiên khảo sát. Điểm GIS chưa đủ để kết luận nên thuê."
-									: "No pin selected for survey prioritization. GIS scores alone never confirm lease readiness.",
-						status: "missing",
-						targetTab: "compare",
+						siteId,
+						group: "site_operations",
+						code: "op_matrix_stability",
 					}
-				: !hasRequiredLayers
-					? {
-							key: "where_first",
-							number: 1,
-							question: titles.where_first,
-							answer: vi
-								? `${siteName}: chưa đủ lớp dữ liệu bắt buộc để xếp hạng hoặc chọn đi khảo sát trước.`
-								: `${siteName}: missing required map layers to rank or prioritize fieldwork.`,
-							detail: siteEvidence.topLimitation,
-							status: "blocked",
-							targetTab: "compare",
-							evidenceRef: {
-								siteId,
-								group: "site_operations",
-								code: "op_matrix_stability",
-							},
-						}
-					: {
-							key: "where_first",
-							number: 1,
-							question: titles.where_first,
-							answer: vi
-								? `Ưu tiên khảo sát thực địa ${siteName} trước — chỉ là sàng lọc GIS, chưa đủ điều kiện chốt thuê mặt bằng.`
-								: `Prioritize fieldwork at ${siteName} first — GIS screening only, not ready to sign a lease.`,
-							detail:
-								typeof stabilityRow?.value === "string"
-									? stabilityRow.value
-									: siteEvidence.headline,
-							status: "partial",
-							targetTab: "compare",
-							evidenceRef: {
-								siteId,
-								group: "site_operations",
-								code: "op_matrix_stability",
-							},
-						};
+				: undefined,
+		};
+	} else if (decision.phase === "invalid_weights") {
+		q1 = {
+			key: "where_first",
+			number: 1,
+			question: titles.where_first,
+			answer: vi
+				? "Bộ trọng số không hợp lệ — chỉnh ba trọng số không âm, tổng 100% trước khi xếp hạng."
+				: "Weights are invalid — set three non-negative weights summing to 100% before ranking.",
+			status: "blocked",
+			targetTab: "compare",
+		};
+	} else if (decision.phase === "uncomparable") {
+		q1 = {
+			key: "where_first",
+			number: 1,
+			question: titles.where_first,
+			answer: vi
+				? "Chưa đủ hai điểm hợp lệ để xếp hạng — kiểm tra lớp dữ liệu và đầu vào từng điểm, không coi thiếu là 0."
+				: "Fewer than two valid scored sites to rank — check each site's layers and inputs; never treat missing as zero.",
+			detail: siteEvidence?.topLimitation,
+			status: "blocked",
+			targetTab: "compare",
+		};
+	} else if (decision.phase === "tie") {
+		q1 = {
+			key: "where_first",
+			number: 1,
+			question: titles.where_first,
+			answer: vi
+				? "Các điểm đang đồng hạng ở cấu hình hiện tại — đổi trọng số, bán kính hoặc khảo sát thực địa trước khi quyết định."
+				: "Sites are tied under the current setup — change weights/radius or field-survey before deciding.",
+			status: "partial",
+			targetTab: "compare",
+		};
+	} else if (decision.phase === "verified_sufficient" && verifiedParts) {
+		q1 = {
+			key: "where_first",
+			number: 1,
+			question: titles.where_first,
+			answer: vi
+				? `Đã kiểm chứng đủ theo quy tắc hiện hành. Chọn: ${verifiedParts.selected.join(", ") || "—"}; loại: ${verifiedParts.rejected.join(", ") || "không"}. Rủi ro: ${verifiedParts.risks} Giả định: ${verifiedParts.assumptions} Bước tiếp theo: ${verifiedParts.nextStep} Điều kiện xem xét lại: ${verifiedParts.reconsider}`
+				: `Verified under the current rules. Selected: ${verifiedParts.selected.join(", ") || "—"}; rejected: ${verifiedParts.rejected.join(", ") || "none"}. Risks: ${verifiedParts.risks} Assumptions: ${verifiedParts.assumptions} Next step: ${verifiedParts.nextStep} Reconsider when: ${verifiedParts.reconsider}`,
+			detail:
+				typeof stabilityRow?.value === "string"
+					? stabilityRow.value
+					: siteEvidence?.headline,
+			status: "ok",
+			targetTab: "compare",
+			evidenceRef: siteEvidence
+				? {
+						siteId,
+						group: "site_operations",
+						code: "op_matrix_stability",
+					}
+				: undefined,
+		};
+	} else {
+		// prioritize_survey (or fallback when data is enough for GIS only)
+		q1 = {
+			key: "where_first",
+			number: 1,
+			question: titles.where_first,
+			answer:
+				decision.phase === "prioritize_survey" && conditionSummary
+					? vi
+						? `Ưu tiên khảo sát thực địa theo thứ tự ${orderText || siteName || "các điểm"} (chỉ là sàng lọc GIS, chưa đủ điều kiện chốt thuê). Điều kiện cần bổ sung: ${conditionSummary}.`
+						: `Prioritize fieldwork in this order: ${orderText || siteName || "the sites"} (GIS screening only, not ready to sign a lease). Conditions to add: ${conditionSummary}.`
+					: vi
+						? `Ưu tiên khảo sát thực địa ${orderText || siteName || "các điểm"} trước — chỉ là sàng lọc GIS, chưa đủ điều kiện chốt thuê mặt bằng.`
+						: `Prioritize fieldwork at ${orderText || siteName || "the sites"} first — GIS screening only, not ready to sign a lease.`,
+			detail:
+				typeof stabilityRow?.value === "string"
+					? stabilityRow.value
+					: siteEvidence?.headline,
+			status: "partial",
+			targetTab: "fieldwork",
+			evidenceRef: siteEvidence
+				? {
+						siteId,
+						group: "site_operations",
+						code: "op_matrix_stability",
+					}
+				: undefined,
+		};
+	}
 
 	// 2. Who serves (hypothesis vs surveyed segment + sample count)
 	const hypothesis = brief?.targetCustomer.description.trim() || null;
@@ -444,7 +723,9 @@ export function buildSixQuestions(
 		brief?.productSpec.servingSize.trim(),
 		brief?.productSpec.channel.trim(),
 	].filter(Boolean);
-	const expectedPrice = brief?.productSpec.expectedPriceVnd ?? null;
+	const expectedPrice = input.publicReport
+		? null
+		: (brief?.productSpec.expectedPriceVnd ?? null);
 	const applied = siteId && brief ? resolveSiteScenario(brief, siteId) : null;
 	const obsPriceRow = findRow(siteEvidence, "price_observed");
 	const obsPrice =
@@ -732,6 +1013,33 @@ export function buildSixQuestions(
 			siteId: siteId || undefined,
 		});
 	}
+	if (
+		decision.phase === "prioritize_survey" ||
+		decision.phase === "verified_sufficient"
+	) {
+		for (const condition of decision.conditions) {
+			if (
+				triggers.some(
+					(trigger) =>
+						trigger.siteId === condition.siteId &&
+						trigger.threshold.includes(condition.condition),
+				)
+			)
+				continue;
+			triggers.push({
+				metric: vi
+					? `Điều kiện cho ${condition.label}`
+					: `Condition for ${condition.label}`,
+				threshold: condition.condition,
+				nextAction: vi
+					? "Bổ sung và xác minh tại thực địa."
+					: "Add and verify in the field.",
+				targetTab: "fieldwork",
+				evidenceGroup: "site_operations",
+				siteId: condition.siteId,
+			});
+		}
+	}
 	if (triggers.length === 0) {
 		triggers.push({
 			metric: vi ? "Điều kiện đổi quyết định" : "Decision switch condition",
@@ -766,42 +1074,118 @@ export function buildSixQuestions(
 }
 
 export function buildExecutiveSummary(
-	input: ExecutiveSummaryInput,
+	source: ExecutiveSummaryInput,
 ): ExecutiveSummary {
-	const { locale, brief, siteEvidence, exportedAt } = input;
+	const input = summaryInput(source);
+	const { locale, siteEvidence, exportedAt } = input;
 	const vi = locale === "vi";
-	const sixQuestions = buildSixQuestions(input);
+	const sixQuestions = buildSixQuestions(source);
+	const decision = deriveSummaryDecision(input);
 	const siteId = siteEvidence?.siteId ?? "";
 	const siteName = formatSiteName(siteEvidence);
+	const evaluations = input.siteEvaluations ?? [];
+	const singleEvaluation = evaluations[0];
+	const singleLabel =
+		siteName || (singleEvaluation ? evaluationLabel(singleEvaluation) : "");
 	const dataDate = pickDataDate(siteEvidence, input.dataDate);
 	const dataDateLabel =
 		dataDate ?? (vi ? "Chưa có ngày cập nhật" : "No update date");
+	const decisionStatus = phaseDecisionStatus(
+		decision.phase,
+		decision.siteCount,
+	);
+	const deferBoth =
+		decision.phase === "defer_all"
+			? resolveDeferBothReason(
+					input.siteEvaluations,
+					locale,
+					input.publicReport,
+				)
+			: null;
+	const missingLayersText = decision.missingLayers.join(", ");
+	const conditionSummary = decision.conditions
+		.map(
+			(condition) =>
+				`${condition.label}: ${withoutTrailingPeriod(condition.condition)}`,
+		)
+		.join(" · ");
+	const orderText = (
+		decision.surveyOrder.length > 0
+			? decision.surveyOrder
+			: siteName
+				? [siteName]
+				: []
+	).join(" → ");
+	const verifiedParts =
+		decision.phase === "verified_sufficient"
+			? verifiedDecisionParts(input, decision)
+			: null;
 
-	let decisionStatus: ExecutiveSummary["decisionStatus"];
 	let primaryAction: string;
-	const deferBoth = resolveDeferBothReason(input.siteEvaluations, locale);
-	if (deferBoth) {
-		decisionStatus = "defer_both";
-		primaryAction = deferBoth.headline;
-	} else if (siteEvidence && !siteEvidence.canDeclareLeader) {
-		decisionStatus = "blocked_missing_layer";
-		primaryAction = vi
-			? `Chưa đủ dữ liệu bắt buộc cho ${siteName} — nạp đủ lớp trước khi ưu tiên khảo sát.`
-			: `Missing required layers for ${siteName} — load layers before prioritizing fieldwork.`;
-	} else if (brief?.decision === "defer_both") {
-		decisionStatus = "defer_both";
-		primaryAction = vi
-			? "Tạm hoãn cả hai phương án và bổ sung dữ liệu thực địa trước khi quyết định."
-			: "Defer both options and gather field evidence before deciding.";
-	} else {
-		decisionStatus = "prioritize_survey";
-		primaryAction = siteName
-			? vi
-				? `Ưu tiên khảo sát thực địa ${siteName} trước (chưa kết luận thuê).`
-				: `Prioritize fieldwork at ${siteName} first (not lease-ready yet).`
-			: vi
-				? "Chọn mốc địa điểm để ưu tiên khảo sát thực địa (chưa kết luận thuê)."
-				: "Select a site pin to prioritize fieldwork (not lease-ready yet).";
+	switch (decision.phase) {
+		case "empty":
+			primaryAction = vi
+				? "Chưa chọn điểm so sánh. Chọn điểm A hoặc nạp cặp A/B mẫu để bắt đầu."
+				: "No comparison sites selected. Choose site A or load the sample A/B pair to start.";
+			break;
+		case "single": {
+			const singleCondition = decision.conditions[0]
+				? withoutTrailingPeriod(decision.conditions[0].condition)
+				: null;
+			primaryAction = vi
+				? `Chỉ có điểm ${singleLabel || "A"}: đánh giá riêng${singleCondition ? ` — ${singleCondition}` : ""}. Gợi ý thêm điểm B để so sánh (chưa tuyên bố thắng, chưa xếp hạng đôi).`
+				: `Only site ${singleLabel || "A"} selected: evaluate it on its own${singleCondition ? ` — ${singleCondition}` : ""}. Add site B to compare (no winner declared, no two-site ranking yet).`;
+			break;
+		}
+		case "missing_layers":
+			primaryAction = vi
+				? `Thiếu lớp dữ liệu bắt buộc${missingLayersText ? ` (${missingLayersText})` : ""} — tải hoặc thử lại lớp còn thiếu trước khi xếp hạng; không coi thiếu là 0.`
+				: `Missing required layers${missingLayersText ? ` (${missingLayersText})` : ""} — load or retry missing layers before ranking; never treat missing as zero.`;
+			break;
+		case "invalid_weights":
+			primaryAction = vi
+				? "Bộ trọng số không hợp lệ — chỉnh ba trọng số không âm, tổng 100% trước khi xếp hạng."
+				: "Weights are invalid — set three non-negative weights summing to 100% before ranking.";
+			break;
+		case "uncomparable":
+			primaryAction = vi
+				? "Chưa đủ hai điểm hợp lệ để xếp hạng — kiểm tra lớp dữ liệu và đầu vào từng điểm, không coi thiếu là 0."
+				: "Fewer than two valid scored sites to rank — check each site's layers and inputs; never treat missing as zero.";
+			break;
+		case "tie":
+			primaryAction = vi
+				? "Các điểm đang đồng hạng ở cấu hình hiện tại — đổi trọng số, bán kính hoặc khảo sát thực địa trước khi quyết định."
+				: "Sites are tied under the current setup — change weights/radius or field-survey before deciding.";
+			break;
+		case "defer_all":
+			primaryAction =
+				deferBoth?.headline ??
+				(vi
+					? "Hoãn cả hai phương án do điều kiện bắt buộc hoặc công suất chưa đạt. Xếp hạng GIS chỉ là sàng lọc, không phải khuyến nghị thuê."
+					: "Defer both options due to unmet constraints or capacity. GIS rank is screening-only, not a lease recommendation.");
+			break;
+		case "verified_sufficient":
+			primaryAction = verifiedParts
+				? vi
+					? `Đã kiểm chứng đủ theo quy tắc hiện hành. Chọn: ${verifiedParts.selected.join(", ") || "—"}; loại: ${verifiedParts.rejected.join(", ") || "không"}. Lý do chọn/loại theo quy tắc hiện hành; rủi ro: ${verifiedParts.risks} Giả định: ${verifiedParts.assumptions} Bước tiếp theo: ${verifiedParts.nextStep} Điều kiện xem xét lại: ${verifiedParts.reconsider}`
+					: `Verified under the current rules. Selected: ${verifiedParts.selected.join(", ") || "—"}; rejected: ${verifiedParts.rejected.join(", ") || "none"}. Reasons follow the current rules. Risks: ${verifiedParts.risks} Assumptions: ${verifiedParts.assumptions} Next step: ${verifiedParts.nextStep} Reconsider when: ${verifiedParts.reconsider}`
+				: vi
+					? "Đã kiểm chứng đủ theo quy tắc hiện hành."
+					: "Verified under the current rules.";
+			break;
+		case "prioritize_survey":
+			primaryAction = conditionSummary
+				? vi
+					? `Ưu tiên khảo sát thực địa theo thứ tự ${orderText || siteName || "các điểm"} (chưa kết luận thuê). Điều kiện cần bổ sung: ${conditionSummary}.`
+					: `Prioritize fieldwork in this order: ${orderText || siteName || "the sites"} (not lease-ready yet). Conditions to add: ${conditionSummary}.`
+				: siteName
+					? vi
+						? `Ưu tiên khảo sát thực địa ${siteName} trước (chưa kết luận thuê).`
+						: `Prioritize fieldwork at ${siteName} first (not lease-ready yet).`
+					: vi
+						? "Chọn mốc địa điểm để ưu tiên khảo sát thực địa (chưa kết luận thuê)."
+						: "Select a site pin to prioritize fieldwork (not lease-ready yet).";
+			break;
 	}
 
 	const topReasons: ExecutiveSummaryReason[] = [];
@@ -841,10 +1225,14 @@ export function buildExecutiveSummary(
 	}
 
 	const biggestObstacle =
-		siteEvidence?.topLimitation ??
-		(vi
-			? "Chưa có dữ liệu khảo sát thực địa và giá thuê xác nhận."
-			: "Field survey data and confirmed rent are not yet recorded.");
+		decision.phase === "empty"
+			? vi
+				? "Chưa chọn điểm A hoặc B."
+				: "No site A or B selected."
+			: (siteEvidence?.topLimitation ??
+				(vi
+					? "Chưa có dữ liệu khảo sát thực địa và giá thuê xác nhận."
+					: "Field survey data and confirmed rent are not yet recorded."));
 
 	const missingDeepLinks: ExecutiveSummaryDeepLink[] = [];
 	if (siteEvidence) {
@@ -871,14 +1259,32 @@ export function buildExecutiveSummary(
 	}
 
 	const nextStepTarget =
-		decisionStatus === "blocked_missing_layer"
+		decision.phase === "empty" || decision.phase === "single"
 			? "compare"
-			: (sixQuestions[5]?.targetTab ?? "fieldwork");
+			: decision.phase === "missing_layers"
+				? "compare"
+				: decision.phase === "verified_sufficient"
+					? "fieldwork"
+					: (sixQuestions[5]?.targetTab ?? "fieldwork");
 	const nextStepLabel =
-		siteEvidence?.nextAction ??
-		(vi
-			? "Bổ sung khảo sát khách hàng và giá thuê thực tế."
-			: "Add customer survey responses and confirmed rent.");
+		decision.phase === "empty"
+			? vi
+				? "Chọn điểm A hoặc nạp cặp A/B mẫu để bắt đầu."
+				: "Choose site A or load the sample A/B pair to start."
+			: decision.phase === "single"
+				? vi
+					? `Thêm điểm B để so sánh${siteEvidence?.nextAction ? `; ${siteEvidence.nextAction}` : "."}`
+					: `Add site B to compare${siteEvidence?.nextAction ? `; ${siteEvidence.nextAction}` : "."}`
+				: decision.phase === "missing_layers"
+					? vi
+						? "Tải hoặc thử lại lớp dữ liệu còn thiếu trước khi xếp hạng."
+						: "Load or retry missing data layers before ranking."
+					: decision.phase === "verified_sufficient" && verifiedParts
+						? verifiedParts.nextStep
+						: (siteEvidence?.nextAction ??
+							(vi
+								? "Bổ sung khảo sát khách hàng và giá thuê thực tế."
+								: "Add customer survey responses and confirmed rent."));
 
 	return {
 		primaryAction,

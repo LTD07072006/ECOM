@@ -283,7 +283,22 @@ async function hits(page: Page, selector: string) {
  * legacy `block-size: 3.25rem` + `figcaption { display: none }` pair measured
  * 54 px on the review, so the height gate alone reproduces it.
  */
-test("QA-01 · the place card shows a real media band and keeps all six actions", async ({
+test("Selection discards a failed photo without losing radius or coordinates", async ({
+	page,
+}) => {
+	await page.route("**/hue/media/huyen-khong-son-thuong.webp*", (route) =>
+		route.abort(),
+	);
+	await openHue(page, sightLink);
+	const card = page.locator(".hue-detail");
+	await expect(card.locator(".hue-coord-value").first()).toBeVisible();
+	await expect(card.locator(".hue-place-cover, .hue-art")).toHaveCount(0);
+	await expect(
+		card.locator(".hue-place-scan [aria-pressed=true]"),
+	).toContainText("5 km");
+});
+
+test("QA-01 · only credited photographs use a media band; all six actions remain", async ({
 	browser,
 }) => {
 	test.setTimeout(300_000);
@@ -317,55 +332,8 @@ test("QA-01 · the place card shows a real media band and keeps all six actions"
 				await expect(card).toContainText("SYSME", { timeout: 60_000 });
 			}
 
-			const cover = await page.evaluate(() => {
-				const figure = document.querySelector(".hue-place-cover");
-				if (!figure) return null;
-				const box = figure.getBoundingClientRect();
-				const images = [...figure.querySelectorAll("img")];
-				const caption = figure.querySelector("figcaption");
-				const captionText = (caption?.textContent ?? "").trim();
-				return {
-					height: box.height,
-					width: box.width,
-					images: images.length,
-					broken: images.filter(
-						(image) => !image.complete || image.naturalWidth === 0,
-					).length,
-					caption: captionText,
-					captionShown: Boolean(caption?.checkVisibility()),
-					captionHeight: caption?.getBoundingClientRect().height ?? 0,
-				};
-			});
-			expect(cover, `${label}: the cover is drawn`).not.toBeNull();
-			if (!cover) continue;
-
-			// A photograph fills 108 px, the sector sketch 96 px; the review's
-			// shipped figure is 54 px.
-			const floor = cover.images > 0 ? 108 : 96;
-			expect(
-				cover.height,
-				`${label}: the cover is ${cover.height.toFixed(1)} px tall with ${cover.images} image(s), floor ${floor} px`,
-			).toBeGreaterThanOrEqual(floor);
-			expect(cover.broken, `${label}: broken <img> in the cover`).toBe(0);
-			expect(
-				cover.captionShown,
-				`${label}: the caption is painted, not \`display: none\``,
-			).toBe(true);
-			expect(
-				cover.caption,
-				`${label}: the caption names what the cover is`,
-			).not.toBe("");
-			expect(
-				cover.captionHeight,
-				`${label}: the caption line has a box`,
-			).toBeGreaterThan(0);
-			// A photograph has to carry its own credit line (§2.3 tier 1).
-			if (cover.images > 0)
-				expect(
-					cover.caption,
-					`${label}: a photograph credits its source`,
-				).toMatch(/Wikimedia|Commons|Ảnh/i);
-
+			await expect(card.locator(".hue-place-cover, .hue-art")).toHaveCount(0);
+			await expect(card.locator(".hue-coord-value").first()).toBeVisible();
 			// The six quick actions stay inside the card and stay clickable: the
 			// pinned head is what makes that true after the cover grows.
 			const actions = await page.evaluate(() => {
@@ -415,6 +383,10 @@ test("QA-01 · the place card shows a real media band and keeps all six actions"
 			sightCover?.height ?? 0,
 			"a published sight keeps a photograph band",
 		).toBeGreaterThanOrEqual(108);
+		await expect(card.locator(".hue-place-cover figcaption")).toBeVisible();
+		await expect(card.locator(".hue-place-cover figcaption")).toContainText(
+			/Wikimedia|Commons|Ảnh/i,
+		);
 		await expectClean(guard);
 	} finally {
 		await context.close();
@@ -484,6 +456,7 @@ test("QA-02 · a new company drops the old scan, and the directions dock opens a
 
 		// Reproduce the review's scroll: the card is read to its end before the
 		// directions action is pressed from the pinned action row.
+		await card.locator(".hue-place-more summary").first().click();
 		const moved = await scrollCardToEnd(page);
 		expect(
 			moved,

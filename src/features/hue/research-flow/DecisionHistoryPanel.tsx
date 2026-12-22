@@ -158,8 +158,6 @@ export function DecisionHistoryPanel({
 		const snapshot = createDecisionSnapshot({
 			...content,
 			savedAt: new Date(now).toISOString(),
-			deferAll:
-				candidates.length > 0 && shortlistCounts.defer === candidates.length,
 			newEvidenceNote: note.trim() || null,
 			idempotencyKey,
 			consent,
@@ -290,7 +288,7 @@ export function DecisionHistoryPanel({
 								? `Shortlist: ${shortlistCounts.keep} keep · ${shortlistCounts.defer} defer · ${shortlistCounts.reject} reject`
 								: `Danh sách rút gọn: ${shortlistCounts.keep} giữ · ${shortlistCounts.defer} hoãn · ${shortlistCounts.reject} loại`}
 						</span>
-						{onDeferAll && (
+						{candidates.length >= 2 && onDeferAll && (
 							<button type="button" onClick={onDeferAll}>
 								{en ? "Defer all" : "Hoãn tất cả"}
 							</button>
@@ -701,6 +699,13 @@ export function HistoryDiff({
 													{en ? "Counts" : "Lần đếm"}: {a.traffic.count} →{" "}
 													{b.traffic.count}
 												</div>
+												{(a.traffic.date || b.traffic.date) && (
+													<div>
+														{en ? "Last count" : "Ca cuối"}:{" "}
+														{a.traffic.date ?? "—"} {a.traffic.window} →{" "}
+														{b.traffic.date ?? "—"} {b.traffic.window}
+													</div>
+												)}
 												<div>
 													{en ? "Shops" : "Quán đã kiểm tra"}: {a.checkedShops}{" "}
 													→ {b.checkedShops}

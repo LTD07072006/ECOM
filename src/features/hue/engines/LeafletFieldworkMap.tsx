@@ -119,6 +119,7 @@ const copy = {
 		gpsTooltip: "Vị trí GPS trực tiếp",
 		poiFilterGroup: "Lọc điểm POI hiển thị",
 		poiCorridor: "Quanh tuyến",
+		poiFocus: "Tập trung điểm",
 		poiAll: "Tất cả",
 		poiHidden: "Ẩn POI",
 		poiClusterTooltip: (count: number) => `${count} POI — bấm để phóng to`,
@@ -159,6 +160,7 @@ const copy = {
 		gpsTooltip: "Live GPS location",
 		poiFilterGroup: "Filter displayed POIs",
 		poiCorridor: "Near corridor",
+		poiFocus: "Focus point",
 		poiAll: "All",
 		poiHidden: "Hide POIs",
 		poiClusterTooltip: (count: number) => `${count} POIs — click to zoom in`,
@@ -554,7 +556,7 @@ export function LeafletFieldworkMap({
 	const [poiFilterOverride, setPoiFilterOverride] =
 		useState<PoiFilterMode | null>(null);
 	const effectivePoiFilter: PoiFilterMode =
-		poiFilterOverride ?? (corridor || route ? "corridor" : "all");
+		poiFilterOverride ?? (corridor || route ? "corridor" : "focus");
 	const cameraRef = useRef<FieldworkMapCamera | null>(null);
 	const weMapControlRef = useRef<FieldworkMapControl | null>(null);
 	const engineRef = useRef<FieldworkMapEngine>(engine);
@@ -1634,6 +1636,13 @@ export function LeafletFieldworkMap({
 						onClick={() => setPoiFilterOverride("corridor")}
 					>
 						{t.poiCorridor}
+					</button>
+					<button
+						type="button"
+						aria-pressed={effectivePoiFilter === "focus"}
+						onClick={() => setPoiFilterOverride("focus")}
+					>
+						{t.poiFocus}
 					</button>
 					<button
 						type="button"

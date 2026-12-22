@@ -6,7 +6,7 @@
 
 import { type Coordinates, coordinatesOf, pointProperties } from "../points";
 
-export type PoiFilterMode = "corridor" | "all" | "hidden";
+export type PoiFilterMode = "corridor" | "focus" | "all" | "hidden";
 
 export const DEFAULT_POI_CORRIDOR_RADIUS_KM = 0.3;
 export const DEFAULT_POI_CLUSTER_CELL_PX = 44;
@@ -170,6 +170,7 @@ export type FilterFieldworkPoisInput = {
  * alters analytics denominators).
  * - `"hidden"`: returns `[]`.
  * - `"all"`: returns a shallow copy of all entries.
+ * - `"focus"`: keeps POIs within `radiusKm` of `pin`, plus the selected POI.
  * - `"corridor"`: keeps POIs within `radiusKm` of any corridor/route segment or
  *   `pin`, and always keeps the currently selected POI.
  */
@@ -184,8 +185,9 @@ export function filterFieldworkPois({
 	if (mode === "hidden") return [];
 	if (mode === "all") return [...entries];
 
-	const hasAnchors = segments.length > 0 || pin !== null;
-	if (!hasAnchors) return [...entries];
+	const hasAnchors =
+		mode === "focus" ? pin !== null : segments.length > 0 || pin !== null;
+	if (!hasAnchors && mode === "corridor") return [...entries];
 
 	const result: FieldworkPoiEntry[] = [];
 	for (const entry of entries) {
@@ -197,7 +199,7 @@ export function filterFieldworkPois({
 		if (pin && pointToSegmentKm(entry.coords, pin, pin) <= radiusKm) {
 			keep = true;
 		}
-		if (!keep) {
+		if (!keep && mode === "corridor") {
 			for (const [start, end] of segments) {
 				if (pointToSegmentKm(entry.coords, start, end) <= radiusKm) {
 					keep = true;

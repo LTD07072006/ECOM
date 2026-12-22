@@ -130,6 +130,8 @@ test("Point detail preserves both coordinate orders and source precision", async
 		const detail = page.locator(".hue-detail");
 		await expect(detail).toContainText(`${lat}, ${lng}`);
 		await expect(detail).toContainText(`[${lng}, ${lat}]`);
+		await detail.locator(".hue-coord-formats summary").press("Enter");
+		await expect(detail.locator(".hue-coord-where")).toBeVisible();
 		await expect(detail).toContainText(/Trường Tiền/);
 		await expect(detail).toContainText(/°.*['′].*["″]/);
 		for (const [axis, value] of [

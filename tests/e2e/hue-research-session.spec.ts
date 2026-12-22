@@ -6,6 +6,29 @@ const siteA = "107.561601,16.453901";
 const siteB = "107.598345,16.469575";
 const observedDate = "2026-12-22";
 
+test("D12: clearing an observation date blocks all three forms without changing saved rows", async ({
+	page,
+}) => {
+	await page.goto(`${base}/hue/customers?lang=vi`);
+	await page
+		.getByRole("button", { name: "Tải hai tâm ví dụ công khai" })
+		.click();
+	await page.getByRole("button", { name: /^Khảo sát khách/ }).click();
+	const drawer = page.getByRole("dialog", { name: "Thu thập sơ cấp" });
+	const tabs = drawer.getByRole("tab");
+	await expect(tabs).toHaveCount(3);
+	for (const tab of await tabs.all()) {
+		await tab.click();
+		const date = drawer.locator('form input[type="date"]');
+		await expect(date).toHaveValue(/^\d{4}-\d{2}-\d{2}$/);
+		await date.fill("");
+		await drawer.locator('form button[type="submit"]').click();
+		await expect(drawer.getByRole("alert")).toContainText(
+			"Ngày quan sát không hợp lệ",
+		);
+		await expect(drawer.locator(".rf-survey-item")).toHaveCount(0);
+	}
+});
 async function customerAtA(page: Page) {
 	await page.goto(`${base}/hue/customers?lang=vi`);
 	await page
@@ -37,6 +60,13 @@ async function customerAtA(page: Page) {
 	await drawer.getByRole("button", { name: "Lưu phiếu khách" }).click();
 	await expect(drawer.locator(".rf-survey-item")).toHaveCount(1);
 	await expect(drawer).toContainText("1/5 phiếu hợp lệ");
+	await drawer.getByRole("button", { name: "Sửa", exact: true }).click();
+	await drawer.getByLabel("Ngày quan sát").fill("");
+	await drawer.locator('form button[type="submit"]').click();
+	await expect(drawer.getByRole("alert")).toContainText(
+		"Ngày quan sát không hợp lệ",
+	);
+	await expect(drawer.locator(".rf-survey-item")).toContainText(observedDate);
 	await drawer.getByRole("button", { name: "Đóng", exact: true }).click();
 	await expect(page.locator(".rf-survey-progress")).toContainText("1/30");
 	await expect(drawer).toBeHidden();
@@ -45,6 +75,54 @@ async function customerAtA(page: Page) {
 		.press("Enter");
 	await expect(page).toHaveURL(/\/hue\/compare(?:\?|$)/, { timeout: 30000 });
 }
+
+test("D19: empty customer map offers one explicit place-or-demo action", async ({
+	page,
+}) => {
+	await page.goto(`${base}/hue/customers?lang=vi`);
+	const map = page.locator(".hue-customers-map-frame");
+	await expect(
+		map.getByRole("region", { name: "Hai tâm khảo sát" }),
+	).toBeVisible();
+	await expect(map.getByText(/không có tâm nào được tự chọn/i)).toBeVisible();
+	await expect(
+		map.getByRole("button", { name: "Đặt tâm A trên bản đồ" }),
+	).toBeVisible();
+	await expect(
+		map.getByRole("button", { name: "Tải hai tâm ví dụ công khai" }),
+	).toBeVisible();
+	await expect(
+		page.getByRole("link", { name: /Chuyển sang Mặt bằng/ }),
+	).toHaveCount(0);
+	await expect(page.getByRole("checkbox", { name: /Đồng ý lưu/ })).toHaveCount(
+		0,
+	);
+
+	await map.getByRole("button", { name: "Đặt tâm A trên bản đồ" }).click();
+	await expect(
+		page.getByText(/Đang chờ bấm trên bản đồ để đặt tâm/),
+	).toBeVisible();
+	await expect(
+		map.getByRole("region", { name: "Hai tâm khảo sát" }),
+	).toHaveCount(0);
+
+	await page.reload();
+	await map
+		.getByRole("button", { name: "Tải hai tâm ví dụ công khai" })
+		.click();
+	await expect(
+		page.locator('.hue-customers-summary-card[data-center="A"]'),
+	).toBeVisible();
+	await expect(
+		page.locator('.hue-customers-summary-card[data-center="B"]'),
+	).toBeVisible();
+	await expect(
+		page.getByRole("link", { name: /Chuyển sang Mặt bằng/ }),
+	).toBeVisible();
+	await expect(page.getByRole("checkbox", { name: /Đồng ý lưu/ })).toHaveCount(
+		0,
+	);
+});
 
 async function expectScoredPair(page: Page) {
 	await expect(page.locator(".study-compare-pane")).toHaveCount(2, {
@@ -180,6 +258,72 @@ test("D01–D03: customer, score and compare S1/S2/S3 through real fieldwork edi
 		await expect(await compare(1, 2)).toContainText(change);
 	});
 });
+
+for (const timezoneId of ["UTC", "Asia/Ho_Chi_Minh"]) {
+	test.describe(`D11–D12 ${timezoneId}`, () => {
+		test.use({
+			timezoneId,
+			locale: "vi-VN",
+			viewport: { width: 1366, height: 768 },
+		});
+		test("latest observation survives reverse entry, reload and history", async ({
+			page,
+		}) => {
+			await customerAtA(page);
+			await page
+				.locator(".study-compare-verdict")
+				.getByRole("button", { name: /Tải lớp đường/ })
+				.click();
+			await expectScoredPair(page);
+			const save = () =>
+				page.getByRole("button", { name: "Lưu kết quả", exact: true }).click();
+			await save();
+			await page.locator('.study-heading a[href*="fieldwork"]').press("Enter");
+			await page.getByRole("button", { name: /^Đếm lưu lượng/ }).click();
+			const drawer = page.getByRole("dialog", { name: "Thu thập sơ cấp" });
+			for (const [window, people] of [
+				["18:00-18:15", "90"],
+				["08:00-08:15", "30"],
+			] as const) {
+				for (const [label, value] of Object.entries({
+					"Ngày đếm": observedDate,
+					"Khung giờ": window,
+					"Thời lượng": "15",
+					"Hướng đếm": "Đông",
+					"Mốc đứng": "Mốc thử A",
+					"Thời tiết": "Nắng",
+					"Số người qua": people,
+				}))
+					await drawer.getByLabel(label).fill(value);
+				await drawer.getByRole("button", { name: "Lưu lượt đếm" }).click();
+				await expect(drawer.locator(".rf-survey-item")).toHaveCount(
+					people === "90" ? 1 : 2,
+				);
+			}
+			await drawer.getByRole("button", { name: "Đóng", exact: true }).click();
+			await page.getByRole("link", { name: /Quay lại Mặt bằng/ }).click();
+			await expectScoredPair(page);
+			await save();
+			await expect(page.locator(".rf-history-row")).toHaveCount(2);
+			await page.reload();
+			await expectScoredPair(page);
+			for (const n of [0, 1])
+				await page
+					.locator(".rf-history-row")
+					.nth(n)
+					.getByRole("checkbox")
+					.check();
+			const table = page.locator(".rf-history-diff");
+			const a = table.locator(`tr[data-site-id="${siteA}"]`);
+			await expect(a).toContainText("Chưa đo → 90 lượt/15 phút (360 lượt/giờ)");
+			await expect(a).toContainText("Lần đếm: 0 → 2");
+			await expect(a).toContainText(/2026-12-22.*18:00[-–]18:15/);
+			await expect(table.locator(`tr[data-site-id="${siteB}"]`)).toContainText(
+				"Giữ nguyên",
+			);
+		});
+	});
+}
 
 test("Huế keeps A/B decisions across radius changes and the fieldwork return", async ({
 	page,

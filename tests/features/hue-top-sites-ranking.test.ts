@@ -13,6 +13,8 @@ import { distanceKm } from "../../src/features/hue/points";
 import { SITE_REFERENCE_VERSION } from "../../src/features/hue/site-index";
 import {
 	rankTopSites,
+	topSiteCoverage,
+	topSiteSensitivity,
 	TOP_TIE_EPSILON,
 	type TopOptions,
 	topMinDistanceM,
@@ -373,6 +375,29 @@ describe("hue top sites ranking", () => {
 		expect(cold.valid).toBe(1746);
 		expect(cold.scored).toBe(1746);
 		expect(cold.eligible).toBeGreaterThan(0);
+		expect([
+			cold.examined,
+			cold.rejected["candidate:unnamed"],
+			cold.rejected["candidate:duplicate-coordinate"],
+			cold.valid,
+			cold.eligible,
+			cold.skipped,
+		]).toEqual([2935, 1185, 4, 1746, 1718, 1]);
+		const matrix = topSiteSensitivity(options, cold.sites);
+		expect(matrix).toHaveLength(5);
+		for (const row of matrix) {
+			expect(row.ranks).toHaveLength(4);
+			expect(row.missing).toBe(0);
+			expect(row.best).toBeGreaterThanOrEqual(1);
+			expect(row.worst).toBeLessThanOrEqual(5);
+		}
+		expect(matrix.some((row) => row.range !== 0)).toBe(true);
+		for (const site of cold.sites) {
+			const coverage = topSiteCoverage(site);
+			expect(coverage.recordedSameIndustry).toBe(0);
+			expect(coverage.referencePoiCount).toBeGreaterThan(0);
+			expect(coverage.thinSample).toBe(true);
+		}
 		expect(cold.eligible).toBeLessThanOrEqual(cold.valid);
 		expect(cold.skipped).toBeGreaterThanOrEqual(0);
 		expect(cold.minDistanceM).toBe(250);

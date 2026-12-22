@@ -11,12 +11,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type Industry, industryLabel } from "../competition";
 import type { Data } from "../model";
+import { osmSnapshot } from "../points";
 import {
 	rankTopSites,
 	TOP_SITE_LIMIT,
 	type TopRun,
 	type TopSite,
 	topRunKey,
+	topSiteCoverage,
 } from "../site-ranking";
 import {
 	compareSiteRadii,
@@ -70,7 +72,18 @@ const copy = {
 		sample: "POI cùng ngành",
 		access: "Tiếp cận đường",
 		why: "Lý do",
-		thin: "Mẫu mỏng: ít hơn 10 điểm cùng ngành trong vòng.",
+		thin: "Mẫu mỏng: ít hơn 10 điểm cùng ngành được ghi nhận trong vòng (ngưỡng sàng lọc, không phải độ phủ thị trường).",
+		zeroRecorded:
+			"0 POI cùng ngành được ghi nhận không có nghĩa là ngoài thực địa không có đối thủ.",
+		coverage:
+			"Dữ liệu ghi nhận: {same} POI cùng ngành · {all} POI tham khảo trong vòng · chưa đối chiếu thực địa.",
+		stability:
+			"Độ ổn định thứ hạng: chưa đánh giá được; chưa chạy ma trận độ nhạy.",
+		sourceDate: "Nguồn POI OSM chốt ngày {date}.",
+		verify:
+			"Kiểm tra tuyến tại chỗ hoặc đối chiếu danh sách POI độc lập trước khi kết luận.",
+		notRental:
+			"Đây là mốc POI để khảo sát, không xác nhận có mặt bằng đang cho thuê.",
 		missing: "Thiếu điểm: {reason}",
 		axisLead: "Trục đóng góp cao nhất: {axis} ({value}/100).",
 		limit: "Hạn chế: {text}",
@@ -134,7 +147,18 @@ const copy = {
 		sample: "Same-industry POIs",
 		access: "Road access",
 		why: "Why",
-		thin: "Thin sample: fewer than 10 same-industry points in the circle.",
+		thin: "Thin sample: fewer than 10 recorded same-industry POIs in the circle (a screening threshold, not market coverage).",
+		zeroRecorded:
+			"Zero recorded same-industry POIs does not mean there are no competitors in the field.",
+		coverage:
+			"Recorded data: {same} same-industry POIs · {all} reference POIs in circle · no field verification yet.",
+		stability:
+			"Rank stability: not assessed; sensitivity matrix has not been run.",
+		sourceDate: "OSM POI snapshot: {date}.",
+		verify:
+			"Check the area in person or compare an independent POI list before drawing a conclusion.",
+		notRental:
+			"This is a POI survey marker, not confirmation of a property for rent.",
 		missing: "Missing score: {reason}",
 		axisLead: "Highest contributing axis: {axis} ({value}/100).",
 		limit: "Limitation: {text}",
@@ -294,6 +318,7 @@ export function TopSitesPanel({
 			radiusKm,
 			weights,
 			wardCode: scopeCode,
+			poiSourceDate: osmSnapshot,
 			diverse,
 			excludedIds: excludedIds ?? [],
 		}),
@@ -382,6 +407,7 @@ export function TopSitesPanel({
 	}, [data.roads, run, walking, waiting, request]);
 
 	const run_ = phase.kind === "ready" && !stale && !walking ? phase.run : null;
+
 	const byId = useMemo(() => {
 		const map = new Map<string, TopSite>();
 		for (const site of run_?.sites ?? []) map.set(site.id, site);
@@ -594,6 +620,11 @@ export function TopSitesPanel({
 									})}
 								</p>
 							) : null}
+							<p className="hue-hint">
+								{locale === "vi"
+									? `${run_.valid - run_.eligible}/${run_.valid} mốc thiếu điểm. Các lý do có thể chồng lấn.`
+									: `${run_.valid - run_.eligible}/${run_.valid} markers unscored. Reasons may overlap.`}
+							</p>
 							{run_.skipped > 0 ? (
 								<p className="hue-hint">
 									{fill(text.skipped, { count: String(run_.skipped) })}
@@ -614,6 +645,7 @@ export function TopSitesPanel({
 							<ol className="top-list">
 								{run_.sites.map((site, index) => {
 									const position = index + 1;
+									const sensitivity = site.stability;
 									const result = site.result;
 									const chosenAt = selected.indexOf(site.id);
 									const isOpen = expanded === site.id;
@@ -646,9 +678,58 @@ export function TopSitesPanel({
 														: `${result.score.toFixed(1)}/100`}
 												</span>
 											</div>
-											{result.thinSample ? (
-												<span className="top-warning">{text.thin}</span>
-											) : null}
+											{(() => {
+												const coverage = topSiteCoverage(site);
+												return (
+													<div
+														className="top-warning"
+														data-testid={`top-coverage-${position}`}
+													>
+														<p>
+															{fill(text.coverage, {
+																same:
+																	coverage.recordedSameIndustry === null
+																		? "—"
+																		: String(coverage.recordedSameIndustry),
+																all: String(coverage.referencePoiCount),
+															})}
+														</p>
+														{coverage.recordedSameIndustry === 0 ? (
+															<p>{text.zeroRecorded}</p>
+														) : null}
+														{coverage.thinSample ? <p>{text.thin}</p> : null}
+														<p>
+															{text.sourceDate.replace(
+																"{date}",
+																run_.poiSourceDate ?? "—",
+															)}{" "}
+															{sensitivity && sensitivity.best !== null ? (
+																<>
+																	{locale === "vi"
+																		? "Hạng trong nhóm cố định"
+																		: "Fixed shortlist rank"}
+																	: {sensitivity.best}–{sensitivity.worst} ·{" "}
+																	{4 - sensitivity.missing}/4 · 500/750 m ×
+																	40/35/25, 60/20/20:{" "}
+																	{sensitivity.ranks
+																		.map((rank) => rank ?? "—")
+																		.join(" → ")}
+																</>
+															) : (
+																text.stability
+															)}
+														</p>
+														<p>
+															{text.notRental} {text.verify}
+														</p>
+														{result.reason ? (
+															<p>
+																{fill(text.missing, { reason: result.reason })}
+															</p>
+														) : null}
+													</div>
+												);
+											})()}
 											{result.reason ? (
 												<span className="top-warning">
 													{fill(text.missing, { reason: result.reason })}

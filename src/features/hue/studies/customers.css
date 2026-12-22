@@ -59,6 +59,40 @@
 	margin-block-end: 1rem;
 }
 
+.hue-customers-map-frame {
+	position: relative;
+	min-inline-size: 0;
+}
+
+.hue-customers-empty-map {
+	position: absolute;
+	inset: 50% auto auto 50%;
+	z-index: 3;
+	inline-size: min(25rem, calc(100% - 2rem));
+	padding: 1rem;
+	transform: translate(-50%, -50%);
+	border: 1px solid var(--lane-rule-strong);
+	border-radius: var(--radius-panel, 10px);
+	background: var(--lane-card);
+	box-shadow: 0 8px 24px rgb(15 23 42 / 18%);
+}
+
+.hue-customers-empty-map p {
+	margin: 0.35rem 0 0.75rem;
+	color: var(--lane-ink-2);
+	font-size: 0.85rem;
+	line-height: 1.45;
+}
+
+.hue-customers-empty-map > button {
+	margin-inline-end: 0.4rem;
+}
+
+.hue-customers-empty-map .hue-customers-secondary-action {
+	background: var(--lane-card);
+	color: var(--lane-ink);
+}
+
 .hue-customers-summary-card {
 	--summary-accent: var(--accent-teal-deep);
 	padding: 0.75rem 0.85rem;

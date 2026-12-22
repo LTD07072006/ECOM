@@ -314,10 +314,10 @@ describe("FIX-05 · the card's top is pinned above its scroll box", () => {
 		expect(detailSource).toContain(
 			"{card ? <PlaceCardMedia selection={shown} locale={locale} /> : null}",
 		);
-		// A point with no local WebP draws the sketch at once: no image element,
-		// so there is nothing that can spin.
+		// Only other contexts retain the sector illustration.
 		const art = source("features/hue/IndustryArt.tsx");
-		expect(art).toContain("return (\n\t\t<IndustryIllustration");
+		expect(art).toContain("if (!photo && photoOnly) return null;");
+		expect(art).toContain("<IndustryIllustration");
 		expect(art).toContain("onError={() => setFailed(id)}");
 		const sightPhoto = source("features/hue/Sights.tsx");
 		expect(sightPhoto).toContain("onError={onError}");

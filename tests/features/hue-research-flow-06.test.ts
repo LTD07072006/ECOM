@@ -423,7 +423,9 @@ describe("A6 decision log and report addon", () => {
 		expect(JSON.stringify(addonVi)).not.toContain("test@example.com");
 		expect(addonVi.financeIncluded).toBe(false);
 		expect(addonVi.financeSummary).toBeNull();
-		expect(addonVi.limitations).toContain("968 cơ sở mẫu chưa xác minh");
+		expect(addonVi.limitations.join(" ")).not.toMatch(
+			/968|1.432.986|1.190.336/,
+		);
 
 		const addonEn = buildResearchReportAddon({
 			locale: "en",
@@ -439,6 +441,9 @@ describe("A6 decision log and report addon", () => {
 				(value) => value === "No data yet",
 			),
 		).toBe(true);
+		expect(addonEn.limitations.join(" ")).not.toMatch(
+			/968|1,432,986|1,190,336/,
+		);
 		expect(addonEn.financeIncluded).toBe(true);
 		expect(addonEn.financeSummary?.monthlyRentVnd).toBe(15_000_000);
 		expect(addonEn.outcomeSummary.mode).toBe("measurement_plan_only");

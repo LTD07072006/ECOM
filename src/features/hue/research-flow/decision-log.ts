@@ -1,3 +1,4 @@
+import { deriveShortlistDecision } from "./decision-state";
 import type { EvaluationResult } from "./evaluation";
 import type { ObservationMetrics } from "./evidence-selector";
 
@@ -375,8 +376,14 @@ export function createDecisionSnapshot(
 			) ?? null
 		);
 	const { consent: _consent, ...rest } = input;
+	const shortlistDecision = deriveShortlistDecision(input.candidates);
+	const deferAll =
+		input.candidates.length >= 2
+			? (input.deferAll ?? shortlistDecision.deferAll)
+			: false;
 	const snapshot = freezeSnapshot({
 		...rest,
+		deferAll,
 		snapshotId:
 			input.snapshotId ??
 			`${input.researchId}-${Date.now()}-${log.snapshots.length + 1}`,

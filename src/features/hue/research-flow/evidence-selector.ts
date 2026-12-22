@@ -8,9 +8,20 @@
  */
 
 import {
-	type EvaluationInput,
-	type ReconciliationObservationInput,
-	type VerificationChecks,
+	calendarDaysBetweenVn,
+	compareObservationOrder,
+	getObservationTimeInfo,
+	isValidHueObservedAt,
+	type ObservationTimeInfo,
+	type ParsedHueTimeWindow,
+	parseHueTimeWindow,
+	todayVnIsoDate,
+	toVnDateOnly,
+} from "./date-time";
+import type {
+	EvaluationInput,
+	ReconciliationObservationInput,
+	VerificationChecks,
 } from "./evaluation";
 import {
 	buildEvidenceSummary,
@@ -28,21 +39,27 @@ import {
 	computeTrafficRatePerHour,
 	isFieldVerifiedPriceObservation,
 	latestShopQuotes,
-	newerObservation,
-	priceGroupKey,
 	type PriceGroupSummary,
 	type PriceObservationRecord,
 	type PrimaryObservation,
-	type SurveyDayType,
-	type SurveyTimeSlot,
+	priceGroupKey,
 	SURVEY_DAY_TYPES,
 	SURVEY_TIME_SLOTS,
+	type SurveyDayType,
+	type SurveyTimeSlot,
 	summarizeCheckedCompetitors,
 	summarizeCustomerSurvey,
 	summarizePriceObservations,
 	type TrafficCountRecord,
 } from "./surveys";
 import type { Locale, ResearchBrief } from "./types";
+
+export {
+	calendarDaysBetweenVn,
+	todayVnIsoDate,
+	toVnDateOnly,
+	VN_TIME_ZONE,
+} from "./date-time";
 
 /* ------------------------------------------------------------------- types */
 
@@ -63,6 +80,41 @@ export type SlotCoverageSummary = {
 	unknownSlotCount: number;
 };
 
+export type TrafficSessionSummary = {
+	id: string;
+	observedAt: string | null;
+	observedAtRaw: string;
+	timeWindow: string;
+	peopleCount: number;
+	durationMinutes: number | null;
+	ratePerHour: number | null;
+	startMs: number | null;
+	endMs: number | null;
+	startTime: string | null;
+	endTime: string | null;
+	hasExplicitWindow: boolean;
+	validWindow: boolean;
+	windowKind: ParsedHueTimeWindow["kind"];
+	windowReason: ParsedHueTimeWindow["reason"];
+	orderingBasis: ObservationTimeInfo["basis"];
+	orderingPrecision: ObservationTimeInfo["precision"];
+	direction: string;
+	standPoint: string;
+};
+
+export type TrafficOrderingLimitation =
+	| "same_date_missing_or_ambiguous_time"
+	| "invalid_observation_time"
+	| null;
+
+export type TrafficCombinedExcludedReason =
+	| "insufficient_sessions"
+	| "incomplete_or_invalid_windows"
+	| "different_directions"
+	| "different_standpoints"
+	| "overlapping_intervals"
+	| null;
+
 export type TrafficWindowSummary = {
 	recordCount: number;
 	latestPeopleCount: number | null;
@@ -72,6 +124,20 @@ export type TrafficWindowSummary = {
 	latestObservedAt: string | null;
 	legacyNullDurationCount: number;
 	timeWindows: readonly string[];
+	sessionCount: number;
+	sessions: readonly TrafficSessionSummary[];
+	latestSessionId: string | null;
+	latestStartMs: number | null;
+	latestEndMs: number | null;
+	latestOrderingBasis: ObservationTimeInfo["basis"];
+	latestOrderingAmbiguous: boolean;
+	orderingLimitation: TrafficOrderingLimitation;
+	combinedPeopleCount: number | null;
+	combinedDurationMinutes: number | null;
+	combinedRatePerHour: number | null;
+	combinedSessionCount: number;
+	combinedExcludedReason: TrafficCombinedExcludedReason;
+	invalidWindowCount: number;
 };
 
 export type ObservedPriceSummary = {
@@ -121,6 +187,8 @@ export type ObservationMetrics = {
 	trafficSummary: TrafficWindowSummary;
 	sourceQuality: SourceQualityLevel;
 	reconciliationObservations: readonly ReconciliationObservationInput[];
+	excludedInvalidDateCount: number;
+	excludedInvalidDateIds: readonly string[];
 };
 
 export type SelectSiteEvidenceInputParams = {
@@ -171,100 +239,6 @@ export type SelectSiteEvaluationInputParams = SelectSiteEvidenceInputParams & {
 	conflictCount?: number | null;
 	crossChecksCount?: number | null;
 };
-
-/* ---------------------------------------------------------- VN date helpers */
-
-export const VN_TIME_ZONE = "Asia/Ho_Chi_Minh";
-
-const ISO_DATE_ONLY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
-
-const vnDateFormatter = new Intl.DateTimeFormat("en-US", {
-	timeZone: VN_TIME_ZONE,
-	year: "numeric",
-	month: "2-digit",
-	day: "2-digit",
-});
-
-function formatDateInVn(date: Date): string {
-	const parts = vnDateFormatter.formatToParts(date);
-	const year = parts.find((p) => p.type === "year")?.value ?? "";
-	const month = parts.find((p) => p.type === "month")?.value ?? "";
-	const day = parts.find((p) => p.type === "day")?.value ?? "";
-	return `${year}-${month}-${day}`;
-}
-
-function isValidCalendarDate(
-	year: number,
-	month: number,
-	day: number,
-): boolean {
-	if (
-		!Number.isInteger(year) ||
-		!Number.isInteger(month) ||
-		!Number.isInteger(day)
-	) {
-		return false;
-	}
-	if (month < 1 || month > 12 || day < 1 || day > 31) return false;
-	const check = new Date(Date.UTC(year, month - 1, day));
-	return (
-		check.getUTCFullYear() === year &&
-		check.getUTCMonth() === month - 1 &&
-		check.getUTCDate() === day
-	);
-}
-
-export function toVnDateOnly(raw: string | null | undefined): string | null {
-	if (typeof raw !== "string") return null;
-	const trimmed = raw.trim();
-	if (!trimmed) return null;
-
-	const match = ISO_DATE_ONLY_RE.exec(trimmed);
-	if (match) {
-		const year = Number(match[1]);
-		const month = Number(match[2]);
-		const day = Number(match[3]);
-		return isValidCalendarDate(year, month, day) ? trimmed : null;
-	}
-
-	const parsed = Date.parse(trimmed);
-	if (!Number.isFinite(parsed)) return null;
-	return formatDateInVn(new Date(parsed));
-}
-
-function dateOnlyToUtcMs(isoDate: string): number | null {
-	const match = ISO_DATE_ONLY_RE.exec(isoDate);
-	if (!match) return null;
-	const year = Number(match[1]);
-	const month = Number(match[2]);
-	const day = Number(match[3]);
-	if (!isValidCalendarDate(year, month, day)) return null;
-	return Date.UTC(year, month - 1, day);
-}
-
-/**
- * Current calendar date (YYYY-MM-DD) in Asia/Ho_Chi_Minh timezone.
- */
-export function todayVnIsoDate(now: Date = new Date()): string {
-	return formatDateInVn(now);
-}
-
-/**
- * Whole calendar days between two dates interpreted in Asia/Ho_Chi_Minh.
- * Returns (toIso - fromIso) in days, or null if either date is invalid.
- */
-export function calendarDaysBetweenVn(
-	fromIso: string,
-	toIso: string,
-): number | null {
-	const fromDate = toVnDateOnly(fromIso);
-	const toDate = toVnDateOnly(toIso);
-	if (!fromDate || !toDate) return null;
-	const fromMs = dateOnlyToUtcMs(fromDate);
-	const toMs = dateOnlyToUtcMs(toDate);
-	if (fromMs === null || toMs === null) return null;
-	return Math.round((toMs - fromMs) / 86_400_000);
-}
 
 /* ----------------------------------------------------------------- helpers */
 
@@ -349,48 +323,213 @@ function buildSlotCoverage(
 	};
 }
 
-function buildTrafficSummary(
-	trafficRows: readonly TrafficCountRecord[],
+function emptyTrafficWindowSummary(): TrafficWindowSummary {
+	return {
+		recordCount: 0,
+		latestPeopleCount: null,
+		latestDurationMinutes: null,
+		latestRatePerHour: null,
+		latestTimeWindow: null,
+		latestObservedAt: null,
+		legacyNullDurationCount: 0,
+		timeWindows: [],
+		sessionCount: 0,
+		sessions: [],
+		latestSessionId: null,
+		latestStartMs: null,
+		latestEndMs: null,
+		latestOrderingBasis: "invalid",
+		latestOrderingAmbiguous: false,
+		orderingLimitation: null,
+		combinedPeopleCount: null,
+		combinedDurationMinutes: null,
+		combinedRatePerHour: null,
+		combinedSessionCount: 0,
+		combinedExcludedReason: "insufficient_sessions",
+		invalidWindowCount: 0,
+	};
+}
+
+function normalizeTrafficCompatibilityToken(value: string): string {
+	return value.trim().toLocaleLowerCase("vi-VN").replace(/\s+/g, " ");
+}
+
+export function buildTrafficSummary(
+	allTrafficRows: readonly TrafficCountRecord[],
 ): TrafficWindowSummary {
-	if (trafficRows.length === 0) {
-		return {
-			recordCount: 0,
-			latestPeopleCount: null,
-			latestDurationMinutes: null,
-			latestRatePerHour: null,
-			latestTimeWindow: null,
-			latestObservedAt: null,
-			legacyNullDurationCount: 0,
-			timeWindows: [],
-		};
-	}
+	const trafficRows = allTrafficRows.filter((row) =>
+		isValidHueObservedAt(row.observedAt),
+	);
+	if (trafficRows.length === 0) return emptyTrafficWindowSummary();
 
 	const windows = new Set<string>();
 	let legacyNullDurationCount = 0;
-	let latest: TrafficCountRecord | null = null;
-
-	for (const row of trafficRows) {
+	let invalidWindowCount = 0;
+	const entries = trafficRows.map((row) => {
 		const win = row.timeWindow.trim();
 		if (win) windows.add(win);
 		if (row.durationMinutes === null) legacyNullDurationCount += 1;
+		const info = getObservationTimeInfo({
+			observedAt: row.observedAt,
+			timeWindow: row.timeWindow,
+		});
+		const parsedWindow =
+			info.window ??
+			parseHueTimeWindow(row.timeWindow, toVnDateOnly(row.observedAt));
+		if (parsedWindow.kind === "invalid" || parsedWindow.kind === "empty") {
+			invalidWindowCount += 1;
+		}
+		const session: TrafficSessionSummary = {
+			id: row.id,
+			observedAt: toVnDateOnly(row.observedAt),
+			observedAtRaw: row.observedAt,
+			timeWindow: win,
+			peopleCount: row.peopleCount,
+			durationMinutes: row.durationMinutes,
+			ratePerHour: computeTrafficRatePerHour(row),
+			startMs: parsedWindow.startMs,
+			endMs: parsedWindow.endMs,
+			startTime: parsedWindow.startTime,
+			endTime: parsedWindow.endTime,
+			hasExplicitWindow:
+				parsedWindow.kind === "range" && parsedWindow.validRange,
+			validWindow: parsedWindow.validRange,
+			windowKind: parsedWindow.kind,
+			windowReason: parsedWindow.reason,
+			orderingBasis: info.basis,
+			orderingPrecision: info.precision,
+			direction: row.direction,
+			standPoint: row.standPoint,
+		};
+		return { row, session, info };
+	});
 
-		if (!latest || newerObservation(row, latest)) {
-			latest = row;
+	entries.sort((a, b) => compareObservationOrder(b.row, a.row));
+	const latestEntry = entries[0];
+	if (!latestEntry) return emptyTrafficWindowSummary();
+	const latest = latestEntry.row;
+	const latestInfo = latestEntry.info;
+
+	const latestOrderingAmbiguous =
+		latestInfo.precision !== "instant" ||
+		(latestInfo.date !== null &&
+			entries.some(
+				(entry) =>
+					entry.row !== latest &&
+					entry.info.date === latestInfo.date &&
+					entry.info.instantMs === null,
+			));
+	const orderingLimitation: TrafficOrderingLimitation =
+		latestInfo.precision === "invalid"
+			? "invalid_observation_time"
+			: latestOrderingAmbiguous
+				? "same_date_missing_or_ambiguous_time"
+				: null;
+
+	let combinedPeopleCount: number | null = null;
+	let combinedDurationMinutes: number | null = null;
+	let combinedRatePerHour: number | null = null;
+	let combinedSessionCount = 0;
+	let combinedExcludedReason: TrafficCombinedExcludedReason =
+		"insufficient_sessions";
+
+	if (entries.length >= 2) {
+		const all = entries.map((entry) => entry.session);
+		const directionSet = new Set(
+			all.map((session) =>
+				normalizeTrafficCompatibilityToken(session.direction),
+			),
+		);
+		const standPointSet = new Set(
+			all.map((session) =>
+				normalizeTrafficCompatibilityToken(session.standPoint),
+			),
+		);
+		if (directionSet.size > 1) {
+			combinedExcludedReason = "different_directions";
+		} else if (standPointSet.size > 1) {
+			combinedExcludedReason = "different_standpoints";
+		} else if (
+			all.some(
+				(session) =>
+					!session.hasExplicitWindow ||
+					session.startMs === null ||
+					session.endMs === null ||
+					session.durationMinutes === null ||
+					!Number.isFinite(session.durationMinutes) ||
+					session.durationMinutes <= 0,
+			)
+		) {
+			combinedExcludedReason = "incomplete_or_invalid_windows";
+		} else {
+			const chronological = [...all].sort(
+				(a, b) => (a.startMs as number) - (b.startMs as number),
+			);
+			let overlaps = false;
+			for (let i = 1; i < chronological.length; i += 1) {
+				const previous = chronological[i - 1];
+				const current = chronological[i];
+				if (
+					previous &&
+					current &&
+					(current.startMs as number) < (previous.endMs as number)
+				) {
+					overlaps = true;
+					break;
+				}
+			}
+			if (overlaps) {
+				combinedExcludedReason = "overlapping_intervals";
+			} else {
+				const people = chronological.reduce(
+					(sum, session) => sum + session.peopleCount,
+					0,
+				);
+				const minutes = chronological.reduce(
+					(sum, session) => sum + (session.durationMinutes as number),
+					0,
+				);
+				if (
+					Number.isFinite(people) &&
+					Number.isFinite(minutes) &&
+					minutes > 0
+				) {
+					combinedPeopleCount = people;
+					combinedDurationMinutes = minutes;
+					combinedRatePerHour = (people * 60) / minutes;
+					combinedSessionCount = chronological.length;
+					combinedExcludedReason = null;
+				} else {
+					combinedExcludedReason = "incomplete_or_invalid_windows";
+				}
+			}
 		}
 	}
 
 	return {
 		recordCount: trafficRows.length,
-		latestPeopleCount: latest ? latest.peopleCount : null,
-		latestDurationMinutes: latest ? latest.durationMinutes : null,
-		latestRatePerHour: latest ? computeTrafficRatePerHour(latest) : null,
+		latestPeopleCount: latest.peopleCount,
+		latestDurationMinutes: latest.durationMinutes,
+		latestRatePerHour: computeTrafficRatePerHour(latest),
 		latestTimeWindow:
-			latest && latest.timeWindow.trim().length > 0
-				? latest.timeWindow.trim()
-				: null,
-		latestObservedAt: latest ? toVnDateOnly(latest.observedAt) : null,
+			latest.timeWindow.trim().length > 0 ? latest.timeWindow.trim() : null,
+		latestObservedAt: toVnDateOnly(latest.observedAt),
 		legacyNullDurationCount,
 		timeWindows: [...windows].sort(),
+		sessionCount: entries.length,
+		sessions: entries.map((entry) => entry.session),
+		latestSessionId: latest.id,
+		latestStartMs: latestEntry.session.startMs,
+		latestEndMs: latestEntry.session.endMs,
+		latestOrderingBasis: latestInfo.basis,
+		latestOrderingAmbiguous,
+		orderingLimitation,
+		combinedPeopleCount,
+		combinedDurationMinutes,
+		combinedRatePerHour,
+		combinedSessionCount,
+		combinedExcludedReason,
+		invalidWindowCount,
 	};
 }
 
@@ -501,23 +640,29 @@ export function selectObservationMetrics(
 	observations: readonly PrimaryObservation[],
 	options: SelectObservationMetricsOptions,
 ): ObservationMetrics {
-	const customerRows = observations.filter(
+	const validObservations: PrimaryObservation[] = [];
+	const excludedInvalidDateIds: string[] = [];
+	for (const row of observations) {
+		if (isValidHueObservedAt(row.observedAt)) validObservations.push(row);
+		else excludedInvalidDateIds.push(row.id);
+	}
+	const customerRows = validObservations.filter(
 		(row): row is CustomerSurveyRecord => row.kind === "customer",
 	);
-	const priceRows = observations.filter(
+	const priceRows = validObservations.filter(
 		(row): row is PriceObservationRecord => row.kind === "price",
 	);
-	const trafficRows = observations.filter(
+	const trafficRows = validObservations.filter(
 		(row): row is TrafficCountRecord => row.kind === "traffic",
 	);
 
 	const customerSummary = summarizeCustomerSurvey(
-		observations,
+		validObservations,
 		options.minSample,
 	);
-	const priceGroups = summarizePriceObservations(observations);
+	const priceGroups = summarizePriceObservations(validObservations);
 	const checkedCompetitors = summarizeCheckedCompetitors(
-		observations,
+		validObservations,
 		options.mapPoiIds,
 	);
 
@@ -652,6 +797,8 @@ export function selectObservationMetrics(
 		trafficSummary,
 		sourceQuality,
 		reconciliationObservations,
+		excludedInvalidDateCount: excludedInvalidDateIds.length,
+		excludedInvalidDateIds,
 	};
 }
 
@@ -735,6 +882,9 @@ export function selectSiteEvidenceInput(
 			trafficDurationMinutes:
 				params.siteOperations?.trafficDurationMinutes ??
 				metrics.trafficSummary.latestDurationMinutes,
+			trafficWindow: metrics.trafficSummary.latestTimeWindow,
+			trafficPerHour: metrics.trafficSummary.latestRatePerHour,
+			trafficSessions: metrics.trafficSummary.recordCount,
 			trafficObservedDate:
 				params.siteOperations?.trafficObservedDate ??
 				metrics.trafficSummary.latestObservedAt,

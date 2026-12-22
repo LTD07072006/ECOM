@@ -88,6 +88,27 @@ function renderCompare(
 	);
 }
 
+test("D15 print counts and Overture date follow loaded layers", () => {
+	const companies = (publishedData.companies?.features ?? [])
+		.filter((f) => f.properties?.source === "overture")
+		.slice(0, 1)
+		.map((f) => ({
+			...f,
+			properties: { ...f.properties, sourceDate: "2025-07-09" },
+		}));
+	const html = renderCompare("vi", {
+		data: {
+			...publishedData,
+			companies: { type: "FeatureCollection", features: companies },
+			pois: { type: "FeatureCollection", features: [] },
+		},
+	});
+	expect(html).toContain(
+		"0 POI, trong đó 0 điểm có tên; 1 điểm kinh doanh mẫu và 0 điểm cần duyệt",
+	);
+	expect(html).toContain("Overture 2025-07-09");
+	expect(html).not.toContain("968 điểm kinh doanh mẫu");
+});
 const specFinanceA: CompareFinance = {
 	rent: 10_000_000,
 	fitOut: 120_000_000,

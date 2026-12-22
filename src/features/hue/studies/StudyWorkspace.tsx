@@ -63,13 +63,17 @@ export function Study({
 		onClick?: () => void;
 	} | null>(null);
 	const loadRoads = useCallback(() => {
+		if (errors.includes("roads")) {
+			setErrors((prev) => prev.filter((key) => key !== "roads"));
+			retry((current) => retryStudyLayers(current, ["roads"]));
+		}
 		try {
 			window.sessionStorage.setItem(ROADS_INTENT_KEY, version);
 		} catch {
 			// Ignore storage errors in restricted browsing contexts.
 		}
 		setRoads(true);
-	}, [version]);
+	}, [version, errors]);
 	const update = useCallback((patch: Partial<StudyScope>) => {
 		if (patch.centers) includeCenters(false);
 		setScope((prev) => (prev ? { ...prev, ...patch } : prev));
@@ -154,6 +158,11 @@ export function Study({
 				data,
 				locale,
 				loadRoads,
+				roadState: (errors.includes("roads")
+					? "error"
+					: roads
+						? "loading"
+						: "idle") as StudyProps["roadState"],
 				onlineBasemap,
 				onlineRouting: onlineRouting ?? onlineBasemap,
 				onlineWalking,
@@ -215,6 +224,13 @@ export function Study({
 						<StudyAI page={page} {...props} />
 					</section>
 					<div className="study-section study-actions">
+						{scope.centers.length > 2 && (
+							<p>
+								{vi
+									? "URL chỉ hỗ trợ A/B. Điểm C được giữ trong thẻ này."
+									: "URLs support A/B only. Site C stays in this tab."}
+							</p>
+						)}
 						{scope.centers.length > 0 && (
 							<label>
 								<input

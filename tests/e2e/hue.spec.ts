@@ -811,6 +811,7 @@ test("Huế exposes individual IDs for overlapping points in cluster mode", asyn
 	await expect(picker).toBeVisible();
 	await expect(picker).toContainText("node/14305328595");
 	await picker.getByRole("button", { name: /14305374229/ }).click();
+	await page.locator(".hue-place-more summary").first().click();
 	await expect(
 		page.locator('.hue-detail a[href*="node/14305374229"]').first(),
 	).toBeVisible();

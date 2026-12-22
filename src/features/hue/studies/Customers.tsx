@@ -98,6 +98,9 @@ const copy = {
 		noCenters:
 			"Chưa có tâm. Trang không tự lấy tâm hình học từ phường đang chọn; hãy đặt tâm bằng một trong hai cách dưới.",
 		loadExamples: "Tải hai tâm ví dụ công khai",
+		placeFirst: "Đặt tâm A trên bản đồ",
+		placeFirstNote:
+			"Bấm vị trí bạn muốn khảo sát. Có thể nạp A/B mẫu minh họa thay thế; không có tâm nào được tự chọn.",
 		loadExamplesNote:
 			"Hai mốc công khai trong tệp POI, dùng để so sánh; không phải mặt bằng đang cho thuê.",
 		armPick: "Đặt tâm bằng cách bấm bản đồ",
@@ -242,6 +245,9 @@ const copy = {
 		noCenters:
 			"No centre yet. The page never takes a geometric centre from the selected ward; place one of the two ways below.",
 		loadExamples: "Load the two public example centres",
+		placeFirst: "Place centre A on the map",
+		placeFirstNote:
+			"Click the location you want to study. You can load example A/B instead; no centre is selected automatically.",
 		loadExamplesNote:
 			"Two public places from the POI file, used as comparison anchors; not premises that are for rent.",
 		armPick: "Place a centre by clicking the map",
@@ -802,14 +808,7 @@ export function Customers({
 							? `${formatNumber(locale, scope.radiusKm * 1000)} m`
 							: `${formatNumber(locale, scope.radiusKm)} km`}
 					</span>
-					{centers.length === 0 ? (
-						<button
-							type="button"
-							onClick={() => setCenters(demoCenters.slice(0, 2))}
-						>
-							{c.loadExamples}
-						</button>
-					) : centers.length === 2 ? (
+					{centers.length === 2 ? (
 						<button
 							type="button"
 							onClick={() => setFitNonce((value) => value + 1)}
@@ -817,51 +816,82 @@ export function Customers({
 							{c.viewBoth}
 						</button>
 					) : null}
-					<Link href="/hue/compare">
-						{locale === "vi"
-							? "Chuyển sang Mặt bằng →"
-							: "Continue to Site comparison →"}
-					</Link>
+					{centers.length > 0 ? (
+						<Link href="/hue/compare">
+							{locale === "vi"
+								? "Chuyển sang Mặt bằng →"
+								: "Continue to Site comparison →"}
+						</Link>
+					) : null}
 				</div>
 			</header>
 			<div className="study-grid hue-customers-grid">
-				<StudyMap
-					data={mapData}
-					visible={{ companies: false }}
-					onlineBasemap={onlineBasemap}
-					initialBasemap="local"
-					unifiedBasemapMenu
-					stylePreset="openfreemap"
-					styleRetryKey={styleRetry}
-					onStyleStatusChange={setBasemapStatus}
-					onActiveBasemapChange={setActiveBasemap}
-					engineBadge={engineLabel}
-					fallbackHref="#hue-customers-counts"
-					isochroneGeoJson={activeIsochrone?.geojson ?? null}
-					centers={centers}
-					radiusKm={scope.radiusKm}
-					fitRadius={centers.length === 2 ? fitRadius : null}
-					selectedCodes={scope.wards}
-					pointMode={mode}
-					focus={centers[activeIndex]}
-					zoom={
-						centers[activeIndex] ? 14 - Math.log2(scope.radiusKm / 0.5) : 11
-					}
-					onMovePin={(index, point) =>
-						setCenters(
-							centers.map((center, at) => (at === index ? point : center)),
-						)
-					}
-					onPick={armed ? placeCenter : undefined}
-					label={placeDetail(
-						locale,
-						activeCentre
-							? `${c.mapLabel} · ${c.centerLabel(activeIndex)}`
-							: c.mapLabel,
-						activeCentre,
-						data,
-					)}
-				/>
+				<div className="hue-customers-map-frame">
+					<StudyMap
+						data={mapData}
+						visible={{ companies: false }}
+						onlineBasemap={onlineBasemap}
+						initialBasemap="local"
+						unifiedBasemapMenu
+						stylePreset="openfreemap"
+						styleRetryKey={styleRetry}
+						onStyleStatusChange={setBasemapStatus}
+						onActiveBasemapChange={setActiveBasemap}
+						engineBadge={engineLabel}
+						fallbackHref="#hue-customers-counts"
+						isochroneGeoJson={activeIsochrone?.geojson ?? null}
+						centers={centers}
+						radiusKm={scope.radiusKm}
+						fitRadius={centers.length === 2 ? fitRadius : null}
+						selectedCodes={scope.wards}
+						pointMode={mode}
+						focus={centers[activeIndex]}
+						zoom={
+							centers[activeIndex] ? 14 - Math.log2(scope.radiusKm / 0.5) : 11
+						}
+						onMovePin={(index, point) =>
+							setCenters(
+								centers.map((center, at) => (at === index ? point : center)),
+							)
+						}
+						onPick={armed ? placeCenter : undefined}
+						label={placeDetail(
+							locale,
+							activeCentre
+								? `${c.mapLabel} · ${c.centerLabel(activeIndex)}`
+								: c.mapLabel,
+							activeCentre,
+							data,
+						)}
+					/>
+					{centers.length === 0 && !armed ? (
+						<div
+							className="hue-customers-empty-map"
+							role="region"
+							aria-label={c.centersLegend}
+						>
+							<strong>{c.placeFirst}</strong>
+							<p>{c.placeFirstNote}</p>
+							<button
+								type="button"
+								aria-pressed={armed}
+								onClick={() => setArmed((value) => !value)}
+							>
+								{armed ? c.armPickCancel : c.placeFirst}
+							</button>
+							<button
+								type="button"
+								className="hue-customers-secondary-action"
+								onClick={() => {
+									setCenters(demoCenters.slice(0, 2));
+									setArmed(false);
+								}}
+							>
+								{c.loadExamples}
+							</button>
+						</div>
+					) : null}
+				</div>
 				<section className="study-panel">
 					<h2>{c.panelHeading}</h2>
 					<section

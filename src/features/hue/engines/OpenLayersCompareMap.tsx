@@ -4,7 +4,15 @@ import type GeoJSON from "geojson";
 import type OlFeature from "ol/Feature";
 import type OlGeometry from "ol/geom/Geometry";
 import type OlVectorSource from "ol/source/Vector";
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+	memo,
+	useCallback,
+	useEffect,
+	useId,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import { formatDdHemisphere, nudgeCoordinates, toUtm48N } from "../coordinates";
 import { HueBasemapAttribution } from "../HueBasemapAttribution";
 import { radiusCircle } from "../map-tools";
@@ -613,6 +621,7 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 	onBasemapChange,
 }: OpenLayersCompareMapProps) {
 	const text = copy[locale];
+	const toolsId = useId();
 	const rootRef = useRef<HTMLDivElement | null>(null);
 	const targetRef = useRef<HTMLDivElement | null>(null);
 	const scaleTargetRef = useRef<HTMLDivElement | null>(null);
@@ -2166,45 +2175,72 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 					</button>
 				</div>
 
-				<div
-					className="ol-compare-toolgroup"
-					role="group"
-					aria-label={text.readabilityGroup}
-				>
-					<button
-						type="button"
-						onClick={clearMeasurements}
-						disabled={measureMode === "none" && measurement === null}
+				<button type="button" popoverTarget={toolsId}>
+					{locale === "vi" ? "Thêm" : "More"}
+				</button>
+				<div id={toolsId} popover="auto" className="ol-compare-more">
+					<div
+						className="ol-compare-toolgroup"
+						role="group"
+						aria-label={text.readabilityGroup}
 					>
-						{text.clearMeasure}
-					</button>
-					<button
-						type="button"
-						aria-pressed={basemapOnly}
-						onClick={() => setBasemapOnly((current) => !current)}
-					>
-						{text.basemapOnly}
-					</button>
-					<button
-						type="button"
-						aria-pressed={inRadiusOnly}
-						onClick={() => setInRadiusOnly((current) => !current)}
-					>
-						{text.inRadiusOnly}
-					</button>
-					<button
-						type="button"
-						aria-pressed={showCrosshair}
-						onClick={() => setShowCrosshair((current) => !current)}
-					>
-						{text.crosshair}
-					</button>
+						<button
+							type="button"
+							onClick={clearMeasurements}
+							disabled={measureMode === "none" && measurement === null}
+						>
+							{text.clearMeasure}
+						</button>
+						<button
+							type="button"
+							aria-pressed={basemapOnly}
+							onClick={() => setBasemapOnly((current) => !current)}
+						>
+							{text.basemapOnly}
+						</button>
+						<button
+							type="button"
+							aria-pressed={inRadiusOnly}
+							onClick={() => setInRadiusOnly((current) => !current)}
+						>
+							{text.inRadiusOnly}
+						</button>
+						<button
+							type="button"
+							aria-pressed={showCrosshair}
+							onClick={() => setShowCrosshair((current) => !current)}
+						>
+							{text.crosshair}
+						</button>
+					</div>
+				</div>
+				<div className="ol-compare-toolgroup">
 					<button
 						type="button"
 						aria-pressed={isFullscreen}
+						aria-label={
+							isFullscreen ? text.fullscreenExit : text.fullscreenEnter
+						}
+						title={isFullscreen ? text.fullscreenExit : text.fullscreenEnter}
 						onClick={toggleFullscreen}
 					>
-						{isFullscreen ? text.fullscreenExit : text.fullscreenEnter}
+						<svg
+							width="16"
+							height="16"
+							viewBox="0 0 16 16"
+							fill="none"
+							stroke="currentColor"
+							strokeWidth="1.5"
+							aria-hidden="true"
+						>
+							<path
+								d={
+									isFullscreen
+										? "M1 5h4V1m6 0v4h4m0 6h-4v4m-6 0v-4H1"
+										: "M1 5V1h4m6 0h4v4m0 6v4h-4m-6 0H1v-4"
+								}
+							/>
+						</svg>
 					</button>
 				</div>
 			</div>

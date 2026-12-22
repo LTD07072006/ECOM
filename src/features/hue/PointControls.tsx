@@ -819,190 +819,196 @@ export function PointDetail({
 		<div>
 			{/* §4.2: the coordinate block opens the card, right under its cover. */}
 			<CoordinateBadge
+				compact={embedded}
 				feature={selection.feature}
 				wardName={wardName ?? null}
 			/>
-			{!props.name && <p className="hue-hint">{copy.unnamed}</p>}
-			{embedded ? null : (
-				<PointMedia feature={selection.feature} locale={locale} />
-			)}
-			<dl className="hue-facts">
-				<div>
-					<dt>{copy.kind}</dt>
-					<dd>{kindLabel(props.kind, locale)}</dd>
-				</div>
-				{selection.dataset === "pois" && group ? (
+			<details open={!embedded} className="hue-place-more">
+				<summary>
+					{locale === "vi" ? "Thông tin và nguồn" : "Details and sources"}
+				</summary>
+				{!props.name && <p className="hue-hint">{copy.unnamed}</p>}
+				{embedded ? null : (
+					<PointMedia feature={selection.feature} locale={locale} />
+				)}
+				<dl className="hue-facts">
 					<div>
-						<dt>{copy.group}</dt>
-						<dd>
-							{group.label[locale]} ({group.icon})
-						</dd>
+						<dt>{copy.kind}</dt>
+						<dd>{kindLabel(props.kind, locale)}</dd>
 					</div>
-				) : null}
-				<div>
-					<dt>{copy.ward}</dt>
-					<dd>
-						{props.ward
-							? wardName
-								? copy.wardName(wardName, props.ward)
-								: props.ward
-							: copy.missing}
-					</dd>
-				</div>
-				<div>
-					<dt>{copy.address}</dt>
-					<dd>{props.address ?? copy.missing}</dd>
-				</div>
-				<div>
-					<dt>{copy.verification}</dt>
-					<dd>
-						{verificationLabels[props.verification][locale]}{" "}
-						{selection.dataset === "companies" &&
-							`· ${props.sample ? copy.sample : copy.candidate}`}
-					</dd>
-				</div>
-				<div>
-					<dt>{copy.source}</dt>
-					<dd>
-						{overture ? (
-							<>
-								<a
-									href="https://docs.overturemaps.org/guides/places/"
-									target="_blank"
-									rel="noreferrer"
-								>
-									{copy.sourceOverture}
-								</a>
-								{` · ${sourceDate} · `}
-								<a
-									href="/hue/CDLA-Permissive-2.0.txt"
-									target="_blank"
-									rel="noreferrer"
-								>
-									CDLA-Permissive-2.0
-								</a>
-							</>
-						) : sources.length ? (
-							<>
-								{copy.sourceOsm}
-								{" · "}
-								{sources.map((id, i) => (
-									<span key={id}>
-										{i > 0 ? " · " : ""}
-										<a
-											href={osmHref(id) ?? undefined}
-											target="_blank"
-											rel="noreferrer"
-										>
-											{id}
-										</a>
-									</span>
-								))}
-								{` · ${sourceDate}`}
-							</>
-						) : (
-							props.id || copy.missing
-						)}
-					</dd>
-				</div>
-				{overture ? (
-					<div>
-						<dt>{copy.gers}</dt>
-						<dd className="hue-id">{props.id}</dd>
-					</div>
-				) : null}
-				{props.confidence !== null ? (
-					<div>
-						<dt>{copy.confidence}</dt>
-						<dd>
-							{formatNumber(locale, props.confidence, {
-								maximumFractionDigits: 4,
-							})}
-						</dd>
-					</div>
-				) : null}
-				<div>
-					<dt>{copy.openingHours}</dt>
-					<dd>{props.openingHours ?? copy.missing}</dd>
-				</div>
-				{selection.dataset === "companies" ? (
-					<>
+					{selection.dataset === "pois" && group ? (
 						<div>
-							<dt>{copy.enterpriseCode}</dt>
-							<dd>{props.enterpriseCode ?? copy.missing}</dd>
-						</div>
-						<div>
-							<dt>{copy.legalName}</dt>
-							<dd>{props.legalName ?? copy.missing}</dd>
-						</div>
-						<div>
-							<dt>{copy.siteType}</dt>
+							<dt>{copy.group}</dt>
 							<dd>
-								{props.siteType
-									? siteTypeLabel(props.siteType, locale)
-									: copy.missing}
+								{group.label[locale]} ({group.icon})
 							</dd>
 						</div>
+					) : null}
+					<div>
+						<dt>{copy.ward}</dt>
+						<dd>
+							{props.ward
+								? wardName
+									? copy.wardName(wardName, props.ward)
+									: props.ward
+								: copy.missing}
+						</dd>
+					</div>
+					<div>
+						<dt>{copy.address}</dt>
+						<dd>{props.address ?? copy.missing}</dd>
+					</div>
+					<div>
+						<dt>{copy.verification}</dt>
+						<dd>
+							{verificationLabels[props.verification][locale]}{" "}
+							{selection.dataset === "companies" &&
+								`· ${props.sample ? copy.sample : copy.candidate}`}
+						</dd>
+					</div>
+					<div>
+						<dt>{copy.source}</dt>
+						<dd>
+							{overture ? (
+								<>
+									<a
+										href="https://docs.overturemaps.org/guides/places/"
+										target="_blank"
+										rel="noreferrer"
+									>
+										{copy.sourceOverture}
+									</a>
+									{` · ${sourceDate} · `}
+									<a
+										href="/hue/CDLA-Permissive-2.0.txt"
+										target="_blank"
+										rel="noreferrer"
+									>
+										CDLA-Permissive-2.0
+									</a>
+								</>
+							) : sources.length ? (
+								<>
+									{copy.sourceOsm}
+									{" · "}
+									{sources.map((id, i) => (
+										<span key={id}>
+											{i > 0 ? " · " : ""}
+											<a
+												href={osmHref(id) ?? undefined}
+												target="_blank"
+												rel="noreferrer"
+											>
+												{id}
+											</a>
+										</span>
+									))}
+									{` · ${sourceDate}`}
+								</>
+							) : (
+								props.id || copy.missing
+							)}
+						</dd>
+					</div>
+					{overture ? (
 						<div>
-							<dt>{copy.industrial}</dt>
+							<dt>{copy.gers}</dt>
+							<dd className="hue-id">{props.id}</dd>
+						</div>
+					) : null}
+					{props.confidence !== null ? (
+						<div>
+							<dt>{copy.confidence}</dt>
 							<dd>
-								{props.inIndustrialPark === null
-									? copy.industrialUnknown
-									: props.inIndustrialPark
-										? copy.industrialInside
-										: copy.industrialOutside}
+								{formatNumber(locale, props.confidence, {
+									maximumFractionDigits: 4,
+								})}
 							</dd>
 						</div>
-						<NearestRoadRow
-							coordinates={coordinates}
-							loaded={Boolean(data.roads)}
-							street={street}
-							locale={locale}
-							copy={copy}
-						/>
-					</>
+					) : null}
+					<div>
+						<dt>{copy.openingHours}</dt>
+						<dd>{props.openingHours ?? copy.missing}</dd>
+					</div>
+					{selection.dataset === "companies" ? (
+						<>
+							<div>
+								<dt>{copy.enterpriseCode}</dt>
+								<dd>{props.enterpriseCode ?? copy.missing}</dd>
+							</div>
+							<div>
+								<dt>{copy.legalName}</dt>
+								<dd>{props.legalName ?? copy.missing}</dd>
+							</div>
+							<div>
+								<dt>{copy.siteType}</dt>
+								<dd>
+									{props.siteType
+										? siteTypeLabel(props.siteType, locale)
+										: copy.missing}
+								</dd>
+							</div>
+							<div>
+								<dt>{copy.industrial}</dt>
+								<dd>
+									{props.inIndustrialPark === null
+										? copy.industrialUnknown
+										: props.inIndustrialPark
+											? copy.industrialInside
+											: copy.industrialOutside}
+								</dd>
+							</div>
+							<NearestRoadRow
+								coordinates={coordinates}
+								loaded={Boolean(data.roads)}
+								street={street}
+								locale={locale}
+								copy={copy}
+							/>
+						</>
+					) : null}
+				</dl>
+
+				{street ? <p className="hue-hint">{copy.nearestRoadNote}</p> : null}
+
+				{props.representative ? (
+					<p className="hue-hint">{copy.representative}</p>
 				) : null}
-			</dl>
 
-			{street ? <p className="hue-hint">{copy.nearestRoadNote}</p> : null}
-
-			{props.representative ? (
-				<p className="hue-hint">{copy.representative}</p>
-			) : null}
-
-			{embedded ? null : (
-				<div className="hue-tools">
-					{map ? (
-						<a
-							className="hue-retry"
-							href={map}
-							target="_blank"
-							rel="noreferrer"
-						>
-							{copy.map}
-						</a>
-					) : null}
-					{coordinates ? (
-						<button
-							type="button"
-							aria-pressed={isSavedPoint}
-							onClick={toggleSurvey}
-						>
-							{isSavedPoint ? copy.saved : copy.save}
-						</button>
-					) : null}
-				</div>
-			)}
-			<p className="hue-hint" role="status">
-				{statusText}
-			</p>
-			<details className="hue-about">
-				<summary>{`ⓘ ${copy.about}`}</summary>
-				<p className="hue-hint">
-					{selection.dataset === "companies"
-						? copy.businessDisclosure
-						: copy.disclosure}
+				{embedded ? null : (
+					<div className="hue-tools">
+						{map ? (
+							<a
+								className="hue-retry"
+								href={map}
+								target="_blank"
+								rel="noreferrer"
+							>
+								{copy.map}
+							</a>
+						) : null}
+						{coordinates ? (
+							<button
+								type="button"
+								aria-pressed={isSavedPoint}
+								onClick={toggleSurvey}
+							>
+								{isSavedPoint ? copy.saved : copy.save}
+							</button>
+						) : null}
+					</div>
+				)}
+				<p className="hue-hint" role="status">
+					{statusText}
 				</p>
+				<details className="hue-about">
+					<summary>{`ⓘ ${copy.about}`}</summary>
+					<p className="hue-hint">
+						{selection.dataset === "companies"
+							? copy.businessDisclosure
+							: copy.disclosure}
+					</p>
+				</details>
 			</details>
 		</div>
 	);

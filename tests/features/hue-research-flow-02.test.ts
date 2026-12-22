@@ -35,6 +35,33 @@ function rowByCode(
 }
 
 describe("Phase A2 — Four-pillar evidence model", () => {
+	it("D11: show the latest measured window and rate, not orders or an average", () => {
+		const report = buildEvidenceSummary({
+			locale: "vi",
+			scope: BASE_SCOPE,
+			sites: [
+				{
+					siteId: "A",
+					slotLabel: "A",
+					name: "A",
+					siteOperations: {
+						trafficCount: 90,
+						trafficDurationMinutes: 15,
+						trafficObservedDate: "2026-12-22",
+						trafficWindow: "18:00–18:15",
+						trafficSessions: 2,
+						trafficPerHour: 360,
+					},
+				},
+			],
+		});
+		const row = rowByCode(report, "A", "op_traffic");
+		expect(row.value).toBe(90);
+		expect(row.label).toContain("18:00–18:15");
+		expect(row.unit).toContain("360 lượt/giờ");
+		expect(row.sampleSize).toBe(2);
+		expect(row.sourceDate).toBe("2026-12-22");
+	});
 	it("separates PR #46 sample pair counts (4/152, 8/377, 1/41) and keeps sample businesses unverified", () => {
 		const summary = buildEvidenceSummary({
 			locale: "vi",

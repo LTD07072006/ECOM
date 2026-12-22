@@ -1,4 +1,5 @@
 import { orderThresholds } from "../compare-finance";
+import { compareHueObservationTimestamps } from "./date-time";
 import type { EvidenceSiteInput } from "./evidence";
 
 export type FeasibilityStatus =
@@ -201,15 +202,10 @@ const EVIDENCE_TIER_LABELS: Record<
 	solid: { vi: "Bằng chứng khá vững", en: "Solid evidence" },
 };
 
-function parseTimestamp(value: string | null): number {
-	if (!value) return Number.NEGATIVE_INFINITY;
-	const parsed = Date.parse(value);
-	return Number.isNaN(parsed) ? Number.NEGATIVE_INFINITY : parsed;
-}
-
 /**
  * Reconciles field observations against map claims without mutating the source.
- * When multiple observations share the same claim, the newest timestamp supersedes older ones.
+ * When multiple observations share the same claim, the newest Hue observation
+ * timestamp supersedes older ones (offsetless datetimes are Hue local time).
  */
 export function buildVerificationReconciliation(
 	observations: readonly ReconciliationObservationInput[],
@@ -223,9 +219,9 @@ export function buildVerificationReconciliation(
 			latestByClaim.set(key, obs);
 			continue;
 		}
-		const obsTime = parseTimestamp(obs.observedAt);
-		const existingTime = parseTimestamp(existing.observedAt);
-		if (obsTime > existingTime) {
+		if (
+			compareHueObservationTimestamps(obs.observedAt, existing.observedAt) > 0
+		) {
 			latestByClaim.set(key, obs);
 		}
 	}

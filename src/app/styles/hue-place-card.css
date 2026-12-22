@@ -188,6 +188,20 @@
 	border-radius: 8px;
 }
 
+.hue-detail :is(.hue-place-more, .hue-coord-formats) > summary {
+	cursor: pointer;
+	color: var(--accent-primary);
+	font-size: 0.8125rem;
+	min-block-size: 2rem;
+	padding-block: 0.35rem;
+	font-weight: 600;
+}
+.hue-detail .hue-place-more {
+	border-block-start: 1px solid var(--hue-rule);
+}
+.hue-detail .hue-coord-formats:not([open]) > summary {
+	min-block-size: 1.75rem;
+}
 /* Around within X km: the bars the circle itself holds, in the card. */
 .hue-place-circle {
 	display: grid;

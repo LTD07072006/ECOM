@@ -273,35 +273,36 @@ export function placePhotoAlt(
  * fails to decode falls back to the sketch instead of a blank frame.
  */
 export function PointMedia({
+	photoOnly = false,
 	feature,
 	locale,
 }: {
 	feature: GeoJSON.Feature;
 	locale: Locale;
+	photoOnly?: boolean;
 }) {
 	const { id, kind, name, source, confidence } = pointProperties(feature);
 	const [failed, setFailed] = useState<string>();
 	const photo = failed === id ? null : placePhoto(feature);
-	if (photo?.kind === "company")
-		return (
+	if (!photo && photoOnly) return null;
+	const content =
+		photo?.kind === "company" ? (
 			<CompanyPhoto
 				media={photo.media}
 				name={name}
 				locale={locale}
 				onError={() => setFailed(id)}
 			/>
-		);
-	if (photo?.kind === "sight")
-		return (
+		) : photo?.kind === "sight" ? (
 			<SightPhoto id={photo.sight.id} eager onError={() => setFailed(id)} />
+		) : (
+			<IndustryIllustration
+				kind={kind}
+				locale={locale}
+				origin={originBadge(source, confidence)}
+			/>
 		);
-	return (
-		<IndustryIllustration
-			kind={kind}
-			locale={locale}
-			origin={originBadge(source, confidence)}
-		/>
-	);
+	return photoOnly ? <div className="hue-place-cover">{content}</div> : content;
 }
 
 /**

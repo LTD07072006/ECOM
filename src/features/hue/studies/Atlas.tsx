@@ -49,6 +49,7 @@ import {
 	shortlistStorageKey,
 } from "./atlas-data";
 import "./atlas.css";
+import { populationProvenance } from "../legal-subset";
 import { boundsCenter, placeDetail } from "./point-readout";
 import { StudyMap } from "./StudyMap";
 import { StudyPointReadout } from "./StudyPointReadout";
@@ -403,6 +404,8 @@ export function Atlas({
 	scope,
 	update,
 	loadRoads,
+	roadState = "idle",
+	reportNextAction,
 	initialMetric = "density",
 }: StudyProps & { initialMetric?: AtlasMetricKey }) {
 	const copy = COPY[locale];
@@ -422,6 +425,17 @@ export function Atlas({
 	cameraRef.current = { mode, pitch, bearing };
 	const [rules, setRules] = useState<AtlasExclusions>(noExclusions);
 	const [picked, setPicked] = useState<string | null>(null);
+	useEffect(() => {
+		if (!reportNextAction || !picked) return;
+		const query = new URLSearchParams({
+			ward: picked,
+			radius: String(scope.radiusKm),
+			industry: scope.industry,
+		});
+		reportNextAction({ href: "/hue/customers?" + query });
+		return () => reportNextAction(null);
+	}, [picked, reportNextAction, scope.industry, scope.radiusKm]);
+	const yearbook = atlasNumber(populationProvenance.yearbook.people, 0, locale);
 	const [limitHit, setLimitHit] = useState(false);
 	const [shortlist, setShortlist] = useState<ShortlistEntry[]>([]);
 	const [restored, setRestored] = useState(false);
@@ -687,14 +701,24 @@ export function Atlas({
 			value: atlasNumber(publishedPopulation, 0, locale),
 			detail:
 				locale === "vi"
-					? "Tổng hồ sơ đơn vị đã nạp"
-					: "Sum of loaded unit profiles",
+					? "Không quy đổi sang dân số niên giám 2025: " + yearbook
+					: "Not interchangeable with the 2025 yearbook: " + yearbook,
 		},
 		{
 			label: locale === "vi" ? "Đường và kiệt, ngõ" : "Road and alley segments",
 			value: data.roads
 				? atlasNumber(data.roads.features.length, 0, locale)
-				: "—",
+				: roadState === "loading"
+					? locale === "vi"
+						? "Đang tải"
+						: "Loading"
+					: roadState === "error"
+						? locale === "vi"
+							? "Lỗi tải"
+							: "Load failed"
+						: locale === "vi"
+							? "Chưa tải"
+							: "Not loaded",
 			detail: data.roads
 				? locale === "vi"
 					? "Đã nạp lớp đường"
@@ -703,7 +727,7 @@ export function Atlas({
 					? "Chỉ nạp khi yêu cầu"
 					: "Loaded on request",
 			// A KPI that names the missing layer should be able to load it.
-			action: data.roads ? undefined : loadRoads,
+			action: data.roads || roadState === "loading" ? undefined : loadRoads,
 		},
 		{
 			label: locale === "vi" ? "Điểm POI dịch vụ" : "Service POIs",
@@ -753,7 +777,12 @@ export function Atlas({
 								className="hue-atlas-kpi-action"
 								onClick={stat.action}
 							>
-								{copy.loadRoads}
+								{" "}
+								{roadState === "error"
+									? locale === "vi"
+										? "Tải lại"
+										: "Retry"
+									: copy.loadRoads}
 							</button>
 						) : (
 							<small>{stat.detail}</small>

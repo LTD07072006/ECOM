@@ -101,6 +101,7 @@ import {
 } from "../market-report";
 import type { Data, Layer, MapEngine, MapProps, PointMode } from "../model";
 import {
+	businessCounts,
 	type Coordinates,
 	coordinatesOf,
 	distanceKm,
@@ -115,7 +116,7 @@ import {
 	type DemandSubWeights,
 } from "../site-demand-sensitivity";
 import { precomputedSamples, SITE_REFERENCE_COVERAGE } from "../site-index";
-import type { TopRun } from "../site-ranking";
+import { type TopRun, topRunKey } from "../site-ranking";
 import {
 	compareSiteRadii,
 	defaultSiteWeights,
@@ -129,6 +130,7 @@ import {
 import { sensitivityLabel, sensitivityWeights } from "../site-sensitivity";
 import type { WemapMap } from "../wemap-map";
 import "./compare.css";
+import { buildTopOnlyResearchAddon } from "../report/compare-snapshot";
 import { ExportPdf } from "../report/ExportPdf";
 import {
 	buildExecutiveSummary,
@@ -152,21 +154,23 @@ import {
 	type ResearchBrief,
 	ResearchBriefCard,
 	type ResearchScope,
-	selectObservationMetrics,
-	selectResearchEvidenceSummary,
-	selectSiteEvaluationInput,
 	type ShortlistAction,
 	type SummaryEvidenceRef,
 	saveResearchConsent,
+	selectObservationMetrics,
+	selectResearchEvidenceSummary,
+	selectSiteEvaluationInput,
 	useResearchFlowState,
 	VerificationPanel,
 	type WeightVersionRecord,
 } from "../research-flow";
-import { resolveSiteScenario } from "../research-flow/scenario";
-import { resolveDeferBothReason } from "../research-flow/ExecutiveSummaryCard";
-import { buildTopOnlyResearchAddon } from "../report/compare-snapshot";
 import { snapshotEvidence } from "../research-flow/decision-log";
+import {
+	deriveSummaryDecision,
+	resolveDeferBothReason,
+} from "../research-flow/ExecutiveSummaryCard";
 import { SiteMarkets } from "../research-flow/SiteMarkets";
+import { resolveSiteScenario } from "../research-flow/scenario";
 import type { PrimaryObservation } from "../research-flow/surveys";
 import { allSources, sourceBucket } from "./customers-analysis";
 import {
@@ -720,17 +724,16 @@ const copy = {
 			"Bản in không chứa bản đồ nền: khung bản đồ bị ẩn khi in, chỉ còn số, nguồn và giới hạn.",
 		reportLimits: "Giới hạn phải đọc kèm",
 		reportDataset: "Phiên bản dữ liệu",
-		reportSnapshot:
-			"Ảnh chụp OSM 03/12/2026, Overture 18/11/2026, hồ sơ hành chính 2025.",
+		reportSnapshot: "Toàn TP Huế · OSM {osm}, Overture {overture}",
 		reportCounts:
-			"2.935 POI, trong đó 1.750 điểm có tên; 968 điểm kinh doanh mẫu và 2 điểm cần duyệt. Đây là số dòng của mẫu, không phải tổng cơ sở đang kinh doanh.",
+			"{pois} POI, trong đó {named} điểm có tên; {sample} điểm kinh doanh mẫu và {review} điểm cần duyệt. Đây là số dòng của mẫu, không phải tổng cơ sở đang kinh doanh.",
 		reportWards: "{count} phường, xã trong phạm vi chọn của phiên",
 		limitPoi:
 			"Số đếm là điểm đã ghi nhận trong ảnh chụp, không phải số cơ sở thực tế ngoài đường.",
 		limitNamed:
-			"Bản đồ chỉ vẽ điểm có tên (1.750); bảng đếm cả 2.935 điểm nên hai số không bằng nhau.",
+			"Bản đồ chỉ vẽ điểm có tên; bảng đếm cả điểm không tên nên hai số có thể khác nhau.",
 		limitSample:
-			"968 điểm kinh doanh mẫu và 2 điểm cần duyệt là điểm dữ liệu, không phải pháp nhân.",
+			"Các điểm kinh doanh mẫu và điểm cần duyệt là điểm dữ liệu, không phải pháp nhân.",
 		limitCircle:
 			"Vòng tròn là khung đếm, không phải thời gian đi lại, vùng hấp dẫn hay ranh pháp lý.",
 		limitFitOut:
@@ -1183,17 +1186,16 @@ const copy = {
 			"The printout carries no basemap: the map frames are hidden when printing, leaving only figures, sources and limits.",
 		reportLimits: "Limits to read alongside",
 		reportDataset: "Dataset version",
-		reportSnapshot:
-			"OSM snapshot 03/12/2026, Overture 18/11/2026, 2025 administrative record.",
+		reportSnapshot: "Huế city-wide · OSM {osm}, Overture {overture}",
 		reportCounts:
-			"2,935 POIs, of which 1,750 carry a name; 968 sample business sites and 2 needing review. These are the sample's rows, not every operating business.",
+			"{pois} POIs, of which {named} carry a name; {sample} sample business sites and {review} needing review. These are the sample's rows, not every operating business.",
 		reportWards: "{count} wards or communes selected in this session",
 		limitPoi:
 			"The counts are points recorded in the snapshot, not businesses on the street.",
 		limitNamed:
-			"The map draws named points only (1,750); the table counts all 2,935, so the two numbers differ.",
+			"The map draws named points only; the table includes unnamed points, so totals can differ.",
 		limitSample:
-			"The 968 sample business sites and 2 review points are data points, never legal entities.",
+			"Sample business sites and review points are data points, never legal entities.",
 		limitCircle:
 			"A circle is a counting frame, not a travel time, a catchment or a legal boundary.",
 		limitFitOut:
@@ -1853,7 +1855,7 @@ export function Compare({
 	>({});
 	const [topOpen, setTopOpen] = useState(false);
 
-	const [topRun, setTopRun] = useState<TopRun | null>(null);
+	const [rawTopRun, setTopRun] = useState<TopRun | null>(null);
 	/** Bumped on every A/B/C replacement, so finance drafts remount empty. */
 	const [financeEpoch, setFinanceEpoch] = useState(0);
 	const [hasFinanceDraft, setHasFinanceDraft] = useState(false);
@@ -2139,19 +2141,13 @@ export function Compare({
 			}),
 		[researchBrief.researchId, researchObservations],
 	);
-	const mapPoiIds = useMemo(() => {
-		const ids: string[] = [];
-		for (const feature of data.pois?.features ?? []) {
-			const id = pointProperties(feature).id;
-			if (id) ids.push(id);
-		}
-		return ids;
-	}, [data.pois?.features]);
+
 	const siteCompetitorStats = useMemo(() => {
 		const map = new Map<
 			string,
 			{
 				customersFourGroupPoiCount: number | null;
+				mapPoiIds: string[] | undefined;
 				checkedCompetitorsCount: number | null;
 				discoveredOutsideMapCount: number;
 				metrics: ReturnType<typeof selectObservationMetrics>;
@@ -2163,11 +2159,7 @@ export function Compare({
 			const observations = filterObservationsByScope(scopedObservations, {
 				siteId,
 			});
-			const metrics = selectObservationMetrics(observations, {
-				minSample: 5,
-				mapPoiIds: hasPoiLayer ? mapPoiIds : undefined,
-				productSpec: researchBrief.productSpec,
-			});
+			const mapPoiIds: string[] = [];
 			let fourGroupCount: number | null = null;
 			if (hasPoiLayer && data.pois) {
 				const seen = new Set<string>();
@@ -2176,6 +2168,10 @@ export function Compare({
 					const coords = coordinatesOf(feature);
 					if (!coords) continue;
 					if (!(distanceKm(site.coords, coords) <= effectiveRadiusKm)) continue;
+					if (matchesIndustry(feature, scope.industry)) {
+						const id = pointProperties(feature).id;
+						if (id) mapPoiIds.push(id);
+					}
 					if (sourceBucket(feature, scope.industry, allSources) === null)
 						continue;
 					const id = pointProperties(feature).id;
@@ -2188,7 +2184,14 @@ export function Compare({
 				}
 				fourGroupCount = seen.size + unnamedCount;
 			}
+			const ids = hasPoiLayer ? mapPoiIds : undefined;
+			const metrics = selectObservationMetrics(observations, {
+				minSample: 5,
+				mapPoiIds: ids,
+				productSpec: researchBrief.productSpec,
+			});
 			map.set(siteId, {
+				mapPoiIds: ids,
 				metrics,
 				customersFourGroupPoiCount: fourGroupCount,
 				checkedCompetitorsCount: metrics.checkedCompetitorsCount,
@@ -2201,7 +2204,6 @@ export function Compare({
 		analysis.sites,
 		data.pois,
 		effectiveRadiusKm,
-		mapPoiIds,
 		researchBrief.productSpec,
 		scope.industry,
 		scopedObservations,
@@ -2251,7 +2253,7 @@ export function Compare({
 					scopeKey: researchBrief.scopeKey,
 					observations,
 					minSample: 5,
-					mapPoiIds: hasPoiLayer ? mapPoiIds : undefined,
+					mapPoiIds: hasPoiLayer ? compStats?.mapPoiIds : undefined,
 					brief: researchBrief,
 					territory: {
 						layersLoaded: {
@@ -2270,9 +2272,9 @@ export function Compare({
 						thinSample:
 							site.scoreResult.matchedPoiCount != null &&
 							site.scoreResult.matchedPoiCount < competitorSampleMinimum,
-						sampleBusinessesCount: 968,
-						verifiedLegalCount: 0,
-						competitorListTotal: site.scoreResult.matchedPoiCount,
+						sampleBusinessesCount: site.scoreResult.companies,
+						reviewBusinessesCount:
+							site.scoreResult.activityAttractors?.reviewCompanies,
 					},
 					siteOperations: {
 						scoreRaw: site.scoreResult.scoreRaw,
@@ -2300,7 +2302,6 @@ export function Compare({
 		data.pois,
 		data.wards,
 		locale,
-		mapPoiIds,
 		researchBrief,
 		researchScope,
 		scopedObservations,
@@ -2325,7 +2326,7 @@ export function Compare({
 				activeScopeKey: researchBrief.scopeKey,
 				observations,
 				minSample: 5,
-				mapPoiIds: hasPoiLayer ? mapPoiIds : undefined,
+				mapPoiIds: hasPoiLayer ? compStats?.mapPoiIds : undefined,
 				brief: researchBrief,
 				gisScoreRaw: site.scoreResult.scoreRaw,
 				priceVnd: financials.effectivePriceVnd,
@@ -2371,9 +2372,9 @@ export function Compare({
 					thinSample:
 						site.scoreResult.matchedPoiCount != null &&
 						site.scoreResult.matchedPoiCount < competitorSampleMinimum,
-					sampleBusinessesCount: 968,
-					verifiedLegalCount: 0,
-					competitorListTotal: site.scoreResult.matchedPoiCount,
+					sampleBusinessesCount: site.scoreResult.companies,
+					reviewBusinessesCount:
+						site.scoreResult.activityAttractors?.reviewCompanies,
 				},
 				siteOperations: {
 					scoreRaw: site.scoreResult.scoreRaw,
@@ -2403,7 +2404,6 @@ export function Compare({
 		data.companies,
 		data.pois,
 		data.wards,
-		mapPoiIds,
 		researchBrief,
 		scopedObservations,
 		siteCompetitorStats,
@@ -2480,33 +2480,91 @@ export function Compare({
 		() => [...siteEvaluations.values()],
 		[siteEvaluations],
 	);
-	const allSitesDeferred =
-		siteEvaluationList.length >= 2
-			? resolveDeferBothReason(siteEvaluationList, locale)
-			: null;
-	const executiveSummaryData = useMemo(() => {
-		const input = {
+	const topRun = useMemo(() => {
+		if (!rawTopRun) return null;
+		if (catchmentMode === "walking") return null;
+		if (rawTopRun.industry !== scope.industry) return null;
+		if (Math.abs(rawTopRun.radiusKm - effectiveRadiusKm) > 1e-9) return null;
+		if (
+			rawTopRun.weights.demand !== weights.demand ||
+			rawTopRun.weights.competition !== weights.competition ||
+			rawTopRun.weights.access !== weights.access
+		)
+			return null;
+		if (rawTopRun.dataVersion !== (data.version ?? "unknown")) return null;
+		const excludedIds = siteInputs.flatMap((site) =>
+			site.anchorId ? [site.anchorId] : [],
+		);
+		const options = {
+			data,
+			industry: scope.industry,
+			radiusKm: effectiveRadiusKm,
+			weights,
+			wardCode: rawTopRun.wardCode,
+			excludedIds,
+		};
+		const matchesDiverse =
+			topRunKey({ ...options, diverse: true }) === rawTopRun.key ||
+			topRunKey({ ...options, diverse: false }) === rawTopRun.key;
+		if (!matchesDiverse) return null;
+		return rawTopRun;
+	}, [
+		catchmentMode,
+		data,
+		data.version,
+		effectiveRadiusKm,
+		rawTopRun,
+		scope.industry,
+		siteInputs,
+		weights,
+	]);
+	const decisionInput = useMemo(
+		() => ({
 			locale,
 			brief: researchBrief,
 			siteEvidence: primarySiteEvidence,
 			siteEvaluations: siteEvaluationList,
+			siteCount: analysis.sites.length,
+			roadsLoaded: analysis.roadsLoaded,
+			poisLoaded: analysis.poisLoaded,
+			weightsValid: analysis.weightsValid,
+			verdictState: analysis.verdict.state,
 			topLeaderName: topRun?.sites[0]?.name ?? null,
 			datasetVersion: analysis.dataVersion,
 			dataDate: analysis.poisLoaded ? osmSnapshot : null,
-		};
+			industry: scope.industry,
+			radiusKm: effectiveRadiusKm,
+		}),
+		[
+			topRun,
+			analysis.dataVersion,
+			analysis.poisLoaded,
+			analysis.roadsLoaded,
+			analysis.sites.length,
+			analysis.verdict.state,
+			analysis.weightsValid,
+			effectiveRadiusKm,
+			locale,
+			primarySiteEvidence,
+			researchBrief,
+			scope.industry,
+			siteEvaluationList,
+		],
+	);
+	const summaryDecision = useMemo(
+		() => deriveSummaryDecision(decisionInput),
+		[decisionInput],
+	);
+	const allSitesDeferred =
+		summaryDecision.phase === "defer_all"
+			? resolveDeferBothReason(siteEvaluationList, locale)
+			: null;
+	const executiveSummaryData = useMemo(() => {
 		return {
-			summary: buildExecutiveSummary(input),
-			questions: buildSixQuestions(input),
+			summary: buildExecutiveSummary(decisionInput),
+			questions: buildSixQuestions(decisionInput),
 		};
-	}, [
-		analysis.dataVersion,
-		analysis.poisLoaded,
-		locale,
-		primarySiteEvidence,
-		researchBrief,
-		siteEvaluationList,
-		topRun,
-	]);
+	}, [decisionInput]);
 	const handleInspectEvidence = useCallback((ref: SummaryEvidenceRef) => {
 		setFocusedEvidenceDrawer({
 			siteId: ref.siteId,
@@ -2540,11 +2598,9 @@ export function Compare({
 	const researchReportAddon = useMemo(() => {
 		// Build public answers from the same evaluation without private decision notes.
 		const publicQuestions = buildSixQuestions({
-			locale,
+			...decisionInput,
 			publicReport: true,
-			siteEvidence: primarySiteEvidence,
 			brief: { ...researchBrief, switchCondition: "" },
-			siteEvaluations: siteEvaluationList,
 		});
 		const sixQuestionsViMap = {
 			"Khảo sát đâu trước?": publicQuestions[0]?.answer,
@@ -2567,23 +2623,35 @@ export function Compare({
 		return buildResearchReportAddon({
 			locale,
 			evidenceSummary: compareEvidenceSummary,
-			currentCandidates: decisionCandidates.map((c) =>
-				c.reasonCodes.includes("capacity_below_break_even")
-					? {
-							...c,
-							nextAction: vi
-								? "Xác minh công suất trước khi xem xét lại"
-								: "Check capacity before reconsidering",
-							reconsiderCondition: null,
-						}
-					: c,
-			),
+			currentCandidates: decisionCandidates.map((c) => ({
+				...c,
+				recommendation: vi
+					? c.recommendation
+					: (new Map([
+							["unranked_missing_data", "Required data missing"],
+							["priority_survey", "Prioritise survey"],
+							["deferred_capacity", "Deferred: capacity"],
+							["deferred_constraint", "Deferred: required conditions"],
+							["shortlisted", "Shortlisted"],
+						]).get(c.feasibilityStatus) ?? "Not yet assessed"),
+				nextAction: c.reasonCodes.includes("capacity_below_break_even")
+					? vi
+						? "Xác minh công suất trước khi xem xét lại"
+						: "Check capacity before reconsidering"
+					: vi
+						? c.nextAction
+						: c.reasonCodes.includes("missing_capacity_or_confirmed_rent")
+							? "Confirm capacity and rent on site"
+							: "Verify on site",
+				reconsiderCondition: null,
+			})),
 			siteFinance: decisionCandidates.flatMap((c) => {
 				const f = resolveSiteScenario(researchBrief, c.siteId);
 				if (f.breakEvenOrdersPerDay == null) return [];
 				return [
 					{
 						label: c.label ?? c.siteId,
+						priceVnd: f.effectivePriceVnd,
 						monthlyRentVnd: f.rentVndMonth,
 						fixedCostVnd: f.effectiveFixedCostVnd,
 						variableCostPerOrderVnd: f.variableCostPerOrderVnd,
@@ -2612,11 +2680,10 @@ export function Compare({
 	}, [
 		compareEvidenceSummary,
 		decisionCandidates,
+		decisionInput,
 		decisionSnapshots,
 		executiveSummaryData,
-		primarySiteEvidence,
 		researchBrief,
-		siteEvaluationList,
 		vi,
 		locale,
 		researchOutcomes,
@@ -3417,7 +3484,9 @@ export function Compare({
 
 	/* ---------------------------------------------------- desktop map panes */
 
-	const desktopPaneIndices = [leftSiteIndex, rightSiteIndex] as const;
+	const desktopPaneIndices = sites.length
+		? [leftSiteIndex, rightSiteIndex]
+		: [leftSiteIndex];
 
 	const renderMapPane = (
 		siteIndex: number,
@@ -3656,6 +3725,7 @@ export function Compare({
 				data-verdict-state={
 					allSitesDeferred ? "defer_both" : analysis.verdict.state
 				}
+				data-decision-phase={summaryDecision.phase}
 			>
 				<div className="study-compare-verdict-head">
 					<span className="study-compare-verdict-badge">
@@ -3684,15 +3754,87 @@ export function Compare({
 						: analysis.verdict.headline[locale]}
 				</h2>
 
-				{thinSampleWarning}
+				<div className="study-compare-limitations">
+					{thinSampleWarning}
 
-				<p className="hue-hint study-compare-verdict-caveat">
-					{isDemoCenterPair(sites)
-						? text.verdictDemoCaveat
-						: text.verdictGeneralCaveat}
-				</p>
+					<p className="hue-hint study-compare-verdict-caveat">
+						{isDemoCenterPair(sites)
+							? text.verdictDemoCaveat
+							: text.verdictGeneralCaveat}
+					</p>
+					{summaryDecision.phase === "missing_layers" &&
+					summaryDecision.missingLayers.length > 0 ? (
+						<p
+							className="hue-hint study-compare-decision-missing"
+							role="status"
+							data-decision-missing="true"
+						>
+							{vi
+								? `Lớp còn thiếu: ${summaryDecision.missingLayers.join(", ")}. Tải lại trước khi xếp hạng. Thiếu không phải 0.`
+								: `Missing layers: ${summaryDecision.missingLayers.join(", ")}. Load or retry before ranking — never treat missing as zero.`}
+						</p>
+					) : null}
+				</div>
+				{summaryDecision.phase === "prioritize_survey" &&
+				summaryDecision.conditions.length > 0 ? (
+					<div
+						className="study-compare-decision-conditions"
+						role="status"
+						data-decision-conditions="true"
+					>
+						<p>
+							<strong>
+								{vi ? "Thứ tự ưu tiên khảo sát" : "Survey priority"}:
+							</strong>{" "}
+							{summaryDecision.surveyOrder.join(" → ")}
+						</p>
+						<ul>
+							{summaryDecision.conditions.map((condition) => (
+								<li key={condition.siteId}>
+									<strong>{condition.label}:</strong> {condition.condition}
+								</li>
+							))}
+						</ul>
+					</div>
+				) : null}
 
 				<div className="study-actions study-compare-noprint">
+					<select
+						aria-label={vi ? "Đi tới phần" : "Jump to section"}
+						value=""
+						onChange={(event) => {
+							const id = event.target.value;
+							if (!id) return;
+							if (id === "top-sites-panel") setTopOpen(true);
+							if (id === "study-compare-finance") setActiveTab("finance");
+							if (id === "hue-compare-report") setActiveTab("report");
+							requestAnimationFrame(() => {
+								const target = document.getElementById(id);
+								if (!target) return;
+								target.tabIndex = -1;
+								target.focus({ preventScroll: true });
+								target.scrollIntoView({ block: "start" });
+							});
+						}}
+					>
+						<option value="" disabled>
+							{vi ? "Đi tới…" : "Jump to…"}
+						</option>
+						<option value="compare-map-stage">
+							{vi ? "So sánh" : "Compare"}
+						</option>
+						<option value="top-sites-panel">Top 5</option>
+						<option value="study-compare-finance">{text.financeTitle}</option>
+						{sites.length > 0 && (
+							<option value="research-evidence-title">
+								{vi ? "Bằng chứng" : "Evidence"}
+							</option>
+						)}
+						<option value="rf-history-title">
+							{vi ? "Lịch sử" : "History"}
+						</option>
+						<option value="hue-compare-report">{text.reportTitle}</option>
+					</select>
 					<button type="button" onClick={handleJumpToWhy}>
 						{text.verdictWhyBtn}
 					</button>
@@ -3880,6 +4022,7 @@ export function Compare({
 							onClick={() => setPicking((on) => !on)}
 						>
 							{text.startPick}
+							{sites.length < 3 ? " " + letters[sites.length] : ""}
 						</button>
 						<button
 							type="button"
@@ -3911,7 +4054,7 @@ export function Compare({
 						>
 							−
 						</button>
-						{!data.roads ? (
+						{!data.roads && !analysis.verdict.needsRoadsLoad ? (
 							<button type="button" onClick={loadRoads}>
 								{text.loadRoads}
 							</button>
@@ -4038,6 +4181,13 @@ export function Compare({
 				brief={researchBrief}
 				siteEvidence={primarySiteEvidence}
 				siteEvaluations={siteEvaluationList}
+				siteCount={analysis.sites.length}
+				roadsLoaded={analysis.roadsLoaded}
+				poisLoaded={analysis.poisLoaded}
+				weightsValid={analysis.weightsValid}
+				verdictState={analysis.verdict.state}
+				industry={scope.industry}
+				radiusKm={effectiveRadiusKm}
 				topLeaderName={topRun?.sites[0]?.name ?? null}
 				datasetVersion={analysis.dataVersion}
 				dataDate={analysis.poisLoaded ? osmSnapshot : null}
@@ -4519,253 +4669,270 @@ export function Compare({
 			</section>
 
 			{/* ====================== 4. COMPACT DIFFERENCE TABLE ====================== */}
-			<section className="study-section" aria-labelledby="study-compare-table">
-				<h2 id="study-compare-table">{text.tableTitle}</h2>
-				<p className="hue-hint">{text.tableHint}</p>
-				<p className="hue-hint">
-					{fill(text.tableScope, {
-						term: competitorRowLabel,
-						industry: analysis.industryLabel[locale],
-						radius: km(effectiveRadiusKm),
-					})}{" "}
-					{fill(text.broadScopeNote, {
-						sector: analysis.broadGroupLabel[locale],
-						radius: km(effectiveRadiusKm),
-						industry: analysis.industryLabel[locale],
-					})}
-				</p>
-				{!hasPois ? <p className="hue-hint">{text.noPois}</p> : null}
-				<div className="study-table">
-					<table>
-						<thead>
-							<tr>
-								<th scope="col">{text.tableColumn}</th>
-								{analysis.sites.map((site) => (
-									<th scope="col" key={`${site.letter}-head`}>
-										{site.letter}
-										{site.isLeader ? " ★" : ""}
-									</th>
-								))}
-							</tr>
-						</thead>
-						<tbody>
-							<tr>
-								<th scope="row">{competitorRowLabel}</th>
-								{analysis.sites.map((site) => {
-									const matched = site.scoreResult.matchedPoiCount;
-									const counted = site.scoreResult.countedCompetitorCount;
-									const excludedCount =
-										site.scoreResult.excludedAnchorIds.length;
-									return (
-										<td key={`${site.letter}-competitors`}>
-											{count(counted)}
-											{excludedCount > 0 && matched !== null
-												? ` (${number(matched)} − ${number(excludedCount)})`
-												: ""}
-										</td>
-									);
-								})}
-							</tr>
-							<tr>
-								<th scope="row">
-									{fill(text.broadGroupRow, {
-										group: analysis.broadGroupLabel[locale],
+			{analysis.sites.length === 0 ? (
+				<section
+					className="study-section"
+					aria-labelledby="study-compare-table"
+				>
+					<h2 id="study-compare-table">{text.tableTitle}</h2>
+					<p className="hue-hint" data-empty-comparison-prompt="true">
+						{vi
+							? "Chưa chọn điểm so sánh — chọn điểm A hoặc nạp cặp A/B mẫu để bắt đầu, không hiển thị bảng rỗng như kết quả."
+							: "No comparison sites selected — choose site A or load the sample A/B pair to start; an empty table is not shown as a result."}
+					</p>
+				</section>
+			) : (
+				<section
+					className="study-section"
+					aria-labelledby="study-compare-table"
+				>
+					<h2 id="study-compare-table">{text.tableTitle}</h2>
+					<p className="hue-hint">{text.tableHint}</p>
+					<p className="hue-hint">
+						{fill(text.tableScope, {
+							term: competitorRowLabel,
+							industry: analysis.industryLabel[locale],
+							radius: km(effectiveRadiusKm),
+						})}{" "}
+						{fill(text.broadScopeNote, {
+							sector: analysis.broadGroupLabel[locale],
+							radius: km(effectiveRadiusKm),
+							industry: analysis.industryLabel[locale],
+						})}
+					</p>
+					{!hasPois ? <p className="hue-hint">{text.noPois}</p> : null}
+					<div className="study-table">
+						<table>
+							<thead>
+								<tr>
+									<th scope="col">{text.tableColumn}</th>
+									{analysis.sites.map((site) => (
+										<th scope="col" key={`${site.letter}-head`}>
+											{site.letter}
+											{site.isLeader ? " ★" : ""}
+										</th>
+									))}
+								</tr>
+							</thead>
+							<tbody>
+								<tr>
+									<th scope="row">{competitorRowLabel}</th>
+									{analysis.sites.map((site) => {
+										const matched = site.scoreResult.matchedPoiCount;
+										const counted = site.scoreResult.countedCompetitorCount;
+										const excludedCount =
+											site.scoreResult.excludedAnchorIds.length;
+										return (
+											<td key={`${site.letter}-competitors`}>
+												{count(counted)}
+												{excludedCount > 0 && matched !== null
+													? ` (${number(matched)} − ${number(excludedCount)})`
+													: ""}
+											</td>
+										);
 									})}
-								</th>
-								{analysis.sites.map((site) => (
-									<td key={`${site.letter}-broad`}>
-										{count(site.scoreResult.broadGroupCount)}
-									</td>
-								))}
-							</tr>
-							<tr>
-								<th scope="row">{text.density}</th>
-								{analysis.sites.map((site) => (
-									<td key={`${site.letter}-density`}>
-										{number(site.survey.densityPerKm2, 1)}
-									</td>
-								))}
-							</tr>
-							<tr>
-								<th scope="row">{text.poiSample}</th>
-								{analysis.sites.map((site) => (
-									<td key={`${site.letter}-pois`}>
-										{count(site.scoreResult.sampleSize)}
-									</td>
-								))}
-							</tr>
-							<tr>
-								<th scope="row">{text.companySample}</th>
-								{analysis.sites.map((site) => (
-									<td key={`${site.letter}-companies`}>
-										{number(site.scoreResult.companies)}
-									</td>
-								))}
-							</tr>
-							<tr>
-								<th scope="row">{text.companyReview}</th>
-								{analysis.sites.map((site) => (
-									<td key={`${site.letter}-review`}>
-										{number(
-											site.scoreResult.activityAttractors.reviewCompanies,
-										)}
-									</td>
-								))}
-							</tr>
-							<tr>
-								<th scope="row">{text.supportEducation}</th>
-								{analysis.sites.map((site) => (
-									<td key={`${site.letter}-education`}>
-										{count(site.survey.support.education)}
-									</td>
-								))}
-							</tr>
-							<tr>
-								<th scope="row">{text.supportLodging}</th>
-								{analysis.sites.map((site) => (
-									<td key={`${site.letter}-lodging`}>
-										{count(site.survey.support.lodging)}
-									</td>
-								))}
-							</tr>
-							<tr>
-								<th scope="row">{text.supportTourism}</th>
-								{analysis.sites.map((site) => (
-									<td key={`${site.letter}-tourism`}>
-										{count(site.survey.support.tourism)}
-									</td>
-								))}
-							</tr>
-							<tr>
-								<th scope="row">{text.majorRoad}</th>
-								{analysis.sites.map((site) => {
-									const road = site.scoreResult.nearestMajorRoad;
-									return (
-										<td key={`${site.letter}-road`}>
-											{road
-												? `${road.name || road.kind} · ${number(road.meters)} m`
-												: data.roads
-													? "—"
-													: text.gapMissing}
+								</tr>
+								<tr>
+									<th scope="row">
+										{fill(text.broadGroupRow, {
+											group: analysis.broadGroupLabel[locale],
+										})}
+									</th>
+									{analysis.sites.map((site) => (
+										<td key={`${site.letter}-broad`}>
+											{count(site.scoreResult.broadGroupCount)}
 										</td>
-									);
-								})}
-							</tr>
-							<tr>
-								<th scope="row">{text.wardShareRow}</th>
-								{analysis.sites.map((site) => {
-									const shares = site.scoreResult.wardShares;
-									const topWards = shares.slice(0, 2);
-									const remainingWards = shares.slice(2);
-									const otherPct = remainingWards.reduce(
-										(sum, ws) => sum + ws.share * 100,
-										0,
-									);
-									const outsideShare = site.scoreResult.outsideShare;
-									const roundedSum =
-										shares.reduce(
-											(sum, ws) => sum + Math.round(ws.share * 1000) / 10,
-											0,
-										) +
-										(outsideShare > 0
-											? Math.round(outsideShare * 1000) / 10
-											: 0);
-									const roundingResidual = 100 - roundedSum;
-									return (
-										<td key={`${site.letter}-wards`}>
-											{shares.length ? (
-												<>
-													<div>
-														{topWards
-															.map(
-																(ws) =>
-																	`${ws.name} (${number(ws.share * 100, 1)}%)`,
-															)
-															.join(", ")}
-													</div>
-													{remainingWards.length > 0 ? (
-														<div className="hue-hint">
-															{fill(text.wardOtherLabel, {
-																share: number(otherPct, 1),
-															})}
-															<details className="study-compare-wards-more">
-																<summary>
-																	{fill(text.wardMoreToggle, {
-																		count: number(remainingWards.length),
-																	})}
-																</summary>
-																<span>
-																	{remainingWards
-																		.map(
-																			(ws) =>
-																				`${ws.name} (${number(ws.share * 100, 1)}%)`,
-																		)
-																		.join(", ")}
-																</span>
-															</details>
-														</div>
-													) : null}
-													{outsideShare > 0 ? (
-														<div className="hue-hint">
-															{fill(text.wardOutsideBoundary, {
-																share: number(outsideShare * 100, 1),
-															})}
-														</div>
-													) : null}
-													{Math.abs(roundingResidual) >= 0.05 ? (
-														<div className="hue-hint">
-															{fill(text.wardRoundingResidual, {
-																share: number(Math.abs(roundingResidual), 1),
-															})}
-														</div>
-													) : null}
-												</>
-											) : (
-												site.scoreResult.wardName || "—"
+									))}
+								</tr>
+								<tr>
+									<th scope="row">{text.density}</th>
+									{analysis.sites.map((site) => (
+										<td key={`${site.letter}-density`}>
+											{number(site.survey.densityPerKm2, 1)}
+										</td>
+									))}
+								</tr>
+								<tr>
+									<th scope="row">{text.poiSample}</th>
+									{analysis.sites.map((site) => (
+										<td key={`${site.letter}-pois`}>
+											{count(site.scoreResult.sampleSize)}
+										</td>
+									))}
+								</tr>
+								<tr>
+									<th scope="row">{text.companySample}</th>
+									{analysis.sites.map((site) => (
+										<td key={`${site.letter}-companies`}>
+											{number(site.scoreResult.companies)}
+										</td>
+									))}
+								</tr>
+								<tr>
+									<th scope="row">{text.companyReview}</th>
+									{analysis.sites.map((site) => (
+										<td key={`${site.letter}-review`}>
+											{number(
+												site.scoreResult.activityAttractors.reviewCompanies,
 											)}
 										</td>
-									);
-								})}
-							</tr>
-							<tr>
-								<th scope="row">{text.clearance}</th>
-								{analysis.sites.map((site) => (
-									<td key={`${site.letter}-clearance`}>
-										{site.survey.insideTerritory === false
-											? text.gapOutside
-											: km(site.survey.clearanceKm)}
-										{site.survey.extendsBeyondTerritory
-											? ` · ${text.beyond}`
-											: ""}
-									</td>
-								))}
-							</tr>
-							<tr>
-								<th scope="row">{text.score}</th>
-								{analysis.sites.map((site) => {
-									const result = site.scoreResult;
-									const label =
-										result.score === null
-											? (result.reason && gapReason(result.reason, text)) ||
-												text.notScored
-											: number(result.scoreRaw ?? result.score, 1);
-									return (
-										<td
-											key={`${site.letter}-score`}
-											className={
-												site.isLeader ? "study-compare-best" : undefined
-											}
-										>
-											{label}
+									))}
+								</tr>
+								<tr>
+									<th scope="row">{text.supportEducation}</th>
+									{analysis.sites.map((site) => (
+										<td key={`${site.letter}-education`}>
+											{count(site.survey.support.education)}
 										</td>
-									);
-								})}
-							</tr>
-						</tbody>
-					</table>
-				</div>
-				<p className="hue-hint">{text.sparseNote}</p>
-			</section>
+									))}
+								</tr>
+								<tr>
+									<th scope="row">{text.supportLodging}</th>
+									{analysis.sites.map((site) => (
+										<td key={`${site.letter}-lodging`}>
+											{count(site.survey.support.lodging)}
+										</td>
+									))}
+								</tr>
+								<tr>
+									<th scope="row">{text.supportTourism}</th>
+									{analysis.sites.map((site) => (
+										<td key={`${site.letter}-tourism`}>
+											{count(site.survey.support.tourism)}
+										</td>
+									))}
+								</tr>
+								<tr>
+									<th scope="row">{text.majorRoad}</th>
+									{analysis.sites.map((site) => {
+										const road = site.scoreResult.nearestMajorRoad;
+										return (
+											<td key={`${site.letter}-road`}>
+												{road
+													? `${road.name || road.kind} · ${number(road.meters)} m`
+													: data.roads
+														? "—"
+														: text.gapMissing}
+											</td>
+										);
+									})}
+								</tr>
+								<tr>
+									<th scope="row">{text.wardShareRow}</th>
+									{analysis.sites.map((site) => {
+										const shares = site.scoreResult.wardShares;
+										const topWards = shares.slice(0, 2);
+										const remainingWards = shares.slice(2);
+										const otherPct = remainingWards.reduce(
+											(sum, ws) => sum + ws.share * 100,
+											0,
+										);
+										const outsideShare = site.scoreResult.outsideShare;
+										const roundedSum =
+											shares.reduce(
+												(sum, ws) => sum + Math.round(ws.share * 1000) / 10,
+												0,
+											) +
+											(outsideShare > 0
+												? Math.round(outsideShare * 1000) / 10
+												: 0);
+										const roundingResidual = 100 - roundedSum;
+										return (
+											<td key={`${site.letter}-wards`}>
+												{shares.length ? (
+													<>
+														<div>
+															{topWards
+																.map(
+																	(ws) =>
+																		`${ws.name} (${number(ws.share * 100, 1)}%)`,
+																)
+																.join(", ")}
+														</div>
+														{remainingWards.length > 0 ? (
+															<div className="hue-hint">
+																{fill(text.wardOtherLabel, {
+																	share: number(otherPct, 1),
+																})}
+																<details className="study-compare-wards-more">
+																	<summary>
+																		{fill(text.wardMoreToggle, {
+																			count: number(remainingWards.length),
+																		})}
+																	</summary>
+																	<span>
+																		{remainingWards
+																			.map(
+																				(ws) =>
+																					`${ws.name} (${number(ws.share * 100, 1)}%)`,
+																			)
+																			.join(", ")}
+																	</span>
+																</details>
+															</div>
+														) : null}
+														{outsideShare > 0 ? (
+															<div className="hue-hint">
+																{fill(text.wardOutsideBoundary, {
+																	share: number(outsideShare * 100, 1),
+																})}
+															</div>
+														) : null}
+														{Math.abs(roundingResidual) >= 0.05 ? (
+															<div className="hue-hint">
+																{fill(text.wardRoundingResidual, {
+																	share: number(Math.abs(roundingResidual), 1),
+																})}
+															</div>
+														) : null}
+													</>
+												) : (
+													site.scoreResult.wardName || "—"
+												)}
+											</td>
+										);
+									})}
+								</tr>
+								<tr>
+									<th scope="row">{text.clearance}</th>
+									{analysis.sites.map((site) => (
+										<td key={`${site.letter}-clearance`}>
+											{site.survey.insideTerritory === false
+												? text.gapOutside
+												: km(site.survey.clearanceKm)}
+											{site.survey.extendsBeyondTerritory
+												? ` · ${text.beyond}`
+												: ""}
+										</td>
+									))}
+								</tr>
+								<tr>
+									<th scope="row">{text.score}</th>
+									{analysis.sites.map((site) => {
+										const result = site.scoreResult;
+										const label =
+											result.score === null
+												? (result.reason && gapReason(result.reason, text)) ||
+													text.notScored
+												: number(result.scoreRaw ?? result.score, 1);
+										return (
+											<td
+												key={`${site.letter}-score`}
+												className={
+													site.isLeader ? "study-compare-best" : undefined
+												}
+											>
+												{label}
+											</td>
+										);
+									})}
+								</tr>
+							</tbody>
+						</table>
+					</div>
+					<p className="hue-hint">{text.sparseNote}</p>
+				</section>
+			)}
 
 			{/* ====================== 5. GROUPED LOWER TABS ====================== */}
 			<div className="study-compare-tabs-shell">
@@ -6028,7 +6195,6 @@ function CompareFinanceAndReport({
 	) => void;
 }) {
 	const text = copy[locale];
-	const vi = locale === "vi";
 	const updateRef = useRef(update);
 	updateRef.current = update;
 
@@ -6260,6 +6426,25 @@ function CompareFinanceAndReport({
 			: { measured, ...geometryDeficit(measured) };
 	}, [data]);
 	const totals = useMemo(() => profileTotals(data), [data]);
+	const reportLayers = useMemo(() => {
+		const counts = data.companies ? businessCounts(data) : null;
+		const dates = new Set<string>();
+		for (const feature of data.companies?.features ?? []) {
+			const { source, sourceDate } = pointProperties(feature);
+			if (source === "overture" && sourceDate) dates.add(sourceDate);
+		}
+		return {
+			osm: data.pois ? osmSnapshot : "—",
+			overture: [...dates].sort().join(", ") || "—",
+			pois: number(data.pois?.features.length ?? null),
+			named: number(
+				data.pois?.features.filter((f) => pointProperties(f).name).length ??
+					null,
+			),
+			sample: number(counts?.samplePoints ?? null),
+			review: number(counts?.reviewCandidates ?? null),
+		};
+	}, [data, number]);
 
 	const problemText = (readout: FinanceReadout) =>
 		readout.problems
@@ -6779,7 +6964,7 @@ function CompareFinanceAndReport({
 					</div>
 
 					<dl className="study-compare-report-list">
-						<dt>{text.reportVerdict}</dt>
+						<dt className="hue-compare-noprint">{text.reportVerdict}</dt>
 						<dd>
 							<strong>{analysis.verdict.headline[locale]}</strong> —{" "}
 							{analysis.verdict.bullets[locale].join(" ")}
@@ -6792,8 +6977,8 @@ function CompareFinanceAndReport({
 							{analysis.formulaVersion} · {analysis.referenceUnit} (n=
 							{number(analysis.referenceSize)}) · {analysis.weightsLabel}
 						</dd>
-						<dt>{text.reportSnapshot}</dt>
-						<dd>{text.reportCounts}</dd>
+						<dt>{fill(text.reportSnapshot, reportLayers)}</dt>
+						<dd>{fill(text.reportCounts, reportLayers)}</dd>
 						<dt>{text.reportScope}</dt>
 						<dd>
 							{analysis.industryLabel[locale]} ·{" "}
@@ -6831,7 +7016,7 @@ function CompareFinanceAndReport({
 							{text.reportCompetitionValue}
 							{isDemoCenterPair(sites) ? ` ${text.verdictDemoCaveat}` : ""}
 						</dd>
-						<dt>{text.reportFinance}</dt>
+						<dt className="hue-compare-noprint">{text.reportFinance}</dt>
 						<dd>
 							{ranking.complete < 2
 								? text.leaderNeedTwo
@@ -6842,7 +7027,9 @@ function CompareFinanceAndReport({
 									: `${text.leader}: ${letters[ranking.leaders[0]]}`}{" "}
 							· {SURPLUS_BASIS_NOTE[locale]} · {text.reportFinanceAssumption}
 						</dd>
-						<dt>{text.reportCashFlowHorizon}</dt>
+						<dt className="hue-compare-noprint">
+							{text.reportCashFlowHorizon}
+						</dt>
 						<dd>
 							{fill(text.cashFlowHorizonOption, {
 								months: String(cashFlowHorizon),
@@ -6851,7 +7038,7 @@ function CompareFinanceAndReport({
 						</dd>
 					</dl>
 
-					<h3>{text.reportInputs}</h3>
+					<h3 className="hue-compare-noprint">{text.reportInputs}</h3>
 					{readouts.some(Boolean) ? (
 						<div className="study-table">
 							<table>

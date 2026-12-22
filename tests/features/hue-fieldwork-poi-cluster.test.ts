@@ -100,6 +100,21 @@ describe("fieldwork-poi-cluster", () => {
 			"p4",
 		]);
 
+		const focused = filterFieldworkPois({
+			entries,
+			mode: "focus",
+			segments,
+			pin: { lon: 107.6, lat: 16.4805 },
+			selectedId: "p4",
+			radiusKm: 0.3,
+		});
+		expect(focused.map((e) => e.id).sort()).toEqual(["p3", "p4"]);
+		expect(
+			filterFieldworkPois({ entries, mode: "focus", selectedId: "p4" }).map(
+				(e) => e.id,
+			),
+		).toEqual(["p4"]);
+
 		// Source array remains untouched.
 		expect(entries.map((e) => e.id)).toEqual(originalIds);
 	});

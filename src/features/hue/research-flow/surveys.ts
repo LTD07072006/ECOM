@@ -11,6 +11,12 @@
  *    footfall is never treated as orders).
  */
 
+import {
+	compareObservationOrder,
+	isValidHueObservedAt,
+	parseHueObservedAt,
+	parseHueTimeWindow,
+} from "./date-time";
 import type { Locale } from "./types";
 
 /* ------------------------------------------------------------------- types */
@@ -474,8 +480,13 @@ function validateBase(record: PrimaryObservation): string[] {
 	if (!isNonEmptyString(record.id)) errors.push("Missing observation id.");
 	if (!isNonEmptyString(record.researchId)) errors.push("Missing researchId.");
 	if (!isNonEmptyString(record.siteId)) errors.push("Missing siteId.");
-	if (!isNonEmptyString(record.observedAt))
+	if (!isNonEmptyString(record.observedAt)) {
 		errors.push("Missing observedAt date.");
+	} else if (!parseHueObservedAt(record.observedAt)) {
+		errors.push(
+			`Invalid observedAt "${record.observedAt}": expected a valid YYYY-MM-DD Hue calendar date or ISO datetime (datetimes without offset are Asia/Ho_Chi_Minh).`,
+		);
+	}
 	if (!isSourceType(record.sourceType)) errors.push("Invalid sourceType.");
 	return errors;
 }
@@ -485,6 +496,7 @@ export function validateObservation(
 	options?: {
 		allowLegacyNullDuration?: boolean;
 		allowLegacyEmptyTimeWindow?: boolean;
+		allowLegacyTimeWindow?: boolean;
 	},
 ): { valid: boolean; errors: string[] } {
 	const errors = validateBase(record);
@@ -565,9 +577,52 @@ export function validateObservation(
 			errors.push("Invalid verificationMethod.");
 		}
 	} else if (record.kind === "traffic") {
+		const legacyTimingAllowed = Boolean(
+			options?.allowLegacyNullDuration ||
+				options?.allowLegacyEmptyTimeWindow ||
+				options?.allowLegacyTimeWindow,
+		);
 		if (!isNonEmptyString(record.timeWindow)) {
 			if (!options?.allowLegacyEmptyTimeWindow) {
 				errors.push("Missing timeWindow.");
+			}
+		} else {
+			const observedDate = parseHueObservedAt(record.observedAt)?.date ?? null;
+			const parsedWindow = parseHueTimeWindow(record.timeWindow, observedDate);
+			if (parsedWindow.kind === "invalid") {
+				if (parsedWindow.reason === "cross_midnight_ambiguous") {
+					errors.push(
+						"timeWindow crosses midnight without an explicit end date; use YYYY-MM-DD HH:mm–YYYY-MM-DD HH:mm or split the session.",
+					);
+				} else if (parsedWindow.reason === "start_date_mismatch") {
+					errors.push(
+						"timeWindow start date must match observedAt Hue calendar date.",
+					);
+				} else {
+					errors.push(
+						"Invalid timeWindow: expected HH:mm-HH:mm (same day, end > start) or explicit dates for overnight windows.",
+					);
+				}
+			} else if (
+				parsedWindow.kind === "text_label" ||
+				parsedWindow.kind === "single_time"
+			) {
+				if (!legacyTimingAllowed) {
+					errors.push(
+						"timeWindow must be a valid HH:mm-HH:mm range with a positive length (use explicit dates for overnight windows).",
+					);
+				}
+			} else if (
+				parsedWindow.kind === "range" &&
+				parsedWindow.validRange &&
+				parsedWindow.durationMinutes !== null &&
+				record.durationMinutes !== null &&
+				Number.isFinite(record.durationMinutes) &&
+				Math.abs(record.durationMinutes - parsedWindow.durationMinutes) > 0.001
+			) {
+				errors.push(
+					`durationMinutes (${record.durationMinutes}) does not match timeWindow length (${parsedWindow.durationMinutes}).`,
+				);
 			}
 		}
 		if (!isFiniteNonNegative(record.peopleCount)) {
@@ -629,6 +684,7 @@ export function computeSamplePlanProgress(
 	const counts = new Map<string, number>();
 	for (const row of observations) {
 		if (row.kind !== "customer") continue;
+		if (!isValidHueObservedAt(row.observedAt)) continue;
 		if (row.sourceType === "group_summary") continue;
 		if (row.validCount <= 0) continue;
 		if (!row.dayType || !row.timeSlot) continue;
@@ -770,7 +826,8 @@ export function summarizeCustomerSurvey(
 		Number.isFinite(minSample) && minSample > 0 ? Math.ceil(minSample) : 1;
 
 	const customerRecords = records.filter(
-		(item): item is CustomerSurveyRecord => item.kind === "customer",
+		(item): item is CustomerSurveyRecord =>
+			item.kind === "customer" && isValidHueObservedAt(item.observedAt),
 	);
 	const individual = customerRecords.filter(
 		(item) => item.sourceType !== "group_summary",
@@ -981,17 +1038,16 @@ export function priceGroupKey(row: PriceObservationRecord) {
 
 // Break same-time ties by ID so reversing the input never changes the result.
 export function newerObservation<
-	T extends Pick<BaseObservation, "observedAt" | "id">,
+	T extends Pick<BaseObservation, "observedAt" | "id"> & {
+		timeWindow?: string | null;
+	},
 >(row: T, prior: T) {
-	const stamp = (raw: string) =>
-		Number.isFinite(Date.parse(raw)) ? Date.parse(raw) : -Infinity;
-	const a = stamp(row.observedAt),
-		b = stamp(prior.observedAt);
-	return a > b || (a === b && row.id > prior.id);
+	return compareObservationOrder(row, prior) > 0;
 }
 export function latestShopQuotes(rows: readonly PriceObservationRecord[]) {
 	const latest = new Map<string, PriceObservationRecord>();
 	for (const row of rows) {
+		if (!isValidHueObservedAt(row.observedAt)) continue;
 		const key = JSON.stringify([priceGroupKey(row), shopDedupKey(row)]);
 		const prev = latest.get(key);
 		if (!prev || newerObservation(row, prev)) latest.set(key, row);
@@ -1004,7 +1060,7 @@ export function summarizePriceObservations(
 ): PriceGroupSummary[] {
 	const groups = new Map<string, PriceObservationRecord[]>();
 	for (const row of records) {
-		if (row.kind !== "price") continue;
+		if (row.kind !== "price" || !isValidHueObservedAt(row.observedAt)) continue;
 		const key = priceGroupKey(row);
 		const bucket = groups.get(key);
 		if (bucket) bucket.push(row);
@@ -1066,7 +1122,7 @@ export function summarizeCheckedCompetitors(
 	const unverifiedShops = new Set<string>();
 
 	for (const row of records) {
-		if (row.kind !== "price") continue;
+		if (row.kind !== "price" || !isValidHueObservedAt(row.observedAt)) continue;
 		const key = shopDedupKey(row);
 
 		if (!isFieldVerifiedPriceObservation(row)) {
@@ -1222,6 +1278,7 @@ function normalizeLegacyRecord(
 		const check = validateObservation(candidate, {
 			allowLegacyNullDuration: allowNull,
 			allowLegacyEmptyTimeWindow: allowNull,
+			allowLegacyTimeWindow: allowNull,
 		});
 		if (!check.valid) {
 			const isDurationBad =

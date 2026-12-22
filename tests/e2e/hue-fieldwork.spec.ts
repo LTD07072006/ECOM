@@ -80,7 +80,9 @@ test("Huế puts the map before statistics and locates company and café sources
 			.first();
 		await expect(establishment).toContainText("Cơ sở Overture");
 		await establishment.click();
-		await expect(detail.locator(".hue-art svg")).toBeVisible();
+		await expect(detail.locator(".hue-art, .hue-place-cover")).toHaveCount(0);
+		await detail.locator(".hue-place-more summary").first().click();
+		await expect(detail.locator(".hue-facts")).toBeVisible();
 		for (const label of ["Cơ sở Overture", "Mã GERS", "18/11/2026", "CDLA"])
 			await expect(detail).toContainText(label);
 		await detail.locator(".hue-detail-bar button").click();

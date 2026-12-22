@@ -1417,6 +1417,13 @@
 	.hue-detail[data-sheet="full"] {
 		block-size: calc(100% - 16rem);
 	}
+	.hue-detail[data-selection="wards"][data-sheet="half"],
+	.hue-detail:is(
+			[data-selection="pois"],
+			[data-selection="companies"]
+		)[data-sheet="half"] {
+		block-size: auto;
+	}
 
 	.hue-stage:has(.hue-detail[data-filled="true"]) .hue-map-modes {
 		inset-inline-start: 7rem;

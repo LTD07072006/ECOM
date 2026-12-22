@@ -260,7 +260,21 @@ export function HueDetailPanel({
 	// A mode that brings its own actions owns the action surface; on the map the
 	// card is the one place a place's quick actions live.
 	const card = actions == null;
-	const glance = shown ? detailGlance(shown, collections, locale, copy) : [];
+	const compact =
+		card && (shown?.dataset === "companies" || shown?.dataset === "pois");
+	const at = compact ? coordinatesOf(shown.feature) : null;
+	const glance = compact
+		? [
+				at && centers.some((center) => samePlace(center, at)) && radiusKm
+					? (locale === "vi" ? "Bán kính: " : "Radius: ") +
+						formatDistance(radiusKm, locale)
+					: locale === "vi"
+						? "Chọn bán kính"
+						: "Choose radius",
+			]
+		: shown
+			? detailGlance(shown, collections, locale, copy)
+			: [];
 	const isCollapsed = sheet === "collapsed";
 	const sheetActionLabel = isCollapsed
 		? copy.sheet.actions.expand
@@ -362,6 +376,7 @@ export function HueDetailPanel({
 			aria-labelledby="hue-detail-heading"
 			data-filled={selection ? "true" : "false"}
 			data-sheet={sheet}
+			data-selection={shown?.dataset}
 			onKeyDown={(event) => {
 				if (event.key !== "Escape" || !selection) return;
 				event.stopPropagation();
@@ -462,7 +477,7 @@ export function HueDetailPanel({
 					/>
 				) : null}
 			</header>
-			<div className="hue-detail-body" id="hue-detail-body">
+			<div key={shownId} className="hue-detail-body" id="hue-detail-body">
 				{!selection ? (
 					<p className="hue-hint">{text.emptyHint}</p>
 				) : !shown ? (
@@ -470,18 +485,7 @@ export function HueDetailPanel({
 				) : (
 					<>
 						{card ? <PlaceCardMedia selection={shown} locale={locale} /> : null}
-						{card ? (
-							<PlaceCardLookup selection={shown} locale={locale} />
-						) : null}
 						{actions}
-						{card ? (
-							<PlaceCardCircle
-								selection={shown}
-								layers={raw ?? collections}
-								centers={centers}
-								radiusKm={radiusKm}
-							/>
-						) : null}
 						<SelectionDetail
 							embedded={card}
 							onSelect={onSelect}
@@ -491,6 +495,22 @@ export function HueDetailPanel({
 							copy={copy}
 							locale={locale}
 						/>
+						{compact ? (
+							<details className="hue-place-more">
+								<summary>
+									{locale === "vi"
+										? "Tra cứu và phân tích vùng"
+										: "Look up and explore area"}
+								</summary>
+								<PlaceCardLookup selection={shown} locale={locale} />
+								<PlaceCardCircle
+									selection={shown}
+									layers={raw ?? collections}
+									centers={centers}
+									radiusKm={radiusKm}
+								/>
+							</details>
+						) : null}
 					</>
 				)}
 			</div>
@@ -785,8 +805,7 @@ function PlaceCardHead({
 
 /**
  * QA-01: the card's cover opens the scrolling body. It is a credited photograph
- * of these premises when one exists and a labelled sector card otherwise, at a
- * height a reader can see — the review measured it squeezed to 54 px.
+ * of these premises only; no placeholder for a missing or broken photo.
  */
 function PlaceCardMedia({
 	selection,
@@ -797,11 +816,7 @@ function PlaceCardMedia({
 }) {
 	if (selection.dataset !== "pois" && selection.dataset !== "companies")
 		return null;
-	return (
-		<div className="hue-place-cover">
-			<PointMedia feature={selection.feature} locale={locale} />
-		</div>
-	);
+	return <PointMedia photoOnly feature={selection.feature} locale={locale} />;
 }
 
 const lookupCopy = {
@@ -1076,7 +1091,7 @@ function PlaceActions({
 					</button>
 				) : null}
 			</div>
-			{centers.length ? (
+			{firstCenter && (!scanned || secondCenter) ? (
 				<div className="hue-place-status" aria-live="polite">
 					<p>{text.viewing(place)}</p>
 					<p>

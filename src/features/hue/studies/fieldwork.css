@@ -24,7 +24,7 @@
 }
 
 .fieldwork .study-map {
-	block-size: clamp(34rem, calc(100dvh - 14rem), 48rem);
+	block-size: clamp(32rem, calc(100dvh - 14.5rem), 48rem);
 }
 
 .fieldwork .fieldwork-panel {

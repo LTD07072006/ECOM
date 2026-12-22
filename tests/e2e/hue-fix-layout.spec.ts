@@ -348,7 +348,7 @@ test("FIX-02 · the phone's search pill, tools panel and chips keep their corner
 
 /* -------------------------------------------------------------- FIX-05 */
 
-test("FIX-05 · a café without a photograph shows the sketch, actions included", async ({
+test("FIX-05 · a café without a photograph has no placeholder and keeps actions", async ({
 	browser,
 }) => {
 	test.setTimeout(300_000);
@@ -360,11 +360,9 @@ test("FIX-05 · a café without a photograph shows the sketch, actions included"
 	const card = page.locator(".hue-detail");
 	await expect(card).toHaveAttribute("data-filled", "true");
 
-	// No local WebP: the sector sketch is drawn at once, so no cover ever waits on
-	// an image that will not come.
-	await expect(card.locator(".hue-place-cover svg")).toHaveCount(1);
-	await expect(card.locator(".hue-place-cover img")).toHaveCount(0);
-
+	await expect(card.locator(".hue-place-cover, .hue-art")).toHaveCount(0);
+	await expect(card.locator(".hue-coord-value").first()).toBeVisible();
+	await expect(card.locator(".hue-facts")).toBeHidden();
 	// The head is pinned: the body has not scrolled and every quick action is a
 	// real hit target inside the card.
 	const bodyScroll = await page
@@ -398,15 +396,8 @@ test("FIX-05 · a café without a photograph shows the sketch, actions included"
 		expect(action.clickable, `"${action.label}" is not covered`).toBe(true);
 	}
 
-	const cover = await rectOf(page, ".hue-place-cover");
-	// QA-01: the cover is readable — 108 px for a sector card with its caption on
-	// screen — instead of the 54 px the review measured.
-	expect(cover?.height ?? 0, "the cover is readable").toBeGreaterThanOrEqual(
-		108,
-	);
-	expect(cover?.height).toBeLessThanOrEqual(121);
-	await expect(card.locator(".hue-place-cover figcaption")).toBeVisible();
-
+	await card.locator(".hue-place-more summary").first().press("Enter");
+	await expect(card.locator(".hue-facts")).toBeVisible();
 	await context.close();
 });
 

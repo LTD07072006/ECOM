@@ -23,12 +23,47 @@ import {
 	scoreSitesDetailed,
 } from "./site-score";
 
+import { sensitivityWeights, weightSensitivity } from "./site-sensitivity";
+
+/** Rank within this fixed shortlist, not a new citywide search at each radius. */
+export function topSiteSensitivity(options: TopOptions, sites: TopSite[]) {
+	if (sites.length < 2) return [];
+	const pins = sites.map(({ lon, lat, name, id }) => ({
+		lon,
+		lat,
+		name,
+		anchorId: options.excludedIds.includes(id) ? id : undefined,
+	}));
+	return weightSensitivity(
+		[0.5, 0.75].flatMap((radius) =>
+			sensitivityWeights.slice(0, 2).map((weights) => ({
+				weights,
+				scores: scoreSitesDetailed(
+					options.data,
+					pins,
+					options.industry,
+					radius,
+					weights,
+					options.excludedIds.length
+						? { excludeReason: "user-selected-anchor-replacement" }
+						: {},
+				).map((result) => result.scoreRaw),
+			})),
+		),
+	);
+}
+
 export const TOP_SITE_LIMIT = 5;
+
 /** Same tie band as `buildCompareAnalysis` (`DEFAULT_TIE_EPSILON`). */
 export const TOP_TIE_EPSILON = 1e-6;
 const TOP_BATCH_SIZE = 32;
 
 export type TopSite = {
+	stability?: Pick<
+		ReturnType<typeof topSiteSensitivity>[number],
+		"best" | "worst" | "missing" | "ranks"
+	>;
 	id: string;
 	source: string;
 	name: string;
@@ -40,10 +75,29 @@ export type TopSite = {
 	result: EnrichedSiteResult;
 };
 
+export type TopSiteCoverage = {
+	recordedSameIndustry: number | null;
+	referencePoiCount: number;
+
+	thinSample: boolean;
+};
+
+/** Coverage describes recorded data only; it is not an estimate of market coverage. */
+export function topSiteCoverage(site: TopSite): TopSiteCoverage {
+	return {
+		recordedSameIndustry: site.result.matchedPoiCount ?? null,
+		referencePoiCount: site.result.sampleSize,
+
+		thinSample: site.result.thinSample,
+	};
+}
+
 export type TopRun = {
+	poiSourceDate?: string;
 	key: string;
 	dataVersion: string;
 	formulaVersion: string;
+
 	industry: Industry;
 	radiusKm: number;
 	weights: Pillars;
@@ -60,6 +114,7 @@ export type TopRun = {
 };
 
 export type TopOptions = {
+	poiSourceDate?: string;
 	data: Data;
 	industry: Industry;
 	radiusKm: number;
@@ -304,6 +359,11 @@ export async function rankTopSites(
 		});
 	});
 
+	const matrix = topSiteSensitivity(options, sites);
+	for (const row of matrix) {
+		const { best, worst, missing, ranks } = row;
+		sites[row.index].stability = { best, worst, missing, ranks };
+	}
 	const sortedRejected: Record<string, number> = {};
 	for (const rejectionKey of Object.keys(rejected).sort(stableCompare))
 		sortedRejected[rejectionKey] = rejected[rejectionKey];
@@ -311,7 +371,9 @@ export async function rankTopSites(
 	return {
 		key,
 		dataVersion: options.data.version ?? "live",
+		poiSourceDate: options.poiSourceDate,
 		formulaVersion: SITE_FORMULA_VERSION,
+
 		industry: options.industry,
 		radiusKm: options.radiusKm,
 		weights: { ...options.weights },

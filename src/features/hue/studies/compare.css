@@ -205,6 +205,21 @@
 }
 
 /* =============================================== Map Stage & Mobile Switcher */
+.study-compare :is(section, h2, #top-sites-panel) {
+	scroll-margin-block-start: 5rem;
+}
+.ol-compare-more {
+	padding: 0.5rem;
+	max-inline-size: min(24rem, 90vw);
+	border: 1px solid var(--lane-rule);
+	border-radius: 0.5rem;
+	background: var(--lane-card);
+}
+.ol-compare-more .ol-compare-toolgroup {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.35rem;
+}
 .study-compare-stage {
 	display: grid;
 	gap: 0.55rem;
@@ -249,6 +264,7 @@
 	.study-compare-maps {
 		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 	}
+	.study-compare-maps:has(> :only-child),
 	.study-compare-maps.is-mobile-single {
 		grid-template-columns: minmax(0, 1fr);
 	}
@@ -1336,8 +1352,8 @@
 	}
 	.study-compare-verdict {
 		grid-template-columns: minmax(0, 1fr) auto;
-		gap: 0.2rem 1rem;
-		padding: 0.55rem 0.85rem;
+		gap: 0.15rem 1rem;
+		padding: 0.35rem 0.85rem;
 		background: var(--lane-card);
 		border-inline-start: 4px solid var(--accent-teal-deep);
 	}
@@ -1356,12 +1372,22 @@
 		gap: 0.15rem 1.5rem;
 		font-size: 0.78rem;
 	}
+	.study-compare-verdict > .study-compare-limitations {
+		grid-column: 1 / -1;
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
+	}
+	.study-compare-limitations > * {
+		margin: 0;
+		flex: 1;
+	}
 	.study-compare-verdict > .study-actions {
 		grid-column: 2;
-		grid-row: 1 / 4;
+		grid-row: 1 / 3;
 		align-self: center;
 		justify-content: end;
-		max-inline-size: 28rem;
+		max-inline-size: 36rem;
 	}
 
 	.study-compare-verdict > .study-compare-undo-bar {
@@ -1387,13 +1413,46 @@
 	.study-compare-pane {
 		align-content: start;
 	}
+	.study-compare-pane > .study-point {
+		order: 2;
+	}
+	.study-compare-verdict > .study-actions select {
+		max-inline-size: 7rem;
+		font-size: 0.8rem;
+		min-height: 2rem;
+		padding: 0.25rem;
+	}
+	.study-compare-limitations > .study-compare-decision-missing {
+		flex: 0 1 17rem;
+	}
+	.study-compare-limitations > .study-compare-verdict-caveat {
+		flex: 0 1 22rem;
+	}
+	.study-compare-verdict > .study-compare-decision-conditions :is(ul, p) {
+		margin: 0;
+		font-size: 0.8rem;
+	}
+	.hue-study .study-compare-map .ol-compare-toolbar button {
+		padding-inline: 0.2rem;
+	}
+	.study-compare-map .ol-compare-toolbar .ol-compare-toolgroup {
+		gap: 0.125rem;
+	}
+	.study-compare-verdict > .study-actions {
+		max-inline-size: 36rem;
+		gap: 0.4rem;
+	}
+	.study-compare-verdict > .study-compare-limitations {
+		align-items: start;
+	}
 	.study-compare-pane-head .study-compare-engine-reason {
 		flex: 0 1 auto;
 		max-inline-size: 10rem;
 	}
 	.study-compare-map .study-map,
 	.study-compare-placeholder {
-		block-size: clamp(17rem, 36dvh, 25rem);
+		/* The toolbar overlays this frame; reserve a stable working canvas across desktop viewports. */
+		block-size: clamp(23rem, calc(100dvh - 24.5rem), 26rem);
 	}
 	.study-compare-settings {
 		display: flex;
@@ -1407,6 +1466,15 @@
 }
 
 @media print {
+	/* Browser printing must not include the interactive form, private notes or drafts. */
+	.study-compare > :not(.study-compare-tabs-shell),
+	.study-compare-tabs-shell > :not(.hue-compare-report-panel),
+	.hue-compare-report-panel .hue-compare-noprint,
+	.hue-compare-report-panel dt.hue-compare-noprint + dd,
+	.hue-compare-report-panel h3.hue-compare-noprint + *,
+	.hue-compare-report-panel [data-testid="pdf-report-mount"] {
+		display: none !important;
+	}
 	.study-compare .study-compare-noprint,
 	.study-compare .hue-compare-noprint,
 	.study-compare .study-compare-tabs,

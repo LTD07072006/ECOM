@@ -252,6 +252,7 @@ export function ExportPdf({
 	const disabled = isEmpty || !willHaveContent || busy;
 
 	const openDialog = () => {
+		setIncludeFinance(false);
 		setError(null);
 		setStatus("idle");
 		setOpen(true);

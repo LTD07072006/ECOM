@@ -180,6 +180,8 @@ describe("P2 #4 · the road KPI loads the road layer", () => {
 		const html = flat(renderAtlas());
 		expect(html).toContain("hue-atlas-kpi-action");
 		expect(html).toContain("Tải lớp đường");
+		expect(html).toContain("Chưa tải");
+		expect(html).toContain("1.190.336");
 	});
 
 	test("once the road layer is loaded the KPI is a plain figure again", () => {

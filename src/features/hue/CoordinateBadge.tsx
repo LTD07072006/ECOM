@@ -139,10 +139,12 @@ function bridgeDistance(at: Coordinates, locale: Locale): string | null {
 export function CoordinateBadge({
 	feature,
 	wardName = null,
+	compact = false,
 }: {
 	feature: GeoJSON.Feature;
 	/** The selected ward's own name, when the page has the ward layer loaded. */
 	wardName?: string | null;
+	compact?: boolean;
 }) {
 	const locale = useLocale();
 	const text = badgeCopy[locale];
@@ -198,73 +200,78 @@ export function CoordinateBadge({
 						</button>
 					</dd>
 				</div>
-				<div className="hue-coord-row">
-					<dt>{text.dms}</dt>
-					<dd>
-						<code className="hue-coord-value">{dms}</code>
-						<button
-							type="button"
-							className="hue-coord-copy"
-							onClick={() => void copy(dms, "DMS")}
-						>
-							{text.copyDms}
-						</button>
-					</dd>
-				</div>
-				<div className="hue-coord-row">
-					<dt>{text.utm}</dt>
-					<dd>
-						<code className="hue-coord-value">{utm}</code>
-						<button
-							type="button"
-							className="hue-coord-copy"
-							disabled={utm === "—"}
-							onClick={() => void copy(utm, "UTM")}
-						>
-							{text.copyUtm}
-						</button>
-					</dd>
-				</div>
-				<div className="hue-coord-row">
-					<dt>{text.wgs84}</dt>
-					<dd>
-						<code className="hue-coord-value">{wgs84}</code>
-						<button
-							type="button"
-							className="hue-coord-copy"
-							onClick={() => void copy(wgs84, "WGS84")}
-						>
-							{text.copyWgs84}
-						</button>
-					</dd>
-				</div>
-				<div className="hue-coord-row">
-					<dt>{text.geojson}</dt>
-					<dd>
-						<code className="hue-coord-value">{geojson}</code>
-						<button
-							type="button"
-							className="hue-coord-copy"
-							onClick={() => void copy(geojson, "GeoJSON")}
-						>
-							{text.copyGeojson}
-						</button>
-					</dd>
-				</div>
 			</dl>
-			<p className="hue-coord-note">{geojsonOrderNote[locale]}</p>
-			{where || bridge ? (
-				<p className="hue-coord-where">
-					{where}
-					{where && bridge ? " · " : null}
-					{bridge && landmark
-						? text.bridge(landmark.name[locale], bridge)
-						: null}
-				</p>
-			) : null}
-			{source ? (
-				<p className="hue-coord-source">{text.source(source)}</p>
-			) : null}
+			<details open={!compact} className="hue-coord-formats">
+				<summary>DMS · UTM · WGS84 · GeoJSON</summary>
+				<dl className="hue-coord-rows">
+					<div className="hue-coord-row">
+						<dt>{text.dms}</dt>
+						<dd>
+							<code className="hue-coord-value">{dms}</code>
+							<button
+								type="button"
+								className="hue-coord-copy"
+								onClick={() => void copy(dms, "DMS")}
+							>
+								{text.copyDms}
+							</button>
+						</dd>
+					</div>
+					<div className="hue-coord-row">
+						<dt>{text.utm}</dt>
+						<dd>
+							<code className="hue-coord-value">{utm}</code>
+							<button
+								type="button"
+								className="hue-coord-copy"
+								disabled={utm === "—"}
+								onClick={() => void copy(utm, "UTM")}
+							>
+								{text.copyUtm}
+							</button>
+						</dd>
+					</div>
+					<div className="hue-coord-row">
+						<dt>{text.wgs84}</dt>
+						<dd>
+							<code className="hue-coord-value">{wgs84}</code>
+							<button
+								type="button"
+								className="hue-coord-copy"
+								onClick={() => void copy(wgs84, "WGS84")}
+							>
+								{text.copyWgs84}
+							</button>
+						</dd>
+					</div>
+					<div className="hue-coord-row">
+						<dt>{text.geojson}</dt>
+						<dd>
+							<code className="hue-coord-value">{geojson}</code>
+							<button
+								type="button"
+								className="hue-coord-copy"
+								onClick={() => void copy(geojson, "GeoJSON")}
+							>
+								{text.copyGeojson}
+							</button>
+						</dd>
+					</div>
+				</dl>
+				<p className="hue-coord-note">{geojsonOrderNote[locale]}</p>
+				{where || bridge ? (
+					<p className="hue-coord-where">
+						{where}
+						{where && bridge ? " · " : null}
+						{bridge && landmark
+							? text.bridge(landmark.name[locale], bridge)
+							: null}
+					</p>
+				) : null}
+				{source ? (
+					<p className="hue-coord-source">{text.source(source)}</p>
+				) : null}
+			</details>
 			<p className="hue-coord-status" role="status">
 				{status?.kind === "copied"
 					? text.copied(status.label)
