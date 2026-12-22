@@ -75,7 +75,7 @@ export type ReportMap = {
 	pins: ReportMapPin[];
 	wards: ReportLine[];
 	roads: ReportLine[];
-	water: ReportArea[];
+	water: ReportLine[];
 	/** The map-unit scale bar: its length in metres and in PDF points. */
 	scaleBar: { metres: number; points: number };
 	legend: ReportMapLegendEntry[];
@@ -406,7 +406,7 @@ const CREDIT_EN =
  * that box at its requested page origin and the screen map uses the same frame.
  */
 export function buildReportMap(
-	data: Data,
+	data: Data & { water?: GeoJSON.FeatureCollection },
 	pins: { lon: number; lat: number; label: string }[],
 	radiusKm: number,
 ): ReportMap {
@@ -459,6 +459,18 @@ export function buildReportMap(
 		}
 	}
 
+	const water: ReportLine[] = [];
+	for (const { geometry } of data.water?.features ?? []) {
+		for (const chain of [
+			...geometryLines(geometry),
+			...geometryAreas(geometry),
+		]) {
+			for (const piece of clipLine(projectChain(chain), bounds)) {
+				const line = simplifyLine(piece, simplification);
+				if (line.length > 1) water.push(line);
+			}
+		}
+	}
 	const roadLines: ReportLine[] = [];
 	const notes: ReportMap["notes"] = [];
 	for (const feature of data.roads?.features ?? []) {
@@ -546,6 +558,8 @@ export function buildReportMap(
 		},
 		{ swatch: "ward", label: "Ranh giới phường, xã" },
 	];
+	if (water.length)
+		legend.push({ swatch: "water", label: "Sông, kênh và bờ nước" });
 	if (drawnRoads) legend.push({ swatch: "road", label: "Đường, kiệt, ngõ" });
 
 	return {
@@ -558,7 +572,7 @@ export function buildReportMap(
 		pins: usable,
 		wards: wardLines,
 		roads: roadLines,
-		water: [],
+		water,
 		scaleBar: { metres: barMetres, points: barMetres * main.scale },
 		legend,
 		credits: { vi: CREDIT_VI, en: CREDIT_EN },

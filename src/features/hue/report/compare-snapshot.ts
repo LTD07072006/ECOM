@@ -53,7 +53,7 @@ export type TopCompatibility = {
 };
 
 export type CompareReportSnapshotInput = {
-	data: Data;
+	data: Data & { water?: GeoJSON.FeatureCollection };
 	analysis: CompareAnalysis;
 	top: TopRun | null;
 	locale: Locale;

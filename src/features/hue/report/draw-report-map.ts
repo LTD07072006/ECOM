@@ -48,6 +48,7 @@ function inkColor(color: readonly [number, number, number]) {
 }
 
 const ink = {
+	water: [0.19, 0.57, 0.78] as const,
 	ward: [0.32, 0.39, 0.45] as const,
 	road: [0.73, 0.78, 0.78] as const,
 	pin: [0.09, 0.29, 0.41] as const,
@@ -291,6 +292,7 @@ export function drawReportMap(
 		color: inkColor(ink.text),
 	});
 
+	strokeLines(page, frame, shifted.water, ink.water, 0.85);
 	strokeLines(page, frame, shifted.wards, ink.ward, 0.4);
 	strokeLines(page, frame, shifted.roads, ink.road, 0.35);
 	drawFrameEdge(page, frame);
@@ -326,13 +328,15 @@ export function drawReportMap(
 	const swatchSize = 8;
 	for (const entry of map.legend) {
 		const swatchColor =
-			entry.swatch === "road"
-				? ink.road
-				: entry.swatch === "ward"
-					? ink.ward
-					: entry.swatch === "ring"
-						? ink.ring
-						: ink.pin;
+			entry.swatch === "water"
+				? ink.water
+				: entry.swatch === "road"
+					? ink.road
+					: entry.swatch === "ward"
+						? ink.ward
+						: entry.swatch === "ring"
+							? ink.ring
+							: ink.pin;
 		page.drawRectangle({
 			x: legendX,
 			y: legendY,
@@ -349,6 +353,7 @@ export function drawReportMap(
 						ring: "Survey radius",
 						ward: "Ward boundaries",
 						road: "Roads and lanes",
+						water: "Waterways and banks",
 					}[entry.swatch] ?? entry.label);
 		const maxWidth = box.x + box.width - legendX - swatchSize - 3;
 		const fitted =

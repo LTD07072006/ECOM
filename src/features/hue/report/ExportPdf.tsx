@@ -3,6 +3,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { CompareAnalysis } from "../compare-analysis";
 import { industryLabel } from "../competition";
+import { readCollection } from "../dataset-loading";
 import type { Data } from "../model";
 import type { TopRun } from "../site-ranking";
 import {
@@ -255,10 +256,17 @@ export function ExportPdf({
 		setError(null);
 		setStatus("working");
 		try {
-			// Freeze the snapshot synchronously so later filter changes cannot
-			// mix a second run into the file being generated.
+			// Capture this render’s inputs and export time before loading optional local geometry.
+			const createdAt = new Date();
+			const water = effectiveMap
+				? await readCollection(
+						"/hue/local/water.geojson",
+						AbortSignal.timeout(4000),
+					).catch(() => undefined)
+				: undefined;
 			const snapshot = buildCompareReportSnapshot({
-				data,
+				createdAt,
+				data: { ...data, water },
 				analysis,
 				top: stale && staleChoice === "comparison" ? null : effectiveTop,
 				locale,

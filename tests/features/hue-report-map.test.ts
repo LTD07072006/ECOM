@@ -189,6 +189,12 @@ describe("clip and simplify", () => {
 });
 
 describe("buildReportMap", () => {
+	test("waterways and banks are clipped locally", () => {
+		const data = lineData();
+		const map = buildReportMap({ water: data.roads }, pins, 0.5);
+		expect(map.water.length).toBeGreaterThan(0);
+		expect(map.legend.some((entry) => entry.swatch === "water")).toBe(true);
+	});
 	test("draws the ward outline and the in-window road, and drops the far one", () => {
 		const map = buildReportMap(lineData(), pins, 0.5);
 		expect(map.wards.length).toBeGreaterThan(0);
