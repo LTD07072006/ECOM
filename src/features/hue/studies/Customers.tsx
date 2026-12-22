@@ -458,7 +458,7 @@ export function Customers({
 		industry: scope.industry,
 		radiusKm: scope.radiusKm,
 		wardCodes: [...scope.wards],
-		centerIds: centers.map(
+		centerIds: scope.centers.map(
 			(center) => `${center.lon.toFixed(6)},${center.lat.toFixed(6)}`,
 		),
 		datasetVersion: data.version ?? "unknown",
@@ -600,6 +600,9 @@ export function Customers({
 				industry: scope.industry,
 				radiusKm: scope.radiusKm,
 				wardCodes: scope.wards,
+				centerIds: scope.centers.map(
+					(center) => `${center.lon.toFixed(6)},${center.lat.toFixed(6)}`,
+				),
 				datasetVersion: data.version ?? null,
 				researchId: flowState.researchId,
 			},
@@ -662,6 +665,7 @@ export function Customers({
 		mapPoiIds,
 		researchScopeKey,
 		researchSiteId,
+		scope.centers,
 		scope.industry,
 		scope.radiusKm,
 		scope.wards,
@@ -751,7 +755,7 @@ export function Customers({
 						locale={locale}
 						researchId={flowState.researchId}
 						siteId={researchSiteId}
-						siteName={`Tâm ${centerName(activeIndex)}`}
+						siteName={`${locale === "vi" ? "Tâm" : "Centre"} ${centerName(activeIndex)}`}
 						records={researchObservations}
 						allSiteRecords={researchObservations}
 						samplePlan={samplePlan}

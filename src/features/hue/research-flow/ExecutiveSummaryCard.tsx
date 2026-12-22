@@ -70,6 +70,7 @@ export type ExecutiveSummary = {
 	/** Source/data snapshot date. NEVER overwritten with exportedAt. */
 	dataDate: string | null;
 	dataDateLabel: string;
+	datasetVersion: string | null;
 	exportedAt: string | null;
 	nextStep: {
 		label: string;
@@ -90,6 +91,7 @@ export type ExecutiveSummaryInput = {
 	} | null;
 	/** Data snapshot/update date (strictly separated from exportedAt). */
 	dataDate?: string | null;
+	datasetVersion?: string | null;
 	/** Export or report date (strictly separated from dataDate). */
 	exportedAt?: string | null;
 };
@@ -130,12 +132,18 @@ function pickDataDate(
 	site: EvidenceSiteSummary | null | undefined,
 	explicit: string | null | undefined,
 ): string | null {
-	const cleanedExplicit = explicit?.trim();
-	if (cleanedExplicit) return cleanedExplicit;
+	const validDate = (value?: string | null): value is string =>
+		!!value &&
+		/^\d{4}-\d{2}-\d{2}$/.test(value) &&
+		Number.isFinite(Date.parse(value)) &&
+		new Date(value).toISOString().startsWith(value);
+	const date = explicit?.trim();
+	if (validDate(date)) return date;
 	if (!site) return null;
 	const rowDates = site.rows
-		.filter((row) => row.siteId !== "scope" && row.sourceDate)
-		.map((row) => row.sourceDate as string)
+		.filter((row) => row.siteId !== "scope" && row.evidenceKind === "published")
+		.map((row) => row.sourceDate)
+		.filter(validDate)
 		.sort();
 	return rowDates.length > 0 ? rowDates[rowDates.length - 1] : null;
 }
@@ -674,6 +682,7 @@ export function buildExecutiveSummary(
 		biggestObstacle,
 		dataDate,
 		dataDateLabel,
+		datasetVersion: input.datasetVersion?.trim() || null,
 		exportedAt: exportedAt?.trim() || null,
 		nextStep: {
 			label: nextStepLabel,
@@ -708,6 +717,12 @@ export function ExecutiveSummaryCard({
 					<span>
 						{vi ? "Ngày dữ liệu" : "Data date"}: {summary.dataDateLabel}
 					</span>
+					{summary.datasetVersion && (
+						<span>
+							{vi ? "Phiên bản dữ liệu" : "Data version"}:{" "}
+							{summary.datasetVersion}
+						</span>
+					)}
 					{summary.exportedAt ? (
 						<span>
 							{vi ? "Ngày xuất" : "Export date"}: {summary.exportedAt}

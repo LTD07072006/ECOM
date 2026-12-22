@@ -29,6 +29,7 @@ export type VerificationChecks = {
 	presence: VerificationStatus;
 	price: VerificationStatus;
 	rent: VerificationStatus;
+	access: VerificationStatus;
 	legal: VerificationStatus;
 };
 
@@ -164,7 +165,7 @@ export type EvaluationResult = {
 	axes: EvaluationAxes;
 };
 
-const STATUS_LABELS: Record<FeasibilityStatus, string> = {
+export const STATUS_LABELS: Record<FeasibilityStatus, string> = {
 	unranked_missing_data: "Thiếu dữ liệu bắt buộc",
 	priority_survey: "Ưu tiên khảo sát",
 	deferred_capacity: "Tạm loại theo kịch bản công suất",
@@ -404,11 +405,7 @@ export function evaluateCandidate(input: EvaluationInput): EvaluationResult {
 		...(siteOps?.missingRequiredLayers ?? []),
 	];
 	missingItems.push(...missingLayers.map((layer) => `Lớp bắt buộc: ${layer}`));
-	const price = firstNumber(
-		input.priceVnd,
-		input.productPriceVnd,
-		input.evidenceSite?.competitorPrice?.observedPriceVnd,
-	);
+	const price = firstNumber(input.priceVnd, input.productPriceVnd);
 	const variableCost = firstNumber(input.variableCostPerOrderVnd);
 	const fixedCost = firstNumber(input.fixedCostVndPerMonth, input.fixedCostVnd);
 	const otherFixedCost = firstNumber(input.otherFixedCostVndMonth);
@@ -470,7 +467,13 @@ export function evaluateCandidate(input: EvaluationInput): EvaluationResult {
 		input.gisScoreRaw == null || missingItems.length > 0;
 	const gisScore = input.gisScoreRaw;
 	const accessSuitable =
-		evidence.accessSuitable ?? (siteOps?.accessChecked ? true : null);
+		evidence.accessSuitable ??
+		(input.verificationChecks?.access === "conflict"
+			? false
+			: input.verificationChecks?.access === "verified" ||
+					siteOps?.accessChecked
+				? true
+				: null);
 	const reasonCodes: string[] = [];
 	const limitingReasons: string[] = [];
 	let feasibilityStatus: FeasibilityStatus;
@@ -536,20 +539,20 @@ export function evaluateCandidate(input: EvaluationInput): EvaluationResult {
 	}
 
 	const verificationChecks: VerificationChecks = {
-		presence:
-			input.verificationChecks?.presence ??
-			(input.surveyed || evidence.surveyed ? "verified" : "not_checked"),
-		price:
-			input.verificationChecks?.price ??
-			(finite(price) ? "verified" : "not_checked"),
+		// Demand responses and scenario inputs do not verify a site or its prices.
+		presence: input.verificationChecks?.presence ?? "not_checked",
+		price: input.verificationChecks?.price ?? "not_checked",
 		rent:
 			input.verificationChecks?.rent ??
 			(confirmedRent != null ? "verified" : "not_checked"),
-		legal:
-			input.verificationChecks?.legal ??
-			((input.evidenceSite?.competitorPrice?.verifiedLegalCount ?? 0) > 0
-				? "verified"
-				: "not_checked"),
+		access:
+			input.verificationChecks?.access ??
+			(accessSuitable === null
+				? "not_checked"
+				: accessSuitable
+					? "verified"
+					: "conflict"),
+		legal: input.verificationChecks?.legal ?? "not_checked",
 	};
 
 	const reconciliationRows = buildVerificationReconciliation(

@@ -133,7 +133,9 @@ describe("no Google request happens before consent", () => {
 		const requesting = sourceFiles().filter((path) =>
 			source(path).includes("maps.googleapis.com/maps/api/js"),
 		);
-		expect(requesting).toEqual(["src/features/hue/google-maps.ts"]);
+		expect(requesting).toEqual([
+			join("src", "features", "hue", "google-maps.ts"),
+		]);
 		// Middleware names the hosts through the adapter, never by hand.
 		const middleware = source("src/middleware.ts");
 		expect(middleware).toContain("googleMapsCsp");

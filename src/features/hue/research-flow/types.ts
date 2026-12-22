@@ -1,3 +1,5 @@
+import type { VerificationChecks } from "./evaluation";
+
 export type Locale = "vi" | "en";
 
 export type ResearchScope = {
@@ -21,6 +23,7 @@ export type ResearchBrief = {
 		channel: string;
 		expectedPriceVnd: number | null;
 		observedPriceVnd: number | null;
+		scenarioPriceSource?: "expected" | "observed";
 	};
 	constraints: {
 		fixedCostVnd: number | null;
@@ -30,6 +33,7 @@ export type ResearchBrief = {
 		openDaysPerMonth: number | null;
 		maxOrdersPerDay: number | null;
 	};
+	siteChecks?: Record<string, Partial<VerificationChecks>>;
 	switchCondition: string;
 	scopeKey: string;
 	updatedAt: string;

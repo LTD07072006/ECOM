@@ -1,6 +1,6 @@
 "use client";
 
-import { type FormEvent, useEffect, useMemo, useState } from "react";
+import { type FormEvent, useEffect, useId, useMemo, useRef, useState } from "react";
 import {
 	applySurveysImport,
 	type CustomerSurveyRecord,
@@ -120,6 +120,9 @@ export function PrimarySurveyPanel({
 	mapPoiIds,
 }: PrimarySurveyPanelProps) {
 	const isVi = locale === "vi";
+	const drawerRef = useRef<HTMLDialogElement>(null);
+	const drawerId = useId();
+	const drawerTitle = isVi ? "Thu thập sơ cấp" : "Primary collection";
 	const guide = getInterviewGuide(locale);
 	const purposePresets = isVi ? PURPOSE_PRESETS_VI : PURPOSE_PRESETS_EN;
 
@@ -488,7 +491,51 @@ export function PrimarySurveyPanel({
 		},
 	];
 
+	function chooseTab(tab: SurveyTab) {
+		if (tab !== activeTab) {
+			setActiveTab(tab);
+			resetEditing();
+		}
+	}
+
 	return (
+		<>
+		<div className="rf-survey-launch-group">
+			<strong>{siteName}</strong>
+			{tabs.map((tab) => (
+				<button
+					key={tab.key}
+					type="button"
+					className="rf-survey-launch"
+					aria-haspopup="dialog"
+					aria-controls={drawerId}
+					onClick={() => {
+						chooseTab(tab.key);
+						drawerRef.current?.showModal();
+						drawerRef.current?.scrollTo(0, 0);
+					}}
+				>
+					{tab.label}
+					<span className="rf-survey-tab-count">{tab.count}</span>
+				</button>
+			))}
+			<label className="rf-survey-progress">
+				{isVi ? "Kế hoạch mẫu" : "Sample plan"} · {planProgress.totalAchieved}/{planProgress.totalTarget}
+				<progress max={100} value={planPercent} />
+			</label>
+		</div>
+		<dialog
+			className="rf-survey-drawer"
+			ref={drawerRef}
+			id={drawerId}
+			aria-label={drawerTitle}
+		>
+		<header className="rf-survey-drawer-bar">
+			<h3 className="rf-survey-title">{drawerTitle}</h3>
+			<button type="button" className="rf-survey-btn" onClick={() => drawerRef.current?.close()}>
+				{isVi ? "Đóng" : "Close"}
+			</button>
+		</header>
 		<section
 			className="rf-survey-panel"
 			aria-label={
@@ -497,9 +544,6 @@ export function PrimarySurveyPanel({
 		>
 			<header className="rf-survey-head">
 				<div>
-					<h3 className="rf-survey-title">
-						{isVi ? "Thu thập sơ cấp" : "Primary collection"}
-					</h3>
 					<p className="rf-survey-subtitle">
 						{isVi
 							? `Điểm khảo sát: ${siteName} (${siteId})`
@@ -608,10 +652,7 @@ export function PrimarySurveyPanel({
 							aria-selected={selected}
 							className="rf-survey-tab"
 							data-active={selected ? "true" : "false"}
-							onClick={() => {
-								setActiveTab(tab.key);
-								resetEditing();
-							}}
+							onClick={() => chooseTab(tab.key)}
 						>
 							<span>{tab.label}</span>
 							<span className="rf-survey-tab-count">{tab.count}</span>
@@ -1477,5 +1518,7 @@ export function PrimarySurveyPanel({
 				</div>
 			</details>
 		</section>
+		</dialog>
+		</>
 	);
 }

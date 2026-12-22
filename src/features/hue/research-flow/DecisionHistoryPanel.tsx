@@ -12,6 +12,7 @@ import {
 	type OutcomeStatus,
 	type ShortlistAction,
 } from "./decision-log";
+import { formatHistoryNumber, historyLabel } from "./history-display";
 import type { Locale } from "./types";
 import "./research-flow.css";
 
@@ -43,10 +44,10 @@ function parseNullableNumber(value: string): number | null {
 	return Number.isFinite(parsed) ? parsed : null;
 }
 
-function formatPct(value: number | null): string {
+function formatPct(value: number | null, locale: Locale): string {
 	if (value === null || !Number.isFinite(value)) return "—";
 	const sign = value > 0 ? "+" : "";
-	return `${sign}${value.toFixed(1)}%`;
+	return `${sign}${formatHistoryNumber(value, locale)}%`;
 }
 
 export function DecisionHistoryPanel({
@@ -357,7 +358,7 @@ export function DecisionHistoryPanel({
 											<strong>
 												{record.siteId} · {record.period}
 											</strong>{" "}
-											({record.status})
+											({historyLabel(record.status, locale)})
 											{comparison.mode === "measurement_plan_only"
 												? ` — ${en ? "not opened yet (not counted as 0 orders)" : "chưa mở cửa (không tính là 0 đơn)"}`
 												: ""}
@@ -366,8 +367,10 @@ export function DecisionHistoryPanel({
 											<div className="rf-outcome-metrics">
 												{comparison.comparisons.map((item) => (
 													<span key={item.metric}>
-														{item.metric}: {item.actual ?? "—"} /{" "}
-														{item.expected ?? "—"} ({formatPct(item.pctDiff)})
+														{historyLabel(item.metric, locale)}:{" "}
+														{formatHistoryNumber(item.actual, locale)} /{" "}
+														{formatHistoryNumber(item.expected, locale)} (
+														{formatPct(item.pctDiff, locale)})
 													</span>
 												))}
 											</div>
@@ -508,13 +511,16 @@ function HistoryDiff({
 							<tr key={row.siteId}>
 								<td>{row.label ?? row.siteId}</td>
 								<td>
-									{row.gisScoreBefore ?? "—"} → {row.gisScoreAfter ?? "—"}
+									{formatHistoryNumber(row.gisScoreBefore, locale)} →{" "}
+									{formatHistoryNumber(row.gisScoreAfter, locale)}
 								</td>
 								<td>
-									{row.feasibilityBefore ?? "—"} → {row.feasibilityAfter ?? "—"}
+									{historyLabel(row.feasibilityBefore, locale)} →{" "}
+									{historyLabel(row.feasibilityAfter, locale)}
 								</td>
 								<td>
-									{row.shortlistBefore ?? "—"} → {row.shortlistAfter ?? "—"}
+									{historyLabel(row.shortlistBefore, locale)} →{" "}
+									{historyLabel(row.shortlistAfter, locale)}
 								</td>
 								<td>
 									{row.evidenceChanged

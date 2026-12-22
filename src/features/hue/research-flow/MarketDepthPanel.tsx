@@ -17,6 +17,7 @@ import {
 	type TamSamSomIssue,
 	tamSamSomFields,
 } from "./analysis-extension";
+import { scenarioPrice } from "./scenario";
 import type { CustomerSurveySummary, PriceGroupSummary } from "./surveys";
 import type { Locale, ResearchBrief } from "./types";
 import "./research-flow.css";
@@ -388,12 +389,13 @@ function MarketScenario({
 				]
 			: [];
 
+	const selectedPrice = activeBrief
+		? scenarioPrice(activeBrief.productSpec)
+		: null;
 	const syncFromBrief = () => {
 		setDraft((current) => ({
 			...current,
-			...(activeBrief?.productSpec.expectedPriceVnd != null
-				? { avgTicketVnd: String(activeBrief.productSpec.expectedPriceVnd) }
-				: {}),
+			...(selectedPrice != null ? { avgTicketVnd: String(selectedPrice) } : {}),
 			...(capacity?.maxOrdersPerDay != null
 				? { maxOrdersPerDay: String(capacity.maxOrdersPerDay) }
 				: {}),
@@ -413,8 +415,7 @@ function MarketScenario({
 						? "Chưa có hồ sơ nghiên cứu khớp phạm vi; số liệu đang là kịch bản nhập tay."
 						: "No matching research brief for this scope; values are manual scenario inputs."}
 			</p>
-			{(activeBrief?.productSpec.expectedPriceVnd != null ||
-				capacity?.maxOrdersPerDay != null) && (
+			{(selectedPrice != null || capacity?.maxOrdersPerDay != null) && (
 				<button
 					type="button"
 					className="rf-depth-sync-btn"
