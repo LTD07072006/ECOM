@@ -24,6 +24,8 @@ export type ResearchBrief = {
 	};
 	constraints: {
 		fixedCostVnd: number | null;
+		rentVndMonth?: number | null;
+		otherFixedCostVndMonth?: number | null;
 		variableCostPerOrderVnd: number | null;
 		openDaysPerMonth: number | null;
 		maxOrdersPerDay: number | null;

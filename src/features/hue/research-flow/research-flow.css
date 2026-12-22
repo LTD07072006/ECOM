@@ -1046,3 +1046,491 @@
 	margin-block: 0.35rem 0;
 	font-size: 0.8rem;
 }
+
+/* ------------------------------------------- TC1: ExecutiveSummaryCard */
+
+.rf-exec-summary {
+	display: grid;
+	gap: 0.5rem;
+	min-inline-size: 0;
+	margin-block: 0.75rem;
+	padding: 0.75rem 0.9rem;
+	color: #142d43;
+	background: #ffffff;
+	border: 1px solid #b8c9d3;
+	border-inline-start: 4px solid #086b60;
+	border-radius: 0.625rem;
+	font:
+		0.84rem / 1.45 "Be Vietnam Pro",
+		system-ui,
+		sans-serif;
+}
+
+.rf-exec-summary-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.4rem 0.75rem;
+}
+
+.rf-exec-summary-eyebrow {
+	color: #086b60;
+	font-size: 0.7rem;
+	font-weight: 700;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+}
+
+.rf-exec-summary-dates {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.35rem 0.75rem;
+	font-size: 0.72rem;
+	color: #55707f;
+	font-variant-numeric: tabular-nums;
+}
+
+.rf-exec-summary-action {
+	margin: 0;
+	font-size: 0.92rem;
+	font-weight: 650;
+	color: #101f2b;
+}
+
+.rf-exec-summary-reasons {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.4rem;
+}
+
+.rf-exec-reason-btn {
+	padding: 0.28rem 0.55rem;
+	border: 1px solid #c2d2dd;
+	border-radius: 0.375rem;
+	background: #f5f8fa;
+	color: #101f2b;
+	font: inherit;
+	font-size: 0.78rem;
+	text-align: start;
+	cursor: pointer;
+}
+
+.rf-exec-reason-btn:hover {
+	border-color: #086b60;
+	background: #edf3f6;
+}
+
+.rf-exec-summary-obstacle {
+	margin: 0;
+	font-size: 0.8rem;
+	color: #3f5666;
+}
+
+.rf-exec-summary-next {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+}
+
+.rf-exec-next-btn {
+	padding: 0.32rem 0.7rem;
+	border: 1px solid #086b60;
+	border-radius: 0.375rem;
+	background: #086b60;
+	color: #ffffff;
+	font: inherit;
+	font-size: 0.78rem;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.rf-exec-next-btn:hover {
+	background: #06574e;
+}
+
+.rf-exec-six-details {
+	min-inline-size: 0;
+	padding: 0.45rem 0.65rem;
+	background: #f5f8fa;
+	border: 1px solid #dde7ed;
+	border-radius: 0.45rem;
+}
+
+.rf-exec-six-details > summary {
+	cursor: pointer;
+	font-size: 0.8rem;
+	font-weight: 600;
+	color: #086b60;
+}
+
+.rf-exec-six-list {
+	margin: 0.5rem 0 0;
+	padding-inline-start: 1.25rem;
+	display: grid;
+	gap: 0.4rem;
+	font-size: 0.78rem;
+}
+
+.rf-exec-six-list p {
+	margin: 0;
+}
+
+.rf-exec-missing-links {
+	margin-block-start: 0.5rem;
+	font-size: 0.78rem;
+}
+
+.rf-exec-missing-links p {
+	margin: 0 0 0.25rem;
+}
+
+.rf-exec-missing-links ul {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.35rem;
+}
+
+.rf-exec-missing-links button {
+	padding: 0.2rem 0.5rem;
+	border: 1px solid #e2c2bd;
+	border-radius: 999px;
+	background: #f9eeec;
+	color: #7d2419;
+	font: inherit;
+	font-size: 0.72rem;
+	cursor: pointer;
+}
+
+.rf-exec-summary :where(button, summary):focus-visible {
+	outline: 2px solid #086b60;
+	outline-offset: 2px;
+}
+
+/* --------------------------------- TC3: PrimarySurveyPanel extensions */
+
+.rf-survey-plan {
+	display: grid;
+	gap: 0.3rem;
+	padding: 0.6rem 0.75rem;
+	background: #f5f8fa;
+	border: 1px solid #dde7ed;
+	border-radius: 0.5rem;
+	font-size: 0.78rem;
+}
+
+.rf-survey-plan-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 0.25rem 0.75rem;
+}
+
+.rf-survey-plan-bar {
+	inline-size: 100%;
+	block-size: 0.45rem;
+	border-radius: 999px;
+	background: #dde7ed;
+	overflow: hidden;
+}
+
+.rf-survey-plan-fill {
+	block-size: 100%;
+	background: #086b60;
+	border-radius: inherit;
+	transition: inline-size 150ms ease;
+}
+
+.rf-survey-label {
+	display: block;
+	margin-block-end: 0.25rem;
+	font-size: 0.75rem;
+	font-weight: 600;
+	color: #101f2b;
+}
+
+.rf-survey-chip-row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.3rem;
+	margin-block: 0.25rem 0.35rem;
+}
+
+.rf-survey-chip {
+	padding: 0.2rem 0.55rem;
+	border: 1px solid #c2d2dd;
+	border-radius: 999px;
+	background: #ffffff;
+	color: #3f5666;
+	font: inherit;
+	font-size: 0.72rem;
+	font-weight: 500;
+	cursor: pointer;
+}
+
+.rf-survey-chip[data-active="true"] {
+	border-color: #086b60;
+	background: #e0eeea;
+	color: #086b60;
+	font-weight: 600;
+}
+
+/* --------------------------------- TC4: MarketDepthPanel extensions */
+
+.rf-depth-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.45rem;
+	margin-block-start: 0.6rem;
+}
+
+.rf-depth-actions button,
+.rf-depth-sync-btn {
+	padding: 0.32rem 0.65rem;
+	border: 1px solid #c2d2dd;
+	border-radius: 0.375rem;
+	background: #ffffff;
+	color: #101f2b;
+	font: inherit;
+	font-size: 0.78rem;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.rf-depth-actions button:hover,
+.rf-depth-sync-btn:hover {
+	border-color: #086b60;
+	color: #086b60;
+}
+
+.rf-depth-segments {
+	margin: 0.35rem 0;
+	padding-inline-start: 1.2rem;
+	font-size: 0.8rem;
+}
+
+/* --------------------------------- TC5: VerificationPanel extensions */
+
+.rf-verify-checks {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.4rem;
+	margin-block: 0.75rem;
+}
+
+.rf-verify-badge {
+	display: inline-flex;
+	align-items: center;
+	padding: 0.2rem 0.55rem;
+	border-radius: 999px;
+	font-size: 0.72rem;
+	font-weight: 600;
+	border: 1px solid transparent;
+}
+
+.rf-verify-badge--verified {
+	background: #e0eeea;
+	color: #086b60;
+	border-color: #b7d7cf;
+}
+
+.rf-verify-badge--conflict {
+	background: #f9eeec;
+	color: #7d2419;
+	border-color: #e2c2bd;
+}
+
+.rf-verify-badge--not_checked {
+	background: #f9f2e7;
+	color: #7a4b10;
+	border-color: #e4cfa9;
+}
+
+.rf-verify-badge--not_applicable {
+	background: #edf3f6;
+	color: #3f5666;
+	border-color: #c2d2dd;
+}
+
+/* --------------------------------- TC6: DecisionHistoryPanel extensions */
+
+.rf-history-banner {
+	margin-block-end: 0.65rem;
+	padding: 0.55rem 0.75rem;
+	border: 1px solid #b7d7cf;
+	border-radius: 0.45rem;
+	background: #e0eeea;
+	color: #086b60;
+	font-size: 0.8rem;
+	font-weight: 600;
+}
+
+.rf-shortlist-summary {
+	display: grid;
+	gap: 0.45rem;
+	margin-block-end: 0.65rem;
+	padding: 0.6rem 0.75rem;
+	background: #f5f8fa;
+	border: 1px solid #dde7ed;
+	border-radius: 0.5rem;
+	font-size: 0.8rem;
+}
+
+.rf-shortlist-header {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.4rem;
+}
+
+.rf-shortlist-header button,
+.rf-weight-version-box button,
+.rf-outcome-form button {
+	padding: 0.3rem 0.6rem;
+	border: 1px solid #c2d2dd;
+	border-radius: 0.375rem;
+	background: #ffffff;
+	color: #101f2b;
+	font: inherit;
+	font-size: 0.75rem;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.rf-shortlist-rows {
+	display: grid;
+	gap: 0.3rem;
+}
+
+.rf-shortlist-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.4rem;
+}
+
+.rf-shortlist-row select,
+.rf-weight-version-box input,
+.rf-outcome-form :where(input, select) {
+	box-sizing: border-box;
+	min-inline-size: 0;
+	padding: 0.3rem 0.45rem;
+	border: 1px solid #a5bac6;
+	border-radius: 0.35rem;
+	background: #ffffff;
+	color: inherit;
+	font: inherit;
+	font-size: 0.78rem;
+}
+
+.rf-weight-version-box {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.4rem;
+	margin-block-end: 0.65rem;
+}
+
+.rf-weight-version-box input {
+	flex: 1 1 12rem;
+}
+
+.rf-diff-table {
+	inline-size: 100%;
+	margin-block: 0.5rem;
+	border-collapse: collapse;
+	font-size: 0.76rem;
+	display: block;
+	overflow-x: auto;
+}
+
+.rf-diff-table :is(th, td) {
+	padding: 0.3rem 0.45rem;
+	border-block-end: 1px solid #c2d2dd;
+	text-align: start;
+	white-space: nowrap;
+}
+
+.rf-outcome-section {
+	margin-block-start: 0.75rem;
+	padding: 0.5rem 0.75rem;
+	background: #f5f8fa;
+	border: 1px solid #dde7ed;
+	border-radius: 0.5rem;
+	font-size: 0.8rem;
+}
+
+.rf-outcome-section > summary {
+	cursor: pointer;
+	font-weight: 600;
+	color: #086b60;
+}
+
+.rf-outcome-body {
+	display: grid;
+	gap: 0.5rem;
+	margin-block-start: 0.5rem;
+}
+
+.rf-outcome-list {
+	margin: 0;
+	padding-inline-start: 1.1rem;
+	display: grid;
+	gap: 0.35rem;
+}
+
+.rf-outcome-metrics {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.3rem 0.65rem;
+	font-size: 0.74rem;
+	color: #3f5666;
+	font-variant-numeric: tabular-nums;
+}
+
+.rf-outcome-review {
+	font-size: 0.74rem;
+	color: #7d2419;
+}
+
+.rf-outcome-form {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+	gap: 0.4rem;
+}
+
+.rf-history-warning {
+	color: #7d2419;
+	font-weight: 600;
+}
+
+.rf-history-unchanged {
+	color: #3f5666;
+}
+
+.rf-fieldwork-return-link {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.35rem;
+	margin-block: 0.5rem;
+	padding: 0.35rem 0.7rem;
+	border: 1px solid #086b60;
+	border-radius: 0.375rem;
+	background: #e0eeea;
+	color: #086b60;
+	font-size: 0.8rem;
+	font-weight: 600;
+	text-decoration: none;
+}
+
+.rf-fieldwork-return-link:hover {
+	background: #cfe5df;
+}

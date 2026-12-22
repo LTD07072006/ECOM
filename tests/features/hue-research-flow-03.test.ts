@@ -3,22 +3,29 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { PrimarySurveyPanel } from "../../src/features/hue/research-flow/PrimarySurveyPanel";
 import {
+	applySurveysImport,
 	type CustomerSurveyRecord,
+	computeSamplePlanProgress,
 	computeTrafficRatePerHour,
+	createDefaultSamplePlan,
 	deleteObservation,
+	exportSurveysJson,
 	filterObservationsByScope,
 	INTERVIEW_GUIDE_EN,
 	INTERVIEW_GUIDE_VI,
 	loadSurveysFromStorage,
 	type PriceObservationRecord,
 	type PrimaryObservation,
+	previewSurveysImport,
 	primarySurveyStorageKey,
 	SURVEY_STORAGE_VERSION,
 	saveSurveysToStorage,
+	summarizeCheckedCompetitors,
 	summarizeCustomerSurvey,
 	summarizePriceObservations,
 	type TrafficCountRecord,
 	upsertObservation,
+	validateAndClassifyBatch,
 } from "../../src/features/hue/research-flow/surveys";
 
 function createMemoryStorage(initial?: Record<string, string>) {
@@ -135,12 +142,13 @@ describe("Phase A3: primary observations (surveys, prices, traffic)", () => {
 		expect(loaded.status).toBe("ok");
 		expect(loaded.legacyNullDurationCount).toBe(1);
 		expect(loaded.records).toHaveLength(1);
+		expect(loaded.rejected).toHaveLength(0);
 		const traffic = loaded.records[0] as TrafficCountRecord;
 		expect(traffic.durationMinutes).toBeNull();
 		expect(computeTrafficRatePerHour(traffic)).toBeNull();
 	});
 
-	test("durationMinutes <= 0 is rejected on upsert and yields null rate", () => {
+	test("B04: 90 people / 15 min = 360 passersby/hr; durationMinutes <= 0 rejected", () => {
 		const zeroResult = upsertObservation(
 			[],
 			makeTraffic({ durationMinutes: 0 }),
@@ -161,6 +169,9 @@ describe("Phase A3: primary observations (surveys, prices, traffic)", () => {
 		expect(
 			computeTrafficRatePerHour({ peopleCount: 50, durationMinutes: -5 }),
 		).toBeNull();
+		expect(
+			computeTrafficRatePerHour({ peopleCount: 90, durationMinutes: 15 }),
+		).toBe(360);
 		expect(
 			computeTrafficRatePerHour({ peopleCount: 50, durationMinutes: 30 }),
 		).toBe(100);
@@ -198,21 +209,108 @@ describe("Phase A3: primary observations (surveys, prices, traffic)", () => {
 		expect(futureStorage.peek(primarySurveyStorageKey)).toBe(futurePayload);
 	});
 
-	test("price observations keep Size M vs Size L separate and never count as respondents", () => {
+	test("B02: loadSurveysFromStorage and validateAndClassifyBatch report rejection reasons", () => {
+		const batch = validateAndClassifyBatch(
+			[
+				makeCustomer({ id: "ok-1", researchId: "r-1", siteId: "site-a" }),
+				makeCustomer({ id: "ok-1", researchId: "r-1", siteId: "site-a" }),
+				makeCustomer({ id: "wrong-1", researchId: "r-2", siteId: "site-a" }),
+				makeTraffic({ id: "bad-dur", durationMinutes: 0 }),
+				{ kind: "unknown", id: "bad-kind" },
+			],
+			{ researchId: "r-1", siteId: "site-a" },
+		);
+
+		expect(batch.valid).toHaveLength(1);
+		expect(batch.valid[0]?.id).toBe("ok-1");
+		expect(batch.rejected.map((r) => ({ id: r.id, reason: r.reason }))).toEqual(
+			[
+				{ id: "ok-1", reason: "duplicate_id" },
+				{ id: "wrong-1", reason: "wrong_scope" },
+				{ id: "bad-dur", reason: "zero_or_negative_duration" },
+				{ id: "bad-kind", reason: "invalid_fields" },
+			],
+		);
+
+		const storage = createMemoryStorage({
+			[primarySurveyStorageKey]: JSON.stringify({
+				version: SURVEY_STORAGE_VERSION,
+				records: [
+					makeCustomer({ id: "s-1" }),
+					makeCustomer({ id: "s-1" }),
+					makeTraffic({ id: "t-bad", durationMinutes: -5 }),
+				],
+			}),
+		});
+		const loaded = loadSurveysFromStorage(storage);
+		expect(loaded.status).toBe("ok");
+		expect(loaded.records).toHaveLength(1);
+		expect(loaded.rejected).toHaveLength(2);
+		expect(loaded.rejected.map((r) => r.reason)).toEqual([
+			"duplicate_id",
+			"zero_or_negative_duration",
+		]);
+	});
+
+	test("B03: price observations keep Size M vs L & channel separate and dedupe uniqueShopCount", () => {
 		const records: PrimaryObservation[] = [
-			makePrice({ id: "p-m1", servingSize: "M", regularPriceVnd: 25_000 }),
-			makePrice({ id: "p-m2", servingSize: "m ", regularPriceVnd: 29_000 }),
-			makePrice({ id: "p-l1", servingSize: "L", regularPriceVnd: 45_000 }),
+			makePrice({
+				id: "p-m1",
+				shopName: "Quán A",
+				matchedPoiId: "poi-a",
+				servingSize: "M",
+				channel: "in_store",
+				regularPriceVnd: 25_000,
+			}),
+			makePrice({
+				id: "p-m2",
+				shopName: "quán a ",
+				matchedPoiId: "poi-a",
+				servingSize: "m ",
+				channel: "in_store",
+				regularPriceVnd: 29_000,
+			}),
+			makePrice({
+				id: "p-l1",
+				shopName: "Quán A",
+				matchedPoiId: "poi-a",
+				servingSize: "L",
+				channel: "app",
+				regularPriceVnd: 45_000,
+			}),
+			makePrice({
+				id: "p-out",
+				shopName: "Quán Mới Ngoài Bản Đồ",
+				servingSize: "M",
+				channel: "in_store",
+				regularPriceVnd: 30_000,
+				outsideMapList: true,
+			}),
 		];
 
 		const groups = summarizePriceObservations(records);
 		expect(groups).toHaveLength(2);
 		const sizeM = groups.find((g) => g.servingSize.toLowerCase() === "m");
 		const sizeL = groups.find((g) => g.servingSize.toLowerCase() === "l");
-		expect(sizeM?.medianRegularPriceVnd).toBe(27_000);
-		expect(sizeM?.observationCount).toBe(2);
+		expect(sizeM?.medianRegularPriceVnd).toBe(29_000);
+		expect(sizeM?.observationCount).toBe(3);
+		expect(sizeM?.uniqueShopCount).toBe(2);
 		expect(sizeL?.medianRegularPriceVnd).toBe(45_000);
 		expect(sizeL?.observationCount).toBe(1);
+		expect(sizeL?.uniqueShopCount).toBe(1);
+
+		const sameShopOnly = summarizePriceObservations([
+			records[0] as PrimaryObservation,
+			records[1] as PrimaryObservation,
+		]);
+		expect(sameShopOnly[0]?.observationCount).toBe(2);
+		expect(sameShopOnly[0]?.uniqueShopCount).toBe(1);
+
+		const checked = summarizeCheckedCompetitors(records, ["poi-a"]);
+		expect(checked.checkedMapShopCount).toBe(1);
+		expect(checked.discoveredOutsideMapCount).toBe(1);
+		expect(checked.totalUniqueCheckedShops).toBe(2);
+		expect(checked.shopNames).toHaveLength(2);
 
 		const surveySummary = summarizeCustomerSurvey(records, 3);
 		expect(surveySummary.status).toBe("empty");
@@ -264,6 +362,47 @@ describe("Phase A3: primary observations (surveys, prices, traffic)", () => {
 		expect(list[0]?.id).toBe("b-1");
 	});
 
+	test("sample plan progress never turns plan targets into collected results", () => {
+		const plan = createDefaultSamplePlan(["site-a", "site-b"], 5);
+		expect(plan).toHaveLength(12);
+
+		const observations: PrimaryObservation[] = [
+			makeCustomer({
+				id: "sp-1",
+				siteId: "site-a",
+				dayType: "weekday",
+				timeSlot: "morning",
+				validCount: 2,
+				askedCount: 3,
+			}),
+			makeCustomer({
+				id: "sp-group",
+				siteId: "site-a",
+				dayType: "weekday",
+				timeSlot: "morning",
+				sourceType: "group_summary",
+				validCount: 50,
+				askedCount: 50,
+			}),
+			makeCustomer({
+				id: "sp-zero",
+				siteId: "site-a",
+				dayType: "weekend",
+				timeSlot: "evening",
+				validCount: 0,
+				askedCount: 4,
+			}),
+			makePrice({ id: "sp-price", siteId: "site-a" }),
+		];
+
+		const progress = computeSamplePlanProgress(plan, observations);
+		expect(progress.totalTarget).toBe(60);
+		expect(progress.totalAchieved).toBe(2);
+		expect(progress.missing).toHaveLength(12);
+		expect(progress.uncollectedSlots).toHaveLength(11);
+		expect(progress.isPlanOnlyNote.length).toBeGreaterThan(0);
+	});
+
 	test("customer summary blocks stats below minSample and never sums group_summary", () => {
 		const records: PrimaryObservation[] = [
 			makeCustomer({ id: "i-1", validCount: 1, recentSpendVnd: 30_000 }),
@@ -285,6 +424,7 @@ describe("Phase A3: primary observations (surveys, prices, traffic)", () => {
 		expect(blocked.medianSpendVnd).toBeNull();
 		expect(blocked.medianFrequency).toBeNull();
 		expect(blocked.topPurpose).toBeNull();
+		expect(blocked.segments).toBeNull();
 
 		const ready = summarizeCustomerSurvey(records, 2);
 		expect(ready.status).toBe("ready");
@@ -293,7 +433,7 @@ describe("Phase A3: primary observations (surveys, prices, traffic)", () => {
 		expect(ready.groupSummaryValidCount).toBe(20);
 	});
 
-	test("validCount=0 refusal rows never pollute customer survey aggregates", () => {
+	test("validCount=0 refusal rows never pollute aggregates; segments track denominators & missing", () => {
 		const records: PrimaryObservation[] = [
 			makeCustomer({
 				id: "r-valid-1",
@@ -302,18 +442,31 @@ describe("Phase A3: primary observations (surveys, prices, traffic)", () => {
 				purpose: "Đi làm",
 				weeklyFrequency: 2,
 				recentSpendVnd: 30_000,
+				willingnessToPayVnd: 32_000,
 				channel: "in_store",
 				tradeoffChoice: "near_35k",
 			}),
 			makeCustomer({
 				id: "r-valid-2",
-				validCount: 1,
-				askedCount: 1,
+				validCount: 2,
+				askedCount: 2,
 				purpose: "Đi làm",
-				weeklyFrequency: 4,
-				recentSpendVnd: 40_000,
+				weeklyFrequency: 5,
+				recentSpendVnd: 45_000,
+				willingnessToPayVnd: null,
 				channel: "in_store",
 				tradeoffChoice: "near_35k",
+			}),
+			makeCustomer({
+				id: "r-valid-3",
+				validCount: 1,
+				askedCount: 1,
+				purpose: "",
+				weeklyFrequency: null,
+				recentSpendVnd: null,
+				willingnessToPayVnd: 40_000,
+				channel: "app",
+				tradeoffChoice: "walk_25k",
 			}),
 			makeCustomer({
 				id: "r-refusal-0",
@@ -322,6 +475,7 @@ describe("Phase A3: primary observations (surveys, prices, traffic)", () => {
 				purpose: "Không trả lời",
 				weeklyFrequency: 99,
 				recentSpendVnd: 999_000,
+				willingnessToPayVnd: 999_000,
 				channel: "app",
 				tradeoffChoice: "walk_25k",
 			}),
@@ -329,20 +483,103 @@ describe("Phase A3: primary observations (surveys, prices, traffic)", () => {
 
 		const summary = summarizeCustomerSurvey(records, 2);
 		expect(summary.status).toBe("ready");
-		expect(summary.individualValidCount).toBe(2);
-		expect(summary.individualAskedCount).toBe(7);
-		expect(summary.medianSpendVnd).toBe(35_000);
-		expect(summary.medianFrequency).toBe(3);
+		expect(summary.individualValidCount).toBe(4);
+		expect(summary.individualAskedCount).toBe(9);
+		// Weighted spend: [30000, 45000, 45000] -> median 45000
+		expect(summary.medianSpendVnd).toBe(45_000);
+		// Weighted frequency: [2, 5, 5] -> median 5
+		expect(summary.medianFrequency).toBe(5);
+		// Weighted WTP: [32000, 40000] -> median 36000
+		expect(summary.medianWillingnessToPayVnd).toBe(36_000);
+		expect(summary.willingnessToPayCount).toBe(2);
 		expect(summary.topPurpose).toBe("Đi làm");
-		expect(summary.channelCounts).toEqual({ in_store: 2, app: 0 });
+		expect(summary.channelCounts).toEqual({ in_store: 3, app: 1 });
 		expect(summary.tradeoffCounts).toEqual({
-			near_35k: 2,
-			walk_25k: 0,
+			near_35k: 3,
+			walk_25k: 1,
 			neither: 0,
 		});
+
+		expect(summary.segments).not.toBeNull();
+		expect(summary.segments?.purpose).toEqual([
+			{ label: "Đi làm", count: 3, denominator: 4, missingCount: 1 },
+		]);
+		expect(summary.segments?.frequencyBand).toEqual([
+			{ label: "2-4 lần/tuần", count: 1, denominator: 4, missingCount: 1 },
+			{ label: "5+ lần/tuần", count: 2, denominator: 4, missingCount: 1 },
+		]);
+		expect(summary.segments?.spendBand).toEqual([
+			{ label: "25.000-40.000đ", count: 1, denominator: 4, missingCount: 1 },
+			{ label: "> 40.000đ", count: 2, denominator: 4, missingCount: 1 },
+		]);
 	});
 
-	test("PrimarySurveyPanel renders VI & EN with 4-question guide and empty warning", () => {
+	test("versioned JSON export strips private notes by default; import preview preserves conflicts", () => {
+		const existing: PrimaryObservation[] = [
+			makeCustomer({
+				id: "imp-1",
+				recentSpendVnd: 30_000,
+				interviewSummaryNote: "Ghi chú riêng tư",
+			}),
+			makeCustomer({ id: "imp-dup", recentSpendVnd: 25_000 }),
+		];
+
+		const exportedDefault = exportSurveysJson(existing);
+		const parsedDefault = JSON.parse(exportedDefault) as {
+			version: number;
+			records: CustomerSurveyRecord[];
+		};
+		expect(parsedDefault.version).toBe(SURVEY_STORAGE_VERSION);
+		expect(parsedDefault.records[0]?.interviewSummaryNote).toBeUndefined();
+
+		const exportedWithNotes = exportSurveysJson(existing, {
+			includePrivateNotes: true,
+		});
+		const parsedWithNotes = JSON.parse(exportedWithNotes) as {
+			records: CustomerSurveyRecord[];
+		};
+		expect(parsedWithNotes.records[0]?.interviewSummaryNote).toBe(
+			"Ghi chú riêng tư",
+		);
+
+		const incomingPayload = JSON.stringify({
+			version: SURVEY_STORAGE_VERSION,
+			records: [
+				makeCustomer({
+					id: "imp-1",
+					recentSpendVnd: 55_000,
+					interviewSummaryNote: "Ghi chú mới",
+				}),
+				makeCustomer({ id: "imp-dup", recentSpendVnd: 25_000 }),
+				makeCustomer({ id: "imp-new", recentSpendVnd: 40_000 }),
+				makeTraffic({ id: "imp-bad-dur", durationMinutes: 0 }),
+			],
+		});
+
+		const preview = previewSurveysImport(incomingPayload, existing);
+		expect(preview.ok).toBe(true);
+		expect(preview.toAdd).toHaveLength(1);
+		expect(preview.duplicates).toHaveLength(1);
+		expect(preview.conflicts).toHaveLength(1);
+		expect(preview.rejected).toHaveLength(1);
+		expect(preview.rejected[0]?.reason).toBe("zero_or_negative_duration");
+
+		const kept = applySurveysImport(existing, preview);
+		expect(kept).toHaveLength(3);
+		expect(
+			(kept.find((r) => r.id === "imp-1") as CustomerSurveyRecord)
+				.recentSpendVnd,
+		).toBe(30_000);
+
+		const replaced = applySurveysImport(existing, preview, "replace_conflicts");
+		expect(replaced).toHaveLength(3);
+		expect(
+			(replaced.find((r) => r.id === "imp-1") as CustomerSurveyRecord)
+				.recentSpendVnd,
+		).toBe(55_000);
+	});
+
+	test("PrimarySurveyPanel renders VI & EN with 4-question guide, sample plan, presets, and JSON I/O", () => {
 		expect(INTERVIEW_GUIDE_VI.questions).toHaveLength(4);
 		expect(INTERVIEW_GUIDE_EN.questions).toHaveLength(4);
 
@@ -355,6 +592,7 @@ describe("Phase A3: primary observations (surveys, prices, traffic)", () => {
 				records: [],
 				minSample: 10,
 				consent: false,
+				rejectedCount: 2,
 				onChange: () => {},
 			}),
 		);
@@ -365,6 +603,9 @@ describe("Phase A3: primary observations (surveys, prices, traffic)", () => {
 			"Chưa có phản hồi — không tự gắn trạng thái đã kiểm chứng.",
 		);
 		expect(viHtml).toContain("Hướng dẫn khảo sát 4 câu hỏi chuẩn");
+		expect(viHtml).toContain("Kế hoạch mẫu");
+		expect(viHtml).toContain("Đã loại 2 bản ghi");
+		expect(viHtml).toContain("Xuất / Nhập JSON có phiên bản");
 
 		const enHtml = renderToStaticMarkup(
 			createElement(PrimarySurveyPanel, {
@@ -382,5 +623,7 @@ describe("Phase A3: primary observations (surveys, prices, traffic)", () => {
 		expect(enHtml).toContain("Competitor prices");
 		expect(enHtml).toContain("Traffic counts");
 		expect(enHtml).toContain("Standard 4-question interview guide");
+		expect(enHtml).toContain("Sample plan");
+		expect(enHtml).toContain("Versioned JSON Export / Import with preview");
 	});
 });

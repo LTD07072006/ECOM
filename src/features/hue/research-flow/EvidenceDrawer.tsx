@@ -2,6 +2,8 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import type {
+	EvidenceCoverage,
+	EvidenceGroupKey,
 	EvidenceKind,
 	EvidenceRow,
 	EvidenceSiteSummary,
@@ -15,6 +17,9 @@ export type EvidenceDrawerProps = {
 	locale: Locale;
 	triggerLabel?: string;
 	defaultOpen?: boolean;
+	open?: boolean;
+	focusCode?: string | null;
+	focusGroup?: EvidenceGroupKey | null;
 	onOpenChange?: (open: boolean) => void;
 };
 
@@ -26,6 +31,12 @@ const COPY: Record<
 		close: string;
 		missingValue: string;
 		unknownDate: string;
+		retrievedPrefix: string;
+		spatialScopePrefix: string;
+		periodPrefix: string;
+		coveragePrefix: string;
+		formulaPrefix: string;
+		inputsPrefix: string;
 		limitationLabel: string;
 		nextActionLabel: string;
 		nextStepPrefix: string;
@@ -42,7 +53,13 @@ const COPY: Record<
 		heading: "Bảng căn cứ bốn phía",
 		close: "Đóng",
 		missingValue: "Chưa có dữ liệu",
-		unknownDate: "Chưa rõ ngày",
+		unknownDate: "Chưa có ngày cập nhật",
+		retrievedPrefix: "Truy xuất",
+		spatialScopePrefix: "Phạm vi",
+		periodPrefix: "Kỳ",
+		coveragePrefix: "Bao phủ",
+		formulaPrefix: "Công thức",
+		inputsPrefix: "Đầu vào",
 		limitationLabel: "Hạn chế chính",
 		nextActionLabel: "Bước tiếp theo",
 		nextStepPrefix: "Cần thu tiếp",
@@ -70,7 +87,13 @@ const COPY: Record<
 		heading: "Four-pillar evidence table",
 		close: "Close",
 		missingValue: "No data",
-		unknownDate: "Date unknown",
+		unknownDate: "No update date",
+		retrievedPrefix: "Retrieved",
+		spatialScopePrefix: "Scope",
+		periodPrefix: "Period",
+		coveragePrefix: "Coverage",
+		formulaPrefix: "Formula",
+		inputsPrefix: "Inputs",
 		limitationLabel: "Main limitation",
 		nextActionLabel: "Next step",
 		nextStepPrefix: "To collect next",
@@ -110,16 +133,34 @@ function formatRowValue(
 	return row.unit ? `${formatted} ${row.unit}` : formatted;
 }
 
+function formatCoverage(coverage: EvidenceCoverage): string {
+	const unit = coverage.unit ? ` ${coverage.unit}` : "";
+	if (coverage.denominator === null) return `${coverage.numerator}${unit}`;
+	if (coverage.denominator === 0) return `${coverage.numerator}/0${unit}`;
+	return `${coverage.numerator}/${coverage.denominator}${unit}`;
+}
+
+function isSafeHttpUrl(url: string | null | undefined): url is string {
+	if (typeof url !== "string") return false;
+	return /^https?:\/\//i.test(url.trim());
+}
+
 export function EvidenceDrawer({
 	siteEvidence,
 	locale,
 	triggerLabel,
 	defaultOpen = false,
+	open: controlledOpen,
+	focusCode = null,
+	focusGroup = null,
 	onOpenChange,
 }: EvidenceDrawerProps) {
-	const [open, setOpen] = useState(defaultOpen);
+	const isControlled = controlledOpen !== undefined;
+	const [internalOpen, setInternalOpen] = useState(defaultOpen);
+	const open = isControlled ? controlledOpen : internalOpen;
 	const triggerRef = useRef<HTMLButtonElement | null>(null);
 	const closeRef = useRef<HTMLButtonElement | null>(null);
+	const drawerBodyRef = useRef<HTMLDivElement | null>(null);
 	const titleId = useId();
 	const dialogId = useId();
 	const onOpenChangeRef = useRef(onOpenChange);
@@ -131,7 +172,7 @@ export function EvidenceDrawer({
 		: 0;
 
 	const setDrawerOpen = (next: boolean) => {
-		setOpen(next);
+		if (!isControlled) setInternalOpen(next);
 		onOpenChange?.(next);
 		if (!next) {
 			queueMicrotask(() => {
@@ -143,10 +184,19 @@ export function EvidenceDrawer({
 	useEffect(() => {
 		if (!open) return;
 		closeRef.current?.focus();
+		if (focusCode || focusGroup) {
+			const container = drawerBodyRef.current;
+			const target = focusCode
+				? container?.querySelector(`[data-evidence-code="${focusCode}"]`)
+				: container?.querySelector(`[data-evidence-group="${focusGroup}"]`);
+			if (target && "scrollIntoView" in target) {
+				target.scrollIntoView({ block: "nearest" });
+			}
+		}
 		const handleKeyDown = (event: KeyboardEvent) => {
 			if (event.key === "Escape") {
 				event.preventDefault();
-				setOpen(false);
+				if (!isControlled) setInternalOpen(false);
 				onOpenChangeRef.current?.(false);
 				queueMicrotask(() => {
 					triggerRef.current?.focus();
@@ -155,7 +205,7 @@ export function EvidenceDrawer({
 		};
 		window.addEventListener("keydown", handleKeyDown);
 		return () => window.removeEventListener("keydown", handleKeyDown);
-	}, [open]);
+	}, [open, focusCode, focusGroup, isControlled]);
 
 	return (
 		<div className="rf-evidence-trigger-wrap">
@@ -216,7 +266,7 @@ export function EvidenceDrawer({
 							</button>
 						</header>
 
-						<div className="rf-evidence-body">
+						<div ref={drawerBodyRef} className="rf-evidence-body">
 							{!siteEvidence ? (
 								<p className="rf-evidence-empty">{t.emptyState}</p>
 							) : (
@@ -239,7 +289,16 @@ export function EvidenceDrawer({
 									</section>
 
 									{siteEvidence.groups.map((group) => (
-										<section key={group.key} className="rf-evidence-group">
+										<section
+											key={group.key}
+											className="rf-evidence-group"
+											data-evidence-group={group.key}
+											data-group-focused={
+												focusGroup === group.key && !focusCode
+													? "true"
+													: undefined
+											}
+										>
 											<header className="rf-evidence-group-head">
 												<h3 className="rf-evidence-group-title">
 													{group.title}
@@ -258,6 +317,9 @@ export function EvidenceDrawer({
 														className="rf-evidence-row"
 														data-evidence-code={row.code}
 														data-evidence-status={row.status}
+														data-evidence-focused={
+															focusCode === row.code ? "true" : undefined
+														}
 													>
 														<div className="rf-evidence-row-top">
 															<span className="rf-evidence-row-label">
@@ -275,14 +337,62 @@ export function EvidenceDrawer({
 																{t.status[row.status]}
 															</span>
 															<span>{t.kind[row.evidenceKind]}</span>
-															<span>{row.source}</span>
+															{isSafeHttpUrl(row.sourceUrl) ? (
+																<a
+																	href={row.sourceUrl}
+																	target="_blank"
+																	rel="noreferrer"
+																>
+																	{row.source}
+																</a>
+															) : (
+																<span>{row.source}</span>
+															)}
 															<span>{row.sourceDate ?? t.unknownDate}</span>
+															{row.retrievedAt ? (
+																<span>
+																	{t.retrievedPrefix}: {row.retrievedAt}
+																</span>
+															) : null}
+															{row.spatialScope ? (
+																<span>
+																	{t.spatialScopePrefix}: {row.spatialScope}
+																</span>
+															) : null}
+															{row.period ? (
+																<span>
+																	{t.periodPrefix}: {row.period}
+																</span>
+															) : null}
+															{row.coverage ? (
+																<span>
+																	{t.coveragePrefix}:{" "}
+																	{formatCoverage(row.coverage)}
+																</span>
+															) : null}
 															{row.sampleSize !== null ? (
 																<span>
 																	{t.samplePrefix}: {row.sampleSize}
 																</span>
 															) : null}
 														</div>
+														{row.formula ? (
+															<p className="rf-evidence-caveat">
+																<strong>{t.formulaPrefix}:</strong>{" "}
+																{row.formula}
+																{row.inputs && row.inputs.length > 0 ? (
+																	<>
+																		{" · "}
+																		<strong>{t.inputsPrefix}:</strong>{" "}
+																		{row.inputs
+																			.map(
+																				(item) => `${item.label}=${item.value}`,
+																			)
+																			.join(", ")}
+																	</>
+																) : null}
+															</p>
+														) : null}
 														{row.caveat ? (
 															<p className="rf-evidence-caveat">{row.caveat}</p>
 														) : null}

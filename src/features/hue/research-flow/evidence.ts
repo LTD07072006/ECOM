@@ -29,6 +29,17 @@ export type EvidenceStatus =
 	| "missing_layer"
 	| "scenario";
 
+export type EvidenceCoverage = {
+	numerator: number;
+	denominator: number | null;
+	unit?: string;
+};
+
+export type EvidenceInputItem = {
+	label: string;
+	value: string;
+};
+
 export type EvidenceRow = {
 	code: string;
 	group: EvidenceGroupKey;
@@ -37,7 +48,7 @@ export type EvidenceRow = {
 	value: number | string | null;
 	unit: string;
 	source: string;
-	/** Source publication or observation date. NEVER the export date. */
+	/** Source publication or observation date. NEVER the export date or retrievedAt. */
 	sourceDate: string | null;
 	evidenceKind: EvidenceKind;
 	sampleSize: number | null;
@@ -45,6 +56,20 @@ export type EvidenceRow = {
 	caveat: string | null;
 	method?: string | null;
 	formulaVersion?: string | null;
+	/** Spatial boundary or scope of the value (e.g. "≤ 500 m · Phường Thuận Hóa"). */
+	spatialScope?: string | null;
+	/** Time period covered by the value (e.g. "2025", "7 ngày qua", "theo tháng"). */
+	period?: string | null;
+	/** Optional external source URL. */
+	sourceUrl?: string | null;
+	/** Date the dataset/page was retrieved. NEVER replaces missing sourceDate. */
+	retrievedAt?: string | null;
+	/** Numerator/denominator coverage. Never compute % when denominator is null or 0. */
+	coverage?: EvidenceCoverage | null;
+	/** Formula text for computed metrics. */
+	formula?: string | null;
+	/** Named input values used by a computed metric. */
+	inputs?: readonly EvidenceInputItem[] | null;
 };
 
 export type EvidenceScope = {
@@ -98,8 +123,11 @@ export type EvidenceSiteCompetitorPriceInput = {
 	assumedPriceVnd?: number | null;
 	checkedCompetitorsCount?: number | null;
 	competitorListTotal?: number | null;
+	discoveredOutsideMapCount?: number | null;
 	osmSnapshotDate?: string | null;
+	osmRetrievedAt?: string | null;
 	overtureSnapshotDate?: string | null;
+	overtureRetrievedAt?: string | null;
 };
 
 export type EvidenceSiteOperationsInput = {
@@ -205,6 +233,7 @@ export const EVIDENCE_METRIC_CODES = [
 	"businesses_review",
 	"businesses_verified_legal",
 	"competitors_checked",
+	"competitors_discovered_outside_map",
 	"price_observed",
 	"price_assumed",
 	"op_rent",
@@ -323,6 +352,8 @@ function buildTerritoryRows(
 			sourceDate: String(populationProvenance.arrangement.year),
 			evidenceKind: "published",
 			sampleSize: 40,
+			spatialScope: vi ? "40 xã/phường TP Huế" : "40 Hue wards/communes",
+			period: "2025",
 			status: "ok",
 			caveat: vi
 				? "Tổng quy mô hồ sơ sắp xếp 40 xã/phường. Không phải dân số thường trú hiện tại và không phải số khách mua."
@@ -341,6 +372,8 @@ function buildTerritoryRows(
 			sourceDate: String(populationProvenance.yearbook.year),
 			evidenceKind: "published",
 			sampleSize: null,
+			spatialScope: vi ? "Toàn TP Huế" : "Hue city-wide",
+			period: "2025",
 			status: "ok",
 			caveat: vi
 				? `Chênh ${formatNumber(POPULATION_DIFF, locale)} người so với hồ sơ sắp xếp 2025 do khác mục đích và phương pháp thống kê; không quy đổi qua lại.`
@@ -371,6 +404,8 @@ function buildTerritoryRows(
 				: null,
 			evidenceKind: "published",
 			sampleSize: null,
+			spatialScope: wardTag ?? null,
+			period: "2025",
 			status: !wardsLoaded
 				? "missing_layer"
 				: wardPop === null
@@ -391,6 +426,24 @@ function buildTerritoryRows(
 	const estPop = isFiniteNumber(t?.estimatedRadiusPopulation)
 		? t.estimatedRadiusPopulation
 		: null;
+	const popInputs: EvidenceInputItem[] = [
+		{
+			label: vi ? "Bán kính" : "Radius",
+			value: `${formatNumber(radiusM, locale)} m`,
+		},
+	];
+	if (isFiniteNumber(t?.profilePopulation)) {
+		popInputs.push({
+			label: vi ? "Dân số phường" : "Ward population",
+			value: formatNumber(t.profilePopulation, locale),
+		});
+	}
+	if (isFiniteNumber(t?.profileAreaKm2)) {
+		popInputs.push({
+			label: vi ? "Diện tích phường" : "Ward area",
+			value: `${formatNumber(t.profileAreaKm2, locale)} km²`,
+		});
+	}
 	rows.push({
 		code: "pop_radius_estimated",
 		group: "territory_population",
@@ -406,6 +459,10 @@ function buildTerritoryRows(
 		sourceDate: wardsLoaded ? datasetDate : null,
 		evidenceKind: "computed",
 		sampleSize: null,
+		spatialScope: wardTag
+			? `≤ ${formatNumber(radiusM, locale)} m · ${wardTag}`
+			: `≤ ${formatNumber(radiusM, locale)} m`,
+		period: "2025",
 		status: !wardsLoaded
 			? "missing_layer"
 			: estPop === null
@@ -423,6 +480,8 @@ function buildTerritoryRows(
 		method: vi
 			? "mật độ phường × diện tích vòng"
 			: "ward density × circle area",
+		formula: "(pop_ward / area_ward) × area_overlap",
+		inputs: popInputs,
 		formulaVersion: scope.formulaVersion ?? null,
 	});
 
@@ -544,6 +603,7 @@ function buildCompetitorPriceRows(
 	site: EvidenceSiteInput,
 	locale: Locale,
 	scopeStale: boolean,
+	radiusKm: number,
 ): { rows: EvidenceRow[]; nextStep: string | null } {
 	const vi = locale === "vi";
 	const cp = site.competitorPrice;
@@ -551,7 +611,14 @@ function buildCompetitorPriceRows(
 	const companiesLoaded = site.territory?.layersLoaded?.companies ?? true;
 	const osmDate = cleanText(cp?.osmSnapshotDate);
 	const overtureDate = cleanText(cp?.overtureSnapshotDate);
+	const osmRetrievedAt = cleanText(cp?.osmRetrievedAt);
+	const overtureRetrievedAt = cleanText(cp?.overtureRetrievedAt);
 	const thinSample = Boolean(cp?.thinSample);
+	const radiusM = Math.round(radiusKm * 1000);
+	const wardName = cleanText(site.territory?.wardName);
+	const radiusScope = wardName
+		? `≤ ${formatNumber(radiusM, locale)} m · ${wardName}`
+		: `≤ ${formatNumber(radiusM, locale)} m`;
 
 	const poiRow = (
 		code: EvidenceMetricCode,
@@ -577,6 +644,8 @@ function buildCompetitorPriceRows(
 			unit: vi ? "điểm POI" : "POI points",
 			source: "OpenStreetMap (HOT OSM)",
 			sourceDate: poisLoaded ? osmDate : null,
+			retrievedAt: poisLoaded ? osmRetrievedAt : null,
+			spatialScope: radiusScope,
 			evidenceKind: "published",
 			sampleSize: null,
 			status,
@@ -661,6 +730,10 @@ function buildCompetitorPriceRows(
 		unit: vi ? "cơ sở mẫu" : "sample sites",
 		source: "OpenStreetMap + Overture Places",
 		sourceDate: companiesLoaded ? (overtureDate ?? osmDate) : null,
+		retrievedAt: companiesLoaded
+			? (overtureRetrievedAt ?? osmRetrievedAt)
+			: null,
+		spatialScope: radiusScope,
 		evidenceKind: "published",
 		sampleSize: null,
 		status: !companiesLoaded
@@ -734,12 +807,45 @@ function buildCompetitorPriceRows(
 			unit: vi ? "quán đã rà" : "checked sites",
 			source: vi ? "Đối chiếu thực địa" : "Field verification",
 			sourceDate: null,
+			spatialScope: radiusScope,
+			coverage: {
+				numerator: cp.checkedCompetitorsCount,
+				denominator: cp.competitorListTotal,
+				unit: vi ? "quán" : "sites",
+			},
 			evidenceKind: "observed",
 			sampleSize: cp.competitorListTotal,
 			status: cp.checkedCompetitorsCount === 0 ? "zero_recorded" : "ok",
 			caveat: vi
 				? "Không suy tỷ lệ kiểm tra này thành phần trăm bao phủ toàn thị trường."
 				: "Do not extrapolate this checked count as market-wide coverage %.",
+		});
+	}
+
+	if (isFiniteNumber(cp?.discoveredOutsideMapCount)) {
+		rows.push({
+			code: "competitors_discovered_outside_map",
+			group: "competitor_price",
+			siteId: site.siteId,
+			label: vi
+				? "Đối thủ phát hiện ngoài danh sách bản đồ"
+				: "Competitors discovered outside map list",
+			value: cp.discoveredOutsideMapCount,
+			unit: vi ? "quán mới" : "new sites",
+			source: vi ? "Đối chiếu thực địa" : "Field verification",
+			sourceDate: null,
+			spatialScope: radiusScope,
+			coverage: {
+				numerator: cp.discoveredOutsideMapCount,
+				denominator: null,
+				unit: vi ? "quán" : "sites",
+			},
+			evidenceKind: "observed",
+			sampleSize: null,
+			status: cp.discoveredOutsideMapCount === 0 ? "zero_recorded" : "ok",
+			caveat: vi
+				? "Tách riêng khỏi mẫu số danh sách bản đồ để không làm sai lệch độ bao phủ bản đồ."
+				: "Kept separate from the map-list denominator so map coverage stays clean.",
 		});
 	}
 
@@ -790,6 +896,7 @@ function buildCompetitorPriceRows(
 			unit: vi ? "đồng/món" : "VND/item",
 			source: vi ? "Người dùng nhập (kịch bản)" : "User input (scenario)",
 			sourceDate: null,
+			period: vi ? "theo ngày" : "daily",
 			evidenceKind: "assumed",
 			sampleSize: null,
 			status: "scenario",
@@ -866,6 +973,7 @@ function buildOperationsRows(
 					? "Người dùng nhập (kịch bản)"
 					: "User input (scenario)",
 			sourceDate: rentObserved ? cleanText(op?.rentObservedDate) : null,
+			period: vi ? "theo tháng" : "monthly",
 			evidenceKind: rentObserved ? "observed" : "assumed",
 			sampleSize: null,
 			status: rentStatus,
@@ -971,6 +1079,7 @@ function buildOperationsRows(
 			unit: vi ? "đơn/ngày" : "orders/day",
 			source: vi ? "Mô hình tài chính kịch bản" : "Scenario finance model",
 			sourceDate: null,
+			period: vi ? "theo ngày" : "daily",
 			evidenceKind: "assumed",
 			sampleSize: null,
 			status:
@@ -1017,6 +1126,27 @@ function buildOperationsRows(
 		sourceDate: null,
 		evidenceKind: "computed",
 		sampleSize: validConfigs,
+		formula:
+			wins !== null && validConfigs !== null && validConfigs > 0
+				? "wins / validConfigs"
+				: null,
+		inputs:
+			wins !== null && validConfigs !== null && validConfigs > 0
+				? [
+						{
+							label: vi ? "Cấu hình dẫn đầu" : "Leading configs",
+							value: String(wins),
+						},
+						{
+							label: vi ? "Cấu hình hợp lệ" : "Valid configs",
+							value: String(validConfigs),
+						},
+						{
+							label: vi ? "Cấu hình hòa" : "Tied configs",
+							value: String(ties),
+						},
+					]
+				: null,
 		status:
 			wins !== null && validConfigs !== null && validConfigs > 0
 				? "ok"
@@ -1144,7 +1274,12 @@ export function buildEvidenceSummary(
 
 		const territory = buildTerritoryRows(site, locale, scope, datasetDate);
 		const customer = buildCustomerRows(site, locale, scopeStale);
-		const competitorPrice = buildCompetitorPriceRows(site, locale, scopeStale);
+		const competitorPrice = buildCompetitorPriceRows(
+			site,
+			locale,
+			scopeStale,
+			scope.radiusKm,
+		);
 		const operations = buildOperationsRows(site, locale, scopeStale);
 
 		const groupResults: Record<

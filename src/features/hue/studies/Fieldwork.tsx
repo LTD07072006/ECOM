@@ -23,7 +23,14 @@ import {
 import { formatDistance } from "../map-tools";
 import type { Selection } from "../model";
 import { type Coordinates, distanceKm, pointProperties } from "../points";
-import { type PrimaryObservation, PrimarySurveyPanel } from "../research-flow";
+import {
+	createDefaultSamplePlan,
+	loadResearchConsent,
+	type PrimaryObservation,
+	PrimarySurveyPanel,
+	saveResearchConsent,
+	useResearchFlowState,
+} from "../research-flow";
 import { buildScopeKey } from "../research-flow/brief";
 import { formatMeters, roadKindLabel, surfaceLabel, wardNames } from "../roads";
 import {
@@ -634,9 +641,17 @@ export function Fieldwork({
 	const [storageBlocked, setStorageBlocked] = useState(false);
 	const [originKey, setOriginKey] = useState("preset:truong-tien");
 	const [consent, setConsent] = useState(false);
-	const [researchObservations, setResearchObservations] = useState<
-		PrimaryObservation[]
-	>([]);
+	const [researchConsent, setResearchConsent] = useState(() =>
+		typeof window === "undefined"
+			? false
+			: loadResearchConsent(window.localStorage),
+	);
+	const handleResearchConsentChange = (next: boolean) => {
+		setResearchConsent(next);
+		if (typeof window !== "undefined") {
+			saveResearchConsent(window.localStorage, next);
+		}
+	};
 	const researchScopeKey = buildScopeKey({
 		industry: scope.industry,
 		radiusKm: scope.radiusKm,
@@ -646,6 +661,13 @@ export function Fieldwork({
 		),
 		datasetVersion: data.version ?? "unknown",
 	});
+	const flowState = useResearchFlowState({
+		scopeKey: researchScopeKey,
+		brief: null,
+		consent: researchConsent,
+		storage: typeof window === "undefined" ? null : window.localStorage,
+	});
+	const researchObservations = flowState.state.observations;
 	const [target, setTarget] = useState<string | null>(null);
 	const [outcome, setOutcome] = useState<{
 		stopId: string;
@@ -680,6 +702,11 @@ export function Fieldwork({
 		};
 	});
 	const researchSiteId = `${activeAnchor.coordinates.lon.toFixed(6)},${activeAnchor.coordinates.lat.toFixed(6)}`;
+	const samplePlan = useMemo(
+		() => createDefaultSamplePlan([researchSiteId], 5),
+		[researchSiteId],
+	);
+	const returnToCompareHref = `/hue/compare?returned=fieldwork&industry=${encodeURIComponent(scope.industry)}&radius=${encodeURIComponent(String(scope.radiusKm))}`;
 	const [workingPoint, setWorkingPoint] = useState<Coordinates>(
 		() => scope.centers[0] ?? defaultFieldPin,
 	);
@@ -1415,22 +1442,31 @@ export function Fieldwork({
 		<div className="fieldwork" ref={recordRef}>
 			<PrimarySurveyPanel
 				locale={locale}
-				researchId={researchScopeKey}
+				researchId={flowState.researchId}
 				siteId={researchSiteId}
 				siteName={activeAnchor.label ?? researchSiteId}
-				records={researchObservations.filter(
-					(record) => record.siteId === researchSiteId,
-				)}
+				records={researchObservations}
+				allSiteRecords={researchObservations}
+				samplePlan={samplePlan}
 				minSample={5}
-				consent={consent}
-				onChange={(next) =>
-					setResearchObservations((current) => [
-						...current.filter((record) => record.siteId !== researchSiteId),
-						...next,
-					])
+				consent={researchConsent}
+				onChange={(next: PrimaryObservation[]) =>
+					flowState.update({
+						observations: [
+							...researchObservations.filter(
+								(record) => record.siteId !== researchSiteId,
+							),
+							...next.filter((record) => record.siteId === researchSiteId),
+						],
+					})
 				}
-				onConsentChange={setConsent}
+				onConsentChange={handleResearchConsentChange}
 			/>
+			<a className="rf-fieldwork-return-link" href={returnToCompareHref}>
+				{vi
+					? "← Quay lại Mặt bằng để lưu lần đánh giá tiếp theo"
+					: "← Return to Sites to save next snapshot"}
+			</a>
 			{compareHandoff && !importPreview && (
 				<div className="fieldwork-gate" role="status">
 					<p>

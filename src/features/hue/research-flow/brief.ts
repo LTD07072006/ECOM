@@ -24,6 +24,10 @@ function isOptionalAmount(value: unknown): boolean {
 	return value === null || isNonnegativeNumber(value);
 }
 
+function isOptionalOrUndefinedAmount(value: unknown): boolean {
+	return value === undefined || isOptionalAmount(value);
+}
+
 function isOptionalCount(value: unknown, max = Infinity): boolean {
 	return (
 		value === null ||
@@ -50,6 +54,8 @@ function isBrief(value: unknown): value is ResearchBrief {
 		isOptionalAmount(productSpec.observedPriceVnd) &&
 		isRecord(constraints) &&
 		isOptionalAmount(constraints.fixedCostVnd) &&
+		isOptionalOrUndefinedAmount(constraints.rentVndMonth) &&
+		isOptionalOrUndefinedAmount(constraints.otherFixedCostVndMonth) &&
 		isOptionalAmount(constraints.variableCostPerOrderVnd) &&
 		isOptionalCount(constraints.openDaysPerMonth, 31) &&
 		isOptionalCount(constraints.maxOrdersPerDay) &&
@@ -115,6 +121,8 @@ function constructDefaultBrief(
 		},
 		constraints: {
 			fixedCostVnd: null,
+			rentVndMonth: null,
+			otherFixedCostVndMonth: null,
 			variableCostPerOrderVnd: null,
 			openDaysPerMonth: null,
 			maxOrdersPerDay: null,
@@ -151,6 +159,20 @@ export function invalidateOutOfScopeConclusions(
 	return isBriefAlignedWithScope(brief, scope)
 		? brief
 		: constructDefaultBrief(scope, brief.researchId, updatedAt);
+}
+
+export function resolveEffectiveFixedCostVnd(
+	constraints: ResearchBrief["constraints"],
+): number | null {
+	const hasRent = typeof constraints.rentVndMonth === "number";
+	const hasOther = typeof constraints.otherFixedCostVndMonth === "number";
+	if (hasRent || hasOther) {
+		return (
+			(hasRent ? (constraints.rentVndMonth ?? 0) : 0) +
+			(hasOther ? (constraints.otherFixedCostVndMonth ?? 0) : 0)
+		);
+	}
+	return constraints.fixedCostVnd;
 }
 
 export function sanitizeBriefForUrl(

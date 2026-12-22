@@ -16,6 +16,7 @@ import {
 	buildResearchReportAddon,
 	type ResearchReportAddon,
 } from "../research-flow/report-addon";
+import { REPORT_COPY } from "./pdf-copy";
 
 const copy = {
 	vi: {
@@ -271,6 +272,17 @@ export function ExportPdf({
 						AbortSignal.timeout(4000),
 					).catch(() => undefined)
 				: undefined;
+			const resolvedAddon = includeResearchAddon
+				? researchAddon
+					? effectiveFinance
+						? researchAddon
+						: {
+								...researchAddon,
+								financeIncluded: false,
+								financeSummary: null,
+							}
+					: buildResearchReportAddon({ locale, includeFinance: false })
+				: null;
 			const snapshot = buildCompareReportSnapshot({
 				createdAt,
 				data: { ...data, water },
@@ -282,10 +294,7 @@ export function ExportPdf({
 				includeMap: effectiveMap,
 				includeMethod,
 				includeFinance: effectiveFinance,
-				researchAddon: includeResearchAddon
-					? (researchAddon ??
-						buildResearchReportAddon({ includeFinance: false }))
-					: null,
+				researchAddon: resolvedAddon,
 			});
 			const { downloadPdf } = await import("./export-pdf");
 			await downloadPdf(snapshot);
@@ -481,13 +490,14 @@ export function ExportPdf({
 							<label>
 								<input
 									type="checkbox"
+									data-testid="pdf-research-addon"
 									checked={includeResearchAddon}
 									disabled={busy}
 									onChange={(event) =>
 										setIncludeResearchAddon(event.target.checked)
 									}
 								/>{" "}
-								Phụ lục A1–A6
+								{REPORT_COPY[locale].researchAddonOption}
 							</label>
 							{!financeAvailable ? (
 								<span className="hue-hint">{t.financeUnavailable}</span>

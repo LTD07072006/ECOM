@@ -15,7 +15,10 @@ type Copy = {
 	expectedPrice: string;
 	observedPrice: string;
 	constraints: string;
+	rentCost: string;
+	otherFixedCost: string;
 	fixedCost: string;
+	fixedCostHint: string;
 	variableCost: string;
 	openDays: string;
 	maxOrders: string;
@@ -39,7 +42,11 @@ const copy: Record<Locale, Copy> = {
 		expectedPrice: "Giá dự kiến",
 		observedPrice: "Giá đã quan sát",
 		constraints: "Chi phí và công suất (không bắt buộc)",
-		fixedCost: "Chi phí cố định (₫)",
+		rentCost: "Tiền thuê mặt bằng / tháng (₫)",
+		otherFixedCost: "Chi phí cố định khác / tháng (₫)",
+		fixedCost: "Tổng chi phí cố định (₫, khi chưa tách)",
+		fixedCostHint:
+			"Khi nhập riêng tiền thuê và chi phí cố định khác, hệ thống tách bạch hai khoản để không cộng trùng với tổng chi phí cố định.",
 		variableCost: "Chi phí biến đổi mỗi đơn (₫)",
 		openDays: "Số ngày mở cửa mỗi tháng",
 		maxOrders: "Số đơn tối đa mỗi ngày",
@@ -61,7 +68,11 @@ const copy: Record<Locale, Copy> = {
 		expectedPrice: "Expected price",
 		observedPrice: "Observed price",
 		constraints: "Costs and capacity (optional)",
-		fixedCost: "Fixed cost (₫)",
+		rentCost: "Monthly rent (₫)",
+		otherFixedCost: "Other fixed costs / month (₫)",
+		fixedCost: "Total fixed cost (₫, fallback)",
+		fixedCostHint:
+			"When rent and other fixed costs are entered separately, they are kept distinct and never double-counted with total fixed cost.",
 		variableCost: "Variable cost per order (₫)",
 		openDays: "Open days per month",
 		maxOrders: "Maximum orders per day",
@@ -251,7 +262,27 @@ export function ResearchBriefCard({
 				</div>
 				<fieldset>
 					<legend>{labels.constraints}</legend>
+					<p className="research-brief-storage">{labels.fixedCostHint}</p>
 					<div className="research-brief-grid">
+						<NumberField
+							label={labels.rentCost}
+							value={draft.constraints.rentVndMonth ?? null}
+							onChange={(rentVndMonth) =>
+								update({ constraints: { ...draft.constraints, rentVndMonth } })
+							}
+						/>
+						<NumberField
+							label={labels.otherFixedCost}
+							value={draft.constraints.otherFixedCostVndMonth ?? null}
+							onChange={(otherFixedCostVndMonth) =>
+								update({
+									constraints: {
+										...draft.constraints,
+										otherFixedCostVndMonth,
+									},
+								})
+							}
+						/>
 						<NumberField
 							label={labels.fixedCost}
 							value={draft.constraints.fixedCostVnd}

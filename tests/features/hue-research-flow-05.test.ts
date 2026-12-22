@@ -1,5 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { evaluateCandidate } from "../../src/features/hue/research-flow/evaluation";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import {
+	buildVerificationReconciliation,
+	EVIDENCE_QUALITY_CONVENTION_NOTE,
+	evaluateCandidate,
+} from "../../src/features/hue/research-flow/evaluation";
+import { VerificationPanel } from "../../src/features/hue/research-flow/VerificationPanel";
 
 const base = {
 	siteId: "site-hue-01",
@@ -115,5 +122,171 @@ describe("A5 candidate evaluation", () => {
 		expect(result.missingItems).toContain(
 			"Phiếu cũ không khớp ngành/phạm vi hiện tại",
 		);
+	});
+});
+
+describe("TC5 reconciliation, 4 verification types, evidence quality & 3-axis separation", () => {
+	test("handles closed-shop conflict without mutating map source and lets newer observation supersede older", () => {
+		const mapSource = "Đang hoạt động (OSM 2024)";
+		const rows = buildVerificationReconciliation([
+			{
+				id: "obs-old",
+				claim: "Hiện diện quán X",
+				mapBasis: mapSource,
+				fieldObservation: "Mở cửa bình thường",
+				observedAt: "2026-01-10T09:00:00Z",
+				status: "match",
+			},
+			{
+				id: "obs-new",
+				claim: "Hiện diện quán X",
+				mapBasis: mapSource,
+				fieldObservation: "Đã đóng cửa, trả mặt bằng",
+				observedAt: "2026-03-15T10:00:00Z",
+				status: "conflict",
+				closedShop: true,
+			},
+		]);
+		expect(rows).toHaveLength(1);
+		expect(rows[0]).toMatchObject({
+			id: "obs-new",
+			mapBasis: "Đang hoạt động (OSM 2024)",
+			status: "conflict",
+		});
+		expect(rows[0].nextAction).toContain("giữ nguyên nguồn bản đồ");
+	});
+
+	test("does not silently default missing openDaysPerMonth to 30", () => {
+		const result = evaluateCandidate({
+			...base,
+			openDaysPerMonth: null,
+			maxOrdersPerDay: 60,
+		});
+		expect(result.feasibilityStatus).toBe("undetermined");
+		expect(result.breakEvenOrdersPerDay).toBeNull();
+		expect(result.usedOpenDaysPerMonth).toBeNull();
+	});
+
+	test("separates fixed cost without double-counting rent", () => {
+		const split = evaluateCandidate({
+			...base,
+			rentConfirmedByUser: true,
+			confirmedRentVndMonth: 12_000_000,
+			otherFixedCostVndMonth: 18_000_000,
+			maxOrdersPerDay: 60,
+		});
+		expect(split.usedTotalFixedCostVndMonth).toBe(30_000_000);
+		expect(split.breakEvenOrdersPerDay).toBe(50);
+
+		const combined = evaluateCandidate({
+			...base,
+			fixedCostVnd: 30_000_000,
+			fixedCostIncludesRent: true,
+			confirmedRentVndMonth: 12_000_000,
+			maxOrdersPerDay: 60,
+		});
+		expect(combined.usedTotalFixedCostVndMonth).toBe(30_000_000);
+	});
+
+	test("separates 3 axes for site A (surveys, unconfirmed rent) vs site B (rent quote, unchecked access)", () => {
+		const siteA = evaluateCandidate({
+			siteId: "site-a",
+			label: "A",
+			gisScoreRaw: 88,
+			priceVnd: 35_000,
+			variableCostPerOrderVnd: 15_000,
+			openDaysPerMonth: 30,
+			maxOrdersPerDay: 60,
+			rentConfirmedByUser: false,
+			confirmedRentVndMonth: null,
+			surveyed: true,
+			sourceQuality: "field",
+			recencyDays: 5,
+			sampleCount: 35,
+			slotCoverageCount: 3,
+			verificationChecks: {
+				presence: "verified",
+				price: "verified",
+				rent: "not_checked",
+				legal: "not_applicable",
+			},
+		});
+		const siteB = evaluateCandidate({
+			siteId: "site-b",
+			label: "B",
+			gisScoreRaw: 76,
+			priceVnd: 35_000,
+			variableCostPerOrderVnd: 15_000,
+			openDaysPerMonth: 30,
+			maxOrdersPerDay: 60,
+			rentConfirmedByUser: true,
+			confirmedRentVndMonth: 30_000_000,
+			surveyed: false,
+			sourceQuality: "remote",
+			recencyDays: 10,
+			sampleCount: 5,
+			slotCoverageCount: 1,
+			verificationChecks: {
+				presence: "verified",
+				price: "not_checked",
+				rent: "verified",
+				legal: "not_checked",
+			},
+		});
+
+		expect(siteA.axes.gisScreening.scoreRaw).toBe(88);
+		expect(siteA.feasibilityStatus).toBe("undetermined");
+		expect(siteA.axes.feasibility.limitingReasons).toContain(
+			"rent_unconfirmed",
+		);
+		expect(siteA.verificationChecks.rent).toBe("not_checked");
+		expect(siteA.evidenceQuality.conventionNote).toBe(
+			EVIDENCE_QUALITY_CONVENTION_NOTE,
+		);
+		expect(siteA.evidenceQuality.labelVi).not.toMatch(/\d+%/);
+		expect(siteA.evidenceQuality.labelVi).not.toContain("p=");
+
+		expect(siteB.axes.gisScreening.scoreRaw).toBe(76);
+		expect(siteB.feasibilityStatus).toBe("priority_survey");
+		expect(siteB.axes.feasibility.limitingReasons).toContain(
+			"access_unchecked",
+		);
+		expect(siteB.verificationChecks.rent).toBe("verified");
+	});
+
+	test("VerificationPanel renders 3 axes, 4 verification badges, and reconciliation table", () => {
+		const evaluation = evaluateCandidate({
+			...base,
+			maxOrdersPerDay: 40,
+			verificationChecks: {
+				presence: "verified",
+				price: "conflict",
+				rent: "verified",
+				legal: "not_checked",
+			},
+			reconciliationObservations: [
+				{
+					id: "r1",
+					claim: "Quán đối thủ",
+					mapBasis: "Mở cửa",
+					fieldObservation: "Đã đóng cửa",
+					observedAt: "2026-03-15",
+					status: "conflict",
+					closedShop: true,
+				},
+			],
+		});
+		const html = renderToStaticMarkup(
+			createElement(VerificationPanel, { evaluation, locale: "vi" }),
+		);
+		expect(html).toContain("1. Sàng lọc GIS");
+		expect(html).toContain("2. Chất lượng bằng chứng");
+		expect(html).toContain("3. Khả thi vận hành");
+		expect(html).toContain("Hiện diện: Đã xác minh");
+		expect(html).toContain("Giá: Mâu thuẫn");
+		expect(html).toContain("Giá thuê: Đã xác minh");
+		expect(html).toContain("Pháp lý: Chưa kiểm tra");
+		expect(html).toContain("Đối chiếu bản đồ và hiện trường");
+		expect(html).toContain("Đã đóng cửa");
 	});
 });

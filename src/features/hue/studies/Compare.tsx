@@ -131,28 +131,41 @@ import "./compare.css";
 import { ExportPdf } from "../report/ExportPdf";
 import {
 	buildEvidenceSummary,
+	buildExecutiveSummary,
 	buildResearchReportAddon,
 	buildScopeKey,
+	buildSixQuestions,
 	createDefaultBrief,
+	createWeightVersion,
+	type DecisionCandidate,
 	DecisionHistoryPanel,
+	type DecisionSnapshot,
 	EvidenceDrawer,
+	type EvidenceGroupKey,
+	ExecutiveSummaryCard,
 	evaluateCandidate,
 	filterObservationsByScope,
 	getSiteEvidence,
-	listDecisionSnapshots,
-	loadBriefFromStorage,
-	loadSurveysFromStorage,
+	loadResearchConsent,
 	MarketDepthPanel,
+	type OutcomeRecord,
 	type ResearchBrief,
 	ResearchBriefCard,
 	type ResearchScope,
-	saveBriefToStorage,
+	resolveEffectiveFixedCostVnd,
+	type ShortlistAction,
+	type SummaryEvidenceRef,
+	saveResearchConsent,
+	summarizeCheckedCompetitors,
 	summarizeCustomerSurvey,
 	summarizePriceObservations,
+	useResearchFlowState,
 	VerificationPanel,
+	type WeightVersionRecord,
 } from "../research-flow";
 import type { EvidenceSiteInput } from "../research-flow/evidence";
 import type { PrimaryObservation } from "../research-flow/surveys";
+import { allSources, sourceBucket } from "./customers-analysis";
 import {
 	compareFieldworkAction,
 	customStopId,
@@ -1673,29 +1686,76 @@ export function Compare({
 		}),
 		[data.version, scope.centers, scope.industry, scope.radiusKm, scope.wards],
 	);
-	const [researchBrief, setResearchBrief] = useState<ResearchBrief>(() => {
-		return createDefaultBrief(researchScope);
-	});
-	const [researchConsent, setResearchConsent] = useState(false);
-	const [researchObservations, setResearchObservations] = useState<
-		readonly PrimaryObservation[]
-	>(() => []);
-	useEffect(() => {
-		if (!researchConsent || typeof window === "undefined") return;
-		const stored = loadBriefFromStorage(() => window.localStorage, true);
-		if (stored && stored.scopeKey === buildScopeKey(researchScope))
-			setResearchBrief(stored);
-		setResearchObservations(
-			loadSurveysFromStorage(window.localStorage).records,
-		);
-	}, [researchConsent, researchScope]);
-	useEffect(() => {
-		if (researchConsent && typeof window !== "undefined")
-			saveBriefToStorage(() => window.localStorage, researchBrief, true);
-	}, [researchBrief, researchConsent]);
-	const [decisionSnapshots, setDecisionSnapshots] = useState(() =>
-		listDecisionSnapshots(researchBrief.researchId),
+	const researchScopeKey = useMemo(
+		() => buildScopeKey(researchScope),
+		[researchScope],
 	);
+	const [researchConsent, setResearchConsent] = useState(() =>
+		typeof window === "undefined"
+			? false
+			: loadResearchConsent(window.localStorage),
+	);
+	const handleResearchConsentChange = useCallback((next: boolean) => {
+		setResearchConsent(next);
+		if (typeof window !== "undefined") {
+			saveResearchConsent(window.localStorage, next);
+		}
+	}, []);
+	const defaultBrief = useMemo(
+		() => createDefaultBrief(researchScope),
+		[researchScope],
+	);
+	const flowState = useResearchFlowState({
+		scopeKey: researchScopeKey,
+		brief: defaultBrief,
+		consent: researchConsent,
+		storage: typeof window === "undefined" ? null : window.localStorage,
+	});
+	const researchBrief: ResearchBrief = useMemo(() => {
+		const candidate = flowState.state.brief;
+		if (candidate && candidate.scopeKey === researchScopeKey) return candidate;
+		return {
+			...defaultBrief,
+			researchId: flowState.researchId,
+			scopeKey: researchScopeKey,
+		};
+	}, [
+		defaultBrief,
+		flowState.researchId,
+		flowState.state.brief,
+		researchScopeKey,
+	]);
+	const setResearchBrief = useCallback(
+		(next: ResearchBrief) => {
+			flowState.update({ brief: next, researchId: next.researchId });
+		},
+		[flowState],
+	);
+	const researchObservations: readonly PrimaryObservation[] =
+		flowState.state.observations;
+	const decisionSnapshots: readonly DecisionSnapshot[] =
+		flowState.state.snapshots ?? [];
+	const researchOutcomes: readonly OutcomeRecord[] =
+		flowState.state.outcomes ?? [];
+	const weightVersions: readonly WeightVersionRecord[] =
+		flowState.state.weightVersions ?? [];
+	const [shortlistActions, setShortlistActions] = useState<
+		Record<string, ShortlistAction>
+	>({});
+	const [returningFromFieldwork, setReturningFromFieldwork] = useState(false);
+	const [focusedEvidenceDrawer, setFocusedEvidenceDrawer] = useState<{
+		siteId: string;
+		open: boolean;
+		focusCode: string | null;
+		focusGroup: EvidenceGroupKey | null;
+	} | null>(null);
+	useEffect(() => {
+		if (typeof window === "undefined") return;
+		const params = new URLSearchParams(window.location.search);
+		if (params.get("returned") === "fieldwork") {
+			setReturningFromFieldwork(true);
+		}
+	}, []);
 	const maxDensity = Math.max(
 		...mobileOpportunityPoints.map((point) => point.density ?? 0),
 		1,
@@ -2072,6 +2132,94 @@ export function Compare({
 			}),
 		[researchBrief.researchId, researchObservations],
 	);
+	const mapPoiIds = useMemo(() => {
+		const ids: string[] = [];
+		for (const feature of data.pois?.features ?? []) {
+			const id = pointProperties(feature).id;
+			if (id) ids.push(id);
+		}
+		return ids;
+	}, [data.pois?.features]);
+	const siteCompetitorStats = useMemo(() => {
+		const map = new Map<
+			string,
+			{
+				customersFourGroupPoiCount: number | null;
+				checkedCompetitorsCount: number | null;
+				discoveredOutsideMapCount: number;
+			}
+		>();
+		for (const site of analysis.sites) {
+			const siteId = `${site.coords.lon.toFixed(6)},${site.coords.lat.toFixed(6)}`;
+			const observations = filterObservationsByScope(scopedObservations, {
+				siteId,
+			});
+			const checked = summarizeCheckedCompetitors(observations, mapPoiIds);
+			let fourGroupCount: number | null = null;
+			if (analysis.poisLoaded && data.pois) {
+				const seen = new Set<string>();
+				let unnamedCount = 0;
+				for (const feature of data.pois.features) {
+					const coords = coordinatesOf(feature);
+					if (!coords) continue;
+					if (!(distanceKm(site.coords, coords) <= effectiveRadiusKm)) continue;
+					if (sourceBucket(feature, scope.industry, allSources) === null)
+						continue;
+					const id = pointProperties(feature).id;
+					if (id) {
+						if (seen.has(id)) continue;
+						seen.add(id);
+					} else {
+						unnamedCount += 1;
+					}
+				}
+				fourGroupCount = seen.size + unnamedCount;
+			}
+			map.set(siteId, {
+				customersFourGroupPoiCount: fourGroupCount,
+				checkedCompetitorsCount:
+					checked.totalUniqueCheckedShops > 0
+						? checked.totalUniqueCheckedShops
+						: null,
+				discoveredOutsideMapCount: checked.discoveredOutsideMapCount,
+			});
+		}
+		return map;
+	}, [
+		analysis.poisLoaded,
+		analysis.sites,
+		data.pois,
+		effectiveRadiusKm,
+		mapPoiIds,
+		scope.industry,
+		scopedObservations,
+	]);
+	const sharedFinancials = useMemo(() => {
+		const c = researchBrief.constraints;
+		const effectivePriceVnd =
+			researchBrief.productSpec.observedPriceVnd ??
+			researchBrief.productSpec.expectedPriceVnd;
+		const effectiveFixedCostVnd = resolveEffectiveFixedCostVnd(c);
+		const contributionPerOrderVnd =
+			effectivePriceVnd != null && c.variableCostPerOrderVnd != null
+				? effectivePriceVnd - c.variableCostPerOrderVnd
+				: null;
+		const breakEvenOrdersPerDay =
+			contributionPerOrderVnd != null &&
+			contributionPerOrderVnd > 0 &&
+			effectiveFixedCostVnd != null &&
+			effectiveFixedCostVnd >= 0 &&
+			c.openDaysPerMonth != null &&
+			c.openDaysPerMonth > 0
+				? effectiveFixedCostVnd / contributionPerOrderVnd / c.openDaysPerMonth
+				: null;
+		return {
+			effectivePriceVnd,
+			effectiveFixedCostVnd,
+			contributionPerOrderVnd,
+			breakEvenOrdersPerDay,
+		};
+	}, [researchBrief.constraints, researchBrief.productSpec]);
 	const compareEvidenceSummary = useMemo(() => {
 		const evidenceSites: EvidenceSiteInput[] = analysis.sites.map((site) => {
 			const siteId = `${site.coords.lon.toFixed(6)},${site.coords.lat.toFixed(6)}`;
@@ -2081,6 +2229,7 @@ export function Compare({
 			const customer = summarizeCustomerSurvey(observations, 5);
 			const price = summarizePriceObservations(observations)[0] ?? null;
 			const traffic = observations.find((row) => row.kind === "traffic");
+			const compStats = siteCompetitorStats.get(siteId);
 			return {
 				siteId,
 				slotLabel: site.letter,
@@ -2097,9 +2246,12 @@ export function Compare({
 					observed: customer.status === "ready",
 					validResponses: customer.individualValidCount,
 					topPurpose: customer.topPurpose,
+					weeklyFrequency: customer.medianFrequency,
+					recentSpendVnd: customer.medianSpendVnd,
 				},
 				competitorPrice: {
-					customersFourGroupPoiCount: site.scoreResult.broadGroupCount,
+					customersFourGroupPoiCount:
+						compStats?.customersFourGroupPoiCount ?? null,
 					compareAllGroupPoiCount: site.scoreResult.sampleSize,
 					sameIndustryCount: site.scoreResult.matchedPoiCount,
 					thinSample:
@@ -2107,9 +2259,14 @@ export function Compare({
 					sampleBusinessesCount: 968,
 					verifiedLegalCount: 0,
 					observedPriceVnd: price?.medianRegularPriceVnd ?? null,
+					checkedCompetitorsCount: compStats?.checkedCompetitorsCount ?? null,
+					competitorListTotal: site.scoreResult.matchedPoiCount,
+					discoveredOutsideMapCount: compStats?.discoveredOutsideMapCount ?? 0,
 				},
 				siteOperations: {
 					scoreRaw: site.scoreResult.scoreRaw,
+					maxOrdersPerDay: researchBrief.constraints.maxOrdersPerDay,
+					breakEvenOrdersPerDay: sharedFinancials.breakEvenOrdersPerDay,
 					trafficCount:
 						traffic?.kind === "traffic" ? traffic.peopleCount : null,
 					trafficDurationMinutes:
@@ -2135,21 +2292,202 @@ export function Compare({
 	}, [
 		analysis,
 		locale,
+		researchBrief.constraints.maxOrdersPerDay,
 		researchBrief.researchId,
 		researchBrief.scopeKey,
 		researchScope,
 		scopedObservations,
+		sharedFinancials.breakEvenOrdersPerDay,
+		siteCompetitorStats,
 	]);
-	const researchReportAddon = useMemo(
+	const siteEvaluations = useMemo(() => {
+		const map = new Map<string, ReturnType<typeof evaluateCandidate>>();
+		for (const site of analysis.sites) {
+			const siteId = `${site.coords.lon.toFixed(6)},${site.coords.lat.toFixed(6)}`;
+			const observations = filterObservationsByScope(scopedObservations, {
+				siteId,
+			});
+			const traffic = observations.find((row) => row.kind === "traffic");
+			const priceRows = observations.filter((row) => row.kind === "price");
+			const customerRows = observations.filter(
+				(row) => row.kind === "customer",
+			);
+			const evalResult = evaluateCandidate({
+				siteId,
+				label: site.letter,
+				gisScoreRaw: site.scoreResult.scoreRaw,
+				activeScopeKey: researchBrief.scopeKey,
+				evidenceSite: compareEvidenceSummary.sites[siteId]
+					? {
+							siteId,
+							slotLabel: site.letter,
+							name: site.name,
+							scopeKey: researchBrief.scopeKey,
+							competitorPrice: {
+								thinSample:
+									(site.scoreResult.matchedPoiCount ?? 0) <
+									competitorSampleMinimum,
+							},
+							siteOperations: {
+								maxOrdersPerDay: researchBrief.constraints.maxOrdersPerDay,
+							},
+						}
+					: null,
+				productPriceVnd: sharedFinancials.effectivePriceVnd,
+				variableCostPerOrderVnd:
+					researchBrief.constraints.variableCostPerOrderVnd,
+				fixedCostVnd: sharedFinancials.effectiveFixedCostVnd,
+				openDaysPerMonth: researchBrief.constraints.openDaysPerMonth,
+				maxOrdersPerDay: researchBrief.constraints.maxOrdersPerDay,
+				trafficPeoplePerWindow:
+					traffic?.kind === "traffic" ? traffic.peopleCount : null,
+				trafficDurationMinutes:
+					traffic?.kind === "traffic" ? traffic.durationMinutes : null,
+				surveyed: customerRows.length > 0,
+				verificationChecks: {
+					presence: customerRows.length > 0 ? "verified" : "not_checked",
+					price: priceRows.length > 0 ? "verified" : "not_checked",
+					rent:
+						typeof researchBrief.constraints.rentVndMonth === "number"
+							? "not_checked"
+							: "not_checked",
+					legal: "not_checked",
+				},
+				evidence: {
+					thinSample:
+						(site.scoreResult.matchedPoiCount ?? 0) < competitorSampleMinimum,
+				},
+			});
+			map.set(siteId, evalResult);
+		}
+		return map;
+	}, [
+		analysis.sites,
+		compareEvidenceSummary.sites,
+		researchBrief.constraints,
+		researchBrief.scopeKey,
+		scopedObservations,
+		sharedFinancials.effectiveFixedCostVnd,
+		sharedFinancials.effectivePriceVnd,
+	]);
+	const decisionCandidates: DecisionCandidate[] = useMemo(
 		() =>
-			buildResearchReportAddon({
-				evidenceSummary: compareEvidenceSummary,
-				beforeSnapshot: decisionSnapshots.at(-2) ?? null,
-				afterSnapshot: decisionSnapshots.at(-1) ?? null,
-				includeFinance: false,
+			analysis.sites.map((site) => {
+				const siteId = `${site.coords.lon.toFixed(6)},${site.coords.lat.toFixed(6)}`;
+				const ev = siteEvaluations.get(siteId);
+				const defaultAction: ShortlistAction =
+					ev?.feasibilityStatus === "shortlisted" ||
+					ev?.feasibilityStatus === "priority_survey"
+						? "keep"
+						: "defer";
+				return {
+					siteId,
+					label: `${site.letter} · ${site.name}`,
+					gisScoreRaw: site.scoreResult.scoreRaw,
+					feasibilityStatus: ev?.feasibilityStatus ?? "undetermined",
+					recommendation: ev?.statusLabel ?? "Chưa đánh giá được",
+					nextAction: ev?.missingItems[0] ?? "Xác minh thực địa",
+					reasonCodes: ev?.reasonCodes ?? [],
+					ownerAlias: null,
+					todoStatus: "todo",
+					shortlistAction: shortlistActions[siteId] ?? defaultAction,
+					missingEvidence: ev?.missingItems ?? [],
+				};
 			}),
-		[compareEvidenceSummary, decisionSnapshots],
+		[analysis.sites, shortlistActions, siteEvaluations],
 	);
+	const primarySiteEvidence = useMemo(() => {
+		const firstSite = analysis.sites[0];
+		if (!firstSite) return null;
+		const siteId = `${firstSite.coords.lon.toFixed(6)},${firstSite.coords.lat.toFixed(6)}`;
+		return getSiteEvidence(compareEvidenceSummary, siteId);
+	}, [analysis.sites, compareEvidenceSummary]);
+	const executiveSummaryData = useMemo(() => {
+		const input = {
+			locale,
+			brief: researchBrief,
+			siteEvidence: primarySiteEvidence,
+			dataDate: analysis.dataVersion ?? null,
+		};
+		return {
+			summary: buildExecutiveSummary(input),
+			questions: buildSixQuestions(input),
+		};
+	}, [analysis.dataVersion, locale, primarySiteEvidence, researchBrief]);
+	const handleInspectEvidence = useCallback((ref: SummaryEvidenceRef) => {
+		setFocusedEvidenceDrawer({
+			siteId: ref.siteId,
+			open: true,
+			focusCode: ref.code,
+			focusGroup: ref.group,
+		});
+	}, []);
+	const handleSummaryNavigateTab = useCallback(
+		(target: "compare" | "customers" | "fieldwork") => {
+			if (target === "customers") {
+				if (typeof window !== "undefined") {
+					window.location.assign("/hue/customers");
+				}
+				return;
+			}
+			if (target === "fieldwork") {
+				if (typeof window !== "undefined") {
+					window.location.assign("/hue/fieldwork");
+				}
+				return;
+			}
+			if (typeof document !== "undefined") {
+				document
+					.getElementById("research-evidence-title")
+					?.scrollIntoView({ behavior: "smooth", block: "start" });
+			}
+		},
+		[],
+	);
+	const researchReportAddon = useMemo(() => {
+		const sixQuestionsViMap = {
+			"Khảo sát đâu trước?": executiveSummaryData.questions[0]?.answer,
+			"Phục vụ ai?": executiveSummaryData.questions[1]?.answer,
+			"Mức giá nào?": executiveSummaryData.questions[2]?.answer,
+			"Đối thủ nào?": executiveSummaryData.questions[3]?.answer,
+			"Rủi ro nào?": executiveSummaryData.questions[4]?.answer,
+			"Cần xác minh gì?": executiveSummaryData.questions[5]?.answer,
+		};
+		let verifiedCount = 0;
+		let pendingCount = 0;
+		let disputedCount = 0;
+		for (const ev of siteEvaluations.values()) {
+			for (const status of Object.values(ev.verificationChecks)) {
+				if (status === "verified") verifiedCount += 1;
+				else if (status === "conflict") disputedCount += 1;
+				else if (status === "not_checked") pendingCount += 1;
+			}
+		}
+		return buildResearchReportAddon({
+			locale,
+			evidenceSummary: compareEvidenceSummary,
+			beforeSnapshot: decisionSnapshots.at(-2) ?? null,
+			afterSnapshot: decisionSnapshots.at(-1) ?? null,
+			sixQuestions: sixQuestionsViMap,
+			limitations: [executiveSummaryData.summary.biggestObstacle],
+			outcomes: researchOutcomes,
+			weightVersions,
+			verificationSummary: {
+				verifiedCount,
+				pendingCount,
+				disputedCount,
+			},
+			includeFinance: false,
+		});
+	}, [
+		compareEvidenceSummary,
+		decisionSnapshots,
+		executiveSummaryData,
+		locale,
+		researchOutcomes,
+		siteEvaluations,
+		weightVersions,
+	]);
 
 	const radarResults = useMemo(() => {
 		const list = analysis.sites.map((site) => site.scoreResult);
@@ -3538,6 +3876,15 @@ export function Compare({
 				)}
 			</section>
 
+			<ExecutiveSummaryCard
+				locale={locale}
+				brief={researchBrief}
+				siteEvidence={primarySiteEvidence}
+				dataDate={analysis.dataVersion ?? null}
+				onInspectEvidence={handleInspectEvidence}
+				onNavigateTab={handleSummaryNavigateTab}
+			/>
+
 			<ResearchBriefCard
 				scope={researchScope}
 				brief={researchBrief}
@@ -3550,7 +3897,9 @@ export function Compare({
 				<input
 					type="checkbox"
 					checked={researchConsent}
-					onChange={(event) => setResearchConsent(event.target.checked)}
+					onChange={(event) =>
+						handleResearchConsentChange(event.target.checked)
+					}
 				/>{" "}
 				{vi
 					? "Cho phép lưu khảo sát và ảnh chụp quyết định trên thiết bị"
@@ -5210,12 +5559,6 @@ export function Compare({
 					analysis={analysis}
 					activeTab={activeTab}
 					topRun={topRun}
-					researchBrief={researchBrief}
-					researchConsent={researchConsent}
-					decisionSnapshots={decisionSnapshots}
-					setDecisionSnapshots={setDecisionSnapshots}
-					scopedObservations={scopedObservations}
-					compareEvidenceSummary={compareEvidenceSummary}
 					researchReportAddon={researchReportAddon}
 					number={number}
 					formatRadius={formatRadius}
@@ -5234,34 +5577,11 @@ export function Compare({
 					</h2>
 					{analysis.sites.map((site) => {
 						const siteId = `${site.coords.lon.toFixed(6)},${site.coords.lat.toFixed(6)}`;
-						const observations = filterObservationsByScope(scopedObservations, {
-							siteId,
-						});
-						const traffic = observations.find((row) => row.kind === "traffic");
-						const candidate = evaluateCandidate({
-							siteId,
-							label: site.letter,
-							gisScoreRaw: site.scoreResult.scoreRaw,
-							activeScopeKey: researchBrief.scopeKey,
-							productPriceVnd:
-								researchBrief.productSpec.observedPriceVnd ??
-								researchBrief.productSpec.expectedPriceVnd,
-							variableCostPerOrderVnd:
-								researchBrief.constraints.variableCostPerOrderVnd,
-							fixedCostVnd: researchBrief.constraints.fixedCostVnd,
-							openDaysPerMonth: researchBrief.constraints.openDaysPerMonth,
-							maxOrdersPerDay: researchBrief.constraints.maxOrdersPerDay,
-							trafficPeoplePerWindow:
-								traffic?.kind === "traffic" ? traffic.peopleCount : null,
-							trafficDurationMinutes:
-								traffic?.kind === "traffic" ? traffic.durationMinutes : null,
-							surveyed: observations.some((row) => row.kind === "customer"),
-							evidence: {
-								thinSample:
-									(site.scoreResult.matchedPoiCount ?? 0) <
-									competitorSampleMinimum,
-							},
-						});
+						const candidate = siteEvaluations.get(siteId) ?? null;
+						const drawerTarget =
+							focusedEvidenceDrawer?.siteId === siteId
+								? focusedEvidenceDrawer
+								: null;
 						return (
 							<div key={siteId} className="study-actions">
 								<strong>
@@ -5270,8 +5590,23 @@ export function Compare({
 								<EvidenceDrawer
 									siteEvidence={getSiteEvidence(compareEvidenceSummary, siteId)}
 									locale={locale}
+									open={drawerTarget?.open}
+									focusCode={drawerTarget?.focusCode ?? null}
+									focusGroup={drawerTarget?.focusGroup ?? null}
+									onOpenChange={(nextOpen) =>
+										setFocusedEvidenceDrawer(
+											nextOpen
+												? {
+														siteId,
+														open: true,
+														focusCode: drawerTarget?.focusCode ?? null,
+														focusGroup: drawerTarget?.focusGroup ?? null,
+													}
+												: null,
+										)
+									}
 								/>
-								<VerificationPanel evaluation={candidate} />
+								<VerificationPanel evaluation={candidate} locale={locale} />
 							</div>
 						);
 					})}
@@ -5279,15 +5614,55 @@ export function Compare({
 						researchId={researchBrief.researchId}
 						snapshots={decisionSnapshots}
 						consent={researchConsent}
+						locale={locale}
+						scopeKey={researchBrief.scopeKey}
+						datasetVersion={analysis.dataVersion ?? "unknown"}
+						formulaVersion={analysis.formulaVersion}
+						weights={weights}
+						radiusKm={effectiveRadiusKm}
+						candidates={decisionCandidates}
+						returningFromFieldwork={returningFromFieldwork}
+						outcomes={researchOutcomes}
+						onAddOutcome={(record) =>
+							flowState.update({
+								outcomes: [...researchOutcomes, record],
+							})
+						}
+						onShortlistChange={(siteId, action) =>
+							setShortlistActions((current) => ({
+								...current,
+								[siteId]: action,
+							}))
+						}
+						onDeferAll={() => {
+							const next: Record<string, ShortlistAction> = {};
+							for (const candidate of decisionCandidates) {
+								next[candidate.siteId] = "defer";
+							}
+							setShortlistActions(next);
+						}}
+						onSaveWeightVersion={(reason) => {
+							const version = createWeightVersion({
+								researchId: researchBrief.researchId,
+								weights,
+								reason,
+								previousVersionId: weightVersions.at(-1)?.versionId ?? null,
+							});
+							flowState.update({
+								weightVersions: [...weightVersions, version],
+							});
+						}}
 						onSave={(snapshot) =>
-							setDecisionSnapshots((current) => [...current, snapshot])
+							flowState.update({
+								snapshots: [...decisionSnapshots, snapshot],
+							})
 						}
 						onDelete={(snapshotId) =>
-							setDecisionSnapshots((current) =>
-								current.filter(
+							flowState.update({
+								snapshots: decisionSnapshots.filter(
 									(snapshot) => snapshot.snapshotId !== snapshotId,
 								),
-							)
+							})
 						}
 					/>
 					<MarketDepthPanel
@@ -5299,13 +5674,18 @@ export function Compare({
 							summarizePriceObservations(scopedObservations)[0] ?? null
 						}
 						competitors={{
-							areas: analysis.sites.map((site) => ({
-								areaId: site.letter,
-								customersFourGroupPoi: site.scoreResult.broadGroupCount,
-								compareAllGroupPoi: site.scoreResult.sampleSize,
-								sameIndustry: site.scoreResult.matchedPoiCount,
-								checkedCompetitors: site.scoreResult.countedCompetitorCount,
-							})),
+							areas: analysis.sites.map((site) => {
+								const siteId = `${site.coords.lon.toFixed(6)},${site.coords.lat.toFixed(6)}`;
+								const stats = siteCompetitorStats.get(siteId);
+								return {
+									areaId: site.letter,
+									customersFourGroupPoi:
+										stats?.customersFourGroupPoiCount ?? null,
+									compareAllGroupPoi: site.scoreResult.sampleSize,
+									sameIndustry: site.scoreResult.matchedPoiCount,
+									checkedCompetitors: stats?.checkedCompetitorsCount ?? null,
+								};
+							}),
 							overlap: "unknown",
 						}}
 						matrix={{
@@ -5319,9 +5699,17 @@ export function Compare({
 							})),
 						}}
 						capacity={{
-							breakEvenOrdersPerDay: null,
+							breakEvenOrdersPerDay: sharedFinancials.breakEvenOrdersPerDay,
 							maxOrdersPerDay: researchBrief.constraints.maxOrdersPerDay,
-							contributionPerOrderVnd: null,
+							contributionPerOrderVnd: sharedFinancials.contributionPerOrderVnd,
+						}}
+						breakEvenDefaults={{
+							fixedCostVnd: sharedFinancials.effectiveFixedCostVnd,
+							rentVndMonth: researchBrief.constraints.rentVndMonth ?? null,
+							otherFixedCostVndMonth:
+								researchBrief.constraints.otherFixedCostVndMonth ?? null,
+							variableCostPerOrderVnd:
+								researchBrief.constraints.variableCostPerOrderVnd,
 						}}
 					/>
 				</section>
@@ -5401,12 +5789,6 @@ function CompareFinanceAndReport({
 	analysis,
 	activeTab,
 	topRun,
-	researchBrief,
-	researchConsent,
-	decisionSnapshots,
-	setDecisionSnapshots,
-	scopedObservations,
-	compareEvidenceSummary,
 	researchReportAddon,
 
 	ref,
@@ -5423,14 +5805,6 @@ function CompareFinanceAndReport({
 	analysis: CompareAnalysis;
 	activeTab: CompareTabId;
 	topRun: TopRun | null;
-	researchBrief: ResearchBrief;
-	researchConsent: boolean;
-	decisionSnapshots: ReturnType<typeof listDecisionSnapshots>;
-	setDecisionSnapshots: React.Dispatch<
-		React.SetStateAction<ReturnType<typeof listDecisionSnapshots>>
-	>;
-	scopedObservations: readonly PrimaryObservation[];
-	compareEvidenceSummary: ReturnType<typeof buildEvidenceSummary>;
 	researchReportAddon: ReturnType<typeof buildResearchReportAddon>;
 
 	ref: React.Ref<{ remove: (index: number) => void }>;

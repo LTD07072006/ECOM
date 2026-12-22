@@ -2,16 +2,27 @@
 
 import { type FormEvent, useEffect, useMemo, useState } from "react";
 import {
+	applySurveysImport,
 	type CustomerSurveyRecord,
+	computeSamplePlanProgress,
 	computeTrafficRatePerHour,
+	createDefaultSamplePlan,
 	deleteObservation,
+	exportSurveysJson,
 	filterObservationsByScope,
 	getInterviewGuide,
 	type ObservationSourceType,
 	type PriceObservationRecord,
 	type PriceTradeoffChoice,
+	type PriceVerificationMethod,
 	type PrimaryObservation,
 	type PurchaseChannel,
+	previewSurveysImport,
+	type SamplePlanTarget,
+	type SurveyDayType,
+	type SurveysImportPreview,
+	type SurveyTimeSlot,
+	summarizeCheckedCompetitors,
 	summarizeCustomerSurvey,
 	summarizePriceObservations,
 	type TrafficCountRecord,
@@ -32,7 +43,33 @@ export type PrimarySurveyPanelProps = {
 	consent: boolean;
 	onChange: (nextRecords: PrimaryObservation[]) => void;
 	onConsentChange?: (consent: boolean) => void;
+	/** Optional custom sample plan targets. Defaults to current site × weekday/weekend × 3 slots. */
+	samplePlan?: readonly SamplePlanTarget[];
+	/** Optional full records list across sites when tracking a multi-site sample plan. */
+	allSiteRecords?: readonly PrimaryObservation[];
+	/** Optional count of rejected rows from storage/batch diagnostics. */
+	rejectedCount?: number;
+	/** Optional rejected rows details from storage/batch diagnostics. */
+	rejectedReasons?: readonly { id: string | null; reason: string }[];
+	/** Optional list of known map POI IDs to classify checked competitors vs outside-map shops. */
+	mapPoiIds?: readonly string[];
 };
+
+const PURPOSE_PRESETS_VI = [
+	"Đi làm",
+	"Học tập",
+	"Du lịch",
+	"Gặp gỡ",
+	"Mang đi",
+] as const;
+const PURPOSE_PRESETS_EN = [
+	"Work",
+	"Study",
+	"Tourism",
+	"Meetup",
+	"Takeaway",
+] as const;
+const SERVING_SIZE_PRESETS = ["S", "M", "L", "350ml", "500ml"] as const;
 
 function todayIsoDate(): string {
 	return new Date().toISOString().slice(0, 10);
@@ -55,6 +92,17 @@ function parseRequiredNumber(raw: string): number {
 	return Number(trimmed);
 }
 
+function dayTypeLabel(dayType: SurveyDayType, isVi: boolean): string {
+	if (dayType === "weekday") return isVi ? "Ngày thường" : "Weekday";
+	return isVi ? "Cuối tuần" : "Weekend";
+}
+
+function timeSlotLabel(slot: SurveyTimeSlot, isVi: boolean): string {
+	if (slot === "morning") return isVi ? "Sáng" : "Morning";
+	if (slot === "midday") return isVi ? "Trưa" : "Midday";
+	return isVi ? "Tối" : "Evening";
+}
+
 export function PrimarySurveyPanel({
 	locale,
 	researchId,
@@ -65,9 +113,16 @@ export function PrimarySurveyPanel({
 	consent,
 	onChange,
 	onConsentChange,
+	samplePlan,
+	allSiteRecords,
+	rejectedCount,
+	rejectedReasons,
+	mapPoiIds,
 }: PrimarySurveyPanelProps) {
 	const isVi = locale === "vi";
 	const guide = getInterviewGuide(locale);
+	const purposePresets = isVi ? PURPOSE_PRESETS_VI : PURPOSE_PRESETS_EN;
+
 	const [activeTab, setActiveTab] = useState<SurveyTab>("customer");
 	const [error, setError] = useState<string | null>(null);
 	const [editingId, setEditingId] = useState<string | null>(null);
@@ -76,6 +131,7 @@ export function PrimarySurveyPanel({
 	const [custPurpose, setCustPurpose] = useState("");
 	const [custFreq, setCustFreq] = useState("");
 	const [custSpend, setCustSpend] = useState("");
+	const [custWtp, setCustWtp] = useState("");
 	const [custChannel, setCustChannel] = useState<PurchaseChannel | "">(
 		"in_store",
 	);
@@ -89,6 +145,11 @@ export function PrimarySurveyPanel({
 		useState<ObservationSourceType>("field");
 	const [custSampling, setCustSampling] = useState("");
 	const [custDate, setCustDate] = useState(todayIsoDate);
+	const [custDayType, setCustDayType] = useState<SurveyDayType | "">("weekday");
+	const [custTimeSlot, setCustTimeSlot] = useState<SurveyTimeSlot | "">(
+		"morning",
+	);
+	const [custNote, setCustNote] = useState("");
 
 	// Price form state
 	const [priceShop, setPriceShop] = useState("");
@@ -101,6 +162,10 @@ export function PrimarySurveyPanel({
 	const [priceSourceNote, setPriceSourceNote] = useState("");
 	const [priceSourceType, setPriceSourceType] =
 		useState<ObservationSourceType>("public_menu");
+	const [priceVerifyMethod, setPriceVerifyMethod] = useState<
+		PriceVerificationMethod | ""
+	>("public_menu");
+	const [priceOutsideMap, setPriceOutsideMap] = useState(false);
 	const [priceDate, setPriceDate] = useState(todayIsoDate);
 
 	// Traffic form state
@@ -111,6 +176,17 @@ export function PrimarySurveyPanel({
 	const [trafficStand, setTrafficStand] = useState("");
 	const [trafficWeather, setTrafficWeather] = useState("");
 	const [trafficPeople, setTrafficPeople] = useState("");
+	const [trafficAnomaly, setTrafficAnomaly] = useState("");
+
+	// JSON Export / Import state
+	const [includePrivateNotes, setIncludePrivateNotes] = useState(false);
+	const [exportJsonText, setExportJsonText] = useState("");
+	const [importJsonText, setImportJsonText] = useState("");
+	const [importPreview, setImportPreview] =
+		useState<SurveysImportPreview | null>(null);
+	const [conflictStrategy, setConflictStrategy] = useState<
+		"keep_existing" | "replace_conflicts"
+	>("keep_existing");
 
 	const scopedRecords = useMemo(
 		() => filterObservationsByScope(records, { researchId, siteId }),
@@ -146,6 +222,38 @@ export function PrimarySurveyPanel({
 		() => summarizePriceObservations(scopedRecords),
 		[scopedRecords],
 	);
+	const checkedCompetitors = useMemo(
+		() => summarizeCheckedCompetitors(scopedRecords, mapPoiIds),
+		[scopedRecords, mapPoiIds],
+	);
+
+	const effectiveSamplePlan = useMemo(
+		() => samplePlan ?? createDefaultSamplePlan([siteId], 5),
+		[samplePlan, siteId],
+	);
+	const planProgress = useMemo(
+		() =>
+			computeSamplePlanProgress(
+				effectiveSamplePlan,
+				allSiteRecords ?? scopedRecords,
+			),
+		[effectiveSamplePlan, allSiteRecords, scopedRecords],
+	);
+
+	const effectiveRejectedCount = rejectedCount ?? rejectedReasons?.length ?? 0;
+	const refusalCount = Math.max(
+		0,
+		customerSummary.individualAskedCount - customerSummary.individualValidCount,
+	);
+	const planPercent =
+		planProgress.totalTarget > 0
+			? Math.min(
+					100,
+					Math.round(
+						(planProgress.totalAchieved / planProgress.totalTarget) * 100,
+					),
+				)
+			: 0;
 
 	const numberFmt = useMemo(
 		() => new Intl.NumberFormat(isVi ? "vi-VN" : "en-US"),
@@ -178,12 +286,16 @@ export function PrimarySurveyPanel({
 			purpose: custPurpose.trim(),
 			weeklyFrequency: parseOptionalNumber(custFreq),
 			recentSpendVnd: parseOptionalNumber(custSpend),
+			willingnessToPayVnd: parseOptionalNumber(custWtp),
 			channel: custChannel || null,
 			tradeoffChoice: custTradeoff || null,
 			tradeoffReason: custTradeoffReason.trim() || null,
 			validCount,
 			askedCount,
 			samplingMethod: custSampling.trim(),
+			dayType: custDayType || null,
+			timeSlot: custTimeSlot || null,
+			interviewSummaryNote: custNote.trim() || null,
 		};
 		const result = upsertObservation(records, record);
 		if (!result.ok) {
@@ -194,7 +306,9 @@ export function PrimarySurveyPanel({
 		setCustPurpose("");
 		setCustFreq("");
 		setCustSpend("");
+		setCustWtp("");
 		setCustTradeoffReason("");
+		setCustNote("");
 		setCustValidCount("1");
 		setCustAskedCount("1");
 		resetEditing();
@@ -219,6 +333,8 @@ export function PrimarySurveyPanel({
 			promoPriceVnd: parseOptionalNumber(pricePromo),
 			promoCondition: pricePromoCond.trim() || null,
 			sourceNote: priceSourceNote.trim(),
+			verificationMethod: priceVerifyMethod || null,
+			outsideMapList: priceOutsideMap,
 		};
 		const result = upsertObservation(records, record);
 		if (!result.ok) {
@@ -232,6 +348,7 @@ export function PrimarySurveyPanel({
 		setPricePromo("");
 		setPricePromoCond("");
 		setPriceSourceNote("");
+		setPriceOutsideMap(false);
 		resetEditing();
 	}
 
@@ -253,6 +370,7 @@ export function PrimarySurveyPanel({
 			standPoint: trafficStand.trim(),
 			weather: trafficWeather.trim(),
 			peopleCount,
+			anomalyNote: trafficAnomaly.trim() || null,
 		};
 		const result = upsertObservation(records, record);
 		if (!result.ok) {
@@ -264,6 +382,7 @@ export function PrimarySurveyPanel({
 		setTrafficDirection("");
 		setTrafficStand("");
 		setTrafficWeather("");
+		setTrafficAnomaly("");
 		resetEditing();
 	}
 
@@ -275,6 +394,9 @@ export function PrimarySurveyPanel({
 			row.weeklyFrequency === null ? "" : String(row.weeklyFrequency),
 		);
 		setCustSpend(row.recentSpendVnd === null ? "" : String(row.recentSpendVnd));
+		setCustWtp(
+			row.willingnessToPayVnd == null ? "" : String(row.willingnessToPayVnd),
+		);
 		setCustChannel(row.channel ?? "");
 		setCustTradeoff(row.tradeoffChoice ?? "");
 		setCustTradeoffReason(row.tradeoffReason ?? "");
@@ -283,6 +405,9 @@ export function PrimarySurveyPanel({
 		setCustSourceType(row.sourceType);
 		setCustSampling(row.samplingMethod);
 		setCustDate(row.observedAt);
+		setCustDayType(row.dayType ?? "");
+		setCustTimeSlot(row.timeSlot ?? "");
+		setCustNote(row.interviewSummaryNote ?? "");
 		setError(null);
 	}
 
@@ -298,6 +423,8 @@ export function PrimarySurveyPanel({
 		setPricePromoCond(row.promoCondition ?? "");
 		setPriceSourceNote(row.sourceNote);
 		setPriceSourceType(row.sourceType);
+		setPriceVerifyMethod(row.verificationMethod ?? "");
+		setPriceOutsideMap(Boolean(row.outsideMapList));
 		setPriceDate(row.observedAt);
 		setError(null);
 	}
@@ -314,6 +441,7 @@ export function PrimarySurveyPanel({
 		setTrafficStand(row.standPoint);
 		setTrafficWeather(row.weather);
 		setTrafficPeople(String(row.peopleCount));
+		setTrafficAnomaly(row.anomalyNote ?? "");
 		setError(null);
 	}
 
@@ -322,6 +450,24 @@ export function PrimarySurveyPanel({
 		if (editingId === id) {
 			resetEditing();
 		}
+	}
+
+	function handleGenerateExport() {
+		setExportJsonText(
+			exportSurveysJson(scopedRecords, { includePrivateNotes }),
+		);
+	}
+
+	function handlePreviewImport() {
+		setImportPreview(previewSurveysImport(importJsonText, records));
+	}
+
+	function handleApplyImport() {
+		if (!importPreview || !importPreview.ok) return;
+		const next = applySurveysImport(records, importPreview, conflictStrategy);
+		onChange(next);
+		setImportPreview(null);
+		setImportJsonText("");
 	}
 
 	const tabs: { key: SurveyTab; label: string; count: number }[] = [
@@ -381,6 +527,69 @@ export function PrimarySurveyPanel({
 					{isVi
 						? "Chưa đồng ý lưu cục bộ: dữ liệu chỉ giữ trong phiên hiện tại, không ghi vào bộ nhớ trình duyệt."
 						: "Local storage consent is off: observations remain session-only and are not written to browser storage."}
+				</p>
+			) : null}
+
+			{/* Compact Sample Plan Progress (plan != collected results) */}
+			<div
+				className="rf-survey-plan"
+				role="region"
+				aria-label={isVi ? "Tiến độ kế hoạch mẫu" : "Sample plan progress"}
+			>
+				<div className="rf-survey-plan-head">
+					<strong>
+						{isVi ? "Kế hoạch mẫu" : "Sample plan"}:{" "}
+						{numberFmt.format(planProgress.totalAchieved)} /{" "}
+						{numberFmt.format(planProgress.totalTarget)} ({planPercent}%)
+					</strong>
+					<span className="rf-survey-muted">
+						{isVi
+							? `Còn thiếu ${numberFmt.format(
+									Math.max(
+										0,
+										planProgress.totalTarget - planProgress.totalAchieved,
+									),
+								)} phiếu · ${planProgress.uncollectedSlots.length} khung chưa thu`
+							: `${numberFmt.format(
+									Math.max(
+										0,
+										planProgress.totalTarget - planProgress.totalAchieved,
+									),
+								)} missing · ${planProgress.uncollectedSlots.length} uncollected slots`}
+					</span>
+				</div>
+				<div
+					className="rf-survey-plan-bar"
+					role="progressbar"
+					aria-valuenow={planProgress.totalAchieved}
+					aria-valuemin={0}
+					aria-valuemax={Math.max(1, planProgress.totalTarget)}
+				>
+					<div
+						className="rf-survey-plan-fill"
+						style={{ width: `${planPercent}%` }}
+					/>
+				</div>
+				<p className="rf-survey-note">
+					{isVi
+						? planProgress.isPlanOnlyNote
+						: "Collection plan only — targets are never counted as survey results."}
+				</p>
+			</div>
+
+			{/* Rejection / Refusal notice */}
+			{effectiveRejectedCount > 0 || refusalCount > 0 ? (
+				<p className="rf-survey-banner" data-tone="warning" role="status">
+					{effectiveRejectedCount > 0
+						? isVi
+							? `Đã loại ${numberFmt.format(effectiveRejectedCount)} bản ghi không hợp lệ/trùng/sai phạm vi. `
+							: `Rejected ${numberFmt.format(effectiveRejectedCount)} invalid/duplicate/out-of-scope record(s). `
+						: ""}
+					{refusalCount > 0
+						? isVi
+							? `Từ chối/chưa hợp lệ trong khảo sát: ${numberFmt.format(refusalCount)} lượt hỏi.`
+							: `Refusals/non-valid asks: ${numberFmt.format(refusalCount)}.`
+						: ""}
 				</p>
 			) : null}
 
@@ -464,6 +673,14 @@ export function PrimarySurveyPanel({
 								</strong>
 							</div>
 							<div>
+								<span>{isVi ? "Trung vị WTP" : "Median WTP"}</span>
+								<strong>
+									{customerSummary.medianWillingnessToPayVnd === null
+										? "—"
+										: `${numberFmt.format(customerSummary.medianWillingnessToPayVnd)} đ`}
+								</strong>
+							</div>
+							<div>
 								<span>{isVi ? "Trung vị tần suất/7 ngày" : "Median / 7d"}</span>
 								<strong>
 									{customerSummary.medianFrequency === null
@@ -479,8 +696,21 @@ export function PrimarySurveyPanel({
 					)}
 
 					<form className="rf-survey-form" onSubmit={handleSaveCustomer}>
-						<label>
+						<label className="rf-survey-span-full">
 							{isVi ? "Mục đích đến khu vực" : "Trip purpose"}
+							<div className="rf-survey-chip-row">
+								{purposePresets.map((preset) => (
+									<button
+										key={preset}
+										type="button"
+										className="rf-survey-chip"
+										data-active={custPurpose === preset ? "true" : "false"}
+										onClick={() => setCustPurpose(preset)}
+									>
+										{preset}
+									</button>
+								))}
+							</div>
 							<input
 								type="text"
 								value={custPurpose}
@@ -490,6 +720,47 @@ export function PrimarySurveyPanel({
 								}
 							/>
 						</label>
+
+						<div className="rf-survey-span-full">
+							<span className="rf-survey-label">
+								{isVi ? "Loại ngày" : "Day type"}
+							</span>
+							<div className="rf-survey-chip-row">
+								{(["weekday", "weekend"] as const).map((dt) => (
+									<button
+										key={dt}
+										type="button"
+										className="rf-survey-chip"
+										data-active={custDayType === dt ? "true" : "false"}
+										onClick={() => setCustDayType(custDayType === dt ? "" : dt)}
+									>
+										{dayTypeLabel(dt, isVi)}
+									</button>
+								))}
+							</div>
+						</div>
+
+						<div className="rf-survey-span-full">
+							<span className="rf-survey-label">
+								{isVi ? "Khung giờ" : "Time slot"}
+							</span>
+							<div className="rf-survey-chip-row">
+								{(["morning", "midday", "evening"] as const).map((slot) => (
+									<button
+										key={slot}
+										type="button"
+										className="rf-survey-chip"
+										data-active={custTimeSlot === slot ? "true" : "false"}
+										onClick={() =>
+											setCustTimeSlot(custTimeSlot === slot ? "" : slot)
+										}
+									>
+										{timeSlotLabel(slot, isVi)}
+									</button>
+								))}
+							</div>
+						</div>
+
 						<label>
 							{isVi ? "Tần suất 7 ngày qua" : "7-day frequency"}
 							<input
@@ -506,6 +777,15 @@ export function PrimarySurveyPanel({
 								min="0"
 								value={custSpend}
 								onChange={(event) => setCustSpend(event.target.value)}
+							/>
+						</label>
+						<label>
+							{isVi ? "Mức sẵn lòng trả WTP (VND)" : "Willingness to pay (VND)"}
+							<input
+								type="number"
+								min="0"
+								value={custWtp}
+								onChange={(event) => setCustWtp(event.target.value)}
 							/>
 						</label>
 						<label>
@@ -607,6 +887,16 @@ export function PrimarySurveyPanel({
 								onChange={(event) => setCustTradeoffReason(event.target.value)}
 							/>
 						</label>
+						<label className="rf-survey-span-full">
+							{isVi
+								? "Ghi chú ẩn danh (không tên/SĐT/email/GPS)"
+								: "Anonymous summary note (no PII)"}
+							<input
+								type="text"
+								value={custNote}
+								onChange={(event) => setCustNote(event.target.value)}
+							/>
+						</label>
 						<div className="rf-survey-actions">
 							<button type="submit" className="rf-survey-btn-primary">
 								{editingId
@@ -638,10 +928,19 @@ export function PrimarySurveyPanel({
 											{row.purpose || (isVi ? "Khảo sát" : "Survey")}
 										</strong>
 										<p className="rf-survey-item-meta">
-											{row.observedAt} · {row.sourceType} · {row.validCount}/
-											{row.askedCount}
+											{row.observedAt}
+											{row.dayType
+												? ` · ${dayTypeLabel(row.dayType, isVi)}`
+												: ""}
+											{row.timeSlot
+												? ` · ${timeSlotLabel(row.timeSlot, isVi)}`
+												: ""}{" "}
+											· {row.sourceType} · {row.validCount}/{row.askedCount}
 											{row.recentSpendVnd !== null
 												? ` · ${numberFmt.format(row.recentSpendVnd)} đ`
+												: ""}
+											{row.willingnessToPayVnd != null
+												? ` · WTP ${numberFmt.format(row.willingnessToPayVnd)} đ`
 												: ""}
 										</p>
 									</div>
@@ -683,19 +982,27 @@ export function PrimarySurveyPanel({
 								: "No competitor price observations yet for this site."}
 						</p>
 					) : (
-						<ul className="rf-survey-group-list">
-							{priceGroups.map((group) => (
-								<li key={group.groupKey} className="rf-survey-group-chip">
-									<strong>
-										{group.itemName} · {group.servingSize} · {group.channel}
-									</strong>
-									<span>
-										{numberFmt.format(group.medianRegularPriceVnd)} đ (n=
-										{group.observationCount})
-									</span>
-								</li>
-							))}
-						</ul>
+						<>
+							<p className="rf-survey-note">
+								{isVi
+									? `Đã kiểm tra ${checkedCompetitors.totalUniqueCheckedShops} quán duy nhất (${checkedCompetitors.checkedMapShopCount} trên bản đồ, ${checkedCompetitors.discoveredOutsideMapCount} ngoài danh sách bản đồ).`
+									: `Checked ${checkedCompetitors.totalUniqueCheckedShops} unique shop(s) (${checkedCompetitors.checkedMapShopCount} on map, ${checkedCompetitors.discoveredOutsideMapCount} outside map list).`}
+							</p>
+							<ul className="rf-survey-group-list">
+								{priceGroups.map((group) => (
+									<li key={group.groupKey} className="rf-survey-group-chip">
+										<strong>
+											{group.itemName} · {group.servingSize} · {group.channel}
+										</strong>
+										<span>
+											{numberFmt.format(group.medianRegularPriceVnd)} đ (n=
+											{group.observationCount}, {group.uniqueShopCount}{" "}
+											{isVi ? "quán" : "shops"})
+										</span>
+									</li>
+								))}
+							</ul>
+						</>
 					)}
 
 					<form className="rf-survey-form" onSubmit={handleSavePrice}>
@@ -715,8 +1022,21 @@ export function PrimarySurveyPanel({
 								onChange={(event) => setPriceItem(event.target.value)}
 							/>
 						</label>
-						<label>
+						<label className="rf-survey-span-full">
 							{isVi ? "Khẩu phần / Size" : "Serving size"}
+							<div className="rf-survey-chip-row">
+								{SERVING_SIZE_PRESETS.map((sizePreset) => (
+									<button
+										key={sizePreset}
+										type="button"
+										className="rf-survey-chip"
+										data-active={priceSize === sizePreset ? "true" : "false"}
+										onClick={() => setPriceSize(sizePreset)}
+									>
+										{sizePreset}
+									</button>
+								))}
+							</div>
 							<input
 								type="text"
 								value={priceSize}
@@ -781,6 +1101,39 @@ export function PrimarySurveyPanel({
 							</select>
 						</label>
 						<label>
+							{isVi ? "Cách xác minh" : "Verification method"}
+							<select
+								value={priceVerifyMethod}
+								onChange={(event) =>
+									setPriceVerifyMethod(
+										event.target.value as PriceVerificationMethod | "",
+									)
+								}
+							>
+								<option value="public_menu">
+									{isVi ? "Menu công khai" : "Public menu"}
+								</option>
+								<option value="on_site_menu">
+									{isVi ? "Menu tại quán" : "On-site menu"}
+								</option>
+								<option value="receipt">{isVi ? "Hóa đơn" : "Receipt"}</option>
+								<option value="photo_board">
+									{isVi ? "Bảng giá" : "Photo board"}
+								</option>
+								<option value="">{isVi ? "Không rõ" : "Unknown"}</option>
+							</select>
+						</label>
+						<label className="rf-survey-consent">
+							<input
+								type="checkbox"
+								checked={priceOutsideMap}
+								onChange={(event) => setPriceOutsideMap(event.target.checked)}
+							/>
+							<span>
+								{isVi ? "Ngoài danh sách bản đồ" : "Outside map list"}
+							</span>
+						</label>
+						<label>
 							{isVi ? "Ghi chú nguồn" : "Source note"}
 							<input
 								type="text"
@@ -829,6 +1182,11 @@ export function PrimarySurveyPanel({
 										<p className="rf-survey-item-meta">
 											{numberFmt.format(row.regularPriceVnd)} đ · {row.channel}{" "}
 											· {row.observedAt}
+											{row.outsideMapList
+												? isVi
+													? " · Ngoài bản đồ"
+													: " · Outside map"
+												: ""}
 										</p>
 									</div>
 									<div className="rf-survey-item-actions">
@@ -858,8 +1216,8 @@ export function PrimarySurveyPanel({
 				<div className="rf-survey-section" role="tabpanel">
 					<p className="rf-survey-note">
 						{isVi
-							? "Lưu lượng người qua đường ≠ đơn hàng. Thời lượng đếm bắt buộc > 0 phút (phiếu cũ thiếu thời lượng giữ trống, không tự gán 15 phút)."
-							: "Footfall does not equal orders. Duration must be > 0 minutes (legacy entries missing duration stay blank, never defaulted to 15 min)."}
+							? "Lưu lượng người qua đường ≠ đơn hàng hoặc tổng cả ngày. Thời lượng đếm bắt buộc > 0 phút (phiếu cũ thiếu thời lượng giữ trống, không tự gán 15 phút)."
+							: "Passersby rate ≠ orders or daily total. Duration must be > 0 minutes (legacy entries missing duration stay blank, never defaulted to 15 min)."}
 					</p>
 
 					{trafficRows.length === 0 ? (
@@ -930,6 +1288,16 @@ export function PrimarySurveyPanel({
 								onChange={(event) => setTrafficWeather(event.target.value)}
 							/>
 						</label>
+						<label className="rf-survey-span-full">
+							{isVi
+								? "Ghi chú bất thường (mưa, lễ hội, công trình...)"
+								: "Anomaly note (rain, festival, roadwork...)"}
+							<input
+								type="text"
+								value={trafficAnomaly}
+								onChange={(event) => setTrafficAnomaly(event.target.value)}
+							/>
+						</label>
 						<div className="rf-survey-actions">
 							<button type="submit" className="rf-survey-btn-primary">
 								{editingId
@@ -973,10 +1341,13 @@ export function PrimarySurveyPanel({
 															rate === null
 																? "—"
 																: `${numberFmt.format(Math.round(rate))} ${
-																		isVi ? "người/giờ" : "people/hr"
+																		isVi
+																			? "người qua/giờ (quy đổi — không phải đơn hàng)"
+																			: "passersby/hr (converted — not orders)"
 																	}`
 														}`}
 												{row.standPoint ? ` · ${row.standPoint}` : ""}
+												{row.anomalyNote ? ` · ${row.anomalyNote}` : ""}
 											</p>
 										</div>
 										<div className="rf-survey-item-actions">
@@ -1002,6 +1373,109 @@ export function PrimarySurveyPanel({
 					) : null}
 				</div>
 			) : null}
+
+			{/* Collapsible JSON Export / Import with preview */}
+			<details className="rf-survey-guide rf-survey-io">
+				<summary>
+					{isVi
+						? "Xuất / Nhập JSON có phiên bản & xem trước"
+						: "Versioned JSON Export / Import with preview"}
+				</summary>
+				<div className="rf-survey-guide-body">
+					<div className="rf-survey-actions">
+						<label className="rf-survey-consent">
+							<input
+								type="checkbox"
+								checked={includePrivateNotes}
+								onChange={(event) =>
+									setIncludePrivateNotes(event.target.checked)
+								}
+							/>
+							<span>
+								{isVi
+									? "Kèm ghi chú phỏng vấn ẩn danh"
+									: "Include anonymous interview notes"}
+							</span>
+						</label>
+						<button
+							type="button"
+							className="rf-survey-btn"
+							onClick={handleGenerateExport}
+						>
+							{isVi ? "Tạo JSON xuất" : "Generate export JSON"}
+						</button>
+					</div>
+					{exportJsonText ? (
+						<textarea
+							className="rf-survey-textarea"
+							readOnly
+							rows={4}
+							value={exportJsonText}
+							aria-label={isVi ? "JSON đã xuất" : "Exported JSON"}
+						/>
+					) : null}
+
+					<label className="rf-survey-span-full">
+						{isVi
+							? "Dán JSON để xem trước nhập"
+							: "Paste JSON to preview import"}
+						<textarea
+							className="rf-survey-textarea"
+							rows={4}
+							value={importJsonText}
+							onChange={(event) => setImportJsonText(event.target.value)}
+							placeholder='{"version": 1, "records": [...]}'
+						/>
+					</label>
+					<div className="rf-survey-actions">
+						<button
+							type="button"
+							className="rf-survey-btn"
+							onClick={handlePreviewImport}
+						>
+							{isVi ? "Xem trước nhập" : "Preview import"}
+						</button>
+						<select
+							value={conflictStrategy}
+							onChange={(event) =>
+								setConflictStrategy(
+									event.target.value as "keep_existing" | "replace_conflicts",
+								)
+							}
+							aria-label={isVi ? "Xử lý xung đột" : "Conflict strategy"}
+						>
+							<option value="keep_existing">
+								{isVi ? "Giữ bản ghi hiện có" : "Keep existing"}
+							</option>
+							<option value="replace_conflicts">
+								{isVi ? "Ghi đè bản ghi xung đột" : "Replace conflicts"}
+							</option>
+						</select>
+						{importPreview?.ok ? (
+							<button
+								type="button"
+								className="rf-survey-btn-primary"
+								onClick={handleApplyImport}
+							>
+								{isVi ? "Áp dụng nhập" : "Apply import"}
+							</button>
+						) : null}
+					</div>
+					{importPreview ? (
+						<p
+							className="rf-survey-banner"
+							data-tone={importPreview.ok ? "info" : "error"}
+							role="status"
+						>
+							{importPreview.ok
+								? isVi
+									? `Xem trước: +${importPreview.toAdd.length} thêm mới, ${importPreview.duplicates.length} trùng, ${importPreview.conflicts.length} xung đột, ${importPreview.rejected.length} bị loại.`
+									: `Preview: +${importPreview.toAdd.length} to add, ${importPreview.duplicates.length} duplicate, ${importPreview.conflicts.length} conflict, ${importPreview.rejected.length} rejected.`
+								: importPreview.error}
+						</p>
+					) : null}
+				</div>
+			</details>
 		</section>
 	);
 }
