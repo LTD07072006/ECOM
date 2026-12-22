@@ -255,6 +255,8 @@ function applyTopConfig(analysis: CompareAnalysis, top: TopRun): void {
 	analysis.weightsError = validation.reason;
 	analysis.dataVersion = top.dataVersion;
 	analysis.formulaVersion = top.formulaVersion;
+	analysis.referenceSize = top.sites[0]?.result.referenceSize ?? 0;
+	analysis.referenceUnit = top.sites[0]?.result.referenceUnit ?? "—";
 }
 
 function buildPins(

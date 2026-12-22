@@ -321,6 +321,7 @@ function makeTop(overrides: Partial<TopRun> = {}): TopRun {
 		weights: { demand: 40, competition: 35, access: 25 },
 		wardCode: "",
 		wardName: "",
+		examined: 2935,
 		valid: 1750,
 		scored: 1750,
 		eligible: 1738,

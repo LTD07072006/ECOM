@@ -408,6 +408,15 @@ export class PdfLayout {
 				...linesByColumn.map((lines) => lines.length),
 			);
 			let lineStart = 0;
+			const wholeHeight = totalLines * lineHeight + padY * 2;
+			if (
+				wholeHeight > this.remaining &&
+				wholeHeight + headerHeight <=
+					A4_PAGE.height - REPORT_MARGIN - this.bottom
+			) {
+				this.addPage();
+				drawHeader();
+			}
 			while (lineStart < totalLines) {
 				const available = this.y - this.bottom;
 				const fit = Math.floor((available - padY * 2) / lineHeight);

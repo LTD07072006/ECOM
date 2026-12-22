@@ -63,7 +63,7 @@ const vi = {
 	topDiversityOff: "Thứ tự theo điểm thuần (không lọc khoảng cách).",
 	topTieNote: "Đồng hạng trong 1e-6: {ranks}. Thứ tự hiển thị ổn định theo ID.",
 	topCandidateScope:
-		"Nguồn ứng viên: POI có tên đã công bố. Quét {valid}/{scored} mốc hợp lệ; {eligible} có điểm; {skipped} bỏ qua.",
+		"Nguồn ứng viên: POI có tên đã công bố. Quét {examined} POI; chấm {scored}/{valid} mốc hợp lệ; {eligible} có điểm; {skipped} bỏ qua.",
 	topRejected: "Lý do loại: {reasons}.",
 	topNotListing:
 		"Đây không phải năm mặt bằng đang cho thuê hay vị trí tối ưu tuyệt đối.",
@@ -264,7 +264,7 @@ const en: typeof vi = {
 	topDiversityOff: "Pure score order (no spacing filter).",
 	topTieNote: "Tied within 1e-6: {ranks}. Display order is stable by ID.",
 	topCandidateScope:
-		"Candidate source: published named POIs. Examined {valid}/{scored} valid places; {eligible} scored; {skipped} skipped.",
+		"Candidate source: published named POIs. Scanned {examined} POIs; evaluated {scored}/{valid} valid places; {eligible} scored; {skipped} skipped.",
 	topRejected: "Rejected reasons: {reasons}.",
 	topNotListing:
 		"These are not five vacant listings or absolute optimal locations.",

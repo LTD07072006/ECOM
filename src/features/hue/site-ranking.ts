@@ -49,6 +49,7 @@ export type TopRun = {
 	weights: Pillars;
 	wardCode: string;
 	wardName: string;
+	examined: number;
 	valid: number;
 	scored: number;
 	eligible: number;
@@ -316,6 +317,7 @@ export async function rankTopSites(
 		weights: { ...options.weights },
 		wardCode: candidateSet.wardCode,
 		wardName: candidateSet.wardName,
+		examined: candidateSet.examined,
 		valid: candidates.length,
 		scored,
 		eligible: eligible.length,

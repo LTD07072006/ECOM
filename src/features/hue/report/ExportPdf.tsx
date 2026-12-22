@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { CompareAnalysis } from "../compare-analysis";
+import { industryLabel } from "../competition";
 import type { Data } from "../model";
 import type { TopRun } from "../site-ranking";
 import {
@@ -187,8 +188,14 @@ export function ExportPdf({
 		hasComparison && analysis.verdict.financeConflict.status !== "missing";
 
 	useEffect(() => {
-		if (!titleTouched.current) setTitle(defaultReportTitle(analysis, locale));
-	}, [analysis, locale]);
+		if (!titleTouched.current)
+			setTitle(
+				defaultReportTitle(
+					stale && staleChoice === "top" && top ? top : analysis,
+					locale,
+				),
+			);
+	}, [analysis, locale, stale, staleChoice, top]);
 
 	useEffect(() => {
 		setIncludeComparison(analysis.sites.length > 0);
@@ -253,7 +260,7 @@ export function ExportPdf({
 				analysis,
 				top: stale && staleChoice === "comparison" ? null : effectiveTop,
 				locale,
-				title: title.trim() || defaultReportTitle(analysis, locale),
+				title: title.trim(),
 				includeComparison: effectiveComparison,
 				includeMap: effectiveMap,
 				includeMethod,
@@ -281,8 +288,11 @@ export function ExportPdf({
 		if (typeof window !== "undefined") window.print();
 	};
 
-	const scopeText = top?.wardCode
-		? fill(t.scopeWard, { ward: top.wardName || top.wardCode })
+	const config = effectiveTop ?? analysis;
+	const scopeText = effectiveTop?.wardCode
+		? fill(t.scopeWard, {
+				ward: effectiveTop.wardName || effectiveTop.wardCode,
+			})
 		: t.scopeAll;
 	const sitesText = hasComparison
 		? analysis.sites.map((site) => `${site.letter} · ${site.name}`).join(", ")
@@ -341,8 +351,9 @@ export function ExportPdf({
 					</label>
 					<div className="hue-pdf-scope" data-testid="pdf-scope">
 						<p>
-							<strong>{t.scopeLabel}:</strong> {analysis.industryLabel[locale]}{" "}
-							· {formatRadius(analysis.radiusKm, locale)} · {scopeText}
+							<strong>{t.scopeLabel}:</strong>{" "}
+							{industryLabel(config.industry, locale)} ·{" "}
+							{formatRadius(config.radiusKm, locale)} · {scopeText}
 						</p>
 						<p>
 							{hasComparison

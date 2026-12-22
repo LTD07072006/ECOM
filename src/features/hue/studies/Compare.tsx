@@ -1728,6 +1728,7 @@ export function Compare({
 	const [topRun, setTopRun] = useState<TopRun | null>(null);
 	/** Bumped on every A/B/C replacement, so finance drafts remount empty. */
 	const [financeEpoch, setFinanceEpoch] = useState(0);
+	const [hasFinanceDraft, setHasFinanceDraft] = useState(false);
 
 	const effectiveRadiusKm = localRadiusOverride ?? scope.radiusKm;
 
@@ -3298,7 +3299,7 @@ export function Compare({
 					}
 				}}
 				currentCenters={sites}
-				hasFinance={financeSummaries.some(Boolean)}
+				hasFinance={hasFinanceDraft}
 				pdf={
 					<ExportPdf
 						data={data}
@@ -5039,6 +5040,7 @@ export function Compare({
 					formatRadius={formatRadius}
 					fill={fill}
 					onFinanceSummaryChange={handleFinanceSummaryChange}
+					onDraftChange={setHasFinanceDraft}
 				/>
 
 				{/* -------- TAB 5: RISKS & LIMITS -------- */}
@@ -5122,6 +5124,7 @@ function CompareFinanceAndReport({
 	formatRadius,
 	fill,
 	onFinanceSummaryChange,
+	onDraftChange,
 }: Pick<StudyProps, "locale" | "data" | "scope" | "update"> & {
 	thinSampleWarning: React.ReactNode;
 	effectiveRadiusKm: number;
@@ -5135,6 +5138,7 @@ function CompareFinanceAndReport({
 	number: (value: number | null, digits?: number) => string;
 	formatRadius: (radiusKm: number) => string;
 	fill: (template: string, values: Record<string, string>) => string;
+	onDraftChange: (filled: boolean) => void;
 	onFinanceSummaryChange: (
 		summaries: (CompareSiteFinanceSummary | null)[],
 	) => void;
@@ -5146,6 +5150,13 @@ function CompareFinanceAndReport({
 	const [drafts, setDrafts] = useState<FinanceDraft[]>(() =>
 		draftRows(scope.finance, Math.min(scope.centers.length, maxSites)),
 	);
+	useEffect(() => {
+		onDraftChange(
+			drafts.some((row) =>
+				financeFields.some((field) => Boolean(row[field]?.trim())),
+			),
+		);
+	}, [drafts, onDraftChange]);
 	const [scenarios, setScenarios] = useState(() =>
 		Array.from({ length: Math.min(scope.centers.length, maxSites) }, () => ({
 			low: "",

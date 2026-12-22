@@ -151,7 +151,7 @@ export function TopSitesMap({
 	const titleId = `${id}-title`;
 
 	return (
-		<figure className="study-top-map" data-testid="top-results">
+		<figure className="study-top-map" data-testid="top-map">
 			<figcaption id={titleId} className="study-top-map-title">
 				{text.title}
 			</figcaption>

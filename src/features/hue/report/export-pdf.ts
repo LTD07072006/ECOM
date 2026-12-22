@@ -350,7 +350,7 @@ function drawCallout(
 		color: palette.teal,
 	});
 	layout.drawText(title, layout.left + pad + 4, top - pad - 9, {
-		size: 9.5,
+		size: 10,
 		bold: true,
 		color: palette.tealDark,
 	});
@@ -379,7 +379,7 @@ function drawCover(
 		gapAfter: 2,
 	});
 	layout.paragraph(`${copy.generated}: ${dateText}`, {
-		size: 9,
+		size: 10,
 		color: layout.palette.muted,
 		gapAfter: 8,
 	});
@@ -527,7 +527,7 @@ function drawRecommendations(
 	if (sites.length === 0) {
 		layout.paragraph(copy.topEmpty, { size: 10, color: layout.palette.muted });
 		layout.paragraph(copy.topNotListing, {
-			size: 9.5,
+			size: 10,
 			color: layout.palette.muted,
 		});
 		return;
@@ -538,15 +538,16 @@ function drawRecommendations(
 					meters: fmtInteger(locale, top.minDistanceM),
 				})
 			: copy.topDiversityOff;
-	layout.paragraph(diversity, { size: 9.5, bold: true, gapAfter: 2 });
+	layout.paragraph(diversity, { size: 10, bold: true, gapAfter: 2 });
 	layout.paragraph(
 		fillTemplate(copy.topCandidateScope, {
+			examined: fmtInteger(locale, top.examined),
 			valid: fmtInteger(locale, top.valid),
 			scored: fmtInteger(locale, top.scored),
 			eligible: fmtInteger(locale, top.eligible),
 			skipped: fmtInteger(locale, top.skipped),
 		}),
-		{ size: 9.5, color: layout.palette.muted, gapAfter: 2 },
+		{ size: 10, color: layout.palette.muted, gapAfter: 2 },
 	);
 	const rejections = Object.entries(top.rejected)
 		.filter(([, count]) => typeof count === "number" && count > 0)
@@ -561,7 +562,7 @@ function drawRecommendations(
 					)
 					.join("; "),
 			}),
-			{ size: 9.5, color: layout.palette.muted, gapAfter: 3 },
+			{ size: 10, color: layout.palette.muted, gapAfter: 3 },
 		);
 	}
 
@@ -585,7 +586,7 @@ function drawRecommendations(
 	if (tiedRanks.length > 0) {
 		layout.paragraph(
 			fillTemplate(copy.topTieNote, { ranks: tiedRanks.join(", ") }),
-			{ size: 9.5, color: layout.palette.gold, gapAfter: 3 },
+			{ size: 10, color: layout.palette.gold, gapAfter: 3 },
 		);
 	}
 
@@ -625,7 +626,7 @@ function drawRecommendations(
 		gapAfter: 2,
 	});
 	layout.paragraph(copy.topNotListing, {
-		size: 9.5,
+		size: 10,
 		color: layout.palette.muted,
 		gapAfter: 8,
 	});
@@ -818,6 +819,12 @@ function drawComparisonTable(
 		fmtNumber(locale, value, digits);
 	const rows: string[][] = [
 		[
+			`${copy.colCoords} (WGS84)`,
+			...sites.map(
+				({ coords }) => `${coords.lat.toFixed(6)}, ${coords.lon.toFixed(6)}`,
+			),
+		],
+		[
 			copy.rowOverall,
 			...sites.map((site) => {
 				const result = site.scoreResult;
@@ -922,7 +929,7 @@ function drawFinanceBlock(
 	const note = conflict?.note?.[locale];
 	if (!conflict || conflict.status === "missing" || !note) {
 		layout.paragraph(copy.financeMissing, {
-			size: 9.5,
+			size: 10,
 			color: layout.palette.muted,
 			gapAfter: 4,
 		});
@@ -938,7 +945,7 @@ function drawFinanceBlock(
 		finance: conflict.financeLeader ?? "—",
 		note,
 	});
-	layout.paragraph(line, { size: 9.5, color: layout.palette.ink, gapAfter: 4 });
+	layout.paragraph(line, { size: 10, color: layout.palette.ink, gapAfter: 4 });
 }
 
 function drawComparison(
@@ -967,7 +974,7 @@ function drawComparison(
 		formula: analysis.formulaVersion || copy.noData,
 	});
 	layout.paragraph(intro, {
-		size: 9.5,
+		size: 10,
 		color: layout.palette.muted,
 		gapAfter: 3,
 	});
@@ -984,7 +991,7 @@ function drawComparison(
 				1,
 			),
 		}),
-		{ size: 9, color: layout.palette.muted, gapAfter: 4 },
+		{ size: 10, color: layout.palette.muted, gapAfter: 4 },
 	);
 	layout.ensure(165);
 	drawComparisonChart(layout, sites, copy, locale);
@@ -1010,7 +1017,7 @@ function drawComparison(
 						.map((leader) => `${leader.letter} (${leader.name})`)
 						.join(", "),
 				}),
-				{ size: 9.5, color: layout.palette.gold, gapAfter: 3 },
+				{ size: 10, color: layout.palette.gold, gapAfter: 3 },
 			);
 		} else if (
 			verdict.state === "uncomparable" ||
@@ -1018,7 +1025,7 @@ function drawComparison(
 			verdict.state === "invalid-weights"
 		) {
 			layout.paragraph(copy.verdictUncomparable, {
-				size: 9.5,
+				size: 10,
 				color: layout.palette.gold,
 				gapAfter: 3,
 			});
@@ -1033,12 +1040,12 @@ function drawComparison(
 						.map((axis) => copy.axisLabels[axis] ?? axis)
 						.join(", "),
 				})}${remediation ? ` — ${remediation}` : ""}`,
-				{ size: 9, color: layout.palette.muted, gapAfter: 2 },
+				{ size: 10, color: layout.palette.muted, gapAfter: 2 },
 			);
 		}
 		const bullets = verdict.bullets?.[locale] ?? [];
 		if (bullets.length > 0) {
-			layout.bullets(bullets, { size: 9.5, gapAfter: 4 });
+			layout.bullets(bullets, { size: 10, gapAfter: 4 });
 		}
 	}
 
@@ -1059,7 +1066,7 @@ function drawComparison(
 				total: fmtInteger(locale, analysis.matrix.totalConfigs),
 				wins: winsText,
 			}),
-			{ size: 9, color: layout.palette.muted, gapAfter: 6 },
+			{ size: 10, color: layout.palette.muted, gapAfter: 6 },
 		);
 	}
 
@@ -1128,7 +1135,7 @@ function drawConclusion(
 		{ size: 10, bold: true, gapAfter: 2 },
 	);
 	layout.paragraph(copy.formulaNote, {
-		size: 9.5,
+		size: 10,
 		color: layout.palette.muted,
 		gapAfter: 2,
 	});
@@ -1137,10 +1144,10 @@ function drawConclusion(
 			size: fmtInteger(locale, analysis.referenceSize),
 			unit: analysis.referenceUnit || copy.noData,
 		}),
-		{ size: 9.5, color: layout.palette.muted, gapAfter: 2 },
+		{ size: 10, color: layout.palette.muted, gapAfter: 2 },
 	);
 	layout.paragraph(copy.missingNote, {
-		size: 9.5,
+		size: 10,
 		color: layout.palette.muted,
 		gapAfter: 5,
 	});
@@ -1180,12 +1187,12 @@ function drawConclusion(
 			);
 		}
 	}
-	layout.bullets(limitItems, { size: 9.5, gapAfter: 5 });
+	layout.bullets(limitItems, { size: 10, gapAfter: 5 });
 
 	layout.heading(copy.sourcesTitle, 3);
 	layout.bullets(
 		copy.sources.map((source) => `${source.label} — ${source.license}`),
-		{ size: 9, gapAfter: 4 },
+		{ size: 10, gapAfter: 4 },
 	);
 	layout.paragraph(copy.fontCredit, {
 		size: 8.5,

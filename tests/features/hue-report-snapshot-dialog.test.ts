@@ -237,6 +237,7 @@ function makeTop(overrides: Partial<TopRun> = {}): TopRun {
 		weights: { ...defaultWeights },
 		wardCode: "",
 		wardName: "Toàn TP Huế",
+		examined: 2,
 		valid: 2,
 		scored: 2,
 		eligible: 2,

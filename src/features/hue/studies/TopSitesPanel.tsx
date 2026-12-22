@@ -18,7 +18,11 @@ import {
 	type TopSite,
 	topRunKey,
 } from "../site-ranking";
-import type { Pillars } from "../site-score";
+import {
+	compareSiteRadii,
+	type Pillars,
+	validateSiteWeights,
+} from "../site-score";
 import { TopSitesMap } from "./TopSitesMap";
 
 const copy = {
@@ -241,6 +245,9 @@ export function TopSitesPanel({
 	onRunResult,
 }: TopSitesPanelProps) {
 	const text = copy[locale];
+	const valid =
+		validateSiteWeights(weights).valid &&
+		compareSiteRadii.some((r) => r === radiusKm);
 	const [scopeCode, setScopeCode] = useState("");
 	const [diverse, setDiverse] = useState(true);
 	const [phase, setPhase] = useState<Phase>({ kind: "idle" });
@@ -318,7 +325,7 @@ export function TopSitesPanel({
 	useEffect(() => () => controllerRef.current?.abort(), []);
 
 	const run = useCallback(async () => {
-		if (walking) return;
+		if (walking || !valid) return;
 		if (!data.roads) {
 			setWaiting(request);
 			loadRoads();
@@ -351,7 +358,16 @@ export function TopSitesPanel({
 		} finally {
 			if (controllerRef.current === controller) controllerRef.current = null;
 		}
-	}, [walking, data.roads, loadRoads, options, key, onRunResult, request]);
+	}, [
+		valid,
+		walking,
+		data.roads,
+		loadRoads,
+		options,
+		key,
+		onRunResult,
+		request,
+	]);
 
 	// A click while roads are absent continues the same request after StudyWorkspace loads them.
 	useEffect(() => {
@@ -491,7 +507,6 @@ export function TopSitesPanel({
 							{text.bias}
 						</p>
 					</fieldset>
-
 					{walking ? (
 						<div className="study-actions" role="status">
 							<span>{text.walking}</span>
@@ -502,12 +517,11 @@ export function TopSitesPanel({
 					) : waiting ? (
 						<p role="status">{text.loading}</p>
 					) : null}
-
 					<div className="study-actions">
 						<button
 							type="button"
 							data-testid="top-run"
-							disabled={walking || phase.kind === "running"}
+							disabled={!valid || walking || phase.kind === "running"}
 							aria-busy={phase.kind === "running"}
 							onClick={() => void run()}
 						>
@@ -524,7 +538,13 @@ export function TopSitesPanel({
 							</button>
 						) : null}
 					</div>
-
+					{!valid && (
+						<p role="alert">
+							{locale === "vi"
+								? "Chọn bán kính 250, 500, 750 hoặc 1.000 m và nhập trọng số không âm có tổng 100%."
+								: "Choose 250, 500, 750 or 1,000 m and non-negative weights adding up to 100%."}
+						</p>
+					)}{" "}
 					{phase.kind === "failed" ? (
 						<p className="hue-hint" role="alert">
 							{text.runFailed}{" "}
@@ -533,16 +553,17 @@ export function TopSitesPanel({
 							</button>
 						</p>
 					) : null}
-
 					{stale ? (
 						<p className="hue-hint" role="status">
 							{text.stale}
 						</p>
 					) : null}
-
 					{run_ ? (
 						<div data-testid="top-results" className="top-results">
 							<p className="hue-hint">
+								{locale === "vi"
+									? `Đã quét ${run_.examined} POI · `
+									: `Scanned ${run_.examined} POIs · `}
 								{fill(text.counts, {
 									valid: String(run_.valid),
 									scored: String(run_.scored),
@@ -563,7 +584,7 @@ export function TopSitesPanel({
 										valid: String(run_.valid),
 										scored: String(run_.scored),
 									})}{" "}
-									{text.empty}
+									{text.empty} {reasonList(run_)}
 								</p>
 							) : run_.sites.length < TOP_SITE_LIMIT ? (
 								<p className="hue-hint">
