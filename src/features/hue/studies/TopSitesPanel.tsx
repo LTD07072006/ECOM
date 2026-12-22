@@ -183,7 +183,7 @@ export type TopSitesPanelProps = {
 	/** The page's current centres, to say what will be replaced. */
 	currentCenters: { lon: number; lat: number }[];
 	hasFinance: boolean;
-	pdf?: React.ReactNode;
+	pdf?: (label: string) => React.ReactNode;
 	excludedIds?: string[];
 	/** Collapsed state is owned by the page so the maps do not move. */
 	open: boolean;
@@ -781,7 +781,7 @@ export function TopSitesPanel({
 									>
 										{text.apply}
 									</button>
-									{pdf}
+									{pdf?.(text.openPdf)}
 								</div>
 								{confirming ? (
 									<div className="study-compare-top-confirm" role="alertdialog">

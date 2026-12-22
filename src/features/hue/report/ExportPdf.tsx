@@ -144,6 +144,7 @@ export type ExportPdfProps = {
 	top: TopRun | null;
 	locale: "vi" | "en";
 	fromTop?: boolean;
+	openLabel?: string;
 };
 
 export function ExportPdf({
@@ -152,6 +153,7 @@ export function ExportPdf({
 	top,
 	locale,
 	fromTop = false,
+	openLabel,
 }: ExportPdfProps) {
 	const t = copy[locale] as Copy;
 	const dialogId = useId();
@@ -311,7 +313,7 @@ export function ExportPdf({
 				aria-controls={dialogId}
 				onClick={openDialog}
 			>
-				{t.open}
+				{openLabel ?? t.open}
 			</button>
 			<div
 				id={dialogId}

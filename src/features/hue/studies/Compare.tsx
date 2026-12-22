@@ -3300,15 +3300,16 @@ export function Compare({
 				}}
 				currentCenters={sites}
 				hasFinance={hasFinanceDraft}
-				pdf={
+				pdf={(openLabel) => (
 					<ExportPdf
+						openLabel={openLabel}
 						data={data}
 						analysis={analysis}
 						top={topRun}
 						locale={locale}
 						fromTop
 					/>
-				}
+				)}
 				excludedIds={siteInputs.flatMap((site) =>
 					site.anchorId ? [site.anchorId] : [],
 				)}
