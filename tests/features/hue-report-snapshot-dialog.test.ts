@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, mock, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createElement } from "react";
@@ -10,51 +10,8 @@ import type {
 	MatrixCell,
 } from "../../src/features/hue/compare-analysis";
 import type { Data } from "../../src/features/hue/model";
+import type { TopRun, TopSite } from "../../src/features/hue/site-ranking";
 import type { EnrichedSiteResult } from "../../src/features/hue/site-score";
-
-type TopSite = {
-	id: string;
-	source: string;
-	name: string;
-	lon: number;
-	lat: number;
-	wardCode: string;
-	wardName: string;
-	rank: number;
-	result: EnrichedSiteResult;
-};
-type TopRun = {
-	key: string;
-	dataVersion: string;
-	formulaVersion: string;
-	industry: string;
-	radiusKm: number;
-	weights: { demand: number; competition: number; access: number };
-	wardCode: string;
-	wardName: string;
-	valid: number;
-	scored: number;
-	eligible: number;
-	skipped: number;
-	minDistanceM: number;
-	rejected: Record<string, number>;
-	sites: TopSite[];
-};
-
-type MapPin = { lon: number; lat: number; label: string };
-type MapCall = { data: unknown; pins: MapPin[]; radiusKm: number };
-const mapCalls: MapCall[] = [];
-
-mock.module("../../src/features/hue/report/report-map", () => ({
-	buildReportMap: (data: unknown, pins: MapPin[], radiusKm: number) => {
-		mapCalls.push({ data, pins: pins.map((pin) => ({ ...pin })), radiusKm });
-		return {
-			kind: "fake-report-map",
-			pins: pins.map((pin) => ({ ...pin })),
-			radiusKm,
-		};
-	},
-}));
 
 const {
 	buildCompareReportSnapshot,
@@ -300,10 +257,6 @@ function makeTop(overrides: Partial<TopRun> = {}): TopRun {
 	};
 }
 
-beforeEach(() => {
-	mapCalls.length = 0;
-});
-
 describe("buildCompareReportSnapshot", () => {
 	test("keeps config only and scrubs comparison when comparison is omitted", () => {
 		const analysis = makeAnalysis();
@@ -412,20 +365,16 @@ describe("buildCompareReportSnapshot", () => {
 			includeMap: true,
 		});
 
-		expect(mapCalls).toHaveLength(1);
-		expect(mapCalls[0].data).toBe(data);
-		expect(mapCalls[0].radiusKm).toBe(0.5);
-		expect(mapCalls[0].pins.map((pin) => pin.label)).toEqual([
+		expect(snapshot.map?.pins.map((pin) => pin.label)).toEqual([
 			"#1 · A",
 			"#2",
 			"B",
 		]);
-		expect(mapCalls[0].pins[0]).toMatchObject({
+		expect(snapshot.map?.pins[0]).toMatchObject({
 			lon: siteA.coords.lon,
 			lat: siteA.coords.lat,
 		});
-		expect(snapshot.map).toMatchObject({
-			kind: "fake-report-map",
+		expect(snapshot.map?.pins[0]).toMatchObject({
 			radiusKm: 0.5,
 		});
 		expect(Object.isFrozen(snapshot.map)).toBe(true);
@@ -438,7 +387,6 @@ describe("buildCompareReportSnapshot", () => {
 			includeMap: false,
 		});
 		expect(noMap.map).toBeNull();
-		expect(mapCalls).toHaveLength(1);
 	});
 
 	test("detects stale config and never mixes a stale Top 5 with comparison", () => {
@@ -477,7 +425,7 @@ describe("buildCompareReportSnapshot", () => {
 		expect(combined.top).toBeNull();
 		expect(combined.includeComparison).toBe(true);
 		expect(combined.analysis.sites).toHaveLength(2);
-		expect(mapCalls[0].pins.map((pin) => pin.label)).toEqual(["A", "B"]);
+		expect(combined.map?.pins.map((pin) => pin.label)).toEqual(["A", "B"]);
 
 		const topOnly = buildCompareReportSnapshot({
 			data: {} as Data,
@@ -496,8 +444,8 @@ describe("buildCompareReportSnapshot", () => {
 		expect(topOnly.analysis.weightsLabel).toBe("60/20/20");
 		expect(topOnly.analysis.dataVersion).toBe("data-v2");
 		expect(topOnly.analysis.formulaVersion).toBe("hue-site-score.v3");
-		const lastCall = mapCalls.at(-1);
-		expect(lastCall?.radiusKm).toBe(1);
+		const lastCall = topOnly.map;
+		expect(lastCall?.pins[0].radiusKm).toBe(1);
 		expect(lastCall?.pins.map((pin) => pin.label)).toEqual(["#1", "#2"]);
 	});
 

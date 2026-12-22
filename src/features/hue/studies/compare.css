@@ -1432,3 +1432,233 @@
 		break-after: avoid;
 	}
 }
+
+/* ============================================ Top 5 map (spec §2.1) */
+/* The overview map beside the ranking list: one fit for every pin, the same
+   vector geometry the PDF map draws, and a keyboard model shared with the rows. */
+
+.study-top-map {
+	display: grid;
+	gap: 0.5rem;
+	margin: 0;
+	padding: 0.75rem 0.9rem;
+	border: 1px solid var(--lane-rule);
+	border-radius: 0.625rem;
+	background: var(--lane-card, #fff);
+	min-inline-size: 0;
+	max-inline-size: 100%;
+}
+
+.study-top-map-title {
+	margin: 0;
+	font-size: 0.9375rem;
+	font-weight: 700;
+}
+
+.study-top-map-toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.375rem 0.75rem;
+}
+
+.study-top-map-active {
+	color: var(--lane-ink-2);
+	font-size: 0.8125rem;
+	font-weight: 600;
+	min-inline-size: 0;
+	overflow-wrap: anywhere;
+}
+
+/* The canvas keeps its own aspect ratio, so a phone never grows a scroll bar. */
+.study-top-map-canvas {
+	display: block;
+	inline-size: 100%;
+	block-size: auto;
+	max-block-size: min(60dvh, 26rem);
+	border: 1px solid var(--lane-rule);
+	border-radius: 0.45rem;
+	background: #f7fbfd;
+}
+
+.study-top-map-water {
+	fill: #f7fbfd;
+}
+
+.study-top-map-wards polyline {
+	fill: none;
+	stroke: #9fb2bf;
+	stroke-width: 0.5;
+}
+
+.study-top-map-roads polyline {
+	fill: none;
+	stroke: #b9752a;
+	stroke-width: 0.4;
+	stroke-opacity: 0.85;
+}
+
+.study-top-map-ring {
+	fill: none;
+	stroke: #1f8c80;
+	stroke-width: 1;
+	stroke-dasharray: 4 3;
+}
+
+.study-top-map-dot {
+	fill: #174b68;
+	stroke: #fff;
+	stroke-width: 1.2;
+}
+
+.study-top-map-pin.is-active .study-top-map-dot {
+	fill: #b91c1c;
+}
+
+.study-top-map-pin.is-active .study-top-map-ring {
+	stroke: #b91c1c;
+	stroke-width: 1.6;
+}
+
+.study-top-map-label {
+	fill: #123c54;
+	font-size: 0.5rem;
+	font-weight: 700;
+}
+
+.study-top-map-list {
+	display: grid;
+	gap: 0.25rem;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	max-block-size: 16rem;
+	overflow-y: auto;
+}
+
+.study-top-map-list > li {
+	display: flex;
+	align-items: stretch;
+	gap: 0.375rem;
+	min-inline-size: 0;
+}
+
+.study-top-map-row {
+	display: grid;
+	flex: 1 1 auto;
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	align-items: center;
+	gap: 0.25rem 0.5rem;
+	padding: 0.35rem 0.5rem;
+	border: 1px solid transparent;
+	border-radius: 0.4rem;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	text-align: start;
+	cursor: pointer;
+	min-inline-size: 0;
+}
+
+.study-top-map-row:hover {
+	background: #f0f7fa;
+}
+
+.study-top-map-row[aria-pressed="true"] {
+	border-color: #174b68;
+	background: #e8f3f8;
+}
+
+.study-top-map-row:focus-visible,
+.study-top-map-zoom:focus-visible {
+	outline: 2px solid #174b68;
+	outline-offset: 2px;
+}
+
+.study-top-map-rank {
+	display: inline-grid;
+	place-items: center;
+	min-inline-size: 1.5rem;
+	block-size: 1.5rem;
+	border-radius: 999px;
+	background: #174b68;
+	color: #fff;
+	font-size: 0.75rem;
+	font-weight: 700;
+	font-variant-numeric: tabular-nums;
+}
+
+.study-top-map-name {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: 0.8125rem;
+	font-weight: 600;
+}
+
+.study-top-map-ward,
+.study-top-map-score {
+	color: var(--lane-ink-2);
+	font-size: 0.75rem;
+	white-space: nowrap;
+}
+
+.study-top-map-score {
+	grid-column: 2 / -1;
+	font-variant-numeric: tabular-nums;
+}
+
+.study-top-map-zoom {
+	flex: 0 0 auto;
+	padding: 0.25rem 0.5rem;
+	border: 1px solid var(--lane-rule);
+	border-radius: 0.4rem;
+	background: #fff;
+	font-size: 0.75rem;
+	cursor: pointer;
+}
+
+.study-top-map-zoom[aria-pressed="true"] {
+	border-color: #174b68;
+	background: #174b68;
+	color: #fff;
+}
+
+.study-top-map-credit {
+	color: var(--lane-ink-2);
+	font-size: 0.6875rem;
+	line-height: 1.4;
+	overflow-wrap: anywhere;
+}
+
+@media (min-width: 56rem) {
+	.study-top-map-canvas {
+		max-block-size: 24rem;
+	}
+}
+
+@media (max-width: 55.99rem) {
+	.study-top-map {
+		padding: 0.5rem;
+	}
+	.study-top-map-row {
+		grid-template-columns: auto minmax(0, 1fr);
+	}
+	.study-top-map-ward {
+		grid-column: 2;
+	}
+	.study-top-map-list {
+		max-block-size: 12rem;
+	}
+}
+
+@media print {
+	.study-top-map {
+		break-inside: avoid;
+	}
+	.study-top-map-list {
+		max-block-size: none;
+		overflow: visible;
+	}
+}
