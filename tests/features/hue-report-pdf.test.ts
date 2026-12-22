@@ -1,0 +1,859 @@
+import { describe, expect, test } from "bun:test";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { PDFDocument } from "pdf-lib";
+import type {
+	CompareAnalysis,
+	CompareSiteAnalysis,
+} from "../../src/features/hue/compare-analysis";
+import type { ReportSnapshot } from "../../src/features/hue/report/compare-snapshot";
+import {
+	buildReportPdf,
+	type ReportPdfFonts,
+	reportFileName,
+} from "../../src/features/hue/report/export-pdf";
+import {
+	truncateText,
+	wrapText,
+} from "../../src/features/hue/report/pdf-layout";
+import type { TopRun, TopSite } from "../../src/features/hue/site-ranking";
+import type {
+	EnrichedSiteResult,
+	PillarKey,
+} from "../../src/features/hue/site-score";
+
+const fontsDir = join(import.meta.dir, "../../public/fonts");
+const fonts: ReportPdfFonts = {
+	regular: new Uint8Array(
+		readFileSync(join(fontsDir, "BeVietnamPro-Regular.ttf")),
+	),
+	bold: new Uint8Array(readFileSync(join(fontsDir, "BeVietnamPro-Bold.ttf"))),
+};
+
+type ResultOptions = {
+	percentiles?: { demand: number; competition: number; access: number } | null;
+	score?: number | null;
+	scoreRaw?: number | null;
+	reason?: "missing" | "outside" | "sparse" | "radius" | "weights" | null;
+	thinSample?: boolean;
+	matchedPoiCount?: number | null;
+	countedCompetitorCount?: number | null;
+	broadGroupCount?: number | null;
+	totalPois?: number | null;
+	establishments?: number | null;
+	missingAxes?: PillarKey[];
+	multiWard?: boolean;
+	outsideShare?: number;
+	road?: { name: string; meters: number } | null;
+	density?: number | null;
+};
+
+function makeResult(
+	name: string,
+	lon: number,
+	lat: number,
+	options: ResultOptions = {},
+): EnrichedSiteResult {
+	const weights = { demand: 40, competition: 35, access: 25 };
+	const percentiles = options.percentiles ?? null;
+	const explain = (
+		axis: PillarKey,
+		percentile: number | null,
+		weight: number,
+	) => ({
+		axis,
+		label: { vi: axis, en: axis },
+		rawValue: null,
+		unit: "",
+		spatialScope: "",
+		formula: "",
+		sampleSize: 10,
+		referenceSize: 30,
+		referenceUnit: "ward-representative-center-circle",
+		referenceVersion: "486b49f895ada229",
+		formulaVersion: "hue-site-score.v2",
+		percentileRaw: percentile,
+		percentileDisplay: percentile,
+		weight,
+		weightedContributionRaw:
+			percentile === null ? null : (percentile * weight) / 100,
+		weightedContributionDisplay:
+			percentile === null
+				? null
+				: Math.round(((percentile * weight) / 100) * 100) / 100,
+		competitionInverted: axis === "competition",
+		status: percentile === null ? "missing" : "ok",
+		statusReason: null,
+	});
+	const road = options.road;
+	return {
+		pin: { lon, lat, name },
+		ward: "19753",
+		wardName: "Phường Phú Xuân",
+		proxy: 12345.67,
+		proxyRaw: 12345.671,
+		companies: 45,
+		companyPoints: 45,
+		establishments: options.establishments ?? 12,
+		competitors: options.countedCompetitorCount ?? 8,
+		matchedPoiCount: options.matchedPoiCount ?? 14,
+		countedCompetitorCount: options.countedCompetitorCount ?? 8,
+		excludedAnchorIds: [],
+		excludedReason: null,
+		competitorTerm: "competitor",
+		broadGroupId: "food",
+		broadGroupLabel: { vi: "Ăn uống", en: "Food & drink" },
+		broadGroupCount: options.broadGroupCount ?? 31,
+		main: 4,
+		local: 9,
+		nearestMajorRoad: road
+			? {
+					id: "road-1",
+					name: road.name,
+					kind: "residential",
+					meters: road.meters,
+					measurementBasis: "centerline-or-bridge-geometric",
+					note: { vi: "Đo mép tim đường", en: "Measured to centreline" },
+				}
+			: null,
+		percentiles,
+		percentilesRaw: percentiles,
+		score: options.score ?? null,
+		scoreRaw: options.scoreRaw ?? null,
+		reason: options.reason ?? null,
+		missingAxes: options.missingAxes ?? [],
+		axisStates: {
+			demand: percentiles ? "ok" : "missing",
+			competition: percentiles ? "ok" : "missing",
+			access: percentiles?.access === null ? "missing" : "ok",
+		},
+		remediation: null,
+		referenceSize: 30,
+		sampleSize: options.totalPois ?? 120,
+		thinSample: options.thinSample ?? false,
+		wardShares: [],
+		multiWard: options.multiWard ?? false,
+		outsideShare: options.outsideShare ?? 0,
+		residentProxy: {
+			weightedDensityPerKm2: options.density ?? 4123.4,
+		},
+		coverage: {
+			totalPois: options.totalPois ?? 120,
+			matchedIndustryPois: options.matchedPoiCount ?? 14,
+			countedCompetitors: options.countedCompetitorCount ?? 8,
+			broadGroupPois: options.broadGroupCount ?? 31,
+			roadsLoaded: true,
+			poisLoaded: true,
+			companiesLoaded: true,
+			thinSample: options.thinSample ?? false,
+			thinSampleThreshold: 10,
+		},
+		pillarExplain: {
+			demand: explain("demand", percentiles?.demand ?? null, weights.demand),
+			competition: explain(
+				"competition",
+				percentiles?.competition ?? null,
+				weights.competition,
+			),
+			access: explain("access", percentiles?.access ?? null, weights.access),
+		},
+		referenceUnit: "ward-representative-center-circle",
+		referenceVersion: "486b49f895ada229",
+		formulaVersion: "hue-site-score.v2",
+		cacheKey: `cache-${name}`,
+	} as unknown as EnrichedSiteResult;
+}
+
+function makeCompareSite(
+	letter: "A" | "B" | "C",
+	index: number,
+	name: string,
+	lon: number,
+	lat: number,
+	result: EnrichedSiteResult,
+	rank: number | null,
+	options: { tiedLeader?: boolean } = {},
+): CompareSiteAnalysis {
+	return {
+		index,
+		letter,
+		name,
+		coords: { lon, lat },
+		anchorId: null,
+		scoreResult: result,
+		survey: {},
+		rank,
+		isLeader: rank === 1 && !options.tiedLeader,
+		isTiedLeader: options.tiedLeader ?? false,
+		warnings: result.thinSample
+			? [
+					{
+						code: "thin-sample",
+						severity: "warning",
+						message: {
+							vi: "Mẫu mỏng (<10 POI cùng ngành)",
+							en: "Thin sample (<10 same-industry POIs)",
+						},
+					},
+				]
+			: [],
+		cacheKey: `cmp-${letter}`,
+	} as unknown as CompareSiteAnalysis;
+}
+
+function makeAnalysis(
+	overrides: Partial<CompareAnalysis> = {},
+): CompareAnalysis {
+	const base = {
+		industry: "cafe",
+		industryLabel: { vi: "Quán cà phê", en: "Cafés" },
+		competitorTerm: "competitor",
+		competitorTermLabel: {
+			vi: "đối thủ cùng ngành",
+			en: "same-industry competitors",
+		},
+		broadGroupId: "food",
+		broadGroupLabel: { vi: "Ăn uống", en: "Food & drink" },
+		radiusKm: 0.5,
+		weights: { demand: 40, competition: 35, access: 25 },
+		weightsLabel: "40/35/25",
+		weightsValid: true,
+		weightsError: null,
+		roadsLoaded: true,
+		poisLoaded: true,
+		dataVersion: "hue-2026-test",
+		formulaVersion: "hue-site-score.v2",
+		referenceUnit: "ward-representative-center-circle",
+		referenceSize: 30,
+		cacheKeys: [],
+		sites: [] as CompareSiteAnalysis[],
+		verdict: {
+			state: "lead",
+			comparedScope: "city",
+			missingCNote: false,
+			nextSiteSlot: "C",
+			willReplaceC: false,
+			leader: null,
+			runnerUp: null,
+			tiedLeaders: [],
+			margin: null,
+			marginRaw: null,
+			thinSampleSites: [],
+			hasThinSampleCaveat: false,
+			needsRoadsLoad: false,
+			missingAxesBySite: [],
+			rankReversal: null,
+			financeConflict: {
+				status: "missing",
+				locationLeader: null,
+				financeLeader: null,
+				metric: "rentHeadroom",
+				note: {
+					vi: "Chưa có dữ liệu tài chính.",
+					en: "No finance data yet.",
+				},
+			},
+			headline: { vi: "Vị trí dẫn đầu: A", en: "Leader: A" },
+			bullets: {
+				vi: ["Biên độ dẫn đầu 10,2 điểm."],
+				en: ["Leader margin 10.2 points."],
+			},
+		},
+		matrix: {
+			radii: [0.25, 0.5, 0.75, 1],
+			weightPresets: [],
+			rows: [],
+			cells: [],
+			winsBySite: [
+				{ index: 0, letter: "A", name: "Cà phê Chân Cầu", wins: 4, ties: 1 },
+				{ index: 1, letter: "B", name: "Mọt", wins: 1, ties: 1 },
+			],
+			ties: 1,
+			validConfigs: 6,
+			totalConfigs: 8,
+			interpretationNote: {
+				vi: "Chỉ là độ nhạy cấu hình, không phải xác suất thành công.",
+				en: "Configuration sensitivity only, not a probability of success.",
+			},
+			activeRadiusSensitivity: [],
+		},
+		multiRadiusSeries: {
+			radii: [0.25, 0.5, 0.75, 1],
+			referenceSizes: {},
+			sites: [],
+			referenceNote: { vi: "", en: "" },
+		},
+	};
+	return { ...base, ...overrides } as unknown as CompareAnalysis;
+}
+
+function makeTopSite(
+	rank: number,
+	id: string,
+	name: string,
+	lon: number,
+	lat: number,
+	wardCode: string,
+	wardName: string,
+	result: EnrichedSiteResult,
+): TopSite {
+	return {
+		id,
+		source: "osm",
+		name,
+		lon,
+		lat,
+		wardCode,
+		wardName,
+		rank,
+		result,
+	} as unknown as TopSite;
+}
+
+function makeTop(overrides: Partial<TopRun> = {}): TopRun {
+	const base = {
+		key: "top-key",
+		dataVersion: "hue-2026-test",
+		formulaVersion: "hue-site-score.v2",
+		industry: "cafe",
+		radiusKm: 0.5,
+		weights: { demand: 40, competition: 35, access: 25 },
+		wardCode: "",
+		wardName: "",
+		valid: 1750,
+		scored: 1750,
+		eligible: 1738,
+		skipped: 12,
+		minDistanceM: 250,
+		rejected: { unnamed: 1185, outside: 3, duplicate: 7 },
+		sites: [] as TopSite[],
+	};
+	return { ...base, ...overrides } as unknown as TopRun;
+}
+
+function fullAnalysis(): CompareAnalysis {
+	const resultA = makeResult("Cà phê Chân Cầu", 107.5908, 16.4637, {
+		percentiles: { demand: 72.5, competition: 68.4, access: 66.7 },
+		score: 70.07,
+		scoreRaw: 70.07,
+		road: { name: "đường kiệt Trường Tiền", meters: 85 },
+	});
+	const resultB = makeResult("Mọt", 107.5856, 16.4628, {
+		percentiles: { demand: 64.2, competition: 52.1, access: 63.5 },
+		score: 59.87,
+		scoreRaw: 59.87,
+		road: { name: "đường Lê Lợi", meters: 120 },
+	});
+	const resultC = makeResult("Trường Tiền – Thừa Thiên Huế", 107.58, 16.47, {
+		percentiles: { demand: 58.3, competition: 45, access: 49.6 },
+		score: 51.75,
+		scoreRaw: 51.75,
+		road: { name: "đường kiệt", meters: 210 },
+		multiWard: true,
+		outsideShare: 0.02,
+	});
+	const siteA = makeCompareSite(
+		"A",
+		0,
+		"Cà phê Chân Cầu",
+		107.5908,
+		16.4637,
+		resultA,
+		1,
+	);
+	const siteB = makeCompareSite("B", 1, "Mọt", 107.5856, 16.4628, resultB, 2);
+	const siteC = makeCompareSite(
+		"C",
+		2,
+		"Trường Tiền – Thừa Thiên Huế",
+		107.58,
+		16.47,
+		resultC,
+		3,
+	);
+	const analysis = makeAnalysis({
+		sites: [siteA, siteB, siteC],
+		verdict: {
+			...makeAnalysis().verdict,
+			leader: {
+				index: 0,
+				letter: "A",
+				name: "Cà phê Chân Cầu",
+				score: 70.07,
+				scoreRaw: 70.07,
+			},
+			runnerUp: {
+				index: 1,
+				letter: "B",
+				name: "Mọt",
+				score: 59.87,
+				scoreRaw: 59.87,
+			},
+			margin: 10.2,
+			marginRaw: 10.2,
+			headline: {
+				vi: "Vị trí dẫn đầu: A — 70,1/100",
+				en: "Leader: A — 70.1/100",
+			},
+			bullets: {
+				vi: ["Biên độ dẫn đầu 10,2 điểm."],
+				en: ["Leader margin 10.2 points."],
+			},
+		},
+	});
+	return analysis;
+}
+
+function fullTop(): TopRun {
+	const rows = [
+		[
+			1,
+			"poi-1",
+			"Cà phê Chân Cầu",
+			107.5908,
+			16.4637,
+			"19753",
+			"Phường Phú Xuân",
+			70.07,
+		],
+		[2, "poi-2", "Mọt", 107.5856, 16.4628, "19754", "Phường Vỹ Dạ", 59.87],
+		[
+			3,
+			"poi-3",
+			"CàphêRấtDàiKhôngCóKhoảngTrắngĐểKiểmTraNgắtDòngTrongBảngVàPDF",
+			107.58,
+			16.47,
+			"19755",
+			"Phường Thừa Thiên Huế",
+			55.5,
+		],
+		[
+			4,
+			"poi-4",
+			"Trường Tiền",
+			107.578,
+			16.465,
+			"19753",
+			"Phường Phú Xuân",
+			54.2,
+		],
+		[5, "poi-5", "Vỹ Dạ", 107.583, 16.466, "19754", "Phường Vỹ Dạ", 53.1],
+	] as const;
+	const sites = rows.map(([rank, id, name, lon, lat, code, ward, score]) =>
+		makeTopSite(
+			rank,
+			id,
+			name,
+			lon,
+			lat,
+			code,
+			ward,
+			makeResult(name, lon, lat, {
+				percentiles: { demand: 62, competition: 55, access: 51 },
+				score,
+				scoreRaw: score,
+				thinSample: rank === 5,
+				matchedPoiCount: rank === 5 ? 6 : 14,
+				road: { name: "đường kiệt Trường Tiền", meters: 95 },
+			}),
+		),
+	);
+	return makeTop({ sites });
+}
+
+function fullSnapshot(overrides: Partial<ReportSnapshot> = {}): ReportSnapshot {
+	return {
+		title: "Báo cáo khảo sát mặt bằng Huế — Thừa Thiên Huế",
+		createdAt: "2026-12-22T17:30:00.000Z",
+		locale: "vi",
+		analysis: fullAnalysis(),
+		top: fullTop(),
+		map: null,
+		includeComparison: true,
+		includeMethod: true,
+		includeFinance: true,
+		...overrides,
+	} as ReportSnapshot;
+}
+
+const pdftotext = Bun.which("pdftotext");
+const pdftoppm = Bun.which("pdftoppm");
+
+function withTempFile<T>(bytes: Uint8Array, run: (file: string) => T): T {
+	const dir = mkdtempSync(join(tmpdir(), "hue-pdf-"));
+	try {
+		const file = join(dir, "report.pdf");
+		writeFileSync(file, bytes);
+		return run(file);
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+}
+
+function extractText(file: string, page?: number): string {
+	if (!pdftotext) return "";
+	const args = [pdftotext, "-enc", "UTF-8"];
+	if (page !== undefined) args.push("-f", String(page), "-l", String(page));
+	args.push(file, "-");
+	const result = Bun.spawnSync(args, { stdout: "pipe", stderr: "pipe" });
+	if (result.exitCode !== 0) {
+		throw new Error(`pdftotext failed: ${result.stderr.toString()}`);
+	}
+	return result.stdout.toString();
+}
+
+function normalized(text: string): string {
+	return text.replace(/\s+/g, " ").trim();
+}
+
+async function build(snapshot: ReportSnapshot): Promise<Uint8Array> {
+	return buildReportPdf(snapshot, fonts);
+}
+
+describe("PDF report file names and layout helpers", () => {
+	test("uses Vietnam local date, safe industry slug and rounded metres", () => {
+		const snapshot = fullSnapshot({
+			createdAt: "2026-12-22T17:30:00.000Z",
+		});
+		expect(reportFileName(snapshot)).toBe(
+			"Hue-Market-Research_cafe_500m_2026-12-23.pdf",
+		);
+		const nearMidnight = fullSnapshot({
+			createdAt: "2026-12-22T16:59:59.000Z",
+		});
+		expect(reportFileName(nearMidnight)).toBe(
+			"Hue-Market-Research_cafe_500m_2026-12-22.pdf",
+		);
+		const other = fullSnapshot({
+			createdAt: "2026-12-22T17:30:00.000Z",
+			analysis: makeAnalysis({
+				industry: "restaurant",
+				radiusKm: 1,
+				sites: fullAnalysis().sites,
+			}),
+		});
+		expect(reportFileName(other)).toBe(
+			"Hue-Market-Research_restaurant_1000m_2026-12-23.pdf",
+		);
+	});
+
+	test("wraps measured text and never exceeds the column width", () => {
+		const measure = (value: string) => value.length * 5;
+		const lines = wrapText("một hai ba bốn năm sáu bảy", 45, measure);
+		expect(lines.length).toBeGreaterThan(1);
+		for (const line of lines) expect(measure(line)).toBeLessThanOrEqual(45);
+		expect(lines.join(" ")).toContain("một hai");
+		const longToken = "a".repeat(20);
+		const split = wrapText(longToken, 30, measure);
+		expect(split.join("")).toBe(longToken);
+		for (const line of split) expect(measure(line)).toBeLessThanOrEqual(30);
+		expect(truncateText("Báo cáo khảo sát", 40, measure)).toEndWith("...");
+	});
+});
+
+describe("direct Vietnamese PDF report", () => {
+	test("writes real A4 PDF bytes with Vietnamese glyphs, map fallback, sources and pagination", async () => {
+		const snapshot = fullSnapshot();
+		const bytes = await build(snapshot);
+		expect(new TextDecoder().decode(bytes.slice(0, 5))).toBe("%PDF-");
+		expect(bytes.byteLength).toBeGreaterThan(20_000);
+
+		const document = await PDFDocument.load(bytes);
+		const pageCount = document.getPageCount();
+		expect(pageCount).toBeGreaterThanOrEqual(3);
+		expect(pageCount).toBeLessThanOrEqual(6);
+		for (const page of document.getPages()) {
+			expect(page.getWidth()).toBeCloseTo(595.28, 1);
+			expect(page.getHeight()).toBeCloseTo(841.89, 1);
+		}
+
+		if (pdftotext) {
+			withTempFile(bytes, (file) => {
+				const raw = extractText(file);
+				const text = normalized(raw);
+				expect(text).toContain("Huế Market Research");
+				expect(text).toContain(
+					"Báo cáo khảo sát mặt bằng Huế — Thừa Thiên Huế",
+				);
+				expect(text).toContain("Thừa Thiên Huế");
+				expect(text).toContain("Phú Xuân");
+				expect(text).toContain("Vỹ Dạ");
+				expect(text).toContain("Trường Tiền");
+				expect(text).toContain("đường kiệt");
+				expect(text).toContain("km²");
+				expect(text).toContain("₫");
+				expect(text).toContain("70,1");
+				expect(text).toContain("Cà phê Chân Cầu");
+				expect(text).toContain("Thứ tự đề xuất");
+				expect(text).toContain("Sơ đồ vị trí");
+				expect(text).toContain("Be Vietnam Pro · SIL OFL 1.1");
+				expect(text).toContain("CC BY 3.0 IGO");
+				expect(text).toContain("ODbL");
+				expect(text).toContain("Phụ lục phương pháp");
+				expect(text).toContain("Tài chính (₫)");
+				expect(text).not.toContain("NaN");
+				expect(text).not.toContain("undefined");
+				expect(text).not.toContain("[object Object]");
+				// The very long unbroken site name is split by code point but kept whole.
+				expect(text.replace(/\s+/g, "")).toContain("CàphêRấtDàiKhôngCó");
+				expect(text.replace(/\s+/g, "")).toContain("NgắtDòngTrongBảngVàPDF");
+				for (let page = 1; page <= pageCount; page += 1) {
+					const pageText = normalized(extractText(file, page));
+					expect(pageText.length).toBeGreaterThan(40);
+					expect(pageText).toContain(`Trang ${page} / ${pageCount}`);
+				}
+			});
+		}
+
+		if (pdftoppm) {
+			withTempFile(bytes, (file) => {
+				const outDir = mkdtempSync(join(tmpdir(), "hue-pdf-png-"));
+				try {
+					const rendered = Bun.spawnSync(
+						[pdftoppm, "-png", "-r", "40", file, join(outDir, "page")],
+						{ stdout: "pipe", stderr: "pipe" },
+					);
+					expect(rendered.exitCode).toBe(0);
+				} finally {
+					rmSync(outDir, { recursive: true, force: true });
+				}
+			});
+		}
+	});
+
+	test("renders English labels with the same snapshot data", async () => {
+		const snapshot = fullSnapshot({
+			locale: "en",
+			title: "Huế site survey report",
+		});
+		const bytes = await build(snapshot);
+		const document = await PDFDocument.load(bytes);
+		const pageCount = document.getPageCount();
+		expect(pageCount).toBeGreaterThanOrEqual(3);
+		if (!pdftotext) return;
+		withTempFile(bytes, (file) => {
+			const text = normalized(extractText(file));
+			expect(text).toContain("Executive summary");
+			expect(text).toContain("Recommended sites");
+			expect(text).toContain("A/B/C comparison");
+			expect(text).toContain("Conclusion and method");
+			expect(text).toContain("Method appendix");
+			expect(text).toContain("Finance (₫)");
+			expect(text).toContain("Be Vietnam Pro · SIL OFL 1.1");
+			expect(text).toContain("Thừa Thiên Huế");
+			expect(text).toContain(`Page 1 / ${pageCount}`);
+		});
+	});
+});
+
+describe("report flags, ties, limits and finance", () => {
+	test("omits comparison, method and finance when the options are off", async () => {
+		const analysis = makeAnalysis({ sites: [] });
+		const snapshot = fullSnapshot({
+			analysis,
+			includeComparison: false,
+			includeMethod: false,
+			includeFinance: false,
+		});
+		const bytes = await build(snapshot);
+		expect(bytes.byteLength).toBeGreaterThan(5000);
+		if (!pdftotext) return;
+		withTempFile(bytes, (file) => {
+			const text = normalized(extractText(file));
+			expect(text).toContain("Danh sách đề xuất");
+			expect(text).toContain("Sơ đồ vị trí");
+			expect(text).not.toContain("So sánh A/B/C");
+			expect(text).not.toContain("Phụ lục phương pháp");
+			expect(text).not.toContain("Tài chính (₫)");
+			expect(text).not.toContain("₫");
+			expect(text).toContain("Be Vietnam Pro · SIL OFL 1.1");
+		});
+	});
+
+	test("includes finance only when requested and respects comparison off", async () => {
+		const snapshot = fullSnapshot({
+			analysis: makeAnalysis({ sites: [] }),
+			includeComparison: false,
+			includeMethod: false,
+			includeFinance: true,
+		});
+		const bytes = await build(snapshot);
+		if (!pdftotext) return;
+		withTempFile(bytes, (file) => {
+			const text = normalized(extractText(file));
+			// Finance is attached to the comparison context; without sites it is absent.
+			expect(text).not.toContain("Tài chính (₫)");
+		});
+	});
+
+	test("renders ties, missing axes, warnings and user-entered finance without declaring a winner", async () => {
+		const lowA = makeResult("Quán A", 107.58, 16.46, {
+			percentiles: { demand: 50, competition: 50, access: 50 },
+			score: 50,
+			scoreRaw: 50,
+			thinSample: true,
+			matchedPoiCount: 4,
+			missingAxes: ["access"],
+			road: null,
+			density: null,
+		});
+		const lowB = makeResult("Quán B", 107.59, 16.47, {
+			percentiles: { demand: 50, competition: 50, access: 50 },
+			score: 50,
+			scoreRaw: 50,
+			road: { name: "đường kiệt", meters: 150 },
+		});
+		const lowC = makeResult("Quán C", 107.6, 16.48, {
+			percentiles: null,
+			score: null,
+			scoreRaw: null,
+			reason: "missing",
+			road: null,
+		});
+		const siteA = makeCompareSite("A", 0, "Quán A", 107.58, 16.46, lowA, 1, {
+			tiedLeader: true,
+		});
+		const siteB = makeCompareSite("B", 1, "Quán B", 107.59, 16.47, lowB, 1, {
+			tiedLeader: true,
+		});
+		const siteC = makeCompareSite("C", 2, "Quán C", 107.6, 16.48, lowC, null);
+		const analysis = makeAnalysis({
+			sites: [siteA, siteB, siteC],
+			verdict: {
+				...makeAnalysis().verdict,
+				state: "tie",
+				leader: null,
+				tiedLeaders: [
+					{ index: 0, letter: "A", name: "Quán A", score: 50, scoreRaw: 50 },
+					{ index: 1, letter: "B", name: "Quán B", score: 50, scoreRaw: 50 },
+				],
+				hasThinSampleCaveat: true,
+				thinSampleSites: [{ letter: "A", name: "Quán A", matchedPoiCount: 4 }],
+				missingAxesBySite: [
+					{
+						letter: "C",
+						axes: ["access"],
+						remediation: {
+							vi: "Tải lớp đường hoặc chọn điểm khác.",
+							en: "Load roads or pick another site.",
+						},
+					},
+				],
+				financeConflict: {
+					status: "conflict",
+					locationLeader: "A",
+					financeLeader: "B",
+					metric: "rentHeadroom",
+					note: {
+						vi: "Giá thuê dự kiến đảo chiều so với điểm vị trí.",
+						en: "Entered rent reverses the location ranking.",
+					},
+				},
+				headline: { vi: "Đồng hạng: A, B", en: "Tied: A, B" },
+				bullets: {
+					vi: ["Không công bố người thắng khi chưa đủ bằng chứng."],
+					en: ["No winner declared without enough evidence."],
+				},
+			},
+		});
+		const topSites = [
+			makeTopSite(
+				1,
+				"p1",
+				"Quán A",
+				107.58,
+				16.46,
+				"19753",
+				"Phường Phú Xuân",
+				lowA,
+			),
+			makeTopSite(
+				2,
+				"p2",
+				"Quán B",
+				107.59,
+				16.47,
+				"19754",
+				"Phường Vỹ Dạ",
+				lowB,
+			),
+		];
+		const snapshot = fullSnapshot({
+			analysis,
+			top: makeTop({
+				sites: topSites,
+				valid: 12,
+				scored: 12,
+				eligible: 2,
+				skipped: 1,
+				rejected: { unnamed: 10, outside: 2 },
+			}),
+			includeFinance: true,
+		});
+		const bytes = await build(snapshot);
+		expect(bytes.byteLength).toBeGreaterThan(10_000);
+		if (!pdftotext) return;
+		withTempFile(bytes, (file) => {
+			const text = normalized(extractText(file));
+			expect(text).toContain("Đồng hạng trong 1e-6");
+			expect(text).toContain("Không công bố người thắng");
+			expect(text).toContain("Mẫu mỏng");
+			expect(text).toContain("Thiếu trục");
+			expect(text).toContain("Tải lớp đường hoặc chọn điểm khác");
+			expect(text).toContain("Tài chính (₫)");
+			expect(text).toContain("Giá thuê dự kiến đảo chiều");
+			expect(text).toContain("Tiếp cận đường");
+			expect(text).toContain("—");
+			expect(text).not.toContain("Vị trí dẫn đầu:");
+		});
+	});
+
+	test("never declares a leader when the comparison is uncomparable", async () => {
+		const result = makeResult("Quán A", 107.58, 16.46, {
+			percentiles: null,
+			score: null,
+			scoreRaw: null,
+			reason: "missing",
+			missingAxes: ["access"],
+		});
+		const siteA = makeCompareSite(
+			"A",
+			0,
+			"Quán A",
+			107.58,
+			16.46,
+			result,
+			null,
+		);
+		const analysis = makeAnalysis({
+			sites: [siteA],
+			verdict: {
+				...makeAnalysis().verdict,
+				state: "uncomparable",
+				leader: null,
+				missingAxesBySite: [
+					{ letter: "A", axes: ["access"], remediation: null },
+				],
+				headline: { vi: "Chưa đủ dữ liệu để kết luận", en: "Not enough data" },
+				bullets: { vi: [], en: [] },
+			},
+		});
+		const snapshot = fullSnapshot({
+			analysis,
+			top: null,
+			includeComparison: true,
+			includeMethod: true,
+			includeFinance: true,
+		});
+		const bytes = await build(snapshot);
+		if (!pdftotext) return;
+		withTempFile(bytes, (file) => {
+			const text = normalized(extractText(file));
+			expect(text).toContain("Chưa đủ dữ liệu để kết luận");
+			expect(text).toContain("Chưa đủ dữ liệu để đề xuất vị trí");
+			expect(text).not.toContain("Vị trí dẫn đầu:");
+			expect(text).not.toContain("NaN");
+		});
+	});
+});
