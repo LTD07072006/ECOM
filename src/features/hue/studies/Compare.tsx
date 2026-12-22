@@ -114,6 +114,7 @@ import {
 	type DemandSubWeights,
 } from "../site-demand-sensitivity";
 import { precomputedSamples, SITE_REFERENCE_COVERAGE } from "../site-index";
+import type { TopRun } from "../site-ranking";
 import {
 	compareSiteRadii,
 	defaultSiteWeights,
@@ -127,6 +128,7 @@ import {
 import { sensitivityLabel, sensitivityWeights } from "../site-sensitivity";
 import type { WemapMap } from "../wemap-map";
 import "./compare.css";
+import { ExportPdf } from "../report/ExportPdf";
 import {
 	compareFieldworkAction,
 	customStopId,
@@ -135,6 +137,7 @@ import {
 import { formatPointDDCompact, placeDetail } from "./point-readout";
 import { StudyPointReadout } from "./StudyPointReadout";
 import { demoCenters, type StudyProps } from "./study";
+import { TopSitesPanel } from "./TopSitesPanel";
 
 function siteHeading(site: CompareAnalysis["sites"][number]) {
 	return `${site.letter} · ${site.name} · ${formatPointDDCompact(site.coords)}`;
@@ -1720,6 +1723,11 @@ export function Compare({
 	const [excludedAnchors, setExcludedAnchors] = useState<
 		Record<string, boolean>
 	>({});
+	const [topOpen, setTopOpen] = useState(false);
+
+	const [topRun, setTopRun] = useState<TopRun | null>(null);
+	/** Bumped on every A/B/C replacement, so finance drafts remount empty. */
+	const [financeEpoch, setFinanceEpoch] = useState(0);
 
 	const effectiveRadiusKm = localRadiusOverride ?? scope.radiusKm;
 
@@ -2763,6 +2771,23 @@ export function Compare({
 		[],
 	);
 
+	/**
+	 * Top 5 → A/B/C in one update. `addSite` three times would overwrite C and
+	 * keep the old site's finance rows, so this replaces the centres at once,
+	 * clears the rank undo, the anchor exclusions and the finance drafts.
+	 */
+	const applyTopSelection = useCallback((picked: Coordinates[]) => {
+		if (picked.length < 2 || picked.length > maxSites) return;
+		setPreviousSiteC(null);
+		setExcludedAnchors({});
+		setFinanceSummaries(picked.map(() => null));
+		setFinanceEpoch((value) => value + 1);
+		updateRef.current({
+			centers: picked.slice(0, maxSites),
+			finance: undefined,
+		});
+	}, []);
+
 	/* ---------------------------------------------------- desktop map panes */
 
 	const desktopPaneIndices = [leftSiteIndex, rightSiteIndex] as const;
@@ -3247,8 +3272,55 @@ export function Compare({
 				</div>
 			</section>
 
+			<TopSitesPanel
+				data={data}
+				locale={locale}
+				industry={scope.industry}
+				radiusKm={effectiveRadiusKm}
+				weights={weights}
+				scopeWards={scope.wards}
+				walking={catchmentMode === "walking"}
+				onSwitchToRadius={() => setCatchmentMode("radius")}
+				loadRoads={loadRoads}
+				onApply={applyTopSelection}
+				onLocate={(site) => {
+					setActiveTab("overview");
+					for (const camera of camerasRef.current) {
+						camera?.jumpTo({
+							center: [site.lon, site.lat],
+							zoom: camera.getZoom(),
+						});
+					}
+					if (typeof document !== "undefined") {
+						document
+							.getElementById("compare-map-stage")
+							?.scrollIntoView({ behavior: "smooth", block: "start" });
+					}
+				}}
+				currentCenters={sites}
+				hasFinance={financeSummaries.some(Boolean)}
+				pdf={
+					<ExportPdf
+						data={data}
+						analysis={analysis}
+						top={topRun}
+						locale={locale}
+						fromTop
+					/>
+				}
+				excludedIds={siteInputs.flatMap((site) =>
+					site.anchorId ? [site.anchorId] : [],
+				)}
+				open={topOpen}
+				onOpenChange={setTopOpen}
+				onRunResult={setTopRun}
+			/>
+
 			{/* ====================== 3. MAP STAGE (DESKTOP PAIR / MOBILE SINGLE-PANE) ====================== */}
-			<section className="study-compare-stage study-compare-noprint">
+			<section
+				id="compare-map-stage"
+				className="study-compare-stage study-compare-noprint"
+			>
 				{!isMobile && sites.length >= 3 ? (
 					<div
 						className="study-compare-pair-bar"
@@ -4950,6 +5022,7 @@ export function Compare({
 
 				{/* -------- TAB 4: FINANCE (P1.3) & TAB 6: REPORT (always mounted for print/state) -------- */}
 				<CompareFinanceAndReport
+					key={`finance-${financeEpoch}`}
 					thinSampleWarning={thinSampleWarning}
 					ref={financeRef}
 					locale={locale}
@@ -4961,6 +5034,7 @@ export function Compare({
 					pairs={pairs}
 					analysis={analysis}
 					activeTab={activeTab}
+					topRun={topRun}
 					number={number}
 					formatRadius={formatRadius}
 					fill={fill}
@@ -5041,6 +5115,8 @@ function CompareFinanceAndReport({
 	pairs,
 	analysis,
 	activeTab,
+	topRun,
+
 	ref,
 	number,
 	formatRadius,
@@ -5053,6 +5129,8 @@ function CompareFinanceAndReport({
 	pairs: { from: number; to: number }[];
 	analysis: CompareAnalysis;
 	activeTab: CompareTabId;
+	topRun: TopRun | null;
+
 	ref: React.Ref<{ remove: (index: number) => void }>;
 	number: (value: number | null, digits?: number) => string;
 	formatRadius: (radiusKm: number) => string;
@@ -5784,6 +5862,14 @@ function CompareFinanceAndReport({
 						<button type="button" onClick={() => window.print()}>
 							{text.print}
 						</button>
+					</div>
+					<div data-testid="pdf-report-mount">
+						<ExportPdf
+							data={data}
+							analysis={analysis}
+							top={topRun}
+							locale={locale}
+						/>
 					</div>
 					<dl className="study-compare-report-list">
 						<dt>{text.reportVerdict}</dt>
