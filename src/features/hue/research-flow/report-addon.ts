@@ -34,9 +34,17 @@ export type ReportFinanceInput = {
 	breakEvenOrdersPerDay?: number | null;
 };
 
+export type SiteReportFinance = ReportFinanceInput & {
+	label: string;
+	breakEvenOrdersPerMonth: number | null;
+	demand: number | null;
+	surplus: number | null;
+};
 export type ReportAddonInput = {
+	siteFinance?: readonly SiteReportFinance[];
 	locale?: Locale;
 	evidenceSummary?: EvidenceSummary | null;
+	currentCandidates?: DecisionSnapshot["candidates"];
 	beforeSnapshot?: DecisionSnapshot | null;
 	afterSnapshot?: DecisionSnapshot | null;
 	includeFinance?: boolean;
@@ -84,6 +92,7 @@ export type ReportOutcomeSummary = {
 };
 
 export type ResearchReportAddon = {
+	siteFinance?: readonly SiteReportFinance[];
 	locale: Locale;
 	sixQuestions: Readonly<Record<string, string>>;
 	evidenceTable: readonly ReportEvidenceRow[];
@@ -100,6 +109,7 @@ export type ResearchReportAddon = {
 };
 
 type ReportEvidenceRow = {
+	code?: string;
 	siteId: string;
 	group: string;
 	label: string;
@@ -107,6 +117,9 @@ type ReportEvidenceRow = {
 	unit: string;
 	status: string;
 	source: string;
+	sourceDate: string | null;
+	sampleSize: number | null;
+	caveat: string | null;
 };
 
 type ReportCandidateDecision = {
@@ -193,26 +206,38 @@ export function buildResearchReportAddon(
 	const evidenceTable = Object.values(
 		input.evidenceSummary?.sites ?? {},
 	).flatMap((site) =>
-		site.rows.map((row) => ({
-			siteId: site.siteId,
-			group: row.group,
-			label: sanitizePublicText(row.label),
-			value:
-				typeof row.value === "string"
-					? sanitizePublicText(row.value)
-					: row.value,
-			unit: row.unit,
-			status: row.status,
-			source: sanitizePublicText(row.source),
-		})),
+		site.rows
+			.filter(
+				(row) =>
+					input.includeFinance ||
+					(row.code !== "op_capacity" && row.code !== "op_rent"),
+			)
+			.map((row) => ({
+				code: row.code,
+				siteId: site.siteId,
+				group: row.group,
+				label: sanitizePublicText(row.label),
+				value:
+					typeof row.value === "string"
+						? sanitizePublicText(row.value)
+						: row.value,
+				unit: row.unit,
+				status: row.status,
+				source: sanitizePublicText(row.source),
+				sourceDate: row.sourceDate ?? null,
+				sampleSize: row.sampleSize ?? null,
+				caveat: row.caveat ? sanitizePublicText(row.caveat) : null,
+			})),
 	);
 
-	const snapshotCandidates = input.afterSnapshot?.candidates ?? [];
+	const snapshotCandidates =
+		input.currentCandidates ?? input.afterSnapshot?.candidates ?? [];
 	const candidates: ReportCandidateDecision[] = snapshotCandidates.map(
 		(candidate, index) => ({
 			siteId: candidate.siteId,
 			label: candidate.label ? sanitizePublicText(candidate.label) : null,
-			geographicRank: candidate.gisScoreRaw == null ? null : index + 1,
+			geographicRank:
+				candidate.gisScoreRaw == null ? null : (candidate.rank ?? index + 1),
 			scenarioConclusion: sanitizePublicText(candidate.recommendation),
 			nextAction: sanitizePublicText(candidate.nextAction),
 			reasonCodes: Object.freeze([...candidate.reasonCodes]),
@@ -243,7 +268,7 @@ export function buildResearchReportAddon(
 		defer,
 		reject,
 		deferAll: Boolean(
-			input.afterSnapshot?.deferAll ||
+			(!input.currentCandidates && input.afterSnapshot?.deferAll) ||
 				(snapshotCandidates.length > 0 && keep === 0),
 		),
 		sites: Object.freeze(shortlistSites),
@@ -269,7 +294,9 @@ export function buildResearchReportAddon(
 			period: record.period,
 			status: record.status,
 			zeroOrderRecorded: compared.zeroOrderRecorded,
-			comparisons: compared.comparisons,
+			comparisons: input.includeFinance
+				? compared.comparisons
+				: compared.comparisons.filter((item) => item.metric === "orders"),
 			assumptionsToReview: compared.assumptionsToReview,
 		});
 	});
@@ -284,8 +311,8 @@ export function buildResearchReportAddon(
 	const weightVersionNote = latestWeightVersion
 		? sanitizePublicText(
 				locale === "en"
-					? `Version ${latestWeightVersion.versionId}: ${latestWeightVersion.reason}`
-					: `Phiên bản ${latestWeightVersion.versionId}: ${latestWeightVersion.reason}`,
+					? `Version ${latestWeightVersion.versionId}`
+					: `Phiên bản ${latestWeightVersion.versionId}`,
 			)
 		: null;
 
@@ -326,6 +353,7 @@ export function buildResearchReportAddon(
 		weightVersionNote,
 		dataDates: Object.freeze({ ...(input.dataDates ?? {}) }),
 		financeIncluded,
+		siteFinance: financeIncluded ? input.siteFinance : undefined,
 		financeSummary,
 	});
 }

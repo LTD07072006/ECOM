@@ -1,10 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import type {
-	DecisionSnapshot,
-	OutcomeRecord,
-	WeightVersionRecord,
+import {
+	type DecisionSnapshot,
+	freezeSnapshot,
+	type OutcomeRecord,
+	type ShortlistAction,
+	type WeightVersionRecord,
 } from "./decision-log";
 import type { PrimaryObservation } from "./surveys";
 import type { ResearchBrief } from "./types";
@@ -22,6 +24,7 @@ export type ResearchFlowState = {
 	outcomes?: readonly OutcomeRecord[];
 	weightVersions?: readonly WeightVersionRecord[];
 	samplePlan?: Record<string, unknown> | null;
+	shortlistActions?: Record<string, ShortlistAction>;
 };
 
 type StateStorage = Pick<Storage, "getItem" | "setItem"> &
@@ -35,7 +38,23 @@ function isState(value: unknown): value is ResearchFlowState {
 	return (
 		isRecord(value) &&
 		typeof value.scopeKey === "string" &&
-		Array.isArray(value.observations)
+		Array.isArray(value.observations) &&
+		(value.snapshots === undefined ||
+			(Array.isArray(value.snapshots) &&
+				value.snapshots.every(
+					(snapshot) =>
+						isRecord(snapshot) &&
+						typeof snapshot.snapshotId === "string" &&
+						Array.isArray(snapshot.candidates) &&
+						snapshot.candidates.every(
+							(site: unknown) =>
+								isRecord(site) &&
+								typeof site.siteId === "string" &&
+								Array.isArray(site.reasonCodes),
+						),
+				))) &&
+		(value.outcomes === undefined || Array.isArray(value.outcomes)) &&
+		(value.weightVersions === undefined || Array.isArray(value.weightVersions))
 	);
 }
 
@@ -135,11 +154,24 @@ export function loadResearchFlowState(
 	scopeKey?: string,
 	researchId?: string,
 ): ResearchFlowState | null {
-	if (!consent || !storage) return null;
+	return readSession(storage, consent, scopeKey, researchId).state;
+}
+
+function readSession(
+	storage: StateStorage | null | undefined,
+	consent: boolean,
+	scopeKey?: string,
+	researchId?: string,
+) {
+	if (!consent || !storage) return { state: null, storageError: consent };
 	try {
-		return findSession(readArchive(storage) ?? [], scopeKey, researchId);
+		const archive = readArchive(storage);
+		const state = archive && findSession(archive, scopeKey, researchId);
+		if (state?.snapshots)
+			state.snapshots = Object.freeze(state.snapshots.map(freezeSnapshot));
+		return { state, storageError: !archive };
 	} catch {
-		return null;
+		return { state: null, storageError: true };
 	}
 }
 
@@ -200,30 +232,36 @@ function buildDefaultState(
 function openSession(
 	input: UseResearchFlowStateInput,
 	memory: ResearchFlowState[],
+	unsaved: ResearchFlowState[] = [],
 ) {
 	// A fresh default brief carries a random ID on every mount. Only an
 	// explicit input.researchId requests a particular run within this scope.
-	const stored = loadResearchFlowState(
+	const { state: stored, storageError } = readSession(
 		input.storage,
 		input.consent,
 		input.scopeKey,
 		input.researchId,
 	);
+	// A quota failure must not turn a radius round trip into loss of edits.
+	// Keep the local draft until a later write succeeds in this tab.
+	const draft = findSession(unsaved, input.scopeKey, input.researchId);
 	const current =
-		stored ?? findSession(memory, input.scopeKey, input.researchId);
+		draft ?? stored ?? findSession(memory, input.scopeKey, input.researchId);
 	return {
 		consent: input.consent,
 		storage: input.storage,
 		requestedId: input.researchId,
 		memory,
+		unsaved,
 		state: current ?? buildDefaultState(input),
-		dirty: false,
+		dirty: !!draft && input.consent,
+		storageError: storageError || (!!draft && input.consent),
 	};
 }
 
 export function useResearchFlowState(input: UseResearchFlowStateInput) {
 	const [session, setSession] = useState(() => openSession(input, []));
-	const { state, storage, consent, dirty } = session;
+	const { state, storage, consent, dirty, storageError } = session;
 	// Resolve changes before rendering children: a stale card must never
 	// issue a reset callback against the scope we just restored.
 	if (
@@ -234,7 +272,11 @@ export function useResearchFlowState(input: UseResearchFlowStateInput) {
 	) {
 		const memory =
 			storage === input.storage ? withSession(session.memory, state) : [];
-		const next = openSession(input, memory);
+		const next = openSession(
+			input,
+			memory,
+			storage === input.storage ? session.unsaved : [],
+		);
 		// Enabling storage also saves the current in-memory draft if no
 		// matching entry already exists. Never overwrite a restored session.
 		if (input.consent && !consent && next.state === state) next.dirty = true;
@@ -242,7 +284,24 @@ export function useResearchFlowState(input: UseResearchFlowStateInput) {
 	}
 
 	useEffect(() => {
-		if (dirty && consent) saveResearchFlowState(storage, state, true);
+		if (!dirty || !consent) return;
+		const saved = saveResearchFlowState(storage, state, true);
+		setSession((current) =>
+			current.state === state && current.consent === consent
+				? {
+						...current,
+						dirty: false,
+						storageError: !saved,
+						unsaved: saved
+							? current.unsaved.filter(
+									(item) =>
+										item.scopeKey !== state.scopeKey ||
+										item.researchId !== state.researchId,
+								)
+							: withSession(current.unsaved, state),
+					}
+				: current,
+		);
 	}, [dirty, consent, storage, state]);
 
 	const update = useCallback((patch: Partial<ResearchFlowState>) => {
@@ -256,6 +315,7 @@ export function useResearchFlowState(input: UseResearchFlowStateInput) {
 	return {
 		state,
 		update,
+		storageError,
 		consent,
 		researchId:
 			state.researchId ?? state.brief?.researchId ?? defaultResearchId(input),

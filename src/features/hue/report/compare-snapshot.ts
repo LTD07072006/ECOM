@@ -215,6 +215,17 @@ function scrubResearchAddonFinance(
 	if (!keepFinance) {
 		cloned.financeIncluded = false;
 		cloned.financeSummary = null;
+		delete cloned.siteFinance;
+		cloned.evidenceTable = cloned.evidenceTable.filter(
+			(r) => r.code !== "op_rent" && r.code !== "op_capacity",
+		);
+		cloned.outcomeSummary = {
+			...cloned.outcomeSummary,
+			items: cloned.outcomeSummary.items.map((item) => ({
+				...item,
+				comparisons: item.comparisons.filter((m) => m.metric === "orders"),
+			})),
+		};
 	}
 	return cloned;
 }
@@ -224,7 +235,7 @@ function getTopLeader(top: TopRun | null): TopSite | null {
 	return [...top.sites].sort((a, b) => a.rank - b.rank)[0] ?? null;
 }
 
-function buildTopOnlyResearchAddon(
+export function buildTopOnlyResearchAddon(
 	top: TopRun,
 	locale: Locale,
 ): ResearchReportAddon {

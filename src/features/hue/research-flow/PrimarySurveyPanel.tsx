@@ -8,6 +8,7 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { todayVnIsoDate } from "./evidence-selector";
 import {
 	applySurveysImport,
 	type CustomerSurveyRecord,
@@ -77,10 +78,6 @@ const PURPOSE_PRESETS_EN = [
 	"Takeaway",
 ] as const;
 const SERVING_SIZE_PRESETS = ["S", "M", "L", "350ml", "500ml"] as const;
-
-function todayIsoDate(): string {
-	return new Date().toISOString().slice(0, 10);
-}
 
 function makeObservationId(kind: SurveyTab): string {
 	return `${kind}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -154,7 +151,7 @@ export function PrimarySurveyPanel({
 	const [custSourceType, setCustSourceType] =
 		useState<ObservationSourceType>("field");
 	const [custSampling, setCustSampling] = useState("");
-	const [custDate, setCustDate] = useState(todayIsoDate);
+	const [custDate, setCustDate] = useState(todayVnIsoDate);
 	const [custDayType, setCustDayType] = useState<SurveyDayType | "">("weekday");
 	const [custTimeSlot, setCustTimeSlot] = useState<SurveyTimeSlot | "">(
 		"morning",
@@ -176,10 +173,10 @@ export function PrimarySurveyPanel({
 		PriceVerificationMethod | ""
 	>("public_menu");
 	const [priceOutsideMap, setPriceOutsideMap] = useState(false);
-	const [priceDate, setPriceDate] = useState(todayIsoDate);
+	const [priceDate, setPriceDate] = useState(todayVnIsoDate);
 
 	// Traffic form state
-	const [trafficDate, setTrafficDate] = useState(todayIsoDate);
+	const [trafficDate, setTrafficDate] = useState(todayVnIsoDate);
 	const [trafficWindow, setTrafficWindow] = useState("08:00-09:00");
 	const [trafficDuration, setTrafficDuration] = useState("15");
 	const [trafficDirection, setTrafficDirection] = useState("");
@@ -290,7 +287,7 @@ export function PrimarySurveyPanel({
 			id: editingId ?? makeObservationId("customer"),
 			researchId,
 			siteId,
-			observedAt: custDate || todayIsoDate(),
+			observedAt: custDate || todayVnIsoDate(),
 			sourceType: custSourceType,
 			consentSaved: consent,
 			purpose: custPurpose.trim(),
@@ -332,7 +329,7 @@ export function PrimarySurveyPanel({
 			id: editingId ?? makeObservationId("price"),
 			researchId,
 			siteId,
-			observedAt: priceDate || todayIsoDate(),
+			observedAt: priceDate || todayVnIsoDate(),
 			sourceType: priceSourceType,
 			consentSaved: consent,
 			shopName: priceShop.trim(),
@@ -371,7 +368,7 @@ export function PrimarySurveyPanel({
 			id: editingId ?? makeObservationId("traffic"),
 			researchId,
 			siteId,
-			observedAt: trafficDate || todayIsoDate(),
+			observedAt: trafficDate || todayVnIsoDate(),
 			sourceType: "field",
 			consentSaved: consent,
 			timeWindow: trafficWindow.trim(),

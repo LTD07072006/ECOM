@@ -3,7 +3,12 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useLocale } from "@/lib/i18n/provider";
-import { datasetPaths, datasetUrl, subscribeDataset } from "../dataset-loading";
+import {
+	datasetPaths,
+	datasetUrl,
+	hasPublishedDataset,
+	subscribeDataset,
+} from "../dataset-loading";
 import type { Data, Dataset } from "../model";
 import { StudyAI } from "./StudyAI";
 import {
@@ -21,6 +26,7 @@ import {
 	studyTitles,
 } from "./study";
 import "./study.css";
+const ROADS_INTENT_KEY = "hue.study.roads.v1";
 const screens = {
 	atlas: dynamic(() => import("./Atlas").then((m) => m.Atlas)),
 	customers: dynamic(() => import("./Customers").then((m) => m.Customers)),
@@ -56,7 +62,14 @@ export function Study({
 		href: string;
 		onClick?: () => void;
 	} | null>(null);
-	const loadRoads = useCallback(() => setRoads(true), []);
+	const loadRoads = useCallback(() => {
+		try {
+			window.sessionStorage.setItem(ROADS_INTENT_KEY, version);
+		} catch {
+			// Ignore storage errors in restricted browsing contexts.
+		}
+		setRoads(true);
+	}, [version]);
 	const update = useCallback((patch: Partial<StudyScope>) => {
 		if (patch.centers) includeCenters(false);
 		setScope((prev) => (prev ? { ...prev, ...patch } : prev));
@@ -90,6 +103,21 @@ export function Study({
 			for (const file of files) file.release();
 		};
 	}, [version, attempts]);
+	useEffect(() => {
+		let shouldLoad = hasPublishedDataset(
+			"roads",
+			datasetUrl(datasetPaths.roads, version),
+		);
+		if (!shouldLoad) {
+			try {
+				shouldLoad =
+					window.sessionStorage.getItem(ROADS_INTENT_KEY) === version;
+			} catch {
+				shouldLoad = false;
+			}
+		}
+		setRoads(shouldLoad);
+	}, [version]);
 	useEffect(() => {
 		if (!roads) return;
 		let active = true;

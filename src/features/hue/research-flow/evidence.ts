@@ -831,10 +831,10 @@ function buildCompetitorPriceRows(
 		});
 	}
 
-	if (
-		isFiniteNumber(cp?.checkedCompetitorsCount) &&
-		isFiniteNumber(cp?.competitorListTotal)
-	) {
+	if (isFiniteNumber(cp?.checkedCompetitorsCount)) {
+		const listTotal = isFiniteNumber(cp?.competitorListTotal)
+			? (cp.competitorListTotal as number)
+			: null;
 		rows.push({
 			code: "competitors_checked",
 			group: "competitor_price",
@@ -842,22 +842,29 @@ function buildCompetitorPriceRows(
 			label: vi
 				? "Đối thủ đã kiểm tra trên danh sách sẵn có"
 				: "Checked competitors from available list",
-			value: `${formatNumber(cp.checkedCompetitorsCount, locale)} / ${formatNumber(cp.competitorListTotal, locale)}`,
+			value:
+				listTotal !== null
+					? `${formatNumber(cp.checkedCompetitorsCount, locale)} / ${formatNumber(listTotal, locale)}`
+					: formatNumber(cp.checkedCompetitorsCount, locale),
 			unit: vi ? "quán đã rà" : "checked sites",
 			source: vi ? "Đối chiếu thực địa" : "Field verification",
 			sourceDate: null,
 			spatialScope: radiusScope,
 			coverage: {
 				numerator: cp.checkedCompetitorsCount,
-				denominator: cp.competitorListTotal,
+				denominator: listTotal,
 				unit: vi ? "quán" : "sites",
 			},
 			evidenceKind: "observed",
-			sampleSize: cp.competitorListTotal,
+			sampleSize: listTotal,
 			status: cp.checkedCompetitorsCount === 0 ? "zero_recorded" : "ok",
 			caveat: vi
-				? "Không suy tỷ lệ kiểm tra này thành phần trăm bao phủ toàn thị trường."
-				: "Do not extrapolate this checked count as market-wide coverage %.",
+				? listTotal === 0
+					? "Danh sách bản đồ trong vùng đang có 0 mục; không tính tỷ lệ % bao phủ."
+					: "Không suy tỷ lệ kiểm tra này thành phần trăm bao phủ toàn thị trường."
+				: listTotal === 0
+					? "Map list has 0 entries in scope; coverage % is not computed."
+					: "Do not extrapolate this checked count as market-wide coverage %.",
 		});
 	}
 

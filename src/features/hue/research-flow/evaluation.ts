@@ -1,3 +1,4 @@
+import { orderThresholds } from "../compare-finance";
 import type { EvidenceSiteInput } from "./evidence";
 
 export type FeasibilityStatus =
@@ -95,6 +96,8 @@ export type EvaluationInput = {
 	name?: string;
 	gisScoreRaw: number | null;
 	priorityScoreThreshold?: number;
+	demandOrdersPerMonth?: number | null;
+	invalidScenario?: boolean;
 	priceVnd?: number | null;
 	productPriceVnd?: number | null;
 	variableCostPerOrderVnd?: number | null;
@@ -411,15 +414,25 @@ export function evaluateCandidate(input: EvaluationInput): EvaluationResult {
 	const otherFixedCost = firstNumber(input.otherFixedCostVndMonth);
 	// Do NOT silently default explicit missing/null openDaysPerMonth to 30.
 	const openDays =
-		finite(input.openDaysPerMonth) && input.openDaysPerMonth > 0
+		finite(input.openDaysPerMonth) &&
+		Number.isInteger(input.openDaysPerMonth) &&
+		input.openDaysPerMonth > 0 &&
+		input.openDaysPerMonth <= 31
 			? input.openDaysPerMonth
 			: null;
 	const contribution =
 		finite(price) && finite(variableCost) ? price - variableCost : null;
-	const confirmedRent =
-		input.rentConfirmedByUser || input.confirmedByUser
-			? firstNumber(input.confirmedRentVndMonth, input.rentVndMonth)
-			: null;
+	const rentConfirmed = Boolean(
+		input.rentConfirmedByUser || input.confirmedByUser,
+	);
+	const confirmedRent = rentConfirmed
+		? firstNumber(input.confirmedRentVndMonth, input.rentVndMonth)
+		: null;
+	const unconfirmedRentInFixed =
+		finite(fixedCost) &&
+		!rentConfirmed &&
+		input.fixedCostIncludesRent !== false &&
+		!finite(otherFixedCost);
 	let monthlyFixed: number | null = null;
 	if (finite(fixedCost)) {
 		monthlyFixed =
@@ -431,15 +444,24 @@ export function evaluateCandidate(input: EvaluationInput): EvaluationResult {
 	} else if (finite(confirmedRent)) {
 		monthlyFixed = confirmedRent;
 	}
-	const breakEven =
-		finite(contribution) &&
-		contribution > 0 &&
-		finite(monthlyFixed) &&
-		monthlyFixed >= 0 &&
-		finite(openDays) &&
-		openDays > 0
-			? monthlyFixed / contribution / openDays
-			: null;
+	const invalidScenario =
+		input.invalidScenario ||
+		[
+			input.demandOrdersPerMonth,
+			input.maxOrdersPerDay,
+			input.capacityOrdersPerDay,
+			price,
+			variableCost,
+			monthlyFixed,
+		].some((v) => v != null && (!Number.isFinite(v) || v < 0));
+	const thresholds = invalidScenario
+		? null
+		: orderThresholds(monthlyFixed, contribution, openDays);
+	const breakEven = thresholds?.day ?? null;
+	const demandShort =
+		thresholds != null &&
+		input.demandOrdersPerMonth != null &&
+		input.demandOrdersPerMonth < thresholds.month;
 	const capacity = firstNumber(
 		input.maxOrdersPerDay,
 		input.capacityOrdersPerDay,
@@ -481,6 +503,11 @@ export function evaluateCandidate(input: EvaluationInput): EvaluationResult {
 		feasibilityStatus = "unranked_missing_data";
 		reasonCodes.push("missing_required_data");
 		limitingReasons.push("missing_required_data");
+	} else if (invalidScenario) {
+		feasibilityStatus = "undetermined";
+		reasonCodes.push("invalid_scenario");
+		limitingReasons.push("invalid_scenario");
+		missingItems.push("Kiểm tra lại các đầu vào tài chính");
 	} else if (contribution != null && contribution <= 0) {
 		feasibilityStatus = "deferred_constraint";
 		reasonCodes.push("nonpositive_contribution");
@@ -517,6 +544,24 @@ export function evaluateCandidate(input: EvaluationInput): EvaluationResult {
 		limitingReasons.push("capacity");
 		if (shortfall)
 			missingItems.push(`Thiếu ${shortfall} đơn/ngày so với hòa vốn`);
+	} else if (demandShort) {
+		feasibilityStatus = "deferred_constraint";
+	} else if (
+		input.demandOrdersPerMonth !== undefined &&
+		(input.demandOrdersPerMonth === null ||
+			!rentConfirmed ||
+			accessSuitable !== true ||
+			(input.sampleCount ?? 0) < 5 ||
+			Object.values(input.verificationChecks ?? {}).includes("conflict"))
+	) {
+		feasibilityStatus = "priority_survey";
+		reasonCodes.push("operational_evidence_missing");
+		limitingReasons.push("demand_unverified");
+		missingItems.push(
+			input.demandOrdersPerMonth === null
+				? "Chưa đối chiếu nhu cầu cùng kịch bản"
+				: "Cần xác minh mẫu khách, giá thuê, lối vào và các mâu thuẫn",
+		);
 	} else if (
 		gisScore != null &&
 		gisScore >= (input.priorityScoreThreshold ?? 70) &&
@@ -534,8 +579,16 @@ export function evaluateCandidate(input: EvaluationInput): EvaluationResult {
 		feasibilityStatus = "shortlisted";
 		reasonCodes.push("checks_passed");
 	}
+	if (demandShort) {
+		reasonCodes.push("demand_below_break_even");
+		limitingReasons.push("demand");
+		missingItems.push("Nhu cầu dự kiến thấp hơn ngưỡng hòa vốn tháng");
+	}
 	if (accessSuitable === null) {
 		limitingReasons.push("access_unchecked");
+	}
+	if (unconfirmedRentInFixed) {
+		limitingReasons.push("rent_unconfirmed");
 	}
 
 	const verificationChecks: VerificationChecks = {

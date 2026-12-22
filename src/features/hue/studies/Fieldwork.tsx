@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import "./fieldwork.css";
 import { usePrintDetails } from "../../../components/usePrintDetails";
@@ -701,6 +702,14 @@ export function Fieldwork({
 			coordinates: initial,
 		};
 	});
+	const mapPoiIds = useMemo(() => {
+		const ids: string[] = [];
+		for (const feature of data.pois?.features ?? []) {
+			const id = feature.properties?.id;
+			if (typeof id === "string" && id.trim()) ids.push(id.trim());
+		}
+		return ids;
+	}, [data.pois?.features]);
 	const researchSiteId = `${activeAnchor.coordinates.lon.toFixed(6)},${activeAnchor.coordinates.lat.toFixed(6)}`;
 	const samplePlan = useMemo(
 		() => createDefaultSamplePlan([researchSiteId], 5),
@@ -1443,6 +1452,13 @@ export function Fieldwork({
 
 	return (
 		<div className="fieldwork" ref={recordRef}>
+			{flowState.storageError && (
+				<p role="alert">
+					{locale === "vi"
+						? "Chưa lưu được trên thiết bị. Hãy xuất phiếu trước khi rời trang."
+						: "Unable to save locally. Export records before leaving."}
+				</p>
+			)}
 			<PrimarySurveyPanel
 				locale={locale}
 				researchId={flowState.researchId}
@@ -1451,6 +1467,7 @@ export function Fieldwork({
 				records={researchObservations}
 				allSiteRecords={researchObservations}
 				samplePlan={samplePlan}
+				mapPoiIds={mapPoiIds}
 				minSample={5}
 				consent={researchConsent}
 				onChange={(next: PrimaryObservation[]) =>
@@ -1465,11 +1482,11 @@ export function Fieldwork({
 				}
 				onConsentChange={handleResearchConsentChange}
 			/>
-			<a className="rf-fieldwork-return-link" href={returnToCompareHref}>
+			<Link className="rf-fieldwork-return-link" href={returnToCompareHref}>
 				{vi
 					? "← Quay lại Mặt bằng để lưu lần đánh giá tiếp theo"
 					: "← Return to Sites to save next snapshot"}
-			</a>
+			</Link>
 			{compareHandoff && !importPreview && (
 				<div className="fieldwork-gate" role="status">
 					<p>

@@ -133,6 +133,11 @@ export function loadDataset(
 	return result;
 }
 
+/** True when the requested URL is already published in memory for this layer. */
+export function hasPublishedDataset(key: DatasetKey, url: string): boolean {
+	return published.get(key)?.url === url;
+}
+
 export function subscribeDataset(
 	key: DatasetKey,
 	url: string,

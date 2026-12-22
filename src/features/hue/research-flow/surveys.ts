@@ -148,6 +148,7 @@ export type CustomerSurveySegments = {
 	purpose: readonly SegmentEntry[];
 	frequencyBand: readonly SegmentEntry[];
 	spendBand: readonly SegmentEntry[];
+	wtpBand: readonly SegmentEntry[];
 };
 
 export type CustomerSurveySummary = {
@@ -481,7 +482,10 @@ function validateBase(record: PrimaryObservation): string[] {
 
 export function validateObservation(
 	record: PrimaryObservation,
-	options?: { allowLegacyNullDuration?: boolean },
+	options?: {
+		allowLegacyNullDuration?: boolean;
+		allowLegacyEmptyTimeWindow?: boolean;
+	},
 ): { valid: boolean; errors: string[] } {
 	const errors = validateBase(record);
 
@@ -561,6 +565,11 @@ export function validateObservation(
 			errors.push("Invalid verificationMethod.");
 		}
 	} else if (record.kind === "traffic") {
+		if (!isNonEmptyString(record.timeWindow)) {
+			if (!options?.allowLegacyEmptyTimeWindow) {
+				errors.push("Missing timeWindow.");
+			}
+		}
 		if (!isFiniteNonNegative(record.peopleCount)) {
 			errors.push("peopleCount must be a non-negative number.");
 		}
@@ -677,6 +686,7 @@ export function upsertObservation(
 ): UpsertResult {
 	const check = validateObservation(record, {
 		allowLegacyNullDuration: false,
+		allowLegacyEmptyTimeWindow: false,
 	});
 	if (!check.valid) {
 		return {
@@ -835,6 +845,7 @@ export function summarizeCustomerSurvey(
 	const wtps: { value: number; weight: number }[] = [];
 	let willingnessToPayCount = 0;
 
+	const wtpMap = new Map<string, { label: string; count: number }>();
 	const purposeMap = new Map<string, { label: string; count: number }>();
 	const freqBandMap = new Map<string, { label: string; count: number }>();
 	const spendBandMap = new Map<string, { label: string; count: number }>();
@@ -886,6 +897,11 @@ export function summarizeCustomerSurvey(
 		) {
 			wtps.push({ value: row.willingnessToPayVnd, weight });
 			willingnessToPayCount += weight;
+			const band = spendBandLabel(row.willingnessToPayVnd);
+			wtpMap.set(band, {
+				label: band,
+				count: (wtpMap.get(band)?.count ?? 0) + weight,
+			});
 		}
 
 		const trimmedPurpose = row.purpose.trim();
@@ -924,6 +940,11 @@ export function summarizeCustomerSurvey(
 			individualValidCount,
 			freqMissing,
 		),
+		wtpBand: buildSegments(
+			wtpMap,
+			individualValidCount,
+			individualValidCount - willingnessToPayCount,
+		),
 		spendBand: buildSegments(spendBandMap, individualValidCount, spendMissing),
 	};
 
@@ -950,85 +971,81 @@ export function summarizeCustomerSurvey(
 	};
 }
 
-/**
- * Group competitor price observations strictly by normalized
- * (itemName, servingSize, channel) so Size M and Size L never merge.
- * Tracks uniqueShopCount separately from observationCount.
- */
+export function priceGroupKey(row: PriceObservationRecord) {
+	return JSON.stringify([
+		normalizeToken(row.itemName),
+		normalizeToken(row.servingSize),
+		row.channel,
+	]);
+}
+
+// Break same-time ties by ID so reversing the input never changes the result.
+export function newerObservation<
+	T extends Pick<BaseObservation, "observedAt" | "id">,
+>(row: T, prior: T) {
+	const stamp = (raw: string) =>
+		Number.isFinite(Date.parse(raw)) ? Date.parse(raw) : -Infinity;
+	const a = stamp(row.observedAt),
+		b = stamp(prior.observedAt);
+	return a > b || (a === b && row.id > prior.id);
+}
+export function latestShopQuotes(rows: readonly PriceObservationRecord[]) {
+	const latest = new Map<string, PriceObservationRecord>();
+	for (const row of rows) {
+		const key = JSON.stringify([priceGroupKey(row), shopDedupKey(row)]);
+		const prev = latest.get(key);
+		if (!prev || newerObservation(row, prev)) latest.set(key, row);
+	}
+	return [...latest.values()];
+}
+
 export function summarizePriceObservations(
 	records: readonly PrimaryObservation[],
 ): PriceGroupSummary[] {
-	const priceRecords = records.filter(
-		(item): item is PriceObservationRecord => item.kind === "price",
-	);
-	const buckets = new Map<
-		string,
-		{
-			itemName: string;
-			servingSize: string;
-			channel: PurchaseChannel;
-			prices: number[];
-			shopKeys: Set<string>;
-			promoCount: number;
-		}
-	>();
-
-	for (const row of priceRecords) {
-		const groupKey = [
-			normalizeToken(row.itemName),
-			normalizeToken(row.servingSize),
-			row.channel,
-		].join("::");
-		const existing = buckets.get(groupKey);
-		const hasPromo =
-			row.promoPriceVnd !== undefined && row.promoPriceVnd !== null;
-		const sKey = shopDedupKey(row);
-		if (existing) {
-			existing.prices.push(row.regularPriceVnd);
-			existing.shopKeys.add(sKey);
-			if (hasPromo) existing.promoCount += 1;
-		} else {
-			buckets.set(groupKey, {
-				itemName: row.itemName.trim(),
-				servingSize: row.servingSize.trim(),
-				channel: row.channel,
-				prices: [row.regularPriceVnd],
-				shopKeys: new Set([sKey]),
-				promoCount: hasPromo ? 1 : 0,
-			});
-		}
+	const groups = new Map<string, PriceObservationRecord[]>();
+	for (const row of records) {
+		if (row.kind !== "price") continue;
+		const key = priceGroupKey(row);
+		const bucket = groups.get(key);
+		if (bucket) bucket.push(row);
+		else groups.set(key, [row]);
 	}
-
-	return [...buckets.entries()].map(([groupKey, bucket]) => {
-		const sorted = [...bucket.prices].sort((a, b) => a - b);
+	return [...groups.entries()].map(([groupKey, bucket]) => {
+		const latest = latestShopQuotes(bucket);
+		const { itemName, servingSize, channel } = latest[0];
+		const prices = latest
+			.map((row) => row.regularPriceVnd)
+			.sort((a, b) => a - b);
 		return {
 			groupKey,
-			itemName: bucket.itemName,
-			servingSize: bucket.servingSize,
-			channel: bucket.channel,
-			observationCount: sorted.length,
-			uniqueShopCount: bucket.shopKeys.size,
-			medianRegularPriceVnd: computeMedian(sorted) ?? 0,
-			minRegularPriceVnd: sorted[0] ?? 0,
-			maxRegularPriceVnd: sorted[sorted.length - 1] ?? 0,
-			promoCount: bucket.promoCount,
+			itemName: itemName.trim(),
+			servingSize: servingSize.trim(),
+			channel,
+			observationCount: bucket.length,
+			uniqueShopCount: latest.length,
+			medianRegularPriceVnd: computeMedian(prices) ?? 0,
+			minRegularPriceVnd: prices[0],
+			maxRegularPriceVnd: prices[prices.length - 1],
+			promoCount: bucket.filter((row) => row.promoPriceVnd != null).length,
 		};
 	});
 }
 
 /**
- * Returns true ONLY for field-verified price observations (either collected
- * directly in the field or backed by an on-site menu, receipt, or photo board).
- * Unverified public_menu rows return false.
+ * Returns true ONLY for field-verified price observations:
+ * sourceType === "field" AND an explicit field verificationMethod
+ * ("on_site_menu" | "receipt" | "photo_board").
+ * Missing/null/"unknown" verificationMethod and public_menu rows return false.
  */
 export function isFieldVerifiedPriceObservation(
 	row: PriceObservationRecord,
 ): boolean {
+	const method = row.verificationMethod;
 	return (
-		row.sourceType === "field" ||
-		row.verificationMethod === "on_site_menu" ||
-		row.verificationMethod === "receipt" ||
-		row.verificationMethod === "photo_board"
+		row.sourceType === "field" &&
+		(method === "on_site_menu" ||
+			method === "receipt" ||
+			method === "photo_board")
 	);
 }
 
@@ -1204,6 +1221,7 @@ function normalizeLegacyRecord(
 		const allowNull = options?.allowLegacyNullDuration ?? true;
 		const check = validateObservation(candidate, {
 			allowLegacyNullDuration: allowNull,
+			allowLegacyEmptyTimeWindow: allowNull,
 		});
 		if (!check.valid) {
 			const isDurationBad =

@@ -121,6 +121,35 @@ function exactCeilRatio(numerator: number, denominator: number): number {
 	return normalizeZero(Math.ceil(raw - DIVISION_EPS));
 }
 
+/** One threshold rule for site finance, research scenarios and feasibility. */
+export function orderThresholds(
+	fixed: number | null,
+	margin: number | null,
+	days: number | null,
+) {
+	if (
+		fixed == null ||
+		margin == null ||
+		days == null ||
+		!Number.isFinite(fixed) ||
+		fixed < 0 ||
+		!Number.isFinite(margin) ||
+		margin <= 0 ||
+		!Number.isInteger(days) ||
+		days < 1 ||
+		days > maxDaysPerMonth ||
+		!Number.isFinite(margin * days)
+	)
+		return null;
+	const exactMonth = fixed / margin;
+	if (!Number.isFinite(exactMonth)) return null;
+	return {
+		exactMonth,
+		month: exactCeilRatio(fixed, margin),
+		day: exactCeilRatio(fixed, margin * days),
+	};
+}
+
 export function financeReadout(input: CompareFinance): FinanceReadout {
 	const problems = financeProblems(input);
 	if (problems.length) return { input, ...empty, problems, usable: false };
@@ -128,12 +157,13 @@ export function financeReadout(input: CompareFinance): FinanceReadout {
 	const contribution = input.price - input.variableCost;
 	const monthlyFixed =
 		input.rent + input.payroll + input.utilities + input.operations;
-	const breakEvenMonth = monthlyFixed / contribution;
-	const breakEvenPerDay = exactCeilRatio(
-		monthlyFixed,
-		contribution * input.days,
-	);
+	const thresholds = orderThresholds(monthlyFixed, contribution, input.days);
+	if (!thresholds)
+		return { input, ...empty, problems: ["finite"], usable: false };
+	const { exactMonth: breakEvenMonth, day: breakEvenPerDay } = thresholds;
 	const grossMonth = input.orders * input.days * contribution;
+	if (!Number.isFinite(grossMonth))
+		return { input, ...empty, problems: ["finite"], usable: false };
 	const surplusMonth = grossMonth - monthlyFixed;
 	const maxRent =
 		grossMonth - (input.payroll + input.utilities + input.operations);

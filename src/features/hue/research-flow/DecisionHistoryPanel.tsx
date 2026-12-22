@@ -6,11 +6,14 @@ import {
 	createDecisionSnapshot,
 	type DecisionCandidate,
 	type DecisionSnapshot,
+	decisionContentKey,
 	deleteDecisionSnapshot,
 	diffDecisionSnapshots,
+	hasUpdatedEvidence,
 	type OutcomeRecord,
 	type OutcomeStatus,
 	type ShortlistAction,
+	type SnapshotEvidence,
 } from "./decision-log";
 import { formatHistoryNumber, historyLabel } from "./history-display";
 import type { Locale } from "./types";
@@ -28,6 +31,7 @@ export type DecisionHistoryPanelProps = {
 	radiusKm?: number | null;
 	candidates?: readonly DecisionCandidate[];
 	returningFromFieldwork?: boolean;
+	storageError?: boolean;
 	outcomes?: readonly OutcomeRecord[];
 	onAddOutcome?: (record: OutcomeRecord) => void;
 	onShortlistChange?: (siteId: string, action: ShortlistAction) => void;
@@ -41,7 +45,7 @@ function parseNullableNumber(value: string): number | null {
 	const trimmed = value.trim();
 	if (!trimmed) return null;
 	const parsed = Number(trimmed);
-	return Number.isFinite(parsed) ? parsed : null;
+	return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
 }
 
 function formatPct(value: number | null, locale: Locale): string {
@@ -62,6 +66,7 @@ export function DecisionHistoryPanel({
 	radiusKm = null,
 	candidates = [],
 	returningFromFieldwork = false,
+	storageError = false,
 	outcomes = [],
 	onAddOutcome,
 	onShortlistChange,
@@ -73,6 +78,7 @@ export function DecisionHistoryPanel({
 	const en = locale === "en";
 	const [selected, setSelected] = useState<string[]>([]);
 	const [note, setNote] = useState("");
+	const [saveError, setSaveError] = useState<string | null>(null);
 	const [weightReason, setWeightReason] = useState("");
 	const [outcomeSiteId, setOutcomeSiteId] = useState(
 		candidates[0]?.siteId ?? "",
@@ -80,6 +86,7 @@ export function DecisionHistoryPanel({
 	const [outcomePeriod, setOutcomePeriod] = useState("");
 	const [outcomeStatus, setOutcomeStatus] =
 		useState<OutcomeStatus>("not_opened");
+	const [expected, setExpected] = useState<Record<string, string>>({});
 	const [actualOrders, setActualOrders] = useState("");
 	const [actualRevenue, setActualRevenue] = useState("");
 	const [actualRent, setActualRent] = useState("");
@@ -87,13 +94,12 @@ export function DecisionHistoryPanel({
 	const [outcomeSource, setOutcomeSource] = useState("");
 
 	const saveCounterRef = useRef(0);
-	const lastSaveClickRef = useRef<{ key: string; at: number } | null>(null);
+	const latest = snapshots.at(-1);
+	const hasNewEvidence = hasUpdatedEvidence(latest, candidates);
 
 	const chosen = useMemo(
 		() =>
-			selected
-				.map((id) => snapshots.find((snapshot) => snapshot.snapshotId === id))
-				.filter((snapshot): snapshot is DecisionSnapshot => Boolean(snapshot)),
+			snapshots.filter((snapshot) => selected.includes(snapshot.snapshotId)),
 		[selected, snapshots],
 	);
 
@@ -116,35 +122,58 @@ export function DecisionHistoryPanel({
 	}, [candidates]);
 
 	const save = () => {
-		const now = Date.now();
-		const signature = `${researchId}|${scopeKey}|${note}`;
-		if (
-			lastSaveClickRef.current &&
-			lastSaveClickRef.current.key === signature &&
-			now - lastSaveClickRef.current.at < 250
-		) {
+		if (!consent) {
+			setSaveError(
+				en
+					? "Saving history requires enabling local-storage consent first."
+					: "Lưu lịch sử quyết định cần bật đồng ý lưu cục bộ trước.",
+			);
 			return;
 		}
-		saveCounterRef.current += 1;
-		const idempotencyKey = `${researchId}-${now}-${saveCounterRef.current}`;
-		lastSaveClickRef.current = { key: signature, at: now };
-
-		const snapshot = createDecisionSnapshot({
+		const now = Date.now();
+		const content = {
 			researchId,
-			savedAt: new Date(now).toISOString(),
 			scopeKey,
 			datasetVersion,
 			formulaVersion,
 			weights,
 			radiusKm,
 			candidates,
+		};
+		if (
+			latest &&
+			(!note.trim() || note.trim() === latest.newEvidenceNote) &&
+			decisionContentKey(content) === decisionContentKey(latest)
+		) {
+			setSaveError(
+				en
+					? "This evaluation is already in history."
+					: "Đã có lần đánh giá này trong lịch sử.",
+			);
+			return;
+		}
+		saveCounterRef.current += 1;
+		const idempotencyKey = `${researchId}-${now}-${saveCounterRef.current}`;
+
+		const snapshot = createDecisionSnapshot({
+			...content,
+			savedAt: new Date(now).toISOString(),
+			deferAll:
+				candidates.length > 0 && shortlistCounts.defer === candidates.length,
 			newEvidenceNote: note.trim() || null,
 			idempotencyKey,
 			consent,
 		});
 		if (snapshot) {
+			setSaveError(null);
 			onSave?.(snapshot);
 			setNote("");
+		} else {
+			setSaveError(
+				en
+					? "Could not save snapshot because local storage write failed."
+					: "Không thể lưu kết quả do ghi bộ nhớ cục bộ thất bại.",
+			);
 		}
 	};
 
@@ -157,7 +186,8 @@ export function DecisionHistoryPanel({
 
 	const submitOutcome = () => {
 		if (!onAddOutcome || !outcomePeriod.trim()) return;
-		const siteId = outcomeSiteId || candidates[0]?.siteId || "site-unknown";
+		const siteId = outcomeSiteId || candidates[0]?.siteId;
+		if (!siteId || !candidates.some((c) => c.siteId === siteId)) return;
 		const snapshotId = snapshots.at(-1)?.snapshotId ?? "unlinked";
 		const record: OutcomeRecord = {
 			outcomeId: `out-${Date.now()}-${outcomes.length + 1}`,
@@ -166,6 +196,14 @@ export function DecisionHistoryPanel({
 			siteId,
 			period: outcomePeriod.trim(),
 			status: outcomeStatus,
+			...(outcomeStatus === "operating"
+				? {
+						expectedOrders: parseNullableNumber(expected.orders ?? ""),
+						expectedRevenueVnd: parseNullableNumber(expected.revenue ?? ""),
+						expectedRentVnd: parseNullableNumber(expected.rent ?? ""),
+						expectedCostVnd: parseNullableNumber(expected.cost ?? ""),
+					}
+				: {}),
 			actualOrders:
 				outcomeStatus === "operating"
 					? parseNullableNumber(actualOrders)
@@ -183,6 +221,7 @@ export function DecisionHistoryPanel({
 		};
 		onAddOutcome(record);
 		setOutcomePeriod("");
+		setExpected({});
 		setActualOrders("");
 		setActualRevenue("");
 		setActualRent("");
@@ -206,11 +245,29 @@ export function DecisionHistoryPanel({
 				</button>
 			</div>
 
-			{returningFromFieldwork && (
-				<div className="rf-history-banner" role="status">
+			{storageError && consent ? (
+				<p className="rf-history-warning" role="alert">
 					{en
-						? "New fieldwork data available — save the next evaluation without overwriting previous snapshots."
-						: "Có dữ liệu thực địa mới — lưu lần đánh giá tiếp theo mà không ghi đè bản trước."}
+						? "Could not read or update device storage. Check free space and the saved version. Keep this tab open to retain unsaved changes."
+						: "Không đọc hoặc ghi được bộ nhớ thiết bị. Kiểm tra dung lượng và phiên bản dữ liệu. Giữ tab này mở để không mất thay đổi chưa lưu."}
+				</p>
+			) : (
+				saveError && (
+					<p className="rf-history-warning" role="status">
+						{saveError}
+					</p>
+				)
+			)}
+
+			{hasNewEvidence && (
+				<div className="rf-history-banner" role="status">
+					{returningFromFieldwork
+						? en
+							? "New fieldwork data available — save the next evaluation without overwriting previous snapshots."
+							: "Có dữ liệu thực địa mới — lưu lần đánh giá tiếp theo mà không ghi đè bản trước."
+						: en
+							? "Evidence has changed. Save a new evaluation to compare it with the last one."
+							: "Bằng chứng đã thay đổi. Lưu lần đánh giá tiếp theo để so sánh với bản trước."}
 				</div>
 			)}
 
@@ -321,6 +378,9 @@ export function DecisionHistoryPanel({
 									)
 								) {
 									onDelete?.(snapshot.snapshotId);
+									setSelected((ids) =>
+										ids.filter((id) => id !== snapshot.snapshotId),
+									);
 									deleteDecisionSnapshot(snapshot.snapshotId, consent);
 								}
 							}}
@@ -388,12 +448,17 @@ export function DecisionHistoryPanel({
 
 					{onAddOutcome && (
 						<div className="rf-outcome-form">
-							<input
-								value={outcomeSiteId}
-								onChange={(event) => setOutcomeSiteId(event.target.value)}
-								placeholder={en ? "Site ID" : "Mã địa điểm"}
+							<select
+								value={outcomeSiteId || candidates[0]?.siteId || ""}
+								onChange={(e) => setOutcomeSiteId(e.target.value)}
 								aria-label={en ? "Outcome site ID" : "Mã địa điểm kết quả"}
-							/>
+							>
+								{candidates.map((c) => (
+									<option key={c.siteId} value={c.siteId}>
+										{c.label ?? c.siteId}
+									</option>
+								))}
+							</select>
 							<input
 								value={outcomePeriod}
 								onChange={(event) => setOutcomePeriod(event.target.value)}
@@ -419,6 +484,31 @@ export function DecisionHistoryPanel({
 							</select>
 							{outcomeStatus === "operating" && (
 								<>
+									<fieldset>
+										<legend>
+											{en
+												? "Expected totals for the same site and period only. Leave unknowns blank."
+												: "Dự kiến cùng điểm và cùng kỳ theo dõi. Để trống nếu chưa biết."}
+										</legend>
+										{[
+											["orders", en ? "Orders" : "Số đơn"],
+											["revenue", en ? "Revenue (VND)" : "Doanh thu (đ)"],
+											["rent", en ? "Rent (VND)" : "Giá thuê (đ)"],
+											["cost", en ? "Cost (VND)" : "Chi phí (đ)"],
+										].map(([key, label]) => (
+											<label key={key}>
+												{label}
+												<input
+													type="number"
+													min={0}
+													value={expected[key] ?? ""}
+													onChange={(e) =>
+														setExpected({ ...expected, [key]: e.target.value })
+													}
+												/>
+											</label>
+										))}
+									</fieldset>
 									<input
 										value={actualOrders}
 										onChange={(event) => setActualOrders(event.target.value)}
@@ -468,7 +558,18 @@ export function DecisionHistoryPanel({
 	);
 }
 
-function HistoryDiff({
+function trafficText(evidence: SnapshotEvidence | undefined, locale: Locale) {
+	const en = locale === "en";
+	if (!evidence) return "—";
+	const { people, minutes, perHour } = evidence.traffic;
+	if (people === null) return en ? "Not measured" : "Chưa đo";
+	const count = `${formatHistoryNumber(people, locale)} ${en ? "people" : "lượt"}`;
+	if (minutes === null || minutes <= 0 || perHour === null)
+		return `${count} (${en ? "unknown duration" : "chưa rõ thời lượng"})`;
+	return `${count}/${formatHistoryNumber(minutes, locale)} ${en ? "min" : "phút"} (${formatHistoryNumber(perHour, locale)} ${en ? "people/hour" : "lượt/giờ"})`;
+}
+
+export function HistoryDiff({
 	before,
 	after,
 	locale,
@@ -479,21 +580,51 @@ function HistoryDiff({
 }) {
 	const en = locale === "en";
 	const diff = diffDecisionSnapshots(before, after);
+	const changed =
+		diff.changedSiteIds.length > 0 ||
+		diff.scopeChanged ||
+		diff.weightsChanged ||
+		diff.datasetChanged ||
+		diff.formulaChanged;
+	const legacy = diff.siteDiffs.some((row) => row.legacyEvidence);
 	return (
 		<div className="rf-history-diff">
 			<h3>{en ? "Before → After" : "Trước → Sau"}</h3>
 			{diff.comparabilityWarning && (
-				<p className="rf-history-warning">{diff.comparabilityWarning}</p>
+				<p className="rf-history-warning">
+					{en
+						? "The scope, dataset or formula changed. The results are not directly comparable."
+						: diff.comparabilityWarning}
+				</p>
+			)}
+			{legacy && (
+				<p className="rf-history-warning">
+					{en
+						? "Older snapshots lack the evidence needed for comparison."
+						: "Phiên cũ chưa lưu đủ căn cứ để so sánh"}
+				</p>
 			)}
 			<p>
 				{en ? "Scope changed:" : "Phạm vi thay đổi:"}{" "}
 				{diff.scopeChanged ? (en ? "Yes" : "Có") : en ? "No" : "Không"} ·{" "}
 				{en ? "Weights changed:" : "Trọng số thay đổi:"}{" "}
 				{diff.weightsChanged ? (en ? "Yes" : "Có") : en ? "No" : "Không"}
+				{diff.datasetChanged &&
+					` · ${en ? "Dataset" : "Dữ liệu"}: ${before.datasetVersion} → ${after.datasetVersion}`}
+				{diff.formulaChanged &&
+					` · ${en ? "Formula" : "Công thức"}: ${before.formulaVersion} → ${after.formulaVersion}`}
 			</p>
-			{diff.recommendationUnchanged && diff.unchangedReason && (
-				<p className="rf-history-unchanged">{diff.unchangedReason}</p>
-			)}
+			{diff.recommendationUnchanged &&
+				diff.unchangedReason &&
+				(!legacy || changed) && (
+					<p className="rf-history-unchanged">
+						{en
+							? changed
+								? "Inputs or evidence changed without changing the recommendation."
+								: "No changes between evaluations."
+							: diff.unchangedReason}
+					</p>
+				)}
 			{diff.siteDiffs.length > 0 && (
 				<table className="rf-diff-table">
 					<thead>
@@ -507,47 +638,116 @@ function HistoryDiff({
 						</tr>
 					</thead>
 					<tbody>
-						{diff.siteDiffs.map((row) => (
-							<tr key={row.siteId}>
-								<td>{row.label ?? row.siteId}</td>
-								<td>
-									{formatHistoryNumber(row.gisScoreBefore, locale)} →{" "}
-									{formatHistoryNumber(row.gisScoreAfter, locale)}
-								</td>
-								<td>
-									{historyLabel(row.feasibilityBefore, locale)} →{" "}
-									{historyLabel(row.feasibilityAfter, locale)}
-								</td>
-								<td>
-									{historyLabel(row.shortlistBefore, locale)} →{" "}
-									{historyLabel(row.shortlistAfter, locale)}
-								</td>
-								<td>
-									{row.evidenceChanged
-										? en
-											? "Updated"
-											: "Đã cập nhật"
-										: en
-											? "Same"
-											: "Giữ nguyên"}
-								</td>
-								<td>
-									{row.recommendationChanged
-										? en
-											? "Changed"
-											: "Đổi khuyến nghị"
-										: en
-											? "Unchanged"
-											: "Chưa đổi"}
-								</td>
-							</tr>
-						))}
+						{diff.siteDiffs.map((row) => {
+							const previous = before.candidates.find(
+								(candidate) => candidate.siteId === row.siteId,
+							);
+							const next = after.candidates.find(
+								(candidate) => candidate.siteId === row.siteId,
+							);
+							const a = previous?.evidence;
+							const b = next?.evidence;
+							return (
+								<tr key={row.siteId} data-site-id={row.siteId}>
+									<td>
+										{row.label ?? row.siteId}
+										{row.change === "added" &&
+											(en ? " · Added" : " · Mới thêm")}
+										{row.change === "removed" &&
+											(en ? " · Removed" : " · Đã bỏ")}
+									</td>
+									<td>
+										{formatHistoryNumber(row.gisScoreBefore, locale)} →{" "}
+										{formatHistoryNumber(row.gisScoreAfter, locale)}
+										{(previous?.rank != null || next?.rank != null) && (
+											<div>
+												{en ? "Rank" : "Hạng"}: {previous?.rank ?? "—"} →{" "}
+												{next?.rank ?? "—"}
+											</div>
+										)}
+									</td>
+									<td>
+										{historyLabel(row.feasibilityBefore, locale)} →{" "}
+										{historyLabel(row.feasibilityAfter, locale)}
+										{row.inputsChanged && (
+											<div>{en ? "Scenario changed" : "Kịch bản thay đổi"}</div>
+										)}
+									</td>
+									<td>
+										{historyLabel(row.shortlistBefore, locale)} →{" "}
+										{historyLabel(row.shortlistAfter, locale)}
+									</td>
+									<td>
+										{row.legacyEvidence || !a || !b
+											? "—"
+											: row.evidenceChanged
+												? en
+													? "Updated"
+													: "Đã cập nhật"
+												: en
+													? "Same"
+													: "Giữ nguyên"}
+										{a && b && (
+											<>
+												<div>
+													{en ? "Valid responses" : "Phiếu hợp lệ"}: {a.valid} →{" "}
+													{b.valid}
+												</div>
+												<div>
+													{en ? "Traffic" : "Lưu lượng"}:{" "}
+													{trafficText(a, locale)} → {trafficText(b, locale)}
+												</div>
+												<div>
+													{en ? "Counts" : "Lần đếm"}: {a.traffic.count} →{" "}
+													{b.traffic.count}
+												</div>
+												<div>
+													{en ? "Shops" : "Quán đã kiểm tra"}: {a.checkedShops}{" "}
+													→ {b.checkedShops}
+												</div>
+												<div>
+													{en ? "Matching quotes" : "Báo giá cùng quy cách"}:{" "}
+													{a.matchingQuotes} → {b.matchingQuotes}
+												</div>
+												<div>
+													{en ? "Conflicts" : "Mâu thuẫn"}: {a.conflicts ?? "—"}{" "}
+													→ {b.conflicts ?? "—"}
+												</div>
+											</>
+										)}
+									</td>
+									<td>
+										{row.recommendationChanged
+											? en
+												? "Changed"
+												: "Đổi khuyến nghị"
+											: en
+												? "Unchanged"
+												: "Chưa đổi"}
+										{next && (
+											<div>
+												{en ? "Next step" : "Tiếp theo"}: {next.nextAction}
+											</div>
+										)}
+										{next?.reconsiderCondition && (
+											<div>
+												{en ? "Reassess when" : "Xem lại khi"}:{" "}
+												{next.reconsiderCondition}
+											</div>
+										)}
+									</td>
+								</tr>
+							);
+						})}
 					</tbody>
 				</table>
 			)}
 			<p>
 				{en ? "Changed sites:" : "Địa điểm thay đổi:"}{" "}
-				{diff.changedSiteIds.join(", ") || (en ? "None" : "Không có")}
+				{diff.siteDiffs
+					.filter((row) => diff.changedSiteIds.includes(row.siteId))
+					.map((row) => row.label ?? row.siteId)
+					.join(", ") || (en ? "None" : "Không có")}
 			</p>
 		</div>
 	);

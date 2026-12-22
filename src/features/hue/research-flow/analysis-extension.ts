@@ -1,3 +1,4 @@
+import { orderThresholds } from "../compare-finance";
 import type { MatrixCell, SiteLetter } from "../compare-analysis";
 import type { Locale } from "./types";
 
@@ -345,7 +346,11 @@ export function computeTamSamSom(input: TamSamSomInput): TamSamSomResult {
 			reason: "invalid_order_capacity",
 			field: "maxOrdersPerDay",
 		};
-	if (!isCount(openDaysPerMonth) || openDaysPerMonth > 31)
+	if (
+		!isCount(openDaysPerMonth) ||
+		openDaysPerMonth < 1 ||
+		openDaysPerMonth > 31
+	)
 		return {
 			status: "invalid_assumptions",
 			reason: "invalid_open_days",
@@ -354,7 +359,11 @@ export function computeTamSamSom(input: TamSamSomInput): TamSamSomResult {
 
 	const tamVnd = totalTargetCustomers * monthlyFrequency * avgTicketVnd;
 	const samVnd = serviceableTargetCustomers * monthlyFrequency * avgTicketVnd;
-	const shareLimitedVnd = samVnd * expectedShareRatio;
+	const shareLimitedVnd =
+		serviceableTargetCustomers *
+		monthlyFrequency *
+		expectedShareRatio *
+		avgTicketVnd;
 	const capacityVnd = maxOrdersPerDay * openDaysPerMonth * avgTicketVnd;
 	const somVnd = Math.min(shareLimitedVnd, capacityVnd);
 	if (![tamVnd, samVnd, somVnd, capacityVnd].every(Number.isFinite))
@@ -430,6 +439,10 @@ export type MarketAndBreakEvenResult =
 			capacityMeetsBreakEven: boolean;
 			demandMeetsBreakEven: boolean;
 			netMonthlySurplusVnd: number;
+			sellableOrdersPerMonth: number;
+			safetyMarginRatio: number | null;
+			maxRentVnd: number | null;
+			breakEvenPriceVnd: number | null;
 			commerciallyFeasible: boolean;
 			capacityWarning: string | null;
 			demandWarning: string | null;
@@ -450,7 +463,23 @@ function resolveTotalFixedCost(input: MarketAndBreakEvenInput): {
 	const hasRent = rent != null;
 	const hasOther = other != null;
 
+	if (hasRent && (!Number.isFinite(rent) || rent < 0))
+		return {
+			total: null,
+			includesRent: false,
+			invalidField: "rentVndMonth",
+			rentNote: null,
+		};
+	if (hasOther && (!Number.isFinite(other) || other < 0))
+		return {
+			total: null,
+			includesRent: false,
+			invalidField: "otherFixedCostVndMonth",
+			rentNote: null,
+		};
 	if (hasCombined) {
+		if (input.fixedCostIncludesRent === false && !hasRent)
+			return { total: null, includesRent: false, rentNote: null };
 		if (!Number.isFinite(combined) || combined < 0) {
 			return {
 				total: null,
@@ -460,14 +489,6 @@ function resolveTotalFixedCost(input: MarketAndBreakEvenInput): {
 			};
 		}
 		if (input.fixedCostIncludesRent === false && hasRent) {
-			if (!Number.isFinite(rent) || rent < 0) {
-				return {
-					total: null,
-					includesRent: false,
-					invalidField: "rentVndMonth",
-					rentNote: null,
-				};
-			}
 			return {
 				total: combined + rent,
 				includesRent: true,
@@ -483,36 +504,13 @@ function resolveTotalFixedCost(input: MarketAndBreakEvenInput): {
 		};
 	}
 
-	if (!hasRent && !hasOther) {
+	if (!hasRent || !hasOther)
 		return { total: null, includesRent: false, rentNote: null };
-	}
-	if (hasRent && (!Number.isFinite(rent) || rent < 0)) {
-		return {
-			total: null,
-			includesRent: false,
-			invalidField: "rentVndMonth",
-			rentNote: null,
-		};
-	}
-	if (hasOther && (!Number.isFinite(other) || other < 0)) {
-		return {
-			total: null,
-			includesRent: false,
-			invalidField: "otherFixedCostVndMonth",
-			rentNote: null,
-		};
-	}
-	const rentAmount = rent ?? 0;
-	const otherAmount = other ?? 0;
 	return {
-		total: rentAmount + otherAmount,
-		includesRent: hasRent,
+		total: rent + other,
+		includesRent: true,
 		rentNote:
-			hasRent && hasOther
-				? "Tổng chi phí cố định = tiền thuê + chi phí cố định khác (không cộng trùng)."
-				: hasRent
-					? "Tổng chi phí cố định đang chỉ gồm tiền thuê."
-					: "Chưa nhập tiền thuê trong chi phí cố định.",
+			"Tổng chi phí cố định = tiền thuê + chi phí cố định khác (không cộng trùng).",
 	};
 }
 
@@ -601,8 +599,51 @@ export function computeMarketAndBreakEven(
 			: demandOrdersPerMonth < capacityOrdersPerMonth
 				? "share"
 				: "both";
-	const breakEvenOrdersPerMonth = totalFixedCostVnd / contributionPerOrderVnd;
-	const breakEvenOrdersPerDay = breakEvenOrdersPerMonth / openDaysPerMonth;
+	const thresholds = orderThresholds(
+		totalFixedCostVnd,
+		contributionPerOrderVnd,
+		openDaysPerMonth,
+	);
+	if (!thresholds)
+		return { status: "invalid_assumptions", reason: "nonfinite_result" };
+	const { month: breakEvenOrdersPerMonth, day: breakEvenOrdersPerDay } =
+		thresholds;
+	const sellableOrdersPerMonth = Math.min(
+		demandOrdersPerMonth,
+		capacityOrdersPerMonth,
+	);
+	const nonRent =
+		input.fixedCostIncludesRent === false && input.fixedCostVnd != null
+			? input.fixedCostVnd
+			: input.rentVndMonth != null
+				? totalFixedCostVnd - input.rentVndMonth
+				: (input.otherFixedCostVndMonth ?? null);
+	if (nonRent != null && (nonRent < 0 || nonRent > totalFixedCostVnd))
+		return {
+			status: "invalid_assumptions",
+			reason: "nonnegative_finite_required",
+			field: "rentVndMonth",
+		};
+	const maxRentVnd =
+		nonRent == null
+			? null
+			: sellableOrdersPerMonth * contributionPerOrderVnd - nonRent;
+	const safetyMarginRatio =
+		sellableOrdersPerMonth > 0
+			? (sellableOrdersPerMonth - thresholds.exactMonth) /
+				sellableOrdersPerMonth
+			: null;
+	const breakEvenPriceVnd =
+		sellableOrdersPerMonth > 0
+			? input.variableCostPerOrderVnd +
+				totalFixedCostVnd / sellableOrdersPerMonth
+			: null;
+	if (
+		[safetyMarginRatio, breakEvenPriceVnd, maxRentVnd].some(
+			(v) => v != null && !Number.isFinite(v),
+		)
+	)
+		return { status: "invalid_assumptions", reason: "nonfinite_result" };
 	const demandShortfallOrdersPerMonth = Math.max(
 		0,
 		breakEvenOrdersPerMonth - demandOrdersPerMonth,
@@ -611,9 +652,7 @@ export function computeMarketAndBreakEven(
 		capacityOrdersPerMonth >= breakEvenOrdersPerMonth;
 	const demandMeetsBreakEven = demandOrdersPerMonth >= breakEvenOrdersPerMonth;
 	const netMonthlySurplusVnd =
-		Math.min(demandOrdersPerMonth, capacityOrdersPerMonth) *
-			contributionPerOrderVnd -
-		totalFixedCostVnd;
+		sellableOrdersPerMonth * contributionPerOrderVnd - totalFixedCostVnd;
 	const commerciallyFeasible = capacityMeetsBreakEven && demandMeetsBreakEven;
 
 	const capacityWarning = capacityMeetsBreakEven
@@ -621,7 +660,7 @@ export function computeMarketAndBreakEven(
 		: "Trần công suất tháng thấp hơn điểm hòa vốn.";
 	const demandWarning = demandMeetsBreakEven
 		? null
-		: "Nhu cầu dự kiến (SOM) thấp hơn điểm hòa vốn.";
+		: "Nhu cầu dự kiến theo thị phần thấp hơn điểm hòa vốn.";
 
 	return {
 		status: "ok",
@@ -643,6 +682,10 @@ export function computeMarketAndBreakEven(
 		capacityMeetsBreakEven,
 		demandMeetsBreakEven,
 		netMonthlySurplusVnd,
+		sellableOrdersPerMonth,
+		safetyMarginRatio,
+		breakEvenPriceVnd,
+		maxRentVnd,
 		commerciallyFeasible,
 		capacityWarning,
 		demandWarning,

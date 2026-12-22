@@ -6,6 +6,7 @@ import type {
 	EvidenceRow,
 	EvidenceSiteSummary,
 } from "./evidence";
+import { resolveSiteScenario } from "./scenario";
 import type { Locale, ResearchBrief } from "./types";
 import "./research-flow.css";
 
@@ -82,6 +83,7 @@ export type ExecutiveSummary = {
 };
 
 export type ExecutiveSummaryInput = {
+	publicReport?: boolean;
 	locale: Locale;
 	brief?: ResearchBrief | null;
 	siteEvidence?: EvidenceSiteSummary | null;
@@ -172,9 +174,10 @@ function questionTitles(locale: Locale): Record<SixQuestionKey, string> {
 			};
 }
 
-function resolveDeferBothReason(
+export function resolveDeferBothReason(
 	siteEvaluations: readonly EvaluationResult[] | undefined,
 	locale: Locale,
+	hideAmounts = false,
 ): { isDeferBoth: boolean; headline: string; detail: string } | null {
 	if (!siteEvaluations || siteEvaluations.length === 0) return null;
 	const allDeferred = siteEvaluations.every(
@@ -187,11 +190,49 @@ function resolveDeferBothReason(
 	const allCapacity = siteEvaluations.every(
 		(ev) => ev.feasibilityStatus === "deferred_capacity",
 	);
+	if (
+		siteEvaluations.length !== 2 ||
+		siteEvaluations.some((e) =>
+			e.reasonCodes.includes("demand_below_break_even"),
+		)
+	) {
+		const reasons = siteEvaluations
+			.map((e) => {
+				const demand = e.reasonCodes.includes("demand_below_break_even");
+				const capacity = e.reasonCodes.includes("capacity_below_break_even");
+				const reason = [
+					demand ? (vi ? "thiếu nhu cầu" : "insufficient demand") : null,
+					capacity ? (vi ? "thiếu công suất" : "insufficient capacity") : null,
+				]
+					.filter(Boolean)
+					.join(", ");
+				return (e.label ?? e.siteId) + " · " + (reason || e.statusLabel);
+			})
+			.join("; ");
+		return {
+			isDeferBoth: true,
+			headline:
+				(vi
+					? siteEvaluations.length === 2
+						? "Hoãn cả hai"
+						: "Tạm hoãn"
+					: "Defer") +
+				(vi ? " theo kịch bản. " : " under this scenario. ") +
+				reasons,
+			detail: vi
+				? "Chỉ khảo sát để xác minh trước khi xem xét lại."
+				: "Verify in the field before reconsidering.",
+		};
+	}
 	if (allCapacity) {
 		const first = siteEvaluations[0];
 		const cap = first.capacityOrdersPerDay;
 		const be = first.breakEvenOrdersPerDay;
 		const capBeNumbers =
+			!hideAmounts &&
+			siteEvaluations.every(
+				(e) => e.capacityOrdersPerDay === cap && e.breakEvenOrdersPerDay === be,
+			) &&
 			typeof cap === "number" &&
 			Number.isFinite(cap) &&
 			typeof be === "number" &&
@@ -237,8 +278,18 @@ export function buildSixQuestions(
 	const titles = questionTitles(locale);
 	const siteId = siteEvidence?.siteId ?? "";
 	const siteName = formatSiteName(siteEvidence);
-	const deferBoth = resolveDeferBothReason(siteEvaluations, locale);
+	const deferBoth = resolveDeferBothReason(
+		siteEvaluations,
+		locale,
+		input.publicReport,
+	);
 
+	const constrained = siteEvaluations?.find(
+		(e) =>
+			e.siteId === siteId &&
+			(e.feasibilityStatus === "deferred_capacity" ||
+				e.feasibilityStatus === "deferred_constraint"),
+	);
 	// 1. Where first & why (separates GIS rank from feasibility; never rent-ready from GIS alone)
 	const stabilityRow = findRow(siteEvidence, "op_matrix_stability");
 	const hasRequiredLayers = siteEvidence
@@ -261,68 +312,85 @@ export function buildSixQuestions(
 						}
 					: undefined,
 			}
-		: !siteEvidence
+		: constrained
 			? {
 					key: "where_first",
 					number: 1,
 					question: titles.where_first,
-					answer:
-						comparisonIncluded === false && topLeaderName
-							? vi
-								? `Top 5 #1 (${topLeaderName}) chỉ là sàng lọc GIS, chưa đủ điều kiện chốt thuê mặt bằng.`
-								: `Top 5 #1 (${topLeaderName}) is GIS screening only, not ready to sign a lease.`
-							: vi
-								? "Chưa chọn điểm đặt mốc để ưu tiên khảo sát. Điểm GIS chưa đủ để kết luận nên thuê."
-								: "No pin selected for survey prioritization. GIS scores alone never confirm lease readiness.",
-					status: "missing",
-					targetTab: "compare",
+					answer: vi
+						? `${siteName}: tạm hoãn theo kịch bản. Chỉ khảo sát để xác minh ràng buộc trước khi xem xét lại.`
+						: `${siteName}: defer under this scenario. Survey to verify constraints before reconsidering.`,
+					status: "blocked",
+					targetTab: "fieldwork",
 				}
-			: !hasRequiredLayers
+			: !siteEvidence
 				? {
 						key: "where_first",
 						number: 1,
 						question: titles.where_first,
-						answer: vi
-							? `${siteName}: chưa đủ lớp dữ liệu bắt buộc để xếp hạng hoặc chọn đi khảo sát trước.`
-							: `${siteName}: missing required map layers to rank or prioritize fieldwork.`,
-						detail: siteEvidence.topLimitation,
-						status: "blocked",
+						answer:
+							comparisonIncluded === false && topLeaderName
+								? vi
+									? `Top 5 #1 (${topLeaderName}) chỉ là sàng lọc GIS, chưa đủ điều kiện chốt thuê mặt bằng.`
+									: `Top 5 #1 (${topLeaderName}) is GIS screening only, not ready to sign a lease.`
+								: vi
+									? "Chưa chọn điểm đặt mốc để ưu tiên khảo sát. Điểm GIS chưa đủ để kết luận nên thuê."
+									: "No pin selected for survey prioritization. GIS scores alone never confirm lease readiness.",
+						status: "missing",
 						targetTab: "compare",
-						evidenceRef: {
-							siteId,
-							group: "site_operations",
-							code: "op_matrix_stability",
-						},
 					}
-				: {
-						key: "where_first",
-						number: 1,
-						question: titles.where_first,
-						answer: vi
-							? `Ưu tiên khảo sát thực địa ${siteName} trước — chỉ là sàng lọc GIS, chưa đủ điều kiện chốt thuê mặt bằng.`
-							: `Prioritize fieldwork at ${siteName} first — GIS screening only, not ready to sign a lease.`,
-						detail:
-							typeof stabilityRow?.value === "string"
-								? stabilityRow.value
-								: siteEvidence.headline,
-						status: "partial",
-						targetTab: "compare",
-						evidenceRef: {
-							siteId,
-							group: "site_operations",
-							code: "op_matrix_stability",
-						},
-					};
+				: !hasRequiredLayers
+					? {
+							key: "where_first",
+							number: 1,
+							question: titles.where_first,
+							answer: vi
+								? `${siteName}: chưa đủ lớp dữ liệu bắt buộc để xếp hạng hoặc chọn đi khảo sát trước.`
+								: `${siteName}: missing required map layers to rank or prioritize fieldwork.`,
+							detail: siteEvidence.topLimitation,
+							status: "blocked",
+							targetTab: "compare",
+							evidenceRef: {
+								siteId,
+								group: "site_operations",
+								code: "op_matrix_stability",
+							},
+						}
+					: {
+							key: "where_first",
+							number: 1,
+							question: titles.where_first,
+							answer: vi
+								? `Ưu tiên khảo sát thực địa ${siteName} trước — chỉ là sàng lọc GIS, chưa đủ điều kiện chốt thuê mặt bằng.`
+								: `Prioritize fieldwork at ${siteName} first — GIS screening only, not ready to sign a lease.`,
+							detail:
+								typeof stabilityRow?.value === "string"
+									? stabilityRow.value
+									: siteEvidence.headline,
+							status: "partial",
+							targetTab: "compare",
+							evidenceRef: {
+								siteId,
+								group: "site_operations",
+								code: "op_matrix_stability",
+							},
+						};
 
 	// 2. Who serves (hypothesis vs surveyed segment + sample count)
 	const hypothesis = brief?.targetCustomer.description.trim() || null;
 	const custRow = findRow(siteEvidence, "cust_purpose");
-	const surveyedSegment =
+	const isCustThinSample = custRow?.status === "thin_sample";
+	const rawCustValue =
 		typeof custRow?.value === "string" && custRow.value.trim().length > 0
 			? custRow.value.trim()
 			: null;
+	const surveyedSegment =
+		!isCustThinSample && custRow?.status === "ok" ? rawCustValue : null;
 	const custSample =
 		typeof custRow?.sampleSize === "number" ? custRow.sampleSize : null;
+	const thinProgress = isCustThinSample
+		? (rawCustValue ?? (custSample !== null ? `n=${custSample}` : null))
+		: null;
 	const whoParts: string[] = [];
 	if (hypothesis) {
 		whoParts.push(
@@ -341,6 +409,12 @@ export function buildSixQuestions(
 				? `Đã khảo sát: ${surveyedSegment}${custSample !== null ? ` (n=${custSample})` : ""}.`
 				: `Surveyed: ${surveyedSegment}${custSample !== null ? ` (n=${custSample})` : ""}.`,
 		);
+	} else if (isCustThinSample) {
+		whoParts.push(
+			vi
+				? `Mẫu mỏng${thinProgress ? ` (${thinProgress})` : ""} — cần thu thập thêm phản hồi hợp lệ.`
+				: `Thin sample${thinProgress ? ` (${thinProgress})` : ""} — collect more valid responses.`,
+		);
 	} else {
 		whoParts.push(
 			vi
@@ -353,7 +427,11 @@ export function buildSixQuestions(
 		number: 2,
 		question: titles.who_serves,
 		answer: whoParts.join(" "),
-		status: surveyedSegment ? "ok" : hypothesis ? "partial" : "missing",
+		status: surveyedSegment
+			? "ok"
+			: isCustThinSample || hypothesis
+				? "partial"
+				: "missing",
 		targetTab: "customers",
 		evidenceRef: siteEvidence
 			? { siteId, group: "customer", code: "cust_purpose" }
@@ -367,6 +445,7 @@ export function buildSixQuestions(
 		brief?.productSpec.channel.trim(),
 	].filter(Boolean);
 	const expectedPrice = brief?.productSpec.expectedPriceVnd ?? null;
+	const applied = siteId && brief ? resolveSiteScenario(brief, siteId) : null;
 	const obsPriceRow = findRow(siteEvidence, "price_observed");
 	const obsPrice =
 		typeof obsPriceRow?.value === "number" ? obsPriceRow.value : null;
@@ -379,6 +458,21 @@ export function buildSixQuestions(
 			vi
 				? `Dự kiến: ${formatNumber(expectedPrice, locale)} ₫`
 				: `Expected: ${formatNumber(expectedPrice, locale)} VND`,
+		);
+	}
+	if (!input.publicReport && applied && applied.priceSource !== "expected") {
+		priceParts.push(
+			(applied.priceSource === "override"
+				? vi
+					? "Giá riêng tại điểm"
+					: "Site override"
+				: vi
+					? "Giá quan sát được chọn"
+					: "Selected observed price") +
+				" · " +
+				(applied.effectivePriceVnd == null
+					? "—"
+					: formatNumber(applied.effectivePriceVnd, locale) + " ₫"),
 		);
 	}
 	if (observedPriceRangeVnd) {
@@ -491,7 +585,13 @@ export function buildSixQuestions(
 	const capacityRow = findRow(siteEvidence, "op_capacity");
 	const risks: string[] = [];
 	if (siteEvidence && !siteEvidence.canDeclareLeader) {
-		risks.push(siteEvidence.topLimitation);
+		risks.push(
+			input.publicReport
+				? vi
+					? "Cần kiểm tra các lớp dữ liệu và ràng buộc vận hành trước khi kết luận."
+					: "Check map layers and operating constraints before deciding."
+				: siteEvidence.topLimitation,
+		);
 	}
 	if (sameIndRow?.status === "thin_sample") {
 		risks.push(
@@ -500,7 +600,13 @@ export function buildSixQuestions(
 				: "Thin competitor sample: 1 site difference can flip rank.",
 		);
 	}
-	if (!surveyedSegment) {
+	if (isCustThinSample) {
+		risks.push(
+			vi
+				? `Khảo sát khách hàng mới ở mức mẫu mỏng${thinProgress ? ` (${thinProgress})` : ""}, chưa đủ đại diện.`
+				: `Customer survey is a thin sample${thinProgress ? ` (${thinProgress})` : ""}, not yet representative.`,
+		);
+	} else if (!surveyedSegment) {
 		risks.push(
 			vi
 				? "Chưa có khảo sát khách hàng thực tế tại mốc."
@@ -569,7 +675,21 @@ export function buildSixQuestions(
 			siteId,
 		});
 	}
-	if (!surveyedSegment) {
+	if (isCustThinSample) {
+		triggers.push({
+			metric: vi ? "Khảo sát khách hàng hợp lệ" : "Valid customer responses",
+			threshold: vi
+				? `Bổ sung thêm phản hồi (hiện ${thinProgress ?? "mẫu mỏng"})`
+				: `Add more responses (currently ${thinProgress ?? "thin sample"})`,
+			nextAction: vi
+				? "Thu thập thêm khảo sát khách hàng ẩn danh để đạt ngưỡng mẫu tối thiểu."
+				: "Collect additional anonymous customer responses to reach minimum sample.",
+			targetTab: "customers",
+			evidenceCode: "cust_purpose",
+			evidenceGroup: "customer",
+			siteId: siteId || undefined,
+		});
+	} else if (!surveyedSegment) {
 		triggers.push({
 			metric: vi ? "Khảo sát khách hàng hợp lệ" : "Valid customer responses",
 			threshold: vi ? "Đạt ngưỡng mẫu tối thiểu" : "Meet minimum sample count",

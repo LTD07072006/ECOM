@@ -51,7 +51,6 @@ import {
 } from "./customers-analysis";
 import "./customers.css";
 import {
-	buildEvidenceSummary,
 	createDefaultSamplePlan,
 	EvidenceDrawer,
 	filterObservationsByScope,
@@ -59,8 +58,7 @@ import {
 	type PrimaryObservation,
 	PrimarySurveyPanel,
 	saveResearchConsent,
-	summarizeCheckedCompetitors,
-	summarizeCustomerSurvey,
+	selectResearchEvidenceSummary,
 	useResearchFlowState,
 } from "../research-flow";
 import { buildScopeKey } from "../research-flow/brief";
@@ -159,10 +157,10 @@ const copy = {
 			"Chưa có tâm nên chưa có giả thuyết. Đặt hai tâm để so hai vòng cùng bán kính.",
 		questionsHeading: "Câu hỏi cho khách và chủ quán",
 		questionsNote:
-			"Đây là câu hỏi để hỏi người, không phải số liệu. Câu trả lời chỉ nhập khi bạn gửi yêu cầu hỗ trợ.",
+			"Đây là câu hỏi để hỏi người, không phải số liệu. Bạn có thể ghi chép cục bộ ngay trong ngăn khảo sát thực địa ở đầu trang (cần bật đồng ý lưu cục bộ), hoặc dùng nút Yêu cầu hỗ trợ ở đầu trang nếu cần gửi yêu cầu.",
 		writeHeading: "Ghi khảo sát",
 		writeNote:
-			"Trang này không gửi dữ liệu và không có biểu mẫu riêng. Dùng nút Yêu cầu hỗ trợ ở đầu trang để gửi câu trả lời khảo sát.",
+			"Trang này có ngăn khảo sát thực địa lưu cục bộ (cần bật đồng ý lưu trên thiết bị, không tự gửi đi). Nút Yêu cầu hỗ trợ ở đầu trang là luồng riêng dùng để gửi yêu cầu hỗ trợ.",
 		samplesHeading: "Tổng hợp khảo sát trên thiết bị",
 		samplesLoading: "Đang đọc dữ liệu khảo sát lưu trên thiết bị…",
 		samplesConsent:
@@ -304,10 +302,10 @@ const copy = {
 			"No centre yet, so no hypothesis. Set two centres to compare two circles at one radius.",
 		questionsHeading: "Questions for customers and owners",
 		questionsNote:
-			"These are questions to ask people, not figures. Answers are entered when you send a support request.",
+			"These are questions to ask people, not figures. You can record notes locally in the consent-gated survey drawer at the top of this page, or use the Support Request button in the header to send a separate support request.",
 		writeHeading: "Write a survey",
 		writeNote:
-			"This page sends nothing and has no form of its own. Use the support request button in the header to send survey answers.",
+			"This page includes a local, consent-gated primary survey drawer that saves only on this device and sends nothing automatically. It is separate from the Support Request button in the header.",
 		samplesHeading: "On-device survey aggregate",
 		samplesLoading: "Reading the survey data stored on this device…",
 		samplesConsent:
@@ -585,16 +583,8 @@ export function Customers({
 	);
 	const activeCensus = censuses[activeIndex] ?? null;
 	const researchEvidence = useMemo(() => {
-		const customerSummary = summarizeCustomerSurvey(
-			activeSiteObservations,
-			customerSampleMinimum,
-		);
-		const checked = summarizeCheckedCompetitors(
-			activeSiteObservations,
-			mapPoiIds,
-		);
 		const hasPoiLayer = Boolean(data.pois);
-		return buildEvidenceSummary({
+		return selectResearchEvidenceSummary({
 			locale,
 			scope: {
 				industry: scope.industry,
@@ -613,6 +603,9 @@ export function Customers({
 							slotLabel: centerName(activeIndex),
 							name: `Tâm ${centerName(activeIndex)}`,
 							scopeKey: researchScopeKey,
+							observations: activeSiteObservations,
+							minSample: customerSampleMinimum,
+							mapPoiIds: hasPoiLayer ? mapPoiIds : undefined,
 							territory: {
 								layersLoaded: {
 									wards: Boolean(data.wards),
@@ -620,13 +613,6 @@ export function Customers({
 									companies: Boolean(data.companies),
 								},
 								datasetDate: data.version ?? null,
-							},
-							customer: {
-								observed: customerSummary.status === "ready",
-								validResponses: customerSummary.individualValidCount,
-								topPurpose: customerSummary.topPurpose,
-								weeklyFrequency: customerSummary.medianFrequency,
-								recentSpendVnd: customerSummary.medianSpendVnd,
 							},
 							competitorPrice: {
 								customersFourGroupPoiCount: hasPoiLayer
@@ -636,15 +622,10 @@ export function Customers({
 									? (activeCensus?.counts.industry ?? null)
 									: null,
 								thinSample: activeCensus?.sparse ?? false,
-								checkedCompetitorsCount:
-									checked.totalUniqueCheckedShops > 0
-										? checked.totalUniqueCheckedShops
-										: null,
 								competitorListTotal:
 									hasPoiLayer && activeCensus
 										? activeCensus.counts.industry
 										: null,
-								discoveredOutsideMapCount: checked.discoveredOutsideMapCount,
 							},
 						},
 					]
@@ -751,6 +732,13 @@ export function Customers({
 						siteEvidence={researchEvidence.sites[researchSiteId] ?? null}
 						locale={locale}
 					/>
+					{flowState.storageError && (
+						<p role="alert">
+							{locale === "vi"
+								? "Chưa lưu được trên thiết bị. Hãy xuất phiếu trước khi rời trang."
+								: "Unable to save locally. Export records before leaving."}
+						</p>
+					)}
 					<PrimarySurveyPanel
 						locale={locale}
 						researchId={flowState.researchId}

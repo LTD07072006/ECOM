@@ -131,7 +131,6 @@ import type { WemapMap } from "../wemap-map";
 import "./compare.css";
 import { ExportPdf } from "../report/ExportPdf";
 import {
-	buildEvidenceSummary,
 	buildExecutiveSummary,
 	buildResearchReportAddon,
 	buildScopeKey,
@@ -153,19 +152,21 @@ import {
 	type ResearchBrief,
 	ResearchBriefCard,
 	type ResearchScope,
-	resolveEffectiveFixedCostVnd,
+	selectObservationMetrics,
+	selectResearchEvidenceSummary,
+	selectSiteEvaluationInput,
 	type ShortlistAction,
 	type SummaryEvidenceRef,
 	saveResearchConsent,
-	summarizeCheckedCompetitors,
-	summarizeCustomerSurvey,
-	summarizePriceObservations,
 	useResearchFlowState,
 	VerificationPanel,
 	type WeightVersionRecord,
 } from "../research-flow";
-import type { EvidenceSiteInput } from "../research-flow/evidence";
-import { scenarioPrice } from "../research-flow/scenario";
+import { resolveSiteScenario } from "../research-flow/scenario";
+import { resolveDeferBothReason } from "../research-flow/ExecutiveSummaryCard";
+import { buildTopOnlyResearchAddon } from "../report/compare-snapshot";
+import { snapshotEvidence } from "../research-flow/decision-log";
+import { SiteMarkets } from "../research-flow/SiteMarkets";
 import type { PrimaryObservation } from "../research-flow/surveys";
 import { allSources, sourceBucket } from "./customers-analysis";
 import {
@@ -1751,9 +1752,7 @@ export function Compare({
 		flowState.state.outcomes ?? [];
 	const weightVersions: readonly WeightVersionRecord[] =
 		flowState.state.weightVersions ?? [];
-	const [shortlistActions, setShortlistActions] = useState<
-		Record<string, ShortlistAction>
-	>({});
+	const shortlistActions = flowState.state.shortlistActions;
 	const [returningFromFieldwork, setReturningFromFieldwork] = useState(false);
 	const [focusedEvidenceDrawer, setFocusedEvidenceDrawer] = useState<{
 		siteId: string;
@@ -1824,13 +1823,14 @@ export function Compare({
 
 	const financeRef = useRef<{ remove: (index: number) => void }>(null);
 	const [financeSummaries, setFinanceSummaries] = useState<
-		(CompareSiteFinanceSummary | null)[]
+		((CompareSiteFinanceSummary & { input: CompareFinance }) | null)[]
 	>(() =>
 		scope.centers.slice(0, maxSites).map((_, idx) => {
 			const input = scope.finance?.[idx];
 			if (!input) return null;
 			const ro = financeReadout(input);
 			return {
+				input: ro.input,
 				usable: ro.usable,
 				surplusMonth: ro.surplusMonth,
 				rentHeadroom: ro.rentHeadroom,
@@ -2154,16 +2154,22 @@ export function Compare({
 				customersFourGroupPoiCount: number | null;
 				checkedCompetitorsCount: number | null;
 				discoveredOutsideMapCount: number;
+				metrics: ReturnType<typeof selectObservationMetrics>;
 			}
 		>();
+		const hasPoiLayer = analysis.poisLoaded && Boolean(data.pois);
 		for (const site of analysis.sites) {
 			const siteId = `${site.coords.lon.toFixed(6)},${site.coords.lat.toFixed(6)}`;
 			const observations = filterObservationsByScope(scopedObservations, {
 				siteId,
 			});
-			const checked = summarizeCheckedCompetitors(observations, mapPoiIds);
+			const metrics = selectObservationMetrics(observations, {
+				minSample: 5,
+				mapPoiIds: hasPoiLayer ? mapPoiIds : undefined,
+				productSpec: researchBrief.productSpec,
+			});
 			let fourGroupCount: number | null = null;
-			if (analysis.poisLoaded && data.pois) {
+			if (hasPoiLayer && data.pois) {
 				const seen = new Set<string>();
 				let unnamedCount = 0;
 				for (const feature of data.pois.features) {
@@ -2183,12 +2189,10 @@ export function Compare({
 				fourGroupCount = seen.size + unnamedCount;
 			}
 			map.set(siteId, {
+				metrics,
 				customersFourGroupPoiCount: fourGroupCount,
-				checkedCompetitorsCount:
-					checked.totalUniqueCheckedShops > 0
-						? checked.totalUniqueCheckedShops
-						: null,
-				discoveredOutsideMapCount: checked.discoveredOutsideMapCount,
+				checkedCompetitorsCount: metrics.checkedCompetitorsCount,
+				discoveredOutsideMapCount: metrics.discoveredOutsideMapCount,
 			});
 		}
 		return map;
@@ -2198,65 +2202,165 @@ export function Compare({
 		data.pois,
 		effectiveRadiusKm,
 		mapPoiIds,
+		researchBrief.productSpec,
 		scope.industry,
 		scopedObservations,
 	]);
-	const sharedFinancials = useMemo(() => {
-		const c = researchBrief.constraints;
-		const effectivePriceVnd = scenarioPrice(researchBrief.productSpec);
-		const effectiveFixedCostVnd = resolveEffectiveFixedCostVnd(c);
-		const contributionPerOrderVnd =
-			effectivePriceVnd != null && c.variableCostPerOrderVnd != null
-				? effectivePriceVnd - c.variableCostPerOrderVnd
-				: null;
-		const breakEvenOrdersPerDay =
-			contributionPerOrderVnd != null &&
-			contributionPerOrderVnd > 0 &&
-			effectiveFixedCostVnd != null &&
-			effectiveFixedCostVnd >= 0 &&
-			c.openDaysPerMonth != null &&
-			c.openDaysPerMonth > 0
-				? effectiveFixedCostVnd / contributionPerOrderVnd / c.openDaysPerMonth
-				: null;
-		return {
-			effectivePriceVnd,
-			effectiveFixedCostVnd,
-			contributionPerOrderVnd,
-			breakEvenOrdersPerDay,
-		};
-	}, [researchBrief.constraints, researchBrief.productSpec]);
+	const scenarioSites = useMemo(
+		() =>
+			analysis.sites.map((site) => {
+				const siteId =
+					site.coords.lon.toFixed(6) + "," + site.coords.lat.toFixed(6);
+				return {
+					siteId,
+					label: site.letter,
+					legacy: financeSummaries[site.index]?.input ?? null,
+					site,
+					metrics: siteCompetitorStats.get(siteId)?.metrics,
+				};
+			}),
+		[analysis.sites, financeSummaries, siteCompetitorStats],
+	);
+	const leaderId = (
+		scenarioSites.find((row) => row.site.isLeader) ?? scenarioSites[0]
+	)?.siteId;
+	const sharedFinancials = resolveSiteScenario(researchBrief, leaderId ?? "");
+	const primaryMetrics = leaderId
+		? siteCompetitorStats.get(leaderId)?.metrics
+		: undefined;
 	const compareEvidenceSummary = useMemo(() => {
-		const evidenceSites: EvidenceSiteInput[] = analysis.sites.map((site) => {
+		const hasPoiLayer = analysis.poisLoaded && Boolean(data.pois);
+		return selectResearchEvidenceSummary({
+			locale,
+			scope: {
+				...researchScope,
+				wardCodes: [...researchScope.wardCodes],
+				researchId: researchBrief.researchId,
+			},
+			sites: analysis.sites.map((site) => {
+				const siteId = `${site.coords.lon.toFixed(6)},${site.coords.lat.toFixed(6)}`;
+				const observations = filterObservationsByScope(scopedObservations, {
+					siteId,
+				});
+				const financials = resolveSiteScenario(researchBrief, siteId);
+				const compStats = siteCompetitorStats.get(siteId);
+				return {
+					siteId,
+					slotLabel: site.letter,
+					name: site.name,
+					scopeKey: researchBrief.scopeKey,
+					observations,
+					minSample: 5,
+					mapPoiIds: hasPoiLayer ? mapPoiIds : undefined,
+					brief: researchBrief,
+					territory: {
+						layersLoaded: {
+							wards: Boolean(data.wards),
+							pois: analysis.poisLoaded,
+							roads: analysis.roadsLoaded,
+							companies: Boolean(data.companies),
+						},
+					},
+					competitorPrice: {
+						osmSnapshotDate: osmSnapshot,
+						customersFourGroupPoiCount:
+							compStats?.customersFourGroupPoiCount ?? null,
+						compareAllGroupPoiCount: site.scoreResult.sampleSize,
+						sameIndustryCount: site.scoreResult.matchedPoiCount,
+						thinSample:
+							site.scoreResult.matchedPoiCount != null &&
+							site.scoreResult.matchedPoiCount < competitorSampleMinimum,
+						sampleBusinessesCount: 968,
+						verifiedLegalCount: 0,
+						competitorListTotal: site.scoreResult.matchedPoiCount,
+					},
+					siteOperations: {
+						scoreRaw: site.scoreResult.scoreRaw,
+						rentVndMonth: financials.rentVndMonth,
+						rentObserved:
+							researchBrief.siteChecks?.[siteId]?.rent === "verified",
+						accessChecked:
+							researchBrief.siteChecks?.[siteId]?.access === "verified",
+						maxOrdersPerDay: financials.maxOrdersPerDay,
+						capacityOrdersPerDay: financials.maxOrdersPerDay,
+						breakEvenOrdersPerDay: financials.breakEvenOrdersPerDay,
+						matrixWins:
+							analysis.matrix.winsBySite.find(
+								(entry) => entry.letter === site.letter,
+							)?.wins ?? null,
+						matrixValidConfigs: analysis.matrix.validConfigs,
+						matrixTies: analysis.matrix.ties,
+					},
+				};
+			}),
+		});
+	}, [
+		analysis,
+		data.companies,
+		data.pois,
+		data.wards,
+		locale,
+		mapPoiIds,
+		researchBrief,
+		researchScope,
+		scopedObservations,
+		siteCompetitorStats,
+	]);
+	const siteEvaluations = useMemo(() => {
+		const map = new Map<string, ReturnType<typeof evaluateCandidate>>();
+		const hasPoiLayer = analysis.poisLoaded && Boolean(data.pois);
+		for (const site of analysis.sites) {
 			const siteId = `${site.coords.lon.toFixed(6)},${site.coords.lat.toFixed(6)}`;
 			const observations = filterObservationsByScope(scopedObservations, {
 				siteId,
 			});
-			const customer = summarizeCustomerSurvey(observations, 5);
-			const price = summarizePriceObservations(observations)[0] ?? null;
-			const traffic = observations.find((row) => row.kind === "traffic");
+			const financials = resolveSiteScenario(researchBrief, siteId);
 			const compStats = siteCompetitorStats.get(siteId);
-			return {
+			const siteChecks = researchBrief.siteChecks?.[siteId];
+			const evalInput = selectSiteEvaluationInput({
 				siteId,
 				slotLabel: site.letter,
 				name: site.name,
 				scopeKey: researchBrief.scopeKey,
+				activeScopeKey: researchBrief.scopeKey,
+				observations,
+				minSample: 5,
+				mapPoiIds: hasPoiLayer ? mapPoiIds : undefined,
+				brief: researchBrief,
+				gisScoreRaw: site.scoreResult.scoreRaw,
+				priceVnd: financials.effectivePriceVnd,
+				variableCostPerOrderVnd: financials.variableCostPerOrderVnd,
+				fixedCostVnd: financials.effectiveFixedCostVnd,
+				openDaysPerMonth: financials.openDaysPerMonth,
+				maxOrdersPerDay: financials.maxOrdersPerDay,
+				capacityOrdersPerDay: financials.maxOrdersPerDay,
+				rentConfirmedByUser: siteChecks?.rent === "verified",
+				rentVndMonth:
+					financials.effectiveFixedCostVnd == null
+						? null
+						: financials.rentVndMonth,
+				fixedCostIncludesRent: true,
+				verificationChecks: siteChecks
+					? {
+							presence: siteChecks.presence,
+							rent: siteChecks.rent,
+							access: siteChecks.access,
+							legal: siteChecks.legal,
+							...(siteChecks.price ? { price: siteChecks.price } : {}),
+						}
+					: undefined,
+				evidence: {
+					thinSample:
+						site.scoreResult.matchedPoiCount != null &&
+						site.scoreResult.matchedPoiCount < competitorSampleMinimum,
+				},
 				territory: {
 					layersLoaded: {
+						wards: Boolean(data.wards),
 						pois: analysis.poisLoaded,
 						roads: analysis.roadsLoaded,
-						companies: true,
+						companies: Boolean(data.companies),
 					},
-				},
-				customer: {
-					observed:
-						customer.individualValidCount > 0 ||
-						customer.groupSummaryValidCount > 0,
-					validResponses: customer.individualValidCount,
-					sampleStatus: customer.status,
-					minSample: 5,
-					topPurpose: customer.topPurpose,
-					weeklyFrequency: customer.medianFrequency,
-					recentSpendVnd: customer.medianSpendVnd,
 				},
 				competitorPrice: {
 					osmSnapshotDate: osmSnapshot,
@@ -2265,23 +2369,17 @@ export function Compare({
 					compareAllGroupPoiCount: site.scoreResult.sampleSize,
 					sameIndustryCount: site.scoreResult.matchedPoiCount,
 					thinSample:
-						(site.scoreResult.matchedPoiCount ?? 0) < competitorSampleMinimum,
+						site.scoreResult.matchedPoiCount != null &&
+						site.scoreResult.matchedPoiCount < competitorSampleMinimum,
 					sampleBusinessesCount: 968,
 					verifiedLegalCount: 0,
-					observedPriceVnd: price?.medianRegularPriceVnd ?? null,
-					checkedCompetitorsCount: compStats?.checkedCompetitorsCount ?? null,
 					competitorListTotal: site.scoreResult.matchedPoiCount,
-					discoveredOutsideMapCount: compStats?.discoveredOutsideMapCount ?? 0,
 				},
 				siteOperations: {
 					scoreRaw: site.scoreResult.scoreRaw,
-					maxOrdersPerDay: researchBrief.constraints.maxOrdersPerDay,
-					capacityOrdersPerDay: researchBrief.constraints.maxOrdersPerDay,
-					breakEvenOrdersPerDay: sharedFinancials.breakEvenOrdersPerDay,
-					trafficCount:
-						traffic?.kind === "traffic" ? traffic.peopleCount : null,
-					trafficDurationMinutes:
-						traffic?.kind === "traffic" ? traffic.durationMinutes : null,
+					maxOrdersPerDay: financials.maxOrdersPerDay,
+					capacityOrdersPerDay: financials.maxOrdersPerDay,
+					breakEvenOrdersPerDay: financials.breakEvenOrdersPerDay,
 					matrixWins:
 						analysis.matrix.winsBySite.find(
 							(entry) => entry.letter === site.letter,
@@ -2289,123 +2387,84 @@ export function Compare({
 					matrixValidConfigs: analysis.matrix.validConfigs,
 					matrixTies: analysis.matrix.ties,
 				},
-			};
-		});
-		return buildEvidenceSummary({
-			locale,
-			scope: {
-				...researchScope,
-				wardCodes: [...researchScope.wardCodes],
-				researchId: researchBrief.researchId,
-			},
-			sites: evidenceSites,
-		});
-	}, [
-		analysis,
-		locale,
-		researchBrief.constraints.maxOrdersPerDay,
-		researchBrief.researchId,
-		researchBrief.scopeKey,
-		researchScope,
-		scopedObservations,
-		sharedFinancials.breakEvenOrdersPerDay,
-		siteCompetitorStats,
-	]);
-	const siteEvaluations = useMemo(() => {
-		const map = new Map<string, ReturnType<typeof evaluateCandidate>>();
-		for (const site of analysis.sites) {
-			const siteId = `${site.coords.lon.toFixed(6)},${site.coords.lat.toFixed(6)}`;
-			const observations = filterObservationsByScope(scopedObservations, {
-				siteId,
 			});
-			const traffic = observations.find((row) => row.kind === "traffic");
-			const priceRows = observations.filter((row) => row.kind === "price");
-			const customerRows = observations.filter(
-				(row) => row.kind === "customer",
+			map.set(
+				siteId,
+				evaluateCandidate({
+					...evalInput,
+					invalidScenario: financials.invalid,
+					demandOrdersPerMonth: financials.demandOrdersPerMonth,
+				}),
 			);
-			const evalResult = evaluateCandidate({
-				siteId,
-				label: site.letter,
-				gisScoreRaw: site.scoreResult.scoreRaw,
-				activeScopeKey: researchBrief.scopeKey,
-				evidenceSite: compareEvidenceSummary.sites[siteId]
-					? {
-							siteId,
-							slotLabel: site.letter,
-							name: site.name,
-							scopeKey: researchBrief.scopeKey,
-							competitorPrice: {
-								thinSample:
-									(site.scoreResult.matchedPoiCount ?? 0) <
-									competitorSampleMinimum,
-							},
-							siteOperations: {
-								maxOrdersPerDay: researchBrief.constraints.maxOrdersPerDay,
-							},
-						}
-					: null,
-				productPriceVnd: sharedFinancials.effectivePriceVnd,
-				variableCostPerOrderVnd:
-					researchBrief.constraints.variableCostPerOrderVnd,
-				fixedCostVnd: sharedFinancials.effectiveFixedCostVnd,
-				openDaysPerMonth: researchBrief.constraints.openDaysPerMonth,
-				maxOrdersPerDay: researchBrief.constraints.maxOrdersPerDay,
-				trafficPeoplePerWindow:
-					traffic?.kind === "traffic" ? traffic.peopleCount : null,
-				trafficDurationMinutes:
-					traffic?.kind === "traffic" ? traffic.durationMinutes : null,
-				surveyed: customerRows.length > 0,
-				verificationChecks: {
-					price: priceRows.some((row) => !!row.verificationMethod)
-						? "verified"
-						: "not_checked",
-					...researchBrief.siteChecks?.[siteId],
-				},
-				sampleCount: summarizeCustomerSurvey(customerRows, 5)
-					.individualValidCount,
-				evidence: {
-					thinSample:
-						(site.scoreResult.matchedPoiCount ?? 0) < competitorSampleMinimum,
-				},
-			});
-			map.set(siteId, evalResult);
 		}
 		return map;
 	}, [
-		analysis.sites,
-		compareEvidenceSummary.sites,
-		researchBrief.constraints,
-		researchBrief.siteChecks,
-		researchBrief.scopeKey,
+		analysis,
+		data.companies,
+		data.pois,
+		data.wards,
+		mapPoiIds,
+		researchBrief,
 		scopedObservations,
-		sharedFinancials.effectiveFixedCostVnd,
-		sharedFinancials.effectivePriceVnd,
+		siteCompetitorStats,
 	]);
 	const decisionCandidates: DecisionCandidate[] = useMemo(
 		() =>
 			analysis.sites.map((site) => {
 				const siteId = `${site.coords.lon.toFixed(6)},${site.coords.lat.toFixed(6)}`;
 				const ev = siteEvaluations.get(siteId);
+				const metrics = siteCompetitorStats.get(siteId)?.metrics;
+				const f = resolveSiteScenario(researchBrief, siteId);
 				const defaultAction: ShortlistAction =
-					ev?.feasibilityStatus === "shortlisted" ||
-					ev?.feasibilityStatus === "priority_survey"
-						? "keep"
-						: "defer";
+					ev?.feasibilityStatus === "shortlisted" ? "keep" : "defer";
 				return {
 					siteId,
 					label: `${site.letter} · ${site.name}`,
 					gisScoreRaw: site.scoreResult.scoreRaw,
+					rank: site.rank,
+					risks: ev?.warnings,
+					evidence: metrics ? snapshotEvidence(metrics, ev) : undefined,
+					effectiveInputs: {
+						priceSource: f.priceSource,
+						costMode: f.costMode,
+						linked: f.linked,
+						totalTargetCustomers: f.marketInput.totalTargetCustomers,
+						serviceableTargetCustomers:
+							f.marketInput.serviceableTargetCustomers,
+						monthlyFrequency: f.marketInput.monthlyFrequency,
+						avgTicketVnd: f.marketInput.avgTicketVnd,
+						expectedShareRatio: f.marketInput.expectedShareRatio,
+						itemName: researchBrief.productSpec.itemName,
+						servingSize: researchBrief.productSpec.servingSize,
+						channel: researchBrief.productSpec.channel,
+						priceVnd: f.effectivePriceVnd,
+						fixedCostVnd: f.effectiveFixedCostVnd,
+						variableCostPerOrderVnd: f.variableCostPerOrderVnd,
+						openDaysPerMonth: f.openDaysPerMonth,
+						maxOrdersPerDay: f.maxOrdersPerDay,
+						rentVndMonth: f.rentVndMonth,
+						otherFixedCostVndMonth: f.otherFixedCostVndMonth,
+						demandOrdersPerMonth: f.demandOrdersPerMonth,
+						breakEvenOrdersPerDay: f.breakEvenOrdersPerDay,
+					},
+					reconsiderCondition: ev?.missingItems[0] ?? null,
 					feasibilityStatus: ev?.feasibilityStatus ?? "undetermined",
 					recommendation: ev?.statusLabel ?? "Chưa đánh giá được",
 					nextAction: ev?.missingItems[0] ?? "Xác minh thực địa",
 					reasonCodes: ev?.reasonCodes ?? [],
 					ownerAlias: null,
 					todoStatus: "todo",
-					shortlistAction: shortlistActions[siteId] ?? defaultAction,
+					shortlistAction: shortlistActions?.[siteId] ?? defaultAction,
 					missingEvidence: ev?.missingItems ?? [],
 				};
 			}),
-		[analysis.sites, shortlistActions, siteEvaluations],
+		[
+			analysis.sites,
+			shortlistActions,
+			siteEvaluations,
+			siteCompetitorStats,
+			researchBrief,
+		],
 	);
 	const primarySiteEvidence = useMemo(() => {
 		const leaderLetter = analysis.verdict.leader?.letter ?? null;
@@ -2421,40 +2480,10 @@ export function Compare({
 		() => [...siteEvaluations.values()],
 		[siteEvaluations],
 	);
-	const allSitesDeferred = useMemo(() => {
-		if (siteEvaluationList.length < 2) return null;
-		const everyDeferred = siteEvaluationList.every(
-			(ev) =>
-				ev.feasibilityStatus === "deferred_capacity" ||
-				ev.feasibilityStatus === "deferred_constraint",
-		);
-		if (!everyDeferred) return null;
-		const everyCapacity = siteEvaluationList.every(
-			(ev) => ev.feasibilityStatus === "deferred_capacity",
-		);
-		const first = siteEvaluationList[0];
-		const cap = first?.capacityOrdersPerDay;
-		const be = first?.breakEvenOrdersPerDay;
-		const fmt = new Intl.NumberFormat(vi ? "vi-VN" : "en-US");
-		const capBe =
-			everyCapacity &&
-			typeof cap === "number" &&
-			Number.isFinite(cap) &&
-			typeof be === "number" &&
-			Number.isFinite(be)
-				? ` (${fmt.format(cap)} < ${fmt.format(be)} ${vi ? "đơn/ngày" : "orders/day"})`
-				: "";
-		return {
-			everyCapacity,
-			headline: everyCapacity
-				? vi
-					? `Hoãn cả hai (công suất thấp hơn ngưỡng hòa vốn)${capBe}. Xếp hạng GIS chỉ để sàng lọc.`
-					: `Defer both (capacity below break-even)${capBe}. GIS rank is screening-only.`
-				: vi
-					? "Hoãn cả hai phương án do điều kiện bắt buộc hoặc công suất chưa đạt."
-					: "Defer both options due to unmet constraints or capacity limits.",
-		};
-	}, [siteEvaluationList, vi]);
+	const allSitesDeferred =
+		siteEvaluationList.length >= 2
+			? resolveDeferBothReason(siteEvaluationList, locale)
+			: null;
 	const executiveSummaryData = useMemo(() => {
 		const input = {
 			locale,
@@ -2509,13 +2538,21 @@ export function Compare({
 		[],
 	);
 	const researchReportAddon = useMemo(() => {
+		// Build public answers from the same evaluation without private decision notes.
+		const publicQuestions = buildSixQuestions({
+			locale,
+			publicReport: true,
+			siteEvidence: primarySiteEvidence,
+			brief: { ...researchBrief, switchCondition: "" },
+			siteEvaluations: siteEvaluationList,
+		});
 		const sixQuestionsViMap = {
-			"Khảo sát đâu trước?": executiveSummaryData.questions[0]?.answer,
-			"Phục vụ ai?": executiveSummaryData.questions[1]?.answer,
-			"Mức giá nào?": executiveSummaryData.questions[2]?.answer,
-			"Đối thủ nào?": executiveSummaryData.questions[3]?.answer,
-			"Rủi ro nào?": executiveSummaryData.questions[4]?.answer,
-			"Cần xác minh gì?": executiveSummaryData.questions[5]?.answer,
+			"Khảo sát đâu trước?": publicQuestions[0]?.answer,
+			"Phục vụ ai?": publicQuestions[1]?.answer,
+			"Mức giá nào?": publicQuestions[2]?.answer,
+			"Đối thủ nào?": publicQuestions[3]?.answer,
+			"Rủi ro nào?": publicQuestions[4]?.answer,
+			"Cần xác minh gì?": publicQuestions[5]?.answer,
 		};
 		let verifiedCount = 0;
 		let pendingCount = 0;
@@ -2530,10 +2567,38 @@ export function Compare({
 		return buildResearchReportAddon({
 			locale,
 			evidenceSummary: compareEvidenceSummary,
+			currentCandidates: decisionCandidates.map((c) =>
+				c.reasonCodes.includes("capacity_below_break_even")
+					? {
+							...c,
+							nextAction: vi
+								? "Xác minh công suất trước khi xem xét lại"
+								: "Check capacity before reconsidering",
+							reconsiderCondition: null,
+						}
+					: c,
+			),
+			siteFinance: decisionCandidates.flatMap((c) => {
+				const f = resolveSiteScenario(researchBrief, c.siteId);
+				if (f.breakEvenOrdersPerDay == null) return [];
+				return [
+					{
+						label: c.label ?? c.siteId,
+						monthlyRentVnd: f.rentVndMonth,
+						fixedCostVnd: f.effectiveFixedCostVnd,
+						variableCostPerOrderVnd: f.variableCostPerOrderVnd,
+						breakEvenOrdersPerDay: f.breakEvenOrdersPerDay,
+						breakEvenOrdersPerMonth: f.breakEvenOrdersPerMonth,
+						demand: f.demandOrdersPerMonth,
+						surplus:
+							f.market?.status === "ok" ? f.market.netMonthlySurplusVnd : null,
+					},
+				];
+			}),
 			beforeSnapshot: decisionSnapshots.at(-2) ?? null,
 			afterSnapshot: decisionSnapshots.at(-1) ?? null,
 			sixQuestions: sixQuestionsViMap,
-			limitations: [executiveSummaryData.summary.biggestObstacle],
+			limitations: publicQuestions[4] ? [publicQuestions[4].answer] : [],
 			outcomes: researchOutcomes,
 			weightVersions,
 			dataDates: { OpenStreetMap: executiveSummaryData.summary.dataDate },
@@ -2542,37 +2607,27 @@ export function Compare({
 				pendingCount,
 				disputedCount,
 			},
-			includeFinance: false,
+			includeFinance: true,
 		});
 	}, [
 		compareEvidenceSummary,
+		decisionCandidates,
 		decisionSnapshots,
 		executiveSummaryData,
+		primarySiteEvidence,
+		researchBrief,
+		siteEvaluationList,
+		vi,
 		locale,
 		researchOutcomes,
 		siteEvaluations,
 		weightVersions,
 	]);
-	const topResearchReportAddon = useMemo(() => {
-		const topLeader = topRun?.sites[0];
-		if (!topLeader) return null;
-		return buildResearchReportAddon({
-			locale,
-			sixQuestions: {
-				"Khảo sát đâu trước?":
-					locale === "vi"
-						? `Top 5 #1 (${topLeader.name}) chỉ là sàng lọc GIS, chưa đủ điều kiện chốt thuê mặt bằng.`
-						: `Top 5 #1 (${topLeader.name}) is GIS screening only, not ready to sign a lease.`,
-			},
-			limitations: [
-				locale === "vi"
-					? "Phụ lục này chỉ áp dụng cho danh sách Top 5 (chưa có khảo sát thực địa hoặc so sánh A/B)."
-					: "This appendix applies to the Top 5 screening list only (no field surveys or A/B comparison).",
-			],
-			includeFinance: false,
-		});
-	}, [locale, topRun]);
-
+	const topResearchReportAddon = useMemo(
+		() =>
+			topRun?.sites.length ? buildTopOnlyResearchAddon(topRun, locale) : null,
+		[locale, topRun],
+	);
 	const radarResults = useMemo(() => {
 		const list = analysis.sites.map((site) => site.scoreResult);
 		return list.some((result) => result.percentiles !== null) ? list : null;
@@ -3332,7 +3387,12 @@ export function Compare({
 	}, [effectiveRadiusKm]);
 
 	const handleFinanceSummaryChange = useCallback(
-		(summaries: (CompareSiteFinanceSummary | null)[]) => {
+		(
+			summaries: (
+				| (CompareSiteFinanceSummary & { input: CompareFinance })
+				| null
+			)[],
+		) => {
 			setFinanceSummaries(summaries);
 		},
 		[],
@@ -3601,8 +3661,12 @@ export function Compare({
 					<span className="study-compare-verdict-badge">
 						{allSitesDeferred
 							? vi
-								? "Hoãn cả hai"
-								: "Defer both"
+								? siteEvaluationList.length === 2
+									? "Hoãn cả hai"
+									: "Hoãn tất cả"
+								: siteEvaluationList.length === 2
+									? "Defer both"
+									: "Defer all"
 							: text.verdictBadge[analysis.verdict.state]}
 					</span>
 					<span className="study-compare-verdict-meta">
@@ -5707,7 +5771,7 @@ export function Compare({
 									evaluation={candidate}
 									locale={locale}
 									priceSource={
-										researchBrief.productSpec.scenarioPriceSource ?? "expected"
+										resolveSiteScenario(researchBrief, siteId).priceSource
 									}
 									observedFacts={getSiteEvidence(compareEvidenceSummary, siteId)
 										?.rows.filter(
@@ -5735,6 +5799,7 @@ export function Compare({
 						);
 					})}
 					<DecisionHistoryPanel
+						key={researchBrief.researchId + ":" + researchBrief.scopeKey}
 						researchId={researchBrief.researchId}
 						snapshots={decisionSnapshots}
 						consent={researchConsent}
@@ -5746,6 +5811,7 @@ export function Compare({
 						radiusKm={effectiveRadiusKm}
 						candidates={decisionCandidates}
 						returningFromFieldwork={returningFromFieldwork}
+						storageError={flowState.storageError}
 						outcomes={researchOutcomes}
 						onAddOutcome={(record) =>
 							flowState.update({
@@ -5753,17 +5819,16 @@ export function Compare({
 							})
 						}
 						onShortlistChange={(siteId, action) =>
-							setShortlistActions((current) => ({
-								...current,
-								[siteId]: action,
-							}))
+							flowState.update({
+								shortlistActions: { ...shortlistActions, [siteId]: action },
+							})
 						}
 						onDeferAll={() => {
 							const next: Record<string, ShortlistAction> = {};
 							for (const candidate of decisionCandidates) {
 								next[candidate.siteId] = "defer";
 							}
-							setShortlistActions(next);
+							flowState.update({ shortlistActions: next });
 						}}
 						onSaveWeightVersion={(reason) => {
 							const version = createWeightVersion({
@@ -5789,13 +5854,31 @@ export function Compare({
 							})
 						}
 					/>
+					<SiteMarkets
+						sites={scenarioSites}
+						locale={locale}
+						pois={data.pois?.features}
+					/>
 					<MarketDepthPanel
 						locale={locale}
 						scopeKey={researchBrief.scopeKey}
 						brief={researchBrief}
-						customerSurvey={summarizeCustomerSurvey(scopedObservations, 5)}
+						scenarioSites={scenarioSites}
+						onScenarioChange={(siteId, draft) =>
+							setResearchBrief({
+								...researchBrief,
+								siteScenarios: {
+									...researchBrief.siteScenarios,
+									[siteId]: draft,
+								},
+								updatedAt: new Date().toISOString(),
+							})
+						}
+						customerSurvey={primaryMetrics?.customerSummary}
 						priceGroup={
-							summarizePriceObservations(scopedObservations)[0] ?? null
+							primaryMetrics?.priceGroups.length === 1
+								? primaryMetrics.priceGroups[0]
+								: undefined
 						}
 						competitors={{
 							areas: analysis.sites.map((site) => {
@@ -5824,16 +5907,15 @@ export function Compare({
 						}}
 						capacity={{
 							breakEvenOrdersPerDay: sharedFinancials.breakEvenOrdersPerDay,
-							maxOrdersPerDay: researchBrief.constraints.maxOrdersPerDay,
+							maxOrdersPerDay: sharedFinancials.maxOrdersPerDay,
 							contributionPerOrderVnd: sharedFinancials.contributionPerOrderVnd,
 						}}
 						breakEvenDefaults={{
 							fixedCostVnd: sharedFinancials.effectiveFixedCostVnd,
-							rentVndMonth: researchBrief.constraints.rentVndMonth ?? null,
+							rentVndMonth: sharedFinancials.rentVndMonth ?? null,
 							otherFixedCostVndMonth:
-								researchBrief.constraints.otherFixedCostVndMonth ?? null,
-							variableCostPerOrderVnd:
-								researchBrief.constraints.variableCostPerOrderVnd,
+								sharedFinancials.otherFixedCostVndMonth ?? null,
+							variableCostPerOrderVnd: sharedFinancials.variableCostPerOrderVnd,
 						}}
 					/>
 				</section>
@@ -5939,7 +6021,10 @@ function CompareFinanceAndReport({
 	fill: (template: string, values: Record<string, string>) => string;
 	onDraftChange: (filled: boolean) => void;
 	onFinanceSummaryChange: (
-		summaries: (CompareSiteFinanceSummary | null)[],
+		summaries: (
+			| (CompareSiteFinanceSummary & { input: CompareFinance })
+			| null
+		)[],
 	) => void;
 }) {
 	const text = copy[locale];
@@ -6033,6 +6118,7 @@ function CompareFinanceAndReport({
 				readouts.map((ro) =>
 					ro
 						? {
+								input: ro.input,
 								usable: ro.usable,
 								surplusMonth: ro.surplusMonth,
 								rentHeadroom: ro.rentHeadroom,
@@ -6045,7 +6131,10 @@ function CompareFinanceAndReport({
 
 	useEffect(() => {
 		onFinanceSummaryChange(
-			JSON.parse(summaryKey) as (CompareSiteFinanceSummary | null)[],
+			JSON.parse(summaryKey) as (
+				| (CompareSiteFinanceSummary & { input: CompareFinance })
+				| null
+			)[],
 		);
 	}, [summaryKey, onFinanceSummaryChange]);
 
@@ -6365,7 +6454,11 @@ function CompareFinanceAndReport({
 										[
 											"breakEvenMonth",
 											(readout: FinanceReadout) =>
-												number(readout.breakEvenMonth, 1),
+												number(
+													readout.breakEvenMonth == null
+														? null
+														: Math.ceil(readout.breakEvenMonth),
+												),
 										],
 										[
 											"surplusMonth",

@@ -20,6 +20,7 @@ export {
 } from "./ExecutiveSummaryCard";
 export * from "./evaluation";
 export * from "./evidence";
+export * from "./evidence-selector";
 export { MarketDepthPanel } from "./MarketDepthPanel";
 export { PrimarySurveyPanel } from "./PrimarySurveyPanel";
 export { ResearchBriefCard } from "./ResearchBriefCard";

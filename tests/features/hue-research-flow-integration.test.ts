@@ -76,12 +76,17 @@ describe("research flow integration bridge", () => {
 		expect(normalized).not.toContain(
 			"checkedCompetitors: site.scoreResult.countedCompetitorCount",
 		);
-		expect(normalized).toContain(
-			"summarizeCheckedCompetitors(observations, mapPoiIds)",
-		);
+		expect(normalized).toContain("selectObservationMetrics(observations,");
+		expect(normalized).toContain("selectResearchEvidenceSummary({");
 		expect(normalized).toContain("discoveredOutsideMapCount");
 		// Financial consistency between A4 MarketDepthPanel and A5 VerificationPanel
-		expect(normalized).toContain("resolveEffectiveFixedCostVnd(c)");
+		expect(normalized).toContain("resolveSiteScenario(researchBrief, siteId)");
+		expect(normalized).toContain(
+			"fixedCostVnd: financials.effectiveFixedCostVnd",
+		);
+		expect(normalized).toContain(
+			"demandOrdersPerMonth: financials.demandOrdersPerMonth",
+		);
 		expect(normalized).toContain(
 			"breakEvenOrdersPerDay: sharedFinancials.breakEvenOrdersPerDay",
 		);
@@ -102,7 +107,15 @@ describe("research flow integration bridge", () => {
 			source.match(/researchAddon=\{researchReportAddon\}/g) ?? [];
 		expect(exportPdfMatches.length).toBeGreaterThanOrEqual(2);
 		expect(normalized).toContain("evidenceSummary: compareEvidenceSummary");
-		expect(normalized).toContain("includeFinance: false");
+		expect(normalized).toContain("buildTopOnlyResearchAddon(topRun, locale)");
+		const topBuilder = readFileSync(
+			resolve(process.cwd(), "src/features/hue/report/compare-snapshot.ts"),
+			"utf8",
+		)
+			.split("export function buildTopOnlyResearchAddon(")[1]
+			.split("function alignCombinedAddonWithTop")[0];
+		expect(topBuilder).toContain("includeFinance: false");
+		expect(topBuilder).not.toContain("currentCandidates");
 	});
 
 	test("Customers wires unified persistence, real evidence summary, and sample plan", () => {
@@ -116,8 +129,9 @@ describe("research flow integration bridge", () => {
 		expect(normalized).toContain("useResearchFlowState");
 		expect(normalized).toContain("createDefaultSamplePlan");
 		expect(normalized).toContain("samplePlan={samplePlan}");
+		expect(normalized).toContain("selectResearchEvidenceSummary({");
 		expect(normalized).toContain("customersFourGroupPoiCount:");
-		expect(normalized).toContain("discoveredOutsideMapCount:");
+		expect(normalized).toContain("mapPoiIds:");
 	});
 
 	test("Fieldwork wires unified persistence and privacy-safe return link without private costs/notes", () => {

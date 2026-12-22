@@ -1,6 +1,185 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 const base = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000";
+
+const siteA = "107.561601,16.453901";
+const siteB = "107.598345,16.469575";
+const observedDate = "2026-12-22";
+
+async function customerAtA(page: Page) {
+	await page.goto(`${base}/hue/customers?lang=vi`);
+	await page
+		.getByRole("button", { name: "Tải hai tâm ví dụ công khai" })
+		.click();
+	await page.getByRole("button", { name: "500 m", exact: true }).click();
+	await expect(
+		page.locator(".hue-customers-summary-card .hue-customers-total strong"),
+	).toHaveText(["4", "152"]);
+	await page.getByRole("button", { name: /^Khảo sát khách/ }).click();
+	const drawer = page.getByRole("dialog", { name: "Thu thập sơ cấp" });
+	await expect(drawer).toContainText(siteA);
+	await drawer
+		.getByRole("checkbox", { name: "Đồng ý lưu trên thiết bị này" })
+		.check();
+	await drawer.getByRole("button", { name: "Học tập", exact: true }).click();
+	for (const name of ["Ngày thường", "Sáng"]) {
+		const chip = drawer.getByRole("button", { name, exact: true });
+		if ((await chip.getAttribute("data-active")) !== "true") await chip.click();
+		await expect(chip).toHaveAttribute("data-active", "true");
+	}
+	await drawer.getByLabel("Tần suất 7 ngày qua").fill("2");
+	await drawer.getByLabel("Mức chi gần nhất").fill("35000");
+	await drawer.getByLabel("Mức sẵn lòng trả WTP").fill("40000");
+	await drawer.getByLabel("Số phiếu hợp lệ").fill("1");
+	await drawer.getByLabel("Số người được hỏi").fill("1");
+	await drawer.getByLabel("Phương pháp chọn mẫu").fill("fixture QA");
+	await drawer.getByLabel("Ngày quan sát").fill(observedDate);
+	await drawer.getByRole("button", { name: "Lưu phiếu khách" }).click();
+	await expect(drawer.locator(".rf-survey-item")).toHaveCount(1);
+	await expect(drawer).toContainText("1/5 phiếu hợp lệ");
+	await drawer.getByRole("button", { name: "Đóng", exact: true }).click();
+	await expect(page.locator(".rf-survey-progress")).toContainText("1/30");
+	await expect(drawer).toBeHidden();
+	await page
+		.getByRole("link", { name: "Mặt bằng →", exact: true })
+		.press("Enter");
+	await expect(page).toHaveURL(/\/hue\/compare(?:\?|$)/, { timeout: 30000 });
+}
+
+async function expectScoredPair(page: Page) {
+	await expect(page.locator(".study-compare-pane")).toHaveCount(2, {
+		timeout: 30000,
+	});
+	await expect(page.locator(".study-compare-verdict-meta")).toContainText(
+		/cà phê.*500 m.*40\/35\/25/i,
+	);
+	await expect(
+		page.getByRole("checkbox", { name: /Cho phép lưu khảo sát/ }),
+	).toBeChecked();
+	const scores = page
+		.getByRole("row")
+		.filter({
+			has: page.getByRole("rowheader", {
+				name: "Chỉ số sàng lọc",
+				exact: true,
+			}),
+		})
+		.getByRole("cell");
+	await expect(scores).toHaveText([/^70[,.]1$/, /^59[,.]9$/], {
+		timeout: 30000,
+	});
+}
+
+async function trafficAtA(page: Page, count: 75 | 90) {
+	const next = page.locator('.study-heading a[href*="fieldwork"]');
+	await expect(next).toHaveAttribute("href", /from=compare/);
+	await next.press("Enter");
+	await expect(page).toHaveURL(/\/hue\/fieldwork(?:\?|$)/, { timeout: 30000 });
+	await page.getByRole("button", { name: /^Đếm lưu lượng/ }).click();
+	const drawer = page.getByRole("dialog", { name: "Thu thập sơ cấp" });
+	await expect(drawer).toContainText(siteA);
+	await expect(
+		drawer.getByRole("checkbox", { name: "Đồng ý lưu trên thiết bị này" }),
+	).toBeChecked();
+	if (count === 90) {
+		await drawer.getByLabel("Ngày đếm").fill(observedDate);
+		await drawer.getByLabel("Khung giờ").fill("08:00-08:15");
+		await drawer.getByLabel("Thời lượng").fill("15");
+		await drawer.getByLabel("Hướng đếm").fill("Đông");
+		await drawer.getByLabel("Mốc đứng").fill("Mốc thử A");
+		await drawer.getByLabel("Thời tiết").fill("Nắng");
+	} else {
+		await drawer.getByRole("button", { name: "Sửa", exact: true }).click();
+		await expect(drawer.getByLabel("Số người qua")).toHaveValue("90");
+	}
+	await drawer.getByLabel("Số người qua").fill(String(count));
+	await drawer
+		.getByRole("button", {
+			name: count === 90 ? "Lưu lượt đếm" : "Cập nhật lượt đếm",
+		})
+		.click();
+	const records = drawer.locator(".rf-survey-item");
+	await expect(records).toHaveCount(1);
+	await expect(records).toContainText(`${count * 4} người qua/giờ`);
+	await drawer.getByRole("button", { name: "Đóng", exact: true }).click();
+	await page.getByRole("link", { name: /Quay lại Mặt bằng/ }).click();
+	await expect(page).toHaveURL(/\/hue\/compare\?returned=fieldwork/, {
+		timeout: 30000,
+	});
+	await expectScoredPair(page);
+}
+
+test("D01–D03: customer, score and compare S1/S2/S3 through real fieldwork edits", async ({
+	page,
+}) => {
+	test.setTimeout(300_000);
+	await page.setViewportSize({ width: 1366, height: 768 });
+	const snapshots = page.locator(".rf-history-row");
+	const save = async (note: string, n: number) => {
+		await page.getByLabel("Ghi chú bằng chứng mới").fill(note);
+		await page
+			.getByRole("button", { name: "Lưu kết quả", exact: true })
+			.click();
+		await expect(snapshots).toHaveCount(n);
+		await expect(snapshots.nth(n - 1)).toContainText(note);
+	};
+	const compare = async (first: number, second: number) => {
+		for (const n of [first, second])
+			await snapshots
+				.nth(n - 1)
+				.getByRole("checkbox")
+				.check();
+		const table = page.locator(".rf-history-diff");
+		const a = table.locator(`tr[data-site-id="${siteA}"]`);
+		const b = table.locator(`tr[data-site-id="${siteB}"]`);
+		await expect(a).toContainText("Phiếu hợp lệ: 1 → 1");
+		await expect(a).toContainText("Đã cập nhật");
+		await expect(b).toContainText("Giữ nguyên");
+		await expect(b).not.toContainText(/90 lượt|75 lượt|Đã cập nhật/);
+		await expect(table).not.toContainText("Không có thay đổi");
+		return a;
+	};
+	await test.step("D01: restore S1 and A's survey at 500 m", async () => {
+		await customerAtA(page);
+		await page
+			.locator(".study-compare-verdict")
+			.getByRole("button", { name: /Tải lớp đường/ })
+			.click();
+		await expectScoredPair(page);
+		await save("S1", 1);
+		const radius = (m: number) =>
+			page
+				.locator(".study-actions")
+				.getByRole("button", { name: `${m} m`, exact: true });
+		await radius(750).click();
+		await expect(snapshots).toHaveCount(0);
+		await radius(500).click();
+		await expect(snapshots).toHaveText([/2 địa điểm.*S1/]);
+		await page.reload();
+		await expectScoredPair(page);
+		await expect(snapshots).toHaveText([/2 địa điểm.*S1/]);
+	});
+	await test.step("D02: measure 90 passersby in 15 minutes at A", async () => {
+		await trafficAtA(page, 90);
+		await save("S2", 2);
+		await page.reload();
+		await expectScoredPair(page);
+		await expect(snapshots).toHaveCount(2);
+	});
+	const change = "Chưa đo → 90 lượt/15 phút (360 lượt/giờ)";
+	await test.step("D03: correct the same count, preserve the original snapshots", async () => {
+		await expect(await compare(1, 2)).toContainText(change);
+		await trafficAtA(page, 75);
+		await save("S3", 3);
+		await page.reload();
+		await expectScoredPair(page);
+		await expect(await compare(2, 3)).toContainText(
+			"90 lượt/15 phút (360 lượt/giờ) → 75 lượt/15 phút (300 lượt/giờ)",
+		);
+		await page.reload();
+		await expect(await compare(1, 2)).toContainText(change);
+	});
+});
 
 test("Huế keeps A/B decisions across radius changes and the fieldwork return", async ({
 	page,
@@ -73,3 +252,127 @@ for (const tab of ["customers", "fieldwork"]) {
 		await expect(draft).toHaveValue("Khảo sát sáng");
 	});
 }
+
+const hueRoutes = [
+	"/hue",
+	"/hue/atlas",
+	"/hue/customers",
+	"/hue/compare",
+	"/hue/fieldwork",
+	"/hue/heritage",
+] as const;
+
+for (const [width, height] of [
+	[1366, 768],
+	[1440, 900],
+] as const) {
+	test(`D09: all 6 /hue routes fit ${width}x${height} with closed drawers and >=300px map on customers/fieldwork`, async ({
+		page,
+	}) => {
+		test.setTimeout(120_000);
+		await page.setViewportSize({ width, height });
+		const readings: {
+			route: string;
+			overflow: number;
+			visibleMap: number | null;
+		}[] = [];
+		for (const route of hueRoutes) {
+			await page.goto(`${base}${route}?lang=vi`, {
+				waitUntil: "domcontentloaded",
+			});
+			await expect(page.locator("main").first()).toBeVisible();
+			const canvas = page
+				.locator(
+					route === "/hue"
+						? ".hue-map canvas"
+						: route === "/hue/heritage"
+							? "canvas.maplibregl-canvas"
+							: ".study-map canvas",
+				)
+				.first();
+			await expect(canvas).toBeVisible({ timeout: 30000 });
+
+			const overflow = await page.evaluate(
+				() =>
+					document.documentElement.scrollWidth -
+					document.documentElement.clientWidth,
+			);
+			expect(overflow, route).toBeLessThanOrEqual(0);
+
+			const openDrawers = page.locator(
+				".rf-survey-drawer:visible, .rf-evidence-drawer[open]:visible",
+			);
+			await expect(openDrawers).toHaveCount(0);
+
+			let visibleMap: number | null = null;
+			if (route === "/hue/customers" || route === "/hue/fieldwork") {
+				const map = page.locator(".study-map").first();
+				await expect(map).toBeVisible();
+				const measure = () =>
+					map.evaluate((node) => {
+						const rect = node.getBoundingClientRect();
+						return scrollY === 0
+							? Math.min(innerHeight, rect.bottom) - Math.max(0, rect.top)
+							: 0;
+					});
+				await expect.poll(measure).toBeGreaterThanOrEqual(300);
+				visibleMap = await measure();
+			}
+			readings.push({ route, overflow, visibleMap });
+		}
+		console.log("D09", width, height, JSON.stringify(readings));
+	});
+}
+
+test("D10: industry, ward, third site and reversed A/B restore only the original site data", async ({
+	page,
+}) => {
+	test.setTimeout(180000);
+	await customerAtA(page);
+	const a = "107.5616013,16.4539007",
+		b = "107.5983449,16.4695754";
+	const rows = page.locator(".rf-history-row");
+	await page.getByLabel("Ghi chú bằng chứng mới").fill("D10-original");
+	await page.getByRole("button", { name: "Lưu kết quả", exact: true }).click();
+	await expect(rows).toHaveText([/D10-original/]);
+	const openScope = async (centers: string[], query: string) => {
+		await page.goto(
+			base +
+				"/hue/compare?lang=vi&radius=0.5&survey=" +
+				centers.join(";") +
+				"&" +
+				query,
+			{ waitUntil: "domcontentloaded" },
+		);
+		await expect(page.locator(".study-compare-pane")).toHaveCount(
+			centers.length,
+			{ timeout: 30000 },
+		);
+		await expect(
+			page.getByRole("checkbox", { name: /Cho phép lưu khảo sát/ }),
+		).toBeChecked();
+		await expect(page.getByLabel("Ghi chú bằng chứng mới")).toBeAttached();
+	};
+	for (const [points, query] of [
+		[[a, b], "industry=restaurant"],
+		[[a, b], "industry=cafe&ward=19753"],
+	] as const) {
+		await openScope([...points], query);
+		await expect(rows).toHaveCount(0);
+	}
+	await openScope([a, b], "industry=cafe");
+	await expect(rows).toHaveText([/D10-original/]);
+	await page.getByRole("button", { name: "Bấm bản đồ để thêm điểm" }).click();
+	await page
+		.locator(".ol-compare-canvas")
+		.first()
+		.click({ position: { x: 130, y: 160 } });
+	await expect(page.locator(".study-compare-sites > li")).toHaveCount(3);
+	await expect(rows).toHaveCount(0);
+	await openScope([b, a], "industry=cafe");
+	await expect(rows).toHaveText([/D10-original/]);
+	await page.reload();
+	await expect(rows).toHaveText([/D10-original/]);
+	await openScope([a, b], "industry=cafe");
+	await expect(rows).toHaveText([/D10-original/]);
+});

@@ -1157,9 +1157,17 @@ function drawResearchAppendix(
 				row.siteId || "—",
 				row.group || "—",
 				row.label || "—",
-				formattedVal,
+				row.status === "thin_sample"
+					? formatEvidenceStatusLabel(row.status, locale) + " · " + formattedVal
+					: formattedVal,
 				formatEvidenceStatusLabel(row.status, locale),
-				row.source || "—",
+				[
+					row.source,
+					row.sourceDate,
+					row.sampleSize == null ? null : "n=" + row.sampleSize,
+				]
+					.filter(Boolean)
+					.join(" · ") || "—",
 			];
 		});
 		layout.table(evidenceHeaders, evidenceRows, evidenceWidths, {
@@ -1335,6 +1343,43 @@ function drawResearchAppendix(
 		});
 	}
 
+	if (
+		snapshot.includeFinance &&
+		addon.financeIncluded &&
+		addon.siteFinance?.length
+	) {
+		layout.heading(copy.researchFinanceTitle, 3);
+		for (const f of addon.siteFinance) {
+			layout.ensure(80);
+			layout.paragraph(f.label, { size: 10, bold: true });
+			layout.definitionList([
+				[copy.researchFinanceRent, fmtVnd(locale, f.monthlyRentVnd)],
+				[copy.researchFinanceFixed, fmtVnd(locale, f.fixedCostVnd)],
+				[
+					copy.researchFinanceVariable,
+					fmtVnd(locale, f.variableCostPerOrderVnd),
+				],
+				[
+					locale === "vi"
+						? "Hòa vốn (đơn/tháng · đơn/ngày)"
+						: "Break-even (monthly · daily orders)",
+					fmtNumber(locale, f.breakEvenOrdersPerMonth, 0) +
+						" · " +
+						fmtNumber(locale, f.breakEvenOrdersPerDay, 0),
+				],
+				[
+					locale === "vi" ? "Nhu cầu (đơn/tháng)" : "Demand (orders/month)",
+					fmtNumber(locale, f.demand, 2),
+				],
+				[
+					locale === "vi"
+						? "Chênh lệch sau định phí (đ/tháng)"
+						: "Monthly surplus (VND)",
+					fmtVnd(locale, f.surplus),
+				],
+			]);
+		}
+	}
 	// 6. Optional finance summary — strictly gated by includeFinance AND addon.financeIncluded
 	if (
 		snapshot.includeFinance === true &&

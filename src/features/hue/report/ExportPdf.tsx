@@ -198,7 +198,9 @@ export function ExportPdf({
 	);
 	const stale = Boolean(staleResult && !staleResult.compatible);
 	const financeAvailable =
-		hasComparison && analysis.verdict.financeConflict.status !== "missing";
+		hasComparison &&
+		(analysis.verdict.financeConflict.status !== "missing" ||
+			Boolean(researchAddon?.siteFinance?.length));
 
 	useEffect(() => {
 		if (!titleTouched.current)

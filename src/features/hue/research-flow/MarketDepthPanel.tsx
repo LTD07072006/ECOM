@@ -17,7 +17,17 @@ import {
 	type TamSamSomIssue,
 	tamSamSomFields,
 } from "./analysis-extension";
-import { scenarioPrice } from "./scenario";
+import {
+	scenarioPrice,
+	resolveSiteScenario,
+	type SiteScenarioDraft,
+} from "./scenario";
+import {
+	type ScenarioSite,
+	SiteScenarioFields,
+	SiteLink,
+	ScenarioResults,
+} from "./SiteScenarioFields";
 import type { CustomerSurveySummary, PriceGroupSummary } from "./surveys";
 import type { Locale, ResearchBrief } from "./types";
 import "./research-flow.css";
@@ -89,7 +99,7 @@ const copy = {
 			nonnegative_finite_required: "Giá trị phải là số hữu hạn và không âm.",
 			invalid_order_capacity:
 				"Số đơn tối đa mỗi ngày phải là số nguyên không âm.",
-			invalid_open_days: "Số ngày mở cửa phải là số nguyên từ 0 đến 31.",
+			invalid_open_days: "Số ngày mở cửa phải là số nguyên từ 1 đến 31.",
 			nonfinite_result: "Giả định tạo kết quả vượt phạm vi tính toán.",
 			market_order_violation: "Giả định làm SOM vượt SAM hoặc SAM vượt TAM.",
 		},
@@ -162,7 +172,7 @@ const copy = {
 			nonnegative_finite_required: "The value must be finite and non-negative.",
 			invalid_order_capacity:
 				"Maximum daily orders must be a non-negative integer.",
-			invalid_open_days: "Opening days must be a whole number from 0 to 31.",
+			invalid_open_days: "Opening days must be a whole number from 1 to 31.",
 			nonfinite_result:
 				"The assumptions produce a result outside the calculation range.",
 			market_order_violation:
@@ -196,6 +206,8 @@ export type MarketBreakEvenDefaults = {
 };
 
 export type MarketDepthPanelProps = {
+	scenarioSites?: readonly ScenarioSite[];
+	onScenarioChange?: (siteId: string, draft: SiteScenarioDraft) => void;
 	locale: Locale;
 	/** A1 scope key. Change it when the industry, dataset, radius or sites change. */
 	scopeKey: string;
@@ -302,6 +314,8 @@ function CompetitorCounts({
 }
 
 function MarketScenario({
+	site,
+	onScenarioChange,
 	labels,
 	number,
 	locale,
@@ -309,6 +323,8 @@ function MarketScenario({
 	capacity,
 	breakEvenDefaults,
 }: {
+	site?: ScenarioSite;
+	onScenarioChange?: MarketDepthPanelProps["onScenarioChange"];
 	labels: DepthLabels;
 	number: Formatter;
 	locale: Locale;
@@ -318,9 +334,9 @@ function MarketScenario({
 }) {
 	const id = useId();
 	const isVi = locale === "vi";
-	const [draft, setDraft] = useState<Partial<Record<TamSamSomField, string>>>(
-		{},
-	);
+	const [localDraft, setDraft] = useState<
+		Partial<Record<TamSamSomField, string>>
+	>({});
 	const [showLinkedBreakEven, setShowLinkedBreakEven] = useState(false);
 	const [showRange, setShowRange] = useState(false);
 	const [fixedCostDraft, setFixedCostDraft] = useState(
@@ -337,49 +353,53 @@ function MarketScenario({
 	const [baseShareDraft, setBaseShareDraft] = useState("");
 	const [highShareDraft, setHighShareDraft] = useState("");
 
-	const input: TamSamSomInput = {};
-	for (const field of tamSamSomFields) {
-		const value = draft[field];
-		input[field] =
-			value === undefined || value.trim() === "" ? null : Number(value);
+	const siteProps =
+		site && activeBrief && onScenarioChange
+			? { site, brief: activeBrief, onChange: onScenarioChange, locale }
+			: null;
+	const siteDraft = siteProps?.brief.siteScenarios?.[siteProps.site.siteId];
+	const scenario = siteProps
+		? resolveSiteScenario(siteProps.brief, siteProps.site.siteId)
+		: null;
+	const input: TamSamSomInput = { ...siteDraft?.market };
+	if (!siteProps) {
+		for (const field of tamSamSomFields) {
+			const value = localDraft[field];
+			input[field] =
+				value === undefined || value.trim() === "" ? null : Number(value);
+		}
 	}
 	const result = computeTamSamSom(input);
-	const parsedFixed =
-		fixedCostDraft.trim() === "" ? null : Number(fixedCostDraft);
-	const parsedVar =
-		variableCostDraft.trim() === "" ? null : Number(variableCostDraft);
-	const linkedResult = showLinkedBreakEven
-		? computeMarketAndBreakEven({
-				...input,
-				fixedCostVnd: parsedFixed,
-				rentVndMonth: breakEvenDefaults?.rentVndMonth ?? null,
-				otherFixedCostVndMonth:
-					breakEvenDefaults?.otherFixedCostVndMonth ?? null,
-				variableCostPerOrderVnd: parsedVar,
-			})
-		: null;
+	const financeInput = scenario?.marketInput ?? {
+		...input,
+		fixedCostVnd: fixedCostDraft.trim() === "" ? null : Number(fixedCostDraft),
+		rentVndMonth: breakEvenDefaults?.rentVndMonth ?? null,
+		otherFixedCostVndMonth: breakEvenDefaults?.otherFixedCostVndMonth ?? null,
+		variableCostPerOrderVnd:
+			variableCostDraft.trim() === "" ? null : Number(variableCostDraft),
+	};
+	const linkedResult = scenario
+		? scenario.market
+		: showLinkedBreakEven
+			? computeMarketAndBreakEven(financeInput)
+			: null;
+	const baseShare = scenario
+		? input.expectedShareRatio
+		: baseShareDraft.trim() === ""
+			? null
+			: Number(baseShareDraft);
 	const rangeResult =
 		showRange &&
+		(!scenario || scenario.linked) &&
 		lowShareDraft.trim() !== "" &&
-		baseShareDraft.trim() !== "" &&
+		baseShare != null &&
 		highShareDraft.trim() !== ""
-			? computeLowBaseHighScenarios(
-					{
-						...input,
-						fixedCostVnd: parsedFixed,
-						rentVndMonth: breakEvenDefaults?.rentVndMonth ?? null,
-						otherFixedCostVndMonth:
-							breakEvenDefaults?.otherFixedCostVndMonth ?? null,
-						variableCostPerOrderVnd: parsedVar,
-					},
-					{
-						lowShareRatio: Number(lowShareDraft),
-						baseShareRatio: Number(baseShareDraft),
-						highShareRatio: Number(highShareDraft),
-					},
-				)
+			? computeLowBaseHighScenarios(financeInput, {
+					lowShareRatio: Number(lowShareDraft),
+					baseShareRatio: baseShare,
+					highShareRatio: Number(highShareDraft),
+				})
 			: null;
-
 	const measures =
 		result.status === "ok"
 			? [
@@ -404,7 +424,11 @@ function MarketScenario({
 
 	return (
 		<details className="rf-depth-scenario">
-			<summary className="rf-depth-summary">{labels.marketTitle}</summary>
+			<summary className="rf-depth-summary">
+				{site ? `${site.label} · ` : ""}
+				{labels.marketTitle}
+			</summary>
+			{siteProps && <SiteScenarioFields {...siteProps} />}
 			<p className="rf-depth-note">{labels.marketNote}</p>
 			<p className="rf-depth-note">
 				{activeBrief
@@ -415,15 +439,18 @@ function MarketScenario({
 						? "Chưa có hồ sơ nghiên cứu khớp phạm vi; số liệu đang là kịch bản nhập tay."
 						: "No matching research brief for this scope; values are manual scenario inputs."}
 			</p>
-			{(selectedPrice != null || capacity?.maxOrdersPerDay != null) && (
-				<button
-					type="button"
-					className="rf-depth-sync-btn"
-					onClick={syncFromBrief}
-				>
-					{isVi ? "Đồng bộ giá & công suất từ Brief" : "Sync price & capacity"}
-				</button>
-			)}
+			{!siteProps &&
+				(selectedPrice != null || capacity?.maxOrdersPerDay != null) && (
+					<button
+						type="button"
+						className="rf-depth-sync-btn"
+						onClick={syncFromBrief}
+					>
+						{isVi
+							? "Đồng bộ giá & công suất từ Brief"
+							: "Sync price & capacity"}
+					</button>
+				)}
 			<div className="rf-depth-fields">
 				{tamSamSomFields.map((field) => {
 					const integer =
@@ -446,12 +473,29 @@ function MarketScenario({
 								min={0}
 								max={max}
 								step={integer ? 1 : "any"}
-								value={draft[field] ?? ""}
+								value={
+									siteProps ? (input[field] ?? "") : (localDraft[field] ?? "")
+								}
 								aria-invalid={invalid || undefined}
 								aria-describedby={invalid ? id : undefined}
 								onChange={({ currentTarget }) => {
 									const value = currentTarget.value;
-									setDraft((current) => ({ ...current, [field]: value }));
+									if (siteProps)
+										siteProps.onChange(siteProps.site.siteId, {
+											...siteDraft,
+											market: {
+												...input,
+												[field]: value === "" ? null : Number(value),
+											},
+											linkedProduct: [
+												"avgTicketVnd",
+												"openDaysPerMonth",
+												"maxOrdersPerDay",
+											].includes(field)
+												? undefined
+												: siteDraft?.linkedProduct,
+										});
+									else setDraft((current) => ({ ...current, [field]: value }));
 								}}
 							/>
 						</label>
@@ -495,15 +539,22 @@ function MarketScenario({
 				</div>
 			)}
 			<div className="rf-depth-actions">
-				<button type="button" onClick={() => setShowLinkedBreakEven((v) => !v)}>
-					{isVi
-						? showLinkedBreakEven
-							? "Ẩn liên kết hòa vốn"
-							: "Liên kết TAM/SAM/SOM với hòa vốn"
-						: showLinkedBreakEven
-							? "Hide break-even linkage"
-							: "Link with break-even"}
-				</button>
+				{siteProps ? (
+					<SiteLink {...siteProps} fields={labels.fields} />
+				) : (
+					<button
+						type="button"
+						onClick={() => setShowLinkedBreakEven((v) => !v)}
+					>
+						{isVi
+							? showLinkedBreakEven
+								? "Ẩn liên kết hòa vốn"
+								: "Liên kết TAM/SAM/SOM với hòa vốn"
+							: showLinkedBreakEven
+								? "Hide break-even linkage"
+								: "Link with break-even"}
+					</button>
+				)}
 				<button type="button" onClick={() => setShowRange((v) => !v)}>
 					{isVi
 						? showRange
@@ -514,40 +565,56 @@ function MarketScenario({
 							: "Compare Low/Base/High"}
 				</button>
 			</div>
-			{showLinkedBreakEven && (
+			{(scenario?.linked || showLinkedBreakEven) && (
 				<div className="rf-depth-results">
-					<div className="rf-depth-fields">
-						<label className="rf-depth-field">
+					{!scenario && (
+						<div className="rf-depth-fields">
+							<label className="rf-depth-field">
+								{isVi
+									? "Chi phí cố định tháng gồm tiền thuê (đồng)"
+									: "Monthly fixed cost incl. rent (VND)"}
+								<input
+									className="rf-depth-input"
+									type="number"
+									min={0}
+									step="any"
+									value={fixedCostDraft}
+									onChange={({ currentTarget }) =>
+										setFixedCostDraft(currentTarget.value)
+									}
+								/>
+							</label>
+							<label className="rf-depth-field">
+								{isVi
+									? "Chi phí biến đổi mỗi đơn (đồng)"
+									: "Variable cost per order (VND)"}
+								<input
+									className="rf-depth-input"
+									type="number"
+									min={0}
+									step="any"
+									value={variableCostDraft}
+									onChange={({ currentTarget }) =>
+										setVariableCostDraft(currentTarget.value)
+									}
+								/>
+							</label>
+						</div>
+					)}
+					{linkedResult?.status === "invalid_assumptions" && (
+						<p className="rf-depth-warning">
 							{isVi
-								? "Chi phí cố định tháng gồm tiền thuê (đồng)"
-								: "Monthly fixed cost incl. rent (VND)"}
-							<input
-								className="rf-depth-input"
-								type="number"
-								min={0}
-								step="any"
-								value={fixedCostDraft}
-								onChange={({ currentTarget }) =>
-									setFixedCostDraft(currentTarget.value)
-								}
-							/>
-						</label>
-						<label className="rf-depth-field">
+								? "Kiểm tra biên đóng góp, định phí và số ngày mở."
+								: "Check contribution, fixed cost and opening days."}
+						</p>
+					)}
+					{linkedResult?.status === "incomplete" && (
+						<p className="rf-depth-note">
 							{isVi
-								? "Chi phí biến đổi mỗi đơn (đồng)"
-								: "Variable cost per order (VND)"}
-							<input
-								className="rf-depth-input"
-								type="number"
-								min={0}
-								step="any"
-								value={variableCostDraft}
-								onChange={({ currentTarget }) =>
-									setVariableCostDraft(currentTarget.value)
-								}
-							/>
-						</label>
-					</div>
+								? "Chưa đủ dữ liệu tài chính và thị trường."
+								: "Incomplete finance and market inputs."}
+						</p>
+					)}
 					{linkedResult?.status === "ok" && (
 						<div>
 							<p className="rf-depth-text">
@@ -563,21 +630,42 @@ function MarketScenario({
 								{isVi ? "Công suất" : "Capacity"} ·{" "}
 								{number.format(linkedResult.capacityOrdersPerMonth)} ·{" "}
 								{isVi ? "Giới hạn bởi" : "Limited by"}:{" "}
-								{linkedResult.limitingFactor}
+								{linkedResult.limitingFactor === "both"
+									? isVi
+										? "Cả hai"
+										: "Both"
+									: linkedResult.limitingFactor === "capacity"
+										? isVi
+											? "Công suất"
+											: "Capacity"
+										: isVi
+											? "Nhu cầu"
+											: "Demand"}
 							</p>
 							<p className="rf-depth-text">
-								{isVi ? "Chênh lệch ròng tháng" : "Net monthly surplus"} ·{" "}
-								{number.format(linkedResult.netMonthlySurplusVnd)}{" "}
+								{isVi ? "Chênh lệch sau định phí" : "Monthly operating surplus"}{" "}
+								· {number.format(linkedResult.netMonthlySurplusVnd)}{" "}
 								{labels.monthlyUnit}
 							</p>
+							{
+								<ScenarioResults
+									locale={locale}
+									result={linkedResult}
+									input={financeInput}
+								/>
+							}
 							{linkedResult.capacityWarning && (
 								<p className="rf-depth-warning" role="status">
-									{linkedResult.capacityWarning}
+									{isVi
+										? linkedResult.capacityWarning
+										: "Monthly capacity is below break-even."}
 								</p>
 							)}
 							{linkedResult.demandWarning && (
 								<p className="rf-depth-warning" role="status">
-									{linkedResult.demandWarning}
+									{isVi
+										? linkedResult.demandWarning
+										: "Expected demand is below break-even."}
 								</p>
 							)}
 						</div>
@@ -609,7 +697,8 @@ function MarketScenario({
 								min={0}
 								max={1}
 								step="any"
-								value={baseShareDraft}
+								value={scenario ? (baseShare ?? "") : baseShareDraft}
+								readOnly={!!scenario}
 								onChange={({ currentTarget }) =>
 									setBaseShareDraft(currentTarget.value)
 								}
@@ -630,6 +719,13 @@ function MarketScenario({
 							/>
 						</label>
 					</div>
+					{scenario && !scenario.linked && (
+						<p className="rf-depth-note">
+							{isVi
+								? "Xác nhận cùng kịch bản để so sánh ba mức."
+								: "Confirm the same scenario to compare ranges."}
+						</p>
+					)}
 					{rangeResult?.status === "ok" && (
 						<div>
 							<p className="rf-depth-text">
@@ -639,7 +735,21 @@ function MarketScenario({
 								{isVi ? "Cao" : "High"}:{" "}
 								{number.format(rangeResult.high.somVnd)} {labels.monthlyUnit}
 							</p>
-							<p className="rf-depth-note">{rangeResult.disclaimer}</p>
+							<p className="rf-depth-text">
+								{isVi
+									? "Chênh lệch sau định phí (thấp / cơ sở / cao)"
+									: "Operating surplus (low / base / high)"}{" "}
+								·{" "}
+								{[rangeResult.low, rangeResult.base, rangeResult.high]
+									.map((r) => number.format(r.netMonthlySurplusVnd))
+									.join(" / ")}{" "}
+								{labels.monthlyUnit}
+							</p>
+							<p className="rf-depth-note">
+								{isVi
+									? rangeResult.disclaimer
+									: "User-defined scenarios, not statistical confidence intervals."}
+							</p>
 						</div>
 					)}
 					{rangeResult?.status === "invalid_range" && (
@@ -656,6 +766,8 @@ function MarketScenario({
 }
 
 export function MarketDepthPanel({
+	scenarioSites,
+	onScenarioChange,
 	locale,
 	scopeKey,
 	brief,
@@ -808,15 +920,29 @@ export function MarketDepthPanel({
 					{labels.capacityStatus[feasibility.status]}
 				</p>
 			</section>
-			<MarketScenario
-				key={scopeKey}
-				labels={labels}
-				number={number}
-				locale={locale}
-				activeBrief={activeBrief}
-				capacity={capacity}
-				breakEvenDefaults={breakEvenDefaults}
-			/>
+			{scenarioSites?.length && activeBrief && onScenarioChange ? (
+				scenarioSites.map((site) => (
+					<MarketScenario
+						key={scopeKey + site.siteId}
+						site={site}
+						onScenarioChange={onScenarioChange}
+						labels={labels}
+						number={number}
+						locale={locale}
+						activeBrief={activeBrief}
+					/>
+				))
+			) : (
+				<MarketScenario
+					key={scopeKey}
+					labels={labels}
+					number={number}
+					locale={locale}
+					activeBrief={activeBrief}
+					capacity={capacity}
+					breakEvenDefaults={breakEvenDefaults}
+				/>
+			)}
 		</section>
 	);
 }

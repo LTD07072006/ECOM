@@ -33,6 +33,7 @@ export type ResearchBrief = {
 		openDaysPerMonth: number | null;
 		maxOrdersPerDay: number | null;
 	};
+	siteScenarios?: Record<string, import("./scenario").SiteScenarioDraft>;
 	siteChecks?: Record<string, Partial<VerificationChecks>>;
 	switchCondition: string;
 	scopeKey: string;

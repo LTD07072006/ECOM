@@ -9,7 +9,7 @@ import "./research-flow.css";
 
 export type VerificationPanelProps = {
 	evaluation: EvaluationResult | null;
-	priceSource?: "expected" | "observed";
+	priceSource?: "expected" | "observed" | "override";
 	onCheck?: (key: keyof VerificationChecks, status: VerificationStatus) => void;
 	mapFacts?: readonly string[];
 	observedFacts?: readonly string[];
@@ -72,6 +72,8 @@ const LIMIT_REASON_LABELS: Record<"vi" | "en", Record<string, string>> = {
 		access: "Lối vào không phù hợp",
 		access_unchecked: "Chưa kiểm tra lối vào",
 		capacity: "Giới hạn công suất",
+		demand: "Nhu cầu dự kiến thấp hơn hòa vốn",
+		invalid_scenario: "Giả định không hợp lệ",
 		capacity_unknown: "Chưa rõ công suất",
 		rent_unconfirmed: "Chưa xác nhận giá thuê",
 		open_days_missing: "Thiếu số ngày mở cửa",
@@ -83,6 +85,8 @@ const LIMIT_REASON_LABELS: Record<"vi" | "en", Record<string, string>> = {
 		access: "Unsuitable access",
 		access_unchecked: "Access unchecked",
 		capacity: "Capacity limit",
+		demand: "Expected demand below break-even",
+		invalid_scenario: "Invalid assumptions",
 		capacity_unknown: "Capacity unknown",
 		rent_unconfirmed: "Rent unconfirmed",
 		open_days_missing: "Open days missing",
@@ -177,13 +181,17 @@ export function VerificationPanel({
 					<ul>
 						<li>
 							{isVi ? "Nguồn giá tính hòa vốn" : "Break-even price source"}:{" "}
-							{priceSource === "observed"
+							{priceSource === "override"
 								? isVi
-									? "Giá đã quan sát"
-									: "Observed price"
-								: isVi
-									? "Giá dự kiến"
-									: "Expected price"}
+									? "Giá riêng của điểm"
+									: "Site override"
+								: priceSource === "observed"
+									? isVi
+										? "Giá đã quan sát"
+										: "Observed price"
+									: isVi
+										? "Giá dự kiến"
+										: "Expected price"}
 						</li>
 						{evaluation.contributionPerOrderVnd != null && (
 							<li>

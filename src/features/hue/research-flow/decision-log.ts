@@ -1,8 +1,129 @@
 import type { EvaluationResult } from "./evaluation";
+import type { ObservationMetrics } from "./evidence-selector";
 
 export type TodoStatus = "todo" | "checked" | "paused";
 
 export type ShortlistAction = "keep" | "defer" | "reject";
+
+// Sort object keys so JSON restored from storage compares like fresh inputs.
+function stableKey(value: unknown): string {
+	return JSON.stringify(value, (_, item) =>
+		isRecord(item)
+			? Object.fromEntries(
+					Object.keys(item)
+						.sort()
+						.map((key) => [key, item[key]]),
+				)
+			: item,
+	);
+}
+
+// This is a change detector, not an identifier. Keep neither personal
+// responses nor raw field notes in the log. Exclude save time and row IDs.
+function observationFingerprint(metrics: ObservationMetrics) {
+	const rows = [
+		...metrics.customerRows.map((r) => [
+			"customer",
+			r.sourceType,
+			r.observedAt,
+			r.dayType,
+			r.timeSlot,
+			r.purpose,
+			r.validCount,
+			r.askedCount,
+			r.weeklyFrequency,
+			r.recentSpendVnd,
+			r.willingnessToPayVnd,
+			r.channel,
+			r.tradeoffChoice,
+			r.summaryMedianSpendVnd,
+		]),
+		...metrics.priceRows.map((r) => [
+			"price",
+			r.sourceType,
+			r.observedAt,
+			r.matchedPoiId ?? r.shopName,
+			r.itemName,
+			r.servingSize,
+			r.channel,
+			r.regularPriceVnd,
+			r.promoPriceVnd,
+			r.promoCondition,
+			r.verificationMethod,
+			r.outsideMapList,
+		]),
+		...metrics.trafficRows.map((r) => [
+			"traffic",
+			r.sourceType,
+			r.observedAt,
+			r.timeWindow,
+			r.peopleCount,
+			r.durationMinutes,
+			r.direction,
+			r.weather,
+			r.standPoint,
+		]),
+	]
+		.map((row) => JSON.stringify(row))
+		.sort();
+	let hash = 2166136261;
+	for (const row of rows) {
+		for (let i = 0; i < row.length; i++)
+			hash = Math.imul(hash ^ row.charCodeAt(i), 16777619);
+	}
+	return (hash >>> 0).toString(16);
+}
+
+/** Compact, site-scoped public metrics and audit facts from this evaluation. */
+export function snapshotEvidence(
+	metrics: ObservationMetrics,
+	evaluation?: EvaluationResult,
+) {
+	const traffic = metrics.trafficSummary;
+	const checks = evaluation?.verificationChecks;
+	return {
+		fingerprint: observationFingerprint(metrics),
+		valid: metrics.individualValidCount,
+		asked: metrics.customerAskedCount,
+		groupValid: metrics.groupSummaryValidCount,
+		checkedShops: metrics.checkedCompetitors.totalUniqueCheckedShops,
+		checkedMapShops: metrics.checkedCompetitorsCount,
+		outsideMap: metrics.discoveredOutsideMapCount,
+		matchingQuotes: metrics.matchingPriceRows.length,
+		priceGroups: metrics.priceGroups
+			.map((group) => ({
+				group: group.groupKey,
+				medianVnd: group.medianRegularPriceVnd,
+				shopCount: group.uniqueShopCount,
+				quotes: group.observationCount,
+			}))
+			.sort((a, b) => a.group.localeCompare(b.group)),
+		traffic: {
+			count: traffic.recordCount,
+			people: traffic.latestPeopleCount,
+			minutes: traffic.latestDurationMinutes,
+			perHour: traffic.latestRatePerHour,
+			date: traffic.latestObservedAt,
+			window: traffic.latestTimeWindow,
+		},
+		firstObserved: metrics.earliestObservedAt,
+		lastObserved: metrics.latestObservedAt,
+		slots: structuredClone(metrics.slotCoverage.matrix),
+		unknownSlots: metrics.slotCoverage.unknownSlotCount,
+		source: metrics.sourceQuality,
+		priceVerification: metrics.priceVerificationStatus,
+		checks: checks ? { ...checks } : null,
+		conflicts: evaluation
+			? evaluation.reconciliationRows.filter((row) => row.status === "conflict")
+					.length +
+				Object.values(evaluation.verificationChecks).filter(
+					(status) => status === "conflict",
+				).length
+			: null,
+	};
+}
+
+export type SnapshotEvidence = ReturnType<typeof snapshotEvidence>;
 
 export type DecisionCandidate = {
 	siteId: string;
@@ -18,6 +139,13 @@ export type DecisionCandidate = {
 	missingEvidence?: readonly string[];
 	reconsiderCondition?: string | null;
 	strengths?: readonly string[];
+	// Absent on legacy snapshots. Never hydrate history with live observations.
+	evidence?: SnapshotEvidence;
+	rank?: number | null;
+	effectiveInputs?: Readonly<
+		Record<string, number | string | boolean | null | undefined>
+	>;
+	risks?: readonly string[];
 };
 
 export type DecisionSnapshot = {
@@ -58,6 +186,13 @@ export type SiteSnapshotDiff = {
 	recommendationAfter: string | null;
 	evidenceChanged: boolean;
 	recommendationChanged: boolean;
+	change: "added" | "removed" | "retained";
+	legacyEvidence: boolean;
+	gisChanged: boolean;
+	inputsChanged: boolean;
+	feasibilityChanged: boolean;
+	shortlistChanged: boolean;
+	actionChanged: boolean;
 };
 
 export type SnapshotDiff = {
@@ -164,8 +299,8 @@ function arraysEqual(
 	left?: readonly string[],
 	right?: readonly string[],
 ): boolean {
-	const a = left ?? [];
-	const b = right ?? [];
+	const a = [...(left ?? [])].sort();
+	const b = [...(right ?? [])].sort();
 	if (a.length !== b.length) return false;
 	return a.every((item, index) => item === b[index]);
 }
@@ -184,7 +319,15 @@ function defaultShortlistAction(
 	return "defer";
 }
 
-function freezeSnapshot(snapshot: DecisionSnapshot): DecisionSnapshot {
+function deepFreeze<T>(value: T): T {
+	if (value && typeof value === "object") {
+		for (const member of Object.values(value)) deepFreeze(member);
+		Object.freeze(value);
+	}
+	return value;
+}
+
+export function freezeSnapshot(snapshot: DecisionSnapshot): DecisionSnapshot {
 	return Object.freeze({
 		...snapshot,
 		weights: Object.freeze({ ...snapshot.weights }),
@@ -192,6 +335,15 @@ function freezeSnapshot(snapshot: DecisionSnapshot): DecisionSnapshot {
 			snapshot.candidates.map((candidate) =>
 				Object.freeze({
 					...candidate,
+					evidence: candidate.evidence
+						? deepFreeze(structuredClone(candidate.evidence))
+						: undefined,
+					effectiveInputs: candidate.effectiveInputs
+						? Object.freeze({ ...candidate.effectiveInputs })
+						: undefined,
+					risks: candidate.risks
+						? normalizeStringArray(candidate.risks)
+						: undefined,
 					reasonCodes: normalizeStringArray(candidate.reasonCodes),
 					missingEvidence: candidate.missingEvidence
 						? normalizeStringArray(candidate.missingEvidence)
@@ -286,6 +438,57 @@ function candidateMap(
 	);
 }
 
+export function hasUpdatedEvidence(
+	previous: DecisionSnapshot | undefined,
+	current: readonly DecisionCandidate[],
+) {
+	if (!previous) return false;
+	const old = candidateMap(previous);
+	return current.some((candidate) => {
+		const before = old.get(candidate.siteId)?.evidence;
+		return (
+			!!before &&
+			!!candidate.evidence &&
+			stableKey(before) !== stableKey(candidate.evidence)
+		);
+	});
+}
+
+/** Stable across render order and clicks. A changed observation can always be saved. */
+export function decisionContentKey(
+	input: Pick<
+		DecisionSnapshot,
+		| "researchId"
+		| "scopeKey"
+		| "datasetVersion"
+		| "formulaVersion"
+		| "weights"
+		| "radiusKm"
+		| "candidates"
+	>,
+) {
+	const {
+		researchId,
+		scopeKey,
+		datasetVersion,
+		formulaVersion,
+		weights,
+		radiusKm,
+		candidates,
+	} = input;
+	return stableKey({
+		researchId,
+		scopeKey,
+		datasetVersion,
+		formulaVersion,
+		weights,
+		radiusKm,
+		candidates: [...candidates].sort((a, b) =>
+			a.siteId.localeCompare(b.siteId),
+		),
+	});
+}
+
 function stableWeightsKey(weights: Readonly<Record<string, number>>): string {
 	return JSON.stringify(
 		Object.keys(weights)
@@ -338,27 +541,41 @@ export function diffDecisionSnapshots(
 		const next = right.get(siteId);
 		const shortlistBefore = defaultShortlistAction(previous);
 		const shortlistAfter = defaultShortlistAction(next);
+		const change = !previous ? "added" : !next ? "removed" : "retained";
+		const legacyEvidence =
+			!!previous && !!next && (!previous.evidence || !next.evidence);
 		const evidenceChanged =
-			!previous ||
-			!next ||
-			!arraysEqual(previous.missingEvidence, next.missingEvidence) ||
-			!arraysEqual(previous.strengths, next.strengths) ||
-			!arraysEqual(previous.reasonCodes, next.reasonCodes) ||
-			(previous.reconsiderCondition ?? null) !==
-				(next.reconsiderCondition ?? null) ||
-			previous.gisScoreRaw !== next.gisScoreRaw ||
-			previous.feasibilityStatus !== next.feasibilityStatus;
-		const recommendationChanged =
-			previous?.feasibilityStatus !== next?.feasibilityStatus ||
-			previous?.recommendation !== next?.recommendation ||
-			shortlistBefore !== shortlistAfter;
-
-		if (
-			previous?.feasibilityStatus !== next?.feasibilityStatus ||
+			!!previous?.evidence &&
+			!!next?.evidence &&
+			stableKey(previous.evidence) !== stableKey(next.evidence);
+		const gisChanged =
 			previous?.gisScoreRaw !== next?.gisScoreRaw ||
-			shortlistBefore !== shortlistAfter ||
-			previous?.recommendation !== next?.recommendation ||
-			evidenceChanged
+			previous?.rank !== next?.rank;
+		const inputsChanged =
+			stableKey(previous?.effectiveInputs ?? null) !==
+			stableKey(next?.effectiveInputs ?? null);
+		const feasibilityChanged =
+			previous?.feasibilityStatus !== next?.feasibilityStatus;
+		const shortlistChanged = shortlistBefore !== shortlistAfter;
+		const actionChanged =
+			previous?.nextAction !== next?.nextAction ||
+			previous?.todoStatus !== next?.todoStatus ||
+			previous?.reconsiderCondition !== next?.reconsiderCondition ||
+			!arraysEqual(previous?.missingEvidence, next?.missingEvidence) ||
+			!arraysEqual(previous?.strengths, next?.strengths) ||
+			!arraysEqual(previous?.risks, next?.risks) ||
+			!arraysEqual(previous?.reasonCodes, next?.reasonCodes);
+		const recommendationChanged =
+			previous?.recommendation !== next?.recommendation;
+		if (
+			change !== "retained" ||
+			feasibilityChanged ||
+			gisChanged ||
+			shortlistChanged ||
+			recommendationChanged ||
+			evidenceChanged ||
+			inputsChanged ||
+			actionChanged
 		) {
 			changedSiteIds.push(siteId);
 		}
@@ -396,6 +613,13 @@ export function diffDecisionSnapshots(
 				recommendationAfter: next?.recommendation ?? null,
 				evidenceChanged,
 				recommendationChanged,
+				change,
+				legacyEvidence,
+				gisChanged,
+				inputsChanged,
+				feasibilityChanged,
+				shortlistChanged,
+				actionChanged,
 			}),
 		);
 	}
@@ -411,9 +635,15 @@ export function diffDecisionSnapshots(
 		(row) => !row.recommendationChanged,
 	);
 	const unchangedReason = recommendationUnchanged
-		? changedSiteIds.length > 0 || weightsChanged || scopeChanged
+		? changedSiteIds.length > 0 ||
+			weightsChanged ||
+			scopeChanged ||
+			formulaChanged ||
+			datasetChanged
 			? "Dữ liệu/bằng chứng đã được cập nhật nhưng chưa làm thay đổi khuyến nghị địa điểm."
-			: "Không có thay đổi giữa hai lần đánh giá."
+			: siteDiffs.some((row) => row.legacyEvidence)
+				? "Phiên cũ chưa lưu đủ căn cứ để so sánh"
+				: "Không có thay đổi giữa hai lần đánh giá."
 		: null;
 
 	return {

@@ -1,5 +1,6 @@
+import { spawnSync } from "node:child_process";
 import { mkdir, readFile } from "node:fs/promises";
-import { expect, type Locator, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 
 const url = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000";
 const proof = process.env.HUE_PROOF_DIR;
@@ -26,6 +27,7 @@ test("Survey rankings, PDF downloads and confirmed ordered handoff", async ({
 		await root.getByTestId("pdf-open").click();
 		await expect(dialog).toBeVisible();
 		await expect(dialog.getByTestId("pdf-finance")).not.toBeChecked();
+		if (name === "finance") await dialog.getByTestId("pdf-finance").check();
 		if (name === "top") await dialog.getByTestId("pdf-comparison").uncheck();
 		if (name === "combined")
 			await expect(dialog.getByTestId("pdf-comparison")).toBeChecked();
@@ -39,10 +41,66 @@ test("Survey rankings, PDF downloads and confirmed ordered handoff", async ({
 			"%PDF-",
 		);
 		if (proof) await file.saveAs(`${proof}/${name}.pdf`);
+		const extract = spawnSync(
+			"pdftotext",
+			["-enc", "UTF-8", await file.path(), "-"],
+			{ encoding: "utf8" },
+		);
+		if (
+			extract.error &&
+			"code" in extract.error &&
+			extract.error.code === "ENOENT"
+		) {
+			test.info().annotations.push({
+				type: "PDF extraction skipped",
+				description: "pdftotext unavailable",
+			});
+		} else {
+			expect(extract.status, extract.stderr).toBe(0);
+			const content = extract.stdout.normalize("NFC").replace(/\s+/g, " ");
+			const compact = content.replace(/\s/g, "");
+			for (const q of [
+				"Khảo sát đâu trước?",
+				"Phục vụ ai?",
+				"Mức giá nào?",
+				"Đối thủ nào?",
+				"Rủi ro nào?",
+				"Cần xác minh gì?",
+			])
+				expect(compact, name + " " + q).toContain(q.replace(/\s/g, ""));
+			expect(content).not.toContain("PRIVATE-ONLY-D08");
+			expect(compact.replace(/[.,]/g, "").includes("30123456")).toBe(
+				name === "finance",
+			);
+			if (name === "manual") {
+				expect(compact).toContain("CàphêChânCầu");
+				expect(compact).toContain("Mọt");
+				expect(compact).toContain("2026-12-03");
+				expect(compact).toContain("500m");
+				expect(compact).toContain("Chưakhảosát");
+				expect(compact).not.toContain("40/51đơn/ngày");
+			} else if (name === "finance") {
+				expect(compact).toContain("40/51đơn/ngày");
+			} else if (name === "top") {
+				expect(compact).toContain("Top5");
+				expect(compact).toContain("500m");
+				expect(compact).toMatch(/Xuấtlúc:.*20[0-9]{2}/);
+				expect(compact).toContain("sànglọc");
+				expect(compact).not.toContain("CàphêChânCầu");
+				expect(compact).not.toContain("107.561601,16.453901");
+				expect(compact).toContain(names[0].replace(/\s/g, ""));
+			}
+		}
 		await dialog.getByRole("button", { name: "Đóng", exact: true }).click();
 	};
 	await page.goto(`${url}/hue/compare`, { waitUntil: "domcontentloaded" });
 	await page.getByRole("button", { name: "Nạp A/B mẫu", exact: true }).click();
+	await page.locator(".research-brief-summary").click();
+	await page
+		.getByLabel("Điều kiện thay đổi quyết định")
+		.fill("PRIVATE-ONLY-D08");
+	await enterFinance(page, "30123456");
+	await page.locator(".research-brief-summary").click();
 	await id("top-open").click();
 	await expect(panel).toContainText("500 m");
 	await id("top-ward").selectOption("");
@@ -51,6 +109,7 @@ test("Survey rankings, PDF downloads and confirmed ordered handoff", async ({
 	await expect(id("top-results")).toHaveCount(0);
 	await page.getByText("Báo cáo", { exact: true }).first().click();
 	await download(id("pdf-report-mount"), "manual");
+	await download(id("pdf-report-mount"), "finance");
 	const rows = panel.locator(".top-row strong");
 	let names: string[] = [];
 	for (let n = 0; n < 2; n++) {
@@ -109,4 +168,63 @@ test("Ward scope and stale ranking on mobile", async ({ page }) => {
 	if (proof) await results.screenshot({ path: `${proof}/ward-mobile.png` });
 	await ward.selectOption("");
 	await expect(results).toHaveCount(0);
+});
+
+async function enterFinance(page: Page, fixed: string) {
+	const brief = page.locator(".research-brief");
+	for (const [name, value] of [
+		["Giá dự kiến (₫)", "35000"],
+		["Tổng chi phí cố định", fixed],
+		["Chi phí biến đổi mỗi đơn", "15000"],
+		["Số ngày mở cửa mỗi tháng", "30"],
+		["Số đơn tối đa mỗi ngày", "40"],
+	])
+		await brief.getByLabel(name).fill(value);
+}
+
+test("D07: A/B capacities remain independent and only an explicit switch changes price", async ({
+	page,
+}) => {
+	await page.goto(url + "/hue/compare?lang=vi", {
+		waitUntil: "domcontentloaded",
+	});
+	await page.getByRole("button", { name: "Nạp A/B mẫu", exact: true }).click();
+	await page
+		.locator(".study-compare-verdict")
+		.getByRole("button", { name: /Tải lớp đường/ })
+		.click();
+	await expect(
+		page.getByRole("cell", { name: /^70[,.]1$/ }).first(),
+	).toBeVisible({ timeout: 30000 });
+	await page.locator(".research-brief-summary").click();
+	await enterFinance(page, "30000000");
+	const panels = page.locator(".rf-verify-panel");
+	await expect(panels).toHaveCount(2);
+	for (const label of ["A", "B"])
+		await page
+			.locator(".rf-depth-summary")
+			.filter({ hasText: label + " · TAM" })
+			.click();
+	for (const [a, b] of [
+		["40", "60"],
+		["60", "40"],
+	]) {
+		await page.getByLabel("A · Công suất (đơn/ngày)").fill(a);
+		await page.getByLabel("B · Công suất (đơn/ngày)").fill(b);
+		for (const [index, cap] of [a, b].entries()) {
+			const panel = panels.nth(index);
+			await expect(panel).toContainText(
+				"Công suất (giả định): " + cap + " đơn/ngày",
+			);
+			await expect(panel).toContainText("Hòa vốn (tính toán): 50 đơn/ngày");
+			await expect(
+				panel.locator(".rf-verify-status--deferred_capacity"),
+			).toHaveCount(cap === "40" ? 1 : 0);
+		}
+	}
+	await page.getByLabel("Giá đã quan sát (₫)").fill("25000");
+	await expect(panels).toHaveText([/50 đơn\/ngày/, /50 đơn\/ngày/]);
+	await page.getByLabel("Giá áp dụng để tính hòa vốn").selectOption("observed");
+	for (const item of await panels.all())
+		await expect(item).toContainText("Hòa vốn (tính toán): 100 đơn/ngày");
 });

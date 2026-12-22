@@ -1,3 +1,4 @@
+import { selectObservationMetrics } from "../../src/features/hue/research-flow/evidence-selector";
 import { describe, expect, test } from "bun:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -258,6 +259,7 @@ describe("Phase A3: primary observations (surveys, prices, traffic)", () => {
 			makePrice({
 				id: "p-m1",
 				sourceType: "field",
+				verificationMethod: "on_site_menu",
 				shopName: "Quán A",
 				matchedPoiId: "poi-a",
 				servingSize: "M",
@@ -267,6 +269,7 @@ describe("Phase A3: primary observations (surveys, prices, traffic)", () => {
 			makePrice({
 				id: "p-m2",
 				sourceType: "field",
+				verificationMethod: "receipt",
 				shopName: "quán a ",
 				matchedPoiId: "poi-a",
 				servingSize: "m ",
@@ -276,6 +279,7 @@ describe("Phase A3: primary observations (surveys, prices, traffic)", () => {
 			makePrice({
 				id: "p-l1",
 				sourceType: "field",
+				verificationMethod: "photo_board",
 				shopName: "Quán A",
 				matchedPoiId: "poi-a",
 				servingSize: "L",
@@ -285,6 +289,7 @@ describe("Phase A3: primary observations (surveys, prices, traffic)", () => {
 			makePrice({
 				id: "p-out",
 				sourceType: "field",
+				verificationMethod: "on_site_menu",
 				shopName: "Quán Mới Ngoài Bản Đồ",
 				servingSize: "M",
 				channel: "in_store",
@@ -297,7 +302,8 @@ describe("Phase A3: primary observations (surveys, prices, traffic)", () => {
 		expect(groups).toHaveLength(2);
 		const sizeM = groups.find((g) => g.servingSize.toLowerCase() === "m");
 		const sizeL = groups.find((g) => g.servingSize.toLowerCase() === "l");
-		expect(sizeM?.medianRegularPriceVnd).toBe(29_000);
+		// Newest quote per shop: (29,000 + 30,000) / 2.
+		expect(sizeM?.medianRegularPriceVnd).toBe(29_500);
 		expect(sizeM?.observationCount).toBe(3);
 		expect(sizeM?.uniqueShopCount).toBe(2);
 		expect(sizeL?.medianRegularPriceVnd).toBe(45_000);
@@ -360,16 +366,26 @@ describe("Phase A3: primary observations (surveys, prices, traffic)", () => {
 		expect(onlyUnverified.totalUniqueCheckedShops).toBe(0);
 		expect(onlyUnverified.unverifiedPublicMenuShopCount).toBe(1);
 
+		const fieldNullMethod = makePrice({
+			id: "fn-1",
+			sourceType: "field",
+			verificationMethod: null,
+			shopName: "Quán Thiếu Phương Pháp",
+			matchedPoiId: "poi-a",
+		});
+		expect(isFieldVerifiedPriceObservation(fieldNullMethod)).toBe(false);
+
 		const verified1 = makePrice({
 			id: "fv-1",
 			sourceType: "field",
+			verificationMethod: "on_site_menu",
 			shopName: "Quán Thực Địa",
 			matchedPoiId: "poi-a",
 			servingSize: "M",
 		});
 		const verified2 = makePrice({
 			id: "fv-2",
-			sourceType: "public_menu",
+			sourceType: "field",
 			verificationMethod: "receipt",
 			shopName: "Quán Thực Địa",
 			matchedPoiId: "poi-a",
@@ -696,5 +712,66 @@ describe("Phase A3: primary observations (surveys, prices, traffic)", () => {
 		expect(enHtml).toContain("Standard 4-question interview guide");
 		expect(enHtml).toContain("Sample plan");
 		expect(enHtml).toContain("Versioned JSON Export / Import with preview");
+	});
+});
+
+test("D05 uses the latest quote per shop, without mixing channels, and stable traffic timestamps", () => {
+	const old = makePrice({
+		id: "z",
+		observedAt: "2026-12-21T08:00:00+07:00",
+		regularPriceVnd: 90000,
+	});
+	const latest = makePrice({
+		id: "a",
+		observedAt: "2026-12-21T09:00:00+07:00",
+		regularPriceVnd: 30000,
+	});
+	const second = makePrice({
+		id: "b",
+		shopName: "Shop B",
+		regularPriceVnd: 40000,
+	});
+	const earlier = makeTraffic({
+		id: "t2",
+		observedAt: old.observedAt,
+		peopleCount: 90,
+	});
+	const later = makeTraffic({
+		id: "t1",
+		observedAt: latest.observedAt,
+		peopleCount: 0,
+	});
+	const rows = [old, latest, second, earlier, later];
+	for (const order of [rows, [...rows].reverse()]) {
+		const m = selectObservationMetrics(order, { minSample: 5 });
+		expect(m.priceGroups[0]).toMatchObject({
+			uniqueShopCount: 2,
+			observationCount: 3,
+			medianRegularPriceVnd: 35000,
+		});
+		expect(m.observedPriceSummary.priceVnd).toBe(35000);
+		expect(m.trafficSummary.latestPeopleCount).toBe(0);
+	}
+	expect(
+		selectObservationMetrics([...rows, makePrice({ channel: "app" })], {
+			minSample: 5,
+		}).observedPriceSummary.priceVnd,
+	).toBeNull();
+});
+test("D06 WTP segmentation keeps missing values and reported spending independent", () => {
+	const rows = Array.from({ length: 5 }, (_, i) =>
+		makeCustomer({
+			id: String(i),
+			willingnessToPayVnd: i === 4 ? null : 45000,
+		}),
+	);
+	expect(summarizeCustomerSurvey(rows.slice(1), 5).segments).toBeNull();
+	const s = summarizeCustomerSurvey(rows, 5);
+	expect(s.medianSpendVnd).toBe(35000);
+	expect(s.medianWillingnessToPayVnd).toBe(45000);
+	expect(s.segments?.wtpBand[0]).toMatchObject({
+		count: 4,
+		denominator: 5,
+		missingCount: 1,
 	});
 });
