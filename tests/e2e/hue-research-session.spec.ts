@@ -38,6 +38,12 @@ for (const tab of ["customers", "fieldwork"]) {
 		await page.goto(`${base}/hue/${tab}`);
 		const map = page.locator(".study-map").first();
 		await expect(map).toBeVisible();
+		if (tab === "customers") {
+			await page
+				.getByRole("button", { name: "Tải hai tâm ví dụ công khai" })
+				.click();
+			await expect(page.locator(".rf-survey-launch")).toHaveCount(3);
+		}
 		for (const [width, height] of [
 			[1366, 768],
 			[1440, 900],
