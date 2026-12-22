@@ -3,6 +3,21 @@ export * from "./brief";
 export { DecisionHistoryPanel } from "./DecisionHistoryPanel";
 export * from "./decision-log";
 export { EvidenceDrawer } from "./EvidenceDrawer";
+export {
+	buildExecutiveSummary,
+	buildSixQuestions,
+	type ExecutiveSummary,
+	ExecutiveSummaryCard,
+	type ExecutiveSummaryCardProps,
+	type ExecutiveSummaryDeepLink,
+	type ExecutiveSummaryInput,
+	type ExecutiveSummaryReason,
+	type SixQuestionItem,
+	type SixQuestionKey,
+	type SummaryEvidenceRef,
+	type SummaryTargetTab,
+	type VerificationTrigger,
+} from "./ExecutiveSummaryCard";
 export * from "./evaluation";
 export * from "./evidence";
 export { MarketDepthPanel } from "./MarketDepthPanel";

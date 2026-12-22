@@ -6,6 +6,8 @@ import {
 	type CompetitorBreakdown,
 	type CompetitorBreakdownInput,
 	checkCapacityFeasibility,
+	computeLowBaseHighScenarios,
+	computeMarketAndBreakEven,
 	computeTamSamSom,
 	type StabilityMatrix,
 	summarizeCompetitorBreakdown,
@@ -179,6 +181,19 @@ const copy = {
 type DepthLabels = (typeof copy)[Locale];
 type Formatter = Intl.NumberFormat;
 
+export type CustomerSegmentItem = {
+	label: string;
+	count: number | null;
+	note?: string;
+};
+
+export type MarketBreakEvenDefaults = {
+	fixedCostVnd?: number | null;
+	rentVndMonth?: number | null;
+	otherFixedCostVndMonth?: number | null;
+	variableCostPerOrderVnd?: number | null;
+};
+
 export type MarketDepthPanelProps = {
 	locale: Locale;
 	/** A1 scope key. Change it when the industry, dataset, radius or sites change. */
@@ -189,14 +204,17 @@ export type MarketDepthPanelProps = {
 		CustomerSurveySummary,
 		"status" | "individualValidCount"
 	> | null;
-	priceGroup?: Pick<
-		PriceGroupSummary,
-		| "itemName"
-		| "servingSize"
-		| "channel"
-		| "observationCount"
-		| "medianRegularPriceVnd"
-	> | null;
+	customerSegments?: readonly CustomerSegmentItem[];
+	priceGroup?:
+		| (Pick<
+				PriceGroupSummary,
+				| "itemName"
+				| "servingSize"
+				| "channel"
+				| "observationCount"
+				| "medianRegularPriceVnd"
+		  > & { uniqueShopCount?: number | null })
+		| null;
 	competitors?: CompetitorBreakdownInput;
 	matrix?: StabilityMatrix;
 	capacity?: {
@@ -204,6 +222,7 @@ export type MarketDepthPanelProps = {
 		maxOrdersPerDay: number | null;
 		contributionPerOrderVnd?: number | null;
 	};
+	breakEvenDefaults?: MarketBreakEvenDefaults;
 };
 
 function CompetitorCounts({
@@ -284,14 +303,39 @@ function CompetitorCounts({
 function MarketScenario({
 	labels,
 	number,
+	locale,
+	activeBrief,
+	capacity,
+	breakEvenDefaults,
 }: {
 	labels: DepthLabels;
 	number: Formatter;
+	locale: Locale;
+	activeBrief: ResearchBrief | null;
+	capacity?: MarketDepthPanelProps["capacity"];
+	breakEvenDefaults?: MarketBreakEvenDefaults;
 }) {
 	const id = useId();
+	const isVi = locale === "vi";
 	const [draft, setDraft] = useState<Partial<Record<TamSamSomField, string>>>(
 		{},
 	);
+	const [showLinkedBreakEven, setShowLinkedBreakEven] = useState(false);
+	const [showRange, setShowRange] = useState(false);
+	const [fixedCostDraft, setFixedCostDraft] = useState(
+		breakEvenDefaults?.fixedCostVnd != null
+			? String(breakEvenDefaults.fixedCostVnd)
+			: "",
+	);
+	const [variableCostDraft, setVariableCostDraft] = useState(
+		breakEvenDefaults?.variableCostPerOrderVnd != null
+			? String(breakEvenDefaults.variableCostPerOrderVnd)
+			: "",
+	);
+	const [lowShareDraft, setLowShareDraft] = useState("");
+	const [baseShareDraft, setBaseShareDraft] = useState("");
+	const [highShareDraft, setHighShareDraft] = useState("");
+
 	const input: TamSamSomInput = {};
 	for (const field of tamSamSomFields) {
 		const value = draft[field];
@@ -299,6 +343,42 @@ function MarketScenario({
 			value === undefined || value.trim() === "" ? null : Number(value);
 	}
 	const result = computeTamSamSom(input);
+	const parsedFixed =
+		fixedCostDraft.trim() === "" ? null : Number(fixedCostDraft);
+	const parsedVar =
+		variableCostDraft.trim() === "" ? null : Number(variableCostDraft);
+	const linkedResult = showLinkedBreakEven
+		? computeMarketAndBreakEven({
+				...input,
+				fixedCostVnd: parsedFixed,
+				rentVndMonth: breakEvenDefaults?.rentVndMonth ?? null,
+				otherFixedCostVndMonth:
+					breakEvenDefaults?.otherFixedCostVndMonth ?? null,
+				variableCostPerOrderVnd: parsedVar,
+			})
+		: null;
+	const rangeResult =
+		showRange &&
+		lowShareDraft.trim() !== "" &&
+		baseShareDraft.trim() !== "" &&
+		highShareDraft.trim() !== ""
+			? computeLowBaseHighScenarios(
+					{
+						...input,
+						fixedCostVnd: parsedFixed,
+						rentVndMonth: breakEvenDefaults?.rentVndMonth ?? null,
+						otherFixedCostVndMonth:
+							breakEvenDefaults?.otherFixedCostVndMonth ?? null,
+						variableCostPerOrderVnd: parsedVar,
+					},
+					{
+						lowShareRatio: Number(lowShareDraft),
+						baseShareRatio: Number(baseShareDraft),
+						highShareRatio: Number(highShareDraft),
+					},
+				)
+			: null;
+
 	const measures =
 		result.status === "ok"
 			? [
@@ -307,10 +387,42 @@ function MarketScenario({
 					{ label: "SOM", value: result.somVnd, ratio: result.ratiosOfTam.som },
 				]
 			: [];
+
+	const syncFromBrief = () => {
+		setDraft((current) => ({
+			...current,
+			...(activeBrief?.productSpec.expectedPriceVnd != null
+				? { avgTicketVnd: String(activeBrief.productSpec.expectedPriceVnd) }
+				: {}),
+			...(capacity?.maxOrdersPerDay != null
+				? { maxOrdersPerDay: String(capacity.maxOrdersPerDay) }
+				: {}),
+		}));
+	};
+
 	return (
 		<details className="rf-depth-scenario">
 			<summary className="rf-depth-summary">{labels.marketTitle}</summary>
 			<p className="rf-depth-note">{labels.marketNote}</p>
+			<p className="rf-depth-note">
+				{activeBrief
+					? isVi
+						? "Tương thích phạm vi: đang gắn với hồ sơ nghiên cứu hiện tại."
+						: "Scope compatibility: aligned with the active research brief."
+					: isVi
+						? "Chưa có hồ sơ nghiên cứu khớp phạm vi; số liệu đang là kịch bản nhập tay."
+						: "No matching research brief for this scope; values are manual scenario inputs."}
+			</p>
+			{(activeBrief?.productSpec.expectedPriceVnd != null ||
+				capacity?.maxOrdersPerDay != null) && (
+				<button
+					type="button"
+					className="rf-depth-sync-btn"
+					onClick={syncFromBrief}
+				>
+					{isVi ? "Đồng bộ giá & công suất từ Brief" : "Sync price & capacity"}
+				</button>
+			)}
 			<div className="rf-depth-fields">
 				{tamSamSomFields.map((field) => {
 					const integer =
@@ -381,6 +493,163 @@ function MarketScenario({
 					)}
 				</div>
 			)}
+			<div className="rf-depth-actions">
+				<button type="button" onClick={() => setShowLinkedBreakEven((v) => !v)}>
+					{isVi
+						? showLinkedBreakEven
+							? "Ẩn liên kết hòa vốn"
+							: "Liên kết TAM/SAM/SOM với hòa vốn"
+						: showLinkedBreakEven
+							? "Hide break-even linkage"
+							: "Link with break-even"}
+				</button>
+				<button type="button" onClick={() => setShowRange((v) => !v)}>
+					{isVi
+						? showRange
+							? "Ẩn kịch bản Thấp/Cơ sở/Cao"
+							: "So sánh Thấp/Cơ sở/Cao"
+						: showRange
+							? "Hide Low/Base/High"
+							: "Compare Low/Base/High"}
+				</button>
+			</div>
+			{showLinkedBreakEven && (
+				<div className="rf-depth-results">
+					<div className="rf-depth-fields">
+						<label className="rf-depth-field">
+							{isVi
+								? "Chi phí cố định tháng gồm tiền thuê (đồng)"
+								: "Monthly fixed cost incl. rent (VND)"}
+							<input
+								className="rf-depth-input"
+								type="number"
+								min={0}
+								step="any"
+								value={fixedCostDraft}
+								onChange={({ currentTarget }) =>
+									setFixedCostDraft(currentTarget.value)
+								}
+							/>
+						</label>
+						<label className="rf-depth-field">
+							{isVi
+								? "Chi phí biến đổi mỗi đơn (đồng)"
+								: "Variable cost per order (VND)"}
+							<input
+								className="rf-depth-input"
+								type="number"
+								min={0}
+								step="any"
+								value={variableCostDraft}
+								onChange={({ currentTarget }) =>
+									setVariableCostDraft(currentTarget.value)
+								}
+							/>
+						</label>
+					</div>
+					{linkedResult?.status === "ok" && (
+						<div>
+							<p className="rf-depth-text">
+								{isVi ? "Hòa vốn" : "Break-even"} ·{" "}
+								{number.format(linkedResult.breakEvenOrdersPerMonth)}{" "}
+								{isVi ? "đơn/tháng" : "orders/month"} (
+								{number.format(linkedResult.breakEvenOrdersPerDay)}{" "}
+								{labels.ordersPerDay})
+							</p>
+							<p className="rf-depth-text">
+								{isVi ? "Nhu cầu dự kiến" : "Expected demand"} ·{" "}
+								{number.format(linkedResult.demandOrdersPerMonth)} ·{" "}
+								{isVi ? "Công suất" : "Capacity"} ·{" "}
+								{number.format(linkedResult.capacityOrdersPerMonth)} ·{" "}
+								{isVi ? "Giới hạn bởi" : "Limited by"}:{" "}
+								{linkedResult.limitingFactor}
+							</p>
+							<p className="rf-depth-text">
+								{isVi ? "Chênh lệch ròng tháng" : "Net monthly surplus"} ·{" "}
+								{number.format(linkedResult.netMonthlySurplusVnd)}{" "}
+								{labels.monthlyUnit}
+							</p>
+							{linkedResult.capacityWarning && (
+								<p className="rf-depth-warning" role="status">
+									{linkedResult.capacityWarning}
+								</p>
+							)}
+							{linkedResult.demandWarning && (
+								<p className="rf-depth-warning" role="status">
+									{linkedResult.demandWarning}
+								</p>
+							)}
+						</div>
+					)}
+				</div>
+			)}
+			{showRange && (
+				<div className="rf-depth-results">
+					<div className="rf-depth-fields">
+						<label className="rf-depth-field">
+							{isVi ? "Thị phần thấp (0–1)" : "Low share (0–1)"}
+							<input
+								className="rf-depth-input"
+								type="number"
+								min={0}
+								max={1}
+								step="any"
+								value={lowShareDraft}
+								onChange={({ currentTarget }) =>
+									setLowShareDraft(currentTarget.value)
+								}
+							/>
+						</label>
+						<label className="rf-depth-field">
+							{isVi ? "Thị phần cơ sở (0–1)" : "Base share (0–1)"}
+							<input
+								className="rf-depth-input"
+								type="number"
+								min={0}
+								max={1}
+								step="any"
+								value={baseShareDraft}
+								onChange={({ currentTarget }) =>
+									setBaseShareDraft(currentTarget.value)
+								}
+							/>
+						</label>
+						<label className="rf-depth-field">
+							{isVi ? "Thị phần cao (0–1)" : "High share (0–1)"}
+							<input
+								className="rf-depth-input"
+								type="number"
+								min={0}
+								max={1}
+								step="any"
+								value={highShareDraft}
+								onChange={({ currentTarget }) =>
+									setHighShareDraft(currentTarget.value)
+								}
+							/>
+						</label>
+					</div>
+					{rangeResult?.status === "ok" && (
+						<div>
+							<p className="rf-depth-text">
+								{isVi ? "Thấp" : "Low"}: {number.format(rangeResult.low.somVnd)}{" "}
+								· {isVi ? "Cơ sở" : "Base"}:{" "}
+								{number.format(rangeResult.base.somVnd)} ·{" "}
+								{isVi ? "Cao" : "High"}:{" "}
+								{number.format(rangeResult.high.somVnd)} {labels.monthlyUnit}
+							</p>
+							<p className="rf-depth-note">{rangeResult.disclaimer}</p>
+						</div>
+					)}
+					{rangeResult?.status === "invalid_range" && (
+						<p className="rf-depth-warning" role="alert">
+							{isVi
+								? "Khoảng thị phần phải thỏa 0 ≤ Thấp ≤ Cơ sở ≤ Cao ≤ 1."
+								: "Share range must satisfy 0 ≤ Low ≤ Base ≤ High ≤ 1."}
+						</p>
+					)}
+				</div>
+			)}
 		</details>
 	);
 }
@@ -390,10 +659,12 @@ export function MarketDepthPanel({
 	scopeKey,
 	brief,
 	customerSurvey,
+	customerSegments,
 	priceGroup,
 	competitors,
 	matrix,
 	capacity,
+	breakEvenDefaults,
 }: MarketDepthPanelProps) {
 	const id = useId();
 	const labels = copy[locale];
@@ -429,6 +700,19 @@ export function MarketDepthPanel({
 						{customerSurvey.status !== "ready" && ` · ${labels.surveyNotReady}`}
 					</p>
 				)}
+				{customerSegments && customerSegments.length > 0 && (
+					<ul className="rf-depth-segments">
+						{customerSegments.map((segment) => (
+							<li key={segment.label}>
+								<strong>{segment.label}</strong>:{" "}
+								{segment.count == null
+									? labels.missing
+									: number.format(segment.count)}
+								{segment.note ? ` · ${segment.note}` : ""}
+							</li>
+						))}
+					</ul>
+				)}
 				<p className="rf-depth-note">{labels.customerNote}</p>
 			</section>
 			<section className="rf-depth-section">
@@ -463,6 +747,8 @@ export function MarketDepthPanel({
 								: "In store"}{" "}
 						· {number.format(priceGroup.observationCount)}{" "}
 						{labels.priceObservations}
+						{priceGroup.uniqueShopCount != null &&
+							` · ${number.format(priceGroup.uniqueShopCount)} ${locale === "vi" ? "quán duy nhất" : "unique shops"}`}
 					</p>
 				)}
 				<p className="rf-depth-note">{labels.priceNote}</p>
@@ -521,7 +807,15 @@ export function MarketDepthPanel({
 					{labels.capacityStatus[feasibility.status]}
 				</p>
 			</section>
-			<MarketScenario key={scopeKey} labels={labels} number={number} />
+			<MarketScenario
+				key={scopeKey}
+				labels={labels}
+				number={number}
+				locale={locale}
+				activeBrief={activeBrief}
+				capacity={capacity}
+				breakEvenDefaults={breakEvenDefaults}
+			/>
 		</section>
 	);
 }

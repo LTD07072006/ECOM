@@ -203,6 +203,18 @@ function scrubFinance(analysis: CompareAnalysis): void {
 	);
 }
 
+function scrubResearchAddonFinance(
+	addon: ResearchReportAddon,
+	keepFinance: boolean,
+): ResearchReportAddon {
+	const cloned = clonePlain(addon);
+	if (!keepFinance) {
+		cloned.financeIncluded = false;
+		cloned.financeSummary = null;
+	}
+	return cloned;
+}
+
 function emptyVerdict(): CompareVerdict {
 	return {
 		state: "empty",
@@ -379,7 +391,9 @@ export function buildCompareReportSnapshot(
 		includeComparison,
 		includeMethod: input.includeMethod !== false,
 		includeFinance: keepFinance,
-		researchAddon: input.researchAddon ?? null,
+		researchAddon: input.researchAddon
+			? scrubResearchAddonFinance(input.researchAddon, keepFinance)
+			: null,
 	};
 	return deepFreeze(snapshot);
 }

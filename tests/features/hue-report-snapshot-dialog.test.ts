@@ -10,6 +10,7 @@ import type {
 	MatrixCell,
 } from "../../src/features/hue/compare-analysis";
 import type { Data } from "../../src/features/hue/model";
+import { buildResearchReportAddon } from "../../src/features/hue/research-flow/report-addon";
 import type { TopRun, TopSite } from "../../src/features/hue/site-ranking";
 import type { EnrichedSiteResult } from "../../src/features/hue/site-score";
 
@@ -450,6 +451,45 @@ describe("buildCompareReportSnapshot", () => {
 		expect(lastCall?.pins.map((pin) => pin.label)).toEqual(["#1", "#2"]);
 	});
 
+	test("scrubs researchAddon financeSummary when includeFinance is false and keeps it when true", () => {
+		const analysis = makeAnalysis();
+		const addon = buildResearchReportAddon({
+			locale: "vi",
+			includeFinance: true,
+			financeSummary: {
+				monthlyRentVnd: 20_000_000,
+				fixedCostVnd: 50_000_000,
+				variableCostPerOrderVnd: 15_000,
+				breakEvenOrdersPerDay: 55,
+			},
+		});
+		const excluded = buildCompareReportSnapshot({
+			data: {} as Data,
+			analysis,
+			top: null,
+			locale: "vi",
+			includeMap: false,
+			includeFinance: false,
+			researchAddon: addon,
+		});
+		expect(excluded.researchAddon?.financeIncluded).toBe(false);
+		expect(excluded.researchAddon?.financeSummary).toBeNull();
+
+		const included = buildCompareReportSnapshot({
+			data: {} as Data,
+			analysis,
+			top: null,
+			locale: "vi",
+			includeMap: false,
+			includeFinance: true,
+			researchAddon: addon,
+		});
+		expect(included.researchAddon?.financeIncluded).toBe(true);
+		expect(included.researchAddon?.financeSummary?.monthlyRentVnd).toBe(
+			20_000_000,
+		);
+	});
+
 	test("defaults, deterministic ISO time, title and Vietnam filename", () => {
 		const analysis = makeAnalysis();
 		const snapshot = buildCompareReportSnapshot({
@@ -564,6 +604,8 @@ describe("ExportPdf dialog", () => {
 		expect(html).toContain("Download advanced PDF");
 		expect(html).toContain("Report title");
 		expect(html).toContain("Method appendix");
+		expect(html).toContain("Six-criteria research appendix (A1–A6)");
+		expect(html).not.toContain("Phụ lục A1–A6");
 		expect(html).toContain("The road layer is not loaded");
 		expect(html).toContain("The POI layer is not loaded");
 		expect(html).toContain("The report never adds private notes");

@@ -6,6 +6,7 @@ import {
 	isBriefAlignedWithScope,
 	loadBriefFromStorage,
 	researchBriefStorageKey,
+	resolveEffectiveFixedCostVnd,
 	sanitizeBriefForUrl,
 	saveBriefToStorage,
 } from "../../src/features/hue/research-flow/brief";
@@ -38,6 +39,8 @@ const filledBrief: ResearchBrief = {
 	},
 	constraints: {
 		fixedCostVnd: 20_000_000,
+		rentVndMonth: 12_000_000,
+		otherFixedCostVndMonth: 8_000_000,
 		variableCostPerOrderVnd: 12_000,
 		openDaysPerMonth: 28,
 		maxOrdersPerDay: 60,
@@ -130,6 +133,8 @@ test("the URL payload excludes private notes and finances", () => {
 	expect(payload).toBe('{"decision":"prioritize_survey"}');
 	for (const key of [
 		"fixedCostVnd",
+		"rentVndMonth",
+		"otherFixedCostVndMonth",
 		"variableCostPerOrderVnd",
 		"switchCondition",
 	]) {
@@ -141,6 +146,8 @@ test("blank financial fields create and save a valid brief", () => {
 	const store = memoryStore();
 	expect(defaultBrief.constraints).toEqual({
 		fixedCostVnd: null,
+		rentVndMonth: null,
+		otherFixedCostVndMonth: null,
 		variableCostPerOrderVnd: null,
 		openDaysPerMonth: null,
 		maxOrdersPerDay: null,
@@ -149,6 +156,30 @@ test("blank financial fields create and save a valid brief", () => {
 	expect(defaultBrief.productSpec.observedPriceVnd).toBeNull();
 	expect(saveBriefToStorage(() => store, defaultBrief, true)).toBe(true);
 	expect(loadBriefFromStorage(() => store, true)).toEqual(defaultBrief);
+});
+
+test("legacy brief without rentVndMonth/otherFixedCostVndMonth stays valid and avoids double-counting", () => {
+	const store = memoryStore();
+	const legacyBrief = {
+		...defaultBrief,
+		constraints: {
+			fixedCostVnd: 15_000_000,
+			variableCostPerOrderVnd: 10_000,
+			openDaysPerMonth: 26,
+			maxOrdersPerDay: 50,
+		},
+	};
+	store.map.set(
+		researchBriefStorageKey,
+		JSON.stringify({ version: 1, brief: legacyBrief }),
+	);
+	expect(loadBriefFromStorage(() => store, true)).toEqual(legacyBrief);
+	expect(resolveEffectiveFixedCostVnd(legacyBrief.constraints)).toBe(
+		15_000_000,
+	);
+	expect(resolveEffectiveFixedCostVnd(filledBrief.constraints)).toBe(
+		20_000_000,
+	);
 });
 
 test("storage without consent stays untouched and malformed storage reads as null", () => {

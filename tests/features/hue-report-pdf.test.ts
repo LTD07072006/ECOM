@@ -17,6 +17,10 @@ import {
 	truncateText,
 	wrapText,
 } from "../../src/features/hue/report/pdf-layout";
+import {
+	buildResearchReportAddon,
+	type ResearchReportAddon,
+} from "../../src/features/hue/research-flow/report-addon";
 import type { TopRun, TopSite } from "../../src/features/hue/site-ranking";
 import type {
 	EnrichedSiteResult,
@@ -266,7 +270,13 @@ function makeAnalysis(
 			rows: [],
 			cells: [],
 			winsBySite: [
-				{ index: 0, letter: "A", name: "Cà phê Chân Cầu", wins: 4, ties: 1 },
+				{
+					index: 0,
+					letter: "A",
+					name: "Cà phê Chân Cầu",
+					wins: 4,
+					ties: 1,
+				},
 				{ index: 1, letter: "B", name: "Mọt", wins: 1, ties: 1 },
 			],
 			ties: 1,
@@ -836,7 +846,10 @@ describe("report flags, ties, limits and finance", () => {
 				missingAxesBySite: [
 					{ letter: "A", axes: ["access"], remediation: null },
 				],
-				headline: { vi: "Chưa đủ dữ liệu để kết luận", en: "Not enough data" },
+				headline: {
+					vi: "Chưa đủ dữ liệu để kết luận",
+					en: "Not enough data",
+				},
 				bullets: { vi: [], en: [] },
 			},
 		});
@@ -855,6 +868,229 @@ describe("report flags, ties, limits and finance", () => {
 			expect(text).toContain("Chưa đủ dữ liệu để đề xuất vị trí");
 			expect(text).not.toContain("Vị trí dẫn đầu:");
 			expect(text).not.toContain("NaN");
+		});
+	});
+});
+
+function sampleResearchAddon(
+	locale: "vi" | "en",
+	includeFinance: boolean,
+): ResearchReportAddon {
+	return buildResearchReportAddon({
+		locale,
+		includeFinance,
+		sixQuestions: {
+			"Khảo sát đâu trước?":
+				locale === "vi" ? "Ưu tiên điểm A trước" : "Survey site A first",
+			"Phục vụ ai?":
+				locale === "vi" ? "Sinh viên và văn phòng" : "Students and office",
+			"Mức giá nào?": "25.000–45.000 VND",
+			"Đối thủ nào?":
+				locale === "vi" ? "8 quán cùng bán kính" : "8 nearby cafes",
+			"Rủi ro nào?": locale === "vi" ? "Cắt sông giờ cao điểm" : "River cut",
+			"Cần xác minh gì?":
+				locale === "vi" ? "Chỗ đậu xe và giá thuê" : "Parking and rent",
+		},
+		evidenceSummary: {
+			sites: {
+				"site-a": {
+					siteId: "site-a",
+					rows: [
+						{
+							id: "ev-1",
+							group: "demand",
+							label: locale === "vi" ? "Mật độ dân cư" : "Population density",
+							value: 4123.4,
+							unit: "ppl/km2",
+							status: "verified",
+							source: "GSO 2025",
+							updatedAt: "2026-10-01",
+						},
+					],
+				},
+			},
+		} as unknown as Parameters<
+			typeof buildResearchReportAddon
+		>[0]["evidenceSummary"],
+		beforeSnapshot: {
+			snapshotId: "snap-before",
+			researchId: "res-1",
+			savedAt: "2026-11-01T00:00:00.000Z",
+			scopeKey: "hue:cafe:500",
+			datasetVersion: "v1",
+			formulaVersion: "f1",
+			weights: { demand: 40, competition: 35, access: 25 },
+			candidates: [
+				{
+					siteId: "site-a",
+					label: "Cà phê Chân Cầu",
+					gisScoreRaw: 65.2,
+					feasibilityStatus: "undetermined",
+					recommendation:
+						locale === "vi" ? "Chờ thêm bằng chứng" : "Wait for evidence",
+					nextAction: locale === "vi" ? "Đếm khách" : "Count footfall",
+					reasonCodes: ["thin_sample"],
+					ownerAlias: "owner-1",
+					todoStatus: "todo",
+					shortlistAction: "defer",
+				},
+			],
+			newEvidenceNote: null,
+			idempotencyKey: "k-before",
+		},
+		afterSnapshot: {
+			snapshotId: "snap-after",
+			researchId: "res-1",
+			savedAt: "2026-12-01T00:00:00.000Z",
+			scopeKey: "hue:cafe:500",
+			datasetVersion: "v1",
+			formulaVersion: "f1",
+			weights: { demand: 40, competition: 35, access: 25 },
+			candidates: [
+				{
+					siteId: "site-a",
+					label: "Cà phê Chân Cầu",
+					gisScoreRaw: 70.1,
+					feasibilityStatus: "priority_survey",
+					recommendation:
+						locale === "vi" ? "Ưu tiên khảo sát thực địa" : "Priority survey",
+					nextAction: locale === "vi" ? "Hẹn chủ nhà" : "Meet landlord",
+					reasonCodes: ["verified_demand"],
+					ownerAlias: "owner-1",
+					todoStatus: "checked",
+					shortlistAction: "keep",
+				},
+			],
+			newEvidenceNote: null,
+			idempotencyKey: "k-after",
+		},
+		verificationSummary: {
+			verifiedCount: 3,
+			pendingCount: 2,
+			disputedCount: 1,
+			note:
+				locale === "vi"
+					? "Đã rà soát sơ bộ 3/6 mục"
+					: "Preliminary check on 3/6 items",
+		},
+		dataDates: {
+			osmPois: "2026-10-01",
+			gsoYearbook: "2025-12-31",
+		},
+		weightVersions: [
+			{
+				versionId: "w-2",
+				savedAt: "2026-11-15T00:00:00.000Z",
+				weights: { demand: 40, competition: 35, access: 25 },
+				reason:
+					locale === "vi" ? "Điều chỉnh sau khảo sát" : "Post-survey tune",
+				previousVersionId: "w-1",
+			},
+		],
+		outcomes: [
+			{
+				outcomeId: "out-1",
+				researchId: "res-1",
+				snapshotId: "snap-after",
+				siteId: "site-a",
+				period: "2026-12",
+				status: "operating",
+				actualOrders: 55,
+				actualRevenueVnd: 66000000,
+				actualRentVnd: 18500000,
+				actualCostVnd: 45000000,
+				expectedOrders: 70,
+				expectedRevenueVnd: 84000000,
+				source: "manual",
+				recordedAt: "2026-12-20T00:00:00.000Z",
+			},
+		],
+		financeSummary: {
+			monthlyRentVnd: 18500000,
+			fixedCostVnd: 45000000,
+			variableCostPerOrderVnd: 16500,
+			breakEvenOrdersPerDay: 62.5,
+		},
+	});
+}
+
+describe("B09 research appendix PDF parity", () => {
+	test("renders full appendix with includeFinance false and leaks zero finance strings", async () => {
+		const pollutedAddon: ResearchReportAddon = {
+			...sampleResearchAddon("vi", true),
+			financeIncluded: true,
+		};
+		const snapshot = fullSnapshot({
+			includeFinance: false,
+			researchAddon: pollutedAddon,
+		});
+		const bytes = await build(snapshot);
+		expect(bytes.byteLength).toBeGreaterThan(20_000);
+		if (!pdftotext) return;
+		withTempFile(bytes, (file) => {
+			const text = normalized(extractText(file));
+			expect(text).toContain("Phụ lục nghiên cứu 6 tiêu chí (A1–A6)");
+			expect(text).toContain("1. Sáu câu hỏi quyết định");
+			expect(text).toContain("Ưu tiên điểm A trước");
+			expect(text).toContain("2. Bảng bằng chứng bốn trụ cột");
+			expect(text).toContain("Mật độ dân cư");
+			expect(text).toContain("GSO 2025");
+			expect(text).toContain("3. Danh sách rút gọn & quyết định ứng viên");
+			expect(text).toContain("Ưu tiên khảo sát thực địa");
+			expect(text).toContain("verified_demand");
+			expect(text).toContain("4. Chất lượng xác minh, hạn chế & ngày dữ liệu");
+			expect(text).toContain("2026-10-01");
+			expect(text).toContain("5. So sánh trước/sau & theo dõi kết quả");
+			expect(text).toContain("site-a");
+			expect(text).toContain("65,2 -> 70,1");
+			expect(text).toContain("w-2");
+			// Zero finance leakage even if addon carried financeSummary
+			expect(text).not.toContain("6. Tóm tắt tài chính");
+			expect(text).not.toContain("18.500.000");
+			expect(text).not.toContain("45.000.000");
+			expect(text).not.toContain("62,5");
+		});
+	});
+
+	test("includes optional finance summary when includeFinance is true", async () => {
+		const snapshot = fullSnapshot({
+			includeFinance: true,
+			researchAddon: sampleResearchAddon("vi", true),
+		});
+		const bytes = await build(snapshot);
+		if (!pdftotext) return;
+		withTempFile(bytes, (file) => {
+			const text = normalized(extractText(file));
+			expect(text).toContain("6. Tóm tắt tài chính");
+			expect(text).toContain("18.500.000 ₫");
+			expect(text).toContain("45.000.000 ₫");
+			expect(text).toContain("16.500 ₫");
+			expect(text).toContain("62,5");
+		});
+	});
+
+	test("renders English appendix labels with zero leaked Vietnamese appendix heading", async () => {
+		const snapshot = fullSnapshot({
+			locale: "en",
+			title: "Huế research appendix EN",
+			includeFinance: false,
+			researchAddon: sampleResearchAddon("en", false),
+		});
+		const bytes = await build(snapshot);
+		if (!pdftotext) return;
+		withTempFile(bytes, (file) => {
+			const text = normalized(extractText(file));
+			expect(text).toContain("Six-criteria research appendix (A1–A6)");
+			expect(text).toContain("1. Six decision questions");
+			expect(text).toContain("Survey site A first");
+			expect(text).toContain("2. Four-pillar evidence table");
+			expect(text).toContain("3. Shortlist & candidate decisions");
+			expect(text).toContain(
+				"4. Verification quality, limitations & data dates",
+			);
+			expect(text).toContain("5. Before/after diff & outcome tracking");
+			expect(text).not.toContain("Phụ lục A1–A6");
+			expect(text).not.toContain("Phụ lục nghiên cứu");
 		});
 	});
 });

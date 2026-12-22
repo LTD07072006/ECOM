@@ -52,9 +52,16 @@ import {
 import "./customers.css";
 import {
 	buildEvidenceSummary,
+	createDefaultSamplePlan,
 	EvidenceDrawer,
+	filterObservationsByScope,
+	loadResearchConsent,
 	type PrimaryObservation,
 	PrimarySurveyPanel,
+	saveResearchConsent,
+	summarizeCheckedCompetitors,
+	summarizeCustomerSurvey,
+	useResearchFlowState,
 } from "../research-flow";
 import { buildScopeKey } from "../research-flow/brief";
 import { placeDetail } from "./point-readout";
@@ -411,10 +418,17 @@ export function Customers({
 	const [remoteIsochrone, setRemoteIsochrone] =
 		useState<HueIsochroneResult | null>(null);
 	const [isochroneLoading, setIsochroneLoading] = useState(false);
-	const [researchObservations, setResearchObservations] = useState<
-		PrimaryObservation[]
-	>([]);
-	const [researchConsent, setResearchConsent] = useState(false);
+	const [researchConsent, setResearchConsent] = useState(() =>
+		typeof window === "undefined"
+			? false
+			: loadResearchConsent(window.localStorage),
+	);
+	const handleResearchConsentChange = (next: boolean) => {
+		setResearchConsent(next);
+		if (typeof window !== "undefined") {
+			saveResearchConsent(window.localStorage, next);
+		}
+	};
 
 	useEffect(() => {
 		try {
@@ -452,38 +466,32 @@ export function Customers({
 	const researchSiteId = activeCentre
 		? `${activeCentre.lon.toFixed(6)},${activeCentre.lat.toFixed(6)}`
 		: "customers-active";
-	const researchEvidence = useMemo(
+	const flowState = useResearchFlowState({
+		scopeKey: researchScopeKey,
+		brief: null,
+		consent: researchConsent,
+		storage: typeof window === "undefined" ? null : window.localStorage,
+	});
+	const researchObservations = flowState.state.observations;
+	const activeSiteObservations = useMemo(
 		() =>
-			buildEvidenceSummary({
-				locale,
-				scope: {
-					industry: scope.industry,
-					radiusKm: scope.radiusKm,
-					wardCodes: scope.wards,
-					datasetVersion: data.version ?? null,
-				},
-				sites: activeCentre
-					? [
-							{
-								siteId: researchSiteId,
-								name: `Tâm ${activeIndex + 1}`,
-								scopeKey: researchScopeKey,
-							},
-						]
-					: [],
-				activeSiteId: researchSiteId,
+			filterObservationsByScope(researchObservations, {
+				researchId: flowState.researchId,
+				siteId: researchSiteId,
 			}),
-		[
-			activeCentre,
-			activeIndex,
-			data.version,
-			locale,
-			researchScopeKey,
-			researchSiteId,
-			scope.industry,
-			scope.radiusKm,
-			scope.wards,
-		],
+		[flowState.researchId, researchObservations, researchSiteId],
+	);
+	const mapPoiIds = useMemo(() => {
+		const ids: string[] = [];
+		for (const feature of data.pois?.features ?? []) {
+			const id = feature.properties?.id;
+			if (typeof id === "string" && id.trim()) ids.push(id.trim());
+		}
+		return ids;
+	}, [data.pois?.features]);
+	const samplePlan = useMemo(
+		() => createDefaultSamplePlan([researchSiteId], 5),
+		[researchSiteId],
 	);
 	const pointA = centers[0] ?? null;
 	const pointAInHue =
@@ -575,6 +583,89 @@ export function Customers({
 			),
 		[data, centers, scope.industry, scope.radiusKm],
 	);
+	const activeCensus = censuses[activeIndex] ?? null;
+	const researchEvidence = useMemo(() => {
+		const customerSummary = summarizeCustomerSurvey(
+			activeSiteObservations,
+			customerSampleMinimum,
+		);
+		const checked = summarizeCheckedCompetitors(
+			activeSiteObservations,
+			mapPoiIds,
+		);
+		const hasPoiLayer = Boolean(data.pois);
+		return buildEvidenceSummary({
+			locale,
+			scope: {
+				industry: scope.industry,
+				radiusKm: scope.radiusKm,
+				wardCodes: scope.wards,
+				datasetVersion: data.version ?? null,
+				researchId: flowState.researchId,
+			},
+			sites: activeCentre
+				? [
+						{
+							siteId: researchSiteId,
+							slotLabel: centerName(activeIndex),
+							name: `Tâm ${centerName(activeIndex)}`,
+							scopeKey: researchScopeKey,
+							territory: {
+								layersLoaded: {
+									wards: Boolean(data.wards),
+									pois: hasPoiLayer,
+									companies: Boolean(data.companies),
+								},
+								datasetDate: data.version ?? null,
+							},
+							customer: {
+								observed: customerSummary.status === "ready",
+								validResponses: customerSummary.individualValidCount,
+								topPurpose: customerSummary.topPurpose,
+								weeklyFrequency: customerSummary.medianFrequency,
+								recentSpendVnd: customerSummary.medianSpendVnd,
+							},
+							competitorPrice: {
+								customersFourGroupPoiCount: hasPoiLayer
+									? (activeCensus?.total ?? null)
+									: null,
+								sameIndustryCount: hasPoiLayer
+									? (activeCensus?.counts.industry ?? null)
+									: null,
+								thinSample: activeCensus?.sparse ?? false,
+								checkedCompetitorsCount:
+									checked.totalUniqueCheckedShops > 0
+										? checked.totalUniqueCheckedShops
+										: null,
+								competitorListTotal:
+									hasPoiLayer && activeCensus
+										? activeCensus.counts.industry
+										: null,
+								discoveredOutsideMapCount: checked.discoveredOutsideMapCount,
+							},
+						},
+					]
+				: [],
+			activeSiteId: researchSiteId,
+		});
+	}, [
+		activeCensus,
+		activeCentre,
+		activeIndex,
+		activeSiteObservations,
+		data.companies,
+		data.pois,
+		data.version,
+		data.wards,
+		flowState.researchId,
+		locale,
+		mapPoiIds,
+		researchScopeKey,
+		researchSiteId,
+		scope.industry,
+		scope.radiusKm,
+		scope.wards,
+	]);
 	const gaps = useMemo(
 		() => serviceGaps(data, centers, scope.radiusKm),
 		[data, centers, scope.radiusKm],
@@ -658,21 +749,26 @@ export function Customers({
 					/>
 					<PrimarySurveyPanel
 						locale={locale}
-						researchId={researchScopeKey}
+						researchId={flowState.researchId}
 						siteId={researchSiteId}
-						siteName={`Tâm ${activeIndex + 1}`}
-						records={researchObservations.filter(
-							(record) => record.siteId === researchSiteId,
-						)}
+						siteName={`Tâm ${centerName(activeIndex)}`}
+						records={researchObservations}
+						allSiteRecords={researchObservations}
+						samplePlan={samplePlan}
+						mapPoiIds={mapPoiIds}
 						minSample={customerSampleMinimum}
 						consent={researchConsent}
-						onChange={(next) =>
-							setResearchObservations((current) => [
-								...current.filter((record) => record.siteId !== researchSiteId),
-								...next,
-							])
+						onChange={(next: PrimaryObservation[]) =>
+							flowState.update({
+								observations: [
+									...researchObservations.filter(
+										(record) => record.siteId !== researchSiteId,
+									),
+									...next.filter((record) => record.siteId === researchSiteId),
+								],
+							})
 						}
-						onConsentChange={setResearchConsent}
+						onConsentChange={handleResearchConsentChange}
 					/>
 				</div>
 			) : null}

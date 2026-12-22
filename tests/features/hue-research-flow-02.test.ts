@@ -3,6 +3,11 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { EvidenceDrawer } from "../../src/features/hue/research-flow/EvidenceDrawer";
 import {
+	buildExecutiveSummary,
+	buildSixQuestions,
+	ExecutiveSummaryCard,
+} from "../../src/features/hue/research-flow/ExecutiveSummaryCard";
+import {
 	buildEvidenceScopeKey,
 	buildEvidenceSummary,
 	type EvidenceScope,
@@ -385,5 +390,175 @@ describe("Phase A2 — Four-pillar evidence model", () => {
 		expect(openHtml).toContain("Mặt bằng và vận hành");
 		expect(openHtml).toContain("Mẫu mỏng");
 		expect(openHtml).toContain("Chưa khảo sát");
+		expect(openHtml).toContain("Chưa có ngày cập nhật");
+	});
+
+	it("emits discovered-outside-map row, handles coverage denominator 0/null without %, and keeps retrievedAt separate", () => {
+		const summary = buildEvidenceSummary({
+			locale: "vi",
+			scope: BASE_SCOPE,
+			sites: [
+				{
+					siteId: "s-cov",
+					slotLabel: "A",
+					name: "Coverage Cafe",
+					territory: {
+						wardCode: "19789",
+						wardName: "Phường Thuận Hóa",
+						profilePopulation: 98923,
+						profileAreaKm2: 12.5,
+						estimatedRadiusPopulation: 10200,
+					},
+					competitorPrice: {
+						sameIndustryCount: 3,
+						checkedCompetitorsCount: 2,
+						competitorListTotal: 0,
+						discoveredOutsideMapCount: 2,
+						osmSnapshotDate: null,
+						osmRetrievedAt: "2026-12-20",
+					},
+					siteOperations: {
+						scoreRaw: 68,
+						matrixWins: 14,
+						matrixValidConfigs: 20,
+						matrixTies: 1,
+					},
+				},
+			],
+		});
+
+		const sameInd = rowByCode(summary, "s-cov", "poi_same_industry");
+		expect(sameInd.sourceDate).toBeNull();
+		expect(sameInd.retrievedAt).toBe("2026-12-20");
+		expect(sameInd.spatialScope).toContain("500");
+
+		const checked = rowByCode(summary, "s-cov", "competitors_checked");
+		expect(checked.coverage).toEqual({
+			numerator: 2,
+			denominator: 0,
+			unit: "quán",
+		});
+
+		const outside = rowByCode(
+			summary,
+			"s-cov",
+			"competitors_discovered_outside_map",
+		);
+		expect(outside.value).toBe(2);
+		expect(outside.coverage).toEqual({
+			numerator: 2,
+			denominator: null,
+			unit: "quán",
+		});
+
+		const radiusPop = rowByCode(summary, "s-cov", "pop_radius_estimated");
+		expect(radiusPop.formula).toBeTruthy();
+		expect(radiusPop.inputs?.length).toBeGreaterThanOrEqual(2);
+
+		const html = renderToStaticMarkup(
+			createElement(EvidenceDrawer, {
+				siteEvidence: getSiteEvidence(summary, "s-cov"),
+				locale: "vi",
+				open: true,
+				focusCode: "competitors_discovered_outside_map",
+			}),
+		);
+		expect(html).toContain('role="dialog"');
+		expect(html).toContain('data-evidence-focused="true"');
+		expect(html).toContain("Chưa có ngày cập nhật");
+		expect(html).toContain("Truy xuất: 2026-12-20");
+		expect(html).toContain("2/0 quán");
+		expect(html).not.toContain("NaN%");
+		expect(html).not.toContain("Infinity%");
+	});
+
+	it("renders controlled EvidenceDrawer in EN with No update date copy", () => {
+		const summary = buildEvidenceSummary({
+			locale: "en",
+			scope: BASE_SCOPE,
+			sites: [
+				{
+					siteId: "s-en",
+					name: "EN Pin",
+					competitorPrice: { sameIndustryCount: 1, osmSnapshotDate: null },
+				},
+			],
+		});
+		const html = renderToStaticMarkup(
+			createElement(EvidenceDrawer, {
+				siteEvidence: getSiteEvidence(summary, "s-en"),
+				locale: "en",
+				open: true,
+				focusGroup: "competitor_price",
+			}),
+		);
+		expect(html).toContain("No update date");
+		expect(html).toContain('data-group-focused="true"');
+	});
+
+	it("builds deterministic 6 shared questions and 30-second summary in VI/EN without declaring rent-ready from GIS", () => {
+		const evSummary = buildEvidenceSummary({
+			locale: "vi",
+			scope: BASE_SCOPE,
+			exportedAt: "2026-12-22T17:00:00Z",
+			sites: [
+				{
+					siteId: "osm-chan-cau",
+					slotLabel: "A",
+					name: "Cà phê Chân Cầu",
+					competitorPrice: {
+						sameIndustryCount: 1,
+						thinSample: true,
+						checkedCompetitorsCount: 1,
+						competitorListTotal: 1,
+						discoveredOutsideMapCount: 2,
+						osmSnapshotDate: "2026-12-03",
+					},
+					siteOperations: {
+						scoreRaw: 70.1,
+						matrixWins: 14,
+						matrixValidConfigs: 20,
+						matrixTies: 2,
+					},
+				},
+			],
+		});
+		const site = getSiteEvidence(evSummary, "osm-chan-cau");
+		const viInput = {
+			locale: "vi" as const,
+			siteEvidence: site,
+			observedPriceRangeVnd: { min: 25000, max: 35000, sampleSize: 4 },
+			exportedAt: "2026-12-22T17:00:00Z",
+		};
+		const qs1 = buildSixQuestions(viInput);
+		const qs2 = buildSixQuestions(viInput);
+		expect(qs1).toEqual(qs2);
+		expect(qs1.map((q) => q.number)).toEqual([1, 2, 3, 4, 5, 6]);
+		expect(qs1[0].question).toBe("Khảo sát đâu trước và vì sao?");
+		expect(qs1[3].answer).toContain("2 quán ngoài danh sách bản đồ");
+		expect(qs1[5].triggers?.length).toBeGreaterThan(0);
+
+		const exec = buildExecutiveSummary(viInput);
+		expect(exec.canDeclareRentReady).toBe(false);
+		expect(exec.dataDate).toBe("2026-12-03");
+		expect(exec.exportedAt).toBe("2026-12-22T17:00:00Z");
+		expect(exec.topReasons.length).toBe(2);
+
+		const cardHtml = renderToStaticMarkup(
+			createElement(ExecutiveSummaryCard, {
+				...viInput,
+				onInspectEvidence: () => {},
+				onNavigateTab: () => {},
+			}),
+		);
+		expect(cardHtml).toContain("Tóm tắt 30 giây");
+		expect(cardHtml).toContain("Ngày dữ liệu");
+		expect(cardHtml).toContain("Ngày xuất");
+		expect(cardHtml).toContain("6 câu hỏi quyết định");
+		expect(cardHtml).toContain('class="rf-exec-reason-btn"');
+
+		const enQs = buildSixQuestions({ ...viInput, locale: "en" });
+		expect(enQs).toHaveLength(6);
+		expect(enQs[0].question).toBe("Where should we survey first and why?");
 	});
 });

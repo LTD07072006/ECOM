@@ -3,7 +3,11 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
 	checkCapacityFeasibility,
+	computeLowBaseHighScenarios,
+	computeMarketAndBreakEven,
 	computeTamSamSom,
+	evaluatePeriodTrend,
+	normalizeSharePercentToRatio,
 	summarizeCompetitorBreakdown,
 	summarizeStabilityFromMatrix,
 	type TamSamSomInput,
@@ -343,4 +347,194 @@ test("the panel renders four VI/EN sections and seven empty scenario fields", ()
 		expect((html.match(/value=""/g) ?? []).length).toBe(7);
 		expect(html).not.toContain("<meter");
 	}
+});
+
+describe("TC4 market sizing + break-even linkage (B05)", () => {
+	const b05Base = {
+		totalTargetCustomers: 10_000,
+		serviceableTargetCustomers: 2_000,
+		monthlyFrequency: 2,
+		avgTicketVnd: 35_000,
+		expectedShareRatio: 0.05,
+		maxOrdersPerDay: 40,
+		openDaysPerMonth: 30,
+		fixedCostVnd: 30_000_000,
+		fixedCostIncludesRent: true,
+		variableCostPerOrderVnd: 15_000,
+	};
+
+	test("normalizes percent to ratio once and rejects out-of-range values", () => {
+		expect(normalizeSharePercentToRatio(5)).toBe(0.05);
+		expect(normalizeSharePercentToRatio(50)).toBe(0.5);
+		expect(normalizeSharePercentToRatio(0)).toBe(0);
+		expect(normalizeSharePercentToRatio(100)).toBe(1);
+		expect(normalizeSharePercentToRatio(-1)).toBeNull();
+		expect(normalizeSharePercentToRatio(101)).toBeNull();
+		expect(normalizeSharePercentToRatio(Number.NaN)).toBeNull();
+	});
+
+	test("B05 exact arithmetic: 5% share, 40/day capacity", () => {
+		const res = computeMarketAndBreakEven(b05Base);
+		expect(res).toMatchObject({
+			status: "ok",
+			tamVnd: 700_000_000,
+			samVnd: 140_000_000,
+			somVnd: 7_000_000,
+			shareLimitedVnd: 7_000_000,
+			capacityVnd: 42_000_000,
+			demandOrdersPerMonth: 200,
+			capacityOrdersPerMonth: 1_200,
+			limitingFactor: "share",
+			totalFixedCostVnd: 30_000_000,
+			contributionPerOrderVnd: 20_000,
+			breakEvenOrdersPerMonth: 1_500,
+			breakEvenOrdersPerDay: 50,
+			demandShortfallOrdersPerMonth: 1_300,
+			capacityMeetsBreakEven: false,
+			demandMeetsBreakEven: false,
+			netMonthlySurplusVnd: -26_000_000,
+			commerciallyFeasible: false,
+		});
+		if (res.status === "ok") {
+			expect(res.capacityWarning).not.toBeNull();
+			expect(res.demandWarning).not.toBeNull();
+		}
+	});
+
+	test("B05 sub-case 2: capacity 60/day passes capacity but demand still fails break-even", () => {
+		const res = computeMarketAndBreakEven({
+			...b05Base,
+			maxOrdersPerDay: 60,
+		});
+		expect(res).toMatchObject({
+			status: "ok",
+			capacityOrdersPerMonth: 1_800,
+			capacityMeetsBreakEven: true,
+			demandMeetsBreakEven: false,
+			commerciallyFeasible: false,
+			capacityWarning: null,
+		});
+		if (res.status === "ok") {
+			expect(res.demandWarning).not.toBeNull();
+		}
+	});
+
+	test("B05 sub-case 3: share 50% + capacity 40/day is capacity-limited", () => {
+		const res = computeMarketAndBreakEven({
+			...b05Base,
+			expectedShareRatio: 0.5,
+			maxOrdersPerDay: 40,
+		});
+		expect(res).toMatchObject({
+			status: "ok",
+			shareLimitedVnd: 70_000_000,
+			capacityVnd: 42_000_000,
+			somVnd: 42_000_000,
+			limitingFactor: "capacity",
+		});
+	});
+
+	test("avoids double-counting rent when fixedCostVnd already includes rent", () => {
+		const combined = computeMarketAndBreakEven({
+			...b05Base,
+			rentVndMonth: 10_000_000,
+			fixedCostVnd: 30_000_000,
+			fixedCostIncludesRent: true,
+		});
+		expect(combined).toMatchObject({
+			status: "ok",
+			totalFixedCostVnd: 30_000_000,
+		});
+		const split = computeMarketAndBreakEven({
+			...b05Base,
+			fixedCostVnd: null,
+			rentVndMonth: 10_000_000,
+			otherFixedCostVndMonth: 20_000_000,
+		});
+		expect(split).toMatchObject({
+			status: "ok",
+			totalFixedCostVnd: 30_000_000,
+			fixedCostIncludesRent: true,
+		});
+	});
+
+	test("low/base/high scenarios require an ordered range and reject invalid ranges", () => {
+		expect(
+			computeLowBaseHighScenarios(b05Base, {
+				lowShareRatio: 0.2,
+				baseShareRatio: 0.1,
+				highShareRatio: 0.3,
+			}).status,
+		).toBe("invalid_range");
+
+		const ok = computeLowBaseHighScenarios(b05Base, {
+			lowShareRatio: 0.05,
+			baseShareRatio: 0.1,
+			highShareRatio: 0.2,
+		});
+		expect(ok.status).toBe("ok");
+		if (ok.status === "ok") {
+			expect(ok.low.somVnd).toBe(7_000_000);
+			expect(ok.base.somVnd).toBe(14_000_000);
+			expect(ok.high.somVnd).toBe(28_000_000);
+			expect(ok.disclaimer).toContain("không phải khoảng tin cậy");
+		}
+	});
+
+	test("trend guard rejects weight-change entries and 2-period changes as sustained trends", () => {
+		expect(
+			evaluatePeriodTrend([
+				{ period: "run-1", value: 70, isWeightChange: true },
+				{ period: "run-2", value: 85, isWeightChange: true },
+			]).status,
+		).toBe("not_market_trend");
+
+		expect(
+			evaluatePeriodTrend([{ period: "2026-01", value: 100 }]).status,
+		).toBe("insufficient_periods");
+
+		const two = evaluatePeriodTrend([
+			{ period: "2026-01", value: 100 },
+			{ period: "2026-02", value: 120 },
+		]);
+		expect(two).toMatchObject({
+			status: "two_period_change",
+			delta: 20,
+			percentChange: 20,
+			isSustainedTrend: false,
+		});
+
+		const three = evaluatePeriodTrend([
+			{ period: "2026-01", value: 100 },
+			{ period: "2026-02", value: 110 },
+			{ period: "2026-03", value: 130 },
+		]);
+		expect(three).toMatchObject({
+			status: "multi_period_observed",
+			comparablePeriods: 3,
+			delta: 30,
+			isSustainedTrend: true,
+		});
+	});
+});
+
+test("panel renders customer segments and unique shop count when supplied", () => {
+	const html = renderToStaticMarkup(
+		createElement(MarketDepthPanel, {
+			locale: "vi",
+			scopeKey: "scope-seg",
+			customerSegments: [{ label: "Sinh viên", count: 120 }],
+			priceGroup: {
+				itemName: "Cà phê sữa",
+				servingSize: "M",
+				channel: "in_store",
+				observationCount: 8,
+				uniqueShopCount: 5,
+				medianRegularPriceVnd: 25_000,
+			},
+		}),
+	);
+	expect(html).toContain("Sinh viên");
+	expect(html).toContain("120");
+	expect(html).toContain("5 quán duy nhất");
 });

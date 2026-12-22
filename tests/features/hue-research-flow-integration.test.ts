@@ -5,21 +5,27 @@ import {
 	buildScopeKey,
 	createDefaultBrief,
 	invalidateOutOfScopeConclusions,
+	resolveEffectiveFixedCostVnd,
 	sanitizeBriefForUrl,
 } from "../../src/features/hue/research-flow";
 import {
+	loadResearchConsent,
 	loadResearchFlowState,
+	saveResearchConsent,
 	saveResearchFlowState,
 } from "../../src/features/hue/research-flow/useResearchFlowState";
 
-function storage(initial?: string) {
-	let value = initial ?? null;
+function storage(initial?: Record<string, string>) {
+	const map = new Map<string, string>(Object.entries(initial ?? {}));
 	let writes = 0;
 	return {
-		getItem: () => value,
-		setItem: (_key: string, next: string) => {
+		getItem: (key: string) => map.get(key) ?? null,
+		setItem: (key: string, next: string) => {
 			writes += 1;
-			value = next;
+			map.set(key, next);
+		},
+		removeItem: (key: string) => {
+			map.delete(key);
 		},
 		writes: () => writes,
 	};
@@ -34,20 +40,98 @@ const scope = {
 };
 
 describe("research flow integration bridge", () => {
-	test("Compare wires A2, A4, A5 and the research PDF addon", () => {
+	test("Compare wires TC1-TC6, unified persistence, real 4-group & checked competitor counts, and both PDF mounts", () => {
 		const source = readFileSync(
 			resolve(process.cwd(), "src/features/hue/studies/Compare.tsx"),
 			"utf8",
 		);
 		const normalized = source.replace(/\s+/g, " ");
+		// Core components mounted
+		expect(normalized).toContain("<ExecutiveSummaryCard");
 		expect(normalized).toContain("<MarketDepthPanel");
 		expect(normalized).toContain("<EvidenceDrawer");
-		expect(normalized).toContain("evidenceSummary: compareEvidenceSummary");
-		expect(normalized).toContain("productPriceVnd: researchBrief.productSpec");
-		expect(normalized).toContain("maxOrdersPerDay: researchBrief.constraints");
+		expect(normalized).toContain("<VerificationPanel");
+		expect(normalized).toContain("<DecisionHistoryPanel");
+		// Map stage stays above ExecutiveSummaryCard and MarketDepthPanel
+		expect(source.indexOf('id="compare-map-stage"')).toBeLessThan(
+			source.indexOf("<ExecutiveSummaryCard"),
+		);
 		expect(source.indexOf('id="compare-map-stage"')).toBeLessThan(
 			source.indexOf("<MarketDepthPanel"),
 		);
+		// Unified persistence via consent + useResearchFlowState
+		expect(normalized).toContain("loadResearchConsent");
+		expect(normalized).toContain("saveResearchConsent");
+		expect(normalized).toContain("useResearchFlowState");
+		// Shared 4-group POI definition & real checkedCompetitors (never broadGroupCount or countedCompetitorCount)
+		expect(normalized).toContain(
+			"sourceBucket(feature, scope.industry, allSources)",
+		);
+		expect(normalized).not.toContain(
+			"customersFourGroupPoiCount: site.scoreResult.broadGroupCount",
+		);
+		expect(normalized).not.toContain(
+			"customersFourGroupPoi: site.scoreResult.broadGroupCount",
+		);
+		expect(normalized).not.toContain(
+			"checkedCompetitors: site.scoreResult.countedCompetitorCount",
+		);
+		expect(normalized).toContain(
+			"summarizeCheckedCompetitors(observations, mapPoiIds)",
+		);
+		expect(normalized).toContain("discoveredOutsideMapCount");
+		// Financial consistency between A4 MarketDepthPanel and A5 VerificationPanel
+		expect(normalized).toContain("resolveEffectiveFixedCostVnd(c)");
+		expect(normalized).toContain(
+			"breakEvenOrdersPerDay: sharedFinancials.breakEvenOrdersPerDay",
+		);
+		expect(normalized).toContain(
+			"fixedCostVnd: sharedFinancials.effectiveFixedCostVnd",
+		);
+		// DecisionHistoryPanel real wiring
+		expect(normalized).toContain(
+			"returningFromFieldwork={returningFromFieldwork}",
+		);
+		expect(normalized).toContain("candidates={decisionCandidates}");
+		expect(normalized).toContain("radiusKm={effectiveRadiusKm}");
+		expect(normalized).toContain("onSaveWeightVersion=");
+		expect(normalized).toContain("onShortlistChange=");
+		expect(normalized).toContain("onAddOutcome=");
+		// PDF addon parity on BOTH ExportPdf mounts
+		const exportPdfMatches =
+			source.match(/researchAddon=\{researchReportAddon\}/g) ?? [];
+		expect(exportPdfMatches.length).toBeGreaterThanOrEqual(2);
+		expect(normalized).toContain("evidenceSummary: compareEvidenceSummary");
+		expect(normalized).toContain("includeFinance: false");
+	});
+
+	test("Customers wires unified persistence, real evidence summary, and sample plan", () => {
+		const source = readFileSync(
+			resolve(process.cwd(), "src/features/hue/studies/Customers.tsx"),
+			"utf8",
+		);
+		const normalized = source.replace(/\s+/g, " ");
+		expect(normalized).toContain("loadResearchConsent");
+		expect(normalized).toContain("saveResearchConsent");
+		expect(normalized).toContain("useResearchFlowState");
+		expect(normalized).toContain("createDefaultSamplePlan");
+		expect(normalized).toContain("samplePlan={samplePlan}");
+		expect(normalized).toContain("customersFourGroupPoiCount:");
+		expect(normalized).toContain("discoveredOutsideMapCount:");
+	});
+
+	test("Fieldwork wires unified persistence and privacy-safe return link without private costs/notes", () => {
+		const source = readFileSync(
+			resolve(process.cwd(), "src/features/hue/studies/Fieldwork.tsx"),
+			"utf8",
+		);
+		const normalized = source.replace(/\s+/g, " ");
+		expect(normalized).toContain("loadResearchConsent");
+		expect(normalized).toContain("saveResearchConsent");
+		expect(normalized).toContain("useResearchFlowState");
+		expect(normalized).toContain("samplePlan={samplePlan}");
+		expect(normalized).toContain("/hue/compare?returned=fieldwork&industry=");
+		expect(normalized).toContain("rf-fieldwork-return-link");
 	});
 
 	test("invalidates a brief when the active scope changes", () => {
@@ -59,21 +143,58 @@ describe("research flow integration bridge", () => {
 		expect(next.productSpec.observedPriceVnd).toBeNull();
 	});
 
-	test("saves no local state when consent is off", () => {
+	test("resolves effective fixed cost without double-counting rent", () => {
+		expect(
+			resolveEffectiveFixedCostVnd({
+				fixedCostVnd: 99_000_000,
+				rentVndMonth: 12_000_000,
+				otherFixedCostVndMonth: 8_000_000,
+				variableCostPerOrderVnd: 10_000,
+				openDaysPerMonth: 26,
+				maxOrdersPerDay: 100,
+			}),
+		).toBe(20_000_000);
+		expect(
+			resolveEffectiveFixedCostVnd({
+				fixedCostVnd: 15_000_000,
+				rentVndMonth: null,
+				otherFixedCostVndMonth: null,
+				variableCostPerOrderVnd: 10_000,
+				openDaysPerMonth: 26,
+				maxOrdersPerDay: 100,
+			}),
+		).toBe(15_000_000);
+	});
+
+	test("saves no local state when consent is off and restores across reload when consent is on", () => {
 		const store = storage();
 		const state = {
+			researchId: "shared-hue-research-1",
 			scopeKey: buildScopeKey(scope),
-			brief: createDefaultBrief(scope, "research-1"),
+			brief: createDefaultBrief(scope, "shared-hue-research-1"),
 			observations: [],
+			snapshots: [],
+			outcomes: [],
+			weightVersions: [],
 		};
 		expect(saveResearchFlowState(store, state, false)).toBe(false);
 		expect(store.writes()).toBe(0);
+
+		expect(saveResearchConsent(store, true)).toBe(true);
+		expect(loadResearchConsent(store)).toBe(true);
+		expect(saveResearchFlowState(store, state, true)).toBe(true);
+		const restored = loadResearchFlowState(store, loadResearchConsent(store));
+		expect(restored?.researchId).toBe("shared-hue-research-1");
+		expect(restored?.scopeKey).toBe(buildScopeKey(scope));
 	});
 
 	test("preserves an unknown storage version", () => {
-		const store = storage(
-			JSON.stringify({ version: 99, state: { stale: true } }),
-		);
+		const store = storage({
+			"hue.research.flow.state": JSON.stringify({
+				version: 99,
+				state: { stale: true },
+			}),
+		});
 		const state = loadResearchFlowState(store, true);
 		expect(state).toBeNull();
 		expect(

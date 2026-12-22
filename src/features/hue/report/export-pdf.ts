@@ -1073,10 +1073,270 @@ function drawComparison(
 	drawFinanceBlock(layout, snapshot, copy);
 }
 
+function fmtVnd(locale: "vi" | "en", value: number | null | undefined): string {
+	if (typeof value !== "number" || !Number.isFinite(value)) return "—";
+	return `${fmtInteger(locale, value)} ₫`;
+}
+
+function drawResearchAppendix(
+	layout: PdfLayout,
+	snapshot: ReportSnapshot,
+	copy: ReportCopy,
+	dateText: string,
+): void {
+	const addon = snapshot.researchAddon;
+	if (!addon) return;
+	const locale = snapshot.locale;
+	const yesNo = (flag: boolean) => (flag ? copy.yes : copy.no);
+	const shortlistLabel = (action: string | null | undefined) => {
+		if (!action) return "—";
+		return copy.researchShortlistLabels[action] ?? action;
+	};
+
+	layout.ensure(60);
+	layout.heading(copy.researchAppendixTitle, 2);
+
+	// 1. Six shared questions
+	layout.heading(copy.researchQuestionsTitle, 3);
+	const questionRows: Array<[string, string]> = Object.entries(
+		addon.sixQuestions,
+	).map(([question, answer]) => [question, answer || copy.noData]);
+	if (questionRows.length > 0) {
+		layout.definitionList(questionRows);
+	} else {
+		layout.paragraph(copy.noData, { size: 9, color: layout.palette.muted });
+	}
+
+	// 2. Four-pillar evidence table
+	layout.ensure(50);
+	layout.heading(copy.researchEvidenceTitle, 3);
+	if (addon.evidenceTable.length === 0) {
+		layout.paragraph(copy.researchEvidenceEmpty, {
+			size: 9,
+			color: layout.palette.muted,
+			gapAfter: 4,
+		});
+	} else {
+		const evidenceHeaders = [...copy.researchEvidenceCols];
+		const evidenceWidths = [74, 62, 118, 92, 64, 100];
+		const evidenceRows = addon.evidenceTable.map((row) => {
+			const formattedVal =
+				row.value === null || row.value === undefined
+					? "—"
+					: typeof row.value === "number"
+						? `${fmtNumber(locale, row.value, 2)}${row.unit ? ` ${row.unit}` : ""}`
+						: `${row.value}${row.unit ? ` ${row.unit}` : ""}`;
+			return [
+				row.siteId || "—",
+				row.group || "—",
+				row.label || "—",
+				formattedVal,
+				row.status || "—",
+				row.source || "—",
+			];
+		});
+		layout.table(evidenceHeaders, evidenceRows, evidenceWidths, {
+			fontSize: 8.2,
+			headerFontSize: 8.2,
+		});
+	}
+
+	// 3. Shortlist & candidate decisions
+	layout.ensure(50);
+	layout.heading(copy.researchDecisionsTitle, 3);
+	const sl = addon.shortlistSummary;
+	const slLine = fillTemplate(copy.researchShortlistSummary, {
+		keep: fmtInteger(locale, sl.keep),
+		defer: fmtInteger(locale, sl.defer),
+		reject: fmtInteger(locale, sl.reject),
+	});
+	layout.paragraph(
+		sl.deferAll ? `${slLine} · ${copy.researchDeferAll}` : slLine,
+		{
+			size: 9,
+			bold: true,
+			color: sl.deferAll ? layout.palette.gold : layout.palette.tealDark,
+			gapAfter: 3,
+		},
+	);
+	if (addon.candidateDecisions.length === 0) {
+		layout.paragraph(copy.researchDecisionsEmpty, {
+			size: 9,
+			color: layout.palette.muted,
+			gapAfter: 4,
+		});
+	} else {
+		const decisionHeaders = [...copy.researchDecisionCols];
+		const decisionWidths = [86, 44, 58, 172, 150];
+		const decisionRows = addon.candidateDecisions.map((candidate) => {
+			const siteDisplay = candidate.label
+				? `${candidate.siteId} · ${candidate.label}`
+				: candidate.siteId;
+			const rankDisplay =
+				candidate.geographicRank === null
+					? "—"
+					: `#${candidate.geographicRank}`;
+			const reasons =
+				candidate.reasonCodes.length > 0
+					? ` [${candidate.reasonCodes.join(", ")}]`
+					: "";
+			return [
+				siteDisplay,
+				rankDisplay,
+				shortlistLabel(candidate.shortlistAction),
+				`${candidate.scenarioConclusion || "—"}${reasons}`,
+				candidate.nextAction || "—",
+			];
+		});
+		layout.table(decisionHeaders, decisionRows, decisionWidths, {
+			fontSize: 8.2,
+			headerFontSize: 8.2,
+		});
+	}
+
+	// 4. Verification quality, limitations & data dates (separate from export timestamp)
+	layout.ensure(50);
+	layout.heading(copy.researchVerificationTitle, 3);
+	const vs = addon.verificationSummary;
+	layout.paragraph(
+		fillTemplate(copy.researchVerificationLine, {
+			verified: fmtInteger(locale, vs.verifiedCount),
+			pending: fmtInteger(locale, vs.pendingCount),
+			disputed: fmtInteger(locale, vs.disputedCount),
+			note: vs.note || copy.noData,
+		}),
+		{ size: 9, color: layout.palette.ink, gapAfter: 3 },
+	);
+	if (addon.limitations.length > 0) {
+		layout.bullets([...addon.limitations], { size: 9, gapAfter: 3 });
+	}
+	const dateEntries = Object.entries(addon.dataDates ?? {});
+	layout.paragraph(
+		fillTemplate(copy.researchDataDatesLabel, { exportDate: dateText }),
+		{ size: 9, bold: true, color: layout.palette.muted, gapAfter: 2 },
+	);
+	if (dateEntries.length === 0) {
+		layout.paragraph(copy.researchDataDatesEmpty, {
+			size: 8.5,
+			color: layout.palette.muted,
+			gapAfter: 4,
+		});
+	} else {
+		layout.definitionList(
+			dateEntries.map(([source, value]) => [source, value || copy.noData]),
+		);
+	}
+
+	// 5. Before/after decision diff & outcome tracking
+	layout.ensure(50);
+	layout.heading(copy.researchHistoryTitle, 3);
+	if (addon.weightVersionNote) {
+		layout.paragraph(
+			fillTemplate(copy.researchWeightVersion, {
+				note: addon.weightVersionNote,
+			}),
+			{ size: 9, color: layout.palette.muted, gapAfter: 2 },
+		);
+	}
+	if (addon.historyDiff) {
+		const diff = addon.historyDiff;
+		layout.paragraph(
+			fillTemplate(copy.researchDiffSummary, {
+				sites: diff.changedSiteIds.join(", ") || copy.none,
+				scope: yesNo(diff.scopeChanged),
+				weights: yesNo(diff.weightsChanged),
+				dataset: yesNo(diff.datasetChanged),
+				formula: yesNo(diff.formulaChanged),
+			}),
+			{ size: 9, color: layout.palette.ink, gapAfter: 2 },
+		);
+		if (diff.recommendationUnchanged && diff.unchangedReason) {
+			layout.paragraph(
+				`${copy.researchDiffUnchanged}: ${diff.unchangedReason}`,
+				{ size: 8.5, color: layout.palette.muted, gapAfter: 2 },
+			);
+		}
+		if (diff.comparabilityWarning) {
+			layout.paragraph(
+				fillTemplate(copy.researchDiffWarning, {
+					warning: diff.comparabilityWarning,
+				}),
+				{ size: 8.5, color: layout.palette.gold, gapAfter: 2 },
+			);
+		}
+		if (diff.siteDiffs.length > 0) {
+			const diffHeaders = [...copy.researchDiffCols];
+			const diffWidths = [86, 86, 98, 240];
+			const diffRows = diff.siteDiffs.map((item) => {
+				const siteLabel = item.label
+					? `${item.siteId} · ${item.label}`
+					: item.siteId;
+				const gisPair = `${item.gisScoreBefore === null ? "—" : fmtNumber(locale, item.gisScoreBefore, 1)} -> ${item.gisScoreAfter === null ? "—" : fmtNumber(locale, item.gisScoreAfter, 1)}`;
+				const slPair = `${shortlistLabel(item.shortlistBefore)} -> ${shortlistLabel(item.shortlistAfter)}`;
+				const recPair = `${item.recommendationBefore ?? "—"} -> ${item.recommendationAfter ?? "—"}`;
+				return [siteLabel, gisPair, slPair, recPair];
+			});
+			layout.table(diffHeaders, diffRows, diffWidths, {
+				fontSize: 8.2,
+				headerFontSize: 8.2,
+			});
+		}
+	}
+
+	const outcome = addon.outcomeSummary;
+	layout.paragraph(
+		fillTemplate(copy.researchOutcomeLine, {
+			count: fmtInteger(locale, outcome.count),
+			mode: copy.researchOutcomeModes[outcome.mode] ?? outcome.mode,
+		}),
+		{ size: 9, color: layout.palette.ink, gapAfter: 2 },
+	);
+	if (outcome.items.length > 0) {
+		const outcomeHeaders = [...copy.researchOutcomeCols];
+		const outcomeWidths = [110, 90, 68, 242];
+		const outcomeRows = outcome.items.map((item) => [
+			`${item.siteId} (${item.period})`,
+			copy.researchOutcomeStatuses[item.status] ?? item.status,
+			yesNo(item.zeroOrderRecorded),
+			item.assumptionsToReview.length > 0
+				? item.assumptionsToReview.join("; ")
+				: "—",
+		]);
+		layout.table(outcomeHeaders, outcomeRows, outcomeWidths, {
+			fontSize: 8.2,
+			headerFontSize: 8.2,
+		});
+	}
+
+	// 6. Optional finance summary — strictly gated by includeFinance AND addon.financeIncluded
+	if (
+		snapshot.includeFinance === true &&
+		addon.financeIncluded &&
+		addon.financeSummary
+	) {
+		layout.ensure(46);
+		layout.heading(copy.researchFinanceTitle, 3);
+		const fin = addon.financeSummary;
+		layout.definitionList([
+			[copy.researchFinanceRent, fmtVnd(locale, fin.monthlyRentVnd)],
+			[copy.researchFinanceFixed, fmtVnd(locale, fin.fixedCostVnd)],
+			[
+				copy.researchFinanceVariable,
+				fmtVnd(locale, fin.variableCostPerOrderVnd),
+			],
+			[
+				copy.researchFinanceBreakEven,
+				fmtNumber(locale, fin.breakEvenOrdersPerDay, 1),
+			],
+		]);
+	}
+}
+
 function drawConclusion(
 	layout: PdfLayout,
 	snapshot: ReportSnapshot,
 	copy: ReportCopy,
+	dateText: string,
 ): void {
 	const analysis = snapshot.analysis;
 	const locale = snapshot.locale;
@@ -1099,32 +1359,7 @@ function drawConclusion(
 		gapAfter: 6,
 	});
 
-	if (snapshot.researchAddon) {
-		layout.heading(
-			locale === "vi" ? "Phụ lục nghiên cứu A1–A6" : "A1–A6 research appendix",
-			2,
-		);
-		for (const [question, answer] of Object.entries(
-			snapshot.researchAddon.sixQuestions,
-		)) {
-			layout.paragraph(`${question}: ${answer}`, { size: 9.5, gapAfter: 2 });
-		}
-		layout.heading(locale === "vi" ? "Hạn chế chính" : "Key limitations", 3);
-		for (const limitation of snapshot.researchAddon.limitations) {
-			layout.paragraph(`• ${limitation}`, {
-				size: 9,
-				color: layout.palette.muted,
-				gapAfter: 2,
-			});
-		}
-		if (snapshot.researchAddon.historyDiff) {
-			const diff = snapshot.researchAddon.historyDiff;
-			layout.paragraph(
-				`${locale === "vi" ? "Khác biệt ảnh chụp" : "Snapshot diff"}: ${diff.changedSiteIds.join(", ") || (locale === "vi" ? "Không có" : "None")} · ${locale === "vi" ? "phạm vi thay đổi" : "scope changed"}: ${diff.scopeChanged ? (locale === "vi" ? "Có" : "Yes") : locale === "vi" ? "Không" : "No"}`,
-				{ size: 9, color: layout.palette.muted, gapAfter: 4 },
-			);
-		}
-	}
+	drawResearchAppendix(layout, snapshot, copy, dateText);
 
 	if (!snapshot.includeMethod) {
 		layout.paragraph(copy.fontCredit, {
@@ -1324,7 +1559,7 @@ async function renderReport(
 	await drawMapSection(layout, snapshot, copy);
 	drawRecommendations(layout, snapshot, copy);
 	drawComparison(layout, snapshot, copy);
-	drawConclusion(layout, snapshot, copy);
+	drawConclusion(layout, snapshot, copy, dateText);
 	drawPageFurniture(layout, snapshot, copy, dateText);
 }
 

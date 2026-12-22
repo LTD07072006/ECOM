@@ -1,6 +1,6 @@
 "use client";
 
-import type { EvaluationResult } from "./evaluation";
+import type { EvaluationResult, VerificationStatus } from "./evaluation";
 import "./research-flow.css";
 
 export type VerificationPanelProps = {
@@ -9,6 +9,77 @@ export type VerificationPanelProps = {
 	observedFacts?: readonly string[];
 	checks?: readonly string[];
 	locale?: "vi" | "en";
+};
+
+const VERIFICATION_TYPE_LABELS = {
+	vi: {
+		presence: "Hiện diện",
+		price: "Giá",
+		rent: "Giá thuê",
+		legal: "Pháp lý",
+	},
+	en: {
+		presence: "Presence",
+		price: "Price",
+		rent: "Rent",
+		legal: "Legal",
+	},
+} as const;
+
+const VERIFICATION_STATUS_LABELS: Record<
+	"vi" | "en",
+	Record<VerificationStatus, string>
+> = {
+	vi: {
+		verified: "Đã xác minh",
+		conflict: "Mâu thuẫn",
+		not_checked: "Chưa kiểm tra",
+		not_applicable: "Không áp dụng",
+	},
+	en: {
+		verified: "Verified",
+		conflict: "Conflict",
+		not_checked: "Not checked",
+		not_applicable: "N/A",
+	},
+};
+
+const RECONCILIATION_STATUS_LABELS = {
+	vi: {
+		match: "Khớp",
+		conflict: "Mâu thuẫn",
+		unverifiable: "Chưa thể kiểm chứng",
+	},
+	en: {
+		match: "Match",
+		conflict: "Conflict",
+		unverifiable: "Unverifiable",
+	},
+} as const;
+
+const LIMIT_REASON_LABELS: Record<"vi" | "en", Record<string, string>> = {
+	vi: {
+		missing_required_data: "Thiếu dữ liệu bắt buộc",
+		nonpositive_contribution: "Biên đóng góp không dương",
+		access: "Lối vào không phù hợp",
+		access_unchecked: "Chưa kiểm tra lối vào",
+		capacity: "Giới hạn công suất",
+		capacity_unknown: "Chưa rõ công suất",
+		rent_unconfirmed: "Chưa xác nhận giá thuê",
+		open_days_missing: "Thiếu số ngày mở cửa",
+		demand_unverified: "Chưa xác minh nhu cầu",
+	},
+	en: {
+		missing_required_data: "Missing required data",
+		nonpositive_contribution: "Non-positive contribution",
+		access: "Unsuitable access",
+		access_unchecked: "Access unchecked",
+		capacity: "Capacity limit",
+		capacity_unknown: "Capacity unknown",
+		rent_unconfirmed: "Rent unconfirmed",
+		open_days_missing: "Open days missing",
+		demand_unverified: "Demand unverified",
+	},
 };
 
 export function VerificationPanel({
@@ -26,13 +97,20 @@ export function VerificationPanel({
 					: "Select a site to verify."}
 			</section>
 		);
+	const isVi = locale === "vi";
+	const { gisScreening, evidenceQuality, feasibility } = evaluation.axes;
+	const checkKeys = ["presence", "price", "rent", "legal"] as const;
+
 	return (
 		<section className="rf-verify-panel" aria-labelledby="rf-verify-title">
 			<div className="rf-verify-header">
 				<div>
-					<div className="rf-verify-kicker">A5 · KIỂM CHỨNG</div>
+					<div className="rf-verify-kicker">
+						{isVi ? "A5 · KIỂM CHỨNG" : "A5 · VERIFICATION"}
+					</div>
 					<h2 id="rf-verify-title">
-						Đánh giá {evaluation.label ?? evaluation.siteId}
+						{isVi ? "Đánh giá" : "Evaluation"}{" "}
+						{evaluation.label ?? evaluation.siteId}
 					</h2>
 				</div>
 				<strong
@@ -41,38 +119,170 @@ export function VerificationPanel({
 					{evaluation.statusLabel}
 				</strong>
 			</div>
+
+			<section
+				className="rf-verify-columns"
+				aria-label={
+					isVi ? "Ba trục đánh giá độc lập" : "Three independent axes"
+				}
+			>
+				<div className="rf-verify-column">
+					<h3>{isVi ? "1. Sàng lọc GIS" : "1. GIS Screening"}</h3>
+					<p>
+						<strong>
+							{gisScreening.scoreRaw ??
+								(isVi ? "Chưa có dữ liệu" : "No data yet")}
+						</strong>
+					</p>
+					<p className="rf-verify-empty">{gisScreening.note}</p>
+				</div>
+				<div className="rf-verify-column">
+					<h3>{isVi ? "2. Chất lượng bằng chứng" : "2. Evidence Quality"}</h3>
+					<p>
+						<strong>
+							{isVi ? evidenceQuality.labelVi : evidenceQuality.labelEn}
+						</strong>
+					</p>
+					<ul>
+						{evidenceQuality.criteria.map((criterion) => (
+							<li key={criterion.key}>
+								{isVi ? criterion.labelVi : criterion.labelEn}:{" "}
+								{criterion.detail}
+							</li>
+						))}
+					</ul>
+					<p className="rf-verify-empty">{evidenceQuality.conventionNote}</p>
+				</div>
+				<div className="rf-verify-column">
+					<h3>{isVi ? "3. Khả thi vận hành" : "3. Feasibility"}</h3>
+					<p>
+						<strong>{feasibility.statusLabel}</strong>
+					</p>
+					<ul>
+						{feasibility.breakEvenOrdersPerDay != null && (
+							<li>
+								{isVi ? "Hòa vốn" : "Break-even"}:{" "}
+								{feasibility.breakEvenOrdersPerDay}{" "}
+								{isVi ? "đơn/ngày" : "orders/day"}
+							</li>
+						)}
+						{feasibility.capacityOrdersPerDay != null && (
+							<li>
+								{isVi ? "Công suất" : "Capacity"}:{" "}
+								{feasibility.capacityOrdersPerDay}{" "}
+								{isVi ? "đơn/ngày" : "orders/day"}
+							</li>
+						)}
+						{feasibility.shortfallOrdersPerDay != null &&
+							feasibility.shortfallOrdersPerDay > 0 && (
+								<li>
+									{isVi ? "Thiếu hụt" : "Shortfall"}:{" "}
+									{feasibility.shortfallOrdersPerDay}{" "}
+									{isVi ? "đơn/ngày" : "orders/day"}
+								</li>
+							)}
+						{feasibility.limitingReasons.map((reason) => (
+							<li key={reason}>
+								{LIMIT_REASON_LABELS[locale][reason] ?? reason}
+							</li>
+						))}
+					</ul>
+				</div>
+			</section>
+
+			<section
+				className="rf-verify-checks"
+				aria-label={isVi ? "4 loại kiểm chứng" : "Four verification types"}
+			>
+				{checkKeys.map((key) => {
+					const status = evaluation.verificationChecks[key];
+					return (
+						<span
+							key={key}
+							className={`rf-verify-badge rf-verify-badge--${status}`}
+						>
+							{VERIFICATION_TYPE_LABELS[locale][key]}:{" "}
+							{VERIFICATION_STATUS_LABELS[locale][status]}
+						</span>
+					);
+				})}
+			</section>
+
 			<div className="rf-verify-columns">
 				<VerificationColumn
-					title="Bản đồ ghi nhận"
+					title={isVi ? "Bản đồ ghi nhận" : "Map record"}
 					items={[
-						`GIS score: ${evaluation.gisScoreRaw ?? "Chưa có dữ liệu"}`,
+						`GIS score: ${evaluation.gisScoreRaw ?? (isVi ? "Chưa có dữ liệu" : "No data yet")}`,
 						...mapFacts,
 					]}
 				/>
 				<VerificationColumn
-					title="Đã quan sát"
+					title={isVi ? "Đã quan sát" : "Observed"}
 					items={[
 						...(evaluation.capacityOrdersPerDay == null
 							? []
-							: [`Công suất: ${evaluation.capacityOrdersPerDay} đơn/ngày`]),
+							: [
+									`${isVi ? "Công suất" : "Capacity"}: ${evaluation.capacityOrdersPerDay} ${isVi ? "đơn/ngày" : "orders/day"}`,
+								]),
 						...(evaluation.contributionPerOrderVnd == null
 							? []
 							: [
-									`Biên đóng góp: ${evaluation.contributionPerOrderVnd.toLocaleString("vi-VN")}đ/đơn`,
+									`${isVi ? "Biên đóng góp" : "Contribution"}: ${evaluation.contributionPerOrderVnd.toLocaleString("vi-VN")}đ/${isVi ? "đơn" : "order"}`,
 								]),
 						...observedFacts,
 					]}
-					empty="Chưa có dữ liệu"
+					empty={isVi ? "Chưa có dữ liệu" : "No data yet"}
 				/>
 				<VerificationColumn
-					title="Việc cần kiểm tra"
+					title={isVi ? "Việc cần kiểm tra" : "Next checks"}
 					items={[...evaluation.missingItems, ...checks]}
-					empty="Không có mục bắt buộc mới"
+					empty={isVi ? "Không có mục bắt buộc mới" : "No new required checks"}
 				/>
 			</div>
+
+			{evaluation.reconciliationRows.length > 0 && (
+				<div className="rf-depth-table-wrap">
+					<table className="rf-depth-table">
+						<caption>
+							{isVi
+								? "Đối chiếu bản đồ và hiện trường"
+								: "Map vs field reconciliation"}
+						</caption>
+						<thead>
+							<tr>
+								<th scope="col">{isVi ? "Hạng mục" : "Claim"}</th>
+								<th scope="col">{isVi ? "Nguồn bản đồ" : "Map basis"}</th>
+								<th scope="col">
+									{isVi ? "Quan sát thực tế" : "Field observation"}
+								</th>
+								<th scope="col">{isVi ? "Thời điểm" : "Observed at"}</th>
+								<th scope="col">{isVi ? "Trạng thái" : "Status"}</th>
+								<th scope="col">{isVi ? "Bước tiếp theo" : "Next action"}</th>
+							</tr>
+						</thead>
+						<tbody>
+							{evaluation.reconciliationRows.map((row) => (
+								<tr key={row.id}>
+									<th scope="row">{row.claim}</th>
+									<td>{row.mapBasis}</td>
+									<td>{row.fieldObservation}</td>
+									<td>{row.observedAt ?? (isVi ? "Chưa rõ" : "Unknown")}</td>
+									<td>{RECONCILIATION_STATUS_LABELS[locale][row.status]}</td>
+									<td>{row.nextAction}</td>
+								</tr>
+							))}
+						</tbody>
+					</table>
+				</div>
+			)}
+
 			{evaluation.warnings.length > 0 && (
 				<div className="rf-verify-limitations">
-					<b>Hạn chế cần giữ nguyên khi trình bày</b>
+					<b>
+						{isVi
+							? "Hạn chế cần giữ nguyên khi trình bày"
+							: "Limitations to preserve when presenting"}
+					</b>
 					<ul>
 						{evaluation.warnings.map((warning) => (
 							<li key={warning}>{warning}</li>

@@ -378,3 +378,413 @@ export function computeTamSamSom(input: TamSamSomInput): TamSamSomResult {
 		},
 	};
 }
+
+/** Converts a percentage in [0, 100] to a ratio in [0, 1] exactly once. */
+export function normalizeSharePercentToRatio(percent: number): number | null {
+	if (!Number.isFinite(percent) || percent < 0 || percent > 100) return null;
+	return percent / 100;
+}
+
+export type MarketAndBreakEvenInput = TamSamSomInput & {
+	variableCostPerOrderVnd?: number | null;
+	/** Rent portion of monthly fixed cost (VND/month). */
+	rentVndMonth?: number | null;
+	/** Non-rent monthly fixed costs (VND/month). */
+	otherFixedCostVndMonth?: number | null;
+	/** Combined monthly fixed cost (VND/month). Treated as including rent unless fixedCostIncludesRent is false. */
+	fixedCostVnd?: number | null;
+	fixedCostIncludesRent?: boolean;
+};
+
+export type LimitingFactor = "share" | "capacity" | "both";
+
+export type MarketAndBreakEvenIssue =
+	| TamSamSomIssue
+	| "nonpositive_contribution"
+	| "open_days_required_for_breakeven";
+
+export type MarketAndBreakEvenResult =
+	| { status: "incomplete"; missing: string[] }
+	| {
+			status: "invalid_assumptions";
+			reason: MarketAndBreakEvenIssue;
+			field?: string;
+	  }
+	| {
+			status: "ok";
+			unit: "VND/month";
+			tamVnd: number;
+			samVnd: number;
+			somVnd: number;
+			shareLimitedVnd: number;
+			capacityVnd: number;
+			demandOrdersPerMonth: number;
+			capacityOrdersPerMonth: number;
+			limitingFactor: LimitingFactor;
+			totalFixedCostVnd: number;
+			fixedCostIncludesRent: boolean;
+			contributionPerOrderVnd: number;
+			breakEvenOrdersPerMonth: number;
+			breakEvenOrdersPerDay: number;
+			demandShortfallOrdersPerMonth: number;
+			capacityMeetsBreakEven: boolean;
+			demandMeetsBreakEven: boolean;
+			netMonthlySurplusVnd: number;
+			commerciallyFeasible: boolean;
+			capacityWarning: string | null;
+			demandWarning: string | null;
+			rentNote: string | null;
+			ratiosOfTam: { tam: number; sam: number; som: number };
+	  };
+
+function resolveTotalFixedCost(input: MarketAndBreakEvenInput): {
+	total: number | null;
+	includesRent: boolean;
+	invalidField?: string;
+	rentNote: string | null;
+} {
+	const combined = input.fixedCostVnd;
+	const rent = input.rentVndMonth;
+	const other = input.otherFixedCostVndMonth;
+	const hasCombined = combined != null;
+	const hasRent = rent != null;
+	const hasOther = other != null;
+
+	if (hasCombined) {
+		if (!Number.isFinite(combined) || combined < 0) {
+			return {
+				total: null,
+				includesRent: false,
+				invalidField: "fixedCostVnd",
+				rentNote: null,
+			};
+		}
+		if (input.fixedCostIncludesRent === false && hasRent) {
+			if (!Number.isFinite(rent) || rent < 0) {
+				return {
+					total: null,
+					includesRent: false,
+					invalidField: "rentVndMonth",
+					rentNote: null,
+				};
+			}
+			return {
+				total: combined + rent,
+				includesRent: true,
+				rentNote: "Tổng chi phí cố định = chi phí cố định khác + tiền thuê.",
+			};
+		}
+		return {
+			total: combined,
+			includesRent: input.fixedCostIncludesRent !== false,
+			rentNote: hasRent
+				? "Chi phí cố định đã bao gồm tiền thuê; không cộng trùng."
+				: null,
+		};
+	}
+
+	if (!hasRent && !hasOther) {
+		return { total: null, includesRent: false, rentNote: null };
+	}
+	if (hasRent && (!Number.isFinite(rent) || rent < 0)) {
+		return {
+			total: null,
+			includesRent: false,
+			invalidField: "rentVndMonth",
+			rentNote: null,
+		};
+	}
+	if (hasOther && (!Number.isFinite(other) || other < 0)) {
+		return {
+			total: null,
+			includesRent: false,
+			invalidField: "otherFixedCostVndMonth",
+			rentNote: null,
+		};
+	}
+	const rentAmount = rent ?? 0;
+	const otherAmount = other ?? 0;
+	return {
+		total: rentAmount + otherAmount,
+		includesRent: hasRent,
+		rentNote:
+			hasRent && hasOther
+				? "Tổng chi phí cố định = tiền thuê + chi phí cố định khác (không cộng trùng)."
+				: hasRent
+					? "Tổng chi phí cố định đang chỉ gồm tiền thuê."
+					: "Chưa nhập tiền thuê trong chi phí cố định.",
+	};
+}
+
+/**
+ * Links TAM/SAM/SOM with break-even under a single period, product, and scope.
+ * Never marks a scenario commercially feasible when demand < break-even.
+ */
+export function computeMarketAndBreakEven(
+	input: MarketAndBreakEvenInput,
+): MarketAndBreakEvenResult {
+	const market = computeTamSamSom(input);
+	const fixed = resolveTotalFixedCost(input);
+	const missing: string[] =
+		market.status === "incomplete" ? [...market.missing] : [];
+	if (input.variableCostPerOrderVnd == null) {
+		missing.push("variableCostPerOrderVnd");
+	}
+	if (fixed.total === null && !fixed.invalidField) {
+		missing.push("fixedCostVnd");
+	}
+	if (missing.length > 0) {
+		return { status: "incomplete", missing };
+	}
+	if (market.status === "invalid_assumptions") {
+		return {
+			status: "invalid_assumptions",
+			reason: market.reason,
+			field: market.field,
+		};
+	}
+	if (market.status !== "ok") {
+		return { status: "incomplete", missing: [...market.missing] };
+	}
+	if (fixed.invalidField) {
+		return {
+			status: "invalid_assumptions",
+			reason: "nonnegative_finite_required",
+			field: fixed.invalidField,
+		};
+	}
+	if (
+		input.variableCostPerOrderVnd == null ||
+		!Number.isFinite(input.variableCostPerOrderVnd) ||
+		input.variableCostPerOrderVnd < 0
+	) {
+		return {
+			status: "invalid_assumptions",
+			reason: "nonnegative_finite_required",
+			field: "variableCostPerOrderVnd",
+		};
+	}
+	if (input.openDaysPerMonth == null || input.openDaysPerMonth <= 0) {
+		return {
+			status: "invalid_assumptions",
+			reason: "open_days_required_for_breakeven",
+			field: "openDaysPerMonth",
+		};
+	}
+
+	const serviceableTargetCustomers = input.serviceableTargetCustomers ?? 0;
+	const monthlyFrequency = input.monthlyFrequency ?? 0;
+	const avgTicketVnd = input.avgTicketVnd ?? 0;
+	const expectedShareRatio = input.expectedShareRatio ?? 0;
+	const maxOrdersPerDay = input.maxOrdersPerDay ?? 0;
+	const openDaysPerMonth = input.openDaysPerMonth;
+	const totalFixedCostVnd = fixed.total ?? 0;
+
+	const contributionPerOrderVnd = avgTicketVnd - input.variableCostPerOrderVnd;
+	if (
+		!Number.isFinite(contributionPerOrderVnd) ||
+		contributionPerOrderVnd <= 0
+	) {
+		return {
+			status: "invalid_assumptions",
+			reason: "nonpositive_contribution",
+			field: "variableCostPerOrderVnd",
+		};
+	}
+
+	const demandOrdersPerMonth =
+		serviceableTargetCustomers * monthlyFrequency * expectedShareRatio;
+	const capacityOrdersPerMonth = maxOrdersPerDay * openDaysPerMonth;
+	const limitingFactor: LimitingFactor =
+		capacityOrdersPerMonth < demandOrdersPerMonth
+			? "capacity"
+			: demandOrdersPerMonth < capacityOrdersPerMonth
+				? "share"
+				: "both";
+	const breakEvenOrdersPerMonth = totalFixedCostVnd / contributionPerOrderVnd;
+	const breakEvenOrdersPerDay = breakEvenOrdersPerMonth / openDaysPerMonth;
+	const demandShortfallOrdersPerMonth = Math.max(
+		0,
+		breakEvenOrdersPerMonth - demandOrdersPerMonth,
+	);
+	const capacityMeetsBreakEven =
+		capacityOrdersPerMonth >= breakEvenOrdersPerMonth;
+	const demandMeetsBreakEven = demandOrdersPerMonth >= breakEvenOrdersPerMonth;
+	const netMonthlySurplusVnd =
+		Math.min(demandOrdersPerMonth, capacityOrdersPerMonth) *
+			contributionPerOrderVnd -
+		totalFixedCostVnd;
+	const commerciallyFeasible = capacityMeetsBreakEven && demandMeetsBreakEven;
+
+	const capacityWarning = capacityMeetsBreakEven
+		? null
+		: "Trần công suất tháng thấp hơn điểm hòa vốn.";
+	const demandWarning = demandMeetsBreakEven
+		? null
+		: "Nhu cầu dự kiến (SOM) thấp hơn điểm hòa vốn.";
+
+	return {
+		status: "ok",
+		unit: "VND/month",
+		tamVnd: market.tamVnd,
+		samVnd: market.samVnd,
+		somVnd: market.somVnd,
+		shareLimitedVnd: market.shareLimitedVnd,
+		capacityVnd: market.capacityVnd,
+		demandOrdersPerMonth,
+		capacityOrdersPerMonth,
+		limitingFactor,
+		totalFixedCostVnd,
+		fixedCostIncludesRent: fixed.includesRent,
+		contributionPerOrderVnd,
+		breakEvenOrdersPerMonth,
+		breakEvenOrdersPerDay,
+		demandShortfallOrdersPerMonth,
+		capacityMeetsBreakEven,
+		demandMeetsBreakEven,
+		netMonthlySurplusVnd,
+		commerciallyFeasible,
+		capacityWarning,
+		demandWarning,
+		rentNote: fixed.rentNote,
+		ratiosOfTam: market.ratiosOfTam,
+	};
+}
+
+export type ScenarioRangeInput = {
+	lowShareRatio: number;
+	baseShareRatio: number;
+	highShareRatio: number;
+};
+
+export type LowBaseHighScenarioResult =
+	| { status: "invalid_range" | "incomplete" | "invalid_assumptions" }
+	| {
+			status: "ok";
+			low: Extract<MarketAndBreakEvenResult, { status: "ok" }>;
+			base: Extract<MarketAndBreakEvenResult, { status: "ok" }>;
+			high: Extract<MarketAndBreakEvenResult, { status: "ok" }>;
+			disclaimer: string;
+	  };
+
+/** Computes Low/Base/High scenarios only from a user-supplied ordered range. */
+export function computeLowBaseHighScenarios(
+	baseInput: MarketAndBreakEvenInput,
+	range: ScenarioRangeInput,
+): LowBaseHighScenarioResult {
+	const { lowShareRatio, baseShareRatio, highShareRatio } = range;
+	if (
+		![lowShareRatio, baseShareRatio, highShareRatio].every(
+			(v) => Number.isFinite(v) && v >= 0 && v <= 1,
+		) ||
+		!(lowShareRatio <= baseShareRatio && baseShareRatio <= highShareRatio)
+	) {
+		return { status: "invalid_range" };
+	}
+	const low = computeMarketAndBreakEven({
+		...baseInput,
+		expectedShareRatio: lowShareRatio,
+	});
+	const base = computeMarketAndBreakEven({
+		...baseInput,
+		expectedShareRatio: baseShareRatio,
+	});
+	const high = computeMarketAndBreakEven({
+		...baseInput,
+		expectedShareRatio: highShareRatio,
+	});
+	if (
+		low.status === "incomplete" ||
+		base.status === "incomplete" ||
+		high.status === "incomplete"
+	) {
+		return { status: "incomplete" };
+	}
+	if (low.status !== "ok" || base.status !== "ok" || high.status !== "ok") {
+		return { status: "invalid_assumptions" };
+	}
+	return {
+		status: "ok",
+		low,
+		base,
+		high,
+		disclaimer:
+			"Kịch bản Thấp/Cơ sở/Cao do người dùng tự nhập — không phải khoảng tin cậy thống kê.",
+	};
+}
+
+export type PeriodDataPoint = {
+	period: string;
+	value: number;
+	isWeightChange?: boolean;
+};
+
+export type PeriodTrendResult = {
+	status:
+		| "not_market_trend"
+		| "insufficient_periods"
+		| "two_period_change"
+		| "multi_period_observed";
+	comparablePeriods: number;
+	excludedWeightChanges: number;
+	delta: number | null;
+	percentChange: number | null;
+	isSustainedTrend: boolean;
+	note: string;
+};
+
+/** Evaluates period data while refusing to treat weight changes or 2 points as a sustained trend. */
+export function evaluatePeriodTrend(
+	periods: readonly PeriodDataPoint[],
+): PeriodTrendResult {
+	const excludedWeightChanges = periods.filter((p) => p.isWeightChange).length;
+	const comparable = periods.filter(
+		(p) => !p.isWeightChange && Number.isFinite(p.value),
+	);
+	if (excludedWeightChanges > 0 && comparable.length === 0) {
+		return {
+			status: "not_market_trend",
+			comparablePeriods: 0,
+			excludedWeightChanges,
+			delta: null,
+			percentChange: null,
+			isSustainedTrend: false,
+			note: "Thay đổi trọng số không phải xu hướng thị trường.",
+		};
+	}
+	if (comparable.length < 2) {
+		return {
+			status: "insufficient_periods",
+			comparablePeriods: comparable.length,
+			excludedWeightChanges,
+			delta: null,
+			percentChange: null,
+			isSustainedTrend: false,
+			note: "Cần ít nhất 2 kỳ so sánh cùng định nghĩa để tính chênh lệch.",
+		};
+	}
+	const first = comparable[0];
+	const last = comparable[comparable.length - 1];
+	const delta = last.value - first.value;
+	const percentChange = first.value === 0 ? null : (delta / first.value) * 100;
+	if (comparable.length === 2) {
+		return {
+			status: "two_period_change",
+			comparablePeriods: 2,
+			excludedWeightChanges,
+			delta,
+			percentChange,
+			isSustainedTrend: false,
+			note: "Chỉ có 2 kỳ so sánh — đây là mức thay đổi giữa 2 kỳ, chưa phải xu hướng dài hạn.",
+		};
+	}
+	return {
+		status: "multi_period_observed",
+		comparablePeriods: comparable.length,
+		excludedWeightChanges,
+		delta,
+		percentChange,
+		isSustainedTrend: true,
+		note: `Đã quan sát qua ${comparable.length} kỳ so sánh cùng định nghĩa.`,
+	};
+}
