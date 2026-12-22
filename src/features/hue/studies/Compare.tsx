@@ -3229,6 +3229,15 @@ export function Compare({
 						</button>
 						<button
 							type="button"
+							data-testid="top-open"
+							aria-controls="top-sites-panel"
+							aria-expanded={topOpen}
+							onClick={() => setTopOpen((value) => !value)}
+						>
+							{vi ? "Tìm Top 5" : "Find Top 5"}
+						</button>
+						<button
+							type="button"
 							aria-pressed={picking}
 							onClick={() => setPicking((on) => !on)}
 						>

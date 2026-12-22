@@ -436,7 +436,9 @@ export function TopSitesPanel({
 
 	return (
 		<section
-			className="study-panel study-compare-top"
+			id="top-sites-panel"
+			hidden={!open}
+			className="study-panel study-compare-top study-compare-noprint"
 			aria-labelledby="compare-top-title"
 			data-testid="top-panel"
 		>
@@ -444,16 +446,14 @@ export function TopSitesPanel({
 				<h2 id="compare-top-title">{text.title}</h2>
 				<button
 					type="button"
-					data-testid="top-open"
+					data-testid="top-close"
 					aria-expanded={open}
 					onClick={() => onOpenChange(!open)}
 				>
 					{open ? text.close : text.open}
 				</button>
 			</div>
-			{!open ? (
-				<p className="hue-hint">{text.bias}</p>
-			) : (
+			{open && (
 				<>
 					<fieldset className="study-compare-top-config">
 						<legend>{text.config}</legend>

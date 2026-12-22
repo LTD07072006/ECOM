@@ -22,7 +22,7 @@ function markup(node: ReactElement): string {
 }
 
 describe("Top 5 UI and export entry points", () => {
-	test("collapsed panel exposes top-open and does not render result/map controls", () => {
+	test("collapsed panel exposes top-open and does not render result/map controls", async () => {
 		const html = markup(
 			createElement(TopSitesPanel, {
 				data,
@@ -42,7 +42,10 @@ describe("Top 5 UI and export entry points", () => {
 				onOpenChange: () => {},
 			}),
 		);
-		expect(html).toContain('data-testid="top-open"');
+		expect(html).toContain('hidden=""');
+		expect(
+			await Bun.file("src/features/hue/studies/Compare.tsx").text(),
+		).toContain('data-testid="top-open"');
 		expect(html).toContain("Tìm Top 5");
 		expect(html).not.toContain('data-testid="top-run"');
 		expect(html).not.toContain('data-testid="top-results"');

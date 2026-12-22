@@ -1664,6 +1664,9 @@
 }
 
 /* ================================================ Top 5 survey sites panel */
+.study-compare-top[hidden] {
+	display: none;
+}
 .study-compare-top {
 	display: grid;
 	gap: 0.6rem;

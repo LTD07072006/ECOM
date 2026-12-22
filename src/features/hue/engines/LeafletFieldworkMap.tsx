@@ -859,6 +859,15 @@ export function LeafletFieldworkMap({
 				};
 				img.onerror = () => {
 					inflight.delete(tile);
+					// Leaflet hides failed tiles. Mark the missing imagery under the local vector overlays.
+					const ctx = tile.getContext("2d");
+					if (ctx) {
+						ctx.fillStyle = "#edf3f2";
+						ctx.fillRect(0, 0, size.x, size.y);
+						ctx.strokeStyle = "#dce8e6";
+						ctx.strokeRect(0, 0, size.x, size.y);
+						tile.style.visibility = "visible";
+					}
 					done(new Error("leaflet-tile-error"), tile);
 				};
 				img.src = L.Util.template(url, {

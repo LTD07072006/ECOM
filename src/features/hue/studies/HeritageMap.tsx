@@ -1021,7 +1021,7 @@ function SightMarker({
 			) : null}
 			{photoFailed ? null : (
 				<Image
-					sizes="52px"
+					unoptimized
 					className={styles.markerPhoto}
 					src={sight.photo.file}
 					alt=""
