@@ -22,7 +22,10 @@ import {
 	type Locale,
 } from "../competition";
 import type { Data } from "../model";
-import type { ResearchReportAddon } from "../research-flow/report-addon";
+import {
+	buildResearchReportAddon,
+	type ResearchReportAddon,
+} from "../research-flow/report-addon";
 import type { TopRun, TopSite } from "../site-ranking";
 import { type Pillars, validateSiteWeights } from "../site-score";
 import { sensitivityLabel } from "../site-sensitivity";
@@ -68,6 +71,7 @@ export type CompareReportSnapshotInput = {
 	/** Finance is opt-in only; omitted means excluded. */
 	includeFinance?: boolean;
 	researchAddon?: ResearchReportAddon | null;
+	topResearchAddon?: ResearchReportAddon | null;
 };
 
 const WEIGHT_EPSILON = 1e-9;
@@ -212,6 +216,106 @@ function scrubResearchAddonFinance(
 		cloned.financeIncluded = false;
 		cloned.financeSummary = null;
 	}
+	return cloned;
+}
+
+function getTopLeader(top: TopRun | null): TopSite | null {
+	if (!top || top.sites.length === 0) return null;
+	return [...top.sites].sort((a, b) => a.rank - b.rank)[0] ?? null;
+}
+
+function buildTopOnlyResearchAddon(
+	top: TopRun,
+	locale: Locale,
+): ResearchReportAddon {
+	const leader = getTopLeader(top);
+	const leaderName = leader ? `#${leader.rank} · ${leader.name}` : null;
+	const sameIndustryCount =
+		typeof leader?.result.countedCompetitorCount === "number" &&
+		Number.isFinite(leader.result.countedCompetitorCount)
+			? leader.result.countedCompetitorCount
+			: null;
+	return buildResearchReportAddon({
+		locale,
+		includeFinance: false,
+		sixQuestions:
+			locale === "vi"
+				? {
+						"Khảo sát đâu trước?": leaderName
+							? `Sàng lọc GIS Top 5 đề xuất khảo sát ${leaderName} trước (chưa có khảo sát thực địa, chưa phải khuyến nghị thuê).`
+							: "Chưa có vị trí Top 5 hợp lệ để ưu tiên khảo sát.",
+						"Phục vụ ai?":
+							"Chưa có khảo sát khách hàng thực địa cho danh sách Top 5.",
+						"Mức giá nào?": "Chưa ghi nhận giá bán thực tế quanh vị trí Top 5.",
+						"Đối thủ nào?":
+							sameIndustryCount !== null
+								? `Bản đồ ghi nhận ${sameIndustryCount} điểm cùng ngành quanh ${leaderName}.`
+								: "Chưa có dữ liệu đối thủ thực địa.",
+						"Rủi ro nào?":
+							"Chỉ là sàng lọc GIS ban đầu; chưa kiểm tra lối vào, giá thuê và lưu lượng thực tế.",
+						"Cần xác minh gì?": leaderName
+							? `Khảo sát thực địa ${leaderName}: đếm lưu lượng, kiểm tra đối thủ đang mở, giá thuê và mặt tiền.`
+							: "Mở rộng phạm vi hoặc nạp đủ lớp dữ liệu để chạy lại Top 5.",
+					}
+				: {
+						"Khảo sát đâu trước?": leaderName
+							? `Top 5 GIS screening suggests surveying ${leaderName} first (no field surveys yet, not a lease recommendation).`
+							: "No valid Top 5 site yet to prioritize fieldwork.",
+						"Phục vụ ai?":
+							"No field customer surveys yet for the Top 5 shortlist.",
+						"Mức giá nào?":
+							"No observed menu prices recorded around the Top 5 sites yet.",
+						"Đối thủ nào?":
+							sameIndustryCount !== null
+								? `Map records ${sameIndustryCount} same-industry points around ${leaderName}.`
+								: "No field competitor count yet.",
+						"Rủi ro nào?":
+							"GIS screening only; entrance access, rent, and footfall are unverified.",
+						"Cần xác minh gì?": leaderName
+							? `Survey ${leaderName} on site: count footfall, verify live competitors, rent, and frontage.`
+							: "Widen scope or load missing layers and re-run Top 5.",
+					},
+		limitations:
+			locale === "vi"
+				? [
+						"Báo cáo chỉ gồm kết quả sàng lọc Top 5; không kèm so sánh A/B/C và chưa có khảo sát thực địa.",
+					]
+				: [
+						"Top 5 screening-only report; A/B/C comparison is excluded and no field surveys exist yet.",
+					],
+	});
+}
+
+function alignCombinedAddonWithTop(
+	addon: ResearchReportAddon,
+	analysis: CompareAnalysis,
+	top: TopRun,
+	locale: Locale,
+): ResearchReportAddon {
+	const topLeader = getTopLeader(top);
+	const abLeaderName = analysis.verdict.leader?.name?.trim() || null;
+	if (
+		!topLeader ||
+		!abLeaderName ||
+		topLeader.name.trim().toLowerCase() === abLeaderName.toLowerCase()
+	) {
+		return addon;
+	}
+	const cloned = clonePlain(addon);
+	const note =
+		locale === "vi"
+			? `Lưu ý đối chiếu: Top 5 #1 (${topLeader.name}) khác với vị trí dẫn đầu A/B/C (${abLeaderName}).`
+			: `Alignment note: Top 5 #1 (${topLeader.name}) differs from the A/B/C leader (${abLeaderName}).`;
+	const qKey =
+		locale === "vi" ? "Khảo sát đâu trước?" : "Where to survey first?";
+	const existingQ = cloned.sixQuestions[qKey] ?? "";
+	cloned.sixQuestions = {
+		...cloned.sixQuestions,
+		[qKey]: existingQ ? `${existingQ} ${note}` : note,
+	};
+	cloned.limitations = cloned.limitations.includes(note)
+		? cloned.limitations
+		: [...cloned.limitations, note];
 	return cloned;
 }
 
@@ -381,6 +485,27 @@ export function buildCompareReportSnapshot(
 	).toISOString();
 	const title = input.title?.trim() || defaultReportTitle(scrubbed, locale);
 
+	const resolvedResearchAddon: ResearchReportAddon | null =
+		!includeComparison && includedTop
+			? input.topResearchAddon
+				? scrubResearchAddonFinance(input.topResearchAddon, false)
+				: input.researchAddon === null
+					? null
+					: buildTopOnlyResearchAddon(includedTop, locale)
+			: input.researchAddon
+				? scrubResearchAddonFinance(
+						includeComparison && includedTop
+							? alignCombinedAddonWithTop(
+									input.researchAddon,
+									scrubbed,
+									includedTop,
+									locale,
+								)
+							: input.researchAddon,
+						keepFinance,
+					)
+				: null;
+
 	const snapshot: ReportSnapshot = {
 		title,
 		createdAt,
@@ -391,9 +516,7 @@ export function buildCompareReportSnapshot(
 		includeComparison,
 		includeMethod: input.includeMethod !== false,
 		includeFinance: keepFinance,
-		researchAddon: input.researchAddon
-			? scrubResearchAddonFinance(input.researchAddon, keepFinance)
-			: null,
+		researchAddon: resolvedResearchAddon,
 	};
 	return deepFreeze(snapshot);
 }

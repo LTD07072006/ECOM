@@ -1,5 +1,6 @@
 "use client";
 
+import type { EvaluationResult } from "./evaluation";
 import type {
 	EvidenceGroupKey,
 	EvidenceRow,
@@ -84,6 +85,9 @@ export type ExecutiveSummaryInput = {
 	locale: Locale;
 	brief?: ResearchBrief | null;
 	siteEvidence?: EvidenceSiteSummary | null;
+	siteEvaluations?: readonly EvaluationResult[];
+	topLeaderName?: string | null;
+	comparisonIncluded?: boolean;
 	observedPriceRangeVnd?: {
 		min: number;
 		max: number;
@@ -168,69 +172,147 @@ function questionTitles(locale: Locale): Record<SixQuestionKey, string> {
 			};
 }
 
+function resolveDeferBothReason(
+	siteEvaluations: readonly EvaluationResult[] | undefined,
+	locale: Locale,
+): { isDeferBoth: boolean; headline: string; detail: string } | null {
+	if (!siteEvaluations || siteEvaluations.length === 0) return null;
+	const allDeferred = siteEvaluations.every(
+		(ev) =>
+			ev.feasibilityStatus === "deferred_capacity" ||
+			ev.feasibilityStatus === "deferred_constraint",
+	);
+	if (!allDeferred) return null;
+	const vi = locale === "vi";
+	const allCapacity = siteEvaluations.every(
+		(ev) => ev.feasibilityStatus === "deferred_capacity",
+	);
+	if (allCapacity) {
+		const first = siteEvaluations[0];
+		const cap = first.capacityOrdersPerDay;
+		const be = first.breakEvenOrdersPerDay;
+		const capBeNumbers =
+			typeof cap === "number" &&
+			Number.isFinite(cap) &&
+			typeof be === "number" &&
+			Number.isFinite(be)
+				? ` (${formatNumber(cap, locale)} < ${formatNumber(be, locale)} ${vi ? "đơn/ngày" : "orders/day"})`
+				: "";
+		return {
+			isDeferBoth: true,
+			headline: vi
+				? `Hoãn cả hai (công suất thấp hơn ngưỡng hòa vốn)${capBeNumbers}. Xếp hạng GIS chỉ là sàng lọc, không phải khuyến nghị thuê.`
+				: `Defer both (capacity below break-even)${capBeNumbers}. GIS rank is screening-only, not a lease recommendation.`,
+			detail: vi
+				? `Tất cả phương án đã đánh giá đều có công suất thấp hơn điểm hòa vốn${capBeNumbers}.`
+				: `All evaluated options fall below break-even capacity${capBeNumbers}.`,
+		};
+	}
+	return {
+		isDeferBoth: true,
+		headline: vi
+			? "Hoãn cả hai phương án do điều kiện bắt buộc hoặc công suất chưa đạt. Xếp hạng GIS chỉ là sàng lọc, không phải khuyến nghị thuê."
+			: "Defer both options due to unmet constraints or capacity. GIS rank is screening-only, not a lease recommendation.",
+		detail: vi
+			? "Tất cả phương án đã đánh giá đều bị tạm hoãn theo điều kiện ràng buộc hoặc công suất."
+			: "All evaluated options are deferred due to constraints or capacity limits.",
+	};
+}
+
 /* ----------------------------------------------------------- pure builders */
 
 export function buildSixQuestions(
 	input: ExecutiveSummaryInput,
 ): SixQuestionItem[] {
-	const { locale, brief, siteEvidence, observedPriceRangeVnd } = input;
+	const {
+		locale,
+		brief,
+		siteEvidence,
+		siteEvaluations,
+		topLeaderName,
+		comparisonIncluded,
+		observedPriceRangeVnd,
+	} = input;
 	const vi = locale === "vi";
 	const titles = questionTitles(locale);
 	const siteId = siteEvidence?.siteId ?? "";
 	const siteName = formatSiteName(siteEvidence);
+	const deferBoth = resolveDeferBothReason(siteEvaluations, locale);
 
 	// 1. Where first & why (separates GIS rank from feasibility; never rent-ready from GIS alone)
 	const stabilityRow = findRow(siteEvidence, "op_matrix_stability");
 	const hasRequiredLayers = siteEvidence
 		? siteEvidence.canDeclareLeader
 		: false;
-	const q1: SixQuestionItem = !siteEvidence
+	const q1: SixQuestionItem = deferBoth
 		? {
 				key: "where_first",
 				number: 1,
 				question: titles.where_first,
-				answer: vi
-					? "Chưa chọn điểm đặt mốc để ưu tiên khảo sát. Điểm GIS chưa đủ để kết luận nên thuê."
-					: "No pin selected for survey prioritization. GIS scores alone never confirm lease readiness.",
-				status: "missing",
-				targetTab: "compare",
+				answer: deferBoth.headline,
+				detail: deferBoth.detail,
+				status: "blocked",
+				targetTab: "fieldwork",
+				evidenceRef: siteEvidence
+					? {
+							siteId,
+							group: "site_operations",
+							code: "op_capacity",
+						}
+					: undefined,
 			}
-		: !hasRequiredLayers
+		: !siteEvidence
 			? {
 					key: "where_first",
 					number: 1,
 					question: titles.where_first,
-					answer: vi
-						? `${siteName}: chưa đủ lớp dữ liệu bắt buộc để xếp hạng hoặc chọn đi khảo sát trước.`
-						: `${siteName}: missing required map layers to rank or prioritize fieldwork.`,
-					detail: siteEvidence.topLimitation,
-					status: "blocked",
+					answer:
+						comparisonIncluded === false && topLeaderName
+							? vi
+								? `Top 5 #1 (${topLeaderName}) chỉ là sàng lọc GIS, chưa đủ điều kiện chốt thuê mặt bằng.`
+								: `Top 5 #1 (${topLeaderName}) is GIS screening only, not ready to sign a lease.`
+							: vi
+								? "Chưa chọn điểm đặt mốc để ưu tiên khảo sát. Điểm GIS chưa đủ để kết luận nên thuê."
+								: "No pin selected for survey prioritization. GIS scores alone never confirm lease readiness.",
+					status: "missing",
 					targetTab: "compare",
-					evidenceRef: {
-						siteId,
-						group: "site_operations",
-						code: "op_matrix_stability",
-					},
 				}
-			: {
-					key: "where_first",
-					number: 1,
-					question: titles.where_first,
-					answer: vi
-						? `Ưu tiên khảo sát thực địa ${siteName} trước — chỉ là sàng lọc GIS, chưa đủ điều kiện chốt thuê mặt bằng.`
-						: `Prioritize fieldwork at ${siteName} first — GIS screening only, not ready to sign a lease.`,
-					detail:
-						typeof stabilityRow?.value === "string"
-							? stabilityRow.value
-							: siteEvidence.headline,
-					status: "partial",
-					targetTab: "compare",
-					evidenceRef: {
-						siteId,
-						group: "site_operations",
-						code: "op_matrix_stability",
-					},
-				};
+			: !hasRequiredLayers
+				? {
+						key: "where_first",
+						number: 1,
+						question: titles.where_first,
+						answer: vi
+							? `${siteName}: chưa đủ lớp dữ liệu bắt buộc để xếp hạng hoặc chọn đi khảo sát trước.`
+							: `${siteName}: missing required map layers to rank or prioritize fieldwork.`,
+						detail: siteEvidence.topLimitation,
+						status: "blocked",
+						targetTab: "compare",
+						evidenceRef: {
+							siteId,
+							group: "site_operations",
+							code: "op_matrix_stability",
+						},
+					}
+				: {
+						key: "where_first",
+						number: 1,
+						question: titles.where_first,
+						answer: vi
+							? `Ưu tiên khảo sát thực địa ${siteName} trước — chỉ là sàng lọc GIS, chưa đủ điều kiện chốt thuê mặt bằng.`
+							: `Prioritize fieldwork at ${siteName} first — GIS screening only, not ready to sign a lease.`,
+						detail:
+							typeof stabilityRow?.value === "string"
+								? stabilityRow.value
+								: siteEvidence.headline,
+						status: "partial",
+						targetTab: "compare",
+						evidenceRef: {
+							siteId,
+							group: "site_operations",
+							code: "op_matrix_stability",
+						},
+					};
 
 	// 2. Who serves (hypothesis vs surveyed segment + sample count)
 	const hypothesis = brief?.targetCustomer.description.trim() || null;
@@ -577,7 +659,11 @@ export function buildExecutiveSummary(
 
 	let decisionStatus: ExecutiveSummary["decisionStatus"];
 	let primaryAction: string;
-	if (siteEvidence && !siteEvidence.canDeclareLeader) {
+	const deferBoth = resolveDeferBothReason(input.siteEvaluations, locale);
+	if (deferBoth) {
+		decisionStatus = "defer_both";
+		primaryAction = deferBoth.headline;
+	} else if (siteEvidence && !siteEvidence.canDeclareLeader) {
 		decisionStatus = "blocked_missing_layer";
 		primaryAction = vi
 			? `Chưa đủ dữ liệu bắt buộc cho ${siteName} — nạp đủ lớp trước khi ưu tiên khảo sát.`

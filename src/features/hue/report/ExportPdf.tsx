@@ -152,6 +152,7 @@ export type ExportPdfProps = {
 	fromTop?: boolean;
 	openLabel?: string;
 	researchAddon?: ResearchReportAddon | null;
+	topResearchAddon?: ResearchReportAddon | null;
 };
 
 export function ExportPdf({
@@ -162,6 +163,7 @@ export function ExportPdf({
 	fromTop = false,
 	openLabel,
 	researchAddon,
+	topResearchAddon,
 }: ExportPdfProps) {
 	const t = copy[locale] as Copy;
 	const dialogId = useId();
@@ -283,6 +285,15 @@ export function ExportPdf({
 							}
 					: buildResearchReportAddon({ locale, includeFinance: false })
 				: null;
+			const resolvedTopAddon = includeResearchAddon
+				? topResearchAddon
+					? {
+							...topResearchAddon,
+							financeIncluded: false,
+							financeSummary: null,
+						}
+					: undefined
+				: null;
 			const snapshot = buildCompareReportSnapshot({
 				createdAt,
 				data: { ...data, water },
@@ -295,6 +306,7 @@ export function ExportPdf({
 				includeMethod,
 				includeFinance: effectiveFinance,
 				researchAddon: resolvedAddon,
+				topResearchAddon: resolvedTopAddon,
 			});
 			const { downloadPdf } = await import("./export-pdf");
 			await downloadPdf(snapshot);

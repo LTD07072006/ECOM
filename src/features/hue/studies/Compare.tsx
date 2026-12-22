@@ -1690,7 +1690,13 @@ export function Compare({
 			),
 			datasetVersion: data.version ?? "unknown",
 		}),
-		[data.version, scope.centers, scope.industry, effectiveRadiusKm, scope.wards],
+		[
+			data.version,
+			scope.centers,
+			scope.industry,
+			effectiveRadiusKm,
+			scope.wards,
+		],
 	);
 	const researchScopeKey = useMemo(
 		() => buildScopeKey(researchScope),
@@ -2242,8 +2248,12 @@ export function Compare({
 					},
 				},
 				customer: {
-					observed: customer.status === "ready",
+					observed:
+						customer.individualValidCount > 0 ||
+						customer.groupSummaryValidCount > 0,
 					validResponses: customer.individualValidCount,
+					sampleStatus: customer.status,
+					minSample: 5,
 					topPurpose: customer.topPurpose,
 					weeklyFrequency: customer.medianFrequency,
 					recentSpendVnd: customer.medianSpendVnd,
@@ -2266,6 +2276,7 @@ export function Compare({
 				siteOperations: {
 					scoreRaw: site.scoreResult.scoreRaw,
 					maxOrdersPerDay: researchBrief.constraints.maxOrdersPerDay,
+					capacityOrdersPerDay: researchBrief.constraints.maxOrdersPerDay,
 					breakEvenOrdersPerDay: sharedFinancials.breakEvenOrdersPerDay,
 					trafficCount:
 						traffic?.kind === "traffic" ? traffic.peopleCount : null,
@@ -2397,16 +2408,60 @@ export function Compare({
 		[analysis.sites, shortlistActions, siteEvaluations],
 	);
 	const primarySiteEvidence = useMemo(() => {
-		const firstSite = analysis.sites[0];
-		if (!firstSite) return null;
-		const siteId = `${firstSite.coords.lon.toFixed(6)},${firstSite.coords.lat.toFixed(6)}`;
+		const leaderLetter = analysis.verdict.leader?.letter ?? null;
+		const leaderSite =
+			(leaderLetter
+				? analysis.sites.find((site) => site.letter === leaderLetter)
+				: undefined) ?? analysis.sites[0];
+		if (!leaderSite) return null;
+		const siteId = `${leaderSite.coords.lon.toFixed(6)},${leaderSite.coords.lat.toFixed(6)}`;
 		return getSiteEvidence(compareEvidenceSummary, siteId);
-	}, [analysis.sites, compareEvidenceSummary]);
+	}, [analysis.sites, analysis.verdict.leader, compareEvidenceSummary]);
+	const siteEvaluationList = useMemo(
+		() => [...siteEvaluations.values()],
+		[siteEvaluations],
+	);
+	const allSitesDeferred = useMemo(() => {
+		if (siteEvaluationList.length < 2) return null;
+		const everyDeferred = siteEvaluationList.every(
+			(ev) =>
+				ev.feasibilityStatus === "deferred_capacity" ||
+				ev.feasibilityStatus === "deferred_constraint",
+		);
+		if (!everyDeferred) return null;
+		const everyCapacity = siteEvaluationList.every(
+			(ev) => ev.feasibilityStatus === "deferred_capacity",
+		);
+		const first = siteEvaluationList[0];
+		const cap = first?.capacityOrdersPerDay;
+		const be = first?.breakEvenOrdersPerDay;
+		const fmt = new Intl.NumberFormat(vi ? "vi-VN" : "en-US");
+		const capBe =
+			everyCapacity &&
+			typeof cap === "number" &&
+			Number.isFinite(cap) &&
+			typeof be === "number" &&
+			Number.isFinite(be)
+				? ` (${fmt.format(cap)} < ${fmt.format(be)} ${vi ? "đơn/ngày" : "orders/day"})`
+				: "";
+		return {
+			everyCapacity,
+			headline: everyCapacity
+				? vi
+					? `Hoãn cả hai (công suất thấp hơn ngưỡng hòa vốn)${capBe}. Xếp hạng GIS chỉ để sàng lọc.`
+					: `Defer both (capacity below break-even)${capBe}. GIS rank is screening-only.`
+				: vi
+					? "Hoãn cả hai phương án do điều kiện bắt buộc hoặc công suất chưa đạt."
+					: "Defer both options due to unmet constraints or capacity limits.",
+		};
+	}, [siteEvaluationList, vi]);
 	const executiveSummaryData = useMemo(() => {
 		const input = {
 			locale,
 			brief: researchBrief,
 			siteEvidence: primarySiteEvidence,
+			siteEvaluations: siteEvaluationList,
+			topLeaderName: topRun?.sites[0]?.name ?? null,
 			datasetVersion: analysis.dataVersion,
 			dataDate: analysis.poisLoaded ? osmSnapshot : null,
 		};
@@ -2420,6 +2475,8 @@ export function Compare({
 		locale,
 		primarySiteEvidence,
 		researchBrief,
+		siteEvaluationList,
+		topRun,
 	]);
 	const handleInspectEvidence = useCallback((ref: SummaryEvidenceRef) => {
 		setFocusedEvidenceDrawer({
@@ -2496,6 +2553,25 @@ export function Compare({
 		siteEvaluations,
 		weightVersions,
 	]);
+	const topResearchReportAddon = useMemo(() => {
+		const topLeader = topRun?.sites[0];
+		if (!topLeader) return null;
+		return buildResearchReportAddon({
+			locale,
+			sixQuestions: {
+				"Khảo sát đâu trước?":
+					locale === "vi"
+						? `Top 5 #1 (${topLeader.name}) chỉ là sàng lọc GIS, chưa đủ điều kiện chốt thuê mặt bằng.`
+						: `Top 5 #1 (${topLeader.name}) is GIS screening only, not ready to sign a lease.`,
+			},
+			limitations: [
+				locale === "vi"
+					? "Phụ lục này chỉ áp dụng cho danh sách Top 5 (chưa có khảo sát thực địa hoặc so sánh A/B)."
+					: "This appendix applies to the Top 5 screening list only (no field surveys or A/B comparison).",
+			],
+			includeFinance: false,
+		});
+	}, [locale, topRun]);
 
 	const radarResults = useMemo(() => {
 		const list = analysis.sites.map((site) => site.scoreResult);
@@ -3517,11 +3593,17 @@ export function Compare({
 			<section
 				className="study-compare-verdict"
 				aria-labelledby="compare-verdict-title"
-				data-verdict-state={analysis.verdict.state}
+				data-verdict-state={
+					allSitesDeferred ? "defer_both" : analysis.verdict.state
+				}
 			>
 				<div className="study-compare-verdict-head">
 					<span className="study-compare-verdict-badge">
-						{text.verdictBadge[analysis.verdict.state]}
+						{allSitesDeferred
+							? vi
+								? "Hoãn cả hai"
+								: "Defer both"
+							: text.verdictBadge[analysis.verdict.state]}
 					</span>
 					<span className="study-compare-verdict-meta">
 						{analysis.industryLabel[locale]} · {formatRadius(effectiveRadiusKm)}{" "}
@@ -3533,7 +3615,9 @@ export function Compare({
 				</div>
 
 				<h2 id="compare-verdict-title" className="study-compare-verdict-title">
-					{analysis.verdict.headline[locale]}
+					{allSitesDeferred
+						? allSitesDeferred.headline
+						: analysis.verdict.headline[locale]}
 				</h2>
 
 				{thinSampleWarning}
@@ -3808,6 +3892,7 @@ export function Compare({
 						locale={locale}
 						fromTop
 						researchAddon={researchReportAddon}
+						topResearchAddon={topResearchReportAddon}
 					/>
 				)}
 				excludedIds={siteInputs.flatMap((site) =>
@@ -3888,6 +3973,8 @@ export function Compare({
 				locale={locale}
 				brief={researchBrief}
 				siteEvidence={primarySiteEvidence}
+				siteEvaluations={siteEvaluationList}
+				topLeaderName={topRun?.sites[0]?.name ?? null}
 				datasetVersion={analysis.dataVersion}
 				dataDate={analysis.poisLoaded ? osmSnapshot : null}
 				onInspectEvidence={handleInspectEvidence}
@@ -5569,6 +5656,7 @@ export function Compare({
 					activeTab={activeTab}
 					topRun={topRun}
 					researchReportAddon={researchReportAddon}
+					topResearchReportAddon={topResearchReportAddon}
 					number={number}
 					formatRadius={formatRadius}
 					fill={fill}
@@ -5826,6 +5914,7 @@ function CompareFinanceAndReport({
 	activeTab,
 	topRun,
 	researchReportAddon,
+	topResearchReportAddon,
 
 	ref,
 	number,
@@ -5842,6 +5931,7 @@ function CompareFinanceAndReport({
 	activeTab: CompareTabId;
 	topRun: TopRun | null;
 	researchReportAddon: ReturnType<typeof buildResearchReportAddon>;
+	topResearchReportAddon: ReturnType<typeof buildResearchReportAddon> | null;
 
 	ref: React.Ref<{ remove: (index: number) => void }>;
 	number: (value: number | null, digits?: number) => string;
@@ -6591,6 +6681,7 @@ function CompareFinanceAndReport({
 							top={topRun}
 							locale={locale}
 							researchAddon={researchReportAddon}
+							topResearchAddon={topResearchReportAddon}
 						/>
 					</div>
 

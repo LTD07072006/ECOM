@@ -101,6 +101,8 @@ export type EvidenceSiteTerritoryInput = {
 export type EvidenceSiteCustomerInput = {
 	observed?: boolean;
 	validResponses?: number | null;
+	sampleStatus?: "empty" | "insufficient_sample" | "ready";
+	minSample?: number | null;
 	observedDate?: string | null;
 	source?: string | null;
 	topPurpose?: string | null;
@@ -145,6 +147,7 @@ export type EvidenceSiteOperationsInput = {
 	trafficDurationMinutes?: number | null;
 	trafficObservedDate?: string | null;
 	maxOrdersPerDay?: number | null;
+	capacityOrdersPerDay?: number | null;
 	breakEvenOrdersPerDay?: number | null;
 	matrixWins?: number | null;
 	matrixValidConfigs?: number | null;
@@ -501,9 +504,20 @@ function buildCustomerRows(
 ): { rows: EvidenceRow[]; nextStep: string | null } {
 	const vi = locale === "vi";
 	const c = scopeStale ? undefined : site.customer;
-	const observed = Boolean(c?.observed);
+	const hasResponses =
+		!scopeStale && isFiniteNumber(c?.validResponses) && c.validResponses > 0;
+	const observed = Boolean(c?.observed) || hasResponses;
+	const minSample =
+		isFiniteNumber(c?.minSample) && c.minSample > 0 ? c.minSample : null;
 	const sampleSize =
 		observed && isFiniteNumber(c?.validResponses) ? c.validResponses : null;
+	const isThinCustomerSample =
+		hasResponses &&
+		(c?.sampleStatus === "insufficient_sample" ||
+			(minSample !== null && (c?.validResponses as number) < minSample));
+	const sampleProgress = isThinCustomerSample
+		? `${c?.validResponses}/${minSample ?? "?"}`
+		: null;
 	const obsDate = observed ? cleanText(c?.observedDate) : null;
 	const obsSource =
 		(observed ? cleanText(c?.source) : null) ??
@@ -515,6 +529,9 @@ function buildCustomerRows(
 		: vi
 			? "Chưa có phản hồi khách hàng hợp lệ cho mốc này; không coi là 0."
 			: "No valid customer responses collected for this pin; not treated as 0.";
+	const thinCaveat = vi
+		? `Đã thu thập ${sampleProgress} phản hồi hợp lệ (mẫu mỏng, chưa đạt ngưỡng tối thiểu). Chỉ mô tả mẫu hiện có, chưa đại diện toàn khu vực.`
+		: `Collected ${sampleProgress} valid responses (thin sample, below minimum). Describes current respondents only; not representative.`;
 
 	const makeCustomerRow = (
 		code: EvidenceMetricCode,
@@ -525,6 +542,28 @@ function buildCustomerRows(
 		unitEn: string,
 	): EvidenceRow => {
 		const hasValue = observed && rawValue !== null;
+		if (isThinCustomerSample) {
+			return {
+				code,
+				group: "customer",
+				siteId: site.siteId,
+				label: vi ? labelVi : labelEn,
+				value: hasValue ? rawValue : sampleProgress,
+				unit: hasValue
+					? vi
+						? unitVi
+						: unitEn
+					: vi
+						? "phản hồi (mẫu mỏng)"
+						: "responses (thin)",
+				source: obsSource,
+				sourceDate: obsDate,
+				evidenceKind: "observed",
+				sampleSize,
+				status: "thin_sample",
+				caveat: thinCaveat,
+			};
+		}
 		return {
 			code,
 			group: "customer",
@@ -587,11 +626,15 @@ function buildCustomerRows(
 	const anyMissing = rows.some((row) => isMissingStatus(row.status));
 	return {
 		rows,
-		nextStep: anyMissing
+		nextStep: isThinCustomerSample
 			? vi
-				? "Thu thập khảo sát khách hàng ẩn danh (tối thiểu theo ngưỡng mẫu) đúng tại khu vực này."
-				: "Collect anonymous customer responses (meeting the sample minimum) for this site."
-			: null,
+				? `Bổ sung khảo sát khách hàng (hiện có ${sampleProgress} phản hồi hợp lệ) để đạt ngưỡng mẫu tối thiểu.`
+				: `Collect more customer responses (currently ${sampleProgress} valid) to reach the minimum sample.`
+			: anyMissing
+				? vi
+					? "Thu thập khảo sát khách hàng ẩn danh (tối thiểu theo ngưỡng mẫu) đúng tại khu vực này."
+					: "Collect anonymous customer responses (meeting the sample minimum) for this site."
+				: null,
 	};
 }
 
@@ -940,12 +983,18 @@ function buildOperationsRows(
 		isFiniteNumber(op?.trafficDurationMinutes) && op.trafficDurationMinutes > 0
 			? op.trafficDurationMinutes
 			: null;
-	const maxOrders = isFiniteNumber(op?.maxOrdersPerDay)
-		? op.maxOrdersPerDay
-		: null;
+	const maxOrders = isFiniteNumber(op?.capacityOrdersPerDay)
+		? op.capacityOrdersPerDay
+		: isFiniteNumber(op?.maxOrdersPerDay)
+			? op.maxOrdersPerDay
+			: null;
 	const breakEven = isFiniteNumber(op?.breakEvenOrdersPerDay)
 		? op.breakEvenOrdersPerDay
 		: null;
+	const capacityShortfall =
+		maxOrders !== null && breakEven !== null && maxOrders < breakEven
+			? Math.ceil(breakEven - maxOrders)
+			: null;
 
 	const rows: EvidenceRow[] = [
 		{
@@ -1089,9 +1138,13 @@ function buildOperationsRows(
 					? vi
 						? "Chưa nhập trần công suất phục vụ mỗi ngày."
 						: "Daily serving capacity not entered."
-					: vi
-						? "Kịch bản vận hành; vượt công suất hòa vốn không đồng nghĩa đảm bảo đủ khách."
-						: "Scenario check; clearing break-even capacity does not guarantee demand.",
+					: capacityShortfall !== null && breakEven !== null
+						? vi
+							? `Công suất tối đa (${formatNumber(maxOrders, locale)} đơn/ngày) thấp hơn ngưỡng hòa vốn (${formatNumber(breakEven, locale)} đơn/ngày), thiếu ${formatNumber(capacityShortfall, locale)} đơn/ngày — tạm hoãn phương án này.`
+							: `Max capacity (${formatNumber(maxOrders, locale)} orders/day) is below break-even (${formatNumber(breakEven, locale)} orders/day), short by ${formatNumber(capacityShortfall, locale)} orders/day — defer this option.`
+						: vi
+							? "Kịch bản vận hành; vượt công suất hòa vốn không đồng nghĩa đảm bảo đủ khách."
+							: "Scenario check; clearing break-even capacity does not guarantee demand.",
 		},
 	];
 
@@ -1206,6 +1259,32 @@ function buildSiteHeadline(
 			nextAction: vi
 				? "Nạp đầy đủ lớp đường và POI trước khi so sánh xếp hạng."
 				: "Load required road and POI layers before comparing ranks.",
+			canDeclareLeader: false,
+		};
+	}
+
+	const capacity =
+		!scopeStale && isFiniteNumber(site.siteOperations?.capacityOrdersPerDay)
+			? site.siteOperations.capacityOrdersPerDay
+			: !scopeStale && isFiniteNumber(site.siteOperations?.maxOrdersPerDay)
+				? site.siteOperations.maxOrdersPerDay
+				: null;
+	const breakEven =
+		!scopeStale && isFiniteNumber(site.siteOperations?.breakEvenOrdersPerDay)
+			? site.siteOperations.breakEvenOrdersPerDay
+			: null;
+	if (capacity !== null && breakEven !== null && capacity < breakEven) {
+		const shortfall = Math.ceil(breakEven - capacity);
+		return {
+			headline: vi
+				? `${name}: Công suất tối đa (${formatNumber(capacity, locale)} đơn/ngày) thấp hơn ngưỡng hòa vốn (${formatNumber(breakEven, locale)} đơn/ngày) — tạm hoãn.`
+				: `${name}: Max capacity (${formatNumber(capacity, locale)} orders/day) is below break-even (${formatNumber(breakEven, locale)} orders/day) — deferred.`,
+			topLimitation: vi
+				? `Công suất tối đa (${formatNumber(capacity, locale)} đơn/ngày) thấp hơn ngưỡng hòa vốn (${formatNumber(breakEven, locale)} đơn/ngày), thiếu ${formatNumber(shortfall, locale)} đơn/ngày.`
+				: `Max capacity (${formatNumber(capacity, locale)} orders/day) is below break-even (${formatNumber(breakEven, locale)} orders/day), short by ${formatNumber(shortfall, locale)} orders/day.`,
+			nextAction: vi
+				? `Xem xét lại giá bán/chi phí hoặc tìm mặt bằng đạt công suất tối thiểu ${formatNumber(Math.ceil(breakEven), locale)} đơn/ngày.`
+				: `Revisit pricing/costs or seek a site with at least ${formatNumber(Math.ceil(breakEven), locale)} orders/day capacity.`,
 			canDeclareLeader: false,
 		};
 	}

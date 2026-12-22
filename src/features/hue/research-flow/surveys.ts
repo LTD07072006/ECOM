@@ -189,6 +189,7 @@ export type CheckedCompetitorsSummary = {
 	checkedMapShopCount: number;
 	discoveredOutsideMapCount: number;
 	totalUniqueCheckedShops: number;
+	unverifiedPublicMenuShopCount: number;
 	shopNames: readonly string[];
 };
 
@@ -221,7 +222,11 @@ export type SurveyStorageSaveResult =
 	| { saved: true; count: number }
 	| {
 			saved: false;
-			reason: "no_consent" | "unknown_version_preserved" | "storage_error";
+			reason:
+				| "no_consent"
+				| "unknown_version_preserved"
+				| "corrupt_storage_preserved"
+				| "storage_error";
 			rawVersion?: unknown;
 	  };
 
@@ -1012,8 +1017,26 @@ export function summarizePriceObservations(
 }
 
 /**
- * Summarize unique competitors actually checked by real price observations,
- * separating POIs matched to the map list vs newly discovered outside the map.
+ * Returns true ONLY for field-verified price observations (either collected
+ * directly in the field or backed by an on-site menu, receipt, or photo board).
+ * Unverified public_menu rows return false.
+ */
+export function isFieldVerifiedPriceObservation(
+	row: PriceObservationRecord,
+): boolean {
+	return (
+		row.sourceType === "field" ||
+		row.verificationMethod === "on_site_menu" ||
+		row.verificationMethod === "receipt" ||
+		row.verificationMethod === "photo_board"
+	);
+}
+
+/**
+ * Summarize unique competitors actually checked by field-verified price
+ * observations, separating POIs matched to the map list vs newly discovered
+ * outside the map. Unverified public_menu shops are counted separately and
+ * excluded from totalUniqueCheckedShops.
  */
 export function summarizeCheckedCompetitors(
 	records: readonly PrimaryObservation[],
@@ -1023,10 +1046,17 @@ export function summarizeCheckedCompetitors(
 		(mapPoiIds ?? []).map((id) => normalizeToken(id)),
 	);
 	const shops = new Map<string, { displayName: string; isOnMap: boolean }>();
+	const unverifiedShops = new Set<string>();
 
 	for (const row of records) {
 		if (row.kind !== "price") continue;
 		const key = shopDedupKey(row);
+
+		if (!isFieldVerifiedPriceObservation(row)) {
+			unverifiedShops.add(key);
+			continue;
+		}
+
 		const hasMatchedPoi =
 			typeof row.matchedPoiId === "string" &&
 			row.matchedPoiId.trim().length > 0;
@@ -1034,13 +1064,23 @@ export function summarizeCheckedCompetitors(
 			hasMatchedPoi &&
 			normalizedMapPois.has(normalizeToken(row.matchedPoiId as string));
 
-		let isOnMap: boolean;
+		let isOnMap: boolean | null;
 		if (row.outsideMapList === true) {
 			isOnMap = false;
 		} else if (mapPoiIds !== undefined) {
-			isOnMap = matchesMapPoiId || row.outsideMapList === false;
+			if (matchesMapPoiId) {
+				isOnMap = true;
+			} else if (hasMatchedPoi) {
+				isOnMap = false;
+			} else {
+				isOnMap = null;
+			}
 		} else {
-			isOnMap = hasMatchedPoi || row.outsideMapList === false;
+			isOnMap = hasMatchedPoi ? true : null;
+		}
+
+		if (isOnMap === null) {
+			continue;
 		}
 
 		const prev = shops.get(key);
@@ -1066,10 +1106,18 @@ export function summarizeCheckedCompetitors(
 		shopNames.push(entry.displayName);
 	}
 
+	let unverifiedPublicMenuShopCount = 0;
+	for (const key of unverifiedShops) {
+		if (!shops.has(key)) {
+			unverifiedPublicMenuShopCount += 1;
+		}
+	}
+
 	return {
 		checkedMapShopCount,
 		discoveredOutsideMapCount,
 		totalUniqueCheckedShops: shops.size,
+		unverifiedPublicMenuShopCount,
 		shopNames,
 	};
 }
@@ -1506,21 +1554,43 @@ export function saveSurveysToStorage(
 	try {
 		const existingRaw = storage.getItem(primarySurveyStorageKey);
 		if (existingRaw) {
-			const existingParsed: unknown = JSON.parse(existingRaw);
+			let existingParsed: unknown;
+			try {
+				existingParsed = JSON.parse(existingRaw);
+			} catch {
+				return { saved: false, reason: "corrupt_storage_preserved" };
+			}
+			if (!isRecord(existingParsed)) {
+				return { saved: false, reason: "corrupt_storage_preserved" };
+			}
 			if (
-				isRecord(existingParsed) &&
-				"version" in existingParsed &&
-				existingParsed.version !== SURVEY_STORAGE_VERSION
+				!("version" in existingParsed) ||
+				typeof existingParsed.version !== "number" ||
+				!Number.isFinite(existingParsed.version)
 			) {
+				return {
+					saved: false,
+					reason: "corrupt_storage_preserved",
+					rawVersion: existingParsed.version,
+				};
+			}
+			if (existingParsed.version !== SURVEY_STORAGE_VERSION) {
 				return {
 					saved: false,
 					reason: "unknown_version_preserved",
 					rawVersion: existingParsed.version,
 				};
 			}
+			if (!Array.isArray(existingParsed.records)) {
+				return {
+					saved: false,
+					reason: "corrupt_storage_preserved",
+					rawVersion: existingParsed.version,
+				};
+			}
 		}
 	} catch {
-		// Unparseable existing payload does not carry a valid version marker; proceed.
+		return { saved: false, reason: "storage_error" };
 	}
 
 	try {

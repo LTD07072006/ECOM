@@ -13,6 +13,7 @@ import {
 	filterObservationsByScope,
 	INTERVIEW_GUIDE_EN,
 	INTERVIEW_GUIDE_VI,
+	isFieldVerifiedPriceObservation,
 	loadSurveysFromStorage,
 	type PriceObservationRecord,
 	type PrimaryObservation,
@@ -256,6 +257,7 @@ describe("Phase A3: primary observations (surveys, prices, traffic)", () => {
 		const records: PrimaryObservation[] = [
 			makePrice({
 				id: "p-m1",
+				sourceType: "field",
 				shopName: "Quán A",
 				matchedPoiId: "poi-a",
 				servingSize: "M",
@@ -264,6 +266,7 @@ describe("Phase A3: primary observations (surveys, prices, traffic)", () => {
 			}),
 			makePrice({
 				id: "p-m2",
+				sourceType: "field",
 				shopName: "quán a ",
 				matchedPoiId: "poi-a",
 				servingSize: "m ",
@@ -272,6 +275,7 @@ describe("Phase A3: primary observations (surveys, prices, traffic)", () => {
 			}),
 			makePrice({
 				id: "p-l1",
+				sourceType: "field",
 				shopName: "Quán A",
 				matchedPoiId: "poi-a",
 				servingSize: "L",
@@ -280,6 +284,7 @@ describe("Phase A3: primary observations (surveys, prices, traffic)", () => {
 			}),
 			makePrice({
 				id: "p-out",
+				sourceType: "field",
 				shopName: "Quán Mới Ngoài Bản Đồ",
 				servingSize: "M",
 				channel: "in_store",
@@ -315,6 +320,72 @@ describe("Phase A3: primary observations (surveys, prices, traffic)", () => {
 		const surveySummary = summarizeCustomerSurvey(records, 3);
 		expect(surveySummary.status).toBe("empty");
 		expect(surveySummary.individualValidCount).toBe(0);
+	});
+
+	test("R02: saveSurveysToStorage preserves corrupt JSON without calling setItem", () => {
+		const badPayloads = [
+			"{not valid json",
+			"[]",
+			JSON.stringify({ records: [] }),
+			JSON.stringify({ version: 1, records: "not-an-array" }),
+		];
+		for (const payload of badPayloads) {
+			const storage = createMemoryStorage({
+				[primarySurveyStorageKey]: payload,
+			});
+			const result = saveSurveysToStorage([makeCustomer()], true, storage);
+			expect(result).toMatchObject({
+				saved: false,
+				reason: "corrupt_storage_preserved",
+			});
+			expect(storage.getSetCalls()).toBe(0);
+			expect(storage.peek(primarySurveyStorageKey)).toBe(payload);
+		}
+	});
+
+	test("R04: public_menu without matchedPoiId never counts as checked; field-verified dedupes unique shop", () => {
+		const unverified = makePrice({
+			id: "pm-1",
+			sourceType: "public_menu",
+			verificationMethod: "public_menu",
+			shopName: "Quán Menu Online",
+			matchedPoiId: null,
+			outsideMapList: false,
+		});
+		expect(isFieldVerifiedPriceObservation(unverified)).toBe(false);
+
+		const onlyUnverified = summarizeCheckedCompetitors([unverified], ["poi-a"]);
+		expect(onlyUnverified.checkedMapShopCount).toBe(0);
+		expect(onlyUnverified.discoveredOutsideMapCount).toBe(0);
+		expect(onlyUnverified.totalUniqueCheckedShops).toBe(0);
+		expect(onlyUnverified.unverifiedPublicMenuShopCount).toBe(1);
+
+		const verified1 = makePrice({
+			id: "fv-1",
+			sourceType: "field",
+			shopName: "Quán Thực Địa",
+			matchedPoiId: "poi-a",
+			servingSize: "M",
+		});
+		const verified2 = makePrice({
+			id: "fv-2",
+			sourceType: "public_menu",
+			verificationMethod: "receipt",
+			shopName: "Quán Thực Địa",
+			matchedPoiId: "poi-a",
+			servingSize: "L",
+		});
+		expect(isFieldVerifiedPriceObservation(verified1)).toBe(true);
+		expect(isFieldVerifiedPriceObservation(verified2)).toBe(true);
+
+		const combined = summarizeCheckedCompetitors(
+			[unverified, verified1, verified2],
+			["poi-a"],
+		);
+		expect(combined.checkedMapShopCount).toBe(1);
+		expect(combined.discoveredOutsideMapCount).toBe(0);
+		expect(combined.totalUniqueCheckedShops).toBe(1);
+		expect(combined.unverifiedPublicMenuShopCount).toBe(1);
 	});
 
 	test("upsert deduplicates by id, delete removes exact id, and siteId isolates scope", () => {

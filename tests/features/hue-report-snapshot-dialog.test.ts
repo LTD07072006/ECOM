@@ -523,6 +523,104 @@ describe("buildCompareReportSnapshot", () => {
 			"Hue-Market-Research_restaurant_1000m_2026-12-22.pdf",
 		);
 	});
+
+	test("D5: Top 5-only snapshot never leaks A/B researchAddon and synthesizes Top 5 scope", () => {
+		const analysis = makeAnalysis();
+		const top = makeTop({
+			sites: [
+				makeTopSite("node/top-1", "Quán Top Một", 107.57, 16.46, 1),
+				makeTopSite("node/top-2", "Quán Top Hai", 107.58, 16.47, 2),
+			],
+		});
+		const abAddon = buildResearchReportAddon({
+			locale: "vi",
+			includeFinance: true,
+			sixQuestions: {
+				"Khảo sát đâu trước?": "Ưu tiên A · Cà phê Chân Cầu trước",
+			},
+			financeSummary: { monthlyRentVnd: 25_000_000 },
+		});
+
+		const topOnly = buildCompareReportSnapshot({
+			data: {} as Data,
+			analysis,
+			top,
+			locale: "vi",
+			includeComparison: false,
+			includeMap: false,
+			researchAddon: abAddon,
+		});
+		expect(topOnly.researchAddon).not.toBeNull();
+		expect(
+			topOnly.researchAddon?.sixQuestions["Khảo sát đâu trước?"],
+		).toContain("Quán Top Một");
+		expect(
+			topOnly.researchAddon?.sixQuestions["Khảo sát đâu trước?"],
+		).not.toContain("Cà phê Chân Cầu");
+		expect(topOnly.researchAddon?.evidenceTable).toHaveLength(0);
+		expect(topOnly.researchAddon?.financeIncluded).toBe(false);
+		expect(topOnly.researchAddon?.financeSummary).toBeNull();
+
+		const explicitTopAddon = buildResearchReportAddon({
+			locale: "vi",
+			includeFinance: true,
+			sixQuestions: {
+				"Khảo sát đâu trước?": "Addon riêng cho Top 5 · Quán Top Một",
+			},
+			financeSummary: { monthlyRentVnd: 19_000_000 },
+		});
+		const withExplicitTop = buildCompareReportSnapshot({
+			data: {} as Data,
+			analysis,
+			top,
+			locale: "vi",
+			includeComparison: false,
+			includeMap: false,
+			researchAddon: abAddon,
+			topResearchAddon: explicitTopAddon,
+		});
+		expect(
+			withExplicitTop.researchAddon?.sixQuestions["Khảo sát đâu trước?"],
+		).toContain("Addon riêng cho Top 5");
+		expect(withExplicitTop.researchAddon?.financeIncluded).toBe(false);
+		expect(withExplicitTop.researchAddon?.financeSummary).toBeNull();
+	});
+
+	test("D5: combined snapshot notes alignment difference when Top 5 #1 differs from A/B leader", () => {
+		const analysis = makeAnalysis();
+		const top = makeTop({
+			sites: [
+				makeTopSite("node/top-1", "Quán Top Một", 107.57, 16.46, 1),
+				makeTopSite("node/top-2", "Quán Top Hai", 107.58, 16.47, 2),
+			],
+		});
+		const abAddon = buildResearchReportAddon({
+			locale: "vi",
+			sixQuestions: {
+				"Khảo sát đâu trước?": "Ưu tiên A · Cà phê Chân Cầu trước",
+			},
+		});
+		const combined = buildCompareReportSnapshot({
+			data: {} as Data,
+			analysis,
+			top,
+			locale: "vi",
+			includeComparison: true,
+			includeMap: false,
+			researchAddon: abAddon,
+		});
+		expect(
+			combined.researchAddon?.sixQuestions["Khảo sát đâu trước?"],
+		).toContain("Quán Top Một");
+		expect(
+			combined.researchAddon?.sixQuestions["Khảo sát đâu trước?"],
+		).toContain("Cà phê Chân Cầu");
+		expect(
+			combined.researchAddon?.limitations.some((line) =>
+				line.includes("Quán Top Một"),
+			),
+		).toBe(true);
+	});
 });
 
 describe("ExportPdf dialog", () => {

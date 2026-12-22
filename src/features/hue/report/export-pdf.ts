@@ -1078,6 +1078,33 @@ function fmtVnd(locale: "vi" | "en", value: number | null | undefined): string {
 	return `${fmtInteger(locale, value)} ₫`;
 }
 
+function formatEvidenceStatusLabel(
+	status: string,
+	locale: "vi" | "en",
+): string {
+	const labels: Record<"vi" | "en", Record<string, string>> = {
+		vi: {
+			ok: "Đạt",
+			verified: "Đã xác minh",
+			thin_sample: "Mẫu mỏng",
+			not_collected: "Chưa khảo sát",
+			missing_layer: "Thiếu lớp",
+			zero_recorded: "0 ghi nhận",
+			scenario: "Kịch bản",
+		},
+		en: {
+			ok: "OK",
+			verified: "Verified",
+			thin_sample: "Thin sample",
+			not_collected: "Not collected",
+			missing_layer: "Missing layer",
+			zero_recorded: "Zero recorded",
+			scenario: "Scenario",
+		},
+	};
+	return labels[locale][status] ?? (status || "—");
+}
+
 function drawResearchAppendix(
 	layout: PdfLayout,
 	snapshot: ReportSnapshot,
@@ -1131,7 +1158,7 @@ function drawResearchAppendix(
 				row.group || "—",
 				row.label || "—",
 				formattedVal,
-				row.status || "—",
+				formatEvidenceStatusLabel(row.status, locale),
 				row.source || "—",
 			];
 		});

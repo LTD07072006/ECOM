@@ -1,6 +1,13 @@
 "use client";
 
-import { type FormEvent, useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+	type FormEvent,
+	useEffect,
+	useId,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import {
 	applySurveysImport,
 	type CustomerSurveyRecord,
@@ -500,1025 +507,1055 @@ export function PrimarySurveyPanel({
 
 	return (
 		<>
-		<div className="rf-survey-launch-group">
-			<strong>{siteName}</strong>
-			{tabs.map((tab) => (
-				<button
-					key={tab.key}
-					type="button"
-					className="rf-survey-launch"
-					aria-haspopup="dialog"
-					aria-controls={drawerId}
-					onClick={() => {
-						chooseTab(tab.key);
-						drawerRef.current?.showModal();
-						drawerRef.current?.scrollTo(0, 0);
-					}}
-				>
-					{tab.label}
-					<span className="rf-survey-tab-count">{tab.count}</span>
-				</button>
-			))}
-			<label className="rf-survey-progress">
-				{isVi ? "Kế hoạch mẫu" : "Sample plan"} · {planProgress.totalAchieved}/{planProgress.totalTarget}
-				<progress max={100} value={planPercent} />
-			</label>
-		</div>
-		<dialog
-			className="rf-survey-drawer"
-			ref={drawerRef}
-			id={drawerId}
-			aria-label={drawerTitle}
-		>
-		<header className="rf-survey-drawer-bar">
-			<h3 className="rf-survey-title">{drawerTitle}</h3>
-			<button type="button" className="rf-survey-btn" onClick={() => drawerRef.current?.close()}>
-				{isVi ? "Đóng" : "Close"}
-			</button>
-		</header>
-		<section
-			className="rf-survey-panel"
-			aria-label={
-				isVi ? "Thu thập dữ liệu sơ cấp" : "Primary observation collection"
-			}
-		>
-			<header className="rf-survey-head">
-				<div>
-					<p className="rf-survey-subtitle">
-						{isVi
-							? `Điểm khảo sát: ${siteName} (${siteId})`
-							: `Site: ${siteName} (${siteId})`}
-					</p>
-				</div>
-				{onConsentChange ? (
-					<label className="rf-survey-consent">
-						<input
-							type="checkbox"
-							checked={consent}
-							onChange={(event) => onConsentChange(event.target.checked)}
-						/>
-						<span>
-							{isVi
-								? "Đồng ý lưu trên thiết bị này"
-								: "Consent to local storage"}
-						</span>
-					</label>
-				) : null}
-			</header>
-
-			{!consent ? (
-				<p className="rf-survey-banner" data-tone="warning" role="status">
-					{isVi
-						? "Chưa đồng ý lưu cục bộ: dữ liệu chỉ giữ trong phiên hiện tại, không ghi vào bộ nhớ trình duyệt."
-						: "Local storage consent is off: observations remain session-only and are not written to browser storage."}
-				</p>
-			) : null}
-
-			{/* Compact Sample Plan Progress (plan != collected results) */}
-			<div
-				className="rf-survey-plan"
-				role="region"
-				aria-label={isVi ? "Tiến độ kế hoạch mẫu" : "Sample plan progress"}
+			<div className="rf-survey-launch-group">
+				<strong>{siteName}</strong>
+				{tabs.map((tab) => (
+					<button
+						key={tab.key}
+						type="button"
+						className="rf-survey-launch"
+						aria-haspopup="dialog"
+						aria-controls={drawerId}
+						onClick={() => {
+							chooseTab(tab.key);
+							drawerRef.current?.showModal();
+							drawerRef.current?.scrollTo(0, 0);
+						}}
+					>
+						{tab.label}
+						<span className="rf-survey-tab-count">{tab.count}</span>
+					</button>
+				))}
+				<label className="rf-survey-progress">
+					{isVi ? "Kế hoạch mẫu" : "Sample plan"} · {planProgress.totalAchieved}
+					/{planProgress.totalTarget}
+					<progress max={100} value={planPercent} />
+				</label>
+			</div>
+			<dialog
+				className="rf-survey-drawer"
+				ref={drawerRef}
+				id={drawerId}
+				aria-label={drawerTitle}
 			>
-				<div className="rf-survey-plan-head">
-					<strong>
-						{isVi ? "Kế hoạch mẫu" : "Sample plan"}:{" "}
-						{numberFmt.format(planProgress.totalAchieved)} /{" "}
-						{numberFmt.format(planProgress.totalTarget)} ({planPercent}%)
-					</strong>
-					<span className="rf-survey-muted">
-						{isVi
-							? `Còn thiếu ${numberFmt.format(
-									Math.max(
-										0,
-										planProgress.totalTarget - planProgress.totalAchieved,
-									),
-								)} phiếu · ${planProgress.uncollectedSlots.length} khung chưa thu`
-							: `${numberFmt.format(
-									Math.max(
-										0,
-										planProgress.totalTarget - planProgress.totalAchieved,
-									),
-								)} missing · ${planProgress.uncollectedSlots.length} uncollected slots`}
-					</span>
-				</div>
-				<div
-					className="rf-survey-plan-bar"
-					role="progressbar"
-					aria-valuenow={planProgress.totalAchieved}
-					aria-valuemin={0}
-					aria-valuemax={Math.max(1, planProgress.totalTarget)}
+				<header className="rf-survey-drawer-bar">
+					<h3 className="rf-survey-title">{drawerTitle}</h3>
+					<button
+						type="button"
+						className="rf-survey-btn"
+						onClick={() => drawerRef.current?.close()}
+					>
+						{isVi ? "Đóng" : "Close"}
+					</button>
+				</header>
+				<section
+					className="rf-survey-panel"
+					aria-label={
+						isVi ? "Thu thập dữ liệu sơ cấp" : "Primary observation collection"
+					}
 				>
+					<header className="rf-survey-head">
+						<div>
+							<p className="rf-survey-subtitle">
+								{isVi
+									? `Điểm khảo sát: ${siteName} (${siteId})`
+									: `Site: ${siteName} (${siteId})`}
+							</p>
+						</div>
+						{onConsentChange ? (
+							<label className="rf-survey-consent">
+								<input
+									type="checkbox"
+									checked={consent}
+									onChange={(event) => onConsentChange(event.target.checked)}
+								/>
+								<span>
+									{isVi
+										? "Đồng ý lưu trên thiết bị này"
+										: "Consent to local storage"}
+								</span>
+							</label>
+						) : null}
+					</header>
+
+					{!consent ? (
+						<p className="rf-survey-banner" data-tone="warning" role="status">
+							{isVi
+								? "Chưa đồng ý lưu cục bộ: dữ liệu chỉ giữ trong phiên hiện tại, không ghi vào bộ nhớ trình duyệt."
+								: "Local storage consent is off: observations remain session-only and are not written to browser storage."}
+						</p>
+					) : null}
+
+					{/* Compact Sample Plan Progress (plan != collected results) */}
 					<div
-						className="rf-survey-plan-fill"
-						style={{ width: `${planPercent}%` }}
-					/>
-				</div>
-				<p className="rf-survey-note">
-					{isVi
-						? planProgress.isPlanOnlyNote
-						: "Collection plan only — targets are never counted as survey results."}
-				</p>
-			</div>
-
-			{/* Rejection / Refusal notice */}
-			{effectiveRejectedCount > 0 || refusalCount > 0 ? (
-				<p className="rf-survey-banner" data-tone="warning" role="status">
-					{effectiveRejectedCount > 0
-						? isVi
-							? `Đã loại ${numberFmt.format(effectiveRejectedCount)} bản ghi không hợp lệ/trùng/sai phạm vi. `
-							: `Rejected ${numberFmt.format(effectiveRejectedCount)} invalid/duplicate/out-of-scope record(s). `
-						: ""}
-					{refusalCount > 0
-						? isVi
-							? `Từ chối/chưa hợp lệ trong khảo sát: ${numberFmt.format(refusalCount)} lượt hỏi.`
-							: `Refusals/non-valid asks: ${numberFmt.format(refusalCount)}.`
-						: ""}
-				</p>
-			) : null}
-
-			<div
-				className="rf-survey-tabs"
-				role="tablist"
-				aria-label={isVi ? "Loại quan sát" : "Observation types"}
-			>
-				{tabs.map((tab) => {
-					const selected = activeTab === tab.key;
-					return (
-						<button
-							key={tab.key}
-							type="button"
-							role="tab"
-							aria-selected={selected}
-							className="rf-survey-tab"
-							data-active={selected ? "true" : "false"}
-							onClick={() => chooseTab(tab.key)}
+						className="rf-survey-plan"
+						role="region"
+						aria-label={isVi ? "Tiến độ kế hoạch mẫu" : "Sample plan progress"}
+					>
+						<div className="rf-survey-plan-head">
+							<strong>
+								{isVi ? "Kế hoạch mẫu" : "Sample plan"}:{" "}
+								{numberFmt.format(planProgress.totalAchieved)} /{" "}
+								{numberFmt.format(planProgress.totalTarget)} ({planPercent}%)
+							</strong>
+							<span className="rf-survey-muted">
+								{isVi
+									? `Còn thiếu ${numberFmt.format(
+											Math.max(
+												0,
+												planProgress.totalTarget - planProgress.totalAchieved,
+											),
+										)} phiếu · ${planProgress.uncollectedSlots.length} khung chưa thu`
+									: `${numberFmt.format(
+											Math.max(
+												0,
+												planProgress.totalTarget - planProgress.totalAchieved,
+											),
+										)} missing · ${planProgress.uncollectedSlots.length} uncollected slots`}
+							</span>
+						</div>
+						<div
+							className="rf-survey-plan-bar"
+							role="progressbar"
+							aria-valuenow={planProgress.totalAchieved}
+							aria-valuemin={0}
+							aria-valuemax={Math.max(1, planProgress.totalTarget)}
 						>
-							<span>{tab.label}</span>
-							<span className="rf-survey-tab-count">{tab.count}</span>
-						</button>
-					);
-				})}
-			</div>
-
-			<details className="rf-survey-guide">
-				<summary>{guide.title}</summary>
-				<div className="rf-survey-guide-body">
-					<p className="rf-survey-note">{guide.noPiiReminder}</p>
-					<p className="rf-survey-note">{guide.fieldProtocol}</p>
-					<p className="rf-survey-note">{guide.remoteProtocol}</p>
-					<ol className="rf-survey-guide-list">
-						{guide.questions.map((item) => (
-							<li key={item.id}>
-								<strong>{item.question}</strong>{" "}
-								<span className="rf-survey-muted">({item.note})</span>
-							</li>
-						))}
-					</ol>
-				</div>
-			</details>
-
-			{error ? (
-				<p className="rf-survey-banner" data-tone="error" role="alert">
-					{error}
-				</p>
-			) : null}
-
-			{activeTab === "customer" ? (
-				<div className="rf-survey-section" role="tabpanel">
-					{customerSummary.status === "empty" ? (
-						<p className="rf-survey-banner" data-tone="warning">
-							{isVi
-								? "Chưa có phản hồi — không tự gắn trạng thái đã kiểm chứng."
-								: "No responses yet — never auto-marked as verified."}
-						</p>
-					) : customerSummary.status === "insufficient_sample" ? (
-						<p className="rf-survey-banner" data-tone="warning">
-							{customerSummary.note}
-						</p>
-					) : (
-						<div className="rf-survey-kpi-strip">
-							<div>
-								<span>{isVi ? "Mẫu hợp lệ" : "Valid sample"}</span>
-								<strong>
-									{numberFmt.format(customerSummary.individualValidCount)}/
-									{numberFmt.format(customerSummary.minSample)}
-								</strong>
-							</div>
-							<div>
-								<span>{isVi ? "Trung vị chi tiêu" : "Median spend"}</span>
-								<strong>
-									{customerSummary.medianSpendVnd === null
-										? "—"
-										: `${numberFmt.format(customerSummary.medianSpendVnd)} đ`}
-								</strong>
-							</div>
-							<div>
-								<span>{isVi ? "Trung vị WTP" : "Median WTP"}</span>
-								<strong>
-									{customerSummary.medianWillingnessToPayVnd === null
-										? "—"
-										: `${numberFmt.format(customerSummary.medianWillingnessToPayVnd)} đ`}
-								</strong>
-							</div>
-							<div>
-								<span>{isVi ? "Trung vị tần suất/7 ngày" : "Median / 7d"}</span>
-								<strong>
-									{customerSummary.medianFrequency === null
-										? "—"
-										: numberFmt.format(customerSummary.medianFrequency)}
-								</strong>
-							</div>
-							<div>
-								<span>{isVi ? "Mục đích nổi bật" : "Top purpose"}</span>
-								<strong>{customerSummary.topPurpose ?? "—"}</strong>
-							</div>
-						</div>
-					)}
-
-					<form className="rf-survey-form" onSubmit={handleSaveCustomer}>
-						<label className="rf-survey-span-full">
-							{isVi ? "Mục đích đến khu vực" : "Trip purpose"}
-							<div className="rf-survey-chip-row">
-								{purposePresets.map((preset) => (
-									<button
-										key={preset}
-										type="button"
-										className="rf-survey-chip"
-										data-active={custPurpose === preset ? "true" : "false"}
-										onClick={() => setCustPurpose(preset)}
-									>
-										{preset}
-									</button>
-								))}
-							</div>
-							<input
-								type="text"
-								value={custPurpose}
-								onChange={(event) => setCustPurpose(event.target.value)}
-								placeholder={
-									isVi ? "Đi làm, học tập, du lịch..." : "Work, study..."
-								}
+							<div
+								className="rf-survey-plan-fill"
+								style={{ width: `${planPercent}%` }}
 							/>
-						</label>
-
-						<div className="rf-survey-span-full">
-							<span className="rf-survey-label">
-								{isVi ? "Loại ngày" : "Day type"}
-							</span>
-							<div className="rf-survey-chip-row">
-								{(["weekday", "weekend"] as const).map((dt) => (
-									<button
-										key={dt}
-										type="button"
-										className="rf-survey-chip"
-										data-active={custDayType === dt ? "true" : "false"}
-										onClick={() => setCustDayType(custDayType === dt ? "" : dt)}
-									>
-										{dayTypeLabel(dt, isVi)}
-									</button>
-								))}
-							</div>
 						</div>
+						<p className="rf-survey-note">
+							{isVi
+								? planProgress.isPlanOnlyNote
+								: "Collection plan only — targets are never counted as survey results."}
+						</p>
+					</div>
 
-						<div className="rf-survey-span-full">
-							<span className="rf-survey-label">
-								{isVi ? "Khung giờ" : "Time slot"}
-							</span>
-							<div className="rf-survey-chip-row">
-								{(["morning", "midday", "evening"] as const).map((slot) => (
-									<button
-										key={slot}
-										type="button"
-										className="rf-survey-chip"
-										data-active={custTimeSlot === slot ? "true" : "false"}
-										onClick={() =>
-											setCustTimeSlot(custTimeSlot === slot ? "" : slot)
+					{/* Rejection / Refusal notice */}
+					{effectiveRejectedCount > 0 || refusalCount > 0 ? (
+						<p className="rf-survey-banner" data-tone="warning" role="status">
+							{effectiveRejectedCount > 0
+								? isVi
+									? `Đã loại ${numberFmt.format(effectiveRejectedCount)} bản ghi không hợp lệ/trùng/sai phạm vi. `
+									: `Rejected ${numberFmt.format(effectiveRejectedCount)} invalid/duplicate/out-of-scope record(s). `
+								: ""}
+							{refusalCount > 0
+								? isVi
+									? `Từ chối/chưa hợp lệ trong khảo sát: ${numberFmt.format(refusalCount)} lượt hỏi.`
+									: `Refusals/non-valid asks: ${numberFmt.format(refusalCount)}.`
+								: ""}
+						</p>
+					) : null}
+
+					<div
+						className="rf-survey-tabs"
+						role="tablist"
+						aria-label={isVi ? "Loại quan sát" : "Observation types"}
+					>
+						{tabs.map((tab) => {
+							const selected = activeTab === tab.key;
+							return (
+								<button
+									key={tab.key}
+									type="button"
+									role="tab"
+									aria-selected={selected}
+									className="rf-survey-tab"
+									data-active={selected ? "true" : "false"}
+									onClick={() => chooseTab(tab.key)}
+								>
+									<span>{tab.label}</span>
+									<span className="rf-survey-tab-count">{tab.count}</span>
+								</button>
+							);
+						})}
+					</div>
+
+					<details className="rf-survey-guide">
+						<summary>{guide.title}</summary>
+						<div className="rf-survey-guide-body">
+							<p className="rf-survey-note">{guide.noPiiReminder}</p>
+							<p className="rf-survey-note">{guide.fieldProtocol}</p>
+							<p className="rf-survey-note">{guide.remoteProtocol}</p>
+							<ol className="rf-survey-guide-list">
+								{guide.questions.map((item) => (
+									<li key={item.id}>
+										<strong>{item.question}</strong>{" "}
+										<span className="rf-survey-muted">({item.note})</span>
+									</li>
+								))}
+							</ol>
+						</div>
+					</details>
+
+					{error ? (
+						<p className="rf-survey-banner" data-tone="error" role="alert">
+							{error}
+						</p>
+					) : null}
+
+					{activeTab === "customer" ? (
+						<div className="rf-survey-section" role="tabpanel">
+							{customerSummary.status === "empty" ? (
+								<p className="rf-survey-banner" data-tone="warning">
+									{isVi
+										? "Chưa có phản hồi — không tự gắn trạng thái đã kiểm chứng."
+										: "No responses yet — never auto-marked as verified."}
+								</p>
+							) : customerSummary.status === "insufficient_sample" ? (
+								<p className="rf-survey-banner" data-tone="warning">
+									{customerSummary.note}
+								</p>
+							) : (
+								<div className="rf-survey-kpi-strip">
+									<div>
+										<span>{isVi ? "Mẫu hợp lệ" : "Valid sample"}</span>
+										<strong>
+											{numberFmt.format(customerSummary.individualValidCount)}/
+											{numberFmt.format(customerSummary.minSample)}
+										</strong>
+									</div>
+									<div>
+										<span>{isVi ? "Trung vị chi tiêu" : "Median spend"}</span>
+										<strong>
+											{customerSummary.medianSpendVnd === null
+												? "—"
+												: `${numberFmt.format(customerSummary.medianSpendVnd)} đ`}
+										</strong>
+									</div>
+									<div>
+										<span>{isVi ? "Trung vị WTP" : "Median WTP"}</span>
+										<strong>
+											{customerSummary.medianWillingnessToPayVnd === null
+												? "—"
+												: `${numberFmt.format(customerSummary.medianWillingnessToPayVnd)} đ`}
+										</strong>
+									</div>
+									<div>
+										<span>
+											{isVi ? "Trung vị tần suất/7 ngày" : "Median / 7d"}
+										</span>
+										<strong>
+											{customerSummary.medianFrequency === null
+												? "—"
+												: numberFmt.format(customerSummary.medianFrequency)}
+										</strong>
+									</div>
+									<div>
+										<span>{isVi ? "Mục đích nổi bật" : "Top purpose"}</span>
+										<strong>{customerSummary.topPurpose ?? "—"}</strong>
+									</div>
+								</div>
+							)}
+
+							<form className="rf-survey-form" onSubmit={handleSaveCustomer}>
+								<label className="rf-survey-span-full">
+									{isVi ? "Mục đích đến khu vực" : "Trip purpose"}
+									<div className="rf-survey-chip-row">
+										{purposePresets.map((preset) => (
+											<button
+												key={preset}
+												type="button"
+												className="rf-survey-chip"
+												data-active={custPurpose === preset ? "true" : "false"}
+												onClick={() => setCustPurpose(preset)}
+											>
+												{preset}
+											</button>
+										))}
+									</div>
+									<input
+										type="text"
+										value={custPurpose}
+										onChange={(event) => setCustPurpose(event.target.value)}
+										placeholder={
+											isVi ? "Đi làm, học tập, du lịch..." : "Work, study..."
+										}
+									/>
+								</label>
+
+								<div className="rf-survey-span-full">
+									<span className="rf-survey-label">
+										{isVi ? "Loại ngày" : "Day type"}
+									</span>
+									<div className="rf-survey-chip-row">
+										{(["weekday", "weekend"] as const).map((dt) => (
+											<button
+												key={dt}
+												type="button"
+												className="rf-survey-chip"
+												data-active={custDayType === dt ? "true" : "false"}
+												onClick={() =>
+													setCustDayType(custDayType === dt ? "" : dt)
+												}
+											>
+												{dayTypeLabel(dt, isVi)}
+											</button>
+										))}
+									</div>
+								</div>
+
+								<div className="rf-survey-span-full">
+									<span className="rf-survey-label">
+										{isVi ? "Khung giờ" : "Time slot"}
+									</span>
+									<div className="rf-survey-chip-row">
+										{(["morning", "midday", "evening"] as const).map((slot) => (
+											<button
+												key={slot}
+												type="button"
+												className="rf-survey-chip"
+												data-active={custTimeSlot === slot ? "true" : "false"}
+												onClick={() =>
+													setCustTimeSlot(custTimeSlot === slot ? "" : slot)
+												}
+											>
+												{timeSlotLabel(slot, isVi)}
+											</button>
+										))}
+									</div>
+								</div>
+
+								<label>
+									{isVi ? "Tần suất 7 ngày qua" : "7-day frequency"}
+									<input
+										type="number"
+										min="0"
+										value={custFreq}
+										onChange={(event) => setCustFreq(event.target.value)}
+									/>
+								</label>
+								<label>
+									{isVi ? "Mức chi gần nhất (VND)" : "Recent spend (VND)"}
+									<input
+										type="number"
+										min="0"
+										value={custSpend}
+										onChange={(event) => setCustSpend(event.target.value)}
+									/>
+								</label>
+								<label>
+									{isVi
+										? "Mức sẵn lòng trả WTP (VND)"
+										: "Willingness to pay (VND)"}
+									<input
+										type="number"
+										min="0"
+										value={custWtp}
+										onChange={(event) => setCustWtp(event.target.value)}
+									/>
+								</label>
+								<label>
+									{isVi ? "Kênh mua" : "Channel"}
+									<select
+										value={custChannel}
+										onChange={(event) =>
+											setCustChannel(event.target.value as PurchaseChannel | "")
 										}
 									>
-										{timeSlotLabel(slot, isVi)}
+										<option value="in_store">
+											{isVi ? "Tại quán" : "In store"}
+										</option>
+										<option value="app">{isVi ? "Ứng dụng" : "App"}</option>
+										<option value="">{isVi ? "Không rõ" : "Unknown"}</option>
+									</select>
+								</label>
+								<label>
+									{isVi
+										? "Đánh đổi giá / khoảng cách"
+										: "Price/distance trade-off"}
+									<select
+										value={custTradeoff}
+										onChange={(event) =>
+											setCustTradeoff(
+												event.target.value as PriceTradeoffChoice | "",
+											)
+										}
+									>
+										<option value="near_35k">
+											{isVi ? "3 phút · 35.000đ" : "3 min · 35,000 VND"}
+										</option>
+										<option value="walk_25k">
+											{isVi ? "10 phút · 25.000đ" : "10 min · 25,000 VND"}
+										</option>
+										<option value="neither">
+											{isVi ? "Không chọn bên nào" : "Neither"}
+										</option>
+										<option value="">{isVi ? "Chưa hỏi" : "Not asked"}</option>
+									</select>
+								</label>
+								<label>
+									{isVi ? "Nguồn thu thập" : "Source type"}
+									<select
+										value={custSourceType}
+										onChange={(event) =>
+											setCustSourceType(
+												event.target.value as ObservationSourceType,
+											)
+										}
+									>
+										<option value="field">{isVi ? "Tại chỗ" : "Field"}</option>
+										<option value="remote_interview">
+											{isVi ? "Phỏng vấn từ xa" : "Remote interview"}
+										</option>
+										<option value="group_summary">
+											{isVi ? "Tổng hợp nhóm" : "Group summary"}
+										</option>
+									</select>
+								</label>
+								<label>
+									{isVi ? "Số phiếu hợp lệ" : "Valid count"}
+									<input
+										type="number"
+										min="0"
+										value={custValidCount}
+										onChange={(event) => setCustValidCount(event.target.value)}
+									/>
+								</label>
+								<label>
+									{isVi ? "Số người được hỏi" : "Asked count"}
+									<input
+										type="number"
+										min="0"
+										value={custAskedCount}
+										onChange={(event) => setCustAskedCount(event.target.value)}
+									/>
+								</label>
+								<label>
+									{isVi ? "Phương pháp chọn mẫu" : "Sampling method"}
+									<input
+										type="text"
+										value={custSampling}
+										onChange={(event) => setCustSampling(event.target.value)}
+										placeholder={
+											isVi
+												? "Chọn thuận tiện tại mốc..."
+												: "Convenience sample..."
+										}
+									/>
+								</label>
+								<label>
+									{isVi ? "Ngày quan sát" : "Observed date"}
+									<input
+										type="date"
+										value={custDate}
+										onChange={(event) => setCustDate(event.target.value)}
+									/>
+								</label>
+								<label className="rf-survey-span-full">
+									{isVi ? "Lý do đánh đổi (tùy chọn)" : "Trade-off reason"}
+									<input
+										type="text"
+										value={custTradeoffReason}
+										onChange={(event) =>
+											setCustTradeoffReason(event.target.value)
+										}
+									/>
+								</label>
+								<label className="rf-survey-span-full">
+									{isVi
+										? "Ghi chú ẩn danh (không tên/SĐT/email/GPS)"
+										: "Anonymous summary note (no PII)"}
+									<input
+										type="text"
+										value={custNote}
+										onChange={(event) => setCustNote(event.target.value)}
+									/>
+								</label>
+								<div className="rf-survey-actions">
+									<button type="submit" className="rf-survey-btn-primary">
+										{editingId
+											? isVi
+												? "Cập nhật phiếu"
+												: "Update response"
+											: isVi
+												? "Lưu phiếu khách"
+												: "Save response"}
 									</button>
-								))}
-							</div>
-						</div>
+									{editingId ? (
+										<button
+											type="button"
+											className="rf-survey-btn"
+											onClick={resetEditing}
+										>
+											{isVi ? "Hủy sửa" : "Cancel"}
+										</button>
+									) : null}
+								</div>
+							</form>
 
-						<label>
-							{isVi ? "Tần suất 7 ngày qua" : "7-day frequency"}
-							<input
-								type="number"
-								min="0"
-								value={custFreq}
-								onChange={(event) => setCustFreq(event.target.value)}
-							/>
-						</label>
-						<label>
-							{isVi ? "Mức chi gần nhất (VND)" : "Recent spend (VND)"}
-							<input
-								type="number"
-								min="0"
-								value={custSpend}
-								onChange={(event) => setCustSpend(event.target.value)}
-							/>
-						</label>
-						<label>
-							{isVi ? "Mức sẵn lòng trả WTP (VND)" : "Willingness to pay (VND)"}
-							<input
-								type="number"
-								min="0"
-								value={custWtp}
-								onChange={(event) => setCustWtp(event.target.value)}
-							/>
-						</label>
-						<label>
-							{isVi ? "Kênh mua" : "Channel"}
-							<select
-								value={custChannel}
-								onChange={(event) =>
-									setCustChannel(event.target.value as PurchaseChannel | "")
-								}
-							>
-								<option value="in_store">
-									{isVi ? "Tại quán" : "In store"}
-								</option>
-								<option value="app">{isVi ? "Ứng dụng" : "App"}</option>
-								<option value="">{isVi ? "Không rõ" : "Unknown"}</option>
-							</select>
-						</label>
-						<label>
-							{isVi ? "Đánh đổi giá / khoảng cách" : "Price/distance trade-off"}
-							<select
-								value={custTradeoff}
-								onChange={(event) =>
-									setCustTradeoff(
-										event.target.value as PriceTradeoffChoice | "",
-									)
-								}
-							>
-								<option value="near_35k">
-									{isVi ? "3 phút · 35.000đ" : "3 min · 35,000 VND"}
-								</option>
-								<option value="walk_25k">
-									{isVi ? "10 phút · 25.000đ" : "10 min · 25,000 VND"}
-								</option>
-								<option value="neither">
-									{isVi ? "Không chọn bên nào" : "Neither"}
-								</option>
-								<option value="">{isVi ? "Chưa hỏi" : "Not asked"}</option>
-							</select>
-						</label>
-						<label>
-							{isVi ? "Nguồn thu thập" : "Source type"}
-							<select
-								value={custSourceType}
-								onChange={(event) =>
-									setCustSourceType(event.target.value as ObservationSourceType)
-								}
-							>
-								<option value="field">{isVi ? "Tại chỗ" : "Field"}</option>
-								<option value="remote_interview">
-									{isVi ? "Phỏng vấn từ xa" : "Remote interview"}
-								</option>
-								<option value="group_summary">
-									{isVi ? "Tổng hợp nhóm" : "Group summary"}
-								</option>
-							</select>
-						</label>
-						<label>
-							{isVi ? "Số phiếu hợp lệ" : "Valid count"}
-							<input
-								type="number"
-								min="0"
-								value={custValidCount}
-								onChange={(event) => setCustValidCount(event.target.value)}
-							/>
-						</label>
-						<label>
-							{isVi ? "Số người được hỏi" : "Asked count"}
-							<input
-								type="number"
-								min="0"
-								value={custAskedCount}
-								onChange={(event) => setCustAskedCount(event.target.value)}
-							/>
-						</label>
-						<label>
-							{isVi ? "Phương pháp chọn mẫu" : "Sampling method"}
-							<input
-								type="text"
-								value={custSampling}
-								onChange={(event) => setCustSampling(event.target.value)}
-								placeholder={
-									isVi ? "Chọn thuận tiện tại mốc..." : "Convenience sample..."
-								}
-							/>
-						</label>
-						<label>
-							{isVi ? "Ngày quan sát" : "Observed date"}
-							<input
-								type="date"
-								value={custDate}
-								onChange={(event) => setCustDate(event.target.value)}
-							/>
-						</label>
-						<label className="rf-survey-span-full">
-							{isVi ? "Lý do đánh đổi (tùy chọn)" : "Trade-off reason"}
-							<input
-								type="text"
-								value={custTradeoffReason}
-								onChange={(event) => setCustTradeoffReason(event.target.value)}
-							/>
-						</label>
-						<label className="rf-survey-span-full">
-							{isVi
-								? "Ghi chú ẩn danh (không tên/SĐT/email/GPS)"
-								: "Anonymous summary note (no PII)"}
-							<input
-								type="text"
-								value={custNote}
-								onChange={(event) => setCustNote(event.target.value)}
-							/>
-						</label>
-						<div className="rf-survey-actions">
-							<button type="submit" className="rf-survey-btn-primary">
-								{editingId
-									? isVi
-										? "Cập nhật phiếu"
-										: "Update response"
-									: isVi
-										? "Lưu phiếu khách"
-										: "Save response"}
-							</button>
-							{editingId ? (
-								<button
-									type="button"
-									className="rf-survey-btn"
-									onClick={resetEditing}
-								>
-									{isVi ? "Hủy sửa" : "Cancel"}
-								</button>
+							{customerRows.length > 0 ? (
+								<ul className="rf-survey-list">
+									{customerRows.map((row) => (
+										<li key={row.id} className="rf-survey-item">
+											<div>
+												<strong>
+													{row.purpose || (isVi ? "Khảo sát" : "Survey")}
+												</strong>
+												<p className="rf-survey-item-meta">
+													{row.observedAt}
+													{row.dayType
+														? ` · ${dayTypeLabel(row.dayType, isVi)}`
+														: ""}
+													{row.timeSlot
+														? ` · ${timeSlotLabel(row.timeSlot, isVi)}`
+														: ""}{" "}
+													· {row.sourceType} · {row.validCount}/{row.askedCount}
+													{row.recentSpendVnd !== null
+														? ` · ${numberFmt.format(row.recentSpendVnd)} đ`
+														: ""}
+													{row.willingnessToPayVnd != null
+														? ` · WTP ${numberFmt.format(row.willingnessToPayVnd)} đ`
+														: ""}
+												</p>
+											</div>
+											<div className="rf-survey-item-actions">
+												<button
+													type="button"
+													className="rf-survey-btn"
+													onClick={() => handleEditCustomer(row)}
+												>
+													{isVi ? "Sửa" : "Edit"}
+												</button>
+												<button
+													type="button"
+													className="rf-survey-btn"
+													onClick={() => handleDelete(row.id)}
+												>
+													{isVi ? "Xóa" : "Delete"}
+												</button>
+											</div>
+										</li>
+									))}
+								</ul>
 							) : null}
 						</div>
-					</form>
-
-					{customerRows.length > 0 ? (
-						<ul className="rf-survey-list">
-							{customerRows.map((row) => (
-								<li key={row.id} className="rf-survey-item">
-									<div>
-										<strong>
-											{row.purpose || (isVi ? "Khảo sát" : "Survey")}
-										</strong>
-										<p className="rf-survey-item-meta">
-											{row.observedAt}
-											{row.dayType
-												? ` · ${dayTypeLabel(row.dayType, isVi)}`
-												: ""}
-											{row.timeSlot
-												? ` · ${timeSlotLabel(row.timeSlot, isVi)}`
-												: ""}{" "}
-											· {row.sourceType} · {row.validCount}/{row.askedCount}
-											{row.recentSpendVnd !== null
-												? ` · ${numberFmt.format(row.recentSpendVnd)} đ`
-												: ""}
-											{row.willingnessToPayVnd != null
-												? ` · WTP ${numberFmt.format(row.willingnessToPayVnd)} đ`
-												: ""}
-										</p>
-									</div>
-									<div className="rf-survey-item-actions">
-										<button
-											type="button"
-											className="rf-survey-btn"
-											onClick={() => handleEditCustomer(row)}
-										>
-											{isVi ? "Sửa" : "Edit"}
-										</button>
-										<button
-											type="button"
-											className="rf-survey-btn"
-											onClick={() => handleDelete(row.id)}
-										>
-											{isVi ? "Xóa" : "Delete"}
-										</button>
-									</div>
-								</li>
-							))}
-						</ul>
 					) : null}
-				</div>
-			) : null}
 
-			{activeTab === "price" ? (
-				<div className="rf-survey-section" role="tabpanel">
-					<p className="rf-survey-note">
-						{isVi
-							? "Giá đối thủ được nhóm theo (món + khẩu phần/size + kênh bán) và không bao giờ cộng vào số người trả lời khảo sát khách."
-							: "Competitor prices are grouped by (item + serving size + channel) and never counted as customer respondents."}
-					</p>
-
-					{priceRows.length === 0 ? (
-						<p className="rf-survey-banner" data-tone="warning">
-							{isVi
-								? "Chưa có quan sát giá đối thủ tại điểm này."
-								: "No competitor price observations yet for this site."}
-						</p>
-					) : (
-						<>
+					{activeTab === "price" ? (
+						<div className="rf-survey-section" role="tabpanel">
 							<p className="rf-survey-note">
 								{isVi
-									? `Đã kiểm tra ${checkedCompetitors.totalUniqueCheckedShops} quán duy nhất (${checkedCompetitors.checkedMapShopCount} trên bản đồ, ${checkedCompetitors.discoveredOutsideMapCount} ngoài danh sách bản đồ).`
-									: `Checked ${checkedCompetitors.totalUniqueCheckedShops} unique shop(s) (${checkedCompetitors.checkedMapShopCount} on map, ${checkedCompetitors.discoveredOutsideMapCount} outside map list).`}
+									? "Giá đối thủ được nhóm theo (món + khẩu phần/size + kênh bán) và không bao giờ cộng vào số người trả lời khảo sát khách."
+									: "Competitor prices are grouped by (item + serving size + channel) and never counted as customer respondents."}
 							</p>
-							<ul className="rf-survey-group-list">
-								{priceGroups.map((group) => (
-									<li key={group.groupKey} className="rf-survey-group-chip">
-										<strong>
-											{group.itemName} · {group.servingSize} · {group.channel}
-										</strong>
-										<span>
-											{numberFmt.format(group.medianRegularPriceVnd)} đ (n=
-											{group.observationCount}, {group.uniqueShopCount}{" "}
-											{isVi ? "quán" : "shops"})
-										</span>
-									</li>
-								))}
-							</ul>
-						</>
-					)}
 
-					<form className="rf-survey-form" onSubmit={handleSavePrice}>
-						<label>
-							{isVi ? "Tên quán" : "Shop name"}
-							<input
-								type="text"
-								value={priceShop}
-								onChange={(event) => setPriceShop(event.target.value)}
-							/>
-						</label>
-						<label>
-							{isVi ? "Món" : "Item"}
-							<input
-								type="text"
-								value={priceItem}
-								onChange={(event) => setPriceItem(event.target.value)}
-							/>
-						</label>
-						<label className="rf-survey-span-full">
-							{isVi ? "Khẩu phần / Size" : "Serving size"}
-							<div className="rf-survey-chip-row">
-								{SERVING_SIZE_PRESETS.map((sizePreset) => (
-									<button
-										key={sizePreset}
-										type="button"
-										className="rf-survey-chip"
-										data-active={priceSize === sizePreset ? "true" : "false"}
-										onClick={() => setPriceSize(sizePreset)}
+							{priceRows.length === 0 ? (
+								<p className="rf-survey-banner" data-tone="warning">
+									{isVi
+										? "Chưa có quan sát giá đối thủ tại điểm này."
+										: "No competitor price observations yet for this site."}
+								</p>
+							) : (
+								<>
+									<p className="rf-survey-note">
+										{isVi
+											? `Đã kiểm tra ${checkedCompetitors.totalUniqueCheckedShops} quán duy nhất (${checkedCompetitors.checkedMapShopCount} trên bản đồ, ${checkedCompetitors.discoveredOutsideMapCount} ngoài danh sách bản đồ).`
+											: `Checked ${checkedCompetitors.totalUniqueCheckedShops} unique shop(s) (${checkedCompetitors.checkedMapShopCount} on map, ${checkedCompetitors.discoveredOutsideMapCount} outside map list).`}
+									</p>
+									<ul className="rf-survey-group-list">
+										{priceGroups.map((group) => (
+											<li key={group.groupKey} className="rf-survey-group-chip">
+												<strong>
+													{group.itemName} · {group.servingSize} ·{" "}
+													{group.channel}
+												</strong>
+												<span>
+													{numberFmt.format(group.medianRegularPriceVnd)} đ (n=
+													{group.observationCount}, {group.uniqueShopCount}{" "}
+													{isVi ? "quán" : "shops"})
+												</span>
+											</li>
+										))}
+									</ul>
+								</>
+							)}
+
+							<form className="rf-survey-form" onSubmit={handleSavePrice}>
+								<label>
+									{isVi ? "Tên quán" : "Shop name"}
+									<input
+										type="text"
+										value={priceShop}
+										onChange={(event) => setPriceShop(event.target.value)}
+									/>
+								</label>
+								<label>
+									{isVi ? "Món" : "Item"}
+									<input
+										type="text"
+										value={priceItem}
+										onChange={(event) => setPriceItem(event.target.value)}
+									/>
+								</label>
+								<label className="rf-survey-span-full">
+									{isVi ? "Khẩu phần / Size" : "Serving size"}
+									<div className="rf-survey-chip-row">
+										{SERVING_SIZE_PRESETS.map((sizePreset) => (
+											<button
+												key={sizePreset}
+												type="button"
+												className="rf-survey-chip"
+												data-active={
+													priceSize === sizePreset ? "true" : "false"
+												}
+												onClick={() => setPriceSize(sizePreset)}
+											>
+												{sizePreset}
+											</button>
+										))}
+									</div>
+									<input
+										type="text"
+										value={priceSize}
+										onChange={(event) => setPriceSize(event.target.value)}
+										placeholder="M / L / 350ml"
+									/>
+								</label>
+								<label>
+									{isVi ? "Kênh bán" : "Channel"}
+									<select
+										value={priceChannel}
+										onChange={(event) =>
+											setPriceChannel(event.target.value as PurchaseChannel)
+										}
 									>
-										{sizePreset}
+										<option value="in_store">
+											{isVi ? "Tại quán" : "In store"}
+										</option>
+										<option value="app">{isVi ? "Ứng dụng" : "App"}</option>
+									</select>
+								</label>
+								<label>
+									{isVi ? "Giá thường (VND)" : "Regular price (VND)"}
+									<input
+										type="number"
+										min="1"
+										value={priceRegular}
+										onChange={(event) => setPriceRegular(event.target.value)}
+									/>
+								</label>
+								<label>
+									{isVi ? "Giá khuyến mãi (VND)" : "Promo price (VND)"}
+									<input
+										type="number"
+										min="1"
+										value={pricePromo}
+										onChange={(event) => setPricePromo(event.target.value)}
+									/>
+								</label>
+								<label>
+									{isVi ? "Điều kiện khuyến mãi" : "Promo condition"}
+									<input
+										type="text"
+										value={pricePromoCond}
+										onChange={(event) => setPricePromoCond(event.target.value)}
+									/>
+								</label>
+								<label>
+									{isVi ? "Nguồn" : "Source"}
+									<select
+										value={priceSourceType}
+										onChange={(event) =>
+											setPriceSourceType(
+												event.target.value as ObservationSourceType,
+											)
+										}
+									>
+										<option value="public_menu">
+											{isVi ? "Menu công khai" : "Public menu"}
+										</option>
+										<option value="field">{isVi ? "Tại chỗ" : "Field"}</option>
+									</select>
+								</label>
+								<label>
+									{isVi ? "Cách xác minh" : "Verification method"}
+									<select
+										value={priceVerifyMethod}
+										onChange={(event) =>
+											setPriceVerifyMethod(
+												event.target.value as PriceVerificationMethod | "",
+											)
+										}
+									>
+										<option value="public_menu">
+											{isVi ? "Menu công khai" : "Public menu"}
+										</option>
+										<option value="on_site_menu">
+											{isVi ? "Menu tại quán" : "On-site menu"}
+										</option>
+										<option value="receipt">
+											{isVi ? "Hóa đơn" : "Receipt"}
+										</option>
+										<option value="photo_board">
+											{isVi ? "Bảng giá" : "Photo board"}
+										</option>
+										<option value="">{isVi ? "Không rõ" : "Unknown"}</option>
+									</select>
+								</label>
+								<label className="rf-survey-consent">
+									<input
+										type="checkbox"
+										checked={priceOutsideMap}
+										onChange={(event) =>
+											setPriceOutsideMap(event.target.checked)
+										}
+									/>
+									<span>
+										{isVi ? "Ngoài danh sách bản đồ" : "Outside map list"}
+									</span>
+								</label>
+								<label>
+									{isVi ? "Ghi chú nguồn" : "Source note"}
+									<input
+										type="text"
+										value={priceSourceNote}
+										onChange={(event) => setPriceSourceNote(event.target.value)}
+									/>
+								</label>
+								<label>
+									{isVi ? "Ngày quan sát" : "Observed date"}
+									<input
+										type="date"
+										value={priceDate}
+										onChange={(event) => setPriceDate(event.target.value)}
+									/>
+								</label>
+								<div className="rf-survey-actions">
+									<button type="submit" className="rf-survey-btn-primary">
+										{editingId
+											? isVi
+												? "Cập nhật giá"
+												: "Update price"
+											: isVi
+												? "Lưu quan sát giá"
+												: "Save price"}
 									</button>
-								))}
-							</div>
-							<input
-								type="text"
-								value={priceSize}
-								onChange={(event) => setPriceSize(event.target.value)}
-								placeholder="M / L / 350ml"
-							/>
-						</label>
-						<label>
-							{isVi ? "Kênh bán" : "Channel"}
-							<select
-								value={priceChannel}
-								onChange={(event) =>
-									setPriceChannel(event.target.value as PurchaseChannel)
-								}
-							>
-								<option value="in_store">
-									{isVi ? "Tại quán" : "In store"}
-								</option>
-								<option value="app">{isVi ? "Ứng dụng" : "App"}</option>
-							</select>
-						</label>
-						<label>
-							{isVi ? "Giá thường (VND)" : "Regular price (VND)"}
-							<input
-								type="number"
-								min="1"
-								value={priceRegular}
-								onChange={(event) => setPriceRegular(event.target.value)}
-							/>
-						</label>
-						<label>
-							{isVi ? "Giá khuyến mãi (VND)" : "Promo price (VND)"}
-							<input
-								type="number"
-								min="1"
-								value={pricePromo}
-								onChange={(event) => setPricePromo(event.target.value)}
-							/>
-						</label>
-						<label>
-							{isVi ? "Điều kiện khuyến mãi" : "Promo condition"}
-							<input
-								type="text"
-								value={pricePromoCond}
-								onChange={(event) => setPricePromoCond(event.target.value)}
-							/>
-						</label>
-						<label>
-							{isVi ? "Nguồn" : "Source"}
-							<select
-								value={priceSourceType}
-								onChange={(event) =>
-									setPriceSourceType(
-										event.target.value as ObservationSourceType,
-									)
-								}
-							>
-								<option value="public_menu">
-									{isVi ? "Menu công khai" : "Public menu"}
-								</option>
-								<option value="field">{isVi ? "Tại chỗ" : "Field"}</option>
-							</select>
-						</label>
-						<label>
-							{isVi ? "Cách xác minh" : "Verification method"}
-							<select
-								value={priceVerifyMethod}
-								onChange={(event) =>
-									setPriceVerifyMethod(
-										event.target.value as PriceVerificationMethod | "",
-									)
-								}
-							>
-								<option value="public_menu">
-									{isVi ? "Menu công khai" : "Public menu"}
-								</option>
-								<option value="on_site_menu">
-									{isVi ? "Menu tại quán" : "On-site menu"}
-								</option>
-								<option value="receipt">{isVi ? "Hóa đơn" : "Receipt"}</option>
-								<option value="photo_board">
-									{isVi ? "Bảng giá" : "Photo board"}
-								</option>
-								<option value="">{isVi ? "Không rõ" : "Unknown"}</option>
-							</select>
-						</label>
-						<label className="rf-survey-consent">
-							<input
-								type="checkbox"
-								checked={priceOutsideMap}
-								onChange={(event) => setPriceOutsideMap(event.target.checked)}
-							/>
-							<span>
-								{isVi ? "Ngoài danh sách bản đồ" : "Outside map list"}
-							</span>
-						</label>
-						<label>
-							{isVi ? "Ghi chú nguồn" : "Source note"}
-							<input
-								type="text"
-								value={priceSourceNote}
-								onChange={(event) => setPriceSourceNote(event.target.value)}
-							/>
-						</label>
-						<label>
-							{isVi ? "Ngày quan sát" : "Observed date"}
-							<input
-								type="date"
-								value={priceDate}
-								onChange={(event) => setPriceDate(event.target.value)}
-							/>
-						</label>
-						<div className="rf-survey-actions">
-							<button type="submit" className="rf-survey-btn-primary">
-								{editingId
-									? isVi
-										? "Cập nhật giá"
-										: "Update price"
-									: isVi
-										? "Lưu quan sát giá"
-										: "Save price"}
-							</button>
-							{editingId ? (
-								<button
-									type="button"
-									className="rf-survey-btn"
-									onClick={resetEditing}
-								>
-									{isVi ? "Hủy sửa" : "Cancel"}
-								</button>
-							) : null}
-						</div>
-					</form>
-
-					{priceRows.length > 0 ? (
-						<ul className="rf-survey-list">
-							{priceRows.map((row) => (
-								<li key={row.id} className="rf-survey-item">
-									<div>
-										<strong>
-											{row.shopName} — {row.itemName} ({row.servingSize})
-										</strong>
-										<p className="rf-survey-item-meta">
-											{numberFmt.format(row.regularPriceVnd)} đ · {row.channel}{" "}
-											· {row.observedAt}
-											{row.outsideMapList
-												? isVi
-													? " · Ngoài bản đồ"
-													: " · Outside map"
-												: ""}
-										</p>
-									</div>
-									<div className="rf-survey-item-actions">
+									{editingId ? (
 										<button
 											type="button"
 											className="rf-survey-btn"
-											onClick={() => handleEditPrice(row)}
+											onClick={resetEditing}
 										>
-											{isVi ? "Sửa" : "Edit"}
+											{isVi ? "Hủy sửa" : "Cancel"}
 										</button>
-										<button
-											type="button"
-											className="rf-survey-btn"
-											onClick={() => handleDelete(row.id)}
-										>
-											{isVi ? "Xóa" : "Delete"}
-										</button>
-									</div>
-								</li>
-							))}
-						</ul>
-					) : null}
-				</div>
-			) : null}
+									) : null}
+								</div>
+							</form>
 
-			{activeTab === "traffic" ? (
-				<div className="rf-survey-section" role="tabpanel">
-					<p className="rf-survey-note">
-						{isVi
-							? "Lưu lượng người qua đường ≠ đơn hàng hoặc tổng cả ngày. Thời lượng đếm bắt buộc > 0 phút (phiếu cũ thiếu thời lượng giữ trống, không tự gán 15 phút)."
-							: "Passersby rate ≠ orders or daily total. Duration must be > 0 minutes (legacy entries missing duration stay blank, never defaulted to 15 min)."}
-					</p>
-
-					{trafficRows.length === 0 ? (
-						<p className="rf-survey-banner" data-tone="warning">
-							{isVi
-								? "Chưa có lượt đếm lưu lượng nào tại điểm này."
-								: "No traffic counts recorded yet for this site."}
-						</p>
-					) : null}
-
-					<form className="rf-survey-form" onSubmit={handleSaveTraffic}>
-						<label>
-							{isVi ? "Ngày đếm" : "Date"}
-							<input
-								type="date"
-								value={trafficDate}
-								onChange={(event) => setTrafficDate(event.target.value)}
-							/>
-						</label>
-						<label>
-							{isVi ? "Khung giờ" : "Time window"}
-							<input
-								type="text"
-								value={trafficWindow}
-								onChange={(event) => setTrafficWindow(event.target.value)}
-								placeholder="08:00-09:00"
-							/>
-						</label>
-						<label>
-							{isVi ? "Thời lượng (phút > 0)" : "Duration (min > 0)"}
-							<input
-								type="number"
-								min="1"
-								value={trafficDuration}
-								onChange={(event) => setTrafficDuration(event.target.value)}
-							/>
-						</label>
-						<label>
-							{isVi ? "Số người qua" : "People counted"}
-							<input
-								type="number"
-								min="0"
-								value={trafficPeople}
-								onChange={(event) => setTrafficPeople(event.target.value)}
-							/>
-						</label>
-						<label>
-							{isVi ? "Hướng đếm" : "Direction"}
-							<input
-								type="text"
-								value={trafficDirection}
-								onChange={(event) => setTrafficDirection(event.target.value)}
-							/>
-						</label>
-						<label>
-							{isVi ? "Mốc đứng" : "Stand point"}
-							<input
-								type="text"
-								value={trafficStand}
-								onChange={(event) => setTrafficStand(event.target.value)}
-							/>
-						</label>
-						<label>
-							{isVi ? "Thời tiết" : "Weather"}
-							<input
-								type="text"
-								value={trafficWeather}
-								onChange={(event) => setTrafficWeather(event.target.value)}
-							/>
-						</label>
-						<label className="rf-survey-span-full">
-							{isVi
-								? "Ghi chú bất thường (mưa, lễ hội, công trình...)"
-								: "Anomaly note (rain, festival, roadwork...)"}
-							<input
-								type="text"
-								value={trafficAnomaly}
-								onChange={(event) => setTrafficAnomaly(event.target.value)}
-							/>
-						</label>
-						<div className="rf-survey-actions">
-							<button type="submit" className="rf-survey-btn-primary">
-								{editingId
-									? isVi
-										? "Cập nhật lượt đếm"
-										: "Update count"
-									: isVi
-										? "Lưu lượt đếm"
-										: "Save count"}
-							</button>
-							{editingId ? (
-								<button
-									type="button"
-									className="rf-survey-btn"
-									onClick={resetEditing}
-								>
-									{isVi ? "Hủy sửa" : "Cancel"}
-								</button>
+							{priceRows.length > 0 ? (
+								<ul className="rf-survey-list">
+									{priceRows.map((row) => (
+										<li key={row.id} className="rf-survey-item">
+											<div>
+												<strong>
+													{row.shopName} — {row.itemName} ({row.servingSize})
+												</strong>
+												<p className="rf-survey-item-meta">
+													{numberFmt.format(row.regularPriceVnd)} đ ·{" "}
+													{row.channel} · {row.observedAt}
+													{row.outsideMapList
+														? isVi
+															? " · Ngoài bản đồ"
+															: " · Outside map"
+														: ""}
+												</p>
+											</div>
+											<div className="rf-survey-item-actions">
+												<button
+													type="button"
+													className="rf-survey-btn"
+													onClick={() => handleEditPrice(row)}
+												>
+													{isVi ? "Sửa" : "Edit"}
+												</button>
+												<button
+													type="button"
+													className="rf-survey-btn"
+													onClick={() => handleDelete(row.id)}
+												>
+													{isVi ? "Xóa" : "Delete"}
+												</button>
+											</div>
+										</li>
+									))}
+								</ul>
 							) : null}
 						</div>
-					</form>
-
-					{trafficRows.length > 0 ? (
-						<ul className="rf-survey-list">
-							{trafficRows.map((row) => {
-								const rate = computeTrafficRatePerHour(row);
-								return (
-									<li key={row.id} className="rf-survey-item">
-										<div>
-											<strong>
-												{row.observedAt} · {row.timeWindow} ·{" "}
-												{numberFmt.format(row.peopleCount)}{" "}
-												{isVi ? "người" : "people"}
-											</strong>
-											<p className="rf-survey-item-meta">
-												{row.durationMinutes === null
-													? isVi
-														? "Thiếu thời lượng (phiếu cũ)"
-														: "Missing duration (legacy)"
-													: `${row.durationMinutes} min · ${
-															rate === null
-																? "—"
-																: `${numberFmt.format(Math.round(rate))} ${
-																		isVi
-																			? "người qua/giờ (quy đổi — không phải đơn hàng)"
-																			: "passersby/hr (converted — not orders)"
-																	}`
-														}`}
-												{row.standPoint ? ` · ${row.standPoint}` : ""}
-												{row.anomalyNote ? ` · ${row.anomalyNote}` : ""}
-											</p>
-										</div>
-										<div className="rf-survey-item-actions">
-											<button
-												type="button"
-												className="rf-survey-btn"
-												onClick={() => handleEditTraffic(row)}
-											>
-												{isVi ? "Sửa" : "Edit"}
-											</button>
-											<button
-												type="button"
-												className="rf-survey-btn"
-												onClick={() => handleDelete(row.id)}
-											>
-												{isVi ? "Xóa" : "Delete"}
-											</button>
-										</div>
-									</li>
-								);
-							})}
-						</ul>
 					) : null}
-				</div>
-			) : null}
 
-			{/* Collapsible JSON Export / Import with preview */}
-			<details className="rf-survey-guide rf-survey-io">
-				<summary>
-					{isVi
-						? "Xuất / Nhập JSON có phiên bản & xem trước"
-						: "Versioned JSON Export / Import with preview"}
-				</summary>
-				<div className="rf-survey-guide-body">
-					<div className="rf-survey-actions">
-						<label className="rf-survey-consent">
-							<input
-								type="checkbox"
-								checked={includePrivateNotes}
-								onChange={(event) =>
-									setIncludePrivateNotes(event.target.checked)
-								}
-							/>
-							<span>
+					{activeTab === "traffic" ? (
+						<div className="rf-survey-section" role="tabpanel">
+							<p className="rf-survey-note">
 								{isVi
-									? "Kèm ghi chú phỏng vấn ẩn danh"
-									: "Include anonymous interview notes"}
-							</span>
-						</label>
-						<button
-							type="button"
-							className="rf-survey-btn"
-							onClick={handleGenerateExport}
-						>
-							{isVi ? "Tạo JSON xuất" : "Generate export JSON"}
-						</button>
-					</div>
-					{exportJsonText ? (
-						<textarea
-							className="rf-survey-textarea"
-							readOnly
-							rows={4}
-							value={exportJsonText}
-							aria-label={isVi ? "JSON đã xuất" : "Exported JSON"}
-						/>
+									? "Lưu lượng người qua đường ≠ đơn hàng hoặc tổng cả ngày. Thời lượng đếm bắt buộc > 0 phút (phiếu cũ thiếu thời lượng giữ trống, không tự gán 15 phút)."
+									: "Passersby rate ≠ orders or daily total. Duration must be > 0 minutes (legacy entries missing duration stay blank, never defaulted to 15 min)."}
+							</p>
+
+							{trafficRows.length === 0 ? (
+								<p className="rf-survey-banner" data-tone="warning">
+									{isVi
+										? "Chưa có lượt đếm lưu lượng nào tại điểm này."
+										: "No traffic counts recorded yet for this site."}
+								</p>
+							) : null}
+
+							<form className="rf-survey-form" onSubmit={handleSaveTraffic}>
+								<label>
+									{isVi ? "Ngày đếm" : "Date"}
+									<input
+										type="date"
+										value={trafficDate}
+										onChange={(event) => setTrafficDate(event.target.value)}
+									/>
+								</label>
+								<label>
+									{isVi ? "Khung giờ" : "Time window"}
+									<input
+										type="text"
+										value={trafficWindow}
+										onChange={(event) => setTrafficWindow(event.target.value)}
+										placeholder="08:00-09:00"
+									/>
+								</label>
+								<label>
+									{isVi ? "Thời lượng (phút > 0)" : "Duration (min > 0)"}
+									<input
+										type="number"
+										min="1"
+										value={trafficDuration}
+										onChange={(event) => setTrafficDuration(event.target.value)}
+									/>
+								</label>
+								<label>
+									{isVi ? "Số người qua" : "People counted"}
+									<input
+										type="number"
+										min="0"
+										value={trafficPeople}
+										onChange={(event) => setTrafficPeople(event.target.value)}
+									/>
+								</label>
+								<label>
+									{isVi ? "Hướng đếm" : "Direction"}
+									<input
+										type="text"
+										value={trafficDirection}
+										onChange={(event) =>
+											setTrafficDirection(event.target.value)
+										}
+									/>
+								</label>
+								<label>
+									{isVi ? "Mốc đứng" : "Stand point"}
+									<input
+										type="text"
+										value={trafficStand}
+										onChange={(event) => setTrafficStand(event.target.value)}
+									/>
+								</label>
+								<label>
+									{isVi ? "Thời tiết" : "Weather"}
+									<input
+										type="text"
+										value={trafficWeather}
+										onChange={(event) => setTrafficWeather(event.target.value)}
+									/>
+								</label>
+								<label className="rf-survey-span-full">
+									{isVi
+										? "Ghi chú bất thường (mưa, lễ hội, công trình...)"
+										: "Anomaly note (rain, festival, roadwork...)"}
+									<input
+										type="text"
+										value={trafficAnomaly}
+										onChange={(event) => setTrafficAnomaly(event.target.value)}
+									/>
+								</label>
+								<div className="rf-survey-actions">
+									<button type="submit" className="rf-survey-btn-primary">
+										{editingId
+											? isVi
+												? "Cập nhật lượt đếm"
+												: "Update count"
+											: isVi
+												? "Lưu lượt đếm"
+												: "Save count"}
+									</button>
+									{editingId ? (
+										<button
+											type="button"
+											className="rf-survey-btn"
+											onClick={resetEditing}
+										>
+											{isVi ? "Hủy sửa" : "Cancel"}
+										</button>
+									) : null}
+								</div>
+							</form>
+
+							{trafficRows.length > 0 ? (
+								<ul className="rf-survey-list">
+									{trafficRows.map((row) => {
+										const rate = computeTrafficRatePerHour(row);
+										return (
+											<li key={row.id} className="rf-survey-item">
+												<div>
+													<strong>
+														{row.observedAt} · {row.timeWindow} ·{" "}
+														{numberFmt.format(row.peopleCount)}{" "}
+														{isVi ? "người" : "people"}
+													</strong>
+													<p className="rf-survey-item-meta">
+														{row.durationMinutes === null
+															? isVi
+																? "Thiếu thời lượng (phiếu cũ)"
+																: "Missing duration (legacy)"
+															: `${row.durationMinutes} min · ${
+																	rate === null
+																		? "—"
+																		: `${numberFmt.format(Math.round(rate))} ${
+																				isVi
+																					? "người qua/giờ (quy đổi — không phải đơn hàng)"
+																					: "passersby/hr (converted — not orders)"
+																			}`
+																}`}
+														{row.standPoint ? ` · ${row.standPoint}` : ""}
+														{row.anomalyNote ? ` · ${row.anomalyNote}` : ""}
+													</p>
+												</div>
+												<div className="rf-survey-item-actions">
+													<button
+														type="button"
+														className="rf-survey-btn"
+														onClick={() => handleEditTraffic(row)}
+													>
+														{isVi ? "Sửa" : "Edit"}
+													</button>
+													<button
+														type="button"
+														className="rf-survey-btn"
+														onClick={() => handleDelete(row.id)}
+													>
+														{isVi ? "Xóa" : "Delete"}
+													</button>
+												</div>
+											</li>
+										);
+									})}
+								</ul>
+							) : null}
+						</div>
 					) : null}
 
-					<label className="rf-survey-span-full">
-						{isVi
-							? "Dán JSON để xem trước nhập"
-							: "Paste JSON to preview import"}
-						<textarea
-							className="rf-survey-textarea"
-							rows={4}
-							value={importJsonText}
-							onChange={(event) => setImportJsonText(event.target.value)}
-							placeholder='{"version": 1, "records": [...]}'
-						/>
-					</label>
-					<div className="rf-survey-actions">
-						<button
-							type="button"
-							className="rf-survey-btn"
-							onClick={handlePreviewImport}
-						>
-							{isVi ? "Xem trước nhập" : "Preview import"}
-						</button>
-						<select
-							value={conflictStrategy}
-							onChange={(event) =>
-								setConflictStrategy(
-									event.target.value as "keep_existing" | "replace_conflicts",
-								)
-							}
-							aria-label={isVi ? "Xử lý xung đột" : "Conflict strategy"}
-						>
-							<option value="keep_existing">
-								{isVi ? "Giữ bản ghi hiện có" : "Keep existing"}
-							</option>
-							<option value="replace_conflicts">
-								{isVi ? "Ghi đè bản ghi xung đột" : "Replace conflicts"}
-							</option>
-						</select>
-						{importPreview?.ok ? (
-							<button
-								type="button"
-								className="rf-survey-btn-primary"
-								onClick={handleApplyImport}
-							>
-								{isVi ? "Áp dụng nhập" : "Apply import"}
-							</button>
-						) : null}
-					</div>
-					{importPreview ? (
-						<p
-							className="rf-survey-banner"
-							data-tone={importPreview.ok ? "info" : "error"}
-							role="status"
-						>
-							{importPreview.ok
-								? isVi
-									? `Xem trước: +${importPreview.toAdd.length} thêm mới, ${importPreview.duplicates.length} trùng, ${importPreview.conflicts.length} xung đột, ${importPreview.rejected.length} bị loại.`
-									: `Preview: +${importPreview.toAdd.length} to add, ${importPreview.duplicates.length} duplicate, ${importPreview.conflicts.length} conflict, ${importPreview.rejected.length} rejected.`
-								: importPreview.error}
-						</p>
-					) : null}
-				</div>
-			</details>
-		</section>
-		</dialog>
+					{/* Collapsible JSON Export / Import with preview */}
+					<details className="rf-survey-guide rf-survey-io">
+						<summary>
+							{isVi
+								? "Xuất / Nhập JSON có phiên bản & xem trước"
+								: "Versioned JSON Export / Import with preview"}
+						</summary>
+						<div className="rf-survey-guide-body">
+							<div className="rf-survey-actions">
+								<label className="rf-survey-consent">
+									<input
+										type="checkbox"
+										checked={includePrivateNotes}
+										onChange={(event) =>
+											setIncludePrivateNotes(event.target.checked)
+										}
+									/>
+									<span>
+										{isVi
+											? "Kèm ghi chú phỏng vấn ẩn danh"
+											: "Include anonymous interview notes"}
+									</span>
+								</label>
+								<button
+									type="button"
+									className="rf-survey-btn"
+									onClick={handleGenerateExport}
+								>
+									{isVi ? "Tạo JSON xuất" : "Generate export JSON"}
+								</button>
+							</div>
+							{exportJsonText ? (
+								<textarea
+									className="rf-survey-textarea"
+									readOnly
+									rows={4}
+									value={exportJsonText}
+									aria-label={isVi ? "JSON đã xuất" : "Exported JSON"}
+								/>
+							) : null}
+
+							<label className="rf-survey-span-full">
+								{isVi
+									? "Dán JSON để xem trước nhập"
+									: "Paste JSON to preview import"}
+								<textarea
+									className="rf-survey-textarea"
+									rows={4}
+									value={importJsonText}
+									onChange={(event) => setImportJsonText(event.target.value)}
+									placeholder='{"version": 1, "records": [...]}'
+								/>
+							</label>
+							<div className="rf-survey-actions">
+								<button
+									type="button"
+									className="rf-survey-btn"
+									onClick={handlePreviewImport}
+								>
+									{isVi ? "Xem trước nhập" : "Preview import"}
+								</button>
+								<select
+									value={conflictStrategy}
+									onChange={(event) =>
+										setConflictStrategy(
+											event.target.value as
+												| "keep_existing"
+												| "replace_conflicts",
+										)
+									}
+									aria-label={isVi ? "Xử lý xung đột" : "Conflict strategy"}
+								>
+									<option value="keep_existing">
+										{isVi ? "Giữ bản ghi hiện có" : "Keep existing"}
+									</option>
+									<option value="replace_conflicts">
+										{isVi ? "Ghi đè bản ghi xung đột" : "Replace conflicts"}
+									</option>
+								</select>
+								{importPreview?.ok ? (
+									<button
+										type="button"
+										className="rf-survey-btn-primary"
+										onClick={handleApplyImport}
+									>
+										{isVi ? "Áp dụng nhập" : "Apply import"}
+									</button>
+								) : null}
+							</div>
+							{importPreview ? (
+								<p
+									className="rf-survey-banner"
+									data-tone={importPreview.ok ? "info" : "error"}
+									role="status"
+								>
+									{importPreview.ok
+										? isVi
+											? `Xem trước: +${importPreview.toAdd.length} thêm mới, ${importPreview.duplicates.length} trùng, ${importPreview.conflicts.length} xung đột, ${importPreview.rejected.length} bị loại.`
+											: `Preview: +${importPreview.toAdd.length} to add, ${importPreview.duplicates.length} duplicate, ${importPreview.conflicts.length} conflict, ${importPreview.rejected.length} rejected.`
+										: importPreview.error}
+								</p>
+							) : null}
+						</div>
+					</details>
+				</section>
+			</dialog>
 		</>
 	);
 }

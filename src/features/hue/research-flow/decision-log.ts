@@ -610,7 +610,13 @@ function saveVersionedArray<T>(
 		const existing = storage.getItem(key);
 		if (existing) {
 			const parsed: unknown = JSON.parse(existing);
-			if (isRecord(parsed) && parsed.version !== STORAGE_VERSION) return false;
+			if (
+				!isRecord(parsed) ||
+				parsed.version !== STORAGE_VERSION ||
+				!Array.isArray(parsed.items)
+			) {
+				return false;
+			}
 		}
 		storage.setItem(
 			key,

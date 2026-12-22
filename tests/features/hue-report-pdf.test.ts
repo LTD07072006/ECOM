@@ -1093,4 +1093,88 @@ describe("B09 research appendix PDF parity", () => {
 			expect(text).not.toContain("Phụ lục nghiên cứu");
 		});
 	});
+
+	test("D5: renders post-survey thin_sample customer progress, observed price and traffic count clearly", async () => {
+		const addon = buildResearchReportAddon({
+			locale: "vi",
+			includeFinance: false,
+			evidenceSummary: {
+				scopeKey: "ind:cafe|r:0.5000|w:19789|v:test",
+				datasetVersion: "v1",
+				formulaVersion: "f1",
+				exportedAt: null,
+				siteOrder: ["site-a"],
+				sites: {
+					"site-a": {
+						siteId: "site-a",
+						slotLabel: "A",
+						name: "Cà phê Chân Cầu",
+						headline: "Test",
+						topLimitation: "Thin",
+						nextAction: "Survey",
+						canDeclareLeader: true,
+						groups: [],
+						rows: [
+							{
+								code: "cust_frequency",
+								group: "customer",
+								siteId: "site-a",
+								label: "Tần suất mua (7 ngày qua)",
+								value: "2/5",
+								unit: "phản hồi (mẫu mỏng)",
+								source: "Khảo sát tại chỗ",
+								sourceDate: "2026-12-21",
+								evidenceKind: "observed",
+								sampleSize: 2,
+								status: "thin_sample",
+								caveat: "2/5 phản hồi hợp lệ",
+							},
+							{
+								code: "price_observed",
+								group: "competitor_price",
+								siteId: "site-a",
+								label: "Giá bán quan sát của đối thủ",
+								value: 32000,
+								unit: "đồng/món",
+								source: "Khảo sát thực đơn",
+								sourceDate: "2026-12-21",
+								evidenceKind: "observed",
+								sampleSize: null,
+								status: "ok",
+								caveat: null,
+							},
+							{
+								code: "op_traffic",
+								group: "site_operations",
+								siteId: "site-a",
+								label: "Lưu lượng người qua (15 phút)",
+								value: 48,
+								unit: "lượt/15 phút",
+								source: "Đếm thực địa",
+								sourceDate: "2026-12-21",
+								evidenceKind: "observed",
+								sampleSize: null,
+								status: "ok",
+								caveat: null,
+							},
+						],
+					},
+				},
+			},
+		});
+		const snapshot = fullSnapshot({
+			includeFinance: false,
+			researchAddon: addon,
+		});
+		const bytes = await build(snapshot);
+		expect(bytes.byteLength).toBeGreaterThan(20_000);
+		if (!pdftotext) return;
+		withTempFile(bytes, (file) => {
+			const text = normalized(extractText(file));
+			expect(text).toContain("2/5");
+			expect(text).toContain("Mẫu mỏng");
+			expect(text).toContain("32.000");
+			expect(text).toContain("48 lượt/15 phút");
+		});
+	});
 });
