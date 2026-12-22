@@ -586,7 +586,7 @@ describe("direct Vietnamese PDF report", () => {
 				expect(text).toContain("70,1");
 				expect(text).toContain("Cà phê Chân Cầu");
 				expect(text).toContain("Thứ tự đề xuất");
-				expect(text).toContain("Sơ đồ vị trí");
+				expect(text).not.toContain("Sơ đồ vị trí");
 				expect(text).toContain("Be Vietnam Pro · SIL OFL 1.1");
 				expect(text).toContain("CC BY 3.0 IGO");
 				expect(text).toContain("ODbL");
@@ -662,7 +662,7 @@ describe("report flags, ties, limits and finance", () => {
 		withTempFile(bytes, (file) => {
 			const text = normalized(extractText(file));
 			expect(text).toContain("Danh sách đề xuất");
-			expect(text).toContain("Sơ đồ vị trí");
+			expect(text).not.toContain("Sơ đồ vị trí");
 			expect(text).not.toContain("So sánh A/B/C");
 			expect(text).not.toContain("Phụ lục phương pháp");
 			expect(text).not.toContain("Tài chính (₫)");

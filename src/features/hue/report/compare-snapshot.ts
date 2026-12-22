@@ -263,7 +263,7 @@ function buildPins(
 ): { lon: number; lat: number; label: string }[] {
 	const used = new Set<number>();
 	const pins: { lon: number; lat: number; label: string }[] = [];
-	for (const topSite of topSites) {
+	for (const [index, topSite] of topSites.entries()) {
 		const matchIndex = sites.findIndex(
 			(site, index) => !used.has(index) && samePoint(site.coords, topSite),
 		);
@@ -273,13 +273,13 @@ function buildPins(
 			pins.push({
 				lon: topSite.lon,
 				lat: topSite.lat,
-				label: `#${topSite.rank} · ${site.letter}`,
+				label: `#${index + 1} · ${site.letter}`,
 			});
 		} else {
 			pins.push({
 				lon: topSite.lon,
 				lat: topSite.lat,
-				label: `#${topSite.rank}`,
+				label: `#${index + 1}`,
 			});
 		}
 	}

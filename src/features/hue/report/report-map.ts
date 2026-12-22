@@ -418,9 +418,9 @@ export function buildReportMap(
 	const insetWidth = box.width >= 360 ? Math.min(150, box.width * 0.32) : 0;
 	const mainBox = {
 		x: box.x,
-		y: box.y,
-		width: Math.max(40, box.width - legendWidth - insetWidth),
-		height: Math.max(40, box.height - 54),
+		y: box.y + 32,
+		width: box.width - legendWidth - 36,
+		height: box.height - 62,
 	};
 	const bounds = reportMapBounds(
 		pins.map((pin) => ({ ...pin, radiusKm: safeRadius })),
@@ -498,7 +498,7 @@ export function buildReportMap(
 	if (insetRequested) {
 		const insetBox = {
 			x: box.x + box.width - insetWidth,
-			y: mainBox.y + (mainBox.height - insetWidth * 0.8) / 2,
+			y: mainBox.y + 4,
 			width: insetWidth,
 			height: insetWidth * 0.8,
 		};

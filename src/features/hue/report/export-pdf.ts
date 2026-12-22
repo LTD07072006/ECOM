@@ -7,15 +7,14 @@
  * caller; this module only measures, lays out and draws it, never re-runs the
  * scoring engine or reads the DOM.
  */
-import type { PDFPage, PDFDocument as PdfDocumentType, RGB } from "pdf-lib";
+import type { PDFDocument as PdfDocumentType, RGB } from "pdf-lib";
 import type { CompareSiteAnalysis } from "../compare-analysis";
-import { toUtm48N } from "../coordinates";
+
 import type { ReportSnapshot } from "./compare-snapshot";
 import { REPORT_COPY, type ReportCopy } from "./pdf-copy";
 import {
 	A4_PAGE,
 	PdfLayout,
-	type ReportFonts,
 	type ReportPalette,
 	truncateText,
 	wrapText,
@@ -175,12 +174,7 @@ function rejectedReasonLabel(key: string, locale: "vi" | "en"): string {
 
 function sortedTopSites(snapshot: ReportSnapshot) {
 	const sites = snapshot.top?.sites ?? [];
-	return [...sites]
-		.sort(
-			(left, right) =>
-				left.rank - right.rank || left.id.localeCompare(right.id),
-		)
-		.slice(0, 5);
+	return [...sites].sort((left, right) => left.rank - right.rank).slice(0, 5);
 }
 
 function scopeLabel(snapshot: ReportSnapshot, copy: ReportCopy): string {
@@ -457,321 +451,29 @@ function drawSummary(
 	);
 }
 
-type FallbackPin = {
-	lon: number;
-	lat: number;
-	label: string;
-	color: RGB;
-};
-
-function niceScaleMeters(scale: number, maxWidth: number): number {
-	const candidates = [
-		10, 20, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000, 10000,
-	];
-	let chosen = candidates[0];
-	let chosenWidth = 0;
-	for (const meters of candidates) {
-		const width = meters * scale;
-		if (width <= maxWidth) {
-			chosen = meters;
-			chosenWidth = width;
-		}
-	}
-	if (chosenWidth < 24) return candidates[candidates.length - 1];
-	return chosen;
-}
-
-/**
- * Vector fallback when the shared map builder could not produce a map: same
- * UTM 48N projection, radius circles, scale bar, north arrow and source
- * credit, labelled "Sơ đồ vị trí" rather than a basemap.
- */
-function drawFallbackSchematic(
-	page: PDFPage,
-	fonts: ReportFonts,
-	palette: ReportPalette,
-	box: { x: number; y: number; width: number; height: number },
-	snapshot: ReportSnapshot,
-	copy: ReportCopy,
-	locale: "vi" | "en",
-): void {
-	page.drawRectangle({
-		x: box.x,
-		y: box.y,
-		width: box.width,
-		height: box.height,
-		color: palette.white,
-		borderColor: palette.line,
-		borderWidth: 0.8,
-	});
-	const titleHeight = 18;
-	const creditHeight = 16;
-	const frame = {
-		x: box.x + 10,
-		y: box.y + creditHeight + 4,
-		width: box.width - 20,
-		height: box.height - titleHeight - creditHeight - 8,
-	};
-	page.drawRectangle({
-		x: frame.x,
-		y: frame.y,
-		width: frame.width,
-		height: frame.height,
-		color: palette.soft,
-		borderColor: palette.line,
-		borderWidth: 0.5,
-	});
-	page.drawText(copy.schematicTitle, {
-		x: box.x + 10,
-		y: box.y + box.height - 13,
-		size: 9,
-		font: fonts.bold,
-		color: palette.tealDark,
-	});
-	const credit = truncateText(copy.mapSource, box.width - 20, (value) =>
-		fonts.regular.widthOfTextAtSize(value, 6.5),
-	);
-	page.drawText(credit, {
-		x: box.x + 10,
-		y: box.y + 6,
-		size: 6.5,
-		font: fonts.regular,
-		color: palette.muted,
-	});
-
-	const topSites = sortedTopSites(snapshot);
-	const analysisSites = snapshot.analysis.sites.slice(0, 3);
-	const colors = siteColors(palette);
-	const pins: FallbackPin[] = [];
-	for (const site of topSites) {
-		pins.push({
-			lon: site.lon,
-			lat: site.lat,
-			label: `#${site.rank}`,
-			color: palette.muted,
-		});
-	}
-	analysisSites.forEach((site, index) => {
-		pins.push({
-			lon: site.coords.lon,
-			lat: site.coords.lat,
-			label: site.letter,
-			color: colors[index % colors.length] ?? palette.teal,
-		});
-	});
-
-	type Projected = FallbackPin & { easting: number; northing: number };
-	const projected: Projected[] = [];
-	for (const pin of pins) {
-		const utm = toUtm48N(pin.lon, pin.lat);
-		if (!utm) continue;
-		projected.push({ ...pin, easting: utm.easting, northing: utm.northing });
-	}
-	if (projected.length === 0) {
-		page.drawText(copy.noData, {
-			x: frame.x + frame.width / 2 - 24,
-			y: frame.y + frame.height / 2,
-			size: 9,
-			font: fonts.regular,
-			color: palette.muted,
-		});
-		return;
-	}
-
-	const radiusKm = Number.isFinite(snapshot.analysis.radiusKm)
-		? snapshot.analysis.radiusKm
-		: (snapshot.top?.radiusKm ?? 0);
-	const radiusMeters =
-		Number.isFinite(radiusKm) && radiusKm > 0 ? radiusKm * 1000 : 0;
-	let minEasting = Number.POSITIVE_INFINITY;
-	let maxEasting = Number.NEGATIVE_INFINITY;
-	let minNorthing = Number.POSITIVE_INFINITY;
-	let maxNorthing = Number.NEGATIVE_INFINITY;
-	for (const pin of projected) {
-		minEasting = Math.min(minEasting, pin.easting - radiusMeters);
-		maxEasting = Math.max(maxEasting, pin.easting + radiusMeters);
-		minNorthing = Math.min(minNorthing, pin.northing - radiusMeters);
-		maxNorthing = Math.max(maxNorthing, pin.northing + radiusMeters);
-	}
-	let spanX = maxEasting - minEasting;
-	let spanY = maxNorthing - minNorthing;
-	if (!(spanX > 0)) {
-		minEasting -= 100;
-		maxEasting += 100;
-		spanX = 200;
-	}
-	if (!(spanY > 0)) {
-		minNorthing -= 100;
-		maxNorthing += 100;
-		spanY = 200;
-	}
-	const pad = 22;
-	const availW = Math.max(40, frame.width - pad * 2);
-	const availH = Math.max(40, frame.height - pad * 2);
-	const scale = Math.min(availW / spanX, availH / spanY);
-	const centerE = (minEasting + maxEasting) / 2;
-	const centerN = (minNorthing + maxNorthing) / 2;
-	const toX = (easting: number) =>
-		frame.x + frame.width / 2 + (easting - centerE) * scale;
-	const toY = (northing: number) =>
-		frame.y + frame.height / 2 + (northing - centerN) * scale;
-
-	if (radiusMeters > 0) {
-		for (const pin of projected) {
-			page.drawCircle({
-				x: toX(pin.easting),
-				y: toY(pin.northing),
-				size: radiusMeters * scale,
-				borderColor: palette.teal,
-				borderWidth: 0.6,
-				borderOpacity: 0.55,
-			});
-		}
-	}
-	for (const pin of projected) {
-		const px = toX(pin.easting);
-		const py = toY(pin.northing);
-		page.drawCircle({
-			x: px,
-			y: py,
-			size: pin.label.length > 1 ? 3.1 : 3.6,
-			color: pin.color,
-			borderColor: palette.white,
-			borderWidth: 0.8,
-		});
-		const labelWidth = fonts.bold.widthOfTextAtSize(pin.label, 8);
-		let lx = px + 5;
-		if (lx + labelWidth > frame.x + frame.width - 2) {
-			lx = px - 5 - labelWidth;
-		}
-		let ly = py - 3;
-		ly = Math.min(Math.max(ly, frame.y + 4), frame.y + frame.height - 11);
-		page.drawText(pin.label, {
-			x: Math.max(frame.x + 2, lx),
-			y: ly,
-			size: 8,
-			font: fonts.bold,
-			color: pin.color,
-		});
-	}
-
-	// Legend for the default marker.
-	page.drawCircle({
-		x: frame.x + 12,
-		y: frame.y + frame.height - 10,
-		size: 2.6,
-		color: palette.teal,
-	});
-	page.drawText(copy.mapLegend, {
-		x: frame.x + 18,
-		y: frame.y + frame.height - 13,
-		size: 7,
-		font: fonts.regular,
-		color: palette.muted,
-	});
-
-	// North arrow.
-	const northX = frame.x + frame.width - 14;
-	const northY = frame.y + frame.height - 12;
-	page.drawLine({
-		start: { x: northX, y: northY },
-		end: { x: northX, y: northY + 12 },
-		thickness: 0.8,
-		color: palette.ink,
-	});
-	page.drawLine({
-		start: { x: northX, y: northY + 12 },
-		end: { x: northX - 3, y: northY + 6 },
-		thickness: 0.8,
-		color: palette.ink,
-	});
-	page.drawLine({
-		start: { x: northX, y: northY + 12 },
-		end: { x: northX + 3, y: northY + 6 },
-		thickness: 0.8,
-		color: palette.ink,
-	});
-	page.drawText(copy.north, {
-		x: northX - 2.5,
-		y: northY + 15,
-		size: 7.5,
-		font: fonts.bold,
-		color: palette.ink,
-	});
-
-	// Scale bar computed from the UTM projection scale.
-	const meters = niceScaleMeters(scale, Math.min(96, frame.width * 0.3));
-	const barWidth = meters * scale;
-	const barX = frame.x + 10;
-	const barY = frame.y + 10;
-	page.drawLine({
-		start: { x: barX, y: barY },
-		end: { x: barX + barWidth, y: barY },
-		thickness: 1,
-		color: palette.ink,
-	});
-	page.drawLine({
-		start: { x: barX, y: barY - 3 },
-		end: { x: barX, y: barY + 3 },
-		thickness: 1,
-		color: palette.ink,
-	});
-	page.drawLine({
-		start: { x: barX + barWidth, y: barY - 3 },
-		end: { x: barX + barWidth, y: barY + 3 },
-		thickness: 1,
-		color: palette.ink,
-	});
-	const scaleLabel =
-		meters >= 1000
-			? `${fmtNumber(locale, meters / 1000, 1)} km`
-			: `${fmtInteger(locale, meters)} m`;
-	page.drawText(scaleLabel, {
-		x: barX,
-		y: barY - 10,
-		size: 7,
-		font: fonts.regular,
-		color: palette.muted,
-	});
-}
-
 async function drawMapSection(
 	layout: PdfLayout,
 	snapshot: ReportSnapshot,
 	copy: ReportCopy,
 ): Promise<void> {
-	const hasMarkers =
-		snapshot.analysis.sites.length > 0 || (snapshot.top?.sites.length ?? 0) > 0;
-	if (!snapshot.map && !hasMarkers) return;
+	if (!snapshot.map) return;
 	const mapHeight = 300;
 	layout.ensure(24 + mapHeight + 12);
-	layout.heading(snapshot.map ? copy.mapTitle : copy.schematicTitle, 2);
+	layout.heading(copy.mapTitle, 2);
 	const box = {
 		x: layout.left,
 		y: layout.cursorY - mapHeight,
 		width: 510,
 		height: mapHeight,
 	};
-	if (snapshot.map) {
-		const { drawReportMap } = await import("./draw-report-map");
-		drawReportMap(
-			layout.page,
-			layout.fonts.regular,
-			snapshot.map,
-			box,
-			snapshot.locale,
-		);
-	} else {
-		drawFallbackSchematic(
-			layout.page,
-			layout.fonts,
-			layout.palette,
-			box,
-			snapshot,
-			copy,
-			snapshot.locale,
-		);
-	}
+	const { drawReportMap } = await import("./draw-report-map");
+	drawReportMap(
+		layout.page,
+		layout.fonts.regular,
+		snapshot.map,
+		box,
+		snapshot.locale,
+	);
 	layout.cursorY = box.y - 10;
 }
 
@@ -874,7 +576,7 @@ function drawRecommendations(
 			typeof currentScore === "number" &&
 			Math.abs(prevScore - currentScore) <= 1e-6;
 		if (previous.rank === current.rank || tiedByScore) {
-			for (const rank of [previous.rank, current.rank]) {
+			for (const rank of [index, index + 1]) {
 				const label = `#${rank}`;
 				if (!tiedRanks.includes(label)) tiedRanks.push(label);
 			}
@@ -896,7 +598,7 @@ function drawRecommendations(
 		copy.colCaveat,
 	];
 	const widths = [38, 110, 75, 100, 50, 137];
-	const rows = sites.map((site) => {
+	const rows = sites.map((site, index) => {
 		const result = site.result;
 		const coords =
 			Number.isFinite(site.lon) && Number.isFinite(site.lat)
@@ -908,7 +610,7 @@ function drawRecommendations(
 				? `${fmtNumber(locale, scoreRaw, 1)}/100`
 				: "—";
 		return [
-			`#${site.rank}`,
+			`#${index + 1}`,
 			site.name || "—",
 			site.wardName || site.wardCode || "—",
 			coords,
@@ -1543,7 +1245,7 @@ function drawPageFurniture(
 			});
 			const headerTitle = truncateText(
 				snapshot.title || copy.brand,
-				layout.contentWidth - 50,
+				layout.contentWidth - 140,
 				(value) => fonts.regular.widthOfTextAtSize(value, 8),
 			);
 			page.drawText(headerTitle, {

@@ -168,14 +168,14 @@ export function TopSitesMap({
 						</button>
 						{selected ? (
 							<span className="study-top-map-active">
-								{selected.rank}. {selected.name} ·{" "}
+								{sites.indexOf(selected) + 1}. {selected.name} ·{" "}
 								{selected.wardName || selected.wardCode}
 							</span>
 						) : null}
 					</div>
 					<svg
 						className="study-top-map-canvas"
-						viewBox={`0 0 ${width} ${height}`}
+						viewBox={`${frame.x - 10} ${height - frame.y - frame.height - 10} ${frame.width + 20} ${frame.height + 20}`}
 						role="img"
 						aria-labelledby={titleId}
 						preserveAspectRatio="xMidYMid meet"
@@ -228,9 +228,9 @@ export function TopSitesMap({
 									className={`study-top-map-pin ${active ? "is-active" : ""}`}
 									data-site-id={site.id}
 									role="button"
-									aria-label={`${text.pin} ${site.rank}: ${site.name}`}
+									aria-label={`${text.pin} ${sites.indexOf(site) + 1}: ${site.name}`}
 									aria-pressed={active}
-									tabIndex={active || (!activeId && site.rank === 1) ? 0 : -1}
+									tabIndex={active || (!activeId && site === sites[0]) ? 0 : -1}
 									onClick={() => onSelect(site.id)}
 									onKeyDown={(event) => {
 										if (event.key === "Enter" || event.key === " ") {
@@ -256,7 +256,7 @@ export function TopSitesMap({
 										y={toSvg(0, py) - 6}
 										className="study-top-map-label"
 									>
-										{site.rank}
+										{sites.indexOf(site) + 1}
 									</text>
 								</g>
 							);
@@ -273,19 +273,23 @@ export function TopSitesMap({
 							return (
 								<li
 									key={site.id}
-									data-testid={`top-row-${site.rank}`}
+									data-testid={`top-map-row-${site.id}`}
 									data-active={active}
 								>
 									<button
 										type="button"
 										className="study-top-map-row"
 										aria-pressed={active}
-										aria-label={`${text.pin} ${site.rank}: ${site.name}`}
-										tabIndex={active || (!activeId && site.rank === 1) ? 0 : -1}
+										aria-label={`${text.pin} ${sites.indexOf(site) + 1}: ${site.name}`}
+										tabIndex={
+											active || (!activeId && site === sites[0]) ? 0 : -1
+										}
 										onClick={() => onSelect(site.id)}
 										onDoubleClick={() => setZoomedId(site.id)}
 									>
-										<span className="study-top-map-rank">{site.rank}</span>
+										<span className="study-top-map-rank">
+											{sites.indexOf(site) + 1}
+										</span>
 										<span className="study-top-map-name">{site.name}</span>
 										<span className="study-top-map-ward">
 											{site.wardName || site.wardCode}
@@ -298,7 +302,7 @@ export function TopSitesMap({
 									</button>
 									<button
 										type="button"
-										data-testid={`top-select-${site.rank}`}
+										data-testid={`top-map-zoom-${site.id}`}
 										className="study-top-map-zoom"
 										aria-pressed={zoomedId === site.id}
 										onClick={() => {

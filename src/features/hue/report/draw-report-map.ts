@@ -49,7 +49,7 @@ function inkColor(color: readonly [number, number, number]) {
 
 const ink = {
 	ward: [0.32, 0.39, 0.45] as const,
-	road: [0.64, 0.38, 0.15] as const,
+	road: [0.73, 0.78, 0.78] as const,
 	pin: [0.09, 0.29, 0.41] as const,
 	ring: [0.13, 0.55, 0.5] as const,
 	frame: [0.72, 0.78, 0.82] as const,
@@ -120,7 +120,8 @@ function drawPin(
 	font: PDFFont,
 	frame: ReportMapFrame,
 	pin: ReportMap["pins"][number],
-	dotRadius = 1.8,
+	occupied: { x: number; y: number; width: number }[],
+	dotRadius = 3.6,
 ): void {
 	const [x, y] = projectToFrame(frame, pin.x, pin.y);
 	if (
@@ -143,10 +144,31 @@ function drawPin(
 		popGraphicsState(),
 	);
 	const label = pin.letter ? `${pin.letter} · ${pin.label}` : pin.label;
-	const size = 5.5;
+	const size = 9;
 	const width = font.widthOfTextAtSize(label, size);
 	const bx = Math.min(Math.max(x + 3, frame.x), frame.x + frame.width - width);
-	const by = Math.min(Math.max(y + 3, frame.y), frame.y + frame.height - size);
+	const by =
+		[4, -13, 18, -27, 32, -41]
+			.map((dy) => y + dy)
+			.find(
+				(cy) =>
+					cy >= frame.y + 2 &&
+					cy + size <= frame.y + frame.height &&
+					!occupied.some(
+						(other) =>
+							Math.abs(other.y - cy) < size + 4 &&
+							other.x < bx + width + 2 &&
+							bx < other.x + other.width + 2,
+					),
+			) ?? y + 4;
+	occupied.push({ x: bx, y: by, width });
+	page.drawRectangle({
+		x: bx - 1,
+		y: by - 2,
+		width: width + 2,
+		height: size + 3,
+		color: inkColor([1, 1, 1]),
+	});
 	page.drawText(label, {
 		x: bx,
 		y: by,
@@ -258,7 +280,7 @@ export function drawReportMap(
 	const frame = shifted.main;
 	const title = shifted.title[locale];
 	const small = 6;
-	const tiny = 5;
+	const tiny = 8;
 	const pad = 3;
 
 	page.drawText(title, {
@@ -273,9 +295,10 @@ export function drawReportMap(
 	strokeLines(page, frame, shifted.roads, ink.road, 0.35);
 	drawFrameEdge(page, frame);
 
+	const occupied: { x: number; y: number; width: number }[] = [];
 	for (const pin of shifted.pins) {
 		drawRing(page, frame, pin.ring, pin.radiusKm * 1000 * frame.scale);
-		drawPin(page, font, frame, pin);
+		drawPin(page, font, frame, pin, occupied);
 	}
 
 	// North arrow, top-right of the field.
@@ -300,7 +323,7 @@ export function drawReportMap(
 	// Legend column, right of the field frame, top-aligned.
 	const legendX = frame.x + frame.width + 6;
 	let legendY = frame.y + frame.height - 10;
-	const swatchSize = 5;
+	const swatchSize = 8;
 	for (const entry of map.legend) {
 		const swatchColor =
 			entry.swatch === "road"
@@ -318,7 +341,15 @@ export function drawReportMap(
 			borderColor: inkColor(swatchColor),
 			borderWidth: 0.6,
 		});
-		const label = entry.label;
+		const label =
+			locale === "vi"
+				? entry.label
+				: ({
+						pin: "Survey landmarks",
+						ring: "Survey radius",
+						ward: "Ward boundaries",
+						road: "Roads and lanes",
+					}[entry.swatch] ?? entry.label);
 		const maxWidth = box.x + box.width - legendX - swatchSize - 3;
 		const fitted =
 			font.widthOfTextAtSize(label, tiny) > maxWidth
@@ -379,53 +410,13 @@ export function drawReportMap(
 	const credit = shifted.credits[locale];
 	const creditWidth = box.width - 2 * pad;
 	const bottomBandY = box.y + 6;
-	const tableLineHeight = tiny + 1.5;
-	const tableHeight = Math.min(shifted.coordinates.length, 5) * tableLineHeight;
-	const creditSize = 4.5;
-	const maxCreditLines = Math.max(
-		1,
-		Math.floor((frame.y - 24 - tableHeight) / (creditSize + 1.5)),
-	);
-	const words = credit.split(" ");
-	const creditLines: string[] = [];
-	let current = "";
-	for (const word of words) {
-		const next = current ? `${current} ${word}` : word;
-		if (font.widthOfTextAtSize(next, creditSize) > creditWidth && current) {
-			creditLines.push(current);
-			current = word;
-		} else current = next;
-	}
-	if (current) creditLines.push(current);
-	const clippedCreditLines = creditLines.slice(0, maxCreditLines);
-	let creditY = bottomBandY + tableHeight + 3;
-	for (const line of clippedCreditLines) {
-		page.drawText(line, {
-			x: box.x + pad,
-			y: creditY,
-			size: creditSize,
-			font,
-			color: inkColor(ink.muted),
-		});
-		creditY -= creditSize + 1.5;
-	}
-
-	// WGS84 table, right under the attribution.
-	if (shifted.coordinates.length) {
-		let rowY = bottomBandY + tableHeight - tableLineHeight + 3;
-		for (const row of shifted.coordinates.slice(0, 5)) {
-			const text = `${row.label}  ${row.text}`;
-			page.drawText(text, {
-				x: box.x + pad,
-				y: rowY,
-				size: tiny,
-				font,
-				color: inkColor(ink.text),
-			});
-			rowY -= tiny + 1.5;
-		}
-	}
-
+	page.drawText(credit, {
+		x: box.x + pad,
+		y: bottomBandY,
+		size: Math.min(8, creditWidth / font.widthOfTextAtSize(credit, 1)),
+		font,
+		color: inkColor(ink.muted),
+	});
 	for (const note of shifted.notes) {
 		page.drawText(note[locale], {
 			x: box.x + pad,
