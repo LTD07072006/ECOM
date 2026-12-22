@@ -37,6 +37,8 @@ function renderMap(locale: "vi" | "en") {
 			onSelect: () => {},
 			frame: { sights: openingSights, all: false },
 			onlineBasemap: false,
+			sourceMenuOpen: false,
+			onSourceMenuOpenChange: () => {},
 		}),
 	);
 }

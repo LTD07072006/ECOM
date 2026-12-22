@@ -18,6 +18,8 @@ export type HueAiDrawerProps = {
 	onlineBasemap?: boolean;
 	wardScopeMeta?: ResolvedHueAiWardScope;
 	onWardScopeModeChange?: (mode: HueAiWardScopeMode) => void;
+	/** The map is scrolled past; the header trigger stays, this button steps aside. */
+	launcherHidden?: boolean;
 };
 
 const drawerCopy: Record<
@@ -53,6 +55,7 @@ export function HueAiDrawer({
 	onlineBasemap = false,
 	wardScopeMeta,
 	onWardScopeModeChange,
+	launcherHidden = false,
 }: HueAiDrawerProps) {
 	const resolvedLocale: Locale = locale === "en" ? "en" : "vi";
 	const text = drawerCopy[resolvedLocale];
@@ -124,7 +127,7 @@ export function HueAiDrawer({
 				aria-label={text.openAria}
 				aria-expanded={open}
 				aria-controls="hue-ai-drawer"
-				hidden={open}
+				hidden={open || launcherHidden}
 				onClick={openDrawer}
 			>
 				<svg

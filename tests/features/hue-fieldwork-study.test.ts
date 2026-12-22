@@ -23,6 +23,7 @@ import {
 	addFieldStop,
 	areFallbackSitesInPlan,
 	buildFieldworkHandoffHref,
+	canRouteStop,
 	canStop,
 	clearFieldworkHandoff,
 	customStopId,
@@ -31,6 +32,7 @@ import {
 	fieldPlanSummary,
 	fieldRouteBody,
 	fieldRouteOffline,
+	fieldWardLabel,
 	frontageLimitMetres,
 	mergeCompareHandoffStops,
 	missingFieldTasks,
@@ -395,6 +397,27 @@ describe("fieldwork plan", () => {
 });
 
 describe("fieldwork consent gate and route realism", () => {
+	test("published, labelled and unnamed pins can all be measured locally within Huế", () => {
+		const coordinates = { lon: 107.5616013, lat: 16.4539007 };
+		for (const stop of [
+			{
+				id: "node/13764151602",
+				name: "Cà phê Chân Cầu",
+				isCustom: false,
+				coordinates,
+			},
+			{ id: "custom:b", name: "Điểm khảo sát", isCustom: true, coordinates },
+			{ id: "custom:c", name: "", isCustom: true, coordinates },
+		]) {
+			expect(canRouteStop(stop)).toBe(true);
+			expect(
+				canRouteStop({ ...stop, coordinates: { lon: NaN, lat: 16.45 } }),
+			).toBe(false);
+			expect(canRouteStop({ ...stop, coordinates: { lon: 0, lat: 0 } })).toBe(
+				false,
+			);
+		}
+	});
 	const destination = {
 		id: "node/1",
 		coordinates: { lon: 107.58005, lat: 16.47005 },
@@ -540,6 +563,44 @@ describe("fieldwork summary", () => {
 		expect(
 			fieldPlanSummary([], { bridge: null, spanKm: null, route: null }, "vi"),
 		).toBe("");
+	});
+
+	test("prints one ward prefix, never a doubled one", () => {
+		const stops: FieldStop[] = [
+			{
+				dataset: "custom",
+				id: customStopId("C", { lon: 107.58005, lat: 16.47005 }),
+				access: false,
+				parking: false,
+				delivery: "",
+				rent: "",
+				frontage: null,
+				footfall: { morning: null, midday: null, evening: null },
+				notes: "",
+				mapAttributes: {
+					source: "map",
+					slot: "C",
+					poiId: null,
+					name: "Ghim C",
+					coordinates: { lon: 107.58005, lat: 16.47005 },
+					ward: "19789",
+					wardName: "Phường Thuận Hóa",
+				},
+			},
+		];
+		const { rows } = resolveFieldPlan(data, stops);
+		expect(rows[0]?.wardName).toBe("Phường Thuận Hóa");
+		const options = { bridge: null, spanKm: null, route: null };
+		const vi = fieldPlanSummary(rows, options, "vi");
+		expect(vi).toContain("Phường Thuận Hóa");
+		expect(vi).not.toContain("phường Phường");
+		const en = fieldPlanSummary(rows, options, "en");
+		expect(en).toContain("Phường Thuận Hóa");
+		expect(en).not.toContain("ward Phường");
+		// A bare name still gets the generic tag, once.
+		expect(fieldWardLabel("Thuận Hóa", "vi")).toBe("phường Thuận Hóa");
+		expect(fieldWardLabel("Thuận Hóa", "en")).toBe("ward Thuận Hóa");
+		expect(fieldWardLabel("xã Hương Thủy", "vi")).toBe("xã Hương Thủy");
 	});
 
 	test("carries no link and no photo data into the copied record", () => {
@@ -701,7 +762,10 @@ describe("P1.4 · Compare → Fieldwork handoff & custom/nudged stops", () => {
 		expect(href).toContain("industry=cafe");
 		expect(href).toContain("radius=0.5");
 		expect(href).toContain("ward=19789");
-		expect(href).toContain("survey=");
+		expect(href).not.toContain("%25");
+		expect(new URL(href, "http://localhost").searchParams.get("survey")).toBe(
+			"107.5616013,16.4539007;107.5983449,16.4695754;107.58005,16.47005",
+		);
 
 		for (const forbidden of [
 			"rent",
@@ -719,6 +783,48 @@ describe("P1.4 · Compare → Fieldwork handoff & custom/nudged stops", () => {
 		]) {
 			expect(href).not.toContain(forbidden);
 		}
+	});
+
+	test("buildFieldworkHandoffHref keeps A;B;C slot order, dedups coords, and skips invalid points", () => {
+		const href = buildFieldworkHandoffHref({
+			sites: [
+				{
+					slot: "C",
+					coordinates: { lon: 107.58005, lat: 16.47005 },
+				},
+				{
+					slot: "A",
+					coordinates: { lon: 107.5616013, lat: 16.4539007 },
+				},
+				{
+					slot: "B",
+					coordinates: { lon: 107.5616013, lat: 16.4539007 },
+				},
+			],
+			industry: "cafe",
+			radiusKm: 0.5,
+		});
+		expect(new URL(href, "http://localhost").searchParams.get("survey")).toBe(
+			"107.5616013,16.4539007;107.58005,16.47005",
+		);
+
+		const invalidHref = buildFieldworkHandoffHref({
+			sites: [
+				{
+					slot: "A",
+					coordinates: { lon: 107.5616013, lat: 16.4539007 },
+				},
+				{
+					slot: "B",
+					coordinates: { lon: Number.NaN, lat: 16.4695754 },
+				},
+			],
+			industry: "cafe",
+			radiusKm: 0.5,
+		});
+		expect(
+			new URL(invalidHref, "http://localhost").searchParams.get("survey"),
+		).toBe("107.5616013,16.4539007");
 	});
 
 	test("saveFieldworkHandoff / readFieldworkHandoff round-trips A/B/C sites and strips private finance keys", () => {

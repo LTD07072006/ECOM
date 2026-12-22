@@ -69,12 +69,12 @@ import {
 	type WalkingIsochroneMinutes,
 } from "../compare-isochrone";
 import {
+	competitorSampleMinimum,
 	type Industry,
 	industries,
 	industryLabel,
 	matchesIndustry,
 } from "../competition";
-import { formatDdHemisphere } from "../coordinates";
 import {
 	type ComparePaneCamera,
 	formatMeasureArea,
@@ -114,6 +114,7 @@ import {
 	type DemandSubWeights,
 } from "../site-demand-sensitivity";
 import { precomputedSamples, SITE_REFERENCE_COVERAGE } from "../site-index";
+import type { TopRun } from "../site-ranking";
 import {
 	compareSiteRadii,
 	defaultSiteWeights,
@@ -127,15 +128,20 @@ import {
 import { sensitivityLabel, sensitivityWeights } from "../site-sensitivity";
 import type { WemapMap } from "../wemap-map";
 import "./compare.css";
+import { ExportPdf } from "../report/ExportPdf";
 import {
-	buildFieldworkHandoffHref,
+	compareFieldworkAction,
 	customStopId,
 	defaultSiteChecklist,
-	saveFieldworkHandoff,
 } from "./fieldwork-plan";
-import { placeDetail } from "./point-readout";
+import { formatPointDDCompact, placeDetail } from "./point-readout";
 import { StudyPointReadout } from "./StudyPointReadout";
 import { demoCenters, type StudyProps } from "./study";
+import { TopSitesPanel } from "./TopSitesPanel";
+
+function siteHeading(site: CompareAnalysis["sites"][number]) {
+	return `${site.letter} · ${site.name} · ${formatPointDDCompact(site.coords)}`;
+}
 
 const letters: readonly SiteLetter[] = ["A", "B", "C"];
 const maxSites = 3;
@@ -262,6 +268,10 @@ const copy = {
 		verdictTryReversalBtn: "Thử cấu hình đảo hạng",
 		verdictFieldworkBtn: "Chuyển sang Thực địa",
 		verdictLoadRoadsBtn: "Tải lớp đường",
+		thinSampleTitle: "Cảnh báo mẫu mỏng:",
+		thinSampleSites:
+			"{sites} — dưới {min} điểm cùng ngành trong vòng, chưa đủ để kết luận cạnh tranh thấp.",
+		thinSampleHint: "Cần kiểm tra thêm đối thủ tại chỗ trước khi chốt.",
 		verdictNextSlotAdd: "Ghim tiếp theo sẽ thêm điểm {slot}.",
 		verdictNextSlotReplaceC:
 			"Đã đủ 3 điểm A/B/C — ghim mới sẽ thay điểm C (có thể hoàn tác).",
@@ -362,7 +372,7 @@ const copy = {
 		walkingMinutesLabel: "Thời gian đi bộ",
 		walkingMinuteOption: "{min} phút",
 		walkingUnconfiguredNote:
-			"Vùng đi bộ 5/10/15 phút chưa khả dụng (chưa cấu hình dịch vụ định tuyến Valhalla trên máy chủ). Chế độ bán kính vẫn hoạt động đầy đủ; không vẽ vòng tròn thay thế.",
+			"Khách hàng chỉ ước tính khoảng cách cục bộ. Mặt bằng cần Valhalla để tính vùng đi bộ theo mạng đường. Bạn vẫn có thể so sánh theo bán kính; không vẽ vòng tròn thay thế.",
 		walkingSectionTitle: "Vùng đi bộ theo mạng đường (5 / 10 / 15 phút)",
 		walkingLoading: "Đang tải vùng đi bộ {min} phút từ Valhalla…",
 		walkingArea: "Diện tích vùng đi bộ",
@@ -450,7 +460,7 @@ const copy = {
 		sameCategoryRow: "Điểm cùng loại trong vòng",
 		broadGroupRow: "Nhóm rộng tham khảo ({group})",
 		density: "Điểm ghi nhận mỗi km²",
-		poiSample: "POI trong vòng (mọi nhóm)",
+		poiSample: "POI mọi nhóm",
 		companySample: "Cơ sở kinh doanh mẫu trong vòng",
 		companyReview: "Cơ sở cần duyệt",
 		supportEducation: "Trường học",
@@ -721,6 +731,10 @@ const copy = {
 		verdictTryReversalBtn: "Try rank-reversal setup",
 		verdictFieldworkBtn: "Send to Fieldwork",
 		verdictLoadRoadsBtn: "Load road layer",
+		thinSampleTitle: "Thin-sample warning:",
+		thinSampleSites:
+			"{sites} — fewer than {min} same-industry points inside the circle, not enough to call competition low.",
+		thinSampleHint: "Verify competitors on site before deciding.",
 		verdictNextSlotAdd: "Next pin will fill site {slot}.",
 		verdictNextSlotReplaceC:
 			"Three sites (A/B/C) active — adding a pin replaces site C (undo available).",
@@ -821,7 +835,7 @@ const copy = {
 		walkingMinutesLabel: "Walking time",
 		walkingMinuteOption: "{min} min",
 		walkingUnconfiguredNote:
-			"5/10/15-min walking catchment unavailable (server Valhalla routing is not configured). Radius mode remains fully active; no substitute circles are drawn.",
+			"Customers shows local distance estimates only. Site comparison requires Valhalla for street-network walking times. Radius mode remains available; no substitute circles are drawn.",
 		walkingSectionTitle: "Street-network walking catchment (5 / 10 / 15 min)",
 		walkingLoading: "Loading {min}-min walking polygon from Valhalla…",
 		walkingArea: "Walking catchment area",
@@ -909,7 +923,7 @@ const copy = {
 		sameCategoryRow: "Same-category places in the circle",
 		broadGroupRow: "Broad-group reference ({group})",
 		density: "Recorded points per km²",
-		poiSample: "POIs in the circle (all groups)",
+		poiSample: "POIs, all groups",
 		companySample: "Sample business sites in the circle",
 		companyReview: "Sites needing review",
 		supportEducation: "Schools",
@@ -1610,6 +1624,7 @@ export function Compare({
 	scope,
 	update,
 	loadRoads,
+	reportNextAction,
 	initialIsochroneAvailability,
 }: CompareProps) {
 	const text = copy[locale];
@@ -1708,6 +1723,12 @@ export function Compare({
 	const [excludedAnchors, setExcludedAnchors] = useState<
 		Record<string, boolean>
 	>({});
+	const [topOpen, setTopOpen] = useState(false);
+
+	const [topRun, setTopRun] = useState<TopRun | null>(null);
+	/** Bumped on every A/B/C replacement, so finance drafts remount empty. */
+	const [financeEpoch, setFinanceEpoch] = useState(0);
+	const [hasFinanceDraft, setHasFinanceDraft] = useState(false);
 
 	const effectiveRadiusKm = localRadiusOverride ?? scope.radiusKm;
 
@@ -2644,14 +2665,28 @@ export function Compare({
 		sourcePois,
 	]);
 
-	const fieldworkHref = useMemo(
-		() => buildFieldworkHandoffHref(fieldworkPayload),
+	const fieldworkAction = useMemo(
+		() => compareFieldworkAction(fieldworkPayload),
 		[fieldworkPayload],
 	);
+	const fieldworkHref = fieldworkAction.href;
 
 	const handleSendToFieldwork = useCallback(() => {
-		saveFieldworkHandoff(fieldworkPayload);
-	}, [fieldworkPayload]);
+		fieldworkAction.send();
+	}, [fieldworkAction]);
+
+	// The header's next button used to link the bare route, so it lost the names,
+	// checklist and preferred slot this page already knows. Report the same
+	// handoff the conclusion buttons use; it only prepares a preview, nothing is
+	// created until the reader confirms it on Fieldwork.
+	useEffect(() => {
+		if (!reportNextAction) return;
+		reportNextAction({
+			href: fieldworkHref,
+			onClick: handleSendToFieldwork,
+		});
+		return () => reportNextAction(null);
+	}, [reportNextAction, fieldworkHref, handleSendToFieldwork]);
 
 	/* -------------------------------------------------------- tab navigation */
 
@@ -2736,6 +2771,23 @@ export function Compare({
 		},
 		[],
 	);
+
+	/**
+	 * Top 5 → A/B/C in one update. `addSite` three times would overwrite C and
+	 * keep the old site's finance rows, so this replaces the centres at once,
+	 * clears the rank undo, the anchor exclusions and the finance drafts.
+	 */
+	const applyTopSelection = useCallback((picked: Coordinates[]) => {
+		if (picked.length < 2 || picked.length > maxSites) return;
+		setPreviousSiteC(null);
+		setExcludedAnchors({});
+		setFinanceSummaries(picked.map(() => null));
+		setFinanceEpoch((value) => value + 1);
+		updateRef.current({
+			centers: picked.slice(0, maxSites),
+			finance: undefined,
+		});
+	}, []);
 
 	/* ---------------------------------------------------- desktop map panes */
 
@@ -2942,6 +2994,26 @@ export function Compare({
 		);
 	};
 
+	const thinSampleWarning = analysis.verdict.hasThinSampleCaveat ? (
+		<p
+			className="study-compare-thin-sample"
+			role="status"
+			data-thin-sample-warning="true"
+		>
+			<strong>{text.thinSampleTitle}</strong>{" "}
+			{fill(text.thinSampleSites, {
+				sites: analysis.verdict.thinSampleSites
+					.map(
+						(site) =>
+							`${site.letter} (${number(site.matchedPoiCount)} ${analysis.industryLabel[locale].toLowerCase()})`,
+					)
+					.join(", "),
+				min: String(competitorSampleMinimum),
+			})}{" "}
+			{text.thinSampleHint}
+		</p>
+	) : null;
+
 	const competitorRowLabel =
 		analysis.competitorTerm === "sameCategory"
 			? text.sameCategoryRow
@@ -2973,6 +3045,8 @@ export function Compare({
 				<h2 id="compare-verdict-title" className="study-compare-verdict-title">
 					{analysis.verdict.headline[locale]}
 				</h2>
+
+				{thinSampleWarning}
 
 				<p className="hue-hint study-compare-verdict-caveat">
 					{isDemoCenterPair(sites)
@@ -3155,6 +3229,15 @@ export function Compare({
 						</button>
 						<button
 							type="button"
+							data-testid="top-open"
+							aria-controls="top-sites-panel"
+							aria-expanded={topOpen}
+							onClick={() => setTopOpen((value) => !value)}
+						>
+							{vi ? "Tìm Top 5" : "Find Top 5"}
+						</button>
+						<button
+							type="button"
 							aria-pressed={picking}
 							onClick={() => setPicking((on) => !on)}
 						>
@@ -3199,8 +3282,56 @@ export function Compare({
 				</div>
 			</section>
 
+			<TopSitesPanel
+				data={data}
+				locale={locale}
+				industry={scope.industry}
+				radiusKm={effectiveRadiusKm}
+				weights={weights}
+				scopeWards={scope.wards}
+				walking={catchmentMode === "walking"}
+				onSwitchToRadius={() => setCatchmentMode("radius")}
+				loadRoads={loadRoads}
+				onApply={applyTopSelection}
+				onLocate={(site) => {
+					setActiveTab("overview");
+					for (const camera of camerasRef.current) {
+						camera?.jumpTo({
+							center: [site.lon, site.lat],
+							zoom: camera.getZoom(),
+						});
+					}
+					if (typeof document !== "undefined") {
+						document
+							.getElementById("compare-map-stage")
+							?.scrollIntoView({ behavior: "smooth", block: "start" });
+					}
+				}}
+				currentCenters={sites}
+				hasFinance={hasFinanceDraft}
+				pdf={(openLabel) => (
+					<ExportPdf
+						openLabel={openLabel}
+						data={data}
+						analysis={analysis}
+						top={topRun}
+						locale={locale}
+						fromTop
+					/>
+				)}
+				excludedIds={siteInputs.flatMap((site) =>
+					site.anchorId ? [site.anchorId] : [],
+				)}
+				open={topOpen}
+				onOpenChange={setTopOpen}
+				onRunResult={setTopRun}
+			/>
+
 			{/* ====================== 3. MAP STAGE (DESKTOP PAIR / MOBILE SINGLE-PANE) ====================== */}
-			<section className="study-compare-stage study-compare-noprint">
+			<section
+				id="compare-map-stage"
+				className="study-compare-stage study-compare-noprint"
+			>
 				{!isMobile && sites.length >= 3 ? (
 					<div
 						className="study-compare-pair-bar"
@@ -3383,10 +3514,7 @@ export function Compare({
 									return (
 										<li key={letters[index] ?? index}>
 											<div className="study-compare-site-head">
-												<strong>
-													{letters[index]} ·{" "}
-													{formatDdHemisphere(site.lat, site.lon, 5)}
-												</strong>
+												<strong>{siteHeading(siteAnalysis)}</strong>
 												<button
 													type="button"
 													onClick={() => removeSite(index)}
@@ -4905,6 +5033,8 @@ export function Compare({
 
 				{/* -------- TAB 4: FINANCE (P1.3) & TAB 6: REPORT (always mounted for print/state) -------- */}
 				<CompareFinanceAndReport
+					key={`finance-${financeEpoch}`}
+					thinSampleWarning={thinSampleWarning}
 					ref={financeRef}
 					locale={locale}
 					data={data}
@@ -4915,10 +5045,12 @@ export function Compare({
 					pairs={pairs}
 					analysis={analysis}
 					activeTab={activeTab}
+					topRun={topRun}
 					number={number}
 					formatRadius={formatRadius}
 					fill={fill}
 					onFinanceSummaryChange={handleFinanceSummaryChange}
+					onDraftChange={setHasFinanceDraft}
 				/>
 
 				{/* -------- TAB 5: RISKS & LIMITS -------- */}
@@ -4985,6 +5117,7 @@ export function Compare({
 /* ====================================================== Finance & Print Report */
 
 function CompareFinanceAndReport({
+	thinSampleWarning,
 	locale,
 	data,
 	scope,
@@ -4994,21 +5127,28 @@ function CompareFinanceAndReport({
 	pairs,
 	analysis,
 	activeTab,
+	topRun,
+
 	ref,
 	number,
 	formatRadius,
 	fill,
 	onFinanceSummaryChange,
+	onDraftChange,
 }: Pick<StudyProps, "locale" | "data" | "scope" | "update"> & {
+	thinSampleWarning: React.ReactNode;
 	effectiveRadiusKm: number;
 	sites: Coordinates[];
 	pairs: { from: number; to: number }[];
 	analysis: CompareAnalysis;
 	activeTab: CompareTabId;
+	topRun: TopRun | null;
+
 	ref: React.Ref<{ remove: (index: number) => void }>;
 	number: (value: number | null, digits?: number) => string;
 	formatRadius: (radiusKm: number) => string;
 	fill: (template: string, values: Record<string, string>) => string;
+	onDraftChange: (filled: boolean) => void;
 	onFinanceSummaryChange: (
 		summaries: (CompareSiteFinanceSummary | null)[],
 	) => void;
@@ -5020,6 +5160,13 @@ function CompareFinanceAndReport({
 	const [drafts, setDrafts] = useState<FinanceDraft[]>(() =>
 		draftRows(scope.finance, Math.min(scope.centers.length, maxSites)),
 	);
+	useEffect(() => {
+		onDraftChange(
+			drafts.some((row) =>
+				financeFields.some((field) => Boolean(row[field]?.trim())),
+			),
+		);
+	}, [drafts, onDraftChange]);
 	const [scenarios, setScenarios] = useState(() =>
 		Array.from({ length: Math.min(scope.centers.length, maxSites) }, () => ({
 			low: "",
@@ -5737,11 +5884,20 @@ function CompareFinanceAndReport({
 							{text.print}
 						</button>
 					</div>
+					<div data-testid="pdf-report-mount">
+						<ExportPdf
+							data={data}
+							analysis={analysis}
+							top={topRun}
+							locale={locale}
+						/>
+					</div>
 					<dl className="study-compare-report-list">
 						<dt>{text.reportVerdict}</dt>
 						<dd>
 							<strong>{analysis.verdict.headline[locale]}</strong> —{" "}
 							{analysis.verdict.bullets[locale].join(" ")}
+							{thinSampleWarning}
 						</dd>
 						<dt>{text.reportDataset}</dt>
 						<dd>{analysis.dataVersion || "—"}</dd>
@@ -5756,12 +5912,7 @@ function CompareFinanceAndReport({
 						<dd>
 							{analysis.industryLabel[locale]} ·{" "}
 							{formatRadius(effectiveRadiusKm)} ·{" "}
-							{sites
-								.map(
-									(site, index) =>
-										`${letters[index]} ${formatDdHemisphere(site.lat, site.lon, 5)}`,
-								)
-								.join(" · ") || "—"}
+							{analysis.sites.map(siteHeading).join(" · ") || "—"}
 						</dd>
 						<dt>
 							{text.reportWards.replace("{count}", number(scope.wards.length))}

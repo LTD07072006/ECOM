@@ -179,6 +179,64 @@ describe("SSR safety and zero Google billing wiring on /hue/fieldwork", () => {
 		expect(html).toContain("Định vị GPS");
 	});
 
+	test("BUG-10: fresh Fieldwork selects OSM and exposes explicit Satellite/Local switches without WeMap", () => {
+		const html = renderToStaticMarkup(
+			createElement(LeafletFieldworkMap, {
+				locale: "vi",
+				data,
+				selection: null,
+				onSelect: () => {},
+				fieldPin: { lat: 16.469, lon: 107.5886 },
+				onFieldPinChange: () => {},
+				gps: { status: "idle" },
+				onGpsChange: () => {},
+				label: "Bản đồ thực địa Huế",
+			}),
+		);
+		expect(html).toContain('data-map-engine="leaflet"');
+		expect(html).toContain('data-map-basemap="osm"');
+		expect(html).not.toContain('data-map-engine="wemap"');
+		expect(html).toMatch(/<button[^>]*aria-pressed="true"[^>]*>OSM<\/button>/);
+		expect(html).toMatch(
+			/<button[^>]*aria-pressed="false"[^>]*>Vệ tinh<\/button>/,
+		);
+		expect(html).toMatch(
+			/<button[^>]*aria-pressed="false"[^>]*>Nền cục bộ<\/button>/,
+		);
+		expect(html).not.toMatch(
+			/<button[^>]*aria-pressed="true"[^>]*>WeMap<\/button>/,
+		);
+		expect(html).not.toContain("data-basemap-error");
+	});
+
+	test("BUG-10: tile failures keep the selected source, show a source error with retry, and never auto-switch providers", () => {
+		const leafletSource = readFileSync(
+			join(root, "src/features/hue/engines/LeafletFieldworkMap.tsx"),
+			"utf8",
+		);
+		const tileErrorStart = leafletSource.indexOf('layer.on("tileerror"');
+		const tileErrorEnd = leafletSource.indexOf(
+			"layer.addTo(map)",
+			tileErrorStart,
+		);
+		expect(tileErrorStart).toBeGreaterThan(-1);
+		const tileErrorHandler = leafletSource.slice(tileErrorStart, tileErrorEnd);
+		expect(tileErrorHandler).toContain('setBasemapStatus("fallback")');
+		expect(tileErrorHandler).not.toContain("setBasemap(");
+		expect(leafletSource).not.toContain('setBasemap("local")');
+		const retryStart = leafletSource.indexOf(
+			"const retryOnlineTiles = () => {",
+		);
+		const retryEnd = leafletSource.indexOf("\t};", retryStart);
+		expect(retryStart).toBeGreaterThan(-1);
+		const retryHandler = leafletSource.slice(retryStart, retryEnd);
+		expect(retryHandler).not.toContain('setBasemap("osm")');
+		expect(retryHandler).toContain("setRetryNonce");
+		expect(leafletSource).toContain("data-basemap-error");
+		expect(leafletSource).toContain("{t.sourceError}");
+		expect(leafletSource).not.toContain("đang hiển thị nền vector cục bộ");
+	});
+
 	test("Fieldwork mounts Leaflet as primary engine with nudge controls and Google Maps URL links", () => {
 		const props: StudyProps = {
 			locale: "en",

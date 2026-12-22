@@ -1,0 +1,329 @@
+/**
+ * Huế Top 5 survey sites — deterministic ranking of named POI candidates.
+ *
+ * Scoring always goes through `scoreSitesDetailed` with the same industry,
+ * radius, weights and demand mode as Mặt bằng; this module never recomputes
+ * percentiles or adjusts the formula. Candidate filtering lives in
+ * `site-candidates.ts`; results are batched and cancellable.
+ */
+import type { Industry } from "./competition";
+import type { Data } from "./model";
+import { distanceKm } from "./points";
+import {
+	buildSiteCandidates,
+	SITE_CANDIDATE_RULES,
+	type SiteCandidate,
+} from "./site-candidates";
+import {
+	defaultDemandMode,
+	type EnrichedSiteResult,
+	type Pillars,
+	SITE_FORMULA_VERSION,
+	type SitePin,
+	scoreSitesDetailed,
+} from "./site-score";
+
+export const TOP_SITE_LIMIT = 5;
+/** Same tie band as `buildCompareAnalysis` (`DEFAULT_TIE_EPSILON`). */
+export const TOP_TIE_EPSILON = 1e-6;
+const TOP_BATCH_SIZE = 32;
+
+export type TopSite = {
+	id: string;
+	source: string;
+	name: string;
+	lon: number;
+	lat: number;
+	wardCode: string;
+	wardName: string;
+	rank: number;
+	result: EnrichedSiteResult;
+};
+
+export type TopRun = {
+	key: string;
+	dataVersion: string;
+	formulaVersion: string;
+	industry: Industry;
+	radiusKm: number;
+	weights: Pillars;
+	wardCode: string;
+	wardName: string;
+	examined: number;
+	valid: number;
+	scored: number;
+	eligible: number;
+	skipped: number;
+	minDistanceM: number;
+	rejected: Record<string, number>;
+	sites: TopSite[];
+};
+
+export type TopOptions = {
+	data: Data;
+	industry: Industry;
+	radiusKm: number;
+	weights: Pillars;
+	wardCode: string;
+	diverse: boolean;
+	excludedIds: string[];
+};
+
+function stableCompare(a: string, b: string): number {
+	return a < b ? -1 : a > b ? 1 : 0;
+}
+
+function normalizedExcluded(ids: readonly string[]): string[] {
+	const unique = new Set<string>();
+	for (const id of ids) {
+		const trimmed = id.trim();
+		if (trimmed) unique.add(trimmed);
+	}
+	return [...unique].sort(stableCompare);
+}
+
+function layerSignature(data: Data): string {
+	return [
+		data.city?.features.length ?? -1,
+		data.wards?.features.length ?? -1,
+		data.roads?.features.length ?? -1,
+		data.pois?.features.length ?? -1,
+		data.companies?.features.length ?? -1,
+	].join(",");
+}
+
+/**
+ * Effective diversity spacing in metres: `min(250 m, radius / 2)` when the
+ * proposed-order rule is on, 0 when the pure score order is requested.
+ */
+export function topMinDistanceM(radiusKm: number, diverse: boolean): number {
+	if (!diverse) return 0;
+	if (!Number.isFinite(radiusKm) || radiusKm <= 0) return 0;
+	return Math.min(250, (radiusKm * 1000) / 2);
+}
+
+/**
+ * Run key covering data/layer state, formula, scope, industry, radius, weights,
+ * road layer state, explicit anchor exclusions and the diversity rule.
+ */
+export function topRunKey(options: TopOptions): string {
+	const weights = options.weights;
+	return [
+		`v=${options.data.version ?? "live"}`,
+		`layers=${layerSignature(options.data)}`,
+		`f=${SITE_FORMULA_VERSION}`,
+		`rules=${SITE_CANDIDATE_RULES}`,
+		`mode=${defaultDemandMode(options.industry)}`,
+		`scope=${options.wardCode.trim() || "city"}`,
+		`industry=${options.industry}`,
+		`radius=${options.radiusKm}`,
+		`weights=${weights.demand},${weights.competition},${weights.access}`,
+		`roads=${options.data.roads ? 1 : 0}`,
+		`excl=${normalizedExcluded(options.excludedIds).join(",")}`,
+		`diverse=${options.diverse ? 1 : 0}:${topMinDistanceM(options.radiusKm, options.diverse)}`,
+	].join("|");
+}
+
+function abortError(): Error {
+	const error = new Error("Top site ranking aborted");
+	error.name = "AbortError";
+	return error;
+}
+
+function throwIfAborted(signal: AbortSignal): void {
+	if (signal.aborted) throw abortError();
+}
+
+function yieldToMain(): Promise<void> {
+	return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+type Scored = {
+	candidate: SiteCandidate;
+	result: EnrichedSiteResult;
+	scoreRaw: number;
+};
+
+/**
+ * Sorts by unrounded `scoreRaw` descending, re-orders each Compare-threshold
+ * tie band by stable source id and assigns Compare-style competition ranks.
+ */
+function rankEligible(
+	entries: readonly Scored[],
+): (Scored & { rank: number })[] {
+	const sorted = [...entries].sort(
+		(a, b) =>
+			b.scoreRaw - a.scoreRaw || stableCompare(a.candidate.id, b.candidate.id),
+	);
+	const ranked: (Scored & { rank: number })[] = [];
+	let group: Scored[] = [];
+	let groupRank = 1;
+	let previousScore: number | null = null;
+	const flush = () => {
+		if (!group.length) return;
+		const ordered = [...group].sort((a, b) =>
+			stableCompare(a.candidate.id, b.candidate.id),
+		);
+		for (const item of ordered) ranked.push({ ...item, rank: groupRank });
+		group = [];
+	};
+	for (let index = 0; index < sorted.length; index += 1) {
+		const item = sorted[index];
+		if (
+			previousScore !== null &&
+			Math.abs(item.scoreRaw - previousScore) > TOP_TIE_EPSILON
+		) {
+			flush();
+			groupRank = index + 1;
+		}
+		group.push(item);
+		previousScore = item.scoreRaw;
+	}
+	flush();
+	return ranked;
+}
+
+/**
+ * Scores every valid candidate in short cancellable batches, then selects at
+ * most five sites. With `diverse` on, candidates closer than
+ * `min(250 m, radius / 2)` to an accepted centre are skipped and counted.
+ */
+export async function rankTopSites(
+	options: TopOptions,
+	signal: AbortSignal,
+	onProgress: (done: number, total: number) => void,
+): Promise<TopRun> {
+	throwIfAborted(signal);
+	const key = topRunKey(options);
+	const candidateSet = buildSiteCandidates(options.data, options.wardCode);
+	const candidates = candidateSet.candidates;
+	const total = candidates.length;
+	const rejected: Record<string, number> = { ...candidateSet.rejected };
+	const excluded = normalizedExcluded(options.excludedIds);
+	const scoreOptions = excluded.length
+		? {
+				excludeReason: "user-selected-anchor-replacement",
+			}
+		: {};
+	const eligible: Scored[] = [];
+	let scored = 0;
+
+	onProgress(0, total);
+	for (let start = 0; start < total; start += TOP_BATCH_SIZE) {
+		throwIfAborted(signal);
+		const batch = candidates.slice(start, start + TOP_BATCH_SIZE);
+		const pins: SitePin[] = batch.map((candidate) => ({
+			lon: candidate.lon,
+			lat: candidate.lat,
+			name: candidate.name,
+			anchorId: excluded.includes(candidate.id) ? candidate.id : undefined,
+		}));
+		const results = scoreSitesDetailed(
+			options.data,
+			pins,
+			options.industry,
+			options.radiusKm,
+			options.weights,
+			scoreOptions,
+		);
+		throwIfAborted(signal);
+		batch.forEach((candidate, index) => {
+			const result = results[index];
+			const scoreRaw = result?.scoreRaw;
+			if (result && typeof scoreRaw === "number" && Number.isFinite(scoreRaw)) {
+				eligible.push({ candidate, result, scoreRaw });
+				return;
+			}
+			if (!result) {
+				rejected["reason:unknown"] = (rejected["reason:unknown"] ?? 0) + 1;
+				return;
+			}
+			const reasonKey = `reason:${result.reason ?? "unknown"}`;
+			rejected[reasonKey] = (rejected[reasonKey] ?? 0) + 1;
+			for (const axis of result.missingAxes) {
+				const axisKey = `missing:${axis}`;
+				rejected[axisKey] = (rejected[axisKey] ?? 0) + 1;
+			}
+			for (const axis of ["demand", "competition", "access"] as const) {
+				const stateKey = `axis:${axis}:${result.axisStates[axis]}`;
+				rejected[stateKey] = (rejected[stateKey] ?? 0) + 1;
+			}
+		});
+		scored += batch.length;
+		onProgress(scored, total);
+		if (start + TOP_BATCH_SIZE < total) await yieldToMain();
+		throwIfAborted(signal);
+	}
+	throwIfAborted(signal);
+
+	const ranked = rankEligible(eligible);
+	const minDistanceM = topMinDistanceM(options.radiusKm, options.diverse);
+	const selected: Scored[] = [];
+	let skipped = 0;
+	for (const entry of ranked) {
+		if (selected.length >= TOP_SITE_LIMIT) break;
+		if (minDistanceM > 0) {
+			const tooClose = selected.some(
+				(accepted) =>
+					distanceKm(
+						{ lon: accepted.candidate.lon, lat: accepted.candidate.lat },
+						{ lon: entry.candidate.lon, lat: entry.candidate.lat },
+					) *
+						1000 <
+					minDistanceM,
+			);
+			if (tooClose) {
+				skipped += 1;
+				continue;
+			}
+		}
+		selected.push(entry);
+	}
+
+	const sites: TopSite[] = [];
+	let previousScore: number | null = null;
+	let previousRank = 0;
+	selected.forEach((entry, index) => {
+		const rank =
+			previousScore !== null &&
+			Math.abs(entry.scoreRaw - previousScore) <= TOP_TIE_EPSILON
+				? previousRank
+				: index + 1;
+		previousScore = entry.scoreRaw;
+		previousRank = rank;
+		sites.push({
+			id: entry.candidate.id,
+			source: entry.candidate.source,
+			name: entry.candidate.name,
+			lon: entry.candidate.lon,
+			lat: entry.candidate.lat,
+			wardCode: entry.candidate.wardCode,
+			wardName: entry.candidate.wardName,
+			rank,
+			result: entry.result,
+		});
+	});
+
+	const sortedRejected: Record<string, number> = {};
+	for (const rejectionKey of Object.keys(rejected).sort(stableCompare))
+		sortedRejected[rejectionKey] = rejected[rejectionKey];
+
+	return {
+		key,
+		dataVersion: options.data.version ?? "live",
+		formulaVersion: SITE_FORMULA_VERSION,
+		industry: options.industry,
+		radiusKm: options.radiusKm,
+		weights: { ...options.weights },
+		wardCode: candidateSet.wardCode,
+		wardName: candidateSet.wardName,
+		examined: candidateSet.examined,
+		valid: candidates.length,
+		scored,
+		eligible: eligible.length,
+		skipped,
+		minDistanceM,
+		rejected: sortedRejected,
+		sites,
+	};
+}

@@ -174,6 +174,42 @@ describe("P0.4 · top-of-page verdict summary & Fieldwork handoff", () => {
 		expect(fieldworkHref).not.toContain("120000000");
 	});
 
+	test("thin-sample warning sits next to the survey-A recommendation, not in the settings list", () => {
+		// The review could not connect the thin-sample caveat to the verdict it
+		// qualifies: it was rendered as a bullet far below the maps.
+		const html = renderCompare("vi", {
+			scope: {
+				wards: ["19789"],
+				centers: demoCenters,
+				industry: "cafe",
+				radiusKm: 0.5,
+				finance: [specFinanceA, specFinanceB],
+			},
+		});
+		expect(html).toContain('data-verdict-state="lead"');
+		const badgePos = html.indexOf("Gợi ý khảo sát trước");
+		const warningPos = html.indexOf("data-thin-sample-warning");
+		const settingsPos = html.indexOf('class="study-compare-settings"');
+		expect(badgePos).toBeGreaterThan(-1);
+		expect(warningPos).toBeGreaterThan(badgePos);
+		expect(settingsPos).toBeGreaterThan(warningPos);
+		expect(html).toContain("Cảnh báo mẫu mỏng");
+		expect(html).toContain("A (1");
+		expect(html).not.toContain(
+			"Cảnh báo mẫu mỏng (< 10 điểm cùng ngành): A (1 quán cà phê) — cần kiểm tra thêm đối thủ tại chỗ.</li>",
+		);
+	});
+
+	test("POI totals say which group scope each page counts (Sites: all groups)", () => {
+		// Sites counts every group while Customers counts only the 4 tracked groups,
+		// so a POI that is neither is in this total but not that one (A 8 vs 4).
+		const html = renderCompare("vi");
+		expect(html).toContain("POI mọi nhóm");
+		expect(html).not.toContain("POI trong vòng (mọi nhóm)");
+		const en = renderCompare("en");
+		expect(en).toContain("POIs, all groups");
+	});
+
 	test("3 sites indicates replacing C and shows desktop pair selector A/B, A/C, B/C", () => {
 		const third = { lon: 107.5847, lat: 16.4637 };
 		const html = renderCompare("vi", {
@@ -404,6 +440,31 @@ describe("desktop compare canvases share one usable box across engines", () => {
 			/\.study-compare-map \.ol-compare-status\s*\{[^}]*position:\s*absolute/,
 		);
 	});
+
+	/* BUG-07: the floating toolbar must wrap instead of scrolling sideways and
+	   clipping its last buttons inside the ~669 px compare panes. */
+	test("wraps the OpenLayers compare toolbar instead of scrolling it", () => {
+		const css = readFileSync(
+			join(import.meta.dir, "../../src/features/hue/studies/compare.css"),
+			"utf8",
+		);
+		const rule = (selector: string) => {
+			const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+			return [...css.matchAll(new RegExp(`${escaped}\\s*\\{([^}]*)\\}`, "g"))]
+				.map((match) => match[1])
+				.join("\n");
+		};
+		const toolbar = rule(".study-compare-map .ol-compare-toolbar");
+		const group = rule(
+			".study-compare-map .ol-compare-toolbar .ol-compare-toolgroup",
+		);
+		expect(toolbar).toContain("flex-wrap: wrap");
+		expect(toolbar).not.toContain("overflow-x: auto");
+		expect(toolbar).not.toContain("flex-wrap: nowrap");
+		expect(group).toContain("flex-wrap: wrap");
+		expect(group).toContain("white-space: normal");
+		expect(group).not.toContain("white-space: nowrap");
+	});
 });
 
 describe("P1.2 · layout order and 6 non-empty accessible grouped tabs", () => {
@@ -495,6 +556,7 @@ describe("P1.3 · financial thresholds, blank scenarios, 12/24/36m cash flow & s
 		expect(reportIdx).toBeGreaterThan(-1);
 		const reportHtml = html.slice(reportIdx);
 		expect(reportHtml).toContain("Kết luận đầu trang (đồng bộ)");
+		expect(reportHtml).toContain("Cảnh báo mẫu mỏng");
 		expect(reportHtml).toContain("10.000.000 ₫");
 		expect(reportHtml).toContain("16.000.000 ₫");
 		expect(reportHtml).toContain("12 tháng");
@@ -683,5 +745,79 @@ describe("P0.2 · decoupled site source names, opt-in per-POI exclusion & prefer
 			},
 		});
 		expect(htmlSingle).not.toContain("prefer=");
+	});
+});
+
+describe("BUG-13/14 · site names in coordinate edit headings and print report", () => {
+	const third = { lon: 107.5847, lat: 16.4637 };
+	const threeCenters = [demoCenters[0], demoCenters[1], third];
+	const reportScope = (html: string) => {
+		const reportIdx = html.indexOf('id="hue-compare-report"');
+		expect(reportIdx).toBeGreaterThan(-1);
+		const scopeIdx = html.indexOf("Phạm vi đã dùng", reportIdx);
+		expect(scopeIdx).toBeGreaterThan(-1);
+		const dd = html.indexOf("<dd>", scopeIdx);
+		return html.slice(dd, html.indexOf("</dd>", dd));
+	};
+
+	/* BUG-13: the edit heading swapped lat/lon into formatDdHemisphere so every
+	   site printed "A · —"; it must keep the A · <name> · <coordinates> heading. */
+	test("edit headings keep the site letter and print resolved names plus real coordinates", () => {
+		const html = renderCompare("vi", {
+			scope: {
+				wards: ["19789"],
+				centers: demoCenters,
+				industry: "cafe",
+				radiusKm: 0.5,
+			},
+		});
+		const heads = [
+			...html.matchAll(
+				/study-compare-site-head"><strong>([\s\S]*?)<\/strong>/g,
+			),
+		].map((match) => match[1]);
+		expect(heads).toHaveLength(2);
+		expect(heads[0]).toContain("A · Cà phê Chân Cầu · ");
+		expect(heads[1]).toContain("B · Mọt · ");
+		expect(heads[0]).toContain("16.45390° N · 107.56160° E");
+		expect(heads[1]).toContain("16.46958° N · 107.59834° E");
+		expect(heads.join("")).not.toContain("· —");
+	});
+
+	/* BUG-14: the report listed bare letters with coordinates; it must name
+	   every site A/B/C and still print the coordinates. */
+	test("print report scope names all three sites and keeps their coordinates", () => {
+		const html = renderCompare("vi", {
+			scope: {
+				wards: ["19789"],
+				centers: threeCenters,
+				industry: "cafe",
+				radiusKm: 0.5,
+			},
+		});
+		const scope = reportScope(html);
+		expect(scope).toContain("A · Cà phê Chân Cầu · ");
+		expect(scope).toContain("B · Mọt · ");
+		expect(scope).toContain("C · ");
+		expect(scope).toContain("16.45390° N · 107.56160° E");
+		expect(scope).toContain("16.46958° N · 107.59834° E");
+		expect(scope).toContain("16.46370° N · 107.58470° E");
+		expect(scope).not.toContain("A —");
+		expect(scope).not.toContain("B —");
+	});
+
+	/* BUG-13: the Y-axis label must never be squeezed into one character per
+	   line; the CSS gives it nowrap and a minimum width. */
+	test("opportunity matrix Y-axis label is never wrapped per character", () => {
+		const css = readFileSync(
+			join(import.meta.dir, "../../src/features/hue/studies/compare.css"),
+			"utf8",
+		);
+		const rule = [...css.matchAll(/\.matrix-y\s*\{([^}]*)\}/g)]
+			.map((match) => match[1])
+			.join("\n");
+		expect(rule).toContain("white-space: nowrap");
+		expect(rule).toContain("min-inline-size");
+		expect(rule).toContain("text-align: end");
 	});
 });

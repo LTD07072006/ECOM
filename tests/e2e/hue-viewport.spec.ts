@@ -199,6 +199,84 @@ test.describe("Huế desktop 1366x768", () => {
 		// The panel still has to hold its own readout: no silent collapse to nothing.
 		const panelBox = await panel.boundingBox();
 		expect(panelBox?.height ?? 0).toBeGreaterThan(120);
+
+		/* BUG-05: the open panel owns the corner above the basemap strip, and
+		   stops short of the search box. */
+		for (const selector of [
+			".hue-map-modes",
+			".hue-search",
+			".maplibregl-ctrl-scale",
+			".mapboxgl-ctrl-scale",
+		]) {
+			for (const control of await page.locator(selector).all()) {
+				expect(
+					overlaps(panelBox, await control.boundingBox()),
+					`open tools panel covers ${selector}`,
+				).toBe(false);
+			}
+		}
+	});
+
+	/* BUG-04: the floating AI launcher never covers the tour's stop button. */
+	test("the AI launcher steps aside while the tour runs", async ({ page }) => {
+		await openHue(page);
+		const start = page.locator(".hue-story-tour-start");
+		await expect(start).toBeEnabled();
+		const launcher = page.getByTestId("hue-ai-launcher");
+		await expect(launcher).toBeVisible();
+		expect(
+			overlaps(await launcher.boundingBox(), await start.boundingBox()),
+			"the launcher covers the tour start button",
+		).toBe(false);
+
+		await start.click();
+		const stop = page.locator(".hue-story-tour-stop");
+		await expect(stop).toBeVisible();
+		await expect(launcher).toBeHidden();
+		await expect(
+			page.locator(".hue-page .site-ai-trigger, .site-header .site-ai-trigger"),
+		).toBeVisible();
+
+		expect(
+			await stop.evaluate((button) => {
+				const rect = button.getBoundingClientRect();
+				return button.contains(
+					document.elementFromPoint(
+						rect.x + rect.width / 2,
+						rect.y + rect.height / 2,
+					),
+				);
+			}),
+		).toBe(true);
+		await stop.click();
+		await expect(launcher).toBeVisible();
+	});
+
+	/* BUG-04: the coordinate bar's copy buttons stay clear of the launcher. */
+	test("the AI launcher clears the coordinate readout", async ({ page }) => {
+		await openHue(page);
+		const launcher = page.getByTestId("hue-ai-launcher");
+		const geojson = page.locator(".hue-readout-copy-geojson");
+		await expect(geojson).toBeVisible();
+		await expect(launcher).toBeVisible();
+		for (const y of [0, 50, 110, 145]) {
+			await page.evaluate(
+				(top) => window.scrollTo({ top, behavior: "instant" }),
+				y,
+			);
+			for (const control of [geojson, page.locator(".hue-story-tour-start")]) {
+				await expect
+					.poll(
+						async () =>
+							overlaps(
+								await launcher.boundingBox(),
+								await control.boundingBox(),
+							),
+						{ message: `AI covers a map action at scrollY=${y}` },
+					)
+					.toBe(false);
+			}
+		}
 	});
 });
 

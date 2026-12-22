@@ -17,13 +17,13 @@ import {
 	formatJumpDistance,
 	type JumpNeighbour,
 } from "./hue-coordinate-jump";
+import { type HueIconKey, mapCategoryToIconKey } from "./hue-map-icons";
 import {
 	type QuickFilterId,
 	quickFilterCounts,
 	quickFilterEntries,
 	quickFilters,
 	searchResultSight,
-	searchRowGlyph,
 } from "./hue-quick-filters";
 import { placePhoto, placePhotoAlt, placePhotoSrc } from "./IndustryArt";
 import type { Data, Layer, Selection } from "./model";
@@ -214,6 +214,45 @@ export function photoForResult(
 			locale,
 		),
 	};
+}
+
+// Inline paths stay legible even on devices without an emoji font.
+const searchPaths: Record<HueIconKey, string> = {
+	coffee:
+		"M4 9h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM17 10h2a3 3 0 0 1 0 6h-2M7 3v3m4-3v3m4-3v3",
+	utensils: "M4 3v6a3 3 0 0 0 6 0V3M7 3v18M19 21V3q-5 2-5 10h5",
+	"bed-double": "M3 20V6h18v14M3 16h18M3 12h18M7 12V9h4v3m2 0V9h4v3",
+	landmark: "M2 9l10-6 10 6zM5 12v6m5-6v6m4-6v6m5-6v6M2 21h20",
+	"building-2": "M4 21V3h11v18m0-12h5v12M2 21h20M8 7h3m-3 4h3m-3 4h3",
+	"graduation-cap": "M2 9l10-5 10 5-10 5zM6 11v6q6 5 12 0v-6M22 9v7",
+	hospital: "M9 3h6v6h6v6h-6v6H9v-6H3V9h6z",
+	"map-pin":
+		"M20 10q0 5-8 12-8-7-8-12a8 8 0 1 1 16 0M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0",
+};
+
+function SearchIcon({ entry }: { entry: HueEntry }) {
+	const key =
+		entry.role === "pois"
+			? mapCategoryToIconKey(searchResultSight(entry) ? "landmark" : entry.kind)
+			: entry.role === "companies"
+				? "building-2"
+				: "map-pin";
+	return (
+		<svg
+			aria-hidden="true"
+			data-icon={key}
+			width="20"
+			height="20"
+			viewBox="0 0 24 24"
+			fill="none"
+			stroke="currentColor"
+			strokeWidth="1.75"
+			strokeLinejoin="round"
+			strokeLinecap="round"
+		>
+			<path d={searchPaths[key]} />
+		</svg>
+	);
 }
 
 export type HueSearchProps = {
@@ -1003,6 +1042,14 @@ export function HueSearch({
 											className={position === active ? "is-active" : undefined}
 											onClick={() => pick(row.entry)}
 										>
+											<span
+												className="hue-search-icon"
+												role="img"
+												aria-label={t.photoIconLabel(label(row.entry))}
+												aria-hidden={photo ? "true" : undefined}
+											>
+												<SearchIcon entry={row.entry} />
+											</span>
 											{photo ? (
 												/* biome-ignore lint/performance/noImgElement: static local WebP thumbnail, no remote loader */
 												<img
@@ -1015,15 +1062,7 @@ export function HueSearch({
 													decoding="async"
 													onError={() => markPhotoFailed(row.entry.key)}
 												/>
-											) : (
-												<span
-													className="hue-search-icon"
-													role="img"
-													aria-label={t.photoIconLabel(label(row.entry))}
-												>
-													{searchRowGlyph(row.entry)}
-												</span>
-											)}
+											) : null}
 											<span className="hue-result-name">
 												{label(row.entry)}
 											</span>

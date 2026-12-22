@@ -938,13 +938,14 @@ const allowedCompareUrlParams = new Set([
 	"radius",
 	"ward",
 	"survey",
+	"slots",
 	"prefer",
 ]);
 
 /**
  * Parses clean-session Compare URL parameters into a read-only recovery preview
  * when storage handoff is absent. Strictly allowlists public params (`from`,
- * `industry`, `radius`, `ward`, `survey`, `prefer`) so private financial values
+ * `industry`, `radius`, `ward`, `survey`, `slots`, `prefer`) so private financial values
  * can never enter via URL. Does NOT touch storage or auto-create stops.
  */
 export function parseCompareUrlFallback(
@@ -990,7 +991,10 @@ export function parseCompareUrlFallback(
 	const sites: CompareHandoffSite[] = [];
 	let rejectedCount = 0;
 
-	for (const token of tokens) {
+	const slots = params.get("slots") ?? "";
+	const explicitSlots =
+		slots.length === tokens.length && /^A?B?C?$/.test(slots);
+	for (const [index, token] of tokens.entries()) {
 		const parsed = parseCoordinates(token);
 		if (!parsed) {
 			rejectedCount += 1;
@@ -1013,7 +1017,9 @@ export function parseCompareUrlFallback(
 		) {
 			continue;
 		}
-		const slot = compareSiteSlots[sites.length];
+		const slot = explicitSlots
+			? storedSlot(slots[index])
+			: compareSiteSlots[sites.length];
 		if (!slot) break;
 		const exactPoi = findExactPoiMatch(data, coords);
 		sites.push({
@@ -2495,7 +2501,7 @@ export function exportFieldPlanGeoJson(rows: readonly FieldPlanRow[]): string {
  * Builds the `/hue/fieldwork` handoff URL from Compare.
  *
  * STRICT PRIVACY: ONLY public spatial parameters (`from`, `industry`, `radius`,
- * `ward`, `survey`, optional `prefer` slot letter) are ever serialized to the
+ * `ward`, `survey`, optional `slots` and `prefer` letters) are ever serialized to the
  * query string. Private financial numbers (`rent`, `fitOut`, `payroll`,
  * `utilities`, `operations`, `price`, `variableCost`, `days`, `orders`, etc.)
  * and scores are NEVER placed in the URL.
@@ -2532,30 +2538,31 @@ export function buildFieldworkHandoffHref(
 		params.set("ward", validWards.join(","));
 	}
 
-	// `decodeShareState` supports up to 2 survey centers in URL; full A/B/C
-	// details (IDs, names, 3rd site, checklists) ride via `saveFieldworkHandoff`.
-	const surveyPairs: string[] = [];
-	for (const site of input.sites) {
-		const coords = validCoordinates(site.coordinates);
+	// All A/B/C coordinates ride in the URL so a clean Fieldwork tab can preview
+	// them without storage; the main map's share-state still caps at two pins.
+	const points: Coordinates[] = [];
+	const slots: CompareSiteSlot[] = [];
+	for (const slot of compareSiteSlots) {
+		const site = input.sites.find((candidate) => candidate.slot === slot);
+		const coords = validCoordinates(site?.coordinates);
 		if (!coords) continue;
-		const formatted = `${coords.lon},${coords.lat}`;
-		if (!surveyPairs.includes(formatted)) surveyPairs.push(formatted);
-		if (surveyPairs.length >= 2) break;
+		let index = points.findIndex((point) =>
+			coordsWithinTolerance(point, coords),
+		);
+		if (index < 0) {
+			index = points.push(coords) - 1;
+			slots.push(slot);
+		}
+		if (slot === input.preferredSlot) params.set("prefer", slots[index]);
 	}
-	if (surveyPairs.length) {
-		params.set("survey", surveyPairs.join(";"));
-	}
-
-	const preferredSlot = storedSlot(input.preferredSlot);
-	if (
-		preferredSlot &&
-		/^[ABC]$/.test(preferredSlot) &&
-		input.sites.some(
-			(site) =>
-				site.slot === preferredSlot && validCoordinates(site.coordinates),
-		)
-	) {
-		params.set("prefer", preferredSlot);
+	if (points.length) {
+		params.set(
+			"survey",
+			points.map(({ lon, lat }) => `${lon},${lat}`).join(";"),
+		);
+		// Only sparse selections need slot metadata; older links are positional.
+		if (slots.some((slot, index) => slot !== compareSiteSlots[index]))
+			params.set("slots", slots.join(""));
 	}
 
 	return `${path}?${params.toString()}`;
@@ -2617,6 +2624,22 @@ export function saveFieldworkHandoff(
 		}
 	}
 	return saved;
+}
+
+/**
+ * The one Compare → Fieldwork action, shared by the header next button and the
+ * two buttons in the conclusion block so they can never disagree about the
+ * link. Building it writes nothing: the handoff is saved only on `send`, the
+ * click that leads to Fieldwork's preview and confirmation.
+ */
+export function compareFieldworkAction(
+	input: FieldworkHandoffInput,
+	storage?: StorageLike | HandoffStoragePair,
+): { href: string; send: () => boolean } {
+	return {
+		href: buildFieldworkHandoffHref(input),
+		send: () => saveFieldworkHandoff(input, storage),
+	};
 }
 
 /** Reads and validates a pending Compare → Fieldwork handoff payload. */
@@ -2685,6 +2708,12 @@ function footfallText(counts: FootfallCounts, locale: Locale): string {
 		.join(" · ");
 }
 
+export function fieldWardLabel(wardName: string, locale: Locale): string {
+	const name = wardName.trim();
+	if (!name || /^(phường|xã)\s+/iu.test(name)) return name;
+	return `${locale === "vi" ? "phường" : "ward"} ${name}`;
+}
+
 /**
  * The draft a visitor can copy into a message. It states that it is local and
  * unsent, and it never claims a figure the sheet does not carry.
@@ -2719,7 +2748,7 @@ export function fieldPlanSummary(
 			: kindLabel(row.kind, locale) || (vi ? "Chưa rõ loại" : "Unknown class");
 		const slotTag = row.mapSource.slot ? `[${row.mapSource.slot}] ` : "";
 		lines.push(
-			`${index + 1}. ${slotTag}${row.name} — ${kind}${row.wardName ? `, ${vi ? "phường" : "ward"} ${row.wardName}` : ""}`,
+			`${index + 1}. ${slotTag}${row.name} — ${kind}${row.wardName ? `, ${fieldWardLabel(row.wardName, locale)}` : ""}`,
 		);
 		if (row.isCustom || row.mapSource.slot) {
 			const coordText = `${row.coordinates.lat.toFixed(6)}N, ${row.coordinates.lon.toFixed(6)}E`;
@@ -2816,6 +2845,16 @@ export type FieldOrigin =
 	| { kind: "preset"; id: string }
 	| { kind: "point"; coordinates: Coordinates };
 
+/** A local straight line needs a valid Huế destination, not a published name. */
+export function canRouteStop(
+	stop: Pick<FieldPlanRow, "id" | "coordinates">,
+): boolean {
+	return (
+		Boolean(stop.id) &&
+		hueRouteInsideCity([stop.coordinates.lon, stop.coordinates.lat])
+	);
+}
+
 export type FieldRouteInput = {
 	destination: {
 		id: string;
@@ -2890,7 +2929,7 @@ export async function requestFieldRoute(
  * labelled an estimate, never a street route.
  */
 export function fieldRouteOffline(input: FieldRouteInput): FieldRouteOutcome {
-	if (!input.destination?.id)
+	if (!input.destination || !canRouteStop(input.destination))
 		return { status: "blocked", reason: "destination" };
 	const rawOrigin = input.origin;
 	if (!rawOrigin) return { status: "blocked", reason: "origin" };
@@ -2904,13 +2943,10 @@ export function fieldRouteOffline(input: FieldRouteInput): FieldRouteOutcome {
 			: [rawOrigin.coordinates.lon, rawOrigin.coordinates.lat];
 	if (!origin || !hueRouteInsideCity(origin))
 		return { status: "blocked", reason: "origin" };
-	if (!input.destination) return { status: "blocked", reason: "destination" };
 	const destination: [number, number] = [
 		input.destination.coordinates.lon,
 		input.destination.coordinates.lat,
 	];
-	if (!hueRouteInsideCity(destination))
-		return { status: "blocked", reason: "destination" };
 	const route: HueRoute = toHueRoute({
 		assessment: {
 			mode: "unavailable",

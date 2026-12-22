@@ -15,6 +15,7 @@ import {
 	storeStudyScope,
 	studyHeadings,
 	studyMapHref,
+	studyNextHref,
 	studyRoutes,
 	studyScope,
 	studyTitles,
@@ -50,6 +51,11 @@ export function Study({
 	const [roads, setRoads] = useState(false);
 	const [attempts, retry] = useState<Partial<Record<Dataset, number>>>({});
 	const [include, includeCenters] = useState(false);
+	/** Set by a screen whose next route needs a handoff, not a bare link. */
+	const [nextAction, setNextAction] = useState<{
+		href: string;
+		onClick?: () => void;
+	} | null>(null);
 	const loadRoads = useCallback(() => setRoads(true), []);
 	const update = useCallback((patch: Partial<StudyScope>) => {
 		if (patch.centers) includeCenters(false);
@@ -112,7 +118,8 @@ export function Study({
 		if (scope) storeStudyScope(() => window.sessionStorage, scope);
 	}, [scope]);
 	const Screen = screens[page],
-		next = studyRoutes[(studyRoutes.indexOf(page) + 1) % studyRoutes.length];
+		next = studyRoutes[(studyRoutes.indexOf(page) + 1) % studyRoutes.length],
+		nextHref = studyNextHref(page, nextAction);
 	const props = scope
 		? {
 				scope,
@@ -124,6 +131,7 @@ export function Study({
 				onlineWalking,
 				googleMaps,
 				update,
+				reportNextAction: setNextAction,
 			}
 		: null;
 	return (
@@ -151,7 +159,7 @@ export function Study({
 					<Link href="/credits" prefetch={false}>
 						{vi ? "Nguồn" : "Sources"}
 					</Link>
-					<Link prefetch={false} href={`/hue/${next}`}>
+					<Link prefetch={false} href={nextHref} onClick={nextAction?.onClick}>
 						{studyTitles[next][vi ? 0 : 1]} →
 					</Link>
 				</div>

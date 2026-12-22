@@ -71,6 +71,13 @@
 	opacity: 1;
 }
 
+.searchField input::-webkit-search-cancel-button,
+.searchField input::-webkit-search-decoration {
+	-webkit-appearance: none;
+	appearance: none;
+	display: none;
+}
+
 .clear {
 	position: absolute;
 	inset-block-start: 50%;
@@ -582,6 +589,15 @@
 	scrollbar-width: none;
 }
 
+@media (min-width: 64rem) {
+	/* Let the chips extend past the search box without widening its results. */
+	.filters {
+		inline-size: max-content;
+		max-inline-size: min(42rem, calc(100vw - 26rem));
+		flex-wrap: wrap;
+	}
+}
+
 .filters::-webkit-scrollbar {
 	display: none;
 }
@@ -635,8 +651,17 @@
 	justify-items: end;
 }
 
-.toolsToggle,
-.toolsMenu > :where(button, a) {
+.zoomSlot {
+	display: flex;
+	justify-content: flex-end;
+}
+
+.toolsAnchor {
+	display: grid;
+	justify-items: end;
+}
+
+.toolsToggle {
 	min-block-size: 2.75rem;
 	padding: 0 0.75rem;
 	border: 1px solid var(--lane-rule-strong);
@@ -666,19 +691,24 @@
 	color: var(--accent-teal-deep);
 }
 
+/*
+ * One drawer, sized to the viewport, opening to the left of the rail. It is the
+ * only scroll container: the page under it keeps its scroll position, so a
+ * section never moves the map camera.
+ */
 .toolsMenu {
-	display: grid;
-	gap: 0.35rem;
-	padding: 0.4rem;
+	position: absolute;
+	z-index: 40;
+	inset-block-start: 0;
+	inset-inline-end: calc(100% + 0.5rem);
+	inline-size: min(30rem, calc(100vw - 3rem));
+	max-block-size: calc(100dvh - 15rem);
+	overflow-y: auto;
+	overscroll-behavior: contain;
 	border: 1px solid var(--lane-rule-strong);
 	border-radius: var(--radius-panel);
 	background: var(--bg-card);
 	box-shadow: 0 18px 34px -22px rgba(16, 31, 43, 0.55);
-}
-
-.toolsMenu > :where(button, a) {
-	min-block-size: 2.5rem;
-	text-align: start;
 }
 
 @media (max-width: 48rem) {
@@ -739,12 +769,98 @@
 		font-size: 0.75rem;
 	}
 	.toolsMenu {
-		position: absolute;
-		top: 100%;
-		right: 0;
-		z-index: 25;
+		inset-block-start: 100%;
+		inset-inline-end: 0;
+		inline-size: min(30rem, calc(100vw - 1rem));
+		max-block-size: calc(100dvh - 23rem);
 	}
 	.stage:has(.toolsMenu) .rightRail {
 		z-index: 22;
 	}
+}
+
+.heritageDrawer {
+	padding: 1rem;
+	color: var(--lane-ink);
+	font-size: 0.875rem;
+	line-height: 1.55;
+	overflow-wrap: anywhere;
+}
+.heritageDrawer :where(h2, h3, h4, p, ul) {
+	margin: 0 0 0.625rem;
+}
+.heritageDrawer :where(h2, h3) {
+	font-size: 1rem;
+}
+.heritageDrawer ul {
+	padding-inline-start: 1.2rem;
+}
+.heritageDrawer li {
+	margin-block: 0.5rem;
+}
+.drawerHeader,
+.heritageDrawer nav,
+.drawerLinks {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 0.375rem;
+}
+.drawerHeader {
+	justify-content: space-between;
+}
+.drawerHeader h2 {
+	margin: 0;
+}
+.heritageDrawer nav {
+	margin-block: 0.75rem;
+}
+.heritageDrawer nav a,
+.drawerHeader button,
+.drawerLinks button,
+.heritageDrawer > p button {
+	border: 1px solid var(--lane-rule-strong);
+	border-radius: var(--radius-control);
+	padding: 0.45rem 0.625rem;
+	background: var(--lane-card);
+	color: var(--lane-ink);
+	font: inherit;
+	cursor: pointer;
+	text-decoration: none;
+}
+.drawerHeader button {
+	font-size: 1.25rem;
+	line-height: 1;
+	min-inline-size: 2.5rem;
+	min-block-size: 2.5rem;
+}
+.heritageDrawer nav a[aria-current] {
+	background: var(--accent-teal-deep);
+	color: white;
+}
+.heritageDrawer summary {
+	cursor: pointer;
+	padding-block: 0.55rem;
+	border-block-start: 1px solid var(--lane-rule);
+	font-weight: 600;
+}
+.heritageDrawer table {
+	inline-size: 100%;
+	border-collapse: collapse;
+	margin-block-end: 0.75rem;
+}
+.heritageDrawer :where(th, td) {
+	padding: 0.4rem;
+	text-align: end;
+	border-block-end: 1px solid var(--lane-rule);
+	font-variant-numeric: tabular-nums;
+}
+.heritageDrawer th:first-child {
+	text-align: start;
+}
+.drawerLinks {
+	margin-block-start: 0.875rem;
+	padding-block-start: 0.75rem;
+	border-block-start: 1px solid var(--lane-rule);
+	justify-content: space-between;
 }

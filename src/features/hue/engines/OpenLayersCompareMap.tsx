@@ -2164,13 +2164,6 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 					>
 						{text.measureArea}
 					</button>
-					<button
-						type="button"
-						onClick={clearMeasurements}
-						disabled={measureMode === "none" && measurement === null}
-					>
-						{text.clearMeasure}
-					</button>
 				</div>
 
 				<div
@@ -2178,6 +2171,13 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 					role="group"
 					aria-label={text.readabilityGroup}
 				>
+					<button
+						type="button"
+						onClick={clearMeasurements}
+						disabled={measureMode === "none" && measurement === null}
+					>
+						{text.clearMeasure}
+					</button>
 					<button
 						type="button"
 						aria-pressed={basemapOnly}
@@ -2276,18 +2276,6 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 						</svg>
 					</div>
 				) : null}
-
-				<div
-					ref={scaleTargetRef}
-					className="ol-compare-scaleline"
-					style={{
-						position: "absolute",
-						insetBlockStart: "0.45rem",
-						insetInlineEnd: "0.45rem",
-						zIndex: 3,
-						pointerEvents: "none",
-					}}
-				/>
 
 				{!ready ? (
 					<div className="ol-compare-loading" aria-live="polite">
@@ -2389,7 +2377,10 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 				) : null}
 
 				<div className="ol-compare-bottom-dock">
-					<HueBasemapAttribution provider={basemap} locale={locale} />
+					<div className="ol-compare-map-info">
+						<div ref={scaleTargetRef} className="ol-compare-scaleline" />
+						<HueBasemapAttribution provider={basemap} locale={locale} />
+					</div>
 					<output
 						className="ol-compare-coords-bar"
 						aria-label="WGS84 & UTM 48N"

@@ -15,6 +15,7 @@ import {
 	loadVietmapBasemap,
 } from "./hue-basemap";
 import {
+	type BasemapSource,
 	type HueDisplayPolicyResult,
 	LEGACY_SELECTION_OUTLINE_COLOR,
 	LEGACY_SELECTION_OUTLINE_WIDTH,
@@ -637,6 +638,49 @@ export function hueMapNotice(options: {
 			options.basemapStatus === "failed"
 				? ("failed" as const)
 				: ("loading" as const),
+	};
+}
+
+/**
+ * Repainting an already active provider does not need a switching notice.
+ */
+export function basemapSwitchPending(options: {
+	basemap: HueBasemapKind;
+	activeBasemap: BasemapSource;
+	basemapStatus: HueBasemapStatus;
+}): boolean {
+	const { basemap, activeBasemap, basemapStatus } = options;
+	// The plain background arrives at once, and a failed basemap has nothing to keep.
+	if (basemap === "local" || basemapStatus === "failed") return false;
+	// A repaint of the provider already drawn is no switch: its picture stays valid.
+	return basemap !== activeBasemap;
+}
+
+/**
+ * The camera a renderer hands to its replacement, read whole so a basemap or
+ * engine switch lands on the same ward, centre and zoom. A half-built map
+ * reports a non-finite zoom, which is no camera at all.
+ */
+export function readMapCamera(source: {
+	getCenter: () => { lng: number; lat: number };
+	getZoom: () => number;
+	getPitch: () => number;
+	getBearing: () => number;
+}): {
+	center: [number, number];
+	zoom: number;
+	pitch: number;
+	bearing: number;
+} | null {
+	const { lng, lat } = source.getCenter();
+	const zoom = source.getZoom();
+	if (!Number.isFinite(zoom) || !Number.isFinite(lng) || !Number.isFinite(lat))
+		return null;
+	return {
+		center: [lng, lat],
+		zoom,
+		pitch: source.getPitch(),
+		bearing: source.getBearing(),
 	};
 }
 
@@ -4628,6 +4672,19 @@ export async function createWemapRenderer(
 				basemapStyle = style;
 				basemapStyleKind = kind;
 				drawBasemap();
+				// The style is only metadata. Wait for a painted frame, not just addLayer.
+				const signal = basemapAbort.signal;
+				await new Promise<void>((resolve) => {
+					const done = () => {
+						clearTimeout(timer);
+						map.off("idle", done);
+						signal.removeEventListener("abort", done);
+						resolve();
+					};
+					const timer = setTimeout(done, 8000);
+					map.on("idle", done);
+					signal.addEventListener("abort", done, { once: true });
+				});
 			} catch (error) {
 				// A style that cannot be added is never cached, so the retry refetches.
 				dropLayers(extrusionLayers);

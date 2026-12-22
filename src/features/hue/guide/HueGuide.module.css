@@ -1,0 +1,421 @@
+/* Huế V5 guide: one calm reading page beside the six study routes. */
+
+main.page {
+	width: min(100%, 76rem);
+	padding-top: clamp(1.25rem, 3vw, 2.5rem);
+}
+
+.sheet {
+	margin: 0;
+	padding: clamp(1rem, 3vw, 2.5rem);
+	background: var(--surface);
+	border: 1px solid var(--line);
+	border-radius: var(--r-panel);
+	color: var(--lane-ink-2);
+	line-height: 1.65;
+	overflow-wrap: break-word;
+}
+
+.hero {
+	padding-bottom: clamp(1rem, 2.5vw, 1.75rem);
+	border-bottom: 1px solid var(--lane-rule-strong);
+}
+
+.eyebrow {
+	margin: 0 0 var(--space-2);
+	color: var(--lane-teal-deep);
+	font-size: 0.8125rem;
+	font-weight: 700;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+}
+
+.hero h1 {
+	margin: 0 0 var(--space-3);
+	color: var(--lane-ink);
+	font-size: clamp(1.85rem, 4vw, 2.75rem);
+	font-weight: 600;
+	letter-spacing: -0.03em;
+	line-height: 1.12;
+	text-wrap: balance;
+}
+
+.lede {
+	max-width: 72ch;
+	margin: 0 0 var(--space-3);
+	color: var(--lane-ink-2);
+	font-size: clamp(1rem, 1.8vw, 1.125rem);
+	line-height: 1.6;
+}
+
+.note {
+	max-width: 78ch;
+	margin: 0;
+	padding: var(--space-3) var(--space-4);
+	background: var(--lane-surface);
+	border: 1px solid var(--lane-rule);
+	border-radius: 8px;
+	color: var(--lane-ink-2);
+	font-size: 0.875rem;
+}
+
+/* ------------------------------------------------------------------ TOC */
+
+.toc {
+	margin-top: clamp(1.25rem, 2.5vw, 2rem);
+	padding: var(--space-4);
+	background: var(--lane-surface);
+	border: 1px solid var(--lane-rule);
+	border-radius: var(--radius-panel);
+}
+
+.toc h2 {
+	margin: 0 0 var(--space-3);
+	color: var(--lane-ink);
+	font-size: 1.125rem;
+	letter-spacing: -0.015em;
+}
+
+.tocList {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+	gap: var(--space-1) var(--space-3);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.tocList a {
+	display: flex;
+	align-items: baseline;
+	gap: var(--space-2);
+	min-height: 36px;
+	padding: 0.35rem 0.4rem;
+	border-radius: 6px;
+	color: var(--lane-teal-deep);
+	font-size: 0.9rem;
+	font-weight: 500;
+	line-height: 1.4;
+	text-decoration: none;
+}
+
+.tocList a:hover {
+	background: var(--lane-teal-tint);
+	color: var(--lane-teal-deep);
+}
+
+.tocIndex {
+	flex: 0 0 auto;
+	color: var(--lane-ink-3);
+	font-family: var(--font-mono);
+	font-size: 0.72rem;
+	font-variant-numeric: tabular-nums;
+}
+
+/* ------------------------------------------------------------- Sections */
+
+.section {
+	margin-top: clamp(1.75rem, 3vw, 2.5rem);
+	padding-top: clamp(1rem, 2.5vw, 1.75rem);
+	border-top: 1px solid var(--lane-rule);
+	scroll-margin-top: 5rem;
+}
+
+.kicker {
+	margin: 0 0 var(--space-1);
+	color: var(--lane-teal-deep);
+	font-size: 0.75rem;
+	font-weight: 700;
+	letter-spacing: 0.07em;
+	text-transform: uppercase;
+}
+
+.section h2 {
+	margin: 0 0 var(--space-2);
+	color: var(--lane-ink);
+	font-size: clamp(1.35rem, 2.6vw, 1.75rem);
+	font-weight: 600;
+	letter-spacing: -0.02em;
+	line-height: 1.22;
+	text-wrap: balance;
+}
+
+.sectionLede {
+	max-width: 76ch;
+	margin: 0 0 var(--space-4);
+	color: var(--lane-ink-2);
+	font-size: 1rem;
+}
+
+.paragraph {
+	max-width: 76ch;
+	margin: 0 0 var(--space-4);
+}
+
+/* --------------------------------------------------------------- Steps */
+
+.steps {
+	display: grid;
+	gap: var(--space-3);
+	margin: var(--space-4) 0 var(--space-5);
+	padding: 0;
+	list-style: none;
+	counter-reset: guide-step;
+}
+
+.step {
+	position: relative;
+	min-width: 0;
+	padding: var(--space-4) var(--space-4) var(--space-4) 3.5rem;
+	background: var(--lane-surface);
+	border: 1px solid var(--lane-rule);
+	border-radius: 12px;
+	counter-increment: guide-step;
+}
+
+.step::before {
+	position: absolute;
+	top: var(--space-4);
+	left: var(--space-4);
+	display: grid;
+	place-items: center;
+	width: 1.85rem;
+	height: 1.85rem;
+	background: var(--lane-teal);
+	border-radius: 50%;
+	color: #fff;
+	content: counter(guide-step);
+	font-family: var(--font-mono);
+	font-size: 0.82rem;
+	font-weight: 700;
+	line-height: 1;
+}
+
+.step h3 {
+	margin: 0 0 var(--space-2);
+	color: var(--lane-ink);
+	font-size: 1.02rem;
+	font-weight: 600;
+	letter-spacing: -0.01em;
+	line-height: 1.35;
+}
+
+.step p {
+	margin: 0;
+	color: var(--lane-ink-2);
+	font-size: 0.94rem;
+}
+
+.controls {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 0.35rem 0.5rem;
+	margin-top: var(--space-3);
+	padding-top: var(--space-3);
+	border-top: 1px dashed var(--lane-rule);
+}
+
+.controlsLabel {
+	flex: 0 0 auto;
+	color: var(--lane-ink-3);
+	font-size: 0.72rem;
+	font-weight: 600;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+}
+
+.controlList {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.35rem;
+	min-width: 0;
+}
+
+.controlChip {
+	display: inline-block;
+	max-width: 100%;
+	padding: 0.12rem 0.45rem;
+	background: var(--lane-teal-tint);
+	border-radius: 4px;
+	color: var(--lane-teal-deep);
+	font-family: var(--font-mono);
+	font-size: 0.75rem;
+	line-height: 1.45;
+	overflow-wrap: anywhere;
+}
+
+/* ------------------------------------------------------------ Callouts */
+
+.callout {
+	margin: 0 0 var(--space-4);
+	padding: var(--space-4);
+	border: 1px solid var(--lane-rule);
+	border-left: 4px solid var(--lane-teal);
+	border-radius: 8px;
+	background: var(--lane-surface);
+}
+
+.callout[data-tone="warn"] {
+	background: var(--lane-warning-tint);
+	border-color: var(--lane-warning-rule);
+	border-left-color: var(--lane-warning);
+}
+
+.callout[data-tone="tip"] {
+	background: var(--lane-teal-tint);
+	border-color: #bfe0d7;
+	border-left-color: var(--lane-teal);
+}
+
+.callout p {
+	margin: 0;
+	font-size: 0.94rem;
+}
+
+.callout .calloutTitle {
+	margin-bottom: var(--space-1);
+	color: var(--lane-ink);
+}
+
+/* --------------------------------------------------------------- Cards */
+
+.cards {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+	gap: var(--space-4);
+	margin: var(--space-4) 0 var(--space-5);
+}
+
+.card {
+	min-width: 0;
+	padding: var(--space-4);
+	background: var(--lane-card);
+	border: 1px solid var(--lane-rule);
+	border-radius: 12px;
+}
+
+.card h3 {
+	margin: 0 0 var(--space-2);
+	color: var(--lane-ink);
+	font-size: 1rem;
+	font-weight: 600;
+	letter-spacing: -0.012em;
+	line-height: 1.35;
+}
+
+.card p {
+	margin: 0;
+	color: var(--lane-ink-2);
+	font-size: 0.92rem;
+	line-height: 1.6;
+}
+
+.card .cardMeta {
+	margin-bottom: var(--space-2);
+	color: var(--lane-ink-3);
+	font-family: var(--font-mono);
+	font-size: 0.72rem;
+	line-height: 1.5;
+	overflow-wrap: anywhere;
+}
+
+/* --------------------------------------------------------------- Links */
+
+.bullets {
+	display: grid;
+	gap: var(--space-2);
+	margin: var(--space-4) 0 var(--space-5);
+	padding-left: 1.25rem;
+}
+
+.linkGrid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+	gap: var(--space-2) var(--space-4);
+	margin: var(--space-4) 0;
+	padding: 0;
+	list-style: none;
+}
+
+.linkGrid li {
+	min-width: 0;
+}
+
+.linkGrid a {
+	display: inline-flex;
+	align-items: center;
+	min-height: 36px;
+	color: var(--lane-teal-deep);
+	font-size: 0.92rem;
+	font-weight: 500;
+	text-underline-offset: 0.2em;
+}
+
+.linkGrid a:hover {
+	background: var(--lane-teal-tint);
+	color: var(--lane-teal-deep);
+}
+
+.backTopRow {
+	margin: var(--space-4) 0 0;
+	text-align: right;
+}
+
+.backTop {
+	display: inline-flex;
+	align-items: center;
+	min-height: 36px;
+	padding: 0 0.5rem;
+	border-radius: 6px;
+	color: var(--lane-teal-deep);
+	font-size: 0.8125rem;
+	font-weight: 600;
+	text-decoration: none;
+}
+
+.backTop:hover {
+	background: var(--lane-teal-tint);
+}
+
+.footerNote {
+	margin-top: clamp(1.75rem, 3vw, 2.5rem);
+	padding-top: var(--space-4);
+	border-top: 1px solid var(--lane-rule-strong);
+	color: var(--lane-ink-3);
+	font-size: 0.85rem;
+}
+
+.footerNote p {
+	margin: 0;
+}
+
+/* Focus: read.css already rings .read-page controls; make links obvious here too. */
+.sheet a:focus-visible {
+	outline: 2px solid var(--lane-teal);
+	outline-offset: 2px;
+	border-radius: 4px;
+}
+
+@media (max-width: 40rem) {
+	.step {
+		padding: var(--space-3) var(--space-3) var(--space-3) 3.1rem;
+	}
+
+	.step::before {
+		top: var(--space-3);
+		left: var(--space-3);
+	}
+
+	.cards {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.tocList a,
+	.linkGrid a,
+	.backTop {
+		transition: none;
+	}
+}

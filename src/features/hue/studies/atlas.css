@@ -41,10 +41,59 @@
 	font-variant-numeric: tabular-nums;
 }
 
+/* The road KPI names the layer it is missing, so its cell loads it. */
+.hue-atlas-kpi-action {
+	justify-self: start;
+	padding: 0.2rem 0.5rem;
+	border: 1px solid var(--lane-rule-strong);
+	border-radius: calc(var(--lane-radius) / 2);
+	background: transparent;
+	color: var(--accent-teal-deep);
+	font: inherit;
+	font-size: 0.7rem;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+/*
+ * The demo runs at 1366 × 768, where the panel's scroll box is 544 px: the
+ * ranking and the legend sit first, and the long guidance folds into closed
+ * disclosures a reader can still open, instead of pushing them off screen.
+ */
+.hue-atlas-fold {
+	margin-top: 0.25rem;
+}
+
+.hue-atlas-fold > summary,
+.hue-atlas-more > summary {
+	cursor: pointer;
+	color: var(--atlas-ink-3);
+	font-size: 0.78125rem;
+	font-weight: 600;
+}
+
+.hue-atlas-fold[open] > summary,
+.hue-atlas-more[open] > summary {
+	margin-bottom: 0.125rem;
+}
+
+.hue-atlas-fold .hue-hint {
+	margin-top: 0.125rem;
+}
+
+.hue-atlas-more {
+	margin-top: 0.25rem;
+}
+
 .hue-atlas-ranking {
 	margin-top: 0.75rem;
 	padding-top: 0.75rem;
 	border-top: 1px solid var(--lane-rule);
+}
+
+.hue-atlas #hue-atlas-metric {
+	font-size: 0.9375rem;
+	color: var(--accent-teal-deep);
 }
 
 .hue-atlas-ranking-heading {
@@ -81,7 +130,7 @@
 	grid-template-columns: minmax(6rem, 1fr) minmax(2rem, 1.4fr) auto;
 	align-items: center;
 	gap: 0.5rem;
-	padding: 0.18rem 0.3rem;
+	padding: 0.09rem 0.3rem;
 	border-radius: 5px;
 }
 
@@ -202,6 +251,13 @@
 	align-items: center;
 	gap: 0.4375rem;
 	font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 64rem) {
+	.hue-atlas .hue-atlas-legend {
+		grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+		column-gap: 0.75rem;
+	}
 }
 
 .hue-atlas-swatch {

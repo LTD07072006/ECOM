@@ -1,0 +1,818 @@
+"use client";
+
+/**
+ * Top 5 survey sites panel for Mặt bằng.
+ *
+ * Reads the live industry, radius and weights from Compare, ranks published
+ * named POIs through `rankTopSites`, and lets the reader map 2–3 rows onto
+ * A/B/C in click order. It never touches the A/B centres by itself: applying is
+ * one call to `onApply`, which the page performs as a single `centers` update.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type Industry, industryLabel } from "../competition";
+import type { Data } from "../model";
+import {
+	rankTopSites,
+	TOP_SITE_LIMIT,
+	type TopRun,
+	type TopSite,
+	topRunKey,
+} from "../site-ranking";
+import {
+	compareSiteRadii,
+	type Pillars,
+	validateSiteWeights,
+} from "../site-score";
+import { TopSitesMap } from "./TopSitesMap";
+
+const copy = {
+	vi: {
+		open: "Tìm Top 5",
+		close: "Thu gọn",
+		title: "Top 5 vị trí khảo sát",
+		config: "Cấu hình đang áp dụng",
+		industry: "Ngành",
+		radius: "Bán kính",
+		weights: "Trọng số",
+		scope: "Phạm vi lọc tâm",
+		city: "Toàn TP Huế",
+		ward: "Phường, xã",
+		suggested: "Đề xuất theo địa bàn đang chọn: {names}",
+		changingScope: "Đổi phạm vi chỉ áp dụng cho lần tìm này.",
+		diverse: "Thứ tự đề xuất (giữ khoảng cách)",
+		pure: "Thứ tự thuần điểm",
+		minDistance: "Khoảng cách tối thiểu {metres} m giữa các tâm.",
+		run: "Tìm vị trí",
+		cancel: "Hủy",
+		loading: "Đang tải lớp đường…",
+		progress: "Đang chấm {done}/{total}",
+		walking:
+			"Đang ở chế độ vùng đi bộ. Chuyển sang bán kính trước khi tìm Top 5.",
+		switchRadius: "Chuyển sang bán kính",
+		empty:
+			"Không có điểm nào đủ điểm. Thử mở rộng phạm vi, đổi bán kính hoặc tải lớp thiếu.",
+		none: "0 mốc có điểm hợp lệ. Đã xét {valid} ứng viên, chấm {scored}.",
+		few: "Chỉ tìm được {count} mốc (tối đa 5). Lý do bị loại: {reasons}",
+		counts:
+			"{valid} ứng viên hợp lệ · đã chấm {scored} · có điểm {eligible} · chọn {selected}",
+		skipped: "Bỏ qua {count} mốc vì quá gần mốc đã chọn.",
+		runMeta: "{dataVersion} · {formulaVersion} · {wardName}",
+		rank: "Hạng",
+		select: "Chọn so sánh",
+		locate: "Định vị",
+		details: "Chi tiết",
+		hideDetails: "Ẩn chi tiết",
+		coords: "WGS84",
+		copyCoords: "Sao chép tọa độ",
+		copied: "Đã sao chép",
+		axes: "Ba trục điểm",
+		opponents: "Đối thủ đã tính",
+		sample: "POI cùng ngành",
+		access: "Tiếp cận đường",
+		why: "Lý do",
+		thin: "Mẫu mỏng: ít hơn 10 điểm cùng ngành trong vòng.",
+		missing: "Thiếu điểm: {reason}",
+		axisLead: "Trục đóng góp cao nhất: {axis} ({value}/100).",
+		limit: "Hạn chế: {text}",
+		selection: "Đã chọn theo thứ tự bấm",
+		mapping: "{rank} → {letter}",
+		apply: "Đưa vào so sánh",
+		applyHint: "Cần 2–3 điểm.",
+		replace:
+			"A/B/C hiện tại và số liệu tài chính đã nhập sẽ bị thay bằng lựa chọn này.",
+		confirm: "Thay thế A/B/C",
+		discard: "Giữ nguyên",
+		reorderUp: "Lên",
+		reorderDown: "Xuống",
+		remove: "Bỏ chọn",
+		runFailed: "Lần tìm bị lỗi. Thử lại.",
+		stale: "Đầu vào đã đổi; kết quả cũ không còn hiệu lực.",
+		openPdf: "Tải PDF từ kết quả này",
+		bias: "Ứng viên là POI có tên đã công bố, không phải mặt bằng đang cho thuê; tập này nghiêng về nơi có nhiều POI.",
+	},
+	en: {
+		open: "Find Top 5",
+		close: "Collapse",
+		title: "Top 5 survey sites",
+		config: "Configuration in use",
+		industry: "Industry",
+		radius: "Radius",
+		weights: "Weights",
+		scope: "Candidate-centre scope",
+		city: "All of Huế city",
+		ward: "Ward or commune",
+		suggested: "Suggested from the current area: {names}",
+		changingScope: "Changing the scope only applies to this search.",
+		diverse: "Proposed order (spacing kept)",
+		pure: "Pure score order",
+		minDistance: "At least {metres} m between centres.",
+		run: "Find sites",
+		cancel: "Cancel",
+		loading: "Loading the road layer…",
+		progress: "Scoring {done}/{total}",
+		walking:
+			"You are in walking catchment mode. Switch to a radius before finding Top 5.",
+		switchRadius: "Switch to radius",
+		empty:
+			"No site had a valid score. Try a wider scope, another radius, or load the missing layer.",
+		none: "0 sites scored. {valid} candidates examined, {scored} scored.",
+		few: "Only {count} sites found (max 5). Rejections: {reasons}",
+		counts:
+			"{valid} valid candidates · {scored} scored · {eligible} with a score · {selected} selected",
+		skipped: "{count} sites skipped for being too close to an accepted one.",
+		runMeta: "{dataVersion} · {formulaVersion} · {wardName}",
+		rank: "Rank",
+		select: "Select for comparison",
+		locate: "Locate",
+		details: "Details",
+		hideDetails: "Hide details",
+		coords: "WGS84",
+		copyCoords: "Copy coordinates",
+		copied: "Copied",
+		axes: "Three axis scores",
+		opponents: "Counted competitors",
+		sample: "Same-industry POIs",
+		access: "Road access",
+		why: "Why",
+		thin: "Thin sample: fewer than 10 same-industry points in the circle.",
+		missing: "Missing score: {reason}",
+		axisLead: "Highest contributing axis: {axis} ({value}/100).",
+		limit: "Limitation: {text}",
+		selection: "Selected in click order",
+		mapping: "{rank} → {letter}",
+		apply: "Send to comparison",
+		applyHint: "Needs 2–3 sites.",
+		replace:
+			"The current A/B/C and the finance you entered will be replaced by this selection.",
+		confirm: "Replace A/B/C",
+		discard: "Keep as is",
+		reorderUp: "Up",
+		reorderDown: "Down",
+		remove: "Remove",
+		runFailed: "The search failed. Try again.",
+		stale: "Inputs changed; the old result no longer applies.",
+		openPdf: "Download PDF from these results",
+		bias: "Candidates are published named POIs, not properties for rent; the set leans toward places with many POIs.",
+	},
+} as const;
+
+type PanelCopy = (typeof copy)[keyof typeof copy];
+
+type Phase =
+	| { kind: "idle" }
+	| { kind: "running"; done: number; total: number }
+	| { kind: "ready"; run: TopRun }
+	| { kind: "failed" };
+
+export type TopSitesPanelProps = {
+	data: Data;
+	locale: "vi" | "en";
+	industry: Industry;
+	radiusKm: number;
+	weights: Pillars;
+	/** Wards already selected in the study scope. */
+	scopeWards: string[];
+	/** True when Compare is in walking catchment mode. */
+	walking: boolean;
+	onSwitchToRadius: () => void;
+	loadRoads: () => void;
+	/** One single update with the chosen centres in A/B/C order. */
+	onApply: (centers: { lon: number; lat: number }[]) => void;
+	/** Highlight a site in the A/B panes without moving anything. */
+	onLocate?: (site: TopSite) => void;
+	/** The page's current centres, to say what will be replaced. */
+	currentCenters: { lon: number; lat: number }[];
+	hasFinance: boolean;
+	pdf?: (label: string) => React.ReactNode;
+	excludedIds?: string[];
+	/** Collapsed state is owned by the page so the maps do not move. */
+	open: boolean;
+	onOpenChange: (open: boolean) => void;
+	/** The PDF tab receives only the completed, immutable ranking. */
+	onRunResult?: (run: TopRun | null) => void;
+};
+
+function fill(template: string, values: Record<string, string>): string {
+	return template.replace(/\{(\w+)\}/g, (_, key: string) => values[key] ?? "");
+}
+
+function reasonList(run: TopRun): string {
+	return (
+		Object.entries(run.rejected)
+			.filter(([, count]) => count > 0)
+			.map(([reason, count]) => `${reason} (${count})`)
+			.join(", ") || "—"
+	);
+}
+
+function axisLead(
+	site: TopSite,
+	weights: Pillars,
+	text: PanelCopy,
+): string | null {
+	const percentiles = site.result.percentiles;
+	if (!percentiles) return null;
+	const axes = ["demand", "competition", "access"] as const;
+	let best: (typeof axes)[number] = "demand";
+	for (const axis of axes) {
+		if (percentiles[axis] * weights[axis] > percentiles[best] * weights[best])
+			best = axis;
+	}
+	return fill(text.axisLead, {
+		axis: best,
+		value: percentiles[best].toFixed(1),
+	});
+}
+
+export function TopSitesPanel({
+	data,
+	locale,
+	industry,
+	radiusKm,
+	weights,
+	scopeWards,
+	walking,
+	onSwitchToRadius,
+	loadRoads,
+	onApply,
+	onLocate,
+	currentCenters,
+	hasFinance,
+	pdf,
+	excludedIds,
+	open,
+	onOpenChange,
+	onRunResult,
+}: TopSitesPanelProps) {
+	const text = copy[locale];
+	const valid =
+		validateSiteWeights(weights).valid &&
+		compareSiteRadii.some((r) => r === radiusKm);
+	const [scopeCode, setScopeCode] = useState("");
+	const [diverse, setDiverse] = useState(true);
+	const [phase, setPhase] = useState<Phase>({ kind: "idle" });
+	const [selected, setSelected] = useState<string[]>([]);
+	const [expanded, setExpanded] = useState<string | null>(null);
+	const [confirming, setConfirming] = useState(false);
+	const [copied, setCopied] = useState<string | null>(null);
+	const controllerRef = useRef<AbortController | null>(null);
+	const requestedKeyRef = useRef<string | null>(null);
+	const [waiting, setWaiting] = useState<string | null>(null);
+	const request = JSON.stringify([
+		industry,
+		radiusKm,
+		weights,
+		scopeCode,
+		diverse,
+		walking,
+		excludedIds,
+		data.version,
+	]);
+
+	const wardOptions = useMemo(
+		() =>
+			(data.wards?.features ?? [])
+				.map((feature) => {
+					const props = (feature.properties ?? {}) as Record<string, unknown>;
+					const code = String(props.code ?? props.id ?? "").trim();
+					return { code, name: String(props.name ?? code).trim() };
+				})
+				.filter((ward) => ward.code)
+				.sort((a, b) => a.name.localeCompare(b.name, "vi")),
+		[data.wards],
+	);
+
+	// Default the scope to the first selected ward, without overriding a choice.
+	useEffect(() => {
+		setScopeCode((current) => (current ? current : (scopeWards[0] ?? "")));
+	}, [scopeWards]);
+
+	const options = useMemo(
+		() => ({
+			data,
+			industry,
+			radiusKm,
+			weights,
+			wardCode: scopeCode,
+			diverse,
+			excludedIds: excludedIds ?? [],
+		}),
+		[data, industry, radiusKm, weights, scopeCode, diverse, excludedIds],
+	);
+	const key = useMemo(() => topRunKey(options), [options]);
+	const stale = phase.kind === "ready" && phase.run.key !== key;
+
+	const cancel = useCallback(() => {
+		controllerRef.current?.abort();
+		setWaiting(null);
+		controllerRef.current = null;
+		setPhase({ kind: "idle" });
+	}, []);
+
+	// Any input change aborts an in-flight run and drops the old result instead
+	// of showing it as current or allowing it to publish after the new render.
+	useEffect(() => {
+		if (controllerRef.current && (walking || requestedKeyRef.current !== key)) {
+			controllerRef.current.abort();
+			controllerRef.current = null;
+			setPhase({ kind: "idle" });
+		}
+		if (phase.kind !== "ready" || (phase.run.key === key && !walking)) return;
+		setPhase({ kind: "idle" });
+		onRunResult?.(null);
+	}, [key, onRunResult, phase, walking]);
+
+	useEffect(() => () => controllerRef.current?.abort(), []);
+
+	const run = useCallback(async () => {
+		if (walking || !valid) return;
+		if (!data.roads) {
+			setWaiting(request);
+			loadRoads();
+			return;
+		}
+		controllerRef.current?.abort();
+		const controller = new AbortController();
+		controllerRef.current = controller;
+		requestedKeyRef.current = key;
+		onRunResult?.(null);
+		setExpanded(null);
+		setSelected([]);
+		setConfirming(false);
+		setPhase({ kind: "running", done: 0, total: 0 });
+		try {
+			const result = await rankTopSites(
+				options,
+				controller.signal,
+				(done, total) => {
+					setPhase({ kind: "running", done, total });
+				},
+			);
+			if (controller.signal.aborted || requestedKeyRef.current !== key) return;
+			setPhase({ kind: "ready", run: result });
+			onRunResult?.(result);
+		} catch (error) {
+			if (controller.signal.aborted) return;
+			if (error instanceof Error && error.name === "AbortError") return;
+			setPhase({ kind: "failed" });
+		} finally {
+			if (controllerRef.current === controller) controllerRef.current = null;
+		}
+	}, [
+		valid,
+		walking,
+		data.roads,
+		loadRoads,
+		options,
+		key,
+		onRunResult,
+		request,
+	]);
+
+	// A click while roads are absent continues the same request after StudyWorkspace loads them.
+	useEffect(() => {
+		if (!waiting) return;
+		if (waiting !== request || walking) {
+			setWaiting(null);
+			return;
+		}
+		if (!data.roads) return;
+		setWaiting(null);
+		void run();
+	}, [data.roads, run, walking, waiting, request]);
+
+	const run_ = phase.kind === "ready" && !stale && !walking ? phase.run : null;
+	const byId = useMemo(() => {
+		const map = new Map<string, TopSite>();
+		for (const site of run_?.sites ?? []) map.set(site.id, site);
+		return map;
+	}, [run_]);
+
+	const toggleSelect = useCallback((id: string) => {
+		setConfirming(false);
+		setSelected((current) => {
+			if (current.includes(id)) return current.filter((entry) => entry !== id);
+			if (current.length >= 3) return current;
+			return [...current, id];
+		});
+	}, []);
+
+	const move = useCallback((index: number, delta: -1 | 1) => {
+		setSelected((current) => {
+			const target = index + delta;
+			if (target < 0 || target >= current.length) return current;
+			const next = [...current];
+			const [item] = next.splice(index, 1);
+			next.splice(target, 0, item);
+			return next;
+		});
+	}, []);
+
+	const mapping = selected
+		.map((id, index) => ({ id, letter: "ABC"[index] }))
+		.map((entry) => ({
+			...entry,
+			site: byId.get(entry.id),
+		}))
+		.filter(
+			(entry): entry is typeof entry & { site: TopSite } =>
+				entry.site !== undefined,
+		);
+	const canApply = mapping.length >= 2 && mapping.length <= 3;
+
+	const apply = useCallback(() => {
+		if (!canApply) return;
+		onApply(
+			mapping.map((entry) => ({
+				lon: entry.site.lon,
+				lat: entry.site.lat,
+			})),
+		);
+		setConfirming(false);
+		setSelected([]);
+	}, [canApply, mapping, onApply]);
+
+	const nothingToReplace = currentCenters.length === 0 && !hasFinance;
+
+	return (
+		<section
+			id="top-sites-panel"
+			hidden={!open}
+			className="study-panel study-compare-top study-compare-noprint"
+			aria-labelledby="compare-top-title"
+			data-testid="top-panel"
+		>
+			<div className="study-compare-top-head">
+				<h2 id="compare-top-title">{text.title}</h2>
+				<button
+					type="button"
+					data-testid="top-close"
+					aria-expanded={open}
+					onClick={() => onOpenChange(!open)}
+				>
+					{open ? text.close : text.open}
+				</button>
+			</div>
+			{open && (
+				<>
+					<fieldset className="study-compare-top-config">
+						<legend>{text.config}</legend>
+						<p className="hue-hint">
+							{text.industry}: {industryLabel(industry, locale)} · {text.radius}
+							: {Math.round(radiusKm * 1000)} m · {text.weights}:{" "}
+							{weights.demand}/{weights.competition}/{weights.access}
+						</p>
+						<div className="study-compare-top-row">
+							<label className="study-compare-inline-field">
+								<span>{text.scope}</span>
+								<select
+									data-testid="top-ward"
+									value={scopeCode}
+									onChange={(event) => setScopeCode(event.target.value)}
+								>
+									<option value="">{text.city}</option>
+									{wardOptions.map((ward) => (
+										<option key={ward.code} value={ward.code}>
+											{ward.name} ({ward.code})
+										</option>
+									))}
+								</select>
+							</label>
+							<label>
+								<input
+									type="checkbox"
+									checked={diverse}
+									onChange={(event) => setDiverse(event.target.checked)}
+								/>
+								{diverse ? text.diverse : text.pure}
+							</label>
+						</div>
+						<p className="hue-hint">
+							{scopeWards.length
+								? fill(text.suggested, {
+										names: scopeWards
+											.map(
+												(code) =>
+													wardOptions.find((ward) => ward.code === code)
+														?.name ?? code,
+											)
+											.join(", "),
+									})
+								: text.changingScope}{" "}
+							{diverse &&
+								text.minDistance.replace(
+									"{metres}",
+									String(Math.min(250, radiusKm * 500)),
+								)}{" "}
+							{text.bias}
+						</p>
+					</fieldset>
+					{walking ? (
+						<div className="study-actions" role="status">
+							<span>{text.walking}</span>
+							<button type="button" onClick={onSwitchToRadius}>
+								{text.switchRadius}
+							</button>
+						</div>
+					) : waiting ? (
+						<p role="status">{text.loading}</p>
+					) : null}
+					<div className="study-actions">
+						<button
+							type="button"
+							data-testid="top-run"
+							disabled={!valid || walking || phase.kind === "running"}
+							aria-busy={phase.kind === "running"}
+							onClick={() => void run()}
+						>
+							{phase.kind === "running"
+								? fill(text.progress, {
+										done: String(phase.done),
+										total: String(phase.total),
+									})
+								: text.run}
+						</button>
+						{waiting || phase.kind === "running" ? (
+							<button type="button" data-testid="top-cancel" onClick={cancel}>
+								{text.cancel}
+							</button>
+						) : null}
+					</div>
+					{!valid && (
+						<p role="alert">
+							{locale === "vi"
+								? "Chọn bán kính 250, 500, 750 hoặc 1.000 m và nhập trọng số không âm có tổng 100%."
+								: "Choose 250, 500, 750 or 1,000 m and non-negative weights adding up to 100%."}
+						</p>
+					)}{" "}
+					{phase.kind === "failed" ? (
+						<p className="hue-hint" role="alert">
+							{text.runFailed}{" "}
+							<button type="button" onClick={() => void run()}>
+								{text.run}
+							</button>
+						</p>
+					) : null}
+					{stale ? (
+						<p className="hue-hint" role="status">
+							{text.stale}
+						</p>
+					) : null}
+					{run_ ? (
+						<div data-testid="top-results" className="top-results">
+							<p className="hue-hint">
+								{locale === "vi"
+									? `Đã quét ${run_.examined} POI · `
+									: `Scanned ${run_.examined} POIs · `}
+								{fill(text.counts, {
+									valid: String(run_.valid),
+									scored: String(run_.scored),
+									eligible: String(run_.eligible),
+									selected: String(run_.sites.length),
+								})}
+							</p>
+							<p className="hue-hint">
+								{fill(text.runMeta, {
+									dataVersion: run_.dataVersion,
+									formulaVersion: run_.formulaVersion,
+									wardName: run_.wardName || text.city,
+								})}
+							</p>
+							{run_.sites.length === 0 ? (
+								<p className="hue-hint" role="status">
+									{fill(text.none, {
+										valid: String(run_.valid),
+										scored: String(run_.scored),
+									})}{" "}
+									{text.empty} {reasonList(run_)}
+								</p>
+							) : run_.sites.length < TOP_SITE_LIMIT ? (
+								<p className="hue-hint">
+									{fill(text.few, {
+										count: String(run_.sites.length),
+										reasons: reasonList(run_),
+									})}
+								</p>
+							) : null}
+							{run_.skipped > 0 ? (
+								<p className="hue-hint">
+									{fill(text.skipped, { count: String(run_.skipped) })}
+								</p>
+							) : null}
+
+							<TopSitesMap
+								data={data}
+								sites={run_.sites}
+								radiusKm={radiusKm}
+								activeId={expanded}
+								onSelect={(id) =>
+									setExpanded((old) => (old === id ? null : id))
+								}
+								locale={locale}
+							/>
+
+							<ol className="top-list">
+								{run_.sites.map((site, index) => {
+									const position = index + 1;
+									const result = site.result;
+									const chosenAt = selected.indexOf(site.id);
+									const isOpen = expanded === site.id;
+									const coordinates = `${site.lat.toFixed(6)}, ${site.lon.toFixed(6)}`;
+									return (
+										<li
+											key={site.id}
+											className="top-row"
+											data-testid={`top-row-${position}`}
+											data-rank={site.rank}
+											data-selected={chosenAt >= 0 || undefined}
+										>
+											<div className="top-row-head">
+												<span className="top-rank">#{position}</span>
+												{run_.sites.some(
+													(other) =>
+														other.id !== site.id && other.rank === site.rank,
+												) ? (
+													<small>
+														{locale === "vi" ? "Đồng hạng" : "Tie"} {site.rank}
+													</small>
+												) : null}
+												<strong>{site.name}</strong>
+												<span className="hue-hint">
+													{site.wardName || site.wardCode || "—"}
+												</span>
+												<span className="top-score">
+													{result.score === null
+														? "—"
+														: `${result.score.toFixed(1)}/100`}
+												</span>
+											</div>
+											{result.thinSample ? (
+												<span className="top-warning">{text.thin}</span>
+											) : null}
+											{result.reason ? (
+												<span className="top-warning">
+													{fill(text.missing, { reason: result.reason })}
+												</span>
+											) : null}
+											<div className="study-actions">
+												<button
+													type="button"
+													data-testid={`top-select-${position}`}
+													aria-pressed={chosenAt >= 0}
+													disabled={chosenAt < 0 && selected.length >= 3}
+													onClick={() => toggleSelect(site.id)}
+												>
+													{text.select}
+												</button>
+												{onLocate ? (
+													<button
+														type="button"
+														onClick={() => {
+															onLocate(site);
+															setExpanded(site.id);
+														}}
+													>
+														{text.locate}
+													</button>
+												) : null}
+												<button
+													type="button"
+													aria-expanded={isOpen}
+													onClick={() =>
+														setExpanded((old) =>
+															old === site.id ? null : site.id,
+														)
+													}
+												>
+													{isOpen ? text.hideDetails : text.details}
+												</button>
+											</div>
+											{isOpen ? (
+												<div className="top-details">
+													<p>
+														{text.coords}: <code>{coordinates}</code>{" "}
+														<button
+															type="button"
+															onClick={() => {
+																void navigator.clipboard
+																	?.writeText(coordinates)
+																	.then(() => setCopied(site.id))
+																	.catch(() => setCopied(null));
+															}}
+														>
+															{copied === site.id
+																? text.copied
+																: text.copyCoords}
+														</button>
+													</p>
+													<p>
+														{text.axes}:{" "}
+														{result.percentiles
+															? `demand ${result.percentiles.demand.toFixed(1)} · competition ${result.percentiles.competition.toFixed(1)} · access ${result.percentiles.access.toFixed(1)}`
+															: "—"}
+													</p>
+													<p>
+														{text.opponents}:{" "}
+														{result.countedCompetitorCount ?? "—"} ·{" "}
+														{text.sample}: {result.matchedPoiCount ?? "—"} ·{" "}
+														{text.access}:{" "}
+														{result.nearestMajorRoad
+															? `${Math.round(result.nearestMajorRoad.meters)} m`
+															: "—"}
+													</p>
+													<p>
+														{text.why}: {axisLead(site, weights, text) ?? "—"}
+													</p>
+												</div>
+											) : null}
+										</li>
+									);
+								})}
+							</ol>
+
+							<div className="study-compare-top-selection">
+								<h3>{text.selection}</h3>
+								{mapping.length ? (
+									<ul>
+										{mapping.map((entry, index) => (
+											<li key={entry.id}>
+												<span>
+													{fill(text.mapping, {
+														rank: `#${run_.sites.indexOf(entry.site) + 1}`,
+														letter: entry.letter,
+													})}
+												</span>
+												<span>{entry.site.name}</span>
+												<button
+													type="button"
+													disabled={index === 0}
+													onClick={() => move(index, -1)}
+												>
+													{text.reorderUp}
+												</button>
+												<button
+													type="button"
+													disabled={index === mapping.length - 1}
+													onClick={() => move(index, 1)}
+												>
+													{text.reorderDown}
+												</button>
+												<button
+													type="button"
+													onClick={() => toggleSelect(entry.id)}
+												>
+													{text.remove}
+												</button>
+											</li>
+										))}
+									</ul>
+								) : (
+									<p className="hue-hint">{text.applyHint}</p>
+								)}
+								<div className="study-actions">
+									<button
+										type="button"
+										data-testid="top-apply"
+										disabled={!canApply}
+										onClick={() => {
+											if (nothingToReplace) apply();
+											else setConfirming(true);
+										}}
+									>
+										{text.apply}
+									</button>
+									{pdf?.(text.openPdf)}
+								</div>
+								{confirming ? (
+									<div className="study-compare-top-confirm" role="alertdialog">
+										<p>
+											{locale === "vi" ? "Thay ghim" : "Replace pins"}{" "}
+											{currentCenters.map((_, i) => "ABC"[i]).join("/")}{" "}
+											{hasFinance
+												? locale === "vi"
+													? "và xóa số liệu tài chính"
+													: "and clear financial inputs"
+												: ""}
+											?
+										</p>
+										<div className="study-actions">
+											<button type="button" onClick={apply}>
+												{text.confirm}
+											</button>
+											<button
+												type="button"
+												onClick={() => setConfirming(false)}
+											>
+												{text.discard}
+											</button>
+										</div>
+									</div>
+								) : null}
+							</div>
+						</div>
+					) : null}
+				</>
+			)}
+		</section>
+	);
+}

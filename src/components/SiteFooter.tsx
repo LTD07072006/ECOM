@@ -11,6 +11,7 @@ const HUE_NAV_ITEMS = [
 	["/hue/compare", "Mặt bằng", "Sites"],
 	["/hue/fieldwork", "Thực địa", "Fieldwork"],
 	["/hue/heritage", "Bản sắc Huế", "Huế heritage"],
+	["/hue/guide", "Hướng dẫn", "Guide"],
 ] as const;
 
 export function SiteFooter() {

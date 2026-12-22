@@ -16,6 +16,9 @@ import {
 	wemapBounds,
 	wemapFitVisible,
 	wemapFraming,
+	wemapFrameInsets,
+	type WemapFrame,
+	type WemapInsets,
 	type WemapMap,
 } from "./wemap-map";
 
@@ -94,6 +97,46 @@ export function focusRadius(
 	if (!bounds) return false;
 	const framing = wemapFraming(map);
 	if (!framing) return false;
+	return wemapFitVisible(map, bounds, framing, {
+		padding: focusPadding,
+		maxZoom: 16,
+	});
+}
+
+/** Both floating control strips can hide the circles on short desktops. */
+export function studyToolbarInsets(
+	frame: WemapFrame,
+	insets: WemapInsets,
+	toolbarBottom: number | null,
+	modesTop?: number,
+): WemapInsets {
+	const { top, bottom } = wemapFrameInsets(frame, {
+		headerBottom: Math.max(frame.y + insets.top, toolbarBottom ?? frame.y),
+		sheetTop: Math.min(
+			frame.y + frame.height - insets.bottom,
+			modesTop ?? Infinity,
+		),
+	});
+	return { ...insets, top, bottom };
+}
+
+export function focusStudyRadius(
+	map: WemapMap,
+	centers: readonly Coordinates[],
+	radiusKm: number,
+): boolean {
+	const framing = wemapFraming(map);
+	const bounds = radiusBounds(centers, radiusKm);
+	if (!framing || !bounds) return false;
+	const study = map.getCanvas().closest(".study-map");
+	const tools = study?.querySelector(".hue-tools")?.getBoundingClientRect();
+	const modes = study?.querySelector(".hue-map-modes")?.getBoundingClientRect();
+	framing.insets = studyToolbarInsets(
+		framing.frame,
+		framing.insets,
+		tools?.bottom ?? null,
+		modes?.height ? modes.top : undefined,
+	);
 	return wemapFitVisible(map, bounds, framing, {
 		padding: focusPadding,
 		maxZoom: 16,

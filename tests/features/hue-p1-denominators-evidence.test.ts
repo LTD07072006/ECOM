@@ -459,7 +459,9 @@ describe("P1.2 Customers total label and Heritage bridgehead named POIs + CSV", 
 				loadRoads: () => undefined,
 			}),
 		);
-		expect(vi).toContain("Tổng điểm 4 nguồn (không phải số khách hàng)");
+		expect(vi).toContain(
+			"POI thuộc 4 nhóm theo dõi (không phải số khách hàng)",
+		);
 
 		const en = renderToStaticMarkup(
 			createElement(Customers, {
@@ -476,7 +478,7 @@ describe("P1.2 Customers total label and Heritage bridgehead named POIs + CSV", 
 				loadRoads: () => undefined,
 			}),
 		);
-		expect(en).toContain("4-source POI total (not customers)");
+		expect(en).toContain("POIs in the 4 tracked groups (not customers)");
 	});
 
 	test("Heritage bridge summary reports 85 named / 172 unique POIs and exports unit-preserving CSV", () => {

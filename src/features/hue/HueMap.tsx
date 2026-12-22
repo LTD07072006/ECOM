@@ -47,6 +47,8 @@ import {
 } from "./points";
 import { wardNames } from "./roads";
 import {
+	basemapSwitchPending,
+	readMapCamera,
 	computeFocusPadding,
 	createWemapRenderer,
 	type HueBasemapKind,
@@ -997,15 +999,10 @@ export function HueMap({
 		const remember = () => {
 			const live = instance?.map;
 			if (!live) return;
-			const { lng, lat } = live.getCenter();
-			const zoom = live.getZoom();
-			camera.current = {
-				center: [lng, lat],
-				zoom,
-				pitch: live.getPitch(),
-				bearing: live.getBearing(),
-			};
-			if (Number.isFinite(zoom)) onZoomChangeRef.current?.(zoom);
+			const view = readMapCamera(live);
+			if (!view) return;
+			camera.current = view;
+			onZoomChangeRef.current?.(view.zoom);
 		};
 		const reportZoom = () => {
 			const live = instance?.map;
@@ -1045,6 +1042,7 @@ export function HueMap({
 			},
 			onBasemapError: () => {
 				if (cancelled || basemapRef.current === "local") return;
+				basemapSeqRef.current += 1;
 				// A dead proxy or expired token falls back cleanly (VIETMAP → WeMap/MapLibre, WeMap → MapLibre).
 				const source = basemapRef.current === "vietmap" ? "vietmap" : "wemap";
 				if (fallBackToLocal(source)) return;
@@ -1439,6 +1437,13 @@ export function HueMap({
 	};
 
 	const notice = hueMapNotice({ status, basemap, basemapStatus, fellBack });
+	// A cross-engine switch replaces the canvas before its tiles arrive.
+	const switching = basemapSwitchPending({
+		basemap,
+		activeBasemap,
+		basemapStatus,
+	});
+	const canvasHidden = notice.canvas !== null && !switching;
 	const fallbackText = notice.canvas === null ? null : text[notice.canvas];
 	const basemapText = {
 		loading: basemap === "vietmap" ? text.vietmapLoading : text.basemapLoading,
@@ -1645,12 +1650,12 @@ export function HueMap({
 				) : null}
 				<div
 					ref={surface}
-					aria-hidden={notice.canvas !== null}
+					aria-hidden={canvasHidden}
 					style={{
 						position: "absolute",
 						inset: 0,
 						background: googleActive ? "transparent" : "var(--lane-paper)",
-						opacity: notice.canvas === null ? 1 : 0,
+						opacity: canvasHidden ? 0 : 1,
 					}}
 				/>
 				{children}
@@ -1841,7 +1846,7 @@ export function HueMap({
 					aria-live="polite"
 					data-map-status={status}
 				>
-					{fallbackText}
+					{switching ? basemapText.loading : fallbackText}
 				</p>
 			) : null}
 			{fallbackReason ? (

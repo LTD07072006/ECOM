@@ -305,6 +305,14 @@ describe("compareCsv", () => {
 		expect(quoted[1]).toBe('Phường "A", B');
 	});
 
+	test("uses the same English alley labels in the export and comparison", () => {
+		const csv = compareCsv([], metric, "en", { filterLabel: "all" });
+		expect(csvCells(csv).slice(10, 12)).toEqual([
+			"Alley segments",
+			"Alleys (km)",
+		]);
+	});
+
 	test("marks a row that a filter dropped from the scope", () => {
 		const csv = compareCsv(
 			compareWards(data, ["99999"], "pois"),
@@ -489,5 +497,21 @@ describe("WardAnalysis block", () => {
 		expect(html).toContain("Bỏ 99999 khỏi so sánh");
 		// The swap control still offers the units that are in scope.
 		expect(html).toContain("Đổi 99999 thành địa bàn khác");
+	});
+});
+
+describe("WardAnalysis English terminology", () => {
+	test("the filter hint keeps Vietnamese only for the word it cites", () => {
+		const en = renderAnalysis("en");
+		expect(en).toContain(
+			"POI, business sites and alleys (kiệt) follow the active filters",
+		);
+		expect(en).not.toContain("business sites and kiệt follow");
+		expect(en).toContain("Alley segments");
+		expect(en).toContain("Alleys (km)");
+		// Vietnamese copy is untouched.
+		expect(renderAnalysis("vi")).toContain(
+			"Số POI, cơ sở kinh doanh và kiệt đọc theo bộ lọc đang bật",
+		);
 	});
 });

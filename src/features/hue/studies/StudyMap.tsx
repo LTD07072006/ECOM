@@ -17,12 +17,19 @@ import { syncIsochroneLayers } from "../engines/valhalla-hue";
 import { HueMap, type HueMapStatus } from "../HueMap";
 import type { BasemapSource } from "../hue-display-policy";
 import { radiusCircle, setToolCollection } from "../map-tools";
+import { focusStudyRadius } from "../radius-focus";
 import type { Basemap, Data, Layer, MapEngine, MapProps } from "../model";
 import { type Coordinates, namedMapPoints, pointProperties } from "../points";
 import { streetZoom } from "../roads";
 import type { HueBasemapKind, WemapMap } from "../wemap-map";
 
 export type StudyStylePreset = "default" | "openfreemap" | "imperial";
+export type StudyRadiusFocus = {
+	centers: readonly Coordinates[];
+	radiusKm: number;
+	/** Changing this token refits even when the circles have not moved. */
+	token?: number | string;
+};
 export type StudyStyleStatus =
 	| "loading"
 	| "openfreemap"
@@ -34,6 +41,8 @@ type Props = Partial<Omit<MapProps, "visible">> & {
 	visible?: Partial<Record<Layer, boolean>>;
 	centers?: Coordinates[];
 	radiusKm?: number;
+	/** Fits both radius circles into the visible canvas, below the study toolbar. */
+	fitRadius?: StudyRadiusFocus | null;
 	focus?: Coordinates;
 	zoom?: number;
 	onMovePin?: (index: number, point: Coordinates) => void;
@@ -118,6 +127,7 @@ export const StudyMap = memo(function StudyMap({
 	pointMode = "clusters",
 	centers = empty,
 	radiusKm,
+	fitRadius = null,
 	focus,
 	zoom,
 	onMovePin,
@@ -232,6 +242,11 @@ export const StudyMap = memo(function StudyMap({
 		mapStatus !== "error";
 	const draggable = !!onMovePin;
 	const lastFocus = useRef<string | null>(null);
+	const lastRadiusFit = useRef<{
+		map: WemapMap;
+		engine: MapEngine;
+		fit: StudyRadiusFocus;
+	} | null>(null);
 	const lon = focus?.lon,
 		lat = focus?.lat;
 	useEffect(() => {
@@ -245,6 +260,19 @@ export const StudyMap = memo(function StudyMap({
 		if (lon !== undefined && lat !== undefined)
 			map.jumpTo({ center: [lon, lat], zoom: zoom ?? 14 });
 	}, [map, lon, lat, zoom]);
+	useEffect(() => {
+		if (!map || !fitRadius) return;
+		const last = lastRadiusFit.current;
+		if (
+			last &&
+			last.map === map &&
+			last.engine === engine &&
+			last.fit === fitRadius
+		)
+			return;
+		lastRadiusFit.current = { map, engine, fit: fitRadius };
+		focusStudyRadius(map, fitRadius.centers, fitRadius.radiusKm);
+	}, [map, engine, fitRadius]);
 	useEffect(() => {
 		if (!map) return;
 		const pick = (e: { lngLat: { lng: number; lat: number } }) =>

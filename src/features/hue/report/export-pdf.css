@@ -1,0 +1,240 @@
+/* Advanced PDF export dialog — sits in the report tab and Top 5 results. */
+
+.hue-pdf-export {
+	display: inline-flex;
+	min-inline-size: 0;
+	max-inline-size: 100%;
+}
+
+.hue-pdf-open {
+	min-block-size: 2rem;
+	padding: 0.35rem 0.75rem;
+	border: 1px solid var(--accent-teal-deep, #174b68);
+	border-radius: 0.45rem;
+	background: var(--surface, #fff);
+	color: var(--accent-teal-deep, #174b68);
+	font: inherit;
+	cursor: pointer;
+}
+
+.hue-pdf-open:hover {
+	background: #eef7fa;
+}
+
+.hue-pdf-overlay {
+	position: fixed;
+	inset: 0;
+	z-index: 60;
+	display: grid;
+	place-items: center;
+	padding: 1rem;
+	background: rgb(12 32 44 / 45%);
+}
+
+.hue-pdf-overlay[hidden] {
+	display: none;
+}
+
+.hue-pdf-panel {
+	display: grid;
+	gap: 0.75rem;
+	inline-size: min(34rem, 100%);
+	max-block-size: min(86dvh, 46rem);
+	overflow: auto;
+	padding: 1rem 1.125rem 1.125rem;
+	border: 1px solid #b8d2df;
+	border-radius: 0.75rem;
+	background: var(--surface, #fff);
+	color: var(--ink, #142d43);
+	box-shadow: 0 18px 44px rgb(11 35 48 / 24%);
+}
+
+.hue-pdf-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.75rem;
+}
+
+.hue-pdf-head h3 {
+	margin: 0;
+	font-size: 1.05rem;
+	line-height: 1.3;
+}
+
+.hue-pdf-close {
+	border: 1px solid var(--line-strong, #c6d5de);
+	border-radius: 0.4rem;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	padding: 0.25rem 0.55rem;
+	cursor: pointer;
+}
+
+.hue-pdf-field {
+	display: grid;
+	gap: 0.25rem;
+	font-size: 0.85rem;
+}
+
+.hue-pdf-field input {
+	min-block-size: 2rem;
+	padding: 0.3rem 0.5rem;
+	border: 1px solid var(--line-strong, #c6d5de);
+	border-radius: 0.4rem;
+	font: inherit;
+	color: inherit;
+	background: var(--surface, #fff);
+}
+
+.hue-pdf-scope {
+	display: grid;
+	gap: 0.2rem;
+	padding: 0.5rem 0.65rem;
+	border: 1px solid #d5e2ea;
+	border-radius: 0.5rem;
+	background: #f6fafc;
+	font-size: 0.8rem;
+	line-height: 1.45;
+}
+
+.hue-pdf-scope p {
+	margin: 0;
+}
+
+.hue-pdf-options,
+.hue-pdf-stale-choices {
+	display: grid;
+	gap: 0.35rem;
+	margin: 0;
+	padding: 0.55rem 0.65rem;
+	border: 1px solid #d5e2ea;
+	border-radius: 0.5rem;
+	font-size: 0.82rem;
+}
+
+.hue-pdf-options legend,
+.hue-pdf-stale-choices legend {
+	padding-inline: 0.25rem;
+	font-weight: 600;
+}
+
+.hue-pdf-options label,
+.hue-pdf-stale-choices label {
+	display: flex;
+	align-items: center;
+	gap: 0.4rem;
+	cursor: pointer;
+}
+
+.hue-pdf-empty,
+.hue-pdf-stale,
+.hue-pdf-note,
+.hue-pdf-error,
+.hue-pdf-privacy {
+	margin: 0;
+	padding: 0.5rem 0.65rem;
+	border-radius: 0.5rem;
+	font-size: 0.8rem;
+	line-height: 1.45;
+}
+
+.hue-pdf-empty {
+	border: 1px solid #b8d2df;
+	background: #f4f9fb;
+}
+
+.hue-pdf-stale {
+	display: grid;
+	gap: 0.4rem;
+	border: 1px solid var(--status-warning-border, #d5a23c);
+	background: var(--status-warning-bg, #fff7e4);
+	color: var(--status-warning-fg, #6b4700);
+}
+
+.hue-pdf-stale p {
+	margin: 0;
+}
+
+.hue-pdf-note {
+	border: 1px solid #e7cf9b;
+	background: #fffaf0;
+}
+
+.hue-pdf-privacy {
+	padding: 0;
+}
+
+.hue-pdf-actions {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: 0.5rem;
+}
+
+.hue-pdf-actions button {
+	min-block-size: 2.1rem;
+	padding: 0.4rem 0.8rem;
+	border-radius: 0.45rem;
+	font: inherit;
+	cursor: pointer;
+}
+
+.hue-pdf-download {
+	border: 1px solid var(--accent-teal-deep, #174b68);
+	background: var(--accent-teal-deep, #174b68);
+	color: #fff;
+	font-weight: 600;
+}
+
+.hue-pdf-download:disabled,
+.hue-pdf-print:disabled,
+.hue-pdf-close:disabled {
+	cursor: not-allowed;
+	opacity: 0.55;
+}
+
+.hue-pdf-print {
+	border: 1px solid var(--line-strong, #c6d5de);
+	background: var(--surface, #fff);
+	color: inherit;
+}
+
+.hue-pdf-status {
+	margin: 0;
+	min-block-size: 1rem;
+	font-size: 0.78rem;
+	color: var(--lane-ink-2, #4d6472);
+}
+
+.hue-pdf-error {
+	border: 1px solid #e4b3ad;
+	background: #fff1ef;
+	color: #7a241a;
+}
+
+.hue-pdf-export .hue-hint {
+	font-size: 0.78rem;
+	color: var(--lane-ink-2, #4d6472);
+}
+
+@media (max-width: 40rem) {
+	.hue-pdf-overlay {
+		align-items: end;
+		padding: 0;
+	}
+
+	.hue-pdf-panel {
+		inline-size: 100%;
+		max-block-size: 90dvh;
+		border-radius: 0.75rem 0.75rem 0 0;
+	}
+}
+
+@media print {
+	body .hue-pdf-export,
+	body .hue-pdf-export .hue-pdf-overlay {
+		display: none;
+	}
+}

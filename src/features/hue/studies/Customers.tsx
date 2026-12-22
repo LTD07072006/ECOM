@@ -12,6 +12,7 @@ import {
 import {
 	buildFallbackIsochrones,
 	countPointsInIsochrones,
+	fallbackContourRadiusKm,
 	HUE_DEFAULT_CONTOURS,
 	HUE_ISOCHRONE_COSTINGS,
 	type HueIsochroneCosting,
@@ -95,6 +96,7 @@ const copy = {
 		selectCenter: (index: number) => `Xem tâm ${centerName(index)} trên bản đồ`,
 		removeCenter: (index: number) => `Bỏ tâm ${centerName(index)}`,
 		clearCenters: "Xóa cả hai tâm",
+		viewBoth: "Xem cả hai",
 		centerSummary: (total: number, competitors: number) =>
 			`Đang vẽ ${total} · cùng ngành ${competitors}`,
 		extraCenters: (count: number) =>
@@ -121,7 +123,7 @@ const copy = {
 		thCenter: "Tâm",
 		thRadius: "Bán kính",
 		thArea: "Diện tích",
-		thTotal: "Tổng điểm 4 nguồn (không phải số khách hàng)",
+		thTotal: "POI thuộc 4 nhóm theo dõi (không phải số khách hàng)",
 		countsCaption:
 			"Bảng đếm điểm POI từ 4 nguồn trong vòng tròn (không phải số lượng khách hàng hay lượt ghé).",
 		thNamed: "Có tên",
@@ -175,8 +177,8 @@ const copy = {
 		},
 		engineWemap: "WeMap SDK · Nền WeMap",
 		retryOpenFreeMap: "Thử lại nền OpenFreeMap",
-		isochroneLegend: "Vùng tiếp cận Valhalla (5 · 10 · 15 phút từ tâm A)",
-		isochroneToggleLabel: "Vùng tiếp cận 5–10–15 phút",
+		isochroneLegend: "Vùng tiếp cận từ tâm A",
+		isochroneToggleLabel: "Hiện vùng tiếp cận",
 		isochroneCosting: {
 			auto: "Ô tô",
 			bicycle: "Xe đạp",
@@ -184,11 +186,12 @@ const copy = {
 		},
 		isochroneProvider: {
 			valhalla: "Valhalla mạng đường thực",
-			fallback: "Mô hình vùng cục bộ (không cần khóa)",
+			fallback:
+				"Ước tính cục bộ · khoảng cách tham khảo, không phải thời gian đi bộ theo mạng đường Valhalla.",
 		},
 		isochroneLoading: "Đang tính vùng tiếp cận…",
 		isochroneNoCenter:
-			"Đặt tâm A để vẽ 3 vòng thời gian đi lại (5, 10, 15 phút) và đếm điểm dịch vụ cùng cơ sở mẫu.",
+			"Đặt tâm A để xem ba vùng tiếp cận và đếm POI cùng cơ sở mẫu.",
 		isochroneOutOfBounds:
 			"Tâm A nằm ngoài khung tọa độ Huế (15,9–16,8°N; 107,0–108,3°E) nên không vẽ vùng tiếp cận.",
 		isochroneThBand: "Vòng",
@@ -238,6 +241,7 @@ const copy = {
 			`Show centre ${centerName(index)} on the map`,
 		removeCenter: (index: number) => `Remove centre ${centerName(index)}`,
 		clearCenters: "Clear both centres",
+		viewBoth: "View both",
 		centerSummary: (total: number, competitors: number) =>
 			`Drawn ${total} · same industry ${competitors}`,
 		extraCenters: (count: number) =>
@@ -264,7 +268,7 @@ const copy = {
 		thCenter: "Centre",
 		thRadius: "Radius",
 		thArea: "Area",
-		thTotal: "4-source POI total (not customers)",
+		thTotal: "POIs in the 4 tracked groups (not customers)",
 		countsCaption:
 			"Counts recorded POI points from 4 sources inside each circle (not customer headcount or footfall).",
 		thNamed: "Named",
@@ -318,8 +322,8 @@ const copy = {
 		},
 		engineWemap: "WeMap SDK · WeMap basemap",
 		retryOpenFreeMap: "Retry OpenFreeMap",
-		isochroneLegend: "Valhalla travel-time catchment (5 · 10 · 15 min from A)",
-		isochroneToggleLabel: "5–10–15 min catchment rings",
+		isochroneLegend: "Catchment from A",
+		isochroneToggleLabel: "Show catchment",
 		isochroneCosting: {
 			auto: "Car",
 			bicycle: "Bicycle",
@@ -327,11 +331,12 @@ const copy = {
 		},
 		isochroneProvider: {
 			valhalla: "Live Valhalla road network",
-			fallback: "Key-free local catchment model",
+			fallback:
+				"Local estimate · reference distances, not Valhalla street-network walking times.",
 		},
 		isochroneLoading: "Calculating catchment rings…",
 		isochroneNoCenter:
-			"Place Centre A to draw 5, 10 and 15-minute reach rings and count real POIs and sample businesses inside each band.",
+			"Place Centre A to see three catchment bands and count POIs and sample businesses.",
 		isochroneOutOfBounds:
 			"Centre A sits outside the Huế bounds (15.9–16.8°N, 107.0–108.3°E), so no catchment is drawn.",
 		isochroneThBand: "Band",
@@ -377,12 +382,14 @@ export function Customers({
 	scope,
 	update,
 	onlineBasemap = false,
+	onlineWalking = false,
 }: StudyProps) {
 	const c = copy[locale];
 	const ids = useId();
 	const [sources, setSources] = useState<SourceToggles>(defaultSources);
 	const [mode, setMode] = useState<PointMode>("heat");
 	const [active, setActive] = useState(0);
+	const [fitNonce, setFitNonce] = useState(0);
 	const [armed, setArmed] = useState(false);
 	const [store, setStore] = useState<FoodSurveyStore | null>(null);
 	const [storeLoaded, setStoreLoaded] = useState(false);
@@ -411,6 +418,14 @@ export function Customers({
 	}, []);
 
 	const centers = useMemo(() => scope.centers.slice(0, 2), [scope.centers]);
+	const fitRadius = useMemo(
+		() => ({
+			centers,
+			radiusKm: scope.radiusKm,
+			token: `${activeBasemap}:${fitNonce}`,
+		}),
+		[activeBasemap, centers, fitNonce, scope.radiusKm],
+	);
 	const extraCenters = scope.centers.length - centers.length;
 	const activeIndex = Math.min(active, Math.max(0, centers.length - 1));
 	const activeCentre = centers[activeIndex] ?? null;
@@ -428,7 +443,7 @@ export function Customers({
 	}, [costing, isochroneEnabled, pointA, pointAInHue]);
 
 	useEffect(() => {
-		if (!isochroneEnabled || !pointA || !pointAInHue) {
+		if (!onlineWalking || !isochroneEnabled || !pointA || !pointAInHue) {
 			setRemoteIsochrone(null);
 			setIsochroneLoading(false);
 			return;
@@ -472,7 +487,7 @@ export function Customers({
 		return () => {
 			abort.abort();
 		};
-	}, [costing, isochroneEnabled, pointA, pointAInHue]);
+	}, [costing, isochroneEnabled, pointA, pointAInHue, onlineWalking]);
 
 	const activeIsochrone =
 		isochroneEnabled && pointA && pointAInHue
@@ -624,6 +639,13 @@ export function Customers({
 						>
 							{c.loadExamples}
 						</button>
+					) : centers.length === 2 ? (
+						<button
+							type="button"
+							onClick={() => setFitNonce((value) => value + 1)}
+						>
+							{c.viewBoth}
+						</button>
 					) : null}
 					<Link href="/hue/compare">
 						{locale === "vi"
@@ -648,6 +670,7 @@ export function Customers({
 					isochroneGeoJson={activeIsochrone?.geojson ?? null}
 					centers={centers}
 					radiusKm={scope.radiusKm}
+					fitRadius={centers.length === 2 ? fitRadius : null}
 					selectedCodes={scope.wards}
 					pointMode={mode}
 					focus={centers[activeIndex]}
@@ -710,8 +733,8 @@ export function Customers({
 										</strong>
 										<span>
 											{locale === "vi"
-												? `điểm dịch vụ trong vùng (${formatNumber(locale, census?.named ?? 0)} có tên)`
-												: `service locations in the area (${formatNumber(locale, census?.named ?? 0)} named)`}
+												? `POI thuộc 4 nhóm theo dõi (${formatNumber(locale, census?.named ?? 0)} có tên)`
+												: `POIs in the 4 tracked groups (${formatNumber(locale, census?.named ?? 0)} named)`}
 										</span>
 									</p>
 									<div className="hue-customers-bars">
@@ -909,7 +932,15 @@ export function Customers({
 																	"#0f766e",
 															}}
 														/>
-														{c.isochroneMin(band.minutes)}
+														{activeIsochrone.provider === "fallback"
+															? formatDistance(
+																	fallbackContourRadiusKm(
+																		activeIsochrone.costing,
+																		band.minutes,
+																	),
+																	locale,
+																)
+															: c.isochroneMin(band.minutes)}
 													</th>
 													<td>{formatNumber(locale, band.pois)}</td>
 													<td>{formatNumber(locale, band.namedPois)}</td>

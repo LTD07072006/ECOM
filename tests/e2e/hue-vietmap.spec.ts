@@ -73,7 +73,9 @@ async function openHueWithViLocale(page: Page) {
 	);
 	const wemapItem = menu.locator('[role="menuitemradio"][data-source="wemap"]');
 	const configured = (await vietmapItem.count()) > 0;
-	const wemapAvailable = (await wemapItem.count()) > 0;
+	// Unconfigured WeMap remains listed but disabled; exercise Local instead.
+	const wemapAvailable =
+		(await wemapItem.count()) > 0 && (await wemapItem.isEnabled());
 	// Close menu so callers start from a clean closed toolbar state.
 	await trigger.click();
 	await expect(menu).toBeHidden();
