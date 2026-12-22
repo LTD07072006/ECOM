@@ -201,7 +201,6 @@ export async function rankTopSites(
 	const excluded = normalizedExcluded(options.excludedIds);
 	const scoreOptions = excluded.length
 		? {
-				excludeAnchorIds: excluded,
 				excludeReason: "user-selected-anchor-replacement",
 			}
 		: {};
@@ -216,6 +215,7 @@ export async function rankTopSites(
 			lon: candidate.lon,
 			lat: candidate.lat,
 			name: candidate.name,
+			anchorId: excluded.includes(candidate.id) ? candidate.id : undefined,
 		}));
 		const results = scoreSitesDetailed(
 			options.data,

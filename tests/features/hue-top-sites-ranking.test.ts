@@ -764,6 +764,22 @@ describe("hue top sites ranking", () => {
 			expect(site.result.excludedAnchorIds).toEqual([]);
 		}
 
+		const nearby = await rankTopSites(
+			{
+				...baseOptions,
+				data: equalData({ extraClose: true }),
+				wardCode: "30000",
+				diverse: false,
+				excludedIds: ["eq/c-0"],
+			},
+			new AbortController().signal,
+			() => {},
+		);
+		expect(
+			nearby.sites.find((site) => site.id === "eq/c-0b")?.result
+				.countedCompetitorCount,
+		).toBe(2);
+
 		const invalidWeights = { demand: 50, competition: 50, access: 10 };
 		const invalid = await rankTopSites(
 			{ ...baseOptions, weights: invalidWeights },
