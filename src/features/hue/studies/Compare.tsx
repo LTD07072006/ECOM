@@ -3167,24 +3167,6 @@ export function Compare({
 
 	return (
 		<div className="study-compare">
-			<ResearchBriefCard
-				scope={researchScope}
-				brief={researchBrief}
-				onChange={setResearchBrief}
-				consent={researchConsent}
-				locale={locale}
-				compact
-			/>
-			<label className="research-flow-consent">
-				<input
-					type="checkbox"
-					checked={researchConsent}
-					onChange={(event) => setResearchConsent(event.target.checked)}
-				/>{" "}
-				{vi
-					? "Cho phép lưu khảo sát và ảnh chụp quyết định trên thiết bị"
-					: "Allow survey observations and decision snapshots to be saved on this device"}
-			</label>
 			{/* ====================== 1. P0.4 TOP-OF-PAGE VERDICT SUMMARY ====================== */}
 			<section
 				className="study-compare-verdict"
@@ -3555,6 +3537,25 @@ export function Compare({
 					</div>
 				)}
 			</section>
+
+			<ResearchBriefCard
+				scope={researchScope}
+				brief={researchBrief}
+				onChange={setResearchBrief}
+				consent={researchConsent}
+				locale={locale}
+				compact
+			/>
+			<label className="research-flow-consent">
+				<input
+					type="checkbox"
+					checked={researchConsent}
+					onChange={(event) => setResearchConsent(event.target.checked)}
+				/>{" "}
+				{vi
+					? "Cho phép lưu khảo sát và ảnh chụp quyết định trên thiết bị"
+					: "Allow survey observations and decision snapshots to be saved on this device"}
+			</label>
 
 			<div className="study-compare-settings">
 				<ul className="study-compare-verdict-bullets">
