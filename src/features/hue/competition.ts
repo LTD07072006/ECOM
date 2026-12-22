@@ -458,8 +458,14 @@ type Position = [number, number];
 const MERIDIAN_M = 110574;
 const EQUATOR_M = 111320;
 
+/** Published geometry is static, so its parsed rings are reused per array. */
+const parsedPositions = new WeakMap<object, Position[]>();
+const parsedGeometryPolygons = new WeakMap<GeoJSON.Geometry, Position[][][]>();
+
 function positionsOf(value: unknown): Position[] {
 	if (!Array.isArray(value)) return [];
+	const cached = parsedPositions.get(value);
+	if (cached) return cached;
 	const points: Position[] = [];
 	for (const entry of value) {
 		if (
@@ -472,7 +478,34 @@ function positionsOf(value: unknown): Position[] {
 		)
 			points.push([entry[0], entry[1]]);
 	}
+	parsedPositions.set(value, points);
 	return points;
+}
+
+function ringsContain(
+	rings: readonly Position[][],
+	point: Coordinates,
+): boolean {
+	const [outer, ...holes] = rings;
+	if (!outer || outer.length < 3) return false;
+	if (!ringContains(outer, point)) return false;
+	for (const hole of holes) {
+		if (hole.length >= 3 && ringContains(hole, point)) return false;
+	}
+	return true;
+}
+
+function geometryPolygons(geometry: GeoJSON.Geometry): Position[][][] {
+	const cached = parsedGeometryPolygons.get(geometry);
+	if (cached) return cached;
+	const polygons =
+		geometry.type === "Polygon"
+			? [geometry.coordinates.map(positionsOf)]
+			: geometry.type === "MultiPolygon"
+				? geometry.coordinates.map((polygon) => polygon.map(positionsOf))
+				: [];
+	parsedGeometryPolygons.set(geometry, polygons);
+	return polygons;
 }
 
 /** Outer rings of the city polygon(s); holes are ignored, as Huế has none. */
@@ -520,16 +553,8 @@ export function polygonContains(
 	polygon: readonly (readonly (readonly number[])[])[],
 	point: Coordinates,
 ): boolean {
-	const [outerRaw, ...holesRaw] = polygon;
-	if (!outerRaw) return false;
-	const outer = positionsOf(outerRaw);
-	if (outer.length < 3) return false;
-	if (!ringContains(outer, point)) return false;
-	for (const holeRaw of holesRaw) {
-		const hole = positionsOf(holeRaw);
-		if (hole.length >= 3 && ringContains(hole, point)) return false;
-	}
-	return true;
+	const rings = polygon.map((ring) => positionsOf(ring));
+	return ringsContain(rings, point);
 }
 
 /**
@@ -540,16 +565,9 @@ export function geometryContains(
 	point: Coordinates,
 ): boolean {
 	if (!geometry) return false;
-	if (geometry.type === "Polygon") {
-		const rings = geometry.coordinates.map(positionsOf);
-		return polygonContains(rings, point);
-	}
-	if (geometry.type === "MultiPolygon") {
-		return geometry.coordinates.some((polygon) =>
-			polygonContains(polygon.map(positionsOf), point),
-		);
-	}
-	return false;
+	if (geometry.type !== "Polygon" && geometry.type !== "MultiPolygon")
+		return false;
+	return geometryPolygons(geometry).some((rings) => ringsContain(rings, point));
 }
 
 /** null means the page holds no city polygon, so nothing can be claimed. */
