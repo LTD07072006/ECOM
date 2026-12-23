@@ -138,6 +138,7 @@ import {
 	collectionsFromLoad,
 	type DatasetKey,
 	datasetOrder,
+	featureProperties,
 	type LoadMap,
 	type LoadState,
 } from "./workspace-data";
@@ -311,7 +312,28 @@ export function HueWorkspace({
 
 	const [visible, setVisible] =
 		useState<Record<Layer, boolean>>(initialHueVisible);
-	const [selection, setSelection] = useState<Selection | null>(null);
+	const [selection, select] = useState<Selection | null>(null);
+	const [scan, setScan] = useState<{
+		centers: Coordinates[];
+		radiusKm: number;
+	} | null>(null);
+	const clearScan = useCallback(() => {
+		setScan(null);
+		setFitRequest(null);
+	}, []);
+	const setSelection = useCallback(
+		(next: Selection | null) => {
+			if (
+				!next ||
+				next.dataset !== selection?.dataset ||
+				featureProperties(next.feature).id !==
+					featureProperties(selection.feature).id
+			)
+				clearScan();
+			select(next);
+		},
+		[clearScan, selection],
+	);
 	const [namedAlleyOnly, setNamedAlleyOnly] = useState(false);
 	const [map, setMap] = useState<WemapMap | null>(null);
 	const [mapEngine, setMapEngine] = useState<"wemap" | "maplibre">("maplibre");
@@ -489,9 +511,9 @@ export function HueWorkspace({
 	const [radiusKm, setRadiusKm] = useState<number | null>(null);
 	// While a tour runs, the circles and radius it paints are the tour's own; the
 	// reader's saved values sit untouched underneath and come back on `end`.
-	const radius = tourView?.radiusKm ?? radiusKm ?? 1;
+	const radius = tourView?.radiusKm ?? scan?.radiusKm ?? radiusKm ?? 1;
 	/** Circles in force: from a link, a place scan or the reader's own picks. */
-	const effectiveCenters = tourView?.centers ?? surveyCenters;
+	const effectiveCenters = tourView?.centers ?? scan?.centers ?? surveyCenters;
 	// A circle the workspace has to frame: a link's own, or one just scanned.
 	const [fitRequest, setFitRequest] = useState<{
 		centers: Coordinates[];
@@ -584,14 +606,25 @@ export function HueWorkspace({
 		setFitRequest(null);
 	}, [fitRequest, map, territoryReady]);
 	const addCenter = useCallback(
-		(center: Coordinates) =>
-			setSurveyCenters((current) =>
+		(center: Coordinates) => {
+			const current = scan?.centers ?? surveyCenters;
+			clearScan();
+			setRadiusKm(radius);
+			setSurveyCenters(
 				current.some((c) => c.lon === center.lon && c.lat === center.lat)
 					? current
 					: [...current.slice(-1), center],
-			),
-		[],
+			);
+		},
+		[scan, surveyCenters, clearScan, radius],
 	);
+	function changeRadius(km: number) {
+		if (scan) {
+			setSurveyCenters(scan.centers);
+			clearScan();
+		}
+		setRadiusKm(km);
+	}
 	// Phone sheet size; ignored above 60rem, where the detail is a side column.
 	const [sheet, setSheet] = useState<SheetSize>("half");
 	// Spec §2.2: the six switches start folded behind one 32 px button, so the
@@ -1008,7 +1041,14 @@ export function HueWorkspace({
 		},
 		[persistVietmapPrefs],
 	);
+	const frameScan = useCallback((center: Coordinates, km: number) => {
+		const request = { centers: [center], radiusKm: km };
+		setScan(request);
+		setFitRequest(request);
+	}, []);
 	const share = useHueShare({
+		clearScan,
+		scanKm: scan?.radiusKm ?? null,
 		map,
 		privateCamera,
 		data: namedCollections,
@@ -1027,16 +1067,18 @@ export function HueWorkspace({
 			roads: roadFilters,
 			poiMode,
 			industryKind,
-			radiusKm,
+			radiusKm: scan?.radiusKm ?? radiusKm,
 			// The tour's own circles are painted on the map, never shared: this is the
 			// reader's own survey, so a tour can never rewrite a centre-carrying URL.
-			surveyCenters,
+			surveyCenters: scan?.centers ?? surveyCenters,
 		},
-		onRadiusFocus: (focus) =>
-			setFitRequest({ centers: [focus.center], radiusKm: focus.radiusKm }),
+		onRadiusFocus: (focus, place) =>
+			place
+				? frameScan(focus.center, focus.radiusKm)
+				: setFitRequest({ centers: [focus.center], radiusKm: focus.radiusKm }),
 		apply: {
 			setVisible: handleShareSetVisible,
-			setSelection,
+			setSelection: select,
 			setNamedAlleyOnly,
 			setPointFilters,
 			setRoadFilters,
@@ -1060,12 +1102,14 @@ export function HueWorkspace({
 			)
 		)
 			setSelection(null);
-	}, [displayed, selection]);
+	}, [displayed, selection, setSelection]);
 
 	// Closing the panel hands focus back to whatever opened it, without asking
 	// the map to move: the camera stays where the visit left it.
 	const returnTo = useRef<HTMLElement | null>(null);
+	const { cancelRestore } = share;
 	const clearSelection = useCallback(() => {
+		cancelRestore();
 		setSelection(null);
 		const target = returnTo.current;
 		returnTo.current = null;
@@ -1079,7 +1123,7 @@ export function HueWorkspace({
 			next.focus({ preventScroll: true });
 			delete next.dataset.returningFocus;
 		});
-	}, []);
+	}, [setSelection, cancelRestore]);
 	const selectFeature = useCallback(
 		(next: Selection | null) => {
 			if (!next) {
@@ -1128,7 +1172,7 @@ export function HueWorkspace({
 						: current,
 			);
 		},
-		[clearSelection, field, activeBasemap, persistVietmapPrefs],
+		[clearSelection, field, activeBasemap, persistVietmapPrefs, setSelection],
 	);
 
 	// The map owns its keyboard shortcuts: clearing from there must not pull
@@ -1138,7 +1182,7 @@ export function HueWorkspace({
 			if (next) selectFeature(next);
 			else setSelection(null);
 		},
-		[selectFeature],
+		[selectFeature, setSelection],
 	);
 
 	function handleToggle(layer: Layer) {
@@ -1179,6 +1223,7 @@ export function HueWorkspace({
 	}
 
 	function resetScope() {
+		cancelRestore();
 		setDeckFilter({ group: null, kind: null });
 		chips.clear();
 		setJumpPoint(null);
@@ -1215,25 +1260,29 @@ export function HueWorkspace({
 	 * temporary pin there. The search box already named the ward and the nearest
 	 * points, so this only moves the camera and paints the pin.
 	 */
-	const jumpTo = useCallback((point: Coordinates | null) => {
-		if (!point) {
-			setJumpPoint(null);
-			setDraggedJumpPoint(null);
-			return;
-		}
-		const prev = jumpPointRef.current;
-		if (
-			prev &&
-			Math.abs(prev.lon - point.lon) < 1e-6 &&
-			Math.abs(prev.lat - point.lat) < 1e-6
-		) {
-			return;
-		}
-		setJumpPoint(point);
-		setPrivateCamera(true);
-		setSelection(null);
-		document.querySelector(".hue-stage")?.scrollIntoView({ block: "center" });
-	}, []);
+	const jumpTo = useCallback(
+		(point: Coordinates | null) => {
+			if (!point) {
+				setJumpPoint(null);
+				setDraggedJumpPoint(null);
+				return;
+			}
+			const prev = jumpPointRef.current;
+			if (
+				prev &&
+				Math.abs(prev.lon - point.lon) < 1e-6 &&
+				Math.abs(prev.lat - point.lat) < 1e-6
+			) {
+				return;
+			}
+			cancelRestore();
+			setJumpPoint(point);
+			setPrivateCamera(true);
+			setSelection(null);
+			document.querySelector(".hue-stage")?.scrollIntoView({ block: "center" });
+		},
+		[setSelection, cancelRestore],
+	);
 	const handleJumpAdjust = useCallback(([lon, lat]: [number, number]) => {
 		skipJumpFly.current = true;
 		setJumpPoint({ lon, lat });
@@ -1286,13 +1335,11 @@ export function HueWorkspace({
 	 */
 	const scanSelection = useCallback(
 		(km: number) => {
-			setRadiusKm(km);
 			const point = selection ? coordinatesOf(selection.feature) : null;
 			if (!point) return;
-			setSurveyCenters([point]);
-			setFitRequest({ centers: [point], radiusKm: km });
+			frameScan(point, km);
 		},
-		[selection],
+		[selection, frameScan],
 	);
 	/**
 	 * Opens the directions panel for a place, from the Place Card or a discovery
@@ -1971,10 +2018,13 @@ export function HueWorkspace({
 											polygon={polygon}
 											map={map}
 											onCenter={addCenter}
-											onClearCenters={() => setSurveyCenters([])}
+											onClearCenters={() => {
+												clearScan();
+												setSurveyCenters([]);
+											}}
 											onPolygon={setPolygon}
 											radiusKm={radius}
-											onRadius={setRadiusKm}
+											onRadius={changeRadius}
 											locale={locale}
 										/>
 									</details>
@@ -2090,7 +2140,8 @@ export function HueWorkspace({
 							collections={displayed}
 							raw={collections}
 							centers={effectiveCenters}
-							radiusKm={radiusKm}
+							radiusKm={scan?.radiusKm ?? radiusKm}
+							poiStatus={pois.status}
 							onScan={scanSelection}
 							onDirections={openDirections}
 							points={field ? collections : points}
@@ -2314,9 +2365,12 @@ export function HueWorkspace({
 										centers={effectiveCenters}
 										polygon={polygon}
 										radiusKm={radius}
-										onCenters={setSurveyCenters}
+										onCenters={(centers) => {
+											clearScan();
+											setSurveyCenters(centers);
+										}}
 										onPolygon={setPolygon}
-										onRadius={setRadiusKm}
+										onRadius={changeRadius}
 										selection={selection}
 										onSelect={locate}
 									/>

@@ -9,11 +9,29 @@ import {
 	defaultShareState,
 	encodeShareState,
 	maxSurveyCenters,
+	publicScan,
+	scanLink,
 	type ShareState,
 	shareLayers,
 	shareUrl,
 } from "../../src/features/hue/share-state";
 import { surveyAnalysis } from "../../src/features/hue/survey";
+
+test("public scan shares filters without private coordinates or notes", () => {
+	const href =
+		"https://example.test/hue?industry=cafe&lang=vi&poimode=heat&survey=107.5,16.4&radius=5&lon=107.5&lat=16.4&poicenter=107.5,16.4&note=PRIVATE#map";
+	const link = new URL(scanLink(href, { dataset: "pois", id: "node/1" }, 2));
+	for (const [key, value] of Object.entries({
+		industry: "cafe",
+		poimode: "heat",
+		lang: "vi",
+		scanKm: "2",
+		sel: "pois:node/1",
+	}))
+		expect(link.searchParams.get(key)).toBe(value);
+	expect(link.hash).toBe("#map");
+	expect(link.href).not.toMatch(/107\.5|16\.4|radius=|survey=|PRIVATE/);
+});
 
 function richState(): ShareState {
 	const state = defaultShareState();
@@ -65,6 +83,29 @@ function richState(): ShareState {
 }
 
 describe("share-state encoding", () => {
+	test("public scans reject bad values, duplicates and non-point layers", () => {
+		const parse = (suffix: string, layer = "pois") => {
+			const query = "sel=" + layer + ":a&scanKm=" + suffix;
+			return publicScan(
+				new URLSearchParams(query),
+				decodeShareState(query).state.selection,
+			);
+		};
+		for (const bad of [
+			"",
+			"-1",
+			"0",
+			"NaN",
+			"999",
+			"1&scanKm=5",
+			"1&radius=0.5",
+			"1&survey=107.5,16.4",
+			"1&sel=pois:b",
+		])
+			expect(parse(bad)).toBeNull();
+		expect(parse("1", "wards")).toBeNull();
+		expect(parse("5", "companies")).toBe(5);
+	});
 	test("comparison restores up to five distinct codes independently of ward isolation", () => {
 		const { state, issues } = decodeShareState(
 			"?compare=19753,19753,19789,bad,19815,20001,20002,20003&ward=19789",

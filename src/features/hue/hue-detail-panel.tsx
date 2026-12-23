@@ -1,6 +1,13 @@
 "use client";
 
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import {
+	type ReactNode,
+	useEffect,
+	useId,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import "../../app/styles/hue-place-card.css";
 import { formatNumber } from "../../lib/i18n";
 import type { Locale } from "../../lib/i18n/locale";
@@ -23,19 +30,26 @@ import {
 	type Coordinates,
 	coordinatesOf,
 	dropSurveyPoint,
+	initialPoints,
 	isSaved,
 	kindLabel,
 	mapHref,
 	mergeSurveyPoint,
 	parseSurveyPoints,
 	pointProperties,
+	radiusCount,
 	type SurveyPoint,
 	surveyPointFrom,
 	surveyStorageKey,
 } from "./points";
 import { RoadDetail } from "./RoadControls";
 import { clippedLengthMeters, roadKindLabel } from "./roads";
-import { defaultShareState, shareDatasets, shareUrl } from "./share-state";
+import {
+	defaultShareState,
+	scanLink,
+	shareDatasets,
+	shareUrl,
+} from "./share-state";
 import { sightById } from "./sights-data";
 import type { WardFilters } from "./wards";
 import {
@@ -219,6 +233,7 @@ export type HueDetailPanelProps = {
 	centers?: readonly Coordinates[];
 	/** Analysis radius in kilometres, or null when no circle is on. */
 	radiusKm?: number | null;
+	poiStatus?: string;
 };
 
 /**
@@ -241,6 +256,7 @@ export function HueDetailPanel({
 	onScan,
 	centers = [],
 	radiusKm = null,
+	poiStatus,
 	unobstructed = false,
 }: HueDetailPanelProps) {
 	const locale = useLocale();
@@ -263,11 +279,32 @@ export function HueDetailPanel({
 	const compact =
 		card && (shown?.dataset === "companies" || shown?.dataset === "pois");
 	const at = compact ? coordinatesOf(shown.feature) : null;
+	const poiLayer = (raw ?? collections).pois;
+	const scanRadius =
+		at && centers.some((center) => samePlace(center, at)) ? radiusKm : null;
+	const count = useMemo(() => {
+		const center = shown && coordinatesOf(shown.feature);
+		return center && scanRadius && poiLayer
+			? radiusCount(
+					{ pois: poiLayer },
+					{ ...initialPoints, center, radiusKm: scanRadius },
+				)
+			: null;
+	}, [shown, scanRadius, poiLayer]);
 	const glance = compact
 		? [
-				at && centers.some((center) => samePlace(center, at)) && radiusKm
-					? (locale === "vi" ? "Bán kính: " : "Radius: ") +
-						formatDistance(radiusKm, locale)
+				scanRadius
+					? count !== null
+						? locale === "vi"
+							? `Trong ${scanRadius} km có ${count} POI ghi nhận`
+							: `${count} POIs recorded within ${scanRadius} km`
+						: poiStatus === "failed"
+							? locale === "vi"
+								? "Thiếu lớp POI"
+								: "POI layer unavailable"
+							: locale === "vi"
+								? "Đang tải POI…"
+								: "Loading POIs…"
 					: locale === "vi"
 						? "Chọn bán kính"
 						: "Choose radius",
@@ -461,6 +498,26 @@ export function HueDetailPanel({
 				) : null}
 				{shown && glance.length ? (
 					<p className="hue-detail-glance">
+						{scanRadius && compact && (
+							<button
+								type="button"
+								className="hue-place-action"
+								onClick={(event) => {
+									const details = event.currentTarget
+										.closest(".hue-detail")
+										?.querySelector<HTMLDetailsElement>(
+											".hue-detail-body > .hue-place-more",
+										);
+									if (details) {
+										details.open = true;
+										details.querySelector("summary")?.focus();
+										details.scrollIntoView({ block: "nearest" });
+									}
+								}}
+							>
+								{locale === "vi" ? "Xem phân tích vùng" : "View area analysis"}
+							</button>
+						)}
 						{glance.map((figure) => (
 							<span key={figure}>{figure}</span>
 						))}
@@ -719,7 +776,7 @@ export const cardCopy = {
 		actions: "Thao tác nhanh cho địa điểm này",
 		directions: "Chỉ đường",
 		directionsExternal: "Chỉ đường ↗",
-		scan: "Quét bán kính",
+		scan: "Quét quanh điểm",
 		scanPreset: (km: number) => `Quét ${km} km`,
 		scanAround: (name: string) => `Quét quanh ${name}`,
 		viewing: (name: string) => `Đang xem ${name}`,
@@ -732,17 +789,15 @@ export const cardCopy = {
 		savedStatus: "Đã lưu điểm cần khảo sát.",
 		removedStatus: "Đã bỏ điểm khỏi danh sách khảo sát.",
 		share: "Chia sẻ",
-		shared:
-			"Đã sao chép liên kết địa điểm (không gồm bán kính hay tâm phân tích).",
-		manual:
-			"Trình duyệt không cho sao chép. Liên kết địa điểm ở ô bên dưới (không gồm bán kính hay tâm phân tích).",
+		shared: "Đã sao chép liên kết địa điểm.",
+		manual: "Trình duyệt không cho sao chép. Liên kết địa điểm ở ô bên dưới.",
 		circle: (distance: string) => `Xung quanh trong bán kính ${distance}`,
 	},
 	en: {
 		actions: "Quick actions for this place",
 		directions: "Directions",
 		directionsExternal: "Directions ↗",
-		scan: "Scan a radius",
+		scan: "Scan around this point",
 		scanPreset: (km: number) => `Scan ${km} km`,
 		scanAround: (name: string) => `Scan around ${name}`,
 		viewing: (name: string) => `Viewing ${name}`,
@@ -755,10 +810,9 @@ export const cardCopy = {
 		savedStatus: "Saved as a survey point.",
 		removedStatus: "Removed from the survey list.",
 		share: "Share",
-		shared:
-			"The place link was copied (no radius or analysis centre included).",
+		shared: "The place link was copied.",
 		manual:
-			"The browser blocked the copy. The place link is in the field below (no radius or analysis centre included).",
+			"The browser blocked the copy. The place link is in the field below.",
 		circle: (distance: string) => `Around within ${distance}`,
 	},
 } as const;
@@ -998,8 +1052,15 @@ function PlaceActions({
 	}
 
 	async function sharePlace() {
-		const href = publicPlaceHref(window.location.href, selection);
-		if (!href) return;
+		if (!shareablePlace(selection)) return;
+		const href = scanLink(
+			window.location.href,
+			{
+				dataset: selection.dataset,
+				id: String(featureProperties(selection.feature).id),
+			},
+			scanned && radiusKm && [1, 2, 5].includes(radiusKm) ? radiusKm : null,
+		);
 		const clipboard = navigator.clipboard;
 		if (!clipboard?.writeText) {
 			setLink(href);

@@ -533,7 +533,7 @@ function siteCaveats(
 					(s.ranks.length - s.missing) +
 					"/" +
 					s.ranks.length +
-					"): " +
+					(vi ? " cấu hình có điểm): " : " configurations scored): ") +
 					s.ranks.map((r) => r ?? "—").join(" / ")
 			: vi
 				? "Chưa đánh giá độ ổn định"
@@ -603,10 +603,11 @@ function drawRecommendations(
 	layout.paragraph(
 		(locale === "vi" ? "Nguồn POI OSM: " : "OSM POI snapshot: ") +
 			(top.poiSourceDate ?? copy.noData) +
-			(sites.some((site) => site.stability)
+			(sites.some((site) => site.stability?.best != null)
 				? (locale === "vi"
-						? " · Hạng trong nhóm cố định: "
-						: " · Fixed shortlist rank: ") + "500/750 m × 40/35/25, 60/20/20"
+						? ` · Độ ổn định trong nhóm ${sites.length} mốc đã chọn. Không xếp hạng lại toàn thành phố: `
+						: ` · Stability among the ${sites.length} selected sites. Not a citywide reranking: `) +
+					"500/750 m × 40/35/25, 60/20/20"
 				: ""),
 		{ size: 9, gapAfter: 3 },
 	);

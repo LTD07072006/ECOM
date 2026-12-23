@@ -857,6 +857,8 @@
 }
 
 .hue-map-basemap-status {
+	inset-inline-end: auto;
+	max-inline-size: min(21rem, calc(100% - 2rem));
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;

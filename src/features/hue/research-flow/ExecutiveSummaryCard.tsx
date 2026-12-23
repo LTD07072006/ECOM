@@ -1347,7 +1347,7 @@ export function ExecutiveSummaryCard({
 
 			{summary.topReasons.length > 0 ? (
 				<ul className="rf-exec-summary-reasons">
-					{summary.topReasons.map((reason) => {
+					{summary.topReasons.slice(0, 1).map((reason) => {
 						const ref = reason.evidenceRef;
 						return (
 							<li key={`${reason.label}:${ref?.code ?? ""}`}>
@@ -1376,7 +1376,7 @@ export function ExecutiveSummaryCard({
 			</p>
 
 			<div className="rf-exec-summary-next">
-				{onNavigateTab ? (
+				{onNavigateTab && summary.nextStep.targetTab !== "compare" ? (
 					<button
 						type="button"
 						className="rf-exec-next-btn"
@@ -1396,6 +1396,21 @@ export function ExecutiveSummaryCard({
 				<summary>
 					{vi ? "6 câu hỏi quyết định" : "6 decision questions"}
 				</summary>
+				{summary.topReasons.slice(1).map((reason) => (
+					<p key={reason.label}>
+						<strong>{reason.label}:</strong> {reason.detail}
+						{reason.evidenceRef && onInspectEvidence && (
+							<button
+								type="button"
+								onClick={() => {
+									if (reason.evidenceRef) onInspectEvidence(reason.evidenceRef);
+								}}
+							>
+								{vi ? "Xem căn cứ" : "View evidence"}
+							</button>
+						)}
+					</p>
+				))}
 				<ol className="rf-exec-six-list">
 					{summary.sixQuestions.map((item) => (
 						<li

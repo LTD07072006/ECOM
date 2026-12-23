@@ -618,6 +618,54 @@ export function decodeShareState(search: string): ShareDecode {
 
 /* ---------------------------------------------------------------- link build */
 
+/** A public scan is identified by the feature, never by private coordinates. */
+export function publicScan(
+	params: URLSearchParams,
+	selection: ShareSelection | null,
+) {
+	const values = params.getAll("scanKm");
+	if (
+		!selection ||
+		!["pois", "companies"].includes(selection.dataset) ||
+		params.getAll("sel").length !== 1 ||
+		params.has("survey") ||
+		params.has("radius") ||
+		values.length !== 1 ||
+		!/^[125]$/.test(values[0])
+	)
+		return null;
+	return Number(values[0]);
+}
+
+/** Only carry public navigation context, never arbitrary private query values. */
+export function scanLink(
+	href: string,
+	selection: ShareSelection | null,
+	km: number | null,
+) {
+	const source = new URL(href);
+	const state = km
+		? decodeShareState(source.search).state
+		: defaultShareState();
+	const url = new URL(
+		shareUrl(href, {
+			...state,
+			selection,
+			camera: null,
+			radiusKm: null,
+			surveyCenters: [],
+			points: { ...state.points, center: null },
+		}),
+	);
+	for (const key of ["lang", "locale", "extra"]) {
+		const value = source.searchParams.get(key);
+		if (value && /^[a-zA-Z0-9_-]{1,32}$/.test(value))
+			url.searchParams.set(key, value);
+	}
+	if (km) url.searchParams.set("scanKm", String(km));
+	if (/^#[\w-]+$/.test(source.hash)) url.hash = source.hash;
+	return url.href;
+}
 /** Replace a location's query and hash with the state, keeping only its path. */
 export function shareUrl(href: string, state: ShareState): string {
 	const path = href.split(/[?#]/)[0] ?? "";

@@ -2159,26 +2159,37 @@ export const OpenLayersCompareMap = memo(function OpenLayersCompareMap({
 					>
 						{text.modePin}
 					</button>
-					<button
-						type="button"
-						aria-pressed={activeMode === "measure-distance"}
-						onClick={() => toggleMeasureMode("distance")}
-					>
-						{text.measureDistance}
-					</button>
-					<button
-						type="button"
-						aria-pressed={activeMode === "measure-area"}
-						onClick={() => toggleMeasureMode("area")}
-					>
-						{text.measureArea}
-					</button>
 				</div>
 
 				<button type="button" popoverTarget={toolsId}>
 					{locale === "vi" ? "Thêm" : "More"}
 				</button>
 				<div id={toolsId} popover="auto" className="ol-compare-more">
+					<button
+						type="button"
+						aria-pressed={activeMode === "measure-distance"}
+						onClick={(event) => {
+							event.currentTarget
+								.closest<HTMLElement>("[popover]")
+								?.hidePopover();
+							toggleMeasureMode("distance");
+						}}
+					>
+						{text.measureDistance}
+					</button>
+					<button
+						type="button"
+						aria-pressed={activeMode === "measure-area"}
+						onClick={(event) => {
+							event.currentTarget
+								.closest<HTMLElement>("[popover]")
+								?.hidePopover();
+							toggleMeasureMode("area");
+						}}
+					>
+						{text.measureArea}
+					</button>
+
 					<div
 						className="ol-compare-toolgroup"
 						role="group"

@@ -586,6 +586,13 @@ export function TopSitesPanel({
 					) : null}
 					{run_ ? (
 						<div data-testid="top-results" className="top-results">
+							{run_.sites.some((site) => site.stability?.best != null) && (
+								<p>
+									{locale === "vi"
+										? `Độ ổn định trong nhóm ${run_.sites.length} mốc đã chọn. Không xếp hạng lại toàn thành phố.`
+										: `Stability among the ${run_.sites.length} selected sites. Not a citywide reranking.`}
+								</p>
+							)}
 							<p className="hue-hint">
 								{locale === "vi"
 									? `Đã quét ${run_.examined} POI · `
@@ -703,14 +710,19 @@ export function TopSitesPanel({
 																"{date}",
 																run_.poiSourceDate ?? "—",
 															)}{" "}
-															{sensitivity && sensitivity.best !== null ? (
+															{run_.sites.length > 1 &&
+															sensitivity &&
+															sensitivity.best !== null ? (
 																<>
 																	{locale === "vi"
 																		? "Hạng trong nhóm cố định"
 																		: "Fixed shortlist rank"}
 																	: {sensitivity.best}–{sensitivity.worst} ·{" "}
-																	{4 - sensitivity.missing}/4 · 500/750 m ×
-																	40/35/25, 60/20/20:{" "}
+																	{4 - sensitivity.missing}/4{" "}
+																	{locale === "vi"
+																		? "cấu hình có điểm"
+																		: "configurations scored"}{" "}
+																	· 500/750 m × 40/35/25, 60/20/20:{" "}
 																	{sensitivity.ranks
 																		.map((rank) => rank ?? "—")
 																		.join(" → ")}

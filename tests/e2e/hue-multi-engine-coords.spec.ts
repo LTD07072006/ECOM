@@ -213,6 +213,11 @@ test.describe("Huế multi-engine & coordinate precision E2E", () => {
 		await expect(
 			page.locator('.study-map[data-basemap-status="fallback"]').first(),
 		).toBeVisible({ timeout: 25_000 });
+		await page
+			.locator(".ol-compare-toolbar")
+			.first()
+			.getByRole("button", { name: "Thêm", exact: true })
+			.click();
 		await expect(
 			page.getByRole("button", { name: /Đo khoảng cách/i }).first(),
 		).toBeVisible();
@@ -255,6 +260,7 @@ test.describe("Huế multi-engine & coordinate precision E2E", () => {
 		if (await sampleBtn.isVisible().catch(() => false)) {
 			await sampleBtn.click();
 		}
+		await page.locator(".hue-customers-advanced > summary").click();
 		await expect(page.locator(".hue-isochrone-table")).toBeVisible({
 			timeout: 20_000,
 		});

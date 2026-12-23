@@ -222,7 +222,8 @@ test.describe("Huế desktop 1366x768", () => {
 		await openHue(page);
 		const start = page.locator(".hue-story-tour-start");
 		await expect(start).toBeEnabled();
-		const launcher = page.getByTestId("hue-ai-launcher");
+		const launcher = page.locator(".site-header .site-ai-trigger");
+		await expect(page.getByTestId("hue-ai-launcher")).toBeHidden();
 		await expect(launcher).toBeVisible();
 		expect(
 			overlaps(await launcher.boundingBox(), await start.boundingBox()),
@@ -232,7 +233,7 @@ test.describe("Huế desktop 1366x768", () => {
 		await start.click();
 		const stop = page.locator(".hue-story-tour-stop");
 		await expect(stop).toBeVisible();
-		await expect(launcher).toBeHidden();
+		await expect(page.getByTestId("hue-ai-launcher")).toBeHidden();
 		await expect(
 			page.locator(".hue-page .site-ai-trigger, .site-header .site-ai-trigger"),
 		).toBeVisible();
@@ -255,7 +256,7 @@ test.describe("Huế desktop 1366x768", () => {
 	/* BUG-04: the coordinate bar's copy buttons stay clear of the launcher. */
 	test("the AI launcher clears the coordinate readout", async ({ page }) => {
 		await openHue(page);
-		const launcher = page.getByTestId("hue-ai-launcher");
+		const launcher = page.locator(".site-header .site-ai-trigger");
 		const geojson = page.locator(".hue-readout-copy-geojson");
 		await expect(geojson).toBeVisible();
 		await expect(launcher).toBeVisible();

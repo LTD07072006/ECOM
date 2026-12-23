@@ -624,6 +624,7 @@ export function Fieldwork({
 	scope,
 	update,
 	loadRoads,
+	reportNextAction,
 }: StudyProps) {
 	const t = copy[locale];
 	const vi = locale === "vi";
@@ -678,6 +679,7 @@ export function Fieldwork({
 	const [copied, setCopied] = useState<"idle" | "done" | "failed">("idle");
 	const [pinCopyStatus, setPinCopyStatus] = useState<string>("");
 	const [loaded, setLoaded] = useState(false);
+	const [editedSite, setEditedSite] = useState<string | null>(null);
 	const planDirtyRef = useRef(false);
 	const commitStops = (
 		updater: FieldStop[] | ((current: FieldStop[]) => FieldStop[]),
@@ -719,6 +721,15 @@ export function Fieldwork({
 		scope,
 		typeof window === "undefined" ? null : window.location.search,
 	);
+	useEffect(() => {
+		if (
+			!reportNextAction ||
+			new URLSearchParams(window.location.search).get("from") !== "compare"
+		)
+			return;
+		reportNextAction({ href: returnToCompareHref });
+		return () => reportNextAction(null);
+	}, [reportNextAction, returnToCompareHref]);
 	const [workingPoint, setWorkingPoint] = useState<Coordinates>(
 		() => scope.centers[0] ?? defaultFieldPin,
 	);
@@ -786,6 +797,23 @@ export function Fieldwork({
 				: null,
 		[urlRecoverySearch, data],
 	);
+	const recoveredUrl = useRef<string | null>(null);
+	// The fieldwork URL allows C; the map serializer intentionally stops at B.
+	useEffect(() => {
+		if (
+			recoveredUrl.current !== urlRecoverySearch &&
+			urlRecovery?.sites.length === 3 &&
+			scope.centers.length === 2 &&
+			scope.centers.every(
+				(point, i) =>
+					point.lon === urlRecovery.sites[i].coordinates.lon &&
+					point.lat === urlRecovery.sites[i].coordinates.lat,
+			)
+		) {
+			recoveredUrl.current = urlRecoverySearch;
+			update({ centers: urlRecovery.sites.map((site) => site.coordinates) });
+		}
+	}, [urlRecovery, urlRecoverySearch, scope.centers, update]);
 	const activeImportSource: "handoff" | "url" | null = pendingHandoff
 		? "handoff"
 		: urlRecovery && urlRecovery.sites.length > 0
@@ -1470,7 +1498,8 @@ export function Fieldwork({
 				mapPoiIds={mapPoiIds}
 				minSample={5}
 				consent={researchConsent}
-				onChange={(next: PrimaryObservation[]) =>
+				onChange={(next: PrimaryObservation[]) => {
+					setEditedSite(researchSiteId);
 					flowState.update({
 						observations: [
 							...researchObservations.filter(
@@ -1478,10 +1507,28 @@ export function Fieldwork({
 							),
 							...next.filter((record) => record.siteId === researchSiteId),
 						],
-					})
+					});
+				}}
+				saveStatus={
+					editedSite === researchSiteId
+						? flowState.storageError
+							? "failed"
+							: !researchConsent
+								? "memory"
+								: flowState.dirty
+									? "pending"
+									: "saved"
+						: undefined
 				}
 				onConsentChange={handleResearchConsentChange}
 			/>
+			{scope.centers.length > 2 && (
+				<p className="hue-hint">
+					{vi
+						? "Để giữ điểm C, quay lại trong thẻ này và cho phép lưu phiên trình duyệt. URL quay lại không chứa các tâm."
+						: "Return in this tab with session storage enabled to keep C. The return URL contains no centres."}
+				</p>
+			)}
 			<Link className="rf-fieldwork-return-link" href={returnToCompareHref}>
 				{vi
 					? "← Quay lại Mặt bằng để lưu lần đánh giá tiếp theo"
@@ -1758,163 +1805,175 @@ export function Fieldwork({
 						<p className="fieldwork-hint">{t.pinHint}</p>
 						<div className="fieldwork-pin-coords">
 							<span>
-								<strong>DD:</strong> <code>{formatPointDD(workingPoint)}</code>
-							</span>
-							<span>
-								<strong>DMS:</strong>{" "}
-								<code>{formatPointDMS(workingPoint)}</code>
-							</span>
-							<span>
-								<strong>UTM 48N:</strong>{" "}
-								<code>{formatUtm48N(workingPoint.lon, workingPoint.lat)}</code>
-							</span>
-							<span>
-								<strong>GeoJSON:</strong>{" "}
-								<code>
-									{formatGeoJson(workingPoint.lon, workingPoint.lat, 6)}
-								</code>
+								<strong>WGS84 · DD:</strong>{" "}
+								<code>{formatPointDD(workingPoint)}</code>
 							</span>
 						</div>
-						<div className="fieldwork-copy-row">
-							<button
-								type="button"
-								onClick={() =>
-									void copyPinText(formatPointDD(workingPoint), "DD")
-								}
-							>
-								DD
-							</button>
-							<button
-								type="button"
-								onClick={() =>
-									void copyPinText(formatPointDMS(workingPoint), "DMS")
-								}
-							>
-								DMS
-							</button>
-							<button
-								type="button"
-								onClick={() =>
-									void copyPinText(
-										formatUtm48N(workingPoint.lon, workingPoint.lat),
-										"UTM 48N",
-									)
-								}
-							>
-								UTM 48N
-							</button>
-							<button
-								type="button"
-								onClick={() =>
-									void copyPinText(
-										formatGeoJson(workingPoint.lon, workingPoint.lat, 6),
-										"GeoJSON",
-									)
-								}
-							>
-								GeoJSON
-							</button>
-							{pinCopyStatus && (
-								<span className="fieldwork-hint" role="status">
-									{pinCopyStatus}
-								</span>
-							)}
-						</div>
-						{isOffsetFromAnchor && (
-							<div className="fieldwork-pin-anchor" role="status">
+						<details className="fieldwork-pin-tools">
+							<summary>
+								{locale === "vi"
+									? "Tọa độ khác và chỉnh ghim"
+									: "Other coordinates and pin adjustment"}
+							</summary>
+							<div className="fieldwork-pin-coords">
 								<span>
-									<strong>{t.pinAnchorLabel}:</strong>{" "}
-									<code>{formatPointDD(activeAnchor.coordinates)}</code>
+									<strong>DMS:</strong>{" "}
+									<code>{formatPointDMS(workingPoint)}</code>
 								</span>
+								<span>
+									<strong>UTM 48N:</strong>{" "}
+									<code>
+										{formatUtm48N(workingPoint.lon, workingPoint.lat)}
+									</code>
+								</span>
+								<span>
+									<strong>GeoJSON:</strong>{" "}
+									<code>
+										{formatGeoJson(workingPoint.lon, workingPoint.lat, 6)}
+									</code>
+								</span>
+							</div>
+							<div className="fieldwork-copy-row">
+								<button
+									type="button"
+									onClick={() =>
+										void copyPinText(formatPointDD(workingPoint), "DD")
+									}
+								>
+									DD
+								</button>
+								<button
+									type="button"
+									onClick={() =>
+										void copyPinText(formatPointDMS(workingPoint), "DMS")
+									}
+								>
+									DMS
+								</button>
 								<button
 									type="button"
 									onClick={() =>
 										void copyPinText(
-											formatPointDD(activeAnchor.coordinates),
-											t.pinAnchorLabel,
+											formatUtm48N(workingPoint.lon, workingPoint.lat),
+											"UTM 48N",
 										)
 									}
 								>
-									{t.pinCopyAnchor}
+									UTM 48N
 								</button>
+								<button
+									type="button"
+									onClick={() =>
+										void copyPinText(
+											formatGeoJson(workingPoint.lon, workingPoint.lat, 6),
+											"GeoJSON",
+										)
+									}
+								>
+									GeoJSON
+								</button>
+								{pinCopyStatus && (
+									<span className="fieldwork-hint" role="status">
+										{pinCopyStatus}
+									</span>
+								)}
 							</div>
-						)}
-						<div className="fieldwork-nudge-controls">
-							<div
-								className="fieldwork-nudge-steps"
-								role="group"
-								aria-label={t.pinStep}
-							>
-								{nudgeSteps.map((step) => (
+							{isOffsetFromAnchor && (
+								<div className="fieldwork-pin-anchor" role="status">
+									<span>
+										<strong>{t.pinAnchorLabel}:</strong>{" "}
+										<code>{formatPointDD(activeAnchor.coordinates)}</code>
+									</span>
 									<button
-										key={step}
 										type="button"
-										aria-pressed={nudgeStep === step}
-										onClick={() => setNudgeStep(step)}
+										onClick={() =>
+											void copyPinText(
+												formatPointDD(activeAnchor.coordinates),
+												t.pinAnchorLabel,
+											)
+										}
 									>
-										{step} m
+										{t.pinCopyAnchor}
 									</button>
-								))}
+								</div>
+							)}
+							<div className="fieldwork-nudge-controls">
+								<div
+									className="fieldwork-nudge-steps"
+									role="group"
+									aria-label={t.pinStep}
+								>
+									{nudgeSteps.map((step) => (
+										<button
+											key={step}
+											type="button"
+											aria-pressed={nudgeStep === step}
+											onClick={() => setNudgeStep(step)}
+										>
+											{step} m
+										</button>
+									))}
+								</div>
+								<div className="fieldwork-nudge-grid">
+									<button
+										type="button"
+										onClick={() =>
+											handleWorkingPointChange(
+												nudgePointWgs84(workingPoint, nudgeStep, 0),
+											)
+										}
+									>
+										{t.pinNorth(nudgeStep)}
+									</button>
+									<button
+										type="button"
+										onClick={() =>
+											handleWorkingPointChange(
+												nudgePointWgs84(workingPoint, -nudgeStep, 0),
+											)
+										}
+									>
+										{t.pinSouth(nudgeStep)}
+									</button>
+									<button
+										type="button"
+										onClick={() =>
+											handleWorkingPointChange(
+												nudgePointWgs84(workingPoint, 0, -nudgeStep),
+											)
+										}
+									>
+										{t.pinWest(nudgeStep)}
+									</button>
+									<button
+										type="button"
+										onClick={() =>
+											handleWorkingPointChange(
+												nudgePointWgs84(workingPoint, 0, nudgeStep),
+											)
+										}
+									>
+										{t.pinEast(nudgeStep)}
+									</button>
+								</div>
+								<div className="study-actions">
+									<button
+										type="button"
+										disabled={nudgeHistory.length === 0}
+										onClick={handleUndoNudge}
+									>
+										{t.pinUndo}
+									</button>
+									<button
+										type="button"
+										disabled={!isOffsetFromAnchor}
+										onClick={handleResetToAnchor}
+									>
+										{t.pinResetAnchor}
+									</button>
+								</div>
 							</div>
-							<div className="fieldwork-nudge-grid">
-								<button
-									type="button"
-									onClick={() =>
-										handleWorkingPointChange(
-											nudgePointWgs84(workingPoint, nudgeStep, 0),
-										)
-									}
-								>
-									{t.pinNorth(nudgeStep)}
-								</button>
-								<button
-									type="button"
-									onClick={() =>
-										handleWorkingPointChange(
-											nudgePointWgs84(workingPoint, -nudgeStep, 0),
-										)
-									}
-								>
-									{t.pinSouth(nudgeStep)}
-								</button>
-								<button
-									type="button"
-									onClick={() =>
-										handleWorkingPointChange(
-											nudgePointWgs84(workingPoint, 0, -nudgeStep),
-										)
-									}
-								>
-									{t.pinWest(nudgeStep)}
-								</button>
-								<button
-									type="button"
-									onClick={() =>
-										handleWorkingPointChange(
-											nudgePointWgs84(workingPoint, 0, nudgeStep),
-										)
-									}
-								>
-									{t.pinEast(nudgeStep)}
-								</button>
-							</div>
-							<div className="study-actions">
-								<button
-									type="button"
-									disabled={nudgeHistory.length === 0}
-									onClick={handleUndoNudge}
-								>
-									{t.pinUndo}
-								</button>
-								<button
-									type="button"
-									disabled={!isOffsetFromAnchor}
-									onClick={handleResetToAnchor}
-								>
-									{t.pinResetAnchor}
-								</button>
-							</div>
-						</div>
+						</details>
 						<div className="fieldwork-ext-links">
 							<button
 								type="button"

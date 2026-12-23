@@ -315,6 +315,7 @@ export function useResearchFlowState(input: UseResearchFlowStateInput) {
 	return {
 		state,
 		update,
+		dirty,
 		storageError,
 		consent,
 		researchId:

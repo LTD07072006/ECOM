@@ -88,6 +88,10 @@
 	margin-inline-end: 0.4rem;
 }
 
+.hue-customers-empty-map > button:first-of-type {
+	background: var(--accent-teal-deep, #174b68);
+	color: white;
+}
 .hue-customers-empty-map .hue-customers-secondary-action {
 	background: var(--lane-card);
 	color: var(--lane-ink);

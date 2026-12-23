@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { Locale } from "../../lib/i18n/locale";
 import type {
 	HueAiWardScopeMode,
@@ -64,6 +65,20 @@ export function HueAiDrawer({
 	const launcherRef = useRef<HTMLButtonElement | null>(null);
 	const drawerRef = useRef<HTMLElement | null>(null);
 	const focusInputRef = useRef(false);
+	const [full, setFull] = useState<Element | null>(null);
+	useEffect(() => {
+		const refresh = () => setFull(document.fullscreenElement);
+		document.addEventListener("fullscreenchange", refresh);
+		return () => document.removeEventListener("fullscreenchange", refresh);
+	}, []);
+	const restoreFocus = useCallback(() => {
+		requestAnimationFrame(() => {
+			const trigger = launcherRef.current?.getClientRects().length
+				? launcherRef.current
+				: document.querySelector<HTMLElement>(".site-ai-trigger");
+			trigger?.focus();
+		});
+	}, []);
 
 	useEffect(() => {
 		const onOpenAi = (event: Event) => {
@@ -92,11 +107,11 @@ export function HueAiDrawer({
 			if (event.key !== "Escape") return;
 			event.preventDefault();
 			setOpen(false);
-			requestAnimationFrame(() => launcherRef.current?.focus());
+			restoreFocus();
 		};
 		window.addEventListener("keydown", onKeyDown);
 		return () => window.removeEventListener("keydown", onKeyDown);
-	}, [open]);
+	}, [open, restoreFocus]);
 
 	useEffect(() => {
 		if (!open || !hasOpened || !focusInputRef.current) return;
@@ -114,10 +129,10 @@ export function HueAiDrawer({
 
 	function closeDrawer() {
 		setOpen(false);
-		requestAnimationFrame(() => launcherRef.current?.focus());
+		restoreFocus();
 	}
 
-	return (
+	const controls = (
 		<>
 			<button
 				ref={launcherRef}
@@ -200,4 +215,5 @@ export function HueAiDrawer({
 			) : null}
 		</>
 	);
+	return full ? createPortal(controls, full) : controls;
 }

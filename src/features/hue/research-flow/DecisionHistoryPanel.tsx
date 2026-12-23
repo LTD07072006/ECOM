@@ -238,7 +238,14 @@ export function DecisionHistoryPanel({
 						{en ? "Decision history" : "Lịch sử quyết định"}
 					</h2>
 				</div>
-				<button type="button" onClick={save}>
+				{!consent && (
+					<span className="hue-hint">
+						{en
+							? "Allow device storage before saving."
+							: "Cần cho phép lưu trên thiết bị trước khi lưu kết quả."}
+					</span>
+				)}
+				<button id="rf-save-snapshot" type="button" onClick={save}>
 					{en ? "Save snapshot" : "Lưu kết quả"}
 				</button>
 			</div>

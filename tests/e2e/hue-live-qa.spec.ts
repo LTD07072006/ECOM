@@ -170,7 +170,7 @@ test("Compare keeps both sets of map tools reachable without horizontal scrollin
 			.poll(() => bar.evaluate((el) => el.scrollWidth - el.clientWidth))
 			.toBe(0);
 		const buttons = bar.getByRole("button");
-		await expect(buttons).toHaveCount(9);
+		await expect(buttons).toHaveCount(7);
 		await expect
 			.poll(() =>
 				buttons.evaluateAll((items) =>
@@ -192,7 +192,7 @@ test("Compare keeps both sets of map tools reachable without horizontal scrollin
 		await more.press("Enter");
 		await expect(buttons).toHaveCount(13);
 		const extra = bar.locator(".ol-compare-more").getByRole("button");
-		await expect(extra).toHaveCount(4);
+		await expect(extra).toHaveCount(6);
 		await expect(bar.getByRole("button", { name: "Xóa đo" })).toBeDisabled();
 		for (const tool of await extra.all()) {
 			await expect(tool).toBeInViewport({ ratio: 1 });
@@ -233,6 +233,7 @@ test("Customers distinguishes local distances from Compare street-network walkin
 	});
 	await page.goto(`${url}/hue/customers`);
 	await page.getByRole("button", { name: /Tải hai tâm/ }).click();
+	await page.locator(".hue-customers-advanced summary").first().click();
 	const panel = page.locator(".hue-isochrone-panel");
 	await panel.getByRole("button", { name: "Đi bộ" }).click();
 	await expect(
@@ -250,7 +251,10 @@ test("Customers distinguishes local distances from Compare street-network walkin
 	);
 	await expect(
 		page.getByRole("button", { name: /Đi bộ 5\/10\/15/ }),
-	).toBeDisabled();
+	).toHaveCount(0);
+	await expect(
+		page.locator(".study-compare-walking-note summary"),
+	).toContainText("Valhalla");
 	expect(calls).toEqual([]);
 });
 

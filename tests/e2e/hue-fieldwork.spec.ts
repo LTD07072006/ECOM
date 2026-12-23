@@ -155,7 +155,8 @@ test("Huế AI drawer opens from launcher or hue:open-ai and answers via grounde
 	await expect(page.locator(".hue-scope-stats")).toContainText(/30[.,]444/, {
 		timeout: 30000,
 	});
-	const launcher = page.getByTestId("hue-ai-launcher");
+	await expect(page.getByTestId("hue-ai-launcher")).toBeHidden();
+	const launcher = page.locator(".site-header .site-ai-trigger");
 	await expect(launcher).toBeVisible();
 	await launcher.click();
 	const drawer = page.locator("#hue-ai-drawer");

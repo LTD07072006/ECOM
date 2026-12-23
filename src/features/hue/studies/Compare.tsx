@@ -164,7 +164,10 @@ import {
 	VerificationPanel,
 	type WeightVersionRecord,
 } from "../research-flow";
-import { snapshotEvidence } from "../research-flow/decision-log";
+import {
+	hasUpdatedEvidence,
+	snapshotEvidence,
+} from "../research-flow/decision-log";
 import {
 	deriveSummaryDecision,
 	resolveDeferBothReason,
@@ -1666,6 +1669,7 @@ export function Compare({
 	scope,
 	update,
 	loadRoads,
+	roadState,
 	reportNextAction,
 	initialIsochroneAvailability,
 }: CompareProps) {
@@ -1876,6 +1880,7 @@ export function Compare({
 	/* ------------------------------------------- tabs, layout & mobile */
 
 	const [activeTab, setActiveTab] = useState<CompareTabId>("overview");
+	const [fullTable, setFullTable] = useState(false);
 	const [whyExpanded, setWhyExpanded] = useState(true);
 	const [demandSubWeights, setDemandSubWeights] = useState<DemandSubWeights>(
 		DEMAND_SUB_WEIGHT_PRESETS[1],
@@ -2555,6 +2560,18 @@ export function Compare({
 		() => deriveSummaryDecision(decisionInput),
 		[decisionInput],
 	);
+	const selecting =
+		summaryDecision.phase === "empty" || summaryDecision.phase === "single";
+	const needRoads = !selecting && !data.roads;
+	const saveNext =
+		researchConsent &&
+		!selecting &&
+		!needRoads &&
+		(hasUpdatedEvidence(decisionSnapshots.at(-1), decisionCandidates) ||
+			(!decisionSnapshots.length && researchObservations.length > 0));
+	const compareNext =
+		!saveNext && !selecting && !needRoads && decisionSnapshots.length >= 2;
+	const surveyNext = !selecting && !needRoads && !saveNext && !compareNext;
 	const allSitesDeferred =
 		summaryDecision.phase === "defer_all"
 			? resolveDeferBothReason(siteEvaluationList, locale)
@@ -2581,12 +2598,7 @@ export function Compare({
 				}
 				return;
 			}
-			if (target === "fieldwork") {
-				if (typeof window !== "undefined") {
-					window.location.assign("/hue/fieldwork");
-				}
-				return;
-			}
+
 			if (typeof document !== "undefined") {
 				document
 					.getElementById("research-evidence-title")
@@ -3748,7 +3760,11 @@ export function Compare({
 					</span>
 				</div>
 
-				<h2 id="compare-verdict-title" className="study-compare-verdict-title">
+				<h2
+					id="compare-verdict-title"
+					data-empty-comparison-prompt={sites.length === 0 || undefined}
+					className="study-compare-verdict-title"
+				>
 					{allSitesDeferred
 						? allSitesDeferred.headline
 						: analysis.verdict.headline[locale]}
@@ -3811,6 +3827,8 @@ export function Compare({
 							requestAnimationFrame(() => {
 								const target = document.getElementById(id);
 								if (!target) return;
+								const details = target.closest("details");
+								if (details) details.open = true;
 								target.tabIndex = -1;
 								target.focus({ preventScroll: true });
 								target.scrollIntoView({ block: "start" });
@@ -3835,9 +3853,11 @@ export function Compare({
 						</option>
 						<option value="hue-compare-report">{text.reportTitle}</option>
 					</select>
-					<button type="button" onClick={handleJumpToWhy}>
-						{text.verdictWhyBtn}
-					</button>
+					{sites.length > 0 && (
+						<button type="button" onClick={handleJumpToWhy}>
+							{text.verdictWhyBtn}
+						</button>
+					)}
 
 					{analysis.verdict.rankReversal ? (
 						<button
@@ -3856,17 +3876,47 @@ export function Compare({
 
 					{sites.length > 0 ? (
 						<a
-							className="study-compare-cta-link"
+							data-compare-primary={surveyNext || undefined}
 							href={fieldworkHref}
 							onClick={handleSendToFieldwork}
 						>
-							{text.verdictFieldworkBtn}
+							{surveyNext && fieldworkPayload.preferredSlot
+								? (vi ? "Khảo sát điểm " : "Survey site ") +
+									fieldworkPayload.preferredSlot
+								: text.verdictFieldworkBtn}
 						</a>
 					) : null}
 
-					{analysis.verdict.needsRoadsLoad ? (
-						<button type="button" onClick={loadRoads}>
-							{text.verdictLoadRoadsBtn}
+					{(saveNext || compareNext) && (
+						<a
+							data-compare-primary
+							href={saveNext ? "#rf-save-snapshot" : "#rf-history-title"}
+						>
+							{saveNext
+								? vi
+									? "Lưu kết quả"
+									: "Save results"
+								: vi
+									? "So sánh hai lần đánh giá"
+									: "Compare evaluations"}
+						</a>
+					)}
+					{needRoads ? (
+						<button
+							data-compare-primary
+							type="button"
+							disabled={roadState === "loading"}
+							onClick={loadRoads}
+						>
+							{roadState === "loading"
+								? vi
+									? "Đang tính…"
+									: "Calculating…"
+								: roadState === "error"
+									? vi
+										? "Thử tải lại lớp đường"
+										: "Retry road layer"
+									: text.verdictLoadRoadsBtn}
 						</button>
 					) : null}
 
@@ -3942,16 +3992,7 @@ export function Compare({
 							>
 								{text.catchmentWalking}
 							</button>
-						) : (
-							<button
-								type="button"
-								disabled
-								aria-disabled="true"
-								title={text.walkingUnconfiguredNote}
-							>
-								{text.catchmentWalking} ({text.walkingStatusUnconfigured})
-							</button>
-						)}
+						) : null}
 					</div>
 
 					{catchmentMode === "radius" ? (
@@ -4018,20 +4059,25 @@ export function Compare({
 						</button>
 						<button
 							type="button"
+							data-compare-primary={selecting || undefined}
 							aria-pressed={picking}
 							onClick={() => setPicking((on) => !on)}
 						>
-							{text.startPick}
-							{sites.length < 3 ? " " + letters[sites.length] : ""}
+							{selecting
+								? vi
+									? "Chọn điểm " + letters[sites.length] + " trên bản đồ"
+									: "Pick site " + letters[sites.length] + " on the map"
+								: text.startPick + (sites.length === 2 ? " C" : "")}
 						</button>
 						<button
 							type="button"
 							onClick={reframe}
-							disabled={sites.length < 1 || (!cameras[0] && !cameras[1])}
+							hidden={sites.length < 2 || isMobile}
+							disabled={!cameras[0] && !cameras[1]}
 						>
 							{text.frame}
 						</button>
-						{!isMobile ? (
+						{!isMobile && sites.length >= 2 ? (
 							<button
 								type="button"
 								aria-pressed={linked}
@@ -4054,11 +4100,6 @@ export function Compare({
 						>
 							−
 						</button>
-						{!data.roads && !analysis.verdict.needsRoadsLoad ? (
-							<button type="button" onClick={loadRoads}>
-								{text.loadRoads}
-							</button>
-						) : null}
 					</div>
 				</div>
 			</section>
@@ -4176,24 +4217,31 @@ export function Compare({
 				)}
 			</section>
 
-			<ExecutiveSummaryCard
-				locale={locale}
-				brief={researchBrief}
-				siteEvidence={primarySiteEvidence}
-				siteEvaluations={siteEvaluationList}
-				siteCount={analysis.sites.length}
-				roadsLoaded={analysis.roadsLoaded}
-				poisLoaded={analysis.poisLoaded}
-				weightsValid={analysis.weightsValid}
-				verdictState={analysis.verdict.state}
-				industry={scope.industry}
-				radiusKm={effectiveRadiusKm}
-				topLeaderName={topRun?.sites[0]?.name ?? null}
-				datasetVersion={analysis.dataVersion}
-				dataDate={analysis.poisLoaded ? osmSnapshot : null}
-				onInspectEvidence={handleInspectEvidence}
-				onNavigateTab={handleSummaryNavigateTab}
-			/>
+			{sites.length > 0 && (
+				<ExecutiveSummaryCard
+					locale={locale}
+					brief={researchBrief}
+					siteEvidence={primarySiteEvidence}
+					siteEvaluations={siteEvaluationList}
+					siteCount={analysis.sites.length}
+					roadsLoaded={analysis.roadsLoaded}
+					poisLoaded={analysis.poisLoaded}
+					weightsValid={analysis.weightsValid}
+					verdictState={analysis.verdict.state}
+					industry={scope.industry}
+					radiusKm={effectiveRadiusKm}
+					topLeaderName={topRun?.sites[0]?.name ?? null}
+					datasetVersion={analysis.dataVersion}
+					dataDate={analysis.poisLoaded ? osmSnapshot : null}
+					onInspectEvidence={handleInspectEvidence}
+					onNavigateTab={(target) => {
+						if (target === "fieldwork") {
+							handleSendToFieldwork();
+							window.location.assign(fieldworkHref);
+						} else handleSummaryNavigateTab(target);
+					}}
+				/>
+			)}
 
 			<ResearchBriefCard
 				scope={researchScope}
@@ -4222,17 +4270,20 @@ export function Compare({
 						<li key={bullet}>{bullet}</li>
 					))}
 				</ul>
-				<p className="hue-hint study-compare-verdict-slot">
-					{analysis.verdict.willReplaceC
-						? text.verdictNextSlotReplaceC
-						: fill(text.verdictNextSlotAdd, {
-								slot: analysis.verdict.nextSiteSlot,
-							})}
-				</p>{" "}
-				{!walkingConfigured ? (
-					<p className="hue-hint study-compare-walking-note">
-						{text.walkingUnconfiguredNote}
+				{sites.length > 0 && (
+					<p className="hue-hint study-compare-verdict-slot">
+						{analysis.verdict.willReplaceC
+							? text.verdictNextSlotReplaceC
+							: fill(text.verdictNextSlotAdd, {
+									slot: analysis.verdict.nextSiteSlot,
+								})}
 					</p>
+				)}
+				{!walkingConfigured ? (
+					<details className="hue-hint study-compare-walking-note">
+						<summary>{text.walkingStatusUnconfigured}</summary>
+						{text.walkingUnconfiguredNote}
+					</details>
 				) : catchmentMode === "walking" ? (
 					<p className="hue-hint study-compare-walking-note">
 						{WALKING_SCORING_NOTE[locale]}
@@ -4669,24 +4720,26 @@ export function Compare({
 			</section>
 
 			{/* ====================== 4. COMPACT DIFFERENCE TABLE ====================== */}
-			{analysis.sites.length === 0 ? (
+			{analysis.sites.length === 0 ? null : (
 				<section
 					className="study-section"
 					aria-labelledby="study-compare-table"
 				>
 					<h2 id="study-compare-table">{text.tableTitle}</h2>
-					<p className="hue-hint" data-empty-comparison-prompt="true">
-						{vi
-							? "Chưa chọn điểm so sánh — chọn điểm A hoặc nạp cặp A/B mẫu để bắt đầu, không hiển thị bảng rỗng như kết quả."
-							: "No comparison sites selected — choose site A or load the sample A/B pair to start; an empty table is not shown as a result."}
-					</p>
-				</section>
-			) : (
-				<section
-					className="study-section"
-					aria-labelledby="study-compare-table"
-				>
-					<h2 id="study-compare-table">{text.tableTitle}</h2>
+					<button
+						type="button"
+						aria-expanded={fullTable}
+						aria-controls="compare-metrics"
+						onClick={() => setFullTable((v) => !v)}
+					>
+						{fullTable
+							? vi
+								? "Rút gọn bảng"
+								: "Show fewer rows"
+							: vi
+								? "Xem đầy đủ chỉ số"
+								: "Show all metrics"}
+					</button>
 					<p className="hue-hint">{text.tableHint}</p>
 					<p className="hue-hint">
 						{fill(text.tableScope, {
@@ -4702,7 +4755,7 @@ export function Compare({
 					</p>
 					{!hasPois ? <p className="hue-hint">{text.noPois}</p> : null}
 					<div className="study-table">
-						<table>
+						<table id="compare-metrics">
 							<thead>
 								<tr>
 									<th scope="col">{text.tableColumn}</th>
@@ -4715,6 +4768,27 @@ export function Compare({
 								</tr>
 							</thead>
 							<tbody>
+								<tr>
+									<th scope="row">{text.score}</th>
+									{analysis.sites.map((site) => {
+										const result = site.scoreResult;
+										const label =
+											result.score === null
+												? (result.reason && gapReason(result.reason, text)) ||
+													text.notScored
+												: number(result.scoreRaw ?? result.score, 1);
+										return (
+											<td
+												key={`${site.letter}-score`}
+												className={
+													site.isLeader ? "study-compare-best" : undefined
+												}
+											>
+												{label}
+											</td>
+										);
+									})}
+								</tr>
 								<tr>
 									<th scope="row">{competitorRowLabel}</th>
 									{analysis.sites.map((site) => {
@@ -4732,7 +4806,7 @@ export function Compare({
 										);
 									})}
 								</tr>
-								<tr>
+								<tr hidden={!fullTable}>
 									<th scope="row">
 										{fill(text.broadGroupRow, {
 											group: analysis.broadGroupLabel[locale],
@@ -4744,7 +4818,7 @@ export function Compare({
 										</td>
 									))}
 								</tr>
-								<tr>
+								<tr hidden={!fullTable}>
 									<th scope="row">{text.density}</th>
 									{analysis.sites.map((site) => (
 										<td key={`${site.letter}-density`}>
@@ -4760,7 +4834,7 @@ export function Compare({
 										</td>
 									))}
 								</tr>
-								<tr>
+								<tr hidden={!fullTable}>
 									<th scope="row">{text.companySample}</th>
 									{analysis.sites.map((site) => (
 										<td key={`${site.letter}-companies`}>
@@ -4768,7 +4842,7 @@ export function Compare({
 										</td>
 									))}
 								</tr>
-								<tr>
+								<tr hidden={!fullTable}>
 									<th scope="row">{text.companyReview}</th>
 									{analysis.sites.map((site) => (
 										<td key={`${site.letter}-review`}>
@@ -4778,7 +4852,7 @@ export function Compare({
 										</td>
 									))}
 								</tr>
-								<tr>
+								<tr hidden={!fullTable}>
 									<th scope="row">{text.supportEducation}</th>
 									{analysis.sites.map((site) => (
 										<td key={`${site.letter}-education`}>
@@ -4786,7 +4860,7 @@ export function Compare({
 										</td>
 									))}
 								</tr>
-								<tr>
+								<tr hidden={!fullTable}>
 									<th scope="row">{text.supportLodging}</th>
 									{analysis.sites.map((site) => (
 										<td key={`${site.letter}-lodging`}>
@@ -4794,7 +4868,7 @@ export function Compare({
 										</td>
 									))}
 								</tr>
-								<tr>
+								<tr hidden={!fullTable}>
 									<th scope="row">{text.supportTourism}</th>
 									{analysis.sites.map((site) => (
 										<td key={`${site.letter}-tourism`}>
@@ -4893,7 +4967,7 @@ export function Compare({
 										);
 									})}
 								</tr>
-								<tr>
+								<tr hidden={!fullTable}>
 									<th scope="row">{text.clearance}</th>
 									{analysis.sites.map((site) => (
 										<td key={`${site.letter}-clearance`}>
@@ -4907,22 +4981,26 @@ export function Compare({
 									))}
 								</tr>
 								<tr>
-									<th scope="row">{text.score}</th>
-									{analysis.sites.map((site) => {
-										const result = site.scoreResult;
-										const label =
-											result.score === null
-												? (result.reason && gapReason(result.reason, text)) ||
-													text.notScored
-												: number(result.scoreRaw ?? result.score, 1);
+									<th scope="row">{vi ? "Đã xác minh" : "Verified checks"}</th>
+									{decisionCandidates.map((c) => {
+										const checks = Object.values(
+											siteEvaluations.get(c.siteId)?.verificationChecks ?? {},
+										);
 										return (
-											<td
-												key={`${site.letter}-score`}
-												className={
-													site.isLeader ? "study-compare-best" : undefined
-												}
-											>
-												{label}
+											<td key={c.siteId}>
+												{checks.length
+													? checks.filter((status) => status === "verified")
+															.length +
+														"/" +
+														checks.length
+													: vi
+														? "Chưa kiểm tra"
+														: "Not checked"}
+												{checks.includes("conflict")
+													? vi
+														? " · Mâu thuẫn"
+														: " · Conflicting evidence"
+													: null}
 											</td>
 										);
 									})}
@@ -5352,12 +5430,12 @@ export function Compare({
 					</section>
 
 					{/* P1.1 4x5 Sensitivity Matrix */}
-					<section
+					<details
 						id="compare-matrix"
 						className="study-section"
 						aria-labelledby="compare-matrix-title"
 					>
-						<h2 id="compare-matrix-title">{text.matrixTitle}</h2>
+						<summary id="compare-matrix-title">{text.matrixTitle}</summary>
 						<p className="hue-hint">{text.matrixHint}</p>
 
 						<div className="study-compare-matrix-summary">
@@ -5520,7 +5598,7 @@ export function Compare({
 								</button>
 							</div>
 						) : null}
-					</section>
+					</details>
 
 					{/* P1.1 Multi-radius chart */}
 					<section className="study-section">

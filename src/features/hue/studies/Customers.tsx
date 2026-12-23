@@ -816,7 +816,14 @@ export function Customers({
 							{c.viewBoth}
 						</button>
 					) : null}
-					{centers.length > 0 ? (
+					{centers.length === 1 ? (
+						<span>
+							{locale === "vi"
+								? "Chọn thêm tâm B trên bản đồ"
+								: "Pick centre B on the map"}
+						</span>
+					) : null}
+					{centers.length === 2 ? (
 						<Link href="/hue/compare">
 							{locale === "vi"
 								? "Chuyển sang Mặt bằng →"
@@ -870,7 +877,7 @@ export function Customers({
 							role="region"
 							aria-label={c.centersLegend}
 						>
-							<strong>{c.placeFirst}</strong>
+							<strong>{c.centersLegend}</strong>
 							<p>{c.placeFirstNote}</p>
 							<button
 								type="button"
@@ -1069,114 +1076,123 @@ export function Customers({
 						<p className="hue-customers-note">{c.modeNote}</p>
 					</fieldset>
 
-					<fieldset className="hue-customers-field hue-isochrone-panel">
-						<legend>{c.isochroneLegend}</legend>
-						<div className="study-actions">
-							<button
-								type="button"
-								aria-pressed={isochroneEnabled}
-								onClick={() => setIsochroneEnabled((value) => !value)}
-							>
-								{c.isochroneToggleLabel}
-							</button>
-							{HUE_ISOCHRONE_COSTINGS.map((option) => (
+					<details className="hue-customers-advanced">
+						<summary>
+							{locale === "vi"
+								? "Vùng tiếp cận, lớp bản đồ và phương pháp"
+								: "Catchment, map layers and methods"}
+						</summary>
+						<fieldset className="hue-customers-field hue-isochrone-panel">
+							<legend>{c.isochroneLegend}</legend>
+							<div className="study-actions">
 								<button
-									key={option}
 									type="button"
-									aria-pressed={costing === option}
-									disabled={!isochroneEnabled}
-									onClick={() => setCosting(option)}
+									aria-pressed={isochroneEnabled}
+									onClick={() => setIsochroneEnabled((value) => !value)}
 								>
-									{c.isochroneCosting[option]}
+									{c.isochroneToggleLabel}
 								</button>
-							))}
-						</div>
-						{!pointA ? (
-							<p className="hue-customers-note" role="status">
-								{c.isochroneNoCenter}
-							</p>
-						) : !pointAInHue ? (
-							<p className="hue-customers-note" role="status">
-								{c.isochroneOutOfBounds}
-							</p>
-						) : isochroneEnabled && activeIsochrone ? (
-							<>
-								<p
-									className="hue-isochrone-badge"
-									role="status"
-									data-isochrone-provider={activeIsochrone.provider}
-								>
-									{c.isochroneProvider[activeIsochrone.provider]}
-									{isochroneLoading ? ` · ${c.isochroneLoading}` : ""}
+								{HUE_ISOCHRONE_COSTINGS.map((option) => (
+									<button
+										key={option}
+										type="button"
+										aria-pressed={costing === option}
+										disabled={!isochroneEnabled}
+										onClick={() => setCosting(option)}
+									>
+										{c.isochroneCosting[option]}
+									</button>
+								))}
+							</div>
+							{!pointA ? (
+								<p className="hue-customers-note" role="status">
+									{c.isochroneNoCenter}
 								</p>
-								<div className="study-table">
-									<table className="hue-isochrone-table">
-										<thead>
-											<tr>
-												<th scope="col">{c.isochroneThBand}</th>
-												<th scope="col">{c.isochroneThPois}</th>
-												<th scope="col">{c.isochroneThNamed}</th>
-												<th scope="col">{c.isochroneThCompanies}</th>
-											</tr>
-										</thead>
-										<tbody>
-											{isochroneCounts.map((band) => (
-												<tr key={band.minutes}>
-													<th scope="row">
-														<span
-															aria-hidden="true"
-															className="hue-isochrone-swatch"
-															style={{
-																background:
-																	isochroneSwatches.get(band.minutes) ??
-																	"#0f766e",
-															}}
-														/>
-														{activeIsochrone.provider === "fallback"
-															? formatDistance(
-																	fallbackContourRadiusKm(
-																		activeIsochrone.costing,
-																		band.minutes,
-																	),
-																	locale,
-																)
-															: c.isochroneMin(band.minutes)}
-													</th>
-													<td>{formatNumber(locale, band.pois)}</td>
-													<td>{formatNumber(locale, band.namedPois)}</td>
-													<td>{formatNumber(locale, band.companies)}</td>
+							) : !pointAInHue ? (
+								<p className="hue-customers-note" role="status">
+									{c.isochroneOutOfBounds}
+								</p>
+							) : isochroneEnabled && activeIsochrone ? (
+								<>
+									<p
+										className="hue-isochrone-badge"
+										role="status"
+										data-isochrone-provider={activeIsochrone.provider}
+									>
+										{c.isochroneProvider[activeIsochrone.provider]}
+										{isochroneLoading ? ` · ${c.isochroneLoading}` : ""}
+									</p>
+									<div className="study-table">
+										<table className="hue-isochrone-table">
+											<thead>
+												<tr>
+													<th scope="col">{c.isochroneThBand}</th>
+													<th scope="col">{c.isochroneThPois}</th>
+													<th scope="col">{c.isochroneThNamed}</th>
+													<th scope="col">{c.isochroneThCompanies}</th>
 												</tr>
-											))}
-										</tbody>
-									</table>
-								</div>
-								<p className="hue-customers-note">
-									{activeIsochrone.note[locale]}
-								</p>
-								<p className="hue-customers-note">{c.isochroneSeparateNote}</p>
-							</>
-						) : null}
-					</fieldset>
+											</thead>
+											<tbody>
+												{isochroneCounts.map((band) => (
+													<tr key={band.minutes}>
+														<th scope="row">
+															<span
+																aria-hidden="true"
+																className="hue-isochrone-swatch"
+																style={{
+																	background:
+																		isochroneSwatches.get(band.minutes) ??
+																		"#0f766e",
+																}}
+															/>
+															{activeIsochrone.provider === "fallback"
+																? formatDistance(
+																		fallbackContourRadiusKm(
+																			activeIsochrone.costing,
+																			band.minutes,
+																		),
+																		locale,
+																	)
+																: c.isochroneMin(band.minutes)}
+														</th>
+														<td>{formatNumber(locale, band.pois)}</td>
+														<td>{formatNumber(locale, band.namedPois)}</td>
+														<td>{formatNumber(locale, band.companies)}</td>
+													</tr>
+												))}
+											</tbody>
+										</table>
+									</div>
+									<p className="hue-customers-note">
+										{activeIsochrone.note[locale]}
+									</p>
+									<p className="hue-customers-note">
+										{c.isochroneSeparateNote}
+									</p>
+								</>
+							) : null}
+						</fieldset>
 
-					<fieldset className="hue-customers-field">
-						<legend>{c.sourcesLegend}</legend>
-						<div className="hue-customers-toggles">
-							{customerSources.map((key) => (
-								<label key={key}>
-									<input
-										type="checkbox"
-										checked={sources[key]}
-										onChange={() => toggle(key)}
-									/>
-									<span>
-										{customerSourceLabel(key, scope.industry, locale)}
-									</span>
-								</label>
-							))}
-						</div>
-						<p className="hue-customers-note">{c.sourceNote}</p>
-						<p className="hue-customers-note">{c.heritageNote}</p>
-					</fieldset>
+						<fieldset className="hue-customers-field">
+							<legend>{c.sourcesLegend}</legend>
+							<div className="hue-customers-toggles">
+								{customerSources.map((key) => (
+									<label key={key}>
+										<input
+											type="checkbox"
+											checked={sources[key]}
+											onChange={() => toggle(key)}
+										/>
+										<span>
+											{customerSourceLabel(key, scope.industry, locale)}
+										</span>
+									</label>
+								))}
+							</div>
+							<p className="hue-customers-note">{c.sourceNote}</p>
+							<p className="hue-customers-note">{c.heritageNote}</p>
+						</fieldset>
+					</details>
 
 					<fieldset className="hue-customers-field">
 						<legend>{c.centersLegend}</legend>
@@ -1214,15 +1230,15 @@ export function Customers({
 							))}
 						</ul>
 						<div className="study-actions">
-							{centers.length < 2 ? (
+							{(centers.length === 1 || armed) && (
 								<button
 									type="button"
 									aria-pressed={armed}
 									onClick={() => setArmed((value) => !value)}
 								>
-									{c.armPick}
+									{armed ? c.armPickCancel : c.armPick}
 								</button>
-							) : null}
+							)}
 							{centers.length > 0 ? (
 								<button type="button" onClick={() => setCenters([])}>
 									{c.clearCenters}

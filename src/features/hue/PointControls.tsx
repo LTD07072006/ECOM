@@ -817,7 +817,14 @@ export function PointDetail({
 
 	return (
 		<div>
-			{/* §4.2: the coordinate block opens the card, right under its cover. */}
+			{embedded && (
+				<p className="hue-hint">
+					{wardName && props.ward
+						? copy.wardName(wardName, props.ward)
+						: props.ward || copy.missing}{" "}
+					· {verificationLabels[props.verification][locale]}
+				</p>
+			)}
 			<CoordinateBadge
 				compact={embedded}
 				feature={selection.feature}

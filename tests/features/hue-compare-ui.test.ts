@@ -140,7 +140,8 @@ describe("P0.4 · top-of-page verdict summary & Fieldwork handoff", () => {
 		});
 		expect(html).toContain('data-verdict-state="empty"');
 		expect(html).toContain("Chưa chọn điểm so sánh");
-		expect(html).toContain("Ghim tiếp theo sẽ thêm điểm A.");
+		expect(html).toContain("Chọn điểm A trên bản đồ");
+		expect(html).not.toContain("Ghim tiếp theo sẽ thêm điểm A.");
 		expect(html).not.toContain("/hue/fieldwork?from=compare");
 	});
 
@@ -639,7 +640,7 @@ describe("P1.4 · walking isochrone unconfigured hiding & VI/EN parity", () => {
 		});
 		expect(htmlVi).toContain("Chưa cấu hình Valhalla");
 		expect(htmlVi).toContain("không vẽ vòng tròn thay thế");
-		expect(htmlVi).toContain('aria-disabled="true"');
+		expect(htmlVi).not.toMatch(/<button[^>]*disabled[^>]*>[^<]*Valhalla/);
 
 		const htmlEn = renderCompare("en", {
 			initialIsochroneAvailability: {

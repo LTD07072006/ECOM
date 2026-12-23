@@ -220,9 +220,12 @@ test("MAP-01: place links do not inherit the analysis and clean tabs replay 915 
 		.filter({ hasText: "Chợ Đông Ba" })
 		.first()
 		.click();
-	await expect(
-		page.getByText("Đang phân tích Hotel Saigon Morin · 1 km", { exact: true }),
-	).toBeVisible();
+	await expect(page.getByText(/Đang phân tích Hotel Saigon Morin/)).toHaveCount(
+		0,
+	);
+	await expect(page.locator(".hue-place-scan [aria-pressed=true]")).toHaveCount(
+		0,
+	);
 	await expect(page).toHaveURL(`${base}/hue?sel=pois:way%2F161714451`);
 	const replay = async (link: string, count?: number) => {
 		const fresh = await browser.newPage();
@@ -231,7 +234,9 @@ test("MAP-01: place links do not inherit the analysis and clean tabs replay 915 
 				.context()
 				.addCookies([{ name: "ecom_locale", value: "vi", url: base }]);
 			await fresh.goto(link);
-			await expect(fresh.locator(".hue-detail")).toContainText("Chợ Đông Ba");
+			await expect(fresh.locator(".hue-detail")).toContainText(
+				count === 915 ? "Hotel Saigon Morin" : "Chợ Đông Ba",
+			);
 			if (count)
 				await expect(
 					fresh.getByText(`Trong bán kính 1 km · ${count}`, { exact: true }),
@@ -246,17 +251,23 @@ test("MAP-01: place links do not inherit the analysis and clean tabs replay 915 
 	};
 	await replay(page.url());
 	for (const count of [915, 805]) {
-		if (count === 805)
-			await page
-				.getByRole("button", { name: "Quét quanh Chợ Đông Ba" })
-				.click();
+		if (count === 915) {
+			await page.goto(base + "/hue?sel=pois:way%2F239566031");
+		} else {
+			await page.goto(base + "/hue?sel=pois:way%2F161714451");
+		}
+		await page.getByRole("button", { name: "Quét 1 km", exact: true }).click();
 		const share = page.getByRole("button", {
 			name: "Chia sẻ trạng thái bản đồ",
 		});
 		if (!(await share.isVisible()))
 			await page.locator(".hue-rail-fold").click();
 		await share.click();
-		await expect(page).toHaveURL(/survey=/);
+		await expect(page).toHaveURL(/scanKm=1/);
+		await expect(page.locator(".hue-share-input")).toHaveValue(/scanKm=1/);
+		await expect(page.locator(".hue-share-input")).not.toHaveValue(
+			/survey=|lon=|lat=/,
+		);
 		await replay(await page.locator(".hue-share-input").inputValue(), count);
 		await page.locator(".hue-rail-fold").click();
 	}
@@ -350,6 +361,7 @@ test("Both comparison maps switch engines independently with the keyboard", asyn
 	const first = slots.first();
 	const drawing = first.locator(".ol-compare-canvas");
 	await expect(drawing.locator("canvas").first()).toBeVisible();
+	await first.getByRole("button", { name: "Thêm", exact: true }).click();
 	await first.getByRole("button", { name: "Đo khoảng cách" }).click();
 	await drawing.click({ position: { x: 100, y: 150 } });
 	await drawing.dblclick({ position: { x: 180, y: 165 } });

@@ -58,6 +58,7 @@ export type PrimarySurveyPanelProps = {
 	consent: boolean;
 	onChange: (nextRecords: PrimaryObservation[]) => void;
 	onConsentChange?: (consent: boolean) => void;
+	saveStatus?: "memory" | "pending" | "saved" | "failed";
 	/** Optional custom sample plan targets. Defaults to current site × weekday/weekend × 3 slots. */
 	samplePlan?: readonly SamplePlanTarget[];
 	/** Optional full records list across sites when tracking a multi-site sample plan. */
@@ -123,6 +124,7 @@ export function PrimarySurveyPanel({
 	minSample,
 	consent,
 	onChange,
+	saveStatus,
 	onConsentChange,
 	samplePlan,
 	allSiteRecords,
@@ -695,6 +697,20 @@ export function PrimarySurveyPanel({
 						) : null}
 					</header>
 
+					{saveStatus === "saved" && (
+						<p role="status">
+							{isVi
+								? `Đã lưu trên thiết bị này tại ${siteName}. Đóng phiếu để quay lại Mặt bằng.`
+								: `Saved on this device for ${siteName}. Close to return to Sites.`}
+						</p>
+					)}
+					{saveStatus === "failed" && (
+						<p role="alert">
+							{isVi
+								? "Chưa lưu được. Giữ thẻ này mở và xuất phiếu."
+								: "Save failed. Keep this tab open and export the records."}
+						</p>
+					)}
 					{!consent ? (
 						<p className="rf-survey-banner" data-tone="warning" role="status">
 							{isVi

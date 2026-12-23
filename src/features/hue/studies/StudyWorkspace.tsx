@@ -196,9 +196,15 @@ export function Study({
 					<Link href="/credits" prefetch={false}>
 						{vi ? "Nguồn" : "Sources"}
 					</Link>
-					<Link prefetch={false} href={nextHref} onClick={nextAction?.onClick}>
-						{studyTitles[next][vi ? 0 : 1]} →
-					</Link>
+					{!(page === "fieldwork" && nextAction) && (
+						<Link
+							prefetch={false}
+							href={nextHref}
+							onClick={nextAction?.onClick}
+						>
+							{studyTitles[next][vi ? 0 : 1]} →
+						</Link>
+					)}
 				</div>
 			</header>
 			{errors.length > 0 && (

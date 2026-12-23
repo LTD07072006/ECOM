@@ -388,6 +388,17 @@
 		transform 160ms var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
+@media (min-width: 64rem) {
+	body:has(.site-header .site-ai-trigger):not(
+			:has(:fullscreen, .is-hue-tools-fullscreen)
+		)
+		.hue-ai-launcher {
+		display: none;
+	}
+}
+body:has(.is-hue-tools-fullscreen) .hue-ai-launcher {
+	z-index: 41;
+}
 .hue-ai-launcher[hidden] {
 	display: none;
 }

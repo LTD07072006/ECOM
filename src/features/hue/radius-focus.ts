@@ -13,13 +13,13 @@ import type { Data } from "./model";
 import type { Coordinates } from "./points";
 import { pointInPolygon } from "./survey";
 import {
-	wemapBounds,
-	wemapFitVisible,
-	wemapFraming,
-	wemapFrameInsets,
 	type WemapFrame,
 	type WemapInsets,
 	type WemapMap,
+	wemapBounds,
+	wemapFitVisible,
+	wemapFrameInsets,
+	wemapFraming,
 } from "./wemap-map";
 
 /** Room a fitted circle keeps from the canvas edge, in canvas pixels. */
@@ -97,6 +97,17 @@ export function focusRadius(
 	if (!bounds) return false;
 	const framing = wemapFraming(map);
 	if (!framing) return false;
+	const tools = map
+		.getCanvas()
+		.closest?.(".hue-map")
+		?.querySelector(".hue-tools")
+		?.getBoundingClientRect();
+	if (tools?.height)
+		framing.insets = studyToolbarInsets(
+			framing.frame,
+			framing.insets,
+			tools.bottom,
+		);
 	return wemapFitVisible(map, bounds, framing, {
 		padding: focusPadding,
 		maxZoom: 16,

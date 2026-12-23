@@ -19,10 +19,12 @@ import {
 	encodeShareState,
 	linkSafeShareState,
 	type PoiMode,
+	publicScan,
 	type ShareCamera,
 	type ShareDecode,
 	type ShareSelection,
 	type ShareViewState,
+	scanLink,
 	shareCopy,
 	shareUrl,
 } from "./share-state";
@@ -58,10 +60,12 @@ export type HueShareOptions = {
 	/** The map instance once it exists; null until the SDK is ready. */
 	map: ShareMapView | null;
 	privateCamera?: boolean;
+	scanKm: number | null;
+	clearScan: () => void;
 	/** Published collections, used to resolve a selection id after its file loads. */
 	data: Data;
 	/** A link that names a place and a radius asks for that circle to come into view. */
-	onRadiusFocus?: (focus: RadiusFocus) => void;
+	onRadiusFocus?: (focus: RadiusFocus, scan?: Selection) => void;
 };
 
 export type ShareStatus = "idle" | "copied" | "manual" | "failed";
@@ -77,9 +81,11 @@ type PendingSelection = {
 	radiusKm: number | null;
 	/** A link that carries a camera keeps it, so no fit is imposed on it. */
 	camera: boolean;
+	scanKm: number | null;
 };
 
 export type HueShare = {
+	cancelRestore: () => void;
 	restoringCamera: boolean;
 	/** Link for the current state; the camera appears only after `share`. */
 	href: string;
@@ -114,6 +120,8 @@ export function useHueShare({
 	apply,
 	map,
 	privateCamera = false,
+	scanKm,
+	clearScan,
 	data,
 	onRadiusFocus,
 }: HueShareOptions): HueShare {
@@ -137,9 +145,13 @@ export function useHueShare({
 	const [missingSelection, setMissingSelection] = useState(false);
 	const [historyPlaceOnly, setHistoryPlaceOnly] = useState(false);
 	const [pendingCamera, setPendingCamera] = useState<ShareCamera | null>(null);
+	const lastScan = useRef<number | null>(null);
 	const lastSelection = useRef<string | null>(null);
 	const restoredQuery = useRef("");
+	const mirroredQuery = useRef("");
 	const pendingSelection = useRef<PendingSelection | null>(null);
+	// The render that resolves a late layer still holds the previous selection.
+	const resolving = useRef<ShareViewState | null>(null);
 
 	/**
 	 * A shared id can arrive before its file does, so the request waits for the
@@ -152,6 +164,7 @@ export function useHueShare({
 			const collection = source[pending.selection.dataset];
 			if (!collection) return;
 			pendingSelection.current = null;
+			resolving.current = stateRef.current;
 			const feature = collection.features.find(
 				(candidate) => featureProperties(candidate).id === pending.selection.id,
 			);
@@ -174,6 +187,15 @@ export function useHueShare({
 					[pending.selection.dataset]: true,
 				});
 			}
+			if (pending.scanKm) {
+				const center = coordinatesOf(feature);
+				if (center)
+					focusRef.current?.(
+						{ center, radiusKm: pending.scanKm },
+						{ dataset: pending.selection.dataset, feature },
+					);
+				return;
+			}
 			// A link that names a place and a radius but no centre: the place is the
 			// centre of its own circle, drawn and framed once the file is here.
 			const center = autoSurveyCenter({
@@ -193,6 +215,12 @@ export function useHueShare({
 	const applyDecoded = useCallback(
 		(decoded: ShareDecode, source: Data) => {
 			const next = decoded.state;
+			clearScan();
+			const scan = publicScan(
+				new URLSearchParams(window.location.search),
+				next.selection,
+			);
+			lastScan.current = scan;
 			const target = applyRef.current;
 			target.setVisible(next.visible);
 			target.setNamedAlleyOnly(next.namedAlleyOnly);
@@ -210,13 +238,15 @@ export function useHueShare({
 						centers: next.surveyCenters,
 						radiusKm: next.radiusKm,
 						camera: next.camera !== null,
+						scanKm: scan,
 					}
 				: null;
 			target.setSelection(null);
-			setPendingCamera(next.camera);
+			setPendingCamera(scan ? null : next.camera);
 			setCamera(next.camera);
 			setStatus("idle");
 			restoredQuery.current = window.location.search;
+			mirroredQuery.current = window.location.search;
 			lastSelection.current = next.selection
 				? `${next.selection.dataset}:${next.selection.id}`
 				: null;
@@ -224,10 +254,15 @@ export function useHueShare({
 			setMissingSelection(false);
 			resolvePending(source, next.visible);
 		},
-		[resolvePending],
+		[resolvePending, clearScan],
 	);
 
+	const cancelRestore = useCallback(() => {
+		pendingSelection.current = null;
+		setPendingCamera(null);
+	}, []);
 	const started = useRef(false);
+
 	useEffect(() => {
 		if (started.current) return;
 		started.current = true;
@@ -243,8 +278,13 @@ export function useHueShare({
 
 	// Wait for the file behind a shared id instead of dropping the id first.
 	useEffect(() => {
+		if (state.selection && pendingSelection.current) {
+			pendingSelection.current = null;
+			setPendingCamera(null);
+			return;
+		}
 		resolvePending(data, state.visible);
-	}, [data, resolvePending, state.visible]);
+	}, [data, resolvePending, state.visible, state.selection]);
 
 	useEffect(() => {
 		const next = pendingCamera;
@@ -272,14 +312,19 @@ export function useHueShare({
 	// A new, manually entered centre must not leak into browser history until shared.
 	const [consent, setConsent] = useState("");
 	useEffect(() => {
-		if (!href || pendingSelection.current) return;
+		if (!href || pendingSelection.current || resolving.current === state)
+			return;
+		// A history traversal updates location before popstate and before passive effects settle.
+		if (window.location.search !== mirroredQuery.current) return;
 		const restored = decodeShareState(restoredQuery.current).state;
 		const mirrored = consentedShareState(shared, {
 			shared: consent,
 			link: centersKey(restored.surveyCenters, restored.points.center),
 		});
 		setHistoryPlaceOnly(
-			shared.surveyCenters.length > 0 && mirrored.surveyCenters.length === 0,
+			!scanKm &&
+				shared.surveyCenters.length > 0 &&
+				mirrored.surveyCenters.length === 0,
 		);
 		// Keep an in-tab handoff, never append private centers to navigation URLs.
 		if (
@@ -299,17 +344,32 @@ export function useHueShare({
 				/* Storage is optional. */
 			}
 		}
-		const query = encodeShareState(mirrored);
+		const safe = scanKm
+			? { ...mirrored, camera: null, surveyCenters: [], radiusKm: null }
+			: mirrored;
+		const current = new URL(window.location.href);
+		const extras = new URLSearchParams(current.search);
+		for (const key of "layers alley ward compare metric classes binmode admin isolate bins opacity groups kinds verify evidence sites hidepoi industrial review establish poicenter poiradius road roadq roadward sel lon lat zoom survey radius poimode industry scanKm".split(
+			" ",
+		))
+			extras.delete(key);
+		if (scanKm) extras.set("scanKm", String(scanKm));
+		const query = [encodeShareState(safe), extras.toString()]
+			.filter(Boolean)
+			.join("&");
 		const id = state.selection
 			? `${state.selection.dataset}:${state.selection.id}`
 			: null;
-		const push = id !== null && id !== lastSelection.current;
+		const push = id !== lastSelection.current || lastScan.current !== scanKm;
+		lastScan.current = scanKm;
 		lastSelection.current = id;
 		if (window.location.search.slice(1) === query) return;
-		const url = shareUrl(href, mirrored);
+		current.search = query;
+		mirroredQuery.current = current.search;
+		const url = current.href;
 		if (push) window.history.pushState(null, "", url);
 		else window.history.replaceState(null, "", url);
-	}, [href, shared, consent, state.selection, data]);
+	}, [href, shared, consent, state, data, scanKm]);
 
 	const share = useCallback(async (): Promise<ShareStatus> => {
 		// Never replace the linked view with the temporary city overview during startup.
@@ -324,13 +384,15 @@ export function useHueShare({
 				stateRef.current.points.center,
 			),
 		);
-		const link = shareUrl(
-			window.location.href,
-			linkSafeShareState({
-				...stateRef.current,
-				camera: captured,
-			}),
-		);
+		const link = scanKm
+			? scanLink(window.location.href, stateRef.current.selection, scanKm)
+			: shareUrl(
+					window.location.href,
+					linkSafeShareState({
+						...stateRef.current,
+						camera: captured,
+					}),
+				);
 		setSharedLink(link);
 		const clipboard = navigator.clipboard;
 		if (!clipboard?.writeText) {
@@ -345,7 +407,7 @@ export function useHueShare({
 			setStatus("failed");
 			return "failed";
 		}
-	}, [camera, map, pendingCamera, privateCamera]);
+	}, [camera, map, pendingCamera, privateCamera, scanKm]);
 
 	const notices = [
 		invalidParams ? copy.invalidParams : null,
@@ -354,6 +416,7 @@ export function useHueShare({
 	].filter((entry): entry is string => Boolean(entry));
 
 	return {
+		cancelRestore,
 		restoringCamera: pendingCamera !== null,
 		href: sharedLink,
 		status,

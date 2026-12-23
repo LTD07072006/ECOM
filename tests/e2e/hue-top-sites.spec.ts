@@ -82,7 +82,9 @@ test("Survey rankings, PDF downloads and confirmed ordered handoff", async ({
 			if (name === "top" || name === "combined") {
 				expect(compact).toContain("NguồnPOIOSM:2026-12-03");
 				expect(compact.match(/\d+POIthamchiếu/g)).toHaveLength(5);
-				expect(compact.match(/Hạng\d+–\d+\(\d\/4\)/g)).toHaveLength(5);
+				expect(
+					compact.match(/Hạng\d+–\d+\(\d\/4cấuhìnhcóđiểm\)/g),
+				).toHaveLength(5);
 			}
 			if (name === "overrides") {
 				expect(numbers).toContain("37891");

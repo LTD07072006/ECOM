@@ -48,7 +48,6 @@ import {
 import { wardNames } from "./roads";
 import {
 	basemapSwitchPending,
-	readMapCamera,
 	computeFocusPadding,
 	createWemapRenderer,
 	type HueBasemapKind,
@@ -56,6 +55,7 @@ import {
 	hueInitialBasemap,
 	hueMapEngine,
 	hueMapNotice,
+	readMapCamera,
 	type WemapCamera,
 	type WemapHit,
 	type WemapRenderer,
@@ -1878,7 +1878,7 @@ export function HueMap({
 						>
 							{fallbackFrom === "vietmap" ? text.retryVietmap : text.retryWemap}
 						</button>
-					) : (
+					) : notice.basemap === "failed" ? (
 						<button
 							type="button"
 							className="hue-retry"
@@ -1891,7 +1891,7 @@ export function HueMap({
 						>
 							{text.retry}
 						</button>
-					)}
+					) : null}
 				</p>
 			)}
 			{pmtilesStatus === "fallback" ? (

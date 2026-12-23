@@ -87,6 +87,7 @@
 	line-height: 1.45;
 }
 
+.hue-study .study-compare [data-compare-primary],
 .hue-study a.study-compare-cta-link,
 .study-compare-cta-link {
 	display: inline-flex;
@@ -205,7 +206,7 @@
 }
 
 /* =============================================== Map Stage & Mobile Switcher */
-.study-compare :is(section, h2, #top-sites-panel) {
+.study-compare :is(section, h2, details, #top-sites-panel) {
 	scroll-margin-block-start: 5rem;
 }
 .ol-compare-more {

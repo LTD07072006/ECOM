@@ -337,7 +337,7 @@ describe("place card quick actions", () => {
 		});
 		expect(card).toContain('class="hue-place-actions"');
 		expect(card).toContain('role="group"');
-		expect(card).toContain("Quét bán kính");
+		expect(card).toContain("Quét quanh điểm");
 		expect(card).toContain("Quét 1 km");
 		expect(card).toContain("Quét 2 km");
 		expect(card).toContain("Quét 5 km");
