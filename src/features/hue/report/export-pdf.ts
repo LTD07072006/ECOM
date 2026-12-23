@@ -1516,38 +1516,62 @@ function drawResearchAppendix(
 	) {
 		layout.heading(copy.researchFinanceTitle, 3);
 		for (const f of addon.siteFinance) {
-			layout.ensure(80);
+			// Site heading, eleven single-line rows and the final list gap.
+			layout.ensure(195);
 			layout.paragraph(f.label, { size: 10, bold: true });
-			layout.definitionList([
+			layout.definitionList(
 				[
-					locale === "vi" ? "Giá áp dụng (đ/đơn)" : "Applied price (VND/order)",
-					fmtVnd(locale, f.priceVnd),
+					[
+						locale === "vi"
+							? "Giá áp dụng (đ/đơn)"
+							: "Applied price (VND/order)",
+						fmtVnd(locale, f.priceVnd),
+					],
+					[copy.researchFinanceRent, fmtVnd(locale, f.monthlyRentVnd)],
+					[copy.researchFinanceFixed, fmtVnd(locale, f.fixedCostVnd)],
+					[
+						copy.researchFinanceVariable,
+						fmtVnd(locale, f.variableCostPerOrderVnd),
+					],
+					[
+						locale === "vi"
+							? "Hòa vốn (đơn/tháng · đơn/ngày)"
+							: "Break-even (monthly · daily orders)",
+						fmtNumber(locale, f.breakEvenOrdersPerMonth, 0) +
+							" · " +
+							fmtNumber(locale, f.breakEvenOrdersPerDay, 0),
+					],
+					[
+						locale === "vi" ? "Nhu cầu (đơn/tháng)" : "Demand (orders/month)",
+						fmtNumber(locale, f.demand, 2),
+					],
+					[
+						locale === "vi" ? "TAM (đ/tháng)" : "TAM (VND/month)",
+						fmtVnd(locale, f.tamVnd),
+					],
+					[
+						locale === "vi" ? "SAM (đ/tháng)" : "SAM (VND/month)",
+						fmtVnd(locale, f.samVnd),
+					],
+					[
+						locale === "vi" ? "SOM (đ/tháng)" : "SOM (VND/month)",
+						fmtVnd(locale, f.somVnd),
+					],
+					[
+						locale === "vi"
+							? "Số đơn có thể bán/tháng"
+							: "Sellable orders/month",
+						fmtNumber(locale, f.sellableOrdersPerMonth, 2),
+					],
+					[
+						locale === "vi"
+							? "Chênh lệch sau định phí (đ/tháng)"
+							: "Monthly surplus (VND)",
+						fmtVnd(locale, f.surplus),
+					],
 				],
-				[copy.researchFinanceRent, fmtVnd(locale, f.monthlyRentVnd)],
-				[copy.researchFinanceFixed, fmtVnd(locale, f.fixedCostVnd)],
-				[
-					copy.researchFinanceVariable,
-					fmtVnd(locale, f.variableCostPerOrderVnd),
-				],
-				[
-					locale === "vi"
-						? "Hòa vốn (đơn/tháng · đơn/ngày)"
-						: "Break-even (monthly · daily orders)",
-					fmtNumber(locale, f.breakEvenOrdersPerMonth, 0) +
-						" · " +
-						fmtNumber(locale, f.breakEvenOrdersPerDay, 0),
-				],
-				[
-					locale === "vi" ? "Nhu cầu (đơn/tháng)" : "Demand (orders/month)",
-					fmtNumber(locale, f.demand, 2),
-				],
-				[
-					locale === "vi"
-						? "Chênh lệch sau định phí (đ/tháng)"
-						: "Monthly surplus (VND)",
-					fmtVnd(locale, f.surplus),
-				],
-			]);
+				{ labelWidth: 175 },
+			);
 		}
 	}
 	// 6. Optional finance summary — strictly gated by includeFinance AND addon.financeIncluded

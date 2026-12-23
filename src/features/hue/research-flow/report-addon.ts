@@ -40,6 +40,10 @@ export type SiteReportFinance = ReportFinanceInput & {
 	label: string;
 	breakEvenOrdersPerMonth: number | null;
 	demand: number | null;
+	tamVnd: number | null;
+	samVnd: number | null;
+	somVnd: number | null;
+	sellableOrdersPerMonth: number | null;
 	surplus: number | null;
 };
 export type ReportAddonInput = {

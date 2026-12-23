@@ -63,7 +63,9 @@
 	text-decoration: none;
 	color: var(--ink-2);
 }
-.study-heading .study-actions a:last-child {
+.study-heading:not([data-page="compare"], [data-page="fieldwork"])
+	.study-actions
+	a:last-child {
 	background: var(--jade);
 	color: var(--surface);
 	border-color: var(--jade);
@@ -217,6 +219,13 @@
 .hue-study :where(button[aria-pressed="true"]) {
 	background: var(--accent-teal-deep);
 	color: white;
+}
+.hue-study
+	:is(.study-compare-toolbar, .study-compare-engine-toggle, .fieldwork)
+	button[aria-pressed="true"]:not([data-compare-primary]) {
+	background: var(--lane-teal-tint);
+	color: var(--accent-teal-deep);
+	border-color: currentColor;
 }
 .hue-study :where(button:disabled) {
 	cursor: not-allowed;

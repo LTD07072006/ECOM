@@ -54,8 +54,16 @@ export function Study({
 	const [data, setData] = useState<Data>({ version });
 	const [errors, setErrors] = useState<Dataset[]>([]);
 	const [scope, setScope] = useState<StudyScope>();
-	const [roads, setRoads] = useState(false);
+	const [roadVersion, setRoadVersion] = useState<string | null>(null);
+	const roads = roadVersion === version;
 	const [attempts, retry] = useState<Partial<Record<Dataset, number>>>({});
+	// Reset only layer state; keep the current study and in-memory drafts mounted.
+	if (data.version !== version) {
+		setData({ version });
+		setRoadVersion(null);
+		setErrors([]);
+		retry({});
+	}
 	const [include, includeCenters] = useState(false);
 	/** Set by a screen whose next route needs a handoff, not a bare link. */
 	const [nextAction, setNextAction] = useState<{
@@ -67,13 +75,8 @@ export function Study({
 			setErrors((prev) => prev.filter((key) => key !== "roads"));
 			retry((current) => retryStudyLayers(current, ["roads"]));
 		}
-		try {
-			window.sessionStorage.setItem(ROADS_INTENT_KEY, version);
-		} catch {
-			// Ignore storage errors in restricted browsing contexts.
-		}
-		setRoads(true);
-	}, [version, errors]);
+		setRoadVersion(version);
+	}, [errors, version]);
 	const update = useCallback((patch: Partial<StudyScope>) => {
 		if (patch.centers) includeCenters(false);
 		setScope((prev) => (prev ? { ...prev, ...patch } : prev));
@@ -95,7 +98,9 @@ export function Study({
 				if (r.status === "fulfilled") loaded[keys[i]] = r.value;
 				else missing.push(keys[i]);
 			});
-			setData((prev) => ({ ...prev, ...loaded }));
+			setData((prev) =>
+				prev.version === version ? { ...prev, ...loaded } : prev,
+			);
 			setErrors((prev) => [...prev.filter((k) => k === "roads"), ...missing]);
 			// `location.search` is read here, not at mount, so a deep link still
 			// wins over the tab's stored scope once the layers it names are known.
@@ -120,10 +125,16 @@ export function Study({
 				shouldLoad = false;
 			}
 		}
-		setRoads(shouldLoad);
+		setRoadVersion(shouldLoad ? version : null);
 	}, [version]);
 	useEffect(() => {
 		if (!roads) return;
+		// A cached layer from the map must survive full-page study handoffs too.
+		try {
+			window.sessionStorage.setItem(ROADS_INTENT_KEY, version);
+		} catch {
+			// Storage is optional in restricted browsing contexts.
+		}
 		let active = true;
 		const file = subscribeDataset(
 			"roads",
@@ -132,7 +143,9 @@ export function Study({
 		void file.result.then(
 			(collection) => {
 				if (active) {
-					setData((prev) => ({ ...prev, roads: collection }));
+					setData((prev) =>
+						prev.version === version ? { ...prev, roads: collection } : prev,
+					);
 					setErrors((prev) => prev.filter((k) => k !== "roads"));
 				}
 			},
@@ -173,7 +186,7 @@ export function Study({
 		: null;
 	return (
 		<main className="hue-page hue-study" id="main-content" tabIndex={-1}>
-			<header className="study-heading">
+			<header className="study-heading" data-page={page}>
 				<h1>{studyHeadings[page][vi ? 0 : 1]}</h1>
 				<div className="study-actions">
 					<button
@@ -254,7 +267,18 @@ export function Study({
 						</Link>
 						<button
 							type="button"
-							onClick={() => update({ ...studyScope(""), finance: undefined })}
+							onClick={() => {
+								if (
+									page === "compare" &&
+									!window.confirm(
+										vi
+											? "Đặt lại phạm vi? Giả định nghiên cứu và lịch sử đã lưu không chuyển sang phạm vi mới. Bản nháp tài chính sẽ bị xóa."
+											: "Reset scope? Research assumptions and saved history do not carry over to the new scope. Financial drafts will be cleared.",
+									)
+								)
+									return;
+								update({ ...studyScope(""), finance: undefined });
+							}}
 						>
 							{vi ? "Đặt lại phạm vi trong thẻ này" : "Reset scope in this tab"}
 						</button>

@@ -134,6 +134,7 @@ export function PrimarySurveyPanel({
 }: PrimarySurveyPanelProps) {
 	const isVi = locale === "vi";
 	const drawerRef = useRef<HTMLDialogElement>(null);
+	const panelRef = useRef<HTMLElement>(null);
 	const drawerId = useId();
 	const drawerTitle = isVi ? "Thu thập sơ cấp" : "Primary collection";
 	const guide = getInterviewGuide(locale);
@@ -633,12 +634,14 @@ export function PrimarySurveyPanel({
 						key={tab.key}
 						type="button"
 						className="rf-survey-launch"
+						data-survey={tab.key}
 						aria-haspopup="dialog"
 						aria-controls={drawerId}
 						onClick={() => {
 							chooseTab(tab.key);
 							drawerRef.current?.showModal();
 							drawerRef.current?.scrollTo(0, 0);
+							panelRef.current?.scrollTo(0, 0);
 						}}
 					>
 						{tab.label}
@@ -668,6 +671,7 @@ export function PrimarySurveyPanel({
 					</button>
 				</header>
 				<section
+					ref={panelRef}
 					className="rf-survey-panel"
 					aria-label={
 						isVi ? "Thu thập dữ liệu sơ cấp" : "Primary observation collection"
@@ -1507,7 +1511,11 @@ export function PrimarySurveyPanel({
 								</div>
 							)}
 
-							<form className="rf-survey-form" onSubmit={handleSaveTraffic}>
+							<form
+								id={`${drawerId}-traffic`}
+								className="rf-survey-form"
+								onSubmit={handleSaveTraffic}
+							>
 								<label>
 									{isVi ? "Ngày đếm" : "Date"}
 									<input
@@ -1579,26 +1587,6 @@ export function PrimarySurveyPanel({
 										onChange={(event) => setTrafficAnomaly(event.target.value)}
 									/>
 								</label>
-								<div className="rf-survey-actions">
-									<button type="submit" className="rf-survey-btn-primary">
-										{editingId
-											? isVi
-												? "Cập nhật lượt đếm"
-												: "Update count"
-											: isVi
-												? "Lưu lượt đếm"
-												: "Save count"}
-									</button>
-									{editingId ? (
-										<button
-											type="button"
-											className="rf-survey-btn"
-											onClick={resetEditing}
-										>
-											{isVi ? "Hủy sửa" : "Cancel"}
-										</button>
-									) : null}
-								</div>
 							</form>
 
 							{trafficRows.length > 0 ? (
@@ -1761,6 +1749,32 @@ export function PrimarySurveyPanel({
 						</div>
 					</details>
 				</section>
+				{activeTab === "traffic" && (
+					<div className="rf-survey-actions">
+						<button
+							form={`${drawerId}-traffic`}
+							type="submit"
+							className="rf-survey-btn-primary"
+						>
+							{editingId
+								? isVi
+									? "Cập nhật lượt đếm"
+									: "Update count"
+								: isVi
+									? "Lưu lượt đếm"
+									: "Save count"}
+						</button>
+						{editingId ? (
+							<button
+								type="button"
+								className="rf-survey-btn"
+								onClick={resetEditing}
+							>
+								{isVi ? "Hủy sửa" : "Cancel"}
+							</button>
+						) : null}
+					</div>
+				)}
 			</dialog>
 		</>
 	);

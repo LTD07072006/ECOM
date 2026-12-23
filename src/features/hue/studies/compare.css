@@ -56,6 +56,11 @@
 	font-variant-numeric: tabular-nums;
 }
 
+.study-compare-verdict-scores {
+	font-size: 0.85rem;
+	font-variant-numeric: tabular-nums;
+}
+
 .study-compare-verdict-title {
 	margin: 0;
 	font-size: clamp(1.05rem, 1.4vw, 1.25rem);
@@ -206,7 +211,7 @@
 }
 
 /* =============================================== Map Stage & Mobile Switcher */
-.study-compare :is(section, h2, details, #top-sites-panel) {
+.study-compare :is(section, h2, details, #top-sites-panel, #rf-save-snapshot) {
 	scroll-margin-block-start: 5rem;
 }
 .ol-compare-more {

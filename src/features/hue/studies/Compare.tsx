@@ -18,7 +18,6 @@ import {
 	type KeyboardEvent,
 	useCallback,
 	useEffect,
-	useImperativeHandle,
 	useMemo,
 	useReducer,
 	useRef,
@@ -1245,10 +1244,31 @@ function draftRows(
 	return rows;
 }
 
-function resize<T>(rows: readonly T[], count: number, blank: T): T[] {
-	const next = rows.slice(0, count);
-	while (next.length < count) next.push(blank);
-	return next;
+function siteIdentity({ lon, lat }: Coordinates) {
+	return `${lon.toFixed(6)},${lat.toFixed(6)}`;
+}
+
+// Rounded study IDs can collide. Only reattach cloned points on an unambiguous exact match.
+function remapSites<T>(
+	previous: Coordinates[],
+	sites: Coordinates[],
+	rows: T[],
+	blank: T,
+): T[] {
+	return sites.map((site) => {
+		const retained = previous.indexOf(site);
+		if (retained >= 0) return rows[retained] ?? blank;
+		const samePoint = (other: Coordinates) =>
+			other.lon === site.lon && other.lat === site.lat;
+		const match = previous.findIndex(samePoint);
+		if (
+			match < 0 ||
+			previous.filter(samePoint).length !== 1 ||
+			sites.filter(samePoint).length !== 1
+		)
+			return blank;
+		return rows[match] ?? blank;
+	});
 }
 
 function finitePoint(point: Coordinates): boolean {
@@ -1692,9 +1712,7 @@ export function Compare({
 			industry: scope.industry,
 			radiusKm: effectiveRadiusKm,
 			wardCodes: scope.wards,
-			centerIds: scope.centers.map(
-				(center) => `${center.lon.toFixed(6)},${center.lat.toFixed(6)}`,
-			),
+			centerIds: scope.centers.map(siteIdentity),
 			datasetVersion: data.version ?? "unknown",
 		}),
 		[
@@ -1827,7 +1845,7 @@ export function Compare({
 		] as const;
 	}, [data, locale, mobileOpportunityPoints, vi]);
 
-	const financeRef = useRef<{ remove: (index: number) => void }>(null);
+	const [financeSites, setFinanceSites] = useState(sites);
 	const [financeSummaries, setFinanceSummaries] = useState<
 		((CompareSiteFinanceSummary & { input: CompareFinance }) | null)[]
 	>(() =>
@@ -1843,6 +1861,13 @@ export function Compare({
 			};
 		}),
 	);
+
+	if (financeSites !== sites) {
+		setFinanceSites(sites);
+		setFinanceSummaries(
+			remapSites(financeSites, sites, financeSummaries, null),
+		);
+	}
 
 	/* ------------------------------------------- local config & undo state */
 
@@ -2660,6 +2685,7 @@ export function Compare({
 			siteFinance: decisionCandidates.flatMap((c) => {
 				const f = resolveSiteScenario(researchBrief, c.siteId);
 				if (f.breakEvenOrdersPerDay == null) return [];
+				const market = f.market?.status === "ok" ? f.market : null;
 				return [
 					{
 						label: c.label ?? c.siteId,
@@ -2670,8 +2696,11 @@ export function Compare({
 						breakEvenOrdersPerDay: f.breakEvenOrdersPerDay,
 						breakEvenOrdersPerMonth: f.breakEvenOrdersPerMonth,
 						demand: f.demandOrdersPerMonth,
-						surplus:
-							f.market?.status === "ok" ? f.market.netMonthlySurplusVnd : null,
+						tamVnd: market?.tamVnd ?? null,
+						samVnd: market?.samVnd ?? null,
+						somVnd: market?.somVnd ?? null,
+						sellableOrdersPerMonth: market?.sellableOrdersPerMonth ?? null,
+						surplus: market?.netMonthlySurplusVnd ?? null,
 					},
 				];
 			}),
@@ -3183,9 +3212,40 @@ export function Compare({
 
 	/* ----------------------------------------------------------- site edits */
 
+	const hasAssumptions = Boolean(
+		decisionSnapshots.length ||
+			researchObservations.length ||
+			researchOutcomes.length ||
+			weightVersions.length ||
+			Object.keys(shortlistActions ?? {}).length ||
+			researchBrief.decision !== "defer_both" ||
+			researchBrief.siteScenarios ||
+			researchBrief.siteChecks ||
+			researchBrief.targetCustomer.description ||
+			researchBrief.switchCondition ||
+			Object.values(researchBrief.productSpec).some(
+				(value) => value != null && value !== "",
+			) ||
+			Object.values(researchBrief.constraints).some((value) => value != null),
+	);
+	const scopeWarning = hasAssumptions
+		? vi
+			? "Giả định nghiên cứu và lịch sử đã lưu không chuyển sang phạm vi mới. Quay lại đúng ngành, phường, bán kính và tập điểm để xem lại dữ liệu đã lưu."
+			: "Research assumptions and saved history do not carry over to the new scope. Return to the same industry, wards, radius and set of sites to see saved data."
+		: undefined;
+	const confirmScopeChange = useCallback(
+		() => !scopeWarning || window.confirm(scopeWarning),
+		[scopeWarning],
+	);
+
 	const moveSite = useCallback(
 		(index: number, point: Coordinates, preserveCamera = false) => {
 			if (!finitePoint(point)) return;
+			if (!confirmScopeChange()) {
+				// A dragged marker has already moved in the map engine.
+				if (preserveCamera) updateRef.current({ centers: [...sites] });
+				return;
+			}
 			if (preserveCamera) {
 				const key = `${point.lon},${point.lat}`;
 				for (const slot of [0, 1] as const) {
@@ -3197,12 +3257,12 @@ export function Compare({
 			const next = sites.map((site, at) => (at === index ? point : site));
 			updateRef.current({ centers: next });
 		},
-		[sites],
+		[sites, confirmScopeChange],
 	);
 
 	const addSite = useCallback(
 		(point: Coordinates) => {
-			if (!finitePoint(point)) return;
+			if (!finitePoint(point) || !confirmScopeChange()) return;
 			const targetIndex = Math.min(sites.length, maxSites - 1);
 			const key = `${point.lon},${point.lat}`;
 			for (const slot of [0, 1] as const) {
@@ -3219,26 +3279,27 @@ export function Compare({
 				updateRef.current({ centers: [...sites, point] });
 			}
 		},
-		[sites],
+		[sites, confirmScopeChange],
 	);
 
 	const undoReplaceC = useCallback(() => {
-		if (!previousSiteC || sites.length < maxSites) return;
+		if (!previousSiteC || sites.length < maxSites || !confirmScopeChange())
+			return;
 		const next = [...sites.slice(0, maxSites - 1), previousSiteC];
 		setPreviousSiteC(null);
 		updateRef.current({ centers: next });
-	}, [previousSiteC, sites]);
+	}, [previousSiteC, sites, confirmScopeChange]);
 
 	const removeSite = useCallback(
 		(index: number) => {
-			financeRef.current?.remove(index);
+			if (!confirmScopeChange()) return;
 			setPreviousSiteC(null);
 			setExcludedAnchors({});
 			updateRef.current({
 				centers: sites.filter((_, at) => at !== index),
 			});
 		},
-		[sites],
+		[sites, confirmScopeChange],
 	);
 
 	/**
@@ -3298,6 +3359,7 @@ export function Compare({
 			targetWeights: Pillars,
 			source: "reversal" | "matrix",
 		) => {
+			if (targetRadiusKm !== effectiveRadiusKm && !confirmScopeChange()) return;
 			setConfigBackup((existing) => ({
 				localRadiusOverride: existing
 					? existing.localRadiusOverride
@@ -3315,15 +3377,21 @@ export function Compare({
 			});
 			setCatchmentMode("radius");
 		},
-		[localRadiusOverride, weightsDraft],
+		[localRadiusOverride, weightsDraft, effectiveRadiusKm, confirmScopeChange],
 	);
 
 	const restorePreviousConfig = useCallback(() => {
 		if (!configBackup) return;
+		if (
+			(configBackup.localRadiusOverride ?? scope.radiusKm) !==
+				effectiveRadiusKm &&
+			!confirmScopeChange()
+		)
+			return;
 		setLocalRadiusOverride(configBackup.localRadiusOverride);
 		setWeightsDraft(configBackup.weightsDraft);
 		setConfigBackup(null);
-	}, [configBackup]);
+	}, [configBackup, scope.radiusKm, effectiveRadiusKm, confirmScopeChange]);
 
 	/* ------------------------------------------ Compare -> Fieldwork handoff */
 
@@ -3751,6 +3819,18 @@ export function Compare({
 									: "Defer all"
 							: text.verdictBadge[analysis.verdict.state]}
 					</span>
+					{analysis.sites.length >= 2 &&
+						analysis.sites.every((site) => site.scoreResult.score !== null) && (
+							<strong className="study-compare-verdict-scores">
+								{text.score} ·{" "}
+								{analysis.sites
+									.map(
+										({ letter, scoreResult }) =>
+											`${letter}: ${number(scoreResult.scoreRaw ?? scoreResult.score, 1)}`,
+									)
+									.join(" · ")}
+							</strong>
+						)}
 					<span className="study-compare-verdict-meta">
 						{analysis.industryLabel[locale]} · {formatRadius(effectiveRadiusKm)}{" "}
 						· {analysis.weightsLabel}
@@ -3887,6 +3967,11 @@ export function Compare({
 						</a>
 					) : null}
 
+					{!selecting && !saveNext && (
+						<a href="#rf-save-snapshot">
+							{vi ? "Lưu kết quả" : "Save results"}
+						</a>
+					)}
 					{(saveNext || compareNext) && (
 						<a
 							data-compare-primary
@@ -3958,6 +4043,7 @@ export function Compare({
 						<select
 							value={scope.industry}
 							onChange={(event) => {
+								if (!confirmScopeChange()) return;
 								setExcludedAnchors({});
 								updateRef.current({
 									industry: event.target.value as (typeof industries)[number],
@@ -4007,6 +4093,8 @@ export function Compare({
 									key={choice}
 									aria-pressed={Math.abs(choice - effectiveRadiusKm) < 1e-9}
 									onClick={() => {
+										if (choice !== effectiveRadiusKm && !confirmScopeChange())
+											return;
 										setLocalRadiusOverride(null);
 										setConfigBackup(null);
 										updateRef.current({ radiusKm: choice });
@@ -4041,6 +4129,16 @@ export function Compare({
 						<button
 							type="button"
 							onClick={() => {
+								if (
+									!sites.every(
+										(site, i) =>
+											site.lon === demoCenters[i]?.lon &&
+											site.lat === demoCenters[i]?.lat,
+									) ||
+									sites.length !== demoCenters.length
+								) {
+									if (!confirmScopeChange()) return;
+								}
 								setPreviousSiteC(null);
 								setExcludedAnchors({});
 								updateRef.current({ centers: demoCenters });
@@ -4131,6 +4229,7 @@ export function Compare({
 				}}
 				currentCenters={sites}
 				hasFinance={hasFinanceDraft}
+				scopeWarning={scopeWarning}
 				pdf={(openLabel) => (
 					<ExportPdf
 						openLabel={openLabel}
@@ -5952,8 +6051,8 @@ export function Compare({
 				{/* -------- TAB 4: FINANCE (P1.3) & TAB 6: REPORT (always mounted for print/state) -------- */}
 				<CompareFinanceAndReport
 					key={`finance-${financeEpoch}`}
+					previousSiteC={previousSiteC}
 					thinSampleWarning={thinSampleWarning}
-					ref={financeRef}
 					locale={locale}
 					data={data}
 					scope={scope}
@@ -6229,6 +6328,7 @@ export function Compare({
 /* ====================================================== Finance & Print Report */
 
 function CompareFinanceAndReport({
+	previousSiteC,
 	thinSampleWarning,
 	locale,
 	data,
@@ -6243,7 +6343,6 @@ function CompareFinanceAndReport({
 	researchReportAddon,
 	topResearchReportAddon,
 
-	ref,
 	number,
 	formatRadius,
 	fill,
@@ -6260,10 +6359,10 @@ function CompareFinanceAndReport({
 	researchReportAddon: ReturnType<typeof buildResearchReportAddon>;
 	topResearchReportAddon: ReturnType<typeof buildResearchReportAddon> | null;
 
-	ref: React.Ref<{ remove: (index: number) => void }>;
 	number: (value: number | null, digits?: number) => string;
 	formatRadius: (radiusKm: number) => string;
 	fill: (template: string, values: Record<string, string>) => string;
+	previousSiteC: Coordinates | null;
 	onDraftChange: (filled: boolean) => void;
 	onFinanceSummaryChange: (
 		summaries: (
@@ -6279,13 +6378,6 @@ function CompareFinanceAndReport({
 	const [drafts, setDrafts] = useState<FinanceDraft[]>(() =>
 		draftRows(scope.finance, Math.min(scope.centers.length, maxSites)),
 	);
-	useEffect(() => {
-		onDraftChange(
-			drafts.some((row) =>
-				financeFields.some((field) => Boolean(row[field]?.trim())),
-			),
-		);
-	}, [drafts, onDraftChange]);
 	const [scenarios, setScenarios] = useState(() =>
 		Array.from({ length: Math.min(scope.centers.length, maxSites) }, () => ({
 			low: "",
@@ -6298,33 +6390,50 @@ function CompareFinanceAndReport({
 	const [refundDepositAtEnd, setRefundDepositAtEnd] = useState(true);
 	const [cashFlowHorizon, setCashFlowHorizon] = useState<CashFlowHorizon>(12);
 
-	useImperativeHandle(
-		ref,
-		() => ({
-			remove(index) {
-				setDrafts((rows) => rows.filter((_, at) => at !== index));
-				setScenarios((rows) => rows.filter((_, at) => at !== index));
-				setDeposits((rows) => rows.filter((_, at) => at !== index));
-			},
-		}),
-		[],
-	);
-
 	useEffect(() => {
-		setDrafts((rows) =>
-			rows.length === sites.length
-				? rows
-				: resize(rows, sites.length, blankDraft()),
+		onDraftChange(
+			drafts.some((row) =>
+				financeFields.some((field) => Boolean(row[field]?.trim())),
+			) ||
+				deposits.some(Boolean) ||
+				scenarios.some((row) => Boolean(row.low || row.high)),
 		);
-		setScenarios((rows) =>
-			rows.length === sites.length
-				? rows
-				: resize(rows, sites.length, { low: "", high: "" }),
-		);
-		setDeposits((rows) =>
-			rows.length === sites.length ? rows : resize(rows, sites.length, ""),
-		);
-	}, [sites.length]);
+	}, [drafts, deposits, scenarios, onDraftChange]);
+	const [draftSites, setDraftSites] = useState(sites);
+	const [backup, setBackup] = useState<{
+		site: Coordinates;
+		draft: FinanceDraft;
+		scenario: { low: string; high: string };
+		deposit: string;
+	} | null>(null);
+	if (draftSites !== sites) {
+		const c = maxSites - 1;
+		const restoring =
+			backup && !previousSiteC && sites[c] === backup.site ? backup : null;
+		if (previousSiteC && previousSiteC === draftSites[c])
+			setBackup({
+				site: previousSiteC,
+				draft: drafts[c],
+				scenario: scenarios[c],
+				deposit: deposits[c],
+			});
+		else if (!previousSiteC) setBackup(null);
+		const nextDrafts = remapSites(draftSites, sites, drafts, blankDraft());
+		const nextScenarios = remapSites(draftSites, sites, scenarios, {
+			low: "",
+			high: "",
+		});
+		const nextDeposits = remapSites(draftSites, sites, deposits, "");
+		if (restoring) {
+			nextDrafts[c] = restoring.draft;
+			nextScenarios[c] = restoring.scenario;
+			nextDeposits[c] = restoring.deposit;
+		}
+		setDraftSites(sites);
+		setDrafts(nextDrafts);
+		setScenarios(nextScenarios);
+		setDeposits(nextDeposits);
+	}
 
 	/* --------------------------------------------------------------- finance */
 

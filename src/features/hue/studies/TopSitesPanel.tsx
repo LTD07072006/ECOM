@@ -207,6 +207,7 @@ export type TopSitesPanelProps = {
 	/** The page's current centres, to say what will be replaced. */
 	currentCenters: { lon: number; lat: number }[];
 	hasFinance: boolean;
+	scopeWarning?: string;
 	pdf?: (label: string) => React.ReactNode;
 	excludedIds?: string[];
 	/** Collapsed state is owned by the page so the maps do not move. */
@@ -262,6 +263,7 @@ export function TopSitesPanel({
 	onLocate,
 	currentCenters,
 	hasFinance,
+	scopeWarning,
 	pdf,
 	excludedIds,
 	open,
@@ -458,7 +460,8 @@ export function TopSitesPanel({
 		setSelected([]);
 	}, [canApply, mapping, onApply]);
 
-	const nothingToReplace = currentCenters.length === 0 && !hasFinance;
+	const nothingToReplace =
+		currentCenters.length === 0 && !hasFinance && !scopeWarning;
 
 	return (
 		<section
@@ -878,6 +881,7 @@ export function TopSitesPanel({
 								</div>
 								{confirming ? (
 									<div className="study-compare-top-confirm" role="alertdialog">
+										{scopeWarning && <p>{scopeWarning}</p>}
 										<p>
 											{locale === "vi" ? "Thay ghim" : "Replace pins"}{" "}
 											{currentCenters.map((_, i) => "ABC"[i]).join("/")}{" "}

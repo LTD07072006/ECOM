@@ -26,6 +26,7 @@ import {
 	buildSixQuestions,
 	deriveSummaryDecision,
 } from "../../src/features/hue/research-flow/ExecutiveSummaryCard";
+import { computeMarketAndBreakEven } from "../../src/features/hue/research-flow/analysis-extension";
 import { evaluateCandidate } from "../../src/features/hue/research-flow/evaluation";
 import { buildEvidenceSummary } from "../../src/features/hue/research-flow/evidence";
 import {
@@ -1026,6 +1027,80 @@ function sampleResearchAddon(
 }
 
 describe("B09 research appendix PDF parity", () => {
+	for (const locale of ["vi", "en"] as const) {
+		test("site market values require finance opt-in: " + locale, async () => {
+			const cases = [
+				[0.05, 40, 7000000, 200],
+				[0.05, 60, 7000000, 200],
+				[0.5, 40, 42000000, 1200],
+				[0.5, 60, 63000000, 1800],
+			];
+			const siteFinance = cases.map(
+				([expectedShareRatio, maxOrdersPerDay], i) => {
+					const market = computeMarketAndBreakEven({
+						totalTargetCustomers: 10000,
+						serviceableTargetCustomers: 2000,
+						monthlyFrequency: 2,
+						avgTicketVnd: 35000,
+						openDaysPerMonth: 30,
+						variableCostPerOrderVnd: 15000,
+						fixedCostVnd: 30000000,
+						expectedShareRatio,
+						maxOrdersPerDay,
+					});
+					if (market.status !== "ok") throw new Error(market.status);
+					return {
+						label: "Case " + (i + 1),
+						...market,
+						demand: market.demandOrdersPerMonth,
+						surplus: market.netMonthlySurplusVnd,
+					};
+				},
+			);
+			const researchAddon = {
+				...sampleResearchAddon(locale, true),
+				siteFinance,
+			};
+			for (const includeFinance of [true, false]) {
+				const bytes = await build(
+					fullSnapshot({ locale, includeFinance, researchAddon }),
+				);
+				if (pdftotext)
+					withTempFile(bytes, (file) => {
+						const compact = normalized(extractText(file)).replace(
+							/[.,\s]/g,
+							"",
+						);
+						const sold =
+							locale === "vi" ? "Sốđơncóthểbán/tháng" : "Sellableorders/month";
+						const unit = locale === "vi" ? "(đ/tháng)" : "(VND/month)";
+						if (!includeFinance) {
+							for (const marker of [
+								"TAM",
+								"SAM",
+								"SOM",
+								sold,
+								"700000000",
+								"140000000",
+								"42000000",
+								"63000000",
+							])
+								expect(compact).not.toContain(marker);
+							return;
+						}
+						const sections = compact.split(/Case[1-4]/).slice(1);
+						expect(sections).toHaveLength(4);
+						cases.forEach(([, , som, orders], i) => {
+							expect(sections[i]).toContain("TAM" + unit + "700000000");
+							expect(sections[i]).toContain("SAM" + unit + "140000000");
+							expect(sections[i]).toContain("SOM" + unit + som);
+							expect(sections[i]).toContain(sold + orders);
+						});
+					});
+			}
+		}, 15000);
+	}
+
 	test("D15 city population is scoped once and retains its definition in the PDF", async () => {
 		const evidenceSummary = buildEvidenceSummary({
 			locale: "vi",

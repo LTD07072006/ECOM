@@ -406,6 +406,11 @@ test("Huế heritage search opens a sight, writes ?sight, links only a validated
 	await page.keyboard.press("Escape");
 	await expect(dialog).toHaveCount(0);
 	await expect(page).not.toHaveURL(/[?&]sight=/);
+	await expect(sightSearch(page)).toBeFocused();
+	await chooseSightFromSearch(page, "Ngọ Môn", /Ngọ Môn/);
+	await dialog.getByRole("button", { name: /Đóng/ }).click();
+	await expect(sightSearch(page)).toBeFocused();
+	await expect(page.getByRole("listbox")).toBeHidden();
 	await page.goto(`${url}/hue/heritage?sight=ngo-mon`);
 	await waitForHeritageMap(page);
 	await expect(page.getByRole("dialog")).toBeVisible();

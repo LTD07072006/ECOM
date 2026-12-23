@@ -110,6 +110,7 @@ test("Survey rankings, PDF downloads and confirmed ordered handoff", async ({
 			}
 		}
 		await dialog.getByRole("button", { name: "Đóng", exact: true }).click();
+		await expect(root.getByTestId("pdf-open")).toBeFocused();
 	};
 	await page.goto(`${url}/hue/compare`, { waitUntil: "domcontentloaded" });
 	await page.getByRole("button", { name: "Nạp A/B mẫu", exact: true }).click();
@@ -126,6 +127,14 @@ test("Survey rankings, PDF downloads and confirmed ordered handoff", async ({
 	await id("top-cancel").click();
 	await expect(id("top-results")).toHaveCount(0);
 	await page.getByText("Báo cáo", { exact: true }).first().click();
+	const trigger = id("pdf-report-mount").getByTestId("pdf-open");
+	for (const method of ["Escape", "click"]) {
+		await trigger.click();
+		await page.keyboard.press("Tab");
+		if (method === "Escape") await page.keyboard.press("Escape");
+		else await id("pdf-report-mount").locator(".hue-pdf-close").click();
+		await expect(trigger).toBeFocused();
+	}
 	await download(id("pdf-report-mount"), "manual");
 	await download(id("pdf-report-mount"), "finance");
 	for (const [label, price] of [
@@ -188,6 +197,7 @@ test("Survey rankings, PDF downloads and confirmed ordered handoff", async ({
 	for (const n of [2, 1, 4]) await id(`top-select-${n}`).click();
 	await id("top-apply").click();
 	const confirm = panel.getByRole("alertdialog");
+	await expect(confirm).toContainText("không chuyển sang phạm vi mới");
 	await confirm.getByRole("button", { name: /Giữ nguyên/ }).click();
 	await id("top-apply").click();
 	await confirm.getByRole("button", { name: /Thay thế/ }).click();
@@ -236,6 +246,118 @@ async function enterFinance(page: Page, fixed: string) {
 	])
 		await brief.getByLabel(name).fill(value);
 }
+
+test("Removing A preserves B when coordinates round to the same ID", async ({
+	page,
+}) => {
+	await page.goto(
+		url +
+			"/hue/compare?lang=vi&survey=107.5616011,16.4539007;107.5616013,16.4539007",
+	);
+	await page.locator("#compare-tab-finance").click();
+	const a = page.getByLabel("A Giá bình quân mỗi đơn").first();
+	await a.fill("35000");
+	await page.getByLabel("B Giá bình quân mỗi đơn").first().fill("41000");
+	await page.getByRole("button", { name: "Bỏ điểm A", exact: true }).click();
+	await expect(a).toHaveValue("41000");
+});
+
+test("Finance drafts follow coordinates after removal, sample reload and C replacement", async ({
+	page,
+}) => {
+	await page.goto(url + "/hue/compare?lang=vi");
+	const sample = page.getByRole("button", { name: "Nạp A/B mẫu" });
+	await sample.click();
+	await page.locator("#compare-tab-finance").click();
+	const fields = [
+		["Giá bình quân mỗi đơn", "41000"],
+		["Tiền cọc thuê", "3000000"],
+		["Đơn mỗi ngày — kịch bản thấp", "20"],
+		["Đơn mỗi ngày — kịch bản cao", "80"],
+	];
+	const input = (letter: string, name: string) =>
+		page.getByLabel(letter + " " + name).first();
+	for (const [name, value] of fields) await input("B", name).fill(value);
+	await page.getByRole("button", { name: "Bỏ điểm A", exact: true }).click();
+	for (const [name, value] of fields)
+		await expect(input("A", name)).toHaveValue(value);
+	await sample.click();
+	for (const [name, value] of fields) {
+		await expect(input("A", name)).toHaveValue("");
+		await expect(input("B", name)).toHaveValue(value);
+	}
+	await page.getByRole("button", { name: /Bấm bản đồ để thêm điểm/ }).click();
+	const canvas = page.locator(".ol-compare-canvas").first();
+	await canvas.click({ position: { x: 130, y: 160 } });
+	for (const [name, value] of fields) await input("C", name).fill(value);
+	await canvas.click({ position: { x: 210, y: 190 } });
+	for (const [name] of fields) await expect(input("C", name)).toHaveValue("");
+	await page.getByRole("button", { name: "Hoàn tác thay điểm C" }).click();
+	for (const [name, value] of fields)
+		await expect(input("C", name)).toHaveValue(value);
+	await canvas.click({ position: { x: 240, y: 115 } });
+	for (const [name] of fields) await expect(input("C", name)).toHaveValue("");
+});
+
+test("Changing the set warns first and restores assumptions by site, not slot", async ({
+	page,
+}) => {
+	await page.goto(url + "/hue/compare?lang=vi");
+	const sample = page.getByRole("button", { name: "Nạp A/B mẫu" });
+	await sample.click();
+	await page.locator(".research-flow-consent input").check();
+	const open = async (label: string) => {
+		const summary = page
+			.locator(".rf-depth-summary")
+			.filter({ hasText: label + " · TAM" });
+		if (!(await summary.evaluate((el) => el.closest("details")?.open)))
+			await summary.click();
+	};
+	const price = (label: string) =>
+		page.getByLabel(label + " · Giá áp dụng (đ/đơn)");
+	for (const [label, value] of [
+		["A", "37891"],
+		["B", "41234"],
+	]) {
+		await open(label);
+		await price(label).fill(value);
+	}
+	await page.getByLabel("Ghi chú bằng chứng mới").fill("stored-pair");
+	await page.locator("#rf-save-snapshot").click();
+	const rows = page.locator(".rf-history-row");
+	await expect(rows).toHaveText([/stored-pair/]);
+	const remove = page.getByRole("button", { name: "Bỏ điểm A", exact: true });
+	let warning = "";
+	page.once("dialog", async (dialog) => {
+		warning = dialog.message();
+		await dialog.dismiss();
+	});
+	await remove.click();
+	expect(warning).toContain("không chuyển sang phạm vi mới");
+	await expect(price("A")).toHaveValue("37891");
+	page.once("dialog", (dialog) => dialog.accept());
+	await remove.click();
+	await expect(rows).toHaveCount(0);
+	await open("A");
+	await expect(price("A")).toHaveValue("");
+	await sample.click();
+	await page.reload();
+	await expect(rows).toHaveText([/stored-pair/]);
+	await open("A");
+	await open("B");
+	await expect(price("A")).toHaveValue("37891");
+	await expect(price("B")).toHaveValue("41234");
+	let resetMessage = "";
+	page.once("dialog", async (dialog) => {
+		resetMessage = dialog.message();
+		await dialog.dismiss();
+	});
+	await page
+		.getByRole("button", { name: "Đặt lại phạm vi trong thẻ này" })
+		.click();
+	expect(resetMessage).toContain("không chuyển sang phạm vi mới");
+	await expect(price("B")).toHaveValue("41234");
+});
 
 test("D07: A/B capacities remain independent and only an explicit switch changes price", async ({
 	page,

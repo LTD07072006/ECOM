@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+	useCallback,
+	useEffect,
+	useId,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import type { CompareAnalysis } from "../compare-analysis";
 import { industryLabel } from "../competition";
 import { readCollection } from "../dataset-loading";
@@ -166,6 +173,7 @@ export function ExportPdf({
 	topResearchAddon,
 }: ExportPdfProps) {
 	const t = copy[locale] as Copy;
+	const trigger = useRef<HTMLButtonElement>(null);
 	const dialogId = useId();
 	const dialogTitleId = useId();
 	const [open, setOpen] = useState(false);
@@ -221,14 +229,20 @@ export function ExportPdf({
 		if (stale) setStaleChoice(fromTop ? "top" : "comparison");
 	}, [stale, fromTop]);
 
+	const closeDialog = useCallback(() => {
+		if (busyRef.current) return;
+		setOpen(false);
+		trigger.current?.focus({ preventScroll: true });
+	}, []);
+
 	useEffect(() => {
 		if (!open) return;
 		const onKey = (event: KeyboardEvent) => {
-			if (event.key === "Escape" && !busyRef.current) setOpen(false);
+			if (event.key === "Escape") closeDialog();
 		};
 		window.addEventListener("keydown", onKey);
 		return () => window.removeEventListener("keydown", onKey);
-	}, [open]);
+	}, [open, closeDialog]);
 
 	const effectiveComparison = stale
 		? staleChoice === "comparison"
@@ -256,10 +270,6 @@ export function ExportPdf({
 		setError(null);
 		setStatus("idle");
 		setOpen(true);
-	};
-	const closeDialog = () => {
-		if (busyRef.current) return;
-		setOpen(false);
 	};
 
 	const handleDownload = async () => {
@@ -350,6 +360,7 @@ export function ExportPdf({
 		<div className="hue-pdf-export">
 			<button
 				type="button"
+				ref={trigger}
 				className="hue-pdf-open"
 				data-testid="pdf-open"
 				aria-expanded={open}

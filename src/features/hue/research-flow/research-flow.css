@@ -458,6 +458,10 @@
 		sans-serif;
 	cursor: pointer;
 }
+.fieldwork .rf-survey-launch:not([data-survey="traffic"]) {
+	background: var(--surface);
+	color: var(--accent-teal-deep);
+}
 .rf-survey-progress {
 	display: inline-flex;
 	align-items: center;
@@ -479,6 +483,19 @@
 	background: #edf3f6;
 	color: #101f2b;
 	box-shadow: -10px 0 30px rgb(16 31 43 / 20%);
+}
+.rf-survey-drawer[open]:has(> .rf-survey-actions) {
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+}
+.rf-survey-drawer:has(> .rf-survey-actions) > .rf-survey-panel {
+	overflow: auto;
+}
+.rf-survey-drawer > .rf-survey-actions {
+	flex: none;
+	padding: 0.75rem 1rem;
+	border-top: 1px solid #dde7ed;
 }
 .rf-survey-drawer::backdrop {
 	background: rgb(16 31 43 / 28%);

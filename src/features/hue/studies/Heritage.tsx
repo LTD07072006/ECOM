@@ -297,6 +297,8 @@ export function Heritage({
 		sights: openingSights,
 		all: false,
 	}));
+	const discoverRef = useRef<HTMLButtonElement>(null);
+	const sightTrigger = useRef<HTMLElement | null>(null);
 	const searchRef = useRef<HTMLInputElement>(null);
 	const toolsTriggerRef = useRef<HTMLButtonElement>(null);
 	const [zoomSlot, setZoomSlot] = useState<HTMLElement | null>(null);
@@ -330,6 +332,7 @@ export function Heritage({
 
 	useEffect(() => {
 		const syncFromLocation = () => {
+			sightTrigger.current = null;
 			const raw = new URLSearchParams(window.location.search).get("sight");
 			if (!raw) {
 				setSelectedId(null);
@@ -361,7 +364,8 @@ export function Heritage({
 	}, [locale]);
 
 	const selectSight = useCallback(
-		(sight: Sight) => {
+		(sight: Sight, trigger: HTMLElement | null = searchRef.current) => {
+			sightTrigger.current = trigger;
 			setMenuOpen(false);
 			setSelectedId(sight.id);
 			setNotice(null);
@@ -372,18 +376,14 @@ export function Heritage({
 	);
 
 	const closeSight = useCallback(() => {
+		if (sightTrigger.current?.isConnected)
+			sightTrigger.current.focus({ preventScroll: true });
+		else searchRef.current?.focus({ preventScroll: true });
+		setSearchOpen(false);
 		setSelectedId(null);
 		setNotice(null);
 		writeUrl(null);
 	}, [writeUrl]);
-
-	const handleMapSelect = useCallback(
-		(sight: Sight | null) => {
-			if (sight) selectSight(sight);
-			else closeSight();
-		},
-		[closeSight, selectSight],
-	);
 
 	const clearSelectionForFrame = useCallback(() => {
 		setSelectedId(null);
@@ -391,6 +391,22 @@ export function Heritage({
 		writeUrl(null);
 		setSearchOpen(false);
 	}, [writeUrl]);
+
+	const handleMapSelect = useCallback(
+		(sight: Sight | null) => {
+			if (sight) {
+				const active = document.activeElement;
+				selectSight(
+					sight,
+					active instanceof HTMLCanvasElement ||
+						active instanceof HTMLButtonElement
+						? active
+						: searchRef.current,
+				);
+			} else clearSelectionForFrame();
+		},
+		[clearSelectionForFrame, selectSight],
+	);
 
 	function frameGroup(group: SightGroup) {
 		setMenuOpen(false);
@@ -594,6 +610,7 @@ export function Heritage({
 					<nav className={styles.filters} aria-label={copy.discover}>
 						<button
 							type="button"
+							ref={discoverRef}
 							aria-expanded={menuOpen}
 							aria-controls="heritage-discover-menu"
 							aria-pressed={frame.all}
@@ -642,7 +659,9 @@ export function Heritage({
 													aria-current={
 														selectedId === sight.id ? "true" : undefined
 													}
-													onClick={() => selectSight(sight)}
+													onClick={() =>
+														selectSight(sight, discoverRef.current)
+													}
 												>
 													{sight.name[locale]}
 												</button>

@@ -5,6 +5,15 @@ const base = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000";
 const siteA = "107.561601,16.453901";
 const siteB = "107.598345,16.469575";
 const observedDate = "2026-12-22";
+function expectScopeWarning(page: Page, accept: boolean) {
+	const dialog = page.waitForEvent("dialog", { timeout: 5000 });
+	return dialog.then(async (d) => {
+		const message = d.message();
+		if (accept) await d.accept();
+		else await d.dismiss();
+		expect(message).toContain("không chuyển sang phạm vi mới");
+	});
+}
 
 test("D12: clearing an observation date blocks all three forms without changing saved rows", async ({
 	page,
@@ -22,7 +31,16 @@ test("D12: clearing an observation date blocks all three forms without changing 
 		const date = drawer.locator('form input[type="date"]');
 		await expect(date).toHaveValue(/^\d{4}-\d{2}-\d{2}$/);
 		await date.fill("");
-		await drawer.locator('form button[type="submit"]').click();
+		const submit = drawer.locator('button[type="submit"]');
+		await expect(submit).toHaveCount(1);
+		expect(
+			await submit.evaluate(
+				(button) =>
+					(button as HTMLButtonElement).form ===
+					button.closest("dialog")?.querySelector("form"),
+			),
+		).toBe(true);
+		await submit.click();
 		await expect(drawer.getByRole("alert")).toContainText(
 			"Ngày quan sát không hợp lệ",
 		);
@@ -229,7 +247,7 @@ test("D01–D03: customer, score and compare S1/S2/S3 through real fieldwork edi
 			page
 				.locator(".study-actions")
 				.getByRole("button", { name: `${m} m`, exact: true });
-		await radius(750).click();
+		await Promise.all([expectScopeWarning(page, true), radius(750).click()]);
 		await expect(snapshots).toHaveCount(0);
 		await radius(500).click();
 		await expect(snapshots).toHaveText([/2 địa điểm.*S1/]);
@@ -341,7 +359,10 @@ test("Huế keeps A/B decisions across radius changes and the fieldwork return",
 	await page.getByRole("button", { name: "Lưu kết quả", exact: true }).click();
 	const rows = page.locator(".rf-history-row");
 	await expect(rows).toHaveText([/2 địa điểm.*A\/B 500/]);
-	await radius(750).click();
+	await Promise.all([expectScopeWarning(page, false), radius(750).click()]);
+	await expect(rows).toHaveText([/A\/B 500/]);
+	await expect(radius(500)).toHaveAttribute("aria-pressed", "true");
+	await Promise.all([expectScopeWarning(page, true), radius(750).click()]);
 	await expect(rows).toHaveCount(0);
 	await radius(500).click();
 	await expect(rows).toHaveText([/A\/B 500/]);
@@ -507,10 +528,13 @@ test("D10: industry, ward, third site and reversed A/B restore only the original
 	await openScope([a, b], "industry=cafe");
 	await expect(rows).toHaveText([/D10-original/]);
 	await page.getByRole("button", { name: "Bấm bản đồ để thêm điểm" }).click();
-	await page
-		.locator(".ol-compare-canvas")
-		.first()
-		.click({ position: { x: 130, y: 160 } });
+	await Promise.all([
+		expectScopeWarning(page, true),
+		page
+			.locator(".ol-compare-canvas")
+			.first()
+			.click({ position: { x: 130, y: 160 } }),
+	]);
 	await expect(page.locator(".study-compare-sites > li")).toHaveCount(3);
 	await expect(rows).toHaveCount(0);
 	await openScope([b, a], "industry=cafe");
