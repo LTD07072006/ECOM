@@ -1143,10 +1143,11 @@ function scanlineRingIntoFlags(
 
 	if (bandIndex) {
 		if (
-			rowLat < bandIndex.minY ||
-			rowLat >= bandIndex.maxY ||
-			bandIndex.maxX < rowMinLon - 1e-12 ||
-			bandIndex.minX > rowMaxLon + 1e-12 ||
+			!(rowLat >= bandIndex.minY && rowLat < bandIndex.maxY) ||
+			!(
+				bandIndex.maxX >= rowMinLon - 1e-12 &&
+				bandIndex.minX <= rowMaxLon + 1e-12
+			) ||
 			bandIndex.invBandHeight === 0
 		) {
 			return false;

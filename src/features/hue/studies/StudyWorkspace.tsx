@@ -55,7 +55,6 @@ export function Study({
 	const [errors, setErrors] = useState<Dataset[]>([]);
 	const [scope, setScope] = useState<StudyScope>();
 	const scopeRef = useRef<StudyScope | undefined>(undefined);
-	scopeRef.current = scope;
 	const [roadVersion, setRoadVersion] = useState<string | null>(null);
 	const roads = roadVersion === version;
 	const [attempts, retry] = useState<Partial<Record<Dataset, number>>>({});
@@ -81,19 +80,14 @@ export function Study({
 	}, [errors, version]);
 	const update = useCallback((patch: Partial<StudyScope>) => {
 		if (patch.centers) includeCenters(false);
-		if (scopeRef.current && typeof window !== "undefined") {
+		if (scopeRef.current) {
 			const next = { ...scopeRef.current, ...patch };
 			scopeRef.current = next;
-			storeStudyScope(() => window.sessionStorage, next);
-		}
-		setScope((prev) => {
-			if (!prev) return prev;
-			const next = { ...prev, ...patch };
 			if (typeof window !== "undefined") {
 				storeStudyScope(() => window.sessionStorage, next);
 			}
-			return next;
-		});
+		}
+		setScope((prev) => (prev ? { ...prev, ...patch } : prev));
 	}, []);
 	useEffect(() => {
 		let active = true;
@@ -119,7 +113,10 @@ export function Study({
 			// `location.search` is read here, not at mount, so a deep link still
 			// wins over the tab's stored scope once the layers it names are known.
 			const stored = readStoredStudy(() => window.sessionStorage);
-			setScope((prev) => prev ?? studyScope(location.search, stored, loaded));
+			const resolved =
+				scopeRef.current ?? studyScope(location.search, stored, loaded);
+			scopeRef.current = resolved;
+			setScope((prev) => prev ?? resolved);
 		});
 		return () => {
 			active = false;

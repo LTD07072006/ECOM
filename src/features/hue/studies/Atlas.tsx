@@ -782,6 +782,7 @@ export function Atlas({
 	const populatedBuckets = visibleAtlasBuckets(classification.buckets);
 	const shortlistCodes = shortlist
 		.map((entry) => entry.code)
+		.filter((code) => byCode.has(code))
 		.slice(0, scopeLimit);
 	const shortlistMatchesScope =
 		shortlistCodes.length === scope.wards.length &&
@@ -942,19 +943,23 @@ export function Atlas({
 
 					<h3>{copy.legendHeading}</h3>
 					{active.categorical ? (
-						<ul className="hue-atlas-legend">
-							{classification.sectors.map((sector) => (
-								<li key={sector.id}>
-									<span
-										className="hue-atlas-swatch"
-										style={{ background: sector.color }}
-									/>
-									<span>
-										{poiGroupLabel(sector.id, locale)} · {sector.count}
-									</span>
-								</li>
-							))}
-						</ul>
+						classification.sectors.length > 0 ? (
+							<ul className="hue-atlas-legend">
+								{classification.sectors.map((sector) => (
+									<li key={sector.id}>
+										<span
+											className="hue-atlas-swatch"
+											style={{ background: sector.color }}
+										/>
+										<span>
+											{poiGroupLabel(sector.id, locale)} · {sector.count}
+										</span>
+									</li>
+								))}
+							</ul>
+						) : (
+							<p className="hue-hint">{copy.legendEmpty}</p>
+						)
 					) : populatedBuckets.length > 0 ? (
 						<ul className="hue-atlas-legend">
 							{populatedBuckets.map((bucket) => (
@@ -1505,7 +1510,7 @@ export function Atlas({
 					<div className="study-actions">
 						<button
 							type="button"
-							disabled={shortlistMatchesScope}
+							disabled={shortlistCodes.length === 0 || shortlistMatchesScope}
 							onClick={() => {
 								update({ wards: shortlistCodes });
 								setPicked(shortlistCodes[0] ?? null);

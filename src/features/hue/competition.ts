@@ -672,10 +672,8 @@ export function ringContains(ring: Position[], point: Coordinates): boolean {
 		const lat = point.lat;
 		const lon = point.lon;
 		if (
-			lat < bandIndex.minY ||
-			lat >= bandIndex.maxY ||
-			lon < bandIndex.minX - 1e-12 ||
-			lon > bandIndex.maxX + 1e-12 ||
+			!(lat >= bandIndex.minY && lat < bandIndex.maxY) ||
+			!(lon >= bandIndex.minX - 1e-12 && lon <= bandIndex.maxX + 1e-12) ||
 			bandIndex.invBandHeight === 0
 		) {
 			return false;

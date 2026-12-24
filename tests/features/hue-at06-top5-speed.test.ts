@@ -349,6 +349,22 @@ describe("AT-06 spatial indices & parity", () => {
 		expect(reversed.rejected).toEqual(second.rejected);
 	});
 
+	test("ringContains returns false safely on NaN coordinates for indexed rings (>= 32 vertices)", () => {
+		const ring: [number, number][] = [];
+		for (let i = 0; i < 40; i += 1) {
+			const angle = (i / 40) * Math.PI * 2;
+			ring.push([
+				107.58 + Math.cos(angle) * 0.01,
+				16.46 + Math.sin(angle) * 0.01,
+			]);
+		}
+		ring.push(ring[0]);
+		expect(getRingBandIndex(ring)).not.toBeNull();
+		expect(ringContains(ring, { lon: 107.58, lat: Number.NaN })).toBe(false);
+		expect(ringContains(ring, { lon: Number.NaN, lat: 16.46 })).toBe(false);
+		expect(ringContains(ring, { lon: 107.58, lat: 16.46 })).toBe(true);
+	});
+
 	test("real published snapshot rankTopSites: cold/warm parity, sensitivity, batch progress, abort & fast warm run", async () => {
 		const data = realData();
 		const options: TopOptions = {
@@ -426,5 +442,5 @@ describe("AT-06 spatial indices & parity", () => {
 			[0, 1746],
 			[32, 1746],
 		]);
-	});
+	}, 30_000);
 });

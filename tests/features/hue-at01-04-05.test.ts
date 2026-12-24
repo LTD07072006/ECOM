@@ -6,6 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type { Data } from "../../src/features/hue/model";
 import { Atlas } from "../../src/features/hue/studies/Atlas";
 import {
+	type AtlasMetricKey,
 	atlasBucketRange,
 	atlasMetric,
 	atlasRows,
@@ -54,6 +55,7 @@ function renderAtlas(options: {
 	data: Data;
 	scope?: StudyScope;
 	locale?: "vi" | "en";
+	initialMetric?: AtlasMetricKey;
 }): string {
 	const locale = options.locale ?? "vi";
 	return renderToStaticMarkup(
@@ -72,6 +74,7 @@ function renderAtlas(options: {
 				},
 				update: () => {},
 				loadRoads: () => {},
+				initialMetric: options.initialMetric,
 			}),
 		),
 	);
@@ -355,16 +358,34 @@ describe("AT-05 · disambiguate Map Scope vs Shortlist in Atlas", () => {
 		expect(atlasSource).toContain("Write shortlist reasons");
 		expect(atlasSource).toContain("Đưa danh sách rút gọn vào phạm vi bản đồ");
 		expect(atlasSource).toContain("Apply shortlist to map scope");
-		expect(atlasSource).toContain("disabled={shortlistMatchesScope}");
+		expect(atlasSource).toContain(
+			"disabled={shortlistCodes.length === 0 || shortlistMatchesScope}",
+		);
+		expect(atlasSource).toContain(".filter((code) => byCode.has(code))");
 
 		const css = read("src/features/hue/studies/atlas.css");
 		expect(css).not.toContain("!important");
 		expect(css).toContain('tr[data-in-scope="true"]');
 		expect(css).toContain(".hue-atlas-scope-pill");
+		expect(css).toContain("#hue-atlas-shortlist");
 
 		const guide = read("src/features/hue/guide/guide-content.ts");
 		expect(guide).toContain("+ Rút gọn");
 		expect(guide).toContain("+ Shortlist");
 		expect(guide).toContain("hue.atlas.shortlist.v1");
+	});
+
+	test("AT-04 categorical sector metric renders empty-legend hint (not an empty <ul>) when no POI data exists", () => {
+		const html = renderAtlas({
+			data: {
+				wards: twoWardsData.wards,
+			},
+			initialMetric: "sector",
+			locale: "vi",
+		});
+		expect(html).not.toContain('<ul class="hue-atlas-legend"></ul>');
+		expect(html).toContain(
+			"Không có đơn vị đang giữ nào có số liệu cho chỉ tiêu này.",
+		);
 	});
 });
