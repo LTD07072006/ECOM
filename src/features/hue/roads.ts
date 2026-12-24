@@ -101,15 +101,76 @@ function positions(value: unknown): Position[] {
 	return points;
 }
 
+const parsedLineParts = new WeakMap<GeoJSON.Geometry, Position[][]>();
+const parsedFlatLineParts = new WeakMap<GeoJSON.Geometry, Float64Array[]>();
+
+function flatPositions(value: unknown): Float64Array {
+	if (!Array.isArray(value)) return new Float64Array(0);
+	let count = 0;
+	for (let i = 0; i < value.length; i += 1) {
+		const entry = value[i];
+		if (
+			Array.isArray(entry) &&
+			entry.length >= 2 &&
+			typeof entry[0] === "number" &&
+			typeof entry[1] === "number"
+		) {
+			count += 1;
+		}
+	}
+	const out = new Float64Array(count * 2);
+	let offset = 0;
+	for (let i = 0; i < value.length; i += 1) {
+		const entry = value[i];
+		if (
+			Array.isArray(entry) &&
+			entry.length >= 2 &&
+			typeof entry[0] === "number" &&
+			typeof entry[1] === "number"
+		) {
+			out[offset] = entry[0];
+			out[offset + 1] = entry[1];
+			offset += 2;
+		}
+	}
+	return out;
+}
+
+function flatLineParts(
+	geometry: GeoJSON.Geometry | null | undefined,
+): Float64Array[] {
+	if (!geometry) return [];
+	const cached = parsedFlatLineParts.get(geometry);
+	if (cached) return cached;
+	let parts: Float64Array[] = [];
+	if (geometry.type === "LineString") {
+		parts = [flatPositions(geometry.coordinates)];
+	} else if (geometry.type === "MultiLineString") {
+		const coords = geometry.coordinates as unknown[];
+		parts = new Array(coords.length);
+		for (let i = 0; i < coords.length; i += 1) {
+			parts[i] = flatPositions(coords[i]);
+		}
+	}
+	parsedFlatLineParts.set(geometry, parts);
+	return parts;
+}
+
 /** A road geometry as a list of coordinate chains. */
 function lineParts(
 	geometry: GeoJSON.Geometry | null | undefined,
 ): Position[][] {
 	if (!geometry) return [];
-	if (geometry.type === "LineString") return [positions(geometry.coordinates)];
-	if (geometry.type === "MultiLineString")
-		return (geometry.coordinates as unknown[]).map((part) => positions(part));
-	return [];
+	const cached = parsedLineParts.get(geometry);
+	if (cached) return cached;
+	let parts: Position[][] = [];
+	if (geometry.type === "LineString") {
+		parts = [positions(geometry.coordinates)];
+	} else if (geometry.type === "MultiLineString") {
+		parts = (geometry.coordinates as unknown[]).map((part) => positions(part));
+	}
+	parsedLineParts.set(geometry, parts);
+	return parts;
 }
 
 function haversineMetres(a: Position, b: Position): number {
@@ -450,25 +511,67 @@ export type NearbyRoadPoint = {
 	feature: GeoJSON.Feature;
 };
 
-/** Local metric distance from a point to a segment, in metres. */
-function pointToSegmentMetres(
-	point: Position,
-	a: Position,
-	b: Position,
+/**
+ * Shortest distance from a point `(lon, lat)` to the road centre line, in
+ * metres, reusing a caller-precomputed `scaleX = EQUATOR_M * cos(lat * π / 180)`.
+ */
+export function pointToRoadMetresWithScale(
+	px: number,
+	py: number,
+	scaleX: number,
+	feature: GeoJSON.Feature,
 ): number {
-	const scaleX = EQUATOR_M * Math.cos((point[1] * Math.PI) / 180);
-	const ax = (a[0] - point[0]) * scaleX;
-	const ay = (a[1] - point[1]) * MERIDIAN_M;
-	const bx = (b[0] - point[0]) * scaleX;
-	const by = (b[1] - point[1]) * MERIDIAN_M;
-	const dx = bx - ax;
-	const dy = by - ay;
-	const squared = dx * dx + dy * dy;
-	const t =
-		squared === 0
-			? 0
-			: Math.max(0, Math.min(1, -(ax * dx + ay * dy) / squared));
-	return Math.hypot(ax + t * dx, ay + t * dy);
+	const parts = flatLineParts(feature.geometry);
+	if (parts.length === 0) return Number.POSITIVE_INFINITY;
+	let bestSq = Number.POSITIVE_INFINITY;
+	let bestX = 0;
+	let bestY = 0;
+	let found = false;
+
+	for (let p = 0; p < parts.length; p += 1) {
+		const coords = parts[p];
+		const len = coords.length;
+		if (len < 2) continue;
+		if (len === 2) {
+			const ax = (coords[0] - px) * scaleX;
+			const ay = (coords[1] - py) * MERIDIAN_M;
+			const sq = ax * ax + ay * ay;
+			if (Number.isNaN(sq)) return Number.NaN;
+			if (sq < bestSq) {
+				bestSq = sq;
+				bestX = ax;
+				bestY = ay;
+				found = true;
+			}
+			continue;
+		}
+		let ax = (coords[0] - px) * scaleX;
+		let ay = (coords[1] - py) * MERIDIAN_M;
+		for (let i = 2; i < len; i += 2) {
+			const bx = (coords[i] - px) * scaleX;
+			const by = (coords[i + 1] - py) * MERIDIAN_M;
+			const dx = bx - ax;
+			const dy = by - ay;
+			const squared = dx * dx + dy * dy;
+			const t =
+				squared === 0
+					? 0
+					: Math.max(0, Math.min(1, -(ax * dx + ay * dy) / squared));
+			const rx = ax + t * dx;
+			const ry = ay + t * dy;
+			const sq = rx * rx + ry * ry;
+			if (Number.isNaN(sq)) return Number.NaN;
+			if (sq < bestSq) {
+				bestSq = sq;
+				bestX = rx;
+				bestY = ry;
+				found = true;
+			}
+			ax = bx;
+			ay = by;
+		}
+	}
+	return found ? Math.hypot(bestX, bestY) : Number.POSITIVE_INFINITY;
 }
 
 /** Shortest distance from a point to the road centre line, in metres. */
@@ -476,21 +579,8 @@ export function pointToRoadMetres(
 	point: Position,
 	feature: GeoJSON.Feature,
 ): number {
-	let shortest = Number.POSITIVE_INFINITY;
-	for (const part of lineParts(feature.geometry)) {
-		if (!part.length) continue;
-		if (part.length === 1)
-			shortest = Math.min(
-				shortest,
-				pointToSegmentMetres(point, part[0], part[0]),
-			);
-		for (let index = 1; index < part.length; index += 1)
-			shortest = Math.min(
-				shortest,
-				pointToSegmentMetres(point, part[index - 1], part[index]),
-			);
-	}
-	return shortest;
+	const scaleX = EQUATOR_M * Math.cos((point[1] * Math.PI) / 180);
+	return pointToRoadMetresWithScale(point[0], point[1], scaleX, feature);
 }
 
 /**

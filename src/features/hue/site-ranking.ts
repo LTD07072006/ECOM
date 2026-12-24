@@ -255,6 +255,7 @@ export async function rankTopSites(
 	const total = candidates.length;
 	const rejected: Record<string, number> = { ...candidateSet.rejected };
 	const excluded = normalizedExcluded(options.excludedIds);
+	const excludedSet = new Set(excluded);
 	const scoreOptions = excluded.length
 		? {
 				excludeReason: "user-selected-anchor-replacement",
@@ -264,6 +265,7 @@ export async function rankTopSites(
 	let scored = 0;
 
 	onProgress(0, total);
+	let sliceStart = performance.now();
 	for (let start = 0; start < total; start += TOP_BATCH_SIZE) {
 		throwIfAborted(signal);
 		const batch = candidates.slice(start, start + TOP_BATCH_SIZE);
@@ -271,7 +273,7 @@ export async function rankTopSites(
 			lon: candidate.lon,
 			lat: candidate.lat,
 			name: candidate.name,
-			anchorId: excluded.includes(candidate.id) ? candidate.id : undefined,
+			anchorId: excludedSet.has(candidate.id) ? candidate.id : undefined,
 		}));
 		const results = scoreSitesDetailed(
 			options.data,
@@ -306,7 +308,13 @@ export async function rankTopSites(
 		});
 		scored += batch.length;
 		onProgress(scored, total);
-		if (start + TOP_BATCH_SIZE < total) await yieldToMain();
+		if (start + TOP_BATCH_SIZE < total) {
+			const now = performance.now();
+			if (start === 0 || now - sliceStart >= 16) {
+				await yieldToMain();
+				sliceStart = performance.now();
+			}
+		}
 		throwIfAborted(signal);
 	}
 	throwIfAborted(signal);

@@ -388,6 +388,43 @@ function vnd(locale: "vi" | "en", value: number): string {
 	return `${formatNumber(locale, value)} ₫`;
 }
 
+function readWardField(value: unknown): string {
+	if (typeof value === "string") return value.trim();
+	if (typeof value === "number" && Number.isFinite(value)) return String(value);
+	return "";
+}
+
+/**
+ * Resolve selected ward codes into display names from the published ward layer.
+ * Published `properties.name` already contains its administrative prefix (e.g.
+ * "Phường Thuận Hóa"), so no prefix is prepended; missing codes fall back to
+ * the raw ward code.
+ */
+export function selectedWardLabels(
+	wards: readonly string[],
+	wardCollection?: GeoJSON.FeatureCollection | null,
+): string[] {
+	if (wards.length === 0) return [];
+	const nameByCode = new Map<string, string>();
+	for (const feature of wardCollection?.features ?? []) {
+		const props = feature.properties;
+		if (!props || typeof props !== "object") continue;
+		const code = readWardField(props.code) || readWardField(props.id);
+		if (!code) continue;
+		const name = readWardField(props.name) || code;
+		nameByCode.set(code, name);
+	}
+	const seen = new Set<string>();
+	const labels: string[] = [];
+	for (const entry of wards) {
+		const code = entry.trim();
+		if (!code || seen.has(code)) continue;
+		seen.add(code);
+		labels.push(nameByCode.get(code) ?? code);
+	}
+	return labels;
+}
+
 /**
  * Customers & competition: two circles at one radius, counted by source, with
  * the hypotheses and questions a field visit can answer. The parent owns the
@@ -447,6 +484,10 @@ export function Customers({
 	}, []);
 
 	const centers = useMemo(() => scope.centers.slice(0, 2), [scope.centers]);
+	const selectedWards = useMemo(
+		() => selectedWardLabels(scope.wards, data.wards),
+		[data.wards, scope.wards],
+	);
 	const fitRadius = useMemo(
 		() => ({
 			centers,
@@ -802,6 +843,16 @@ export function Customers({
 					</p>
 				</div>
 				<div className="hue-customers-intro-actions">
+					{selectedWards.length > 0 ? (
+						<span
+							className="hue-customers-scope-badge"
+							data-testid="customers-ward-scope"
+						>
+							{locale === "vi"
+								? `${selectedWards.length > 1 ? `Địa bàn (${selectedWards.length})` : "Địa bàn"}: ${selectedWards.join(", ")}`
+								: `${selectedWards.length > 1 ? `Areas (${selectedWards.length})` : "Area"}: ${selectedWards.join(", ")}`}
+						</span>
+					) : null}
 					<span>{industryLabel(scope.industry, locale)}</span>
 					<span>
 						{scope.radiusKm < 1
@@ -878,6 +929,13 @@ export function Customers({
 							aria-label={c.centersLegend}
 						>
 							<strong>{c.centersLegend}</strong>
+							{selectedWards.length > 0 ? (
+								<p className="hue-customers-empty-ward">
+									{locale === "vi"
+										? `Địa bàn đang chọn: ${selectedWards.join(", ")}`
+										: `Selected area: ${selectedWards.join(", ")}`}
+								</p>
+							) : null}
 							<p>{c.placeFirstNote}</p>
 							<button
 								type="button"

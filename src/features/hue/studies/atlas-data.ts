@@ -13,12 +13,12 @@
  * business sites mix OSM 03/12/2026 with Overture 18/11/2026.
  */
 
+import type { Locale } from "../../../lib/i18n/locale";
+import type { Data } from "../model";
 import type { GroupCount } from "../points";
 import { poiGroup, poiGroups } from "../points";
 import { type Bank, bankOrder, bankWardCodes } from "../river";
 import { alleyByWard } from "../ward-analysis";
-import type { Locale } from "../../../lib/i18n/locale";
-import type { Data } from "../model";
 import { wardMissingColor, wardRecords, wardTint } from "../wards";
 
 /** Every published group, in layer order, so gaps are comparable across wards. */
@@ -916,4 +916,32 @@ export function atlasFigure(
 ): string {
 	const number = atlasNumber(value, metric.decimals, locale);
 	return number === "—" ? number : `${number} ${metric.unit[locale]}`;
+}
+
+/**
+ * Keeps only populated legend classes with a real range, so a filtered view
+ * with one kept unit does not display empty `—` intervals while `classifyAtlas`
+ * still preserves the full class table.
+ */
+export function visibleAtlasBuckets(
+	buckets: readonly AtlasBucket[],
+): AtlasBucket[] {
+	return buckets.filter(
+		(bucket) => bucket.count > 0 && bucket.from !== null && bucket.to !== null,
+	);
+}
+
+/**
+ * Formats a legend bucket range; returns a single formatted value when both
+ * ends display identically (single unit or ties), avoiding `X–X`.
+ */
+export function atlasBucketRange(
+	bucket: AtlasBucket,
+	metric: AtlasMetric,
+	locale: Locale,
+): string {
+	if (bucket.from === null || bucket.to === null) return "—";
+	const from = atlasNumber(bucket.from, metric.decimals, locale);
+	const to = atlasNumber(bucket.to, metric.decimals, locale);
+	return from === to ? from : `${from}–${to}`;
 }

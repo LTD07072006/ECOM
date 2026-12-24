@@ -111,6 +111,26 @@ function dedupe(
 	return kept;
 }
 
+const MISSING_COLLECTION = {} as GeoJSON.FeatureCollection;
+
+const candidateCache = new WeakMap<
+	GeoJSON.FeatureCollection,
+	WeakMap<
+		GeoJSON.FeatureCollection,
+		WeakMap<GeoJSON.FeatureCollection, Map<string, SiteCandidateSet>>
+	>
+>();
+
+function cloneCandidateSet(set: SiteCandidateSet): SiteCandidateSet {
+	return {
+		candidates: set.candidates.map((candidate) => ({ ...candidate })),
+		examined: set.examined,
+		rejected: { ...set.rejected },
+		wardCode: set.wardCode,
+		wardName: set.wardName,
+	};
+}
+
 /**
  * Scans every published POI and returns the valid candidate set for the city
  * (`wardCode === ""`) or one administrative unit. City candidates are ordered
@@ -121,18 +141,43 @@ export function buildSiteCandidates(
 	wardCode = "",
 ): SiteCandidateSet {
 	const scopeCode = wardCode.trim();
+	const poisKey = data.pois ?? MISSING_COLLECTION;
+	const wardsKey = data.wards ?? MISSING_COLLECTION;
+	const cityKey = data.city ?? MISSING_COLLECTION;
+	const cacheKey = `${scopeCode}|${data.pois?.features.length ?? -1}:${data.wards?.features.length ?? -1}:${data.city?.features.length ?? -1}`;
+
+	let byWards = candidateCache.get(poisKey);
+	let byCity = byWards?.get(wardsKey);
+	let byScope = byCity?.get(cityKey);
+	const cached = byScope?.get(cacheKey);
+	if (cached) return cloneCandidateSet(cached);
+
 	const { wards, order } = wardInfo(data);
 	const scopeWard = scopeCode ? (wards.get(scopeCode) ?? null) : null;
 	const examined = data.pois?.features.length ?? 0;
 	const rejected: Record<string, number> = {};
 	if (scopeCode && !scopeWard) {
-		return {
+		const unknownResult: SiteCandidateSet = {
 			candidates: [],
 			examined,
 			rejected: { "scope:unknown-ward": 1 },
 			wardCode: scopeCode,
 			wardName: "",
 		};
+		if (!byWards) {
+			byWards = new WeakMap();
+			candidateCache.set(poisKey, byWards);
+		}
+		if (!byCity) {
+			byCity = new WeakMap();
+			byWards.set(wardsKey, byCity);
+		}
+		if (!byScope) {
+			byScope = new Map();
+			byCity.set(cityKey, byScope);
+		}
+		byScope.set(cacheKey, unknownResult);
+		return cloneCandidateSet(unknownResult);
 	}
 
 	const pool: PoolEntry[] = [];
@@ -204,7 +249,7 @@ export function buildSiteCandidates(
 		return wardDelta || stableCompare(a.id, b.id);
 	});
 
-	return {
+	const result: SiteCandidateSet = {
 		candidates: byCoordinate.map(
 			({ review: _review, ...candidate }) => candidate,
 		),
@@ -213,4 +258,18 @@ export function buildSiteCandidates(
 		wardCode: scopeCode,
 		wardName: scopeCode ? (scopeWard?.name ?? "") : "",
 	};
+	if (!byWards) {
+		byWards = new WeakMap();
+		candidateCache.set(poisKey, byWards);
+	}
+	if (!byCity) {
+		byCity = new WeakMap();
+		byWards.set(wardsKey, byCity);
+	}
+	if (!byScope) {
+		byScope = new Map();
+		byCity.set(cityKey, byScope);
+	}
+	byScope.set(cacheKey, result);
+	return cloneCandidateSet(result);
 }

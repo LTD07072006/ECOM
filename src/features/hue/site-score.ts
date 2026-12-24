@@ -20,15 +20,18 @@ import {
 	type CompetitorTerm,
 	competitorSampleMinimum,
 	dedupeFeaturesById,
+	getRingBandIndex,
 	type Industry,
 	industryCompetitorTerm,
 	industryLabel,
 	insideTerritory,
 	isIndustry,
 	type Locale,
-	majorRoadKinds,
+	majorRoadKindSet,
 	matchesIndustry,
+	parsedRingOf,
 	polygonContains,
+	type RingBandIndex,
 	type SupportCounts,
 } from "./competition";
 import { matchesMarketCategory } from "./market-categories";
@@ -44,13 +47,12 @@ import {
 import {
 	EQUATOR_M,
 	MERIDIAN_M,
-	pointToRoadMetres,
+	pointToRoadMetresWithScale,
 	roadProperties,
 } from "./roads";
 import {
 	precomputedSamples,
 	type ReferenceSample,
-	type RoadBoxes,
 	roadBoxes,
 } from "./site-index";
 import { wardMissingColor, wardTint } from "./wards";
@@ -230,8 +232,35 @@ export function defaultDemandMode(target: ScoreTarget): DemandSpatialMode {
 type Box = [number, number, number, number];
 type Position = [number, number];
 
-/** About 2 km per cell, so a 0.25–2 km circle touches a handful of cells. */
-const cellDeg = 0.02;
+const ROAD_CELL_DEG = 0.01;
+const POINT_CELL_DEG = 0.015;
+const MAX_DENSE_GRID_CELLS = 250_000;
+const EARTH_RADIUS_KM = 6371;
+
+const ROAD_ROLE_OTHER = 0;
+const ROAD_ROLE_MAJOR = 1;
+const ROAD_ROLE_LOCAL = 2;
+
+const SUPPORT_NONE = 0;
+const SUPPORT_EDUCATION = 1;
+const SUPPORT_LODGING = 2;
+const SUPPORT_TOURISM = 3;
+
+const COMPANY_ROLE_EXCLUDED = 0;
+const COMPANY_ROLE_REVIEW = 1;
+const COMPANY_ROLE_ESTABLISHMENT = 2;
+const COMPANY_ROLE_POINT = 3;
+
+const TARGET_BIT: Record<ScoreTarget, number> = {
+	cafe: 1,
+	restaurant: 2,
+	hotel: 4,
+	school: 8,
+	tourism: 16,
+	food: 32,
+	shopping: 64,
+	lodging: 128,
+};
 
 /**
  * Deterministic odd grid resolution for circle-to-ward area estimation.
@@ -271,53 +300,235 @@ function boxesHit(a: Box, b: Box): boolean {
 	return a[0] <= b[2] && a[2] >= b[0] && a[1] <= b[3] && a[3] >= b[1];
 }
 
-type Grid = {
-	buckets: Map<string, number[]>;
-	boxes: (Box | null)[];
-	features: GeoJSON.Feature[];
+type CellGrid = {
+	cellDeg: number;
+	minX: number;
+	minY: number;
+	maxX: number;
+	maxY: number;
+	width: number;
+	dense: (Int32Array | null)[] | null;
+	sparse: Map<number, Int32Array> | null;
 };
 
-const gridCache = new WeakMap<GeoJSON.FeatureCollection, Grid>();
-
-/**
- * One bucketed index per collection object, built on first use and reused for
- * the session. Features are filed under every cell their bounding box spans.
- */
-function gridOf(
-	collection: GeoJSON.FeatureCollection | undefined,
-): Grid | null {
-	if (!collection) return null;
-	const cached = gridCache.get(collection);
-	if (cached) return cached;
-	const buckets = new Map<string, number[]>();
-	const boxes: (Box | null)[] = [];
-	collection.features.forEach((feature, index) => {
-		const box = boxOfGeometry(feature.geometry);
-		boxes.push(box);
-		if (!box) return;
-		const west = Math.floor(box[0] / cellDeg);
-		const east = Math.floor(box[2] / cellDeg);
-		const south = Math.floor(box[1] / cellDeg);
-		const north = Math.floor(box[3] / cellDeg);
-		for (let x = west; x <= east; x += 1) {
-			for (let y = south; y <= north; y += 1) {
-				const key = `${x}:${y}`;
-				const list = buckets.get(key);
-				if (list) list.push(index);
-				else buckets.set(key, [index]);
-			}
-		}
-	});
-	const grid: Grid = { buckets, boxes, features: collection.features };
-	gridCache.set(collection, grid);
-	return grid;
+function sparseCellKey(cx: number, cy: number): number {
+	return (cx + 1_000_000) * 2_000_000 + (cy + 1_000_000);
 }
 
-function circleBox(point: Coordinates, radiusKm: number): Box {
-	const dLat = radiusKm / 0.110574 / 1000;
-	const cos = Math.max(1e-6, Math.abs(Math.cos((point.lat * Math.PI) / 180)));
-	// A conservative bound must contain the spherical POI circle as well as road segments.
-	const dLon = dLat / cos;
+function buildPointCellGrid(
+	lons: Float64Array,
+	lats: Float64Array,
+	cellDeg: number,
+): CellGrid {
+	const count = lons.length;
+	if (count === 0) {
+		return {
+			cellDeg,
+			minX: 0,
+			minY: 0,
+			maxX: -1,
+			maxY: -1,
+			width: 0,
+			dense: [],
+			sparse: null,
+		};
+	}
+
+	let minX = Number.POSITIVE_INFINITY;
+	let minY = Number.POSITIVE_INFINITY;
+	let maxX = Number.NEGATIVE_INFINITY;
+	let maxY = Number.NEGATIVE_INFINITY;
+	const cxs = new Int32Array(count);
+	const cys = new Int32Array(count);
+
+	for (let i = 0; i < count; i += 1) {
+		const cx = Math.floor(lons[i] / cellDeg);
+		const cy = Math.floor(lats[i] / cellDeg);
+		cxs[i] = cx;
+		cys[i] = cy;
+		if (cx < minX) minX = cx;
+		if (cx > maxX) maxX = cx;
+		if (cy < minY) minY = cy;
+		if (cy > maxY) maxY = cy;
+	}
+
+	const width = maxX - minX + 1;
+	const height = maxY - minY + 1;
+	if (width * height <= MAX_DENSE_GRID_CELLS) {
+		const totalCells = width * height;
+		const counts = new Int32Array(totalCells);
+		for (let i = 0; i < count; i += 1) {
+			const cell = (cys[i] - minY) * width + (cxs[i] - minX);
+			counts[cell] += 1;
+		}
+		const dense: (Int32Array | null)[] = new Array(totalCells).fill(null);
+		const offsets = new Int32Array(totalCells);
+		for (let c = 0; c < totalCells; c += 1) {
+			if (counts[c] > 0) dense[c] = new Int32Array(counts[c]);
+		}
+		for (let i = 0; i < count; i += 1) {
+			const cell = (cys[i] - minY) * width + (cxs[i] - minX);
+			const bucket = dense[cell];
+			if (bucket) {
+				bucket[offsets[cell]] = i;
+				offsets[cell] += 1;
+			}
+		}
+		return { cellDeg, minX, minY, maxX, maxY, width, dense, sparse: null };
+	}
+
+	const lists = new Map<number, number[]>();
+	for (let i = 0; i < count; i += 1) {
+		const key = sparseCellKey(cxs[i], cys[i]);
+		const list = lists.get(key);
+		if (list) list.push(i);
+		else lists.set(key, [i]);
+	}
+	const sparse = new Map<number, Int32Array>();
+	for (const [key, list] of lists) {
+		sparse.set(key, Int32Array.from(list));
+	}
+	return { cellDeg, minX, minY, maxX, maxY, width, dense: null, sparse };
+}
+
+function buildBoxCellGrid(
+	boxes: Float64Array,
+	roles: Uint8Array | null,
+	scorableOnly: boolean,
+	cellDeg: number,
+): CellGrid {
+	const count = boxes.length >> 2;
+	let minX = Number.POSITIVE_INFINITY;
+	let minY = Number.POSITIVE_INFINITY;
+	let maxX = Number.NEGATIVE_INFINITY;
+	let maxY = Number.NEGATIVE_INFINITY;
+	let valid = 0;
+
+	for (let i = 0; i < count; i += 1) {
+		if (scorableOnly && roles && roles[i] === ROAD_ROLE_OTHER) continue;
+		const base = i * 4;
+		const west = boxes[base];
+		const east = boxes[base + 2];
+		if (!(east >= west)) continue;
+		const south = boxes[base + 1];
+		const north = boxes[base + 3];
+		const cx0 = Math.floor(west / cellDeg);
+		const cx1 = Math.floor(east / cellDeg);
+		const cy0 = Math.floor(south / cellDeg);
+		const cy1 = Math.floor(north / cellDeg);
+		if (cx0 < minX) minX = cx0;
+		if (cx1 > maxX) maxX = cx1;
+		if (cy0 < minY) minY = cy0;
+		if (cy1 > maxY) maxY = cy1;
+		valid += 1;
+	}
+
+	if (valid === 0) {
+		return {
+			cellDeg,
+			minX: 0,
+			minY: 0,
+			maxX: -1,
+			maxY: -1,
+			width: 0,
+			dense: [],
+			sparse: null,
+		};
+	}
+
+	const width = maxX - minX + 1;
+	const height = maxY - minY + 1;
+	if (width * height <= MAX_DENSE_GRID_CELLS) {
+		const totalCells = width * height;
+		const counts = new Int32Array(totalCells);
+		for (let i = 0; i < count; i += 1) {
+			if (scorableOnly && roles && roles[i] === ROAD_ROLE_OTHER) continue;
+			const base = i * 4;
+			const west = boxes[base];
+			const east = boxes[base + 2];
+			if (!(east >= west)) continue;
+			const south = boxes[base + 1];
+			const north = boxes[base + 3];
+			const cx0 = Math.floor(west / cellDeg) - minX;
+			const cx1 = Math.floor(east / cellDeg) - minX;
+			const cy0 = Math.floor(south / cellDeg) - minY;
+			const cy1 = Math.floor(north / cellDeg) - minY;
+			for (let cy = cy0; cy <= cy1; cy += 1) {
+				const rowBase = cy * width;
+				for (let cx = cx0; cx <= cx1; cx += 1) {
+					counts[rowBase + cx] += 1;
+				}
+			}
+		}
+		const dense: (Int32Array | null)[] = new Array(totalCells).fill(null);
+		const offsets = new Int32Array(totalCells);
+		for (let c = 0; c < totalCells; c += 1) {
+			if (counts[c] > 0) dense[c] = new Int32Array(counts[c]);
+		}
+		for (let i = 0; i < count; i += 1) {
+			if (scorableOnly && roles && roles[i] === ROAD_ROLE_OTHER) continue;
+			const base = i * 4;
+			const west = boxes[base];
+			const east = boxes[base + 2];
+			if (!(east >= west)) continue;
+			const south = boxes[base + 1];
+			const north = boxes[base + 3];
+			const cx0 = Math.floor(west / cellDeg) - minX;
+			const cx1 = Math.floor(east / cellDeg) - minX;
+			const cy0 = Math.floor(south / cellDeg) - minY;
+			const cy1 = Math.floor(north / cellDeg) - minY;
+			for (let cy = cy0; cy <= cy1; cy += 1) {
+				const rowBase = cy * width;
+				for (let cx = cx0; cx <= cx1; cx += 1) {
+					const cell = rowBase + cx;
+					const bucket = dense[cell];
+					if (bucket) {
+						bucket[offsets[cell]] = i;
+						offsets[cell] += 1;
+					}
+				}
+			}
+		}
+		return { cellDeg, minX, minY, maxX, maxY, width, dense, sparse: null };
+	}
+
+	const lists = new Map<number, number[]>();
+	for (let i = 0; i < count; i += 1) {
+		if (scorableOnly && roles && roles[i] === ROAD_ROLE_OTHER) continue;
+		const base = i * 4;
+		const west = boxes[base];
+		const east = boxes[base + 2];
+		if (!(east >= west)) continue;
+		const south = boxes[base + 1];
+		const north = boxes[base + 3];
+		const cx0 = Math.floor(west / cellDeg);
+		const cx1 = Math.floor(east / cellDeg);
+		const cy0 = Math.floor(south / cellDeg);
+		const cy1 = Math.floor(north / cellDeg);
+		for (let cy = cy0; cy <= cy1; cy += 1) {
+			for (let cx = cx0; cx <= cx1; cx += 1) {
+				const key = sparseCellKey(cx, cy);
+				const list = lists.get(key);
+				if (list) list.push(i);
+				else lists.set(key, [i]);
+			}
+		}
+	}
+	const sparse = new Map<number, Int32Array>();
+	for (const [key, list] of lists) {
+		sparse.set(key, Int32Array.from(list));
+	}
+	return { cellDeg, minX, minY, maxX, maxY, width, dense: null, sparse };
+}
+
+function pointQueryBounds(
+	point: Coordinates,
+	radiusKm: number,
+): [number, number, number, number] {
+	const dLat = radiusKm / 0.110574 / 1000 + 1e-5;
+	const maxAbsLat = Math.min(89.999, Math.abs(point.lat) + dLat);
+	const cos = Math.max(1e-6, Math.cos((maxAbsLat * Math.PI) / 180));
+	const dLon = dLat / cos + 1e-5;
 	return [
 		point.lon - dLon,
 		point.lat - dLat,
@@ -326,27 +537,19 @@ function circleBox(point: Coordinates, radiusKm: number): Box {
 	];
 }
 
-/** Every feature whose box touches the query box, each feature once. */
-function candidates(grid: Grid, box: Box): GeoJSON.Feature[] {
-	const west = Math.floor(box[0] / cellDeg);
-	const east = Math.floor(box[2] / cellDeg);
-	const south = Math.floor(box[1] / cellDeg);
-	const north = Math.floor(box[3] / cellDeg);
-	const seen = new Set<number>();
-	for (let x = west; x <= east; x += 1) {
-		for (let y = south; y <= north; y += 1) {
-			for (const index of grid.buckets.get(`${x}:${y}`) ?? []) {
-				seen.add(index);
-			}
-		}
-	}
-	const found: GeoJSON.Feature[] = [];
-	for (const index of seen) {
-		const featureBox = grid.boxes[index];
-		if (featureBox && boxesHit(featureBox, box))
-			found.push(grid.features[index]);
-	}
-	return found;
+function haversineKmFast(
+	lonA: number,
+	latA: number,
+	cosLatA: number,
+	lonB: number,
+	latB: number,
+	cosLatB: number,
+): number {
+	const dLat = ((latB - latA) * Math.PI) / 180;
+	const dLon = ((lonB - lonA) * Math.PI) / 180;
+	const h =
+		Math.sin(dLat / 2) ** 2 + cosLatA * cosLatB * Math.sin(dLon / 2) ** 2;
+	return 2 * EARTH_RADIUS_KM * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
 const dedupedCollectionCache = new WeakMap<
@@ -365,43 +568,270 @@ function uniqueFeaturesOf(
 	return unique;
 }
 
-/**
- * Recorded points inside the circle (`distance <= radiusKm`), deduplicated
- * deterministically by stable non-empty `id` so distinct points at identical
- * coordinates are preserved while duplicate IDs are never double-counted.
- */
-function pointsInRadius(
-	collection: GeoJSON.FeatureCollection | undefined,
-	point: Coordinates,
-	radiusKm: number,
-): GeoJSON.Feature[] {
-	if (!collection) return [];
-	const found: GeoJSON.Feature[] = [];
-	for (const feature of uniqueFeaturesOf(collection)) {
-		const coordinates = coordinatesOf(feature);
-		if (coordinates && distanceKm(point, coordinates) <= radiusKm)
-			found.push(feature);
-	}
-	return found;
+type PoiSpatialIndex = {
+	lons: Float64Array;
+	lats: Float64Array;
+	cosLats: Float64Array;
+	ids: string[];
+	kinds: string[];
+	groups: string[];
+	supportCodes: Uint8Array;
+	targetMasks: Uint16Array;
+	grid: CellGrid;
+};
+
+const poiSpatialCache = new WeakMap<
+	GeoJSON.FeatureCollection,
+	PoiSpatialIndex
+>();
+
+function computeTargetMask(kind: string): number {
+	if (!kind) return 0;
+	let mask = 0;
+	if (matchesMarketCategory(kind, ["cafe"])) mask |= TARGET_BIT.cafe;
+	if (matchesMarketCategory(kind, ["restaurant"]))
+		mask |= TARGET_BIT.restaurant;
+	if (matchesMarketCategory(kind, ["hotel"])) mask |= TARGET_BIT.hotel;
+	if (kind === "school") mask |= TARGET_BIT.school;
+	if (matchesMarketCategory(kind, ["tourism"])) mask |= TARGET_BIT.tourism;
+	const grp = poiGroup(kind);
+	if (grp === "food") mask |= TARGET_BIT.food;
+	else if (grp === "shopping" && !services.has(kind))
+		mask |= TARGET_BIT.shopping;
+	else if (grp === "lodging") mask |= TARGET_BIT.lodging;
+	return mask;
 }
 
-/**
- * Road segments inside the circle, measured to the centre line. A segment that
- * enters and leaves the circle twice is still one feature and counts once.
- */
-function roadsFromGrid(
-	grid: Grid | null,
-	point: Coordinates,
-	radiusKm: number,
-): GeoJSON.Feature[] {
-	if (!grid) return [];
-	const metres = radiusKm * 1000;
-	const position: [number, number] = [point.lon, point.lat];
-	const found: GeoJSON.Feature[] = [];
-	for (const feature of candidates(grid, circleBox(point, radiusKm))) {
-		if (pointToRoadMetres(position, feature) <= metres) found.push(feature);
+function getPoiSpatialIndex(
+	collection: GeoJSON.FeatureCollection,
+): PoiSpatialIndex {
+	const cached = poiSpatialCache.get(collection);
+	if (cached) return cached;
+	const unique = uniqueFeaturesOf(collection);
+	const tmpLons: number[] = [];
+	const tmpLats: number[] = [];
+	const ids: string[] = [];
+	const kinds: string[] = [];
+	const groups: string[] = [];
+	const tmpSupport: number[] = [];
+	const tmpMask: number[] = [];
+
+	for (let i = 0; i < unique.length; i += 1) {
+		const feature = unique[i];
+		const coordinates = coordinatesOf(feature);
+		if (!coordinates) continue;
+		const props = pointProperties(feature);
+		const kind = props.kind;
+		const group = matchesMarketCategory(kind, ["tourism"])
+			? "tourism"
+			: poiGroup(kind);
+		tmpLons.push(coordinates.lon);
+		tmpLats.push(coordinates.lat);
+		ids.push(props.id);
+		kinds.push(kind);
+		groups.push(group);
+		tmpSupport.push(
+			group === "education"
+				? SUPPORT_EDUCATION
+				: group === "lodging"
+					? SUPPORT_LODGING
+					: group === "tourism"
+						? SUPPORT_TOURISM
+						: SUPPORT_NONE,
+		);
+		tmpMask.push(computeTargetMask(kind));
 	}
-	return found;
+
+	const count = tmpLons.length;
+	const lons = Float64Array.from(tmpLons);
+	const lats = Float64Array.from(tmpLats);
+	const cosLats = new Float64Array(count);
+	for (let i = 0; i < count; i += 1) {
+		cosLats[i] = Math.cos((lats[i] * Math.PI) / 180);
+	}
+	const index: PoiSpatialIndex = {
+		lons,
+		lats,
+		cosLats,
+		ids,
+		kinds,
+		groups,
+		supportCodes: Uint8Array.from(tmpSupport),
+		targetMasks: Uint16Array.from(tmpMask),
+		grid: buildPointCellGrid(lons, lats, POINT_CELL_DEG),
+	};
+	poiSpatialCache.set(collection, index);
+	return index;
+}
+
+type CompanySpatialIndex = {
+	lons: Float64Array;
+	lats: Float64Array;
+	cosLats: Float64Array;
+	roles: Uint8Array;
+	grid: CellGrid;
+};
+
+const companySpatialCache = new WeakMap<
+	GeoJSON.FeatureCollection,
+	CompanySpatialIndex
+>();
+
+function getCompanySpatialIndex(
+	collection: GeoJSON.FeatureCollection,
+): CompanySpatialIndex {
+	const cached = companySpatialCache.get(collection);
+	if (cached) return cached;
+	const unique = uniqueFeaturesOf(collection);
+	const tmpLons: number[] = [];
+	const tmpLats: number[] = [];
+	const tmpRoles: number[] = [];
+
+	for (let i = 0; i < unique.length; i += 1) {
+		const feature = unique[i];
+		const coordinates = coordinatesOf(feature);
+		if (!coordinates) continue;
+		const props = feature.properties;
+		let role = COMPANY_ROLE_POINT;
+		if (props?.verification === "review" || props?.sample === false) {
+			role =
+				props?.verification === "review"
+					? COMPANY_ROLE_REVIEW
+					: COMPANY_ROLE_EXCLUDED;
+		} else if (props?.siteType === "overture-place") {
+			role = COMPANY_ROLE_ESTABLISHMENT;
+		}
+		tmpLons.push(coordinates.lon);
+		tmpLats.push(coordinates.lat);
+		tmpRoles.push(role);
+	}
+
+	const count = tmpLons.length;
+	const lons = Float64Array.from(tmpLons);
+	const lats = Float64Array.from(tmpLats);
+	const cosLats = new Float64Array(count);
+	for (let i = 0; i < count; i += 1) {
+		cosLats[i] = Math.cos((lats[i] * Math.PI) / 180);
+	}
+	const index: CompanySpatialIndex = {
+		lons,
+		lats,
+		cosLats,
+		roles: Uint8Array.from(tmpRoles),
+		grid: buildPointCellGrid(lons, lats, POINT_CELL_DEG),
+	};
+	companySpatialCache.set(collection, index);
+	return index;
+}
+
+type MajorRoadMeta = { id: string; name: string; kind: string };
+
+type RoadSpatialIndex = {
+	features: GeoJSON.Feature[];
+	/** Flat [west, south, east, north] per feature (stride 4); invalid box has east < west. */
+	boxes: Float64Array;
+	/** 0 = other, 1 = major, 2 = local. */
+	roles: Uint8Array;
+	majorMeta: (MajorRoadMeta | null)[];
+	scorableGrid: CellGrid;
+	allGrid: CellGrid | null;
+	seen: Int32Array;
+	gen: number;
+};
+
+const roadSpatialCache = new WeakMap<
+	GeoJSON.FeatureCollection,
+	RoadSpatialIndex
+>();
+
+function getRoadSpatialIndex(data: Data): RoadSpatialIndex | null {
+	const roads = data.roads;
+	if (!roads) return null;
+	const cached = roadSpatialCache.get(roads);
+	if (cached) return cached;
+
+	const features = roads.features;
+	const count = features.length;
+	const boxes = new Float64Array(count * 4);
+	const roles = new Uint8Array(count);
+	const majorMeta: (MajorRoadMeta | null)[] = new Array(count).fill(null);
+
+	const precomputedBoxes = roadBoxes(data);
+	const boxLimit = precomputedBoxes
+		? Math.min(precomputedBoxes.features, count)
+		: 0;
+
+	for (let i = 0; i < count; i += 1) {
+		const feature = features[i];
+		const base = i * 4;
+		if (precomputedBoxes && i < boxLimit) {
+			const q0 = precomputedBoxes.quads[base];
+			const q2 = precomputedBoxes.quads[base + 2];
+			if (q2 < q0) {
+				boxes[base] = 1;
+				boxes[base + 2] = -1;
+			} else {
+				boxes[base] = precomputedBoxes.originLon + q0 / precomputedBoxes.units;
+				boxes[base + 1] =
+					precomputedBoxes.originLat +
+					precomputedBoxes.quads[base + 1] / precomputedBoxes.units;
+				boxes[base + 2] =
+					precomputedBoxes.originLon + q2 / precomputedBoxes.units;
+				boxes[base + 3] =
+					precomputedBoxes.originLat +
+					precomputedBoxes.quads[base + 3] / precomputedBoxes.units;
+			}
+		} else {
+			const box = boxOfGeometry(feature.geometry);
+			if (!box) {
+				boxes[base] = 1;
+				boxes[base + 2] = -1;
+			} else {
+				boxes[base] = box[0];
+				boxes[base + 1] = box[1];
+				boxes[base + 2] = box[2];
+				boxes[base + 3] = box[3];
+			}
+		}
+
+		const raw = feature.properties;
+		const kind = typeof raw?.kind === "string" ? raw.kind.trim() : "";
+		if (majorRoadKindSet.has(kind)) {
+			roles[i] = ROAD_ROLE_MAJOR;
+			majorMeta[i] = {
+				id: typeof raw?.id === "string" ? raw.id.trim() : "",
+				name: typeof raw?.name === "string" ? raw.name.trim() : "",
+				kind,
+			};
+		} else if (raw?.alley === true || kind === "residential") {
+			roles[i] = ROAD_ROLE_LOCAL;
+		} else {
+			roles[i] = ROAD_ROLE_OTHER;
+		}
+	}
+
+	const index: RoadSpatialIndex = {
+		features,
+		boxes,
+		roles,
+		majorMeta,
+		scorableGrid: buildBoxCellGrid(boxes, roles, true, ROAD_CELL_DEG),
+		allGrid: null,
+		seen: new Int32Array(count),
+		gen: 0,
+	};
+	roadSpatialCache.set(roads, index);
+	return index;
+}
+
+function nextRoadGen(index: RoadSpatialIndex): number {
+	if (index.gen >= 0x7fffffff) {
+		index.seen.fill(0);
+		index.gen = 1;
+	} else {
+		index.gen += 1;
+	}
+	return index.gen;
 }
 
 /**
@@ -432,55 +862,6 @@ function boxSquaredMetres(
 	return dx * dx + dy * dy;
 }
 
-/**
- * The same circle read from the checked-in box index. Boxes are stored rounded
- * outwards, and every feature is still measured exactly, so this can only skip a
- * road that is out of the circle under the metric the score already uses.
- */
-function roadsFromBoxes(
-	boxes: RoadBoxes,
-	roads: GeoJSON.FeatureCollection | undefined,
-	point: Coordinates,
-	radiusKm: number,
-): GeoJSON.Feature[] {
-	const found: GeoJSON.Feature[] = [];
-	if (!roads) return found;
-	const metres = radiusKm * 1000;
-	const limit = metres * metres;
-	const scaleX = EQUATOR_M * Math.cos((point.lat * Math.PI) / 180);
-	const position: [number, number] = [point.lon, point.lat];
-	const count = Math.min(boxes.features, roads.features.length);
-	for (let index = 0; index < count; index += 1) {
-		const base = index * 4;
-		// A stored max below its min is a feature without coordinates.
-		if (boxes.quads[base + 2] < boxes.quads[base]) continue;
-		if (
-			boxSquaredMetres(
-				point,
-				boxes.originLon + boxes.quads[base] / boxes.units,
-				boxes.originLat + boxes.quads[base + 1] / boxes.units,
-				boxes.originLon + boxes.quads[base + 2] / boxes.units,
-				boxes.originLat + boxes.quads[base + 3] / boxes.units,
-				scaleX,
-			) > limit
-		)
-			continue;
-		const feature = roads.features[index];
-		if (pointToRoadMetres(position, feature) <= metres) found.push(feature);
-	}
-	return found;
-}
-
-function roadsInRadius(
-	data: Data,
-	point: Coordinates,
-	radiusKm: number,
-): GeoJSON.Feature[] {
-	const boxes = roadBoxes(data);
-	if (boxes) return roadsFromBoxes(boxes, data.roads, point, radiusKm);
-	return roadsFromGrid(gridOf(data.roads), point, radiusKm);
-}
-
 /** The radius the place card states as its nearest-street context. */
 export const nearestRoadMaxMeters = 500;
 
@@ -497,25 +878,105 @@ export function nearestRoadWithin(
 ): NearestRoad | null {
 	if (!Number.isFinite(point.lon) || !Number.isFinite(point.lat)) return null;
 	if (!Number.isFinite(maxMeters) || maxMeters <= 0) return null;
-	const position: [number, number] = [point.lon, point.lat];
+	const index = getRoadSpatialIndex(data);
+	if (!index) return null;
+	if (!index.allGrid) {
+		index.allGrid = buildBoxCellGrid(index.boxes, null, false, ROAD_CELL_DEG);
+	}
+	const grid = index.allGrid;
+	if (grid.maxX < grid.minX) return null;
+
+	const scaleX = EQUATOR_M * Math.cos((point.lat * Math.PI) / 180);
+	const limit = maxMeters * maxMeters;
+	const dLat = maxMeters / MERIDIAN_M + 1e-6;
+	const dLon = scaleX > 1e-6 ? maxMeters / scaleX + 1e-6 : 360;
+	const cx0 = Math.max(
+		grid.minX,
+		Math.floor((point.lon - dLon) / grid.cellDeg),
+	);
+	const cx1 = Math.min(
+		grid.maxX,
+		Math.floor((point.lon + dLon) / grid.cellDeg),
+	);
+	const cy0 = Math.max(
+		grid.minY,
+		Math.floor((point.lat - dLat) / grid.cellDeg),
+	);
+	const cy1 = Math.min(
+		grid.maxY,
+		Math.floor((point.lat + dLat) / grid.cellDeg),
+	);
+	if (cx0 > cx1 || cy0 > cy1) return null;
+
+	const gen = nextRoadGen(index);
+	const seen = index.seen;
+	const boxes = index.boxes;
+	const features = index.features;
 	let best: NearestRoad | null = null;
 	let bestId = "";
-	for (const feature of roadsInRadius(data, point, maxMeters / 1000)) {
-		const meters = pointToRoadMetres(position, feature);
-		if (!Number.isFinite(meters) || meters > maxMeters) continue;
-		const id = roadProperties(feature).id;
-		if (
-			best &&
-			(meters > best.meters || (meters === best.meters && id >= bestId))
-		)
-			continue;
-		best = { feature, meters };
-		bestId = id;
+	let bestIdx = Number.POSITIVE_INFINITY;
+
+	for (let cy = cy0; cy <= cy1; cy += 1) {
+		const rowBase = grid.dense ? (cy - grid.minY) * grid.width : 0;
+		for (let cx = cx0; cx <= cx1; cx += 1) {
+			const bucket = grid.dense
+				? grid.dense[rowBase + (cx - grid.minX)]
+				: grid.sparse?.get(sparseCellKey(cx, cy));
+			if (!bucket) continue;
+			for (let k = 0; k < bucket.length; k += 1) {
+				const idx = bucket[k];
+				if (seen[idx] === gen) continue;
+				seen[idx] = gen;
+				const base = idx * 4;
+				if (
+					boxSquaredMetres(
+						point,
+						boxes[base],
+						boxes[base + 1],
+						boxes[base + 2],
+						boxes[base + 3],
+						scaleX,
+					) > limit
+				) {
+					continue;
+				}
+				const feature = features[idx];
+				const meters = pointToRoadMetresWithScale(
+					point.lon,
+					point.lat,
+					scaleX,
+					feature,
+				);
+				if (!Number.isFinite(meters) || meters > maxMeters) continue;
+				const id = roadProperties(feature).id;
+				if (
+					best &&
+					(meters > best.meters ||
+						(meters === best.meters &&
+							(id > bestId || (id === bestId && idx >= bestIdx))))
+				) {
+					continue;
+				}
+				best = { feature, meters };
+				bestId = id;
+				bestIdx = idx;
+			}
+		}
 	}
 	return best;
 }
 
 /* ----------------------------------------------------- wards & intersection */
+
+type PreparedWardRing = {
+	ring: Position[];
+	band: RingBandIndex | null;
+};
+
+type PreparedWardPolygon = {
+	outer: PreparedWardRing;
+	holes: PreparedWardRing[];
+};
 
 type WardCell = {
 	code: string;
@@ -524,6 +985,7 @@ type WardCell = {
 	areaKm2: number | null;
 	polygons: Position[][][];
 	box: Box | null;
+	preparedPolygons?: PreparedWardPolygon[];
 };
 
 const wardCache = new WeakMap<GeoJSON.FeatureCollection, WardCell[]>();
@@ -565,6 +1027,31 @@ function wardCells(
 	return cells;
 }
 
+function preparedPolygonsOf(cell: WardCell): PreparedWardPolygon[] {
+	if (cell.preparedPolygons) return cell.preparedPolygons;
+	const prepared: PreparedWardPolygon[] = [];
+	for (const polygon of cell.polygons) {
+		const [rawOuter, ...rawHoles] = polygon;
+		if (!rawOuter || rawOuter.length < 3) continue;
+		const outer = parsedRingOf(rawOuter);
+		if (outer.length < 3) continue;
+		const preparedHoles: PreparedWardRing[] = [];
+		for (const rawHole of rawHoles) {
+			if (rawHole.length < 3) continue;
+			const hole = parsedRingOf(rawHole);
+			if (hole.length >= 3) {
+				preparedHoles.push({ ring: hole, band: getRingBandIndex(hole) });
+			}
+		}
+		prepared.push({
+			outer: { ring: outer, band: getRingBandIndex(outer) },
+			holes: preparedHoles,
+		});
+	}
+	cell.preparedPolygons = prepared;
+	return prepared;
+}
+
 function polygonHolds(polygon: Position[][], point: Coordinates): boolean {
 	return polygonContains(polygon, point);
 }
@@ -573,14 +1060,17 @@ function polygonHolds(polygon: Position[][], point: Coordinates): boolean {
  * The ward whose polygon holds the pin (honoring inner holes and MultiPolygon).
  */
 function wardAt(cells: WardCell[], point: Coordinates): WardCell | null {
-	for (const cell of cells) {
-		if (
-			cell.box &&
-			!boxesHit(cell.box, [point.lon, point.lat, point.lon, point.lat])
-		)
+	const lon = point.lon;
+	const lat = point.lat;
+	for (let i = 0; i < cells.length; i += 1) {
+		const cell = cells[i];
+		const box = cell.box;
+		if (box && (lon < box[0] || lon > box[2] || lat < box[1] || lat > box[3])) {
 			continue;
-		if (cell.polygons.some((polygon) => polygonHolds(polygon, point)))
-			return cell;
+		}
+		for (let p = 0; p < cell.polygons.length; p += 1) {
+			if (polygonHolds(cell.polygons[p], point)) return cell;
+		}
 	}
 	return null;
 }
@@ -615,50 +1105,97 @@ export type WardCircleIntersection = {
 	proxy: number | null;
 };
 
-type Edge = [number, number, number, number]; // x0, y0, x1, y1
+// Module-level reusable scratch buffers for synchronous scanline intersection.
+const scanRowLons = new Float64Array(CIRCLE_GRID_N);
+const scanAssigned = new Uint8Array(CIRCLE_GRID_N);
+const scanInWard = new Uint8Array(CIRCLE_GRID_N);
+const scanInOuter = new Uint8Array(CIRCLE_GRID_N);
+const scanInHole = new Uint8Array(CIRCLE_GRID_N);
+const scanXs: number[] = [];
 
-function ringEdgesInBand(
-	ring: Position[],
-	minLat: number,
-	maxLat: number,
-): Edge[] {
-	const edges: Edge[] = [];
-	const len = ring.length;
-	if (len < 3) return edges;
-	for (let index = 0, previous = len - 1; index < len; previous = index++) {
-		const [x0, y0] = ring[index];
-		const [x1, y1] = ring[previous];
-		const lo = y0 < y1 ? y0 : y1;
-		const hi = y0 > y1 ? y0 : y1;
-		if (hi < minLat || lo > maxLat) continue;
-		edges.push([x0, y0, x1, y1]);
+function sortAscending(values: number[]): void {
+	const len = values.length;
+	if (len <= 16) {
+		for (let i = 1; i < len; i += 1) {
+			const v = values[i];
+			let j = i - 1;
+			while (j >= 0 && values[j] > v) {
+				values[j + 1] = values[j];
+				j -= 1;
+			}
+			values[j + 1] = v;
+		}
+		return;
 	}
-	return edges;
+	values.sort((a, b) => a - b);
 }
 
-function scanlineRingFlags(
-	edges: readonly Edge[],
+function scanlineRingIntoFlags(
+	preparedRing: PreparedWardRing,
 	rowLat: number,
-	rowLons: readonly number[],
-): boolean[] {
-	const xs: number[] = [];
-	for (const [x0, y0, x1, y1] of edges) {
-		if (y0 > rowLat !== y1 > rowLat) {
-			xs.push(((x1 - x0) * (rowLat - y0)) / (y1 - y0) + x0);
+	rowMinLon: number,
+	rowMaxLon: number,
+	rowCount: number,
+	outFlags: Uint8Array,
+): boolean {
+	const bandIndex = preparedRing.band;
+	scanXs.length = 0;
+
+	if (bandIndex) {
+		if (
+			rowLat < bandIndex.minY ||
+			rowLat >= bandIndex.maxY ||
+			bandIndex.maxX < rowMinLon - 1e-12 ||
+			bandIndex.minX > rowMaxLon + 1e-12 ||
+			bandIndex.invBandHeight === 0
+		) {
+			return false;
+		}
+		let b = Math.floor((rowLat - bandIndex.minY) * bandIndex.invBandHeight);
+		if (b < 0) b = 0;
+		else if (b >= bandIndex.bandCount) b = bandIndex.bandCount - 1;
+		const band = bandIndex.bands[b];
+		const edges = bandIndex.edges;
+		for (let i = 0; i < band.length; i += 1) {
+			const base = band[i] * 4;
+			const y0 = edges[base + 1];
+			const y1 = edges[base + 3];
+			if (y0 > rowLat !== y1 > rowLat) {
+				const x0 = edges[base];
+				const x1 = edges[base + 2];
+				scanXs.push(((x1 - x0) * (rowLat - y0)) / (y1 - y0) + x0);
+			}
+		}
+	} else {
+		const ring = preparedRing.ring;
+		const len = ring.length;
+		for (let index = 0, previous = len - 1; index < len; previous = index++) {
+			const x0 = ring[index][0];
+			const y0 = ring[index][1];
+			const x1 = ring[previous][0];
+			const y1 = ring[previous][1];
+			if (y0 > rowLat !== y1 > rowLat) {
+				scanXs.push(((x1 - x0) * (rowLat - y0)) / (y1 - y0) + x0);
+			}
 		}
 	}
-	const flags = new Array<boolean>(rowLons.length).fill(false);
-	if (xs.length < 2) return flags;
-	xs.sort((a, b) => a - b);
+
+	const totalCrossings = scanXs.length;
+	if (totalCrossings < 2) return false;
+	sortAscending(scanXs);
+
 	// Match `ringContains`: point is inside iff an odd number of crossings lie strictly to the right (`lon < x`).
 	let crossing = 0;
-	const totalCrossings = xs.length;
-	for (let col = 0; col < rowLons.length; col += 1) {
-		const lon = rowLons[col];
-		while (crossing < totalCrossings && !(lon < xs[crossing])) crossing += 1;
-		flags[col] = ((totalCrossings - crossing) & 1) === 1;
+	let anyInside = false;
+	for (let col = 0; col < rowCount; col += 1) {
+		const lon = scanRowLons[col];
+		while (crossing < totalCrossings && !(lon < scanXs[crossing]))
+			crossing += 1;
+		const inside = ((totalCrossings - crossing) & 1) === 1 ? 1 : 0;
+		outFlags[col] = inside;
+		if (inside) anyInside = true;
 	}
-	return flags;
+	return anyInside;
 }
 
 function intersectCircleWithCells(
@@ -691,9 +1228,14 @@ function intersectCircleWithCells(
 		point.lat + dLat,
 	];
 
-	const candidateCells = cells.filter(
-		(cell) => !cell.box || boxesHit(cell.box, queryBox),
-	);
+	const candidateCells: WardCell[] = [];
+	const candidatePolys: PreparedWardPolygon[][] = [];
+	for (let i = 0; i < cells.length; i += 1) {
+		const cell = cells[i];
+		if (cell.box && !boxesHit(cell.box, queryBox)) continue;
+		candidateCells.push(cell);
+		candidatePolys.push(preparedPolygonsOf(cell));
+	}
 	if (!candidateCells.length) {
 		return {
 			wardShares: [],
@@ -704,31 +1246,8 @@ function intersectCircleWithCells(
 		};
 	}
 
-	// Pre-filter each candidate ward's ring edges to the circle's latitude band.
-	const prepared = candidateCells.map((cell) => ({
-		cell,
-		polygons: cell.polygons
-			.map((polygon) => {
-				const [outer, ...holes] = polygon;
-				if (!outer || outer.length < 3) return null;
-				const outerEdges = ringEdgesInBand(outer, queryBox[1], queryBox[3]);
-				if (!outerEdges.length) return null;
-				const holeEdges = holes
-					.map((hole) => ringEdgesInBand(hole, queryBox[1], queryBox[3]))
-					.filter((edges) => edges.length > 0);
-				return { outerEdges, holeEdges };
-			})
-			.filter(
-				(
-					poly,
-				): poly is {
-					outerEdges: Edge[];
-					holeEdges: Edge[][];
-				} => poly !== null,
-			),
-	}));
-
-	const counts = new Int32Array(prepared.length);
+	const candCount = candidateCells.length;
+	const counts = new Int32Array(candCount);
 	let totalSamples = 0;
 	let outsideCount = 0;
 
@@ -737,45 +1256,93 @@ function intersectCircleWithCells(
 		const dy2 = dy * dy;
 		if (dy2 > r2) continue;
 		const rowLat = point.lat + dy / MERIDIAN_M;
-		const rowLons: number[] = [];
+		let rowCount = 0;
 		for (let ix = 0; ix < CIRCLE_GRID_N; ix += 1) {
 			const dx = (((ix + 0.5) / CIRCLE_GRID_N) * 2 - 1) * rM;
 			if (dx * dx + dy2 <= r2) {
-				rowLons.push(point.lon + dx / scaleX);
+				scanRowLons[rowCount] = point.lon + dx / scaleX;
+				rowCount += 1;
 			}
 		}
-		if (!rowLons.length) continue;
-		totalSamples += rowLons.length;
+		if (rowCount === 0) continue;
+		totalSamples += rowCount;
+		const rowMinLon = scanRowLons[0];
+		const rowMaxLon = scanRowLons[rowCount - 1];
 
 		// Assign each sample point to at most one ward (first match in published
 		// order), preventing double-counting when two ward polygons overlap.
-		const assigned = new Uint8Array(rowLons.length);
-		for (let wIdx = 0; wIdx < prepared.length; wIdx += 1) {
-			const entry = prepared[wIdx];
-			if (!entry.polygons.length) continue;
-			const inWard = new Uint8Array(rowLons.length);
-			for (const poly of entry.polygons) {
-				const inOuter = scanlineRingFlags(poly.outerEdges, rowLat, rowLons);
-				for (const hole of poly.holeEdges) {
-					const inHole = scanlineRingFlags(hole, rowLat, rowLons);
-					for (let col = 0; col < rowLons.length; col += 1) {
-						if (inHole[col]) inOuter[col] = false;
+		scanAssigned.fill(0, 0, rowCount);
+		let assignedCount = 0;
+
+		for (let wIdx = 0; wIdx < candCount; wIdx += 1) {
+			if (assignedCount === rowCount) break;
+			const cell = candidateCells[wIdx];
+			const box = cell.box;
+			if (
+				box &&
+				(box[3] < rowLat ||
+					box[1] > rowLat ||
+					box[2] < rowMinLon - 1e-12 ||
+					box[0] > rowMaxLon + 1e-12)
+			) {
+				continue;
+			}
+			const polys = candidatePolys[wIdx];
+			if (!polys.length) continue;
+
+			let wardHit = false;
+			for (let p = 0; p < polys.length; p += 1) {
+				const poly = polys[p];
+				if (
+					!scanlineRingIntoFlags(
+						poly.outer,
+						rowLat,
+						rowMinLon,
+						rowMaxLon,
+						rowCount,
+						scanInOuter,
+					)
+				) {
+					continue;
+				}
+				const holes = poly.holes;
+				for (let h = 0; h < holes.length; h += 1) {
+					if (
+						scanlineRingIntoFlags(
+							holes[h],
+							rowLat,
+							rowMinLon,
+							rowMaxLon,
+							rowCount,
+							scanInHole,
+						)
+					) {
+						for (let col = 0; col < rowCount; col += 1) {
+							if (scanInHole[col]) scanInOuter[col] = 0;
+						}
 					}
 				}
-				for (let col = 0; col < rowLons.length; col += 1) {
-					if (inOuter[col]) inWard[col] = 1;
+				if (!wardHit) {
+					for (let col = 0; col < rowCount; col += 1) {
+						scanInWard[col] = scanInOuter[col];
+					}
+					wardHit = true;
+				} else {
+					for (let col = 0; col < rowCount; col += 1) {
+						if (scanInOuter[col]) scanInWard[col] = 1;
+					}
 				}
 			}
-			for (let col = 0; col < rowLons.length; col += 1) {
-				if (!assigned[col] && inWard[col]) {
-					assigned[col] = 1;
+			if (!wardHit) continue;
+			for (let col = 0; col < rowCount; col += 1) {
+				if (!scanAssigned[col] && scanInWard[col]) {
+					scanAssigned[col] = 1;
+					assignedCount += 1;
 					counts[wIdx] += 1;
 				}
 			}
 		}
-		for (let col = 0; col < rowLons.length; col += 1) {
-			if (!assigned[col]) outsideCount += 1;
-		}
+		outsideCount += rowCount - assignedCount;
 	}
 
 	if (totalSamples === 0) {
@@ -789,10 +1356,10 @@ function intersectCircleWithCells(
 	}
 
 	const wardShares: WardShare[] = [];
-	for (let wIdx = 0; wIdx < prepared.length; wIdx += 1) {
+	for (let wIdx = 0; wIdx < candCount; wIdx += 1) {
 		const count = counts[wIdx];
 		if (count <= 0) continue;
-		const cell = prepared[wIdx].cell;
+		const cell = candidateCells[wIdx];
 		wardShares.push({
 			code: cell.code,
 			name: cell.name,
@@ -1015,7 +1582,12 @@ function rawPillars(
 
 	const broad = targetBroadGroup(target);
 	const competitorTerm = targetCompetitorTerm(target);
-	const excludedSet = normalizeAnchorSet(excludeAnchorIds);
+	const hasExclusions = Boolean(
+		excludeAnchorIds && excludeAnchorIds.length > 0,
+	);
+	const excludedSet = hasExclusions
+		? normalizeAnchorSet(excludeAnchorIds)
+		: null;
 	const support: SupportCounts = { education: 0, lodging: 0, tourism: 0 };
 
 	let matchedPoiCount: number | null = null;
@@ -1024,32 +1596,85 @@ function rawPillars(
 	let sampleSize = 0;
 	const excludedFound: string[] = [];
 
+	const validRadius = Number.isFinite(radiusKm) && radiusKm >= 0;
+	const cosLatA = Math.cos((point.lat * Math.PI) / 180);
+	const ptBox = validRadius ? pointQueryBounds(point, radiusKm) : null;
+
 	if (data.pois) {
-		const pois = pointsInRadius(data.pois, point, radiusKm);
-		sampleSize = pois.length;
 		matchedPoiCount = 0;
 		countedCompetitorCount = 0;
 		broadGroupCount = 0;
-		for (const feature of pois) {
-			const props = pointProperties(feature);
-			const group = matchesMarketCategory(props.kind, ["tourism"])
-				? "tourism"
-				: poiGroup(props.kind);
-			if (group === "education" || group === "lodging" || group === "tourism") {
-				support[group] += 1;
-			}
-			if (group === broad.id) broadGroupCount += 1;
+		if (ptBox) {
+			const poiIdx = getPoiSpatialIndex(data.pois);
+			const grid = poiIdx.grid;
+			if (grid.maxX >= grid.minX) {
+				const cx0 =
+					ptBox[0] < -180 || ptBox[2] > 180
+						? grid.minX
+						: Math.max(grid.minX, Math.floor(ptBox[0] / grid.cellDeg));
+				const cx1 =
+					ptBox[0] < -180 || ptBox[2] > 180
+						? grid.maxX
+						: Math.min(grid.maxX, Math.floor(ptBox[2] / grid.cellDeg));
+				const cy0 = Math.max(grid.minY, Math.floor(ptBox[1] / grid.cellDeg));
+				const cy1 = Math.min(grid.maxY, Math.floor(ptBox[3] / grid.cellDeg));
+				const targetBit = TARGET_BIT[target] ?? 0;
+				const lons = poiIdx.lons;
+				const lats = poiIdx.lats;
+				const cosLats = poiIdx.cosLats;
+				const ids = poiIdx.ids;
+				const groups = poiIdx.groups;
+				const supportCodes = poiIdx.supportCodes;
+				const targetMasks = poiIdx.targetMasks;
+				const broadId = broad.id;
 
-			if (matchesScoreTarget(feature, target)) {
-				matchedPoiCount += 1;
-				if (props.id && excludedSet.has(props.id)) {
-					excludedFound.push(props.id);
-				} else {
-					countedCompetitorCount += 1;
+				for (let cy = cy0; cy <= cy1; cy += 1) {
+					const rowBase = grid.dense ? (cy - grid.minY) * grid.width : 0;
+					for (let cx = cx0; cx <= cx1; cx += 1) {
+						const bucket = grid.dense
+							? grid.dense[rowBase + (cx - grid.minX)]
+							: grid.sparse?.get(sparseCellKey(cx, cy));
+						if (!bucket) continue;
+						for (let k = 0; k < bucket.length; k += 1) {
+							const i = bucket[k];
+							if (
+								!(
+									haversineKmFast(
+										point.lon,
+										point.lat,
+										cosLatA,
+										lons[i],
+										lats[i],
+										cosLats[i],
+									) <= radiusKm
+								)
+							) {
+								continue;
+							}
+							sampleSize += 1;
+							const sCode = supportCodes[i];
+							if (sCode === SUPPORT_EDUCATION) support.education += 1;
+							else if (sCode === SUPPORT_LODGING) support.lodging += 1;
+							else if (sCode === SUPPORT_TOURISM) support.tourism += 1;
+
+							if (groups[i] === broadId) broadGroupCount += 1;
+
+							if ((targetMasks[i] & targetBit) !== 0) {
+								matchedPoiCount += 1;
+								if (excludedSet && ids[i] && excludedSet.has(ids[i])) {
+									excludedFound.push(ids[i]);
+								} else {
+									countedCompetitorCount += 1;
+								}
+							}
+						}
+					}
+				}
+				if (excludedFound.length > 1) {
+					excludedFound.sort((a, b) => a.localeCompare(b));
 				}
 			}
 		}
-		excludedFound.sort((a, b) => a.localeCompare(b));
 	}
 
 	let companyPoints: number | null = null;
@@ -1059,14 +1684,57 @@ function rawPillars(
 		companyPoints = 0;
 		establishments = 0;
 		reviewCompanies = 0;
-		for (const feature of pointsInRadius(data.companies, point, radiusKm)) {
-			const props = feature.properties;
-			if (props?.verification === "review" || props?.sample === false) {
-				if (props?.verification === "review") reviewCompanies += 1;
-				continue;
+		if (ptBox) {
+			const compIdx = getCompanySpatialIndex(data.companies);
+			const grid = compIdx.grid;
+			if (grid.maxX >= grid.minX) {
+				const cx0 =
+					ptBox[0] < -180 || ptBox[2] > 180
+						? grid.minX
+						: Math.max(grid.minX, Math.floor(ptBox[0] / grid.cellDeg));
+				const cx1 =
+					ptBox[0] < -180 || ptBox[2] > 180
+						? grid.maxX
+						: Math.min(grid.maxX, Math.floor(ptBox[2] / grid.cellDeg));
+				const cy0 = Math.max(grid.minY, Math.floor(ptBox[1] / grid.cellDeg));
+				const cy1 = Math.min(grid.maxY, Math.floor(ptBox[3] / grid.cellDeg));
+				const lons = compIdx.lons;
+				const lats = compIdx.lats;
+				const cosLats = compIdx.cosLats;
+				const roles = compIdx.roles;
+
+				for (let cy = cy0; cy <= cy1; cy += 1) {
+					const rowBase = grid.dense ? (cy - grid.minY) * grid.width : 0;
+					for (let cx = cx0; cx <= cx1; cx += 1) {
+						const bucket = grid.dense
+							? grid.dense[rowBase + (cx - grid.minX)]
+							: grid.sparse?.get(sparseCellKey(cx, cy));
+						if (!bucket) continue;
+						for (let k = 0; k < bucket.length; k += 1) {
+							const i = bucket[k];
+							const role = roles[i];
+							if (role === COMPANY_ROLE_EXCLUDED) continue;
+							if (
+								!(
+									haversineKmFast(
+										point.lon,
+										point.lat,
+										cosLatA,
+										lons[i],
+										lats[i],
+										cosLats[i],
+									) <= radiusKm
+								)
+							) {
+								continue;
+							}
+							if (role === COMPANY_ROLE_REVIEW) reviewCompanies += 1;
+							else if (role === COMPANY_ROLE_ESTABLISHMENT) establishments += 1;
+							else companyPoints += 1;
+						}
+					}
+				}
 			}
-			if (props?.siteType === "overture-place") establishments += 1;
-			else companyPoints += 1;
 		}
 	}
 
@@ -1081,31 +1749,103 @@ function rawPillars(
 	if (data.roads) {
 		main = 0;
 		local = 0;
-		const position: [number, number] = [point.lon, point.lat];
-		let bestMeters = Number.POSITIVE_INFINITY;
-		let bestId = "";
-		for (const feature of roadsInRadius(data, point, radiusKm)) {
-			const props = roadProperties(feature);
-			if (majorRoadKinds.includes(props.kind)) {
-				main += 1;
-				const meters = pointToRoadMetres(position, feature);
-				if (
-					Number.isFinite(meters) &&
-					(meters < bestMeters || (meters === bestMeters && props.id < bestId))
-				) {
-					bestMeters = meters;
-					bestId = props.id;
-					nearestMajorRoad = {
-						id: props.id,
-						name: props.name,
-						kind: props.kind,
-						meters,
-						measurementBasis: "centerline-or-bridge-geometric",
-						note: ROAD_DISTANCE_NOTE,
-					};
+		const roadIdx = validRadius ? getRoadSpatialIndex(data) : null;
+		if (roadIdx && roadIdx.scorableGrid.maxX >= roadIdx.scorableGrid.minX) {
+			const grid = roadIdx.scorableGrid;
+			const metres = radiusKm * 1000;
+			const limit = metres * metres;
+			const scaleX = EQUATOR_M * cosLatA;
+			const dLat = metres / MERIDIAN_M + 1e-6;
+			const dLon = scaleX > 1e-6 ? metres / scaleX + 1e-6 : 360;
+			const cx0 = Math.max(
+				grid.minX,
+				Math.floor((point.lon - dLon) / grid.cellDeg),
+			);
+			const cx1 = Math.min(
+				grid.maxX,
+				Math.floor((point.lon + dLon) / grid.cellDeg),
+			);
+			const cy0 = Math.max(
+				grid.minY,
+				Math.floor((point.lat - dLat) / grid.cellDeg),
+			);
+			const cy1 = Math.min(
+				grid.maxY,
+				Math.floor((point.lat + dLat) / grid.cellDeg),
+			);
+
+			if (cx0 <= cx1 && cy0 <= cy1) {
+				const gen = nextRoadGen(roadIdx);
+				const seen = roadIdx.seen;
+				const boxes = roadIdx.boxes;
+				const roles = roadIdx.roles;
+				const features = roadIdx.features;
+				const majorMeta = roadIdx.majorMeta;
+				let bestMeters = Number.POSITIVE_INFINITY;
+				let bestId = "";
+				let bestIdx = Number.POSITIVE_INFINITY;
+
+				for (let cy = cy0; cy <= cy1; cy += 1) {
+					const rowBase = grid.dense ? (cy - grid.minY) * grid.width : 0;
+					for (let cx = cx0; cx <= cx1; cx += 1) {
+						const bucket = grid.dense
+							? grid.dense[rowBase + (cx - grid.minX)]
+							: grid.sparse?.get(sparseCellKey(cx, cy));
+						if (!bucket) continue;
+						for (let k = 0; k < bucket.length; k += 1) {
+							const idx = bucket[k];
+							if (seen[idx] === gen) continue;
+							seen[idx] = gen;
+							const base = idx * 4;
+							if (
+								boxSquaredMetres(
+									point,
+									boxes[base],
+									boxes[base + 1],
+									boxes[base + 2],
+									boxes[base + 3],
+									scaleX,
+								) > limit
+							) {
+								continue;
+							}
+							const meters = pointToRoadMetresWithScale(
+								point.lon,
+								point.lat,
+								scaleX,
+								features[idx],
+							);
+							if (!(meters <= metres)) continue;
+							const role = roles[idx];
+							if (role === ROAD_ROLE_MAJOR) {
+								main += 1;
+								const meta = majorMeta[idx];
+								if (
+									meta &&
+									Number.isFinite(meters) &&
+									(meters < bestMeters ||
+										(meters === bestMeters &&
+											(meta.id < bestId ||
+												(meta.id === bestId && idx < bestIdx))))
+								) {
+									bestMeters = meters;
+									bestId = meta.id;
+									bestIdx = idx;
+									nearestMajorRoad = {
+										id: meta.id,
+										name: meta.name,
+										kind: meta.kind,
+										meters,
+										measurementBasis: "centerline-or-bridge-geometric",
+										note: ROAD_DISTANCE_NOTE,
+									};
+								}
+							} else if (role === ROAD_ROLE_LOCAL) {
+								local += 1;
+							}
+						}
+					}
 				}
-			} else if (props.alley || props.kind === "residential") {
-				local += 1;
 			}
 		}
 	}
@@ -1385,17 +2125,60 @@ function referenceSamples(
 
 /** Midrank percentile (unrounded, 0–100), so tied reference values share one rank. */
 export function midrankPercentile(
-	values: readonly number[],
+	values: readonly number[] | Float64Array,
 	value: number,
 ): number {
-	if (!values.length) return 0;
+	const len = values.length;
+	if (!len) return 0;
 	let less = 0;
 	let equal = 0;
-	for (const other of values) {
+	for (let i = 0; i < len; i += 1) {
+		const other = values[i];
 		if (other < value) less += 1;
 		else if (other === value) equal += 1;
 	}
-	return (100 * (less + 0.5 * equal)) / values.length;
+	return (100 * (less + 0.5 * equal)) / len;
+}
+
+type PreparedReference = {
+	size: number;
+	wardCodes: Set<string>;
+	demandValues: Float64Array;
+	negCompetitionValues: Float64Array;
+	accessValues: Float64Array;
+};
+
+const preparedReferenceCache = new WeakMap<
+	readonly Sample[],
+	PreparedReference
+>();
+
+function prepareReferenceSamples(
+	samples: readonly Sample[],
+): PreparedReference {
+	const cached = preparedReferenceCache.get(samples);
+	if (cached) return cached;
+	const size = samples.length;
+	const wardCodes = new Set<string>();
+	const demandValues = new Float64Array(size);
+	const negCompetitionValues = new Float64Array(size);
+	const accessValues = new Float64Array(size);
+	for (let i = 0; i < size; i += 1) {
+		const sample = samples[i];
+		wardCodes.add(sample.ward);
+		demandValues[i] = sample.demand;
+		negCompetitionValues[i] = -sample.competition;
+		accessValues[i] = sample.access;
+	}
+	const prepared: PreparedReference = {
+		size,
+		wardCodes,
+		demandValues,
+		negCompetitionValues,
+		accessValues,
+	};
+	preparedReferenceCache.set(samples, prepared);
+	return prepared;
 }
 
 function round(value: number, decimals: number): number {
@@ -1768,6 +2551,19 @@ function buildRemediation(
 	};
 }
 
+type ScoreBatchContext = {
+	dataVersion: string;
+	layerCounts: string;
+	roadsLoaded: boolean;
+	poisLoaded: boolean;
+	companiesLoaded: boolean;
+	broad: { id: string; label: Record<Locale, string> };
+	competitorTerm: CompetitorTerm;
+	cachePrefix: string;
+	cacheSuffix: string;
+	preparedRef: PreparedReference | null;
+};
+
 function prepareSite(
 	data: Data,
 	cells: WardCell[],
@@ -1778,23 +2574,32 @@ function prepareSite(
 	anchorIds: readonly string[],
 	excludeReason: string | undefined,
 	useCache: boolean,
+	ctx: ScoreBatchContext,
 ): PreparedSite {
-	const dataVersion = data.version ?? "live";
-	const roadsLoaded = Boolean(data.roads);
-	const poisLoaded = Boolean(data.pois);
-	const companiesLoaded = Boolean(data.companies);
-	const cacheKey = buildSiteCacheKey({
+	const {
 		dataVersion,
-		formulaVersion: SITE_FORMULA_VERSION,
-		target,
-		lon: pin.lon,
-		lat: pin.lat,
-		radiusKm,
+		layerCounts,
 		roadsLoaded,
-		excludeAnchorIds: anchorIds,
-		demandMode,
-	});
-	const internalCacheKey = `${cacheKey}|cnt=${layerCountsSignature(data)}`;
+		poisLoaded,
+		companiesLoaded,
+		broad,
+		competitorTerm,
+	} = ctx;
+	const cacheKey =
+		anchorIds.length === 0
+			? `${ctx.cachePrefix}|c=${pin.lon},${pin.lat}|${ctx.cacheSuffix}`
+			: buildSiteCacheKey({
+					dataVersion,
+					formulaVersion: SITE_FORMULA_VERSION,
+					target,
+					lon: pin.lon,
+					lat: pin.lat,
+					radiusKm,
+					roadsLoaded,
+					excludeAnchorIds: anchorIds,
+					demandMode,
+				});
+	const internalCacheKey = `${cacheKey}|cnt=${layerCounts}`;
 
 	if (useCache) {
 		const cached = preparedCache.get(data)?.get(internalCacheKey);
@@ -1813,9 +2618,6 @@ function prepareSite(
 		}
 		return entry;
 	};
-
-	const broad = targetBroadGroup(target);
-	const competitorTerm = targetCompetitorTerm(target);
 
 	const emptyAxisStates: Record<PillarKey, AxisState> = {
 		demand: companiesLoaded && data.wards ? "missing" : "unloaded",
@@ -2053,43 +2855,41 @@ function prepareSite(
 		});
 	}
 
-	const { samples } = referenceSamples(data, target, radiusKm, demandMode);
-	if (!ward || !samples.some((sample) => sample.ward === ward.code)) {
+	if (!ctx.preparedRef) {
+		const { samples } = referenceSamples(data, target, radiusKm, demandMode);
+		ctx.preparedRef = prepareReferenceSamples(samples);
+	}
+	const ref = ctx.preparedRef;
+	if (!ward || !ref.wardCodes.has(ward.code)) {
 		return store({
 			...base,
-			referenceSize: samples.length,
+			referenceSize: ref.size,
 			percentilesRaw: null,
 			baseReason: "sparse",
 		});
 	}
-	if (samples.length < minReferenceSamples) {
+	if (ref.size < minReferenceSamples) {
 		return store({
 			...base,
-			referenceSize: samples.length,
+			referenceSize: ref.size,
 			percentilesRaw: null,
 			baseReason: "sparse",
 		});
 	}
 
 	const percentilesRaw: Pillars = {
-		demand: midrankPercentile(
-			samples.map((sample) => sample.demand),
-			raw.demand,
-		),
+		demand: midrankPercentile(ref.demandValues, raw.demand),
 		// Fewer recorded competitors ranks higher (inverted competition axis).
 		competition: midrankPercentile(
-			samples.map((sample) => -sample.competition),
+			ref.negCompetitionValues,
 			-(raw.competition ?? 0),
 		),
-		access: midrankPercentile(
-			samples.map((sample) => sample.access),
-			raw.access ?? 0,
-		),
+		access: midrankPercentile(ref.accessValues, raw.access ?? 0),
 	};
 
 	return store({
 		...base,
-		referenceSize: samples.length,
+		referenceSize: ref.size,
 		percentilesRaw,
 		baseReason: null,
 	});
@@ -2256,6 +3056,20 @@ export function scoreSitesDetailed(
 	const demandMode = options.demandMode ?? defaultDemandMode(target);
 	const useCache = options.useCache !== false;
 	const cells = wardCells(data.wards);
+	const dataVersion = data.version ?? "live";
+	const roadsLoaded = Boolean(data.roads);
+	const ctx: ScoreBatchContext = {
+		dataVersion,
+		layerCounts: layerCountsSignature(data),
+		roadsLoaded,
+		poisLoaded: Boolean(data.pois),
+		companiesLoaded: Boolean(data.companies),
+		broad: targetBroadGroup(target),
+		competitorTerm: targetCompetitorTerm(target),
+		cachePrefix: `v=${dataVersion || "live"}|f=${SITE_FORMULA_VERSION}|t=${target}|m=${demandMode}`,
+		cacheSuffix: `r=${radiusKm}|roads=${roadsLoaded ? 1 : 0}|excl=`,
+		preparedRef: null,
+	};
 
 	return pins.map((pin, index) => {
 		const anchorIds: string[] = [];
@@ -2275,6 +3089,7 @@ export function scoreSitesDetailed(
 			anchorIds,
 			options.excludeReason,
 			useCache,
+			ctx,
 		);
 		return finalizeSiteResult(
 			prepared,

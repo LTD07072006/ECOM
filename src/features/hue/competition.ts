@@ -414,6 +414,8 @@ export const majorRoadKinds: readonly string[] = [
 	"secondary_link",
 ];
 
+export const majorRoadKindSet: ReadonlySet<string> = new Set(majorRoadKinds);
+
 export type MajorRoad = {
 	id: string;
 	name: string;
@@ -434,7 +436,7 @@ export function majorRoadsWithin(
 	const point: [number, number] = [center.lon, center.lat];
 	const found: MajorRoad[] = [];
 	for (const feature of raw.roads?.features ?? []) {
-		if (!majorRoadKinds.includes(String(feature.properties?.kind ?? "").trim()))
+		if (!majorRoadKindSet.has(String(feature.properties?.kind ?? "").trim()))
 			continue;
 		const props = roadProperties(feature);
 		const distance = pointToRoadMetres(point, feature);
@@ -461,6 +463,141 @@ const EQUATOR_M = 111320;
 /** Published geometry is static, so its parsed rings are reused per array. */
 const parsedPositions = new WeakMap<object, Position[]>();
 const parsedGeometryPolygons = new WeakMap<GeoJSON.Geometry, Position[][][]>();
+const cityPolygonGeometries = new WeakMap<
+	GeoJSON.FeatureCollection,
+	GeoJSON.Geometry[]
+>();
+
+export type RingBandIndex = {
+	minX: number;
+	minY: number;
+	maxX: number;
+	maxY: number;
+	bandCount: number;
+	invBandHeight: number;
+	/** Non-horizontal edges packed as [x0, y0, x1, y1] (stride 4) in ring order. */
+	edges: Float64Array;
+	/** Edge indices (into `edges`, stride 4) intersecting each latitude band. */
+	bands: Int32Array[];
+};
+
+const RING_BAND_MIN_VERTICES = 32;
+const ringBandCache = new WeakMap<object, RingBandIndex>();
+
+/**
+ * Uniform latitude-band edge index for rings with `>= 32` vertices.
+ * Preserves the exact `(x0, y0) = ring[index]`, `(x1, y1) = ring[previous]`
+ * orientation and IEEE-754 crossing arithmetic of `ringContains`.
+ */
+export function getRingBandIndex(ring: Position[]): RingBandIndex | null {
+	const len = ring.length;
+	if (len < RING_BAND_MIN_VERTICES) return null;
+	const cached = ringBandCache.get(ring);
+	if (cached) return cached;
+
+	let minX = Number.POSITIVE_INFINITY;
+	let minY = Number.POSITIVE_INFINITY;
+	let maxX = Number.NEGATIVE_INFINITY;
+	let maxY = Number.NEGATIVE_INFINITY;
+	let edgeCount = 0;
+
+	for (let index = 0, previous = len - 1; index < len; previous = index++) {
+		const x0 = ring[index][0];
+		const y0 = ring[index][1];
+		const y1 = ring[previous][1];
+		if (x0 < minX) minX = x0;
+		if (x0 > maxX) maxX = x0;
+		if (y0 < minY) minY = y0;
+		if (y0 > maxY) maxY = y0;
+		if (y0 !== y1) edgeCount += 1;
+	}
+
+	const spanY = maxY - minY;
+	if (edgeCount === 0 || !(spanY > 0)) {
+		const empty: RingBandIndex = {
+			minX,
+			minY,
+			maxX,
+			maxY,
+			bandCount: 1,
+			invBandHeight: 0,
+			edges: new Float64Array(0),
+			bands: [new Int32Array(0)],
+		};
+		ringBandCache.set(ring, empty);
+		return empty;
+	}
+
+	const bandCount = Math.min(512, Math.max(16, Math.ceil(len / 8)));
+	const invBandHeight = bandCount / spanY;
+	const edges = new Float64Array(edgeCount * 4);
+	const bandCounts = new Int32Array(bandCount);
+
+	let e = 0;
+	for (let index = 0, previous = len - 1; index < len; previous = index++) {
+		const x0 = ring[index][0];
+		const y0 = ring[index][1];
+		const x1 = ring[previous][0];
+		const y1 = ring[previous][1];
+		if (y0 === y1) continue;
+		const base = e * 4;
+		edges[base] = x0;
+		edges[base + 1] = y0;
+		edges[base + 2] = x1;
+		edges[base + 3] = y1;
+		const lo = y0 < y1 ? y0 : y1;
+		const hi = y0 > y1 ? y0 : y1;
+		let b0 = Math.floor((lo - minY) * invBandHeight);
+		let b1 = Math.floor((hi - minY) * invBandHeight);
+		if (b0 < 0) b0 = 0;
+		else if (b0 >= bandCount) b0 = bandCount - 1;
+		if (b1 < 0) b1 = 0;
+		else if (b1 >= bandCount) b1 = bandCount - 1;
+		for (let b = b0; b <= b1; b += 1) bandCounts[b] += 1;
+		e += 1;
+	}
+
+	const bands: Int32Array[] = new Array(bandCount);
+	for (let b = 0; b < bandCount; b += 1) {
+		bands[b] = new Int32Array(bandCounts[b]);
+	}
+	const offsets = new Int32Array(bandCount);
+
+	for (let edgeIdx = 0; edgeIdx < edgeCount; edgeIdx += 1) {
+		const base = edgeIdx * 4;
+		const y0 = edges[base + 1];
+		const y1 = edges[base + 3];
+		const lo = y0 < y1 ? y0 : y1;
+		const hi = y0 > y1 ? y0 : y1;
+		let b0 = Math.floor((lo - minY) * invBandHeight);
+		let b1 = Math.floor((hi - minY) * invBandHeight);
+		if (b0 < 0) b0 = 0;
+		else if (b0 >= bandCount) b0 = bandCount - 1;
+		if (b1 < 0) b1 = 0;
+		else if (b1 >= bandCount) b1 = bandCount - 1;
+		for (let b = b0; b <= b1; b += 1) {
+			bands[b][offsets[b]] = edgeIdx;
+			offsets[b] += 1;
+		}
+	}
+
+	const index: RingBandIndex = {
+		minX,
+		minY,
+		maxX,
+		maxY,
+		bandCount,
+		invBandHeight,
+		edges,
+		bands,
+	};
+	ringBandCache.set(ring, index);
+	return index;
+}
+
+export function parsedRingOf(value: unknown): Position[] {
+	return positionsOf(value);
+}
 
 function positionsOf(value: unknown): Position[] {
 	if (!Array.isArray(value)) return [];
@@ -530,6 +667,40 @@ export function territoryRings(data: Data): Position[][] {
 
 /** Ray casting on one ring; points on an edge may fall either way. */
 export function ringContains(ring: Position[], point: Coordinates): boolean {
+	const bandIndex = getRingBandIndex(ring);
+	if (bandIndex) {
+		const lat = point.lat;
+		const lon = point.lon;
+		if (
+			lat < bandIndex.minY ||
+			lat >= bandIndex.maxY ||
+			lon < bandIndex.minX - 1e-12 ||
+			lon > bandIndex.maxX + 1e-12 ||
+			bandIndex.invBandHeight === 0
+		) {
+			return false;
+		}
+		let b = Math.floor((lat - bandIndex.minY) * bandIndex.invBandHeight);
+		if (b < 0) b = 0;
+		else if (b >= bandIndex.bandCount) b = bandIndex.bandCount - 1;
+		const band = bandIndex.bands[b];
+		const edges = bandIndex.edges;
+		let inside = false;
+		for (let i = 0; i < band.length; i += 1) {
+			const base = band[i] * 4;
+			const y0 = edges[base + 1];
+			const y1 = edges[base + 3];
+			if (y0 > lat !== y1 > lat) {
+				const x0 = edges[base];
+				const x1 = edges[base + 2];
+				if (lon < ((x1 - x0) * (lat - y0)) / (y1 - y0) + x0) {
+					inside = !inside;
+				}
+			}
+		}
+		return inside;
+	}
+
 	let inside = false;
 	for (let index = 0, previous = ring.length - 1; index < ring.length; ) {
 		const [x, y] = ring[index];
@@ -575,13 +746,27 @@ export function insideTerritory(
 	data: Data,
 	point: Coordinates,
 ): boolean | null {
-	const polygons = (data.city?.features ?? []).filter(
-		(feature) =>
-			feature.geometry?.type === "Polygon" ||
-			feature.geometry?.type === "MultiPolygon",
-	);
-	if (!polygons.length) return null;
-	return polygons.some((feature) => geometryContains(feature.geometry, point));
+	const city = data.city;
+	if (!city) return null;
+	let geometries = cityPolygonGeometries.get(city);
+	if (!geometries) {
+		geometries = [];
+		for (const feature of city.features) {
+			const geometry = feature.geometry;
+			if (
+				geometry &&
+				(geometry.type === "Polygon" || geometry.type === "MultiPolygon")
+			) {
+				geometries.push(geometry);
+			}
+		}
+		cityPolygonGeometries.set(city, geometries);
+	}
+	if (!geometries.length) return null;
+	for (let i = 0; i < geometries.length; i += 1) {
+		if (geometryContains(geometries[i], point)) return true;
+	}
+	return false;
 }
 
 /** Local equirectangular metres from a point to one segment. */

@@ -1,7 +1,7 @@
 "use client";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocale } from "@/lib/i18n/provider";
 import {
 	datasetPaths,
@@ -54,6 +54,8 @@ export function Study({
 	const [data, setData] = useState<Data>({ version });
 	const [errors, setErrors] = useState<Dataset[]>([]);
 	const [scope, setScope] = useState<StudyScope>();
+	const scopeRef = useRef<StudyScope | undefined>(undefined);
+	scopeRef.current = scope;
 	const [roadVersion, setRoadVersion] = useState<string | null>(null);
 	const roads = roadVersion === version;
 	const [attempts, retry] = useState<Partial<Record<Dataset, number>>>({});
@@ -79,7 +81,19 @@ export function Study({
 	}, [errors, version]);
 	const update = useCallback((patch: Partial<StudyScope>) => {
 		if (patch.centers) includeCenters(false);
-		setScope((prev) => (prev ? { ...prev, ...patch } : prev));
+		if (scopeRef.current && typeof window !== "undefined") {
+			const next = { ...scopeRef.current, ...patch };
+			scopeRef.current = next;
+			storeStudyScope(() => window.sessionStorage, next);
+		}
+		setScope((prev) => {
+			if (!prev) return prev;
+			const next = { ...prev, ...patch };
+			if (typeof window !== "undefined") {
+				storeStudyScope(() => window.sessionStorage, next);
+			}
+			return next;
+		});
 	}, []);
 	useEffect(() => {
 		let active = true;

@@ -33,6 +33,7 @@
 	justify-content: flex-end;
 	align-items: center;
 	gap: 0.5rem;
+	max-inline-size: 100%;
 }
 
 .hue-customers-intro-actions > span {
@@ -41,6 +42,16 @@
 	border-radius: var(--radius-control, 6px);
 	background: var(--lane-card);
 	font-size: 0.8rem;
+}
+
+.hue-customers-intro-actions > .hue-customers-scope-badge {
+	border-color: var(--accent-teal-deep);
+	background: var(--lane-teal-tint);
+	color: var(--accent-teal-deep);
+	font-weight: 650;
+	line-height: 1.3;
+	max-inline-size: 100%;
+	overflow-wrap: anywhere;
 }
 
 .hue-customers-intro-actions > a {
@@ -82,6 +93,20 @@
 	color: var(--lane-ink-2);
 	font-size: 0.85rem;
 	line-height: 1.45;
+}
+
+.hue-customers-empty-map .hue-customers-empty-ward {
+	margin: 0.45rem 0 0.35rem;
+	padding: 0.35rem 0.55rem;
+	border: 1px solid var(--accent-teal-deep);
+	border-radius: var(--radius-control, 6px);
+	background: var(--lane-teal-tint);
+	color: var(--accent-teal-deep);
+	font-size: 0.82rem;
+	font-weight: 650;
+	line-height: 1.35;
+	max-inline-size: 100%;
+	overflow-wrap: anywhere;
 }
 
 .hue-customers-empty-map > button {

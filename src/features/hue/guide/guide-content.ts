@@ -448,12 +448,12 @@ export const guideSections: readonly GuideSection[] = [
 							"Pick map scope and the shortlist of 2–3 places",
 						],
 						text: [
-							"“Phạm vi bản đồ (x/3 địa bàn)” quyết định đơn vị nào được tô màu và đọc số: bấm tên trên bảng hoặc trên bản đồ để thêm, bấm “Bỏ chọn cả phạm vi” để xóa. “Danh sách chọn 2–3 nơi” là quyết định riêng, tối đa ba nơi: bấm “Chọn” ở cột bảng, viết “Lý do chọn …” vào ô lý do. Danh sách này được giữ trong trình duyệt tại khóa hue.atlas.shortlist.v1 để mở lại vẫn còn.",
-							"“Map scope (x/3 units)” decides which units are coloured and read: click names in the table or map to add, “Clear the map scope” to remove. “Shortlist of 2–3 places” is a separate decision, up to three places: click “Pick” in the table and write the “Reason for choosing …” field. The list stays in this browser under hue.atlas.shortlist.v1 so reopening keeps it.",
+							"“Phạm vi bản đồ (x/3 địa bàn)” quyết định đơn vị nào được tô màu và mang sang tab Khách hàng / Mặt bằng: bấm tên trên bảng hoặc trên bản đồ để thêm, bấm “Bỏ chọn cả phạm vi” để xóa. “Danh sách rút gọn 2–3 nơi” là quyết định riêng, tối đa ba nơi: bấm “+ Rút gọn” ở cột Rút gọn, viết “Lý do chọn …” vào ô lý do. Danh sách này được giữ trong trình duyệt tại khóa hue.atlas.shortlist.v1 để mở lại vẫn còn.",
+							"“Map scope (x/3 units)” decides which units are coloured and carried to Customers / Sites: click names in the table or map to add, “Clear the map scope” to remove. “Shortlist of 2–3 places” is a separate decision, up to three places: click “+ Shortlist” in the Shortlist column and write the “Reason for choosing …” field. The list stays in this browser under hue.atlas.shortlist.v1 so reopening keeps it.",
 						],
 						controls: [
 							["Phạm vi bản đồ", "Map scope"],
-							["Chọn", "Pick"],
+							["+ Rút gọn", "+ Shortlist"],
 							["Lý do chọn …", "Reason for choosing …"],
 							["Bỏ chọn cả phạm vi", "Clear the map scope"],
 						] as const,

@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { hueModeCamera } from "../hue-basemap";
 import {
@@ -20,6 +19,7 @@ import {
 	applyExclusions,
 	atlasBanks,
 	atlasBankValue,
+	atlasBucketRange,
 	atlasCellStatus,
 	atlasExcludedColor,
 	atlasFigure,
@@ -47,13 +47,14 @@ import {
 	shortlistReason,
 	shortlistRemove,
 	shortlistStorageKey,
+	visibleAtlasBuckets,
 } from "./atlas-data";
 import "./atlas.css";
 import { populationProvenance } from "../legal-subset";
 import { boundsCenter, placeDetail } from "./point-readout";
 import { StudyMap } from "./StudyMap";
 import { StudyPointReadout } from "./StudyPointReadout";
-import type { StudyProps } from "./study";
+import { atlasCustomersHref, type StudyProps } from "./study";
 
 const COPY = {
 	vi: {
@@ -118,7 +119,8 @@ const COPY = {
 		scopeHeading: (count: number, limit: number) =>
 			`Phạm vi bản đồ (${count}/${limit} địa bàn)`,
 		scopeNote:
-			"Phạm vi bản đồ quyết định địa bàn nào được tô màu và đọc số. Danh sách 2–3 nơi bên dưới là danh sách quyết định, có lý do, tách khỏi phạm vi này.",
+			"Phạm vi bản đồ (lưu trong thẻ này) quyết định địa bàn tô nổi trên bản đồ và mang sang tab Khách hàng / Mặt bằng. Danh sách rút gọn 2–3 nơi bên dưới tách riêng để ghi lý do và so sánh ngay trên trang Địa bàn.",
+		scopeBadge: "Phạm vi",
 		scopeEmpty: "Chưa chọn địa bàn nào. Bấm một phường, xã trên bản đồ.",
 		scopeFull:
 			"Đã đủ ba địa bàn trong phạm vi — bỏ bớt một địa bàn trước khi thêm.",
@@ -135,7 +137,7 @@ const COPY = {
 			`Điều kiện loại trừ đang loại ${codes} khỏi nhóm bờ, nên tổng dưới đây là số của cả bờ chứ không phải phần còn lại.`,
 		wardHeading: "Bảng đơn vị",
 		wardHint:
-			"Bấm tên để định vị trên bản đồ và đưa đơn vị vào phạm vi đang chọn. Cột chỉ tiêu theo đúng chỉ tiêu đang tô màu.",
+			"Bấm tên ở cột Đơn vị để định vị trên bản đồ và đưa vào Phạm vi bản đồ (tối đa 3 địa bàn). Dùng cột Rút gọn ở cuối hàng để đưa vào danh sách rút gọn có lý do bên dưới.",
 		viewingWards: (count: number) => `Đang xem ${count} địa bàn`,
 		columnName: "Đơn vị",
 		columnBank: "Bờ",
@@ -146,19 +148,22 @@ const COPY = {
 		columnCoverage: "Độ phủ nhóm POI",
 		columnGaps: "Nhóm còn thiếu",
 		columnSector: "Nhóm trội",
-		columnAdd: "Chọn",
-		columnPicked: "Đã chọn",
-		addLabel: (name: string) => `Thêm ${name} vào danh sách chọn có lý do`,
-		shortlistHeading: "Danh sách chọn 2–3 nơi",
+		columnAdd: "Rút gọn",
+		columnAddAction: "+ Rút gọn",
+		columnPicked: "Trong DS",
+		addLabel: (name: string) => `Thêm ${name} vào danh sách rút gọn có lý do`,
+		shortlistHeading: "Danh sách rút gọn 2–3 nơi",
 		shortlistHint:
-			"Thêm tối đa ba nơi và ghi lý do cho từng nơi. Danh sách được giữ trong trình duyệt này để mở lại vẫn còn.",
+			"Thêm tối đa ba nơi và ghi lý do để so sánh song song ngay trên trang Địa bàn (lưu trong trình duyệt này). Tách biệt với Phạm vi bản đồ; có thể áp dụng sang phạm vi bản đồ bằng nút bên dưới.",
 		shortlistCount: (count: number) =>
-			`${count}/${shortlistMax} nơi đã chọn, cần ít nhất ${shortlistMin}`,
-		shortlistEmpty: "Chưa chọn nơi nào. Dùng cột Chọn ở bảng đơn vị để thêm.",
+			`${count}/${shortlistMax} nơi trong danh sách rút gọn, cần ít nhất ${shortlistMin}`,
+		shortlistEmpty:
+			"Chưa có nơi nào trong danh sách rút gọn. Dùng cột Rút gọn ở bảng đơn vị để thêm.",
 		shortlistFull: "Đã đủ ba nơi — bỏ bớt một nơi trước khi thêm.",
+		applyShortlistToScope: "Đưa danh sách rút gọn vào phạm vi bản đồ",
 		reasonLabel: (name: string) => `Lý do chọn ${name}`,
 		reasonPlaceholder: "Vì sao chọn nơi này? Ghi bằng chứng đã xem.",
-		removeShortlistLabel: (name: string) => `Bỏ ${name} khỏi danh sách chọn`,
+		removeShortlistLabel: (name: string) => `Bỏ ${name} khỏi danh sách rút gọn`,
 		shortlistReadyNote:
 			"Đã đủ điều kiện so sánh: từ hai nơi và mọi lý do đã ghi.",
 		shortlistNotReadyNote:
@@ -183,6 +188,7 @@ const COPY = {
 		layersMissing:
 			"Chưa tải được lớp ranh giới phường, xã nên chưa dựng được Atlas.",
 		noFigure: "Chưa có số liệu",
+		legendEmpty: "Không có đơn vị đang giữ nào có số liệu cho chỉ tiêu này.",
 	},
 	en: {
 		mapLabel: "Map of Huế's 40 administrative units",
@@ -246,7 +252,8 @@ const COPY = {
 		scopeHeading: (count: number, limit: number) =>
 			`Map scope (${count}/${limit} units)`,
 		scopeNote:
-			"The map scope decides which units are coloured and read. The list of 2–3 places below is the decision shortlist, with a reason each, and is separate from this scope.",
+			"Map scope (saved in this tab) sets the highlighted wards on the map and carries over to Customers / Sites. The shortlist of 2–3 places below is separate: it stores reasons and compares inline on this Atlas page.",
+		scopeBadge: "Scope",
 		scopeEmpty: "No unit selected yet. Click a ward or commune on the map.",
 		scopeFull:
 			"Three units already in scope — remove one before adding another.",
@@ -263,7 +270,7 @@ const COPY = {
 			`The exclusion conditions drop ${codes} from the bank group, so the totals below describe the whole bank, not what is left.`,
 		wardHeading: "Units",
 		wardHint:
-			"Click a name to locate it on the map and add it to the active scope. The metric column follows the fill metric.",
+			"Click a name in the Unit column to locate it on the map and add it to the Map scope (up to 3 units). Use the Shortlist column on the right to add it to the reasoned shortlist below.",
 		viewingWards: (count: number) =>
 			`Viewing ${count} ${count === 1 ? "ward" : "wards"}`,
 		columnName: "Unit",
@@ -275,17 +282,19 @@ const COPY = {
 		columnCoverage: "POI group coverage",
 		columnGaps: "Missing groups",
 		columnSector: "Leading group",
-		columnAdd: "Pick",
-		columnPicked: "Picked",
+		columnAdd: "Shortlist",
+		columnAddAction: "+ Shortlist",
+		columnPicked: "Shortlisted",
 		addLabel: (name: string) => `Add ${name} to the shortlist of reasons`,
 		shortlistHeading: "Shortlist of 2–3 places",
 		shortlistHint:
-			"Add up to three places and write a reason for each. The list is kept in this browser, so reopening the page keeps it.",
+			"Add up to three places with written reasons to compare side by side on this Atlas page (saved in this browser). Separate from Map scope; use the button below to apply it to Map scope.",
 		shortlistCount: (count: number) =>
-			`${count}/${shortlistMax} picked, ${shortlistMin} needed at least`,
+			`${count}/${shortlistMax} shortlisted, ${shortlistMin} needed at least`,
 		shortlistEmpty:
-			"Nothing picked yet. Use the Pick column in the units table.",
+			"No shortlisted place yet. Use the Shortlist column in the units table.",
 		shortlistFull: "Three places already — remove one before adding another.",
+		applyShortlistToScope: "Apply shortlist to map scope",
 		reasonLabel: (name: string) => `Reason for choosing ${name}`,
 		reasonPlaceholder: "Why this place? Note the evidence you checked.",
 		removeShortlistLabel: (name: string) => `Remove ${name} from the shortlist`,
@@ -314,6 +323,7 @@ const COPY = {
 		layersMissing:
 			"The ward boundary layer did not load, so the Atlas cannot be drawn.",
 		noFigure: "No figure yet",
+		legendEmpty: "No kept unit has a figure for this metric.",
 	},
 } as const;
 
@@ -426,15 +436,20 @@ export function Atlas({
 	const [rules, setRules] = useState<AtlasExclusions>(noExclusions);
 	const [picked, setPicked] = useState<string | null>(null);
 	useEffect(() => {
-		if (!reportNextAction || !picked) return;
-		const query = new URLSearchParams({
-			ward: picked,
-			radius: String(scope.radiusKm),
+		if (!reportNextAction) return;
+		const href = atlasCustomersHref({
+			wards: scope.wards,
 			industry: scope.industry,
+			radiusKm: scope.radiusKm,
 		});
-		reportNextAction({ href: "/hue/customers?" + query });
+		reportNextAction(href ? { href } : null);
 		return () => reportNextAction(null);
-	}, [picked, reportNextAction, scope.industry, scope.radiusKm]);
+	}, [reportNextAction, scope.wards, scope.industry, scope.radiusKm]);
+	useEffect(() => {
+		if (picked && !scope.wards.includes(picked)) {
+			setPicked(null);
+		}
+	}, [picked, scope.wards]);
 	const yearbook = atlasNumber(populationProvenance.yearbook.people, 0, locale);
 	const [limitHit, setLimitHit] = useState(false);
 	const [shortlist, setShortlist] = useState<ShortlistEntry[]>([]);
@@ -612,7 +627,9 @@ export function Atlas({
 
 	const toggleScope = (code: string) => {
 		if (scope.wards.includes(code)) {
-			update({ wards: scope.wards.filter((entry) => entry !== code) });
+			const remaining = scope.wards.filter((entry) => entry !== code);
+			update({ wards: remaining });
+			if (picked === code) setPicked(remaining.at(-1) ?? null);
 			setLimitHit(false);
 			return;
 		}
@@ -628,6 +645,10 @@ export function Atlas({
 		if (!next || next.dataset !== "wards") return;
 		const code = wardCode(next.feature);
 		if (!code) return;
+		if (scope.wards.includes(code)) {
+			toggleScope(code);
+			return;
+		}
 		setPicked(code);
 		toggleScope(code);
 	};
@@ -758,6 +779,13 @@ export function Atlas({
 		entry,
 		row: byCode.get(entry.code) ?? null,
 	}));
+	const populatedBuckets = visibleAtlasBuckets(classification.buckets);
+	const shortlistCodes = shortlist
+		.map((entry) => entry.code)
+		.slice(0, scopeLimit);
+	const shortlistMatchesScope =
+		shortlistCodes.length === scope.wards.length &&
+		shortlistCodes.every((code, index) => scope.wards[index] === code);
 
 	return (
 		<div className="hue-atlas">
@@ -900,11 +928,15 @@ export function Atlas({
 							</details>
 						) : null}
 						{shortlist.length >= shortlistMin ? (
-							<Link className="hue-atlas-compare-link" href="/hue/compare">
-								{locale === "vi"
-									? `So sánh (${shortlist.length}) →`
-									: `Compare (${shortlist.length}) →`}
-							</Link>
+							<a className="hue-atlas-compare-link" href="#hue-atlas-shortlist">
+								{ready
+									? locale === "vi"
+										? `So sánh danh sách rút gọn (${shortlist.length}) ↓`
+										: `Compare shortlist (${shortlist.length}) ↓`
+									: locale === "vi"
+										? `Ghi lý do danh sách rút gọn (${shortlist.length}) ↓`
+										: `Write shortlist reasons (${shortlist.length}) ↓`}
+							</a>
 						) : null}
 					</section>
 
@@ -923,57 +955,61 @@ export function Atlas({
 								</li>
 							))}
 						</ul>
-					) : (
+					) : populatedBuckets.length > 0 ? (
 						<ul className="hue-atlas-legend">
-							{classification.buckets.map((bucket) => (
+							{populatedBuckets.map((bucket) => (
 								<li key={bucket.index}>
 									<span
 										className="hue-atlas-swatch"
 										style={{ background: bucket.color }}
 									/>
-									<span>
-										{bucket.from === null
-											? "—"
-											: `${atlasNumber(bucket.from, active.decimals, locale)}–${atlasNumber(bucket.to, active.decimals, locale)}`}
-									</span>
+									<span>{atlasBucketRange(bucket, active, locale)}</span>
 									<span className="hue-atlas-count">{bucket.count}</span>
 								</li>
 							))}
 						</ul>
+					) : (
+						<p className="hue-hint">{copy.legendEmpty}</p>
 					)}
 
-					<ul className="hue-atlas-legend">
-						<li>
-							<span
-								className="hue-atlas-swatch"
-								style={{ background: wardMissingColor }}
-							/>
-							<span>{copy.noFigure}</span>
-							<span className="hue-atlas-count">{missingCodes.size}</span>
-						</li>
-						{classification.notRecorded.length ? (
-							<li>
-								<span
-									className="hue-atlas-swatch"
-									style={{ background: wardMissingColor }}
-								/>
-								<span>{copy.notRecorded}</span>
-								<span className="hue-atlas-count">
-									{classification.notRecorded.length}
-								</span>
-							</li>
-						) : null}
-						{excluded.length ? (
-							<li>
-								<span
-									className="hue-atlas-swatch"
-									style={{ background: atlasExcludedColor }}
-								/>
-								<span>{copy.excludedBadge}</span>
-								<span className="hue-atlas-count">{excluded.length}</span>
-							</li>
-						) : null}
-					</ul>
+					{missingCodes.size > 0 ||
+					classification.notRecorded.length > 0 ||
+					excluded.length > 0 ? (
+						<ul className="hue-atlas-legend">
+							{missingCodes.size > 0 ? (
+								<li>
+									<span
+										className="hue-atlas-swatch"
+										style={{ background: wardMissingColor }}
+									/>
+									<span>{copy.noFigure}</span>
+									<span className="hue-atlas-count">{missingCodes.size}</span>
+								</li>
+							) : null}
+							{classification.notRecorded.length ? (
+								<li>
+									<span
+										className="hue-atlas-swatch"
+										style={{ background: wardMissingColor }}
+									/>
+									<span>{copy.notRecorded}</span>
+									<span className="hue-atlas-count">
+										{classification.notRecorded.length}
+									</span>
+								</li>
+							) : null}
+							{excluded.length ? (
+								<li>
+									<span
+										className="hue-atlas-swatch"
+										style={{ background: atlasExcludedColor }}
+									/>
+									<span>{copy.excludedBadge}</span>
+									<span className="hue-atlas-count">{excluded.length}</span>
+								</li>
+							) : null}
+						</ul>
+					) : null}
 
 					<details className="hue-atlas-fold">
 						<summary>{copy.metricDetailLabel}</summary>
@@ -1217,7 +1253,11 @@ export function Atlas({
 					<button
 						type="button"
 						disabled={!scope.wards.length}
-						onClick={() => update({ wards: [] })}
+						onClick={() => {
+							update({ wards: [] });
+							setPicked(null);
+							setLimitHit(false);
+						}}
 					>
 						{copy.clearScope}
 					</button>
@@ -1320,17 +1360,26 @@ export function Atlas({
 						<tbody>
 							{ranked.map(({ row, value, rank }) => {
 								const gap = row.gaps === null ? null : row.gaps.length;
+								const inScope = scope.wards.includes(row.code);
 								return (
-									<tr key={row.code}>
+									<tr
+										key={row.code}
+										data-in-scope={inScope ? "true" : undefined}
+									>
 										<th scope="row">
 											<button
 												type="button"
 												data-ward={row.code}
-												aria-pressed={scope.wards.includes(row.code)}
+												aria-pressed={inScope}
 												onClick={() => selectWard(row.code)}
 											>
 												{row.name}
 											</button>
+											{inScope ? (
+												<span className="hue-atlas-scope-pill">
+													{copy.scopeBadge}
+												</span>
+											) : null}
 										</th>
 										<td>
 											{row.bank === "north"
@@ -1383,7 +1432,7 @@ export function Atlas({
 															)
 														}
 													>
-														{picked ? copy.columnPicked : copy.columnAdd}
+														{picked ? copy.columnPicked : copy.columnAddAction}
 													</button>
 												);
 											})()}
@@ -1451,6 +1500,21 @@ export function Atlas({
 				)}
 				{shortlist.length >= shortlistMax ? (
 					<p className="hue-hint">{copy.shortlistFull}</p>
+				) : null}
+				{shortlist.length > 0 ? (
+					<div className="study-actions">
+						<button
+							type="button"
+							disabled={shortlistMatchesScope}
+							onClick={() => {
+								update({ wards: shortlistCodes });
+								setPicked(shortlistCodes[0] ?? null);
+								setLimitHit(false);
+							}}
+						>
+							{copy.applyShortlistToScope}
+						</button>
+					</div>
 				) : null}
 
 				{ready ? (

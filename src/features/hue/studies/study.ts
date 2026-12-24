@@ -163,12 +163,36 @@ export function fieldworkReturnHref(scope: StudyScope, inbound: string | null) {
 	return `/hue/compare?${params.toString()}`;
 }
 
+/**
+ * Builds the Atlas → Customers handoff URL from the active map scope (up to 3
+ * wards), radius and industry without leaking private centre coordinates.
+ * Returns null when no ward is selected so callers fall back to `/hue/customers`.
+ */
+export function atlasCustomersHref(
+	scope: Pick<StudyScope, "wards" | "industry" | "radiusKm">,
+): string | null {
+	const wards = [
+		...new Set(scope.wards.map((ward) => ward.trim()).filter(Boolean)),
+	].slice(0, 3);
+	if (!wards.length) return null;
+	const params = new URLSearchParams({
+		from: "atlas",
+		ward: wards.join(","),
+		radius: String(scope.radiusKm),
+		industry: scope.industry,
+	});
+	return `/hue/customers?${params.toString()}`;
+}
+
 export function studyScope(
 	query: string,
 	stored: unknown = null,
 	data?: Data,
 ): StudyScope {
 	const { state } = decodeShareState(query);
+	const params = new URLSearchParams(
+		query.startsWith("?") ? query.slice(1) : query,
+	);
 	const saved =
 		stored && typeof stored === "object" ? (stored as Partial<StudyScope>) : {};
 	const explicit = !!(
@@ -179,6 +203,10 @@ export function studyScope(
 		state.radiusKm ||
 		state.industryKind
 	);
+	const fromAtlas =
+		params.get("from") === "atlas" &&
+		!state.selection &&
+		state.surveyCenters.length === 0;
 	const selected = state.selection;
 	const place =
 		selected &&
@@ -201,7 +229,9 @@ export function studyScope(
 	const centers = explicit
 		? center
 			? [center]
-			: state.surveyCenters
+			: fromAtlas
+				? saved.centers
+				: state.surveyCenters
 		: saved.centers;
 	const industry = explicit ? state.industryKind : saved.industry;
 	const radius = explicit ? state.radiusKm : saved.radiusKm;
