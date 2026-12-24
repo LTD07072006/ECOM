@@ -141,7 +141,7 @@ const copy = {
 		method: [
 			[
 				"Nhu cầu",
-				"Mật độ dân số địa bàn tâm × diện tích hình tròn, cộng điểm kinh doanh trong vòng. Mẫu nay gồm 951 cơ sở Overture bên cạnh 17 điểm công ty OSM; loại 2 điểm cần duyệt. Đã lọc điểm nghi trùng OSM theo tên trong 50 m, vẫn có thể sót. Cột proxy chỉ là phần mật độ × diện tích.",
+				"Mật độ dân số địa bàn tâm × diện tích hình tròn, cộng điểm kinh doanh trong vòng. Mẫu nay gồm 862 cơ sở Overture bên cạnh 17 điểm công ty OSM; loại 2 điểm cần duyệt. Đã lọc điểm nghi trùng OSM theo tên trong 50 m, vẫn có thể sót. Cột proxy chỉ là phần mật độ × diện tích.",
 			],
 			[
 				"Cạnh tranh",
@@ -267,7 +267,7 @@ const copy = {
 		method: [
 			[
 				"Demand",
-				"Centre-ward population density × circle area, plus business sites in the circle. The 17 OSM company points are now supplemented by 951 Overture establishments; two review sites are excluded. Name matching within 50 m removes likely OSM duplicates but may miss some. The proxy column is the density × area part alone.",
+				"Centre-ward population density × circle area, plus business sites in the circle. The 17 OSM company points are now supplemented by 862 Overture establishments; two review sites are excluded. Name matching within 50 m removes likely OSM duplicates but may miss some. The proxy column is the density × area part alone.",
 			],
 			[
 				"Competition",

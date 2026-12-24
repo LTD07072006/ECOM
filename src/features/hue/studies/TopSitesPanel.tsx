@@ -101,7 +101,7 @@ const copy = {
 		runFailed: "Lần tìm bị lỗi. Thử lại.",
 		stale: "Đầu vào đã đổi; kết quả cũ không còn hiệu lực.",
 		openPdf: "Tải PDF từ kết quả này",
-		bias: "Ứng viên là POI có tên đã công bố, không phải mặt bằng đang cho thuê; tập này nghiêng về nơi có nhiều POI.",
+		bias: "Ứng viên là POI thương mại/dịch vụ có tên đã công bố (loại trừ cơ sở tôn giáo, giáo dục, công quyền và hạ tầng), không phải mặt bằng đang cho thuê; tập này nghiêng về nơi có nhiều POI.",
 	},
 	en: {
 		open: "Find Top 5",
@@ -176,7 +176,7 @@ const copy = {
 		runFailed: "The search failed. Try again.",
 		stale: "Inputs changed; the old result no longer applies.",
 		openPdf: "Download PDF from these results",
-		bias: "Candidates are published named POIs, not properties for rent; the set leans toward places with many POIs.",
+		bias: "Candidates are published named commercial/service POIs (excluding religious, educational, civic, and infrastructure landmarks), not vacant rentals; the set leans toward places with many POIs.",
 	},
 } as const;
 

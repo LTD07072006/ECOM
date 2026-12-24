@@ -417,7 +417,7 @@ describe("the published Huế file", () => {
 		expect(byKey(figures, "units").value).toBe(40);
 		expect(byKey(figures, "roads").value).toBe(30_444);
 		expect(byKey(figures, "pois").value).toBe(2_935);
-		expect(byKey(figures, "companies").value).toBe(968);
+		expect(byKey(figures, "companies").value).toBe(879);
 		expect(byKey(figures, "companies").excluded).toBe(2);
 	});
 
@@ -429,7 +429,7 @@ describe("the published Huế file", () => {
 		expect(byKey(figures, "area").value).toBe(10.38);
 		expect(byKey(figures, "density").value).toBeCloseTo(12_548, 0);
 		expect(byKey(figures, "pois").value).toBe(488);
-		expect(byKey(figures, "companies").value).toBe(152);
+		expect(byKey(figures, "companies").value).toBe(141);
 		expect(byKey(figures, "roads").value).toBe(1_968);
 
 		// Reset, i.e. no selection and no filter, is the whole city again.
@@ -445,7 +445,7 @@ describe("the statistics row", () => {
 		const companies = real.companies?.features.filter(
 			(f) => f.properties?.sample,
 		);
-		expect(companies).toHaveLength(968);
+		expect(companies).toHaveLength(879);
 		const html = renderStats("vi", {
 			data: { ...real, companies: collection(companies ?? []) },
 		});
@@ -458,7 +458,7 @@ describe("the statistics row", () => {
 		expect(html).toContain("1.432.986");
 		expect(html).toContain("30.444");
 		expect(html).toContain("2.935");
-		expect(html).toContain("968");
+		expect(html).toContain("879");
 		expect(html).toContain("Không tính 2 điểm đang rà soát");
 		expect(html).toContain("Trong khung nhìn: chưa có bản đồ");
 		expect(html).toContain("không quy đổi dân số");
@@ -501,7 +501,7 @@ describe("the statistics row", () => {
 		expect(vi).toContain("10,38");
 		expect(vi).toContain("12.548");
 		expect(vi).toContain("488");
-		expect(vi).toContain("152");
+		expect(vi).toContain("141");
 		expect(vi).toContain("Về toàn thành phố");
 
 		const en = renderStats("en", { selection });
@@ -510,7 +510,7 @@ describe("the statistics row", () => {
 		expect(en).toContain("130,247");
 		expect(en).toContain("10.38");
 		expect(en).toContain("12,548");
-		expect(en).toContain("152");
+		expect(en).toContain("141");
 		expect(en).toContain("Back to the whole city");
 	});
 

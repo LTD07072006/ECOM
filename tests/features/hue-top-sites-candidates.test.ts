@@ -12,8 +12,17 @@ import {
 } from "../../src/features/hue/competition";
 import type { Data } from "../../src/features/hue/model";
 import { coordinatesOf } from "../../src/features/hue/points";
-import { buildSiteCandidates } from "../../src/features/hue/site-candidates";
+import {
+	buildSiteCandidates,
+	isCommercialCandidateKind,
+	NON_COMMERCIAL_CANDIDATE_KINDS,
+	SITE_CANDIDATE_RULES,
+} from "../../src/features/hue/site-candidates";
 import { SITE_REFERENCE_VERSION } from "../../src/features/hue/site-index";
+import {
+	industryWeights,
+	scoreSitesDetailed,
+} from "../../src/features/hue/site-score";
 import { featureProperties } from "../../src/features/hue/workspace-data";
 
 const dir = join(import.meta.dir, "../../public/hue");
@@ -181,12 +190,13 @@ describe("hue top-site candidates", () => {
 		const data = realData();
 		const set = buildSiteCandidates(data, "");
 		expect(set.examined).toBe(2935);
-		expect(set.candidates.length).toBe(1746);
+		expect(set.candidates.length).toBe(1064);
 		expect(set.wardCode).toBe("");
 		expect(set.wardName).toBe("");
 		expect(set.rejected).toEqual({
 			"candidate:unnamed": 1185,
-			"candidate:duplicate-coordinate": 4,
+			"candidate:non-commercial": 684,
+			"candidate:duplicate-coordinate": 2,
 		});
 
 		const ids = new Set<string>();
@@ -321,5 +331,115 @@ describe("hue top-site candidates", () => {
 		);
 		expect(reversed.candidates).toEqual(west.candidates);
 		expect(reversed.rejected).toEqual(west.rejected);
+	});
+
+	test("isCommercialCandidateKind excludes non-commercial landmarks and keeps commercial POIs", () => {
+		expect(SITE_CANDIDATE_RULES).toBe("hue-site-candidates.v2");
+		for (const kind of [
+			"place_of_worship",
+			"school",
+			"university",
+			"college",
+			"kindergarten",
+			"grave_yard",
+			"hospital",
+			"townhall",
+			"bridge",
+			"atm",
+			"toilets",
+			"park",
+		]) {
+			expect(NON_COMMERCIAL_CANDIDATE_KINDS.has(kind)).toBe(true);
+			expect(isCommercialCandidateKind(kind)).toBe(false);
+			expect(isCommercialCandidateKind(`  ${kind.toUpperCase()}  `)).toBe(
+				false,
+			);
+		}
+		for (const kind of [
+			"cafe",
+			"restaurant",
+			"fast_food",
+			"bakery",
+			"hotel",
+			"guest_house",
+			"hostel",
+			"pharmacy",
+			"convenience",
+			"supermarket",
+			"marketplace",
+			"bank",
+			"travel_agency",
+		]) {
+			expect(isCommercialCandidateKind(kind)).toBe(true);
+		}
+
+		const data = realData();
+		const set = buildSiteCandidates(data, "");
+		const ids = new Set(set.candidates.map((c) => c.id));
+		// Benchmark anchors Mốc A and Mốc B stay retained.
+		expect(ids.has("node/13764151602")).toBe(true); // Cà phê Chân Cầu
+		expect(ids.has("node/9852477504")).toBe(true); // Mọt
+		// Pagodas and schools previously seen in cafe Top 5 are excluded.
+		expect(
+			set.candidates.some((c) => c.name.toLowerCase().includes("khánh long")),
+		).toBe(false);
+		expect(
+			set.candidates.some((c) => c.name.toLowerCase().includes("phú mỹ 1")),
+		).toBe(false);
+		expect(
+			set.candidates.some((c) => c.name.toLowerCase().includes("mỹ thượng")),
+		).toBe(false);
+
+		const poiKindById = new Map<string, string>();
+		for (const f of data.pois?.features ?? []) {
+			const props = featureProperties(f);
+			poiKindById.set(props.id ?? "", props.kind ?? "");
+		}
+		for (const candidate of set.candidates) {
+			const kind = poiKindById.get(candidate.id) ?? "";
+			expect(isCommercialCandidateKind(kind)).toBe(true);
+		}
+	});
+
+	test("scoreSitesDetailed still reads full pois.geojson including non-commercial demand/context POIs", () => {
+		const data = realData();
+		const anchor = data.pois?.features.find(
+			(f) => featureProperties(f).id === "node/13764151602",
+		);
+		expect(anchor).toBeTruthy();
+		const coords = anchor ? coordinatesOf(anchor) : null;
+		expect(coords).not.toBeNull();
+		const pin = {
+			lon: coords?.lon ?? 0,
+			lat: coords?.lat ?? 0,
+			name: "Cà phê Chân Cầu",
+		};
+
+		const fullScore = scoreSitesDetailed(
+			data,
+			[pin],
+			"school",
+			1,
+			industryWeights.school,
+		)[0];
+		const commercialOnlyPois = (data.pois?.features ?? []).filter((f) =>
+			isCommercialCandidateKind(featureProperties(f).kind ?? ""),
+		);
+		const strippedData: Data = {
+			...data,
+			pois: fc(commercialOnlyPois),
+			version: "stripped-commercial-only",
+		};
+		const strippedScore = scoreSitesDetailed(
+			strippedData,
+			[pin],
+			"school",
+			1,
+			industryWeights.school,
+		)[0];
+
+		expect(fullScore.score).not.toBeNull();
+		expect(strippedScore.score).not.toBeNull();
+		expect(fullScore.score ?? 0).toBeGreaterThan(strippedScore.score ?? 0);
 	});
 });

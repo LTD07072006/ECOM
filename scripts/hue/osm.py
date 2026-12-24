@@ -69,6 +69,109 @@ COMMERCIAL_TOURISM = frozenset(
 )
 
 
+# Verified pre-2025 commune -> 2025 merged unit code (NQ 1675/NQ-UBTVQH15).
+# Used only to prefer the polygon-matching OSM company node when an address
+# still carries the pre-reorganisation commune name.
+HISTORICAL_WARD_ALIASES: dict[str, str] = {
+    "loc bon": "20131",  # Xã Lộc Bổn -> Xã Hưng Lộc
+}
+# Obvious conflicts between the supplied Overture/Meta category and the name.
+# Kept diacritic-aware so real businesses like "sửa chữa" (repair), "đèn" (lamp),
+# "Hoàng Thành" (car dealer) or "Bệnh Viện Máy Tính" (PC repair) are preserved.
+NON_BUSINESS_CONFLICT = re.compile(
+    r"(?:"
+    r"homestay|hostel|khách sạn|nhà nghỉ|resort|villa\b|motel|guest\s*house|guesthouse|bungalow|"
+    r"bảo tàng|museum|chùa\s+|pagoda|nhà thờ|church|cathedral|giáo xứ|"
+    r"nhà hàng|^quán\s+|cà phê|cafe|coffee|^chợ\s+|đặc sản|đậu hủ|bánh lọc|"
+    r"^cầu\s+|\bbridge\b|"
+    r"national\s+park|vườn quốc gia|^công viên\s+|"
+    r"^trường\s+(?:thpt|thcs|tiểu học|mầm non|mẫu giáo|chính trị|cao đẳng|đại học|trung cấp|nghề)|"
+    r"^truong\s+(?:thpt|thcs|tieu hoc|mam non|mau giao|chinh tri|cao dang|dai hoc|trung cap|nghe)|"
+    r"^bưu điện\s+|^ubnd\s+|^ủy ban\s+|^phòng hành chính\s+.*bệnh viện|"
+    r"^ga\s+(?:huế|lăng cô|hương thủy|phú bài|truồi|cầu hai|thừa lưu|an hòa)|"
+    r"^đảo\s+ngọc\s+"
+    r")",
+    re.I,
+)
+
+
+def address_matches_ward(
+    ward_code: str, address: str | None, units: dict[str, dict[str, Any]]
+) -> bool:
+    """True when an OSM address names the ward (or its merged pre-2025 commune)."""
+    if not ward_code or not address:
+        return False
+    norm_addr = norm(address)
+    unit = units.get(ward_code)
+    if unit:
+        key = unit_key(unit["name"])
+        if key and re.search(rf"(?:^|[,.\s]){re.escape(key)}(?:$|[,.\s])", norm_addr):
+            return True
+    for alias, code in HISTORICAL_WARD_ALIASES.items():
+        if code == ward_code and re.search(
+            rf"(?:^|[,.\s]){re.escape(alias)}(?:$|[,.\s])", norm_addr
+        ):
+            return True
+    return False
+
+
+def select_osm_company_reference(
+    nodes: list[dict[str, Any]], units: dict[str, dict[str, Any]]
+) -> dict[str, Any]:
+    """Pick the reference OSM company node: ward-matching address first, then lowest ID."""
+    return min(
+        nodes,
+        key=lambda node: (
+            0 if address_matches_ward(node.get("ward", ""), node.get("address"), units) else 1,
+            _node_num(node["id"]),
+        ),
+    )
+
+
+def deduplicate_and_filter_overture(
+    places: list[list[Any]],
+    osm_sites: list[tuple[float, float, str]] | None = None,
+) -> tuple[list[list[Any]], int, int, int]:
+    """Filter non-business Overture conflicts, OSM overlaps, and city-wide name duplicates.
+
+    Returns (kept_places, overlap_count, conflict_count, duplicate_count).
+    Deterministic order: highest confidence first, then ascending uid.
+    """
+    def name_key(label: str) -> str:
+        return re.sub("[^a-z0-9]", "", norm(label))
+
+    ordered = sorted(places, key=lambda row: (-float(row[6]), str(row[0])))
+    seen_names: set[str] = set()
+    kept: list[list[Any]] = []
+    overlap = conflicts = duplicates = 0
+    for row in ordered:
+        uid, lon, lat, name, kind, ward, confidence = row
+        key = name_key(name)
+        if osm_sites and any(
+            abs(x - lon) < 0.001
+            and abs(y - lat) < 0.001
+            and ((x - lon) * 106600) ** 2 + ((y - lat) * 111200) ** 2 <= 50**2
+            and (
+                key == other
+                or (len(other) > 4 and other in key)
+                or (len(key) > 4 and key in other)
+            )
+            for x, y, other in osm_sites
+        ):
+            overlap += 1
+            continue
+        if NON_BUSINESS_CONFLICT.search(name):
+            conflicts += 1
+            continue
+        norm_name = norm(name)
+        if norm_name in seen_names:
+            duplicates += 1
+            continue
+        seen_names.add(norm_name)
+        kept.append(row)
+    return kept, overlap, conflicts, duplicates
+
+
 def norm(value: str | None) -> str:
     """Lowercase, strip diacritics, collapse whitespace."""
     if not value:
@@ -359,7 +462,7 @@ def main() -> int:
     companies: list[dict[str, Any]] = []
     for nodes in company_nodes.values():
         nodes.sort(key=lambda node: _node_num(node["id"]))
-        reference = nodes[0]
+        reference = select_osm_company_reference(nodes, units)
         collocated = [node for node in nodes if node["coord"] == reference["coord"]]
         extras = [node for node in nodes if node["coord"] != reference["coord"]]
         address = next(
@@ -408,23 +511,11 @@ def main() -> int:
         (*item["geometry"]["coordinates"], name_key(item["properties"]["name"]))
         for item in [*pois, *companies] if item["properties"]["name"]
     ]
-    overlap = conflicts = 0
     places = read_json(ROOT / "data/hue/places.json")
-    for uid, lon, lat, name, kind, ward, confidence in places:
-        key = name_key(name)
-        if any(
-            abs(x - lon) < 0.001 and abs(y - lat) < 0.001
-            and ((x - lon) * 106600) ** 2 + ((y - lat) * 111200) ** 2 <= 50**2
-            and (key == other or (len(other) > 4 and other in key)
-                 or (len(key) > 4 and key in other))
-            for x, y, other in osm_sites
-        ):
-            overlap += 1
-            continue
-        # Obvious conflicts between the supplied category and the venue name.
-        if re.search(r"homestay|khách sạn|nhà nghỉ|resort|bảo tàng|chùa |nhà hàng|^quán |cà phê|cafe|coffee|^chợ |nhà thờ|đặc sản|đậu hủ|bánh lọc", name, re.I):
-            conflicts += 1
-            continue
+    kept_places, overlap, conflicts, duplicates = deduplicate_and_filter_overture(
+        places, osm_sites
+    )
+    for uid, lon, lat, name, kind, ward, confidence in kept_places:
         place_id = f"overture/{uid}"
         companies.append(feature(shapely.Point(lon, lat), {
             "id": place_id, "name": name, "kind": kind, "ward": ward,
@@ -433,7 +524,10 @@ def main() -> int:
             "sample": True, "verification": "unverified", "establishment": True,
         }))
 
-    print(f"Places: {len(places)} candidates, {overlap} possible duplicates, {conflicts} category conflicts")
+    print(
+        f"Places: {len(places)} candidates, {overlap} possible duplicates, "
+        f"{conflicts} category conflicts, {duplicates} city-wide name duplicates"
+    )
     for filename, data in (
         ("roads.geojson", collection(roads)),
         ("pois.geojson", collection(pois)),
@@ -457,7 +551,7 @@ def main() -> int:
         f"openingHours {with_opening_hours}, establishment {establishments}, "
         f"review {reviewed}) | "
         f"companies {len(companies)} ({sample} sample, "
-        f"{len(companies) - sample} review) from {len(company_ids)} OSM nodes and {len(places) - overlap - conflicts} Places"
+        f"{len(companies) - sample} review) from {len(company_ids)} OSM nodes and {len(kept_places)} Places"
     )
     return 0
 

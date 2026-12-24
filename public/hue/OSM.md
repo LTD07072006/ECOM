@@ -6,7 +6,7 @@ Ba tệp trong thư mục này: `roads.geojson`, `pois.geojson`, `companies.geoj
 
 ## Cơ sở kinh doanh bổ sung · 18/11/2026
 
-Lớp công ty nay có thêm **951 cơ sở** Overture Maps Foundation, nguồn meta và Overture, 27 nhóm dịch vụ, 35 địa bàn. Đây là các điểm có tên và ngành theo nguồn, không phải 951 doanh nghiệp đăng ký. Ngành có thể sai; chưa kiểm chứng địa chỉ, quy mô, hoạt động hay quan hệ chi nhánh. Dùng để sàng lọc học thuật. Không cộng với POI để đếm pháp nhân. Phần mô tả “Công ty” bên dưới chỉ nói về 19 điểm OSM ban đầu.
+Lớp công ty nay có thêm **862 cơ sở** Overture Maps Foundation, nguồn meta và Overture, 27 nhóm dịch vụ, 35 địa bàn. Đây là các điểm có tên và ngành theo nguồn, không phải 862 doanh nghiệp đăng ký. Ngành có thể sai; chưa kiểm chứng địa chỉ, quy mô, hoạt động hay quan hệ chi nhánh. Dùng để sàng lọc học thuật. Không cộng với POI để đếm pháp nhân. Phần mô tả “Công ty” bên dưới chỉ nói về 19 điểm OSM ban đầu.
 
 [Tệp nguồn Places](https://stac.overturemaps.org/2026-11-18.0/places/place/00013/00013.json) · [hướng dẫn](https://docs.overturemaps.org/guides/places/) · [CDLA-Permissive-2.0](CDLA-Permissive-2.0.txt). Phát hành cơ sở dữ liệu kết hợp theo ODbL 1.0, kèm nguyên văn CDLA cho phần Places. Bản trích độc lập [places.json](../../data/hue/places.json) theo CDLA: ID, kinh độ, vĩ độ, tên, nhóm, mã địa bàn OCHA, confidence. Tải tệp Parquet ở assets.aws.href rồi chạy `uv run --with duckdb==2.0.1 --with shapely==2.2.0 python scripts/hue/businesses.py /tmp/places.parquet > /tmp/places.json`; đối chiếu trước khi thay bản trích. Mã kiểm SHA-256 cố định, chỉ giữ nguồn meta + Overture cùng CDLA, confidence ≥ 0,75, điểm trong đa giác và loại hình chọn trong mã; bỏ tên chứa thông tin liên hệ, một số tin rao, điểm trùng tọa độ và cùng tên trong cửa sổ ±0,001° mỗi trục (ưu tiên confidence cao hơn rồi ID). Một thương hiệu vẫn có thể xuất hiện ở nhiều nơi; không xác nhận cơ sở độc lập. Không lấy số điện thoại, email, địa chỉ riêng, liên kết mạng xã hội hay trường nhạy cảm.
 
@@ -59,7 +59,7 @@ Mặc định đọc tệp đệm trong thư mục tạm (`HUE46_CACHE`, `HUE46_
 | --- | --- | --- | --- | --- |
 | Đường | 31.046 | 548 | 54 (hình vùng) | 30.444 (3.053 có tên, 259 kiệt/ngõ/ngách/hẻm) |
 | Địa điểm | 3.033 | 20 | 43 (hình tuyến), 34 (công ty), 1 (chỉ dẫn xâm nhập trái phép, loại `node/12622178803` tại nguồn) | 2.935 (542 từ hình vùng, 1.185 không tên, 456 cơ sở thương mại) |
-| Công ty | 34 node OSM + 992 Overture Places | 0 | 15 nghi trùng OSM + 26 xung đột loại hình, 2 node cùng tên khác tọa độ (cần duyệt) | 970 (968 mẫu + 2 cần duyệt) |
+| Công ty | 34 node OSM + 992 Overture Places | 0 | 15 nghi trùng OSM + 44 xung đột loại hình + 71 trùng tên toàn thành phố, 2 node cùng tên khác tọa độ (cần duyệt) | 881 (879 mẫu + 2 cần duyệt) |
 
 ## Trùng tọa độ và cần duyệt
 
@@ -77,8 +77,8 @@ Hai nhóm công ty cùng tên ở tọa độ khác cũng không gộp, và cũn
 
 | Tên | Node tham chiếu (`sample=true`) | Node cần duyệt (`sample=false`) | Ghi chú |
 | --- | --- | --- | --- |
-| Công Ty TNHH Hùng Huy Group (NMT Phượng Nông) | `node/14305328590` (107.765398, 16.351182) | `node/14305374224` (107.7267017, 16.3698093) | Cùng `addr_full` trong nguồn, khác tọa độ |
-| Công Ty TNHH Tôn Thép Vật Liệu Xây Dựng Dương Phát | `node/14305346303` (107.628402, 16.491218) | `node/14305374237` (107.5957913, 16.514032) | Cùng `addr_full` trong nguồn, khác tọa độ |
+| Công Ty TNHH Hùng Huy Group (NMT Phượng Nông) | `node/14305374224` (107.7267017, 16.3698093) | `node/14305328590` (107.765398, 16.351182) | Cùng `addr_full` (`X. Lộc Bổn` → `Xã Hưng Lộc`, NQ 1675/2025), ưu tiên node đúng xã làm mẫu |
+| Công Ty TNHH Tôn Thép Vật Liệu Xây Dựng Dương Phát | `node/14305374237` (107.5957913, 16.514032) | `node/14305346303` (107.628402, 16.491218) | Cùng `addr_full` (`Phường Dương Nỗ`), ưu tiên node đúng phường làm mẫu |
 
 ## Chiều dài theo phường, xã
 
@@ -90,7 +90,7 @@ Sau khi cắt theo thành phố, `scripts/hue/roads.py` giao từng đoạn vớ
 
 `pois.geojson`: `id` (`node/…`, `way/…`, `relation/…`), `name` (chuỗi, rỗng nếu không tên), `kind` (chuỗi, có thể rỗng), `ward` (mã 5 chữ số), `address` (chuỗi hoặc `null`), `openingHours` (chuỗi hoặc `null`), `representative` (boolean, `true` khi điểm thay cho một đối tượng dạng vùng), `establishment` (boolean, xem mục Phương pháp), `verification` (xem bên dưới), `sourceIds` (mảng chuỗi, hiện có một phần tử bằng `id`). Hình học là `Point`.
 
-`companies.geojson`: 951 cơ sở có `siteType=overture-place`, `id=overture/…`, `source=overture`, ngày `sourceDate`, `confidence`, `sample=true`, `verification=unverified`, `name`, `kind`, `ward`, `address=null`, `sourceIds` và `establishment=true`. Cờ cuối đánh dấu cơ sở tại nguồn này, không dùng để cộng chung với 456 POI thương mại hoặc để xác định pháp nhân. Loại 15 điểm nghi trùng tên với OSM trong 50 m và 26 tên xung đột ngành từ 992 ứng viên. Phần OSM có `siteType=osm-company`, `id` (`node/…`), `name`, `kind`, `ward`, `address` (chuỗi hoặc `null`), `sample` (boolean: `true` cho 17 node tham chiếu, `false` cho node cùng tên khác tọa độ), `verification`, `sourceIds` (mảng chuỗi; 15 nhóm trùng tên và tọa độ có hai phần tử). Hình học là `Point`.
+`companies.geojson`: 862 cơ sở có `siteType=overture-place`, `id=overture/…`, `source=overture`, ngày `sourceDate`, `confidence`, `sample=true`, `verification=unverified`, `name`, `kind`, `ward`, `address=null`, `sourceIds` và `establishment=true`. Cờ cuối đánh dấu cơ sở tại nguồn này, không dùng để cộng chung với 456 POI thương mại hoặc để xác định pháp nhân. Loại 15 điểm nghi trùng tên với OSM trong 50 m, 44 tên xung đột ngành/phi doanh nghiệp và 71 bản trùng tên chuẩn hóa toàn thành phố (giữ bản `confidence` cao nhất rồi `id`) từ 992 ứng viên. Phần OSM có `siteType=osm-company`, `id` (`node/…`), `name`, `kind`, `ward`, `address` (chuỗi hoặc `null`), `sample` (boolean: `true` cho 17 node tham chiếu ưu tiên khớp xã/phường từ địa chỉ rồi mới đến số ID nhỏ nhất, `false` cho node cùng tên khác tọa độ), `verification`, `sourceIds` (mảng chuỗi; 15 nhóm trùng tên và tọa độ có hai phần tử). Hình học là `Point`.
 
 `verification` dùng ba mức, chỉ mô tả cách có được điểm chứ không phải đã xác minh thực địa:
 
@@ -112,6 +112,6 @@ Chạy `bun test tests/features/hue-osm.test.ts scripts/hue/osm-import.test.ts`.
 
 - Đếm theo ảnh chụp; thiếu đối tượng nghĩa là thiếu dữ liệu OSM, không chứng minh thiếu dịch vụ.
 - Điểm đại diện của đối tượng vùng nằm trong vùng nhưng không phải vị trí cửa hay lối vào.
-- `establishment` và `companies` là hai cách nhìn khác nhau: một bên là điểm thương mại có tên đường trong OSM, một bên là mẫu 17 điểm công ty OSM + 951 cơ sở Overture. Không cộng hai tệp để ra số doanh nghiệp; chưa có mã doanh nghiệp, ngành đăng ký hay tình trạng hoạt động.
+- `establishment` và `companies` là hai cách nhìn khác nhau: một bên là điểm thương mại có tên đường trong OSM, một bên là mẫu 17 điểm công ty OSM + 862 cơ sở Overture. Không cộng hai tệp để ra số doanh nghiệp; chưa có mã doanh nghiệp, ngành đăng ký hay tình trạng hoạt động.
 - 40 phường theo OCHA và mã danh mục 2025 là hai nguồn khác nhau; sai khác địa giới đã ghi trong [khảo sát thị trường](../../docs/research/hue-market-research.md).
 - Không công bố bản ghi GIS Huế lớp 191; số đếm tổng hợp không phải số doanh nghiệp.

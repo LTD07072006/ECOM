@@ -255,7 +255,7 @@ describe("P1.2 company evidence filter and per-row verification", () => {
 		}
 		expect(counts).toEqual({
 			"verified-business": 0,
-			reference: 968,
+			reference: 879,
 			review: 2,
 		});
 
@@ -288,7 +288,7 @@ describe("P1.2 company evidence filter and per-row verification", () => {
 		expect(decoded.state.points.evidenceTiers).toEqual(["verified-business"]);
 	});
 
-	test("PointControls separates verified evidence (0) from reference establishments (968)", () => {
+	test("PointControls separates verified evidence (0) from reference establishments (879)", () => {
 		const vi = renderToStaticMarkup(
 			createElement(
 				Provider,
@@ -308,7 +308,7 @@ describe("P1.2 company evidence filter and per-row verification", () => {
 		expect(vi).toContain("Có bằng chứng doanh nghiệp");
 		expect(vi).toContain("Cơ sở kinh doanh tham khảo");
 		expect(vi).toContain("(0)");
-		expect(vi).toContain("(968)");
+		expect(vi).toContain("(879)");
 		expect(vi).toMatch(/chưa có cơ sở nào có bằng chứng doanh nghiệp/i);
 
 		const en = renderToStaticMarkup(

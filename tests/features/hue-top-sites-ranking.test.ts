@@ -372,17 +372,18 @@ describe("hue top sites ranking", () => {
 		expect(cold.radiusKm).toBe(0.5);
 		expect(cold.weights).toEqual(weights);
 		expect(cold.wardCode).toBe("");
-		expect(cold.valid).toBe(1746);
-		expect(cold.scored).toBe(1746);
+		expect(cold.valid).toBe(1064);
+		expect(cold.scored).toBe(1064);
 		expect(cold.eligible).toBeGreaterThan(0);
 		expect([
 			cold.examined,
 			cold.rejected["candidate:unnamed"],
+			cold.rejected["candidate:non-commercial"],
 			cold.rejected["candidate:duplicate-coordinate"],
 			cold.valid,
 			cold.eligible,
 			cold.skipped,
-		]).toEqual([2935, 1185, 4, 1746, 1718, 1]);
+		]).toEqual([2935, 1185, 684, 2, 1064, 1063, 1]);
 		const matrix = topSiteSensitivity(options, cold.sites);
 		expect(matrix).toHaveLength(5);
 		for (const row of matrix) {
@@ -407,7 +408,8 @@ describe("hue top sites ranking", () => {
 			cold.sites.length,
 		);
 		expect(cold.rejected["candidate:unnamed"]).toBe(1185);
-		expect(cold.rejected["candidate:duplicate-coordinate"]).toBe(4);
+		expect(cold.rejected["candidate:non-commercial"]).toBe(684);
+		expect(cold.rejected["candidate:duplicate-coordinate"]).toBe(2);
 
 		expect(warm.sites.map((site) => site.id)).toEqual(
 			cold.sites.map((site) => site.id),

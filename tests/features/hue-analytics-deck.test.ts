@@ -226,14 +226,14 @@ describe("top-12 ward figures", () => {
 		expect(poiRows).toBe(2935);
 		const pois = topWards(deckWardFigures(published, "pois"), 99);
 		expect(pois.reduce((sum, row) => sum + (row.value ?? 0), 0)).toBe(poiRows);
-		// 970 rows are published; two are flagged for review and stay out.
-		expect(companyKindCounts(published).total).toBe(968);
+		// 881 rows are published; two are flagged for review and stay out.
+		expect(companyKindCounts(published).total).toBe(879);
 		expect(
 			deckWardFigures(published, "companies").reduce(
 				(sum, row) => sum + (row.value ?? 0),
 				0,
 			),
-		).toBe(968);
+		).toBe(879);
 		// The matrix never adds the two layers: each switch reconstructs its own total.
 		const matrixTotal = (metric: "poi" | "sample") =>
 			opportunityPoints(published, metric).reduce(
@@ -242,7 +242,7 @@ describe("top-12 ward figures", () => {
 				0,
 			);
 		expect(matrixTotal("poi")).toBe(2935);
-		expect(matrixTotal("sample")).toBe(968);
+		expect(matrixTotal("sample")).toBe(879);
 	});
 });
 
@@ -295,7 +295,7 @@ describe("company sample kinds", () => {
 	test("the top ten keep the published order of the sample", () => {
 		const top = topCompanyKinds(published, 10);
 		expect(top).toHaveLength(10);
-		expect(top[0]).toEqual({ kind: "electronics_store", count: 208 });
+		expect(top[0]).toEqual({ kind: "electronics_store", count: 194 });
 		for (let index = 1; index < top.length; index += 1)
 			expect(top[index - 1].count).toBeGreaterThanOrEqual(top[index].count);
 		const all = companyKindCounts(published).rows;
@@ -460,7 +460,7 @@ describe("deck markup", () => {
 		const html = renderDeck("vi");
 		expect(html).toContain("2.935");
 		expect(html).toContain("1.750");
-		expect(html).toContain("968");
+		expect(html).toContain("879");
 		const groups = html.match(/class="hue-deck-row"/g) ?? [];
 		// 7 combined POI groups plus the top 10 of the 29 company kinds.
 		expect(groups).toHaveLength(17);

@@ -68,8 +68,8 @@ describe("IMG-01 · real media coverage keeps all 968 sample points", () => {
 		const samples = companies.features.filter(
 			(feature) => feature.properties?.sample === true,
 		);
-		expect(samples).toHaveLength(968);
-		expect(companies.features).toHaveLength(970);
+		expect(samples).toHaveLength(879);
+		expect(companies.features).toHaveLength(881);
 		expect(
 			samples.every((feature) => {
 				if (feature.geometry?.type !== "Point") return false;

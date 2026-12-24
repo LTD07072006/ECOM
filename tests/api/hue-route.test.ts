@@ -137,9 +137,9 @@ test("the published catalogue resolves every named POI and company record", asyn
 		expect(destination, id).toBeDefined();
 		expect(destination?.coordinates).toEqual(feature.geometry.coordinates);
 	}
-	expect(publishedCompanies.length).toBe(968);
-	// 951 of the published rows are Overture Places, the rest OSM company points.
-	expect(overtureCompanies.length).toBe(951);
+	expect(publishedCompanies.length).toBe(879);
+	// 862 of the published rows are Overture Places, the rest OSM company points.
+	expect(overtureCompanies.length).toBe(862);
 	expect(publishedCompanies.length - overtureCompanies.length).toBe(17);
 
 	for (const sight of sights) {

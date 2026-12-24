@@ -65,7 +65,7 @@ def extract(path):
         [str(path)],
     ).fetchall()
     seen = set()
-    by_name = {}
+    seen_names = set()
     sites = []
     for uid, geom, name, kind, confidence in rows:
         if not kind or not (kind in CATEGORIES or kind.startswith("b2b_")):
@@ -87,11 +87,12 @@ def extract(path):
             )
         ):
             continue
-        # One candidate per coordinate; near-identical listings are too ambiguous to count twice.
-        nearby = by_name.setdefault(norm(name), [])
-        if any(abs(lon - x) < 0.001 and abs(lat - y) < 0.001 for x, y in nearby):
+        # One candidate per coordinate and per normalized name city-wide (rows are
+        # ordered by confidence DESC, id ASC, so the highest-confidence record wins).
+        key = norm(name)
+        if key in seen_names:
             continue
-        nearby.append((lon, lat))
+        seen_names.add(key)
         seen.add((lon, lat))
         sites.append([uid, lon, lat, name, kind, ward, round(confidence, 4)])
     if not sites:

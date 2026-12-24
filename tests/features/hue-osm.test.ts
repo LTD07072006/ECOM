@@ -87,11 +87,11 @@ test("additional sites are sourced, multisector and not registry records", () =>
 	const sites = businesses.features.filter(
 		(item) => item.properties.source === "overture",
 	);
-	expect(sites).toHaveLength(951);
+	expect(sites).toHaveLength(862);
 	expect(
 		new Set(businesses.features.map((f) => String(f.geometry.coordinates)))
 			.size,
-	).toBe(970);
+	).toBe(881);
 	const key = (f: Feature) =>
 		String(f.properties.name ?? "")
 			.normalize("NFD")
@@ -130,11 +130,22 @@ test("additional sites are sourced, multisector and not registry records", () =>
 		expect(props.enterpriseCode).toBeUndefined();
 		expect(props.siteType).toBe("overture-place");
 		expect(props.name).not.toMatch(
-			/homestay|chợ đông ba|bảo tàng|chùa diệu đế/i,
+			/homestay|hostel|villa\b|chợ đông ba|bảo tàng|chùa diệu đế|national park|vườn quốc gia|^cầu\s+|^trường\s+(?:thpt|thcs|tiểu học|mầm non|chính trị|cao đẳng)/i,
 		);
 		expect(props.name).not.toMatch(/(?:\d[ .-]*){8}|https?:|@/i);
 		expect(geometry.type).toBe("Point");
 	}
+	const normNames = sites.map((f) =>
+		String(f.properties.name ?? "")
+			.normalize("NFD")
+			.replace(/\p{Mn}/gu, "")
+			.replaceAll("đ", "d")
+			.replaceAll("Đ", "D")
+			.toLowerCase()
+			.replace(/\s+/g, " ")
+			.trim(),
+	);
+	expect(new Set(normNames).size).toBe(sites.length);
 });
 
 describe("Huế OSM layers", () => {
@@ -336,6 +347,31 @@ describe("Huế OSM layers", () => {
 				items.filter((item) => item.properties.sample === true),
 			).toHaveLength(1);
 		}
+		// Both review pairs select the node whose containing ward matches the address
+		// (X. Lộc Bổn -> 20131 Xã Hưng Lộc per NQ 1675/2025; Phường Dương Nỗ -> 19909).
+		const byId = new Map(
+			companies.features.map((item) => [String(item.properties.id), item]),
+		);
+		expect(byId.get("node/14305374224")?.properties).toMatchObject({
+			ward: "20131",
+			sample: true,
+			verification: "unverified",
+		});
+		expect(byId.get("node/14305328590")?.properties).toMatchObject({
+			ward: "20140",
+			sample: false,
+			verification: "review",
+		});
+		expect(byId.get("node/14305374237")?.properties).toMatchObject({
+			ward: "19909",
+			sample: true,
+			verification: "unverified",
+		});
+		expect(byId.get("node/14305346303")?.properties).toMatchObject({
+			ward: "19930",
+			sample: false,
+			verification: "review",
+		});
 	});
 
 	test("poi duplicate review keeps both points and flags them", () => {

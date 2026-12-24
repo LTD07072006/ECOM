@@ -14,6 +14,7 @@ import {
 } from "../../src/features/hue/report/compare-snapshot";
 import {
 	buildReportPdf,
+	rejectedReasonLabel,
 	type ReportPdfFonts,
 	reportFileName,
 } from "../../src/features/hue/report/export-pdf";
@@ -1449,5 +1450,14 @@ describe("B09 research appendix PDF parity", () => {
 			expect(text).toContain("32.000");
 			expect(text).toContain("48 lượt/15 phút");
 		});
+	});
+
+	test("maps candidate:non-commercial rejection reason in VI and EN", () => {
+		expect(rejectedReasonLabel("candidate:non-commercial", "vi")).toBe(
+			"Không thuộc nhóm thương mại",
+		);
+		expect(rejectedReasonLabel("candidate:non-commercial", "en")).toBe(
+			"Non-commercial POI",
+		);
 	});
 });

@@ -6,7 +6,7 @@
  * point" in one block cannot become a "competitor" in another:
  *
  * - `poi` is every row of the POI file, named or not, not a business count;
- * - `sample` is the unverified analytical sample (951 Overture rows + 17 OSM rows of
+ * - `sample` is the unverified analytical sample (862 Overture rows + 17 OSM rows of
  *   18/11/2026 and 03/12/2026; the two OSM rows under review are left out);
  * - `sector` is a competitor of the four market categories in
  *   `market-categories.ts` — cafés, restaurants, hotels and tourism, where
@@ -62,8 +62,8 @@ export const matrixMetrics: readonly MatrixMetric[] = [
 			en: "Sample sites per 10,000 residents",
 		},
 		definition: {
-			vi: "Cơ sở thuộc mẫu (chưa xác minh) gồm 951 dòng Overture và 17 dòng OSM; hai dòng OSM chờ rà soát không tính và không dòng nào là pháp nhân.",
-			en: "Sample establishments (unverified) covering 951 Overture rows and 17 OSM rows; the two OSM rows under review are excluded and no row is a legal entity.",
+			vi: "Cơ sở thuộc mẫu (chưa xác minh) gồm 862 dòng Overture và 17 dòng OSM; hai dòng OSM chờ rà soát không tính và không dòng nào là pháp nhân.",
+			en: "Sample establishments (unverified) covering 862 Overture rows and 17 OSM rows; the two OSM rows under review are excluded and no row is a legal entity.",
 		},
 	},
 	{

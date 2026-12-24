@@ -353,11 +353,11 @@ describe("P1.3 · independent demand normalization & small-margin guidance", () 
 
 		const [rowA, rowB] = comparison.rows;
 		expect(rowA.v2ScoreRaw).toBeCloseTo(70.07, 1);
-		expect(Number(rowA.normScoreRaw?.toFixed(1))).toBe(66.9);
+		expect(Number(rowA.normScoreRaw?.toFixed(1))).toBe(66.4);
 		expect(rowB.v2ScoreRaw).toBeCloseTo(59.87, 1);
 		expect(Number(rowB.normScoreRaw?.toFixed(1))).toBe(60.4);
 		expect(rowA.pPop).toBeCloseTo(94.74, 1);
-		expect(rowA.pSites).toBeCloseTo(78.95, 1);
+		expect(rowA.pSites).toBeCloseTo(76.32, 1);
 		expect(rowB.pPop).toBeCloseTo(94.74, 1);
 		expect(rowB.pSites).toBeCloseTo(97.37, 1);
 
@@ -390,8 +390,8 @@ describe("P1.3 · independent demand normalization & small-margin guidance", () 
 				else if (cmp.normLeader === "B") normWinsB++;
 			}
 		}
-		expect(normWinsA).toBe(16);
-		expect(normWinsB).toBe(4);
+		expect(normWinsA).toBe(17);
+		expect(normWinsB).toBe(3);
 	});
 
 	test("reproduces Restaurant 1 km 25/25/50 50/50 (B leads +2.6 vs v2 +0.7)", () => {
@@ -418,7 +418,7 @@ describe("P1.3 · independent demand normalization & small-margin guidance", () 
 		expect(comparison.v2SmallMargin).toBe(true);
 		expect(comparison.normSmallMargin).toBe(false);
 		expect(Number(comparison.v2MarginRaw?.toFixed(1))).toBe(0.7);
-		expect(Number(comparison.normMarginRaw?.toFixed(1))).toBe(2.6);
+		expect(Number(comparison.normMarginRaw?.toFixed(1))).toBe(2.5);
 	});
 
 	test("rejects invalid demand sub-weights without silent renormalization", () => {
@@ -500,7 +500,7 @@ describe("P1.3 · independent demand normalization & small-margin guidance", () 
 		expect(vi).toContain("50/50");
 		expect(vi).toContain("30/70");
 		expect(vi).toContain("n=38");
-		expect(vi).toContain("66,9");
+		expect(vi).toContain("66,4");
 		expect(vi).toContain("60,4");
 		expect(vi).toContain("70,1");
 		expect(vi).toContain("59,9");
@@ -510,7 +510,7 @@ describe("P1.3 · independent demand normalization & small-margin guidance", () 
 		const en = renderCompare("en", { industry: "cafe", radiusKm: 0.5 });
 		expect(en).toContain("Independent demand normalization check (preview)");
 		expect(en).toContain("n=38");
-		expect(en).toContain("66.9");
+		expect(en).toContain("66.4");
 		expect(en).toContain("60.4");
 		expect(en).toContain("never estimate revenue or foot traffic");
 		expect(en).not.toMatch(/estimated revenue|predicted footfall/i);

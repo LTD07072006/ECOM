@@ -1,12 +1,15 @@
 /**
- * Huế Top 5 survey sites — candidate set built from published, named POIs.
+ * Huế Top 5 survey sites — candidate set built from published, named commercial
+ * and service POIs.
  *
- * Candidates are named POIs from `pois.geojson` (never `companies.geojson`),
- * checked for finite Point geometry, Huế territory, optional ward scope and
- * duplicate ids/coordinates. Duplicate groups keep a deterministic
- * representative so the same snapshot always yields the same candidate set,
- * regardless of feature order. Nothing is invented: no synthesized names,
- * addresses or "verified" labels.
+ * Candidates are named commercial/service POIs from `pois.geojson` (never
+ * `companies.geojson`, and excluding non-commercial institutional, religious,
+ * civic, burial, utility, and street-furniture landmarks), checked for finite
+ * Point geometry, Huế territory, optional ward scope and duplicate
+ * ids/coordinates. Duplicate groups keep a deterministic representative so the
+ * same snapshot always yields the same candidate set, regardless of feature
+ * order. Nothing is invented: no synthesized names, addresses or "verified"
+ * labels.
  */
 
 import { geometryContains, insideTerritory } from "./competition";
@@ -14,7 +17,132 @@ import type { Data } from "./model";
 import { type Coordinates, coordinatesOf, pointProperties } from "./points";
 import { featureProperties } from "./workspace-data";
 
-export const SITE_CANDIDATE_RULES = "hue-site-candidates.v1";
+export const SITE_CANDIDATE_RULES = "hue-site-candidates.v2";
+
+/**
+ * POI kinds excluded from Top 5 candidate generation because they represent
+ * non-commercial, institutional, religious, burial, infrastructure, utility,
+ * or street-furniture landmarks rather than commercial/service premises.
+ * Scoring (`scoreSitesDetailed`) still reads the full POI layer untouched.
+ */
+export const NON_COMMERCIAL_CANDIDATE_KINDS: ReadonlySet<string> = new Set([
+	// Culture / religious / burial / heritage
+	"place_of_worship",
+	"monastery",
+	"stupa",
+	"grave_yard",
+	"cemetery",
+	"cross",
+	"ceremonial_gate",
+	"memorial",
+	"monument",
+	"obelisk",
+	"museum",
+	"gallery",
+	"theatre",
+	"arts_centre",
+	// Non-premises tourism landmarks & notes (keeps travel_agency)
+	"attraction",
+	"artwork",
+	"viewpoint",
+	"view",
+	"information",
+	"ticket",
+	"lighthouse",
+	// Education
+	"school",
+	"university",
+	"college",
+	"kindergarten",
+	"library",
+	"language_school",
+	"driver_training",
+	"research_institute",
+	// Institutional / non-retail health (keeps pharmacy)
+	"hospital",
+	"clinic",
+	"doctors",
+	// Civic / government / emergency
+	"townhall",
+	"courthouse",
+	"police",
+	"fire_station",
+	"prison",
+	"post_office",
+	"post_box",
+	"register_office",
+	"office",
+	"ranger_station",
+	"monitoring_station",
+	// Transport infrastructure / fuel / parking (keeps bicycle_rental, motorcycle_rental, car_rental)
+	"bridge",
+	"tunnel",
+	"bus_station",
+	"bus_stop",
+	"train_station",
+	"aerodrome",
+	"ferry_terminal",
+	"pier",
+	"fuel",
+	"charging_station",
+	"parking",
+	"parking_entrance",
+	"motorcycle_parking",
+	"bicycle_parking",
+	"luggage_locker",
+	"taxi",
+	// Industrial / utilities
+	"works",
+	"factory",
+	"quarry",
+	"warehouse",
+	"storage_tank",
+	"water_works",
+	"water_tower",
+	"power_plant",
+	"substation",
+	"wastewater_plant",
+	"mast",
+	"communications_tower",
+	"tower",
+	"beacon",
+	"windmill",
+	// Street furniture / machines / public amenities
+	"atm",
+	"vending_machine",
+	"toilets",
+	"bench",
+	"fountain",
+	"waste_basket",
+	"waste_disposal",
+	"recycling",
+	"drinking_water",
+	"water_tap",
+	"water_point",
+	"shower",
+	"shelter",
+	"surveillance",
+	"planter",
+	"birdhouse",
+	"flagpole",
+	"advertising",
+	"gate",
+	"gatehouse",
+	"telephone",
+	// Non-premises outdoor / civic leisure
+	"community_centre",
+	"park",
+	"playground",
+	"picnic_site",
+	"camp_site",
+	"alpine_hut",
+	"game_feeding",
+	"fishing",
+]);
+
+export function isCommercialCandidateKind(kind: string): boolean {
+	return !NON_COMMERCIAL_CANDIDATE_KINDS.has(kind.trim().toLowerCase());
+}
 
 export type SiteCandidate = {
 	id: string;
@@ -204,6 +332,10 @@ export function buildSiteCandidates(
 		const name = props.name.trim();
 		if (!name) {
 			bump(rejected, "candidate:unnamed");
+			continue;
+		}
+		if (!isCommercialCandidateKind(props.kind)) {
+			bump(rejected, "candidate:non-commercial");
 			continue;
 		}
 		if (insideTerritory(data, coords) === false) {

@@ -86,6 +86,8 @@ const PURPOSE_PRESETS_EN = [
 	"Takeaway",
 ] as const;
 const SERVING_SIZE_PRESETS = ["S", "M", "L", "350ml", "500ml"] as const;
+const DEFAULT_TRAFFIC_WINDOW = "08:00-08:15";
+const DEFAULT_TRAFFIC_DURATION = "15";
 
 function makeObservationId(kind: SurveyTab): string {
 	return `${kind}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -153,7 +155,7 @@ export function PrimarySurveyPanel({
 		"in_store",
 	);
 	const [custTradeoff, setCustTradeoff] = useState<PriceTradeoffChoice | "">(
-		"near_35k",
+		"",
 	);
 	const [custTradeoffReason, setCustTradeoffReason] = useState("");
 	const [custValidCount, setCustValidCount] = useState("1");
@@ -187,8 +189,10 @@ export function PrimarySurveyPanel({
 
 	// Traffic form state
 	const [trafficDate, setTrafficDate] = useState(todayVnIsoDate);
-	const [trafficWindow, setTrafficWindow] = useState("08:00-09:00");
-	const [trafficDuration, setTrafficDuration] = useState("15");
+	const [trafficWindow, setTrafficWindow] = useState(DEFAULT_TRAFFIC_WINDOW);
+	const [trafficDuration, setTrafficDuration] = useState(
+		DEFAULT_TRAFFIC_DURATION,
+	);
 	const [trafficDirection, setTrafficDirection] = useState("");
 	const [trafficStand, setTrafficStand] = useState("");
 	const [trafficWeather, setTrafficWeather] = useState("");
@@ -292,6 +296,9 @@ export function PrimarySurveyPanel({
 	function resetEditing() {
 		setEditingId(null);
 		setError(null);
+		setCustTradeoff("");
+		setTrafficWindow(DEFAULT_TRAFFIC_WINDOW);
+		setTrafficDuration(DEFAULT_TRAFFIC_DURATION);
 	}
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: reset edit state whenever scope changes
@@ -1018,6 +1025,7 @@ export function PrimarySurveyPanel({
 											)
 										}
 									>
+										<option value="">{isVi ? "Chưa hỏi" : "Not asked"}</option>
 										<option value="near_35k">
 											{isVi ? "3 phút · 35.000đ" : "3 min · 35,000 VND"}
 										</option>
@@ -1027,7 +1035,6 @@ export function PrimarySurveyPanel({
 										<option value="neither">
 											{isVi ? "Không chọn bên nào" : "Neither"}
 										</option>
-										<option value="">{isVi ? "Chưa hỏi" : "Not asked"}</option>
 									</select>
 								</label>
 								<label>
@@ -1530,7 +1537,7 @@ export function PrimarySurveyPanel({
 										type="text"
 										value={trafficWindow}
 										onChange={(event) => setTrafficWindow(event.target.value)}
-										placeholder="08:00-09:00"
+										placeholder={DEFAULT_TRAFFIC_WINDOW}
 									/>
 								</label>
 								<label>

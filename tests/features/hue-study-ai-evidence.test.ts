@@ -750,8 +750,8 @@ describe("published Huế layers", () => {
 		expect(totals.wards).toBe(40);
 		expect(totals.pois).toBe(2935);
 		expect(totals.namedPois).toBe(1750);
-		expect(totals.companyRows).toBe(970);
-		expect(totals.companySample).toBe(968);
+		expect(totals.companyRows).toBe(881);
+		expect(totals.companySample).toBe(879);
 		expect(totals.companyReview).toBe(2);
 	});
 

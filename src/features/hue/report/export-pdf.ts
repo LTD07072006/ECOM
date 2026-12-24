@@ -154,7 +154,20 @@ function siteColors(palette: ReportPalette): readonly RGB[] {
 
 const REJECTED_REASON_LABELS: Record<string, [string, string]> = {
 	"candidate:unnamed": ["Không tên", "Unnamed"],
+	"candidate:non-commercial": [
+		"Không thuộc nhóm thương mại",
+		"Non-commercial POI",
+	],
+	"candidate:outside-scope": ["Ngoài phạm vi", "Outside scope"],
+	"candidate:outside-territory": ["Ngoài địa giới", "Outside territory"],
+	"candidate:duplicate-id": ["Trùng ID", "Duplicate ID"],
 	"candidate:duplicate-coordinate": ["Trùng tọa độ", "Duplicate coordinates"],
+	"candidate:invalid-geometry": ["Hình học không hợp lệ", "Invalid geometry"],
+	"candidate:invalid-coordinate": [
+		"Tọa độ không hợp lệ",
+		"Invalid coordinates",
+	],
+	"candidate:missing-id": ["Thiếu ID", "Missing ID"],
 	"missing:access": ["Thiếu dữ liệu tiếp cận", "Missing access data"],
 	"missing:demand": ["Thiếu dữ liệu nhu cầu", "Missing demand data"],
 	"missing:competition": [
@@ -179,7 +192,7 @@ const REJECTED_REASON_LABELS: Record<string, [string, string]> = {
 	excluded: ["bị loại trừ", "excluded"],
 };
 
-function rejectedReasonLabel(key: string, locale: "vi" | "en"): string {
+export function rejectedReasonLabel(key: string, locale: "vi" | "en"): string {
 	const found = REJECTED_REASON_LABELS[key];
 	return found
 		? found[locale === "vi" ? 0 : 1]

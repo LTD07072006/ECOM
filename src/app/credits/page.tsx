@@ -217,8 +217,8 @@ export default async function CreditsPage() {
 					<h2>{vi ? "Phạm vi và giới hạn" : "Scope and limitations"}</h2>
 					<p className={styles.caveat}>
 						{vi
-							? "Bộ dữ liệu phân tích gồm 2.935 POI (1.750 có tên) và mẫu 968 điểm kinh doanh cùng 2 bản ghi chỉ để rà soát. Không cộng hai nguồn. Các yếu tố ngập lụt, giao thông trực tiếp, đỗ xe, chỗ trống cho thuê, vùng thời gian đi lại và ranh pháp lý chưa được xác minh. Lớp GIS 191 không được sử dụng do chưa có quyền tái phân phối."
-							: "The analysis dataset covers 2,935 POIs (1,750 named) and 968 sample business sites plus 2 review-only records. Do not add the two sources together. Flood exposure, live traffic, parking, vacancies, travel-time catchments and legal boundaries remain unverified. GIS layer 191 is excluded pending formal redistribution permission."}
+							? "Bộ dữ liệu phân tích gồm 2.935 POI (1.750 có tên) và mẫu 879 điểm kinh doanh cùng 2 bản ghi chỉ để rà soát. Không cộng hai nguồn. Các yếu tố ngập lụt, giao thông trực tiếp, đỗ xe, chỗ trống cho thuê, vùng thời gian đi lại và ranh pháp lý chưa được xác minh. Lớp GIS 191 không được sử dụng do chưa có quyền tái phân phối."
+							: "The analysis dataset covers 2,935 POIs (1,750 named) and 879 sample business sites plus 2 review-only records. Do not add the two sources together. Flood exposure, live traffic, parking, vacancies, travel-time catchments and legal boundaries remain unverified. GIS layer 191 is excluded pending formal redistribution permission."}
 					</p>
 				</div>
 			</article>

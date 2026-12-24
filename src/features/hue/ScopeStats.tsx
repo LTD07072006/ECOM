@@ -54,7 +54,7 @@ const copy: Record<Locale, Copy> = {
 		reset: "Về toàn thành phố",
 		inView: "Trong khung nhìn",
 		viewWaiting: "Trong khung nhìn: chưa có bản đồ để đọc phạm vi.",
-		note: "Dân số và diện tích theo hồ sơ sắp xếp 2025; đường và POI theo ảnh chụp OSM 03/12/2026; mẫu gồm 17 điểm công ty OSM và 951 cơ sở Overture Places 18/11/2026 (không tính 2 điểm OSM chờ duyệt). Mỗi điểm là một vị trí nguồn ghi nhận, không phải số doanh nghiệp đăng ký hay pháp nhân, và không suy ra quy mô. Dân số và diện tích chỉ có theo đơn vị hành chính: khung nhìn đếm đối tượng, không quy đổi dân số. Đoạn đường tính một lần, kể cả khi đi qua hai đơn vị.",
+		note: "Dân số và diện tích theo hồ sơ sắp xếp 2025; đường và POI theo ảnh chụp OSM 03/12/2026; mẫu gồm 17 điểm công ty OSM và 862 cơ sở Overture Places 18/11/2026 (không tính 2 điểm OSM chờ duyệt). Mỗi điểm là một vị trí nguồn ghi nhận, không phải số doanh nghiệp đăng ký hay pháp nhân, và không suy ra quy mô. Dân số và diện tích chỉ có theo đơn vị hành chính: khung nhìn đếm đối tượng, không quy đổi dân số. Đoạn đường tính một lần, kể cả khi đi qua hai đơn vị.",
 		missing: "{count} đơn vị thiếu số liệu",
 		excluded: "Không tính {count} điểm đang rà soát",
 		labels: {
@@ -104,7 +104,7 @@ const copy: Record<Locale, Copy> = {
 		reset: "Back to the whole city",
 		inView: "In view",
 		viewWaiting: "In view: no map yet to read the camera from.",
-		note: "Population and area follow the 2025 reorganisation profile; roads and POI follow the OSM snapshot of 03/12/2026; the sample includes 17 OSM company points and 951 Overture establishments of 18/11/2026 (excluding two OSM sites under review). Each point is one position the source records, not a registered business or legal entity, and implies no scale. Population and area exist only per administrative unit: the viewport counts features and never scales population. A road segment is counted once, even when it crosses two units.",
+		note: "Population and area follow the 2025 reorganisation profile; roads and POI follow the OSM snapshot of 03/12/2026; the sample includes 17 OSM company points and 862 Overture establishments of 18/11/2026 (excluding two OSM sites under review). Each point is one position the source records, not a registered business or legal entity, and implies no scale. Population and area exist only per administrative unit: the viewport counts features and never scales population. A road segment is counted once, even when it crosses two units.",
 		missing: "{count} units lack the figure",
 		excluded: "{count} review points left out",
 		labels: {

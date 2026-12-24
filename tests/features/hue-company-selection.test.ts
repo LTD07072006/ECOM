@@ -170,7 +170,7 @@ describe("a selected company keeps every published digit", () => {
 	});
 
 	test("every published company row is printed with its own digits", () => {
-		expect(published.features.length).toBe(970);
+		expect(published.features.length).toBe(881);
 		let sevenDigit = 0;
 		for (const row of published.features) {
 			const point = coordinatesOf(row);
