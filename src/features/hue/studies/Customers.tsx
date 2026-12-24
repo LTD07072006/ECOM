@@ -62,6 +62,7 @@ import {
 	useResearchFlowState,
 } from "../research-flow";
 import { buildScopeKey } from "../research-flow/brief";
+import { CaseStudyEvidenceSection } from "./CaseStudyEvidenceSection";
 import { placeDetail } from "./point-readout";
 // `./study` (props, demo centres) and `./StudyMap` (the shared map wrapper) are
 // supplied by the page shell; this page owns neither file.
@@ -1511,6 +1512,8 @@ export function Customers({
 				<h2>{c.samplesHeading}</h2>
 				<SampleBlock locale={locale} samples={samples} loading={!storeLoaded} />
 			</section>
+
+			<CaseStudyEvidenceSection variant="customers" locale={locale} />
 		</>
 	);
 }

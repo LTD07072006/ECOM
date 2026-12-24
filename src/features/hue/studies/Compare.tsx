@@ -174,6 +174,8 @@ import {
 import { SiteMarkets } from "../research-flow/SiteMarkets";
 import { resolveSiteScenario } from "../research-flow/scenario";
 import type { PrimaryObservation } from "../research-flow/surveys";
+import { CASE_STUDY_CENTERS, CASE_STUDY_META } from "../case-study-data";
+import { CaseStudyEvidenceSection } from "./CaseStudyEvidenceSection";
 import { allSources, sourceBucket } from "./customers-analysis";
 import {
 	compareFieldworkAction,
@@ -4148,6 +4150,41 @@ export function Compare({
 						</button>
 						<button
 							type="button"
+							data-testid="load-case-study"
+							onClick={() => {
+								const sameSites =
+									sites.length === CASE_STUDY_CENTERS.length &&
+									sites.every(
+										(site, i) =>
+											site.lon === CASE_STUDY_CENTERS[i]?.lon &&
+											site.lat === CASE_STUDY_CENTERS[i]?.lat,
+									);
+								if (
+									!sameSites ||
+									scope.industry !== CASE_STUDY_META.industry ||
+									Math.abs(
+										effectiveRadiusKm - CASE_STUDY_META.defaultRadiusKm,
+									) > 1e-9
+								) {
+									if (!confirmScopeChange()) return;
+								}
+								setPreviousSiteC(null);
+								setExcludedAnchors({});
+								setLocalRadiusOverride(null);
+								setConfigBackup(null);
+								updateRef.current({
+									centers: CASE_STUDY_CENTERS.map((point) => ({ ...point })),
+									industry: CASE_STUDY_META.industry,
+									radiusKm: CASE_STUDY_META.defaultRadiusKm,
+								});
+							}}
+						>
+							{vi
+								? "Nạp Case Study Cà phê Thuận Hóa (3 điểm)"
+								: "Load Thuận Hóa Café Case Study (3 sites)"}
+						</button>
+						<button
+							type="button"
 							data-testid="top-open"
 							aria-controls="top-sites-panel"
 							aria-expanded={topOpen}
@@ -7424,6 +7461,7 @@ function CompareFinanceAndReport({
 					<p className="hue-hint">{text.reportNoBasemap}</p>
 				</section>
 			</div>
+			<CaseStudyEvidenceSection variant="compare" locale={locale} />
 		</>
 	);
 }

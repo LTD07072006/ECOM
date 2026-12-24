@@ -13,6 +13,11 @@ import { type Industry, industryLabel } from "../competition";
 import type { Data } from "../model";
 import { osmSnapshot } from "../points";
 import {
+	computeSiteConfidence,
+	confidenceReasonLabel,
+	confidenceTierLabel,
+} from "../site-confidence";
+import {
 	rankTopSites,
 	TOP_SITE_LIMIT,
 	type TopRun,
@@ -101,6 +106,15 @@ const copy = {
 		runFailed: "Lần tìm bị lỗi. Thử lại.",
 		stale: "Đầu vào đã đổi; kết quả cũ không còn hiệu lực.",
 		openPdf: "Tải PDF từ kết quả này",
+		rawV2: "v2 gốc",
+		smoothedNote:
+			"Điểm xếp hạng đã làm trơn Empirical-Bayes (k = 5, prior = 50%).",
+		lowEvidenceTitle:
+			"Vị trí bằng chứng mỏng — xếp riêng để tránh thiên lệch thiếu dữ liệu OSM ({count})",
+		lowEvidenceNote:
+			"Các điểm này có điểm hợp lệ nhưng ít hơn 3 POI cùng ngành hoặc ít hơn 5 POI tham chiếu trong vòng, nên được tách riêng khỏi Top 5 chính thay vì trộn lẫn.",
+		noQualifiedButLow:
+			"Không có điểm đạt mức tin cậy trung bình/cao trong phạm vi này; {count} vị trí bằng chứng mỏng được xếp riêng bên dưới.",
 		bias: "Ứng viên là POI thương mại/dịch vụ có tên đã công bố (loại trừ cơ sở tôn giáo, giáo dục, công quyền và hạ tầng), không phải mặt bằng đang cho thuê; tập này nghiêng về nơi có nhiều POI.",
 	},
 	en: {
@@ -176,6 +190,15 @@ const copy = {
 		runFailed: "The search failed. Try again.",
 		stale: "Inputs changed; the old result no longer applies.",
 		openPdf: "Download PDF from these results",
+		rawV2: "raw v2",
+		smoothedNote:
+			"Ranking score uses Empirical-Bayes competition smoothing (k = 5, prior = 50%).",
+		lowEvidenceTitle:
+			"Low-evidence sites — ranked separately to avoid OSM blind-spot bias ({count})",
+		lowEvidenceNote:
+			"These scored candidates have fewer than 3 recorded same-industry POIs or fewer than 5 reference POIs in the circle, so they are separated from the main Top 5.",
+		noQualifiedButLow:
+			"No medium/high-confidence candidate was found in this scope; {count} low-evidence sites are listed separately below.",
 		bias: "Candidates are published named commercial/service POIs (excluding religious, educational, civic, and infrastructure landmarks), not vacant rentals; the set leans toward places with many POIs.",
 	},
 } as const;
@@ -613,14 +636,23 @@ export function TopSitesPanel({
 									formulaVersion: run_.formulaVersion,
 									wardName: run_.wardName || text.city,
 								})}
+								{run_.rankingFormulaVersion
+									? ` · ${run_.rankingFormulaVersion}`
+									: ""}
 							</p>
+							{run_.rankingFormulaVersion ? (
+								<p className="hue-hint">{text.smoothedNote}</p>
+							) : null}
 							{run_.sites.length === 0 ? (
 								<p className="hue-hint" role="status">
-									{fill(text.none, {
-										valid: String(run_.valid),
-										scored: String(run_.scored),
-									})}{" "}
-									{text.empty} {reasonList(run_)}
+									{(run_.lowEvidenceCount ?? 0) > 0
+										? fill(text.noQualifiedButLow, {
+												count: String(run_.lowEvidenceCount ?? 0),
+											})
+										: `${fill(text.none, {
+												valid: String(run_.valid),
+												scored: String(run_.scored),
+											})} ${text.empty} ${reasonList(run_)}`}
 								</p>
 							) : run_.sites.length < TOP_SITE_LIMIT ? (
 								<p className="hue-hint">
@@ -657,6 +689,11 @@ export function TopSitesPanel({
 									const position = index + 1;
 									const sensitivity = site.stability;
 									const result = site.result;
+									const confidence =
+										site.confidence ?? computeSiteConfidence(result);
+									const primaryScore = site.smoothedScore ?? result.score;
+									const rawScore =
+										site.rawScore ?? result.scoreRaw ?? result.score;
 									const chosenAt = selected.indexOf(site.id);
 									const isOpen = expanded === site.id;
 									const coordinates = `${site.lat.toFixed(6)}, ${site.lon.toFixed(6)}`;
@@ -666,6 +703,7 @@ export function TopSitesPanel({
 											className="top-row"
 											data-testid={`top-row-${position}`}
 											data-rank={site.rank}
+											data-confidence-tier={confidence.tier}
 											data-selected={chosenAt >= 0 || undefined}
 										>
 											<div className="top-row-head">
@@ -682,10 +720,30 @@ export function TopSitesPanel({
 												<span className="hue-hint">
 													{site.wardName || site.wardCode || "—"}
 												</span>
+												<span
+													className="top-confidence-badge"
+													data-tier={confidence.tier}
+													data-testid={`top-confidence-${position}`}
+													title={confidence.reasons
+														.map((reason) =>
+															confidenceReasonLabel(reason, locale),
+														)
+														.join("; ")}
+												>
+													{confidenceTierLabel(confidence.tier, locale)} ·{" "}
+													{confidence.score}/100
+												</span>
 												<span className="top-score">
-													{result.score === null
+													{primaryScore === null
 														? "—"
-														: `${result.score.toFixed(1)}/100`}
+														: `${primaryScore.toFixed(1)}/100`}
+													{site.smoothedScore !== undefined &&
+													rawScore !== null ? (
+														<small className="top-score-raw">
+															{" "}
+															({text.rawV2}: {rawScore.toFixed(1)})
+														</small>
+													) : null}
 												</span>
 											</div>
 											{(() => {
@@ -819,12 +877,101 @@ export function TopSitesPanel({
 													<p>
 														{text.why}: {axisLead(site, weights, text) ?? "—"}
 													</p>
+													<p>
+														{confidenceTierLabel(confidence.tier, locale)} (
+														{confidence.score}/100):{" "}
+														{confidence.reasons
+															.map((reason) =>
+																confidenceReasonLabel(reason, locale),
+															)
+															.join("; ")}
+													</p>
 												</div>
 											) : null}
 										</li>
 									);
 								})}
 							</ol>
+
+							{(run_.lowEvidenceSites?.length ?? 0) > 0 ||
+							(run_.lowEvidenceCount ?? 0) > 0 ? (
+								<details
+									className="top-low-evidence"
+									data-testid="top-low-evidence"
+								>
+									<summary>
+										{fill(text.lowEvidenceTitle, {
+											count: String(
+												run_.lowEvidenceCount ??
+													run_.lowEvidenceSites?.length ??
+													0,
+											),
+										})}
+									</summary>
+									<p className="hue-hint">{text.lowEvidenceNote}</p>
+									<ol className="top-list top-low-evidence-list">
+										{(run_.lowEvidenceSites ?? []).map((site, index) => {
+											const confidence =
+												site.confidence ?? computeSiteConfidence(site.result);
+											const primaryScore =
+												site.smoothedScore ?? site.result.score;
+											const rawScore =
+												site.rawScore ??
+												site.result.scoreRaw ??
+												site.result.score;
+											return (
+												<li
+													key={site.id}
+													className="top-row top-row-low-evidence"
+													data-confidence-tier={confidence.tier}
+												>
+													<div className="top-row-head">
+														<span className="top-rank">#{index + 1}</span>
+														<strong>{site.name}</strong>
+														<span className="hue-hint">
+															{site.wardName || site.wardCode || "—"}
+														</span>
+														<span
+															className="top-confidence-badge"
+															data-tier="low"
+														>
+															{confidenceTierLabel("low", locale)} ·{" "}
+															{confidence.score}/100
+														</span>
+														<span className="top-score">
+															{primaryScore === null
+																? "—"
+																: `${primaryScore.toFixed(1)}/100`}
+															{rawScore !== null ? (
+																<small className="top-score-raw">
+																	{" "}
+																	({text.rawV2}: {rawScore.toFixed(1)})
+																</small>
+															) : null}
+														</span>
+													</div>
+													<p className="hue-hint">
+														{fill(text.coverage, {
+															same: String(confidence.recordedSameIndustry),
+															all: String(confidence.referencePoiCount),
+														})}
+													</p>
+													{onLocate ? (
+														<div className="study-actions">
+															<button
+																type="button"
+																onClick={() => onLocate(site)}
+															>
+																{text.locate}
+															</button>
+														</div>
+													) : null}
+												</li>
+											);
+										})}
+									</ol>
+								</details>
+							) : null}
 
 							<div className="study-compare-top-selection">
 								<h3>{text.selection}</h3>

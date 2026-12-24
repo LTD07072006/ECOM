@@ -172,7 +172,7 @@ describe("published company precision", () => {
 			exact += 1;
 			if (String(point.lat).split(".")[1]?.length === 7) sevenDecimals += 1;
 		}
-		expect(exact).toBe(881);
+		expect(exact).toBe(951);
 		// A rounding bug would be invisible if the file were all short values.
 		expect(sevenDecimals).toBeGreaterThan(0);
 	});

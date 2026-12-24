@@ -184,7 +184,7 @@ describe("workspace copy", () => {
 		expect(vi).toContain("Overture Maps Places");
 		expect(vi).toContain("CDLA-Permissive-2.0");
 		expect(vi).toContain("18/11/2026");
-		expect(vi).toContain("862");
+		expect(vi).toContain("917");
 		expect(vi).not.toContain("tôn thép");
 	});
 

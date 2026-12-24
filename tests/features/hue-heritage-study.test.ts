@@ -231,9 +231,9 @@ describe("heritage denominators keep both samples", () => {
 
 	test("company rows report the sample and the review flag without summing POIs", () => {
 		const figures = heritageDenominators(published);
-		expect(figures.companies).toBe(881);
-		expect(figures.sampleCompanies).toBe(879);
-		expect(figures.reviewCompanies).toBe(2);
+		expect(figures.companies).toBe(951);
+		expect(figures.sampleCompanies).toBe(934);
+		expect(figures.reviewCompanies).toBe(17);
 		expect(figures.pois).not.toBe(
 			(figures.pois ?? 0) + (figures.companies ?? 0),
 		);

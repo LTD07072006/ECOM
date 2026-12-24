@@ -522,7 +522,7 @@ test("only named POIs reach the map without changing the study or business coord
 	);
 	expect(data.pois?.features.length).toBe(2935);
 	expect(shown.companies).toBe(data.companies);
-	expect(shown.companies?.features.length).toBe(881);
+	expect(shown.companies?.features.length).toBe(951);
 	expect(
 		shown.companies?.features.every((f) => {
 			const c = coordinatesOf(f);

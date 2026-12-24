@@ -40,12 +40,12 @@ describe("Huế: map, search, detail and export on the 03/12/2026 snapshot", () 
 	test("every displayed reference company and café has a searchable, resolvable source ID", () => {
 		const index = buildHueIndex(sample, visible);
 		const companies = searchHue(index, "cong ty");
-		expect(companies.total).toBe(68);
+		expect(companies.total).toBe(71);
 		const allSites = Array.from(
 			{ length: searchHue(index, "", { scope: "companies" }).pages },
 			(_, i) => searchHue(index, "", { scope: "companies", page: i + 1 }).rows,
 		).flat();
-		expect(allSites).toHaveLength(879);
+		expect(allSites).toHaveLength(934);
 		const dongBa = searchHue(index, "dong ba");
 		expect([...new Set(dongBa.groups.map((g) => g.role))]).toEqual([
 			"pois",

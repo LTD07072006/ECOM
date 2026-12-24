@@ -72,7 +72,7 @@ try {
 			const row = document.querySelector(".hue-scope-stats")?.textContent ?? "";
 			const market = document.querySelector(".hue-market")?.textContent ?? "";
 			return (
-				["30.444", "2.935", "968"].every((figure) => row.includes(figure)) &&
+				["30.444", "2.935", "934"].every((figure) => row.includes(figure)) &&
 				market.includes("Đang vẽ 235 điểm")
 			);
 		},
@@ -82,7 +82,7 @@ try {
 	const statsText = (
 		await page.locator(".hue-scope-stats").innerText()
 	).replace(/\s+/g, " ");
-	for (const figure of ["30.444", "2.935", "968"])
+	for (const figure of ["30.444", "2.935", "934"])
 		check(statsText.includes(figure), `the page shows ${figure}`);
 	// The published layers are what the deck quotes; a blank map is a failed run.
 	check(

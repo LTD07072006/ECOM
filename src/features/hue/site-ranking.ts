@@ -15,6 +15,12 @@ import {
 	type SiteCandidate,
 } from "./site-candidates";
 import {
+	computeSiteConfidence,
+	computeSmoothedScore,
+	type SiteConfidence,
+	TOP_RANKING_FORMULA_VERSION,
+} from "./site-confidence";
+import {
 	defaultDemandMode,
 	type EnrichedSiteResult,
 	type Pillars,
@@ -47,7 +53,11 @@ export function topSiteSensitivity(options: TopOptions, sites: TopSite[]) {
 					options.excludedIds.length
 						? { excludeReason: "user-selected-anchor-replacement" }
 						: {},
-				).map((result) => result.scoreRaw),
+				).map(
+					(result) =>
+						computeSmoothedScore(result, weights)?.smoothedScore ??
+						result.scoreRaw,
+				),
 			})),
 		),
 	);
@@ -73,6 +83,14 @@ export type TopSite = {
 	wardName: string;
 	rank: number;
 	result: EnrichedSiteResult;
+	/** Evidence confidence indicator computed by `computeSiteConfidence`. */
+	confidence?: SiteConfidence;
+	/** Unmodified `hue-site-score.v2` raw weighted score. */
+	rawScore?: number;
+	/** Empirical-Bayes smoothed score used for `hue-top-ranking.v3-smoothed`. */
+	smoothedScore?: number;
+	/** Ranking formula identifier (separate from underlying `SITE_FORMULA_VERSION`). */
+	rankingFormulaVersion?: typeof TOP_RANKING_FORMULA_VERSION;
 };
 
 export type TopSiteCoverage = {
@@ -97,6 +115,8 @@ export type TopRun = {
 	key: string;
 	dataVersion: string;
 	formulaVersion: string;
+	/** Ranking formula version (`hue-top-ranking.v3-smoothed`). */
+	rankingFormulaVersion?: typeof TOP_RANKING_FORMULA_VERSION;
 
 	industry: Industry;
 	radiusKm: number;
@@ -111,6 +131,10 @@ export type TopRun = {
 	minDistanceM: number;
 	rejected: Record<string, number>;
 	sites: TopSite[];
+	/** Low-evidence scored sites (up to 5) ranked separately to avoid OSM blind-spot bias. */
+	lowEvidenceSites?: TopSite[];
+	/** Total number of eligible scored candidates placed in the low-evidence group. */
+	lowEvidenceCount?: number;
 };
 
 export type TopOptions = {
@@ -167,6 +191,7 @@ export function topRunKey(options: TopOptions): string {
 		`v=${options.data.version ?? "live"}`,
 		`layers=${layerSignature(options.data)}`,
 		`f=${SITE_FORMULA_VERSION}`,
+		`rf=${TOP_RANKING_FORMULA_VERSION}`,
 		`rules=${SITE_CANDIDATE_RULES}`,
 		`mode=${defaultDemandMode(options.industry)}`,
 		`scope=${options.wardCode.trim() || "city"}`,
@@ -196,19 +221,23 @@ function yieldToMain(): Promise<void> {
 type Scored = {
 	candidate: SiteCandidate;
 	result: EnrichedSiteResult;
-	scoreRaw: number;
+	rawScore: number;
+	smoothedScore: number;
+	confidence: SiteConfidence;
 };
 
 /**
- * Sorts by unrounded `scoreRaw` descending, re-orders each Compare-threshold
- * tie band by stable source id and assigns Compare-style competition ranks.
+ * Sorts by unrounded `smoothedScore` descending, re-orders each
+ * Compare-threshold tie band by stable source id and assigns Compare-style
+ * competition ranks.
  */
 function rankEligible(
 	entries: readonly Scored[],
 ): (Scored & { rank: number })[] {
 	const sorted = [...entries].sort(
 		(a, b) =>
-			b.scoreRaw - a.scoreRaw || stableCompare(a.candidate.id, b.candidate.id),
+			b.smoothedScore - a.smoothedScore ||
+			stableCompare(a.candidate.id, b.candidate.id),
 	);
 	const ranked: (Scored & { rank: number })[] = [];
 	let group: Scored[] = [];
@@ -226,16 +255,75 @@ function rankEligible(
 		const item = sorted[index];
 		if (
 			previousScore !== null &&
-			Math.abs(item.scoreRaw - previousScore) > TOP_TIE_EPSILON
+			Math.abs(item.smoothedScore - previousScore) > TOP_TIE_EPSILON
 		) {
 			flush();
 			groupRank = index + 1;
 		}
 		group.push(item);
-		previousScore = item.scoreRaw;
+		previousScore = item.smoothedScore;
 	}
 	flush();
 	return ranked;
+}
+
+function selectWithSpacing(
+	ranked: readonly (Scored & { rank: number })[],
+	minDistanceM: number,
+): { selected: Scored[]; skipped: number } {
+	const selected: Scored[] = [];
+	let skipped = 0;
+	for (const entry of ranked) {
+		if (selected.length >= TOP_SITE_LIMIT) break;
+		if (minDistanceM > 0) {
+			const tooClose = selected.some(
+				(accepted) =>
+					distanceKm(
+						{ lon: accepted.candidate.lon, lat: accepted.candidate.lat },
+						{ lon: entry.candidate.lon, lat: entry.candidate.lat },
+					) *
+						1000 <
+					minDistanceM,
+			);
+			if (tooClose) {
+				skipped += 1;
+				continue;
+			}
+		}
+		selected.push(entry);
+	}
+	return { selected, skipped };
+}
+
+function toTopSites(selected: readonly Scored[]): TopSite[] {
+	const sites: TopSite[] = [];
+	let previousScore: number | null = null;
+	let previousRank = 0;
+	selected.forEach((entry, index) => {
+		const rank =
+			previousScore !== null &&
+			Math.abs(entry.smoothedScore - previousScore) <= TOP_TIE_EPSILON
+				? previousRank
+				: index + 1;
+		previousScore = entry.smoothedScore;
+		previousRank = rank;
+		sites.push({
+			id: entry.candidate.id,
+			source: entry.candidate.source,
+			name: entry.candidate.name,
+			lon: entry.candidate.lon,
+			lat: entry.candidate.lat,
+			wardCode: entry.candidate.wardCode,
+			wardName: entry.candidate.wardName,
+			rank,
+			result: entry.result,
+			confidence: entry.confidence,
+			rawScore: entry.rawScore,
+			smoothedScore: entry.smoothedScore,
+			rankingFormulaVersion: TOP_RANKING_FORMULA_VERSION,
+		});
+	});
+	return sites;
 }
 
 /**
@@ -288,7 +376,15 @@ export async function rankTopSites(
 			const result = results[index];
 			const scoreRaw = result?.scoreRaw;
 			if (result && typeof scoreRaw === "number" && Number.isFinite(scoreRaw)) {
-				eligible.push({ candidate, result, scoreRaw });
+				const confidence = computeSiteConfidence(result);
+				const smoothed = computeSmoothedScore(result, options.weights);
+				eligible.push({
+					candidate,
+					result,
+					rawScore: scoreRaw,
+					smoothedScore: smoothed?.smoothedScore ?? scoreRaw,
+					confidence,
+				});
 				return;
 			}
 			if (!result) {
@@ -319,53 +415,22 @@ export async function rankTopSites(
 	}
 	throwIfAborted(signal);
 
-	const ranked = rankEligible(eligible);
+	const qualified = eligible.filter((entry) => entry.confidence.tier !== "low");
+	const lowEvidence = eligible.filter(
+		(entry) => entry.confidence.tier === "low",
+	);
 	const minDistanceM = topMinDistanceM(options.radiusKm, options.diverse);
-	const selected: Scored[] = [];
-	let skipped = 0;
-	for (const entry of ranked) {
-		if (selected.length >= TOP_SITE_LIMIT) break;
-		if (minDistanceM > 0) {
-			const tooClose = selected.some(
-				(accepted) =>
-					distanceKm(
-						{ lon: accepted.candidate.lon, lat: accepted.candidate.lat },
-						{ lon: entry.candidate.lon, lat: entry.candidate.lat },
-					) *
-						1000 <
-					minDistanceM,
-			);
-			if (tooClose) {
-				skipped += 1;
-				continue;
-			}
-		}
-		selected.push(entry);
-	}
-
-	const sites: TopSite[] = [];
-	let previousScore: number | null = null;
-	let previousRank = 0;
-	selected.forEach((entry, index) => {
-		const rank =
-			previousScore !== null &&
-			Math.abs(entry.scoreRaw - previousScore) <= TOP_TIE_EPSILON
-				? previousRank
-				: index + 1;
-		previousScore = entry.scoreRaw;
-		previousRank = rank;
-		sites.push({
-			id: entry.candidate.id,
-			source: entry.candidate.source,
-			name: entry.candidate.name,
-			lon: entry.candidate.lon,
-			lat: entry.candidate.lat,
-			wardCode: entry.candidate.wardCode,
-			wardName: entry.candidate.wardName,
-			rank,
-			result: entry.result,
-		});
-	});
+	const mainSelection = selectWithSpacing(
+		rankEligible(qualified),
+		minDistanceM,
+	);
+	const lowSelection = selectWithSpacing(
+		rankEligible(lowEvidence),
+		minDistanceM,
+	);
+	const sites = toTopSites(mainSelection.selected);
+	const lowEvidenceSites = toTopSites(lowSelection.selected);
+	const skipped = mainSelection.skipped;
 
 	const matrix = topSiteSensitivity(options, sites);
 	for (const row of matrix) {
@@ -381,6 +446,7 @@ export async function rankTopSites(
 		dataVersion: options.data.version ?? "live",
 		poiSourceDate: options.poiSourceDate,
 		formulaVersion: SITE_FORMULA_VERSION,
+		rankingFormulaVersion: TOP_RANKING_FORMULA_VERSION,
 
 		industry: options.industry,
 		radiusKm: options.radiusKm,
@@ -395,5 +461,7 @@ export async function rankTopSites(
 		minDistanceM,
 		rejected: sortedRejected,
 		sites,
+		lowEvidenceSites,
+		lowEvidenceCount: lowEvidence.length,
 	};
 }

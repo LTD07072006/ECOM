@@ -103,7 +103,7 @@ test("Huế keeps legend counts, hidden categories and selected POIs in sync", a
 	await expect(legend).toContainText("Điểm công ty OSM (19)", {
 		timeout: 30000,
 	});
-	await expect(legend).toContainText("Cơ sở Overture (951)");
+	await expect(legend).toContainText("Cơ sở Overture (932)");
 	await expect(cafe).toContainText("(235)");
 	await expect(page.locator(".hue-focus")).toContainText("Mọt");
 	await cafe.locator("input").uncheck();

@@ -87,11 +87,15 @@ test("additional sites are sourced, multisector and not registry records", () =>
 	const sites = businesses.features.filter(
 		(item) => item.properties.source === "overture",
 	);
-	expect(sites).toHaveLength(862);
+	const sampleSites = sites.filter((item) => item.properties.sample === true);
+	const reviewSites = sites.filter((item) => item.properties.sample === false);
+	expect(sites).toHaveLength(932);
+	expect(sampleSites).toHaveLength(917);
+	expect(reviewSites).toHaveLength(15);
 	expect(
 		new Set(businesses.features.map((f) => String(f.geometry.coordinates)))
 			.size,
-	).toBe(881);
+	).toBe(951);
 	const key = (f: Feature) =>
 		String(f.properties.name ?? "")
 			.normalize("NFD")
@@ -126,7 +130,9 @@ test("additional sites are sourced, multisector and not registry records", () =>
 	for (const { properties: props, geometry } of sites) {
 		expect(props.id).toMatch(/^overture\/[a-f0-9-]{36}$/);
 		expect(props.sourceDate).toBe("2026-11-18");
-		expect(props.verification).toBe("unverified");
+		expect(props.verification).toBe(
+			props.sample === false ? "review" : "unverified",
+		);
 		expect(props.enterpriseCode).toBeUndefined();
 		expect(props.siteType).toBe("overture-place");
 		expect(props.name).not.toMatch(
@@ -135,17 +141,54 @@ test("additional sites are sourced, multisector and not registry records", () =>
 		expect(props.name).not.toMatch(/(?:\d[ .-]*){8}|https?:|@/i);
 		expect(geometry.type).toBe("Point");
 	}
-	const normNames = sites.map((f) =>
-		String(f.properties.name ?? "")
+	const normName = (value: unknown) =>
+		String(value ?? "")
 			.normalize("NFD")
 			.replace(/\p{Mn}/gu, "")
 			.replaceAll("đ", "d")
 			.replaceAll("Đ", "D")
 			.toLowerCase()
 			.replace(/\s+/g, " ")
-			.trim(),
-	);
-	expect(new Set(normNames).size).toBe(sites.length);
+			.trim();
+	const distanceM = (a: [number, number], b: [number, number]) => {
+		const r = 6371008.8;
+		const p1 = (a[1] * Math.PI) / 180;
+		const p2 = (b[1] * Math.PI) / 180;
+		const dp = ((b[1] - a[1]) * Math.PI) / 180;
+		const dl = ((b[0] - a[0]) * Math.PI) / 180;
+		const h =
+			Math.sin(dp / 2) ** 2 +
+			Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
+		return 2 * r * Math.asin(Math.min(1, Math.sqrt(h)));
+	};
+	// Same-name Overture rows keep multi-branch chains > 500 m apart and never
+	// retain near-duplicates <= 150 m apart.
+	const byName = new Map<string, Feature[]>();
+	for (const site of sites) {
+		const n = normName(site.properties.name);
+		byName.set(n, [...(byName.get(n) ?? []), site]);
+	}
+	for (const group of byName.values()) {
+		for (let i = 0; i < group.length; i += 1) {
+			for (let j = i + 1; j < group.length; j += 1) {
+				expect(
+					distanceM(
+						positions(group[i].geometry)[0],
+						positions(group[j].geometry)[0],
+					),
+				).toBeGreaterThan(150);
+			}
+		}
+	}
+	for (const review of reviewSites) {
+		expect(
+			byName.get(normName(review.properties.name))?.length,
+		).toBeGreaterThan(1);
+	}
+	// Multi-branch retail chains are preserved instead of city-wide name-merged.
+	expect(byName.get("dien may xanh")).toHaveLength(5);
+	expect(byName.get("viettel store")).toHaveLength(3);
+	expect(byName.get("fpt shop")).toHaveLength(2);
 });
 
 describe("Huế OSM layers", () => {

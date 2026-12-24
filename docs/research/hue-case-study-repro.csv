@@ -1,0 +1,85 @@
+﻿section,scope_or_scenario,radius_km,code_or_rank,name,osm_id,ward,score_v2,smoothed_score,confidence_tier,confidence_score,demand_pct,competition_pct,access_pct,cafes_osm,companies,proxy_population,main_roads,local_roads,thin_sample,notes
+case_study_candidate,free_pin_default_weights,0.5,A,Mọt,node/9852477504,Phường Thuận Hóa,59.8684,,,,94.7368,2.6316,84.2105,41,45,7756.48,7,51,false,13 Kiệt 64 Nguyễn Công Trứ
+case_study_candidate,free_pin_default_weights,0.5,B,Highlands Coffee,node/7127627927,Phường Thuận Hóa,53.2895,,,,94.7368,2.6316,57.8947,43,32,9792.77,9,17,false,38 Lê Lợi
+case_study_candidate,free_pin_default_weights,0.5,C,Lam Cafè,node/6448927585,Phường Thuận Hóa,61.8421,,,,97.3684,5.2632,84.2105,14,40,10169.36,1,56,false,100 Nguyễn Huệ
+demand_norm_p13,pop70_sites30,0.5,A,A — Mọt,,Phường Thuận Hóa,59.8684,60.1842,,,95.5263,,,,,,,,,pPop=94.7368; pSites=97.3684; delta=0.3158; rankChanged=false
+demand_norm_p13,pop70_sites30,0.5,B,B — Highlands Coffee,,Phường Thuận Hóa,53.2895,53.6053,,,95.5263,,,,,,,,,pPop=94.7368; pSites=97.3684; delta=0.3158; rankChanged=false
+demand_norm_p13,pop70_sites30,0.5,C,C — Lam Cafè,,Phường Thuận Hóa,61.8421,61.8421,,,97.3684,,,,,,,,,pPop=97.3684; pSites=97.3684; delta=0; rankChanged=false
+demand_norm_p13,pop50_sites50,0.5,A,A — Mọt,,Phường Thuận Hóa,59.8684,60.3947,,,96.0526,,,,,,,,,pPop=94.7368; pSites=97.3684; delta=0.5263; rankChanged=false
+demand_norm_p13,pop50_sites50,0.5,B,B — Highlands Coffee,,Phường Thuận Hóa,53.2895,53.8158,,,96.0526,,,,,,,,,pPop=94.7368; pSites=97.3684; delta=0.5263; rankChanged=false
+demand_norm_p13,pop50_sites50,0.5,C,C — Lam Cafè,,Phường Thuận Hóa,61.8421,61.8421,,,97.3684,,,,,,,,,pPop=97.3684; pSites=97.3684; delta=0; rankChanged=false
+demand_norm_p13,pop30_sites70,0.5,A,A — Mọt,,Phường Thuận Hóa,59.8684,60.6053,,,96.5789,,,,,,,,,pPop=94.7368; pSites=97.3684; delta=0.7368; rankChanged=false
+demand_norm_p13,pop30_sites70,0.5,B,B — Highlands Coffee,,Phường Thuận Hóa,53.2895,54.0263,,,96.5789,,,,,,,,,pPop=94.7368; pSites=97.3684; delta=0.7368; rankChanged=false
+demand_norm_p13,pop30_sites70,0.5,C,C — Lam Cafè,,Phường Thuận Hóa,61.8421,61.8421,,,97.3684,,,,,,,,,pPop=97.3684; pSites=97.3684; delta=0; rankChanged=false
+top5_citywide,all_city,0.5,1,Thúy Mỳ Quảng,node/11618094592,Phường Thuận Hóa,66.5789,75.2138,medium,57,94.7368,10.5263,100,3,22,8978.24,,,true,hue-top-ranking.v3-smoothed
+top5_citywide,all_city,0.5,1,Cơm hến Hoa Đông,node/7223176485,Phường Vỹ Dạ,66.5789,75.2138,medium,60,94.7368,10.5263,100,3,20,5682.18,,,true,hue-top-ranking.v3-smoothed
+top5_citywide,all_city,0.5,3,43 House Coffee,node/13245044001,Phường Thuận Hóa,67.1711,75.1023,medium,55,97.3684,9.2105,100,4,24,10200.71,,,true,hue-top-ranking.v3-smoothed
+top5_citywide,all_city,0.5,4,Ân Ký Dê Núi,node/14251194901,Phường Thuận Hóa,65.9211,74.5559,medium,42,94.7368,10.5263,97.3684,3,5,6728.55,,,true,hue-top-ranking.v3-smoothed
+top5_citywide,all_city,0.5,5,Bún Chả Cá CƯỜNG NY,node/11586753635,Phường An Cựu,65.5263,74.1612,medium,52,92.1053,10.5263,100,3,53,3045.91,,,true,hue-top-ranking.v3-smoothed
+top5_citywide_low_evidence,all_city,0.5,1,P.K Home,node/6831990515,Phường Phú Xuân,85.9211,80.3947,low,22,94.7368,65.7895,100,0,7,9855.08,,,true,no-recorded-same-industry|very-small-poi-reference
+top5_citywide_low_evidence,all_city,0.5,2,Kim chi,node/14284517411,Phường Phú Xuân,85.2632,79.7368,low,30,94.7368,65.7895,97.3684,0,3,8034.2,,,true,no-recorded-same-industry
+top5_citywide_low_evidence,all_city,0.5,3,Minh Bia Lạnh,node/13243337501,Phường An Cựu,84.8684,79.3421,low,23,92.1053,65.7895,100,0,22,2599.43,,,true,no-recorded-same-industry|very-small-poi-reference
+top5_citywide_low_evidence,all_city,0.5,3,Winmart,node/13432080155,Phường Vỹ Dạ,84.8684,79.3421,low,32,92.1053,65.7895,100,0,13,3190.52,,,true,no-recorded-same-industry
+top5_citywide_low_evidence,all_city,0.5,5,Doanh Nghiệp Tư Nhân Vinh Bình,node/14305374235,Phường Phú Xuân,84.6053,79.0789,low,27,94.7368,65.7895,94.7368,0,4,5906.65,,,true,no-recorded-same-industry|small-poi-reference
+top5_thuan_hoa,Phường Thuận Hóa,0.5,1,Thúy Mỳ Quảng,node/11618094592,Phường Thuận Hóa,66.5789,75.2138,medium,57,94.7368,10.5263,100,3,22,8978.24,,,true,hue-top-ranking.v3-smoothed
+top5_thuan_hoa,Phường Thuận Hóa,0.5,2,43 House Coffee,node/13245044001,Phường Thuận Hóa,67.1711,75.1023,medium,55,97.3684,9.2105,100,4,24,10200.71,,,true,hue-top-ranking.v3-smoothed
+top5_thuan_hoa,Phường Thuận Hóa,0.5,3,Ân Ký Dê Núi,node/14251194901,Phường Thuận Hóa,65.9211,74.5559,medium,42,94.7368,10.5263,97.3684,3,5,6728.55,,,true,hue-top-ranking.v3-smoothed
+top5_thuan_hoa,Phường Thuận Hóa,0.5,4,Tiệm Bánh Quang Trung,node/6167631985,Phường Thuận Hóa,66.0526,73.4211,medium,66,97.3684,7.8947,97.3684,5,23,10263.4,,,true,hue-top-ranking.v3-smoothed
+top5_thuan_hoa,Phường Thuận Hóa,0.5,5,NGÂM cà phê,node/11474827258,Phường Thuận Hóa,66.0526,72.7512,medium,70,97.3684,7.8947,97.3684,6,32,10091,,,true,hue-top-ranking.v3-smoothed
+top5_thuan_hoa_low_evidence,Phường Thuận Hóa,0.5,1,Amber Homestay Huế,node/13706048892,Phường Thuận Hóa,70.0658,78.125,low,31,94.7368,22.3684,97.3684,1,2,6364.22,,,true,very-few-same-industry|small-poi-reference
+top5_thuan_hoa_low_evidence,Phường Thuận Hóa,0.5,2,WinMart+,node/13664777539,Phường Thuận Hóa,66.3816,75.9211,low,57,94.7368,11.8421,97.3684,2,26,7457.98,,,true,very-few-same-industry
+top5_thuan_hoa_low_evidence,Phường Thuận Hóa,0.5,3,Ngói cafe,node/11409151561,Phường Thuận Hóa,65.0658,74.6053,low,40,94.7368,11.8421,92.1053,2,5,7664.81,,,true,very-few-same-industry
+top5_thuan_hoa_low_evidence,Phường Thuận Hóa,0.5,4,Kim’s Homestay new address,node/6290569385,Phường Thuận Hóa,66.1184,74.1776,low,30,94.7368,22.3684,81.5789,1,4,6560.57,,,true,very-few-same-industry|small-poi-reference
+top5_thuan_hoa_low_evidence,Phường Thuận Hóa,0.5,5,Nhà khách đoàn an điều dưỡng 41 Huế,way/1172668058,Phường Thuận Hóa,64.1447,73.6842,low,57,97.3684,11.8421,84.2105,2,4,10205.88,,,true,very-few-same-industry
+case_study_candidate,free_pin_default_weights,1,A,Mọt,node/9852477504,Phường Thuận Hóa,63.1579,,,,94.7368,2.6316,97.3684,81,136,27597.79,27,207,false,13 Kiệt 64 Nguyễn Công Trứ
+case_study_candidate,free_pin_default_weights,1,B,Highlands Coffee,node/7127627927,Phường Thuận Hóa,62.6974,,,,94.7368,1.3158,97.3684,100,140,34470.46,45,202,false,38 Lê Lợi
+case_study_candidate,free_pin_default_weights,1,C,Lam Cafè,node/6448927585,Phường Thuận Hóa,62.5,,,,94.7368,2.6316,94.7368,73,139,37118.55,25,196,false,100 Nguyễn Huệ
+demand_norm_p13,pop70_sites30,1,A,A — Mọt,,Phường Thuận Hóa,63.1579,63.4737,,,95.5263,,,,,,,,,pPop=94.7368; pSites=97.3684; delta=0.3158; rankChanged=false
+demand_norm_p13,pop70_sites30,1,B,B — Highlands Coffee,,Phường Thuận Hóa,62.6974,63.0132,,,95.5263,,,,,,,,,pPop=94.7368; pSites=97.3684; delta=0.3158; rankChanged=false
+demand_norm_p13,pop70_sites30,1,C,C — Lam Cafè,,Phường Thuận Hóa,62.5,62.8158,,,95.5263,,,,,,,,,pPop=94.7368; pSites=97.3684; delta=0.3158; rankChanged=false
+demand_norm_p13,pop50_sites50,1,A,A — Mọt,,Phường Thuận Hóa,63.1579,63.6842,,,96.0526,,,,,,,,,pPop=94.7368; pSites=97.3684; delta=0.5263; rankChanged=false
+demand_norm_p13,pop50_sites50,1,B,B — Highlands Coffee,,Phường Thuận Hóa,62.6974,63.2237,,,96.0526,,,,,,,,,pPop=94.7368; pSites=97.3684; delta=0.5263; rankChanged=false
+demand_norm_p13,pop50_sites50,1,C,C — Lam Cafè,,Phường Thuận Hóa,62.5,63.0263,,,96.0526,,,,,,,,,pPop=94.7368; pSites=97.3684; delta=0.5263; rankChanged=false
+demand_norm_p13,pop30_sites70,1,A,A — Mọt,,Phường Thuận Hóa,63.1579,63.8947,,,96.5789,,,,,,,,,pPop=94.7368; pSites=97.3684; delta=0.7368; rankChanged=false
+demand_norm_p13,pop30_sites70,1,B,B — Highlands Coffee,,Phường Thuận Hóa,62.6974,63.4342,,,96.5789,,,,,,,,,pPop=94.7368; pSites=97.3684; delta=0.7368; rankChanged=false
+demand_norm_p13,pop30_sites70,1,C,C — Lam Cafè,,Phường Thuận Hóa,62.5,63.2368,,,96.5789,,,,,,,,,pPop=94.7368; pSites=97.3684; delta=0.7368; rankChanged=false
+top5_citywide,all_city,1,1,Chợ Phú Bình,way/367959548,Phường Phú Xuân,67.5,75.5592,medium,60,94.7368,13.1579,100,3,10,33495.51,,,true,hue-top-ranking.v3-smoothed
+top5_citywide,all_city,1,2,Tra That,node/4388518492,Phường Kim Long,66.4474,74.5066,medium,60,92.1053,13.1579,100,3,16,12754.95,,,true,hue-top-ranking.v3-smoothed
+top5_citywide,all_city,1,2,Khách sạn Nhà hàng tiệc cưới Trúc Xanh,node/4511359692,Phường Kim Long,66.4474,74.5066,medium,60,92.1053,13.1579,100,3,6,11086.06,,,true,hue-top-ranking.v3-smoothed
+top5_citywide,all_city,1,4,Bánh O Le (104/17/9 Kim Long Street),node/4485096894,Phường Kim Long,65.3947,73.4539,medium,60,89.4737,13.1579,100,3,12,8577.35,,,true,hue-top-ranking.v3-smoothed
+top5_citywide,all_city,1,5,Be cà phê,node/11449099769,Phường Mỹ Thượng,64.7368,72.7961,medium,49,89.4737,13.1579,97.3684,3,35,9797.93,,,true,hue-top-ranking.v3-smoothed
+top5_citywide_low_evidence,all_city,1,1,Kim chi,node/14284517411,Phường Phú Xuân,69.1447,76.7105,low,46,94.7368,19.7368,97.3684,2,5,26277.03,,,true,very-few-same-industry
+top5_citywide_low_evidence,all_city,1,1,Cà phê Cảnh Viên,node/3758450148,Phường Phú Xuân,69.1447,76.7105,low,54,94.7368,19.7368,97.3684,2,12,22842.27,,,true,very-few-same-industry
+top5_citywide_low_evidence,all_city,1,3,HP3 BBQ AEONMALL HUẾ,node/12234491447,Phường An Cựu,71.6447,76.6338,low,36,89.4737,32.8947,97.3684,1,42,8097.58,,,true,very-few-same-industry
+top5_citywide_low_evidence,all_city,1,4,ROW. Roaster,node/12629737908,Phường Vỹ Dạ,68.0921,75.6579,low,45,92.1053,19.7368,97.3684,2,16,15880.87,,,true,very-few-same-industry
+top5_citywide_low_evidence,all_city,1,5,Pharmacity,node/13647311614,Phường Phú Xuân,67.8289,75.3947,low,56,94.7368,19.7368,92.1053,2,15,27599.76,,,true,very-few-same-industry
+top5_thuan_hoa,Phường Thuận Hóa,1,1,Kim’s Homestay new address,node/6290569385,Phường Thuận Hóa,63.2895,70.6579,medium,67,92.1053,7.8947,94.7368,5,17,21119.92,,,true,hue-top-ranking.v3-smoothed
+top5_thuan_hoa,Phường Thuận Hóa,1,2,Ngói cafe,node/11409151561,Phường Thuận Hóa,63.6842,68.9474,medium,80,94.7368,7.8947,92.1053,9,18,25612.41,,,true,hue-top-ranking.v3-smoothed
+top5_thuan_hoa,Phường Thuận Hóa,1,3,Tequibar,node/13038564801,Phường Thuận Hóa,65.6579,68.8616,high,100,94.7368,7.8947,100,18,58,32577.53,,,false,hue-top-ranking.v3-smoothed
+top5_thuan_hoa,Phường Thuận Hóa,1,4,Ben Ngu Market,way/513649271,Phường Thuận Hóa,67.1053,68.7427,high,100,100,7.8947,97.3684,40,91,40724.88,,,false,hue-top-ranking.v3-smoothed
+top5_thuan_hoa,Phường Thuận Hóa,1,5,An Cafe,node/11539188075,Phường Thuận Hóa,64.3421,68.6765,high,90,94.7368,7.8947,94.7368,12,38,27583.73,,,false,hue-top-ranking.v3-smoothed
+top5_thuan_hoa_low_evidence,Phường Thuận Hóa,1,1,Amber Homestay Huế,node/13706048892,Phường Thuận Hóa,66.7763,74.3421,low,57,92.1053,19.7368,92.1053,2,8,14273.43,,,true,very-few-same-industry
+osm_simulation,S0_baseline,0.5,A,Mọt,,Phường Thuận Hóa,59.8684,,,,,2.6316,,41,,,,,,pois=2935; order=C > A > B
+osm_simulation,S0_baseline,0.5,B,Highlands Coffee,,Phường Thuận Hóa,53.2895,,,,,2.6316,,43,,,,,,pois=2935; order=C > A > B
+osm_simulation,S0_baseline,0.5,C,Lam Cafè,,Phường Thuận Hóa,61.8421,,,,,5.2632,,14,,,,,,pois=2935; order=C > A > B
+osm_simulation,S0_baseline,1,A,Mọt,,Phường Thuận Hóa,63.1579,,,,,2.6316,,81,,,,,,pois=2935; order=A > B > C
+osm_simulation,S0_baseline,1,B,Highlands Coffee,,Phường Thuận Hóa,62.6974,,,,,1.3158,,100,,,,,,pois=2935; order=A > B > C
+osm_simulation,S0_baseline,1,C,Lam Cafè,,Phường Thuận Hóa,62.5,,,,,2.6316,,73,,,,,,pois=2935; order=A > B > C
+osm_simulation,S1_minus6_mislabeled,0.5,A,Mọt,,Phường Thuận Hóa,59.8684,,,,,2.6316,,39,,,,,,pois=2929; order=C > A > B
+osm_simulation,S1_minus6_mislabeled,0.5,B,Highlands Coffee,,Phường Thuận Hóa,53.2895,,,,,2.6316,,41,,,,,,pois=2929; order=C > A > B
+osm_simulation,S1_minus6_mislabeled,0.5,C,Lam Cafè,,Phường Thuận Hóa,61.8421,,,,,5.2632,,14,,,,,,pois=2929; order=C > A > B
+osm_simulation,S1_minus6_mislabeled,1,A,Mọt,,Phường Thuận Hóa,63.1579,,,,,2.6316,,78,,,,,,pois=2929; order=A > C > B
+osm_simulation,S1_minus6_mislabeled,1,B,Highlands Coffee,,Phường Thuận Hóa,62.2368,,,,,0,,95,,,,,,pois=2929; order=A > C > B
+osm_simulation,S1_minus6_mislabeled,1,C,Lam Cafè,,Phường Thuận Hóa,62.5,,,,,2.6316,,70,,,,,,pois=2929; order=A > C > B
+osm_simulation,S2_plus3_missing,0.5,A,Mọt,,Phường Thuận Hóa,59.8684,,,,,2.6316,,41,,,,,,pois=2938; order=C > A > B
+osm_simulation,S2_plus3_missing,0.5,B,Highlands Coffee,,Phường Thuận Hóa,53.2895,,,,,2.6316,,43,,,,,,pois=2938; order=C > A > B
+osm_simulation,S2_plus3_missing,0.5,C,Lam Cafè,,Phường Thuận Hóa,61.8421,,,,,5.2632,,15,,,,,,pois=2938; order=C > A > B
+osm_simulation,S2_plus3_missing,1,A,Mọt,,Phường Thuận Hóa,63.1579,,,,,2.6316,,82,,,,,,pois=2938; order=A = B > C
+osm_simulation,S2_plus3_missing,1,B,Highlands Coffee,,Phường Thuận Hóa,63.1579,,,,,2.6316,,102,,,,,,pois=2938; order=A = B > C
+osm_simulation,S2_plus3_missing,1,C,Lam Cafè,,Phường Thuận Hóa,62.5,,,,,2.6316,,76,,,,,,pois=2938; order=A = B > C
+osm_simulation,S3_combined_fix,0.5,A,Mọt,,Phường Thuận Hóa,59.8684,,,,,2.6316,,39,,,,,,pois=2932; order=C > A > B
+osm_simulation,S3_combined_fix,0.5,B,Highlands Coffee,,Phường Thuận Hóa,53.2895,,,,,2.6316,,41,,,,,,pois=2932; order=C > A > B
+osm_simulation,S3_combined_fix,0.5,C,Lam Cafè,,Phường Thuận Hóa,61.8421,,,,,5.2632,,15,,,,,,pois=2932; order=C > A > B
+osm_simulation,S3_combined_fix,1,A,Mọt,,Phường Thuận Hóa,63.1579,,,,,2.6316,,79,,,,,,pois=2932; order=A > B > C
+osm_simulation,S3_combined_fix,1,B,Highlands Coffee,,Phường Thuận Hóa,62.6974,,,,,1.3158,,97,,,,,,pois=2932; order=A > B > C
+osm_simulation,S3_combined_fix,1,C,Lam Cafè,,Phường Thuận Hóa,62.5,,,,,2.6316,,73,,,,,,pois=2932; order=A > B > C

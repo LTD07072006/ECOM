@@ -635,7 +635,7 @@ test("Each one-tap chip narrows the drawn points to its own set", async ({
 	);
 	await companies.click();
 	await expect(companies).toHaveAttribute("aria-pressed", "true");
-	await expect(companies).toContainText("(968)");
+	await expect(companies).toContainText("(934)");
 	await expect(drawn).not.toContainText("Đang vẽ");
 	await expect(
 		page.locator('.hue-search-chips button[data-chip][aria-pressed="true"]'),

@@ -10,6 +10,7 @@
 import type { PDFDocument as PdfDocumentType, RGB } from "pdf-lib";
 import type { CompareSiteAnalysis } from "../compare-analysis";
 
+import { computeSiteConfidence, confidenceTierLabel } from "../site-confidence";
 import { type TopSite, topSiteCoverage } from "../site-ranking";
 import {
 	type ReportSnapshot,
@@ -290,7 +291,8 @@ function summaryPriority(
 	const topSites = sortedTopSites(snapshot);
 	if (topSites.length > 0) {
 		const first = topSites[0];
-		const score = first.result.scoreRaw ?? first.result.score;
+		const score =
+			first.smoothedScore ?? first.result.scoreRaw ?? first.result.score;
 		return fillTemplate(copy.priorityTop, {
 			rank: String(first.rank),
 			name: first.name,
@@ -526,10 +528,12 @@ function siteCaveats(
 ): string {
 	const result = site.result;
 	const { referencePoiCount, recordedSameIndustry } = topSiteCoverage(site);
+	const confidence = site.confidence ?? computeSiteConfidence(result);
 	const vi = locale === "vi";
 	const same = recordedSameIndustry ?? "—";
 	const total = referencePoiCount ?? "—";
 	const parts: string[] = [
+		`${confidenceTierLabel(confidence.tier, locale)} (${confidence.score}/100)`,
 		vi
 			? same + " cùng ngành / " + total + " POI tham chiếu"
 			: same + " same industry / " + total + " reference POIs",
@@ -613,6 +617,14 @@ function drawRecommendations(
 				})
 			: copy.topDiversityOff;
 	layout.paragraph(diversity, { size: 10, bold: true, gapAfter: 2 });
+	if (top.rankingFormulaVersion) {
+		layout.paragraph(
+			locale === "vi"
+				? `Công thức xếp hạng: ${top.rankingFormulaVersion} (làm trơn cạnh tranh Empirical-Bayes k=5, prior=50%; giữ nguyên điểm gốc v2 để đối chiếu).`
+				: `Ranking formula: ${top.rankingFormulaVersion} (Empirical-Bayes competition smoothing k=5, prior=50%; raw v2 score preserved for comparison).`,
+			{ size: 9, color: layout.palette.muted, gapAfter: 2 },
+		);
+	}
 	layout.paragraph(
 		(locale === "vi" ? "Nguồn POI OSM: " : "OSM POI snapshot: ") +
 			(top.poiSourceDate ?? copy.noData) +
@@ -698,17 +710,22 @@ function drawRecommendations(
 		copy.colScore,
 		copy.colCaveat,
 	];
-	const widths = [32, 102, 70, 114, 55, 137];
+	const widths = [28, 94, 62, 100, 74, 152];
 	const rows = sites.map((site, index) => {
 		const result = site.result;
 		const coords =
 			Number.isFinite(site.lon) && Number.isFinite(site.lat)
 				? `${site.lat.toFixed(6)}, ${site.lon.toFixed(6)}`
 				: "—";
-		const scoreRaw = result.scoreRaw ?? result.score;
+		const rawVal = site.rawScore ?? result.scoreRaw ?? result.score;
+		const primaryVal = site.smoothedScore ?? rawVal;
 		const score =
-			typeof scoreRaw === "number" && Number.isFinite(scoreRaw)
-				? `${fmtNumber(locale, scoreRaw, 1)}/100`
+			typeof primaryVal === "number" && Number.isFinite(primaryVal)
+				? site.smoothedScore !== undefined &&
+					typeof rawVal === "number" &&
+					Number.isFinite(rawVal)
+					? `${fmtNumber(locale, primaryVal, 1)}/100\n(v2: ${fmtNumber(locale, rawVal, 1)})`
+					: `${fmtNumber(locale, primaryVal, 1)}/100`
 				: "—";
 		return [
 			`#${index + 1}`,
@@ -725,6 +742,49 @@ function drawRecommendations(
 		color: layout.palette.muted,
 		gapAfter: 2,
 	});
+	const lowCount = top.lowEvidenceCount ?? top.lowEvidenceSites?.length ?? 0;
+	const lowSites = top.lowEvidenceSites ?? [];
+	if (lowCount > 0) {
+		layout.paragraph(
+			locale === "vi"
+				? `Vị trí bằng chứng mỏng — xếp riêng để tránh thiên lệch thiếu dữ liệu OSM (${fmtInteger(locale, lowCount)} ứng viên đủ điểm nhưng có < 3 POI cùng ngành hoặc < 5 POI tham chiếu):`
+				: `Low-evidence sites — ranked separately to avoid OSM blind-spot bias (${fmtInteger(locale, lowCount)} scored candidates with < 3 same-industry or < 5 reference POIs):`,
+			{ size: 9, bold: true, color: layout.palette.muted, gapAfter: 2 },
+		);
+		if (lowSites.length > 0) {
+			const lowHeaders = [
+				copy.colRank,
+				copy.colSite,
+				copy.colWard,
+				locale === "vi" ? "Điểm làm trơn (v2)" : "Smoothed (v2)",
+				locale === "vi" ? "Bằng chứng" : "Evidence",
+			];
+			const lowWidths = [30, 130, 82, 92, 176];
+			const lowRows = lowSites.slice(0, 5).map((site, idx) => {
+				const confidence =
+					site.confidence ?? computeSiteConfidence(site.result);
+				const rawVal =
+					site.rawScore ?? site.result.scoreRaw ?? site.result.score;
+				const smVal = site.smoothedScore ?? rawVal;
+				const scoreCell =
+					typeof smVal === "number" && Number.isFinite(smVal)
+						? `${fmtNumber(locale, smVal, 1)}/100 (v2: ${fmtNumber(locale, rawVal, 1)})`
+						: "—";
+				const evidenceCell =
+					locale === "vi"
+						? `${confidenceTierLabel("low", locale)} (${confidence.score}/100); ${confidence.recordedSameIndustry} cùng ngành / ${confidence.referencePoiCount} POI`
+						: `${confidenceTierLabel("low", locale)} (${confidence.score}/100); ${confidence.recordedSameIndustry} same / ${confidence.referencePoiCount} POI`;
+				return [
+					`#${idx + 1}`,
+					site.name || "—",
+					site.wardName || site.wardCode || "—",
+					scoreCell,
+					evidenceCell,
+				];
+			});
+			layout.table(lowHeaders, lowRows, lowWidths, { fontSize: 8.5 });
+		}
+	}
 	layout.paragraph(copy.topNotListing, {
 		size: 10,
 		color: layout.palette.muted,

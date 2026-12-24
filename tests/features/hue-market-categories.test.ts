@@ -58,7 +58,7 @@ test("market switches narrow the shared workspace without filtering business sit
 		hiddenCategories: ["cafe", "hotel"],
 	});
 	expect(data.pois?.features).toHaveLength(2935 - 318 - 151);
-	expect(data.companies?.features).toHaveLength(879);
+	expect(data.companies?.features).toHaveLength(934);
 	expect(data.pois?.features.some((f) => f.properties?.kind === "cafe")).toBe(
 		false,
 	);
@@ -232,7 +232,7 @@ describe("map category legend", () => {
 		expect(html).toContain("151");
 		expect(html).toContain("262");
 		expect(html).toContain("Điểm công ty OSM (17)");
-		expect(html).toContain("Cơ sở Overture (862)");
+		expect(html).toContain("Cơ sở Overture (917)");
 	});
 
 	test("the legend includes review rings only when those features are displayed", () => {
@@ -343,7 +343,7 @@ describe("the four matrix metrics", () => {
 				(feature) => pointProperties(feature).name !== "",
 			),
 		).toHaveLength(1750);
-		expect(matrixRows(published, "sample")).toHaveLength(879);
+		expect(matrixRows(published, "sample")).toHaveLength(934);
 		expect(boundaries.features).toHaveLength(40);
 		expect(streets.features).toHaveLength(30444);
 		const sites = matrixRows(published, "sample") ?? [];
@@ -351,16 +351,16 @@ describe("the four matrix metrics", () => {
 			sites.filter(
 				(feature) => feature.properties?.siteType === "overture-place",
 			),
-		).toHaveLength(862);
+		).toHaveLength(917);
 		expect(
 			sites.filter((feature) => feature.properties?.siteType === "osm-company"),
 		).toHaveLength(17);
-		// 970 rows minus the two OSM rows flagged for review.
+		// 951 rows minus the 17 rows flagged for review (2 OSM, 15 Overture).
 		expect(
 			published.companies?.features.filter(
 				(feature) => pointProperties(feature).sample === false,
 			),
-		).toHaveLength(2);
+		).toHaveLength(17);
 	});
 
 	test("a review row is never a business site and no row is a legal entity", () => {
@@ -374,7 +374,7 @@ describe("the four matrix metrics", () => {
 		expect(sharedDefinitions.en.legalEntity).toContain("legal entity");
 	});
 
-	test("Thuận Hóa: 977 POI rows, 636 named, 214 sample sites", () => {
+	test("Thuận Hóa: 977 POI rows, 636 named, 225 sample sites", () => {
 		const rows = inWard(published, "19789");
 		expect(rows).toHaveLength(977);
 		expect(
@@ -386,7 +386,7 @@ describe("the four matrix metrics", () => {
 					pointProperties(feature).ward === "19789" &&
 					pointProperties(feature).sample !== false,
 			),
-		).toHaveLength(214);
+		).toHaveLength(225);
 	});
 });
 

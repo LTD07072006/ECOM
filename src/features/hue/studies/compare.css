@@ -1873,6 +1873,65 @@
 	font-variant-numeric: tabular-nums;
 }
 
+.top-score-raw {
+	font-weight: 400;
+	color: var(--lane-ink-2);
+	font-size: 0.78em;
+}
+
+.top-confidence-badge {
+	display: inline-flex;
+	align-items: center;
+	padding: 0.1rem 0.45rem;
+	border-radius: 999px;
+	border: 1px solid transparent;
+	font-size: 0.72rem;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.top-confidence-badge[data-tier="high"] {
+	background: #e6f4f1;
+	border-color: #0f766e;
+	color: #115e59;
+}
+
+.top-confidence-badge[data-tier="medium"] {
+	background: #fef3c7;
+	border-color: #b45309;
+	color: #78350f;
+}
+
+.top-confidence-badge[data-tier="low"] {
+	background: #f1f5f9;
+	border-color: #64748b;
+	color: #334155;
+}
+
+.top-low-evidence {
+	border: 1px dashed #94a3b8;
+	border-radius: 0.5rem;
+	padding: 0.5rem 0.65rem;
+	background: #f8fafc;
+}
+
+.top-low-evidence > summary {
+	cursor: pointer;
+	font-size: 0.84rem;
+	font-weight: 600;
+	color: #334155;
+}
+
+.top-low-evidence-list {
+	margin-top: 0.45rem;
+}
+
+.top-row-low-evidence {
+	background: #fcfdff;
+	border-style: dashed;
+}
+
 .top-warning {
 	display: inline-flex;
 	inline-size: fit-content;

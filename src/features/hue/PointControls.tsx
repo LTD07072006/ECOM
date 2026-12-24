@@ -97,7 +97,7 @@ const controlsCopy = {
 		companies: "Công ty và cơ sở trong tệp",
 		evidence: "Phân loại bằng chứng doanh nghiệp",
 		evidenceEmpty:
-			"Chưa có cơ sở nào có bằng chứng doanh nghiệp được xác minh theo bộ lọc này (toàn bộ 17 dòng OSM và 862 dòng Overture trong mẫu đều chưa xác minh).",
+			"Chưa có cơ sở nào có bằng chứng doanh nghiệp được xác minh theo bộ lọc này (toàn bộ 17 dòng OSM và 917 dòng Overture trong mẫu đều chưa xác minh).",
 		verification: "Mức xác minh",
 		siteTypes: "Loại cơ sở",
 		industrial: "Khu công nghiệp",
@@ -140,7 +140,7 @@ const controlsCopy = {
 		companies: "Businesses and sites in the file",
 		evidence: "Business evidence classification",
 		evidenceEmpty:
-			"No establishments have verified business evidence under this filter yet (all 17 OSM and 862 Overture rows in the sample are unverified).",
+			"No establishments have verified business evidence under this filter yet (all 17 OSM and 917 Overture rows in the sample are unverified).",
 		verification: "Verification",
 		siteTypes: "Site type",
 		industrial: "Industrial park",

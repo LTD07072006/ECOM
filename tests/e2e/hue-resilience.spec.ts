@@ -281,7 +281,7 @@ test("Huế isolates a failed GeoJSON, offers one retry, and holds a slow one wi
 		["Đường bao thành phố", "1 đối tượng"],
 		["Phường, xã", "40 đối tượng"],
 		["Đường và kiệt", "30.444 đối tượng"],
-		["Công ty và cơ sở", "970 đối tượng"],
+		["Công ty và cơ sở", "951 đối tượng"],
 	])
 		await expect(rows.filter({ hasText: name })).toContainText(count);
 	await expect(failed.locator(".hue-scope-stats")).toContainText(
@@ -385,7 +385,7 @@ test("Huế offers the map fallback and keeps keyboard search and lists usable w
 	await expect(fallback.locator("h2")).toHaveText(
 		"Phiên trình duyệt này hiện không khởi tạo được bản đồ WebGL",
 	);
-	await expect(fallback).toContainText("968");
+	await expect(fallback).toContainText("934");
 	await expect(fallback.getByRole("button", { name: "Thử lại" })).toBeVisible();
 
 	const search = page.locator("#hue-search");

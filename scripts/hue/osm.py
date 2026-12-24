@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import importlib
 import json
+import math
 import os
 import re
 import tempfile
@@ -128,21 +129,57 @@ def select_osm_company_reference(
     )
 
 
+DEDUP_AUTO_DROP_M = 150.0
+DEDUP_REVIEW_M = 500.0
+EARTH_RADIUS_M = 6371008.8
+# Specific street-number + street-name patterns (diacritic-stripped lowercase).
+# Skips calendar years (19xx/20xx) and generic non-street nouns after a number.
+SPECIFIC_ADDRESS_NAME = re.compile(
+    r"(?:^|[\s,\-–—])"
+    r"(?:so\s+)?"
+    r"(?!20\d{2}\b|19\d{2}\b)"
+    r"\d{1,4}[a-z]?(?:/\d{1,4}[a-z]?)?"
+    r"\s+"
+    r"(?!(?:nam|thang|ngay|gio|phut|khu|tang|lau|lo|to|duong|phuong|xa|quan|huyen|tp|hue)\b)"
+    r"[a-z]{2,}\s+[a-z]{2,}"
+)
+SINGLE_BRANCH_LABEL = re.compile(r"\b(?:chi\s+nhanh|cn)\s+[a-z0-9]+")
+
+
+def distance_m(lon1: float, lat1: float, lon2: float, lat2: float) -> float:
+    """Great-circle distance in metres between two WGS84 lon/lat points."""
+    p1 = math.radians(lat1)
+    p2 = math.radians(lat2)
+    dp = math.radians(lat2 - lat1)
+    dl = math.radians(lon2 - lon1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2 * EARTH_RADIUS_M * math.asin(min(1.0, math.sqrt(a)))
+
+
 def deduplicate_and_filter_overture(
     places: list[list[Any]],
     osm_sites: list[tuple[float, float, str]] | None = None,
-) -> tuple[list[list[Any]], int, int, int]:
-    """Filter non-business Overture conflicts, OSM overlaps, and city-wide name duplicates.
+) -> tuple[list[list[Any]], set[str], int, int, int]:
+    """Filter non-business Overture conflicts, OSM overlaps, and near duplicates.
 
-    Returns (kept_places, overlap_count, conflict_count, duplicate_count).
+    Same-name Overture records are processed by (-confidence, uid):
+      - <= 150 m from an accepted same-name record: auto-dropped as duplicate.
+      - 150 m < d <= 500 m, or name contains a specific street address or
+        single-branch label (e.g. "chi nhanh", "cn hue"): kept for review
+        (sample=False, verification="review").
+      - > 500 m without a specific street address or single-branch label:
+        kept as a valid multi-branch chain site (sample=True, verification="unverified").
+
+    Returns (kept_places, review_uids, overlap_count, conflict_count, duplicate_count).
     Deterministic order: highest confidence first, then ascending uid.
     """
     def name_key(label: str) -> str:
         return re.sub("[^a-z0-9]", "", norm(label))
 
     ordered = sorted(places, key=lambda row: (-float(row[6]), str(row[0])))
-    seen_names: set[str] = set()
+    seen_by_name: dict[str, list[tuple[float, float]]] = defaultdict(list)
     kept: list[list[Any]] = []
+    review_uids: set[str] = set()
     overlap = conflicts = duplicates = 0
     for row in ordered:
         uid, lon, lat, name, kind, ward, confidence = row
@@ -164,12 +201,21 @@ def deduplicate_and_filter_overture(
             conflicts += 1
             continue
         norm_name = norm(name)
-        if norm_name in seen_names:
-            duplicates += 1
-            continue
-        seen_names.add(norm_name)
+        prior_coords = seen_by_name[norm_name]
+        if prior_coords:
+            nearest_m = min(distance_m(lon, lat, px, py) for px, py in prior_coords)
+            if nearest_m <= DEDUP_AUTO_DROP_M:
+                duplicates += 1
+                continue
+            if (
+                nearest_m <= DEDUP_REVIEW_M
+                or SPECIFIC_ADDRESS_NAME.search(norm_name)
+                or SINGLE_BRANCH_LABEL.search(norm_name)
+            ):
+                review_uids.add(str(uid))
+        prior_coords.append((lon, lat))
         kept.append(row)
-    return kept, overlap, conflicts, duplicates
+    return kept, review_uids, overlap, conflicts, duplicates
 
 
 def norm(value: str | None) -> str:
@@ -512,21 +558,25 @@ def main() -> int:
         for item in [*pois, *companies] if item["properties"]["name"]
     ]
     places = read_json(ROOT / "data/hue/places.json")
-    kept_places, overlap, conflicts, duplicates = deduplicate_and_filter_overture(
+    kept_places, review_uids, overlap, conflicts, duplicates = deduplicate_and_filter_overture(
         places, osm_sites
     )
     for uid, lon, lat, name, kind, ward, confidence in kept_places:
         place_id = f"overture/{uid}"
+        is_review = str(uid) in review_uids
         companies.append(feature(shapely.Point(lon, lat), {
             "id": place_id, "name": name, "kind": kind, "ward": ward,
             "address": None, "source": "overture", "sourceDate": "2026-11-18",
             "sourceIds": [place_id], "confidence": confidence, "siteType": "overture-place",
-            "sample": True, "verification": "unverified", "establishment": True,
+            "sample": not is_review,
+            "verification": "review" if is_review else "unverified",
+            "establishment": True,
         }))
 
     print(
         f"Places: {len(places)} candidates, {overlap} possible duplicates, "
-        f"{conflicts} category conflicts, {duplicates} city-wide name duplicates"
+        f"{conflicts} category conflicts, {duplicates} near same-name duplicates (<= {int(DEDUP_AUTO_DROP_M)} m), "
+        f"{len(review_uids)} flagged for review"
     )
     for filename, data in (
         ("roads.geojson", collection(roads)),

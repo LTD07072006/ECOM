@@ -5,10 +5,11 @@ import importlib
 import json
 import re
 import sys
+from collections import defaultdict
 from pathlib import Path
 
 import shapely
-from osm import ROOT, norm, read_json
+from osm import DEDUP_AUTO_DROP_M, ROOT, distance_m, norm, read_json
 
 SHA256 = "d6aa993930798f3a3829c7a6eb6e69af2655b58318e222c74fd9f37722b545a2"
 # Use source categories, not guesses from company names. Avoid overlap with the
@@ -65,7 +66,7 @@ def extract(path):
         [str(path)],
     ).fetchall()
     seen = set()
-    seen_names = set()
+    seen_names: dict[str, list[tuple[float, float]]] = defaultdict(list)
     sites = []
     for uid, geom, name, kind, confidence in rows:
         if not kind or not (kind in CATEGORIES or kind.startswith("b2b_")):
@@ -87,12 +88,14 @@ def extract(path):
             )
         ):
             continue
-        # One candidate per coordinate and per normalized name city-wide (rows are
-        # ordered by confidence DESC, id ASC, so the highest-confidence record wins).
+        # Spatial same-name deduplication: drop only near-duplicates within
+        # DEDUP_AUTO_DROP_M (150 m) so multi-branch chains survive for osm.py.
+        # Rows are ordered by confidence DESC, id ASC, so the highest-confidence record wins.
         key = norm(name)
-        if key in seen_names:
+        prior_coords = seen_names[key]
+        if any(distance_m(lon, lat, px, py) <= DEDUP_AUTO_DROP_M for px, py in prior_coords):
             continue
-        seen_names.add(key)
+        prior_coords.append((lon, lat))
         seen.add((lon, lat))
         sites.append([uid, lon, lat, name, kind, ward, round(confidence, 4)])
     if not sites:

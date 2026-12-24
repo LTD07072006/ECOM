@@ -95,6 +95,7 @@ import {
 	urlFallbackToHandoff,
 	writeFieldPlan,
 } from "./fieldwork-plan";
+import { CaseStudyEvidenceSection } from "./CaseStudyEvidenceSection";
 import { formatPointDD, formatPointDMS, placeDetail } from "./point-readout";
 import { StudyPointReadout } from "./StudyPointReadout";
 import { demoCenters, fieldworkReturnHref, type StudyProps } from "./study";
@@ -2546,6 +2547,7 @@ export function Fieldwork({
 						: t.companyLoading}
 				</p>
 			</section>
+			<CaseStudyEvidenceSection variant="fieldwork" locale={locale} />
 		</div>
 	);
 }

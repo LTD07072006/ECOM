@@ -383,7 +383,7 @@ describe("hue top sites ranking", () => {
 			cold.valid,
 			cold.eligible,
 			cold.skipped,
-		]).toEqual([2935, 1185, 684, 2, 1064, 1063, 1]);
+		]).toEqual([2935, 1185, 684, 2, 1064, 1063, 3]);
 		const matrix = topSiteSensitivity(options, cold.sites);
 		expect(matrix).toHaveLength(5);
 		for (const row of matrix) {
@@ -395,9 +395,13 @@ describe("hue top sites ranking", () => {
 		expect(matrix.some((row) => row.range !== 0)).toBe(true);
 		for (const site of cold.sites) {
 			const coverage = topSiteCoverage(site);
-			expect(coverage.recordedSameIndustry).toBe(0);
-			expect(coverage.referencePoiCount).toBeGreaterThan(0);
-			expect(coverage.thinSample).toBe(true);
+			expect(coverage.recordedSameIndustry ?? 0).toBeGreaterThanOrEqual(3);
+			expect(coverage.referencePoiCount).toBeGreaterThanOrEqual(5);
+			expect(site.confidence?.tier).not.toBe("low");
+		}
+		expect(cold.lowEvidenceCount ?? 0).toBeGreaterThan(0);
+		for (const low of cold.lowEvidenceSites ?? []) {
+			expect(low.confidence?.tier).toBe("low");
 		}
 		expect(cold.eligible).toBeLessThanOrEqual(cold.valid);
 		expect(cold.skipped).toBeGreaterThanOrEqual(0);
@@ -437,7 +441,8 @@ describe("hue top sites ranking", () => {
 				const previous = cold.sites[index - 1];
 				expect(site.rank).toBeGreaterThanOrEqual(previous.rank);
 				expect(
-					(site.result.scoreRaw ?? 0) - (previous.result.scoreRaw ?? 0),
+					(site.smoothedScore ?? site.result.scoreRaw ?? 0) -
+						(previous.smoothedScore ?? previous.result.scoreRaw ?? 0),
 				).toBeLessThanOrEqual(TOP_TIE_EPSILON);
 			}
 			const direct = scoreSitesDetailed(
@@ -495,15 +500,20 @@ describe("hue top sites ranking", () => {
 		expect(run.valid).toBe(6);
 		expect(run.scored).toBe(6);
 		expect(run.eligible).toBe(6);
-		expect(run.sites.length).toBe(5);
-		expect(run.sites.map((site) => site.id)).toEqual([
+		// P0-02: synthetic wards with only 1 POI/cafe are separated into lowEvidenceSites.
+		expect(run.sites).toEqual([]);
+		expect(run.lowEvidenceCount).toBe(6);
+		const lowSites = run.lowEvidenceSites ?? [];
+		expect(lowSites.length).toBe(5);
+		expect(lowSites.map((site) => site.id)).toEqual([
 			"eq/c-0",
 			"eq/c-1",
 			"eq/c-2",
 			"eq/c-3",
 			"eq/c-4",
 		]);
-		for (const site of run.sites) {
+		for (const site of lowSites) {
+			expect(site.confidence?.tier).toBe("low");
 			expect(site.result.scoreRaw).toBe(50);
 			expect(site.rank).toBe(1);
 			expect(site.result.reason).toBeNull();
@@ -530,20 +540,21 @@ describe("hue top sites ranking", () => {
 		expect(spaced.valid).toBe(7);
 		expect(spaced.eligible).toBe(7);
 		expect(spaced.minDistanceM).toBe(250);
-		expect(spaced.sites.map((site) => site.id)).toEqual([
+		expect(spaced.sites).toEqual([]);
+		const spacedLow = spaced.lowEvidenceSites ?? [];
+		expect(spacedLow.map((site) => site.id)).toEqual([
 			"eq/c-0",
 			"eq/c-1",
 			"eq/c-2",
 			"eq/c-3",
 			"eq/c-4",
 		]);
-		expect(spaced.skipped).toBe(1);
-		for (let a = 0; a < spaced.sites.length; a += 1) {
-			for (let b = a + 1; b < spaced.sites.length; b += 1) {
+		for (let a = 0; a < spacedLow.length; a += 1) {
+			for (let b = a + 1; b < spacedLow.length; b += 1) {
 				const metres =
 					distanceKm(
-						{ lon: spaced.sites[a].lon, lat: spaced.sites[a].lat },
-						{ lon: spaced.sites[b].lon, lat: spaced.sites[b].lat },
+						{ lon: spacedLow[a].lon, lat: spacedLow[a].lat },
+						{ lon: spacedLow[b].lon, lat: spacedLow[b].lat },
 					) * 1000;
 				expect(metres).toBeGreaterThanOrEqual(250);
 			}
@@ -564,7 +575,8 @@ describe("hue top sites ranking", () => {
 		);
 		expect(pure.minDistanceM).toBe(0);
 		expect(pure.skipped).toBe(0);
-		expect(pure.sites.map((site) => site.id)).toEqual([
+		expect(pure.sites).toEqual([]);
+		expect((pure.lowEvidenceSites ?? []).map((site) => site.id)).toEqual([
 			"eq/c-0",
 			"eq/c-0b",
 			"eq/c-1",
@@ -596,11 +608,13 @@ describe("hue top sites ranking", () => {
 		expect(run.wardName).toBe("Phường 0");
 		expect(run.valid).toBe(2);
 		expect(run.scored).toBe(2);
-		expect(run.sites.map((site) => site.id).sort()).toEqual([
+		expect(run.sites).toEqual([]);
+		const runLow = run.lowEvidenceSites ?? [];
+		expect(runLow.map((site) => site.id).sort()).toEqual([
 			"eq/c-0",
 			"poi/edge",
 		]);
-		const edge = run.sites.find((site) => site.id === "poi/edge");
+		const edge = runLow.find((site) => site.id === "poi/edge");
 		expect(edge).toBeTruthy();
 		expect(edge?.result.multiWard).toBe(true);
 		const shareCodes = edge?.result.wardShares.map((share) => share.code) ?? [];
@@ -627,7 +641,10 @@ describe("hue top sites ranking", () => {
 		expect(run.valid).toBe(3);
 		expect(run.scored).toBe(3);
 		expect(run.eligible).toBe(3);
-		const low = run.sites.find((site) => site.id === "zd/low");
+		expect(run.sites).toEqual([]);
+		const low = (run.lowEvidenceSites ?? []).find(
+			(site) => site.id === "zd/low",
+		);
 		expect(low).toBeTruthy();
 		expect(low?.result.scoreRaw).toBe(0);
 		expect(low?.result.score).toBe(0);
@@ -773,7 +790,7 @@ describe("hue top sites ranking", () => {
 			new AbortController().signal,
 			() => {},
 		);
-		for (const site of base.sites) {
+		for (const site of base.lowEvidenceSites ?? []) {
 			expect(site.result.excludedAnchorIds).toEqual([]);
 			expect(site.result.countedCompetitorCount).toBe(1);
 		}
@@ -784,10 +801,11 @@ describe("hue top sites ranking", () => {
 			() => {},
 		);
 		expect(excluded.key).not.toBe(base.key);
-		expect(excluded.sites[0].id).toBe("eq/c-2");
-		expect(excluded.sites[0].result.excludedAnchorIds).toEqual(["eq/c-2"]);
-		expect(excluded.sites[0].result.countedCompetitorCount).toBe(0);
-		for (const site of excluded.sites.slice(1)) {
+		const excludedLow = excluded.lowEvidenceSites ?? [];
+		expect(excludedLow[0].id).toBe("eq/c-2");
+		expect(excludedLow[0].result.excludedAnchorIds).toEqual(["eq/c-2"]);
+		expect(excludedLow[0].result.countedCompetitorCount).toBe(0);
+		for (const site of excludedLow.slice(1)) {
 			expect(site.result.excludedAnchorIds).toEqual([]);
 		}
 
@@ -803,8 +821,8 @@ describe("hue top sites ranking", () => {
 			() => {},
 		);
 		expect(
-			nearby.sites.find((site) => site.id === "eq/c-0b")?.result
-				.countedCompetitorCount,
+			(nearby.lowEvidenceSites ?? []).find((site) => site.id === "eq/c-0b")
+				?.result.countedCompetitorCount,
 		).toBe(2);
 
 		const invalidWeights = { demand: 50, competition: 50, access: 10 };
