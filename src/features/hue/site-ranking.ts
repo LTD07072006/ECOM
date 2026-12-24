@@ -298,14 +298,17 @@ function selectWithSpacing(
 function toTopSites(selected: readonly Scored[]): TopSite[] {
 	const sites: TopSite[] = [];
 	let previousScore: number | null = null;
+	let previousTier: SiteConfidence["tier"] | null = null;
 	let previousRank = 0;
 	selected.forEach((entry, index) => {
 		const rank =
 			previousScore !== null &&
+			previousTier === entry.confidence.tier &&
 			Math.abs(entry.smoothedScore - previousScore) <= TOP_TIE_EPSILON
 				? previousRank
 				: index + 1;
 		previousScore = entry.smoothedScore;
+		previousTier = entry.confidence.tier;
 		previousRank = rank;
 		sites.push({
 			id: entry.candidate.id,
@@ -415,13 +418,18 @@ export async function rankTopSites(
 	}
 	throwIfAborted(signal);
 
-	const qualified = eligible.filter((entry) => entry.confidence.tier !== "low");
+	const highTier = eligible.filter((entry) => entry.confidence.tier === "high");
+	const mediumTier = eligible.filter(
+		(entry) => entry.confidence.tier === "medium",
+	);
 	const lowEvidence = eligible.filter(
 		(entry) => entry.confidence.tier === "low",
 	);
 	const minDistanceM = topMinDistanceM(options.radiusKm, options.diverse);
+	// Prioritize high-confidence sites first; use medium-confidence sites only to
+	// backfill up to TOP_SITE_LIMIT when the filtered scope has fewer than 5 high sites.
 	const mainSelection = selectWithSpacing(
-		rankEligible(qualified),
+		[...rankEligible(highTier), ...rankEligible(mediumTier)],
 		minDistanceM,
 	);
 	const lowSelection = selectWithSpacing(

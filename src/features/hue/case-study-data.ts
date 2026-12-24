@@ -171,6 +171,30 @@ export type MissingOsmCafeSeed = {
 	readonly anchorNote: string;
 };
 
+export type PrimarySurveyGap = {
+	readonly id:
+		| "wtp"
+		| "frequency"
+		| "foot_traffic"
+		| "choice_behavior"
+		| "confirmed_rent";
+	readonly item: BilingualText;
+	readonly status: "not_collected";
+	readonly currentEvidence: BilingualText;
+	readonly recommendedMethod: BilingualText;
+	readonly appFieldMapping: string;
+};
+
+export type PrimarySurveyQuestion = {
+	readonly id: string;
+	readonly number: number;
+	readonly question: BilingualText;
+	readonly answerType: BilingualText;
+	readonly options: readonly BilingualText[];
+	readonly fieldMapping: string;
+	readonly note: BilingualText;
+};
+
 export const CASE_STUDY_META = {
 	checkedDate: "24/12/2026",
 	baselineCommit: "11c3a96",
@@ -1798,3 +1822,354 @@ export const OSM_COVERAGE_STATS = {
 	thuanHoaMissingAddressCount: 62,
 	thuanHoaMissingHoursCount: 84,
 } as const;
+
+/**
+ * Explicit inventory of the 5 primary-evidence categories that have NOT been
+ * collected yet (sampleCount = 0). No placeholder or synthetic records exist.
+ */
+export const PRIMARY_SURVEY_GAPS: readonly PrimarySurveyGap[] = [
+	{
+		id: "wtp",
+		item: {
+			vi: "WTP — mức sẵn lòng chi trả",
+			en: "WTP — willingness to pay",
+		},
+		status: "not_collected",
+		currentEvidence: {
+			vi: "Chưa thu thập (mới chỉ có giá niêm yết thứ cấp của 14 quán đối thủ, không phải WTP người tiêu dùng).",
+			en: "Not collected (only 14 competitors' published menu prices exist; no consumer WTP responses).",
+		},
+		recommendedMethod: {
+			vi: "Google Form lọc cư dân TP. Huế hoặc phỏng vấn nhanh 60 giây tại khu vực mục tiêu (tối thiểu 30 phiếu hợp lệ/khu).",
+			en: "Google Form screened for Huế residents or 60-second intercept interviews (minimum 30 valid responses/site).",
+		},
+		appFieldMapping: "willingnessToPayVnd / recentSpendVnd",
+	},
+	{
+		id: "frequency",
+		item: {
+			vi: "Tần suất sử dụng quán cà phê",
+			en: "Café visit frequency",
+		},
+		status: "not_collected",
+		currentEvidence: {
+			vi: "Chưa thu thập (0 phiếu khảo sát khách hàng về số lần đi quán/7 ngày).",
+			en: "Not collected (0 customer responses on visits in the past 7 days).",
+		},
+		recommendedMethod: {
+			vi: "Google Form lọc cư dân TP. Huế (câu hỏi số nguyên ≥ 0 lần/7 ngày, tách ngày thường vs cuối tuần).",
+			en: "Google Form screened for Huế residents (integer ≥ 0 visits in past 7 days, separated by weekday/weekend).",
+		},
+		appFieldMapping: "weeklyFrequency / dayType / timeSlot",
+	},
+	{
+		id: "foot_traffic",
+		item: {
+			vi: "Lưu lượng khách qua lại thực tế",
+			en: "Observed foot traffic",
+		},
+		status: "not_collected",
+		currentEvidence: {
+			vi: "Chưa thu thập (GIS chỉ dùng proxy dân số & số cơ sở kinh doanh, không phải lượt người đếm thực địa).",
+			en: "Not collected (GIS uses population & business proxies only, not counted passers-by).",
+		},
+		recommendedMethod: {
+			vi: "Đếm 15 phút tại chỗ cho từng khung giờ sáng/trưa/tối (ngày thường & cuối tuần), ghi rõ vị trí đứng, hướng đếm và thời tiết.",
+			en: "On-site 15-minute manual counts per morning/midday/evening slot (weekday & weekend), logging standpoint, direction & weather.",
+		},
+		appFieldMapping: "traffic: peopleCount / durationMinutes / timeWindow",
+	},
+	{
+		id: "choice_behavior",
+		item: {
+			vi: "Hành vi lựa chọn địa điểm",
+			en: "Site & venue choice behavior",
+		},
+		status: "not_collected",
+		currentEvidence: {
+			vi: "Chưa thu thập (chưa có dữ liệu thực về lý do chọn quán và đánh đổi vị trí vs giá).",
+			en: "Not collected (no primary data on café selection drivers or price-vs-distance trade-offs).",
+		},
+		recommendedMethod: {
+			vi: "Google Form lọc cư dân TP. Huế hoặc phỏng vấn nhanh với câu hỏi đánh đổi chuẩn Q4 (3 phút 35.000đ vs 10 phút 25.000đ).",
+			en: "Google Form screened for Huế residents or intercept interviews using the standard Q4 trade-off (3 min 35,000 VND vs 10 min 25,000 VND).",
+		},
+		appFieldMapping: "purpose / channel / tradeoffChoice / tradeoffReason",
+	},
+	{
+		id: "confirmed_rent",
+		item: {
+			vi: "Giá thuê được chủ mặt bằng xác nhận",
+			en: "Landlord-confirmed lease rent",
+		},
+		status: "not_collected",
+		currentEvidence: {
+			vi: "Chưa thu thập (6 tin MB-01 đến MB-06 mới là giá rao công khai trên sàn, chưa chốt điều khoản thực tế).",
+			en: "Not collected (MB-01 to MB-06 are public asking listings only, not landlord-confirmed terms).",
+		},
+		recommendedMethod: {
+			vi: "Gọi trực tiếp chủ nhà/môi giới theo checklist 5 câu hỏi (tình trạng trống, cọc, chu kỳ thanh toán, diện tích thực, lịch sử ngập 10/2025).",
+			en: "Call landlords/brokers directly using the 5-question checklist (vacancy, deposit, payment cycle, actual area, Oct 2025 flood history).",
+		},
+		appFieldMapping: "fieldwork notes / P1.1 rent input",
+	},
+];
+
+/**
+ * Ready-to-copy 8-question bilingual survey template aligned 1:1 with
+ * `PrimarySurveyPanel` / `CustomerSurveyRecord` in
+ * `src/features/hue/research-flow/surveys.ts`.
+ * Template only — zero collected or fabricated responses.
+ */
+export const PRIMARY_SURVEY_QUESTIONNAIRE: readonly PrimarySurveyQuestion[] = [
+	{
+		id: "q1",
+		number: 1,
+		question: {
+			vi: "Bạn hiện đang sinh sống, học tập hoặc làm việc tại TP. Huế (đặc biệt khu vực Phường Thuận Hóa)?",
+			en: "Do you currently live, study, or work in Huế City (especially Thuận Hóa Ward)?",
+		},
+		answerType: {
+			vi: "Chọn 1 (câu hỏi lọc địa bàn)",
+			en: "Single choice (geographic screener)",
+		},
+		options: [
+			{ vi: "Có — Phường Thuận Hóa", en: "Yes — Thuận Hóa Ward" },
+			{
+				vi: "Có — Phường/xã khác tại TP. Huế",
+				en: "Yes — Other ward in Huế City",
+			},
+			{ vi: "Khách du lịch / ngoài TP. Huế", en: "Tourist / outside Huế City" },
+		],
+		fieldMapping: "siteId / samplingMethod",
+		note: {
+			vi: "Giúp lọc đúng cư dân Huế khi phát Google Form; nếu chọn khách du lịch cần ghi tách nhóm trong samplingMethod.",
+			en: "Screens Huế residents on Google Forms; tag tourists separately in samplingMethod.",
+		},
+	},
+	{
+		id: "q2",
+		number: 2,
+		question: {
+			vi: "Nhóm tuổi và nghề nghiệp hiện tại của bạn?",
+			en: "What is your age group and current occupation?",
+		},
+		answerType: {
+			vi: "Chọn 1 (ẩn danh, không PII)",
+			en: "Single choice (anonymous, no PII)",
+		},
+		options: [
+			{ vi: "18–22 · Sinh viên / học sinh", en: "18–22 · Student" },
+			{
+				vi: "23–30 · Nhân viên văn phòng / freelancer",
+				en: "23–30 · Office worker / freelancer",
+			},
+			{
+				vi: "31–45 · Đi làm / kinh doanh",
+				en: "31–45 · Employed / business owner",
+			},
+			{ vi: "Trên 45 / khác", en: "Over 45 / other" },
+		],
+		fieldMapping: "interviewSummaryNote",
+		note: {
+			vi: "Ghi ngắn gọn theo nhóm ẩn danh; tuyệt đối không thu tên, số điện thoại, email hay tọa độ cá nhân.",
+			en: "Store as an anonymous segment tag only; never collect name, phone, email, or personal GPS.",
+		},
+	},
+	{
+		id: "q3",
+		number: 3,
+		question: {
+			vi: "Trong 7 ngày qua, bạn đã mua/uống cà phê quán mấy lần?",
+			en: "In the past 7 days, how many times did you visit or buy from a café?",
+		},
+		answerType: {
+			vi: "Số nguyên ≥ 0",
+			en: "Integer ≥ 0",
+		},
+		options: [
+			{ vi: "0–1 lần/tuần", en: "0–1 times/week" },
+			{ vi: "2–4 lần/tuần", en: "2–4 times/week" },
+			{
+				vi: "5+ lần/tuần (nhập số cụ thể)",
+				en: "5+ times/week (enter exact number)",
+			},
+		],
+		fieldMapping: "weeklyFrequency",
+		note: {
+			vi: "Nhập số nguyên ≥ 0; bỏ trống nếu người trả lời không nhớ rõ.",
+			en: "Record an integer ≥ 0; leave blank if the respondent cannot recall.",
+		},
+	},
+	{
+		id: "q4",
+		number: 4,
+		question: {
+			vi: "Bạn thường đi quán cà phê vào loại ngày và khung giờ nào nhất?",
+			en: "Which day type and time slot do you usually visit cafés?",
+		},
+		answerType: {
+			vi: "Chọn loại ngày + khung giờ",
+			en: "Day type + time slot",
+		},
+		options: [
+			{
+				vi: "Ngày thường (weekday) / Cuối tuần (weekend)",
+				en: "Weekday / Weekend",
+			},
+			{ vi: "Sáng (morning: 06:30–10:30)", en: "Morning (06:30–10:30)" },
+			{ vi: "Trưa (midday: 10:30–16:30)", en: "Midday (10:30–16:30)" },
+			{ vi: "Tối (evening: 16:30–22:00)", en: "Evening (16:30–22:00)" },
+		],
+		fieldMapping: "dayType / timeSlot",
+		note: {
+			vi: "Khớp trực tiếp kế hoạch mẫu 6 ô (2 loại ngày × 3 khung giờ) trong PrimarySurveyPanel.",
+			en: "Maps directly to the 6-cell sample plan (2 day types × 3 time slots) in PrimarySurveyPanel.",
+		},
+	},
+	{
+		id: "q5",
+		number: 5,
+		question: {
+			vi: "Mục đích chính của lần đi quán gần nhất và kênh mua bạn đã dùng là gì?",
+			en: "What was the main purpose of your most recent café visit, and which channel did you use?",
+		},
+		answerType: {
+			vi: "Chọn 1 mục đích + 1 kênh",
+			en: "Single purpose + single channel",
+		},
+		options: [
+			{
+				vi: "Đi làm / Học tập / Gặp gỡ / Du lịch / Mang đi",
+				en: "Work / Study / Meetup / Tourism / Takeaway",
+			},
+			{ vi: "Tại quán (in_store)", en: "In store (in_store)" },
+			{ vi: "Đặt qua ứng dụng giao hàng (app)", en: "Delivery app (app)" },
+		],
+		fieldMapping: "purpose / channel",
+		note: {
+			vi: "Tách rõ mua tại quán và đặt qua app để không gộp lệch hành vi chi tiêu.",
+			en: "Keep in-store visits separate from delivery-app orders.",
+		},
+	},
+	{
+		id: "q6",
+		number: 6,
+		question: {
+			vi: "Lần mua gần nhất bạn trả bao nhiêu tiền/ly, và mức giá tối đa bạn sẵn lòng chi trả (WTP) cho 1 ly tại quán học tập yên tĩnh là bao nhiêu?",
+			en: "How much did you spend per cup last time, and what is the maximum price you are willing to pay (WTP) at a quiet study café?",
+		},
+		answerType: {
+			vi: "2 số tiền (VND)",
+			en: "Two numeric amounts (VND)",
+		},
+		options: [
+			{ vi: "Dưới 25.000đ", en: "Under 25,000 VND" },
+			{ vi: "25.000–35.000đ", en: "25,000–35,000 VND" },
+			{ vi: "35.000–45.000đ", en: "35,000–45,000 VND" },
+			{
+				vi: "Trên 45.000đ (ghi rõ số tiền)",
+				en: "Over 45,000 VND (enter exact amount)",
+			},
+		],
+		fieldMapping: "recentSpendVnd / willingnessToPayVnd",
+		note: {
+			vi: "Tách biệt rõ giữa chi tiêu thực tế gần nhất (recentSpendVnd) và mức sẵn lòng trả WTP (willingnessToPayVnd).",
+			en: "Keep actual recent spend separate from stated willingness to pay (WTP).",
+		},
+	},
+	{
+		id: "q7",
+		number: 7,
+		question: {
+			vi: "[Q4 chuẩn] Nếu chọn giữa quán cách 3 phút đi bộ giá 35.000đ và quán cách 10 phút đi bộ giá 25.000đ, bạn chọn bên nào?",
+			en: "[Standard Q4] Between a 3-minute walk at 35,000 VND and a 10-minute walk at 25,000 VND, which would you choose?",
+		},
+		answerType: {
+			vi: "Chọn 1",
+			en: "Single choice",
+		},
+		options: [
+			{
+				vi: "Quán cách 3 phút · 35.000đ (near_35k)",
+				en: "3-min walk · 35,000 VND (near_35k)",
+			},
+			{
+				vi: "Quán cách 10 phút · 25.000đ (walk_25k)",
+				en: "10-min walk · 25,000 VND (walk_25k)",
+			},
+			{ vi: "Không chọn bên nào (neither)", en: "Neither (neither)" },
+		],
+		fieldMapping: "tradeoffChoice",
+		note: {
+			vi: "Khớp 1:1 với 3 mã chuẩn của PriceTradeoffChoice trong ứng dụng.",
+			en: "Matches the 3 exact PriceTradeoffChoice enum values in the app.",
+		},
+	},
+	{
+		id: "q8",
+		number: 8,
+		question: {
+			vi: "Lý do chính khiến bạn chọn quán quen (hoặc lựa chọn ở câu 7) là gì?",
+			en: "What is the main reason you choose your usual café (or your answer to question 7)?",
+		},
+		answerType: {
+			vi: "Trả lời ngắn / chọn yếu tố chính",
+			en: "Short answer / primary factor",
+		},
+		options: [
+			{
+				vi: "Yên tĩnh, dễ học/làm việc, đủ ổ cắm & Wi-Fi",
+				en: "Quiet, study/work-friendly, outlets & Wi-Fi",
+			},
+			{
+				vi: "Vị trí gần / tiện đường / dễ gửi xe",
+				en: "Close / on the way / easy parking",
+			},
+			{
+				vi: "Giá hợp lý / chất lượng đồ uống",
+				en: "Fair price / drink quality",
+			},
+			{
+				vi: "Không gian đẹp / đi cùng bạn bè",
+				en: "Atmosphere / meetup with friends",
+			},
+		],
+		fieldMapping: "tradeoffReason",
+		note: {
+			vi: "Không ghi tên riêng người trả lời; ghi súc tích để mã hóa định tính.",
+			en: "No respondent names; keep concise for qualitative coding.",
+		},
+	},
+];
+
+/**
+ * Formats the 8-question bilingual survey template as plain text ready to
+ * paste directly into Google Forms.
+ */
+export function buildPrimarySurveyQuestionnaireText(
+	locale: "vi" | "en",
+): string {
+	const vi = locale === "vi";
+	const header = vi
+		? [
+				"BỘ 8 CÂU HỎI KHẢO SÁT SƠ CẤP MẪU — QUÁN CÀ PHÊ PHƯỜNG THUẬN HÓA, TP. HUẾ",
+				"Lưu ý: Bộ câu hỏi mẫu dùng để thu thập dữ liệu thật (0 phiếu giả). Không ghi tên, SĐT, email hoặc GPS cá nhân.",
+				"",
+			]
+		: [
+				"SAMPLE 8-QUESTION PRIMARY SURVEY — THUẬN HÓA WARD CAFÉ, HUẾ CITY",
+				"Note: Template for collecting real primary data (0 fabricated responses). Do not collect name, phone, email, or personal GPS.",
+				"",
+			];
+
+	const body = PRIMARY_SURVEY_QUESTIONNAIRE.flatMap((q) => [
+		`${q.number}. ${q.question[locale]}`,
+		`   ${vi ? "Dạng trả lời" : "Type"}: ${q.answerType[locale]} | ${vi ? "Trường app" : "App field"}: ${q.fieldMapping}`,
+		...q.options.map((opt) => `   - ${opt[locale]}`),
+		`   ${vi ? "Ghi chú" : "Note"}: ${q.note[locale]}`,
+		"",
+	]);
+
+	return [...header, ...body].join("\n").trimEnd();
+}

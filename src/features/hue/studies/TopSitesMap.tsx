@@ -13,6 +13,7 @@
 import { useCallback, useId, useMemo, useRef, useState } from "react";
 import type { Data } from "../model";
 import { buildReportMap, projectToFrame } from "../report/report-map";
+import { computeSiteConfidence, confidenceTierLabel } from "../site-confidence";
 import type { TopSite } from "../site-ranking";
 
 export type TopSitesMapProps = {
@@ -270,11 +271,17 @@ export function TopSitesMap({
 					>
 						{sites.map((site) => {
 							const active = site.id === activeId;
+							const confidence =
+								site.confidence ?? computeSiteConfidence(site.result);
+							const primaryScore = site.smoothedScore ?? site.result.score;
+							const rawScore =
+								site.rawScore ?? site.result.scoreRaw ?? site.result.score;
 							return (
 								<li
 									key={site.id}
 									data-testid={`top-map-row-${site.id}`}
 									data-active={active}
+									data-confidence-tier={confidence.tier}
 								>
 									<button
 										type="button"
@@ -294,10 +301,19 @@ export function TopSitesMap({
 										<span className="study-top-map-ward">
 											{site.wardName || site.wardCode}
 										</span>
+										<span className="study-top-map-confidence">
+											{confidenceTierLabel(confidence.tier, locale)}
+										</span>
 										<span className="study-top-map-score">
-											{site.result.score === null
+											{primaryScore === null
 												? "—"
-												: `${site.result.score.toFixed(1)} / 100 ${text.score}`}
+												: `${primaryScore.toFixed(1)} / 100 ${text.score}`}
+											{site.smoothedScore !== undefined && rawScore !== null ? (
+												<small className="study-top-map-score-raw">
+													{" "}
+													(v2: {rawScore.toFixed(1)})
+												</small>
+											) : null}
 										</span>
 									</button>
 									<button

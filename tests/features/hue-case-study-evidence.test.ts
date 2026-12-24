@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
+	buildPrimarySurveyQuestionnaireText,
 	CASE_STUDY_CANDIDATES,
 	CASE_STUDY_CENTERS,
 	CASE_STUDY_META,
@@ -9,6 +10,8 @@ import {
 	LANDLORD_CHECKLIST,
 	OSM_COVERAGE_STATS,
 	PRICE_SEGMENT_SUMMARY,
+	PRIMARY_SURVEY_GAPS,
+	PRIMARY_SURVEY_QUESTIONNAIRE,
 	REMOTE_GROUND_TRUTH_SAMPLES,
 	RENT_SEGMENT_BENCHMARKS,
 	SECONDARY_RESEARCH_DISCLOSURE,
@@ -114,6 +117,54 @@ describe("Hue case study structured evidence data (P1-01 & P1-02)", () => {
 		expect(VERIFIED_OSM_MISSING_CAFES).toHaveLength(3);
 		expect(SECONDARY_RESEARCH_DISCLOSURE.layers).toHaveLength(4);
 	});
+
+	test("lists 5 not_collected primary survey gaps and 8 bilingual schema-aligned questions", () => {
+		expect(PRIMARY_SURVEY_GAPS).toHaveLength(5);
+		expect(
+			PRIMARY_SURVEY_GAPS.every((gap) => gap.status === "not_collected"),
+		).toBe(true);
+		expect(PRIMARY_SURVEY_GAPS.map((gap) => gap.id)).toEqual([
+			"wtp",
+			"frequency",
+			"foot_traffic",
+			"choice_behavior",
+			"confirmed_rent",
+		]);
+		for (const gap of PRIMARY_SURVEY_GAPS) {
+			expect(gap.item.vi.length).toBeGreaterThan(0);
+			expect(gap.item.en.length).toBeGreaterThan(0);
+			expect(gap.recommendedMethod.vi.length).toBeGreaterThan(0);
+			expect(gap.recommendedMethod.en.length).toBeGreaterThan(0);
+		}
+
+		expect(PRIMARY_SURVEY_QUESTIONNAIRE).toHaveLength(8);
+		expect(PRIMARY_SURVEY_QUESTIONNAIRE.map((q) => q.number)).toEqual([
+			1, 2, 3, 4, 5, 6, 7, 8,
+		]);
+		const allMappings = PRIMARY_SURVEY_QUESTIONNAIRE.map(
+			(q) => q.fieldMapping,
+		).join(" ");
+		expect(allMappings).toContain("weeklyFrequency");
+		expect(allMappings).toContain("dayType");
+		expect(allMappings).toContain("timeSlot");
+		expect(allMappings).toContain("purpose");
+		expect(allMappings).toContain("willingnessToPayVnd");
+		expect(allMappings).toContain("tradeoffChoice");
+		expect(allMappings).toContain("tradeoffReason");
+
+		const textVi = buildPrimarySurveyQuestionnaireText("vi");
+		expect(textVi).toContain("BỘ 8 CÂU HỎI KHẢO SÁT SƠ CẤP MẪU");
+		expect(textVi).toContain("1.");
+		expect(textVi).toContain("8.");
+		expect(textVi).toContain("near_35k");
+		expect(textVi).toContain("walk_25k");
+
+		const textEn = buildPrimarySurveyQuestionnaireText("en");
+		expect(textEn).toContain("SAMPLE 8-QUESTION PRIMARY SURVEY");
+		expect(textEn).toContain("1.");
+		expect(textEn).toContain("8.");
+		expect(textEn).toContain("willingnessToPayVnd");
+	});
 });
 
 describe("CaseStudyEvidenceSection rendering (VI & EN, collapsed <details>)", () => {
@@ -154,6 +205,12 @@ describe("CaseStudyEvidenceSection rendering (VI & EN, collapsed <details>)", ()
 		expect(htmlVi).toContain("31.250");
 		expect(htmlVi).toContain("40.000");
 		expect(htmlVi).toContain("chưa có khảo sát sơ cấp thực tế");
+		expect(htmlVi).toContain('data-testid="primary-survey-kit"');
+		expect(htmlVi).toContain('data-testid="copy-questionnaire-btn"');
+		expect(htmlVi).toContain("Chưa thu thập");
+		expect(htmlVi).toContain("WTP — mức sẵn lòng chi trả");
+		expect(htmlVi).toContain("Bộ 8 câu hỏi khảo sát sơ cấp mẫu");
+		expect(htmlVi).toContain("Sao chép bộ câu hỏi (Copy questionnaire)");
 
 		const htmlEn = renderToStaticMarkup(
 			createElement(CaseStudyEvidenceSection, {
@@ -163,6 +220,11 @@ describe("CaseStudyEvidenceSection rendering (VI & EN, collapsed <details>)", ()
 		);
 		expect(htmlEn).toContain("31,250");
 		expect(htmlEn).toContain("40,000");
+		expect(htmlEn).toContain('data-testid="primary-survey-kit"');
+		expect(htmlEn).toContain("Not collected");
+		expect(htmlEn).toContain("WTP — willingness to pay");
+		expect(htmlEn).toContain("Sample 8-Question Primary Survey");
+		expect(htmlEn).toContain("Copy questionnaire");
 	});
 
 	test("renders fieldwork variant with 6 rental listings, Oct 2025 flood peak and 5 checklist items", () => {
@@ -179,6 +241,10 @@ describe("CaseStudyEvidenceSection rendering (VI & EN, collapsed <details>)", ()
 		expect(htmlVi).toContain("5,05");
 		expect(htmlVi).toContain("10/2025");
 		expect(htmlVi).toContain("Checklist 5 câu hỏi");
+		expect(htmlVi).toContain('data-testid="primary-survey-kit"');
+		expect(htmlVi).toContain("Giá thuê được chủ mặt bằng xác nhận");
+		expect(htmlVi).toContain("Chưa thu thập");
+		expect(htmlVi).toContain("Copy questionnaire");
 
 		const htmlEn = renderToStaticMarkup(
 			createElement(CaseStudyEvidenceSection, {
@@ -188,5 +254,9 @@ describe("CaseStudyEvidenceSection rendering (VI & EN, collapsed <details>)", ()
 		);
 		expect(htmlEn).toContain("5-Question Landlord Confirmation Checklist");
 		expect(htmlEn).toContain("5.05");
+		expect(htmlEn).toContain('data-testid="primary-survey-kit"');
+		expect(htmlEn).toContain("Landlord-confirmed lease rent");
+		expect(htmlEn).toContain("Not collected");
+		expect(htmlEn).toContain("Copy questionnaire");
 	});
 });

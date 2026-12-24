@@ -15,12 +15,12 @@ export const TOP_RANKING_FORMULA_VERSION = "hue-top-ranking.v3-smoothed";
 /** Empirical-Bayes prior pseudo-count controlling shrinkage speed. */
 export const DEFAULT_SMOOTHING_K = 5;
 
-/** Neutral competition percentile prior used when recorded same-industry POIs -> 0. */
-export const DEFAULT_COMPETITION_PRIOR = 50;
+/** Conservative lower-tail competition percentile prior when recorded same-industry POIs -> 0. */
+export const DEFAULT_COMPETITION_PRIOR = 20;
 
-export const CONFIDENCE_MEDIUM_MIN_MATCHED = 3;
+export const CONFIDENCE_MEDIUM_MIN_MATCHED = 5;
 export const CONFIDENCE_HIGH_MIN_MATCHED = 10;
-export const CONFIDENCE_MEDIUM_MIN_SAMPLE = 5;
+export const CONFIDENCE_MEDIUM_MIN_SAMPLE = 10;
 export const CONFIDENCE_HIGH_MIN_SAMPLE = 10;
 
 const MATCHED_SATURATION = 15;
@@ -44,7 +44,7 @@ export type SiteConfidence = {
 export type SmoothingOptions = {
 	/** Pseudo-count parameter `k` in `w = n / (n + k)` (default `5`). */
 	k?: number;
-	/** Prior competition percentile when `n = 0` (default `50`). */
+	/** Conservative lower-tail prior competition percentile cap when `n = 0` (default `20`). */
 	priorCompetitionPct?: number;
 };
 
@@ -78,16 +78,16 @@ const REASON_LABELS: Record<string, Record<Locale, string>> = {
 		en: "0 recorded same-industry POIs (OSM blind-spot risk)",
 	},
 	"very-few-same-industry": {
-		vi: "Rất ít POI cùng ngành (< 3) — nguy cơ thiếu dữ liệu OSM",
-		en: "Very few same-industry POIs (< 3) — OSM blind-spot risk",
+		vi: "Rất ít POI cùng ngành (< 5) — nguy cơ thiếu dữ liệu OSM",
+		en: "Very few same-industry POIs (< 5) — OSM blind-spot risk",
 	},
 	"thin-same-industry-sample": {
-		vi: "Mẫu cùng ngành mỏng (3–9 POI)",
-		en: "Thin same-industry sample (3–9 POIs)",
+		vi: "Mẫu cùng ngành mỏng (5–9 POI)",
+		en: "Thin same-industry sample (5–9 POIs)",
 	},
 	"very-small-poi-reference": {
-		vi: "Ít hơn 5 POI tham chiếu trong vòng",
-		en: "Fewer than 5 reference POIs in circle",
+		vi: "Ít hơn 10 POI tham chiếu trong vòng",
+		en: "Fewer than 10 reference POIs in circle",
 	},
 	"small-poi-reference": {
 		vi: "Ít hơn 10 POI tham chiếu trong vòng",
@@ -128,10 +128,10 @@ function nonNegativeInt(value: number | null | undefined): number {
  * scored candidate without mutating the underlying `hue-site-score.v2` result.
  *
  * Rules:
- * - `low`: `matchedPoiCount === 0`, `matchedPoiCount < 3`, or `sampleSize < 5`
+ * - `low`: `matchedPoiCount === 0`, `matchedPoiCount < 5`, or `sampleSize < 10`
  *   (separated from main Top 5 to avoid OSM blind-spot distortion).
  * - `high`: `matchedPoiCount >= 10` and `sampleSize >= 10`.
- * - `medium`: otherwise (e.g. `3 <= matchedPoiCount < 10` with `sampleSize >= 5`).
+ * - `medium`: otherwise (i.e. `5 <= matchedPoiCount < 10` with `sampleSize >= 10`).
  */
 export function computeSiteConfidence(
 	result: EnrichedSiteResult,
@@ -200,12 +200,16 @@ export function computeSiteConfidence(
 }
 
 /**
- * Applies Empirical-Bayes shrinkage to the inverted competition percentile when
- * recorded same-industry POI counts are small:
+ * Applies conservative lower-tail Empirical-Bayes shrinkage to the inverted
+ * competition percentile when recorded same-industry POI counts are small:
  *
  *   w = n / (n + k)   (default k = 5)
- *   smoothedCompetitionPct = w * rawCompetitionPct + (1 - w) * priorCompetitionPct
+ *   effectivePrior = min(rawCompetitionPct, priorCompetitionPct)   (default prior = 20)
+ *   smoothedCompetitionPct = w * rawCompetitionPct + (1 - w) * effectivePrior
  *   smoothedScore = (demand * wD + smoothedCompetitionPct * wC + access * wA) / (wD + wC + wA)
+ *
+ * Only pulls down artificially inflated competition percentiles in data-sparse
+ * areas; never boosts thin-sample sites above their raw competition percentile.
  *
  * Returns `null` when the site lacks valid percentiles, raw score, or positive weight sum.
  */
@@ -248,9 +252,10 @@ export function computeSmoothedScore(
 	const n = nonNegativeInt(result.matchedPoiCount);
 	const shrinkageWeight = n + smoothingK > 0 ? n / (n + smoothingK) : 1;
 	const rawCompetitionPct = percentiles.competition;
+	const effectivePrior = Math.min(rawCompetitionPct, priorCompetitionPct);
 	const smoothedCompetitionPct =
 		shrinkageWeight * rawCompetitionPct +
-		(1 - shrinkageWeight) * priorCompetitionPct;
+		(1 - shrinkageWeight) * effectivePrior;
 	const smoothedScore =
 		(percentiles.demand * weights.demand +
 			smoothedCompetitionPct * weights.competition +

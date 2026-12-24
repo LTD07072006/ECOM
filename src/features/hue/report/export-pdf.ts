@@ -620,8 +620,8 @@ function drawRecommendations(
 	if (top.rankingFormulaVersion) {
 		layout.paragraph(
 			locale === "vi"
-				? `Công thức xếp hạng: ${top.rankingFormulaVersion} (làm trơn cạnh tranh Empirical-Bayes k=5, prior=50%; giữ nguyên điểm gốc v2 để đối chiếu).`
-				: `Ranking formula: ${top.rankingFormulaVersion} (Empirical-Bayes competition smoothing k=5, prior=50%; raw v2 score preserved for comparison).`,
+				? `Công thức xếp hạng: ${top.rankingFormulaVersion} (làm trơn thận trọng Empirical-Bayes lower-tail k=5, prior≤20%; ưu tiên điểm tin cậy cao; giữ nguyên điểm gốc v2 để đối chiếu).`
+				: `Ranking formula: ${top.rankingFormulaVersion} (conservative lower-tail Empirical-Bayes smoothing k=5, prior≤20%; high-confidence sites prioritized; raw v2 score preserved for comparison).`,
 			{ size: 9, color: layout.palette.muted, gapAfter: 2 },
 		);
 	}
@@ -680,8 +680,8 @@ function drawRecommendations(
 	for (let index = 1; index < sites.length; index += 1) {
 		const previous = sites[index - 1];
 		const current = sites[index];
-		const prevScore = previous.result.scoreRaw;
-		const currentScore = current.result.scoreRaw;
+		const prevScore = previous.smoothedScore ?? previous.result.scoreRaw;
+		const currentScore = current.smoothedScore ?? current.result.scoreRaw;
 		const tiedByScore =
 			typeof prevScore === "number" &&
 			typeof currentScore === "number" &&
@@ -747,8 +747,8 @@ function drawRecommendations(
 	if (lowCount > 0) {
 		layout.paragraph(
 			locale === "vi"
-				? `Vị trí bằng chứng mỏng — xếp riêng để tránh thiên lệch thiếu dữ liệu OSM (${fmtInteger(locale, lowCount)} ứng viên đủ điểm nhưng có < 3 POI cùng ngành hoặc < 5 POI tham chiếu):`
-				: `Low-evidence sites — ranked separately to avoid OSM blind-spot bias (${fmtInteger(locale, lowCount)} scored candidates with < 3 same-industry or < 5 reference POIs):`,
+				? `Vị trí bằng chứng mỏng — xếp riêng để tránh thiên lệch thiếu dữ liệu OSM (${fmtInteger(locale, lowCount)} ứng viên đủ điểm nhưng có < 5 POI cùng ngành hoặc < 10 POI tham chiếu):`
+				: `Low-evidence sites — ranked separately to avoid OSM blind-spot bias (${fmtInteger(locale, lowCount)} scored candidates with < 5 same-industry or < 10 reference POIs):`,
 			{ size: 9, bold: true, color: layout.palette.muted, gapAfter: 2 },
 		);
 		if (lowSites.length > 0) {

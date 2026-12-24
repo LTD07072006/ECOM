@@ -1,7 +1,9 @@
 # Case Study: Mở Quán Cà Phê Độc Lập tại Lõi TP. Huế (P1.1 & P1.2)
 
 - **Ngày hoàn thiện & kiểm chứng nguồn:** `24/12/2026`
-- **Mốc mã nguồn & dữ liệu:** nhánh `main`, commit `11c3a96` (`SITE_REFERENCE_VERSION = bbd65b10320ea05a`, `hue-site-score.v2`, `hue-site-candidates.v2`, `hue-site-score.v3-norm-preview`)
+- **Mốc mã nguồn & dữ liệu chuẩn hóa:** nhánh `main` (`SITE_REFERENCE_VERSION = 8d2f0d1662762260`; `wards = 40`, `roads = 30.444`, `pois = 2.935`, `companies = 951` gồm `934` mẫu = `917` Overture + `17` OSM và `17` điểm rà soát = `15` Overture + `2` OSM; giữ nguyên chi nhánh hợp lệ: `5/5` Điện máy XANH, `3/3` Viettel Store, `2/2` FPT Shop).
+- **Phiên bản công thức:** `hue-site-score.v2` (chấm điểm 3 trục gốc), `hue-site-candidates.v2` (`1.064` ứng viên thương mại), `hue-top-ranking.v3-smoothed` (làm trơn thận trọng `prior ≤ 20%`, `k = 5`, ưu tiên `high >= 10` POI cùng ngành và tách riêng `lowEvidenceSites`), `hue-site-score.v3-norm-preview` (P1.3 chuẩn hóa cầu độc lập).
+- **Tái lập nghiên cứu (P1-03):** Chạy `bun run scripts/hue/reproduce-case-study.ts` để xuất lại [hue-case-study-repro.json](./hue-case-study-repro.json) và [hue-case-study-repro.csv](./hue-case-study-repro.csv).
 - **Hồ sơ bằng chứng nền đính kèm:**
   - [P1.1 — Nền tảng Chấm điểm GIS, Ma trận Độ nhạy & Hòa vốn](./p1-gis-scoring-baseline.md)
   - [P1.2 — Xác minh 15 đối thủ cà phê lõi TP. Huế](./p1-competitors-verified.md)
@@ -117,4 +119,14 @@ Do giới hạn địa lý không khảo sát trực tiếp ngoài phố tại T
 3. **Độ bền thứ hạng Case Study khi hiệu chỉnh lỗi OSM (`-6` nhãn sai, `+3` quán lớn thiếu):**
    - Ở **`0.5 km`**: Thứ hạng **`C (61,84) > A (59,87) > B (53,29)` giữ nguyên tuyệt đối** ở cả 4 kịch bản `S0/S1/S2/S3` và mọi bộ trọng số.
    - Ở **`1.0 km`**: **A (`Mọt`, `63,16`) luôn dẫn đầu**, còn cặp **B–C** nhạy ở biên `< 1` điểm (`S1` đẩy C lên nhì, `S2` đẩy B bằng điểm A) → củng cố khuyến nghị không chốt vị trí chỉ dựa trên điểm GIS khi biên chênh `< 1` điểm.
+4. **So sánh hiệu quả thuật toán xếp hạng cũ (`v2`) vs mới (`hue-top-ranking.v3-smoothed`, P0-02):**
+
+| Tiêu chí so sánh | Thuật toán cũ (`hue-site-score.v2`) | Thuật toán mới (`hue-top-ranking.v3-smoothed`) |
+|---|---|---|
+| **Vách đá cạnh tranh `0 → 1` đối thủ (`0.5 km` / `1.0 km`)** | Rơi thẳng **`-15,20` điểm** (`65,79% → 22,37%`) / **`-12,89` điểm** (`69,74% → 32,89%`) | Được làm trơn thận trọng (`effectivePrior = min(raw, 20%)`): **`+0,14` điểm** (`20,00% → 20,39%`) / **`+0,75` điểm** (`20,00% → 22,15%`) |
+| **Top 5 toàn TP `cafe` (`0.5 km`)** | `5/5` là `matchedPoiCount = 0` (`P.K Home` `85,92`, `Kim chi` `85,26`...) | **`5/5` là `tier = high` (`m = 15..18`)**: `Quán Cây Sung` (`65,79`), `Thiên Nhân` (`65,79`), `Lò Bánh` (`65,13`), `Bánh Ép 3 Thị` (`65,13`), `Am Pm Mini Mart` (`65,13`); tách riêng `307` điểm bằng chứng mỏng |
+| **Top 5 toàn TP `cafe` (`1.0 km`)** | `5/5` là `matchedPoiCount = 0` (`nhà Na` `81,12`, `Kim Thuận` `79,87`...) | **`5/5` là `tier = high` (`m = 30..46`)**: `Ben Ngu Market` (`67,11`), `Hoàng Hạc Cafe` (`66,45`), `Trạm Dung Coffee` (`65,79`), `BA.LO` (`65,66`), `Deja Vu Coffee` (`65,66`); tách riêng `227` điểm bằng chứng mỏng |
+| **3 điểm Case Study (`A / B / C`)** | `0.5 km`: C `61,84` > A `59,87` > B `53,29`; `1.0 km`: A `63,16` > B `62,70` > C `62,50` | **Giữ nguyên 100% điểm & thứ hạng** (cả 3 đều `tier = high`, `m = 14..100`) — đồng bộ nhất quán 3 chiều giữa **Bản đồ Top 5**, **Bảng xếp hạng** và **PDF** |
+
+5. **Tuyên bố trung thực về khảo sát sơ cấp (P1-02):** Toàn bộ hồ sơ trên là **nghiên cứu thứ cấp có kiểm chứng nguồn công khai kết hợp kế hoạch khảo sát thực địa**. Năm hạng mục sơ cấp (`WTP`, tần suất sử dụng, lưu lượng khách qua lại, hành vi chọn điểm, giá thuê chốt với chủ nhà) giữ nguyên trạng thái **`Chưa thu thập`** (không dùng dữ liệu giả); bộ 8 câu hỏi khảo sát chuẩn hóa khớp 1:1 `PrimarySurveyPanel` đã được tích hợp trực tiếp trên trang **Khách hàng** và **Thực địa** để thu thập và nhập dữ liệu thật.
 

@@ -1,8 +1,10 @@
 "use client";
 
+import { useState } from "react";
 import { formatNumber } from "../../../lib/i18n";
 import type { Locale } from "../../../lib/i18n/locale";
 import {
+	buildPrimarySurveyQuestionnaireText,
 	CASE_STUDY_CANDIDATES,
 	CASE_STUDY_META,
 	type EvidenceSourceLink,
@@ -11,6 +13,8 @@ import {
 	LANDLORD_CHECKLIST,
 	OSM_COVERAGE_STATS,
 	PRICE_SEGMENT_SUMMARY,
+	PRIMARY_SURVEY_GAPS,
+	PRIMARY_SURVEY_QUESTIONNAIRE,
 	REMOTE_GROUND_TRUTH_SAMPLES,
 	RENT_SEGMENT_BENCHMARKS,
 	SECONDARY_RESEARCH_DISCLOSURE,
@@ -61,6 +65,117 @@ function DisclosureBox({ locale }: { locale: Locale }) {
 				))}
 			</ul>
 		</div>
+	);
+}
+
+function PrimarySurveyKitBlock({ locale }: { locale: Locale }) {
+	const vi = locale === "vi";
+	const [copyState, setCopyState] = useState<"idle" | "copied" | "error">(
+		"idle",
+	);
+
+	async function handleCopyQuestionnaire() {
+		const text = buildPrimarySurveyQuestionnaireText(locale);
+		try {
+			if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+				await navigator.clipboard.writeText(text);
+				setCopyState("copied");
+				return;
+			}
+			setCopyState("error");
+		} catch {
+			setCopyState("error");
+		}
+	}
+
+	return (
+		<details data-testid="primary-survey-kit">
+			<summary>
+				{vi
+					? "Khoảng trống khảo sát sơ cấp (5 hạng mục chưa thu thập) & bộ 8 câu hỏi mẫu"
+					: "Primary survey gaps (5 items not collected) & 8-question sample template"}
+			</summary>
+
+			<h3>
+				{vi
+					? "5 khoảng trống khảo sát sơ cấp (Chưa thu thập — 0 phiếu giả)"
+					: "5 Primary Survey Gaps (Not collected — 0 fabricated responses)"}
+			</h3>
+			<div className="study-table">
+				<table>
+					<thead>
+						<tr>
+							<th scope="col">{vi ? "Hạng mục" : "Evidence item"}</th>
+							<th scope="col">{vi ? "Trạng thái" : "Status"}</th>
+							<th scope="col">{vi ? "Hiện trạng" : "Current state"}</th>
+							<th scope="col">
+								{vi ? "Phương pháp thu thập đề xuất" : "Recommended collection"}
+							</th>
+						</tr>
+					</thead>
+					<tbody>
+						{PRIMARY_SURVEY_GAPS.map((gap) => (
+							<tr key={gap.id}>
+								<th scope="row">{gap.item[locale]}</th>
+								<td>
+									<strong>{vi ? "Chưa thu thập" : "Not collected"}</strong>
+								</td>
+								<td>{gap.currentEvidence[locale]}</td>
+								<td>{gap.recommendedMethod[locale]}</td>
+							</tr>
+						))}
+					</tbody>
+				</table>
+			</div>
+
+			<h3>
+				{vi
+					? "Bộ 8 câu hỏi khảo sát sơ cấp mẫu (khớp schema app)"
+					: "Sample 8-Question Primary Survey (Matches App Schema)"}
+			</h3>
+			<p className="hue-hint">
+				{vi
+					? "Chỉ là công cụ chuẩn bị để thu thập dữ liệu thật (Google Form / phỏng vấn tại chỗ) — hiện giữ nguyên 0 phiếu sơ cấp, không có dữ liệu giả."
+					: "Template only to support real data collection (Google Form / on-site interview) — currently 0 primary responses, zero fabricated data."}
+			</p>
+			<p>
+				<button
+					type="button"
+					className="rf-survey-btn"
+					data-testid="copy-questionnaire-btn"
+					onClick={handleCopyQuestionnaire}
+				>
+					{copyState === "copied"
+						? vi
+							? "Đã sao chép bộ 8 câu hỏi"
+							: "Copied 8-question template"
+						: vi
+							? "Sao chép bộ câu hỏi (Copy questionnaire)"
+							: "Copy questionnaire"}
+				</button>{" "}
+				{copyState === "error" ? (
+					<span className="hue-hint" role="status">
+						{vi
+							? "Trình duyệt chặn clipboard — hãy chọn và sao chép thủ công danh sách bên dưới."
+							: "Clipboard unavailable — select and copy the list below manually."}
+					</span>
+				) : null}
+			</p>
+			<ol>
+				{PRIMARY_SURVEY_QUESTIONNAIRE.map((item) => (
+					<li key={item.id}>
+						<strong>{item.question[locale]}</strong>{" "}
+						<span className="hue-hint">
+							({item.answerType[locale]} · <code>{item.fieldMapping}</code>)
+						</span>
+						<br />
+						<span className="hue-hint">
+							{item.options.map((opt) => opt[locale]).join(" · ")}
+						</span>
+					</li>
+				))}
+			</ol>
+		</details>
 	);
 }
 
@@ -322,6 +437,7 @@ export function CaseStudyEvidenceSection({
 								? "Tham chiếu nhanh cho mô hình quán học tập: trung vị 31.250 đ (Mọt 24–45k, Hanok 25–45k, Gạo 18–38k, July 10–35k); phân khúc specialty / bánh ngọt: trung vị 40.000 đ (đa:mê 30–50k, TA Café 20–60k, PhinHolic 29–60k)."
 								: "Quick positioning note for study cafés: median 31,250 VND (Mọt 24–45k, Hanok 25–45k, Gạo 18–38k, July 10–35k); specialty/bakery median 40,000 VND (đa:mê 30–50k, TA Café 20–60k, PhinHolic 29–60k)."}
 						</p>
+						<PrimarySurveyKitBlock locale={locale} />
 					</>
 				)}
 
@@ -482,6 +598,7 @@ export function CaseStudyEvidenceSection({
 								<li key={question.en}>{question[locale]}</li>
 							))}
 						</ol>
+						<PrimarySurveyKitBlock locale={locale} />
 					</>
 				)}
 			</details>

@@ -4,8 +4,11 @@
  * real Huế snapshot (`public/hue/`), cliff reduction, and Case Study stability.
  */
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { buildCompareAnalysis } from "../../src/features/hue/compare-analysis";
 import type { Data } from "../../src/features/hue/model";
 import { buildCompareReportSnapshot } from "../../src/features/hue/report/compare-snapshot";
@@ -14,8 +17,13 @@ import {
 	type ReportPdfFonts,
 } from "../../src/features/hue/report/export-pdf";
 import {
+	CONFIDENCE_HIGH_MIN_MATCHED,
+	CONFIDENCE_HIGH_MIN_SAMPLE,
+	CONFIDENCE_MEDIUM_MIN_MATCHED,
+	CONFIDENCE_MEDIUM_MIN_SAMPLE,
 	computeSiteConfidence,
 	computeSmoothedScore,
+	confidenceTierLabel,
 	DEFAULT_COMPETITION_PRIOR,
 	DEFAULT_SMOOTHING_K,
 	TOP_RANKING_FORMULA_VERSION,
@@ -29,6 +37,8 @@ import {
 	midrankPercentile,
 	scoreSitesDetailed,
 } from "../../src/features/hue/site-score";
+import { TopSitesMap } from "../../src/features/hue/studies/TopSitesMap";
+import { TopSitesPanel } from "../../src/features/hue/studies/TopSitesPanel";
 
 const hueDir = join(import.meta.dir, "../../public/hue");
 const fontsDir = join(import.meta.dir, "../../public/fonts");
@@ -78,13 +88,13 @@ describe("site-confidence unit rules", () => {
 		expect(zero.score).toBeLessThanOrEqual(100);
 
 		const veryFew = computeSiteConfidence(
-			fakeResult({ matchedPoiCount: 2, sampleSize: 25 }),
+			fakeResult({ matchedPoiCount: 4, sampleSize: 25 }),
 		);
 		expect(veryFew.tier).toBe("low");
 		expect(veryFew.reasons).toContain("very-few-same-industry");
 
 		const tinyRef = computeSiteConfidence(
-			fakeResult({ matchedPoiCount: 12, sampleSize: 4 }),
+			fakeResult({ matchedPoiCount: 12, sampleSize: 9 }),
 		);
 		expect(tinyRef.tier).toBe("low");
 		expect(tinyRef.reasons).toContain("very-small-poi-reference");
@@ -94,6 +104,11 @@ describe("site-confidence unit rules", () => {
 		);
 		expect(medium.tier).toBe("medium");
 		expect(medium.reasons).toContain("thin-same-industry-sample");
+
+		expect(CONFIDENCE_MEDIUM_MIN_MATCHED).toBe(5);
+		expect(CONFIDENCE_HIGH_MIN_MATCHED).toBe(10);
+		expect(CONFIDENCE_MEDIUM_MIN_SAMPLE).toBe(10);
+		expect(CONFIDENCE_HIGH_MIN_SAMPLE).toBe(10);
 
 		const high = computeSiteConfidence(
 			fakeResult({ matchedPoiCount: 15, sampleSize: 30 }),
@@ -133,9 +148,11 @@ describe("site-confidence unit rules", () => {
 		expect(s12.score).toBeGreaterThan(s4.score);
 	});
 
-	test("applies Empirical-Bayes shrinkage cleanly and preserves rawScore", () => {
+	test("applies conservative lower-tail Empirical-Bayes shrinkage without inflating thin samples", () => {
 		const weights = industryWeights.cafe;
+		expect(DEFAULT_COMPETITION_PRIOR).toBe(20);
 
+		// n = 0 with inflated raw competition (65.79%) is pulled down to prior (20%).
 		const n0 = computeSmoothedScore(
 			fakeResult({
 				matchedPoiCount: 0,
@@ -149,12 +166,26 @@ describe("site-confidence unit rules", () => {
 		expect(n0?.shrinkageWeight).toBe(0);
 		expect(n0?.smoothingK).toBe(DEFAULT_SMOOTHING_K);
 		expect(n0?.priorCompetitionPct).toBe(DEFAULT_COMPETITION_PRIOR);
-		expect(n0?.smoothedCompetitionPct).toBe(50);
+		expect(n0?.smoothedCompetitionPct).toBe(20);
 		expect(n0?.smoothedScore).toBeCloseTo(
-			(80 * 40 + 50 * 35 + 90 * 25) / 100,
+			(80 * 40 + 20 * 35 + 90 * 25) / 100,
 			6,
 		);
 
+		// n = 3 with low raw competition (10.5%) must NEVER be inflated upward.
+		const n3 = computeSmoothedScore(
+			fakeResult({
+				matchedPoiCount: 3,
+				percentilesRaw: { demand: 70, competition: 10.5, access: 75 },
+				scoreRaw: (70 * 40 + 10.5 * 35 + 75 * 25) / 100,
+			}),
+			weights,
+		);
+		expect(n3?.shrinkageWeight).toBeCloseTo(3 / 8, 6);
+		expect(n3?.smoothedCompetitionPct).toBeCloseTo(10.5, 6);
+		expect(n3?.smoothedScore).toBeCloseTo(n3?.rawScore ?? Number.NaN, 6);
+
+		// n = 5 at prior (20%) stays at 20%.
 		const n5 = computeSmoothedScore(
 			fakeResult({
 				matchedPoiCount: 5,
@@ -164,19 +195,22 @@ describe("site-confidence unit rules", () => {
 			weights,
 		);
 		expect(n5?.shrinkageWeight).toBeCloseTo(0.5, 6);
-		expect(n5?.smoothedCompetitionPct).toBeCloseTo(35, 6);
+		expect(n5?.smoothedCompetitionPct).toBeCloseTo(20, 6);
 
+		// n = 10 above prior (40%) shrinks downward only: (2/3)*40 + (1/3)*20 = 33.3333.
 		const n10 = computeSmoothedScore(
 			fakeResult({
 				matchedPoiCount: 10,
-				percentilesRaw: { demand: 60, competition: 20, access: 60 },
-				scoreRaw: (60 * 40 + 20 * 35 + 60 * 25) / 100,
+				percentilesRaw: { demand: 60, competition: 40, access: 60 },
+				scoreRaw: (60 * 40 + 40 * 35 + 60 * 25) / 100,
 			}),
 			weights,
 		);
 		expect(n10?.shrinkageWeight).toBeGreaterThanOrEqual(2 / 3 - 1e-9);
-		expect(n10?.smoothedCompetitionPct).toBeCloseTo(30, 6);
+		expect(n10?.smoothedCompetitionPct).toBeCloseTo(100 / 3, 6);
+		expect(n10?.smoothedCompetitionPct).toBeLessThan(40);
 
+		// Custom prior also enforces lower-tail clamp when raw < prior.
 		const custom = computeSmoothedScore(
 			fakeResult({
 				matchedPoiCount: 2,
@@ -187,7 +221,7 @@ describe("site-confidence unit rules", () => {
 			{ k: 2, priorCompetitionPct: 40 },
 		);
 		expect(custom?.shrinkageWeight).toBeCloseTo(0.5, 6);
-		expect(custom?.smoothedCompetitionPct).toBeCloseTo(25, 6);
+		expect(custom?.smoothedCompetitionPct).toBeCloseTo(10, 6);
 
 		expect(
 			computeSmoothedScore(
@@ -234,12 +268,19 @@ describe("P0-02 real snapshot calibration (cafe 0.5km & 1.0km)", () => {
 			).length;
 			expect(zeroCount).toBe(0);
 
+			expect(run.sites.length).toBe(5);
 			for (const site of run.sites) {
 				expect(site.confidence).toBeDefined();
-				expect(site.confidence?.tier).not.toBe("low");
+				expect(site.confidence?.tier).toBe("high");
+				expect(site.result.matchedPoiCount ?? 0).toBeGreaterThanOrEqual(10);
+				expect(site.result.sampleSize).toBeGreaterThanOrEqual(10);
 				expect(site.rankingFormulaVersion).toBe(TOP_RANKING_FORMULA_VERSION);
 				expect(typeof site.rawScore).toBe("number");
 				expect(typeof site.smoothedScore).toBe("number");
+				// Conservative lower-tail smoothing never boosts above rawScore.
+				expect(site.smoothedScore ?? 0).toBeLessThanOrEqual(
+					(site.rawScore ?? 0) + 1e-9,
+				);
 			}
 
 			expect(run.lowEvidenceCount ?? 0).toBeGreaterThan(0);
@@ -375,5 +416,174 @@ describe("P0-02 real snapshot calibration (cafe 0.5km & 1.0km)", () => {
 		const bytes = await buildReportPdf(snapshot, fonts);
 		expect(new TextDecoder().decode(bytes.slice(0, 5))).toBe("%PDF-");
 		expect(bytes.byteLength).toBeGreaterThan(20_000);
+	}, 30_000);
+
+	test("3-way consistency across TopSitesMap, TopSitesPanel, and PDF export on cafe 0.5km", async () => {
+		const data = realData();
+		const weights = industryWeights.cafe;
+		const top = await rankTopSites(
+			{
+				data,
+				industry: "cafe",
+				radiusKm: 0.5,
+				weights,
+				wardCode: "",
+				diverse: true,
+				excludedIds: [],
+			},
+			new AbortController().signal,
+			() => {},
+		);
+
+		expect(top.sites).toHaveLength(5);
+		const lowCount = top.lowEvidenceCount ?? top.lowEvidenceSites?.length ?? 0;
+		expect(lowCount).toBeGreaterThan(0);
+
+		const mapHtml = renderToStaticMarkup(
+			createElement(TopSitesMap, {
+				data,
+				sites: top.sites,
+				radiusKm: 0.5,
+				activeId: null,
+				onSelect: () => {},
+				locale: "vi",
+			}),
+		);
+		const panelHtml = renderToStaticMarkup(
+			createElement(TopSitesPanel, {
+				data,
+				locale: "vi",
+				industry: "cafe",
+				radiusKm: 0.5,
+				weights,
+				scopeWards: [],
+				walking: false,
+				onSwitchToRadius: () => {},
+				loadRoads: () => {},
+				onApply: () => {},
+				currentCenters: [],
+				hasFinance: false,
+				open: true,
+				onOpenChange: () => {},
+				initialRun: top,
+			}),
+		);
+
+		const analysis = buildCompareAnalysis({
+			data,
+			sites: top.sites.slice(0, 2).map((s) => ({
+				lon: s.lon,
+				lat: s.lat,
+				name: s.name,
+			})),
+			industry: "cafe",
+			radiusKm: 0.5,
+			weights,
+		});
+		const snapshot = buildCompareReportSnapshot({
+			data,
+			analysis,
+			top,
+			locale: "vi",
+			createdAt: "2026-12-24T08:00:00.000Z",
+			includeComparison: true,
+			includeMethod: true,
+			includeFinance: false,
+		});
+		const fonts: ReportPdfFonts = {
+			regular: new Uint8Array(
+				readFileSync(join(fontsDir, "BeVietnamPro-Regular.ttf")),
+			),
+			bold: new Uint8Array(
+				readFileSync(join(fontsDir, "BeVietnamPro-Bold.ttf")),
+			),
+		};
+		const bytes = await buildReportPdf(snapshot, fonts);
+
+		const mapPositions: number[] = [];
+		const panelPositions: number[] = [];
+		const fmtVi = new Intl.NumberFormat("vi-VN", {
+			maximumFractionDigits: 1,
+		});
+
+		for (const site of top.sites) {
+			const tier = site.confidence?.tier ?? "low";
+			const tierLabel = confidenceTierLabel(tier, "vi");
+			const scoreStr = (site.smoothedScore ?? site.result.score ?? 0).toFixed(
+				1,
+			);
+
+			// Map assertions: same id, order, name, smoothedScore, confidence tier, aria-label/testid preserved.
+			const rowMarker = `data-testid="top-map-row-${site.id}"`;
+			const mapPos = mapHtml.indexOf(rowMarker);
+			expect(mapPos).toBeGreaterThan(-1);
+			mapPositions.push(mapPos);
+			expect(mapHtml).toContain(`data-testid="top-map-zoom-${site.id}"`);
+			expect(mapHtml).toContain(site.name);
+			expect(mapHtml).toContain(`${scoreStr} / 100 điểm`);
+			expect(mapHtml).toContain(tierLabel);
+
+			// Panel assertions: same order, name, smoothedScore, confidence tier.
+			const panelIdx = top.sites.indexOf(site) + 1;
+			const panelMarker = `data-testid="top-row-${panelIdx}"`;
+			const panelPos = panelHtml.indexOf(panelMarker);
+			expect(panelPos).toBeGreaterThan(-1);
+			panelPositions.push(panelPos);
+			expect(panelHtml).toContain(site.name);
+			expect(panelHtml).toContain(`${scoreStr}/100`);
+			expect(panelHtml).toContain(tierLabel);
+		}
+
+		// Strict ascending order in both Map and Panel.
+		for (let i = 1; i < 5; i += 1) {
+			expect(mapPositions[i]).toBeGreaterThan(mapPositions[i - 1]);
+			expect(panelPositions[i]).toBeGreaterThan(panelPositions[i - 1]);
+		}
+
+		// Panel displays the exact lowEvidenceCount.
+		expect(panelHtml).toContain(`data-testid="top-low-evidence"`);
+		expect(panelHtml).toContain(`(${lowCount})`);
+
+		// PDF assertions via pdftotext when available.
+		const pdftotext = Bun.which("pdftotext");
+		if (pdftotext) {
+			const dir = mkdtempSync(join(tmpdir(), "hue-3way-"));
+			try {
+				const file = join(dir, "report.pdf");
+				writeFileSync(file, bytes);
+				const out = Bun.spawnSync([pdftotext, "-enc", "UTF-8", file, "-"], {
+					stdout: "pipe",
+					stderr: "pipe",
+				});
+				expect(out.exitCode).toBe(0);
+				const pdfText = out.stdout.toString().replace(/\s+/g, " ").trim();
+
+				const pdfPositions: number[] = [];
+				for (let i = 0; i < top.sites.length; i += 1) {
+					const site = top.sites[i];
+					const tierLabel = confidenceTierLabel(
+						site.confidence?.tier ?? "low",
+						"vi",
+					);
+					const viScore = fmtVi.format(
+						site.smoothedScore ?? site.result.score ?? 0,
+					);
+					// Anchor search inside the Top 5 table (`#${i + 1} ...` after previous row).
+					const searchFrom = i === 0 ? 0 : pdfPositions[i - 1];
+					const pos = pdfText.indexOf(site.name, searchFrom);
+					expect(pos).toBeGreaterThan(-1);
+					pdfPositions.push(pos);
+					expect(pdfText).toContain(`${viScore}/100`);
+					expect(pdfText).toContain(tierLabel);
+				}
+				expect(pdfText).toContain(`${lowCount} ứng viên đủ điểm`);
+				expect(pdfText).toContain("prior≤20%");
+				expect(pdfText).toContain(
+					"< 5 POI cùng ngành hoặc < 10 POI tham chiếu",
+				);
+			} finally {
+				rmSync(dir, { recursive: true, force: true });
+			}
+		}
 	}, 30_000);
 });

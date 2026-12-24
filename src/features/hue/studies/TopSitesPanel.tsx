@@ -108,11 +108,11 @@ const copy = {
 		openPdf: "Tải PDF từ kết quả này",
 		rawV2: "v2 gốc",
 		smoothedNote:
-			"Điểm xếp hạng đã làm trơn Empirical-Bayes (k = 5, prior = 50%).",
+			"Điểm xếp hạng đã làm trơn thận trọng Empirical-Bayes (lower-tail, k = 5, prior ≤ 20%); ưu tiên điểm tin cậy cao.",
 		lowEvidenceTitle:
 			"Vị trí bằng chứng mỏng — xếp riêng để tránh thiên lệch thiếu dữ liệu OSM ({count})",
 		lowEvidenceNote:
-			"Các điểm này có điểm hợp lệ nhưng ít hơn 3 POI cùng ngành hoặc ít hơn 5 POI tham chiếu trong vòng, nên được tách riêng khỏi Top 5 chính thay vì trộn lẫn.",
+			"Các điểm này có điểm hợp lệ nhưng ít hơn 5 POI cùng ngành hoặc ít hơn 10 POI tham chiếu trong vòng, nên được tách riêng khỏi Top 5 chính thay vì trộn lẫn.",
 		noQualifiedButLow:
 			"Không có điểm đạt mức tin cậy trung bình/cao trong phạm vi này; {count} vị trí bằng chứng mỏng được xếp riêng bên dưới.",
 		bias: "Ứng viên là POI thương mại/dịch vụ có tên đã công bố (loại trừ cơ sở tôn giáo, giáo dục, công quyền và hạ tầng), không phải mặt bằng đang cho thuê; tập này nghiêng về nơi có nhiều POI.",
@@ -192,11 +192,11 @@ const copy = {
 		openPdf: "Download PDF from these results",
 		rawV2: "raw v2",
 		smoothedNote:
-			"Ranking score uses Empirical-Bayes competition smoothing (k = 5, prior = 50%).",
+			"Ranking score uses conservative lower-tail Empirical-Bayes smoothing (k = 5, prior ≤ 20%); high-confidence sites are prioritized.",
 		lowEvidenceTitle:
 			"Low-evidence sites — ranked separately to avoid OSM blind-spot bias ({count})",
 		lowEvidenceNote:
-			"These scored candidates have fewer than 3 recorded same-industry POIs or fewer than 5 reference POIs in the circle, so they are separated from the main Top 5.",
+			"These scored candidates have fewer than 5 recorded same-industry POIs or fewer than 10 reference POIs in the circle, so they are separated from the main Top 5.",
 		noQualifiedButLow:
 			"No medium/high-confidence candidate was found in this scope; {count} low-evidence sites are listed separately below.",
 		bias: "Candidates are published named commercial/service POIs (excluding religious, educational, civic, and infrastructure landmarks), not vacant rentals; the set leans toward places with many POIs.",
@@ -238,6 +238,8 @@ export type TopSitesPanelProps = {
 	onOpenChange: (open: boolean) => void;
 	/** The PDF tab receives only the completed, immutable ranking. */
 	onRunResult?: (run: TopRun | null) => void;
+	/** Optional precomputed run (used by tests/SSR). */
+	initialRun?: TopRun | null;
 };
 
 function fill(template: string, values: Record<string, string>): string {
@@ -292,6 +294,7 @@ export function TopSitesPanel({
 	open,
 	onOpenChange,
 	onRunResult,
+	initialRun,
 }: TopSitesPanelProps) {
 	const text = copy[locale];
 	const valid =
@@ -299,7 +302,9 @@ export function TopSitesPanel({
 		compareSiteRadii.some((r) => r === radiusKm);
 	const [scopeCode, setScopeCode] = useState("");
 	const [diverse, setDiverse] = useState(true);
-	const [phase, setPhase] = useState<Phase>({ kind: "idle" });
+	const [phase, setPhase] = useState<Phase>(() =>
+		initialRun ? { kind: "ready", run: initialRun } : { kind: "idle" },
+	);
 	const [selected, setSelected] = useState<string[]>([]);
 	const [expanded, setExpanded] = useState<string | null>(null);
 	const [confirming, setConfirming] = useState(false);

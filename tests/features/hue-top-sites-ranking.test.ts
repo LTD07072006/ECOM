@@ -383,7 +383,7 @@ describe("hue top sites ranking", () => {
 			cold.valid,
 			cold.eligible,
 			cold.skipped,
-		]).toEqual([2935, 1185, 684, 2, 1064, 1063, 3]);
+		]).toEqual([2935, 1185, 684, 2, 1064, 1063, 5]);
 		const matrix = topSiteSensitivity(options, cold.sites);
 		expect(matrix).toHaveLength(5);
 		for (const row of matrix) {
@@ -395,9 +395,9 @@ describe("hue top sites ranking", () => {
 		expect(matrix.some((row) => row.range !== 0)).toBe(true);
 		for (const site of cold.sites) {
 			const coverage = topSiteCoverage(site);
-			expect(coverage.recordedSameIndustry ?? 0).toBeGreaterThanOrEqual(3);
-			expect(coverage.referencePoiCount).toBeGreaterThanOrEqual(5);
-			expect(site.confidence?.tier).not.toBe("low");
+			expect(coverage.recordedSameIndustry ?? 0).toBeGreaterThanOrEqual(10);
+			expect(coverage.referencePoiCount).toBeGreaterThanOrEqual(10);
+			expect(site.confidence?.tier).toBe("high");
 		}
 		expect(cold.lowEvidenceCount ?? 0).toBeGreaterThan(0);
 		for (const low of cold.lowEvidenceSites ?? []) {
@@ -727,14 +727,17 @@ describe("hue top sites ranking", () => {
 		expect(industryRun.industry).toBe("restaurant");
 		expect(weightsRun.weights).toEqual(altWeights);
 		expect(wardRun.valid).toBe(9);
-		for (const site of wardRun.sites) expect(site.result.ward).toBe("20000");
+		const rankedOf = (run: typeof baseRun) =>
+			run.sites.length ? run.sites : (run.lowEvidenceSites ?? []);
+		for (const site of rankedOf(wardRun))
+			expect(site.result.ward).toBe("20000");
 		expect(
 			JSON.stringify(
-				baseRun.sites.map((site) => [site.id, site.result.scoreRaw]),
+				rankedOf(baseRun).map((site) => [site.id, site.result.scoreRaw]),
 			),
 		).not.toBe(
 			JSON.stringify(
-				weightsRun.sites.map((site) => [site.id, site.result.scoreRaw]),
+				rankedOf(weightsRun).map((site) => [site.id, site.result.scoreRaw]),
 			),
 		);
 
@@ -745,7 +748,7 @@ describe("hue top sites ranking", () => {
 			[weightsRun, { ...base, weights: altWeights }],
 		];
 		for (const [run, options] of parityCases) {
-			for (const site of run.sites.slice(0, 2)) {
+			for (const site of rankedOf(run).slice(0, 2)) {
 				const direct = scoreSitesDetailed(
 					options.data,
 					[{ lon: site.lon, lat: site.lat, name: site.name }],
