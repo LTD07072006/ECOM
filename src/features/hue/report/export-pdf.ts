@@ -710,7 +710,7 @@ function drawRecommendations(
 		copy.colScore,
 		copy.colCaveat,
 	];
-	const widths = [28, 94, 62, 100, 74, 152];
+	const widths = [32, 102, 70, 114, 55, 137];
 	const rows = sites.map((site, index) => {
 		const result = site.result;
 		const coords =
@@ -719,11 +719,15 @@ function drawRecommendations(
 				: "—";
 		const rawVal = site.rawScore ?? result.scoreRaw ?? result.score;
 		const primaryVal = site.smoothedScore ?? rawVal;
+		const showRaw =
+			site.smoothedScore !== undefined &&
+			typeof rawVal === "number" &&
+			Number.isFinite(rawVal) &&
+			typeof primaryVal === "number" &&
+			Math.abs(primaryVal - rawVal) >= 0.05;
 		const score =
 			typeof primaryVal === "number" && Number.isFinite(primaryVal)
-				? site.smoothedScore !== undefined &&
-					typeof rawVal === "number" &&
-					Number.isFinite(rawVal)
+				? showRaw
 					? `${fmtNumber(locale, primaryVal, 1)}/100\n(v2: ${fmtNumber(locale, rawVal, 1)})`
 					: `${fmtNumber(locale, primaryVal, 1)}/100`
 				: "—";
@@ -747,8 +751,8 @@ function drawRecommendations(
 	if (lowCount > 0) {
 		layout.paragraph(
 			locale === "vi"
-				? `Vị trí bằng chứng mỏng — xếp riêng để tránh thiên lệch thiếu dữ liệu OSM (${fmtInteger(locale, lowCount)} ứng viên đủ điểm nhưng có < 5 POI cùng ngành hoặc < 10 POI tham chiếu):`
-				: `Low-evidence sites — ranked separately to avoid OSM blind-spot bias (${fmtInteger(locale, lowCount)} scored candidates with < 5 same-industry or < 10 reference POIs):`,
+				? `Vị trí bằng chứng mỏng — xếp riêng để tránh thiên lệch thiếu dữ liệu OSM (${fmtInteger(locale, lowCount)} ứng viên đủ điểm nhưng có < 5 POI cùng ngành hoặc < 10 điểm tham chiếu):`
+				: `Low-evidence sites — ranked separately to avoid OSM blind-spot bias (${fmtInteger(locale, lowCount)} scored candidates with < 5 same-industry or < 10 reference sites):`,
 			{ size: 9, bold: true, color: layout.palette.muted, gapAfter: 2 },
 		);
 		if (lowSites.length > 0) {

@@ -579,7 +579,7 @@ describe("P0-02 real snapshot calibration (cafe 0.5km & 1.0km)", () => {
 				expect(pdfText).toContain(`${lowCount} ứng viên đủ điểm`);
 				expect(pdfText).toContain("prior≤20%");
 				expect(pdfText).toContain(
-					"< 5 POI cùng ngành hoặc < 10 POI tham chiếu",
+					"< 5 POI cùng ngành hoặc < 10 điểm tham chiếu",
 				);
 			} finally {
 				rmSync(dir, { recursive: true, force: true });
