@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "requirement": "HUE-25",
-  "generatedAt": "2026-12-24T07:20:45Z",
-  "auditSha": "5ee62577fbab8ce5343140b46df7d479e4febf7d",
+  "generatedAt": "2026-12-25T10:37:39Z",
+  "auditSha": "b4a84f5b83c15c76f3ac91912faa4796210e899d",
   "command": "uv run --with shapely --with pyproj --with numpy scripts/hue/quality.py",
   "scope": {
     "data": "public/hue",
@@ -42,6 +42,7 @@
     "parsed": true,
     "dates": [
       "18/11/2026",
+      "25/12/2026",
       "03/12/2026",
       "18/02/2026"
     ],
@@ -56,9 +57,7 @@
       "https://export.hotosm.org/",
       "https://opendatacommons.org/licenses/odbl/1-0/",
       "https://production-raw-data-api.s3.amazonaws.com/ISO3/VNM/_layers/osm/points_of_interest.parquet",
-      "https://production-raw-data-api.s3.amazonaws.com/ISO3/VNM/_layers/osm/points_of_interest.parquet'",
       "https://production-raw-data-api.s3.amazonaws.com/ISO3/VNM/_layers/osm/roads.parquet",
-      "https://production-raw-data-api.s3.amazonaws.com/ISO3/VNM/_layers/osm/roads.parquet'",
       "https://stac.overturemaps.org/2026-11-18.0/places/place/00013/00013.json",
       "https://www.openstreetmap.org/copyright"
     ],
@@ -83,7 +82,7 @@
       "companies": {
         "input": "34 node OSM + 992 Overture Places",
         "excluded": "0",
-        "otherType": "15 nghi trùng OSM + 44 xung đột loại hình + 1 trùng tên gần ≤ 150 m; 15 Overture cùng tên (150–500 m hoặc gắn số nhà/chi nhánh) + 2 node OSM cùng tên khác tọa độ (cần duyệt)",
+        "otherType": "15 nghi trùng OSM + 44 xung đột loại hình + 1 trùng tên gần ≤ 150 m; rà soát VietQR/OSM 25/12/2026: 179 cần duyệt, 772 mẫu (37 DN xác minh VietQR/GDT)",
         "kept": 951
       }
     }
@@ -151,8 +150,8 @@
     },
     "pois": {
       "file": "public/hue/pois.geojson",
-      "sha256": "f06c0a8db3fb8eef72e1f4b3c9dea6a745fcb787cbae5aedb23ed167cadaf197",
-      "bytes": 950871,
+      "sha256": "c5eee1c5b374ab581c08ab53c2327d98da8eee47d885cef2e5e16a9ecc0c48aa",
+      "bytes": 955115,
       "features": 2935,
       "geometryTypes": [
         "Point"
@@ -321,8 +320,8 @@
     },
     "companies": {
       "file": "public/hue/companies.geojson",
-      "sha256": "bf12f3fd6b5e163a29b939f5c03b31e44caba60731b02d52977fb5720cb4eefd",
-      "bytes": 447543,
+      "sha256": "76662c6f96e66dc4bba7070c7494b9340f1d9b37a9cef4374209621f259855cb",
+      "bytes": 480259,
       "features": 951,
       "geometryTypes": [
         "Point"
@@ -335,8 +334,8 @@
         "real_estate_service": 70,
         "technical_service": 43,
         "auto_dealer": 36,
-        "financial_service": 33,
         "automotive_service": 33,
+        "financial_service": 32,
         "printing_service": 23,
         "building_or_construction_service": 23,
         "bank_or_credit_union": 21,
@@ -345,7 +344,7 @@
         "corporate_or_business_office": 15,
         "b2b_service": 11,
         "media_service": 9,
-        "attorney_or_law_firm": 8,
+        "attorney_or_law_firm": 9,
         "supplier_or_distributor": 7,
         "legal_service": 7,
         "b2b_transportation_and_storage_service": 7,
@@ -367,12 +366,12 @@
     "roadsNamed": 3053,
     "roadsAlley": 259,
     "pois": 2935,
-    "poisNamed": 1750,
+    "poisNamed": 1754,
     "poisEstablishment": 456,
     "poisEstablishmentField": 2935,
     "companies": 951,
-    "companiesSample": 934,
-    "companiesReview": 17,
+    "companiesSample": 772,
+    "companiesReview": 179,
     "companiesSampleField": 951,
     "population": 1432986,
     "wardsWithPois": 38,
@@ -419,8 +418,8 @@
       "roadState": "measured",
       "pois": 488,
       "poiState": "measured",
-      "companiesSample": 149,
-      "companiesReview": 1,
+      "companiesSample": 121,
+      "companiesReview": 29,
       "companyState": "measured"
     },
     {
@@ -434,8 +433,8 @@
       "roadState": "measured",
       "pois": 162,
       "poiState": "measured",
-      "companiesSample": 10,
-      "companiesReview": 0,
+      "companiesSample": 9,
+      "companiesReview": 1,
       "companyState": "measured"
     },
     {
@@ -449,8 +448,8 @@
       "roadState": "measured",
       "pois": 181,
       "poiState": "measured",
-      "companiesSample": 121,
-      "companiesReview": 1,
+      "companiesSample": 99,
+      "companiesReview": 23,
       "companyState": "measured"
     },
     {
@@ -464,8 +463,8 @@
       "roadState": "measured",
       "pois": 977,
       "poiState": "measured",
-      "companiesSample": 225,
-      "companiesReview": 5,
+      "companiesSample": 188,
+      "companiesReview": 42,
       "companyState": "measured"
     },
     {
@@ -479,8 +478,8 @@
       "roadState": "measured",
       "pois": 9,
       "poiState": "measured",
-      "companiesSample": 34,
-      "companiesReview": 0,
+      "companiesSample": 28,
+      "companiesReview": 6,
       "companyState": "measured"
     },
     {
@@ -494,8 +493,8 @@
       "roadState": "measured",
       "pois": 222,
       "poiState": "measured",
-      "companiesSample": 30,
-      "companiesReview": 0,
+      "companiesSample": 24,
+      "companiesReview": 6,
       "companyState": "measured"
     },
     {
@@ -509,8 +508,8 @@
       "roadState": "measured",
       "pois": 79,
       "poiState": "measured",
-      "companiesSample": 133,
-      "companiesReview": 3,
+      "companiesSample": 110,
+      "companiesReview": 25,
       "companyState": "measured"
     },
     {
@@ -524,8 +523,8 @@
       "roadState": "measured",
       "pois": 22,
       "poiState": "measured",
-      "companiesSample": 9,
-      "companiesReview": 1,
+      "companiesSample": 8,
+      "companiesReview": 2,
       "companyState": "measured"
     },
     {
@@ -554,8 +553,8 @@
       "roadState": "measured",
       "pois": 5,
       "poiState": "measured",
-      "companiesSample": 1,
-      "companiesReview": 0,
+      "companiesSample": 0,
+      "companiesReview": 1,
       "companyState": "measured"
     },
     {
@@ -569,8 +568,8 @@
       "roadState": "measured",
       "pois": 11,
       "poiState": "measured",
-      "companiesSample": 9,
-      "companiesReview": 0,
+      "companiesSample": 7,
+      "companiesReview": 2,
       "companyState": "measured"
     },
     {
@@ -614,8 +613,8 @@
       "roadState": "measured",
       "pois": 4,
       "poiState": "measured",
-      "companiesSample": 4,
-      "companiesReview": 0,
+      "companiesSample": 3,
+      "companiesReview": 1,
       "companyState": "measured"
     },
     {
@@ -629,8 +628,8 @@
       "roadState": "measured",
       "pois": 44,
       "poiState": "measured",
-      "companiesSample": 4,
-      "companiesReview": 0,
+      "companiesSample": 2,
+      "companiesReview": 2,
       "companyState": "measured"
     },
     {
@@ -659,8 +658,8 @@
       "roadState": "measured",
       "pois": 1,
       "poiState": "measured",
-      "companiesSample": 3,
-      "companiesReview": 0,
+      "companiesSample": 1,
+      "companiesReview": 2,
       "companyState": "measured"
     },
     {
@@ -674,8 +673,8 @@
       "roadState": "measured",
       "pois": 35,
       "poiState": "measured",
-      "companiesSample": 38,
-      "companiesReview": 1,
+      "companiesSample": 33,
+      "companiesReview": 6,
       "companyState": "measured"
     },
     {
@@ -719,8 +718,8 @@
       "roadState": "measured",
       "pois": 70,
       "poiState": "measured",
-      "companiesSample": 25,
-      "companiesReview": 0,
+      "companiesSample": 24,
+      "companiesReview": 1,
       "companyState": "measured"
     },
     {
@@ -734,8 +733,8 @@
       "roadState": "measured",
       "pois": 52,
       "poiState": "measured",
-      "companiesSample": 44,
-      "companiesReview": 2,
+      "companiesSample": 32,
+      "companiesReview": 15,
       "companyState": "measured"
     },
     {
@@ -749,8 +748,8 @@
       "roadState": "measured",
       "pois": 15,
       "poiState": "measured",
-      "companiesSample": 8,
-      "companiesReview": 1,
+      "companiesSample": 7,
+      "companiesReview": 2,
       "companyState": "measured"
     },
     {
@@ -764,8 +763,8 @@
       "roadState": "measured",
       "pois": 15,
       "poiState": "measured",
-      "companiesSample": 21,
-      "companiesReview": 0,
+      "companiesSample": 18,
+      "companiesReview": 3,
       "companyState": "measured"
     },
     {
@@ -779,8 +778,8 @@
       "roadState": "measured",
       "pois": 11,
       "poiState": "measured",
-      "companiesSample": 8,
-      "companiesReview": 1,
+      "companiesSample": 5,
+      "companiesReview": 4,
       "companyState": "measured"
     },
     {
@@ -794,8 +793,8 @@
       "roadState": "measured",
       "pois": 5,
       "poiState": "measured",
-      "companiesSample": 5,
-      "companiesReview": 0,
+      "companiesSample": 4,
+      "companiesReview": 1,
       "companyState": "measured"
     },
     {
@@ -854,8 +853,8 @@
       "roadState": "measured",
       "pois": 10,
       "poiState": "measured",
-      "companiesSample": 1,
-      "companiesReview": 0,
+      "companiesSample": 0,
+      "companiesReview": 1,
       "companyState": "measured"
     },
     {
@@ -899,8 +898,8 @@
       "roadState": "measured",
       "pois": 80,
       "poiState": "measured",
-      "companiesSample": 4,
-      "companiesReview": 0,
+      "companiesSample": 3,
+      "companiesReview": 1,
       "companyState": "measured"
     },
     {
@@ -914,8 +913,8 @@
       "roadState": "measured",
       "pois": 41,
       "poiState": "measured",
-      "companiesSample": 2,
-      "companiesReview": 0,
+      "companiesSample": 1,
+      "companiesReview": 1,
       "companyState": "measured"
     },
     {
@@ -944,8 +943,8 @@
       "roadState": "measured",
       "pois": 153,
       "poiState": "measured",
-      "companiesSample": 2,
-      "companiesReview": 0,
+      "companiesSample": 1,
+      "companiesReview": 1,
       "companyState": "measured"
     },
     {
@@ -1154,8 +1153,8 @@
       "status": "pass",
       "observed": {
         "companies": {
-          "sample": 934,
-          "review": 17
+          "sample": 772,
+          "review": 179
         },
         "poisEstablishment": {
           "bakery": 5,
@@ -1219,6 +1218,7 @@
       "observed": {
         "dates": [
           "18/11/2026",
+          "25/12/2026",
           "03/12/2026",
           "18/02/2026"
         ],
@@ -1243,7 +1243,7 @@
           "companies": {
             "input": "34 node OSM + 992 Overture Places",
             "excluded": "0",
-            "otherType": "15 nghi trùng OSM + 44 xung đột loại hình + 1 trùng tên gần ≤ 150 m; 15 Overture cùng tên (150–500 m hoặc gắn số nhà/chi nhánh) + 2 node OSM cùng tên khác tọa độ (cần duyệt)",
+            "otherType": "15 nghi trùng OSM + 44 xung đột loại hình + 1 trùng tên gần ≤ 150 m; rà soát VietQR/OSM 25/12/2026: 179 cần duyệt, 772 mẫu (37 DN xác minh VietQR/GDT)",
             "kept": 951
           }
         },
@@ -1254,8 +1254,8 @@
           "https://export.hotosm.org/",
           "https://opendatacommons.org/licenses/odbl/1-0/",
           "https://production-raw-data-api.s3.amazonaws.com/ISO3/VNM/_layers/osm/points_of_interest.parquet",
-          "https://production-raw-data-api.s3.amazonaws.com/ISO3/VNM/_layers/osm/points_of_interest.parquet'",
-          "https://production-raw-data-api.s3.amazonaws.com/ISO3/VNM/_layers/osm/roads.parquet"
+          "https://production-raw-data-api.s3.amazonaws.com/ISO3/VNM/_layers/osm/roads.parquet",
+          "https://stac.overturemaps.org/2026-11-18.0/places/place/00013/00013.json"
         ]
       }
     }
@@ -1275,8 +1275,8 @@
   "status": "pass",
   "changes": {
     "previous": {
-      "generatedAt": "2026-12-24T06:19:23Z",
-      "auditSha": "a0e6e71b117bb885457587b55afda84c185407fd",
+      "generatedAt": "2026-12-24T07:20:45Z",
+      "auditSha": "5ee62577fbab8ce5343140b46df7d479e4febf7d",
       "status": "pass"
     },
     "datasets": {
@@ -1302,12 +1302,12 @@
         "featuresBefore": 2935,
         "featuresAfter": 2935,
         "delta": 0,
-        "sha256Changed": false
+        "sha256Changed": true
       },
       "companies": {
-        "featuresBefore": 881,
+        "featuresBefore": 951,
         "featuresAfter": 951,
-        "delta": 70,
+        "delta": 0,
         "sha256Changed": true
       }
     },
@@ -1338,9 +1338,9 @@
         "delta": 0
       },
       "companies": {
-        "before": 881,
+        "before": 951,
         "after": 951,
-        "delta": 70
+        "delta": 0
       },
       "population": {
         "before": 1432986,

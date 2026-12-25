@@ -27,8 +27,8 @@
 
 | Mẫu số thực tế TP. Huế | Số liệu chính thức | Tỷ lệ phủ của `968` điểm mẫu | Nhận xét |
 |---|---:|---:|---|
-| Doanh nghiệp đang hoạt động (2026) | **~7.300** *(2025: ~6.700–6.947; 2024: ~6.100)* | **13,26%** *(nhưng chỉ ~110 điểm mang tên công ty/ngân hàng/luật ≈ **~1,5%**)* | Không cùng định nghĩa pháp nhân — 90% Overture là shop/page B2C nhỏ |
-| Doanh nghiệp + Hộ kinh doanh thuế quản lý (10/2026) | **~53.751** *(7.300 DN + 46.451 HKD)* | **1,80%** | Mẫu số sát nhất với phạm vi hỗn hợp của Overture |
+| Doanh nghiệp đang hoạt động (2026, `hue.gov.vn`) | **~7.300** *(2025: ~6.700–6.947; 2024: ~6.100)* | **13,26%** trước làm sạch → **10,58%** (`772` mẫu, **37 DN xác minh VietQR/GDT**) | Overture thiên B2C; đã loại nhiễu & gắn `verifiedBusiness` |
+| Cơ sở SXKD cá thể phi NLTS (TĐTKT 2021, `nso.gov.vn`) | **53.751** *(khác khái niệm HKD thuế trực tiếp: **>20.300 HKD**, `nhandan.vn`)* | **1,80%** trước làm sạch → **1,44%** (`772` mẫu) | Trước đây ghi nhầm là "hộ thuế quản lý"; nay tách rõ 2 mẫu số |
 | Doanh nghiệp + Cơ sở SXKD cá thể (Tổng điều tra KT 2026) | **~87.459** *(7.300 DN + 80.159 cơ sở)* | **1,11%** | Độ phủ toàn thị trường rất thấp |
 
 ### 2.3 Kết quả kiểm chứng chéo 17 bản ghi mẫu ngoài thực tế
@@ -50,7 +50,7 @@
 
 ### 3.1 Kiểm chứng 14 POI ngoài thực tế & Hai mốc mẫu A/B
 - **13/14 POI xác nhận 100% có thật và đúng địa chỉ/vị trí:**
-  - **Mốc mẫu B — `Mọt` (`node/9852477504`, `13 Kiệt 64 Nguyễn Công Trứ`, Thuận Hóa):** **Có thật** (`MỌT Inspiration - Coffee & Book`), ngay cùng kiệt với `Hanok Cafe` và `OLD MONEY cafe & cocktails` (đều xác nhận có thật).
+  - **Mốc mẫu B — `Mọt` (`node/9852477504`, `13 Kiệt 64 Nguyễn Công Trứ`, Thuận Hóa):** Có thật trong ảnh chụp OSM `03/12/2026`, ngay cùng kiệt với `Hanok Cafe` và `OLD MONEY cafe & cocktails`; **cập nhật 25/12/2026:** Google Maps ghi nhận đã **đóng cửa vĩnh viễn** theo thông báo chủ quán `06/07/2026` (quán `"Cheo"` thay thế), nên chỉ giữ làm mốc đối chứng lịch sử OSM `03/12/2026`.
   - Các địa điểm khác khớp chuẩn: `Hotel Saigon Morin` (30 Lê Lợi), `Trường THPT chuyên Quốc Học Huế` (12 Lê Lợi), `Quán Hạnh` (11 Phó Đức Chính), `Bánh Bèo Nậm Lọc Bà Đỏ` (8 Nguyễn Bỉnh Khiêm), `Cơm hến Hoa Đông` (64 Kiệt 7 Ưng Bình, giờ mở 07:00–21:30 khớp thực tế), `Hoàng Hạc Cafe` (18A Nguyễn Huệ), `Amber Homestay Huế` (20 Kiệt 254 Bùi Thị Xuân), `Trung tâm Y tế A Lưới` (Xã A Lưới 2), `Nhà Máy Tôn Bảo Khánh Thủy Dương` (doanh nghiệp thật bị ghi trùng 2 node OSM), `CHÙA KHÁNH LONG` (chùa thật ở Mỹ Thượng).
 - **1/14 chưa có dấu vết trực tuyến (cần kiểm thực địa):**
   - **Mốc mẫu A — `Cà phê Chân Cầu` (`node/13764151602`, `16/254 Kiệt 254 Bùi Thị Xuân`, Thuận Hóa):** Địa chỉ kiệt có thật, sát **Cầu Nguyễn Hoàng** (khánh thành 26/03/2025) và chỉ cách `Amber Homestay Huế` (có thật) **21 m**, nhưng chưa tìm thấy trang/danh bạ công khai trên mạng cho tên quán này.

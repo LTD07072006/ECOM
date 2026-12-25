@@ -1,0 +1,244 @@
+{
+  "meta": {
+    "version": 1,
+    "verifiedAt": "2026-12-25",
+    "sources": [
+      "OpenStreetMap Live (Overpass API exact ID check on 2,393 node/ POIs)",
+      "Wikidata cross-check (blocked invalid upstream tag Q6663916 on node/4045127792)"
+    ]
+  },
+  "rename": {
+    "way/1075014561": "Võ Miếu Huế",
+    "way/1568259450": "Cửa Trài",
+    "node/13515921104": "Đàn Nam Giao",
+    "node/5307910821": "Thủy Xuân"
+  },
+  "deletedUpstream": {
+    "node/13647252676": {
+      "osmStatus": "deleted_upstream",
+      "reviewReason": "deleted_on_osm_live"
+    },
+    "node/7244106792": {
+      "osmStatus": "deleted_upstream",
+      "reviewReason": "deleted_on_osm_live"
+    },
+    "node/4973805224": {
+      "osmStatus": "deleted_upstream",
+      "reviewReason": "deleted_on_osm_live"
+    },
+    "node/7244106791": {
+      "osmStatus": "deleted_upstream",
+      "reviewReason": "deleted_on_osm_live"
+    },
+    "node/6968644586": {
+      "osmStatus": "deleted_upstream",
+      "reviewReason": "deleted_on_osm_live"
+    },
+    "node/6535200669": {
+      "osmStatus": "deleted_upstream",
+      "reviewReason": "deleted_on_osm_live"
+    },
+    "node/13684939119": {
+      "osmStatus": "deleted_upstream",
+      "reviewReason": "deleted_on_osm_live"
+    },
+    "node/13684939118": {
+      "osmStatus": "deleted_upstream",
+      "reviewReason": "deleted_on_osm_live"
+    },
+    "node/13515937626": {
+      "osmStatus": "deleted_upstream",
+      "reviewReason": "deleted_on_osm_live"
+    },
+    "node/14060589911": {
+      "osmStatus": "deleted_upstream",
+      "reviewReason": "deleted_on_osm_live"
+    },
+    "node/14056401719": {
+      "osmStatus": "deleted_upstream",
+      "reviewReason": "deleted_on_osm_live"
+    },
+    "node/13515918166": {
+      "osmStatus": "deleted_upstream",
+      "reviewReason": "deleted_on_osm_live"
+    },
+    "node/13432532799": {
+      "osmStatus": "deleted_upstream",
+      "reviewReason": "deleted_on_osm_live"
+    },
+    "node/13684939153": {
+      "osmStatus": "deleted_upstream",
+      "reviewReason": "deleted_on_osm_live"
+    },
+    "node/13684939152": {
+      "osmStatus": "deleted_upstream",
+      "reviewReason": "deleted_on_osm_live"
+    },
+    "node/13410226301": {
+      "osmStatus": "deleted_upstream",
+      "reviewReason": "deleted_on_osm_live"
+    },
+    "node/13428420421": {
+      "osmStatus": "deleted_upstream",
+      "reviewReason": "deleted_on_osm_live"
+    },
+    "node/14283756341": {
+      "osmStatus": "deleted_upstream",
+      "reviewReason": "deleted_on_osm_live"
+    },
+    "node/13432535024": {
+      "osmStatus": "deleted_upstream",
+      "reviewReason": "deleted_on_osm_live"
+    },
+    "node/4514856992": {
+      "osmStatus": "deleted_upstream",
+      "reviewReason": "deleted_on_osm_live"
+    },
+    "node/2276698211": {
+      "osmStatus": "deleted_upstream",
+      "reviewReason": "deleted_on_osm_live"
+    },
+    "node/5647688721": {
+      "osmStatus": "deleted_upstream",
+      "reviewReason": "deleted_on_osm_live"
+    }
+  },
+  "nearDuplicates": {
+    "node/4767500868": {
+      "duplicateOf": "node/10889069405",
+      "distanceMeters": 7.5,
+      "reviewReason": "near_duplicate_within_30m"
+    },
+    "node/11306988469": {
+      "duplicateOf": "node/11296507369",
+      "distanceMeters": 4.3,
+      "reviewReason": "near_duplicate_within_30m"
+    },
+    "node/9921316651": {
+      "duplicateOf": "node/11491185593",
+      "distanceMeters": 7.9,
+      "reviewReason": "near_duplicate_within_30m"
+    },
+    "way/1251149945": {
+      "duplicateOf": "node/11630323944",
+      "distanceMeters": 13.6,
+      "reviewReason": "near_duplicate_within_30m"
+    },
+    "way/1251149946": {
+      "duplicateOf": "node/11630323944",
+      "distanceMeters": 25.5,
+      "reviewReason": "near_duplicate_within_30m"
+    },
+    "way/1251149947": {
+      "duplicateOf": "node/11630323944",
+      "distanceMeters": 1.2,
+      "reviewReason": "near_duplicate_within_30m"
+    },
+    "node/13108894855": {
+      "duplicateOf": "node/13009446115",
+      "distanceMeters": 21.3,
+      "reviewReason": "near_duplicate_within_30m"
+    },
+    "node/13658276305": {
+      "duplicateOf": "node/13427906457",
+      "distanceMeters": 8.9,
+      "reviewReason": "near_duplicate_within_30m"
+    },
+    "node/14305374229": {
+      "duplicateOf": "node/14305328595",
+      "distanceMeters": 0.0,
+      "reviewReason": "near_duplicate_within_30m"
+    },
+    "node/14305374230": {
+      "duplicateOf": "node/14305328596",
+      "distanceMeters": 0.0,
+      "reviewReason": "near_duplicate_within_30m"
+    },
+    "node/14305374233": {
+      "duplicateOf": "node/14305328599",
+      "distanceMeters": 0.0,
+      "reviewReason": "near_duplicate_within_30m"
+    },
+    "node/14305374240": {
+      "duplicateOf": "node/14305346306",
+      "distanceMeters": 0.0,
+      "reviewReason": "near_duplicate_within_30m"
+    },
+    "way/1431129413": {
+      "duplicateOf": "node/14379527273",
+      "distanceMeters": 11.2,
+      "reviewReason": "near_duplicate_within_30m"
+    },
+    "node/4233774189": {
+      "duplicateOf": "node/4156824589",
+      "distanceMeters": 28.2,
+      "reviewReason": "near_duplicate_within_30m"
+    },
+    "node/7195067502": {
+      "duplicateOf": "node/4280504390",
+      "distanceMeters": 2.4,
+      "reviewReason": "near_duplicate_within_30m"
+    },
+    "way/816359264": {
+      "duplicateOf": "node/4425212173",
+      "distanceMeters": 0.3,
+      "reviewReason": "near_duplicate_within_30m"
+    },
+    "node/9921300161": {
+      "duplicateOf": "node/4729196890",
+      "distanceMeters": 9.2,
+      "reviewReason": "near_duplicate_within_30m"
+    },
+    "node/5621121121": {
+      "duplicateOf": "node/5614454822",
+      "distanceMeters": 15.2,
+      "reviewReason": "near_duplicate_within_30m"
+    },
+    "node/5841558901": {
+      "duplicateOf": "node/5841558900",
+      "distanceMeters": 23.9,
+      "reviewReason": "near_duplicate_within_30m"
+    },
+    "node/7732814085": {
+      "duplicateOf": "node/7732814185",
+      "distanceMeters": 4.1,
+      "reviewReason": "near_duplicate_within_30m"
+    },
+    "way/1173745442": {
+      "duplicateOf": "way/1172894102",
+      "distanceMeters": 6.7,
+      "reviewReason": "near_duplicate_within_30m"
+    },
+    "way/1174245468": {
+      "duplicateOf": "way/1174245466",
+      "distanceMeters": 6.9,
+      "reviewReason": "near_duplicate_within_30m"
+    },
+    "way/519775822": {
+      "duplicateOf": "way/1174326145",
+      "distanceMeters": 21.6,
+      "reviewReason": "near_duplicate_within_30m"
+    },
+    "way/695775607": {
+      "duplicateOf": "way/118541971",
+      "distanceMeters": 20.1,
+      "reviewReason": "near_duplicate_within_30m"
+    },
+    "way/695814165": {
+      "duplicateOf": "way/695814164",
+      "distanceMeters": 40.9,
+      "reviewReason": "near_duplicate_within_30m"
+    },
+    "way/695814166": {
+      "duplicateOf": "way/695814164",
+      "distanceMeters": 20.2,
+      "reviewReason": "near_duplicate_within_30m"
+    }
+  },
+  "blockedWikidata": {
+    "node/4045127792": {
+      "blockedTag": "Q6663916",
+      "reason": "Upstream OSM wikidata=Q6663916 points to Lộc Bình District, Lạng Sơn (not Gành Lăng CBETrestaurant, Huế)"
+    }
+  }
+}

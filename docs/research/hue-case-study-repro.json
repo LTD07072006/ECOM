@@ -1,7 +1,7 @@
 {
   "meta": {
-    "reproducedAt": "2026-12-24T07:45:10.510Z",
-    "dataVersion": "8d2f0d1662762260",
+    "reproducedAt": "2026-12-25T10:38:03.171Z",
+    "dataVersion": "13a65ceef0a1cd9d",
     "formulaVersion": "hue-site-score.v2",
     "demandNormFormulaVersion": "hue-site-score.v3-norm-preview",
     "referenceUnit": "ward-representative-center-circle",
@@ -22,8 +22,8 @@
       "roads": 30444,
       "pois": 2935,
       "companies": 951,
-      "companiesSample": 934,
-      "companiesReview": 17,
+      "companiesSample": 772,
+      "companiesReview": 179,
       "cafesCitywide": 318
     }
   },
@@ -42,7 +42,7 @@
         "accessPct": 84.2105,
         "cafesOsm": 41,
         "broadGroupCount": 180,
-        "companies": 45,
+        "companies": 36,
         "proxyRaw": 7756.48,
         "mainRoads": 7,
         "localRoads": 51,
@@ -73,7 +73,7 @@
         "accessPct": 57.8947,
         "cafesOsm": 43,
         "broadGroupCount": 182,
-        "companies": 32,
+        "companies": 26,
         "proxyRaw": 9792.77,
         "mainRoads": 9,
         "localRoads": 17,
@@ -109,7 +109,7 @@
         "accessPct": 84.2105,
         "cafesOsm": 14,
         "broadGroupCount": 41,
-        "companies": 40,
+        "companies": 36,
         "proxyRaw": 10169.36,
         "mainRoads": 1,
         "localRoads": 56,
@@ -142,7 +142,7 @@
         "accessPct": 97.3684,
         "cafesOsm": 81,
         "broadGroupCount": 301,
-        "companies": 136,
+        "companies": 111,
         "proxyRaw": 27597.79,
         "mainRoads": 27,
         "localRoads": 207,
@@ -178,7 +178,7 @@
         "accessPct": 97.3684,
         "cafesOsm": 100,
         "broadGroupCount": 351,
-        "companies": 140,
+        "companies": 115,
         "proxyRaw": 34470.46,
         "mainRoads": 45,
         "localRoads": 202,
@@ -214,7 +214,7 @@
         "accessPct": 94.7368,
         "cafesOsm": 73,
         "broadGroupCount": 176,
-        "companies": 139,
+        "companies": 121,
         "proxyRaw": 37118.55,
         "mainRoads": 25,
         "localRoads": 196,
@@ -724,7 +724,7 @@
         "normLeader": "A",
         "rankChanged": false,
         "v2MarginRaw": 0.4605,
-        "normMarginRaw": 0.4605,
+        "normMarginRaw": 0.3421,
         "rows": [
           {
             "siteId": "A",
@@ -752,12 +752,12 @@
             "siteId": "C",
             "label": "C — Lam Cafè",
             "v2ScoreRaw": 62.5,
-            "normScoreRaw": 62.8158,
+            "normScoreRaw": 63.1316,
             "pPop": 94.7368,
-            "pSites": 97.3684,
+            "pSites": 100,
             "v2DemandPct": 94.7368,
-            "normDemandPct": 95.5263,
-            "deltaScore": 0.3158
+            "normDemandPct": 96.3158,
+            "deltaScore": 0.6316
           }
         ]
       },
@@ -772,7 +772,7 @@
         "normLeader": "A",
         "rankChanged": false,
         "v2MarginRaw": 0.4605,
-        "normMarginRaw": 0.4605,
+        "normMarginRaw": 0.1316,
         "rows": [
           {
             "siteId": "A",
@@ -800,12 +800,12 @@
             "siteId": "C",
             "label": "C — Lam Cafè",
             "v2ScoreRaw": 62.5,
-            "normScoreRaw": 63.0263,
+            "normScoreRaw": 63.5526,
             "pPop": 94.7368,
-            "pSites": 97.3684,
+            "pSites": 100,
             "v2DemandPct": 94.7368,
-            "normDemandPct": 96.0526,
-            "deltaScore": 0.5263
+            "normDemandPct": 97.3684,
+            "deltaScore": 1.0526
           }
         ]
       },
@@ -817,10 +817,10 @@
         "formulaVersion": "hue-site-score.v3-norm-preview",
         "referenceCount": 38,
         "v2Leader": "A",
-        "normLeader": "A",
-        "rankChanged": false,
+        "normLeader": "C",
+        "rankChanged": true,
         "v2MarginRaw": 0.4605,
-        "normMarginRaw": 0.4605,
+        "normMarginRaw": 0.0789,
         "rows": [
           {
             "siteId": "A",
@@ -848,12 +848,12 @@
             "siteId": "C",
             "label": "C — Lam Cafè",
             "v2ScoreRaw": 62.5,
-            "normScoreRaw": 63.2368,
+            "normScoreRaw": 63.9737,
             "pPop": 94.7368,
-            "pSites": 97.3684,
+            "pSites": 100,
             "v2DemandPct": 94.7368,
-            "normDemandPct": 96.5789,
-            "deltaScore": 0.7368
+            "normDemandPct": 98.4211,
+            "deltaScore": 1.4737
           }
         ]
       }
@@ -861,17 +861,17 @@
   },
   "top5Citywide": {
     "0.5km": {
-      "key": "v=8d2f0d1662762260|layers=1,40,30444,2935,951|f=hue-site-score.v2|rf=hue-top-ranking.v3-smoothed|rules=hue-site-candidates.v2|mode=multi-ward|scope=city|industry=cafe|radius=0.5|weights=40,35,25|roads=1|excl=|diverse=1:250",
-      "dataVersion": "8d2f0d1662762260",
+      "key": "v=13a65ceef0a1cd9d|layers=1,40,30444,2935,951|f=hue-site-score.v2|rf=hue-top-ranking.v3-smoothed|rules=hue-site-candidates.v2|mode=multi-ward|scope=city|industry=cafe|radius=0.5|weights=40,35,25|roads=1|excl=|diverse=1:250",
+      "dataVersion": "13a65ceef0a1cd9d",
       "formulaVersion": "hue-site-score.v2",
       "industry": "cafe",
       "radiusKm": 0.5,
       "wardCode": "",
       "wardName": "",
       "examined": 2935,
-      "valid": 1064,
-      "scored": 1064,
-      "eligible": 1063,
+      "valid": 1065,
+      "scored": 1065,
+      "eligible": 1064,
       "skipped": 5,
       "minDistanceM": 250,
       "sites": [
@@ -896,7 +896,7 @@
           "competitionPct": 5.2632,
           "accessPct": 100,
           "matchedPoiCount": 17,
-          "companies": 26,
+          "companies": 20,
           "proxyRaw": 9855.08,
           "thinSample": false
         },
@@ -921,7 +921,7 @@
           "competitionPct": 5.2632,
           "accessPct": 100,
           "matchedPoiCount": 18,
-          "companies": 22,
+          "companies": 17,
           "proxyRaw": 10263.4,
           "thinSample": false
         },
@@ -946,7 +946,7 @@
           "competitionPct": 5.2632,
           "accessPct": 97.3684,
           "matchedPoiCount": 17,
-          "companies": 28,
+          "companies": 23,
           "proxyRaw": 10263.4,
           "thinSample": false
         },
@@ -971,7 +971,7 @@
           "competitionPct": 5.2632,
           "accessPct": 97.3684,
           "matchedPoiCount": 15,
-          "companies": 24,
+          "companies": 22,
           "proxyRaw": 9855.08,
           "thinSample": false
         },
@@ -996,12 +996,12 @@
           "competitionPct": 5.2632,
           "accessPct": 97.3684,
           "matchedPoiCount": 15,
-          "companies": 16,
+          "companies": 12,
           "proxyRaw": 10262.57,
           "thinSample": false
         }
       ],
-      "lowEvidenceCount": 307,
+      "lowEvidenceCount": 308,
       "lowEvidenceSites": [
         {
           "rank": 1,
@@ -1018,7 +1018,8 @@
           "confidenceTier": "low",
           "confidenceScore": 33,
           "confidenceReasons": [
-            "very-few-same-industry"
+            "very-few-same-industry",
+            "small-poi-reference"
           ],
           "demandPct": 94.7368,
           "competitionPct": 22.3684,
@@ -1050,7 +1051,7 @@
           "competitionPct": 65.7895,
           "accessPct": 100,
           "matchedPoiCount": 0,
-          "companies": 7,
+          "companies": 6,
           "proxyRaw": 9855.08,
           "thinSample": true
         },
@@ -1121,31 +1122,32 @@
           "confidenceTier": "low",
           "confidenceScore": 30,
           "confidenceReasons": [
-            "no-recorded-same-industry"
+            "no-recorded-same-industry",
+            "small-poi-reference"
           ],
           "demandPct": 94.7368,
           "competitionPct": 65.7895,
           "accessPct": 97.3684,
           "matchedPoiCount": 0,
-          "companies": 3,
+          "companies": 2,
           "proxyRaw": 8034.2,
           "thinSample": true
         }
       ]
     },
     "1km": {
-      "key": "v=8d2f0d1662762260|layers=1,40,30444,2935,951|f=hue-site-score.v2|rf=hue-top-ranking.v3-smoothed|rules=hue-site-candidates.v2|mode=multi-ward|scope=city|industry=cafe|radius=1|weights=40,35,25|roads=1|excl=|diverse=1:250",
-      "dataVersion": "8d2f0d1662762260",
+      "key": "v=13a65ceef0a1cd9d|layers=1,40,30444,2935,951|f=hue-site-score.v2|rf=hue-top-ranking.v3-smoothed|rules=hue-site-candidates.v2|mode=multi-ward|scope=city|industry=cafe|radius=1|weights=40,35,25|roads=1|excl=|diverse=1:250",
+      "dataVersion": "13a65ceef0a1cd9d",
       "formulaVersion": "hue-site-score.v2",
       "industry": "cafe",
       "radiusKm": 1,
       "wardCode": "",
       "wardName": "",
       "examined": 2935,
-      "valid": 1064,
-      "scored": 1064,
-      "eligible": 1063,
-      "skipped": 9,
+      "valid": 1065,
+      "scored": 1065,
+      "eligible": 1064,
+      "skipped": 10,
       "minDistanceM": 250,
       "sites": [
         {
@@ -1169,7 +1171,7 @@
           "competitionPct": 7.8947,
           "accessPct": 97.3684,
           "matchedPoiCount": 40,
-          "companies": 91,
+          "companies": 79,
           "proxyRaw": 40724.88,
           "thinSample": false
         },
@@ -1194,7 +1196,7 @@
           "competitionPct": 7.8947,
           "accessPct": 94.7368,
           "matchedPoiCount": 40,
-          "companies": 64,
+          "companies": 53,
           "proxyRaw": 40743.37,
           "thinSample": false
         },
@@ -1219,7 +1221,7 @@
           "competitionPct": 7.8947,
           "accessPct": 92.1053,
           "matchedPoiCount": 46,
-          "companies": 55,
+          "companies": 46,
           "proxyRaw": 40572.64,
           "thinSample": false
         },
@@ -1244,7 +1246,7 @@
           "competitionPct": 7.8947,
           "accessPct": 100,
           "matchedPoiCount": 31,
-          "companies": 81,
+          "companies": 68,
           "proxyRaw": 36788.09,
           "thinSample": false
         },
@@ -1269,7 +1271,7 @@
           "competitionPct": 7.8947,
           "accessPct": 100,
           "matchedPoiCount": 30,
-          "companies": 64,
+          "companies": 51,
           "proxyRaw": 34862.84,
           "thinSample": false
         }
@@ -1297,7 +1299,7 @@
           "competitionPct": 19.7368,
           "accessPct": 97.3684,
           "matchedPoiCount": 2,
-          "companies": 5,
+          "companies": 3,
           "proxyRaw": 26277.03,
           "thinSample": true
         },
@@ -1322,7 +1324,7 @@
           "competitionPct": 19.7368,
           "accessPct": 97.3684,
           "matchedPoiCount": 2,
-          "companies": 12,
+          "companies": 9,
           "proxyRaw": 22842.27,
           "thinSample": true
         },
@@ -1347,7 +1349,7 @@
           "competitionPct": 19.7368,
           "accessPct": 97.3684,
           "matchedPoiCount": 2,
-          "companies": 16,
+          "companies": 9,
           "proxyRaw": 15880.87,
           "thinSample": true
         },
@@ -1366,13 +1368,14 @@
           "confidenceTier": "low",
           "confidenceScore": 36,
           "confidenceReasons": [
-            "very-few-same-industry"
+            "very-few-same-industry",
+            "small-poi-reference"
           ],
           "demandPct": 89.4737,
           "competitionPct": 32.8947,
           "accessPct": 97.3684,
           "matchedPoiCount": 1,
-          "companies": 42,
+          "companies": 33,
           "proxyRaw": 8097.58,
           "thinSample": true
         },
@@ -1397,7 +1400,7 @@
           "competitionPct": 19.7368,
           "accessPct": 92.1053,
           "matchedPoiCount": 2,
-          "companies": 15,
+          "companies": 12,
           "proxyRaw": 27599.76,
           "thinSample": true
         }
@@ -1406,18 +1409,18 @@
   },
   "top5ThuanHoa": {
     "0.5km": {
-      "key": "v=8d2f0d1662762260|layers=1,40,30444,2935,951|f=hue-site-score.v2|rf=hue-top-ranking.v3-smoothed|rules=hue-site-candidates.v2|mode=multi-ward|scope=19789|industry=cafe|radius=0.5|weights=40,35,25|roads=1|excl=|diverse=1:250",
-      "dataVersion": "8d2f0d1662762260",
+      "key": "v=13a65ceef0a1cd9d|layers=1,40,30444,2935,951|f=hue-site-score.v2|rf=hue-top-ranking.v3-smoothed|rules=hue-site-candidates.v2|mode=multi-ward|scope=19789|industry=cafe|radius=0.5|weights=40,35,25|roads=1|excl=|diverse=1:250",
+      "dataVersion": "13a65ceef0a1cd9d",
       "formulaVersion": "hue-site-score.v2",
       "industry": "cafe",
       "radiusKm": 0.5,
       "wardCode": "19789",
       "wardName": "Phường Thuận Hóa",
       "examined": 2935,
-      "valid": 549,
-      "scored": 549,
-      "eligible": 549,
-      "skipped": 18,
+      "valid": 550,
+      "scored": 550,
+      "eligible": 550,
+      "skipped": 20,
       "minDistanceM": 250,
       "sites": [
         {
@@ -1441,7 +1444,7 @@
           "competitionPct": 5.2632,
           "accessPct": 100,
           "matchedPoiCount": 18,
-          "companies": 22,
+          "companies": 17,
           "proxyRaw": 10263.4,
           "thinSample": false
         },
@@ -1466,7 +1469,7 @@
           "competitionPct": 5.2632,
           "accessPct": 97.3684,
           "matchedPoiCount": 17,
-          "companies": 28,
+          "companies": 23,
           "proxyRaw": 10263.4,
           "thinSample": false
         },
@@ -1491,7 +1494,7 @@
           "competitionPct": 5.2632,
           "accessPct": 97.3684,
           "matchedPoiCount": 15,
-          "companies": 16,
+          "companies": 12,
           "proxyRaw": 10262.57,
           "thinSample": false
         },
@@ -1516,7 +1519,7 @@
           "competitionPct": 2.6316,
           "accessPct": 94.7368,
           "matchedPoiCount": 38,
-          "companies": 62,
+          "companies": 55,
           "proxyRaw": 10263.4,
           "thinSample": false
         },
@@ -1541,12 +1544,12 @@
           "competitionPct": 5.2632,
           "accessPct": 94.7368,
           "matchedPoiCount": 10,
-          "companies": 24,
+          "companies": 22,
           "proxyRaw": 10263.4,
           "thinSample": false
         }
       ],
-      "lowEvidenceCount": 14,
+      "lowEvidenceCount": 15,
       "lowEvidenceSites": [
         {
           "rank": 1,
@@ -1595,7 +1598,7 @@
           "competitionPct": 9.2105,
           "accessPct": 100,
           "matchedPoiCount": 4,
-          "companies": 24,
+          "companies": 19,
           "proxyRaw": 10200.71,
           "thinSample": true
         },
@@ -1620,7 +1623,7 @@
           "competitionPct": 10.5263,
           "accessPct": 100,
           "matchedPoiCount": 3,
-          "companies": 22,
+          "companies": 20,
           "proxyRaw": 8978.24,
           "thinSample": true
         },
@@ -1645,7 +1648,7 @@
           "competitionPct": 11.8421,
           "accessPct": 97.3684,
           "matchedPoiCount": 2,
-          "companies": 26,
+          "companies": 24,
           "proxyRaw": 7457.98,
           "thinSample": true
         },
@@ -1664,7 +1667,8 @@
           "confidenceTier": "low",
           "confidenceScore": 42,
           "confidenceReasons": [
-            "very-few-same-industry"
+            "very-few-same-industry",
+            "small-poi-reference"
           ],
           "demandPct": 94.7368,
           "competitionPct": 10.5263,
@@ -1677,18 +1681,18 @@
       ]
     },
     "1km": {
-      "key": "v=8d2f0d1662762260|layers=1,40,30444,2935,951|f=hue-site-score.v2|rf=hue-top-ranking.v3-smoothed|rules=hue-site-candidates.v2|mode=multi-ward|scope=19789|industry=cafe|radius=1|weights=40,35,25|roads=1|excl=|diverse=1:250",
-      "dataVersion": "8d2f0d1662762260",
+      "key": "v=13a65ceef0a1cd9d|layers=1,40,30444,2935,951|f=hue-site-score.v2|rf=hue-top-ranking.v3-smoothed|rules=hue-site-candidates.v2|mode=multi-ward|scope=19789|industry=cafe|radius=1|weights=40,35,25|roads=1|excl=|diverse=1:250",
+      "dataVersion": "13a65ceef0a1cd9d",
       "formulaVersion": "hue-site-score.v2",
       "industry": "cafe",
       "radiusKm": 1,
       "wardCode": "19789",
       "wardName": "Phường Thuận Hóa",
       "examined": 2935,
-      "valid": 549,
-      "scored": 549,
-      "eligible": 549,
-      "skipped": 9,
+      "valid": 550,
+      "scored": 550,
+      "eligible": 550,
+      "skipped": 10,
       "minDistanceM": 250,
       "sites": [
         {
@@ -1712,7 +1716,7 @@
           "competitionPct": 7.8947,
           "accessPct": 97.3684,
           "matchedPoiCount": 40,
-          "companies": 91,
+          "companies": 79,
           "proxyRaw": 40724.88,
           "thinSample": false
         },
@@ -1737,7 +1741,7 @@
           "competitionPct": 7.8947,
           "accessPct": 94.7368,
           "matchedPoiCount": 40,
-          "companies": 64,
+          "companies": 53,
           "proxyRaw": 40743.37,
           "thinSample": false
         },
@@ -1762,7 +1766,7 @@
           "competitionPct": 7.8947,
           "accessPct": 92.1053,
           "matchedPoiCount": 46,
-          "companies": 55,
+          "companies": 46,
           "proxyRaw": 40572.64,
           "thinSample": false
         },
@@ -1787,7 +1791,7 @@
           "competitionPct": 7.8947,
           "accessPct": 100,
           "matchedPoiCount": 31,
-          "companies": 81,
+          "companies": 68,
           "proxyRaw": 36788.09,
           "thinSample": false
         },
@@ -1812,7 +1816,7 @@
           "competitionPct": 7.8947,
           "accessPct": 100,
           "matchedPoiCount": 30,
-          "companies": 64,
+          "companies": 51,
           "proxyRaw": 34862.84,
           "thinSample": false
         }
@@ -2136,8 +2140,8 @@
         "en": "Secondary research paired with a fieldwork plan — no primary field survey collected yet, zero fabricated data."
       },
       "detail": {
-        "vi": "Hồ sơ tách bạch 4 tầng bằng chứng theo src/features/hue/research-flow/evidence.ts: (1) Công bố (published), (2) Xác minh công khai từ xa (observed / remote-verified), (3) Giả định tài chính (assumed), và (4) Chỉ số tính toán (computed). Mọi lượt phỏng vấn khách hàng, đếm lưu lượng và báo giá thuê chốt chủ nhà đều đang ở trạng thái chờ khảo sát thực địa (sampleCount = 0).",
-        "en": "This dossier separates 4 evidence tiers matching src/features/hue/research-flow/evidence.ts: (1) Published, (2) Observed / remote-verified from public sources, (3) Assumed financial inputs, and (4) Computed indices. Primary customer interviews, footfall counts, and landlord-confirmed lease quotes remain pending fieldwork (sampleCount = 0)."
+        "vi": "Hồ sơ tách bạch 4 tầng bằng chứng: (1) Công bố (published), (2) Xác minh công khai từ xa (observed / remote-verified), (3) Giả định tài chính (assumed), và (4) Chỉ số tính toán (computed). Mọi lượt phỏng vấn khách hàng, đếm lưu lượng và báo giá thuê chốt chủ nhà đều đang ở trạng thái chờ khảo sát thực địa (chưa có mẫu sơ cấp nào).",
+        "en": "This dossier separates 4 evidence tiers: (1) Published, (2) Observed / remote-verified from public sources, (3) Assumed financial inputs, and (4) Computed indices. Primary customer interviews, footfall counts, and landlord-confirmed lease quotes remain pending fieldwork (no primary samples collected yet)."
       },
       "layers": [
         {

@@ -1,0 +1,988 @@
+{
+  "meta": {
+    "version": 1,
+    "verifiedAt": "2026-12-25",
+    "sources": [
+      "VietQR Business API (https://api.vietqr.io/v2/business, Cục Thuế / GDT)",
+      "OpenStreetMap Live (Overpass API)",
+      "Google Maps manual ground-truth check (2026-12-25)"
+    ],
+    "rules": [
+      "verifiedBusiness=true requires VietQR code==='00', status==='NNT đang hoạt động', and post-2025 ward matching wards.geojson",
+      "Multi-branch retail chains > 300 m (Điện máy XANH, Viettel Store, FPT Shop) and valid Hue brands (SAIGONBANK, Hiếu Hà Nội) are preserved"
+    ]
+  },
+  "verified": {
+    "overture/d9fff5bb-7176-4137-b8df-5bf3e3af2108": {
+      "enterpriseCode": "3301635376",
+      "legalName": "CÔNG TY CỔ PHẦN TOYOTA HUẾ",
+      "address": "Lô C, Khu đô thị Phú Mỹ An, đường Tố Hữu, Phường An Cựu, TP Huế",
+      "verifiedBusiness": true,
+      "evidence": "VietQR Business API (GDT, MST 3301635376, NNT đang hoạt động, khớp Phường An Cựu, kiểm tra 2026-12-25)"
+    },
+    "overture/1e8a3172-95e0-489f-90f5-0d273c57a039": {
+      "enterpriseCode": "3300100138",
+      "legalName": "CÔNG TY CỔ PHẦN BẾN XE HUẾ",
+      "address": "97 An Dương Vương, Phường An Cựu, TP Huế",
+      "verifiedBusiness": true,
+      "evidence": "VietQR Business API (GDT, MST 3300100138, NNT đang hoạt động, khớp Phường An Cựu, kiểm tra 2026-12-25)"
+    },
+    "overture/617b460f-b2e1-4e2a-b229-5668eb43dd91": {
+      "enterpriseCode": "3301624575",
+      "legalName": "CÔNG TY CỔ PHẦN ĐẦU TƯ DỆT MAY IMPULSE FASHION THIÊN AN PHÚC",
+      "address": "Đường số 2, cụm công nghiệp An Hòa, Phường Hương An, TP Huế",
+      "verifiedBusiness": true,
+      "evidence": "VietQR Business API (GDT, MST 3301624575, NNT đang hoạt động, khớp Phường Hương An, kiểm tra 2026-12-25)"
+    },
+    "overture/137febf0-4da5-4dd7-a22d-2db327d3816d": {
+      "enterpriseCode": "3301524475",
+      "legalName": "CÔNG TY TNHH SÁNG THANH BÌNH",
+      "address": "93 Nguyễn Huệ, Phường Thuận Hóa, TP Huế",
+      "verifiedBusiness": true,
+      "evidence": "VietQR Business API (GDT, MST 3301524475, NNT đang hoạt động, khớp Phường Thuận Hóa, kiểm tra 2026-12-25)"
+    },
+    "overture/1365fd17-0985-4afc-9c35-07a32cd3e3f7": {
+      "enterpriseCode": "3300391247",
+      "legalName": "CÔNG TY TRÁCH NHIỆM HỮU HẠN TOÀN THỦY",
+      "address": "54 Phan Đăng Lưu, Phường Phú Xuân, TP Huế",
+      "verifiedBusiness": true,
+      "evidence": "VietQR Business API (GDT, MST 3300391247, NNT đang hoạt động, khớp Phường Phú Xuân, kiểm tra 2026-12-25)"
+    },
+    "overture/96474afa-9fd2-4b51-ad4b-f2dddad713be": {
+      "enterpriseCode": "0303217354-098",
+      "legalName": "CHI NHÁNH CÔNG TY CỔ PHẦN ĐẦU TƯ ĐIỆN MÁY XANH",
+      "address": "Số 197 - 199 Trần Hưng Đạo, Phường Phú Xuân, TP Huế",
+      "verifiedBusiness": true,
+      "evidence": "VietQR Business API (GDT, MST 0303217354-098, NNT đang hoạt động, khớp Phường Phú Xuân, kiểm tra 2026-12-25)"
+    },
+    "overture/67aeb804-e940-49e8-a8d5-f98e6c8178c5": {
+      "enterpriseCode": "0102641429-053",
+      "legalName": "Công ty Bảo việt Nhân thọ Thừa Thiên Huế",
+      "address": "Đường Phạm Văn Đồng, Phường Vỹ Dạ, TP Huế",
+      "verifiedBusiness": true,
+      "evidence": "VietQR Business API (GDT, MST 0102641429-053, NNT đang hoạt động, khớp Phường Vỹ Dạ, kiểm tra 2026-12-25)"
+    },
+    "overture/c8591130-5668-4839-bfa1-17e52e468947": {
+      "enterpriseCode": "0400101669-012",
+      "legalName": "TRUNG TÂM Ô TÔ DAESCO HUẾ - CHI NHÁNH CÔNG TY CỔ PHẦN MÁY - THIẾT BỊ DẦU KHÍ ĐÀ NẴNG",
+      "address": "Lô 19, Khu đô thị mới Đông Nam Thủy An, Phường Thanh Thủy, TP Huế",
+      "verifiedBusiness": true,
+      "evidence": "VietQR Business API (GDT, MST 0400101669-012, NNT đang hoạt động, khớp Phường Thanh Thủy, kiểm tra 2026-12-25)",
+      "coordinates": [
+        107.6155242,
+        16.4450416
+      ],
+      "ward": "19969"
+    },
+    "overture/f87da774-b9d2-4404-b92d-4aaea34c940e": {
+      "enterpriseCode": "3301724717",
+      "legalName": "CÔNG TY CỔ PHẦN ĐẦU TƯ PGS HUẾ",
+      "address": "595 Nguyễn Tất Thành, Phường Thanh Thủy, TP Huế",
+      "verifiedBusiness": true,
+      "evidence": "VietQR Business API (GDT, MST 3301724717, NNT đang hoạt động, khớp Phường Thanh Thủy, kiểm tra 2026-12-25)",
+      "coordinates": [
+        107.6406187,
+        16.4294974
+      ],
+      "ward": "19969"
+    },
+    "overture/ae1b4dc0-68f5-4af4-af13-9e94c837c83c": {
+      "enterpriseCode": "3300101519",
+      "legalName": "CÔNG TY CỔ PHẦN LONG THỌ",
+      "address": "Số 42 Phùng Chí Kiên, Phường An Cựu, TP Huế",
+      "verifiedBusiness": true,
+      "evidence": "VietQR Business API (GDT, MST 3300101519, NNT đang hoạt động, khớp Phường An Cựu, kiểm tra 2026-12-25)"
+    },
+    "overture/d2c5b506-2bc0-4f79-b3c6-8b1abeffe79b": {
+      "enterpriseCode": "0100150619-032",
+      "legalName": "Ngân hàng Thương mại Cổ phần Đầu tư và Phát triển Việt Nam - Chi nhánh Huế",
+      "address": "Số 41 Hùng Vương, Phường Thuận Hóa, TP Huế",
+      "verifiedBusiness": true,
+      "evidence": "VietQR Business API (GDT, MST 0100150619-032, NNT đang hoạt động, khớp Phường Thuận Hóa, kiểm tra 2026-12-25)"
+    },
+    "overture/2fdf3b18-bc3a-4b4c-b589-9ca8ef0f419f": {
+      "enterpriseCode": "3301683531",
+      "legalName": "CÔNG TY TNHH MỘT THÀNH VIÊN PHƯƠNG PRINT",
+      "address": "10 Lâm Hoằng, Phường Vỹ Dạ, TP Huế",
+      "verifiedBusiness": true,
+      "evidence": "VietQR Business API (GDT, MST 3301683531, NNT đang hoạt động, khớp Phường Vỹ Dạ, kiểm tra 2026-12-25)"
+    },
+    "overture/997edec1-b46a-46a5-946d-b69ba48e5631": {
+      "enterpriseCode": "0106234350-006",
+      "legalName": "CHI NHÁNH HUẾ - CÔNG TY CỔ PHẦN VINATEX QUỐC TẾ",
+      "address": "Khu công nghiệp Phú Đa, Xã Phú Vang, TP Huế",
+      "verifiedBusiness": true,
+      "evidence": "VietQR Business API (GDT, MST 0106234350-006, NNT đang hoạt động, khớp Xã Phú Vang, kiểm tra 2026-12-25)"
+    },
+    "overture/daac208b-3cc5-45b1-9d80-6d70353f79c5": {
+      "enterpriseCode": "3301591231",
+      "legalName": "CÔNG TY TRÁCH NHIỆM HỮU HẠN MỘT THÀNH VIÊN THƯƠNG MẠI VÀ DỊCH VỤ THỊNH PHÁT COMPUTER",
+      "address": "32 Nguyễn Chí Thanh, Phường Phú Xuân, TP Huế",
+      "verifiedBusiness": true,
+      "evidence": "VietQR Business API (GDT, MST 3301591231, NNT đang hoạt động, khớp Phường Phú Xuân, kiểm tra 2026-12-25)"
+    },
+    "overture/5631642b-8d65-4df1-ba06-7e5641670bc7": {
+      "enterpriseCode": "3301671825",
+      "legalName": "CÔNG TY TNHH MTV CÔNG NGHỆ VIỄN THÔNG PHÚC ANH HUẾ",
+      "address": "56 Trường Chinh, Phường Vỹ Dạ, TP Huế",
+      "verifiedBusiness": true,
+      "evidence": "VietQR Business API (GDT, MST 3301671825, NNT đang hoạt động, khớp Phường Vỹ Dạ, kiểm tra 2026-12-25)"
+    },
+    "node/14305328586": {
+      "enterpriseCode": "3301747552",
+      "legalName": "CÔNG TY TNHH TÔN THÉP QUỐC TRUNG",
+      "address": "Thôn Parnghi 1, Xã A Lưới 2, TP Huế",
+      "verifiedBusiness": true,
+      "evidence": "VietQR Business API (GDT, MST 3301747552, NNT đang hoạt động, khớp Xã A Lưới 2, kiểm tra 2026-12-25)"
+    },
+    "node/14305328588": {
+      "enterpriseCode": "3300367759",
+      "legalName": "CÔNG TY TNHH MỸ HOÀNG",
+      "address": "87 Nguyễn Sinh Cung, Phường Vỹ Dạ, TP Huế",
+      "verifiedBusiness": true,
+      "evidence": "VietQR Business API (GDT, MST 3300367759, NNT đang hoạt động, khớp Phường Vỹ Dạ, kiểm tra 2026-12-25)",
+      "coordinates": [
+        107.5955293,
+        16.4779662
+      ],
+      "ward": "19777"
+    },
+    "node/14305328589": {
+      "enterpriseCode": "3301756620",
+      "legalName": "CÔNG TY TNHH THƯƠNG MẠI VÀ SẢN XUẤT ANH ĐẰNG",
+      "address": "Thôn Phú Lễ, Xã Đan Điền, TP Huế",
+      "verifiedBusiness": true,
+      "evidence": "VietQR Business API (GDT, MST 3301756620, NNT đang hoạt động, khớp Xã Đan Điền, kiểm tra 2026-12-25)"
+    },
+    "node/14305374224": {
+      "enterpriseCode": "3301758226",
+      "legalName": "CÔNG TY TNHH HÙNG HUY GROUP",
+      "address": "Thôn Hoà Vang 3, Xã Hưng Lộc, TP Huế",
+      "verifiedBusiness": true,
+      "evidence": "VietQR Business API (GDT, MST 3301758226, NNT đang hoạt động, khớp Xã Hưng Lộc, kiểm tra 2026-12-25)"
+    },
+    "node/14305328591": {
+      "enterpriseCode": "3301604850",
+      "legalName": "CÔNG TY TNHH MTV THƯƠNG MẠI VÀ DỊCH VỤ THÉP NGUYỄN MINH",
+      "address": "798 Nguyễn Tất Thành, Phường Phú Bài, TP Huế",
+      "verifiedBusiness": true,
+      "evidence": "VietQR Business API (GDT, MST 3301604850, NNT đang hoạt động, khớp Phường Phú Bài, kiểm tra 2026-12-25)",
+      "coordinates": [
+        107.6664011,
+        16.4175826
+      ],
+      "ward": "19960"
+    },
+    "node/14305328592": {
+      "enterpriseCode": "3301391874",
+      "legalName": "CÔNG TY TNHH MỘT THÀNH VIÊN XÂY DỰNG THƯƠNG MẠI DỊCH VỤ PHÚ HÀO",
+      "address": "86 Nguyễn Vịnh, TDP Vĩnh Hòa, Xã Quảng Điền, TP Huế",
+      "verifiedBusiness": true,
+      "evidence": "VietQR Business API (GDT, MST 3301391874, NNT đang hoạt động, khớp Xã Quảng Điền, kiểm tra 2026-12-25)"
+    },
+    "node/14305346302": {
+      "enterpriseCode": "3301754969",
+      "legalName": "CÔNG TY TNHH TÔN THÉP QUANG LONG",
+      "address": "Đường Nguyễn Vịnh, Xã Quảng Điền, TP Huế",
+      "verifiedBusiness": true,
+      "evidence": "VietQR Business API (GDT, MST 3301754969, NNT đang hoạt động, khớp Xã Quảng Điền, kiểm tra 2026-12-25)"
+    },
+    "node/14305374237": {
+      "enterpriseCode": "3301761469",
+      "legalName": "CÔNG TY TNHH TÔN THÉP VẬT LIỆU XÂY DỰNG DƯƠNG PHÁT",
+      "address": "Tổ Dân Phố Thạch Căn, Phường Dương Nỗ, TP Huế",
+      "verifiedBusiness": true,
+      "evidence": "VietQR Business API (GDT, MST 3301761469, NNT đang hoạt động, khớp Phường Dương Nỗ, kiểm tra 2026-12-25)"
+    },
+    "node/14305346307": {
+      "enterpriseCode": "3300726616",
+      "legalName": "CÔNG TY TRÁCH NHIỆM HỮU HẠN MỘT THÀNH VIÊN TÝ HIỀN",
+      "address": "Tổ dân phố Bồ Điền, Phường Phong Thái, TP Huế",
+      "verifiedBusiness": true,
+      "evidence": "VietQR Business API (GDT, MST 3300726616, NNT đang hoạt động, khớp Phường Phong Thái, kiểm tra 2026-12-25)"
+    },
+    "overture/3abd9687-ad4d-4e33-a501-5e70e77e41b0": {
+      "enterpriseCode": "0300872315-039",
+      "legalName": "NGÂN HÀNG THƯƠNG MẠI CỔ PHẦN NAM Á - CHI NHÁNH THỪA THIÊN HUẾ",
+      "address": "Số 175 đường Bà Triệu, Phường Vỹ Dạ, TP Huế",
+      "verifiedBusiness": true,
+      "evidence": "VietQR Business API (GDT, MST 0300872315-039, NNT đang hoạt động, khớp Phường Vỹ Dạ, kiểm tra 2026-12-25)"
+    },
+    "overture/525a2efb-9008-4f3e-acb0-cf4fc8c3e756": {
+      "enterpriseCode": "3301584555",
+      "legalName": "Công ty Luật trách nhiệm hữu hạn một thành viên Công Khánh",
+      "address": "Tầng 1, 26 Lê Viết Lượng, Phường Vỹ Dạ, TP Huế",
+      "verifiedBusiness": true,
+      "evidence": "VietQR Business API (GDT, MST 3301584555, NNT đang hoạt động, khớp Phường Vỹ Dạ, kiểm tra 2026-12-25)"
+    },
+    "overture/f20874b3-44b0-4098-8d4d-a0ef6e5df81e": {
+      "enterpriseCode": "3301584435",
+      "legalName": "CÔNG TY TNHH QUẢNG CÁO THƯƠNG MẠI VÀ DỊCH VỤ THANH ĐỨC",
+      "address": "265 Phạm Văn Đồng, Phường Mỹ Thượng, TP Huế",
+      "verifiedBusiness": true,
+      "evidence": "VietQR Business API (GDT, MST 3301584435, NNT đang hoạt động, khớp Phường Mỹ Thượng, kiểm tra 2026-12-25)"
+    },
+    "overture/59a798aa-9831-416d-95cc-57de39be2125": {
+      "enterpriseCode": "3301741751",
+      "legalName": "CÔNG TY TNHH THƯƠNG MẠI VÀ DỊCH VỤ ĐIỆN TOÀN PHÚC",
+      "address": "103 Trần Phú, Phường Thuận Hóa, TP Huế",
+      "verifiedBusiness": true,
+      "evidence": "VietQR Business API (GDT, MST 3301741751, NNT đang hoạt động, khớp Phường Thuận Hóa, kiểm tra 2026-12-25)"
+    },
+    "overture/73a2353c-4e02-4a38-9e37-d8f8b30d2036": {
+      "enterpriseCode": "3301696516",
+      "legalName": "Văn phòng Công chứng Phan Đình Việt",
+      "address": "139 Nguyễn Tất Thành, Phường Thanh Thủy, TP Huế",
+      "verifiedBusiness": true,
+      "evidence": "VietQR Business API (GDT, MST 3301696516, NNT đang hoạt động, khớp Phường Thanh Thủy, kiểm tra 2026-12-25)"
+    },
+    "overture/93f25447-99b6-45a9-98c6-1c72ea18ee02": {
+      "enterpriseCode": "2900325526-020",
+      "legalName": "NGÂN HÀNG THƯƠNG MẠI CỔ PHẦN BẮC Á - CHI NHÁNH HUẾ",
+      "address": "6B Lý Thường Kiệt, Phường Thuận Hóa, TP Huế",
+      "verifiedBusiness": true,
+      "evidence": "VietQR Business API (GDT, MST 2900325526-020, NNT đang hoạt động, khớp Phường Thuận Hóa, kiểm tra 2026-12-25)"
+    },
+    "overture/3194caf0-0c02-4b54-b43a-2992164ecc2a": {
+      "enterpriseCode": "3301701822",
+      "legalName": "CÔNG TY TNHH SẢN XUẤT THƯƠNG MẠI VÀ DỊCH VỤ PPE MINH PHÁT",
+      "address": "Số 23/230 Lý Thái Tổ, Phường Hương An, TP Huế",
+      "verifiedBusiness": true,
+      "evidence": "VietQR Business API (GDT, MST 3301701822, NNT đang hoạt động, khớp Phường Hương An, kiểm tra 2026-12-25)"
+    },
+    "overture/a5a41784-ac3a-4664-878b-998dd5f83c12": {
+      "enterpriseCode": "3301661094",
+      "legalName": "CÔNG TY TRÁCH NHIỆM HỮU HẠN MỘT THÀNH VIÊN QUẢNG CÁO IN ẤN MINH THẮNG",
+      "address": "Số 10 Nam Thượng, Phường Mỹ Thượng, TP Huế",
+      "verifiedBusiness": true,
+      "evidence": "VietQR Business API (GDT, MST 3301661094, NNT đang hoạt động, khớp Phường Mỹ Thượng, kiểm tra 2026-12-25)"
+    },
+    "overture/ff0fe36a-6592-4dc9-883e-58955228c7ef": {
+      "enterpriseCode": "3300820464",
+      "legalName": "CÔNG TY TNHH THƯƠNG MẠI VÀ DỊCH VỤ LÊ NGÔ - ĐỒNG PHÁT",
+      "address": "285 Nguyễn Tất Thành, Phường Thanh Thủy, TP Huế",
+      "verifiedBusiness": true,
+      "evidence": "VietQR Business API (GDT, MST 3300820464, NNT đang hoạt động, khớp Phường Thanh Thủy, kiểm tra 2026-12-25)"
+    },
+    "overture/d8c09959-9c16-46ba-83a3-890c6fd5977e": {
+      "enterpriseCode": "0300610408-013",
+      "legalName": "NGÂN HÀNG THƯƠNG MẠI CỔ PHẦN SÀI GÒN CÔNG THƯƠNG CHI NHÁNH HUẾ",
+      "address": "50 Hùng Vương, Phường Thuận Hóa, TP Huế",
+      "verifiedBusiness": true,
+      "evidence": "VietQR Business API (GDT, MST 0300610408-013, NNT đang hoạt động, khớp Phường Thuận Hóa, kiểm tra 2026-12-25)"
+    },
+    "overture/4055c219-4048-4c65-8b48-aaa3cab89bd7": {
+      "enterpriseCode": "0100230800-037",
+      "legalName": "NGÂN HÀNG THƯƠNG MẠI CỔ PHẦN KỸ THƯƠNG VIỆT NAM - CHI NHÁNH HUẾ",
+      "address": "Số 24 Lý Thường Kiệt, Phường Thuận Hóa, TP Huế",
+      "verifiedBusiness": true,
+      "evidence": "VietQR Business API (GDT, MST 0100230800-037, NNT đang hoạt động, khớp Phường Thuận Hóa, kiểm tra 2026-12-25)"
+    },
+    "overture/344e0750-6488-4d28-a628-262b8e22765e": {
+      "enterpriseCode": "3300490801",
+      "legalName": "CÔNG TY TNHH MTV IN ẤN VÀ QUẢNG CÁO DUY KHIẾT",
+      "address": "270 Điện Biên Phủ, Phường Thuận Hóa, TP Huế",
+      "verifiedBusiness": true,
+      "evidence": "VietQR Business API (GDT, MST 3300490801, NNT đang hoạt động, khớp Phường Thuận Hóa, kiểm tra 2026-12-25)"
+    },
+    "overture/d63f9c4b-ecfb-40b7-b76f-a0aa4b865112": {
+      "enterpriseCode": "3301368561",
+      "legalName": "CÔNG TY TNHH THƯƠNG MẠI VÀ DỊCH VỤ TẤN THÀNH",
+      "address": "357 Phạm Văn Đồng, Phường Mỹ Thượng, TP Huế",
+      "verifiedBusiness": true,
+      "evidence": "VietQR Business API (GDT, MST 3301368561, NNT đang hoạt động, khớp Phường Mỹ Thượng, kiểm tra 2026-12-25)"
+    }
+  },
+  "updates": {
+    "node/14305328583": {
+      "coordinates": [
+        107.5479797,
+        16.4904403
+      ],
+      "ward": "19804",
+      "evidence": "Cơ sở xưởng CCN An Hòa (P. Hương An); trụ sở thuế chính MST 3300454881 tại 205 Hùng Vương, P. An Cựu (VietQR/GDT 2026-12-25)"
+    },
+    "overture/81a1b1ce-7f65-4559-8f2f-035ec74eb282": {
+      "evidence": "Showroom 3S tại P. Hương An; trụ sở thuế chính MST 3301643867 tại 38 Phạm Văn Đồng, P. Vỹ Dạ (VietQR/GDT 2026-12-25)"
+    },
+    "overture/e5b44759-7b3d-4a5b-b4d2-7a2554a375a6": {
+      "evidence": "Phòng giao dịch Đông Ba (P. Phú Xuân) trực thuộc VPBank CN Huế (MST 0100233583-006, 35 Lý Thường Kiệt, P. Thuận Hóa; VietQR/GDT 2026-12-25)"
+    },
+    "overture/561cdb6f-9d12-4157-b411-485d072150dd": {
+      "kind": "attorney_or_law_firm"
+    },
+    "node/14305346305": {
+      "name": "Công Ty TNHH MTV TM Tôn Sắt Thép Vạn Xuân"
+    }
+  },
+  "review": {
+    "overture/19882c78-1bcc-4283-a645-7332e60f439b": {
+      "reviewReason": "terminated_tax_code",
+      "reviewNote": "MST 3301644405 đã chấm dứt hiệu lực (VietQR/GDT 2026-12-25)"
+    },
+    "overture/cbdc2e9e-910e-4fc4-a80c-929b33f77a93": {
+      "reviewReason": "suspended_tax_code",
+      "reviewNote": "MST 3301626149 tạm ngừng KD có thời hạn (VietQR/GDT 2026-12-25)"
+    },
+    "overture/50cc3592-35d1-4d09-bd07-84c2ecc83053": {
+      "reviewReason": "inactive_at_address",
+      "reviewNote": "MST 3301591256 không hoạt động tại địa chỉ đăng ký (VietQR/GDT 2026-12-25)"
+    },
+    "overture/92e267de-c7b3-4c56-b408-7ba4977a6d3d": {
+      "reviewReason": "terminated_tax_code",
+      "reviewNote": "MST 3200623342-001 đã chấm dứt hiệu lực (VietQR/GDT 2026-12-25)"
+    },
+    "overture/e50336b6-e8d2-4657-92c9-868629bad257": {
+      "reviewReason": "duplicate_of_verified",
+      "reviewNote": "Bản trùng của VinFast Hoàng Thành (overture/f87da774-..., MST 3301724717)"
+    },
+    "overture/8ff200de-7e0a-421e-b597-d717d6f3f653": {
+      "reviewReason": "wrong_ward_unverified",
+      "reviewNote": "Pin Overture ở P. Phú Xuân nhưng địa chỉ thuế MST 0100111948-130 tại 45 Thuận Hóa, P. Phú Bài"
+    },
+    "overture/78793404-c9a4-4f65-8900-c3687455eb64": {
+      "reviewReason": "wrong_ward_unverified",
+      "reviewNote": "Pin Overture ở P. Phú Xuân nhưng địa chỉ thuế MST 0100111948-130 tại 45 Thuận Hóa, P. Phú Bài"
+    },
+    "overture/39c65218-7766-44ee-a536-7fadcde1227f": {
+      "reviewReason": "wrong_ward_unverified",
+      "reviewNote": "Pin Overture lệch sang P. Thuận Hóa; địa chỉ thật 53 Phạm Văn Đồng, P. Vỹ Dạ (đã có POI OSM node/13408112001)"
+    },
+    "overture/cf91cc6f-4473-4d23-a98b-91a2a70058a4": {
+      "reviewReason": "wrong_ward_unverified",
+      "reviewNote": "Pin Overture ở P. Mỹ Thượng nhưng địa chỉ thuế MST 3301634044 thuộc KĐT An Vân Dương, P. Vỹ Dạ"
+    },
+    "overture/1e2984c4-0cdd-4f25-a27e-7aad86c02fb2": {
+      "reviewReason": "wrong_ward_unverified",
+      "reviewNote": "Pin Overture ở P. An Cựu nhưng địa chỉ thuế MST 3301634044 thuộc KĐT An Vân Dương, P. Vỹ Dạ"
+    },
+    "overture/b6f7d153-120d-4974-b37a-5d752066b0bd": {
+      "reviewReason": "wrong_ward_unverified",
+      "reviewNote": "Pin Overture ở P. Thủy Xuân nhưng địa chỉ thuế MST 3301624670 thuộc KĐT mới An Cựu, P. An Cựu"
+    },
+    "overture/d3544c89-5f6f-49d8-9722-c1ae0803d701": {
+      "reviewReason": "wrong_ward_unverified",
+      "reviewNote": "Pin Overture ở P. Thuận Hóa nhưng địa chỉ thuế MST 3301624670 thuộc KĐT mới An Cựu, P. An Cựu"
+    },
+    "overture/739f1ee4-7c83-4a0d-9c25-f25c1cf31206": {
+      "reviewReason": "wrong_ward_unverified",
+      "reviewNote": "Pin Overture ở P. Thuận Hóa nhưng địa chỉ thuế MST 3301710753 thuộc An Cựu City, P. An Cựu"
+    },
+    "overture/0b01080a-69e1-41a5-91b4-9e05d40179d4": {
+      "reviewReason": "wrong_ward_unverified",
+      "reviewNote": "Pin Overture ở P. An Cựu nhưng địa chỉ thuế MST 3301677175 tại 24/6 Tam Thái, P. Thủy Xuân"
+    },
+    "overture/561cdb6f-9d12-4157-b411-485d072150dd": {
+      "reviewReason": "wrong_ward_unverified",
+      "reviewNote": "Pin Overture ở P. Phú Xuân nhưng địa chỉ thuế MST 3300359571 tại 5/56 Hai Bà Trưng, P. Thuận Hóa"
+    },
+    "node/14305328585": {
+      "reviewReason": "wrong_ward_unverified",
+      "reviewNote": "Pin OSM ở Xã Phú Hồ (19918) lệch địa chỉ 61 Võ Phi Trắng, Xã Phú Vang"
+    },
+    "node/14305328593": {
+      "reviewReason": "wrong_ward_unverified",
+      "reviewNote": "Pin OSM ở P. Thanh Thủy (19969) lệch địa chỉ Thôn Vinh Vệ, Xã Phú Mỹ cũ"
+    },
+    "node/14305328594": {
+      "reviewReason": "wrong_ward_unverified",
+      "reviewNote": "Pin OSM ở Xã Đan Điền (19885) lệch địa chỉ P. Tứ Hạ (nay P. Hương Trà)"
+    },
+    "node/14305328598": {
+      "reviewReason": "wrong_ward_unverified",
+      "reviewNote": "Pin OSM ở P. An Cựu (19815) lệch địa chỉ P. Thủy Dương (nay P. Thanh Thủy)"
+    },
+    "node/14305328600": {
+      "reviewReason": "wrong_ward_unverified",
+      "reviewNote": "Pin OSM ở P. Vỹ Dạ (19777) lệch địa chỉ P. Phú Thượng (nay P. Mỹ Thượng)"
+    },
+    "node/14305346304": {
+      "reviewReason": "wrong_ward_unverified",
+      "reviewNote": "Pin OSM ở P. An Cựu (19815) lệch địa chỉ P. Thủy Vân (nay P. Vỹ Dạ)"
+    },
+    "node/14305346305": {
+      "reviewReason": "wrong_ward_unverified",
+      "reviewNote": "Pin OSM ở P. Kim Trà (20017) lệch địa chỉ thuế MST 3301737882 tại TDP Giáp Nhất, P. Hương Trà"
+    },
+    "overture/13c8497e-fbac-478b-b779-74f035beff97": {
+      "reviewReason": "personal_sales_or_hkd",
+      "reviewNote": "Nhân viên kinh doanh ô tô cá nhân (Luân Toyota Huế)"
+    },
+    "overture/daca73d9-771d-46de-89bb-e079e3a4208f": {
+      "reviewReason": "personal_sales_or_hkd",
+      "reviewNote": "Nhân viên kinh doanh ô tô cá nhân (Luân Toyota Huế)"
+    },
+    "overture/af35d145-1c49-40d4-bcf6-881971da4578": {
+      "reviewReason": "personal_sales_or_hkd",
+      "reviewNote": "Nhân viên kinh doanh ô tô cá nhân (Chung Toyota Huế)"
+    },
+    "overture/262c63e3-4374-446f-a7f4-8604dac1efbf": {
+      "reviewReason": "personal_sales_or_hkd",
+      "reviewNote": "Nhân viên kinh doanh ô tô cá nhân (Wayne Mazda)"
+    },
+    "overture/9d9ba3fa-a2e0-4dd9-ac8d-0f5dbed15d2e": {
+      "reviewReason": "personal_sales_or_hkd",
+      "reviewNote": "Môi giới BĐS cá nhân (Mr Đỗ Thạch)"
+    },
+    "overture/dc2d9d72-0506-4a3f-8238-9b8620ca33eb": {
+      "reviewReason": "personal_sales_or_hkd",
+      "reviewNote": "Môi giới BĐS cá nhân (Mr Đỗ Thạch)"
+    },
+    "overture/cbcc8865-19b8-47bd-bf9c-523f5af2fed0": {
+      "reviewReason": "personal_sales_or_hkd",
+      "reviewNote": "Môi giới BĐS cá nhân (Đức Vỹ - BĐS Thiên Hưng)"
+    },
+    "overture/71b9c341-d1a8-495b-afa6-b31a90553133": {
+      "reviewReason": "personal_sales_or_hkd",
+      "reviewNote": "Môi giới BĐS cá nhân (Nhà Đất Tuấn Bose)"
+    },
+    "overture/920094f1-8019-4c85-bebf-d49d0bcb44a8": {
+      "reviewReason": "personal_sales_or_hkd",
+      "reviewNote": "Môi giới BĐS cá nhân (Huy Hoàng - BĐS Huế)"
+    },
+    "overture/f9cf5b15-b16b-4b83-930f-172a412115c0": {
+      "reviewReason": "personal_sales_or_hkd",
+      "reviewNote": "HKD quảng cáo không có MST DN (Quảng cáo Nguyên Bảo)"
+    },
+    "overture/899e35e6-e7c7-4792-9814-6254d68768e9": {
+      "reviewReason": "personal_sales_or_hkd",
+      "reviewNote": "HKD tự xưng không có MST DN (Quảng Cáo Nguyễn Bảo)"
+    },
+    "overture/e53ea0b5-4061-4c07-8016-d5fdc383723b": {
+      "reviewReason": "personal_sales_or_hkd",
+      "reviewNote": "Đại lý bảo hiểm cá nhân / trụ sở chính TP.HCM (Bảo hiểm Liberty Huế)"
+    },
+    "overture/a98ae8fe-607e-4504-88d5-8888a02b1b59": {
+      "reviewReason": "wrong_category_wedding_photo_studio",
+      "reviewNote": "Studio chụp ảnh/áo cưới không thuộc mẫu doanh nghiệp"
+    },
+    "overture/60dec5a8-f573-4e93-a07a-26affc2650ff": {
+      "reviewReason": "wrong_category_wedding_photo_studio",
+      "reviewNote": "Studio chụp ảnh/áo cưới không thuộc mẫu doanh nghiệp"
+    },
+    "overture/0ac66848-e49b-415a-81c7-e570e7a7bc83": {
+      "reviewReason": "wrong_category_florist_nursery",
+      "reviewNote": "Tiệm hoa/vườn lan/cây cảnh không thuộc nhóm DN"
+    },
+    "overture/a2f6c5e9-c901-4581-90da-9c4705ac2d04": {
+      "reviewReason": "wrong_category_incense_craft",
+      "reviewNote": "Quầy/làng hương du lịch bị gán nhầm travel_service"
+    },
+    "overture/ebd549b2-7043-4ea6-81b0-da533c27d001": {
+      "reviewReason": "classified_ad_or_generic_listing",
+      "reviewNote": "Tin rao vặt/dịch vụ chung không phải tên cơ sở"
+    },
+    "overture/e76454ed-6799-498c-b350-ea9319328970": {
+      "reviewReason": "wrong_category_carwash_tire",
+      "reviewNote": "Tiệm rửa xe/vá lốp cá nhân"
+    },
+    "overture/126665d5-e0b5-4016-8615-8455fbac1c77": {
+      "reviewReason": "wrong_category_wedding_photo_studio",
+      "reviewNote": "Studio chụp ảnh/áo cưới không thuộc mẫu doanh nghiệp"
+    },
+    "overture/e90af65c-57d5-4b7e-b257-36e7f5db0e74": {
+      "reviewReason": "wrong_category_florist_nursery",
+      "reviewNote": "Tiệm hoa/vườn lan/cây cảnh không thuộc nhóm DN"
+    },
+    "overture/60517ee7-eb95-4777-ae48-143d2d545c69": {
+      "reviewReason": "non_business_net_vape",
+      "reviewNote": "Tiệm net/gaming/vape không thuộc mẫu doanh nghiệp"
+    },
+    "overture/b9d1ca03-cd57-4d77-805b-2d862edd9711": {
+      "reviewReason": "wrong_category_incense_craft",
+      "reviewNote": "Quầy/làng hương du lịch bị gán nhầm travel_service"
+    },
+    "overture/03fd4600-d0e4-4748-9d64-80b351e96020": {
+      "reviewReason": "classified_ad_or_generic_listing",
+      "reviewNote": "Tin rao vặt/dịch vụ chung không phải tên cơ sở"
+    },
+    "overture/a7c41b8d-9597-43a5-ba54-23d58808c8cb": {
+      "reviewReason": "wrong_category_incense_craft",
+      "reviewNote": "Quầy/làng hương du lịch bị gán nhầm travel_service"
+    },
+    "overture/3714d544-101f-4331-b867-54413cdf7726": {
+      "reviewReason": "non_business_net_vape",
+      "reviewNote": "Tiệm net/gaming/vape không thuộc mẫu doanh nghiệp"
+    },
+    "overture/8c97e792-0791-41c8-8a47-8129a188269d": {
+      "reviewReason": "urban_development_project",
+      "reviewNote": "Tên khu đô thị/dự án bất động sản, không phải DN vận hành"
+    },
+    "overture/4b9e9106-ded8-49f0-a2a8-9610a71c1e30": {
+      "reviewReason": "urban_development_project",
+      "reviewNote": "Tên khu đô thị/dự án bất động sản, không phải DN vận hành"
+    },
+    "overture/ac0bbe0b-483b-4ce2-9e0b-8b7ff3dd9373": {
+      "reviewReason": "wrong_category_wedding_photo_studio",
+      "reviewNote": "Studio chụp ảnh/áo cưới không thuộc mẫu doanh nghiệp"
+    },
+    "overture/e0a9ab9d-e9f4-4966-9d72-6ddf7aef1937": {
+      "reviewReason": "wrong_category_wedding_photo_studio",
+      "reviewNote": "Studio chụp ảnh/áo cưới không thuộc mẫu doanh nghiệp"
+    },
+    "overture/4f24c116-7826-4c88-97bc-07bdf6561b5a": {
+      "reviewReason": "wrong_category_wedding_photo_studio",
+      "reviewNote": "Studio chụp ảnh/áo cưới không thuộc mẫu doanh nghiệp"
+    },
+    "overture/dd8da16c-b163-48f1-9b6c-aff47ccea213": {
+      "reviewReason": "wrong_category_carwash_tire",
+      "reviewNote": "Tiệm rửa xe/vá lốp cá nhân"
+    },
+    "overture/01173960-72fd-42a7-aad7-258c017c1e77": {
+      "reviewReason": "wrong_category_wedding_photo_studio",
+      "reviewNote": "Studio chụp ảnh/áo cưới không thuộc mẫu doanh nghiệp"
+    },
+    "overture/a6a7cd2c-fe10-4068-b692-24c4000fa271": {
+      "reviewReason": "non_business_net_vape",
+      "reviewNote": "Tiệm net/gaming/vape không thuộc mẫu doanh nghiệp"
+    },
+    "overture/e0d8f1a9-268f-4633-a806-ba881bdbc013": {
+      "reviewReason": "wrong_category_incense_craft",
+      "reviewNote": "Quầy/làng hương du lịch bị gán nhầm travel_service"
+    },
+    "overture/29002885-8105-4923-925a-49a4cd19c9ea": {
+      "reviewReason": "classified_ad_or_generic_listing",
+      "reviewNote": "Tin rao vặt/dịch vụ chung không phải tên cơ sở"
+    },
+    "overture/a710d87b-9cf9-435a-bd05-428a47b475a4": {
+      "reviewReason": "wrong_category_wedding_photo_studio",
+      "reviewNote": "Studio chụp ảnh/áo cưới không thuộc mẫu doanh nghiệp"
+    },
+    "overture/ca0ed1a9-1d0b-4446-bf76-479fe63cbf74": {
+      "reviewReason": "wrong_category_personal_care",
+      "reviewNote": "Spa/salon/tattoo/makeup bị gán nhầm nhóm DN"
+    },
+    "overture/16b6e069-dd2f-4d6d-8352-bd5910d33234": {
+      "reviewReason": "urban_development_project",
+      "reviewNote": "Tên khu đô thị/dự án bất động sản, không phải DN vận hành"
+    },
+    "overture/a4ef6ff0-6021-40d2-a4ea-d509a492fc3a": {
+      "reviewReason": "wrong_category_personal_care",
+      "reviewNote": "Spa/salon/tattoo/makeup bị gán nhầm nhóm DN"
+    },
+    "overture/72261298-c653-4ba0-9c90-37af8fb45848": {
+      "reviewReason": "wrong_category_florist_nursery",
+      "reviewNote": "Tiệm hoa/vườn lan/cây cảnh không thuộc nhóm DN"
+    },
+    "overture/b203aa24-e159-4b15-ad60-0ff2c556e405": {
+      "reviewReason": "wrong_category_personal_care",
+      "reviewNote": "Spa/salon/tattoo/makeup bị gán nhầm nhóm DN"
+    },
+    "overture/1f83b038-0958-4c4e-9aec-9f7560308536": {
+      "reviewReason": "wrong_category_wedding_photo_studio",
+      "reviewNote": "Studio chụp ảnh/áo cưới không thuộc mẫu doanh nghiệp"
+    },
+    "overture/3e763fe3-c205-4220-99b2-a08f541fab1b": {
+      "reviewReason": "urban_development_project",
+      "reviewNote": "Tên khu đô thị/dự án bất động sản, không phải DN vận hành"
+    },
+    "overture/a5bb62de-a60e-46ce-93f0-d3bd76d7e67a": {
+      "reviewReason": "wrong_category_florist_nursery",
+      "reviewNote": "Tiệm hoa/vườn lan/cây cảnh không thuộc nhóm DN"
+    },
+    "overture/bfd99d0f-645e-4cc1-be8a-d40525a10883": {
+      "reviewReason": "wrong_category_wedding_photo_studio",
+      "reviewNote": "Studio chụp ảnh/áo cưới không thuộc mẫu doanh nghiệp"
+    },
+    "overture/61766e17-2670-46b6-a366-53ba04f54fab": {
+      "reviewReason": "wrong_category_wedding_photo_studio",
+      "reviewNote": "Studio chụp ảnh/áo cưới không thuộc mẫu doanh nghiệp"
+    },
+    "overture/29e7f09d-c961-45e0-a908-dea202a6b245": {
+      "reviewReason": "wrong_category_food_beverage",
+      "reviewNote": "Quán ăn/đồ uống/tiệm bánh bị gán sai nhóm DN"
+    },
+    "overture/787535ac-f6b5-4e54-9ffa-0dfc547618d8": {
+      "reviewReason": "classified_ad_or_generic_listing",
+      "reviewNote": "Tin rao vặt/dịch vụ chung không phải tên cơ sở"
+    },
+    "overture/6258619b-3ad3-4c50-982d-e94da1295a90": {
+      "reviewReason": "wrong_category_wedding_photo_studio",
+      "reviewNote": "Studio chụp ảnh/áo cưới không thuộc mẫu doanh nghiệp"
+    },
+    "overture/b67f7d71-6197-470b-bbba-a6bdf459e7db": {
+      "reviewReason": "non_business_landmark_or_civic",
+      "reviewNote": "Điểm tự nhiên/đường phố/nghĩa trang/cơ quan nhà nước không phải DN"
+    },
+    "overture/fe41279a-e8fe-495e-93f0-586b4f6d69e8": {
+      "reviewReason": "wrong_category_wedding_photo_studio",
+      "reviewNote": "Studio chụp ảnh/áo cưới không thuộc mẫu doanh nghiệp"
+    },
+    "overture/8b31badd-9001-4a18-9050-5087fd2aa457": {
+      "reviewReason": "wrong_category_wedding_photo_studio",
+      "reviewNote": "Studio chụp ảnh/áo cưới không thuộc mẫu doanh nghiệp"
+    },
+    "overture/74cb9e94-d554-401a-95f2-c139e52b53f5": {
+      "reviewReason": "wrong_category_florist_nursery",
+      "reviewNote": "Tiệm hoa/vườn lan/cây cảnh không thuộc nhóm DN"
+    },
+    "overture/a409bc85-5432-4d9d-ba06-55c414a6e9b3": {
+      "reviewReason": "wrong_category_personal_care",
+      "reviewNote": "Spa/salon/tattoo/makeup bị gán nhầm nhóm DN"
+    },
+    "overture/2aab0eb4-3b23-4397-8f7a-ef6f753ad306": {
+      "reviewReason": "non_business_net_vape",
+      "reviewNote": "Tiệm net/gaming/vape không thuộc mẫu doanh nghiệp"
+    },
+    "overture/dc8cb619-8c03-426f-8e7c-223d9296fe7d": {
+      "reviewReason": "wrong_category_wedding_photo_studio",
+      "reviewNote": "Studio chụp ảnh/áo cưới không thuộc mẫu doanh nghiệp"
+    },
+    "overture/45e9d04b-c61d-4bd4-b32b-47ea6a7b3466": {
+      "reviewReason": "wrong_category_carwash_tire",
+      "reviewNote": "Tiệm rửa xe/vá lốp cá nhân"
+    },
+    "overture/a657f56c-eed5-46c8-b174-0619d22aa815": {
+      "reviewReason": "wrong_category_wedding_photo_studio",
+      "reviewNote": "Studio chụp ảnh/áo cưới không thuộc mẫu doanh nghiệp"
+    },
+    "overture/637df674-5f67-4aa3-8b26-14760a3b1157": {
+      "reviewReason": "wrong_category_carwash_tire",
+      "reviewNote": "Tiệm rửa xe/vá lốp cá nhân"
+    },
+    "overture/77a6b260-b7d7-4b05-8378-84cec9b71971": {
+      "reviewReason": "wrong_category_carwash_tire",
+      "reviewNote": "Tiệm rửa xe/vá lốp cá nhân"
+    },
+    "overture/c876ae30-4de7-4b67-9d70-b64d5527569f": {
+      "reviewReason": "wrong_category_food_beverage",
+      "reviewNote": "Quán ăn/đồ uống/tiệm bánh bị gán sai nhóm DN"
+    },
+    "overture/2c4acb27-2c16-4c37-9f3e-ca5ad03d40d1": {
+      "reviewReason": "wrong_category_personal_care",
+      "reviewNote": "Spa/salon/tattoo/makeup bị gán nhầm nhóm DN"
+    },
+    "overture/9c6b15bb-b4c4-4163-ba4a-95304ee2b51b": {
+      "reviewReason": "wrong_category_florist_nursery",
+      "reviewNote": "Tiệm hoa/vườn lan/cây cảnh không thuộc nhóm DN"
+    },
+    "overture/24c841f8-0c43-4d66-b863-a9f3b00f7fb7": {
+      "reviewReason": "classified_ad_or_generic_listing",
+      "reviewNote": "Tin rao vặt/dịch vụ chung không phải tên cơ sở"
+    },
+    "overture/d7789de6-6d2e-42fa-adeb-04101122c59e": {
+      "reviewReason": "wrong_category_food_beverage",
+      "reviewNote": "Quán ăn/đồ uống/tiệm bánh bị gán sai nhóm DN"
+    },
+    "overture/0bdd237a-af8a-46e3-baeb-cd52a0552774": {
+      "reviewReason": "classified_ad_or_generic_listing",
+      "reviewNote": "Tin rao vặt/dịch vụ chung không phải tên cơ sở"
+    },
+    "overture/7d05cee5-8d69-47ff-9d84-1d99c9d4ea62": {
+      "reviewReason": "non_business_landmark_or_civic",
+      "reviewNote": "Điểm tự nhiên/đường phố/nghĩa trang/cơ quan nhà nước không phải DN"
+    },
+    "overture/3f34c784-268d-4605-853f-47b810b8327e": {
+      "reviewReason": "non_business_landmark_or_civic",
+      "reviewNote": "Điểm tự nhiên/đường phố/nghĩa trang/cơ quan nhà nước không phải DN"
+    },
+    "overture/db106a66-d896-4ac9-a1e3-3f958ab995f0": {
+      "reviewReason": "wrong_category_carwash_tire",
+      "reviewNote": "Tiệm rửa xe/vá lốp cá nhân"
+    },
+    "overture/6f02838f-1844-43f5-9b50-f636716f9dcb": {
+      "reviewReason": "wrong_category_wedding_photo_studio",
+      "reviewNote": "Studio chụp ảnh/áo cưới không thuộc mẫu doanh nghiệp"
+    },
+    "overture/8e0189ae-f9c1-4709-a50b-3847071f81b8": {
+      "reviewReason": "wrong_category_florist_nursery",
+      "reviewNote": "Tiệm hoa/vườn lan/cây cảnh không thuộc nhóm DN"
+    },
+    "overture/3c45c59f-7f95-48f0-8b01-375152514be7": {
+      "reviewReason": "wrong_category_florist_nursery",
+      "reviewNote": "Tiệm hoa/vườn lan/cây cảnh không thuộc nhóm DN"
+    },
+    "overture/eefd4f62-be0f-4f77-85a7-4aea2e7f019c": {
+      "reviewReason": "wrong_category_wedding_photo_studio",
+      "reviewNote": "Studio chụp ảnh/áo cưới không thuộc mẫu doanh nghiệp"
+    },
+    "overture/ff68ee80-8a7e-48f6-b1e6-28963ba28735": {
+      "reviewReason": "wrong_category_food_beverage",
+      "reviewNote": "Quán ăn/đồ uống/tiệm bánh bị gán sai nhóm DN"
+    },
+    "overture/6a8fcfd9-ea2d-46ed-95a0-3b270ff9872f": {
+      "reviewReason": "wrong_category_florist_nursery",
+      "reviewNote": "Tiệm hoa/vườn lan/cây cảnh không thuộc nhóm DN"
+    },
+    "overture/82fe7e22-b154-4fe2-bf19-7381febaa905": {
+      "reviewReason": "non_business_net_vape",
+      "reviewNote": "Tiệm net/gaming/vape không thuộc mẫu doanh nghiệp"
+    },
+    "overture/a8d28280-af2e-43cc-84ce-67872b6127d0": {
+      "reviewReason": "wrong_category_wedding_photo_studio",
+      "reviewNote": "Studio chụp ảnh/áo cưới không thuộc mẫu doanh nghiệp"
+    },
+    "overture/b4894800-9654-4c0f-9331-cbddff45f909": {
+      "reviewReason": "wrong_category_food_beverage",
+      "reviewNote": "Quán ăn/đồ uống/tiệm bánh bị gán sai nhóm DN"
+    },
+    "overture/bae1fdb5-4d90-4f95-8027-3e9273ee837e": {
+      "reviewReason": "wrong_category_wedding_photo_studio",
+      "reviewNote": "Studio chụp ảnh/áo cưới không thuộc mẫu doanh nghiệp"
+    },
+    "overture/4fcaac43-151a-4f21-8f30-00ca19a3c21b": {
+      "reviewReason": "wrong_category_wedding_photo_studio",
+      "reviewNote": "Studio chụp ảnh/áo cưới không thuộc mẫu doanh nghiệp"
+    },
+    "overture/ffe1e8ea-0e36-4498-91f0-5e0a9416a40f": {
+      "reviewReason": "wrong_category_personal_care",
+      "reviewNote": "Spa/salon/tattoo/makeup bị gán nhầm nhóm DN"
+    },
+    "overture/6747c92e-2314-4952-8041-6622245a77e6": {
+      "reviewReason": "wrong_category_food_beverage",
+      "reviewNote": "Quán ăn/đồ uống/tiệm bánh bị gán sai nhóm DN"
+    },
+    "overture/b90d103e-8d3f-4012-a891-3a73c97f3334": {
+      "reviewReason": "classified_ad_or_generic_listing",
+      "reviewNote": "Tin rao vặt/dịch vụ chung không phải tên cơ sở"
+    },
+    "overture/83979c6c-0590-4195-a8ed-b86d4c40652f": {
+      "reviewReason": "wrong_category_wedding_photo_studio",
+      "reviewNote": "Studio chụp ảnh/áo cưới không thuộc mẫu doanh nghiệp"
+    },
+    "overture/b81e8da9-e2a1-4ceb-81d7-3cb4dae07a59": {
+      "reviewReason": "non_business_landmark_or_civic",
+      "reviewNote": "Điểm tự nhiên/đường phố/nghĩa trang/cơ quan nhà nước không phải DN"
+    },
+    "overture/b13c4afd-3a12-4e6e-ae04-08882425e10b": {
+      "reviewReason": "wrong_category_florist_nursery",
+      "reviewNote": "Tiệm hoa/vườn lan/cây cảnh không thuộc nhóm DN"
+    },
+    "overture/fed4ae52-737a-4b6c-972e-ca33a2c5d36f": {
+      "reviewReason": "wrong_category_wedding_photo_studio",
+      "reviewNote": "Studio chụp ảnh/áo cưới không thuộc mẫu doanh nghiệp"
+    },
+    "overture/bb30b667-dd46-4ec4-8f07-354e82cb9bd7": {
+      "reviewReason": "wrong_category_driving_school",
+      "reviewNote": "Cơ sở đào tạo lái xe bị gán nhầm financial_service"
+    },
+    "overture/6cfe05ac-4976-4a53-b763-a72af808ac2d": {
+      "reviewReason": "classified_ad_or_generic_listing",
+      "reviewNote": "Tin rao vặt/dịch vụ chung không phải tên cơ sở"
+    },
+    "overture/e0c5b07d-fd1b-47f9-a71a-09157fadaa0f": {
+      "reviewReason": "wrong_category_florist_nursery",
+      "reviewNote": "Tiệm hoa/vườn lan/cây cảnh không thuộc nhóm DN"
+    },
+    "overture/780c0af5-5be1-47fb-bdb1-606c43d6d61d": {
+      "reviewReason": "wrong_category_wedding_photo_studio",
+      "reviewNote": "Studio chụp ảnh/áo cưới không thuộc mẫu doanh nghiệp"
+    },
+    "overture/4ef7643f-0fe1-48ab-a2f4-7cedbadb96ce": {
+      "reviewReason": "classified_ad_or_generic_listing",
+      "reviewNote": "Tin rao vặt/dịch vụ chung không phải tên cơ sở"
+    },
+    "overture/bb3f4ee1-1dfb-4f98-ab04-a315844518a0": {
+      "reviewReason": "classified_ad_or_generic_listing",
+      "reviewNote": "Tin rao vặt/dịch vụ chung không phải tên cơ sở"
+    },
+    "overture/6f1d5bb2-fdb3-4a9c-9f94-8307593df4bd": {
+      "reviewReason": "urban_development_project",
+      "reviewNote": "Tên khu đô thị/dự án bất động sản, không phải DN vận hành"
+    },
+    "overture/2398e241-9d29-479a-aabf-d0d39129dc82": {
+      "reviewReason": "wrong_category_personal_care",
+      "reviewNote": "Spa/salon/tattoo/makeup bị gán nhầm nhóm DN"
+    },
+    "overture/e4e5f8e2-45dc-4a2a-998a-5875d60abccc": {
+      "reviewReason": "wrong_category_wedding_photo_studio",
+      "reviewNote": "Studio chụp ảnh/áo cưới không thuộc mẫu doanh nghiệp"
+    },
+    "overture/537bc1b1-25ab-414a-8362-5e0ad9369c2d": {
+      "reviewReason": "wrong_category_wedding_photo_studio",
+      "reviewNote": "Studio chụp ảnh/áo cưới không thuộc mẫu doanh nghiệp"
+    },
+    "overture/4b3881ce-2939-41af-a723-7b26ba18677e": {
+      "reviewReason": "classified_ad_or_generic_listing",
+      "reviewNote": "Tin rao vặt/dịch vụ chung không phải tên cơ sở"
+    },
+    "overture/93584b2f-118f-41c4-9d1e-9d3727316543": {
+      "reviewReason": "non_business_landmark_or_civic",
+      "reviewNote": "Điểm tự nhiên/đường phố/nghĩa trang/cơ quan nhà nước không phải DN"
+    },
+    "overture/1fd71826-c294-4c3d-9c14-3a2afd7367ca": {
+      "reviewReason": "urban_development_project",
+      "reviewNote": "Tên khu đô thị/dự án bất động sản, không phải DN vận hành"
+    },
+    "overture/a09bd923-b3ab-41c1-b5c7-d2e79190f0e1": {
+      "reviewReason": "urban_development_project",
+      "reviewNote": "Tên khu đô thị/dự án bất động sản, không phải DN vận hành"
+    },
+    "overture/5e72c0f7-5c8e-4852-816f-a13e8e45c913": {
+      "reviewReason": "wrong_category_wedding_photo_studio",
+      "reviewNote": "Studio chụp ảnh/áo cưới không thuộc mẫu doanh nghiệp"
+    },
+    "overture/ba9d033f-ae35-4f69-8d50-87f407be0cc5": {
+      "reviewReason": "wrong_category_wedding_photo_studio",
+      "reviewNote": "Studio chụp ảnh/áo cưới không thuộc mẫu doanh nghiệp"
+    },
+    "overture/5c3e0189-73b1-410e-b3ce-aa6d446835bc": {
+      "reviewReason": "wrong_category_personal_care",
+      "reviewNote": "Spa/salon/tattoo/makeup bị gán nhầm nhóm DN"
+    },
+    "overture/94e31283-6158-41e6-b949-28f9943f40ff": {
+      "reviewReason": "wrong_category_food_beverage",
+      "reviewNote": "Quán ăn/đồ uống/tiệm bánh bị gán sai nhóm DN"
+    },
+    "overture/b50347c8-771b-48f1-877d-d78116285415": {
+      "reviewReason": "wrong_category_driving_school",
+      "reviewNote": "Cơ sở đào tạo lái xe bị gán nhầm financial_service"
+    },
+    "overture/521a4ee6-b65b-4378-99dd-4ef16e104f97": {
+      "reviewReason": "non_business_net_vape",
+      "reviewNote": "Tiệm net/gaming/vape không thuộc mẫu doanh nghiệp"
+    },
+    "overture/c7ab5052-e7c8-4ec4-9fd9-e28e57c5e793": {
+      "reviewReason": "non_business_landmark_or_civic",
+      "reviewNote": "Điểm tự nhiên/đường phố/nghĩa trang/cơ quan nhà nước không phải DN"
+    },
+    "overture/0992e746-4ad2-4415-b6ff-c033fbcf716a": {
+      "reviewReason": "wrong_category_wedding_photo_studio",
+      "reviewNote": "Studio chụp ảnh/áo cưới không thuộc mẫu doanh nghiệp"
+    },
+    "overture/ecdf4449-c456-4ec5-952d-9eb94f3c3c39": {
+      "reviewReason": "non_business_net_vape",
+      "reviewNote": "Tiệm net/gaming/vape không thuộc mẫu doanh nghiệp"
+    },
+    "overture/c676df1c-2b42-4993-bb4a-147aa1398182": {
+      "reviewReason": "urban_development_project",
+      "reviewNote": "Tên khu đô thị/dự án bất động sản, không phải DN vận hành"
+    },
+    "overture/8af9eaa2-c040-43f0-975b-84895f4ef643": {
+      "reviewReason": "non_business_landmark_or_civic",
+      "reviewNote": "Điểm tự nhiên/đường phố/nghĩa trang/cơ quan nhà nước không phải DN"
+    },
+    "overture/4951d227-610a-4e28-b211-3052897b4cfb": {
+      "reviewReason": "wrong_category_florist_nursery",
+      "reviewNote": "Tiệm hoa/vườn lan/cây cảnh không thuộc nhóm DN"
+    },
+    "overture/ebfc89d1-4b2b-41a8-ad31-896345e25d5b": {
+      "reviewReason": "wrong_category_food_beverage",
+      "reviewNote": "Quán ăn/đồ uống/tiệm bánh bị gán sai nhóm DN"
+    },
+    "overture/5320c1f1-9027-47be-8efe-ab75fd445927": {
+      "reviewReason": "non_business_landmark_or_civic",
+      "reviewNote": "Điểm tự nhiên/đường phố/nghĩa trang/cơ quan nhà nước không phải DN"
+    },
+    "overture/d440aeee-5adb-4d67-99f4-2a2ff71c80a6": {
+      "reviewReason": "wrong_category_florist_nursery",
+      "reviewNote": "Tiệm hoa/vườn lan/cây cảnh không thuộc nhóm DN"
+    },
+    "overture/199d0c6b-76f1-4761-be38-9bb8a59a7dd9": {
+      "reviewReason": "classified_ad_or_generic_listing",
+      "reviewNote": "Tin rao vặt/dịch vụ chung không phải tên cơ sở"
+    },
+    "overture/804efc50-c110-4ee4-8680-125ea5793bee": {
+      "reviewReason": "wrong_category_florist_nursery",
+      "reviewNote": "Tiệm hoa/vườn lan/cây cảnh không thuộc nhóm DN"
+    },
+    "overture/4c7f1fd7-ec69-430e-a15b-b9e7c4ab2b46": {
+      "reviewReason": "non_business_landmark_or_civic",
+      "reviewNote": "Điểm tự nhiên/đường phố/nghĩa trang/cơ quan nhà nước không phải DN"
+    },
+    "overture/acac85ed-332a-4653-8dc6-959f30baf2f2": {
+      "reviewReason": "wrong_category_personal_care",
+      "reviewNote": "Spa/salon/tattoo/makeup bị gán nhầm nhóm DN"
+    },
+    "overture/557eedfa-bbaa-4ed3-adf1-ce07e47bafd8": {
+      "reviewReason": "urban_development_project",
+      "reviewNote": "Tên khu đô thị/dự án bất động sản, không phải DN vận hành"
+    },
+    "overture/1507a9c7-d029-43c8-af05-f5d66e925260": {
+      "reviewReason": "urban_development_project",
+      "reviewNote": "Tên khu đô thị/dự án bất động sản, không phải DN vận hành"
+    },
+    "overture/ca1a622a-8f8a-4e1b-9a9b-88be01e93a62": {
+      "reviewReason": "non_business_landmark_or_civic",
+      "reviewNote": "Điểm tự nhiên/đường phố/nghĩa trang/cơ quan nhà nước không phải DN"
+    },
+    "overture/88e23f7e-bba0-4210-9c6f-9951e85d111f": {
+      "reviewReason": "non_business_landmark_or_civic",
+      "reviewNote": "Điểm tự nhiên/đường phố/nghĩa trang/cơ quan nhà nước không phải DN"
+    },
+    "overture/9340bf6d-87ec-404d-9186-2010ced4e2fc": {
+      "reviewReason": "non_business_landmark_or_civic",
+      "reviewNote": "Điểm tự nhiên/đường phố/nghĩa trang/cơ quan nhà nước không phải DN"
+    },
+    "overture/86718a3e-4daa-4602-b489-73e49ffe8c77": {
+      "reviewReason": "wrong_category_florist_nursery",
+      "reviewNote": "Tiệm hoa/vườn lan/cây cảnh không thuộc nhóm DN"
+    },
+    "overture/bfd54f95-8d2f-4e01-b40c-67b3ac263f8a": {
+      "reviewReason": "wrong_category_food_beverage",
+      "reviewNote": "Quán ăn/đồ uống/tiệm bánh bị gán sai nhóm DN"
+    },
+    "overture/ede410b9-64f8-4ded-9e47-dc5a5ca6d131": {
+      "reviewReason": "classified_ad_or_generic_listing",
+      "reviewNote": "Tin rao vặt/dịch vụ chung không phải tên cơ sở"
+    },
+    "overture/70120af2-a031-4792-a644-572b9fab3324": {
+      "reviewReason": "out_of_province",
+      "reviewNote": "Bất động sản tỉnh Quảng Trị"
+    },
+    "overture/5003fa81-98b9-4738-a4f5-321d2d582e47": {
+      "reviewReason": "non_business_landmark_or_civic",
+      "reviewNote": "Điểm tự nhiên/đường phố/nghĩa trang/cơ quan nhà nước không phải DN"
+    },
+    "overture/78168d13-51c9-4583-a5c9-d331d36065f6": {
+      "reviewReason": "urban_development_project",
+      "reviewNote": "Tên khu đô thị/dự án bất động sản, không phải DN vận hành"
+    },
+    "overture/ef533782-f283-4acc-8bfa-54f19433db33": {
+      "reviewReason": "wrong_category_personal_care",
+      "reviewNote": "Spa/salon/tattoo/makeup bị gán nhầm nhóm DN"
+    },
+    "overture/52b67271-f783-49b3-9075-44fcf989132c": {
+      "reviewReason": "wrong_category_food_beverage",
+      "reviewNote": "Quán ăn/đồ uống/tiệm bánh bị gán sai nhóm DN"
+    },
+    "overture/df37d8e6-d22d-445e-8143-a716438acf9c": {
+      "reviewReason": "wrong_category_florist_nursery",
+      "reviewNote": "Tiệm hoa/vườn lan/cây cảnh không thuộc nhóm DN"
+    },
+    "overture/9c1e101d-eda8-4235-aee2-4cfe41471bb9": {
+      "reviewReason": "wrong_category_school",
+      "reviewNote": "Trường mầm non bị gán sai nhóm DN"
+    },
+    "overture/733448b4-8723-46c2-95ca-fa33bd9d89a8": {
+      "reviewReason": "non_business_civic",
+      "reviewNote": "Đơn vị sự nghiệp/điều dưỡng công lập, không phải DN"
+    },
+    "overture/05612908-77bc-41ff-b411-afbf43e1d389": {
+      "reviewReason": "classified_ad_or_generic_listing",
+      "reviewNote": "Tin rao đất đai không phải tên doanh nghiệp"
+    },
+    "overture/6f67547d-b5db-4706-b34f-e648e312fa02": {
+      "reviewReason": "wrong_category_wedding_photo_studio",
+      "reviewNote": "Tiệm ảnh cá nhân"
+    },
+    "overture/5bfb4d8e-2605-45e9-9e95-d76672eff910": {
+      "reviewReason": "non_business_landmark_or_civic",
+      "reviewNote": "Điểm/tour tham quan tự nhiên"
+    },
+    "overture/e2204c3a-90fe-4a8d-89c1-159facec0276": {
+      "reviewReason": "classified_ad_or_generic_listing",
+      "reviewNote": "Tên dịch vụ chung 'Tour Huế'"
+    },
+    "overture/7f7125fc-8bc4-4726-b1a2-106b78fb5db0": {
+      "reviewReason": "classified_ad_or_generic_listing",
+      "reviewNote": "Tên dịch vụ chung 'Du Lịch Huế'"
+    },
+    "overture/cc0d6521-3352-42a6-bca6-240426e3525c": {
+      "reviewReason": "classified_ad_or_generic_listing",
+      "reviewNote": "Tên dịch vụ chung 'Du Lịch Huế'"
+    },
+    "overture/aabcfbae-ab5b-406c-a199-aa2773393a74": {
+      "reviewReason": "wrong_category_hobby",
+      "reviewNote": "Bản trùng/cơ sở nhỏ lẻ (Cám Chào Mào Quốc Huế)"
+    },
+    "overture/0200f5cd-bbc1-4c41-abaa-2559e4af61d8": {
+      "reviewReason": "wrong_category_hobby",
+      "reviewNote": "Bán lẻ đồ chơi/cám chim cảnh, không thuộc nhóm DN"
+    },
+    "overture/a1acf090-7ae0-45ce-aa22-c8d189560f37": {
+      "reviewReason": "classified_ad_or_generic_listing",
+      "reviewNote": "Tin dịch vụ vỉa hè/phục hồi biển số xe"
+    }
+  }
+}
